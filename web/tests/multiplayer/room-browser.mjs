@@ -41,7 +41,10 @@ const tracePhases=process.argv.includes('--trace-phases');
 assert.ok(!tracePhases||traceGaps,'Phase timing requires gap tracing');
 const touchComparison=process.argv.includes('--touch-comparison');
 const touchDrag=touchComparison||process.argv.includes('--touch-drag');
-const touchWindow=touchComparison?{keyboard:480,start:960,end:3500}:{keyboard:600,start:600,end:1800};
+const dragStart=Number(process.env.TH17_ROOM_TOUCH_START??600);
+const dragEnd=Number(process.env.TH17_ROOM_TOUCH_END??1800);
+assert.ok(Number.isSafeInteger(dragStart)&&Number.isSafeInteger(dragEnd)&&dragStart>=121&&dragEnd-dragStart>500);
+const touchWindow=touchComparison?{keyboard:480,start:960,end:3500}:{keyboard:dragStart,start:dragStart,end:dragEnd};
 const symmetricDelay=process.argv.includes('--symmetric-delay');
 const touchSeat=Number(process.env.TH17_ROOM_TOUCH_SEAT??1);
 const touchSeats=process.env.TH17_ROOM_TOUCH_SEATS?.split(',').map(Number)??[touchSeat];
@@ -78,6 +81,7 @@ const minimumSamples=Number(process.env.TH17_ROOM_SAMPLES||(touchComparison?3850
 const extendedTarget=Number(process.env.TH17_ROOM_TICKS||(extraFinale?39000:extraBoss?15000:12000));
 const delayMs=Number(process.env.TH17_ROOM_DELAY_MS||110);
 const jitterMs=Number(process.env.TH17_ROOM_JITTER_MS||0);
+const injectDelay=rollback&&(delayMs>0||jitterMs>0);
 const cpuThrottle=Number(process.env.TH17_ROOM_CPU_THROTTLE||1);
 const manifest=JSON.parse(await readFile(resolve(runtime,'manifest.json'),'utf8'));
 const liveExtra=touchDrag&&!denseExtra&&difficulty===4&&manifest.features.roomBenchmark;
@@ -97,7 +101,10 @@ const baselineBoss=baseline?.reports[0]?.bossPatterns?.find(pattern=>pattern.spe
 const baselineBossStart=baseline?.reports[0]?.bossPatterns?.find(pattern=>pattern.boss===baselineBoss)?.first;
 const fourthSpell=baseline?.reports[0]?.bossPatterns?.find(pattern=>pattern.boss===baselineBoss&&pattern.spell===94);
 const lateStart=fourthSpell?fourthSpell.last+1:15000;
-const cpuWarmupThrough=extraFinale?9000:extraBoss&&baselineBossStart?Math.max(0,baselineBossStart-1500):0;
+const defaultWarmup=extraFinale?9000:extraBoss&&baselineBossStart?Math.max(0,baselineBossStart-1500):0;
+const cpuWarmupThrough=Number(process.env.TH17_ROOM_CPU_WARMUP_THROUGH??defaultWarmup);
+assert.ok(Number.isSafeInteger(cpuWarmupThrough)&&cpuWarmupThrough>=0);
+if(touchDrag)assert.ok(cpuWarmupThrough<touchWindow.start,'CPU throttling starts before the first measured drag');
 let finaleSamples;
 function compareMemory(previous,current,start=0){
  const key=row=>[row[0],row[1],row[2],row[4],row[5]].join('/');
@@ -333,7 +340,7 @@ try{
     },1000/120);
    },{seat:touchSeat,touchWindow,touchComparison,stagger:touchSeats.length>1?1:0});
    for(const [seat,frame] of frames.entries()){
-    await frame.evaluate(({seat,rollback,extended,throughStageTwo,storyStage,fixtureStage,storyBulletFloor,denseExtra,extraBoss,extraFinale,storyTiming,traceGaps,tracePhases,verifyTransfer,verifyGhost,challenge,touchDrag,touchSeats,touchWindow,symmetricDelay,observeDisplay,recordDrawWork,fixtureCancelFrame})=>{
+    await frame.evaluate(({seat,rollback,extended,throughStageTwo,storyStage,fixtureStage,storyBulletFloor,denseExtra,extraBoss,extraFinale,storyTiming,injectDelay,traceGaps,tracePhases,verifyTransfer,verifyGhost,challenge,touchDrag,touchSeats,touchWindow,symmetricDelay,observeDisplay,recordDrawWork,fixtureCancelFrame})=>{
      const callback=Module.onGameFrame;
      if(traceGaps&&!Module._th17_room_wait_state)throw Error('Gap trace requires a runtime with room wait state');
      globalThis.stopRoomMeasurement=()=>{Module.onGameFrame=callback;};
@@ -431,7 +438,7 @@ try{
      };
      let previousDraw=recordDrawWork?renderCounters():null;
      globalThis.drawWork=recordDrawWork?[]:undefined;
-     Module.onGameFrame=(ok,time,ticks,presented)=>{
+     Module.onGameFrame=(ok,time,ticks,presented,submitted)=>{
       const shellStart=tracePhases?performance.now():0;
       callback(ok,time,ticks,presented);
       const shellMs=tracePhases?performance.now()-shellStart:0;
@@ -519,15 +526,18 @@ try{
         const delta=draw.map((value,index)=>(value-previousDraw[index])>>>0);
         if(touchPhase==='dragging'&&(presented||ticks||delta[0]||delta[1])){
          const a=Module.HEAPU32;
-         drawWork.push([n,committed,now,presented,ticks,time,delta[0],delta[1],
+         drawWork.push([n,committed,submitted||now,presented,ticks,time,delta[0],delta[1],
           a[phasePointer+4],a[phasePointer+7],a[phasePointer+1],a[phasePointer+2],bullets,
           a[phasePointer+9],delta[2],delta[3]]);
         }
         previousDraw=draw;
        }
        if(presented){
+        // Benchmark builds sample immediately after the actual canvas
+        // commit, before PCM pumping, cleanup and the host frame callback.
+        const submitTime=submitted||now;
         if(diagnostics.lastPresent){
-         const gap=now-diagnostics.lastPresent;
+         const gap=submitTime-diagnostics.lastPresent;
          presentIntervals.push(gap);
          if(traceGaps)presentFrames.push(n);
          if(touchDrag){
@@ -552,7 +562,7 @@ try{
          }
         }
         if(traceGaps){pendingCallbacks=[];pendingCallbackMs=0;maxCallbackStartGapMs=0;boundaryWaitCallbacks=0;}
-        diagnostics.lastPresent=now;
+        diagnostics.lastPresent=submitTime;
        }
       }
       if(n>120&&(ticks||resimulated>diagnostics.resimulated)&&(!denseExtra||phase===1)){
@@ -588,7 +598,7 @@ try{
       diagnostics.corrections=corrections;diagnostics.resimulated=resimulated;
       diagnostics.combatCorrections=combatCorrections;diagnostics.spellCorrections=spellCorrections;
       diagnostics.maxPrediction=Math.max(diagnostics.maxPrediction,n-committed);
-      globalThis.delayInput=rollback&&(symmetricDelay||seat===1)&&n>=115;
+      globalThis.delayInput=injectDelay&&(symmetricDelay||seat===1)&&n>=115;
       for(let number=Math.max(recorded+1,committed-15);number<=committed;number++){
        const p=Module._th17_room_confirmed(number)>>>2;
        const words=Array.from(Module.HEAPU32.subarray(p,p+(storyStatusSize||(challenge?54:verifyGhost?44:extraBoss?43:optimized?39:38))));
@@ -630,7 +640,7 @@ try{
       Module._th17_key(45,+(seat===1&&n>=185&&n<193||extended&&n>=1800&&(n+seat*420)%840<9||
        denseExtra&&n>=1500&&(n+seat*420)%720<9));
      };
-    },{seat,rollback,extended,throughStageTwo,storyStage,fixtureStage,storyBulletFloor,denseExtra,extraBoss,extraFinale,traceGaps,tracePhases,verifyTransfer,verifyGhost,challenge,touchDrag,touchSeats,touchWindow,symmetricDelay,observeDisplay,recordDrawWork,fixtureCancelFrame,storyTiming:checkPresentation&&difficulty!==4});
+    },{seat,rollback,extended,throughStageTwo,storyStage,fixtureStage,storyBulletFloor,denseExtra,extraBoss,extraFinale,traceGaps,tracePhases,verifyTransfer,verifyGhost,challenge,touchDrag,touchSeats,touchWindow,symmetricDelay,observeDisplay,recordDrawWork,fixtureCancelFrame,injectDelay,storyTiming:checkPresentation});
    }
    const viewers=[];
    let matchedOpening=false;
@@ -685,7 +695,8 @@ try{
    let frontier=0,progressAt=Date.now(),coverageFailure;
    let cutoff=extendedTarget;
    const sampleTimeout=fixtureStage?Math.max(300000,minimumSamples*80):
-    extraFinale?1500000:extraBoss||throughStageThree?900000:throughStageTwo?540000:extended||denseExtra?300000:90000*cpuThrottle;
+    extraFinale?1500000:extraBoss||throughStageThree?900000:throughStageTwo?540000:
+     touchDrag&&minimumSamples>3000?Math.max(360000,minimumSamples*50):extended||denseExtra?300000:90000*cpuThrottle;
    try{await wait(async()=>{
     assert.deepEqual(errors,[]);
     const failures=(await Promise.all(pages.map(current=>current.evaluate(()=>events.filter(e=>e.event==='error'))))).flat();
@@ -905,7 +916,7 @@ try{
    }
    const bossPatterns=[],settledPeaks=[];
    if(extraBoss){
-    assert.ok(diagnostics[1].delayedPackets>0,'guest used the delayed RTC channel');
+    if(injectDelay)assert.ok(diagnostics[1].delayedPackets>0,'guest used the delayed RTC channel');
     let active,settled;
     for(const [frame,state] of agreed){
      const boss=state[41],spell=state[30]&1?state[39]:-1,routine=state[42];
@@ -970,10 +981,11 @@ try{
    if(touchFrames.length)assert.ok(simultaneousTouchFrames>500,'the sliding seats supply input on the same frames');
    if(storySpellFrames)assert.ok(bossNonspellFrames>0&&activeSpellFrames>=storySpellFrames-15,'room covers boss nonspell and spell combat');
    if(difference)assert.deepEqual(difference.peer,difference.host,'world at frame '+difference.frame);
-   if(rollback){
+   if(rollback)assert.ok(diagnostics.every(item=>item.maxPrediction<=12));
+   if(!injectDelay)assert.ok(diagnostics.every(item=>!item.delayedPackets),'zero delay uses the original send path');
+   if(injectDelay){
     assert.ok(diagnostics.some(item=>item.corrections>0&&item.resimulated>0),'late input triggers correction and replay');
     if(!touchDrag)assert.ok(diagnostics.some(item=>item.combatCorrections>0),'at least one correction happens while enemy projectiles are present');
-    assert.ok(diagnostics.every(item=>item.maxPrediction<=12));
     if(diagnostics[0].captures!==undefined){
      assert.ok(diagnostics.some(item=>item.logicalDraws>0),'intermediate replay omits GPU draws');
      assert.ok(diagnostics.some(item=>item.stageCorrections>0),'regular stage play includes late corrections');
@@ -1071,7 +1083,7 @@ try{
   ...(tracePhases?{phaseOrder:['input','capture','restore','confirm','canvas','pcm','imageRelease','update','draw','flow']}:{}),
   ...(recordDrawWork?{drawWorkFields:['frame','confirmed','timeMs','presented','ticks','callbackMs','physicalDrawUs',
    'logicalDrawUs','canvasUs','updateUs','captureUs','restoreUs','bullets','flowUs','drawCalls','drawBatches']}:{}),
-  glTrace,touchDrag,touchComparison,touchSeat,touchSeats,observeDisplay,throttleSeat,symmetricDelay,
+  glTrace,touchDrag,touchComparison,touchWindow,touchSeat,touchSeats,observeDisplay,throttleSeat,symmetricDelay,
   injectedDelayMs:rollback?delayMs:0,jitterMs:rollback?jitterMs:0,cpuThrottle,cpuWarmupThrough,reports},null,2)+'\n');
  if(finaleSamples)await writeFile(resolve(out,'heap-samples.json'),JSON.stringify({
   fields:['nextFrame','bullets','spell','heap','lasers','snapshots','unusedCapacity','bulletState','bulletVisual','itemVisual','idleItemVisual','animation'],

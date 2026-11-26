@@ -303,6 +303,44 @@ void challenge_replay_rules() {
     require(!setup.valid(),"ordinary rooms cannot enable the challenge bullet rule");
 }
 
+void continuous_touch_pipeline(){
+    Link host, guest;
+    host.links[1]=&guest;
+    guest.links[0]=&host;
+    Session first(host), second(guest);
+    World world;
+    SessionSetup setup;
+    setup.room=171;
+    setup.build[0]=1;
+    require(first.begin(setup,0),"touch pipeline host setup");
+    setup.local=1;
+    require(second.begin(setup,0),"touch pipeline guest setup");
+    for(unsigned now=1;now<=32;++now)
+        require(first.pump(now)&&second.pump(now),"touch pipeline ready");
+
+    Netplay::FrameInput touch;
+    touch.analogMode=Netplay::AnalogMode::DirectTouch;
+    touch.unlimited=true;
+    touch.x=120;touch.y=320;
+    const auto capture=[&](Session& session,unsigned ms){
+        session.capture_phase(false,ms*1000,true);
+        require(session.capture_input(touch,ms),"capture an absolute touch sample");
+    };
+    capture(first,40);
+    capture(second,40);
+    require(first.pump(41)&&second.pump(41)&&first.tick(world)==advanced,
+        "start with confirmed touch input");
+    capture(first,57);
+    require(first.tick(world)==waiting&&world.snapshots.empty(),
+        "give missing touch input one attempt without capturing a checkpoint");
+    capture(second,58);
+    require(first.pump(59)&&first.tick(world)==advanced&&world.frames_committed==2&&world.snapshots.empty(),
+        "a near-arriving sample advances directly from confirmed input");
+    capture(first,74);
+    require(first.tick(world)==waiting&&first.tick(world)==advanced&&world.snapshots.count(2)==1,
+        "a missing sample falls back to ordinary rollback after one attempt");
+}
+
 void confirmed_input_pipeline() {
     Link a,b;
     a.links[1]=&b;b.links[0]=&a;
@@ -350,6 +388,7 @@ int main() {
     incompatible_room(false);
     incompatible_room(true);
     confirmed_input_pipeline();
+    continuous_touch_pipeline();
     challenge_replay_rules();
     std::cout << "TH17 session transport, late correction and confirmed output passed\n";
 }

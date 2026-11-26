@@ -78,7 +78,8 @@ private:
     Netplay::ConfirmedInputClock capture_clock_;
     std::uint64_t capture_now_us_ = 0;
     std::uint32_t capture_lead_ = 0;
-    bool forward_deferred_ = false;
+    bool forward_deferred_ = false, continuous_touch_ = false;
+    std::uint32_t touch_wait_frame_ = Netplay::INVALID_FRAME;
     std::uint32_t next_capture_ = 0, next_commit_ = 0, replay_end_ = 0;
     std::uint32_t corrections_ = 0, resimulated_ = 0;
     const char* error_ = nullptr;

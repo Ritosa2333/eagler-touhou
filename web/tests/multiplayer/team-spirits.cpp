@@ -1,5 +1,6 @@
 #include "../../cpp/game/ItemSpirits.hpp"
 #include "../../cpp/game/EnemyCallbacks.hpp"
+#include "../../cpp/game/BulletScene.hpp"
 #include "../../cpp/game/EnemyAnmHost.hpp"
 #include "../../cpp/game/LaserScene.hpp"
 #include "../../cpp/game/Hud.hpp"
@@ -734,6 +735,50 @@ void immutable_bullet_program(){
             "reused bullet capture restores the latest free-list head");
 }
 
+void sparse_bullet_visual_rollback(){
+    struct Host final:BulletSceneHost{
+        PlayerCollision collision;
+        const PlayerCollision& player_collision()const noexcept override{return collision;}
+        void hit()override{}
+        void sound(i32)override{}
+        void cancellation_effect(i32,const Vec3&,const Vec3&)override{}
+        void graze_spark(const Vec3&)override{}
+        void graze()override{}
+        void graze_resonance(float)override{}
+        void item(i32,const Vec3&,float,float)override{}
+    } host;
+    Rng game,visual;
+    AnmResource resource;
+    BulletScene scene(host,game,visual);
+    multiplayer::FrameImage::BufferPool buffers;
+    multiplayer::FrameImage older,newer;
+    older.use_buffer_pool(buffers);
+    newer.use_buffer_pool(buffers);
+
+    auto* first=scene.visual(23);
+    first->resource=&resource;
+    first->body.visual.color=0xaa223344;
+    scene.save_rollback(older);
+    first=scene.visual(23);
+    first->body.visual.color=0xff876543;
+    auto* second=scene.visual(1900);
+    second->resource=&resource;
+    second->body.variables.integers[0]=17;
+    scene.save_rollback(newer);
+
+    require(older.restore()&&first->body.visual.color==0xaa223344&&!second->resource,
+        "restore earlier bullet visuals and forget slots first touched by the later timeline");
+    require(newer.restore()&&first->body.visual.color==0xff876543&&second->resource==&resource&&
+        second->body.variables.integers[0]==17,"restore a newer bullet visual after forgetting its slot");
+    older.clear();
+    scene.reset();
+    scene.save_rollback(older);
+    require(newer.restore()&&second->body.variables.integers[0]==17,
+        "live bullet image survives reused snapshot storage");
+    require(older.restore()&&second->resource==&resource&&second->body.variables.integers[0]==0,
+        "reset keeps bound resource while clearing the body");
+}
+
 void logical_animation_draw(){
     using namespace touhou::graphics;
     struct Device final:ZunGraphics {
@@ -1000,6 +1045,7 @@ int main(int argc, char** argv) {
     animation_page_order();
     spell_record_rollback();
     immutable_bullet_program();
+    sparse_bullet_visual_rollback();
     logical_animation_draw();
     laser_restore(asset);
     room_hud(asset);

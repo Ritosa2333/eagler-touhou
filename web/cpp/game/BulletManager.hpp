@@ -38,6 +38,19 @@ public:
     // Rectangle/full-field cancellation uses native storage order, which differs
     // from the update list. Skip empty slots without changing that order.
     u32 next_occupied(u32 start)const noexcept;
+    template<class Visit> bool each_occupied(Visit visit){
+        for(u32 word=0;word<occupied.size();++word){
+            u32 remaining=occupied[word];
+            while(remaining){
+                const u32 bit=u32(__builtin_ctz(remaining));
+                if(!visit(word*32+bit))return false;
+                // A callback may release a slot or allocate a new bullet.
+                // Resume at the same storage position as a scalar scan.
+                remaining=bit==31?0:occupied[word]&(~u32(0)<<(bit+1));
+            }
+        }
+        return true;
+    }
     void save_rollback(multiplayer::FrameImage&);
 };
 }
