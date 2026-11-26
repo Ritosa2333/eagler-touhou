@@ -1945,7 +1945,7 @@
     "th17": {
       "normal": "ports/th17",
       "multiplayer": "ports/th17-mp",
-      "base": "61b48d3882fab77fe660871da0d1d8ff04a8937b",
+      "base": "b135464b5b1b7f9311e0c0f478cc2a55e7e2a65e",
       "history": [
         {
           "kind": "manual",
@@ -2170,6 +2170,18 @@
             "ports/th17-mp/web/tests/sdl/application-browser.test.mjs"
           ],
           "note": "普通版与多人版共用对话气泡边界、字体居中和 Manual 重入修复。多人版保留回滚时符卡名的纹理写入流程，普通版浏览器测试继续覆盖 Manual 回归。已合并两侧投影，写回前后多人运行时源码一致。"
+        },
+        {
+          "kind": "manual",
+          "base": "61b48d3882fab77fe660871da0d1d8ff04a8937b",
+          "source": "b135464b5b1b7f9311e0c0f478cc2a55e7e2a65e",
+          "targetHead": "5d861b827919fc8ca889cab1c5b29bf57216697a",
+          "paths": [
+            "ports/th17-mp/web/cpp/game/AnmRegistry.cpp",
+            "ports/th17-mp/web/cpp/game/AnmRegistry.hpp",
+            "ports/th17-mp/web/tests/cpp/anm-registry.test.mjs"
+          ],
+          "note": "普通版与多人版共享按槽删除和保序图层队列。多人版在回滚快照中保存图层成员位置，保留原有会话与回滚流程。普通版投影已合入多人投影，写回节点保留两个父提交。"
         }
       ]
     },
