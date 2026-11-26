@@ -167,19 +167,13 @@ u32 Renderer::upload(Stream& s,GLenum target,const void* bytes,u32 count,u32 min
 }
 void Renderer::changed(u32 id,u32 previous,const std::array<u32,4>& region){
  auto it=surfaces.find(id);if(it==surfaces.end())return;auto& g=it->second;
- g.needs_sync=true;
  if(region[0]>=region[2]||region[1]>=region[3]){g.dirty={};g.dirtyBase=~0u;return;}
  if(g.version==previous){g.dirty=region;g.dirtyBase=previous;}
  else if(g.dirtyBase==g.version&&g.dirty[0]<g.dirty[2]&&g.dirty[1]<g.dirty[3]){g.dirty[0]=std::min(g.dirty[0],region[0]);g.dirty[1]=std::min(g.dirty[1],region[1]);g.dirty[2]=std::max(g.dirty[2],region[2]);g.dirty[3]=std::max(g.dirty[3],region[3]);}
  else {g.dirty={};g.dirtyBase=~0u;}
 }
 Renderer::GPU& Renderer::surface(u32 h){
- auto& gpu=surfaces.try_emplace(h).first->second;
- if(gpu.needs_sync)sync_surface(h,gpu);
- return gpu;
-}
-void Renderer::sync_surface(u32 h,GPU& g){
- auto s=resolve(owner,h);if(!s.handle||!s.width||!s.height){std::fprintf(stderr,"SDL invalid surface %u\n",h);std::abort();}g.renderScale=s.renderScale;if(!g.texture){glGenTextures(1,&g.texture);glGenFramebuffers(1,&g.framebuffer);bind_texture(g.texture);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);bind_framebuffer(GL_FRAMEBUFFER,g.framebuffer);glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,g.texture,0);}
+ auto s=resolve(owner,h);if(!s.handle||!s.width||!s.height){std::fprintf(stderr,"SDL invalid surface %u\n",h);std::abort();}auto& g=surfaces[h];g.renderScale=s.renderScale;if(!g.texture){glGenTextures(1,&g.texture);glGenFramebuffers(1,&g.framebuffer);bind_texture(g.texture);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);bind_framebuffer(GL_FRAMEBUFFER,g.framebuffer);glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,g.texture,0);}
  // Merge every known CPU edit since the last upload. Unknown edits retain
  // the full-image path so overlapping writes cannot be lost.
  const auto& r=g.dirty;
@@ -204,8 +198,7 @@ void Renderer::sync_surface(u32 h,GPU& g){
   const u32 scale=s.renderScale;
   if(scale>1){const auto logical=pixels;const u32 bytes=s.format==PixelFormat::Argb4444?2:channels;pixels.resize(size_t(s.width)*s.height*scale*scale*bytes);for(u32 y=0;y<s.height*scale;y++)for(u32 x=0;x<s.width*scale;x++)std::memcpy(pixels.data()+(size_t(y)*s.width*scale+x)*bytes,logical.data()+(size_t(y/scale)*s.width+x/scale)*bytes,bytes);}
   if(g.version==~0u)glTexImage2D(GL_TEXTURE_2D,0,internal,s.width*scale,s.height*scale,0,format,type,pixels.data());else glTexSubImage2D(GL_TEXTURE_2D,0,0,0,s.width*scale,s.height*scale,format,type,pixels.data());g.version=s.version;g.rendered=false;
- }
- g.dirty={};g.dirtyBase=~0u;g.needs_sync=false;
+ }g.dirty={};g.dirtyBase=~0u;return g;
 }
 Renderer::GPU& Renderer::target(u32 id,u32 depthId){auto& g=surface(id);
  // An opted-in draw/clear that cannot use depth only needs the color target.
@@ -551,7 +544,7 @@ void Renderer::clear(u32 flags,u32 c,float depth,u32 stencil,const i32* rects,u3
  else{glEnable(GL_SCISSOR_TEST);for(u32 i=0;i<count;i++){const i32* p=rects+i*4;glScissor(p[0]*scale,p[1]*scale,(p[2]-p[0])*scale,(p[3]-p[1])*scale);glClear(bits);}glDisable(GL_SCISSOR_TEST);}
  g.rendered=true;
 }
-void Renderer::copy(u32 src,const i32* rect,u32 dst,const i32* point){flush();auto& a=surface(src);auto& b=surface(dst);bind_framebuffer(GL_READ_FRAMEBUFFER,a.framebuffer);bind_framebuffer(GL_DRAW_FRAMEBUFFER,b.framebuffer);glDisable(GL_SCISSOR_TEST);const auto as=a.renderScale,bs=b.renderScale;glBlitFramebuffer(rect[0]*as,rect[1]*as,rect[2]*as,rect[3]*as,point[0]*bs,point[1]*bs,(point[0]+rect[2]-rect[0])*bs,(point[1]+rect[3]-rect[1])*bs,GL_COLOR_BUFFER_BIT,GL_NEAREST);b.rendered=true;b.version=resolve(owner,dst).version+1;b.needs_sync=true;}
+void Renderer::copy(u32 src,const i32* rect,u32 dst,const i32* point){flush();auto& a=surface(src);auto& b=surface(dst);bind_framebuffer(GL_READ_FRAMEBUFFER,a.framebuffer);bind_framebuffer(GL_DRAW_FRAMEBUFFER,b.framebuffer);glDisable(GL_SCISSOR_TEST);const auto as=resolve(owner,src).renderScale,bs=resolve(owner,dst).renderScale;glBlitFramebuffer(rect[0]*as,rect[1]*as,rect[2]*as,rect[3]*as,point[0]*bs,point[1]*bs,(point[0]+rect[2]-rect[0])*bs,(point[1]+rect[3]-rect[1])*bs,GL_COLOR_BUFFER_BIT,GL_NEAREST);b.rendered=true;b.version=resolve(owner,dst).version+1;}
 bool Renderer::resample(u32 src,const i32* from,u32 dst,const i32* to,const float* weights,u32 width,u32 height){
  if(src==dst)return false;
  auto masks=[](PixelFormat f)->std::array<GLint,4>{switch(f){case PixelFormat::Argb8332:return {7,7,3,255};case PixelFormat::Bgra8:return {255,255,255,255};case PixelFormat::Bgrx8:return {255,255,255,0};case PixelFormat::Rgb565:return {31,63,31,0};case PixelFormat::Xrgb1555:return {31,31,31,0};case PixelFormat::Argb1555:return {31,31,31,1};case PixelFormat::Argb4444:return {15,15,15,15};default:return {};}};
@@ -572,7 +565,7 @@ bool Renderer::resample(u32 src,const i32* from,u32 dst,const i32* to,const floa
  glDrawArrays(GL_TRIANGLES,0,3);glActiveTexture(GL_TEXTURE0);
  // Utility rendering changes masks, viewport and program. Vertex layouts remain
  // valid VAOs, while the regular draw cache must restore all pipeline state.
- drawState=DrawStateCache{};output.rendered=true;output.version=b.version+1;output.needs_sync=true;++stats.resamples;return true;
+ drawState=DrawStateCache{};output.rendered=true;output.version=b.version+1;++stats.resamples;return true;
 }
 void Renderer::read(u32 id){flush();auto it=surfaces.find(id);if(it==surfaces.end()||!it->second.rendered)return;auto s=resolve(owner,id);auto& g=it->second;stats.readBytes+=s.size;pixels.resize(size_t(s.width)*s.height*s.renderScale*s.renderScale*4);bind_framebuffer(GL_FRAMEBUFFER,g.framebuffer);glPixelStorei(GL_PACK_ALIGNMENT,1);glReadPixels(0,0,s.width*s.renderScale,s.height*s.renderScale,GL_RGBA,GL_UNSIGNED_BYTE,pixels.data());
  for(u32 y=0;y<s.height;y++)for(u32 x=0;x<s.width;x++){const auto scale=s.renderScale;const auto* p=pixels.data()+((size_t(y)*scale+scale/2)*s.width*scale+x*scale+scale/2)*4;u32 r=p[0],gc=p[1],b=p[2],a=p[3];auto* out=s.data+y*s.pitch;
