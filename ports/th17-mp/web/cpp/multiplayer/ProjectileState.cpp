@@ -65,22 +65,26 @@ void BulletManager::save_rollback(multiplayer::FrameImage& image){
         free_image->recycled.capacity()*sizeof(FreeImage::Entry));
 #endif
     image.restore_with([this,checkpoint=&snapshot,free=free_image]{
-        const auto pristine_head=free->pristine_head;
-        // Collision hosts keep permanent references into the slot array.
-        for(u32 index=pristine_head;index!=none&&!slots[index].pristine;--index){
-            auto& slot=slots[index];
-            slot.active=false;slot.active_next=slot.active_previous=none;
-            slot.free_next=index-1;
-            slot.state=pristine_state;slot.inactive_image.reset();slot.pristine=true;
-        }
-        u32 next=pristine_head;
-        for(auto cached=free->recycled.rbegin();cached!=free->recycled.rend();++cached){
-            auto& slot=slots[cached->index];
-            slot.active=false;slot.active_next=slot.active_previous=none;
-            slot.free_next=next;
-            next=cached->index;
-            if(slot.inactive_image!=cached->state)slot.state=*cached->state;
-            slot.inactive_image=cached->state;slot.pristine=false;
+        // A clean generation already describes every free slot and link.
+        // Older or edited generations restore in place to keep host references stable.
+        if(free_image_dirty||free_image!=free){
+            const auto pristine_head=free->pristine_head;
+            for(u32 index=pristine_head;index!=none&&!slots[index].pristine;--index){
+                auto& slot=slots[index];
+                slot.active=false;slot.active_next=slot.active_previous=none;
+                slot.free_next=index-1;
+                slot.state=pristine_state;slot.inactive_image.reset();slot.pristine=true;
+            }
+            u32 next=pristine_head;
+            for(auto cached=free->recycled.rbegin();cached!=free->recycled.rend();++cached){
+                auto& slot=slots[cached->index];
+                slot.active=false;slot.active_next=slot.active_previous=none;
+                slot.free_next=next;
+                next=cached->index;
+                if(slot.inactive_image!=cached->state)slot.state=*cached->state;
+                slot.inactive_image=cached->state;slot.pristine=false;
+            }
+            free_image=free;free_image_dirty=false;
         }
         u32 previous=none;
         for(const auto& entry:checkpoint->active){
@@ -91,7 +95,6 @@ void BulletManager::save_rollback(multiplayer::FrameImage& image){
             previous=entry.index;
         }
         draw_groups=checkpoint->draw_groups;
-        free_image=free;free_image_dirty=false;
         return true;
     });
 }
