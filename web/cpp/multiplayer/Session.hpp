@@ -60,6 +60,7 @@ public:
     std::uint32_t prediction_head() const;
     bool forward_deferred() const { return forward_deferred_; }
     bool has_confirmed_forward_input() const;
+    bool touch_wait_pending() const { return touch_wait_frame_ == next_frame(); }
     std::uint32_t confirmed_frames() const { return next_commit_; }
     std::uint32_t corrections() const { return corrections_; }
     std::uint32_t resimulated_frames() const { return resimulated_; }
