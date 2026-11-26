@@ -1945,7 +1945,7 @@
     "th17": {
       "normal": "ports/th17",
       "multiplayer": "ports/th17-mp",
-      "base": "b135464b5b1b7f9311e0c0f478cc2a55e7e2a65e",
+      "base": "f43d418ab4ff0b4726334836ea7668fc8e7920c6",
       "history": [
         {
           "kind": "manual",
@@ -2182,6 +2182,18 @@
             "ports/th17-mp/web/tests/cpp/anm-registry.test.mjs"
           ],
           "note": "普通版与多人版共享按槽删除和保序图层队列。多人版在回滚快照中保存图层成员位置，保留原有会话与回滚流程。普通版投影已合入多人投影，写回节点保留两个父提交。"
+        },
+        {
+          "kind": "manual",
+          "base": "b135464b5b1b7f9311e0c0f478cc2a55e7e2a65e",
+          "source": "f43d418ab4ff0b4726334836ea7668fc8e7920c6",
+          "targetHead": "4eef7b5522cfcfb478c6a1da149bcc0d1354f0d0",
+          "paths": [
+            "ports/th17-mp/portable/sdl/Renderer.cpp",
+            "ports/th17-mp/portable/sdl/Renderer.hpp",
+            "ports/th17-mp/web/cpp/game/StageVisibility.cpp"
+          ],
+          "note": "普通版和多人版同步接收按状态索引的渲染批次与分段景物投影。联机压测包添加 Extra 触控和定帧消弹，普通运行入口沿用原有规则。已合并普通版投影并保留双父链写回。"
         }
       ]
     },
