@@ -149,24 +149,24 @@ void BulletScene::save_rollback(multiplayer::FrameImage& image){
         Slot* slot;
         Slot::VisualFields fields;
         multiplayer::AnmCheckpoint body;
-        Active(Slot& s,multiplayer::AnmCheckpoint::Curves& curves):
-            slot(&s),fields(s),body(s.visual.body,s.rollback_curves,curves){}
+        Active(Slot& s,multiplayer::AnmCheckpoint::Storage& storage):
+            slot(&s),fields(s),body(s.visual.body,s.rollback_curves,storage){}
     };
     struct Idle {Slot* slot;std::shared_ptr<const Slot::VisualImage> image;};
     struct Snapshot {
         std::vector<Active> active;
         std::vector<Idle> idle;
         std::vector<u16> bound;
-        multiplayer::AnmCheckpoint::Curves curves;
+        multiplayer::AnmCheckpoint::Storage storage;
         std::bitset<BulletManager::capacity> membership;
         void reset(){
             constexpr size_t cache_limit=1024*1024;
-            if(active.capacity()*sizeof(Active)+curves.changing.capacity()*sizeof(AnmInterpolators)>cache_limit){
+            if(active.capacity()*sizeof(Active)+storage.capacity_bytes()>cache_limit){
                 *this=Snapshot{};
                 return;
             }
             active.clear();idle.clear();bound.clear();membership.reset();
-            curves.changing.clear();curves.last_resting.reset();
+            storage.clear();
         }
     };
     auto& checkpoint=image.reuse<Snapshot>();
@@ -181,7 +181,7 @@ void BulletScene::save_rollback(multiplayer::FrameImage& image){
         if(manager.active(i)||v.body.creation_parent||v.body.rotation_parent||
            (v.body.object_host&&v.body.object_host!=v.manager)||(v.manager&&v.manager->registry.borrowed_root(v.body))){
             slot.idle_image.reset();
-            checkpoint.active.emplace_back(slot,checkpoint.curves);
+            checkpoint.active.emplace_back(slot,checkpoint.storage);
         }else{
             auto cached=slot.idle_image.lock();
             if(!cached){
@@ -193,13 +193,13 @@ void BulletScene::save_rollback(multiplayer::FrameImage& image){
     }
 #if TH17_ROOM_BENCHMARK
     image.payload[image.BulletVisual]=u32(checkpoint.active.capacity()*sizeof(Active)+checkpoint.idle.capacity()*sizeof(Idle)+
-        checkpoint.curves.changing.capacity()*sizeof(AnmInterpolators));
+        checkpoint.storage.capacity_bytes());
     image.unused_capacity+=u32((checkpoint.active.capacity()-checkpoint.active.size())*sizeof(Active));
 #endif
     image.restore_with([this,saved=&checkpoint]{
         for(const auto& row:saved->active){
             row.slot->idle_image.reset();
-            row.body.restore(row.slot->visual.body,row.slot->rollback_curves,saved->curves);
+            row.body.restore(row.slot->visual.body,row.slot->rollback_curves,saved->storage);
             row.fields.restore(*row.slot);
         }
         for(const auto& row:saved->idle){

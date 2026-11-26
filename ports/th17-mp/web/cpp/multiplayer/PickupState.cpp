@@ -8,8 +8,8 @@ void ItemManager::save_rollback(multiplayer::FrameImage& image){
     struct Visual {
         AnmVm* owner;
         multiplayer::AnmCheckpoint vm;
-        Visual(AnmVm& value,multiplayer::AnmCheckpoint::Cache& cache,multiplayer::AnmCheckpoint::Curves& curves):
-            owner(&value),vm(value,cache,curves){}
+        Visual(AnmVm& value,multiplayer::AnmCheckpoint::Cache& cache,multiplayer::AnmCheckpoint::Storage& storage):
+            owner(&value),vm(value,cache,storage){}
     };
     struct Idle {AnmVm* owner;std::shared_ptr<const AnmVm> vm;};
     struct SavedSlot {u32 index;ItemState state;u8 flags;bool arrow_ended;};
@@ -17,15 +17,15 @@ void ItemManager::save_rollback(multiplayer::FrameImage& image){
         std::vector<SavedSlot> saved;
         std::vector<Visual> visuals;
         std::vector<Idle> idle;
-        multiplayer::AnmCheckpoint::Curves curves;
+        multiplayer::AnmCheckpoint::Storage storage;
         std::array<std::vector<u32>,2> recycled;
 
         void reset(){
             const size_t bytes=saved.capacity()*sizeof(SavedSlot)+visuals.capacity()*sizeof(Visual)+
-                idle.capacity()*sizeof(Idle)+curves.changing.capacity()*sizeof(AnmInterpolators)+
+                idle.capacity()*sizeof(Idle)+storage.capacity_bytes()+
                 (recycled[0].capacity()+recycled[1].capacity())*sizeof(u32);
             if(bytes>256*1024){*this=Snapshot{};return;}
-            saved.clear();visuals.clear();idle.clear();curves.changing.clear();curves.last_resting.reset();
+            saved.clear();visuals.clear();idle.clear();storage.clear();
             for(auto& free:recycled)free.clear();
         }
     };
@@ -33,7 +33,7 @@ void ItemManager::save_rollback(multiplayer::FrameImage& image){
     auto& saved=snapshot.saved;
     auto& visuals=snapshot.visuals;
     auto& idle=snapshot.idle;
-    auto& curves=snapshot.curves;
+    auto& storage=snapshot.storage;
     snapshot.recycled=recycled;
     std::array<u8,pool_size> flags{};
     if(!idle_visuals)idle_visuals=std::make_unique<std::array<IdleVisuals,pool_size>>();
@@ -57,10 +57,10 @@ void ItemManager::save_rollback(multiplayer::FrameImage& image){
     saved.reserve(slot_count);
     visuals.reserve(visual_count);
     idle.reserve(idle_count);
-    curves.changing.reserve(changing);
+    storage.changing.reserve(changing);
     const auto capture_visual=[&](AnmVm* vm,CachedVisual& cache,bool share){
         if(!vm)return;
-        if(!share){cache.idle.reset();visuals.emplace_back(*vm,cache.curves,curves);return;}
+        if(!share){cache.idle.reset();visuals.emplace_back(*vm,cache.curves,storage);return;}
         auto cached=cache.idle.lock();
         if(!cached){
             cached=std::shared_ptr<const AnmVm>(new AnmVm(*vm));
@@ -84,14 +84,14 @@ void ItemManager::save_rollback(multiplayer::FrameImage& image){
     }
 #if TH17_ROOM_BENCHMARK
     image.payload[image.ItemVisual]=u32(saved.capacity()*sizeof(SavedSlot)+visuals.capacity()*sizeof(Visual)+
-        idle.capacity()*sizeof(Idle)+curves.changing.capacity()*sizeof(AnmInterpolators)+
+        idle.capacity()*sizeof(Idle)+storage.capacity_bytes()+
         (snapshot.recycled[0].capacity()+snapshot.recycled[1].capacity())*sizeof(u32));
 #endif
     image.save(unused_free,requests,cancel_density,cancel_stamp,active_count,motion_scale,error);
     image.restore_with([this,checkpoint=&snapshot]{
         if(!idle_visuals)return false;
         const auto& saved=checkpoint->saved;
-        const auto& curves=checkpoint->curves;
+        const auto& storage=checkpoint->storage;
         recycled=checkpoint->recycled;
         auto vm=checkpoint->visuals.begin();
         auto shared=checkpoint->idle.begin();
@@ -107,7 +107,7 @@ void ItemManager::save_rollback(multiplayer::FrameImage& image){
             const auto& visual=*vm++;
             if(owner.get()!=visual.owner)return false;
             cache.idle.reset();
-            visual.vm.restore(*owner,cache.curves,curves);return true;
+            visual.vm.restore(*owner,cache.curves,storage);return true;
         };
         auto next=saved.begin();
         for(u32 i=next_used(0);i<pool_size;i=next_used(i+1)){

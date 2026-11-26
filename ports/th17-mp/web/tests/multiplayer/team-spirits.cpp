@@ -528,7 +528,7 @@ void animation_curve_rollback(){
     vm.geometry.screen_vertices.resize(2);
     vm.geometry.screen_vertices[0].color=0x80402010;
     multiplayer::AnmCheckpoint::Cache cache;
-    multiplayer::AnmCheckpoint::Curves first_curves,second_curves,live_curves;
+    multiplayer::AnmCheckpoint::Storage first_curves,second_curves,live_curves;
     multiplayer::AnmCheckpoint first(vm,cache,first_curves);
     const auto first_resting=cache.lock();
     multiplayer::AnmCheckpoint identical(vm,cache,second_curves);
@@ -550,6 +550,34 @@ void animation_curve_rollback(){
     second.restore(vm,cache,second_curves);
     require(vm.interpolators.position.duration==0&&vm.interpolators.position.control1[0]==4,
             "restore a separate dormant snapshot after changing branches");
+
+    vm.geometry.clear();
+    vm.geometry.trail=std::make_unique<AnmTrail>();
+    vm.geometry.allocation_bytes=sizeof(AnmTrail);
+    vm.geometry.trail->age.set(23);
+    vm.geometry.trail->points[22]={12,34};
+    vm.geometry.trail->colors[22]=0x80402010;
+    multiplayer::AnmCheckpoint::Storage trail_storage;
+    multiplayer::AnmCheckpoint trail(vm,cache,trail_storage);
+    auto* live_trail=vm.geometry.trail.get();
+    live_trail->age.set(45);
+    live_trail->colors[22]=0xff123456;
+    multiplayer::AnmCheckpoint later_trail(vm,cache,trail_storage);
+    trail.restore(vm,cache,trail_storage);
+    require(vm.geometry.trail.get()==live_trail&&live_trail->age.current==23&&
+            live_trail->points[22].x==12&&live_trail->points[22].y==34&&
+            live_trail->colors[22]==0x80402010&&vm.geometry.allocation_bytes==sizeof(AnmTrail),
+            "restore packed trail history in its existing live allocation");
+    first.restore(vm,cache,first_curves);
+    require(!vm.geometry.trail&&vm.geometry.screen_vertices.size()==2,
+            "restore complex geometry over a packed trail");
+    later_trail.restore(vm,cache,trail_storage);
+    require(vm.geometry.trail&&vm.geometry.trail->age.current==45&&
+            vm.geometry.trail->colors[22]==0xff123456&&vm.geometry.screen_vertices.empty(),
+            "restore a different packed trail over complex geometry");
+    live.restore(vm,cache,live_curves);
+    require(!vm.geometry.trail&&!vm.geometry.allocation_bytes,
+            "restore empty geometry over a packed trail");
 }
 
 void animation_page_rollback(){
