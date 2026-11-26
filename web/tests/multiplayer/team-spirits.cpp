@@ -439,6 +439,68 @@ void borrowed_animation_graph(){
             "reused capture has the current handles and borrowed graph");
 }
 
+void animation_draw_queue_rollback(){
+    AnmRegistry registry;
+    Rng random;
+    AnmVm embedded;
+    auto* child=registry.allocate();
+    child->visual.layer=38;
+    const auto child_handle=registry.submit(*child,4);
+    require(registry.attach(*child,embedded),"attach the laser animation");
+    child->creation_parent=&embedded;
+    require(registry.preserve_embedded_children(embedded),"preserve the retired laser root");
+    auto* frozen=child->creation_parent;
+    auto* survivor=registry.allocate();
+    survivor->visual.layer=38;
+    require(registry.submit(*survivor,4)&&registry.update(true,random,1),"queue both live animations");
+
+    multiplayer::FrameImage before,after;
+    require(registry.save_rollback(before),"capture a layer with both animations");
+    require(registry.discard(*child)&&!registry.find(child_handle),"destroy the queued child");
+    require(registry.save_rollback(after),"capture a layer awaiting compaction");
+    require(registry.allocate()==child&&registry.submit(*child),"reuse the retired draw slot");
+    require(registry.layer(38)==std::vector<AnmVm*>{survivor},"draw only the live survivor");
+
+    require(before.restore(),"restore the original draw order and frozen root");
+    require(registry.layer(38)==std::vector<AnmVm*>{child,survivor},"restore both draw slots in order");
+    require(registry.borrowed_root(*frozen)&&child->creation_parent==frozen,"restore frozen parent ownership");
+    require(registry.destroy_tree(*frozen)&&registry.layer(38)==std::vector<AnmVm*>{survivor},
+            "explicitly destroy the restored frozen tree before drawing");
+    require(after.restore()&&registry.layer(38)==std::vector<AnmVm*>{survivor},"restore and compact the deleted draw slot");
+    require(!registry.find(child_handle)&&!registry.borrowed_root(*frozen),"rollback keeps the dead child and frozen root retired");
+    require(registry.discard(*survivor)&&registry.layer(38).empty(),"remove the survivor at its restored index");
+}
+
+void animation_deletion_during_update(){
+    Rng random;
+    AnmEnvironment environment;
+    AnmManager animations(random,environment);
+    auto& registry=animations.registry;
+    auto* root=registry.allocate();
+    root->visual.render_flags|=32;
+    const auto root_handle=registry.submit(*root);
+    auto* effect=registry.allocate();
+    effect->object_host=&animations;
+    effect->geometry.gather=std::make_unique<AnmGatherEffect>();
+    registry.submit(*effect);
+    auto* child=registry.allocate();
+    const auto child_handle=registry.submit(*child);
+    require(registry.attach(*child,*root),"attach the next animation in the update queue");
+    auto* survivor=registry.allocate();
+    registry.submit(*survivor);
+    animations.effect_update=[&](AnmVm&,float){
+        require(registry.destroy_tree(*root),"immediately delete a tree pending retirement");
+        require(!registry.find(root_handle)&&!registry.find(child_handle),"remove both pending handles");
+        require(registry.allocate()==root,"reuse the immediately retired root");
+        *root=AnmVm{};
+        require(registry.submit(*root),"register the replacement animation");
+        return 0;
+    };
+    require(animations.update(false),"continue the update after deleting its next entry");
+    require(registry.count()==3&&registry.layer(0)==std::vector<AnmVm*>{effect,survivor,root},
+            "visit remaining and appended animations exactly once in queue order");
+}
+
 void animation_curve_rollback(){
     // Exercise every byte, all word alignments and both unequal directions.
     // Raw byte arrays avoid constructing an invalid bool/float representation.
@@ -930,6 +992,8 @@ int main(int argc, char** argv) {
     all_player_shot_effects(asset);
     shared_otter_barriers(asset);
     borrowed_animation_graph();
+    animation_draw_queue_rollback();
+    animation_deletion_during_update();
     animation_page_rollback();
     animation_curve_rollback();
     recycled_item_rollback();
