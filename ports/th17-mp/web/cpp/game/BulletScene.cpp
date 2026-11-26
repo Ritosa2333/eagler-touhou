@@ -83,8 +83,10 @@ struct BulletScene::Slot final:BulletFrameHost,BulletContactHost {
         auto& owner=*scene.cancellation_owner;owner.rate=scene.manager.context.rate;
         const u32 handle=owner.create(scene.cancellation_bank,script,-1,0,position);
         if(!handle){scene.error=owner.error;return;}
-        if(cancelling)scene.cancellation_animations[index]=handle;
-        else if(auto* vm=owner.registry.find(handle)){vm->interpolators.invalidate();vm->interpolators.position.begin(30,6,{0,0,0},{velocity.x,velocity.y,velocity.z});}
+        if(!cancelling)if(auto* vm=owner.registry.find(handle)){
+            vm->interpolators.invalidate();
+            vm->interpolators.position.begin(30,6,{0,0,0},{velocity.x,velocity.y,velocity.z});
+        }
     }
     void graze_spark(const Vec3& position)override{scene.host.graze_spark(position);}
     void graze()override{scene.manager.graze_history[0]=wrapping_add(scene.manager.graze_history[0],1);scene.host.graze();}
@@ -111,7 +113,7 @@ BulletVisual* BulletScene::visual(u32 index)noexcept{
     auto& slot=*slots[index];slot.touch_visual();return &slot.visual;
 }
 void BulletScene::reset(){
-    manager.reset();cancellation_animations.fill(0);error.clear();
+    manager.reset();error.clear();
     for(auto& slot:slots){
         // A reset keeps the bound resource for appearances already loaded.
 #if TH17_MULTIPLAYER
@@ -144,7 +146,7 @@ bool BulletScene::cancel_slot(u32 index,i32 reward){error.clear();if(index>=slot
 #if TH17_MULTIPLAYER
 void BulletScene::save_rollback(multiplayer::FrameImage& image){
     manager.save_rollback(image);
-    image.save(cancellation_animations,error,drawing_disabled);
+    image.save(error,drawing_disabled);
     struct Active {
         Slot* slot;
         Slot::VisualFields fields;
