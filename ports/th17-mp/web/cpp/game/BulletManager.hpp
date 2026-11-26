@@ -12,13 +12,16 @@ private:
     friend class BulletCheckpoint;
     struct Slot {
         BulletState state;
-        std::weak_ptr<const BulletState> inactive_image;
+        std::shared_ptr<const BulletState> inactive_image;
         u32 free_next=UINT32_MAX,active_next=UINT32_MAX,active_previous=UINT32_MAX;
         bool active=false,pristine=true;
     };
     std::vector<Slot> slots;u32 free_head=UINT32_MAX,active_head=UINT32_MAX;
     BulletState pristine_state;
     std::array<u32,(capacity+31)/32> occupied{};
+    struct FreeImage;
+    std::shared_ptr<FreeImage> free_image;
+    bool free_image_dirty=true;
     BulletManagerHost& host;
     u32 acquire()noexcept;
 public:
@@ -30,7 +33,12 @@ public:
     void reset();void recycle(u32 slot)noexcept;
     bool emit(const BulletShooter&,float minimum_distance_squared)override;
     bool update();
-    BulletState* state(u32 slot)noexcept{return slot<capacity?&slots[slot].state:nullptr;}
+    BulletState* state(u32 slot)noexcept{
+        if(slot>=capacity)return nullptr;
+        auto& entry=slots[slot];
+        if(!entry.active&&!entry.pristine){entry.inactive_image.reset();free_image_dirty=true;}
+        return &entry.state;
+    }
     bool active(u32 slot)const noexcept{return slot<capacity&&slots[slot].active;}
     u32 first_active()const noexcept{return active_head;}
     u32 first_free()const noexcept{return free_head;}

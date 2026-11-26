@@ -3,57 +3,69 @@
 #include "../game/EnemyManager.hpp"
 
 namespace th17 {
+struct BulletManager::FreeImage {
+    struct Entry {u16 index;std::shared_ptr<const BulletState> state;};
+    std::vector<Entry> recycled;
+    u32 pristine_head=none;
+};
+
 void BulletManager::save_rollback(multiplayer::FrameImage& image){
     image.save(free_head,active_head,occupied,context,minimum_distance_squared,world_paused,
-        cancellation_rewards,graze_history,error,visible_count,draw_groups);
+        cancellation_rewards,graze_history,error,visible_count);
     static_assert(capacity <= UINT16_MAX);
     struct Active {
         u16 index;
         BulletState state;
         Active(u16 i,const BulletState& value):index(i),state(value){}
     };
-    struct Inactive {u16 index;std::shared_ptr<const BulletState> state;};
     struct Snapshot {
         std::vector<Active> active;
-        std::vector<Inactive> inactive;
+        decltype(BulletManager::draw_groups) draw_groups;
         void reset(){
             // A dense story pattern can keep over 700 bullets alive. Keep one
             // spare at that size so clearing an image does not force another
             // large allocation during the next repair.
             constexpr size_t maximum_cached_bytes=768*1024;
-            if(active.capacity()*sizeof(Active)+inactive.capacity()*sizeof(Inactive)>maximum_cached_bytes){
+            if(active.capacity()*sizeof(Active)>maximum_cached_bytes){
                 *this=Snapshot{};
                 return;
             }
-            active.clear();inactive.clear();
+            active.clear();
+            for(auto& group:draw_groups)group.clear();
         }
     };
     auto& snapshot=image.reuse<Snapshot>();
     auto& active=snapshot.active;
-    auto& inactive=snapshot.inactive;
+    snapshot.draw_groups=draw_groups;
     size_t active_count=0;
     for(u32 word:occupied)active_count+=__builtin_popcount(word);
     active.reserve((active_count+31)/32*32);
     for(u32 index=active_head;index!=none;index=slots[index].active_next)
         active.emplace_back(u16(index),slots[index].state);
-    // Allocation removes the head and recycling prepends a used slot. The
-    // untouched suffix therefore stays in its original descending order.
-    u32 pristine_head=free_head;
-    for(;pristine_head!=none&&!slots[pristine_head].pristine;pristine_head=slots[pristine_head].free_next){
-        auto& slot=slots[pristine_head];
-        // Reused bullets inherit fields from their previous life. The image
-        // stays immutable until this slot leaves the free list again.
-        auto cached=slot.inactive_image.lock();
-        if(!cached){
-            cached=std::shared_ptr<const BulletState>(new BulletState(slot.state));
-            slot.inactive_image=cached;
+    if(free_image_dirty){
+        // Multiple frames can share an unchanged free list. Keep a spare
+        // even between speculative bursts, and fork before changing a list
+        // retained by an earlier frame.
+        if(!free_image||!free_image.unique())free_image=std::make_shared<FreeImage>();
+        auto& saved=*free_image;
+        saved.recycled.clear();
+        // Allocation removes the head and recycling prepends a used slot.
+        // The untouched suffix stays in its original descending order.
+        u32 index=free_head;
+        for(;index!=none&&!slots[index].pristine;index=slots[index].free_next){
+            auto& slot=slots[index];
+            if(!slot.inactive_image)slot.inactive_image=std::make_shared<const BulletState>(slot.state);
+            saved.recycled.push_back({u16(index),slot.inactive_image});
         }
-        inactive.push_back({u16(pristine_head),std::move(cached)});
+        saved.pristine_head=index;
+        free_image_dirty=false;
     }
 #if TH17_ROOM_BENCHMARK
-    image.payload[image.BulletState]=u32(active.capacity()*sizeof(Active)+inactive.capacity()*sizeof(Inactive));
+    image.payload[image.BulletState]=u32(active.capacity()*sizeof(Active)+
+        free_image->recycled.capacity()*sizeof(FreeImage::Entry));
 #endif
-    image.restore_with([this,checkpoint=&snapshot,pristine_head]{
+    image.restore_with([this,checkpoint=&snapshot,free=free_image]{
+        const auto pristine_head=free->pristine_head;
         // Collision hosts keep permanent references into the slot array.
         for(u32 index=pristine_head;index!=none&&!slots[index].pristine;--index){
             auto& slot=slots[index];
@@ -62,12 +74,12 @@ void BulletManager::save_rollback(multiplayer::FrameImage& image){
             slot.state=pristine_state;slot.inactive_image.reset();slot.pristine=true;
         }
         u32 next=pristine_head;
-        for(auto cached=checkpoint->inactive.rbegin();cached!=checkpoint->inactive.rend();++cached){
+        for(auto cached=free->recycled.rbegin();cached!=free->recycled.rend();++cached){
             auto& slot=slots[cached->index];
             slot.active=false;slot.active_next=slot.active_previous=none;
             slot.free_next=next;
             next=cached->index;
-            if(slot.inactive_image.lock()!=cached->state)slot.state=*cached->state;
+            if(slot.inactive_image!=cached->state)slot.state=*cached->state;
             slot.inactive_image=cached->state;slot.pristine=false;
         }
         u32 previous=none;
@@ -78,6 +90,8 @@ void BulletManager::save_rollback(multiplayer::FrameImage& image){
             if(previous!=none)slots[previous].active_next=entry.index;
             previous=entry.index;
         }
+        draw_groups=checkpoint->draw_groups;
+        free_image=free;free_image_dirty=false;
         return true;
     });
 }

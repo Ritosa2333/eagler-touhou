@@ -761,6 +761,22 @@ void immutable_bullet_program(){
     require(later.restore()&&bullets.active(pristine),"adjacent bullet capture survives buffer reuse");
     require(free_image.restore()&&!bullets.active(pristine)&&bullets.first_free()==pristine,
             "reused bullet capture restores the latest free-list head");
+    later.clear();
+    free_image.clear();
+    bullets.draw_groups[2]={a,b};
+    bullets.save_rollback(free_image);
+    // A mutable access to a recycled slot must fork the free image even
+    // when its links did not change. The first capture retains its data.
+    const auto saved_grace=bullets.state(pristine)->offscreen_grace;
+    bullets.state(pristine)->offscreen_grace=77;
+    bullets.draw_groups[2]={b,a};
+    bullets.save_rollback(later);
+    require(free_image.restore()&&bullets.state(pristine)->offscreen_grace==saved_grace&&
+            bullets.draw_groups[2]==std::vector<u32>{a,b},
+            "restore idle projectile data and original drawing order");
+    require(later.restore()&&bullets.state(pristine)->offscreen_grace==77&&
+            bullets.draw_groups[2]==std::vector<u32>{b,a},
+            "restore a newer free image with identical links and edited state");
 }
 
 void frame_image_storage(){
@@ -831,6 +847,17 @@ void sparse_bullet_visual_rollback(){
         "live bullet image survives reused snapshot storage");
     require(older.restore()&&second->resource==&resource&&second->body.variables.integers[0]==0,
         "reset keeps bound resource while clearing the body");
+    older.clear();
+    newer.clear();
+    // An isolated capture can reuse both idle slots after the earlier
+    // images have been destroyed. Accessing one slot forks just its body.
+    scene.save_rollback(older);
+    scene.visual(1900)->body.variables.integers[0]=37;
+    scene.save_rollback(newer);
+    require(older.restore()&&second->body.variables.integers[0]==0,
+        "editing idle geometry does not alter an earlier isolated capture");
+    require(newer.restore()&&second->body.variables.integers[0]==37,
+        "restore edited idle geometry after changing branches");
 }
 
 void logical_animation_draw(){
