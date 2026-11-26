@@ -35,7 +35,6 @@ class BulletScene final:public BulletManagerHost {
     const std::string* failure()const noexcept override{return &error;}
 public:
     BulletManager manager;AnmResource* resource=nullptr;AnmEnvironment* environment=nullptr;AnmObjectHost* animation_objects=nullptr;
-    std::array<u32,BulletManager::capacity> cancellation_animations{};
     std::string error;
     bool drawing_disabled=false;
     BulletScene(BulletSceneHost&,Rng& game_random,Rng& visual_random);
