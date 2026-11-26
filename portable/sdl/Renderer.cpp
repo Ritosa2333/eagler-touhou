@@ -284,6 +284,9 @@ void Renderer::drain(){
   // may read existing depth. A span may have only one compatible depth-writing
   // group, whose internal primitive order remains unchanged after grouping.
   const auto additive=[this](const QueuedDraw& q){
+   // Screen fills can use the same upload, but still delimit spans that
+   // may change draw order. This includes translucent HUD health bars.
+   if(q.state.layout==attributes(VertexLayout::ScreenColor)&&q.topology!=Topology::Lines)return false;
    const auto& p=q.state.pipeline;
    if((p.depthTest&&p.depthCompare!=Compare::Always)||p.dither||!p.blend||p.separateAlphaBlend||
        p.blendEquation!=BlendEquation::Add||p.destinationBlend!=BlendFactor::One||
@@ -364,10 +367,10 @@ void Renderer::drain(){
 }
 void Renderer::discard(){batching=instancing=false;batchBytes.clear();worlds.clear();queuedDraws.clear();vertexArena.clear();instanceArena.clear();batchCount=0;}
 void Renderer::issue(const State& d,Topology primitive,u32 count,const void* data,u32 size,const void* index,IndexType indexFormat,const void* instance,u32 instanceSize,bool quads){
- // Textured geometry and concatenated cancellation lines share the span.
- // Keep untextured fills as explicit barriers: they include the health-bar
- // fill path, whose immediate rasterization is covered by pixel regressions.
- if(staged_uploads&&!draining&&!index&&(d.layout.uv!=VertexAttributes::absent||primitive==Topology::Lines)){
+ // Color fills, textured geometry and cancellation lines share one ordered
+ // vertex upload. Texture edits, clears, copies and direct draws still drain it.
+ const bool screenColor=d.layout==attributes(VertexLayout::ScreenColor);
+ if(staged_uploads&&!draining&&!index&&(d.layout.uv!=VertexAttributes::absent||primitive==Topology::Lines||screenColor)){
   const size_t alignment=d.stride*(quads?4:1);const u32 offset=u32((vertexArena.size()+alignment-1)/alignment*alignment),io=u32(instanceArena.size());
   vertexArena.resize(offset);
   if(size){
