@@ -18,6 +18,12 @@ const fixtureStage=Number(process.env.TH17_ROOM_STORY_STAGE||0);
 assert.ok(Number.isInteger(fixtureStage)&&fixtureStage>=0&&fixtureStage<=6);
 const fixtureCancelFrame=Number(process.env.TH17_ROOM_CANCEL_FRAME||0);
 assert.ok(Number.isSafeInteger(fixtureCancelFrame)&&fixtureCancelFrame>=0&&fixtureCancelFrame<0xffffffff);
+const fixtureCancelEnd=Number(process.env.TH17_ROOM_CANCEL_END??fixtureCancelFrame);
+const fixtureCancelMinimum=Number(process.env.TH17_ROOM_CANCEL_MIN_ACTIVE??0);
+assert.ok(Number.isSafeInteger(fixtureCancelEnd)&&fixtureCancelEnd>=fixtureCancelFrame&&fixtureCancelEnd<0xffffffff);
+assert.ok(Number.isSafeInteger(fixtureCancelMinimum)&&fixtureCancelMinimum>=0&&fixtureCancelMinimum<=2000);
+if(fixtureCancelMinimum||fixtureCancelEnd!==fixtureCancelFrame)
+ assert.ok(fixtureCancelFrame>0&&fixtureCancelMinimum>0,'A cancellation window needs a starting frame and a minimum active bullet count');
 const storyBulletFloor=Number(process.env.TH17_ROOM_STORY_BULLET_FLOOR||0);
 const storyBulletFrames=Number(process.env.TH17_ROOM_STORY_BULLET_FRAMES||0);
 const storySpellFrames=Number(process.env.TH17_ROOM_STORY_SPELL_FRAMES||0);
@@ -315,16 +321,20 @@ try{
     await pageFor(seat).waitForFunction(epoch=>ready.has(epoch),seat+1,{timeout:45000});
    }
    if(fixtureStage||liveExtra||fixtureCancelFrame)for(const frame of pages.flatMap(current=>current.frames().filter(frame=>frame.url().includes('/runtime/'))))
-    await frame.evaluate(({stage,liveExtra,cancelFrame})=>{
+    await frame.evaluate(({stage,liveExtra,cancelFrame,cancelEnd,cancelMinimum})=>{
      const open=Module._th17_room_open;
      Module._th17_room_open=(...args)=>{
       const ok=open(...args);
       if(ok&&stage&&!Module._th17_room_fixture_story_stage(stage))throw Error('Could not select benchmark story stage');
       if(ok&&liveExtra&&!Module._th17_room_fixture_live_extra())throw Error('Could not enable Extra touch input');
-      if(ok&&cancelFrame&&!Module._th17_room_fixture_cancel_at(cancelFrame))throw Error('Could not schedule bullet cancellation');
+      if(ok&&cancelFrame){
+       const scheduled=cancelMinimum?Module._th17_room_fixture_cancel_between(cancelFrame,cancelEnd,cancelMinimum):
+        Module._th17_room_fixture_cancel_at(cancelFrame);
+       if(!scheduled)throw Error('Could not schedule bullet cancellation');
+      }
       return ok;
      };
-    },{stage:fixtureStage,liveExtra,cancelFrame:fixtureCancelFrame});
+    },{stage:fixtureStage,liveExtra,cancelFrame:fixtureCancelFrame,cancelEnd:fixtureCancelEnd,cancelMinimum:fixtureCancelMinimum});
    if(independent)await Promise.all(pages.map((current,seat)=>current.evaluate(seat=>startRuntime(seat),seat)));
    else await page.evaluate(seats=>Promise.all(Array.from({length:seats},(_,seat)=>startRuntime(seat))),seats);
    if(musicDirectory)await Promise.all(Array.from({length:seats},async(_,seat)=>{
@@ -775,6 +785,7 @@ try{
     }else if(Date.now()-progressAt>20000)throw Error('Room stopped confirming input: '+JSON.stringify(status));
     if(throughStageTwo&&status.every(item=>item.diagnostics.phase===2))
      throw Error('The fixture reached the pause or game-over menu before the story sample was complete');
+    if(fixtureCancelFrame&&current<=fixtureCancelEnd)return false;
     if(throughStageTwo)return !verifySpectators&&status.every(item=>item.diagnostics.storyFrames>=storySamples);
     if(fixtureStage)return status.every(({samples,diagnostics})=>samples>=minimumSamples&&
      (diagnostics.storyBulletFrames||0)>=storyBulletFrames&&(diagnostics.storySpellFrames||0)>=storySpellFrames);
@@ -988,7 +999,10 @@ try{
     frames[seat].evaluate(()=>Array.from(touchInputs.keys())))):[];
    const otherTouches=touchFrames.slice(1).map(frames=>new Set(frames));
    const simultaneousTouchFrames=touchFrames[0]?.filter(frame=>otherTouches.every(touches=>touches.has(frame))).length;
-   const cancellation=fixtureCancelFrame?{frame:fixtureCancelFrame,count:first.get(fixtureCancelFrame+1)?.[54]}:undefined;
+   const cancellationSamples=fixtureCancelFrame?agreed.filter(([next,words])=>
+    next>fixtureCancelFrame&&next<=fixtureCancelEnd+1&&words[54]>0):[];
+   const cancelled=cancellationSamples[0];
+   const cancellation=cancelled?{frame:cancelled[0]-1,count:cancelled[1][54]}:undefined;
    reports.push({room,seats,comparedFrames:agreed.length,maxEnemyBullets,maxLasers,activeSpellFrames,dialogueFrames,bossNonspellFrames,stageTwoFrames,stageThreeFrames,keyboardMovement,fightLoad,ghostRevival,denseWindows,cancellation,
     ...(movingSeats.length===1?{touchEvents:movingSeats[0].touchEvents,touchDelivery:movingSeats[0].touchDelivery}:{}),
     ...(movingSeats.length>1?{movingSeats,simultaneousTouchFrames}:{}),
@@ -996,7 +1010,10 @@ try{
     ...(priorMemory?{matchedMemory:compareMemory(priorMemory.samples,finaleSamples),lateMatchedMemory:compareMemory(priorMemory.samples,finaleSamples,lateStart)}:{}),
     settledPeaks:settledPeaks.filter(peak=>peak.bullets||peak.lasers),diagnostics,initialPower:initial.slice(24,24+seats),initialLives,last,difference});
    if(coverageFailure)throw coverageFailure;
-   if(cancellation)assert.ok(cancellation.count>0,'Cancellation fixture must reach active projectiles');
+   if(fixtureCancelFrame){
+    assert.equal(cancellationSamples.length,1,'Cancellation fixture must clear active projectiles once across confirmed frames');
+    assert.ok(cancellation.count>=Math.max(1,fixtureCancelMinimum),'Cancellation fixture must meet the active projectile threshold');
+   }
    if(verifySpectators){
     const spectatorReports=[];
     for(const {label,frame} of viewers){
@@ -1121,6 +1138,7 @@ try{
  await writeFile(resolve(out,'room-report.json'),JSON.stringify({rollback,extended,difficulty,version:manifest.version,wasm:manifest.execution.sha256,
   throughStageTwo,throughStageThree,fixtureStage,denseExtra,extraBoss,extraFinale,independent,
   ...(fixtureStage?{storyBulletFloor,storyBulletFrames,storySpellFrames}:{}),
+  ...(fixtureCancelFrame?{cancellationWindow:{first:fixtureCancelFrame,last:fixtureCancelEnd,minimum:Math.max(1,fixtureCancelMinimum)}}:{}),
   ...(seatRenderScales?{seatRenderScales}:{renderScale}),music,cpuProfile,traceGaps,
   ...(tracePhases?{phaseOrder:['input','capture','restore','confirm','canvas','pcm','imageRelease','update','draw','flow']}:{}),
   ...(traceRefresh?{refreshTraceFields:['rafTimestamp','enteredAt','exitedAt','frame','advancedTicks','presented','waitFlags','submittedAt']}:{}),
