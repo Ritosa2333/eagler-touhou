@@ -735,6 +735,32 @@ void immutable_bullet_program(){
             "reused bullet capture restores the latest free-list head");
 }
 
+void frame_image_storage(){
+    // Force the typed save to spill beyond the small arena and put a
+    // resource-owning callable behind it with a stricter alignment.
+    struct alignas(64) Lease {
+        std::shared_ptr<unsigned> value;
+        bool operator()()const{
+            return reinterpret_cast<std::uintptr_t>(this)%alignof(Lease)==0&&*value==7;
+        }
+    };
+    std::array<unsigned,8192> value{};
+    auto resource=std::make_shared<unsigned>(7);
+    std::weak_ptr<unsigned> lifetime=resource;
+    multiplayer::FrameImage first,second;
+    value.back()=31;first.save(value);first.restore_with(Lease{resource});
+    value.back()=55;second.save(value);second.restore_with(Lease{resource});
+    resource.reset();
+
+    require(first.restore()&&value.back()==31,"restore spilled rollback values and aligned action");
+    first.clear();
+    require(!lifetime.expired()&&second.restore()&&value.back()==55,"clearing an image preserves another image's lease");
+    second.clear();
+    require(lifetime.expired(),"destroy all frame-owned actions before releasing the arena");
+    value.back()=72;first.save(value);value.back()=0;
+    require(first.restore()&&value.back()==72,"reuse an image after clearing its storage");
+}
+
 void sparse_bullet_visual_rollback(){
     struct Host final:BulletSceneHost{
         PlayerCollision collision;
@@ -1045,6 +1071,7 @@ int main(int argc, char** argv) {
     animation_page_order();
     spell_record_rollback();
     immutable_bullet_program();
+    frame_image_storage();
     sparse_bullet_visual_rollback();
     logical_animation_draw();
     laser_restore(asset);
