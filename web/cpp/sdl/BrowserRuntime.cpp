@@ -111,6 +111,8 @@ struct RoomRuntime final : multiplayer::World {
  i32 benchmark_story_stage=0;
  bool benchmark_scripted_extra=true;
  u32 benchmark_cancel_frame=Netplay::INVALID_FRAME;
+ u32 benchmark_cancel_end=0,benchmark_cancel_minimum=0;
+ bool benchmark_cancelled=false;
  std::array<u32,4> benchmark_history{};
 #endif
 
@@ -173,6 +175,9 @@ struct RoomRuntime final : multiplayer::World {
   // Keep it until the corrected simulation consumes that frame.
   if(restored_checkpoint==frame)return true;
   clear_image(saved);saved.has_image=true;saved.image.save(main_input);
+#if TH17_ROOM_BENCHMARK
+  if(benchmark_cancel_minimum)saved.image.save(benchmark_cancelled);
+#endif
   const double begin=trace?emscripten_get_now():0;
   const bool ok=app->save_rollback(saved.image);
   if(trace){++capture_count;capture_us+=u32((emscripten_get_now()-begin)*1000);}
@@ -296,20 +301,28 @@ struct RoomRuntime final : multiplayer::World {
   if(auto* scene=app->scene();scene&&(scene->battle.stage==7||benchmark_story_stage)){
    for(u32 seat=0;seat<scene->battle.pilot_count();++seat)scene->battle.pilot(seat).life.invulnerability.set(2);
   }
-  if(number==benchmark_cancel_frame){
-   auto* scene=app->scene();
-   if(!scene||!scene->active()){
+  if(!benchmark_cancelled&&number>=benchmark_cancel_frame&&number<=benchmark_cancel_end){
+   if(auto* scene=app->scene();scene&&scene->active()){
+    auto& bullets=*scene->battle.bullet_scene;
+    u32 active=0;
+    bullets.manager.each_occupied([&](u32 index){
+     const auto phase=bullets.manager.state(index)->phase;
+     active+=phase!=0&&phase!=3&&phase!=4;
+     return true;
+    });
+    if(active>=benchmark_cancel_minimum){
+     if(!bullets.cancel_all(0)){
+      app->room_sounds=nullptr;
+      return app->fail(bullets.error);
+     }
+     cancelled=active;
+     // Exact-frame fixtures are restored and run again at the same frame.
+     // Windowed fixtures carry this flag in each speculative image.
+     benchmark_cancelled=benchmark_cancel_minimum!=0;
+    }
+   }else if(!benchmark_cancel_minimum){
     app->room_sounds=nullptr;
     return app->fail("Cancellation fixture needs an active stage");
-   }
-   auto& bullets=*scene->battle.bullet_scene;
-   for(u32 i=bullets.manager.next_occupied(0);i!=BulletManager::none;i=bullets.manager.next_occupied(i+1)){
-    const auto phase=bullets.manager.state(i)->phase;
-    if(phase!=0&&phase!=3&&phase!=4)++cancelled;
-   }
-   if(!bullets.cancel_all(0)){
-    app->room_sounds=nullptr;
-    return app->fail(bullets.error);
    }
   }
   if(number==800&&benchmark_ghost_seat<setup.seats){
@@ -782,7 +795,17 @@ EMSCRIPTEN_KEEPALIVE int th17_room_fixture_live_extra(){
 EMSCRIPTEN_KEEPALIVE int th17_room_fixture_cancel_at(unsigned frame){
  using namespace th17::sdl;
  if(!room||!frame||room->entered)return 0;
- room->benchmark_cancel_frame=frame;
+ room->benchmark_cancel_frame=room->benchmark_cancel_end=frame;
+ room->benchmark_cancel_minimum=0;
+ return 1;
+}
+EMSCRIPTEN_KEEPALIVE int th17_room_fixture_cancel_between(unsigned first,unsigned last,unsigned minimum){
+ using namespace th17::sdl;
+ if(!room||room->entered||!first||last<first||last==Netplay::INVALID_FRAME||
+    !minimum||minimum>th17::BulletManager::capacity)return 0;
+ room->benchmark_cancel_frame=first;
+ room->benchmark_cancel_end=last;
+ room->benchmark_cancel_minimum=minimum;
  return 1;
 }
 #endif
