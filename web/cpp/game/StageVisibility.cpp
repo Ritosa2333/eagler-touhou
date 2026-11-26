@@ -32,8 +32,22 @@ bool StageVisibility::visible(const StageObject& o,const Vec3& instance,std::arr
     const float right=float(origin.x+384),bottom=float(origin.y+448);
     float min_x=float(right+8),max_x=float(origin.x-8),min_y=float(bottom+8),max_y=float(origin.y-8);
     const auto intersects=[&]{return max_x>=origin.x&&min_x<=right&&max_y>=origin.y&&min_y<=bottom;};
-    for(u32 i=0;i<boxes.size();++i){const auto p=boxes[i];float q[4];for(u32 c=0;c<4;++c)q[c]=float(float(float(float(p.x*fixed.m[c])+float(p.y*fixed.m[4+c]))+float(p.z*fixed.m[8+c]))+translation[c]);const float estimate=float(1.f/q[3]),w=float(float(estimate+estimate)-float(float(estimate*q[3])*estimate));const Vec3 point{float(q[0]*w),float(q[1]*w),float(q[2]*w)};if(projected)(*projected)[i]=point;
-        if(!(point.z>=0&&point.z<=1))continue;if(point.x<min_x)min_x=point.x;if(point.x>max_x)max_x=point.x;if(point.y<min_y)min_y=point.y;if(point.y>max_y)max_y=point.y;
+    for(u32 i=0;i<boxes.size();++i){
+        const auto p=boxes[i];
+        const auto component=[&](u32 c){
+            return float(float(float(float(p.x*fixed.m[c])+float(p.y*fixed.m[4+c]))+
+                         float(p.z*fixed.m[8+c]))+translation[c]);
+        };
+        const float q_w=component(3),estimate=float(1.f/q_w);
+        const float w=float(float(estimate+estimate)-float(float(estimate*q_w)*estimate));
+        const float depth=float(component(2)*w);
+        const bool in_depth=depth>=0&&depth<=1;
+        // X and Y only affect visibility for a point within the depth range.
+        if(!projected&&!in_depth)continue;
+        const Vec3 point{float(component(0)*w),float(component(1)*w),depth};
+        if(projected)(*projected)[i]=point;
+        if(!in_depth)continue;
+        if(point.x<min_x)min_x=point.x;if(point.x>max_x)max_x=point.x;if(point.y<min_y)min_y=point.y;if(point.y>max_y)max_y=point.y;
         // Further points can only widen the accumulated bounds.
         if(!projected&&intersects())return true;
     }
