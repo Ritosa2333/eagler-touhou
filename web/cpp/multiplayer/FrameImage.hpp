@@ -1,11 +1,14 @@
 #pragma once
 #include <algorithm>
 #include <memory>
+#include <memory_resource>
+#include <array>
+#include <cstddef>
+#include <new>
 #include <tuple>
 #include <utility>
 #include <vector>
 #if TH17_ROOM_BENCHMARK
-#include <array>
 #include <cstdint>
 #endif
 
@@ -52,9 +55,31 @@ private:
     BufferPool local_pool;
     BufferPool* shared_pool=nullptr;
     std::vector<std::unique_ptr<Reusable>> buffers;
-    std::vector<std::unique_ptr<Step>> steps;
+    // Most saves are small typed steps whose lifetime is the entire image.
+    // Place them together and keep heap spill storage available for an image
+    // with many enemies or projectiles without moving any stored step.
+    static constexpr size_t step_storage_bytes=16*1024;
+    alignas(std::max_align_t) std::array<std::byte,step_storage_bytes> step_bytes;
+    std::pmr::monotonic_buffer_resource step_memory{step_bytes.data(),step_bytes.size()};
+    std::vector<Step*> steps;
+
+    template<class T,class... Args> void store_step(Args&&... args){
+        // Reserve the pointer slot first. Once the typed step is live,
+        // publishing its address must not need another allocation.
+        if(steps.size()==steps.capacity())steps.reserve(steps.size()*2+8);
+        void* slot=step_memory.allocate(sizeof(T),alignof(T));
+        steps.push_back(new (slot) T(std::forward<Args>(args)...));
+    }
+    void release_steps(){
+        // Steps own script leases and saved values. Destroy them before
+        // clearing the arena or making the image's reusable buffers visible.
+        for(auto* step:steps)std::destroy_at(step);
+        steps.clear();
+        step_memory.release();
+    }
     BufferPool& pool(){return shared_pool?*shared_pool:local_pool;}
 public:
+    ~FrameImage(){release_steps();}
 #if TH17_ROOM_BENCHMARK
     enum Payload { BulletState, BulletVisual, ItemVisual, IdleItemVisual, Animation, PayloadCount };
     std::array<std::uint32_t,PayloadCount> payload{};
@@ -76,18 +101,18 @@ public:
         }
         return static_cast<Storage<T>&>(*buffers.back()).data;
     }
-    template<class F> void restore_with(F action){steps.push_back(std::make_unique<Action<F>>(std::move(action)));}
+    template<class F> void restore_with(F action){store_step<Action<F>>(std::move(action));}
     template<class... T> void save(T&... values){
         // Construct the snapshot in its final storage. Moving a closure that
         // contains inline projectile pools copies those entire arrays again.
-        steps.push_back(std::make_unique<Values<T...>>(values...));
+        store_step<Values<T...>>(values...);
     }
     bool restore()const{
         for(const auto& step:steps)if(!step->restore())return false;
         return true;
     }
     void clear(){
-        steps.clear();
+        release_steps();
         if(!buffers.empty()){
             auto& cache=pool();
             for(auto& buffer:buffers){
