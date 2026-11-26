@@ -808,6 +808,12 @@ EMSCRIPTEN_KEEPALIVE int th17_room_fixture_cancel_between(unsigned first,unsigne
  room->benchmark_cancel_minimum=minimum;
  return 1;
 }
+EMSCRIPTEN_KEEPALIVE int th17_room_fixture_predict_touch(unsigned first,unsigned end){
+ using namespace th17::sdl;
+ if(!room||room->entered||!room->setup.rollback||first>=end)return 0;
+ room->session.benchmark_predict_touch_between(first,end);
+ return 1;
+}
 #endif
 EMSCRIPTEN_KEEPALIVE unsigned th17_room_wait_state(){
  using namespace th17::sdl;
