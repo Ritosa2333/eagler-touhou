@@ -793,7 +793,8 @@ EMSCRIPTEN_KEEPALIVE unsigned th17_room_wait_state(){
  return (room->session.repair_pending()?1u:0u)|
         (room->barrier==room->session.next_frame()?2u:0u)|
         (!app->can_rollback()?4u:0u)|
-        (scene&&scene->battle.dialogue_present()?8u:0u);
+        (scene&&scene->battle.dialogue_present()?8u:0u)|
+        (room->session.touch_wait_pending()?16u:0u);
 }
 EMSCRIPTEN_KEEPALIVE const unsigned* th17_room_input_frontiers(){
  using namespace th17::sdl;

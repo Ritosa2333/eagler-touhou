@@ -78,7 +78,7 @@ Windows 从 Visual Studio 开发者终端执行，可加 `-DCMAKE_LINKER_TYPE=SY
 
 加 `--dense-extra` 记录 Extra 的密集区段、活跃堆采样峰值和 Wasm 线性内存高水位。耗时统计以最近确认帧的敌弹数量分组，密集组从 256 颗开始，采样限于游戏画面。用 `TH17_ROOM_SAMPLES` 调整每个房间的确认帧样本数。
 
-触控渲染压测使用 `--independent-pages --touch-drag --check-presentation --trace-gaps --trace-phases`，通过 `TH17_ROOM_SEATS=3`、`TH17_ROOM_TOUCH_SEATS=0,1,2` 和 `TH17_ROOM_CPU_THROTTLE=4` 给三席施加同一负载。专用压测包可用 `TH17_ROOM_STORY_STAGE=4`、`5` 或 `6` 直进相应关卡，或用 `TH17_ROOM_DIFFICULTY=4` 进入 Extra 并接收触控。设置 `TH17_ROOM_CANCEL_FRAME` 会在指定联机帧调用游戏的全场消弹路径。报告保存确认后的消弹数量和相邻画面提交的间隔。压测包在 Canvas 提交完成后立即取时间戳，P95/P99 使用该间隔。回调耗时用于定位输入、回滚、绘制和音频开销。将 `TH17_ROOM_DELAY_MS` 和 `TH17_ROOM_JITTER_MS` 都设为 `0` 可直接使用原始网络发送路径。
+触控渲染压测使用 `--independent-pages --touch-drag --check-presentation --trace-gaps --trace-phases`，通过 `TH17_ROOM_SEATS=3`、`TH17_ROOM_TOUCH_SEATS=0,1,2` 和 `TH17_ROOM_CPU_THROTTLE=4` 给三席施加同一负载。专用压测包可用 `TH17_ROOM_STORY_STAGE=4`、`5` 或 `6` 直进相应关卡，或用 `TH17_ROOM_DIFFICULTY=4` 进入 Extra 并接收触控。设置 `TH17_ROOM_CANCEL_FRAME` 会在指定联机帧调用游戏的全场消弹路径。报告保存确认后的消弹数量和相邻画面提交的间隔。压测包在 Canvas 提交完成后立即取时间戳，P95/P99 使用该间隔。回调耗时用于定位输入、回滚、绘制和音频开销。 加上 `--trace-refresh` 会记录滑动时的每一次浏览器刷新回调，包括没有游戏更新的刷新。用回调时间戳和画面提交时间分辨浏览器调度、输入等待和渲染开销。将 `TH17_ROOM_DELAY_MS` 和 `TH17_ROOM_JITTER_MS` 都设为 `0` 可直接使用原始网络发送路径。
 
 连续触控场景默认测量联机模拟帧 `[600, 1800)`，可通过 `TH17_ROOM_TOUCH_START` 和 `TH17_ROOM_TOUCH_END` 移到关卡的后段，并相应提高 `TH17_ROOM_SAMPLES`。`TH17_ROOM_CPU_WARMUP_THROUGH` 允许先经过关头，在滑动窗口开始前对所有指定席位应用 CPU 限速。
 

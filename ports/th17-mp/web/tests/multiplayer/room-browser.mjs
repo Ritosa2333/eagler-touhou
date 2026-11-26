@@ -38,9 +38,11 @@ const independent=process.argv.includes('--independent-pages');
 const cpuProfile=process.argv.includes('--cpu-profile');
 const traceGaps=process.argv.includes('--trace-gaps');
 const tracePhases=process.argv.includes('--trace-phases');
+const traceRefresh=process.argv.includes('--trace-refresh');
 assert.ok(!tracePhases||traceGaps,'Phase timing requires gap tracing');
 const touchComparison=process.argv.includes('--touch-comparison');
 const touchDrag=touchComparison||process.argv.includes('--touch-drag');
+assert.ok(!traceRefresh||touchDrag,'Refresh tracing requires a touch window');
 const dragStart=Number(process.env.TH17_ROOM_TOUCH_START??600);
 const dragEnd=Number(process.env.TH17_ROOM_TOUCH_END??1800);
 assert.ok(Number.isSafeInteger(dragStart)&&Number.isSafeInteger(dragEnd)&&dragStart>=121&&dragEnd-dragStart>500);
@@ -233,6 +235,30 @@ try{
    netplayUrl:endpoint+new URLSearchParams({room,run:String(start.serial),member:room+'-private-'+seat}),
   }));
   const contexts=await Promise.all(Array.from({length:independent?seats:1},()=>browser.newContext({viewport:{width:independent?640:seats*640,height:480}})));
+  if(traceRefresh)await Promise.all(contexts.map(context=>context.addInitScript(()=>{
+   const request=window.requestAnimationFrame.bind(window),wrapped=new WeakMap();
+   window.requestAnimationFrame=callback=>{
+    // Emscripten's animation-frame loop registers the same named callback
+    // on each refresh. Other callers keep their original callbacks.
+    if(callback.name!=='tick')return request(callback);
+    let measured=wrapped.get(callback);
+    if(!measured){
+     measured=stamp=>{
+      const trace=globalThis.th17Refresh;
+      if(!trace?.dragging)return callback(stamp);
+      const row=[stamp,performance.now(),0,0,0,0,0,0];
+      trace.current=row;
+      try{return callback(stamp);}finally{
+       row[2]=performance.now();
+       trace.current=null;
+       trace.rows.push(row);
+      }
+     };
+     wrapped.set(callback,measured);
+    }
+    return request(measured);
+   };
+  })));
   if(glTrace)await Promise.all(contexts.map(context=>context.addInitScript(()=>{
    globalThis.__th17GlCalls={};
    for(const name of ['enableVertexAttribArray','vertexAttribDivisor','vertexAttribPointer','drawArraysInstanced']){
@@ -340,7 +366,7 @@ try{
     },1000/120);
    },{seat:touchSeat,touchWindow,touchComparison,stagger:touchSeats.length>1?1:0});
    for(const [seat,frame] of frames.entries()){
-    await frame.evaluate(({seat,rollback,extended,throughStageTwo,storyStage,fixtureStage,storyBulletFloor,denseExtra,extraBoss,extraFinale,storyTiming,injectDelay,traceGaps,tracePhases,verifyTransfer,verifyGhost,challenge,touchDrag,touchSeats,touchWindow,symmetricDelay,observeDisplay,recordDrawWork,fixtureCancelFrame})=>{
+    await frame.evaluate(({seat,rollback,extended,throughStageTwo,storyStage,fixtureStage,storyBulletFloor,denseExtra,extraBoss,extraFinale,storyTiming,injectDelay,traceGaps,tracePhases,traceRefresh,verifyTransfer,verifyGhost,challenge,touchDrag,touchSeats,touchWindow,symmetricDelay,observeDisplay,recordDrawWork,fixtureCancelFrame})=>{
      const callback=Module.onGameFrame;
      if(traceGaps&&!Module._th17_room_wait_state)throw Error('Gap trace requires a runtime with room wait state');
      globalThis.stopRoomMeasurement=()=>{Module.onGameFrame=callback;};
@@ -419,6 +445,7 @@ try{
      globalThis.storyTimeline={};
      globalThis.touchPresentIntervals=new Map();
      globalThis.touchCosts={};
+     if(traceRefresh)globalThis.th17Refresh={dragging:false,current:null,rows:[]};
      globalThis.touchLayoutReads=0;
      if(touchDrag){
       const measure=Module.canvas.getBoundingClientRect.bind(Module.canvas);
@@ -457,6 +484,14 @@ try{
       const phasePointer=tracePhases?Module._th17_room_phase_costs(1)>>>2:0;
       const touchPhase=n<touchWindow.keyboard?'stationary':n<touchWindow.start?'keyboard':
        n<touchWindow.end?'dragging':'released';
+      if(traceRefresh){
+       const trace=globalThis.th17Refresh;
+       trace.dragging=touchPhase==='dragging';
+       const row=trace.current;
+       if(row){
+        row[3]=n;row[4]=ticks;row[5]=presented;row[6]=waitState;row[7]=submitted;
+       }
+      }
       const stage=storyState?.[3];
       if(n>120)displayPhase=touchDrag?touchPhase:stage?'stage'+stage:undefined;
       displaySegment=observeDisplay&&!touchDrag&&fixtureStage&&stage===fixtureStage&&n>120?displayPhase+'/'+segment:undefined;
@@ -640,7 +675,7 @@ try{
       Module._th17_key(45,+(seat===1&&n>=185&&n<193||extended&&n>=1800&&(n+seat*420)%840<9||
        denseExtra&&n>=1500&&(n+seat*420)%720<9));
      };
-    },{seat,rollback,extended,throughStageTwo,storyStage,fixtureStage,storyBulletFloor,denseExtra,extraBoss,extraFinale,traceGaps,tracePhases,verifyTransfer,verifyGhost,challenge,touchDrag,touchSeats,touchWindow,symmetricDelay,observeDisplay,recordDrawWork,fixtureCancelFrame,injectDelay,storyTiming:checkPresentation});
+    },{seat,rollback,extended,throughStageTwo,storyStage,fixtureStage,storyBulletFloor,denseExtra,extraBoss,extraFinale,traceGaps,tracePhases,traceRefresh,verifyTransfer,verifyGhost,challenge,touchDrag,touchSeats,touchWindow,symmetricDelay,observeDisplay,recordDrawWork,fixtureCancelFrame,injectDelay,storyTiming:checkPresentation});
    }
    const viewers=[];
    let matchedOpening=false;
@@ -824,6 +859,7 @@ try{
       overFrameBudget:gaps.filter(gap=>gap>1000/60).length,
       over25Ms:gaps.filter(gap=>gap>25).length,
      }])),
+     refreshTrace:globalThis.th17Refresh?.rows,
      touchCosts,displayIntervals:globalThis.displayIntervals,
      dragGapsMs:globalThis.drawWork?touchPresentIntervals.get('dragging'):undefined,drawWork:globalThis.drawWork,
      ...(traceGaps?{browserTimeOrigin:performance.timeOrigin}:{}),
@@ -855,6 +891,12 @@ try{
     for(const [seat,lane] of diagnostics.entries()){
      const scale=seatRenderScales?.[seat]??renderScale;
      assert.deepEqual(lane.canvas,[640*scale,480*scale],`Seat ${seat+1} uses its requested output resolution`);
+    }
+   }
+   if(traceRefresh){
+    for(const lane of diagnostics){
+     assert.ok(lane.refreshTrace.filter(row=>row[5]&&row[7]).length>500,
+      'trace the Emscripten refreshes containing actual canvas commits');
     }
    }
    if(checkPresentation){
@@ -1081,6 +1123,7 @@ try{
   ...(fixtureStage?{storyBulletFloor,storyBulletFrames,storySpellFrames}:{}),
   ...(seatRenderScales?{seatRenderScales}:{renderScale}),music,cpuProfile,traceGaps,
   ...(tracePhases?{phaseOrder:['input','capture','restore','confirm','canvas','pcm','imageRelease','update','draw','flow']}:{}),
+  ...(traceRefresh?{refreshTraceFields:['rafTimestamp','enteredAt','exitedAt','frame','advancedTicks','presented','waitFlags','submittedAt']}:{}),
   ...(recordDrawWork?{drawWorkFields:['frame','confirmed','timeMs','presented','ticks','callbackMs','physicalDrawUs',
    'logicalDrawUs','canvasUs','updateUs','captureUs','restoreUs','bullets','flowUs','drawCalls','drawBatches']}:{}),
   glTrace,touchDrag,touchComparison,touchWindow,touchSeat,touchSeats,observeDisplay,throttleSeat,symmetricDelay,
