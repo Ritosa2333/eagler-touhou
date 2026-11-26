@@ -57,7 +57,7 @@ struct RoomPhaseTimer {
 };
 struct RoomRuntime final : multiplayer::World {
 #if TH17_ROOM_BENCHMARK
- using Status=std::array<u32,54>;
+ using Status=std::array<u32,55>;
 #else
  using Status=std::array<u32,44>;
 #endif
@@ -109,6 +109,8 @@ struct RoomRuntime final : multiplayer::World {
  u32 benchmark_input_frame=0;
  u32 benchmark_ghost_seat=3;
  i32 benchmark_story_stage=0;
+ bool benchmark_scripted_extra=true;
+ u32 benchmark_cancel_frame=Netplay::INVALID_FRAME;
  std::array<u32,4> benchmark_history{};
 #endif
 
@@ -290,8 +292,25 @@ struct RoomRuntime final : multiplayer::World {
   }
   const auto bosses_before=app->scene()?app->scene()->battle.enemy_world.boss_ids:std::array<u32,3>{};
 #if TH17_ROOM_BENCHMARK
+  u32 cancelled=0;
   if(auto* scene=app->scene();scene&&(scene->battle.stage==7||benchmark_story_stage)){
    for(u32 seat=0;seat<scene->battle.pilot_count();++seat)scene->battle.pilot(seat).life.invulnerability.set(2);
+  }
+  if(number==benchmark_cancel_frame){
+   auto* scene=app->scene();
+   if(!scene||!scene->active()){
+    app->room_sounds=nullptr;
+    return app->fail("Cancellation fixture needs an active stage");
+   }
+   auto& bullets=*scene->battle.bullet_scene;
+   for(u32 i=bullets.manager.next_occupied(0);i!=BulletManager::none;i=bullets.manager.next_occupied(i+1)){
+    const auto phase=bullets.manager.state(i)->phase;
+    if(phase!=0&&phase!=3&&phase!=4)++cancelled;
+   }
+   if(!bullets.cancel_all(0)){
+    app->room_sounds=nullptr;
+    return app->fail(bullets.error);
+   }
   }
   if(number==800&&benchmark_ghost_seat<setup.seats){
    auto* scene=app->scene();
@@ -328,6 +347,9 @@ struct RoomRuntime final : multiplayer::World {
   if(barrier==number)barrier=Netplay::INVALID_FRAME;
   if(trace){
    output.snapshot=status(number+1);
+#if TH17_ROOM_BENCHMARK
+   output.snapshot[54]=cancelled;
+#endif
    if(logical)++logical_draws;
   }
   if(previous_draw_mode&&logical){
@@ -356,7 +378,7 @@ struct RoomRuntime final : multiplayer::World {
  bool capture_physical(u32 held,const PlayerTouch& touch){
   Netplay::FrameInput sample(u16(held&0x3fbu));
 #if TH17_ROOM_BENCHMARK
-  if(setup.difficulty==4){
+  if(setup.difficulty==4&&benchmark_scripted_extra){
    // Use the physical capture index so real network pacing and corrections
    // do not change the input sequence between benchmark builds.
    const u32 n=benchmark_input_frame++;
@@ -751,6 +773,18 @@ EMSCRIPTEN_KEEPALIVE int th17_room_fixture_ghost(unsigned seat){
  room->benchmark_ghost_seat=seat;
  return 1;
 }
+EMSCRIPTEN_KEEPALIVE int th17_room_fixture_live_extra(){
+ using namespace th17::sdl;
+ if(!room||room->setup.difficulty!=4||room->entered)return 0;
+ room->benchmark_scripted_extra=false;
+ return 1;
+}
+EMSCRIPTEN_KEEPALIVE int th17_room_fixture_cancel_at(unsigned frame){
+ using namespace th17::sdl;
+ if(!room||!frame||room->entered)return 0;
+ room->benchmark_cancel_frame=frame;
+ return 1;
+}
 #endif
 EMSCRIPTEN_KEEPALIVE unsigned th17_room_wait_state(){
  using namespace th17::sdl;
@@ -785,6 +819,12 @@ EMSCRIPTEN_KEEPALIVE const unsigned* th17_room_load(){
 #if TH17_ROOM_BENCHMARK
 EMSCRIPTEN_KEEPALIVE unsigned th17_room_benchmark_story_status_size(){return th17::sdl::RoomRuntime::Status{}.size();}
 EMSCRIPTEN_KEEPALIVE const unsigned* th17_room_benchmark_draw(){return th17::sdl::room_benchmark_draw.data();}
+EMSCRIPTEN_KEEPALIVE const unsigned* th17_room_benchmark_renderer(){
+ using namespace th17::sdl;
+ static std::array<unsigned,2> value{};
+ value=app?std::array<unsigned,2>{app->graphics.backend.stats.calls,app->graphics.backend.stats.batches}:std::array<unsigned,2>{};
+ return value.data();
+}
 EMSCRIPTEN_KEEPALIVE const unsigned* th17_room_benchmark_history(){
  static const std::array<unsigned,4> empty{};
  return th17::sdl::room?th17::sdl::room->benchmark_history.data():empty.data();
