@@ -56,7 +56,8 @@ bool Session::begin(const SessionSetup& setup, std::uint64_t now_ms) {
     capture_clock_.Reset();
     capture_now_us_ = 0;
     capture_lead_ = 0;
-    forward_deferred_ = false;
+    forward_deferred_ = continuous_touch_ = false;
+    touch_wait_frame_ = Netplay::INVALID_FRAME;
     next_capture_ = next_commit_ = replay_end_ = 0;
     corrections_ = resimulated_ = 0;
     error_ = nullptr;
@@ -143,7 +144,8 @@ void Session::capture_phase(bool confirmed, std::uint64_t now_us, bool continuou
         confirmed ? Netplay::ConfirmedInputClock::MaxLead : replay_end_ ? 3u : waiting ? 2u : 0u;
     // Keep the sampling deadline established by the last physical input.
     // Entering an exact-input phase must not postpone an already due sample.
-    capture_lead_ = lead;
+    continuous_touch_ = setup_.rollback && continuous_touch;
+    capture_lead_ = continuous_touch_ ? std::max(lead, 2u) : lead;
     // A peer's already-transmitted simulation head proves this lane is
     // behind even before accounting for the transit time. Keep sampling
     // while it recovers, with at most two future physical slots queued.
@@ -190,6 +192,24 @@ Session::Tick Session::simulate(World& world) {
     if (!frame && (!next_capture_ || confirmed == Netplay::INVALID_FRAME || confirmed < setup_.delay)) return Tick::Waiting;
     const bool speculative = confirmed == Netplay::INVALID_FRAME || frame > confirmed;
     if (!decision.canAdvance || (speculative && !world.can_predict())) return Tick::Waiting;
+    // Continuous absolute targets rarely match an extrapolated drag at a
+    // turn. With the local slot already sent, give near-arriving touch
+    // samples one refresh to catch up before paying for a checkpoint.
+    if (speculative && continuous_touch_ && !replay_end_ &&
+        confirmed != Netplay::INVALID_FRAME && confirmed + 1 == frame &&
+        touch_wait_frame_ != frame && !behind_peer()) {
+        bool missing_touch = false;
+        for (unsigned seat = 0; seat < setup_.seats; ++seat) {
+            const auto& input = decision.inputs[seat];
+            if ((decision.predictedMask & (1u << seat)) &&
+                input.analogMode == Netplay::AnalogMode::DirectTouch && input.unlimited)
+                missing_touch = true;
+        }
+        if (missing_touch) {
+            touch_wait_frame_ = frame;
+            return Tick::Waiting;
+        }
+    }
     if (speculative && !world.capture(frame)) {
         fail("TH17 could not capture the rollback state");
         return Tick::Failed;

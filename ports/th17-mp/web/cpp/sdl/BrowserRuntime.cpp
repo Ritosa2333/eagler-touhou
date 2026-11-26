@@ -25,7 +25,7 @@
 #include <eagler/netplay/SpectatorStageView.hpp>
 #include <eagler/replay/Workspace.hpp>
 #endif
-EM_JS(void, th17_browser_frame, (int ok,double milliseconds,unsigned ticks,int presented), { Module["onGameFrame"]?.(ok,milliseconds,ticks,presented); });
+EM_JS(void, th17_browser_frame, (int ok,double milliseconds,unsigned ticks,int presented,double submitted), { Module["onGameFrame"]?.(ok,milliseconds,ticks,presented,submitted); });
 EM_JS(void, th17_browser_frame_begin, (), { Module["onGameFrameStart"]?.(); });
 EM_JS(int, th17_host_has_focus, (), {
  try { return parent.document.hasFocus() && !parent.document.hidden ? 1 : 0; }
@@ -634,7 +634,7 @@ void queue_early_room_capture(double next_tick){
      room->session.repair_pending()||!room->session.can_capture_early())return;
   if(!sample_and_tick(capture_time,true)){
    running=false;
-   th17_browser_frame(0,0,0,0);
+   th17_browser_frame(0,0,0,0,0);
   }
  },reinterpret_cast<void*>(token),int(std::max(1.,next_tick-now-8.)));
 }
@@ -943,11 +943,16 @@ EMSCRIPTEN_KEEPALIVE void th17_loop_start(){
 #endif
   if(ok&&completed)ok=ThpracUi::render(*app);
   bool presented;
+  double submitted=0;
   {
 #if TH17_MULTIPLAYER
    const RoomPhaseTimer timing{Canvas};
 #endif
-   presented=app->graphics.backend.commit();app->graphics.backend.defer=false;
+   presented=app->graphics.backend.commit();
+#if TH17_ROOM_BENCHMARK
+   if(presented)submitted=emscripten_get_now();
+#endif
+   app->graphics.backend.defer=false;
   }
   {
 #if TH17_MULTIPLAYER
@@ -960,7 +965,7 @@ EMSCRIPTEN_KEEPALIVE void th17_loop_start(){
   if(ok&&completed)queue_early_room_capture(time+(period-cadence.debt)*1000);
 #endif
   if(ok&&presented)++presentation_frames;const double elapsed=time-presentation_start;if(elapsed>=1000){presentation_fps=float(presentation_frames*1000./elapsed);presentation_start=time;presentation_frames=0;}
-  if(work||presented||elapsed>=1000)th17_browser_frame(ok?1:0,emscripten_get_now()-begin,completed,presented);
+  if(work||presented||elapsed>=1000)th17_browser_frame(ok?1:0,emscripten_get_now()-begin,completed,presented,submitted);
   if(!ok||app->exiting)running=false;return running?EM_TRUE:EM_FALSE;
  },reinterpret_cast<void*>(uintptr_t(++loop_epoch)));
 }

@@ -22,18 +22,31 @@ StageVisibility::StageVisibility(const AnmCamera& camera,const GraphicsViewport&
     Matrix4 world;world.identity();
     fixed=matrix_product(matrix_product(matrix_product(world,camera.view),camera.projection),screen);
 }
-bool StageVisibility::visible(const StageObject& o,const Vec3& instance,std::array<Vec3,16>* projected)const noexcept{
-    const Vec3 d{float(float(o.position.x+instance.x)-camera.eye.x),float(float(o.position.y+instance.y)-camera.eye.y),float(float(o.position.z+instance.z)-camera.eye.z)};const float distance=float(float(float(d.y*d.y)+float(d.x*d.x))+float(d.z*d.z));if(distance>distance_squared)return false;
-    const float hx=float(o.size.x*.5f),hy=float(o.size.y*.5f),hz=float(o.size.z*.5f),x0=float(o.position.x-hx),x1=float(o.position.x+hx),y0=float(o.position.y-hy),y1=float(o.position.y+hy),z0=float(o.position.z-hz),z1=float(o.position.z+hz),x=o.position.x,z=o.position.z;
-    const std::array<Vec3,16> boxes={{{x1,y1,z1},{x1,y1,z0},{x1,y0,z1},{x1,y0,z0},{x0,y1,z1},{x0,y1,z0},{x0,y0,z1},{x0,y0,z0},{x,y0,z0},{x,y1,z0},{x,y0,z1},{x,y1,z1},{x,y0,z},{x,y1,z},{x,y0,float(z-float(hz*.5f))},{x,y1,float(z+float(hz*.5f))}}};
+StageVisibility::Bounds StageVisibility::bounds(const StageObject& o)noexcept{
+    const float hx=float(o.size.x*.5f),hy=float(o.size.y*.5f),hz=float(o.size.z*.5f);
+    const float x=o.position.x,z=o.position.z;
+    const float x0=float(x-hx),x1=float(x+hx),y0=float(o.position.y-hy),y1=float(o.position.y+hy);
+    const float z0=float(z-hz),z1=float(z+hz);
+    return {o.position, {{
+        {x1,y1,z1},{x1,y1,z0},{x1,y0,z1},{x1,y0,z0},
+        {x0,y1,z1},{x0,y1,z0},{x0,y0,z1},{x0,y0,z0},
+        {x,y0,z0},{x,y1,z0},{x,y0,z1},{x,y1,z1},
+        {x,y0,z},{x,y1,z},{x,y0,float(z-float(hz*.5f))},{x,y1,float(z+float(hz*.5f))}
+    }}};
+}
+bool StageVisibility::visible(const Bounds& bounds,const Vec3& instance,std::array<Vec3,16>* projected)const noexcept{
+    const auto& center=bounds.center;
+    const Vec3 d{float(float(center.x+instance.x)-camera.eye.x),float(float(center.y+instance.y)-camera.eye.y),float(float(center.z+instance.z)-camera.eye.z)};
+    const float distance=float(float(float(d.y*d.y)+float(d.x*d.x))+float(d.z*d.z));
+    if(distance>distance_squared)return false;
     // STD instances differ only in the last world matrix row. Keep the
     // original multiplication order for that row and share the other three.
     const auto translation=multiply_translation(multiply_translation(multiply_translation({instance.x,instance.y,instance.z,1},camera.view),camera.projection),screen);
     const float right=float(origin.x+384),bottom=float(origin.y+448);
     float min_x=float(right+8),max_x=float(origin.x-8),min_y=float(bottom+8),max_y=float(origin.y-8);
     const auto intersects=[&]{return max_x>=origin.x&&min_x<=right&&max_y>=origin.y&&min_y<=bottom;};
-    for(u32 i=0;i<boxes.size();++i){
-        const auto p=boxes[i];
+    for(u32 i=0;i<bounds.points.size();++i){
+        const auto p=bounds.points[i];
         const auto component=[&](u32 c){
             return float(float(float(float(p.x*fixed.m[c])+float(p.y*fixed.m[4+c]))+
                          float(p.z*fixed.m[8+c]))+translation[c]);
@@ -52,6 +65,9 @@ bool StageVisibility::visible(const StageObject& o,const Vec3& instance,std::arr
         if(!projected&&intersects())return true;
     }
     return intersects();
+}
+bool StageVisibility::visible(const StageObject& object,const Vec3& instance,std::array<Vec3,16>* projected)const noexcept{
+    return visible(bounds(object),instance,projected);
 }
 bool stage_visible(const StageObject& object,const Vec3& instance,const AnmCamera& camera,const GraphicsViewport& viewport,Vec2 origin,float distance_squared,std::array<Vec3,16>* projected)noexcept{
     return StageVisibility(camera,viewport,origin,distance_squared).visible(object,instance,projected);

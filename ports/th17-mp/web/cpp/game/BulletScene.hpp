@@ -26,6 +26,9 @@ class BulletScene final:public BulletManagerHost {
     BulletSceneHost& host;Rng& game_random;Rng& visual_random;
     AnmManager* cancellation_owner=nullptr;i32 cancellation_bank=-1;
     std::vector<std::unique_ptr<Slot>> slots;
+#if TH17_MULTIPLAYER
+    std::vector<u16> touched_slots;
+#endif
     BulletFrameHost& bullet(u32 slot)override;
     void prepare(u32 slot,BulletFrameContext& context)override;
     void play(i32 id)override;
