@@ -84,6 +84,8 @@ Windows 从 Visual Studio 开发者终端执行，可加 `-DCMAKE_LINKER_TYPE=SY
 
 大量消弹可同时设置 `TH17_ROOM_CANCEL_FRAME`、`TH17_ROOM_CANCEL_END` 和 `TH17_ROOM_CANCEL_MIN_ACTIVE`。压测在含起止帧的窗口内首次达到活动敌弹阈值时调用全场消弹，确认后记录实际消弹帧和数量。窗口内未达到阈值，或出现多次已确认消弹，测试失败。
 
+联机专用压测包可在连续触控测试中加上 `--predict-touch`，在滑动窗口内直接预测迟到的绝对触屏输入。报告记录 `predictTouch`，用于对照两组实际画面提交的时序。
+
 Extra Boss 压测为构建和打包命令同时加 `--room-benchmark`，并为 `TH17_OUTPUT` 和 `EAGLER_RUNTIME_OUTPUT` 指定独立目录。用该包运行 `room-browser.mjs --extra-boss`，三席按物理采样编号发送固定输入，并使用碰撞保护持续经过原版非符和符卡。报告分开记录快照、逻辑绘制和实际绘制耗时。`TH17_ROOM_TICKS` 指定结束确认帧，`TH17_ROOM_BASELINE` 指向同一输入长度的旧版报告，以核对 Boss 段落和终点状态。复测在基线关底 Boss 开始前 1500 帧应用 CPU 限速。
 
 使用 `--extra-finale` 跑完关底最后一张符卡，并核对关底十张符卡的覆盖范围。此模式从第 9000 个确认帧应用 CPU 限速。房主样本记录在 `heap-samples.json`。基线与复测按同一模拟帧、弹量、激光数、符卡号和快照数配对，分别报告活跃 Wasm 堆与各类快照数组的容量。

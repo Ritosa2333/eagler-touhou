@@ -58,6 +58,9 @@ bool Session::begin(const SessionSetup& setup, std::uint64_t now_ms) {
     capture_lead_ = 0;
     forward_deferred_ = continuous_touch_ = false;
     touch_wait_frame_ = Netplay::INVALID_FRAME;
+#if TH17_ROOM_BENCHMARK
+    benchmark_touch_first_=benchmark_touch_end_=0;
+#endif
     next_capture_ = next_commit_ = replay_end_ = 0;
     corrections_ = resimulated_ = 0;
     error_ = nullptr;
@@ -205,7 +208,11 @@ Session::Tick Session::simulate(World& world) {
                 input.analogMode == Netplay::AnalogMode::DirectTouch && input.unlimited)
                 missing_touch = true;
         }
-        if (missing_touch) {
+        if (missing_touch
+#if TH17_ROOM_BENCHMARK
+            && (frame<benchmark_touch_first_||frame>=benchmark_touch_end_)
+#endif
+        ) {
             touch_wait_frame_ = frame;
             return Tick::Waiting;
         }

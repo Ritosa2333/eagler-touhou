@@ -66,6 +66,11 @@ public:
     std::uint32_t resimulated_frames() const { return resimulated_; }
     std::array<unsigned, 7> input_frontiers() const;
     const char* error() const;
+#if TH17_ROOM_BENCHMARK
+    void benchmark_predict_touch_between(unsigned first, unsigned end) {
+        benchmark_touch_first_=first;benchmark_touch_end_=end;
+    }
+#endif
 
 private:
     bool fail(const char*);
@@ -81,6 +86,9 @@ private:
     std::uint32_t capture_lead_ = 0;
     bool forward_deferred_ = false, continuous_touch_ = false;
     std::uint32_t touch_wait_frame_ = Netplay::INVALID_FRAME;
+#if TH17_ROOM_BENCHMARK
+    std::uint32_t benchmark_touch_first_=0,benchmark_touch_end_=0;
+#endif
     std::uint32_t next_capture_ = 0, next_commit_ = 0, replay_end_ = 0;
     std::uint32_t corrections_ = 0, resimulated_ = 0;
     const char* error_ = nullptr;

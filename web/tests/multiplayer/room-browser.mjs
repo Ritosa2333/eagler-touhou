@@ -48,6 +48,8 @@ const traceRefresh=process.argv.includes('--trace-refresh');
 assert.ok(!tracePhases||traceGaps,'Phase timing requires gap tracing');
 const touchComparison=process.argv.includes('--touch-comparison');
 const touchDrag=touchComparison||process.argv.includes('--touch-drag');
+const predictTouch=process.argv.includes('--predict-touch');
+assert.ok(!predictTouch||touchDrag&&rollback,'Immediate touch prediction requires a rollback drag run');
 assert.ok(!traceRefresh||touchDrag,'Refresh tracing requires a touch window');
 const dragStart=Number(process.env.TH17_ROOM_TOUCH_START??600);
 const dragEnd=Number(process.env.TH17_ROOM_TOUCH_END??1800);
@@ -92,6 +94,7 @@ const jitterMs=Number(process.env.TH17_ROOM_JITTER_MS||0);
 const injectDelay=rollback&&(delayMs>0||jitterMs>0);
 const cpuThrottle=Number(process.env.TH17_ROOM_CPU_THROTTLE||1);
 const manifest=JSON.parse(await readFile(resolve(runtime,'manifest.json'),'utf8'));
+if(predictTouch)assert.ok(manifest.features.roomBenchmark,'Immediate touch prediction requires the benchmark runtime');
 const liveExtra=touchDrag&&!denseExtra&&difficulty===4&&manifest.features.roomBenchmark;
 const recordDrawWork=touchDrag&&tracePhases&&manifest.features.roomBenchmark;
 if(fixtureCancelFrame)assert.ok(manifest.features.roomBenchmark,'Cancellation fixture requires the benchmark runtime');
@@ -320,13 +323,15 @@ try{
     await pageFor(seat).evaluate(seat=>addRuntime(seat),seat);
     await pageFor(seat).waitForFunction(epoch=>ready.has(epoch),seat+1,{timeout:45000});
    }
-   if(fixtureStage||liveExtra||fixtureCancelFrame)for(const frame of pages.flatMap(current=>current.frames().filter(frame=>frame.url().includes('/runtime/'))))
-    await frame.evaluate(({stage,liveExtra,cancelFrame,cancelEnd,cancelMinimum})=>{
+   if(fixtureStage||liveExtra||fixtureCancelFrame||predictTouch)for(const frame of pages.flatMap(current=>current.frames().filter(frame=>frame.url().includes('/runtime/'))))
+    await frame.evaluate(({stage,liveExtra,cancelFrame,cancelEnd,cancelMinimum,predictTouch,touchWindow})=>{
      const open=Module._th17_room_open;
      Module._th17_room_open=(...args)=>{
       const ok=open(...args);
       if(ok&&stage&&!Module._th17_room_fixture_story_stage(stage))throw Error('Could not select benchmark story stage');
       if(ok&&liveExtra&&!Module._th17_room_fixture_live_extra())throw Error('Could not enable Extra touch input');
+      if(ok&&predictTouch&&!Module._th17_room_fixture_predict_touch(touchWindow.start,touchWindow.end))
+       throw Error('Could not schedule immediate touch prediction');
       if(ok&&cancelFrame){
        const scheduled=cancelMinimum?Module._th17_room_fixture_cancel_between(cancelFrame,cancelEnd,cancelMinimum):
         Module._th17_room_fixture_cancel_at(cancelFrame);
@@ -334,7 +339,7 @@ try{
       }
       return ok;
      };
-    },{stage:fixtureStage,liveExtra,cancelFrame:fixtureCancelFrame,cancelEnd:fixtureCancelEnd,cancelMinimum:fixtureCancelMinimum});
+    },{stage:fixtureStage,liveExtra,cancelFrame:fixtureCancelFrame,cancelEnd:fixtureCancelEnd,cancelMinimum:fixtureCancelMinimum,predictTouch,touchWindow});
    if(independent)await Promise.all(pages.map((current,seat)=>current.evaluate(seat=>startRuntime(seat),seat)));
    else await page.evaluate(seats=>Promise.all(Array.from({length:seats},(_,seat)=>startRuntime(seat))),seats);
    if(musicDirectory)await Promise.all(Array.from({length:seats},async(_,seat)=>{
@@ -1144,7 +1149,7 @@ try{
   ...(traceRefresh?{refreshTraceFields:['rafTimestamp','enteredAt','exitedAt','frame','advancedTicks','presented','waitFlags','submittedAt']}:{}),
   ...(recordDrawWork?{drawWorkFields:['frame','confirmed','timeMs','presented','ticks','callbackMs','physicalDrawUs',
    'logicalDrawUs','canvasUs','updateUs','captureUs','restoreUs','bullets','flowUs','drawCalls','drawBatches']}:{}),
-  glTrace,touchDrag,touchComparison,touchWindow,touchSeat,touchSeats,observeDisplay,throttleSeat,symmetricDelay,
+  glTrace,touchDrag,touchComparison,predictTouch,touchWindow,touchSeat,touchSeats,observeDisplay,throttleSeat,symmetricDelay,
   injectedDelayMs:rollback?delayMs:0,jitterMs:rollback?jitterMs:0,cpuThrottle,cpuWarmupThrough,reports},null,2)+'\n');
  if(finaleSamples)await writeFile(resolve(out,'heap-samples.json'),JSON.stringify({
   fields:['nextFrame','bullets','spell','heap','lasers','snapshots','unusedCapacity','bulletState','bulletVisual','itemVisual','idleItemVisual','animation'],
