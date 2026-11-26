@@ -32,7 +32,8 @@ struct BulletScene::Slot final:BulletFrameHost,BulletContactHost {
         explicit VisualImage(const Slot& slot):body(slot.visual.body),fields(slot){}
         void restore(Slot& slot)const{slot.visual.body=body;fields.restore(slot);}
     };
-    std::weak_ptr<const VisualImage> idle_image;
+    // An untouched idle body can be reused across separate rollback bursts.
+    std::shared_ptr<const VisualImage> idle_image;
     multiplayer::AnmCheckpoint::Cache rollback_curves;
     bool visual_touched=false;
 #endif
@@ -172,9 +173,8 @@ void BulletScene::save_rollback(multiplayer::FrameImage& image){
         }
     };
     auto& checkpoint=image.reuse<Snapshot>();
-    // The list contains only slots that have received a visual mutation. A
-    // checkpoint keeps static idle visuals shared and preserves full bodies
-    // for live bullets or VMs observed through the animation graph.
+    // The list contains only slots that have received a visual mutation.
+    // Live bullets and VMs observed through the graph own full checkpoints.
     for(u16 i:touched_slots){
         auto& slot=*slots[i];auto& v=slot.visual;
         if(!v.resource)continue;
@@ -185,12 +185,8 @@ void BulletScene::save_rollback(multiplayer::FrameImage& image){
             slot.idle_image.reset();
             checkpoint.active.emplace_back(slot,checkpoint.storage);
         }else{
-            auto cached=slot.idle_image.lock();
-            if(!cached){
-                cached=std::shared_ptr<const Slot::VisualImage>(new Slot::VisualImage(slot));
-                slot.idle_image=cached;
-            }
-            checkpoint.idle.push_back({&slot,std::move(cached)});
+            if(!slot.idle_image)slot.idle_image=std::make_shared<const Slot::VisualImage>(slot);
+            checkpoint.idle.push_back({&slot,slot.idle_image});
         }
     }
 #if TH17_ROOM_BENCHMARK
@@ -205,7 +201,7 @@ void BulletScene::save_rollback(multiplayer::FrameImage& image){
             row.fields.restore(*row.slot);
         }
         for(const auto& row:saved->idle){
-            if(row.slot->idle_image.lock()!=row.image)row.image->restore(*row.slot);
+            if(row.slot->idle_image!=row.image)row.image->restore(*row.slot);
             row.slot->idle_image=row.image;
         }
         for(u16 i:touched_slots){
