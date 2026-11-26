@@ -1945,7 +1945,7 @@
     "th17": {
       "normal": "ports/th17",
       "multiplayer": "ports/th17-mp",
-      "base": "f43d418ab4ff0b4726334836ea7668fc8e7920c6",
+      "base": "8a7a9c6d279fc5f288c6770c64d07bd74f3ce7f2",
       "history": [
         {
           "kind": "manual",
@@ -2194,6 +2194,19 @@
             "ports/th17-mp/web/cpp/game/StageVisibility.cpp"
           ],
           "note": "普通版和多人版同步接收按状态索引的渲染批次与分段景物投影。联机压测包添加 Extra 触控和定帧消弹，普通运行入口沿用原有规则。已合并普通版投影并保留双父链写回。"
+        },
+        {
+          "kind": "manual",
+          "base": "f43d418ab4ff0b4726334836ea7668fc8e7920c6",
+          "source": "8a7a9c6d279fc5f288c6770c64d07bd74f3ce7f2",
+          "targetHead": "f264a66c33c42544cc3507f0f8d6bc85175063c0",
+          "paths": [
+            "ports/th17-mp/web/cpp/game/StageScene.cpp",
+            "ports/th17-mp/web/cpp/game/StageScene.hpp",
+            "ports/th17-mp/web/cpp/game/StageVisibility.cpp",
+            "ports/th17-mp/web/cpp/game/StageVisibility.hpp"
+          ],
+          "note": "普通版和多人版同步预计算场景裁剪点并按实际相机状态复用裁剪结果。多人版另外重写批量消弹和回滚快照，并在压测包记录实际画面提交时刻。已合并普通版投影并保留双父链写回。"
         }
       ]
     },
