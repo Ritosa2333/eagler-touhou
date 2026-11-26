@@ -208,11 +208,11 @@ Session::Tick Session::simulate(World& world) {
                 input.analogMode == Netplay::AnalogMode::DirectTouch && input.unlimited)
                 missing_touch = true;
         }
-        if (missing_touch
 #if TH17_ROOM_BENCHMARK
-            && (frame<benchmark_touch_first_||frame>=benchmark_touch_end_)
+        if (missing_touch && frame>=benchmark_touch_first_ && frame<benchmark_touch_end_ &&
+            (!benchmark_touch_budgeted_||world.reserve_touch_prediction())) missing_touch=false;
 #endif
-        ) {
+        if (missing_touch) {
             touch_wait_frame_ = frame;
             return Tick::Waiting;
         }
