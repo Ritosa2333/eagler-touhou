@@ -1,6 +1,7 @@
 #include "Session.hpp"
 #include "ReplayArchive.hpp"
 #include "FrameState.hpp"
+#include "TouchPredictionBudget.hpp"
 #include <array>
 #include <cstdlib>
 #include <deque>
@@ -341,6 +342,22 @@ void continuous_touch_pipeline(){
         "a missing sample falls back to ordinary rollback after one attempt");
 }
 
+void touch_prediction_budget(){
+    using Budget=th17::multiplayer::TouchPredictionBudget;
+    Budget budget;
+    const auto predict=Budget::Decision::Predict;
+    const auto deadline=Budget::Decision::Deadline;
+    const auto credit=Budget::Decision::Credit;
+    require(budget.reserve(100,105,8)==deadline,"decline work that cannot finish this refresh");
+    require(budget.reserve(100,116,8)==predict&&budget.reserve(100,116,8)==predict,
+            "admit a short burst when enough credit was saved");
+    require(budget.reserve(100,116,8)==credit,"bound the burst across multiple attempts");
+    require(budget.reserve(160,176,8)==predict,"refill from elapsed time");
+    budget.repair_overran(166);
+    require(budget.reserve(245,261,8)==credit,"cool down after a repair overrun");
+    require(budget.reserve(246,262,8)==predict,"resume once recovery credit is available");
+}
+
 void confirmed_input_pipeline() {
     Link a,b;
     a.links[1]=&b;b.links[0]=&a;
@@ -389,6 +406,7 @@ int main() {
     incompatible_room(true);
     confirmed_input_pipeline();
     continuous_touch_pipeline();
+    touch_prediction_budget();
     challenge_replay_rules();
     std::cout << "TH17 session transport, late correction and confirmed output passed\n";
 }

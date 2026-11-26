@@ -49,7 +49,9 @@ assert.ok(!tracePhases||traceGaps,'Phase timing requires gap tracing');
 const touchComparison=process.argv.includes('--touch-comparison');
 const touchDrag=touchComparison||process.argv.includes('--touch-drag');
 const predictTouch=process.argv.includes('--predict-touch');
-assert.ok(!predictTouch||touchDrag&&rollback,'Immediate touch prediction requires a rollback drag run');
+const budgetTouch=process.argv.includes('--budget-touch');
+assert.ok(!(predictTouch&&budgetTouch),'Choose one touch prediction policy');
+assert.ok(!(predictTouch||budgetTouch)||touchDrag&&rollback,'Touch prediction requires a rollback drag run');
 assert.ok(!traceRefresh||touchDrag,'Refresh tracing requires a touch window');
 const dragStart=Number(process.env.TH17_ROOM_TOUCH_START??600);
 const dragEnd=Number(process.env.TH17_ROOM_TOUCH_END??1800);
@@ -94,7 +96,7 @@ const jitterMs=Number(process.env.TH17_ROOM_JITTER_MS||0);
 const injectDelay=rollback&&(delayMs>0||jitterMs>0);
 const cpuThrottle=Number(process.env.TH17_ROOM_CPU_THROTTLE||1);
 const manifest=JSON.parse(await readFile(resolve(runtime,'manifest.json'),'utf8'));
-if(predictTouch)assert.ok(manifest.features.roomBenchmark,'Immediate touch prediction requires the benchmark runtime');
+if(predictTouch||budgetTouch)assert.ok(manifest.features.roomBenchmark,'Touch prediction requires the benchmark runtime');
 const liveExtra=touchDrag&&!denseExtra&&difficulty===4&&manifest.features.roomBenchmark;
 const recordDrawWork=touchDrag&&tracePhases&&manifest.features.roomBenchmark;
 if(fixtureCancelFrame)assert.ok(manifest.features.roomBenchmark,'Cancellation fixture requires the benchmark runtime');
@@ -323,15 +325,15 @@ try{
     await pageFor(seat).evaluate(seat=>addRuntime(seat),seat);
     await pageFor(seat).waitForFunction(epoch=>ready.has(epoch),seat+1,{timeout:45000});
    }
-   if(fixtureStage||liveExtra||fixtureCancelFrame||predictTouch)for(const frame of pages.flatMap(current=>current.frames().filter(frame=>frame.url().includes('/runtime/'))))
-    await frame.evaluate(({stage,liveExtra,cancelFrame,cancelEnd,cancelMinimum,predictTouch,touchWindow})=>{
+   if(fixtureStage||liveExtra||fixtureCancelFrame||predictTouch||budgetTouch)for(const frame of pages.flatMap(current=>current.frames().filter(frame=>frame.url().includes('/runtime/'))))
+    await frame.evaluate(({stage,liveExtra,cancelFrame,cancelEnd,cancelMinimum,predictTouch,budgetTouch,touchWindow})=>{
      const open=Module._th17_room_open;
      Module._th17_room_open=(...args)=>{
       const ok=open(...args);
       if(ok&&stage&&!Module._th17_room_fixture_story_stage(stage))throw Error('Could not select benchmark story stage');
       if(ok&&liveExtra&&!Module._th17_room_fixture_live_extra())throw Error('Could not enable Extra touch input');
-      if(ok&&predictTouch&&!Module._th17_room_fixture_predict_touch(touchWindow.start,touchWindow.end))
-       throw Error('Could not schedule immediate touch prediction');
+      if(ok&&(predictTouch||budgetTouch)&&!Module._th17_room_fixture_predict_touch(touchWindow.start,touchWindow.end,+budgetTouch))
+       throw Error('Could not schedule touch prediction');
       if(ok&&cancelFrame){
        const scheduled=cancelMinimum?Module._th17_room_fixture_cancel_between(cancelFrame,cancelEnd,cancelMinimum):
         Module._th17_room_fixture_cancel_at(cancelFrame);
@@ -339,7 +341,7 @@ try{
       }
       return ok;
      };
-    },{stage:fixtureStage,liveExtra,cancelFrame:fixtureCancelFrame,cancelEnd:fixtureCancelEnd,cancelMinimum:fixtureCancelMinimum,predictTouch,touchWindow});
+    },{stage:fixtureStage,liveExtra,cancelFrame:fixtureCancelFrame,cancelEnd:fixtureCancelEnd,cancelMinimum:fixtureCancelMinimum,predictTouch,budgetTouch,touchWindow});
    if(independent)await Promise.all(pages.map((current,seat)=>current.evaluate(seat=>startRuntime(seat),seat)));
    else await page.evaluate(seats=>Promise.all(Array.from({length:seats},(_,seat)=>startRuntime(seat))),seats);
    if(musicDirectory)await Promise.all(Array.from({length:seats},async(_,seat)=>{
@@ -824,7 +826,7 @@ try{
     assert.deepEqual(initial.slice(24,24+seats),Array(seats).fill(difficulty===4?400:100),'all pilots start with the stage power');
    const initialLives=Array.from({length:seats},(_,seat)=>initial[14+seat*4]);
    if(verifyTransfer)assert.deepEqual(initialLives,seats===2?[1,3]:[1,3,2],'one life goes to P2 without changing P3');
-   const diagnostics=await Promise.all(frames.map(frame=>frame.evaluate(({extraBoss,traceGaps,storyBulletFloor})=>{
+   const diagnostics=await Promise.all(frames.map(frame=>frame.evaluate(({extraBoss,traceGaps,storyBulletFloor,budgetTouch})=>{
     const summarize=values=>{
      values.sort((a,b)=>a-b);
      return {count:values.length,p50:values[Math.floor(values.length*.5)],p95:values[Math.floor(values.length*.95)],p99:values[Math.floor(values.length*.99)],max:values.at(-1)};
@@ -833,6 +835,12 @@ try{
     const liveHeapBytes=load?Module.HEAPU32[load+1]:null;
     const pointer=Module._th17_room_performance?.()>>>2;
     const [captures,captureUs,replaySlices,logicalDraws,stageCorrections,bossCorrections,spellCorrections]=pointer?Module.HEAPU32.subarray(pointer,pointer+7):[];
+    let touchBudget;
+    if(budgetTouch){
+     const at=Module._th17_room_benchmark_touch_budget()>>>2;
+     const [predictions,deadlineDeferrals,creditDeferrals,repairOverruns]=Module.HEAPU32.subarray(at,at+4);
+     touchBudget={predictions,deadlineDeferrals,creditDeferrals,repairOverruns};
+    }
     const bossCosts=[];
     if(extraBoss)for(const boss of new Set(frameCosts.map(entry=>entry.boss).filter(Boolean))){
      const aggregate=rows=>{
@@ -876,7 +884,7 @@ try{
       over25Ms:gaps.filter(gap=>gap>25).length,
      }])),
      refreshTrace:globalThis.th17Refresh?.rows,
-     touchCosts,displayIntervals:globalThis.displayIntervals,
+     touchCosts,touchBudget,displayIntervals:globalThis.displayIntervals,
      dragGapsMs:globalThis.drawWork?touchPresentIntervals.get('dragging'):undefined,drawWork:globalThis.drawWork,
      ...(traceGaps?{browserTimeOrigin:performance.timeOrigin}:{}),
      storyTimeline,
@@ -902,7 +910,7 @@ try{
      repairs:summarize(frameCosts.filter(entry=>entry.repair).map(entry=>entry.time)),
      denseUpdates:summarize(frameCosts.filter(entry=>!entry.repair&&entry.bullets>=(storyBulletFloor||256)).map(entry=>entry.time)),
      denseRepairs:summarize(frameCosts.filter(entry=>entry.repair&&entry.bullets>=(storyBulletFloor||256)).map(entry=>entry.time))};
-   },{extraBoss,traceGaps,storyBulletFloor})));
+   },{extraBoss,traceGaps,storyBulletFloor,budgetTouch})));
    if(seatRenderScales||checkPresentation){
     for(const [seat,lane] of diagnostics.entries()){
      const scale=seatRenderScales?.[seat]??renderScale;
@@ -1149,7 +1157,7 @@ try{
   ...(traceRefresh?{refreshTraceFields:['rafTimestamp','enteredAt','exitedAt','frame','advancedTicks','presented','waitFlags','submittedAt']}:{}),
   ...(recordDrawWork?{drawWorkFields:['frame','confirmed','timeMs','presented','ticks','callbackMs','physicalDrawUs',
    'logicalDrawUs','canvasUs','updateUs','captureUs','restoreUs','bullets','flowUs','drawCalls','drawBatches']}:{}),
-  glTrace,touchDrag,touchComparison,predictTouch,touchWindow,touchSeat,touchSeats,observeDisplay,throttleSeat,symmetricDelay,
+  glTrace,touchDrag,touchComparison,predictTouch,budgetTouch,touchWindow,touchSeat,touchSeats,observeDisplay,throttleSeat,symmetricDelay,
   injectedDelayMs:rollback?delayMs:0,jitterMs:rollback?jitterMs:0,cpuThrottle,cpuWarmupThrough,reports},null,2)+'\n');
  if(finaleSamples)await writeFile(resolve(out,'heap-samples.json'),JSON.stringify({
   fields:['nextFrame','bullets','spell','heap','lasers','snapshots','unusedCapacity','bulletState','bulletVisual','itemVisual','idleItemVisual','animation'],

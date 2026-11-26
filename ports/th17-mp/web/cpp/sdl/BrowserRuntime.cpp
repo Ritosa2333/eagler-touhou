@@ -19,6 +19,9 @@
 #include "../multiplayer/FrameImage.hpp"
 #include "../multiplayer/ReplayArchive.hpp"
 #include "../multiplayer/StageEntry.hpp"
+#if TH17_ROOM_BENCHMARK
+#include "../multiplayer/TouchPredictionBudget.hpp"
+#endif
 #include <eagler/netplay/BrowserPeerTransport.hpp>
 #include <eagler/input/LocalPlayerCue.hpp>
 #include <eagler/netplay/SpectatorStagePublisher.hpp>
@@ -114,6 +117,8 @@ struct RoomRuntime final : multiplayer::World {
  u32 benchmark_cancel_end=0,benchmark_cancel_minimum=0;
  bool benchmark_cancelled=false;
  std::array<u32,4> benchmark_history{};
+ multiplayer::TouchPredictionBudget touch_budget;
+ std::array<u32,4> touch_budget_stats{};
 #endif
 
  RoomRuntime(){for(auto& frame:history)frame.image.use_buffer_pool(snapshot_buffers);}
@@ -165,6 +170,15 @@ struct RoomRuntime final : multiplayer::World {
   return now+cost+1<std::max(refresh_deadline,refresh_start+3);
  }
  bool blocked() const override{return app->room_barrier;}
+#if TH17_ROOM_BENCHMARK
+ bool reserve_touch_prediction() override{
+  using Decision=multiplayer::TouchPredictionBudget::Decision;
+  const auto decision=app->graphics.backend.presentation_pending()?Decision::Deadline:
+      touch_budget.reserve(emscripten_get_now(),refresh_deadline,tick_cost_ms+2.);
+  ++touch_budget_stats[static_cast<u32>(decision)];
+  return decision==Decision::Predict;
+ }
+#endif
  bool capture(u32 frame) override{
   const RoomPhaseTimer timing{Capture};
   if(!app->graphics.logical_drawing&&!app->graphics.backend.presentation_pending())
@@ -418,7 +432,19 @@ struct RoomRuntime final : multiplayer::World {
   if(spectator||playing_replay)return advance_playback(advance);
   if(local_results)return true;
   if(!session.flush_inputs(now_ms))return app->fail(session.error());
+#if TH17_ROOM_BENCHMARK
+  const bool repairing=touch_budget_stats[0]&&session.repair_pending();
+#endif
   const auto result=terminal?multiplayer::Session::Tick::Waiting:session.tick(*this,advance);
+#if TH17_ROOM_BENCHMARK
+  if(repairing){
+   const double now=emscripten_get_now();
+   if(now>refresh_deadline){
+    touch_budget.repair_overran(now);
+    ++touch_budget_stats[3];
+   }
+  }
+#endif
   if(trace&&result==multiplayer::Session::Tick::Waiting&&session.repair_pending())++replay_slices;
   if(result==multiplayer::Session::Tick::Failed)return app->fail(session.error());
   if(discarded_images&&!session.repair_pending()){
@@ -808,10 +834,10 @@ EMSCRIPTEN_KEEPALIVE int th17_room_fixture_cancel_between(unsigned first,unsigne
  room->benchmark_cancel_minimum=minimum;
  return 1;
 }
-EMSCRIPTEN_KEEPALIVE int th17_room_fixture_predict_touch(unsigned first,unsigned end){
+EMSCRIPTEN_KEEPALIVE int th17_room_fixture_predict_touch(unsigned first,unsigned end,int budgeted){
  using namespace th17::sdl;
  if(!room||room->entered||!room->setup.rollback||first>=end)return 0;
- room->session.benchmark_predict_touch_between(first,end);
+ room->session.benchmark_predict_touch_between(first,end,budgeted!=0);
  return 1;
 }
 #endif
@@ -858,6 +884,10 @@ EMSCRIPTEN_KEEPALIVE const unsigned* th17_room_benchmark_renderer(){
 EMSCRIPTEN_KEEPALIVE const unsigned* th17_room_benchmark_history(){
  static const std::array<unsigned,4> empty{};
  return th17::sdl::room?th17::sdl::room->benchmark_history.data():empty.data();
+}
+EMSCRIPTEN_KEEPALIVE const unsigned* th17_room_benchmark_touch_budget(){
+ static const std::array<unsigned,4> empty{};
+ return th17::sdl::room?th17::sdl::room->touch_budget_stats.data():empty.data();
 }
 EMSCRIPTEN_KEEPALIVE const unsigned* th17_room_benchmark_memory(){
  using namespace th17::sdl;
