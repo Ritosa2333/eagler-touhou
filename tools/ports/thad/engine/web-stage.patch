@@ -1,0 +1,169 @@
+--- a/source/TouhouDanmakufu/Common/StgStageController.cpp
++++ b/source/TouhouDanmakufu/Common/StgStageController.cpp
+@@ -1,8 +1,8 @@
+ #include"StgStageController.hpp"
+ #include"StgSystem.hpp"
+ #ifdef __EMSCRIPTEN__
++#include <algorithm>
+ #include <filesystem>
+-#include <fstream>
+ #if defined(PH3_PERF_SCAN) || !defined(PH3_LEGACY_STAGE_SCRIPT_CACHE)
+ #include <emscripten/emscripten.h>
+ #endif
+@@ -11,8 +11,14 @@
+ void PrecompileStageScripts(StgStageController* stageController, const std::wstring& mainScriptPath, int stageIndex)
+ {
+ 	namespace fs = std::filesystem;
+-	fs::path stageRoot = fs::path(mainScriptPath).parent_path() / ("stage" + std::to_string(stageIndex));
+-	if (!fs::exists(stageRoot)) return;
++	const fs::path main(mainScriptPath);
++	const fs::path stageRoot = main.parent_path();
++	const std::string directory = stageRoot.filename().string();
++	if (directory.size() != 7 || directory.compare(0, 5, "stage") != 0) return;
++	const std::string stage = directory.substr(5);
++	if (main.filename() != fs::path("Stage" + stage + ".dnh")) return;
++	const fs::path bossRoot = stageRoot / ("boss" + stage);
++	if (!fs::is_directory(bossRoot)) return;
+ 
+ #ifndef PH3_LEGACY_STAGE_SCRIPT_CACHE
+ 	auto cache = stageController->GetSystemController()->GetScriptEngineCache();
+@@ -28,22 +34,21 @@
+ 	const double begin = emscripten_get_now();
+ 	int compiled = 0;
+ #endif
+-	for (const auto& entry : fs::recursive_directory_iterator(stageRoot)) {
+-		if (!entry.is_regular_file() || entry.path().extension() != ".dnh") continue;
+-		auto filename = entry.path().filename().string();
+-		if (filename == "BGTEST.dnh" || filename == "Damage.dnh") continue;
+-
+-		std::ifstream input(entry.path(), std::ios::binary);
+-		if (!input) continue;
+-		std::string source((std::istreambuf_iterator<char>(input)), std::istreambuf_iterator<char>());
+-		if (source.find("@Initialize") == std::string::npos) continue;
+-
++	// THAD registers every attack and dialogue in one tick when a boss appears.
++	// Populate the bytecode cache during stage setup. Instantiation and script
++	// events still run when the original stage asks for them.
++	std::vector<fs::path> paths;
++	for (const auto& entry : fs::recursive_directory_iterator(bossRoot))
++		if (entry.is_regular_file() && entry.path().extension() == ".dnh")
++			paths.push_back(entry.path());
++	std::sort(paths.begin(), paths.end());
++	for (const auto& scriptPath : paths) {
+ 		try {
+-			gstd::ref_count_ptr<StgStageScript> script = new StgStageScript(stageController);
++			gstd::ref_count_ptr<StgStageSystemScript> script = new StgStageSystemScript(stageController);
+-			script->SetSourceFromFile(entry.path().wstring());
++			script->SetSourceFromFile(scriptPath.wstring());
+ 			script->Compile();
+ #ifndef PH3_LEGACY_STAGE_SCRIPT_CACHE
+-			cache->RememberBrowserStagePrewarm(entry.path().wstring());
++			cache->RememberBrowserStagePrewarm(scriptPath.wstring());
+ #endif
+ #if defined(PH3_PERF_SCAN)
+ 			++compiled;
+@@ -54,7 +59,7 @@
+ 			// otherwise valid stage fail to start; normal loading will still report
+ 			// the real error if the game actually requests that script later.
+ 			Logger::WriteTop(StringUtility::Format(L"Web script prewarm skipped [%s]: %s",
+-				entry.path().wstring().c_str(), error.what()));
++				scriptPath.wstring().c_str(), error.what()));
+ 		}
+ 	}
+ #if defined(PH3_PERF_SCAN)
+@@ -226,10 +231,8 @@
+ 	ELogger::WriteTop(StringUtility::Format(L"メインスクリプト[%s]", infoMain->GetScriptPath().c_str()));
+ 
+ #ifdef __EMSCRIPTEN__
+-	// Browser builds cannot run the original loader thread without changing the
+-	// deployment/threading model. Compile this stage's executable scripts into
+-	// the existing ScriptEngineCache up front so dialogue/boss transitions only
+-	// instantiate a machine instead of paying a 300-400 ms first compile.
++	// Warm this stage's boss bytecode while the stage is loading. The browser
++	// cannot rely on the native loader thread to compile it during play.
+ 	PrecompileStageScripts(this, infoMain->GetScriptPath(), infoStage_->GetStageIndex());
+ #endif
+ 
+--- a/source/TouhouDanmakufu/Common/StgIntersection.hpp
++++ b/source/TouhouDanmakufu/Common/StgIntersection.hpp
+@@ -63,6 +63,8 @@
+ 	protected:
+ 		//Cell TARGETA/B listTarget
+ 		std::vector<std::vector<std::vector<ref_count_ptr<StgIntersectionTarget>::unsync > > >listCell_;
++		std::vector<unsigned char> subtreeTypes_;
++		std::vector<int> touchedCells_;
+ 		int listCountLevel_[MAX_LEVEL + 1];	// 各レベルのセル数
+ 		double spaceWidth_; // 領域のX軸幅
+ 		double spaceHeight_; // 領域のY軸幅
+--- a/source/TouhouDanmakufu/Common/StgIntersection.cpp
++++ b/source/TouhouDanmakufu/Common/StgIntersection.cpp
+@@ -392,7 +392,10 @@
+ 		return false;
+ 
+ 	countCell_ = (listCountLevel_[level + 1] - 1) / 3;
++	listCell_.clear();
+ 	listCell_.resize(countCell_);
++	subtreeTypes_.assign(countCell_, 0);
++	touchedCells_.clear();
+ 	for(int iCell = 0 ; iCell < listCell_.size() ; iCell++) 
+ 	{
+ 		listCell_[iCell].resize(2);
+@@ -428,6 +431,12 @@
+ 	if(index >= 0 && index < countCell_ )
+ 	{
+ 		listCell_[index][type].push_back(target);
++		const unsigned char bit = 1u << type;
++		for (int node = index; !(subtreeTypes_[node] & bit); node = (node - 1) / 4) {
++			if (!subtreeTypes_[node]) touchedCells_.push_back(node);
++			subtreeTypes_[node] |= bit;
++			if (node == 0) break;
++		}
+ 		res = true;
+ 	}
+ 
+@@ -436,13 +445,11 @@
+ 
+ void StgIntersectionSpace::ClearTarget()
+ {
+-	for(int iCell = 0 ; iCell < listCell_.size() ; iCell++) 
+-	{
+-		for(int iType = 0 ; iType < listCell_[iCell].size() ; iType++)
+-		{
+-			listCell_[iCell][iType].clear();
+-		}
+-	}
++	for (int cell : touchedCells_) {
++		for (auto& targets : listCell_[cell]) targets.clear();
++		subtreeTypes_[cell] = 0;
++	}
++	touchedCells_.clear();
+ }
+ ref_count_ptr<StgIntersectionCheckList>::unsync StgIntersectionSpace::CreateIntersectionCheckList()
+ {
+@@ -457,6 +464,11 @@
+ }
+ void StgIntersectionSpace::_WriteIntersectionCheckList(int indexSpace, ref_count_ptr<StgIntersectionCheckList>::unsync& listCheck, std::vector<std::vector<ref_count_ptr<StgIntersectionTarget>::unsync > > &listStack)
+ {
++	// Same depth-first pair order as native. Each emitted pair needs a local
++	// or descendant target and an opposite type here, below, or in an ancestor.
++	const auto types = subtreeTypes_[indexSpace];
++	if (!types || (!(types & 1) && listStack[TYPE_A].empty()) ||
++			(!(types & 2) && listStack[TYPE_B].empty())) return;
+ 	std::vector<std::vector<ref_count_ptr<StgIntersectionTarget>::unsync > >& listCell = listCell_[indexSpace];
+ 	int typeCount = listCell.size();
+ 	for(int iType1 = 0 ; iType1 < typeCount ; iType1++)
+--- a/source/GcLib/directx/DxScript.hpp
++++ b/source/GcLib/directx/DxScript.hpp
+@@ -360,7 +360,11 @@
+ 			virtual void Render();
+ 			virtual void SetRenderState();
+ 
+-			void SetText(std::wstring text){text_.SetText(text);bChange_=true;}
++			void SetText(const std::wstring& text) {
++				if (text_.GetText() == text) return;
++				text_.SetText(text);
++				bChange_ = true;
++			}
+ 			std::wstring GetText(){return text_.GetText();}
+ 			std::vector<int> GetTextCountCU();
+ 			int GetTotalWidth();

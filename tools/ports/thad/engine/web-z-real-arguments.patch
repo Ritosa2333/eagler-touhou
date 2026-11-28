@@ -1,0 +1,36 @@
+--- a/source/GcLib/gstd/Script.hpp
++++ b/source/GcLib/gstd/Script.hpp
+@@ -483,7 +483,19 @@
+ 	void append(type_data* t, value const& x);
+ 	void concatenate(value const& x);
+ 
++#ifdef PH3_SCRIPT_INLINE_SCALARS
++	gstd::script_real as_real() const
++	{
++		if (scalar_type_ && scalar_type_->get_kind() == type_data::tk_real)
++			return scalar_.real_value;
++		return coerce_real();
++	}
++private:
++	gstd::script_real coerce_real() const;
++public:
++#else
+ 	gstd::script_real as_real() const;
++#endif
+ #if defined(PH3_SCRIPT_FAST_ARITHMETIC) || defined(PH3_SCRIPT_FAST_BUILTINS)
+ 	// Numeric VM instructions must not use the coercing/string conversion API.
+ 	// Keep this small read visible to the dispatch loop, including boxed writable
+--- a/source/GcLib/gstd/Script.cpp
++++ b/source/GcLib/gstd/Script.cpp
+@@ -161,7 +161,11 @@
+ 	data->array_value.length = t;
+ }
+ 
++#ifdef PH3_SCRIPT_INLINE_SCALARS
++gstd::script_real value::coerce_real() const
++#else
+ gstd::script_real value::as_real() const
++#endif
+ {
+ 	if (!has_data())
+ 		return gstd::script_real(0);

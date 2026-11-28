@@ -1,0 +1,125 @@
+--- a/source/TouhouDanmakufu/Common/StgShot.hpp
++++ b/source/TouhouDanmakufu/Common/StgShot.hpp
+@@ -222,7 +222,7 @@
+ 
+ 		StgShotData* _GetShotData();
+ 		void _SetVertexPosition(VERTEX_TLX& vertex, float x, float y, float z = 1.0f, float w = 1.0f);
+-		void _SetVertexUV(VERTEX_TLX& vertex, float u, float v);
++		static void _SetVertexUV(VERTEX_TLX& vertex, float u, float v, int width, int height);
+ 		void _SetVertexColorARGB(VERTEX_TLX& vertex, D3DCOLOR color);
+ 		virtual void _DeleteInLife();
+ 		virtual void _DeleteInAutoClip();
+--- a/source/TouhouDanmakufu/Common/StgShot.cpp
++++ b/source/TouhouDanmakufu/Common/StgShot.cpp
+@@ -964,14 +964,8 @@
+ 	vertex.position.z = z;
+ 	vertex.position.w = w;
+ }
+-void StgShotObject::_SetVertexUV(VERTEX_TLX& vertex, float u, float v)
+-{
+-	StgShotData* shotData = _GetShotData();
+-	if(shotData == NULL)return;
+-	
+-	ref_count_ptr<Texture> texture = shotData->GetTexture();
+-	int width = texture->GetWidth();
+-	int height = texture->GetHeight();
++void StgShotObject::_SetVertexUV(VERTEX_TLX& vertex, float u, float v, int width, int height)
++{
+ 	vertex.texcoord.x = u / width;
+ 	vertex.texcoord.y = v / height;
+ }
+@@ -1285,6 +1279,9 @@
+ 	}
+ 
+ 	if(renderer == NULL)return;
++	const auto texture = shotData->GetTexture();
++	const int textureWidth = texture.GetPointer()->GetWidth();
++	const int textureHeight = texture.GetPointer()->GetHeight();
+ 
+ 	D3DXMATRIX matScale;
+ 	D3DXMATRIX matRot;
+@@ -1355,7 +1352,7 @@
+ 	int destY[] = {rcDest.top, rcDest.top, rcDest.bottom, rcDest.bottom};
+ 	for(int iVert = 0 ;iVert < 4 ; iVert++)
+ 	{
+-		_SetVertexUV(verts[iVert], srcX[iVert], srcY[iVert]);
++		_SetVertexUV(verts[iVert], srcX[iVert], srcY[iVert], textureWidth, textureHeight);
+ 		_SetVertexPosition(verts[iVert], destX[iVert], destY[iVert]);
+ 		_SetVertexColorARGB(verts[iVert], color);
+ 		verts[iVert].position = DxMath::VectMatMulti(verts[iVert].position, mat);
+@@ -1732,6 +1729,9 @@
+ 	}
+ 
+ 	if(renderer == NULL)return;
++	const auto texture = shotData->GetTexture();
++	const int textureWidth = texture.GetPointer()->GetWidth();
++	const int textureHeight = texture.GetPointer()->GetHeight();
+ 
+ 	D3DXMATRIX matScale;
+ 	D3DXMATRIX matRot;
+@@ -1798,7 +1798,7 @@
+ 	int destY[] = {rcDest.top, rcDest.top, rcDest.bottom, rcDest.bottom};
+ 	for(int iVert = 0 ;iVert < 4 ; iVert++)
+ 	{
+-		_SetVertexUV(verts[iVert], srcX[iVert], srcY[iVert]);
++		_SetVertexUV(verts[iVert], srcX[iVert], srcY[iVert], textureWidth, textureHeight);
+ 		_SetVertexPosition(verts[iVert], destX[iVert], destY[iVert]);
+ 		_SetVertexColorARGB(verts[iVert], color);
+ 		verts[iVert].position = DxMath::VectMatMulti(verts[iVert].position, mat);
+@@ -2011,6 +2011,9 @@
+ 			renderer = shotData->GetRendererFromGraphicsBlendType(objBlendType);
+ 		}
+ 		if(renderer == NULL)return;
++		const auto texture = shotData->GetTexture();
++		const int textureWidth = texture.GetPointer()->GetWidth();
++		const int textureHeight = texture.GetPointer()->GetHeight();
+ 
+ 		//レーザー
+ 		D3DXMATRIX matScale;
+@@ -2055,7 +2058,7 @@
+ 		int destY[] = {rcDest.top, rcDest.top, rcDest.bottom, rcDest.bottom};
+ 		for(int iVert = 0 ;iVert < 4 ; iVert++)
+ 		{
+-			_SetVertexUV(verts[iVert], srcX[iVert], srcY[iVert]);
++			_SetVertexUV(verts[iVert], srcX[iVert], srcY[iVert], textureWidth, textureHeight);
+ 			_SetVertexPosition(verts[iVert], destX[iVert], destY[iVert]);
+ 			_SetVertexColorARGB(verts[iVert], color);
+ 			verts[iVert].position = DxMath::VectMatMulti(verts[iVert].position, matLaser);
+@@ -2085,6 +2088,9 @@
+ 			sourceBlendType = objSourceBlendType;
+ 		}
+ 		if(renderer == NULL)return;
++		const auto texture = shotData->GetTexture();
++		const int textureWidth = texture.GetPointer()->GetWidth();
++		const int textureHeight = texture.GetPointer()->GetHeight();
+ 
+ 		//光源
+ 		D3DXMATRIX matScale;
+@@ -2111,7 +2117,7 @@
+ 		int destY[] = {rcDest.top, rcDest.top, rcDest.bottom, rcDest.bottom};
+ 		for(int iVert = 0 ;iVert < 4 ; iVert++)
+ 		{
+-			_SetVertexUV(verts[iVert], srcX[iVert], srcY[iVert]);
++			_SetVertexUV(verts[iVert], srcX[iVert], srcY[iVert], textureWidth, textureHeight);
+ 			_SetVertexPosition(verts[iVert], destX[iVert], destY[iVert]);
+ 			_SetVertexColorARGB(verts[iVert], color);
+ 			verts[iVert].position = DxMath::VectMatMulti(verts[iVert].position, matSource);
+@@ -2329,6 +2335,9 @@
+ 		}
+ 	}
+ 	if(renderer == NULL)return;
++	const auto texture = shotData->GetTexture();
++	const int textureWidth = texture.GetPointer()->GetWidth();
++	const int textureHeight = texture.GetPointer()->GetHeight();
+ 
+ 	D3DXMATRIX matScale;
+ 	D3DXMATRIX matRot;
+@@ -2466,7 +2475,7 @@
+ 		double destY[] = {rcDest.top, rcDest.top, rcDest.bottom, rcDest.bottom};
+ 		for(int iVert = 0 ;iVert < 4 ; iVert++)
+ 		{
+-			_SetVertexUV(verts[iVert], srcX[iVert], srcY[iVert]);
++			_SetVertexUV(verts[iVert], srcX[iVert], srcY[iVert], textureWidth, textureHeight);
+ 			_SetVertexPosition(verts[iVert], destX[iVert], destY[iVert]);
+ 			_SetVertexColorARGB(verts[iVert], tColor);
+ 			verts[iVert].position = DxMath::VectMatMulti(verts[iVert].position, tMat);

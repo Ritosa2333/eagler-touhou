@@ -219,7 +219,7 @@ function LauncherSurfaces({ host }: { host: LauncherHost }) {
   const mobileProduct = fullPage && (optionsOpen || presence.open) && !presence.product?.multiplayer ? presence.product : undefined;
   const detailProduct = inlineProduct ?? mobileProduct;
   const [detailSettingsOpen, setDetailSettingsOpen] = useSurfaceLayerState<boolean>('game-detail-settings', false);
-  const gameStatistics = useBookGameStatistics(detailProduct?.gameId);
+  const gameStatistics = useBookGameStatistics(detailProduct?.gameId, host.runtimeOpen);
   const save = gameStatistics?.status === 'ready' ? gameStatistics.save : undefined;
   const statistics = detailProduct && <BookGameStatistics game={detailProduct.gameId} view={gameStatistics}/>;
   const friends = detailProduct && gameStatistics?.owner && (!compact || gameStatistics.status !== 'loading') ? (

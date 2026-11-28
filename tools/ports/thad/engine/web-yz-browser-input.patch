@@ -1,0 +1,286 @@
+--- a/portable/BrowserMain.cpp
++++ b/portable/BrowserMain.cpp
+@@ -27,12 +27,15 @@
+ std::vector<double> callbackCosts;
+ double measuredQueuedLoadMax=0;
+ touhou::input::TouchController touchController;
++int gamepadActions = 0;
++int gamepadPauseKey = 0;
++bool virtualInputWasActive = false;
+ #ifdef PH3_PERF_SCAN
+ void reportSlowFrame(double cost,int kind){
+     if(cost<1000.0/60)return;
+     auto manager=ETaskManager::GetInstance();
+     if(!manager)return;
+-    for(auto task:manager->GetTaskList()){
++    for(const auto& task:manager->GetTaskListView()){
+         auto system=dynamic_cast<StgSystemController*>(task.GetPointer());
+         if(!system)continue;
+         auto stage=system->GetStageController();
+@@ -120,7 +123,7 @@
+ bool reportState(){
+     auto manager=ETaskManager::GetInstance();
+     if(!manager)return true;
+-    for(auto task:manager->GetTaskList()){
++    for(const auto& task:manager->GetTaskListView()){
+         auto system=dynamic_cast<StgSystemController*>(task.GetPointer());
+         if(!system)continue;
+         auto info=system->GetSystemInformation();
+@@ -146,21 +149,25 @@
+ struct HsobTouchContext {
+     touhou::input::TouchState state;
+     StgPlayerObject* player=nullptr;
++    bool stageHasPause=false;
+ };
+ HsobTouchContext getTouchContext(){
+     HsobTouchContext result;
+     auto manager=ETaskManager::GetInstance();
+     if(!manager)return result;
+-    for(auto task:manager->GetTaskList()){
++    for(const auto& task:manager->GetTaskListView()){
+         auto system=dynamic_cast<StgSystemController*>(task.GetPointer());
+         if(!system)continue;
+         auto stage=system->GetStageController();
+         if(!stage)return result;
+         auto info=stage->GetStageInformation();
+         auto systemInfo=system->GetSystemInformation();
++        if(systemInfo->GetScene()!=StgSystemInformation::SCENE_STG)return result;
+         auto playerRef=stage->GetPlayerObject();
+         auto player=playerRef.GetPointer();
+-        if(systemInfo->GetScene()!=StgSystemInformation::SCENE_STG||info->IsPause()||player==nullptr)return result;
++        if(player==nullptr)return result;
++        result.stageHasPause=true;
++        if(info->IsPause())return result;
+         result.player=player;
+         result.state.context=player->IsPermitShot()?1:2;
+         result.state.instance=player->GetObjectID();
+@@ -178,12 +185,31 @@
+ void applyTouchInput(){
+     auto input=EDirectInput::GetInstance();
+     if(!input)return;
+-    auto context=getTouchContext();
+-    const bool keySlow=nonTouchHeld(input,DIK_LSHIFT)||nonTouchHeld(input,DIK_RSHIFT);
+-    const bool arrows=nonTouchHeld(input,DIK_LEFT)||nonTouchHeld(input,DIK_RIGHT)||
+-        nonTouchHeld(input,DIK_UP)||nonTouchHeld(input,DIK_DOWN);
+-    auto sample=touchController.sample(context.state,std::uint64_t(emscripten_get_now()),keySlow,arrows);
+-    bool left=sample.keys[37],right=sample.keys[39],up=sample.keys[38],down=sample.keys[40];
++    // The Launcher schema uses shoot, bomb, focus, pause, up, down,
++    // left, right, skip, confirm, action and restart in this order.
++    enum Gamepad : unsigned {
++        Shoot=1<<0, Bomb=1<<1, Focus=1<<2, Pause=1<<3,
++        Up=1<<4, Down=1<<5, Left=1<<6, Right=1<<7,
++        Skip=1<<8, Confirm=1<<9, Action=1<<10, Restart=1<<11,
++    };
++    const bool virtualInputActive=touchController.enabled||gamepadActions;
++    if(!virtualInputActive&&!virtualInputWasActive)return;
++    virtualInputWasActive=virtualInputActive;
++    const bool pausePressed=gamepadActions&Pause;
++    const auto context=touchController.enabled||(pausePressed&&!gamepadPauseKey)?
++        getTouchContext():HsobTouchContext{};
++    if(!pausePressed)gamepadPauseKey=0;
++    else if(!gamepadPauseKey)gamepadPauseKey=context.stageHasPause?DIK_ESCAPE:DIK_X;
++    const bool keySlow=(gamepadActions&Focus)||nonTouchHeld(input,DIK_LSHIFT)||nonTouchHeld(input,DIK_RSHIFT);
++    const bool arrows=(gamepadActions&(Up|Down|Left|Right))||nonTouchHeld(input,DIK_LEFT)||
++        nonTouchHeld(input,DIK_RIGHT)||nonTouchHeld(input,DIK_UP)||nonTouchHeld(input,DIK_DOWN);
++    auto sample=touchController.enabled?
++        touchController.sample(context.state,std::uint64_t(emscripten_get_now()),keySlow,arrows):
++        touhou::input::TouchSample{};
++    bool left=sample.keys[37]||(gamepadActions&Left);
++    bool right=sample.keys[39]||(gamepadActions&Right);
++    bool up=sample.keys[38]||(gamepadActions&Up);
++    bool down=sample.keys[40]||(gamepadActions&Down);
+     if(context.player&&context.state.context==1&&context.state.ready&&sample.motion){
+         if(sample.motion==2){
+             context.player->SetX(std::clamp(double(sample.x),double(context.state.min_x),double(context.state.max_x)));
+@@ -191,7 +216,7 @@
+             EM_ASM({const d=globalThis.ph3Diagnostics;if(d)d.unlimitedTouchUsed=true;});
+         }else{
+             const double speed=(sample.keys[16]||keySlow)?context.state.slow:context.state.fast;
+-            const double dead=std::max(0.5,speed*0.45);
++            const double dead=std::max(0.5,speed*0.5);
+             const double dx=double(sample.x)-context.player->GetX(),dy=double(sample.y)-context.player->GetY();
+             left=left||dx<-dead;right=right||dx>dead;up=up||dy<-dead;down=down||dy>dead;
+         }
+@@ -200,16 +225,20 @@
+     input->SetDirectTouchKeyState(DIK_RIGHT,right);
+     input->SetDirectTouchKeyState(DIK_UP,up);
+     input->SetDirectTouchKeyState(DIK_DOWN,down);
+-    input->SetDirectTouchKeyState(DIK_Z,sample.keys[90]);
+-    input->SetDirectTouchKeyState(DIK_X,sample.keys[88]);
+-    input->SetDirectTouchKeyState(DIK_LSHIFT,sample.keys[16]);
+-    input->SetDirectTouchKeyState(DIK_LCONTROL,sample.keys[17]);
+-    input->SetDirectTouchKeyState(DIK_ESCAPE,sample.keys[27]);
++    const int touchEscapeKey=sample.keys[27]?(context.stageHasPause?DIK_ESCAPE:DIK_X):0;
++    input->SetDirectTouchKeyState(DIK_Z,sample.keys[90]||(gamepadActions&(Shoot|Confirm)));
++    input->SetDirectTouchKeyState(DIK_X,sample.keys[88]||(gamepadActions&Bomb)||
++        touchEscapeKey==DIK_X||gamepadPauseKey==DIK_X);
++    input->SetDirectTouchKeyState(DIK_LSHIFT,sample.keys[16]||(gamepadActions&Focus));
++    input->SetDirectTouchKeyState(DIK_LCONTROL,sample.keys[17]||(gamepadActions&Skip));
++    input->SetDirectTouchKeyState(DIK_ESCAPE,touchEscapeKey==DIK_ESCAPE||gamepadPauseKey==DIK_ESCAPE);
++    input->SetDirectTouchKeyState(DIK_C,gamepadActions&Action);
++    input->SetDirectTouchKeyState(DIK_R,gamepadActions&Restart);
+ }
+ #ifdef WOO_REPLAY_VERIFY
+ StgStageController* captureStage(){
+     auto manager=ETaskManager::GetInstance();if(!manager)return nullptr;
+-    for(auto task:manager->GetTaskList()){
++    for(const auto& task:manager->GetTaskListView()){
+         auto system=dynamic_cast<StgSystemController*>(task.GetPointer());
+         if(system&&system->GetStageController()&&system->GetStageController()->GetStageInformation()->IsReplay())
+             return system->GetStageController();
+@@ -264,7 +293,7 @@
+ bool replayActive(){
+     auto manager=ETaskManager::GetInstance();
+     if(!manager)return false;
+-    for(auto task:manager->GetTaskList()){
++    for(const auto& task:manager->GetTaskListView()){
+         auto system=dynamic_cast<StgSystemController*>(task.GetPointer());
+         if(system&&system->GetStageController())
+             return system->GetStageController()->GetStageInformation()->IsReplay();
+@@ -277,6 +306,7 @@
+     if(EM_ASM_INT({return globalThis.ph3Diagnostics?.phase==='error'?1:0;}))return EM_FALSE;
+     if(EM_ASM_INT({return document.hidden?1:0;})){previous=-1;accumulated=0;nextStateReport=0;runtimeFpsStart=-1;runtimeFpsSteps=runtimeFpsPresents=0;measureStart=-1;measuredSteps=measuredPresents=0;frameCosts.clear();callbackCosts.clear();measuredQueuedLoadMax=0;previousMeasuredPresent=-1;measuredPresentIntervals=measuredMissedRefreshes=0;measuredPresentGapMax=0;return EM_TRUE;}
+     try {
++        gamepadActions=EM_ASM_INT({return Module['thadSampleGamepad']?.() ?? 0;});
+         const bool observePerformance=EM_ASM_INT({return globalThis.ph3Diagnostics?.observePerformance?1:0;})!=0;
+         const double begin=observePerformance?emscripten_get_now():0;
+         auto fpsController=EFpsController::GetInstance();
+--- a/portable/web/shell.mjs
++++ b/portable/web/shell.mjs
+@@ -1,7 +1,7 @@
+ // Platform shell for the eagler-touhou/1 contract. Danmakufu owns gameplay;
+ // this file owns only Host protocol, managed bytes, persistence and input IO.
+ import createWoo from './ph3-open.mjs';
+-import {ensureFontAlias,installResources,unpackManagedData,mountManagedData,normalizeOptions,touchSnapshot,isSupersededRuntimeError} from './eagler-host.mjs';
++import {ensureFontAlias,installResources,unpackManagedData,mountManagedData,normalizeOptions,touchSnapshot,standardGamepadActions,isSupersededRuntimeError} from './eagler-host.mjs';
+ 
+ const protocol='eagler-touhou/1',game='thad';
+ const RUNTIME_EPOCH_QUERY_PARAMETER='runtimeEpoch';
+@@ -66,6 +66,35 @@
+  return byKey[key]||'';
+ }
+ const keyboard=new Map();
++const gamepadSchema='eagler-touhou/gamepad-input/1';
++function gamepadMapper(){
++ const value=window.__eaglerGamepadMapping;
++ return value?.schema===gamepadSchema&&value.protocol===protocol&&value.game===game&&
++  value.epoch===epoch&&value.origin===location.origin&&typeof value.sample==='function'&&
++  typeof value.enabled==='function'&&typeof value.clear==='function'?value:null;
++}
++function gamepads(){
++ try{return navigator.getGamepads?.()??[];}catch{return [];}
++}
++let hasGamepad=false;
++function updateGamepads(){hasGamepad=Array.from(gamepads()).some(pad=>pad?.connected);}
++for(const event of ['gamepadconnected','gamepaddisconnected'])window.addEventListener(event,updateGamepads);
++window.__eaglerGamepadInputBridge=Object.freeze({
++ schema:gamepadSchema,protocol,game,epoch,origin:location.origin,
++ owned:()=>gamepadMapper()?.enabled()===true,
++ sample(seat){
++  const owner=gamepadMapper();
++  if(!owner?.enabled())return -1;
++  if(!launched||document.hidden||!document.hasFocus()){owner.clear();return 0;}
++  const bits=owner.sample(seat);
++  return Number.isInteger(bits)&&bits>=0&&bits<=4095?bits:0;
++ },
++});
++function sampleGamepad(){
++ if(!hasGamepad||document.hidden||!document.hasFocus())return 0;
++ const bits=window.__eaglerGamepadInputBridge.sample(0);
++ return bits<0?standardGamepadActions(gamepads()):bits;
++}
+ function ccall(name,args=[],types=[]){return Module.ccall(name,null,types,args);}
+ function applyKey(dik){ccall('hsob_input_key',[dik,keyboard.get(dik)?1:0],['number','number']);}
+ function setSource(source,dik,down){if(down)source.set(dik,true);else source.delete(dik);applyKey(dik);}
+@@ -93,7 +122,11 @@
+  const typeId=type==='down'?0:type==='move'?1:(type==='up'||type==='cancel')?2:-1;if(typeId<0)return;
+  const rect=canvas.getBoundingClientRect();if(rect.width<=0||rect.height<=0)return;
+  const clientX=x*innerWidth,clientY=y*innerHeight;
+- const normalizedX=(clientX-rect.left)/rect.width,normalizedY=(clientY-rect.top)/rect.height;
++ const referenceScale=Math.min(rect.width/640,rect.height/480);
++ const screenX=rect.left+(rect.width-640*referenceScale)/2;
++ const screenY=rect.top+(rect.height-480*referenceScale)/2;
++ const normalizedX=(clientX-screenX)/(640*referenceScale);
++ const normalizedY=(clientY-screenY)/(480*referenceScale);
+  ccall('hsob_touch_pointer',[typeId,id,normalizedX,normalizedY,performance.now()],['number','number','number','number','number']);
+ }
+ 
+@@ -127,7 +160,7 @@
+    if(file.endsWith('.ogg'))Module.FS.unlink('/game/script/bgm/'+file);
+  }
+  Module.FS.chdir('/game');diagnostics.observeStage=true;diagnostics.observePerformance=true;diagnostics.phase='running';touchBaselineReady=false;ccall('hsob_touch_begin_session');
+- launched=true;firstFrame=false;reportedError=false;canvas.focus({preventScroll:true});const gameTitle=document.title;Module.callMain([]);document.title=gameTitle;
++ launched=true;firstFrame=false;reportedError=false;updateGamepads();canvas.focus({preventScroll:true});const gameTitle=document.title;Module.callMain([]);document.title=gameTitle;
+  emit('runtime-info',{renderer:'SDL3 / WebGL2 / Danmakufu ph3',architecture:'eagler-touhou/1',version:'THAD 1.10a / ph3-open-web'});
+  start.disabled=true;start.textContent='游戏运行中';start.hidden=true;start.style.display='none';
+ }
+@@ -182,6 +215,7 @@
+  let audioContext;try{audioContext=parent.__touhouAudioContext;}catch{}
+  Module=await createWoo({canvas,noInitialRun:true,...(audioContext?{SDL3:{audioContext}}:{}),print:text=>{log(text);console.log('[THAD]',text);},printErr:text=>{log(text);console.error('[THAD]',text);},onAbort:reason=>fail(new Error('Wasm aborted: '+reason))});
+  // The Launcher attaches its mixer at "ready", before configure and callMain.
++ Module.thadSampleGamepad=sampleGamepad;
+  Module.eaglerSetAudioLevels=(music,effects)=>Module._thad_set_audio_levels(music,effects);
+  window.Module=Module;window.ph3Runtime=Module;window.FS=Module.FS;return Module;
+ }
+--- a/portable/web/eagler-host.mjs
++++ b/portable/web/eagler-host.mjs
+@@ -18,6 +18,22 @@
+   alwaysHitbox:!!value.alwaysHitbox,
+   oggDecodeMode:value.oggDecodeMode==='full'?'full':'stream',
+  };
++}
++
++// Standard browser mapping follows the Launcher's default bindings.
++export function standardGamepadActions(gamepads) {
++ const pad=Array.from(gamepads).find(device=>device?.connected&&device.mapping==='standard');
++ if(!pad)return 0;
++ const button=index=>pad.buttons[index]?.pressed===true||pad.buttons[index]?.value>=0.5;
++ const x=pad.axes[0]||0,y=pad.axes[1]||0;
++ let bits=0;
++ const buttons=[0,1,4,9,12,13,14,15,5,-1,2,-1];
++ for(let i=0;i<buttons.length;++i)if(buttons[i]>=0&&button(buttons[i]))bits|=1<<i;
++ if(y<=-0.5)bits|=1<<4;
++ if(y>=0.5)bits|=1<<5;
++ if(x<=-0.5)bits|=1<<6;
++ if(x>=0.5)bits|=1<<7;
++ return bits;
+ }
+ 
+ export function touchSnapshot(options,message){
+--- a/source/GcLib/gstd/Task.hpp
++++ b/source/GcLib/gstd/Task.hpp
+@@ -121,6 +121,10 @@
+ 			void RemoveTask(const std::type_info& info);//クラス型で削除
+ 			void RemoveTaskWithoutTypeInfo(std::set<const std::type_info*> listInfo);//クラス型以外のタスクを削除
+ 			std::list<ref_count_ptr<TaskBase> > GetTaskList(){return listTask_;}
++#ifdef __EMSCRIPTEN__
++			// Read-only frame queries do not modify the task list.
++			const auto& GetTaskListView() const { return listTask_; }
++#endif
+ 
+ 			void InitializeFunctionDivision(int divFunc, int maxPri);
+ 			void CallFunction(int divFunc);//タスク機能実行
+--- a/source/GcLib/directx/DirectInput.cpp
++++ b/source/GcLib/directx/DirectInput.cpp
+@@ -277,9 +277,18 @@
+ 	if (hWnd_ == NULL) return false;
+ 	const bool* keyState = SDL_GetKeyboardState(NULL);
+ 	if (!keyState) return false;
+-	for (int i = 0; i < MAX_KEY; i++) {
+-		SDL_Scancode sc = DIKToSDLScancode(i);
+-		if (sc == SDL_SCANCODE_UNKNOWN) continue;
++	// The DIK-to-SDL mapping is immutable. Walk just the mapped keys instead
++	// of translating all 256 codes through the switch on every logic tick.
++	struct Mapping { int dik; SDL_Scancode scan; };
++	static const auto mappings = [] {
++		std::vector<Mapping> result;
++		for (int dik = 0; dik < MAX_KEY; ++dik) {
++			const auto scan = DIKToSDLScancode(dik);
++			if (scan != SDL_SCANCODE_UNKNOWN) result.push_back({dik, scan});
++		}
++		return result;
++	}();
++	for (const auto [i, sc] : mappings) {
+ 		const bool nonTouchPressed = keyState[sc] != 0 || bInjectedKeyState_[i] || bPulseKeyState_[i];
+ 		bNonTouchKeyState_[i] = nonTouchPressed;
+ 		bool pressed = nonTouchPressed || bDirectTouchKeyState_[i];

@@ -1,0 +1,32 @@
+--- a/source/TouhouDanmakufu/Common/StgStageController.hpp
++++ b/source/TouhouDanmakufu/Common/StgStageController.hpp
+@@ -32,6 +32,9 @@
+ 		ref_count_ptr<StgShotManager> shotManager_;
+ 		ref_count_ptr<StgItemManager> itemManager_;
+ 		ref_count_ptr<StgIntersectionManager> intersectionManager_;
++#ifdef __EMSCRIPTEN__
++		std::vector<ref_count_ptr<directx::Texture>> stageTextures_;
++#endif
+ 
+ 		void _SetupReplayTargetCommonDataArea(_int64 idScript);
+ 
+--- a/source/TouhouDanmakufu/Common/StgStageController.cpp
++++ b/source/TouhouDanmakufu/Common/StgStageController.cpp
+@@ -335,6 +335,17 @@
+ 	// before the first gameplay frame, so boss/dialogue transitions do not pay
+ 	// hundreds of milliseconds of compile/load work on demand.
+ 	FileManager::GetBase()->WaitForThreadLoadComplete();
++
++	stageTextures_.clear();
++	if (std::filesystem::path(infoMain->GetScriptPath()).filename() == "Stage06.dnh") {
++		// These images first appear together when the final boss is registered.
++		// Hold them for this stage so the browser cache cannot evict them en route.
++		auto* textures = TextureManager::GetBase();
++		for (const wchar_t* path : {L"script/img/front/talkframe.png", L"script/img/enemy/bs06_0.png"}) {
++			auto texture = textures->CreateFromFile(path);
++			if (texture != NULL) stageTextures_.push_back(std::move(texture));
++		}
++	}
+ #endif
+ 
+ 	//リプレイ関連(スクリプト初期化後)

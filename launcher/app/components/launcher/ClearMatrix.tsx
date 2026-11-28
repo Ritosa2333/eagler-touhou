@@ -31,7 +31,7 @@ type MatrixProps = {works: readonly MatrixWork[]; onSelectWork(game: GameId, tri
   {work: MatrixWork; readOnly?: boolean; renderDetails?(selection: SaveProgress, label: string): ReactNode};
 
 const withoutExtra: ReadonlySet<GameId> = new Set(['th01', 'th03', 'th075', 'th19']);
-const letterShots: ReadonlySet<GameId> = new Set(['th04', 'th06', 'th07', 'th10', 'th11', 'th12', 'th14']);
+const letterShots: ReadonlySet<GameId> = new Set(['thad', 'th04', 'th06', 'th07', 'th10', 'th11', 'th12', 'th14']);
 const th08Teams = ['profile.team.barrier','profile.team.magic','profile.team.scarlet','profile.team.ghost'] as const;
 
 function hasDifficulty(game: GameId, difficulty: SaveProgress['difficulty']) {
@@ -72,6 +72,10 @@ function groupProgress(game: GameId, progress: readonly SaveProgress[]) {
 }
 
 function loadoutLabel(game: GameId, character: number, shot: number | null, t: Translate) {
+  if (game === 'thad') {
+    const name = [t('multiplayer.loadout.th05_reimu'), t('multiplayer.loadout.th13_marisa'), 'Oslo'][character];
+    if (name) return shot === null ? name : name + ' ' + String.fromCharCode(65 + shot);
+  }
   const option = gameLoadouts(game).find(item => item.character === character && item.shot === (shot ?? 0));
   if (option) {
     if (shot === null && (game === 'th075' || game === 'th17') && option.selection?.[0]) {

@@ -1,0 +1,243 @@
+--- a/source/GcLib/gstd/Script.hpp
++++ b/source/GcLib/gstd/Script.hpp
+@@ -983,6 +983,15 @@
+ 	// Call as the last action of a native task step. The VM retains the
+ 	// arguments and invokes the same instruction on this task's next turn.
+ 	void repeat_native_after_yield() { repeatNativeAfterYield_ = true; }
++	using native_wait_poll = bool (*)(script_machine*, const value*);
++	// The poll uses the retained arguments. False consumes this task turn.
++	// True resumes the original native instruction, so it may finish normally.
++	// Polls must neither reenter the VM nor stop it or raise a script error.
++	void wait_for_native_poll(native_wait_poll poll)
++	{
++		nativeWaitRequest_ = poll;
++		repeat_native_after_yield();
++	}
+ #endif
+ 
+ 	void stop()
+@@ -1066,6 +1075,10 @@
+ 		variables_t variables;
+ 		stack_t stack;
+ 		bool has_result;
++#ifdef __EMSCRIPTEN__
++		native_wait_poll waitPoll;
++		const value* waitArgs;
++#endif
+ 	};
+ 
+ 	std::list<environment*> call_start_parent_environment_list;
+@@ -1088,6 +1101,19 @@
+ 	bool resuming;
+ #ifdef __EMSCRIPTEN__
+ 	bool repeatNativeAfterYield_ = false;
++	native_wait_poll nativeWaitRequest_ = nullptr;
++	void poll_waiting_threads()
++	{
++		for (;;) {
++			auto* thread = threads.at[current_thread_index];
++			if (!thread->waitPoll) return;
++			if (thread->waitPoll(this, thread->waitArgs)) {
++				thread->waitPoll = nullptr;
++				return;
++			}
++			yield();
++		}
++	}
+ #endif
+ 
+ 	void yield()
+--- a/source/GcLib/gstd/Script.cpp
++++ b/source/GcLib/gstd/Script.cpp
+@@ -2662,6 +2662,10 @@
+ #endif
+ 	result->stack.length = 0;
+ 	result->has_result = false;
++#ifdef __EMSCRIPTEN__
++	result->waitPoll = nullptr;
++	result->waitArgs = nullptr;
++#endif
+ 
+ 	//使用中リストへの追加
+ 	result->pred = last_using_environment;
+@@ -2840,6 +2844,9 @@
+ 			finished = true;
+ 		} else {
+ 			threads[current_thread_index] = current;
++#ifdef __EMSCRIPTEN__
++			const bool endedTask = !removing->has_result && removing->sub->kind == script_engine::bk_microthread;
++#endif
+ 
+ 			if (removing->has_result) {
+ 				assert(current != NULL && removing->variables.length > 0);
+@@ -2859,6 +2866,9 @@
+ 				dispose_environment(removing);
+ 				removing = next;
+ 			}
++#ifdef __EMSCRIPTEN__
++			if (endedTask) poll_waiting_threads();
++#endif
+ 		}
+ 	} else {
+ 		script_engine::code* c = &(current->sub->codes.at[current->ip]);
+@@ -3147,9 +3157,13 @@
+ #ifdef __EMSCRIPTEN__
+ 					if (repeatNativeAfterYield_) {
+ 						repeatNativeAfterYield_ = false;
++						current->waitPoll = nativeWaitRequest_;
++						current->waitArgs = argv;
++						nativeWaitRequest_ = nullptr;
+ 						--current->ip;
+ 						resuming = false;
+ 						yield();
++						poll_waiting_threads();
+ 						break;
+ 					}
+ #endif
+@@ -3420,6 +3434,9 @@
+ 
+ 		case script_engine::pc_yield:
+ 			yield();
++#ifdef __EMSCRIPTEN__
++			poll_waiting_threads();
++#endif
+ 			break;
+ 
+ 		default:
+--- a/source/TouhouDanmakufu/Common/StgStageScript.cpp
++++ b/source/TouhouDanmakufu/Common/StgStageScript.cpp
+@@ -296,7 +296,7 @@
+ }
+ 
+ // Match the four approach loops of the Extra stage's turning fairies.
+-value ThadWaitForTurn(script_machine* machine, int, const value* args)
++bool ReachedTurningPoint(script_machine* machine, const value* args)
+ {
+ 	auto* script = static_cast<StgStageScript*>(machine->data);
+ 	const int pattern = static_cast<int>(args[1].as_real());
+@@ -310,14 +310,18 @@
+ 	const double quarter = extent / 4;
+ 	const bool farSide = pattern == 0 || pattern == 3;
+ 	// A NaN compares as greater in the DNH numeric comparison.
+-	const bool keepWaiting = farSide ? position < extent - quarter : !(position <= quarter);
+-	if (keepWaiting) machine->repeat_native_after_yield();
++	return farSide ? !(position < extent - quarter) : position <= quarter;
++}
++
++value ThadWaitForTurn(script_machine* machine, int, const value* args)
++{
++	if (!ReachedTurningPoint(machine, args)) machine->wait_for_native_poll(ReachedTurningPoint);
+ 	return value();
+ }
+ 
+ // The original score task also observes non-enemies if a script ID is reused.
+ // A non-enemy has INFO_LIFE == 0, but may still have a movement component.
+-value ThadWaitForEnemyScore(script_machine* machine, int, const value* args)
++bool IsEnemyScoreDue(script_machine* machine, const value* args)
+ {
+ 	auto* script = static_cast<StgStageScript*>(machine->data);
+ 	auto* object = script->GetObjectPointer(static_cast<int>(args[0].as_real()));
+@@ -332,14 +336,19 @@
+ 			due = life <= args[1].as_real();
+ 		}
+ 	}
+-	if (!due) {
+-		machine->repeat_native_after_yield();
++	return due;
++}
++
++value ThadWaitForEnemyScore(script_machine* machine, int, const value* args)
++{
++	if (!IsEnemyScoreDue(machine, args)) {
++		machine->wait_for_native_poll(IsEnemyScoreDue);
+ 		return value();
+ 	}
+ 	return value(machine->get_engine()->get_boolean_type(), true);
+ }
+ 
+-value ThadWaitOffsetShot(script_machine* machine, int, const value* args)
++bool OffsetShotNeedsScript(script_machine* machine, const value* args)
+ {
+ 	auto* script = static_cast<StgStageScript*>(machine->data);
+ 	auto* engine = machine->get_engine();
+@@ -349,16 +358,16 @@
+ 		// Return to the original script for deletion and typed comparison
+ 		// errors. Its default for a missing area or key is the number 1.
+ 		if (!spell->has_data() || spell->get_type() != engine->get_real_type() || spell->as_real() == 0)
+-			return value();
++			return true;
+ 	}
+ 	script_real dx, dy;
+ #if defined(PH3_SCRIPT_FAST_ARITHMETIC) || defined(PH3_SCRIPT_FAST_BUILTINS)
+ 	if (!args[1].try_real_operand(dx) || !args[2].try_real_operand(dy))
+-		return value();
++		return true;
+ #else
+ 	if (!args[1].has_data() || args[1].get_type() != engine->get_real_type() ||
+ 		!args[2].has_data() || args[2].get_type() != engine->get_real_type())
+-		return value();
++		return true;
+ 	dx = args[1].as_real();
+ 	dy = args[2].as_real();
+ #endif
+@@ -374,7 +383,12 @@
+ 			render->SetY(y);
+ 		}
+ 	}
+-	machine->repeat_native_after_yield();
++	return false;
++}
++
++value ThadWaitOffsetShot(script_machine* machine, int, const value* args)
++{
++	if (!OffsetShotNeedsScript(machine, args)) machine->wait_for_native_poll(OffsetShotNeedsScript);
+ 	return value();
+ }
+ }
+--- a/tests/cpp/script-vm-regression.cpp
++++ b/tests/cpp/script-vm-regression.cpp
+@@ -43,6 +43,24 @@
+     return args[0];
+ }
+ #ifdef __EMSCRIPTEN__
++// Waiting and completion are recorded separately so execution order can
++// be compared directly with the original bytecode-yield implementation.
++static bool PollThirdTurn(script_machine* machine, const value* args) {
++    auto& values = static_cast<Results*>(machine->data)->values;
++    const double id = args[0].as_real();
++    if (std::count(values.begin(), values.end(), id) >= 2) return true;
++    values.push_back(id);
++    return false;
++}
++static value FastWaitForThirdTurn(script_machine* machine, int argc, const value* args) {
++    assert(argc == 1);
++    if (!PollThirdTurn(machine, args)) {
++        machine->wait_for_native_poll(PollThirdTurn);
++        return value();
++    }
++    static_cast<Results*>(machine->data)->values.push_back(args[0].as_real());
++    return args[0];
++}
+ static value WaitForThirdTurn(script_machine* machine, int argc, const value* args) {
+     assert(argc == 1);
+     auto& values = static_cast<Results*>(machine->data)->values;
+@@ -60,6 +78,7 @@
+     {"TerminateTest",Terminate,0},{"ThrowTest",Throw,0},{"EchoPause",EchoPause,1},
+ #ifdef __EMSCRIPTEN__
+     {"WaitForThirdTurn",WaitForThirdTurn,1},
++    {"FastWaitForThirdTurn",FastWaitForThirdTurn,1},
+ #endif
+     {"DifferentReal",DifferentReal,0}};
+ 
+@@ -378,6 +397,11 @@
+         Worker(10);Worker(20);loop(6){yield;}
+     )");
+     assert(waiting.values.size() == 8 && waiting.values == scripted.values);
++    const auto fastWait = Run("native-poll", R"(
++        task Worker(n){Record(100+FastWaitForThirdTurn(n));}
++        Worker(10);Worker(20);Pause();loop(6){yield;}
++    )");
++    assert(fastWait.resumes == 1 && fastWait.values == waiting.values);
+ #endif
+     const auto params=Run("mixed-parameter-prologue",R"(
+         function Mix(number,letters,flag,items){

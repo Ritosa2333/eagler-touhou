@@ -1,0 +1,53 @@
+--- a/source/GcLib/portable/Audio.cpp
++++ b/source/GcLib/portable/Audio.cpp
+@@ -9,7 +9,14 @@
+ #include <limits>
+ 
+ namespace directx::portable {
+-namespace { bool gVorbisFullDecode=false; }
++namespace {
++bool gVorbisFullDecode = false;
++double musicGain = 1.0, effectsGain = 1.0;
++}
++extern "C" EMSCRIPTEN_KEEPALIVE void thad_set_audio_levels(double music, double effects) {
++    musicGain = std::isfinite(music) ? std::clamp(music, 0.0, 1.0) : 1.0;
++    effectsGain = std::isfinite(effects) ? std::clamp(effects, 0.0, 1.0) : 1.0;
++}
+ void SetVorbisFullDecode(bool enabled){gVorbisFullDecode=enabled;}
+ struct AudioClip {
+     int rate=48000,channels=2;
+@@ -258,6 +265,7 @@
+     }
+     constexpr int block=512,targetFrames=2048;
+     int queued=SDL_GetAudioStreamQueued(stream_);if(queued<0)throw std::runtime_error(SDL_GetError());
++    const auto* musicDivision = mapDivision_.at(SoundDivision::DIVISION_BGM).GetPointer();
+     std::array<float,block*2> mix;
+     while(queued<targetFrames*int(2*sizeof(float))){
+         mix.fill(0);
+@@ -267,7 +275,12 @@
+             double end=voice->bLoop_&&voice->timeLoopEnd_>0?std::min(double(clip.Frames()),voice->timeLoopEnd_*clip.rate):double(clip.Frames());
+             double start=std::clamp(voice->timeLoopStart_*clip.rate,0.0,std::max(0.0,end-1));
+             double rate=voice->rateVolume_/100*(voice->division_!=NULL?voice->division_->GetVolumeRate()/100:1);
+-            double gain=portable::VolumeGain(rate),panDb=5000*rate*voice->pan_/100;
++            // Authored volumes, pan and fades remain in DirectSound units. The Launcher
++            // sets a linear gain on each bus at the output of that calculation.
++            const double busGain = voice->division_.GetPointer() == musicDivision
++                ? portable::musicGain : portable::effectsGain;
++            const double gain = portable::VolumeGain(rate) * busGain;
++            const double panDb = 5000 * rate * voice->pan_ / 100;
+             double left=gain*(panDb>0?std::pow(10.0,-panDb/2000):1),right=gain*(panDb<0?std::pow(10.0,panDb/2000):1);
+             for(int frame=0;frame<block;++frame){
+                 if(voice->position_>=end){if(voice->bLoop_&&end>start)voice->position_=start+std::fmod(voice->position_-start,end-start);else{voice->playing_=false;voice->bPause_=false;break;}}
+--- a/portable/web/shell.mjs
++++ b/portable/web/shell.mjs
+@@ -181,7 +181,9 @@
+ async function createRuntime(){
+  let audioContext;try{audioContext=parent.__touhouAudioContext;}catch{}
+  Module=await createWoo({canvas,noInitialRun:true,...(audioContext?{SDL3:{audioContext}}:{}),print:text=>{log(text);console.log('[THAD]',text);},printErr:text=>{log(text);console.error('[THAD]',text);},onAbort:reason=>fail(new Error('Wasm aborted: '+reason))});
+- window.ph3Runtime=Module;window.FS=Module.FS;return Module;
++ // The Launcher attaches its mixer at "ready", before configure and callMain.
++ Module.eaglerSetAudioLevels=(music,effects)=>Module._thad_set_audio_levels(music,effects);
++ window.Module=Module;window.ph3Runtime=Module;window.FS=Module.FS;return Module;
+ }
+ async function prepareManaged(){
+  await createRuntime();

@@ -577,6 +577,11 @@
 html[data-ui-app] {
   scrollbar-gutter: stable;
 }
+/* Give the full-window player the pixels normally reserved for the library scrollbar. */
+html[data-ui-app]:has(#player.open:not(.room-workspace, .replay-workspace, .touch-layout-edit)) {
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
 /* Radix keeps focus and touch scrolling inside its layers. The root gutter
    already reserves the scrollbar, so body compensation would shrink the page. */
 @supports (scrollbar-gutter: stable) {

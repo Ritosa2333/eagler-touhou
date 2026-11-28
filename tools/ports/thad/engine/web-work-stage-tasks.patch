@@ -1,0 +1,224 @@
+--- a/source/GcLib/gstd/Script.hpp
++++ b/source/GcLib/gstd/Script.hpp
+@@ -979,6 +979,12 @@
+ 	void call(std::string event_name);
+ 	void resume();
+ 
++#ifdef __EMSCRIPTEN__
++	// Call as the last action of a native task step. The VM retains the
++	// arguments and invokes the same instruction on this task's next turn.
++	void repeat_native_after_yield() { repeatNativeAfterYield_ = true; }
++#endif
++
+ 	void stop()
+ 	{
+ 		finished = true;
+@@ -1080,6 +1086,9 @@
+ 	bool finished;
+ 	bool stopped;
+ 	bool resuming;
++#ifdef __EMSCRIPTEN__
++	bool repeatNativeAfterYield_ = false;
++#endif
+ 
+ 	void yield()
+ 	{
+--- a/source/GcLib/gstd/Script.cpp
++++ b/source/GcLib/gstd/Script.cpp
+@@ -3144,6 +3144,15 @@
+ 					countVmNative(c->sub->name);
+ #endif
+ 					ret = c->sub->func(this, c->arguments, argv);
++#ifdef __EMSCRIPTEN__
++					if (repeatNativeAfterYield_) {
++						repeatNativeAfterYield_ = false;
++						--current->ip;
++						resuming = false;
++						yield();
++						break;
++					}
++#endif
+ 				}
+ 				if (stopped) {
+ 					--(current->ip);
+--- a/source/TouhouDanmakufu/Common/StgStageScript.cpp
++++ b/source/TouhouDanmakufu/Common/StgStageScript.cpp
+@@ -243,8 +243,79 @@
+ /**********************************************************
+ //StgStageScript
+ **********************************************************/
++#ifdef __EMSCRIPTEN__
++namespace {
++// The original score task also observes non-enemies if a script ID is reused.
++// A non-enemy has INFO_LIFE == 0, but may still have a movement component.
++value ThadWaitForEnemyScore(script_machine* machine, int, const value* args)
++{
++	auto* script = static_cast<StgStageScript*>(machine->data);
++	auto* object = script->GetObjectPointer(static_cast<int>(args[0].as_real()));
++	auto* move = object ? object->GetMoveObjectForScript() : nullptr;
++	bool due = false;
++	if (move != nullptr) {
++		const double x = move->GetPositionX();
++		// ph3 compares numbers with a == b ? 0 : a < b ? -1 : 1.
++		if (!(x == 0 || x < 0)) {
++			auto* enemy = dynamic_cast<StgEnemyObject*>(object);
++			const double life = enemy ? enemy->GetLife() : 0;
++			due = life <= args[1].as_real();
++		}
++	}
++	if (!due) {
++		machine->repeat_native_after_yield();
++		return value();
++	}
++	return value(machine->get_engine()->get_boolean_type(), true);
++}
++
++value ThadWaitOffsetShot(script_machine* machine, int, const value* args)
++{
++	auto* script = static_cast<StgStageScript*>(machine->data);
++	auto* engine = machine->get_engine();
++	auto area = script->GetCommonDataManager()->GetData("GetEnemy");
++	value spell;
++	if (area.GetPointer() && area->TryGetValue("Spell", spell)) {
++		// Return to the original script for deletion and typed comparison
++		// errors. Its default for a missing area or key is the number 1.
++		if (!spell.has_data() || spell.get_type() != engine->get_real_type() || spell.as_real() == 0)
++			return value();
++	}
++	script_real dx, dy;
++#if defined(PH3_SCRIPT_FAST_ARITHMETIC) || defined(PH3_SCRIPT_FAST_BUILTINS)
++	if (!args[1].try_real_operand(dx) || !args[2].try_real_operand(dy))
++		return value();
++#else
++	if (!args[1].has_data() || args[1].get_type() != engine->get_real_type() ||
++		!args[2].has_data() || args[2].get_type() != engine->get_real_type())
++		return value();
++	dx = args[1].as_real();
++	dy = args[2].as_real();
++#endif
++	auto* object = script->GetObjectPointer(static_cast<int>(args[0].as_real()));
++	auto* move = object ? object->GetMoveObjectForScript() : nullptr;
++	if (move != nullptr) {
++		const double x = move->GetPositionX() + dx;
++		const double y = move->GetPositionY() + dy;
++		move->SetPositionX(x);
++		move->SetPositionY(y);
++		if (auto* render = object->GetRenderObjectForScript()) {
++			render->SetX(x);
++			render->SetY(y);
++		}
++	}
++	machine->repeat_native_after_yield();
++	return value();
++}
++}
++#endif
++
+ function const stgFunction[] =  
+ {
++#ifdef __EMSCRIPTEN__
++	{"ThadWaitForEnemyScore", ThadWaitForEnemyScore, 2},
++	{"ThadWaitOffsetShot", ThadWaitOffsetShot, 3},
++#endif
+ 	//STG共通関数：共通データ
+ 	{"SaveCommonDataAreaToReplayFile", StgStageScript::Func_SaveCommonDataAreaToReplayFile, 1},
+ 	{"LoadCommonDataAreaFromReplayFile", StgStageScript::Func_LoadCommonDataAreaFromReplayFile, 1},
+--- a/portable/web/eagler-host.mjs
++++ b/portable/web/eagler-host.mjs
+@@ -53,6 +53,39 @@
+  return inflated;
+ }
+ 
++// Specialize only the two original 1.10a files. Work on a private mount
++// copy, keep line numbers, and leave modified or translated scripts intact.
++const stageTaskEdits = new Map([
++ ['/game/script/default_system/EnemyFunc.dnh', {
++  hash: 'e2c794643f05e5b96324bffc23bbe56466260ca42edeae14043d0be13d4464d8',
++  unit: 1, first: 5, last: 8,
++  lines: ['','','','			if(ThadWaitForEnemyScore(objEnemy,dropLife)){'],
++ }],
++ ['/game/script/stg/stageEx/bossEx/Spell03.dnh', {
++  hash: '30acea6639838bf0794fefca6bb8059cf8da5138dd083d080b3eb87b92760ddb',
++  unit: 2, first: 228, last: 228,
++  lines: ['	loop{ ThadWaitOffsetShot(obj,henkaX,henkaY);'],
++ }],
++]);
++
++async function specializeStageTask(bytes, edit) {
++ if (!globalThis.crypto?.subtle) return bytes;
++ const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
++ if (Array.from(digest, value => value.toString(16).padStart(2, '0')).join('') !== edit.hash) return bytes;
++ // The edited lines are ASCII in both the CP932 include and UTF-16LE spell.
++ const starts = [0];
++ for (let i = 0; i < bytes.length; i += edit.unit) {
++  if (bytes[i] === 10 && (edit.unit === 1 || bytes[i+1] === 0)) starts.push(i + edit.unit);
++ }
++ const begin = starts[edit.first-1], end = starts[edit.last];
++ const ascii = new TextEncoder().encode(edit.lines.join('\r\n') + '\r\n');
++ const revised = new Uint8Array(bytes.length - (end-begin) + ascii.length*edit.unit);
++ revised.set(bytes.subarray(0,begin));
++ for (let i = 0; i < ascii.length; ++i) revised[begin + i*edit.unit] = ascii[i];
++ revised.set(bytes.subarray(end), begin + ascii.length*edit.unit);
++ return revised;
++}
++
+ export async function unpackManagedData(Module,bytes){
+  if(!(bytes instanceof Uint8Array)||bytes.byteLength<16||bytes.byteLength>MAX_DATA_BYTES)throw Error('Invalid THAD DATA size');
+  bytes=await inflateManagedData(bytes);
+@@ -73,7 +106,9 @@
+   const end=file.offset+file.bytes;
+   if(end<file.offset||payload+end>bytes.byteLength)throw Error('THAD DATA file exceeds payload');
+   Module.FS.mkdirTree(file.path.slice(0,file.path.lastIndexOf('/')));
+-  Module.FS.writeFile(file.path,bytes.subarray(payload+file.offset,payload+end),{canOwn:true});
++  const original = bytes.subarray(payload+file.offset,payload+end);
++  const edit = stageTaskEdits.get(file.path);
++  Module.FS.writeFile(file.path, edit ? await specializeStageTask(original, edit) : original, {canOwn:true});
+   previousEnd=end;
+  }
+  if(payload+previousEnd!==bytes.byteLength)throw Error('THAD DATA has trailing bytes');
+--- a/tests/cpp/script-vm-regression.cpp
++++ b/tests/cpp/script-vm-regression.cpp
+@@ -42,8 +42,25 @@
+     if(!machine->get_resuming()){machine->stop();return value();}
+     return args[0];
+ }
++#ifdef __EMSCRIPTEN__
++static value WaitForThirdTurn(script_machine* machine, int argc, const value* args) {
++    assert(argc == 1);
++    auto& values = static_cast<Results*>(machine->data)->values;
++    values.push_back(args[0].as_real());
++    int turns = 0;
++    for (double entry : values) if (entry == args[0].as_real()) ++turns;
++    if (turns < 3) {
++        machine->repeat_native_after_yield();
++        return value();
++    }
++    return args[0];
++}
++#endif
+ static const function functions[]={{"Record",Record,1},{"Pause",Pause,0},{"NestedCall",Nested,0},
+     {"TerminateTest",Terminate,0},{"ThrowTest",Throw,0},{"EchoPause",EchoPause,1},
++#ifdef __EMSCRIPTEN__
++    {"WaitForThirdTurn",WaitForThirdTurn,1},
++#endif
+     {"DifferentReal",DifferentReal,0}};
+ 
+ struct EscapedValues { std::vector<value> values; };
+@@ -351,6 +368,17 @@
+         task Worker(base){ascent(i in 0 .. 3){Record(base+i);yield;}}
+         Worker(10);Worker(20);loop(8){yield;}
+     )");
++#ifdef __EMSCRIPTEN__
++    const auto waiting = Run("native-wait", R"(
++        task Worker(n){Record(100+WaitForThirdTurn(n));}
++        Worker(10);Worker(20);loop(6){yield;}
++    )");
++    const auto scripted = Run("script-wait", R"(
++        task Worker(n){Record(n);yield;Record(n);yield;Record(n);Record(100+n);}
++        Worker(10);Worker(20);loop(6){yield;}
++    )");
++    assert(waiting.values.size() == 8 && waiting.values == scripted.values);
++#endif
+     const auto params=Run("mixed-parameter-prologue",R"(
+         function Mix(number,letters,flag,items){
+             Record(number);Record(letters[1]);Record(flag);

@@ -1,0 +1,144 @@
+--- a/source/TouhouDanmakufu/Common/StgCommon.hpp
++++ b/source/TouhouDanmakufu/Common/StgCommon.hpp
+@@ -103,6 +103,11 @@
+ 		double maxSpeed_;
+ 		double angularVelocity_;
+ 		int idRalativeID_;
++#ifdef __EMSCRIPTEN__
++		double trigDirection_ = 0;
++		double directionCos_ = 1;
++		double directionSin_ = 0;
++#endif
+ 
+ 		virtual void _Activate();
+ 	public:
+--- a/source/TouhouDanmakufu/Common/StgCommon.cpp
++++ b/source/TouhouDanmakufu/Common/StgCommon.cpp
+@@ -1,5 +1,8 @@
+ #include"StgCommon.hpp"
+ #include"StgSystem.hpp"
++#ifdef __EMSCRIPTEN__
++#include <cstring>
++#endif
+ 
+ /**********************************************************
+ //StgMoveObject
+@@ -143,7 +146,6 @@
+ {
+ 	if(frameWork_ == 0)
+ 		_Activate();
+-	double angle = angDirection_;
+ 
+ 	if(acceleration_ != 0)
+ 	{
+@@ -158,8 +160,21 @@
+ 		angDirection_ += angularVelocity_;
+ 	}
+ 
++#ifdef __EMSCRIPTEN__
++	// Straight and accelerating shots often keep the same direction. Compare
++	// the representation so +0 and -0 still supply different sines.
++	if (std::memcmp(&trigDirection_, &angDirection_, sizeof(double)) != 0) {
++		trigDirection_ = angDirection_;
++		const double radians = Math::DegreeToRadian(angDirection_);
++		directionCos_ = cos(radians);
++		directionSin_ = sin(radians);
++	}
++	const double sx = speed_ * directionCos_;
++	const double sy = speed_ * directionSin_;
++#else
+ 	double sx = speed_ * cos(Math::DegreeToRadian(angDirection_));
+ 	double sy = speed_ * sin(Math::DegreeToRadian(angDirection_));
++#endif
+ 	double px = target_->GetPositionX() + sx;
+ 	double py = target_->GetPositionY() + sy;
+ 
+--- a/source/TouhouDanmakufu/Common/StgStageController.hpp
++++ b/source/TouhouDanmakufu/Common/StgStageController.hpp
+@@ -62,6 +62,7 @@
+ 		StgSystemController* GetSystemController(){return systemController_;}
+ 		ref_count_ptr<StgSystemInformation> GetSystemInformation(){return infoSystem_;}
+ 		ref_count_ptr<StgStageInformation> GetStageInformation(){return infoStage_;}
++		RECT GetShotAutoDeleteBounds() const;
+ 		ref_count_ptr<KeyReplayManager> GetKeyReplayManager(){return keyReplayManager_;}
+ 
+ 		ref_count_ptr<PseudoSlowInformation> GetSlowInformation(){return infoSlow_;}
+@@ -102,6 +103,8 @@
+ 		int priItemObject_;
+ 		int priCameraFocusPermit_;
+ 		RECT rcShotAutoDeleteClip_;
++		RECT rcShotAutoDeleteBounds_;
++		void _UpdateShotAutoDeleteBounds();
+ 
+ 		//STG情報
+ 		ref_count_ptr<MersenneTwister> rand_;
+@@ -147,7 +150,8 @@
+ 		int GetCameraFocusPermitPriority(){return priCameraFocusPermit_;}
+ 		void SetCameraFocusPermitPriority(int pri){priCameraFocusPermit_ = pri;}
+ 		RECT GetShotAutoDeleteClip(){return rcShotAutoDeleteClip_;}
+-		void SetShotAutoDeleteClip(RECT rect){rcShotAutoDeleteClip_ = rect;}
++		void SetShotAutoDeleteClip(RECT rect){rcShotAutoDeleteClip_ = rect; _UpdateShotAutoDeleteBounds();}
++		RECT GetShotAutoDeleteBounds() const {return rcShotAutoDeleteBounds_;}
+ 
+ 		ref_count_ptr<MersenneTwister> GetMersenneTwister(){return rand_;}
+ 		void SetMersenneTwisterSeed(int seed){rand_->Initialize(seed);}
+--- a/source/TouhouDanmakufu/Common/StgStageController.cpp
++++ b/source/TouhouDanmakufu/Common/StgStageController.cpp
+@@ -598,6 +598,7 @@
+ 	frame_ = 0;
+ 	stageIndex_ = 0;
+ 
++	SetRect(&rcShotAutoDeleteClip_, -64, -64, 64, 64);
+ 	SetRect(&rcStgFrame_, 32, 16, 32 + 384, 16 + 448);
+ 	SetStgFrameRect(rcStgFrame_);
+ 	priMinStgFrame_ = 20;
+@@ -605,7 +606,6 @@
+ 	priShotObject_ = 50;
+ 	priItemObject_ = 60;
+ 	priCameraFocusPermit_ = 69;
+-	SetRect(&rcShotAutoDeleteClip_, -64, -64, 64, 64);
+ 
+ 	rand_ = new MersenneTwister();
+ 	rand_->Initialize(timeGetTime());
+@@ -619,9 +619,22 @@
+ StgStageInformation::~StgStageInformation()
+ {
+ }
++RECT StgStageController::GetShotAutoDeleteBounds() const
++{
++	return infoStage_.GetPointer()->GetShotAutoDeleteBounds();
++}
++
++void StgStageInformation::_UpdateShotAutoDeleteBounds()
++{
++	rcShotAutoDeleteBounds_ = rcShotAutoDeleteClip_;
++	rcShotAutoDeleteBounds_.right += rcStgFrame_.right - rcStgFrame_.left;
++	rcShotAutoDeleteBounds_.bottom += rcStgFrame_.bottom - rcStgFrame_.top;
++}
++
+ void StgStageInformation::SetStgFrameRect(RECT rect, bool bUpdateFocusResetValue)
+ {
+ 	rcStgFrame_ = rect;
++	_UpdateShotAutoDeleteBounds();
+ 	gstd::ref_count_ptr<D3DXVECTOR2> pos = new D3DXVECTOR2();
+ 	pos->x = (rect.right - rect.left) / 2;
+ 	pos->y = (rect.bottom - rect.top) / 2;
+--- a/source/TouhouDanmakufu/Common/StgShot.cpp
++++ b/source/TouhouDanmakufu/Common/StgShot.cpp
+@@ -135,15 +135,7 @@
+ }
+ RECT StgShotManager::GetShotAutoDeleteClipRect()
+ {
+-	ref_count_ptr<StgStageInformation> stageInfo = stageController_->GetStageInformation();
+-	RECT rcStgFrame = stageInfo->GetStgFrameRect();
+-	RECT rcClip = stageInfo->GetShotAutoDeleteClip();
+-
+-	int width = rcStgFrame.right - rcStgFrame.left;
+-	int height = rcStgFrame.bottom - rcStgFrame.top;
+-	rcClip.right += width;
+-	rcClip.bottom += height;
+-	return rcClip;
++	return stageController_->GetShotAutoDeleteBounds();
+ }
+ 
+ void StgShotManager::DeleteInCircle(int typeDelete, int typeTo, int typeOnwer, int cx, int cy, double radius)
