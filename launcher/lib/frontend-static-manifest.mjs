@@ -92,6 +92,7 @@ const entries = [
   ['vendor/webaudio-tinysynth.LICENSE', false],
   ['assets/touch-rotate-landscape.webp', true],
   ['assets/launcher-background.webp', true],
+  ['assets/launcher-loading.svg', true],
   ['assets/room-caret-left.svg', true],
   ['assets/room-caret-right.svg', true],
   ['assets/room-copy.svg', true],
