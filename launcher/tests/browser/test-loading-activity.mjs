@@ -70,6 +70,34 @@ async function verifyBootLoading(path, preloadId, draw, expected) {
   } finally {await page.close();}
 }
 
+async function verifyDelayedLoadingArtwork() {
+  const page = await browser.newPage(), held = [];
+  try {
+    await page.evaluateOnNewDocument(() => {Math.random = () => 0;});
+    await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'no-preference'}]);
+    await page.setRequestInterception(true);
+    page.on('request', request => {
+      if (request.resourceType() === 'script') void request.respond({status:200,contentType:'text/javascript',body:''});
+      else if (/launcher-loading|reimu-hakurei|assets\/brand\//.test(request.url()) && request.resourceType() === 'image') held.push(request);
+      else void request.continue();
+    });
+    await page.goto(new URL('./?lang=zh-CN',origin).href,{waitUntil:'domcontentloaded'});
+    const selector = '#eaglerPreload .loading-activity';
+    await page.waitForSelector(selector);
+    const before = await page.$eval(selector,node=>({opacity:getComputedStyle(node).opacity,width:node.getBoundingClientRect().width,height:node.getBoundingClientRect().height}));
+    assert.equal(before.opacity,'0');
+    await Promise.all(held.filter(request=>request.url().includes('launcher-loading')).map(request=>request.continue()));
+    await page.waitForFunction(selector=>document.querySelector(selector+' .loading-wordmark-motion').naturalWidth>0,{},selector);
+    assert.equal(await page.$eval(selector,node=>node.dataset.assetsReady),'false','a loaded wordmark cannot reveal incomplete portraits');
+    await Promise.all(held.filter(request=>!request.url().includes('launcher-loading')).map(request=>request.continue()));
+    await page.waitForFunction(selector=>document.querySelector(selector).dataset.assetsReady==='true',{},selector);
+    await page.waitForFunction(selector=>{const opacity=Number(getComputedStyle(document.querySelector(selector)).opacity);return opacity>0&&opacity<1;},{polling:'raf'},selector);
+    await page.waitForFunction(selector=>getComputedStyle(document.querySelector(selector)).opacity==='1',{},selector);
+    const after=await page.$eval(selector,node=>({width:node.getBoundingClientRect().width,height:node.getBoundingClientRect().height}));
+    assert.deepEqual(after,{width:before.width,height:before.height},'image arrival does not move the loading block');
+  } finally {await page.close();}
+}
+
 async function verifyRoomLoading() {
   const page = await browser.newPage();
   try {
@@ -122,6 +150,7 @@ async function verifyRoomLoading() {
 }
 
 try {
+  await verifyDelayedLoadingArtwork();
   await Promise.all([
     verifyBootLoading('./?lang=zh-CN','eaglerPreload',0,'shrine'),
     verifyBootLoading('lobby.html?lang=zh-CN','lobbyPreload',.79,'umbrella'),

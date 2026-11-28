@@ -11,7 +11,7 @@ import {LESS_MOTION_STORAGE_KEY} from '../../models/site-preferences';
 import {sitePageTitle, useDocumentUiLocale} from '../../navigation/document-locale';
 import {isLauncherHomePath} from '../../navigation/addresses';
 import {launcherSection} from '../launcher/launcher-sections';
-import {chooseLoadingIndex, LoadingActivityContent, loadingTips, startLoadingTipRotation} from '../../ui/loading-activity';
+import {chooseLoadingIndex, LoadingActivityContent, loadingTips, startLoadingTipRotation, prepareLoadingActivity} from '../../ui/loading-activity';
 import {LoadingScene, loadingSceneOptions, repeatStingerDelay} from '../../ui/loading-scene';
 import loadingActivityCss from '../../ui/loading-activity.css?inline';
 import loadingSceneCss from '../../ui/loading-scene.css?inline';
@@ -36,7 +36,7 @@ const bootLoadingCopy = Object.fromEntries(UI_LOCALES.map(locale => [locale, {
   tips: Object.fromEntries(bootLoadingContexts.map(context => [context, loadingTips[context].map(key => translate(locale, key))])),
 }]));
 function showBootstrapLoading(copy: typeof bootLoadingCopy, motionKey: string,
-  choose: typeof chooseLoadingIndex, rotate: typeof startLoadingTipRotation, nextStingerDelay: typeof repeatStingerDelay) {
+  choose: typeof chooseLoadingIndex, rotate: typeof startLoadingTipRotation, nextStingerDelay: typeof repeatStingerDelay, prepare: typeof prepareLoadingActivity) {
   const lobby = document.documentElement.getAttribute('data-original-entry') === 'lobby';
   const context = lobby ? 'multiplayer' : 'solo';
   const prefix = lobby ? 'lobby' : 'eagler';
@@ -61,6 +61,7 @@ function showBootstrapLoading(copy: typeof bootLoadingCopy, motionKey: string,
   tip.textContent = tips[tipIndex];
   try {if (localStorage.getItem(motionKey) === '1') loading.setAttribute('data-still', '');} catch {}
   slot.replaceWith(loading);
+  prepare(loading);
   const isLoading = () => loading.isConnected && !preload.classList.contains('is-done') &&
     !(lobby && document.documentElement.getAttribute('data-lobby-boot') === 'failed');
   rotate(tips.length, tipIndex, index => {
@@ -75,7 +76,7 @@ function showBootstrapLoading(copy: typeof bootLoadingCopy, motionKey: string,
     previous.replaceWith(next);
   });
 }
-const bootLoadingScript = `(${showBootstrapLoading.toString()})(${JSON.stringify(bootLoadingCopy)},${JSON.stringify(LESS_MOTION_STORAGE_KEY)},${chooseLoadingIndex.toString()},${startLoadingTipRotation.toString()},${repeatStingerDelay.toString()});`;
+const bootLoadingScript = `(${showBootstrapLoading.toString()})(${JSON.stringify(bootLoadingCopy)},${JSON.stringify(LESS_MOTION_STORAGE_KEY)},${chooseLoadingIndex.toString()},${startLoadingTipRotation.toString()},${repeatStingerDelay.toString()},${prepareLoadingActivity.toString()});`;
 /** Source-extracted original pre-module safety gate and preload presentation. */
 export function OriginalBootstrapHead() {
   const {pathname, search} = useLocation();

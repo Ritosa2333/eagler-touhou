@@ -60,6 +60,7 @@ before(async () => {
   const outfile = resolve(work, 'actual-browser-entry.mjs');
   await build({absWorkingDir: project, stdin: {resolveDir: project, loader: 'ts', contents: `
     export {BrowserLauncher} from './app/BrowserLauncher.tsx';
+    export {prepareLoadingActivity} from './app/ui/loading-activity.tsx';
     export {getTestSession} from 'captured-browser-session';
     export {getSettingsRenderCount} from 'captured-settings-render';
     export {getAcquisitionOptions} from 'captured-acquisition';
@@ -4093,3 +4094,16 @@ test('game settings open all sections by default and remember manual collapse', 
   await click('#gameSettingsOpen');
   assert.equal(node(settings+' #fileOptions .options-group-head').getAttribute('aria-expanded'),'false');
 });
+
+ test('loading artwork waits for every decode and ignores disposal',async()=>{
+  const element=env.document.createElement('div');env.document.body.append(element);
+  const images=[0,1].map(i=>{const image=env.document.createElement('img');image.src='https://assets.invalid/'+i;Object.defineProperty(image,'complete',{value:false,configurable:true});Object.defineProperty(image,'naturalWidth',{value:128});element.append(image);return image;});
+  let release;images[0].decode=()=>Promise.resolve();images[1].decode=()=>new Promise(resolve=>{release=resolve;});
+  const dispose=api.prepareLoadingActivity(element);
+  images[0].dispatchEvent(new env.window.Event('load'));await tick();assert.equal(element.dataset.assetsReady,'false');
+  images[1].dispatchEvent(new env.window.Event('load'));await tick();assert.equal(element.dataset.assetsReady,'false');
+  release();await tick();assert.equal(element.dataset.assetsReady,'true');dispose();
+  element.dataset.assetsReady='false';let settle;Object.defineProperty(images[0],'complete',{value:true,configurable:true});
+  images[0].decode=()=>new Promise(resolve=>{settle=resolve;});const cancel=api.prepareLoadingActivity(element);cancel();settle();await tick();assert.equal(element.dataset.assetsReady,'false');
+  element.remove();
+ });

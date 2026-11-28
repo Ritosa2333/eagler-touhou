@@ -1,4 +1,4 @@
-import {useEffect, useState, type ReactNode} from 'react';
+import {useEffect, useRef, useState, type ReactNode} from 'react';
 import {useLocale, type UiMessageKey} from '../i18n';
 import {accountsEnabled} from '../release-features';
 import {LoadingScene, loadingSceneOptions, type LoadingSceneId} from './loading-scene';
@@ -35,6 +35,38 @@ function RotatingLoadingTip({context, initialIndex}: {context: LoadingContext; i
   return t(tips[index]);
 }
 
+/** Reveal one complete loading block after its images have settled and decoded. */
+export function prepareLoadingActivity(element: HTMLElement) {
+  const images = [...element.querySelectorAll<HTMLImageElement>('img[src]')];
+  let disposed = false, pending = images.length;
+  const cleanups: Array<() => void> = [];
+  element.dataset.assetsReady = 'false';
+  const reveal = () => {
+    if (!disposed && element.isConnected && !element.closest('.is-done')) element.dataset.assetsReady = 'true';
+  };
+  if (!pending) reveal();
+  for (const image of images) {
+    let settled = false;
+    const ready = async () => {
+      if (settled) return;
+      settled = true;
+      image.removeEventListener('load', ready);
+      image.removeEventListener('error', ready);
+      if (image.naturalWidth && typeof image.decode === 'function') {
+        try {await image.decode();} catch { /* A failed image must not hold the loader forever. */ }
+      }
+      if (--pending === 0) reveal();
+    };
+    if (image.complete) void ready();
+    else {
+      image.addEventListener('load', ready);
+      image.addEventListener('error', ready);
+      cleanups.push(() => {image.removeEventListener('load', ready); image.removeEventListener('error', ready);});
+    }
+  }
+  return () => {disposed = true; cleanups.forEach(cleanup => cleanup());};
+}
+
 interface LoadingActivityProps {
   assetUrl(path: string): string;
   status: string;
@@ -54,10 +86,10 @@ export function LoadingActivity({assetUrl, status, context, compact = false, sta
   const [tipIndex] = useState(() => chooseLoadingIndex(loadingTips[context].length));
   return <LoadingActivityContent artwork={<LoadingScene key={scene ?? randomScene} scene={scene ?? randomScene} assetUrl={assetUrl} compact={compact}/>}
     label={label} dots={label !== status} tip={<RotatingLoadingTip key={context} context={context}
-      initialIndex={tipIndex % loadingTips[context].length}/>} context={context} compact={compact} statusId={statusId} wordmarkUrl={assetUrl('assets/launcher-loading.svg')}/>;
+      initialIndex={tipIndex % loadingTips[context].length}/>} context={context} compact={compact} statusId={statusId} wordmarkUrl={assetUrl('assets/launcher-loading.svg')} artworkKey={scene ?? randomScene}/>;
 }
 
-export function LoadingActivityContent({label, tip, dots, context, compact, statusId, artwork, wordmarkUrl = 'assets/launcher-loading.svg'}: {
+export function LoadingActivityContent({label, tip, dots, context, compact, statusId, artwork, wordmarkUrl = 'assets/launcher-loading.svg', artworkKey}: {
   label: string;
   tip: ReactNode;
   dots: boolean;
@@ -66,8 +98,11 @@ export function LoadingActivityContent({label, tip, dots, context, compact, stat
   statusId?: string;
   artwork: ReactNode;
   wordmarkUrl?: string;
+  artworkKey?: string;
 }) {
-  return <div className="loading-activity" data-loading-context={context} data-compact={compact || undefined}>
+  const element = useRef<HTMLDivElement>(null);
+  useEffect(() => element.current ? prepareLoadingActivity(element.current) : undefined, [wordmarkUrl, artworkKey]);
+  return <div ref={element} className="loading-activity" data-assets-ready="false" data-loading-context={context} data-compact={compact || undefined}>
     {artwork}
     <div className="loading-activity-copy">
       <strong className="loading-activity-status" id={statusId}>
