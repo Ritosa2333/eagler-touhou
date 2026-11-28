@@ -54,10 +54,10 @@ export function LoadingActivity({assetUrl, status, context, compact = false, sta
   const [tipIndex] = useState(() => chooseLoadingIndex(loadingTips[context].length));
   return <LoadingActivityContent artwork={<LoadingScene key={scene ?? randomScene} scene={scene ?? randomScene} assetUrl={assetUrl} compact={compact}/>}
     label={label} dots={label !== status} tip={<RotatingLoadingTip key={context} context={context}
-      initialIndex={tipIndex % loadingTips[context].length}/>} context={context} compact={compact} statusId={statusId}/>;
+      initialIndex={tipIndex % loadingTips[context].length}/>} context={context} compact={compact} statusId={statusId} wordmarkUrl={assetUrl('assets/launcher-loading.svg')}/>;
 }
 
-export function LoadingActivityContent({label, tip, dots, context, compact, statusId, artwork}: {
+export function LoadingActivityContent({label, tip, dots, context, compact, statusId, artwork, wordmarkUrl = 'assets/launcher-loading.svg'}: {
   label: string;
   tip: ReactNode;
   dots: boolean;
@@ -65,14 +65,17 @@ export function LoadingActivityContent({label, tip, dots, context, compact, stat
   compact?: boolean;
   statusId?: string;
   artwork: ReactNode;
+  wordmarkUrl?: string;
 }) {
   return <div className="loading-activity" data-loading-context={context} data-compact={compact || undefined}>
     {artwork}
     <div className="loading-activity-copy">
-      <strong className="loading-activity-status" id={statusId}><span>{label}</span>{dots &&
-        <span className="loading-activity-dots" aria-hidden="true"><span>.</span><span>.</span><span>.</span></span>}
+      <strong className="loading-activity-status" id={statusId}>
+        <span className="sr-only">{label}{dots ? '…' : ''}</span>
+        <img className="loading-wordmark-motion" src={wordmarkUrl} width="480" height="140" alt="" aria-hidden="true"/>
+        <img className="loading-wordmark-still" src={wordmarkUrl + '#still'} width="480" height="140" alt="" aria-hidden="true"/>
       </strong>
-      <p className="loading-activity-tip" aria-live="off"><b>TIP</b><span>{tip}</span></p>
+      <p className="loading-activity-tip" aria-live="off"><span>{tip}</span></p>
     </div>
   </div>;
 }

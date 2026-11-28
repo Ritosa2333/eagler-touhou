@@ -139,14 +139,18 @@ try {
   }, {}, faces);
   const snapshot = () => page.$eval(selector, (loader, faces) => {
     const images = [...loader.querySelectorAll(faces)];
-    const dots = [...loader.querySelectorAll('.loading-activity-dots > span')];
+    const wordmark = loader.querySelector('.loading-wordmark-motion');
+    const still = loader.querySelector('.loading-wordmark-still');
     const bounds = loader.getBoundingClientRect();
     return {
       images:images.map(image => image.src),
       scene:loader.querySelector('[data-loading-scene]').getAttribute('data-loading-scene'),
-      dotHop:getComputedStyle(dots[0]).getPropertyValue('--loading-hop').trim(),
+      wordmark:new URL(wordmark.src).pathname.split('/').at(-1),
+      stillFragment:new URL(still.src).hash,
+      motionVisible:getComputedStyle(wordmark).display !== 'none',
+      stillVisible:getComputedStyle(still).display !== 'none',
+      tipFont:getComputedStyle(loader.querySelector('.loading-activity-tip')).fontFamily,
       crops:images.map(image => [getComputedStyle(image).objectFit, getComputedStyle(image).objectPosition]),
-      dots:dots.map(dot => [dot.textContent, getComputedStyle(dot).animationName, getComputedStyle(dot).animationDelay]),
       tip:loader.querySelector('.loading-activity-tip span').textContent,
       fits:bounds.left >= 0 && bounds.right <= innerWidth,
     };
@@ -383,9 +387,12 @@ try {
   await waitForFaces();
   const first = await snapshot();
   assert.ok(Object.hasOwn(casting,first.scene));
-  assert.equal(first.dotHop,'-1px');
+  assert.equal(first.wordmark,'launcher-loading.svg');
+  assert.equal(first.stillFragment,'#still');
+  assert.match(first.tipFont,/SimSun/);
   assert.deepEqual(first.crops,first.images.map(() => ['cover','0% 50%']));
-  assert.deepEqual(first.dots,['0s','0.3s','0.6s'].map(delay => ['.','ui-loading-hop',delay]));
+  assert.equal(first.motionVisible,true);
+  assert.equal(first.stillVisible,false);
   assert.ok(first.tip);
   assert.ok(first.fits);
   const seenTips = [first.tip];
@@ -413,10 +420,12 @@ try {
     assert.equal(await page.evaluate(() => window.tipClock.active()),1,'replaying replaces the previous tip clock');
   }
   await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
-  assert.deepEqual((await snapshot()).dots.map(([dot,motion]) => [dot,motion]),Array(3).fill(['.','none']));
+  assert.equal((await snapshot()).motionVisible,false);
+  assert.equal((await snapshot()).stillVisible,true);
   await page.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'no-preference'}]);
   await page.evaluate(() => document.body.classList.add('less-motion'));
-  assert.deepEqual((await snapshot()).dots.map(([dot,motion]) => [dot,motion]),Array(3).fill(['.','none']));
+  assert.equal((await snapshot()).motionVisible,false);
+  assert.equal((await snapshot()).stillVisible,true);
   await page.setViewport({width:1280,height:800});
   await page.goto(new URL('ui-review.html#feedback',origin).href,{waitUntil:'domcontentloaded'});
   await page.waitForSelector('.ui-review-header .book-theme-toggle:not(:disabled)');

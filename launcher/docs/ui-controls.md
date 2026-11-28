@@ -559,3 +559,5 @@ CSS 层级在文档头的样式表链接之前声明为 `properties, foundation,
 - [apps/v4/examples/radix/drawer-dialog.tsx](https://github.com/shadcn-ui/ui/blob/b8d7baa15b1dca5716f13153e63795fc3d741f6b/apps/v4/examples/radix/drawer-dialog.tsx)
 
 联机房间的音乐播放器在自定义背景下沿用内容面板不透明度，封面取色渐变随背景一起变化，文字与播放控件保持清晰。
+
+加载画面复用 `LoadingActivity`：场景下方左侧是宋体提示，右侧是弱化的小字标，取代可见的加载状态文字。原状态文本继续供读屏读取。首屏和运行中共用同一 SVG，主字标与英文错拍呼吸，减弱动效显示静态版。紧凑等待区沿用横向场景布局。

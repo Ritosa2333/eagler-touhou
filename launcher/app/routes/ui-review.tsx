@@ -902,6 +902,6 @@ function LoadingSceneExample({canPreview}: {canPreview: boolean}) {
     </div>
     {running && <div role="status"><LoadingActivity assetUrl={path => base + path}
       status={t('player.loading')} context="multiplayer" compact/></div>}
-    <Usage title="显示时机">首屏、单机启动、联机房间同步与资源准备、开局与观战，以及安装等待。每次随机出现一个场景，实用提示每 5 秒轮换；任务就绪后移除动画。</Usage>
+    <Usage title="显示时机">首屏、单机启动、联机房间同步与资源准备、开局与观战，以及安装等待。每次随机出现一个场景，下方左侧为宋体提示，右侧小字标与英文错拍呼吸。实用提示每 5 秒轮换；任务就绪后移除动画。</Usage>
   </div>;
 }

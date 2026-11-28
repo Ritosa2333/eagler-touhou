@@ -143,7 +143,7 @@ export function OriginalPreloads() {
     {/* biome-ignore lint/security/noDangerouslySetInnerHtml: Build-extracted repository HTML, with no request or user data. */}
     <div style={{display: 'contents'}} data-surface-preload-host="" suppressHydrationWarning dangerouslySetInnerHTML={{__html: preload}}/>
     <div hidden data-bootstrap-loading="">
-      <LoadingActivityContent artwork={<span data-bootstrap-artwork=""/>} label="" tip="" dots/>
+      <LoadingActivityContent artwork={<span data-bootstrap-artwork=""/>} label="" tip="" dots wordmarkUrl={base + 'assets/launcher-loading.svg'}/>
       <div data-bootstrap-scenes="">
         {loadingSceneOptions.map(({id}) => <div key={id}><LoadingScene scene={id} assetUrl={path => base + path} deferred/></div>)}
       </div>
