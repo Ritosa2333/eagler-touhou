@@ -30,6 +30,7 @@ struct ReplayRecording {
     std::vector<u8> pending_globals;              // 下一段段头 +0x14 的全局快照（0x8a dword）
     bool pending_new_game = false;                // 段头 +0x290 bit0（DAT_004c17d0）
     std::string error;
+    std::string practice_metadata;
 
     void reset();
     // 开局：填用户块中的机体 / 难度 / 季节 / 模式标志；时间戳由宿主提供

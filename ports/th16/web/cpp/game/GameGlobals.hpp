@@ -1,5 +1,6 @@
 // th16 全局游戏配置——原版散落的 .data 全局（初值按 th16.exe .data 节读取）。
 #pragma once
+#include "Practice.hpp"
 #include "Types.hpp"
 
 namespace th16 {
@@ -21,6 +22,8 @@ struct GameGlobals {
     // DAT_004a5bf8：练习关卡确认时（0x450ef0）按住的数字键 1..9（0x402130 快照，首个命中），0 = 未按；
     // 0x42cb60 练习初始残机 = 非零 ? 其值-1 : 9
     i32 practice_lives = 0;
+    PracticeTools* practice_tools = nullptr;
+    const PracticeSelection* practice_selection = nullptr;
     i32 demo_saved_difficulty = 0;// DAT_004a59c0：idle demo 触发时保存，回标题还原
     i32 next_demo_index = 0;      // DAT_004a5bf4：跨标题与回放场景保留的轮播位置
     i32 spell_return_group = -1; // DAT_004a2970：符卡练习返回时还原的分组（0x4553d0 读后置 -1）
@@ -184,9 +187,13 @@ struct GameGlobals {
     // Gui 0x42bcf0(0, 4) 弹出（见 Gui::celebrate_extend）；返回 extend 次数
     template <class OnExtend>
     i32 add_score(i32 value, OnExtend&& on_extend) {
-        score += value / 10;
+        const bool uncapped = practice_tools && practice_tools->uncap_score;
+        if (uncapped) {
+            const u64 sum = u64(u32(score)) + u32(value / 10);
+            score = i32(sum > 0xffffffffu ? 0xffffffffu : u32(sum));
+        } else score += value / 10;
         i32 extends = 0;
-        while (score >= 0 && u32(score) >= extend_threshold()) {
+        while ((!uncapped || extend_index < 238) && (uncapped || score >= 0) && u32(score) >= extend_threshold()) {
             if (lives < 8) {
                 lives = lives + 1 > 8 ? 8 : lives + 1;
                 ++extends;
@@ -194,7 +201,7 @@ struct GameGlobals {
             }
             ++extend_index;
         }
-        if (score > 999999999) score = 999999999;
+        if (!uncapped && score > 999999999) score = 999999999;
         return extends;
     }
     i32 add_score(i32 value) { return add_score(value, [] {}); }

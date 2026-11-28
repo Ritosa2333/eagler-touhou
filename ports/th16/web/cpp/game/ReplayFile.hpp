@@ -35,6 +35,7 @@ struct ReplayFile {
 
     char name[9] = {};
     i32 stage_count = 0;
+    std::string practice_metadata;
     std::vector<u8> user;                 // 完整 0xa0
     std::vector<ReplayStageSegment> stages;
     std::string error;

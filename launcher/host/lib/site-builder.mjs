@@ -11,6 +11,7 @@ import { normalizeSiteUrl, writeSiteMetadata } from "../../lib/site-metadata.mjs
 import { HOST_WORKSPACE_GAMES as GAMES, hostWorkspacePaths, inspectHostWorkspace } from "../../lib/host-workspace.mjs";
 import { readHostConfig } from "../../lib/host-config.mjs";
 import { PRODUCT_CONTENT } from "../../lib/content-definition.mjs";
+import { languagePackPreparation } from "../../lib/language-pack-preparation.mjs";
 import { PRODUCT_GAMES } from "../../lib/contracts/product-catalog.mjs";
 import { workspacePath } from "../../lib/workspace-layout.mjs";
 import { ensurePythonEnvironment } from "./python-environment.mjs";
@@ -94,7 +95,7 @@ async function treeHasFileNewerThan(root, cutoff) {
 export function hostedLanguagesComplete(manifest) {
   for (const game of GAMES) {
     if (!PRODUCT_GAMES[game].features.languages) continue;
-    const preparation = PRODUCT_CONTENT[game].hostPreparation?.languagePack;
+    const preparation = languagePackPreparation(game);
     const required = preparation?.optional ? ["ja"]
       : ["ja", ...(preparation?.languages ?? DEFAULT_LANGUAGES.slice(1))];
     const options=manifest.games?.[game]?.languageOptions;
@@ -217,14 +218,14 @@ async function prepareFeatureConfig(projectRoot, layout, resourceMode, languageS
 async function prepareLanguages(projectRoot, layout, python, thtk, font) {
   const languageRoot = resolve(layout.root, ".cache", "generated", "language-packs");
   const games = GAMES.filter(game => PRODUCT_GAMES[game].features.languages);
-  const requestedLanguages = game => PRODUCT_CONTENT[game].hostPreparation?.languagePack?.languages ?? DEFAULT_LANGUAGES.slice(1);
+  const requestedLanguages = game => languagePackPreparation(game)?.languages ?? DEFAULT_LANGUAGES.slice(1);
   let task = 0;
   const total = games.reduce((count, game) => count + requestedLanguages(game).length, 0);
   const prepared = {};
   const selections = {};
   for (const game of games) {
     selections[game] = ["ja"];
-    const preparation = PRODUCT_CONTENT[game].hostPreparation?.languagePack;
+    const preparation = languagePackPreparation(game);
     if (!["thcrap-runtime-compiler", "retail-overlay-compiler"].includes(preparation?.kind)) {
       throw new Error(`${game}: language capability has no supported Host preparation declaration`);
     }

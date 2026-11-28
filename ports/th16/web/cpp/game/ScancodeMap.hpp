@@ -45,6 +45,7 @@ inline u32 keyboard_input_bits(const u8 keys[256]) {
 inline i16 dom_code_to_di(const char* code) {
     struct Row { const char* code; i16 dik; };
     static constexpr Row kRows[] = {
+        {"Tab", 0x0f}, {"Backspace", 0x0e}, {"Minus", 0x0c}, {"Period", 0x34},
         {"Escape", 0x01}, {"Enter", 0x1c}, {"NumpadEnter", 0x9c}, {"ControlLeft", 0x1d}, {"ControlRight", 0x9d},
         {"ShiftLeft", 0x2a}, {"ShiftRight", 0x36}, {"AltLeft", 0x38}, {"AltRight", 0xb8}, {"Space", 0x39},
         {"KeyA", 0x1e}, {"KeyB", 0x30}, {"KeyC", 0x2e}, {"KeyD", 0x20}, {"KeyE", 0x12}, {"KeyF", 0x21}, {"KeyG", 0x22},
@@ -68,6 +69,10 @@ inline i16 dom_code_to_di(const char* code) {
 #if defined(__EMSCRIPTEN__) || defined(TH16_HAS_SDL)
 inline i16 sdl_to_di(SDL_Scancode s) {
     switch (s) {
+    case SDL_SCANCODE_TAB: return 0x0f;
+    case SDL_SCANCODE_BACKSPACE: return 0x0e;
+    case SDL_SCANCODE_MINUS: return 0x0c;
+    case SDL_SCANCODE_PERIOD: return 0x34;
     case SDL_SCANCODE_ESCAPE: return 0x01;
     case SDL_SCANCODE_RETURN: return 0x1c;
     case SDL_SCANCODE_KP_ENTER: return 0x9c;

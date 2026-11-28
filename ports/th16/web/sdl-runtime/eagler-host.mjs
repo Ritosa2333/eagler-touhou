@@ -101,15 +101,69 @@ export function resourcePath(path,game) {
   return typeof path==='string'&&(new RegExp('^/bgm-ogg/(?:'+game+'_[0-9]{2}|th128_08)\\.ogg$').test(path)||/^\/fonts\/[a-z0-9_.-]+$/.test(path)||path==='/msgothic.ttc'||path==='/unifont.otf'||(new RegExp('^/thcrap/'+game+'/[a-z0-9_/.-]+$').test(path)&&!path.includes('..')&&!path.includes('//')));
  return typeof path==='string'&&(new RegExp('^/bgm-ogg/'+game+'_(?:[0-9]{2}|13b)\\.ogg$').test(path)||/^\/fonts\/[a-z0-9_.-]+$/.test(path)||path==='/msgothic.ttc'||path==='/unifont.otf'||(new RegExp('^/thcrap/'+game+'/[a-z0-9_/.-]+$').test(path)&&!path.includes('..')&&!path.includes('//')));
 }
-export function ensureSharedFontAlias(Module,language){
- const source=language==='chs'?'/unifont.otf':'/msgothic.ttc';
- const target=language==='chs'?'/fonts/simhei.ttf':'/fonts/msgothic.ttc';
+export function ensureSharedFontAlias(Module){
+ const source='/msgothic.ttc';
+ const target='/fonts/msgothic.ttc';
  if(!Module?.FS?.mkdirTree||!Module.FS.stat||!Module.FS.symlink)throw Error('Runtime filesystem unavailable');
  Module.FS.mkdirTree('/fonts');
  try{Module.FS.stat(source);}catch{throw Error('Shared Runtime font unavailable: '+source);}
  try{Module.FS.unlink?.(target);}catch{}
  Module.FS.symlink(source,target);
  return {source,target};
+}
+export function mountLanguagePack(fs, pack, language, previous = []) {
+ const root = '/thcrap/th16/';
+ const marker = root + 'runtime-language.txt';
+ const fontAlias = '/fonts/thcrap.otf';
+ const validPath = path => typeof path === 'string' && path.startsWith(root) &&
+   path !== marker && path.length <= 240 && /^[a-z0-9_./-]+$/i.test(path) &&
+   !path.includes('..') && !path.includes('//') && !path.endsWith('/');
+ const next = [];
+ let font = '/unifont.otf';
+ if (pack != null) {
+  const {manifest,files} = pack;
+  if (!/^lang_[a-z0-9]+(?:-[a-z0-9]+)*$/.test(language) ||
+      pack.language !== language || manifest?.language !== language || manifest.game !== 'th16' ||
+      manifest.schema !== 'eagler-touhou/thcrap-static-pack/1' || typeof manifest.runtimeVersion !== 'string' ||
+      !Array.isArray(files) || !Array.isArray(manifest.files) || files.length !== manifest.files.length ||
+      files.length > 256) throw Error('Invalid TH16 language pack');
+  const expected = new Map();
+  for (const {path,bytes} of manifest.files) {
+   if (!validPath(path) || !Number.isSafeInteger(bytes) || bytes < 0 || bytes > 64 * 1024 * 1024 ||
+       expected.has(path)) throw Error('Invalid TH16 language file');
+   expected.set(path, bytes);
+  }
+  let fontFile;
+  for (const {path,bytes} of files) {
+   if (!ArrayBuffer.isView(bytes) || Object.prototype.toString.call(bytes) !== '[object Uint8Array]' ||
+       expected.get(path) !== bytes.length) throw Error('TH16 language file mismatch');
+   expected.delete(path);
+   if (path === root + 'localization/options.json') {
+    fontFile = JSON.parse(new TextDecoder().decode(bytes)).fontFile;
+   }
+  }
+  if (typeof fontFile === 'string' && /^[a-z0-9_.-]+\.(?:otf|ttf)$/i.test(fontFile) &&
+      files.some(file => file.path === root + 'fonts/' + fontFile)) font = root + 'fonts/' + fontFile;
+ }
+ for (const path of previous.splice(0).reverse()) fs.unlink(path);
+ try {
+  if (!pack) return next;
+  for (const {path,bytes} of pack.files) {
+   fs.mkdirTree(path.slice(0,path.lastIndexOf('/')));
+   fs.writeFile(path,bytes);
+   next.push(path);
+  }
+  fs.mkdirTree('/fonts');
+  fs.symlink(font,fontAlias);
+  next.push(fontAlias);
+  fs.mkdirTree(root.slice(0,-1));
+  fs.writeFile(marker,language);
+  next.push(marker);
+  return next;
+ } catch (error) {
+  for (const path of next.reverse()) fs.unlink(path);
+  throw error;
+ }
 }
 export async function installResources(Module,resources=[],{game,emit=()=>{},base=globalThis.location?.href,fetcher=globalThis.fetch}={}) {
  if(!Array.isArray(resources)||resources.length>128)throw Error('Invalid resource list');

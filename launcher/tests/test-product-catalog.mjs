@@ -18,6 +18,7 @@ import {
   productEnabledForBuild,
 } from "../lib/contracts/product-catalog.mjs";
 import { PRODUCT_CONTENT } from "../lib/content-definition.mjs";
+import { languagePackPreparation } from "../lib/language-pack-preparation.mjs";
 
 test("product catalog", async () => {
 /** L3/module. Preconditions: static product policy only. Mutations: none.
@@ -160,8 +161,8 @@ for (const [game, product] of Object.entries(PRODUCT_GAMES)) {
   }
   // Language-capable products either declare the thcrap host compiler or state
   // that language support is runtime-only (static packs installed by the shell).
-  if (content.hostPreparation?.languagePack) {
-    const preparation = content.hostPreparation.languagePack;
+  const preparation = languagePackPreparation(game);
+  if (preparation) {
     assert.ok(["thcrap-runtime-compiler", "retail-overlay-compiler"].includes(preparation.kind),
       `${game}: unknown language preparation kind`);
     if (preparation.kind === "thcrap-runtime-compiler") {

@@ -145,6 +145,24 @@ test('single mobile practice entry changes native panel visibility without a Bac
   assert.equal(f.sent.filter(message => message.command === 'keyboard').length, 0);
 });
 
+test('TH16 practice panel cancels the previous touch, owns Escape, and releases the launcher UI on close', () => {
+  const f = fixture({game: 'th16'});
+  f.pointer('directSurface', 'pointerdown');
+  const emit = (open, practice) => f.native.target.dispatchEvent(new env.window.CustomEvent(
+    'eagler-thprac-menu', {detail: {open, practice, mobile: false}},
+  ));
+  emit(true, true);
+  assert.equal(f.sent.at(-1).command, 'touch-cancel');
+  assert.equal(f.touch.getSnapshot().thpracPracticeOpen, true);
+  f.pointer('escape', 'pointerdown');
+  assert.deepEqual([f.sent.at(-1).code, f.sent.at(-1).down], ['Escape', true]);
+  emit(false, false);
+  assert.equal(f.touch.getSnapshot().thpracPanelOpen, false);
+  f.pointer('directSurface', 'pointerdown', {pointerId: 2});
+  f.pointer('directSurface', 'pointercancel', {pointerId: 2});
+  assert.equal(f.sent.at(-1).command, 'touch-cancel');
+});
+
 test('toggle fire ignores compatibility click; intentional detail-zero keyboard activation works', () => {
   const f = fixture(); f.pointer('fire', 'pointerdown'); f.click('fire', 1); assert.equal(f.touch.getSnapshot().fireEnabled, false);
   f.click('fire'); assert.equal(f.touch.getSnapshot().fireEnabled, true);

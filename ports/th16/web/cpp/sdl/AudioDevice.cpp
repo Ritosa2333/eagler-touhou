@@ -19,6 +19,9 @@
 #pragma clang diagnostic pop
 
 #include "AudioDevice.hpp"
+#if TH_ENABLE_THPRAC
+#include "BgmPitch.hpp"
+#endif
 
 // 共享网页音效输出：预录 se_*.wav 走 WebAudio 独立声部，绕开混音队列的缓冲延迟；
 // 非 Emscripten 构建里所有 web_sfx 命令返回 0，自动回落到 miniaudio 声部。
@@ -108,6 +111,52 @@ struct PcmFileSource {
 const ma_data_source_vtable kPcmFileVtable{PcmFileSource::on_read, PcmFileSource::on_seek, PcmFileSource::on_format,
                                            PcmFileSource::on_cursor, PcmFileSource::on_length, nullptr, 0};
 
+#if TH_ENABLE_THPRAC
+struct TunedSource {
+    ma_data_source_base base{};
+    ma_data_source* original = nullptr;
+    float pitch_correction = 1.f;
+    float sample_rate = 44100.f;
+    std::unique_ptr<std::array<BgmPitch, 2>> channels;
+
+    static TunedSource& self(ma_data_source* source) { return *reinterpret_cast<TunedSource*>(source); }
+
+    static ma_result read(ma_data_source* source, void* output, ma_uint64 frames, ma_uint64* count) {
+        auto& tuned = self(source);
+        ma_uint64 received = 0;
+        const auto result = ma_data_source_read_pcm_frames(tuned.original, output, frames, &received);
+        if (count) *count = received;
+        if (output && tuned.channels) {
+            auto* pcm = static_cast<i16*>(output);
+            for (ma_uint64 frame = 0; frame < received; ++frame) {
+                for (int channel = 0; channel < 2; ++channel, ++pcm) {
+                    const float sample = (*tuned.channels)[channel].sample_at_pitch(float(*pcm) / 32768.f,
+                        tuned.pitch_correction, tuned.sample_rate);
+                    *pcm = i16(std::clamp(sample * 32768.f, -32768.f, 32767.f));
+                }
+            }
+        }
+        return result;
+    }
+
+    static ma_result seek(ma_data_source* source, ma_uint64 frame) {
+        return ma_data_source_seek_to_pcm_frame(self(source).original, frame);
+    }
+    static ma_result format(ma_data_source* source, ma_format* format, ma_uint32* channels, ma_uint32* sample_rate,
+                            ma_channel* map, size_t capacity) {
+        return ma_data_source_get_data_format(self(source).original, format, channels, sample_rate, map, capacity);
+    }
+    static ma_result cursor(ma_data_source* source, ma_uint64* frame) {
+        return ma_data_source_get_cursor_in_pcm_frames(self(source).original, frame);
+    }
+    static ma_result length(ma_data_source* source, ma_uint64* frames) {
+        return ma_data_source_get_length_in_pcm_frames(self(source).original, frames);
+    }
+};
+const ma_data_source_vtable kTunedSourceVtable{TunedSource::read, TunedSource::seek, TunedSource::format,
+                                             TunedSource::cursor, TunedSource::length, nullptr, 0};
+#endif
+
 }  // namespace
 
 struct AudioDevice::Impl {
@@ -132,11 +181,20 @@ struct AudioDevice::Impl {
         bool decoder_live = false;
         bool attached = false;
         bool looped = false;
+#if TH_ENABLE_THPRAC
+        TunedSource tuned;
+        bool tuned_live = false;
+#endif
         BgmEntry entry;
         ma_data_source* source() { return pcm_live ? reinterpret_cast<ma_data_source*>(&pcm) : reinterpret_cast<ma_data_source*>(&decoder); }
         void close() {
             if (attached) ma_sound_uninit(&sound);
             attached = false;
+#if TH_ENABLE_THPRAC
+            if (tuned_live) ma_data_source_uninit(&tuned.base);
+            tuned_live = false;
+            tuned.channels.reset();
+#endif
             if (pcm_live) {
                 ma_data_source_uninit(&pcm.base);
                 if (pcm.file != nullptr) std::fclose(pcm.file);
@@ -266,6 +324,7 @@ struct AudioDevice::Impl {
     bool suspended = false;
     bool refill = true;
     bool music_on = true;
+    float music_speed = 1.f, music_pitch = 1.f;
     i32 music_base = 0;          // 最近一次 0x4711f0 的 base（关/开音乐时按它重算增益）
     u32 min_queued = 0xffffffffu;
     u64 mixed_frames = 0;
@@ -421,17 +480,67 @@ void AudioDevice::open_stream(const BgmEntry& entry) {
         }
         opened = true;
     }
-    // 循环区间 [+0x18 循环起点, +0x1c 末尾)；length = 0 的曲目不循环（MusicManager 按 play(looped) 传入）
-    ma_data_source_set_loop_point_in_pcm_frames(s.source(), u64(entry.loop_start) / block, frames);
-    // 原版 BGM 使用固定采样率，按指定的 PCM 帧开始播放。关闭无用的变调，避免重采样延后一帧。
-    constexpr ma_uint32 kMusicFlags = MA_SOUND_FLAG_NO_SPATIALIZATION | MA_SOUND_FLAG_NO_PITCH;
-    if (ma_sound_init_from_data_source(&a.engine, s.source(), kMusicFlags, nullptr, &s.sound) != MA_SUCCESS) {
-        error = "audio: cannot attach music stream";
+    if (!attach_music_stream()) {
         s.close();
         return;
     }
-    s.attached = true;
     apply_music_volume(0);
+}
+
+bool AudioDevice::attach_music_stream() {
+    auto& a = *impl;
+    auto& s = a.stream;
+    const u32 block = std::max<u32>(1, s.entry.block_align);
+    auto* source = s.source();
+    ma_uint32 flags = MA_SOUND_FLAG_NO_SPATIALIZATION | MA_SOUND_FLAG_NO_PITCH;
+#if TH_ENABLE_THPRAC
+    if (s.entry.channels == 2 && (a.music_speed != 1.f || a.music_pitch != 1.f)) {
+        if (!s.tuned_live) {
+            auto config = ma_data_source_config_init();
+            config.vtable = &kTunedSourceVtable;
+            if (ma_data_source_init(&config, &s.tuned.base) != MA_SUCCESS) {
+                error = "audio: cannot initialize BGM pitch filter";
+                return false;
+            }
+            s.tuned_live = true;
+        }
+        s.tuned.original = source;
+        s.tuned.sample_rate = float(s.entry.sample_rate);
+        s.tuned.pitch_correction = a.music_pitch / a.music_speed;
+        if (std::abs(s.tuned.pitch_correction - 1.f) < 0.001f) s.tuned.channels.reset();
+        else s.tuned.channels = std::make_unique<std::array<BgmPitch,2>>();
+        ma_data_source_set_looping(source, MA_FALSE);
+        source = &s.tuned.base;
+        flags &= ~MA_SOUND_FLAG_NO_PITCH;
+    } else s.tuned.channels.reset();
+#endif
+    ma_data_source_set_loop_point_in_pcm_frames(source, u64(s.entry.loop_start) / block, u64(s.entry.size) / block);
+    if (ma_sound_init_from_data_source(&a.engine, source, flags, nullptr, &s.sound) != MA_SUCCESS) {
+        error = "audio: cannot attach music stream";
+        return false;
+    }
+    s.attached = true;
+    if (!(flags & MA_SOUND_FLAG_NO_PITCH)) ma_sound_set_pitch(&s.sound, a.music_speed);
+    return true;
+}
+
+void AudioDevice::set_music_tuning(float speed, float pitch) {
+    auto& a = *impl;
+    if (a.music_speed == speed && a.music_pitch == pitch) return;
+    a.music_speed = speed;
+    a.music_pitch = pitch;
+    auto& s = a.stream;
+    if (!s.attached) return;
+    ma_uint64 position = 0;
+    ma_sound_get_cursor_in_pcm_frames(&s.sound, &position);
+    const bool playing = ma_sound_is_playing(&s.sound);
+    ma_sound_uninit(&s.sound);
+    s.attached = false;
+    if (!attach_music_stream()) return;
+    ma_sound_set_looping(&s.sound, s.looped ? MA_TRUE : MA_FALSE);
+    ma_sound_seek_to_pcm_frame(&s.sound, position);
+    apply_music_volume(a.music_base);
+    if (playing) ma_sound_start(&s.sound);
 }
 
 // 0x4711f0：(1 − (1 − m/100)²) × (base + 5000) − 5000，m = 0 → -10000；未接 MusicManager 时按 m = 100

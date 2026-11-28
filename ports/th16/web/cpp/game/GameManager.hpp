@@ -56,6 +56,8 @@ public:
         kStageTransition = 0x10000,
     };
 
+    int stage_music_slot = 0;
+    bool preserve_stage_bgm = false;
     u32 flags = kLoading;        // +0x88
     i32 mode = 0;                // +0xac（0x42d700 参数）
     Timer timer;                 // +0x0c

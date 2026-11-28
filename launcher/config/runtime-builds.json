@@ -658,14 +658,15 @@
         "kind": "node",
         "build": [
           "portable/build.mjs"
-        ]
+        ],
+        "commonInputs": ["third_party/imgui/imgui.h", "include/eagler/thprac/PracticeNavigation.hpp"]
       },
       "workspaceRepository": "th16",
       "variants": {
         "normal": {
           "features": {
-            "thcrap": false,
-            "thprac": false
+            "thcrap": true,
+            "thprac": true
           },
           "cache": {}
         }

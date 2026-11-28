@@ -65,6 +65,7 @@ public:
     bool parse(const u8* bytes, u32 size, const char* name);
     // 外部贴图（hasdata=0 且名字非 '@'）：由调用方从档案读取同名文件后调用，解码写入对应 entry。
     bool attach_external_texture(u32 entry, const u8* bytes, u32 size);
+    void patch_texture(u32 entry, const u8* bytes, u32 size);
 
     // 把 THTX 像素解码为 BGRA8；返回 false 时 error 说明原因。
     static bool decode_thtx(const u8* bytes, u32 size, AnmTexture& out, std::string& error);

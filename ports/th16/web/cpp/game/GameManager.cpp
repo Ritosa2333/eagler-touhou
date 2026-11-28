@@ -38,8 +38,8 @@ bool GameManager::first_frame(AnmManager& manager, GameGlobals& globals) {
 
 void GameManager::start_stage_bgm() {
     // 0x43c3f0：0x45ed00(2, 槽 0) 播放并置成绩文件 +0x19fa6 + 曲目（DAT_004a6f18 +0x28）
-    if (music != nullptr) music->play_slot(0);
-    if (scores != nullptr && entry != nullptr) scores->mark_bgm_heard(entry->bgm_track);
+    if (music != nullptr && !preserve_stage_bgm) music->play_slot(stage_music_slot);
+    if (scores != nullptr && entry != nullptr) scores->mark_bgm_heard(stage_music_slot == 1 ? entry->bgm_boss_track : entry->bgm_track);
 }
 
 void GameManager::deferred_init(AnmManager& manager, GameGlobals& globals) {

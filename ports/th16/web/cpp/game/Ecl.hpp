@@ -40,6 +40,7 @@ struct EclSubroutine {
 class EclResource {
 public:
     std::vector<u8> bytes;
+    bool practice_patched = false;
     std::vector<EclSubroutine> subroutines;
     std::vector<std::string> animations;
     std::vector<std::string> includes;
@@ -102,6 +103,7 @@ class EclContext {
     bool local_offset(i32 byte_offset, i32& result) noexcept;
     bool expression(i32 byte_offset, u32& value, u8& type) noexcept;
     bool select_routine(i32 id) noexcept;
+    i32 routine_start = 0;
     int return_from_call() noexcept;
 
 public:

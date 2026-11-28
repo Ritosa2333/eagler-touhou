@@ -1,5 +1,6 @@
 // th16 Spellcard——原版 0x4178a0 / 0x417f00 / 0x417930 / 0x4182f0（DAT_004a6db0）。
 #include "Spellcard.hpp"
+#include "Localization.hpp"
 
 #include <cstring>
 
@@ -75,7 +76,14 @@ void Spellcard::start(i32 spell_id, const char* spell_name, i32 limit, i32 anm_i
         vm_ids[3] = ascii != nullptr ? anm->spawn(*ascii, 1, -1) : 0;
         if (AnmVm* name_vm = anm->find(vm_ids[2])) {
             // 0x417f00 → 0x46dab0(AnmManager, name_vm, 0xffffff, 0, font=0, spacing=0, name)
-            text_paint_vm_centered(*anm, *name_vm, 0xffffffu, 0u, 0, 0, name, text_paints);
+            const auto* translated = localization != nullptr ? localization->spell_name(id) : nullptr;
+            if (translated != nullptr) {
+                const std::string label = localized_text(*translated);
+                text_paint_vm(*anm, *name_vm, 0xffffffu, 0u, 8, 0, 0, label.c_str(), text_paints,
+                              TextPresentation::SpellTitle);
+            } else {
+                text_paint_vm_centered(*anm, *name_vm, 0xffffffu, 0u, 0, 0, name, text_paints);
+            }
         } else {
             vm_ids[2] = 0;
         }
@@ -129,10 +137,11 @@ void Spellcard::update(float game_speed) {
     if ((flags & kActive) == 0) return;
     ++state;
     if (timer.current > 0x3b && (flags & kStageBackground) == 0 && stage != nullptr) stage->flags &= ~1u;
-    if (timer.current > 299 && (flags & kSurvival) == 0) {
+    const bool locked = globals && globals->practice_tools && globals->practice_tools->time_lock;
+    if (!locked && timer.current > 299 && (flags & kSurvival) == 0) {
         bonus = ((bonus - (bonus_initial - bonus_initial / 3) / (time_limit - 300)) / 10) * 10;
     }
-    timer.tick(game_speed);
+    if (!locked) timer.tick(game_speed);
 
     // 名牌翻转：自机 y < 96 → 名牌下移（中断 3），> 128 → 回到上方（中断 2）；kFlipped 时阈值 352 / 320
     if (timer.current > 0x77 && player != nullptr && animations != nullptr) {
@@ -248,7 +257,9 @@ void Spellcard::draw_text(AsciiManager& text) const {
     const u32 captures = record != nullptr ? record->captures[is_spell_practice()] : 0;
     const u32 attempts = record != nullptr ? record->attempts[is_spell_practice()] : 0;
     const Vec3 record_pos{360.0f, 35.0f, 0.0f};
-    if (captures >= 100) {
+    if (globals && globals->practice_tools && globals->practice_tools->no_master) {
+        text.printf(record_pos, "%u/%u", captures, attempts);
+    } else if (captures >= 100) {
         text.printf(record_pos, "MASTER");
     } else if (attempts >= 100) {
         text.printf(record_pos, "%.2d/99+", captures);

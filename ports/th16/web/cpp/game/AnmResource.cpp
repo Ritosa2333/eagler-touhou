@@ -1,5 +1,9 @@
 #include "AnmResource.hpp"
 
+#include <algorithm>
+#include <cmath>
+#include <memory>
+
 #define STB_IMAGE_STATIC
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_ONLY_PNG
@@ -161,6 +165,11 @@ bool AnmResource::attach_external_texture(u32 index, const u8* bytes, u32 size) 
     if (size >= 4 && std::memcmp(bytes, "THTX", 4) == 0)
         return decode_thtx(bytes, size, entries[index].texture, error);
     int width = 0, height = 0, channels = 0;
+    if (!stbi_info_from_memory(bytes, int(size), &width, &height, &channels) ||
+        width <= 0 || height <= 0 || width > 8192 || height > 8192 || u64(width) * height > 16u * 1024u * 1024u) {
+        error = "external PNG dimensions invalid";
+        return false;
+    }
     u8* rgba = stbi_load_from_memory(bytes, int(size), &width, &height, &channels, 4);
     if (rgba == nullptr) { error = "external PNG decode failed"; return false; }
     auto& texture = entries[index].texture;
@@ -171,6 +180,54 @@ bool AnmResource::attach_external_texture(u32 index, const u8* bytes, u32 size) 
     stbi_image_free(rgba);
     for (size_t i = 0; i < texture.bgra.size(); i += 4) std::swap(texture.bgra[i], texture.bgra[i + 2]);
     return true;
+}
+
+void AnmResource::patch_texture(u32 index, const u8* bytes, u32 size) {
+    auto& entry = entries[index];
+    auto& texture = entry.texture;
+    const i32 atlas_w = texture.width, atlas_h = texture.height;
+    if (!texture.present() || atlas_w == 0 || atlas_h == 0) return;
+    int width = 0, height = 0, channels = 0;
+    if (!stbi_info_from_memory(bytes, int(size), &width, &height, &channels) ||
+        width <= 0 || height <= 0 || width > 8192 || height > 8192 || u64(width) * height > 16u * 1024u * 1024u) return;
+    std::unique_ptr<u8, decltype(&stbi_image_free)> image(
+        stbi_load_from_memory(bytes, int(size), &width, &height, &channels, 4), &stbi_image_free);
+    if (!image) return;
+
+    // In auto mode, thcrap overlays opaque sprites and replaces sprites with transparency.
+    const auto authored = texture.bgra;
+    const auto apply_region = [&](i32 left, i32 top, i32 sprite_w, i32 sprite_h) {
+        if (left < 0 || top < 0 || left >= atlas_w || top >= atlas_h) return;
+        const i32 patch_left = entry.x + left, patch_top = entry.y + top;
+        const i32 columns = std::min({sprite_w, atlas_w - left, width - patch_left});
+        const i32 rows = std::min({sprite_h, atlas_h - top, height - patch_top});
+        const auto patch_pixel = [&](i32 x, i32 y) { return image.get() + (size_t(patch_top + y) * width + patch_left + x) * 4; };
+        const auto atlas_offset = [&](i32 x, i32 y) { return (size_t(top + y) * atlas_w + left + x) * 4; };
+        bool empty = true, opaque = true;
+        for (i32 y = 0; y < rows; ++y) for (i32 x = 0; x < columns; ++x) {
+            empty &= patch_pixel(x, y)[3] == 0;
+            opaque &= authored[atlas_offset(x, y) + 3] == 255;
+        }
+        if (empty) return;
+        for (i32 y = 0; y < rows; ++y) for (i32 x = 0; x < columns; ++x) {
+            const auto* patch = patch_pixel(x, y);
+            auto* base = texture.bgra.data() + atlas_offset(x, y);
+            const u8 alpha = patch[3];
+            if (!opaque) {
+                base[0] = patch[2]; base[1] = patch[1]; base[2] = patch[0]; base[3] = alpha;
+            } else if (alpha != 0) {
+                for (int c = 0; c < 3; ++c) base[c] = u8((base[c] * (255 - alpha) + patch[2 - c] * alpha + 127) / 255);
+            }
+        }
+    };
+    if (entry.sprites.size() <= 1) {
+        apply_region(0, 0, atlas_w, atlas_h);
+        return;
+    }
+    for (const auto& sprite : entry.sprites) {
+        apply_region(i32(std::lround(sprite.x)) % atlas_w, i32(std::lround(sprite.y)) % atlas_h,
+                     i32(std::lround(sprite.w)), i32(std::lround(sprite.h)));
+    }
 }
 
 }  // namespace th16

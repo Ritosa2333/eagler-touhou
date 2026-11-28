@@ -544,6 +544,17 @@ void AnmManager::release(AnmVm& vm) {
     unlink(node);
     unlink(vm.delete_node);
     unlink(vm.sibling_node);
+    if (unlink_released_layers) {
+        // Purple's season release fix also removes VMs queued for drawing before a parent deletes them.
+        for (auto& head : layer_heads_) {
+            for (AnmVm** link = &head; *link != nullptr; link = &(*link)->layer_next) {
+                if (*link != &vm) continue;
+                *link = vm.layer_next;
+                break;
+            }
+        }
+        vm.layer_next = nullptr;
+    }
     vm.root = nullptr;
     vm.parent = nullptr;
     if (vm.pool_index < kPoolSize && &pool_[vm.pool_index] == &vm) {

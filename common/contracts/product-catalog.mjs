@@ -808,7 +808,9 @@ export const PRODUCT_GAMES = Object.freeze({
             rawDataImport: Object.freeze({ fileNames: Object.freeze(["th16.dat"]) }),
         }),
         replay: Object.freeze({ prefix: "th16" }),
-        features: Object.freeze({ thprac: false, languages: false, focusHitbox: false }),
+        thpracRuntime: Object.freeze({session: "native"}),
+        thpracExtraFunctionKeys: Object.freeze(["U"]),
+        features: Object.freeze({ thprac: true, languages: true, focusHitbox: false }),
     }),
     th17: Object.freeze({
         number: "17", title: "東方鬼形獣", subtitle: "Wily Beast and Weakest Creature", cardArtwork: "th17-card.webp",

@@ -269,6 +269,8 @@ void Player::graze(AnmManager& manager, AnmFile* effect_anm, GameGlobals& global
 }
 
 void Player::hit(AnmManager& manager, AnmFile* effect_anm) {
+    if (enemies && enemies->globals && enemies->globals->practice_tools && enemies->globals->practice_tools->invincible)
+        return;
     if ((flags & kFlagSilentHit) == 0) play_sfx(2);
     if (effect_anm != nullptr) manager.spawn_effect(*effect_anm, 0x1d, -1, pos, 0.0f);
     if (spellcard != nullptr && (spellcard->flags & Spellcard::kActive) != 0) {
@@ -298,7 +300,14 @@ void Player::die(AnmManager& manager, GameGlobals& globals, AnmFile* effect_anm)
         const i32 slot = effects->allocate_slot();
         if (slot != -1) effects->ids[slot] = manager.spawn_effect(*effect_anm, 0x1c, -1, pos, 0.0f);
     }
-    globals.lives = globals.lives - 1;
+    auto* practice = globals.practice_tools;
+    if (practice) {
+        ++practice->misses;
+        if (practice->fast_retry && globals.practice_selection && globals.practice_selection->custom)
+            practice->retry_countdown = 15;
+    }
+    if (!practice || !practice->infinite_lives || (practice->lives_without_continue && globals.lives > 0))
+        --globals.lives;
     globals.bombs = 3;
     if (gui != nullptr) {
         gui->refresh_bombs_display(3, globals.bomb_fragments);
@@ -335,7 +344,8 @@ void Player::die(AnmManager& manager, GameGlobals& globals, AnmFile* effect_anm)
 
 void Player::scatter_death_items(AnmManager& manager, GameGlobals& globals) {
     // 0x442560 case 2、第 3 帧：火力 -= 每级 / 2（不低于一级），自机正上方起 7 枚火力道具（角 base-π/8 起每枚 +π/28）速度 3
-    globals.power = globals.power - globals.power_per_level / 2;
+    if (!globals.practice_tools || !globals.practice_tools->infinite_power)
+        globals.power -= globals.power_per_level / 2;
     if (globals.power < globals.power_per_level) globals.power = globals.power_per_level;
     const float dy = (pos.y - 224.0f) - pos.y;
     const float dx = 0.0f - pos.x;
@@ -565,7 +575,8 @@ void Player::update(AnmManager& manager, GameGlobals& globals, const InputState&
         if (state_timer.current <= 7) {
             // 决死猶予：炸弹可用时发动并回到状态 1（0x444070：计时 0x3c）。原版把解放的判定嵌在炸弹成功之后，
             // 而炸弹已在发动中使解放永远不可用——保留同样的嵌套以免日后误改
-            if (bomb != nullptr && (game_input.pressed & InputState::kBomb) != 0 && bomb->usable()) {
+            if (bomb != nullptr && ((game_input.pressed & InputState::kBomb) != 0 ||
+                (globals.practice_tools && globals.practice_tools->auto_bomb)) && bomb->usable()) {
                 bomb->start();
                 recover_from_deathbomb();
                 if (season_release != nullptr && season_release->usable() &&

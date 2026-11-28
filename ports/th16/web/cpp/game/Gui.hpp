@@ -23,6 +23,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "AnmRenderer.hpp"
@@ -84,6 +85,8 @@ struct Msg {
     u32 colors[4]{};            // +0x1a0..+0x1ac：各侧文字颜色（0 = 默认白）
     Vec3 text_pos{384, 640, 0}; // +0x1b0：op 28（参数 ×2）
     float text_width = 320;     // +0x1bc：文字框宽（按最长行 max((len×8 & ~0xf) − 0x1c) × 2）
+    i32 line_widths[2]{};
+    bool localized_bubble = false;
     i32 unknown_1c0 = 0;        // +0x1c0
     i32 box_index = 0;          // +0x1c4：当前文字框脚本下标（0x42ba30 存，跟随子 VM 0xb4 + 下标）
 
@@ -220,6 +223,7 @@ public:
     std::vector<i32> sfx_queue;              // 0x45e150：op 11 按键推进 0
     SoundRequests* sfx_sink = nullptr;
     void play_sfx(i32 id, float x = 0.0f) { if (sfx_sink != nullptr) sfx_sink->push(id, x); else sfx_queue.push_back(id); }
+    std::function<i32(std::string_view, i32, i32, i32)> measure_dialogue;
     std::vector<TextIntoTextureRequest>* text_paints = nullptr;  // 0x46d990 入队
     MusicManager* music = nullptr;           // 0x43c3f0 切曲（ECL 518 -1 / -3、op 19）/ 0x43c470 淡出（op 22 / 27）
     std::string error;
