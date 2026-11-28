@@ -65,6 +65,8 @@
     <ProjectReference Include="..\THSSS.SlimDX\THSSS.SlimDX.csproj" />
     <ProjectReference Include="..\THSSS.Platform\THSSS.Platform.csproj" />
     <Compile Include="..\tools\replay-verifier\observe\VerifySnapshot.cs" Link="VerifySnapshot.cs" />
+    <!-- Native x87 transcendental results, used by TransformSources in place of Math.Sin/Cos/Atan2/Atan. -->
+    <Compile Include="..\tools\x87-math\X87Math.cs" Link="Native\X87Math.cs" />
     <EmbeddedResource Include="Shooting.RenderForm_Main.resources">
       <LogicalName>Shooting.RenderForm_Main.resources</LogicalName>
       <WithCulture>false</WithCulture>

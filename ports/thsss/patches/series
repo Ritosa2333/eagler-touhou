@@ -9,9 +9,9 @@
 007-keyboard-menu.patch
 008-diagnostic-rng.patch
 009-stage-fade.patch
-010-float-direction.patch
-011-float-spread.patch
+# retired Wine-targeted ULP alignment: 010-float-direction.patch
+# retired Wine-targeted ULP alignment: 011-float-spread.patch
 012-music-loading-rng.patch
-# VERIFY float alignment (inactive): see docs/float-verify-patches.md
+# Retired Wine-targeted ULP alignment; new target: docs/x87-native-math.md
 #013-float-degree.patch
 #014-float-aim.patch

@@ -162,3 +162,8 @@ THSSS.Browser/wwwroot/assets/
 /artifacts/
 tools/replay-verifier/**/bin/
 tools/replay-verifier/**/obj/
+
+# Native x87 verification build output
+/tools/x87-math/verify/verify.exe
+/tools/x87-math/verify/oracle.exe
+/tools/x87-math/verify/oracle.txt
