@@ -43,12 +43,14 @@ public:
     u32 take_min_queued_frames();
     // 启动器“音乐关闭”：串流器仍按原版推进，只把增益压为 0（不影响逻辑 / 命令队列）
     void set_music_enabled(bool on);
+    void set_music_tuning(float speed, float pitch);
     bool music_enabled() const;
 
 private:
     struct Impl;
     std::unique_ptr<Impl> impl;
 
+    bool attach_music_stream();
     void open_stream(const BgmEntry& entry);   // 0x470bb0
     void apply_music_volume(i32 base);         // 0x4711f0
 };

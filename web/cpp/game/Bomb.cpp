@@ -59,7 +59,7 @@ void Bomb::init(Role bomb_role) {
 // 0x40dda0
 bool Bomb::usable() const {
     if (role == Role::Main) {
-        if (ctx.globals->bombs < 1) return false;
+        if (ctx.globals->bombs < 1 && (!ctx.globals->practice_tools || !ctx.globals->practice_tools->infinite_bombs)) return false;
     } else {
         if (season_level(*ctx.globals) < 1) return false;
         if (timer.current < 0) return false;   // 解放结束后的 45 帧冷却（0x40e040）
@@ -80,7 +80,9 @@ void Bomb::start() {
     const bool is_main = role == Role::Main;
 
     if (is_main) {
-        globals.bombs -= 1;
+        auto* practice = globals.practice_tools;
+        if (practice) ++practice->bombs_used;
+        if (!practice || !practice->infinite_bombs) --globals.bombs;
         if (globals.bombs < 0) globals.bombs = 0;
         else if (globals.bombs > 8) globals.bombs = 8;
         if (ctx.gui != nullptr) ctx.gui->refresh_bombs_display(globals.bombs, globals.bomb_fragments);   // 0x42c390
@@ -106,7 +108,11 @@ void Bomb::start() {
     release_level = season_level(globals);
     release_bonus = 0.0f;
     // 夏 / 土用只扣掉当前等级那一档的量表，其它季节清空量表
-    if (globals.season == 1 || globals.season == 4) {
+    auto* practice = globals.practice_tools;
+    if (practice) ++practice->releases;
+    if (practice && practice->infinite_season) {
+        // Keep the charged level used for this release.
+    } else if (globals.season == 1 || globals.season == 4) {
         i32 remaining = globals.season_gauge - globals.season_step[release_level];
         if (remaining < 0) remaining = 0;
         globals.season_gauge = remaining;

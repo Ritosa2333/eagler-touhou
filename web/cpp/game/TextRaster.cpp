@@ -1,4 +1,5 @@
 #include "TextRaster.hpp"
+#include "Localization.hpp"
 
 #include <algorithm>
 #include <cstring>
@@ -82,7 +83,7 @@ void text_raster_paint(const TextIntoTextureRequest& req, TextGlyphSource& glyph
     const char* text = req.text.c_str();
     const i32 len = i32(req.text.size());
     const i32 font = req.font;
-    if (req.spacing == 0) {
+    if (req.spacing == 0 || is_localized_text(req.text)) {
         const i32 x0 = req.x + 2;
         if (req.shadow) {
             static constexpr i32 kOffsets[8][2] = {{1, 1}, {-1, 1}, {1, 3}, {-1, 3}, {2, 2}, {-2, 2}, {0, 0}, {0, 4}};
@@ -116,7 +117,7 @@ void text_raster_paint(const TextIntoTextureRequest& req, TextGlyphSource& glyph
         out.clear();
         return;
     }
-    const i32 offset = glyphs.meiryo() && font != 6 && font != 2 ? 6 : 0;
+    const i32 offset = !is_localized_text(req.text) && glyphs.meiryo() && font != 6 && font != 2 ? 6 : 0;
     out.assign(size_t(out_w) * out_h, 0);
     for (i32 y = 0; y < out_h; ++y) {
         const i32 sy = y + offset;

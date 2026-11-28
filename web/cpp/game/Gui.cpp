@@ -1,5 +1,8 @@
 #include "Gui.hpp"
 #include "ScoreFile.hpp"
+#include "Localization.hpp"
+
+#include <algorithm>
 
 #include <cstdlib>
 #include <cstring>
@@ -166,6 +169,11 @@ void Gui::dialogue_text_follow(AnmVm& vm) {
     else if (1.0f <= child->scale.x) p.x = p.x + 26.0f;
     else p.x = (child->scale.x * 32.0f - 6.0f) + p.x;
     p.y = inv * p.y;
+    if (m->localized_bubble) {
+        const int line = vm.id == m->text_vms[1] || vm.id == m->text_vms[3] ? 1 : 0;
+        const i32 widest = std::max({40, m->line_widths[0], m->line_widths[1]});
+        p.x += (widest - m->line_widths[line]) * 0.5f + (m->side == 0 ? 8.0f : 12.0f);
+    }
     vm.entity_offset = p;
 }
 
@@ -174,7 +182,8 @@ void Gui::draw_text(Msg& m, u32& id, const char* text, u32 color, u32 shadow, i3
     m.text_requests.push_back({vm != nullptr ? vm->id : 0u, std::string(text), color, shadow, font, x, y});
     // 0x46d990：COLORREF 与 ANM 色同为 0x00BBGGRR 布局时直接传入；对话色已是该口径
     if (vm != nullptr && animations != nullptr) {
-        text_paint_vm(*animations, *vm, color, shadow, font, x, y, text, text_paints);
+        const auto presentation = font == 0 || font == 1 ? TextPresentation::Dialogue : TextPresentation::Normal;
+        text_paint_vm(*animations, *vm, color, shadow, font, x, y, text, text_paints, presentation);
     }
 }
 
@@ -338,6 +347,11 @@ void Gui::stage_clear() {
         } else if (scores != nullptr) {
             scores->mark_practice_cleared(shot, globals->difficulty, globals->stage);
         }
+        if (mode == 1 && globals->practice_tools && globals->practice_tools->all_clear_bonus && globals->stage == 6) {
+            const i32 bonus = (globals->bombs + globals->lives * 5) * 1000000;
+            globals->add_score(bonus, [this]() { celebrate_extend(); });
+            clear_bonus += bonus;
+        }
         if (on_practice_result) on_practice_result();
         return;
     }
@@ -381,6 +395,19 @@ void Gui::create_text_box(Msg& m, i32 index) {
 void Gui::resize_text_box(Msg& m, i32 index) {
     const float w = m.text_width + 16.0f;
     AnmVm* box = find_or_clear(m.box_vm);
+    if (box != nullptr && geometry != nullptr && m.localized_bubble) {
+        // Convert the rendered anchor to 1280-wide ANM units before clamping against the playfield.
+        const float scale = geometry->window_scale * 0.5f;
+        const float anchor = geometry->world_position(*box).x / scale;
+        constexpr float kFieldLeft = 64, kFieldRight = 832, kMargin = 8;
+        // TH16's front.anm extends the body cap past $F0 and insets the tail from the anchor.
+        constexpr float kTailInset = 8, kBodyCap = 144;
+        const float body = m.text_width + kBodyCap;
+        const float left = kFieldLeft + kMargin + (m.side == 0 ? -kTailInset : body);
+        const float right = kFieldRight - kMargin - (m.side == 0 ? body : -kTailInset);
+        const float box_scale = AnmGeometry::scale_factor(*box, geometry->window_scale);
+        box->entity_offset.x += (std::clamp(anchor, left, right) - anchor) * scale / box_scale;
+    }
     if (AnmVm* child = box != nullptr ? AnmManager::find_child(*box, index + 0xb4, 0) : nullptr) child->float_vars[0] = w;
     box = find_or_clear(m.box_vm);
     if (AnmVm* child = box != nullptr ? AnmManager::find_child(*box, index + 0xd4, 0) : nullptr) child->float_vars[0] = w;
@@ -514,6 +541,11 @@ bool Gui::run_dialogue(float game_speed) {
     if (!waiting) m.timer.tick(game_speed);
 
     // 文字 VM 跟随文字框子 VM（0xb4 + 下标）的屏幕位置：左侧 -36；右侧按子 VM 的 scale.x 推开
+    if (m.localized_bubble) {
+        for (u32& id : m.text_vms)
+            if (AnmVm* vm = find_or_clear(id)) dialogue_text_follow(*vm);
+        return false;
+    }
     AnmVm* box = find_or_clear(m.box_vm);
     if (box == nullptr) return false;
     AnmVm* child = AnmManager::find_child(*box, m.box_index + 0xb4, 0);
@@ -618,6 +650,8 @@ void Gui::execute(Msg& m, const MsgInstruction& ins, float game_speed) {
     }
     case 17: {  // 一行对白：首行先清空四个文字 VM，再画入 text_vms[0]；次行画入 text_vms[1]
         const std::string text = decrypt_text(ins.data);
+        const bool translated = is_localized_text(text);
+        const char* visible = text.c_str() + (translated ? kLocalizedTextPrefix.size() : 0);
         const i32 style = i32((m.flags & Msg::kStyleMask) >> Msg::kStyleShift);
         auto place = [&](u32& primary) {
             if (m.side < 1) {
@@ -629,7 +663,19 @@ void Gui::execute(Msg& m, const MsgInstruction& ins, float game_speed) {
                 set_offset(m.text_vms[3], m.text_pos);
             }
         };
-        auto measure = [&]() {
+        auto measure = [&](u32& target, int line) {
+            i32 measured = -1, width = 0, height = 0;
+            if (translated && measure_dialogue) {
+                if (AnmVm* vm = find_or_clear(target); vm && text_texture_size(anm, *vm, width, height))
+                    measured = measure_dialogue(text, font, width, height);
+            }
+            m.line_widths[line] = std::min(kLocalizedDialogueWidth,
+                measured >= 0 ? measured : localized_text_cells(text) * 16);
+            m.localized_bubble |= translated;
+            if (m.localized_bubble) {
+                m.text_width = float(std::max(0, std::max(m.line_widths[0], m.line_widths[1]) - 40));
+                return;
+            }
             const i32 w = i32((u32(text.size()) * 8u) & 0xfffffff0u) - 0x1c;
             // 原版按无符号转 double（DAT_00494850 修正项）：w < 0（不足 4 字节的短句）时得到 2^32 级巨宽
             float f = float(double(u32(w)));
@@ -639,19 +685,22 @@ void Gui::execute(Msg& m, const MsgInstruction& ins, float game_speed) {
         };
         auto positioned = [&](u32& target) {
             // "|x,y,text"：固定位置的灰阴影小字
-            const char* p = text.c_str() + 1;
+            const char* p = visible + 1;
             const i32 x = std::atoi(p);
             const char* comma = std::strchr(p, ',');
             const i32 y = comma != nullptr ? std::atoi(comma + 1) : 0;
             const char* comma2 = comma != nullptr ? std::strchr(comma + 1, ',') : nullptr;
             const char* body = comma2 != nullptr ? comma2 + 1 : "";
             if (AnmVm* vm = find_or_clear(target)) vm->flags_hi |= 0x1000u;
-            draw_text(m, target, body, 0, 0xa0a0a0u, 2, x, y);
+            const std::string label = translated ? localized_text(body) : body;
+            draw_text(m, target, label.c_str(), 0, 0xa0a0a0u, 2, x, y);
             set_offset(target, m.text_pos);
         };
         if (m.lines_written == 0) {
             if (m.lines_cleared == 0) {
                 m.text_width = 0.0f;
+                m.localized_bubble = false;
+                m.line_widths[0] = m.line_widths[1] = 0;
                 draw_text(m, m.text_vms[0], "  ", m.colors[m.side & 3], 0, font, 0, 0);
                 draw_text(m, m.text_vms[1], "  ", m.colors[m.side & 3], 0, font, 0, 0);
                 draw_text(m, m.text_vms[2], "  ", m.colors[m.side & 3], 0, font, 0, 1);
@@ -659,11 +708,11 @@ void Gui::execute(Msg& m, const MsgInstruction& ins, float game_speed) {
                 m.lines_cleared = 1;
                 for (u32 id : m.text_vms) anm.interrupt(id, 3);
             }
-            if (!text.empty() && text[0] == '|') {
+            if (*visible == '|') {
                 positioned(m.text_vms[2]);
                 anm.interrupt_now(m.text_vms[2], 2);
             } else {
-                measure();
+                measure(m.text_vms[0], 0);
                 create_text_box(m, m.side + style * 2);
                 resize_text_box(m, m.side + style * 2);
                 draw_text(m, m.text_vms[0], text.c_str(), m.colors[m.side & 3], 0, font, 0, 0);
@@ -671,11 +720,11 @@ void Gui::execute(Msg& m, const MsgInstruction& ins, float game_speed) {
                 anm.interrupt_now(m.text_vms[0], 2);
                 m.lines_written = m.lines_written + 1;
             }
-        } else if (!text.empty() && text[0] == '|') {
+        } else if (*visible == '|') {
             positioned(m.text_vms[3]);
             anm.interrupt(m.text_vms[3], 2);
         } else {
-            measure();
+            measure(m.text_vms[1], 1);
             create_text_box(m, m.side + style * 2 + 8);
             resize_text_box(m, m.side + style * 2 + 8);
             draw_text(m, m.text_vms[1], text.c_str(), m.colors[m.side & 3], 0, font, 0, 0);

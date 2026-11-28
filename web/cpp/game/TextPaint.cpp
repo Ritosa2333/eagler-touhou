@@ -1,6 +1,7 @@
 #include "TextPaint.hpp"
 
 #include "AnmManager.hpp"
+#include "Localization.hpp"
 
 namespace th16 {
 namespace {
@@ -38,8 +39,16 @@ TextIntoTextureRequest make_request(const AnmVm& vm, u32 color, u32 outline, i32
 
 }  // namespace
 
+bool text_texture_size(AnmManager& animations, const AnmVm& vm, i32& width, i32& height) {
+    i32 left, top, right, bottom;
+    if (!sprite_rect(animations, vm, left, top, right, bottom, nullptr)) return false;
+    width = right - left;
+    height = bottom - top;
+    return width > 0 && height > 0;
+}
+
 bool text_paint_vm(AnmManager& animations, AnmVm& vm, u32 color, u32 outline, i32 font, i32 x, i32 y,
-                   const char* text, std::vector<TextIntoTextureRequest>* out) {
+                   const char* text, std::vector<TextIntoTextureRequest>* out, TextPresentation presentation) {
     if (text == nullptr) text = "";
     const i32 height = text_font_height(font);
     i32 left = 0, top = 0, right = 0, bottom = 0;
@@ -53,6 +62,7 @@ bool text_paint_vm(AnmManager& animations, AnmVm& vm, u32 color, u32 outline, i3
                                               right, bottom);
     req.x = x * 2;
     req.spacing = y * 2;
+    req.presentation = presentation;
     out->push_back(std::move(req));
     return true;
 }
@@ -70,7 +80,7 @@ bool text_paint_vm_centered(AnmManager& animations, AnmVm& vm, u32 color, u32 ou
     if (out == nullptr) return true;
     TextIntoTextureRequest req = make_request(vm, color, outline, font, height < 1 ? 0x11 : height, text, left, top,
                                               right, bottom);
-    const u32 half = u32((height * 2 - 1) * i32(req.text.size())) >> 1;
+    const u32 half = u32((height * 2 - 1) * localized_text_cells(req.text)) >> 1;
     req.x = i32(sprite_w - (float(half) + 0.0f));
     req.spacing = spacing * 2;
     out->push_back(std::move(req));
@@ -90,7 +100,7 @@ bool text_paint_vm_middle(AnmManager& animations, AnmVm& vm, u32 color, u32 outl
     if (out == nullptr) return true;
     TextIntoTextureRequest req = make_request(vm, color, outline, font, height < 1 ? 0x11 : height, text, left, top,
                                               right, bottom);
-    const u32 quarter = u32((height * 2 - 1) * i32(req.text.size())) >> 2;
+    const u32 quarter = u32((height * 2 - 1) * localized_text_cells(req.text)) >> 2;
     req.x = i32(u32(i32(sprite_w) / 2) - quarter);
     req.spacing = spacing * 2;
     out->push_back(std::move(req));

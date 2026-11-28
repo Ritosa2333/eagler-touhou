@@ -495,7 +495,13 @@ bool Enemy::update(float game_speed) {
     primary.live_rate = live;
     primary.interpolation_rate = *live;
     auto it = async_threads.begin();
-    int r = primary.step(*live);
+    const auto elapsed = [&](const EclContext& context) {
+        if (!globals || !globals->practice_tools || !globals->practice_tools->time_lock ||
+            (globals->stage != 4 && globals->stage != 5) || !manager || !manager->boss_ids[0] ||
+            !context.program || context.routine < 0) return *live;
+        return context.program->subroutine(u32(context.routine)).name == "MainLatter" ? 0.f : *live;
+    };
+    int r = primary.step(elapsed(primary));
     if (r == -2) { error = primary.error; alive = false; return false; }
     if (r == -1) { alive = false; return false; }
     while (it != async_threads.end()) {
@@ -504,7 +510,7 @@ bool Enemy::update(float game_speed) {
         if (!t || t->instruction_offset < 0) { async_threads.erase(it); it = next; continue; }
         t->live_rate = live;
         t->interpolation_rate = *live;
-        const int ar = t->step(*live);
+        const int ar = t->step(elapsed(*t));
         if (ar == -2) { error = t->error; alive = false; return false; }
         if (ar == -1) async_threads.erase(it);
         it = next;
@@ -517,7 +523,8 @@ bool Enemy::update(float game_speed) {
 
     if (invuln.current > 0) invuln.untick(*live);
     if (no_hit_timer.current > 0) no_hit_timer.untick(*live);
-    life_timer.tick(*live);
+    if (!globals || !globals->practice_tools || !globals->practice_tools->time_lock || (flags & 0x800000u) == 0)
+        life_timer.tick(*live);
     if (season_drop_timer.current > 0) season_drop_timer.untick(*live);
     // 注意：不在这里清除 kFlagReentry——由 EnemyManager::update 清除（对齐 0x41b3d0）
     return true;
@@ -848,6 +855,8 @@ const std::string* Enemy::time_interrupt() {
         if (seconds > 99) seconds = fraction = 99;
         manager->gui->boss_timer_display = seconds;
         manager->gui->boss_timer_fraction = fraction;
+        if (globals && globals->practice_tools && globals->practice_tools->time_lock && globals->practice_tools->auto_timer)
+            ++globals->practice_tools->locked_frames;
     }
     if (life_timer.current < it.time_threshold) return nullptr;
     life = it.life_threshold;
@@ -920,6 +929,7 @@ int Enemy::resolve_hits(float game_speed) {
         flags &= ~0x20000001u;
     }
 
+    if (globals && globals->practice_tools && globals->practice_tools->enemy_invincible) return 0;
     // flags & 0x800：被炸弹类伤害源碰到即死（只判定不结算）
     if ((flags & 0x800u) != 0 && player != nullptr && anm != nullptr && globals != nullptr) {
         bool bomb_hit = false;
@@ -1194,6 +1204,12 @@ int Enemy::execute(EclContext& ctx, u16 opcode) {
             flags |= 0x20000u;
             bound_center = {x, y};
             bound_size = {w, h};
+            if (globals && globals->practice_tools && globals->practice_tools->boss_move_down) {
+                const float lower = y + h * 0.5f;
+                const float upper = lower - h * (1.f - globals->practice_tools->boss_move_range);
+                bound_center.y = (lower + upper) * 0.5f;
+                bound_size.y = lower - upper;
+            }
             return 0;
         }
         case 505: flags &= ~0x20000u; return 0;
@@ -1242,6 +1258,22 @@ int Enemy::execute(EclContext& ctx, u16 opcode) {
             const i32 slot = iarg(0), life_threshold = iarg(1), time_threshold = iarg(2);
             if (slot < 0 || slot >= kInterruptSlots) return 0;
             if (globals != nullptr && (globals->flags & GameGlobals::kModeMask) == 0x20u && (flags & 0x800000u) != 0) {
+                if (globals->stage == 5 && globals->practice_selection && globals->practice_selection->spell_bug_fix) {
+                    const size_t name_offset = 32;
+                    const size_t size = ctx.instruction->length;
+                    const auto* name = reinterpret_cast<const char*>(bytes + name_offset);
+                    const auto* end = size > name_offset ? static_cast<const char*>(std::memchr(name, 0, size - name_offset)) : nullptr;
+                    const std::string_view next = end ? std::string_view(name, end - name) : std::string_view{};
+                    if (next == "BossCard1Hide") {
+                        set_interrupt(slot, life_threshold, time_threshold, "BossCard1Hide");
+                        return 0;
+                    }
+                    if (next == "Boss2B" || next == "Boss3B" || next == "Boss4B" || next == "BossDeadB") {
+                        set_interrupt(slot, 0, time_threshold, "BossDeadB");
+                        interrupts[slot].timeout_sub = "BossEscape";
+                        return 0;
+                    }
+                }
                 const bool stage7_early = globals->stage == 7 && globals->spell_id < 0x29;
                 const char* dead = boss_slot == 0 ? (stage7_early ? "MBossDead" : "BossDead")
                                                   : (stage7_early ? "MBossBDead" : "BossDead");

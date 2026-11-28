@@ -4,12 +4,13 @@
 //   输入：启动器托管键（keyboard 命令 / 页面 keydown）→ sdl_key(DOM code)；触屏按钮 → sdl_touch_controls
 import {createBrowserKeyboard} from './directory-keyboard.mjs';
 import createModule from './th16-sdl.mjs';
-import {bindOutsideTouches,normalizeOptions,applyTouchOptions,touchControls,suspendRuntimeAudio,resumeRuntimeAudio,directTouch,ensureSharedFontAlias,installResources as installHostResources,observeMusicWrites,mountManagedData,isSupersededRuntimeError} from './eagler-host.mjs';
+import {bindOutsideTouches,normalizeOptions,applyTouchOptions,touchControls,suspendRuntimeAudio,resumeRuntimeAudio,directTouch,ensureSharedFontAlias,mountLanguagePack,installResources as installHostResources,observeMusicWrites,mountManagedData,isSupersededRuntimeError} from './eagler-host.mjs';
 const protocol='eagler-touhou/1',game='th16',query=new URLSearchParams(location.search),canvas=document.querySelector('canvas');
 const epoch=Number(query.get('runtimeEpoch'));
 const validEpoch=Number.isSafeInteger(epoch)&&epoch>0;
 const emit=(event,fields={})=>parent.postMessage({protocol,game,epoch,event,...fields},location.origin);
 let Module,core,app=0,launched=false,first=false,closing=false,language=query.get('language')==='lang_zh-hans'?'chs':'jp',options={},music=true;
+let languageFiles=[];
 const keyboard=createBrowserKeyboard({hostContext:{protocol,game,epoch,origin:location.origin,ready:()=>launched&&!document.hidden&&!closing,reset:clearKeyboard},
  send(code,down){if(!core)return;cstring(code,p=>core.sdl_key(p,+down));},
 });
@@ -49,7 +50,7 @@ async function resumeForegroundAudio(forcePause=false){
 async function stop(){if(closing)return;closing=true;clearKeyboard();try{core.sdl_loop_stop();await save();core.sdl_game_close();await sync(false);app=0;launched=false;emit('exit',{code:0,status:'success'});}finally{closing=false;}}
 async function launch(){
  if(launched)return;clearKeyboard();
- ensureSharedFontAlias(Module,language);installCodePage();
+ ensureSharedFontAlias(Module);installCodePage();
  const mode=Module.touhouMusicMode||'none';music=mode!=='none';core.sdl_ogg_decode_mode(options.oggDecodeMode==='full');core.sdl_music_enabled(music);
  app=core.sdl_game_open(language==='chs'?1:0,Date.now()&65535);if(!app)throw Error('C++ game initialization failed: '+Module.UTF8ToString(core.th16_error()));
  core.sdl_music_enabled(music);applyOptions();launched=true;first=false;lastPresented=0;lastHealth=performance.now();lastFrame=0;frames=0;maxGap=0;
@@ -58,13 +59,39 @@ async function launch(){
 }
 async function command(message){
  switch(message.command){
- case 'configure':if(launched)throw Error('Cannot configure a running game');language=message.language==='lang_zh-hans'?'chs':'jp';options=normalizeOptions(message.options);if(!['ogg','none'].includes(message.music))throw Error('Invalid music mode');Module.touhouMusicMode=message.music;Module.eaglerOptions=options;music=message.music!=='none';await installResources(message.sharedResources);await installResources(message.runtimeResources);await installResources(message.resources);applyOptions();return {};
+ case 'configure':
+  if(launched)throw Error('Cannot configure a running game');
+  if(!['ogg','none'].includes(message.music))throw Error('Invalid music mode');
+  if(message.language && message.language!=='ja' && !message.runtimePack)throw Error('Missing TH16 language pack');
+  await installResources(message.sharedResources);
+  await installResources(message.runtimeResources);
+  await installResources(message.resources);
+  languageFiles=mountLanguagePack(Module.FS,message.runtimePack,message.language,languageFiles);
+  language=message.language==='lang_zh-hans'?'chs':'jp';
+  options=normalizeOptions(message.options);
+  Module.touhouMusicMode=message.music;
+  Module.eaglerOptions=options;
+  music=message.music!=='none';
+  applyOptions();
+  return {};
  case 'resources':await installResources(message.resources);return {};
  case 'keyboard':if(launched&&!document.hidden&&!closing)keyboard.event(message,!!message.down,'hosted');return {};
  case 'keyboard-clear':clearKeyboard();return {};
  case 'touch-cancel':cancelTouches();return {};
  case 'direct-touch':directTouch(core,canvas,message,{width:innerWidth,height:innerHeight});return {};
- case 'touch-controls':if(options.touchEnabled)touchControls(core,options,message);return {};
+ case 'touch-controls':{
+  if(options.touchEnabled)touchControls(core,options,message);
+  const controls=message.controls??message;
+  Module.eaglerControls={...controls,
+   thpracMobilePanelsEnabled:options.thpracEnabled===true&&controls.thpracMobilePanelsEnabled===true,
+   thpracMobilePanelsVisible:options.thpracEnabled===true&&controls.thpracMobilePanelsVisible===true};
+  return {};
+ }
+ case 'thprac-mouse':{
+  if(options.thpracEnabled&&['down','move','up'].includes(message.type)&&
+     [message.x,message.y].every(Number.isFinite))practicePointer(message.type,message.x,message.y);
+  return {};
+ }
  case 'launch':await launch();return {};
  case 'sync':await save();return {};
  case 'list':{const files=[];for(const dir of ['','/replay'])for(const name of Module.FS.readdir(root()+dir)){const path=(dir+'/'+name).replace(/^\//,'');try{relativeSave(path);}catch{continue;}const full=root()+'/'+path,s=Module.FS.stat(full);if(Module.FS.isFile(s.mode))files.push({path,size:s.size});}return {files};}
@@ -74,6 +101,29 @@ async function command(message){
  default:throw Error('Unsupported runtime command: '+message.command);
  }
 }
+function practicePointer(type,x,y){
+ const rect=canvas.getBoundingClientRect();
+ if(rect.width<=0||rect.height<=0)return;
+ core.th16_thprac_mouse(type==='down'?1:type==='up'?2:0,(x-rect.left)*640/rect.width,(y-rect.top)*480/rect.height);
+}
+for(const [event,type] of [['pointerdown','down'],['pointermove','move'],['pointerup','up'],['pointercancel','up']]){
+ canvas.addEventListener(event,e=>{
+  if(!launched||!options.thpracEnabled)return;
+  if(e.type==='pointercancel'){core.sdl_touch_cancel();return;}
+  if(e.pointerType==='touch'){
+   const rect=canvas.getBoundingClientRect();
+   if(rect.width<=0||rect.height<=0)return;
+   if(e.type==='pointerdown')canvas.setPointerCapture?.(e.pointerId);
+   core.sdl_touch(type==='down'?0:type==='up'?2:1,e.pointerId,(e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height);
+  }else if(e.button===0||type==='move')practicePointer(type,e.clientX,e.clientY);
+ });
+}
+canvas.addEventListener('wheel',event=>{
+ if(!launched||!options.thpracEnabled)return;
+ practicePointer('move',event.clientX,event.clientY);
+ if(event.deltaY)core.th16_thprac_scroll(-Math.sign(event.deltaY));
+ event.preventDefault();
+},{passive:false});
 let queue=Promise.resolve();
 async function dispatchCommand(m){
  try{const result=await command(m);if(typeof m.request==='string')parent.postMessage({protocol,game,epoch,request:m.request,ok:true,...result},location.origin);}
@@ -92,7 +142,8 @@ for(const name of ['pointerdown','keydown'])window.addEventListener(name,()=>{if
 for(const name of ['keydown','keyup'])window.addEventListener(name,event=>{
  if(!core||!launched||closing||document.hidden)return;
  if(keyboard.mapNative(event,name==='keydown')){event.preventDefault();event.stopImmediatePropagation();return;}
- keyboard.event(event,name==='keydown');
+ if(keyboard.event(event,name==='keydown')&&options.thpracEnabled&&
+  /^(?:F(?:[1-9]|1[0-2])|Tab|Backspace|KeyU)$/.test(event.code))event.preventDefault();
 },{capture:true});
 const initialized=(async()=>{
  let audioContext;try{audioContext=parent.__touhouAudioContext;}catch{}

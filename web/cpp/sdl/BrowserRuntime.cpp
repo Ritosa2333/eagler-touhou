@@ -145,8 +145,26 @@ EMSCRIPTEN_KEEPALIVE void sdl_keys_clear() {
 }
 
 // 画面上的触点手势：th16 的移动是按位输入（0x4018e0），不接受位置注入；手势只被接收，不解释
-EMSCRIPTEN_KEEPALIVE void sdl_touch(unsigned /*type*/, int /*id*/, float /*x*/, float /*y*/) {}
+EMSCRIPTEN_KEEPALIVE void sdl_touch(unsigned type, int id, float x, float y) {
+#if TH_ENABLE_THPRAC
+    if (app) app->practice.touch(type, id, x * 640.f, y * 480.f);
+#endif
+}
+EMSCRIPTEN_KEEPALIVE void th16_thprac_mouse(unsigned type, float x, float y) {
+#if TH_ENABLE_THPRAC
+    if (app) app->practice.point(type, x, y);
+#endif
+}
+EMSCRIPTEN_KEEPALIVE void th16_thprac_scroll(float amount) {
+#if TH_ENABLE_THPRAC
+    if (app) app->practice.scroll(amount);
+#endif
+}
+
 EMSCRIPTEN_KEEPALIVE void sdl_touch_cancel() {
+#if TH_ENABLE_THPRAC
+    if (app) app->practice.cancel_pointer();
+#endif
     if (app) app->touch_controls = {};
 }
 EMSCRIPTEN_KEEPALIVE void sdl_touch_options(unsigned /*enabled*/, unsigned /*unlimited*/, float /*sensitivity*/) {}

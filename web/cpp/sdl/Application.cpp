@@ -27,6 +27,12 @@ bool read_file(const char* path, std::vector<u8>& out) {
 
 }  // namespace
 
+Application::~Application() {
+#if TH_ENABLE_THPRAC
+    practice.shutdown();
+#endif
+}
+
 // 0x401d50 / 0x402130：物理键盘（SDL）与启动器托管键（DOM code）先折成 DIK 快照，再按 DirectInput 分支合成输入位；
 // 手柄：0x401c30 按钮快照交给 GameSession（0x4018e0 按表合成），左摇杆按原版“中心 ± 1/4 量程”阈值出方向位；
 // 原版不读 POV 帽，这里把 SDL 标准布局的十字键一并映射到方向（现代手柄十字键多报为帽）
@@ -58,7 +64,11 @@ void Application::sample_input() {
         SDL_CloseGamepad(gamepad);
         gamepad = nullptr;
     }
-    if (gamepad != nullptr) {
+    if (gamepad != nullptr
+#if TH_ENABLE_THPRAC
+        && practice.accepts_gamepad()
+#endif
+    ) {
         for (int i = 0; i < SDL_GAMEPAD_BUTTON_COUNT && i < 32; ++i) {
             if (SDL_GetGamepadButton(gamepad, SDL_GamepadButton(i))) buttons |= 1u << i;
         }
@@ -74,6 +84,34 @@ void Application::sample_input() {
         if (SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_DPAD_RIGHT)) held |= InputState::kRight;
     }
 #endif
+#if TH_ENABLE_THPRAC
+    const u32 physical = keyboard_input_bits(keys);
+    const u32 pad = session.globals.pad_input_bits(buttons);
+    practice.poll(*this, keys, held | pad | physical);
+    if (practice.captures_input()) {
+        std::memset(keys, 0, sizeof(keys));
+        held = buttons = 0;
+    } else if (session.globals.practice_tools && session.supervisor.current == SceneId::Game &&
+               (session.game.flags & GameManager::kMenuOpen) == 0) {
+        u8 vk[256]{};
+        vk['A'] = keys[0x1e];
+        vk['Z'] = (physical | held | pad) & InputState::kShot ? 0x80 : 0;
+        vk['X'] = (physical | held | pad) & InputState::kBomb ? 0x80 : 0;
+        vk['C'] = (physical | held | pad) & InputState::kRelease ? 0x80 : 0;
+        vk['D'] = keys[0x20]; vk['Q'] = keys[0x10]; vk['R'] = keys[0x13];
+        vk[27] = keys[0x01];
+        vk[160] = (physical | held | pad) & InputState::kSlow ? 0x80 : 0;
+        practice.input.apply(vk);
+        keys[0x2c] = keys[0x2d] = keys[0x2e] = keys[0x2a] = keys[0x36] = 0;
+        held = (held | pad) & ~(InputState::kShot | InputState::kBomb | InputState::kRelease | InputState::kSlow);
+        buttons = 0;
+        if (vk['Z']) held |= InputState::kShot;
+        if (vk['X']) held |= InputState::kBomb;
+        if (vk['C']) held |= InputState::kRelease | InputState::kSkip;
+        if (vk[160] || vk[161]) held |= InputState::kSlow;
+        practice.key_monitor.record(16, held | keyboard_input_bits(keys));
+    }
+#endif
     std::memcpy(session.keyboard_state, keys, sizeof(keys));
     session.host_input = held | keyboard_input_bits(keys);
     session.pad_buttons = buttons;
@@ -82,11 +120,17 @@ void Application::sample_input() {
 void Application::set_hosted_key(const char* dom_code, bool down) {
     const i16 di = dom_code_to_di(dom_code);
     if (di >= 0) hosted_keys[di] = down ? 0x80 : 0;
+#if TH_ENABLE_THPRAC
+    practice.key(di, down);
+#endif
 }
 
 void Application::clear_hosted_keys() {
     std::memset(hosted_keys, 0, sizeof(hosted_keys));
     touch_controls = {};
+#if TH_ENABLE_THPRAC
+    practice.clear();
+#endif
 }
 
 u32 Application::TouchControls::input_bits() {
@@ -115,6 +159,10 @@ bool Application::initialize(const char* archive_path) {
     if (initialized) return true;
     if (!read_file(archive_path, archive_bytes)) { failure = std::string("cannot read ") + archive_path; return false; }
     if (!session.open(archive_bytes.data(), u32(archive_bytes.size()))) { failure = session.failure; return false; }
+    session.localization.load();
+    session.measure_dialogue = [this](std::string_view text, i32 font, i32 width, i32 height) {
+        return fonts.measure_dialogue(text, font, width, height);
+    };
     // 0x44af80 demo 路径相对游戏目录：demo/demoN.rpy（与 th16.dat 同级）
     if (const char* slash = std::strrchr(archive_path, '/')) {
         session.demo_directory.assign(archive_path, slash);
@@ -129,6 +177,9 @@ bool Application::initialize(const char* archive_path) {
     session.load_config();
     graphics.animations = &session.animations;
     if (!graphics.initialize()) { failure = graphics.error; return false; }
+#if TH_ENABLE_THPRAC
+    if (!practice.initialize(*this)) return false;
+#endif
 
     session.attach_device(&graphics);
 #if defined(__EMSCRIPTEN__) || defined(TH16_HAS_SDL)
@@ -165,7 +216,13 @@ bool Application::step() {
     sample_input();
     if (!session.logic_step()) { failure = session.failure; return false; }
     audio.pump();
+#if TH_ENABLE_THPRAC
+    practice.render(*this);
+#endif
     graphics.present();
+#if TH_ENABLE_THPRAC
+    practice.presented();
+#endif
     ++frames;
     if (!graphics.error.empty()) failure = graphics.error;
     return failure.empty();
@@ -173,14 +230,24 @@ bool Application::step() {
 
 bool Application::step_at(double wall_seconds) {
     if (!initialized) return false;
-    const u32 steps = clock.begin_frame(wall_seconds);
     sample_input();
+#if TH_ENABLE_THPRAC
+    const u32 steps = clock.begin_frame(wall_seconds, practice.frames_per_second(session.game.mode == 1, session.host_input));
+#else
+    const u32 steps = clock.begin_frame(wall_seconds);
+#endif
     session.wall_clock_seconds = wall_seconds;
     for (u32 i = 0; i < steps; ++i) {
         if (!session.logic_step()) { failure = session.failure; return false; }
     }
     audio.pump();
+#if TH_ENABLE_THPRAC
+    if (steps != 0) practice.render(*this);
+#endif
     graphics.present();
+#if TH_ENABLE_THPRAC
+    practice.presented();
+#endif
     ++frames;
     if (!graphics.error.empty()) failure = graphics.error;
     return failure.empty();

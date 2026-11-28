@@ -1,4 +1,6 @@
 #include "TitleScene.hpp"
+#include "Localization.hpp"
+#include "Practice.hpp"
 #include "Ascii.hpp"
 #include "GameMenu.hpp"
 #include "ReplayFile.hpp"
@@ -79,7 +81,7 @@ void TitleScene::transition_effect() {
 
 void TitleScene::tick_idle_demo(const InputState& input) {
     // 0x44af80 开头：画面==1 时 DAT_004a5bf0++；held==0 且 ≥0x708 → bit6 demo + 场景 0xd
-    if (screen != kMainMenu || globals == nullptr) return;
+    if (screen != kMainMenu || globals == nullptr || open_practice) return;
     ++idle_frames;
     if (input.held == 0) {
         if (idle_frames < 0x708) return;
@@ -299,7 +301,18 @@ void TitleScene::refresh_spell_slot_names(AnmManager& anm, i32 list_index) {
             std::snprintf(line, sizeof(line), " No.%3d  %s", id + 1, body);
             const SpellRecord* rec = scores != nullptr ? scores->spell_record(spell_shot_cursor.index, id) : nullptr;
             const u32 color = rec != nullptr && rec->captures[1] != 0 ? 0xffff80u : 0xefefefu;
-            if (name_vm != nullptr) text_paint_vm(anm, *name_vm, color, 0, 0, 0, 0, line, text_paints);
+            if (name_vm != nullptr) {
+                const auto* translated = localization != nullptr && all != nullptr && (all->attempts[0] || all->attempts[1])
+                    ? localization->spell_name(id) : nullptr;
+                if (translated != nullptr) {
+                    char number[16];
+                    std::snprintf(number, sizeof(number), " No.%3d  ", id + 1);
+                    const std::string label = localized_text(std::string(number) + *translated);
+                    text_paint_vm(anm, *name_vm, color, 0, 8, 0, 0, label.c_str(), text_paints);
+                } else {
+                    text_paint_vm(anm, *name_vm, color, 0, 0, 0, 0, line, text_paints);
+                }
+            }
         } else {
             spell_slot_ids[dest] = -1;
             std::snprintf(line, sizeof(line), kLockedFmt, id + 1);
@@ -1203,6 +1216,7 @@ void TitleScene::update_stage(AnmManager& anm, const InputState& input) {
             const i32 slot = g.difficulty * 8 + cursor.index + 1;
             const bool unlocked = scores != nullptr && shot >= 0 && shot < ScoreFile::kShots && slot >= 0 &&
                                   slot < ScoreFile::kPracticeSlots && scores->blocks[shot].practice[slot].reached != 0;
+            if (open_practice && open_practice(cursor.index + 1, -1)) return;
             if (!unlocked) { sfx(0x10); return; }
             set_sub(3);
             sfx(7);
@@ -1850,13 +1864,32 @@ void TitleScene::paint_music_comment(AnmManager& anm) {
     } else {
         const bool heard = scores != nullptr && music_comment_track >= 0 && music_comment_track < ScoreFile::kBgmFlags &&
                            scores->stats.bgm_heard[music_comment_track] != 0;
-        if (!heard && music_notice != 0) {
-            text_paint_vm(anm, *v, 0x8080ffu, 0, 0, 0, 0, kMusicNotice[music_comment_line], text_paints);
-        } else {
-            const char* line = music_comment_track >= 0 && music_comment_track < kMusicTracks
-                ? music[music_comment_track].comment[music_comment_line] : "";
-            text_paint_vm(anm, *v, 0xffffffu, 0, 0, 0, 0, line, text_paints);
+        const bool warning = !heard && music_notice != 0;
+        const bool valid_track = music_comment_track >= 0 && music_comment_track < kMusicTracks;
+        const u16 row = u16(music_comment_line);
+        const u32 track = u32(music_comment_track + 1);
+        const char* line = warning ? kMusicNotice[row] : valid_track ? music[music_comment_track].comment[row] : "";
+        std::string translated;
+        TextPresentation presentation = TextPresentation::Normal;
+        if (localization != nullptr && warning) {
+            if (const auto* value = localization->text(Localization::MusicWarning, 0, row)) {
+                translated = localized_text(*value);
+                presentation = TextPresentation::MusicWarning;
+            }
+        } else if (localization != nullptr && valid_track) {
+            const auto* value = localization->text(Localization::MusicComments, track, row);
+            const auto* theme = row == 0 ? localization->text(Localization::Themes, track) : nullptr;
+            if (theme != nullptr && (value == nullptr || *value == "@")) {
+                translated = localized_text("♪" + *theme);
+            } else if (value != nullptr && *value != "@") {
+                translated = localized_text(*value);
+            } else if (row != 0 && localization->text(Localization::MusicComments, track, 0) != nullptr) {
+                translated = localized_text("");
+            }
+            if (row != 0) presentation = TextPresentation::MusicDetail;
         }
+        text_paint_vm(anm, *v, warning ? 0x8080ffu : 0xffffffu, 0, 0, 0, 0,
+                      translated.empty() ? line : translated.c_str(), text_paints, presentation);
         anm.request_interrupt(*v, 2);
     }
     ++music_comment_line;
@@ -1910,7 +1943,15 @@ void TitleScene::update_music(AnmManager& anm, const InputState& input) {
                 }
                 const bool heard = scores != nullptr && i < ScoreFile::kBgmFlags && scores->stats.bgm_heard[i] != 0;
                 if (heard) {
-                    text_paint_vm(anm, *v, 0xffffffu, 0, 0, 0, 0, music[i].title, text_paints);
+                    const auto* theme = localization != nullptr ? localization->text(Localization::Themes, u32(i + 1)) : nullptr;
+                    std::string translated;
+                    if (theme != nullptr) {
+                        char number[16];
+                        std::snprintf(number, sizeof(number), "No.%2d  ", i + 1);
+                        translated = localized_text(std::string(number) + *theme);
+                    }
+                    text_paint_vm(anm, *v, 0xffffffu, 0, 0, 0, 0,
+                                  translated.empty() ? music[i].title : translated.c_str(), text_paints);
                 } else {
                     char line[0x40];
                     std::snprintf(line, sizeof(line), kMusicLockedTitle, i + 1);
@@ -2319,6 +2360,17 @@ void TitleScene::refresh_score_spell_page(AnmManager& anm) {
             if (v) text_paint_vm_middle(anm, *v, 0x808080u, 0, 0, 0, line, text_paints);
             continue;
         }
+        const u32 color = own.captures[0] != 0 ? 0xffff80u : 0xefefefu;
+        if (const auto* translated = localization != nullptr ? localization->spell_name(id) : nullptr) {
+            if (v) {
+                char number_text[16], attempts[24];
+                std::snprintf(number_text, sizeof(number_text), "No.%3d  ", number);
+                std::snprintf(attempts, sizeof(attempts), "  %4d/%4d", int(own.captures[0]), int(own.attempts[0]));
+                const std::string label = localized_text(std::string(number_text) + *translated + attempts);
+                text_paint_vm(anm, *v, color, 0, 8, 0, 0, label.c_str(), text_paints, TextPresentation::Centered);
+            }
+            continue;
+        }
         char name[0xa8];
         std::snprintf(name, sizeof(name), "%.*s", int(sizeof(all.name)), all.name);
         size_t len = std::strlen(name);
@@ -2331,7 +2383,7 @@ void TitleScene::refresh_score_spell_page(AnmManager& anm) {
         name[len] = '\0';
         std::snprintf(line, sizeof(line), kSeenFmt, hundreds, tens, ones, name, int(own.captures[0]),
                       int(own.attempts[0]));
-        if (v) text_paint_vm_middle(anm, *v, own.captures[0] != 0 ? 0xffff80u : 0xefefefu, 0, 0, 0, line, text_paints);
+        if (v) text_paint_vm_middle(anm, *v, color, 0, 0, 0, line, text_paints);
     }
     for (; row < 10; ++row) {
         AnmVm* v = anm.find(row_text_vms[row]);
@@ -2464,6 +2516,8 @@ void TitleScene::update_spell_shot(AnmManager& anm, const InputState& input) {
             break;
         }
         if (input.pressed & InputState::kConfirmMask) {
+            if (spell_slot_ids[cursor.index] >= 0 && open_practice &&
+                open_practice(spell_group + 1, spell_slot_ids[cursor.index])) return;
             anm.interrupt(row_text_vms[cursor.index], 6);
             set_sub(3);
             sfx(7);
@@ -2558,6 +2612,27 @@ void TitleScene::update_spell_start(AnmManager& anm, const InputState& input) {
     default:
         break;
     }
+}
+
+void TitleScene::start_custom_practice(const PracticeSelection& selection) {
+    if (selection.spell >= 0) {
+        bgm_fade();
+        transition_effect();
+        launch_spell_practice(cursor.index, selection.season);
+        return;
+    }
+    auto& g = *globals;
+    g.last_practice_stage = std::min(selection.stage - 1, 5);
+    g.practice_lives = 0;
+    if (selection.stage == 7) {
+        g.difficulty = 4;
+        g.season = 4;
+    }
+    g.title_origin = 4;
+    bgm_fade();
+    transition_effect();
+    set_screen(kFinished);
+    request_game(selection.stage, 2);
 }
 
 // 0x44e930：Key Config——7 项：Shot / Bomb / Release / Slow / Pause / Default / Quit。配置的是手柄按钮号

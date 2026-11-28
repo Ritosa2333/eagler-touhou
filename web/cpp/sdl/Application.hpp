@@ -4,6 +4,9 @@
 #include "AudioDevice.hpp"
 #include "FontPainter.hpp"
 #include "GraphicsDevice.hpp"
+#if TH_ENABLE_THPRAC
+#include "ThpracUi.hpp"
+#endif
 #include "../game/FrameClock.hpp"
 #include "../game/GameSession.hpp"
 
@@ -18,6 +21,10 @@ namespace th16::sdl {
 
 class Application {
 public:
+    ~Application();
+#if TH_ENABLE_THPRAC
+    ThpracUi practice;
+#endif
     GraphicsDevice graphics;
     AudioDevice audio;
     FontPainter fonts;

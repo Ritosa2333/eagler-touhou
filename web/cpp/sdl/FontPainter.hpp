@@ -11,6 +11,7 @@
 
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace th16 {
@@ -33,6 +34,7 @@ public:
     ~FontPainter();
     std::string error;
     bool initialize();
+    i32 measure_dialogue(std::string_view text, i32 font, i32 width, i32 height);
     // 把队列刷进 GraphicsDevice 纹理；刷完清空 queue
     bool flush(GraphicsDevice& graphics, AnmManager& animations, std::vector<TextIntoTextureRequest>& queue);
 };

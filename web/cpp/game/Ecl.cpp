@@ -312,15 +312,24 @@ bool EclContext::select_routine(i32 id) noexcept {
     if (!program || id < 0 || u32(id) >= program->definitions.size()) { error = "ECL routine unavailable"; return false; }
     const auto& def = program->definitions[u32(id)];
     const auto& sub = program->subroutine(u32(id));
-    code = def.file->bytes.data() + sub.offset + 16;
-    code_size = sub.size - 16;
+    routine_start = def.file->practice_patched ? i32(sub.offset + 16) : 0;
+    code = def.file->bytes.data() + (def.file->practice_patched ? 0 : sub.offset + 16);
+    code_size = def.file->practice_patched ? u32(def.file->bytes.size()) : sub.size - 16;
     routine = id;
     return true;
 }
 bool EclContext::bind(EclProgram& source, i32 routine_id) noexcept {
     program = &source;
     if (!select_routine(routine_id)) return false;
-    return bind_code(code, code_size, routine_id);
+    if (code_size - u32(routine_start) < sizeof(EclInstruction)) {
+        error = "ECL routine unavailable";
+        return false;
+    }
+    error.clear();
+    instruction_offset = routine_start;
+    time = 0;
+    instruction = reinterpret_cast<const EclInstruction*>(code + routine_start);
+    return true;
 }
 bool EclContext::call_into(EclContext& target, u32 skipped_arguments) {
     if (!instruction || instruction->length < 24 || !program) { error = "ECL call program unavailable"; return false; }
@@ -392,9 +401,9 @@ bool EclContext::call_into(EclContext& target, u32 skipped_arguments) {
     }
     target.program = program;
     if (!target.select_routine(next)) { error = target.error; return false; }
-    target.instruction_offset = 0;
+    target.instruction_offset = target.routine_start;
     target.time = 0;
-    target.instruction = reinterpret_cast<const EclInstruction*>(target.code);
+    target.instruction = reinterpret_cast<const EclInstruction*>(target.code + target.routine_start);
     return true;
 }
 int EclContext::return_from_call() noexcept {

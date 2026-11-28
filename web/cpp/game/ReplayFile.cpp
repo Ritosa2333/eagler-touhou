@@ -23,6 +23,7 @@ bool ReplayFile::open_file(const char* path) {
 bool ReplayFile::open(const u8* bytes, u32 size) {
     error.clear();
     user.clear();
+    practice_metadata.clear();
     stages.clear();
     stage_count = 0;
     std::memset(name, 0, sizeof(name));
@@ -102,6 +103,17 @@ bool ReplayFile::open(const u8* bytes, u32 size) {
         seg.fps.assign(body_ptr + input_bytes, body_ptr + input_bytes + fps_bytes);
         stages.push_back(std::move(seg));
         offset += kStageHeaderSize + body;
+    }
+    for (u32 position = kHeaderSize + packed; position <= size && size - position >= 12;) {
+        const u8* block = bytes + position;
+        const u32 length = read_u32(block + 4);
+        if (std::memcmp(block, "USER", 4) || length < 12 || length > size - position) break;
+        if (length <= 2060 && std::memcmp(block + 8, "PRAC", 4) == 0) {
+            const auto* text = reinterpret_cast<const char*>(block + 12);
+            const auto* end = static_cast<const char*>(std::memchr(text, 0, length - 12));
+            if (end) practice_metadata.assign(text, end);
+        }
+        position += length;
     }
     return true;
 }

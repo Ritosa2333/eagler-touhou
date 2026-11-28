@@ -27,7 +27,13 @@ for (const path of walk(out)) {
 const write = (name, bytes) => { const path = resolve(out, name); mkdirSync(dirname(path), {recursive: true}); writeFileSync(path, bytes); };
 const shellRoot = resolve(root, 'web/sdl-runtime');
 write(entry, readFileSync(resolve(shellRoot, entry), 'utf8').replace('<head>', '<head><meta name="eagler-data-provider" content="retail-memory">'));
-for (const name of runtimeNames) write(name, readFileSync(resolve(shellRoot, name)));
+for (const name of runtimeNames) {
+  const source = readFileSync(resolve(shellRoot, name));
+  if (name === 'shell.mjs' && build.features?.thprac) {
+    const license = readFileSync(resolve(root, 'web/cpp/game/THPRAC-LICENSE.txt'), 'utf8');
+    write(name, source + '\n/* Purple thprac\n' + license + '*/\n');
+  } else write(name, source);
+}
 for (const ext of ['mjs', 'wasm']) {
   const bytes = readFileSync(resolve(buildRoot, game + '-sdl.' + ext));
   if (hash(bytes) !== (ext === 'wasm' ? build.sha256 : build.loaderSha256)) throw Error('Build identity mismatch');

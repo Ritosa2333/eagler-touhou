@@ -219,20 +219,31 @@ AnmResource* GameSession::resource(const char* name) {
 bool GameSession::load_anm(const char* name, AnmResource*& out) {
     if (AnmResource* existing = resource(name)) { out = existing; return true; }
     std::vector<u8> bytes;
-    if (!archive_.read(name, bytes)) { failure = archive_.error; return false; }
-    resources_.push_back(std::make_unique<AnmResource>());
-    resource_names_.emplace_back(name);
-    AnmResource& res = *resources_.back();
-    if (!res.parse(bytes.data(), u32(bytes.size()), name)) { failure = std::string(name) + ": " + res.error; return false; }
+    auto resource = std::make_unique<AnmResource>();
+    AnmResource& res = *resource;
+    const bool patched = localization.read(name, bytes) && res.parse(bytes.data(), u32(bytes.size()), name);
+    if (!patched) {
+        if (!archive_.read(name, bytes)) { failure = archive_.error; return false; }
+        if (!res.parse(bytes.data(), u32(bytes.size()), name)) { failure = std::string(name) + ": " + res.error; return false; }
+    }
     for (u32 i = 0; i < res.entries.size(); ++i) {
-        const auto& e = res.entries[i];
-        if (e.has_data || e.name.empty() || e.name[0] == '@') continue;
+        const auto& entry = res.entries[i];
+        if (entry.name.empty() || entry.name[0] == '@') continue;
         std::vector<u8> external;
-        if (!archive_.read(e.name.c_str(), external)) { failure = archive_.error; return false; }
-        if (!res.attach_external_texture(i, external.data(), u32(external.size()))) { failure = res.error; return false; }
+        if (!entry.has_data) {
+            if (localization.read(entry.name.c_str(), external) &&
+                res.attach_external_texture(i, external.data(), u32(external.size()))) continue;
+            if (!archive_.read(entry.name.c_str(), external)) { failure = archive_.error; return false; }
+            if (!res.attach_external_texture(i, external.data(), u32(external.size()))) { failure = res.error; return false; }
+        } else if (entry.name != "ascii/ascii.png" && entry.name != "ascii/ascii_960.png" &&
+                   entry.name != "ascii/ascii_1280.png" && localization.read(entry.name.c_str(), external)) {
+            res.patch_texture(i, external.data(), u32(external.size()));
+        }
     }
     if (on_loaded && !on_loaded(res)) { if (failure.empty()) failure = "texture upload failed"; return false; }
     out = &res;
+    resource_names_.emplace_back(name);
+    resources_.push_back(std::move(resource));
     return true;
 }
 
@@ -243,10 +254,13 @@ bool GameSession::load_help_page(i32 page) {
     char name[32];
     std::snprintf(name, sizeof(name), "help_%02d.png", page + 1);
     std::vector<u8> bytes;
-    if (!archive_.read(name, bytes)) { failure = archive_.error; return false; }
+    const bool translated = localization.read((std::string("help/") + name).c_str(), bytes) || localization.read(name, bytes);
     for (u32 i = 0; i < res->entries.size(); ++i) {
         if (res->entries[i].name != "@") continue;
-        if (!res->attach_external_texture(i, bytes.data(), u32(bytes.size()))) { failure = res->error; return false; }
+        if (!translated || !res->attach_external_texture(i, bytes.data(), u32(bytes.size()))) {
+            if (!archive_.read(name, bytes)) { failure = archive_.error; return false; }
+            if (!res->attach_external_texture(i, bytes.data(), u32(bytes.size()))) { failure = res->error; return false; }
+        }
         // 0x46c8b0: D3DXLoadSurfaceFromFileInMemory(..., D3DX_FILTER_NONE).
         auto& entry = res->entries[i];
         auto& texture = entry.texture;
@@ -419,6 +433,9 @@ bool GameSession::activate_title_menu() {
     title.pad_buttons = &pad_buttons;
     title.loading_vm = &game.loading_vm;
     title.text_paints = &text_into_texture;
+    title.localization = &localization;
+    practice_selection.active = false;
+    title.open_practice = practice_enabled ? open_practice : nullptr;
     title.replay_directory = replay_directory();
     title.read_replay_slot = [this](int slot, ReplaySummary& out) {
         return !replay_directory().empty() && ReplayRecording::slot_summary(replay_directory().c_str(), slot, out);
@@ -547,7 +564,7 @@ bool GameSession::enter_ending(bool extra) {
     ending.game_speed = &supervisor.game_speed;
     {
         std::vector<u8> msg;
-        if (archive_.read(ending.msg_name.c_str(), msg)) {
+        if (localization.read(ending.msg_name.c_str(), msg) || archive_.read(ending.msg_name.c_str(), msg)) {
             ending.load_msg(msg.data(), u32(msg.size()), ending.msg_name.c_str());
         } else {
             ending.load_msg(nullptr, 0, ending.msg_name.c_str());
@@ -781,6 +798,7 @@ bool GameSession::create_player() {
     }, 0x10, true);
     replay_playback_chain_ = chains.create([this]() -> ChainResult {
         // 0x448e40：只读 +0x20c；Restart 时整条更新链从头再跑（含 0x10），约 8× 逻辑帧
+        if (practice_enabled) return ChainResult::Continue;
         return replay_fast_forward_result(game_live, (game.flags & GameManager::kLoading) != 0,
                                          game.mode, supervisor.input.held, replay_ff_counter_);
     }, 0x22, true);
@@ -917,6 +935,7 @@ bool GameSession::create_enemies() {
             failure = game.enemies.error;
             return false;
         }
+        if (!apply_practice_patch(game.enemies.program, practice_selection, failure)) return false;
         game.enemies_live = true;
     }
     game.player.enemies = &game.enemies;
@@ -959,7 +978,7 @@ bool GameSession::load_gui_stage_assets(AnmFile*& logo, std::vector<u8>& msg_byt
         if (logo == nullptr) { failure = "stage logo anm load failed"; return false; }
     }
     const char* msg_name = game.entry->msg_names[(globals.shot + globals.shot_aux) & 3];
-    if (!archive_.read(msg_name, msg_bytes)) { failure = archive_.error; return false; }
+    if (!localization.read(msg_name, msg_bytes) && !archive_.read(msg_name, msg_bytes)) { failure = archive_.error; return false; }
     return true;
 }
 
@@ -976,6 +995,7 @@ void GameSession::bind_spellcard() {
     spellcard.scores = &scores;
     spellcard.replay_playback = game.mode == 1;   // ReplayManager+0xc 由 0x447e20(GameManager+0xac) 赋值
     spellcard.text_paints = &text_into_texture;
+    spellcard.localization = &localization;
     spellcard.record_time = [this](i32 index, i32 value) { replay_recording_.set_spell_time(index, value); };
     spellcard.replay_time = [this](i32 index) { return replay_spell_time_(index); };
     game.gui.spellcard_flags = &spellcard.flags;
@@ -1034,9 +1054,15 @@ void GameSession::mark_stage_reached() {
 void GameSession::prepare_stage_bgm() {
     // 0x42cb60：演示保留标题曲；其它模式在加载关卡时重置道中曲和 Boss 曲槽。
     if ((globals.flags & 0x40u) != 0) return;
-    if ((globals.flags & 0x30u) != 0x20u) music.stop_track();
+    const bool keep = practice_selection.active && practice_selection.section &&
+        practice_tools.everlasting_music && music.fade_mode == 0 &&
+        (music.current == std::string(game.entry->bgm_name) + ".wav" ||
+         music.current == std::string(game.entry->bgm_boss_name) + ".wav");
+    if (!keep && (globals.flags & 0x30u) != 0x20u) music.stop_track();
     music.register_track(0, game.entry->bgm_name);
     music.register_track(1, game.entry->bgm_boss_name);
+    game.stage_music_slot = practice_selection.active && practice_boss_music(practice_selection) ? 1 : 0;
+    game.preserve_stage_bgm = keep;
 }
 
 bool GameSession::enter_game(i32 replay_mode) {
@@ -1044,6 +1070,10 @@ bool GameSession::enter_game(i32 replay_mode) {
     //（快速重开时其中保留 EnemyManager 与 Loading VM）
     game.flags = GameManager::kLoading;
     game.mode = replay_mode;
+    if (replay_mode == 1 && replay_file_.user.size() >= 0xa0) {
+        const i32 spell = (replay_file_.user[0xa] & 2u) != 0 ? read_i32(replay_file_.user.data() + 0x98) : -1;
+        practice_selection = decode_practice_replay(replay_file_.practice_metadata, globals.stage, spell);
+    }
     game.entry = &stage_entry(globals.stage);
     game_input = InputState{};
     // 各管理器链在 0x42cb60 中建为禁用，首帧 0x42d7b0 → 0x42dee0 统一启用；排在 GameManager（0xf）之前的 GameMenu 链 10
@@ -1059,6 +1089,7 @@ bool GameSession::enter_game(i32 replay_mode) {
     replay_stage_seed_ = u16(animations.visual_rng.seed & 0xffffu);
     if (replay_mode != 1) {
         replay_recording_.begin_run(globals, i32(std::time(nullptr)));
+        replay_recording_.practice_metadata = encode_practice_replay(practice_selection);
     }
 
     mark_stage_reached();
@@ -1067,7 +1098,12 @@ bool GameSession::enter_game(i32 replay_mode) {
     if (game.mode == 0) scores.record_play(globals.shot + globals.shot_aux);
     // 0x42cb60：新游戏（DAT_004c17d0，0x43ce10 case 7 置位）先建 Player，再建 Gui / Stage / …
     globals.new_game = true;
+    globals.practice_tools = practice_enabled && replay_mode == 0 ? &practice_tools : nullptr;
+    globals.practice_selection = practice_selection.active ? &practice_selection : nullptr;
+    practice_tools.misses = practice_tools.bombs_used = practice_tools.releases = practice_tools.locked_frames = 0;
+    practice_tools.retry_countdown = 0;
     if (!create_player()) return false;
+    apply_practice_resources(globals, practice_selection);
     if (!create_stage()) return false;
     prepare_stage_bgm();
 
@@ -1213,6 +1249,7 @@ bool GameSession::enter_game(i32 replay_mode) {
         };
         game.gui.sfx_sink = &sfx_events;
         game.gui.text_paints = &text_into_texture;
+        game.gui.measure_dialogue = measure_dialogue;
         if (!game.gui.init(animations, animations.file(5), logo, *game.entry, std::move(msg_bytes))) {
             failure = game.gui.error;
             return false;
@@ -1812,6 +1849,8 @@ void GameSession::harvest_menu_events() {
 // 0x42d200 中段：非（符卡练习且快速重开）且非（回放 / 过关换关）时停曲并清当前曲名
 void GameSession::unload_bgm() {
     const u32 f = globals.flags;
+    const bool restarting = supervisor.current == SceneId::Restart || supervisor.current == SceneId::RestartPractice;
+    if (restarting && practice_selection.active && practice_selection.section && practice_tools.everlasting_music) return;
     if (((f & 0x30u) != 0x20u || (f & 1u) == 0) && (f & 0x42u) == 0) {
         music.stop_track();
         music.current.clear();
@@ -1843,6 +1882,10 @@ bool GameSession::logic_step() {
 
 
     // 游戏中登记的 DAT_004c17c4（过关 0x42e150 → 0xc、装载失败 → 2）在下一帧主循环 0x43ce10 处被消费
+    if (game_live && globals.practice_tools && practice_tools.retry_countdown > 0 &&
+        --practice_tools.retry_countdown == 0 && practice_tools.fast_retry && globals.scene_request < 0) {
+        globals.scene_request = i32(practice_selection.spell >= 0 ? SceneId::RestartSpellPractice : SceneId::Restart);
+    }
     if (game_live && globals.scene_request >= 0) {
         supervisor.request(SceneId(globals.scene_request));
         globals.scene_request = -1;

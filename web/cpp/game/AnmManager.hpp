@@ -159,6 +159,7 @@ public:
     // DAT_004d9d34 / DAT_004d9d48..54 屏幕几何常量：600 系列条带几何（0x4632f0 → 0x406c40）要用；
     // GameSession 绑定自己的 AnmGeometry，未绑定时用默认值（640×480，缩放 1）
     const AnmGeometry* geometry = nullptr;
+    bool unlink_released_layers = false;
     bool paused = false;              // DAT_004a6dd4->0x88 & 2
     u32 spawn_count = 0;              // +0x134（文件计数）
     u32 world_count = 0;              // +0xd8

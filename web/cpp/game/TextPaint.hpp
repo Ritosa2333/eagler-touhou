@@ -16,6 +16,9 @@ namespace th16 {
 class AnmManager;
 struct AnmFile;
 
+inline constexpr i32 kLocalizedDialogueWidth = 650;
+enum class TextPresentation { Normal, Dialogue, MusicDetail, MusicWarning, Centered, SpellTitle };
+
 // 0x459240 的实参（逻辑侧已算好），外加目标 VM 与精灵像素矩形
 struct TextIntoTextureRequest {
     u32 vm_id = 0;
@@ -28,6 +31,7 @@ struct TextIntoTextureRequest {
     i32 spacing = 0;          // param_9：逐双字节步长（调用方参数 ×2）；0 = 整串 TextOut
     bool shadow = true;       // param_10：!(flags_hi & 0x1000)
     i32 left = 0, top = 0, right = 0, bottom = 0;  // param_1：精灵像素矩形（float 截断）
+    TextPresentation presentation = TextPresentation::Normal;
 };
 
 // DAT_00491b68
@@ -39,7 +43,10 @@ inline i32 text_font_height(i32 font) noexcept {
 
 // 0x46d990：把格式化后的文字画进 vm 纹理（左对齐起点）；返回 false 表示 VM / 精灵无效
 bool text_paint_vm(AnmManager& animations, AnmVm& vm, u32 color, u32 outline, i32 font, i32 x, i32 y,
-                   const char* text, std::vector<TextIntoTextureRequest>* out);
+                   const char* text, std::vector<TextIntoTextureRequest>* out,
+                   TextPresentation presentation = TextPresentation::Normal);
+
+bool text_texture_size(AnmManager& animations, const AnmVm& vm, i32& width, i32& height);
 
 // 0x46dab0：x = (int)(sprite.width − (u32)((h×2−1)×strlen) >> 1)
 bool text_paint_vm_centered(AnmManager& animations, AnmVm& vm, u32 color, u32 outline, i32 font, i32 spacing,
