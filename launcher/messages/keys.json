@@ -3713,6 +3713,14 @@
     "id": "file_chooseSave",
     "params": []
   },
+  "file.thkkdChooseSave": {
+    "id": "file_thkkdChooseSave",
+    "params": []
+  },
+  "file.thkkdMissingSavePrompt": {
+    "id": "file_thkkdMissingSavePrompt",
+    "params": []
+  },
   "file.chooseReplay": {
     "id": "file_chooseReplay",
     "params": []

@@ -22,14 +22,14 @@ const sync=createSaveSync(()=>core);
 const presentationClock=new PresentationClock();
 const replayPresentationClock=new ReplayPresentationClock();
 const nativeError=()=>core.UTF8ToString(core._thkkd_error());
-function fatal(error){launched=false;cancelAnimationFrame(raf);const message=error?.message||String(error);errorBox.textContent=message;emit('error',{error:message});void platform?.suspend();}
+function fatal(error){launched=false;cancelAnimationFrame(raf);const message=error?.message||String(error);errorBox.textContent=message;emit('error',{message,error:message});void platform?.suspend();}
 function path(value){
   if(typeof value!=='string')throw Error('用户文件路径无效');
   let name=value.replaceAll('\\','/');if(name.startsWith(saveRoot+'/'))name=name.slice(saveRoot.length+1);
   if(!/^(?:config\.txt|th_kaikeidou(?:01|_score00|_score10|_spell01|_spell10)\.dat|replay\/(?:[\p{L}\p{N} _().-]+\/)*[\p{L}\p{N} _().-]+\.(?:rpy|thkkdr))$/iu.test(name)||name.split('/').some(p=>p==='..'||p==='.'))throw Error('用户文件路径超出允许范围');return name;
 }
 function listFiles(){const files=[];const visit=dir=>{for(const name of core.FS.readdir(saveRoot+dir)){if(name==='.'||name==='..')continue;const full=saveRoot+dir+'/'+name,stat=core.FS.stat(full);if(core.FS.isDir(stat.mode))visit(dir+'/'+name);else{const relative=(dir+'/'+name).slice(1);try{path(relative);files.push({path:relative,size:stat.size,mtime:stat.mtime.getTime()});}catch{}}}};visit('');return files;}
-async function stop(status='exited'){
+async function stop(status='success'){
   if(stopping)return;stopping=true;launched=false;cancelAnimationFrame(raf);replayBridge?.close();replayBridge=null;activeReplay=null;input.replaying=false;input.replayMotion=null;input.clear();core?._thkkd_stop();await savedQueue;await sync(false);platform.resetGame();await platform.suspend();emit('exit',{code:0,status});stopping=false;
 }
 function presented(time){
@@ -134,6 +134,6 @@ const initialized=(async()=>{
   await platform.load(buffer,value=>loading.textContent=`正在准备東方海恵堂资源 ${Math.round(value*100)}%`);
   await document.fonts.load('16px "Thkkd Unifont"');await document.fonts.ready;
   globalThis.__thkkdRuntime={core,platform,input,command,stop,status:()=>({launched,first,logicFrames,displayFrames})};
-  emit('ready',{saveRoot});
+  emit('ready');
   if(query.get('standalone')==='1'){await command({command:'configure',music:'ogg',options:{}});await command({command:'launch'});}
 })().catch(fatal);

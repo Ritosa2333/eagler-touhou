@@ -139,7 +139,7 @@ export function createFileActions(options: FileActionsOptions) {
       const missingSave = kind === 'save' && error !== null && typeof error === 'object' && 'errno' in error && error.errno === 44;
       const missingReplay = kind === 'replay' && message(error) === t('file.noReplayToExport');
       if (missingSave || missingReplay) {
-        if (await options.confirm({message: t(missingSave ? 'file.missingSavePrompt' : 'file.missingReplayPrompt'), confirmText: t('file.selectImport')})) {
+        if (await options.confirm({message: t(missingSave ? (game === 'thkkd' ? 'file.thkkdMissingSavePrompt' : 'file.missingSavePrompt') : 'file.missingReplayPrompt'), confirmText: t('file.selectImport')})) {
           const accept=missingSave?saveAccept(product):replay.replayImportAcceptFor(product);
           const selected=game==='thkkd'&&options.pickFiles?await options.pickFiles(accept)
             :[await options.pickFile(accept)].filter((file):file is File=>file!==null);
@@ -206,7 +206,7 @@ export function createFileActions(options: FileActionsOptions) {
           }
           return {path: entry.targetPath, bytes: archive[entry.sourcePath], ...(replayMatch ? {replayMatch} : {})};
         });
-      } else throw new Error(t(kind === 'save' ? 'file.chooseSave' : kind === 'hint' ? 'file.chooseHint' : game === 'thkkd' ? 'file.thkkdChooseReplay' : game === 'hsob' ? 'replay.hsobImport' : 'file.chooseReplay'));
+      } else throw new Error(t(kind === 'save' ? (game === 'thkkd' ? 'file.thkkdChooseSave' : 'file.chooseSave') : kind === 'hint' ? 'file.chooseHint' : game === 'thkkd' ? 'file.thkkdChooseReplay' : game === 'hsob' ? 'replay.hsobImport' : 'file.chooseReplay'));
       if (!files.length) throw new Error(t('file.importNoFiles'));
       if (game === 'hsob' && kind === 'replay' && files.some(({bytes}) =>
         bytes.length <= 10 || new TextDecoder().decode(bytes.subarray(0, 6)) !== 'REPLAY')) throw new Error(t('runtime.invalidFileContent'));

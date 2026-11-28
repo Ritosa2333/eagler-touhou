@@ -909,6 +909,8 @@
   "file_zipUnsafePath": "ZIPに無効なパスが含まれています",
   "file_zipDuplicatePath": "ZIPに重複したパスが含まれています",
   "file_chooseSave": "原作の.datセーブファイルを選択",
+  "file_thkkdChooseSave": "海恵堂のセーブ（.dat／.txt）またはセーブZIPを選択してください。複数選択できます。",
+  "file_thkkdMissingSavePrompt": "海恵堂のセーブがまだありません。今すぐセーブをインポートしますか？",
   "file_chooseReplay": ".rpy／.rpyxリプレイ、またはリプレイZIPを選択",
   "file_importNoFiles": "パッケージにインポート可能なファイルがありません",
   "file_importDuplicatePaths": "パッケージに重複したパスが含まれています",

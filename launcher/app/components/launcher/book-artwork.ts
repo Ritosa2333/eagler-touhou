@@ -18,10 +18,11 @@ import th15 from './book-covers/th15.webp?url';
 import th17 from './book-covers/th17.webp?url';
 import th19 from './book-covers/th19.webp?url';
 import th20 from './book-covers/th20.webp?url';
+import thkkd from './book-covers/thkkd.webp?url';
 import hsob from './book-covers/hsob.webp?url';
 
 // Vite resolves the same public asset URLs for server and client rendering.
-const covers: Record<string, string> = {th01, th02, th03, th04, th05, th06, th07, th075, th08, th09, th10, th11, th12, th15, th19, th20};
+const covers: Record<string, string> = {th01, th02, th03, th04, th05, th06, th07, th075, th08, th09, th10, th11, th12, th15, th19, th20, thkkd};
 const singlePlayerCovers: Partial<Record<LibraryProduct['gameId'], string>> = {th13, th14, th17, hsob};
 export const bookGameArtwork = (gameId: string) => covers[gameId];
 export const bookArtwork = (product: LibraryProduct) =>

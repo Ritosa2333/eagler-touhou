@@ -909,6 +909,8 @@
   "file_zipUnsafePath": "ZIP contains an invalid path",
   "file_zipDuplicatePath": "ZIP contains duplicate paths",
   "file_chooseSave": "Choose an original .dat save file",
+  "file_thkkdChooseSave": "Choose a Marine Benefit save (.dat/.txt) or save ZIP; multiple files are allowed.",
+  "file_thkkdMissingSavePrompt": "There is no Marine Benefit save yet. Import a save now?",
   "file_chooseReplay": "Choose an .rpy / .rpyx replay or replay ZIP",
   "file_importNoFiles": "The package contains no importable files",
   "file_importDuplicatePaths": "The package contains duplicate paths",

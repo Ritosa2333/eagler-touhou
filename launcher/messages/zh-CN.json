@@ -909,6 +909,8 @@
   "file_zipUnsafePath": "ZIP 包含无效路径",
   "file_zipDuplicatePath": "ZIP 包含重复路径",
   "file_chooseSave": "请选择原版 .dat 存档",
+  "file_thkkdChooseSave": "请选择海惠堂存档（.dat／.txt）或存档 ZIP，可同时选择多个文件。",
+  "file_thkkdMissingSavePrompt": "当前还没有海惠堂存档。是否现在导入存档？",
   "file_chooseReplay": "请选择 .rpy / .rpyx 录像或录像 ZIP",
   "file_importNoFiles": "文件包中没有可导入的文件",
   "file_importDuplicatePaths": "文件包中存在重复路径",
