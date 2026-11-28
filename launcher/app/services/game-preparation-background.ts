@@ -6,6 +6,7 @@ import {preparationErrorText, type PackageAcquisition} from './package-acquisiti
 import type {RuntimeService} from './runtime';
 import {oggMusic} from './game-resources';
 import {runtimeOggFileIds} from './game-music-selection';
+import {reuseVerifiedPackageObjects} from '../../package/package-store.mjs';
 
 // One document-lived acquisition owner gets one progressive worker per game.
 // A replaced Runtime waits for its predecessor's current object transaction,
@@ -55,6 +56,7 @@ export async function startPreparedGameBackground({input, prepared, epoch, defer
     if (catalog?.games[game]?.revision !== loaded.descriptor.revision || !currentOgg()) return;
     let generation = resources;
     let installedFiles = false;
+    const verifier = reuseVerifiedPackageObjects(resources);
     const task = (async () => {
       // A previous worker may have completed an object after its Runtime closed.
       const latest = await acquisition.readCurrent(game, {gameVersion});
@@ -67,8 +69,9 @@ export async function startPreparedGameBackground({input, prepared, epoch, defer
           if (!generation.files[id]?.objectId) {
             const result = await acquisition.installPublished(game, {catalog, catalogUrl, gameVersion,
               addFileIds: [id], preserveLocalSource: true, expectedGenerationId: generation.id,
-              fetchImpl: acquisition.getPackageFetch(game)});
+              fetchImpl: acquisition.getPackageFetch(game), verifyObject: verifier.verify});
             generation = result.generation;
+            verifier.remember(generation);
             // The transaction intentionally finishes when close happens mid-fetch.
             installedFiles = true;
           }

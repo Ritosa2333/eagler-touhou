@@ -263,6 +263,36 @@ export async function packageObjectMatches(object, bytes, sha256) {
   }
 }
 
+export async function verifyPackageObject(objectId, bytes, sha256) {
+  return packageObjectMatches(await readPackageObject(objectId), bytes, sha256);
+}
+
+/** Scope to one launch's progressive installation. The caller supplies only
+ * generations verified at launch or just committed by the checked installer.
+ * Objects are immutable; still check their keys for browser eviction. */
+export function reuseVerifiedPackageObjects(generation) {
+  const verified = new Map();
+  const identity = (bytes, sha256) => JSON.stringify([bytes ?? null, sha256?.toLowerCase() ?? null]);
+  function remember(next) {
+    for (const [id, ref] of Object.entries(next.files)) {
+      const file = next.descriptor.files[id];
+      if (file && ref?.objectId && ref.revision === file.revision) {
+        verified.set(ref.objectId, identity(file.bytes, file.sha256));
+      }
+    }
+  }
+  remember(generation);
+  return {
+    remember,
+    async verify(objectId, bytes, sha256) {
+      if (verified.get(objectId) === identity(bytes, sha256)) {
+        return (await readPackageObjectKeys([objectId])).has(objectId);
+      }
+      return verifyPackageObject(objectId, bytes, sha256);
+    },
+  };
+}
+
 export async function attestPackageObjectSha256(objectId, sha256, bytes, { indexedDBFactory } = {}) {
   if (typeof objectId !== "string" || !objectId) throw new Error("invalid package object id");
   const normalizedHash = normalizeSha256(sha256);

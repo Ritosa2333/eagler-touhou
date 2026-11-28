@@ -6,6 +6,7 @@ import type {
   PackageInstallation,
 } from "../src/contracts/package-read-models.mjs";
 import type { PackageInstallProgress, PackageInstallTotalsListener } from "./package-installer.mjs";
+import type {verifyPackageObject} from './package-store.mjs';
 
 export type { PackageInstallProgress } from "./package-installer.mjs";
 
@@ -24,6 +25,7 @@ export interface InstallPublishedPackageOptions extends Omit<PublishedPackageFil
   preserveLocalSource?: boolean;
   expectedGenerationId?: string | null;
   validatePublication?: (descriptor: PackageDescriptor) => void;
+  verifyObject?: typeof verifyPackageObject;
   fetchImpl?: typeof fetch;
   onProgress?: ((progress: PackageInstallProgress) => void) | null;
   onTotals?: PackageInstallTotalsListener;

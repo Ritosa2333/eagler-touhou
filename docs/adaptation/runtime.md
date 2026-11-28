@@ -51,6 +51,8 @@ Package Store 在领取暂存区和切换当前版本的 IndexedDB 事务中核�
 
 后台 OGG 逐首提交资源，整批结束或中断后统一刷新安装状态。单曲挂载完成后的进度提示沿共用延时关闭，新的网络请求继续显示，失败与重试提示按各自状态处理。
 
+后台逐首安装复用本次启动已校验的不可变对象，仍检查对象是否存在，避免每首重复读取 DATA 和已有音乐。新下载文件照常核对大小与哈希；对象身份或声明改变时重新校验。复用范围限于本次后台批次，下次启动重新检查资源。
+
 更新提示绑定当前 Runtime 实例。新版本完整下载并校验后才提示，关闭或替换实例后，其过期检查不会占用后继实例的通知标识。启动时先补齐必需资源，再固定 DATA 身份。
 
 对应检查：[`test-package-generation-conditions.mjs`](../../launcher/tests/test-package-generation-conditions.mjs)、[`game-preparation.test.mjs`](../../launcher/tests/react-main/game-preparation.test.mjs) 与 [`runtime-service.test.mjs`](../../launcher/tests/react-main/runtime-service.test.mjs)。

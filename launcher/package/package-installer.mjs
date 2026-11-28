@@ -11,8 +11,7 @@ import {
   putPendingPackageObject,
   refreshPendingPackageOperation,
   packageMimeType,
-  packageObjectMatches,
-  readPackageObject,
+  verifyPackageObject,
   readCurrentPackageGeneration,
   readVerifiedPackageObjectBySha256,
   stagePendingPackageGeneration,
@@ -43,7 +42,7 @@ function throwIfAborted(signal) {
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-async function invalidReusableFileIds(current, descriptor, desiredFileIds) {
+async function invalidReusableFileIds(current, descriptor, desiredFileIds, verifyObject) {
   if (!current?.descriptor?.files || !current.files || typeof current.files !== "object") return [];
   const invalid = [];
   for (const fileId of desiredFileIds) {
@@ -59,8 +58,7 @@ async function invalidReusableFileIds(current, descriptor, desiredFileIds) {
       invalid.push(fileId);
       continue;
     }
-    const object = await readPackageObject(reference.objectId);
-    if (!await packageObjectMatches(object, nextBytes, nextHash ?? previousHash)) {
+    if (!await verifyObject(reference.objectId, nextBytes, nextHash ?? previousHash)) {
       invalid.push(fileId);
       continue;
     }
@@ -121,6 +119,7 @@ async function installPackageFromAcquisitionExclusive({
   onProgress = null,
   onTotals,
   signal = null,
+  verifyObject = verifyPackageObject,
 }, webLockHeld = false) {
   const gameVersion = descriptorGameVersion(descriptor);
   const storeOptions = { gameVersion };
@@ -147,6 +146,7 @@ async function installPackageFromAcquisitionExclusive({
     currentResult.generation,
     descriptor,
     resolvedDesiredFileIds,
+    verifyObject,
   );
 
   const plan = planPackageGeneration({
@@ -301,6 +301,7 @@ export async function installPackageFromRemote(descriptor, {
   onTotals,
   signal = null,
   expectedGenerationId,
+  verifyObject = verifyPackageObject,
 } = {}) {
   if (typeof descriptorUrl !== "string" && !(descriptorUrl instanceof URL)) throw new Error("remote Descriptor URL required");
   if (typeof fetchImpl !== "function") throw new Error("fetch unavailable");
@@ -311,6 +312,7 @@ export async function installPackageFromRemote(descriptor, {
     source,
     reuseCurrent: true,
     expectedGenerationId,
+    verifyObject,
     signal,
     acquire: async (_fileId, declaration) => {
       const url = new URL(declaration.source, base);

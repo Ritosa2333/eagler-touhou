@@ -5,6 +5,7 @@ import type {
   CurrentPackageGeneration,
 } from "../src/contracts/package-read-models.mjs";
 import type { ParsedPackageZip } from "./package-zip.mjs";
+import type {verifyPackageObject} from './package-store.mjs';
 
 export interface PackageInstallProgress {
   completed: number;
@@ -28,6 +29,7 @@ export function installPackageFromAcquisition(options: {
   source: "local" | "remote";
   acquire(fileId: string, declaration: PackageFileDeclaration): Promise<ArrayBuffer | ArrayBufferView | Blob | null>;
   reuseCurrent?: boolean;
+  verifyObject?: typeof verifyPackageObject;
   expectedGenerationId?: string | null;
   signal?: AbortSignal | null;
   onProgress?: ((progress: PackageInstallProgress) => void) | null;
@@ -41,6 +43,7 @@ export function installParsedPackageZip(
 
 export function installPackageFromRemote(descriptor: PackageDescriptor, options: {
   descriptorUrl: string;
+  verifyObject?: typeof verifyPackageObject;
   expectedGenerationId?: string | null;
   desiredFileIds?: readonly string[] | ((current: CurrentPackageGeneration) => readonly string[]);
   source?: "local" | "remote" | ((current: CurrentPackageGeneration) => "local" | "remote");
