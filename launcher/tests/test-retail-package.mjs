@@ -11,10 +11,12 @@ function literals(data) {
   const bits = Array.from(data, value => `1${value.toString(2).padStart(8, '0')}`).join('');
   return Uint8Array.from(bits.match(/.{1,8}/g), value => parseInt(value.padEnd(8, '0'), 2));
 }
-function th07(marker = 'th07_0100b.ver') {
-  const fmt = new Uint8Array(52), index = new DataView(fmt.buffer);
-  fmt.set(new TextEncoder().encode('th07_01.wav'));
-  for (const [at, value] of [[16, 16], [24, 4], [28, 8], [32, 0x20001], [36, 44100]]) index.setUint32(at, value, true);
+function th07(marker = 'th07_0100b.ver', tracks = 1) {
+  const fmt = new Uint8Array(52 * tracks), index = new DataView(fmt.buffer);
+  for (let n = 0; n < tracks; n++) {
+    fmt.set(new TextEncoder().encode(`th07_${String(n + 1).padStart(2, '0')}.wav`), n * 52);
+    for (const [at, value] of [[16, 16 + n * 8], [24, 4], [28, 8], [32, 0x20001], [36, 44100]]) index.setUint32(n * 52 + at, value, true);
+  }
   const packed = literals(fmt), version = literals(Uint8Array.of(1));
   const entries = [['thbgm.fmt', 16, fmt.length], [marker, 16 + packed.length, 1]].flatMap(([name, start, size]) => {
     const label = new TextEncoder().encode(`${name}\0`), fields = new Uint8Array(12), view = new DataView(fields.buffer);
@@ -60,6 +62,28 @@ test('three-digit retail version markers are valid for the selected game', async
   const game = 'th07';
   assert.ok((await createRetailPackage({game, inputs: [th07('th07_100a.ver')]})).descriptor.files['game-data']);
   await assert.rejects(createRetailPackage({game, inputs: [th07('th19_100a.ver')]}), /game version marker does not match TH07/);
+});
+
+test('progressive original import publishes two tracks before the remaining encode and keeps one descriptor', async () => {
+  const header = Uint8Array.of(90, 87, 65, 86, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+  const bgm = new File([header, new Uint8Array(24)], 'thbgm.dat');
+  let releaseThird, announceThird; const third = new Promise(resolve => {releaseThird = resolve;});
+  const startedThird = new Promise(resolve => {announceThird = resolve;});
+  const packages = []; let encoded = 0, completed = false;
+  const conversion = createRetailPackage({game:'th07', inputs:[th07(undefined, 3), bgm],
+    encodeOgg:async () => {if (++encoded === 3) {announceThird(); await third;} return new Blob(['OggS fixture']);},
+    onPackage:async (value, progress) => {packages.push({value, progress});}}).then(value => {completed = true; return value;});
+  await startedThird;
+  assert.equal(completed, false);
+  assert.equal(packages.length, 1);
+  const initial = packages[0]; assert.equal(initial.progress.completed, 2); assert.equal(initial.progress.total, 3);
+  assert.equal(initial.value.descriptor.components.ogg.files.length, 3);
+  assert.ok(initial.value.payloads.has('music-0')); assert.ok(initial.value.payloads.has('music-1'));
+  assert.equal(initial.value.payloads.has('music-2'), false);
+  releaseThird(); const final = await conversion;
+  assert.equal(packages.length, 2); assert.equal(packages[1].progress.completed, 3);
+  assert.deepEqual(final.descriptor, initial.value.descriptor, 'running DATA and declared resource identities must stay pinned');
+  assert.equal(await final.payloads.get('music-2').text(), 'OggS fixture');
 });
 
 test('original resource import takes fonts from the local archive without a font server', async () => {

@@ -7,7 +7,7 @@ import {pc98RequiredBlockFiles} from '../../package/pc98-block-selection.mjs';
 import {installPublishedPackage, repairInstalledPackage} from '../../package/package-launcher.mjs';
 import {installPackageFromAcquisition, installParsedPackageZip, type PackageInstallTotalsListener} from '../../package/package-installer.mjs';
 import {parsePackageZip} from '../../package/package-zip.mjs';
-import {readCurrentPackageGeneration, readPackageObject} from '../../package/package-store.mjs';
+import {readCurrentPackageGeneration, readPackageObject, reuseVerifiedPackageObjects} from '../../package/package-store.mjs';
 import {adaptLegacyGamePackToPackage} from '../../compat/legacy-package-adapter.mjs';
 import {parseStoredGameDataPack} from '../../compat/legacy-game-pack.mjs';
 import {HOST_PROTOCOL, PRODUCT_GAMES, gameIdForProduct, isMultiplayerProductId, productEnabledForBuild,
@@ -25,6 +25,22 @@ import type {Translate} from '../i18n';
 import {GameDataAcquisitionError} from './game-data-acquisition';
 import {runtimeOggFileIds} from './game-music-selection';
 import type {PreparationNetwork} from './preparation-network';
+import type {RetailPackage, RetailTrack} from '../../src/launcher/retail-package.mjs';
+
+export interface OriginalMusicProgress {
+  generation: InstalledPackageGeneration | null;
+  name: string;
+  completed: number;
+  total: number;
+  done: boolean;
+  error: string | null;
+}
+export interface OriginalMusicTask {
+  done: Promise<void>;
+  getSnapshot(): OriginalMusicProgress;
+  subscribe(listener: () => void): () => void;
+  waitFor(ids: readonly string[], signal?: AbortSignal): Promise<InstalledPackageGeneration>;
+}
 
 export interface PreparationMetadataSnapshot {
   siteManifest: SiteManifest | null;
@@ -101,7 +117,7 @@ function requiredShared(game: GameId) {const product = PRODUCT_GAMES[game]; retu
  * installer remain sole mutation owners; this adapter does not invent a store,
  * a descriptor policy, or permission for an imported executable Runtime. */
 export function createPackageAcquisition({metadata, baseUrl, translate: t, fetchImpl = globalThis.fetch,
-  network, dependencies, getGameVersion = () => "original", indexedDBAvailable = () => !!globalThis.indexedDB?.open, requestPersistence, testBuild = new URL(baseUrl).searchParams.has('test')}: {
+  network, dependencies, getGameVersion = () => "original", indexedDBAvailable = () => !!globalThis.indexedDB?.open, requestPersistence, onOriginalMusicFailure, testBuild = new URL(baseUrl).searchParams.has('test')}: {
   getGameVersion?: (game: GameId) => GameVersion;
   metadata: PreparationMetadata;
   baseUrl: string;
@@ -112,6 +128,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
   indexedDBAvailable?: () => boolean;
   /** Optional browser eviction-policy hint, never awaited by import success. */
   requestPersistence?: () => Promise<unknown>;
+  onOriginalMusicFailure?(game: GameId, reason: string): void;
   testBuild?: boolean;
 }) {
   const deps: PackageAcquisitionDependencies = {readCurrent: readCurrentPackageGeneration, installPublished: installPublishedPackage,
@@ -157,6 +174,8 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
   const getPackageFetch = (game: GameId, request?: Pick<AcquisitionRequest, 'packageFetch'>) =>
     request?.packageFetch ?? network?.packageFetch(game) ?? fetchImpl;
   const background = new Map<GameId, Promise<void>>();
+  const originalMusic = new Map<GameId, {task: OriginalMusicTask; controller: AbortController}>();
+  let originalConversion = Promise.resolve();
   function progress(request: Pick<AcquisitionRequest, 'onProgress'>, key: Parameters<Translate>[0], values: Record<string, unknown> = {}) {
     request.onProgress?.({stage: 'package', message: t(key, values),
       ...(typeof values.completed === 'number' ? {completed: values.completed} : {}),
@@ -374,7 +393,8 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
   function originalFileNames(game: GameId): readonly string[] {
     return getGameVersion(game) === 'original' ? retailRequiredFiles(game) : [];
   }
-  async function convertOriginal(game: GameId, inputs: readonly RetailInput[], archivePassword: string | undefined, signal?: AbortSignal, onProgress?: AcquisitionRequest['onProgress']) {
+  async function convertOriginal(game: GameId, inputs: readonly RetailInput[], archivePassword: string | undefined, signal?: AbortSignal, onProgress?: AcquisitionRequest['onProgress'],
+    onPackage?: (value: RetailPackage, track: RetailTrack) => Promise<void>, onTrack?: (track: RetailTrack) => void) {
     if (!originalFileNames(game).length) throw Error(t('package.originalUnavailable'));
     const host = metadata.getSnapshot().siteManifest;
     const expected = host?.games[game]?.gameData;
@@ -412,11 +432,29 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
     }
     checkPreparationAbort(signal);
     const {convertRetailPackage} = await import('./retail-package');
+    // A later music-only import can reuse the retained original DAT. Prepared
+    // DATA containers are not guessed to be retail archives.
+    const required = retailRequiredFiles(game);
+    if (game !== 'th06' && required.length === 1 && inputs.length === 1 && inputs[0].name.toLowerCase() === 'thbgm.dat') {
+      const current = await readCurrent(game);
+      const generation = current.generation;
+      if (generation) {
+        const id = generation.descriptor.base.files.find(id => generation.descriptor.files[id].target.endsWith('/' + required[0])) ??
+          generation.descriptor.runtimeRequirement?.dataFile;
+        const objectId = id && generation.files[id]?.objectId;
+        const object = objectId ? await readPackageObject(objectId) : null;
+        const archive = object?.blob;
+        if (archive && await (await import('../../src/launcher/retail-archive.mjs')).hasRetailDatHeader(archive))
+          inputs = [new File([archive], required[0]), ...inputs];
+      }
+    }
     return convertRetailPackage({game, expected, inputs, archivePassword, fontTargets, loadFont, signal,
-      onTrack: ({name, completed, total}) => progress({onProgress}, 'package.originalEncoding', {name, completed: completed + 1, total})});
+      onPackage,
+      onTrack: track => {onTrack?.(track); progress({onProgress}, 'package.originalEncoding', {...track, completed: track.completed + 1});}});
   }
   async function importOriginal(game: GameId, inputs: readonly RetailInput[], {signal, onProgress, archivePassword}: Pick<AcquisitionRequest, 'signal' | 'onProgress'> & {archivePassword?: string} = {}) {
     if (!indexedDBAvailable()) throw Error(t('package.indexedDbUnavailable'));
+    if (game !== 'th13') return importOriginalProgressively(game, inputs, {signal, onProgress, archivePassword});
     const {descriptor, payloads} = await convertOriginal(game, inputs, archivePassword, signal, onProgress);
     const result = await deps.installAcquired({descriptor, desiredFileIds: [...payloads.keys()], source: 'local', reuseCurrent: false, signal,
       acquire: async id => payloads.get(id) ?? null,
@@ -424,6 +462,62 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
     await installedChanged(game);
     try {void requestPersistence?.().catch(() => {});} catch {}
     return result.generation;
+  }
+  function importOriginalProgressively(game: GameId, inputs: readonly RetailInput[], {signal, onProgress, archivePassword}: Pick<AcquisitionRequest, 'signal' | 'onProgress'> & {archivePassword?: string}) {
+    originalMusic.get(game)?.controller.abort();
+    const controller = new AbortController(), listeners = new Set<() => void>();
+    const cancel = () => controller.abort(signal?.reason);
+    signal?.addEventListener('abort', cancel, {once: true}); if (signal?.aborted) cancel();
+    let state: OriginalMusicProgress = {generation: null, name: '', completed: 0, total: 0, done: false, error: null};
+    let verifier: ReturnType<typeof reuseVerifiedPackageObjects> | undefined, readyPublished = false;
+    const publish = (patch: Partial<OriginalMusicProgress>) => {state = {...state, ...patch}; for (const listener of listeners) listener();};
+    let resolveReady!: (generation: InstalledPackageGeneration) => void, rejectReady!: (error: unknown) => void;
+    const ready = new Promise<InstalledPackageGeneration>((resolve, reject) => {resolveReady = resolve; rejectReady = reject;});
+    const task: OriginalMusicTask = {
+      done: Promise.resolve(), getSnapshot: () => state,
+      subscribe(listener) {listeners.add(listener); return () => {listeners.delete(listener);};},
+      waitFor(ids, waitSignal) {
+        return new Promise((resolve, reject) => {
+          const cleanup = () => {listeners.delete(check); waitSignal?.removeEventListener('abort', abort);};
+          const abort = () => {cleanup(); reject(waitSignal?.reason ?? new DOMException('Aborted', 'AbortError'));};
+          const check = () => {
+            if (state.generation && ids.every(id => !!state.generation!.files[id]?.objectId)) {cleanup(); resolve(state.generation);}
+            else if (state.done) {cleanup(); reject(Error(state.error || t('music.initialOggIncomplete')));}
+          };
+          listeners.add(check); waitSignal?.addEventListener('abort', abort, {once: true});
+          if (waitSignal?.aborted) abort(); else check();
+        });
+      },
+    };
+    originalMusic.set(game, {task, controller});
+    task.done = originalConversion.then(() => convertOriginal(game, inputs, archivePassword, controller.signal, onProgress,
+      async ({descriptor, payloads}, track) => {
+        const previous = state.generation;
+        const result = await deps.installAcquired({descriptor, desiredFileIds: [...payloads.keys()], source: 'local',
+          reuseCurrent: !!previous, expectedGenerationId: previous?.id, verifyObject: verifier?.verify, signal: controller.signal,
+          acquire: async id => payloads.get(id) ?? null});
+        if (verifier) verifier.remember(result.generation); else verifier = reuseVerifiedPackageObjects(result.generation);
+        publish({...track, generation: result.generation});
+        if (!previous) {
+          await installedChanged(game);
+          // The dialog retires its cancellation controller on success. Remaining
+          // conversion belongs to this import, not to that finished dialog.
+          signal?.removeEventListener('abort', cancel);
+          readyPublished = true; resolveReady(result.generation);
+          try {void requestPersistence?.().catch(() => {});} catch {}
+        }
+      }, track => publish({...track})))
+      .then(() => {publish({done: true});}, error => {
+        const reason = preparationErrorText(error);
+        publish({done: true, error: reason}); rejectReady(error);
+        if (readyPublished && !controller.signal.aborted) onOriginalMusicFailure?.(game, reason);
+        throw error;
+      })
+      .finally(async () => {signal?.removeEventListener('abort', cancel); if (state.generation) await installedChanged(game);});
+    // Encoding is CPU-heavy even off the game thread. Share one encoder slot
+    // across titles, while preserving the already playable partial imports.
+    originalConversion = task.done.catch(() => {});
+    return ready;
   }
   async function importFiles(game: GameId, files: readonly (Blob & {name?: string})[],
     options: Pick<AcquisitionRequest, 'signal' | 'onProgress'> & {archivePassword?: string} = {}) {
@@ -560,7 +654,9 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
       .finally(() => {if (background.get(game) === task) background.delete(game);});
     background.set(game, task); return task;
   }
-  return Object.freeze({acquire, importPackage, importFiles, originalFileNames, startBackgroundUpdate, catalogUrl, fetchImpl, getPackageFetch, languageNetwork: network, installPublished,
+  return Object.freeze({acquire, importPackage, importFiles, originalFileNames, getOriginalMusicTask: (game: GameId) => originalMusic.get(game)?.task,
+    cancelOriginalImports() {for (const {controller} of originalMusic.values()) controller.abort(); originalMusic.clear();},
+    startBackgroundUpdate, catalogUrl, fetchImpl, getPackageFetch, languageNetwork: network, installPublished,
     readCurrent, getGameVersion, getPublication, getCatalogUrl, getMetadata: () => metadata.getSnapshot(), refreshInstalled: installedChanged});
 }
 export type PackageAcquisition = ReturnType<typeof createPackageAcquisition>;

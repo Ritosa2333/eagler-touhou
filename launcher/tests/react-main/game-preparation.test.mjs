@@ -899,6 +899,40 @@ test('main 5768 and music availability original: exactly two OGG tracks gate sta
     'main 5858 remote progressive FS attachment never emits local-OGG ready/progress');
 });
 
+for (const closeEarly of [false, true]) test(`original conversion attaches committed music to its own running instance (close early: ${closeEarly})`, async () => {
+  const initial = generation({ogg:['track-1', 'track-2']}), final = added(initial, ['track-3', 'track-4']);
+  const gate = deferred(), listeners = new Set(), progress = [], state = settingsFixture({music:'ogg-stream'});
+  let status = {generation:initial, completed:2, total:4, name:'track-3.ogg', done:false, error:null};
+  const original = {done:gate.promise, getSnapshot:() => status,
+    subscribe(listener) {listeners.add(listener); return () => listeners.delete(listener);},
+    waitFor:async () => {await gate.promise; return final;}};
+  const f = acquisitionFixture({current:initial, catalogValue:catalog('new-remote-revision')});
+  const acquisition = {...f.acquisition, getOriginalMusicTask:() => original};
+  const r = runtimeFixture([]);
+  const prepared = await api.prepareGame(gameInput(f, state, {acquisition, runtime:r.service, onProgress:value => progress.push(value)}));
+  await r.service.launch(); const background = prepared.startBackground(); await flush();
+  assert.equal(r.writes.filter(path => path.endsWith('.ogg')).length, 2);
+  assert.ok(progress.some(value => value.presentation?.phase === 'converting'));
+  if (closeEarly) await r.service.close();
+  status = {...status, generation:final, completed:4, done:true}; for (const listener of listeners) listener(); gate.resolve();
+  await background;
+  assert.equal(r.writes.filter(path => path.endsWith('.ogg')).length, closeEarly ? 2 : 4);
+  assert.equal(listeners.size, 0);
+  assert.equal(f.calls.includes('background'), false, 'a remote package update must not replace an active original import');
+});
+
+test('complete-soundtrack preparation waits for the local converter instead of downloading another package', async () => {
+  const initial = generation({ogg:['track-1','track-2']}), final = added(initial, ['track-3','track-4']), gate = deferred();
+  let requested, finished = false;
+  const acquisition = {getOriginalMusicTask:() => ({getSnapshot:() => ({generation:initial}),
+    waitFor:async ids => {requested = ids; await gate.promise; return final;}})};
+  const pending = api.ensureOggStartup({generation:initial, productId:'th06',music:'ogg-stream',acquisition,completeSet:true,translate:t})
+    .then(result => {finished = true; return result;});
+  await flush(); assert.equal(finished, false);
+  assert.deepEqual(requested, ['track-1','track-2','track-3','track-4']);
+  gate.resolve(); const result = await pending; assert.equal(result.generation, final); assert.equal(result.music, 'ogg-stream');
+});
+
 test('main concurrent OGG startup waits for both tracks even when the second finishes first', async () => {
   const order = [], first = deferred(), secondWritten = deferred();
   const f = acquisitionFixture({current: generation({ogg: ['track-1', 'track-2']}), catalogValue: catalog()});

@@ -17,5 +17,6 @@ export function createRetailPackage(options: {
   loadFont?(target: string): Promise<Blob | null>;
   encodeOgg(input: Blob, options: {pcm: boolean; signal?: AbortSignal}): Promise<Blob>;
   onTrack?(track: RetailTrack): void;
+  onPackage?(value: RetailPackage, track: RetailTrack): Promise<void>;
   signal?: AbortSignal;
 }): Promise<RetailPackage>;

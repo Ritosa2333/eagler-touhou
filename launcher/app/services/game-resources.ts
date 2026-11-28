@@ -13,7 +13,15 @@ import type {MusicMode} from '../../src/launcher/game-preferences.mts';
 import type {Translate} from '../i18n';
 import {GameDataAcquisitionError} from './game-data-acquisition';
 import {includesOggTrack, runtimeOggFileIds} from './game-music-selection';
-import {checkPreparationAbort, preparationErrorText, type PackageAcquisition, type PreparationProgress} from './package-acquisition';
+import {checkPreparationAbort, preparationErrorText, type PackageAcquisition, type PreparationProgress, type OriginalMusicProgress} from './package-acquisition';
+
+export function originalMusicProgress(state: OriginalMusicProgress, t: Translate): PreparationProgress {
+  return {stage: 'music', message: '',
+    presentation: {kind: 'music', mode: 'ogg', phase: 'converting', title: t('transfer.musicPreparing'),
+      label: state.name || t('transfer.localOgg'), loaded: state.completed, total: state.total,
+      statusText: `${state.completed} / ${state.total}`},
+    ...(state.done && !state.error ? {completion: 'local-music' as const} : {})};
+}
 
 export const oggMusic = (mode: MusicMode) => mode === 'ogg-stream' || mode === 'ogg-full' || mode === 'ogg-akyu';
 export const musicTransport = (mode: MusicMode): 'ogg' | 'midi' | 'none' => oggMusic(mode) ? 'ogg' : mode === 'midi' ? 'midi' : 'none';
@@ -165,6 +173,14 @@ export async function ensureOggStartup({generation, productId, music, acquisitio
   const initial = completeSet ? declared : declared.slice(0, 2);
   if (initial.length === 0) return {generation, music: fallback};
   if (initial.every(id => !!generation.files[id]?.objectId)) return {generation, music};
+  const imported = acquisition.getOriginalMusicTask?.(generation.game);
+  if (imported?.getSnapshot().generation?.descriptor.revision === generation.descriptor.revision) {
+    const changed = () => onProgress?.(originalMusicProgress(imported.getSnapshot(), t));
+    const unsubscribe = imported.subscribe?.(changed);
+    try {changed(); return {generation: await imported.waitFor(initial, signal), music};}
+    catch (error) {checkPreparationAbort(signal); onWarning?.(t('music.initialOggFailed', {reason: preparationErrorText(error)})); return {generation, music: fallback};}
+    finally {unsubscribe?.();}
+  }
   const metadata = acquisition.getMetadata(), gameVersion = descriptorGameVersion(generation.descriptor);
   let publication: Awaited<ReturnType<typeof acquisition.getPublication>>;
   try {publication = await acquisition.getPublication(gameVersion, signal);} catch {onWarning?.(t("music.initialOggIncomplete")); return {generation, music: fallback};}

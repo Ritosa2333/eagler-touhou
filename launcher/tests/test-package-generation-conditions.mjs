@@ -70,6 +70,21 @@ test('canonical object verifier checks missing objects, size and content', async
   assert.equal(await verifyPackageObject('missing', 1, null), false);
 });
 
+test('locally encoded music without a predeclared hash persists and checks its computed digest', async () => {
+  const initial = await install('r1', 1), id = initial.generation.files.data.objectId;
+  const object = await readPackageObject(id);
+  assert.match(object.sha256, /^[a-f0-9]{64}$/);
+  const db = await openPackageStore();
+  try {
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(PACKAGE_OBJECTS, 'readwrite');
+      tx.objectStore(PACKAGE_OBJECTS).put({...object, data:new Uint8Array([9]).buffer, blob:undefined}, id);
+      tx.oncomplete = resolve; tx.onerror = () => reject(tx.error);
+    });
+  } finally {db.close();}
+  assert.equal(await verifyPackageObject(id, 1, null), false, 'the next launch must reject damaged encoded bytes');
+});
+
 test('one progressive batch reuses checked identities without materializing the stored bytes', async () => {
   const initial = await install('r1', 1), id = initial.generation.files.data.objectId;
   const verifier = reuseVerifiedPackageObjects(initial.generation);

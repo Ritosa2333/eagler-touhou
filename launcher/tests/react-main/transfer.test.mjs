@@ -59,6 +59,16 @@ test('main native transfer preserves MiB text, 72/28 speed smoothing, ceiling ET
   assert.equal(f.model.getSnapshot().speedText, '2 KiB/s'); assert.equal(f.noted.length, 3);
 });
 
+test('original music conversion shows track counts instead of network byte units', () => {
+  const f = fixture(); f.state.launched = true;
+  f.model.preparationProgress({stage:'music', message:'', presentation:{kind:'music',mode:'ogg',phase:'converting',
+    label:'th08_03.ogg',loaded:2,total:21,statusText:'2 / 21'}});
+  const state = f.model.getSnapshot();
+  assert.equal(state.label, 'th08_03.ogg'); assert.equal(state.amount, '2 / 21'); assert.equal(state.barWidth, '9.5%');
+  assert.equal(state.speedText, t('transfer.preparingShort')); assert.equal(state.hidden, false);
+  assert.deepEqual(f.statuses, [], 'background conversion must not replace the game status');
+});
+
 test('main requesting/preparing unknown totals retain distinct copy and 34% indeterminate bar', () => {
   const f = fixture(); f.model.runtimeTransfer({phase: 'requesting'});
   assert.equal(f.model.getSnapshot().amount, t('transfer.waitingServer')); assert.equal(f.model.getSnapshot().speedText, t('transfer.waiting'));

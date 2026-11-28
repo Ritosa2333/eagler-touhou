@@ -210,9 +210,9 @@ async function installPackageFromAcquisitionExclusive({
         if (declaration?.bytes != null && acquiredBytes !== Number(declaration.bytes)) {
           throw new Error(`${fileId}: Package file size mismatch (${acquiredBytes}/${declaration.bytes})`);
         }
+        const actualHash = await sha256Hex(acquired);
+        throwIfAborted(signal);
         if (declaration?.sha256) {
-          const actualHash = await sha256Hex(acquired);
-          throwIfAborted(signal);
           if (actualHash.toLowerCase() !== declaration.sha256.toLowerCase()) {
             throw new Error(`${fileId}: Package file SHA-256 mismatch`);
           }
@@ -220,7 +220,7 @@ async function installPackageFromAcquisitionExclusive({
         const stored = await putPendingPackageObject(descriptor.game, generation.id, fileId, acquired, {
           ...storeOptions,
           type: acquired?.type || packageMimeType(declaration.source),
-          sha256: declaration?.sha256 || null,
+          sha256: actualHash,
           operationId: owner,
         });
         generation = stored.generation;

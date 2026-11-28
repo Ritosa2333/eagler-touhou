@@ -53,6 +53,8 @@ Package Store 在领取暂存区和切换当前版本的 IndexedDB 事务中核�
 
 后台逐首安装复用本次启动已校验的不可变对象，仍检查对象是否存在，避免每首重复读取 DATA 和已有音乐。新下载文件照常核对大小与哈希；对象身份或声明改变时重新校验。复用范围限于本次后台批次，下次启动重新检查资源。
 
+原版 DAT 与音乐导入在前两首保存后开放启动，剩余曲目由单个编码槽逐首转换、提交，再沿同一 OGG 挂载接口交给当前实例。左上角进度显示曲名和完成数量。房间预载及其他完整曲目集场景仍等待全部曲目；th13 沿用整包导入。退出游戏可继续转换，清退启动器会取消编码。关闭页面后若尚未完成，需要重新选择原版音乐文件。
+
 更新提示绑定当前 Runtime 实例。新版本完整下载并校验后才提示，关闭或替换实例后，其过期检查不会占用后继实例的通知标识。启动时先补齐必需资源，再固定 DATA 身份。
 
 对应检查：[`test-package-generation-conditions.mjs`](../../launcher/tests/test-package-generation-conditions.mjs)、[`game-preparation.test.mjs`](../../launcher/tests/react-main/game-preparation.test.mjs) 与 [`runtime-service.test.mjs`](../../launcher/tests/react-main/runtime-service.test.mjs)。

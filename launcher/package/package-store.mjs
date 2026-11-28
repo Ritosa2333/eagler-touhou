@@ -254,7 +254,9 @@ export async function readVerifiedPackageObjectBySha256(sha256, bytes, { indexed
 
 export async function packageObjectMatches(object, bytes, sha256) {
   if (!object || (bytes != null && (object.data?.byteLength ?? object.blob.size) !== Number(bytes))) return false;
+  sha256 ??= object.sha256;
   if (!sha256) return true;
+  if (typeof sha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(sha256)) return false;
   try {
     return await sha256Hex(object.data || object.blob) === sha256.toLowerCase();
   } catch (error) {
