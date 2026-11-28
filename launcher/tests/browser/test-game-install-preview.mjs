@@ -6,6 +6,8 @@ const origin = new URL(process.argv[2] || 'http://127.0.0.1:5185/');
 const browser = await puppeteer.launch({headless:true, executablePath:await findChromiumExecutable()});
 try {
   const page = await browser.newPage();
+  page.setDefaultTimeout(15000);
+  page.setDefaultNavigationTimeout(60000);
   const resources = [];
   page.on('request', request => {
     if (/\.(?:package\.json|data|wasm|bin)(?:$|\?)/.test(request.url())) resources.push(request.url());
@@ -93,6 +95,23 @@ try {
       Math.abs(box.height - track.height) < 1 && box.width > 0 && box.width < track.width &&
       getComputedStyle(fill).backgroundColor !== getComputedStyle(progress).backgroundColor;
   });
+  const orb = await page.$eval('.game-install-orb', node => {
+    const image = node.querySelector('img');
+    const box = node.getBoundingClientRect();
+    const copy = node.querySelector('.game-install-shortcut-copy');
+    return {round: getComputedStyle(node).borderRadius, square: box.width === box.height,
+      filter: getComputedStyle(image).filter, clip: getComputedStyle(node.querySelector('.game-install-orb-downloaded')).clipPath, source: image.getAttribute('src'),
+      lines: copy.children[1].getBoundingClientRect().top > copy.children[0].getBoundingClientRect().bottom};
+  });
+  assert.equal(orb.round, '50%');
+  assert.equal(orb.square, true);
+  assert.equal(orb.lines, true, 'progress and speed occupy separate lines');
+  assert.match(orb.filter, /brightness\(.+blur\(/);
+  assert.match(orb.clip, /inset\(/);
+  assert.ok(orb.source, 'the active game supplies the circular cover');
+  await page.emulateMediaFeatures([{name:'prefers-reduced-motion', value:'reduce'}]);
+  assert.equal(await page.$eval('.game-install-orb-stack', node => getComputedStyle(node).animationName), 'none');
+  await page.emulateMediaFeatures([{name:'prefers-reduced-motion', value:'no-preference'}]);
   await page.locator('.game-install-shortcut').click();
   await page.waitForFunction(() => document.querySelector('[data-install-speed]')?.textContent === '5 MiB/s');
   await page.waitForSelector('[data-install-eta]');

@@ -1,9 +1,10 @@
 import {Download, X} from 'lucide-react';
-import {useMemo, useSyncExternalStore, type ReactNode} from 'react';
+import {useMemo, useSyncExternalStore, type ReactNode, type CSSProperties} from 'react';
 import {PRODUCT_GAMES, type GameId} from '../../../src/contracts/product-catalog.mts';
 import {localeHome} from '../../../src/launcher/i18n.mts';
 import {useLocale} from '../../i18n';
 import {gameDownloadProgress, type GameDownloads} from '../../models/game-downloads';
+import {errorText} from '../../services/error-text';
 import {transferClock} from '../../models/transfer';
 import {shallowEqual, useStoreSelector} from '../../shared/react-store';
 import {Button} from '../../ui/button';
@@ -24,7 +25,7 @@ function formatBytes(bytes: number, numbers: Intl.NumberFormat) {
 }
 
 const shortcutState = (value: ReturnType<GameDownloads['getSnapshot']>) => ({
-  active: value.active !== null, pending: value.pending.length, percent: gameDownloadProgress(value).percent,
+  active: value.active, failure: value.failed.at(-1), pending: value.pending, ...gameDownloadProgress(value),
 });
 
 const activeInstallPercent = (value: ReturnType<GameDownloads['getSnapshot']>) =>
@@ -37,14 +38,27 @@ export function GameInstallSidebarProgress({downloads}: Pick<InstallProps, 'down
 
 export function GameInstallShortcut({downloads, assetUrl}: InstallProps) {
   const section = useLauncherSection(), {locale, t} = useLocale();
-  const {active, pending, percent} = useStoreSelector(downloads, shortcutState, shallowEqual);
-  if (!active || section === 'installs') return null;
-  return <Button asChild className="game-install-shortcut" variant="outline" size="lg">
+  const {active, failure, pending, percent, speed} = useStoreSelector(downloads, shortcutState, shallowEqual);
+  const numbers = useMemo(() => new Intl.NumberFormat(locale, {maximumFractionDigits: 1}), [locale]);
+  const job = active ?? failure;
+  if (!job || section === 'installs') return null;
+  const progress = !active ? t('downloadTasks.failed') : percent === null ? t('transfer.preparingShort') : `${percent}%`;
+  const rate = !active ? t('downloadTasks.title') : speed === null ? '—' : `${formatBytes(speed, numbers)}/s`;
+  return <Button asChild className="game-install-shortcut h-auto rounded-full bg-transparent p-0 text-foreground hover:bg-transparent" variant="ghost" size="lg">
     <AppLink href={launcherSectionHref(assetUrl(localeHome(locale)), 'installs')} rememberEntry
-      title={t('downloadTasks.title')} aria-label={t('downloadTasks.title')}>
-      <Download aria-hidden="true"/>
-      <span aria-hidden="true">{percent === null ? t('downloadTasks.downloading') : `${percent}%`}</span>
-      {pending > 0 && <span className="game-install-count" aria-hidden="true">+{pending}</span>}
+      title={t('downloadTasks.title')} aria-label={`${PRODUCT_GAMES[job.game].title} | ${progress} | ${rate}`}>
+      <span className="game-install-orb-stack" key={job.game} aria-hidden="true">
+        {pending.slice(0, 2).map(({game}, index) => <img key={game} className="game-install-queued-orb"
+          style={{'--queue-index': index + 1} as CSSProperties} src={bookGameArtwork(game)} alt=""/>)}
+        <span className="game-install-orb" style={{'--download-progress': (percent ?? 0) / 100} as CSSProperties}>
+          <img className="game-install-orb-remaining" src={bookGameArtwork(job.game)} alt=""/>
+          <img className="game-install-orb-downloaded" src={bookGameArtwork(job.game)} alt=""/>
+          <span className="game-install-shortcut-copy">
+            <strong>{progress}</strong><span data-install-speed>{rate}</span>
+          </span>
+        </span>
+        {pending.length > 0 && <span className="game-install-count">+{pending.length}</span>}
+      </span>
     </AppLink>
   </Button>;
 }
@@ -52,7 +66,7 @@ export function GameInstallShortcut({downloads, assetUrl}: InstallProps) {
 function CancelInstall({downloads, game}: {downloads: GameDownloads; game: GameId}) {
   const {t} = useLocale(), label = t('action.cancel');
   return <Button variant="ghost" size="icon" title={label}
-    aria-label={`${label} · ${PRODUCT_GAMES[game].title}`} onClick={() => downloads.cancel(game)}>
+    aria-label={`${label} | ${PRODUCT_GAMES[game].title}`} onClick={() => downloads.cancel(game)}>
     <X aria-hidden="true"/>
   </Button>;
 }
@@ -121,9 +135,10 @@ function InstallTasks({downloads, assetUrl}: InstallProps) {
     {failed.length > 0 && <section className="game-install-group" aria-labelledby="game-install-failed-heading">
       <h3 id="game-install-failed-heading">{t('downloadTasks.failed')}</h3>
       <ul className="game-install-list">
-        {failed.map(({game}) => <li key={game} data-download-failed={game}>
+        {failed.map(({game, error}) => <li key={game} data-download-failed={game}>
           <img className="game-install-cover" src={bookGameArtwork(game)} alt=""/>
-          <strong>{PRODUCT_GAMES[game].title}</strong>
+          <div className="game-install-failure-copy"><strong>{PRODUCT_GAMES[game].title}</strong>
+            <p>{errorText(error, t) || t('downloadTasks.failed')}</p></div>
           <Button variant="outline" size="sm" onClick={() => downloads.retry(game)}>{t('action.retry')}</Button>
         </li>)}
       </ul>

@@ -64,7 +64,7 @@ export function prepareLoadingActivity(element: HTMLElement) {
       cleanups.push(() => {image.removeEventListener('load', ready); image.removeEventListener('error', ready);});
     }
   }
-  return () => {disposed = true; cleanups.forEach(cleanup => cleanup());};
+  return () => {disposed = true; for (const cleanup of cleanups) cleanup();};
 }
 
 interface LoadingActivityProps {
@@ -84,12 +84,12 @@ export function LoadingActivity({assetUrl, status, context, compact = false, sta
   const label = status.replace(/(?:…|\.{3})$/, '');
   const [randomScene] = useState(() => loadingSceneOptions[chooseLoadingIndex(loadingSceneOptions.length)].id);
   const [tipIndex] = useState(() => chooseLoadingIndex(loadingTips[context].length));
-  return <LoadingActivityContent artwork={<LoadingScene key={scene ?? randomScene} scene={scene ?? randomScene} assetUrl={assetUrl} compact={compact}/>}
+  return <LoadingActivityContent key={scene ?? randomScene} artwork={<LoadingScene key={scene ?? randomScene} scene={scene ?? randomScene} assetUrl={assetUrl} compact={compact}/>}
     label={label} dots={label !== status} tip={<RotatingLoadingTip key={context} context={context}
-      initialIndex={tipIndex % loadingTips[context].length}/>} context={context} compact={compact} statusId={statusId} wordmarkUrl={assetUrl('assets/launcher-loading.svg')} artworkKey={scene ?? randomScene}/>;
+      initialIndex={tipIndex % loadingTips[context].length}/>} context={context} compact={compact} statusId={statusId} wordmarkUrl={assetUrl('assets/launcher-loading.svg')}/>;
 }
 
-export function LoadingActivityContent({label, tip, dots, context, compact, statusId, artwork, wordmarkUrl = 'assets/launcher-loading.svg', artworkKey}: {
+export function LoadingActivityContent({label, tip, dots, context, compact, statusId, artwork, wordmarkUrl = 'assets/launcher-loading.svg'}: {
   label: string;
   tip: ReactNode;
   dots: boolean;
@@ -98,10 +98,9 @@ export function LoadingActivityContent({label, tip, dots, context, compact, stat
   statusId?: string;
   artwork: ReactNode;
   wordmarkUrl?: string;
-  artworkKey?: string;
 }) {
   const element = useRef<HTMLDivElement>(null);
-  useEffect(() => element.current ? prepareLoadingActivity(element.current) : undefined, [wordmarkUrl, artworkKey]);
+  useEffect(() => element.current ? prepareLoadingActivity(element.current) : undefined, []);
   return <div ref={element} className="loading-activity" data-assets-ready="false" data-loading-context={context} data-compact={compact || undefined}>
     {artwork}
     <div className="loading-activity-copy">

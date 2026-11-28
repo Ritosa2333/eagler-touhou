@@ -75,7 +75,7 @@ test('a failed job can be retried at the end of the queue while another game is 
   started[2].reject(new Error('still unavailable'));
   await turn();
   assert.equal(downloads.getSnapshot().active, null);
-  assert.deepEqual(downloads.getSnapshot().failed, [game('th06', 'beauty')]);
+  assert.equal(downloads.getSnapshot().failed[0].error.message, 'still unavailable');
 });
 
 const job = {game: 'th06', version: 'original'};
@@ -126,7 +126,8 @@ test('unknown totals are indeterminate and a failed final job is still retryable
   runs[0].done.reject(new Error('test transfer failed'));
   await assert.rejects(runs[0].done.promise);
   assert.equal(queue.getSnapshot().active, null);
-  assert.deepEqual(queue.getSnapshot().failed, [job]);
+  assert.deepEqual(queue.getSnapshot().failed.map(({error, ...value}) => value), [job]);
+  assert.equal(queue.getSnapshot().failed[0].error.message, 'test transfer failed');
   assert.deepEqual(failures, [job]);
   queue.retry(job.game);
   assert.deepEqual(queue.getSnapshot().failed, []);

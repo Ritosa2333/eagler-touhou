@@ -4,10 +4,11 @@ import type {NetworkActivitySnapshot} from '../../src/launcher/network-activity.
 import type {PackageInstallTotals} from '../../package/package-installer.mjs';
 
 export interface GameDownload {game: GameId; version: GameVersion}
+export interface GameDownloadFailure extends GameDownload {error: unknown}
 interface DownloadSnapshot {
   active: GameDownload | null;
   pending: readonly GameDownload[];
-  failed: readonly GameDownload[];
+  failed: readonly GameDownloadFailure[];
   totals: PackageInstallTotals | null;
   task: NetworkActivitySnapshot['active'][number] | null;
   received: number;
@@ -41,7 +42,7 @@ export function gameDownloadProgress({task, totals, received}: DownloadSnapshot)
 /** The launcher document owns the FIFO independently of its pages. */
 export function createGameDownloads({download, onFailure}: {
   download(job: GameDownload, options: DownloadRun): Promise<void>;
-  onFailure(job: GameDownload): void;
+  onFailure(job: GameDownload, error: unknown): void;
 }) {
   let snapshot = idle, current: AbortController | null = null, disposed = false;
   const listeners = new Set<() => void>();
@@ -49,7 +50,7 @@ export function createGameDownloads({download, onFailure}: {
     snapshot = value;
     for (const listener of listeners) listener();
   }
-  function advance([job, ...pending]: readonly GameDownload[], failed: readonly GameDownload[]) {
+  function advance([job, ...pending]: readonly GameDownload[], failed: readonly GameDownloadFailure[]) {
     if (!job) {
       current = null;
       publish({...idle, failed});
@@ -61,7 +62,7 @@ export function createGameDownloads({download, onFailure}: {
     void run(job, controller);
   }
   async function run(job: GameDownload, controller: AbortController) {
-    let failed = false;
+    let failure: GameDownloadFailure | null = null;
     try {
       await download(job, {
         signal: controller.signal,
@@ -74,12 +75,12 @@ export function createGameDownloads({download, onFailure}: {
           publish({...snapshot, task, received: task?.loaded ?? snapshot.received});
         },
       });
-    } catch {
-      failed = !controller.signal.aborted;
+    } catch (error) {
+      if (!controller.signal.aborted) failure = {...job, error};
     } finally {
       if (!disposed) {
-        advance(snapshot.pending, failed ? [...snapshot.failed, job] : snapshot.failed);
-        if (failed) onFailure(job);
+        advance(snapshot.pending, failure ? [...snapshot.failed, failure] : snapshot.failed);
+        if (failure) onFailure(job, failure.error);
       }
     }
   }
@@ -99,7 +100,7 @@ export function createGameDownloads({download, onFailure}: {
     },
     retry(game: GameId) {
       const failed = snapshot.failed.find(item => item.game === game);
-      if (failed) enqueue(failed);
+      if (failed) enqueue({game: failed.game, version: failed.version});
     },
     dispose() {disposed = true; current?.abort(); current = null; listeners.clear(); snapshot = idle;},
   };

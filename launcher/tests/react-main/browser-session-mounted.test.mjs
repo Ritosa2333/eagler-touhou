@@ -1363,6 +1363,28 @@ test('actual BrowserLauncher: a published package is acquired before an explicit
   assert.deepEqual(f.dataReads, [[1, 2, 3]]);
 });
 
+test('actual BrowserLauncher: failed installation explains the server error and keeps an entry for retry', async () => {
+  const game = 'hsob';
+  const {descriptor} = await api.parsePackageZip(importPackageFile(game));
+  const host = subsetHost([game], {multiplayer: false});
+  host.shared.testBuild = true;
+  host.games[game].gameData.path = PRODUCT_GAMES[game].package.dataTarget.slice(1);
+  host.games[game].offlineCompatibility = structuredClone(siteManifest('import').games.th06.offlineCompatibility);
+  host.games[game].offlineCompatibility.runtimeCompatibility.dataLayout = host.games[game].gameData.layout;
+  const catalog = {schema: 'eagler-touhou/release-catalog/1', games: {[game]: {revision: descriptor.revision, descriptor: 'hsob.package.json'}}};
+  await mountBrowser({initial: '/en.html?game=hsob&test', host, fetchBoundary(url) {
+    if (url.pathname.endsWith('/release-catalog.json')) return Response.json(catalog);
+    if (url.pathname.endsWith('/hsob.package.json')) return new Response('Unavailable', {status:503});
+  }});
+  await until(() => node('#launchText').textContent === 'Install game' && !node('#launch').disabled, 'installation is available');
+  await click('#launch');
+  await until(() => api.getTestSession().downloads.getSnapshot().failed.length === 1, 'the failure is recorded');
+  assert.match(node('.game-install-shortcut').textContent, /Failed/i);
+  await click('.game-install-shortcut');
+  assert.match(node('[data-download-failed="hsob"] p').textContent, /503/);
+  assert.ok(node('[data-download-failed="hsob"] button').textContent.includes('Retry'));
+});
+
 test('actual BrowserLauncher: import-only installation → invalid file → valid canonical ZIP waits for an explicit Start', async () => {
   const f = await mountBrowser({initial: '/en.html?game=th06', resourceMode: 'import'});
   await until(() => node('#launchText').textContent === 'Install game' && !node('#launch').disabled, 'import-only installation is ready');

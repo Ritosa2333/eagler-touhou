@@ -362,8 +362,8 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
         packageFetch: (input, init) => tracker.resourceFetch(input, init, packageNetworkMetadata(game, input, baseUrl, t))});
       if (result.kind !== 'managed') throw new Error(t('package.unavailable'));
     }),
-    onFailure({game}) {
-      feedback.toast(`${PRODUCT_GAMES[game].title} · ${t('downloadTasks.failed')}`, 5000);
+    onFailure({game}, error) {
+      feedback.toast(`${PRODUCT_GAMES[game].title} | ${t('downloadTasks.failed')} | ${errorText(error, t)}`, 5000);
     },
   });
   let sessionStorage: Storage | null = null; try {sessionStorage = window.sessionStorage;} catch {}
