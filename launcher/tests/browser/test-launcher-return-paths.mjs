@@ -132,6 +132,21 @@ try {
             Math.max(...bossStarts) - Math.min(...bossStarts) < 1 && scroller.scrollWidth <= scroller.clientWidth + 1;
         }), true, 'spell tiles share one width and the Boss column stays aligned');
       };
+      if (mobile) {
+        await page.goto(origin, {waitUntil:'domcontentloaded'});
+        await wait('.book-grid [data-book-product="th07"]');
+        await page.evaluate(async () => {await document.fonts.ready; window.scrollTo(0,320);});
+        await page.waitForFunction(() => scrollY > 100);
+        const shelfScroll = await page.evaluate(() => scrollY);
+        await page.$eval('.book-grid [data-book-product="th07"]', element => element.click());
+        await wait('[data-game-detail="th07"]');
+        await page.waitForFunction(() => scrollY === 0);
+        await page.evaluate(() => window.scrollTo(0,120));
+        await page.goBack();
+        await wait('.book-grid [data-book-product="th07"]');
+        await page.waitForFunction(top => Math.abs(scrollY - top) < 2, {}, shelfScroll);
+        console.log('PASS shelf and full-page detail have independent scroll positions');
+      }
       if (!mobile) {
         await page.goto(new URL('?game=th07',origin).href,{waitUntil:'domcontentloaded'});
         const desktopSettings = '.book-game-detail-settings';

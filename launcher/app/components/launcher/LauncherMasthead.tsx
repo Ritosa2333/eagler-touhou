@@ -33,7 +33,6 @@ import { isTh09RatingPage } from '../documents/catalog';
 import { MastheadOverview, type MastheadSiteLink } from './MastheadOverview';
 import { useLocation } from 'react-router';
 import { AccountMenu } from './AccountMenu';
-import { MastheadTooltip } from './MastheadTooltip';
 import { NavigationIcon } from './NavigationIcon';
 import {SiteBottomNavigation} from './SiteNavigation';
 import {LauncherWordmark} from './LauncherWordmark';
@@ -197,7 +196,6 @@ export function LauncherMasthead(props: LauncherMastheadProps) {
       <nav className="book-main-nav" aria-label={t('nav.main')}>
         <Link
           href={props.launcherHref}
-          title={t('nav.single')}
           aria-label={t('nav.single')}
           aria-current={currentPage === 'library' ? 'page' : undefined}
         >
@@ -207,7 +205,6 @@ export function LauncherMasthead(props: LauncherMastheadProps) {
         <Link
           className="book-lobby-link"
           href={lobbyHref}
-          title={t('nav.lobby')}
           aria-label={t('nav.lobby')}
           aria-current={currentPage === 'lobby' ? 'page' : undefined}
         >
@@ -226,25 +223,19 @@ export function LauncherMasthead(props: LauncherMastheadProps) {
         >
           {t('nav.oldSiteMigration')}
         </a>
-        <MastheadTooltip label={faqLink.label}>
-          <Button asChild variant="ghost" size="sm" className="masthead-action masthead-text-action book-top-faq">
+        <Button asChild variant="ghost" size="sm" className="masthead-action masthead-text-action book-top-faq">
             <a href={faqLink.href} aria-label={faqLink.label}><span className="masthead-action-label">{t('nav.help')}</span></a>
           </Button>
-        </MastheadTooltip>
-        <MastheadTooltip label={feedbackLink.label}>
-          <Button asChild variant="ghost" size="sm" className="masthead-action masthead-text-action book-top-feedback">
+        <Button asChild variant="ghost" size="sm" className="masthead-action masthead-text-action book-top-feedback">
             <a href={feedbackLink.href} aria-label={feedbackLink.label} target="_blank" rel="noopener noreferrer"><span className="masthead-action-label">{feedbackLink.label}</span></a>
           </Button>
-        </MastheadTooltip>
         {props.donationAvailable !== false && (
-          <MastheadTooltip label={t('nav.donate')}>
-            <Button variant="ghost" size="sm" className="masthead-action masthead-text-action book-top-donation"
+          <Button variant="ghost" size="sm" className="masthead-action masthead-text-action book-top-donation"
               aria-label={t('nav.donate')} onClick={props.onDonation} disabled={!interactive}>
               <span className="masthead-action-label">{t('nav.donate')}</span>
             </Button>
-          </MastheadTooltip>
         )}
-        <BookThemeToggle interactive={interactive} surfaces={themeSurfaces} tooltip textLabel={t('nav.theme')}/>
+        <BookThemeToggle interactive={interactive} surfaces={themeSurfaces} textLabel={t('nav.theme')}/>
         {!compact && <div hidden ref={language}>
           {props.languageControl}
         </div>}
@@ -260,7 +251,7 @@ export function LauncherMasthead(props: LauncherMastheadProps) {
             onMenuOpenChange(open);
           }}
         >
-          <MastheadTooltip label={t('nav.more')}><DropdownMenu.Trigger asChild>{menuTrigger}</DropdownMenu.Trigger></MastheadTooltip>
+          <DropdownMenu.Trigger asChild>{menuTrigger}</DropdownMenu.Trigger>
           <DropdownMenu.Portal container={host}>
             <DropdownMenu.Content
               ref={content}

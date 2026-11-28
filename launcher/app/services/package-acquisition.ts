@@ -431,6 +431,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
       const {isOriginalGameSelection} = await import('./retail-input-archive');
       if (await isOriginalGameSelection(files)) {
         if (!files.every(file => typeof file.name === 'string')) throw Error(t('package.originalUnavailable'));
+        progress(options, 'package.originalConverting');
         return importOriginal(game, files as readonly RetailInput[], options);
       }
     }

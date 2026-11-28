@@ -74,7 +74,7 @@ export function BookThemeToggle({interactive = true, row = false, tooltip = fals
   };
   const icon = <NavigationIcon name={dark ? 'moon' : 'sun'}/>;
   const button = <UiButton ref={trigger} type="button" variant="ghost" size={row ? "row" : textLabel ? "sm" : "icon"} className={row ? "settings-navigation-row masthead-overview-theme" : `masthead-action book-theme-toggle${textLabel ? " masthead-text-action" : " [&_svg]:size-5"}`} disabled={!interactive || !ready}
-    aria-label={label} aria-haspopup="dialog" onClick={() => setOpen(true)} title={tooltip ? undefined : label}>
+    aria-label={label} aria-haspopup="dialog" onClick={() => setOpen(true)} title={tooltip || textLabel ? undefined : label}>
     {row ? <SettingsRowContent icon={inlineChoices ? undefined : icon}>{label}</SettingsRowContent> : textLabel ? <span className="masthead-action-label">{textLabel}</span> : icon}
   </UiButton>;
   return <>{inlineChoices && <BaseThemeChoices dark={dark} onThemeChange={changeTheme}/>}

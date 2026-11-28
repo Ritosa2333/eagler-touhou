@@ -1333,7 +1333,7 @@ test('actual BrowserLauncher: downloads and add-ons lists local visual packs and
 
 async function selectImport(file) {
   await click('#transferImport');
-  const input = node('#fileInput'); assert.equal(input.accept, '.zip,.dat,application/zip');
+  const input = node('#fileInput'); assert.match(input.accept, /\.zip/); assert.match(input.accept, /\.dat/);
   Object.defineProperty(input, 'files', {configurable: true, value: [file]});
   await React.act(async () => {input.dispatchEvent(new env.window.Event('change', {bubbles: true}));}); await tick();
 }
@@ -1390,6 +1390,32 @@ test('actual download shortcut: slow transfers use the Host link, threshold reco
     await React.act(async () => {downloads.cancel('th06');});
     assert.equal(node('.game-install-count').textContent, '+2');
   } finally {downloads.dispose(); router.dispose();}
+});
+
+test('actual BrowserLauncher: normal th08 original import opens the real multi-file picker', async () => {
+  const host = developmentAcquisitionHost(['th08']);
+  host.shared.testBuild = false;
+  await mountBrowser({initial:'/?game=th08', host});
+  await click('#gamePackageImport');
+  await click('#transferImport');
+  const input = node('#fileInput');
+  assert.equal(input.multiple, true, 'the production entry enables native multi-selection');
+  assert.match(input.accept, /\.dat/);
+  assert.match(input.accept, /\.ttc/);
+  assert.match(input.accept, /\.otf/);
+  assert.equal(env.document.querySelector('#gameDataImportInput'), null, 'there is only one real file selection path');
+  await React.act(async () => {input.dispatchEvent(new env.window.Event('cancel'));});
+});
+
+test('actual BrowserLauncher: th17 groups character names and labels animal spirits from the catalog', async () => {
+  await mountBrowser({initial:'/en.html?game=th17', host:developmentAcquisitionHost(['th17'])});
+  const matrix = node('.clear-matrix[data-clear-game="th17"]');
+  const names = [...matrix.querySelectorAll('.clear-loadout-text')].map(value => value.textContent);
+  assert.deepEqual(names, ['Reimu', 'Marisa', 'Youmu']);
+  for (const character of [0,1,2]) {
+    const branches = [...matrix.querySelectorAll(`tr[data-character="${character}"] small`)].map(value => value.textContent);
+    assert.deepEqual(branches, ['Wolf', 'Otter', 'Eagle']);
+  }
 });
 
 test('actual BrowserLauncher: failed installation explains the server error and keeps an entry for retry', async () => {

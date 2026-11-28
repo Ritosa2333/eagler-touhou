@@ -29,14 +29,14 @@ export function AccountMenu({interactive,assetUrl}:{interactive:boolean;assetUrl
   </MastheadTooltip>;
   if (!user) {
     const label=t('account.login');
-    return <MastheadTooltip label={label}>
+    return <>
       <Button asChild variant="ghost" size="lg" className="masthead-action account-login-link gap-1.5 px-2">
         <AppLink href={loginHref} rememberEntry aria-label={label}>
           <NavigationIcon name="profile"/>
           <span>{label}</span>
         </AppLink>
       </Button>
-    </MastheadTooltip>;
+    </>;
   }
   const avatarView = <AccountAvatar src={avatar} assetUrl={assetUrl}/>;
   const profile=withUiLanguage('/u/'+encodeURIComponent(user.username),locale);

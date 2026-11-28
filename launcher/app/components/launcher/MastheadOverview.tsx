@@ -92,7 +92,7 @@ export function MastheadOverview({host, open, onOpenChange, trigger, installsLin
     }
     onOpenChange(next);
   }}>
-    <MastheadTooltip label={t('nav.more')}><DialogTrigger asChild>{trigger}</DialogTrigger></MastheadTooltip>
+    <MastheadTooltip label={t('nav.settings')}><DialogTrigger asChild>{trigger}</DialogTrigger></MastheadTooltip>
     <DialogContent ref={content} id="mastheadMenuPanel" className="masthead-overview" overlayClassName="masthead-overview-overlay" aria-describedby={undefined} showClose={false}
       onEscapeKeyDown={event => {if (panel) {event.preventDefault(); setPanel(null);}}}
       onInteractOutside={event => {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'vitest';
 import {zipSync} from 'fflate';
-import {expandRetailInputs} from '../app/services/retail-input-archive.ts';
+import {expandRetailInputs, isOriginalGameSelection} from '../app/services/retail-input-archive.ts';
 import {sha256Hex} from '../package/package-integrity.mjs';
 import {createRetailPackage, retailArchiveLimits} from '../src/launcher/retail-package.mjs';
 
@@ -90,4 +90,9 @@ test('a Deflate ZIP is detected by its header and extracts only selected game re
   assert.deepEqual(files.map(file => file.archivePath), ['東方妖々夢/th07.dat', '東方妖々夢/thbgm.dat']);
   assert.deepEqual(new Uint8Array(await files[0].arrayBuffer()), data);
   assert.deepEqual(new Uint8Array(await files[1].arrayBuffer()), bgm);
+});
+
+test('a separate BGM DAT uses the original resource import path instead of the ZIP parser', async () => {
+  assert.equal(await isOriginalGameSelection([new File(['ZWAV'], 'thbgm.dat')]), true);
+  await assert.rejects(createRetailPackage({game:'th08', inputs:[new File(['ZWAV'], 'thbgm.dat')]}), /th08\.dat/);
 });

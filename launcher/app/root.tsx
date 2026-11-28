@@ -34,7 +34,7 @@ import { helpDocumentAtPath, isStandalonePage, isTh09RatingPage } from './compon
 import { isPreviewOnlyPage } from './release-features';
 import { SITE_BRAND_PREPAINT_SCRIPT } from '../lib/site-brand.mjs';
 import {launcherSection, profileSettingsPanel} from './components/launcher/launcher-sections';
-import {localLayerOwnsPageScroll, type PageLocation} from './navigation/page-history';
+import {localLayerOwnsPageScroll, pageOf, type PageLocation} from './navigation/page-history';
 import {documentEntranceCss, documentEntranceScript} from './navigation/page-entrance';
 const HelpRoute = lazy(() => import('./routes/help'));
 const Th09RatingsRoute = lazy(() => import('./routes/th09-ratings'));
@@ -47,6 +47,7 @@ const pageScrollKey = (location: PageLocation & {key: string}) => {
     if (new URLSearchParams(location.search).has('social') || location.hash === '#profile-friends')
       return location.pathname + ':social';
   }
+  if (isLauncherHomePath(location.pathname) && pageOf(location) === 'single-options') return location.key;
   const section = launcherSection(location);
   return section ? `${location.pathname}?section=${section}` : location.pathname;
 };
