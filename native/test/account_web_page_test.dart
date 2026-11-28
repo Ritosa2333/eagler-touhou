@@ -62,6 +62,8 @@ class _Cookies extends web.PlatformCookieManager {
   _Cookies(super.params) : super.implementation();
   static web.Cookie? saved;
   static bool acceptsWrites = true;
+  static final reads = <web.PlatformInAppWebViewController?>[];
+  static final writes = <web.PlatformInAppWebViewController?>[];
   @override
   Future<web.Cookie?> getCookie({
     required web.WebUri url,
@@ -70,6 +72,7 @@ class _Cookies extends web.PlatformCookieManager {
     web.PlatformInAppWebViewController? webViewController,
   }) async {
     expectSync(url.host, 'touhouonline.com');
+    reads.add(webViewController);
     return saved;
   }
 
@@ -89,6 +92,7 @@ class _Cookies extends web.PlatformCookieManager {
     web.PlatformInAppWebViewController? webViewController,
   }) async {
     expectSync(url.host, 'touhouonline.com');
+    writes.add(webViewController);
     if (!acceptsWrites) return false;
     saved = web.Cookie(
       name: name,
@@ -216,6 +220,8 @@ void main() {
   setUp(() {
     _Cookies.saved = null;
     _Cookies.acceptsWrites = true;
+    _Cookies.reads.clear();
+    _Cookies.writes.clear();
     platform.latest = null;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
@@ -799,6 +805,22 @@ void main() {
     expect(router.state.uri.path, '/');
   }, variant: nativePlatforms);
 
+  testWidgets('Guest cookie reads reuse the loaded account engine', (
+    tester,
+  ) async {
+    final session = _Session();
+    await show(tester, session, Uri.https('touhouonline.com', '/u/fixture'));
+    expect(_Cookies.reads, isEmpty);
+    final engine = platform.latest!;
+    engine.finish();
+    await tester.pumpAndSettle();
+    expect(_Cookies.reads, [same(engine.controller)]);
+    await tester.tap(find.byIcon(Icons.close));
+    await tester.pumpAndSettle();
+    expect(_Cookies.reads, [same(engine.controller), null]);
+    expect(find.text('native parent'), findsOneWidget);
+  }, variant: nativePlatforms);
+
   testWidgets('A saved native session enters the system cookie store', (
     tester,
   ) async {
@@ -810,6 +832,8 @@ void main() {
     expect(_Cookies.saved?.isSecure, isTrue);
     expect(_Cookies.saved?.isHttpOnly, isTrue);
     expect(_Cookies.saved?.sameSite, web.HTTPCookieSameSitePolicy.LAX);
+    expect(_Cookies.reads, [null]);
+    expect(_Cookies.writes, [null]);
     expect(session.checked, isEmpty);
   }, variant: nativePlatforms);
 
@@ -845,6 +869,7 @@ void main() {
     expect(api.token, 'fixture-rotated-session');
     expect(session.checked, hasLength(1));
     expect(_Cookies.saved?.value, 'fixture-rotated-session');
+    expect(_Cookies.writes, [null, same(engine.controller)]);
     engine.finish();
     await tester.pumpAndSettle();
     expect(session.checked, hasLength(1));

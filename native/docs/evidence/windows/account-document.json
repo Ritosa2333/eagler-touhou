@@ -13,7 +13,7 @@
     "lib/account_web_page.dart": "f0c446a50281b00cd516da0e09713e38e00cf7789cc3a0ed899c98efcf1be14a",
     "lib/desktop_window.dart": "1a12a1dba16ad4f00d3b423a8bf085b6c3326ac2a7ffc40035aa7ad0fa8bd676"
   },
-  "scope": "Current Windows Release integration importing real main with account cancellation handling; canonical native DLLs; isolated guest; own nonactivating diagnostic host; no credentials or global input",
+  "scope": "Historical Windows Release integration at the recorded package and source hashes; public document screenshots keep their original verification scope",
   "testAotSha256": "1f2e1fba85dd1b481a24f32b512c93277edb87f2c2f20013bd4b9f41ea4992ed",
   "ordinaryPackageSha256": "b13e7a464c1a99aad882603b768be222395e582b85d2b2bbe868d13a3bf609d1",
   "validation": {
@@ -190,5 +190,6 @@
     "Credentialed login/logout, file upload and crop",
     "Other OS and devices",
     "User visual acceptance"
-  ]
+  ],
+  "currentContainerVerification": "../../../archive/performance-audit-20261128/account-cookie-reuse-summary.json"
 }

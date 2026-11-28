@@ -75,6 +75,7 @@ class _AccountWebPageState extends State<AccountWebPage> {
     setState(() {
       _failed = false;
       _ready = false;
+      _controller = null;
       _documentLoaded = false;
       _hasWebHistory = false;
       _historyRevision++;
@@ -99,13 +100,13 @@ class _AccountWebPageState extends State<AccountWebPage> {
         }
       }
       _cookies = web.CookieManager.instance(webViewEnvironment: _environment);
-      final existing = await _cookies!.getCookie(
-        url: web.WebUri.uri(_origin),
-        name: widget.session.api.sessionCookieName,
-      );
       final native = widget.session.api.webSessionCookie;
-      if (existing == null && native != null) {
-        await _storeCookie(native);
+      if (native != null) {
+        final existing = await _cookies!.getCookie(
+          url: web.WebUri.uri(_origin),
+          name: widget.session.api.sessionCookieName,
+        );
+        if (existing == null) await _storeCookie(native);
       }
       if (!mounted) return;
       setState(() => _ready = true);
@@ -124,6 +125,7 @@ class _AccountWebPageState extends State<AccountWebPage> {
       isSecure: true,
       isHttpOnly: true,
       sameSite: web.HTTPCookieSameSitePolicy.LAX,
+      webViewController: mounted && !_closing ? _controller : null,
     );
     if (!stored) throw StateError('Account cookie store is unavailable');
   }
@@ -145,6 +147,7 @@ class _AccountWebPageState extends State<AccountWebPage> {
     final value = await manager.getCookie(
       url: web.WebUri.uri(_origin),
       name: widget.session.api.sessionCookieName,
+      webViewController: mounted && !_closing ? _controller : null,
     );
     io.Cookie? cookie;
     if (value != null) {
@@ -168,6 +171,7 @@ class _AccountWebPageState extends State<AccountWebPage> {
       final current = await manager.getCookie(
         url: web.WebUri.uri(_origin),
         name: widget.session.api.sessionCookieName,
+        webViewController: mounted && !_closing ? _controller : null,
       );
       // Do not overwrite a logout or another login that occurred during the
       // service request. A queued load/close will read the newer browser state.

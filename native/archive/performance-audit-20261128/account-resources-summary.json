@@ -301,7 +301,6 @@
     "reason": "Login path present but expected form fields absent on visit 16; cause unconfirmed; retained as a failed trial, not counted as full regression"
   },
   "remaining": [
-    "CookieManager successful lookup skips temporary WebView cleanup; source finding awaiting isolated non-session-cookie validation",
     "Other generic handle counts and WebView2 helper-process churn need separate lifetime measurement",
     "Foreground hover/detail frame pacing, GPU residency/power and other devices are separate acceptance scopes",
     "Credentialed login/logout and real upload/crop remain outside public guest trials"
@@ -411,5 +410,9 @@
     "https://learn.microsoft.com/en-us/uwp/api/windows.graphics.capture.direct3d11captureframepool.close",
     "https://github.com/niiightmarexd/windows-capture/blob/main/src/graphics_capture_api.rs",
     "https://learn.microsoft.com/en-us/windows/win32/api/processsnapshot/nf-processsnapshot-psscapturesnapshot"
-  ]
+  ],
+  "cookieLookupAudit": {
+    "resolution": "Pinned Windows public getCookie invokes native getCookies, whose temporary controller cleanup is present. The native getCookie early return is not on this production call path.",
+    "currentVerification": "account-cookie-reuse-summary.json"
+  }
 }
