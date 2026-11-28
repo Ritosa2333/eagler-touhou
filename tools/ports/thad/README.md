@@ -2,6 +2,8 @@
 
 《東方鳥王国 ～ Assassination Dictatorship.》使用 ph3-modern、SDL3 和 WebGL2 执行原版 Danmakufu 脚本。启动器的作品列表、封面、通关进度、触控、标准手柄和高刷新率设置沿用 eagler-touhou 的界面。[运行时源码来源](../../../docs/migration/thad-ph3-modern.md)
 
+[适配检查](ADAPTATION.md) · [运行验收记录](../../../archive/thad-web-review-20261129/README.md)
+
 ## 构建和运行
 
 使用 Python 3.11 及以上、Git、Node.js 24、Bun 1.4.4、带 libvorbis 的 FFmpeg 和 Emscripten 6.0.9。在本仓库根目录执行以下命令。引擎归档来自 [ph3-modern 固定版本](https://codeload.github.com/Ritosa2333/ph3-modern/zip/12ac7141b5cdcd9cabd4479ef76e6453f19fcdf3)。资源包可用本地 1.10a 发行目录生成，也可从提交者处获取。
