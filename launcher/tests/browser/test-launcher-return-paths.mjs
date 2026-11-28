@@ -134,12 +134,13 @@ try {
       };
       if (mobile) {
         await page.goto(origin, {waitUntil:'domcontentloaded'});
+        await wait('#mastheadMenuToggle:not(:disabled)');
         await wait('.book-grid [data-book-product="th07"]');
         await page.evaluate(async () => {await document.fonts.ready; window.scrollTo(0,320);});
         await page.waitForFunction(() => scrollY > 100);
         const shelfScroll = await page.evaluate(() => scrollY);
         await page.$eval('.book-grid [data-book-product="th07"]', element => element.click());
-        await wait('[data-game-detail="th07"]');
+        await wait('.tools[data-options-panel]:not([hidden])');
         await page.waitForFunction(() => scrollY === 0);
         await page.evaluate(() => window.scrollTo(0,120));
         await page.goBack();
