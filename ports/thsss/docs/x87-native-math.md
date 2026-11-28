@@ -45,7 +45,7 @@ all deliver the same bits.
 | `FPATAN` via `Atan` | `X87Math.Atan` | 1,999,939 (99.997%) |
 | `FSQRT` | `Math.Sqrt` | exact (both are IEEE correctly rounded) |
 
-For comparison, a correctly rounded `sin` â€” what a platform libm aims for â€” matches the native
+For comparison, a correctly rounded `sin` â€?what a platform libm aims for â€?matches the native
 result on 81.3% of samples over a replay-shaped corpus, because the native value is the x87's
 66-bit-pi reduction and every libm reduces with a different constant.
 
@@ -70,8 +70,8 @@ carries every intermediate in double-double, so it holds about 106 bits:
 
 ## Verification
 
-`tools/x87-math/verify/verify.ps1` dumps the native reference from 32-bit .NET Framework â€” where
-`System.Math` *is* the x87 â€” and compares it against the library compiled for .NET 10, the same
+`tools/x87-math/verify/verify.ps1` dumps the native reference from 32-bit .NET Framework â€?where
+`System.Math` *is* the x87 â€?and compares it against the library compiled for .NET 10, the same
 strict-IEEE arithmetic the NativeAOT browser build uses. That second half matters: the 32-bit
 Framework JIT keeps intermediates in the x87 extended registers, so a checker running there would
 pass code that behaves differently in WASM.
@@ -106,6 +106,6 @@ is at the last bit of a `double`.
 series stays free of a mechanical 146-site edit and the decompiled sources stay unmodified. The
 browser project links `tools/x87-math/X87Math.cs` directly.
 
-The retired Wine-targeted ULP patches (`010`/`011`) stay commented out in `patches/series`; the
-direction and spread rounding they carried is superseded by reproducing the processor results
-themselves. The inactive VERIFY patches `013`/`014` are unrelated and stay as they are.
+The `010`/`011` float patches stay in `patches/series`: they round float-32 intermediates that the
+x87 results do not cover, and the replay check shows they still move the first divergence later
+(see [replay-verify-windows.md](replay-verify-windows.md)).

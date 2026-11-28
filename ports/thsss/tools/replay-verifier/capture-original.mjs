@@ -24,7 +24,12 @@ const tracePath = resolve(output, `${fixture.id}.original.jsonl`);
 const work = resolve(repo, 'artifacts/replay-verifier/original');
 mkdirSync(work, {recursive: true});
 
-const rewrite = spawnSync('dotnet', ['build', resolve(here, 'original/Rewrite/Rewrite.csproj'), '-c', 'Release', '--nologo'], {stdio: 'inherit'});
+// Windows runs the retail binary directly: it is a 32-bit .NET Framework
+// application and this machine has that runtime, so the Proton lane is only
+// needed for hosts without it.
+const native = process.platform === 'win32' && process.env.THSSS_FORCE_PROTON !== '1';
+
+const rewrite = spawnSync('dotnet', ['build', resolve(here, 'original/Rewrite/Rewrite.csproj'), '-c', 'Release', '--nologo', '-v', 'q'], {stdio: 'inherit'});
 if (rewrite.status !== 0) process.exit(rewrite.status ?? 1);
 const rewriteDll = resolve(here, 'original/Rewrite/bin/Release/net10.0/Rewrite.dll');
 const observeDll = resolve(work, 'THSSS.Observe.dll');
@@ -33,27 +38,19 @@ if (csc !== 0) process.exit(csc);
 const rewritten = resolve(assets, 'THSSS.verify.exe');
 const rewrittenRun = spawnSync('dotnet', [rewriteDll, retail, observeDll, rewritten], {stdio: 'inherit'});
 if (rewrittenRun.status !== 0) process.exit(rewrittenRun.status ?? 1);
+// The retail exe is a v2.0 assembly with a mixed-mode SlimDX reference. On a
+// host with only the 4.x runtime it needs both the forward and the legacy
+// activation policy to load the v4 observer.
+writeFileSync(resolve(assets, 'THSSS.verify.exe.config'), '<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <startup useLegacyV2RuntimeActivationPolicy="true">\n    <supportedRuntime version="v4.0" sku=".NETFramework,Version=v4.0" />\n  </startup>\n</configuration>\n');
 copyFileSync(observeDll, resolve(assets, 'THSSS.Observe.dll'));
-writeFileSync(resolve(assets, 'THSSS.verify.cfg'), `REPLAY=${winePath(replay)}\nSTAGE=${stage}\nOUT=${winePath(rawPath)}\nRNG=${winePath(rngPath)}\nMAX=${process.env.THSSS_VERIFY_MAX || '0'}\n`);
+const settings = {REPLAY: replay, STAGE: stage, OUT: rawPath, RNG: rngPath, MAX: process.env.THSSS_VERIFY_MAX || '0'};
+writeFileSync(resolve(assets, 'THSSS.verify.cfg'), Object.entries(settings).map(([key, value]) => `${key}=${native ? value : winePath(value)}`).join('\n') + '\n');
 ensureWindowed(resolve(assets, 'Setting.INI'));
 
-const proton = process.env.THSSS_PROTON || '/usr/share/steam/compatibilitytools.d/proton-cachyos-slr/proton';
-const env = {
-  ...process.env,
-  STEAM_COMPAT_CLIENT_INSTALL_PATH: process.env.STEAM_COMPAT_CLIENT_INSTALL_PATH || `${process.env.HOME}/.local/share/Steam`,
-  STEAM_COMPAT_DATA_PATH: process.env.STEAM_COMPAT_DATA_PATH || `${process.env.HOME}/.local/share/Steam/steamapps/compatdata/thsss-local`,
-  LANG: 'zh_CN.UTF-8',
-  LC_ALL: 'zh_CN.UTF-8',
-  LOCPATH: process.env.LOCPATH || `${process.env.HOME}/.local/lib/locale`,
-  DISPLAY: process.env.DISPLAY || ':0',
-  WINEDLLOVERRIDES: 'd3dx9_43=n;d3dcompiler_43=n;xaudio2_7=n',
-  THSSS_VERIFY_REPLAY: winePath(replay),
-  THSSS_VERIFY_STAGE: stage,
-  THSSS_VERIFY_OUT: winePath(rawPath),
-  THSSS_VERIFY_MAX: process.env.THSSS_VERIFY_MAX || '0',
-};
-const child = spawn(proton, ['run', rewritten], {cwd: assets, env, stdio: ['ignore', 'inherit', 'inherit']});
-const timer = setTimeout(() => child.kill('SIGTERM'), Number(process.env.THSSS_VERIFY_TIMEOUT_MS || 180000));
+const env = native ? nativeEnv(settings) : protonEnv(settings);
+const command = native ? [rewritten] : [proton(), 'run', rewritten];
+const child = spawn(command[0], command.slice(1), {cwd: assets, env, stdio: ['ignore', 'inherit', 'inherit']});
+const timer = setTimeout(() => child.kill(native ? 'SIGTERM' : 'SIGTERM'), Number(process.env.THSSS_VERIFY_TIMEOUT_MS || 180000));
 const code = await new Promise(accept => child.on('exit', accept));
 clearTimeout(timer);
 const rows = loadRaw(rawPath);
@@ -66,22 +63,54 @@ if (!end || !recorded) {
 const identity = comparisonIdentity({assets, replay, executable: retail});
 writeTrace(tracePath, {
   identity,
-  provider: 'thsss/retail-proton-inject',
+  provider: native ? 'thsss/retail-native-inject' : 'thsss/retail-proton-inject',
   provenance: {injector: 'THSSS.Observe', rewrite: 'MainProcess.UpdateData'},
   rows,
 });
 console.log(`${fixture.id}.original ${recorded} ticks ${end.reason}`);
 if (!end.complete) process.exit(end.reason === 'frame-budget' ? 0 : (code || 2));
 
-function buildObserver(output) {
-  const proton = process.env.THSSS_PROTON || '/usr/share/steam/compatibilitytools.d/proton-cachyos-slr/proton';
-  const sources = [resolve(here, 'observe/VerifySnapshot.cs'), resolve(here, 'observe/VerifyHost.cs')].map(winePath);
-  const env = {
+function nativeEnv(settings) {
+  return {
+    ...process.env,
+    THSSS_VERIFY_REPLAY: settings.REPLAY,
+    THSSS_VERIFY_STAGE: settings.STAGE,
+    THSSS_VERIFY_OUT: settings.OUT,
+    THSSS_VERIFY_RNG: settings.RNG,
+    THSSS_VERIFY_MAX: settings.MAX,
+  };
+}
+
+function proton() {
+  return process.env.THSSS_PROTON || '/usr/share/steam/compatibilitytools.d/proton-cachyos-slr/proton';
+}
+
+function protonEnv(settings) {
+  return {
     ...process.env,
     STEAM_COMPAT_CLIENT_INSTALL_PATH: process.env.STEAM_COMPAT_CLIENT_INSTALL_PATH || `${process.env.HOME}/.local/share/Steam`,
     STEAM_COMPAT_DATA_PATH: process.env.STEAM_COMPAT_DATA_PATH || `${process.env.HOME}/.local/share/Steam/steamapps/compatdata/thsss-local`,
+    LANG: 'zh_CN.UTF-8',
+    LC_ALL: 'zh_CN.UTF-8',
+    LOCPATH: process.env.LOCPATH || `${process.env.HOME}/.local/lib/locale`,
+    DISPLAY: process.env.DISPLAY || ':0',
+    WINEDLLOVERRIDES: 'd3dx9_43=n;d3dcompiler_43=n;xaudio2_7=n',
+    THSSS_VERIFY_REPLAY: winePath(settings.REPLAY),
+    THSSS_VERIFY_STAGE: settings.STAGE,
+    THSSS_VERIFY_OUT: winePath(settings.OUT),
+    THSSS_VERIFY_RNG: winePath(settings.RNG),
+    THSSS_VERIFY_MAX: settings.MAX,
   };
-  const run = spawnSync(proton, ['run', 'C:\\windows\\Microsoft.NET\\Framework\\v4.0.30319\\csc.exe', '/nologo', '/t:library', '/define:THSSS_OBSERVE', '/r:System.Drawing.dll', `/out:${winePath(output)}`, ...sources], {env, stdio: 'inherit'});
+}
+
+function buildObserver(output) {
+  const sources = [resolve(here, 'observe/VerifySnapshot.cs'), resolve(here, 'observe/VerifyHost.cs')];
+  if (native) {
+    const framework = resolve(process.env.WINDIR || 'C:\\Windows', 'Microsoft.NET/Framework/v4.0.30319');
+    const run = spawnSync(resolve(framework, 'csc.exe'), ['/nologo', '/t:library', '/define:THSSS_OBSERVE', '/r:System.Drawing.dll', `/out:${output}`, ...sources], {stdio: 'inherit'});
+    return run.status ?? 1;
+  }
+  const run = spawnSync(proton(), ['run', 'C:\\windows\\Microsoft.NET\\Framework\\v4.0.30319\\csc.exe', '/nologo', '/t:library', '/define:THSSS_OBSERVE', '/r:System.Drawing.dll', `/out:${winePath(output)}`, ...sources.map(winePath)], {env: protonEnv({REPLAY: '', STAGE: '', OUT: '', RNG: '', MAX: '0'}), stdio: 'inherit'});
   return run.status ?? 1;
 }
 

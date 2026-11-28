@@ -64,10 +64,15 @@ namespace Thsss.Tools.TransformSources
 				// The native build runs on 32-bit .NET Framework, where Math.Sin/Cos/Atan2
 				// are the x87 FSIN/FCOS/FPATAN instructions. WASM has no x87, so the
 				// browser build takes the software reproduction of those results.
-				text = text.Replace("Math.Sin(", "Thsss.Numerics.X87Math.Sin(");
-				text = text.Replace("Math.Cos(", "Thsss.Numerics.X87Math.Cos(");
-				text = text.Replace("Math.Atan2(", "Thsss.Numerics.X87Math.Atan2(");
-				text = text.Replace("Math.Atan(", "Thsss.Numerics.X87Math.Atan(");
+				// THSSS_X87_MATH=0 builds the same sources with the platform libm instead,
+				// which is only useful for A/B replay comparisons.
+				if (Environment.GetEnvironmentVariable("THSSS_X87_MATH") != "0")
+				{
+					text = text.Replace("Math.Sin(", "Thsss.Numerics.X87Math.Sin(");
+					text = text.Replace("Math.Cos(", "Thsss.Numerics.X87Math.Cos(");
+					text = text.Replace("Math.Atan2(", "Thsss.Numerics.X87Math.Atan2(");
+					text = text.Replace("Math.Atan(", "Thsss.Numerics.X87Math.Atan(");
+				}
 				// ILSpy emits operator method calls; rewrite to normal C#.
 				text = StripOpImplicitCalls(text, "Color4");
 				text = StripOpImplicitCalls(text, "EffectHandle");

@@ -1,6 +1,6 @@
 # 文档总表
 
-共 684 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
+共 685 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
 
 项目说明按当前目录重写；许可证保留原文，生成报告由各自工具更新。原有 498 份 Markdown 的逐篇去向见[旧文档去向](history/INDEX.md)。
 
@@ -257,6 +257,7 @@
 | 作品源码文档 | [ports/thsss/README-UPSTREAM.md](../ports/thsss/README-UPSTREAM.md) | README UPSTREAM |
 | 作品源码文档 | [ports/thsss/docs/adaptation-roadmap.plan.md](../ports/thsss/docs/adaptation-roadmap.plan.md) | THSSS-WASM 适配收口（README 路线图 + Prac） |
 | 作品源码文档 | [ports/thsss/docs/float-verify-patches.md](../ports/thsss/docs/float-verify-patches.md) | VERIFY 浮点对齐补丁（遗留） |
+| 作品源码文档 | [ports/thsss/docs/replay-verify-windows.md](../ports/thsss/docs/replay-verify-windows.md) | Replay verification on Windows |
 | 作品源码文档 | [ports/thsss/docs/touch-th01-parity.plan.md](../ports/thsss/docs/touch-th01-parity.plan.md) | THSSS 触控对标 th01 |
 | 作品源码文档 | [ports/thsss/docs/touch-th06.plan.md](../ports/thsss/docs/touch-th06.plan.md) | THSSS 触控对标 th06 |
 | 作品源码文档 | [ports/thsss/docs/x87-native-math.md](../ports/thsss/docs/x87-native-math.md) | Native x87 math in the browser port |

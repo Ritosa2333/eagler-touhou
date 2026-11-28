@@ -2,7 +2,7 @@
 import {spawnSync} from 'node:child_process';
 import {createServer} from 'node:http';
 import {mkdirSync, readFileSync, statSync, writeFileSync} from 'node:fs';
-import {basename, dirname, extname, resolve} from 'node:path';
+import {basename, dirname, extname, resolve, sep} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {comparisonIdentity} from './identity.mjs';
 import {writeTrace} from './observation.mjs';
@@ -33,7 +33,8 @@ const puppeteer = await import(pathToFileURL(puppeteerPath));
 const browser = await puppeteer.launch({
   executablePath: chromium,
   headless: true,
-  args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-webgl'],
+  protocolTimeout: 900000,
+  args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader', '--enable-webgl', '--enable-unsafe-swiftshader', '--disable-gpu-sandbox'],
 });
 try {
   const page = await browser.newPage();
@@ -47,8 +48,35 @@ try {
   const max = process.env.THSSS_VERIFY_MAX || '0';
   const url = `${server.url}/verify.html?replay=${encodeURIComponent(replayName)}&stage=${fixture.stage || 1}&max=${max}`;
   await page.goto(url, {waitUntil: 'domcontentloaded', timeout: 180000});
-  await page.waitForFunction(() => document.title === 'thsss-verify-done', {timeout: 300000});
-  const outcome = await page.evaluate(() => ({rows: window.__thsssVerifyRows || [], complete: window.__thsssVerifyComplete === true, error: window.__thsssVerifyError || ''}));
+  // Poll with page.evaluate rather than waitForFunction: the page runs the
+  // replay loop synchronously, and a CDP wait task registered before the loop
+  // finishes never settles here.
+  const deadline = Date.now() + 300000;
+  // Only scalars cross the CDP boundary while polling: the row array is tens of
+  // megabytes and CDP rejects it ("Object is too large to be returned by value").
+  const probeState = () => page.evaluate(() => ({
+    count: (window.__thsssVerifyRows || []).length,
+    complete: window.__thsssVerifyComplete === true,
+    error: window.__thsssVerifyError || '',
+    done: document.title === 'thsss-verify-done',
+  }));
+  let outcome = await probeState();
+  while (!outcome.done && Date.now() < deadline) {
+    await new Promise(accept => setTimeout(accept, 250));
+    outcome = await probeState();
+  }
+  if (!outcome.done) throw Error('candidate capture did not finish' + (outcome.error ? ': ' + outcome.error : ''));
+  // Pull the rows as one JSON string in slices: a single evaluate of the array
+  // exceeds the CDP value limit for a long replay.
+  const length = await page.evaluate(() => {
+    window.__thsssVerifyJson = JSON.stringify(window.__thsssVerifyRows || []);
+    return window.__thsssVerifyJson.length;
+  });
+  let payload = '';
+  for (let offset = 0; offset < length; offset += 200000) {
+    payload += await page.evaluate(start => window.__thsssVerifyJson.slice(start, start + 200000), offset);
+  }
+  outcome.rows = JSON.parse(payload);
   if (outcome.error) throw Error(outcome.error + '\n' + errors.slice(-30).join('\n'));
   if (!outcome.rows.length) throw Error(errors.join('\n') || 'candidate produced no replay frames');
   const identity = comparisonIdentity({assets, replay, executable: retail});
@@ -68,10 +96,23 @@ try {
 
 function chromiumPath() {
   if (process.env.THSSS_CHROMIUM && exists(process.env.THSSS_CHROMIUM)) return process.env.THSSS_CHROMIUM;
-  for (const name of ['/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable']) {
-    if (exists(name)) return name;
+  const candidates = process.platform === 'win32'
+    ? [
+        `${process.env.PROGRAMFILES}/Google/Chrome/Application/chrome.exe`,
+        `${process.env['PROGRAMFILES(X86)']}/Google/Chrome/Application/chrome.exe`,
+        `${process.env['PROGRAMFILES(X86)']}/Microsoft/Edge/Application/msedge.exe`,
+        `${process.env.PROGRAMFILES}/Microsoft/Edge/Application/msedge.exe`,
+      ]
+    : [
+        '/usr/bin/chromium',
+        '/usr/bin/chromium-browser',
+        '/usr/bin/google-chrome',
+        '/usr/bin/google-chrome-stable',
+      ];
+  for (const name of candidates) {
+    if (name && exists(name)) return name;
   }
-  const bundled = resolve(process.env.HOME || '', 'Documents/GitHub/eagler/thsss-playwright/.browsers/chromium-1255/chrome-linux64/chrome');
+  const bundled = resolve(process.env.HOME || process.env.USERPROFILE || '', 'Documents/GitHub/eagler/thsss-playwright/.browsers/chromium-1255/chrome-linux64/chrome');
   if (exists(bundled)) return bundled;
   throw Error('Set THSSS_CHROMIUM to a Chrome or Chromium binary');
 }
@@ -93,7 +134,9 @@ function serve(root, replayFile, rngFile) {
       : url.pathname === '/rng-tape'
         ? rngFile
       : resolve(root, decodeURIComponent(url.pathname).replace(/^\/+/, ''));
-    if (!path || (path !== replayFile && path !== rngFile && path !== harness && !path.startsWith(root + '/') && path !== resolve(root))) {
+    // The publish root is a native path, so its separator is not '/' on Windows.
+    const rootPrefix = root.endsWith(sep) ? root : root + sep;
+    if (!path || (path !== replayFile && path !== rngFile && path !== harness && !path.startsWith(rootPrefix) && path !== resolve(root))) {
       response.writeHead(403); response.end(); return;
     }
     try {
