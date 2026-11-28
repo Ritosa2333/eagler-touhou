@@ -29,6 +29,8 @@
     "id": "downloadTasks_queued",
     "params": []
   },
+  "downloadTasks.slow": {"id": "downloadTasks_slow", "params": []},
+  "downloadTasks.importGame": {"id": "downloadTasks_importGame", "params": []},
   "downloadTasks.failed": {
     "id": "downloadTasks_failed",
     "params": []

@@ -17,6 +17,8 @@
   "downloadTasks_addOns": "追加コンテンツ",
   "downloadTasks_downloading": "インストール中",
   "downloadTasks_queued": "待機中",
+  "downloadTasks_slow": "ダウンロードが遅い場合は",
+  "downloadTasks_importGame": "ゲームをインポート",
   "downloadTasks_failed": "インストールに失敗しました",
   "downloadTasks_saving": "保存中",
   "downloadTasks_empty": "インストール中のゲームはありません",

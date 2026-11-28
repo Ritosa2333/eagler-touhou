@@ -110,7 +110,7 @@ try {
   assert.match(orb.clip, /inset\(/);
   assert.ok(orb.source, 'the active game supplies the circular cover');
   await page.emulateMediaFeatures([{name:'prefers-reduced-motion', value:'reduce'}]);
-  assert.equal(await page.$eval('.game-install-orb-stack', node => getComputedStyle(node).animationName), 'none');
+  assert.equal(await page.$eval('.game-install-orb', node => getComputedStyle(node).animationName), 'none');
   await page.emulateMediaFeatures([{name:'prefers-reduced-motion', value:'no-preference'}]);
   await page.locator('.game-install-shortcut').click();
   await page.waitForFunction(() => document.querySelector('[data-install-speed]')?.textContent === '5 MiB/s');

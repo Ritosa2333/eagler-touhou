@@ -60,6 +60,8 @@ before(async () => {
   const outfile = resolve(work, 'actual-browser-entry.mjs');
   await build({absWorkingDir: project, stdin: {resolveDir: project, loader: 'ts', contents: `
     export {BrowserLauncher} from './app/BrowserLauncher.tsx';
+    export {GameInstallShortcut} from './app/components/launcher/GameInstallProgress.tsx';
+    export {createGameDownloads} from './app/models/game-downloads.ts';
     export {prepareLoadingActivity} from './app/ui/loading-activity.tsx';
     export {getTestSession} from 'captured-browser-session';
     export {getSettingsRenderCount} from 'captured-settings-render';
@@ -1361,6 +1363,33 @@ test('actual BrowserLauncher: a published package is acquired before an explicit
   assert.equal(node('#gameDataImportWindow').hidden, true);
   assert.ok(f.fetches.some(({url}) => url.endsWith('/hsob.package.json')));
   assert.deepEqual(f.dataReads, [[1, 2, 3]]);
+});
+
+test('actual download shortcut: slow transfers use the Host link, threshold recovery clears it and new games stack', async () => {
+  await mountBrowser();
+  let run;
+  const downloads = api.createGameDownloads({download(_job, options) {run = options; return new Promise(() => {});}, onFailure:assert.fail});
+  const fallback = {url:'https://example.com/game-packs', hint:'demo'};
+  const router = createMemoryRouter([{path:'/', element:React.createElement(api.GameInstallShortcut, {downloads, assetUrl:path => path, fallback})}], {initialEntries:['/']});
+  try {
+    await React.act(async () => {mounted.root.render(React.createElement(RouterProvider, {router})); downloads.enqueue({game:'th07', version:'original'});});
+    assert.equal(env.document.querySelector('.game-install-slow'), null, 'unknown speed does not claim a slow transfer');
+    const speed = async bytes => React.act(async () => run.onNetwork({active:[{kind:'game',phase:'receiving',loaded:bytes,total:1000000,startedAt:0,updatedAt:1000}]}));
+    await speed(499 * 1024);
+    assert.equal(node('.game-install-slow a').href, fallback.url);
+    assert.equal(node('.game-install-slow a').target, '_blank');
+    await speed(500 * 1024);
+    assert.equal(env.document.querySelector('.game-install-slow'), null, 'the exact threshold is not slow');
+    await speed(501 * 1024);
+    assert.equal(env.document.querySelector('.game-install-slow'), null);
+    await speed(140 * 1024);
+    assert.ok(node('.game-install-slow'));
+    await React.act(async () => {for (const game of ['th06','th08','th09']) downloads.enqueue({game,version:'original'});});
+    assert.equal(env.document.querySelectorAll('.game-install-queued-orb').length, 3, 'every new game gets its own animated cover');
+    assert.equal(node('.game-install-count').textContent, '+3');
+    await React.act(async () => {downloads.cancel('th06');});
+    assert.equal(node('.game-install-count').textContent, '+2');
+  } finally {downloads.dispose(); router.dispose();}
 });
 
 test('actual BrowserLauncher: failed installation explains the server error and keeps an entry for retry', async () => {

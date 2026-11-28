@@ -17,6 +17,8 @@
   "downloadTasks_addOns": "附加内容",
   "downloadTasks_downloading": "安装中",
   "downloadTasks_queued": "排队中",
+  "downloadTasks_slow": "下载异常？可以尝试",
+  "downloadTasks_importGame": "导入游戏",
   "downloadTasks_failed": "安装失败",
   "downloadTasks_saving": "正在保存",
   "downloadTasks_empty": "没有正在安装的游戏",

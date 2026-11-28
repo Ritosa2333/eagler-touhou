@@ -36,7 +36,7 @@ export function GameInstallSidebarProgress({downloads}: Pick<InstallProps, 'down
   return percent === null ? null : <span className="book-sidebar-footer-progress">{percent}%</span>;
 }
 
-export function GameInstallShortcut({downloads, assetUrl}: InstallProps) {
+export function GameInstallShortcut({downloads, assetUrl, fallback}: InstallProps & {fallback?: {url: string; hint?: string}}) {
   const section = useLauncherSection(), {locale, t} = useLocale();
   const {active, failure, pending, percent, speed} = useStoreSelector(downloads, shortcutState, shallowEqual);
   const numbers = useMemo(() => new Intl.NumberFormat(locale, {maximumFractionDigits: 1}), [locale]);
@@ -44,13 +44,18 @@ export function GameInstallShortcut({downloads, assetUrl}: InstallProps) {
   if (!job || section === 'installs') return null;
   const progress = !active ? t('downloadTasks.failed') : percent === null ? t('transfer.preparingShort') : `${percent}%`;
   const rate = !active ? t('downloadTasks.title') : speed === null ? '—' : `${formatBytes(speed, numbers)}/s`;
-  return <Button asChild className="game-install-shortcut h-auto rounded-full bg-transparent p-0 text-foreground hover:bg-transparent" variant="ghost" size="lg">
+  const slow = active && speed !== null && speed < 500 * 1024 && fallback;
+  return <div className="game-install-dock">
+    {slow && <p className="game-install-slow" role="status">{t('downloadTasks.slow')}{' '}
+      <a href={fallback.url} target="_blank" rel="noopener noreferrer" title={fallback.hint}>{t('downloadTasks.importGame')}</a>
+    </p>}
+    <Button asChild className="game-install-shortcut h-auto rounded-full bg-transparent p-0 text-foreground hover:bg-transparent" variant="ghost" size="lg">
     <AppLink href={launcherSectionHref(assetUrl(localeHome(locale)), 'installs')} rememberEntry
       title={t('downloadTasks.title')} aria-label={`${PRODUCT_GAMES[job.game].title} | ${progress} | ${rate}`}>
-      <span className="game-install-orb-stack" key={job.game} aria-hidden="true">
-        {pending.slice(0, 2).map(({game}, index) => <img key={game} className="game-install-queued-orb"
-          style={{'--queue-index': index + 1} as CSSProperties} src={bookGameArtwork(game)} alt=""/>)}
-        <span className="game-install-orb" style={{'--download-progress': (percent ?? 0) / 100} as CSSProperties}>
+      <span className="game-install-orb-stack" aria-hidden="true">
+        {pending.map(({game}, index) => <img key={game} className="game-install-queued-orb"
+          style={{'--queue-index': Math.min(index + 1, 2)} as CSSProperties} src={bookGameArtwork(game)} alt=""/>)}
+        <span className="game-install-orb" key={job.game} style={{'--download-progress': (percent ?? 0) / 100} as CSSProperties}>
           <img className="game-install-orb-remaining" src={bookGameArtwork(job.game)} alt=""/>
           <img className="game-install-orb-downloaded" src={bookGameArtwork(job.game)} alt=""/>
           <span className="game-install-shortcut-copy">
@@ -60,7 +65,8 @@ export function GameInstallShortcut({downloads, assetUrl}: InstallProps) {
         {pending.length > 0 && <span className="game-install-count">+{pending.length}</span>}
       </span>
     </AppLink>
-  </Button>;
+  </Button>
+  </div>;
 }
 
 function CancelInstall({downloads, game}: {downloads: GameDownloads; game: GameId}) {

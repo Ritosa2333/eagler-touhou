@@ -17,6 +17,8 @@
   "downloadTasks_addOns": "Add-ons",
   "downloadTasks_downloading": "Installing",
   "downloadTasks_queued": "Queued",
+  "downloadTasks_slow": "Download trouble? Try",
+  "downloadTasks_importGame": "importing the game",
   "downloadTasks_failed": "Installation failed",
   "downloadTasks_saving": "Saving",
   "downloadTasks_empty": "No games installing",
