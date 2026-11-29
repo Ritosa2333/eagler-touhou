@@ -1764,7 +1764,7 @@
     "th13": {
       "normal": "ports/th13",
       "multiplayer": "ports/th13-mp",
-      "base": "1edf15884bfe733cc923b6570ed28e600a133900",
+      "base": "85a74558daa1d33614b5f9bd8834de8d350649e2",
       "history": [
         {
           "kind": "manual",
@@ -3277,6 +3277,16 @@
             "ports/th13-mp/web/cpp/game/AnmManager.cpp"
           ],
           "note": "同步原版分离动画的模板指令位置和尾迹层级"
+        },
+        {
+          "base": "1edf15884bfe733cc923b6570ed28e600a133900",
+          "source": "85a74558daa1d33614b5f9bd8834de8d350649e2",
+          "targetHead": "85a74558daa1d33614b5f9bd8834de8d350649e2",
+          "paths": [
+            "ports/th13-mp/tests/items/items_presentation_test.cpp",
+            "ports/th13-mp/web/cpp/game/StagePresentation.cpp"
+          ],
+          "note": "同步原版顶部道具指示图标透明度"
         }
       ]
     },
