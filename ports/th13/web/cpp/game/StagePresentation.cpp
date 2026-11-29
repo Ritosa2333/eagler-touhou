@@ -681,6 +681,16 @@ bool StagePresentation::post_chain_update() {
 
 bool StagePresentation::initialize_player_effects(StageBattle& battle) { return sync_player_effects(battle); }
 
+bool StagePresentation::warm_player_options() {
+    const auto* player = animations.resource(banks.player);
+    if (!player) return fail("Player option animation bank unavailable");
+    constexpr u32 loading_frames = 29;
+    for (u32 frame = 0; frame < loading_frames; ++frame)
+        if (!animations.registry.update_chain(false, animations.random_source(), animations.rate, player))
+            return fail(animations.registry.error);
+    return true;
+}
+
 bool StagePresentation::activate_player_effects(StageBattle& battle) {
     for (size_t i = 0; i < option_handles_.size(); ++i) {
         for (u32 handle : {option_handles_[i], full_option_handles_[i]}) {
