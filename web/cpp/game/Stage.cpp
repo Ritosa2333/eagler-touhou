@@ -458,17 +458,16 @@ void StageManager::update_distortion(AnmManager& manager, float game_speed) {
             Vec3* node = grid.nodes().data();
             for (i32 column = 0; column < columns; ++column) {
                 if (rows > 0) {
-                    const float sin_b = float(std::sin(double(angle_b)));
+                    const bool interior_column = column != 0 && column != columns - 1;
+                    const float sin_b = interior_column ? float(std::sin(double(angle_b))) : 0.0f;
                     for (i32 row = 0; row < rows; ++row, ++vertex, ++node) {
                         vertex->color = (vertex->color & 0x00ffffffu) | 0x80000000u;
-                        const float t = float(row) * amplitude / float(rows - 1);
-                        const float sin_a = float(std::sin(double(angle_a)));
-                        const float offset_x = sin_a * t;
-                        const float offset_y = sin_b * t;
-                        if (column != 0 && row != 0 && column != columns - 1 && row != rows - 1) {
-                            vertex->x = vertex->x + offset_x;
+                        if (interior_column && row != 0 && row != rows - 1) {
+                            const float t = float(row) * amplitude / float(rows - 1);
+                            const float sin_a = float(std::sin(double(angle_a)));
+                            vertex->x = vertex->x + sin_a * t;
                             vertex->z = 0.0f;
-                            vertex->y = vertex->y + offset_y;
+                            vertex->y = vertex->y + sin_b * t;
                             node->z = 0.0f;
                         }
                         angle_a = wrap_angle(angle_a + 0.668424f);
@@ -734,22 +733,26 @@ bool StageManager::instance_visible(const StdObject& object, const Vec3& instanc
     // 0x40ab1c / 0x40abcc：投影坐标与实际场地左上角比较，不能把场地当成从 (0,0) 开始。
     const float field_x = geometry.field_offset_x - float(kFieldWidth) * 0.5f;
     const float field_y = geometry.field_offset_y;
-    float max_x = field_x - 8.0f, min_x = field_x + float(kFieldWidth) + 8.0f;
-    float max_y = field_y - 8.0f, min_y = field_y + float(kFieldHeight) + 8.0f;
+    const float field_right = field_x + float(kFieldWidth);
+    const float field_bottom = field_y + float(kFieldHeight);
+    bool left_of_right = false, right_of_left = false;
+    bool above_bottom = false, below_top = false;
     for (const float* p : points) {
         float clip[4];
         matrix::transform_point(p, full, clip);
         const float inv = 1.0f / clip[3];
-        const float sx = (1.0f + clip[0] * inv) * float(cam.viewport.width) * 0.5f + float(cam.viewport.x);
-        const float sy = (1.0f - clip[1] * inv) * float(cam.viewport.height) * 0.5f + float(cam.viewport.y);
         const float sz = clip[2] * inv;
         if (sz < 0.0f || sz > 1.0f) continue;
-        if (sx > max_x) max_x = sx;
-        if (sx < min_x) min_x = sx;
-        if (sy < min_y) min_y = sy;
-        if (sy > max_y) max_y = sy;
+        const float sx = (1.0f + clip[0] * inv) * float(cam.viewport.width) * 0.5f + float(cam.viewport.x);
+        const float sy = (1.0f - clip[1] * inv) * float(cam.viewport.height) * 0.5f + float(cam.viewport.y);
+        // 四个极值只会继续向外扩展。确认投影包围盒与场地相交后即可结束采样。
+        left_of_right |= sx <= field_right;
+        right_of_left |= sx >= field_x;
+        above_bottom |= sy <= field_bottom;
+        below_top |= sy >= field_y;
+        if (left_of_right && right_of_left && above_bottom && below_top) return true;
     }
-    return max_x >= field_x && min_x <= field_x + float(kFieldWidth) && max_y >= field_y && min_y <= field_y + float(kFieldHeight);
+    return false;
 }
 
 void StageManager::draw_layer(int layer, AnmManager& manager, AnmRenderer& renderer, Camera& global_camera, const ScreenShakeOffset& shake) {
