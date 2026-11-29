@@ -3171,7 +3171,7 @@
                  if(elapsed<30){
                      if(!std::isfinite(radius)||radius<0){error="invalid entry laser cancellation radius";return false;}
                      const auto liveLasers=world->laserObjectCount();
-@@ -4618,6 +1487,3167 @@
+@@ -4618,6 +1487,3187 @@
                      }
                      return true;
                  },error);
@@ -4666,7 +4666,12 @@
 +            if(!playerConfigured||!grazeConfigured||playerProfileRadius<=0){
 +                error="native laser collision 0x43c660 requires actual player hitbox/hit/graze owners";return false;
 +            }
-+            if(coopActive())return coopBeamContact(line,error);
++            const th128::ice::Position beamSource{line.source.x,line.source.y,line.source.z};
++            if(playerFireConfigured&&!iceHost->shatterLaserLine(beamSource,line.angle,line.length,line.width,error))return false;
++            if(coopActive()){
++                for(unsigned i=1;i<coop->seats;++i)if(!coop->extra[i-1]->ice.shatterLaserLine(beamSource,line.angle,line.length,line.width,error))return false;
++                return coopBeamContact(line,error);
++            }
 +            const auto player=world->playerAimPosition();
 +            const auto hit=playerHit->snapshot();
 +            const auto decision=th128::laser::classifyOverlap(line,
@@ -4691,9 +4696,12 @@
 +        [](std::string& error)->std::optional<th128::laser::selector3::FrameInput>{
 +            if(!playerConfigured||!playerFireConfigured){error="selector3 requires actual player and ice manager owners";return std::nullopt;}
 +            auto input=world->selector3FrameInput();if(!input){error="selector3 current world fields are unavailable";return std::nullopt;}
-+            for(const auto& ice:iceHost->objects())if(ice.delay.current<=0&&ice.lifetime.current>5)
-+                input->ice.push_back({{ice.position.x,ice.position.y,ice.position.z},float(double(ice.value)*.5)});
-+            if(coopActive())for(unsigned i=1;i<coop->seats;i++)for(const auto& ice:coop->extra[i-1]->ice.objects())if(ice.delay.current<=0&&ice.lifetime.current>5)input->ice.push_back({{ice.position.x,ice.position.y,ice.position.z},float(double(ice.value)*.5)});
++            const auto addTargets=[&](const th128::ice::Host& host,unsigned seat){
++                for(const auto& target:host.laserTargets())
++                    input->ice.push_back({{{target.position.x,target.position.y,target.position.z},target.radius},seat*th128::ice::SlotCount+target.slot});
++            };
++            addTargets(*iceHost,0);
++            if(coopActive())for(unsigned i=1;i<coop->seats;++i)addTargets(coop->extra[i-1]->ice,i);
 +            return input;
 +        },
 +        [](unsigned columns,std::string& error){
@@ -4703,6 +4711,18 @@
 +            grazeSounds.push_back({75,world->playerAimPosition().x});
 +            if(practiceTool(1u))return true;
 +            return playerHit->applyLaserColumnContact(columns,motivationRaw,motivationFlag,error)&&world->applyLaserSpellPenalty(columns,error);
++        },
++        [](std::span<const std::uint32_t> contacts,std::string& error){
++            const unsigned seats=coopActive()?coop->seats:1;
++            std::array<std::vector<std::uint32_t>,3> bySeat;
++            for(const auto contact:contacts){
++                const auto seat=contact/th128::ice::SlotCount;
++                if(seat>=seats||seat>=bySeat.size()){error="laser contact refers to an unknown co-op ice owner";return false;}
++                bySeat[seat].push_back(contact%th128::ice::SlotCount);
++            }
++            if(!iceHost->shatterLaserContacts(bySeat[0],error))return false;
++            for(unsigned i=1;i<seats;++i)if(!coop->extra[i-1]->ice.shatterLaserContacts(bySeat[i],error))return false;
++            return true;
 +        },
 +        [](std::string& error){if(!playerConfigured)return true;if(coopActive())for(unsigned i=1;i<coop->seats;i++){auto& a=*coop->extra[i-1];const auto p=th128::player::toPixels(a.raw);if(!a.body.endLaserContactPhase({p.horizontal,p.vertical,0},error))return false;}const auto player=world->playerAimPosition();return playerHit->endLaserContactPhase({player.x,player.y,player.z},error);},
 +        operationError))return 0;
@@ -6339,7 +6359,7 @@
              },operationError);
              if(!entry){world->reportRuntimeFault(operationError);return 0;}
              playerRaw=*entry;
-@@ -4669,7 +4699,7 @@
+@@ -4669,7 +4719,7 @@
              context.lasers=lasers;context.laserCount=laserCount;
              return context;
          };
@@ -6348,7 +6368,7 @@
              std::string denied;
              const auto laserCount=world->laserObjectCount();
              const bool extraLight=laserCount&&*laserCount>0&&stageIdForEcl(worldStartedName)==16
-@@ -4768,6 +4798,7 @@
+@@ -4768,6 +4818,7 @@
          }
      }
      if(replayTerminal.begun&&!tickReplayTerminal(operationError)){world->reportRuntimeFault(operationError);return 0;}
@@ -6356,7 +6376,7 @@
      if(normalTerminal.begun&&!tickOrdinaryTerminal(operationError)){world->reportRuntimeFault(operationError);return 0;}
      if(debugTerminal.begun){
          if(debugTerminal.generation!=worldGeneration){world->reportRuntimeFault("debug terminal generation changed");return 0;}
-@@ -4799,14 +4830,17 @@
+@@ -4799,14 +4850,17 @@
          stageTransitionError=operationError;world->reportRuntimeFault(operationError);return 0;
      }
      if(routeChoiceConfigured&&routeChoiceStarted){
@@ -6375,7 +6395,7 @@
      playerInput.pressed=0;playerInput.released=0;
      if(perfectConfigured&&!perfectActivatedThisTick&&!perfectHost->tick(false,operationError)){world->reportRuntimeFault(operationError);return 0;}
      if(perfectModeOwned&&perfectHost->status().phase>=180){
-@@ -4817,22 +4851,8 @@
+@@ -4817,22 +4871,8 @@
      if(playerFireConfigured&&!freezeRewardPanel.tick(world->playerAimPosition().y)){
          world->reportRuntimeFault("original freeze reward panel tick rejected");return 0;
      }
@@ -6400,7 +6420,7 @@
 +    if(success&&!finishCoopIceMotivation(operationError)){world->reportRuntimeFault(operationError);return 0;}
      if(success&&perfectHudConfigured){
          if(!world->prepareBossHudPass(operationError)){world->reportRuntimeFault(operationError);return 0;}
-@@ -4853,6 +4889,7 @@
+@@ -4853,6 +4909,7 @@
      if(success&&world->positionIntegrated()&&!cancellationEffects->tickPrimary(operationError)){world->reportRuntimeFault(operationError);return 0;}
      if(success&&world->positionIntegrated()&&!laserLines->tickEffects(operationError)){world->reportRuntimeFault(operationError);return 0;}
      if(success&&playerConfigured&&!playerHit->tickLaserEffects(operationError)){world->reportRuntimeFault(operationError);return 0;}
@@ -6408,7 +6428,7 @@
      if(success&&playerShotsConfigured&&!playerShots->tickAnimationsUnit(operationError)){world->reportRuntimeFault(operationError);return 0;}
      if(success&&perfectHudConfigured){
          perfectHud->score(scoreRaw);
-@@ -5323,22 +5360,26 @@
+@@ -5323,22 +5380,26 @@
              bulletDraws="[]";return bulletDraws.c_str();
          }
      }
@@ -6447,7 +6467,7 @@
      }
      if(playerConfigured){
          const auto effects=playerHit->laserEffectSnapshots(presentationError);
-@@ -5350,6 +5391,7 @@
+@@ -5350,6 +5411,7 @@
              }
          }
      }
@@ -6455,7 +6475,7 @@
      for(const auto& shot:playerShots->snapshots()){
          const auto& state=shot.state;
          if(!state.visible||!(state.flags&2u)||state.deleteRequested)continue;
-@@ -5395,12 +5437,7 @@
+@@ -5395,12 +5457,7 @@
              }
          }
      }
@@ -6469,7 +6489,7 @@
      if(playerFireConfigured)for(const auto& ice:iceHost->draws()){
          if(!ice.state.visible||!(ice.state.flags&2u)||ice.state.deleteRequested)continue;
          if(!writeVisualRecord(text,comma,13000000u+ice.id,ice.bank,ice.state,ice.sprite,ice.x,ice.y,ice.z,true)){
-@@ -5422,6 +5459,10 @@
+@@ -5422,6 +5479,10 @@
              bulletDraws="[]";return bulletDraws.c_str();
          }
      }
@@ -6480,7 +6500,7 @@
      if(debugTerminal.configured)for(const auto& item:debugTerminalSettlement->snapshots()){
          const auto& state=item.state;
          if(!item.sprite||!state.visible||state.deleteRequested)continue;
-@@ -5467,12 +5508,14 @@
+@@ -5467,12 +5528,14 @@
              }
          }
      }
@@ -6720,34 +6740,85 @@
  #include "game/EnemyPhaseRules.hpp"
  #include <limits>
  #include <array>
-@@ -30,7 +31,7 @@
+@@ -29,8 +30,9 @@ struct State {
+     std::array<float,512> lengths{},rounded{};
  };
  struct Circle {Position position;float radius=0;};
- struct FrameInput {Position player;std::optional<Position> boss0;std::vector<Circle> ice,enemyBlockers;};
+-struct FrameInput {Position player;std::optional<Position> boss0;std::vector<Circle> ice,enemyBlockers;};
 -struct StepResult {unsigned playerColumns=0;};
-+struct StepResult {unsigned playerColumns=0;std::array<unsigned,3> coopColumns{};};
++struct IceTarget {Circle circle;std::uint32_t slot;};
++struct FrameInput {Position player;std::optional<Position> boss0;std::vector<IceTarget> ice;std::vector<Circle> enemyBlockers;};
++struct StepResult {unsigned playerColumns=0;std::vector<std::uint32_t> iceContacts;std::array<unsigned,3> coopColumns{};};
  struct Vertex {float x=0,y=0,z=0,rhw=1;std::uint32_t color=0;};
  struct Quad {unsigned column=0;std::array<Vertex,4> vertices;};
  inline bool finite(float value){return std::isfinite(value)&&std::abs(value)<=65536;}
-@@ -104,7 +105,7 @@
-         for(const auto& circle:input.ice){const auto contact=rayCircle(start,state.angle,circle);if(contact)nearest=std::min(nearest,std::max(0.f,(*contact)[0]));}
+@@ -101,10 +103,20 @@ inline bool advance(State& state,const FrameInput& input,StepResult& result,std:
+     for(unsigned column=0;column<columns;++column){
+         const auto start=add(origin,{float(double(direction.x)*state.rounded[column]),float(double(direction.y)*state.rounded[column]),0});
+         float nearest=9999;
+-        for(const auto& circle:input.ice){const auto contact=rayCircle(start,state.angle,circle);if(contact)nearest=std::min(nearest,std::max(0.f,(*contact)[0]));}
          for(const auto& circle:input.enemyBlockers){const auto contact=rayCircle(start,state.angle,circle);if(contact)nearest=std::min(nearest,std::max(0.f,(*contact)[0]));}
++        const IceTarget* struck=nullptr;
++        for(const auto& target:input.ice){
++            const auto contact=rayCircle(start,state.angle,target.circle);
++            if(!contact||(*contact)[1]<0)continue;
++            const float distance=std::max(0.f,(*contact)[0]);
++            if(distance<nearest&&distance<=state.length){nearest=distance;struck=&target;}
++        }
          if(nearest<9999)state.lengths[column]=nearest;else if(state.lengths[column]<state.length)state.lengths[column]=float(double(state.lengths[column])+320.);
 -        if(state.width>0){const auto contact=rayCircle(start,state.angle,{input.player,6});if(contact&&(*contact)[0]<state.lengths[column]&&(*contact)[1]>0){++result.playerColumns;state.lengths[column]=std::max(0.f,(*contact)[0]);}}
-+        if(state.width>0&&!coopphysics::columnContact(start,state.angle,state.lengths[column],result.coopColumns)){const auto contact=rayCircle(start,state.angle,{input.player,6});if(contact&&(*contact)[0]<state.lengths[column]&&(*contact)[1]>0){++result.playerColumns;state.lengths[column]=std::max(0.f,(*contact)[0]);}}
++        const bool hitCoopPlayer=coopphysics::columnContact(start,state.angle,state.lengths[column],result.coopColumns);
++        const auto contact=rayCircle(start,state.angle,{input.player,6});
++        if(!hitCoopPlayer&&contact&&(*contact)[0]<state.lengths[column]&&(*contact)[1]>0){
++            ++result.playerColumns;state.lengths[column]=std::max(0.f,(*contact)[0]);
++        }else if(!hitCoopPlayer&&struck)result.iceContacts.push_back(struck->slot);
          origin=add(origin,lateralStep);
      }
      ++state.age;return true;
 --- a/src/game/LaserLineHost.cpp
 +++ b/src/game/LaserLineHost.cpp
-@@ -287,6 +287,7 @@
-                 if(!selector3Input_||!selector3Contact_){error="selector3 actual input/contact owners are unavailable";return recordFailure(error,"selector3 service owner lost");}
+@@ -102,7 +102,7 @@ bool LineHost::configure(const void* bytes,std::size_t size,CollisionOwner colli
+ void LineHost::reset(){
+     if(executing_)return;
+     lines_.clear();registry_.reset();wholeEffects_.reset();collision_={};sound_={};random_={};regionEffect_={};failure_.clear();serial_=0x10000;
+-    selector3Begin_={};selector3End_={};selector3Input_={};selector3Contact_={};
++    selector3Begin_={};selector3End_={};selector3Input_={};selector3Contact_={};selector3IceContact_={};
+     if(++epoch_==0)++epoch_;
+ }
+ anm::Runtime LineHost::runtime(Line& line,bool remapped){
+@@ -284,10 +284,12 @@ bool LineHost::tick(std::string& error){
+             if(current->selector3State){
+                 auto& state=*current->selector3State;
+                 if(state.retirement){if(++state.retirement>=2){current=lines_.erase(current);continue;}}
+-                if(!selector3Input_||!selector3Contact_){error="selector3 actual input/contact owners are unavailable";return recordFailure(error,"selector3 service owner lost");}
++                if(!selector3Input_||!selector3Contact_||!selector3IceContact_){error="selector3 actual input/contact owners are unavailable";return recordFailure(error,"selector3 service owner lost");}
                  const auto input=selector3Input_(error);selector3::StepResult step;
                  if(!input||!error.empty()||!selector3::advance(state,*input,step,error))return recordFailure(error,"selector3 actual column update rejected");
 +                if(!coopphysics::dispatchColumns(step.coopColumns,error))return recordFailure(error,"cooperative column contact rejected");
                  if(step.playerColumns&&!selector3Contact_(step.playerColumns,error))return recordFailure(error,"selector3 actual player contact tail rejected");
++                if(!step.iceContacts.empty()&&!selector3IceContact_(step.iceContacts,error))return recordFailure(error,"selector3 ice contact rejected");
                  current->state.age=std::uint32_t(state.age);current->state.retirement7c=std::uint8_t(state.retirement);
                  if(!hadNext)break;++current;continue;
+             }
+@@ -602,14 +604,14 @@ std::optional<std::vector<LineDraw>> LineHost::effectDraws(std::string& error) c
+     return result;
+ }
+ 
+-bool LineHost::setSelector3Services(Selector3Begin begin,Selector3Input input,Selector3Contact contact,Selector3Begin end,std::string& error){
++bool LineHost::setSelector3Services(Selector3Begin begin,Selector3Input input,Selector3Contact contact,Selector3IceContact iceContact,Selector3Begin end,std::string& error){
+     error.clear();
+-    if(!healthy()||!lines_.empty()||selector3Begin_||!begin||!input||!contact||!end){error="selector3 services require fresh actual manager owners";return false;}
+-    selector3Begin_=std::move(begin);selector3Input_=std::move(input);selector3Contact_=std::move(contact);selector3End_=std::move(end);return true;
++    if(!healthy()||!lines_.empty()||selector3Begin_||!begin||!input||!contact||!iceContact||!end){error="selector3 services require fresh actual manager owners";return false;}
++    selector3Begin_=std::move(begin);selector3Input_=std::move(input);selector3Contact_=std::move(contact);selector3IceContact_=std::move(iceContact);selector3End_=std::move(end);return true;
+ }
+ bool LineHost::birthSelector3(std::uint32_t owner,const selector3::Descriptor& descriptor,std::string& error){
+     error.clear();
+-    if(!healthy()||!selector3Begin_||!selector3Input_||!selector3Contact_||!selector3End_||!owner){error="selector3 birth requires current real column manager and services";return false;}
++    if(!healthy()||!selector3Begin_||!selector3Input_||!selector3Contact_||!selector3IceContact_||!selector3End_||!owner){error="selector3 birth requires current real column manager and services";return false;}
+     if(lines_.size()>=Capacity||serial_>=0x0fffffffu){error="original shared laser256 capacity or monotonic identity exhausted";return false;}
+     selector3::State state;if(!selector3::initialize(descriptor,state,error))return false;
+     Line candidate;candidate.selector3State=state;candidate.state.serial=serial_+1;candidate.state.epoch=epoch_;candidate.state.ownerEntity=owner;candidate.state.nativeState=3;
 --- a/src/game/PlayerHitHost.hpp
 +++ b/src/game/PlayerHitHost.hpp
 @@ -50,6 +50,8 @@
@@ -6872,3 +6943,176 @@
          return startOwned(gate,message,art,base,text,std::move(sound),std::move(controls),error);
      }
      bool startOrdinary(std::unique_ptr<th128::record::NativeOrdinaryEndingPermit> permit,std::uint32_t flags,
+--- a/src/game/IceHost.hpp
++++ b/src/game/IceHost.hpp
+@@ -12,6 +12,7 @@ struct Completion {int power=0;std::uint32_t pixels=0;float percent=0;};
+ struct PerfectFreezeResult {std::uint32_t frozen=0,skipped=0,pixels=0;bool completed=false;};
+ struct Draw {std::uint32_t id=0;int bank=36;anm::State state;anm::SpriteInfo sprite;float x=0,y=0,z=0;};
+ struct Statistics {int busy=0,power=0,elapsed=0;std::uint32_t objects=0,converted=0,shattered=0,pixels=0,completions=0;};
++struct LaserTarget {std::uint32_t slot;Position position;float radius;};
+ struct Services {
+     std::function<std::uint32_t()> random;
+     std::function<std::uint32_t()> displayRandom;
+@@ -33,11 +34,14 @@ public:
+     bool freezePerfect(std::span<const bullet::Birth> bullets,PerfectFreezeResult& result,std::string& error);
+     bool tickAnimations(std::string& error);
+     bool shatterPerfect(std::string& error);
++    std::vector<LaserTarget> laserTargets() const;
++    bool shatterLaserContacts(std::span<const std::uint32_t> contacts,std::string& error);
++    bool shatterLaserLine(Position source,float angle,float length,float width,std::string& error);
+     Statistics statistics() const;
+     std::vector<IceObjectState> objects() const;
+     std::vector<Draw> draws() const;
+ private:
+-    struct Slot {IceObjectState state;std::uint32_t bucket=0;std::optional<bullet::BulletVisuals::Visual> visual;std::list<std::uint32_t>::iterator globalLink;};
++    struct Slot {IceObjectState state;std::uint32_t bucket=0;std::optional<bullet::BulletVisuals::Visual> visual;std::list<std::uint32_t>::iterator globalLink;bool shattered=false;};
+     std::vector<Slot> slots_=std::vector<Slot>(SlotCount);
+     std::array<std::list<std::uint32_t>,80> buckets_;
+     using BucketHeads=std::array<std::list<std::uint32_t>::const_iterator,80>;
+@@ -55,7 +59,7 @@ private:
+     struct Activation {std::uint64_t animation=0;int elapsed=0;bool active=false;};
+     std::array<Activation,2> activations_{};
+     std::uint64_t charge_=0;
+-    bool configured_=false,executing_=false,perfectBatch_=false;
++    bool configured_=false,executing_=false,perfectBatch_=false,laserBrokeSeed_=false;
+     std::string failure_;
+     bool fail(std::string reason,std::string& error);
+     bool checked(std::string& error);
+@@ -64,6 +68,7 @@ private:
+     bool contact(const bullet::Birth& bullet,const BucketHeads& heads,std::string& error) const;
+     bool convert(const bullet::Birth& bullet,std::span<std::uint8_t> mask,BucketHeads& heads,std::string& error);
+     bool shatter(std::uint64_t animation,std::string& error);
++    bool shatterSlot(Slot& slot,std::string& error);
+     bool shatterBatch(std::string& error);
+     bool pose(const anm::Node& node,Draw& draw,std::size_t depth=0) const;
+ };
+--- a/src/game/IceHost.cpp
++++ b/src/game/IceHost.cpp
+@@ -12,6 +12,7 @@ constexpr std::array<std::size_t,5> MaskOffsets{0,84,184,316,708};
+ constexpr std::uint64_t OverlayBase=0x100000000ull;
+ bool contactCoordinate(float value){return std::isfinite(value)&&std::abs(value)<=65536.f;}
+ bool contactRadius(float value){return contactCoordinate(value)&&value>=0;}
++bool canBlockLaser(const IceObjectState& ice){return ice.occupied&&ice.delay.current<=0&&ice.lifetime.current>5;}
+ void decrement(Timer& timer){timer.previous=timer.current;--timer.current;timer.time=float(timer.current);}
+ }
+ bool Host::fail(std::string reason,std::string& error){if(failure_.empty())failure_=std::move(reason);error=failure_;return false;}
+@@ -55,7 +56,7 @@ std::optional<std::uint32_t> Host::birth(IceBirthInput input,std::string& error)
+     const auto plan=prepareIceBirth(occupancy_,cursor_,input,slot.state,true);
+     if(!plan){fail("unsupported original ice birth/bucket domain",error);return std::nullopt;}
+     const auto bucket=(plan->requiredInsertions[0].managerHeadOffset-0x65a1cu)/12u;
+-    slot.state=plan->next;slot.bucket=bucket;
++    slot.state=plan->next;slot.bucket=bucket;slot.shattered=false;
+     buckets_[bucket].push_front(selection->slot);global_.push_front(selection->slot);slot.globalLink=global_.begin();
+     occupancy_[selection->slot]=1;cursor_=plan->selection.nextCursor;++stats_.objects;
+     return selection->slot;
+@@ -209,17 +210,63 @@ bool Host::freezePerfect(std::span<const bullet::Birth> bullets,PerfectFreezeRes
+         std::fill(scratchMask_.begin(),scratchMask_.end(),0);return checked(error);
+     }catch(...){return fail("perfect freeze owning callback threw",error);}
+ }
++bool Host::shatterSlot(Slot& slot,std::string& error){
++    if(slot.shattered)return true;
++    slot.shattered=true;
++    auto& ice=slot.state;const auto value=std::bit_cast<std::int32_t>(services_.random())%5;
++    ice.lifetime={value-1,value,float(value),NativeClockSource,1};
++    if(ice.mode==0){
++        const auto radius=float(double(ice.value)*3.799999952316284);
++        if(!services_.damage(ice.position,radius,error)||!error.empty())return fail(error.empty()?"original shatter damage source rejected":error,error);
++        ++stats_.shattered;
++    }
++    return true;
++}
+ bool Host::shatterBatch(std::string& error){
+-    for(auto& bucket:buckets_)for(const auto index:bucket){
+-        auto& ice=slots_[index].state;const auto value=std::bit_cast<std::int32_t>(services_.random())%5;
+-        ice.lifetime={value-1,value,float(value),NativeClockSource,1};
+-        if(ice.mode==0){
+-            const auto radius=float(double(ice.value)*3.799999952316284);
+-            if(!services_.damage(ice.position,radius,error)||!error.empty())return fail(error.empty()?"original shatter damage source rejected":error,error);
+-            ++stats_.shattered;
++    for(auto& bucket:buckets_)for(const auto index:bucket)if(!shatterSlot(slots_[index],error))return false;
++    return true;
++}
++std::vector<LaserTarget> Host::laserTargets() const {
++    std::vector<LaserTarget> targets;
++    for(const auto index:global_){
++        const auto& ice=slots_[index].state;
++        if(canBlockLaser(ice))targets.push_back({index,ice.position,ice.value*.5f});
++    }
++    return targets;
++}
++bool Host::shatterLaserContacts(std::span<const std::uint32_t> contacts,std::string& error){
++    if(contacts.empty())return true;
++    if(!configured_||executing_||!failure_.empty())return fail(failure_.empty()?"invalid laser shatter owner":failure_,error);
++    Guard guard(executing_);
++    try{
++        bool struck=false;
++        for(const auto index:contacts){
++            if(index>=slots_.size())return fail("laser contact refers to an unknown ice slot",error);
++            auto& slot=slots_[index];
++            if(!canBlockLaser(slot.state))continue;
++            if(!shatterSlot(slot,error))return false;
++            if(slot.state.mode==1)laserBrokeSeed_=true;
++            struck=true;
+         }
++        if(struck&&(!services_.sound(71,0,error)||!error.empty()))return fail(error.empty()?"laser shatter sound rejected":error,error);
++        return true;
++    }catch(...){return fail("laser shatter owning callback threw",error);}
++}
++bool Host::shatterLaserLine(Position source,float angle,float length,float width,std::string& error){
++    if(global_.empty())return true;
++    const auto cosine=std::cos(double(angle)),sine=std::sin(double(angle));
++    const double halfWidth=width*.5;
++    std::vector<std::uint32_t> contacts;
++    for(const auto index:global_){
++        const auto& ice=slots_[index].state;
++        if(!canBlockLaser(ice))continue;
++        const double x=double(ice.position.x)-source.x,y=double(ice.position.y)-source.y;
++        const auto along=x*cosine+y*sine,lateral=-x*sine+y*cosine;
++        const auto dx=along-std::clamp(along,0.,double(length)),dy=lateral-std::clamp(lateral,-halfWidth,halfWidth);
++        const double radius=ice.value*.5;
++        if(dx*dx+dy*dy<=radius*radius)contacts.push_back(index);
+     }
+-    return true;
++    return shatterLaserContacts(contacts,error);
+ }
+ bool Host::shatter(std::uint64_t animation,std::string& error){
+     scene_.interrupt(animation,1);if(!checked(error))return false;
+@@ -274,6 +321,10 @@ bool Host::tick(std::span<const bullet::Birth> bullets,std::string& error){
+             occupancy_[index]=0;bucket.erase(current);global_.erase(slot.globalLink);slot.globalLink={};--stats_.objects;
+         }
+         if(stats_.busy&&stats_.objects==0){
++            if(laserBrokeSeed_){
++                for(auto& activation:activations_)if(activation.active){scene_.interrupt(activation.animation,1);activation.active=false;}
++                laserBrokeSeed_=false;
++            }
+             const auto pixels=countIceMask(mask_);if(!pixels)return fail("original ice area mask invalid",error);
+             const Completion completion{stats_.power,*pixels,float(double(*pixels)/172032.*100.)};
+             const auto& complete=perfectBatch_?services_.perfectComplete:services_.complete;
+--- a/src/game/LaserLineHost.hpp
++++ b/src/game/LaserLineHost.hpp
+@@ -12,6 +12,7 @@
+ #include <functional>
+ #include <memory>
+ #include <optional>
++#include <span>
+ #include <string>
+ #include <vector>
+ 
+@@ -80,7 +81,8 @@ public:
+     using Selector3Begin=std::function<bool(std::string&)>;
+     using Selector3Input=std::function<std::optional<selector3::FrameInput>(std::string&)>;
+     using Selector3Contact=std::function<bool(unsigned,std::string&)>;
+-    bool setSelector3Services(Selector3Begin begin,Selector3Input input,Selector3Contact contact,Selector3Begin end,std::string& error);
++    using Selector3IceContact=std::function<bool(std::span<const std::uint32_t>,std::string&)>;
++    bool setSelector3Services(Selector3Begin begin,Selector3Input input,Selector3Contact contact,Selector3IceContact iceContact,Selector3Begin end,std::string& error);
+     bool birthSelector3(std::uint32_t owner,const selector3::Descriptor& descriptor,std::string& error);
+     using PositionReader=std::function<bool(float&,float&)>;
+     bool setSourceFromIdentifier(int identifier,PositionReader reader,std::string& error);
+@@ -111,6 +113,7 @@ private:
+     Selector3Begin selector3Begin_,selector3End_;
+     Selector3Input selector3Input_;
+     Selector3Contact selector3Contact_;
++    Selector3IceContact selector3IceContact_;
+     std::uint32_t epoch_=1,serial_=0x10000;
+     bool executing_=false;
+     std::string failure_;
