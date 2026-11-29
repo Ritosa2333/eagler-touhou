@@ -5,7 +5,7 @@ import { freezeHostRuntimes } from "../lib/runtime-generations.mjs";
 import { preparePc98WasmGzip } from "../lib/pc98-wasm-compression.mjs";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { cp, mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
+import { cp, link, mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import {originalResourceFileIds} from '../lib/contracts/resource-mode.mjs';
 import { basename, dirname, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,8 +23,9 @@ import {
   PRODUCT_FEATURE_POLICY,
   PRODUCT_GAMES,
   languagePriority,
+  productRequiresImport,
 } from "../lib/contracts/product-catalog.mjs";
-import { assertProductEntriesRegistered, normalizeProductSelection, selectProductEntries } from "../lib/product-selection.mjs";
+import { FORMAL_RELEASE_GAMES, assertProductEntriesRegistered, normalizeProductSelection, selectProductEntries } from "../lib/product-selection.mjs";
 import { createPublicationHostSeed } from "../lib/publication-host-seed.mjs";
 import { RESOURCE_MODE_EXTERNAL, RESOURCE_MODE_HOSTED, RESOURCE_MODE_IMPORT } from "../lib/contracts/resource-mode.mjs";
 import { BUILD_AUTHORITY_PUBLICATION, classifyBuildProfile } from "../lib/build-profile.mjs";
@@ -101,6 +102,11 @@ if (![RESOURCE_MODE_HOSTED, RESOURCE_MODE_EXTERNAL, RESOURCE_MODE_IMPORT].includ
 const serverResourceMode = noDownload ? RESOURCE_MODE_IMPORT : configuredResourceMode;
 const hostedResources = serverResourceMode === RESOURCE_MODE_HOSTED;
 const externalResources = serverResourceMode === RESOURCE_MODE_EXTERNAL;
+const preparedResources = args["prepared-resources"] ? required("prepared-resources") : null;
+const linkInputFiles = args["link-input-files"] === "1";
+if (preparedResources && (!hostedResources || args["site-manifest"])) {
+  throw new Error("--prepared-resources supplies a Hosted resource input and its own Site Manifest");
+}
 if (args["test-build"] !== undefined && !["0", "1"].includes(args["test-build"])) throw new Error("--test-build must be 0 or 1");
 const testBuild = args["test-build"] === "1";
 const buildProfile = args.profile;
@@ -108,10 +114,11 @@ const buildAuthority = classifyBuildProfile(buildProfile);
 if (!buildAuthority || buildProfile === "web-development") throw new Error("packaging requires an explicit web-validation-* or web-release-* --profile=NAME");
 const publicationBuild = buildAuthority === BUILD_AUTHORITY_PUBLICATION;
 const gameIds = normalizeProductSelection(args.games);
-if (!testBuild && gameIds.some(game => PRODUCT_GAMES[game].buildOptIn === true)) {
+const fullPublication = publicationBuild && args["runtime-release"] && gameIds.length === FORMAL_RELEASE_GAMES.length;
+if (!fullPublication && !testBuild && gameIds.some(game => PRODUCT_GAMES[game].buildOptIn === true)) {
   throw new Error('Opt-in adapters require an explicit --test-build=1 validation site');
 }
-if (publicationBuild && gameIds.some(game => PRODUCT_GAMES[game].buildOptIn === true)) {
+if (publicationBuild && !fullPublication && gameIds.some(game => PRODUCT_GAMES[game].buildOptIn === true)) {
   throw new Error('Opt-in adapters are not enabled for production release profiles');
 }
 assertReactFrontendGameCoverage(REACT_FRONTEND_ARTIFACT, gameIds);
@@ -121,7 +128,13 @@ const serverFeatureGames = gameIds.filter(game =>
   PRODUCT_GAMES[game].features.languages || PRODUCT_GAMES[game].features.thprac);
 const preloadGames = gameIds.filter(game => PRODUCT_GAMES[game].dataProvider === "emscripten-preload");
 const runtimeReleaseRoot = args["runtime-release"] ? resolve(args["runtime-release"]) : null;
-const runtimeRelease = runtimeReleaseRoot ? await verifyRuntimeRelease(runtimeReleaseRoot) : null;
+const selfHost = ["web-validation-self-host", "web-validation-self-host-import"].includes(buildProfile);
+const runtimeRelease = runtimeReleaseRoot
+  ? await verifyRuntimeRelease(runtimeReleaseRoot, { requiredGames: selfHost || fullPublication ? gameIds : undefined })
+  : null;
+if (linkInputFiles && !runtimeRelease) throw new Error("--link-input-files requires a verified Runtime Release");
+const copyProgramFile = linkInputFiles ? link : cp;
+if (preparedResources && !runtimeRelease) throw new Error("--prepared-resources requires a verified Runtime Release");
 if (externalRecoveryRequest) {
   if (!externalResources) throw new Error("External recovery context requires external resource mode");
   const requested = externalRecoveryRequest.requestedOverrides;
@@ -164,10 +177,10 @@ const builds = Object.fromEntries(gameIds.flatMap(game => [
       : required(`${game}-multiplayer-build`)]]
     : []),
 ]));
-const assets = hostedResources
-  ? Object.fromEntries(gameIds.map(game => [game, required(`${game}-assets`)]))
+const assets = hostedResources && !preparedResources
+  ? Object.fromEntries(gameIds.filter(game => !productRequiresImport(game)).map(game => [game, required(`${game}-assets`)]))
   : Object.fromEntries(gameIds.map(game => [game, null]));
-const dataAssets = hostedResources
+const dataAssets = hostedResources && !preparedResources
   ? Object.fromEntries(gameIds.map(game => [game, args[`${game}-data-assets`]
     ? resolve(args[`${game}-data-assets`]) : assets[game]]))
   : Object.fromEntries(gameIds.map(game => [game, null]));
@@ -175,10 +188,11 @@ const artworkDir = args["artwork-dir"] ? resolve(args["artwork-dir"]) : null;
 if ((hostedResources || publicationBuild) && !artworkDir) {
   throw new Error(`${publicationBuild ? "web-release" : "hosted"} packaging requires --artwork-dir=PATH for the normalized Launcher UI resources`);
 }
-const font = hostedResources ? required("font") : null;
+const font = preparedResources ? resolve(preparedResources, "shared/unifont.otf") : hostedResources ? required("font") : null;
 const bundledJapaneseFont = existsSync(resolve(project, "../common/fonts/msgothic.ttc"))
   ? resolve(project, "../common/fonts/msgothic.ttc") : resolve(project, "shared/msgothic.ttc");
-const vanillaFont = hostedResources ? (args["vanilla-font"] ? required("vanilla-font") : bundledJapaneseFont) : null;
+const vanillaFont = preparedResources ? resolve(preparedResources, "shared/msgothic.ttc")
+  : hostedResources ? (args["vanilla-font"] ? required("vanilla-font") : bundledJapaneseFont) : null;
 const ogg = Object.fromEntries(gameIds.map(game => [
   game,
   args[`${game}-ogg`] ? resolve(args[`${game}-ogg`]) : null,
@@ -305,7 +319,7 @@ for (const game of languageGames) {
   if (runtimeRelease && selected?.length && !runtimeRelease.games[game].features.languages) {
     throw new Error(`${game.toUpperCase()} Runtime Release does not attest language capability`);
   }
-  if (selected?.length && !languagePack) {
+  if (selected?.length && !languagePack && !preparedResources) {
     throw new Error(`${game.toUpperCase()} language allowlist requests downloadable packs, but no language-pack directory was provided`);
   }
   if (!languagePack) continue;
@@ -564,7 +578,8 @@ await mkdir(temporaryRoot, { recursive: true });
 await rm(staging, { recursive: true, force: true });
 try {
 const hostUiAssets = await copyFrontend();
-const hostManifestPath = args["site-manifest"] ? resolve(args["site-manifest"]) : null;
+const hostManifestPath = preparedResources ? resolve(preparedResources, SITE_MANIFEST_FILE)
+  : args["site-manifest"] ? resolve(args["site-manifest"]) : null;
 if (!hostedResources && !hostManifestPath) {
   throw new Error(`${serverResourceMode} packaging requires an explicit --site-manifest from a verified hosted build`);
 }
@@ -584,10 +599,19 @@ assertProductEntriesRegistered(manifest.games, "Site Manifest games");
 if (gameIds.some(game => !manifest.games[game])) {
   throw new Error(`Site Manifest is missing selected adapters: ${hostManifestPath || "generated publication Host seed"}`);
 }
-if (noDownload && runtimeRelease) {
+if ((noDownload || preparedResources) && runtimeRelease) {
   for (const game of gameIds) {
     if (manifest.games[game].gameData.layout !== runtimeRelease.games[game].dataLayout) {
-      throw new Error(`${game}: Site Manifest DATA layout must match the Runtime Release for --no-download`);
+      throw new Error(`${game}: Site Manifest DATA layout must match the Runtime Release`);
+    }
+  }
+}
+if (preparedResources) {
+  for (const game of languageGames) {
+    const declared = manifest.games[game].languageOptions.map(option => option.id);
+    const requested = serverFeatures[game].languages;
+    if (requested && !isDeepStrictEqual([...declared].sort(), [...requested].sort())) {
+      throw new Error(`${game}: prepared language packs do not match the feature configuration`);
     }
   }
 }
@@ -672,7 +696,7 @@ for (const game of gameIds.filter(id => PRODUCT_GAMES[id].runtimeFileLayout === 
     const source = resolve(builds[game], name), identity = await fileIdentity(source), expected = declared[name];
     if (identity.bytes !== expected.bytes || identity.sha256 !== expected.sha256) throw new Error(`${game}: Runtime identity mismatch: ${name}`);
     await mkdir(dirname(resolve(appRuntimeRoot, name)), { recursive: true });
-    await cp(source, resolve(appRuntimeRoot, name));
+    await copyProgramFile(source, resolve(appRuntimeRoot, name));
   }
   await writeFile(resolve(appRuntimeRoot, "runtime-files.json"), JSON.stringify({ schema: "eagler-touhou/runtime-directory/1", files: declared }, null, 2));
   entry.runtime = `runtime/${game}/${stem}.html?hosted=1&v=${await versionFiles(appRuntimeRoot, names)}`;
@@ -690,7 +714,7 @@ for (const game of gameIds.filter(id => PRODUCT_GAMES[id].runtimeFileLayout === 
       const source = resolve(multiplayerBuild, name), identity = await fileIdentity(source), expected = multiplayerDeclared[name];
       if (identity.bytes !== expected.bytes || identity.sha256 !== expected.sha256) throw new Error(`${game}: multiplayer Runtime identity mismatch: ${name}`);
       await mkdir(dirname(resolve(multiplayerRoot, name)), { recursive: true });
-      await cp(source, resolve(multiplayerRoot, name));
+      await copyProgramFile(source, resolve(multiplayerRoot, name));
     }
     await writeFile(resolve(multiplayerRoot, "runtime-files.json"), JSON.stringify({ schema: "eagler-touhou/runtime-directory/1", files: multiplayerDeclared }, null, 2));
     entry.multiplayerRuntime = `runtime/${game}/multiplayer/${stem}.html?hosted=1&v=${await versionFiles(multiplayerRoot, multiplayerNames)}`;
@@ -698,7 +722,7 @@ for (const game of gameIds.filter(id => PRODUCT_GAMES[id].runtimeFileLayout === 
   entry.features = publishedHostRuntimeFeatures(game, requestedFeatures, runtimeCapabilities);
   // External packaging inherits the hosted manifest's language catalogs; only
   // hosted/import assembly resets them before (re)publishing.
-  if (!externalResources) {
+  if (!externalResources && !preparedResources) {
     entry.languages = []; entry.languageOptions = [{ id: "ja", title: languageDisplayName("ja"), pack: null }];
   }
   const declaredOgg = entry.music?.ogg;
@@ -707,7 +731,9 @@ for (const game of gameIds.filter(id => PRODUCT_GAMES[id].runtimeFileLayout === 
     midi: declaredMidi,
     ...(declaredOgg ? { ogg: declaredOgg } : {}),
   };
-  if (serverResourceMode === RESOURCE_MODE_IMPORT) {
+  if (serverResourceMode === RESOURCE_MODE_IMPORT || productRequiresImport(game)) {
+    delete entry.package;
+    delete entry.gameData.source;
     const ogg = entry.music?.ogg;
     entry.offlineCompatibility = { schema: "eagler-touhou/offline-game-pack/1",
       runtimeCompatibility: { protocol: manifest.protocol, dataLayout: entry.gameData.layout, versionSource: "offline-pack" },
@@ -724,7 +750,7 @@ for (const game of gameIds.filter(id => PRODUCT_GAMES[id].runtimeFileLayout === 
         },
       } : {}),
     };
-  } else if (hostedResources) {
+  } else if (hostedResources && !preparedResources) {
     const dataFileId = product.package.dataFileId;
     const dataTarget = product.package.dataTarget;
     const dataPath = dataTarget.slice(1);
@@ -802,7 +828,7 @@ for (const game of preloadGames) {
   const appRuntimeFiles = ["html", "js", "wasm"].map(extension => `${game}.${extension}`);
   await assertAppManagedRuntimeShell(builds[game], game, "normal");
   for (const extension of ["html", "js", "wasm"]) {
-    await cp(resolve(builds[game], `${game}.${extension}`), resolve(appRuntimeRoot, `${game}.${extension}`));
+    await copyProgramFile(resolve(builds[game], `${game}.${extension}`), resolve(appRuntimeRoot, `${game}.${extension}`));
   }
   const runtimeVersion = await versionFiles(appRuntimeRoot, appRuntimeFiles);
   entry.runtime = `runtime/${game}/${game}.html?hosted=1&v=${runtimeVersion}`;
@@ -813,7 +839,7 @@ for (const game of preloadGames) {
     await mkdir(multiplayerRoot, { recursive: true });
     await assertAppManagedRuntimeShell(multiplayerBuild, game, "multiplayer");
     for (const extension of ["html", "js", "wasm"]) {
-      await cp(resolve(multiplayerBuild, `${game}.${extension}`), resolve(multiplayerRoot, `${game}.${extension}`));
+      await copyProgramFile(resolve(multiplayerBuild, `${game}.${extension}`), resolve(multiplayerRoot, `${game}.${extension}`));
     }
     multiplayerRuntimeVersion = await versionFiles(multiplayerRoot, appRuntimeFiles);
     entry.multiplayerRuntime = `runtime/${game}/multiplayer/${game}.html?hosted=1&v=${multiplayerRuntimeVersion}`;
@@ -854,7 +880,7 @@ for (const game of preloadGames) {
     };
     continue;
   }
-  if (externalResources) continue;
+  if (externalResources || preparedResources) continue;
   const gameRoot = resolve(staging, "games", game);
   await mkdir(gameRoot, { recursive: true });
   const dataFileId = product.package.dataFileId;
@@ -943,9 +969,11 @@ for (const game of preloadGames) {
   entry.package = { revision: descriptor.revision, descriptor: descriptorName };
 }
 
-if (externalResources) {
+if (externalResources || preparedResources) {
   const sourceRoot = dirname(hostManifestPath);
+  const copiedResources = new Map();
   for (const [game, entry] of Object.entries(manifest.games)) {
+    if (productRequiresImport(game)) continue;
     const pointer = entry.package;
     if (!pointer || typeof pointer.descriptor !== "string" || !pointer.descriptor ||
         basename(pointer.descriptor) !== pointer.descriptor) {
@@ -959,6 +987,29 @@ if (externalResources) {
     for (const [fileId, file] of Object.entries(descriptor.files)) {
       if (!/^(?:games|shared)\//.test(file.source)) {
         throw new Error(`${game}: external Package source is outside redirect-owned routes: ${fileId}`);
+      }
+      if (preparedResources) {
+        if (!file.source.startsWith(`games/${game}/`) && !["shared/unifont.otf", "shared/msgothic.ttc"].includes(file.source)) {
+          throw new Error(`${game}: prepared Package source is outside its content directory: ${fileId}`);
+        }
+        const known = copiedResources.get(file.source);
+        if (known) {
+          if (known.revision !== file.revision || known.bytes !== file.bytes) {
+            throw new Error(`${game}: inconsistent prepared resource identity: ${file.source}`);
+          }
+          continue;
+        }
+        const source = resolve(sourceRoot, file.source);
+        const identity = await fileIdentity(source);
+        if (identity.bytes !== file.bytes || !identity.sha256.startsWith(file.revision) ||
+            (file.sha256 && identity.sha256 !== file.sha256)) {
+          throw new Error(`${game}: invalid prepared resource identity: ${file.source}`);
+        }
+        const target = resolve(staging, file.source);
+        await mkdir(dirname(target), { recursive: true });
+        if (linkInputFiles && file.source.startsWith("games/")) await link(source, target);
+        else await cp(source, target);
+        copiedResources.set(file.source, file);
       }
     }
     await writeFile(resolve(staging, pointer.descriptor), `${JSON.stringify(descriptor, null, 2)}\n`);
@@ -1000,7 +1051,10 @@ const releaseCatalog = validateReleaseCatalog({
 });
 // Freeze only final program bytes after DATA assembly; game/package identities
 // are unchanged. Preserve older immutable directories when replacing a site.
-await freezeHostRuntimes(staging, manifest, { previousSite: args["previous-site"] ? resolve(args["previous-site"]) : output });
+await freezeHostRuntimes(staging, manifest, {
+  previousSite: args["previous-site"] ? resolve(args["previous-site"]) : output,
+  linkLooseFiles: linkInputFiles,
+});
 await preparePc98WasmGzip(staging);
 validateSiteManifest(manifest);
 await writeFile(resolve(staging, SITE_MANIFEST_FILE), `${JSON.stringify(manifest, null, 2)}\n`);

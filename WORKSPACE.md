@@ -4,8 +4,8 @@
 
 | 要做什么 | 从哪里开始 |
 | --- | --- |
-| 自托管、上线或更新网站 | [部署指南](launcher/docs/SELF_HOSTING.md) |
-| 从输入组装正式发布候选 | [发布候选](launcher/docs/RELEASE.md) |
+| 在自己的域名开站 | [自行托管](launcher/docs/SELF_HOSTING.md) |
+| 组装候选并更新官方站点 | [正式站点部署](launcher/docs/RELEASE.md) |
 | 改启动器或联调单作 | [启动器开发](launcher/docs/DEVELOPMENT.md)，源码在 `launcher/` |
 | 编译或适配游戏 | [各作开发指南](ports/README.md)，源码在 `ports/` |
 | 改共享运行库、浏览器桥或协议 | [公共库](common/README.md)，源码在 `common/` |

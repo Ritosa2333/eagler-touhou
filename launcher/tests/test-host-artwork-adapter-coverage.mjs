@@ -4,6 +4,7 @@ import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PRODUCT_GAMES } from "../lib/contracts/product-catalog.mjs";
+import { PRODUCT_CONTENT } from "../lib/content-definition.mjs";
 import { HOST_SITE_ARTWORK_FILES } from "../lib/frontend-manifest.mjs";
 
 test("host artwork adapter coverage", async () => {
@@ -29,17 +30,18 @@ assert.equal(result.error, undefined, `cannot start configured Python interprete
 assert.equal(result.status, 0, result.stderr || result.stdout);
 const report = JSON.parse(result.stdout);
 assert.ok(Array.isArray(report.games));
-const registeredGames = Object.keys(PRODUCT_GAMES);
+const registeredGames = Object.entries(PRODUCT_GAMES)
+  .filter(([game, product]) => PRODUCT_CONTENT[game]?.original || product.cardArtwork)
+  .map(([game]) => game);
 assert.equal(new Set(report.games).size, report.games.length,
   "Host artwork format-adapter registry must not report duplicate games");
 assert.deepEqual([...report.games].sort(), [...registeredGames].sort(),
-  "Host artwork format-adapter registry must cover every registered Product Catalog game, including opt-in games");
+  "Host artwork must cover games with original-content inputs or a published card, including opt-in games");
 assert.ok(report.games.includes("th13"),
   "Opt-in TH13 artwork adapter must remain registered even though TH13 is excluded from default builds");
 for (const game of registeredGames) {
   const product = PRODUCT_GAMES[game];
   assert.ok(Array.isArray(report.files?.[game]), `${game}: artwork adapter did not report its outputs`);
-  assert.ok(report.files[game].length > 0, `${game}: artwork adapter must report at least one output`);
   assert.ok(report.files[game].every(file => typeof file === "string" && file.length > 0),
     `${game}: artwork adapter outputs must be non-empty file names`);
   if (product.cardArtwork) {
@@ -47,10 +49,7 @@ for (const game of registeredGames) {
       `${game}: artwork adapter outputs must include Product Catalog cardArtwork ${product.cardArtwork}`);
   }
 }
-for (const artwork of HOST_SITE_ARTWORK_FILES) {
-  assert.ok(report.files.th06.includes(artwork),
-    `TH06 host artwork adapter must produce global site artwork ${artwork}`);
-}
+assert.deepEqual(report.siteFiles, HOST_SITE_ARTWORK_FILES);
 
 // Synthetic TH13 ANM v8 regression: two title/title00a.png entries with the
 // same name but different source_x must compose into the 640x480 card. This

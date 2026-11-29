@@ -1,6 +1,6 @@
 # 文档总表
 
-共 671 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
+共 674 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
 
 项目说明按当前目录重写；许可证保留原文，生成报告由各自工具更新。原有 498 份 Markdown 的逐篇去向见[旧文档去向](history/INDEX.md)。
 
@@ -11,15 +11,17 @@
 | 项目入口 | [README.md](../README.md) | 项目 README |
 | 项目入口 | [WORKSPACE.md](../WORKSPACE.md) | 工作区 |
 | 文档总表 | [docs/INDEX.md](INDEX.md) | 文档总表 |
-| 适配指南 | [docs/adaptation/README.md](adaptation/README.md) | 适配一个游戏 |
+| 适配指南 | [docs/adaptation/README.md](adaptation/README.md) | 接入启动器 |
 | 适配指南 | [docs/adaptation/build.md](adaptation/build.md) | 源码与构建 |
 | 适配指南 | [docs/adaptation/desktop-20261018.md](adaptation/desktop-20261018.md) | 桌面逐作运行记录 |
 | 适配指南 | [docs/adaptation/input.md](adaptation/input.md) | 键盘、手柄与触控 |
 | 适配指南 | [docs/adaptation/localization.md](adaptation/localization.md) | 语言与练习 |
+| 适配指南 | [docs/adaptation/maintenance.md](adaptation/maintenance.md) | 维护已有作品 |
 | 适配指南 | [docs/adaptation/multiplayer-lifecycle-20261025.md](adaptation/multiplayer-lifecycle-20261025.md) | 合作多人生命周期 ｜ 2026-10-25 |
 | 适配指南 | [docs/adaptation/multiplayer.md](adaptation/multiplayer.md) | 多人接入与规则 |
 | 适配指南 | [docs/adaptation/port-sync.md](adaptation/port-sync.md) | 普通版与多人版同步 |
 | 适配指南 | [docs/adaptation/presentation.md](adaptation/presentation.md) | 画面与声音 |
+| 适配指南 | [docs/adaptation/reconstruction.md](adaptation/reconstruction.md) | 重建原作行为与底层移植 |
 | 适配指南 | [docs/adaptation/record-template.md](adaptation/record-template.md) | 验证记录模板 |
 | 适配指南 | [docs/adaptation/room-start-20261019.md](adaptation/room-start-20261019.md) | 房间预加载与首帧确认 ｜ 2026-10-19 |
 | 适配指南 | [docs/adaptation/runtime.md](adaptation/runtime.md) | 启动与资源 |
@@ -284,9 +286,9 @@
 | Launcher | [launcher/docs/GAME_ADAPTER_CONTRACT.md](../launcher/docs/GAME_ADAPTER_CONTRACT.md) | Game Adapter 契约入口 |
 | Launcher | [launcher/docs/PWA.md](../launcher/docs/PWA.md) | 安装与离线使用 |
 | Launcher | [launcher/docs/README.md](../launcher/docs/README.md) | 启动器文档 |
-| Launcher | [launcher/docs/RELEASE.md](../launcher/docs/RELEASE.md) | 发布候选 |
+| Launcher | [launcher/docs/RELEASE.md](../launcher/docs/RELEASE.md) | 正式站点部署 |
 | Launcher | [launcher/docs/RUNTIME_STORAGE_TESTING.md](../launcher/docs/RUNTIME_STORAGE_TESTING.md) | Runtime 存档验证 |
-| Launcher | [launcher/docs/SELF_HOSTING.md](../launcher/docs/SELF_HOSTING.md) | 自托管 |
+| Launcher | [launcher/docs/SELF_HOSTING.md](../launcher/docs/SELF_HOSTING.md) | 自行托管 |
 | Launcher | [launcher/docs/SELF_HOSTING_REFERENCE.md](../launcher/docs/SELF_HOSTING_REFERENCE.md) | 自托管参考 |
 | Launcher | [launcher/docs/TOUCH_FUNCTION_KEY.md](../launcher/docs/TOUCH_FUNCTION_KEY.md) | 移动端 C 功能键 |
 | Launcher | [launcher/docs/TOUHOU_PROGRESS.md](../launcher/docs/TOUHOU_PROGRESS.md) | 东方作品进度 |
@@ -675,6 +677,6 @@
 | 协作约定 | [ports/th13/AGENTS.md](../ports/th13/AGENTS.md) | th13 端口局部入口 |
 | CI 与协作模板 | [.github/PULL_REQUEST_TEMPLATE.md](../.github/PULL_REQUEST_TEMPLATE.md) | 改动 |
 | 项目文档 | [docs/README.md](README.md) | 文档 |
-| 项目文档 | [docs/TOUHOU_PROGRESS.md](TOUHOU_PROGRESS.md) | 东方作品进度 |
+| 项目文档 | [docs/TOUHOU_PROGRESS.md](TOUHOU_PROGRESS.md) | TOUHOU_PROGRESS |
 | 项目文档 | [docs/pc98-server-build.md](pc98-server-build.md) | TH01–TH04 服务器构建 |
 | 项目文档 | [docs/th075-thcrap.md](th075-thcrap.md) | th075 语言资源准备 |

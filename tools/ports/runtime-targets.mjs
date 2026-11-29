@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {createReadStream} from 'node:fs';
 import {readFile} from 'node:fs/promises';
-import {resolve} from 'node:path';
+import {isAbsolute, resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {PRODUCT_GAMES} from '../../common/contracts/product-catalog.mjs';
 import {assertCliArguments} from '../testing/cli-options.mjs';
@@ -57,6 +59,48 @@ export function selectRuntimeInputs(config, required) {
   const missing = required.map(runtimeTargetKey).filter(key => !inputs.has(key));
   assert.deepEqual(missing, [], `Missing required Runtime inputs: ${missing.join(', ')}`);
   return required.map(target => inputs.get(runtimeTargetKey(target)));
+}
+
+async function identifyRuntimeInputFile(file) {
+  const hash = createHash('sha256');
+  let bytes = 0;
+  for await (const chunk of createReadStream(file)) {
+    bytes += chunk.length;
+    hash.update(chunk);
+  }
+  assert.ok(bytes > 0, `Empty test input: ${file}`);
+  return {bytes, sha256: hash.digest('hex')};
+}
+
+export async function identifyRuntimeInputs(target) {
+  const inventories = ['runtime-files.json', 'runtime-generation.json'];
+  let files, inventoryName;
+  for (const name of inventories) {
+    let inventory;
+    try {
+      inventory = JSON.parse(await readFile(resolve(target.runtime, name), 'utf8'));
+    } catch (error) {
+      if (error.code === 'ENOENT') continue;
+      throw error;
+    }
+    assert.ok(inventory.files && typeof inventory.files === 'object', `Missing file inventory: ${name}`);
+    files = Array.isArray(inventory.files)
+      ? Object.fromEntries(inventory.files.map(file => [file.path, file]))
+      : inventory.files;
+    assert.ok(Object.hasOwn(files, target.entry), `${name}: missing entry ${target.entry}`);
+    inventoryName = name;
+    break;
+  }
+  files ??= Object.fromEntries([target.entry, ...(target.files ?? [])].map(name => [name, null]));
+  const runtime = {};
+  for (const [name, expected] of Object.entries(files)) {
+    assert.ok(name && !isAbsolute(name) && !name.split(/[\\/]/).includes('..'), `Invalid program path: ${name}`);
+    const file = resolve(target.runtime, name);
+    const identity = await identifyRuntimeInputFile(file);
+    if (inventoryName) assert.deepEqual(identity, {bytes: expected.bytes, sha256: expected.sha256}, name);
+    runtime[name] = identity;
+  }
+  return {inventory: inventoryName ?? null, runtime, data: await identifyRuntimeInputFile(target.data)};
 }
 
 export function resultCoverage(requiredIds, results) {

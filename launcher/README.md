@@ -35,7 +35,7 @@
 ## 目录
 
 - [已上线作品](#已上线作品)
-- [Runtime 适配](#runtime-适配)
+- [游戏适配](#游戏适配)
   - [完整的原作体验](#完整的原作体验)
   - [输入设置](#输入设置)
   - [触控适配](#触控适配)
@@ -72,7 +72,7 @@
 
 其他作品的进度见[作品进度表](../docs/TOUHOU_PROGRESS.md)。抢先体验的作品在右上角菜单的「开发人员选项 → 测试版功能」里开启。
 
-## Runtime 适配
+## 游戏适配
 
 ### 完整的原作体验
 
@@ -141,7 +141,7 @@ WASD 布局保留原键位：方向键 / WASD 移动，Z / K 射击，X / J 使�
 
 ![启动器的作品库和游戏设置面板](docs/assets/readme/launcher.webp)
 
-- 提供统一的游戏入口，可以选择作品并启动对应的 Runtime。
+- 提供统一的游戏入口，可以选择作品并启动对应的游戏程序。
 - 作品库可以搜索、收藏、排序和分类。
 - 提供导入导出存档、Replay 等文件的界面。
 - 录像可以分文件夹管理，选中就能播放。
@@ -189,7 +189,7 @@ WASD 布局保留原键位：方向键 / WASD 移动，Z / K 射击，X / J 使�
 | 目录 | 内容 |
 | :--- | :--- |
 | [`launcher/`](README.md) | 启动器和联机大厅 |
-| [`ports/`](../ports/README.md) | 各作的 Runtime 和多人版 |
+| [`ports/`](../ports/README.md) | 各作移植源码，含多人版 |
 | [`common/`](../common/README.md) | 各作共用的运行库和契约 |
 | `services/` | Relay、TURN、资源路由和遥测 |
 | [`docs/`](../docs/README.md) | 适配流程、联机架构和作品进度 |
@@ -202,7 +202,7 @@ WASD 布局保留原键位：方向键 / WASD 移动，Z / K 射击，X / J 使�
 
 ## 许可证
 
-本仓库采用 [GNU General Public License v3.0 or later](LICENSE)。各游戏 Runtime 的许可证见对应仓库。
+本仓库采用 [GNU General Public License v3.0 or later](LICENSE)。各作移植源码的许可证见对应作品目录。
 
 完整的第三方来源、素材归属和许可信息见 [THIRD_PARTY.md](THIRD_PARTY.md) 与 [ASSETS.md](ASSETS.md)。
 
