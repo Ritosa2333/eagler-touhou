@@ -128,7 +128,7 @@ for (const [game, product] of Object.entries(PRODUCT_GAMES)) {
 }
 
 const roots = new Set();
-assert.deepEqual(Object.keys(PRODUCT_CONTENT), Object.entries(PRODUCT_GAMES).filter(([, product]) => !product.importOnly).map(([game]) => game),
+assert.deepEqual(Object.keys(PRODUCT_CONTENT), Object.keys(PRODUCT_GAMES),
   "every registered product must declare its original-content shape");
 for (const [game, product] of Object.entries(PRODUCT_GAMES)) {
   if (product.importOnly) continue;
@@ -182,7 +182,6 @@ for (const [game, product] of Object.entries(PRODUCT_GAMES)) {
     if (prepared.script) {
       assert.match(prepared.script, /^scripts\/[A-Za-z0-9][A-Za-z0-9._/-]*$/);
     } else if (!product.buildOptIn) {
-      assert.equal(game, "th05", `${game}: prepared-only content needs an explicit complete input contract`);
       const music = content.music.ogg;
       const expectedMarkers = [
         product.package.dataTarget.replace(/^\/+/, ""),

@@ -112,7 +112,7 @@ flowchart LR
 
 ### 7. 挂进 eagler-touhou 做本地网页验收
 
-按 [AGENTS.md](../AGENTS.md) 与 [DEVELOPMENT.md](../../../launcher/docs/DEVELOPMENT.md)；本地能跑即可，`testOnly` + `buildOptIn`。
+按 [AGENTS.md](../AGENTS.md) 与 [DEVELOPMENT.md](../../../launcher/docs/DEVELOPMENT.md)；本地能跑即可，`testOnly`（与 th01 相同：默认构建收录、测试版功能入口可见）。
 
 **7.1** `dotnet publish` → `npm run stage:eagler` → `build-eagler/`。
 

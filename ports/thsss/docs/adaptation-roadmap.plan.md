@@ -172,7 +172,7 @@ flowchart TD
 
 **eagler 对标文档（最小）**
 
-- [product-catalog.mjs](../../../common/contracts/product-catalog.mjs) `thsss`：`features.thprac: true`，`thpracRuntime: { session: "native" }`；**保持** `testOnly` / `buildOptIn`
+- [product-catalog.mjs](../../../common/contracts/product-catalog.mjs) `thsss`：`features.thprac: true`，`thpracRuntime: { session: "native" }`；**保持** `testOnly`（默认构建收录，测试版功能入口可见）
 - 新增 [ports/thsss/PRACTICE.md](../../../ports/thsss/PRACTICE.md)：功能表、键位、Replay 元数据、与上游差异
 - 新增 [ports/thsss/ADAPTATION.md](../../../ports/thsss/ADAPTATION.md) **仅**「语言与练习」PRACTICE-01..08 表（链到 localization.md）；其它章节本轮不开全文
 - [ports/thsss/README.md](../../../ports/thsss/README.md) 链到 PRACTICE / ADAPTATION；`thpracEnabled=false` 时原版 StageSelect 仍可用

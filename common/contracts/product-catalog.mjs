@@ -240,7 +240,6 @@ export const PRODUCT_GAMES = Object.freeze({
     }),
     thsss: Object.freeze({
         testOnly: true,
-        buildOptIn: true,
         runtimeResourceTransport: "resources",
         cardArtwork: "thsss-card.webp",
         number: "SSS",

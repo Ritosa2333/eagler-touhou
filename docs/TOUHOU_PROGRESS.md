@@ -79,7 +79,7 @@ th05 的启动器单机与联机现使用 Goan114 的 uth05win 系原生运行�
 - th17 的[导入记录](../archive/th17-development-20261030/README.md)只有交付文件身份。SteinsGateON 的独立来源仓库尚未核实。
 - th19 的[原始交付](migration/th19-eagler-20261104.json)缺少提交历史。表中署名以[接入及后续提交](https://github.com/Ritosa2333/eagler-touhou/commits/main/ports/th19/)为依据，未覆盖初始快照的完整作者名单。
 - th18 的 SDL3 桌面版和 Web 版均有上游运行记录，Web 已验证标题、一面开局和暂停恢复，尚未接入启动器。见[独立项目记录](https://github.com/owo-aya/th18)。
-- thsss 以 `testOnly`／`buildOptIn` 试验入口接入；VERIFY 逐帧对照暂不收口。见[适配表](../ports/thsss/ADAPTATION.md)与[子树登记](migration/thsss-subtree-20261122.md)。
+- thsss 以 `testOnly` 试验入口接入（默认构建收录、开启测试版功能后可见）；VERIFY 逐帧对照暂不收口。见[适配表](../ports/thsss/ADAPTATION.md)与[子树登记](migration/thsss-subtree-20261122.md)。
 
 th11 的高刷与回滚验收见[高刷记录](../ports/th11/docs/records/2026-10-24-display-high-refresh.md)和[多人生命周期验收](adaptation/multiplayer-lifecycle-20261025.md)。th15 的回滚和旁观入口见[多人开发指南](../ports/th15-mp/docs/DEVELOPMENT.md)，双人和三人的重开、录像及旁观恢复见同一份生命周期验收。
 
