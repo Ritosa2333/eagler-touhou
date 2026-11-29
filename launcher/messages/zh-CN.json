@@ -2176,7 +2176,7 @@
   "account_register": "注册",
   "account_registerTitle": "注册账号",
   "account_username": "用户名",
-  "account_usernameHelp": "不可修改，在登录和个人主页链接中使用。",
+  "account_usernameHelp": "3–12 位，仅限英文字母、数字、下划线（_）和英文句点（.）。不可修改，用于登录和个人主页链接。",
   "account_nickname": "昵称",
   "account_nicknameHelp": "可在个人资料中修改的显示名。",
   "account_usernamePlaceholder": "填写用户名",

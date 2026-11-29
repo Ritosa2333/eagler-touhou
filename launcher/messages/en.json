@@ -2176,7 +2176,7 @@
   "account_register": "Sign up",
   "account_registerTitle": "Create an account",
   "account_username": "Username",
-  "account_usernameHelp": "Used to sign in and in your profile URL. It cannot be changed.",
+  "account_usernameHelp": "3–12 characters: English letters, numbers, underscores (_) and periods (.) only. Used to sign in and in your profile URL. It cannot be changed.",
   "account_nickname": "Nickname",
   "account_nicknameHelp": "Other players see this name. You can change it in your profile.",
   "account_usernamePlaceholder": "Your username",

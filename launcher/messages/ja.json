@@ -2176,7 +2176,7 @@
   "account_register": "新規登録",
   "account_registerTitle": "アカウントを作成",
   "account_username": "ユーザー名",
-  "account_usernameHelp": "ログインとプロフィールのURLに使われます。変更はできません。",
+  "account_usernameHelp": "3～12文字の半角英数字、アンダースコア（_）、ピリオド（.）のみ使用できます。ログインとプロフィールのURLに使われ、変更はできません。",
   "account_nickname": "ニックネーム",
   "account_nicknameHelp": "他のプレイヤーに表示される名前です。プロフィールから変更できます。",
   "account_usernamePlaceholder": "ユーザー名を入力",
