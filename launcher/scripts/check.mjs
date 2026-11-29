@@ -85,8 +85,13 @@ for (const config of ['tsconfig.ui-rewrite.json', 'tsconfig.ui-rewrite.tools.jso
 }
 await run(process.execPath, ["scripts/build-launcher.mjs", "--force"]);
 
-await run(process.execPath, ['scripts/check-javascript-syntax.mjs', ...javascriptFiles]);
-if (pythonFiles.length) await run("python", ["scripts/check-python-syntax.py", ...pythonFiles]);
+// Keep Windows process arguments below its command-line limit in a monorepo.
+for (let offset = 0; offset < javascriptFiles.length; offset += 64) {
+  await run(process.execPath, ['scripts/check-javascript-syntax.mjs', ...javascriptFiles.slice(offset, offset + 64)]);
+}
+for (let offset = 0; offset < pythonFiles.length; offset += 64) {
+  await run("python", ["scripts/check-python-syntax.py", ...pythonFiles.slice(offset, offset + 64)]);
+}
 
 // App Shell generation is build output only. The repository gate exercises the
 // builder without writing a generated Service Worker into the source tree.

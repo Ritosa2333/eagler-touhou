@@ -9,6 +9,8 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(EAGLER_COMMON_ROOT "${CMAKE_SOURCE_DIR}/../../common"
     CACHE PATH "Shared monorepo common source")
 
+set(TH_GOTHIC_FONT_FILE "${EAGLER_COMMON_ROOT}/fonts/msgothic.ttc" CACHE FILEPATH "Shared Ume Gothic runtime font")
+
 option(TH_EXTERNAL_ASSETS "Do not bundle original game assets" OFF)
 option(TH_DEV_TOOLS "Enable developer-only tools (e.g. F5 logic fast-forward). Keep OFF in release builds." OFF)
 option(TH_WEB_SHARED_FONT "Let the Web host install runtime fonts instead of embedding them" OFF)
@@ -164,7 +166,9 @@ endif()
 if(NOT EMSCRIPTEN AND NOT ANDROID AND NOT APPLE)
     add_custom_command(TARGET ${TH_EXEC_NAME} POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                "${TH06_ASSET_ROOT}/msgothic.ttc" "$<TARGET_FILE_DIR:${TH_EXEC_NAME}>/msgothic.ttc"
+                "${TH_GOTHIC_FONT_FILE}" "$<TARGET_FILE_DIR:${TH_EXEC_NAME}>/msgothic.ttc"
+          COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                  "${EAGLER_COMMON_ROOT}/fonts/Umefont.LICENSE.html" "$<TARGET_FILE_DIR:${TH_EXEC_NAME}>/Umefont.LICENSE.html"
         VERBATIM)
     if(TH_ENABLE_THCRAP OR TH_ENABLE_THPRAC)
         add_custom_command(TARGET ${TH_EXEC_NAME} POST_BUILD
@@ -274,7 +278,8 @@ if(EMSCRIPTEN)
             file(COPY_FILE "${TH06_ASSET_ROOT}/${asset}" "${TH06_WEB_ASSET_STAGE}/${asset}")
         endforeach()
         if(NOT TH_WEB_SHARED_FONT)
-            file(COPY_FILE "${TH06_ASSET_ROOT}/msgothic.ttc" "${TH06_WEB_ASSET_STAGE}/msgothic.ttc")
+            file(COPY_FILE "${TH_GOTHIC_FONT_FILE}" "${TH06_WEB_ASSET_STAGE}/msgothic.ttc")
+            file(COPY_FILE "${EAGLER_COMMON_ROOT}/fonts/Umefont.LICENSE.html" "${TH06_WEB_ASSET_STAGE}/Umefont.LICENSE.html")
             if(TH_ENABLE_THCRAP OR TH_ENABLE_THPRAC)
                 file(COPY_FILE "${TH_UNIFONT_FILE}" "${TH06_WEB_ASSET_STAGE}/unifont.otf")
             endif()
@@ -369,7 +374,8 @@ if(APPLE)
     enable_language(OBJCXX)
 
     set(TH06_APP_RESOURCES
-        "${CMAKE_SOURCE_DIR}/assets/msgothic.ttc"
+        "${TH_GOTHIC_FONT_FILE}"
+        "${EAGLER_COMMON_ROOT}/fonts/Umefont.LICENSE.html"
         "${CMAKE_SOURCE_DIR}/assets/紅魔郷CM.DAT"
         "${CMAKE_SOURCE_DIR}/assets/紅魔郷ED.DAT"
         "${CMAKE_SOURCE_DIR}/assets/紅魔郷IN.DAT"

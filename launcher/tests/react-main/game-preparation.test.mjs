@@ -889,6 +889,26 @@ test('room native preload mounts the complete OGG set before reporting prepared'
   assert.equal(r.writes.length,writes,'Start cannot repeat music/FS loading');
   assert.equal(installs.length,downloads,'Start cannot download missing music in the background');
 });
+
+test('import-only launch waits for two locally converted tracks instead of falling back to silence',async()=>{
+  const initial=generation(),site=host(),gate=deferred(),requests=[];
+  initial.descriptor.runtimeRequirement.dataLayout=site.games.th06.gameData.layout;
+  site.shared={resourceMode:'import'};
+  site.games.th06.offlineCompatibility={schema:'eagler-touhou/offline-game-pack/1',
+    runtimeCompatibility:{protocol:'eagler-touhou/1',dataLayout:site.games.th06.gameData.layout,versionSource:'offline-pack'},
+    requiredShared:['/msgothic.ttc','/unifont.otf'],languages:{source:'offline-pack',baseline:['ja']}};
+  const f=acquisitionFixture({current:initial,hostValue:site}),r=runtimeFixture();
+  const task={getSnapshot:()=>({generation:f.current,done:false,completed:0,total:4}),
+    waitFor:async ids=>{requests.push(ids);await gate.promise;const next=added(initial,ids);f.setCurrent(next);return next;}};
+  const acquisition={...f.acquisition,getOriginalMusicTask:()=>task};
+  let settled=false;
+  const pending=api.prepareGame(gameInput(f,settingsFixture({music:'ogg-stream'}),{acquisition,runtime:r.service})).then(value=>{settled=true;return value;});
+  for(let n=0;n<100&&!requests.length;n++)await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(requests,[['track-1','track-2']]);assert.equal(settled,false);
+  gate.resolve();const result=await pending;
+  assert.equal(result.music,'ogg-stream');assert.deepEqual(result.plan.localOgg.fileIds,['track-1','track-2']);
+  assert.equal(result.plan.generation.files['track-3'],undefined);
+});
 test('main 5768 and music availability original: exactly two OGG tracks gate startup, DATA stays pinned, remaining tracks start after launch', async () => {
   const initial = generation(), order = [], installs = [], progress = [], third = deferred(), state = settingsFixture({music: 'ogg-full'});
   let f;
@@ -918,6 +938,64 @@ test('main 5768 and music availability original: exactly two OGG tracks gate sta
   assert.ok(r.retained.some(value => value.id === initial.id)); assert.ok(r.writes.includes('/bgm/track-4.ogg'));
   assert.ok(localEvents > 0); assert.equal(progress.length, localEvents,
     'main 5858 remote progressive FS attachment never emits local-OGG ready/progress');
+});
+
+for (const closeEarly of [false, true]) test(`original conversion attaches committed music to its own running instance (close early: ${closeEarly})`, async () => {
+  const initial = generation({ogg:['track-1', 'track-2']}), final = added(initial, ['track-3', 'track-4']);
+  const gate = deferred(), listeners = new Set(), progress = [], state = settingsFixture({music:'ogg-stream'});
+  let status = {generation:initial, completed:2, total:4, name:'track-3.ogg', done:false, error:null};
+  const original = {done:gate.promise, getSnapshot:() => status,
+    subscribe(listener) {listeners.add(listener); return () => listeners.delete(listener);},
+    waitFor:async () => {await gate.promise; return final;}};
+  const f = acquisitionFixture({current:initial, catalogValue:catalog('new-remote-revision')});
+  const acquisition = {...f.acquisition, getOriginalMusicTask:() => original};
+  const r = runtimeFixture([]);
+  const prepared = await api.prepareGame(gameInput(f, state, {acquisition, runtime:r.service, onProgress:value => progress.push(value)}));
+  await r.service.launch(); const background = prepared.startBackground(); await flush();
+  assert.equal(r.writes.filter(path => path.endsWith('.ogg')).length, 2);
+  assert.ok(progress.some(value => value.presentation?.phase === 'converting'));
+  if (closeEarly) await r.service.close();
+  status = {...status, generation:final, completed:4, done:true}; for (const listener of listeners) listener(); gate.resolve();
+  await background;
+  assert.equal(r.writes.filter(path => path.endsWith('.ogg')).length, closeEarly ? 2 : 4);
+  assert.equal(listeners.size, 0);
+  assert.equal(f.calls.includes('background'), false, 'a remote package update must not replace an active original import');
+});
+
+test('startup reuses required shared fonts before consulting a remote publication',async()=>{
+  const initial=generation();initial.game='th10';initial.descriptor={...initial.descriptor,game:'th10'};
+  const required=api.PRODUCT_GAMES.th10.requiredShared;assert.ok(required.length);
+  for(const id of initial.descriptor.base.files)if(required.includes(initial.descriptor.files[id].target))delete initial.files[id];
+  const ready=structuredClone(initial);
+  required.forEach(target=>{const id=Object.keys(ready.descriptor.files).find(id=>ready.descriptor.files[id].target===target);ready.files[id]=ref(id);});
+  const acquisition={reuseSharedFonts:async(value,targets)=>{assert.equal(value,initial);assert.deepEqual(targets,required);return ready;},getPublication:async()=>assert.fail('cached fonts must work offline')};
+  assert.equal(await api.ensureRequiredSharedResources(initial,acquisition),ready);
+});
+
+test('zero-track local import enters preparation and waits only for the startup pair',async()=>{
+  const initial=generation(), pair=added(initial,['track-1','track-2']), gate=deferred();
+  let requested,finished=false;
+  const progress=[];
+  const acquisition={getOriginalMusicTask:()=>({getSnapshot:()=>({generation:initial,completed:0,total:4,done:false}),
+    waitFor:async ids=>{requested=ids;await gate.promise;return pair;}})};
+  const pending=api.ensureOggStartup({generation:initial,productId:'th06',music:'ogg-stream',acquisition,translate:t,onProgress:value=>progress.push(value)})
+    .then(value=>{finished=true;return value;});
+  await flush();assert.equal(finished,false);assert.deepEqual(requested,['track-1','track-2']);
+  assert.ok(progress.some(value=>value.presentation?.phase==='converting' && value.presentation.loaded===0));
+  gate.resolve();const result=await pending;assert.equal(result.generation,pair);assert.equal(result.music,'ogg-stream');
+  assert.equal(pair.files['track-3'],undefined);
+});
+
+test('complete-soundtrack preparation waits for the local converter instead of downloading another package', async () => {
+  const initial = generation({ogg:['track-1','track-2']}), final = added(initial, ['track-3','track-4']), gate = deferred();
+  let requested, finished = false;
+  const acquisition = {getOriginalMusicTask:() => ({getSnapshot:() => ({generation:initial}),
+    waitFor:async ids => {requested = ids; await gate.promise; return final;}})};
+  const pending = api.ensureOggStartup({generation:initial, productId:'th06',music:'ogg-stream',acquisition,completeSet:true,translate:t})
+    .then(result => {finished = true; return result;});
+  await flush(); assert.equal(finished, false);
+  assert.deepEqual(requested, ['track-1','track-2','track-3','track-4']);
+  gate.resolve(); const result = await pending; assert.equal(result.generation, final); assert.equal(result.music, 'ogg-stream');
 });
 
 test('main concurrent OGG startup waits for both tracks even when the second finishes first', async () => {

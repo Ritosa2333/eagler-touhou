@@ -56,7 +56,7 @@ export const DEVELOPMENT_CONTENT = Object.freeze({
   shared: Object.freeze({
     vanillaFont: process.env.EAGLER_DEVELOPMENT_VANILLA_FONT
       ? projectRelativePath(process.env.EAGLER_DEVELOPMENT_VANILLA_FONT)
-      : ws("th06", "assets", "msgothic.ttc"),
+      : projectRelativePath(resolve(project, "../common/fonts/msgothic.ttc")),
     unicodeFont: process.env.EAGLER_DEVELOPMENT_UNICODE_FONT
       ? projectRelativePath(process.env.EAGLER_DEVELOPMENT_UNICODE_FONT)
       : ws("dependencies", "unifont-15.1.05", "unifont-15.1.05.otf"),

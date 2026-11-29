@@ -14,9 +14,11 @@ const args = Object.fromEntries(process.argv.slice(2).map(value => {
   if (!value.startsWith('--') || at < 3) throw Error(`Invalid argument: ${value}`);
   return [value.slice(2, at), value.slice(at + 1)];
 }));
-if (!args.content || !args.font || !args.output) {
-  throw Error('Usage: node scripts/package-th09-local.mjs --content=DIR --font=FILE --output=FILE.zip');
+if (!args.content || !args.output) {
+  throw Error('Usage: node scripts/package-th09-local.mjs --content=DIR [--font=FILE] --output=FILE.zip');
 }
+const bundledFont=resolve(import.meta.dirname,'../../common/fonts/msgothic.ttc');
+const selectedFont=args.font?resolve(args.font):bundledFont;
 
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const files = {}, entries = {}, baseFiles = ['game-data', 'shared-msgothic'], oggFiles = [];
@@ -29,7 +31,8 @@ async function add(id, path, source, target) {
 }
 const root = resolve(args.content);
 await add('game-data', resolve(root, 'th09.data'), 'games/th09/th09.data', PRODUCT_GAMES.th09.package.dataTarget);
-await add('shared-msgothic', resolve(args.font), 'shared/msgothic.ttc', '/msgothic.ttc');
+await add('shared-msgothic', selectedFont, 'shared/msgothic.ttc', '/msgothic.ttc');
+if((await readFile(selectedFont)).equals(await readFile(bundledFont)))entries['Umefont.LICENSE.html']=new Uint8Array(await readFile(resolve(bundledFont,'../Umefont.LICENSE.html')));
 for (const name of PRODUCT_CONTENT.th09.music.ogg.files) {
   const id = `ogg:${name}`;
   await add(id, resolve(root, 'music', name), `games/th09/music/ogg/${name}`, `/music/${name}`);

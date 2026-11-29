@@ -75,6 +75,13 @@ function acquisition(published) {
     metadata: {getSnapshot: () => ({siteManifest: null, releaseCatalog: published.catalog}), initialize: async () => {}},
     fetchImpl: published.fetchImpl});
 }
+test('DATA-import policy rejects remote repair before requesting publication or payload',async()=>{
+  const installed=await install();await damage(installed,'data');
+  const published=publication();
+  await assert.rejects(api.repairInstalledPackage(installed,{...published.options,allowRemoteFile:id=>id!=='data'}),/local import required/);
+  assert.deepEqual(published.requests,[]);
+  assert.equal((await api.store.readCurrentPackageGeneration('th06')).generation.id,installed.generation.id);
+});
 const request = {productId: 'th06', music: 'none', language: 'ja'};
 
 test('healthy installed resources launch offline without consulting the publication', async () => {

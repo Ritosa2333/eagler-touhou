@@ -153,7 +153,7 @@ export async function reusableHostedBase(projectRoot, layout, { siteUrl } = {}) 
       return false;
     }
   }
-  for (const root of [layout.runtimeRelease, layout.shared, ...GAMES.map(game => layout.games[game])]) {
+  for (const root of [layout.runtimeRelease, layout.shared, resolve(projectRoot, '../common/fonts'), ...GAMES.map(game => layout.games[game])]) {
     if (await treeHasFileNewerThan(root, generatedAt)) return false;
   }
   if (existsSync(layout.config) && (await stat(layout.config)).mtimeMs > generatedAt) return false;
@@ -171,14 +171,8 @@ async function resolveFonts(projectRoot, layout) {
   if (!await fileExists(unicode)) throw new Error(`Unicode font not found: ${unicode}`);
 
   let japanese = layout.bundledFonts.japanese;
-  if (!japanese && process.platform === "win32" && process.env.WINDIR) {
-    const windowsFont = resolve(process.env.WINDIR, "Fonts", "msgothic.ttc");
-    if (await fileExists(windowsFont)) japanese = windowsFont;
-  }
-  if (!japanese) {
-    japanese = unicode;
-    console.warn("[Build] Japanese runtime font is not bundled; using the Unicode font fallback");
-  }
+  japanese ||= resolve(projectRoot, "../common/fonts/msgothic.ttc");
+  if (!await fileExists(japanese)) throw new Error(`Japanese font not found: ${japanese}`);
   return Object.freeze({ unicode, japanese });
 }
 
@@ -396,7 +390,7 @@ async function prepareOgg(projectRoot, layout, python, preparedContent) {
   return Object.freeze(roots);
 }
 
-export async function buildHostedSite({ projectRoot, hostRoot, music = "midi,ogg", python = "python", siteUrl } = {}) {
+export async function buildHostedSite({ projectRoot, hostRoot, music = "midi,ogg", python = "python", siteUrl, gameDataImportOnly = false } = {}) {
   const frontend = await resolveHostFrontend({ projectRoot, siteUrl });
   const layout = await inspectHostWorkspace(hostRoot, { music });
   const modes = [...layout.music];
@@ -419,6 +413,7 @@ export async function buildHostedSite({ projectRoot, hostRoot, music = "midi,ogg
     const args = [
       script(projectRoot, "scripts/package-server.mjs"),
       `--output=${layout.site}`,
+      ...(gameDataImportOnly ? ['--game-data-import-only=1'] : []),
       ...(frontend.siteUrl ? [`--site-url=${frontend.siteUrl}`] : []),
       `--font=${fonts.unicode}`,
       `--vanilla-font=${fonts.japanese}`,

@@ -83,6 +83,8 @@ export interface SiteManifestShared {
   runtimeManifest?: typeof RUNTIME_MANIFEST_FILE;
   testBuild?: boolean;
   resourceMode: ResourceMode;
+  /** Require local original game data and music; fonts and translations may download. */
+  gameDataImportOnly?: boolean;
   vanillaFont?: string;
   unicodeFont?: string;
   netplayRelay?: string;
@@ -273,6 +275,9 @@ export function validateSiteManifest(value: unknown): SiteManifest {
   }
   const resourceMode = normalizeResourceMode(value.shared.resourceMode);
   if (!resourceMode) throw new Error("invalid Site Manifest resource mode");
+  if (value.shared.gameDataImportOnly !== undefined && typeof value.shared.gameDataImportOnly !== 'boolean') {
+    throw new Error('invalid Site Manifest gameDataImportOnly flag');
+  }
   if (resourceMode === RESOURCE_MODE_HOSTED &&
       (typeof value.shared.vanillaFont !== "string" || typeof value.shared.unicodeFont !== "string")) {
     throw new Error("hosted Site Manifest is missing shared fonts");
