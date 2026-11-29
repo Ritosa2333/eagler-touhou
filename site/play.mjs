@@ -1,4 +1,5 @@
 import {fetchResource,isImportedResourceMode} from './resource-fetch.mjs';
+import {loadSharedFonts,uploadMenuText} from './runtime/shared-text.mjs';
 import {readWorldDrawRecords} from './runtime/world-presentation.mjs';
 import {mountWebInput} from './runtime/web-input.mjs';
 import {mountStageGamepad,mappedGamepadCodes,rawGamepadDirections,readBrowserGamepad} from './runtime/gamepad-input.mjs';
@@ -921,7 +922,6 @@ async function loadingDeadline(operation, resource, cancel){
 }
 
 function startupFailure(problem){
-  document.querySelector('#loading').hidden=true;
   const selector=document.querySelector('#variant'),option=document.createElement('option');
   option.textContent='加载失败，请刷新重试';selector.replaceChildren(option);selector.disabled=true;
   const box=document.querySelector('#error');box.hidden=false;
@@ -966,7 +966,7 @@ const [renderer,draws,timing,inspector,sound]=await loadingDeadline(Promise.all(
 launcherContext?.signal.throwIfAborted();
 const {OwnedNativeTitleRecordStore,nativeRouteScorePacket,originalResultModel,originalResultPacket,persistOwnedNativeScoreCapture}=sound;
 const {OwnedPracticeSpellMedalStore,nativeSpellMedalFlags,SPELL_MEDAL_CARDS}=sound;
-const {WebGlRenderer}=renderer,{OriginalPresentationFPS,originalFPSDraws,originalFPSText,decodeDrawBuffer,orderDrawLayers,messageTextLayout,loadOriginalStageTextBank,drawOriginalStageText,loadOriginalHelpPage,splitOriginalMenuDraws,originalHelpPagePins,loadOriginalMainMusicRasters,disposeOriginalMainMusicRasters,uploadOriginalMainMusicRequest,decodeOriginalMainMusicPNG,loadOriginalResultFont,uploadOriginalResultTextRequest}=draws,{FrameStepper,WorldPresentationInterpolator,renderInterpolationPhase}=timing,
+const {WebGlRenderer}=renderer,{OriginalPresentationFPS,originalFPSDraws,originalFPSText,decodeDrawBuffer,orderDrawLayers,messageTextLayout,loadOriginalStageTextBank,drawOriginalStageText,loadOriginalHelpPage,splitOriginalMenuDraws,originalHelpPagePins}=draws,{FrameStepper,WorldPresentationInterpolator,renderInterpolationPhase}=timing,
   {safeAssetUrl}=inspector,{GameSoundQueue,StageMusic,OriginalPauseController,MenuAudioGate,OwnedMenuSoundLedger,consumeMenuSoundWindow,OwnedReplayStore,originalReplayPreviewPacket,originalReplayNameContextPacket,OwnedLastNameFieldStore,originalNameProfilePacket,OriginalMainMenuController,OriginalMainSettingsStore,OriginalTitleAudio,TitleSoundWindowConsumer,OwnedReplayPlayback,clearOwnedWebSaveData}=sound,{parseStd,StageBackground}=renderer;
 if([WebGlRenderer,decodeDrawBuffer,orderDrawLayers,FrameStepper,WorldPresentationInterpolator,renderInterpolationPhase,OriginalPresentationFPS,originalFPSDraws,originalFPSText,safeAssetUrl,GameSoundQueue,StageMusic].some(value=>typeof value!=='function')){
   throw new Error('运行页依赖接口不完整，请重启本地预览服务后刷新。');
@@ -1561,10 +1561,10 @@ async function saveThpracReplayFromMenu({slot,name:nameText,overwrite}){
   await refreshThpracReplaySlots();return '练习录像已保存 No.'+String(slot+1).padStart(2,'0');
  }finally{state.thpracReplaySaving=false;}
 }
-async function watchThpracReplayFromMenu(slot){
+async function watchThpracReplayFromMenu(slot,selectedRow){
  if(menu.launching||state.handoff||state.thpracReplaySaving||state.replayPlayback)throw new Error('Replay playback owner is busy');
  const store=state.replayStore??=new OwnedReplayStore(),module=state.module,action=state.action;
- const row=(await store.observe())[slot];if(!row?.bytes||row.digest!==await store.hash(row.bytes))throw new Error('所选练习录像为空或文件SHA不符');
+ const row=selectedRow??(await store.observe())[slot];if(!row?.bytes||row.digest!==await store.hash(row.bytes))throw new Error('所选练习录像为空或文件SHA不符');
  const metadata=readThprac128Replay(row.bytes);if(!metadata)throw new Error('所选录像不是带TH128 thprac参数的练习录像');
  if(module!==state.module||action!==state.action||state.launcherExited)throw new DOMException('Practice replay page changed','AbortError');
  const owner=new Thprac128ReplayPlayback(row.bytes,slot),next=owner.firstSelection(),selection=thpracStageSelection(next.thprac).selection;
@@ -1738,7 +1738,7 @@ function handleFaultKey(code){
 function error(problem){state.active=false;state.paused=true;
   if(state.audio?.state==='running')state.audio.suspend().catch(()=>{});
   if(!state.module){startupFailure(problem);return;}
-  find('#loading').hidden=true;find('#error').hidden=false;find('#error').textContent=problem.message??String(problem);
+  find('#error').hidden=false;find('#error').textContent=problem.message??String(problem);
   if(state.worldMode){enterFaultMenu(problem.message??String(problem));return;}
   runtimeOverlay(problem.message??String(problem));
   status('运行停止；请查看诊断，不会静默跳过。');}
@@ -2456,17 +2456,17 @@ function beginOriginalSceneLoading(){
   const {renderer,base,controller,manifest}=state;
   if(!renderer||!controller||!manifest?.files?.some(row=>row.name==='ascii.anm')||window.__TH128_FAST_REPLAY__)return null;
   state.sceneLoading?.close();
-  const signal=controller.signal,screen=find('.screen'),cover=find('#loading');
+  const signal=controller.signal,screen=find('.screen');
   const cancel=new AbortController();let animation=null,closed=false;
   const owner={ready:null,close(){
     if(closed)return;closed=true;cancel.abort();animation?.close();signal.removeEventListener('abort',owner.close);
     if(state.sceneLoading!==owner)return;
-    state.sceneLoading=null;delete screen.dataset.sceneLoading;cover.hidden=true;
+    state.sceneLoading=null;delete screen.dataset.sceneLoading;
     clock.reset();originalMenuClock.reset();resetHighFrameratePresentation();
   }};
   if(signal.aborted)return null;
   state.sceneLoading=owner;signal.addEventListener('abort',owner.close,{once:true});
-  screen.dataset.sceneLoading='true';cover.hidden=false;
+  screen.dataset.sceneLoading='true';
   let resource=state.transitionSceneResource;
   if(resource?.controller!==controller||resource.renderer!==renderer){
     resource={controller,renderer,module:(async()=>{
@@ -2485,7 +2485,7 @@ function beginOriginalSceneLoading(){
   }
   owner.ready=(async()=>{
     const module=await resource.module;if(closed)return;
-    animation=showOriginalTransition({module,renderer,document,window,signal:cancel.signal,onPresent(){cover.hidden=true;}});
+    animation=showOriginalTransition({module,renderer,document,window,signal:cancel.signal});
     await animation.ready;
   })();
   owner.ready.catch(()=>{});
@@ -2509,17 +2509,18 @@ async function loadVariant(variant){
   state.controller?.abort();state.controller=new AbortController();
   const {signal}=state.controller;
   state.renderer?.dispose();state.renderer=null;stopAudio();state.buffer=null;state.track=null;
-  find('#loading').hidden=false;find('#error').hidden=true;
+  find('#error').hidden=true;
   state.worldMode=false;state.shotMode=false;
   syncGameplayFrameUI();
   syncDebugRespawnUI(null);
   find('#runtime-overlay').hidden=true;
   state.background=null;
   for(const name of ['start','pause','reset','ecl','world','emission','segment','shots','play-stage','emit-shot','debug-stage-select','debug-stage-start'])find('#'+name).disabled=true;
+  let loadingStep='读取原版资源';
   const stopDeadline=foregroundTimeout(()=>{
     if(ticket!==state.loading)return;
     ++state.loading;state.controller.abort();
-    error(new Error(`原版资源加载超时：${find('#loading-text').textContent}`));
+    error(new Error(`原版资源加载超时：${loadingStep}`));
   },15000);
   let startup=null;
   try{
@@ -2541,7 +2542,7 @@ async function loadVariant(variant){
     if(ticket!==state.loading){renderer.dispose();return;}
     state.renderer=renderer;
     const loadTitleBank=async(bank,name)=>{
-      find('#loading-text').textContent=`读取原版动画：${name}.anm`;
+      loadingStep=`读取原版动画：${name}.anm`;
       const metadata=await readJson(safeAssetUrl(base,`animations/${name}.json`),signal);
       const response=await checkpointFetch(safeAssetUrl(base,`runtime/${name}.anm`),{signal});
       if(!response.ok)throw new Error(`ANM 读取失败：${name}`);
@@ -2555,11 +2556,11 @@ async function loadVariant(variant){
     if(manifest.files?.some(row=>row.name==='sig.anm')){
       await loadTitleBank(originalStartupSignatureBank,'sig');signal.throwIfAborted();
       startup=showOriginalStartup({module,renderer,document,window,signal,onPresent(){
-        find('#loading').hidden=true;launcherContext?.noteStartupPresented(true);
+        launcherContext?.noteStartupPresented(true);
       }});
     }
     for(const [bank,name] of [[24,'title'],[25,'title_v']])await loadTitleBank(bank,name);
-    find('#loading-text').textContent='解码原版标题音乐…';
+    loadingStep='解码原版标题音乐…';
     const track=manifest.music.find(track=>track.name==='th128_07.wav');
     if(track&&typeof globalThis.AudioContext==='function'&&typeof globalThis.OfflineAudioContext==='function'){
       const response=await checkpointFetch(safeAssetUrl(base,track.file),{signal});if(!response.ok)throw new Error('标题音乐读取失败');
@@ -2574,7 +2575,6 @@ async function loadVariant(variant){
     syncDebugRespawnControl();
     if(!module._th128_boot_title(0x1234))throw new Error(coreError());
     draw();
-    find('#loading-text').textContent='资源就绪，正在进入原版标题与键盘菜单…';
     find('#start').disabled=false;find('#reset').disabled=false;find('#ecl').disabled=false;
     find('#world').disabled=!module._th128_world_load;
     find('#emission').disabled=!module._th128_world_enable_bullets;
@@ -3034,27 +3034,18 @@ function actualMainControllerButtons(){
   if(nativeKeyConfig)held&=0xf0;
   return{buttons,held};
 }
-async function loadOriginalMainRasters(){
-  const signal=state.controller.signal,url=safeAssetUrl(state.base,'animations/original-main-music.json');
-  const response=await checkpointFetch(url,{signal});if(!response.ok)throw new Error('Original Music raster catalogue unavailable');
-  const bytes=new Uint8Array(await response.arrayBuffer());
+async function loadOriginalMusicCatalog(variant,signal){
+  const response=await checkpointFetch(safeAssetUrl(state.base,'animations/original-main-music.json'),{signal});
+  if(!response.ok)throw new Error('Original Music catalogue unavailable');
+  const bytes=await response.arrayBuffer();
   const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),value=>value.toString(16).padStart(2,'0')).join('');
-  if(digest!==(thcrapLocalization()?.musicSHA256??ORIGINAL_MAIN_MUSIC_PACK_SHA256))throw new Error('Music catalogue full-byte pin differs');
   const metadata=JSON.parse(new TextDecoder('utf8',{fatal:true}).decode(bytes));
-  const bank=await loadOriginalMainMusicRasters(metadata,async(file,expected)=>{
-    const response=await checkpointFetch(safeAssetUrl(state.base,file),{signal});if(!response.ok)throw new Error('Original Music glyph PNG unavailable');
-    const bytes=await response.arrayBuffer(),actual=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),value=>value.toString(16).padStart(2,'0')).join('');
-    if(actual!==expected)throw new Error('Original Music glyph PNG full-byte pin differs');
-    return await decodeOriginalMainMusicPNG(bytes);
-  },{signal});
-  return{metadata,bank};
-}
-const ORIGINAL_RESULT_GLYPH_PACK_SHA256='137f7e9b1a49036504d0ed620306d153dfbb4bdfafe82cc065bfca85b93501b6';
-async function loadOriginalResultRasters(){
-  const signal=state.controller.signal,glyphBase=state.base;
-  const response=await checkpointFetch(safeAssetUrl(glyphBase,'animations/original-result-glyphs.json'),{signal});if(!response.ok)throw new Error('Original RESULT glyph catalogue unavailable');
-  const bytes=new Uint8Array(await response.arrayBuffer()),digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');if(digest!==ORIGINAL_RESULT_GLYPH_PACK_SHA256)throw new Error('Original RESULT glyph catalogue whole bytes differ');
-  const metadata=JSON.parse(new TextDecoder('utf8',{fatal:true}).decode(bytes));return await loadOriginalResultFont(metadata,async(file,expected)=>{const response=await checkpointFetch(safeAssetUrl(glyphBase,file),{signal});if(!response.ok)throw new Error('Original RESULT glyph page unavailable');const page=new Uint8Array(await response.arrayBuffer()),actual=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',page)),b=>b.toString(16).padStart(2,'0')).join('');if(actual!==expected)throw new Error('Original RESULT glyph page whole bytes differ');return await decodeOriginalMainMusicPNG(page);},{signal});
+  const expected=metadata.schema==='th128-music-catalog/1'?state.manifest?.musicCatalogSHA256
+    :thcrapLocalization()?.musicSHA256??ORIGINAL_MAIN_MUSIC_PACK_SHA256;
+  if(digest!==expected)throw new Error('Music catalogue full-byte pin differs');
+  const catalog=metadata.variantCatalogs?.[variant];
+  if(!catalog||!/^(?:[a-f0-9]{2})+$/.test(catalog.rawHex))throw new Error('Original Music variant catalogue unavailable');
+  return Uint8Array.from(catalog.rawHex.match(/../g),value=>parseInt(value,16));
 }
 async function observeOriginalExtraQualification(module,signal){
   const action=state.action,selection=state.stageSelection,controller=state.controller;
@@ -3106,16 +3097,18 @@ async function prepareOriginalMain(){
     }
     await state.renderer.loadBank(bank,metadata,state.base,{signal});
   }
-  const rasters=await loadOriginalMainRasters();
-  if(signal.aborted||state.module!==module){disposeOriginalMainMusicRasters(rasters.bank);throw new DOMException('Aborted','AbortError');}
-  disposeOriginalMainMusicRasters(state.mainRasters);state.mainRasters=rasters.bank;
-  const variant=find('#variant').value,catalog=rasters.metadata.variantCatalogs?.[variant];
-  if(!catalog||!/^(?:[a-f0-9]{2})+$/.test(catalog.rawHex))throw new Error('Original Music variant catalogue unavailable');
-  const bytes=Uint8Array.from(catalog.rawHex.match(/../g),value=>parseInt(value,16));
-  if(nativeMainMemory(bytes,(pointer,length)=>module._th128_title_music_catalog(pointer,length,variant==='zh'?0:1))!==1
+  const variant=find('#variant').value;
+  const [bytes]=await Promise.all([loadOriginalMusicCatalog(variant,signal),loadSharedFonts({signal})]);
+  signal.throwIfAborted();
+  if(state.module!==module)throw new DOMException('Aborted','AbortError');
+  const encoding=variant==='zh'?0:variant==='en'?2:1;
+  if(nativeMainMemory(bytes,(pointer,length)=>module._th128_title_music_catalog(pointer,length,encoding))!==1
     ||module._th128_title_music_prepare(saved.seenMask)!==1)throw new Error('Original Music owned catalogue rejected');
-  state.mainReplayStore??=new OwnedReplayStore();state.mainReplayRows=await state.mainReplayStore.observe();
-  const packet=originalReplayPreviewPacket(state.mainReplayRows);
+  const store=state.mainReplayStore??=new OwnedReplayStore();
+  const [numbered,users]=await Promise.all([store.observe(),store.observeUserReplays(50)]);
+  signal.throwIfAborted();
+  state.mainReplayRows=[...numbered,...users];
+  const packet=originalReplayPreviewPacket(state.mainReplayRows,{title:true});
   if(nativeMainMemory(packet,(pointer,length)=>module._th128_title_replay_prepare(pointer,length))!==1)throw new Error('Original owned main Replay rows rejected');
   const results=new Uint8Array(8+saved.results.length*16),view=new DataView(results.buffer);
   view.setUint32(0,0x5352454d,true);view.setUint32(4,saved.results.length,true);
@@ -3125,7 +3118,7 @@ async function prepareOriginalMain(){
   if(nativeMainMemory(routeScores,(pointer,length)=>module._th128_title_results_prepare(pointer,length))!==1)throw new Error('Owned native Route score snapshot rejected');
   const fullResult=originalResultPacket(originalResultModel(nativeTitleRecord?.profile??null));
   if(nativeMainMemory(fullResult,(pointer,length)=>module._th128_title_results_prepare(pointer,length))!==1)throw new Error('Owned complete RESULT snapshot rejected');
-  state.mainResultGlyphs=await loadOriginalResultRasters();state.mainResultTextCache=new Map();
+  state.mainResultTextCache=new Map();
   if(signal.aborted||state.module!==module)throw new DOMException('Original RESULT load replaced','AbortError');
   state.mainTextCache=new Map();state.mainHelpPage=-1;
 }
@@ -3161,20 +3154,20 @@ async function ensureOriginalTitleAudio({forPostrunHandoff=false}={}){
   })();return state.mainAudioLoading;
 }
 async function syncOriginalMainPresentation(){
-  if(!state.mainRasters)return;
+  if(!state.mainTextCache)return;
   const snapshot=nativeMenuSnapshot(),module=state.module;
   if(snapshot.page===5){
     const count=module._th128_title_music_text_count();
     if(!Number.isInteger(count)||count<0||count>18)throw new Error('Original Music text snapshot capacity differs');
     for(let index=0;index<count;++index){
       const raw=module.UTF8ToString(module._th128_title_music_text_request(index));if(!raw||state.mainTextCache.get(index)===raw)continue;
-      const request=JSON.parse(raw);await uploadOriginalMainMusicRequest(state.renderer,state.mainRasters,request,find('#variant').value,{signal:state.controller.signal});
+      const request=JSON.parse(raw);await uploadMenuText(state.renderer,request,find('#variant').value,{signal:state.controller.signal});
       state.mainTextCache.set(index,raw);
     }
   }else state.mainTextCache.clear();
   if(snapshot.page===7){
-    if(!state.mainResultGlyphs)throw new Error('Original RESULT glyph owner unavailable');const count=module._th128_title_music_text_count();if(!Number.isInteger(count)||count<0||count>10)throw new Error('Original RESULT text request bounds differ');if(!count)state.mainResultTextCache.clear();
-    for(let index=0;index<count;index++){const raw=module.UTF8ToString(module._th128_title_music_text_request(index));if(!raw||state.mainResultTextCache.get(index)===raw)continue;await uploadOriginalResultTextRequest(state.renderer,state.mainResultGlyphs,JSON.parse(raw),{signal:state.controller.signal});state.mainResultTextCache.set(index,raw);}
+    const count=module._th128_title_music_text_count();if(!Number.isInteger(count)||count<0||count>10)throw new Error('Original RESULT text request bounds differ');if(!count)state.mainResultTextCache.clear();
+    for(let index=0;index<count;index++){const raw=module.UTF8ToString(module._th128_title_music_text_request(index));if(!raw||state.mainResultTextCache.get(index)===raw)continue;await uploadMenuText(state.renderer,JSON.parse(raw),'zh',{signal:state.controller.signal,result:true});state.mainResultTextCache.set(index,raw);}
   }else state.mainResultTextCache?.clear();
   if(snapshot.page===8&&snapshot.helpPage>=0&&state.mainHelpPage!==snapshot.helpPage){
     const reference=helpPageRecord(snapshot.helpPage);if(!reference)throw new Error('Original main Help page unavailable');
@@ -3182,83 +3175,26 @@ async function syncOriginalMainPresentation(){
   }
 }
 async function syncOriginalMainSettings(snapshot){
-  syncOriginalReplayImportControls(snapshot);await refreshOriginalReplayImportRows(snapshot);
   if(!state.mainSavedSettings||snapshot.keyPrepared!==1||!state.mainController?.prepared||state.mainController.disposed)return;
   const changes={bgm:snapshot.bgmVolume,se:snapshot.seVolume,rapid:snapshot.rapid,mapping:snapshot.keyCommitted};
   const saved=state.mainSavedSettings;
   if(saved.bgm!==changes.bgm||saved.se!==changes.se||saved.rapid!==changes.rapid||JSON.stringify(saved.mapping)!==JSON.stringify(changes.mapping))
     state.mainSavedSettings=await updateOwnedMainSettings(()=>changes);
   state.titleAudio?.setVolumes(changes.bgm,changes.se);
-  find('#export-owned-replay').hidden=snapshot.page!==6||snapshot.replayDetails===1;
   if(snapshot.page===0&&snapshot.ready&&!snapshot.transitioning&&state.replayReturnSlot!==null&&state.replayReturnSlot!==undefined){const slot=state.replayReturnSlot;state.replayReturnSlot=null;nativeMenuPage(6,slot);return;}
   if(snapshot.page===0)status('原版主菜单 · 方向键选择，Z/Enter 确认，X/Esc 返回。');
 }
 
-function syncOriginalReplayImportControls(snapshot){
-  const button=find('#import-original-replay');
-  button.hidden=state.worldMode||!state.active||!snapshot.ready||!!snapshot.transitioning
-    ||(snapshot.page!==0&&(snapshot.page!==6||snapshot.replayDetails===1));
-  button.disabled=!!state.mainSaveDebugBusy||!!state.mainReplayImportPending||!!menu.launching;
-}
-async function importOriginalReplayFile(file){
-  const before=nativeMenuSnapshot();
-  if(state.worldMode||!state.active||menu.launching||state.mainSaveDebugBusy||state.mainReplayImportPending
-      ||!before.ready||before.transitioning||(before.page!==0&&(before.page!==6||before.replayDetails===1)))
-    throw new Error('请在主菜单或 REPLAY 列表导入原版录像');
-  if(!file||typeof file.arrayBuffer!=='function'||!Number.isSafeInteger(file.size)||file.size<36
-      ||file.size>16*1024*1024||typeof file.name!=='string'||!file.name.toLowerCase().endsWith('.rpy'))
-    throw new Error('请选择原版 .rpy 录像文件（最大16MiB）');
-  const module=state.module,action=state.action,controller=originalMainController();
-  const current=()=>state.module===module&&state.action===action&&!state.worldMode&&state.active;
-  state.mainSaveDebugBusy=true;controller.release();suppressHeldConfirmKeys();
-  syncOriginalReplayImportControls(before);find('#export-owned-replay').disabled=true;
-  try{
-    const deadline=Date.now()+10000;
-    while(controller.busy){
-      if(!current()||Date.now()>deadline)throw new DOMException('录像导入等待菜单结束失败','AbortError');
-      await new Promise(resolve=>setTimeout(resolve,10));
-    }
-    if(!current())throw new DOMException('录像导入页面已变更','AbortError');
-    const settled=nativeMenuSnapshot();
-    if(!settled.ready||settled.transitioning||(settled.page!==0&&(settled.page!==6||settled.replayDetails===1)))
-      throw new DOMException('录像导入前菜单页面已变更','AbortError');
-    const selected=new Uint8Array(await file.arrayBuffer());
-    if(selected.length!==file.size)throw new Error('所选录像文件读取长度不一致');
-    state.mainReplayStore??=new OwnedReplayStore();
-    const receipt=await state.mainReplayStore.importOriginal(selected,{fileName:file.name,isCurrent:current});
-    if(!current())throw new DOMException('录像导入页面已变更','AbortError');
-    if(receipt.strictFullReadback!==true||receipt.externalSource!==true||receipt.scoreProfileImported!==false)
-      throw new Error('原版录像完整文件回读凭据不可用');
-    state.mainReplayImportPending={slot:receipt.slot,module,action};state.mainReplayChoice=null;
-    if(settled.page===6){controller.keyDown('Escape');controller.keyUp('Escape');}
-    status(`原版录像${receipt.alreadyPresent?'已存在于':'已导入'}第 ${receipt.slot+1} 槽；正在更新 REPLAY 列表。仅导入录像文件。`);
-  }finally{
-    find('#import-original-replay-file').value='';find('#export-owned-replay').disabled=false;
-    state.mainSaveDebugBusy=false;clock.reset();resetHighFrameratePresentation();
-    syncOriginalReplayImportControls(nativeMenuSnapshot());
-  }
-}
-async function refreshOriginalReplayImportRows(snapshot){
-  const pending=state.mainReplayImportPending;
-  if(!pending||snapshot.page!==0||!snapshot.ready||snapshot.transitioning)return;
-  if(state.module!==pending.module||state.action!==pending.action||state.worldMode){state.mainReplayImportPending=null;return;}
-  const rows=await state.mainReplayStore.observe();
-  if(state.module!==pending.module||state.action!==pending.action||state.worldMode){state.mainReplayImportPending=null;return;}
-  const packet=originalReplayPreviewPacket(rows);
-  if(nativeMainMemory(packet,(pointer,length)=>state.module._th128_title_replay_prepare(pointer,length))!==1)
-    throw new Error('原版录像已保存，但原生 REPLAY 列表更新被拒绝');
-  state.mainReplayRows=rows;state.replayReturnSlot=pending.slot;state.mainReplayImportPending=null;
-  status('原版录像已加入 REPLAY；选择关卡后按 Z/Enter 观看。');
-}
-
 async function showOwnedReplayStages(snapshot){
   if(state.module._th128_title_sound_count()!==0)return;
-  const row=(await state.mainReplayStore.observe())[snapshot.selection];
+  const index=snapshot.selection,store=state.mainReplayStore;
+  const row=index<25?(await store.observe())[index]:state.mainReplayRows?.[index];
+  if(!row?.bytes)throw new Error('所选录像为空');
   if(row?.bytes&&readThprac128Replay(row.bytes)){
     if(state.module._th128_title_main_action_ack(snapshot.mainActionSerial,3)!==1)throw new Error('Practice Replay selection action rejected');
-    state.replayStore=state.mainReplayStore;await watchThpracReplayFromMenu(snapshot.selection);return;
+    state.replayStore=state.mainReplayStore;await watchThpracReplayFromMenu(index,row);return;
   }
-  const owner=await OwnedReplayPlayback.fromStore(state.mainReplayStore,snapshot.selection),packet=owner.stageChoicePacket();
+  const owner=new OwnedReplayPlayback(row.bytes,index),packet=owner.stageChoicePacket();
   if(nativeMainMemory(packet,(pointer,length)=>state.module._th128_title_replay_stage_prepare(pointer,length))!==1)
     throw new Error('原录像关卡选择页不可用');
   state.mainReplayChoice=owner;
@@ -3271,7 +3207,6 @@ async function startOwnedReplayFromMain(snapshot){
   const selection=owner.chooseStage(snapshot.selection),module=state.module;
   if(module._th128_title_main_action_ack(snapshot.mainActionSerial,4)!==1)throw new Error('Replay selected-stage action rejected');
   state.replayPlayback=owner;state.replayReturnSlot=null;
-  find('#export-owned-replay').hidden=true;find('#import-original-replay').hidden=true;
   try{
     await startStage(selection.stage,selection);
     if(state.replayPlayback!==owner)throw new Error('Replay playback load ownership changed');
@@ -3294,16 +3229,6 @@ async function restartOwnedReplay(){
 function returnOwnedReplayToTitle(){
   const owner=state.replayPlayback;if(!owner)return;owner.cancel();state.replayPlayback=null;state.replayReturnSlot=null;
   state.replayReturning=true;try{returnToTitle();}finally{state.replayReturning=false;}
-}
-async function exportSelectedOwnedReplay(){
-  const snapshot=nativeMenuSnapshot();
-  if(snapshot.page!==6||snapshot.replayDetails===1||!snapshot.ready||snapshot.transitioning||!state.mainReplayStore)return;
-  const bytes=await state.mainReplayStore.export(snapshot.selection),url=URL.createObjectURL(new Blob([bytes],{type:'application/octet-stream'}));
-  try{
-    const link=document.createElement('a');link.href=url;
-    link.download='th128_'+String(snapshot.selection+1).padStart(2,'0')+'.rpy';link.click();
-  }finally{setTimeout(()=>URL.revokeObjectURL(url),1000);}
-  status('已按独立导出操作下载录像；Z/Enter 是进入游戏观看。');
 }
 async function finishOwnedReplay(alreadyOpened=false){
   if(!state.replayPlayback||state.titleDemoRun)return;
@@ -3413,8 +3338,8 @@ function disposeOriginalMain({keepTitleMusic=false}={}){
   state.mainController?.dispose();state.mainController=null;
   if(!keepTitleMusic){state.titleAudio?.dispose();state.titleAudio=null;state.ordinaryMainMusic=null;state.mainBgmLedger?.close();state.mainBgmLedger=null;}
   state.mainSoundLedger?.close();state.mainSoundLedger=null;state.titleSoundConsumer=null;
-  disposeOriginalMainMusicRasters(state.mainRasters);state.mainRasters=null;state.mainReplayStore?.close();state.mainReplayStore=null;
-  state.mainResultGlyphs=null;state.mainResultTextCache?.clear();
+  state.mainTextCache=null;state.mainReplayRows=null;state.mainReplayStore?.close();state.mainReplayStore=null;
+  state.mainResultTextCache?.clear();
 }
 
 function nativeMenuSnapshot(){
@@ -3467,7 +3392,7 @@ function mainAudioDiagnosticSnapshot(){
   };
 }
 function syncNativeMenuState(){
-  if(!state.active||state.worldMode){find("#import-original-replay").hidden=true;return null;}
+  if(!state.active||state.worldMode)return null;
   const snapshot=nativeMenuSnapshot();
   if(!snapshot.available||snapshot.page===null)return snapshot;
   if(menu.page!=='launch')menu.page=nativePageNames[snapshot.page];
@@ -3535,7 +3460,7 @@ function launchNativeRoute(route=menu.route){
 }
 function confirmNativePage(){handleNativeTitleKey('Enter');state.mainController?.keyUp('Enter');}
 function backNativePage(){handleNativeTitleKey('Escape');state.mainController?.keyUp('Escape');}
-function handleNativeTitleKey(code){if(state.mainSaveDebugBusy)return;if(code==='KeyD'&&nativeMenuSnapshot().page===6&&nativeMenuSnapshot().replayDetails!==1){exportSelectedOwnedReplay().catch(error);return;}originalMainController().keyDown(code);}
+function handleNativeTitleKey(code){if(!state.mainSaveDebugBusy)originalMainController().keyDown(code);}
 function select(delta){
   if(!state.active||state.paused)return;
   if(!state.worldMode){selectNativePage(delta);return;}
@@ -4265,7 +4190,7 @@ async function checkWorld(emission=false,updates=false,shots=false,selection=sta
         captureHighFramerateWorld();
         refreshDebugRespawnUIFromWorld();
         if(!state.replayPlayback)worldMovementInput();
-        find('#loading').hidden=true;find('#pause').disabled=false;find('#game').focus();
+        find('#pause').disabled=false;find('#game').focus();
         find(resultTarget).textContent=shots?'方向键移动；点按 Z 射击，按住 Z 蓄力，至少 45 帧且头顶 ≥30% 时松开 Z 冻结附近弹幕；左 Ctrl／C 连射、Shift 低速。使用该关原曲与原始动态 STD 背景。局部子弹、冻结、伤害与分数链路仍按此前证据，未证明整关或全路线可玩；缺失分支明确停止。':
           '方向键使用原版速度/边界与转向ANM移动琪露诺。初始位置(0,400)，碰撞上下文显式给定state1/flags0/保护120/系统门控0，这是局部集成而非完整原版初始化。首次命中执行受击特效与8tick窗口；死亡提交、射击、低速与冻结未完成时会明确停止。';
         status('真实首段运行中：原始ECL、子弹池、运动与ANM；不是完整可玩关卡。');
@@ -4284,7 +4209,7 @@ async function checkWorld(emission=false,updates=false,shots=false,selection=sta
       const stageDrawError=stageIntroDrawFailure(module);
       if(stageDrawError)throw new Error(stageDrawError);
       state.active=false;state.paused=true;state.worldMode=false;clock.reset();resetHighFrameratePresentation();stopAudio();
-      find('#loading').hidden=true;find('#pause').disabled=true;
+      find('#pause').disabled=true;
       renderer.render(orderDrawLayers(records,{world:true}),{world:true});
       status('已显示真实首发出生对象；后续碰撞更新未完成，明确停止。点击进入动画验证可返回标题。');
     }
@@ -4393,7 +4318,7 @@ function enterTitleMenu(){
   ++menu.musicRequestId;stopMenuMusic();
   state.autoFlow=false;state.handoff=false;state.handoffFailed=false;
   state.worldMode=false;state.shotMode=false;state.active=true;state.paused=false;state.pressed.clear();clock.reset();resetHighFrameratePresentation();
-  find('#loading').hidden=!state.sceneLoading;find('#runtime-overlay').hidden=true;find('#error').hidden=true;
+  find('#runtime-overlay').hidden=true;find('#error').hidden=true;
   find('#pause').disabled=false;find('#emit-shot').disabled=true;
   nativeMainRows();showMenuPage('main');setMenuIndex('main',Math.min(menu.main,6));
   find('#game-menu').hidden=true;find('#game-menu').setAttribute('aria-hidden','true');
@@ -4775,9 +4700,6 @@ async function runOwnedSaveDebug(operation){
 find('#main-audio-refresh').addEventListener('click',()=>{find('#main-audio-state').textContent=JSON.stringify(mainAudioDiagnosticSnapshot(),null,2);});
 find('#debug-clear-save').addEventListener('click',()=>runOwnedSaveDebug('clear'));
 find('#debug-unlock-save').addEventListener('click',()=>runOwnedSaveDebug('unlock'));
-find('#export-owned-replay').addEventListener('click',()=>exportSelectedOwnedReplay().catch(error));
-find('#import-original-replay').addEventListener('click',()=>find('#import-original-replay-file').click());
-find('#import-original-replay-file').addEventListener('change',event=>{const file=event.currentTarget.files?.[0];if(file)importOriginalReplayFile(file).catch(error);});
 find('#world').addEventListener('click',()=>{state.autoFlow=false;checkWorld();});
 find('#emission').addEventListener('click',()=>{state.autoFlow=false;checkWorld(true);});
 find('#segment').addEventListener('click',()=>{state.autoFlow=false;checkWorld(true,true);});

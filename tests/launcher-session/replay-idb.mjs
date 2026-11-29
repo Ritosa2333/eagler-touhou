@@ -30,7 +30,8 @@ export function createReplayIDB({strict=true,failWrite=()=>false,alterRead=null,
          counts.reads++;beforeGet?.(key,counts,db);
          const found=rows.get(key);r.result=found===undefined?undefined:structuredClone(found);
          if(alterRead)r.result=alterRead(r.result,key,counts);
-        }else{
+        }else if(kind==='keys')r.result=Array.from(rows.keys());
+        else{
          if(mode!=='readwrite')throw new Error('readonly mutation');
          if(failWrite(kind,key,value,counts))throw new Error('Injected synthetic write failure');
          if(kind==='put'){counts.writes++;rows.set(key,structuredClone(value));r.result=key;}
@@ -41,7 +42,7 @@ export function createReplayIDB({strict=true,failWrite=()=>false,alterRead=null,
       });
       if(tx.started)run();else tx.requests.push(run);return r;
      };
-     return{get:key=>request('get',key),put:(value,key)=>request('put',key,value),delete:key=>request('delete',key)};
+     return{get:key=>request('get',key),getAllKeys:()=>request('keys'),put:(value,key)=>request('put',key,value),delete:key=>request('delete',key)};
     },
     settle(){
      if(tx.finished||tx.active)return;

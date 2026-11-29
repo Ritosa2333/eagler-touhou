@@ -45,6 +45,7 @@
   "runtime/renderer.mjs",
   "runtime/replay-file-bridge.mjs",
   "runtime/replay.mjs",
+  "runtime/shared-text.mjs",
   "runtime/sound.mjs",
   "runtime/th128-dat.mjs",
   "runtime/thprac-imgui.mjs",
