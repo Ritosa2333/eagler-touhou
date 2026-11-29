@@ -883,6 +883,11 @@ bool StagePresentation::sync_items(StageBattle& battle) {
         side->visual.layer = 15;
         vm->visual.translation = {item.x, item.y, item.z};
         side->visual.translation = on_screen ? Vec3{item.x, item.y, item.z} : Vec3{item.x, 8.0f, item.z};
+        if (!on_screen) {
+            const float height = item.y + 8.0f;
+            const u32 alpha = u8(truncate_int(double(height) * (255.0 / 32.0)));
+            side->visual.color = (side->visual.color & 0xffffffu) | (alpha << 24);
+        }
     }
     return true;
 }

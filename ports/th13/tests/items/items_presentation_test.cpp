@@ -285,6 +285,32 @@ TEST(item_vm_two_scripts_layer15_and_collect_retire) {
     CHECK(fx.presentation.item_side_vm(599) == nullptr);
 }
 
+TEST(item_top_indicator_uses_retail_alpha) {
+    PresentationFixture fx;
+    StageBattle battle;
+    battle.item_manager.bind_random(battle.sim.random);
+    battle.item_manager.spawn_item(10.0f, -8.0f, 0.0f, 1, -1.5707964f, 2.2f);
+    auto& item = battle.item_manager.items()[599];
+    CHECK(fx.presentation.sync(battle, 0));
+    const auto* body = fx.presentation.item_body_vm(599);
+    const auto* side = fx.presentation.item_side_vm(599);
+    CHECK(body && side);
+    if (!body || !side) return;
+    CHECK(body->visual.visible());
+    CHECK(!side->visual.visible());
+
+    const std::pair<float, u32> samples[] = {
+        {-8.0078125f, 0}, {-12.0f, 225}, {-24.0f, 129}, {-40.0f, 1}, {-48.0f, 194}};
+    for (const auto& [position, alpha] : samples) {
+        item.y = position;
+        CHECK(fx.presentation.sync(battle, 0));
+        CHECK(!body->visual.visible());
+        CHECK(side->visual.visible());
+        CHECK_EQ(side->visual.color >> 24, alpha);
+        CHECK_NEAR(side->visual.translation.y, 8.0f, 1e-4f);
+    }
+}
+
 TEST(youmu_slash_vm_script19_layer11_and_lifecycle) {
     PresentationFixture fx("artifacts/reference/raw/pl03.anm");
     StageBattle battle;
