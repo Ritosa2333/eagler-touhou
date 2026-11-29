@@ -33,6 +33,7 @@ import { STATIC_APP_SHELL_FILES } from "../lib/frontend-static-manifest.mjs";
 import { browserModuleClosure } from "../lib/browser-module-graph.mjs";
 import { normalizeSiteUrl } from "../lib/site-metadata.mjs";
 import { assertLanguagePublicationConsistency } from "../lib/language-publication-contract.mjs";
+import { isSiteOwnedSharedFont } from "../lib/external-resource-routing.mjs";
 
 const workspace = fileURLToPath(new URL("../..", import.meta.url));
 const root = resolve(process.argv[2] || workspace, process.argv[2] ? "" : "dist/eagler-touhou-server");
@@ -533,6 +534,7 @@ if (resourceMode === RESOURCE_MODE_EXTERNAL) {
     }
     assertLanguagePublicationConsistency(game, entry, descriptor);
     for (const [fileId, file] of Object.entries(descriptor.files)) {
+      if (isSiteOwnedSharedFont(file, deployment.files.find(item => item.path === file.source), PRODUCT_GAMES[game].requiredShared)) continue;
       if (!/^(?:games|shared)\//.test(file.source)) {
         throw new Error(`${game}: external Package source is outside redirect-owned routes: ${fileId}`);
       }

@@ -19,3 +19,10 @@ export function validateExternalResourceRedirect(requestUrl, { status, location 
 export function validateExternalResourceFinalUrl(requestUrl, finalUrl) {
   return externalResourceTarget(requestUrl, finalUrl);
 }
+
+export function isSiteOwnedSharedFont(file, owned, requiredShared = ['/msgothic.ttc', '/unifont.otf']) {
+  return /^assets\/fonts\/[a-z0-9._-]+\.(?:otf|ttf|ttc)$/i.test(file?.source || '') &&
+    requiredShared.includes(file.target) && owned?.path === file.source &&
+    owned.bytes === file.bytes && /^[a-f0-9]{64}$/i.test(file.sha256 || '') &&
+    owned.sha256 === file.sha256.toLowerCase() && file.revision === owned.sha256.slice(0, 16);
+}

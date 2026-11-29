@@ -10,7 +10,7 @@ import { assertAppShellContract } from "../lib/app-shell-validation.mjs";
 import { APP_SHELL_RETIREMENT_WORKER } from "../lib/app-shell-retirement.mjs";
 import { RELEASE_CATALOG_FILE, releaseCatalogEntryUrl, validateReleaseCatalog } from "../lib/contracts/release-catalog.mjs";
 import { SITE_MANIFEST_FILE, validateSiteManifest } from "../lib/contracts/site-manifest.mjs";
-import { validateExternalResourceFinalUrl, validateExternalResourceRedirect } from "../lib/external-resource-routing.mjs";
+import { isSiteOwnedSharedFont, validateExternalResourceFinalUrl, validateExternalResourceRedirect } from "../lib/external-resource-routing.mjs";
 
 if (!process.argv[2]) throw new Error("usage: node scripts/verify-deployed-site.mjs URL");
 const base = new URL(process.argv[2]);
@@ -265,6 +265,7 @@ else {
           if (![404,410].includes(response.status)) failures.push(`${game}/${fileId}: import-only original resources must return 404 or 410`);
           continue;
         }
+        if (isSiteOwnedSharedFont(file, inventory.get(file.source), PRODUCT_GAMES[game].requiredShared)) continue;
         if (!/^(?:games|shared)\//.test(file.source)) {
           failures.push(`${game}/${fileId}: Package source is outside redirect-owned routes`);
           continue;
