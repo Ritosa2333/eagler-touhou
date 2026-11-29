@@ -34,7 +34,7 @@ bool outside(const TickInput& state) noexcept {
 }
 
 bool validInput(const TickInput& input) noexcept {
-    return !((input.type != 4&&input.type != 6&&input.type != 8&&input.type!=9&&input.type!=10&&input.type!=13&&input.type!=16&&input.type!=18&&input.type!=20&&input.type!=21&&input.type!=23&&input.type!=24&&input.type!=25&&input.type!=29&&input.type!=30&&input.type!=32&&input.type!=33) || (input.motionState != 1 && input.motionState != 2 && input.motionState != 3 && input.motionState != 4) ||
+    return !((input.type != 4&&input.type != 6&&input.type != 8&&input.type!=9&&input.type!=10&&input.type!=12&&input.type!=13&&input.type!=16&&input.type!=18&&input.type!=20&&input.type!=21&&input.type!=23&&input.type!=24&&input.type!=25&&input.type!=29&&input.type!=30&&input.type!=32&&input.type!=33) || (input.motionState != 1 && input.motionState != 2 && input.motionState != 3 && input.motionState != 4) ||
         input.age < 0 || input.age > 4096 || input.lifeClock < 0 || input.lifeClock > 4096 ||
         input.clock != 1 || !bounded(input.lifeTime) || input.lifeTime < 0 ||
         !bounded(input.position) || !bounded(input.velocity) ||

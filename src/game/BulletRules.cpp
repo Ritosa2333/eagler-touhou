@@ -209,7 +209,7 @@ std::optional<float> directionalDrawAngle(float bulletAngle,float animationAngle
 std::optional<SpawnTailPrefix> spawnTailPrefix(const Emitter& emitter, const SpawnPrefixProfile& profile,
                                               const Position& position, const Position& velocity,
                                               std::uint32_t postAnimationFlags) noexcept {
-    if ((emitter.type != 4&&emitter.type != 6&&emitter.type != 8&&emitter.type!=9&&emitter.type!=10&&emitter.type!=13&&emitter.type!=16&&emitter.type!=18&&emitter.type!=20&&emitter.type!=21&&emitter.type!=23&&emitter.type!=24&&emitter.type!=25&&emitter.type!=29&&emitter.type!=30&&emitter.type!=33) || profile.type != emitter.type || emitter.color < 0 || emitter.color > 15
+    if ((emitter.type != 4&&emitter.type != 6&&emitter.type != 8&&emitter.type!=9&&emitter.type!=10&&emitter.type!=12&&emitter.type!=13&&emitter.type!=16&&emitter.type!=18&&emitter.type!=20&&emitter.type!=21&&emitter.type!=23&&emitter.type!=24&&emitter.type!=25&&emitter.type!=29&&emitter.type!=30&&emitter.type!=33) || profile.type != emitter.type || emitter.color < 0 || emitter.color > 15
         || !bounded(position) || !bounded(velocity) || !bounded(profile.hitboxSize) || !bounded(profile.auxiliarySize)
         || !std::isfinite(emitter.extension0.parameterR) || !std::isfinite(emitter.extension0.parameterS)) {
         return std::nullopt;

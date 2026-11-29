@@ -252,6 +252,7 @@ bool perfectBatchOwned=false;
 bool perfectModeOwned=false;
 std::string perfectZDenied;
 bool playerFireConfigured=false;
+bool legacyPracticeLaserIce=false;
 th128::Random worldDisplayRandom;
 float lastFrozenArea=0;
 int freezeBonus=0;
@@ -1517,7 +1518,7 @@ void th128_world_reset() {
     perfectBatchOwned=false;perfectZDenied.clear();
     perfectModeOwned=false;
     debugInfiniteRespawnRun=false;debugRunTainted=false;debugReviveRefills=0;debugLastRefillBefore=0;debugLastRefillAfter=0;
-    playerFireConfigured=false;worldDisplayRandom={};lastFrozenArea=0;freezeBonus=0;freezeRewardPanel={};
+    playerFireConfigured=false;legacyPracticeLaserIce=false;worldDisplayRandom={};lastFrozenArea=0;freezeBonus=0;freezeRewardPanel={};
     playerDeathConfigured=false;deathsCommitted=0;deathOperation.reset();
     playerMotion=false;playerRaw={0,51200};playerInput={};nativeTouch={};
     headPowerConfigured=false;
@@ -2248,7 +2249,7 @@ int th128_world_start(const char* name,std::uint32_t nameLength,int difficulty,u
     perfectBatchOwned=false;perfectZDenied.clear();
     perfectModeOwned=false;
     debugInfiniteRespawnRun=false;debugRunTainted=practice.has_value();debugReviveRefills=0;debugLastRefillBefore=0;debugLastRefillAfter=0;
-    playerFireConfigured=false;worldDisplayRandom={};lastFrozenArea=0;freezeBonus=0;freezeRewardPanel={};
+    playerFireConfigured=false;legacyPracticeLaserIce=false;worldDisplayRandom={};lastFrozenArea=0;freezeBonus=0;freezeRewardPanel={};
     playerDeathConfigured=false;deathsCommitted=0;deathOperation.reset();
     playerMotion=false;playerRaw={0,51200};playerInput={};nativeTouch={};
     headPowerConfigured=false;
@@ -2538,6 +2539,13 @@ int th128_world_enable_rapid_shot(int initialCount){
     }
     rapidShotCount=initialCount;rapidShotConfigured=true;return 1;
 }
+int th128_world_set_legacy_laser_ice(){
+    operationError.clear();
+    if(!playerFireConfigured||world->frame()!=0||world->faulted()||!world->thpracChapter()){
+        operationError="legacy laser ice rules require a fresh practice stage";return 0;
+    }
+    legacyPracticeLaserIce=true;return 1;
+}
 int th128_world_enable_z_fire(const void* animation,unsigned animationSize,const void* masks,unsigned masksSize){
     operationError.clear();
     if(world->faulted()||world->frame()!=0||!rapidShotConfigured||!shotHitsConfigured||!perfectHudConfigured
@@ -2565,6 +2573,9 @@ int th128_world_enable_z_fire(const void* animation,unsigned animationSize,const
     services.expire=[](th128::ice::Position position,std::string& error){
         return cancellationEffects->spawn(375,320+position.x,16+position.y,position.z,23,error)
             &&itemHost->spawn(9,{position.x,position.y,position.z},0,0,error);
+    };
+    services.shard=[](th128::ice::Position position,std::string& error){
+        return world->spawnIceShard({position.x,position.y,position.z},error);
     };
     services.complete=[](th128::ice::Completion completion,std::string& error){
         const auto accounting=th128::freeze::account(completion.pixels,scoreRaw);
@@ -3120,6 +3131,8 @@ int th128_world_enable_bullets(const void* profile,std::uint32_t profileSize,con
         return enemyVisuals->primaryAppearanceBounds(entity.id,entity.animationBanks[0],entity.animation[0],error);
     },operationError))return 0;
     bulletProfiles[8]=std::move(candidateProfile);
+    const auto& shardProfile=th128::bullet::Profile::iceShard();
+    bulletProfiles[shardProfile.type]=shardProfile;
     bulletAnimations.clear();bulletVisuals=std::move(candidate);
     cancellationEffects=std::move(candidateCancellations);
     itemHost=std::move(candidateItems);
@@ -4819,7 +4832,12 @@ int th128_world_tick(){
         playerWindowControl.mode3c=0;perfectModeOwned=false;
         world->setPhaseSpellPlayerMode(playerWindowControl.mode3c);
     }
-    if(playerFireConfigured&&!iceHost->tick(world->bullets().snapshots(),operationError)){world->reportRuntimeFault(operationError);return 0;}
+    if(playerFireConfigured){
+        const auto beams=legacyPracticeLaserIce?std::vector<th128::laser::LineSnapshot>{}:laserLines->snapshots();
+        if(!iceHost->tick(world->bullets().snapshots(),beams,world->playerAimPosition(),operationError)){
+            world->reportRuntimeFault(operationError);return 0;
+        }
+    }
     if(playerFireConfigured&&!freezeRewardPanel.tick(world->playerAimPosition().y)){
         world->reportRuntimeFault("original freeze reward panel tick rejected");return 0;
     }

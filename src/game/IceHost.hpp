@@ -7,6 +7,8 @@
 #include <list>
 #include <span>
 
+namespace th128::laser {struct LineSnapshot;}
+
 namespace th128::ice {
 struct Completion {int power=0;std::uint32_t pixels=0;float percent=0;};
 struct PerfectFreezeResult {std::uint32_t frozen=0,skipped=0,pixels=0;bool completed=false;};
@@ -22,6 +24,7 @@ struct Services {
     std::function<bool(Position,std::string&)> expire;
     std::function<bool(Completion,std::string&)> complete;
     std::function<bool(Completion,std::string&)> perfectComplete;
+    std::function<bool(Position,std::string&)> shard;
 };
 class Host {
 public:
@@ -30,6 +33,8 @@ public:
     bool activate(int power,Position position,std::string& error);
     bool charge(int held,Position position,std::string& error);
     bool tick(std::span<const bullet::Birth> bullets,std::string& error);
+    bool tick(std::span<const bullet::Birth> bullets,std::span<const laser::LineSnapshot> lasers,
+              bullet::Position player,std::string& error);
     bool freezePerfect(std::span<const bullet::Birth> bullets,PerfectFreezeResult& result,std::string& error);
     bool tickAnimations(std::string& error);
     bool shatterPerfect(std::string& error);
@@ -37,7 +42,13 @@ public:
     std::vector<IceObjectState> objects() const;
     std::vector<Draw> draws() const;
 private:
-    struct Slot {IceObjectState state;std::uint32_t bucket=0;std::optional<bullet::BulletVisuals::Visual> visual;std::list<std::uint32_t>::iterator globalLink;};
+    struct Slot {
+        IceObjectState state;
+        std::uint32_t bucket=0;
+        std::uint64_t activation=0;
+        std::optional<bullet::BulletVisuals::Visual> visual;
+        std::list<std::uint32_t>::iterator bucketLink,globalLink;
+    };
     std::vector<Slot> slots_=std::vector<Slot>(SlotCount);
     std::array<std::list<std::uint32_t>,80> buckets_;
     using BucketHeads=std::array<std::list<std::uint32_t>::const_iterator,80>;
@@ -61,8 +72,11 @@ private:
     bool checked(std::string& error);
     std::optional<std::uint32_t> birth(IceBirthInput input,std::string& error);
     bool bind(std::uint64_t key,int script,Position position,std::string& error);
-    bool contact(const bullet::Birth& bullet,const BucketHeads& heads,std::string& error) const;
-    bool convert(const bullet::Birth& bullet,std::span<std::uint8_t> mask,BucketHeads& heads,std::string& error);
+    std::optional<std::uint32_t> contact(Position position,float radius,const BucketHeads* heads,std::string& error) const;
+    bool convert(const bullet::Birth& bullet,BucketHeads& heads,std::string& error);
+    bool updateMask(const IceObjectState& ice,IceMaskOperation operation,std::string& error);
+    bool breakFromLasers(std::span<const laser::LineSnapshot> lasers,bullet::Position player,std::string& error);
+    void release(std::uint32_t index);
     bool shatter(std::uint64_t animation,std::string& error);
     bool shatterBatch(std::string& error);
     bool pose(const anm::Node& node,Draw& draw,std::size_t depth=0) const;

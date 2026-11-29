@@ -1899,18 +1899,23 @@ function syncOriginalFPSPresentation(rate,draws){
 }
 function draw(interpolation=1){
   if(!state.module||!state.renderer||state.sceneLoading)return false;
-  if(state.normalPostrun){state.normalPostrun.redraw();syncOriginalFPSPresentation(null,[]);return false;}
-  if(state.endingHost){state.endingHost.redraw();syncOriginalFPSPresentation(null,[]);return false;}
-  if(state.worldMode){window.th128Debug.redrawEmission({interpolation});return !!state.shotMode;}
+  if(state.normalPostrun||state.endingHost){
+    // The native ending and postrun steps already present their frames.
+    state.lastTitleDraw=null;syncOriginalFPSPresentation(null,[]);return false;
+  }
+  if(state.worldMode){state.lastTitleDraw=null;window.th128Debug.redrawEmission({interpolation});return !!state.shotMode;}
+  const frame=state.module._th128_frame(),previous=state.lastTitleDraw;
+  if(previous?.frame===frame&&previous.module===state.module&&previous.renderer===state.renderer)return false;
   const count=state.module._th128_draw_count();
   if(coreError())throw new Error(coreError());
   const records=decodeDrawBuffer(state.module.HEAPU8.buffer,state.module._th128_draw_ptr(),count,state.module._th128_draw_stride());
   state.renderer.render(records,{nativeMenu:true});
+  state.lastTitleDraw={frame,module:state.module,renderer:state.renderer};
   if(records.length>0)state.presentationSerial=(state.presentationSerial??0)+1;
   syncOriginalFPSPresentation(null,[]);
   const snapshot=nativeMenuSnapshot();
   find('#game').dataset.nativeMenuPresentation=JSON.stringify({
-    frame:state.module._th128_frame(),
+    frame,
     page:snapshot.page,selection:snapshot.selection,
     ready:snapshot.ready,transitioning:snapshot.transitioning,
     ...(snapshot.page===7?{resultRoute:snapshot.resultRoute,resultRank:snapshot.resultRank,resultPage:snapshot.resultPage,resultPageCount:snapshot.resultPageCount}:{} )
@@ -4090,7 +4095,15 @@ async function checkWorld(emission=false,updates=false,shots=false,selection=sta
         if(thprac){
           readThprac128Native(module,thprac);selection.thpracIdentity=await thpracReplayResourceIdentity(module,byteCache);
           if(stale())return;
-          const expected=selection.thpracReplayIdentity;if(expected&&!practiceReplayMatchesRuntime(expected,selection.thpracIdentity))throw new Error('Practice replay core/resource identity differs from loaded bytes');
+          const expected=selection.thpracReplayIdentity;
+          if(expected){
+            const legacyLaserIce=expected.coreSHA256!==selection.thpracIdentity.coreSHA256
+              &&typeof module._th128_world_set_legacy_laser_ice==='function';
+            if(!practiceReplayMatchesRuntime(expected,selection.thpracIdentity,{legacyLaserIce}))
+              throw new Error('Practice replay core/resource identity differs from loaded bytes');
+            if(legacyLaserIce&&module._th128_world_set_legacy_laser_ice()!==1)
+              throw new Error(module.UTF8ToString(module._th128_world_error())||'Could not restore recorded practice laser rules');
+          }
         }
         else verifyFreshExtraOwner(JSON.parse(module.UTF8ToString(module._th128_world_state())),selection);
         if((thprac||state.replayPlayback)&&typeof module._th128_world_spell_medals_restore==='function'){
@@ -4801,6 +4814,7 @@ function releaseGameInput(){
 function resetForegroundTiming(){
   clock.reset();thpracLogicClock.reset();originalMenuClock.reset();
   titleDemoClock.reset();originalPresentationFPS.reset();resetHighFrameratePresentation();
+  state.lastTitleDraw=null;
 }
 function loseFocus(){
   if(state.backgroundPaused)return;
@@ -4826,7 +4840,10 @@ function regainRuntimeFocus(fromGesture=false){
   if(document.hidden||state.launcherExited)return;
   // Returning from a visibility change can precede the iframe's focus event.
   const wasHidden=state.backgroundPaused;
-  if(wasHidden){state.backgroundPaused=false;resetForegroundTiming();}
+  if(wasHidden){
+    state.backgroundPaused=false;resetForegroundTiming();
+    try{(state.normalPostrun??state.endingHost)?.redraw();}catch(problem){error(problem);}
+  }
   if((wasHidden||fromGesture)&&['suspended','interrupted'].includes(state.loadingAudio?.state))
     void state.loadingAudio.resume().catch(()=>{});
   const audio=state.audio;

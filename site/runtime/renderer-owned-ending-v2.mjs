@@ -889,7 +889,7 @@ export class WebGlRenderer {
     if(!Array.isArray(records)||records.length>65536)throw new Error('Invalid draw-record budget');
     if(nativeMenu&&(world||background||overlay||this.canvas.width!==1280||this.canvas.height!==960))throw new Error('Invalid native menu raster context');
     if(world&&!(Array.isArray(shake)&&shake.length===2&&shake[0]===0&&shake[1]===0))records=records.map(record=>applyWorldShake(record,shake));
-    const streamSprites=world&&records.length>=128,indexed=streamSprites&&this.indexedSprites===true;
+    const streamSprites=nativeMenu||(world&&records.length>=128),indexed=streamSprites&&this.indexedSprites===true;
     const meshes=new Map(),fans=new Map(),lines=new Map(),laserDepths=new Map();
     let meshPoints=0,mainCount=0,priority=-1,mainSeen=false;
     for(const record of records){

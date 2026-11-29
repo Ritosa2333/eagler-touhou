@@ -47,6 +47,28 @@ test('old runtimes without a small message export retain full validation',()=>{
 test('non-World and replay audio scopes do not inspect ordinary state',()=>{
   const h=audioHarness();h.state.worldMode=false;assert.equal(h.read(),null);h.state.worldMode=true;h.state.replayPlayback={};assert.equal(h.read(),null);assert.equal(h.calls.world,0);
 });
+test('native score menus present once per logic frame and redraw for a replacement renderer',()=>{
+  const canvas={dataset:{}};
+  let frame=1,decoded=0,drawn=0;
+  const module={_th128_frame:()=>frame,_th128_draw_count:()=>1,_th128_draw_ptr:()=>0,
+    _th128_draw_stride:()=>0,HEAPU8:new Uint8Array()};
+  const renderer={render(){drawn++;}};
+  const state={module,renderer};
+  const code=span('function draw(interpolation=1){','function stopAudio(');
+  const draw=new Function('state','find','decodeDrawBuffer','coreError','nativeMenuSnapshot',
+    'syncOriginalFPSPresentation',code+'return draw;')(state,()=>canvas,()=>{decoded++;return [{}];},
+    ()=>'',()=>({page:7}),()=>{});
+  draw();draw();draw();
+  assert.deepEqual([decoded,drawn],[1,1]);
+  frame++;draw();draw();
+  assert.deepEqual([decoded,drawn],[2,2]);
+  assert.equal(JSON.parse(canvas.dataset.nativeMenuPresentation).frame,frame);
+  state.renderer={...renderer};draw();
+  assert.deepEqual([decoded,drawn],[3,3]);
+  state.normalPostrun={redraw(){assert.fail('Postrun step owns native rendering');}};
+  draw();
+  assert.deepEqual([decoded,drawn],[3,3]);
+});
 const hfrSource=span('// BEGIN HIGH_FRAMERATE_PRESENTATION','// END HIGH_FRAMERATE_PRESENTATION');
 const presentSource=span('async function present(timestamp){','\nrequestAnimationFrame(present);');
 function presentationHarness({endWithPostrun=false}={}){
