@@ -25,6 +25,7 @@ export function bootPlay({worldMode=true,capability=true,practiceMenu=null}={}){
  const find=s=>s==='#game'||s==='#gameViewport'?env.canvas:{hidden:true,style:{}};
  const openPauseMenu=()=>{pause.push('pause');menu.pauseOpen=true;state.paused=true;state.nativePause={held:0,pressed:0,keyUp:code=>pause.push(['up',code]),releaseKeys(){this.held=this.pressed=0;},suspend:async()=>{},canStepPresentation:()=>false};};
  const context={...env,state,menu,practiceMenu,thpracToolsPanel:null,suppressedKeys,movementKeys,perfectFreezeXBit:2,mountWebInput,find,HTMLSelectElement:class {},HTMLInputElement:class {},
+  thpracUi:null,thpracUiFailed:false,routeThpracPointer:()=>false,cancelThpracPointer(){},disposeThpracUi(){practiceMenu?.dispose();},
   getPageLaunchContext:()=>null,launcherContext:null,localConfig:null,titleDemoClock:{reset(){}},flowCapabilities:()=>({perfectFreezeNormalEmptyLasers:capability}),status(){},clock:{reset(){}},
   thpracLogicClock:{reset(){}},originalMenuClock:{reset(){}},originalPresentationFPS:{reset(){}},resetHighFrameratePresentation(){},openPauseMenu,
   error(){},handleFaultKey:code=>menus.push(['fault',code]),handlePauseKey:code=>menus.push(['pause',code]),handleMenuKey:code=>menus.push(['menu',code]),

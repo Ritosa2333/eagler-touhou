@@ -12,6 +12,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -80,7 +81,8 @@ public:
     using Selector3Begin=std::function<bool(std::string&)>;
     using Selector3Input=std::function<std::optional<selector3::FrameInput>(std::string&)>;
     using Selector3Contact=std::function<bool(unsigned,std::string&)>;
-    bool setSelector3Services(Selector3Begin begin,Selector3Input input,Selector3Contact contact,Selector3Begin end,std::string& error);
+    using Selector3IceContact=std::function<bool(std::span<const std::uint32_t>,std::string&)>;
+    bool setSelector3Services(Selector3Begin begin,Selector3Input input,Selector3Contact contact,Selector3IceContact iceContact,Selector3Begin end,std::string& error);
     bool birthSelector3(std::uint32_t owner,const selector3::Descriptor& descriptor,std::string& error);
     using PositionReader=std::function<bool(float&,float&)>;
     bool setSourceFromIdentifier(int identifier,PositionReader reader,std::string& error);
@@ -111,6 +113,7 @@ private:
     Selector3Begin selector3Begin_,selector3End_;
     Selector3Input selector3Input_;
     Selector3Contact selector3Contact_;
+    Selector3IceContact selector3IceContact_;
     std::uint32_t epoch_=1,serial_=0x10000;
     bool executing_=false;
     std::string failure_;

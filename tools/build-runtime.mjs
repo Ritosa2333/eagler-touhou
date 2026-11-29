@@ -116,7 +116,8 @@ const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 function captureSources(){
   const names=fs.readdirSync(path.join(root,'src'),{recursive:true,withFileTypes:true})
     .filter(entry=>entry.isFile()&&/\.(?:hpp|cpp|txt)$/.test(entry.name))
-    .map(entry=>path.relative(root,path.join(entry.parentPath,entry.name)).replaceAll('\\','/')).sort();
+    .map(entry=>path.relative(root,path.join(entry.parentPath,entry.name)).replaceAll('\\','/'))
+    .filter(name=>name!=='src/practice/PracticeUi.cpp').sort();
   return Object.fromEntries(names.map(name=>[name,hash(fs.readFileSync(path.join(root,name)))]));
 }
 export function describeCoreInputs() {

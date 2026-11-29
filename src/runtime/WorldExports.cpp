@@ -253,6 +253,7 @@ bool perfectModeOwned=false;
 std::string perfectZDenied;
 bool playerFireConfigured=false;
 bool legacyPracticeLaserIce=false;
+std::vector<std::uint32_t> columnIceContacts;
 th128::Random worldDisplayRandom;
 float lastFrozenArea=0;
 int freezeBonus=0;
@@ -260,6 +261,8 @@ th128::hud::FreezeRewardPanel freezeRewardPanel;
 bool playerDeathConfigured=false;
 int deathAwardSelector=-1;
 unsigned deathsCommitted=0;
+struct PracticeTracker {unsigned misses=0,bombs=0;};
+PracticeTracker practiceTracker;
 bool playerRespawnConfigured=false;
 unsigned respawnsCommitted=0;
 th128::player::respawn::ControlState respawnControl;
@@ -338,6 +341,7 @@ struct StageCarryRecord {
     int sourceGate74=0;
     std::int32_t sourceMessage78=0;
     int scoreRaw=0,pointValueRaw=0,motivationRaw=0,motivationFlag=0;
+    PracticeTracker practiceTracker;
     int grazeCount=0,powerRaw=0;
     float cumulativeFrozenArea=0;
     int perfectCharge=0,shotDifficulty=0;
@@ -1519,7 +1523,7 @@ void th128_world_reset() {
     perfectModeOwned=false;
     debugInfiniteRespawnRun=false;debugRunTainted=false;debugReviveRefills=0;debugLastRefillBefore=0;debugLastRefillAfter=0;
     playerFireConfigured=false;legacyPracticeLaserIce=false;worldDisplayRandom={};lastFrozenArea=0;freezeBonus=0;freezeRewardPanel={};
-    playerDeathConfigured=false;deathsCommitted=0;deathOperation.reset();
+    playerDeathConfigured=false;deathsCommitted=0;practiceTracker={};deathOperation.reset();
     playerMotion=false;playerRaw={0,51200};playerInput={};nativeTouch={};
     headPowerConfigured=false;
     focusIndicator=std::make_unique<th128::player::FocusIndicator>();focusIndicatorConfigured=false;playerFocused=false;
@@ -2250,7 +2254,7 @@ int th128_world_start(const char* name,std::uint32_t nameLength,int difficulty,u
     perfectModeOwned=false;
     debugInfiniteRespawnRun=false;debugRunTainted=practice.has_value();debugReviveRefills=0;debugLastRefillBefore=0;debugLastRefillAfter=0;
     playerFireConfigured=false;legacyPracticeLaserIce=false;worldDisplayRandom={};lastFrozenArea=0;freezeBonus=0;freezeRewardPanel={};
-    playerDeathConfigured=false;deathsCommitted=0;deathOperation.reset();
+    playerDeathConfigured=false;deathsCommitted=0;practiceTracker={};deathOperation.reset();
     playerMotion=false;playerRaw={0,51200};playerInput={};nativeTouch={};
     headPowerConfigured=false;
     focusIndicator=std::make_unique<th128::player::FocusIndicator>();focusIndicatorConfigured=false;playerFocused=false;
@@ -2916,8 +2920,10 @@ int th128_world_enable_bullets(const void* profile,std::uint32_t profileSize,con
         [](std::string& error)->std::optional<th128::laser::selector3::FrameInput>{
             if(!playerConfigured||!playerFireConfigured){error="selector3 requires actual player and ice manager owners";return std::nullopt;}
             auto input=world->selector3FrameInput();if(!input){error="selector3 current world fields are unavailable";return std::nullopt;}
-            for(const auto& ice:iceHost->objects())if(ice.delay.current<=0&&ice.lifetime.current>5)
-                input->ice.push_back({{ice.position.x,ice.position.y,ice.position.z},float(double(ice.value)*.5)});
+            input->shatterIce=!legacyPracticeLaserIce;
+            const auto targets=iceHost->laserTargets();input->ice.reserve(targets.size());
+            for(const auto& target:targets)
+                input->ice.push_back({{{target.position.x,target.position.y,target.position.z},target.radius},target.slot});
             return input;
         },
         [](unsigned columns,std::string& error){
@@ -2927,6 +2933,9 @@ int th128_world_enable_bullets(const void* profile,std::uint32_t profileSize,con
             grazeSounds.push_back({75,world->playerAimPosition().x});
             if(practiceTool(1u))return true;
             return playerHit->applyLaserColumnContact(columns,motivationRaw,motivationFlag,error)&&world->applyLaserSpellPenalty(columns,error);
+        },
+        [](std::span<const std::uint32_t> contacts,std::string&){
+            columnIceContacts.insert(columnIceContacts.end(),contacts.begin(),contacts.end());return true;
         },
         [](std::string& error){if(!playerConfigured)return true;const auto player=world->playerAimPosition();return playerHit->endLaserContactPhase({player.x,player.y,player.z},error);},
         operationError))return 0;
@@ -3572,6 +3581,7 @@ unsigned th128_world_capture_stage_carry() {
     }
     candidate.normalReplay=normalReplay;candidate.normalRecord=normalRecord;candidate.originalContinueCount=originalContinueCount;candidate.normalReplayOrigin=normalReplayOrigin;candidate.normalReplayClock=normalReplayClock;
     candidate.scoreRaw=scoreRaw;
+    candidate.practiceTracker=practiceTracker;
     candidate.pointValueRaw=pointValueRaw;
     candidate.motivationRaw=motivationRaw;
     candidate.motivationFlag=motivationFlag;
@@ -3710,6 +3720,7 @@ int th128_world_restore_stage_carry(unsigned token) {
         world->reportRuntimeFault(operationError);return 0;
     }
     scoreRaw=stageCarry.scoreRaw;
+    practiceTracker=stageCarry.practiceTracker;
     pointValueRaw=stageCarry.pointValueRaw;
     motivationRaw=stageCarry.motivationRaw;
     motivationFlag=stageCarry.motivationFlag;
@@ -4346,6 +4357,7 @@ bool tryPracticeDeathbomb(std::string& error){
     context.playerState=4;context.mode=th128::perfect::Mode::DeathbombWindow;context.lasers=th128::perfect::LaserContext::Empty;
     if(!perfectHost->activatePracticeDeathbomb(context,error,practiceTool(4u)))return !perfectHost->status().failed;
     if(!playerHit->commitPracticeDeathbomb(error))return false;
+    ++practiceTracker.bombs;
     playerWindowControl.perfectCharge4b4d70=perfectHost->status().charge;playerWindowControl.mode3c=1;perfectModeOwned=true;
     world->setPhaseSpellPlayerMode(1);
     if(grazeSounds.size()>65534){error="practice deathbomb sound journal budget";return false;}
@@ -4522,7 +4534,7 @@ int th128_world_tick(){
                 if(progress.powerRaw)grazeGlobals.powerRaw=*progress.powerRaw;
                 if(!completed){world->reportRuntimeFault(operationError);return 0;}
                 if(liveSpell&&!world->applySpellTail(progress.context.tail.flags7c,std::uint32_t(progress.context.tail.value80),operationError)){world->reportRuntimeFault(operationError);return 0;}
-                itemScalar=progress.context.tail.scalar4b4d30;++deathsCommitted;
+                itemScalar=progress.context.tail.scalar4b4d30;++deathsCommitted;++practiceTracker.misses;
                 if(!playerHit->advancePostDeathUnit(operationError)){world->reportRuntimeFault(operationError);return 0;}
             }else if(!playerHit->advanceWindowUnit(playerWindowControl,operationError)){world->reportRuntimeFault(operationError);return 0;}
         }else if(playerDeathConfigured&&playerHit->snapshot().gate.stateF78==2){
@@ -4706,6 +4718,7 @@ int th128_world_tick(){
                     const float perfectSoundX=world->playerAimPosition().x;
                     grazeSounds.push_back({46,perfectSoundX,0});
                     grazeSounds.push_back({51,perfectSoundX,0});
+                    ++practiceTracker.bombs;
                     const auto activated=perfectHost->status();
                     playerWindowControl.perfectCharge4b4d70=activated.charge;
                     playerWindowControl.mode3c=1;perfectModeOwned=true;
@@ -4842,7 +4855,12 @@ int th128_world_tick(){
         world->reportRuntimeFault("original freeze reward panel tick rejected");return 0;
     }
     const auto iceDamageBefore=world->damageStats()[0];
+    columnIceContacts.clear();
     const bool success=world->tick();
+    // A shattered ice shard belongs to the bullet manager after the World returns.
+    if(success&&!iceHost->shatterLaserContacts(columnIceContacts,world->playerAimPosition(),operationError)){
+        world->reportRuntimeFault(operationError);return 0;
+    }
     // Native enemy-manager pass (0x415954..0x415973): ice-tagged damage
     // contributes half its value to motivation, capped per tick. StageWorld
     // exposes cumulative counters, so use this tick's delta, not its total.
@@ -4982,6 +5000,7 @@ const char* th128_world_presentation_state(){
         <<",\"playerProtection\":"<<(playerConfigured?playerHit->snapshot().protection.current:-1)
         <<",\"playerLaserContactCounter43a90\":"<<(playerConfigured?playerHit->snapshot().laserContactCounter43a90:-1)
         <<",\"motivationRaw\":"<<motivationRaw<<",\"deathsCommitted\":"<<deathsCommitted
+        <<",\"practiceTracker\":{\"misses\":"<<practiceTracker.misses<<",\"bombs\":"<<practiceTracker.bombs<<'}'
         <<",\"screenShake\":["<<world->screenShake()[0]<<','<<world->screenShake()[1]<<']'
         <<",\"debug\":{\"infiniteRespawn\":"<<(debugInfiniteRespawnRun?"true":"false")
         <<",\"runTainted\":"<<(debugRunTainted?"true":"false")<<"},\"normalRecord\":";
@@ -5030,6 +5049,7 @@ const char* th128_world_state() {
         <<",\"perfectHudNodes\":"<<perfectHud->snapshots().size()
         <<",\"geometry526Configured\":"<<(geometryConfigured?"true":"false")<<",\"geometry526Rows\":"<<geometryEffects->nodeCount()
         <<",\"deathsCommitted\":"<<deathsCommitted<<",\"perfectCharge\":"<<playerWindowControl.perfectCharge4b4d70
+        <<",\"practiceTracker\":{\"misses\":"<<practiceTracker.misses<<",\"bombs\":"<<practiceTracker.bombs<<'}'
         <<",\"perfectFreeze\":{\"configured\":"<<(perfectConfigured?"true":"false")
         <<",\"active\":"<<(perfectStatus.active?"true":"false")
         <<",\"phase\":"<<perfectStatus.phase

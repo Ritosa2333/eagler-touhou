@@ -155,6 +155,50 @@ void Host::release(std::uint32_t index){
     occupancy_[index]=0;buckets_[slot.bucket].erase(slot.bucketLink);global_.erase(slot.globalLink);
     slot.bucketLink={};slot.globalLink={};--stats_.objects;
 }
+bool Host::breakLaserHit(std::uint32_t index,float soundX,bullet::Position player,std::string& error){
+    const auto& slot=slots_[index];
+    if(!services_.sound(28,soundX,error)||!error.empty())return fail(error,error);
+    if(slot.state.mode!=0){
+        const auto activation=std::find_if(activations_.begin(),activations_.end(),
+            [&](const auto& candidate){return candidate.animation==slot.activation;});
+        if(activation==activations_.end()||activation->elapsed<40)return true;
+        scene_.interrupt(activation->animation,1);
+    }else{
+        if(!updateMask(slot.state,IceMaskOperation::Subtract,error))return false;
+        const auto position=slot.state.position;
+        const double dx=double(player.x)-position.x,dy=double(player.y)-position.y;
+        if(float(dx*dx+dy*dy)>=1024&&
+            (!services_.shard||!services_.shard(position,error)||!error.empty()))
+            return fail(error.empty()?"laser ice shard emission rejected":error,error);
+    }
+    release(index);
+    return true;
+}
+std::vector<LaserTarget> Host::laserTargets() const {
+    std::vector<LaserTarget> targets;
+    for(const auto index:global_){
+        const auto& ice=slots_[index].state;
+        if(ice.delay.current<=0&&ice.lifetime.current>5)targets.push_back({index,ice.position,ice.value*.5f});
+    }
+    return targets;
+}
+bool Host::shatterLaserContacts(std::span<const std::uint32_t> contacts,bullet::Position player,std::string& error){
+    if(contacts.empty())return true;
+    if(!configured_||executing_||!failure_.empty())return fail(failure_.empty()?"invalid laser shatter owner":failure_,error);
+    Guard guard(executing_);
+    std::array<bool,SlotCount> visited{};
+    try{
+        for(const auto index:contacts){
+            if(index>=slots_.size())return fail("laser contact refers to an unknown ice slot",error);
+            if(visited[index])continue;
+            visited[index]=true;
+            const auto& ice=slots_[index].state;
+            if(!ice.occupied||ice.delay.current>0||ice.lifetime.current<=5)continue;
+            if(!breakLaserHit(index,ice.position.x,player,error))return false;
+        }
+        return checked(error);
+    }catch(...){return fail("laser shatter owning callback threw",error);}
+}
 bool Host::breakFromLasers(std::span<const laser::LineSnapshot> lasers,bullet::Position player,std::string& error){
     for(const auto& line:lasers){
         // Selector 3 has its own column contacts. The type-0 ice scan (0x40eeee)
@@ -171,22 +215,7 @@ bool Host::breakFromLasers(std::span<const laser::LineSnapshot> lasers,bullet::P
             const auto index=contact(sample,contactRadius,nullptr,error);
             if(!error.empty())return fail(error,error);
             if(!index)continue;
-            if(!services_.sound(28,sample.x,error)||!error.empty())return fail(error,error);
-            const auto& slot=slots_[*index];
-            if(slot.state.mode!=0){
-                const auto activation=std::find_if(activations_.begin(),activations_.end(),
-                    [&](const auto& candidate){return candidate.animation==slot.activation;});
-                if(activation==activations_.end()||activation->elapsed<40)break;
-                scene_.interrupt(activation->animation,1);
-            }else{
-                if(!updateMask(slot.state,IceMaskOperation::Subtract,error))return false;
-                const auto position=slot.state.position;
-                const double dx=double(player.x)-position.x,dy=double(player.y)-position.y;
-                if(float(dx*dx+dy*dy)>=1024&&
-                    (!services_.shard||!services_.shard(position,error)||!error.empty()))
-                    return fail(error.empty()?"laser ice shard emission rejected":error,error);
-            }
-            release(*index);
+            if(!breakLaserHit(*index,sample.x,player,error))return false;
             break;
         }
     }

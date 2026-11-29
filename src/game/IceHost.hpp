@@ -13,6 +13,7 @@ namespace th128::ice {
 struct Completion {int power=0;std::uint32_t pixels=0;float percent=0;};
 struct PerfectFreezeResult {std::uint32_t frozen=0,skipped=0,pixels=0;bool completed=false;};
 struct Draw {std::uint32_t id=0;int bank=36;anm::State state;anm::SpriteInfo sprite;float x=0,y=0,z=0;};
+struct LaserTarget {std::uint32_t slot;Position position;float radius;};
 struct Statistics {int busy=0,power=0,elapsed=0;std::uint32_t objects=0,converted=0,shattered=0,pixels=0,completions=0;};
 struct Services {
     std::function<std::uint32_t()> random;
@@ -38,6 +39,8 @@ public:
     bool freezePerfect(std::span<const bullet::Birth> bullets,PerfectFreezeResult& result,std::string& error);
     bool tickAnimations(std::string& error);
     bool shatterPerfect(std::string& error);
+    std::vector<LaserTarget> laserTargets() const;
+    bool shatterLaserContacts(std::span<const std::uint32_t> contacts,bullet::Position player,std::string& error);
     Statistics statistics() const;
     std::vector<IceObjectState> objects() const;
     std::vector<Draw> draws() const;
@@ -75,6 +78,7 @@ private:
     std::optional<std::uint32_t> contact(Position position,float radius,const BucketHeads* heads,std::string& error) const;
     bool convert(const bullet::Birth& bullet,BucketHeads& heads,std::string& error);
     bool updateMask(const IceObjectState& ice,IceMaskOperation operation,std::string& error);
+    bool breakLaserHit(std::uint32_t index,float soundX,bullet::Position player,std::string& error);
     bool breakFromLasers(std::span<const laser::LineSnapshot> lasers,bullet::Position player,std::string& error);
     void release(std::uint32_t index);
     bool shatter(std::uint64_t animation,std::string& error);
