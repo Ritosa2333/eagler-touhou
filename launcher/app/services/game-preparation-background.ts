@@ -4,7 +4,7 @@ import type {CurrentPackageGeneration, InstalledPackageGeneration} from '../../s
 import type {GamePreparationInput, PreparedGamePlan} from './game-preparation';
 import {preparationErrorText, type PackageAcquisition} from './package-acquisition';
 import type {RuntimeService} from './runtime';
-import {oggMusic, originalMusicProgress} from './game-resources';
+import {oggMusic, originalMusicProgress,installHostedOgg} from './game-resources';
 import {runtimeOggFileIds} from './game-music-selection';
 import {reuseVerifiedPackageObjects} from '../../package/package-store.mjs';
 
@@ -83,7 +83,7 @@ export async function startPreparedGameBackground({input, prepared, epoch, defer
     let publication: Awaited<ReturnType<typeof acquisition.getPublication>>;
     try {publication = await acquisition.getPublication(gameVersion);} catch {return;}
     const {catalog, catalogUrl} = publication;
-    if (catalog?.games[game]?.revision !== loaded.descriptor.revision || !currentOgg()) return;
+    if (!currentOgg()) return;
     let generation = resources;
     let installedFiles = false;
     const verifier = reuseVerifiedPackageObjects(resources);
@@ -92,12 +92,14 @@ export async function startPreparedGameBackground({input, prepared, epoch, defer
       const latest = await acquisition.readCurrent(game, {gameVersion});
       if (!currentOgg()) return;
       if (!latest.generation || !sameBase(loaded, latest.generation)) return;
+      const hosted=catalog?.games[game]?.revision!==loaded.descriptor.revision&&latest.installation?.source==='local';
+      if(catalog?.games[game]?.revision!==loaded.descriptor.revision&&!hosted)return;
       generation = latest.generation;
       for (const id of remaining.filter(id => !resources.files[id]?.objectId)) {
         if (!currentOgg()) return;
         try {
           if (!generation.files[id]?.objectId) {
-            const result = await acquisition.installPublished(game, {catalog, catalogUrl, gameVersion,
+            const result = hosted?await installHostedOgg(generation,[id],acquisition,t,{verifyObject:verifier.verify}):await acquisition.installPublished(game, {catalog, catalogUrl, gameVersion,
               addFileIds: [id], preserveLocalSource: true, expectedGenerationId: generation.id,
               fetchImpl: acquisition.getPackageFetch(game), verifyObject: verifier.verify});
             generation = result.generation;

@@ -842,6 +842,10 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
   async function confirmMusicWarnings() {
     const state = settings.getSnapshot(); if (!state) return false;
     const music = state.music;
+    const availability = state.context.musicAvailability;
+    // A raw DATA import can still acquire its hosted startup tracks. Let the
+    // preparation owner attempt that before reporting a MIDI/no-music fallback.
+    if (state.musicPreference.startsWith('ogg') && availability.audio && !availability.importServer && availability.remoteOggAdvertised) return true;
     if (music === 'none' || music === 'midi') return decisions.askConfirmation({message: t(music === 'none' ? 'music.noneLaunchWarning' : 'music.midiLaunchWarning'), confirmText: t('music.startAnyway')});
     return true;
   }

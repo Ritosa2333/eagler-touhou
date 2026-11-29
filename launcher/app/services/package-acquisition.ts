@@ -691,7 +691,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
       if (originalMusic.get(game)===owner) originalMusic.delete(game);
     },
     cancelOriginalImports() {for (const {controller} of originalMusic.values()) controller.abort(); originalMusic.clear();},
-    startBackgroundUpdate, catalogUrl, fetchImpl, getPackageFetch, languageNetwork: network, installPublished,
+    startBackgroundUpdate, baseUrl,catalogUrl, fetchImpl, getPackageFetch, languageNetwork: network, installPublished,
     readCurrent, getGameVersion, getPublication, getCatalogUrl, getMetadata: () => metadata.getSnapshot(), refreshInstalled: installedChanged});
 }
 export type PackageAcquisition = ReturnType<typeof createPackageAcquisition>;

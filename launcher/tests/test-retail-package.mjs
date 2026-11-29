@@ -9,6 +9,10 @@ import {IDBFactory, IDBKeyRange} from 'fake-indexeddb';
 import {PRODUCT_CONTENT} from '../lib/content-definition.mjs';
 import {createGameInstallation} from '../app/services/game-installation.ts';
 import {canInstallGameData, requiresLocalGameData} from '../app/services/metadata.ts';
+import {ensureOggStartup} from '../app/services/game-resources';
+import {createGameDownloads} from '../app/models/game-downloads';
+import {startPreparedGameBackground} from '../app/services/game-preparation-background';
+import {prepareGame} from '../app/services/game-preparation';
 
 test('installation waits for the local soundtrack owner before acquiring resources',async()=>{
   let finish,acquires=0;
@@ -252,6 +256,45 @@ test('DATA-import sites keep optional downloads and never request remote DATA',a
     assert.ok(calls.some(call=>call.url.endsWith('/music/a.ogg')));
     assert.ok(calls.every(call=>!call.url.endsWith('.dat')));
     assert.equal((await service.plan('th06','original')).music.ready,true);
+  });
+});
+
+test('two downloaded songs survive launch handoff while the third download is blocked',async()=>{
+  await withFontAcquisition(async({acquisition,files,responses,metadataSnapshot})=>{
+    const original=await acquisition.importFiles('th06',files);await acquisition.getOriginalMusicTask('th06').done;
+    const published=structuredClone(original.descriptor);published.revision='remote-stream';const payloads=[0,1,2].map(i=>new Blob([`OggS track ${i}`]));
+    published.components.ogg={type:'ogg',files:['song0','song1','song2']};
+    for(const [i,payload]of payloads.entries()){published.files[`song${i}`]={source:`music/${i}.ogg`,target:`/bgm-ogg/${i}.ogg`,bytes:payload.size,sha256:await sha256Hex(payload),revision:`song-${i}`};responses.set(`https://launcher.invalid/music/${i}.ogg`,payload);}
+    metadataSnapshot.releaseCatalog={schema:'eagler-touhou/release-catalog/1',games:{th06:{revision:'remote-stream',descriptor:'stream.package.json'}}};responses.set('https://launcher.invalid/stream.package.json',JSON.stringify(published));
+    const stopped = new Error('stop before native loading');
+    metadataSnapshot.siteManifest.games.th06={runtime:'runtime/th06/th06.html',gameData:{},music:{midi:{files:[]}}};
+    await assert.rejects(prepareGame({productId:'th06',acquisition,translate:key=>key,
+      settings:{gameId:'th06',gameVersion:'original',music:'ogg-stream',musicPreference:'ogg-stream',musicPreferenceExplicit:true,language:'ja',
+        context:{productId:'th06',musicAvailability:{audio:true}}},
+      runtime:{prepareWithReady:async plan=>{
+        assert.equal(plan.generation.descriptor.components.ogg.files.length,3);
+        assert.equal(plan.generation.files['optional-ogg-0'],undefined);
+        assert.equal(plan.generation.files['game-data'].objectId,original.files['game-data'].objectId);
+        throw stopped;
+      }}}),error=>error===stopped);
+    let third;const started=new Promise(resolve=>{third=resolve;});
+    const service=createGameInstallation({acquisition,baseUrl:'https://launcher.invalid/',translate:key=>key});
+    const fetchImpl=async(url,options)=>{if(String(url).endsWith('/2.ogg')){third();return new Promise((_,reject)=>options.signal.addEventListener('abort',()=>reject(options.signal.reason),{once:true}));}return acquisition.fetchImpl(url,options);};
+    const queue=createGameDownloads({download:(job,options)=>service.download(job,options,fetchImpl),onFailure:(_job,error)=>assert.fail(String(error))});
+    queue.enqueue({game:'th06',version:'original',music:true});await started;
+    let partial=(await acquisition.readCurrent('th06')).generation;
+    assert.ok(partial.files['optional-ogg-0']);assert.ok(partial.files['optional-ogg-1']);assert.equal(partial.files['optional-ogg-2'],undefined);
+    await queue.releaseForLaunch('th06');partial=(await acquisition.readCurrent('th06')).generation;
+    const prepared=await ensureOggStartup({generation:partial,productId:'th06',music:'ogg-stream',acquisition,translate:key=>key});
+    assert.equal(prepared.music,'ogg-stream');assert.equal(prepared.generation.files['game-data'].objectId,original.files['game-data'].objectId);
+    assert.equal(prepared.generation.files['optional-ogg-2'],undefined);
+    let finishThird,announce;const gate=new Promise(resolve=>{finishThird=resolve;}),requested=new Promise(resolve=>{announce=resolve;});const attached=[];
+    const backgroundFetch=async(url,options)=>{if(String(url).endsWith('/2.ogg')){announce();await gate;}return acquisition.fetchImpl(url,options);};
+    const background=startPreparedGameBackground({epoch:1,deferredUpdate:null,prepared:{music:'ogg-stream',plan:{game:'th06',generation:prepared.generation,localOgg:{fileIds:['optional-ogg-0','optional-ogg-1']}}},
+      input:{productId:'th06',settings:{gameVersion:'original'},acquisition:{...acquisition,getPackageFetch:()=>backgroundFetch},translate:key=>key,
+        runtime:{getSnapshot:()=>({epoch:1,game:'th06',launched:true,music:'ogg'}),extendOggResources:async(_epoch,_generation,ids)=>attached.push(...ids)}}});
+    await requested;assert.deepEqual(attached,[]);finishThird();await background;
+    assert.deepEqual(attached,['optional-ogg-2']);assert.ok((await acquisition.readCurrent('th06')).generation.files['optional-ogg-2']);
   });
 });
 

@@ -45,6 +45,7 @@ export function createGameDownloads({download, onFailure}: {
   onFailure(job: GameDownload, error: unknown): void;
 }) {
   let snapshot = idle, current: AbortController | null = null, disposed = false;
+  let running:Promise<void>=Promise.resolve();
   const listeners = new Set<() => void>();
   function publish(value: DownloadSnapshot) {
     snapshot = value;
@@ -59,7 +60,7 @@ export function createGameDownloads({download, onFailure}: {
     const controller = new AbortController();
     current = controller;
     publish({...idle, active: job, pending, failed});
-    void run(job, controller);
+    running=run(job, controller);
   }
   async function run(job: GameDownload, controller: AbortController) {
     let failure: GameDownloadFailure | null = null;
@@ -94,6 +95,10 @@ export function createGameDownloads({download, onFailure}: {
     getSnapshot: () => snapshot,
     subscribe(listener: () => void) {listeners.add(listener); return () => {listeners.delete(listener);};},
     enqueue,
+    async releaseForLaunch(game:GameId,version?:GameVersion) {
+      if(snapshot.active?.game===game&&(!version||snapshot.active.version===version)){const settled=running;current?.abort();await settled;}
+      else publish({...snapshot,pending:snapshot.pending.filter(item=>item.game!==game||!!version&&item.version!==version)});
+    },
     cancel(game: GameId) {
       if (snapshot.active?.game === game) current?.abort();
       else publish({...snapshot, pending: snapshot.pending.filter(item => item.game !== game)});

@@ -4,6 +4,14 @@ import {createGameDownloads, gameDownloadProgress} from '../../app/models/game-d
 
 const game = (id, version = 'original') => ({game: id, version});
 const turn = () => new Promise(resolve => queueMicrotask(resolve));
+
+test('launch handoff waits for abort cleanup before another writer can start',async()=>{
+  let clean;const cleanup=new Promise(resolve=>{clean=resolve;});let cancelled=false,finished=false;
+  const queue=createGameDownloads({download:async(_job,{signal})=>{await new Promise(resolve=>signal.addEventListener('abort',()=>{cancelled=true;resolve();},{once:true}));await cleanup;},onFailure:()=>assert.fail('handoff is not a failed download')});
+  queue.enqueue(game('th07'));const handoff=queue.releaseForLaunch('th07','original').then(()=>{finished=true;});
+  await turn();assert.equal(cancelled,true);assert.equal(finished,false);clean();await handoff;
+  assert.equal(queue.getSnapshot().active,null);assert.deepEqual(queue.getSnapshot().failed,[]);
+});
 function fixture() {
   const started = [], failed = [];
   const downloads = createGameDownloads({

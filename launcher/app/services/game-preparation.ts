@@ -14,7 +14,7 @@ import type {SettingsSnapshot} from '../models/game-settings';
 import {prepareLanguagePack, type PreparedLanguagePack} from './language-pack';
 import {checkPreparationAbort, preparationErrorText, type AcquisitionRequest, type PackageAcquisition,
   type PackageAcquisitionResult, type PreparationProgress} from './package-acquisition';
-import {ensureOggStartup, ensurePC98Disks, ensureRequiredSharedResources, musicTransport, musicModeLabel, oggMusic, packageResourceIds, remoteMusicResources,
+import {declareHostedOgg, ensureOggStartup, ensurePC98Disks, ensureRequiredSharedResources, musicTransport, musicModeLabel, oggMusic, packageResourceIds, remoteMusicResources,
   remoteRuntimeResources, sharedResources} from './game-resources';
 import {startPreparedGameBackground} from './game-preparation-background';
 import {runtimeOggFileIds} from './game-music-selection';
@@ -107,6 +107,18 @@ async function initialGamePlan(input: GamePreparationInput, acquired: PackageAcq
   // Required base files belong to the DATA identity. Complete a legacy font
   // upgrade before the Runtime pins that descriptor; ready may only add optional files.
   plan.generation = await ensureRequiredSharedResources(plan.generation, input.acquisition, input.signal);
+  // A DATA-only import has no soundtrack declaration yet. Pin the declaration
+  // before loading Runtime so the startup pair and later tracks share one identity.
+  if (plan.generation && input.acquisition.baseUrl && input.settings.context.musicAvailability.audio && oggMusic(input.settings.musicPreference)
+      && !runtimeOggFileIds(plan.generation.descriptor, input.productId).length) {
+    try {
+      plan.generation = await declareHostedOgg(plan.generation, input.acquisition, input.translate, input.signal,
+        input.acquisition.getPackageFetch(plan.game));
+    } catch (error) {
+      checkPreparationAbort(input.signal);
+      input.onWarning?.(input.translate('music.initialOggFailed', {reason: preparationErrorText(error)}));
+    }
+  }
   checkPreparationAbort(input.signal);
   return plan;
 }
@@ -186,6 +198,14 @@ async function finishPlan(input: GamePreparationInput, initial: RuntimePlan, gua
     input.replayWorkspace === true || input.replayPath !== undefined);
   guard();
   const musicPolicy=PRODUCT_GAMES[input.settings.gameId].musicRuntime;
+  // Imported DATA has an independent revision. Its hosted soundtrack is
+  // validated by target/hash at acquisition instead of the DATA catalog revision.
+  if (generation && settings.context.musicAvailability.audio && oggMusic(settings.musicPreference)
+      && acquisition.baseUrl && host?.shared.resourceMode !== 'import'
+      && runtimeOggFileIds(generation.descriptor, input.productId).length
+      && (await acquisition.readCurrent(generation.game, {gameVersion: settings.gameVersion})).installation?.source === 'local') {
+    music = settings.musicPreference;
+  }
   // A late TH14 spectator may reach any stage before background installation
   // can deliver its music. Use the same full soundtrack as the room preview.
   const th14Spectator = input.settings.gameId === 'th14' &&

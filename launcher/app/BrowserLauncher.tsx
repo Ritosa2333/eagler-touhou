@@ -295,6 +295,7 @@ function SessionBeautyPacks({session, products}: {session: BrowserSession; produ
 
 function SessionLaunchActions({session}: {session: BrowserSession}) {
   const navigation = useSurfaceNavigation(), {t} = useLocale();
+  const [launching,setLaunching]=useState(false);
   const settings = useSyncExternalStore(session.settings.subscribe, session.settings.getSnapshot, session.settings.getSnapshot);
   const metadata = useSyncExternalStore(session.metadata.subscribe, session.metadata.getSnapshot, session.metadata.getSnapshot);
   const preview = session.installPreview;
@@ -313,18 +314,20 @@ function SessionLaunchActions({session}: {session: BrowserSession}) {
     active: t('downloadTasks.downloading'), queued: t('downloadTasks.queued'),
     start: t('action.start'), install: t('downloadTasks.acquire'),
   };
-  const label = labels[task.state ?? (ready ? 'start' : 'install')];
+  const taskState=!preview&&ready?null:task.state;
+  const label = labels[taskState ?? (ready ? 'start' : 'install')];
   return <LaunchActions primaryStateLabels={[...Object.values(labels), `${labels.active} 100%`]}
-    loading={checking && <LoadingActivity assetUrl={path => new URL(path, session.baseUrl).href}
+    loading={(checking||launching) && <LoadingActivity assetUrl={path => new URL(path, session.baseUrl).href}
       status={t('player.loading')} context="solo" compact/>} primary={{id: 'launch', textId: 'launchText',
-    label: task.percent === null ? label : `${label} ${task.percent}%`,
-    icon: task.state === 'queued' ? 'clock' : !ready || task.state ? 'download' : undefined,
-    activity: task.state ? {state: task.state, value: task.percent} : undefined,
-    disabled: preview ? ready || !!task.state : (metadata.phase !== 'ready' && !ready) || !!task.state,
+    label: !taskState||task.percent === null ? label : `${label} ${task.percent}%`,
+    icon: taskState === 'queued' ? 'clock' : !ready || taskState ? 'download' : undefined,
+    activity: taskState ? {state: taskState, value: task.percent} : undefined,
+    disabled: preview ? ready || !!task.state : launching || (metadata.phase !== 'ready' && !ready) || !ready && !!task.state,
     onClick: () => {
       if (preview) session.downloads.enqueue(job);
       else if (ready) {
-        if (navigation.productId) void session.launch(navigation.productId).catch(session.reportError);
+        const product=navigation.productId;
+        if(product){setLaunching(true);void(async()=>{await session.downloads.releaseForLaunch(job.game,job.version);await session.metadata.refreshInstalled(job.game);await session.launch(product);})().catch(session.reportError).finally(()=>setLaunching(false));}
       } else session.requestInstallation(job);
     }}}
     secondary={preview && ready ? {id: 'installPreviewAgain', label: t('downloadTasks.previewAgain'), icon: 'repeat', onClick: () => session.downloads.enqueue(job)}

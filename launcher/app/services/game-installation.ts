@@ -10,7 +10,8 @@ import {canInstallGameData} from './metadata';
 import {prepareLanguagePack, languagePackCacheKey} from './language-pack';
 import {runtimeOggFileIds} from './game-music-selection';
 import {waitWithAbort} from './abort-signals';
-import {uninstallPackage,garbageCollectPackageStore} from '../../package/package-store.mjs';
+import {uninstallPackage,garbageCollectPackageStore,reuseVerifiedPackageObjects} from '../../package/package-store.mjs';
+import {declareHostedOgg,installHostedOgg} from './game-resources';
 import {checkPreparationAbort, type PackageAcquisition} from './package-acquisition';
 import type {GameDownload, DownloadRun} from '../models/game-downloads';
 import type {Translate} from '../i18n';
@@ -181,46 +182,29 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
       fonts.push(new File([await response.blob()],target.slice(1)));
     }
     if (fonts.length) generation=await supplement(game,version,fonts,signal);
+    await acquisition.refreshInstalled(game);
+    const musicTotals=(ids:readonly string[])=>{
+      const all=[...new Set([...Object.keys(generation.files),...ids])],descriptor=generation.descriptor;
+      const totalBytes=all.every(id=>Number.isSafeInteger(descriptor.files[id]?.bytes))?all.reduce((sum,id)=>sum+descriptor.files[id].bytes!,0):null;
+      return(value:Parameters<DownloadRun['onTotals']>[0])=>options.onTotals({...value,total:all.length,totalBytes});
+    };
     if (job.music && !('embeddedOgg' in PRODUCT_GAMES[game].musicRuntime && PRODUCT_GAMES[game].musicRuntime.embeddedOgg)) {
       let ids=runtimeOggFileIds(generation.descriptor);
       if (ids.length && ids.some(id=>!generation.files[id]?.objectId) &&
         publication.catalog?.games[game]?.revision===generation.descriptor.revision) {
-        const installed=await acquisition.installPublished(game,{...publication,gameVersion:version,signal,
-          addFileIds:ids,preserveLocalSource:true,expectedGenerationId:generation.id,fetchImpl:packageFetch,onTotals:options.onTotals});
-        generation=installed.generation;
+        const totals=musicTotals(ids),verifier=reuseVerifiedPackageObjects(generation);
+        for(const id of ids.filter(id=>!generation.files[id]?.objectId)){
+          const installed=await acquisition.installPublished(game,{...publication,gameVersion:version,signal,
+            addFileIds:[id],preserveLocalSource:true,expectedGenerationId:generation.id,fetchImpl:packageFetch,onTotals:totals,verifyObject:verifier.verify});
+          generation=installed.generation;verifier.remember(generation);
+        }
       }
       else if ((!ids.length || ids.some(id=>!generation.files[id]?.objectId)) && hostManifest?.shared.resourceMode!=='import') {
-        // A raw DAT import has its own DATA identity. Add only the soundtrack
-        // from this game's publication, preserving every imported base object.
-        const published=publication.catalog?.games[game]
-          ? await fetchPublishedPackage(game,{...publication,signal,fetchImpl:packageFetch}) : null;
-        const pack=hostManifest?.games[game]?.music.ogg;
-        const soundtrack=published ? runtimeOggFileIds(published.descriptor).map(id=>({declaration:published.descriptor.files[id],
-          url:new URL(published.descriptor.files[id].source,published.descriptorUrl).href}))
-          : (pack?.files??[]).map((name,index)=>({declaration:{source:name,target:`${product.package.musicMounts.ogg}/${name}`,
-            bytes:pack!.sizes[index],sha256:pack!.sha256[index],revision:pack!.version},
-            url:new URL(name,new URL(typeof pack!.base==='string'?pack!.base:'./',baseUrl)).href}));
-        if (soundtrack.length) {
-          const descriptor=structuredClone(generation.descriptor), urls=new Map<string,string>();
-          const selected:string[]=[];
-          for (const [index,{declaration,url}] of soundtrack.entries()) {
-            if (!declaration.sha256 || declaration.bytes==null) throw Error(t('music.manifestInvalid'));
-            const id=ids.find(id=>descriptor.files[id].target===declaration.target)??`optional-ogg-${index}`;
-            descriptor.files[id]={...declaration};selected.push(id);
-            urls.set(id,url);
-          }
-          descriptor.components.ogg={type:'ogg',files:selected};
-          if (selected.length) {
-            const installed=await installPackageFromAcquisition({descriptor,source:'local',reuseCurrent:true,signal,
-              expectedGenerationId:generation.id,desiredFileIds:[...Object.keys(generation.files),...selected],onTotals:options.onTotals,
-              acquire:async(id:string)=>{
-                const url=urls.get(id);if (!url) return null;
-                const response=await packageFetch(url,{signal,cache:'no-store'});
-                if (!response.ok) throw Error(`${url}: HTTP ${response.status}`);
-                return response.blob();
-              }});
-            generation=installed.generation;ids=selected;
-          }
+        generation=await declareHostedOgg(generation,acquisition,t,signal,packageFetch);ids=runtimeOggFileIds(generation.descriptor);
+        const totals=musicTotals(ids),verifier=reuseVerifiedPackageObjects(generation);
+        for(const id of ids.filter(id=>!generation.files[id]?.objectId)){
+          const installed=await installHostedOgg(generation,[id],{...acquisition,getPackageFetch:()=>packageFetch},t,{signal,onTotals:totals,verifyObject:verifier.verify});
+          generation=installed.generation;verifier.remember(generation);
         }
       }
       if (!ids.length || ids.some(id=>!generation.files[id]?.objectId)) throw Error(t('installResources.musicMissing'));

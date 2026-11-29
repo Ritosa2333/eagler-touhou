@@ -2,7 +2,7 @@ import {descriptorGameVersion} from "../../package/game-version.mjs";
 import {componentFileIds} from '../../package/package-generation.mjs';
 import {pc98RequiredBlockFiles} from '../../package/pc98-block-selection.mjs';
 import {fetchPublishedPackage, desiredFilesForPublishedPackage} from '../../package/package-launcher.mjs';
-import {installPackageFromRemote} from '../../package/package-installer.mjs';
+import {installPackageFromRemote,installPackageFromAcquisition} from '../../package/package-installer.mjs';
 import {packageObjectMatches, readPackageObject} from '../../package/package-store.mjs';
 import {linkAbortSignals} from './abort-signals';
 import {PRODUCT_GAMES, type GameId, type ProductId} from '../../src/contracts/product-catalog.mts';
@@ -159,8 +159,39 @@ export function remoteMusicResources(game: GameId, music: MusicMode, host: SiteM
     return {url: url.href, path: `${mount}/${name}`, size: Number(pack.sizes[index]) || 0};
   });
 }
-/** Main 5768–5815: up to the first two OGG objects gate startup. An unavailable
- * optional soundtrack chooses the launch-only MIDI sentinel, never rewrites prefs. */
+async function hostedOggSources(generation:InstalledPackageGeneration,acquisition:PackageAcquisition,signal?:AbortSignal,fetchImpl=acquisition.fetchImpl) {
+  const publication=await acquisition.getPublication(descriptorGameVersion(generation.descriptor),signal);
+  const published=publication.catalog?.games[generation.game]?await fetchPublishedPackage(generation.game,{...publication,signal,fetchImpl}):null;
+  const pack=acquisition.getMetadata().siteManifest?.games[generation.game]?.music.ogg;
+  const product=PRODUCT_GAMES[generation.game];
+  return published?runtimeOggFileIds(published.descriptor).map(id=>({declaration:published.descriptor.files[id],url:new URL(published.descriptor.files[id].source,published.descriptorUrl).href}))
+    :(pack?.files??[]).map((name,index)=>({declaration:{source:name,target:`${product.package.musicMounts.ogg}/${name}`,bytes:pack!.sizes[index],sha256:pack!.sha256[index],revision:pack!.version},url:new URL(name,new URL(typeof pack!.base==='string'?pack!.base:'./',acquisition.baseUrl)).href}));
+}
+export async function declareHostedOgg(generation:InstalledPackageGeneration,acquisition:PackageAcquisition,t:Translate,signal?:AbortSignal,fetchImpl=acquisition.fetchImpl) {
+  if(acquisition.getMetadata().siteManifest?.shared.resourceMode==='import')return generation;
+  const soundtrack=await hostedOggSources(generation,acquisition,signal,fetchImpl);
+  if(!soundtrack.length)return generation;
+  const descriptor=structuredClone(generation.descriptor),oldIds=runtimeOggFileIds(descriptor),ids:string[]=[];
+  for(const [index,{declaration}]of soundtrack.entries()) {
+    if(!declaration.sha256||declaration.bytes==null)throw Error(t('music.manifestInvalid'));
+    const id=oldIds.find(id=>descriptor.files[id].target===declaration.target)??`optional-ogg-${index}`;
+    descriptor.files[id]={...declaration};ids.push(id);
+  }
+  descriptor.components.ogg={type:'ogg',files:ids};
+  const retained=Object.keys(generation.files).filter(id=>!ids.includes(id)||generation.descriptor.files[id]?.sha256===descriptor.files[id].sha256);
+  const current=await acquisition.readCurrent(generation.game,{gameVersion:descriptorGameVersion(descriptor)});
+  const installed=await installPackageFromAcquisition({descriptor,source:current.installation?.source??'local',reuseCurrent:true,expectedGenerationId:generation.id,signal,desiredFileIds:retained,acquire:async()=>null});
+  await acquisition.refreshInstalled(generation.game);return installed.generation;
+}
+export async function installHostedOgg(generation:InstalledPackageGeneration,ids:readonly string[],acquisition:PackageAcquisition,t:Translate,options:Pick<Parameters<typeof installPackageFromAcquisition>[0],'signal'|'onProgress'|'onTotals'|'verifyObject'>={}) {
+  if(acquisition.getMetadata().siteManifest?.shared.resourceMode==='import')throw Error(t('music.initialOggIncomplete'));
+  const fetchImpl=acquisition.getPackageFetch(generation.game),sources=await hostedOggSources(generation,acquisition,options.signal??undefined,fetchImpl),urls=new Map<string,string>();
+  for(const id of ids){const file=generation.descriptor.files[id],source=sources.find(entry=>entry.declaration.target===file.target&&entry.declaration.sha256===file.sha256&&entry.declaration.bytes===file.bytes);if(!source)throw Error(t('music.manifestInvalid'));urls.set(id,source.url);}
+  const current=await acquisition.readCurrent(generation.game,{gameVersion:descriptorGameVersion(generation.descriptor)});
+  return installPackageFromAcquisition({descriptor:generation.descriptor,source:current.installation?.source??'local',reuseCurrent:true,expectedGenerationId:generation.id,desiredFileIds:[...new Set([...Object.keys(generation.files),...ids])],...options,
+    acquire:async id=>{const url=urls.get(id);if(!url)return null;const response=await fetchImpl(url,{signal:options.signal,cache:'no-store'});if(!response.ok)throw Error(`${url}: HTTP ${response.status}`);return response.blob();}});
+}
+/** The native launch waits for the startup pair; the remaining soundtrack is background work. */
 export async function ensureOggStartup({generation, productId, music, acquisition, signal, downloadSignal, translate: t, onProgress, onWarning, onMusicDownloadActivity, completeSet = false}: {
   generation: InstalledPackageGeneration | null; music: MusicMode; acquisition: PackageAcquisition;
   productId?: ProductId;
@@ -180,7 +211,7 @@ export async function ensureOggStartup({generation, productId, music, acquisitio
   if (initial.length === 0) return {generation, music: fallback};
   if (initial.every(id => !!generation.files[id]?.objectId)) return {generation, music};
   const imported = acquisition.getOriginalMusicTask?.(generation.game);
-  if (imported?.getSnapshot().generation?.descriptor.revision === generation.descriptor.revision) {
+  if (imported?.getSnapshot().generation?.descriptor.revision === generation.descriptor.revision && initial.every(id=>!!imported.getSnapshot().generation?.descriptor.files[id])) {
     const changed = () => onProgress?.(originalMusicProgress(imported.getSnapshot(), t));
     const unsubscribe = imported.subscribe?.(changed);
     try {changed(); return {generation: await imported.waitFor(initial, signal), music};}
@@ -191,14 +222,16 @@ export async function ensureOggStartup({generation, productId, music, acquisitio
   let publication: Awaited<ReturnType<typeof acquisition.getPublication>>;
   try {publication = await acquisition.getPublication(gameVersion, signal);} catch {onWarning?.(t("music.initialOggIncomplete")); return {generation, music: fallback};}
   const {catalog, catalogUrl} = publication;
-  if (metadata.siteManifest?.shared.resourceMode === 'import' || catalog?.games[generation.game]?.revision !== generation.descriptor.revision) {
+  const samePublication=catalog?.games[generation.game]?.revision===generation.descriptor.revision;
+  const hosted=!samePublication&&(await acquisition.readCurrent?.(generation.game,{gameVersion}))?.installation?.source==='local';
+  if (metadata.siteManifest?.shared.resourceMode === 'import' || !samePublication&&!hosted) {
     onWarning?.(t('music.initialOggIncomplete')); return {generation, music: fallback};
   }
   const linked = linkAbortSignals(signal, downloadSignal);
   try {
     onMusicDownloadActivity?.(true);
     onProgress?.({stage: 'music', message: t('music.preparingInitialOgg')});
-    const result = await acquisition.installPublished(generation.game, {catalog, catalogUrl, gameVersion,
+    const result = hosted?await installHostedOgg(generation,initial,acquisition,t,{signal:linked.signal,onProgress:progress=>onProgress?.({stage:'music',message:t('music.preparingInitialOggProgress',{...progress}),completed:progress.completed,total:progress.total})}):await acquisition.installPublished(generation.game, {catalog, catalogUrl, gameVersion,
       addFileIds: initial, preserveLocalSource: true, expectedGenerationId: generation.id,
       signal: linked.signal,
       fetchImpl: acquisition.getPackageFetch(generation.game),
