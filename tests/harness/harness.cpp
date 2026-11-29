@@ -583,16 +583,30 @@ int main(int argc, char** argv) {
         if (!session->start_game_direct(1)) return fail(session->failure.c_str());
         long long budget = 6000;
         for (const auto& segment : replay.stages) budget += segment.frames;
+        struct StageResult { i32 stage, score, misses; };
         long long host_frames = 0;
-        std::vector<i32> stages;
+        std::vector<StageResult> stages;
+        stages.reserve(replay.stages.size());
+        bool cleared = false;
         const char* reason = "budget";
         for (; host_frames < budget; ) {
             device.ops.clear();
             session->injected_input = fast ? InputState::kSkip : 0;
             if (!session->logic_step()) return fail(session->failure.c_str());
             ++host_frames;
-            if (session->game_live && (stages.empty() || stages.back() != session->globals.stage))
-                stages.push_back(session->globals.stage);
+            if (session->game_live) {
+                const auto& globals = session->globals;
+                // The clear bonus advances globals.stage before the next replay
+                // segment is installed. Use the active stage for its final sample.
+                const i32 stage = session->game.stage ? session->game.stage->stage_number : globals.stage;
+                const StageResult result{stage, globals.score, globals.miss_count};
+                if (stages.empty() || stages.back().stage != stage) {
+                    stages.push_back(result);
+                } else {
+                    stages.back() = result;
+                }
+                cleared |= (session->game.flags & GameManager::kStageClear) != 0;
+            }
             if (!session->game_live) { reason = "scene-exit"; break; }
             if (session->menu_live && session->menu.mode != GameMenu::Closed) { reason = "menu"; break; }
         }
@@ -601,14 +615,21 @@ int main(int argc, char** argv) {
         const auto& visual = session->animations.visual_rng;
         const auto& logic = session->animations.game_rng;
         std::printf("{\"stop\":\"%s\",\"scene\":%d,\"stage\":%d,\"stage_frame\":%d,"
-                    "\"score\":%d,\"lives\":%d,\"power\":%d,\"gauge\":%d,\"position\":[%d,%d],"
+                    "\"score\":%d,\"recorded_score\":%d,\"lives\":%d,\"power\":%d,\"gauge\":%d,\"position\":[%d,%d],"
                     "\"visual_seed\":%u,\"visual_calls\":%u,\"game_seed\":%u,\"game_calls\":%u,"
-                    "\"host_frames\":%lld,\"fast\":%s,\"draw\":%s,\"draw_calls\":%u,\"stages\":[",
-                    reason, int(session->supervisor.current), g.stage, g.stage_frame, g.score, g.lives,
+                    "\"host_frames\":%lld,\"fast\":%s,\"draw\":%s,\"draw_calls\":%u,\"cleared\":%s,\"stages\":[",
+                    reason, int(session->supervisor.current), g.stage, g.stage_frame, g.score,
+                    read_i32(replay.user.data() + 0x14), g.lives,
                     g.power, g.season_gauge, player.fixed_x, player.fixed_y,
                     u32(visual.seed), visual.calls, u32(logic.seed), logic.calls, host_frames,
-                    fast ? "true" : "false", draw ? "true" : "false", device.draws_total);
-        for (size_t i = 0; i < stages.size(); ++i) std::printf("%s%d", i ? "," : "", stages[i]);
+                    fast ? "true" : "false", draw ? "true" : "false", device.draws_total, cleared ? "true" : "false");
+        for (size_t i = 0; i < stages.size(); ++i) std::printf("%s%d", i ? "," : "", stages[i].stage);
+        std::printf("],\"stage_results\":[");
+        for (size_t i = 0; i < stages.size(); ++i) {
+            const auto& result = stages[i];
+            std::printf("%s{\"stage\":%d,\"score\":%d,\"misses\":%d}",
+                        i ? "," : "", result.stage, result.score, result.misses);
+        }
         std::printf("]}\n");
         return std::strcmp(reason, "budget") == 0 ? 1 : 0;
     }
