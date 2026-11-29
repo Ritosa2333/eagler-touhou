@@ -22,7 +22,7 @@ node ports/th17-mp/web/scripts/build-sdl-application.mjs --release --print-input
 node ports/th17-mp/portable/package-eagler.mjs
 ```
 
-`build-eagler-multiplayer/` 输出 `th17.html`、程序、CP932 转码表、资源清单和逐文件 SHA-256，可通过共用 Runtime Release 打包入口使用。`EAGLER_RUNTIME_OUTPUT` 可指定输出目录。Host 从 Package Store 挂载共用 MS Gothic 和 Unifont、原版 DATA 与音乐。浏览器渲染时按需生成和缓存字形。SDL 浏览器测试可用 `TH17_SHARED_FONT_ROOT` 指向这两份共用字体。
+`build-eagler-multiplayer/` 输出 `th17.html`、程序、CP932 转码表、资源清单和逐文件 SHA-256，可通过共用 Runtime Release 打包入口使用。`EAGLER_RUNTIME_OUTPUT` 可指定输出目录。Host 从 Package Store 挂载共用 Ume Gothic 和 Unifont、原版 DATA 与音乐。浏览器渲染时按需生成和缓存字形。SDL 浏览器测试可用 `TH17_SHARED_FONT_ROOT` 指向这两份共用字体。
 
 ## 本地输入
 
@@ -36,7 +36,7 @@ node launcher/scripts/prepare-th17-content.mjs --original=/path/to/original --ou
 
 ## thcrap 语言包
 
-启动器为 TH17 提供日语原文、简体中文和英文。Host 使用共用的 thcrap 编译入口，从补丁依赖链读取贴图和文本。翻译使用 Unifont，MS Gothic 补充缺字；日语原文使用 MS Gothic，Unifont 补充缺字。离线语言包附带 Unifont 子集。手工准备时，对每个语言执行一次，并用 `--refresh 1` 获取当前补丁清单。
+启动器为 TH17 提供日语原文、简体中文和英文。Host 使用共用的 thcrap 编译入口，从补丁依赖链读取贴图和文本。翻译使用 Unifont，Ume Gothic 补充缺字；日语原文使用 Ume Gothic，Unifont 补充缺字。离线语言包附带 Unifont 子集。手工准备时，对每个语言执行一次，并用 `--refresh 1` 获取当前补丁清单。
 
 ```sh
 node launcher/scripts/prepare-th06-language-pack.mjs --game th17 --language lang_zh-hans --archive /path/to/th17.dat --thdat /path/to/thdat --thmsg /path/to/thmsg --font-file /path/to/unifont.otf --output /path/to/th17-language-packs --refresh 1
