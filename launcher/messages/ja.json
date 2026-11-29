@@ -3,7 +3,7 @@
   "localResources_title": "ローカルリソース管理",
   "localResources_game": "ゲームリソース管理",
   "localResources_files": "セーブ・設定ファイル管理",
-  "localResources_uninstall": "ゲームリソースをアンインストール",
+  "localResources_uninstall": "ゲームリソースをすべて削除",
   "localResources_removeConfirm": "ローカルのゲームリソースを削除しますか？セーブ・設定ファイルには影響しません。後から再インポート・ダウンロードできます。",
   "localResources_fileChangeConfirm": "ローカルのセーブ・設定ファイルを上書きまたは削除します。必要なファイルをバックアップしてから続行してください。",
   "localResources_empty": "セーブ・設定ファイルが見つかりません。",

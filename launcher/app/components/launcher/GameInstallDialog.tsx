@@ -50,7 +50,7 @@ export function GameInstallDialog({session,job,onClose,management=false,onBack}:
   }
   function removeButton(resource:InstallResource) {
     if(!management || resource.id==='data' || !resource.ready && !(resource.id==='music' && converting))return null;
-    return <Button variant="icon" disabled={busy} aria-label={`${t('action.delete')} ${resource.title}`} onClick={event=>{event.preventDefault();setRemoveTarget({id:resource.id,title:resource.title});}}><Trash2 aria-hidden="true"/></Button>;
+    return <Button className="install-resource-remove" variant="icon" disabled={busy} aria-label={`${t('action.delete')} ${resource.title}`} onClick={event=>{event.preventDefault();setRemoveTarget({id:resource.id,title:resource.title});}}><Trash2 aria-hidden="true"/></Button>;
   }
   async function removeResource() {
     if(!removeTarget)return;
@@ -115,9 +115,9 @@ export function GameInstallDialog({session,job,onClose,management=false,onBack}:
             {plan.required.map(resource=>{
               const Icon=resource.id==='data'?PackageOpen:Type;
               return <li key={resource.id} data-ready={resource.ready}>
-                <Icon className="install-resource-icon" aria-hidden="true"/>
+                <span className="install-resource-art"><Icon className="install-resource-icon" aria-hidden="true"/>{removeButton(resource)}</span>
                 <div className="install-resource-name"><strong>{resource.title}</strong>{size(resource)}</div>
-                {resourceStatus(resource)}{removeButton(resource)}
+                {resourceStatus(resource)}
               </li>;
             })}
           </ul>
@@ -126,19 +126,19 @@ export function GameInstallDialog({session,job,onClose,management=false,onBack}:
           <h3 id={`${id}-optional`}>{t('installResources.optional')}</h3>
           <ul className="install-resource-list">
             <li className="install-resource-music" data-ready={plan.music.ready} data-converting={converting}>
-              <label><Music2 className="install-resource-icon" aria-hidden="true"/>
+              <span className="install-resource-art"><Music2 className="install-resource-icon" aria-hidden="true"/>{removeButton(plan.music)}</span>
+              <label>
                 <div className="install-resource-name"><strong>{plan.music.title}</strong>{size(plan.music)}</div>
                 {resourceStatus(plan.music)}<Check checked={music} disabled={busy} onCheckedChange={setMusic}/></label>
-              {removeButton(plan.music)}
               {!converting && (!plan.music.ready || !music) && <p><AlertTriangle aria-hidden="true"/>{musicProgress?.error??t(musicMissing?'installResources.musicMissing':'installResources.musicWarning')}</p>}
             </li>
             {plan.languages.map(resource=><li key={resource.id} data-ready={resource.ready}>
-              <label><Languages className="install-resource-icon" aria-hidden="true"/>
+              <span className="install-resource-art"><Languages className="install-resource-icon" aria-hidden="true"/>{removeButton(resource)}</span>
+              <label>
                 <div className="install-resource-name"><strong>{resource.title}</strong>{size(resource)}</div>
                 {resourceStatus(resource)}<Check checked={languages.includes(resource.id)} disabled={busy} onCheckedChange={checked=>{
                 setLanguages(value=>checked?[...value,resource.id]:value.filter(id=>id!==resource.id));
               }}/></label>
-              {removeButton(resource)}
             </li>)}
           </ul>
         </section>
@@ -147,7 +147,6 @@ export function GameInstallDialog({session,job,onClose,management=false,onBack}:
       {lockedFiles && <input type="password" aria-label={t('package.originalPassword')} autoComplete="off" value={password}
         disabled={busy} onChange={event=>setPassword(event.target.value)}/>}
       {busy && <p role="status">{t(removeTarget?'player.loading':'package.importing')}</p>}
-      {management && plan?.dataReady && <Button variant="danger" disabled={busy} onClick={()=>setRemoveTarget({title:t('localResources.uninstall')})}><Trash2 aria-hidden="true"/>{t('localResources.uninstall')}</Button>}
       <input ref={picker} type="file" multiple hidden accept=".dat,.data,.zip,.rar,.7z,.wav,.ogg,.ttc,.otf,.ttf"
         onChange={event=>{const files=Array.from(event.target.files??[]);event.target.value='';void importSelection(files);}}/>
       <footer>
@@ -165,6 +164,7 @@ export function GameInstallDialog({session,job,onClose,management=false,onBack}:
         }}><Download aria-hidden="true"/>{t('action.download')}</Button>
         </div>
       </footer>
+      {management && plan?.dataReady && <div className="install-remove-all"><Button variant="quiet" disabled={busy} onClick={()=>setRemoveTarget({title:t('localResources.uninstall')})}><Trash2 aria-hidden="true"/>{t('localResources.uninstall')}</Button></div>}
     </DialogContent>
   </Dialog>;
 }

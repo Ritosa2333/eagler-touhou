@@ -3,7 +3,7 @@
   "localResources_title": "Local resource management",
   "localResources_game": "Game resources",
   "localResources_files": "Saves and configuration files",
-  "localResources_uninstall": "Uninstall game resources",
+  "localResources_uninstall": "Delete all game resources",
   "localResources_removeConfirm": "Delete these local game resources? Saves and configuration files are unaffected. You can import or download the resources again.",
   "localResources_fileChangeConfirm": "This can overwrite or delete local saves or configuration files. Back up any files you need. Continue?",
   "localResources_empty": "No save or configuration files found.",
