@@ -1764,7 +1764,7 @@
     "th13": {
       "normal": "ports/th13",
       "multiplayer": "ports/th13-mp",
-      "base": "91b4c6aa056495f10c029ad9ce99bb8a875f4802",
+      "base": "0a0d69b008b46bf6d46562cc21aad4b0bbc75f7a",
       "history": [
         {
           "kind": "manual",
@@ -3247,6 +3247,16 @@
             "ports/th13-mp/web/cpp/game/GameHud.cpp"
           ],
           "note": "同步开局 HUD 分数初始化及回归用例"
+        },
+        {
+          "base": "91b4c6aa056495f10c029ad9ce99bb8a875f4802",
+          "source": "0a0d69b008b46bf6d46562cc21aad4b0bbc75f7a",
+          "targetHead": "0a0d69b008b46bf6d46562cc21aad4b0bbc75f7a",
+          "paths": [
+            "ports/th13-mp/tests/items/items_core_test.cpp",
+            "ports/th13-mp/web/cpp/game/ItemManager.cpp"
+          ],
+          "note": "同步 y=128 回收线的计分边界及用例"
         }
       ]
     },
