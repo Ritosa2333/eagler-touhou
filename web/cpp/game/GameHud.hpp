@@ -156,7 +156,6 @@ public:
     bool reset_for_retry();
     void prepare_stage_assets() noexcept {
         frame_age.set(0);
-        displayed_score = score.score;
         boss_hud.prepare_stage_assets();
     }
     bool update_trance(bool force_label = false);
