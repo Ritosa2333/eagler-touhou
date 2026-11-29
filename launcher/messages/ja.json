@@ -16,7 +16,7 @@
   "installResources_acquire": "入手する",
   "installResources_returnImport": "戻ってインポート",
   "installResources_title": "インストール",
-  "installResources_data": "ゲームデータ（thxx.dat / 複数の.dat）",
+  "installResources_data": "ゲームデータ",
   "installResources_required": "必須",
   "installResources_optional": "任意",
   "installResources_ready": "準備済み",

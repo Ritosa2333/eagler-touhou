@@ -16,7 +16,7 @@
   "installResources_acquire": "获取",
   "installResources_returnImport": "返回并导入",
   "installResources_title": "安装",
-  "installResources_data": "游戏数据（thxx.dat / 多个 .dat）",
+  "installResources_data": "游戏数据",
   "installResources_required": "必选",
   "installResources_optional": "可选",
   "installResources_ready": "已准备",

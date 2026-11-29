@@ -16,7 +16,7 @@
 .install-remove-all svg{width:16px;height:16px}
 .install-resource-name{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
 .install-resource-name small{font-size:12px;opacity:.85;font-variant-numeric:tabular-nums}
-.install-resource-status{display:inline-flex;flex:none;align-items:center;gap:6px;font-size:12px}
+.install-resource-status{display:inline-flex;flex:none;flex-direction:row-reverse;align-items:center;justify-content:flex-start;gap:6px;font-size:12px;text-align:right}
 .install-resource-status svg{width:14px;height:14px;stroke-width:1.7}
 .install-resource-list strong{font-weight:500;overflow-wrap:anywhere}
 .install-resource-list label{cursor:pointer}
