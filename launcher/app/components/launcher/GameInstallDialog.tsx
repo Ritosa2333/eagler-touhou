@@ -97,8 +97,8 @@ export function GameInstallDialog({session,job,onClose,management=false,onBack}:
   return <Dialog open onOpenChange={open=>{if (!open && !busy) onClose();}}>
     <DialogContent className="game-install-dialog" showClose={!busy}
       onCloseAutoFocus={event=>{event.preventDefault();document.getElementById('launch')?.focus({preventScroll:true});}}>
-      {onBack && <Button variant="quiet" onClick={onBack} disabled={busy}><ArrowLeft aria-hidden="true"/>{t('localResources.title')}</Button>}
-      <DialogTitle>{t(management?'localResources.game':'installResources.title')}</DialogTitle>
+      {onBack?<header className="install-dialog-heading"><Button variant="icon" onClick={onBack} disabled={busy} aria-label={t('localResources.title')}><ArrowLeft aria-hidden="true"/></Button><DialogTitle>{t('localResources.game')}</DialogTitle></header>
+        :<DialogTitle>{t(management?'localResources.game':'installResources.title')}</DialogTitle>}
       <ConfirmationDialog open={!!removeTarget} idPrefix="removeLocalResource" title={removeTarget?.title??''} message={t('localResources.removeConfirm')}
         confirmText={t('action.delete')} cancelText={t('action.cancel')} tone="danger" onCancel={()=>setRemoveTarget(null)} onConfirm={()=>{void removeResource();}}/>
       <ConfirmationDialog open={missingRequired} idPrefix="installRequired" variant="browser-warning"
