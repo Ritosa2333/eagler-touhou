@@ -239,7 +239,6 @@ const initialized=(async()=>{
 })().catch(e=>{if((game==='th14'&&th14PageLeaving)||isSupersededRuntimeError(e)){console.debug('Runtime navigation superseded');return false;}error(e);throw e;});
 async function mountData(){
  // eagler-touhou managed package: the retail archive arrives through the parent
- // (written to /th11.dat, which the C++ archive layer opens) and the baked font
- // tables through the sibling resources.json.
+ // and the CP932 decoding table arrives through the sibling resources.json.
  await mountManagedData(Module,{game,parentWindow:parent,query,emit,signal:startupAbort.signal});
 }

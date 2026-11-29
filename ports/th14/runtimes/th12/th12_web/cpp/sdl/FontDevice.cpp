@@ -16,7 +16,7 @@ std::string hex32(u32 value){
     return out;
 }
 }
-#if defined(TH_ENABLE_THCRAP)
+#if PORT_TITLE == 14 || defined(TH_ENABLE_THCRAP)
 namespace {
 bool valid_utf8(const std::string& text){
     for(size_t p=0;p<text.size();){
@@ -57,7 +57,7 @@ u16 blend_pixel(u16 before,u32 color,u8 alpha){
 }
 #endif
 FontDevice::~FontDevice(){
-#if defined(TH_ENABLE_THCRAP)
+#if PORT_TITLE == 14 || defined(TH_ENABLE_THCRAP)
     for(auto* font:localized)if(font)TTF_CloseFont(font);
 #if PORT_TITLE == 14
     for(auto* font:fallback)if(font)TTF_CloseFont(font);
@@ -66,12 +66,8 @@ FontDevice::~FontDevice(){
 }
 bool FontDevice::initialize(const FontBitmapTh14* bitmap){
     if(ready)return true;
-#if PORT_TITLE==14
-    if(!bitmap||bitmap->format!=26){error="TH14 original font bitmap format unavailable";return false;}
-    raster.scratch.width=bitmap->width;raster.scratch.height=bitmap->height;raster.scratch.pitch=bitmap->pitch;
-    raster.scratch.pixels.resize(size_t(bitmap->pitch)*bitmap->height);
-#endif
-#if PORT_TITLE == 14 && defined(TH_ENABLE_THCRAP)
+#if PORT_TITLE == 14
+    if(!bitmap||bitmap->format!=26){error="TH14 text texture format unavailable";return false;}
     size_t length=0;
     void* codes=SDL_LoadFile("/fonts/cp932.bin",&length);
     if(!codes||length!=65536*2){SDL_free(codes);error="Missing TH14 CP932 decoding table";return false;}
@@ -94,11 +90,7 @@ bool FontDevice::initialize(const FontBitmapTh14* bitmap){
     }
     return ready=true;
 #else
-    const char* files[]={"font0.bin","font1.bin","font2.bin","font3.bin","cp932.bin","blend4444.bin"
-#if PORT_TITLE==14
-        ,"font4.bin","font5.bin","font6.bin","font7.bin"
-#endif
-    };
+    const char* files[]={"font0.bin","font1.bin","font2.bin","font3.bin","cp932.bin","blend4444.bin"};
     for(u32 n=0;n<sizeof(files)/sizeof(*files);++n){const std::string path=std::string("/fonts/")+files[n];size_t size=0;auto* data=static_cast<u8*>(SDL_LoadFile(path.c_str(),&size));const bool valid=data&&size<=UINT32_MAX&&raster.glyphs.load(n,data,u32(size));SDL_free(data);if(!valid){error="Invalid original font data: "+path;return false;}}
     ready=raster.glyphs.ready();
 #if defined(TH_ENABLE_THCRAP)
@@ -114,7 +106,7 @@ bool FontDevice::initialize(const FontBitmapTh14* bitmap){
     return ready;
 #endif
 }
-#if defined(TH_ENABLE_THCRAP)
+#if PORT_TITLE == 14 || defined(TH_ENABLE_THCRAP)
 #if PORT_TITLE == 14
 std::string FontDevice::decode(const std::string& text) const {
     if(valid_utf8(text))return text;
@@ -197,7 +189,7 @@ bool FontDevice::write_unicode(TextureImage& output,const ImageRect& rect,const 
 }
 #endif
 i32 FontDevice::measure(const std::string& text,int index){
-#if defined(TH_ENABLE_THCRAP)
+#if PORT_TITLE == 14 || defined(TH_ENABLE_THCRAP)
     if(localized[0]){
         auto tabs=layout_tabs;
 #if PORT_TITLE == 14
@@ -269,31 +261,36 @@ bool FontDevice::text(AnmVm& vm,const DialogueText& request){
     const auto& s=*vm.sprite;TextStyle style;style.offset=request.offset;style.height=vm.rectangle_columns?vm.rectangle_columns:17;style.font=request.style;
     style.color=request.color;style.spacing=u32(request.font);style.plain=(vm.flags2&(PORT_TITLE==14?0x800:2))!=0;
     i32 text_width=i32((style.height-1)*request.bytes.size()/2);
-#if defined(TH_ENABLE_THCRAP)
+#if PORT_TITLE == 14 || defined(TH_ENABLE_THCRAP)
 #if PORT_TITLE == 14
     const auto utf8=decode(request.bytes);
-    const bool unicode=true;
 #else
     const auto& utf8=request.bytes;
     const bool unicode=localized[0]&&valid_utf8(utf8);
+    if(unicode)
 #endif
-    if(unicode){
-        if(request.right_aligned||request.centered){auto tabs=layout_tabs;text_width=layout(utf8,font_index(style.font)).width;layout_tabs=std::move(tabs);if constexpr(PORT_TITLE!=14)text_width/=2;}
+    if(request.right_aligned||request.centered){
+        auto tabs=layout_tabs;
+        text_width=layout(utf8,font_index(style.font)).width;
+        layout_tabs=std::move(tabs);
+        if constexpr(PORT_TITLE!=14)text_width/=2;
     }
 #endif
     if constexpr(PORT_TITLE==14)style=th14_text_style(style,s.width,u32(request.bytes.size()),vm.flags2,request.right_aligned,request.centered);
     else {if(request.right_aligned)style.offset=i32(s.width)-text_width;
         if(request.centered)style.offset=i32(s.width)/2-text_width/2;}
-#if defined(TH_ENABLE_THCRAP) && PORT_TITLE == 14
-    if(unicode){if(request.right_aligned)style.offset=i32(s.width)-text_width;if(request.centered)style.offset=(i32(s.width)-text_width)/2;}
+#if PORT_TITLE == 14
+    if(request.right_aligned)style.offset=i32(s.width)-text_width;
+    if(request.centered)style.offset=(i32(s.width)-text_width)/2;
 #endif
     const ImageRect rect{i32(s.x),i32(s.y),i32(s.x+s.width),i32(s.y+s.height)};
-    bool written=false;
-#if defined(TH_ENABLE_THCRAP)
-    if(unicode)written=write_unicode(*image,rect,utf8,style,request.dialogue_body?DialogueText::th14_dialogue_line_limit:1024);
-    else
+#if PORT_TITLE == 14
+    const bool written=write_unicode(*image,rect,utf8,style,request.dialogue_body?DialogueText::th14_dialogue_line_limit:1024);
+#elif defined(TH_ENABLE_THCRAP)
+    const bool written=unicode?write_unicode(*image,rect,utf8,style,request.dialogue_body?DialogueText::th14_dialogue_line_limit:1024):raster.write(*image,rect,request.bytes,style);
+#else
+    const bool written=raster.write(*image,rect,request.bytes,style);
 #endif
-    written=raster.write(*image,rect,request.bytes,style);
     if(!written){error="Text raster bounds: "+std::to_string(style.height);return false;}
     graphics.changed(handle);vm.flags|=1;++writes;return true;
 }
