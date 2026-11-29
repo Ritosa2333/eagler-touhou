@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'vitest';
 import {IDBFactory, IDBKeyRange} from 'fake-indexeddb';
-import {collectLocalSaveFiles, readLocalSaveFiles} from '../../app/services/local-save-storage';
+import {collectLocalSaveFiles, readLocalSaveFiles, readLocalManagedFiles} from '../../app/services/local-save-storage';
 import {createReplayStorageReader} from '../../app/services/replay-storage';
 
 function seededDb(factory, name, entries, version = 21, storeName = 'FILE_DATA', keyRoot = name) {
@@ -53,6 +53,20 @@ test('missing databases stay absent; old and unknown schemas are rejected', asyn
   await seededDb(factory, '/savesth08', [], 22);
   await assert.rejects(readLocalSaveFiles('th08', ['score.dat'], 'ja', factory), /无法识别本地存储版本/);
   assert.equal((await factory.databases()).find(db => db.name === '/savesth08').version, 22);
+});
+
+test('file management reads names and selected bytes directly from the correct IDBFS root',async()=>{
+  const factory=new IDBFactory();
+  assert.deepEqual(await readLocalManagedFiles('th07','ja',factory),[]);
+  assert.deepEqual(await factory.databases(),[]);
+  await seededDb(factory,'/savesth07',[['score.dat',Uint8Array.of(1,2)],['th07.cfg',signedBytes([255,3])],['replay/th07_01.rpy',Uint8Array.of(9)]]);
+  const files=await readLocalManagedFiles('th07','ja',factory);
+  assert.deepEqual(files.map(file=>file.path).sort(),['score.dat','th07.cfg']);
+  assert.ok(files.every(file=>file.bytes===undefined));
+  const selected=await readLocalManagedFiles('th07','ja',factory,'th07.cfg');
+  assert.deepEqual([...selected[0].bytes],[255,3]);
+  await assert.rejects(readLocalManagedFiles('th07','ja',factory,'../score.dat'));
+  assert.deepEqual(await readLocalManagedFiles('th07mp','ja',factory),[]);
 });
 
 test('save names reject traversal and duplicates before opening IndexedDB', async () => {

@@ -1,6 +1,6 @@
 # 游戏封面
 
-[作品进度表](../../../../docs/TOUHOU_PROGRESS.md)使用 THBWiki 的 33 作游戏封面。
+[作品进度表](../../../../docs/TOUHOU_PROGRESS.md)使用 THBWiki 与作品自带卡面的游戏封面。
 
 | 目录或文件 | 内容 |
 | --- | --- |

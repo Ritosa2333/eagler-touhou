@@ -379,3 +379,15 @@ test('shared static/dynamic CSS accepts the Router empty fragment while other su
     await assert.rejects(readReactFrontendArtifact({directory}),/absent from Vite graph/);
   });
 });
+
+ test('SVG preload fragments select a view without becoming separate offline files',async()=>{
+  await fixture(async({directory,put,html})=>{
+   const url='/review/assets/launcher-loading.svg#still';
+   await put('en.html',html.replace('</head>',`<link rel="preload" as="image" href="${url}"></head>`));
+   const result=await readReactFrontendArtifact({directory});
+   assert.ok(result.shellFiles.includes('assets/launcher-loading.svg'));
+   assert.equal(result.shellFiles.some(path=>path.includes('#')),false);
+   await put('en.html',html.replace('</head>','<link rel="preload" as="image" href="/review/assets/unowned.svg#still"></head>'));
+   await assert.rejects(readReactFrontendArtifact({directory}),/absent from Vite graph/);
+  });
+ });

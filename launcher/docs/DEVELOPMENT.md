@@ -35,19 +35,6 @@ bun run dev
 
 页面内切换前后保持外层布局稳定，动画只作用于变化的内容区。真正进入子页时，以浏览器历史为准，并检查返回能否恢复原列表及焦点。参考 [Chrome 的页面栈](https://developer.chrome.com/docs/modern-web-guidance/guides/ui-components/stack-drill-down)和[局部切换](https://developer.chrome.com/docs/modern-web-guidance/guides/ui-behaviors/scoped-component-transitions)。
 
-### th09mp 评分原型
-
-准备一份本地 JSON 快照。`as_of` 是快照时间，`games` 的每项是 `[玩家编号, 对手编号, 对局时间, 胜方座位]`，末尾可再加双方机体编号，缺失的机体用 `null`。时间用毫秒时间戳，胜方用 `0` 或 `1`，每条已确认的双账号对局录入一次。
-
-`profiles` 按玩家编号提供 `username`、`nickname` 和可选的公开头像缩略图 `avatar`。只导出允许公开战绩的资料。提供 `profiles` 时，榜单只列其中的玩家。
-
-```sh
-python -m pip install numpy
-python launcher/tools/th09-ratings.py snapshot.json
-```
-
-启动前端开发服务器，打开 `/ui-review.html?preview=th09-ratings`。最少局数默认 10，和交手组、定级状态一起决定榜单范围。搜索可在当前榜单中定位玩家，保留其名次。常用机体按有记录的对局次数列出前三个。窄屏默认显示名次、玩家和评分，展开一行查看完整战绩。原型入口只在开发服务器启用。
-
 ## 3. 构建并打包 TH10
 
 先按 [TH10 开发指南](../../ports/th10/docs/DEVELOPMENT.md)准备 SDK 和字体目录，再编译普通版：
@@ -83,20 +70,7 @@ node tools/workspace.mjs list
 node tools/workspace.mjs select th10 --variant=both
 ```
 
-`select` 会保留已有目录，并补齐所选作品的源码。多人版按相应源码目录的开发指南构建和打包。
-
-| 作品 | 普通版源码 | MP 源码 |
-| --- | --- | --- |
-| TH06 | `ports/th06` | `ports/th06` |
-| TH07 | `ports/th07` | `ports/th07` |
-| TH08 | `ports/th08` | `ports/th08-mp` |
-| TH09 | `ports/th09` | `ports/th09` |
-| TH10 | `ports/th10` | `ports/th10-mp` |
-| TH11 | `ports/th11` | `ports/th11-mp` |
-| TH15 | `ports/th15` | `ports/th15-mp` |
-| TH20 | `ports/th20` | — |
-
-目录来自 [`workspace.json`](../config/workspace.json)，构建模式来自 [`runtime-builds.json`](../config/runtime-builds.json)。TH06/07 的 SDL 子模块在各作指南中初始化。
+把 `th10` 换成要联调的作品编号。在[作品目录](../../ports/README.md)找到普通版或多人版的开发指南，按该指南准备依赖、构建和打包。
 
 th11 与 th11mp 均提供高刷新呈现设置，首次开放时默认关闭，用户主动开启后保存选择。两种入口共用 Product Catalog 的显示能力声明，高刷开关直接控制 Runtime 的显示限频，游戏逻辑保持 60 Hz。
 
@@ -110,6 +84,19 @@ bun run test
 ```
 
 游戏行为按本作 `ADAPTATION.md` 逐项验证。需要核心模块、服务或真实浏览器测试时，按[测试入口](../tests/README.md)准备其输入并运行对应命令。
+
+## th09mp 评分原型
+
+准备一份本地 JSON 快照。`as_of` 是快照时间，`games` 的每项是 `[玩家编号, 对手编号, 对局时间, 胜方座位]`，末尾可再加双方机体编号，缺失的机体用 `null`。时间用毫秒时间戳，胜方用 `0` 或 `1`，每条已确认的双账号对局录入一次。
+
+`profiles` 按玩家编号提供 `username`、`nickname` 和可选的公开头像缩略图 `avatar`。只导出允许公开战绩的资料。提供 `profiles` 时，榜单只列其中的玩家。
+
+```sh
+python -m pip install numpy
+python launcher/tools/th09-ratings.py snapshot.json
+```
+
+启动前端开发服务器，打开 `/ui-review.html?preview=th09-ratings`。最少局数默认 10，和交手组、定级状态一起决定榜单范围。搜索可在当前榜单中定位玩家，保留其名次。常用机体按有记录的对局次数列出前三个。窄屏默认显示名次、玩家和评分，展开一行查看完整战绩。原型入口只在开发服务器启用。
 
 播放器进入全屏即请求浏览器键盘锁，包含资源准备及 Runtime 初始化阶段。
 支持 Keyboard Lock 的浏览器将短按 Esc 交给游戏，长按 Esc 保留浏览器退出全屏行为；

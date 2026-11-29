@@ -30,8 +30,11 @@ class Th14Artwork(unittest.TestCase):
             data = (PROJECT / 'docs/assets/game-covers/thumbnails/th14.jpg').read_bytes()
             report = module.prepare_host_artwork(root / 'output', ['th14'], {})
             self.assertEqual(report['games'], ['th14'])
-            self.assertEqual(len(report['files']), 1)
-            entry = report['files'][0]
+            card, = (entry for entry in report['files'] if entry['game'] == 'th14')
+            site_icons = [entry['file'] for entry in report['files'] if entry['game'] == 'site']
+            self.assertEqual(site_icons, list(module.SITE_ARTWORK))
+            self.assertTrue((root / 'output/pwa/apple-touch-icon.png').is_file())
+            entry = card
             self.assertEqual(entry['file'], 'th14-card.jpg')
             self.assertEqual(entry['source'], 'bundled-card')
             self.assertEqual(entry['sha256'], hashlib.sha256(data).hexdigest())

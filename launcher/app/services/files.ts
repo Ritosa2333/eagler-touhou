@@ -5,6 +5,7 @@ import {parseTh09ReplayMatch, th09ReplayImportDirectory, type Th09ReplayMatch} f
 import type {RuntimeResponseMessage} from '../../src/contracts/runtime-protocol.mts';
 import {RuntimeSessionSupersededError, type RuntimeService, type RuntimeFileSession} from './runtime';
 import type {SettingsDecision, SettingsFileAction} from '../components/settings/types';
+import type {LocalManagedFile} from './local-save-storage';
 
 export type ImportFileKind = 'save' | 'replay' | 'hint';
 export interface ImportContext {
@@ -15,6 +16,7 @@ export interface ImportContext {
   complete(): void;
 }
 export interface FileActionsOptions {
+  readLocalFiles?(product:ProductId,path?:string):Promise<LocalManagedFile[]>;
   runtime: RuntimeService;
   prepareFiles(product: ProductId, options?: {retireRunning?: boolean; ownsPresentation?: () => boolean}): Promise<void>;
   /** Release only a temporary file Runtime, after its exclusive operation ends. */
@@ -272,5 +274,48 @@ export function createFileActions(options: FileActionsOptions) {
       feedback.playerStatus(reason); feedback.status(t('status.errorReason', {reason})); feedback.toast(t('status.errorReason', {reason}));
     }
   }
-  return {run, importFile};
+  async function manage(product:ProductId,action:'list'|'download'|'import'|'delete',path?:string) {
+    const validatePath=()=>{if(path && (path.length>128 || path.startsWith('/') || path.includes('\\') || path.split('/').some(part=>!part||part==='.'||part==='..')))throw Error(t('runtime.invalidFileEntry'));};
+    validatePath();
+    const snapshot=runtime.getSnapshot();
+    const live=snapshot.ready && snapshot.game===gameIdForProduct(product) && snapshot.runtimeVariant===sessionOptions(product).runtimeVariant;
+    if((action==='list'||action==='download') && options.readLocalFiles && !live) {
+      const stored=await options.readLocalFiles(product,action==='download'?path:undefined);
+      if(action==='download') {
+        const file=stored.find(file=>file.path===path);if(!file?.bytes)throw Error(t('runtime.invalidFileEntry'));
+        options.download(file.path.split('/').at(-1)!,copyBuffer(file.bytes),'application/octet-stream');
+      }
+      return stored.map(({path,size})=>({path,size}));
+    }
+    let file:File|null=null;
+    if(action==='import') {
+      file=await options.pickFile('.dat,.cfg,.ini,.bin,.txt,.json');if(!file)return [];
+      path=file.name;
+      if(!file.size || file.size>maxStoredFileBytes)throw Error(t('file.importTooLarge'));
+      if(path===PRODUCT_GAMES[gameIdForProduct(product)].storage.scoreFile) {
+        await importFile('save',file,product);return [];
+      }
+    }
+    validatePath();
+    await options.prepareFiles(product,{retireRunning:action==='import'||action==='delete'});
+    try {
+      return await runtime.withFileSession(gameIdForProduct(product),async access=>{
+        await access.sync();
+        const stored=listing(await access.send('list',{})).filter(entry=>!entry.path.toLowerCase().endsWith('.rpy'));
+        if(action==='download'||action==='delete') {
+          if(!path || !stored.some(entry=>entry.path===path))throw Error(t('runtime.invalidFileEntry'));
+          if(action==='download') {
+            if(stored.find(entry=>entry.path===path)!.size>maxStoredFileBytes)throw Error(t('file.importTooLarge'));
+            const content=bytes(await access.send('read',{path}));
+            options.download(path.split('/').at(-1)!,copyBuffer(new Uint8Array(content)),'application/octet-stream');
+          } else {await access.send('remove',{path});await access.restart({sync:false});}
+        } else if(action==='import' && file && path) {
+          await access.send('write',{path,bytes:[...new Uint8Array(await file.arrayBuffer())]});
+          await access.restart({sync:false});
+        }
+        return stored;
+      },sessionOptions(product));
+    } finally {await options.releasePrepared(product);}
+  }
+  return {run, importFile,manage};
 }

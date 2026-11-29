@@ -23,6 +23,7 @@ beforeAll(async()=>{
   await build({absWorkingDir:project,stdin:{resolveDir:project,loader:'ts',contents:`
     export {useAccountSession,notifyAccountChange} from './app/services/account-session.ts';
     export {AccountMenu} from './app/components/launcher/AccountMenu.tsx';
+    export {AccountSignOut} from './app/components/launcher/AccountMenu.tsx';
     export {LocaleProvider,translate} from './app/i18n.tsx';
     export {MemoryRouter} from 'react-router';
     export {Tooltip} from 'radix-ui';
@@ -36,7 +37,7 @@ beforeAll(async()=>{
         export async function accountRequest(path,body,options){
           const request=globalThis.__accountRequest;
           if(!request)throw Error('account request fixture is missing');
-          return request(path,body,options);
+          return request(path+(options?.query?.size?'?'+options.query:''),body,options);
         }
       `}));
     }},authoredSourcesPlugin(project)],logLevel:'silent'});
@@ -77,6 +78,19 @@ async function waitFor(predicate,message){
   assert.ok(predicate(),message);
 }
 function probe(name){return env.document.querySelector(`[data-session-probe="${name}"]`)?.textContent;}
+
+test('home sign-out works without the desktop account menu and can retry a failed request',async()=>{
+  let attempts=0;const navigations=[],replace=globalThis.location.replace;
+  globalThis.location.replace=url=>navigations.push(url);
+  globalThis.__accountRequest=async path=>{if(path==='auth/sign-out'){if(++attempts===1)throw Error('offline');return {};}if(path==='auth/get-session')return null;return {};};
+  const container=env.document.createElement('div');env.document.body.append(container);root=createRoot(container);
+  try{
+    await React.act(async()=>root.render(React.createElement(owners.MemoryRouter,null,React.createElement(owners.LocaleProvider,{locale:'en'},React.createElement(owners.AccountSignOut)))));
+    const button=container.querySelector('button');assert.match(button.textContent,/sign out/i);
+    await React.act(async()=>button.click());assert.equal(attempts,1);assert.equal(button.disabled,false);assert.ok(container.querySelector('[role=alert]'));assert.deepEqual(navigations,[]);
+    await React.act(async()=>button.click());assert.equal(attempts,2);assert.equal(navigations.length,1);assert.equal(new URL(navigations[0]).pathname,'/en.html');
+  }finally{globalThis.location.replace=replace;}
+});
 
 test('same-page and cross-tab identity changes are shared, and late account data cannot restore a retired user',async()=>{
   const sessions=[],profiles=[];

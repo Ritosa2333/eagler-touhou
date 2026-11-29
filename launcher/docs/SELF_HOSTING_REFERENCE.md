@@ -4,7 +4,9 @@
 
 ## 输入与配置
 
-Host 读取 `runtime-release/`、所选作品的 `games/<game-id>/`、可选 `shared/unifont.otf` 和 `shared/japanese-font.otf`，以及可选 `eagler-touhou.config.json`。Runtime Release 必须与当前 Launcher 版本匹配。默认作品范围由 [Product Catalog](../../common/contracts/product-catalog.mjs) 的 Host 配方决定。使用 `npm run host:doctor` 检查启用作品和缺失输入。运营者自行提供合法取得的原作资源。
+Host 读取 `runtime-release/`、所选作品的 `games/<game-id>/`、可选 `shared/unifont.otf` 和 `shared/japanese-font.otf`，以及可选 `eagler-touhou.config.json`。用 `npm run host:doctor -- --games=th10` 检查所选作品和输入，组装时使用相同的作品名单。省略 `--games` 时检查[产品目录](../../common/contracts/product-catalog.mjs)中的默认作品。
+
+如果 `shared/` 没有字体，Host 在工作区 `dependencies/unifont-15.1.05/unifont-15.1.05.otf` 和仓库 `common/fonts/msgothic.ttc` 查找。组装站点需要两种字体。
 
 th05 使用已有的普通版与多人 Runtime Release，以及 `games/th05/assets-eagler/` 中的完整预制内容。该目录须包含 `th05.data`、全部声明的 `music/` 文件和 `artwork/th05-card.webp`。当前前端接入不包含 th05 的原生编译器与原始音源制作链；更新界面时沿用已发布的 Runtime 和内容。
 
@@ -40,11 +42,15 @@ th05 使用已有的普通版与多人 Runtime Release，以及 `games/th05/asse
 | --- | --- | --- | --- |
 | `hosted` | 发布 | 发布在同一站点 | 从站点安装 |
 | `external` | 发布在玩家访问的站点 | 重定向到配对的 Hosted 源站 | 从站点安装 |
-| `import` | 发布 | 不发布在站点 | 导入游戏 Package ZIP |
+| `import` | 发布 | 不发布在站点 | 导入原版文件或游戏包 |
 
-`npm run host:build` 生成 Hosted 站点 `dist/site/`。`npm run package:external-site` 从其构建配套 External 站点。`npm run import` 生成 `dist/import-site/`，并把各作 Package ZIP 放入 `dist/import/`。输入变化后重新构建对应输出目录。
+在 Hosted 站点运行 `bun --bun run host:build --game-data-import-only`，要求玩家导入原版游戏数据和音乐，包括 `.dat`、`thbgm.dat` 或转换后的 OGG。字体、语言包仍可下载。低层打包器对应 `--game-data-import-only=1`。该选项与 `--no-download` 互斥，沿用 `hosted` 模式，在 Site Manifest 中声明 `shared.gameDataImportOnly: true`，并从发布产物移除 DATA、PC-98 拆分磁盘和音乐资源。已部署站点也必须移除旧版本残留的原版资源文件。
 
-每个目标站点可在打包时传 `npm run host:build -- --no-download`，从已有 Hosted 清单和 Runtime Release 生成 `dist/import-site/`。直接调用 `scripts/package-server.mjs` 时使用 `--no-download`（或 `--no-download=1`），并传入 Hosted `--site-manifest`；使用 `tools/maintainer/assemble-site.ps1` 时传 `-NoDownload -SiteManifest`。开关关闭时采用常规的 `resourceMode` 配置。
+安装窗口按作品声明列出必选资源和可选音乐、语言包。取消 OGG 音乐按该作原有的无 OGG 策略处理，取消语言包使用日文。导入支持完整游戏包、已支持作品的原版 DAT、共享字体和标准静态语言包 ZIP；已有曲目声明时也可补入对应 OGG 文件。`import` 模式不发起这些资源的下载。特殊作品的原版 DAT 支持范围沿用各作导入器。
+
+`bun --bun run host:build` 生成 Hosted 站点 `dist/site/`。`npm run package:external-site` 从其构建配套 External 站点。`bun --bun run import` 生成 `dist/import-site/`，并把各作 Package ZIP 放入 `dist/import/`。输入变化后重新构建对应输出目录。
+
+每个目标站点可在打包时传 `bun --bun run host:build --no-download`，从已有 Hosted 清单和 Runtime Release 生成 `dist/import-site/`。直接调用 `scripts/package-server.mjs` 时使用 `--no-download`（或 `--no-download=1`），并传入 Hosted `--site-manifest`；使用 `tools/maintainer/assemble-site.ps1` 时传 `-NoDownload -SiteManifest`。开关关闭时采用常规的 `resourceMode` 配置。
 
 External 部署使用同一 Hosted 版本构建的站点配对。重定向、CORS、Range 请求及配对发布步骤见[外置资源模式](EXTERNAL_RESOURCE_MODE.md)。
 
@@ -62,13 +68,13 @@ External 模式中，玩家站将 `/games/**` 和 `/shared/**` 重定向到资�
 
 th075 的站点语言 ZIP 可由玩家站直接发布。验证器按站点语言清单核对 `games/th075/language/` 下每个 ZIP 的路径、长度与完整 SHA-256，其余游戏数据和共享资源继续按 External 模式分发。
 
-离线使用要求 HTTPS 或浏览器信任的 loopback 源站。玩家需先安装 Launcher Shell、所选 Runtime 和游戏 Package，该游戏才可离线运行。Relay 是独立 WebSocket 服务；完整检出可在 `launcher/` 运行 `npm run relay`。自托管包提供 Host 工作流，Relay 需单独部署和启动。
+离线使用要求 HTTPS 或浏览器信任的 loopback 源站。玩家需先安装 Launcher Shell、游戏程序和游戏资源。多人联机另外部署 [Relay](../../services/relay/deploy/README.md)。
 
 ## 本地验证
 
 ```sh
 npm run host:doctor
-npm run host:build
+bun --bun run host:build
 npm run verify:server -- dist/site
 npm run verify:deployed -- https://example.com/
 ```

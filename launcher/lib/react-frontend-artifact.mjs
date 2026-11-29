@@ -6,9 +6,12 @@ import { REACT_APP_SHELL_META, normalizeReactMountPath, validateReactAppShellDep
 
 export const REACT_ARTIFACT_METADATA_FILES = Object.freeze([".vite/manifest.json", ".vite/react-app-shell-graph.json"]);
 // React Router marks CSS shared by static and dynamic imports with an empty
-// fragment. Preserve the published URL; graph ownership checks the real file.
+// fragment. SVG fragments select a view/state within the same asset. Preserve
+// published URLs while checking graph ownership against the real file.
 export function reactDocumentAssetUrl(url, tag) {
-  return tag === 'link' && url.endsWith('.css#') ? url.slice(0, -1) : url;
+  if (tag !== 'link') return url;
+  if (/\.svg#[A-Za-z_][A-Za-z0-9_:-]*$/.test(url)) return url.slice(0, url.indexOf('#'));
+  return url.endsWith('.css#') ? url.slice(0, -1) : url;
 }
 const compatibilityEntries = STATIC_FRONTEND_PACKAGE_FILES.filter(path => path.startsWith("legacy/"));
 const retiredEntryStyles = new Set(["lobby.css", "touch-guide.css"]);

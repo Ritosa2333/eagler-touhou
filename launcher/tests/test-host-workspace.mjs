@@ -20,6 +20,13 @@ assert.equal(layout.importPackages, join(root, "dist", "import"));
 await writeSyntheticRuntimeRelease(layout.runtimeRelease);
 for (const game of HOST_WORKSPACE_GAMES) await mkdir(layout.games[game], { recursive: true });
 const put = async path => { await mkdir(join(path, ".."), { recursive: true }); await writeFile(path, Buffer.from([1])); };
+const singleRoot = join(root, 'single-game');
+const single = hostWorkspacePaths(singleRoot, 'th07');
+await writeSyntheticRuntimeRelease(single.runtimeRelease, {requiredGames: ['th07']});
+for (const name of PRODUCT_CONTENT.th07.original.files) await put(join(single.games.th07, name));
+assert.deepEqual(Object.keys((await inspectHostWorkspace(singleRoot, {games: 'th07', music: 'midi'})).games), ['th07']);
+await assert.rejects(() => inspectHostWorkspace(singleRoot, {music: 'midi'}), /every default game/);
+await assert.rejects(() => inspectHostWorkspace(singleRoot, {games: 'th06', music: 'midi'}), /requested games/);
 for (const game of HOST_WORKSPACE_GAMES) {
   for (const name of PRODUCT_CONTENT[game].original.files) await put(join(layout.games[game], name));
 }

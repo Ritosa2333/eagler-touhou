@@ -29,7 +29,7 @@ const publicAssets = new Set([
   'assets/favicon.png',
   ...SITE_BRAND_FACES.map(face=>`assets/brand/${face}.svg`),
   "assets/launcher-background.webp",
-  "assets/launcher-wordmark-dark.png", "assets/launcher-wordmark-light.png",
+  "assets/launcher-wordmark-dark.png", "assets/launcher-wordmark-light.png", "assets/launcher-wordmark.svg", "assets/launcher-loading.svg",
   ...quickChatVoiceClipAssets,
   "assets/donation.webp",
   "assets/touch-rotate-landscape.webp",
@@ -104,17 +104,30 @@ if (workspaceAudit) {
     if (!isGitWorkingTree(root)) throw new Error(`workspace publication audit requires a Git-owned source component: ${repo}`);
     const tracked = execFileSync("git", ["-C", root, "ls-files", "--cached", "--others", "--exclude-standard", "-z"], { encoding: "utf8" }).split("\0").filter(Boolean);
     for (const file of tracked) {
-      if (forbiddenExtensions.has(extname(file).toLowerCase())) failures.push(`${repo}/${file}`);
+      if (forbiddenExtensions.has(extname(file).toLowerCase()) &&
+          !(extname(file).toLowerCase()==='.ttc' && await reviewed(`${repo}/${file}`))) failures.push(`${repo}/${file}`);
       else if (/(^|\/)assets(?:-ogg)?\//i.test(file)&&!await reviewed(`${repo}/${file}`)) failures.push(`${repo}/${file} (unreviewed or changed source asset/evidence)`);
     }
   }
+}
+let fontReview;
+async function reviewedFont(path) {
+  if (extname(path).toLowerCase()!=='.ttc') return false;
+  const root=directoryArgument?project:resolve(project,'..');
+  const manifest=resolve(root,'launcher/config/reviewed-source-assets.json');
+  if (!existsSync(manifest)) return false;
+  if (!fontReview) {
+    const {loadReviewedPublicationAssets}=await import('../lib/reviewed-publication-assets.mjs');
+    fontReview=await loadReviewedPublicationAssets(root,manifest);
+  }
+  return fontReview(relative(root,path).replaceAll('\\','/'));
 }
 async function inspect(path) {
   const rel = relative(project, path).replaceAll("\\", "/");
   const publicRel = rel.startsWith("public/") ? rel.slice("public/".length) : rel;
   if (isHostGeneratedOriginalAsset(publicRel)) failures.push(`eagler-touhou/${rel} (original-game-derived host asset must not be source-published)`);
   else if (publicRel.startsWith("assets/") && !publicAssets.has(publicRel)) failures.push(`eagler-touhou/${rel} (unreviewed public asset)`);
-  if (forbiddenExtensions.has(extname(rel).toLowerCase()) && !quickChatVoiceClipAssets.has(publicRel)) failures.push(`eagler-touhou/${rel}`);
+  if (forbiddenExtensions.has(extname(rel).toLowerCase()) && !quickChatVoiceClipAssets.has(publicRel) && !await reviewedFont(path)) failures.push(`eagler-touhou/${rel}`);
   if ((await stat(path)).size > 50 * 1024 * 1024) failures.push(`eagler-touhou/${rel} (>50 MiB)`);
 }
 async function walk(directory) {

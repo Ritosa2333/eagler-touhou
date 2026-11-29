@@ -1,16 +1,14 @@
 # 工作区
 
-在 monorepo 根目录选组件。开发启动器、编译游戏和发布站点各有独立入口。
-
-| 要做什么 | 从哪里开始 |
+| 源码目录 | 内容与开发入口 |
 | --- | --- |
-| 自托管、上线或更新网站 | [部署指南](launcher/docs/SELF_HOSTING.md) |
-| 从输入组装正式发布候选 | [发布候选](launcher/docs/RELEASE.md) |
-| 改启动器或联调单作 | [启动器开发](launcher/docs/DEVELOPMENT.md)，源码在 `launcher/` |
-| 编译或适配游戏 | [各作开发指南](ports/README.md)，源码在 `ports/` |
-| 改共享运行库、浏览器桥或协议 | [公共库](common/README.md)，源码在 `common/` |
-| 部署大厅信令和穿透中继 | [Relay](services/relay/deploy/README.md) 和 [TURN](services/turn/README.md) |
-| 部署下载分流或遥测 | [资源路由](services/resource-router/README.md) 和 [遥测](services/telemetry/README.md) |
+| `launcher/` | [启动器开发与单作联调](launcher/docs/DEVELOPMENT.md) |
+| `ports/` | [各作普通版、多人版与构建入口](ports/README.md) |
+| `common/` | [共享运行库、浏览器桥和协议](common/README.md) |
+| `services/relay/` | [联机大厅与房间信令](services/relay/README.md) |
+| `services/turn/` | [TURN 中继配置](services/turn/README.md) |
+| `services/resource-router/` | [资源下载路由](services/resource-router/README.md) |
+| `services/telemetry/` | [服务状态与联机遥测](services/telemetry/README.md) |
 
 ## 找到正确的游戏源码
 

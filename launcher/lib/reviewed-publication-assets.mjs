@@ -2,7 +2,7 @@ import {readFile} from 'node:fs/promises';
 import {resolve,relative,isAbsolute,extname} from 'node:path';
 import {createHash} from 'node:crypto';
 
-const privateExtensions=new Set(['.dat','.data','.wav','.ogg','.mid','.midi','.rpy','.ttc']);
+const privateExtensions=new Set(['.dat','.data','.wav','.ogg','.mid','.midi','.rpy']);
 const privateArtwork=path=>/(?:^|\/)assets\/th\d{2}-(?:card|title)[^/]*\.(?:png|webp|jpe?g)$/i.test(path);
 export async function loadReviewedPublicationAssets(root,manifest) {
   const data=JSON.parse(await readFile(manifest,'utf8'));

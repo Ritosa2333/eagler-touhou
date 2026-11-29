@@ -12,6 +12,7 @@ import { HOST_WORKSPACE_GAMES as GAMES, hostWorkspacePaths, inspectHostWorkspace
 import { readHostConfig } from "../../lib/host-config.mjs";
 import { PRODUCT_CONTENT } from "../../lib/content-definition.mjs";
 import { PRODUCT_GAMES } from "../../lib/contracts/product-catalog.mjs";
+import { normalizeProductSelection } from "../../lib/product-selection.mjs";
 import { workspacePath } from "../../lib/workspace-layout.mjs";
 import { ensurePythonEnvironment } from "./python-environment.mjs";
 import { ensureThtk } from "./thtk.mjs";
@@ -91,8 +92,8 @@ async function treeHasFileNewerThan(root, cutoff) {
   return false;
 }
 
-export function hostedLanguagesComplete(manifest) {
-  for (const game of GAMES) {
+export function hostedLanguagesComplete(manifest, games = GAMES) {
+  for (const game of games) {
     if (!PRODUCT_GAMES[game].features.languages) continue;
     const preparation = PRODUCT_CONTENT[game].hostPreparation?.languagePack;
     const required = preparation?.optional ? ["ja"]
@@ -124,7 +125,8 @@ export async function reusableHostedBase(projectRoot, layout, { siteUrl } = {}) 
   const actualGames = Array.isArray(deployment.games)
     ? [...new Set(deployment.games.map(value => String(value).toLowerCase()))].sort()
     : [];
-  if (actualGames.join(",") !== [...GAMES].sort().join(",")) return false;
+  const selected = Object.keys(layout.games);
+  if (actualGames.join(",") !== [...selected].sort().join(",")) return false;
   const actualMusic = Array.isArray(deployment.music)
     ? [...new Set(deployment.music.map(value => String(value).toLowerCase()))].sort()
     : [];
@@ -135,7 +137,7 @@ export async function reusableHostedBase(projectRoot, layout, { siteUrl } = {}) 
   // enabled language capability. Rebuild them before reusing their resources.
   try {
     const manifest = JSON.parse(await readFile(resolve(layout.site, "site-manifest.json"), "utf8"));
-    if (!hostedLanguagesComplete(manifest)) return false;
+    if (!hostedLanguagesComplete(manifest, selected)) return false;
   } catch {
     return false;
   }
@@ -153,7 +155,7 @@ export async function reusableHostedBase(projectRoot, layout, { siteUrl } = {}) 
       return false;
     }
   }
-  for (const root of [layout.runtimeRelease, layout.shared, ...GAMES.map(game => layout.games[game])]) {
+  for (const root of [layout.runtimeRelease, layout.shared, resolve(projectRoot, '../common/fonts'), ...Object.values(layout.games)]) {
     if (await treeHasFileNewerThan(root, generatedAt)) return false;
   }
   if (existsSync(layout.config) && (await stat(layout.config)).mtimeMs > generatedAt) return false;
@@ -171,14 +173,8 @@ async function resolveFonts(projectRoot, layout) {
   if (!await fileExists(unicode)) throw new Error(`Unicode font not found: ${unicode}`);
 
   let japanese = layout.bundledFonts.japanese;
-  if (!japanese && process.platform === "win32" && process.env.WINDIR) {
-    const windowsFont = resolve(process.env.WINDIR, "Fonts", "msgothic.ttc");
-    if (await fileExists(windowsFont)) japanese = windowsFont;
-  }
-  if (!japanese) {
-    japanese = unicode;
-    console.warn("[Build] Japanese runtime font is not bundled; using the Unicode font fallback");
-  }
+  japanese ||= resolve(projectRoot, "../common/fonts/msgothic.ttc");
+  if (!await fileExists(japanese)) throw new Error(`Japanese font not found: ${japanese}`);
   return Object.freeze({ unicode, japanese });
 }
 
@@ -216,7 +212,7 @@ async function prepareFeatureConfig(projectRoot, layout, resourceMode, languageS
 
 async function prepareLanguages(projectRoot, layout, python, thtk, font) {
   const languageRoot = resolve(layout.root, ".cache", "generated", "language-packs");
-  const games = GAMES.filter(game => PRODUCT_GAMES[game].features.languages);
+  const games = Object.keys(layout.games).filter(game => PRODUCT_GAMES[game].features.languages);
   const requestedLanguages = game => PRODUCT_CONTENT[game].hostPreparation?.languagePack?.languages ?? DEFAULT_LANGUAGES.slice(1);
   let task = 0;
   const total = games.reduce((count, game) => count + requestedLanguages(game).length, 0);
@@ -284,15 +280,16 @@ async function prepareLanguages(projectRoot, layout, python, thtk, font) {
 
 async function prepareArtwork(projectRoot, layout, python, thtk, preparedContent) {
   const output = resolve(layout.root, ".cache", "generated", "host-artwork");
+  const selected = Object.keys(layout.games);
   const args = [
     script(projectRoot, "scripts/prepare-host-artwork.py"),
     `--output=${output}`,
-    `--games=${GAMES.join(",")}`,
-    ...GAMES.map(game => `--game-dir=${game}=${layout.games[game]}`),
+    `--games=${selected.join(",")}`,
+    ...selected.map(game => `--game-dir=${game}=${layout.games[game]}`),
   ];
   if (thtk?.thdat) args.push(`--thdat=${thtk.thdat}`);
   if (thtk?.thanm) args.push(`--thanm=${thtk.thanm}`);
-  for (const game of GAMES) {
+  for (const game of selected) {
     const declaration = PRODUCT_CONTENT[game].hostPreparation?.artwork;
     if (declaration?.kind === 'prepared-content') {
       if (!preparedContent[game]) throw new Error(`${game}: prepared artwork content is unavailable`);
@@ -305,7 +302,7 @@ async function prepareArtwork(projectRoot, layout, python, thtk, preparedContent
 
 async function prepareDeclaredContent(projectRoot, layout, python, thtk) {
   const prepared = {};
-  for (const game of GAMES) {
+  for (const game of Object.keys(layout.games)) {
     const declaration = PRODUCT_CONTENT[game].hostPreparation?.preparedContent;
     if (!declaration) continue;
     const output = resolve(layout.root, ".cache", "generated", game);
@@ -334,7 +331,7 @@ async function prepareDeclaredContent(projectRoot, layout, python, thtk) {
 
 async function prepareDeclaredDataAssets(projectRoot, layout, python, fonts, preparedContent) {
   const prepared = {};
-  for (const game of GAMES) {
+  for (const game of Object.keys(layout.games)) {
     const declaration = PRODUCT_CONTENT[game].hostPreparation?.dataAssets;
     if (!declaration) continue;
     if (declaration.kind === "prepared-content") {
@@ -354,7 +351,12 @@ async function prepareDeclaredDataAssets(projectRoot, layout, python, fonts, pre
 
     const focus = declaration.focusHitbox;
     if (!focus || !PRODUCT_CONTENT[focus.sourceGame]) throw new Error(`${game}: invalid focus-hitbox Host preparation declaration`);
+    prepared[game] = output;
     const hitbox = resolve(output, focus.output);
+    if (!layout.games[focus.sourceGame]) {
+      await rm(hitbox, { force: true });
+      continue;
+    }
     const result = await run(python, [
       script(projectRoot, "scripts/touhou_formats.py"), focus.extractor,
       "--archive", resolve(layout.games[focus.sourceGame], focus.archive),
@@ -366,14 +368,13 @@ async function prepareDeclaredDataAssets(projectRoot, layout, python, fonts, pre
       await rm(hitbox, { force: true });
       console.warn(`[Host] ${game.toUpperCase()} optional focus-hitbox extraction was unavailable${result.stderr ? `: ${result.stderr}` : ""}`);
     }
-    prepared[game] = output;
   }
   return Object.freeze(prepared);
 }
 
 async function prepareOgg(projectRoot, layout, python, preparedContent) {
   const roots = {};
-  for (const game of GAMES) {
+  for (const game of Object.keys(layout.games)) {
     const preparation = PRODUCT_CONTENT[game].hostPreparation?.ogg;
     if (preparation?.kind === "prepared-content") {
       if (!preparedContent[game]) throw new Error(`${game}: prepared OGG content is unavailable`);
@@ -396,9 +397,10 @@ async function prepareOgg(projectRoot, layout, python, preparedContent) {
   return Object.freeze(roots);
 }
 
-export async function buildHostedSite({ projectRoot, hostRoot, music = "midi,ogg", python = "python", siteUrl } = {}) {
+export async function buildHostedSite({ projectRoot, hostRoot, music = "midi,ogg", python = "python", siteUrl, gameDataImportOnly = false, games } = {}) {
   const frontend = await resolveHostFrontend({ projectRoot, siteUrl });
-  const layout = await inspectHostWorkspace(hostRoot, { music });
+  const layout = await inspectHostWorkspace(hostRoot, { music, games });
+  const selected = Object.keys(layout.games);
   const modes = [...layout.music];
   console.log("[Build 1/6] Preparing build environment");
   const hostPython = await ensurePythonEnvironment({ projectRoot, hostRoot: layout.root, python });
@@ -419,21 +421,22 @@ export async function buildHostedSite({ projectRoot, hostRoot, music = "midi,ogg
     const args = [
       script(projectRoot, "scripts/package-server.mjs"),
       `--output=${layout.site}`,
+      ...(gameDataImportOnly ? ['--game-data-import-only=1'] : []),
       ...(frontend.siteUrl ? [`--site-url=${frontend.siteUrl}`] : []),
       `--font=${fonts.unicode}`,
       `--vanilla-font=${fonts.japanese}`,
       `--music=${modes.join(",")}`,
       `--feature-config=${features}`,
       `--artwork-dir=${artwork}`,
-      `--games=${GAMES.join(",")}`,
+      `--games=${selected.join(",")}`,
       "--profile=web-validation-self-host",
       `--runtime-release=${layout.runtimeRelease}`,
-      ...GAMES.map(game => `--${game}-assets=${layout.games[game]}`),
+      ...selected.map(game => `--${game}-assets=${layout.games[game]}`),
       ...Object.entries(dataAssets).map(([game, path]) => `--${game}-data-assets=${path}`),
       ...Object.entries(languages.directories).map(([game, path]) => `--${game}-language-packs=${path}`),
     ];
     if (ogg) {
-      for (const game of GAMES) args.push(`--${game}-ogg=${ogg[game]}`);
+      for (const game of selected) args.push(`--${game}-ogg=${ogg[game]}`);
     }
     await run(process.execPath, args, { cwd: projectRoot });
     console.log("[Build 6/6] Verifying generated site");
@@ -452,21 +455,23 @@ export async function buildImportArtifacts({
   rebuildHostedBase = false,
   testBuild = false,
   siteUrl,
+  games,
 }) {
   const frontend = await resolveHostFrontend({ projectRoot, siteUrl });
-  let layout = await inspectHostWorkspace(hostRoot, { music });
+  let layout = await inspectHostWorkspace(hostRoot, { music, games });
   if (!rebuildHostedBase && await reusableHostedBase(projectRoot, layout, { siteUrl: frontend.siteUrl })) {
     console.log(`Reusing verified hosted base: ${layout.site}`);
   } else {
-    ({ layout } = await buildHostedSite({ projectRoot, hostRoot, music, python, siteUrl: frontend.siteUrl }));
+    ({ layout } = await buildHostedSite({ projectRoot, hostRoot, music, python, siteUrl: frontend.siteUrl, games }));
   }
-  await assembleImportSite({ projectRoot, layout, frontend, testBuild });
+  const selected = Object.keys(layout.games);
+  await assembleImportSite({ projectRoot, layout, frontend, testBuild, games: selected });
   const packageTemporaryRoot = resolve(layout.dist, ".tmp");
   const packageStaging = resolve(packageTemporaryRoot, `import.staging-${randomUUID()}`);
   try {
     console.log("[Import] Building game-content packages");
     await mkdir(packageStaging, { recursive: true });
-    for (const game of GAMES) {
+    for (const game of selected) {
       const archive = resolve(packageStaging, `${game}.zip`);
       await run(process.execPath, [script(projectRoot, "scripts/package-offline-game.mjs"), layout.site, game, archive], { cwd: projectRoot });
       await run(process.execPath, [script(projectRoot, "scripts/verify-offline-game-package.mjs"), archive, game], { cwd: projectRoot });
@@ -480,30 +485,31 @@ export async function buildImportArtifacts({
   return Object.freeze({ layout });
 }
 
-export async function buildNoDownloadSite({ projectRoot, hostRoot, siteUrl, testBuild, output }) {
+export async function buildNoDownloadSite({ projectRoot, hostRoot, siteUrl, testBuild, output, games }) {
   const frontend = await resolveHostFrontend({ projectRoot, siteUrl });
   const paths = hostWorkspacePaths(hostRoot);
   if (!await fileExists(resolve(paths.site, "site-manifest.json"))) {
     throw new Error("--no-download requires an existing Hosted build in dist/site; run host:build once to prepare it");
   }
-  const layout = Object.freeze({ ...paths, hostConfig: await readHostConfig(paths.config) });
   const manifest = JSON.parse(await readFile(resolve(paths.site, "site-manifest.json"), "utf8"));
-  const games = Object.keys(manifest.games);
+  const selected = normalizeProductSelection(games ?? Object.keys(manifest.games));
+  if (selected.some(game => !Object.hasOwn(manifest.games, game))) throw new Error("Requested games are missing from the Hosted site");
+  const layout = Object.freeze({ ...hostWorkspacePaths(hostRoot, selected), hostConfig: await readHostConfig(paths.config) });
   const target = output ? resolve(output) : layout.importSite;
   const contains = (parent, child) => {
     const path = relative(parent, child);
     return !isAbsolute(path) && path !== ".." && !path.startsWith(".." + sep);
   };
-  if ([layout.site, layout.runtimeRelease, layout.importPackages, ...Object.values(layout.games)]
+  if ([layout.site, layout.runtimeRelease, layout.importPackages, resolve(layout.root, "games")]
       .some(path => contains(path, target) || contains(target, path))) {
     throw new Error("--output must be separate from the Hosted site, Runtime Release, and game content directories");
   }
-  await assembleImportSite({ projectRoot, layout, frontend, testBuild: testBuild ?? (manifest.shared?.testBuild === true), games,
+  await assembleImportSite({ projectRoot, layout, frontend, testBuild: testBuild ?? (manifest.shared?.testBuild === true), games: selected,
     output: target, noDownloadManifest: manifest });
   return Object.freeze({ layout, output: target });
 }
 
-async function assembleImportSite({ projectRoot, layout, frontend, testBuild, games = GAMES,
+async function assembleImportSite({ projectRoot, layout, frontend, testBuild, games,
     output = layout.importSite, noDownloadManifest }) {
   const features = await prepareFeatureConfig(projectRoot, layout, "import", undefined, noDownloadManifest);
   try {

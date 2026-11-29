@@ -72,9 +72,9 @@ See [Available Titles](#available-titles) for what each title supports.
 
 ### Input Settings
 
-The default-expanded Input Settings group sits above Advanced Settings. The Keyboard tab provides Arrow keys and WASD presets plus named custom layouts. The Gamepad tab supports per-device button/axis learning, thresholds, and saved profiles. When enabled, Launcher gamepad mapping takes priority over in-game controller settings and requires updated Runtime packages.
+The default-expanded Input Settings group sits above Advanced Settings. The Keyboard tab provides Arrow keys and WASD presets plus named custom layouts. The Gamepad tab supports per-device button/axis learning, thresholds, and saved profiles. When enabled, Launcher gamepad mapping takes priority over in-game controller settings and requires updated game program packages.
 
-The WASD layout retains original controls: arrows / WASD to move, Z / K to shoot, X / J for Bomb, Shift / L / Space to focus, and C / H for the title's existing C action. New aliases take priority when keys conflict and require updated game Runtime packages.
+The WASD layout retains original controls: arrows / WASD to move, Z / K to shoot, X / J for Bomb, Shift / L / Space to focus, and C / H for the title's existing C action. New aliases take priority when keys conflict and require updated game program packages.
 
 TH09 has a separate Local two-player editor with per-player keyboard/controller selection, saved layouts and conflict checks. Original left/right keyboard halves, WASD and arrow-key presets are available. Enabling it overrides local versus device settings without changing single-player or online mappings.
 
@@ -138,15 +138,15 @@ TH09 has a separate Local two-player editor with per-player keyboard/controller 
 ### Game Packages and Offline Play
 
 - Install game packages from the site or import a ZIP containing a legally owned copy of the game.
-- Installed packages remain in the browser. Game data, OGG music, fonts, and language packs can be managed independently, while Runtime components are provided by the site.
+- Installed packages remain in the browser. Game data, OGG music, fonts, and language packs can be managed independently, while game programs are provided by the site.
 - The Launcher can be installed as an app. In secure contexts such as HTTPS or a trusted loopback address, installed games and the Launcher can run offline.
 - Original game data imported by the player is never uploaded to the server; it remains in the browser.
 
 Operators can choose among three modes based on their resources and bandwidth:
 
-- **Hosted**: the site serves the Launcher, Runtime components, and all game resources. Players can install games directly, while the site carries all resource traffic;
-- **External**: the user-facing site serves the Launcher and Runtime components, while a separate complete resource site or CDN serves large game files. Players can still install games directly without sending large-file traffic through the frontend server;
-- **Import**: the site serves only the Launcher and Runtime components and does not publish original game data. Players import a ZIP made from their legally owned game copy. This suits operators without a CDN traffic budget or who do not want to host original resources.
+- **Hosted**: the site serves the Launcher, game programs, and all game resources. Players can install games directly, while the site carries all resource traffic;
+- **External**: the user-facing site serves the Launcher and game programs, while a separate complete resource site or CDN serves large game files. Players can still install games directly without sending large-file traffic through the frontend server;
+- **Import**: the site serves only the Launcher and game programs and does not publish original game data. Players import a ZIP made from their legally owned game copy. This suits operators without a CDN traffic budget or who do not want to host original resources.
 
 All three modes share the same frontend, browser-local game packages, and offline-play support. Self-hosted sites run in guest mode by default, and multiplayer works without an account service. See the [self-hosting guide](docs/SELF_HOSTING.md) for complete deployment instructions.
 
@@ -155,8 +155,8 @@ All three modes share the same frontend, browser-local game packages, and offlin
 | Directory | Contents |
 | :--- | :--- |
 | [`launcher/`](README.en.md) | Launcher and multiplayer lobby |
-| [`ports/`](../ports/README.md) | Runtime and multiplayer version of each title |
-| [`common/`](../common/README.md) | Runtime library and contracts shared by all titles |
+| [`ports/`](../ports/README.md) | Game port source code, including multiplayer variants |
+| [`common/`](../common/README.md) | Shared game libraries and protocol contracts |
 | `services/` | Relay, TURN, resource router, and telemetry |
 | [`docs/`](../docs/README.md) | Adaptation workflow, netplay architecture, and game progress |
 

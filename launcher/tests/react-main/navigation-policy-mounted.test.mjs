@@ -21,7 +21,7 @@ before(async () => {
   work = await mkdtemp(resolve(project, '.cache/navigation-policy-'));
   const file = resolve(work, 'policy.mjs');
   await build({absWorkingDir: project, stdin: {resolveDir: project, loader: 'ts', contents: `
-    export {readPageHistory, nextPageHistory, parentDistance} from './app/navigation/page-history.ts';
+    export {readPageHistory, nextPageHistory, parentDistance, initialPageChain} from './app/navigation/page-history.ts';
     export {launcherBaseUrl, routerDestination, isLauncherHomePath} from './app/navigation/addresses.ts';
     export {SurfaceNavigationProvider, useSurfaceNavigation, preserveSameRoomDirectoryOrigin} from './app/navigation/surface-navigation.tsx';
     export {roomRouteHistoryOperation, returnToRoomHistoryOperation, resolveRoomInvite} from './src/launcher/route-state.mts';
@@ -944,3 +944,13 @@ for (const running of [false, true]) test(`Replay returns to its options parent 
   assert.equal(controls.navigation.surface, 'library', 'the options Back button closes with one click after Replay return');
   assert.equal(mounted.router.state.historyAction, 'POP', 'options returns to its real page parent after the Replay carrier is retired');
 });
+
+ test('public profile back returns to the launcher root rather than the u directory',()=>{
+  for(const mount of ['', '/nested'])for(const tail of ['reimu','reimu/','%E9%AD%94%E7%90%86%E6%B2%99']){
+   const path=mount+'/u/'+tail;
+   assert.equal(owner.launcherBaseUrl('https://example.invalid'+path), 'https://example.invalid'+mount+'/');
+   const chain=owner.initialPageChain({pathname:path,search:'?lang=en',hash:'#profile-records'},null,'en');
+   assert.equal(chain[0].pathname,mount+'/en.html');
+   assert.equal(chain.at(-1).pathname,path);
+  }
+ });

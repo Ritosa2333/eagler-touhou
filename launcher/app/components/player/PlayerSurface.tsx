@@ -8,8 +8,10 @@ import './workspace-viewport.css';
 export const PlayerStage = createContext<HTMLDivElement | null>(null);
 /** Main's one direct player/iframe. It is never keyed by route or product, and
  * touch editing only composes its workbench into this already existing stage. */
-export function PlayerSurface({open, editing, replayWorkspace = false, roomWorkspace = false, roomGameplayKeyboard = false, preview = false, previewImage, onElement, onFrame, children}: {
+export function PlayerSurface({open, editing, replayWorkspace = false, roomWorkspace = false, roomGameplayKeyboard = false,
+  gameplayTouchOpacity, gameplayTouchJoystick, preview = false, previewImage, onElement, onFrame, children}: {
   open: boolean; editing: boolean; replayWorkspace?: boolean; roomWorkspace?: boolean; roomGameplayKeyboard?: boolean; preview?: boolean; previewImage?: string; onElement: RefCallback<HTMLElement>;
+  gameplayTouchOpacity?: number; gameplayTouchJoystick?: boolean;
   onFrame?: RefCallback<HTMLIFrameElement>; children?: ReactNode;
 }) {
   const {t} = useLocale();
@@ -41,7 +43,12 @@ export function PlayerSurface({open, editing, replayWorkspace = false, roomWorks
     frame.addEventListener('load', bind); bind();
     return () => {frame.removeEventListener('load', bind); unbind();};
   }, [stage, roomWorkspace, roomGameplayKeyboard]);
-  return <section ref={onElement} className={`player${open ? ' open' : ''}${replayWorkspace ? ' replay-workspace' : ''}${roomWorkspace ? ' room-workspace' : ''}${editing ? ' touch-preview touch-layout-edit touch-enabled' : preview ? ' touch-preview' : ''}`} style={previewImage ? {'--touch-preview-image': previewImage} as CSSProperties : undefined}
+  const gameplayTouch = gameplayTouchOpacity !== undefined;
+  const style = {
+    ...(previewImage && {'--touch-preview-image': previewImage}),
+    ...(gameplayTouch && {'--touch-control-opacity': gameplayTouchOpacity}),
+  } as CSSProperties;
+  return <section ref={onElement} className={`player${open ? ' open' : ''}${replayWorkspace ? ' replay-workspace' : ''}${roomWorkspace ? ' room-workspace' : ''}${editing ? ' touch-preview touch-layout-edit' : preview ? ' touch-preview' : ''}${editing || gameplayTouch ? ' touch-enabled' : ''}${gameplayTouch && gameplayTouchJoystick ? ' touch-joystick-enabled' : ''}`} style={style}
     id="player" data-launcher-document="" aria-hidden={!open}>
     <PlayerStage value={stage}>{children}</PlayerStage>
     <div ref={setStage} className="player-stage" style={replayWorkspace || roomWorkspace ? undefined : {display: 'contents'}}>

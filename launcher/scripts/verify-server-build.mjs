@@ -14,6 +14,7 @@ import { PRODUCT_GAMES, productRequiresImport } from "../lib/contracts/product-c
 import { runtimeFileNames } from "../lib/runtime-release.mjs";
 import { RELEASE_CATALOG_FILE, releaseCatalogEntryUrl, validateReleaseCatalog } from "../lib/contracts/release-catalog.mjs";
 import { SITE_MANIFEST_FILE, validateSiteManifest } from "../lib/contracts/site-manifest.mjs";
+import {originalResourceFileIds} from '../lib/contracts/resource-mode.mjs';
 import { extractGameDataLayout } from "../lib/runtime-data-layout.mjs";
 import { assertRuntimeDataShell } from "../lib/runtime-data-provider.mjs";
 import { verifyReleaseManifest } from "../lib/release-manifest.mjs";
@@ -32,9 +33,16 @@ import { STATIC_APP_SHELL_FILES } from "../lib/frontend-static-manifest.mjs";
 import { browserModuleClosure } from "../lib/browser-module-graph.mjs";
 import { normalizeSiteUrl } from "../lib/site-metadata.mjs";
 import { assertLanguagePublicationConsistency } from "../lib/language-publication-contract.mjs";
+import { isSiteOwnedSharedFont } from "../lib/external-resource-routing.mjs";
 
 const workspace = fileURLToPath(new URL("../..", import.meta.url));
 const root = resolve(process.argv[2] || workspace, process.argv[2] ? "" : "dist/eagler-touhou-server");
+async function omittedData(descriptor, id) {
+  if (!games.shared.gameDataImportOnly || !originalResourceFileIds(descriptor).includes(id)) return false;
+  const exists=await stat(resolve(root,descriptor.files[id].source)).then(()=>true,error=>{if(error.code==='ENOENT')return false;throw error;});
+  if (exists) throw Error(`${descriptor.game}: import-only original resource was published: ${id}`);
+  return true;
+}
 const deployment = JSON.parse(await readFile(resolve(root, "deployment.json"), "utf8"));
 if (deployment.format !== "eagler-touhou-deployment/1" || !Array.isArray(deployment.files)) throw new Error("invalid deployment manifest");
 let releaseIdentity = null;
@@ -221,6 +229,12 @@ for (const game of gameIds) {
 for (const htmlPath of htmlPaths) await verifyHtmlReferences(htmlPath);
 
 const releaseCatalog = validateReleaseCatalog(JSON.parse(await readFile(resolve(root, RELEASE_CATALOG_FILE), "utf8")));
+const downloadableGames = gameIds.filter(game => !productRequiresImport(game));
+for (const game of gameIds.filter(productRequiresImport)) {
+  if (releaseCatalog.games[game] || [...inventoryPaths].some(path => path.startsWith(`games/${game}/`))) {
+    throw new Error(`${game}: import-only content must not be published`);
+  }
+}
 if (games.profile !== deployment.profile) throw new Error("Site Manifest profile does not match deployment");
 if (games.protocol !== "eagler-touhou/1") throw new Error("invalid host protocol");
 if (normalizeResourceMode(games.shared?.resourceMode || "hosted") !== resourceMode) throw new Error("host/deployment resourceMode mismatch");
@@ -251,10 +265,10 @@ for (const game of gameIds.filter(id => PRODUCT_GAMES[id].runtimeFileLayout === 
   if (!product.musicCapabilities.midi && entry.music?.midi?.supported !== false) {
     throw new Error(`${game}: Site Manifest exposes unsupported MIDI capability`);
   }
-  if (resourceMode === RESOURCE_MODE_HOSTED) {
+  if (resourceMode === RESOURCE_MODE_HOSTED && !games.shared.gameDataImportOnly && !productRequiresImport(game)) {
     const bytes = await readFile(resolve(root, "games", game, dataPath));
     if (bytes.length !== identity.bytes || createHash("sha256").update(bytes).digest("hex") !== identity.sha256) throw new Error(`${game}: DATA identity mismatch`);
-  } else if (resourceMode === RESOURCE_MODE_IMPORT) {
+  } else if (resourceMode === RESOURCE_MODE_IMPORT || productRequiresImport(game)) {
     const requiredShared = entry.offlineCompatibility?.requiredShared;
     const expectedShared = PRODUCT_GAMES[game].requiredShared || [];
     if (entry.offlineCompatibility?.runtimeCompatibility?.dataLayout !== identity.layout ||
@@ -297,7 +311,7 @@ if (resourceMode === RESOURCE_MODE_HOSTED) {
     }
   }
   if (publishedPayloads.some(path => !siteLanguagePacks.has(path))) throw new Error("external deployment must not bundle game/shared payloads");
-  if (Object.keys(releaseCatalog.games).sort().join(",") !== gameIds.filter(game => !productRequiresImport(game)).sort().join(",")) {
+  if (Object.keys(releaseCatalog.games).sort().join(",") !== [...downloadableGames].sort().join(",")) {
     throw new Error("external deployment must publish every selected Package Descriptor");
   }
 }
@@ -396,8 +410,8 @@ for (const game of preloadGames) {
   const runtimeVersion = new URL(entry.runtime, "https://eagler.invalid/").searchParams.get("v");
   const runtimeHtml = await readFile(programPath(entry, `${game}.html`), "utf8");
   const runtimeScript = await readFile(programPath(entry, `${game}.js`), "utf8");
-  const runtimeData = await readFile(resolve(root, "games", game, dataPath));
-  const dataSha256 = createHash("sha256").update(runtimeData).digest("hex");
+  const runtimeData = games.shared.gameDataImportOnly ? null : await readFile(resolve(root, "games", game, dataPath));
+  const dataSha256 = runtimeData ? createHash("sha256").update(runtimeData).digest("hex") : entry.gameData.sha256;
   const runtimeLayout = extractGameDataLayout(runtimeScript, game);
   if (!runtimeHtml.includes("invalid shared resource")) throw new Error(`runtime shared resource validation missing: ${game}`);
   for (const mount of sharedFontMounts) {
@@ -407,7 +421,7 @@ for (const game of preloadGames) {
   }
   const versionedScript = new RegExp(`<script\\b[^>]*\\bsrc=["']?${game}\\.js\\?v=${runtimeVersion}(?:["'\\s>])`, "i");
   if (!games.shared.runtimeManifest && (!runtimeVersion || !versionedScript.test(runtimeHtml))) throw new Error(`unversioned runtime script: ${game}`);
-  if (entry.gameData?.path !== dataPath || entry.gameData?.bytes !== runtimeData.length ||
+  if (entry.gameData?.path !== dataPath || runtimeData && entry.gameData?.bytes !== runtimeData.length ||
       String(entry.gameData?.sha256 || "").toLowerCase() !== dataSha256 || entry.gameData?.version !== `sha256-${dataSha256}` ||
       entry.gameData?.layout !== runtimeLayout.layout || entry.gameData?.bytes !== runtimeLayout.bytes) {
     throw new Error(`gameData identity mismatch: ${game}`);
@@ -415,7 +429,7 @@ for (const game of preloadGames) {
   for (const extension of ["html", "js", "wasm"]) {
     await stat(programPath(entry, `${game}.${extension}`));
   }
-  await stat(resolve(root, "games", game, dataPath));
+  if (!games.shared.gameDataImportOnly) await stat(resolve(root, "games", game, dataPath));
   for (const [mode, pack] of Object.entries(entry.music)) {
     if (!Array.isArray(pack.files)) throw new Error(`invalid ${game}/${mode} pack`);
     if (mode !== "midi" && (typeof pack.version !== "string" || pack.version.length < 8)) throw new Error(`unversioned ${game}/${mode} pack`);
@@ -494,6 +508,7 @@ for (const game of preloadGames) {
     throw new Error(`${game.toUpperCase()} Package DATA ownership does not match product declaration`);
   }
   for (const [fileId, file] of Object.entries(descriptor.files)) {
+    if (await omittedData(descriptor,fileId)) continue;
     const path = resolve(root, file.source);
     const bytes = await readFile(path);
     const revision = createHash("sha256").update(bytes).digest("hex").slice(0, 16);
@@ -503,7 +518,7 @@ for (const game of preloadGames) {
 }
 
 if (resourceMode === RESOURCE_MODE_EXTERNAL) {
-  for (const game of gameIds.filter(game => !productRequiresImport(game))) {
+  for (const game of downloadableGames) {
     const entry = games.games[game];
     const published = releaseCatalog.games[game];
     if (!published || !entry.package || entry.package.revision !== published.revision ||
@@ -519,6 +534,7 @@ if (resourceMode === RESOURCE_MODE_EXTERNAL) {
     }
     assertLanguagePublicationConsistency(game, entry, descriptor);
     for (const [fileId, file] of Object.entries(descriptor.files)) {
+      if (isSiteOwnedSharedFont(file, deployment.files.find(item => item.path === file.source), PRODUCT_GAMES[game].requiredShared)) continue;
       if (!/^(?:games|shared)\//.test(file.source)) {
         throw new Error(`${game}: external Package source is outside redirect-owned routes: ${fileId}`);
       }
@@ -535,7 +551,7 @@ if (resourceMode === RESOURCE_MODE_EXTERNAL) {
 }
 
 if (resourceMode === RESOURCE_MODE_HOSTED) {
-  for (const game of gameIds.filter(id => PRODUCT_GAMES[id].runtimeFileLayout === "directory")) {
+  for (const game of downloadableGames.filter(id => PRODUCT_GAMES[id].runtimeFileLayout === "directory")) {
     const product = PRODUCT_GAMES[game];
     const entry = games.games[game];
     const dataFileId = product.package.dataFileId;
@@ -584,9 +600,9 @@ if (resourceMode === RESOURCE_MODE_HOSTED) {
       throw new Error(`${game}: Package Descriptor identity mismatch`);
     }
     const descriptorOggFiles = descriptor.components?.ogg?.files;
-    const oggOwnershipValid = oggPack
+    const oggOwnershipValid = games.shared.gameDataImportOnly || (oggPack
       ? Array.isArray(descriptorOggFiles) && descriptorOggFiles.length === oggPack.files.length
-      : descriptorOggFiles === undefined;
+      : descriptorOggFiles === undefined);
     const requiredSharedTargets = new Set(product.requiredShared || []);
     const baseTargets = new Set((descriptor.base?.files || []).map(fileId => descriptor.files?.[fileId]?.target));
     if (descriptor.runtimeRequirement?.dataFile !== dataFileId || descriptor.files?.[dataFileId]?.target !== dataTarget ||
@@ -595,6 +611,7 @@ if (resourceMode === RESOURCE_MODE_HOSTED) {
       throw new Error(`${game}: Package Descriptor base/OGG ownership mismatch`);
     }
     for (const [fileId, file] of Object.entries(descriptor.files)) {
+      if (await omittedData(descriptor,fileId)) continue;
       const bytes = await readFile(resolve(root, file.source));
       const revision = createHash("sha256").update(bytes).digest("hex").slice(0, 16);
       if (file.bytes != null && file.bytes !== bytes.length) throw new Error(`${game}: Package byte mismatch: ${fileId}`);

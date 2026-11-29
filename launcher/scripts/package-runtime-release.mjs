@@ -7,6 +7,7 @@ import { PRODUCT_GAMES } from "../lib/contracts/product-catalog.mjs";
 import { sharesRuntime, assertSharedRuntimeShell, RUNTIME_RELEASE_SCHEMA, runtimeStem, runtimeFileNames, validateRuntimeReleaseManifest, verifyRuntimeRelease, directoryFeatureAttestation } from "../lib/runtime-release.mjs";
 import { extractGameDataLayout } from "../lib/runtime-data-layout.mjs";
 import { assertRuntimeDataShell } from "../lib/runtime-data-provider.mjs";
+import { normalizeProductSelection } from "../lib/product-selection.mjs";
 
 const project = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const args = Object.fromEntries(process.argv.slice(2).map(value => {
@@ -21,7 +22,10 @@ const required = name => {
 const output = required("output");
 const temporaryRoot = resolve(dirname(output), ".tmp");
 const staging = resolve(temporaryRoot, `${basename(output)}.staging-${randomUUID()}`);
-const selectedGames = Object.keys(PRODUCT_GAMES).filter(game => !PRODUCT_GAMES[game].buildOptIn || args[`${game}-build`] !== undefined);
+const selectedGames = args.games === undefined
+  ? Object.keys(PRODUCT_GAMES).filter(game => !PRODUCT_GAMES[game].buildOptIn || args[`${game}-build`] !== undefined)
+  : normalizeProductSelection(args.games);
+const validation = { requiredGames: args.games === undefined ? undefined : selectedGames };
 const builds = Object.fromEntries(selectedGames.flatMap(game => [
   [game, required(`${game}-build`)],
   ...(PRODUCT_GAMES[game].multiplayerRuntime && !sharesRuntime(game) ? [[`${game}Multiplayer`, required(`${game}-multiplayer-build`)]] : []),
@@ -142,9 +146,9 @@ const manifest = validateRuntimeReleaseManifest({
   schema: RUNTIME_RELEASE_SCHEMA,
   protocol: "eagler-touhou/1",
   games,
-});
+}, validation);
 await writeFile(resolve(staging, "runtime-release.json"), `${JSON.stringify(manifest, null, 2)}\n`);
-await verifyRuntimeRelease(staging);
+await verifyRuntimeRelease(staging, validation);
 await rm(output, { recursive: true, force: true });
 await rename(staging, output);
 console.log(JSON.stringify({ output, games: Object.keys(games), schema: RUNTIME_RELEASE_SCHEMA }));

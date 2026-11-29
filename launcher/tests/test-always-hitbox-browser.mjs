@@ -17,7 +17,7 @@ for(const game of games){
  for(const [name,expected] of Object.entries(inventory.files)){const file=resolve(runtime,name),bytes=await readFile(file);assert.equal(bytes.length,expected.bytes);assert.equal(createHash('sha256').update(bytes).digest('hex'),expected.sha256);files.set('/'+game+'/'+name,file);}
  const data=process.env['EAGLER_'+game.toUpperCase()+'_TEST_ARCHIVE'];assert.ok(data&&(await stat(data)).isFile(),game+' private archive required');files.set('/private/'+game+'.dat',data);
 }
-files.set('/private/msgothic.ttc',process.env.EAGLER_TEST_FONT||resolve(process.env.WINDIR||'C:/Windows','Fonts/msgothic.ttc'));
+files.set('/private/msgothic.ttc',process.env.EAGLER_TEST_FONT||resolve(import.meta.dirname,'../../common/fonts/msgothic.ttc'));
 files.set('/private/unifont.otf',process.env.EAGLER_TEST_UNICODE_FONT||resolve(workspaceRoot(),'dependencies/unifont-15.1.05/unifont-15.1.05.otf'));
 const parentHtml=game=>`<!doctype html><style>html,body{margin:0;background:#111}iframe{width:640px;height:480px;border:0}</style><script>
 window.events=[];window.__eaglerPrepareManagedRuntimeDataV1=async()=>({buffer:await fetch('/private/${game}.dat').then(r=>r.arrayBuffer())});
