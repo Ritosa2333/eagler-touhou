@@ -185,6 +185,42 @@ bool navigate_to_run(ApplicationState& state, u32& steps) {
     return true;
 }
 
+TEST(music_room_persists_title_stage_and_boss_tracks_as_they_play) {
+    const char* asset_root = std::getenv("TH13_NATIVE_ASSET_ROOT");
+    CHECK(asset_root && *asset_root);
+    if (!(asset_root && *asset_root)) return;
+
+    const char* save_path = "e2e-th13-music-room-save.bin";
+    std::remove(save_path);
+    setenv("TH13_SAVE_PATH", save_path, 1);
+    ApplicationState state;
+    CHECK(state.audio_device.initialize_for_test(asset_root, std::string(repo_root()) + "/games/th13/thbgmogg.dat"));
+    CHECK(state.initialize(false));
+    if (!state.failure.empty()) return;
+
+    u32 steps = 0;
+    CHECK(pump(state, 0, steps));
+    CHECK(state.track_heard(0));
+    CHECK(!state.track_heard(1));
+    CHECK(navigate_to_run(state, steps));
+    for (int frame = 0; frame < 120 && !state.run; ++frame)
+        if (!pump(state, 0, steps)) return;
+    CHECK(state.run != nullptr);
+    if (!state.run) return;
+
+    CHECK(state.track_heard(1));
+    CHECK(!state.track_heard(2));
+    CHECK(!state.track_heard(3));
+    state.run->open_dialog(-1);
+    CHECK(pump(state, 0, steps));
+    CHECK(state.track_heard(2));
+    CHECK(!state.track_heard(3));
+
+    sdl::FileStore reloaded;
+    CHECK(reloaded.initialize());
+    CHECK_EQ(reloaded.heard_mask, 0x7u);
+}
+
 bool pump_ending(ApplicationState& state, u32& steps) {
     u32 toggle = 0;
     for (int i = 0; i < 240000; ++i) {
