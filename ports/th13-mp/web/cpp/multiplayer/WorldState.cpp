@@ -361,6 +361,7 @@ void digest_laser(DigestSink& d, const StageLaser& laser) {
     d.boolean(laser.pending_remove); d.boolean(laser.has_updated);
     d.f32(laser.line_limit);
     d.f32(laser.line_descriptor_angle); d.f32(laser.line_initial_length);
+    d.f32(laser.line_initial_speed); d.f32(laser.line_spawn_offset);
     d.u64(laser.curve_path.segments.size());
     for (const CurveLaserSegment& segment : laser.curve_path.segments) {
         d.f32(segment.start_time); d.f32(segment.end_time); d.i32(segment.mode);
