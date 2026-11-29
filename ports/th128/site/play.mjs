@@ -1051,20 +1051,29 @@ function routeThpracPointer(type,id,x,y) {
 function bindThpracPointers() {
  const viewport=find('#gameViewport'), signal=thpracUiInput.signal;
  const surface=viewport.closest('.screen')??viewport;
+ let suppressClick=false;
  for(const [event,type] of [['pointerdown','down'],['pointermove','move'],['pointerup','up'],['pointercancel','cancel'],['lostpointercapture','cancel']]) {
   surface.addEventListener(event,e=>{
    if(type==='down'&&e.button!==0)return;
    const [x,y]=thpracPoint(e.clientX,e.clientY);
    if(type==='down'){
+    if(e.isPrimary!==false)suppressClick=false;
     if(e.target.closest?.('#touchEscape,#touchThpracBackspace,#player-help,#player-settings,#touchWindowsRoot'))return;
     if(!viewport.contains(e.target)&&!thpracUi?.hit(x,y))return;
    }
    const handled=routeThpracPointer(type,e.pointerId,x,y);
    if(!handled){if(type==='move'&&e.pointerType==='mouse'&&thpracPointer===null)thpracUi?.pointer(type,x,y);return;}
-   if(type==='down'){try{surface.setPointerCapture?.(e.pointerId);}catch{}}
+   if(type==='down'){
+    if(e.isPrimary!==false)suppressClick=true;
+    try{surface.setPointerCapture?.(e.pointerId);}catch{}
+   }
    e.preventDefault();e.stopImmediatePropagation();
   },{capture:true,passive:false,signal});
  }
+ surface.addEventListener('click',event=>{
+  if(!suppressClick||event.detail===0)return;
+  suppressClick=false;event.preventDefault();event.stopImmediatePropagation();
+ },{capture:true,signal});
  viewport.addEventListener('wheel',event=>{
   const [x,y]=thpracPoint(event.clientX,event.clientY);
   if(!thpracUi?.hit(x,y))return;
