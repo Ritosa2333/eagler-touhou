@@ -548,6 +548,8 @@ inline void digest_value(Digest64& d, const StageLaser& v) {
     d.f32(v.line_limit);
     d.f32(v.line_descriptor_angle);
     d.f32(v.line_initial_length);
+    d.f32(v.line_initial_speed);
+    d.f32(v.line_spawn_offset);
     d.u64(v.curve_path.segments.size());
     for (const CurveLaserSegment& segment : v.curve_path.segments)
         digest_value(d, segment);
