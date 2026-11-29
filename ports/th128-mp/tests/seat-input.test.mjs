@@ -43,6 +43,25 @@ test('a physical key tap between native samples is retained once, and blur drops
   assert.equal(input.read(),0);
 });
 
+test('a completed swipe reaches one synchronized frame without another held direction after release',()=>{
+  const input=createSeatInput({allowedMask:763});
+  input.touch(7,128);
+  input.finishTouch(7);
+  assert.equal(input.read(),128);
+  assert.equal(input.read(),0);
+  input.touch(8,64);
+  assert.equal(input.read(),64);
+  input.finishTouch(8);
+  assert.equal(input.read(),0,'a direction sampled before release needs no extra frame');
+  input.touch(9,128);
+  input.touch(9,0);
+  assert.equal(input.read(),0,'cancel must discard an unsampled direction');
+  input.touch(10,128);
+  input.finishTouch(10);
+  input.clearTouch();
+  assert.equal(input.read(),0,'clearing touch must also clear a released swipe');
+});
+
 test('a completed focused tap survives repeatedly stalled presentation until its first real sample',()=>{
   const input=createSeatInput({allowedMask:763}),queued=[];
   const clock=createMatchClock({stepFrame(){queued.push(input.read());return {advanced:true};}});

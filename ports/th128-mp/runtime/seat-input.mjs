@@ -10,6 +10,7 @@ export function createSeatInput({allowedMask,controllerIndex=0}){
   if(!Number.isInteger(allowedMask)||allowedMask<0||allowedMask>nativeMask||(allowedMask&~nativeMask)||
      !Number.isInteger(controllerIndex)||controllerIndex<0||controllerIndex>15)throw new RangeError('Invalid TH128 seat input policy');
   const keys=new Set(),contacts=new Map(),edges=new Map();
+  let releasedDirections=0;
   function key(code,pressed){
     if(!Object.hasOwn(TH128_HELD,code)||!(TH128_HELD[code]&allowedMask))return false;
     if(pressed){if(!keys.has(code))edges.set(code,false);keys.add(code);}
@@ -21,13 +22,22 @@ export function createSeatInput({allowedMask,controllerIndex=0}){
       throw new RangeError('Touch input exceeds the native mask');
     if(!bits){contacts.delete(id);return true;}
     if(!contacts.has(id)&&contacts.size>=maxContacts)return false;
-    contacts.set(id,bits);return true;
+    if(contacts.get(id)?.bits!==bits)contacts.set(id,{bits,sampled:false});
+    return true;
   }
+  function finishTouch(id){
+    const contact=contacts.get(id);
+    // A swipe can end before the match collects its next synchronized input.
+    if(contact&&!contact.sampled)releasedDirections|=contact.bits&directionMask;
+    contacts.delete(id);
+  }
+  function clearTouch(){contacts.clear();releasedDirections=0;}
   function read(pads=[]){
-    let held=0;
+    let held=releasedDirections;releasedDirections=0;
     for(const [code,released] of edges)if(released||keys.has(code))held|=TH128_HELD[code];
     edges.clear();
-    for(const code of keys)held|=TH128_HELD[code];for(const bits of contacts.values())held|=bits;
+    for(const code of keys)held|=TH128_HELD[code];
+    for(const contact of contacts.values()){held|=contact.bits;contact.sampled=true;}
     const pad=Array.from(pads).find(p=>p?.connected&&p.mapping==='standard'&&p.index===controllerIndex);
     if(pad){
       held|=rawGamepadDirections(pad);
@@ -38,13 +48,13 @@ export function createSeatInput({allowedMask,controllerIndex=0}){
   // The clock discards the gap. Keep at most one unsampled edge per mapping
   // until the next logical sample (or blur, hide or epoch change), but discard
   // held movement. A real keyup may complete that edge after the gap.
-  function presentationStall(){keys.clear();contacts.clear();}
+  function presentationStall(){keys.clear();clearTouch();}
   function focusLost(){
     presentationStall();
     // A completed arrow still belongs to the seat that accepted it. Do not
     // preserve bombs, live holds or contacts when focus changes documents.
     for(const [code,released] of edges)if(!released||!(TH128_HELD[code]&directionMask))edges.delete(code);
   }
-  function clear(){keys.clear();contacts.clear();edges.clear();}
-  return Object.freeze({key,touch,read,presentationStall,focusLost,clear});
+  function clear(){keys.clear();clearTouch();edges.clear();}
+  return Object.freeze({key,touch,finishTouch,clearTouch,read,presentationStall,focusLost,clear});
 }

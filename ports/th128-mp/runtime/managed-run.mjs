@@ -132,8 +132,7 @@ export async function launchManagedRun({room,view,build,signal,openPeer,present,
     return input.key(value.code,value.down);
   }
   function cancelTouch(){
-    for(const id of contacts.keys())input.touch(id,0);
-    contacts.clear();input.touch(controlContact,0);controlSerial=null;
+    contacts.clear();input?.clearTouch();controlSerial=null;
   }
   function directTouch({type,id,x,y}){
     if(live.aborted||!player)return;
@@ -141,7 +140,10 @@ export async function launchManagedRun({room,view,build,signal,openPeer,present,
     if(type==='down'&&contacts.size<16)contacts.set(id,[x,y]);
     else if(type==='move'&&contacts.has(id)){
       const [startX,startY]=contacts.get(id);input.touch(id,analogGamepadDirections((x-startX)*12,(y-startY)*12));
-    }else if(type==='up'||type==='cancel'){contacts.delete(id);input.touch(id,0);}
+    }else if(type==='up'||type==='cancel'){
+      contacts.delete(id);
+      if(type==='up')input.finishTouch(id);else input.touch(id,0);
+    }
   }
   function touchControls(value){
     if(live.aborted||!player)return;
