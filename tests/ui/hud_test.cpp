@@ -33,10 +33,11 @@ struct HudHarness {
             return true;
         }
     } sink;
-    HudHarness() {
+    explicit HudHarness(i32 starting_score = 0) {
         auto bank = synthetic_anm(8, trivial_scripts(172));
         CHECK(load_bank(manager, 3, bank));
         CHECK(load_bank(manager, 2, synthetic_anm(302, trivial_scripts(46))));
+        score.score = starting_score;
         CHECK(hud.initialize(HudEntryContext{}));
     }
 };
@@ -165,6 +166,11 @@ TEST(score_display_converges_and_records_high) {
     }
     CHECK_EQ(harness.hud.displayed_score, 130000);
     CHECK_EQ(harness.progress.high_score, 130000);
+}
+
+TEST(score_display_starts_at_restored_score) {
+    HudHarness harness(12905540);
+    CHECK_EQ(harness.hud.displayed_score, harness.score.score);
 }
 
 TEST(score_and_grouped_number_formats) {
