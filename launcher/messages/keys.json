@@ -1,4 +1,9 @@
 {
+  "installResources.missingTitle": {"id": "installResources_missingTitle", "params": []},
+  "installResources.visit": {"id": "installResources_visit", "params": []},
+  "installResources.missingRequired": {"id": "installResources_missingRequired", "params": []},
+  "installResources.acquire": {"id": "installResources_acquire", "params": []},
+  "installResources.returnImport": {"id": "installResources_returnImport", "params": []},
   "installResources.multiSelect": {"id": "installResources_multiSelect", "params": []},
   "installResources.music": {"id": "installResources_music", "params": []},
   "installResources.title": {"id": "installResources_title", "params": []},

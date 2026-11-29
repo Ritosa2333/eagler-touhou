@@ -1,4 +1,9 @@
 {
+  "installResources_missingTitle": "必須リソースがありません",
+  "installResources_visit": "アクセス先",
+  "installResources_missingRequired": "続行するには、ゲームの起動に必要な原作ゲームのリソースをインポートしてください。",
+  "installResources_acquire": "入手する",
+  "installResources_returnImport": "戻ってインポート",
   "installResources_title": "インストール",
   "installResources_data": "ゲームデータ（thxx.dat / 複数の.dat）",
   "installResources_required": "必須",

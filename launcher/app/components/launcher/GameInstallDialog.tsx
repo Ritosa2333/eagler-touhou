@@ -9,9 +9,16 @@ import type {GameInstallPlan, InstallResource} from '../../services/game-install
 import {preparationErrorText} from '../../services/package-acquisition';
 import './game-install-dialog.css';
 
+// Original releases only: remasters may use incompatible resource formats.
+const steamApps:Readonly<Record<string,string>>={th06:'4924840',th09:'1420810',th10:'1100140',th11:'1100150',th12:'1100160',th13:'1043230',th14:'1043240',th15:'937580',th17:'1079160'};
+
 export function GameInstallDialog({session,job,onClose}: {session:BrowserSession;job:GameDownload;onClose():void}) {
   const {t,locale}=useLocale(), id=useId(), picker=useRef<HTMLInputElement>(null);
   const [plan,setPlan]=useState<GameInstallPlan|null>(null), [error,setError]=useState(''), [busy,setBusy]=useState(false);
+  const [missingRequired,setMissingRequired]=useState(false);
+  const originalGame=job.game.replace(/mp$/, '');
+  const steamApp=steamApps[originalGame];
+  const acquisitionUrl=steamApp?`https://store.steampowered.com/app/${steamApp}/`:['th07','th08','th075'].includes(originalGame)?'https://www16.big.or.jp/~zun/html/game.html':null;
   const [music,setMusic]=useState(true), [languages,setLanguages]=useState<readonly string[]>(()=>{
     const selected=session.settings.getSnapshot()?.language; return selected && selected!=='ja'?[selected]:[];
   });
@@ -70,7 +77,15 @@ export function GameInstallDialog({session,job,onClose}: {session:BrowserSession
   return <Dialog open onOpenChange={open=>{if (!open && !busy) onClose();}}>
     <DialogContent className="game-install-dialog" showClose={!busy}
       onCloseAutoFocus={event=>{event.preventDefault();document.getElementById('launch')?.focus({preventScroll:true});}}>
-      <DialogTitle>{t('installResources.title')}</DialogTitle>
+      <DialogTitle>{t(missingRequired?'installResources.missingTitle':'installResources.title')}</DialogTitle>
+      {missingRequired && <>
+        <DialogDescription className="install-required-warning"><CircleAlert aria-hidden="true"/>{t('installResources.missingRequired')}</DialogDescription>
+        <footer>
+          {acquisitionUrl && <Button asChild><a href={acquisitionUrl} target="_blank" rel="noopener noreferrer">{t('installResources.acquire')}<small>{t('installResources.visit')} {new URL(acquisitionUrl).hostname.replace(/^store\./,'')}</small></a></Button>}
+          <Button variant="primary" autoFocus onClick={()=>{setMissingRequired(false);picker.current?.click();}}>{t('installResources.returnImport')}</Button>
+        </footer>
+      </>}
+      <div hidden={missingRequired}>
       {!plan && !error && <p role="status">{t('player.loading')}</p>}
       {plan && <>
         <section aria-labelledby={`${id}-required`}>
@@ -104,7 +119,6 @@ export function GameInstallDialog({session,job,onClose}: {session:BrowserSession
             </li>)}
           </ul>
         </section>
-        {blocked && <p className="install-resource-hint">{t('installResources.requiredImport')}</p>}
       </>}
       {error && <p className="install-resource-error" role="alert">{error}</p>}
       {lockedFiles && <input type="password" aria-label={t('package.originalPassword')} autoComplete="off" value={password}
@@ -116,8 +130,9 @@ export function GameInstallDialog({session,job,onClose}: {session:BrowserSession
         <DialogDescription className="install-import-hint"><CircleAlert aria-hidden="true"/>{t('installResources.multiSelect')}</DialogDescription>
         <div className="install-resource-actions">
         <Button disabled={busy || !!lockedFiles && !password} onClick={()=>{if(lockedFiles)void importSelection(lockedFiles);else picker.current?.click();}}><Upload aria-hidden="true"/>{t('action.import')}</Button>
-        <Button variant="primary" disabled={busy || !plan || blocked} onClick={()=>{
+        <Button variant="primary" disabled={busy || !plan} onClick={()=>{
           if (!plan) return;
+          if (blocked) {setMissingRequired(true);return;}
           const withMusic=music && !musicMissing;
           preferences(withMusic);
           if (musicMissing) session.feedback.toast(t('installResources.musicMissing'),6000);
@@ -126,6 +141,7 @@ export function GameInstallDialog({session,job,onClose}: {session:BrowserSession
         }}><Download aria-hidden="true"/>{t('action.download')}</Button>
         </div>
       </footer>
+      </div>
     </DialogContent>
   </Dialog>;
 }

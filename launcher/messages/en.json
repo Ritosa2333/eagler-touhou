@@ -1,4 +1,9 @@
 {
+  "installResources_missingTitle": "Required resources missing",
+  "installResources_visit": "Visit",
+  "installResources_missingRequired": "Import the original game resources required to launch the game before continuing.",
+  "installResources_acquire": "Get the game",
+  "installResources_returnImport": "Back and import",
   "installResources_title": "Install",
   "installResources_data": "Game data (thxx.dat / multiple .dat files)",
   "installResources_required": "Required",
