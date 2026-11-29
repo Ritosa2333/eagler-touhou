@@ -140,6 +140,8 @@ void GraphicsDevice::select_target(TextureRef target) {
 }
 
 void GraphicsDevice::clear(u32 flags, u32 argb, const ScreenRect* rect) {
+    if (skipping_backbuffer_color()) flags &= ~kClearColor;
+
     if ((flags & kClearDepth) != 0) {
         const auto& viewport = backend.state.viewport;
         const ScreenRect area = rect != nullptr ? *rect : ScreenRect{
@@ -177,7 +179,9 @@ void GraphicsDevice::draw(Topology topology, VertexLayout layout, u32 primitive_
     if (primitive_count == 0) return;
     auto& state = backend.pipeline();
     const bool depth_test = state.depthTest;
-    if (depth_test && state.depthWrite) cleared_depth_ = {};
+    const bool writes_depth = depth_test && state.depthWrite;
+    if (skipping_backbuffer_color() && !writes_depth) return;
+    if (writes_depth) cleared_depth_ = {};
     // A draw that always passes the depth test and never writes depth can
     // submit with depth testing disabled. The game still sees its D3D state.
     if (!state.depthWrite && state.depthCompare == touhou::graphics::Compare::Always) state.depthTest = false;
