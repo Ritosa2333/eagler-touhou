@@ -1,5 +1,6 @@
 import test from'node:test';import assert from'node:assert/strict';
 import{mountWebInput}from'../../site/runtime/web-input.mjs';import{environment}from'../web-input/surface.mjs';
+import {functionSource} from '../web-input/play-harness.mjs';
 function fixture(options={},useDefaultMode=false,hostedControls=false,onPracticePointer){
  const e=environment(),data=new Map(),storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)},commands=[],keys=new Set();
  let context={key:'game1',kind:'game',instance:1,gestureScope:1,ready:true,generation:7,x:0,y:51200,fast:576,slow:256};
@@ -152,4 +153,28 @@ test('an open advanced panel owns the screen while mobile ESC remains available 
  e.input.setOverlayActive(true);e.emit(surface,'pointerdown',1,100,100);e.emit(surface,'pointermove',1,200,100);e.input.sampleTouch();assert.equal(e.commands.length,0);
  const escape=e.node('touchEscape');e.emit(escape,'pointerdown',2);assert(e.keys.has('Escape'));e.emit(escape,'pointerup',2);assert(!e.keys.has('Escape'));
  e.input.setOverlayActive(false);e.input.sampleTouch();assert.equal(e.commands.at(-1).mode,0);e.input.dispose();
+});
+
+test('an ImGui hit consumes its synthesized click without activating the standalone toolbar underneath', () => {
+  const events = new Map(), routed = [];
+  const surface = {addEventListener: (name, handler) => events.set(name, handler)};
+  const viewport = {closest: () => surface, contains: () => false, addEventListener() {}};
+  const env = {find: () => viewport, thpracUiInput: new AbortController(), thpracPoint: () => [560, 239],
+    thpracUi: {hit: () => true}, routeThpracPointer: type => (routed.push(type), true),
+    window: {addEventListener() {}}, document: {addEventListener() {}}};
+  new Function(...Object.keys(env), functionSource('bindThpracPointers') + '\nbindThpracPointers();')(...Object.values(env));
+
+  const emit = (name, {detail = 1, excluded = false} = {}) => {
+    let prevented = false;
+    events.get(name)({detail, button: 0, isPrimary: true, target: {closest: () => excluded},
+      preventDefault: () => { prevented = true; }, stopImmediatePropagation() {}});
+    return prevented;
+  };
+  assert.equal(emit('pointerdown'), true);
+  assert.equal(emit('pointerup'), true);
+  assert.equal(emit('click', {detail: 0}), false);
+  assert.equal(emit('click'), true);
+  assert.equal(emit('pointerdown', {excluded: true}), false);
+  assert.equal(emit('click'), false);
+  assert.deepEqual(routed, ['down', 'up']);
 });
