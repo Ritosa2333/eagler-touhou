@@ -502,6 +502,21 @@ TEST(marisa_bomb_slow_multiplier_starts_on_the_frame_after_the_press) {
     CHECK_EQ(slow_frame, i32(float(f.battle.speed_orth) * 0.2f));
 }
 
+TEST(marisa_deathbomb_turns_with_last_horizontal_velocity) {
+    Fixture f(nullptr, 2, 100, false, 99, 100, "pl01a.sht", 1);
+    CHECK(f.loaded);
+    if (!f.loaded) return;
+    CHECK(f.step(0x80u, 0));
+    const i32 before_bomb = f.battle.pos_fx;
+    f.battle.player_phase = StageBattle::PlayerPhase::Deathbomb;
+    f.battle.player_phase_frame = 1;
+    CHECK(f.step(0x40u | 0x02u, 0x02u));
+    CHECK_EQ(f.battle.pos_fx, before_bomb);
+    CHECK_EQ(f.player.bombs, 1);
+    CHECK(f.step(0, 0));
+    CHECK_EQ(f.battle.bomb_visual_angle(), -1.5707964f + 0.0026179939f);
+}
+
 TEST(reimu_bomb_keeps_full_speed_on_the_frame_after_the_press) {
     Fixture f(nullptr, 2, 100, false, 99, 100, "pl02a.sht", 0);
     CHECK(f.loaded);

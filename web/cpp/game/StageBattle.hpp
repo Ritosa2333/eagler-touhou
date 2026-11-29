@@ -173,6 +173,7 @@ struct StagePlayerState {
     bool initialized = false;
     float x = 0, y = 400;
     i32 fixed_x = 0, fixed_y = 51200;
+    float horizontal_velocity = 0;
     bool focus = false, dead = false;
     bool ghost = false;
     bool final_death = false;
