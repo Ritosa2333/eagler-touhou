@@ -247,7 +247,7 @@ AnmVm* AnmManager::spawn_detached(AnmVm& source, i32 script) {
         error = "Detached animation source has no resource";
         return nullptr;
     }
-    auto* vm = instantiate(*source.resource, source.local_script_index(script));
+    auto* vm = instantiate_preserve_ip(*source.resource, source.local_script_index(script));
     if (!vm) return nullptr;
     vm->shot_effect_owner = source.shot_effect_owner;
     vm->player_support_effect = source.player_support_effect;
