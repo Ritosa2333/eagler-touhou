@@ -413,6 +413,7 @@ struct ApplicationState final : TitleScenePlatform, RunSceneServices, RunPausePl
     bool queue_music(i32 code, i32 value, const std::string& name) override {
         return audio_device.queue_music(code, value, name) || fail(audio_device.error);
     }
+    bool play_stage_music(i32 slot) override;
     bool trance_music(bool active) override { return audio_device.trance_music(active) || fail(audio_device.error); }
     bool trance_gauge_refresh() override {
         if (!run) return true;

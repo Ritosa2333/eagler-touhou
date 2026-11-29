@@ -57,6 +57,7 @@ struct RunSceneServices : HudDrawServices, HudFrameServices, StageBattleServices
         (void)name;
         return false;
     }
+    virtual bool play_stage_music(i32 slot) { return queue_music(2, slot, ""); }
     virtual bool dialogue_begin() { return true; }
     virtual bool dialogue_line(i32 row, const MsgLine& line, float box_x, float box_y) {
         (void)row;
