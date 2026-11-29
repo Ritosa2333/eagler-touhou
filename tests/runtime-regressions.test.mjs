@@ -31,4 +31,5 @@ test('runtime: nine original manual pages, full ending, stage BGM and embedded t
   assert.deepEqual(demos.map(demo => Number(demo[1])), [3, 1, 2, 3]);
   assert.match(out, /missing idle demo kept the title and accepted game start/);
   assert.match(out, /damaged embedded demo used the disk fallback in the next slot/);
+  assert.match(out, /thprac stage options open before stage confirmation and Back returns to the season/);
 });

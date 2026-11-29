@@ -109,15 +109,10 @@ bool ThpracUi::open(int stage, int spell) {
         if (!has_fix) selection.spell_bug_fix = false;
         if (stage == 7) selection.season = 4;
         else if (selection.season == 4) selection.season = 0;
+        selection.stage = stage;
     } else {
         selection = stage_settings;
-        if (selection.stage != stage) {
-            selection.section = selection.phase = warp = 0;
-            selection.dialogue = false;
-            chapter = 1;
-        }
     }
-    selection.stage = stage;
     selection.spell = spell;
     selection.active = true;
     selection_open = new_selection = true;
@@ -367,7 +362,9 @@ void ThpracUi::practice_window(Application& app) {
     if (cancel || start) {
         selection_open = false;
         (is_spell ? spell_settings : stage_settings) = selection;
-        if (!cancel) {
+        if (cancel) {
+            if (!is_spell) app.session.title.cancel_stage_practice();
+        } else {
             app.session.practice_selection = selection;
             app.session.title.start_custom_practice(selection);
         }
