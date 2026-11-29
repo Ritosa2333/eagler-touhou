@@ -5,7 +5,9 @@ import {withUiLanguage} from '../../../src/launcher/i18n.mts';
 import {useLocale} from '../../i18n';
 import {accountsEnabled} from '../../release-features';
 import {useAccountSession} from '../../services/account-session';
-import {listCloudSaves, type CloudSaveList, type CloudSaveSnapshot} from '../../services/cloud-saves';
+import {listCloudSaves, type CloudSaveList, type CloudSaveSnapshot, type SaveProgress} from '../../services/cloud-saves';
+import {readLocalSaveFiles} from '../../services/local-save-storage';
+import {parseThadProgress} from '../../services/thad-score';
 import {Button} from '../../ui/button';
 import {AppLink} from './AppLink';
 import {ClearMatrix} from './ClearMatrix';
@@ -16,11 +18,32 @@ type StatisticsView = {owner?: string} & (
   | {status: 'loading'}
   | {status: 'guest'}
   | {status: 'error'; retry(): void}
+  | {status: 'local'; progress: SaveProgress[]}
   | {status: 'ready'; save?: CloudSaveSnapshot});
 
+function useThadProgress(active: boolean, playerOpen: boolean): StatisticsView | undefined {
+  const [result, setResult] = useState<SaveProgress[] | 'error'>();
+  const [reload, setReload] = useState(0);
+  useEffect(() => {
+    if (!active) {setResult(undefined); return;}
+    if (playerOpen) return;
+    let current = true;
+    const load = async () => {
+      const [save] = await readLocalSaveFiles('thad', ['scoremg5.dat'], 'ja', window.indexedDB);
+      return parseThadProgress(save ? new Uint8Array(await save.arrayBuffer()) : undefined);
+    };
+    void load().then(progress => {if (current) setResult(progress);}, () => {if (current) setResult('error');});
+    return () => {current = false;};
+  }, [active, playerOpen, reload]);
+  if (!active) return;
+  if (result === 'error') return {status: 'error', retry: () => setReload(value => value + 1)};
+  return result ? {status: 'local', progress: result} : {status: 'loading'};
+}
+
 /** One read for the open detail, shared across games and both presentations. */
-export function useBookGameStatistics(game: GameId | undefined): StatisticsView | undefined {
-  const enabled = accountsEnabled && !!game;
+export function useBookGameStatistics(game: GameId | undefined, playerOpen = false): StatisticsView | undefined {
+  const local = useThadProgress(game === 'thad', playerOpen);
+  const enabled = accountsEnabled && !!game && game !== 'thad';
   const {state: account, retry: retryAccount} = useAccountSession(enabled);
   const owner = account.status === 'member' ? account.user.username : undefined;
   const [result, setResult] = useState<Result>();
@@ -53,6 +76,7 @@ export function useBookGameStatistics(game: GameId | undefined): StatisticsView 
     };
   }, [owner]);
 
+  if (local) return local;
   if (!enabled) return;
   if (account.status === 'guest') return {status: 'guest'};
   if (account.status === 'error') return {status: 'error', retry: retryAccount};
@@ -69,7 +93,7 @@ export function BookGameStatistics({game, view}: {game: GameId; view?: Statistic
   const {pathname, search, hash} = useLocation();
   const save = view?.status === 'ready' ? view.save : undefined;
   const statistics = save?.statistics;
-  const progress = statistics?.progress ?? [];
+  const progress = view?.status === 'local' ? view.progress : statistics?.progress ?? [];
   let status: ReactNode;
   if (view?.status === 'loading') status = <p className="book-game-stats-message" role="status">{t('status.loading')}</p>;
   if (view?.status === 'guest') {

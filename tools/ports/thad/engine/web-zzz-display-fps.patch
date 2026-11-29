@@ -1,0 +1,398 @@
+--- a/source/TouhouDanmakufu/Common/StgControlScript.cpp
++++ b/source/TouhouDanmakufu/Common/StgControlScript.cpp
+@@ -64,6 +64,9 @@
+ 	{"IsReplay", StgControlScript::Func_IsReplay, 0},
+ 	{"AddArchiveFile", StgControlScript::Func_AddArchiveFile, 1},
+ 	{"GetCurrentFps", StgControlScript::Func_GetCurrentFps, 0},
++#ifdef __EMSCRIPTEN__
++	{"GetCurrentRenderFps", StgControlScript::Func_GetCurrentRenderFps, 0},
++#endif
+ 	{"GetStageTime", StgControlScript::Func_GetStageTime, 0},
+ 	{"GetStageTimeF", StgControlScript::Func_GetStageTimeF, 0},
+ 	{"GetPackageTime", StgControlScript::Func_GetPackageTime, 0},
+@@ -390,6 +393,13 @@
+ 	gstd::script_real res = fpsController->GetCurrentWorkFps();
+ 	return value(machine->get_engine()->get_real_type(), res);
+ }
++#ifdef __EMSCRIPTEN__
++gstd::value StgControlScript::Func_GetCurrentRenderFps(gstd::script_machine* machine, int argc, gstd::value const* argv)
++{
++	const gstd::script_real fps = EFpsController::GetInstance()->GetCurrentRenderFps();
++	return value(machine->get_engine()->get_real_type(), fps);
++}
++#endif
+ gstd::value StgControlScript::Func_GetStageTime(gstd::script_machine* machine, int argc, gstd::value const * argv)
+ {
+ 	StgControlScript* script = (StgControlScript*)machine->data;
+--- a/source/TouhouDanmakufu/Common/StgControlScript.hpp
++++ b/source/TouhouDanmakufu/Common/StgControlScript.hpp
+@@ -113,6 +113,9 @@
+ 		static gstd::value Func_IsReplay(gstd::script_machine* machine, int argc, gstd::value const * argv);
+ 		static gstd::value Func_AddArchiveFile(gstd::script_machine* machine, int argc, gstd::value const * argv);
+ 		static gstd::value Func_GetCurrentFps(gstd::script_machine* machine, int argc, gstd::value const * argv);
++#ifdef __EMSCRIPTEN__
++		static gstd::value Func_GetCurrentRenderFps(gstd::script_machine* machine, int argc, gstd::value const* argv);
++#endif
+ 		static gstd::value Func_GetStageTime(gstd::script_machine* machine, int argc, gstd::value const * argv);
+ 		static gstd::value Func_GetStageTimeF(gstd::script_machine* machine, int argc, gstd::value const * argv);
+ 		static gstd::value Func_GetPackageTime(gstd::script_machine* machine, int argc, gstd::value const * argv);
+--- a/portable/web/eagler-host.mjs
++++ b/portable/web/eagler-host.mjs
+@@ -74,8 +74,18 @@
+ const stageTaskEdits = new Map([
+  ['/game/script/default_system/Default_System.dnh', {
+   hash: '86b1f0fa2022d196021e1e1cacb4b75249833c96128a4e339d1822ec2e14a017',
+-  unit: 2, first: 2930, last: 2936,
+-  lines: ['ThadSetBossLifeStrip(obj,LifeLeft,LifeAngle,Radius[0],Radius[1]);'],
++  unit: 2, edits: [
++   {first: 2930, last: 2936, lines: ['ThadSetBossLifeStrip(obj,LifeLeft,LifeAngle,Radius[0],Radius[1]);']},
++   // Only the on-screen counter uses presentation FPS. Score and Replay still read work FPS.
++   {first: 3925, last: 3930, lines: [
++    'let previousFps = -1;',
++    'loop {',
++    'let fps = GetCurrentRenderFps();',
++    'if (fps != previousFps) { previousFps = fps;',
++    'let text = vtos("1.2f", fps) ~ "fPs";',
++    'ObjText_SetText(objText, text); }',
++   ]},
++  ],
+  }],
+  ['/game/script/default_system/EnemyFunc.dnh', {
+   hash: 'e2c794643f05e5b96324bffc23bbe56466260ca42edeae14043d0be13d4464d8',
+--- a/source/GcLib/portable/BrowserPresentation.hpp
++++ b/source/GcLib/portable/BrowserPresentation.hpp
+@@ -30,12 +30,17 @@
+ class History {
+ public:
+     const T* Observe(const T& value) {
++        return ObserveWith([&](T& current) { current = value; });
++    }
++
++    template<class Capture>
++    const T* ObserveWith(Capture capture) {
+         const auto tick = currentFrame.tick;
+         if (!tick) return nullptr;
+         if (tick != tick_) {
+             consecutive_ = tick_ && tick - tick_ == 1;
+             std::swap(previous_, current_);
+-            current_ = value;
++            capture(current_);
+             tick_ = tick;
+         }
+         return consecutive_ ? &previous_ : nullptr;
+--- a/source/TouhouDanmakufu/Common/StgShot.hpp
++++ b/source/TouhouDanmakufu/Common/StgShot.hpp
+@@ -102,7 +102,7 @@
+ 		virtual ~StgShotDataList();
+ 
+ 		int GetTextureCount(){return listTexture_.size();}
+-		ref_count_ptr<Texture> GetTexture(int index){return listTexture_[index];}
++		const ref_count_ptr<Texture>& GetTexture(int index) const { return listTexture_[index]; }
+ 		StgShotRenderer* GetRenderer(int index, int typeRender){return listRenderer_[typeRender][index].GetPointer();}
+ 		std::vector<ref_count_ptr<StgShotRenderer>::unsync >* GetRendererList(int typeRender){return &listRenderer_[typeRender];}
+ 
+@@ -154,7 +154,7 @@
+ 		double GetAngularVelocityMax(){return angularVelocityMax_;}
+ 		bool IsFixedAngle(){return bFixedAngle_;}
+ 
+-		ref_count_ptr<Texture> GetTexture();
++		const ref_count_ptr<Texture>& GetTexture() const;
+ 		StgShotRenderer* GetRenderer();
+ 		StgShotRenderer* GetRenderer(int type);
+ 		StgShotRenderer* GetRendererFromGraphicsBlendType(int blendType);
+--- a/source/TouhouDanmakufu/Common/StgShot.cpp
++++ b/source/TouhouDanmakufu/Common/StgShot.cpp
+@@ -655,10 +655,9 @@
+ 
+ 	return res;
+ }
+-ref_count_ptr<Texture> StgShotData::GetTexture()
+-{
+-	ref_count_ptr<Texture> res = listShotData_->GetTexture(indexTexture_);
+-	return res;
++const ref_count_ptr<Texture>& StgShotData::GetTexture() const
++{
++	return listShotData_->GetTexture(indexTexture_);
+ }
+ StgShotRenderer* StgShotData::GetRenderer()
+ {
+@@ -1294,7 +1293,7 @@
+ 	}
+ 
+ 	if(renderer == NULL)return;
+-	const auto texture = shotData->GetTexture();
++	const auto& texture = shotData->GetTexture();
+ 	const int textureWidth = texture.GetPointer()->GetWidth();
+ 	const int textureHeight = texture.GetPointer()->GetHeight();
+ 	const auto pose = GetRenderPose();
+@@ -1739,7 +1738,7 @@
+ 	}
+ 
+ 	if(renderer == NULL)return;
+-	const auto texture = shotData->GetTexture();
++	const auto& texture = shotData->GetTexture();
+ 	const int textureWidth = texture.GetPointer()->GetWidth();
+ 	const int textureHeight = texture.GetPointer()->GetHeight();
+ 	const auto pose = GetRenderPose();
+@@ -2025,7 +2024,7 @@
+ 			renderer = shotData->GetRendererFromGraphicsBlendType(objBlendType);
+ 		}
+ 		if(renderer == NULL)return;
+-		const auto texture = shotData->GetTexture();
++		const auto& texture = shotData->GetTexture();
+ 		const int textureWidth = texture.GetPointer()->GetWidth();
+ 		const int textureHeight = texture.GetPointer()->GetHeight();
+ 
+@@ -2102,7 +2101,7 @@
+ 			sourceBlendType = objSourceBlendType;
+ 		}
+ 		if(renderer == NULL)return;
+-		const auto texture = shotData->GetTexture();
++		const auto& texture = shotData->GetTexture();
+ 		const int textureWidth = texture.GetPointer()->GetWidth();
+ 		const int textureHeight = texture.GetPointer()->GetHeight();
+ 
+@@ -2349,18 +2348,59 @@
+ 		}
+ 	}
+ 	if(renderer == NULL)return;
+-	const auto texture = shotData->GetTexture();
++	const auto& texture = shotData->GetTexture();
+ 	const int textureWidth = texture.GetPointer()->GetWidth();
+ 	const int textureHeight = texture.GetPointer()->GetHeight();
+ 
+ 	D3DXMATRIX matScale;
+ 	D3DXMATRIX matRot;
+ 	D3DXMATRIX matTrans;
+-	D3DCOLOR color;
+-
+-	std::vector<RECT_D> listRcSrc;
+-	std::vector<RECT_D> listRcDest;
+-	std::vector<D3DXMATRIX> listMatrix;
++	const auto countPos = listPosition_.size();
++	if (delay_ <= 0 && countPos < 2) return;
++	const size_t segmentCount = delay_ > 0 ? 1 : countPos - 1;
++	const size_t midpoint = segmentCount / 2;
++	const bool validAlpha = StgShotData::IsAlphaBlendValidType(shotBlendType);
++	VERTEX_TLX oldVerts[4];
++	double segmentAlpha = 0, alphaStep = 0;
++	size_t segmentIndex = 0;
++	auto submit = [&](const RECT_D& src, const RECT_D& dest, D3DXMATRIX& matrix, D3DCOLOR color) {
++		if (segmentIndex == 0) {
++			segmentAlpha = ColorAccess::GetColorA(color);
++			alphaStep = segmentAlpha / double(segmentCount) * 2. * tipDecrement_;
++		}
++		if (segmentIndex > midpoint) segmentAlpha -= alphaStep;
++		if (segmentIndex < midpoint) segmentAlpha = segmentIndex * 256 / midpoint + (255 - tipDecrement_ * 255.);
++		segmentAlpha = max(0, segmentAlpha);
++		const D3DCOLOR segmentColor = validAlpha
++			? ColorAccess::SetColorA(color, segmentAlpha)
++			: ColorAccess::ApplyAlpha(color, segmentAlpha / 255.0);
++		VERTEX_TLX verts[4];
++		const double srcX[] = {src.left, src.right, src.left, src.right};
++		const double srcY[] = {src.top, src.top, src.bottom, src.bottom};
++		const double destX[] = {dest.left, dest.right, dest.left, dest.right};
++		const double destY[] = {dest.top, dest.top, dest.bottom, dest.bottom};
++		// A curved trail shares each segment's last two vertices with the next.
++		const int firstVertex = segmentIndex == 0 ? 0 : 2;
++		for (int i = firstVertex; i < 4; ++i) {
++			_SetVertexUV(verts[i], srcX[i], srcY[i], textureWidth, textureHeight);
++			_SetVertexPosition(verts[i], destX[i], destY[i]);
++			_SetVertexColorARGB(verts[i], segmentColor);
++			verts[i].position = DxMath::VectMatMulti(verts[i].position, matrix);
++		}
++		if (segmentIndex) {
++			verts[0] = oldVerts[2];
++			verts[1] = oldVerts[3];
++		}
++		oldVerts[2] = verts[2];
++		oldVerts[3] = verts[3];
++		renderer->AddVertex(verts[0]);
++		renderer->AddVertex(verts[2]);
++		renderer->AddVertex(verts[1]);
++		renderer->AddVertex(verts[1]);
++		renderer->AddVertex(verts[2]);
++		renderer->AddVertex(verts[3]);
++		++segmentIndex;
++	};
+ 	if(delay_ > 0)
+ 	{
+ 		RECT rcSrc = shotData->GetDelayRect();
+@@ -2375,7 +2415,6 @@
+ 		D3DXMatrixRotationYawPitchRoll(&matRot, 0, 0, D3DXToRadian(GetRenderDirection(GetDirectionAngle() + 90)));
+ 		D3DXMatrixTranslation(&matTrans, pose.position.x, pose.position.y, pose.position.z);
+ 		D3DXMATRIX tMat = matScale * matRot * matTrans * mat;
+-		color = shotData->GetDelayColor();
+ 
+ 		int width = rcSrc.right - rcSrc.left;
+ 		int height = rcSrc.bottom - rcSrc.top;
+@@ -2383,29 +2422,19 @@
+ 		if(width % 2 == 1)rcDest.right += 1;
+ 		if(height % 2 == 1)rcDest.bottom += 1;
+ 
+-		RECT_D rcSrcD = GetRectD(rcSrc);
+-		RECT_D rcDestD = GetRectD(rcDest);
+-		listRcSrc.push_back(rcSrcD);
+-		listRcDest.push_back(rcDestD);
+-		listMatrix.push_back(tMat);
++		submit(GetRectD(rcSrc), GetRectD(rcDest), tMat, shotData->GetDelayColor());
+ 	}
+ 	else
+ 	{
+-		const auto countPos = listPosition_.size();
+-		if (countPos < 2) return;
+-		listRcSrc.reserve(countPos - 1);
+-		listRcDest.reserve(countPos - 1);
+-		listMatrix.reserve(countPos - 1);
+ 		RECT rcSrcOrg = shotData->GetRect(frameWork_);
+ 		double rate = (double)(rcSrcOrg.bottom-rcSrcOrg.top) / static_cast<double>(countPos);
+ 
+-		color = color_;
++		D3DCOLOR color = color_;
+ 		double alpha = shotData->GetAlpha() / 255.0;
+ 		if(frameFadeDelete_ >= 0) 
+ 			alpha = (double)frameFadeDelete_ / (double)FRAME_FADEDELETE;
+ 
+-		bool bValidAlpha = StgShotData::IsAlphaBlendValidType(shotBlendType);
+-		if(bValidAlpha)
++		if(validAlpha)
+ 		{
+ 			//α有効
+ 			int colorA = ColorAccess::GetColorA(color);
+@@ -2421,33 +2450,33 @@
+ 		rcSrcD.bottom = rcSrcD.top;
+ 		double posSrc = 0;
+ #ifdef __EMSCRIPTEN__
+-		std::vector<Position> posedPath;
+-		if (ph3::presentation::currentFrame.tick) {
+-			posedPath.assign(listPosition_.begin(), listPosition_.end());
+-			using namespace ph3::presentation;
+-			if (const auto* previous = renderPathHistory_.Observe(posedPath);
+-				previous && previous->size() == countPos &&
+-				std::abs(previous->front().x - posedPath.front().x) <= 64 &&
+-				std::abs(previous->front().y - posedPath.front().y) <= 64) {
+-				for (size_t i = 0; i < countPos; ++i) {
+-					posedPath[i].x = Mix((*previous)[i].x, posedPath[i].x);
+-					posedPath[i].y = Mix((*previous)[i].y, posedPath[i].y);
+-				}
+-			}
+-		}
+-		size_t segment = 0;
++		const auto* previous = renderPathHistory_.ObserveWith([&](auto& path) {
++			path.assign(listPosition_.begin(), listPosition_.end());
++		});
++		if (previous && (previous->size() != countPos ||
++			std::abs(previous->front().x - listPosition_.front().x) > 64 ||
++			std::abs(previous->front().y - listPosition_.front().y) > 64))
++			previous = nullptr;
++		auto positionAt = [&](const Position& current, size_t index) -> Position {
++			if (previous) {
++				const auto& before = (*previous)[index];
++				return {ph3::presentation::Mix(before.x, current.x), ph3::presentation::Mix(before.y, current.y)};
++			}
++			return current;
++		};
+ #endif
+-		auto start = listPosition_.cbegin();
+-		for (auto end = std::next(start); end != listPosition_.cend(); ++start, ++end)
+-		{
+-			Position from = *start;
+-			Position to = *end;
++		auto point = listPosition_.cbegin();
+ #ifdef __EMSCRIPTEN__
+-			if (!posedPath.empty()) {
+-				from = posedPath[segment];
+-				to = posedPath[segment + 1];
+-			}
+-			++segment;
++		Position from = positionAt(*point, 0);
++#else
++		Position from = *point;
++#endif
++		while (++point != listPosition_.cend())
++		{
++#ifdef __EMSCRIPTEN__
++			const Position to = positionAt(*point, segmentIndex + 1);
++#else
++			const Position to = *point;
+ #endif
+ 			const double posXS = from.x;
+ 			const double posYS = from.y;
+@@ -2470,73 +2499,10 @@
+ 			double radius = pow(pow(posXE - posXS,2) + pow(posYE - posYS,2), 0.5);
+ 			SetRectD(&rcDestD, -widthRender_/2, radius, widthRender_/2, 0);
+ 
+-			listRcSrc.push_back(rcSrcD);
+-			listRcDest.push_back(rcDestD);
+-			listMatrix.push_back(tMat);
+-		}
+-
+-	}
+-
+-
+-	int countRect = listRcSrc.size();
+-	double tAlpha = ColorAccess::GetColorA(color);
+-	double dAlpha = tAlpha / (double)listRcSrc.size() * 2. * tipDecrement_;
+-	VERTEX_TLX oldVerts[4];
+-	for(int iRect = 0 ; iRect < countRect ; iRect++)
+-	{
+-		if(iRect > countRect / 2)
+-			tAlpha -= dAlpha;
+-		if(iRect < listRcSrc.size() / 2)
+-			tAlpha = iRect * 256 / (listRcSrc.size() / 2) + (255 - tipDecrement_ * 255.);
+-		tAlpha = max(0, tAlpha);
+-
+-		D3DCOLOR tColor = color;
+-		bool bValidAlpha = StgShotData::IsAlphaBlendValidType(shotBlendType);
+-		if(bValidAlpha)
+-		{
+-			//α有効
+-			int colorA = ColorAccess::GetColorA(tColor);
+-			tColor = ColorAccess::SetColorA(tColor, tAlpha * colorA);
+-		}
+-		else
+-		{
+-			//α無効
+-			tColor = ColorAccess::ApplyAlpha(tColor, tAlpha / 255.0);
+-		}	
+-
+-
+-		RECT_D& rcSrc = listRcSrc[iRect];
+-		RECT_D& rcDest = listRcDest[iRect];
+-		D3DXMATRIX& tMat = listMatrix[iRect];
+-
+-		VERTEX_TLX verts[4];
+-		double srcX[] = {rcSrc.left, rcSrc.right, rcSrc.left, rcSrc.right};
+-		double srcY[] = {rcSrc.top, rcSrc.top, rcSrc.bottom, rcSrc.bottom};
+-		double destX[] = {rcDest.left, rcDest.right, rcDest.left, rcDest.right};
+-		double destY[] = {rcDest.top, rcDest.top, rcDest.bottom, rcDest.bottom};
+-		for(int iVert = 0 ;iVert < 4 ; iVert++)
+-		{
+-			_SetVertexUV(verts[iVert], srcX[iVert], srcY[iVert], textureWidth, textureHeight);
+-			_SetVertexPosition(verts[iVert], destX[iVert], destY[iVert]);
+-			_SetVertexColorARGB(verts[iVert], tColor);
+-			verts[iVert].position = DxMath::VectMatMulti(verts[iVert].position, tMat);
+-		}
+-
+-		if(iRect > 0)
+-		{
+-			verts[0] = oldVerts[2];
+-			verts[1] = oldVerts[3];
+-		}
+-		memcpy(&oldVerts, verts, sizeof(VERTEX_TLX) * 4);
+-
+-		renderer->AddVertex(verts[0]);
+-		renderer->AddVertex(verts[2]);
+-		renderer->AddVertex(verts[1]);
+-		renderer->AddVertex(verts[1]);
+-		renderer->AddVertex(verts[2]);
+-		renderer->AddVertex(verts[3]);
+-	}
+-
++			submit(rcSrcD, rcDestD, tMat, color);
++			from = to;
++		}
++	}
+ }
+ void StgCurveLaserObject::_ConvertToItemAndSendEvent()
+ {

@@ -34,6 +34,11 @@ import './browser-practice.css';
 const noopSubscribe = () => () => {};
 const initialTouch = () => undefined;
 const noNetwork = () => null;
+function readPortrait() {
+  const viewport = window.visualViewport;
+  return (viewport?.height || window.innerHeight) > (viewport?.width || window.innerWidth);
+}
+
 /** The editor and actual game use one original control markup tree. Only this
  * mounted gameplay binding can deliver native input. */
 export function PlayerControls({
@@ -376,15 +381,14 @@ function PlayerUtilities({
   const { t } = useLocale(),
     navigation = useSurfaceNavigation(),
     state = useSyncExternalStore(session.subscribe, session.getSnapshot, session.getSnapshot);
-  const [, updateOrientation] = useState(0);
+  const [portrait, setPortrait] = useState(readPortrait);
   const spectating = session.getPlayerMode() === 'spectator';
   const inRoom = navigation.roomCode !== null;
   const fullscreen = session.isPlayerFullscreen();
   const canReturnToRoom = state.runtime?.runtimeVariant === 'multiplayer' && state.runtime.roomReturnSupported;
-  const portrait =
-    (window.visualViewport?.height || window.innerHeight) > (window.visualViewport?.width || window.innerWidth);
   useLayoutEffect(() => {
-    const update = () => updateOrientation((value) => value + 1);
+    const update = () => setPortrait(readPortrait());
+    update();
     window.addEventListener('resize', update);
     window.visualViewport?.addEventListener('resize', update);
     window.screen.orientation?.addEventListener('change', update);

@@ -1,0 +1,163 @@
+--- a/source/TouhouDanmakufu/Common/StgStageScript.cpp
++++ b/source/TouhouDanmakufu/Common/StgStageScript.cpp
+@@ -245,6 +245,30 @@
+ **********************************************************/
+ #ifdef __EMSCRIPTEN__
+ namespace {
++// RenderLife in 1.10a describes a 128-vertex strip. The first pair is at
++// zero degrees and the last pair is at LifeLeft. All intermediate vertices
++// use the original binary64 angle before conversion to the renderer's float.
++value ThadSetBossLifeStrip(script_machine* machine, int, const value* args)
++{
++	auto* script = static_cast<StgStageScript*>(machine->data);
++	auto* object = script->GetObjectPointer(static_cast<int>(args[0].as_real()));
++	auto* strip = dynamic_cast<DxScriptPrimitiveObject*>(object);
++	if (!strip) return value();
++	constexpr int count = 128;
++	const double end = args[1].as_real();
++	const double step = args[2].as_real();
++	const double radii[] = {args[3].as_real(), args[4].as_real()};
++	for (int i = 0; i < count; ++i) {
++		double degrees = step * i;
++		if (i < 2) degrees = 0;
++		if (i >= count - 2) degrees = end;
++		const double angle = Math::DegreeToRadian(degrees);
++		const double radius = radii[i % 2];
++		strip->SetVertexPosition(i, radius * sin(angle), radius * cos(angle), 0);
++	}
++	return value();
++}
++
+ // The original score task also observes non-enemies if a script ID is reused.
+ // A non-enemy has INFO_LIFE == 0, but may still have a movement component.
+ value ThadWaitForEnemyScore(script_machine* machine, int, const value* args)
+@@ -313,6 +337,7 @@
+ function const stgFunction[] =  
+ {
+ #ifdef __EMSCRIPTEN__
++	{"ThadSetBossLifeStrip", ThadSetBossLifeStrip, 5},
+ 	{"ThadWaitForEnemyScore", ThadWaitForEnemyScore, 2},
+ 	{"ThadWaitOffsetShot", ThadWaitOffsetShot, 3},
+ #endif
+--- a/portable/web/eagler-host.mjs
++++ b/portable/web/eagler-host.mjs
+@@ -53,9 +53,14 @@
+  return inflated;
+ }
+ 
+-// Specialize only the two original 1.10a files. Work on a private mount
++// Specialize only the matched original 1.10a files. Work on a private mount
+ // copy, keep line numbers, and leave modified or translated scripts intact.
+ const stageTaskEdits = new Map([
++ ['/game/script/default_system/Default_System.dnh', {
++  hash: '86b1f0fa2022d196021e1e1cacb4b75249833c96128a4e339d1822ec2e14a017',
++  unit: 2, first: 2930, last: 2936,
++  lines: ['ThadSetBossLifeStrip(obj,LifeLeft,LifeAngle,Radius[0],Radius[1]);'],
++ }],
+  ['/game/script/default_system/EnemyFunc.dnh', {
+   hash: 'e2c794643f05e5b96324bffc23bbe56466260ca42edeae14043d0be13d4464d8',
+   unit: 1, first: 5, last: 8,
+@@ -78,7 +83,8 @@
+   if (bytes[i] === 10 && (edit.unit === 1 || bytes[i+1] === 0)) starts.push(i + edit.unit);
+  }
+  const begin = starts[edit.first-1], end = starts[edit.last];
+- const ascii = new TextEncoder().encode(edit.lines.join('\r\n') + '\r\n');
++ const trailingNewlines = edit.last - edit.first + 2 - edit.lines.length;
++ const ascii = new TextEncoder().encode(edit.lines.join('\r\n') + '\r\n'.repeat(trailingNewlines));
+  const revised = new Uint8Array(bytes.length - (end-begin) + ascii.length*edit.unit);
+  revised.set(bytes.subarray(0,begin));
+  for (let i = 0; i < ascii.length; ++i) revised[begin + i*edit.unit] = ascii[i];
+--- a/source/TouhouDanmakufu/Common/StgShot.cpp
++++ b/source/TouhouDanmakufu/Common/StgShot.cpp
+@@ -2278,38 +2278,17 @@
+ 	if(obj == NULL)return res;
+ 	ref_count_weak_ptr<StgShotObject>::unsync wObj = obj;
+ 
+-	//当たり判定
+-	std::vector<Position> listPos;
+-	std::list<Position>::iterator itr = listPosition_.begin();
+-	for(; itr != listPosition_.end() ; itr++)
+-	{
+-		listPos.push_back(*itr);
+-	}
+-
++	// Each adjacent pair is one collision segment, in trail order.
++	if (listPosition_.size() < 2) return res;
++	res.reserve(listPosition_.size() - 1);
+ 	StgIntersectionManager* intersectionManager = stageController_->GetIntersectionManager();
+-	int countPos = listPos.size();
+-	for(int iPos = 0 ; iPos < countPos - 1; iPos++)
+-	{
+-		double posXS = listPos[iPos].x;
+-		double posYS = listPos[iPos].y;
+-		double posXE = listPos[iPos + 1].x;
+-		double posYE = listPos[iPos + 1].y;
+-/*
+-		if(iPos == 0)
+-		{
+-			double ang = atan2(posYE - posYS, posXE - posXS);
+-			int length = min(0 , invalidLengthStart_);
+-			posXS = posXS + length * cos(ang);
+-			posYS = posYS + length * sin(ang);
+-		}
+-		if(iPos == countPos - 2)
+-		{
+-			double ang = atan2(posYE - posYS, posXE - posXS);
+-			int length = max(invalidLengthEnd_, 0);
+-			posXE = posXE - length * cos(ang);
+-			posYE = posYE - length * sin(ang);
+-		}
+-*/
++	auto start = listPosition_.cbegin();
++	for (auto end = std::next(start); end != listPosition_.cend(); ++start, ++end)
++	{
++		const double posXS = start->x;
++		const double posYS = start->y;
++		const double posXE = end->x;
++		const double posYE = end->y;
+ 		DxWidthLine line(posXS, posYS, posXE, posYE, widthIntersection_);
+ 		ref_count_ptr<StgIntersectionTarget_Line>::unsync target = 
+ 			ref_count_ptr<StgIntersectionTarget_Line>::unsync::DownCast(intersectionManager->GetPoolObject(StgIntersectionTarget::SHAPE_LINE));
+@@ -2401,16 +2380,13 @@
+ 	}
+ 	else
+ 	{
+-		std::vector<Position> listPos;
+-		std::list<Position>::iterator itr = listPosition_.begin();
+-		for(; itr != listPosition_.end() ; itr++)
+-		{
+-			listPos.push_back(*itr);
+-		}
+-
+-		int countPos = listPos.size();
++		const auto countPos = listPosition_.size();
++		if (countPos < 2) return;
++		listRcSrc.reserve(countPos - 1);
++		listRcDest.reserve(countPos - 1);
++		listMatrix.reserve(countPos - 1);
+ 		RECT rcSrcOrg = shotData->GetRect(frameWork_);
+-		double rate = (double)(rcSrcOrg.bottom-rcSrcOrg.top) / (double)max(countPos, 1);
++		double rate = (double)(rcSrcOrg.bottom-rcSrcOrg.top) / static_cast<double>(countPos);
+ 
+ 		color = color_;
+ 		double alpha = shotData->GetAlpha() / 255.0;
+@@ -2433,12 +2409,13 @@
+ 		RECT_D rcSrcD = GetRectD(rcSrcOrg);
+ 		rcSrcD.bottom = rcSrcD.top;
+ 		double posSrc = 0;
+-		for(int iPos = 0 ; iPos  < countPos - 1; iPos++)
+-		{
+-			double posXS = listPos[iPos].x;
+-			double posYS = listPos[iPos].y;
+-			double posXE = listPos[iPos + 1].x;
+-			double posYE = listPos[iPos + 1].y;
++		auto start = listPosition_.cbegin();
++		for (auto end = std::next(start); end != listPosition_.cend(); ++start, ++end)
++		{
++			const double posXS = start->x;
++			const double posYS = start->y;
++			const double posXE = end->x;
++			const double posYE = end->y;
+ 			double ang = atan2(posYE - posYS, posXE - posXS);
+ 
+ 			RECT_D rcDestD;

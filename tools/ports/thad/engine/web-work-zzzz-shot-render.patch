@@ -1,0 +1,82 @@
+--- a/source/TouhouDanmakufu/Common/StgShot.hpp
++++ b/source/TouhouDanmakufu/Common/StgShot.hpp
+@@ -103,10 +103,10 @@
+ 
+ 		int GetTextureCount(){return listTexture_.size();}
+ 		ref_count_ptr<Texture> GetTexture(int index){return listTexture_[index];}
+-		ref_count_ptr<StgShotRenderer>::unsync GetRenderer(int index, int typeRender){return listRenderer_[typeRender][index];}
++		StgShotRenderer* GetRenderer(int index, int typeRender){return listRenderer_[typeRender][index].GetPointer();}
+ 		std::vector<ref_count_ptr<StgShotRenderer>::unsync >* GetRendererList(int typeRender){return &listRenderer_[typeRender];}
+ 
+-		ref_count_ptr<StgShotData>::unsync GetData(int id){return (id >= 0 && id < listData_.size()) ? listData_[id] : NULL;}
++		StgShotData* GetData(int id){return (id >= 0 && id < listData_.size()) ? listData_[id].GetPointer() : nullptr;}
+ 
+ 		bool AddShotDataList(std::wstring path, bool bReload);
+ };
+--- a/source/TouhouDanmakufu/Common/StgShot.cpp
++++ b/source/TouhouDanmakufu/Common/StgShot.cpp
+@@ -667,23 +667,23 @@
+ }
+ StgShotRenderer* StgShotData::GetRenderer(int type)
+ {
+-	return listShotData_->GetRenderer(indexTexture_, type).GetPointer();
++	return listShotData_->GetRenderer(indexTexture_, type);
+ }
+ StgShotRenderer* StgShotData::GetRendererFromGraphicsBlendType(int blendType)
+ {
+ 	StgShotRenderer* res = NULL;
+ 	if(blendType == DirectGraphics::MODE_BLEND_ALPHA)
+-		res = listShotData_->GetRenderer(indexTexture_, StgShotDataList::RENDER_ALPHA).GetPointer();
++		res = listShotData_->GetRenderer(indexTexture_, StgShotDataList::RENDER_ALPHA);
+ 	else if(blendType == DirectGraphics::MODE_BLEND_ADD_RGB)
+-		res = listShotData_->GetRenderer(indexTexture_, StgShotDataList::RENDER_ADD_RGB).GetPointer();
++		res = listShotData_->GetRenderer(indexTexture_, StgShotDataList::RENDER_ADD_RGB);
+ 	else if(blendType == DirectGraphics::MODE_BLEND_ADD_ARGB)
+-		res = listShotData_->GetRenderer(indexTexture_, StgShotDataList::RENDER_ADD_ARGB).GetPointer();
++		res = listShotData_->GetRenderer(indexTexture_, StgShotDataList::RENDER_ADD_ARGB);
+ 	else if(blendType == DirectGraphics::MODE_BLEND_MULTIPLY)
+-		res = listShotData_->GetRenderer(indexTexture_, StgShotDataList::RENDER_MULTIPLY).GetPointer();
++		res = listShotData_->GetRenderer(indexTexture_, StgShotDataList::RENDER_MULTIPLY);
+ 	else if(blendType == DirectGraphics::MODE_BLEND_SUBTRACT)
+-		res = listShotData_->GetRenderer(indexTexture_, StgShotDataList::RENDER_SUBTRACT).GetPointer();
++		res = listShotData_->GetRenderer(indexTexture_, StgShotDataList::RENDER_SUBTRACT);
+ 	else if(blendType == DirectGraphics::MODE_BLEND_INV_DESTRGB)
+-		res = listShotData_->GetRenderer(indexTexture_, StgShotDataList::RENDER_INV_DESTRGB).GetPointer();
++		res = listShotData_->GetRenderer(indexTexture_, StgShotDataList::RENDER_INV_DESTRGB);
+ 	return res;
+ }
+ bool StgShotData::IsAlphaBlendValidType(int blendType)
+@@ -952,7 +952,7 @@
+ 
+ 	if(dataList != NULL)
+ 	{
+-		res = dataList->GetData(idShotData_).GetPointer();
++		res = dataList->GetData(idShotData_);
+ 	}
+ 
+ 	return res;
+--- a/source/GcLib/portable/DxMath.hpp
++++ b/source/GcLib/portable/DxMath.hpp
+@@ -133,7 +133,21 @@
+ inline D3DXMATRIX* D3DXMatrixRotationX(D3DXMATRIX* out,float a){D3DXMatrixIdentity(out);out->_22=out->_33=std::cos(a);out->_23=std::sin(a);out->_32=-std::sin(a);return out;}
+ inline D3DXMATRIX* D3DXMatrixRotationY(D3DXMATRIX* out,float a){D3DXMatrixIdentity(out);out->_11=out->_33=std::cos(a);out->_31=std::sin(a);out->_13=-std::sin(a);return out;}
+ inline D3DXMATRIX* D3DXMatrixRotationZ(D3DXMATRIX* out,float a){D3DXMatrixIdentity(out);out->_11=out->_22=std::cos(a);out->_12=std::sin(a);out->_21=-std::sin(a);return out;}
+-inline D3DXMATRIX* D3DXMatrixRotationYawPitchRoll(D3DXMATRIX* out,float yaw,float pitch,float roll){D3DXMATRIX x,y,z;D3DXMatrixRotationX(&x,pitch);D3DXMatrixRotationY(&y,yaw);D3DXMatrixRotationZ(&z,roll);*out=z*x*y;return out;}
++inline D3DXMATRIX* D3DXMatrixRotationYawPitchRoll(D3DXMATRIX* out,float yaw,float pitch,float roll) {
++    if (yaw == 0 && pitch == 0 && std::isfinite(roll)) {
++        D3DXMatrixRotationZ(out, roll);
++        // The full products accumulate from +0, including signed-zero terms.
++        out->_12 += 0.0f;
++        out->_21 += 0.0f;
++        return out;
++    }
++    D3DXMATRIX x, y, z;
++    D3DXMatrixRotationX(&x, pitch);
++    D3DXMatrixRotationY(&y, yaw);
++    D3DXMatrixRotationZ(&z, roll);
++    *out = z * x * y;
++    return out;
++}
+ inline D3DXMATRIX* D3DXMatrixLookAtLH(D3DXMATRIX* out,const D3DXVECTOR3* eye,const D3DXVECTOR3* at,const D3DXVECTOR3* up){D3DXVECTOR3 z=*at-*eye,x,y;D3DXVec3Normalize(&z,&z);D3DXVec3Cross(&x,up,&z);D3DXVec3Normalize(&x,&x);D3DXVec3Cross(&y,&z,&x);*out={x.x,y.x,z.x,0,x.y,y.y,z.y,0,x.z,y.z,z.z,0,-D3DXVec3Dot(&x,eye),-D3DXVec3Dot(&y,eye),-D3DXVec3Dot(&z,eye),1};return out;}
+ inline D3DXMATRIX* D3DXMatrixPerspectiveFovLH(D3DXMATRIX* out,float fov,float aspect,float nearZ,float farZ){std::memset(out,0,sizeof(*out));float ys=1/std::tan(fov*.5f);out->_11=ys/aspect;out->_22=ys;out->_33=farZ/(farZ-nearZ);out->_34=1;out->_43=-nearZ*farZ/(farZ-nearZ);return out;}
+ inline D3DXMATRIX* D3DXMatrixOrthoLH(D3DXMATRIX* out,float width,float height,float nearZ,float farZ){D3DXMatrixIdentity(out);out->_11=2/width;out->_22=2/height;out->_33=1/(farZ-nearZ);out->_43=-nearZ/(farZ-nearZ);return out;}

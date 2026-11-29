@@ -175,5 +175,14 @@
     "source_sha256": "77f5c185ab51a6dbbf779b7deb40599f6968eb1d0889fbc5cd4aeb6404612a4f",
     "generated_sha256": "9c5c1d6507716abfdcc0e350ad5d2082932eac2a2dfcdeb154013b8b83866af8",
     "conversion": "Pillow; RGB; original 512x512; WebP quality 82, method 6"
+  },
+  {
+    "game": "thad",
+    "file": "thad.webp",
+    "source_file": "HVdpAxdasAAtCEa.jpg",
+    "source_credit": "まりもmarimoチャンネル (cover supplied by the contributor)",
+    "source_sha256": "47950cd42281cd3637c43ea36c7f7cd4fd37ea98ad19173e51a3bbac4a49ea37",
+    "generated_sha256": "f8407f88d60772048f5cc7dd22101d08c76bb6da28fef37d4232e6be3ee84f16",
+    "conversion": "Pillow; RGB; 2000x2000 to 640x640; WebP quality 82, method 6"
   }
 ]

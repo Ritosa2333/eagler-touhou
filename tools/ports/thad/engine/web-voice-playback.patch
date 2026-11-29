@@ -1,0 +1,182 @@
+--- a/source/GcLib/portable/DirectSound.hpp
++++ b/source/GcLib/portable/DirectSound.hpp
+@@ -1,6 +1,7 @@
+ #pragma once
+ #include "../directx/DxConstant.hpp"
+ #include <memory>
++#include <optional>
+ 
+ struct WAVEFORMATEX {
+     WORD wFormatTag=1,nChannels=2;
+@@ -79,6 +80,7 @@
+ class SoundPlayer {
+ public:
+     class PlayStyle;
++    struct ScriptLoop {};
+     friend DirectSoundManager;
+     enum { FADE_DEFAULT=-80 };
+     SoundPlayer();
+@@ -119,10 +121,12 @@
+     std::unique_ptr<portable::VorbisStream> vorbis_;
+     bool bLoop_=false,bPause_=false,bDelete_=false,bFadeDelete_=false,bAutoDelete_=false,playing_=false;
+     unsigned scriptOwners_ = 0;
++    std::optional<std::weak_ptr<const ScriptLoop>> scriptLoop_;
+     bool streaming_=false;
+     double rateVolume_=100,rateVolumeFadePerSec_=0,pan_=0,position_=0,timeLoopStart_=0,timeLoopEnd_=0;
+ };
+ class SoundPlayer::PlayStyle {
++    friend SoundPlayer;
+ public:
+     virtual ~PlayStyle()=default;
+     bool IsLoopEnable(){return bLoop_;}
+@@ -135,7 +139,9 @@
+     void SetStartTime(double value){timeStart_=value;}
+     bool IsRestart(){return bRestart_;}
+     void SetRestart(bool value){bRestart_=value;}
++    void BindScriptLoop(const std::shared_ptr<const ScriptLoop>& owner) { scriptLoop_ = owner; }
+ private:
++    std::optional<std::weak_ptr<const ScriptLoop>> scriptLoop_;
+     bool bLoop_=false,bRestart_=false;
+     double timeLoopStart_=0,timeLoopEnd_=0,timeStart_=0;
+ };
+--- a/source/GcLib/portable/Audio.cpp
++++ b/source/GcLib/portable/Audio.cpp
+@@ -232,8 +232,12 @@
+ void SoundPlayer::SetSoundDivision(int index){if(manager_)division_=manager_->GetSoundDivision(index);}
+ bool SoundPlayer::Play(){PlayStyle style;return Play(style);}
+ bool SoundPlayer::Play(PlayStyle& style){
+-    if(!clip_||bDelete_)return false;
+-    if(streaming_&&playing_)return true;
++    if (!clip_ || bDelete_ || (style.scriptLoop_ && style.scriptLoop_->expired())) return false;
++    if (streaming_ && playing_) {
++        if (style.scriptLoop_) scriptLoop_ = style.scriptLoop_;
++        return true;
++    }
++    scriptLoop_ = style.scriptLoop_;
+     if(clip_->encodedVorbis && !vorbis_) vorbis_=std::make_unique<portable::VorbisStream>(clip_);
+     if(bFadeDelete_)rateVolume_=100;
+     bFadeDelete_=false;rateVolumeFadePerSec_=0;
+@@ -243,7 +247,12 @@
+     if(!(bPause_&&style.IsRestart()))Seek(style.GetStartTime());
+     bPause_=false;playing_=true;return true;
+ }
+-bool SoundPlayer::Stop(){if(playing_)bPause_=true;playing_=false;return true;}
++bool SoundPlayer::Stop() {
++    if (playing_) bPause_ = true;
++    playing_ = false;
++    scriptLoop_.reset();
++    return true;
++}
+ bool SoundPlayer::Seek(double seconds){if(!clip_||!std::isfinite(seconds))return false;position_=std::clamp(seconds*clip_->rate,0.0,double(clip_->Frames()));if(vorbis_)vorbis_->Seek(static_cast<std::size_t>(position_));return true;}
+ WAVEFORMATEX SoundPlayer::GetWaveFormat(){WAVEFORMATEX format;if(clip_){format.nChannels=clip_->channels;format.nSamplesPerSec=clip_->rate;format.nBlockAlign=2*clip_->channels;format.nAvgBytesPerSec=format.nSamplesPerSec*format.nBlockAlign;}return format;}
+ bool SoundPlayer::SetVolumeRate(double rate){if(!std::isfinite(rate))return false;rateVolume_=std::clamp(rate,0.0,100.0);return true;}
+@@ -253,19 +262,28 @@
+     if(!stream_)return;
+     double now=emscripten_get_now(),elapsed=std::max(0.0,(now-lastPump_)/1000);lastPump_=now;
+     std::vector<SoundPlayer*> active;
++    const auto* musicDivision = mapDivision_.at(SoundDivision::DIVISION_BGM).GetPointer();
++    unsigned musicVoices = 0;
+     for(auto iterator=mapPlayer_.begin();iterator!=mapPlayer_.end();){
+         auto& players=iterator->second;
+         for(auto player=players.begin();player!=players.end();){
+             auto* voice=player->GetPointer();
++            // Other scripts can still have this clip preloaded after its loop owner exits.
++            if (voice->scriptLoop_ && voice->scriptLoop_->expired()) voice->Stop();
+             if(voice->rateVolumeFadePerSec_!=0){voice->SetVolumeRate(voice->rateVolume_+voice->rateVolumeFadePerSec_*elapsed);if(voice->rateVolume_<=0&&voice->bFadeDelete_){voice->Stop();voice->Delete();}}
+             if(voice->bDelete_||(voice->bAutoDelete_&&!voice->playing_)){voice->Stop();player=players.erase(player);}
+-            else{if(voice->playing_)active.push_back(voice);++player;}
++            else {
++                if (voice->playing_) {
++                    active.push_back(voice);
++                    if (voice->division_.GetPointer() == musicDivision) ++musicVoices;
++                }
++                ++player;
++            }
+         }
+         if(players.empty())iterator=mapPlayer_.erase(iterator);else ++iterator;
+     }
+     constexpr int block=512,targetFrames=2048;
+     int queued=SDL_GetAudioStreamQueued(stream_);if(queued<0)throw std::runtime_error(SDL_GetError());
+-    const auto* musicDivision = mapDivision_.at(SoundDivision::DIVISION_BGM).GetPointer();
+     std::array<float,block*2> mix;
+     while(queued<targetFrames*int(2*sizeof(float))){
+         mix.fill(0);
+@@ -298,6 +316,9 @@
+         float peak=0;for(float& sample:mix){sample=std::clamp(sample,-1.f,1.f);peak=std::max(peak,std::abs(sample));}
+         if(!SDL_PutAudioStreamData(stream_,mix.data(),sizeof(mix)))throw std::runtime_error(SDL_GetError());
+         queued+=sizeof(mix);
+-        EM_ASM({const d=globalThis.ph3Diagnostics;if(d){d.audioPeak=$0;d.audioVoices=$1;d.audioSamples=(d.audioSamples||0)+$2;}},peak,active.size(),block);
+-    }
+-}
++        EM_ASM({
++            const d=globalThis.ph3Diagnostics;
++            if(d){d.audioPeak=$0;d.audioVoices=$1;d.audioSamples=(d.audioSamples||0)+$2;d.audioMusicVoices=$3;}
++        },peak,active.size(),block,musicVoices);
++    }
++}
+--- a/source/GcLib/directx/DxScript.hpp
++++ b/source/GcLib/directx/DxScript.hpp
+@@ -406,6 +406,10 @@
+ 		protected:
+ 			gstd::ref_count_ptr<SoundPlayer> player_;
+ 			SoundPlayer::PlayStyle style_;
++#ifdef __EMSCRIPTEN__
++			std::shared_ptr<const SoundPlayer::ScriptLoop> scriptLoop_;
++			SoundPlayer::PlayStyle PlaybackStyle();
++#endif
+ 		public:
+ 			DxSoundObject();
+ 			~DxSoundObject();
+--- a/source/GcLib/directx/DxScript.cpp
++++ b/source/GcLib/directx/DxScript.cpp
+@@ -686,6 +686,7 @@
+ 	// One departing scene must not invalidate handles held by the next scene.
+ 	auto next = manager->GetPlayer(path);
+ 	if (player_ != next) {
++		scriptLoop_.reset();
+ 		if (player_ != NULL) player_->ReleaseScriptOwner();
+ 		player_ = next;
+ 		if (player_ != NULL) player_->AddScriptOwner();
+@@ -698,10 +699,26 @@
+ 
+ 	return true;
+ }
++#ifdef __EMSCRIPTEN__
++SoundPlayer::PlayStyle DxSoundObject::PlaybackStyle()
++{
++	auto style = style_;
++	if (style.IsLoopEnable()) {
++		if (!scriptLoop_) scriptLoop_ = std::make_shared<const SoundPlayer::ScriptLoop>();
++		style.BindScriptLoop(scriptLoop_);
++	}
++	return style;
++}
++#endif
+ void DxSoundObject::Play()
+ {
+-	if (player_ != NULL)
+-		player_->Play(style_);
++	if (player_ == NULL) return;
++#ifdef __EMSCRIPTEN__
++	auto style = PlaybackStyle();
++	player_->Play(style);
++#else
++	player_->Play(style_);
++#endif
+ }
+ 
+ /**********************************************************
+@@ -4066,8 +4083,12 @@
+ 	if (player == NULL)
+ 		return value();
+ 
+-	//obj->Play();
++#ifdef __EMSCRIPTEN__
++	auto style = obj->PlaybackStyle();
++	script->GetObjectManager()->ReserveSound(player, style);
++#else
+ 	script->GetObjectManager()->ReserveSound(player, obj->GetStyle());
++#endif
+ 	return value();
+ }
+ gstd::value DxScript::Func_ObjSound_Stop(gstd::script_machine* machine, int argc, gstd::value const* argv)

@@ -112,6 +112,18 @@ export declare const PRODUCT_GAMES: Readonly<{
         replay: Readonly<{prefix: "Main_replay"; extensions: readonly ["dat"]}>;
         features: Readonly<{thprac: false; languages: false; focusHitbox: false}>;
     }>;
+    thad: Readonly<{
+        testOnly: true; importOnly: true; buildOptIn: true; number: "AD"; title: "东方鸟王国"; subtitle: "Assassination Dictatorship."; cardArtwork: null;
+        storage: Readonly<{saveRoot: "/savethad"; scoreFile: "scoremg5.dat"; configFiles: readonly string[]}>;
+        runtime: "./runtime/thad/thad.html"; runtimeFileLayout: "directory"; dataProvider: "retail-memory"; runtimeResourceTransport: "resources";
+        requiredShared: readonly string[]; runtimeAssets: readonly string[];
+        musicCapabilities: Readonly<{midi: false}>; musicRuntime: Readonly<{localOggConfigureMode: "runtime-selection"; embeddedOgg: true}>;
+        touchFire: Readonly<{mode: "toggle"; labelKey: "touch.tapToggle"}>;
+        support: Readonly<{highRefreshRate: true; sourceRepository: "https://github.com/Ritosa2333/ph3-modern"}>;
+        package: Readonly<{dataFileId: "game-data"; dataTarget: "/thad.data"; maxImportBytes: number; musicSourceDirectories: Readonly<{ogg: "music"}>; musicMounts: Readonly<{ogg: "/game/script/bgm"}>}>;
+        replay: Readonly<{prefix: "Package_replay"; extensions: readonly ["dat"]}>;
+        features: Readonly<{thprac: false; languages: false; focusHitbox: false}>;
+    }>;
     th06: Readonly<{
         cardArtwork: "th06-card.webp";
         number: "06";

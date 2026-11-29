@@ -490,12 +490,17 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     // and a retired Runtime epoch active.
     runtime.location.replace(target);
   }
+  // Diagnostics check the live document twice per display refresh. Reuse the
+  // parsed URL while the iframe's actual location remains identical.
+  let lastRuntimeUrl: URL | null = null;
   function runtimeIdentity(token: RuntimeSessionToken) {
     assertCurrent(token);
     const runtime = frame.contentWindow;
     if (!runtime) throw new RuntimeSessionSupersededError();
     try {
-      const current = new URL(runtime.location.href);
+      const href = runtime.location.href;
+      if (lastRuntimeUrl?.href !== href) lastRuntimeUrl = new URL(href);
+      const current = lastRuntimeUrl;
       if (current.origin !== origin || current.href !== snapshot.source ||
           current.searchParams.get(RUNTIME_EPOCH_QUERY_PARAMETER) !== String(token.id) ||
           (runtimeDocument && runtime.document !== runtimeDocument)) throw new RuntimeSessionSupersededError();
