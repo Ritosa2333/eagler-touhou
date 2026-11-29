@@ -1,5 +1,6 @@
 // 原设置和按键标签的字节；保存原空格与格式串。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include <string_view>
 #include <stdexcept>
 #include <cstdint>
@@ -29,10 +30,10 @@ case 0x6c7ad8:return {"\x20\x42\x61\x63\x6b\x67\x72\x6f\x75\x6e\x64",11};
 case 0x6c7ae4:return {"\x4f\x4e",2};
 case 0x6c7ae8:return {"\x4f\x46\x46",3};
 case 0x6c7aec:return {"\x51\x75\x69\x74",4};
-default:throw std::out_of_range("Menu options string address");}}
+default:THKKD_THROW((std::out_of_range("Menu options string address")));}}
 inline std::uint64_t coordinate(std::uint32_t address){switch(address){
 case 0x6d18d8:return 0x4074000000000000ull;
 case 0x6d2100:return 0x406e400000000000ull;
 case 0x6d1830:return 0x407b000000000000ull;
-default:throw std::out_of_range("Menu options coordinate");}}
+default:THKKD_THROW((std::out_of_range("Menu options coordinate")));}}
 }

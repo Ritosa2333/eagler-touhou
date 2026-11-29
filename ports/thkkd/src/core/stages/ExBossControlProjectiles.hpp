@@ -1,5 +1,6 @@
 // 原189及191，圆形绘图、邻弹变种和延迟发射分别保留原先后次序。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/ExBossControlProjectilesArithmetic.hpp"
 #include "core/stages/ExBossControlProjectilesRecords.hpp"
 #include "core/stages/ExBossControlServices.hpp"
@@ -60,6 +61,6 @@ inline void update_ex_boss_control_projectile(ProjectilePools& pool,std::uint32_
         }
         return;
     }
-    throw std::out_of_range("EX boss control projectile outside189/191");
+    THKKD_THROW((std::out_of_range("EX boss control projectile outside189/191")));
 }
 }

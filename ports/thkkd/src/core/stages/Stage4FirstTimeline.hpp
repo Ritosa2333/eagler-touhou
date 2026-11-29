@@ -1,5 +1,6 @@
 // 四面首段677870..678BFB；各次分配、数值存回和参数读取保持原顺序。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/Stage1Timeline.hpp"
 #include "core/entities/ProjectilePattern.hpp"
 #include "core/entities/BossStageContext.hpp"
@@ -20,7 +21,7 @@ inline void stage4_first_segment(StageTimeline& timeline,EnemyPool& enemies,Proj
   const auto displacement=p.integers[0]*248u;std::uint32_t value;
   if(displacement<=19836u){std::memcpy(&value,reinterpret_cast<const std::uint8_t*>(enemies.enemies.data())+displacement,4);return value;}
   if(displacement>=0xffffff08u&&displacement<=0xfffffffcu)return context.enemy_prefix.word(displacement+248u);
-  throw std::out_of_range("Stage4 tracked enemy address outside context");
+  THKKD_THROW((std::out_of_range("Stage4 tracked enemy address outside context")));
  };
  if(timeline.frame==1)services.music(7,1);
  else if(timeline.frame==30||timeline.frame==200){

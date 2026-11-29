@@ -1,5 +1,6 @@
 // 从 0x005f9050..0x005f8690 恢复行为 4..11，按原 x87 指令与 double 写回顺序执行。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/entities/ProjectilePool.hpp"
 #include "core/math/BinaryFloat.hpp"
 #include "core/math/FiniteDivide.hpp"
@@ -18,7 +19,7 @@ inline void boundary(Projectile& projectile, std::uint32_t quadrant) {
 }
 }
 inline void update_accelerated_projectile(Projectile& projectile, std::uint32_t behavior, unsigned precision) {
-    if (behavior < 4 || behavior > 7) throw std::out_of_range("Accelerated projectile behavior outside range");
+    if (behavior < 4 || behavior > 7) THKKD_THROW((std::out_of_range("Accelerated projectile behavior outside range")));
     using namespace binary_float;
     for (const auto offset : {0x40u, 0x48u}) {
         const auto multiplier = add(binary64(crt_sse2::bits(1.)), binary64(projectile.quad(0xa0)), precision);
@@ -29,7 +30,7 @@ inline void update_accelerated_projectile(Projectile& projectile, std::uint32_t 
     projectile_motion_detail::boundary(projectile, behavior - 4);
 }
 inline void update_ramping_projectile(Projectile& projectile, std::uint32_t behavior, unsigned precision) {
-    if (behavior < 8 || behavior > 11) throw std::out_of_range("Ramping projectile behavior outside range");
+    if (behavior < 8 || behavior > 11) THKKD_THROW((std::out_of_range("Ramping projectile behavior outside range")));
     using namespace binary_float;
     const auto age = projectile_motion_detail::signed_word(projectile.word(0xc));
     const auto start = projectile_motion_detail::signed_word(projectile.word(0x78));

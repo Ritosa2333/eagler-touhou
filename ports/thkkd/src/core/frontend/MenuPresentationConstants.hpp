@@ -1,5 +1,6 @@
 // 原程序常量与GBK文本字节，由menu_presentation_extract.py生成。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include <cstdint>
 #include <string_view>
 #include <stdexcept>
@@ -23,7 +24,7 @@ case 0x6d1e20:return 0x4030000000000000ull;
 case 0x6d1e48:return 0x4040000000000000ull;
 case 0x6d1e50:return 0x408f400000000000ull;
 case 0x6d1e58:return 0x4030aaaaaaaaaaabull;
-default:throw std::out_of_range("menu presentation constant");}}
+default:THKKD_THROW((std::out_of_range("menu presentation constant")));}}
 inline std::string_view text(std::uint32_t address){switch(address){
 case 0x6cf830:return "\x25\x2e\x31\x66\x46\x50\x53";
 case 0x6c7a88:return "\x4f\x70\x74\x69\x6f\x6e";
@@ -35,5 +36,5 @@ case 0x6c7a64:return "\xd1\xa1\xd4\xf1\xb1\xe4\xb8\xfc\xca\xe4\xc8\xeb";
 case 0x6c79fc:return "\x4d\x75\x73\x69\x63\x20\x52\x6f\x6f\x6d";
 case 0x6c7a08:return "\xce\xe5\xb7\xd6\xc7\xb0\xb5\xc4\xd2\xf4\xc0\xd6";
 case 0xb411ce:return "\x52\x65\x70\x6c\x61\x79";
-default:throw std::out_of_range("menu presentation text");}}
+default:THKKD_THROW((std::out_of_range("menu presentation text")));}}
 }

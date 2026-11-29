@@ -1,5 +1,6 @@
 // EX首道中时间轴的精确binary64常量与原编码零终止符卡名称。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include <array>
 #include <cstdint>
 #include <stdexcept>
@@ -86,5 +87,5 @@ case 0x6d2fc8:return 0x4072200000000000ull;
 case 0x6d2fd0:return 0xbf8eb851eb851eb8ull;
 case 0x6d2fd8:return 0x40105616905f83c1ull;
 case 0x6d2fe0:return 0xc00199999999999aull;
-default:throw std::out_of_range("EX first constant");}}
+default:THKKD_THROW((std::out_of_range("EX first constant")));}}
 }

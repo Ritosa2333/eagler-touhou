@@ -7,10 +7,9 @@
 #include "core/stages/ExBossControlRuntimeServices.hpp"
 #include "core/stages/ExBossHeavyRuntimeServices.hpp"
 #include "core/stages/OmniverseWorldRuntimeServices.hpp"
-#include "core/runtime/GameplayHudTailRuntime.hpp"
+#include "core/runtime/GameplayHudTailContext.hpp"
 #include <functional>
 namespace kaikeidou {
-struct GameplayHostHudTransfer {GameplayHudTailOutcome outcome;};
 class GameplayHostPhysicalInput final:public PlayerShotFireInput {
  GameplayHostPlatform& platform_;
 public:explicit GameplayHostPhysicalInput(GameplayHostPlatform& p):platform_(p){}std::uint32_t read_counter(std::uint32_t b)override{return platform_.physical(b);}
@@ -26,7 +25,7 @@ public:explicit GameplayHostCollision(unsigned bits):precision_(bits){}
  std::uint32_t special_collision(ObjectRecord<240>& player,ProjectilePools& pools,CollisionContext&)override{return stage5_boss_secondary_contact(pools,player,precision_);}
 };
 struct GameplayHostContext {
- void render_gameplay(){platform.platform.present_gameplay();}
+ void render_gameplay(){platform.platform.begin_gameplay();}
  void finish_gameplay_render(){platform.platform.finish_gameplay();}
 
  using U=std::uint32_t;
@@ -55,7 +54,7 @@ struct GameplayHostContext {
   memory.bind(0xb3e2e8,timeline.frame);memory.bind(0xa77390,timeline.part);memory.bind(0xa733c0,timeline.subphase);memory.bind(0xa7e610,timeline.difficulty);
   bind_replay_gameplay_input(memory,refs.fire,refs.dialogue_context);
   move_player=[this,bits](){update_replay_gameplay_movement(gameplay_memory,physical,firing.replay_variant,bits);};
-  present_fps=[this,bits](){gameplay_memory.reconcile();hud_outcome=present_gameplay_hud_tail(gameplay_memory,machine,platform.platform,bits);if(hud_outcome.kind!=GameplayHudTailKind::completed)throw GameplayHostHudTransfer{hud_outcome};presentation.ecx=machine.registers.ecx;presentation.known=(hud_outcome.exact_registers&2u)!=0;const auto average=menu.timing.data.quad(8);const auto ecx=present_menu_fps(menu.timing,menu.title,572,465,machine.registers.ecx,bits,graphics,firing.replay_variant);if((average&0x7fffffffffffffffull)!=0){presentation.ecx=ecx;presentation.known=true;}};
+  present_fps=[this,bits](){hud_outcome={};hud_outcome.kind=GameplayHudTailKind::completed;hud_outcome.target=0x65343f;hud_outcome.exact_registers=2u;presentation.ecx=machine.registers.ecx;presentation.known=true;const auto average=menu.timing.data.quad(8);const auto ecx=present_menu_fps(menu.timing,menu.title,572,465,machine.registers.ecx,bits,graphics,firing.replay_variant);if((average&0x7fffffffffffffffull)!=0){presentation.ecx=ecx;presentation.known=true;}};
   ex_boss_services.pixel=[this](U x,U y,U ink){platform.pixel_drawing(x,y,ink);};
   ex_middle_services.line=[this](U x1,U y1,U x2,U y2,U ink,U width){platform.call(0x42d190,{x1,y1,x2,y2,ink,width});};
   ex_control_services.circle=[this](U x,U y,U r,U ink,U fill){return platform.call(0x41e460,{x,y,r,ink,fill}).eax;};

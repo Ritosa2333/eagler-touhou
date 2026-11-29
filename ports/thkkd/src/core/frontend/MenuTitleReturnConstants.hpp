@@ -1,5 +1,6 @@
 // 原标题常量与固定标题资源路径的字节。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include <cstdint>
 #include <string_view>
 #include <stdexcept>
@@ -22,7 +23,7 @@ case 0x6d1d88:return 0x406e000000000000ull;
 case 0x6d1e38:return 0x4089000000000000ull;
 case 0x6d1ee8:return 0xbfe999999999999aull;
 case 0x6d1ef0:return 0xc051800000000000ull;
-default:throw std::out_of_range("Menu title constant address");}}
+default:THKKD_THROW((std::out_of_range("Menu title constant address")));}}
 inline std::string_view text(std::uint32_t address){switch(address){
 case 0x6c6f84:return {"\xb4\xd3\xcb\xae\xc3\xe6\xc1\xf7\xcc\xca\xb3\xf6\xb5\xc4\xcb\xae\xb5\xd7",18};
 case 0x6c6f98:return {"\xb4\xf3\xd1\xf3\xb5\xc4\xb7\xe7\xc7\xe9\x20\xa1\xab\x20\x46\x61\x6e\x74\x61\x73\x74\x69\x63\x20\x53\x65\x61",27};
@@ -47,5 +48,5 @@ case 0x6c7b2c:return {"\x64\x61\x74\x2f\x69\x6d\x67\x2f\x62\x61\x63\x6b\x2f\x62\
 case 0x6ce82c:return {"\x42\x47\x4d\x20\x25\x73",6};
 case 0x6ce834:return {"\x62\x67\x6d\x2f\x62\x67\x6d\x30\x30\x2e\x6d\x70\x33",13};
 case 0x6ce844:return {"\x62\x67\x6d\x2f\x62\x67\x6d\x25\x64\x25\x64\x2e\x6d\x70\x33",15};
-default:throw std::out_of_range("Menu title string address");}}
+default:THKKD_THROW((std::out_of_range("Menu title string address")));}}
 }

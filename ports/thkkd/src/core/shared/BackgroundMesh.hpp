@@ -1,5 +1,6 @@
 // 完整65FEB0网格初始化；按原顺序存储binary32及六顶点UV/颜色。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/StageResourceContext.hpp"
 #include "core/math/BinaryFloat32.hpp"
 #include "core/math/FiniteDivide.hpp"
@@ -21,7 +22,7 @@ inline void initialize_background_mesh(BackgroundMeshPool& pool,const std::array
     const auto du=to_binary32(divide(integer(r.word(16)-r.word(12)),integer(r.word(8)),precision));
     const auto v=to_binary32(divide(integer(r.word(20)),integer(r.word(8)),precision));
     const auto dv=to_binary32(divide(integer(r.word(24)-r.word(20)),integer(r.word(8)),precision));
-    if(signed_word(r.word(56))>11)throw std::out_of_range("Background mesh strips exceed recovered object storage");
+    if(signed_word(r.word(56))>11)THKKD_THROW((std::out_of_range("Background mesh strips exceed recovered object storage")));
     constexpr std::array<std::array<std::uint32_t,2>,6> uv{{{{0,0}},{{0x3f800000,0}},{{0,0x3f800000}},{{0x3f800000,0x3f800000}},{{0,0x3f800000}},{{0x3f800000,0}}}};
     for(std::uint32_t row=0;signed_word(row)<signed_word(r.word(56));++row){
         const auto offset=0x3c+row*0x9c;r.word(offset,to_binary32(q(args[13])));r.word(offset+4,to_binary32(q(args[14])));

@@ -1,5 +1,6 @@
 // 原敌53/54完整行为，保留暂停移动、难度选择顺序与逐次发射的参数重读。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/Stage3ThirdEnemyArithmetic.hpp"
 #include "core/entities/EnemyPool.hpp"
 #include "core/entities/ProjectileEmitter.hpp"
@@ -27,7 +28,7 @@ inline void update_stage3_third_enemy(std::uint32_t behavior,Enemy& enemy,Projec
         }
         return;
     }
-    if(behavior!=54)throw std::out_of_range("Stage3 third enemy outside 53..54");
+    if(behavior!=54)THKKD_THROW((std::out_of_range("Stage3 third enemy outside 53..54")));
     if(age()<=50){enemy.quad(0x40,to_binary64(add(binary64(enemy.quad(0x40)),binary64(enemy.quad(0xa8)),bits)));return;}
     if(age()>90){enemy.quad(0x38,to_binary64(add(binary64(enemy.quad(0x38)),binary64(enemy.quad(0xb0)),bits)));cull();return;}
     const auto angle=constant(crt_sse2::real(enemy.quad(0x40))>crt_sse2::real(player_y)?0x6d1de0:0x6d1b60);

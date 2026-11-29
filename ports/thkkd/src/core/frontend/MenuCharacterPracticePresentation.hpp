@@ -1,5 +1,6 @@
 // 原页面前置绘制及5E64F0/5E6360；字体和坐标按各自服务调用后的读序取得。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/frontend/MenuCharacterPracticeContext.hpp"
 #include "core/frontend/MenuCharacterPracticeServices.hpp"
 #include "core/frontend/MenuCharacterPracticeConstants.hpp"
@@ -9,11 +10,11 @@ namespace kaikeidou::menu_character_practice_detail {
 inline std::int32_t signed32(std::uint32_t n){return static_cast<std::int32_t>(music_presentation_detail::signed_word(n));}
 inline std::uint32_t integer_coordinate(std::uint64_t n){return music_presentation_detail::truncate_sse(binary_float::binary64(n));}
 inline std::uint64_t card_value(const MenuStartContext& m,std::uint32_t index,std::uint32_t offset){
- const auto relative=index*48u+offset;if(relative>280u||relative%8u)throw std::out_of_range("Character menu card alias outside records");return m.cards[relative/48u].quad(relative%48u);
+ const auto relative=index*48u+offset;if(relative>280u||relative%8u)THKKD_THROW((std::out_of_range("Character menu card alias outside records")));return m.cards[relative/48u].quad(relative%48u);
 }
-inline std::uint32_t card_graph(const MenuStartContext& m,std::uint32_t index){const auto relative=index*4u;if(relative>=24u)throw std::out_of_range("Character menu card graph alias outside records");return m.card_graphs[relative/4u];}
+inline std::uint32_t card_graph(const MenuStartContext& m,std::uint32_t index){const auto relative=index*4u;if(relative>=24u)THKKD_THROW((std::out_of_range("Character menu card graph alias outside records")));return m.card_graphs[relative/4u];}
 inline void character_store(MenuStartContext& m,std::uint32_t index,std::uint32_t offset,std::uint64_t value){
- const auto relative=index*64u+offset;if(relative>184u||relative%8u)throw std::out_of_range("Character menu character alias outside records");m.characters[relative/64u].quad(relative%64u,value);
+ const auto relative=index*64u+offset;if(relative>184u||relative%8u)THKKD_THROW((std::out_of_range("Character menu character alias outside records")));m.characters[relative/64u].quad(relative%64u,value);
 }
 inline std::uint32_t progress(const MenuStartContext& m,const MenuCharacterPracticeContext& c,const SaveData& save,std::uint32_t stage){
  (void)c;return menu_unlock_detail::progress_word(save,m.difficulty,m.character_selected,m.weapon_selected,stage);

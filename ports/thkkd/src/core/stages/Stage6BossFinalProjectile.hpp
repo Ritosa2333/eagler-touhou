@@ -1,5 +1,6 @@
 // 原普通100/102..105及副106；103保留源索引缓存，105移除自身后继续扫描。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/Stage6BossFinalArithmetic.hpp"
 #include "core/stages/Stage6BossFinalEmission.hpp"
 namespace kaikeidou {
@@ -12,6 +13,6 @@ inline void update_stage6_boss_final_projectile(ProjectilePools& pool,std::uint3
  if(behavior==103){const auto first=b.word(0x78),second=b.word(0x7c);auto a=record(pool,first),z=record(pool,second);put(0x40,m.add(m.mul(m.sub(m.q(z.quad(0x40)),m.q(a.quad(0x40))),q(0xa0)),m.q(a.quad(0x40))));put(0x48,m.add(m.mul(m.sub(m.q(z.quad(0x48)),m.q(a.quad(0x48))),q(0xa0)),m.q(a.quad(0x48))));const auto difference=z.word(0x30)-a.word(0x30);const auto scaled=stage6_boss_final_convert(m.mul(m.i(difference),q(0xa0)));b.word(0x30,scaled+a.word(0x30));return;}
  if(behavior==104){put(0x40,m.add(q(0x40),q(0x50)));if(real(b.quad(0x40))>real(constant(0x6d1bb8))||real(b.quad(0x40))<real(constant(0x6d1b58)))b.word(0,0);return;}
  if(behavior==105){put(0x40,m.add(q(0x40),q(0x50)));put(0x48,m.add(q(0x48),q(0x58)));for(auto& other:pool.bullets){if(other.word(0)!=1||other.word(4)!=11)continue;const auto dx=stage6_boss_final_absolute(m.store(m.sub(q(0x40),m.q(other.quad(0x40)))));if(real(dx)>real(constant(0x6d18e8)))continue;const auto dy=stage6_boss_final_absolute(m.store(m.sub(q(0x48),m.q(other.quad(0x48)))));if(real(dy)>real(constant(0x6d18e8)))continue;const auto speed=m.store(m.add(m.q(p.reals[0]),m.c(0x6d1960)));const auto y=b.quad(0x48),x=b.quad(0x40);stage6_boss_final_emit(pool,{{9,2,{{0,255,0}},2,255,1,41},x,y,1,0,speed,0,0,0},player,p,random,precision,math);stage6_boss_final_remove(pool,index,100);}if(real(b.quad(0x48))>real(constant(0x6d18c8)))b.word(0,0);return;}
- throw std::out_of_range("Stage6 final projectile behavior");
+ THKKD_THROW((std::out_of_range("Stage6 final projectile behavior")));
 }
 }

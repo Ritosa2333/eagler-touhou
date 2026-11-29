@@ -1,5 +1,6 @@
 // 完整恢复敌人行为14..17；行为0对应61f690空函数，计时及动画由原调用方另行推进。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/entities/BossStageContext.hpp"
 #include "core/entities/EnemyPool.hpp"
 #include "core/entities/ProjectilePattern.hpp"
@@ -93,6 +94,6 @@ inline void update_sixteenth_enemy(Enemy& enemy,ProjectilePools& projectiles,std
 inline void update_boss_enemy(std::uint32_t behavior,Enemy& enemy,ProjectilePools& projectiles,std::uint64_t player_x,std::uint64_t player_y,
     PatternParameters& parameters,const BossStageContext& context,Random& random,RandomPrecision precision,GameMath& math){
     switch(behavior){case 0:return;case 14:update_fourteenth_enemy(enemy,precision);return;case 15:update_fifteenth_enemy(enemy,projectiles,player_x,player_y,parameters,context,random,precision,math);return;
-    case 16:update_sixteenth_enemy(enemy,projectiles,player_x,player_y,parameters,context,random,precision,math);return;case 17:update_seventeenth_enemy(enemy,precision);return;default:throw std::out_of_range("Boss enemy behavior outside recovered range");}
+    case 16:update_sixteenth_enemy(enemy,projectiles,player_x,player_y,parameters,context,random,precision,math);return;case 17:update_seventeenth_enemy(enemy,precision);return;default:THKKD_THROW((std::out_of_range("Boss enemy behavior outside recovered range")));}
 }
 }

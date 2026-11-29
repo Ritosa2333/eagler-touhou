@@ -1,5 +1,6 @@
 // 原编码文本和浮点存储常量，纯文字映射逐例由原指令核对。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include <array>
 #include <cstdint>
 #include <string_view>
@@ -26,7 +27,7 @@ case 0x6d1ec0:return 0x4084000000000000ull;
 case 0x6d1ec8:return 0x406f400000000000ull;
 case 0x6d1ed0:return 0x405d000000000000ull;
 case 0x6d1ed8:return 0x0000000044000000ull;
-default:throw std::out_of_range("Character menu constant address");}}
+default:THKKD_THROW((std::out_of_range("Character menu constant address")));}}
 inline std::string_view text(std::uint32_t address){switch(address){
 case 0x6c737c:return {"\x73\x74\x61\x67\x65\x31",6};
 case 0x6c7384:return {"\x73\x74\x61\x67\x65\x32",6};
@@ -90,7 +91,7 @@ case 0x6c7960:return {"\xc8\xc8\xba\xcb\xd5\xa8\xb5\xaf\xd7\xb0\xb1\xb8",12};
 case 0x6c7970:return {"\x53\x68\x6f\x74\x3a\xa1\xb8\xba\xa3\xb5\xd7\xcc\xab\xd1\xf4\xa1\xb9",17};
 case 0x6c7990:return {"\x53\x70\x65\x6c\x6c\x63\x61\x72\x64\x3a\xb1\xcc\xb7\xfb\xa1\xb8\xb1\xcc\xc2\xcc\xc9\xc1\xb9\xe2\xa1\xb9",26};
 case 0x6c79bc:return {"\x65\x72\x72\x6f\x72",5};
-default:throw std::out_of_range("Character menu text address");}}
+default:THKKD_THROW((std::out_of_range("Character menu text address")));}}
 inline std::string_view character_text(std::uint32_t character,std::uint32_t selector,std::uint32_t line){
 if(character>=3||selector>=6||(selector<3&&line>=3))return text(0x6c79bc);
 constexpr std::uint32_t table[3][6][3]={

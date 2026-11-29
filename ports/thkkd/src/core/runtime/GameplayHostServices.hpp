@@ -1,5 +1,6 @@
 // 已有逻辑服务的同Refs组装；全部游戏算法仍直接调用冻结恢复模块。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/runtime/GameplayFrame.hpp"
 #include "core/runtime/GameplayFrameWorldView.hpp"
 #include "core/runtime/GameplayHostPlatform.hpp"
@@ -84,7 +85,7 @@ class GameplayHostEnemies final:public PlayerBombHitServices,public EnemyDamageS
  GameplayHostServices& h_;
 public:
  explicit GameplayHostEnemies(GameplayHostServices& h):h_(h){}
- std::uint32_t overflow_row_word()override{throw std::runtime_error("Marisa C row7 requires a registered original stack boundary");}
+ std::uint32_t overflow_row_word()override{THKKD_THROW((std::runtime_error("Marisa C row7 requires a registered original stack boundary")));}
  void damage(std::uint32_t slot,std::uint32_t amount)override{apply_enemy_damage(h_.game.enemies,h_.game.player,h_.game.projectiles.sound_triggers,h_.game.protection,slot,amount,*this);}
  void check_enemy_death(std::uint32_t slot)override{kaikeidou::resolve_enemy_death(h_.game.enemies,slot,h_.game.items,h_.game.effects,h_.game.shake,h_.game.projectiles,h_.game.player,h_.game.patterns,h_.game.death,h_.game.random,h_.math,h_.precision,h_);}
  void synchronize(const LifecycleContext& life,const StageTimeline& time){auto& d=h_.game.death;d.stage=life.stage;d.part=time.part;d.subphase=time.subphase;d.character=life.character;d.boss_state=life.boss_state;}

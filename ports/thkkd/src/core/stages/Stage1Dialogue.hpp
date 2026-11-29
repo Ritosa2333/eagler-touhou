@@ -1,5 +1,6 @@
 // 恢复644BB0的完整公共前后段及模式0/1三角色脚本，图形/音频调用保持原边界。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/shared/DialogueState.hpp"
 #include "core/shared/DialogueContext.hpp"
 #include "core/shared/DialogueConstants.hpp"
@@ -50,7 +51,7 @@ inline Lines stage1_script(DialogueState& state,DialogueContext& context,EnemyPo
                 step=rows[context.character];selected=true;
             } else if(phase==2){step.action=8;selected=true;}
         }
-    } else if(f.word(0)<24&&(f.word(0)<16||f.word(0)>=20)) throw std::runtime_error("Dialogue script remains to be recovered");
+    } else if(f.word(0)<24&&(f.word(0)<16||f.word(0)>=20)) THKKD_THROW((std::runtime_error("Dialogue script remains to be recovered")));
     if(!selected)return text;
     if(step.action==1) {
         if(context.scene==0) {

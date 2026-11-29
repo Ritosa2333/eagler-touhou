@@ -1,5 +1,6 @@
 // 五面后半段逐指令精度算术与有符号整数除法。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/Stage5BossFinalConstants.hpp"
 #include "core/math/FiniteDivide.hpp"
 #include "core/stages/Stage3InitialMath.hpp"
@@ -19,7 +20,7 @@ inline std::uint32_t stage5_boss_final_color_integer(binary_float::Number value,
 }
 namespace stage5_boss_final_detail {
 inline std::int64_t signed_word(std::uint32_t v){return v>>31?std::int64_t(v)-0x100000000ll:std::int64_t(v);}
-inline std::int64_t remainder(std::uint32_t a,std::uint32_t b){if(!b)throw std::domain_error("Original stage5 IDIV zero divisor");if(a==0x80000000u&&b==0xffffffffu)throw std::domain_error("Original stage5 IDIV overflow");return signed_word(a)%signed_word(b);}
+inline std::int64_t remainder(std::uint32_t a,std::uint32_t b){if(!b)THKKD_THROW((std::domain_error("Original stage5 IDIV zero divisor")));if(a==0x80000000u&&b==0xffffffffu)THKKD_THROW((std::domain_error("Original stage5 IDIV overflow")));return signed_word(a)%signed_word(b);}
 inline int compare(binary_float::Number a,binary_float::Number b){
  if(!a.mantissa&&!b.mantissa)return 0;if(!a.mantissa)return b.negative?1:-1;if(!b.mantissa)return a.negative?-1:1;
  if(a.negative!=b.negative)return a.negative?-1:1;const int magnitude=a.exponent!=b.exponent?(a.exponent<b.exponent?-1:1):a.mantissa==b.mantissa?0:a.mantissa<b.mantissa?-1:1;return a.negative?-magnitude:magnitude;

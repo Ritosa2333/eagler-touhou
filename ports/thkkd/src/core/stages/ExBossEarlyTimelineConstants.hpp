@@ -1,5 +1,6 @@
 // EX关底前段原binary64常量与符卡名。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include <array>
 #include <cstdint>
 #include <stdexcept>
@@ -106,7 +107,7 @@ case 0x6d2f98:return 0xc0015dca76eee361ull;
 case 0x6d2fa0:return 0x406fc00000000000ull;
 case 0x6d2fa8:return 0xc07f400000000000ull;
 case 0x6d2fb0:return 0x3fa0e5604189374cull;
-default:throw std::out_of_range("EX boss early constant");}}
+default:THKKD_THROW((std::out_of_range("EX boss early constant")));}}
 inline const char* spell_name(std::uint32_t address){switch(address){
 case 0x6c5c54:return "\xd3\xf1\xcf\xbb\xa1\xb8\xcb\xc4\xb7\xbd\xcb\xc0\xc6\xda\xb5\xc4\xbe\xaa\xcf\xc5\xcf\xe4\xcd\xa5\xa1\xb9";
 case 0x6c5c78:return "\xd3\xf1\xcf\xbb\xa1\xb8\xc5\xcb\xb6\xe0\xc0\xad\xd6\xae\xb9\xea\xa1\xb9";
@@ -117,5 +118,5 @@ case 0x6c5ce8:return "\xb8\xdf\xb4\xce\xa1\xb8\xb8\xdf\xce\xbb\xb4\xf3\xca\xa6\x
 case 0x6c5d08:return "\xb2\xa5\xb7\xc5\xa1\xb8\x41\x6b\x61\x73\x68\x69\x63\x20\x52\x65\x63\x6f\x72\x64\x20\x50\x6c\x61\x79\x65\x72\xa1\xb9";
 case 0x6c5d30:return "\xbf\xec\xbd\xf8\xa1\xb8\xcc\xd8\xb1\xf0\xbf\xec\xb3\xb5\x42\x72\x6f\x6f\x6d\x20\x53\x74\x61\x72\xa1\xb9";
 case 0x6c5d50:return "\xb5\xb9\xb4\xf8\xa1\xb8\xbb\xd8\xb9\xe9\xd3\xa4\xb6\xf9\xa1\xb9";
-default:throw std::out_of_range("EX boss early name");}}
+default:THKKD_THROW((std::out_of_range("EX boss early name")));}}
 }}

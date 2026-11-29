@@ -1,5 +1,6 @@
 // EX关底9..15的17个普通/次弹行为；保留固定槽读取及缓存敌索引。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/ExBossMiddleFinalArithmetic.hpp"
 #include "core/stages/ExBossMiddleFinalRecords.hpp"
 #include "core/stages/ExBossMiddleFinalEmitter.hpp"
@@ -75,6 +76,6 @@ inline void update_ex_boss_middle_final_projectile(ProjectilePools& pool,std::ui
   if(value(88)>=0.){if(value(72)>c(0x6d18c8))b.word(0,0);}else if(value(72)<c(0x6d1840))b.word(0,0);
   if(value(80)>=0.){if(value(64)>c(0x6d1a38))b.word(0,0);}else if(value(64)<c(0x6d1840))b.word(0,0);return;
  }
- throw std::out_of_range("EX middle final behavior outside verified closure");
+ THKKD_THROW((std::out_of_range("EX middle final behavior outside verified closure")));
 }
 }

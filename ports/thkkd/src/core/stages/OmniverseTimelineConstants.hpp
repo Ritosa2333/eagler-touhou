@@ -1,4 +1,5 @@
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include <array>
 #include <cstdint>
 #include <stdexcept>
@@ -166,7 +167,7 @@ case 0x6d2d38:return 0x4076300000000000ull;
 case 0x6d2d40:return 0x4070900000000000ull;
 case 0x6d2d48:return 0x405cc00000000000ull;
 case 0x6d2d50:return 0x3fa7ced916872b02ull;
-default:throw std::out_of_range("Omniverse constant");}}
+default:THKKD_THROW((std::out_of_range("Omniverse constant")));}}
 inline constexpr std::array<std::uint8_t,17> name_6c5b28{{161,184,210,254,201,241,188,210,181,196,188,217,195,194,161,185,0}};
 inline constexpr std::array<std::uint8_t,14> name_6c5b40{{161,184,68,78,65,181,196,196,184,197,174,161,185,0}};
 inline constexpr std::array<std::uint8_t,19> name_6c5b54{{161,184,200,203,192,224,195,240,205,246,180,243,186,233,203,174,161,185,0}};
@@ -196,5 +197,5 @@ case 0x6c5c00:stage6_boss_timeline_detail::copy_name(target,name_6c5c00,0);retur
 case 0xb410e6:stage6_boss_timeline_detail::copy_name(target,name_b410e6,2);return;
 case 0x6c5c2c:stage6_boss_timeline_detail::copy_name(target,name_6c5c2c,0);return;
 case 0x6c5c44:stage6_boss_timeline_detail::copy_name(target,name_6c5c44,0);return;
-default:throw std::out_of_range("Omniverse spell name");}}
+default:THKKD_THROW((std::out_of_range("Omniverse spell name")));}}
 }

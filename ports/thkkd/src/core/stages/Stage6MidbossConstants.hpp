@@ -1,5 +1,6 @@
 // 原六面中Boss时间轴与敌弹使用的精确binary64常量。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include <array>
 #include <cstdint>
 #include <stdexcept>
@@ -95,5 +96,5 @@ case 0x6c62ec:return "\xa1\xb8\x53\x69\x6c\x65\x6e\x74\x20\x53\x69\x72\x65\x6e\x
 case 0x6c6304:return "\xa1\xb8\x53\x69\x6c\x65\x6e\x74\x20\x53\x69\x72\x65\x6e\xa1\xb9";
 case 0x6c631c:return "\xa1\xb8\xce\xde\xd1\xd4\xb5\xc4\xb8\xe8\xbc\xa7\xa1\xb9";
 case 0x6c632c:return "\xa1\xb8\xc3\xce\xbb\xc3\xb5\xc4\xc5\xdd\xc4\xad\xa1\xb9";
-default:throw std::out_of_range("Stage6 spell string");}}
+default:THKKD_THROW((std::out_of_range("Stage6 spell string")));}}
 }}

@@ -1,5 +1,6 @@
 // 五面后半段时间轴的精确binary64常量与原编码零终止符卡名称。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include <array>
 #include <cstdint>
 #include <stdexcept>
@@ -36,5 +37,5 @@ case 0x6d22d8:return 0x3fe921fb54442d28ull;
 case 0x6d25e8:return 0xbfd3333333333333ull;
 case 0x6d25f0:return 0x4004cccccccccccdull;
 case 0x6d2618:return 0x3ff41b2f769cf0edull;
-default:throw std::out_of_range("Stage5 first constant");}}
+default:THKKD_THROW((std::out_of_range("Stage5 first constant")));}}
 }

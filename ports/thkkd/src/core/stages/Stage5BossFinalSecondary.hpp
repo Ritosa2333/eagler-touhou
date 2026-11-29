@@ -1,5 +1,6 @@
 // 原副弹80/82/83/84；word4为行为、word8由外部调度递增。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/Stage5BossFinalArithmetic.hpp"
 #include "core/stages/Stage5BossFinalRecords.hpp"
 #include "core/stages/Stage5BossFinalEmitter.hpp"
@@ -29,6 +30,6 @@ inline void update_stage5_boss_final_secondary(ProjectilePools& pool,std::uint32
   else if(b.word(0x48)==1){put(0x20,m.mul(q(0x20),m.c(0x6d1970)));if(crt_sse2::real(b.quad(0x20))<=.8){auto speed=constant(0x6d18b0);for(unsigned i=0;i<3;++i){const auto y=b.quad(0x18),x=b.quad(0x10);stage5_boss_final_emit(pool,{{0,0,{{255,255,255}},0,255,0,41},x,y,21,constant(0x6d31b0),speed,0,0,0},player,p,random,precision,math);speed=m.store(m.add(m.q(speed),m.c(0x6d1fb8)));}b.word(0,0);}}
   else if(b.word(0x48)==0xffffffffu)retire();return;
  }
- throw std::out_of_range("Stage5 final secondary outside80/82/83/84");
+ THKKD_THROW((std::out_of_range("Stage5 final secondary outside80/82/83/84")));
 }
 }

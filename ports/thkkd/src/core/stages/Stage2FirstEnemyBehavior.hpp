@@ -1,5 +1,6 @@
 // 原 63F1D0、63EF50、63ED00、63EA90、63E620 的完整敌行为 24..28。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/Stage2EnemyArithmetic.hpp"
 #include "core/entities/EnemyPool.hpp"
 #include "core/entities/ProjectileEmitter.hpp"
@@ -87,7 +88,7 @@ inline void update_stage2_first_enemy(std::uint32_t behavior,Enemy& enemy,Projec
             if(crt_sse2::real(enemy.quad(0x40))<=-20.)enemy.word(0,0);
         }return;
     }
-    default:throw std::out_of_range("Stage2 first enemy behavior outside 24..28");
+    default:THKKD_THROW((std::out_of_range("Stage2 first enemy behavior outside 24..28")));
     }
 }
 }

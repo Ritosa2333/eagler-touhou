@@ -1,5 +1,6 @@
 // 原弹57..64；动态参数EA、分配自别名、随机调用顺序及x87中间落点按原指令保留。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/Stage4BossFinalArithmetic.hpp"
 #include "core/entities/ProjectileEmitter.hpp"
 namespace kaikeidou {
@@ -129,6 +130,6 @@ inline void update_stage4_boss_projectile_final(ProjectilePools& pool,std::uint3
         }
         return;
     }
-    throw std::out_of_range("Stage4 final projectile outside57..64");
+    THKKD_THROW((std::out_of_range("Stage4 final projectile outside57..64")));
 }
 }

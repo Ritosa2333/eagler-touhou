@@ -1,10 +1,11 @@
 // 规格化有限数除法，显式计算舍入位以供扩展精度角度计算使用。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/math/BinaryFloat.hpp"
 
 namespace kaikeidou::binary_float {
 inline Number divide(Number numerator, Number denominator, unsigned precision) {
-    if (!denominator.mantissa) throw std::domain_error("Finite division by zero");
+    if (!denominator.mantissa) THKKD_THROW((std::domain_error("Finite division by zero")));
     const bool negative = numerator.negative != denominator.negative;
     if (!numerator.mantissa) return {0, 0, negative};
     Number result{std::uint64_t(1) << 63, numerator.exponent - denominator.exponent, negative};

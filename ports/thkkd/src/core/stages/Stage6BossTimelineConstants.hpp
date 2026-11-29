@@ -1,5 +1,6 @@
 // 六面关底时间轴的精确binary64常量与原编码零终止符卡名称。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include <array>
 #include <cstdint>
 #include <stdexcept>
@@ -148,7 +149,7 @@ case 0x6d3090:return 0x3f40624dd2f1a9fcull;
 case 0x6d3098:return 0x3fee24dd2f1a9fbeull;
 case 0x6d30a0:return 0xbfa0e5604189374cull;
 case 0x6d30a8:return 0x3ff82c38c4e80432ull;
-default:throw std::out_of_range("Stage5 boss timeline constant");}}
+default:THKKD_THROW((std::out_of_range("Stage5 boss timeline constant")));}}
 inline constexpr std::array<std::uint8_t,1> name_6c5b3d{{0x00}};
 inline constexpr std::array<std::uint8_t,1> name_6c5b3e{{0x00}};
 inline constexpr std::array<std::uint8_t,1> name_6c5b3f{{0x00}};

@@ -1,5 +1,6 @@
 // 在GameStartEntry基础地址表之后注册菜单别名；入口和服务边界统一reconcile。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/runtime/GameStartEntryBindings.hpp"
 #include "core/frontend/MenuSceneRuntimeContext.hpp"
 #include "core/frontend/MenuReplayBindings.hpp"
@@ -8,7 +9,7 @@ namespace kaikeidou {
 template<class Memory>
 void bind_menu_scene_state(Memory& memory,GameStartEntryRefs& game,MenuSceneRuntimeContext& c,bool replay_variant){
     if(&game.weapon!=&c.selection.weapon||&game.practice_selected!=&c.selection.practice_selected)
-        throw std::logic_error("Menu scene selection must own the shared game-start references");
+        THKKD_THROW((std::logic_error("Menu scene selection must own the shared game-start references")));
     const auto shared=[&](MenuOptionsSharedContext& state){
         memory.bind(0xa8ce58,state.outer_scene);memory.bind(0xa87f48,state.phase);
         memory.bind(0xa87f4c,state.timer);memory.bind(0xa73230,state.sound_requests);

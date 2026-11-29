@@ -1,4 +1,5 @@
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include <cstdint>
 #include <stdexcept>
 namespace kaikeidou { namespace ex_boss_late_other_detail {
@@ -59,5 +60,5 @@ case 0x6d27b0:return 0x3fe247426bd47defull;
 case 0x6d2828:return 0x3f889374bc6a7efaull;
 case 0x6d2970:return 0x3fecb91f3bbba152ull;
 case 0x6d2d60:return 0x3fd52a170397ba3dull;
-default:throw std::out_of_range("EX heavy constant");}}
+default:THKKD_THROW((std::out_of_range("EX heavy constant")));}}
 }}

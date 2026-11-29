@@ -1,5 +1,6 @@
 // 原敌118..124；保留原发弹、数学、随机及退场服务顺序。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/ExFirstArithmetic.hpp"
 #include "core/stages/ExFirstEmitter.hpp"
 #include "core/stages/ExFirstServices.hpp"
@@ -20,6 +21,6 @@ inline void update_ex_first_enemy(std::uint32_t behavior,Enemy& e,std::uint32_t 
  if(behavior==122){auto v=math.cosine(e.quad(168));put(56,m.add(m.mul(v,q(184)),q(192)));v=math.sine(e.quad(168));put(64,m.add(m.mul(v,q(184)),q(200)));put(168,m.add(q(168),q(176)));if(remainder(e.word(12),40)==0&&value(56)>0.&&value(56)<c(0x6d1cb0)&&value(64)>0.&&value(64)<c(0x6d19a0)){p.integers[0]=0;const bool type2=e.word(4)==2;for(unsigned j=0;j<3;++j){p.integers[1]=j*10u+1;emit(16,0,type2?std::array<std::uint32_t,3>{{j*60u,180,0}}:std::array<std::uint32_t,3>{{180,j*60u,0}},0,3,constant(0x6d18b0),constant(0x6d1ad8),0,0,2);}}if(age()>signed_word(e.word(128)))e.word(0,0);return;}
  if(behavior==123){const auto v=math.cosine(e.quad(168));put(56,m.add(m.mul(v,m.c(0x6d1a90)),m.c(0x6d1a60)));put(168,m.add(q(168),m.c(0x6d2510)));if(age()<=80)ex_first_ease(e,64,constant(0x6d1cc0),constant(0x6d1a90),m.precision);else if(age()<=720){ex_first_ease(e,64,constant(0x6d1fe8),constant(0x6d1a90),m.precision);if(remainder(e.word(12),35)==0){emit(2,1,{{90,0,255}},2,3,constant(0x6d2750),constant(0x6d26e0),e.quad(176),1,0);const auto angle=m.store(m.add(q(176),m.c(0x6d1860)));emit(2,1,{{255,0,90}},2,3,constant(0x6d2750),constant(0x6d26e0),angle,1,0);put(176,m.sub(q(176),m.c(0x6d29b8)));}}else{put(64,m.add(q(64),m.c(0x6d1c18)));if(value(64)>c(0x6d1d68))e.word(0,0);}return;}
  if(behavior==124){put(56,m.add(q(56),q(168)));put(168,m.add(q(168),q(176)));ex_first_ease(e,64,constant(0x6d1fb0),constant(0x6d1a40),m.precision);if(value(56)>0.&&value(56)<c(0x6d1cb0)){const auto rem=remainder(e.word(12),20);if(rem==0||rem==3||rem==6)emit(0,2,{{0,255,0}},0,1,0,constant(0x6d1ce0),constant(value(64)<=crt_sse2::real(player.quad(152))?0x6d1b60:0x6d1de0),1,0);}if(value(56)<c(0x6d1b58)||value(56)>c(0x6d1bb8))e.word(0,0);return;}
- throw std::out_of_range("EX first enemy outside118..124");
+ THKKD_THROW((std::out_of_range("EX first enemy outside118..124")));
 }
 }

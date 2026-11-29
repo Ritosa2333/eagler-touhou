@@ -1,5 +1,6 @@
 // 原敌51/52；按原分配顺序写入弹37、40、41，保留失败分配及阶段回绕。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/Stage3MidbossDependenciesArithmetic.hpp"
 #include "core/entities/EnemyPool.hpp"
 #include "core/entities/ProjectilePattern.hpp"
@@ -25,7 +26,7 @@ inline void update_stage3_midboss_enemy(std::uint32_t behavior,Enemy& enemy,Proj
    enemy.quad(0xa8,to_binary64(divide(add(binary64(player_x),q(0x38),bits),c(0x6d1948),bits)));
   return;
  }
- if(behavior!=52)throw std::out_of_range("Stage3 midboss enemy outside 51..52");
+ if(behavior!=52)THKKD_THROW((std::out_of_range("Stage3 midboss enemy outside 51..52")));
  const auto age=signed_word(enemy.word(0xc));
  if(age<=39){enemy.quad(0x38,ease_option_value(enemy.quad(0x38),enemy.quad(0xa8),constant(0x6d1b88),bits));return;}
  const auto ring=[&](std::uint32_t delay,std::uint32_t right,std::uint32_t left,std::int32_t group){

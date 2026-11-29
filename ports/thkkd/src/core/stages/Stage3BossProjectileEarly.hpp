@@ -1,5 +1,6 @@
 // 原弹42..44及配置2发射链；保留发射后的源字段重读和整数除法故障前写入。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/Stage3BossEarlyArithmetic.hpp"
 #include "core/shared/FinalProjectileRecord.hpp"
 #include "core/entities/ProjectileEmitter.hpp"
@@ -13,7 +14,7 @@ inline void update_stage3_boss_projectile_early(ProjectilePools& pools,std::uint
   if(signed_word(parameters.difficulty)>=2){if(b.word(0xc)==40)put(0xa8,multiply(q(0xa8),c(0x6d1ee8),bits));else if(signed_word(b.word(0xc))>=90)put(0xa8,multiply(q(0xa8),c(0x6d1bd0),bits));}
  }else if(behavior==43){put(0x40,add(q(0x40),q(0x50),bits));put(0x48,add(q(0x48),q(0x58),bits));}
  else if(behavior==44){put(0x48,add(q(0x48),q(0x58),bits));put(0x58,add(q(0x58),q(0xa0),bits));put(0xa0,multiply(q(0xa0),c(0x6d1b08),bits));}
- else throw std::out_of_range("Stage3 early boss projectile outside 42..44");
+ else THKKD_THROW((std::out_of_range("Stage3 early boss projectile outside 42..44")));
  if(!remainder(b.word(0xc),parameters.integers[2])){
   ProjectileEmission in{{12,2,{{128,128,128}},0,255,1,41},b.quad(0x40),b.quad(0x48),2,constant(0x6d1860),parameters.reals[0],behavior==44?constant(0x6d1b60):b.quad(0xb0),1,2};
   emit_projectiles(pools,in,player_x,player_y,parameters,random,precision,math);

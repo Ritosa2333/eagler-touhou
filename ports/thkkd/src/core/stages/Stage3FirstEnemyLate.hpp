@@ -1,5 +1,6 @@
 // 原敌47..50完整行为；字段落点、发射顺序及原IDIV故障边界按原指令保留。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/Stage3EnemyLateArithmetic.hpp"
 #include "core/entities/EnemyPool.hpp"
 #include "core/entities/ProjectileEmitter.hpp"
@@ -77,6 +78,6 @@ inline void update_stage3_first_enemy_late(std::uint32_t behavior,Enemy& enemy,P
         if(age>=700){w(0x38,subtract(r(0x38),c(0x6d1948),bits));w(0x40,subtract(r(0x40),c(0x6d2488),bits));if(crt_sse2::real(enemy.quad(0x40))<crt_sse2::real(constant(0x6d1b58)))enemy.word(0,0);}
         return;
     }
-    throw std::out_of_range("Stage3 late enemy behavior outside 47..50");
+    THKKD_THROW((std::out_of_range("Stage3 late enemy behavior outside 47..50")));
 }
 }

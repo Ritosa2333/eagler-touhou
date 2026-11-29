@@ -28,9 +28,13 @@ public:
   memory.reconcile();presentation_.known=false;context_.timeline.frame=game_.patterns.game_frame;context_.timeline.part=game_.lifecycle.part;
   context_.timeline.subphase=game_.lifecycle.subphase;context_.timeline.difficulty=game_.lifecycle.difficulty;
   movement_transfer_.reset();std::uint32_t fade=0;
+#ifdef __EXCEPTIONS
   try{fade=execute_gameplay_frame(context_);}catch(const ReplayGameplayInputTransfer& transfer){
    movement_transfer_=transfer;memory.reconcile();return {OuterSceneCallKind::transfer,transfer.source,transfer.target,0};
   }
+#else
+  fade=execute_gameplay_frame(context_);
+#endif
   fade_before_=fade;
   game_.patterns.game_frame=context_.timeline.frame;game_.lifecycle.part=context_.timeline.part;game_.lifecycle.subphase=context_.timeline.subphase;
   memory.reconcile();

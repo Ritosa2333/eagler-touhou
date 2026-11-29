@@ -1,5 +1,6 @@
 // 恢复 0x005e2c70..0x005e3368 的完整道具移动，保留吸附触发、逐槽输入读取与 double 写回顺序。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/player/ItemPool.hpp"
 #include "core/math/GameMath.hpp"
 #include "core/math/Random.hpp"
@@ -66,7 +67,7 @@ inline void update_item_motion(ItemPool& pool, const ObjectRecord<240>& player, 
                 const auto dx = binary64(item_motion_detail::difference(player.quad(0x90), item.quad(0x18), working));
                 const auto dy = binary64(item_motion_detail::difference(player.quad(0x98), item.quad(0x20), working));
                 const auto kind = item.word(8);
-                if (kind >= item_absorption_radius_bits.size()) throw std::out_of_range("Item absorption kind outside recovered radius table");
+                if (kind >= item_absorption_radius_bits.size()) THKKD_THROW((std::out_of_range("Item absorption kind outside recovered radius table")));
                 const auto radius = binary64(to_binary64(add(binary64(player.quad(0xd0)), binary64(item_absorption_radius_bits[kind]), working)));
                 const auto slow = input.read_counter(context.slow_binding);
                 const auto distance_squared = add(multiply(dx, dx, working), multiply(dy, dy, working), working);

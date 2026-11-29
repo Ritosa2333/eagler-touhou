@@ -1,14 +1,15 @@
 // 有限非负 binary64 的平方根：整数平方比较确定64位根，再按原 x87 精度最近偶数舍入。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/math/BinaryFloat.hpp"
 
 namespace kaikeidou {
 inline binary_float::Number finite_square_root(std::uint64_t bits, unsigned precision) {
     using namespace binary_float;
-    if (precision != 24 && precision != 53 && precision != 64) throw std::invalid_argument("Square root precision invalid");
+    if (precision != 24 && precision != 53 && precision != 64) THKKD_THROW((std::invalid_argument("Square root precision invalid")));
     const auto value = binary64(bits);
     if (!value.mantissa) return value;
-    if (value.negative) throw std::domain_error("Square root argument must be nonnegative");
+    if (value.negative) THKKD_THROW((std::domain_error("Square root argument must be nonnegative")));
     const bool odd = value.exponent % 2 != 0;
     const Wide radicand = odd ? Wide{value.mantissa, 0} : Wide{value.mantissa >> 1, value.mantissa << 63};
     const auto less = [](Wide a, Wide b) { return a.high < b.high || (a.high == b.high && a.low < b.low); };

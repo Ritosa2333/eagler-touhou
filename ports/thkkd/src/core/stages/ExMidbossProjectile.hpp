@@ -1,5 +1,6 @@
 // 原109/111撞边生成110，112追踪玩家并清除附近零号外观普通弹。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/ExMidbossArithmetic.hpp"
 #include "core/shared/FinalProjectileRecord.hpp"
 #include "core/entities/ProjectilePattern.hpp"
@@ -77,6 +78,6 @@ inline void update_ex_midboss_projectile(ProjectilePools& pool,std::uint32_t ind
         }
         return;
     }
-    throw std::out_of_range("EX midboss projectile behavior");
+    THKKD_THROW((std::out_of_range("EX midboss projectile behavior")));
 }
 }

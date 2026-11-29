@@ -33,6 +33,7 @@ struct MenuScenePlatformResult {
 };
 struct MenuScenePlatform {
  virtual ~MenuScenePlatform()=default;
+ virtual void begin_gameplay(){present_gameplay();}
  virtual void present_gameplay(){}
  virtual void finish_gameplay(){}
  virtual MenuScenePlatformResult invoke(const MenuSceneRequest& request,MenuReplayFormatMemory* local_stack=nullptr)=0;

@@ -1,5 +1,6 @@
 // 原二面关底弹29..36，包含34生成35和既有-1槽别名。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/Stage2BossDependenciesConstants.hpp"
 #include "core/stages/Stage2BossArithmetic.hpp"
 #include "core/shared/FinalProjectileRecord.hpp"
@@ -90,7 +91,7 @@ inline void update_stage2_boss_projectile(ProjectilePools& pool,std::uint32_t in
         }else{bend();w(0xa8,add(r(0xa8),r(0xb0),bits));const auto now=signed_word(p.word(0xc));if(now>=20&&now<60)w(0xb0,multiply(r(0xb0),c(0x6d1c88),bits));move(now>=20?0x6d1b28:0x6d1c80);}
         cull();return;
     }
-    default:throw std::out_of_range("Stage2 boss projectile outside 29..36");
+    default:THKKD_THROW((std::out_of_range("Stage2 boss projectile outside 29..36")));
     }
 }
 }

@@ -1,5 +1,6 @@
 // 二面part1完整67BF50..67C8C2，保留Boss槽缓存、难度重读及交替弹幕顺序。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/Stage1Timeline.hpp"
 #include "core/entities/BossPhaseContext.hpp"
 #include "core/entities/BossStageContext.hpp"
@@ -12,8 +13,8 @@ namespace stage2_second_detail {
 inline std::int64_t signed_word(std::uint32_t v){return v>>31?std::int64_t(v)-0x100000000ll:std::int64_t(v);}
 template<class T> inline T select(std::uint32_t difficulty,const std::array<T,6>& values){return values[difficulty<6?difficulty:3];}
 inline std::int64_t remainder(std::uint32_t dividend,std::uint32_t divisor){
-    if(!divisor)throw std::domain_error("Original 67C40A integer division by zero");
-    if(dividend==0x80000000u&&divisor==0xffffffffu)throw std::domain_error("Original 67C40A signed quotient overflow");
+    if(!divisor)THKKD_THROW((std::domain_error("Original 67C40A integer division by zero")));
+    if(dividend==0x80000000u&&divisor==0xffffffffu)THKKD_THROW((std::domain_error("Original 67C40A signed quotient overflow")));
     return signed_word(dividend)%signed_word(divisor);
 }
 }

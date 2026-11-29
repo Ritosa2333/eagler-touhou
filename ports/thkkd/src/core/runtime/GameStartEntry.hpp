@@ -1,5 +1,6 @@
 // 原scene99、Replay分配/加载/校验桥；失败保留原部分状态并返回精确转移或访问边界。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/runtime/GameStartEntryInitialization.hpp"
 namespace kaikeidou {
 namespace game_start_entry_detail {
@@ -23,7 +24,7 @@ struct EntryMachine {
   }
   for(const auto& write:result.writes)memory.write(write.address,write.bytes.data(),write.bytes.size());
   auto& r=frame.registers;r.eax=result.eax;r.ecx=result.ecx;r.edx=result.edx;
-  const auto destination=pop();if(destination!=return_site)throw std::logic_error("Game start platform altered its return address");r.esp+=static_cast<std::uint32_t>(args.size()*4u);
+  const auto destination=pop();if(destination!=return_site)THKKD_THROW((std::logic_error("Game start platform altered its return address")));r.esp+=static_cast<std::uint32_t>(args.size()*4u);
   if(which==GameStartEntryPlatformApi::create_file&&result.eax!=0xffffffffu)handles.push_back(result.eax);
   if(which==GameStartEntryPlatformApi::close_handle&&result.eax!=0){const auto it=std::find(handles.begin(),handles.end(),args.at(0));if(it!=handles.end())handles.erase(it);}
  }
@@ -36,7 +37,9 @@ inline GameStartEntryOutcome enter_game_start_scene99(GameStartEntryRefs& refs,G
  using namespace game_start_entry_detail;GameStartEntryMemory memory(refs.random);bind_game_start_entry(memory,refs,gaps,replay,replay_variant);
  for(const auto& extra:extensions)memory.bind_bytes(extra.address,extra.data,extra.size);
  memory.bind_bytes(frame.stack_address,frame.stack.data(),frame.stack.size());memory.seal();EntryMachine m(memory,replay,frame,services);auto& reg=frame.registers;
+#ifdef __EXCEPTIONS
  try{
+#endif
   m.push(0);
   if(replay_variant){
    m.pushad();m.call(GameStartEntryPlatformApi::virtual_alloc,{0,0x100000,0x1000,0x40},0xb4201f);memory.word(0xb43100,reg.eax);
@@ -72,6 +75,8 @@ inline GameStartEntryOutcome enter_game_start_scene99(GameStartEntryRefs& refs,G
   }
   initialize(refs,memory,memory.word(reg.esp),replay_variant,precision,math,services);reg.esp+=4u;memory.word(0xa8ce58,100);
   return m.outcome(GameStartEntryOutcomeKind::scene100,0x65345a);
+#ifdef __EXCEPTIONS
  }catch(const GameStartEntryAccessFault& fault){auto out=m.outcome(GameStartEntryOutcomeKind::memory_fault,0);out.fault_address=fault.address;out.fault_bytes=fault.bytes;out.write_fault=fault.writing;return out;}
+#endif
 }
 }

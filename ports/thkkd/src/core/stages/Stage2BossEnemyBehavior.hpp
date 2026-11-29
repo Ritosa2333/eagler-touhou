@@ -1,5 +1,6 @@
 // 原二面关底敌行为入口，复用既有发射、效果和颜色服务。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/Stage2BossDependenciesConstants.hpp"
 #include "core/stages/Stage2MidbossArithmetic.hpp"
 #include "core/entities/BossStageContext.hpp"
@@ -50,7 +51,7 @@ inline void update_stage2_boss_enemy(std::uint32_t behavior,Enemy& enemy,Project
         w(0x38,add(multiply(math.cosine(enemy.quad(0xa8)),c(0x6d1a88),bits),c(0x6d1a60),bits));w(0xa8,add(r(0xa8),c(0x6d2b30),bits));
         if(stage2_midboss_detail::remainder(enemy.word(0xc),parameters.integers[1])==0){auto angle=to_binary64(multiply(random.real_number(constant(0x6d2b10),precision),c(0x6a7708),bits));std::array<std::uint32_t,3> color{};bool defined=false;
             for(std::uint32_t i=0;i<=11;++i){parameters.integers[0]=i;const auto selected=stage2_midboss_detail::remainder(i+enemy.word(0x8c),12);
-                if(selected>=0){color=spectrum[static_cast<std::size_t>(selected)];defined=true;}else if(!defined){if(!original_stack_rgb)throw std::runtime_error("Missing original enemy38 stack RGB");color=*original_stack_rgb;defined=true;}
+                if(selected>=0){color=spectrum[static_cast<std::size_t>(selected)];defined=true;}else if(!defined){if(!original_stack_rgb)THKKD_THROW((std::runtime_error("Missing original enemy38 stack RGB")));color=*original_stack_rgb;defined=true;}
                 const auto speed=stage.extra_reals[1];const auto spacing=enemy.word(0x98)?to_binary64(divide(c(0x6d2208),integer(enemy.word(0x98)),bits)):0x7ff0000000000000ull;const auto n=enemy.word(0x98);emit({0,0,color,0,255,0,41},enemy.quad(0x38),enemy.quad(0x40),n,spacing,speed,angle,1,30);
                 angle=to_binary64(subtract(binary64(angle),multiply(integer(parameters.integers[2]),binary64(extra.real_4),bits),bits));
             }
@@ -115,7 +116,7 @@ inline void update_stage2_boss_enemy(std::uint32_t behavior,Enemy& enemy,Project
         }
         parameters.reals[0]=to_binary64(add(binary64(parameters.reals[0]),c(0x6a7888),bits));return;
     }
-    if(behavior!=36)throw std::out_of_range("Stage2 boss enemy not implemented");
+    if(behavior!=36)THKKD_THROW((std::out_of_range("Stage2 boss enemy not implemented")));
     enemy.quad(0x38,to_binary64(add(multiply(math.cosine(enemy.quad(0xa8)),c(0x6d1a88),bits),c(0x6d1a60),bits)));
     enemy.quad(0xa8,to_binary64(add(binary64(enemy.quad(0xa8)),c(0x6d2b30),bits)));
     enemy.quad(0x40,ease_option_value(enemy.quad(0x40),constant(0x6d1a90),constant(0x6d1898),bits));

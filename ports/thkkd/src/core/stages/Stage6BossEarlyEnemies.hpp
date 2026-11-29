@@ -1,5 +1,6 @@
 // 原六面关底前组敌109..113；保留效果颜色返回值与服务后字段重读。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/Stage6BossEarlyArithmetic.hpp"
 #include "core/stages/Stage6BossEarlyEmitter.hpp"
 #include "core/shared/EffectPool.hpp"
@@ -29,6 +30,6 @@ inline void update_stage6_boss_early_enemy(std::uint32_t behavior,Enemy& e,Proje
   if(e.word(4)==105&&remainder(e.word(12),e.word(0x80))==0){const auto speed=constant(signed_word(p.difficulty)<=1?0x6d1b18:0x6d25a8);const auto y=e.quad(0x40),x=e.quad(0x38);stage6_boss_early_emit(pool,{{12,0,{{230,20,255}},0,255,1,41},x,y,3,constant(0x6d2138),speed,0,0,0},player,p,random,precision,math);}return;
  }
  if(behavior==113){put(0x40,m.add(q(0x40),m.c(0x6d1948)));if(remainder(e.word(12),e.word(0x80))==0){const auto slot=allocate_projectile(pool,{0,1,{{0,64,255}},0,255,1,41});if(slot!=-1){auto& b=pool.bullets[static_cast<std::size_t>(slot)];const auto x=m.store(m.add(q(0x38),m.c(0x6d1e20)));const auto x_random=random.real_number(constant(0x6d1e48),precision);b.quad(0x40,m.store(m.sub(m.q(x),x_random)));const auto y=m.store(m.add(q(0x40),m.c(0x6d1e20)));const auto y_random=random.real_number(constant(0x6d1e48),precision);b.quad(0x48,m.store(m.sub(m.q(y),y_random)));b.quad(0xa0,e.quad(0xa8));b.quad(0xa8,e.quad(0xb0));b.quad(0xb0,e.quad(0xb8));b.word(8,99);}}if(value(0x40)>478.)e.word(0,0);return;}
- throw std::out_of_range("Stage6 boss early enemy outside109..113");
+ THKKD_THROW((std::out_of_range("Stage6 boss early enemy outside109..113")));
 }
 }

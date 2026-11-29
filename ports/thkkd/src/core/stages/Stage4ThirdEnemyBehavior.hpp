@@ -1,5 +1,6 @@
 // 原敌69..72；按原顺序保留signed除法、移动前缀、环上双点发射及原配置53。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/Stage4ThirdArithmetic.hpp"
 #include "core/entities/EnemyPool.hpp"
 #include "core/entities/ProjectileEmitter.hpp"
@@ -59,6 +60,6 @@ inline void update_stage4_third_enemy(std::uint32_t behavior,Enemy& e,Projectile
         }else if(age()>=1300){put(0x38,m.add(m.mul(q(0xb0),m.c(0x6d1b90)),q(0x38)));put(0x40,m.sub(q(0x40),m.c(0x6d1a00)));if(crt_sse2::real(e.quad(0x40))< -30.)e.word(0,0);}
         return;
     }
-    throw std::out_of_range("Stage4 third enemy outside69..72");
+    THKKD_THROW((std::out_of_range("Stage4 third enemy outside69..72")));
 }
 }

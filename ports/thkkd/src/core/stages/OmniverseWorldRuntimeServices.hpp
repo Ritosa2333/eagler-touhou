@@ -1,5 +1,6 @@
 // Omniverse复用同一Boss、音乐和标题状态；平台记录只用于调用核对。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/OmniverseTimelineState.hpp"
 #include "core/stages/OmniverseBehaviorContext.hpp"
 #include "core/stages/OmniverseAcosRuntime.hpp"
@@ -28,10 +29,10 @@ template<class Host,class Title> struct OmniverseWorldRuntimeServices final:Omni
  std::uint64_t acos_bits(std::uint64_t argument)override{return checked_omniverse_acos_bits(argument,1,0x1f80,0x7f);}
  void kill_enemy(std::uint32_t index)override{host.resolve_enemy_death(index);}
  void draw_line(std::uint32_t x1,std::uint32_t y1,std::uint32_t x2,std::uint32_t y2,std::uint32_t color_value,std::uint32_t thickness)override{
-  if(!line)throw std::runtime_error("Omniverse line drawing requires platform stream");line(x1,y1,x2,y2,color_value,thickness);
+  if(!line)THKKD_THROW((std::runtime_error("Omniverse line drawing requires platform stream")));line(x1,y1,x2,y2,color_value,thickness);
  }
  void draw_circle(std::uint32_t x,std::uint32_t y,std::uint32_t radius,std::uint32_t color_value,std::uint32_t fill)override{
-  if(!circle)throw std::runtime_error("Omniverse circle drawing requires platform stream");circle(x,y,radius,color_value,fill);
+  if(!circle)THKKD_THROW((std::runtime_error("Omniverse circle drawing requires platform stream")));circle(x,y,radius,color_value,fill);
  }
 };
 }

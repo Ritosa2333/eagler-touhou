@@ -1,5 +1,6 @@
 // 恢复完整弹行为12..14，保留停顿帧、反弹顺序及共享方向对Boss槽的即时写入。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/entities/ProjectilePool.hpp"
 #include "core/entities/ProjectilePattern.hpp"
 #include "core/entities/BossPhaseContext.hpp"
@@ -29,7 +30,7 @@ inline void update_boss_projectile_motion(Projectile& projectile,std::uint32_t b
         }
         return;
     }
-    if(behavior!=13&&behavior!=14)throw std::out_of_range("Boss projectile behavior outside12..14");
+    if(behavior!=13&&behavior!=14)THKKD_THROW((std::out_of_range("Boss projectile behavior outside12..14")));
     if(age<=180){
         add_to(0x40,projectile.quad(0x50));add_to(0x48,projectile.quad(0x58));
         const auto x=crt_sse2::real(projectile.quad(0x40));

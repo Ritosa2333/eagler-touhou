@@ -1,5 +1,6 @@
 // 原六面首段敌99..103；两路发射保留独立随机、参数与玩家坐标重读。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/Stage6FirstArithmetic.hpp"
 #include "core/stages/Stage6FirstEmitter.hpp"
 #include "core/entities/BossStageContext.hpp"
@@ -26,6 +27,6 @@ inline void update_stage6_first_enemy(std::uint32_t behavior,Enemy& e,Projectile
    auto a=m.div(random.real_number(constant(0x6d2168),precision),m.c(0x6d1e50));auto angle=m.store(right?m.sub(m.c(0x6d29d8),a):m.add(a,m.c(0x6d29e8)));emit(0,color,1,0,p.reals[0],angle,1,0);
    a=m.div(random.real_number(constant(0x6d2168),precision),m.c(0x6d1e50));angle=m.store(right?m.add(a,m.c(0x6d29d0)):m.sub(m.c(0x6d29e0),a));emit(0,color,1,0,p.reals[0],angle,1,0);
   }if(right?value(0x38)>404.:value(0x38)< -20.)e.word(0,0);return;}
- throw std::out_of_range("Stage6 first enemy outside99..103");
+ THKKD_THROW((std::out_of_range("Stage6 first enemy outside99..103")));
 }
 }

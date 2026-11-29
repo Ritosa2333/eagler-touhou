@@ -1,5 +1,6 @@
 // 原角色名称编码及初始化用binary64存储常量。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include <cstdint>
 #include <string_view>
 #include <stdexcept>
@@ -30,5 +31,5 @@ case 0x6d1a18:return 0x3fb47ae147ae147bull;
 case 0x6d1918:return 0x3fa999999999999aull;
 case 0x6d1968:return 0x3f9eb851eb851eb8ull;
 case 0x6d1a08:return 0x3f947ae147ae147bull;
-default:throw std::out_of_range("Game start constant address");}}
+default:THKKD_THROW((std::out_of_range("Game start constant address")));}}
 }

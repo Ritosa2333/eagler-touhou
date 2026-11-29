@@ -1,5 +1,6 @@
 // 原648991..649E38的三角色脚本行和原编码文字，逐字节核对两版EXE。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/Stage1Dialogue.hpp"
 namespace kaikeidou::stage4_dialogue_detail {
 inline constexpr std::array<std::uint8_t,2410> text_bytes{{
@@ -227,7 +228,7 @@ case 0x6ca2f0:return {reinterpret_cast<const char*>(text_bytes.data()+2320),38};
 case 0x6ca31c:return {reinterpret_cast<const char*>(text_bytes.data()+2359),24};
 case 0x6ca344:return {reinterpret_cast<const char*>(text_bytes.data()+2384),14};
 case 0x6ca35c:return {reinterpret_cast<const char*>(text_bytes.data()+2399),10};
-default:throw std::out_of_range("Unknown stage4 dialogue text");}}
+default:THKKD_THROW((std::out_of_range("Unknown stage4 dialogue text")));}}
 inline constexpr std::array<dialogue_detail::ScriptStep,23> reimu_before{{
     {0x0u,0x1u,0x0u,0x6c9640u,0x0u,0x0u},
     {0xffffffffu,0x0u,0x0u,0x0u,0x0u,0x1u},
@@ -334,5 +335,5 @@ case 0x6d1c00:return 0x407e800000000000ull;
 case 0x6b25b8:return 0x4059000000000000ull;
 case 0x6d18c0:return 0x4064000000000000ull;
 case 0x6d1ae8:return 0x4044000000000000ull;
-default:throw std::out_of_range("Stage4 dialogue boss constant");}}
+default:THKKD_THROW((std::out_of_range("Stage4 dialogue boss constant")));}}
 }

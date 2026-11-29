@@ -1,5 +1,6 @@
 // EX模式13..15；公共演出和输入复用Stage6Dialogue，尾声实体和掉落保留原顺序。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/Stage6Dialogue.hpp"
 #include "core/stages/ExDialogueConstants.hpp"
 #include "core/player/ItemPool.hpp"
@@ -12,7 +13,7 @@ inline void write(DialogueState& state,const Write& value){
     if(value.address>=0xa73058&&value.address<0xa73118){if(value.width==4)state.fields.word(value.address-0xa73058,static_cast<std::uint32_t>(value.value));else state.fields.quad(value.address-0xa73058,value.value);}
     else if(value.address==0xa7e7fc)state.word_a7e7fc=static_cast<std::uint32_t>(value.value);
     else if(value.address==0xa78e30)state.word_a78e30=static_cast<std::uint32_t>(value.value);
-    else throw std::out_of_range("EX dialogue write address");
+    else THKKD_THROW((std::out_of_range("EX dialogue write address")));
 }
 inline std::uint64_t projectile_position(const ProjectilePools& pool,std::uint32_t slot,unsigned offset){
     if(slot==0xffffffffu)return pool.secondary.back().quad(offset-0x30u);

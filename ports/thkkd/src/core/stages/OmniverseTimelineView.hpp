@@ -1,4 +1,5 @@
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/OmniverseTimelineState.hpp"
 namespace kaikeidou::omniverse_timeline_detail {
 struct View{
@@ -14,11 +15,11 @@ struct View{
   if(a>=0xa758b0u&&a<0xa771b0u)return reinterpret_cast<const std::uint8_t*>(s.items.items.data())+a-0xa758b0u;
   if(a>=0xa74f70u&&a<0xa75830u)return reinterpret_cast<const std::uint8_t*>(s.options.options.data())+a-0xa74f70u;
   if(a>=0xa79090u&&a<0xa7a210u)return reinterpret_cast<const std::uint8_t*>(s.player_shots.weapon.data())+a-0xa79090u;
-  throw std::out_of_range("Omniverse object address outside supplied views");
+  THKKD_THROW((std::out_of_range("Omniverse object address outside supplied views")));
  }
  std::uint32_t word(unsigned o)const{std::uint32_t v=0;for(unsigned i=0;i<4;++i)v|=std::uint32_t(*byte(address+o+i))<<(8*i);return v;}
  std::uint64_t quad(unsigned o)const{std::uint64_t v=0;for(unsigned i=0;i<8;++i)v|=std::uint64_t(*byte(address+o+i))<<(8*i);return v;}
- void write(unsigned o,std::uint64_t v,unsigned n)const{for(unsigned i=0;i<n;++i){const auto a=address+o+i;if((a>=0xa74f70u&&a<0xa75830u)||(a>=0xa79090u&&a<0xa7a210u))throw std::out_of_range("Omniverse read-only player geometry");*const_cast<std::uint8_t*>(byte(a))=static_cast<std::uint8_t>(v>>(8*i));}}
+ void write(unsigned o,std::uint64_t v,unsigned n)const{for(unsigned i=0;i<n;++i){const auto a=address+o+i;if((a>=0xa74f70u&&a<0xa75830u)||(a>=0xa79090u&&a<0xa7a210u))THKKD_THROW((std::out_of_range("Omniverse read-only player geometry")));*const_cast<std::uint8_t*>(byte(a))=static_cast<std::uint8_t>(v>>(8*i));}}
  void word(unsigned o,std::uint32_t v)const{write(o,v,4);}void quad(unsigned o,std::uint64_t v)const{write(o,v,8);}
 };
 }

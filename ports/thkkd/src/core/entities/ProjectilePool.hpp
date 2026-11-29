@@ -1,5 +1,6 @@
 // 恢复普通弹及第二组弹幕对象的分配、移除与逐帧调度，保持原槽位顺序。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/shared/ObjectRecord.hpp"
 #include <stdexcept>
 
@@ -21,12 +22,12 @@ struct ProjectileAllocation {
 
 inline std::int32_t allocate_projectile(ProjectilePools& pools, const ProjectileAllocation& input) {
     if (input.group > 3 || input.sound >= pools.sound_triggers.size())
-        throw std::out_of_range("Projectile allocation arguments outside recovered ranges");
+        THKKD_THROW((std::out_of_range("Projectile allocation arguments outside recovered ranges")));
     const auto group = input.group > 0 ? static_cast<std::uint32_t>(input.group) : 0u;
     const auto start = group ? (group - 1) * 1000u : 0u;
     const auto end = group ? group * 1000u : 3000u;
     const auto begin = pools.cursors[group];
-    if (begin < start || begin > end) throw std::out_of_range("Projectile cursor outside group");
+    if (begin < start || begin > end) THKKD_THROW((std::out_of_range("Projectile cursor outside group")));
     const auto initialize = [&](std::uint32_t index) {
         auto& bullet = pools.bullets[index];
         bullet.word(0, input.delayed ? 2u : 1u);
@@ -52,7 +53,7 @@ inline std::int32_t allocate_projectile(ProjectilePools& pools, const Projectile
 
 // 同时恢复返回寄存器结果，包含调用方未使用的偏移与商值。
 inline std::int32_t remove_projectile(ProjectilePools& pools, std::size_t index, std::int32_t mode) {
-    if (index >= pools.bullets.size()) throw std::out_of_range("Invalid projectile index");
+    if (index >= pools.bullets.size()) THKKD_THROW((std::out_of_range("Invalid projectile index")));
     auto& bullet = pools.bullets[index];
     auto result = static_cast<std::int32_t>(index * 0xf0);
     if (mode > 99 || !bullet.word(0x34)) {
@@ -64,7 +65,7 @@ inline std::int32_t remove_projectile(ProjectilePools& pools, std::size_t index,
             }
             result = static_cast<std::int32_t>(index * 0xf0);
         } else if (mode % 100 == 1) {
-            if (index >= pools.secondary.size()) throw std::out_of_range("Invalid secondary projectile index");
+            if (index >= pools.secondary.size()) THKKD_THROW((std::out_of_range("Invalid secondary projectile index")));
             pools.secondary[index].word(0x48, 0xffffffffu);
             result = static_cast<std::int32_t>(index * 0xc0);
         }

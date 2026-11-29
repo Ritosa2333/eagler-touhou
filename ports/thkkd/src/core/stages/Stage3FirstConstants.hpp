@@ -1,5 +1,6 @@
 // 原关底时间轴读取的binary64常量。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include <array>
 #include <cstdint>
 #include <stdexcept>
@@ -41,5 +42,5 @@ case 0x6d2688:return 0x3fd47ae147ae147bull;
 case 0x6d2690:return 0x3fd26e978d4fdf3bull;
 case 0x6d2698:return 0x3fd0a3d70a3d70a4ull;
 case 0x6d26a0:return 0xc022000000000000ull;
-default:throw std::out_of_range("Stage3 first constant");}}
+default:THKKD_THROW((std::out_of_range("Stage3 first constant")));}}
 }

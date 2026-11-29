@@ -1,5 +1,6 @@
 // 原文本与浮点常量的存储字节。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include <cstdint>
 #include <string_view>
 #include <stdexcept>
@@ -22,7 +23,7 @@ case 0x6c79d0:return {"\xc8\xa5\xc4\xc4\xc0\xef\xd3\xce\xd3\xbe\xa3\xbf",12};
 case 0x6c79e0:return {"\x52\x61\x6e\x6b\x20\x53\x65\x6c\x65\x63\x74",11};
 case 0x6c79ec:return {"\xc8\xa5\xc4\xc4\xc0\xef\xd3\xce\xd3\xbe\xa3\xbf",12};
 case 0xb411ce:return {"\x52\x65\x70\x6c\x61\x79",6};
-default:throw std::out_of_range("Menu start text address");}}
+default:THKKD_THROW((std::out_of_range("Menu start text address")));}}
 inline std::uint64_t constant(std::uint32_t address){switch(address){
 case 0x6a7eb8:return 0x406fe00000000000ull;
 case 0x6d1878:return 0x4050000000000000ull;
@@ -44,5 +45,5 @@ case 0x6d1dd0:return 0xc064000000000000ull;
 case 0x6d1edc:return 0x0000000043200000ull;
 case 0x6d1ee0:return 0x0000000043a00000ull;
 case 0x6d2ab0:return 0xc065400000000000ull;
-default:throw std::out_of_range("Menu start constant address");}}
+default:THKKD_THROW((std::out_of_range("Menu start constant address")));}}
 }

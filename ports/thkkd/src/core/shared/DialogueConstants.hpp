@@ -1,5 +1,6 @@
 // 原对话公共段和一面脚本的binary64常数与原编码文本。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include <array>
 #include <cstdint>
 #include <stdexcept>
@@ -33,7 +34,7 @@ case 0x6d22c8:return 0x4076000000000000ull;
 case 0x6d23d0:return 0x407c600000000000ull;
 case 0x6d23d8:return 0x4082400000000000ull;
 case 0x6d23e0:return 0x4075800000000000ull;
-default:throw std::out_of_range("Unknown dialogue constant");}}
+default:THKKD_THROW((std::out_of_range("Unknown dialogue constant")));}}
 inline constexpr std::array<std::uint8_t,1056> text_bytes{{
 0xb0,0xa1,0xa3,0xac,0xba,0xc3,0xc3,0xc6,0xc8,0xc8,0xb0,0xa1,0x00,0xd5,0xe2,0xcc,0xf5,0xba,0xd3,0xd3,0xd0,0xc3,0xbb,0xd3,
 0xd0,0xc9,0xee,0xb5,0xbd,0xbf,0xc9,0xd2,0xd4,0xd3,0xce,0xd3,0xbe,0xc4,0xd8,0xa3,0xbf,0x00,0xb5,0xc8,0xcf,0xc2,0x00,0xb2,
@@ -140,5 +141,5 @@ case 0x6c8894:return {reinterpret_cast<const char*>(text_bytes.data()+1000),10};
 case 0x6c88a0:return {reinterpret_cast<const char*>(text_bytes.data()+1011),22};
 case 0x6c88c0:return {reinterpret_cast<const char*>(text_bytes.data()+1034),8};
 case 0x6c88d4:return {reinterpret_cast<const char*>(text_bytes.data()+1043),12};
-default:throw std::out_of_range("Unknown dialogue text");}}
+default:THKKD_THROW((std::out_of_range("Unknown dialogue text")));}}
 }

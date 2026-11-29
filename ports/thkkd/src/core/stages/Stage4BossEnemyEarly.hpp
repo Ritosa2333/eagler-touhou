@@ -1,5 +1,6 @@
 // 原敌73..76；保留随机取得位置、分配失败、逐次除法与阶段公共尾部。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/Stage4BossEarlyArithmetic.hpp"
 #include "core/entities/EnemyPool.hpp"
 #include "core/entities/BossStageContext.hpp"
@@ -27,7 +28,7 @@ inline void update_stage4_boss_enemy_early(std::uint32_t behavior,Enemy& e,Proje
  }else if(behavior==76){
   const auto first=remainder(e.word(12),e.word(0x80));const bool second=first!=0&&remainder(e.word(12),e.word(0x80))==6;
   if(!first||second){std::uint64_t angle=0;for(std::uint32_t i=0;signed_word(i)<=signed_word(e.word(0x84));++i){const auto index=make(second?1u:0u);if(index>=0){auto& b=pool.bullets[static_cast<std::size_t>(index)];b.quad(0x40,constant(0x6d1a60));b.quad(0x48,constant(0x6d1af0));b.word(8,54);b.quad(0xa0,m.store(second?m.sub(q(0xb0),m.q(angle)):m.add(q(0xa8),m.q(angle))));b.quad(0xa8,p.reals[second?1:0]);b.quad(0xb0,0);b.quad(0xb8,boss.extra_reals[0]);b.word(0x78,second?1u:0u);}angle=m.store(m.add(m.q(angle),q(0xb8)));}const auto at=second?0xb0u:0xa8u;put(at,m.add(q(at),q(second?0xc8:0xc0)));}
- }else throw std::out_of_range("Stage4 early enemy outside73..76");
+ }else THKKD_THROW((std::out_of_range("Stage4 early enemy outside73..76")));
  if(!remainder(p.game_frame,100)){p.integers[3]=1-p.integers[3];pool.sound_triggers[44]=1;}
 }
 }

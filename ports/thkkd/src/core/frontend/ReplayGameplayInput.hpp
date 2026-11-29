@@ -1,5 +1,6 @@
 // 原6604C0输入前缀与Memory移动尾部；保留服务之间的即时字段写入。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/player/PlayerMovement.hpp"
 #include "core/player/PlayerShotFireContext.hpp"
 #include "core/shared/DialogueContext.hpp"
@@ -19,7 +20,7 @@ inline bool positive(std::uint32_t value){return value!=0&&!(value>>31);}
 inline bool above_39(std::uint32_t value){return value>39&&!(value>>31);}
 inline double real(std::uint64_t value){double out;std::memcpy(&out,&value,8);return out;}
 template<class Memory>std::uint32_t counter(Memory& memory,PlayerShotFireInput& input,std::uint32_t binding,bool replay,std::uint32_t return_site,std::uint32_t inherited_eax){
- if(replay&&binding>=16)throw ReplayGameplayInputTransfer{0xb42382,0x924682,0xb423a4,binding,return_site,inherited_eax};
+ if(replay&&binding>=16)THKKD_THROW((ReplayGameplayInputTransfer{0xb42382,0x924682,0xb423a4,binding,return_site,inherited_eax}));
  memory.reconcile();const auto raw=input.read_counter(binding);memory.reconcile();
  if(replay)return raw!=0?1u:0u;return binding<16?raw:0xffffffffu;
 }

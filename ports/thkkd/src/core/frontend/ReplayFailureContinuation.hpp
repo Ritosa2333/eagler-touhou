@@ -14,12 +14,12 @@ class Continuation {
  U pc_=0x64423d,known_=failure_ebx|failure_esp|failure_ebp|failure_esi|failure_edi;
  GameStartEntryRegisters& reg(){return frame_.registers;}
  U read(U pc,U a){pc_=pc;return memory_.word(a);}void write(U pc,U a,U v){pc_=pc;memory_.word(a,v);}
- std::uint64_t real(U pc,U a){pc_=pc;try{return loaded_real(memory_.quad(a));}catch(const GameStartEntryAccessFault&){throw GameStartEntryAccessFault{a,8,false};}}
+ std::uint64_t real(U pc,U a){pc_=pc;return loaded_real(memory_.quad(a));}
  void push(U pc,U value){reg().esp-=4;write(pc,reg().esp,value);}
  U pop(U pc){const auto value=read(pc,reg().esp);reg().esp+=4;return value;}
  void real_push(U subtract_pc,U write_pc,std::uint64_t value){pc_=subtract_pc;reg().esp-=8;pc_=write_pc;memory_.quad(reg().esp,value);}
  void call(U pc,U target_return){push(pc,target_return);}
- void returned(U expected){const auto actual=pop(pc_);if(actual!=expected)throw Transfer{actual};}
+ void returned(U expected){const auto actual=pop(pc_);if(actual!=expected)THKKD_THROW(Transfer{actual});}
  template<class F>auto synced(F f){memory_.reconcile();if constexpr(std::is_void_v<decltype(f())>){f();memory_.reconcile();}else{auto result=f();memory_.reconcile();return result;}}
  struct Math final:GameMath {Continuation& c;explicit Math(Continuation& x):c(x){}
   binary_float::Number sine(std::uint64_t x)override{return c.synced([&]{return c.math_.sine(x);});}
@@ -96,7 +96,7 @@ class Continuation {
   }
   known_&=~failure_eax;
  }
- void run(){
+ U run(){
   reg().ecx=read(0x644290,0xa8cd78);reg().ecx+=read(0x644296,0xa7eb98);write(0x64429c,0xa8cd78,reg().ecx);
   call(0x6442a2,0x6442a7);synced([&]{store_spell_records(r_.savedata,io_);});known_&=~failure_eax;returned(0x6442a7);
   if(read(0x6442a7,0xa7ea9c)==0)drop(read(0x6442b0,0xa7ea40),0x6442bc);
@@ -122,11 +122,19 @@ class Continuation {
    }
    reg().eax=read(0x644639,reg().ebp-12)+1u;known_|=failure_eax;write(0x64463f,reg().ebp-12,reg().eax);
   }
-  reg().esp=reg().ebp;reg().ebp=pop(0x6446b4);const auto target=pop(0x6446b5);throw Transfer{target};
+  reg().esp=reg().ebp;reg().ebp=pop(0x6446b4);const auto target=pop(0x6446b5);return target;
  }
 public:
  Continuation(GameStartEntryRefs refs,GameStartEntryGaps& gaps,GameStartEntryReplayContext& replay,GameStartEntryMachineFrame& frame,unsigned precision,GameMath& math,BossPhaseServices& services,SaveIO& save,const ReplayFailureContinuationPolicy& policy,const GameStartEntryMemoryExtensions& extras):r_(refs),memory_(refs.random),frame_(frame),host_(services),save_(save),math_(math),precision_(static_cast<RandomPrecision>(precision)),policy_(policy),math_api_(*this),io_(*this),death_api_(*this){bind_game_start_entry(memory_,r_,gaps,replay,true);memory_.bind_bytes(frame.stack_address,frame.stack.data(),frame.stack.size());for(auto x:extras)memory_.bind_bytes(x.address,x.data,x.size);memory_.seal();}
- ReplayFailureContinuationOutcome execute(){ReplayFailureContinuationOutcome out;memory_.reconcile();try{run();}catch(const Transfer& transfer){out.target=transfer.target;out.address=transfer.target;out.pc=transfer.target;out.bytes=1;out.kind=std::find(policy_.registered_return_targets.begin(),policy_.registered_return_targets.end(),transfer.target)!=policy_.registered_return_targets.end()?ReplayFailureContinuationKind::returned_target:ReplayFailureContinuationKind::fetch_transfer;}catch(const GameStartEntryAccessFault& fault){out.kind=fault.writing?ReplayFailureContinuationKind::write_fault:ReplayFailureContinuationKind::read_fault;out.address=fault.address;out.bytes=fault.bytes;out.pc=pc_;}out.registers=reg();out.exact_registers=known_;out.open_replay_handles=policy_.open_replay_handles;return out;}
+ ReplayFailureContinuationOutcome execute(){ReplayFailureContinuationOutcome out;memory_.reconcile();
+#ifdef __EXCEPTIONS
+  try{
+#endif
+   const auto target=run();out.target=target;out.address=target;out.pc=target;out.bytes=1;out.kind=std::find(policy_.registered_return_targets.begin(),policy_.registered_return_targets.end(),target)!=policy_.registered_return_targets.end()?ReplayFailureContinuationKind::returned_target:ReplayFailureContinuationKind::fetch_transfer;
+#ifdef __EXCEPTIONS
+  }catch(const Transfer& transfer){out.target=transfer.target;out.address=transfer.target;out.pc=transfer.target;out.bytes=1;out.kind=std::find(policy_.registered_return_targets.begin(),policy_.registered_return_targets.end(),transfer.target)!=policy_.registered_return_targets.end()?ReplayFailureContinuationKind::returned_target:ReplayFailureContinuationKind::fetch_transfer;}catch(const GameStartEntryAccessFault& fault){out.kind=fault.writing?ReplayFailureContinuationKind::write_fault:ReplayFailureContinuationKind::read_fault;out.address=fault.address;out.bytes=fault.bytes;out.pc=pc_;}
+#endif
+  out.registers=reg();out.exact_registers=known_;out.open_replay_handles=policy_.open_replay_handles;return out;}
 };
 }
 inline ReplayFailureContinuationOutcome continue_replay_failure(GameStartEntryRefs refs,GameStartEntryGaps& gaps,GameStartEntryReplayContext& replay,GameStartEntryMachineFrame& frame,unsigned precision,GameMath& math,BossPhaseServices& services,SaveIO& save,const ReplayFailureContinuationPolicy& policy,const GameStartEntryMemoryExtensions& extensions={}){replay_failure_detail::Continuation c(refs,gaps,replay,frame,precision,math,services,save,policy,extensions);return c.execute();}

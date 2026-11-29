@@ -1,5 +1,6 @@
 // 原敌93的20个难度/状态块；仅把重复的目标与出生字段提取为数据，写入顺序保持原样。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/Stage5BossEarlyArithmetic.hpp"
 namespace kaikeidou { namespace stage5_boss_early_detail {
 struct EnemyPhase {std::uint64_t x,y,b8_target,b8_divisor,c0_target,c0_divisor;std::uint32_t event_age,next_state;std::uint64_t reset_b8,reset_c0;bool spawn;};
@@ -154,5 +155,5 @@ case 18:
     b.word(0x84,3u);
     b.word(0x34,1u);
     break;
-default:throw std::out_of_range("Stage5 early phase has no spawn");}}
+default:THKKD_THROW((std::out_of_range("Stage5 early phase has no spawn")));}}
 }}

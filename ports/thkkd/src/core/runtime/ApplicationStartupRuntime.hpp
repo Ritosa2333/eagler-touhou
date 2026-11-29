@@ -1,12 +1,13 @@
 // 原配置和WinMain前置链的有界执行，文件与SDK返回均由显式宿主服务提供。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/runtime/ApplicationStartupContext.hpp"
 #include "core/runtime/ApplicationStartupProgram.hpp"
 #include <algorithm>
 namespace kaikeidou {
 namespace application_startup_detail {
 using U=std::uint32_t;using Q=std::uint64_t;
-inline U& reg(GameStartEntryRegisters& r,int i){switch(i){case 0:return r.eax;case 1:return r.ecx;case 2:return r.edx;case 3:return r.ebx;case 4:return r.esp;case 5:return r.ebp;case 6:return r.esi;case 7:return r.edi;default:throw std::logic_error("Startup register");}}
+inline U& reg(GameStartEntryRegisters& r,int i){switch(i){case 0:return r.eax;case 1:return r.ecx;case 2:return r.edx;case 3:return r.ebx;case 4:return r.esp;case 5:return r.ebp;case 6:return r.esi;case 7:return r.edi;default:THKKD_THROW((std::logic_error("Startup register")));}}
 inline U parity(U n){unsigned bits=0;for(unsigned i=0;i<8;++i)bits+=(n>>i)&1u;return(bits&1u)?0u:4u;}
 inline void flags(GameStartEntryRegisters&r,U a,U b,U value,bool subtract,bool logical){
  U f=parity(value)|(value==0?64u:0u)|((value>>24)&128u);
@@ -19,13 +20,25 @@ template<class Memory>class Engine {
  GameStartEntryRegisters& r;ApplicationStartupOutcome out;U pc;std::vector<Q> fpu;
  U address(const Operand&o){return o.value+(o.base<0?0:reg(r,o.base))+(o.index<0?0:reg(r,o.index)*o.scale);}
  std::uint8_t byte(U a){for(const auto& c:constants)if(a>=c.address&&a-c.address<c.size)return c.bytes[a-c.address];return memory.byte(a);}
- Q read(U a,U n){for(const auto& c:constants)if(a>=c.address&&Q(a)-c.address+n<=c.size){Q value=0;for(U i=0;i<n;++i)value|=Q(c.bytes[a-c.address+i])<<(i*8);return value;}try{auto bytes=memory.read(a,n);Q value=0;for(U i=0;i<n;++i)value|=Q(bytes[i])<<(i*8);return value;}catch(const GameStartEntryAccessFault&){throw GameStartEntryAccessFault{a,n,false};}}
- void write(U a,U n,Q value){std::uint8_t b[8]{};for(U i=0;i<n;++i)b[i]=static_cast<std::uint8_t>(value>>(i*8));try{memory.write(a,b,n);}catch(const GameStartEntryAccessFault&){throw GameStartEntryAccessFault{a,n,true};}}
- Q load(const Operand&o){if(o.kind==1)return reg(r,o.base);if(o.kind==2)return o.value;if(o.kind==3)return read(address(o),o.width);throw std::logic_error("Startup load operand");}
- void store(const Operand&o,Q value){if(o.kind==1){reg(r,o.base)=static_cast<U>(value);out.exact_registers|=1u<<o.base;}else if(o.kind==3)write(address(o),o.width,value);else throw std::logic_error("Startup store operand");}
+ Q read(U a,U n){for(const auto& c:constants)if(a>=c.address&&Q(a)-c.address+n<=c.size){Q value=0;for(U i=0;i<n;++i)value|=Q(c.bytes[a-c.address+i])<<(i*8);return value;}
+#ifdef __EXCEPTIONS
+  try{auto bytes=memory.read(a,n);Q value=0;for(U i=0;i<n;++i)value|=Q(bytes[i])<<(i*8);return value;}catch(const GameStartEntryAccessFault&){THKKD_THROW((GameStartEntryAccessFault{a,n,false}));}
+#else
+  std::uint8_t bytes[8]{};if(!memory.read_into(a,bytes,n))std::abort();Q value=0;for(U i=0;i<n;++i)value|=Q(bytes[i])<<(i*8);return value;
+#endif
+ }
+ void write(U a,U n,Q value){std::uint8_t b[8]{};for(U i=0;i<n;++i)b[i]=static_cast<std::uint8_t>(value>>(i*8));
+#ifdef __EXCEPTIONS
+  try{memory.write(a,b,n);}catch(const GameStartEntryAccessFault&){THKKD_THROW((GameStartEntryAccessFault{a,n,true}));}
+#else
+  memory.write(a,b,n);
+#endif
+ }
+ Q load(const Operand&o){if(o.kind==1)return reg(r,o.base);if(o.kind==2)return o.value;if(o.kind==3)return read(address(o),o.width);THKKD_THROW((std::logic_error("Startup load operand")));}
+ void store(const Operand&o,Q value){if(o.kind==1){reg(r,o.base)=static_cast<U>(value);out.exact_registers|=1u<<o.base;}else if(o.kind==3)write(address(o),o.width,value);else THKKD_THROW((std::logic_error("Startup store operand")));}
  void push(U value){const U next=r.esp-4u;write(next,4,value);r.esp=next;}
  U pop(){const U value=static_cast<U>(read(r.esp,4));r.esp+=4;return value;}
- std::string text(U a){std::string s;for(U i=0;i<0x100000;++i){const auto c=byte(a+i);if(!c)return s;s.push_back(static_cast<char>(c));}throw GameStartEntryAccessFault{a+0x100000u,1,false};}
+ std::string text(U a){std::string s;for(U i=0;i<0x100000;++i){const auto c=byte(a+i);if(!c)return s;s.push_back(static_cast<char>(c));}THKKD_THROW((GameStartEntryAccessFault{a+0x100000u,1,false}));}
  bool inside(U target)const{return std::any_of(program.begin(),program.end(),[&](const auto&i){return i.pc==target;});}
  void api(U target){
   const auto sp=r.esp;ApplicationStartupRequest request;request.api=target;request.source=pc;
@@ -49,7 +62,11 @@ template<class Memory>class Engine {
  }
 public:
  Engine(Memory&m,GameStartEntryMachineFrame&f,ApplicationStartupServices&s,const ApplicationStartupPolicy&p,U entry):memory(m),frame(f),services(s),policy(p),r(f.registers),pc(entry){}
- ApplicationStartupOutcome run(){memory.reconcile();try{for(;out.steps<policy.maximum_instructions;++out.steps){
+ ApplicationStartupOutcome run(){memory.reconcile();
+#ifdef __EXCEPTIONS
+  try{
+#endif
+   for(;out.steps<policy.maximum_instructions;++out.steps){
   out.source=pc;
   if(pc==0x653290){out.kind=ApplicationStartupKind::entered_outer;out.target=pc;memory.reconcile();return out;}
   if(pc==0x4f81df){out.kind=ApplicationStartupKind::security_cookie_failure;out.source=0x4f369a;out.target=pc;memory.reconcile();return out;}
@@ -73,11 +90,14 @@ public:
   case Op::op_ret:case Op::op_repz_ret:next=pop();if(a.kind)r.esp+=static_cast<U>(load(a));break;
   case Op::op_fld1:fpu.push_back(0x3ff0000000000000ull);break;
   case Op::op_fld:fpu.push_back(quiet(load(a)));break;
-  case Op::op_fstp:if(fpu.empty())throw std::logic_error("Startup x87 underflow");store(a,fpu.back());fpu.pop_back();break;
+  case Op::op_fstp:if(fpu.empty())THKKD_THROW((std::logic_error("Startup x87 underflow")));store(a,fpu.back());fpu.pop_back();break;
   }
   pc=next;
  }out.kind=ApplicationStartupKind::execution_limit;out.target=pc;
- }catch(const ApplicationStartupPlatformTransfer&transfer){out.kind=ApplicationStartupKind::platform_transfer;out.source=transfer.source;out.target=transfer.target;out.exact_registers=transfer.exact_registers;out.known_eflags=transfer.known_eflags;}catch(const GameStartEntryAccessFault&fault){out.kind=ApplicationStartupKind::memory_fault;out.source=pc;out.target=pc;out.fault_address=fault.address;out.fault_bytes=fault.bytes;out.writing=fault.writing;}memory.reconcile();return out;}
+#ifdef __EXCEPTIONS
+ }catch(const ApplicationStartupPlatformTransfer&transfer){out.kind=ApplicationStartupKind::platform_transfer;out.source=transfer.source;out.target=transfer.target;out.exact_registers=transfer.exact_registers;out.known_eflags=transfer.known_eflags;}catch(const GameStartEntryAccessFault&fault){out.kind=ApplicationStartupKind::memory_fault;out.source=pc;out.target=pc;out.fault_address=fault.address;out.fault_bytes=fault.bytes;out.writing=fault.writing;}
+#endif
+ memory.reconcile();return out;}
 };
 }
 template<class Memory>ApplicationStartupOutcome configure_application(Memory&memory,GameStartEntryMachineFrame&frame,ApplicationStartupContext&,ApplicationStartupServices&api,const ApplicationStartupPolicy&policy={}){return application_startup_detail::Engine<Memory>(memory,frame,api,policy,0x652f80).run();}

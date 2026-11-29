@@ -1,10 +1,11 @@
 // 原x87的有限binary32装载及最近偶数舍入写回，直接处理有效数以保留次正规边界。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/math/BinaryFloat.hpp"
 namespace kaikeidou::binary_float {
 inline Number finite_binary32(std::uint32_t bits) {
     const auto field = (bits >> 23) & 255u;
-    if (field == 255) throw std::domain_error("binary32 argument must be finite");
+    if (field == 255) THKKD_THROW((std::domain_error("binary32 argument must be finite")));
     Number number{std::uint64_t(bits & 0x7fffffu) << 40, static_cast<int>(field) - 127, (bits >> 31) != 0};
     if (field) number.mantissa |= std::uint64_t(1) << 63;
     else if (number.mantissa) {

@@ -1,4 +1,5 @@
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/OmniverseBehaviorEngine.hpp"
 namespace kaikeidou::omniverse_behavior_detail {
 inline void Engine::simple_projectile(){
@@ -17,6 +18,6 @@ inline void Engine::simple_projectile(){
  if(behavior==221){auto value=cosine(b.quad(160));put(64,m.add(m.mul(value,q(104)),q(64)));value=sine(b.quad(160));put(72,m.add(m.mul(value,q(104)),q(72)));if(signed_age()<=19)put(160,m.add(m.mul(m.i(b.word(120)),q(168)),q(160)));else if(signed_age()<=49){put(104,m.mul(q(104),m.c(0x6d1a10)));put(160,m.add(m.mul(m.i(b.word(120)),m.c(0x6d1918)),q(160)));}else if(signed_age()<=69){put(104,m.add(q(104),q(176)));put(160,m.add(m.mul(m.i(b.word(120)),m.c(0x6d1a08)),q(160)));}else put(104,m.add(m.mul(q(176),m.c(0x6d1a00)),q(104)));clip(0x6d19f0,0x6d19e8,0x6d19f0,0x6d19f8);return;}
  if(behavior==222||behavior==223){auto value=cosine(b.quad(176));put(64,m.add(m.mul(value,q(184)),q(160)));value=sine(b.quad(176));auto dy=m.mul(value,q(184));if(behavior==223)dy=m.mul(dy,m.c(0x6d18f0));put(72,m.add(dy,q(168)));if(behavior==222){put(176,m.add(q(176),q(192)));put(184,m.sub(q(184),q(200)));if(ge(m.c(0x6d1948),q(184)))b.word(0,0);}else{put(176,m.add(m.mul(m.i(b.word(120)),m.c(0x6d19e0)),q(176)));put(184,m.add(q(184),m.c(0x6d19d8)));if(le(m.c(0x6d19d0),q(184)))b.word(0,0);}return;}
  if(behavior==226){move();put(96,m.add(q(96),q(160)));clip(0x6d19a8,0x6d19a0,0x6d19a8,0x6d1998);return;}
- throw std::out_of_range("Omniverse simple projectile behavior");
+ THKKD_THROW((std::out_of_range("Omniverse simple projectile behavior")));
 }
 }

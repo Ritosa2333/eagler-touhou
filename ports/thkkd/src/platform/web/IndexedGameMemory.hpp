@@ -1,4 +1,5 @@
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include <memory>
 #include <set>
 
@@ -49,11 +50,14 @@ class GameStartEntryMemory {
         auto it=std::upper_bound(spans.begin(),spans.end(),at,[](Q address,const Span& span){return address<span.first;});
         if(it==spans.begin())return missing;--it;if(at>=it->last)return missing;return recent_=std::size_t(it-spans.begin());
     }
-    void copy_out(U address,std::uint8_t* out,std::size_t size,std::size_t index)const{
-        std::size_t done=0;while(done<size){const auto at=Q(address)+done;const auto& span=layout().spans[index];const auto& b=bindings_[span.bindings.front()];
+    bool try_copy_out(U address,std::uint8_t* out,std::size_t size,std::size_t index)const{
+        std::size_t done=0;while(done<size){if(index==missing)return false;const auto at=Q(address)+done;const auto& span=layout().spans[index];const auto& b=bindings_[span.bindings.front()];
             // 与原实现一致：从当前位置首个注册绑定复制到该绑定末尾。
             const auto count=std::min(size-done,b.size-std::size_t(at-b.address));std::memcpy(out+done,b.data+at-b.address,count);done+=count;if(done<size)index=find(Q(address)+done);
-        }
+        }return true;
+    }
+    void copy_out(U address,std::uint8_t* out,std::size_t size,std::size_t index)const{
+        if(!try_copy_out(address,out,size,index))THKKD_THROW((GameStartEntryAccessFault{address,static_cast<U>(size),false}));
     }
     void build_runs(){
         if(!runs_dirty_)return;runs_.clear();
@@ -72,14 +76,14 @@ class GameStartEntryMemory {
     }
 public:
     explicit GameStartEntryMemory(Random& random):random_(random),random_word_(random.cursor()){bind(0xa74c08,random_word_);}
-    void bind_bytes(U address,void* data,std::size_t size){if(sealed_)throw std::logic_error("Game start mapping already sealed");if(size){bindings_.push_back({address,size,static_cast<std::uint8_t*>(data)});changed_layout(address,size);}}
+    void bind_bytes(U address,void* data,std::size_t size){if(sealed_)THKKD_THROW(std::logic_error("Game start mapping already sealed"));if(size){bindings_.push_back({address,size,static_cast<std::uint8_t*>(data)});changed_layout(address,size);}}
     template<class T>void bind(U address,T& value){bind_bytes(address,&value,sizeof(value));}
-    void bind_runtime_bytes(U address,void* data,std::size_t size){for(const auto& b:bindings_)if(Q(address)<Q(b.address)+b.size&&Q(b.address)<Q(address)+size)throw std::logic_error("Game start allocation overlaps owned memory");if(size){bindings_.push_back({address,size,static_cast<std::uint8_t*>(data)});changed_layout(address,size);}}
+    void bind_runtime_bytes(U address,void* data,std::size_t size){for(const auto& b:bindings_)if(Q(address)<Q(b.address)+b.size&&Q(b.address)<Q(address)+size)THKKD_THROW(std::logic_error("Game start allocation overlaps owned memory"));if(size){bindings_.push_back({address,size,static_cast<std::uint8_t*>(data)});changed_layout(address,size);}}
     void seal(){
         std::vector<std::uint8_t*> pointers;
         for(const auto& span:layout().spans){if(span.bindings.size()<2)continue;
             for(Q at=span.first;at<span.last;++at){pointers.clear();for(auto i:span.bindings){const auto& b=bindings_[i];pointers.push_back(b.data+at-b.address);}std::sort(pointers.begin(),pointers.end());pointers.erase(std::unique(pointers.begin(),pointers.end()),pointers.end());
-                const auto byte=*pointers.front();for(auto* p:pointers)if(*p!=byte)throw std::logic_error("Game start initial aliases disagree");
+                const auto byte=*pointers.front();for(auto* p:pointers)if(*p!=byte)THKKD_THROW(std::logic_error("Game start initial aliases disagree"));
                 runs_dirty_=true;aliases_.push_back({U(at),alias_values_.size(),pointers.size()});previous_.push_back(byte);alias_values_.insert(alias_values_.end(),pointers.begin(),pointers.end());
             }
         }sealed_=true;
@@ -88,22 +92,27 @@ public:
         std::vector<std::array<U,2>> input;for(const auto& b:bindings_)input.push_back({b.address,U(b.size)});std::sort(input.begin(),input.end());
         std::vector<std::array<U,2>> out;for(auto r:input){if(!out.empty()&&r[0]<=out.back()[0]+out.back()[1])out.back()[1]=std::max(out.back()[1],r[0]+r[1]-out.back()[0]);else out.push_back(r);}return out;
     }
+    template<class F> void for_each_binding(F&& f)const{
+        for(const auto& b:bindings_)f(b.address,b.size,b.data);
+    }
     void reconcile(){
         if(random_.cursor()!=random_word_)random_word_=random_.cursor();build_runs();
         for(const auto& run:runs_){bool unchanged=true;for(auto* p:run.sources)if(std::memcmp(p,previous_.data()+run.first,run.count)!=0){unchanged=false;break;}if(unchanged)continue;
             for(auto i=run.first;i<run.first+run.count;++i){const auto& alias=aliases_[i];auto value=previous_[i];bool changed=false;
-                for(std::size_t j=0;j<alias.count;++j){auto* p=alias_values_[alias.offset+j];if(*p!=previous_[i]){if(changed&&*p!=value)throw std::logic_error("Game start callback aliases disagree");value=*p;changed=true;}}
+                for(std::size_t j=0;j<alias.count;++j){auto* p=alias_values_[alias.offset+j];if(*p!=previous_[i]){if(changed&&*p!=value)THKKD_THROW(std::logic_error("Game start callback aliases disagree"));value=*p;changed=true;}}
                 if(changed){for(std::size_t j=0;j<alias.count;++j)*alias_values_[alias.offset+j]=value;previous_[i]=value;}
             }
         }commit_random();
     }
+    bool read_into(U address,std::uint8_t* out,std::size_t size)const{return try_copy_out(address,out,size,find(address));}
+    bool try_byte(U address,std::uint8_t& out)const{const auto index=find(address);if(index==missing)return false;const auto& b=bindings_[layout().spans[index].bindings.front()];out=b.data[address-b.address];return true;}
     std::vector<std::uint8_t> read(U address,std::size_t size)const{const auto index=find(address);std::vector<std::uint8_t> out(size);copy_out(address,out.data(),size,index);return out;}
-    void write(U address,const std::uint8_t* bytes,std::size_t size){const auto index=find(address);const Q end=Q(address)+size;affected(address,size,index,[&](const Binding& b){const auto first=std::max(Q(address),Q(b.address)),last=std::min(end,Q(b.address)+b.size);if(first<last)std::memcpy(b.data+first-b.address,bytes+first-address,std::size_t(last-first));});accept_aliases();commit_random();}
-    void clear(U address,std::size_t size){const auto index=find(address);const Q end=Q(address)+size;affected(address,size,index,[&](const Binding& b){const auto first=std::max(Q(address),Q(b.address)),last=std::min(end,Q(b.address)+b.size);if(first<last)std::memset(b.data+first-b.address,0,std::size_t(last-first));});accept_aliases();commit_random();}
+    void write(U address,const std::uint8_t* bytes,std::size_t size){const auto index=find(address);if(index==missing&&size)THKKD_THROW((GameStartEntryAccessFault{address,static_cast<U>(size),true}));const Q end=Q(address)+size;affected(address,size,index,[&](const Binding& b){const auto first=std::max(Q(address),Q(b.address)),last=std::min(end,Q(b.address)+b.size);if(first<last)std::memcpy(b.data+first-b.address,bytes+first-address,std::size_t(last-first));});accept_aliases();commit_random();}
+    void clear(U address,std::size_t size){const auto index=find(address);if(index==missing&&size)THKKD_THROW((GameStartEntryAccessFault{address,static_cast<U>(size),true}));const Q end=Q(address)+size;affected(address,size,index,[&](const Binding& b){const auto first=std::max(Q(address),Q(b.address)),last=std::min(end,Q(b.address)+b.size);if(first<last)std::memset(b.data+first-b.address,0,std::size_t(last-first));});accept_aliases();commit_random();}
     void write(U address,const std::vector<std::uint8_t>& bytes){write(address,bytes.data(),bytes.size());}
-    std::uint8_t byte(U address)const{const auto index=find(address);const auto& b=bindings_[layout().spans[index].bindings.front()];return b.data[address-b.address];}
-    U word(U address)const{std::uint8_t bytes[4];const auto index=find(address);copy_out(address,bytes,4,index);return read_u32(bytes);}
-    Q quad(U address)const{return Q(word(address))|(Q(word(address+4))<<32);}
+    std::uint8_t byte(U address)const{const auto index=find(address);if(index==missing)THKKD_THROW((GameStartEntryAccessFault{address,1,false}));const auto& b=bindings_[layout().spans[index].bindings.front()];return b.data[address-b.address];}
+    U word(U address)const{std::uint8_t bytes[4];copy_out(address,bytes,4,find(address));return read_u32(bytes);}
+    Q quad(U address)const{std::uint8_t bytes[8];copy_out(address,bytes,8,find(address));return Q(read_u32(bytes))|(Q(read_u32(bytes+4))<<32);}
     void word(U address,U value){std::uint8_t bytes[4];for(unsigned i=0;i<4;++i)bytes[i]=std::uint8_t(value>>(8*i));write(address,bytes,4);}
     void quad(U address,Q value){std::uint8_t bytes[8];for(unsigned i=0;i<8;++i)bytes[i]=std::uint8_t(value>>(8*i));write(address,bytes,8);}
     void byte(U address,std::uint8_t value){write(address,&value,1);}

@@ -1,5 +1,6 @@
 // EX中Boss原binary64常量及符卡名称原字节。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include <array>
 #include <cstdint>
 #include <stdexcept>
@@ -52,10 +53,10 @@ case 0x6d2aa0:return 0x4074800000000000ull;
 case 0x6d2fa0:return 0x406fc00000000000ull;
 case 0x6d2fb0:return 0x3fa0e5604189374cull;
 case 0x6d2fb8:return 0x3fc810624dd2f1aaull;
-default:throw std::out_of_range("EX midboss constant");}}
+default:THKKD_THROW((std::out_of_range("EX midboss constant")));}}
 inline const char* spell_name(std::uint32_t a){switch(a){
 case 0x6c5f8c:return "\xc2\xfa\xb3\xb1\xa1\xb8\xd1\xce\xd3\xaf\xd6\xe9\xa1\xb9";
 case 0x6c5f9c:return "\xc2\xe4\xb3\xb1\xa1\xb8\xd1\xce\xb8\xc9\xd6\xe9\xa1\xb9";
 case 0x6c5fac:return "\xc9\xf1\xc3\xd8\xa1\xb8\xb3\xf6\xd1\xce\xb5\xc4\xc9\xf1\xc3\xd8\xca\xaf\xbe\xca\xa1\xb9";
-default:throw std::out_of_range("EX midboss spell name");}}
+default:THKKD_THROW((std::out_of_range("EX midboss spell name")));}}
 }}

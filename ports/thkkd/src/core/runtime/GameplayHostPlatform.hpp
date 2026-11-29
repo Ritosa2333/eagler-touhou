@@ -1,5 +1,6 @@
 // 共同宿主的平台桥只提交原实参与有序写入，恢复后的数值和状态计算仍在既有模块内。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/frontend/MenuScenePlatform.hpp"
 #include "core/frontend/MenuSceneInput.hpp"
 #include "core/frontend/MenuPresentation.hpp"
@@ -41,13 +42,13 @@ public:
  MenuPresentationRegisters draw_formatted(U x,U y,U ink,std::string_view text,bool number,Q value)override{std::vector<U> words{x,y,ink};if(number){words.push_back(U(value));words.push_back(U(value>>32));}auto out=p_.call(0x437f00,std::move(words),{text});return {out.eax,out.ecx};}
  U now_count(U flag)override{return p_.call(0x437fd0,{flag}).eax;}
  void sleep_ms(U milliseconds)override{p_.call(0x69722c,{milliseconds});}
- void change_stage_resources(std::int32_t)override{throw std::logic_error("Gameplay presentation resource dispatch belongs to lifecycle services");}
- void present_component(MenuStartComponent)override{throw std::logic_error("Gameplay presentation cannot dispatch a menu body");}
- void draw_help(std::string_view,std::string_view)override{throw std::logic_error("Gameplay presentation has no menu help call");}
- void move_cursor(U,U)override{throw std::logic_error("Gameplay FPS is owned by explicit frame callback");}
- void present_cursor()override{throw std::logic_error("Gameplay throttle is owned by Outer");}
- void menu_body(U)override{throw std::logic_error("Gameplay presentation cannot dispatch a menu body");}
- void replay_ui_route()override{throw std::logic_error("Replay UI is owned by menu runtime");}
+ void change_stage_resources(std::int32_t)override{THKKD_THROW((std::logic_error("Gameplay presentation resource dispatch belongs to lifecycle services")));}
+ void present_component(MenuStartComponent)override{THKKD_THROW((std::logic_error("Gameplay presentation cannot dispatch a menu body")));}
+ void draw_help(std::string_view,std::string_view)override{THKKD_THROW((std::logic_error("Gameplay presentation has no menu help call")));}
+ void move_cursor(U,U)override{THKKD_THROW((std::logic_error("Gameplay FPS is owned by explicit frame callback")));}
+ void present_cursor()override{THKKD_THROW((std::logic_error("Gameplay throttle is owned by Outer")));}
+ void menu_body(U)override{THKKD_THROW((std::logic_error("Gameplay presentation cannot dispatch a menu body")));}
+ void replay_ui_route()override{THKKD_THROW((std::logic_error("Replay UI is owned by menu runtime")));}
 };
 class GameplayHostBossSprites final:public BossSpriteServices {
  GameplayHostPlatform& p_;GameplayHostPresentation& drawing_;const EffectShake& shake_;unsigned precision_;
@@ -63,7 +64,7 @@ public:
  GameplayHostMeshes(GameplayHostPlatform&p,BackgroundMeshPool&pool):p_(p),pool_(pool){}
  std::int32_t set_clip(std::int32_t l,std::int32_t t,std::int32_t r,std::int32_t b)override{return static_cast<std::int32_t>(p_.call(0x40dd90,{std::uint32_t(l),std::uint32_t(t),std::uint32_t(r),std::uint32_t(b)}).eax);}
  std::int32_t draw_triangles(const std::uint8_t* vertices,std::uint32_t count,std::uint32_t graph,std::uint32_t transparent)override{
-  const auto start=reinterpret_cast<std::uintptr_t>(pool_.meshes.data()),at=reinterpret_cast<std::uintptr_t>(vertices);if(at<start||at-start>=sizeof(pool_.meshes))throw std::logic_error("Mesh vertices must reference the shared pool");const auto address=0xa82f90u+static_cast<std::uint32_t>(at-start);return static_cast<std::int32_t>(p_.call(0x41dd00,{address,count,graph,transparent}, {},std::vector<std::uint8_t>(vertices,vertices+count*3u*24u)).eax);
+  const auto start=reinterpret_cast<std::uintptr_t>(pool_.meshes.data()),at=reinterpret_cast<std::uintptr_t>(vertices);if(at<start||at-start>=sizeof(pool_.meshes))THKKD_THROW((std::logic_error("Mesh vertices must reference the shared pool")));const auto address=0xa82f90u+static_cast<std::uint32_t>(at-start);return static_cast<std::int32_t>(p_.call(0x41dd00,{address,count,graph,transparent}, {},std::vector<std::uint8_t>(vertices,vertices+count*3u*24u)).eax);
  }
 };
 }

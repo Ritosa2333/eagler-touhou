@@ -1,5 +1,6 @@
 // 原 5E6DC0..5E6F6F：菜单进度解锁，保留索引乘加的32位回绕和读取顺序。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/frontend/SaveData.hpp"
 #include <stdexcept>
 
@@ -9,7 +10,7 @@ inline std::uint32_t progress_word(const SaveData& data, std::uint32_t difficult
     std::uint32_t character, std::uint32_t weapon, std::uint32_t stage) {
     const std::uint32_t offset = difficulty * 252u + character * 84u + weapon * 28u + stage * 4u;
     if (offset / 4u >= data.progress.size())
-        throw std::out_of_range("Menu unlock read outside progress table");
+        THKKD_THROW((std::out_of_range("Menu unlock read outside progress table")));
     return data.progress[offset / 4u];
 }
 }

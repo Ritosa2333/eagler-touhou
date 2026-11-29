@@ -1,5 +1,6 @@
 // 原65F630/6602E0/6603F0的中心滚动、顶点、透明度、整行排序与显示边界。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/StageResourceContext.hpp"
 #include "core/shared/BackgroundMeshPresentationServices.hpp"
 #include "core/math/BinaryFloat32.hpp"
@@ -25,7 +26,7 @@ inline void update(BackgroundMeshPool& pool,unsigned precision){
  constexpr std::array<std::array<std::uint32_t,2>,6> axes{{{{0xbf800000u,0x3f800000u}},{{0x3f800000u,0x3f800000u}},{{0xbf800000u,0xbf800000u}},{{0x3f800000u,0xbf800000u}},{{0xbf800000u,0xbf800000u}},{{0x3f800000u,0x3f800000u}}}};
  const auto half=binary64(0x3fe0000000000000ull),two=binary64(0x4000000000000000ull),three=binary64(0x4008000000000000ull),full=binary64(0x406fe00000000000ull);
  for(std::uint32_t index=0;signed_word(index)<signed_word(pool.count);++index){auto& mesh=pool.meshes.at(index);const auto q=[&](std::size_t off){return finite_binary32(mesh.word(off));};
-  if(signed_word(mesh.word(56))>11)throw std::out_of_range("Background mesh rows exceed recovered initializer domain");
+  if(signed_word(mesh.word(56))>11)THKKD_THROW((std::out_of_range("Background mesh rows exceed recovered initializer domain")));
   for(std::uint32_t row=0;signed_word(row)<signed_word(mesh.word(56));++row){const auto base=0x3cu+row*0x9cu;mesh.word(base+8,to_binary32(sub(q(base+8),three)));
    for(unsigned vertex=0;vertex<6;++vertex){const auto at=base+vertex*24;const auto x=finite_binary32(axes[vertex][0]),y=finite_binary32(axes[vertex][1]);
     switch(mesh.word(0)){
@@ -53,7 +54,7 @@ inline void update(BackgroundMeshPool& pool,unsigned precision){
 }
 inline void sort(BackgroundMeshPool& pool){
  for(std::uint32_t index=0;signed_word(index)<signed_word(pool.count);++index){auto& mesh=pool.meshes.at(index);
-  if(signed_word(mesh.word(56))>11)throw std::out_of_range("Background mesh rows exceed recovered initializer domain");
+  if(signed_word(mesh.word(56))>11)THKKD_THROW((std::out_of_range("Background mesh rows exceed recovered initializer domain")));
   for(std::uint32_t i=0;signed_word(i)<signed_word(mesh.word(56));++i)for(std::uint32_t j=i+1;signed_word(j)<signed_word(mesh.word(56));++j)
    if(greater(binary_float::finite_binary32(mesh.word(0x44+j*0x9c)),binary_float::finite_binary32(mesh.word(0x44+i*0x9c))))swap_rows(mesh,i,j);
  }
@@ -68,7 +69,7 @@ inline void present_background_meshes(BackgroundMeshPool& pool,const std::uint32
  if(scene==0){update(pool,precision);sort(pool);}
  services.set_clip(32,16,416,464);
  for(std::uint32_t index=0;signed_word(index)<signed_word(pool.count);++index){auto& mesh=pool.meshes.at(index);
-  if(signed_word(mesh.word(56))>11)throw std::out_of_range("Background mesh rows exceed recovered initializer domain");
+  if(signed_word(mesh.word(56))>11)THKKD_THROW((std::out_of_range("Background mesh rows exceed recovered initializer domain")));
   for(std::uint32_t row=0;signed_word(row)<signed_word(mesh.word(56));++row)services.draw_triangles(mesh.data.data()+0x48+row*0x9c,2,mesh.word(4),1);
  }
  services.set_clip(0,0,640,480);

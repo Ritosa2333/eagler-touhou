@@ -1,4 +1,5 @@
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/OmniverseTimelineView.hpp"
 #include "core/stages/OmniverseTimelineArithmetic.hpp"
 #include "core/stages/OmniverseTimelineEmitter.hpp"
@@ -8,7 +9,7 @@ struct Engine{
  OmniverseTimelineState& s;Random& random;RandomPrecision precision;GameMath& math;OmniverseTimelineServices& services;
  PlayerShotFireInput& input;const std::array<std::uint32_t,9>& bindings;const PlayerShotFireContext& fire;std::uint32_t boss;Arithmetic m;
  StageTimeline& t(){return s.timeline;}std::uint32_t frame(){return t().frame;}std::int64_t signed_frame(){return signed_word(frame());}
- std::uint32_t& integer(unsigned i){return s.parameters.integers.at(i);}std::uint64_t& real(unsigned i){if(i<2)return s.parameters.reals[i];if(i<4)return s.boss.extra_reals[i-2];if(i==4)return s.extra.real_4;throw std::out_of_range("Omniverse real index");}
+ std::uint32_t& integer(unsigned i){return s.parameters.integers.at(i);}std::uint64_t& real(unsigned i){if(i<2)return s.parameters.reals[i];if(i<4)return s.boss.extra_reals[i-2];if(i==4)return s.extra.real_4;THKKD_THROW((std::out_of_range("Omniverse real index")));}
  std::uint32_t character(){return s.lifecycle.character;}View enemy_at(std::uint32_t i){return {s,0xa87fe8u+i*248u};}View enemy(){return enemy_at(boss);}View bullet(std::uint32_t i){return {s,0xa8e660u+i*240u};}View secondary(std::uint32_t i){return {s,0xa8ce60u+i*192u};}View item(std::uint32_t i){return {s,0xa758b0u+i*64u};}View effect_view(std::uint32_t i){return {s,0xa735c0u+i*112u};}
  Number q(unsigned o){return m.q(enemy().quad(o));}void put(unsigned o,Number n){enemy().quad(o,m.store(n));}
  Number cosine(std::uint64_t a){return omniverse_timeline_cosine(math,a);}Number sine(std::uint64_t a){return omniverse_timeline_sine(math,a);}

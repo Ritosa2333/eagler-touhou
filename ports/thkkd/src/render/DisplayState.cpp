@@ -16,12 +16,12 @@ void DisplayState::snapshot(GameStartEntryMemory& source){
     source.reconcile();
     for(auto region:source.regions()){
         if(std::uint64_t(region[0])+region[1]>data.size())continue;
-        auto bytes=source.read(region[0],region[1]);std::copy(bytes.begin(),bytes.end(),data.begin()+region[0]);
+        source.read_into(region[0],data.data()+region[0],region[1]);
     }
     reg.fill(0);reg[4]=0x1808000;reg[5]=reg[4];stack_size=0;control=precision==24?0x7f:precision==53?0x27f:0x37f;fstatus=0;
 }
 [[noreturn]]void DisplayState::fail(const char* reason)const{
-    std::ostringstream message;message<<reason<<" at "<<std::hex<<pc;throw std::runtime_error(message.str());
+    std::ostringstream message;message<<reason<<" at "<<std::hex<<pc;THKKD_THROW(std::runtime_error(message.str()));
 }
 DisplayState::U DisplayState::alu(Alu operation,U left,U right,unsigned width){
     U mask=width==32?0xffffffffu:(1u<<width)-1u,sign=1u<<(width-1);left&=mask;right&=mask;U result=0;

@@ -1,5 +1,6 @@
 // 从 Replay 1.5 补丁的指令与文件样本恢复的字节格式。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include <array>
 #include <cstdint>
 #include <stdexcept>
@@ -48,12 +49,12 @@ struct Replay {
     std::uint32_t checksum = 0;
 
     static Replay parse(const std::vector<std::uint8_t>& data) {
-        if (data.size() < footer_size) throw std::runtime_error("Replay footer truncated");
+        if (data.size() < footer_size) THKKD_THROW((std::runtime_error("Replay footer truncated")));
         Replay result;
         const auto count = data.size() - footer_size;
         const auto* tail = data.data() + count;
         for (std::size_t i = 0; i < 7; ++i) result.metadata[i] = read_u32(tail + i * 4);
-        if (result.metadata[5] != count) throw std::runtime_error("Replay input count mismatch");
+        if (result.metadata[5] != count) THKKD_THROW((std::runtime_error("Replay input count mismatch")));
         result.inputs.assign(data.begin(), data.begin() + count);
         for (std::size_t i = 0; i < 8; ++i) {
             result.player_name[i] = tail[28 + i];
@@ -63,7 +64,7 @@ struct Replay {
         result.accumulator = read_u32(tail + 54);
         result.checksum = read_u32(tail + 58);
         if (result.checksum != replay_checksum(result.accumulator, read_u32(tail + 28), read_u32(tail + 32)))
-            throw std::runtime_error("Replay footer checksum mismatch");
+            THKKD_THROW((std::runtime_error("Replay footer checksum mismatch")));
         return result;
     }
 

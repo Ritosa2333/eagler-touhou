@@ -1,5 +1,6 @@
 // 为原 x87 数值路径恢复的有限数运算，使用整数实现指定精度的最近偶数舍入。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include <cstdint>
 #include <stdexcept>
 #include <utility>
@@ -49,7 +50,7 @@ inline Number integer(std::uint32_t bits) {
 }
 inline Number binary64(std::uint64_t bits) {
     const auto field = static_cast<unsigned>((bits >> 52) & 2047);
-    if (field == 2047) throw std::domain_error("Random argument must be finite");
+    if (field == 2047) THKKD_THROW((std::domain_error("Random argument must be finite")));
     Number number{(bits & 0xfffffffffffffull) << 11, static_cast<int>(field) - 1023, (bits >> 63) != 0};
     if (field) number.mantissa |= std::uint64_t(1) << 63;
     else if (number.mantissa) {
@@ -158,7 +159,7 @@ inline std::uint64_t to_binary64(Number number) {
 }
 inline std::uint32_t truncate(Number number) {
     if (!number.mantissa || number.exponent < 0) return 0;
-    if (number.exponent > 31) throw std::range_error("Random integer conversion overflow");
+    if (number.exponent > 31) THKKD_THROW((std::range_error("Random integer conversion overflow")));
     const auto magnitude = static_cast<std::uint32_t>(number.mantissa >> (63 - number.exponent));
     return number.negative ? 0u - magnitude : magnitude;
 }

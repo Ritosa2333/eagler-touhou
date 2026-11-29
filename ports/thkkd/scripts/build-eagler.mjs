@@ -16,18 +16,21 @@ const version=readFileSync(resolve(sdk,'upstream/emscripten/emscripten-version.t
 if(version!=='6.0.9')throw Error(`Expected Emscripten 6.0.9, got ${version}`);
 const walk=p=>readdirSync(p,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(resolve(p,e.name)):[resolve(p,e.name)]);
 const sources=probe?[resolve(root,'tests/support/opening_probe.cpp')]:[
-    resolve(root,presentationProbe?'tests/support/presentation_probe.cpp':'src/platform/web/Main.cpp'),resolve(root,'src/platform/web/WebHost.cpp'),
-    ...walk(resolve(root,'src/render')).filter(p=>p.endsWith('.cpp')),
+    resolve(root,presentationProbe?'tests/support/presentation_probe.cpp':'src/platform/web/Main.cpp'),
+    resolve(root,'src/platform/web/WebHost.cpp'),
+    resolve(root,'src/platform/web/NativeDisplayData.cpp'),
+    resolve(root,'src/platform/web/NativeRenderLowered.cpp'),
+    resolve(root,'src/platform/web/NativeRenderDialogue.cpp'),
 ];
 const loader=resolve(build,probe?'core-probe.cjs':presentationProbe?'presentation-probe.mjs':'thkkd.mjs');
-const flags=['-std=c++17','-O2','-g0','-fexceptions','-fno-fast-math','-ffp-contract=off','-Wno-c++11-narrowing',
+const flags=['-std=c++17',probe?'-O2':'-O3','-g0',probe?'-fexceptions':'-fno-exceptions',...(probe?[]:['-fno-rtti']),'-fno-fast-math','-ffp-contract=off','-Wno-c++11-narrowing',
     '-include',resolve(root,'src/platform/web/WebMemory.hpp'),
     '-I'+resolve(root,'src'),'-I'+resolve(root,'tests/support'),'-I'+resolve(root,'tests/compat'),'-I'+resolve(common,'include'),
     '-sALLOW_MEMORY_GROWTH=1','-sSTACK_SIZE=8388608','-sINITIAL_MEMORY=134217728',
     '-sMAXIMUM_MEMORY=1073741824','-sFILESYSTEM=1','-sEXIT_RUNTIME=0'];
 if(probe)flags.push('-sENVIRONMENT=node','-sEXIT_RUNTIME=1','-sNODERAWFS=1');
 else flags.push('--no-entry','-sMODULARIZE=1','-sEXPORT_ES6=1','-sENVIRONMENT=web','-lidbfs.js',
-    '-sEXPORTED_RUNTIME_METHODS=FS,IDBFS,HEAPU8,HEAPU32,UTF8ToString');
+    '-sEXPORTED_RUNTIME_METHODS=FS,IDBFS,HEAPU8,HEAP32,HEAPU32,HEAPF32,HEAPF64,UTF8ToString');
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const inputs=Object.fromEntries([...new Set([...walk(resolve(root,'src')), ...walk(resolve(root,'tests/support'))])].filter(p=>/\.(cpp|hpp|inc)$/.test(p)).sort().map(p=>[relative(root,p).replaceAll('\\','/'),sha(readFileSync(p))]));
 if(args.has('--print-inputs')){console.log(JSON.stringify({schema:'eagler-touhou/runtime-inputs/1',directory:'thkkd',variant:'normal',translationUnits:sources.map(p=>relative(root,p).replaceAll('\\','/')),inputs,compilerFlags:flags},null,2));}
@@ -40,10 +43,11 @@ else {
         const objects=[];
         for(const source of sources){
             const rendering=source.includes(resolve(root,'src/render'));
+            const unitFlags=source.endsWith('NativeRenderDialogue.cpp')?compileFlags.map(f=>f==='-O3'?'-O1':f):compileFlags;
             const headers=Object.entries(inputs).filter(([name])=>/\.(hpp|inc)$/.test(name)&&(!rendering||name.startsWith('src/core/')||name.startsWith('src/render/')||['src/platform/web/WebMemory.hpp','src/platform/web/IndexedGameMemory.hpp'].includes(name)));
-            const identity=sha(JSON.stringify({version,flags:compileFlags,headers,source:sha(readFileSync(source))}));
+            const identity=sha(JSON.stringify({version,flags:unitFlags,headers,source:sha(readFileSync(source))}));
             const object=resolve(build,'objects',relative(root,source)+'.o'),stamp=object+'.sha256';mkdirSync(dirname(object),{recursive:true});
-            if(!existsSync(object)||!existsSync(stamp)||readFileSync(stamp,'utf8')!==identity){run([...compileFlags,'-c',source,'-o',object]);writeFileSync(stamp,identity);}
+            if(!existsSync(object)||!existsSync(stamp)||readFileSync(stamp,'utf8')!==identity){run([...unitFlags,'-c',source,'-o',object]);writeFileSync(stamp,identity);}
             objects.push(object);
         }
         run([...flags,...objects,...(args.has('--symbols')?['--emit-symbol-map']:[]),'-o',loader]);

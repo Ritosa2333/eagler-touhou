@@ -1,149 +1,440 @@
-// 绘制命令由逻辑步产生；额外呈现帧只读取命令快照。
-import {commandMotion} from './presentation-motion.mjs';
-const triangleVertices=[0,1,2,0,2,3];
-const vertexFloats=16;
-const whiteTint=[1,1,1,1],flatDepth=[1,.5,1,.5,1,.5,1,.5];
+// WebGL2 GPU 实例化渲染管线：C++ 线性实例缓冲零拷贝直传、SDF 圆环、GL 状态与 Uniform 缓存、支持低延迟画布与单图集文本。
+const INSTANCE_STRIDE = 52; // bytes: 13 * 4
+const FREE_VERT_STRIDE = 40; // bytes: 10 * 4
+const TEXT_CMD_STRIDE = 48; // bytes: 12 * 4
+const BATCH_STRIDE = 28; // bytes: 7 * 4
+
+export const rgb = value => [(value >>> 16 & 255) / 255, (value >>> 8 & 255) / 255, (value & 255) / 255, 1];
+
 export class Renderer {
-  constructor(canvas){
-    this.canvas=canvas;this.gl=canvas.getContext('webgl2',{alpha:false,antialias:false,preserveDrawingBuffer:true});
-    if(!this.gl)throw Error('海惠堂需要 WebGL 2');
-    const gl=this.gl;
-    const shader=(kind,source)=>{const s=gl.createShader(kind);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;};
-    const program=gl.createProgram();
-    gl.attachShader(program,shader(gl.VERTEX_SHADER,`#version 300 es
-      in vec2 position;in vec2 uv;in vec4 color;in vec2 depth;in vec4 motion;in vec2 origin;
-      uniform float presentationAlpha;out vec2 texcoord;out vec4 tint;
-      void main(){vec2 p=position;
-        if(presentationAlpha>0.){
-          vec2 local=p-origin;float angle=motion.w*presentationAlpha,c=cos(angle),s=sin(angle);
-          p=origin+vec2(local.x*c-local.y*s,local.x*s+local.y*c)*(1.+motion.z*presentationAlpha)+motion.xy*presentationAlpha;
+  constructor(canvas) {
+    this.canvas = canvas;
+    const baseOpts = { alpha: false, antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' };
+    this.gl = canvas.getContext('webgl2', baseOpts) || canvas.getContext('webgl2', { alpha: false, antialias: false, preserveDrawingBuffer: true }) || canvas.getContext('webgl2');
+    if (!this.gl) throw Error('海惠堂需要 WebGL 2');
+    const gl = this.gl;
+
+    const compileShader = (kind, source) => {
+      const s = gl.createShader(kind);
+      gl.shaderSource(s, source);
+      gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s));
+      return s;
+    };
+    const linkProgram = (vsSrc, fsSrc) => {
+      const p = gl.createProgram();
+      gl.attachShader(p, compileShader(gl.VERTEX_SHADER, vsSrc));
+      gl.attachShader(p, compileShader(gl.FRAGMENT_SHADER, fsSrc));
+      gl.linkProgram(p);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(p));
+      return p;
+    };
+
+    // Instanced shader program (sprites, solid boxes, rotated lines, SDF circles, glyph atlas quads).
+    this.instProgram = linkProgram(
+      `#version 300 es
+      layout(location=0) in vec2 aCorner;
+      layout(location=1) in vec2 aPos;
+      layout(location=2) in vec2 aSize;
+      layout(location=3) in float aAngle;
+      layout(location=4) in vec4 aUVRect;
+      layout(location=5) in vec4 aColor;
+      layout(location=6) in uint aMeta;
+      layout(location=7) in vec2 aDelta;
+      uniform float uExtra;
+      out vec2 vTexCoord;
+      out vec4 vColor;
+      out vec2 vLocalPos;
+      flat out uint vMeta;
+      flat out float vRadius;
+      void main(){
+        uint kind=(aMeta>>1u)&7u;
+        vec2 scaled=aCorner*aSize;
+        vec2 pos=aPos+aDelta*uExtra;
+        if(kind<2u&&aAngle!=0.0){
+          float c=cos(aAngle),s=sin(aAngle);
+          pos+=vec2(scaled.x*c-scaled.y*s,scaled.x*s+scaled.y*c);
+        }else{
+          pos+=scaled;
         }
-        gl_Position=vec4((p.x/320.-1.)*depth.x,(1.-p.y/240.)*depth.x,(depth.y*2.-1.)*depth.x,depth.x);texcoord=uv;tint=color;}`));
-    gl.attachShader(program,shader(gl.FRAGMENT_SHADER,`#version 300 es
-      precision mediump float;uniform sampler2D image;uniform bool opaque;in vec2 texcoord;in vec4 tint;out vec4 outputColor;
-      void main(){vec4 t=texture(image,texcoord);outputColor=vec4(t.rgb*tint.rgb,(opaque?1.:t.a)*tint.a);}`));
-    gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
-    gl.useProgram(program);this.program=program;this.opaque=gl.getUniformLocation(program,'opaque');this.fraction=gl.getUniformLocation(program,'presentationAlpha');
-    this.vao=gl.createVertexArray();gl.bindVertexArray(this.vao);
-    this.buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,this.buffer);
-    this.attributes=[['position',2,0],['uv',2,8],['color',4,16],['depth',2,32],['motion',4,40],['origin',2,56]].map(([name,size,offset])=>({location:gl.getAttribLocation(program,name),size,offset}));
-    this.setSmoothing(true);
-    this.white=this.texture({width:1,height:1,data:new Uint8Array([255,255,255,255])});
-    gl.enable(gl.BLEND);gl.enable(gl.SCISSOR_TEST);gl.disable(gl.DEPTH_TEST);
-    this.commands=[];this.current=[];this.brightness=[1,1,1];this.mode=0;this.alpha=1;this.area=[0,0,640,480];this.textures=new Set([this.white]);this.identities=new Map();this.previous=new Map();this.identity=null;
-    this.vertices=new Float32Array(vertexFloats*6*256);
+        gl_Position=vec4(pos.x/320.0-1.0,1.0-pos.y/240.0,0.0,1.0);
+        vTexCoord=aUVRect.xy+(aCorner+0.5)*aUVRect.zw;
+        vColor=aColor;
+        vLocalPos=scaled;
+        vMeta=aMeta;
+        vRadius=aAngle;
+      }`,
+      `#version 300 es
+      precision mediump float;
+      uniform sampler2D uImage;
+      in vec2 vTexCoord;
+      in vec4 vColor;
+      in vec2 vLocalPos;
+      flat in uint vMeta;
+      flat in float vRadius;
+      out vec4 outputColor;
+      void main(){
+        uint kind=(vMeta>>1u)&7u;
+        if(kind==1u){
+          outputColor=vColor;
+          return;
+        }
+        if(kind>=2u){
+          float d=length(vLocalPos);
+          float r=max(vRadius,0.5);
+          if(kind==2u){
+            float alpha=clamp(r+0.5-d,0.0,1.0);
+            if(alpha<=0.0)discard;
+            outputColor=vec4(vColor.rgb,vColor.a*alpha);
+          }else{
+            float alpha=clamp(1.0-abs(d-r),0.0,1.0);
+            if(alpha<=0.0)discard;
+            outputColor=vec4(vColor.rgb,vColor.a*alpha);
+          }
+          return;
+        }
+        vec4 t=texture(uImage,vTexCoord);
+        float opaque=float(vMeta&1u);
+        outputColor=vec4(t.rgb*vColor.rgb,mix(t.a,1.0,opaque)*vColor.a);
+      }`
+    );
+    this.instExtraLoc = gl.getUniformLocation(this.instProgram, 'uExtra');
+
+    // Free triangle program (3D perspective meshes, ModiGraphF, DrawTriangle).
+    this.freeProgram = linkProgram(
+      `#version 300 es
+      layout(location=0) in vec2 aPos;
+      layout(location=1) in vec2 aDepth;
+      layout(location=2) in vec2 aUV;
+      layout(location=3) in vec4 aColor;
+      layout(location=4) in uint aMeta;
+      layout(location=5) in vec2 aDelta;
+      uniform float uExtra;
+      out vec2 vTexCoord;
+      out vec4 vColor;
+      flat out uint vMeta;
+      void main(){
+        vec2 p=aPos+aDelta*uExtra;
+        gl_Position=vec4((p.x/320.0-1.0)*aDepth.x,(1.0-p.y/240.0)*aDepth.x,(aDepth.y*2.0-1.0)*aDepth.x,aDepth.x);
+        vTexCoord=aUV;
+        vColor=aColor;
+        vMeta=aMeta;
+      }`,
+      `#version 300 es
+      precision mediump float;
+      uniform sampler2D uImage;
+      in vec2 vTexCoord;
+      in vec4 vColor;
+      flat in uint vMeta;
+      out vec4 outputColor;
+      void main(){
+        vec4 t=texture(uImage,vTexCoord);
+        float opaque=float(vMeta&1u);
+        outputColor=vec4(t.rgb*vColor.rgb,mix(t.a,1.0,opaque)*vColor.a);
+      }`
+    );
+    this.freeExtraLoc = gl.getUniformLocation(this.freeProgram, 'uExtra');
+
+    // Unit quad VBO for instanced rendering.
+    this.quadBuffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.quadBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-0.5, -0.5, 0.5, -0.5, -0.5, 0.5, 0.5, 0.5]), gl.STATIC_DRAW);
+
+    const setupInstVao = (vao, instBuf) => {
+      gl.bindVertexArray(vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.quadBuffer);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+      gl.vertexAttribDivisor(0, 0);
+
+      gl.bindBuffer(gl.ARRAY_BUFFER, instBuf);
+      gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, INSTANCE_STRIDE, 0); gl.vertexAttribDivisor(1, 1);
+      gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, INSTANCE_STRIDE, 8); gl.vertexAttribDivisor(2, 1);
+      gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 1, gl.FLOAT, false, INSTANCE_STRIDE, 16); gl.vertexAttribDivisor(3, 1);
+      gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.FLOAT, false, INSTANCE_STRIDE, 20); gl.vertexAttribDivisor(4, 1);
+      gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 4, gl.UNSIGNED_BYTE, true, INSTANCE_STRIDE, 36); gl.vertexAttribDivisor(5, 1);
+      gl.enableVertexAttribArray(6); gl.vertexAttribIPointer(6, 1, gl.UNSIGNED_INT, INSTANCE_STRIDE, 40); gl.vertexAttribDivisor(6, 1);
+      gl.enableVertexAttribArray(7); gl.vertexAttribPointer(7, 2, gl.FLOAT, false, INSTANCE_STRIDE, 44); gl.vertexAttribDivisor(7, 1);
+    };
+
+    this.instBuffer = gl.createBuffer();
+    this.instVao = gl.createVertexArray();
+    setupInstVao(this.instVao, this.instBuffer);
+
+    this.textBuffer = gl.createBuffer();
+    this.textVao = gl.createVertexArray();
+    setupInstVao(this.textVao, this.textBuffer);
+
+    this.freeBuffer = gl.createBuffer();
+    this.freeVao = gl.createVertexArray();
+    gl.bindVertexArray(this.freeVao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.freeBuffer);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, FREE_VERT_STRIDE, 0);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, FREE_VERT_STRIDE, 8);
+    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, FREE_VERT_STRIDE, 16);
+    gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 4, gl.UNSIGNED_BYTE, true, FREE_VERT_STRIDE, 24);
+    gl.enableVertexAttribArray(4); gl.vertexAttribIPointer(4, 1, gl.UNSIGNED_INT, FREE_VERT_STRIDE, 28);
+    gl.enableVertexAttribArray(5); gl.vertexAttribPointer(5, 2, gl.FLOAT, false, FREE_VERT_STRIDE, 32);
+
+    this.textures = new Set();
+    this.texturesById = [null];
+    this.white = this.texture({ width: 1, height: 1, data: new Uint8Array([255, 255, 255, 255]) }); // texId = 1
+    this.program = this.instProgram;
+    this.buffer = this.instBuffer;
+    this.vao = this.instVao;
+
+    gl.enable(gl.BLEND);
+    gl.enable(gl.SCISSOR_TEST);
+    gl.disable(gl.DEPTH_TEST);
+
+    this.smoothing = true;
+    this.wasmCore = null;
+    this.renderHeaderPtr = 0;
+    this.textRenderer = null;
+    this.resolveFont = null;
+    this.uploadedSerial = -1;
+    this.textBatches = [];
+    this.lastBatchCount = 0;
+    this.lastInstanceCount = 0;
+    this.commands = [];
+    this.batches = [];
   }
-  get vertexStride(){return this.smoothing===false?10:vertexFloats;}
-  setSmoothing(enabled){
-    this.smoothing=enabled;this.uploadedCommands=undefined;
-    const gl=this.gl;gl.bindVertexArray(this.vao);gl.bindBuffer(gl.ARRAY_BUFFER,this.buffer);
-    for(const {location,size,offset} of this.attributes){
-      if(!enabled&&offset>=40){gl.disableVertexAttribArray(location);gl.vertexAttrib4f(location,0,0,0,0);}
-      else{gl.enableVertexAttribArray(location);gl.vertexAttribPointer(location,size,gl.FLOAT,false,this.vertexStride*4,offset);}
+
+  bindWasm(core, headerPtr, textRenderer, resolveFont) {
+    this.wasmCore = core;
+    this.renderHeaderPtr = headerPtr;
+    this.textRenderer = textRenderer;
+    this.resolveFont = resolveFont;
+    textRenderer?.attachGL(this.gl);
+  }
+
+  setSmoothing(enabled) {
+    this.smoothing = !!enabled;
+  }
+
+  texture(image) {
+    const gl = this.gl;
+    const texture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    if (image.data) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, image.width, image.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, image.data);
+    else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    const texId = this.texturesById.length;
+    this.texturesById.push(texture);
+    const graph = { texture, texId, width: image.videoWidth || image.width, height: image.videoHeight || image.height };
+    this.textures.add(graph);
+    return graph;
+  }
+
+  releaseTexture(graph) {
+    const texture = graph?.texture;
+    if (!texture) return;
+    this.gl.deleteTexture(texture);
+    if (graph.texId && this.texturesById[graph.texId] === texture) this.texturesById[graph.texId] = null;
+    this.textures.delete(graph);
+  }
+
+  clear() {
+    this.uploadedSerial = -1;
+  }
+
+  uploadWasmFrame() {
+    const core = this.wasmCore;
+    if (!core || !this.renderHeaderPtr) return false;
+    const hBase = this.renderHeaderPtr >>> 2;
+    const H32 = core.HEAPU32;
+    const batchCount = H32[hBase + 0];
+    const instCount = H32[hBase + 1];
+    const freeCount = H32[hBase + 2];
+    const textCount = H32[hBase + 3];
+    const batchesPtr = H32[hBase + 5];
+    const instPtr = H32[hBase + 6];
+    const freePtr = H32[hBase + 7];
+    const textCmdsPtr = H32[hBase + 8];
+    const textArenaPtr = H32[hBase + 9];
+    const serial = H32[hBase + 11];
+
+    this.lastBatchCount = batchCount;
+    this.lastInstanceCount = instCount;
+    if (this.uploadedSerial === serial) return true;
+    this.uploadedSerial = serial;
+
+    const gl = this.gl;
+    if (instCount > 0) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.instBuffer);
+      gl.bufferData(gl.ARRAY_BUFFER, core.HEAPU8.subarray(instPtr, instPtr + instCount * INSTANCE_STRIDE), gl.STREAM_DRAW);
     }
-  }
-  texture(image){
-    const gl=this.gl,texture=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,texture);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
-    if(image.data)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,image.width,image.height,0,gl.RGBA,gl.UNSIGNED_BYTE,image.data);
-    else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-    const graph={texture,width:image.videoWidth||image.width,height:image.videoHeight||image.height};this.textures?.add(graph);return graph;
-  }
-  releaseTexture(graph){const texture=graph?.texture;if(!texture)return;this.gl.deleteTexture(texture);for(const item of this.textures)if(item.texture===texture)this.textures.delete(item);}
-  clear(){this.current.length=0;this.identities.clear();this.primitives?.clear();}
-  add(texture,points,uv=null,transparent=true,color=whiteTint,depth=flatDepth,vertexColors=null){
-    if(!uv){const u=(texture.x||0)/texture.width,v=(texture.y||0)/texture.height,w=(texture.w??texture.width)/texture.width,h=(texture.h??texture.height)/texture.height;uv=[u,v,u+w,v,u+w,v+h,u,v+h];}
-    const tint=[this.brightness[0]*color[0],this.brightness[1]*color[1],this.brightness[2]*color[2],(this.mode===0?1:this.alpha)*color[3]];
-    let identity=null;if(this.identity){const n=this.identities.get(this.identity)||0;this.identities.set(this.identity,n+1);identity=this.identity+':'+n;}
-    this.current.push({texture,points,uv,tint,depth,vertexColors,identity,opaque:!transparent,mode:this.mode,area:[...this.area],topology:this.topology});
-  }
-  sprite(graph,x,y,scale=1,angle=0,turn=false,center=true,transparent=true){
-    if(!graph||!Number.isFinite(scale)||!Number.isFinite(angle)||scale===0)return;
-    const w=graph.w??graph.width,h=graph.h??graph.height,c=Math.cos(angle)*scale,s=Math.sin(angle)*scale;
-    const left=center?-w/2:0,right=center?w/2:w,top=center?-h/2:0,bottom=center?h/2:h;
-    const points=[x+left*c-top*s,y+left*s+top*c,x+right*c-top*s,y+right*s+top*c,
-      x+right*c-bottom*s,y+right*s+bottom*c,x+left*c-bottom*s,y+left*s+bottom*c];
-    const tw=graph.width,th=graph.height,u=(graph.x??0)/tw,v=(graph.y??0)/th,du=w/tw,dv=h/th;
-    const uv=turn?[u+du,v,u,v,u,v+dv,u+du,v+dv]:[u,v,u+du,v,u+du,v+dv,u,v+dv];
-    this.add(graph,points,uv,transparent);
-    this.current[this.current.length-1].transform={x,y,scale,angle,left,right,top,bottom};
-  }
-  box(x,y,r,b,color,fill=true){
-    if(!fill){this.line(x,y,r,y,color);this.line(r,y,r,b,color);this.line(r,b,x,b,color);this.line(x,b,x,y,color);return;}
-    this.add(this.white,[x,y,r,y,r,b,x,b],undefined,true,color);
-  }
-  line(x,y,r,b,color,width=1){const a=Math.atan2(b-y,r-x),dx=Math.sin(a)*width/2,dy=Math.cos(a)*width/2;this.add(this.white,[x+dx,y-dy,r+dx,b-dy,r-dx,b+dy,x-dx,y+dy],undefined,true,color);}
-  triangle(points,color){const [a,b,c,d,e,f]=points;this.add(this.white,[a,b,c,d,e,f,e,f],undefined,true,color);}
-  circle(x,y,r,color,fill=true){
-    if(r<0)return;const n=Math.max(12,Math.min(96,Math.ceil(r))),saved=this.topology,identity=this.identity;
-    if(identity){const primitives=this.primitives??=new Map(),index=primitives.get(identity)||0;primitives.set(identity,index+1);this.identity=identity+':circle:'+index;}
-    this.topology=`circle:${n}:${fill}`;
-    for(let i=0;i<n;i++){const a=i*Math.PI*2/n,b=(i+1)*Math.PI*2/n;if(fill)this.triangle([x,y,x+Math.cos(a)*r,y+Math.sin(a)*r,x+Math.cos(b)*r,y+Math.sin(b)*r],color);else this.line(x+Math.cos(a)*r,y+Math.sin(a)*r,x+Math.cos(b)*r,y+Math.sin(b)*r,color);}
-    this.topology=saved;this.identity=identity;
-  }
-  commit(){
-    const continuous=this.committedScene===this.scene&&this.tick===this.committedTick+1;
-    this.previous??=new Map();this.previous.clear();
-    if(continuous)for(const command of this.commands)if(command.identity)this.previous.set(command.identity,command);
-    this.commands=this.current;this.current=[];this.committedTick=this.tick;this.committedScene=this.scene;
-  }
-  prepare(commands){
-    const gl=this.gl;
-    let used=0,batchCount=0,last;
-    const stride=this.vertexStride,batches=this.batches??=[],required=commands.length*6*stride;
-    if(required>this.vertices.length)this.vertices=new Float32Array(Math.max(this.vertices.length*2,required));
-    for(const command of commands){
-      if(!last||command.texture.texture!==last.texture.texture||command.mode!==last.mode||command.opaque!==last.opaque||command.area[0]!==last.area[0]||command.area[1]!==last.area[1]||command.area[2]!==last.area[2]||command.area[3]!==last.area[3]){
-        if(batchCount)batches[batchCount-1].count=used/stride-batches[batchCount-1].first;
-        const batch=batches[batchCount]??={};batch.command=command;batch.first=used/stride;batchCount++;last=command;
+    if (freeCount > 0) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.freeBuffer);
+      gl.bufferData(gl.ARRAY_BUFFER, core.HEAPU8.subarray(freePtr, freePtr + freeCount * FREE_VERT_STRIDE), gl.STREAM_DRAW);
+    }
+
+    this.textBatches.length = 0;
+    if (textCount > 0 && this.textRenderer) {
+      const HI32 = core.HEAP32;
+      const HF32 = core.HEAPF32;
+      const tr = this.textRenderer;
+      let totalGlyphs = 0;
+      for (let i = 0; i < textCount; i++) {
+        const t32 = (textCmdsPtr + i * TEXT_CMD_STRIDE) >>> 2;
+        const x = HI32[t32 + 0];
+        const y = HI32[t32 + 1];
+        const rgba = H32[t32 + 2];
+        const edgeRgba = H32[t32 + 3];
+        const fontHandle = H32[t32 + 4];
+        const textOff = H32[t32 + 5];
+        const textLen = H32[t32 + 6];
+        const flags = H32[t32 + 7];
+        const dx = HF32[t32 + 10];
+        const dy = HF32[t32 + 11];
+        const bytes = core.HEAPU8.subarray(textArenaPtr + textOff, textArenaPtr + textOff + textLen);
+        const decoder = (flags & 256)
+          ? (this.utf8Decoder ||= new TextDecoder('utf-8'))
+          : (this.gbkDecoder ||= new TextDecoder('gbk'));
+        const str = decoder.decode(bytes);
+        const resolved = this.resolveFont ? this.resolveFont(fontHandle) : { style: null, size: 16 };
+        const start = totalGlyphs;
+        const emitted = tr.emitTextInstances(str, resolved.style, resolved.size, x, y, rgba, edgeRgba, (flags & 1) !== 0, dx, dy, totalGlyphs);
+        this.textBatches[i] = { first: start, count: emitted };
+        totalGlyphs += emitted;
       }
-      const motion=this.smoothing===false?null:commandMotion(command,command.identity?this.previous.get(command.identity):null);
-      for(const i of triangleVertices){
-        this.vertices[used++]=command.points[i*2];this.vertices[used++]=command.points[i*2+1];
-        this.vertices[used++]=command.uv[i*2];this.vertices[used++]=command.uv[i*2+1];
-        for(let n=0;n<4;n++)this.vertices[used++]=command.tint[n]*(command.vertexColors?.[i*4+n]??1);
-        this.vertices[used++]=command.depth[i*2];this.vertices[used++]=command.depth[i*2+1];
-        if(stride>10){
-          this.vertices[used++]=motion?.points?.[i*2]??motion?.x??0;this.vertices[used++]=motion?.points?.[i*2+1]??motion?.y??0;
-          this.vertices[used++]=motion?.scale??0;this.vertices[used++]=motion?.angle??0;
-          this.vertices[used++]=motion?.originX??0;this.vertices[used++]=motion?.originY??0;
+      if (totalGlyphs > 0) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.textBuffer);
+        gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(tr.glyphBuffer, 0, totalGlyphs * INSTANCE_STRIDE), gl.STREAM_DRAW);
+      }
+    }
+    this.cachedBatchCount = batchCount;
+    this.cachedBatchesPtr = batchesPtr;
+    return true;
+  }
+
+  present(alpha = 0) {
+    const gl = this.gl;
+    this.uploadWasmFrame();
+    const core = this.wasmCore;
+    if (!core || !this.renderHeaderPtr) {
+      this.onPresent?.(performance.now());
+      return;
+    }
+
+    const hBase = this.renderHeaderPtr >>> 2;
+    const H32 = core.HEAPU32;
+    const batchCount = H32[hBase + 0];
+    const batchesPtr = H32[hBase + 5];
+    const extra = this.smoothing !== false && Number.isFinite(alpha) ? Math.max(0, Math.min(1, alpha)) : 0;
+
+    gl.viewport(0, 0, 640, 480);
+    gl.scissor(0, 0, 640, 480);
+    gl.clearColor(0, 0, 0, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+
+    if (batchCount > 0) {
+      let curProg = 0; // 1 = inst, 2 = free
+      let curVao = null;
+      let curTex = null;
+      let curEq = -1;
+      let curSrc = -1;
+      let curDst = -1;
+      let curAreaXY = -1;
+      let curAreaWH = -1;
+      const atlasTex = this.textRenderer?.atlasTexture || null;
+
+      for (let i = 0; i < batchCount; i++) {
+        const b32 = (batchesPtr + i * BATCH_STRIDE) >>> 2;
+        const kind = H32[b32 + 0];
+        const texId = H32[b32 + 1];
+        const mode = H32[b32 + 2];
+        const areaXY = H32[b32 + 3];
+        const areaWH = H32[b32 + 4];
+        const first = H32[b32 + 5];
+        const count = H32[b32 + 6];
+        if (count === 0) continue;
+
+        const nextEq = mode === 3 ? gl.FUNC_REVERSE_SUBTRACT : gl.FUNC_ADD;
+        if (curEq !== nextEq) { curEq = nextEq; gl.blendEquation(nextEq); }
+        const nextSrc = mode === 4 ? gl.ZERO : gl.SRC_ALPHA;
+        const nextDst = mode === 4 ? gl.SRC_COLOR : (mode === 2 || mode === 3) ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA;
+        if (curSrc !== nextSrc || curDst !== nextDst) { curSrc = nextSrc; curDst = nextDst; gl.blendFunc(nextSrc, nextDst); }
+
+        if (curAreaXY !== areaXY || curAreaWH !== areaWH) {
+          curAreaXY = areaXY; curAreaWH = areaWH;
+          gl.scissor(areaXY & 0xffff, areaXY >>> 16, areaWH & 0xffff, areaWH >>> 16);
+        }
+
+        if (kind === 0) {
+          if (curProg !== 1) {
+            curProg = 1;
+            gl.useProgram(this.instProgram);
+            gl.uniform1f(this.instExtraLoc, extra);
+          }
+          if (curVao !== this.instVao) { curVao = this.instVao; gl.bindVertexArray(this.instVao); }
+          const tex = this.texturesById[texId] || this.white.texture;
+          if (curTex !== tex) { curTex = tex; gl.bindTexture(gl.TEXTURE_2D, tex); }
+          this.drawInstancedRange(this.instBuffer, 0, first, count);
+        } else if (kind === 1) {
+          if (curProg !== 2) {
+            curProg = 2;
+            gl.useProgram(this.freeProgram);
+            gl.uniform1f(this.freeExtraLoc, extra);
+          }
+          if (curVao !== this.freeVao) { curVao = this.freeVao; gl.bindVertexArray(this.freeVao); }
+          const tex = this.texturesById[texId] || this.white.texture;
+          if (curTex !== tex) { curTex = tex; gl.bindTexture(gl.TEXTURE_2D, tex); }
+          gl.drawArrays(gl.TRIANGLES, first, count);
+        } else if (kind === 2) {
+          const tb = this.textBatches[first];
+          if (!tb || tb.count === 0 || !atlasTex) continue;
+          if (curProg !== 1) {
+            curProg = 1;
+            gl.useProgram(this.instProgram);
+            gl.uniform1f(this.instExtraLoc, extra);
+          }
+          if (curVao !== this.textVao) { curVao = this.textVao; gl.bindVertexArray(this.textVao); }
+          if (curTex !== atlasTex) { curTex = atlasTex; gl.bindTexture(gl.TEXTURE_2D, atlasTex); }
+          this.drawInstancedRange(this.textBuffer, 1, tb.first, tb.count);
         }
       }
     }
-    if(batchCount){
-      batches[batchCount-1].count=used/stride-batches[batchCount-1].first;
-      gl.bindBuffer(gl.ARRAY_BUFFER,this.buffer);
-      gl.bufferData(gl.ARRAY_BUFFER,this.vertices.subarray(0,used),gl.STREAM_DRAW);
-    }
-    batches.length=batchCount;this.uploadedCommands=commands;this.uploadedPrevious=this.previous;
+
+    this.onPresent?.(performance.now());
   }
-  present(alpha=0,commands=this.commands){
-    const gl=this.gl;gl.useProgram(this.program);gl.bindVertexArray(this.vao);
-    gl.viewport(0,0,640,480);gl.scissor(0,0,640,480);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT);
-    if(this.uploadedCommands!==commands||this.uploadedPrevious!==this.previous)this.prepare(commands);
-    gl.uniform1f(this.fraction,this.smoothing!==false&&Number.isFinite(alpha)?Math.max(0,Math.min(1,alpha)):0);
-    const batches=this.batches;
-    if(batches.length){
-      let texture,opaque,equation,source,destination,area;
-      for(let i=0;i<batches.length;i++){
-        const batch=batches[i],command=batch.command,mode=command.mode;
-        if(i===0||texture!==command.texture.texture){texture=command.texture.texture;gl.bindTexture(gl.TEXTURE_2D,texture);}
-        if(i===0||opaque!==command.opaque){opaque=command.opaque;gl.uniform1i(this.opaque,+opaque);}
-        const nextEquation=mode===3?gl.FUNC_REVERSE_SUBTRACT:gl.FUNC_ADD;
-        if(equation!==nextEquation){equation=nextEquation;gl.blendEquation(equation);}
-        const nextSource=mode===4?gl.ZERO:gl.SRC_ALPHA,nextDestination=mode===4?gl.SRC_COLOR:mode===2||mode===3?gl.ONE:gl.ONE_MINUS_SRC_ALPHA;
-        if(source!==nextSource||destination!==nextDestination){source=nextSource;destination=nextDestination;gl.blendFunc(source,destination);}
-        const nextArea=command.area;
-        if(!area||area[0]!==nextArea[0]||area[1]!==nextArea[1]||area[2]!==nextArea[2]||area[3]!==nextArea[3]){
-          area=nextArea;gl.scissor(Math.max(0,area[0]),Math.max(0,480-area[3]),Math.max(0,area[2]-area[0]),Math.max(0,area[3]-area[1]));
-        }
-        gl.drawArrays(gl.TRIANGLES,batch.first,batch.count);
-      }
+
+  drawInstancedRange(buf, vaoKey, first, count) {
+    const gl = this.gl;
+    const off = first * INSTANCE_STRIDE;
+    this.lastVaoOffsets ??= [0, 0];
+    if (this.lastVaoOffsets[vaoKey] !== off) {
+      this.lastVaoOffsets[vaoKey] = off;
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      gl.vertexAttribPointer(1, 2, gl.FLOAT, false, INSTANCE_STRIDE, off + 0);
+      gl.vertexAttribPointer(2, 2, gl.FLOAT, false, INSTANCE_STRIDE, off + 8);
+      gl.vertexAttribPointer(3, 1, gl.FLOAT, false, INSTANCE_STRIDE, off + 16);
+      gl.vertexAttribPointer(4, 4, gl.FLOAT, false, INSTANCE_STRIDE, off + 20);
+      gl.vertexAttribPointer(5, 4, gl.UNSIGNED_BYTE, true, INSTANCE_STRIDE, off + 36);
+      gl.vertexAttribIPointer(6, 1, gl.UNSIGNED_INT, INSTANCE_STRIDE, off + 40);
+      gl.vertexAttribPointer(7, 2, gl.FLOAT, false, INSTANCE_STRIDE, off + 44);
     }
-    gl.flush();this.onPresent?.(performance.now());
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
   }
-  destroy(){const gl=this.gl;for(const item of this.textures)gl.deleteTexture(item.texture);gl.deleteBuffer(this.buffer);gl.deleteVertexArray(this.vao);gl.deleteProgram(this.program);gl.getExtension('WEBGL_lose_context')?.loseContext();}
+
+  destroy() {
+    const gl = this.gl;
+    for (const item of this.textures) gl.deleteTexture(item.texture);
+    this.textures.clear();
+    this.texturesById = [null];
+    gl.deleteBuffer(this.quadBuffer);
+    gl.deleteBuffer(this.instBuffer);
+    gl.deleteBuffer(this.textBuffer);
+    gl.deleteBuffer(this.freeBuffer);
+    gl.deleteVertexArray(this.instVao);
+    gl.deleteVertexArray(this.textVao);
+    gl.deleteVertexArray(this.freeVao);
+    gl.deleteProgram(this.instProgram);
+    gl.deleteProgram(this.freeProgram);
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+  }
 }
-export const rgb=value=>[(value>>>16&255)/255,(value>>>8&255)/255,(value&255)/255,1];

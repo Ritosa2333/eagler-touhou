@@ -1,5 +1,6 @@
 // EX三模式全部原文本和顺序写表；由双版指令提取。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include <array>
 #include <cstdint>
 #include <string_view>
@@ -593,7 +594,7 @@ case 0x6ce79c:return {reinterpret_cast<const char*>(text_bytes.data()+6392),18};
 case 0x6ce7c4:return {reinterpret_cast<const char*>(text_bytes.data()+6411),36};
 case 0x6ce7ec:return {reinterpret_cast<const char*>(text_bytes.data()+6448),34};
 case 0x6ce814:return {reinterpret_cast<const char*>(text_bytes.data()+6483),20};
-default:throw std::out_of_range("Unknown EX dialogue text");}}
+default:THKKD_THROW((std::out_of_range("Unknown EX dialogue text")));}}
 inline constexpr std::array<Write,554> writes{{
 {0xa7306c,4,0x0ull},
 {0xa73068,4,0x1ull},
@@ -1415,5 +1416,5 @@ case 0x6d23b0:return 0xc008000000000000ull;
 case 0x6d23b8:return 0x4063000000000000ull;
 case 0x6d23c0:return 0x4071000000000000ull;
 case 0x6d23c8:return 0x406d000000000000ull;
-default:throw std::out_of_range("Unknown EX dialogue constant");}}
+default:THKKD_THROW((std::out_of_range("Unknown EX dialogue constant")));}}
 }

@@ -1,5 +1,6 @@
 // 原32位地址视图共用已有池与前置字段，不复制跨池别名状态。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/OmniverseBehaviorContext.hpp"
 namespace kaikeidou::omniverse_behavior_detail {
 struct Record {
@@ -13,7 +14,7 @@ struct Record {
   if(a>=0xa8e660u&&a<0xb3e2e0u){const auto n=a-0xa8e660u;return pool.bullets[n/240].data[n%240];}
   if(a>=0xa73550u&&a<0xa735c0u)return context.effect_prefix.data[a-0xa73550u];
   if(a>=0xa735c0u&&a<0xa74ba0u){const auto n=a-0xa735c0u;return context.effects.effects[n/112].data[n%112];}
-  throw std::out_of_range("Omniverse behavior address outside supplied pools");
+  THKKD_THROW((std::out_of_range("Omniverse behavior address outside supplied pools")));
  }
  std::uint32_t word(unsigned o)const{std::uint32_t v=0;for(unsigned i=0;i<4;++i)v|=std::uint32_t(byte(o+i))<<(8*i);return v;}
  std::uint64_t quad(unsigned o)const{std::uint64_t v=0;for(unsigned i=0;i<8;++i)v|=std::uint64_t(byte(o+i))<<(8*i);return v;}

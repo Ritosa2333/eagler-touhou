@@ -1,5 +1,6 @@
 // EX关底阶段0..8余下普通弹140..145与副弹146/149/151。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/ExBossEarlyFinalArithmetic.hpp"
 #include "core/stages/ExBossEarlyFinalRecords.hpp"
 #include "core/stages/ExBossEarlyFinalEmitter.hpp"
@@ -78,6 +79,6 @@ inline void update_ex_boss_early_final_projectile(ProjectilePools& pool,std::uin
   }
   ex_boss_early_final_remove(pool,index,100);return;
  }
- throw std::out_of_range("EX early final projectile closure");
+ THKKD_THROW((std::out_of_range("EX early final projectile closure")));
 }
 }

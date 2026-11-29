@@ -1,5 +1,6 @@
 // 五面关底局部整数选择与逐指令精度算术；共享数值库保持原字节。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/Stage5BossTimelineConstants.hpp"
 #include "core/math/FiniteDivide.hpp"
 #include "core/math/FiniteSqrt.hpp"
@@ -12,8 +13,8 @@ inline std::uint64_t stage5_boss_timeline_pick_real(const std::uint32_t& difficu
 namespace stage5_boss_timeline_detail {
 inline std::int64_t signed_word(std::uint32_t value){return value>>31?std::int64_t(value)-0x100000000ll:std::int64_t(value);}
 inline std::int64_t remainder(std::uint32_t numerator,std::uint32_t denominator){
-    if(!denominator)throw std::domain_error("Original stage5 boss timeline IDIV zero divisor");
-    if(numerator==0x80000000u&&denominator==0xffffffffu)throw std::domain_error("Original stage5 boss timeline IDIV overflow");
+    if(!denominator)THKKD_THROW((std::domain_error("Original stage5 boss timeline IDIV zero divisor")));
+    if(numerator==0x80000000u&&denominator==0xffffffffu)THKKD_THROW((std::domain_error("Original stage5 boss timeline IDIV overflow")));
     return signed_word(numerator)%signed_word(denominator);
 }
 inline std::uint32_t quotient(std::uint32_t a,std::uint32_t b){(void)remainder(a,b);return static_cast<std::uint32_t>(signed_word(a)/signed_word(b));}
@@ -24,7 +25,7 @@ struct BulletView {
   const auto target=displacement+static_cast<std::uint32_t>(offset);
   if(target<=720000u-size)return reinterpret_cast<std::uint8_t*>(pools.bullets.data())+target;
   if(target>=0xffffe800u&&std::uint64_t(target)+size<=0x100000000ull)return reinterpret_cast<std::uint8_t*>(pools.secondary.data())+(target+6144u);
-  throw std::out_of_range("Stage5 bullet address outside supplied pools");
+  THKKD_THROW((std::out_of_range("Stage5 bullet address outside supplied pools")));
  }
  std::uint32_t word(std::size_t offset)const{std::uint32_t v;std::memcpy(&v,at(offset,4),4);return v;}
  void word(std::size_t offset,std::uint32_t v)const{std::memcpy(at(offset,4),&v,4);}

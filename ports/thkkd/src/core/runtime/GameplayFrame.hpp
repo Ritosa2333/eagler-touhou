@@ -1,5 +1,6 @@
 // 已恢复六面、EX和Omniverse的共同逻辑/展示帧；外层负责输入发布、Replay尾及帧递增。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/frontend/ReplayGameplayInputCounterAdapter.hpp"
 #include "core/entities/EnemyOpeningBehavior.hpp"
 #include "core/entities/BasicProjectileBehavior.hpp"
@@ -258,7 +259,7 @@ template<class Context>std::uint32_t execute_gameplay_frame(Context& frame_conte
         else if (resource_world && lifecycle.stage==2 && timeline.part==2)
             kaikeidou::stage3_third_segment(timeline,state->enemies,state->projectiles,parameters,random,math,precision);
         else if (resource_world && lifecycle.stage==2 && timeline.part==3) {
-            if(!extended_world)throw std::runtime_error("Stage3 boss requires the extended pattern capture");
+            if(!extended_world)THKKD_THROW((std::runtime_error("Stage3 boss requires the extended pattern capture")));
             kaikeidou::stage3_boss_segment(timeline,state->enemies,state->projectiles,state->effects,player,parameters,
                 state->boss.phase,state->boss.stage,state->action.stage,state->extended_patterns,state->boss.death,
                 state->background.context,random,precision,math,death_services,death_services);
@@ -320,14 +321,14 @@ template<class Context>std::uint32_t execute_gameplay_frame(Context& frame_conte
                 state->action.stage,state->extended_patterns,state->boss.death,lifecycle.character,random,precision,math,
                 ex_boss_services,fire_input,{{state->bindings[0],state->bindings[1],state->bindings[2],state->bindings[3],state->bindings[6]}},firing);
         else if (full_six_world && lifecycle.stage==6 && timeline.part==3 && timeline.subphase<=15){
-            if(!ex_world)throw std::runtime_error("EX middle timeline requires 71-region drawing protocol");
+            if(!ex_world)THKKD_THROW((std::runtime_error("EX middle timeline requires 71-region drawing protocol")));
             kaikeidou::ex_boss_middle_segment(timeline,state->enemies,state->projectiles,state->effects,player,
                 parameters,state->boss.phase,state->boss.allocation,state->boss.protection,state->boss.stage,
                 state->action.stage,state->extended_patterns,state->boss.death,lifecycle.character,random,precision,math,
                 ex_middle_services,state->ex_vectors,state->stage6.effect_prefix);
         }
         else if (full_six_world && lifecycle.stage==6 && timeline.part==3 && timeline.subphase<=25){
-            if(!ex_world)throw std::runtime_error("EX late timeline requires 71-region drawing protocol");
+            if(!ex_world)THKKD_THROW((std::runtime_error("EX late timeline requires 71-region drawing protocol")));
             kaikeidou::ex_boss_late_segment(timeline,state->enemies,state->projectiles,state->effects,player,
                 parameters,state->boss.phase,state->boss.allocation,state->boss.protection,state->boss.stage,
                 state->action.stage,state->extended_patterns,state->boss.death,lifecycle.character,random,precision,math,
@@ -342,7 +343,7 @@ template<class Context>std::uint32_t execute_gameplay_frame(Context& frame_conte
             lifecycle.scene_phase=state->boss.stage.enemy_prefix.word(0x58);
             lifecycle.scene_selection=state->boss.stage.enemy_prefix.word(0x60);
         }
-        else if (lifecycle.stage!=0) throw std::runtime_error("Stage timeline remains to be recovered");
+        else if (lifecycle.stage!=0) THKKD_THROW((std::runtime_error("Stage timeline remains to be recovered")));
         else if (timeline.part==0) kaikeidou::stage1_first_segment(timeline, state->enemies, services, static_cast<unsigned>(precision));
         else if (boss_world && timeline.part==1) kaikeidou::stage1_second_segment(timeline,state->enemies,state->projectiles,
             state->effects,parameters,state->boss.phase,state->boss.stage,random,math,precision,death_services);
@@ -351,7 +352,7 @@ template<class Context>std::uint32_t execute_gameplay_frame(Context& frame_conte
         else if (dialogue_world && timeline.part==3) kaikeidou::stage1_boss_segment(timeline,state->enemies,state->projectiles,
             state->effects,player,parameters,state->boss.phase,state->boss.stage,state->action.stage,state->boss.death,
             random,math,precision,death_services);
-        else throw std::runtime_error("Stage segment remains to be recovered");
+        else THKKD_THROW((std::runtime_error("Stage segment remains to be recovered")));
         lifecycle.part=timeline.part; lifecycle.subphase=timeline.subphase;
         death_services.synchronize();enemy_services.synchronize(lifecycle,timeline);
         firing.fire_lock=state->fire_lock;
@@ -484,7 +485,7 @@ template<class Context>std::uint32_t execute_gameplay_frame(Context& frame_conte
             else if(omniverse_world && enemy.word(8)>=139 && enemy.word(8)<=150)
                 kaikeidou::update_omniverse_enemy(state->enemies,static_cast<std::uint32_t>(&enemy-state->enemies.enemies.data()),
                     enemy.word(8),state->projectiles,omni_context,random,precision,math,omni_services);
-            else throw std::runtime_error("Enemy behavior " + std::to_string(enemy.word(8)) + " remains to be recovered");
+            else THKKD_THROW((std::runtime_error("Enemy behavior " + std::to_string(enemy.word(8)) + " remains to be recovered")));
             kaikeidou::update_enemy_animation(enemy, precision);
         }
         kaikeidou::update_projectiles(state->projectiles, [&](std::uint32_t behavior, std::uint32_t index) {
@@ -585,7 +586,7 @@ template<class Context>std::uint32_t execute_gameplay_frame(Context& frame_conte
                 kaikeidou::update_omniverse_projectile(state->projectiles,index,behavior,state->enemies,omni_context,random,precision,math,omni_services);
             else if(dialogue_world)kaikeidou::update_final_boss_projectile(state->projectiles,index,behavior,player,state->enemies,
                 state->boss.phase,state->boss.stage.enemy_prefix,parameters,random,math,precision);
-            else throw std::runtime_error("Projectile behavior " + std::to_string(behavior) + " remains to be recovered");
+            else THKKD_THROW((std::runtime_error("Projectile behavior " + std::to_string(behavior) + " remains to be recovered")));
         });
         death_services.synchronize();
         enemy_services.synchronize(lifecycle, timeline);

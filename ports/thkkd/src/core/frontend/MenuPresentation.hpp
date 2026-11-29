@@ -1,5 +1,6 @@
 // 菜单背景、帮助、FPS与节流及坐标助手，保留原字段与服务调用顺序。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/frontend/MenuPresentationContext.hpp"
 #include "core/frontend/MenuPresentationServices.hpp"
 #include "core/frontend/MenuPresentationConstants.hpp"
@@ -94,7 +95,7 @@ inline std::uint32_t throttle_menu_frame(MenuPresentationTiming& timing,unsigned
  const auto offset=address-0xa71d08u;
  if(offset<=252u)data.word(offset,interval);
  else if(address-0xa71e08u<1024u&&keyboard_counts)(*keyboard_counts)[(address-0xa71e08u)/4u]=interval;
- else throw MenuPresentationAddressFault(address);
+ else THKKD_THROW((MenuPresentationAddressFault(address)));
  timing.previous_tick=now;
  if(data.word(0)==59){data.quad(8,0);for(unsigned i=0;i<60;++i)data.quad(8,m.store(m.add(m.i(data.word(16+i*4)),m.q(data.quad(8)))));data.quad(8,m.store(m.div(m.q(data.quad(8)),m.q(constant(0x6d1aa8)))));}
  data.word(0,data.word(0)+1u);data.word(0,static_cast<std::uint32_t>(signed32(data.word(0))%60));return 60;
@@ -111,7 +112,7 @@ inline void present_menu_sprite_game(std::uint64_t x,std::uint64_t y,std::uint64
  const auto xx=game_coordinate(x,constant(0x6d1e48),shake.quad(16),precision);present_menu_sprite_double(xx,yy,scale,angle,graph,transparent,turn,api);
 }
 inline void present_menu_wrapper(std::uint32_t entry,MenuStartContext& menu,MenuTitleReturnContext& title,const StageResourceContext& resources,const MenuPresentationAssets& assets,MenuPresentationTiming& timing,unsigned precision,MenuPresentationServices& api,bool replay_variant=false,std::array<std::uint32_t,256>* keyboard_counts=nullptr){
- using namespace menu_presentation_detail;if(entry!=0x5e9fa0&&entry!=0x5ea470&&entry!=0x5ea8a0)throw std::out_of_range("menu presentation wrapper entry");
+ using namespace menu_presentation_detail;if(entry!=0x5e9fa0&&entry!=0x5ea470&&entry!=0x5ea8a0)THKKD_THROW((std::out_of_range("menu presentation wrapper entry")));
  present_menu_strips(title,resources,api);present_menu_particles(title,resources,precision,api);
  if(entry==0x5e9fa0){if(replay_variant)api.replay_ui_route();else{present_menu_help(text(0x6c7a90),text(0x6c7a88),assets,api);api.menu_body(0x5e9830);}}
  else if(entry==0x5ea470){api.menu_body(0x5e9fe0);if(menu.phase==2)present_menu_help(text(0x6c7a48),text(0x6c7a3c),assets,api);else present_menu_help(text(0x6c7a64),text(0x6c7a58),assets,api);}

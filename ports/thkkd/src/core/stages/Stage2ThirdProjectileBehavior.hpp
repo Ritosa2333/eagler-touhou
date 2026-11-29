@@ -1,5 +1,6 @@
 // 原二面第三段弹行为26..28；离场检查只在各自年龄阈值之后执行。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/Stage2ThirdDependenciesConstants.hpp"
 #include "core/stages/Stage2EnemyArithmetic.hpp"
 #include "core/shared/FinalProjectileRecord.hpp"
@@ -8,7 +9,7 @@ namespace kaikeidou {
 inline void update_stage2_third_projectile(ProjectilePools& pool,std::uint32_t index,std::uint32_t behavior,GameMath& math,RandomPrecision precision){
     using namespace binary_float;using stage2_enemy_detail::subtract;using stage2_enemy_detail::signed_word;using stage2_third_dependencies_detail::constant;
     const auto bits=static_cast<unsigned>(precision);final_projectile_detail::Record bullet{pool,index};const auto c=[](std::uint32_t a){return binary64(constant(a));};const auto age=signed_word(bullet.word(0xc));
-    if(behavior<26||behavior>28)throw std::out_of_range("Stage2 third projectile outside 26..28");
+    if(behavior<26||behavior>28)THKKD_THROW((std::out_of_range("Stage2 third projectile outside 26..28")));
     const bool first=behavior==26&&age<=30;const auto angle=behavior==26&&!first?0xb0u:0xa0u,speed=behavior==26&&!first?0xb8u:0xa8u;
     const bool scaled=(behavior==26&&!first&&age<=150)||(behavior==27&&age<=120);
     for(unsigned axis=0;axis<2;++axis){

@@ -1,5 +1,6 @@
 // 原63B750、63B490、63AE20、63ABC0；保留分支、写序与发射前随机调用。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/Stage3EnemyEarlyArithmetic.hpp"
 #include "core/entities/EnemyPool.hpp"
 #include "core/entities/ProjectileEmitter.hpp"
@@ -77,6 +78,6 @@ inline void update_stage3_first_enemy_early(std::uint32_t behavior,Enemy& enemy,
   }
   return;
  }
- throw std::out_of_range("Stage3 early enemy behavior outside 43..46");
+ THKKD_THROW((std::out_of_range("Stage3 early enemy behavior outside 43..46")));
 }
 }

@@ -1,5 +1,6 @@
 // 完整恢复 63fe10/63fbd0/63f9a0/63f7b0 的敌人18..21，保留触发、共享参数和出界判断顺序。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/entities/EnemyPool.hpp"
 #include "core/entities/ProjectileEmitter.hpp"
 #include "core/player/OptionsMotion.hpp"
@@ -35,7 +36,7 @@ inline void update_later_enemy(std::uint32_t behavior, Enemy& enemy, ProjectileP
             if (age >= 900 && crt_sse2::real(enemy.quad(0x40)) < -30.) enemy.word(0, 0);
         } else {
             const auto period = signed_word(parameters.integers[0]);
-            if (!period) throw EnemyLaterDivisionByZero();
+            if (!period) THKKD_THROW((EnemyLaterDivisionByZero()));
             if (age % period == 0) {
                 constexpr std::array<std::uint32_t, 6> counts{{5, 7, 15, 19, 0, 0}};
                 constexpr std::array<double, 6> spacing{{.31, .25, .11, .08, 0., 0.}}, speed{{1.1, 1.4, 2., 2.2, 0., 0.}};
@@ -44,7 +45,7 @@ inline void update_later_enemy(std::uint32_t behavior, Enemy& enemy, ProjectileP
         }
         return;
     }
-    if (behavior < 18 || behavior > 20) throw std::out_of_range("Enemy behavior outside 18..21");
+    if (behavior < 18 || behavior > 20) THKKD_THROW((std::out_of_range("Enemy behavior outside 18..21")));
     enemy.quad(0x38, to_binary64(add(binary64(enemy.quad(0x38)), binary64(enemy.quad(0x48)), working)));
     if (age < (behavior == 18 ? 8 : 20)) return;
     const auto opacity = [&](std::uint32_t i) {

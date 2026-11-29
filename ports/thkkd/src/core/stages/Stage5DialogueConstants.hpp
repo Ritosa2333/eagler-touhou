@@ -1,5 +1,6 @@
 // 原649E38..64B880的三角色脚本行和原编码文字，逐字节核对两版EXE。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/Stage1Dialogue.hpp"
 namespace kaikeidou::stage5_dialogue_detail {
 inline constexpr std::array<std::uint8_t,3357> text_bytes{{
@@ -303,7 +304,7 @@ case 0x6cb490:return {reinterpret_cast<const char*>(text_bytes.data()+3277),24};
 case 0x6cb4bc:return {reinterpret_cast<const char*>(text_bytes.data()+3302),32};
 case 0x6cb4e8:return {reinterpret_cast<const char*>(text_bytes.data()+3335),0};
 case 0x6cb4fc:return {reinterpret_cast<const char*>(text_bytes.data()+3336),20};
-default:throw std::out_of_range("Unknown stage5 dialogue text");}}
+default:THKKD_THROW((std::out_of_range("Unknown stage5 dialogue text")));}}
 inline constexpr std::array<dialogue_detail::ScriptStep,4> mid_reimu{{
     {0x5u,0x2u,0x0u,0x6ca370u,0x0u,0x0u},
     {0x0u,0x1u,0x7u,0x6ca388u,0x0u,0x0u},

@@ -1,5 +1,6 @@
 // 原敌125..135，保留原对象写入、四边瞄准缓存和生成顺序。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/ExThirdArithmetic.hpp"
 #include "core/stages/ExThirdEmitter.hpp"
 #include "core/shared/EffectPool.hpp"
@@ -25,6 +26,6 @@ inline void update_ex_third_enemy(std::uint32_t behavior,Enemy& e,ProjectilePool
  if(behavior==133){if(age()<=80){put(64,m.add(q(64),q(168)));put(168,m.mul(q(168),m.c(0x6d1b08)));}else if(age()>=600){put(64,m.add(q(64),q(168)));put(168,m.add(q(168),m.c(0x6d1960)));if(v(64)>c(0x6d1d68))e.word(0,0);}else if(remainder(e.word(12),10)==0){const bool aimed=remainder(e.word(12),60)==0;emit(11,0,{{aimed?255u:0u,255,0}},0,13,constant(0x6d19c8),constant(0x6d1ad8),0,0,aimed?115u:0u);}return;}
  if(behavior==134){if(age()<=120){put(64,m.add(q(64),q(168)));put(168,m.mul(q(168),m.c(0x6d2148)));return;}if(age()>=1700){put(64,m.add(q(64),q(168)));put(168,m.add(q(168),m.c(0x6d1960)));if(v(64)>c(0x6d1d68))e.word(0,0);return;}if(e.word(12)==130){const auto y=e.quad(64),x=constant(0x6d1a60);const auto color=services.color(255,255,255);allocate_effect(effects,pool.sound_triggers,{10,color,x,y});}else if(e.word(12)==170){auto angle=constant(0x6d2140);for(unsigned j=0;j<3;++j){if(j)angle=m.store(m.sub(m.q(angle),m.c(0x6d2138)));const std::array<std::uint32_t,3> rgb=j==0?std::array<std::uint32_t,3>{{0,0,255}}:j==1?std::array<std::uint32_t,3>{{0,255,0}}:std::array<std::uint32_t,3>{{255,0,0}};const auto slot=allocate_projectile(pool,{18,0,rgb,2,255,1,41});if(slot==-1)continue;auto& b=pool.bullets[slot];b.quad(64,e.quad(56));b.quad(72,e.quad(64));b.word(8,116);b.word(52,1);auto value=math.cosine(angle);b.quad(160,m.store(m.mul(value,m.c(0x6d1ad8))));value=math.sine(angle);b.quad(168,m.store(m.mul(value,m.c(0x6d1ad8))));b.quad(176,constant(0x6d1ab0));b.quad(184,e.quad(64));b.quad(192,angle);b.quad(200,0);b.quad(208,constant(0x6d1d28));b.word(120,j==0?1u:j==1?2u:0u);b.word(124,rgb[0]);b.word(128,rgb[1]);b.word(132,rgb[2]);}}return;}
  if(behavior==135){put(56,m.add(m.mul(m.sub(m.q(0x3ff0000000000000ull),q(184)),q(168)),q(56)));put(64,m.add(m.mul(m.sub(m.q(0x3ff0000000000000ull),q(184)),q(176)),q(64)));put(184,m.mul(q(184),m.c(0x6d1bd0)));if(v(56)<c(0x6d19f0)||v(56)>c(0x6d19e8)||v(64)<c(0x6d19f0)||v(64)>c(0x6d19f8))e.word(0,0);return;}
- throw std::out_of_range("EX third enemy outside125..135");
+ THKKD_THROW((std::out_of_range("EX third enemy outside125..135")));
 }
 }

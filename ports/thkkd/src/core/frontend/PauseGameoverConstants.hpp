@@ -1,5 +1,6 @@
 // 原暂停/gameover文本编码字节。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include <cstdint>
 #include <string_view>
 #include <stdexcept>
@@ -21,5 +22,5 @@ case 0x6c6e44:return {"\xc2\xfa\xc9\xed\xb4\xaf\xf0\xea",8};
 case 0x6c6e50:return {"\xbd\xe1\xca\xf8",4};
 case 0x6c6e58:return {"\xd4\xd9\xcc\xf4\xd5\xbd",6};
 case 0x6c6e64:return {"\xbb\xd8\xb5\xbd\xb1\xea\xcc\xe2",8};
-default:throw std::out_of_range("Pause text address");}}
+default:THKKD_THROW((std::out_of_range("Pause text address")));}}
 }

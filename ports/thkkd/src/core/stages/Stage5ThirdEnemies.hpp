@@ -1,5 +1,6 @@
 // 原敌87..89；保留重复难度分支、两次独立选择器及每个服务后的坐标重读。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/Stage5ThirdArithmetic.hpp"
 #include "core/stages/Stage5ThirdEmitter.hpp"
 #include "core/stages/StageResourceContext.hpp"
@@ -55,6 +56,6 @@ inline void update_stage5_third_enemy(std::uint32_t behavior,Enemy& e,Projectile
         }
         return;
     }
-    throw std::out_of_range("Stage5 third enemy outside87..89");
+    THKKD_THROW((std::out_of_range("Stage5 third enemy outside87..89")));
 }
 }

@@ -1,4 +1,5 @@
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/Stage6BossTimelineArithmetic.hpp"
 #include "core/stages/OmniverseBehaviorConstants.hpp"
 #include <cerrno>
@@ -27,7 +28,7 @@ struct Arithmetic{
 inline int compare(Number a,Number b){if(a.nan()||b.nan())return 2;if(a.infinite()&&b.infinite())return a.negative()==b.negative()?0:a.negative()?-1:1;if(a.infinite())return a.negative()?-1:1;if(b.infinite())return b.negative()?1:-1;if(stage6_boss_timeline_detail::greater(a.finite,b.finite))return 1;if(stage6_boss_timeline_detail::greater(b.finite,a.finite))return -1;return 0;}
 inline bool lt(Number a,Number b){return compare(a,b)==-1;}inline bool le(Number a,Number b){auto c=compare(a,b);return c==-1||c==0;}
 inline bool gt(Number a,Number b){return compare(a,b)==1;}inline bool ge(Number a,Number b){auto c=compare(a,b);return c==0||c==1;}
-inline std::int64_t remainder(std::uint32_t n,std::uint32_t d){if(!d||(n==0x80000000u&&d==0xffffffffu))throw std::domain_error("Original Omniverse behavior IDIV fault");return signed_word(n)%signed_word(d);}
+inline std::int64_t remainder(std::uint32_t n,std::uint32_t d){if(!d||(n==0x80000000u&&d==0xffffffffu))THKKD_THROW((std::domain_error("Original Omniverse behavior IDIV fault")));return signed_word(n)%signed_word(d);}
 inline std::uint32_t convert(Number n){if(n.special)return 0x80000000u;const auto stored=binary_float::to_binary64(n.finite);if((stored&0x7ff0000000000000ull)==0x7ff0000000000000ull)return 0x80000000u;const auto v=binary_float::binary64(stored);if(!v.mantissa||v.exponent<0)return 0;if(v.exponent>31)return 0x80000000u;const auto mag=v.mantissa>>(63-v.exponent);if(mag>(v.negative?0x80000000ull:0x7fffffffull))return 0x80000000u;return v.negative?0u-static_cast<std::uint32_t>(mag):static_cast<std::uint32_t>(mag);}
 }
 namespace kaikeidou{

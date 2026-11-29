@@ -1,5 +1,6 @@
 // 有界原地址视图；同地址的生产上下文共享写入，并在平台回调后核对别名变更。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/runtime/GameStartEntryContext.hpp"
 #include <algorithm>
 #include <cstring>
@@ -63,12 +64,12 @@ class GameStartEntryMemory {
 public:
  explicit GameStartEntryMemory(Random& random):random_(random),random_word_(random.cursor()){bind(0xa74c08,random_word_);}
  void bind_bytes(std::uint32_t address,void* data,std::size_t size){
-  if(sealed_)throw std::logic_error("Game start mapping already sealed");
+  if(sealed_)THKKD_THROW((std::logic_error("Game start mapping already sealed")));
   if(size)bindings_.push_back({address,size,static_cast<std::uint8_t*>(data)});
  }
  template<class T>void bind(std::uint32_t address,T& value){bind_bytes(address,&value,sizeof(value));}
  void bind_runtime_bytes(std::uint32_t address,void* data,std::size_t size){
-  for(const auto& b:bindings_)if(std::uint64_t(address)<std::uint64_t(b.address)+b.size&&std::uint64_t(b.address)<std::uint64_t(address)+size)throw std::logic_error("Game start allocation overlaps owned memory");
+  for(const auto& b:bindings_)if(std::uint64_t(address)<std::uint64_t(b.address)+b.size&&std::uint64_t(b.address)<std::uint64_t(address)+size)THKKD_THROW((std::logic_error("Game start allocation overlaps owned memory")));
   if(size)bindings_.push_back({address,size,static_cast<std::uint8_t*>(data)});
  }
  void seal(){
@@ -79,7 +80,7 @@ public:
    for(auto at=std::uint64_t(first);at<last;++at){auto& v=overlaps[static_cast<std::uint32_t>(at)];v.push_back(a.data+at-a.address);v.push_back(b.data+at-b.address);}
   }
   for(auto& p:overlaps){auto& v=p.second;std::sort(v.begin(),v.end());v.erase(std::unique(v.begin(),v.end()),v.end());
-   const auto byte=*v.front();for(auto* q:v)if(*q!=byte)throw std::logic_error("Game start initial aliases disagree");aliases_.push_back({p.first,std::move(v),byte});}
+   const auto byte=*v.front();for(auto* q:v)if(*q!=byte)THKKD_THROW((std::logic_error("Game start initial aliases disagree")));aliases_.push_back({p.first,std::move(v),byte});}
   rebuild_index();sealed_=true;
  }
  std::vector<std::array<std::uint32_t,2>> regions()const{
@@ -90,7 +91,7 @@ public:
  void reconcile(){
   if(random_.cursor()!=random_word_)random_word_=random_.cursor();
   for(auto& a:aliases_){auto value=a.previous;bool changed=false;
-   for(auto* p:a.values)if(*p!=a.previous){if(changed&&*p!=value)throw std::logic_error("Game start callback aliases disagree");value=*p;changed=true;}
+   for(auto* p:a.values)if(*p!=a.previous){if(changed&&*p!=value)THKKD_THROW((std::logic_error("Game start callback aliases disagree")));value=*p;changed=true;}
    if(changed){for(auto* p:a.values)*p=value;a.previous=value;}
   }
   commit_random();
@@ -98,7 +99,7 @@ public:
  std::vector<std::uint8_t> read(std::uint32_t address,std::size_t size)const{
   std::vector<std::uint8_t> out(size);std::size_t done=0;
   while(done<size){const auto at=std::uint64_t(address)+done;const auto* b=find_binding(at);
-   if(!b)throw GameStartEntryAccessFault{static_cast<std::uint32_t>(at),static_cast<std::uint32_t>(size-done),false};
+   if(!b)THKKD_THROW((GameStartEntryAccessFault{static_cast<std::uint32_t>(at),static_cast<std::uint32_t>(size-done),false}));
    const auto count=std::min(size-done,b->size-static_cast<std::size_t>(at-b->address));std::memcpy(out.data()+done,b->data+at-b->address,count);done+=count;
   }
   return out;

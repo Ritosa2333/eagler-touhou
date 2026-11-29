@@ -1,5 +1,6 @@
 // 原弹45..50；保留分配别名、轨迹数组跨邻接字段读取与每处binary64落点。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/Stage3BossFinalArithmetic.hpp"
 #include "core/entities/ProjectileEmitter.hpp"
 #include "core/shared/FinalProjectileRecord.hpp"
@@ -50,6 +51,6 @@ inline void update_stage3_boss_projectile_final(ProjectilePools& pool,std::uint3
   const auto second=math.sine(b.quad(0xb0));b.quad(0x48,m.store(m.add(m.add(m.mul(second,m.q(b.quad(0xc8))),m.q(first)),m.q(r(0)))));
   b.quad(0xa0,m.store(m.add(m.q(b.quad(0xa0)),m.q(b.quad(0xa8)))));b.quad(0xb0,m.store(m.add(m.q(b.quad(0xb0)),m.q(b.quad(0xb8)))));return;
  }
- throw std::out_of_range("Stage3 final projectile outside 45..50");
+ THKKD_THROW((std::out_of_range("Stage3 final projectile outside 45..50")));
 }
 }

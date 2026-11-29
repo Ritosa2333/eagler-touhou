@@ -1,5 +1,6 @@
 // 恢复 0x006400a0..0x0064036e 的状态及发射作用；原调度方忽略 EAX 返回值。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/entities/EnemyPool.hpp"
 #include "core/entities/ProjectileEmitter.hpp"
 
@@ -17,7 +18,7 @@ inline void update_thirteenth_enemy(Enemy& enemy, ProjectilePools& projectiles, 
     const auto difficulty = parameters.difficulty;
     const std::array<std::uint32_t, 6> periods{{29, 25, 13, 8, 0, 0}};
     const auto period = periods[difficulty < 6 ? difficulty : 3];
-    if (!period) throw EnemyThirteenthDivisionByZero();
+    if (!period) THKKD_THROW((EnemyThirteenthDivisionByZero()));
     const auto signed_word = [](std::uint32_t value) { return value >> 31 ? static_cast<std::int64_t>(value) - 0x100000000ll : value; };
     if (signed_word(enemy.word(0xc)) % period != 0 || y >= 454.) return;
     const auto emit = [&](std::array<std::uint32_t, 3> color, std::uint64_t spacing, std::uint64_t angle) {

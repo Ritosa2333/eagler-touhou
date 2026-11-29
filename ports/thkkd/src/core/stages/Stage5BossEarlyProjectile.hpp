@@ -1,5 +1,6 @@
 // 原普通弹73/74/76/77/78与副弹75；73分别在两次三角调用前缓存Boss槽。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/Stage5BossEarlyArithmetic.hpp"
 #include "core/entities/ProjectileEmitter.hpp"
 #include "core/shared/FinalProjectileRecord.hpp"
@@ -28,7 +29,7 @@ inline void update_stage5_boss_early_projectile(ProjectilePools& pool,std::uint3
   if((behavior==77||p.difficulty==1)&&!remainder(p.game_frame,behavior==76?10u:b.word(0x80))){emit(4,3,{{255,190,64}},b.quad(0x40),0,b.quad(0xa8),constant(0x6d1b60));put(0xa8,m.add(q(0xa8),m.c(0x6d2538)));}
   const auto x=crt_sse2::real(b.quad(0x40));if(x<=-25.||x>=409.)b.word(0,0);return;
  }
- if(behavior!=78)throw std::out_of_range("Stage5 early projectile outside73..78");const auto raw_side=b.word(0x84);const auto side=raw_side<3?raw_side:3u;const bool horizontal=(side&1u)==0;const auto coordinate=horizontal?0x40u:0x48u;
+ if(behavior!=78)THKKD_THROW((std::out_of_range("Stage5 early projectile outside73..78")));const auto raw_side=b.word(0x84);const auto side=raw_side<3?raw_side:3u;const bool horizontal=(side&1u)==0;const auto coordinate=horizontal?0x40u:0x48u;
  put(coordinate,side<2?m.add(q(coordinate),m.c(horizontal?0x6d2660:0x6d25a8)):m.sub(q(coordinate),m.c(horizontal?0x6d2660:0x6d25a8)));
  const auto angle=side==0?constant(0x6d1b60):side==1?constant(0x6d1860):side==2?constant(0x6d1de0):0;
  const auto x=[&](){return horizontal?b.quad(0x40):side==1?constant(0x6d1cb0):0;};const auto y=[&](){return horizontal?(side==2?constant(0x6d19a0):0):b.quad(0x48);};

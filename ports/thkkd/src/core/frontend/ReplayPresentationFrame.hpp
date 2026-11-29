@@ -24,7 +24,9 @@ template<class Memory>ReplayPresentationFrameOutcome execute_replay_presentation
  using U=std::uint32_t;auto& r=frame.registers;U pc=0xb4214d;
  const auto read=[&](U at,U address){pc=at;return memory.word(address);};
  const auto write=[&](U at,U address,U value){pc=at;memory.word(address,value);};
+#ifdef __EXCEPTIONS
  try{
+#endif
   r.eax=read(0xb4214d,0xb3e2e8);const auto mode=read(0xb42152,0xb4310c);replay_presentation_frame_detail::zero_compare_flags(r,mode);
   const auto saved=r;const std::array<U,8> values{{saved.eax,saved.ecx,saved.edx,saved.ebx,saved.esp,saved.ebp,saved.esi,saved.edi}};
   for(U i=0;i<8;++i)write(mode?0xb421a7:0xb4215f,saved.esp-(i+1u)*4u,values[i]);r.esp-=32u;
@@ -40,6 +42,8 @@ template<class Memory>ReplayPresentationFrameOutcome execute_replay_presentation
   const auto pop=[&](){const auto value=read(0xb42182,r.esp);r.esp+=4u;return value;};
   r.edi=pop();r.esi=pop();r.ebp=pop();r.esp+=4u;r.ebx=pop();r.edx=pop();r.ecx=pop();r.eax=pop();
   return {};
+#ifdef __EXCEPTIONS
  }catch(const GameStartEntryAccessFault& fault){return {ReplayPresentationFrameKind::memory_fault,pc,pc,fault.address,fault.bytes,fault.writing};}
+#endif
 }
 }

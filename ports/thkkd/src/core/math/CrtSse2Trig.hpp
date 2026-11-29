@@ -7,10 +7,10 @@
 namespace kaikeidou::crt_sse2 {
 inline double real(std::uint64_t bits) { double result; std::memcpy(&result, &bits, 8); return result; }
 inline std::uint64_t bits(double value) { std::uint64_t result; std::memcpy(&result, &value, 8); return result; }
-// 每个操作单独舍入，防止重排、融合乘加或宿主的额外中间精度。
-inline double add(double left, double right) { volatile double result = left + right; return result; }
-inline double sub(double left, double right) { volatile double result = left - right; return result; }
-inline double mul(double left, double right) { volatile double result = left * right; return result; }
+// 编译器参数已启用 -fno-fast-math -ffp-contract=off，禁止 FMA 与重排，无需 volatile 内存往返。
+inline double add(double left, double right) { return left + right; }
+inline double sub(double left, double right) { return left - right; }
+inline double mul(double left, double right) { return left * right; }
 struct Pair { double low = 0, high = 0; };
 inline Pair add(Pair left, Pair right) { return {add(left.low, right.low), add(left.high, right.high)}; }
 inline Pair sub(Pair left, Pair right) { return {sub(left.low, right.low), sub(left.high, right.high)}; }

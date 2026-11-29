@@ -1,5 +1,6 @@
 // 原敌85/86，背景坐标使用StageResourceContext的槽5/6，52次固定分配逐次重读原字段。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/Stage5MidbossDependenciesArithmetic.hpp"
 #include "core/entities/EnemyPool.hpp"
 #include "core/shared/EffectPool.hpp"
@@ -18,7 +19,7 @@ inline void update_stage5_midboss_enemy(std::uint32_t behavior,Enemy& e,Projecti
   }
   put(0xa8,m.sub(q(0xa8),m.c(0x6d1b48)));put(0xb0,m.add(q(0xb0),m.c(0x6d2878)));return;
  }
- if(behavior!=86)throw std::out_of_range("Stage5 midboss enemy outside85..86");
+ if(behavior!=86)THKKD_THROW((std::out_of_range("Stage5 midboss enemy outside85..86")));
  e.quad(0x38,stage5_midboss_dependencies_approach(e.quad(0x38),e.quad(0xa8),constant(0x6d1a40),m.precision));e.quad(0x40,stage5_midboss_dependencies_approach(e.quad(0x40),e.quad(0xb0),constant(0x6d1a40),m.precision));
  if(e.word(12)==40){const auto y=player.quad(0x98),x=player.quad(0x90);const auto color=services.color(255,255,255);allocate_effect(effects,pool.sound_triggers,{13,color,x,y});e.word(0x2c,3);e.word(0x30,0);e.word(0x34,0);return;}
  if(e.word(12)==80){const auto angle=m.store(m.mul(random.real_number(constant(0x6d1c60),precision),m.c(0x6d1950)));

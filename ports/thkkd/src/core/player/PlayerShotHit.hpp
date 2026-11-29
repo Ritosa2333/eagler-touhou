@@ -1,5 +1,6 @@
 // 恢复完整 0x0065b8e0、0x0065a030 和 0x00643fe0，保留命中后即时伤害与继续扫描顺序。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/player/PlayerShotFireContext.hpp"
 #include "core/player/PlayerShotPools.hpp"
 #include "core/player/PlayerShotUpdate.hpp"
@@ -39,7 +40,7 @@ struct Arithmetic {
     std::uint32_t rounded_integer(Number value,bool upward) const {
         const auto stored=crt_sse2::real(store(value));
         const auto rounded=upward?std::ceil(stored):std::floor(stored);
-        if(rounded<-2147483648.||rounded>2147483647.)throw std::out_of_range("Player shot integer conversion outside declared range");
+        if(rounded<-2147483648.||rounded>2147483647.)THKKD_THROW((std::out_of_range("Player shot integer conversion outside declared range")));
         return static_cast<std::uint32_t>(static_cast<std::int64_t>(rounded));
     }
 };

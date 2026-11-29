@@ -1,5 +1,6 @@
 // 原敌79..84；背景、玩家与参数按服务返回后的原顺序重读。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/Stage5FirstArithmetic.hpp"
 #include "core/stages/Stage5FirstEmitter.hpp"
 #include "core/stages/StageResourceContext.hpp"
@@ -23,6 +24,6 @@ inline void update_stage5_first_enemy(std::uint32_t behavior,Enemy& e,Projectile
  }
  if(behavior==82||behavior==83){put(0x38,m.add(q(0x38),q(0xa8)));put(0x40,m.add(q(0x40),q(0xb0)));if(behavior==82){put(0xa8,m.mul(q(0xa8),m.c(0x6d2298)));put(0xb0,m.mul(q(0xb0),m.c(0x6d2298)));}const auto x=crt_sse2::real(e.quad(0x38)),y=crt_sse2::real(e.quad(0x40));if(x< -80.||x>464.||y< -80.||y>528.)e.word(0,0);else{const auto rem=remainder(e.word(12),e.word(0x80));if(behavior==82?rem==0:static_cast<std::uint32_t>(rem)==e.word(0x84))spawn69(behavior==82?1u:0u,behavior==82?std::array<std::uint32_t,3>{{255,0,0}}:std::array<std::uint32_t,3>{{0,0,255}},behavior==82?4300u:9000u);}return;}
  if(behavior==84){e.quad(0x38,background.reals[5]);e.quad(0x40,background.reals[6]);if(p.game_frame==5540)e.word(0,0);else if(remainder(e.word(12),2)==0){emit(9,{{255,16,16}},2,1,0,c(0x6d1c90),m.store(m.sub(q(0xa8),m.c(0x6d2138))),1,0,0);emit(9,{{16,255,16}},2,1,0,c(0x6d1c90),e.quad(0xa8),1,0,0);emit(9,{{16,16,255}},2,1,0,c(0x6d1c90),m.store(m.add(q(0xa8),m.c(0x6d2138))),1,0,0);put(0xa8,m.add(q(0xa8),m.c(0x6d2510)));}return;}
- throw std::out_of_range("Stage5 first enemy outside 79..84");
+ THKKD_THROW((std::out_of_range("Stage5 first enemy outside 79..84")));
 }
 }

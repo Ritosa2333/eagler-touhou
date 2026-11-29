@@ -1,5 +1,6 @@
 // 原弹37..41完整依赖链；子弹分配可别名当前槽，所有源字段在原位置重读。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/Stage3MidbossDependenciesArithmetic.hpp"
 #include "core/shared/FinalProjectileRecord.hpp"
 #include "core/math/GameMath.hpp"
@@ -60,6 +61,6 @@ inline void update_stage3_midboss_projectile(ProjectilePools& pools,std::uint32_
   put(0x40,add(multiply(add(integer(1),q(0xa0),bits),q(0x50),bits),q(0x40),bits));put(0x48,add(multiply(add(integer(1),q(0xa0),bits),q(0x58),bits),q(0x48),bits));put(0xa0,multiply(q(0xa0),q(0xa8),bits));
   const auto x=crt_sse2::real(b.quad(0x40)),y=crt_sse2::real(b.quad(0x48));if(y>480.||x< -32.||x>416.||y< -32.)b.word(0,0);return;
  }
- throw std::out_of_range("Stage3 midboss projectile outside 37..41");
+ THKKD_THROW((std::out_of_range("Stage3 midboss projectile outside 37..41")));
 }
 }

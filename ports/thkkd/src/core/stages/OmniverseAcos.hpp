@@ -1,15 +1,16 @@
 // 原4FCA68..4FCFA4的SSE2分区、双表和多项式；每次运算独立舍入。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/OmniverseAcosConstants.hpp"
 #include "core/math/CrtSse2Trig.hpp"
 #include "core/math/FiniteSqrt.hpp"
 #include <cerrno>
 namespace kaikeidou {
 struct OmniverseAcosStatus{std::uint32_t error_code=0;int errno_before=0,errno_after=0;};
-inline void check_omniverse_acos_environment(std::uint32_t sse2,std::uint32_t mxcsr,std::uint32_t control){if(sse2!=1||mxcsr!=0x1f80||(control!=0x7f&&control!=0x27f&&control!=0x37f))throw std::domain_error("Omniverse acos requires verified SSE2 environment");}
+inline void check_omniverse_acos_environment(std::uint32_t sse2,std::uint32_t mxcsr,std::uint32_t control){if(sse2!=1||mxcsr!=0x1f80||(control!=0x7f&&control!=0x27f&&control!=0x37f))THKKD_THROW((std::domain_error("Omniverse acos requires verified SSE2 environment")));}
 namespace omniverse_acos_detail {
 struct Pair{std::uint64_t lo=0,hi=0;};
-inline std::uint64_t load(std::uint32_t a){if(a<0x6bc710||a>0x6bdee8||(a&7u))throw std::out_of_range("acos table offset");return table[(a-0x6bc710)/8];}
+inline std::uint64_t load(std::uint32_t a){if(a<0x6bc710||a>0x6bdee8||(a&7u))THKKD_THROW((std::out_of_range("acos table offset")));return table[(a-0x6bc710)/8];}
 inline Pair load_pair(std::uint32_t a){return {load(a),load(a+8)};}
 inline std::uint64_t add(std::uint64_t a,std::uint64_t b){return crt_sse2::bits(crt_sse2::add(crt_sse2::real(a),crt_sse2::real(b)));}
 inline std::uint64_t sub(std::uint64_t a,std::uint64_t b){return crt_sse2::bits(crt_sse2::sub(crt_sse2::real(a),crt_sse2::real(b)));}

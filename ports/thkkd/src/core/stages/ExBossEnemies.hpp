@@ -1,5 +1,6 @@
 // 原敌136/137及普通弹190，保留追踪、死亡回调和两类环形发射顺序。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/ExBossEnemiesArithmetic.hpp"
 #include "core/stages/ExBossEnemiesEmitter.hpp"
 #include "core/stages/ExBossEnemiesRecords.hpp"
@@ -58,7 +59,7 @@ inline void update_ex_boss_enemy(std::uint32_t behavior,std::uint32_t index,Enem
         }
         e.word(0x88,0u-e.word(0x88));return;
     }
-    throw std::out_of_range("EX boss enemy outside136..137");
+    THKKD_THROW((std::out_of_range("EX boss enemy outside136..137")));
 }
 inline void update_ex_boss_enemy_projectile(ProjectilePools& pool,std::uint32_t index,RandomPrecision precision,GameMath& math){
     using namespace ex_boss_enemies_detail;const Arithmetic m{static_cast<unsigned>(precision)};

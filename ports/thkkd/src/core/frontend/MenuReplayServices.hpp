@@ -23,6 +23,7 @@ struct MenuReplayFormatMemory {
  virtual std::uint8_t byte(std::uint32_t address)=0;
  virtual std::uint32_t argument(std::uint32_t address)=0;
  virtual void byte(std::uint32_t address,std::uint8_t value)=0;
+ virtual bool local_target(std::uint32_t&)const{return false;}
 };
 struct MenuReplayFormatRequest {
  std::uint32_t format=0,arguments=0,target=0,capacity=2048;

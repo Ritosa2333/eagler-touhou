@@ -1,5 +1,6 @@
 // 原普通弹113..116；116保留原生成敌135和同帧普通发射顺序。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/ExThirdArithmetic.hpp"
 #include "core/stages/ExThirdRecords.hpp"
 #include "core/stages/ExThirdEmitter.hpp"
@@ -11,7 +12,7 @@ inline void update_ex_third_projectile(ProjectilePools& pool,std::uint32_t index
  if(behavior==113){if(signed_word(b.word(12))<=60){put(64,m.add(q(64),q(160)));put(72,m.add(q(72),q(168)));put(160,m.mul(q(160),m.c(0x6d1a20)));put(168,m.mul(q(168),m.c(0x6d1a20)));}else{put(72,m.add(q(72),m.c(0x6d1b18)));if(val(72)>c(0x6d1a48))b.word(0,0);}return;}
  if(behavior==114){if(signed_word(b.word(12))>=120){put(64,m.add(q(64),q(160)));put(72,m.add(q(72),q(168)));if(outside())b.word(0,0);}return;}
  if(behavior==115){put(64,m.add(m.mul(m.sub(m.q(0x3ff0000000000000ull),q(160)),q(80)),q(64)));put(72,m.add(m.mul(m.sub(m.q(0x3ff0000000000000ull),q(160)),q(88)),q(72)));put(160,m.mul(q(160),m.c(0x6d1a20)));if(b.word(12)==50){const auto dx=m.store(m.sub(m.q(player.quad(144)),m.q(enemy_record(enemies,context,p.integers[0]).quad(56))));const auto dy=m.store(m.sub(m.q(player.quad(152)),m.q(enemy_record(enemies,context,p.integers[0]).quad(64))));const auto angle=m.store(math.atan2(dy,dx));auto v=math.cosine(angle);put(80,m.mul(v,m.c(0x6d1910)));v=math.sine(angle);put(88,m.mul(v,m.c(0x6d1910)));b.quad(96,angle);b.quad(160,0x3ff0000000000000ull);ex_third_recolor(pool,index,255,0,0);}if(outside())b.word(0,0);return;}
- if(behavior!=116)throw std::out_of_range("EX third projectile outside113..116");
+ if(behavior!=116)THKKD_THROW((std::out_of_range("EX third projectile outside113..116")));
  if(!enemy_record(enemies,context,p.integers[0]).word(0)){ex_third_remove100(pool,index);return;}
  if(signed_word(b.word(12))<=59){auto v=math.cosine(b.quad(192));put(64,m.add(m.mul(m.sub(m.c(0x6d1ab0),q(176)),v),m.c(0x6d1a60)));v=math.sine(b.quad(192));put(72,m.add(m.mul(m.sub(m.c(0x6d1ab0),q(176)),v),q(184)));put(176,m.mul(q(176),m.c(0x6d1980)));return;}
  auto v=math.cosine(b.quad(192));put(64,m.add(m.mul(v,m.c(0x6d1ab0)),m.c(0x6d1a60)));v=math.sine(b.quad(192));put(72,m.add(m.mul(v,m.c(0x6d1ab0)),q(184)));put(192,m.add(q(192),q(200)));put(200,m.sub(q(200),q(208)));put(208,m.mul(q(208),m.c(0x6d18f0)));

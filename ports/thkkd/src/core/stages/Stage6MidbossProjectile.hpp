@@ -1,5 +1,6 @@
 // 原普通弹90..92、副弹87/88，保留副弹阶段写入和发弹前颜色转换顺序。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/Stage6MidbossArithmetic.hpp"
 #include "core/stages/Stage3InitialMath.hpp"
 #include "core/stages/Stage6MidbossEmission.hpp"
@@ -17,6 +18,6 @@ inline void update_stage6_midboss_projectile(ProjectilePools& pool,std::uint32_t
  if(behavior==90){put(0x48,m.add(q(0x48),q(0xa0)));if(real(b.quad(0x48))>real(constant(0x6d1a48)))b.word(0,0);b.word(0x3c,p.integers[3]!=b.word(0x78));}
  else if(behavior==91){put(0x40,m.add(m.mul(m.i(b.word(0x7c)),m.q(p.reals[1])),q(0xb0)));put(0xa8,m.add(q(0xa8),q(0xa0)));put(0x48,m.add(m.mul(m.i(b.word(0x7c)),m.q(p.reals[0])),q(0xa8)));if(real(b.quad(0xa8))>real(constant(0x6d1bc8)))b.word(0,0);b.word(0x3c,p.integers[3]!=b.word(0x78));}
  else if(behavior==92){const auto cosine=math.cosine(m.store(m.add(m.q(p.reals[0]),q(0xa0))));put(0x40,m.add(m.mul(cosine,q(0xa8)),m.c(0x6d1a60)));const auto sine=math.sine(m.store(m.add(m.q(p.reals[0]),q(0xa0))));put(0x48,m.add(m.mul(sine,q(0xa8)),m.c(0x6d1af0)));put(0xa8,m.add(q(0xa8),q(0xb0)));if(real(b.quad(0xa8))>real(constant(0x6d1bc0)))b.word(0,0);}
- else throw std::out_of_range("Stage6 midboss projectile behavior");
+ else THKKD_THROW((std::out_of_range("Stage6 midboss projectile behavior")));
 }
 }

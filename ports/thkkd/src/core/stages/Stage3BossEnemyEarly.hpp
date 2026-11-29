@@ -1,5 +1,6 @@
 // 原敌55..58，保留入场移动、姿态写序、发射优先级与两次随机重定位。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/Stage3BossEarlyArithmetic.hpp"
 #include "core/entities/EnemyPool.hpp"
 #include "core/entities/ProjectilePattern.hpp"
@@ -22,7 +23,7 @@ inline void update_stage3_boss_enemy_early(std::uint32_t behavior,Enemy& enemy,P
  const auto spawn=[&](){return allocate_projectile(pools,{2,1,{{64,64,64}},2,255,1,41});};
  const auto velocity=[&](Projectile& b,std::uint64_t angle){b.quad(0x50,to_binary64(multiply(math.cosine(angle),c(0x6d1b18),bits)));b.quad(0x58,to_binary64(multiply(math.sine(angle),c(0x6d1b18),bits)));b.quad(0xa0,0);b.quad(0xa8,enemy.quad(0xb8));b.quad(0xb0,angle);b.word(0x34,1);};
  if(behavior==55){move();return;}
- if(behavior<56||behavior>58)throw std::out_of_range("Stage3 early boss enemy outside 55..58");
+ if(behavior<56||behavior>58)THKKD_THROW((std::out_of_range("Stage3 early boss enemy outside 55..58")));
  if(behavior==58&&enemy.word(0xc)==10)pose();
  if(signed_word(enemy.word(0xc))<=39)move();
  if(behavior==56){

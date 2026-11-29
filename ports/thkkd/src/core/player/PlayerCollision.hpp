@@ -1,5 +1,6 @@
 // 恢复 0x00658f10 的擦弹与受击，以及 0x00657e90 的敌人接触半径选择。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/shared/CircleCollision.hpp"
 #include "core/entities/EnemyPool.hpp"
 #include "core/entities/ProjectilePool.hpp"
@@ -71,7 +72,7 @@ inline void update_player_collision(ObjectRecord<240>& player, EnemyPool& enemie
                 projectiles.sound_triggers[14] = 1;
                 const auto numerator = signed_word(player.word(0xa8)), denominator = signed_word(player.word(0xe0));
                 if (denominator == 0 || (numerator == -0x80000000ll && denominator == -1))
-                    throw std::domain_error("Collision graze division raises original x86 divide exception");
+                    THKKD_THROW((std::domain_error("Collision graze division raises original x86 divide exception")));
                 if (numerator % denominator == 0) player.word(0x1c, player.word(0x1c) + 1u);
             }
         }

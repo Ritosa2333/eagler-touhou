@@ -1,4 +1,5 @@
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "GameState.hpp"
 #include "core/math/GameMath.hpp"
 namespace kaikeidou {
@@ -38,11 +39,11 @@ public:
  void draw_graph(U x,U y,U g,U t)override{api(0x41bb70,{x,y,g,t});}U text_width(U font,std::string_view t)override{return api(0x437c20,{font},{t}).eax;}
  MenuPresentationRegisters draw_formatted(U x,U y,U c,std::string_view t,bool number,Q value)override{std::vector<U> args{x,y,c};if(number){args.push_back(U(value));args.push_back(U(value>>32));}auto out=api(0x437f00,std::move(args),{t});return {out.eax,out.ecx};}
  U now_count(U n)override{return api(0x437fd0,{n}).eax;}void sleep_ms(U n)override{api(0x69722c,{n});}
- void change_stage_resources(std::int32_t)override{throw std::logic_error("Unexpected host resource dispatcher");}void present_component(MenuStartComponent)override{throw std::logic_error("Unexpected host menu component");}
- void draw_help(std::string_view,std::string_view)override{throw std::logic_error("Unexpected host help");}void move_cursor(U x,U y)override{draw_fps(x,y);}void present_cursor()override{world_.frame.registers.ecx=throttle_menu_frame(world_.scene.timing,precision_,*this,&world_.scene.keyboard_counts);}
- void menu_body(U)override{throw std::logic_error("Unexpected host menu body");}void replay_ui_route()override{throw std::logic_error("Unexpected host Replay UI");}
+ void change_stage_resources(std::int32_t)override{THKKD_THROW((std::logic_error("Unexpected host resource dispatcher")));}void present_component(MenuStartComponent)override{THKKD_THROW((std::logic_error("Unexpected host menu component")));}
+ void draw_help(std::string_view,std::string_view)override{THKKD_THROW((std::logic_error("Unexpected host help")));}void move_cursor(U x,U y)override{draw_fps(x,y);}void present_cursor()override{world_.frame.registers.ecx=throttle_menu_frame(world_.scene.timing,precision_,*this,&world_.scene.keyboard_counts);}
+ void menu_body(U)override{THKKD_THROW((std::logic_error("Unexpected host menu body")));}void replay_ui_route()override{THKKD_THROW((std::logic_error("Unexpected host Replay UI")));}
  void advance_phase(U mode)override{advance_boss_phase(mode,world_.enemies,world_.player,world_.items,world_.effects,world_.shake,world_.projectiles,world_.savedata,world_.patterns,world_.death,world_.boss_phase,world_.random,math,static_cast<RandomPrecision>(precision_),*this);}
- void restore_stage_music(U)override{throw std::logic_error("Failure continuation unexpectedly requested boss music restore");}
+ void restore_stage_music(U)override{THKKD_THROW((std::logic_error("Failure continuation unexpectedly requested boss music restore")));}
  void persist_spell_records(const SaveData& data)override{store_spell_records(data,*this);}
 
  PauseGameoverHost pause_platform(){return {*this,*this,*this,*this,*this,*this};}

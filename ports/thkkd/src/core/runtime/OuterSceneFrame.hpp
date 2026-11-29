@@ -27,24 +27,26 @@ inline std::uint32_t dispatch_index(std::uint32_t scene){if(scene==0)return 0;if
 template<class Memory>OuterSceneOutcome step_outer_scene_frame(Memory& memory,GameStartEntryMachineFrame& frame,OuterSceneFrameServices& services,bool replay_variant){
  using U=std::uint32_t;OuterSceneOutcome out;memory.reconcile();out.entry_scene=memory.word(0xa8ce58);auto& r=frame.registers;
  const auto finish=[&](){memory.reconcile();out.scene=memory.word(0xa8ce58);out.outer_frame=memory.word(0xa87f1c);out.game_frame=memory.word(0xb3e2e8);return out;};
- const auto invoke=[&](const MenuSceneRequest& request){memory.reconcile();auto result=services.platform(request);memory.reconcile();for(const auto& write:result.writes)memory.write(write.address,write.bytes);memory.reconcile();r.eax=result.eax;r.ecx=result.ecx;r.edx=result.edx;return result;};
+ const auto invoke=[&](const MenuSceneRequest& request){auto result=services.platform(request);for(const auto& write:result.writes)memory.write(write.address,write.bytes);r.eax=result.eax;r.ecx=result.ecx;r.edx=result.edx;return result;};
  const auto stop_call=[&](const OuterSceneCallOutcome& called){out.kind=OuterSceneOutcomeKind::transfer;out.source=called.source;out.target=called.target;out.exact_registers=called.exact_registers;};
+#ifdef __EXCEPTIONS
  try{
+#endif
   out.source=0x6531f3;if(invoke({MenuSceneApi::process_message,{},{},{}}).eax!=0){invoke({MenuSceneApi::shutdown,{},{},{}});r.eax=0;outer_scene_detail::compare_flags(r,0,0);out.kind=OuterSceneOutcomeKind::exit_requested;out.target=0x653493;return finish();}
   out.source=0x653203;if(invoke({MenuSceneApi::clear_draw_screen,{0},{},{}}).eax!=0){invoke({MenuSceneApi::shutdown,{},{},{}});r.eax=0;outer_scene_detail::compare_flags(r,0,0);out.kind=OuterSceneOutcomeKind::exit_requested;out.target=0x653493;return finish();}
   out.source=0x653214;update_menu_scene_keyboard(memory,invoke);out.source=0x653219;update_menu_scene_pad(memory,invoke);
   out.source=0x652f6f;memory.clear(0xa73230,400);
   out.source=0x6532a2;const auto actual=memory.word(0xa8ce58);out.dispatched_scene=actual;memory.word(frame.registers.ebp-4u,actual);r.eax=actual;outer_scene_detail::compare_flags(r,actual,102);
   if(actual<=102){r.ecx=actual;r.edx=outer_scene_detail::dispatch_index(actual);}
-  auto dispatched=services.dispatch_scene(actual,frame);memory.reconcile();const auto initial=out.entry_scene;out=dispatched;out.entry_scene=initial;out.dispatched_scene=actual;
+  auto dispatched=services.dispatch_scene(actual,frame);const auto initial=out.entry_scene;out=dispatched;out.entry_scene=initial;out.dispatched_scene=actual;
   if(out.kind==OuterSceneOutcomeKind::exit_requested){r.eax=0;outer_scene_detail::compare_flags(r,0,0);out.target=0x653493;return finish();}
   if(out.kind!=OuterSceneOutcomeKind::completed)return finish();
   if(out.run_gameplay){
-   memory.reconcile();auto body=services.gameplay_body(frame);memory.reconcile();
+   auto body=services.gameplay_body(frame);
    if(body.kind!=OuterSceneCallKind::completed||body.target!=0x65343f){stop_call(body);return finish();}
    if(replay_variant){
     if(!(body.exact_registers&outer_ecx)){out.kind=OuterSceneOutcomeKind::register_transfer;out.source=body.source;out.target=0xb4214d;out.exact_registers=body.exact_registers;out.missing_registers=outer_ecx;return finish();}
-    auto bridge=services.replay_after_gameplay(frame);memory.reconcile();
+    auto bridge=services.replay_after_gameplay(frame);
     if(bridge.kind!=OuterSceneCallKind::completed||bridge.target!=0x653444){stop_call(bridge);return finish();}
     if(!(bridge.exact_registers&outer_eax)){out.kind=OuterSceneOutcomeKind::register_transfer;out.source=bridge.source;out.target=0x653444;out.exact_registers=bridge.exact_registers;out.missing_registers=outer_eax;return finish();}
    }else r.eax=memory.word(0xb3e2e8);
@@ -52,9 +54,11 @@ template<class Memory>OuterSceneOutcome step_outer_scene_frame(Memory& memory,Ga
   }
   if(actual>=10&&actual<=17){constexpr std::array<U,8> sites{{0x65331c,0x653335,0x65334e,0x653367,0x653399,0x6533b2,0x6533cb,0x653380}};out.source=sites[actual-10];draw_menu_scene_footer(2,actual==10?2u:463u,false,replay_variant,invoke);}
   out.source=0x65345a;play_menu_scene_sounds(memory,invoke);out.source=0x653466;draw_menu_scene_footer(replay_variant?534u:512u,2,true,replay_variant,invoke);
-  out.source=0x65346e;memory.reconcile();services.throttle(frame);memory.reconcile();out.source=0x653473;invoke({MenuSceneApi::screen_flip,{},{},{}});
+  out.source=0x65346e;memory.reconcile();services.throttle(frame);out.source=0x653473;invoke({MenuSceneApi::screen_flip,{},{},{}});
   out.source=0x65347e;const U old=memory.word(0xa87f1c);outer_scene_detail::add_flags(r,old,1);r.ecx=old+1u;memory.word(0xa87f1c,r.ecx);out.exact_registers=outer_ecx|outer_eflags;out.target=0x653290;return finish();
+#ifdef __EXCEPTIONS
  }catch(const GameStartEntryAccessFault& f){out.kind=OuterSceneOutcomeKind::memory_fault;out.fault_address=f.address;out.fault_bytes=f.bytes;out.writing=f.writing;return finish();}
  catch(const MenuScenePlatformOutputFault& f){out.kind=OuterSceneOutcomeKind::platform_output_fault;out.target=static_cast<U>(f.api);out.fault_address=f.index;out.fault_bytes=f.required;return finish();}
+#endif
 }
 }

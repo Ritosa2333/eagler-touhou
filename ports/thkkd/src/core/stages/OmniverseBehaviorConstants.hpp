@@ -1,4 +1,5 @@
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include <cstdint>
 #include <stdexcept>
 namespace kaikeidou::omniverse_behavior_detail {
@@ -149,5 +150,5 @@ case 0x6d2990:return 0x4070600000000000ull;
 case 0x6d2998:return 0x4072400000000000ull;
 case 0x6d29a0:return 0x405e800000000000ull;
 case 0x6d29a8:return 0x406f800000000000ull;
-default:throw std::out_of_range("Omniverse behavior constant address");}}
+default:THKKD_THROW((std::out_of_range("Omniverse behavior constant address")));}}
 }

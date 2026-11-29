@@ -1,4 +1,5 @@
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/Stage6BossFinalConstants.hpp"
 #include "core/stages/Stage5BossFinalArithmetic.hpp"
 #include "core/shared/FinalProjectileRecord.hpp"
@@ -11,7 +12,7 @@ inline std::uint32_t stage6_boss_final_convert(binary_float::Number value){retur
 namespace stage6_boss_final_detail {
 using stage5_boss_final_detail::signed_word;using stage5_boss_final_detail::remainder;using stage5_boss_final_detail::compare;
 struct Arithmetic:options_motion_detail::Arithmetic{binary_float::Number c(std::uint32_t address)const{return q(constant(address));}};
-inline std::uint32_t canonical(std::uint32_t index){const auto low=index&0x0fffffffu;if(low<3000)return low;if(low==0x0fffffffu)return 0xffffffffu;throw std::out_of_range("Stage6 final projectile effective address outside [-1,2999]");}
+inline std::uint32_t canonical(std::uint32_t index){const auto low=index&0x0fffffffu;if(low<3000)return low;if(low==0x0fffffffu)return 0xffffffffu;THKKD_THROW((std::out_of_range("Stage6 final projectile effective address outside [-1,2999]")));}
 inline final_projectile_detail::Record record(ProjectilePools& pool,std::uint32_t index){return {pool,canonical(index)};}
 }
 template<class Record> inline void stage6_boss_final_approach(Record& record,std::size_t offset,std::uint64_t target,std::uint64_t divisor,unsigned precision){

@@ -1,5 +1,6 @@
 // 原菜单入口的共享字段写入和角色选择初始化；交互由后续模块接入。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/frontend/MenuStartContext.hpp"
 #include "core/frontend/MenuStartServices.hpp"
 #include "core/frontend/MenuStartConstants.hpp"
@@ -11,7 +12,7 @@ namespace kaikeidou {
 namespace menu_start_detail {
 inline void card_store(MenuStartContext& c,std::uint32_t index,std::uint32_t offset,std::uint64_t bits){
  const auto relative=index*48u+offset;
- if(relative>288u-8u||relative%8u)throw std::out_of_range("Menu card alias outside six records");
+ if(relative>288u-8u||relative%8u)THKKD_THROW((std::out_of_range("Menu card alias outside six records")));
  c.cards[relative/48u].quad(relative%48u,bits);
 }
 inline std::uint64_t position(std::uint32_t i,std::uint32_t selected){return binary_float::to_binary64(binary_float::integer((i-selected)*128u+260u));}

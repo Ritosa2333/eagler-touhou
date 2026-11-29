@@ -1,5 +1,6 @@
 // 原弹54..56；55的完整线性尾界6061E6及跳表，保留子弹与源槽别名后的字段重读。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/Stage4BossEarlyArithmetic.hpp"
 #include "core/entities/BossStageContext.hpp"
 #include "core/shared/FinalProjectileRecord.hpp"
@@ -24,7 +25,7 @@ inline void update_stage4_boss_projectile_early(ProjectilePools& pool,std::uint3
   const auto child=allocate_projectile(pool,{21,2,color(p,extra,fourth,integer5,b.word(0x7c)),0,255,1,41});if(child<0)return;auto& c=pool.bullets[static_cast<std::size_t>(child)];
   const auto cosine=math.cosine(b.quad(0xa0));c.quad(0x40,m.store(m.add(m.mul(cosine,q(0xa8)),easy?q(0x40):m.c(0x6d1a60))));const auto sine=math.sine(b.quad(0xa0));c.quad(0x48,m.store(m.add(m.mul(m.mul(sine,q(0xa8)),m.c(easy?0x6d1900:0x6d1920)),q(0x48))));c.word(8,56);c.word(0x3c,1);c.word(0x78,b.word(0x78));c.word(0x7c,b.word(0x7c));c.quad(0xa0,easy?b.quad(0x40):constant(0x6d1a60));c.quad(0xa8,b.quad(0x48));return;
  }
- if(behavior!=56)throw std::out_of_range("Stage4 early projectile outside54..56");const auto age=signed_word(b.word(12));if(age<=179)return;
+ if(behavior!=56)THKKD_THROW((std::out_of_range("Stage4 early projectile outside54..56")));const auto age=signed_word(b.word(12));if(age<=179)return;
  if(age<=239){if(b.word(12)==180){b.word(0x3c,0);std::uint64_t angle=0;bool angled=false;
    if(b.word(0x78)==0){const auto dx=m.store(m.sub(m.q(px),q(0xa0))),dy=m.store(m.sub(m.q(py),q(0xa8)));angle=m.store(m.add(math.atan2(dy,dx),m.q(p.reals[1])));p.reals[1]=m.store(m.add(m.q(p.reals[1]),m.c(0x6d1b60)));angled=true;}
    else if(b.word(0x78)==2){angle=m.store(m.mul(random.real_number(constant(0x6d1c60),precision),m.c(0x6d1950)));angled=true;}

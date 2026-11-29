@@ -1,5 +1,6 @@
 // 原675C70..676B6C；背景先更新，随后处理首段敌人和转段。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/Stage1Timeline.hpp"
 #include "core/entities/ProjectilePattern.hpp"
 #include "core/entities/BossStageContext.hpp"
@@ -15,7 +16,7 @@ inline void stage5_first_segment(StageTimeline& timeline,EnemyPool& enemies,Proj
  const auto spawn=[&]()->Enemy*{const auto slot=allocate_enemy(enemies);return slot==-1?nullptr:&enemies.enemies[static_cast<std::size_t>(slot)];};
  const auto header=[](Enemy& e,std::uint32_t kind,std::uint32_t hp,std::uint32_t behavior){e.word(4,kind);e.word(0x18,hp);e.word(0x14,hp);e.word(0x1c,1);e.word(8,behavior);};
  const auto position=[&](Enemy& e){e.quad(0x38,bg[5]);e.quad(0x40,bg[6]);};
- const auto tracked_active=[&](std::uint32_t index){const auto displacement=index*248u;std::uint32_t v;if(displacement<=19836u){std::memcpy(&v,reinterpret_cast<const std::uint8_t*>(enemies.enemies.data())+displacement,4);return v;}if(displacement>=0xffffff08u&&displacement<=0xfffffffcu)return context.enemy_prefix.word(displacement+248u);throw std::out_of_range("Stage5 tracked enemy outside context");};
+ const auto tracked_active=[&](std::uint32_t index){const auto displacement=index*248u;std::uint32_t v;if(displacement<=19836u){std::memcpy(&v,reinterpret_cast<const std::uint8_t*>(enemies.enemies.data())+displacement,4);return v;}if(displacement>=0xffffff08u&&displacement<=0xfffffffcu)return context.enemy_prefix.word(displacement+248u);THKKD_THROW((std::out_of_range("Stage5 tracked enemy outside context")));};
  if(timeline.frame==1)services.music(9,1);
  else if(timeline.frame==30){for(unsigned i=0;i<3;++i)if(auto* e=spawn()){header(*e,5,5100,79);position(*e);e->quad(0xa8,c(i==0?0x6d1ae8:i==1?0x6d23e0:0x6d1a60));e->quad(0xb0,c(i==2?0x6d1d50:0x6d1cc0));e->word(0x80,i==0?255u:0u);e->word(0x84,i==2?255u:0u);e->word(0x88,i==1?255u:0u);p.integers[i]=static_cast<std::uint32_t>(e-enemies.enemies.data());}p.integers[3]=pick({{90,80,70,60,0,0}});p.integers[4]=pick({{180,160,140,120,0,0}});p.reals[0]=c(0x6d1948);p.reals[1]=c(0x6d1988);}
  else if(frame()>=31&&frame()<=1999){if(!tracked_active(p.integers[0])&&!tracked_active(p.integers[1])&&!tracked_active(p.integers[2])){timeline.frame=2000;p.game_frame=2000;}}

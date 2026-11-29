@@ -1,5 +1,6 @@
 // 原二面第三段敌行为30..35，保留选择器调用、HP缩减和分配失败后的循环。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/Stage2EnemyArithmetic.hpp"
 #include "core/stages/Stage2ThirdDependenciesConstants.hpp"
 #include "core/stages/Stage2MidbossArithmetic.hpp"
@@ -46,7 +47,7 @@ inline void update_stage2_third_enemy(std::uint32_t behavior,Enemy& enemy,Projec
         }
         enemy.quad(0xb0,to_binary64(add(binary64(enemy.quad(0xb0)),c(0x6d19c0),bits)));return;
     }
-    if(behavior<33||behavior>35)throw std::out_of_range("Stage2 third enemy outside 30..35");
+    if(behavior<33||behavior>35)THKKD_THROW((std::out_of_range("Stage2 third enemy outside 30..35")));
     enemy.quad(0x40,to_binary64(add(binary64(enemy.quad(0x40)),binary64(enemy.quad(0xa8)),bits)));
     enemy.quad(0xa8,to_binary64(multiply(binary64(enemy.quad(0xa8)),c(behavior==34?0x6d2390:0x6d18f0),bits)));
     const auto age=signed_word(enemy.word(0xc));if(age>=300){enemy.quad(0x40,to_binary64(subtract(binary64(enemy.quad(0x40)),c(0x6d1ad8),bits)));if(crt_sse2::real(enemy.quad(0x40))< -30.)enemy.word(0,0);return;}

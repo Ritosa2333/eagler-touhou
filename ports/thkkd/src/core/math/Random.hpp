@@ -1,5 +1,6 @@
 // 保留 0x005e3440 与 0x005e3490 的顺序、32 位溢出及 x87 精度控制。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/math/RandomTable.hpp"
 #include "core/math/BinaryFloat.hpp"
 #include <cstdint>
@@ -20,7 +21,7 @@ class Random {
     }
 public:
     explicit Random(std::uint32_t cursor) : cursor_(cursor) {
-        if (cursor >= random_table.size()) throw std::out_of_range("Invalid random cursor");
+        if (cursor >= random_table.size()) THKKD_THROW((std::out_of_range("Invalid random cursor")));
     }
     std::uint32_t cursor() const noexcept { return cursor_; }
     std::uint32_t integer_bits(std::uint32_t maximum_bits, RandomPrecision precision, bool sse_conversion) {

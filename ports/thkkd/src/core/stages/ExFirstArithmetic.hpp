@@ -1,5 +1,6 @@
 // EX首道中逐指令精度算术与有符号整数除法。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/ExFirstConstants.hpp"
 #include "core/math/FiniteDivide.hpp"
 #include "core/player/OptionsMotion.hpp"
@@ -11,7 +12,7 @@ inline std::uint64_t ex_first_pick_real(const std::uint32_t& d,const std::array<
 template<class Record> inline void ex_first_ease(Record& e,std::size_t offset,std::uint64_t target,std::uint64_t divisor,unsigned bits){e.quad(offset,ease_option_value(e.quad(offset),target,divisor,bits));}
 namespace ex_first_detail {
 inline std::int64_t signed_word(std::uint32_t v){return v>>31?std::int64_t(v)-0x100000000ll:std::int64_t(v);}
-inline std::int64_t remainder(std::uint32_t a,std::uint32_t b){if(!b)throw std::domain_error("Original EX first IDIV zero divisor");if(a==0x80000000u&&b==0xffffffffu)throw std::domain_error("Original EX first IDIV overflow");return signed_word(a)%signed_word(b);}
+inline std::int64_t remainder(std::uint32_t a,std::uint32_t b){if(!b)THKKD_THROW((std::domain_error("Original EX first IDIV zero divisor")));if(a==0x80000000u&&b==0xffffffffu)THKKD_THROW((std::domain_error("Original EX first IDIV overflow")));return signed_word(a)%signed_word(b);}
 inline int compare(binary_float::Number a,binary_float::Number b){
  if(!a.mantissa&&!b.mantissa)return 0;if(!a.mantissa)return b.negative?1:-1;if(!b.mantissa)return a.negative?-1:1;
  if(a.negative!=b.negative)return a.negative?-1:1;const int magnitude=a.exponent!=b.exponent?(a.exponent<b.exponent?-1:1):a.mantissa==b.mantissa?0:a.mantissa<b.mantissa?-1:1;return a.negative?-magnitude:magnitude;

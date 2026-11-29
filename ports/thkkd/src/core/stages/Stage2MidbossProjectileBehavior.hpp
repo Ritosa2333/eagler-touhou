@@ -1,5 +1,6 @@
 // 原二面中Boss弹行为22、23、24；Boss槽-1使用既有敌池前置记录。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/Stage2MidbossArithmetic.hpp"
 #include "core/shared/FinalProjectileRecord.hpp"
 #include "core/entities/EnemyPool.hpp"
@@ -27,7 +28,7 @@ inline void update_stage2_midboss_projectile(ProjectilePools& pool,std::uint32_t
         if(crt_sse2::real(bullet.quad(forward))>=crt_sse2::real(constant(behavior==22?0x6d1d10:0x6d1d08)))bullet.word(0,0);
         return;
     }
-    if(behavior!=24)throw std::out_of_range("Stage2 midboss projectile outside 22..24");
+    if(behavior!=24)THKKD_THROW((std::out_of_range("Stage2 midboss projectile outside 22..24")));
     const auto age=signed_word(bullet.word(0xc));
     if(age>=0){
         bullet.quad(0x60,to_binary64(add(divide(multiply(binary64(bullet.quad(0xa8)),binary64(bullet.quad(0x68)),bits),c(0x6d1c90),bits),binary64(bullet.quad(0xa0)),bits)));

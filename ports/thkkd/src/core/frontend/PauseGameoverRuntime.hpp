@@ -92,10 +92,22 @@ public:
  void blend(U mode,U alpha)override{call([&]{host_.overlay.blend(mode,alpha);});}
  void rectangle(std::int32_t l,std::int32_t t,std::int32_t r,std::int32_t b,U ink,U filled)override{call([&]{host_.overlay.rectangle(l,t,r,b,ink,filled);});}
  void draw_font_text(std::int32_t x,std::int32_t y,std::string_view text,U ink,U font,U edge,U vertical)override{call([&]{host_.overlay.draw_font_text(x,y,text,ink,font,edge,vertical);});}
- U initialize_game(U parameter)override{memory_.reconcile();starting_=true;movie_called_=false;try{kaikeidou::initialize_game_start(refs_,gaps_,replay_,parameter,replay_variant_,precision_,math_,static_cast<GameStartEntryServices&>(api_),extensions_);}catch(...){starting_=false;throw;}starting_=false;memory_.reconcile();return movie_called_?last_movie_eax_:memory_.word(0xb3e2ec);}
+ U initialize_game(U parameter)override{memory_.reconcile();starting_=true;movie_called_=false;
+#ifdef __EXCEPTIONS
+  try{kaikeidou::initialize_game_start(refs_,gaps_,replay_,parameter,replay_variant_,precision_,math_,static_cast<GameStartEntryServices&>(api_),extensions_);}catch(...){starting_=false;throw;}
+#else
+  kaikeidou::initialize_game_start(refs_,gaps_,replay_,parameter,replay_variant_,precision_,math_,static_cast<GameStartEntryServices&>(api_),extensions_);
+#endif
+  starting_=false;memory_.reconcile();return movie_called_?last_movie_eax_:memory_.word(0xb3e2ec);}
  void return_title()override{memory_.reconcile();return_menu_title(refs_.menu,title_,refs_.resources,static_cast<MenuTitleReturnServices&>(api_),replay_variant_);memory_.reconcile();}
  void initialize_title()override{memory_.reconcile();initialize_menu_title(title_,refs_.menu,refs_.music,refs_.lifecycle.scene,refs_.savedata,precision_,static_cast<MenuTitleReturnServices&>(api_));memory_.reconcile();}
  void store_scores_settings()override{memory_.reconcile();store_scores_and_settings(refs_.savedata,io_);memory_.reconcile();}
- PauseGameoverOutcome update(PauseGameoverAbi abi={}){PauseGameoverOutcome result;memory_.reconcile();abi.instruction=0;try{result.result=update_pause_gameover(memory_,*this,replay_variant_,abi);}catch(const GameStartEntryAccessFault& fault){result.memory_fault=true;result.fault_address=fault.address;result.fault_bytes=fault.bytes;result.writing=fault.writing||abi.instruction==0xb42948||abi.instruction==0xb4294a;}result.abi=abi;return result;}
+ PauseGameoverOutcome update(PauseGameoverAbi abi={}){PauseGameoverOutcome result;memory_.reconcile();abi.instruction=0;
+#ifdef __EXCEPTIONS
+  try{result.result=update_pause_gameover(memory_,*this,replay_variant_,abi);}catch(const GameStartEntryAccessFault& fault){result.memory_fault=true;result.fault_address=fault.address;result.fault_bytes=fault.bytes;result.writing=fault.writing||abi.instruction==0xb42948||abi.instruction==0xb4294a;}
+#else
+  result.result=update_pause_gameover(memory_,*this,replay_variant_,abi);
+#endif
+  result.abi=abi;return result;}
 };
 }

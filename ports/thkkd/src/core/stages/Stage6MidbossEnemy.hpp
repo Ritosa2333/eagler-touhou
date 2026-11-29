@@ -1,5 +1,6 @@
 // 原敌106..108；对象读写与随机调用依原顺序执行。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/Stage6MidbossArithmetic.hpp"
 #include "core/entities/EnemyDamage.hpp"
 #include "core/entities/BossStageContext.hpp"
@@ -16,12 +17,12 @@ inline void update_stage6_midboss_enemy(std::uint32_t behavior,Enemy& e,Projecti
    if(p.integers[3]==1){std::uint32_t safe=1;for(const auto& b:pool.bullets){if(b.word(0)==1&&b.word(0x78)==1&&circles_overlap(b.quad(0x40),b.quad(0x48),player.quad(0x90),player.quad(0x98),constant(0x6d21d0),0x3ff0000000000000ull,m.precision)){safe=0;break;}}allocation.field_a7ea5c=safe?0:255;damage.boss_state_a7ea60=safe;}return;
   }
   p.reals[0]=m.store(m.mul(m.div(m.sub(q(0x38),m.q(player.quad(0x90))),m.c(0x6d1cb0)),m.c(0x6d1a88)));p.reals[1]=m.store(m.add(m.q(p.reals[1]),m.c(0x6d1868)));if(real(p.reals[1])==real(constant(0x6d1908)))p.reals[1]=constant(0x6d21b8);
-  if(!remainder(e.word(12),140)){p.integers[0]=1-p.integers[0];const auto line=[&](bool reverse){const auto r=random.real_number(constant(0x6d1f38),precision);auto x=m.store(reverse?m.sub(m.c(0x6d1a78),m.div(r,m.c(0x6b25b8))):m.add(m.div(r,m.c(0x6b25b8)),m.c(0x6d1a80)));for(unsigned guard=0;reverse?real(x)>=real(constant(0x6d1a80)):real(x)<=real(constant(0x6d1a78));++guard){if(guard>4096)throw std::out_of_range("Stage6 midboss finite line iteration");const auto slot=allocate_projectile(pool,{21,0,reverse?std::array<std::uint32_t,3>{{0,0,255}}:std::array<std::uint32_t,3>{{255,0,0}},0,255,0,41});if(slot!=-1){auto& b=pool.bullets[slot];b.word(0x7c,reverse?0xffffffffu:1);b.quad(0xa8,constant(0x6d21b0));b.quad(0xb0,x);b.quad(0x40,m.store(m.add(m.mul(m.i(b.word(0x7c)),m.q(p.reals[1])),m.q(b.quad(0xb0)))));b.quad(0x48,m.store(m.add(m.mul(m.i(b.word(0x7c)),m.q(p.reals[0])),m.q(b.quad(0xa8)))));b.quad(0xa0,constant(0x6d18f0));b.word(8,91);b.word(0x78,reverse?1:0);}x=m.store(reverse?m.sub(m.q(x),m.c(0x6d1b88)):m.add(m.q(x),m.c(0x6d1b88)));}};
+  if(!remainder(e.word(12),140)){p.integers[0]=1-p.integers[0];const auto line=[&](bool reverse){const auto r=random.real_number(constant(0x6d1f38),precision);auto x=m.store(reverse?m.sub(m.c(0x6d1a78),m.div(r,m.c(0x6b25b8))):m.add(m.div(r,m.c(0x6b25b8)),m.c(0x6d1a80)));for(unsigned guard=0;reverse?real(x)>=real(constant(0x6d1a80)):real(x)<=real(constant(0x6d1a78));++guard){if(guard>4096)THKKD_THROW((std::out_of_range("Stage6 midboss finite line iteration")));const auto slot=allocate_projectile(pool,{21,0,reverse?std::array<std::uint32_t,3>{{0,0,255}}:std::array<std::uint32_t,3>{{255,0,0}},0,255,0,41});if(slot!=-1){auto& b=pool.bullets[slot];b.word(0x7c,reverse?0xffffffffu:1);b.quad(0xa8,constant(0x6d21b0));b.quad(0xb0,x);b.quad(0x40,m.store(m.add(m.mul(m.i(b.word(0x7c)),m.q(p.reals[1])),m.q(b.quad(0xb0)))));b.quad(0x48,m.store(m.add(m.mul(m.i(b.word(0x7c)),m.q(p.reals[0])),m.q(b.quad(0xa8)))));b.quad(0xa0,constant(0x6d18f0));b.word(8,91);b.word(0x78,reverse?1:0);}x=m.store(reverse?m.sub(m.q(x),m.c(0x6d1b88)):m.add(m.q(x),m.c(0x6d1b88)));}};
    if(!p.integers[0])line(false);line(true);if(p.integers[0]==1)line(false);
   }
   if(!remainder(p.game_frame,50)){p.integers[3]=1-p.integers[3];pool.sound_triggers[44]=1;}bool vulnerable=false;if(signed_word(e.word(12))>=240)vulnerable=real(stage6_midboss_absolute(p.reals[0]))<=real(constant(0x6d1c18));allocation.field_a7ea5c=vulnerable?255:0;damage.boss_state_a7ea60=vulnerable?0:1;return;
  }
- if(behavior!=108)throw std::out_of_range("Stage6 midboss enemy behavior");
+ if(behavior!=108)THKKD_THROW((std::out_of_range("Stage6 midboss enemy behavior")));
  const auto cosine=math.cosine(p.reals[0]);put(0x38,m.add(m.mul(cosine,m.q(p.reals[1])),m.c(0x6d1a60)));const auto sine=math.sine(p.reals[0]);put(0x40,m.add(m.mul(sine,m.q(p.reals[1])),m.c(0x6d1af0)));
  if(signed_word(input.read_counter(slow_binding))>0){if(real(boss.extra_reals[1])<real(constant(0x6d1a08)))boss.extra_reals[1]=m.store(m.add(m.q(boss.extra_reals[1]),m.c(0x6d21a8)));p.reals[0]=m.store(m.sub(m.q(p.reals[0]),m.q(boss.extra_reals[1])));}else{if(real(boss.extra_reals[1])>real(constant(0x6d21a0)))boss.extra_reals[1]=m.store(m.sub(m.q(boss.extra_reals[1]),m.c(0x6d21a8)));p.reals[0]=m.store(m.sub(m.q(p.reals[0]),m.q(boss.extra_reals[1])));}
  p.reals[1]=m.store(m.add(m.q(p.reals[1]),m.q(boss.extra_reals[0])));boss.extra_reals[0]=m.store(m.mul(m.q(boss.extra_reals[0]),m.c(0x6d1b08)));

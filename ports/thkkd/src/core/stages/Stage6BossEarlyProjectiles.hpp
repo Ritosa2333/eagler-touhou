@@ -1,5 +1,6 @@
 // 六面关底普通弹93..99；每个原浮点存回与服务后读取分别保留。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/Stage6BossEarlyArithmetic.hpp"
 #include "core/stages/Stage6BossEarlyEmitter.hpp"
 namespace kaikeidou {
@@ -64,6 +65,6 @@ inline void update_stage6_boss_early_projectile(ProjectilePools& pool,std::uint3
   if(p.difficulty==0)return;if(remainder(b.word(12),p.integers[2])==0)random_shot(true);if(remainder(b.word(12),p.integers[3])==0)random_shot(true);return;
  }
  if(behavior==99){stage6_boss_early_ease(b,0x40,b.quad(0xa0),b.quad(0xa8),m.precision);if(compare(m.i(b.word(12)),q(0xb0))==0)stage6_boss_early_remove100(pool,index);const auto absolute=stage6_boss_early_absolute(m.store(m.sub(q(0x40),q(0xa0))));if(crt_sse2::real(absolute)<=30.)stage6_boss_early_recolor(pool,index,255,0,0);return;}
- throw std::out_of_range("Stage6 boss early projectile outside93..99");
+ THKKD_THROW((std::out_of_range("Stage6 boss early projectile outside93..99")));
 }
 }

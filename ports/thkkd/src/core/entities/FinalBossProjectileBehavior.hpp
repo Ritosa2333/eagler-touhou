@@ -1,5 +1,6 @@
 // 完整恢复关底弹17/18/19/20/21/25/160/161/162，保留帧阈值、关联槽别名和原数值落点。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/entities/ProjectilePattern.hpp"
 #include "core/entities/EnemyPool.hpp"
 #include "core/entities/BossPhaseContext.hpp"
@@ -98,7 +99,7 @@ inline void update_final_boss_projectile(ProjectilePools& pools,std::uint32_t in
             if(value(0x50)>=0.?value(0x40)>404.:value(0x40)<-20.)p.word(0,0);
         }else if(age()>=120)p.quad(0xa8,to_binary64(multiply(binary64(p.quad(0xa8)),n(0x6d1b10),bits)));
         break;
-    default:throw std::out_of_range("Final boss projectile behavior outside recovered set");
+    default:THKKD_THROW((std::out_of_range("Final boss projectile behavior outside recovered set")));
     }
 }
 }

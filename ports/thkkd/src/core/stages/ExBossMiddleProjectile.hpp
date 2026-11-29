@@ -1,12 +1,13 @@
 // 普通弹128..139；原效果、发射、参数别名和同对象行为切换。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/ExBossMiddleProjectileArithmetic.hpp"
 #include "core/stages/ExBossMiddleProjectileRecords.hpp"
 #include "core/stages/ExBossMiddleProjectileEmitter.hpp"
 #include "core/shared/EffectPool.hpp"
 
 namespace kaikeidou::ex_boss_middle_projectile_detail {
-inline std::uint32_t integer_slot(const PatternParameters& p,const EnemyDeathContext& death,const StagePatternContext& extra,std::uint32_t index){const auto a=0xa78558u+index*4u;if(a>=0xa78558u&&a<0xa7856cu)return p.integers[(a-0xa78558u)/4u];if(a==0xa7856cu)return death.pattern_integer_5;if(a>=0xa78570u&&a<0xa785a8u)return extra.integers_6_to_19[(a-0xa78570u)/4u];throw std::out_of_range("EX middle global integer outside0..19");}
+inline std::uint32_t integer_slot(const PatternParameters& p,const EnemyDeathContext& death,const StagePatternContext& extra,std::uint32_t index){const auto a=0xa78558u+index*4u;if(a>=0xa78558u&&a<0xa7856cu)return p.integers[(a-0xa78558u)/4u];if(a==0xa7856cu)return death.pattern_integer_5;if(a>=0xa78570u&&a<0xa785a8u)return extra.integers_6_to_19[(a-0xa78570u)/4u];THKKD_THROW((std::out_of_range("EX middle global integer outside0..19")));}
 }
 namespace kaikeidou {
 inline void update_ex_boss_middle_projectile(ProjectilePools& pool,std::uint32_t index,std::uint32_t behavior,EffectPool& effects,const ObjectRecord<240>& player,const PatternParameters& p,const BossStageContext& context,const EnemyDeathContext& death,const StagePatternContext& extra,Random& random,RandomPrecision precision,GameMath& math,BossStageServices& services){
@@ -31,6 +32,6 @@ inline void update_ex_boss_middle_projectile(ProjectilePools& pool,std::uint32_t
   else outside=value(64)>c(0x6d1a38)||value(72)>c(0x6d18c8);
   if(outside)b.word(0,0);return;
  }
- throw std::out_of_range("EX middle projectile outside128..139");
+ THKKD_THROW((std::out_of_range("EX middle projectile outside128..139")));
 }
 }

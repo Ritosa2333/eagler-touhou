@@ -1,5 +1,6 @@
 // 原敌60..67；保留移动后的除法故障、两次独立发射判定与趋近调用落点。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/Stage4FirstDependenciesArithmetic.hpp"
 #include "core/entities/EnemyPool.hpp"
 #include "core/entities/ProjectileEmitter.hpp"
@@ -38,6 +39,6 @@ inline void update_stage4_first_enemy(std::uint32_t behavior,Enemy& e,Projectile
   else if(age()<=1200){e.quad(0x38,stage4_first_approach(e.quad(0x38),px,constant(0x6d1ae8),m.precision));if(age()>=100&&!remainder(e.word(12),e.word(0x80))){emit(3,0,{{128,0,0}},0,5,constant(0x6d2618),constant(0x6d1ad0),e.quad(0xa8),0,51);put(0xa8,m.sub(q(0xa8),m.c(0x6d1920)));}}
   else if(age()>=1350){e.quad(0x38,stage4_first_approach(e.quad(0x38),constant(0x6d1c30),constant(0x6d1a88),m.precision));e.quad(0x40,stage4_first_approach(e.quad(0x40),constant(0x6d1898),constant(0x6d1a40),m.precision));put(0x38,m.add(q(0x38),m.c(0x6d1900)));if(crt_sse2::real(e.quad(0x38))>414.)e.word(0,0);}return;
  }
- throw std::out_of_range("Stage4 first enemy outside 60..67");
+ THKKD_THROW((std::out_of_range("Stage4 first enemy outside 60..67")));
 }
 }

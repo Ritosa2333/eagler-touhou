@@ -1,5 +1,6 @@
 // 菜单组件的真实组合与平台适配；冻结主体通过各自既有接口调用。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/frontend/MenuStart.hpp"
 #include "core/frontend/MenuCharacterPractice.hpp"
 #include "core/frontend/MenuOptions.hpp"
@@ -22,20 +23,26 @@ struct MenuSceneRuntime::Impl {
  struct Collector{GameStartEntryMemoryExtensions entries;void bind_bytes(U address,void* data,std::size_t size){entries.push_back({address,data,size});}template<class T>void bind(U address,T& value){bind_bytes(address,&value,sizeof(value));}};
  struct GuestText{U address;std::vector<char> bytes;};std::vector<std::unique_ptr<GuestText>> guest_texts;
  static std::int32_t signed32(U n){return static_cast<std::int32_t>(menu_scene_detail::signed_word(n));}
- template<class F>auto module(F&& function){memory.reconcile();try{if constexpr(std::is_void_v<decltype(function())>){function();memory.reconcile();}else{auto result=function();memory.reconcile();return result;}}catch(...){memory.reconcile();throw;}}
- std::string read_text(U address,MenuReplayFormatMemory* stack=nullptr){std::string text;for(U i=0;i<0x100000;++i){const auto byte=stack?stack->byte(address+i):memory.byte(address+i);if(!byte)return text;text.push_back(static_cast<char>(byte));}throw GameStartEntryAccessFault{address,0x100000,false};}
+ template<class F>auto module(F&& function){memory.reconcile();
+#ifdef __EXCEPTIONS
+  try{if constexpr(std::is_void_v<decltype(function())>){function();memory.reconcile();}else{auto result=function();memory.reconcile();return result;}}catch(...){memory.reconcile();throw;}
+#else
+  if constexpr(std::is_void_v<decltype(function())>){function();memory.reconcile();}else{auto result=function();memory.reconcile();return result;}
+#endif
+ }
+ std::string read_text(U address,MenuReplayFormatMemory* stack=nullptr){std::string text;for(U i=0;i<0x100000;++i){const auto byte=stack?stack->byte(address+i):memory.byte(address+i);if(!byte)return text;text.push_back(static_cast<char>(byte));}THKKD_THROW((GameStartEntryAccessFault{address,0x100000,false}));}
  std::string_view guest_text(U address){auto text=std::make_unique<GuestText>();text->address=address;const auto value=read_text(address);text->bytes.assign(value.begin(),value.end());text->bytes.push_back(0);auto* stored=text.get();guest_texts.push_back(std::move(text));return {stored->bytes.data(),stored->bytes.size()-1};}
  std::string resolve_text(std::string_view text){for(auto i=guest_texts.rbegin();i!=guest_texts.rend();++i)if((*i)->bytes.data()==text.data())return read_text((*i)->address);return std::string(text);}
  struct TextScope{Impl& owner;std::size_t size;explicit TextScope(Impl& o):owner(o),size(o.guest_texts.size()){}~TextScope(){owner.guest_texts.resize(size);}};
  MenuScenePlatformResult invoke(MenuSceneRequest request,MenuReplayFormatMemory* stack=nullptr,bool apply=true){
   refresh_allocations();memory.reconcile();std::vector<std::string> values;values.reserve(request.texts.size());for(auto text:request.texts)values.push_back(resolve_text(text));for(std::size_t i=0;i<values.size();++i)request.texts[i]=values[i];
   auto result=host.invoke(request,stack);memory.reconcile();
-  if(apply)for(const auto& write:result.writes){auto* local=dynamic_cast<MenuReplayFormatFrame<GameStartEntryMemory>*>(stack);if(local&&write.address-local->target()<2048u){for(std::size_t i=0;i<write.bytes.size();++i)local->byte(write.address+static_cast<U>(i),write.bytes[i]);}else memory.write(write.address,write.bytes);}
+  if(apply)for(const auto& write:result.writes){U target=0;if(stack&&stack->local_target(target)&&write.address-target<2048u){for(std::size_t i=0;i<write.bytes.size();++i)stack->byte(write.address+static_cast<U>(i),write.bytes[i]);}else memory.write(write.address,write.bytes);}
   memory.reconcile();frame.registers.eax=result.eax;frame.registers.ecx=result.ecx;frame.registers.edx=result.edx;return result;
  }
  MenuScenePlatformResult api(MenuSceneApi which,std::vector<U> words={},std::vector<std::string_view> texts={}){return invoke({which,std::move(words),std::move(texts),{}});}
  U input(U binding,bool basic=false){memory.reconcile();U value;
-  if(replay_variant&&!basic){const auto mode=memory.word(0xb4310c);if(mode){const auto bitmap=memory.word(0xb43108),bit=binding==11?7u:binding;const auto leaf_value=bit<32&&(bitmap&(1u<<bit))?1u:0u;throw MenuSceneInputRegisterTransfer{0xb4241d,0xb424a5,memory.word(0xa8ce58),memory.word(0xa87f48),binding,mode,bitmap,leaf_value};}if(binding>=16)throw MenuSceneInputTransfer{0x924726,binding,0xb42448};value=memory.word(0xa72208u+binding*4u);}
+  if(replay_variant&&!basic){const auto mode=memory.word(0xb4310c);if(mode){const auto bitmap=memory.word(0xb43108),bit=binding==11?7u:binding;const auto leaf_value=bit<32&&(bitmap&(1u<<bit))?1u:0u;THKKD_THROW((MenuSceneInputRegisterTransfer{0xb4241d,0xb424a5,memory.word(0xa8ce58),memory.word(0xa87f48),binding,mode,bitmap,leaf_value}));}if(binding>=16)THKKD_THROW((MenuSceneInputTransfer{0x924726,binding,0xb42448}));value=memory.word(0xa72208u+binding*4u);}
   else value=read_menu_scene_input(memory,binding,false,[&](const MenuSceneRequest& request){return invoke(request);});frame.registers.eax=value;return value;}
  void resources(std::int32_t stage);void title_initialize();void present(MenuStartComponent component);void help(std::string_view first,std::string_view second);void fps(U x,U y);void throttle();void body(U entry);void replay_ui();
  void centered(Q x,Q y,U ink,std::string_view text);void initialize();void refresh_allocations();MenuSceneOutcome dispatch();MenuSceneOutcome step();MenuSceneOutcome result(MenuSceneOutcomeKind kind,U entry);
@@ -105,7 +112,7 @@ struct MenuSceneRuntime::Impl {
  }replay_api;
  Impl(GameStartEntryRefs refs,GameStartEntryGaps& g,GameStartEntryReplayContext& r,GameStartEntryMachineFrame& f,MenuSceneRuntimeContext& c,bool variant,unsigned bits,GameMath& functions,MenuScenePlatform& platform):
   game(refs),gaps(g),replay(r),frame(f),context(c),replay_variant(variant),precision(bits),raw_math(functions),host(platform),memory(refs.random),math(*this),stage(*this),front(*this),options(*this),save_io(*this),replay_api(*this){
-  if(bits!=24&&bits!=53&&bits!=64)throw std::invalid_argument("Menu scene precision");bind_game_start_entry(memory,game,gaps,replay,replay_variant);bind_menu_scene_state(memory,game,context,replay_variant);if(!frame.stack.empty())memory.bind_bytes(frame.stack_address,frame.stack.data(),frame.stack.size());if(replay_variant)for(const auto& allocation:replay.allocations)mapped_allocations.push_back(allocation.address);
+  if(bits!=24&&bits!=53&&bits!=64)THKKD_THROW((std::invalid_argument("Menu scene precision")));bind_game_start_entry(memory,game,gaps,replay,replay_variant);bind_menu_scene_state(memory,game,context,replay_variant);if(!frame.stack.empty())memory.bind_bytes(frame.stack_address,frame.stack.data(),frame.stack.size());if(replay_variant)for(const auto& allocation:replay.allocations)mapped_allocations.push_back(allocation.address);
  }
 };
 inline void MenuSceneRuntime::Impl::refresh_allocations(){for(auto& a:replay.allocations)if(std::find(mapped_allocations.begin(),mapped_allocations.end(),a.address)==mapped_allocations.end()){memory.bind_runtime_bytes(a.address,a.bytes.data(),a.bytes.size());mapped_allocations.push_back(a.address);}}
@@ -116,7 +123,7 @@ inline void MenuSceneRuntime::Impl::help(std::string_view a,std::string_view b){
 inline void MenuSceneRuntime::Impl::fps(U x,U y){frame.registers.ecx=module([&]{return present_menu_fps(context.timing,context.title,x,y,frame.registers.ecx,precision,front,replay_variant);});}
 inline void MenuSceneRuntime::Impl::throttle(){frame.registers.ecx=module([&]{return throttle_menu_frame(context.timing,precision,front,&context.keyboard_counts);});}
 inline void MenuSceneRuntime::Impl::centered(Q x,Q y,U ink,std::string_view text){module([&]{const auto yy=menu_presentation_detail::integer_coordinate(y),xx=menu_presentation_detail::integer_coordinate(x);const auto current=resolve_text(text);const auto length=current.find('\0');const auto count=static_cast<U>(length==std::string::npos?current.size():length);const auto width=api(MenuSceneApi::text_width_default,{count,0},{text}).eax;const auto half=static_cast<U>(menu_scene_detail::signed_word(width)/2);api(MenuSceneApi::draw_formatted,{xx-half,yy,ink},{text});});}
-inline void MenuSceneRuntime::Impl::body(U entry){module([&]{switch(entry){case 0x5e9830:update_menu_options(context.options,game.savedata,game.music,context.sound_handles,precision,save_io,options,replay_variant);break;case 0x5e9fe0:update_menu_key_config(context.keys,game.savedata,save_io,options);break;case 0x5ea4d0:update_menu_music(context.music_room,game.music,game.lifecycle.scene,game.savedata.options[1],precision,options);break;default:throw std::out_of_range("Menu scene body entry");}});}
+inline void MenuSceneRuntime::Impl::body(U entry){module([&]{switch(entry){case 0x5e9830:update_menu_options(context.options,game.savedata,game.music,context.sound_handles,precision,save_io,options,replay_variant);break;case 0x5e9fe0:update_menu_key_config(context.keys,game.savedata,save_io,options);break;case 0x5ea4d0:update_menu_music(context.music_room,game.music,game.lifecycle.scene,game.savedata.options[1],precision,options);break;default:THKKD_THROW((std::out_of_range("Menu scene body entry")));}});}
 inline MenuReplayPlatformResult MenuSceneRuntime::Impl::Replay::call(MenuReplayApi which,const std::vector<U>& args,MenuReplayFormatMemory* stack){
  TextScope scope(owner);MenuScenePlatformResult result;
  switch(which){
@@ -133,10 +140,10 @@ inline MenuReplayPlatformResult MenuSceneRuntime::Impl::Replay::call(MenuReplayA
  return {owner.frame.registers.eax,owner.frame.registers.ecx,owner.frame.registers.edx,{}};
 }
 inline void MenuSceneRuntime::Impl::replay_ui(){module([&]{const auto r=frame.registers;MenuReplay<GameStartEntryMemory> ui(memory,replay_api,{r.eax,r.ecx,r.edx,r.ebx,r.esp,r.ebp,r.esi,r.edi});ui.route();replay_save=ui.last_save;frame.registers.eax=ui.registers.eax;frame.registers.ecx=ui.registers.ecx;frame.registers.edx=ui.registers.edx;frame.registers.ebx=ui.registers.ebx;frame.registers.esi=ui.registers.esi;frame.registers.edi=ui.registers.edi;});}
-inline void MenuSceneRuntime::Impl::initialize(){if(!sealed)throw std::logic_error("Seal menu scene state before initialization");module([&]{return_menu_title(game.menu,context.title,game.resources,stage,false);});title_initialize();}
+inline void MenuSceneRuntime::Impl::initialize(){if(!sealed)THKKD_THROW((std::logic_error("Seal menu scene state before initialization")));module([&]{return_menu_title(game.menu,context.title,game.resources,stage,false);});title_initialize();}
 inline MenuSceneOutcome MenuSceneRuntime::Impl::result(MenuSceneOutcomeKind kind,U entry){memory.reconcile();MenuSceneOutcome out;out.kind=kind;out.entry_scene=entry;out.scene=memory.word(0xa8ce58);out.outer_frame=memory.word(0xa87f1c);out.last_ecx=frame.registers.ecx;out.replay_save=replay_save;return out;}
 inline MenuSceneOutcome MenuSceneRuntime::Impl::dispatch(){
- if(!sealed)throw std::logic_error("Seal menu scene state before dispatch");memory.reconcile();const auto entry=memory.word(0xa8ce58);auto& start=static_cast<MenuPresentationServices&>(front);
+ if(!sealed)THKKD_THROW((std::logic_error("Seal menu scene state before dispatch")));memory.reconcile();const auto entry=memory.word(0xa8ce58);auto& start=static_cast<MenuPresentationServices&>(front);
  switch(entry){
  case 10:if(module([&]{return present_menu_start(game.menu,game.savedata,precision,start,replay_variant);})){api(MenuSceneApi::shutdown);return result(MenuSceneOutcomeKind::exit_requested,entry);}break;
  case 11:module([&]{present_menu_difficulty(game.menu,game.savedata,precision,start);});break;
@@ -155,8 +162,10 @@ inline MenuSceneOutcome MenuSceneRuntime::Impl::dispatch(){
  return result(MenuSceneOutcomeKind::completed,entry);
 }
 inline MenuSceneOutcome MenuSceneRuntime::Impl::step(){
- if(!sealed)throw std::logic_error("Seal menu scene state before stepping");memory.reconcile();const auto entry=memory.word(0xa8ce58);if(!((entry>=10&&entry<=17)||entry==99))return result(MenuSceneOutcomeKind::unhandled_scene,entry);
+ if(!sealed)THKKD_THROW(std::logic_error("Seal menu scene state before stepping"));memory.reconcile();const auto entry=memory.word(0xa8ce58);if(!((entry>=10&&entry<=17)||entry==99))return result(MenuSceneOutcomeKind::unhandled_scene,entry);
+#ifdef __EXCEPTIONS
  try{
+#endif
   if(api(MenuSceneApi::process_message).eax!=0){api(MenuSceneApi::shutdown);return result(MenuSceneOutcomeKind::exit_requested,entry);}
   if(api(MenuSceneApi::clear_draw_screen,{0}).eax!=0){api(MenuSceneApi::shutdown);return result(MenuSceneOutcomeKind::exit_requested,entry);}
   const auto invoke_api=[&](const MenuSceneRequest& request){return invoke(request);};update_menu_scene_keyboard(memory,invoke_api);update_menu_scene_pad(memory,invoke_api);memory.clear(0xa73230,400);
@@ -165,26 +174,33 @@ inline MenuSceneOutcome MenuSceneRuntime::Impl::step(){
   if(actual>=10&&actual<=17)draw_menu_scene_footer(2,actual==10?2u:463u,false,replay_variant,invoke_api);
   play_menu_scene_sounds(memory,invoke_api);draw_menu_scene_footer(replay_variant?534u:512u,2,true,replay_variant,invoke_api);throttle();api(MenuSceneApi::screen_flip);
   const auto count=memory.word(0xa87f1c)+1u;memory.word(0xa87f1c,count);frame.registers.ecx=count;auto out=result(dispatched.kind,entry);out.startup=dispatched.startup;return out;
+#ifdef __EXCEPTIONS
  }catch(const GameStartEntryAccessFault& fault){auto out=result(MenuSceneOutcomeKind::memory_fault,entry);out.fault_address=fault.address;out.fault_bytes=fault.bytes;out.write_fault=fault.writing;return out;}
  catch(const MenuSceneInputTransfer& transfer){auto out=result(MenuSceneOutcomeKind::input_transfer,entry);out.target=transfer.target;out.fault_address=transfer.binding;return out;}
  catch(const MenuSceneInputRegisterTransfer& transfer){auto out=result(MenuSceneOutcomeKind::input_register_transfer,entry);out.target=transfer.entry;out.input_register_transfer=transfer;return out;}
  catch(const MenuScenePlatformOutputFault& fault){auto out=result(MenuSceneOutcomeKind::platform_output_fault,entry);out.target=static_cast<U>(fault.api);out.fault_address=fault.index;out.fault_bytes=fault.required;return out;}
  catch(const MenuReplayFormatFault& fault){auto out=result(MenuSceneOutcomeKind::format_fault,entry);out.fault_address=fault.address;out.partial_stack_writes=fault.stack_writes;return out;}
  catch(const MenuPresentationAddressFault& fault){auto out=result(MenuSceneOutcomeKind::memory_fault,entry);out.fault_address=fault.address;out.fault_bytes=4;return out;}
+#endif
 }
 inline MenuSceneRuntime::MenuSceneRuntime(GameStartEntryRefs game,GameStartEntryGaps& gaps,GameStartEntryReplayContext& replay,GameStartEntryMachineFrame& frame,MenuSceneRuntimeContext& menu,bool variant,unsigned precision,GameMath& math,MenuScenePlatform& platform):impl_(std::make_unique<Impl>(game,gaps,replay,frame,menu,variant,precision,math,platform)){}
 inline MenuSceneRuntime::~MenuSceneRuntime()=default;
 inline GameStartEntryMemory& MenuSceneRuntime::memory(){return impl_->memory;}
 inline void MenuSceneRuntime::seal(){impl_->memory.seal();impl_->sealed=true;}
 inline void MenuSceneRuntime::initialize_title(){impl_->initialize();}
-inline void MenuSceneRuntime::initialize_title_background(){if(!impl_->sealed)throw std::logic_error("Seal menu scene state before initialization");impl_->title_initialize();}
-inline void MenuSceneRuntime::return_title_at(std::uint32_t entry){if(entry!=0x5e9800&&entry!=0xb419a7)throw std::out_of_range("Menu title return entry");if(entry==0xb419a7&&!impl_->replay_variant)throw std::logic_error("Replay title entry requires Replay image");impl_->module([&]{return_menu_title(impl_->game.menu,impl_->context.title,impl_->game.resources,impl_->stage,entry==0xb419a7);});}
-inline MenuSceneOutcome MenuSceneRuntime::dispatch_menu_scene(){impl_->memory.reconcile();const auto entry=impl_->memory.word(0xa8ce58);try{return impl_->dispatch();}
+inline void MenuSceneRuntime::initialize_title_background(){if(!impl_->sealed)THKKD_THROW(std::logic_error("Seal menu scene state before initialization"));impl_->title_initialize();}
+inline void MenuSceneRuntime::return_title_at(std::uint32_t entry){if(entry!=0x5e9800&&entry!=0xb419a7)THKKD_THROW(std::out_of_range("Menu title return entry"));if(entry==0xb419a7&&!impl_->replay_variant)THKKD_THROW(std::logic_error("Replay title entry requires Replay image"));impl_->module([&]{return_menu_title(impl_->game.menu,impl_->context.title,impl_->game.resources,impl_->stage,entry==0xb419a7);});}
+inline MenuSceneOutcome MenuSceneRuntime::dispatch_menu_scene(){impl_->memory.reconcile();const auto entry=impl_->memory.word(0xa8ce58);
+#ifdef __EXCEPTIONS
+ try{return impl_->dispatch();}
  catch(const MenuSceneInputRegisterTransfer& transfer){auto out=impl_->result(MenuSceneOutcomeKind::input_register_transfer,entry);out.target=transfer.entry;out.input_register_transfer=transfer;return out;}
  catch(const MenuSceneInputTransfer& transfer){auto out=impl_->result(MenuSceneOutcomeKind::input_transfer,entry);out.target=transfer.target;out.fault_address=transfer.binding;return out;}
  catch(const GameStartEntryAccessFault& fault){auto out=impl_->result(MenuSceneOutcomeKind::memory_fault,entry);out.fault_address=fault.address;out.fault_bytes=fault.bytes;out.write_fault=fault.writing;return out;}
  catch(const MenuPresentationAddressFault& fault){auto out=impl_->result(MenuSceneOutcomeKind::memory_fault,entry);out.fault_address=fault.address;out.fault_bytes=4;return out;}
  catch(const MenuReplayFormatFault& fault){auto out=impl_->result(MenuSceneOutcomeKind::format_fault,entry);out.fault_address=fault.address;out.partial_stack_writes=fault.stack_writes;return out;}
+#else
+ return impl_->dispatch();
+#endif
 }
 inline MenuSceneOutcome MenuSceneRuntime::step_menu_frame(){return impl_->step();}
 }

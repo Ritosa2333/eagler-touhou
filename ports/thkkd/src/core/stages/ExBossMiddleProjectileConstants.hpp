@@ -1,5 +1,6 @@
 // EX关底中组弹幕时间轴的精确binary64常量与原编码零终止符卡名称。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include <array>
 #include <cstdint>
 #include <stdexcept>
@@ -33,5 +34,5 @@ case 0x6d1b78:return 0x407b800000000000ull;
 case 0x6d1b80:return 0x4077800000000000ull;
 case 0x6d1ba8:return 0x402e000000000000ull;
 case 0x6d1c60:return 0x40b88b0000000000ull;
-default:throw std::out_of_range("EX middle constant");}}
+default:THKKD_THROW((std::out_of_range("EX middle constant")));}}
 }

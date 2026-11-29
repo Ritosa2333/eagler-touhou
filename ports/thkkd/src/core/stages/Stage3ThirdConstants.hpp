@@ -1,5 +1,6 @@
 // 原三面后半段时间轴读取的binary64常量。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include <array>
 #include <cstdint>
 #include <stdexcept>
@@ -26,5 +27,5 @@ case 0x6d2240:return 0x4065400000000000ull;
 case 0x6d2448:return 0xbfb47ae147ae147bull;
 case 0x6d2488:return 0x3ff4cccccccccccdull;
 case 0x6d2670:return 0xc070000000000000ull;
-default:throw std::out_of_range("Stage3 third constant");}}
+default:THKKD_THROW((std::out_of_range("Stage3 third constant")));}}
 }

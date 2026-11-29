@@ -1,5 +1,6 @@
 // 原普通弹79/81/86，保留FILD整数差值回绕和中间binary64存回。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/Stage5BossFinalArithmetic.hpp"
 #include "core/stages/Stage5BossFinalRecords.hpp"
 #include "core/math/GameMath.hpp"
@@ -14,6 +15,6 @@ inline void update_stage5_boss_final_projectile(ProjectilePools& pool,std::uint3
   else if(signed_word(b.word(12))>=signed_word(b.word(0x78))){const auto factor=m.store(m.div(m.i(b.word(12)-b.word(0x78)),m.i(b.word(0x7c)-b.word(0x78))));put(0x40,m.add(m.mul(q(0x50),m.q(factor)),q(0x40)));put(0x48,m.add(m.mul(q(0x58),m.q(factor)),q(0x48)));}return;
  }
  if(behavior==86){put(0x40,m.add(q(0x40),q(0x50)));put(0x48,m.add(q(0x48),q(0x58)));put(0x50,m.mul(q(0x50),m.c(0x6d1bd0)));if(value(0x48)< -8.||value(0x48)>456.)b.word(0,0);return;}
- throw std::out_of_range("Stage5 final projectile outside79/81/86");
+ THKKD_THROW((std::out_of_range("Stage5 final projectile outside79/81/86")));
 }
 }

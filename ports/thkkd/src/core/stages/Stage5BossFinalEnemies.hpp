@@ -1,5 +1,6 @@
 // 五面关底敌94..98；字段与随机服务顺序按原指令保留。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include "core/stages/Stage5BossFinalArithmetic.hpp"
 #include "core/stages/Stage5BossFinalEmitter.hpp"
 #include "core/stages/Stage5BossFinalRecords.hpp"
@@ -58,6 +59,6 @@ inline void update_stage5_boss_final_enemy(std::uint32_t behavior,Enemy& e,Proje
   if(phase==16){approach(constant(0x6d1a60),0x6d1a40);if(value(0x38)>191.){e.word(0x80,0);e.word(0x84,e.word(0x84)+1u);if(e.word(0x84)==4)e.word(0x84,0);}return;}
   return;
  }
- throw std::out_of_range("Stage5 final enemy outside94..98");
+ THKKD_THROW((std::out_of_range("Stage5 final enemy outside94..98")));
 }
 }

@@ -1,5 +1,6 @@
 // 从二面原64727E..647E7C脚本提取的原编码文本。
 #pragma once
+#include "core/shared/ThrowGuard.hpp"
 #include <array>
 #include <cstdint>
 #include <string_view>
@@ -116,5 +117,5 @@ case 0x6c8ee4:return {reinterpret_cast<const char*>(text_bytes.data()+1083),26};
 case 0x6c8f08:return {reinterpret_cast<const char*>(text_bytes.data()+1110),24};
 case 0x6c8f2c:return {reinterpret_cast<const char*>(text_bytes.data()+1135),8};
 case 0x6c8f40:return {reinterpret_cast<const char*>(text_bytes.data()+1144),26};
-default:throw std::out_of_range("Unknown stage two dialogue text");}}
+default:THKKD_THROW((std::out_of_range("Unknown stage two dialogue text")));}}
 }
