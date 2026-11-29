@@ -22,9 +22,6 @@ void PracticeOverlay::initialize(Renderer& gpu){
     if(initialized||!runtime_options.thprac)return;
     host::read_file(host::paths().data_file("unifont.otf"),font,32*1024*1024);
     if(font.empty())host::read_file(host::paths().data_file("msgothic.ttc"),font,32*1024*1024);
-#ifdef _WIN32
-    if(font.empty())if(const char* windows=SDL_getenv("WINDIR"))host::read_file(std::string(windows)+"/Fonts/msgothic.ttc",font,32*1024*1024);
-#endif
     initialized=th12_practice_ui_init(font.empty()?nullptr:font.data(),int(font.size()),runtime_options.language)==1;
     if(!initialized)return;
     unsigned char* pixels;int width,height;ImGui::GetIO().Fonts->GetTexDataAsRGBA32(&pixels,&width,&height);
