@@ -36,13 +36,9 @@ Eagler Touhou 是一个**重建**（主要是行为还原）、**移植**、**�
 
 ## 参与开发
 
-第一次来，先读[贡献指南](CONTRIBUTING.md)，按里面的步骤准备工具并检出需要的目录。
+首次贡献，从[贡献指南](CONTRIBUTING.md)开始。
 
-1. **找到要改的代码。** 改游戏就从[作品目录](ports/README.md)进入本作的普通版或多人版开发指南。如果还在选作品，先看[进度表](docs/TOUHOU_PROGRESS.md)里的现有进度和上游项目。改启动器或其他组件时，从[工作区指南](WORKSPACE.md)找对应入口。
-2. **先把当前版本跑起来。** 改游戏时，按本作指南准备资源、构建并启动。只改启动器界面时，按[启动器开发指南](launcher/docs/DEVELOPMENT.md)启动前端开发服务器。同一份指南也有启动器与游戏的本地联调步骤。
-3. **改完后验证。** 游戏改动从作品目录里的 `ADAPTATION.md` 找到相关检查，按[适配流程](docs/adaptation/README.md)验证受影响的功能。启动器和其他组件的检查入口见[工作区指南的「验证改动」](WORKSPACE.md#验证改动)。
-
-其他开发资料见[文档索引](docs/README.md)。
+[作品开发指南](ports/README.md) | [工作区指南](WORKSPACE.md) | [开发流程](docs/README.md)
 
 ## 自行托管
 
