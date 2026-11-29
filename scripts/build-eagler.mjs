@@ -9,7 +9,7 @@ function walk(directory){return fs.readdirSync(directory,{withFileTypes:true}).s
 if(process.argv.includes('--print-inputs')){
   const common=path.resolve(process.env.EAGLER_COMMON_ROOT??path.join(root,'../../common'));
   const files=[...Object.keys(sdlBuildInputs(root,common)).map(name=>path.resolve(root,name)),
-    ...walk(path.join(root,'src')).filter(file=>/\.(?:mjs|js)$/.test(file)),
+    ...walk(path.join(root,'src')).filter(file=>/\.(?:mjs|js|bin)$/.test(file)),
     ...['site/game-sdl.mjs','site/sdl.html','scripts/build-eagler.mjs','scripts/package-eagler.mjs','scripts/package-sdl.mjs'].map(name=>path.join(root,name))];
   const inputs=Object.fromEntries([...new Set(files)].sort().map(file=>{const bytes=fs.readFileSync(file);return [path.relative(root,file).split(path.sep).join('/'),{bytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')}];}));
   const translationUnits=[...fs.readdirSync(path.join(root,'src/game')).filter(n=>n.endsWith('.cpp')).map(n=>'src/game/'+n),'src/wasm/Exports.cpp','src/wasm/PracticeUi.cpp',...fs.readdirSync(path.join(root,'portable/sdl')).filter(n=>n.endsWith('.cpp')&&n!=='Memory.cpp').map(n=>'portable/sdl/'+n),...['imgui.cpp','imgui_draw.cpp','imgui_tables.cpp','imgui_widgets.cpp','imgui_freetype.cpp'].map(n=>path.relative(root,path.join(common,'third_party/imgui',n)).split(path.sep).join('/'))];

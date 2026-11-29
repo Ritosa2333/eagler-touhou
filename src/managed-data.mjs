@@ -1,10 +1,11 @@
 // Prepared original content belongs to Package Store, never Runtime Release.
 // This format contains extracted/decoded retail assets, not executable code.
+import {readRetailArchive, readRetailThaEntry} from '../../../common/browser/touhou-archive.mjs';
 export const DATA_SCHEMA='th12-prepared-content/1';
 export const DATA_MAGIC='TH12PK01';
 export const DATA_LAYOUT_SPEC=Object.freeze({schema:DATA_SCHEMA,magic:DATA_MAGIC,header:'magic8+manifestBytesLE32+utf8JSON',files:'contiguous-relative-offsets',mount:'/assets',music:'/music'});
 const decoder=new TextDecoder('utf-8',{fatal:true});
-const resourceName=/^assets\/[a-zA-Z0-9_-]+\.(?:json|png|anm|ecl|std|sht|msg|wav|rpy)$/;
+const resourceName=/^assets\/[a-zA-Z0-9_-]+\.(?:json|png|anm|ecl|std|sht|msg|wav|rpy|fmt|txt|ver)$/;
 const musicName=/^\/music\/(?:th12_\d\d|th10_17)\.ogg$/; // Retail credits retain the TH10 filename.
 const mime=path=>path.endsWith('.json')?'application/json':path.endsWith('.png')?'image/png':path.endsWith('.wav')?'audio/wav':path.endsWith('.ogg')?'audio/ogg':'application/octet-stream';
 const digest=async bytes=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(n=>n.toString(16).padStart(2,'0')).join('');
@@ -16,7 +17,7 @@ export class PreparedContent {
     const blob=new Blob([value]);
     if(blob.size<14||blob.size>1024*1024*1024)throw Error('星莲船资源包大小无效');
     const header=new Uint8Array(await blob.slice(0,12).arrayBuffer());
-    if(decoder.decode(header.subarray(0,8))!==DATA_MAGIC)throw Error('不是星莲船适配资源包');
+    if(![...DATA_MAGIC].every((value,index)=>header[index]===value.charCodeAt(0)))return RetailContent.open(blob);
     const length=new DataView(header.buffer).getUint32(8,true),base=12+length;
     if(length<2||length>4*1024*1024||base>blob.size)throw Error('星莲船资源包清单无效');
     const manifest=JSON.parse(decoder.decode(await blob.slice(12,base).arrayBuffer()));
@@ -40,6 +41,21 @@ export class PreparedContent {
       this.verified.add(path);
     }
     return new Response(blob,{headers:{'Content-Type':mime(path)}});
+  }
+}
+
+class RetailContent {
+  static async open(blob){
+    const directory=await readRetailArchive(blob,'th12'),files=new Map();
+    // The native Archive index keeps the first entry at a duplicate name.
+    for(const entry of directory)if(entry.length>0&&resourceName.test('assets/'+entry.name)&&!files.has('assets/'+entry.name))files.set('assets/'+entry.name,entry);
+    for(const name of ['sig.anm','default.ecl','thbgm.fmt','demo0.rpy','demo1.rpy','demo2.rpy','th12_0100b.ver'])
+      if(!files.has('assets/'+name))throw Error('星莲船资源缺失：'+name);
+    const content=new RetailContent();content.blob=blob;content.files=files;content.retail=true;return content;
+  }
+  async fetch(path){
+    const entry=this.files.get(path);if(!entry)throw Error('资源包中不存在 '+path);
+    return new Response(await readRetailThaEntry(this.blob,'th12',entry,32*1024*1024),{headers:{'Content-Type':mime(path)}});
   }
 }
 

@@ -1,8 +1,18 @@
-# 准备自己的 TH12 游戏资源
+# 准备自己的 th12 游戏资源
 
 代码仓库不包含原版贴图、音乐、音效、脚本、演示录像或游戏安装文件。以下入口读取你本机的 TH12 1.00b，生成本地资源与可供运行时导入的 DATA。准备过程只解析文件和转换音频，不启动原版 EXE、Unicorn、浏览器或游戏模拟。
 
 ## 安装工具
+
+网页启动器可直接多选导入原版 `th12.dat` 和可选的 `thbgm.dat`，不需要导入 EXE。启动器解包原版 DAT、逐首转换音乐，SDL Runtime 读取解包后的原始资源。下述工具是发布端完整资源准备流程。
+
+普通版和多人版 Runtime 均附带 `native-tables.bin`（源码位于 `src/native-tables.bin`，8523 字节），通过 Runtime 文件清单下载和缓存。它保存原版 1.00b 的固定弹型、音效索引、相机参数和音乐室提示，读取时校验 SHA-256。发布维护者可用现有 `pefile` 依赖从自有原版重新生成：
+
+```powershell
+python scripts/prepare-platform-tables.py --exe="D:\Games\th12\th12.exe" --output=src/native-tables.bin
+```
+
+生成器只读 EXE 中的数据表，不执行它。更新表时同步 SDL 挂载端的摘要，并重新打包普通版和多人版 Runtime。
 
 - Node.js 22 或更新版本。
 - Python 3.10 或更新版本，以及公开 Python 包 `Pillow`、`pefile`、`imageio-ffmpeg`。

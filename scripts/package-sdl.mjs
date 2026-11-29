@@ -8,13 +8,13 @@ const out=path.resolve(process.argv.find(a=>a.startsWith('--output='))?.slice(9)
 const build=JSON.parse(fs.readFileSync(path.join(root,'site/runtime/sdl/build.json'),'utf8'));
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 verifySdlBuild(root,build);
-const sources=new Set(['../../common/browser/runtime-crash-reporter.js','site/game.css','site/runtime/sdl/touhou12.wasm']);
+const sources=new Set(['../../common/browser/runtime-crash-reporter.js','site/game.css','site/runtime/sdl/touhou12.wasm','src/native-tables.bin']);
 function collect(name){
   if(sources.has(name))return;sources.add(name);
   for(const match of fs.readFileSync(path.join(root,name),'utf8').matchAll(/(?:import|export)\s+(?:[^'";]*?\s+from\s*)?['"]([^'"]+)['"]/g)){
     if(!match[1].startsWith('.'))throw Error('非相对模块路径：'+name);
     const next=path.posix.normalize(path.posix.join(path.posix.dirname(name),match[1]));
-    if(next.startsWith('../')||!next.endsWith('.mjs'))throw Error('模块路径无效：'+next);collect(next);
+    if((next.startsWith('../')&&!next.startsWith('../../common/browser/'))||!next.endsWith('.mjs'))throw Error('模块路径无效：'+next);collect(next);
   }
 }
 collect('site/game-sdl.mjs');

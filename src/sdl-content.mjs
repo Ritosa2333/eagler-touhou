@@ -1,5 +1,6 @@
 // Platform resource conversion only. The shared C++ host owns every game scene.
 // Existing prepared DATA remains usable; raw ANM/ECL/MSG bytes pass through.
+import {decodeEndingMessage} from './menu-resources.mjs';
 const utf8=new TextEncoder();
 const sjis=new TextDecoder('shift-jis');
 const hex=value=>Uint8Array.from(value?.match(/../g)??[],part=>parseInt(part,16));
@@ -98,6 +99,42 @@ function translationData(provider,original,translated){
 }
 export async function mountSdlContent(core,assets,{progress=()=>{}}={}){
   const FS=core.FS;FS.mkdirTree('/game/overrides');FS.mkdirTree('/game/music');FS.mkdirTree('/savesth12/replay');
+  if(assets.content?.retail){
+    const response=await assets.environment.fetch(new URL('./native-tables.bin',import.meta.url));
+    if(!response.ok)throw Error('平台数据表下载失败：HTTP '+response.status);
+    let tables=new Uint8Array(await response.arrayBuffer());
+    const digest=async bytes=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(n=>n.toString(16).padStart(2,'0')).join('');
+    if(tables.length!==8523||await digest(tables)!=='3dbff72fd19fd36a2e03c5c0bd001a5892f360579ed748ecc04f4391e57fcca9')throw Error('平台数据表校验失败');
+    const warning=assets.localization?.overlay?.musicWarning?.lines;
+    if(warning){
+      const view=new DataView(tables.buffer);let offset=24+31*204+4;
+      for(let index=0;index<60;index++)offset+=16+view.getUint32(offset+12,true);
+      const writer=new Writer().bytes(tables.subarray(0,offset)).word(warning.length);
+      for(const line of warning)writer.text(line);tables=writer.finish();
+    }
+    FS.writeFile('/game/native-tables.bin',tables);
+    const originalMenu={originalExeSha256:'d8d644d2e64957a3031b1a1399d0502e1ddaa5252d2c4e492770ad6717827628',endings:[],spellNames:{},musicComments:[]};
+    let count=0;
+    for(const path of assets.content.files.keys()){
+      const name=path.slice('assets/'.length),response=await assets.fetch('/assets/'+name);
+      if(!response.ok)throw Error('缺少 SDL 资源：'+name);
+      const bytes=new Uint8Array(await response.arrayBuffer());
+      if(/^e(?:0\d|1[01])\.msg$/.test(name)){
+        const patch=assets.localization?.overlay?.endingPatches?.[name];
+        if(patch&&await digest(bytes)!==patch.sourceSha256)throw Error('语言补丁与原版结局源文件不匹配');
+        originalMenu.endings.push({file:name,commands:decodeEndingMessage(bytes)});
+      }
+      FS.writeFile('/game/'+name,bytes);progress(++count,assets.content.files.size);
+    }
+    for(const name of Object.keys(assets.localization?.overlay?.textures??{})){
+      const response=await assets.fetch('/assets/'+name);
+      FS.writeFile('/game/overrides/'+name,new Uint8Array(await response.arrayBuffer()));
+    }
+    const menu=assets.localization?.applyMenuResources(originalMenu)??originalMenu;
+    FS.writeFile('/game/native-translations.bin',translationData(assets.localization,originalMenu,menu));
+    await mountSharedResources(FS,assets);
+    return {files:count};
+  }
   const json=async name=>{const response=await assets.fetch('/assets/'+name);if(!response.ok)throw Error('缺少 SDL 资源：'+name);return response.json();};
   const [atlases,originalMenu,sounds,tracks,background]=await Promise.all(['atlases.json','menu-resources.json','sound-index.json','music-index.json','stage01-background.json'].map(json));
   const menu=assets.localization?.applyMenuResources(originalMenu)??originalMenu;
@@ -126,7 +163,11 @@ export async function mountSdlContent(core,assets,{progress=()=>{}}={}){
   FS.writeFile('/game/native-tables.bin',platformTables(atlases,sounds,menu,background));
   FS.writeFile('/game/native-music.bin',musicComments(menu));FS.writeFile('/game/thbgm.fmt',musicFormat(tracks));
   FS.writeFile('/game/native-translations.bin',translationData(assets.localization,originalMenu,menu));
+  await mountSharedResources(FS,assets);
+  return {tracks,files:count};
+}
+
+async function mountSharedResources(FS,assets){
   for(const [name,blob]of assets.music)FS.writeFile('/game/music/'+name.split('/').at(-1),new Uint8Array(await blob.arrayBuffer()));
   for(const [name,blob]of assets.fonts)FS.writeFile('/game/'+name.split('/').at(-1),new Uint8Array(await blob.arrayBuffer()));
-  return {tracks,files:count};
 }

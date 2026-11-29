@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {resolve} from 'node:path';
+import {readFileSync} from 'node:fs';
 import {mountSdlContent} from '../src/sdl-content.mjs';
-import {RuntimeAssets} from '../src/managed-data.mjs';
+import {PreparedContent,RuntimeAssets} from '../src/managed-data.mjs';
 import {prepareLocalization} from '../src/localization/loader.mjs';
 import {th12MessagePatch} from '../../../launcher/server/th12-thcrap-compiler.mjs';
 import {createStaticThcrapPack} from '../../../launcher/server/thcrap-static-pack.mjs';
@@ -13,6 +14,27 @@ const encrypted=data=>{const raw=Buffer.concat([data,Buffer.of(0)]),out=Buffer.a
 const header=Buffer.alloc(12);header.writeUInt32LE(1);header.writeUInt32LE(12,4);
 const original=Buffer.concat([header,command(0,7),command(0,17,encrypted(Buffer.from('82a0','hex'))),command(0,17,encrypted(Buffer.from('82a2','hex'))),command(0,11,Buffer.alloc(4)),command(1,0)]);
 const resource='st01_00a.msg';
+
+test('binary DAT headers reach the archive validator without UTF-8 decoding',async()=>{
+ await assert.rejects(PreparedContent.open(new Uint8Array(16).fill(255)),/Expected a THA1 game archive/);
+});
+
+test('retail DATA mounts translated originals and the downloadable platform table without an EXE',async()=>{
+ const files=new Map(),localization=await provider();
+ const tables=readFileSync(new URL('../src/native-tables.bin',import.meta.url));
+ const assets=new RuntimeAssets({location:{href:'http://localhost/'},fetch:async()=>new Response(tables)});
+ assets.content={retail:true,files:new Map([['assets/'+resource,{}]])};assets.localization=localization;
+ assets.fetchBase=async()=>new Response(original);
+ const FS={mkdirTree(){},writeFile:(path,data)=>files.set(path,Uint8Array.from(data))};
+ await mountSdlContent({FS},assets);
+ assert.deepEqual(files.get('/game/'+resource),await localization.patchMessage('/assets/'+resource,original));
+ assert.deepEqual(files.get('/game/native-tables.bin'),Uint8Array.from(tables));
+ assert.equal(files.has('/game/th12.exe'),false);
+ assert.ok(files.get('/game/native-translations.bin').length>16);
+ const broken=new Uint8Array(tables);broken[50]^=1;
+ assets.environment.fetch=async()=>new Response(broken);
+ await assert.rejects(mountSdlContent({FS},assets),/平台数据表校验失败/);
+});
 async function provider(){
  const result=th12MessagePatch(original,{'0':{'0_0':{lines:['|前文,字,• •','中文台词','第二句']}}});
  const overlay={schema:'th12-localization-overlay/2',game:'th12',language:'lang_zh-hans',sourceKind:'thcrap',sourceExeSha256:'99907258b44ea25be41fb4e607cbe7f64b79021148d9fb95a9a7ebf979095417',dialogue:{[resource]:result.lookup},dialoguePatches:{[resource]:result.patch},endings:{},endingPatches:{},spells:{},textures:{},musicComments:{}};
