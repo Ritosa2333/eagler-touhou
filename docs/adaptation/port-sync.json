@@ -1764,7 +1764,7 @@
     "th13": {
       "normal": "ports/th13",
       "multiplayer": "ports/th13-mp",
-      "base": "c47c7599f43d81654002e0623385ea902087fd4c",
+      "base": "91b4c6aa056495f10c029ad9ce99bb8a875f4802",
       "history": [
         {
           "kind": "manual",
@@ -3237,6 +3237,16 @@
             "ports/th13-mp/web/cpp/sdl/Application.cpp"
           ],
           "note": "两侧同步音乐室入口的排版。"
+        },
+        {
+          "base": "c47c7599f43d81654002e0623385ea902087fd4c",
+          "source": "91b4c6aa056495f10c029ad9ce99bb8a875f4802",
+          "targetHead": "91b4c6aa056495f10c029ad9ce99bb8a875f4802",
+          "paths": [
+            "ports/th13-mp/tests/ui/hud_test.cpp",
+            "ports/th13-mp/web/cpp/game/GameHud.cpp"
+          ],
+          "note": "同步开局 HUD 分数初始化及回归用例"
         }
       ]
     },
