@@ -1764,7 +1764,7 @@
     "th13": {
       "normal": "ports/th13",
       "multiplayer": "ports/th13-mp",
-      "base": "63d4606c894aeada917592555bff9bd05d022152",
+      "base": "1edf15884bfe733cc923b6570ed28e600a133900",
       "history": [
         {
           "kind": "manual",
@@ -3267,6 +3267,16 @@
             "ports/th13-mp/web/cpp/game/StageBattle.cpp"
           ],
           "note": "同步开局低速判定使用本帧开始时的计时器及回归用例"
+        },
+        {
+          "base": "63d4606c894aeada917592555bff9bd05d022152",
+          "source": "1edf15884bfe733cc923b6570ed28e600a133900",
+          "targetHead": "1edf15884bfe733cc923b6570ed28e600a133900",
+          "paths": [
+            "ports/th13-mp/tests/anm/anm_manager_test.cpp",
+            "ports/th13-mp/web/cpp/game/AnmManager.cpp"
+          ],
+          "note": "同步原版分离动画的模板指令位置和尾迹层级"
         }
       ]
     },
