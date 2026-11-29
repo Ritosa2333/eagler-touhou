@@ -170,6 +170,12 @@ void TitleScene::update(AnmManager& anm, const InputState& input) {
                 g.title_origin = 1;
                 update_spell_practice(anm, input);
             } else {
+                if (g.practice_return_season >= 0) {
+                    // 紫版 Extra 练习从普通练习进入，返回时恢复选单的难度和子季节。
+                    g.difficulty = g.last_difficulty;
+                    g.season = g.practice_return_season;
+                    g.practice_return_season = -1;
+                }
                 set_screen(kDifficulty);
                 update_difficulty(anm, input);
             }
@@ -2630,7 +2636,8 @@ void TitleScene::start_custom_practice(const PracticeSelection& selection) {
     g.last_practice_stage = std::min(selection.stage - 1, 5);
     g.practice_lives = 0;
     if (selection.stage == 7) {
-        g.difficulty = 4;
+        g.practice_return_season = g.season;
+        g.difficulty = kExtraDifficulty;
         g.season = 4;
     }
     g.title_origin = 4;

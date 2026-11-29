@@ -24,6 +24,7 @@ struct GameGlobals {
     i32 practice_lives = 0;
     PracticeTools* practice_tools = nullptr;
     const PracticeSelection* practice_selection = nullptr;
+    i32 practice_return_season = -1; // 子季节选择，Extra 练习临时用土用覆盖 season。
     i32 demo_saved_difficulty = 0;// DAT_004a59c0：idle demo 触发时保存，回标题还原
     i32 next_demo_index = 0;      // DAT_004a5bf4：跨标题与回放场景保留的轮播位置
     i32 spell_return_group = -1; // DAT_004a2970：符卡练习返回时还原的分组（0x4553d0 读后置 -1）
