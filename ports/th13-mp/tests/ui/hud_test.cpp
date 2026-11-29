@@ -173,6 +173,15 @@ TEST(score_display_starts_at_restored_score) {
     CHECK_EQ(harness.hud.displayed_score, harness.score.score);
 }
 
+TEST(preparing_next_stage_preserves_score_roll) {
+    HudHarness harness(385027);
+    harness.score.score = 485027;
+    harness.hud.score_increment = 3125;
+    harness.hud.prepare_stage_assets();
+    CHECK_EQ(harness.hud.displayed_score, 385027);
+    CHECK_EQ(harness.hud.score_increment, 3125);
+}
+
 TEST(score_and_grouped_number_formats) {
     CHECK_EQ(grouped_number(0), std::string("0"));
     CHECK_EQ(grouped_number(999), std::string("999"));
