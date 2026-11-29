@@ -60,6 +60,12 @@ public:
     virtual void select_target(TextureRef target) = 0;
     // 清当前目标；rect 为空时清整个当前视口
     virtual void clear(u32 flags, u32 argb, const ScreenRect* rect) = 0;
+    // 0x43d140：进入场地合成。录制设备保留原版的清屏和换目标调用。
+    virtual void begin_field_composition(TextureRef target, u32 argb, const ScreenRect& field) {
+        clear(kClearColor | kClearDepth, 0xffffffffu, nullptr);
+        select_target(target);
+        clear(kClearColor | kClearDepth, argb, &field);
+    }
     virtual void set_viewport(const Viewport& viewport) = 0;
     // 行主序 D3DX 矩阵（v' = v · M）
     virtual void set_matrix(MatrixKind kind, const float matrix[16]) = 0;

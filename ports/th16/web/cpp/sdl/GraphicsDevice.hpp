@@ -32,6 +32,7 @@ class GraphicsDevice final : public RenderDevice {
     const std::vector<u32>* recent_handles_ = nullptr;
     u32 next_handle = 3;
     u32 render_scale_ = 2;
+    ScreenRect cleared_depth_;
     static touhou::sdl::Surface resolve(void*, u32);
     u32 handle_of(TextureRef ref);
 
@@ -52,6 +53,7 @@ public:
     touhou::graphics::PipelineState& pipeline() override { return backend.pipeline(); }
     void select_target(TextureRef target) override;
     void clear(u32 flags, u32 argb, const ScreenRect* rect) override;
+    void begin_field_composition(TextureRef target, u32 argb, const ScreenRect& field) override;
     void set_viewport(const Viewport& viewport) override;
     void set_matrix(MatrixKind kind, const float matrix[16]) override { backend.transform(kind, matrix); }
     void bind_texture(TextureRef texture) override { backend.state.texture = handle_of(texture); }

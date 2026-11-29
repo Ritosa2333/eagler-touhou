@@ -140,12 +140,32 @@ void GraphicsDevice::select_target(TextureRef target) {
 }
 
 void GraphicsDevice::clear(u32 flags, u32 argb, const ScreenRect* rect) {
+    if ((flags & kClearDepth) != 0) {
+        const auto& viewport = backend.state.viewport;
+        const ScreenRect area = rect != nullptr ? *rect : ScreenRect{
+            i32(viewport.x), i32(viewport.y), i32(viewport.x + viewport.width), i32(viewport.y + viewport.height)};
+        if (cleared_depth_.left <= area.left && cleared_depth_.top <= area.top &&
+            cleared_depth_.right >= area.right && cleared_depth_.bottom >= area.bottom) {
+            flags &= ~kClearDepth;
+        } else {
+            cleared_depth_ = area;
+        }
+    }
+    if (flags == 0) return;
     if (rect != nullptr) {
         const i32 box[4] = {rect->left, rect->top, rect->right, rect->bottom};
         backend.clear(flags, argb, 1.0f, 0, box, 1);
     } else {
         backend.clear(flags, argb, 1.0f, 0);
     }
+}
+
+void GraphicsDevice::begin_field_composition(TextureRef target, u32 argb, const ScreenRect& field) {
+    // The backbuffer is first used at priority 0x38, which clears its color.
+    // Both targets share the same depth buffer, so clear depth on the field FBO.
+    select_target(target);
+    clear(kClearDepth, 0, nullptr);
+    clear(kClearColor, argb, &field);
 }
 
 void GraphicsDevice::set_viewport(const Viewport& viewport) {
@@ -155,8 +175,15 @@ void GraphicsDevice::set_viewport(const Viewport& viewport) {
 void GraphicsDevice::draw(Topology topology, VertexLayout layout, u32 primitive_count, const void* vertices, u32 stride) {
     // D3D records a zero-primitive strip at laser startup. WebGL has no pixels to submit.
     if (primitive_count == 0) return;
+    auto& state = backend.pipeline();
+    const bool depth_test = state.depthTest;
+    if (depth_test && state.depthWrite) cleared_depth_ = {};
+    // A draw that always passes the depth test and never writes depth can
+    // submit with depth testing disabled. The game still sees its D3D state.
+    if (!state.depthWrite && state.depthCompare == touhou::graphics::Compare::Always) state.depthTest = false;
     backend.state.layout = touhou::graphics::attributes(layout);
     backend.draw(topology, primitive_count, vertices, stride);
+    state.depthTest = depth_test;
 }
 
 void GraphicsDevice::draw_alpha_mask(const ScreenRect& rect) {

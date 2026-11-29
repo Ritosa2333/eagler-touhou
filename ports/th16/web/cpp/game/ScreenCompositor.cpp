@@ -102,10 +102,8 @@ ChainResult ScreenCompositor::pass_begin_frame(AnmRenderer& renderer) {
         if (!render_targets_ready) {
             device->clear(kClearColor | kClearDepth, background_color, nullptr);
         } else {
-            device->clear(kClearColor | kClearDepth, 0xffffffffu, nullptr);
-            device->select_target({kTextSlot, kRenderTarget1Entry});
             const ScreenRect field = viewport_rect(*render_target_camera);
-            device->clear(kClearColor | kClearDepth, background_color, &field);
+            device->begin_field_composition({kTextSlot, kRenderTarget1Entry}, background_color, field);
         }
     }
     // DAT_004d9d44/40 = 384/448、DAT_004d9d50/54 = (w/2, (h-448)/2)：场地偏移常量，AnmGeometry 已持同值
