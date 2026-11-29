@@ -26,6 +26,7 @@ public:
     ~StagePresentation();
     bool sync(StageBattle& battle, u32 held);
     bool initialize_player_effects(StageBattle& battle);
+    bool warm_player_options();
     bool activate_player_effects(StageBattle& battle);
     bool graze_effect(const Vec3& position);
     bool hide_player_options();

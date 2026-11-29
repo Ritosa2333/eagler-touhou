@@ -191,6 +191,21 @@ TEST(without_hide_first_companion_draws_on_frame_zero) {
     CHECK_EQ(total, 304u);
 }
 
+TEST(option_load_primes_satellites_before_first_playback_tick) {
+    OptionHarness h;
+    CHECK(h.ready);
+    if (!h.ready) return;
+    CHECK(h.presentation->initialize_player_effects(h.battle));
+    CHECK_EQ(satellite_count(h.manager), 2u);
+    CHECK(h.presentation->warm_player_options());
+    CHECK_EQ(satellite_count(h.manager), 8u);
+    CHECK(h.presentation->activate_player_effects(h.battle));
+    CHECK_EQ(h.frame(), 32u);
+    CHECK_EQ(h.frame(), 0u);
+    CHECK_EQ(h.frame(), 0u);
+    CHECK_EQ(h.frame(), 8u);
+}
+
 TEST(hidden_gate_pins_option_roots_to_player_position_not_stale_options) {
     OptionHarness h;
     CHECK(h.ready);
