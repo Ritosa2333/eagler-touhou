@@ -310,6 +310,40 @@ int main(int argc, char** argv) {
         if (!step(0, 2) || !session->game_live || session->globals.stage != 2)
             return fail("practice stage did not come from the thprac options");
         std::puts("thprac stage options open before stage confirmation and Back returns to the season");
+
+        const auto return_to_practice = [&]() {
+            if (!step(0, 160) || !step(InputState::kEscape, 1) || !step(0, 55) ||
+                session->menu.state != GameMenu::MainMenu)
+                return false;
+            if (!step(InputState::kDown, 1) || session->menu.cursor.index != GameMenu::ToTitle ||
+                !step(InputState::kShot, 1) || !step(0, 35) ||
+                session->menu.state != GameMenu::ConfirmRestart)
+                return false;
+            return step(InputState::kUp, 1) && step(InputState::kShot, 1) && step(0, 70) &&
+                   !session->game_live && session->supervisor.current == SceneId::Title &&
+                   session->title.screen == TitleScene::kStage;
+        };
+        if (!return_to_practice() || stage_panel_opens != 3)
+            return fail("stage practice did not return to its options");
+        session->title.cancel_stage_practice();
+        if (!step(0, 20) || !step(InputState::kRight, 1) || !step(InputState::kShot, 1) ||
+            !step(0, 36) || session->globals.season != 1 || stage_panel_opens != 4)
+            return fail("choose a different subseason for Extra practice");
+        const i32 selected_difficulty = session->globals.difficulty;
+        if (session->scores.extra_unlocked()) return fail("Extra practice regression requires a locked Extra");
+        session->practice_selection.active = true;
+        session->practice_selection.stage = 7;
+        session->title.start_custom_practice(session->practice_selection);
+        if (!step(0, 2) || !session->game_live || session->globals.stage != 7 ||
+            session->globals.difficulty != 4 || session->globals.season != 4)
+            return fail("Extra practice did not start");
+        if (!return_to_practice() || stage_panel_opens != 5 ||
+            session->globals.difficulty != selected_difficulty || session->globals.season != 1)
+            return fail("Extra practice did not restore the selected difficulty and subseason");
+        session->title.cancel_stage_practice();
+        if (!step(0, 20) || session->title.screen != TitleScene::kSeason || session->title.cursor.index != 1)
+            return fail("Extra practice options did not return to the selected subseason");
+        std::puts("thprac Extra practice returns with Extra locked and restores the selected difficulty and subseason");
         return 0;
     }
     if (command == "rng" && argc >= 4) {
