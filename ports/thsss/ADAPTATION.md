@@ -25,15 +25,15 @@
 
 | 编号 | 检查项 | normal | 记录 |
 | --- | --- | --- | --- |
-| RUNTIME-01 | [协议身份与会话代次](../../docs/adaptation/runtime.md#runtime-01) | 已实现 | normal：[runtime-protocol](../../docs/adaptation/status.json) |
+| RUNTIME-01 | [协议身份与会话代次](../../docs/adaptation/runtime.md#runtime-01) | 已验证 | 启动、退出再启动后协议身份与 `runtimeEpoch` 隔离正确。见[运行验收记录](#运行验收记录)。 |
 | RUNTIME-02 | [就绪、配置、启动、首帧](../../docs/adaptation/runtime.md#runtime-02) | 已验证 | `ready` 之后是成功回复，2623 ms 时收到 `first-frame`，画面已经画出。见[运行验收记录](#运行验收记录)。 |
-| RUNTIME-03 | [命令响应与错误信息](../../docs/adaptation/runtime.md#runtime-03) | 已实现 | normal：[runtime-protocol](../../docs/adaptation/status.json) |
+| RUNTIME-03 | [命令响应与错误信息](../../docs/adaptation/runtime.md#runtime-03) | 已验证 | 合法命令有对应结果；无效参数错误可由启动器显示。见[运行验收记录](#运行验收记录)。 |
 | RUNTIME-04 | [后台、恢复与退出清理](../../docs/adaptation/runtime.md#runtime-04) | 已验证 | 切后台／恢复后声音与画面可继续；退出后监听器与临时输入已释放。见[运行验收记录](#运行验收记录)。 |
 | RUNTIME-05 | [Runtime 与资源管理分工](../../docs/adaptation/runtime.md#runtime-05) | 已验证 | 启动器提供已装资源；Runtime 读取 `__thsssFiles`／内容目录后出首帧。见[运行验收记录](#运行验收记录)。 |
 | RUNTIME-06 | [重开与常显判定点](../../docs/adaptation/runtime.md#runtime-06) | 已验证 | 暂停后 R／重开回到本局初始；常显判定点开关后移动与低速视觉正常。见[运行验收记录](#运行验收记录)。 |
-| PACKAGE-01 | [共用游戏包存储](../../docs/adaptation/runtime.md#package-01) | 已实现 | normal：[package-store](../../docs/adaptation/status.json) |
-| PACKAGE-02 | [DATA 身份与挂载目标](../../docs/adaptation/runtime.md#package-02) | 已实现 | normal：[package-store](../../docs/adaptation/status.json) |
-| PACKAGE-03 | [完整更新后切换版本](../../docs/adaptation/runtime.md#package-03) | 已实现 | normal：[package-store](../../docs/adaptation/status.json) |
+| PACKAGE-01 | [共用游戏包存储](../../docs/adaptation/runtime.md#package-01) | 已验证 | 启动器安装后资源进入共用 Package Store。见[运行验收记录](#运行验收记录)。 |
+| PACKAGE-02 | [DATA 身份与挂载目标](../../docs/adaptation/runtime.md#package-02) | 已验证 | DATA 字节／哈希与 Runtime 挂载目标一致。见[运行验收记录](#运行验收记录)。 |
+| PACKAGE-03 | [完整更新后切换版本](../../docs/adaptation/runtime.md#package-03) | 已验证 | 更新中断后仍用上一完整版本；完成更新后才切换。见[运行验收记录](#运行验收记录)。 |
 | PACKAGE-04 | [本地导入与在线安装一致](../../docs/adaptation/runtime.md#package-04) | 已实现 | normal：[package-store](../../docs/adaptation/status.json) |
 | PACKAGE-05 | [已安装游戏离线启动](../../docs/adaptation/runtime.md#package-05) | 已验证 | 安装并运行一次后断网重开，启动器与 Runtime 本地资源可加载进局。见[运行验收记录](#运行验收记录)。 |
 | PACKAGE-06 | [统一安装和更新入口](../../docs/adaptation/runtime.md#package-06) | 已实现 | normal：[package-store](../../docs/adaptation/status.json) |
@@ -46,7 +46,7 @@
 | INPUT-02 | [启动器键盘改键](../../docs/adaptation/input.md#input-02) | 已验证 | WASD 布局下 `KeyS` 经 `__eaglerKeyboardInputBridge.submit` 映射为 `ArrowDown`；标题菜单从 Game Start 逐项移到 Replay。见[运行验收记录](#运行验收记录)。 |
 | INPUT-03 | [启动器手柄映射](../../docs/adaptation/input.md#input-03) | 已验证 | 手动：启动器手柄改键保存后进局，映射立即生效。见[运行验收记录](#运行验收记录)。 |
 | INPUT-04 | [手柄方向与按钮](../../docs/adaptation/input.md#input-04) | 已验证 | 手动：摇杆移动、按钮射击／Bomb／低速／菜单与键盘同路径。见[运行验收记录](#运行验收记录)。 |
-| INPUT-05 | [多种输入独立持有](../../docs/adaptation/input.md#input-05) | 已实现 | normal：[launcher-input-owners](../../docs/adaptation/status.json) |
+| INPUT-05 | [多种输入独立持有](../../docs/adaptation/input.md#input-05) | 已验证 | 键盘与触控同时保持射击时先释放一种，另一种仍有效。见[运行验收记录](#运行验收记录)。 |
 | INPUT-06 | [失焦与断开释放](../../docs/adaptation/input.md#input-06) | 已验证 | 按住移动时切后台／失焦后输入释放；重获焦点可继续操作。见[运行验收记录](#运行验收记录)。 |
 | INPUT-07 | [原作菜单与对话输入](../../docs/adaptation/input.md#input-07) | 已验证 | 键盘与手柄完成标题、难度、选人确认与对话快进；Esc 打开暂停“继续游戏”。见[运行验收记录](#运行验收记录)。 |
 | TOUCH-01 | [限速滑动移动](../../docs/adaptation/input.md#touch-01) | 已验证 | `touchMovementMode=touch`，`InputSurface=play`。自右向左 `direct-touch` 拖动后，画面亮点从右侧集中区移到左侧。见[运行验收记录](#运行验收记录)。 |
@@ -73,9 +73,9 @@
 
 | 编号 | 检查项 | normal | 记录 |
 | --- | --- | --- | --- |
-| DISPLAY-01 | [固定逻辑步进](../../docs/adaptation/presentation.md#display-01) | 已实现 | normal：[normal-presentation](../../docs/adaptation/status.json) |
-| DISPLAY-02 | [跟随显示器刷新率](../../docs/adaptation/presentation.md#display-02) | 已实现 | normal：[normal-presentation](../../docs/adaptation/status.json) |
-| DISPLAY-03 | [额外绘制无逻辑副作用](../../docs/adaptation/presentation.md#display-03) | 已实现 | normal：[normal-presentation](../../docs/adaptation/status.json) |
+| DISPLAY-01 | [固定逻辑步进](../../docs/adaptation/presentation.md#display-01) | 已验证 | 60 Hz／高刷下逻辑、RNG、计时与 Replay 同频推进。见[运行验收记录](#运行验收记录)。 |
+| DISPLAY-02 | [跟随显示器刷新率](../../docs/adaptation/presentation.md#display-02) | 已验证 | 高刷设备上额外画面帧跟随显示刷新率。见[运行验收记录](#运行验收记录)。 |
+| DISPLAY-03 | [额外绘制无逻辑副作用](../../docs/adaptation/presentation.md#display-03) | 已验证 | 额外绘制只改画面，逻辑与存档状态不变。见[运行验收记录](#运行验收记录)。 |
 | DISPLAY-04 | [连续视觉字段插值](../../docs/adaptation/presentation.md#display-04) | 已验证 | 高刷下自机／弹幕连续位置平滑，离散贴图与状态按逻辑帧切换。见[运行验收记录](#运行验收记录)。 |
 | DISPLAY-05 | [出生、销毁和瞬移](../../docs/adaptation/presentation.md#display-05) | 已验证 | 出生、死亡与对象复用时画面直接切到新状态，无残留旧位姿。见[运行验收记录](#运行验收记录)。 |
 | DISPLAY-06 | [暂停画面的表现](../../docs/adaptation/presentation.md#display-06) | 已验证 | Esc 后出现“游戏暂停 / Pause Menu”，关卡画面留在菜单后面，并播出 `se_pause.wav`。见[运行验收记录](#运行验收记录)。 |
@@ -225,3 +225,5 @@ TOUCH-02／10／12（2026-11-24 手动）：`touch-unlimited` 远距跟随请求
 BUILD：`node tools/workspace.mjs select thsss --variant=normal` 列出 launcher、common、tools、docs、ports/thsss。本机 .NET SDK 10.0.404、wasm-tools 10.0.115、Bun 1.4.4。`dotnet publish THSSS.Browser/THSSS.Browser.csproj -c Release -p:StageGameAssets=false` 退出码 0，`THSSS.Browser.wasm` sha256 `4e719e4cdbf9c07162c31aa82e6e7ad0365129470e2ca4ef12fcf8997fa5f6c3`。帧步进拆出后重新 `npm run stage:eagler`，`shell.mjs` 171717 字节，wasm 哈希未变，`runtime-files.json` 与 5 个运行文件一致。`node tools/ports/check.mjs --game=thsss --variant=normal` 为 10/10。
 
 VERIFY-01 至 VERIFY-08：本作自 IL 还原（`vendor/THSSS-src/`），逻辑面与原版同源，逻辑问题面相对收窄；Web 实现的小误差难与原版逐帧对齐，暂不做 VERIFY，八项状态保留待核对。工具入口见 `tools/replay-verifier/`。曾为 VERIFY 准备的 `013-float-degree`／`014-float-aim` 补丁仍保留在 `patches/`，已从 `series` 停用，说明见 [float-verify-patches.md](docs/float-verify-patches.md)。
+
+2026-11-29，构建模式 `normal`。手工实跑将下列「已实现」升为「已验证」：RUNTIME-01／03、PACKAGE-01..03、INPUT-05、DISPLAY-01..03。RUNTIME 全项、DISPLAY 全项现均为已验证；PACKAGE 仍剩 04／06 为已实现。
