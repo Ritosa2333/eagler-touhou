@@ -33,7 +33,7 @@ class AnmRegistry {
     void retire(Node&);
     void erase(Node&);
     Node* node(AnmVm&) const noexcept;
-    bool tick_chain(u32 alternate, GameRandom&, float rate);
+    bool tick_chain(u32 alternate, GameRandom&, float rate, const AnmResource* = nullptr);
 
 public:
     std::string error;
@@ -52,7 +52,7 @@ public:
     void retire_resource(const AnmResource* resource) noexcept;
     bool references_resource(const AnmResource*) const noexcept;
     bool update(GameRandom&, float rate);
-    bool update_chain(bool alternate, GameRandom&, float rate);
+    bool update_chain(bool alternate, GameRandom&, float rate, const AnmResource* = nullptr);
     bool pause_tree(AnmVm&, bool paused);
     bool interrupt(AnmVm&, i32 label, GameRandom&, float rate, bool immediate);
     const std::vector<AnmVm*>& layer(u32 index) const noexcept {

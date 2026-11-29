@@ -236,11 +236,12 @@ bool AnmRegistry::retire_children(AnmVm& vm) {
         retire(*child);
     return true;
 }
-bool AnmRegistry::tick_chain(u32 alternate, GameRandom& random, float rate) {
-    if (!alternate && chain_entry_observer) chain_entry_observer(*this, false);
+bool AnmRegistry::tick_chain(u32 alternate, GameRandom& random, float rate, const AnmResource* only_resource) {
+    if (!only_resource && !alternate && chain_entry_observer) chain_entry_observer(*this, false);
     auto next = groups[alternate].begin();
     while (next != groups[alternate].end()) {
         auto* entry = *next++;
+        if (only_resource && entry->vm.resource != only_resource) continue;
         if (entry->vm.visual.render_flags & 0x20) {
             collect(*entry);
             continue;
@@ -255,6 +256,7 @@ bool AnmRegistry::tick_chain(u32 alternate, GameRandom& random, float rate) {
             collect(*entry);
             continue;
         }
+        if (only_resource) continue;
         i32 layer = entry->vm.visual.layer;
         if (alternate) {
             if (layer != 31 && layer != 32) layer = 31;
@@ -284,11 +286,12 @@ bool AnmRegistry::update(GameRandom& random, float rate) {
     }
     return true;
 }
-bool AnmRegistry::update_chain(bool alternate, GameRandom& random, float rate) {
-    for (u32 i = alternate ? 31 : 0; i < (alternate ? 33u : 31u); ++i)
-        layers[i].clear();
+bool AnmRegistry::update_chain(bool alternate, GameRandom& random, float rate, const AnmResource* only_resource) {
+    if (!only_resource)
+        for (u32 i = alternate ? 31 : 0; i < (alternate ? 33u : 31u); ++i)
+            layers[i].clear();
     pending_deletion.clear();
-    if (!tick_chain(alternate ? 1u : 0u, random, rate)) return false;
+    if (!tick_chain(alternate ? 1u : 0u, random, rate, only_resource)) return false;
     for (auto it = pending_deletion.rbegin(); it != pending_deletion.rend(); ++it)
         erase(**it);
     pending_deletion.clear();
