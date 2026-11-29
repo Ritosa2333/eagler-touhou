@@ -196,7 +196,7 @@ void Application::touch_pointer(unsigned type, int id, float x, float y) {
     touch_controls.pointer(type, id, x, y, touch_time_ms(), touch_state(), slow);
 }
 
-bool Application::initialize(const char* archive_path) {
+bool Application::initialize(const char* archive_path, u32 render_scale) {
     if (initialized) return true;
     if (!read_file(archive_path, archive_bytes)) { failure = std::string("cannot read ") + archive_path; return false; }
     if (!session.open(archive_bytes.data(), u32(archive_bytes.size()))) { failure = session.failure; return false; }
@@ -217,7 +217,7 @@ bool Application::initialize(const char* archive_path) {
     session.config_path = session.replay_directory() + "/th16.cfg";
     session.load_config();
     graphics.animations = &session.animations;
-    if (!graphics.initialize()) { failure = graphics.error; return false; }
+    if (!graphics.initialize(render_scale)) { failure = graphics.error; return false; }
 #if TH_ENABLE_THPRAC
     if (!practice.initialize(*this)) return false;
 #endif
@@ -247,7 +247,7 @@ bool Application::initialize(const char* archive_path) {
         fonts.flush(graphics, session.animations, session.text_into_texture);
     };
 
-    if (!session.begin_boot(GraphicsDevice::kRenderScale == 2)) { failure = session.failure; return false; }
+    if (!session.begin_boot(render_scale == 2)) { failure = session.failure; return false; }
     initialized = true;
     return true;
 }
@@ -282,13 +282,15 @@ bool Application::step_at(double wall_seconds) {
         if (!session.logic_step()) { failure = session.failure; return false; }
     }
     audio.pump();
+    if (steps != 0) {
 #if TH_ENABLE_THPRAC
-    if (steps != 0) practice.render(*this);
+        practice.render(*this);
 #endif
-    graphics.present();
+        graphics.present();
 #if TH_ENABLE_THPRAC
-    practice.presented();
+        practice.presented();
 #endif
+    }
     ++frames;
     if (!graphics.error.empty()) failure = graphics.error;
     return failure.empty();

@@ -42,7 +42,7 @@ public:
     TitleScene& title() { return session.title; }
 
     // 打开 th16.dat / 建图形与音频设备 / 装载启动幕。无音频设备（无 SDL 或打不开）不致命：仅静音
-    bool initialize(const char* archive_path);
+    bool initialize(const char* archive_path, u32 render_scale);
     // 固定一个逻辑步（含绘制链）+ Present（测试/步进用）。返回 false = 致命错误。
     bool step();
     // 按墙钟推进（rAF 时间戳秒），可能执行 0..kMaxSteps 个逻辑步（每步都跑绘制链——0x409f90 等链带逻辑），

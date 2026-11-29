@@ -21,11 +21,12 @@ touhou::sdl::Surface GraphicsDevice::resolve(void* owner, u32 id) {
             u32(t.pixels.size()), t.revision, t.renderScale};
 }
 
-bool GraphicsDevice::initialize() {
+bool GraphicsDevice::initialize(u32 render_scale) {
     using namespace touhou::graphics;
+    render_scale_ = render_scale;
     for (u32 id : {screen, depth}) {
         auto& t = textures[id];
-        t.renderScale = kRenderScale;
+        t.renderScale = render_scale_;
         t.identity = id == screen ? "device:screen" : "device:depth";
         t.width = kLogicalWidth;
         t.height = kLogicalHeight;
@@ -37,7 +38,9 @@ bool GraphicsDevice::initialize() {
         return false;
     }
     SDL_SetWindowTitle(SDL_GL_GetCurrentWindow(), "Touhou 16");
-    SDL_SetWindowSize(SDL_GL_GetCurrentWindow(), kLogicalWidth * kRenderScale, kLogicalHeight * kRenderScale);
+    if (render_scale_ != 1) {
+        SDL_SetWindowSize(SDL_GL_GetCurrentWindow(), kLogicalWidth * render_scale_, kLogicalHeight * render_scale_);
+    }
     backend.state.target = screen;
     backend.state.depth = depth;
     // 0x45ba80：设备创建后的渲染状态起点（与 harness RecordingDevice 一致）
@@ -68,7 +71,7 @@ bool GraphicsDevice::preload(const AnmResource& file) {
             // 这里建一块空表面，内容全部来自之后的帧缓冲绘制
             t.width = animations != nullptr ? animations->render_target_width : kLogicalWidth;
             t.height = animations != nullptr ? animations->render_target_height : kLogicalHeight;
-            t.renderScale = kRenderScale;
+            t.renderScale = render_scale_;
         } else {
             // 原版 D3DXCreateTexture 按 entry 声明尺寸建纹理（0x46cb60），THTX 内容贴在左上；
             // GetLevelDesc 回读的是声明尺寸，ANM UV 亦按此计算——这里把解码像素衬到声明尺寸以对齐采样。
@@ -150,6 +153,8 @@ void GraphicsDevice::set_viewport(const Viewport& viewport) {
 }
 
 void GraphicsDevice::draw(Topology topology, VertexLayout layout, u32 primitive_count, const void* vertices, u32 stride) {
+    // D3D records a zero-primitive strip at laser startup. WebGL has no pixels to submit.
+    if (primitive_count == 0) return;
     backend.state.layout = touhou::graphics::attributes(layout);
     backend.draw(topology, primitive_count, vertices, stride);
 }

@@ -1,7 +1,7 @@
 // th16 浏览器宿主：Emscripten 导出集中一处。
 //
 // 启动器协议 eagler-touhou/1（web/sdl-runtime/shell.mjs 调用，与 ports/th20 同一组原生入口）：
-//   sdl_game_open(chinese, seed) → 句柄  打开 /game/th16.dat，存档根 /savesth16/<jp|chs>，乐曲 /bgm-ogg
+//   sdl_game_open(chinese, seed, render_scale) → 句柄  打开 /game/th16.dat，存档根 /savesth16/<jp|chs>，乐曲 /bgm-ogg
 //   sdl_loop_start / sdl_loop_stop / sdl_loop_pause   rAF 主循环；每帧先问 Module.runtimePrepare，末尾回 Module.runtimeFinish
 //   sdl_key(code, down) / sdl_keys_clear              启动器托管键盘（DOM KeyboardEvent.code）
 //   sdl_touch_controls / sdl_touch* / sdl_touch_options 触屏按钮、虚拟摇杆与画面手势
@@ -36,13 +36,14 @@ EM_JS(void, browser_finish_frame, (int result, double milliseconds), { if (Modul
 EM_JS(void, browser_loop_stopped, (), { if (Module['runtimeStopped']) Module['runtimeStopped'](); });
 EM_JS(void, browser_file_changed, (), { if (Module['runtimeFileChanged']) Module['runtimeFileChanged'](); else if (Module['th16_persist']) Module['th16_persist'](); });
 
-bool create_app(const char* archive, const std::string& save_root, const std::string& music_directory) {
+bool create_app(const char* archive, const std::string& save_root, const std::string& music_directory,
+                unsigned render_scale) {
     app = std::make_unique<th16::sdl::Application>();
     app->session.save_directory = save_root;
     app->music_directory = music_directory;
     // scoreth16.dat / th16.cfg / replay/th16_XX.rpy 写盘后由壳回写 IndexedDB
     app->session.on_saved = [] { browser_file_changed(); };
-    if (!app->initialize(archive)) {
+    if (!app->initialize(archive, render_scale == 1 ? 1 : 2)) {
         last_error = app->failure;
         app.reset();
         return false;
@@ -77,11 +78,11 @@ extern "C" {
 
 // ---------- 启动器协议 eagler-touhou/1 ----------
 
-EMSCRIPTEN_KEEPALIVE unsigned sdl_game_open(unsigned chinese, unsigned /*seed*/) {
+EMSCRIPTEN_KEEPALIVE unsigned sdl_game_open(unsigned chinese, unsigned /*seed*/, unsigned render_scale) {
     // 原版随机种子来自 timeGetTime（0x45a8a0 入口）；GameSession 自己取墙钟，这里不消费 seed
     if (app && app->initialized) return kHandle;
     const std::string root = std::string("/savesth16/") + (chinese ? "chs" : "jp");
-    return create_app("/game/th16.dat", root, "/bgm-ogg") ? kHandle : 0;
+    return create_app("/game/th16.dat", root, "/bgm-ogg", render_scale) ? kHandle : 0;
 }
 
 EMSCRIPTEN_KEEPALIVE void sdl_game_close() {
@@ -231,7 +232,7 @@ EMSCRIPTEN_KEEPALIVE void sdl_ogg_decode_mode(unsigned /*full*/) {}
 
 EMSCRIPTEN_KEEPALIVE int th16_initialize() {
     if (app && app->initialized) return 1;
-    return create_app("/assets/th16.dat", "/save", "") ? 1 : 0;
+    return create_app("/assets/th16.dat", "/save", "", 2) ? 1 : 0;
 }
 
 EMSCRIPTEN_KEEPALIVE const char* th16_error() { return last_error.c_str(); }
