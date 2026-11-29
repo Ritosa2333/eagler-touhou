@@ -23,7 +23,7 @@ C++ 单元与原版 th13.exe（v1.00c，SHA256 `f12760ca…80d`）的对应关�
 | ANM 虚拟机 | `0x462450` | `game/AnmInterpreter.cpp` | 指令解释器主体，84 个调用者 |
 | ECL 线程 | `0x4772a0` | `game/EclContext.cpp` | 线程 step；取参 `0x478e60`/`0x478ee0` 对过反汇编 |
 | ECL 指令分发 | `0x41b260` | `game/StageCommands.cpp` | 17.6KB 的主分发，经 `0x41b250` 调用 |
-| 敌机管理器 | `0x418e00` | `game/StageSim.cpp` | 遍历敌机链表，逐机 `0x41a8a0` |
+| 敌机管理器 | `0x418e00` | `game/StageSim.cpp` | `0x418e2c` 在逐机调用 `0x41a8a0` 前保存后继节点，尾节点退场时创建的敌机下一趟才首次进入遍历。妖梦 Normal 原版回放第一关的消弹范围在第 2783 次输入后为 16，第 2785 次输入后为 26 |
 | 弹管理器 | `0x40e360` | `game/StageSim.cpp` | 遍历弹表，逐发 `0x40db10` |
 | 道具管理器 | `0x42e380` | `game/ItemManager.cpp` | 每帧序逐槽步进 0..0xa57 |
 | 自机 | `0x443240` | `game/StageBattle.cpp` | 自机状态机，常规更新 `0x442960` |
