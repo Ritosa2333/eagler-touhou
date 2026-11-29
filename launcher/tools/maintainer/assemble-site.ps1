@@ -57,7 +57,7 @@ if ($LASTEXITCODE -ne 0 -or $catalogGames.Count -eq 0) {
 }
 $Games = if ($Games) { $Games } else { $catalogGames }
 $FontFile = if ($FontFile) { $FontFile } else { Get-EaglerWorkspacePath $workspaceLayout 'dependencies' 'unifont-15.1.05\unifont-15.1.05.otf' }
-$VanillaFontFile = if ($VanillaFontFile) { $VanillaFontFile } else { Join-Path $env:WINDIR 'Fonts\msgothic.ttc' }
+$VanillaFontFile = if ($VanillaFontFile) { $VanillaFontFile } else { Join-Path $project '..\common\fonts\msgothic.ttc' }
 $featureConfigPath = if ($FeatureConfig) {
     (Resolve-Path -LiteralPath $FeatureConfig).Path
 } else {

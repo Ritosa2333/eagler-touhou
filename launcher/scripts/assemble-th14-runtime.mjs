@@ -118,19 +118,23 @@ replacements.set(crashCodeName, Buffer.from(JSON.stringify({
 }, null, 2) + '\n'));
 
 const changedFonts = new Map();
+const bundledGothic = resolve(import.meta.dirname, '../../common/fonts/msgothic.ttc');
 const resources = JSON.parse(await readTemplate('resources.json'));
 const baked = /^fonts\/(?:font[0-7]\.bin(?:\.gz)?|blend4444\.bin)$/;
 if (languages) resources.resources = resources.resources.filter(resource => !baked.test(resource.url?.slice(2)));
 for (const [mount, name, option, needed] of [
   ['/unifont.otf', 'fonts/unifont.otf', 'practice-font', thprac || languages],
-  ['/msgothic.ttc', 'fonts/msgothic.ttc', 'vanilla-font', languages],
+  ['/msgothic.ttc', 'fonts/msgothic.ttc', 'vanilla-font', languages || !!templateManifest.files['fonts/msgothic.ttc']],
 ]) {
   if (!needed) continue;
-  const font = args[option] ? await readFile(args[option]) : templateManifest.files[name] ? await readTemplate(name) : null;
+  const font = args[option] ? await readFile(args[option]) : option === 'vanilla-font' ? await readFile(bundledGothic) : templateManifest.files[name] ? await readTemplate(name) : null;
   if (!font?.length || font.length > maxBytes) throw Error('Supply --' + option + ' with the shared font: ' + mount);
   replacements.set(name, font);
   resources.resources = resources.resources.filter(resource => resource.path !== mount);
   resources.resources.push({path: mount, url: './'+name, ...identity(font)});
+  if (option === 'vanilla-font' && font.equals(await readFile(bundledGothic))) {
+    replacements.set('Umefont.LICENSE.json', Buffer.from(JSON.stringify({font:'Ume Gothic 670',licenseHtml:await readFile(resolve(dirname(bundledGothic),'Umefont.LICENSE.html'),'utf8')},null,2)+'\n'));
+  }
 }
 for (const resource of resources.resources) {
   const name = resource.url?.slice(2);
@@ -148,7 +152,7 @@ if (changedFonts.size || thprac || languages) replacements.set('resources.json',
 for (const name of names) await readTemplate(name);
 const obsoletePracticeFiles = new Set(['Th14PracticeUi.mjs', 'Th14PracticeCatalog.mjs']);
 const outputNames = names.filter(name => !obsoletePracticeFiles.has(name) && !(languages && baked.test(name))).map(name => changedFonts.get(name) ?? name);
-for (const name of [reporterName, crashCodeName, ...fallbackNames])
+for (const name of [reporterName, crashCodeName, ...fallbackNames, ...(replacements.has('Umefont.LICENSE.json') ? ['Umefont.LICENSE.json'] : [])])
   if (!outputNames.includes(name)) outputNames.push(name);
 for (const font of ['fonts/unifont.otf', 'fonts/msgothic.ttc'])
   if (replacements.has(font) && !outputNames.includes(font)) outputNames.push(font);

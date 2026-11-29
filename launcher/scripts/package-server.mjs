@@ -176,7 +176,9 @@ if ((hostedResources || publicationBuild) && !artworkDir) {
   throw new Error(`${publicationBuild ? "web-release" : "hosted"} packaging requires --artwork-dir=PATH for the normalized Launcher UI resources`);
 }
 const font = hostedResources ? required("font") : null;
-const vanillaFont = hostedResources ? required("vanilla-font") : null;
+const bundledJapaneseFont = existsSync(resolve(project, "../common/fonts/msgothic.ttc"))
+  ? resolve(project, "../common/fonts/msgothic.ttc") : resolve(project, "shared/msgothic.ttc");
+const vanillaFont = hostedResources ? (args["vanilla-font"] ? required("vanilla-font") : bundledJapaneseFont) : null;
 const ogg = Object.fromEntries(gameIds.map(game => [
   game,
   args[`${game}-ogg`] ? resolve(args[`${game}-ogg`]) : null,
@@ -651,6 +653,9 @@ if (serverResourceMode === RESOURCE_MODE_IMPORT) {
 if (serverResourceMode === RESOURCE_MODE_HOSTED) {
   await mkdir(resolve(staging, "shared"), { recursive: true });
   await cp(vanillaFont, resolve(staging, "shared", "msgothic.ttc"));
+  if ((await readFile(vanillaFont)).equals(await readFile(bundledJapaneseFont))) {
+    await cp(resolve(dirname(bundledJapaneseFont), "Umefont.LICENSE.html"), resolve(staging, "shared", "Umefont.LICENSE.html"));
+  }
   await cp(font, resolve(staging, "shared", "unifont.otf"));
 }
 

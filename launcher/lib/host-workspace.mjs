@@ -89,7 +89,8 @@ export async function inspectHostWorkspace(root, { music = ["midi", "ogg"] } = {
   }
 
   const bundledUnicode = resolve(layout.shared, "unifont.otf");
-  const bundledJapanese = resolve(layout.shared, "japanese-font.otf");
+  const bundledJapanese = existsSync(resolve(layout.shared, "msgothic.ttc"))
+    ? resolve(layout.shared, "msgothic.ttc") : resolve(layout.shared, "japanese-font.otf");
   return Object.freeze({
     ...layout,
     music: Object.freeze(modes),

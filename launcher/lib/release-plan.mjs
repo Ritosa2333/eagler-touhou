@@ -54,7 +54,7 @@ function normalizePathMap(prepare, name, games, { required = false, legacyKey = 
   return Object.freeze(result);
 }
 
-export function normalizeFormalReleaseInput(input, { inputDirectory, workspace, windir = "C:/Windows" } = {}) {
+export function normalizeFormalReleaseInput(input, { inputDirectory, workspace } = {}) {
   if (!input || input.schema !== RELEASE_INPUT_SCHEMA || !input.prepare || typeof input.prepare !== "object") {
     throw new Error("invalid release input");
   }
@@ -80,7 +80,7 @@ export function normalizeFormalReleaseInput(input, { inputDirectory, workspace, 
   }
 
   prepare.FontFile ||= resolve(workspace, "dependencies/unifont-15.1.05/unifont-15.1.05.otf");
-  prepare.VanillaFontFile ||= resolve(windir, "Fonts/msgothic.ttc");
+  prepare.VanillaFontFile ||= resolve(import.meta.dirname, "../../common/fonts/msgothic.ttc");
   prepare.Profile = "web-release-hosted";
   prepare.Games = games;
 

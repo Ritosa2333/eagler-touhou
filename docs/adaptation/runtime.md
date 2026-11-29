@@ -4,6 +4,8 @@
 
 Runtime 是编译后的游戏程序和浏览器接口。启动器负责界面、安装与资源准备，Runtime 负责游戏循环和本作文件。
 
+共享日文字体默认使用仓库附带的 [Ume Gothic](../../common/fonts/README.md)，运行时沿用 `/msgothic.ttc`。该文件是改兼容名的 TrueType 字体，可随站点和自托管包分发，发布时附带授权。Unifont 继续承担翻译和缺字回退。日文字体准备不依赖 Windows 系统字体目录。
+
 启动器以替换导航加载和清退同一个 iframe，游戏文档不另占浏览器返回记录。界面层级由启动器路由管理，Runtime 的保存和清理完成后再退出对应层级。此规则适用于各作品的普通游戏、多人和 Replay 界面。
 
 核对 th12 的原版资源准备链时，检出 `ports/th12/scripts` 与 `ports/th12/src`，再运行启动器的完整检查 `bun run check`。

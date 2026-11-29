@@ -5,16 +5,17 @@ import {build} from 'esbuild';
 import {mkdir,mkdtemp,rm} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
+import {authoredSourcesPlugin} from '../react-main/authored-sources.mjs';
 
 export async function fontSelectionFixture() {
 await mkdir('.cache',{recursive:true});const work=await mkdtemp(resolve('.cache/font-selection-'));
 const outfile=resolve(work,'actual.mjs');
 await build({stdin:{contents:"export * from './app/services/game-resources.ts';export {PRODUCT_GAMES as TEST_PRODUCTS} from 'test-products';",resolveDir:resolve(),loader:'ts'},outfile,bundle:true,platform:'node',format:'esm',logLevel:'silent',
- external:['fs-native-extensions'],
+ external:['fs-native-extensions'],loader:{'.wasm':'file'},
  plugins:[{name:'test-product-port',setup(ctx){
   ctx.onResolve({filter:/^(?:test-products|.*contracts\/product-catalog\.mts)$/},args=>{if(args.path==='test-products'||args.importer.replaceAll('\\','/').endsWith('/app/services/game-resources.ts'))return{path:'products',namespace:'fixture'};});
   ctx.onLoad({filter:/.*/,namespace:'fixture'},()=>({loader:'js',contents:'export const PRODUCT_GAMES={fixture:{}};'}));
- }},{name:'authored-contracts',setup(ctx){ctx.onResolve({filter:/\.mjs$/},args=>{if(!args.importer)return;const path=resolve(args.importer,'..',args.path).replace(/\.mjs$/,'.mts');try{readFileSync(path);return{path};}catch{}});}}]});
+ }},authoredSourcesPlugin(resolve())]});
 const api=await import(pathToFileURL(outfile).href);
 async function select(product,language='ja',practice=false,installed=[]){
  // The product declaration is substituted through the module seam, not an extracted legacy UI function.

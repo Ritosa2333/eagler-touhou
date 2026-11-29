@@ -142,7 +142,6 @@ const input = JSON.parse(await readFile(inputPath, "utf8"));
 const plan = normalizeFormalReleaseInput(input, {
   inputDirectory: dirname(inputPath),
   workspace,
-  windir: process.env.WINDIR || "C:/Windows",
 });
 const releaseGames = plan.games;
 const prepare = { ...plan.prepare };
