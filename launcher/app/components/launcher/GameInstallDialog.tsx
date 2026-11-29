@@ -21,10 +21,16 @@ export function GameInstallDialog({session,job,onClose}: {session:BrowserSession
   const [lockedFiles,setLockedFiles]=useState<File[]|null>(null), [password,setPassword]=useState('');
   useEffect(()=>{
     const abort=new AbortController(); controller.current=abort;
-    void session.installation.plan(job.game,job.version,abort.signal).then(setPlan).catch(error=>{
-      if (!abort.signal.aborted) setError(preparationErrorText(error));
-    });
-    return ()=>abort.abort();
+    let revision=0;
+    const refresh=()=>{
+      const current=++revision;
+      void session.installation.plan(job.game,job.version,abort.signal).then(value=>{
+        if (!abort.signal.aborted && current===revision) setPlan(value);
+      }).catch(error=>{if (!abort.signal.aborted && current===revision) setError(preparationErrorText(error));});
+    };
+    refresh();
+    const unsubscribe=session.metadata.subscribe(refresh);
+    return ()=>{abort.abort();unsubscribe();};
   },[session,job.game,job.version]);
   const status=(resource:InstallResource)=>t(resource.ready?'installResources.ready':resource.downloadable?'installResources.downloadable':'installResources.importOnly');
   function resourceStatus(resource:InstallResource) {
@@ -78,7 +84,7 @@ export function GameInstallDialog({session,job,onClose}: {session:BrowserSession
           <ul className="install-resource-list install-resource-required">
             {plan.required.map(resource=>{
               const Icon=resource.id==='data'?PackageOpen:Type;
-              return <li key={resource.id}>
+              return <li key={resource.id} data-ready={resource.ready}>
                 <Icon className="install-resource-icon" aria-hidden="true"/>
                 <div className="install-resource-name"><strong>{resource.title}</strong>{size(resource)}</div>
                 {resourceStatus(resource)}
@@ -89,13 +95,13 @@ export function GameInstallDialog({session,job,onClose}: {session:BrowserSession
         <section aria-labelledby={`${id}-optional`}>
           <h3 id={`${id}-optional`}>{t('installResources.optional')}</h3>
           <ul className="install-resource-list">
-            <li className="install-resource-music">
+            <li className="install-resource-music" data-ready={plan.music.ready}>
               <label><Music2 className="install-resource-icon" aria-hidden="true"/>
                 <div className="install-resource-name"><strong>{plan.music.title}</strong>{size(plan.music)}</div>
                 {resourceStatus(plan.music)}<Check checked={music} disabled={busy} onCheckedChange={setMusic}/></label>
-              <p><AlertTriangle aria-hidden="true"/>{t(musicMissing?'installResources.musicMissing':'installResources.musicWarning')}</p>
+              {(!plan.music.ready || !music) && <p><AlertTriangle aria-hidden="true"/>{t(musicMissing?'installResources.musicMissing':'installResources.musicWarning')}</p>}
             </li>
-            {plan.languages.map(resource=><li key={resource.id}>
+            {plan.languages.map(resource=><li key={resource.id} data-ready={resource.ready}>
               <label><Languages className="install-resource-icon" aria-hidden="true"/>
                 <div className="install-resource-name"><strong>{resource.title}</strong>{size(resource)}</div>
                 {resourceStatus(resource)}<Check checked={languages.includes(resource.id)} disabled={busy} onCheckedChange={checked=>{

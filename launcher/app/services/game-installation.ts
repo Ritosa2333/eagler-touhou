@@ -7,7 +7,7 @@ import {parseStoredZip, readStoredZipEntry} from '../../package/stored-zip.mjs';
 import {buildLanguageCatalog, resolveLanguagePackSource} from '../../src/launcher/language-catalog.mts';
 import {validateStaticLanguagePackEntries} from '../../src/launcher/language-pack-validation.mts';
 import {canInstallGameData} from './metadata';
-import {prepareLanguagePack} from './language-pack';
+import {prepareLanguagePack, languagePackCacheKey} from './language-pack';
 import {runtimeOggFileIds} from './game-music-selection';
 import {checkPreparationAbort, type PackageAcquisition} from './package-acquisition';
 import type {GameDownload, DownloadRun} from '../models/game-downloads';
@@ -29,9 +29,12 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
   async function plan(game: GameId, version: GameVersion, signal?: AbortSignal): Promise<GameInstallPlan> {
     const current = (await acquisition.readCurrent(game, {gameVersion: version})).generation;
     const metadata = acquisition.getMetadata(), host = metadata.siteManifest, hosted = host?.games[game];
-    const publication = await acquisition.getPublication(version, signal);
-    const published = publication.catalog?.games[game]
-      ? await fetchPublishedPackage(game, {...publication, signal, fetchImpl: acquisition.fetchImpl}) : null;
+    let published: Awaited<ReturnType<typeof fetchPublishedPackage>> = null;
+    try {
+      const publication = await acquisition.getPublication(version, signal);
+      published = publication.catalog?.games[game]
+        ? await fetchPublishedPackage(game, {...publication, signal, fetchImpl: acquisition.fetchImpl}) : null;
+    } catch(error) {checkPreparationAbort(signal);if (!current) throw error;}
     checkPreparationAbort(signal);
     const descriptor = current?.descriptor ?? published?.descriptor;
     const ready = (target: string) => !!current && Object.keys(current.files).some(id =>
@@ -49,15 +52,19 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
       bytes:Object.values(published?.descriptor.files??current?.descriptor.files??{}).find(file=>file.target===target)?.bytes,
       downloadable:!!published?.descriptor.base.files.some(id=>published.descriptor.files[id].target===target) ||
         host?.shared.resourceMode==='external' || !!(target==='/msgothic.ttc'?host?.shared.vanillaFont:host?.shared.unicodeFont)});
-    const languages = buildLanguageCatalog({languageOptions:hosted?.languageOptions, legacyLanguages:hosted?.languages,
-      generation:current, translate:t,priority:languagePriority}).filter(entry=>entry.id!=='ja').map(entry=>{
+    let languageCache: Cache|null=null;
+    try {languageCache=await globalThis.caches?.open('eagler-touhou-language-packs-v1')??null;} catch {}
+    const languages = await Promise.all(buildLanguageCatalog({languageOptions:hosted?.languageOptions, legacyLanguages:hosted?.languages,
+      generation:current, translate:t,priority:languagePriority}).filter(entry=>entry.id!=='ja').map(async entry=>{
         const source=resolveLanguagePackSource(entry,baseUrl);
-        return {id:entry.id,title:entry.title||entry.id,ready:!!entry.packageObjectId,bytes:source?.bytes,
+        const cached=source && source.packageLocal!==true && languageCache
+          ? await languageCache.match(languagePackCacheKey(game,entry.id,source.sha256,baseUrl)).catch(()=>null) : null;
+        return {id:entry.id,title:entry.title||entry.id,ready:!!entry.packageObjectId||cached?.ok===true,bytes:source?.bytes,
           downloadable:host?.shared.resourceMode!=='import' && !!source};
-      });
+      }));
     const ogg = descriptor ? runtimeOggFileIds(descriptor) : [];
     const embedded = 'embeddedOgg' in product.musicRuntime && product.musicRuntime.embeddedOgg === true;
-    return {required, dataReady, languages, music:{id:'music',title:t('settings.music'),
+    return {required, dataReady, languages, music:{id:'music',title:t('installResources.music'),
       ready:embedded && dataReady || !!ogg.length && ogg.every(id=>!!current?.files[id]?.objectId),
       downloadable:host?.shared.resourceMode !== 'import' && (!!published?.descriptor.components.ogg || !!hosted?.music.ogg),
       bytes:hosted?.music.ogg?.sizes.reduce((a,b)=>a+b,0)}};

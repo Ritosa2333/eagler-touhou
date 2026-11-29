@@ -1,14 +1,14 @@
 {
   "installResources_title": "{game}をインストール",
   "installResources_intro": "必要な内容を選択するか、端末からインポートできます。",
-  "installResources_data": "ゲームデータ (.dat / ゲームパッケージ)",
+  "installResources_data": "ゲームデータ（thxx.dat / 複数の.dat）",
   "installResources_required": "必須",
   "installResources_optional": "任意",
   "installResources_ready": "準備済み",
   "installResources_downloadable": "ダウンロード / インポート",
   "installResources_importOnly": "インポートのみ",
-  "installResources_musicWarning": "OGGなしでは既存の代替モードで動作し、対応作品はMIDIに切り替わります。音楽は後から追加できます。",
-  "installResources_musicMissing": "音楽をダウンロードできず、インポートも未完了です。OGGなしの代替モードで動作します。音楽は後からインポートできます。",
+  "installResources_musicWarning": "音楽なしでもプレイできますが、体験はかなり損なわれます。",
+  "installResources_musicMissing": "音楽をダウンロードできず、インポートも未完了です。音楽なしでもプレイできますが、体験はかなり損なわれます。音楽は後からインポートできます。",
   "installResources_requiredImport": "「インポートのみ」の必須項目を先にインポートしてから、残りをダウンロードしてください。",
   "installResources_dataFirst": "ゲームの.datまたはパッケージを先にインポートしてから、フォント・言語パック・音楽を追加してください。",
   "installResources_invalidFile": "{name}はこの作品の追加リソースとして使用できません。ファイルと作品を確認してください。",
@@ -2696,5 +2696,6 @@
   "game_bestScore": "ハイスコア",
   "game_spellCards": "スペルカード取得",
   "game_spellAllLoadouts": "全機体・全難易度の合計",
-  "game_noSpellStats": "このセーブのスペルカード取得記録は利用できません"
+  "game_noSpellStats": "このセーブのスペルカード取得記録は利用できません",
+  "installResources_music": "音楽（thbgm.dat）"
 }

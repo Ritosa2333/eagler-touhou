@@ -1,4 +1,5 @@
 {
+  "installResources.music": {"id": "installResources_music", "params": []},
   "installResources.title": {"id": "installResources_title", "params": ["game"]},
   "installResources.intro": {"id": "installResources_intro", "params": []},
   "installResources.data": {"id": "installResources_data", "params": []},

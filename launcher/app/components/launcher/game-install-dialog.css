@@ -15,7 +15,8 @@
 .install-resource-list strong{font-weight:500;overflow-wrap:anywhere}
 .install-resource-list label{display:flex;align-items:center;gap:16px;width:100%;min-height:32px;cursor:pointer}
 .install-resource-required,.install-resource-music,.game-install-dialog .install-resource-error{color:var(--kit-destructive)}
-.install-resource-music p{display:flex;align-items:flex-start;gap:8px;flex-basis:100%;margin:0 0 0 38px;font-size:12px;line-height:1.6}
+.install-resource-list li[data-ready='true']{color:var(--kit-success)}
+.install-resource-music p{display:flex;align-items:flex-start;gap:8px;flex-basis:100%;margin:0 0 0 38px;color:var(--kit-destructive);font-size:12px;line-height:1.6}
 .install-resource-music p svg{flex:none;width:16px;height:16px;margin-top:3px}
 .game-install-dialog .install-resource-hint{color:var(--kit-foreground);margin-top:16px;font-size:13px}
 .game-install-dialog footer{display:flex;justify-content:flex-end;gap:12px;margin-top:24px}

@@ -186,6 +186,7 @@ test('DATA-import sites keep optional downloads and never request remote DATA',a
     assert.ok(updated.files['optional-ogg-0'].objectId);
     assert.ok(calls.some(call=>call.url.endsWith('/music/a.ogg')));
     assert.ok(calls.every(call=>!call.url.endsWith('.dat')));
+    assert.equal((await service.plan('th06','original')).music.ready,true);
   });
 });
 
@@ -209,6 +210,33 @@ test('optional font fetch failure does not block legacy imports', async () => {
     await acquisition.getOriginalMusicTask('th06').done;
     assert.ok(generation.files['game-data']);
     assert.equal(Object.values(generation.descriptor.files).some(file=>file.target.endsWith('.ttc')||file.target.endsWith('.otf')),false);
+  });
+});
+
+test('installed readiness remains available when the publication server fails',async()=>{
+  await withFontAcquisition(async({acquisition,files,metadataSnapshot,failFetch})=>{
+    await acquisition.importFiles('th06',files);await acquisition.getOriginalMusicTask('th06').done;
+    metadataSnapshot.releaseCatalog={schema:'eagler-touhou/release-catalog/1',games:{th06:{revision:'remote-a',descriptor:'th06.package.json'}}};
+    failFetch();
+    const service=createGameInstallation({acquisition,baseUrl:'https://launcher.invalid/',translate:key=>key});
+    const plan=await service.plan('th06','original');
+    assert.ok(plan.required.every(resource=>resource.ready));
+  });
+});
+
+test('the install list recognizes language archives in the existing browser cache',async()=>{
+  await withFontAcquisition(async({acquisition,metadataSnapshot})=>{
+    const saved=globalThis.caches,hash='a'.repeat(64),requests=[];
+    const pack={url:'en.zip',sha256:hash,bytes:10,runtimeVersion:'test'};
+    metadataSnapshot.siteManifest.games.th06={gameData:{bytes:1},music:{midi:{files:[]}},
+      languageOptions:[{id:'ja',pack:null},{id:'en',pack}],languages:[{id:'en',pack}]};
+    globalThis.caches={open:async()=>({match:async request=>{requests.push(request.url);return new Response('cached archive');}})};
+    try {
+      const service=createGameInstallation({acquisition,baseUrl:'https://launcher.invalid/',translate:key=>key});
+      const plan=await service.plan('th06','original');
+      assert.equal(plan.languages.find(entry=>entry.id==='en').ready,true);
+      assert.deepEqual(requests,[`https://launcher.invalid/__eagler-language/th06/en/${hash}`]);
+    } finally {if(saved===undefined)delete globalThis.caches;else globalThis.caches=saved;}
   });
 });
 

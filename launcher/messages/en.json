@@ -1,14 +1,14 @@
 {
   "installResources_title": "Install {game}",
   "installResources_intro": "Choose resources to prepare, or import them from your device.",
-  "installResources_data": "Game data (.dat / game package)",
+  "installResources_data": "Game data (thxx.dat / multiple .dat files)",
   "installResources_required": "Required",
   "installResources_optional": "Optional",
   "installResources_ready": "Ready",
   "installResources_downloadable": "Download or import",
   "installResources_importOnly": "Import only",
-  "installResources_musicWarning": "Without OGG, the game uses its existing fallback, including MIDI where supported. Music can be added later.",
-  "installResources_musicMissing": "Music cannot be downloaded and has not been fully imported. The game will use its no-OGG fallback. You can import music later.",
+  "installResources_musicWarning": "You can play without music, but the experience will be much worse.",
+  "installResources_musicMissing": "Music cannot be downloaded and has not been fully imported. You can play without music, but the experience will be much worse. You can import music later.",
   "installResources_requiredImport": "Import required items marked “Import only” before downloading the remaining resources.",
   "installResources_dataFirst": "Import the game .dat or game package before adding fonts, language packs or music.",
   "installResources_invalidFile": "Cannot use {name} as a resource for this game. Check the file and selected game.",
@@ -2696,5 +2696,6 @@
   "game_bestScore": "High score",
   "game_spellCards": "Spell card captures",
   "game_spellAllLoadouts": "All shot types and difficulties",
-  "game_noSpellStats": "Spell card statistics are unavailable for this save"
+  "game_noSpellStats": "Spell card statistics are unavailable for this save",
+  "installResources_music": "Music (thbgm.dat)"
 }
