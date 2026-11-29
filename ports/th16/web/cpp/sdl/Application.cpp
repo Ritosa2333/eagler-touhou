@@ -4,6 +4,7 @@
 #include "../game/TitleScene.hpp"
 
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 
@@ -107,20 +108,19 @@ void Application::sample_input() {
     if (touch.keys[38]) held |= InputState::kUp;
     if (touch.keys[39]) held |= InputState::kRight;
     if (touch.keys[40]) held |= InputState::kDown;
-    if (touch.motion && ((other_input | held) & movement_keys) == 0) {
-        const bool slow = ((other_input | held) & InputState::kSlow) != 0;
-        // Record the drag as direction bits in the original Replay format.
-        const float dead_zone = (slow ? state.slow : state.fast) * 0.5f;
-        if (touch.x < state.x - dead_zone) held |= InputState::kLeft;
-        if (touch.x > state.x + dead_zone) held |= InputState::kRight;
-        if (touch.y < state.y - dead_zone) held |= InputState::kUp;
-        if (touch.y > state.y + dead_zone) held |= InputState::kDown;
+    PlayerTouch target;
+    if (touch.motion && ((other_input | held | session.injected_input) & movement_keys) == 0 &&
+        std::isfinite(touch.x) && std::isfinite(touch.y)) {
+        target = {touch.motion == 2 ? PlayerTouch::Unlimited : PlayerTouch::Limited,
+                  i32(std::clamp(touch.x, state.min_x, state.max_x) * 128.f),
+                  i32(std::clamp(touch.y, state.min_y, state.max_y) * 128.f)};
     }
 #if TH_ENABLE_THPRAC
     practice.poll(*this, keys, held | pad | physical);
     if (practice.captures_input()) {
         std::memset(keys, 0, sizeof(keys));
         held = buttons = 0;
+        target = {};
     } else if (session.globals.practice_tools && session.supervisor.current == SceneId::Game &&
                (session.game.flags & GameManager::kMenuOpen) == 0) {
         u8 vk[256]{};
@@ -144,6 +144,7 @@ void Application::sample_input() {
 #endif
     std::memcpy(session.keyboard_state, keys, sizeof(keys));
     session.host_input = held | keyboard_input_bits(keys);
+    session.host_touch = target;
     session.pad_buttons = buttons;
 }
 
@@ -174,13 +175,14 @@ touhou::input::TouchState Application::touch_state() const {
     const auto& player = game.player;
     state.context = game.gui.dialogue ? 2 : 1;
     state.instance = session.globals.stage;
-    state.ready = player.state == Player::kNormal;
+    state.ready = session.game_live && game.player_live && !(game.flags & GameManager::kLoading) &&
+                  player.state == Player::kNormal;
     state.x = player.pos.x;
     state.y = player.pos.y;
-    state.min_x = -184.f;
-    state.max_x = 184.f;
-    state.min_y = 32.f;
-    state.max_y = 432.f;
+    state.min_x = PlayerTouch::kMinX / 128.f;
+    state.max_x = PlayerTouch::kMaxX / 128.f;
+    state.min_y = PlayerTouch::kMinY / 128.f;
+    state.max_y = PlayerTouch::kMaxY / 128.f;
     state.fast = float(player.speed) / 128.f;
     state.slow = float(player.speed_focus) / 128.f;
     return state;

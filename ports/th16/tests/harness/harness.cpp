@@ -707,6 +707,80 @@ int main(int argc, char** argv) {
                     file.stage_count, file.stages.empty() ? 0 : file.stages[0].frames, summary.shot);
         return 0;
     }
+    if (command == "replay-touch-live" && argc >= 4) {
+        std::vector<u8> archive;
+        if (!read_file(argv[2], archive)) return fail("cannot read archive");
+        auto live = std::make_unique<GameSession>();
+        live->save_directory = argv[3];
+        live->run_draw_chains = false;
+        if (!live->open(archive.data(), u32(archive.size()))) return fail(live->failure.c_str());
+        live->globals.set_mode(0);
+        live->globals.stage = 1;
+        live->globals.difficulty = 1;
+        if (!live->start_game_direct()) return fail(live->failure.c_str());
+
+        std::vector<std::array<i32, 4>> expected;
+        int first_drag = -1;
+        constexpr int frame_count = 440;
+        for (int frame = 0; frame < frame_count; ++frame) {
+            const auto& player = live->game.player;
+            if (first_drag < 0 && player.state == Player::kNormal) first_drag = frame;
+            const int drag_frame = first_drag < 0 ? -1 : frame - first_drag;
+            live->host_input = frame % 17 < 12 ? InputState::kShot : 0;
+            live->host_touch = {};
+            if (drag_frame == 0) live->host_touch = {PlayerTouch::Unlimited, 120 * 128, 220 * 128};
+            if (drag_frame == 1) live->host_touch = {PlayerTouch::Unlimited, -150 * 128, 380 * 128};
+            if (drag_frame >= 6 && drag_frame < 14) {
+                live->host_touch = {PlayerTouch::Limited, 150 * 128, 350 * 128};
+                live->host_input |= InputState::kSlow;
+            }
+            const i32 prior_x = player.fixed_x;
+            if (!live->logic_step()) return fail(live->failure.c_str());
+            if (live->host_touch.mode == PlayerTouch::Unlimited &&
+                (player.fixed_x != live->host_touch.x || player.fixed_y != live->host_touch.y ||
+                 std::abs(player.fixed_x - prior_x) <= 100 * 128)) return fail("unlimited drag did not reach target in one tick");
+            if (live->host_touch.mode == PlayerTouch::Limited &&
+                (player.fixed_x <= prior_x || player.fixed_x - prior_x > player.speed))
+                return fail("limited drag did not respect speed");
+            expected.push_back({player.fixed_x, player.fixed_y, live->globals.score, i32(live->game_input.held)});
+        }
+        if (first_drag < 0 || first_drag + 14 >= frame_count) return fail("player did not enter live gameplay");
+        live->prepare_replay_save(1);
+        if (!live->save_replay_slot(1, "TOUCH")) return fail(live->failure.c_str());
+        char replay_path[512];
+        if (!replay_slot_path(argv[3], 1, replay_path, sizeof(replay_path))) return fail("missing replay");
+        ReplayFile replay;
+        if (!replay.open_file(replay_path)) return fail(replay.error.c_str());
+        if (replay.stages.size() != 1 || replay.stages[0].touches.size() != 10)
+            return fail("unexpected touch stream");
+        std::vector<u8> encoded;
+        if (!replay.encode(encoded)) return fail(replay.error.c_str());
+        ReplayFile invalid;
+        if (invalid.open(encoded.data(), u32(encoded.size() - 1))) return fail("accepted truncated touch extension");
+
+        auto playback = std::make_unique<GameSession>();
+        playback->run_draw_chains = false;
+        if (!playback->open(archive.data(), u32(archive.size())) || !playback->load_replay_file(replay_path))
+            return fail(playback->failure.c_str());
+        playback->apply_replay_start(-1);
+        if (!playback->start_game_direct(1)) return fail(playback->failure.c_str());
+        for (int frame = 0; frame < frame_count; ++frame) {
+            if (!playback->logic_step()) return fail(playback->failure.c_str());
+            const auto& player = playback->game.player;
+            const std::array<i32, 4> actual = {
+                player.fixed_x, player.fixed_y, playback->globals.score, i32(playback->game_input.held)
+            };
+            if (actual != expected[size_t(frame)]) {
+                const auto& want = expected[size_t(frame)];
+                std::fprintf(stderr, "Replay diverged at %d: position %d,%d score=%d held=%x; expected %d,%d score=%d held=%x\n",
+                             frame, actual[0], actual[1], actual[2], u32(actual[3]),
+                             want[0], want[1], want[2], u32(want[3]));
+                return 1;
+            }
+        }
+        std::printf("ok frames=%d touch_frames=%zu\n", frame_count, replay.stages[0].touches.size());
+        return 0;
+    }
     if (command == "replay-ff" && argc >= 5) {
         // 0x448e40：与 unicorn 直跑同口径（gm / loading / mode / held / +0x20c）
         const i32 mode = i32(std::atoi(argv[2]));

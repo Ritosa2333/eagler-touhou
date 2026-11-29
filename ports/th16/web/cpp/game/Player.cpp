@@ -23,6 +23,20 @@ namespace {
 
 // DAT_00492c20：方向 → (dx, dy)
 constexpr i32 kDirectionTable[9][2] = {{0, 0}, {0, -1}, {0, 1}, {-1, 0}, {1, 0}, {-1, -1}, {1, -1}, {-1, 1}, {1, 1}};
+
+i32 movement_direction(u32 held) {
+    constexpr u32 up = InputState::kUp, down = InputState::kDown;
+    constexpr u32 left = InputState::kLeft, right = InputState::kRight;
+    if ((held & (up | left)) == (up | left)) return 5;
+    if ((held & (down | left)) == (down | left)) return 7;
+    if ((held & (up | right)) == (up | right)) return 6;
+    if ((held & (down | right)) == (down | right)) return 8;
+    if (held & down) return 2;
+    if (held & up) return 1;
+    if (held & left) return 3;
+    if (held & right) return 4;
+    return 0;
+}
 // DAT_00492c00 / DAT_00492c10：子机脚本 / 满火力附加脚本（按机体）；DAT_00492be0：子季节子机脚本（按季节）
 constexpr float kPi = 3.1415927410125732f;      // 0x494588
 constexpr float kHalfPi = 1.5707963705062866f;  // 0x494534
@@ -449,16 +463,7 @@ void Player::move(AnmManager& manager, const InputState& game_input, const Playe
                   float game_speed) {
     // 0x441cf0
     const u32 held = game_input.held;
-    const u8 lo = u8(held);
-    if ((lo & 0x50) == 0x50) direction = 5;
-    else if ((lo & 0x60) == 0x60) direction = 7;
-    else if ((lo & 0x90) == 0x90) direction = 6;
-    else if ((lo & 0xa0) == 0xa0) direction = 8;
-    else if ((held & 0x20) != 0) direction = 2;
-    else if ((held & 0x10) != 0) direction = 1;
-    else if ((held & 0x40) != 0) direction = 3;
-    else if ((lo & 0x80) != 0) direction = 4;
-    else direction = 0;
+    direction = movement_direction(held);
 
     if (world.enemy_count == 0 || timer2.current < 4) {
         focus = 0;
@@ -490,8 +495,28 @@ void Player::move(AnmManager& manager, const InputState& game_input, const Playe
         }
         spd = direction < 5 ? speed_focus : speed_diag_focus;
     }
-    const i32 vx = i32(float(spd * dir_x - i32(push.x * -128.0f)) * speed_mult);
-    const i32 vy = i32(float(spd * dir_y - i32(push.y * -128.0f)) * speed_mult);
+    i32 moving_x = spd * dir_x;
+    i32 moving_y = spd * dir_y;
+    const auto& touch = game_input.touch;
+    if (touch.mode != PlayerTouch::None && touch.valid()) {
+        double dx = double(touch.x) - fixed_x;
+        double dy = double(touch.y) - fixed_y;
+        if (touch.mode == PlayerTouch::Limited) {
+            const double limit = focus ? speed_focus : speed;
+            const double distance = std::sqrt(dx * dx + dy * dy);
+            if (distance > limit && distance > 0) {
+                dx *= limit / distance;
+                dy *= limit / distance;
+            }
+        }
+        moving_x = i32(dx);
+        moving_y = i32(dy);
+        const u32 bits = (moving_x < 0 ? InputState::kLeft : moving_x > 0 ? InputState::kRight : 0u) |
+                         (moving_y < 0 ? InputState::kUp : moving_y > 0 ? InputState::kDown : 0u);
+        direction = movement_direction(bits);
+    }
+    const i32 vx = i32(float(moving_x - i32(push.x * -128.0f)) * speed_mult);
+    const i32 vy = i32(float(moving_y - i32(push.y * -128.0f)) * speed_mult);
 
     // 精灵切换：1 开始向左 / 3 开始向右 / 2 左→正 / 4 右→正
     if (vx < 0 && last_move_x >= 0) play_sprite(manager, 1);
@@ -508,10 +533,10 @@ void Player::move(AnmManager& manager, const InputState& game_input, const Playe
     velocity_ix = i32(velocity.x);
     fixed_x += i32(velocity.x);
     fixed_y += i32(velocity.y);
-    if (fixed_x < -0x5c00) fixed_x = -0x5c00;
-    else if (fixed_x > 0x5c00) fixed_x = 0x5c00;
-    if (fixed_y < 0x1000) fixed_y = 0x1000;
-    else if (fixed_y > 0xd800) fixed_y = 0xd800;
+    if (fixed_x < PlayerTouch::kMinX) fixed_x = PlayerTouch::kMinX;
+    else if (fixed_x > PlayerTouch::kMaxX) fixed_x = PlayerTouch::kMaxX;
+    if (fixed_y < PlayerTouch::kMinY) fixed_y = PlayerTouch::kMinY;
+    else if (fixed_y > PlayerTouch::kMaxY) fixed_y = PlayerTouch::kMaxY;
     pos.x = float(fixed_x) * kFixedToFloat;
     pos.y = float(fixed_y) * kFixedToFloat;
     if (AnmVm* fv = manager.find(focus_vm)) fv->entity_offset = pos;

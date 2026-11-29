@@ -189,7 +189,9 @@ void GameSession::replay_stage_start_() {
             replay_next_stage_index_ = -1;
         }
         replay_cursor_.frame_index = 0;
+        replay_cursor_.touch_index = 0;
         replay_cursor_.ended = false;
+        replay_cursor_.terminated = false;
         const ReplayStageSegment* seg = current_replay_segment_();
         if (seg == nullptr || !game.player_live) return;
         // 0x4476d0（段头 +0xc）：定点坐标与浮点坐标、四个子机 +0xd4 吸附位；再 +0x23c → 低速标志、0x4440e0
@@ -750,12 +752,13 @@ bool GameSession::create_player() {
     replay_ff_counter_ = 0;
     replay_fps_byte_ = 60;
     replay_record_chain_ = chains.create([this]() -> ChainResult {
+        game_input.touch = {};
         // 回放 0x448e30→0x448130：从段缓冲取 6 字节；记录 0x448e20→0x447fd0：抄 held。
         if (game.mode == 1) {
             u32 held = 0, aux0 = 0, aux1 = 0;
             u8 fps = replay_fps_byte_;
             if (replay_file_loaded_) {
-                const bool stepped = replay_playback_step(replay_file_, replay_cursor_, held, aux0, aux1, fps);
+                const bool stepped = replay_playback_step(replay_file_, replay_cursor_, held, aux0, aux1, fps, &game_input.touch);
                 replay_fps_byte_ = fps;
                 if (stepped) {
                     game_input.held = held & 0xffffu;
@@ -777,6 +780,7 @@ bool GameSession::create_player() {
         }
         // 0x447fd0：DAT_004a52c8 ← DAT_004a50b0；自动低速；边沿；每 30 帧 FPS；写 6 字节
         game_input.held = supervisor.input.held & 0xffffu;
+        game_input.touch = host_touch;
         if ((globals.input_config & 0x200u) != 0 && (game_input.held & InputState::kShot) != 0 &&
             globals.power >= 10) {
             game_input.held |= InputState::kSlow;
@@ -790,7 +794,7 @@ bool GameSession::create_player() {
             // 换关期间（0x449030 → 0x448eb0）Replay 链照常运行，帧仍记进上一段；新开局首段要到 0x448eb0 才开
             if (game_live) {
                 replay_recording_.tick(u16(game_input.held & 0xffffu), u16(game_input.pressed & 0xffffu),
-                                       u16(game_input.released & 0xffffu), replay_fps_byte_);
+                                       u16(game_input.released & 0xffffu), replay_fps_byte_, game_input.touch);
             }
             ++replay_ff_counter_;
         }

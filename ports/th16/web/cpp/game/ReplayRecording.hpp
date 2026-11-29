@@ -48,7 +48,7 @@ struct ReplayRecording {
     // 0x417bc0：当前段段头 +0x240 + index × 4 写符卡实时用时编码（0x447760 预填 0, -0x21522153, …）
     void set_spell_time(i32 index, i32 value);
     // 0x447fd0：记录一帧（held/pressed/released 低 16 位；fps 每 30 帧采样一次）
-    bool tick(u16 held, u16 pressed, u16 released, u8 fps_byte);
+    bool tick(u16 held, u16 pressed, u16 released, u8 fps_byte, PlayerTouch touch = {});
     // 封口当前关（换关 / 结束前）；可选追加 0xffff 终止三元组（0x448400 非 spell 路径）
     void close_stage(bool append_terminator);
     // 0x4483b0 / 0x4406b8：选存档槽时重取时间戳，写当前关卡或通关标记。

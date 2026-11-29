@@ -42,7 +42,7 @@ for (const ext of ['mjs', 'wasm']) {
 write('resources.json', JSON.stringify({schema: 'eagler-sdl-resources/1', game, resources: []}, null, 2) + '\n');
 const features = {thprac: build.features?.thprac === true, languages: build.features?.languages === true, focusHitbox: build.features?.focusHitbox === true};
 write('manifest.json', JSON.stringify({game, protocol: 'eagler-touhou/1', adapter: 'sdl3-eagler', profile: 'production',
-  builtAt: build.builtAt, version: build.version, features, music: ['ogg-stream', 'ogg-full', 'none'], touchReplay: false,
+  builtAt: build.builtAt, version: build.version, features, music: ['ogg-stream', 'ogg-full', 'none'], touchReplay: true,
   execution: {kind: build.kind, sha256: build.sha256, loaderSha256: build.loaderSha256, architecture: build.architecture}}, null, 2) + '\n');
 const files = Object.fromEntries(names.map(name => { const bytes = readFileSync(resolve(out, name)); return [name, {bytes: bytes.length, sha256: hash(bytes)}]; }));
 write('runtime-files.json', JSON.stringify({schema: 'eagler-touhou/runtime-directory/1', game, files}, null, 2) + '\n');

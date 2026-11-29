@@ -122,10 +122,14 @@ void ReplayRecording::set_stage_start(i32 fixed_x, i32 fixed_y, i32 focus) {
     put_i32(current.header.data() + 0x23c, focus);
 }
 
-bool ReplayRecording::tick(u16 held, u16 pressed, u16 released, u8 fps_byte) {
+bool ReplayRecording::tick(u16 held, u16 pressed, u16 released, u8 fps_byte, PlayerTouch touch) {
     if (sealed || !stage_open) return true;
     if (current.inputs.size() + 6 > kMaxInputBytes) {
         error = "replay input overflow";
+        return false;
+    }
+    if (!touch.valid()) {
+        error = "invalid touch target while recording replay";
         return false;
     }
     if ((current.frames % 30) == 0) current.fps.push_back(fps_byte);
@@ -134,6 +138,7 @@ bool ReplayRecording::tick(u16 held, u16 pressed, u16 released, u8 fps_byte) {
     std::memcpy(frame + 2, &pressed, 2);
     std::memcpy(frame + 4, &released, 2);
     current.inputs.insert(current.inputs.end(), frame, frame + 6);
+    if (touch.mode != PlayerTouch::None) current.touches.push_back({u32(current.frames), touch});
     ++current.frames;
     return true;
 }
@@ -202,25 +207,23 @@ bool ReplayRecording::encode(std::vector<u8>& out, const char* player_name, i32 
     file.stage_count = i32(stages.size());
     std::memcpy(file.name, name8, 8);
 
-    std::vector<u8> body;
-    if (!file.encode(body)) {
-        error = file.error.empty() ? "encode failed" : file.error;
-        return false;
-    }
-
     // 尾部 USER 说明块（0x448400）：kind0 文本摘要 + kind1 日文提示；解码侧忽略
+    std::vector<u8> user_blocks;
     char info[512];
     std::snprintf(info, sizeof(info),
                   "Touhou 16 replay\r\nVersion 1.00a\r\nName %.8s\r\nScore %d\r\nSlow Rate %2.2f\r\n",
                   name8, score, double(slow_rate));
-    append_user_block(body, 0, info);
-    append_user_block(body, 1, "Comment placeholder");
+    append_user_block(user_blocks, 0, info);
+    append_user_block(user_blocks, 1, "Comment placeholder");
     if (!practice_metadata.empty()) {
-        const size_t offset = body.size();
-        append_user_block(body, 0, practice_metadata);
-        std::memcpy(body.data() + offset + 8, "PRAC", 4);
+        const size_t offset = user_blocks.size();
+        append_user_block(user_blocks, 0, practice_metadata);
+        std::memcpy(user_blocks.data() + offset + 8, "PRAC", 4);
     }
-    out = std::move(body);
+    if (!file.encode(out, user_blocks)) {
+        error = file.error.empty() ? "encode failed" : file.error;
+        return false;
+    }
     sealed = true;
     return true;
 }
