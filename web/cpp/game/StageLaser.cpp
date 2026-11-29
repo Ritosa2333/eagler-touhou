@@ -9,6 +9,18 @@ bool on_screen(const Vec3& p, float margin) {
     return double(p.x) + margin >= -192 && double(p.x) - margin < 192 && double(p.y) + margin >= 0 &&
            double(p.y) - margin < 448;
 }
+
+void initialize_line_motion(StageLaser& laser) {
+    laser.angle = laser.line_descriptor_angle;
+    laser.length_speed = laser.line_initial_speed;
+    if (laser.line_spawn_offset != 0) {
+        float x, y;
+        polar_xy(laser.angle, laser.line_spawn_offset, x, y);
+        laser.origin[0] += x;
+        laser.origin[1] += y;
+    }
+    polar_xy(laser.angle, laser.length_speed, laser.velocity[0], laser.velocity[1]);
+}
 }
 
 float StageLaser::collision_width() const {
@@ -207,20 +219,15 @@ void StageSim::emit_line_laser(const StageEt& et, const StageEnemy& enemy) {
         laser.origin[1] = et.offset[1] + et.absolute[1];
         laser.origin[2] = 0;
     }
-    laser.angle = laser.line_descriptor_angle = wrap_angle(et.angle1);
-    if (et.spin != 0) {
-        float x, y;
-        polar_xy(laser.angle, et.spin, x, y);
-        laser.origin[0] += x;
-        laser.origin[1] += y;
-    }
+    laser.line_descriptor_angle = wrap_angle(et.angle1);
+    laser.line_spawn_offset = et.spin;
     laser.length = laser.line_initial_length = et.spawn[0];
     laser.target_length = et.spawn[1];
     laser.line_limit = et.spawn[2];
     laser.width = laser.target_width = et.laser_width;
-    laser.length_speed = et.speed1;
+    laser.line_initial_speed = et.speed1;
     laser.start_offset = laser.target_length < laser.length ? .01f : 0.f;
-    polar_xy(laser.angle, laser.length_speed, laser.velocity[0], laser.velocity[1]);
+    initialize_line_motion(laser);
     laser.flags = 1;
     laser.sprite = et.sprite;
     laser.subtype = et.subtype;
@@ -617,10 +624,11 @@ void StageSim::split_laser(size_t index, const Vec3& center, const Vec3& size, f
             child.origin[0] = start.x;
             child.origin[1] = start.y;
             child.origin[2] = start.z;
-            child.angle = source.angle;
-            child.length = child.target_length = length;
-            child.width = child.target_width = source.width;
-            child.length_speed = line ? source.length_speed : 8;
+            child.line_descriptor_angle = line ? source.line_descriptor_angle : source.angle;
+            child.length = child.target_length = child.line_initial_length = length;
+            child.width = child.target_width = line ? source.target_width : source.width;
+            child.line_initial_speed = line ? source.line_initial_speed : 8;
+            child.line_spawn_offset = line ? source.line_spawn_offset : 0;
             child.line_limit = line ? source.line_limit : source.target_length - float(begin) * 16;
             child.sprite = source.sprite;
             child.subtype = source.subtype;
@@ -628,7 +636,8 @@ void StageSim::split_laser(size_t index, const Vec3& center, const Vec3& size, f
             child.sound = line ? source.sound : circle ? 0 : -1;
             child.transform_sound = line ? source.transform_sound : circle ? 0 : -1;
             child.cull_timer = 30;
-            polar_xy(child.angle, child.length_speed, child.velocity[0], child.velocity[1]);
+            if (line) std::copy_n(source.ex, 18, child.ex);
+            initialize_line_motion(child);
             append_laser(child);
         }
         begin = finish;
