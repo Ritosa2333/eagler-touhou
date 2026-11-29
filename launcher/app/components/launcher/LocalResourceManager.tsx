@@ -9,13 +9,15 @@ import {GameInstallDialog} from './GameInstallDialog';
 import {SettingsGroup,SettingsRowContent} from '../settings/SettingsGroup';
 import {ConfirmationDialog} from '../ConfirmationDialog';
 import {preparationErrorText} from '../../services/package-acquisition';
+import {useSurfaceLayerState} from '../../navigation/surface-layer';
 import './local-resource-manager.css';
 
 export function LocalResourceManager({session,job,onClose}:{session:BrowserSession;job:GameDownload;onClose():void}) {
   const {t}=useLocale();
-  const [page,setPage]=useState<'home'|'game'|'files'>('home');
+  const [page,setPage]=useSurfaceLayerState<'home'|'game'|'files'>('local-resources-page','home');
   const [files,setFiles]=useState<{path:string;size:number}[]>([]),[busy,setBusy]=useState(false),[error,setError]=useState('');
-  const [pending,setPending]=useState<{action:'import'|'delete';path?:string}|null>(null);
+  const [pendingAction,setPendingAction]=useSurfaceLayerState<string|null>('local-file-change',null);
+  const pending=pendingAction===null?null:pendingAction==='import'?{action:'import' as const}:{action:'delete' as const,path:pendingAction.slice('delete:'.length)};
   const fileAction=useCallback(async(action:'list'|'download'|'import'|'delete',path?:string)=>{
     setBusy(true);setError('');
     try {
@@ -39,13 +41,13 @@ export function LocalResourceManager({session,job,onClose}:{session:BrowserSessi
         <ul className="local-file-list">{files.map(file=><li key={file.path}>
           <FolderOpen aria-hidden="true"/><span>{file.path}<small>{(file.size/1024).toFixed(1)} KiB</small></span>
           <Button variant="icon" disabled={busy} aria-label={`${t('action.download')} ${file.path}`} onClick={()=>{void fileAction('download',file.path);}}><Download aria-hidden="true"/></Button>
-          <Button variant="icon" disabled={busy} aria-label={`${t('action.delete')} ${file.path}`} onClick={()=>setPending({action:'delete',path:file.path})}><Trash2 aria-hidden="true"/></Button>
+          <Button variant="icon" disabled={busy} aria-label={`${t('action.delete')} ${file.path}`} onClick={()=>setPendingAction(`delete:${file.path}`)}><Trash2 aria-hidden="true"/></Button>
         </li>)}</ul>
-        <footer><Button disabled={busy} onClick={()=>setPending({action:'import'})}><Upload aria-hidden="true"/>{t('action.import')}</Button></footer>
+        <footer><Button disabled={busy} onClick={()=>setPendingAction('import')}><Upload aria-hidden="true"/>{t('action.import')}</Button></footer>
       </>}
       <ConfirmationDialog open={!!pending} idPrefix="localFileChange" title={pending?.path??t('action.import')}
         message={t('localResources.fileChangeConfirm')} confirmText={t(pending?.action==='delete'?'action.delete':'action.import')} cancelText={t('action.cancel')} tone="danger"
-        onCancel={()=>setPending(null)} onConfirm={()=>{const action=pending;setPending(null);if(action)void fileAction(action.action,action.path);}}/>
+        onCancel={()=>setPendingAction(null)} onConfirm={()=>{const action=pending;setPendingAction(null);if(action)void fileAction(action.action,'path' in action?action.path:undefined);}}/>
     </DialogContent>
   </Dialog>;
 }

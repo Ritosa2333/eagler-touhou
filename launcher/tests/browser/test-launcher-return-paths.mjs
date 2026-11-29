@@ -3,6 +3,9 @@ import puppeteer from 'puppeteer-core';
 import {findChromiumExecutable} from '../../lib/chromium-executable.mjs';
 
 const origin = new URL(process.argv[2] || 'http://127.0.0.1:5173/');
+// Exercise installation, rather than treating a preload Host's DATA as installed.
+const siteManifest=await (await fetch(new URL('site-manifest.json',origin))).json();
+siteManifest.games.th07.gameData.source='/__navigation_fixture__/th07.data';
 const username = 'navigation-tester';
 const user = {username, name:'Navigation Tester', emailVerified:true};
 const profile = '/u/' + username;
@@ -18,6 +21,7 @@ const workStatistics = {
   spellCards:[{number:3,name:'Test Spell',attempts:[3,0,0,0,0,0],captures:[2,0,0,0,0,0]}],
 };
 const fixtures = {
+  '/site-manifest.json':siteManifest,
   '/release-catalog.json': {schema:'eagler-touhou/release-catalog/1', games:{}},
   '/api/ready': {ready:true},
   '/api/auth/get-session': {user},
@@ -77,7 +81,7 @@ try {
       await page.setRequestInterception(true);
       page.on('request', async request => {
         const url = new URL(request.url());
-        if (url.origin !== origin.origin || (!url.pathname.startsWith('/api/') && url.pathname !== '/release-catalog.json')) return request.continue();
+        if (url.origin !== origin.origin || (!url.pathname.startsWith('/api/') && !['/site-manifest.json','/release-catalog.json'].includes(url.pathname))) return request.continue();
         const paused = pausedFixtures.get(url.pathname);
         if (paused) await paused;
         const data = url.pathname === '/api/auth/get-session' && !signedIn ? {user:null} : fixtures[url.pathname];
@@ -342,14 +346,48 @@ try {
         assert.deepEqual(viewport.panel,viewport.page,'game detail occupies the phone viewport');
         assert.equal(viewport.heroWidth,viewport.panel.width,'the detail artwork extends to both phone edges');
         assert.equal(await page.$(gameSettings),null,'the detail does not mount game settings');
+        const detailKey=await page.evaluate(()=>history.state.key);
         await tap('#gamePackageImport');
-        await tap('#gameDataImportClose');
-        await wait('#gameDataImportWindow[data-state="open"]',true);
+        await tap('.local-resource-manager .ui-kit-dialog-close');
+        await wait('.local-resource-manager',true);
+        assert.equal(await page.evaluate(()=>history.state.key),detailKey);
         await wait(fullPage);
         await tap('#gamePackageImport');
-        await wait('#gameDataImportClose');
+        const manager='.local-resource-manager', installer='.game-install-dialog';
+        const managerKey=await page.evaluate(()=>history.state.key);
+        await tap(manager+' .settings-navigation-row:nth-child(2)');
+        await tap(manager+' footer button');
+        await wait('#localFileChangeDialog[open]');
         await page.goBack();
-        await wait('#gameDataImportWindow[data-state="open"]',true);
+        await wait('#localFileChangeDialog[open]',true);
+        await wait(manager+' footer button');
+        await page.goBack();
+        await wait(manager+' .settings-navigation-row');
+        assert.equal(await page.evaluate(()=>history.state.key),managerKey);
+        await tap(manager+' .settings-navigation-row:first-child');
+        await wait(installer+' .install-resource-list');
+        await tap(installer+' .ui-kit-dialog-heading button');
+        await wait(manager+' .settings-navigation-row');
+        assert.equal(await page.evaluate(()=>history.state.key),managerKey);
+        await tap(manager+' .settings-navigation-row:first-child');
+        await wait(installer+' .install-resource-list');
+        await page.goBack();
+        await wait(manager+' .settings-navigation-row');
+        await page.goBack();
+        await wait(manager,true);
+        assert.equal(await page.evaluate(()=>history.state.key),detailKey);
+        // No download is started: Back must retire the request itself.
+        for(const close of ['back','button']) {
+          await tap('#launch');
+          await wait(installer+' .install-resource-list');
+          if(close==='back')await page.goBack();else await tap(installer+' .ui-kit-dialog-close');
+          await wait(installer,true);
+          assert.equal(await page.evaluate(()=>history.state.key),detailKey);
+        }
+        await tap('#gamePackageImport');
+        await wait(manager);
+        await page.goBack();
+        await wait(manager,true);
         await wait(fullPage);
         await tap('.spell-map button.spell-tile[data-capture="captured"]');
         const hint = await wait('.spell-tooltip[data-state$="open"]');
@@ -716,6 +754,21 @@ try {
         await tap('#mastheadMenuToggle');
         await tap('#mastheadMenuPanel .launcher-account-sign-in a:first-child');
         await wait('.account-page');
+        await tap('.account-switch');
+        await wait('#registration-terms');
+        await page.type('#account-username','back_test');
+        const registrationKey=await page.evaluate(()=>history.state.key);
+        for(const close of ['back','cancel','agree']) {
+          await tap('#registration-terms');
+          await wait('.account-terms-dialog');
+          if(close==='back')await page.goBack();
+          else await tap('.account-terms-actions button:'+(close==='cancel'?'first-child':'last-child'));
+          await wait('.account-terms-dialog',true);
+          assert.equal(await page.evaluate(()=>history.state.key),registrationKey);
+          assert.equal(await page.$eval('#account-username',input=>input.value),'back_test','terms Back preserves the registration draft');
+          assert.equal(await page.$eval('#registration-terms',checkbox=>checkbox.getAttribute('data-state')),close==='agree'?'checked':'unchecked');
+        }
+        await tap('.account-switch');
         await tap('.account-forgot');
         await wait('.account-back');
         assert.equal(await page.$('.account-page .launcher-mobile-back'),null,'password reset has one visible return control');

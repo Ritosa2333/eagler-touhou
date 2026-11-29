@@ -10,16 +10,31 @@ import type {GameInstallPlan, InstallResource} from '../../services/game-install
 import {runtimeOggFileIds} from '../../services/game-music-selection';
 import {preparationErrorText} from '../../services/package-acquisition';
 import {ConfirmationDialog} from '../ConfirmationDialog';
+import {useSurfaceLayerState} from '../../navigation/surface-layer';
 import './game-install-dialog.css';
 
 // Original releases only: remasters may use incompatible resource formats.
 const steamApps:Readonly<Record<string,string>>={th06:'4924840',th09:'1420810',th10:'1100140',th11:'1100150',th12:'1100160',th13:'1043230',th14:'1043240',th15:'937580',th17:'1079160'};
 
+/** A session request opens one child entry, so phone Back dismisses installation first. */
+export function RequestedGameInstallDialog({session,job}:{session:BrowserSession;job:GameDownload}) {
+  const [open,setOpen]=useSurfaceLayerState<boolean>('game-installation',false);
+  const opened=useRef(false);
+  useEffect(()=>{setOpen(true);},[setOpen]);
+  useEffect(()=>{
+    if(open)opened.current=true;
+    else if(opened.current)session.dismissInstallation();
+  },[open,session]);
+  return open?<GameInstallDialog session={session} job={job} onClose={()=>setOpen(false)}/>:null;
+}
+
 export function GameInstallDialog({session,job,onClose,management=false,onBack}: {session:BrowserSession;job:GameDownload;onClose():void;management?:boolean;onBack?():void}) {
   const {t,locale}=useLocale(), id=useId(), picker=useRef<HTMLInputElement>(null);
   const [plan,setPlan]=useState<GameInstallPlan|null>(null), [error,setError]=useState(''), [busy,setBusy]=useState(false);
-  const [missingRequired,setMissingRequired]=useState(false);
-  const [removeTarget,setRemoveTarget]=useState<{id?:string;title:string}|null>(null);
+  const [missingRequired,setMissingRequired]=useSurfaceLayerState<boolean>('install-required',false);
+  const [removeId,setRemoveId]=useSurfaceLayerState<string|null>('remove-local-resource',null);
+  const removeTarget=removeId===null?null:removeId==='all'?{id:undefined,title:t('localResources.uninstall')}:
+    {id:removeId,title:[...(plan?.required??[]),...(plan?.languages??[]),...(plan?[plan.music]:[])].find(resource=>resource.id===removeId)?.title??removeId};
   const musicTask=job.version==='original'?session.acquisition.getOriginalMusicTask(job.game):undefined;
   const musicProgress=useSyncExternalStore(musicTask?.subscribe??(()=>()=>{}),musicTask?.getSnapshot??(()=>null),()=>null);
   const converting=!!musicProgress && !musicProgress.done;
@@ -61,7 +76,7 @@ export function GameInstallDialog({session,job,onClose,management=false,onBack}:
   }
   function removeButton(resource:InstallResource) {
     if(!management || resource.removable===false || resource.id==='data' || !resource.ready && !(resource.id==='music' && converting))return null;
-    return <Button className="install-resource-remove" variant="icon" disabled={busy} aria-label={`${t('action.delete')} ${resource.title}`} onClick={event=>{event.preventDefault();setRemoveTarget({id:resource.id,title:resource.title});}}><Trash2 aria-hidden="true"/></Button>;
+    return <Button className="install-resource-remove" variant="icon" disabled={busy} aria-label={`${t('action.delete')} ${resource.title}`} onClick={event=>{event.preventDefault();setRemoveId(resource.id);}}><Trash2 aria-hidden="true"/></Button>;
   }
   async function removeResource() {
     if(!removeTarget)return;
@@ -71,7 +86,7 @@ export function GameInstallDialog({session,job,onClose,management=false,onBack}:
       if(session.getRuntime()?.getSnapshot().launched)throw Error(t('localResources.closeGame'));
       await session.installation.remove(job.game,job.version,removeTarget.id);
       setPlan(await session.installation.plan(job.game,job.version,controller.current?.signal));
-    }catch(error){setError(preparationErrorText(error));}finally{setBusy(false);setRemoveTarget(null);}
+    }catch(error){setError(preparationErrorText(error));}finally{if(!controller.current?.signal.aborted){setBusy(false);setRemoveId(null);}}
   }
   function size(resource:InstallResource) {
     if (resource.bytes===undefined) return null;
@@ -112,7 +127,7 @@ export function GameInstallDialog({session,job,onClose,management=false,onBack}:
       {onBack?<DialogHeading onBack={onBack} disabled={busy} backLabel={t('localResources.title')}>{t('localResources.game')}</DialogHeading>
         :<DialogTitle>{t(management?'localResources.game':'installResources.title')}</DialogTitle>}
       <ConfirmationDialog open={!!removeTarget} idPrefix="removeLocalResource" title={removeTarget?.title??''} message={t('localResources.removeConfirm')}
-        confirmText={t('action.delete')} cancelText={t('action.cancel')} tone="danger" onCancel={()=>setRemoveTarget(null)} onConfirm={()=>{void removeResource();}}/>
+        confirmText={t('action.delete')} cancelText={t('action.cancel')} tone="danger" onCancel={()=>setRemoveId(null)} onConfirm={()=>{void removeResource();}}/>
       <ConfirmationDialog open={missingRequired} idPrefix="installRequired" variant="browser-warning"
         title={t('installResources.missingTitle')} message={t('installResources.missingRequired')}
         cancelText={acquisitionUrl?`${t('installResources.acquire')} (${t('installResources.visit')} ${new URL(acquisitionUrl).hostname.replace(/^store\./,'')})`:''}
@@ -186,7 +201,7 @@ export function GameInstallDialog({session,job,onClose,management=false,onBack}:
         }}><Download aria-hidden="true"/>{t('action.download')}</Button>
         </div>
       </footer>
-      {management && plan?.dataReady && <div className="install-remove-all"><Button variant="quiet" disabled={busy} onClick={()=>setRemoveTarget({title:t('localResources.uninstall')})}><Trash2 aria-hidden="true"/>{t('localResources.uninstall')}</Button></div>}
+      {management && plan?.dataReady && <div className="install-remove-all"><Button variant="quiet" disabled={busy} onClick={()=>setRemoveId('all')}><Trash2 aria-hidden="true"/>{t('localResources.uninstall')}</Button></div>}
     </DialogContent>
   </Dialog>;
 }

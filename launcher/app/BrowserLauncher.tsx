@@ -28,7 +28,7 @@ import {FirstUseNotice, DonationDialog, AppleRefreshDialog,
 import {GameDataImportWindows} from './components/player/GameDataImportWindows';
 import {LoadingActivity} from './ui/loading-activity';
 import {GameInstallPage, GameInstallShortcut, GameInstallSidebarProgress} from './components/launcher/GameInstallProgress';
-import {GameInstallDialog} from './components/launcher/GameInstallDialog';
+import {RequestedGameInstallDialog} from './components/launcher/GameInstallDialog';
 import {LocalResourceManager} from './components/launcher/LocalResourceManager';
 import {BeautyPackManager} from './components/launcher/BeautyPackManager';
 import {MultiplayerQuickChat} from './components/player/MultiplayerQuickChat';
@@ -392,7 +392,7 @@ function SessionOverlays({session, firstUse, assetUrl, onDonationUnavailable, ne
     <FirstUseNotice ref={firstUse} open={navigation.infoDialogOpen('firstUseNoticeDialog')} onCloseRequest={() => navigation.closeInfoDialog('firstUseNoticeDialog')} onOpenRequest={() => navigation.openInfoDialog('firstUseNoticeDialog')} storage={session.storage} contentUrl={assetUrl('content/FIRST_USE_NOTICE.html')} edgeGestures={libraryDocument}/>
     <DonationDialog open={navigation.infoDialogOpen('donationDialog')} onCloseRequest={() => navigation.closeInfoDialog('donationDialog')} closeDurationMs={navigation.context === 'lobby' ? 0 : 220} assetUrl={assetUrl} onArtworkUnavailable={onDonationUnavailable}/>
     <AppleRefreshDialog open={navigation.infoDialogOpen('appleRefreshDialog')} onCloseRequest={() => navigation.closeInfoDialog('appleRefreshDialog')}/>
-    {installationJob && <GameInstallDialog key={`${installationJob.game}:${installationJob.version}`} session={session} job={installationJob} onClose={session.dismissInstallation}/>}
+    {installationJob && <RequestedGameInstallDialog key={`${installationJob.game}:${installationJob.version}`} session={session} job={installationJob}/>}
 
   </>;
 }

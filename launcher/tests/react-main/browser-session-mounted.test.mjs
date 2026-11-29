@@ -1566,7 +1566,7 @@ test('desktop book opens one inline game detail and keeps the library controls m
   await until(() => env.document.querySelector('.book-view-covers .book-card[data-book-card="th06"]'), 'desktop can switch back to covers');
 });
 
-test('mobile book opens full-page progress and settings with the original import and launch actions', async t => {
+test('mobile book opens full-page progress and settings with file management and launch actions', async t => {
   const matchMedia = env.window.matchMedia;
   t.onTestFinished(() => {env.window.matchMedia = matchMedia;});
   env.window.matchMedia = query => {
@@ -1597,9 +1597,9 @@ test('mobile book opens full-page progress and settings with the original import
   assert.equal(start.closest('[inert]'), null);
   assert.equal(importButton.closest('[inert]'), null);
   await click('#gamePackageImport');
-  await until(() => !node('#gameDataImportWindow').hidden, 'mobile detail opens the real import dialog');
-  await click('#gameDataImportClose');
-  await until(() => node('#gameDataImportWindow').hidden, 'import closes back to the detail');
+  await until(() => env.document.querySelector('.local-resource-manager'), 'mobile detail opens file management');
+  await click('.local-resource-manager .ui-kit-dialog-close');
+  await until(() => !env.document.querySelector('.local-resource-manager'), 'file management closes back to the detail');
   await click('#libraryBack');
   await until(() => !visibleOptions(), 'mobile detail closes back to the book');
   assert.equal(node('.game-library').hasAttribute('inert'), false);
@@ -1607,7 +1607,72 @@ test('mobile book opens full-page progress and settings with the original import
   await click(card);
   await click(`${actions} #launch`);
   await until(() => node('#decisionDialog').open, 'mobile detail starts the existing touch confirmation flow');
-  assert.match(node('#decisionTitle').textContent, /touch controls/i);
+  assert.equal(node('#decisionTitle').textContent,api.translate(api.getTestSession().getSnapshot().locale,'touch.disabledInputTitle'));
+});
+
+test('resource management Back unwinds subpages and confirmations before closing its parent', async () => {
+  const f=await mountBrowser({initial:'/?game=th07',host:subsetHost(['th07'])});
+  const session=api.getTestSession(), actions=[];
+  session.localFiles=async (_game,action)=>{actions.push(action);return [{path:'score.dat',size:12}];};
+  session.installation.plan=async()=>({required:[{id:'data',title:'Game data',ready:true,downloadable:false}],music:{id:'music',title:'Music',ready:false,downloadable:false},languages:[],dataReady:true});
+  session.installation.remove=async()=>{assert.fail('Back must not remove resources');};
+  const detailKey=f.router.state.location.key;
+  await click('#gamePackageImport');
+  const managerKey=f.router.state.location.key;
+  await click('.local-resource-manager .settings-navigation-row:nth-child(2)');
+  await until(()=>env.document.querySelector('.local-file-list li'),'files load');
+  const filesKey=f.router.state.location.key;
+  await click('.local-file-list button:last-child');
+  assert.equal(node('#localFileChangeDialog').open,true);
+  await back();
+  assert.equal(node('#localFileChangeDialog').open,false);
+  assert.equal(f.router.state.location.key,filesKey);
+  assert.equal(actions.includes('delete'),false,'Back never deletes a file');
+  await click('.local-resource-manager footer button');
+  assert.equal(node('#localFileChangeDialog').open,true);
+  await click('#localFileChangeCancel');
+  assert.equal(f.router.state.location.key,filesKey,'Cancel consumes its history entry');
+  await back();
+  assert.equal(f.router.state.location.key,managerKey);
+  node('.local-resource-manager .settings-navigation-row');
+  await click('.local-resource-manager .settings-navigation-row:first-child');
+  await until(()=>env.document.querySelector('.game-install-dialog'),'game resources open');
+  const resourcesKey=f.router.state.location.key;
+  await click('.install-remove-all button');
+  assert.equal(node('#removeLocalResourceDialog').open,true);
+  await back();
+  assert.equal(node('#removeLocalResourceDialog').open,false);
+  assert.equal(f.router.state.location.key,resourcesKey);
+  await back();
+  assert.equal(f.router.state.location.key,managerKey);
+  await back();
+  assert.equal(f.router.state.location.key,detailKey);
+  assert.equal(env.document.querySelector('.local-resource-manager'),null);
+  await click('#gamePackageImport');
+  await click('.local-resource-manager .settings-navigation-row:first-child');
+  await click('.game-install-dialog .ui-kit-dialog-close');
+  assert.equal(f.router.state.location.key,detailKey,'Close skips the whole manager, including its child entry');
+});
+
+test('installation Back dismisses required-resource warnings and the request without leaving the game', async () => {
+  const f=await mountBrowser({initial:'/?game=th07',host:subsetHost(['th07'])});
+  const session=api.getTestSession();
+  session.installation.plan=async()=>({required:[{id:'data',title:'Game data',ready:false,downloadable:false}],music:{id:'music',title:'Music',ready:false,downloadable:false},languages:[],dataReady:false});
+  const detailKey=f.router.state.location.key;
+  for(const close of ['back','button']) {
+    await React.act(async()=>session.requestInstallation({game:'th07',version:'original'}));
+    await until(()=>env.document.querySelector('.game-install-dialog'),'installation request opens');
+    const installKey=f.router.state.location.key;
+    await click('.install-resource-actions button:last-child');
+    assert.equal(node('#installRequiredDialog').open,true);
+    await back();
+    assert.equal(node('#installRequiredDialog').open,false);
+    assert.equal(f.router.state.location.key,installKey);
+    if(close==='back')await back();else await click('.game-install-dialog .ui-kit-dialog-close');
+    await until(()=>!session.getSnapshot().installationJob,'request is dismissed');
+    assert.equal(f.router.state.location.key,detailKey);
+    assert.equal(env.document.querySelector('.game-install-dialog'),null);
+  }
 });
 
 test('book details read only current single-player cloud statistics and keep them across resize', async t => {

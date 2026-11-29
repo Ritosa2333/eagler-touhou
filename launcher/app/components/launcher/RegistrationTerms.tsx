@@ -1,4 +1,5 @@
-import {useRef, useState} from 'react';
+import {useRef} from 'react';
+import {useSurfaceLayerState} from '../../navigation/surface-layer';
 import {useLocale} from '../../i18n';
 import {Button} from '../../ui/button';
 import {Check} from '../../ui/controls';
@@ -14,7 +15,7 @@ export function RegistrationTerms({accepted, disabled, onChange}: {
   const {locale, t} = useLocale();
   const checkbox = useRef<HTMLButtonElement>(null);
   const readingPane = useRef<HTMLElement>(null);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useSurfaceLayerState<boolean>('registration-terms',false);
 
   return <>
     <label className="account-terms-check" htmlFor="registration-terms">
