@@ -1764,7 +1764,7 @@
     "th13": {
       "normal": "ports/th13",
       "multiplayer": "ports/th13-mp",
-      "base": "0a0d69b008b46bf6d46562cc21aad4b0bbc75f7a",
+      "base": "63d4606c894aeada917592555bff9bd05d022152",
       "history": [
         {
           "kind": "manual",
@@ -3257,6 +3257,16 @@
             "ports/th13-mp/web/cpp/game/ItemManager.cpp"
           ],
           "note": "同步 y=128 回收线的计分边界及用例"
+        },
+        {
+          "base": "0a0d69b008b46bf6d46562cc21aad4b0bbc75f7a",
+          "source": "63d4606c894aeada917592555bff9bd05d022152",
+          "targetHead": "63d4606c894aeada917592555bff9bd05d022152",
+          "paths": [
+            "ports/th13-mp/tests/combat/player_stage_entry_test.cpp",
+            "ports/th13-mp/web/cpp/game/StageBattle.cpp"
+          ],
+          "note": "同步开局低速判定使用本帧开始时的计时器及回归用例"
         }
       ]
     },
