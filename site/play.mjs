@@ -5046,7 +5046,7 @@ function installWebInput(){
       const generation=t?.generation??s?.flow?.worldGeneration??0,playerState=t?.state??s?.playerState??0;
       return{key:[state.action,menu.launchId,menu.page,generation,playerState,kind].join(':'),kind,
         instance:[state.action,generation,playerState].join(':'),gestureScope:state.action,
-        ready:kind==='game'&&playerState===1,paused:!!blocked,generation,
+        ready:(kind==='game'||kind==='dialogue')&&playerState===1,paused:!!blocked,generation,
         keyFocused:state.pressed.has('ShiftLeft')||state.pressed.has('ShiftRight')||t?.focused===true,
         arrowsHeld:state.pressed.has('ArrowLeft')||state.pressed.has('ArrowRight')||state.pressed.has('ArrowUp')||state.pressed.has('ArrowDown'),
         x:Math.trunc((t?.x??s?.playerX??0)*128),y:Math.trunc((t?.y??s?.playerY??400)*128),fast:576,slow:256};

@@ -99,7 +99,7 @@ export function mountFullTouch({canvas,container,layer,document,window,input,get
  const game=()=>getGameContext();
  const can=()=>!disposed&&settings.touchEnabled&&!editing&&!overlayActive&&!settingsOpen&&!document.hidden;
  const keyState=(codes)=>input.setKeySource(source,codes);
- function clearMotion(){const s=game();if(s?.kind==='game'&&!s.paused&&lastMotion&&lastMotion.generation===s.generation)onTouchMotion?.({mode:0,x:0,y:0,generation:s.generation});lastMotion=null;}
+ function clearMotion(){const s=game();if(s&&(s.kind==='game'||s.kind==='dialogue')&&!s.paused&&lastMotion&&lastMotion.generation===s.generation)onTouchMotion?.({mode:0,x:0,y:0,generation:s.generation});lastMotion=null;}
  function cancelTouches(){controller.cancel();layoutGesture=viewportGesture=null;joystick.reset();const active=[...points.keys()];points.clear();for(const id of active){try{if(contactSurface.hasPointerCapture?.(id))contactSurface.releasePointerCapture(id);}catch{}}controls.focusEnabled=false;controls.joystickX=controls.joystickY=0;keyState([]);for(const owner of hotkeys.values())input.clearKeySource(owner);hotkeys.clear();clearMotion();zoom.cancelGesture();}
  function configureTouch(value,persist=false){settings=touchOptions(value,settings);controller.configure(settings);onTouchMode?.(practiceEnabled&&settings.touchEnabled&&settings.thpracTouchControlsEnabled);if(!settings.touchEnabled)cancelTouches();nodes.joystick.hidden=!settings.touchMovementMode.startsWith('joystick');nodes.restart.hidden=!settings.restartButtonEnabled;nodes.thpracMenu.hidden=!practiceEnabled||!settings.thpracTouchControlsEnabled;classes(layer,'touch-enabled',settings.touchEnabled);classes(layer,'touch-joystick-enabled',settings.touchMovementMode.startsWith('joystick'));layer.style.setProperty?.('--touch-control-opacity',String(settings.touchControlOpacity/100));for(const[key,n]of Object.entries(inputs)){if(n.type==='checkbox')n.checked=settings[key];else n.value=String(settings[key]);}if(persist&&storage){storage.setItem(TOUCH_OPTIONS_KEY,JSON.stringify(settings));if(storage.getItem(TOUCH_OPTIONS_KEY)!==JSON.stringify(settings))throw Error('Touch settings readback differs');}applyLayout();zoom.refreshUi();return settings;}
  const codeForBit=new Map([[1,'KeyZ'],[2,'KeyX'],[8,'ShiftLeft'],[16,'ArrowUp'],[32,'ArrowDown'],[64,'ArrowLeft'],[128,'ArrowRight'],[256,'Escape'],[512,'KeyC']]);
@@ -112,7 +112,7 @@ export function mountFullTouch({canvas,container,layer,document,window,input,get
  function sampleTouch(){const s=game();if(!s)return;if(lastKey!==s.key){controller.sync(s);lastKey=s.key;lastMotion=null;}if(!can()||s.kind==='replay'){keyState([]);if(s.kind!=='replay')clearMotion();return;}
   controller.controls(controls,s);const sample=controller.sample(s,{arrows:s.arrowsHeld||arrowsHeld(),keyFocused:s.keyFocused||focusHeld()});let held=sample.held;
   if(s.kind==='game'&&controls.fireEnabled)held=(held&~1)|512;const codes=[...codeForBit].filter(([bit])=>held&bit).map(([,code])=>code);keyState(codes);
-  if(s.kind==='game'&&s.ready&&!s.paused){const motion={...(sample.motion??{mode:0,x:0,y:0}),generation:s.generation};onTouchMotion?.(motion);lastMotion=motion;}
+  if((s.kind==='game'||s.kind==='dialogue')&&s.ready&&!s.paused){const motion={...(sample.motion??{mode:0,x:0,y:0}),generation:s.generation};onTouchMotion?.(motion);lastMotion=motion;}
   classes(nodes.fire,'is-on',controls.fireEnabled);classes(nodes.focus,'is-on',controller.focused());
  }
  function gamePoint(clientX,clientY){
