@@ -41,11 +41,13 @@ WASI_SDK_PATH=../../toolchains/wasi-sdk node portable/build-harness.mjs   # web/
 node tools/run-harness.mjs anm games/th16/original/th16.dat title.anm      # 与 tests/build/harness 同参数
 ```
 
+`tests/build/harness replay-check <th16.dat> <回放.rpy> draw` 会跑完录像并输出逐关分数、累积 Miss 和通关状态。输出的分数采用原版内部单位，乘以 10 得到界面显示值。
+
 两条构建共用 `tools/build/source-object.mjs` 的逐 TU 对象缓存；任一头文件、flags、编译器身份变化即全部失效。失败的构建会删除产物与 manifest。
 
 ## 浏览器渲染
 
-浏览器版使用 640×480 逻辑坐标和 1280×960 后备缓冲。整屏渲染目标和深度缓冲使用相同的 2× 缩放，HUD 数字取原版 `ascii_1280.anm`。动态文字以 A4R4G4B4 保存，GPU 只更新重绘的矩形。
+浏览器版使用 640×480 逻辑坐标。启动器运行时根据主指针选择后备缓冲，触屏设备默认 640×480，其余设备默认 1280×960。渲染目标、深度缓冲与 HUD 数字图集使用相应的原版分辨率。测试时可在运行时页以 `?renderScale=1` 或 `?renderScale=2` 指定分辨率。动态文字以 A4R4G4B4 保存，GPU 只更新重绘的矩形。
 
 进关过场的透明度遮罩（`0x4073a0`）按像素边界覆盖目标。Windows D3D9 实测在 640×480 与 1280×960 下均保留原 RGB，并清零整个遮罩范围的透明度。GLES 提交遮罩时抵消着色器的半个逻辑像素偏移。Edge 在 1280×960 下从一面暂停菜单打开说明书，翻到第二页再翻回，第一页的全画布像素一致。
 
