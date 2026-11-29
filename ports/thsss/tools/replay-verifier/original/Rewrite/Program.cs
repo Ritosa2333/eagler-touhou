@@ -28,6 +28,7 @@ internal static class Program
 		HookStageTicks(exe, exe.MainModule.ImportReference(sink.Methods.First(method => method.Name == "AfterStageUpdate")));
 		HookRandom(exe, exe.MainModule.ImportReference(note), exe.MainModule.ImportReference(noteDouble));
 		HookMusicLoading(exe, exe.MainModule.ImportReference(pause), exe.MainModule.ImportReference(resume));
+		HookMath(exe, observe);
 		var inserted = false;
 		for (var i = 0; i < main.Body.Instructions.Count; i++)
 		{
@@ -55,6 +56,49 @@ internal static class Program
 		exe.Write(args[2]);
 		Console.WriteLine("rewrote " + args[2]);
 		return 0;
+	}
+
+	// Records the retail processor's answers: the browser build replays the
+	// tape so a comparison can separate "engine differs" from "the software
+	// transcendentals differ in the last bit".
+	static void HookMath(AssemblyDefinition exe, AssemblyDefinition observe)
+	{
+		var tape = observe.MainModule.Types.First(type => type.FullName == "THSSS.Observe.MathTape");
+		var map = new System.Collections.Generic.Dictionary<string, MethodDefinition>();
+		foreach (var name in new[] { "Sin", "Cos", "Atan2", "Atan" })
+		{
+			map[name] = tape.Methods.First(method => method.Name == name);
+		}
+		var replaced = 0;
+		foreach (var type in exe.MainModule.GetTypes())
+		{
+			foreach (var method in type.Methods)
+			{
+				if (!method.HasBody)
+				{
+					continue;
+				}
+				foreach (var instruction in method.Body.Instructions)
+				{
+					if (instruction.OpCode != OpCodes.Call && instruction.OpCode != OpCodes.Callvirt)
+					{
+						continue;
+					}
+					var target = instruction.Operand as MethodReference;
+					if (target == null || target.DeclaringType == null || target.DeclaringType.FullName != "System.Math")
+					{
+						continue;
+					}
+					MethodDefinition replacement;
+					if (map.TryGetValue(target.Name, out replacement))
+					{
+						instruction.Operand = exe.MainModule.ImportReference(replacement);
+						replaced++;
+					}
+				}
+			}
+		}
+		Console.WriteLine("math hooks " + replaced);
 	}
 
 	static void HookMusicLoading(AssemblyDefinition exe, MethodReference pause, MethodReference resume)

@@ -104,6 +104,36 @@ transcendentals accumulate to a few hundredths of a pixel, and at 14,160 one bul
 boundary of the screen a frame apart. That boundary is the last-bit behaviour of the x87 polynomial
 described in [x87-native-math.md](x87-native-math.md), not a logic difference in this replay.
 
+## Math tape: what the processor actually answered
+
+`THSSS_MATH_TAPE=1` makes the rewritten retail build record every
+`Math.Sin`/`Cos`/`Atan2`/`Atan` it performs -- opcode, argument bits, result bits, plus a frame
+marker per snapshot -- into `<case>.original.math`. `tools/x87-math/verify/TapeCheck.csproj` walks
+that tape and compares it against the software reproduction on .NET 10.
+
+3,000 frames of `thSSS_19` (10.6 M calls):
+
+| Op | Calls | Mismatches |
+| --- | --- | --- |
+| `sin` | 4,941,237 | 0 |
+| `cos` | 4,861,354 | 32 (first at frame 575) |
+| `atan2` | 810,083 | 0 |
+| `atan` | 168 | 0 |
+
+So on the argument set the game actually uses the transcendental layer is effectively exact. The
+first state difference is therefore *not* a `Math.Sin` result.
+
+## The first drifting value
+
+At frame 109 a `BaseStraightLaser_CS` spawns and its `Direction` differs between the lanes by one
+double ulp (velocity, `scaleX`/`scaleY` and the position match). Its `y` follows one float ulp at
+frame 110 and the drift grows from there. The movement itself is the same double expression in both
+builds (`(float)(Position.Y + Velocity * sin(Direction) * scaleY)`, verified against the retail IL),
+so the seed is the expression that *builds* `Direction` for that laser.
+
+Captures now carry the movement inputs (`v`, `d`, `sx`, `sy`) per entity so a one-ulp position
+difference can be traced to the value that produced it; the physics gate ignores those fields.
+
 ## Scaling the loop
 
 Both lanes are now focus-free, so captures can run in parallel when each uses its own `Assets/`

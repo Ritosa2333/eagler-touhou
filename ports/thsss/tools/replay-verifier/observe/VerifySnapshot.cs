@@ -414,6 +414,12 @@ namespace THSSS.Observe
 					json.Append(",\"time\":").Append(AsInt(Get(item, "Time")).ToString(CultureInfo.InvariantCulture));
 					json.Append(",\"life\":").Append(AsInt(Get(item, "LifeTime")).ToString(CultureInfo.InvariantCulture));
 					json.Append(",\"region\":").Append(AsInt(Get(item, "Region")).ToString(CultureInfo.InvariantCulture));
+					// Movement inputs, so a one-ulp position difference can be traced
+					// to the value that produced it.
+					json.Append(",\"v\":").Append(F32(Get(item, "Velocity")).ToString(CultureInfo.InvariantCulture));
+					json.Append(",\"d\":").Append(D64(Get(item, "Direction")));
+					json.Append(",\"sx\":").Append(F32(Get(item, "scaleX")).ToString(CultureInfo.InvariantCulture));
+					json.Append(",\"sy\":").Append(F32(Get(item, "scaleY")).ToString(CultureInfo.InvariantCulture));
 					json.Append('}');
 				}
 			}
@@ -601,6 +607,12 @@ namespace THSSS.Observe
 			}
 			x = F32(Get(pos, "X"));
 			y = F32(Get(pos, "Y"));
+		}
+
+		static string D64(object value)
+		{
+			double number = value == null ? 0.0 : Convert.ToDouble(value, CultureInfo.InvariantCulture);
+			return BitConverter.DoubleToInt64Bits(number).ToString(CultureInfo.InvariantCulture);
 		}
 
 		static int F32(object value)
