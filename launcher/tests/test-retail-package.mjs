@@ -89,7 +89,7 @@ test('three-digit retail version markers are valid for the selected game', async
   await assert.rejects(createRetailPackage({game, inputs: [th07('th19_100a.ver')]}), /game version marker does not match TH07/);
 });
 
-test('progressive original import publishes two tracks before the remaining encode and keeps one descriptor', async () => {
+test('progressive original import publishes DATA at zero tracks then the startup pair with one descriptor', async () => {
   const header = Uint8Array.of(90, 87, 65, 86, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
   const bgm = new File([header, new Uint8Array(24)], 'thbgm.dat');
   let releaseThird, announceThird; const third = new Promise(resolve => {releaseThird = resolve;});
@@ -100,13 +100,18 @@ test('progressive original import publishes two tracks before the remaining enco
     onPackage:async (value, progress) => {packages.push({value, progress});}}).then(value => {completed = true; return value;});
   await startedThird;
   assert.equal(completed, false);
-  assert.equal(packages.length, 1);
-  const initial = packages[0]; assert.equal(initial.progress.completed, 2); assert.equal(initial.progress.total, 3);
+  assert.equal(packages.length, 2);
+  const zero = packages[0]; assert.equal(zero.progress.completed, 0); assert.equal(zero.progress.total, 3);
+  assert.ok(zero.value.payloads.has('game-data'));
+  assert.equal(zero.value.payloads.has('music-0'),false);
+  assert.equal(zero.value.descriptor.components.ogg.files.length,3);
+  const initial = packages[1]; assert.equal(initial.progress.completed, 2); assert.equal(initial.progress.total, 3);
+  assert.deepEqual(initial.value.descriptor,zero.value.descriptor);
   assert.equal(initial.value.descriptor.components.ogg.files.length, 3);
   assert.ok(initial.value.payloads.has('music-0')); assert.ok(initial.value.payloads.has('music-1'));
   assert.equal(initial.value.payloads.has('music-2'), false);
   releaseThird(); const final = await conversion;
-  assert.equal(packages.length, 2); assert.equal(packages[1].progress.completed, 3);
+  assert.equal(packages.length, 3); assert.equal(packages[2].progress.completed, 3);
   assert.deepEqual(final.descriptor, initial.value.descriptor, 'running DATA and declared resource identities must stay pinned');
   assert.equal(await final.payloads.get('music-2').text(), 'OggS fixture');
 });

@@ -921,6 +921,20 @@ for (const closeEarly of [false, true]) test(`original conversion attaches commi
   assert.equal(f.calls.includes('background'), false, 'a remote package update must not replace an active original import');
 });
 
+test('zero-track local import enters preparation and waits only for the startup pair',async()=>{
+  const initial=generation(), pair=added(initial,['track-1','track-2']), gate=deferred();
+  let requested,finished=false;
+  const progress=[];
+  const acquisition={getOriginalMusicTask:()=>({getSnapshot:()=>({generation:initial,completed:0,total:4,done:false}),
+    waitFor:async ids=>{requested=ids;await gate.promise;return pair;}})};
+  const pending=api.ensureOggStartup({generation:initial,productId:'th06',music:'ogg-stream',acquisition,translate:t,onProgress:value=>progress.push(value)})
+    .then(value=>{finished=true;return value;});
+  await flush();assert.equal(finished,false);assert.deepEqual(requested,['track-1','track-2']);
+  assert.ok(progress.some(value=>value.presentation?.phase==='converting' && value.presentation.loaded===0));
+  gate.resolve();const result=await pending;assert.equal(result.generation,pair);assert.equal(result.music,'ogg-stream');
+  assert.equal(pair.files['track-3'],undefined);
+});
+
 test('complete-soundtrack preparation waits for the local converter instead of downloading another package', async () => {
   const initial = generation({ogg:['track-1','track-2']}), final = added(initial, ['track-3','track-4']), gate = deferred();
   let requested, finished = false;

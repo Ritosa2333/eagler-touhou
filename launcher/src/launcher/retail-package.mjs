@@ -249,7 +249,9 @@ export async function createRetailPackage({game, expected, inputs, fontTargets =
     if (progressive) await onPackage({descriptor: structuredClone(descriptor(revision)), payloads: new Map(payloads)},
       {name, completed, total: planned.length});
   };
-  if (progressive && planned.length === 0) await publish(0);
+  // DATA and the declared soundtrack are available before encoding starts.
+  // Launch preparation owns the first-two-track barrier, just like downloads.
+  if (progressive) await publish(0);
   for (const [index, track] of planned.entries()) {
     signal?.throwIfAborted();
     const {name, ogg, wav} = track;
