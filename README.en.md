@@ -1,18 +1,18 @@
-<h1 align="center">
-  <img src="launcher/docs/assets/eagler-touhou-wordmark.svg" alt="EAGLER TOUHOU" width="312">
-</h1>
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="launcher/public/assets/launcher-wordmark-dark.png">
+    <img src="launcher/public/assets/launcher-wordmark-light.png" alt="Touhou Online" width="312">
+  </picture>
+</p>
 
-<div align="center">
-  <p>A project to bring official Touhou Project games, fan games, community tools, and multiplayer mods to <strong>every platform</strong>, aiming to <strong>greatly lower the barrier to entry for players</strong>.</p>
+<div>
   <p>
     <a href="launcher/README.en.md"><img src="https://img.shields.io/badge/Play-Online-E5322D?style=flat-square" alt="Play online"></a>
     <a href="https://discord.gg/HwVz9ZTSF"><img src="https://img.shields.io/badge/Discord-5865F2?style=flat-square&amp;logo=discord&amp;logoColor=white" alt="Discord"></a>
-    <a href="https://qm.qq.com/q/eeUrxIltug?from=tim"><img src="https://img.shields.io/badge/QQ%20Group-1124121427-12B7F5?style=flat-square&amp;logo=tencentqq&amp;logoColor=white" alt="QQ Group 1124121427"></a>
+    <a href="https://qm.qq.com/q/eeUrxIltug?from=tim"><img src="launcher/docs/assets/qq-badge.svg" alt="QQ Group 1124121427"></a>
     <img src="https://img.shields.io/badge/Chromium-%E2%89%A5108-4285F4?style=flat-square&amp;logo=googlechrome&amp;logoColor=white" alt="Chromium >=108">
-    <a href="launcher/LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg?style=flat-square" alt="License: GPL-3.0-or-later"></a>
   </p>
   <p><a href="README.md">简体中文</a> | English</p>
-  <p><a href="#deployment">Deployment</a> | <a href="WORKSPACE.md">Workspace</a></p>
 </div>
 
 > [!WARNING]
@@ -78,9 +78,9 @@ See [Available Titles](#available-titles) for what each title supports.
 
 ### Input Settings
 
-The default-expanded Input Settings group sits above Advanced Settings. The Keyboard tab provides Arrow keys and WASD presets plus named custom layouts. The Gamepad tab supports per-device button/axis learning, thresholds, and saved profiles. When enabled, Launcher gamepad mapping takes priority over in-game controller settings and requires updated Runtime packages.
+The default-expanded Input Settings group sits above Advanced Settings. The Keyboard tab provides Arrow keys and WASD presets plus named custom layouts. The Gamepad tab supports per-device button/axis learning, thresholds, and saved profiles. When enabled, Launcher gamepad mapping takes priority over in-game controller settings and requires updated game program packages.
 
-The WASD layout retains original controls: arrows / WASD to move, Z / K to shoot, X / J for Bomb, Shift / L / Space to focus, and C / H for the title's existing C action. New aliases take priority when keys conflict and require updated game Runtime packages.
+The WASD layout retains original controls: arrows / WASD to move, Z / K to shoot, X / J for Bomb, Shift / L / Space to focus, and C / H for the title's existing C action. New aliases take priority when keys conflict and require updated game program packages.
 
 TH09 has a separate Local two-player editor with per-player keyboard/controller selection, saved layouts and conflict checks. Original left/right keyboard halves, WASD and arrow-key presets are available. Enabling it overrides local versus device settings without changing single-player or online mappings.
 
@@ -144,15 +144,15 @@ TH09 has a separate Local two-player editor with per-player keyboard/controller 
 ### Game Packages and Offline Play
 
 - Install game packages from the site or import a ZIP containing a legally owned copy of the game.
-- Installed packages remain in the browser. Game data, OGG music, fonts, and language packs can be managed independently, while Runtime components are provided by the site.
+- Installed packages remain in the browser. Game data, OGG music, fonts, and language packs can be managed independently, while game programs are provided by the site.
 - The Launcher can be installed as an app. In secure contexts such as HTTPS or a trusted loopback address, installed games and the Launcher can run offline.
 - Original game data imported by the player is never uploaded to the server; it remains in the browser.
 
 Operators can choose among three modes based on their resources and bandwidth:
 
-- **Hosted**: the site serves the Launcher, Runtime components, and all game resources. Players can install games directly, while the site carries all resource traffic;
-- **External**: the user-facing site serves the Launcher and Runtime components, while a separate complete resource site or CDN serves large game files. Players can still install games directly without sending large-file traffic through the frontend server;
-- **Import**: the site serves only the Launcher and Runtime components and does not publish original game data. Players import a ZIP made from their legally owned game copy. This suits operators without a CDN traffic budget or who do not want to host original resources.
+- **Hosted**: the site serves the Launcher, game programs, and all game resources. Players can install games directly, while the site carries all resource traffic;
+- **External**: the user-facing site serves the Launcher and game programs, while a separate complete resource site or CDN serves large game files. Players can still install games directly without sending large-file traffic through the frontend server;
+- **Import**: the site serves only the Launcher and game programs and does not publish original game data. Players import a ZIP made from their legally owned game copy. This suits operators without a CDN traffic budget or who do not want to host original resources.
 
 All three modes share the same frontend, browser-local game packages, and offline-play support. A guest site can use multiplayer with its own Relay.
 
@@ -171,15 +171,56 @@ If Python is installed as `python3`, add `--python=python3` to the build command
 
 ## Contributing
 
-| Directory | Contents |
-| :--- | :--- |
-| [`launcher/`](launcher/README.en.md) | Launcher and multiplayer lobby |
-| [`ports/`](ports/README.md) | Runtime and multiplayer version of each title |
-| [`common/`](common/README.md) | Runtime library and contracts shared by all titles |
-| `services/` | Relay, TURN, resource router, and telemetry |
-| [`docs/`](docs/README.md) | Adaptation workflow, netplay architecture, and game progress |
+Start with the [contribution guide](CONTRIBUTING.md). Expand the repository tree to find the development guide for each component.
 
-Start with [CONTRIBUTING.md](CONTRIBUTING.md), then pick a component in [WORKSPACE.md](WORKSPACE.md). All documents are in the [documentation index](docs/INDEX.md). (Developer documentation is in Chinese.)
+<details>
+<summary>Show repository tree</summary>
+
+<pre>
+eagler-touhou/
+├─ <a href="launcher/README.en.md">launcher/</a>
+├─ <a href="common/README.md">common/</a>
+├─ services/
+│  ├─ <a href="services/relay/README.md">relay/</a>
+│  ├─ <a href="services/resource-router/README.md">resource-router/</a>
+│  ├─ <a href="services/telemetry/README.md">telemetry/</a>
+│  └─ <a href="services/turn/README.md">turn/</a>
+├─ <a href="docs/README.md">docs/</a>
+└─ <a href="ports/README.md">ports/</a>
+   ├─ <a href="ports/th01/">th01/</a> (ported by <a href="https://github.com/IxinorTyan/th01-multiorb-lab">IxinorTyan</a>)
+   ├─ <a href="ports/th02/">th02/</a>
+   ├─ <a href="ports/th03/">th03/</a>
+   ├─ <a href="ports/th04/">th04/</a>
+   ├─ <a href="ports/th05-mp/">th05-mp/</a>
+   ├─ <a href="ports/th05/">th05/</a> (ported by <a href="https://github.com/Goan114/uth05win-vibe">Goan114</a>)
+   ├─ <a href="ports/th06/">th06/</a> (ported by <a href="https://github.com/GensokyoClub/th06/tree/portable">GensokyoClub</a>)
+   ├─ <a href="ports/th07/">th07/</a> (ported by <a href="https://github.com/some100/th07/tree/reallyportable">some100</a>)
+   ├─ <a href="ports/th075-mp/">th075-mp/</a>
+   ├─ <a href="ports/th075/">th075/</a> (ported by <a href="https://github.com/Ritosa2333/eagler-touhou/tree/main/ports/th075">SteinsGateON</a>)
+   ├─ <a href="ports/th08-mp/">th08-mp/</a>
+   ├─ <a href="ports/th08/">th08/</a> (ported by <a href="https://github.com/Ritosa2333/th08/tree/main">SteinsGateON</a>)
+   ├─ <a href="ports/th09/">th09/</a> (ported by <a href="https://github.com/Ritosa2333/th09/tree/main">SteinsGateON</a>)
+   ├─ <a href="ports/th10-mp/">th10-mp/</a>
+   ├─ <a href="ports/th10/">th10/</a> (ported by <a href="https://github.com/Ritosa2333/th10/tree/portable">SteinsGateON</a>)
+   ├─ <a href="ports/th11-mp/">th11-mp/</a>
+   ├─ <a href="ports/th11/">th11/</a> (ported by <a href="https://github.com/Ritosa2333/th11/tree/main">SteinsGateON</a>)
+   ├─ <a href="ports/th12-mp/">th12-mp/</a>
+   ├─ <a href="ports/th12/">th12/</a> (ported by <a href="https://github.com/Goan114/eagler-touhou/tree/main/ports/th12">Tweet-META</a>)
+   ├─ <a href="ports/th13-mp/">th13-mp/</a>
+   ├─ <a href="ports/th13/">th13/</a>
+   ├─ <a href="ports/th14-mp/">th14-mp/</a>
+   ├─ <a href="ports/th14/">th14/</a> (ported by <a href="https://github.com/AdingApkgg/thp">AdingApkgg</a>)
+   ├─ <a href="ports/th15-mp/">th15-mp/</a>
+   ├─ <a href="ports/th15/">th15/</a> (ported by <a href="https://github.com/Ritosa2333/th15/tree/main">SteinsGateON</a>)
+   ├─ <a href="ports/th17-mp/">th17-mp/</a>
+   ├─ <a href="ports/th17/">th17/</a> (ported by <a href="ports/th17/README.md">Goan114</a>)
+   ├─ <a href="ports/th19/">th19/</a> (ported by <a href="https://github.com/Idle233333">Idle</a>)
+   └─ <a href="ports/th20/">th20/</a>
+</pre>
+
+</details>
+
+[Port credits and progress](docs/TOUHOU_PROGRESS.md)
 
 ## Frequently Asked Questions
 

@@ -162,9 +162,19 @@ try {
     await launch.click();
     const deadline = Date.now() + timeoutMs;
     let diagnostic = await readDiagnostic();
+    const installer = '.game-install-dialog[role="dialog"]';
     while (Date.now() < deadline) {
       const terminal = diagnostic.events.some(message => ["first-frame", "error", "fatal"].includes(message.event));
       if (terminal || diagnostic.fallbackVisible || diagnostic.startupErrorVisible || diagnostic.decisionOpen) break;
+      if (!offline && await page.$(installer)) {
+        await page.locator(`${installer} .install-resource-actions [data-ui-variant="primary"]`).click();
+        let installed;
+        while (Date.now() < deadline && !(installed = await packageState(page, game)).currentGeneration) {
+          await new Promise(resolve => setTimeout(resolve, 250));
+        }
+        if (!installed?.currentGeneration) throw new Error(`Selected game did not finish installation: ${JSON.stringify(await readDiagnostic())}`);
+        await page.locator('#launch:not([disabled])').click();
+      }
       await new Promise(resolve => setTimeout(resolve, 250));
       diagnostic = await readDiagnostic();
     }
@@ -178,7 +188,7 @@ try {
     return installed;
   }
 
-  const installed = await launchAndVerify();
+  let installed = await launchAndVerify();
   const releaseId = await page.evaluate(async () => {
     try {
       const response = await fetch("release-manifest.json", { cache: "no-store" });
@@ -190,10 +200,16 @@ try {
     await page.waitForFunction(() => navigator.serviceWorker?.getRegistration().then(registration => !!registration?.active), {timeout:timeoutMs});
     await page.goto(targetUrl.href, {waitUntil:"domcontentloaded", timeout:30_000});
     await page.waitForFunction(() => !!navigator.serviceWorker?.controller, {timeout:30_000});
+    // Optional downloads can finish after the first frame. Compare against
+    // the committed generation that is actually present at disconnection.
+    installed = await packageState(page, game);
+    if (!installed.currentGeneration) throw new Error("No game Package before disconnection");
     await page.setCacheEnabled(false);
     await page.setOfflineMode(true);
     const reopened = await launchAndVerify(true);
-    if (reopened.currentGeneration !== installed.currentGeneration) throw new Error("offline reopen changed the installed Package generation");
+    if (reopened.currentGeneration !== installed.currentGeneration) {
+      throw new Error(`offline reopen changed the installed Package generation: ${JSON.stringify({installed, reopened})}`);
+    }
   }
   console.log(JSON.stringify({
     pass: true,

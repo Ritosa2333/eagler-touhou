@@ -1,26 +1,56 @@
-# 发布候选
+# 正式站点部署
 
-在 `launcher/` 运行 `npm run release`，使用当前 Runtime Release 和本地原作资源组装可验证的正式候选。已有站点目录或自托管包时，直接从[部署指南](SELF_HOSTING.md)开始。
+## 先核对在线版本
 
-## 准备输入
+1. 保存玩家站的 [Site Manifest](https://touhouonline.com/site-manifest.json)、[下载清单](https://touhouonline.com/release-catalog.json)和 [Deployment Manifest](https://touhouonline.com/deployment.json)。把 Site Manifest 保存为 `production-site-manifest.json`，组装时用它核对作品范围。
+2. 从每个生产节点核对 Nginx 实际使用的 Web 根目录，记录当前符号链接和解析后的版本目录。2026-11-29 的香港、日本节点指向不同版本，回退目标按各节点记录。
+3. 当前玩家站使用 External 模式。查一次 `/_eagler/resource-routes?path=/games/<作品>/<文件>`，再看同一个资源在玩家站的 HTTP 响应。核对候选的资源站、资源版本以及 `/games/`、`/shared/` 的实际跳转。见[外置资源模式](EXTERNAL_RESOURCE_MODE.md)。
 
-复制 [`tools/maintainer/release-input.example.json`](../tools/maintainer/release-input.example.json)，填写 Runtime Release、游戏目录映射、功能配置、音乐模式，以及需要的语言、字体和封面输入。输入 schema 为 `eagler-touhou/release-input/1`；相对路径以输入文件所在目录为基准。正式候选包含所有已登记产品。
+## 组装候选
 
-构建器通过 PowerShell (`pwsh`) 执行 Host 组装，因此需要 Node.js 22.18+、PowerShell 7、Python 3 和 Host 准备工具。原作 `.dat`、`.data`、音乐和封面由 Host 从维护者本地资源目录读取。
+进入 `launcher/`，准备 Node.js 22.18+、Bun 1.4.4 和构建好的 Launcher 前端。用 `node scripts/list-product-games.mjs --formal` 核对 20 作，用 `--downloadable` 核对 19 作的下载范围。hsob 发布游戏程序和导入兼容信息，玩家须自行导入资源。
 
-## 构建与验证
+把[输入样例](../tools/maintainer/release-input.example.json)复制为 `release-input.json`。相对路径以 JSON 所在目录为基准。
 
-选择一个尚不存在的输出目录，然后运行：
+- `RuntimeRelease` 指向覆盖 20 作普通版和已声明多人版的程序包。以 th08 为例，按[普通版](../../ports/th08/docs/DEVELOPMENT.md#构建并在-launcher-启动)和[多人版](../../ports/th08-mp/docs/DEVELOPMENT.md#构建并在-launcher-启动)各自的步骤构建并打包。
+- 已整理好资源时，用 `PreparedResources` 指向包含 `site-manifest.json`、下载包描述和对应 `games/`、`shared/` 文件的目录。填好 `ArtworkDirectory`，并把 `FeatureConfig` 的语言选项与资源清单对齐。
+- 从原作资源组装时，按样例填写 19 作的 `GameDirectories`，准备 PowerShell 7 和[资源准备工具](SELF_HOSTING.md#从源码组装站点)。可用 `FontFile` 和 `VanillaFontFile` 指定字体。两种入口都用 `SiteUrl` 指定目标站址。
+
+正式站的下载备用地址由 `FeatureConfig` 的 `gameDataFallback` 提供。组装时若收到缺失警告，发布前需要核对相应地址。
 
 ```sh
-npm run release -- --input=release-input.json --output=releases/candidate
+npm run release -- --input=release-input.json --output=releases/candidate --production-site=production-site-manifest.json --site-only=1
 npm run verify:release -- releases/candidate
 ```
 
-输出包含 `hosted-site/`、配套的 `external-site/`、`import-site/`、Runtime Release、每作 Package 目录和离线 ZIP、输入与 Release 清单、校验和及完成报告。目标目录必须不存在。构建成功后，报告将实现、构建和结构检查标为完成；Runtime 验收、语义审查和人工验收在报告中单独记录。
+候选包含 `hosted-site/`、`external-site/`、`import-site/`、程序包和校验清单。External 与同一次组装的 Hosted 配对。测试盘空间有限时，可对同一卷内的只读资源快照和程序包使用 `--link-input-files=1`。
 
-## 发布
+## 在测试站验收
 
-从候选中取本次要发布的目录。Hosted 用 `hosted-site/`，Import 用 `import-site/`。External 需要同一候选的 `hosted-site/` 和 `external-site/`，并分别验证两个地址。见[静态站点部署](SELF_HOSTING.md#发布静态站点)和[外置资源模式](EXTERNAL_RESOURCE_MODE.md)。
+1. 在测试环境分开部署玩家站与资源端。先验证资源端，再切换玩家站。测试站使用独立的版本目录、域名和联机配置。按[服务器配置示例](../examples/deployment/README.md)设置 HTTPS、缓存以及 `.mjs` 和 `.wasm` 的 MIME 类型。
+2. 用干净浏览器配置安装并启动本次受影响的作品。需要自动首帧记录时，从 `launcher/` 运行以下命令，把域名和游戏编号换成测试目标。
 
-公开附件按[自托管与 Runtime 下载包](../tools/maintainer/PUBLIC_RELEASE_ASSETS.md)准备。向指定运营者交付已构建站点与服务时，可生成[部署交接包](../tools/maintainer/operator-delivery/README.md)。
+   ```sh
+   node tools/maintainer/verify-public-first-install.mjs https://staging.example.org/ --game=th10
+   ```
+
+3. 按[作品验收](../../docs/adaptation/README.md#验收后启用)核对受影响的能力和构建。涉及账号、联机或资源分流时，在测试环境实际走一遍对应路径。
+4. 至少做一次旧版 → 候选 → 旧版。每次运行 `npm run verify:deployed -- https://staging.example.org/`，并核对 HTTPS 返回的发布 ID。External 模式还要确认资源请求保留查询参数、返回 307，跳转后 Range 请求返回 206。回退时发布 ID 应与切换前一致。
+
+`verify:release` 检查候选结构。候选生成时，`verification-report.json` 中的运行、语义和人工验收都是 `pending`。测试站的验收报告单独保存，用候选发布 ID 和程序哈希关联到本次构建。
+
+2026-11-29 的隔离演练在三轮部署中核对了 20 作、37 组游戏程序和 19 作下载资源，并抽验了一份完整游戏资源的 SHA-256。hsob 的数据请求始终返回 404。演练覆盖部署、资源分流和回退，浏览器首帧、额外音乐与语言包需按本次改动范围另行验证。
+
+## 切换正式站点
+
+上线前核对 Web 根目录、资源站和当前版本。若 Linux 部署机以符号链接指向站点版本，用下面的命令切换。三条路径分别指向已验收的候选、版本目录和 Web 根目录使用的符号链接。
+
+```sh
+node scripts/deploy-static-site.mjs --source=/path/to/validated-site --releases=/path/to/versions --current=/path/to/webroot-link
+```
+
+记录命令返回的 `release` 和 `previous`，以及线上 `release-manifest.json` 的发布 ID。切换工具会带上旧版程序文件并重算清单，核对时读实际切换后的 ID。执行 `npm run verify:deployed -- https://play.example.org/`，再实际安装、启动并检查本次影响的功能。更新 Relay 时同时从两个网络验证客户端 IP 归属、房间配额和离房释放。[Relay 部署](../../services/relay/deploy/README.md)
+
+## 回退
+
+按生产节点找到本次切换记录的 `previous`。确认该目录仍在版本仓库内，校验清单通过后，在 `current` 同目录创建临时符号链接，再用 `mv -Tf` 原子替换 `current`。资源清单变动时，恢复旧版配对资源。最后核对旧版发布 ID、资源路由和游戏启动。保留上一个可用版本。

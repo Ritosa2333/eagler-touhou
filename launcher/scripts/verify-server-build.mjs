@@ -228,6 +228,12 @@ for (const game of gameIds) {
 for (const htmlPath of htmlPaths) await verifyHtmlReferences(htmlPath);
 
 const releaseCatalog = validateReleaseCatalog(JSON.parse(await readFile(resolve(root, RELEASE_CATALOG_FILE), "utf8")));
+const downloadableGames = gameIds.filter(game => !productRequiresImport(game));
+for (const game of gameIds.filter(productRequiresImport)) {
+  if (releaseCatalog.games[game] || [...inventoryPaths].some(path => path.startsWith(`games/${game}/`))) {
+    throw new Error(`${game}: import-only content must not be published`);
+  }
+}
 if (games.profile !== deployment.profile) throw new Error("Site Manifest profile does not match deployment");
 if (games.protocol !== "eagler-touhou/1") throw new Error("invalid host protocol");
 if (normalizeResourceMode(games.shared?.resourceMode || "hosted") !== resourceMode) throw new Error("host/deployment resourceMode mismatch");
@@ -258,10 +264,10 @@ for (const game of gameIds.filter(id => PRODUCT_GAMES[id].runtimeFileLayout === 
   if (!product.musicCapabilities.midi && entry.music?.midi?.supported !== false) {
     throw new Error(`${game}: Site Manifest exposes unsupported MIDI capability`);
   }
-  if (resourceMode === RESOURCE_MODE_HOSTED && !games.shared.gameDataImportOnly) {
+  if (resourceMode === RESOURCE_MODE_HOSTED && !games.shared.gameDataImportOnly && !productRequiresImport(game)) {
     const bytes = await readFile(resolve(root, "games", game, dataPath));
     if (bytes.length !== identity.bytes || createHash("sha256").update(bytes).digest("hex") !== identity.sha256) throw new Error(`${game}: DATA identity mismatch`);
-  } else if (resourceMode === RESOURCE_MODE_IMPORT) {
+  } else if (resourceMode === RESOURCE_MODE_IMPORT || productRequiresImport(game)) {
     const requiredShared = entry.offlineCompatibility?.requiredShared;
     const expectedShared = PRODUCT_GAMES[game].requiredShared || [];
     if (entry.offlineCompatibility?.runtimeCompatibility?.dataLayout !== identity.layout ||
@@ -304,7 +310,7 @@ if (resourceMode === RESOURCE_MODE_HOSTED) {
     }
   }
   if (publishedPayloads.some(path => !siteLanguagePacks.has(path))) throw new Error("external deployment must not bundle game/shared payloads");
-  if (Object.keys(releaseCatalog.games).sort().join(",") !== gameIds.filter(game => !productRequiresImport(game)).sort().join(",")) {
+  if (Object.keys(releaseCatalog.games).sort().join(",") !== [...downloadableGames].sort().join(",")) {
     throw new Error("external deployment must publish every selected Package Descriptor");
   }
 }
@@ -511,7 +517,7 @@ for (const game of preloadGames) {
 }
 
 if (resourceMode === RESOURCE_MODE_EXTERNAL) {
-  for (const game of gameIds.filter(game => !productRequiresImport(game))) {
+  for (const game of downloadableGames) {
     const entry = games.games[game];
     const published = releaseCatalog.games[game];
     if (!published || !entry.package || entry.package.revision !== published.revision ||
@@ -543,7 +549,7 @@ if (resourceMode === RESOURCE_MODE_EXTERNAL) {
 }
 
 if (resourceMode === RESOURCE_MODE_HOSTED) {
-  for (const game of gameIds.filter(id => PRODUCT_GAMES[id].runtimeFileLayout === "directory")) {
+  for (const game of downloadableGames.filter(id => PRODUCT_GAMES[id].runtimeFileLayout === "directory")) {
     const product = PRODUCT_GAMES[game];
     const entry = games.games[game];
     const dataFileId = product.package.dataFileId;

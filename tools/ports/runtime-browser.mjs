@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {createHash} from 'node:crypto';
-import {readFile,writeFile,mkdir,stat} from 'node:fs/promises';
+import {readFile,writeFile,mkdir} from 'node:fs/promises';
 import {resolve,dirname,extname,relative} from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {assertCliArguments} from '../testing/cli-options.mjs';
 import {runWithReport} from '../testing/cli-report.mjs';
-import {runtimeTestTargets,selectRuntimeInputs,resultCoverage,runtimeTargetKey} from './runtime-targets.mjs';
+import {runtimeTestTargets,selectRuntimeInputs,resultCoverage,runtimeTargetKey,identifyRuntimeInputs} from './runtime-targets.mjs';
 import {PRODUCT_GAMES} from '../../common/contracts/product-catalog.mjs';
 import {gamepadProbeBundle,prepareVirtualGamepad,bindProtocolHostGamepad,probeNativeGamepad} from './gamepad-probe.mjs';
 
@@ -99,14 +99,8 @@ try{
     };
     try{
       await check('runtime-input-identity',['BUILD-04'],async()=>{
-        assert.ok((await stat(target.data)).size>0,'Private DATA must exist');
-        const inventoryFile=resolve(target.runtime,'runtime-files.json');
-        let inventory;
-        try{inventory=JSON.parse(await readFile(inventoryFile,'utf8'));}catch(error){if(error.code!=='ENOENT')throw error;}
-        const inputs=inventory?.files??Object.fromEntries([target.entry,...(target.files??[])].map(name=>[name,null]));
-        const identities={};
-        for(const [name,expected] of Object.entries(inputs)){const bytes=await readFile(resolve(target.runtime,name));identities[name]={bytes:bytes.length,sha256:hash(bytes)};if(expected){assert.equal(bytes.length,expected.bytes,name);assert.equal(hash(bytes),expected.sha256,name);}}
-        return identities;
+        record.inputs = await identifyRuntimeInputs(target);
+        return record.inputs.runtime;
       });
       await check('runtime-ready',['RUNTIME-01'],async()=>{
         await page.goto(`http://127.0.0.1:${server.address().port}/host/${target.id}`);

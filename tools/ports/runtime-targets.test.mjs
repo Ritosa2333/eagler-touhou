@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {runtimeTestTargets, buildRuntimeTestTargets, selectRuntimeInputs, resultCoverage, runtimeTargetKey} from './runtime-targets.mjs';
+import {runtimeTestTargets, buildRuntimeTestTargets, selectRuntimeInputs, resultCoverage, runtimeTargetKey, identifyRuntimeInputs} from './runtime-targets.mjs';
+import {createHash} from 'node:crypto';
 import {mkdtemp, writeFile, readFile, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {resolve, join} from 'node:path';
@@ -51,6 +52,22 @@ test('missing, repeated, failed and unexpected cases never form a passing run', 
   for (const rows of [[], [{id: 'normal', passed: true}], [{id: 'normal', passed: true}, {id: 'normal', passed: true}],
     [{id: 'normal', passed: true}, {id: 'challenge', passed: false}], [...expected, 'extra'].map(id => ({id, passed: true}))])
     assert.equal(resultCoverage(expected, rows).complete, false);
+});
+
+test('browser evidence identifies the installed generation and its private DATA', async () => {
+  const runtime = await mkdtemp(join(tmpdir(), 'eagler-test-inputs-'));
+  try {
+    const entry = 'game.html', data = join(runtime, 'game.data');
+    const identity = value => ({bytes: value.length, sha256: createHash('sha256').update(value).digest('hex')});
+    await writeFile(join(runtime, entry), 'entry');
+    await writeFile(data, 'DATA');
+    await writeFile(join(runtime, 'runtime-generation.json'), JSON.stringify({files: [{path: entry, ...identity('entry')}]}));
+    assert.deepEqual(await identifyRuntimeInputs({runtime, entry, data}), {
+      inventory: 'runtime-generation.json', runtime: {[entry]: identity('entry')}, data: identity('DATA'),
+    });
+    await writeFile(join(runtime, entry), 'other');
+    await assert.rejects(identifyRuntimeInputs({runtime, entry, data}), /game\.html/);
+  } finally {await rm(runtime, {recursive: true, force: true});}
 });
 
 test('both browser drivers fail before launch on bad switches or missing targets and replace stale success', async () => {

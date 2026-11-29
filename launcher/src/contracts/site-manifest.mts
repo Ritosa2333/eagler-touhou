@@ -237,6 +237,8 @@ function validGame(gameId: string, value: unknown, resourceMode: ResourceMode): 
       !split.path.endsWith("/" + split.sha256 + ".json"))) return false;
   const expectedDataPath = product.package.dataTarget.slice(1);
   const packagePointer = value.package;
+  if (productRequiresImport(gameId) &&
+      (packagePointer != null || gameData.source != null || (isRecord(music.ogg) && music.ogg.base != null))) return false;
   const validExternalPackage = resourceMode !== RESOURCE_MODE_EXTERNAL || productRequiresImport(gameId) ||
     (isRecord(packagePointer) && typeof packagePointer.revision === "string" && /^[a-f0-9]{16}$/i.test(packagePointer.revision) &&
       typeof packagePointer.descriptor === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]*\.package\.json$/i.test(packagePointer.descriptor));

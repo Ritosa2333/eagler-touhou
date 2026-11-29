@@ -45,9 +45,20 @@ const save=async()=>{
   await rename(pending,resolve(directory,'report.json'));
 };
 async function dismiss(page){
-  await page.waitForFunction(()=>localStorage.getItem('eagler-touhou-first-use-notice-seen-v1')==='1'||document.querySelector('#firstUseNoticeDialog')?.open===true,null,{timeout:30000});
   if(await page.locator('#firstUseNoticeDialog[open]').count()){
     await page.locator('#firstUseNoticeClose').click();await page.waitForFunction(()=>!document.querySelector('#firstUseNoticeDialog')?.open);
+  }
+}
+async function chooseRoomOption(page, id, value) {
+  const select = page.locator('#'+id);
+  if (await select.inputValue() === value) return;
+  const trigger = page.locator(`#${id}-trigger`);
+  if (await trigger.isVisible()) {
+    await trigger.click();
+    await page.locator(`[data-product-choice="${value}"]:visible, [role="option"][data-value="${value}"]:visible`).click();
+    assert.equal(await select.inputValue(), value);
+  } else {
+    await select.selectOption(value);
   }
 }
 async function roomSnapshot(page){return page.evaluate(()=>({body:document.body.innerText,
@@ -122,28 +133,20 @@ try{
         page.on('console',message=>{if(message.type()==='error')record.consoleErrors.push({seat,stage:record.stage,text:message.text()});});
         page.on('response',response=>{if(response.status()>=400&&!response.url().endsWith('/favicon.ico'))record.httpErrors.push({seat,url:response.url(),status:response.status()});});
         await step(`P${seat+1}-directory`,async()=>{
-          // Current Launcher UI keeps multiplayer products on the lobby
-          // directory (data-lobby-product/icon); packaged releases also expose
-          // data-product cards on the library page. Accept either surface.
-          const cardSelector=`[data-product="${game}mp"], [data-lobby-product="${game}mp"], [data-lobby-icon="${game}mp"]`;
-          await page.goto(base);
-          await page.waitForFunction(()=>window.__eaglerBoot?.done===true||!!document.querySelector('#createButton'));
+          await page.goto(new URL('lobby.html',base).href);
+          await page.locator('#createButton:not([disabled])').waitFor({state:'visible'});
           await dismiss(page);
-          if(await page.locator(cardSelector).count()===0){
-            await page.goto(new URL('lobby.html',base).href);
-            await page.waitForFunction(()=>!!document.querySelector('#createButton'));
-            await dismiss(page);
-          }
-          await page.locator(cardSelector).first().click();await page.locator('#createButton').waitFor({state:'visible'});
         });
         await step(`P${seat+1}-room`,async()=>{
           await page.locator(seat===0?'#createButton':'#codeButton').click();
-          await page.locator('#gameSelect').selectOption(game+'mp');
+          await page.locator('#submitRoom').waitFor({state:'visible'});
+          if(seat===0 || await page.locator('#gameSelect-trigger:visible, #gameSelect:visible').count()) {
+            await chooseRoomOption(page,'gameSelect',game+'mp');
+          }
           if(seat===0){
-            if(await page.locator('#capacitySelect').isEnabled())await page.locator('#capacitySelect').selectOption(String(players));
-            else assert.equal(await page.locator('#capacitySelect').inputValue(),String(players));
-            if(!PRODUCT_GAMES[game].multiplayer.inGameSelection)await page.locator('#difficultySelect').selectOption('1');
-            await page.locator('#visibilitySelect').selectOption('private');
+            await chooseRoomOption(page,'capacitySelect',String(players));
+            if(!PRODUCT_GAMES[game].multiplayer.inGameSelection)await chooseRoomOption(page,'difficultySelect','1');
+            await chooseRoomOption(page,'visibilitySelect','private');
           }
           else await page.locator('#roomCodeInput').fill(record.room);
           await page.locator('#submitRoom').click();await page.locator('#mpRoomCode').waitFor({state:'visible'});

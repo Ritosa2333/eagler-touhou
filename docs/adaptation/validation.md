@@ -63,7 +63,7 @@
 
 桌面 Runtime 验收使用 `node tools/ports/runtime-browser.mjs --manifest=/absolute/private-inputs.json --output=/absolute/results`。输入清单逐项声明 `id`、`game`、`variant`、`runtime`、`entry` 和私有 DATA 路径 `data`，共用字体放在 `shared` 字段。命令核对打包清单、启动正式 Runtime，记录协议握手、首帧、文件命令、实际按键、窗口尺寸与截图。每个场景保留独立结果，作品和模式分别执行。多人房间与实际设备使用对应专项验收入口。
 
-该入口默认执行普通版，可用 `--game=th08` 选择单作。记录包含暂停与重开前后状态、已同步用户文件的刷新恢复、旧代请求拒绝及当前驱动身份。条目中的 `complete` 表示是否覆盖该编号的完整操作；分项截图与状态用于复核具体行为。
+该入口默认执行普通版，可用 `--game=th08` 选择单作。复核时，把 `report.json` 里的程序及 DATA 哈希同候选清单或实际文件的 `Get-FileHash`（Linux 用 `sha256sum`）结果比对。没有程序清单时，报告只记录输入里明确列出的文件。再核对分项动作、结果和 `complete`，确认该编号的操作是否全部覆盖。
 
 真实多人房间可运行 `npm run ports:rooms -- --url=http://127.0.0.1:8130/ --game=th11 --players=2 --route=rtc --output=/absolute/results`。驱动通过产品卡片、建房、入座、准备和开局控件进入本作 Runtime，记录实际通道、席位、原生帧推进与截图。`--route=relay` 验证 Relay 路径，`--players=3` 选择本作支持的三人场景。失败记录保留当前界面、房间状态和资源请求，便于区分前端准备与原生运行阶段。
 

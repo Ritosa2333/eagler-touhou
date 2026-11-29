@@ -26,7 +26,7 @@ def bundle_launcher():
 
 def declared_source_targets():
     script = """import {targets} from './tools/ports/inputs.mjs';
-    process.stdout.write(JSON.stringify(targets().map(({game,variant})=>({game,variant}))));"""
+    process.stdout.write(JSON.stringify(targets().map(({game,variant,recipe})=>({game,variant,kind:recipe.kind}))));"""
     return json.loads(subprocess.run(["node", "--input-type=module", "-e", script], cwd=ROOT.parent,
                                      capture_output=True, text=True, encoding="utf-8", check=True).stdout)
 
@@ -41,7 +41,7 @@ def runtime_source(workspace, target):
         return "const launched=true,protocol='eagler-touhou/1',game='" + game + "',epoch=1;window.Module={eaglerControls:{},eaglerOptions:{}};" + source[start:end] + "\nwindow.clearRuntime=clearBrowserKeyboard;window.getKeys=()=>({bits:Module.eaglerControls.keyboardBits||0,pulse:Module.eaglerControls.keyboardPulseBits||0});"
     if game == "th12":
         return managed_runtime_fixture(repo)
-    receiver = (workspace / "common/browser/directory-keyboard.mjs" if game == "th05"
+    receiver = (workspace / "common/browser/directory-keyboard.mjs" if game == "th05" or target["kind"] == "managed-import"
                 else repo / "web/sdl-runtime/directory-keyboard.mjs")
     contents = """
       import {createBrowserKeyboard} from 'KEYBOARD';
@@ -241,8 +241,9 @@ def main():
     if args.game is not None:
         command.append("--game=" + args.game)
     catalog_targets = json.loads(subprocess.run(command, capture_output=True, text=True, encoding="utf-8", check=True).stdout)
-    declared = {(target["game"], target["variant"]) for target in declared_source_targets()}
-    targets = [target for target in catalog_targets if (target["game"], target["variant"]) in declared]
+    declared = {(target["game"], target["variant"]): target["kind"] for target in declared_source_targets()}
+    targets = [{**target, "kind": declared[target["game"], target["variant"]]}
+               for target in catalog_targets if (target["game"], target["variant"]) in declared]
     source_less = [target for target in catalog_targets if (target["game"], target["variant"]) not in declared]
     builds = json.loads((ROOT / "config/runtime-builds.json").read_text(encoding="utf-8"))["games"]
     for target in source_less:
