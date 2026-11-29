@@ -12,6 +12,7 @@
 # 010-float-direction.patch  retired: IL shows a plain double setter, no float32 rounding
 # 011-float-spread.patch     retired: IL shows plain double arithmetic
 012-music-loading-rng.patch
+015-cs-load-precision.patch
 # Retired Wine-targeted ULP alignment; new target: docs/x87-native-math.md
 #013-float-degree.patch
 #014-float-aim.patch
