@@ -116,6 +116,15 @@ export declare const PRODUCT_GAMES: Readonly<{
         testOnly: true; importOnly: true; buildOptIn: true; number: "AD"; title: "东方鸟王国"; subtitle: "Assassination Dictatorship."; cardArtwork: null;
         storage: Readonly<{saveRoot: "/savethad"; scoreFile: "scoremg5.dat"; configFiles: readonly string[]}>;
         runtime: "./runtime/thad/thad.html"; runtimeFileLayout: "directory"; dataProvider: "retail-memory"; runtimeResourceTransport: "resources";
+        multiplayerRuntime: "./runtime/thad/multiplayer/thad.html";
+        multiplayer: Readonly<{
+            titleKey: "game.title.thadmp"; gameplay: "cooperative";
+            playerCounts: readonly [2, 3]; difficulties: readonly ["Easy", "Normal", "Hard", "Lunatic", "Extra"];
+            loadouts: readonly MultiplayerLoadoutConfig[];
+            peerTransportGlobal: "__thadPeerTransport"; relaySourceEnvelope: true; spectator: true;
+            titleRoomEntry: false; challengeMode: true;
+            inputTiming: Readonly<{rollbackLimit: 4; sendPredictionLimit: 4; rollbackDefault: true; manualDelayLimit: 8}>;
+        }>;
         requiredShared: readonly string[]; runtimeAssets: readonly string[];
         musicCapabilities: Readonly<{midi: false}>; musicRuntime: Readonly<{localOggConfigureMode: "runtime-selection"; embeddedOgg: true}>;
         touchFire: Readonly<{mode: "toggle"; labelKey: "touch.tapToggle"}>;

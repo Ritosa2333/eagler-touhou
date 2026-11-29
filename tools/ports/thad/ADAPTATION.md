@@ -1,6 +1,6 @@
 # 东方鸟王国 1.10a Web 适配检查
 
-《東方鳥王国 ～ Assassination Dictatorship.》使用 `thad` 产品标识，通过启动器导入本地资源包。构建入口位于 `tools/ports/thad`，模式为普通版（单机）。[构建与启动](README.md) · [源码来源](../../../docs/migration/thad-ph3-modern.md) · [共用检查方法](../../../docs/adaptation/README.md)
+《東方鳥王国 ～ Assassination Dictatorship.》的单机标识为 `thad`，联机标识为 `thadmp`。两种模式都通过启动器导入本地资源包。[构建与启动](README.md) · [源码来源](../../../docs/migration/thad-ph3-modern.md) · [共用检查方法](../../../docs/adaptation/README.md)
 
 ## 源码、启动与资源
 
@@ -34,8 +34,20 @@
 | REPLAY-07 | 高刷模式下回放 | 已验证 | 开启高刷后保存并回放，两种刷新设置下核对 Extra 固定录像的采样帧。[输入与高刷](../../../archive/thad-web-review-20261129/README.md#输入与高刷) |
 | THAD-STORY、THAD-PRACTICE | 主线、Extra 和原作练习入口 | 已验证 | 测试构建走完主线六关及 Extra 并保存录像。普通构建从原作 Practice 菜单进入 Lunatic 一面练习。[录像和原作内容](../../../archive/thad-web-review-20261129/README.md#录像与原作内容) |
 | LANG-01 | 内置日语原文 | 已验证 | 标题及原作菜单使用 1.10a 日语资源。[构建与启动](README.md) |
-| MIDI、LANG-02 至 LANG-06、PRACTICE-01 至 PRACTICE-08、MP | 可选功能 | 不适用 | 本构建使用 OGG、内置日语和原作练习，产品模式为单机。[产品目录](../../../common/contracts/product-catalog.mjs) |
+| MIDI、LANG-02 至 LANG-06、PRACTICE-01 至 PRACTICE-08 | 可选功能 | 不适用 | 单机版使用 OGG、内置日语和原作练习。[产品目录](../../../common/contracts/product-catalog.mjs) |
 
-## 运行验收记录
+## 多人联机
+
+| 检查项 | 验收范围 |
+| --- | --- |
+| MP-01、MP-02、MP-03 · 构建、房间设置与开局 | 从作者启动器导入 1.10a，创建双人 Normal 和三人 Extra，核对标题音乐、六种机体的席位选择与开局状态。 |
+| MP-04、MP-05 · 联机输入 | 浏览器验证按席位移动和射击、同步暂停及重开。对 RTC 输入施加延迟，核对回滚修正和各端的确认状态。 |
+| MP-06、MP-07 · 旁观 | 满员时中途加入，读取已确认的对局输入，暂停旁观、追上直播并跟随玩家重开。 |
+| 残机、炸弹与火力 | 检查按席位转赠、炸弹互斥及队友保护。挑战模式下核对死亡计数、七枚小火力掉落、重生与重开清零。 |
+| 联机录像 | 在双人 Normal 中经原作界面命名并保存，核对录像读取、双人状态和播放结束后返回列表。 |
+
+[复测命令](README.md#多人浏览器验收) · [联机检查方法](../../../docs/adaptation/multiplayer.md)
+
+## 单机运行验收记录
 
 验收记录包含构建哈希、环境、操作和观察结果。触控与手柄的浏览器测试使用模拟输入，实机设备验收另行记录。[2026-11-29 提交验收](../../../archive/thad-web-review-20261129/README.md)

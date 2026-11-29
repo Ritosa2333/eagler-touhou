@@ -319,7 +319,7 @@
 | 开发工具 | [tools/ci/README.md](../tools/ci/README.md) | CI 来源资产清单 |
 | 开发工具 | [tools/ports/README.md](../tools/ports/README.md) | 各作源码检查 |
 | 开发工具 | [tools/ports/thad/ADAPTATION.md](../tools/ports/thad/ADAPTATION.md) | 东方鸟王国 1.10a Web 适配检查 |
-| 开发工具 | [tools/ports/thad/README.md](../tools/ports/thad/README.md) | 东方鸟王国 1.10a Web 单机版 |
+| 开发工具 | [tools/ports/thad/README.md](../tools/ports/thad/README.md) | 东方鸟王国 1.10a Web |
 | 架构说明 | [docs/architecture/netplay-routing.md](architecture/netplay-routing.md) | 联机自适应选路 |
 | 架构说明 | [docs/architecture/netplay.md](architecture/netplay.md) | 联机输入时序与 Adonis |
 | 架构说明 | [docs/architecture/rollback.md](architecture/rollback.md) | 回滚运行参考 |

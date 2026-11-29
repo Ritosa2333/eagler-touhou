@@ -25,14 +25,14 @@ test('directory shares public work but not membership, and refreshes each public
     clients: new Map(), runs: new Map(),
   });
   const rooms = new Map([
-    ['th10mp-1111', room('th10mp-1111', 'client-a')],
+    ['thadmp-1111', room('thadmp-1111', 'client-a')],
     ['th09mp-2222', room('th09mp-2222', 'client-b')],
   ]);
   const directory = createRoomDirectory({
     rooms, clearSeat: () => false, invalidateReady() {}, broadcast() {}, maybeDelete() {},
   });
   try {
-    directory.admit(rooms.get('th10mp-1111').lobbyClients.get('client-a'), 'th10mp-1111', 'client-a', 'member-a');
+    directory.admit(rooms.get('thadmp-1111').lobbyClients.get('client-a'), 'thadmp-1111', 'client-a', 'member-a');
     directory.admit(rooms.get('th09mp-2222').lobbyClients.get('client-b'), 'th09mp-2222', 'client-b', 'member-b');
     const a = new Socket(), b = new Socket(), anonymous = new Socket();
     directory.connect(a, 'member-a');
@@ -49,6 +49,7 @@ test('directory shares public work but not membership, and refreshes each public
     t.mock.timers.tick(100);
     assert.equal(visits, 2, 'summarize each room once for every publication');
     assert.equal(a.messages.at(-1).mine.code, '1111');
+    assert(anonymous.messages.at(-1).rooms.some(row => row.product === 'thadmp' && row.code === '1111'));
     assert.equal(b.messages.at(-1).mine.code, '2222');
     assert.equal(a.messages.at(-1).rooms.find(row => row.code === '1111').seats[0].controlMode, 'touch');
     assert.notEqual(a.messages.at(-1).mine.recoveryToken, b.messages.at(-1).mine.recoveryToken);
@@ -60,7 +61,7 @@ test('directory shares public work but not membership, and refreshes each public
     t.mock.timers.tick(100);
     assert.equal(anonymous.messages.length, before, 'unchanged rows are not sent again');
     anonymous.bufferedAmount = 128 * 1024;
-    rooms.get('th10mp-1111').lobby.visibility = 'private';
+    rooms.get('thadmp-1111').lobby.visibility = 'private';
     directory.changed();
     t.mock.timers.tick(100);
     assert.equal(anonymous.messages.length, before, 'congested viewers wait without advancing their snapshot');

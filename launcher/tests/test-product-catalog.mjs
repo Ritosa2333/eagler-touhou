@@ -40,8 +40,12 @@ assert.deepEqual(
   ["ja", "lang_zh-hans", "lang_zh-hant", "lang_en", "lang_de", "lang_ru"],
 );
 
-assert.deepEqual(PRODUCT_IDS, ["th01", "th02", "th03", "th04", "th05", "hsob", "thad", "th06", "th07", "th075", "th08", "th09", "th10", "th11", "th12", "th13", "th14", "th15", "th17", "th19", "th20", "th01mp", "th02mp", "th03mp", "th04mp", "th05mp", "th06mp", "th07mp", "th075mp", "th08mp", "th09mp", "th10mp", "th11mp", "th12mp", "th13mp", "th14mp", "th15mp", "th17mp", "th19mp"]);
+assert.deepEqual(PRODUCT_IDS, ["th01", "th02", "th03", "th04", "th05", "hsob", "thad", "th06", "th07", "th075", "th08", "th09", "th10", "th11", "th12", "th13", "th14", "th15", "th17", "th19", "th20", "th01mp", "th02mp", "th03mp", "th04mp", "th05mp", "thadmp", "th06mp", "th07mp", "th075mp", "th08mp", "th09mp", "th10mp", "th11mp", "th12mp", "th13mp", "th14mp", "th15mp", "th17mp", "th19mp"]);
 assert.equal(PRODUCT_GAMES.thad.package.maxImportBytes, 512 * 1024 * 1024);
+assert.deepEqual(PRODUCT_GAMES.thad.multiplayer.playerCounts, [2, 3]);
+assert.equal(PRODUCT_GAMES.thad.multiplayer.challengeMode, true);
+assert.deepEqual(PRODUCT_GAMES.thad.multiplayer.loadouts.map(({character, shot}) => [character, shot]),
+  [[0, 0], [0, 1], [1, 0], [1, 1], [2, 0], [2, 1]]);
 assert.equal(DEFAULT_PRODUCT_ID, "th06");
 assert.ok(PRODUCT_IDS.includes(DEFAULT_PRODUCT_ID));
 assert.equal(DEFAULT_MULTIPLAYER_PRODUCT_ID, "th07mp");
@@ -296,7 +300,7 @@ for (const [game, product] of Object.entries(PRODUCT_GAMES)) {
 console.log("Product catalog policy: PASS");
 
 for (const id of PRODUCT_IDS) {
-  const visible = !["th01", "th02", "th03", "th04", "th01mp", "th02mp", "th03mp", "th04mp", "hsob", "thad", "th13", "th13mp", "th14", "th14mp", "th19", "th19mp", "th20"].includes(id);
+  const visible = !["th01", "th02", "th03", "th04", "th01mp", "th02mp", "th03mp", "th04mp", "hsob", "thad", "thadmp", "th13", "th13mp", "th14", "th14mp", "th19", "th19mp", "th20"].includes(id);
   assert.equal(productEnabledForBuild(id), visible);
   assert.equal(productEnabledForBuild(id, false), visible);
   assert.equal(productEnabledForBuild(id, true), true, "Test builds include every registered product");
