@@ -947,7 +947,9 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     requiredNavigation().closeRoomPanel(); requiredNavigation().closeRoomSettings();
     publish({roomLaunchStage: cover ? 'runtime' : null});
     publish({spectatorViewer: context.snapshot.spectatorRequested});
-    await showRoomPlayer(context, !context.snapshot.spectatorRequested, context.snapshot.seat != null);
+    // 联机测试友好：开始游戏不再自动申请原生全屏，保持两端窗口可并排观察游戏画面。
+    // 原生全屏仍可由玩家在 PlayerControls 里手动触发。
+    await showRoomPlayer(context, false, context.snapshot.seat != null);
     const owner = requiredRuntime(), preloaded = roomPreload;
     const current = owner.getSnapshot();
     if (current.phase === 'prepared' && current.epoch !== null &&

@@ -64,7 +64,11 @@ function BrowserWorkspace({session}: {session: BrowserSession}) {
   const replayOpen = () => replayModel?.getSnapshot().open === true;
   const replayWorkspace = useSyncExternalStore(replayModel?.subscribe ?? emptySubscribe, replayOpen, replayOpen);
   const hasRoom = useStoreSelector(session.room.service, value => !!value.room);
-  const roomWorkspace = hasRoom && !replayWorkspace && (state.th09NetworkOverlayOpen || !state.roomPlayerExpanded && !state.fullscreen);
+  // 联机游戏进行中（已进关、多人、非观战/回放/覆盖层）不再用房间 UI 盖住 iframe，
+  // 这样退出全屏也能看到游戏画面，两端窗口可并排观察、避免后台 rAF 被节流造成"停滞"假象。
+  // roomGameplayKeyboard 的判定条件正好是"联机游戏进行中"，复用其语义。
+  const multiplayerGameplay = state.roomGameplayKeyboard;
+  const roomWorkspace = hasRoom && !replayWorkspace && !multiplayerGameplay && (state.th09NetworkOverlayOpen || !state.roomPlayerExpanded && !state.fullscreen);
   const metadataProducts = useStoreSelector(session.metadata, value => value.products);
   const lessMotion = useStoreSelector(session.preferences, value => value.lessMotion);
   const diagnostics = session.getDiagnostics();
