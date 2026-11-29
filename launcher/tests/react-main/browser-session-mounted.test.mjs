@@ -3580,19 +3580,30 @@ for (const mobileDevice of [false,true]) for (const game of spectatorGames) {
  });
 }
 
-for (const mobileDevice of [false,true]) for (const nativeFullscreen of [true,false]) test(`actual BrowserLauncher: ${mobileDevice?'mobile':'desktop'} player fullscreen returns to the live room picture (${nativeFullscreen?'browser fullscreen':'blocked then retried'})`,async t=>{
+async function assertTh09TouchActions(outbound){
+ const send=(id,type)=>React.act(async()=>node(id).dispatchEvent(new env.window.PointerEvent(type,{bubbles:true,cancelable:true,pointerType:'touch',pointerId:7})));
+ for(const id of ['#touchFire','#touchFocus']){
+  await send(id,'pointerdown');assert.equal(node(id).getAttribute('aria-pressed'),'true');
+  await send(id,'pointerup');assert.equal(node(id).getAttribute('aria-pressed'),'false');
+ }
+ const bombSerial=()=>outbound.findLast(message=>message.command==='touch-controls')?.bombSerial??0;
+ const before=bombSerial();await send('#touchBomb','pointerdown');assert.equal(bombSerial(),before+1);
+}
+
+for (const game of ['th06','th09']) for (const mobileDevice of [false,true]) for (const nativeFullscreen of [true,false]) test(`actual BrowserLauncher: ${game} ${mobileDevice?'mobile':'desktop'} player fullscreen returns to the live room picture (${nativeFullscreen?'browser fullscreen':'blocked then retried'})`,async t=>{
  const request=env.window.HTMLElement.prototype.requestFullscreen;
  t.onTestFinished(()=>{env.window.HTMLElement.prototype.requestFullscreen=request;});
  if(!nativeFullscreen)env.window.HTMLElement.prototype.requestFullscreen=async()=>{throw new env.window.DOMException('Fullscreen unavailable','NotSupportedError');};
  const agent=env.window.navigator.userAgent;t.onTestFinished(()=>Object.defineProperty(env.window.navigator,'userAgent',{configurable:true,value:agent}));
  Object.defineProperty(env.window.navigator,'userAgent',{configurable:true,value:mobileDevice?'Mozilla/5.0 Android Mobile':'Mozilla/5.0 Desktop'});
- const host=developmentAcquisitionHost(['th06']);host.shared.netplayRelay='wss://relay.invalid/socket';
- const f=await mountBrowser({initial:'/?game=th06mp&mpRoom=1234',host,socketBoundary:true,seedPackages:['th06'],seedStorage(storage){
-  storage.values.set(api.gamePreferenceStorageKey('th06mp'),JSON.stringify({music:'none',options:{touchEnabled:true,thpracEnabled:false}}));
+ const product=game+'mp',host=developmentAcquisitionHost([game]);host.shared.netplayRelay='wss://relay.invalid/socket';
+ const tabletTouch=game==='th09'&&mobileDevice;
+ const f=await mountBrowser({initial:`/?game=${product}&mpRoom=1234`,host,socketBoundary:true,seedPackages:[game],touchDevice:tabletTouch,mobileDevice,seedStorage(storage){
+  storage.values.set(api.gamePreferenceStorageKey(product),JSON.stringify({music:'none',options:{touchEnabled:true,thpracEnabled:false}}));
  }});
  const session=api.getTestSession();await until(()=>session.room.service.getSnapshot().preparation?.status==='ready','native room title prepared',15_000);
  const socket=f.sockets[0],localId=new URL(socket.url).searchParams.get('lobby');
- const room={code:'1234',playerCount:2,difficulty:1,phase:'running',inputDelay:0,predictionLimit:8,startSerial:2,
+ const room={code:'1234',playerCount:2,difficulty:1,phase:'running',inputDelay:0,adonisMode:0,predictionLimit:8,startSerial:2,
   seats:[{clientId:localId,name:'A',loadout:0,ready:true},{clientId:'peer',name:'B',loadout:1,ready:true}],spectators:[]};
  const frame=node('#gameFrame'),epoch=session.getRuntime().getSnapshot().epoch,reads=f.dataReads.length,navigations=f.navigations.length;
  await React.act(async()=>{socket.open();socket.message({type:'start',serial:2,room});});
@@ -3606,7 +3617,7 @@ for (const mobileDevice of [false,true]) for (const nativeFullscreen of [true,fa
  }
  f.native.Module={eaglerOptions:{netplayMode:'lan'}};
  f.native.__eaglerNetplayTransport='relay';
- f.native[api.multiplayerConfigForProduct('th06mp').peerTransportGlobal]={peers:new Map(),relay:{readyState:1}};
+ f.native[api.multiplayerConfigForProduct(product).peerTransportGlobal]={peers:new Map(),relay:{readyState:1}};
  await React.act(async()=>f.native.emit('first-frame'));
  await until(()=>session.getSnapshot().roomLaunchStage===null,'player first frame and gameplay path settled');
  assert.ok(f.fullscreen === (nativeFullscreen ? node('#player') : null), 'Start fullscreen state: ' + JSON.stringify({element: f.fullscreen?.id, classes: node('#player').className, expanded: session.getSnapshot().roomPlayerExpanded, events: f.order.filter(event => event.startsWith('fullscreen'))}));
@@ -3623,7 +3634,11 @@ for (const mobileDevice of [false,true]) for (const nativeFullscreen of [true,fa
  assert.equal(node('.room-workspace-preparation').hidden,true);
  assert.ok(!env.document.querySelector('#fullscreenToggle'), 'The room picture uses the room fullscreen action');
  assert.ok(node('.room-workspace-fullscreen'));
- assert.equal(node('#player').classList.contains('pc98-room-touch-active'), false);
+ assert.equal(node('#player').dataset.roomTouch, tabletTouch ? 'th09' : undefined);
+ if(tabletTouch){
+  assert.equal(node('#player').classList.contains('touch-enabled'),true,'the live touch preference survives the Player class change');
+  await assertTh09TouchActions(f.outbound);
+ }
  assert.equal(frame.hasAttribute('inert'),false,'embedded Runtime stays active for native spectator initialization');
  assert.equal(frame.tabIndex,-1);
  assert.equal(frame.contentDocument.dispatchEvent(new env.window.KeyboardEvent('keyup',{code:'KeyZ',bubbles:true,cancelable:true})),true,'embedded Runtime can still clear synthetic keyboard transitions');
@@ -3666,6 +3681,27 @@ for (const mobileDevice of [false,true]) for (const nativeFullscreen of [true,fa
   assert.equal(session.getRuntime().getSnapshot().epoch, epoch);
   assert.equal(f.outbound.filter(m => m.command === 'return-room').length, 0);
  }
+});
+
+test('TH09 solo keeps tablet touch controls and the same game frame after fullscreen exit',async()=>{
+ const f=await mountBrowser({initial:'/?game=th09',host:developmentAcquisitionHost(['th09']),seedPackages:['th09'],
+  mobileDevice:true,touchDevice:true,seedStorage(storage){
+   storage.values.set(api.gamePreferenceStorageKey('th09'),JSON.stringify({music:'none',options:{touchEnabled:true,touchFocusMode:'hold-button'}}));
+  }});
+ const session=api.getTestSession();
+ await until(()=>node('#launchText').textContent===api.translate(session.getSnapshot().locale,'action.start')&&!node('#launch').disabled,'installed TH09 is ready to start');
+ await click('#launch');
+ if(node('#decisionDialog').open)await click('#decisionConfirm');
+ await until(()=>session.getRuntime().getSnapshot().launched,'TH09 solo launched',15_000);
+ assert.equal(f.fullscreen,node('#player'));
+ const frame=node('#gameFrame'),epoch=session.getRuntime().getSnapshot().epoch;
+ await React.act(async()=>env.document.exitFullscreen());
+ assert.ok(node('#player').classList.contains('touch-enabled'));
+ assert.equal(node('#player').hasAttribute('data-room-touch'),false);
+ for(const id of ['#touchFire','#touchBomb','#touchFocus'])assert.equal(node(id).hidden,false);
+ await assertTh09TouchActions(f.outbound);
+ assert.equal(node('#gameFrame'),frame);
+ assert.equal(session.getRuntime().getSnapshot().epoch,epoch);
 });
 
 for (const device of [

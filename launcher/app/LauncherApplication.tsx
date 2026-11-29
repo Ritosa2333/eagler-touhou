@@ -105,6 +105,8 @@ export interface LauncherHost {
   replayWorkspace?: boolean;
   roomWorkspace?: boolean;
   roomGameplayKeyboard?: boolean;
+  gameplayTouchOpacity?: number;
+  gameplayTouchJoystick?: boolean;
   roomPlayerExpanded?: boolean;
   runtimeLaunched?: boolean;
   titleOverlayOpen?: boolean;
@@ -457,6 +459,9 @@ function LauncherSurfaces({ host }: { host: LauncherHost }) {
       <PlayerSurface
         roomWorkspace={roomWorkspace}
         roomGameplayKeyboard={host.roomGameplayKeyboard}
+        gameplayTouchOpacity={navigation.surface === 'touch' || host.replayWorkspace
+          ? undefined : host.gameplayTouchOpacity}
+        gameplayTouchJoystick={host.gameplayTouchJoystick}
         replayWorkspace={host.replayWorkspace}
         preview={host.bootTouchPreview}
         previewImage={host.bootTouchPreviewImage}
