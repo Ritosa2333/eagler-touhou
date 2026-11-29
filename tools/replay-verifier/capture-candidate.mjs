@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {resolve} from 'node:path';
+import {basename, dirname, resolve} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {createHash} from 'node:crypto';
 import {core,memory,root} from '../../web/tests/cpp/helpers.mjs';
@@ -12,15 +12,34 @@ const option=name=>{const i=process.argv.indexOf(name);return i<0?null:process.a
 const lane=option('--lane')||'all',ids=option('--case')?[option('--case')]:lane==='all'?Object.values(corpus.suites).flat():corpus.suites[lane];
 const out=resolve(option('--output')||resolve(repo,'artifacts/replay-verifier/candidate'));
 if(!ids)throw Error('Unknown suite');
+const target = JSON.parse(readFileSync(resolve(root, 'target.json'), 'utf8'));
+const originalDir = option('--original') ?? dirname(resolve(root, target.executable));
+const original = {
+  executable: readFileSync(resolve(originalDir, basename(target.executable))),
+  resource: readFileSync(resolve(originalDir, 'th11.dat')),
+};
+const demoDir = option('--demo-dir');
+const corePath = resolve(process.env.TH11_CORE_TEST_FILE ?? resolve(root, 'artifacts/cpp/game-core-test.wasm'));
+const coreSha256 = createHash('sha256').update(readFileSync(corePath)).digest('hex');
 for(const id of ids){
   const fixture=corpus.cases.find(f=>f.id===id);if(!fixture)throw Error('Unknown fixture');
-  const raw=readFileSync(resolve(repo,fixture.source));if(fixture.replaySha256)assert.equal(createHash('sha256').update(raw).digest('hex'),fixture.replaySha256);
-  const c=await core(),rp=c.allocate(raw.length),r=c.replay_create(),archive=readFileSync(resolve(root,'../[th11] 东方地灵殿 (汉化版+日文版)/th11.dat')),
+  const replayPath = demoDir && fixture.kind === 'demo'
+    ? resolve(demoDir, basename(fixture.source))
+    : resolve(repo, fixture.source);
+  const raw = readFileSync(replayPath);
+  const sampleIdentity = identity(root, raw, original);
+  if (fixture.replaySha256) assert.equal(sampleIdentity.replaySha256, fixture.replaySha256);
+  const c=await core(),rp=c.allocate(raw.length),r=c.replay_create(),archive=original.resource,
     data=c.allocate(archive.length),resources=c.resources_create(),session=c.game_session_create(),render=c.comp_create();
   memory(c,rp,raw.length).set(raw);assert.equal(c.replay_open(r,rp,raw.length),1);
   const decoded=Buffer.from(memory(c,c.replay_data(r),c.replay_size(r))),stages=[];
   for(let stage=1;stage<=7;stage++){const p=c.replay_stage(r,stage);if(p){const offset=new DataView(c.memory.buffer).getUint32(p+4,true);stages.push({stage,offset,frames:decoded.readUInt32LE(offset+4)});}}
-  const stream=new TraceCapture(resolve(out,id+'.candidate.jsonl'),{identity:identity(root,raw),provider:'th11/current-wasi-core',categories:['economy','player','rng','entities']});
+  const stream = new TraceCapture(resolve(out, id + '.candidate.jsonl'), {
+    identity: sampleIdentity,
+    provider: 'th11/current-wasi-core',
+    provenance: {coreSha256},
+    categories: ['economy', 'player', 'rng', 'entities'],
+  });
   memory(c,data,archive.length).set(archive);assert.equal(c.resources_open(resources,data,archive.length),1);
   assert.equal(c.game_session_replay(session,resources,rp,raw.length,stages[0].stage,1),1);
   const budget=stages.reduce((sum,s)=>sum+s.frames,0)+5000,visited=[];
