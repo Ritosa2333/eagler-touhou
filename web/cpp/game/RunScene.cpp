@@ -303,6 +303,9 @@ bool RunScene::initialize(const HudEntryContext& hud_context) {
         return fail(battle.error().empty() ? "Stage battle load failed" : battle.error());
     if (!restore_after_player_prepare && !presentation->initialize_player_effects(battle))
         return fail(presentation->error());
+    if (hud_context.new_run && battle.player_character() == 3 && battle.seat_count < 2 &&
+        !presentation->warm_player_options())
+        return fail(presentation->error());
     battle.reimu_bomb_orb_birth = [this](StageBattle& active, i32 index) {
         return presentation->reimu_bomb_orb_birth(active, index);
     };
