@@ -7,6 +7,7 @@ import type {BrowserSession} from '../../session/browser-session';
 import type {GameDownload} from '../../models/game-downloads';
 import type {GameInstallPlan, InstallResource} from '../../services/game-installation';
 import {preparationErrorText} from '../../services/package-acquisition';
+import {ConfirmationDialog} from '../ConfirmationDialog';
 import './game-install-dialog.css';
 
 // Original releases only: remasters may use incompatible resource formats.
@@ -77,15 +78,13 @@ export function GameInstallDialog({session,job,onClose}: {session:BrowserSession
   return <Dialog open onOpenChange={open=>{if (!open && !busy) onClose();}}>
     <DialogContent className="game-install-dialog" showClose={!busy}
       onCloseAutoFocus={event=>{event.preventDefault();document.getElementById('launch')?.focus({preventScroll:true});}}>
-      <DialogTitle>{t(missingRequired?'installResources.missingTitle':'installResources.title')}</DialogTitle>
-      {missingRequired && <>
-        <DialogDescription className="install-required-warning"><CircleAlert aria-hidden="true"/>{t('installResources.missingRequired')}</DialogDescription>
-        <footer>
-          {acquisitionUrl && <Button asChild><a href={acquisitionUrl} target="_blank" rel="noopener noreferrer">{t('installResources.acquire')}<small>{t('installResources.visit')} {new URL(acquisitionUrl).hostname.replace(/^store\./,'')}</small></a></Button>}
-          <Button variant="primary" autoFocus onClick={()=>{setMissingRequired(false);picker.current?.click();}}>{t('installResources.returnImport')}</Button>
-        </footer>
-      </>}
-      <div hidden={missingRequired}>
+      <DialogTitle>{t('installResources.title')}</DialogTitle>
+      <ConfirmationDialog open={missingRequired} idPrefix="installRequired" variant="browser-warning"
+        title={t('installResources.missingTitle')} message={t('installResources.missingRequired')}
+        cancelText={acquisitionUrl?`${t('installResources.acquire')} (${t('installResources.visit')} ${new URL(acquisitionUrl).hostname.replace(/^store\./,'')})`:''}
+        cancelHref={acquisitionUrl??undefined} hideCancel={!acquisitionUrl}
+        confirmText={t('installResources.returnImport')} onCancel={()=>setMissingRequired(false)}
+        onConfirm={()=>{setMissingRequired(false);picker.current?.click();}}/>
       {!plan && !error && <p role="status">{t('player.loading')}</p>}
       {plan && <>
         <section aria-labelledby={`${id}-required`}>
@@ -141,7 +140,6 @@ export function GameInstallDialog({session,job,onClose}: {session:BrowserSession
         }}><Download aria-hidden="true"/>{t('action.download')}</Button>
         </div>
       </footer>
-      </div>
     </DialogContent>
   </Dialog>;
 }
