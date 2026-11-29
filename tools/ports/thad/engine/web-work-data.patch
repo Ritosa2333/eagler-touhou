@@ -1,0 +1,91 @@
+--- a/source/GcLib/gstd/ScriptClient.cpp
++++ b/source/GcLib/gstd/ScriptClient.cpp
+@@ -1295,13 +1295,38 @@
+ 	commonDataManager->SetDefaultAreaName(name);
+ 	return value();
+ }
++namespace {
++std::string CommonDataKey(const value& key)
++{
++#ifdef __EMSCRIPTEN__
++	// Short ASCII keys have the same byte representation in CP932.
++	// All other keys retain the original VM formatting and conversion.
++	auto* type = key.has_data() ? key.get_type() : nullptr;
++	if (type && type->get_kind() == type_data::tk_array &&
++		type->get_element()->get_kind() == type_data::tk_char) {
++		char bytes[32];
++		const auto count = key.length_as_array();
++		if (count <= sizeof(bytes)) {
++			unsigned i = 0;
++			for (; i < count; ++i) {
++				const auto ch = static_cast<unsigned>(key.index_as_array(i).as_char());
++				if (ch == 0 || ch > 0x7f) break;
++				bytes[i] = static_cast<char>(ch);
++			}
++			if (i == count) return std::string(bytes, count);
++		}
++	}
++#endif
++	return to_mbcs(key.as_string());
++}
++}
+ value ScriptClientBase::Func_SetCommonData(script_machine* machine, int argc, value const* argv)
+ {
+ 	ScriptClientBase* script = (ScriptClientBase*)machine->data;
+ 	ScriptCommonDataManager* commonDataManager = script->GetCommonDataManager();
+ 	std::string area = commonDataManager->GetDefaultAreaName();
+ 
+-	std::string key = to_mbcs(argv[0].as_string());
++	std::string key = CommonDataKey(argv[0]);
+ 	value val = argv[1];
+ 	if (!commonDataManager->IsExists(area))
+ 		return value();
+@@ -1315,13 +1340,13 @@
+ 	ScriptCommonDataManager* commonDataManager = script->GetCommonDataManager();
+ 	std::string area = commonDataManager->GetDefaultAreaName();
+ 
+-	std::string key = to_mbcs(argv[0].as_string());
+-	value dv = argv[1];
++	std::string key = CommonDataKey(argv[0]);
+ 	gstd::ref_count_ptr<ScriptCommonData> data = commonDataManager->GetData(area);
+ 	if (data == NULL)
+-		return dv;
++		return argv[1];
+ 	value result;
+-	return data->TryGetValue(key, result) ? result : dv;
++	if (data->TryGetValue(key, result)) return result;
++	return argv[1];
+ }
+ value ScriptClientBase::Func_ClearCommonData(script_machine* machine, int argc, value const* argv)
+ {
+@@ -1353,8 +1378,8 @@
+ 	ScriptClientBase* script = (ScriptClientBase*)machine->data;
+ 	ScriptCommonDataManager* commonDataManager = script->GetCommonDataManager();
+ 
+-	std::string area = to_mbcs(argv[0].as_string());
+-	std::string key = to_mbcs(argv[1].as_string());
++	std::string area = CommonDataKey(argv[0]);
++	std::string key = CommonDataKey(argv[1]);
+ 	value val = argv[2];
+ 
+ 	if (!commonDataManager->IsExists(area))
+@@ -1368,14 +1393,14 @@
+ 	ScriptClientBase* script = (ScriptClientBase*)machine->data;
+ 	ScriptCommonDataManager* commonDataManager = script->GetCommonDataManager();
+ 
+-	std::string area = to_mbcs(argv[0].as_string());
+-	std::string key = to_mbcs(argv[1].as_string());
+-	value dv = argv[2];
++	std::string area = CommonDataKey(argv[0]);
++	std::string key = CommonDataKey(argv[1]);
+ 	gstd::ref_count_ptr<ScriptCommonData> data = commonDataManager->GetData(area);
+ 	if (data == NULL)
+-		return dv;
++		return argv[2];
+ 	value result;
+-	return data->TryGetValue(key, result) ? result : dv;
++	if (data->TryGetValue(key, result)) return result;
++	return argv[2];
+ }
+ value ScriptClientBase::Func_ClearAreaCommonData(script_machine* machine, int argc, value const* argv)
+ {

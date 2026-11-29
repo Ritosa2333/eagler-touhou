@@ -56,6 +56,12 @@ th02–th05 的独立项目以 DOSBox-X PC-98 核心提供浏览器单机、合�
 | <img src="../launcher/docs/assets/game-covers/thumbnails/th175.jpg" width="40" height="40" alt="东方刚欲异闻"> | **[th175] 東方剛欲異聞** | ![Unassigned][unassigned] | - | - | - |
 | <img src="../launcher/docs/assets/game-covers/thumbnails/th185.jpg" width="40" height="40" alt="弹幕狂们的黑市"> | **[th185] バレットフィリア達の闇市場** | ![Unassigned][unassigned] | - | - | - |
 
+## 同人作品
+
+| 作品 | Web 适配 |
+| --- | --- |
+| **[thAD] 東方鳥王国 ～ Assassination Dictatorship. v1.10a** | [单机预览](../tools/ports/thad/README.md) · [多人预览](../tools/ports/thad/README.md#多人联机) |
+
 ## 适配详情
 
 ## [th09] 東方花映塚 v1.50a

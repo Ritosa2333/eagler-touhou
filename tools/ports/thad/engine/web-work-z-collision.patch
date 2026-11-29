@@ -1,0 +1,193 @@
+--- a/source/TouhouDanmakufu/Common/StgIntersection.hpp
++++ b/source/TouhouDanmakufu/Common/StgIntersection.hpp
+@@ -34,7 +34,7 @@
+ 		virtual ~StgIntersectionManager();
+ 		void Work();
+ 
+-		void AddTarget(ref_count_ptr<StgIntersectionTarget>::unsync target);
++		void AddTarget(const ref_count_ptr<StgIntersectionTarget>::unsync& target);
+ 		void AddEnemyTargetToShot(ref_count_ptr<StgIntersectionTarget>::unsync target);
+ 		void AddEnemyTargetToPlayer(ref_count_ptr<StgIntersectionTarget>::unsync target);
+ 		std::vector<StgIntersectionTargetPoint>* GetAllEnemyTargetPoint(){return &listEnemyTargetPoint_;}
+@@ -85,9 +85,9 @@
+ 		StgIntersectionSpace();
+ 		virtual ~StgIntersectionSpace();
+ 		bool Initialize(int level, int left, int top, int right, int bottom);
+-		bool RegistTarget(int type, ref_count_ptr<StgIntersectionTarget>::unsync& target);
+-		bool RegistTargetA(ref_count_ptr<StgIntersectionTarget>::unsync& target){return RegistTarget(TYPE_A, target);}
+-		bool RegistTargetB(ref_count_ptr<StgIntersectionTarget>::unsync& target){return RegistTarget(TYPE_B, target);}
++		bool RegistTarget(int type, const ref_count_ptr<StgIntersectionTarget>::unsync& target, const RECT& rect);
++		bool RegistTargetA(const ref_count_ptr<StgIntersectionTarget>::unsync& target, const RECT& rect){return RegistTarget(TYPE_A, target, rect);}
++		bool RegistTargetB(const ref_count_ptr<StgIntersectionTarget>::unsync& target, const RECT& rect){return RegistTarget(TYPE_B, target, rect);}
+ 		void ClearTarget();
+ 		ref_count_ptr<StgIntersectionCheckList>::unsync CreateIntersectionCheckList();
+ };
+--- a/source/TouhouDanmakufu/Common/StgIntersection.cpp
++++ b/source/TouhouDanmakufu/Common/StgIntersection.cpp
+@@ -87,62 +87,64 @@
+ 			StringUtility::Format(L"used=%4d, cache=%4d, total=%4d check=%4d", countUsed, countCache, countUsed+countCache, totalCheck ));
+ 	}
+ }
+-void StgIntersectionManager::AddTarget(ref_count_ptr<StgIntersectionTarget>::unsync target)
+-{
++void StgIntersectionManager::AddTarget(const ref_count_ptr<StgIntersectionTarget>::unsync& target)
++{
++	auto* object = target.GetPointer();
+ 	//SPACE_PLAYER_ENEMY = 0,//自機-敵、敵弾
+ 	//SPACE_PLAYERSOHT_ENEMY,//自弾,スペル-敵
+ 	//SPACE_PLAYERSHOT_ENEMYSHOT,//自弾,スペル-敵弾
+ 
+-	target->SetMortonNumber(-1);
+-	//target->ClearObjectIntersectedIdList();
+-
+-	int type = target->GetTargetType();
++	object->SetMortonNumber(-1);
++	//object->ClearObjectIntersectedIdList();
++
++	const RECT rect = object->GetIntersectionSapceRect();
++	int type = object->GetTargetType();
+ 	switch(type)
+ 	{
+ 		case StgIntersectionTarget::TYPE_PLAYER:
+ 		{
+-			listSpace_[SPACE_PLAYER_ENEMY]->RegistTargetA(target);
++			listSpace_[SPACE_PLAYER_ENEMY]->RegistTargetA(target, rect);
+ 			break;
+ 		}
+ 		
+ 		case StgIntersectionTarget::TYPE_PLAYER_SHOT:
+ 		case StgIntersectionTarget::TYPE_PLAYER_SPELL:
+ 		{
+-			listSpace_[SPACE_PLAYERSOHT_ENEMY]->RegistTargetA(target);
++			listSpace_[SPACE_PLAYERSOHT_ENEMY]->RegistTargetA(target, rect);
+ 
+ 			//弾消し能力付加なら
+ 			bool bEraseShot = false;
+ 			if(type == StgIntersectionTarget::TYPE_PLAYER_SHOT)
+ 			{
+-				StgShotObject* shot = (StgShotObject*)target->GetObject().GetPointer();
++				StgShotObject* shot = (StgShotObject*)object->GetObject().GetPointer();
+ 				if(shot != NULL)
+ 					bEraseShot = shot->IsEraseShot();
+ 			}
+ 			else if(type == StgIntersectionTarget::TYPE_PLAYER_SPELL)
+ 			{
+-				StgPlayerSpellObject* spell = (StgPlayerSpellObject*)target->GetObject().GetPointer();
++				StgPlayerSpellObject* spell = (StgPlayerSpellObject*)object->GetObject().GetPointer();
+ 				if(spell != NULL)
+ 					bEraseShot = spell->IsEraseShot();
+ 			}
+ 
+ 			if(bEraseShot)
+ 			{
+-				listSpace_[SPACE_PLAYERSHOT_ENEMYSHOT]->RegistTargetA(target);
++				listSpace_[SPACE_PLAYERSHOT_ENEMYSHOT]->RegistTargetA(target, rect);
+ 			}
+ 			break;
+ 		}
+ 
+ 		case StgIntersectionTarget::TYPE_ENEMY:
+ 		{
+-			listSpace_[SPACE_PLAYER_ENEMY]->RegistTargetB(target);
+-			listSpace_[SPACE_PLAYERSOHT_ENEMY]->RegistTargetB(target);
++			listSpace_[SPACE_PLAYER_ENEMY]->RegistTargetB(target, rect);
++			listSpace_[SPACE_PLAYERSOHT_ENEMY]->RegistTargetB(target, rect);
+ 
+ 			ref_count_ptr<StgIntersectionTarget_Circle>::unsync circle =
+ 				ref_count_ptr<StgIntersectionTarget_Circle>::unsync::DownCast(target);
+ 			if(circle != NULL)
+ 			{
+ 				ref_count_weak_ptr<StgEnemyObject>::unsync objEnemy = 
+-					ref_count_weak_ptr<StgEnemyObject>::unsync::DownCast(target->GetObject());
++					ref_count_weak_ptr<StgEnemyObject>::unsync::DownCast(object->GetObject());
+ 				if(objEnemy != NULL)
+ 				{
+ 					int idObject = objEnemy->GetObjectID();
+@@ -159,8 +161,8 @@
+ 
+ 		case StgIntersectionTarget::TYPE_ENEMY_SHOT:
+ 		{
+-			listSpace_[SPACE_PLAYER_ENEMY]->RegistTargetB(target);
+-			listSpace_[SPACE_PLAYERSHOT_ENEMYSHOT]->RegistTargetB(target);
++			listSpace_[SPACE_PLAYER_ENEMY]->RegistTargetB(target, rect);
++			listSpace_[SPACE_PLAYERSHOT_ENEMYSHOT]->RegistTargetB(target, rect);
+ 			break;
+ 		}
+ 	}
+@@ -175,7 +177,7 @@
+ 	{
+ 		case StgIntersectionTarget::TYPE_ENEMY:
+ 		{
+-			listSpace_[SPACE_PLAYERSOHT_ENEMY]->RegistTargetB(target);
++			listSpace_[SPACE_PLAYERSOHT_ENEMY]->RegistTargetB(target, target->GetIntersectionSapceRect());
+ 
+ 			ref_count_ptr<StgIntersectionTarget_Circle>::unsync circle = 
+ 				ref_count_ptr<StgIntersectionTarget_Circle>::unsync::DownCast(target);
+@@ -208,7 +210,7 @@
+ 	{
+ 		case StgIntersectionTarget::TYPE_ENEMY:
+ 		{
+-			listSpace_[SPACE_PLAYER_ENEMY]->RegistTargetB(target);
++			listSpace_[SPACE_PLAYER_ENEMY]->RegistTargetB(target, target->GetIntersectionSapceRect());
+ 			break;
+ 		}
+ 	}
+@@ -412,20 +414,20 @@
+ 
+ 	return true;
+ }
+-bool StgIntersectionSpace::RegistTarget(int type, ref_count_ptr<StgIntersectionTarget>::unsync& target)
+-{
+-	RECT rect = target->GetIntersectionSapceRect();
++bool StgIntersectionSpace::RegistTarget(int type, const ref_count_ptr<StgIntersectionTarget>::unsync& target, const RECT& rect)
++{
++	auto* object = target.GetPointer();
+ 	if(rect.right < spaceLeft_ || rect.bottom < spaceTop_ ||
+ 		rect.left > (spaceLeft_ + spaceWidth_) || rect.top > (spaceTop_ + spaceHeight_))
+ 		return false;
+ 
+ 	// オブジェクトの境界範囲から登録モートン番号を算出
+ 	bool res = false;
+-	int index = target->GetMortonNumber();
++	int index = object->GetMortonNumber();
+ 	if(index < 0)
+ 	{
+ 		index = _GetMortonNumber(rect.left, rect.top, rect.right, rect.bottom);
+-		target->SetMortonNumber(index);
++		object->SetMortonNumber(index);
+ 	}
+ 
+ 	if(index >= 0 && index < countCell_ )
+@@ -657,11 +659,8 @@
+ }
+ void StgIntersectionObject::RegistIntersectionRelativeTarget(StgIntersectionManager* manager)
+ {
+-	for(int iTarget = 0 ; iTarget < listRelativeTarget_.size() ; iTarget++)
+-	{
+-		ref_count_ptr<StgIntersectionTarget>::unsync target = listRelativeTarget_[iTarget];
++	for (const auto& target : listRelativeTarget_)
+ 		manager->AddTarget(target);
+-	}
+ }
+ int StgIntersectionObject::GetDxScriptObjectID()
+ {
+--- a/source/TouhouDanmakufu/Common/StgShot.cpp
++++ b/source/TouhouDanmakufu/Common/StgShot.cpp
+@@ -1164,7 +1164,7 @@
+ 	bool bInvalid = true;
+ 	for(int iCircle = 0 ; iCircle < listCircle->size() ; iCircle++)
+ 	{
+-		ref_count_ptr<StgIntersectionTarget>::unsync target = GetIntersectionRelativeTarget(iCircle);
++		const auto& target = listRelativeTarget_[iCircle];
+ 		StgIntersectionTarget_Circle* cTarget = (StgIntersectionTarget_Circle*)target.GetPointer();
+ 
+ 		DxCircle circle = listCircle->at(iCircle);
+@@ -1196,7 +1196,7 @@
+ 		//自弾の場合は登録
+ 		bInvalid = false;
+ 	}
+-	else
++	else if (bInvalid)
+ 	{
+ 		//自機の移動範囲が負の値が可能であれば敵弾でも登録
+ 		ref_count_ptr<StgPlayerObject>::unsync player = stageController_->GetPlayerObject();

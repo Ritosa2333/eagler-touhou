@@ -1,0 +1,120 @@
+--- a/source/GcLib/directx/DxScript.hpp
++++ b/source/GcLib/directx/DxScript.hpp
+@@ -612,7 +612,7 @@
+ 			gstd::ref_count_ptr<Texture> _GetTexture(std::wstring name);
+ 
+ 		public:
+-			DxScript();
++			explicit DxScript(const gstd::ref_count_ptr<DxScriptObjectManager>& manager = {});
+ 			virtual ~DxScript();
+ 
+ 			void SetObjectManager(gstd::ref_count_ptr<DxScriptObjectManager> manager){objManager_ = manager;}
+--- a/source/GcLib/directx/DxScript.cpp
++++ b/source/GcLib/directx/DxScript.cpp
+@@ -1673,10 +1673,12 @@
+ 
+ };
+ 
+-DxScript::DxScript()
++DxScript::DxScript(const gstd::ref_count_ptr<DxScriptObjectManager>& manager)
++	: objManager_(manager)
+ {
+ 	_AddFunction(dxFunction, sizeof(dxFunction) / sizeof(function));
+-	objManager_ = new DxScriptObjectManager();
++	if (objManager_ == NULL)
++		objManager_ = new DxScriptObjectManager();
+ }
+ DxScript::~DxScript()
+ {
+--- a/source/GcLib/directx/ScriptManager.hpp
++++ b/source/GcLib/directx/ScriptManager.hpp
+@@ -90,7 +90,7 @@
+ 	};
+ 
+ public:
+-	ManagedScript();
++	explicit ManagedScript(const gstd::ref_count_ptr<DxScriptObjectManager>& manager = {});
+ 	virtual void SetScriptManager(ScriptManager* manager);
+ 	virtual void SetScriptParameter(gstd::ref_count_ptr<ManagedScriptParameter> param) { scriptParam_ = param; }
+ 	gstd::ref_count_ptr<ManagedScriptParameter> GetScriptParameter() { return scriptParam_; }
+--- a/source/GcLib/directx/ScriptManager.cpp
++++ b/source/GcLib/directx/ScriptManager.cpp
+@@ -380,7 +380,8 @@
+ 	{"NotifyEventAll", ManagedScript::Func_NotifyEventAll, 2},
+ 
+ };
+-ManagedScript::ManagedScript()
++ManagedScript::ManagedScript(const gstd::ref_count_ptr<DxScriptObjectManager>& manager)
++	: DxScript(manager)
+ {
+ 	scriptManager_ = NULL;
+ 	_AddFunction(commonFunction, sizeof(commonFunction) / sizeof(function));
+--- a/source/TouhouDanmakufu/Common/DnhScript.hpp
++++ b/source/TouhouDanmakufu/Common/DnhScript.hpp
+@@ -11,7 +11,7 @@
+ {
+ 
+ 	public:
+-		DnhScript();
++		explicit DnhScript(const gstd::ref_count_ptr<DxScriptObjectManager>& manager = {});
+ };
+ 
+ #endif
+--- a/source/TouhouDanmakufu/Common/DnhScript.cpp
++++ b/source/TouhouDanmakufu/Common/DnhScript.cpp
+@@ -26,7 +26,8 @@
+ 	{"VK_USER_ID_STAGE", constant<EDirectInput::VK_USER_ID_STAGE>::func, 0},
+ 	{"VK_USER_ID_PLAYER", constant<EDirectInput::VK_USER_ID_PLAYER>::func, 0},
+ };
+-DnhScript::DnhScript()
++DnhScript::DnhScript(const gstd::ref_count_ptr<DxScriptObjectManager>& manager)
++	: ManagedScript(manager)
+ {
+ 	_AddFunction(dnhFunction, sizeof(dnhFunction) / sizeof(function));
+ }
+--- a/source/TouhouDanmakufu/Common/StgControlScript.hpp
++++ b/source/TouhouDanmakufu/Common/StgControlScript.hpp
+@@ -89,7 +89,8 @@
+ 		std::map<std::wstring, ref_count_ptr<ScriptInformation> > mapScriptInfo_;
+ 
+ 	public:
+-		StgControlScript(StgSystemController* systemController);
++		explicit StgControlScript(StgSystemController* systemController,
++			const gstd::ref_count_ptr<DxScriptObjectManager>& manager = {});
+ 
+ 		//STG制御共通関数：共通データ
+ 		static gstd::value Func_SaveCommonDataAreaA1(gstd::script_machine* machine, int argc, gstd::value const * argv);
+--- a/source/TouhouDanmakufu/Common/StgControlScript.cpp
++++ b/source/TouhouDanmakufu/Common/StgControlScript.cpp
+@@ -155,7 +155,9 @@
+ 	{"RESULT_RETRY", constant<StgControlScript::RESULT_RETRY>::func, 0},
+ 	{"RESULT_SAVE_REPLAY", constant<StgControlScript::RESULT_SAVE_REPLAY>::func, 0},
+ };
+-StgControlScript::StgControlScript(StgSystemController* systemController)
++StgControlScript::StgControlScript(StgSystemController* systemController,
++	const gstd::ref_count_ptr<DxScriptObjectManager>& manager)
++	: DnhScript(manager)
+ {
+ 	systemController_ = systemController;
+ 	scriptManager_ = NULL;
+--- a/source/TouhouDanmakufu/Common/StgStageScript.cpp
++++ b/source/TouhouDanmakufu/Common/StgStageScript.cpp
+@@ -553,7 +553,8 @@
+ 
+ 	{"NO_CHANGE", constant<StgMovePattern::NO_CHANGE>::func, 0},
+ };
+-StgStageScript::StgStageScript(StgStageController* stageController) : StgControlScript(stageController->GetSystemController())
++StgStageScript::StgStageScript(StgStageController* stageController)
++	: StgControlScript(stageController->GetSystemController(), stageController->GetMainObjectManager())
+ {
+ 	stageController_ = stageController;
+ 
+@@ -564,8 +565,6 @@
+ 	mt_ = info->GetMersenneTwister();
+ 
+ 	scriptManager_ = stageController_->GetScriptManagerP();
+-	StgStageScriptManager* scriptManager = (StgStageScriptManager*)scriptManager_;
+-	SetObjectManager(scriptManager->GetObjectManager());
+ }
+ StgStageScript::~StgStageScript()
+ {

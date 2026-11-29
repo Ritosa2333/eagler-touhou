@@ -1,0 +1,542 @@
+--- a/source/GcLib/portable/Audio.cpp
++++ b/source/GcLib/portable/Audio.cpp
+@@ -2,7 +2,9 @@
+ #include <SDL3/SDL.h>
+ #include <emscripten.h>
+ #include <vorbis/vorbisfile.h>
++#include <algorithm>
+ #include <array>
++#include <utility>
+ #include <cmath>
+ #include <limits>
+ 
+@@ -34,7 +36,7 @@
+ long VorbisTell(void* source){return static_cast<long>(static_cast<EncodedAudio*>(source)->offset);}
+ constexpr std::size_t VorbisWindowFrames=4096;
+ 
+-std::shared_ptr<AudioClip> DecodeAudio(const std::vector<char>& bytes) {
++std::shared_ptr<AudioClip> DecodeAudio(std::vector<char> bytes) {
+     if(bytes.size()<12)throw std::runtime_error("Truncated audio file");
+     auto clip=std::make_shared<AudioClip>();
+     if(std::memcmp(bytes.data(),"OggS",4)==0){
+@@ -46,14 +48,16 @@
+             if(!info||info->channels<1||info->channels>2||info->rate<8000||info->rate>192000)throw std::runtime_error("Unsupported Vorbis channel count or sample rate");
+             clip->channels=info->channels;clip->rate=info->rate;clip->streamed=true;
+             ogg_int64_t frames=ov_pcm_total(&file,-1);
+-            if(frames<0||frames>static_cast<ogg_int64_t>(clip->rate)*60*30)throw std::runtime_error("Vorbis duration exceeds the Web decode limit");
++            const auto fullDecodeLimit=static_cast<ogg_int64_t>(clip->rate)*60*30;
++            if(frames<0||frames>static_cast<ogg_int64_t>(clip->rate)*60*60)throw std::runtime_error("Vorbis duration exceeds the Web decode limit");
+             clip->frameCount=static_cast<std::size_t>(frames);
+             // Long music tracks must not be decoded synchronously on the game
+             // thread. Keep the compressed bytes and give each voice a small
+             // Vorbis decode window instead. Short OGG effects stay resident.
+-            if(!gVorbisFullDecode&&frames>static_cast<ogg_int64_t>(clip->rate)*20){
+-                clip->encodedVorbis=std::make_shared<std::vector<char>>(bytes);
++            if(frames>fullDecodeLimit||(!gVorbisFullDecode&&frames>static_cast<ogg_int64_t>(clip->rate)*20)){
++                clip->encodedVorbis=std::make_shared<std::vector<char>>();
+                 ov_clear(&file);
++                clip->encodedVorbis->swap(bytes);
+                 return clip;
+             }
+             clip->samples.reserve(static_cast<std::size_t>(frames)*clip->channels);
+@@ -111,7 +115,19 @@
+             if(ov_pcm_seek(&file_,static_cast<ogg_int64_t>(frame))!=0)
+                 throw std::runtime_error("Cannot seek streaming Vorbis window");
+         }
+-        start_=frame;frames_=0;buffer_.clear();
++        // Stereo resampling reads both ends of each interval for each channel.
++        // Retain the previous endpoint when moving to the next decode window.
++        if (frames_ && frame == start_ + frames_) {
++            const auto channels = static_cast<std::size_t>(clip_->channels);
++            if (frames_ > 1) std::copy_n(buffer_.end() - channels, channels, buffer_.begin());
++            buffer_.resize(channels);
++            start_ = frame - 1;
++            frames_ = 1;
++        } else {
++            start_ = frame;
++            frames_ = 0;
++            buffer_.clear();
++        }
+         buffer_.reserve(VorbisWindowFrames*clip_->channels);
+         int section=0;
+         while(frames_<VorbisWindowFrames){
+@@ -166,7 +182,7 @@
+         if(reader==NULL||!reader->Open()){Logger::WriteTop(ErrorUtility::GetFileNotFoundErrorMessage(path));return NULL;}
+         int size=reader->GetFileSize();if(size<=0||size>256*1024*1024)throw std::runtime_error("Invalid encoded audio size");
+         std::vector<char> bytes(size);if(reader->Read(bytes.data(),size)!=static_cast<DWORD>(size))throw std::runtime_error("Incomplete audio archive read");
+-        clip=portable::DecodeAudio(bytes);clips_[path]=clip;
++        clip=portable::DecodeAudio(std::move(bytes));clips_[path]=clip;
+         const double decodeMs=emscripten_get_now()-decodeBegin;
+         auto pathUtf8=StringUtility::ConvertWideToMulti(path,CP_UTF8);
+         std::printf("[Woo audio] %s %s (%zu frames, %.1f ms)\n",clip->encodedVorbis?"opened stream":"decoded",pathUtf8.c_str(),clip->Frames(),decodeMs);
+@@ -179,7 +195,6 @@
+ #endif
+     }
+     gstd::ref_count_ptr<SoundPlayer> player=new SoundPlayer();player->manager_=this;player->path_=path;player->clip_=clip;player->streaming_=clip->streamed;
+-    if(clip->encodedVorbis)player->vorbis_=std::make_unique<portable::VorbisStream>(clip);
+     mapPlayer_[path].push_back(player);return player;
+ }
+ bool DirectSoundManager::AddSoundInfoFromFile(std::wstring path){
+@@ -212,6 +227,7 @@
+ bool SoundPlayer::Play(PlayStyle& style){
+     if(!clip_||bDelete_)return false;
+     if(streaming_&&playing_)return true;
++    if(clip_->encodedVorbis && !vorbis_) vorbis_=std::make_unique<portable::VorbisStream>(clip_);
+     if(bFadeDelete_)rateVolume_=100;
+     bFadeDelete_=false;rateVolumeFadePerSec_=0;
+     bLoop_=style.IsLoopEnable();timeLoopStart_=style.GetLoopStartTime();timeLoopEnd_=style.GetLoopEndTime();
+--- a/source/GcLib/portable/DxDevice.cpp
++++ b/source/GcLib/portable/DxDevice.cpp
+@@ -500,7 +500,10 @@
+     glBindFramebuffer(GL_READ_FRAMEBUFFER,back.framebuffer);
+     glBindFramebuffer(GL_DRAW_FRAMEBUFFER,0);
+     state->targetBindingValid=false;
+-    glBlitFramebuffer(0,0,back.width,back.height,0,0,width,height,GL_COLOR_BUFFER_BIT,GL_LINEAR);
++    // Only the final copy to display pixels changes filtering; the game renders at its native size.
++    const bool atLeastNative = static_cast<UINT>(width) >= back.width && static_cast<UINT>(height) >= back.height;
++    const GLenum filter = atLeastNative ? GL_NEAREST : GL_LINEAR;
++    glBlitFramebuffer(0,0,back.width,back.height,0,0,width,height,GL_COLOR_BUFFER_BIT,filter);
+ #ifdef PH3_WEB_GL_ERROR_CHECK
+     const GLenum error=glGetError();
+     if(error!=GL_NO_ERROR)throw std::runtime_error("WebGL rendering error: "+std::to_string(error));
+--- a/source/GcLib/directx/DxScript.cpp
++++ b/source/GcLib/directx/DxScript.cpp
+@@ -3292,6 +3292,11 @@
+ 		return value();
+ 
+ 	std::wstring path = argv[1].as_string();
++	// The player hit effect uses a vertex-colored primitive without a texture.
++	if (path.empty()) {
++		obj->SetTexture(gstd::ref_count_ptr<Texture>());
++		return value();
++	}
+ 	path = PathProperty::GetUnique(path);
+ 	if (script->mapTexture_.find(path) != script->mapTexture_.end()) {
+ 		obj->SetTexture(script->mapTexture_[path]);
+--- a/source/GcLib/directx/Texture.cpp
++++ b/source/GcLib/directx/Texture.cpp
+@@ -763,7 +763,8 @@
+ #ifdef PH3_BROWSER_TEXTURE_CACHE_BYTES
+ 	constexpr std::size_t budget=PH3_BROWSER_TEXTURE_CACHE_BYTES;
+ #else
+-	constexpr std::size_t budget=64u*1024u*1024u;
++	// The 1280x960 first stage alone keeps over 70 MiB in use.
++	constexpr std::size_t budget=96u*1024u*1024u;
+ #endif
+ 	const auto evicted=browserCache_.Trim(budget,192,[&](const std::wstring& path){
+ 		auto found=mapTexture_.find(path);if(found==mapTexture_.end())return true;
+--- a/source/GcLib/gstd/Script.cpp
++++ b/source/GcLib/gstd/Script.cpp
+@@ -3300,7 +3300,10 @@
+ 		case script_engine::pc_loop_count: {
+ 			stack_t* stack = &current->stack;
+ 			value* i = &stack->at[stack->length - 1];
+-			assert(i->get_type()->get_kind() == type_data::tk_real);
++			// THAD's boss timer supplies a comparison as the loop count.
++			// as_real() implements the original boolean-to-0/1 conversion.
++			assert(i->has_data() && (i->get_type()->get_kind() == type_data::tk_real ||
++				i->get_type()->get_kind() == type_data::tk_boolean));
+ 			gstd::script_real r = i->as_real();
+ 			if (r > 0)
+ 				i->set(engine->get_real_type(), r - 1);
+--- a/source/GcLib/portable/Font.cpp
++++ b/source/GcLib/portable/Font.cpp
+@@ -10,9 +10,16 @@
+ #include FT_FREETYPE_H
+ #include FT_SYNTHESIS_H
+ #include FT_SFNT_NAMES_H
++#include FT_TRUETYPE_TABLES_H
+ 
+ namespace directx::portable {
+ namespace {
++
++// Positive LOGFONT heights measure the Windows cell, including internal leading.
++const TT_OS2* WindowsCellMetrics(FT_Face face) {
++    const auto* os2 = static_cast<const TT_OS2*>(FT_Get_Sfnt_Table(face, ft_sfnt_os2));
++    return os2 && os2->version != 0xffff && os2->usWinAscent && os2->usWinDescent ? os2 : nullptr;
++}
+ 
+ class FontFace {
+ public:
+@@ -61,6 +68,13 @@
+         // Positive LOGFONT height includes the cell; negative height is em size.
+         size.type = font.lfHeight > 0 ? FT_SIZE_REQUEST_TYPE_REAL_DIM : FT_SIZE_REQUEST_TYPE_NOMINAL;
+         size.height = height * 64;
++        if (font.lfHeight > 0) {
++            if (const auto* cell = WindowsCellMetrics(selected)) {
++                const FT_Long pixels = FT_MulDiv(height, selected->units_per_EM, cell->usWinAscent + cell->usWinDescent);
++                size.type = FT_SIZE_REQUEST_TYPE_NOMINAL;
++                size.height = std::max<FT_Long>(1, pixels) * 64;
++            }
++        }
+         if (FT_Request_Size(selected, &size))
+             throw std::runtime_error("FreeType font size selection failed");
+         return selected;
+@@ -167,7 +181,11 @@
+     image.height = std::abs(font.lfHeight) + 2 * pad;
+     image.pixels.resize(static_cast<size_t>(image.width) * image.height);
+     std::vector<BYTE> coverage(image.pixels.size());
+-    const int ascent = static_cast<int>((face->size->metrics.ascender + 32) / 64);
++    int ascent = static_cast<int>((face->size->metrics.ascender + 32) / 64);
++    if (font.lfHeight > 0) {
++        if (const auto* cell = WindowsCellMetrics(face))
++            ascent = static_cast<int>(FT_MulDiv(font.lfHeight, cell->usWinAscent, cell->usWinAscent + cell->usWinDescent));
++    }
+     const FT_Bitmap& bitmap = glyph->bitmap;
+     for (unsigned y = 0; y < bitmap.rows; ++y) {
+         const BYTE* row = bitmap.pitch >= 0
+--- a/source/TouhouDanmakufu/DnhExecutor/GcLibImpl.cpp
++++ b/source/TouhouDanmakufu/DnhExecutor/GcLibImpl.cpp
+@@ -7,8 +7,8 @@
+ #include <algorithm>
+ #include <filesystem>
+ #include <vector>
+-#ifdef PH3_PERF_SCAN
+ #include <emscripten/emscripten.h>
++#ifdef PH3_PERF_SCAN
+ namespace {
+ void ReportPerfPhase(const char* phase,double ms){
+ 	if(ms < 1000.0 / 60)return;
+@@ -214,7 +214,14 @@
+ #ifdef PH3_PERF_SCAN
+ 	perfBegin=emscripten_get_now();
+ #endif
++#ifdef __EMSCRIPTEN__
++	static const bool measureWork = EM_ASM_INT({return typeof globalThis.__thadWorkSample === 'function';}) != 0;
++	const double workStart = measureWork ? emscripten_get_now() : 0;
++#endif
+ 	taskManager->CallWorkFunction();
++#ifdef __EMSCRIPTEN__
++	if (measureWork) EM_ASM({globalThis.__thadWorkSample($0);}, emscripten_get_now() - workStart);
++#endif
+ #ifdef PH3_PERF_SCAN
+ 	ReportPerfPhase("work",emscripten_get_now()-perfBegin);
+ #endif
+--- a/portable/BrowserMain.cpp
++++ b/portable/BrowserMain.cpp
+@@ -21,6 +21,7 @@
+ unsigned measuredSteps=0,measuredPresents=0;
+ unsigned measurementSequence=0;
+ double previousMeasuredPresent=-1;
++double measuredPresentGapMax=0;
+ unsigned measuredPresentIntervals=0,measuredMissedRefreshes=0;
+ std::vector<double> frameCosts;
+ std::vector<double> callbackCosts;
+@@ -58,12 +59,15 @@
+ #endif
+ void measure(double begin,unsigned steps,bool presented,double queuedLoadMs){
+     double now=emscripten_get_now();
++    static const bool sampleCallbacks = EM_ASM_INT({return typeof globalThis.__thadFrameSample === 'function';}) != 0;
++    if (sampleCallbacks) EM_ASM({globalThis.__thadFrameSample($0,$1,$2,$3,$4);}, begin, now-begin, steps, int(presented), queuedLoadMs);
+     if(measureStart<0)measureStart=begin;
+     measuredSteps+=steps;
+     if(presented){
+         ++measuredPresents;frameCosts.push_back(now-begin);
+         if(previousMeasuredPresent>=0){
+             ++measuredPresentIntervals;
++            measuredPresentGapMax=std::max(measuredPresentGapMax,begin-previousMeasuredPresent);
+             // Count missing 60 Hz refresh slots, with half a slot of jitter
+             // tolerance. This is presentation cadence, separate from CPU cost.
+             measuredMissedRefreshes+=unsigned(std::max(0.0,
+@@ -90,14 +94,14 @@
+         logicHz:$0,displayFps:$1,frameMsP95:$2,frameMsMax:$3,
+         callbackMsP95:$4,callbackMsMax:$5,queuedLoadMsMax:$6,
+         sequence:$7,callbackCount:$8,callbackOverBudget:$9,callbackMsP99:$10,
+-        presentIntervalCount:$11,missedRefreshCount:$12,windowMs:$13,windowHook:true});
++        presentIntervalCount:$11,missedRefreshCount:$12,windowMs:$13,presentGapMsMax:$14,windowHook:true});
+         globalThis.__ph3ProfileRecorder?.recordPerformanceWindow();},
+         logic,display,p95,maximum,callbackP95,callbackMaximum,measuredQueuedLoadMax,
+         ++measurementSequence,callbacks,overBudget,callbackP99,
+-        measuredPresentIntervals,measuredMissedRefreshes,elapsed);
++        measuredPresentIntervals,measuredMissedRefreshes,elapsed,measuredPresentGapMax);
+     measureStart=now;measuredSteps=measuredPresents=0;
+     frameCosts.clear();callbackCosts.clear();measuredQueuedLoadMax=0;
+-    measuredPresentIntervals=measuredMissedRefreshes=0;
++    measuredPresentIntervals=measuredMissedRefreshes=0;measuredPresentGapMax=0;
+ }
+ void updateRuntimeFps(double now,unsigned steps,bool presented){
+     if(runtimeFpsStart<0)runtimeFpsStart=now;
+@@ -271,7 +275,7 @@
+ EM_BOOL frame(double now,void*){
+     if(failed)return EM_FALSE;
+     if(EM_ASM_INT({return globalThis.ph3Diagnostics?.phase==='error'?1:0;}))return EM_FALSE;
+-    if(EM_ASM_INT({return document.hidden?1:0;})){previous=-1;accumulated=0;nextStateReport=0;runtimeFpsStart=-1;runtimeFpsSteps=runtimeFpsPresents=0;measureStart=-1;measuredSteps=measuredPresents=0;frameCosts.clear();callbackCosts.clear();measuredQueuedLoadMax=0;previousMeasuredPresent=-1;measuredPresentIntervals=measuredMissedRefreshes=0;return EM_TRUE;}
++    if(EM_ASM_INT({return document.hidden?1:0;})){previous=-1;accumulated=0;nextStateReport=0;runtimeFpsStart=-1;runtimeFpsSteps=runtimeFpsPresents=0;measureStart=-1;measuredSteps=measuredPresents=0;frameCosts.clear();callbackCosts.clear();measuredQueuedLoadMax=0;previousMeasuredPresent=-1;measuredPresentIntervals=measuredMissedRefreshes=0;measuredPresentGapMax=0;return EM_TRUE;}
+     try {
+         const bool observePerformance=EM_ASM_INT({return globalThis.ph3Diagnostics?.observePerformance?1:0;})!=0;
+         const double begin=observePerformance?emscripten_get_now():0;
+--- a/portable/web/eagler-host.mjs
++++ b/portable/web/eagler-host.mjs
+@@ -43,44 +43,44 @@
+ 
+ async function inflateManagedData(bytes){
+  if(new TextDecoder('ascii').decode(bytes.subarray(0,8))!==COMPRESSED_DATA_MAGIC)return bytes;
+- if(bytes.byteLength<13)throw Error('Invalid compressed HSoB DATA');
++ if(bytes.byteLength<13)throw Error('Invalid compressed THAD DATA');
+  const expected=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength).getUint32(8,true);
+- if(expected<16||expected>MAX_DATA_BYTES)throw Error('Invalid compressed HSoB DATA size');
+- if(typeof DecompressionStream!=='function')throw Error('This browser cannot decompress HSoB DATA');
++ if(expected<16||expected>MAX_DATA_BYTES)throw Error('Invalid compressed THAD DATA size');
++ if(typeof DecompressionStream!=='function')throw Error('This browser cannot decompress THAD DATA');
+  const stream=new Blob([bytes.subarray(12)]).stream().pipeThrough(new DecompressionStream('deflate'));
+  const inflated=new Uint8Array(await new Response(stream).arrayBuffer());
+- if(inflated.byteLength!==expected)throw Error('HSoB DATA decompression size mismatch');
++ if(inflated.byteLength!==expected)throw Error('THAD DATA decompression size mismatch');
+  return inflated;
+ }
+ 
+ export async function unpackManagedData(Module,bytes){
+- if(!(bytes instanceof Uint8Array)||bytes.byteLength<16||bytes.byteLength>MAX_DATA_BYTES)throw Error('Invalid HSoB DATA size');
++ if(!(bytes instanceof Uint8Array)||bytes.byteLength<16||bytes.byteLength>MAX_DATA_BYTES)throw Error('Invalid THAD DATA size');
+  bytes=await inflateManagedData(bytes);
+- if(new TextDecoder('ascii').decode(bytes.subarray(0,8))!==DATA_MAGIC)throw Error('Invalid HSoB DATA magic');
++ if(new TextDecoder('ascii').decode(bytes.subarray(0,8))!==DATA_MAGIC)throw Error('Invalid THAD DATA magic');
+  const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+  const manifestBytes=view.getUint32(8,true);
+- if(manifestBytes<=0||manifestBytes>8*1024*1024||12+manifestBytes>bytes.byteLength)throw Error('Invalid HSoB DATA manifest size');
++ if(manifestBytes<=0||manifestBytes>8*1024*1024||12+manifestBytes>bytes.byteLength)throw Error('Invalid THAD DATA manifest size');
+  let manifest;
+  try{manifest=JSON.parse(new TextDecoder().decode(bytes.subarray(12,12+manifestBytes)));}
+- catch{throw Error('Invalid HSoB DATA manifest');}
++ catch{throw Error('Invalid THAD DATA manifest');}
+  if(manifest?.schema!==DATA_SCHEMA||!Array.isArray(manifest.files)||manifest.files.length<1||manifest.files.length>4096)
+-  throw Error('Invalid HSoB DATA manifest schema');
++  throw Error('Invalid THAD DATA manifest schema');
+  const payload=12+manifestBytes;
+  let previousEnd=0;
+  for(const file of manifest.files){
+   if(!safeGamePath(file?.path)||!Number.isSafeInteger(file.offset)||!Number.isSafeInteger(file.bytes)||file.offset<previousEnd||file.bytes<0||file.bytes>MAX_FILE_BYTES)
+-   throw Error('Invalid HSoB DATA file declaration');
++   throw Error('Invalid THAD DATA file declaration');
+   const end=file.offset+file.bytes;
+-  if(end<file.offset||payload+end>bytes.byteLength)throw Error('HSoB DATA file exceeds payload');
++  if(end<file.offset||payload+end>bytes.byteLength)throw Error('THAD DATA file exceeds payload');
+   Module.FS.mkdirTree(file.path.slice(0,file.path.lastIndexOf('/')));
+   Module.FS.writeFile(file.path,bytes.subarray(payload+file.offset,payload+end),{canOwn:true});
+   previousEnd=end;
+  }
+- if(payload+previousEnd!==bytes.byteLength)throw Error('HSoB DATA has trailing bytes');
++ if(payload+previousEnd!==bytes.byteLength)throw Error('THAD DATA has trailing bytes');
+  return manifest.files.length;
+ }
+ 
+-export async function mountManagedData(Module,{game='hsob',parentWindow=window.parent,query=new URLSearchParams(location.search),emit=()=>{}}={}){
++export async function mountManagedData(Module,{game='thad',parentWindow=window.parent,query=new URLSearchParams(location.search),emit=()=>{}}={}){
+  // Keep the exact bridge symbol visible to Runtime Release validation.
+  const provider=window.parent.__eaglerPrepareManagedRuntimeDataV1;
+  if(query.get('managedData')!=='1'||typeof provider!=='function')throw Error('请从 eagler-touhou 启动此运行时');
+@@ -92,13 +92,13 @@
+ }
+ 
+ export function resourcePath(path){
+- return path==='/msgothic.ttc'||/^\/game\/script\/th_hsob\/music\/[A-Za-z0-9][A-Za-z0-9._-]*\.ogg$/i.test(path);
++ return path==='/msgothic.ttc'||/^\/game\/script\/bgm\/[A-Za-z0-9][A-Za-z0-9._-]*\.ogg$/i.test(path);
+ }
+ 
+ export async function installResources(Module,resources=[],{emit=()=>{},base=globalThis.location?.href,fetcher=globalThis.fetch}={}){
+  if(!Array.isArray(resources)||resources.length>32)throw Error('Invalid resource list');
+  for(const resource of resources){
+-  if(!resourcePath(resource?.path))throw Error('Invalid HSoB runtime resource path');
++  if(!resourcePath(resource?.path))throw Error('Invalid THAD runtime resource path');
+   const url=new URL(resource.url,base),origin=new URL(base).origin;
+   if(url.origin!==origin||!['http:','https:','blob:'].includes(url.protocol))throw Error('Resource must be same-origin');
+   const response=await fetcher(url);if(!response.ok)throw Error('Resource download failed: '+resource.path);
+--- a/portable/web/shell.mjs
++++ b/portable/web/shell.mjs
+@@ -1,9 +1,9 @@
+ // Platform shell for the eagler-touhou/1 contract. Danmakufu owns gameplay;
+ // this file owns only Host protocol, managed bytes, persistence and input IO.
+ import createWoo from './ph3-open.mjs';
+-import {ensureFontAlias,installResources,mountManagedData,normalizeOptions,touchSnapshot,isSupersededRuntimeError} from './eagler-host.mjs';
+-
+-const protocol='eagler-touhou/1',game='hsob';
++import {ensureFontAlias,installResources,unpackManagedData,mountManagedData,normalizeOptions,touchSnapshot,isSupersededRuntimeError} from './eagler-host.mjs';
++
++const protocol='eagler-touhou/1',game='thad';
+ const RUNTIME_EPOCH_QUERY_PARAMETER='runtimeEpoch';
+ const query=new URLSearchParams(location.search),managed=query.get('managedData')==='1';
+ const epoch=Number(query.get(RUNTIME_EPOCH_QUERY_PARAMETER)),validEpoch=Number.isSafeInteger(epoch)&&epoch>0;
+@@ -14,7 +14,7 @@
+ const log=text=>{const value=String(text);diagnostics.messages.push(value);if(diagnostics.messages.length>1000)diagnostics.messages.shift();};
+ let Module=null,configured=false,launched=false,ready=false,firstFrame=false,reportedError=false;
+ let options=normalizeOptions(),musicMode='ogg',syncTail=Promise.resolve(),healthTimer=null;
+-const saveRoot='/savehsob';
++const saveRoot='/savethad';
+ 
+ function fail(reason){
+  const message=reason?.stack||reason?.message||String(reason);diagnostics.errors.push(message);diagnostics.phase='error';errorBox.textContent=message;
+@@ -25,33 +25,25 @@
+  const next=syncTail.then(()=>new Promise((resolve,reject)=>Module.FS.syncfs(populate,error=>error?reject(error):resolve())));
+  syncTail=next.catch(()=>{});return next;
+ }
+-function seedDirectory(source,destination){
+- if(!exists(source))return;Module.FS.mkdirTree(destination);
+- for(const name of Module.FS.readdir(source)){
+-  if(name==='.'||name==='..')continue;const from=source+'/'+name,to=destination+'/'+name,s=Module.FS.stat(from);
+-  if(Module.FS.isDir(s.mode))seedDirectory(from,to);else if(!exists(to))Module.FS.writeFile(to,Module.FS.readFile(from));
+- }
+-}
+-function moveAside(path,label){
+- if(!exists(path))return;const backup='/initial-hsob-'+label;try{if(exists(backup))return;}catch{}
+- Module.FS.rename(path,backup);
+-}
+-async function prepareStorage(seedOriginal=false){
+- Module.FS.mkdirTree(saveRoot);Module.FS.mount(Module.IDBFS,{autoPersist:true},saveRoot);await sync(true);
+- Module.FS.mkdirTree(saveRoot+'/replay');
+- const data='/game/script/th_hsob/data',replay='/game/script/th_hsob/replay',config='/game/config.dat';
+- if(seedOriginal){seedDirectory(data,saveRoot);seedDirectory(replay,saveRoot+'/replay');if(exists(config)&&!exists(saveRoot+'/config.dat'))Module.FS.writeFile(saveRoot+'/config.dat',Module.FS.readFile(config));}
+- moveAside(data,'data');moveAside(replay,'replay');moveAside(config,'config.dat');
+- Module.FS.mkdirTree('/game/script/th_hsob');Module.FS.symlink(saveRoot,data);Module.FS.symlink(saveRoot+'/replay',replay);Module.FS.symlink(saveRoot+'/config.dat',config);
+- if(seedOriginal)await sync(false);
++async function prepareStorage(){
++ const fs=Module.FS;
++ // THAD stage headers address the script tree from the virtual drive root.
++ fs.symlink('/game/script','/script');
++ fs.mkdirTree(saveRoot);
++ fs.mount(Module.IDBFS,{autoPersist:true},saveRoot);
++ await sync(true);
++ fs.mkdirTree(saveRoot+'/replay');
++ fs.symlink(saveRoot,'/game/script/data');
++ fs.symlink(saveRoot+'/replay','/game/script/replay');
++ for(const name of ['scoremg5.dat','config.dat']) fs.symlink(saveRoot+'/'+name,'/game/'+name);
+ }
+ 
+ function relativeSave(value){
+  if(typeof value!=='string'||value.length<1||value.length>220)throw Error('Invalid save path');
+  let path=value.replaceAll('\\','/').replace(/^\/+/, '');
+- if(path.toLowerCase().startsWith('savehsob/'))path=path.slice('savehsob/'.length);
+- if(/^config\.dat$/i.test(path)||/^Package_common_[A-Za-z0-9_-]+\.dat$/i.test(path)||/^replay\/Main_replay(?:\d{2}|ud[a-z0-9]{4})\.dat$/i.test(path))return path;
+- throw Error('Invalid HSoB save path: '+path);
++ if(path.toLowerCase().startsWith('savethad/'))path=path.slice('savethad/'.length);
++ if(/^(config|scoremg5)\.dat$/i.test(path)||/^Package_common_[A-Za-z0-9_-]+\.dat$/i.test(path)||/^replay\/Package_replay(?:\d{2}|ud[a-z0-9]{4})\.dat$/i.test(path))return path;
++ throw Error('Invalid THAD save path: '+path);
+ }
+ function listFiles(){
+  const files=[];
+@@ -105,23 +97,16 @@
+  ccall('hsob_touch_pointer',[typeId,id,normalizedX,normalizedY,performance.now()],['number','number','number','number','number']);
+ }
+ 
+-async function installLocalManifest(){
+- const localManifestUrl=new URL(['local','manifest.json'].join('-'),location.origin+'/');
+- const response=await fetch(localManifestUrl,{cache:'no-store'});if(!response.ok)throw Error('本地资源清单不可用');
+- const manifest=await response.json(),total=manifest.files.reduce((sum,file)=>sum+file.bytes,0);let cursor=0;
+- const install=async file=>{
+-  for(let attempt=0;attempt<3;++attempt){
+-   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),file.bytes>32*1048576?120000:20000);
+-   try{
+-    const res=await fetch(file.url,{cache:'no-store',signal:controller.signal});if(!res.ok)throw Error('HTTP '+res.status);
+-    const bytes=new Uint8Array(await res.arrayBuffer());if(bytes.length!==file.bytes)throw Error('资源大小不一致');
+-    Module.FS.mkdirTree(file.path.slice(0,file.path.lastIndexOf('/'))||'/');Module.FS.writeFile(file.path,bytes,{canOwn:true});diagnostics.loadedBytes+=bytes.length;diagnostics.loadedFiles++;return;
+-   }catch(reason){if(attempt===2)throw Error('资源读取失败：'+file.path+' — '+reason,{cause:reason});await new Promise(resolve=>setTimeout(resolve,300*(attempt+1)));}
+-   finally{clearTimeout(timeout);}
+-  }
+- };
+- await Promise.all(Array.from({length:4},async()=>{while(cursor<manifest.files.length)await install(manifest.files[cursor++]);}));
+- if(diagnostics.loadedBytes!==total)throw Error('本地资源加载不完整');
++async function loadLocalFile(name){
++ const response=await fetch(new URL('../'+name,import.meta.url));
++ if(!response.ok)throw Error(name+' HTTP '+response.status);
++ return new Uint8Array(await response.arrayBuffer());
++}
++async function installLocalContent(){
++ const data=await loadLocalFile('thad.data');
++ diagnostics.loadedFiles=await unpackManagedData(Module,data);
++ diagnostics.loadedBytes=data.byteLength;
++ Module.FS.writeFile('/msgothic.ttc',await loadLocalFile('msgothic.ttc'),{canOwn:true});
+ }
+ 
+ async function installConfiguredResources(message){
+@@ -129,7 +114,7 @@
+ }
+ async function configure(message){
+  if(launched)throw Error('Cannot configure a running game');
+- if(!['ogg','none'].includes(message.music))throw Error('HSoB supports OGG or no music');
++ if(!['ogg','none'].includes(message.music))throw Error('THAD supports OGG or no music');
+  options=normalizeOptions(message.options);musicMode=message.music;applyTouchConfig();
+  ccall('hsob_set_ogg_decode_mode',[options.oggDecodeMode==='full'?1:0],['number']);
+  await installConfiguredResources(message);configured=true;return {};
+@@ -137,11 +122,14 @@
+ function launch(){
+  if(launched)return;if(managed&&!configured)throw Error('Runtime must be configured before launch');
+  if(exists('/msgothic.ttc'))ensureFontAlias(Module);else if(!exists('/game/msgothic.ttc'))throw Error('Japanese font is unavailable');
+- if(musicMode==='none'&&exists('/game/script/th_hsob/music/music.dat'))Module.FS.unlink('/game/script/th_hsob/music/music.dat');
++ if(musicMode==='none'){
++  for(const file of Module.FS.readdir('/game/script/bgm'))
++   if(file.endsWith('.ogg'))Module.FS.unlink('/game/script/bgm/'+file);
++ }
+  Module.FS.chdir('/game');diagnostics.observeStage=true;diagnostics.observePerformance=true;diagnostics.phase='running';touchBaselineReady=false;ccall('hsob_touch_begin_session');
+- launched=true;firstFrame=false;reportedError=false;canvas.focus({preventScroll:true});Module.callMain([]);
+- emit('runtime-info',{renderer:'SDL3 / WebGL2 / Danmakufu ph3',architecture:'eagler-touhou/1',version:'HSoB 1.12 / ph3-open-web'});
+- start.disabled=true;start.textContent='游戏运行中';start.style.display=managed?'none':'';
++ launched=true;firstFrame=false;reportedError=false;canvas.focus({preventScroll:true});const gameTitle=document.title;Module.callMain([]);document.title=gameTitle;
++ emit('runtime-info',{renderer:'SDL3 / WebGL2 / Danmakufu ph3',architecture:'eagler-touhou/1',version:'THAD 1.10a / ph3-open-web'});
++ start.disabled=true;start.textContent='游戏运行中';start.hidden=true;start.style.display='none';
+ }
+ async function command(message){
+  switch(message.command){
+@@ -184,7 +172,7 @@
+  healthTimer=setInterval(()=>{
+   if(!launched)return;const now=performance.now(),presented=Number(diagnostics.presentedFrames||0),delta=presented-lastPresented,elapsed=now-lastTime;
+   if(!firstFrame&&presented>0){firstFrame=true;emit('first-frame');}
+-  const perf=diagnostics.performance||{};emit('frame-health',{fps:Number(perf.displayFps)||(elapsed>0?delta*1000/elapsed:0),logicHz:Number(perf.logicHz)||0,frameMs:Number(perf.frameMsP95)||0,maxGapMs:Number(perf.frameMsMax)||0});
++  const perf=diagnostics.performance||{};emit('frame-health',{fps:Number(perf.displayFps)||(elapsed>0?delta*1000/elapsed:0),logicHz:Number(perf.logicHz)||0,frameMs:Number(perf.frameMsP95)||0,maxGapMs:Number(perf.presentGapMsMax)||0});
+   emit('audio-health',{backend:'SDL3/WebAudio',activeVoices:Number(diagnostics.audioVoices)||0,peak:Number(diagnostics.audioPeak)||0,samples:Number(diagnostics.audioSamples)||0,robust:true});
+   if(diagnostics.phase==='error'&&!reportedError)fail(diagnostics.errors.at(-1)||'Runtime error');lastPresented=presented;lastTime=now;
+  },1000);
+@@ -192,17 +180,22 @@
+ 
+ async function createRuntime(){
+  let audioContext;try{audioContext=parent.__touhouAudioContext;}catch{}
+- Module=await createWoo({canvas,noInitialRun:true,...(audioContext?{SDL3:{audioContext}}:{}),print:text=>{log(text);console.log('[HSoB]',text);},printErr:text=>{log(text);console.error('[HSoB]',text);},onAbort:reason=>fail(new Error('Wasm aborted: '+reason))});
++ Module=await createWoo({canvas,noInitialRun:true,...(audioContext?{SDL3:{audioContext}}:{}),print:text=>{log(text);console.log('[THAD]',text);},printErr:text=>{log(text);console.error('[THAD]',text);},onAbort:reason=>fail(new Error('Wasm aborted: '+reason))});
+  window.ph3Runtime=Module;window.FS=Module.FS;return Module;
+ }
+ async function prepareManaged(){
+- await createRuntime();Module.FS.mkdirTree(saveRoot);Module.FS.mount(Module.IDBFS,{autoPersist:true},saveRoot);await sync(true);
+- await mountManagedData(Module,{game,parentWindow:parent,query,emit});Module.FS.mkdirTree(saveRoot+'/replay');
+- const data='/game/script/th_hsob/data',replay='/game/script/th_hsob/replay';Module.FS.mkdirTree('/game/script/th_hsob');Module.FS.symlink(saveRoot,data);Module.FS.symlink(saveRoot+'/replay',replay);Module.FS.symlink(saveRoot+'/config.dat','/game/config.dat');
++ await createRuntime();
++ await mountManagedData(Module,{game,parentWindow:parent,query,emit});
++ await prepareStorage();
+  ready=true;diagnostics.phase='ready';startHealth();emit('ready');
+ }
+ async function prepareStandalone(){
+- if(ready)return;diagnostics.phase='loading';start.disabled=true;start.textContent='正在加载';if(!Module)await createRuntime();await installLocalManifest();await prepareStorage(true);Module.FS.chdir('/game');ready=true;configured=true;musicMode='ogg';diagnostics.phase='ready';start.textContent='开始游戏';start.disabled=false;startHealth();
+-}
+-start.addEventListener('click',()=>{queue=queue.then(async()=>{if(!ready)await prepareStandalone();else launch();}).catch(fail);});
++ diagnostics.phase='loading';start.disabled=true;start.textContent='正在加载';
++ await initialized;
++ await installLocalContent();await prepareStorage();
++ ready=true;configured=true;musicMode='ogg';startHealth();
++}
++start.addEventListener('click',()=>{
++ queue=queue.then(async()=>{await prepareStandalone();launch();await resumeAudio();}).catch(fail);
++},{once:true});
+ const initialized=(managed?prepareManaged():createRuntime().then(()=>true)).then(()=>true).catch(reason=>{if(isSupersededRuntimeError(reason)){console.debug('Runtime navigation superseded');return false;}fail(reason);throw reason;});
+--- a/portable/web/hsob.html
++++ b/portable/web/hsob.html
+@@ -4,19 +4,19 @@
+   <meta charset="utf-8">
+   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+   <meta name="eagler-data-provider" content="retail-memory">
+-  <title>东方真珠岛 ～ Hollow Song of Birds</title>
++  <title>东方鸟王国 ～ Assassination Dictatorship.</title>
+   <style>
+     html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#000;color:#fff;font:14px/1.4 system-ui,sans-serif}
+     #screen{position:absolute;inset:0;display:grid;place-items:center;background:#000}
+-    canvas{display:block;width:min(100vw,calc(100vh * 4 / 3));height:min(100vh,75vw);max-width:100%;max-height:100%;outline:none;touch-action:none}
++    canvas{display:block;width:min(100vw,calc(100vh * 4 / 3));height:min(100vh,75vw);max-width:100%;max-height:100%;outline:none;touch-action:none;image-rendering:pixelated;image-rendering:crisp-edges}
+     #error{position:absolute;inset:12px;z-index:3;pointer-events:none;white-space:pre-wrap;color:#ffd7d7;text-shadow:0 1px 2px #000}
+     #start{display:none;position:absolute;z-index:4;left:12px;top:12px;padding:7px 12px;border:1px solid #777;background:#222;color:#fff;border-radius:5px}
+     html[data-standalone="1"] #start{display:block}
+   </style>
+ </head>
+ <body>
+-  <div id="screen"><canvas id="canvas" width="640" height="480" tabindex="0" aria-label="东方真珠岛游戏画面"></canvas></div>
+-  <button id="start" type="button">加载游戏</button>
++  <div id="screen"><canvas id="canvas" width="1280" height="960" tabindex="0" aria-label="东方鸟王国游戏画面"></canvas></div>
++  <button id="start" type="button">开始游戏</button>
+   <pre id="error" aria-live="assertive"></pre>
+   <script type="module" src="./shell.mjs"></script>
+ </body>

@@ -1,0 +1,218 @@
+--- a/source/GcLib/gstd/Script.hpp
++++ b/source/GcLib/gstd/Script.hpp
+@@ -21,6 +21,7 @@
+ #define __SCRIPT_H__
+ #include "ScriptReal.hpp"
+ #include <cassert>
++#include <type_traits>
+ #include <utility>
+ #ifdef __EMSCRIPTEN__
+ #include "BoundedAllocationCache.hpp"
+@@ -68,6 +69,8 @@
+ 
+ std::string to_mbcs(std::wstring const& s);
+ std::wstring to_wide(std::string const& s);
++
++class value;
+ 
+ template <typename T>
+ class lightweight_vector {
+@@ -130,6 +133,12 @@
+ 	{
+ 		--length;
+ 
++#if defined(__EMSCRIPTEN__) && !defined(PH3_LEGACY_SCRIPT_MOVES)
++		if constexpr (std::is_same_v<T, value>) {
++			at[length].reset();
++			return;
++		}
++#endif
+ 		T temp;
+ 		at[length] = temp;
+ 	}
+@@ -153,7 +162,14 @@
+ 		const unsigned populated = length > retained_length_ ? length : retained_length_;
+ 		assert(populated <= capacity);
+ #endif
+-		for (unsigned i = 0; i < populated; ++i) at[i] = T();
++#if defined(__EMSCRIPTEN__) && !defined(PH3_LEGACY_SCRIPT_MOVES)
++		if constexpr (std::is_same_v<T, value>) {
++			for (unsigned i = 0; i < populated; ++i) at[i].reset();
++		} else
++#endif
++		{
++			for (unsigned i = 0; i < populated; ++i) at[i] = T();
++		}
+ 		length = 0;
+ 		retained_length_ = 0;
+ 	}
+@@ -523,6 +539,18 @@
+ 	void overwrite(value const& source); //危険！外から呼ぶな
+ 
+ private:
++	friend class lightweight_vector<value>;
++
++	void reset()
++	{
++		release();
++		data = nullptr;
++#ifdef PH3_SCRIPT_INLINE_SCALARS
++		scalar_type_ = nullptr;
++#endif
++		// The scalar payload is only read when it has a type.
++	}
++
+ 	gstd::script_real read_real() const {
+ #ifdef PH3_SCRIPT_INLINE_SCALARS
+ 		if(scalar_type_ != NULL)return scalar_.real_value;
+@@ -746,6 +774,9 @@
+ #ifdef PH3_SCRIPT_FAST_BUILTINS
+ 		, pc_index_read, pc_array_length, pc_boolean_not, pc_boolean_true, pc_boolean_false
+ #endif
++#if defined(PH3_SCRIPT_FAST_ARITHMETIC) && !defined(PH3_LEGACY_SCRIPT_LOAD_ARITHMETIC) && !defined(PH3_LEGACY_SCRIPT_LOAD_GUARDS)
++		, pc_push_value_arithmetic, pc_push_variable_arithmetic
++#endif
+ 	};
+ 
+ 	struct block;
+@@ -869,6 +900,9 @@
+ 
+ 	friend struct block;
+ 
++#if defined(PH3_SCRIPT_FAST_ARITHMETIC) && !defined(PH3_LEGACY_SCRIPT_LOAD_ARITHMETIC) && !defined(PH3_LEGACY_SCRIPT_LOAD_GUARDS)
++	void mark_arithmetic_loads();
++#endif
+ 	typedef lightweight_vector<code> codes_t;
+ 
+ 	struct block {
+--- a/source/GcLib/gstd/Script.cpp
++++ b/source/GcLib/gstd/Script.cpp
+@@ -76,6 +76,9 @@
+ #endif
+ #ifdef PH3_SCRIPT_FAST_BUILTINS
+         ,"index-read","array-length","boolean-not","boolean-true","boolean-false"
++#endif
++#if defined(PH3_SCRIPT_FAST_ARITHMETIC) && !defined(PH3_LEGACY_SCRIPT_LOAD_ARITHMETIC) && !defined(PH3_LEGACY_SCRIPT_LOAD_GUARDS)
++        ,"push-value-arithmetic","push-variable-arithmetic"
+ #endif
+     };
+     EM_ASM({globalThis.ph3Diagnostics.vmProfile=({dispatch:{},fused:{},native:{},
+@@ -2530,6 +2533,28 @@
+ 
+ /* script_engine */
+ 
++#if defined(PH3_SCRIPT_FAST_ARITHMETIC) && !defined(PH3_LEGACY_SCRIPT_LOAD_ARITHMETIC) && !defined(PH3_LEGACY_SCRIPT_LOAD_GUARDS)
++void script_engine::mark_arithmetic_loads()
++{
++	// Classify the immutable instruction sequence once. Most loads are just
++	// native call arguments and can skip the arithmetic lookahead entirely.
++	for (auto& block : blocks) {
++		auto& codes = block.codes;
++		for (unsigned i = 0; i + 1 < codes.length; ++i) {
++			auto& load = codes.at[i];
++			if (load.command != pc_push_value && load.command != pc_push_variable) continue;
++			unsigned op = i + 1;
++			if (codes.at[op].command == pc_push_value || codes.at[op].command == pc_push_variable) ++op;
++			if (op >= codes.length) continue;
++			const auto& operation = codes.at[op];
++			if (operation.command < pc_real_add || operation.command > pc_real_compare ||
++				operation.command == pc_real_negative || operation.arguments != 2) continue;
++			load.command = load.command == pc_push_value ? pc_push_value_arithmetic : pc_push_variable_arithmetic;
++		}
++	}
++}
++#endif
++
+ script_engine::script_engine(script_type_manager* a_type_manager, std::string const& source, int funcc, function const* funcv)
+ 	: type_manager(a_type_manager)
+ {
+@@ -2544,6 +2569,9 @@
+ 	error = p.error;
+ 	error_message = p.error_message;
+ 	error_line = p.error_line;
++#if defined(PH3_SCRIPT_FAST_ARITHMETIC) && !defined(PH3_LEGACY_SCRIPT_LOAD_ARITHMETIC) && !defined(PH3_LEGACY_SCRIPT_LOAD_GUARDS)
++	if (!error) mark_arithmetic_loads();
++#endif
+ }
+ 
+ script_engine::script_engine(script_type_manager* a_type_manager, std::vector<char> const& source, int funcc, function const* funcv)
+@@ -2566,6 +2594,9 @@
+ 	error = p.error;
+ 	error_message = p.error_message;
+ 	error_line = p.error_line;
++#if defined(PH3_SCRIPT_FAST_ARITHMETIC) && !defined(PH3_LEGACY_SCRIPT_LOAD_ARITHMETIC) && !defined(PH3_LEGACY_SCRIPT_LOAD_GUARDS)
++	if (!error) mark_arithmetic_loads();
++#endif
+ }
+ 
+ script_engine::~script_engine()
+@@ -2853,23 +2884,20 @@
+ 			if(stopped || current->ip>=current->sub->codes.length)return false;
+ 			const auto* next=&current->sub->codes.at[current->ip];
+ #ifndef PH3_LEGACY_SCRIPT_LOAD_GUARDS
+-			// Reject an unrelated call before looking up its second argument.
+-			// Pure loads still run through the original path on every fallback.
+-			const bool loadsSecond = next->command==script_engine::pc_push_value ||
+-				next->command==script_engine::pc_push_variable;
+-			if(loadsSecond && current->ip+1>=current->sub->codes.length)return false;
+-			const auto* operation = loadsSecond ? next+1 : next;
+-			if(operation->command<script_engine::pc_real_add ||
+-			   operation->command>script_engine::pc_real_compare ||
+-			   operation->command==script_engine::pc_real_negative || operation->arguments!=2)return false;
++			// A marked load can only be reached with its matching arithmetic
++			// instruction immediately after it or after the second marked load.
++			const bool secondIsLiteral = next->command == script_engine::pc_push_value_arithmetic;
++			const bool loadsSecond = secondIsLiteral || next->command == script_engine::pc_push_variable_arithmetic;
++#else
++			const bool secondIsLiteral = next->command == script_engine::pc_push_value;
++			const bool loadsSecond = secondIsLiteral || next->command == script_engine::pc_push_variable;
+ #endif
+ 			const value* left=nullptr;
+ 			const value* right=&loaded;
+ 			bool paired=false;
+-			if((next->command==script_engine::pc_push_value||next->command==script_engine::pc_push_variable)&&
+-			   current->ip+1<current->sub->codes.length){
++			if(loadsSecond && current->ip+1<current->sub->codes.length){
+ 				left=&loaded;right=nullptr;paired=true;
+-				if(next->command==script_engine::pc_push_value)right=&next->literal();
++				if(secondIsLiteral)right=&next->literal();
+ 				else for(environment* e=current;e!=NULL;e=e->parent){
+ 					if(e->sub->level!=next->level)continue;
+ 					if(next->variable<e->variables.length&&e->variables.at[next->variable].has_data())
+@@ -3326,13 +3354,21 @@
+ 			current->stack.pop_back();
+ 			break;
+ 
++#if defined(PH3_SCRIPT_FAST_ARITHMETIC) && !defined(PH3_LEGACY_SCRIPT_LOAD_ARITHMETIC) && !defined(PH3_LEGACY_SCRIPT_LOAD_GUARDS)
++		case script_engine::pc_push_value_arithmetic:
++			if (loadedArithmetic(c->literal())) break;
++			[[fallthrough]];
++#endif
+ 		case script_engine::pc_push_value:
+-#if defined(PH3_SCRIPT_FAST_ARITHMETIC) && !defined(PH3_LEGACY_SCRIPT_LOAD_ARITHMETIC)
+-			if(loadedArithmetic(c->literal()))break;
++#if defined(PH3_SCRIPT_FAST_ARITHMETIC) && !defined(PH3_LEGACY_SCRIPT_LOAD_ARITHMETIC) && defined(PH3_LEGACY_SCRIPT_LOAD_GUARDS)
++			if (loadedArithmetic(c->literal())) break;
+ #endif
+ 			current->stack.push_back(c->literal());
+ 			break;
+ 
++#if defined(PH3_SCRIPT_FAST_ARITHMETIC) && !defined(PH3_LEGACY_SCRIPT_LOAD_ARITHMETIC) && !defined(PH3_LEGACY_SCRIPT_LOAD_GUARDS)
++		case script_engine::pc_push_variable_arithmetic:
++#endif
+ 		case script_engine::pc_push_variable:
+ 		case script_engine::pc_push_variable_writable:
+ 			for (environment* i = current; i != NULL; i = i->parent) {
+@@ -3348,7 +3384,11 @@
+ 						if (c->command == script_engine::pc_push_variable_writable)
+ 							var->unique();
+ #if defined(PH3_SCRIPT_FAST_ARITHMETIC) && !defined(PH3_LEGACY_SCRIPT_LOAD_ARITHMETIC)
+-						if(c->command==script_engine::pc_push_variable&&loadedArithmetic(*var))break;
++#ifndef PH3_LEGACY_SCRIPT_LOAD_GUARDS
++						if (c->command == script_engine::pc_push_variable_arithmetic && loadedArithmetic(*var)) break;
++#else
++						if (c->command == script_engine::pc_push_variable && loadedArithmetic(*var)) break;
++#endif
+ #endif
+ 						current->stack.push_back(*var);
+ 					}

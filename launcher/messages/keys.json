@@ -2518,6 +2518,18 @@
     "id": "nav_migrationPart2",
     "params": []
   },
+  "game.title.thadmp": {
+    "id": "game_title_thadmp",
+    "params": []
+  },
+  "multiplayer.loadout.osloA": {
+    "id": "multiplayer_loadout_osloA",
+    "params": []
+  },
+  "multiplayer.loadout.osloB": {
+    "id": "multiplayer_loadout_osloB",
+    "params": []
+  },
   "game.title.th06mp": {
     "id": "game_title_th06mp",
     "params": []

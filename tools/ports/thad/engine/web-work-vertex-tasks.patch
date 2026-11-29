@@ -1,0 +1,184 @@
+--- a/source/TouhouDanmakufu/Common/StgStageScript.cpp
++++ b/source/TouhouDanmakufu/Common/StgStageScript.cpp
+@@ -269,6 +269,52 @@
+ 	return value();
+ }
+ 
++// The two original magic-circle tasks use 32 fixed angles. Radii still
++// advance in the script, after the vertices for the current tick are written.
++value ThadSetMagicCircle(script_machine* machine, int, const value* args)
++{
++	auto* script = static_cast<StgStageScript*>(machine->data);
++	auto* strip = dynamic_cast<DxScriptPrimitiveObject*>(script->GetObjectPointer(static_cast<int>(args[0].as_real())));
++	if (!strip) return value();
++
++	static const auto directions = [] {
++		std::array<std::array<double, 2>, 32> points{};
++		for (size_t i = 0; i < points.size(); ++i) {
++			const double angle = Math::DegreeToRadian((360.0 / 31.0) * i);
++			points[i] = {cos(angle), sin(angle)};
++		}
++		return points;
++	}();
++	const double outer = args[1].as_real();
++	const double inner = args[2].as_real();
++	for (size_t i = 0; i < directions.size(); ++i) {
++		const auto& point = directions[i];
++		strip->SetVertexPosition(2 * i, outer * point[0], outer * point[1], 0);
++		strip->SetVertexPosition(2 * i + 1, inner * point[0], inner * point[1], 0);
++	}
++	return value();
++}
++
++// Match the four approach loops of the Extra stage's turning fairies.
++value ThadWaitForTurn(script_machine* machine, int, const value* args)
++{
++	auto* script = static_cast<StgStageScript*>(machine->data);
++	const int pattern = static_cast<int>(args[1].as_real());
++	auto* object = script->GetObjectPointer(static_cast<int>(args[0].as_real()));
++	auto* move = object ? object->GetMoveObjectForScript() : nullptr;
++	const bool horizontal = pattern < 2;
++	const double extent = horizontal ?
++		script->Func_GetStgFrameWidth(machine, 0, nullptr).as_real() :
++		script->Func_GetStgFrameHeight(machine, 0, nullptr).as_real();
++	const double position = move ? (horizontal ? move->GetPositionX() : move->GetPositionY()) : 0;
++	const double quarter = extent / 4;
++	const bool farSide = pattern == 0 || pattern == 3;
++	// A NaN compares as greater in the DNH numeric comparison.
++	const bool keepWaiting = farSide ? position < extent - quarter : !(position <= quarter);
++	if (keepWaiting) machine->repeat_native_after_yield();
++	return value();
++}
++
+ // The original score task also observes non-enemies if a script ID is reused.
+ // A non-enemy has INFO_LIFE == 0, but may still have a movement component.
+ value ThadWaitForEnemyScore(script_machine* machine, int, const value* args)
+@@ -297,12 +343,12 @@
+ {
+ 	auto* script = static_cast<StgStageScript*>(machine->data);
+ 	auto* engine = machine->get_engine();
+-	auto area = script->GetCommonDataManager()->GetData("GetEnemy");
+-	value spell;
+-	if (area.GetPointer() && area->TryGetValue("Spell", spell)) {
++	static const std::string area = "GetEnemy";
++	static const std::string key = "Spell";
++	if (const auto* spell = script->GetCommonDataManager()->FindValue(area, key)) {
+ 		// Return to the original script for deletion and typed comparison
+ 		// errors. Its default for a missing area or key is the number 1.
+-		if (!spell.has_data() || spell.get_type() != engine->get_real_type() || spell.as_real() == 0)
++		if (!spell->has_data() || spell->get_type() != engine->get_real_type() || spell->as_real() == 0)
+ 			return value();
+ 	}
+ 	script_real dx, dy;
+@@ -337,6 +383,8 @@
+ function const stgFunction[] =  
+ {
+ #ifdef __EMSCRIPTEN__
++	{"ThadSetMagicCircle", ThadSetMagicCircle, 3},
++	{"ThadWaitForTurn", ThadWaitForTurn, 2},
+ 	{"ThadSetBossLifeStrip", ThadSetBossLifeStrip, 5},
+ 	{"ThadWaitForEnemyScore", ThadWaitForEnemyScore, 2},
+ 	{"ThadWaitOffsetShot", ThadWaitOffsetShot, 3},
+--- a/portable/web/eagler-host.mjs
++++ b/portable/web/eagler-host.mjs
+@@ -71,6 +71,31 @@
+   unit: 2, first: 228, last: 228,
+   lines: ['	loop{ ThadWaitOffsetShot(obj,henkaX,henkaY);'],
+  }],
++ ['/game/script/default_system/Default_System_MagicCircle.dnh', {
++  hash: '948f3f6bf71299900c869c18c9f71d2a8cd57b250c365e06152f8dc00c18efaf',
++  unit: 2, edits: [
++   {first: 42, last: 42, lines: ['let listRadius = []; let outer = 0; let inner = 0;']},
++   {first: 122, last: 153, lines: ['ThadSetMagicCircle(obj,outer,inner);', 'if(frame >= 0){outer += (maxRadius*rRate-outer)/16;}', 'if(frame > 45){', '  let rRateIn = rRate - 0.08;', '  if(bMiss){rRateIn = rRate - 0.04;}', '  if(rRateIn < 0){rRateIn = 0;}', '  inner += (maxRadius*rRateIn-inner)/64;', '}']},
++   {first: 174, last: 174, lines: ['ascent(iVert in 0..countVertex/2){listRadius[2*iVert]=outer;listRadius[2*iVert+1]=inner;}']},
++  ],
++ }],
++ ['/game/script/player/Player.dnh', {
++  hash: 'b091e0b768124b3bfd321b6e0ebb51f9382e1b873f2359336c044754a75b5c3e',
++  unit: 1, edits: [
++   {first: 2314, last: 2318, lines: ['let outer = 0; let inner = 0;']},
++   {first: 2357, last: 2360, lines: ['outer = 0; inner = 0;']},
++   {first: 2377, last: 2404, lines: ['ThadSetMagicCircle(obj,outer,inner);', 'if(frame >= 0){outer += (maxRadius*rRate-outer)/8;}', 'if(frame > 10){', '  let rRateIn = rRate - 0.12;', '  if(rRateIn < 0){rRateIn = 0;}', '  inner += (maxRadius*rRateIn-inner)/16;', '}']},
++  ],
++ }],
++ ['/game/script/stg/stageEx/StageEx_Enemy.dnh', {
++  hash: '72cc8774c53c09f586b3e7c3d21b9d5bf84a06e8b725fa592fb19c1f81eb5de7',
++  unit: 2, edits: [
++   {first: 504, last: 507, lines: ['ThadWaitForTurn(objEnemy,0);']},
++   {first: 591, last: 594, lines: ['ThadWaitForTurn(objEnemy,1);']},
++   {first: 679, last: 682, lines: ['ThadWaitForTurn(objEnemy,2);']},
++   {first: 768, last: 771, lines: ['ThadWaitForTurn(objEnemy,3);']},
++  ],
++ }],
+ ]);
+ 
+ async function specializeStageTask(bytes, edit) {
+@@ -82,13 +107,20 @@
+  for (let i = 0; i < bytes.length; i += edit.unit) {
+   if (bytes[i] === 10 && (edit.unit === 1 || bytes[i+1] === 0)) starts.push(i + edit.unit);
+  }
+- const begin = starts[edit.first-1], end = starts[edit.last];
+- const trailingNewlines = edit.last - edit.first + 2 - edit.lines.length;
+- const ascii = new TextEncoder().encode(edit.lines.join('\r\n') + '\r\n'.repeat(trailingNewlines));
+- const revised = new Uint8Array(bytes.length - (end-begin) + ascii.length*edit.unit);
+- revised.set(bytes.subarray(0,begin));
+- for (let i = 0; i < ascii.length; ++i) revised[begin + i*edit.unit] = ascii[i];
+- revised.set(bytes.subarray(end), begin + ascii.length*edit.unit);
++ // Apply edits from the end so offsets into the source stay valid.
++ let revised = bytes;
++ const edits = edit.edits ?? [edit];
++ for (let i = edits.length - 1; i >= 0; --i) {
++  const {first, last, lines} = edits[i];
++  const begin = starts[first - 1], end = starts[last];
++  const trailingNewlines = last - first + 2 - lines.length;
++  const ascii = new TextEncoder().encode(lines.join('\r\n') + '\r\n'.repeat(trailingNewlines));
++  const next = new Uint8Array(revised.length - (end - begin) + ascii.length * edit.unit);
++  next.set(revised.subarray(0, begin));
++  for (let j = 0; j < ascii.length; ++j) next[begin + j * edit.unit] = ascii[j];
++  next.set(revised.subarray(end), begin + ascii.length * edit.unit);
++  revised = next;
++ }
+  return revised;
+ }
+ 
+--- a/source/GcLib/gstd/ScriptClient.hpp
++++ b/source/GcLib/gstd/ScriptClient.hpp
+@@ -266,6 +266,10 @@
+ 	void CreateArea(std::string name);
+ 	void CopyArea(std::string nameDest, std::string nameSrc);
+ 	gstd::ref_count_ptr<ScriptCommonData> GetData(const std::string& name);
++#ifdef __EMSCRIPTEN__
++	// The caller uses the view synchronously, before any script can mutate it.
++	const gstd::value* FindValue(const std::string& area, const std::string& key) const;
++#endif
+ 	void SetData(std::string name, gstd::ref_count_ptr<ScriptCommonData> commonData);
+ 	std::vector<std::string> GetKeyList();
+ 
+@@ -288,6 +292,9 @@
+ 	bool IsExists(const std::string& name);
+ 	gstd::value GetValue(const std::string& name);
+ 	bool TryGetValue(const std::string& name, gstd::value& result);
++#ifdef __EMSCRIPTEN__
++	friend class ScriptCommonDataManager;
++#endif
+ 	void SetValue(std::string name, gstd::value v);
+ 	void DeleteValue(std::string name);
+ 	void Copy(gstd::ref_count_ptr<ScriptCommonData> dataSrc);
+@@ -302,6 +309,17 @@
+ 	gstd::value _ReadRecord(gstd::ByteBuffer& buffer);
+ 	void _WriteRecord(gstd::ByteBuffer& buffer, gstd::value& comValue);
+ };
++
++#ifdef __EMSCRIPTEN__
++inline const gstd::value* ScriptCommonDataManager::FindValue(const std::string& area, const std::string& key) const
++{
++	const auto data = mapData_.find(area);
++	if (data == mapData_.end() || data->second.GetPointer() == nullptr) return nullptr;
++	const auto& values = data->second.GetPointer()->mapValue_;
++	const auto entry = values.find(key);
++	return entry == values.end() ? nullptr : &entry->second;
++}
++#endif
+ 
+ /**********************************************************
+ //ScriptCommonDataInfoPanel

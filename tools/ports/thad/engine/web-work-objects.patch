@@ -1,0 +1,372 @@
+--- a/source/GcLib/directx/DxScript.hpp
++++ b/source/GcLib/directx/DxScript.hpp
+@@ -12,6 +12,8 @@
+ #ifdef WOO_REPLAY_VERIFY
+ #include <stdexcept>
+ #endif
++
++class StgMoveObject;
+ 
+ namespace directx
+ {
+@@ -49,6 +51,7 @@
+ 			virtual void SetRenderState() = 0;
+ #ifdef __EMSCRIPTEN__
+ 			virtual DxScriptRenderObject* GetRenderObjectForScript(){return nullptr;}
++			virtual StgMoveObject* GetMoveObjectForScript(){return nullptr;}
+ 			// A render capability, not a script-visible type tag. Derived mesh
+ 			// objects inherit the positive query even if their script type differs.
+ 			virtual DxScriptMeshObject* GetMeshObjectForRender(){return nullptr;}
+@@ -511,7 +514,11 @@
+ 			_int64 totalObjectCreateCount_;
+ 			std::list<int> listUnusedIndex_;
+ 			std::vector<gstd::ref_count_ptr<DxScriptObjectBase>::unsync > obj_;//オブジェクト
++#ifdef __EMSCRIPTEN__
++			std::vector<gstd::ref_count_ptr<DxScriptObjectBase>::unsync> listActiveObject_;
++#else
+ 			std::list<gstd::ref_count_ptr<DxScriptObjectBase>::unsync > listActiveObject_;
++#endif
+ 			std::map<std::wstring, gstd::ref_count_ptr<SoundInfo> > mapReservedSound_;
+ 
+ 			//フォグ
+--- a/source/GcLib/directx/DxScript.cpp
++++ b/source/GcLib/directx/DxScript.cpp
+@@ -959,6 +959,25 @@
+ }
+ void DxScriptObjectManager::_ArrangeActiveObjectList()
+ {
++#ifdef __EMSCRIPTEN__
++	// Compact in place. Release deleted objects in their original order:
++	// their destructors return script-visible IDs to the reuse queue.
++	size_t kept = 0;
++	for (size_t i = 0; i < listActiveObject_.size(); ++i) {
++		auto& owner = listActiveObject_[i];
++		auto* obj = owner.GetPointer();
++		if (obj == nullptr || obj->IsDeleted() || !obj->IsActive()) {
++			owner = nullptr;
++			continue;
++		}
++		if (kept != i) {
++			listActiveObject_[kept] = owner;
++			owner = nullptr;
++		}
++		++kept;
++	}
++	listActiveObject_.resize(kept);
++#else
+ 	std::list<gstd::ref_count_ptr<DxScriptObjectBase>::unsync>::iterator itr;
+ 	for (itr = listActiveObject_.begin(); itr != listActiveObject_.end();) {
+ 		gstd::ref_count_ptr<DxScriptObjectBase>::unsync obj = (*itr);
+@@ -967,6 +986,7 @@
+ 		else
+ 			itr++;
+ 	}
++#endif
+ }
+ int DxScriptObjectManager::AddObject(gstd::ref_count_ptr<DxScriptObjectBase>::unsync obj, bool bActivate)
+ {
+@@ -1105,6 +1125,14 @@
+ void DxScriptObjectManager::WorkObject()
+ {
+ 	_ArrangeActiveObjectList();
++#ifdef __EMSCRIPTEN__
++	// Work can append objects. Re-read the size by index so new active objects
++	// still run in insertion order this tick, including after a reallocation.
++	for (size_t i = 0; i < listActiveObject_.size(); ++i) {
++		auto* obj = listActiveObject_[i].GetPointer();
++		if (obj != nullptr && !obj->IsDeleted()) obj->Work();
++	}
++#else
+ 	std::list<gstd::ref_count_ptr<DxScriptObjectBase>::unsync>::iterator itr;
+ 	for (itr = listActiveObject_.begin(); itr != listActiveObject_.end(); itr++) {
+ 		gstd::ref_count_ptr<DxScriptObjectBase>::unsync obj = (*itr);
+@@ -1112,6 +1140,7 @@
+ 			continue;
+ 		obj->Work();
+ 	}
++#endif
+ 
+ 	//音声再生
+ 	DirectSoundManager* soundManager = DirectSoundManager::GetBase();
+@@ -1150,14 +1179,11 @@
+ }
+ void DxScriptObjectManager::PrepareRenderObject()
+ {
+-	std::list<gstd::ref_count_ptr<DxScriptObjectBase>::unsync>::iterator itr;
+-	for (itr = listActiveObject_.begin(); itr != listActiveObject_.end(); itr++) {
+-		gstd::ref_count_ptr<DxScriptObjectBase>::unsync obj = (*itr);
+-		if (obj == NULL || obj->IsDeleted())
++	for (auto& owner : listActiveObject_) {
++		auto* obj = owner.GetPointer();
++		if (obj == nullptr || obj->IsDeleted() || !obj->IsVisible())
+ 			continue;
+-		if (!obj->IsVisible())
+-			continue;
+-		AddRenderObject(obj);
++		AddRenderObject(owner);
+ 	}
+ }
+ #if defined(__EMSCRIPTEN__) && !defined(PH3_LEGACY_RENDER_RANGE)
+--- a/source/TouhouDanmakufu/Common/StgEnemy.hpp
++++ b/source/TouhouDanmakufu/Common/StgEnemy.hpp
+@@ -45,6 +45,9 @@
+ 		virtual void _Move();
+ 		virtual void _AddRelativeIntersection();
+ 	public:
++#ifdef __EMSCRIPTEN__
++		StgMoveObject* GetMoveObjectForScript() override { return this; }
++#endif
+ 		StgEnemyObject(StgStageController* stageController);
+ 		virtual ~StgEnemyObject();
+ 
+--- a/source/TouhouDanmakufu/Common/StgItem.hpp
++++ b/source/TouhouDanmakufu/Common/StgItem.hpp
+@@ -183,6 +183,9 @@
+ 		void _NotifyEventToPlayerScript(std::vector<gstd::script_real>& listValue);
+ 		void _NotifyEventToItemScript(std::vector<gstd::script_real>& listValue);
+ 	public:
++#ifdef __EMSCRIPTEN__
++		StgMoveObject* GetMoveObjectForScript() override { return this; }
++#endif
+ 		StgItemObject(StgStageController* stageController);
+ 		virtual void Work();
+ 		virtual void Render(){}//一括で描画するためオブジェクト管理での描画はしない
+--- a/source/TouhouDanmakufu/Common/StgPlayer.hpp
++++ b/source/TouhouDanmakufu/Common/StgPlayer.hpp
+@@ -75,6 +75,9 @@
+ 		void _AddIntersection();
+ 		bool _IsValidSpell();
+ 	public:
++#ifdef __EMSCRIPTEN__
++		StgMoveObject* GetMoveObjectForScript() override { return this; }
++#endif
+ 		StgPlayerObject(StgStageController* stageController);
+ 		virtual ~StgPlayerObject();
+ 		void Clear(){ClearIntersectionRelativeTarget();}
+--- a/source/TouhouDanmakufu/Common/StgShot.hpp
++++ b/source/TouhouDanmakufu/Common/StgShot.hpp
+@@ -234,6 +234,9 @@
+ 		virtual void _ConvertToItemAndSendEvent(){}
+ 		virtual void _SendDeleteEvent(int bit);
+ 	public:
++#ifdef __EMSCRIPTEN__
++		StgMoveObject* GetMoveObjectForScript() override { return this; }
++#endif
+ 		StgShotObject(StgStageController* stageController);
+ 		virtual ~StgShotObject();
+ 
+--- a/source/TouhouDanmakufu/Common/StgStageScript.cpp
++++ b/source/TouhouDanmakufu/Common/StgStageScript.cpp
+@@ -2326,11 +2326,22 @@
+ 
+ 
+ //STD共通関数：移動オブジェクト操作
++namespace {
++StgMoveObject* QueryMoveObject(DxScriptObjectBase* object)
++{
++#ifdef __EMSCRIPTEN__
++	return object ? object->GetMoveObjectForScript() : nullptr;
++#else
++	return dynamic_cast<StgMoveObject*>(object);
++#endif
++}
++}
++
+ gstd::value StgStageScript::Func_ObjMove_SetX(gstd::script_machine* machine, int argc, gstd::value const * argv)
+ {
+ 	StgStageScript* script = (StgStageScript*)machine->data;
+ 	int id = (int)argv[0].as_real();
+-	StgMoveObject* obj = dynamic_cast<StgMoveObject*>(script->GetObjectPointer(id));
++	StgMoveObject* obj = QueryMoveObject(script->GetObjectPointer(id));
+ 	if(obj == NULL)return value();
+ 
+ 	double pos = argv[1].as_real();
+@@ -2346,7 +2357,7 @@
+ {
+ 	StgStageScript* script = (StgStageScript*)machine->data;
+ 	int id = (int)argv[0].as_real();
+-	StgMoveObject* obj = dynamic_cast<StgMoveObject*>(script->GetObjectPointer(id));
++	StgMoveObject* obj = QueryMoveObject(script->GetObjectPointer(id));
+ 	if(obj == NULL)return value();
+ 
+ 	double pos = argv[1].as_real();
+@@ -2362,7 +2373,7 @@
+ {
+ 	StgStageScript* script = (StgStageScript*)machine->data;
+ 	int id = (int)argv[0].as_real();
+-	StgMoveObject* obj = dynamic_cast<StgMoveObject*>(script->GetObjectPointer(id));
++	StgMoveObject* obj = QueryMoveObject(script->GetObjectPointer(id));
+ 	if(obj == NULL)return value();
+ 
+ 	double posX = argv[1].as_real();
+@@ -2381,7 +2392,7 @@
+ {
+ 	StgStageScript* script = (StgStageScript*)machine->data;
+ 	int id = (int)argv[0].as_real();
+-	StgMoveObject* obj = dynamic_cast<StgMoveObject*>(script->GetObjectPointer(id));
++	StgMoveObject* obj = QueryMoveObject(script->GetObjectPointer(id));
+ 	if(obj == NULL)return value();
+ 
+ 	double speed = argv[1].as_real();
+@@ -2392,7 +2403,7 @@
+ {
+ 	StgStageScript* script = (StgStageScript*)machine->data;
+ 	int id = (int)argv[0].as_real();
+-	StgMoveObject* obj = dynamic_cast<StgMoveObject*>(script->GetObjectPointer(id));
++	StgMoveObject* obj = QueryMoveObject(script->GetObjectPointer(id));
+ 	if(obj == NULL)return value();
+ 
+ 	double angle = argv[1].as_real();
+@@ -2403,7 +2414,7 @@
+ {
+ 	StgStageScript* script = (StgStageScript*)machine->data;
+ 	int id = (int)argv[0].as_real();
+-	StgMoveObject* obj = dynamic_cast<StgMoveObject*>(script->GetObjectPointer(id));
++	StgMoveObject* obj = QueryMoveObject(script->GetObjectPointer(id));
+ 	if(obj == NULL)return value();
+ 	ref_count_ptr<StgMovePattern_Angle>::unsync pattern = ref_count_ptr<StgMovePattern_Angle>::unsync::DownCast(obj->GetPattern());
+ 	if(pattern == NULL)
+@@ -2420,7 +2431,7 @@
+ {
+ 	StgStageScript* script = (StgStageScript*)machine->data;
+ 	int id = (int)argv[0].as_real();
+-	StgMoveObject* obj = dynamic_cast<StgMoveObject*>(script->GetObjectPointer(id));
++	StgMoveObject* obj = QueryMoveObject(script->GetObjectPointer(id));
+ 	if(obj == NULL)return value();
+ 	ref_count_ptr<StgMovePattern_Angle>::unsync pattern = 
+ 		ref_count_ptr<StgMovePattern_Angle>::unsync::DownCast(obj->GetPattern());
+@@ -2438,7 +2449,7 @@
+ {
+ 	StgStageScript* script = (StgStageScript*)machine->data;
+ 	int id = (int)argv[0].as_real();
+-	StgMoveObject* obj = dynamic_cast<StgMoveObject*>(script->GetObjectPointer(id));
++	StgMoveObject* obj = QueryMoveObject(script->GetObjectPointer(id));
+ 	if(obj == NULL)return value();
+ 	ref_count_ptr<StgMovePattern_Angle>::unsync pattern =
+ 		ref_count_ptr<StgMovePattern_Angle>::unsync::DownCast(obj->GetPattern());
+@@ -2457,7 +2468,7 @@
+ {
+ 	StgStageScript* script = (StgStageScript*)machine->data;
+ 	int id = (int)argv[0].as_real();
+-	StgMoveObject* obj = dynamic_cast<StgMoveObject*>(script->GetObjectPointer(id));
++	StgMoveObject* obj = QueryMoveObject(script->GetObjectPointer(id));
+ 	if(obj == NULL)return value();
+ 
+ 	double tx = argv[1].as_real();
+@@ -2474,7 +2485,7 @@
+ {
+ 	StgStageScript* script = (StgStageScript*)machine->data;
+ 	int id = (int)argv[0].as_real();
+-	StgMoveObject* obj = dynamic_cast<StgMoveObject*>(script->GetObjectPointer(id));
++	StgMoveObject* obj = QueryMoveObject(script->GetObjectPointer(id));
+ 	if(obj == NULL)return value();
+ 
+ 	double tx = argv[1].as_real();
+@@ -2491,7 +2502,7 @@
+ {
+ 	StgStageScript* script = (StgStageScript*)machine->data;
+ 	int id = (int)argv[0].as_real();
+-	StgMoveObject* obj = dynamic_cast<StgMoveObject*>(script->GetObjectPointer(id));
++	StgMoveObject* obj = QueryMoveObject(script->GetObjectPointer(id));
+ 	if(obj == NULL)return value();
+ 
+ 	double tx = argv[1].as_real();
+@@ -2509,7 +2520,7 @@
+ {
+ 	StgStageScript* script = (StgStageScript*)machine->data;
+ 	int id = (int)argv[0].as_real();
+-	StgMoveObject* obj = dynamic_cast<StgMoveObject*>(script->GetObjectPointer(id));
++	StgMoveObject* obj = QueryMoveObject(script->GetObjectPointer(id));
+ 	if(obj == NULL)return value();
+ 
+ 	int frame = (int)argv[1].as_real();
+@@ -2527,7 +2538,7 @@
+ {
+ 	StgStageScript* script = (StgStageScript*)machine->data;
+ 	int id = (int)argv[0].as_real();
+-	StgMoveObject* obj = dynamic_cast<StgMoveObject*>(script->GetObjectPointer(id));
++	StgMoveObject* obj = QueryMoveObject(script->GetObjectPointer(id));
+ 	if(obj == NULL)return value();
+ 
+ 	int frame = (int)argv[1].as_real();
+@@ -2551,7 +2562,7 @@
+ {
+ 	StgStageScript* script = (StgStageScript*)machine->data;
+ 	int id = (int)argv[0].as_real();
+-	StgMoveObject* obj = dynamic_cast<StgMoveObject*>(script->GetObjectPointer(id));
++	StgMoveObject* obj = QueryMoveObject(script->GetObjectPointer(id));
+ 	if(obj == NULL)return value();
+ 
+ 	int frame = (int)argv[1].as_real();
+@@ -2577,7 +2588,7 @@
+ {
+ 	StgStageScript* script = (StgStageScript*)machine->data;
+ 	int id = (int)argv[0].as_real();
+-	StgMoveObject* obj = dynamic_cast<StgMoveObject*>(script->GetObjectPointer(id));
++	StgMoveObject* obj = QueryMoveObject(script->GetObjectPointer(id));
+ 	if(obj == NULL)return value();
+ 
+ 	int frame = (int)argv[1].as_real();
+@@ -2605,7 +2616,7 @@
+ {
+ 	StgStageScript* script = (StgStageScript*)machine->data;
+ 	int id = (int)argv[0].as_real();
+-	StgMoveObject* obj = dynamic_cast<StgMoveObject*>(script->GetObjectPointer(id));
++	StgMoveObject* obj = QueryMoveObject(script->GetObjectPointer(id));
+ 	if(obj == NULL)return value();
+ 
+ 	int frame = (int)argv[1].as_real();
+@@ -2623,7 +2634,7 @@
+ {
+ 	StgStageScript* script = (StgStageScript*)machine->data;
+ 	int id = (int)argv[0].as_real();
+-	StgMoveObject* obj = dynamic_cast<StgMoveObject*>(script->GetObjectPointer(id));
++	StgMoveObject* obj = QueryMoveObject(script->GetObjectPointer(id));
+ 	if(obj == NULL)return value();
+ 
+ 	int frame = (int)argv[1].as_real();
+@@ -2649,7 +2660,7 @@
+ {
+ 	StgStageScript* script = (StgStageScript*)machine->data;
+ 	int id = (int)argv[0].as_real();
+-	StgMoveObject* obj = dynamic_cast<StgMoveObject*>(script->GetObjectPointer(id));
++	StgMoveObject* obj = QueryMoveObject(script->GetObjectPointer(id));
+ 	if(obj == NULL)return value();
+ 
+ 	int frame = (int)argv[1].as_real();
+@@ -2677,7 +2688,7 @@
+ {
+ 	StgStageScript* script = (StgStageScript*)machine->data;
+ 	int id = (int)argv[0].as_real();
+-	StgMoveObject* obj = dynamic_cast<StgMoveObject*>(script->GetObjectPointer(id));
++	StgMoveObject* obj = QueryMoveObject(script->GetObjectPointer(id));
+ 	if(obj == NULL)return script->CreateRealValue(0);
+ 
+ 	double pos = obj->GetPositionX();
+@@ -2687,7 +2698,7 @@
+ {
+ 	StgStageScript* script = (StgStageScript*)machine->data;
+ 	int id = (int)argv[0].as_real();
+-	StgMoveObject* obj = dynamic_cast<StgMoveObject*>(script->GetObjectPointer(id));
++	StgMoveObject* obj = QueryMoveObject(script->GetObjectPointer(id));
+ 	if(obj == NULL)return script->CreateRealValue(0);
+ 
+ 	double pos = obj->GetPositionY();
+@@ -2697,7 +2708,7 @@
+ {
+ 	StgStageScript* script = (StgStageScript*)machine->data;
+ 	int id = (int)argv[0].as_real();
+-	StgMoveObject* obj = dynamic_cast<StgMoveObject*>(script->GetObjectPointer(id));
++	StgMoveObject* obj = QueryMoveObject(script->GetObjectPointer(id));
+ 	if(obj == NULL)return value(machine->get_engine()->get_real_type(),(gstd::script_real)0);
+ 
+ 	double speed = obj->GetSpeed();
+@@ -2707,7 +2718,7 @@
+ {
+ 	StgStageScript* script = (StgStageScript*)machine->data;
+ 	int id = (int)argv[0].as_real();
+-	StgMoveObject* obj = dynamic_cast<StgMoveObject*>(script->GetObjectPointer(id));
++	StgMoveObject* obj = QueryMoveObject(script->GetObjectPointer(id));
+ 	if(obj == NULL)return value(machine->get_engine()->get_real_type(),(gstd::script_real)0);
+ 
+ 	double angle = obj->GetDirectionAngle();

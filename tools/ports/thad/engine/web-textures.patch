@@ -1,0 +1,72 @@
+--- a/source/GcLib/portable/DxDevice.cpp
++++ b/source/GcLib/portable/DxDevice.cpp
+@@ -542,13 +542,43 @@
+ HRESULT IDirect3DDevice9::SetMaterial(const D3DMATERIAL9* material){if(!material)return InvalidCall;state->material=*material;return S_OK;}
+ HRESULT IDirect3DDevice9::GetMaterial(D3DMATERIAL9* material){if(!material)return InvalidCall;*material=state->material;return S_OK;}
+ 
++namespace {
++HRESULT CreateTexture2D(UINT width, UINT height, UINT levels, DWORD usage, D3DFORMAT format,
++    D3DPOOL pool, IDirect3DTexture9** output, const BYTE* rgba)
++{
++    if (!output) return InvalidCall;
++    *output = nullptr;
++    GLint maximum = 0;
++    glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maximum);
++    if (!width || !height || width > UINT(maximum) || height > UINT(maximum) ||
++        (format != D3DFMT_A8R8G8B8 && format != D3DFMT_X8R8G8B8)) return InvalidCall;
++
++    auto data = std::make_shared<TextureStorage>();
++    data->width = width;
++    data->height = height;
++    data->usage = usage;
++    data->format = format;
++    data->pool = pool;
++    data->cpuFresh = rgba == nullptr;
++    UINT fullLevels = 1;
++    for (UINT size = std::max(width, height); size > 1; size >>= 1) ++fullLevels;
++    data->levels = levels == 0 || levels == D3DX_DEFAULT ? fullLevels : std::min(levels, fullLevels);
++
++    glGenTextures(1, &data->texture);
++    glBindTexture(GL_TEXTURE_2D, data->texture);
++    if (rgba) glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
++    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
++    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, data->levels - 1);
++    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
++    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
++    if (data->levels > 1) glGenerateMipmap(GL_TEXTURE_2D);
++    *output = new IDirect3DTexture9(std::move(data));
++    return S_OK;
++}
++}
++
+ HRESULT IDirect3DDevice9::CreateTexture(UINT width,UINT height,UINT levels,DWORD usage,D3DFORMAT format,D3DPOOL pool,IDirect3DTexture9** output,HANDLE*){
+-    if(!output)return InvalidCall;*output=nullptr;GLint maximum=0;glGetIntegerv(GL_MAX_TEXTURE_SIZE,&maximum);
+-    if(!width||!height||width>UINT(maximum)||height>UINT(maximum)||(format!=D3DFMT_A8R8G8B8&&format!=D3DFMT_X8R8G8B8))return InvalidCall;
+-    auto data=std::make_shared<TextureStorage>();data->width=width;data->height=height;data->usage=usage;data->format=format;data->pool=pool;
+-    UINT fullLevels=1;for(UINT n=std::max(width,height);n>1;n>>=1)++fullLevels;data->levels=levels==0||levels==D3DX_DEFAULT?fullLevels:std::min(levels,fullLevels);
+-    glGenTextures(1,&data->texture);glBindTexture(GL_TEXTURE_2D,data->texture);glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,width,height,0,GL_RGBA,GL_UNSIGNED_BYTE,nullptr);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAX_LEVEL,data->levels-1);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+-    if(data->levels>1)glGenerateMipmap(GL_TEXTURE_2D);*output=new IDirect3DTexture9(data);return S_OK;
++    return CreateTexture2D(width, height, levels, usage, format, pool, output, nullptr);
+ }
+ HRESULT IDirect3DDevice9::CreateDepthStencilSurface(UINT width,UINT height,D3DFORMAT format,D3DMULTISAMPLE_TYPE samples,DWORD quality,BOOL,IDirect3DSurface9** output,HANDLE*){
+     if(!output)return InvalidCall;*output=nullptr;if(!width||!height||samples!=D3DMULTISAMPLE_NONE||quality||(format!=D3DFMT_D16&&format!=D3DFMT_D24S8))return InvalidCall;
+@@ -854,16 +884,10 @@
+         auto image=DecodeImage(bytes,size,true);if(info)*info={image.width,image.height,1,1,D3DFMT_A8R8G8B8,D3DRTYPE_TEXTURE,image.format};
+         if(width==D3DX_DEFAULT||!width)width=image.width;if(height==D3DX_DEFAULT||!height)height=image.height;
+         if(format==D3DFMT_UNKNOWN||format==D3DX_DEFAULT)format=D3DFMT_A8R8G8B8;
+-        // The browser renderer consumes RGBA directly. The common PNG path uses
+-        // native dimensions, A8R8G8B8 and no color key, so upload libpng's RGBA
+-        // result without materializing a D3D DWORD image only to convert it back
+-        // to RGBA in TextureStorage::Upload(). LockRect can still lazily read the
+-        // texture back into D3D pixel storage if a caller actually needs it.
++        // Initialize the base level with the decoded pixels so mipmaps are
++        // generated once. LockRect can read back D3D pixels if needed.
+         if(width==image.width&&height==image.height&&!colorKey&&format==D3DFMT_A8R8G8B8){
+-            HRESULT result=device->CreateTexture(width,height,levels,usage,format,pool,texture,nullptr);if(FAILED(result))return result;
+-            auto& storage=*(*texture)->storage;glBindTexture(GL_TEXTURE_2D,storage.texture);glPixelStorei(GL_UNPACK_ALIGNMENT,1);
+-            glTexSubImage2D(GL_TEXTURE_2D,0,0,0,width,height,GL_RGBA,GL_UNSIGNED_BYTE,image.rgba.data());
+-            storage.cpuFresh=false;storage.cpuDirty=false;storage.gpuDirty=true;storage.Upload();return S_OK;
++            return CreateTexture2D(width, height, levels, usage, format, pool, texture, image.rgba.data());
+         }
+         image.pixels.resize(std::size_t(image.width)*image.height);
+         for(std::size_t i=0;i<image.pixels.size();++i)image.pixels[i]=D3DCOLOR_ARGB(image.rgba[i*4+3],image.rgba[i*4],image.rgba[i*4+1],image.rgba[i*4+2]);

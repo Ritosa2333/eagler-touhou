@@ -45,7 +45,7 @@ export function PlayerSurface({open, editing, replayWorkspace = false, roomWorks
     id="player" data-launcher-document="" aria-hidden={!open}>
     <PlayerStage value={stage}>{children}</PlayerStage>
     <div ref={setStage} className="player-stage" style={replayWorkspace || roomWorkspace ? undefined : {display: 'contents'}}>
-      <div className="game-viewport" id="gameViewport"><iframe ref={onFrame} id="gameFrame" title={t('player.frameTitle')} allow="autoplay; fullscreen" tabIndex={roomWorkspace ? -1 : 0}/></div>
+      <div className="game-viewport" id="gameViewport"><iframe ref={onFrame} id="gameFrame" title={t('player.frameTitle')} allow="autoplay; fullscreen; gamepad" tabIndex={roomWorkspace ? -1 : 0}/></div>
     </div>
   </section>;
 }

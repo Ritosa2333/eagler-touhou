@@ -1,0 +1,52 @@
+--- a/source/GcLib/directx/DxScript.cpp
++++ b/source/GcLib/directx/DxScript.cpp
+@@ -672,12 +672,27 @@
+ {
+ 	if (player_ == NULL)
+ 		return;
++#ifdef __EMSCRIPTEN__
++	player_->ReleaseScriptOwner();
++#else
+ 	player_->Delete();
++#endif
+ }
+ bool DxSoundObject::Load(std::wstring path)
+ {
+ 	DirectSoundManager* manager = DirectSoundManager::GetBase();
++#ifdef __EMSCRIPTEN__
++	// GetPlayer shares a playback voice across scripts that load this path.
++	// One departing scene must not invalidate handles held by the next scene.
++	auto next = manager->GetPlayer(path);
++	if (player_ != next) {
++		if (player_ != NULL) player_->ReleaseScriptOwner();
++		player_ = next;
++		if (player_ != NULL) player_->AddScriptOwner();
++	}
++#else
+ 	player_ = manager->GetPlayer(path);
++#endif
+ 	if (player_ == NULL)
+ 		return false;
+ 
+--- a/source/GcLib/portable/DirectSound.hpp
++++ b/source/GcLib/portable/DirectSound.hpp
+@@ -103,6 +103,11 @@
+     virtual void SetFadeDelete(double rate){bFadeDelete_=true;SetFade(rate);}
+     virtual double GetFadeVolumeRate(){return rateVolumeFadePerSec_;}
+     virtual void Delete(){bDelete_=true;}
++    void AddScriptOwner() { ++scriptOwners_; }
++    void ReleaseScriptOwner() {
++        assert(scriptOwners_ > 0);
++        if (--scriptOwners_ == 0) Delete();
++    }
+     void SetLoopEnable(bool enabled){bLoop_=enabled;}
+     void SetLoopStartTime(double time){timeLoopStart_=time;}
+     void SetLoopEndTime(double time){timeLoopEnd_=time;}
+@@ -113,6 +118,7 @@
+     std::shared_ptr<portable::AudioClip> clip_;
+     std::unique_ptr<portable::VorbisStream> vorbis_;
+     bool bLoop_=false,bPause_=false,bDelete_=false,bFadeDelete_=false,bAutoDelete_=false,playing_=false;
++    unsigned scriptOwners_ = 0;
+     bool streaming_=false;
+     double rateVolume_=100,rateVolumeFadePerSec_=0,pan_=0,position_=0,timeLoopStart_=0,timeLoopEnd_=0;
+ };

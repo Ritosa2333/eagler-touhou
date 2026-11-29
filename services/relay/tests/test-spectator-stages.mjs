@@ -32,7 +32,7 @@ function input(marker, count, frame) {
   b.writeBigUInt64LE(0x123456789abcdef0n, 8); b.writeUInt32LE(frame, 16); b.writeUInt32LE(0x10203040, 20);
   return b;
 }
-for (const [product, marker] of Object.entries(COOPERATIVE_SPECTATOR_MARKERS)) for (const count of [2, 3]) {
+for (const [product, marker] of Object.entries(COOPERATIVE_SPECTATOR_MARKERS).filter(([id]) => id !== 'thadmp')) for (const count of [2, 3]) {
   test(`${product}/${count}: published v1 clients retain their envelope and bootstrap version`, () => {
     const initial = event(marker, count), large = Buffer.alloc(40 + 60 * 1024);
     large.set(initial.subarray(0, 40)); large[4] = 1; large.writeUInt32LE(large.length - 40, 36);
@@ -49,7 +49,7 @@ for (const [product, marker] of Object.entries(COOPERATIVE_SPECTATOR_MARKERS)) f
     next[4] = 1; assert.throws(() => current.accept(next), /identity/); assert.equal(current.bootstrap()[4], 2);
   });
 }
-for (const [product, marker] of Object.entries(COOPERATIVE_SPECTATOR_MARKERS)) for (const count of [2, 3]) {
+for (const [product, marker] of Object.entries(COOPERATIVE_SPECTATOR_MARKERS).filter(([id]) => id !== 'thadmp')) for (const count of [2, 3]) {
   test(`${product}/${count}: nonzero stage bootstrap, Boss dependency and exact next-stage replacement`, () => {
     const stream = new SpectatorStageRelay(marker, count);
     const initial = event(marker, count);
@@ -148,6 +148,27 @@ for (const game of ['th14mp', 'th17mp']) test(`${game} continuous spectators kee
   assert.equal(stream.bootstrap().readUInt32LE(20), 602);
   assert.equal(stream.bootstrap().readUInt32LE(24), 2);
   assert.throws(() => stream.accept(input(marker, 3, 602)), /frame limit/);
+});
+test('THAD uses confirmed whole-run history starting at the Normal or Extra opening', () => {
+  const marker = COOPERATIVE_SPECTATOR_MARKERS.thadmp;
+  const main = new SpectatorStageRelay(marker, 2);
+  const legacy = event(marker, 2, {frame: 0, stage: 1, schema: 1});
+  legacy[4] = 1;
+  assert.throws(() => main.accept(legacy), /root missing/);
+  assert.throws(() => main.accept(event(marker, 2, {frame: 1, stage: 1, schema: 1})), /root missing/);
+  assert.equal(main.history.length, 0);
+  const root = event(marker, 2, {frame: 0, stage: 1, schema: 1});
+  assert.equal(main.accept(root), 'checkpoint');
+  assert(isSpectatorFrameForRoom('thadmp-1234', input(marker, 2, 0), 2));
+  assert(!isSpectatorFrameForRoom('thadmp-1234', input(COOPERATIVE_SPECTATOR_MARKERS.th13mp, 2, 0), 2));
+  main.accept(input(marker, 2, 0));
+  assert.equal(main.accept(event(marker, 2, {frame: 1, stage: 2, serial: 2, schema: 1})), 'stage-bookmark');
+  main.accept(input(marker, 2, 1));
+  assert.deepEqual(main.history.map(packet => packet[5]), [1, 3, 1, 3]);
+  assert.equal(main.bootstrap().readUInt32LE(20), 2);
+  const extra = new SpectatorStageRelay(marker, 3);
+  assert.equal(extra.accept(event(marker, 3, {frame: 0, stage: 7, schema: 1})), 'checkpoint');
+  assert.equal(extra.bootstrap().readUInt32LE(24), 7);
 });
 test('native Replay stage headers fit inside the bounded relay envelope',()=>{
   const header=event(70,3),large=Buffer.alloc(40+SPECTATOR_STAGE_LIMITS.stateBytes);
