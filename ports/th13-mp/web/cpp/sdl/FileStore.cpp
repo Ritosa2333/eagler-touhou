@@ -306,6 +306,15 @@ bool FileStore::initialize() {
         score_dat_loaded_ = true;
         overlay_score_face_from_dat();
     }
+    constexpr i32 extra_difficulty = 4;
+    constexpr u32 story_music = 0x1ffeu;
+    constexpr u32 extra_music = 0x6000u;
+    for (i32 character = 0; character < kSaveCharacters; ++character) {
+        const auto& clear_count = ordinary_records[size_t(character)].clear_count;
+        for (i32 difficulty = 0; difficulty <= extra_difficulty; ++difficulty)
+            if (cleared(character, difficulty) || clear_count[size_t(difficulty)] > 0)
+                heard_mask |= difficulty == extra_difficulty ? extra_music : story_music;
+    }
     return true;
 }
 

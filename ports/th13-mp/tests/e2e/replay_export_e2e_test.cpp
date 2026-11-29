@@ -221,6 +221,29 @@ TEST(music_room_persists_title_stage_and_boss_tracks_as_they_play) {
     CHECK_EQ(reloaded.heard_mask, 0x7u);
 }
 
+TEST(music_room_recovers_stage_tracks_from_existing_full_clear_records) {
+    const char* save_path = "e2e-th13-music-room-legacy-save.bin";
+    std::remove(save_path);
+    setenv("TH13_SAVE_PATH", save_path, 1);
+    sdl::FileStore legacy;
+    CHECK(legacy.initialize());
+    CHECK(legacy.record_run_clear(1, 1, false));
+    legacy.set_extra_unlocked(2);
+    legacy.set_music_heard(16);
+    CHECK(legacy.save());
+
+    sdl::FileStore reloaded;
+    CHECK(reloaded.initialize());
+    CHECK_EQ(reloaded.heard_mask, 0x11ffeu);
+    CHECK(!reloaded.music_heard(13));
+    CHECK(!reloaded.music_heard(14));
+
+    CHECK(legacy.record_run_clear(2, 4, true));
+    CHECK(legacy.save());
+    CHECK(reloaded.initialize());
+    CHECK_EQ(reloaded.heard_mask, 0x17ffeu);
+}
+
 bool pump_ending(ApplicationState& state, u32& steps) {
     u32 toggle = 0;
     for (int i = 0; i < 240000; ++i) {

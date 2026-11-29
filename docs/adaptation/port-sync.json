@@ -1764,7 +1764,7 @@
     "th13": {
       "normal": "ports/th13",
       "multiplayer": "ports/th13-mp",
-      "base": "b6f94b4336cde0c85a13bd77a17bdae1108800b4",
+      "base": "30389211167d737295a6172d235cca98b5eeb3e6",
       "history": [
         {
           "kind": "manual",
@@ -3217,6 +3217,16 @@
             "ports/th13-mp/web/cpp/sdl/ApplicationState.hpp"
           ],
           "note": "同步普通开局难度初始化和音乐室曲目解锁，沿用多人版确认帧存档事件与联机记录规则。"
+        },
+        {
+          "base": "b6f94b4336cde0c85a13bd77a17bdae1108800b4",
+          "source": "30389211167d737295a6172d235cca98b5eeb3e6",
+          "targetHead": "30389211167d737295a6172d235cca98b5eeb3e6",
+          "paths": [
+            "ports/th13-mp/tests/e2e/replay_export_e2e_test.cpp",
+            "ports/th13-mp/web/cpp/sdl/FileStore.cpp"
+          ],
+          "note": "同步已有全关存档的音乐室恢复。"
         }
       ]
     },
