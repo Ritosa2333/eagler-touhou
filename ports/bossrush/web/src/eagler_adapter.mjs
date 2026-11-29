@@ -1034,9 +1034,16 @@ export class EaglerRuntimeAdapter {
       maxPlayers: clampInt(n.playerCount, 1, 4, 2),
       iceServers: Array.isArray(n.iceServers) ? n.iceServers : [],
       preferTurn: n.preferTurn === true,
-      // 3BF：正式房间默认 arm 轻量回滚；关卡级全量重放保持 opt-in。
+      // 3BF：正式房间默认 arm 轻量回滚。
+      // 对齐 eagler：联机只走「远端输入驱动真身」一条权威路径，POS 位置广播
+      // 在真身存在时会早退丢弃（multiplayer.lua:481/503），是冗余且易误导的
+      // 第二路径——正式房间默认关闭。远端位置一律由本端用远端输入确定性模拟得出。
+      posSync: n.posSync === true,          // 默认关闭；显式 true 才启用（调试用）
       rollback: n.rollback !== false,
-      autoFullReplay: n.autoFullReplay === true,
+      // fullReplay = BRO 架构内与 eagler journal 等价的完整对象图回滚：
+      // 用输入流从关卡起点重放重建 boss/bullet/item/task，轻量快照做不到这点。
+      // 默认打开，分叉时自动升级；DIGEST 仍保留做检测基线。
+      autoFullReplay: n.autoFullReplay !== false,
       ...(Number.isFinite(n.rollbackKeep) ? { rollbackKeep: n.rollbackKeep | 0 } : {}),
     };
   }
@@ -1338,7 +1345,10 @@ export class EaglerRuntimeAdapter {
       // 轻量回滚默认开启（只回滚玩家/计分状态，边界见 PROBE_3K），可用
       // netplayRollback:false 显式关掉；关卡级全量重放昂贵，仍为显式 opt-in。
       rollback: o.netplayRollback !== false,
-      autoFullReplay: o.netplayAutoFullReplay === true,
+      // 对齐 eagler journal：fullReplay（关卡级完整对象图重放回滚）默认开启，
+      // 分叉追不平时自动升级；仅 netplayAutoFullReplay:false 显式关闭。
+      autoFullReplay: o.netplayAutoFullReplay !== false,
+      posSync: o.netplayPosSync === true,   // POS 冗余路径默认关闭
       rollbackKeep: Number.isFinite(o.netplayRollbackKeep) ? (o.netplayRollbackKeep | 0) : undefined,
     };
     // 阶段 3AZ：房间号/信令地址解析（netplay URL 形如 ws://host:port?room=xxx）。

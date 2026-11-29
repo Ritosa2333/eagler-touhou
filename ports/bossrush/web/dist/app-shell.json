@@ -1,6 +1,6 @@
 {
   "schema": "bro/app-shell/1",
-  "version": "sha256-2e2379270504fcf5334f0dca3cee8e92b5fbb5a4071991efc2f4b0c93619beb8",
+  "version": "sha256-6fdf7ee084f9d6bc498a94f18003cd43e30fee2ff67fa460473ac58bd561d484",
   "files": [
     {
       "p": "bro.html",
@@ -29,8 +29,8 @@
     },
     {
       "p": "src/eagler_adapter.mjs",
-      "n": 88976,
-      "h": "8a3621a7a3e28fc848169e5bec908781df9b9c4ddbe778099fd7245ed1ed75f6"
+      "n": 89907,
+      "h": "2fa7e8ea42a29b7bf33ee47bdcc048cad7e6d2c6fd867fd46425238cb3f43724"
     },
     {
       "p": "src/input.mjs",
@@ -54,8 +54,8 @@
     },
     {
       "p": "src/netcode.mjs",
-      "n": 45926,
-      "h": "444b535cf0dd116a621afe93df1c521a8d155f597874e77f12389787552dc493"
+      "n": 51375,
+      "h": "3542eb73a566b0b550f58606bcd208772bb2e08e07cd85986116fe6c80ce6284"
     },
     {
       "p": "src/netmesh.mjs",
@@ -109,8 +109,8 @@
     },
     {
       "p": "src/runtime_entry.mjs",
-      "n": 22448,
-      "h": "cd790283d963265d33ec2a312daf71568a066f74fbed07efffd384aafa4ede3d"
+      "n": 23991,
+      "h": "2217bb019b50f59497c5fc3f5d3b1b97e8e7e9c2ea7fdf229a754c7f1313ec90"
     },
     {
       "p": "src/save_files.mjs",

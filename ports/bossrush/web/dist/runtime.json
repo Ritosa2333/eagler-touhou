@@ -1,16 +1,16 @@
 {
   "schema": "bro/runtime/1",
-  "version": "sha256-cba7729ce037ee421282fd48858069f9c7a1d34179274f6d86f8122167095d21",
+  "version": "sha256-6ee38363bbf8783445b60b1a96f02a19b41da51c944b71ba0d292232ff67035b",
   "files": [
     {
       "p": "build/bro.mjs",
-      "n": 117745,
-      "h": "8891d1b0d4209f650d8b52806a09b4b39c3f587bd2c0f9227beaf774c141b7b7"
+      "n": 118915,
+      "h": "3a80e87b3dff1643014e59959562d2257227ba4a07dbb7296c638f9dfdabc17d"
     },
     {
       "p": "build/bro.wasm",
-      "n": 5194026,
-      "h": "512f0d1e75efdee0697668f0c5ac06d986ed937b9ac576d9efca00246f4cff08"
+      "n": 5195594,
+      "h": "7d31421b4596ebe55c74e073dd51df6e51ff1cdd4599c9cd4713ec7af39683eb"
     },
     {
       "p": "build/script_count.txt",

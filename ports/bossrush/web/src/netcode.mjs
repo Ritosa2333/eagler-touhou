@@ -42,6 +42,7 @@ export const MSG = {
   INPUT: 1, HELLO: 2, SEED: 3, PING: 4, LOADOUT: 5, READY: 6,
   PONG: 7, ACK: 8, TIMING: 9, POS: 10, DIGEST: 11, GATE: 12,
   ROUTE: 13, // 3Q：换路交接 switch/accept/commit（走 packText 的 JSON）
+  INPUT_BATCH: 14, // 确认前沿 + 冗余尾（eagler InputPacket 风格）：一包带多帧输入
 };
 import { RouteMonitor } from './route_monitor.mjs';
 import { RouteHandoff } from './route_handoff.mjs';
@@ -94,6 +95,61 @@ export function unpackInput(buf) {
     player: v.getUint8(1),
     frame: v.getUint32(2, true),
     keys: v.getUint8(6),
+  };
+}
+
+/**
+ * 输入批次帧（eagler InputPacket 风格）：一包携带对端未确认的多帧输入 + 确认前沿。
+ * 布局（全 little-endian）：
+ *   [0]    type = MSG.INPUT_BATCH
+ *   [1]    player
+ *   [2]    count (u8, 1..MAX_BATCH=32)
+ *   [3]    frameAdvantage (i8, 本端领先对端的帧数, 可负)
+ *   [4..7] ackSequence (u32) —— 已确认收到的对端最大帧号
+ *   [8..]  count × [baseFrame:u32 LE + keys:u8] = 5 字节/帧
+ * 冗余尾：发送方把「对端 ack 之后的所有本地帧」都带上，某帧丢包时下一包补上，
+ * 不需要可靠重传通道；确认前沿让接收方知道哪些帧已被对方采信。
+ */
+export const MAX_INPUT_BATCH = 32;
+export function packInputBatch(player, ackSequence, frameAdvantage, frames) {
+  const list = (frames && frames.length ? frames : []).slice(-MAX_INPUT_BATCH);
+  const buf = new ArrayBuffer(8 + 5 * list.length);
+  const v = new DataView(buf);
+  v.setUint8(0, MSG.INPUT_BATCH);
+  v.setUint8(1, player & 0xff);
+  v.setUint8(2, list.length & 0xff);
+  v.setInt8(3, Math.max(-128, Math.min(127, frameAdvantage | 0)));
+  v.setUint32(4, ackSequence >>> 0, true);
+  for (let i = 0; i < list.length; i++) {
+    const row = list[i];
+    const off = 8 + 5 * i;
+    v.setUint32(off, (row.frame >>> 0), true);
+    v.setUint8(off + 4, row.keys & 0xff);
+  }
+  return buf;
+}
+
+/** 解包输入批次；长度/类型非法返回 null。返回 {player,count,frameAdvantage,ackSequence,frames:[{frame,keys}]} */
+export function unpackInputBatch(buf) {
+  const bytes = buf instanceof ArrayBuffer ? new Uint8Array(buf) : buf;
+  if (!bytes || bytes.byteLength < 8) return null;
+  const v = bytes instanceof DataView ? bytes : new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (v.getUint8(0) !== MSG.INPUT_BATCH) return null;
+  const count = v.getUint8(2);
+  if (count < 1 || count > MAX_INPUT_BATCH) return null;
+  if (bytes.byteLength !== 8 + 5 * count) return null;
+  const frames = [];
+  for (let i = 0; i < count; i++) {
+    const off = 8 + 5 * i;
+    frames.push({ frame: v.getUint32(off, true), keys: v.getUint8(off + 4) });
+  }
+  return {
+    type: MSG.INPUT_BATCH,
+    player: v.getUint8(1),
+    count,
+    frameAdvantage: v.getInt8(3),
+    ackSequence: v.getUint32(4, true),
+    frames,
   };
 }
 
@@ -266,6 +322,10 @@ export class NetPeer {
     this._pingSeq = 0;
     this._pendingPing = new Map();   // seq -> 发送时刻
     this.remoteAck = -1;             // 对端确认收到的最大 INPUT 帧号
+    this.frameAdvantage = 0;         // 本端领先对端的帧数（来自对端 INPUT_BATCH）
+    this._outInputs = [];            // 未确认的本地输入 [{frame,keys}]，冗余尾重传用
+    this._batchInterval = 2;         // 每 N 帧发一次 INPUT_BATCH（0=每帧）
+    this._sendTick = 0;
     this.delayFrames = 2;            // host 下发的统一输入延迟；开局后应锁定
     this._heartbeat = null;
 
@@ -493,6 +553,30 @@ export class NetPeer {
       ch.send(packInput(MSG.HELLO, this.player, 0, 0));
     };
     ch.onmessage = (ev) => {
+      // 输入批次（eagler 风格）：先按 7B 头嗅探 type，命中 INPUT_BATCH 就走
+      // 专用解包，把一包里的多帧输入逐帧回吐给上层（确认前沿也一并更新）。
+      let headType = -1;
+      try {
+        const h = ev.data instanceof ArrayBuffer ? new Uint8Array(ev.data, 0, 1)
+          : new Uint8Array(ev.data.buffer, ev.data.byteOffset, 1);
+        headType = h[0];
+      } catch { /* ignore */ }
+      if (headType === MSG.INPUT_BATCH) {
+        const batch = unpackInputBatch(ev.data);
+        if (!batch) { this.stats.dropped++; return; }
+        // 确认前沿：对端已收到我方最大帧号。
+        if (batch.ackSequence > this.remoteAck) this.remoteAck = batch.ackSequence;
+        this._ackCbs.forEach((cb) => cb(batch.ackSequence, 0));
+        // 帧优势：本端 - 对端（正数=本端领先）。
+        this.frameAdvantage = -batch.frameAdvantage;
+        // 冗余尾逐帧回吐：重复帧无害（buffer.push 幂等覆盖同一 frame）。
+        for (const row of batch.frames) {
+          this.stats.recv++;
+          if (row.frame > this.stats.lastFrame) this.stats.lastFrame = row.frame;
+          this._inputCbs.forEach((cb) => cb(row.frame, batch.player, row.keys));
+        }
+        return;
+      }
       const p = unpackInput(ev.data);
       if (!p) { this.stats.dropped++; return; }
       if (p.type === MSG.INPUT) {
@@ -1019,9 +1103,36 @@ export class NetPeer {
 
   sendInput(frame, keysByte) {
     if (!this.dc || this.dc.readyState !== 'open') { this.stats.dropped++; return false; }
+    // 兼容旧单帧包：仍逐帧发 INPUT（上层/观战/旧测试都依赖它）。
     this.dc.send(packInput(MSG.INPUT, this.player, frame, keysByte));
     this.stats.sent++;
+    // 记录未确认输入尾，periodic 发 INPUT_BATCH 冗余重传（eagler 风格）。
+    this._outInputs.push({ frame: frame >>> 0, keys: keysByte & 0xff });
+    if (this._outInputs.length > MAX_INPUT_BATCH * 2) {
+      this._outInputs.splice(0, this._outInputs.length - MAX_INPUT_BATCH * 2);
+    }
+    // 丢弃已被对端确认的帧（ackSequence = 对端收到的最大帧号）。
+    if (this.remoteAck >= 0 && this._outInputs.length) {
+      let i = 0;
+      while (i < this._outInputs.length && this._outInputs[i].frame <= this.remoteAck) i++;
+      if (i > 0) this._outInputs.splice(0, i);
+    }
+    this._sendTick++;
+    if (this._batchInterval > 0 && this._sendTick % this._batchInterval === 0) {
+      this._sendInputBatch();
+    }
     return true;
+  }
+
+  /** eagler 风格冗余尾：把未确认的输入帧打包重发，附确认前沿与帧优势。 */
+  _sendInputBatch() {
+    if (!this.dc || this.dc.readyState !== 'open' || !this._outInputs.length) return;
+    // 帧优势：本端已发送的最大帧 - 对端确认的最大帧（clamp 到 i8）。
+    const maxSent = this._outInputs[this._outInputs.length - 1].frame;
+    const adv = this.remoteAck >= 0 ? (maxSent - this.remoteAck) : 0;
+    const ack = this.remoteAck >= 0 ? this.remoteAck : 0;
+    this.dc.send(packInputBatch(this.player, ack, adv, this._outInputs));
+    this.stats.sent++;
   }
 
   /** 阶段 3G：每帧把本端 player 世界坐标发给对端，供其实体位置同步。 */

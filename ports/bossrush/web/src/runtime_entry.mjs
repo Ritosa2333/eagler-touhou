@@ -370,7 +370,20 @@ export async function startBRO(options = {}) {
           stepped++;
         }
       } else if (netplay) {
-        while (accumulator >= stepMs && stepped < 4) {
+        // 单机/普通分支每 rAF 最多补 4 帧；联机分支额外做「帧优势追赶」：
+        // 后台窗口 rAF 被节流（甚至降到 1Hz），若仍按 4 帧/rAF，就会永远
+        // 追不上前台对端——表现为「收到了对端输入却不推进、看起来不动」。
+        // 用对端已确认的最大帧号（lastRemoteFrame）作为追赶目标，每 rAF 额外
+        // 补最多 CATCHUP_MAX 帧，把差距摊到若干个 rAF 内 drains，避免一次
+        // 性灌入上千帧卡住主线程。
+        const CATCHUP_MAX = 30;
+        let frameTarget = -1;
+        try {
+          const st = netplay.stats;
+          if (st && Number.isFinite(st.lastRemoteFrame)) frameTarget = st.lastRemoteFrame;
+        } catch { /* 无统计则退化为普通追赶 */ }
+
+        const stepOne = () => {
           input.syncHeld();
           const r = adapter.stepNetplayFrame(runtime.frames + 1);
           // 开局栅栏等待期：stepGame 只喂输入、不推进引擎（r.gated=true）。
@@ -378,7 +391,7 @@ export async function startBRO(options = {}) {
           // 不变 → multiplayer.gate.lastWallFrame 冻结 → host 的 openGate 算不出
           // 共同起跑帧，两端永远开不了闸（死锁）。只有真正的停摆（no-multi /
           // 帧异常）才 break。
-          if (!r || (!r.advanced && !r.gated)) { accumulator = 0; break; }
+          if (!r || (!r.advanced && !r.gated)) { accumulator = 0; return false; }
           if (r.advanced && adapter.publishSpectatorFrame && adapter.spectatorUploader) {
             try {
               const rows = adapter._luaJsonCall('BRO_spectator_rows') || [];
@@ -387,8 +400,25 @@ export async function startBRO(options = {}) {
             } catch { /* 观战尽力而为 */ }
           }
           storage.tick(++runtime.frames);
+          return true;
+        };
+
+        // 常规按时间步推进（消耗 accumulator）。
+        while (accumulator >= stepMs && stepped < 4) {
           accumulator -= stepMs;
+          if (!stepOne()) break;
           stepped++;
+        }
+        // 帧优势追赶：本地落后对端超过 2 帧时，额外补帧（不消耗 accumulator，
+        // 因为被节流的 rAF 根本攒不出那么多时间步）。落后越多补得越多，
+        // 但每 rAF 有 CATCHUP_MAX 上限，保证主线程不会被单次大批量重放卡死。
+        if (frameTarget >= 0) {
+          let behind = frameTarget - runtime.frames - 2;
+          while (behind > 0 && stepped < 4 + CATCHUP_MAX) {
+            if (!stepOne()) break;
+            stepped++;
+            behind--;
+          }
         }
       } else {
         while (accumulator >= stepMs && stepped < 4) {
