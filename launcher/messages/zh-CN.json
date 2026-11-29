@@ -2697,5 +2697,5 @@
   "game_spellAllLoadouts": "全部机体与难度合计",
   "game_noSpellStats": "当前存档没有符卡收取统计",
   "installResources_music": "音乐（thbgm.dat）",
-  "installResources_multiSelect": "注意：可以多选文件。"
+  "installResources_multiSelect": "注意：导入时可以多选文件。"
 }

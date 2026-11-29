@@ -2697,5 +2697,5 @@
   "game_spellAllLoadouts": "All shot types and difficulties",
   "game_noSpellStats": "Spell card statistics are unavailable for this save",
   "installResources_music": "Music (thbgm.dat)",
-  "installResources_multiSelect": "Note: You can select multiple files."
+  "installResources_multiSelect": "Note: You can select multiple files when importing."
 }

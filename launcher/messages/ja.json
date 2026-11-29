@@ -2697,5 +2697,5 @@
   "game_spellAllLoadouts": "全機体・全難易度の合計",
   "game_noSpellStats": "このセーブのスペルカード取得記録は利用できません",
   "installResources_music": "音楽（thbgm.dat）",
-  "installResources_multiSelect": "注意：複数のファイルを選択できます。"
+  "installResources_multiSelect": "注意：インポート時は複数のファイルを選択できます。"
 }
