@@ -66,6 +66,7 @@ void digest_player_state(DigestSink& d, const StagePlayerState& state) {
     d.tag("seat");
     d.boolean(state.initialized); d.f32(state.x); d.f32(state.y);
     d.i32(state.fixed_x); d.i32(state.fixed_y);
+    d.f32(state.horizontal_velocity);
     d.boolean(state.focus); d.boolean(state.dead); d.boolean(state.ghost);
     d.boolean(state.final_death); d.boolean(state.ghost_just_entered);
     d.u32(state.ghost_random); d.u32(state.ghost_clock);
