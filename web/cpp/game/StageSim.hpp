@@ -125,6 +125,7 @@ struct StageLaser {
     bool has_updated = false;
     float line_limit = 0;
     float line_descriptor_angle = 0, line_initial_length = 0;
+    float line_initial_speed = 0, line_spawn_offset = 0;
     CurveLaserPath curve_path;
     std::vector<CurveLaserSample> curve_samples;
     i32 acceleration_time = 0, acceleration_duration = 0;
