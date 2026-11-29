@@ -38,7 +38,7 @@ Eagler Touhou 是一个**重建**（主要是行为还原）、**移植**、**�
 
 首次贡献，从[贡献指南](CONTRIBUTING.md)开始。
 
-[作品开发指南](ports/README.md) | [工作区指南](WORKSPACE.md) | [开发流程](docs/README.md)
+[源码目录与构建](WORKSPACE.md) | [作品接入与验收](docs/README.md)
 
 ## 自行托管
 
