@@ -126,3 +126,9 @@ html[data-managed="true"] #loading>*{visibility:hidden}
 /* Native ImGui uses the same fitted game rectangle as the game canvas. */
 #thprac-imgui{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:60;pointer-events:none}
 html[data-browser-practice-open=true] #touchEscape{visibility:visible}
+@media(orientation:portrait){
+  html[data-th128-touch-panels=true] body[data-local-runtime] .web-input-full .touch-utility-row{
+    top:max(8px,env(safe-area-inset-top));
+    right:calc(max(8px,env(safe-area-inset-right)) + 45px);
+  }
+}

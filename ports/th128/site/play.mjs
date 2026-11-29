@@ -1050,13 +1050,18 @@ function routeThpracPointer(type,id,x,y) {
 }
 function bindThpracPointers() {
  const viewport=find('#gameViewport'), signal=thpracUiInput.signal;
+ const surface=viewport.closest('.screen')??viewport;
  for(const [event,type] of [['pointerdown','down'],['pointermove','move'],['pointerup','up'],['pointercancel','cancel'],['lostpointercapture','cancel']]) {
-  viewport.addEventListener(event,e=>{
+  surface.addEventListener(event,e=>{
    if(type==='down'&&e.button!==0)return;
    const [x,y]=thpracPoint(e.clientX,e.clientY);
+   if(type==='down'){
+    if(e.target.closest?.('#touchEscape,#touchThpracBackspace,#player-help,#player-settings,#touchWindowsRoot'))return;
+    if(!viewport.contains(e.target)&&!thpracUi?.hit(x,y))return;
+   }
    const handled=routeThpracPointer(type,e.pointerId,x,y);
    if(!handled){if(type==='move'&&e.pointerType==='mouse'&&thpracPointer===null)thpracUi?.pointer(type,x,y);return;}
-   if(type==='down'){try{viewport.setPointerCapture?.(e.pointerId);}catch{}}
+   if(type==='down'){try{surface.setPointerCapture?.(e.pointerId);}catch{}}
    e.preventDefault();e.stopImmediatePropagation();
   },{capture:true,passive:false,signal});
  }
@@ -1096,6 +1101,7 @@ function publishThpracPanels(){
   thpracInputCaptured=practice||advanced;state.webInput?.setOverlayActive?.(thpracInputCaptured);
  }
  document.documentElement.dataset.browserPracticeOpen=String(advanced||practice);
+ document.documentElement.dataset.th128TouchPanels=String(thpracToolsPanel?.overlayOpen===true);
  if(launcherContext)window.dispatchEvent(new CustomEvent('eagler-thprac-menu',{detail:{
   open:practice||advanced,practice,mobile:thpracToolsPanel?.overlayOpen===true
  }}));
