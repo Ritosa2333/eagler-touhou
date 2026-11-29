@@ -1,5 +1,5 @@
 import {downloadFailureDetail} from './network-failure';
-import {normalizeGameVersion} from "../../package/game-version.mjs";
+import {normalizeGameVersion,descriptorGameVersion} from "../../package/game-version.mjs";
 import {validateReleaseCatalog} from "../../release-catalog.mjs";
 import type {GameVersion} from "../../src/contracts/package-read-models.mts";
 import {PACKAGE_DESCRIPTOR_SCHEMA} from '../../package/package-descriptor.mjs';
@@ -397,6 +397,41 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
   function originalFileNames(game: GameId): readonly string[] {
     return getGameVersion(game) === 'original' ? retailRequiredFiles(game) : [];
   }
+  const validSharedFont=async(font:Blob)=>font.size>0 && font.size<=64*1024*1024 && ['ttcf','OTTO','\0\x01\0\0','true'].includes(await font.slice(0,4).text());
+  async function readSharedFont(target:string,signal?:AbortSignal,preferredGame?:GameId):Promise<Blob|null> {
+    checkPreparationAbort(signal);
+    if(!indexedDBAvailable() || !globalThis.indexedDB)return null;
+    const candidates=Object.keys(PRODUCT_GAMES) as GameId[];
+    if(preferredGame){const index=candidates.indexOf(preferredGame);if(index>=0)candidates.splice(index,1);candidates.unshift(preferredGame);}
+    for(const candidate of candidates) for(const gameVersion of ['original','beauty'] as const) {
+      checkPreparationAbort(signal);
+      const current=await deps.readCurrent(candidate,{gameVersion}).catch(()=>null),generation=current?.generation;
+      const id=generation?.descriptor.base.files.find(id=>generation.descriptor.files[id]?.target===target);
+      const reference=id?generation?.files[id]?.objectId:undefined;if(!reference)continue;
+      const stored=await readPackageObject(reference).catch(()=>null);
+      const font=stored?.blob??(stored?.data?.byteLength?new Blob([stored.data]):null),declaration=id?generation?.descriptor.files[id]:null;
+      if(font && declaration && await validSharedFont(font) && await packageObjectMatches(stored,declaration.bytes??null,declaration.sha256??null)) {
+        checkPreparationAbort(signal);return font;
+      }
+    }
+    checkPreparationAbort(signal);return null;
+  }
+  async function reuseSharedFonts(generation:InstalledPackageGeneration,targets:readonly string[],signal?:AbortSignal) {
+    const descriptor=structuredClone(generation.descriptor),payloads=new Map<string,Blob>();
+    for(const target of targets) {
+      if(descriptor.base.files.some(id=>descriptor.files[id].target===target && generation.files[id]?.objectId))continue;
+      const font=await readSharedFont(target,signal,generation.game);if(!font)continue;
+      const hash=await sha256Hex(new Uint8Array(await font.arrayBuffer()));checkPreparationAbort(signal);
+      const id=Object.keys(descriptor.files).find(id=>descriptor.files[id].target===target)??`shared-font-${target.slice(1).replace(/[^a-z0-9]/gi,'-')}-${hash.slice(0,16)}`;
+      descriptor.files[id]={target,source:target.slice(1),revision:hash,sha256:hash,bytes:font.size};
+      descriptor.base.files=[...new Set([...descriptor.base.files,id])];payloads.set(id,font);
+    }
+    if(!payloads.size)return generation;
+    const version=descriptorGameVersion(descriptor),current=await deps.readCurrent(generation.game,{gameVersion:version});
+    const result=await deps.installAcquired({descriptor,source:current.installation?.source??'local',reuseCurrent:true,expectedGenerationId:generation.id,signal,
+      desiredFileIds:[...new Set([...Object.keys(generation.files),...payloads.keys()])],acquire:async id=>payloads.get(id)??null});
+    await installedChanged(generation.game);return result.generation;
+  }
   async function convertOriginal(game: GameId, inputs: readonly RetailInput[], archivePassword: string | undefined, signal?: AbortSignal, onProgress?: AcquisitionRequest['onProgress'],
     onPackage?: (value: RetailPackage, track: RetailTrack) => Promise<void>, onTrack?: (track: RetailTrack) => void) {
     if (!originalFileNames(game).length) throw Error(t('package.originalUnavailable'));
@@ -405,24 +440,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
     const {fontTargets, optionalFontTargets} = retailFontTargets(game);
     async function loadFont(target: string) {
       checkPreparationAbort(signal);
-      const valid = async (font: Blob) => font.size > 0 && font.size <= 64 * 1024 * 1024 &&
-        ['ttcf', 'OTTO', '\0\x01\0\0', 'true'].includes(await font.slice(0, 4).text());
-      // Reuse independently stored fonts before making any network request.
-      if (indexedDBAvailable()) {
-        const candidates = Object.keys(PRODUCT_GAMES).filter(id => id !== game) as GameId[];
-        for (const candidate of [game, ...candidates]) {
-          checkPreparationAbort(signal);
-          const current = await deps.readCurrent(candidate).catch(() => null);
-          const generation = current?.generation;
-          const id = generation?.descriptor.base.files.find(id => generation.descriptor.files[id]?.target === target);
-          const reference = id ? generation?.files[id]?.objectId : undefined;
-          if (!reference) continue;
-          const stored = await readPackageObject(reference).catch(() => null);
-          const font = stored?.blob ?? (stored?.data?.byteLength ? new Blob([stored.data]) : null);
-          const declaration = id ? generation?.descriptor.files[id] : null;
-          if (font && declaration && await packageObjectMatches(stored, declaration.bytes ?? null, declaration.sha256 ?? null) && await valid(font)) return font;
-        }
-      }
+      const cached=await readSharedFont(target,signal,game);if(cached)return cached;
       const shared = metadata.getSnapshot().siteManifest?.shared;
       if (shared?.resourceMode === 'import') return null;
       const path = target === '/msgothic.ttc' ? shared?.vanillaFont : shared?.unicodeFont;
@@ -432,7 +450,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
         const response = await fetchImpl(new URL(path ?? 'shared' + target, baseUrl), {signal, cache: 'reload'});
         if (!response.ok) throw Error(`HTTP ${response.status}`);
         const font = await response.blob();
-        if (!await valid(font)) throw Error('Invalid font response');
+        if (!await validSharedFont(font)) throw Error('Invalid font response');
         return font;
       } catch (error) {
         checkPreparationAbort(signal);
@@ -666,7 +684,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
       .finally(() => {if (background.get(game) === task) background.delete(game);});
     background.set(game, task); return task;
   }
-  return Object.freeze({acquire, importPackage, importFiles, originalFileNames, getOriginalMusicTask: (game: GameId) => originalMusic.get(game)?.task,
+  return Object.freeze({acquire, importPackage, importFiles, originalFileNames, readSharedFont,reuseSharedFonts,getOriginalMusicTask: (game: GameId) => originalMusic.get(game)?.task,
     async stopOriginalMusic(game:GameId) {
       const owner=originalMusic.get(game);if (!owner) return;
       owner.controller.abort();await owner.task.done.catch(()=>{});

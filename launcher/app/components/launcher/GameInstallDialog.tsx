@@ -43,14 +43,14 @@ export function GameInstallDialog({session,job,onClose,management=false,onBack}:
     const unsubscribe=session.metadata.subscribe(refresh);
     return ()=>{abort.abort();unsubscribe();};
   },[session,job.game,job.version]);
-  const status=(resource:InstallResource)=>t(resource.ready?'installResources.ready':resource.downloadable?'installResources.downloadable':'installResources.importOnly');
+  const status=(resource:InstallResource)=>t(resource.shared?'installResources.sharedReady':resource.ready?'installResources.ready':resource.downloadable?'installResources.downloadable':'installResources.importOnly');
   function resourceStatus(resource:InstallResource) {
     if (resource.id==='music' && converting) return <span className="install-resource-status"><LoaderCircle aria-hidden="true" className="animate-spin"/>{t('transfer.musicPreparing')} {musicProgress.completed}/{musicProgress.total}</span>;
     const Icon=resource.ready?CircleCheck:resource.downloadable?Download:FolderInput;
     return <span className="install-resource-status"><Icon aria-hidden="true"/>{status(resource)}</span>;
   }
   function removeButton(resource:InstallResource) {
-    if(!management || resource.id==='data' || !resource.ready && !(resource.id==='music' && converting))return null;
+    if(!management || resource.removable===false || resource.id==='data' || !resource.ready && !(resource.id==='music' && converting))return null;
     return <Button className="install-resource-remove" variant="icon" disabled={busy} aria-label={`${t('action.delete')} ${resource.title}`} onClick={event=>{event.preventDefault();setRemoveTarget({id:resource.id,title:resource.title});}}><Trash2 aria-hidden="true"/></Button>;
   }
   async function removeResource() {

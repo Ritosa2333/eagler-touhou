@@ -14,6 +14,7 @@ test('installation waits for the local soundtrack owner before acquiring resourc
   let finish,acquires=0;
   const done=new Promise(resolve=>{finish=resolve;});
   const acquisition={getOriginalMusicTask:()=>({done,getSnapshot:()=>({done:false})}),
+    readCurrent:async()=>({generation:null}),
     acquire:async()=>{acquires++;throw Error('acquired after conversion');}};
   const service=createGameInstallation({acquisition,baseUrl:'https://launcher.invalid/',translate:key=>key});
   const pending=service.download({game:'th07',version:'original',music:true},{signal:new AbortController().signal},fetch);
@@ -183,6 +184,30 @@ test('resource removal keeps DATA until explicit uninstall and permits reimport'
     assert.equal((await acquisition.readCurrent('th06')).generation,null);
     await acquisition.importFiles('th06',files);await acquisition.getOriginalMusicTask('th06').done;
     assert.ok((await acquisition.readCurrent('th06')).generation);
+  });
+});
+
+test('shared font readiness and installation reuse another game without network or DATA replacement',async()=>{
+  await withFontAcquisition(async({acquisition,files,calls})=>{
+    const source=await acquisition.importFiles('th06',files);await acquisition.getOriginalMusicTask('th06').done;
+    const service=createGameInstallation({acquisition,baseUrl:'https://launcher.invalid/',translate:key=>key});
+    calls.length=0;
+    const plan=await service.plan('th07','original');
+    const font=plan.required.find(item=>item.id==='/unifont.otf');
+    assert.equal(font.ready,true);assert.equal(font.shared,true);assert.equal(font.removable,false);assert.deepEqual(calls,[]);
+    const offline=createGameInstallation({acquisition:{...acquisition,getPublication:async()=>{throw Error('offline');}},baseUrl:'https://launcher.invalid/',translate:key=>key});
+    assert.equal((await offline.plan('th07','original')).required.find(item=>item.id==='/unifont.otf').shared,true);
+    await acquisition.importFiles('th07',[th07()]);await acquisition.getOriginalMusicTask('th07').done;
+    const imported=(await acquisition.readCurrent('th07')).generation;
+    await service.remove('th07','original','/unifont.otf');
+    assert.equal((await service.plan('th07','original')).required.find(item=>item.id==='/unifont.otf').shared,true);
+    await service.download({game:'th07',version:'original',music:false},{signal:new AbortController().signal,onTotals(){},onNetwork(){}},acquisition.fetchImpl);
+    const installed=(await acquisition.readCurrent('th07')).generation;
+    const id=installed.descriptor.base.files.find(id=>installed.descriptor.files[id].target==='/unifont.otf');
+    const sourceId=source.descriptor.base.files.find(id=>source.descriptor.files[id].target==='/unifont.otf');
+    assert.equal(installed.files[id].objectId,source.files[sourceId].objectId);
+    assert.equal(installed.files['game-data'].objectId,imported.files['game-data'].objectId);
+    assert.deepEqual(calls,[]);
   });
 });
 

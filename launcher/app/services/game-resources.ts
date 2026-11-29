@@ -62,10 +62,16 @@ export async function ensureRequiredSharedResources(generation: InstalledPackage
   acquisition: PackageAcquisition, signal?: AbortSignal): Promise<InstalledPackageGeneration | null> {
   if (!generation) return generation;
   const product = PRODUCT_GAMES[generation.game], required = 'requiredShared' in product ? product.requiredShared : [];
-  const targets = new Set(generation.descriptor.base.files.filter(id => generation.files[id]?.objectId)
-    .map(id => generation.descriptor.files[id]?.target));
-  const missing = required.filter(path => !targets.has(path));
+  const initial=generation;
+  const targets = new Set(initial.descriptor.base.files.filter(id => initial.files[id]?.objectId)
+    .map(id => initial.descriptor.files[id]?.target));
+  let missing = required.filter(path => !targets.has(path));
   if (!missing.length) return generation;
+  if(acquisition.reuseSharedFonts) {
+    generation=await acquisition.reuseSharedFonts(generation,missing,signal);
+    missing=missing.filter(path=>!generation!.descriptor.base.files.some(id=>generation!.descriptor.files[id].target===path && generation!.files[id]?.objectId));
+    if(!missing.length)return generation;
+  }
   const publication = await acquisition.getPublication(descriptorGameVersion(generation.descriptor), signal);
   if (!publication.catalog?.games[generation.game]) return generation;
   const published = await fetchPublishedPackage(generation.game, {...publication, fetchImpl: acquisition.fetchImpl, signal});

@@ -1,4 +1,5 @@
 {
+  "installResources.sharedReady": {"id": "installResources_sharedReady", "params": []},
   "localResources.entry": {"id": "localResources_entry", "params": []},
   "localResources.title": {"id": "localResources_title", "params": []},
   "localResources.game": {"id": "localResources_game", "params": []},

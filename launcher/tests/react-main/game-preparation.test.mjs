@@ -31,7 +31,7 @@ before(async () => {
   await build({absWorkingDir: project, stdin: {resolveDir: project, loader: 'ts', contents: `
     export {createPackageAcquisition} from './app/services/package-acquisition.ts';
     export {prepareGame, prepareGameCheck, prepareFilePlan, prepareRoomResourcePlan, gameRuntimeOptions} from './app/services/game-preparation.ts';
-    export {packageResourceIds, ensureOggStartup} from './app/services/game-resources.ts';
+    export {packageResourceIds, ensureOggStartup,ensureRequiredSharedResources} from './app/services/game-resources.ts';
     export {validatePackageDescriptor} from './package/package-descriptor.mjs';
     export {createRuntimeService} from './app/services/runtime.ts';
     export {createGameSettingsModel} from './app/models/game-settings.ts';
@@ -919,6 +919,16 @@ for (const closeEarly of [false, true]) test(`original conversion attaches commi
   assert.equal(r.writes.filter(path => path.endsWith('.ogg')).length, closeEarly ? 2 : 4);
   assert.equal(listeners.size, 0);
   assert.equal(f.calls.includes('background'), false, 'a remote package update must not replace an active original import');
+});
+
+test('startup reuses required shared fonts before consulting a remote publication',async()=>{
+  const initial=generation();initial.game='th10';initial.descriptor={...initial.descriptor,game:'th10'};
+  const required=api.PRODUCT_GAMES.th10.requiredShared;assert.ok(required.length);
+  for(const id of initial.descriptor.base.files)if(required.includes(initial.descriptor.files[id].target))delete initial.files[id];
+  const ready=structuredClone(initial);
+  required.forEach(target=>{const id=Object.keys(ready.descriptor.files).find(id=>ready.descriptor.files[id].target===target);ready.files[id]=ref(id);});
+  const acquisition={reuseSharedFonts:async(value,targets)=>{assert.equal(value,initial);assert.deepEqual(targets,required);return ready;},getPublication:async()=>assert.fail('cached fonts must work offline')};
+  assert.equal(await api.ensureRequiredSharedResources(initial,acquisition),ready);
 });
 
 test('zero-track local import enters preparation and waits only for the startup pair',async()=>{

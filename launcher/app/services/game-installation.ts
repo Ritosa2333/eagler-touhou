@@ -15,7 +15,7 @@ import {checkPreparationAbort, type PackageAcquisition} from './package-acquisit
 import type {GameDownload, DownloadRun} from '../models/game-downloads';
 import type {Translate} from '../i18n';
 
-export interface InstallResource {id: string; title: string; ready: boolean; downloadable: boolean; bytes?: number}
+export interface InstallResource {id: string; title: string; ready: boolean; downloadable: boolean; bytes?: number;shared?:boolean;removable?:boolean}
 export interface GameInstallPlan {
   required: InstallResource[];
   music: InstallResource;
@@ -36,7 +36,7 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
       const publication = await acquisition.getPublication(version, signal);
       published = publication.catalog?.games[game]
         ? await fetchPublishedPackage(game, {...publication, signal, fetchImpl: acquisition.fetchImpl}) : null;
-    } catch(error) {checkPreparationAbort(signal);if (!current) throw error;}
+    } catch(error) {checkPreparationAbort(signal);}
     checkPreparationAbort(signal);
     const descriptor = current?.descriptor ?? published?.descriptor;
     const ready = (target: string) => !!current && Object.keys(current.files).some(id =>
@@ -50,10 +50,13 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
       const target = descriptor!.files[id].target;
       if (/\.(ttc|otf|ttf)$/.test(target)) targets.add(target);
     }
-    for (const target of targets) required.push({id:target, title:target.slice(1), ready:ready(target),
-      bytes:Object.values(published?.descriptor.files??current?.descriptor.files??{}).find(file=>file.target===target)?.bytes,
+    for (const target of targets) {
+      const local=ready(target),shared=local?null:await acquisition.readSharedFont?.(target,signal,game);
+      required.push({id:target, title:target.slice(1), ready:local||!!shared,shared:!!shared,removable:local,
+      bytes:shared?.size??Object.values(published?.descriptor.files??current?.descriptor.files??{}).find(file=>file.target===target)?.bytes,
       downloadable:!!published?.descriptor.base.files.some(id=>published.descriptor.files[id].target===target) ||
         host?.shared.resourceMode==='external' || !!(target==='/msgothic.ttc'?host?.shared.vanillaFont:host?.shared.unicodeFont)});
+    }
     let languageCache: Cache|null=null;
     try {languageCache=await globalThis.caches?.open('eagler-touhou-language-packs-v1')??null;} catch {}
     const languages = await Promise.all(buildLanguageCatalog({languageOptions:hosted?.languageOptions, legacyLanguages:hosted?.languages,
@@ -157,14 +160,16 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
     const localMusic=version==='original'?acquisition.getOriginalMusicTask(game):undefined;
     if (localMusic && !localMusic.getSnapshot().done) await waitWithAbort(localMusic.done,signal);
     checkPreparationAbort(signal);
+    const product=PRODUCT_GAMES[game];
+    const required='requiredShared' in product?product.requiredShared:['/msgothic.ttc','/unifont.otf'];
+    const installed=(await acquisition.readCurrent(game,{gameVersion:version})).generation;
+    if(installed)await acquisition.reuseSharedFonts?.(installed,required,signal);
     const result=await acquisition.acquire({productId:game,gameVersion:version,music:'none',language:'ja',signal,
       onPackageTotals:options.onTotals,packageFetch});
     if (result.kind!=='managed') throw Error(t('package.unavailable'));
     let generation=result.generation;
     const publication=await acquisition.getPublication(version,signal);
     const hostManifest=acquisition.getMetadata().siteManifest;
-    const product=PRODUCT_GAMES[game];
-    const required='requiredShared' in product?product.requiredShared:['/msgothic.ttc','/unifont.otf'];
     const fonts:File[]=[];
     for (const target of required) {
       if (generation.descriptor.base.files.some(id=>generation.descriptor.files[id].target===target && generation.files[id]?.objectId)) continue;
