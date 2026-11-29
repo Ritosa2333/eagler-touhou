@@ -10,6 +10,23 @@
 
 namespace th16 {
 
+namespace {
+// Browser motion lives in an optional USER block after the standard t16r data.
+// Entries identify the recorded segment by index and its native input frame.
+constexpr u32 kTouchVersion = 1;
+constexpr u32 kTouchHeaderSize = 20;
+constexpr u32 kTouchEntrySize = 16;
+constexpr u32 kTouchRecordLimit = 600000;
+
+bool valid_touch_frame(const ReplayStageSegment& seg, const ReplayTouch& touch) {
+    if (seg.frames <= 0 || touch.frame >= u32(seg.frames) ||
+        touch.frame >= seg.inputs.size() / 6 || touch.target.mode == PlayerTouch::None ||
+        !touch.target.valid()) return false;
+    const u8* input = seg.inputs.data() + size_t(touch.frame) * 6;
+    return read_u16(input) != 0xffff || read_u16(input + 2) != 0xffff || read_u16(input + 4) != 0xffff;
+}
+}
+
 bool ReplayFile::open_file(const char* path) {
     std::ifstream in(path, std::ios::binary);
     if (!in) {
@@ -41,7 +58,7 @@ bool ReplayFile::open(const u8* bytes, u32 size) {
     }
     const u32 packed = read_u32(bytes + 0x1c);
     const u32 unpacked = read_u32(bytes + 0x20);
-    if (packed == 0 || unpacked == 0 || size < kHeaderSize + packed) {
+    if (packed == 0 || unpacked == 0 || packed > size - kHeaderSize) {
         error = "bad sizes";
         return false;
     }
@@ -77,7 +94,7 @@ bool ReplayFile::open(const u8* bytes, u32 size) {
     u32 offset = kUserSize;
     const i32 limit = stage_count > 7 ? 6 : stage_count;
     for (i32 i = 0; i < limit; ++i) {
-        if (offset + kStageHeaderSize > written) {
+        if (offset > written || written - offset < kStageHeaderSize) {
             error = "stage header truncated";
             return false;
         }
@@ -92,26 +109,60 @@ bool ReplayFile::open(const u8* bytes, u32 size) {
             return false;
         }
         const u32 body = u32(extra);
-        if (offset + kStageHeaderSize + body > written) {
+        if (body > written - offset - kStageHeaderSize || u32(seg.frames) > body / 6) {
             error = "stage body truncated";
             return false;
         }
         const u32 input_bytes = u32(seg.frames) * 6u;
-        const u32 fps_bytes = body >= input_bytes ? body - input_bytes : 0;
+        const u32 fps_bytes = body - input_bytes;
         const u8* body_ptr = decoded.data() + offset + kStageHeaderSize;
         seg.inputs.assign(body_ptr, body_ptr + input_bytes);
         seg.fps.assign(body_ptr + input_bytes, body_ptr + input_bytes + fps_bytes);
         stages.push_back(std::move(seg));
         offset += kStageHeaderSize + body;
     }
+    bool found_touches = false;
     for (u32 position = kHeaderSize + packed; position <= size && size - position >= 12;) {
         const u8* block = bytes + position;
         const u32 length = read_u32(block + 4);
-        if (std::memcmp(block, "USER", 4) || length < 12 || length > size - position) break;
+        if (std::memcmp(block, "USER", 4) != 0) break;
+        const bool touch_block = std::memcmp(block + 8, "TMOT", 4) == 0;
+        if (length < 12 || length > size - position) {
+            if (touch_block) {
+                error = "truncated replay touch data";
+                return false;
+            }
+            break;
+        }
         if (length <= 2060 && std::memcmp(block + 8, "PRAC", 4) == 0) {
             const auto* text = reinterpret_cast<const char*>(block + 12);
             const auto* end = static_cast<const char*>(std::memchr(text, 0, length - 12));
             if (end) practice_metadata.assign(text, end);
+        }
+        if (touch_block) {
+            if (found_touches || length < kTouchHeaderSize || read_u32(block + 12) != kTouchVersion) {
+                error = "bad replay touch header";
+                return false;
+            }
+            found_touches = true;
+            const u32 count = read_u32(block + 16);
+            if ((length - kTouchHeaderSize) % kTouchEntrySize != 0 ||
+                count != (length - kTouchHeaderSize) / kTouchEntrySize || count == 0 || count > kTouchRecordLimit) {
+                error = "bad replay touch size";
+                return false;
+            }
+            for (u32 i = 0; i < count; ++i) {
+                const u8* entry = block + kTouchHeaderSize + i * kTouchEntrySize;
+                const u16 stage = read_u16(entry);
+                const ReplayTouch touch{read_u32(entry + 4),
+                    {PlayerTouch::Mode(read_u16(entry + 2)), read_i32(entry + 8), read_i32(entry + 12)}};
+                if (stage >= stages.size() || !valid_touch_frame(stages[stage], touch) ||
+                    (!stages[stage].touches.empty() && touch.frame <= stages[stage].touches.back().frame)) {
+                    error = "bad replay touch frame";
+                    return false;
+                }
+                stages[stage].touches.push_back(touch);
+            }
         }
         position += length;
     }
@@ -141,7 +192,7 @@ std::vector<u8> synthesize_stage_header(const ReplayStageSegment& seg) {
 
 }  // namespace
 
-bool ReplayFile::encode(std::vector<u8>& out) {
+bool ReplayFile::encode(std::vector<u8>& out, const std::vector<u8>& user_blocks) {
     out.clear();
     error.clear();
     if (user.size() != kUserSize) {
@@ -151,7 +202,18 @@ bool ReplayFile::encode(std::vector<u8>& out) {
     std::vector<u8> decoded;
     decoded.reserve(kUserSize + stages.size() * (kStageHeaderSize + 64));
     append_bytes(decoded, user.data(), kUserSize);
+    u32 touch_count = 0;
     for (const ReplayStageSegment& seg : stages) {
+        i32 last_frame = -1;
+        for (const auto& touch : seg.touches) {
+            if (!valid_touch_frame(seg, touch) || i32(touch.frame) <= last_frame ||
+                touch_count == kTouchRecordLimit) {
+                error = "bad recorded touch frame";
+                return false;
+            }
+            last_frame = i32(touch.frame);
+            ++touch_count;
+        }
         std::vector<u8> header = seg.header.size() == kStageHeaderSize ? seg.header : synthesize_stage_header(seg);
         if (header.size() != kStageHeaderSize) header.resize(kStageHeaderSize, 0);
         put_u16(header.data(), u16(seg.stage));
@@ -186,6 +248,29 @@ bool ReplayFile::encode(std::vector<u8>& out) {
     put_u32(out.data() + 0x1c, packed);
     put_u32(out.data() + 0x20, u32(decoded.size()));
     append_bytes(out, pass_a.data(), packed);
+    out.insert(out.end(), user_blocks.begin(), user_blocks.end());
+    if (touch_count != 0) {
+        const u32 length = kTouchHeaderSize + touch_count * kTouchEntrySize;
+        const size_t start = out.size();
+        out.resize(start + length);
+        u8* block = out.data() + start;
+        std::memcpy(block, "USER", 4);
+        put_u32(block + 4, length);
+        std::memcpy(block + 8, "TMOT", 4);
+        put_u32(block + 12, kTouchVersion);
+        put_u32(block + 16, touch_count);
+        u8* entry = block + kTouchHeaderSize;
+        for (size_t stage = 0; stage < stages.size(); ++stage) {
+            for (const auto& touch : stages[stage].touches) {
+                put_u16(entry, u16(stage));
+                put_u16(entry + 2, touch.target.mode);
+                put_u32(entry + 4, touch.frame);
+                put_i32(entry + 8, touch.target.x);
+                put_i32(entry + 12, touch.target.y);
+                entry += kTouchEntrySize;
+            }
+        }
+    }
     return true;
 }
 
@@ -222,10 +307,11 @@ bool replay_slot_exists(const char* directory, int slot) {
 }
 
 bool replay_playback_step(const ReplayFile& file, ReplayPlaybackCursor& cursor,
-                          u32& held_low16, u32& aux0, u32& aux1, u8& fps_byte) {
+                          u32& held_low16, u32& aux0, u32& aux1, u8& fps_byte, PlayerTouch* touch) {
     held_low16 = 0;
     aux0 = 0;
     aux1 = 0;
+    if (touch) *touch = {};
     if (cursor.ended || cursor.stage_index < 0 ||
         cursor.stage_index >= i32(file.stages.size())) {
         cursor.ended = true;
@@ -256,6 +342,11 @@ bool replay_playback_step(const ReplayFile& file, ReplayPlaybackCursor& cursor,
     const u32 fps_index = (u32(cursor.frame_index) + 29u) / 30u;
     if (fps_index < seg.fps.size()) cursor.fps_byte = seg.fps[fps_index];
     fps_byte = cursor.fps_byte;
+    if (cursor.touch_index < seg.touches.size() &&
+        seg.touches[cursor.touch_index].frame == u32(cursor.frame_index)) {
+        if (touch) *touch = seg.touches[cursor.touch_index].target;
+        ++cursor.touch_index;
+    }
     ++cursor.frame_index;
     return true;
 }

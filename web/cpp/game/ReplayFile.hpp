@@ -6,12 +6,17 @@
 //   段头 0x294：+0 i16 关卡、+2 u16 RNG 种子、+4 i32 帧数、+8 i32 附加数据长（= 帧×6 + ⌈帧/30⌉）；
 //   +0x294 起每帧 6 字节输入（held u16 + 两路 u16），其后每 30 帧一字节 FPS。
 #pragma once
-#include "Types.hpp"
+#include "Input.hpp"
 
 #include <string>
 #include <vector>
 
 namespace th16 {
+
+struct ReplayTouch {
+    u32 frame = 0;
+    PlayerTouch target;
+};
 
 struct ReplayStageSegment {
     i16 stage = 0;
@@ -20,6 +25,7 @@ struct ReplayStageSegment {
     std::vector<u8> header;  // 完整 0x294（读档保留；录制时可空，写出时合成）
     std::vector<u8> inputs;  // frames × 6
     std::vector<u8> fps;     // 每 30 帧一字节（含第 0 帧）
+    std::vector<ReplayTouch> touches;
 };
 
 // 段头 +0x240：0x14 个符卡实时用时槽（0x417bc0 按 Spellcard+0x88 计次写 / 读）
@@ -42,8 +48,9 @@ struct ReplayFile {
 
     bool open(const u8* bytes, u32 size);
     bool open_file(const char* path);
-    // 0x448400 压缩段：user + 各段头/体 → LZSS → 双重加密 → t16r 头（不含尾部 USER 说明块）
-    bool encode(std::vector<u8>& out);
+    // 0x448400 压缩段：user + 各段头/体 → LZSS → 双重加密 → t16r 头。
+    // 在调用方提供的 USER 说明块之后追加可选的触控逐帧数据。
+    bool encode(std::vector<u8>& out, const std::vector<u8>& user_blocks = {});
     bool write_file(const char* path);
 };
 
@@ -52,13 +59,15 @@ struct ReplayFile {
 struct ReplayPlaybackCursor {
     i32 stage_index = 0;
     i32 frame_index = 0;
+    size_t touch_index = 0;
     u8 fps_byte = 60;
     bool ended = false;
     bool terminated = false;   // 读到 0xffff×3 终止帧（0x448130 → 0x43f240、+0x214 = -1）；调用方处理后清除
 };
 
 bool replay_playback_step(const ReplayFile& file, ReplayPlaybackCursor& cursor,
-                          u32& held_low16, u32& aux0, u32& aux1, u8& fps_byte);
+                          u32& held_low16, u32& aux0, u32& aux1, u8& fps_byte,
+                          PlayerTouch* touch = nullptr);
 
 // 目录型槽位路径：th16_XX.rpy（0x447ef0）；先查 directory/ 再 directory/replay/
 bool replay_slot_path(const char* directory, int slot, char* out, size_t out_n);

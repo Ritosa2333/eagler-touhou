@@ -12,6 +12,19 @@
 
 namespace th16 {
 
+struct PlayerTouch {
+    static constexpr i32 kMinX = -0x5c00, kMaxX = 0x5c00;
+    static constexpr i32 kMinY = 0x1000, kMaxY = 0xd800;
+    enum Mode : u16 { None, Limited, Unlimited };
+    Mode mode = None;
+    i32 x = 0, y = 0;
+
+    bool valid() const {
+        return mode == None || ((mode == Limited || mode == Unlimited) &&
+            x >= kMinX && x <= kMaxX && y >= kMinY && y <= kMaxY);
+    }
+};
+
 struct InputState {
     static constexpr u32 kShot = 1u << 0;
     static constexpr u32 kBomb = 1u << 1;
@@ -42,6 +55,8 @@ struct InputState {
     u32 held_over7 = 0; // +0x22c：按住超过 7 帧的位
     u32 hold_frames[32] = {};   // +0x14 起：每位连续按下帧数（连发后 −8）
     u32 total_frames[32] = {};  // +0x114 起：累计按住帧数
+
+    PlayerTouch touch;
 
     // 0x405580
     void commit() {

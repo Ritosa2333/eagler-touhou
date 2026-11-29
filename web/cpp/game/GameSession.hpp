@@ -80,6 +80,7 @@ public:
     u32 host_input = 0;       // 宿主键盘采样
     u8 keyboard_state[256] = {};   // 宿主键盘快照（DIK 下标，bit7 = 按下）：0x402130
     u32 pad_buttons = 0;           // 0x401c30 手柄按钮快照（bit i = 按钮 i 按下）；0x4018e0 按 GameGlobals::pad_buttons 合成位
+    PlayerTouch host_touch;
     InputState game_input;    // DAT_004a52c8：Replay 记录链（优先级 0x10，0x447fd0）每帧抄 held 低 16 位并做边沿
     // 逻辑侧屏幕几何（DAT_004d9d34 窗口缩放 / DAT_004d9d50,54 场地偏移 / DAT_004d9d48,4c）：自机弹出界判定 0x468c00 用；
     // 原版由 Supervisor 绘制链 0x43b3d0 每帧写为 640/2、(480-448)/2，这里取同值常量
