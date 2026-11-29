@@ -128,6 +128,7 @@ public:
     const Localization* localization = nullptr;
     std::function<bool(int, int)> open_practice;
     void start_custom_practice(const PracticeSelection&);
+    void cancel_stage_practice();
     std::vector<TextIntoTextureRequest>* text_paints = nullptr;  // 0x46d990 名行入队
     // Player Data：机体沿用 +0x24 主光标（count 4，←→），难度 +0xfc（count 5，↑↓），
     // 翻页 +0x1d4（0 = 排名页，1.. = 该难度符卡每页 10 条）

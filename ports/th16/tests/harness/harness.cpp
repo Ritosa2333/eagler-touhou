@@ -279,6 +279,37 @@ int main(int argc, char** argv) {
         damaged_demo.size = damaged_demo.compressed = 1;
         if (!play_demo(2)) return fail("damaged idle demo did not fall back to disk");
         std::puts("damaged embedded demo used the disk fallback in the next slot");
+
+        session = std::make_unique<GameSession>();
+        session->practice_enabled = true;
+        int stage_panel_opens = 0;
+        session->open_practice = [&](int, int spell) {
+            if (spell >= 0) return false;
+            ++stage_panel_opens;
+            return true;
+        };
+        if (!session->open(bytes.data(), u32(bytes.size())) || !session->begin_boot() || !step(0, 330))
+            return fail("practice title boot");
+        for (int i = 0; session->title.cursor.index != 2 && i < 6; ++i)
+            if (!step(InputState::kDown, 1) || !step(0, 1)) return fail("select Practice");
+        if (session->title.cursor.index != 2) return fail("Practice title item missing");
+        for (const auto next : {TitleScene::kDifficulty, TitleScene::kShot, TitleScene::kSeason, TitleScene::kStage}) {
+            if (!step(InputState::kShot, 1) || !step(0, 36) || session->title.screen != next)
+                return fail("practice title selection flow");
+        }
+        if (stage_panel_opens != 1 || session->game_live)
+            return fail("thprac requires an extra stage confirmation");
+        session->title.cancel_stage_practice();
+        if (!step(0, 20) || session->title.screen != TitleScene::kSeason)
+            return fail("thprac Back did not return to season selection");
+        if (!step(InputState::kShot, 1) || !step(0, 36) || stage_panel_opens != 2 || session->game_live)
+            return fail("thprac options did not reopen after season confirmation");
+        session->practice_selection.active = true;
+        session->practice_selection.stage = 2;
+        session->title.start_custom_practice(session->practice_selection);
+        if (!step(0, 2) || !session->game_live || session->globals.stage != 2)
+            return fail("practice stage did not come from the thprac options");
+        std::puts("thprac stage options open before stage confirmation and Back returns to the season");
         return 0;
     }
     if (command == "rng" && argc >= 4) {

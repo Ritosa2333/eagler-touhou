@@ -347,6 +347,8 @@ void TitleScene::draw(AsciiManager& ascii) {
 
 void TitleScene::draw_stage_practice_scores(AsciiManager& ascii) {
     // 0x4513c0：sub∈[2,3] 且（timer≥10 或 sub==3）时打 Stage 1..6 练习分
+    // Purple thprac replaces the stage rows (0x4514d1) with its own selector.
+    if (open_practice) return;
     if (sub != 2 && sub != 3) return;
     if (timer < 10 && sub != 3) return;
     if (scores == nullptr || globals == nullptr) return;
@@ -1194,11 +1196,15 @@ void TitleScene::update_stage(AnmManager& anm, const InputState& input) {
         spawn_into(anm, kStageBack, *title_file, kStageBack);
         set_sub(1);
         if (g.title_origin == 4) g.title_origin = 1;
+        // Purple thprac 0x450f60 opens the options on entry. Their stage
+        // control owns the selection and remembers it across visits.
+        if (open_practice) open_practice(0, -1);
         [[fallthrough]];
     case 1:
         if (timer > 10) set_sub(2);
         break;
     case 2: {
+        if (open_practice) return;
         prev_cursor = cursor.index;
         const u32 edge = input.pressed | input.repeat;
         if (edge & InputState::kUp) cursor.move(-1);
@@ -1216,7 +1222,6 @@ void TitleScene::update_stage(AnmManager& anm, const InputState& input) {
             const i32 slot = g.difficulty * 8 + cursor.index + 1;
             const bool unlocked = scores != nullptr && shot >= 0 && shot < ScoreFile::kShots && slot >= 0 &&
                                   slot < ScoreFile::kPracticeSlots && scores->blocks[shot].practice[slot].reached != 0;
-            if (open_practice && open_practice(cursor.index + 1, -1)) return;
             if (!unlocked) { sfx(0x10); return; }
             set_sub(3);
             sfx(7);
@@ -2633,6 +2638,13 @@ void TitleScene::start_custom_practice(const PracticeSelection& selection) {
     transition_effect();
     set_screen(kFinished);
     request_game(selection.stage, 2);
+}
+
+void TitleScene::cancel_stage_practice() {
+    if (screen != kStage) return;
+    // Use the original exit animation and restore the season cursor.
+    set_sub(4);
+    sfx(9);
 }
 
 // 0x44e930：Key Config——7 项：Shot / Bomb / Release / Slow / Pause / Default / Quit。配置的是手柄按钮号
