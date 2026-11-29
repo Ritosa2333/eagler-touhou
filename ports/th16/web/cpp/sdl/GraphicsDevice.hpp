@@ -33,8 +33,10 @@ class GraphicsDevice final : public RenderDevice {
     u32 next_handle = 3;
     u32 render_scale_ = 2;
     ScreenRect cleared_depth_;
+    bool skip_backbuffer_color_ = false;
     static touhou::sdl::Surface resolve(void*, u32);
     u32 handle_of(TextureRef ref);
+    bool skipping_backbuffer_color() const { return skip_backbuffer_color_ && backend.state.target == screen; }
 
 public:
     static constexpr u32 screen = 1, depth = 2;
@@ -44,6 +46,7 @@ public:
     const AnmManager* animations = nullptr;
 
     bool initialize(u32 render_scale);
+    void set_skip_backbuffer_color(bool skip) { skip_backbuffer_color_ = skip; }
     // 为 AnmResource 的每个 entry 建纹理句柄；无贴图且非 '@R' 的 entry 句柄为 0
     bool preload(const AnmResource&);
     void unload(const AnmResource&);

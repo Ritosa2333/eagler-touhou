@@ -279,7 +279,16 @@ bool Application::step_at(double wall_seconds) {
     session.wall_clock_seconds = wall_seconds;
     for (u32 i = 0; i < steps; ++i) {
         sample_input();
-        if (!session.logic_step()) { failure = session.failure; return false; }
+        // 合成链 0x38 每步完整清除后备缓冲色彩，本次回调只呈现最后一步。
+        // 追帧时保留绘制链的状态更新、场地纹理合成，以及共享深度缓冲写入。
+        const bool skip_backbuffer_color = i + 1 < steps && session.game_live &&
+            session.supervisor.current == SceneId::Game &&
+            session.supervisor.requested == SceneId::Game && session.globals.scene_request < 0 &&
+            (session.game.flags & (GameManager::kLoading | GameManager::kMenuOpen | GameManager::kStageTransition)) == 0;
+        graphics.set_skip_backbuffer_color(skip_backbuffer_color);
+        const bool advanced = session.logic_step();
+        graphics.set_skip_backbuffer_color(false);
+        if (!advanced) { failure = session.failure; return false; }
     }
     audio.pump();
     if (steps != 0) {
