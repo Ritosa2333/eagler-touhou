@@ -5039,7 +5039,7 @@
       "game": "th16",
       "variant": "normal",
       "directory": "ports/th16",
-      "sourceDigest": "a4e50b5bcb274a328f01d95689de30986bed2cdeeefeedb3306bd68066afca12",
+      "sourceDigest": "aa2d4b0a4ab206c47ec39fbcedde418e296faae218f04044d9fa4ee4b12c7e13",
       "sourceSelection": "build-entrypoint",
       "dependencies": [],
       "translationUnits": 62,
