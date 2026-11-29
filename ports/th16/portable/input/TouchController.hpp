@@ -14,6 +14,7 @@ class TouchController {
     struct Gesture {bool active=false;int id=0,count=0;float x=0,y=0,last_x=0,last_y=0;std::uint64_t start=0;};
     Gesture menu,tap;eagler::input::DialogueGesture dialogue;std::set<int> fingers;int primary=0,instance=0,context=-1;
     bool dragging=false,motion_blocked=false,tap_armed=false,tap_moved=false;float previous_x=0,previous_y=0,target_x=0,target_y=0,tap_x=0,tap_y=0;
+    bool drag_sample_pending=false;
     std::uint64_t tap_time=0;int confirm_ticks=0,bomb_ticks=0,escape_ticks=0;std::uint32_t bomb_serial=0,escape_serial=0;
     void sync_context(const TouchState& s){
         if(context==s.context)return;
@@ -25,7 +26,7 @@ class TouchController {
 public:
     bool enabled=true,unlimited=false,fire=false,focus=false,two_finger=false,double_tap=false;
     float sensitivity=1,stick_x=0,stick_y=0;int mode=0;
-    void clear_motion(){dragging=motion_blocked=false;primary=instance=0;}
+    void clear_motion(){dragging=motion_blocked=drag_sample_pending=false;primary=instance=0;}
     // Cancellation drops transient gesture/control ownership, but fire is a
     // document-level toggle and must survive blur, pause, and retry.
     void clear_gestures(){clear_motion();fingers.clear();menu={};dialogue.clear();tap={};tap_armed=false;}
@@ -47,16 +48,23 @@ public:
         if(!enabled)return;sync_context(s);const float px=x*640,py=y*480;
         if(type==0&&fingers.count(id)){fingers.erase(id);if(primary==id)clear_motion();if(menu.id==id)menu={};dialogue.erase(id);}
         if(type==2){fingers.erase(id);
-            if(s.context==2&&dialogue.end(id,px,py,now,s.choice))confirm_ticks=3;else dialogue.erase(id);
+            const bool dialogue_tap=s.context==2&&dialogue.end(id,px,py,now,s.choice);
+            if(dialogue_tap)confirm_ticks=3;else dialogue.erase(id);
             if(menu.active&&(menu.id==id||menu.count>=2)){if(std::abs(menu.last_x-menu.x)<=24&&std::abs(menu.last_y-menu.y)<=24){if(menu.count>=2)escape_ticks=3;else confirm_ticks=3;}menu={};}
             if(tap.active&&tap.id==id){const float dx=px-tap.x,dy=py-tap.y;tap_armed=double_tap&&s.context==1&&now-tap.start<=220&&!tap_moved&&dx*dx+dy*dy<=576;tap_x=px;tap_y=py;tap_time=now;tap={};}
-            if(primary==id)clear_motion();return;
+            if(primary==id){
+                if(s.context==2&&!s.choice&&!dialogue_tap&&s.ready&&drag_sample_pending&&!motion_blocked){
+                    // A swipe that ends between ticks still owes its last movement sample.
+                    dragging=false;primary=0;
+                }else clear_motion();
+            }
+            return;
         }
         if(type==0){fingers.insert(id);if(s.context==2)dialogue.begin(id,px,py,now);if(s.context!=1&&s.context!=2){tap_armed=false;if(!menu.active)menu={true,id,1,px,py,px,py,now};else menu.count++;return;}
             if(fingers.size()>=4){clear_gestures();escape_ticks=3;return;}const float dx=px-tap_x,dy=py-tap_y;
             if(s.context==1&&double_tap&&tap_armed&&now-tap_time<=320&&dx*dx+dy*dy<=38.4f*38.4f){bomb_ticks=3;tap_armed=false;tap={};return;}
             tap_armed=false;if(s.context==1&&double_tap){tap={true,id,1,px,py,px,py,now};tap_moved=false;}
-            if(!s.ready||mode>=2||dragging)return;dragging=true;primary=id;previous_x=x;previous_y=y;target_x=s.x;target_y=s.y;instance=s.instance;return;
+            if(!s.ready||mode>=2||dragging)return;dragging=true;drag_sample_pending=false;primary=id;previous_x=x;previous_y=y;target_x=s.x;target_y=s.y;instance=s.instance;return;
         }
         if(s.context==2)dialogue.move(id,px,py,s.choice);
         if(menu.active&&menu.id==id){menu.last_x=px;menu.last_y=py;return;}
@@ -71,6 +79,7 @@ public:
             const bool slow=focus||(two_finger&&fingers.size()>1)||key_slow;const float scale=!unlimited&&slow&&s.fast?s.slow/s.fast:1;
             target_x=std::clamp(target_x+std::clamp((x-previous_x)*640,-640.f,640.f)*sensitivity*scale,s.min_x,s.max_x);
             target_y=std::clamp(target_y+std::clamp((y-previous_y)*480,-480.f,480.f)*sensitivity*scale,s.min_y,s.max_y);previous_x=x;previous_y=y;
+            drag_sample_pending=true;
         }
     }
     TouchSample sample(const TouchState& s,std::uint64_t now,bool key_slow,bool arrows){
@@ -90,9 +99,10 @@ public:
           if(s.ready){
             if(!arrows&&mode==3&&(stick_x||stick_y)){const float speed=key_slow||out.keys[16]?s.slow:s.fast;out.motion=1;out.x=s.x+stick_x*speed;out.y=s.y+stick_y*speed;}
             else if(mode>=2){out.keys[37]=out.keys[37]||stick_x<-.25f;out.keys[39]=out.keys[39]||stick_x>.25f;out.keys[38]=out.keys[38]||stick_y<-.25f;out.keys[40]=out.keys[40]||stick_y>.25f;}
-            if(dragging&&instance==s.instance){out.motion=unlimited?2:1;out.x=target_x;out.y=target_y;}
+            if((dragging||drag_sample_pending)&&instance==s.instance){out.motion=unlimited?2:1;out.x=target_x;out.y=target_y;}
           }
         }else if(s.context!=3){out.keys[37]=out.keys[37]||stick_x<-.25f;out.keys[39]=out.keys[39]||stick_x>.25f;out.keys[38]=out.keys[38]||stick_y<-.25f;out.keys[40]=out.keys[40]||stick_y>.25f;}
+        drag_sample_pending=false;
         return out;
     }
     int current_context()const{return context;}bool active()const{return dragging;}
