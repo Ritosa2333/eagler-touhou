@@ -1,5 +1,5 @@
-import {useEffect, useId, useRef, useState} from 'react';
-import {AlertTriangle, CircleAlert, Download, Upload, PackageOpen, Type, Music2, Languages, CircleCheck, FolderInput} from 'lucide-react';
+import {useEffect, useId, useRef, useState, useSyncExternalStore} from 'react';
+import {AlertTriangle, CircleAlert, Download, Upload, PackageOpen, Type, Music2, Languages, CircleCheck, FolderInput, LoaderCircle} from 'lucide-react';
 import {Dialog, DialogContent, DialogDescription, DialogTitle} from '../../ui/dialog';
 import {Button, Check} from '../../ui/controls';
 import {useLocale} from '../../i18n';
@@ -17,6 +17,9 @@ export function GameInstallDialog({session,job,onClose}: {session:BrowserSession
   const {t,locale}=useLocale(), id=useId(), picker=useRef<HTMLInputElement>(null);
   const [plan,setPlan]=useState<GameInstallPlan|null>(null), [error,setError]=useState(''), [busy,setBusy]=useState(false);
   const [missingRequired,setMissingRequired]=useState(false);
+  const musicTask=job.version==='original'?session.acquisition.getOriginalMusicTask(job.game):undefined;
+  const musicProgress=useSyncExternalStore(musicTask?.subscribe??(()=>()=>{}),musicTask?.getSnapshot??(()=>null),()=>null);
+  const converting=!!musicProgress && !musicProgress.done;
   const originalGame=job.game.replace(/mp$/, '');
   const steamApp=steamApps[originalGame];
   const acquisitionUrl=steamApp?`https://store.steampowered.com/app/${steamApp}/`:['th07','th08','th075'].includes(originalGame)?'https://www16.big.or.jp/~zun/html/game.html':null;
@@ -40,6 +43,7 @@ export function GameInstallDialog({session,job,onClose}: {session:BrowserSession
   },[session,job.game,job.version]);
   const status=(resource:InstallResource)=>t(resource.ready?'installResources.ready':resource.downloadable?'installResources.downloadable':'installResources.importOnly');
   function resourceStatus(resource:InstallResource) {
+    if (resource.id==='music' && converting) return <span className="install-resource-status"><LoaderCircle aria-hidden="true" className="animate-spin"/>{t('transfer.musicPreparing')} {musicProgress.completed}/{musicProgress.total}</span>;
     const Icon=resource.ready?CircleCheck:resource.downloadable?Download:FolderInput;
     return <span className="install-resource-status"><Icon aria-hidden="true"/>{status(resource)}</span>;
   }
@@ -103,11 +107,11 @@ export function GameInstallDialog({session,job,onClose}: {session:BrowserSession
         <section aria-labelledby={`${id}-optional`}>
           <h3 id={`${id}-optional`}>{t('installResources.optional')}</h3>
           <ul className="install-resource-list">
-            <li className="install-resource-music" data-ready={plan.music.ready}>
+            <li className="install-resource-music" data-ready={plan.music.ready} data-converting={converting}>
               <label><Music2 className="install-resource-icon" aria-hidden="true"/>
                 <div className="install-resource-name"><strong>{plan.music.title}</strong>{size(plan.music)}</div>
                 {resourceStatus(plan.music)}<Check checked={music} disabled={busy} onCheckedChange={setMusic}/></label>
-              {(!plan.music.ready || !music) && <p><AlertTriangle aria-hidden="true"/>{t(musicMissing?'installResources.musicMissing':'installResources.musicWarning')}</p>}
+              {!converting && (!plan.music.ready || !music) && <p><AlertTriangle aria-hidden="true"/>{musicProgress?.error??t(musicMissing?'installResources.musicMissing':'installResources.musicWarning')}</p>}
             </li>
             {plan.languages.map(resource=><li key={resource.id} data-ready={resource.ready}>
               <label><Languages className="install-resource-icon" aria-hidden="true"/>

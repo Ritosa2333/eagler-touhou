@@ -9,6 +9,7 @@ import {validateStaticLanguagePackEntries} from '../../src/launcher/language-pac
 import {canInstallGameData} from './metadata';
 import {prepareLanguagePack, languagePackCacheKey} from './language-pack';
 import {runtimeOggFileIds} from './game-music-selection';
+import {waitWithAbort} from './abort-signals';
 import {checkPreparationAbort, type PackageAcquisition} from './package-acquisition';
 import type {GameDownload, DownloadRun} from '../models/game-downloads';
 import type {Translate} from '../i18n';
@@ -150,6 +151,11 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
 
   async function download(job: GameDownload, options: DownloadRun, packageFetch: typeof fetch) {
     const {game,version}=job, {signal}=options;
+    // A local conversion owns this generation until it finishes. Installing
+    // remote optional files concurrently would race its next track commit.
+    const localMusic=version==='original'?acquisition.getOriginalMusicTask(game):undefined;
+    if (localMusic && !localMusic.getSnapshot().done) await waitWithAbort(localMusic.done,signal);
+    checkPreparationAbort(signal);
     const result=await acquisition.acquire({productId:game,gameVersion:version,music:'none',language:'ja',signal,
       onPackageTotals:options.onTotals,packageFetch});
     if (result.kind!=='managed') throw Error(t('package.unavailable'));

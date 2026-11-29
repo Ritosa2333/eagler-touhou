@@ -10,6 +10,26 @@ import {PRODUCT_CONTENT} from '../lib/content-definition.mjs';
 import {createGameInstallation} from '../app/services/game-installation.ts';
 import {canInstallGameData, requiresLocalGameData} from '../app/services/metadata.ts';
 
+test('installation waits for the local soundtrack owner before acquiring resources',async()=>{
+  let finish,acquires=0;
+  const done=new Promise(resolve=>{finish=resolve;});
+  const acquisition={getOriginalMusicTask:()=>({done,getSnapshot:()=>({done:false})}),
+    acquire:async()=>{acquires++;throw Error('acquired after conversion');}};
+  const service=createGameInstallation({acquisition,baseUrl:'https://launcher.invalid/',translate:key=>key});
+  const pending=service.download({game:'th07',version:'original',music:true},{signal:new AbortController().signal},fetch);
+  await Promise.resolve();assert.equal(acquires,0);
+  finish();await assert.rejects(pending,/acquired after conversion/);assert.equal(acquires,1);
+});
+
+test('cancelling installation stops waiting without cancelling local music conversion',async()=>{
+  const controller=new AbortController();let acquires=0;
+  const acquisition={getOriginalMusicTask:()=>({done:new Promise(()=>{}),getSnapshot:()=>({done:false})}),
+    acquire:async()=>{acquires++;}};
+  const service=createGameInstallation({acquisition,baseUrl:'https://launcher.invalid/',translate:key=>key});
+  const pending=service.download({game:'th07',version:'original',music:true},{signal:controller.signal},fetch);
+  controller.abort();await assert.rejects(pending,{name:'AbortError'});assert.equal(acquires,0);
+});
+
 // A small, repacked TH07 DAT whose BGM table refers to replacement PCM.
 // Use literal LZSS tokens so the fixture is independent of the decoder.
 function literals(data) {
