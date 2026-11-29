@@ -183,6 +183,10 @@ namespace THSSS.Observe
 				samples++;
 				MathTape.Mark(samples);
 				DirTape.Frame = samples;
+				if (samples % 25 == 0)
+				{
+					WriteProbe("sample " + samples);
+				}
 				int max = MaxFrames();
 				if (max > 0 && samples >= max)
 				{
@@ -202,10 +206,37 @@ namespace THSSS.Observe
 			}
 		}
 
+		// Writes runtime arithmetic results so the captured lane can be checked for
+		// reduced x87 precision control (a native library can set it to 24 bits).
+		// The operands come from bits at run time so the compiler cannot fold them.
+		static void WriteProbe(string tag)
+		{
+			try
+			{
+				string path = Setting("OUT") + ".probe";
+				var text = new System.Text.StringBuilder();
+				double one = BitConverter.Int64BitsToDouble(4607182418800017408L);
+				double third = one / 3.0;
+				double pi = BitConverter.Int64BitsToDouble(4614256656552045848L);
+				double degrees = pi * 180.0 / 180.0;
+				double sum = BitConverter.Int64BitsToDouble(4591870180066957722L) + BitConverter.Int64BitsToDouble(4596373779694328218L);
+				text.Append("tag ").Append(tag).Append('\n');
+				text.Append("third ").Append(BitConverter.DoubleToInt64Bits(third)).Append('\n');
+				text.Append("pi ").Append(BitConverter.DoubleToInt64Bits(pi)).Append('\n');
+				text.Append("deg ").Append(BitConverter.DoubleToInt64Bits(degrees)).Append('\n');
+				text.Append("sum ").Append(BitConverter.DoubleToInt64Bits(sum)).Append('\n');
+				System.IO.File.AppendAllText(path, text.ToString());
+			}
+			catch
+			{
+			}
+		}
+
 		static void OpenReplay(object game)
 		{
 			MathTape.Begin(Setting("MATHTAPE"));
 			DirTape.Begin(Setting("DIRTAPE"));
+			WriteProbe("open");
 			listen = true;
 			RngTape.Armed = true;
 			string path = Setting("REPLAY");

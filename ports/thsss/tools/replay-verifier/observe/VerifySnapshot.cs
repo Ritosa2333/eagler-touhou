@@ -408,6 +408,7 @@ namespace THSSS.Observe
 					int ey;
 					ReadPoint(Get(item, "OriginalPosition"), out ex, out ey);
 					json.Append("{\"t\":\"").Append(Esc(item.GetType().Name)).Append('"');
+					json.Append(",\"id\":").Append(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(item).ToString(CultureInfo.InvariantCulture));
 					json.Append(",\"x\":").Append(ex.ToString(CultureInfo.InvariantCulture));
 					json.Append(",\"y\":").Append(ey.ToString(CultureInfo.InvariantCulture));
 					json.Append(",\"hp\":").Append(F32(Get(item, "HealthPoint")).ToString(CultureInfo.InvariantCulture));

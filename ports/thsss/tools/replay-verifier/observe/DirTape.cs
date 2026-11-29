@@ -52,12 +52,13 @@ namespace THSSS.Observe
 
 		private static void Record(string member, object target, double value, int caller)
 		{
-			if (writer == null || target == null || !Quantized(value))
+			if (writer == null || target == null)
 			{
 				return;
 			}
 			writer.WriteLine(Frame.ToString() + " " + caller.ToString() + " " + member + " "
-				+ target.GetType().Name + " " + BitConverter.DoubleToInt64Bits(value).ToString());
+				+ target.GetType().Name + " " + BitConverter.DoubleToInt64Bits(value).ToString() + " "
+				+ System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(target).ToString());
 		}
 
 		private static bool Quantized(double value)

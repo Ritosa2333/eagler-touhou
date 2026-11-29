@@ -99,6 +99,32 @@ That boundary sits below what the game consumes: most call sites cast the result
 paths (`Direction = pi + Atan2(...)`, the laser geometry) can observe it, and there the difference
 is at the last bit of a `double`.
 
+## The retail runs at 24-bit precision
+
+A probe compiled into the observer takes its operands from raw bits at run time, so nothing can be
+constant-folded, and prints the result bits every 25 ticks. Every basic double operation in the
+retail process comes back rounded to a 24-bit significand:
+
+| Expression | Expected double | Retail |
+| --- | --- | --- |
+| `1.0 / 3.0` | `4599676419421066581` | `4599676419600023552` = `float(1/3)` |
+| `0.1 + 0.2` | `4599075939470750516` | `4599075939685498880` = `float(0.3)` |
+| `pi * 180.0 / 180.0` | `4614256656552045848` | `4614256656748904448` = `float(pi)` |
+
+The x87 control word therefore has precision control set to single, most likely by the native
+DirectX path the game loads at start, and it stays that way for the whole replay.
+
+That is why the traces quantise the way they do: directions, degrees and positions are computed in
+"double" expressions whose every intermediate is a float. `fsin`/`fcos`/`fpatan` are the exception --
+the x87 ignores precision control for transcendental instructions -- which is exactly what the math
+tape shows: transcendental results match the double-precision model while the arithmetic around them
+lands on float values.
+
+The consequence for the browser build is mechanical: every `add`/`sub`/`mul`/`div`/`sqrt` on doubles
+has to round to a 24-bit significand, and a `conv.r4` + `conv.r8` pair after each such operation
+reproduces it, because the double intermediate is accurate enough for the float rounding to agree
+with the x87 except in double-rounding cases.
+
 ## Integration
 
 `tools/TransformSources/Program.cs` rewrites `Math.Sin(`/`Math.Cos(`/`Math.Atan2(`/`Math.Atan(` to
