@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react';
-import {ArrowLeft,Download,FileCog,FolderOpen,PackageOpen,Trash2,Upload} from 'lucide-react';
-import {Dialog,DialogContent,DialogDescription,DialogTitle} from '../../ui/dialog';
+import {Download,FileCog,FolderOpen,PackageOpen,Trash2,Upload} from 'lucide-react';
+import {Dialog,DialogContent,DialogDescription,DialogTitle,DialogHeading} from '../../ui/dialog';
 import {Button} from '../../ui/controls';
 import {useLocale} from '../../i18n';
 import type {BrowserSession} from '../../session/browser-session';
@@ -27,8 +27,7 @@ export function LocalResourceManager({session,job,onClose}:{session:BrowserSessi
   if(page==='game')return <GameInstallDialog session={session} job={job} management onBack={()=>setPage('home')} onClose={onClose}/>;
   return <Dialog open onOpenChange={open=>{if(!open&&!busy)onClose();}}>
     <DialogContent className="local-resource-manager" showClose={!busy} onCloseAutoFocus={event=>{event.preventDefault();document.getElementById('gamePackageImport')?.focus({preventScroll:true});}}>
-      {page!=='home' && <Button variant="quiet" disabled={busy} onClick={()=>setPage('home')}><ArrowLeft aria-hidden="true"/>{t('localResources.title')}</Button>}
-      <DialogTitle>{t(page==='home'?'localResources.title':'localResources.files')}</DialogTitle>
+      {page==='home'?<DialogTitle>{t('localResources.title')}</DialogTitle>:<DialogHeading disabled={busy} onBack={()=>setPage('home')} backLabel={t('localResources.title')}>{t('localResources.files')}</DialogHeading>}
       <DialogDescription className="sr-only">{t('localResources.title')}</DialogDescription>
       {page==='home'?<SettingsGroup>
         <Button variant="quiet" className="settings-navigation-row" onClick={()=>setPage('game')}><SettingsRowContent icon={<PackageOpen aria-hidden="true"/>}>{t('localResources.game')}</SettingsRowContent></Button>

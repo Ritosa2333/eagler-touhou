@@ -1,7 +1,8 @@
 import {useEffect, useId, useRef, useState, useSyncExternalStore} from 'react';
-import {AlertTriangle, CircleAlert, Download, Upload, PackageOpen, Type, Music2, Languages, CircleCheck, FolderInput, LoaderCircle, Trash2, ArrowLeft} from 'lucide-react';
-import {Dialog, DialogContent, DialogDescription, DialogTitle} from '../../ui/dialog';
+import {AlertTriangle, CircleAlert, Download, Upload, PackageOpen, Type, Music2, Languages, CircleCheck, FolderInput, LoaderCircle, Trash2} from 'lucide-react';
+import {Dialog, DialogContent, DialogDescription, DialogTitle, DialogHeading} from '../../ui/dialog';
 import {Button, Check} from '../../ui/controls';
+import {FieldHelp} from '../../ui/field-help';
 import {useLocale} from '../../i18n';
 import type {BrowserSession} from '../../session/browser-session';
 import type {GameDownload} from '../../models/game-downloads';
@@ -68,6 +69,7 @@ export function GameInstallDialog({session,job,onClose,management=false,onBack}:
     return <small>{new Intl.NumberFormat(locale,{maximumFractionDigits:1}).format(resource.bytes/(unit==='MiB'?1048576:1024))} {unit}</small>;
   }
   const musicMissing=!!plan && !plan.music.ready && !plan.music.downloadable;
+  const showMusicWarning=!!plan && !converting && (!plan.music.ready || !music);
   const blocked=!!plan?.required.some(resource=>!resource.ready && !resource.downloadable);
   function preferences(withMusic:boolean) {
     // The dialog is tied to the captured work. A route change must never write
@@ -97,7 +99,7 @@ export function GameInstallDialog({session,job,onClose,management=false,onBack}:
   return <Dialog open onOpenChange={open=>{if (!open && !busy) onClose();}}>
     <DialogContent className="game-install-dialog" showClose={!busy}
       onCloseAutoFocus={event=>{event.preventDefault();document.getElementById('launch')?.focus({preventScroll:true});}}>
-      {onBack?<header className="install-dialog-heading"><Button variant="icon" onClick={onBack} disabled={busy} aria-label={t('localResources.title')}><ArrowLeft aria-hidden="true"/></Button><DialogTitle>{t('localResources.game')}</DialogTitle></header>
+      {onBack?<DialogHeading onBack={onBack} disabled={busy} backLabel={t('localResources.title')}>{t('localResources.game')}</DialogHeading>
         :<DialogTitle>{t(management?'localResources.game':'installResources.title')}</DialogTitle>}
       <ConfirmationDialog open={!!removeTarget} idPrefix="removeLocalResource" title={removeTarget?.title??''} message={t('localResources.removeConfirm')}
         confirmText={t('action.delete')} cancelText={t('action.cancel')} tone="danger" onCancel={()=>setRemoveTarget(null)} onConfirm={()=>{void removeResource();}}/>
@@ -126,19 +128,29 @@ export function GameInstallDialog({session,job,onClose,management=false,onBack}:
           <h3 id={`${id}-optional`}>{t('installResources.optional')}</h3>
           <ul className="install-resource-list">
             <li className="install-resource-music" data-ready={plan.music.ready} data-converting={converting}>
+              <Check id={`${id}-music`} aria-labelledby={`${id}-music-title`} checked={music} disabled={busy} onCheckedChange={setMusic}/>
               <span className="install-resource-art"><Music2 className="install-resource-icon" aria-hidden="true"/>{removeButton(plan.music)}</span>
-              <label>
-                <div className="install-resource-name"><strong>{plan.music.title}</strong>{size(plan.music)}</div>
-                {resourceStatus(plan.music)}<Check checked={music} disabled={busy} onCheckedChange={setMusic}/></label>
-              {!converting && (!plan.music.ready || !music) && <p><AlertTriangle aria-hidden="true"/>{musicProgress?.error??t(musicMissing?'installResources.musicMissing':'installResources.musicWarning')}</p>}
+              <div className="install-resource-name">
+                <div className="install-resource-title">
+                  <label htmlFor={`${id}-music`}><strong id={`${id}-music-title`}>{plan.music.title}</strong></label>
+                  {showMusicWarning && !musicProgress?.error && <FieldHelp id={`${id}-music-help`} label={plan.music.title}>
+                    {t(musicMissing?'installResources.musicMissing':'installResources.musicWarning')}
+                  </FieldHelp>}
+                </div>
+                {size(plan.music)}
+              </div>
+              {resourceStatus(plan.music)}
+              {showMusicWarning && musicProgress?.error && <p role="alert"><AlertTriangle aria-hidden="true"/>{musicProgress.error}</p>}
             </li>
             {plan.languages.map(resource=><li key={resource.id} data-ready={resource.ready}>
-              <span className="install-resource-art"><Languages className="install-resource-icon" aria-hidden="true"/>{removeButton(resource)}</span>
-              <label>
-                <div className="install-resource-name"><strong>{resource.title}</strong>{size(resource)}</div>
-                {resourceStatus(resource)}<Check checked={languages.includes(resource.id)} disabled={busy} onCheckedChange={checked=>{
+              <Check id={`${id}-${resource.id}`} aria-labelledby={`${id}-${resource.id}-title`} checked={languages.includes(resource.id)} disabled={busy} onCheckedChange={checked=>{
                 setLanguages(value=>checked?[...value,resource.id]:value.filter(id=>id!==resource.id));
-              }}/></label>
+              }}/>
+              <span className="install-resource-art"><Languages className="install-resource-icon" aria-hidden="true"/>{removeButton(resource)}</span>
+              <label className="install-resource-name" htmlFor={`${id}-${resource.id}`}>
+                <strong id={`${id}-${resource.id}-title`}>{resource.title}</strong>{size(resource)}
+              </label>
+              {resourceStatus(resource)}
             </li>)}
           </ul>
         </section>

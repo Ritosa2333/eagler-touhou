@@ -1,10 +1,6 @@
 .game-install-dialog{width:min(540px,calc(100vw - 32px));padding:20px;font-size:14px}
 .game-install-dialog>h2{font-size:21px}
-.install-dialog-heading{display:flex;align-items:center;gap:6px;min-height:32px;margin-left:-6px;padding-right:28px}
-.install-dialog-heading>h2{margin:0;font-size:21px;line-height:1.4}
-.install-dialog-heading>button{flex:none;width:32px;height:32px;min-height:32px;padding:7px}
-.install-dialog-heading>button svg{width:18px;height:18px}
-.game-install-dialog:has(>.install-dialog-heading)>.ui-kit-dialog-close{top:16px}
+.game-install-dialog:has(>.ui-kit-dialog-heading)>.ui-kit-dialog-close{top:16px}
 .game-install-dialog>p{margin-top:14px}
 .game-install-dialog section{margin-top:16px}
 .game-install-dialog h3{margin:0 0 8px;font-size:14px;font-weight:650}
@@ -15,7 +11,7 @@
 .install-resource-art .install-resource-remove{position:absolute;top:-17px;left:-17px;width:24px;height:24px;min-width:24px;min-height:24px;padding:5px;color:var(--kit-destructive);background:transparent;border-radius:50%}
 .install-resource-art .install-resource-remove svg{width:13px;height:13px}
 .install-resource-art .install-resource-remove:hover{background:transparent;opacity:.75}
-.install-remove-all{margin-top:12px;padding-top:8px;border-top:1px solid var(--kit-border)}
+.install-remove-all{display:flex;justify-content:flex-end;margin-top:12px;padding-top:8px;border-top:1px solid var(--kit-border)}
 .install-remove-all>button{color:var(--kit-destructive);padding-inline:0;min-height:32px;height:32px;font-size:12px;gap:8px}
 .install-remove-all svg{width:16px;height:16px}
 .install-resource-name{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
@@ -23,9 +19,11 @@
 .install-resource-status{display:inline-flex;flex:none;align-items:center;gap:6px;font-size:12px}
 .install-resource-status svg{width:14px;height:14px;stroke-width:1.7}
 .install-resource-list strong{font-weight:500;overflow-wrap:anywhere}
-.install-resource-list label{display:flex;align-items:center;gap:10px;width:100%;min-height:32px;cursor:pointer}
-.install-resource-list li>label{flex:1;min-width:0;width:auto}
-.install-resource-list li>button svg{width:16px;height:16px}
+.install-resource-list label{cursor:pointer}
+.install-resource-list li>[data-slot='checkbox']{flex:none}
+.install-resource-title{display:flex;align-items:center;gap:4px}
+.install-resource-title>label{min-width:0}
+.install-resource-title>button{flex:none;color:inherit}
 .install-resource-required,.install-resource-music,.game-install-dialog .install-resource-error{color:var(--kit-destructive)}
 .install-resource-list li[data-ready='true']{color:var(--kit-success)}
 .install-resource-list li[data-converting='true']{color:var(--kit-foreground)}
@@ -36,4 +34,4 @@
 .install-import-hint svg{flex:none}
 .install-resource-actions{display:flex;flex:none;gap:12px}
 .game-install-dialog>footer svg{width:16px;height:16px}
-@media(max-width:480px){.game-install-dialog{padding:20px}.install-resource-list li,.install-resource-list label{column-gap:10px}.install-resource-status{max-width:112px;font-size:11px;line-height:1.5}.install-resource-icon{width:20px;height:20px}.install-resource-music p{margin-left:30px}.game-install-dialog footer{gap:10px}.install-resource-actions{gap:8px}.install-resource-actions>button{padding-inline:10px}}
+@media(max-width:480px){.game-install-dialog{padding:20px}.install-resource-status{max-width:112px;font-size:11px;line-height:1.5}.install-resource-icon{width:20px;height:20px}.install-resource-music p{margin-left:30px}.game-install-dialog footer{gap:10px}.install-resource-actions{gap:8px}.install-resource-actions>button{padding-inline:10px}}

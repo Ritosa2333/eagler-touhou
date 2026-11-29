@@ -1,4 +1,5 @@
 .local-resource-manager{width:min(540px,calc(100vw - 32px))}
+.local-resource-manager:has(>.ui-kit-dialog-heading)>.ui-kit-dialog-close{top:20px}
 .local-resource-manager .settings-group{margin-top:16px}
 .local-resource-manager .settings-navigation-row{width:100%;display:flex;align-items:center;gap:16px}
 .local-resource-manager .settings-navigation-row>svg{width:18px;height:18px;flex:none}
