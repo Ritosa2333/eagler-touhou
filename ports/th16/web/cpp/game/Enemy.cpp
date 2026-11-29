@@ -2738,7 +2738,10 @@ void EnemyManager::update(float game_speed) {
 
 // 0x41d900（mode 0）/ 0x41da30（mode 1：仅 anm_slot == *filter）/ 0x41db70（mode 2：并清死亡子程序）
 void EnemyManager::kill_all(int mode, const i32* filter) {
-    for (auto& e : enemies) {
+    for (auto it = enemies.begin(); it != enemies.end();) {
+        auto& e = *it;
+        // 原版先保存后继节点。末尾敌机的死亡子程序新生成的敌机留到下一次遍历。
+        ++it;
         if (!e) continue;
         if ((e->flags & 0xc004a0u) != 0 && (e->flags & 0x100u) == 0) continue;
         if (mode == 1 && (filter == nullptr || e->anm_layer != *filter)) continue;
