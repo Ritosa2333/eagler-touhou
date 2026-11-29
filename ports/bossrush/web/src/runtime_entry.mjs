@@ -373,8 +373,13 @@ export async function startBRO(options = {}) {
         while (accumulator >= stepMs && stepped < 4) {
           input.syncHeld();
           const r = adapter.stepNetplayFrame(runtime.frames + 1);
-          if (!r || !r.advanced) { accumulator = 0; break; }
-          if (adapter.publishSpectatorFrame && adapter.spectatorUploader) {
+          // 开局栅栏等待期：stepGame 只喂输入、不推进引擎（r.gated=true）。
+          // 这里必须继续推进墙钟帧号，否则传给 stepNetplayFrame 的 frame 永远
+          // 不变 → multiplayer.gate.lastWallFrame 冻结 → host 的 openGate 算不出
+          // 共同起跑帧，两端永远开不了闸（死锁）。只有真正的停摆（no-multi /
+          // 帧异常）才 break。
+          if (!r || (!r.advanced && !r.gated)) { accumulator = 0; break; }
+          if (r.advanced && adapter.publishSpectatorFrame && adapter.spectatorUploader) {
             try {
               const rows = adapter._luaJsonCall('BRO_spectator_rows') || [];
               const seed = adapter.netplay?.seed || 0;

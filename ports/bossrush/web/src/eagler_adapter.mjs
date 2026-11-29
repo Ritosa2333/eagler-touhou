@@ -1006,6 +1006,10 @@ export class EaglerRuntimeAdapter {
       this.multiStarted = false;
       this.matchArmed = false;
       this.applyNetplaySlots();
+      // 重开一局同样要重新对齐起跑帧（reset 会关掉上一局的栅栏）。
+      // _gateOpenWired 只在首局绑定一次，input 监听在整个 multi 生命周期有效。
+      this._gateOpened = false;
+      this._armStartGate(multi);
       if (typeof multi.startMatch === 'function') multi.startMatch(undefined, np.seed ?? undefined);
       if (typeof multi.sendReady === 'function') multi.sendReady(true);
       this.multiStarted = true;
@@ -1096,6 +1100,10 @@ export class EaglerRuntimeAdapter {
       //     _onSignalMessage 触发，否则 host 的 offer 会被 relay 因目标未注册而丢弃。
       //     BRO 自有信令服（直连）没有 peers/peer-join 语义，仍需这里直接启动。
       if (!this._relaySignal) this._requestNetStart();
+      // 2c) 开局栅栏：两端各自从本地帧 1 起跑会帧号错位（先入关端已跑几十帧，
+      //     后进关端才刚开始），输入/摘要/回滚全对不上。armGate 让开闸前只喂
+      //     输入不推进引擎；host 收到对端首帧输入后 openGate 广播共同起跑帧号。
+      this._armStartGate(multi);
       // 3) 发起 match：BRO_net_start_match 会设种子/关卡并 BRO_enter_stage。
       if (typeof multi.startMatch === 'function') multi.startMatch(undefined, np.seed ?? undefined);
       if (typeof multi.sendReady === 'function') multi.sendReady(true);
@@ -1200,6 +1208,36 @@ export class EaglerRuntimeAdapter {
     void this.multi.startNet().catch(() => {});
   }
 
+  /**
+   * 开局栅栏接入（阶段 3J）：两端各自从本地帧 1 起跑会帧号错位——先入关端
+   * 已推进几十帧并发了这些帧的输入/摘要，后进关端才从 1 起跑，playFrame
+   * 基准错位 → 输入写回、摘要对账、回滚全对不上（真机两端进关时刻不同）。
+   * armGate 让开闸前只喂输入不推进引擎；host 收到对端首帧输入（说明对端
+   * 已进入帧循环，gated 期 tick 仍 sendInput）后 openGate，用
+   * max(本端墙钟, 对端帧号)+margin 广播共同起跑帧；client 经 net.onGate
+   * 采纳同一帧号（multiplayer.mjs:1399-1409），两端从同一帧起跑。
+   */
+  _armStartGate(multi) {
+    if (!multi || typeof multi.armGate !== 'function') return;
+    multi.armGate();
+    // reset() 只清 stats.frames、不清 lastRemoteFrame（multiplayer.mjs:502），
+    // rematch 时残留上一局的大帧号会让 openGate 算出过大的 startFrame 使 client
+    // 永远追不上。开闸判定只看本局对端首帧，这里显式清空。
+    if (multi.role === 'host' && multi.stats) multi.stats.lastRemoteFrame = -1;
+    this._gateArmed = true;
+    this._gateOpened = false;
+    if (multi.role !== 'host' || typeof multi.on !== 'function' || this._gateOpenWired) return;
+    this._gateOpenWired = true;
+    multi.on('input', () => {
+      if (this._gateOpened || !this.multi || typeof this.multi.openGate !== 'function') return;
+      if (this.multi.stats && this.multi.stats.lastRemoteFrame >= 0) {
+        this._gateOpened = true;
+        this.multi.openGate();
+        this._emit('runtime-info', { netplay: this._netplaySummary() });
+      }
+    });
+  }
+
   /** 把房间人数 / 本地槽 / 各槽自机下发给 Lua（远端真身生成依赖它）。 */
   applyNetplaySlots() {
     const np = this.netplay || {};
@@ -1254,6 +1292,7 @@ export class EaglerRuntimeAdapter {
       slots: this.netplayLoadoutsApplied || 0,
       frames: multi && multi.stats ? multi.stats.frames : 0,
       netReady: !!(multi && multi.net && multi.net.ready),
+      gate: multi && typeof multi.getGate === 'function' ? multi.getGate() : null,
       wiring: this.netplayWiring || null,
       connectError: this.netplayConnectError || null,
       error: this.netplayFrameError || null,
