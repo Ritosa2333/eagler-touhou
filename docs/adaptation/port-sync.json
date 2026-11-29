@@ -1764,7 +1764,7 @@
     "th13": {
       "normal": "ports/th13",
       "multiplayer": "ports/th13-mp",
-      "base": "fb2a3eab7fe00656c0ab81aa0824ee912fd291b9",
+      "base": "00e31caaa2532ff67c705d05ae0a331678cc5dcd",
       "history": [
         {
           "kind": "manual",
@@ -3314,6 +3314,20 @@
             "ports/th13-mp/web/cpp/game/StagePresentation.hpp"
           ],
           "note": "同步单席妖梦的自机动画载入与子机生命周期用例。原版妖梦 Normal 与两版首 516 帧的网页状态一致。"
+        },
+        {
+          "kind": "manual",
+          "base": "fb2a3eab7fe00656c0ab81aa0824ee912fd291b9",
+          "source": "00e31caaa2532ff67c705d05ae0a331678cc5dcd",
+          "targetHead": "b889f13c3dd38346a1284efe73a7282e519a6370",
+          "paths": [
+            "ports/th13-mp/docs/fidelity-map.md",
+            "ports/th13-mp/tests/ecl/ecl_laser_split_test.cpp",
+            "ports/th13-mp/tests/harness/state_digest.hpp",
+            "ports/th13-mp/web/cpp/game/StageLaser.cpp",
+            "ports/th13-mp/web/cpp/game/StageSim.hpp"
+          ],
+          "note": "两版同步直线激光尾段的原始发射参数。多人版状态摘要包含新增参数，保持回滚复演一致。"
         }
       ]
     },
