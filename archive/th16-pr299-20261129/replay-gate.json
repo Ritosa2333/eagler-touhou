@@ -1,0 +1,4813 @@
+{
+  "schema": "th16/replay-gate-evidence/1",
+  "sourceCommit": "3df361d5499de530039066171d0ce4923951a4d6",
+  "sourceTree": "c87db0d1b4ba85d43efc76f890a0651e81586366",
+  "mode": "normal",
+  "assetSha256": {
+    "th16.dat": "c84e04181c1c08c80fb0eaba641cec9eb27244ac372749314bd886e3e5a4b64f",
+    "th16.exe": "c11776019f083978e66027e7394dafb1fb9543afca986f28049a49417e341929"
+  },
+  "harnessSha256": "04f24b3514ef766be26ebfd2d8bc1d422d343bb3f94dfc0524ff9fb7fe80fd79",
+  "originalManifestSha256": "1285786a1ce0120cdd964a752e93afe1fcaf8e5a16901abcb3b206ab0c18fee4",
+  "command": [
+    "harness",
+    "replay-check",
+    "th16.dat",
+    "<replay>.rpy",
+    "fast"
+  ],
+  "elapsedSeconds": 305.55,
+  "passed": 100,
+  "scoreDisplayMultiplier": 10,
+  "originalPlaybackDisqualifications": {
+    "75968": {
+      "savedScore": 348509793,
+      "originalPlaybackScore": 299162479,
+      "originalMisses": 34,
+      "lastCheckedFrame": 103000,
+      "originalClear": false
+    }
+  },
+  "results": [
+    {
+      "id": 80662,
+      "source": "https://www.silentselene.net/replays/th16/80662",
+      "replaySha256": "a0daaa5418dbbbd91b2be2c2c7a6317e6e7523d327366d8b935102ba61a5ab30",
+      "shot": "Reimu Spring",
+      "difficulty": "Easy",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 128161370,
+      "recordedStageScores": [
+        912282,
+        3725330,
+        12904509,
+        33034870,
+        73441831,
+        128161370
+      ],
+      "recordedStageMisses": [
+        0,
+        0,
+        6,
+        7,
+        10
+      ],
+      "observedScore": 128161370,
+      "observedStageScores": [
+        912282,
+        3725330,
+        12904509,
+        33034870,
+        73441831,
+        128161370
+      ],
+      "observedStageMisses": [
+        0,
+        0,
+        6,
+        7,
+        10,
+        10
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 14697,
+      "lastStageFrame": 28532,
+      "elapsedSeconds": 11.42
+    },
+    {
+      "id": 68828,
+      "source": "https://www.silentselene.net/replays/th16/68828",
+      "replaySha256": "5b0978fd695d3bfbec9585f9b6ac5975caca0a105455f08cb0fa7888fa3f95fb",
+      "shot": "Reimu Spring",
+      "difficulty": "Easy",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 126332656,
+      "recordedStageScores": [
+        826945,
+        3362088,
+        12872770,
+        33161209,
+        76184488,
+        126332656
+      ],
+      "recordedStageMisses": [
+        1,
+        1,
+        7,
+        7,
+        8
+      ],
+      "observedScore": 126332656,
+      "observedStageScores": [
+        826945,
+        3362088,
+        12872770,
+        33161209,
+        76184488,
+        126332656
+      ],
+      "observedStageMisses": [
+        1,
+        1,
+        7,
+        7,
+        8,
+        10
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 13773,
+      "lastStageFrame": 28785,
+      "elapsedSeconds": 10.14
+    },
+    {
+      "id": 68943,
+      "source": "https://www.silentselene.net/replays/th16/68943",
+      "replaySha256": "50aa9d8078e32f2da30ac0f1d04bea9c74a610b4879f9723615314b7e83fe911",
+      "shot": "Reimu Spring",
+      "difficulty": "Easy",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 113728293,
+      "recordedStageScores": [
+        798433,
+        3072018,
+        12138062,
+        29062578,
+        67963426,
+        113728293
+      ],
+      "recordedStageMisses": [
+        0,
+        1,
+        5,
+        6,
+        8
+      ],
+      "observedScore": 113728293,
+      "observedStageScores": [
+        798433,
+        3072018,
+        12138062,
+        29062578,
+        67963426,
+        113728293
+      ],
+      "observedStageMisses": [
+        0,
+        1,
+        5,
+        6,
+        8,
+        9
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 14070,
+      "lastStageFrame": 29769,
+      "elapsedSeconds": 10.43
+    },
+    {
+      "id": 69435,
+      "source": "https://www.silentselene.net/replays/th16/69435",
+      "replaySha256": "804d81c59c6967416db4cbe02c506ecaac0f2ec1a255f6e0d6b1101968ca2552",
+      "shot": "Reimu Spring",
+      "difficulty": "Easy",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 101928766,
+      "recordedStageScores": [
+        844737,
+        3697197,
+        12049843,
+        27397053,
+        61918030,
+        101928766
+      ],
+      "recordedStageMisses": [
+        0,
+        0,
+        4,
+        6,
+        6
+      ],
+      "observedScore": 101928766,
+      "observedStageScores": [
+        844737,
+        3697197,
+        12049843,
+        27397053,
+        61918030,
+        101928766
+      ],
+      "observedStageMisses": [
+        0,
+        0,
+        4,
+        6,
+        6,
+        6
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 13628,
+      "lastStageFrame": 27954,
+      "elapsedSeconds": 8.35
+    },
+    {
+      "id": 77848,
+      "source": "https://www.silentselene.net/replays/th16/77848",
+      "replaySha256": "c2ed1deb71ea2a9925721258b842231abc46490e0c6b57e0f274403df722adac",
+      "shot": "Reimu Spring",
+      "difficulty": "Easy",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 79687652,
+      "recordedStageScores": [
+        648161,
+        2299430,
+        8086346,
+        20819862,
+        47961311,
+        79687652
+      ],
+      "recordedStageMisses": [
+        1,
+        1,
+        6,
+        6,
+        6
+      ],
+      "observedScore": 79687652,
+      "observedStageScores": [
+        648161,
+        2299430,
+        8086346,
+        20819862,
+        47961311,
+        79687652
+      ],
+      "observedStageMisses": [
+        1,
+        1,
+        6,
+        6,
+        6,
+        7
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 13569,
+      "lastStageFrame": 26953,
+      "elapsedSeconds": 8.23
+    },
+    {
+      "id": 68953,
+      "source": "https://www.silentselene.net/replays/th16/68953",
+      "replaySha256": "a28f48cf86d368d753ce236f4e654d71fa811fddef2c2cb4e403e556248369a8",
+      "shot": "Reimu Spring",
+      "difficulty": "Normal",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 305836865,
+      "recordedStageScores": [
+        1187128,
+        4788285,
+        27015049,
+        87415031,
+        200279996,
+        305836865
+      ],
+      "recordedStageMisses": [
+        1,
+        2,
+        6,
+        7,
+        9
+      ],
+      "observedScore": 305836865,
+      "observedStageScores": [
+        1187128,
+        4788285,
+        27015049,
+        87415031,
+        200279996,
+        305836865
+      ],
+      "observedStageMisses": [
+        1,
+        2,
+        6,
+        7,
+        9,
+        11
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 14442,
+      "lastStageFrame": 29827,
+      "elapsedSeconds": 13.46
+    },
+    {
+      "id": 69276,
+      "source": "https://www.silentselene.net/replays/th16/69276",
+      "replaySha256": "47bcb971bea86d72ed5746024bb418aa370fa55b84c1ea50ee4725a6cddec448",
+      "shot": "Reimu Spring",
+      "difficulty": "Normal",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 207531447,
+      "recordedStageScores": [
+        1034291,
+        3586648,
+        16811887,
+        48565318,
+        120614400,
+        207531447
+      ],
+      "recordedStageMisses": [
+        1,
+        2,
+        5,
+        5,
+        6
+      ],
+      "observedScore": 207531447,
+      "observedStageScores": [
+        1034291,
+        3586648,
+        16811887,
+        48565318,
+        120614400,
+        207531447
+      ],
+      "observedStageMisses": [
+        1,
+        2,
+        5,
+        5,
+        6,
+        8
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 12952,
+      "lastStageFrame": 24532,
+      "elapsedSeconds": 11.27
+    },
+    {
+      "id": 77847,
+      "source": "https://www.silentselene.net/replays/th16/77847",
+      "replaySha256": "3170ed2b8342ebb83687a25fe61afceaf2459b34b8a1c69c5fec708b0fddd11a",
+      "shot": "Reimu Spring",
+      "difficulty": "Normal",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 195519129,
+      "recordedStageScores": [
+        843519,
+        3105404,
+        15023711,
+        42439264,
+        110273654,
+        195519129
+      ],
+      "recordedStageMisses": [
+        1,
+        2,
+        4,
+        5,
+        8
+      ],
+      "observedScore": 195519129,
+      "observedStageScores": [
+        843519,
+        3105404,
+        15023711,
+        42439264,
+        110273654,
+        195519129
+      ],
+      "observedStageMisses": [
+        1,
+        2,
+        4,
+        5,
+        8,
+        10
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 13829,
+      "lastStageFrame": 27462,
+      "elapsedSeconds": 11.0
+    },
+    {
+      "id": 80682,
+      "source": "https://www.silentselene.net/replays/th16/80682",
+      "replaySha256": "91d769eab3da0ca265669beeef340aa5660e3c1a6d888b881618a3237b59be72",
+      "shot": "Reimu Spring",
+      "difficulty": "Normal",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 173016588,
+      "recordedStageScores": [
+        851201,
+        3014834,
+        14688482,
+        39041120,
+        96271875,
+        173016588
+      ],
+      "recordedStageMisses": [
+        1,
+        2,
+        5,
+        7,
+        9
+      ],
+      "observedScore": 173016588,
+      "observedStageScores": [
+        851201,
+        3014834,
+        14688482,
+        39041120,
+        96271875,
+        173016588
+      ],
+      "observedStageMisses": [
+        1,
+        2,
+        5,
+        7,
+        9,
+        11
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 14900,
+      "lastStageFrame": 30807,
+      "elapsedSeconds": 10.56
+    },
+    {
+      "id": 68820,
+      "source": "https://www.silentselene.net/replays/th16/68820",
+      "replaySha256": "2a3eedc4c50dfd6b81d11b71fcd152bfa2a283cca756a64ea37456d06d625d10",
+      "shot": "Reimu Spring",
+      "difficulty": "Normal",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 144300737,
+      "recordedStageScores": [
+        607030,
+        2674723,
+        11287124,
+        29034744,
+        78185816,
+        144300737
+      ],
+      "recordedStageMisses": [
+        1,
+        1,
+        5,
+        6,
+        7
+      ],
+      "observedScore": 144300737,
+      "observedStageScores": [
+        607030,
+        2674723,
+        11287124,
+        29034744,
+        78185816,
+        144300737
+      ],
+      "observedStageMisses": [
+        1,
+        1,
+        5,
+        6,
+        7,
+        13
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 12037,
+      "lastStageFrame": 21635,
+      "elapsedSeconds": 8.48
+    },
+    {
+      "id": 68947,
+      "source": "https://www.silentselene.net/replays/th16/68947",
+      "replaySha256": "736f4c522f296659e8fb31a6a567ec745a8cbbc5b5a8a78b2714eb52077c34b1",
+      "shot": "Reimu Spring",
+      "difficulty": "Hard",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 392796205,
+      "recordedStageScores": [
+        2072617,
+        9050724,
+        59737609,
+        150249898,
+        266901469,
+        392796205
+      ],
+      "recordedStageMisses": [
+        1,
+        3,
+        6,
+        8,
+        10
+      ],
+      "observedScore": 392796205,
+      "observedStageScores": [
+        2072617,
+        9050724,
+        59737609,
+        150249898,
+        266901469,
+        392796205
+      ],
+      "observedStageMisses": [
+        1,
+        3,
+        6,
+        8,
+        10,
+        11
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 14511,
+      "lastStageFrame": 32047,
+      "elapsedSeconds": 14.54
+    },
+    {
+      "id": 90297,
+      "source": "https://www.silentselene.net/replays/th16/90297",
+      "replaySha256": "cbe1ec75b84c2adb8f816b0d0c80ef51ce1c00b2ac13b55b9c70d6e77536f456",
+      "shot": "Reimu Spring",
+      "difficulty": "Hard",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 308770042,
+      "recordedStageScores": [
+        1384816,
+        5483243,
+        37232805,
+        109927273,
+        201963056,
+        308770042
+      ],
+      "recordedStageMisses": [
+        1,
+        3,
+        5,
+        7,
+        10
+      ],
+      "observedScore": 308770042,
+      "observedStageScores": [
+        1384816,
+        5483243,
+        37232805,
+        109927273,
+        201963056,
+        308770042
+      ],
+      "observedStageMisses": [
+        1,
+        3,
+        5,
+        7,
+        10,
+        13
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 14632,
+      "lastStageFrame": 26205,
+      "elapsedSeconds": 13.4
+    },
+    {
+      "id": 88598,
+      "source": "https://www.silentselene.net/replays/th16/88598",
+      "replaySha256": "b2cace570230eab9fa9491aea6a5a5d05002a9ee1aa9a5f752b56e86748aae3d",
+      "shot": "Reimu Spring",
+      "difficulty": "Hard",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 301576157,
+      "recordedStageScores": [
+        1313577,
+        4521197,
+        25886520,
+        97309076,
+        196126320,
+        301576157
+      ],
+      "recordedStageMisses": [
+        0,
+        2,
+        6,
+        7,
+        11
+      ],
+      "observedScore": 301576157,
+      "observedStageScores": [
+        1313577,
+        4521197,
+        25886520,
+        97309076,
+        196126320,
+        301576157
+      ],
+      "observedStageMisses": [
+        0,
+        2,
+        6,
+        7,
+        11,
+        13
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 12679,
+      "lastStageFrame": 23018,
+      "elapsedSeconds": 10.64
+    },
+    {
+      "id": 90195,
+      "source": "https://www.silentselene.net/replays/th16/90195",
+      "replaySha256": "59074c2c2710dae0bc0c1ee9e8f0e5167cfc93be0f370d8d61b8ca92a58b90ad",
+      "shot": "Reimu Spring",
+      "difficulty": "Hard",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 296621228,
+      "recordedStageScores": [
+        1298173,
+        5211328,
+        37294223,
+        112273439,
+        195513748,
+        296621228
+      ],
+      "recordedStageMisses": [
+        1,
+        3,
+        5,
+        6,
+        10
+      ],
+      "observedScore": 296621228,
+      "observedStageScores": [
+        1298173,
+        5211328,
+        37294223,
+        112273439,
+        195513748,
+        296621228
+      ],
+      "observedStageMisses": [
+        1,
+        3,
+        5,
+        6,
+        10,
+        14
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 14138,
+      "lastStageFrame": 24109,
+      "elapsedSeconds": 10.58
+    },
+    {
+      "id": 79903,
+      "source": "https://www.silentselene.net/replays/th16/79903",
+      "replaySha256": "395b682d6780ddfc0cd24a2089e9c4536d7772023e51fa593a1248f81dc7daa3",
+      "shot": "Reimu Spring",
+      "difficulty": "Hard",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 292472962,
+      "recordedStageScores": [
+        993454,
+        4490354,
+        27957696,
+        84140401,
+        184066881,
+        292472962
+      ],
+      "recordedStageMisses": [
+        0,
+        1,
+        4,
+        6,
+        10
+      ],
+      "observedScore": 292472962,
+      "observedStageScores": [
+        993454,
+        4490354,
+        27957696,
+        84140401,
+        184066881,
+        292472962
+      ],
+      "observedStageMisses": [
+        0,
+        1,
+        4,
+        6,
+        10,
+        11
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 11668,
+      "lastStageFrame": 20412,
+      "elapsedSeconds": 9.35
+    },
+    {
+      "id": 77803,
+      "source": "https://www.silentselene.net/replays/th16/77803",
+      "replaySha256": "31ac4e7cc70dd261ba494f9b62164205c710fd136d7b4b3242e18c84cb26de81",
+      "shot": "Reimu Spring",
+      "difficulty": "Lunatic",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 531482809,
+      "recordedStageScores": [
+        3390201,
+        20008117,
+        140954646,
+        240746599,
+        382632409,
+        531482809
+      ],
+      "recordedStageMisses": [
+        2,
+        5,
+        6,
+        8,
+        9
+      ],
+      "observedScore": 531482809,
+      "observedStageScores": [
+        3390201,
+        20008117,
+        140954646,
+        240746599,
+        382632409,
+        531482809
+      ],
+      "observedStageMisses": [
+        2,
+        5,
+        6,
+        8,
+        9,
+        11
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 15075,
+      "lastStageFrame": 30122,
+      "elapsedSeconds": 16.32
+    },
+    {
+      "id": 78200,
+      "source": "https://www.silentselene.net/replays/th16/78200",
+      "replaySha256": "d22143ce2cf3b14b8f4dc17456e232a0f77e194ee08ae5d7665729d91f5a08f4",
+      "shot": "Reimu Spring",
+      "difficulty": "Lunatic",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 427391508,
+      "recordedStageScores": [
+        2476608,
+        14701703,
+        111097231,
+        195371410,
+        304342909,
+        427391508
+      ],
+      "recordedStageMisses": [
+        1,
+        4,
+        6,
+        7,
+        11
+      ],
+      "observedScore": 427391508,
+      "observedStageScores": [
+        2476608,
+        14701703,
+        111097231,
+        195371410,
+        304342909,
+        427391508
+      ],
+      "observedStageMisses": [
+        1,
+        4,
+        6,
+        7,
+        11,
+        12
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 13378,
+      "lastStageFrame": 24514,
+      "elapsedSeconds": 13.93
+    },
+    {
+      "id": 78166,
+      "source": "https://www.silentselene.net/replays/th16/78166",
+      "replaySha256": "337eef5e4cc9805c2c0cb918668d6f01cd839d80f1578caa08e3656b82591bc2",
+      "shot": "Reimu Spring",
+      "difficulty": "Lunatic",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 413050528,
+      "recordedStageScores": [
+        2520999,
+        16182686,
+        108812951,
+        187079708,
+        288654802,
+        413050528
+      ],
+      "recordedStageMisses": [
+        1,
+        4,
+        5,
+        7,
+        10
+      ],
+      "observedScore": 413050528,
+      "observedStageScores": [
+        2520999,
+        16182686,
+        108812951,
+        187079708,
+        288654802,
+        413050528
+      ],
+      "observedStageMisses": [
+        1,
+        4,
+        5,
+        7,
+        10,
+        13
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 13593,
+      "lastStageFrame": 26209,
+      "elapsedSeconds": 12.3
+    },
+    {
+      "id": 78128,
+      "source": "https://www.silentselene.net/replays/th16/78128",
+      "replaySha256": "bb39aa25e1c3346040aeccdab0d1688fc2b5400882cc1988a5674669daeebfa8",
+      "shot": "Reimu Spring",
+      "difficulty": "Lunatic",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 410971600,
+      "recordedStageScores": [
+        2584845,
+        15935984,
+        109932298,
+        186914985,
+        286378383,
+        410971600
+      ],
+      "recordedStageMisses": [
+        1,
+        4,
+        6,
+        8,
+        12
+      ],
+      "observedScore": 410971600,
+      "observedStageScores": [
+        2584845,
+        15935984,
+        109932298,
+        186914985,
+        286378383,
+        410971600
+      ],
+      "observedStageMisses": [
+        1,
+        4,
+        6,
+        8,
+        12,
+        14
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 13516,
+      "lastStageFrame": 25669,
+      "elapsedSeconds": 11.5
+    },
+    {
+      "id": 78120,
+      "source": "https://www.silentselene.net/replays/th16/78120",
+      "replaySha256": "75f618578bd3cd28943ab417af141f40383e45eba1a59640693eb8d6a211932b",
+      "shot": "Reimu Spring",
+      "difficulty": "Lunatic",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 409301283,
+      "recordedStageScores": [
+        2567842,
+        16004823,
+        101864285,
+        181574205,
+        287821062,
+        409301283
+      ],
+      "recordedStageMisses": [
+        1,
+        3,
+        5,
+        8,
+        11
+      ],
+      "observedScore": 409301283,
+      "observedStageScores": [
+        2567842,
+        16004823,
+        101864285,
+        181574205,
+        287821062,
+        409301283
+      ],
+      "observedStageMisses": [
+        1,
+        3,
+        5,
+        8,
+        11,
+        13
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 13683,
+      "lastStageFrame": 26406,
+      "elapsedSeconds": 11.09
+    },
+    {
+      "id": 77508,
+      "source": "https://www.silentselene.net/replays/th16/77508",
+      "replaySha256": "a1974e69ccf2972df13c19530d706e6435bc96784ba44f3c5c5af996fbf41ca1",
+      "shot": "Reimu",
+      "difficulty": "Extra",
+      "stages": [
+        7
+      ],
+      "recordedScore": 350747838,
+      "recordedStageScores": [
+        350747838
+      ],
+      "recordedStageMisses": [],
+      "observedScore": 350747838,
+      "observedStageScores": [
+        350747838
+      ],
+      "observedStageMisses": [
+        7
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 11636,
+      "lastStageFrame": 93087,
+      "elapsedSeconds": 11.28
+    },
+    {
+      "id": 75970,
+      "source": "https://www.silentselene.net/replays/th16/75970",
+      "replaySha256": "64140ffb6118950511c9d27a903a3984a5b0b2f3346be0edfa24728346bd94e7",
+      "shot": "Reimu",
+      "difficulty": "Extra",
+      "stages": [
+        7
+      ],
+      "recordedScore": 345941668,
+      "recordedStageScores": [
+        345941668
+      ],
+      "recordedStageMisses": [],
+      "observedScore": 345941668,
+      "observedStageScores": [
+        345941668
+      ],
+      "observedStageMisses": [
+        6
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 11688,
+      "lastStageFrame": 93503,
+      "elapsedSeconds": 11.07
+    },
+    {
+      "id": 69444,
+      "source": "https://www.silentselene.net/replays/th16/69444",
+      "replaySha256": "ef1428b946e0a1ebc3a87f4599327046a7a9a0293fe20c7b7c672ff097d04c71",
+      "shot": "Reimu",
+      "difficulty": "Extra",
+      "stages": [
+        7
+      ],
+      "recordedScore": 333637830,
+      "recordedStageScores": [
+        333637830
+      ],
+      "recordedStageMisses": [],
+      "observedScore": 333637830,
+      "observedStageScores": [
+        333637830
+      ],
+      "observedStageMisses": [
+        5
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 11674,
+      "lastStageFrame": 93392,
+      "elapsedSeconds": 13.78
+    },
+    {
+      "id": 69423,
+      "source": "https://www.silentselene.net/replays/th16/69423",
+      "replaySha256": "cd04c19d4115133071150c31d34d0274b9daf49c5de7bb943372302aaf546136",
+      "shot": "Reimu",
+      "difficulty": "Extra",
+      "stages": [
+        7
+      ],
+      "recordedScore": 304897018,
+      "recordedStageScores": [
+        304897018
+      ],
+      "recordedStageMisses": [],
+      "observedScore": 304897018,
+      "observedStageScores": [
+        304897018
+      ],
+      "observedStageMisses": [
+        7
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 11096,
+      "lastStageFrame": 88762,
+      "elapsedSeconds": 12.24
+    },
+    {
+      "id": 68826,
+      "source": "https://www.silentselene.net/replays/th16/68826",
+      "replaySha256": "e0fd35da68bf2719580182e9503fbe7a61de0d9596eb85b0187f40ba106081c6",
+      "shot": "Reimu",
+      "difficulty": "Extra",
+      "stages": [
+        7
+      ],
+      "recordedScore": 292272305,
+      "recordedStageScores": [
+        292272305
+      ],
+      "recordedStageMisses": [],
+      "observedScore": 292272305,
+      "observedStageScores": [
+        292272305
+      ],
+      "observedStageMisses": [
+        9
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 11027,
+      "lastStageFrame": 88212,
+      "elapsedSeconds": 12.59
+    },
+    {
+      "id": 88718,
+      "source": "https://www.silentselene.net/replays/th16/88718",
+      "replaySha256": "784daa329cb4a686d7e511ffd8db612e6f6d266994c36e8ac42b28972d4fc25e",
+      "shot": "Cirno Summer",
+      "difficulty": "Easy",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 194960713,
+      "recordedStageScores": [
+        1549345,
+        4894834,
+        24396194,
+        56612610,
+        125366719,
+        194960713
+      ],
+      "recordedStageMisses": [
+        4,
+        6,
+        9,
+        10,
+        10
+      ],
+      "observedScore": 194960713,
+      "observedStageScores": [
+        1549345,
+        4894834,
+        24396194,
+        56612610,
+        125366719,
+        194960713
+      ],
+      "observedStageMisses": [
+        4,
+        6,
+        9,
+        10,
+        10,
+        12
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 14519,
+      "lastStageFrame": 27694,
+      "elapsedSeconds": 8.89
+    },
+    {
+      "id": 68955,
+      "source": "https://www.silentselene.net/replays/th16/68955",
+      "replaySha256": "e6879e9ddd695880a69730294447dfcdf17e35634b8aa0280f92bdde79e27882",
+      "shot": "Cirno Summer",
+      "difficulty": "Easy",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 185588214,
+      "recordedStageScores": [
+        1509112,
+        5275632,
+        22224007,
+        50111197,
+        112365422,
+        185588214
+      ],
+      "recordedStageMisses": [
+        4,
+        4,
+        6,
+        7,
+        8
+      ],
+      "observedScore": 185588214,
+      "observedStageScores": [
+        1509112,
+        5275632,
+        22224007,
+        50111197,
+        112365422,
+        185588214
+      ],
+      "observedStageMisses": [
+        4,
+        4,
+        6,
+        7,
+        8,
+        8
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 13329,
+      "lastStageFrame": 25271,
+      "elapsedSeconds": 8.76
+    },
+    {
+      "id": 69286,
+      "source": "https://www.silentselene.net/replays/th16/69286",
+      "replaySha256": "ec974625a06f8e6107473e9a940e15a5e6684ce166b9b64478ccb5365678db25",
+      "shot": "Cirno Summer",
+      "difficulty": "Easy",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 173495085,
+      "recordedStageScores": [
+        1375061,
+        5262936,
+        20783373,
+        46832827,
+        104984005,
+        173495085
+      ],
+      "recordedStageMisses": [
+        3,
+        3,
+        6,
+        7,
+        7
+      ],
+      "observedScore": 173495085,
+      "observedStageScores": [
+        1375061,
+        5262936,
+        20783373,
+        46832827,
+        104984005,
+        173495085
+      ],
+      "observedStageMisses": [
+        3,
+        3,
+        6,
+        7,
+        7,
+        7
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 13925,
+      "lastStageFrame": 29904,
+      "elapsedSeconds": 10.48
+    },
+    {
+      "id": 69618,
+      "source": "https://www.silentselene.net/replays/th16/69618",
+      "replaySha256": "60464d12080ff9cbff10c42accd05919cac69021dbd88d77f7db1a135d935df7",
+      "shot": "Cirno Summer",
+      "difficulty": "Easy",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 140450383,
+      "recordedStageScores": [
+        1296346,
+        5313598,
+        19370610,
+        41087184,
+        84782033,
+        140450383
+      ],
+      "recordedStageMisses": [
+        2,
+        2,
+        3,
+        4,
+        4
+      ],
+      "observedScore": 140450383,
+      "observedStageScores": [
+        1296346,
+        5313598,
+        19370610,
+        41087184,
+        84782033,
+        140450383
+      ],
+      "observedStageMisses": [
+        2,
+        2,
+        3,
+        4,
+        4,
+        4
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 13380,
+      "lastStageFrame": 23948,
+      "elapsedSeconds": 10.44
+    },
+    {
+      "id": 68871,
+      "source": "https://www.silentselene.net/replays/th16/68871",
+      "replaySha256": "7c8df20d638de368e70f481bb8b98d54d48f4804fef042858619de355951bb62",
+      "shot": "Cirno Summer",
+      "difficulty": "Easy",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 128357314,
+      "recordedStageScores": [
+        1184986,
+        4648659,
+        16272849,
+        34255010,
+        74511502,
+        128357314
+      ],
+      "recordedStageMisses": [
+        2,
+        3,
+        9,
+        10,
+        13
+      ],
+      "observedScore": 128357314,
+      "observedStageScores": [
+        1184986,
+        4648659,
+        16272849,
+        34255010,
+        74511502,
+        128357314
+      ],
+      "observedStageMisses": [
+        2,
+        3,
+        9,
+        10,
+        13,
+        13
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 13341,
+      "lastStageFrame": 26928,
+      "elapsedSeconds": 9.74
+    },
+    {
+      "id": 76024,
+      "source": "https://www.silentselene.net/replays/th16/76024",
+      "replaySha256": "2979af577788226dd33414308d05a23ab39e4d46fa61d20ceed0e7e0ee95eddd",
+      "shot": "Cirno Summer",
+      "difficulty": "Normal",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 319089655,
+      "recordedStageScores": [
+        2486749,
+        8349760,
+        45056137,
+        105605756,
+        221360256,
+        319089655
+      ],
+      "recordedStageMisses": [
+        2,
+        5,
+        7,
+        9,
+        10
+      ],
+      "observedScore": 319089655,
+      "observedStageScores": [
+        2486749,
+        8349760,
+        45056137,
+        105605756,
+        221360256,
+        319089655
+      ],
+      "observedStageMisses": [
+        2,
+        5,
+        7,
+        9,
+        10,
+        12
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 14324,
+      "lastStageFrame": 30016,
+      "elapsedSeconds": 10.65
+    },
+    {
+      "id": 75891,
+      "source": "https://www.silentselene.net/replays/th16/75891",
+      "replaySha256": "2f544f70bd695b1058d81d8af25d67f89682e7c6ef0d919a026be9867bab2c6a",
+      "shot": "Cirno Summer",
+      "difficulty": "Normal",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 284267027,
+      "recordedStageScores": [
+        2222279,
+        8634926,
+        40613406,
+        90040125,
+        192599536,
+        284267027
+      ],
+      "recordedStageMisses": [
+        1,
+        2,
+        5,
+        8,
+        11
+      ],
+      "observedScore": 284267027,
+      "observedStageScores": [
+        2222279,
+        8634926,
+        40613406,
+        90040125,
+        192599536,
+        284267027
+      ],
+      "observedStageMisses": [
+        1,
+        2,
+        5,
+        8,
+        11,
+        14
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 14065,
+      "lastStageFrame": 24971,
+      "elapsedSeconds": 12.52
+    },
+    {
+      "id": 77767,
+      "source": "https://www.silentselene.net/replays/th16/77767",
+      "replaySha256": "77e88f86866bc42c46a7fc5aaf6eac09c9549f7453126d02e7cb6102d77fad32",
+      "shot": "Cirno Summer",
+      "difficulty": "Normal",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 226277445,
+      "recordedStageScores": [
+        1782844,
+        6740848,
+        30901390,
+        61272444,
+        147637918,
+        226277445
+      ],
+      "recordedStageMisses": [
+        1,
+        2,
+        3,
+        7,
+        7
+      ],
+      "observedScore": 226277445,
+      "observedStageScores": [
+        1782844,
+        6740848,
+        30901390,
+        61272444,
+        147637918,
+        226277445
+      ],
+      "observedStageMisses": [
+        1,
+        2,
+        3,
+        7,
+        7,
+        11
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 13961,
+      "lastStageFrame": 28111,
+      "elapsedSeconds": 13.12
+    },
+    {
+      "id": 68972,
+      "source": "https://www.silentselene.net/replays/th16/68972",
+      "replaySha256": "f24151ff56331aebaba908cc95cc6be32128750c837ad4dc73eee78795b58122",
+      "shot": "Cirno Summer",
+      "difficulty": "Normal",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 224298027,
+      "recordedStageScores": [
+        1811729,
+        6207161,
+        26793034,
+        61589715,
+        143895627,
+        224298027
+      ],
+      "recordedStageMisses": [
+        0,
+        3,
+        5,
+        7,
+        8
+      ],
+      "observedScore": 224298027,
+      "observedStageScores": [
+        1811729,
+        6207161,
+        26793034,
+        61589715,
+        143895627,
+        224298027
+      ],
+      "observedStageMisses": [
+        0,
+        3,
+        5,
+        7,
+        8,
+        13
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 13839,
+      "lastStageFrame": 26273,
+      "elapsedSeconds": 12.72
+    },
+    {
+      "id": 68973,
+      "source": "https://www.silentselene.net/replays/th16/68973",
+      "replaySha256": "07f2149a21d21cc4f397d32796f843b204503306c455cdafdc1e014dcaba92da",
+      "shot": "Cirno Summer",
+      "difficulty": "Normal",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 223217016,
+      "recordedStageScores": [
+        1797455,
+        6753858,
+        27371710,
+        62058274,
+        145148471,
+        223217016
+      ],
+      "recordedStageMisses": [
+        1,
+        2,
+        5,
+        5,
+        8
+      ],
+      "observedScore": 223217016,
+      "observedStageScores": [
+        1797455,
+        6753858,
+        27371710,
+        62058274,
+        145148471,
+        223217016
+      ],
+      "observedStageMisses": [
+        1,
+        2,
+        5,
+        5,
+        8,
+        12
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 14161,
+      "lastStageFrame": 27569,
+      "elapsedSeconds": 12.82
+    },
+    {
+      "id": 76102,
+      "source": "https://www.silentselene.net/replays/th16/76102",
+      "replaySha256": "daa571b1051978a8e50d621def2db0bee0b4100ee36bd131ed222402f9047d80",
+      "shot": "Cirno Summer",
+      "difficulty": "Hard",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 359358659,
+      "recordedStageScores": [
+        4058843,
+        14615533,
+        76198818,
+        149095065,
+        257334367,
+        359358659
+      ],
+      "recordedStageMisses": [
+        1,
+        4,
+        7,
+        9,
+        12
+      ],
+      "observedScore": 359358659,
+      "observedStageScores": [
+        4058843,
+        14615533,
+        76198818,
+        149095065,
+        257334367,
+        359358659
+      ],
+      "observedStageMisses": [
+        1,
+        4,
+        7,
+        9,
+        12,
+        14
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 15488,
+      "lastStageFrame": 32083,
+      "elapsedSeconds": 13.63
+    },
+    {
+      "id": 69460,
+      "source": "https://www.silentselene.net/replays/th16/69460",
+      "replaySha256": "209c59556c32c525d44c537d1da9b3a3d9068b99e272b9b389c36facfb1faf47",
+      "shot": "Cirno Summer",
+      "difficulty": "Hard",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 249150497,
+      "recordedStageScores": [
+        2312889,
+        8754384,
+        39498968,
+        89269001,
+        164396054,
+        249150497
+      ],
+      "recordedStageMisses": [
+        1,
+        2,
+        4,
+        7,
+        9
+      ],
+      "observedScore": 249150497,
+      "observedStageScores": [
+        2312889,
+        8754384,
+        39498968,
+        89269001,
+        164396054,
+        249150497
+      ],
+      "observedStageMisses": [
+        1,
+        2,
+        4,
+        7,
+        9,
+        14
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 13499,
+      "lastStageFrame": 24886,
+      "elapsedSeconds": 13.09
+    },
+    {
+      "id": 79423,
+      "source": "https://www.silentselene.net/replays/th16/79423",
+      "replaySha256": "3e5c924e93382a0fd54d80869e9adba46befea86197e147d295117cd1cb565e6",
+      "shot": "Cirno Summer",
+      "difficulty": "Hard",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 234458019,
+      "recordedStageScores": [
+        2162013,
+        7312160,
+        29383096,
+        72064423,
+        146294569,
+        234458019
+      ],
+      "recordedStageMisses": [
+        2,
+        3,
+        6,
+        6,
+        9
+      ],
+      "observedScore": 234458019,
+      "observedStageScores": [
+        2162013,
+        7312160,
+        29383096,
+        72064423,
+        146294569,
+        234458019
+      ],
+      "observedStageMisses": [
+        2,
+        3,
+        6,
+        6,
+        9,
+        12
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 13896,
+      "lastStageFrame": 26900,
+      "elapsedSeconds": 14.34
+    },
+    {
+      "id": 68986,
+      "source": "https://www.silentselene.net/replays/th16/68986",
+      "replaySha256": "957a09abba476df705a752431f23c49a72a2f2a928e984f29abdcda3b50ae497",
+      "shot": "Cirno Summer",
+      "difficulty": "Hard",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 186985695,
+      "recordedStageScores": [
+        1830720,
+        6825735,
+        24927795,
+        52514030,
+        108137305,
+        186985695
+      ],
+      "recordedStageMisses": [
+        1,
+        2,
+        4,
+        6,
+        9
+      ],
+      "observedScore": 186985695,
+      "observedStageScores": [
+        1830720,
+        6825735,
+        24927795,
+        52514030,
+        108137305,
+        186985695
+      ],
+      "observedStageMisses": [
+        1,
+        2,
+        4,
+        6,
+        9,
+        13
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 12903,
+      "lastStageFrame": 24699,
+      "elapsedSeconds": 12.6
+    },
+    {
+      "id": 68810,
+      "source": "https://www.silentselene.net/replays/th16/68810",
+      "replaySha256": "2943fa203424c25165e05196a67bcb62494e53ee752120b4d6eba7961a6934b5",
+      "shot": "Cirno Summer",
+      "difficulty": "Hard",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 81218532,
+      "recordedStageScores": [
+        910978,
+        4121724,
+        11611626,
+        20459655,
+        40733530,
+        81218532
+      ],
+      "recordedStageMisses": [
+        0,
+        0,
+        1,
+        3,
+        7
+      ],
+      "observedScore": 81218532,
+      "observedStageScores": [
+        910978,
+        4121724,
+        11611626,
+        20459655,
+        40733530,
+        81218532
+      ],
+      "observedStageMisses": [
+        0,
+        0,
+        1,
+        3,
+        7,
+        10
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 11370,
+      "lastStageFrame": 20016,
+      "elapsedSeconds": 11.34
+    },
+    {
+      "id": 76025,
+      "source": "https://www.silentselene.net/replays/th16/76025",
+      "replaySha256": "d1d259c39977b4627c1a332747647932d9c66f9034c591009cb2a2aefe31e6ab",
+      "shot": "Cirno Summer",
+      "difficulty": "Lunatic",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 451921841,
+      "recordedStageScores": [
+        7131402,
+        29663292,
+        124611231,
+        209013558,
+        327775551,
+        451921841
+      ],
+      "recordedStageMisses": [
+        1,
+        3,
+        5,
+        5,
+        7
+      ],
+      "observedScore": 451921841,
+      "observedStageScores": [
+        7131402,
+        29663292,
+        124611231,
+        209013558,
+        327775551,
+        451921841
+      ],
+      "observedStageMisses": [
+        1,
+        3,
+        5,
+        5,
+        7,
+        11
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 15010,
+      "lastStageFrame": 30194,
+      "elapsedSeconds": 16.24
+    },
+    {
+      "id": 69130,
+      "source": "https://www.silentselene.net/replays/th16/69130",
+      "replaySha256": "8a4b76906242e93a0a385800aa020197aa7bcaff13e00e488ffb2f9f19d35088",
+      "shot": "Cirno Summer",
+      "difficulty": "Lunatic",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 415866025,
+      "recordedStageScores": [
+        6911777,
+        28117711,
+        115140945,
+        190867839,
+        295203068,
+        415866025
+      ],
+      "recordedStageMisses": [
+        1,
+        2,
+        4,
+        5,
+        5
+      ],
+      "observedScore": 415866025,
+      "observedStageScores": [
+        6911777,
+        28117711,
+        115140945,
+        190867839,
+        295203068,
+        415866025
+      ],
+      "observedStageMisses": [
+        1,
+        2,
+        4,
+        5,
+        5,
+        8
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 13693,
+      "lastStageFrame": 27923,
+      "elapsedSeconds": 14.98
+    },
+    {
+      "id": 69301,
+      "source": "https://www.silentselene.net/replays/th16/69301",
+      "replaySha256": "4e1568d19ba29c3f0e3a7901e9f74251b70d5fa087d92cbe2834fce81dda15f0",
+      "shot": "Cirno Summer",
+      "difficulty": "Lunatic",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 366996725,
+      "recordedStageScores": [
+        5896569,
+        22388880,
+        97639354,
+        168301816,
+        259132444,
+        366996725
+      ],
+      "recordedStageMisses": [
+        1,
+        4,
+        6,
+        7,
+        9
+      ],
+      "observedScore": 366996725,
+      "observedStageScores": [
+        5896569,
+        22388880,
+        97639354,
+        168301816,
+        259132444,
+        366996725
+      ],
+      "observedStageMisses": [
+        1,
+        4,
+        6,
+        7,
+        9,
+        13
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 14131,
+      "lastStageFrame": 29488,
+      "elapsedSeconds": 14.68
+    },
+    {
+      "id": 78206,
+      "source": "https://www.silentselene.net/replays/th16/78206",
+      "replaySha256": "994f08ab388ae87caa78c7f1936ecd3e1ea3289eb6a39c82f65b8fbdb17c040b",
+      "shot": "Cirno Summer",
+      "difficulty": "Lunatic",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 366475606,
+      "recordedStageScores": [
+        5355292,
+        23441531,
+        94726593,
+        163562573,
+        262347520,
+        366475606
+      ],
+      "recordedStageMisses": [
+        1,
+        2,
+        6,
+        8,
+        11
+      ],
+      "observedScore": 366475606,
+      "observedStageScores": [
+        5355292,
+        23441531,
+        94726593,
+        163562573,
+        262347520,
+        366475606
+      ],
+      "observedStageMisses": [
+        1,
+        2,
+        6,
+        8,
+        11,
+        13
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 13716,
+      "lastStageFrame": 28037,
+      "elapsedSeconds": 12.94
+    },
+    {
+      "id": 69401,
+      "source": "https://www.silentselene.net/replays/th16/69401",
+      "replaySha256": "2009c84af2ff05653303dcb9584c8d929cb5b3a5bcee2c51f2b65e60581b393b",
+      "shot": "Cirno Summer",
+      "difficulty": "Lunatic",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 355281803,
+      "recordedStageScores": [
+        4927541,
+        19821579,
+        90812416,
+        157908616,
+        245002289,
+        355281803
+      ],
+      "recordedStageMisses": [
+        0,
+        3,
+        5,
+        7,
+        9
+      ],
+      "observedScore": 355281803,
+      "observedStageScores": [
+        4927541,
+        19821579,
+        90812416,
+        157908616,
+        245002289,
+        355281803
+      ],
+      "observedStageMisses": [
+        0,
+        3,
+        5,
+        7,
+        9,
+        13
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 13727,
+      "lastStageFrame": 28947,
+      "elapsedSeconds": 15.15
+    },
+    {
+      "id": 77565,
+      "source": "https://www.silentselene.net/replays/th16/77565",
+      "replaySha256": "e36ccec238201286c33027b7e39fad086377734a9c9d68d198ee4eb3f06619d5",
+      "shot": "Cirno",
+      "difficulty": "Extra",
+      "stages": [
+        7
+      ],
+      "recordedScore": 351846194,
+      "recordedStageScores": [
+        351846194
+      ],
+      "recordedStageMisses": [],
+      "observedScore": 351846194,
+      "observedStageScores": [
+        351846194
+      ],
+      "observedStageMisses": [
+        6
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 12129,
+      "lastStageFrame": 97028,
+      "elapsedSeconds": 14.53
+    },
+    {
+      "id": 75969,
+      "source": "https://www.silentselene.net/replays/th16/75969",
+      "replaySha256": "f324dd25fa6fae2549889581f2256d2812973ecd73d6cb1d2aec7222ef7d17d7",
+      "shot": "Cirno",
+      "difficulty": "Extra",
+      "stages": [
+        7
+      ],
+      "recordedScore": 346621463,
+      "recordedStageScores": [
+        346621463
+      ],
+      "recordedStageMisses": [],
+      "observedScore": 346621463,
+      "observedStageScores": [
+        346621463
+      ],
+      "observedStageMisses": [
+        8
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 12212,
+      "lastStageFrame": 97693,
+      "elapsedSeconds": 14.05
+    },
+    {
+      "id": 69481,
+      "source": "https://www.silentselene.net/replays/th16/69481",
+      "replaySha256": "daa64efc12c72b5716536f0e11143ab3ed918a778f385d1c64160ce895315073",
+      "shot": "Cirno",
+      "difficulty": "Extra",
+      "stages": [
+        7
+      ],
+      "recordedScore": 331939544,
+      "recordedStageScores": [
+        331939544
+      ],
+      "recordedStageMisses": [],
+      "observedScore": 331939544,
+      "observedStageScores": [
+        331939544
+      ],
+      "observedStageMisses": [
+        9
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 12012,
+      "lastStageFrame": 96090,
+      "elapsedSeconds": 13.74
+    },
+    {
+      "id": 69416,
+      "source": "https://www.silentselene.net/replays/th16/69416",
+      "replaySha256": "512e74fa61618560b85e36e3c71560e9911da6802c2ecb71c290ef0a4da95f7f",
+      "shot": "Cirno",
+      "difficulty": "Extra",
+      "stages": [
+        7
+      ],
+      "recordedScore": 304002337,
+      "recordedStageScores": [
+        304002337
+      ],
+      "recordedStageMisses": [],
+      "observedScore": 304002337,
+      "observedStageScores": [
+        304002337
+      ],
+      "observedStageMisses": [
+        8
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 11066,
+      "lastStageFrame": 88524,
+      "elapsedSeconds": 10.64
+    },
+    {
+      "id": 75814,
+      "source": "https://www.silentselene.net/replays/th16/75814",
+      "replaySha256": "fedd5c527846f153d26be68008ae60ed18541633d53e4dc02095cb86e5fcfab0",
+      "shot": "Cirno",
+      "difficulty": "Extra",
+      "stages": [
+        7
+      ],
+      "recordedScore": 267088721,
+      "recordedStageScores": [
+        267088721
+      ],
+      "recordedStageMisses": [],
+      "observedScore": 267088721,
+      "observedStageScores": [
+        267088721
+      ],
+      "observedStageMisses": [
+        9
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 11357,
+      "lastStageFrame": 90856,
+      "elapsedSeconds": 13.33
+    },
+    {
+      "id": 69108,
+      "source": "https://www.silentselene.net/replays/th16/69108",
+      "replaySha256": "51f6e62ab6df6efaef60f4ce06ac271beb3ef5b080421c080bf83d629f3da834",
+      "shot": "Aya Autumn",
+      "difficulty": "Easy",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 170134023,
+      "recordedStageScores": [
+        981163,
+        4097661,
+        23529379,
+        50688873,
+        99223689,
+        170134023
+      ],
+      "recordedStageMisses": [
+        0,
+        1,
+        3,
+        5,
+        8
+      ],
+      "observedScore": 170134023,
+      "observedStageScores": [
+        981163,
+        4097661,
+        23529379,
+        50688873,
+        99223689,
+        170134023
+      ],
+      "observedStageMisses": [
+        0,
+        1,
+        3,
+        5,
+        8,
+        8
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 14359,
+      "lastStageFrame": 29188,
+      "elapsedSeconds": 10.79
+    },
+    {
+      "id": 89951,
+      "source": "https://www.silentselene.net/replays/th16/89951",
+      "replaySha256": "f578c2d68db667022669d83f0c71a44263e4e85919135cde4784b9c9f6e7d834",
+      "shot": "Aya Autumn",
+      "difficulty": "Easy",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 168769912,
+      "recordedStageScores": [
+        1039229,
+        4260498,
+        21455785,
+        50982824,
+        103447725,
+        168769912
+      ],
+      "recordedStageMisses": [
+        1,
+        2,
+        6,
+        9,
+        12
+      ],
+      "observedScore": 168769912,
+      "observedStageScores": [
+        1039229,
+        4260498,
+        21455785,
+        50982824,
+        103447725,
+        168769912
+      ],
+      "observedStageMisses": [
+        1,
+        2,
+        6,
+        9,
+        12,
+        14
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 15035,
+      "lastStageFrame": 31557,
+      "elapsedSeconds": 11.19
+    },
+    {
+      "id": 69300,
+      "source": "https://www.silentselene.net/replays/th16/69300",
+      "replaySha256": "3e4df3db4fd93737baacaf742b96b20098c0dd4dfff5ecb91237d845ce3e02bf",
+      "shot": "Aya Autumn",
+      "difficulty": "Easy",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 114851518,
+      "recordedStageScores": [
+        929846,
+        3728376,
+        13761411,
+        32325664,
+        67864609,
+        114851518
+      ],
+      "recordedStageMisses": [
+        1,
+        2,
+        6,
+        9,
+        13
+      ],
+      "observedScore": 114851518,
+      "observedStageScores": [
+        929846,
+        3728376,
+        13761411,
+        32325664,
+        67864609,
+        114851518
+      ],
+      "observedStageMisses": [
+        1,
+        2,
+        6,
+        9,
+        13,
+        13
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 15062,
+      "lastStageFrame": 29683,
+      "elapsedSeconds": 10.72
+    },
+    {
+      "id": 69001,
+      "source": "https://www.silentselene.net/replays/th16/69001",
+      "replaySha256": "2131149a86af4929ff64536f3ed0d5d2d5e829d39c5476d65ae854e49d689e32",
+      "shot": "Aya Autumn",
+      "difficulty": "Easy",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 112747943,
+      "recordedStageScores": [
+        764769,
+        2651899,
+        15214828,
+        31990979,
+        64721139,
+        112747943
+      ],
+      "recordedStageMisses": [
+        2,
+        3,
+        6,
+        11,
+        12
+      ],
+      "observedScore": 112747943,
+      "observedStageScores": [
+        764769,
+        2651899,
+        15214828,
+        31990979,
+        64721139,
+        112747943
+      ],
+      "observedStageMisses": [
+        2,
+        3,
+        6,
+        11,
+        12,
+        12
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 14899,
+      "lastStageFrame": 29172,
+      "elapsedSeconds": 9.04
+    },
+    {
+      "id": 78928,
+      "source": "https://www.silentselene.net/replays/th16/78928",
+      "replaySha256": "c364a1d311808166168ad859f0d6f6757ca7de1c085ec90e13b2c23e0451c85d",
+      "shot": "Aya Autumn",
+      "difficulty": "Easy",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 54767620,
+      "recordedStageScores": [
+        526413,
+        1549328,
+        5786325,
+        13265359,
+        30185861,
+        54767620
+      ],
+      "recordedStageMisses": [
+        0,
+        3,
+        5,
+        9,
+        10
+      ],
+      "observedScore": 54767620,
+      "observedStageScores": [
+        526413,
+        1549328,
+        5786325,
+        13265359,
+        30185861,
+        54767620
+      ],
+      "observedStageMisses": [
+        0,
+        3,
+        5,
+        9,
+        10,
+        11
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 14863,
+      "lastStageFrame": 31605,
+      "elapsedSeconds": 10.44
+    },
+    {
+      "id": 69613,
+      "source": "https://www.silentselene.net/replays/th16/69613",
+      "replaySha256": "415c7278a5d808c9158d74fdfde46481b7aa209364ac09f9fbf0e412515943a9",
+      "shot": "Aya Autumn",
+      "difficulty": "Normal",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 502274005,
+      "recordedStageScores": [
+        1876192,
+        7466050,
+        61854180,
+        159083207,
+        317365744,
+        502274005
+      ],
+      "recordedStageMisses": [
+        1,
+        3,
+        4,
+        4,
+        5
+      ],
+      "observedScore": 502274005,
+      "observedStageScores": [
+        1876192,
+        7466050,
+        61854180,
+        159083207,
+        317365744,
+        502274005
+      ],
+      "observedStageMisses": [
+        1,
+        3,
+        4,
+        4,
+        5,
+        9
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 15699,
+      "lastStageFrame": 32637,
+      "elapsedSeconds": 14.17
+    },
+    {
+      "id": 88243,
+      "source": "https://www.silentselene.net/replays/th16/88243",
+      "replaySha256": "72ec4ba0d1e32cfacf66af296c812e30e235b2b43488a44c483d84780d6bc0b3",
+      "shot": "Aya Autumn",
+      "difficulty": "Normal",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 453789345,
+      "recordedStageScores": [
+        1279329,
+        5164834,
+        47042233,
+        136185388,
+        270909514,
+        453789345
+      ],
+      "recordedStageMisses": [
+        0,
+        3,
+        6,
+        6,
+        7
+      ],
+      "observedScore": 453789345,
+      "observedStageScores": [
+        1279329,
+        5164834,
+        47042233,
+        136185388,
+        270909514,
+        453789345
+      ],
+      "observedStageMisses": [
+        0,
+        3,
+        6,
+        6,
+        7,
+        9
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 16086,
+      "lastStageFrame": 32596,
+      "elapsedSeconds": 13.02
+    },
+    {
+      "id": 69627,
+      "source": "https://www.silentselene.net/replays/th16/69627",
+      "replaySha256": "6eed5cedcf34db164c52d0da50825789b78f34756af44bf15e863ed1ef8ea76e",
+      "shot": "Aya Autumn",
+      "difficulty": "Normal",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 420338986,
+      "recordedStageScores": [
+        1553790,
+        5841238,
+        43834924,
+        116968427,
+        246400572,
+        420338986
+      ],
+      "recordedStageMisses": [
+        2,
+        4,
+        7,
+        7,
+        7
+      ],
+      "observedScore": 420338986,
+      "observedStageScores": [
+        1553790,
+        5841238,
+        43834924,
+        116968427,
+        246400572,
+        420338986
+      ],
+      "observedStageMisses": [
+        2,
+        4,
+        7,
+        7,
+        7,
+        11
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 15846,
+      "lastStageFrame": 32955,
+      "elapsedSeconds": 12.83
+    },
+    {
+      "id": 69470,
+      "source": "https://www.silentselene.net/replays/th16/69470",
+      "replaySha256": "740d0410b45631ecbe25e48bb316cce8eafef60436ed96d7ab9e8b535eb4e8f6",
+      "shot": "Aya Autumn",
+      "difficulty": "Normal",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 331378878,
+      "recordedStageScores": [
+        1331725,
+        6043216,
+        36539120,
+        86184013,
+        178702574,
+        331378878
+      ],
+      "recordedStageMisses": [
+        1,
+        3,
+        4,
+        6,
+        6
+      ],
+      "observedScore": 331378878,
+      "observedStageScores": [
+        1331725,
+        6043216,
+        36539120,
+        86184013,
+        178702574,
+        331378878
+      ],
+      "observedStageMisses": [
+        1,
+        3,
+        4,
+        6,
+        6,
+        9
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 14327,
+      "lastStageFrame": 28841,
+      "elapsedSeconds": 13.21
+    },
+    {
+      "id": 69665,
+      "source": "https://www.silentselene.net/replays/th16/69665",
+      "replaySha256": "7e863abd0fd4f4ee2d0f2a5fefae3cbcaa8cc2b740f014004e9b5654fabaeeae",
+      "shot": "Aya Autumn",
+      "difficulty": "Normal",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 312456829,
+      "recordedStageScores": [
+        1174525,
+        5722590,
+        32980998,
+        73833462,
+        172150941,
+        312456829
+      ],
+      "recordedStageMisses": [
+        1,
+        2,
+        3,
+        6,
+        9
+      ],
+      "observedScore": 312456829,
+      "observedStageScores": [
+        1174525,
+        5722590,
+        32980998,
+        73833462,
+        172150941,
+        312456829
+      ],
+      "observedStageMisses": [
+        1,
+        2,
+        3,
+        6,
+        9,
+        9
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 14511,
+      "lastStageFrame": 27290,
+      "elapsedSeconds": 10.84
+    },
+    {
+      "id": 68929,
+      "source": "https://www.silentselene.net/replays/th16/68929",
+      "replaySha256": "44c03043e8a1d44886b4f44a077812e2f05f69dc6a86b42cfadb0409a80a1c7e",
+      "shot": "Aya Autumn",
+      "difficulty": "Hard",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 634692133,
+      "recordedStageScores": [
+        3122471,
+        14436439,
+        113426518,
+        248799267,
+        412761431,
+        634692133
+      ],
+      "recordedStageMisses": [
+        1,
+        5,
+        6,
+        7,
+        8
+      ],
+      "observedScore": 634692133,
+      "observedStageScores": [
+        3122471,
+        14436439,
+        113426518,
+        248799267,
+        412761431,
+        634692133
+      ],
+      "observedStageMisses": [
+        1,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 17007,
+      "lastStageFrame": 38655,
+      "elapsedSeconds": 15.92
+    },
+    {
+      "id": 69041,
+      "source": "https://www.silentselene.net/replays/th16/69041",
+      "replaySha256": "a5def1cd56d52780fe0a61ee302ae8f662fc61c7be42e7274245a896d4d30fab",
+      "shot": "Aya Autumn",
+      "difficulty": "Hard",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 622107607,
+      "recordedStageScores": [
+        3266847,
+        14092354,
+        122849841,
+        250409249,
+        404591092,
+        622107607
+      ],
+      "recordedStageMisses": [
+        1,
+        5,
+        6,
+        7,
+        9
+      ],
+      "observedScore": 622107607,
+      "observedStageScores": [
+        3266847,
+        14092354,
+        122849841,
+        250409249,
+        404591092,
+        622107607
+      ],
+      "observedStageMisses": [
+        1,
+        5,
+        6,
+        7,
+        9,
+        10
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 16425,
+      "lastStageFrame": 37150,
+      "elapsedSeconds": 13.31
+    },
+    {
+      "id": 68845,
+      "source": "https://www.silentselene.net/replays/th16/68845",
+      "replaySha256": "2e436aa2c874dea3963327f360a53b8e23609f859728752c636e42be5208fb3e",
+      "shot": "Aya Autumn",
+      "difficulty": "Hard",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 617217663,
+      "recordedStageScores": [
+        2827716,
+        13934935,
+        118447099,
+        250743862,
+        400109372,
+        617217663
+      ],
+      "recordedStageMisses": [
+        1,
+        5,
+        6,
+        8,
+        10
+      ],
+      "observedScore": 617217663,
+      "observedStageScores": [
+        2827716,
+        13934935,
+        118447099,
+        250743862,
+        400109372,
+        617217663
+      ],
+      "observedStageMisses": [
+        1,
+        5,
+        6,
+        8,
+        10,
+        12
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 16922,
+      "lastStageFrame": 38013,
+      "elapsedSeconds": 13.37
+    },
+    {
+      "id": 69266,
+      "source": "https://www.silentselene.net/replays/th16/69266",
+      "replaySha256": "177fac7ab7c5d046b90f1ded088aa81464879d3b2fd496d3445d00f911fc39e7",
+      "shot": "Aya Autumn",
+      "difficulty": "Hard",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 552045865,
+      "recordedStageScores": [
+        2188931,
+        9866062,
+        82494022,
+        199553448,
+        334275095,
+        552045865
+      ],
+      "recordedStageMisses": [
+        2,
+        4,
+        6,
+        7,
+        10
+      ],
+      "observedScore": 552045865,
+      "observedStageScores": [
+        2188931,
+        9866062,
+        82494022,
+        199553448,
+        334275095,
+        552045865
+      ],
+      "observedStageMisses": [
+        2,
+        4,
+        6,
+        7,
+        10,
+        10
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 16219,
+      "lastStageFrame": 34329,
+      "elapsedSeconds": 13.06
+    },
+    {
+      "id": 69151,
+      "source": "https://www.silentselene.net/replays/th16/69151",
+      "replaySha256": "46df6dc0369c5c95734f256ae6cffbc249c7a6c7a76171e9a837d6c699a8189e",
+      "shot": "Aya Autumn",
+      "difficulty": "Hard",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 437040934,
+      "recordedStageScores": [
+        2400369,
+        10339235,
+        65052297,
+        154466258,
+        265034093,
+        437040934
+      ],
+      "recordedStageMisses": [
+        2,
+        5,
+        7,
+        8,
+        9
+      ],
+      "observedScore": 437040934,
+      "observedStageScores": [
+        2400369,
+        10339235,
+        65052297,
+        154466258,
+        265034093,
+        437040934
+      ],
+      "observedStageMisses": [
+        2,
+        5,
+        7,
+        8,
+        9,
+        14
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 16271,
+      "lastStageFrame": 35506,
+      "elapsedSeconds": 12.85
+    },
+    {
+      "id": 68922,
+      "source": "https://www.silentselene.net/replays/th16/68922",
+      "replaySha256": "ea70cd51167dd4c079eddf68e3b6b8fc9e9ec2936f7dacf8a22a8f93901f7346",
+      "shot": "Aya Autumn",
+      "difficulty": "Lunatic",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 915340436,
+      "recordedStageScores": [
+        10068860,
+        64220495,
+        274650914,
+        435698501,
+        639235933,
+        915340436
+      ],
+      "recordedStageMisses": [
+        1,
+        4,
+        5,
+        8,
+        8
+      ],
+      "observedScore": 915340436,
+      "observedStageScores": [
+        10068860,
+        64220495,
+        274650914,
+        435698501,
+        639235933,
+        915340436
+      ],
+      "observedStageMisses": [
+        1,
+        4,
+        5,
+        8,
+        8,
+        9
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 16968,
+      "lastStageFrame": 38200,
+      "elapsedSeconds": 16.8
+    },
+    {
+      "id": 68846,
+      "source": "https://www.silentselene.net/replays/th16/68846",
+      "replaySha256": "c78743679ede2f2a004aba456dbac500b91a8756693912e7575b52d40421388e",
+      "shot": "Aya Autumn",
+      "difficulty": "Lunatic",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 871221181,
+      "recordedStageScores": [
+        9038647,
+        60547100,
+        262349235,
+        416543307,
+        612937777,
+        871221181
+      ],
+      "recordedStageMisses": [
+        1,
+        3,
+        4,
+        5,
+        7
+      ],
+      "observedScore": 871221181,
+      "observedStageScores": [
+        9038647,
+        60547100,
+        262349235,
+        416543307,
+        612937777,
+        871221181
+      ],
+      "observedStageMisses": [
+        1,
+        3,
+        4,
+        5,
+        7,
+        10
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 17007,
+      "lastStageFrame": 38121,
+      "elapsedSeconds": 14.84
+    },
+    {
+      "id": 68843,
+      "source": "https://www.silentselene.net/replays/th16/68843",
+      "replaySha256": "b8984dcde6ba871895a5b74be16a60fd228dad01a3fa7375867fae1b96363719",
+      "shot": "Aya Autumn",
+      "difficulty": "Lunatic",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 820501613,
+      "recordedStageScores": [
+        8394829,
+        57872033,
+        254483936,
+        403500184,
+        568351964,
+        820501613
+      ],
+      "recordedStageMisses": [
+        2,
+        4,
+        4,
+        5,
+        9
+      ],
+      "observedScore": 820501613,
+      "observedStageScores": [
+        8394829,
+        57872033,
+        254483936,
+        403500184,
+        568351964,
+        820501613
+      ],
+      "observedStageMisses": [
+        2,
+        4,
+        4,
+        5,
+        9,
+        10
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 17761,
+      "lastStageFrame": 37624,
+      "elapsedSeconds": 14.58
+    },
+    {
+      "id": 69508,
+      "source": "https://www.silentselene.net/replays/th16/69508",
+      "replaySha256": "3a69b20928d3775b4058cfa1d6312f55bffc1344e447829ad81b6d92fc8f94fd",
+      "shot": "Aya Autumn",
+      "difficulty": "Lunatic",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 815888139,
+      "recordedStageScores": [
+        7263064,
+        42178673,
+        225020656,
+        379412346,
+        555162846,
+        815888139
+      ],
+      "recordedStageMisses": [
+        2,
+        5,
+        5,
+        5,
+        5
+      ],
+      "observedScore": 815888139,
+      "observedStageScores": [
+        7263064,
+        42178673,
+        225020656,
+        379412346,
+        555162846,
+        815888139
+      ],
+      "observedStageMisses": [
+        2,
+        5,
+        5,
+        5,
+        5,
+        5
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 17140,
+      "lastStageFrame": 35106,
+      "elapsedSeconds": 14.36
+    },
+    {
+      "id": 80009,
+      "source": "https://www.silentselene.net/replays/th16/80009",
+      "replaySha256": "90b14630a6adf8539c885d9fcd83f9dedc4683635a24bd7cc379fb872b346bf0",
+      "shot": "Aya Autumn",
+      "difficulty": "Lunatic",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 807464322,
+      "recordedStageScores": [
+        8538951,
+        55028085,
+        241662246,
+        396831783,
+        571447026,
+        807464322
+      ],
+      "recordedStageMisses": [
+        1,
+        4,
+        5,
+        5,
+        5
+      ],
+      "observedScore": 807464322,
+      "observedStageScores": [
+        8538951,
+        55028085,
+        241662246,
+        396831783,
+        571447026,
+        807464322
+      ],
+      "observedStageMisses": [
+        1,
+        4,
+        5,
+        5,
+        5,
+        12
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 16296,
+      "lastStageFrame": 37702,
+      "elapsedSeconds": 13.49
+    },
+    {
+      "id": 77650,
+      "source": "https://www.silentselene.net/replays/th16/77650",
+      "replaySha256": "2d12e9e56fdc3d0aa58843ccc199b806863e1a9be387cf704e2fa0cc2e7612cb",
+      "shot": "Aya",
+      "difficulty": "Extra",
+      "stages": [
+        7
+      ],
+      "recordedScore": 354945490,
+      "recordedStageScores": [
+        354945490
+      ],
+      "recordedStageMisses": [],
+      "observedScore": 354945490,
+      "observedStageScores": [
+        354945490
+      ],
+      "observedStageMisses": [
+        8
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 11919,
+      "lastStageFrame": 95345,
+      "elapsedSeconds": 13.84
+    },
+    {
+      "id": 82999,
+      "source": "https://www.silentselene.net/replays/th16/82999",
+      "replaySha256": "ffe528925b39eb0b44fe7e7bcd1912d5dc056bb1b8449e76bc70e576f3ede0e6",
+      "shot": "Aya",
+      "difficulty": "Extra",
+      "stages": [
+        7
+      ],
+      "recordedScore": 304713069,
+      "recordedStageScores": [
+        304713069
+      ],
+      "recordedStageMisses": [],
+      "observedScore": 304713069,
+      "observedStageScores": [
+        304713069
+      ],
+      "observedStageMisses": [
+        9
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 11297,
+      "lastStageFrame": 90375,
+      "elapsedSeconds": 11.22
+    },
+    {
+      "id": 69418,
+      "source": "https://www.silentselene.net/replays/th16/69418",
+      "replaySha256": "fb82e95031e70cd60df5559d2b4254907ed860b8bb3ac5e2706304d9370ddfe5",
+      "shot": "Aya",
+      "difficulty": "Extra",
+      "stages": [
+        7
+      ],
+      "recordedScore": 303111860,
+      "recordedStageScores": [
+        303111860
+      ],
+      "recordedStageMisses": [],
+      "observedScore": 303111860,
+      "observedStageScores": [
+        303111860
+      ],
+      "observedStageMisses": [
+        7
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 10691,
+      "lastStageFrame": 85527,
+      "elapsedSeconds": 10.51
+    },
+    {
+      "id": 68853,
+      "source": "https://www.silentselene.net/replays/th16/68853",
+      "replaySha256": "6f54032823a304d3f5ca229f9e426502a7a8edb221fd6a52e8d129ae015d9a3c",
+      "shot": "Aya",
+      "difficulty": "Extra",
+      "stages": [
+        7
+      ],
+      "recordedScore": 255138425,
+      "recordedStageScores": [
+        255138425
+      ],
+      "recordedStageMisses": [],
+      "observedScore": 255138425,
+      "observedStageScores": [
+        255138425
+      ],
+      "observedStageMisses": [
+        7
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 10923,
+      "lastStageFrame": 87377,
+      "elapsedSeconds": 10.72
+    },
+    {
+      "id": 68980,
+      "source": "https://www.silentselene.net/replays/th16/68980",
+      "replaySha256": "5917d1c19dfc1c8e55540d72756f6c832ed5d451751643a37decbabe981c588a",
+      "shot": "Aya",
+      "difficulty": "Extra",
+      "stages": [
+        7
+      ],
+      "recordedScore": 244524412,
+      "recordedStageScores": [
+        244524412
+      ],
+      "recordedStageMisses": [],
+      "observedScore": 244524412,
+      "observedStageScores": [
+        244524412
+      ],
+      "observedStageMisses": [
+        6
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 10970,
+      "lastStageFrame": 87759,
+      "elapsedSeconds": 10.28
+    },
+    {
+      "id": 80577,
+      "source": "https://www.silentselene.net/replays/th16/80577",
+      "replaySha256": "2efdb39ef8636c527622f85d3d651d557d7ca4bf4b65401a1003c7a81589cb89",
+      "shot": "Marisa Winter",
+      "difficulty": "Easy",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 171752249,
+      "recordedStageScores": [
+        1218130,
+        5091697,
+        21931389,
+        47214215,
+        105120406,
+        171752249
+      ],
+      "recordedStageMisses": [
+        0,
+        0,
+        1,
+        4,
+        6
+      ],
+      "observedScore": 171752249,
+      "observedStageScores": [
+        1218130,
+        5091697,
+        21931389,
+        47214215,
+        105120406,
+        171752249
+      ],
+      "observedStageMisses": [
+        0,
+        0,
+        1,
+        4,
+        6,
+        6
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 13776,
+      "lastStageFrame": 27399,
+      "elapsedSeconds": 8.92
+    },
+    {
+      "id": 69490,
+      "source": "https://www.silentselene.net/replays/th16/69490",
+      "replaySha256": "a9f20abfe5de509d4ac9f70bc256de31810046475c9ab01cc3e5e99be2433d0b",
+      "shot": "Marisa Winter",
+      "difficulty": "Easy",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 163542347,
+      "recordedStageScores": [
+        1157120,
+        4158050,
+        21579921,
+        50813862,
+        102398166,
+        163542347
+      ],
+      "recordedStageMisses": [
+        1,
+        2,
+        3,
+        4,
+        4
+      ],
+      "observedScore": 163542347,
+      "observedStageScores": [
+        1157120,
+        4158050,
+        21579921,
+        50813862,
+        102398166,
+        163542347
+      ],
+      "observedStageMisses": [
+        1,
+        2,
+        3,
+        4,
+        4,
+        5
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 13324,
+      "lastStageFrame": 27262,
+      "elapsedSeconds": 8.01
+    },
+    {
+      "id": 69510,
+      "source": "https://www.silentselene.net/replays/th16/69510",
+      "replaySha256": "7103d17b8ed3b9e31eda8adfad4355c00314847cce48da36eabfe379d2dd4d76",
+      "shot": "Marisa Winter",
+      "difficulty": "Easy",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 141124084,
+      "recordedStageScores": [
+        977462,
+        3717871,
+        19014094,
+        42931230,
+        87293855,
+        141124084
+      ],
+      "recordedStageMisses": [
+        1,
+        2,
+        3,
+        5,
+        6
+      ],
+      "observedScore": 141124084,
+      "observedStageScores": [
+        977462,
+        3717871,
+        19014094,
+        42931230,
+        87293855,
+        141124084
+      ],
+      "observedStageMisses": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        9
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 13012,
+      "lastStageFrame": 26092,
+      "elapsedSeconds": 7.96
+    },
+    {
+      "id": 78895,
+      "source": "https://www.silentselene.net/replays/th16/78895",
+      "replaySha256": "70792f929569fd9c9e821c4b85de112176e27f625a80382c9d8625c7e3ed022a",
+      "shot": "Marisa Winter",
+      "difficulty": "Easy",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 111198760,
+      "recordedStageScores": [
+        980093,
+        3404874,
+        14498272,
+        32751326,
+        67933438,
+        111198760
+      ],
+      "recordedStageMisses": [
+        2,
+        2,
+        3,
+        4,
+        5
+      ],
+      "observedScore": 111198760,
+      "observedStageScores": [
+        980093,
+        3404874,
+        14498272,
+        32751326,
+        67933438,
+        111198760
+      ],
+      "observedStageMisses": [
+        2,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 12868,
+      "lastStageFrame": 21499,
+      "elapsedSeconds": 7.78
+    },
+    {
+      "id": 80213,
+      "source": "https://www.silentselene.net/replays/th16/80213",
+      "replaySha256": "4b4452e70e5f8d4b4f732a9b0605856d4e6a210b2dc0050bf41b42304caf8101",
+      "shot": "Marisa Winter",
+      "difficulty": "Easy",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 15677867,
+      "recordedStageScores": [
+        456019,
+        1220529,
+        3333615,
+        5449567,
+        8660220,
+        15677867
+      ],
+      "recordedStageMisses": [
+        0,
+        0,
+        0,
+        1,
+        5
+      ],
+      "observedScore": 15677867,
+      "observedStageScores": [
+        456019,
+        1220529,
+        3333615,
+        5449567,
+        8660220,
+        15677867
+      ],
+      "observedStageMisses": [
+        0,
+        0,
+        0,
+        1,
+        5,
+        6
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 10888,
+      "lastStageFrame": 19089,
+      "elapsedSeconds": 6.63
+    },
+    {
+      "id": 68917,
+      "source": "https://www.silentselene.net/replays/th16/68917",
+      "replaySha256": "d8cb6b009d93962f2b23544153c1075348bac3b43d8e251e9616273c398ff41b",
+      "shot": "Marisa Winter",
+      "difficulty": "Normal",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 277480604,
+      "recordedStageScores": [
+        2027570,
+        7681906,
+        34852232,
+        88802538,
+        172842205,
+        277480604
+      ],
+      "recordedStageMisses": [
+        2,
+        2,
+        3,
+        4,
+        7
+      ],
+      "observedScore": 277480604,
+      "observedStageScores": [
+        2027570,
+        7681906,
+        34852232,
+        88802538,
+        172842205,
+        277480604
+      ],
+      "observedStageMisses": [
+        2,
+        2,
+        3,
+        4,
+        7,
+        11
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 12951,
+      "lastStageFrame": 27117,
+      "elapsedSeconds": 9.82
+    },
+    {
+      "id": 68918,
+      "source": "https://www.silentselene.net/replays/th16/68918",
+      "replaySha256": "bdc42e4d84a0c316d82a6927792b3345be8502c69f8afee2428b43ecfdf546e9",
+      "shot": "Marisa Winter",
+      "difficulty": "Normal",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 273372088,
+      "recordedStageScores": [
+        1531276,
+        6658139,
+        38977051,
+        91953944,
+        173852514,
+        273372088
+      ],
+      "recordedStageMisses": [
+        0,
+        1,
+        5,
+        7,
+        8
+      ],
+      "observedScore": 273372088,
+      "observedStageScores": [
+        1531276,
+        6658139,
+        38977051,
+        91953944,
+        173852514,
+        273372088
+      ],
+      "observedStageMisses": [
+        0,
+        1,
+        5,
+        7,
+        8,
+        12
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 13276,
+      "lastStageFrame": 27185,
+      "elapsedSeconds": 9.88
+    },
+    {
+      "id": 69169,
+      "source": "https://www.silentselene.net/replays/th16/69169",
+      "replaySha256": "bca6c2549915aa7819d4a8d06e7cf1d09ace6b28a2be61eaaf3ee72ad9e6f08c",
+      "shot": "Marisa Winter",
+      "difficulty": "Normal",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 268724161,
+      "recordedStageScores": [
+        1823586,
+        6693068,
+        35166789,
+        85421327,
+        164828496,
+        268724161
+      ],
+      "recordedStageMisses": [
+        1,
+        2,
+        2,
+        6,
+        7
+      ],
+      "observedScore": 268724161,
+      "observedStageScores": [
+        1823586,
+        6693068,
+        35166789,
+        85421327,
+        164828496,
+        268724161
+      ],
+      "observedStageMisses": [
+        1,
+        2,
+        2,
+        6,
+        7,
+        11
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 12197,
+      "lastStageFrame": 24228,
+      "elapsedSeconds": 9.13
+    },
+    {
+      "id": 69577,
+      "source": "https://www.silentselene.net/replays/th16/69577",
+      "replaySha256": "89e832ad6f5f932a9a0c2ec7773f3fd63c2d2fba452da064beb8b39f482af98e",
+      "shot": "Marisa Winter",
+      "difficulty": "Normal",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 267374438,
+      "recordedStageScores": [
+        1539795,
+        6252212,
+        32911601,
+        82476651,
+        166612652,
+        267374438
+      ],
+      "recordedStageMisses": [
+        0,
+        0,
+        1,
+        3,
+        3
+      ],
+      "observedScore": 267374438,
+      "observedStageScores": [
+        1539795,
+        6252212,
+        32911601,
+        82476651,
+        166612652,
+        267374438
+      ],
+      "observedStageMisses": [
+        0,
+        0,
+        1,
+        3,
+        3,
+        6
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 13659,
+      "lastStageFrame": 24986,
+      "elapsedSeconds": 9.8
+    },
+    {
+      "id": 80733,
+      "source": "https://www.silentselene.net/replays/th16/80733",
+      "replaySha256": "2b611ed37f3f302311a8f2b5c97a127a28f34a72ae59a9977963e55356963573",
+      "shot": "Marisa Winter",
+      "difficulty": "Normal",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 262189721,
+      "recordedStageScores": [
+        1409622,
+        5622827,
+        31209941,
+        70418627,
+        161694232,
+        262189721
+      ],
+      "recordedStageMisses": [
+        1,
+        2,
+        5,
+        7,
+        9
+      ],
+      "observedScore": 262189721,
+      "observedStageScores": [
+        1409622,
+        5622827,
+        31209941,
+        70418627,
+        161694232,
+        262189721
+      ],
+      "observedStageMisses": [
+        1,
+        2,
+        5,
+        7,
+        9,
+        12
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 14078,
+      "lastStageFrame": 27122,
+      "elapsedSeconds": 10.33
+    },
+    {
+      "id": 75569,
+      "source": "https://www.silentselene.net/replays/th16/75569",
+      "replaySha256": "95133bf7d57bd92902895aa226b3081c54fa64078bcc08c8d2b4cea2dd5617a2",
+      "shot": "Marisa Winter",
+      "difficulty": "Hard",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 273137390,
+      "recordedStageScores": [
+        1803225,
+        7427915,
+        34928168,
+        99249520,
+        166254110,
+        273137390
+      ],
+      "recordedStageMisses": [
+        1,
+        2,
+        4,
+        7,
+        11
+      ],
+      "observedScore": 273137390,
+      "observedStageScores": [
+        1803225,
+        7427915,
+        34928168,
+        99249520,
+        166254110,
+        273137390
+      ],
+      "observedStageMisses": [
+        1,
+        2,
+        4,
+        7,
+        11,
+        13
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 13855,
+      "lastStageFrame": 23026,
+      "elapsedSeconds": 10.38
+    },
+    {
+      "id": 83509,
+      "source": "https://www.silentselene.net/replays/th16/83509",
+      "replaySha256": "e9c0d50814ee3614870d53f717e4382ea3bd99718381f995f04f962b5486d7fd",
+      "shot": "Marisa Winter",
+      "difficulty": "Hard",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 243029415,
+      "recordedStageScores": [
+        1381040,
+        6083133,
+        33314979,
+        84716237,
+        157129352,
+        243029415
+      ],
+      "recordedStageMisses": [
+        0,
+        2,
+        5,
+        8,
+        11
+      ],
+      "observedScore": 243029415,
+      "observedStageScores": [
+        1381040,
+        6083133,
+        33314979,
+        84716237,
+        157129352,
+        243029415
+      ],
+      "observedStageMisses": [
+        0,
+        2,
+        5,
+        8,
+        11,
+        14
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 12839,
+      "lastStageFrame": 21781,
+      "elapsedSeconds": 10.56
+    },
+    {
+      "id": 69176,
+      "source": "https://www.silentselene.net/replays/th16/69176",
+      "replaySha256": "48782cf2cf64629a661590498bde88e8ed5941ed8dcb18739d7ae9b644526022",
+      "shot": "Marisa Winter",
+      "difficulty": "Hard",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 241760631,
+      "recordedStageScores": [
+        2084273,
+        7567905,
+        31682090,
+        79929225,
+        140929111,
+        241760631
+      ],
+      "recordedStageMisses": [
+        1,
+        3,
+        4,
+        8,
+        12
+      ],
+      "observedScore": 241760631,
+      "observedStageScores": [
+        2084273,
+        7567905,
+        31682090,
+        79929225,
+        140929111,
+        241760631
+      ],
+      "observedStageMisses": [
+        1,
+        3,
+        4,
+        8,
+        12,
+        14
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 11266,
+      "lastStageFrame": 19661,
+      "elapsedSeconds": 8.21
+    },
+    {
+      "id": 82760,
+      "source": "https://www.silentselene.net/replays/th16/82760",
+      "replaySha256": "02ec00aec8f9ac684311e878b8f9e37461e9e1cbbc8ec1b4a0023bdd56b1afaf",
+      "shot": "Marisa Winter",
+      "difficulty": "Hard",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 236633597,
+      "recordedStageScores": [
+        1210454,
+        5363776,
+        25611588,
+        73913283,
+        145259831,
+        236633597
+      ],
+      "recordedStageMisses": [
+        0,
+        2,
+        4,
+        7,
+        9
+      ],
+      "observedScore": 236633597,
+      "observedStageScores": [
+        1210454,
+        5363776,
+        25611588,
+        73913283,
+        145259831,
+        236633597
+      ],
+      "observedStageMisses": [
+        0,
+        2,
+        4,
+        7,
+        9,
+        14
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 13034,
+      "lastStageFrame": 24804,
+      "elapsedSeconds": 10.42
+    },
+    {
+      "id": 69305,
+      "source": "https://www.silentselene.net/replays/th16/69305",
+      "replaySha256": "7fee796d0cc2c57c77b7d2fc98eeb6ba04ede646ccb7e8aabc44b671d56658ef",
+      "shot": "Marisa Winter",
+      "difficulty": "Hard",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 161045024,
+      "recordedStageScores": [
+        1232056,
+        4565802,
+        21159985,
+        45425210,
+        91799299,
+        161045024
+      ],
+      "recordedStageMisses": [
+        1,
+        2,
+        3,
+        7,
+        10
+      ],
+      "observedScore": 161045024,
+      "observedStageScores": [
+        1232056,
+        4565802,
+        21159985,
+        45425210,
+        91799299,
+        161045024
+      ],
+      "observedStageMisses": [
+        1,
+        2,
+        3,
+        7,
+        10,
+        12
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 12566,
+      "lastStageFrame": 23313,
+      "elapsedSeconds": 9.6
+    },
+    {
+      "id": 68999,
+      "source": "https://www.silentselene.net/replays/th16/68999",
+      "replaySha256": "f5b69703fc888cec5ae2af4675166062f9714406a84f914e2ed8e6843185d208",
+      "shot": "Marisa Winter",
+      "difficulty": "Lunatic",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 562834326,
+      "recordedStageScores": [
+        4874064,
+        28185690,
+        133046359,
+        240835923,
+        361139423,
+        562834326
+      ],
+      "recordedStageMisses": [
+        1,
+        3,
+        6,
+        8,
+        10
+      ],
+      "observedScore": 562834326,
+      "observedStageScores": [
+        4874064,
+        28185690,
+        133046359,
+        240835923,
+        361139423,
+        562834326
+      ],
+      "observedStageMisses": [
+        1,
+        3,
+        6,
+        8,
+        10,
+        14
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 14499,
+      "lastStageFrame": 28854,
+      "elapsedSeconds": 13.07
+    },
+    {
+      "id": 69007,
+      "source": "https://www.silentselene.net/replays/th16/69007",
+      "replaySha256": "f497547a8933c985dea5237159d07a76dadd7a999f44f0b5402063da94e16c42",
+      "shot": "Marisa Winter",
+      "difficulty": "Lunatic",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 519577777,
+      "recordedStageScores": [
+        4156905,
+        27199912,
+        124888585,
+        221655906,
+        335166013,
+        519577777
+      ],
+      "recordedStageMisses": [
+        1,
+        2,
+        5,
+        7,
+        8
+      ],
+      "observedScore": 519577777,
+      "observedStageScores": [
+        4156905,
+        27199912,
+        124888585,
+        221655906,
+        335166013,
+        519577777
+      ],
+      "observedStageMisses": [
+        1,
+        2,
+        5,
+        7,
+        8,
+        12
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 13981,
+      "lastStageFrame": 25609,
+      "elapsedSeconds": 12.34
+    },
+    {
+      "id": 69339,
+      "source": "https://www.silentselene.net/replays/th16/69339",
+      "replaySha256": "434a4dc3cc87dbdc042b3e86195aeccc4b092deb38c21810b5bc17d7b7337125",
+      "shot": "Marisa Winter",
+      "difficulty": "Lunatic",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 357448937,
+      "recordedStageScores": [
+        3181292,
+        12908894,
+        71846539,
+        143718040,
+        203124318,
+        357448937
+      ],
+      "recordedStageMisses": [
+        1,
+        2,
+        4,
+        6,
+        8
+      ],
+      "observedScore": 357448937,
+      "observedStageScores": [
+        3181292,
+        12908894,
+        71846539,
+        143718040,
+        203124318,
+        357448937
+      ],
+      "observedStageMisses": [
+        1,
+        2,
+        4,
+        6,
+        8,
+        12
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 12454,
+      "lastStageFrame": 25551,
+      "elapsedSeconds": 10.9
+    },
+    {
+      "id": 69499,
+      "source": "https://www.silentselene.net/replays/th16/69499",
+      "replaySha256": "eab9f7785afda13bc459a505058054f1504ba6b75de108cd89a713d010fd44b4",
+      "shot": "Marisa Winter",
+      "difficulty": "Lunatic",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 336846758,
+      "recordedStageScores": [
+        3303622,
+        16817995,
+        76697931,
+        137945401,
+        205302835,
+        336846758
+      ],
+      "recordedStageMisses": [
+        0,
+        2,
+        5,
+        6,
+        9
+      ],
+      "observedScore": 336846758,
+      "observedStageScores": [
+        3303622,
+        16817995,
+        76697931,
+        137945401,
+        205302835,
+        336846758
+      ],
+      "observedStageMisses": [
+        0,
+        2,
+        5,
+        6,
+        9,
+        14
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 12261,
+      "lastStageFrame": 21182,
+      "elapsedSeconds": 10.34
+    },
+    {
+      "id": 69324,
+      "source": "https://www.silentselene.net/replays/th16/69324",
+      "replaySha256": "a4ae155293fe804dccb239404144b5f10ebde7d2b66130866934c674f0e07b1a",
+      "shot": "Marisa Winter",
+      "difficulty": "Lunatic",
+      "stages": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "recordedScore": 277163052,
+      "recordedStageScores": [
+        3766479,
+        18925911,
+        81602936,
+        137132695,
+        185373185,
+        277163052
+      ],
+      "recordedStageMisses": [
+        0,
+        1,
+        5,
+        7,
+        10
+      ],
+      "observedScore": 277163052,
+      "observedStageScores": [
+        3766479,
+        18925911,
+        81602936,
+        137132695,
+        185373185,
+        277163052
+      ],
+      "observedStageMisses": [
+        0,
+        1,
+        5,
+        7,
+        10,
+        14
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 11802,
+      "lastStageFrame": 20140,
+      "elapsedSeconds": 9.79
+    },
+    {
+      "id": 77622,
+      "source": "https://www.silentselene.net/replays/th16/77622",
+      "replaySha256": "a8375bc82febfb704fa6b704882fc3c504a5a5ba65798785a45bbef108fb826b",
+      "shot": "Marisa",
+      "difficulty": "Extra",
+      "stages": [
+        7
+      ],
+      "recordedScore": 351968020,
+      "recordedStageScores": [
+        351968020
+      ],
+      "recordedStageMisses": [],
+      "observedScore": 351968020,
+      "observedStageScores": [
+        351968020
+      ],
+      "observedStageMisses": [
+        7
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 12056,
+      "lastStageFrame": 96448,
+      "elapsedSeconds": 11.85
+    },
+    {
+      "id": 75967,
+      "source": "https://www.silentselene.net/replays/th16/75967",
+      "replaySha256": "539f0f116fd19e7614672ee50d57c6b5b174f750800523e68a17063457cd1251",
+      "shot": "Marisa",
+      "difficulty": "Extra",
+      "stages": [
+        7
+      ],
+      "recordedScore": 348390609,
+      "recordedStageScores": [
+        348390609
+      ],
+      "recordedStageMisses": [],
+      "observedScore": 348390609,
+      "observedStageScores": [
+        348390609
+      ],
+      "observedStageMisses": [
+        6
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 12077,
+      "lastStageFrame": 96611,
+      "elapsedSeconds": 11.67
+    },
+    {
+      "id": 69413,
+      "source": "https://www.silentselene.net/replays/th16/69413",
+      "replaySha256": "5ef8f73bd2bac56fb1928d872ade447acd52a36f19c78984f25d2b6d6ebc10b2",
+      "shot": "Marisa",
+      "difficulty": "Extra",
+      "stages": [
+        7
+      ],
+      "recordedScore": 304360454,
+      "recordedStageScores": [
+        304360454
+      ],
+      "recordedStageMisses": [],
+      "observedScore": 304360454,
+      "observedStageScores": [
+        304360454
+      ],
+      "observedStageMisses": [
+        8
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 11029,
+      "lastStageFrame": 88232,
+      "elapsedSeconds": 10.3
+    },
+    {
+      "id": 68862,
+      "source": "https://www.silentselene.net/replays/th16/68862",
+      "replaySha256": "6c8d52271ca818e90bd29d55e7dd3c751496e54c50e9d83fe943bffc4beaaedc",
+      "shot": "Marisa",
+      "difficulty": "Extra",
+      "stages": [
+        7
+      ],
+      "recordedScore": 268340992,
+      "recordedStageScores": [
+        268340992
+      ],
+      "recordedStageMisses": [],
+      "observedScore": 268340992,
+      "observedStageScores": [
+        268340992
+      ],
+      "observedStageMisses": [
+        5
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 11142,
+      "lastStageFrame": 89131,
+      "elapsedSeconds": 10.83
+    },
+    {
+      "id": 88046,
+      "source": "https://www.silentselene.net/replays/th16/88046",
+      "replaySha256": "6882b608d05ecab87ce5fa8b188c52d306b8f3dbe8ca8d9d4ec8934bf440d36b",
+      "shot": "Marisa",
+      "difficulty": "Extra",
+      "stages": [
+        7
+      ],
+      "recordedScore": 258426568,
+      "recordedStageScores": [
+        258426568
+      ],
+      "recordedStageMisses": [],
+      "observedScore": 258426568,
+      "observedStageScores": [
+        258426568
+      ],
+      "observedStageMisses": [
+        8
+      ],
+      "stop": "menu",
+      "completed": true,
+      "hostFrames": 11097,
+      "lastStageFrame": 88770,
+      "elapsedSeconds": 11.0
+    }
+  ]
+}
