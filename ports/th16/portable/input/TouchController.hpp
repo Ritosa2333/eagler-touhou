@@ -34,7 +34,15 @@ public:
     // A new session clears the toggle too. Serial values stay synchronized so
     // replaying the last control snapshot cannot manufacture an action pulse.
     void reset(){cancel();fire=false;context=-1;}
-    void controls(bool shoot,bool slow,std::uint32_t bomb,std::uint32_t escape,float x,float y){fire=shoot;focus=slow;stick_x=std::clamp(x/32767.f,-1.f,1.f);stick_y=std::clamp(y/32767.f,-1.f,1.f);if(bomb!=bomb_serial){bomb_ticks=3;bomb_serial=bomb;}if(escape!=escape_serial){escape_ticks=3;escape_serial=escape;}}
+    void controls(bool shoot, bool slow, std::uint32_t bomb, std::uint32_t escape, float x, float y) {
+        if ((context == 0 || context == 2) && fire != shoot) confirm_ticks = 3;
+        fire = shoot;
+        focus = slow;
+        stick_x = std::clamp(x / 32767.f, -1.f, 1.f);
+        stick_y = std::clamp(y / 32767.f, -1.f, 1.f);
+        if (bomb != bomb_serial) { bomb_ticks = 3; bomb_serial = bomb; }
+        if (escape != escape_serial) { escape_ticks = 3; escape_serial = escape; }
+    }
     void pointer(int type,int id,float x,float y,std::uint64_t now,const TouchState& s,bool key_slow){
         if(!enabled)return;sync_context(s);const float px=x*640,py=y*480;
         if(type==0&&fingers.count(id)){fingers.erase(id);if(primary==id)clear_motion();if(menu.id==id)menu={};dialogue.erase(id);}
@@ -74,6 +82,7 @@ public:
         // Consume the pulse every tick so a late press cannot wait for respawn.
         const bool bomb=bomb_ticks>0;if(bomb_ticks>0)--bomb_ticks;
         if(!enabled)return out;
+        if(s.context==0)out.keys[88]=bomb;
         if(s.context==2){if(s.choice){const int key=dialogue.navigate();if(key)out.keys[key]=true;}
             else if(dialogue.skip(now))out.keys[17]=true;}
         if(s.context!=1&&menu.active){const float dx=menu.last_x-menu.x,dy=menu.last_y-menu.y;if(std::abs(dx)>24||std::abs(dy)>24){if(std::abs(dx)>std::abs(dy))out.keys[dx>0?39:37]=true;else out.keys[dy>0?40:38]=true;}}
