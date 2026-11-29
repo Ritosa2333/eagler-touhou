@@ -114,14 +114,16 @@ bool AnmGeometry::projected_corners(const AnmVm& vm, const Camera& camera, float
         vm.entity_offset.z + vm.pos.z + vm.pos2.z,
     };
     // 两次 D3DXVec3Project 都以 world = 平移(位置)：先投原点，再投相机 right 单位向量
+    float transform[16];
+    camera.translated_projection(world, transform);
     const float origin[3] = {0.0f, 0.0f, 0.0f};
     float sx, sy, sz, rhw;
-    camera.project_translated(world, origin, sx, sy, sz, rhw);
+    camera.project_with_matrix(origin, transform, sx, sy, sz, rhw);
     if (sz < 0.0f || sz > 1.0f) return false;
     // 两点屏幕距离 = 一世界单位的像素长，取其一半作尺寸系数
     const float right_axis[3] = {camera.right.x, camera.right.y, camera.right.z};
     float rx, ry, rz, rrhw;
-    camera.project_translated(world, right_axis, rx, ry, rz, rrhw);
+    camera.project_with_matrix(right_axis, transform, rx, ry, rz, rrhw);
     const float pixels_per_unit = std::sqrt((rx - sx) * (rx - sx) + (ry - sy) * (ry - sy) + (rz - sz) * (rz - sz));
     const float k = pixels_per_unit * 0.5f;
     const float width = vm.sprite_size.x * k * vm.scale.x * vm.scale2.x;
