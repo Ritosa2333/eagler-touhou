@@ -687,7 +687,7 @@ bool StageSim::step_frame() {
                 if (slot == entry->script_id) slot = -1;
             if (retire_sink) retire_sink(entry->serial);
             enemies.erase(enemies.begin() + i);
-            if (i >= enemies.size()) break;
+            if (!has_next || i >= enemies.size()) break;
             continue;
         }
         if (!error_.empty()) break;

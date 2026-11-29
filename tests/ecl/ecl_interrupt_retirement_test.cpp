@@ -85,6 +85,32 @@ TEST(create_arguments_are_visible_before_constructor_and_preserve_main_drop) {
     CHECK_EQ(e.hurtbox[0], 24.f);
     CHECK_EQ(e.hurtbox[1], 36.f);
 }
+TEST(retiring_tail_defers_the_first_manager_visit_of_its_child) {
+    StageSim sim;
+    std::vector<u8> child, root;
+    th13test::emit(child, 600, 0, 0, 255, 0, {});
+    th13test::emit(root, 1, 300, 0, 255, 0, {8, 0x6c696843, 0x64, 0, 0, 100, 0, 0});
+    th13test::emit(root, 1, 1, 0, 255, 0, {});
+    auto data = th13test::build_scpt({{"Child", child}, {"main", root}});
+    CHECK_EQ(sim.program.attach(data.data(), u32(data.size())), 0);
+    sim.commands.sim = &sim;
+    sim.gvars.sim = &sim;
+    CHECK(sim.spawn_enemy("main", 0, 100, 100, nullptr, false));
+
+    CHECK(sim.step_frame());
+    CHECK(sim.step_frame());
+    CHECK_EQ(sim.enemies.size(), size_t(1));
+    if (sim.enemies.size() != 1) return;
+    CHECK_EQ(sim.enemies.front()->routine, "Child");
+    CHECK(sim.enemies.front()->tick_gate);
+    CHECK_EQ(sim.enemies.front()->age, 1.f);
+
+    CHECK(sim.step_frame());
+    CHECK(!sim.enemies.front()->tick_gate);
+    CHECK_EQ(sim.enemies.front()->age, 1.f);
+    CHECK(sim.step_frame());
+    CHECK_EQ(sim.enemies.front()->age, 2.f);
+}
 TEST(kill_all_emits_effects_then_runs_death_script_with_cleared_drops) {
     StageSim sim;
     Items items;
