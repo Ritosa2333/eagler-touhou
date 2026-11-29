@@ -7,7 +7,7 @@ import {pc98RequiredBlockFiles} from '../../package/pc98-block-selection.mjs';
 import {installPublishedPackage, repairInstalledPackage} from '../../package/package-launcher.mjs';
 import {installPackageFromAcquisition, installParsedPackageZip, type PackageInstallTotalsListener} from '../../package/package-installer.mjs';
 import {parsePackageZip} from '../../package/package-zip.mjs';
-import {readCurrentPackageGeneration, readPackageObject, reuseVerifiedPackageObjects} from '../../package/package-store.mjs';
+import {readCurrentPackageGeneration, readPackageObject, packageObjectMatches, reuseVerifiedPackageObjects} from '../../package/package-store.mjs';
 import {adaptLegacyGamePackToPackage} from '../../compat/legacy-package-adapter.mjs';
 import {parseStoredGameDataPack} from '../../compat/legacy-game-pack.mjs';
 import {HOST_PROTOCOL, PRODUCT_GAMES, gameIdForProduct, isMultiplayerProductId, productEnabledForBuild,
@@ -401,19 +401,9 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
     const {fontTargets, optionalFontTargets} = retailFontTargets(game);
     async function loadFont(target: string) {
       checkPreparationAbort(signal);
-      const shared = metadata.getSnapshot().siteManifest?.shared;
-      const path = target === '/msgothic.ttc' ? shared?.vanillaFont : shared?.unicodeFont;
-      if (shared?.resourceMode !== 'import') try {
-        const response = await fetchImpl(new URL(path ?? 'shared' + target, baseUrl), {signal, cache: 'force-cache'});
-        if (response.ok) {
-          const font = await response.blob();
-          if (font.size <= 64 * 1024 * 1024) {
-            const header = await font.slice(0, 4).text();
-            if (['ttcf', 'OTTO', '\0\x01\0\0', 'true'].includes(header)) return font;
-          }
-        }
-      } catch {checkPreparationAbort(signal);}
-      // Keep existing installations usable if the font server is offline.
+      const valid = async (font: Blob) => font.size > 0 && font.size <= 64 * 1024 * 1024 &&
+        ['ttcf', 'OTTO', '\0\x01\0\0', 'true'].includes(await font.slice(0, 4).text());
+      // Reuse independently stored fonts before making any network request.
       if (indexedDBAvailable()) {
         const candidates = Object.keys(PRODUCT_GAMES).filter(id => id !== game) as GameId[];
         for (const candidate of [game, ...candidates]) {
@@ -424,9 +414,24 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
           const reference = id ? generation?.files[id]?.objectId : undefined;
           if (!reference) continue;
           const stored = await readPackageObject(reference).catch(() => null);
-          if (stored?.blob?.size) return stored.blob;
-          if (stored?.data?.byteLength) return new Blob([stored.data]);
+          const font = stored?.blob ?? (stored?.data?.byteLength ? new Blob([stored.data]) : null);
+          const declaration = id ? generation?.descriptor.files[id] : null;
+          if (font && declaration && await packageObjectMatches(stored, declaration.bytes ?? null, declaration.sha256 ?? null) && await valid(font)) return font;
         }
+      }
+      const shared = metadata.getSnapshot().siteManifest?.shared;
+      const path = target === '/msgothic.ttc' ? shared?.vanillaFont : shared?.unicodeFont;
+      try {
+        // An import-only manifest has no font URLs, but the same-origin Host
+        // may still provide shared fonts. Never reuse a stale failed redirect.
+        const response = await fetchImpl(new URL(path ?? 'shared' + target, baseUrl), {signal, cache: 'reload'});
+        if (!response.ok) throw Error(`HTTP ${response.status}`);
+        const font = await response.blob();
+        if (!await valid(font)) throw Error('Invalid font response');
+        return font;
+      } catch (error) {
+        checkPreparationAbort(signal);
+        if (fontTargets.includes(target)) throw Error(`${target.slice(1)}: ${preparationErrorText(error)}`, {cause: error});
       }
       return null;
     }

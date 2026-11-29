@@ -4,6 +4,9 @@ import {zipSync} from 'fflate';
 import {expandRetailInputs, isOriginalGameSelection} from '../app/services/retail-input-archive.ts';
 import {sha256Hex} from '../package/package-integrity.mjs';
 import {createRetailPackage, retailArchiveLimits, retailFontTargets} from '../src/launcher/retail-package.mjs';
+import {createPackageAcquisition} from '../app/services/package-acquisition.ts';
+import {IDBFactory, IDBKeyRange} from 'fake-indexeddb';
+import {PRODUCT_CONTENT} from '../lib/content-definition.mjs';
 
 // A small, repacked TH07 DAT whose BGM table refers to replacement PCM.
 // Use literal LZSS tokens so the fixture is independent of the decoder.
@@ -110,6 +113,51 @@ test('retail imports follow declared font requirements and keep legacy fallback 
   assert.equal(Object.values(value.descriptor.files).some(file=>file.target.endsWith('.ttc')||file.target.endsWith('.otf')),false);
   await assert.rejects(createRetailPackage({game:'th07',inputs:[th07()],fontTargets:['/msgothic.ttc'],
     optionalFontTargets:['/unifont.otf'],loadFont:async()=>null}), /Missing shared font: msgothic.ttc/);
+});
+
+// Real acquisition/Store, independent tiny PBG3 archives and synthetic font
+// headers. These cases check delivery and reuse, not native glyph rendering.
+async function withFontAcquisition(run) {
+  const previous = {indexedDB:globalThis.indexedDB, IDBKeyRange:globalThis.IDBKeyRange};
+  globalThis.indexedDB = new IDBFactory(); globalThis.IDBKeyRange = IDBKeyRange;
+  const files = PRODUCT_CONTENT.th06.original.files.map(name => new File(['PBG3', new Uint8Array(12)], name));
+  const calls = []; let fail = false;
+  const acquisition = createPackageAcquisition({baseUrl:'https://launcher.invalid/',translate:key=>key,
+    metadata:{getSnapshot:()=>({siteManifest:{shared:{resourceMode:'import'},games:{}},releaseCatalog:null}),initialize:async()=>{}},
+    fetchImpl:async (url, init) => {
+      calls.push({url:String(url), cache:init?.cache});
+      if(fail)return new Response('',{status:503});
+      return new Response(String(url).endsWith('.ttc')?'ttcf fixture':'OTTO fixture');
+    }});
+  try {await run({acquisition,files,calls,failFetch:()=>{fail=true;}});}
+  finally {acquisition.cancelOriginalImports(); Object.assign(globalThis,previous);}
+}
+
+test('original import obtains same-origin shared fonts even with an import-only manifest', async () => {
+  await withFontAcquisition(async ({acquisition,files,calls}) => {
+    const generation = await acquisition.importFiles('th06',files); await acquisition.getOriginalMusicTask('th06').done;
+    assert.ok(Object.values(generation.descriptor.files).some(file=>file.target==='/msgothic.ttc'));
+    assert.deepEqual(calls.map(call=>call.url),['https://launcher.invalid/shared/msgothic.ttc','https://launcher.invalid/shared/unifont.otf']);
+    assert.ok(calls.every(call=>call.cache==='reload'),'stale redirect responses must not win over the current Host');
+  });
+});
+
+test('reimport uses verified stored fonts while the font server is unavailable', async () => {
+  await withFontAcquisition(async ({acquisition,files,calls,failFetch}) => {
+    await acquisition.importFiles('th06',files); await acquisition.getOriginalMusicTask('th06').done;
+    calls.length=0; failFetch();
+    const generation = await acquisition.importFiles('th06',files); await acquisition.getOriginalMusicTask('th06').done;
+    assert.ok(generation.files['game-data']); assert.deepEqual(calls,[]);
+  });
+});
+
+test('optional font fetch failure does not block legacy imports', async () => {
+  await withFontAcquisition(async ({acquisition,files,failFetch}) => {
+    failFetch(); const generation = await acquisition.importFiles('th06',files);
+    await acquisition.getOriginalMusicTask('th06').done;
+    assert.ok(generation.files['game-data']);
+    assert.equal(Object.values(generation.descriptor.files).some(file=>file.target.endsWith('.ttc')||file.target.endsWith('.otf')),false);
+  });
 });
 
 test('a Deflate ZIP is detected by its header and extracts only selected game resources', async () => {
