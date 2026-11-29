@@ -1,7 +1,7 @@
 {
   "schema": "bro/package-manifest/1",
-  "version": "sha256-dbded368ef7e0b5a9c5cd94c9b6c1e56d1f21cfc3a25b2d96d09c55bd25bf062",
-  "generated": "2026-11-22T21:26:18+0800",
+  "version": "sha256-d8c57878d48b2f4ef55219286c0b6e1767d0903d25b2b80981f85365c2328a23",
+  "generated": "2026-11-27T16:48:18+0800",
   "base": "./game/",
   "counts": {
     "total": 1012,
@@ -9,83 +9,83 @@
     "incomplete": 0
   },
   "bytes": {
-    "total": 175297594
+    "total": 205819755
   },
   "components": {
-    "misc": {
-      "files": 9,
-      "bytes": 5183732,
-      "tags": [],
-      "revision": "sha256-03c596eaf174d0b23dddd8d9"
-    },
-    "images-boss": {
-      "files": 355,
-      "bytes": 27246301,
-      "tags": [
-        "boss",
-        "image"
-      ],
-      "revision": "sha256-69d4770352b27db9c2ae2027"
-    },
-    "scripts": {
-      "files": 167,
-      "bytes": 4295817,
-      "tags": [
-        "script"
-      ],
-      "revision": "sha256-f3bbf40f31b73138cfa778e9"
-    },
-    "images-ui": {
-      "files": 138,
-      "bytes": 6934353,
-      "tags": [
-        "image",
-        "ui"
-      ],
-      "revision": "sha256-9ca10a5673e19eda292617f4"
-    },
-    "se": {
-      "files": 178,
-      "bytes": 25615256,
-      "tags": [
-        "audio",
-        "se"
-      ],
-      "revision": "sha256-773e41583b8912136e0418eb"
-    },
     "fonts": {
+      "revision": "sha256-060bde7488836bdd47889c7e",
       "files": 2,
       "bytes": 12574868,
       "tags": [
         "font"
-      ],
-      "revision": "sha256-01e519adb81cb08f4e08bf16"
+      ]
     },
     "images-bg": {
+      "revision": "sha256-c95842410e8f24d228f9fcc6",
       "files": 108,
       "bytes": 8394197,
       "tags": [
         "background",
         "image"
-      ],
-      "revision": "sha256-ce98d918953e40e5df1def9c"
+      ]
+    },
+    "images-boss": {
+      "revision": "sha256-339fb498e3c415072c28c6dd",
+      "files": 355,
+      "bytes": 27246301,
+      "tags": [
+        "boss",
+        "image"
+      ]
+    },
+    "images-ui": {
+      "revision": "sha256-62e7d93567c400a503e42dcb",
+      "files": 138,
+      "bytes": 6934353,
+      "tags": [
+        "image",
+        "ui"
+      ]
+    },
+    "misc": {
+      "revision": "sha256-4980167e5bacd518595f3add",
+      "files": 9,
+      "bytes": 5183732,
+      "tags": []
     },
     "music": {
+      "revision": "sha256-9c184b11924f2e7d2a4c9c24",
       "files": 47,
-      "bytes": 85033683,
+      "bytes": 115547433,
       "tags": [
         "audio",
         "bgm"
-      ],
-      "revision": "sha256-2c8176b0b7a10dc6bac182a3"
+      ]
+    },
+    "scripts": {
+      "revision": "sha256-876cb9707c6f78113e1474d2",
+      "files": 167,
+      "bytes": 4304228,
+      "tags": [
+        "script"
+      ]
+    },
+    "se": {
+      "revision": "sha256-b090ab1063abad0ec62ebc93",
+      "files": 178,
+      "bytes": 25615256,
+      "tags": [
+        "audio",
+        "se"
+      ]
     },
     "shader": {
+      "revision": "sha256-04022b39adbb76f17c2403f4",
       "files": 8,
       "bytes": 19387,
       "tags": [
         "shader"
-      ],
-      "revision": "sha256-07e8a35f2ca649c2c7d06d21"
+      ]
     }
   },
   "files": [
@@ -5089,8 +5089,8 @@
     },
     {
       "p": "THlib/enemy/boss_ui.lua",
-      "n": 15103,
-      "h": "6e2e0f977d5379e04a5c66d7833a31911137edb2a1c82e57a3a06dcf47d8ee51",
+      "n": 15372,
+      "h": "e6fbe088220d63df3e85356400c461a8d0831fe34766a85ae124224453194127",
       "d": "scripts",
       "m": "scripts",
       "t": [
@@ -9800,8 +9800,8 @@
     },
     {
       "p": "mod/GAME/th12.lua",
-      "n": 57121,
-      "h": "3cf6a6de8f730e8b2f60f5f52cf10ffdebead0feaa5b8815725157feb1aa33be",
+      "n": 57388,
+      "h": "d8f2d3224bf46576abb2da251e72bb776e01f6abde9d279095405c79047a7b0e",
       "d": "scripts",
       "m": "scripts",
       "t": [
@@ -9910,8 +9910,8 @@
     },
     {
       "p": "mod/GAME/th18.lua",
-      "n": 58336,
-      "h": "88790e2e92f11cb00f29c0be98d698ce545ad94fb30ee70f5c45566507b5f40f",
+      "n": 60404,
+      "h": "ee376f0205626b7ace98adf532d379a4e9051d772ae19825aaad18ddccb1cdbf",
       "d": "scripts",
       "m": "scripts",
       "t": [
@@ -9970,8 +9970,8 @@
     },
     {
       "p": "mod/GAME_L/th08.lua",
-      "n": 79148,
-      "h": "62912fce4e35865255daab0d8a605fb2c557a1a27541b984e9dd41b0b5f5b94b",
+      "n": 79585,
+      "h": "6768fb83386d51a4cdfdc2a562f4d8ca61ee80c8de597cdd6865d8dbcdb74790",
       "d": "scripts",
       "m": "scripts",
       "t": [
@@ -10030,8 +10030,8 @@
     },
     {
       "p": "mod/GAME_L/th12.lua",
-      "n": 57987,
-      "h": "a0fb55b0a79b89f90f374ad108d405b0fe7fd1d7baab4321f82e6c5bf0ed6246",
+      "n": 58263,
+      "h": "aceb9a8d4673ba7c94f797b6ad206a4afc1abeca721f953ab56b9fb005b02b4f",
       "d": "scripts",
       "m": "scripts",
       "t": [
@@ -10080,8 +10080,8 @@
     },
     {
       "p": "mod/GAME_L/th143.lua",
-      "n": 86290,
-      "h": "e6e3121dbfb6f07eed75a4c397cb1c4a24210fc2e92a9cf88aee6ff3dab1c818",
+      "n": 87727,
+      "h": "2db05b1a5ea17bf49cea21f96ec1a803616ced93f23657505c26deb6549c69c0",
       "d": "scripts",
       "m": "scripts",
       "t": [
@@ -10120,8 +10120,8 @@
     },
     {
       "p": "mod/GAME_L/th165.lua",
-      "n": 22770,
-      "h": "6d1ad8bf26cf478da27619d0b43bb655fb5e0dcbc26ad97d62504b8288b841f8",
+      "n": 22769,
+      "h": "ddc90240bdcb977e9aeb7f69aba0c95fe75ab6ba00cda574ca92a062acbaf8b8",
       "d": "scripts",
       "m": "scripts",
       "t": [
@@ -10140,8 +10140,8 @@
     },
     {
       "p": "mod/GAME_L/th18.lua",
-      "n": 58336,
-      "h": "88790e2e92f11cb00f29c0be98d698ce545ad94fb30ee70f5c45566507b5f40f",
+      "n": 60404,
+      "h": "ee376f0205626b7ace98adf532d379a4e9051d772ae19825aaad18ddccb1cdbf",
       "d": "scripts",
       "m": "scripts",
       "t": [
@@ -10200,8 +10200,8 @@
     },
     {
       "p": "mod/main_stage.lua",
-      "n": 30508,
-      "h": "675486447c8a410a8e171ebe5d502bc92af0fa6dd1a58ab6c8bd1887c17a137b",
+      "n": 31129,
+      "h": "3bebfbc5aef657b069d4bde7b08c5da5917e33b82208d8b148b4a61e3ff7e59d",
       "d": "scripts",
       "m": "scripts",
       "t": [
@@ -10240,8 +10240,8 @@
     },
     {
       "p": "mod/summary.lua",
-      "n": 23055,
-      "h": "b215dad6dc9f734de12f492f8848e17f04db68b8ded3c7eed2ab5e3993c434f0",
+      "n": 24024,
+      "h": "83c7b92d56abac933f5e94253bcc950f37ccee9d55472cd6b3192eed1800072c",
       "d": "scripts",
       "m": "scripts",
       "t": [
@@ -10375,8 +10375,8 @@
     },
     {
       "p": "music/TH08_7.ogg",
-      "n": 932942,
-      "h": "d168ab5920fd33900b21df005b95c79acbeba033abafe89221c23ad38e59fdc2",
+      "n": 2140242,
+      "h": "77fdc838f40eee0b5816f8d4340764941ef1acc76df0f0ae54507d02ab6c9f3e",
       "d": "package",
       "m": "music",
       "t": [
@@ -10386,8 +10386,8 @@
     },
     {
       "p": "music/TH08_NEW_0.ogg",
-      "n": 849670,
-      "h": "199e07dddb3364991ef9df54096869b5fbf08974bec32619e492704eb9e1551c",
+      "n": 2675705,
+      "h": "bcdd654a1c1f81e626c310aaf35e1357b2acc294b0c23391fe8de676c6a75c20",
       "d": "package",
       "m": "music",
       "t": [
@@ -10397,8 +10397,8 @@
     },
     {
       "p": "music/TH08_NEW_1.ogg",
-      "n": 1205914,
-      "h": "d883f692ddc64cfdb356f04726434b6c42837d8386d0da435557267b18aa2ac2",
+      "n": 3819459,
+      "h": "cf9da2ff60dace030ade06bcfb39aa4908151c4b62cf5eec4f2558520d824ceb",
       "d": "package",
       "m": "music",
       "t": [
@@ -10408,8 +10408,8 @@
     },
     {
       "p": "music/TH08_NEW_3.ogg",
-      "n": 1237755,
-      "h": "7b56ac7cfee1651bca731c59443dc426ab0164699d6e49ab879a69a98c6de59d",
+      "n": 3765631,
+      "h": "7551ffef5d814c95349337343849c916664d169b0b7fba74b311f07bd69319b2",
       "d": "package",
       "m": "music",
       "t": [
@@ -10518,8 +10518,8 @@
     },
     {
       "p": "music/TH14_3_0.ogg",
-      "n": 1438034,
-      "h": "f690befccf2c8042fc1498d87d8bc0f2b00cb51243302f69f18697fc4b4f3414",
+      "n": 3786739,
+      "h": "abcb7dbdc226555f0728fbb89c76ec59fee30384e3931caed7c0c1b74142ba81",
       "d": "package",
       "m": "music",
       "t": [
@@ -10617,8 +10617,8 @@
     },
     {
       "p": "music/th08_3.ogg",
-      "n": 1818458,
-      "h": "5d35d24510ed2fdc83a8945ed883c101735fc33c5d1768aabe90f7f63832d666",
+      "n": 4224105,
+      "h": "d72ef4004700886c6a2994f95a9b4b37c60a26620135564aa16f71f3eb230c4b",
       "d": "package",
       "m": "music",
       "t": [
@@ -10628,8 +10628,8 @@
     },
     {
       "p": "music/th08_5.ogg",
-      "n": 1869424,
-      "h": "8b585913775e87574c146f03c9d1d6f4b283af5c81e4acb786fb78d0108c4ac0",
+      "n": 4245701,
+      "h": "db047b8022a7d6e80cefaf15d9a52e03d9f23e3cd3000759a151d460856ff94a",
       "d": "package",
       "m": "music",
       "t": [
@@ -10639,8 +10639,8 @@
     },
     {
       "p": "music/th08_new_2.ogg",
-      "n": 2435883,
-      "h": "b05d809cdb93af9ab9be9cb16a1f040a51742c03a59affc4add1f530605d69a4",
+      "n": 7756390,
+      "h": "f1fae4c3ed9cb791c21d71be5df588f83e40983f97c58be384d425ecf848d4e3",
       "d": "package",
       "m": "music",
       "t": [
@@ -10683,8 +10683,8 @@
     },
     {
       "p": "music/th11_0.ogg",
-      "n": 1960203,
-      "h": "65300436c2c15755fd871de4983a88db0fccc9e9b54935223adfd4fd065b2d65",
+      "n": 4743402,
+      "h": "38fbba0d2b3d3951e01f2addfa8a8f50fd5563a256c423c0282dd718d87a83f4",
       "d": "package",
       "m": "music",
       "t": [
@@ -10727,8 +10727,8 @@
     },
     {
       "p": "music/th14_0.ogg",
-      "n": 2240850,
-      "h": "76e97764b6c99b6f0939d0452fda2bebcdfaf41eb001e9f6c851e11bdecba607",
+      "n": 5636789,
+      "h": "6da42e890ffae27916b815778e1509c79fae1b6c4b825d99ae1ac2faa1c42766",
       "d": "package",
       "m": "music",
       "t": [
@@ -10738,8 +10738,8 @@
     },
     {
       "p": "music/th14_3_1.ogg",
-      "n": 2205231,
-      "h": "dd24849ad4b448c217a838907efc5ee4658c58bfeda9fd0a070721aa230158fa",
+      "n": 5913951,
+      "h": "5afa42abea4e014375b7f8329c12955691c4727240011129b22ccc09279bb61c",
       "d": "package",
       "m": "music",
       "t": [
@@ -10927,6 +10927,42 @@
       "why": "碰撞盒调试贴图（仅 Creative.lua 使用）"
     }
   ],
-  "distExcluded": [],
+  "distExcluded": [
+    {
+      "p": "BadApple/file1",
+      "n": 3312119,
+      "why": "BadApple 明文逐帧数据：Web 端改用 BA1 编码的 fileN.ba1（见 runtime_entry.mjs），原生端仍读本文件"
+    },
+    {
+      "p": "BadApple/file2",
+      "n": 2647421,
+      "why": "BadApple 明文逐帧数据：Web 端改用 BA1 编码的 fileN.ba1（见 runtime_entry.mjs），原生端仍读本文件"
+    },
+    {
+      "p": "BadApple/file3",
+      "n": 2973788,
+      "why": "BadApple 明文逐帧数据：Web 端改用 BA1 编码的 fileN.ba1（见 runtime_entry.mjs），原生端仍读本文件"
+    },
+    {
+      "p": "BadApple/file4",
+      "n": 4586540,
+      "why": "BadApple 明文逐帧数据：Web 端改用 BA1 编码的 fileN.ba1（见 runtime_entry.mjs），原生端仍读本文件"
+    },
+    {
+      "p": "BadApple/file5",
+      "n": 3658970,
+      "why": "BadApple 明文逐帧数据：Web 端改用 BA1 编码的 fileN.ba1（见 runtime_entry.mjs），原生端仍读本文件"
+    },
+    {
+      "p": "BadApple/file6",
+      "n": 2984349,
+      "why": "BadApple 明文逐帧数据：Web 端改用 BA1 编码的 fileN.ba1（见 runtime_entry.mjs），原生端仍读本文件"
+    },
+    {
+      "p": "BadApple/file7",
+      "n": 1582147,
+      "why": "BadApple 明文逐帧数据：Web 端改用 BA1 编码的 fileN.ba1（见 runtime_entry.mjs），原生端仍读本文件"
+    }
+  ],
   "note": "内容是真实分发字节的哈希（音频已就地压缩为 ogg）；运行时仍从 base 逐文件 fetch，本清单供 eagler launcher 差量更新使用，不改游戏加载逻辑。devExcluded 为隔离的开发人员内容，game/ 保留但不分发。distExcluded 为 Web 端不可玩/不需要的分发资源，game/ 保留但不列入下载清单。"
 }
