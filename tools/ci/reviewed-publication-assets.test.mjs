@@ -21,4 +21,9 @@ test('review binds exact asset and notice bytes and cannot admit game data or co
  await save([{...entry,evidence:[{...entry.evidence[0],sha256:'0'.repeat(64)}]}]);reviewed=await loadReviewedPublicationAssets(root,manifest);
  assert.equal(await reviewed(asset),false);
  for(const path of ['../escape.svg','assets/private.dat','assets/th11-card.png']){await save([{...entry,path}]);await assert.rejects(loadReviewedPublicationAssets(root,manifest));}
+ const font='common/fonts/msgothic.ttc';await mkdir(join(root,'common/fonts'),{recursive:true});await writeFile(join(root,font),'licensed font');
+ await writeFile(join(root,license),'permission\n');await save([entry]);reviewed=await loadReviewedPublicationAssets(root,manifest);
+ assert.equal(await reviewed(font),false,'a font filename is not a license grant');
+ await save([{...identity(font,'licensed font'),hashMode:'bytes',evidence:entry.evidence}]);reviewed=await loadReviewedPublicationAssets(root,manifest);
+ assert.equal(await reviewed(font),true);await writeFile(join(root,font),'different font');assert.equal(await reviewed(font),false);
 });

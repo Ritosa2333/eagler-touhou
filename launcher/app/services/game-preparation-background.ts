@@ -6,6 +6,7 @@ import {preparationErrorText, type PackageAcquisition} from './package-acquisiti
 import type {RuntimeService} from './runtime';
 import {oggMusic, originalMusicProgress,installHostedOgg} from './game-resources';
 import {runtimeOggFileIds} from './game-music-selection';
+import {originalResourcesRequireImport} from '../../src/contracts/resource-mode.mts';
 import {reuseVerifiedPackageObjects} from '../../package/package-store.mjs';
 
 // One document-lived acquisition owner gets one progressive worker per game.
@@ -74,6 +75,7 @@ export async function startPreparedGameBackground({input, prepared, epoch, defer
     } finally {unsubscribe();}
     return;
   }
+  if (originalResourcesRequireImport(acquisition.getMetadata().siteManifest)) {await local; return;}
   let slots = workers.get(acquisition); if (!slots) {slots = new Map(); workers.set(acquisition, slots);}
   const ownerSlots = slots;
   const progressive = (async () => {

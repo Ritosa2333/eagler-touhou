@@ -93,7 +93,7 @@ export interface GameSettingsModel {
   previewSensitivity(value: number): void;
   commitPreferences(): void;
   restoreRoomSettings(saved: SettingsSnapshot): void;
-  setMusic(value: MusicMode): void;
+  setMusic(value: MusicMode, options?: {prepare?: boolean}): void;
   setLanguage(value: string): void;
   setGameVersion(value: GameVersion): void;
   getGameVersion(game: GameId): GameVersion;
@@ -274,10 +274,11 @@ export function createGameSettingsModel({storage, onChange}: {
         language: saved.language, gameVersion: saved.gameVersion}, 'host-restore');
       commitPreferences();
     },
-    setMusic(value: MusicMode) {
+    setMusic(value: MusicMode, options?: {prepare?: boolean}) {
       const state = required(), availability = resolveMusicAvailability(state.context.musicAvailability);
       if (value === 'ogg-akyu' && !musicAvailabilityForContext(state.context).musicSources.includes('akyu')) return;
-      if (value === 'midi' && !availability.midi || value.startsWith('ogg-') && !availability.ogg) return;
+      if (value === 'midi' && !availability.midi || value.startsWith('ogg-') &&
+          (!availability.audio || !availability.ogg && !options?.prepare)) return;
       publish({...state, music: value, musicPreference: value, musicPreferenceExplicit: true}, 'music'); commitPreferences();
     },
     setLanguage(value: string) {

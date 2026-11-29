@@ -123,9 +123,10 @@ export function createMultiplayerRoomSessionStore({
       savedSeat >= 0 && savedSeat < playerCount
       ? savedSeat
       : null;
+    const initialRoomName = normalizeRoomName(saved.initialRoomName);
     return {
       product,
-      initialRoomName: normalizeRoomName(saved.initialRoomName) ?? undefined,
+      ...(initialRoomName ? {initialRoomName} : {}),
       room: {
         code: roomCode,
         visibility: room.visibility === "private" ? "private" : "public",

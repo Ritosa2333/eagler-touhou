@@ -6,7 +6,7 @@ import { preparePc98WasmGzip } from "../lib/pc98-wasm-compression.mjs";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { cp, mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
-import {gameDataFileIds} from '../lib/contracts/resource-mode.mjs';
+import {originalResourceFileIds} from '../lib/contracts/resource-mode.mjs';
 import { basename, dirname, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
@@ -968,6 +968,15 @@ if (externalResources) {
 if (gameDataImportOnly) {
   for (const [game,entry] of Object.entries(manifest.games)) {
     delete entry.gameData.source;
+    const ogg=entry.music?.ogg;
+    for (const name of ogg?.files??[]) {
+      const url=new URL(name,new URL(ogg.base??'./','https://site.invalid/'));
+      if (url.origin!=='https://site.invalid') continue;
+      const target=resolve(staging,decodeURIComponent(url.pathname.slice(1)));
+      if (!target.startsWith(staging+sep)) throw Error('Unsafe music path');
+      await rm(target,{force:true});
+    }
+    if (entry.music) {delete entry.music.ogg;delete entry.music.wav;entry.music.midi={...entry.music.midi,files:[]};}
     if (entry.th075MultiplayerAssets) {
       const path=new URL(entry.th075MultiplayerAssets.path,'https://site.invalid/').pathname.slice(1);
       const target=resolve(staging,path);
@@ -976,7 +985,7 @@ if (gameDataImportOnly) {
     }
     if (!entry.package) continue;
     const descriptor=validatePackageDescriptor(JSON.parse(await readFile(resolve(staging,entry.package.descriptor),'utf8')));
-    for (const id of gameDataFileIds(descriptor)) {
+    for (const id of originalResourceFileIds(descriptor)) {
       const file=descriptor.files[id];if (!file) continue;
       // Descriptor sources have already passed relative-path validation.
       await rm(resolve(staging,file.source),{force:true});

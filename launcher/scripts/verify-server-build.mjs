@@ -14,7 +14,7 @@ import { PRODUCT_GAMES, productRequiresImport } from "../lib/contracts/product-c
 import { runtimeFileNames } from "../lib/runtime-release.mjs";
 import { RELEASE_CATALOG_FILE, releaseCatalogEntryUrl, validateReleaseCatalog } from "../lib/contracts/release-catalog.mjs";
 import { SITE_MANIFEST_FILE, validateSiteManifest } from "../lib/contracts/site-manifest.mjs";
-import {gameDataFileIds} from '../lib/contracts/resource-mode.mjs';
+import {originalResourceFileIds} from '../lib/contracts/resource-mode.mjs';
 import { extractGameDataLayout } from "../lib/runtime-data-layout.mjs";
 import { assertRuntimeDataShell } from "../lib/runtime-data-provider.mjs";
 import { verifyReleaseManifest } from "../lib/release-manifest.mjs";
@@ -37,9 +37,9 @@ import { assertLanguagePublicationConsistency } from "../lib/language-publicatio
 const workspace = fileURLToPath(new URL("../..", import.meta.url));
 const root = resolve(process.argv[2] || workspace, process.argv[2] ? "" : "dist/eagler-touhou-server");
 async function omittedData(descriptor, id) {
-  if (!games.shared.gameDataImportOnly || !gameDataFileIds(descriptor).includes(id)) return false;
+  if (!games.shared.gameDataImportOnly || !originalResourceFileIds(descriptor).includes(id)) return false;
   const exists=await stat(resolve(root,descriptor.files[id].source)).then(()=>true,error=>{if(error.code==='ENOENT')return false;throw error;});
-  if (exists) throw Error(`${descriptor.game}: import-only DATA was published: ${id}`);
+  if (exists) throw Error(`${descriptor.game}: import-only original resource was published: ${id}`);
   return true;
 }
 const deployment = JSON.parse(await readFile(resolve(root, "deployment.json"), "utf8"));
@@ -592,9 +592,9 @@ if (resourceMode === RESOURCE_MODE_HOSTED) {
       throw new Error(`${game}: Package Descriptor identity mismatch`);
     }
     const descriptorOggFiles = descriptor.components?.ogg?.files;
-    const oggOwnershipValid = oggPack
+    const oggOwnershipValid = games.shared.gameDataImportOnly || (oggPack
       ? Array.isArray(descriptorOggFiles) && descriptorOggFiles.length === oggPack.files.length
-      : descriptorOggFiles === undefined;
+      : descriptorOggFiles === undefined);
     const requiredSharedTargets = new Set(product.requiredShared || []);
     const baseTargets = new Set((descriptor.base?.files || []).map(fileId => descriptor.files?.[fileId]?.target));
     if (descriptor.runtimeRequirement?.dataFile !== dataFileId || descriptor.files?.[dataFileId]?.target !== dataTarget ||

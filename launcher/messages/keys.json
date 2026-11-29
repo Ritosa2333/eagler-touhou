@@ -14,7 +14,6 @@
   "installResources.visit": {"id": "installResources_visit", "params": []},
   "installResources.missingRequired": {"id": "installResources_missingRequired", "params": []},
   "installResources.acquire": {"id": "installResources_acquire", "params": []},
-  "installResources.returnImport": {"id": "installResources_returnImport", "params": []},
   "installResources.multiSelect": {"id": "installResources_multiSelect", "params": []},
   "installResources.music": {"id": "installResources_music", "params": []},
   "installResources.title": {"id": "installResources_title", "params": []},
@@ -25,6 +24,7 @@
   "installResources.downloadable": {"id": "installResources_downloadable", "params": []},
   "installResources.importOnly": {"id": "installResources_importOnly", "params": []},
   "installResources.musicWarning": {"id": "installResources_musicWarning", "params": []},
+  "installResources.musicCanPlay": {"id": "installResources_musicCanPlay", "params": []},
   "installResources.musicMissing": {"id": "installResources_musicMissing", "params": []},
   "installResources.requiredImport": {"id": "installResources_requiredImport", "params": []},
   "installResources.dataFirst": {"id": "installResources_dataFirst", "params": []},
@@ -4315,6 +4315,10 @@
   },
   "music.startAnyway": {
     "id": "music_startAnyway",
+    "params": []
+  },
+  "music.useRecommended": {
+    "id": "music_useRecommended",
     "params": []
   },
   "runtime.switched": {

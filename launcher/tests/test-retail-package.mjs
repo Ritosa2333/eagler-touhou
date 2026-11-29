@@ -9,10 +9,22 @@ import {IDBFactory, IDBKeyRange} from 'fake-indexeddb';
 import {PRODUCT_CONTENT} from '../lib/content-definition.mjs';
 import {createGameInstallation} from '../app/services/game-installation.ts';
 import {canInstallGameData, requiresLocalGameData} from '../app/services/metadata.ts';
-import {ensureOggStartup} from '../app/services/game-resources';
+import {ensureOggStartup, declareHostedOgg, installHostedOgg, remoteMusicResources} from '../app/services/game-resources';
 import {createGameDownloads} from '../app/models/game-downloads';
 import {startPreparedGameBackground} from '../app/services/game-preparation-background';
 import {prepareGame} from '../app/services/game-preparation';
+
+for (const game of ['th14','th15']) test(`${game} download finishes without waiting for the remaining local soundtrack`,async()=>{
+  const generation={descriptor:{revision:'local',base:{files:['data']},files:{data:{target:`/${game}.dat`}},components:{}},files:{data:{objectId:'data'}}};
+  for(const target of retailFontTargets(game).fontTargets){generation.descriptor.base.files.push(target);generation.descriptor.files[target]={target};generation.files[target]={objectId:target};}
+  let acquired=0;
+  const acquisition={getOriginalMusicTask:()=>({done:new Promise(()=>{}),getSnapshot:()=>({done:false,completed:2,total:20,generation})}),
+    readCurrent:async()=>({generation}),getMetadata:()=>({siteManifest:{shared:{resourceMode:'hosted',gameDataImportOnly:true},games:{}}}),
+    acquire:async()=>{acquired++;throw Error('must not mutate conversion generation');}};
+  const service=createGameInstallation({acquisition,baseUrl:'https://launcher.invalid/',translate:key=>key});
+  await service.download({game,version:'original',music:true},{signal:new AbortController().signal},()=>{throw Error('must not download music');});
+  assert.equal(acquired,0);
+});
 
 test('installation waits for the local soundtrack owner before acquiring resources',async()=>{
   let finish,acquires=0;
@@ -216,10 +228,15 @@ test('shared font readiness and installation reuse another game without network 
 });
 
 test('fully import-only sites never fetch fonts implicitly', async () => {
-  await withFontAcquisition(async ({acquisition,files,calls})=>{
+  await withFontAcquisition(async ({acquisition,files,calls,metadataSnapshot,responses})=>{
     const generation=await acquisition.importFiles('th06',files);
     await acquisition.getOriginalMusicTask('th06').done;
     assert.ok(generation.files['game-data']);assert.deepEqual(calls,[]);
+    metadataSnapshot.releaseCatalog={schema:'eagler-touhou/release-catalog/1',games:{th06:{revision:generation.descriptor.revision,descriptor:'th06.package.json'}}};
+    responses.set('https://launcher.invalid/th06.package.json',JSON.stringify(generation.descriptor));
+    const plan=await createGameInstallation({acquisition,baseUrl:'https://launcher.invalid/',translate:key=>key}).plan('th06','original');
+    assert.ok(plan.required.every(resource=>resource.downloadable===false));
+    assert.equal(plan.required[0].bytes,generation.descriptor.files['game-data'].bytes);
   },'import');
 });
 
@@ -232,7 +249,7 @@ test('reimport uses verified stored fonts while the font server is unavailable',
   });
 });
 
-test('DATA-import sites keep optional downloads and never request remote DATA',async()=>{
+test('original-resource import sites download fonts but never game data or music',async()=>{
   await withFontAcquisition(async({acquisition,files,calls,responses,metadataSnapshot})=>{
     const original=await acquisition.importFiles('th06',files);await acquisition.getOriginalMusicTask('th06').done;
     const published=structuredClone(original.descriptor), music=new Blob(['OggS fixture music']);
@@ -246,16 +263,19 @@ test('DATA-import sites keep optional downloads and never request remote DATA',a
     assert.equal(requiresLocalGameData(metadataSnapshot,'th06'),true);
     assert.equal(canInstallGameData(metadataSnapshot,'th06'),false);
     const service=createGameInstallation({acquisition,baseUrl:'https://launcher.invalid/',translate:key=>key});
-    const plan=await service.plan('th06','original');assert.equal(plan.music.downloadable,true);
+    const plan=await service.plan('th06','original');assert.equal(plan.music.downloadable,false);
+    assert.ok(plan.required.filter(resource=>resource.id!=='data').every(resource=>resource.downloadable));
     calls.length=0;
-    await service.download({game:'th06',version:'original',music:true},{signal:new AbortController().signal,onTotals(){},onNetwork(){}},acquisition.fetchImpl);
+    assert.equal(await declareHostedOgg(original,acquisition,key=>key),original);
+    assert.deepEqual(remoteMusicResources('th06','ogg-stream',metadataSnapshot.siteManifest,'https://launcher.invalid/',key=>key,'th06'),[]);
+    await assert.rejects(installHostedOgg(original,['music'],acquisition,key=>key),/music.initialOggIncomplete/);
+    await assert.rejects(service.download({game:'th06',version:'original',music:true},{signal:new AbortController().signal,onTotals(){},onNetwork(){}},acquisition.fetchImpl),/installResources.musicMissing/);
     const updated=(await acquisition.readCurrent('th06')).generation;
     assert.equal(updated.files['game-data'].objectId,original.files['game-data'].objectId);
     assert.equal(updated.descriptor.revision,original.descriptor.revision);
-    assert.ok(updated.files['optional-ogg-0'].objectId);
-    assert.ok(calls.some(call=>call.url.endsWith('/music/a.ogg')));
-    assert.ok(calls.every(call=>!call.url.endsWith('.dat')));
-    assert.equal((await service.plan('th06','original')).music.ready,true);
+    assert.equal(updated.files['optional-ogg-0'],undefined);
+    assert.ok(calls.every(call=>!call.url.endsWith('.dat')&&!call.url.endsWith('.ogg')));
+    assert.equal((await service.plan('th06','original')).music.ready,false);
   });
 });
 

@@ -255,6 +255,7 @@
 | 公共库 | [common/contracts/README.md](../common/contracts/README.md) | 客户端与服务端契约 |
 | 公共库 | [common/docs/input-replay.md](../common/docs/input-replay.md) | 多人输入 Replay |
 | 公共库 | [common/docs/thprac.md](../common/docs/thprac.md) | 共用 thprac 工具 |
+| 公共库 | [common/fonts/README.md](../common/fonts/README.md) | 共享日文字体 |
 | 公共库 | [common/pc98/pmd-player/pmd-core/README.md](../common/pc98/pmd-player/pmd-core/README.md) | pmd-core |
 | 公共库 | [common/testkit/presentation-lab/CONTRACT.md](../common/testkit/presentation-lab/CONTRACT.md) | Presentation Lab 接入契约 |
 | 公共库 | [common/testkit/presentation-lab/README.md](../common/testkit/presentation-lab/README.md) | Presentation Lab |

@@ -398,6 +398,26 @@ async function start({install = true} = {}) {
   await click('#decisionConfirm');
 }
 
+test('music warning offers recommended settings and opens preparation when OGG is unavailable',async()=>{
+  env.window.AudioContext=class {};
+  try {
+  await mountBrowser({seedPackages:['th06']});
+  const session=api.getTestSession();
+  await until(()=>node('#launchText').textContent===api.translate(session.getSnapshot().locale,'action.start')&&!node('#launch').disabled,'installed game is ready');
+  await click('#launch');
+  await until(()=>node('#decisionDialog').open,'music warning');
+  assert.equal(node('#decisionSecondary').textContent,api.translate(session.getSnapshot().locale,'music.useRecommended'));
+  assert.equal(node('#decisionDialog').dataset.variant,'music-recommendation');
+  assert.equal(env.document.querySelector('.launch-actions-status'),null);
+  assert.ok(node('#launch .loading-activity[data-wordmark-only]'));
+  assert.equal(env.document.querySelector('#launch [data-loading-scene]'),null);
+  await click('#decisionSecondary');
+  await until(()=>!!session.getSnapshot().installationJob,'music preparation opens');
+  assert.equal(session.getSnapshot().installationJob.music,true);
+  assert.equal(session.getRuntime().getSnapshot().launched,false);
+  } finally {delete env.window.AudioContext;}
+});
+
 for (const {game, touchDevice, rail} of [
   {game: 'th13', touchDevice: false, rail: true},
   {game: 'th06', touchDevice: false, rail: false},

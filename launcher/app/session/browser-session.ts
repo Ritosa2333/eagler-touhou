@@ -47,6 +47,7 @@ import {createMetadataService, requiresLocalGameData} from '../services/metadata
 import {createPackageAcquisition} from '../services/package-acquisition';
 import {prepareFilePlan, prepareGame, prepareGameCheck, prepareRoomResourcePlan, type MultiplayerPreparation, type GamePreparationInput, type PreparedGame} from '../services/game-preparation';
 import {musicModeLabel} from '../services/game-resources';
+import {resolveMusicAvailability} from '../../src/launcher/music-availability.mts';
 import {createPreparationNetwork, packageNetworkMetadata} from '../services/preparation-network';
 import {createRoomPreparation} from '../services/room-preparation';
 import {createRoomSession, type RoomSession} from './room-session';
@@ -845,8 +846,26 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     const availability = state.context.musicAvailability;
     // A raw DATA import can still acquire its hosted startup tracks. Let the
     // preparation owner attempt that before reporting a MIDI/no-music fallback.
-    if (state.musicPreference.startsWith('ogg') && availability.audio && !availability.importServer && availability.remoteOggAdvertised) return true;
-    if (music === 'none' || music === 'midi') return decisions.askConfirmation({message: t(music === 'none' ? 'music.noneLaunchWarning' : 'music.midiLaunchWarning'), confirmText: t('music.startAnyway')});
+    const originalMusic = acquisition.getOriginalMusicTask(state.gameId)?.getSnapshot();
+    const convertingMusic = originalMusic && !originalMusic.done && originalMusic.generation?.descriptor.revision === availability.installed?.revision;
+    if (state.musicPreference.startsWith('ogg') && availability.audio &&
+        (convertingMusic || !availability.importServer && availability.remoteOggAdvertised)) return true;
+    if (music === 'none' || music === 'midi') {
+      const choice = await decisions.askDecision({message: t(music === 'none' ? 'music.noneLaunchWarning' : 'music.midiLaunchWarning'),
+        confirmText: t('music.startAnyway'), secondaryText: availability.audio ? t('music.useRecommended') : '', variant: 'music-recommendation'});
+      if (choice !== 'secondary') return choice === 'confirm';
+      if (settings.getSnapshot()?.context.productId !== state.context.productId) return false;
+      const pending = acquisition.getOriginalMusicTask(state.gameId);
+      const available = resolveMusicAvailability(availability).ogg ||
+        !availability.importServer && availability.remoteOggAdvertised || pending && !pending.getSnapshot().done;
+      if (!available) {
+        publish({installationJob: {game: state.gameId, version: state.gameVersion, music: true}});
+        return false;
+      }
+      settings.setMusic('ogg-stream', {prepare: true});
+      if (state.multiplayer && snapshot.roomReloadPending) {reloadRoomResources(); return false;}
+      return true;
+    }
     return true;
   }
   function preparationIntent(product: ProductId, multiplayer?: MultiplayerPreparation, externalSignal?: AbortSignal, replayPath?: string) {

@@ -205,7 +205,7 @@ export function ConfirmationDialog({
           )}
         </div>
         <footer>
-          {!hideCancel && (cancelHref ? <UiButton asChild className={`decision-cancel ${decisionActionClass}`}><a href={cancelHref} target="_blank" rel="noopener noreferrer">{cancelText}</a></UiButton> : <UiButton
+          {!hideCancel && (cancelHref ? <UiButton asChild variant={variant === 'browser-warning' ? 'primary' : undefined} className={`decision-cancel ${decisionActionClass}`}><a href={cancelHref} target="_blank" rel="noopener noreferrer">{cancelText}</a></UiButton> : <UiButton
             type="submit"
             ref={cancelRef}
             className={`decision-cancel ${decisionActionClass}`}

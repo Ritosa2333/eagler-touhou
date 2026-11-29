@@ -1,4 +1,4 @@
-import {useEffect,useState} from 'react';
+import {useCallback,useEffect,useState} from 'react';
 import {Download,FileCog,FolderOpen,PackageOpen,Trash2,Upload} from 'lucide-react';
 import {Dialog,DialogContent,DialogDescription,DialogTitle,DialogHeading} from '../../ui/dialog';
 import {Button} from '../../ui/controls';
@@ -16,14 +16,14 @@ export function LocalResourceManager({session,job,onClose}:{session:BrowserSessi
   const [page,setPage]=useState<'home'|'game'|'files'>('home');
   const [files,setFiles]=useState<{path:string;size:number}[]>([]),[busy,setBusy]=useState(false),[error,setError]=useState('');
   const [pending,setPending]=useState<{action:'import'|'delete';path?:string}|null>(null);
-  async function fileAction(action:'list'|'download'|'import'|'delete',path?:string) {
+  const fileAction=useCallback(async(action:'list'|'download'|'import'|'delete',path?:string)=>{
     setBusy(true);setError('');
     try {
       const result=await session.localFiles(job.game,action,path);
       setFiles(action==='list'?result:await session.localFiles(job.game,'list'));
     }catch(error){setError(preparationErrorText(error));}finally{setBusy(false);}
-  }
-  useEffect(()=>{if(page==='files')void fileAction('list');},[page]);
+  },[session,job.game]);
+  useEffect(()=>{if(page==='files')void fileAction('list');},[page,fileAction]);
   if(page==='game')return <GameInstallDialog session={session} job={job} management onBack={()=>setPage('home')} onClose={onClose}/>;
   return <Dialog open onOpenChange={open=>{if(!open&&!busy)onClose();}}>
     <DialogContent className="local-resource-manager" showClose={!busy} onCloseAutoFocus={event=>{event.preventDefault();document.getElementById('gamePackageImport')?.focus({preventScroll:true});}}>

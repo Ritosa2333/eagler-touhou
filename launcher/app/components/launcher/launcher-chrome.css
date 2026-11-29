@@ -137,7 +137,14 @@
     .book-masthead .masthead-links > .book-top-donation {display:none}
   }
   @media (780px < width <= 1000px) {
-    .book-masthead .book-brand {display:none}
-    .book-masthead .masthead-links::before {display:none}
-    .book-masthead .masthead-links {margin-inline-start:0}
+    .masthead.book-masthead {
+      grid-template-columns:max-content minmax(0,1fr) max-content;
+      gap:0 8px;
+      padding-inline:max(16px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-right));
+    }
+    .book-masthead .book-brand {display:flex}
+    .book-masthead .masthead-links::before {display:block}
+    .book-masthead .masthead-links {margin-inline-start:110px;gap:0}
+    .book-masthead .masthead-links > .masthead-text-action {padding-inline:6px}
+    .book-masthead .book-main-nav :is(a,button) {padding-inline:6px;gap:4px}
   }

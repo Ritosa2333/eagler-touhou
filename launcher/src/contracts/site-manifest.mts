@@ -83,7 +83,7 @@ export interface SiteManifestShared {
   runtimeManifest?: typeof RUNTIME_MANIFEST_FILE;
   testBuild?: boolean;
   resourceMode: ResourceMode;
-  /** Keep normal optional-resource delivery, but require local game DATA. */
+  /** Require local original game data and music; fonts and translations may download. */
   gameDataImportOnly?: boolean;
   vanillaFont?: string;
   unicodeFont?: string;

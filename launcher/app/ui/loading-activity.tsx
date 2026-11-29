@@ -74,22 +74,23 @@ interface LoadingActivityProps {
   compact?: boolean;
   statusId?: string;
   scene?: LoadingSceneId;
+  wordmarkOnly?: boolean;
 }
 
 export function LoadingCover(props: LoadingActivityProps) {
   return <div className="player-loading-cover" role="status"><LoadingActivity {...props}/></div>;
 }
 
-export function LoadingActivity({assetUrl, status, context, compact = false, statusId, scene}: LoadingActivityProps) {
+export function LoadingActivity({assetUrl, status, context, compact = false, statusId, scene, wordmarkOnly = false}: LoadingActivityProps) {
   const label = status.replace(/(?:…|\.{3})$/, '');
   const [randomScene] = useState(() => loadingSceneOptions[chooseLoadingIndex(loadingSceneOptions.length)].id);
   const [tipIndex] = useState(() => chooseLoadingIndex(loadingTips[context].length));
-  return <LoadingActivityContent key={scene ?? randomScene} artwork={<LoadingScene key={scene ?? randomScene} scene={scene ?? randomScene} assetUrl={assetUrl} compact={compact}/>}
-    label={label} dots={label !== status} tip={<RotatingLoadingTip key={context} context={context}
-      initialIndex={tipIndex % loadingTips[context].length}/>} context={context} compact={compact} statusId={statusId} wordmarkUrl={assetUrl('assets/launcher-loading.svg')}/>;
+  return <LoadingActivityContent key={scene ?? randomScene} artwork={wordmarkOnly ? null : <LoadingScene key={scene ?? randomScene} scene={scene ?? randomScene} assetUrl={assetUrl} compact={compact}/>}
+    label={label} dots={label !== status} tip={wordmarkOnly ? null : <RotatingLoadingTip key={context} context={context}
+      initialIndex={tipIndex % loadingTips[context].length}/>} context={context} compact={compact} statusId={statusId} wordmarkOnly={wordmarkOnly} wordmarkUrl={assetUrl('assets/launcher-loading.svg')}/>;
 }
 
-export function LoadingActivityContent({label, tip, dots, context, compact, statusId, artwork, wordmarkUrl = 'assets/launcher-loading.svg'}: {
+export function LoadingActivityContent({label, tip, dots, context, compact, statusId, artwork, wordmarkOnly, wordmarkUrl = 'assets/launcher-loading.svg'}: {
   label: string;
   tip: ReactNode;
   dots: boolean;
@@ -98,18 +99,20 @@ export function LoadingActivityContent({label, tip, dots, context, compact, stat
   statusId?: string;
   artwork: ReactNode;
   wordmarkUrl?: string;
+  wordmarkOnly?: boolean;
 }) {
-  const element = useRef<HTMLDivElement>(null);
+  const element = useRef<HTMLElement>(null);
   useEffect(() => element.current ? prepareLoadingActivity(element.current) : undefined, []);
-  return <div ref={element} className="loading-activity" data-assets-ready="false" data-loading-context={context} data-compact={compact || undefined}>
+  const Tag = wordmarkOnly ? 'span' : 'div';
+  return <Tag ref={node => {element.current = node;}} className="loading-activity" data-assets-ready="false" data-loading-context={context} data-compact={compact || undefined} data-wordmark-only={wordmarkOnly || undefined}>
     {artwork}
-    <div className="loading-activity-copy">
+    <Tag className="loading-activity-copy">
       <strong className="loading-activity-status" id={statusId}>
         <span className="sr-only">{label}{dots ? '…' : ''}</span>
         <img className="loading-wordmark-motion" src={wordmarkUrl} width="480" height="140" alt="" aria-hidden="true"/>
         <img className="loading-wordmark-still" src={wordmarkUrl + '#still'} width="480" height="140" alt="" aria-hidden="true"/>
       </strong>
-      <p className="loading-activity-tip" aria-live="off"><span>{tip}</span></p>
-    </div>
-  </div>;
+      {!wordmarkOnly && <p className="loading-activity-tip" aria-live="off"><span>{tip}</span></p>}
+    </Tag>
+  </Tag>;
 }

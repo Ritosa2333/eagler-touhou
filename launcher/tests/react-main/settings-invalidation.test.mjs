@@ -37,6 +37,19 @@ function fixture(productId = 'th06') {
   return {model, context, changes, reset: () => api.settingsChangeResetsRuntime(changes.at(-1))};
 }
 
+test('recommended OGG can request preparation before tracks arrive and still needs WebAudio',()=>{
+  const {model,context}=fixture();
+  model.hydrate({...context,musicAvailability:{audio:true,midiAvailable:false,importServer:true,remoteOggAdvertised:false}});
+  model.setMusic('none');model.setMusic('ogg-stream');
+  assert.equal(model.getSnapshot().musicPreference,'none');
+  model.setMusic('ogg-stream',{prepare:true});
+  assert.equal(model.getSnapshot().musicPreference,'ogg-stream');
+  assert.equal(model.getSnapshot().musicPreferenceExplicit,true);
+  model.hydrate({...context,musicAvailability:{audio:false,midiAvailable:false,importServer:true,remoteOggAdvertised:false}});
+  model.setMusic('none');model.setMusic('ogg-stream',{prepare:true});
+  assert.equal(model.getSnapshot().musicPreference,'none');
+});
+
 test('game volume previews are live and committed levels belong to the game', () => {
   const values = new Map(), changes = [];
   const storage = {getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value)};

@@ -7,6 +7,7 @@ import {useLocale} from '../../i18n';
 import type {BrowserSession} from '../../session/browser-session';
 import type {GameDownload} from '../../models/game-downloads';
 import type {GameInstallPlan, InstallResource} from '../../services/game-installation';
+import {runtimeOggFileIds} from '../../services/game-music-selection';
 import {preparationErrorText} from '../../services/package-acquisition';
 import {ConfirmationDialog} from '../ConfirmationDialog';
 import './game-install-dialog.css';
@@ -22,6 +23,11 @@ export function GameInstallDialog({session,job,onClose,management=false,onBack}:
   const musicTask=job.version==='original'?session.acquisition.getOriginalMusicTask(job.game):undefined;
   const musicProgress=useSyncExternalStore(musicTask?.subscribe??(()=>()=>{}),musicTask?.getSnapshot??(()=>null),()=>null);
   const converting=!!musicProgress && !musicProgress.done;
+  const musicGeneration=musicProgress?.generation;
+  const openingTracks=musicGeneration ? runtimeOggFileIds(musicGeneration.descriptor).slice(0,2) : [];
+  const canStartWithMusic=openingTracks.length===2 &&
+    openingTracks.every(id=>!!musicGeneration?.files[id]?.objectId) &&
+    plan?.required.every(resource=>resource.ready);
   const originalGame=job.game.replace(/mp$/, '');
   const steamApp=steamApps[originalGame];
   const acquisitionUrl=steamApp?`https://store.steampowered.com/app/${steamApp}/`:['th07','th08','th075'].includes(originalGame)?'https://www16.big.or.jp/~zun/html/game.html':null;
@@ -45,7 +51,11 @@ export function GameInstallDialog({session,job,onClose,management=false,onBack}:
   },[session,job.game,job.version]);
   const status=(resource:InstallResource)=>t(resource.shared?'installResources.sharedReady':resource.ready?'installResources.ready':resource.downloadable?'installResources.downloadable':'installResources.importOnly');
   function resourceStatus(resource:InstallResource) {
-    if (resource.id==='music' && converting) return <span className="install-resource-status"><LoaderCircle aria-hidden="true" className="animate-spin"/>{t('transfer.musicPreparing')} {musicProgress.completed}/{musicProgress.total}</span>;
+    if (resource.id==='music' && converting) return <span className="install-resource-status">
+      <LoaderCircle aria-hidden="true" className="animate-spin"/>
+      <span><span role="status">{t(canStartWithMusic ? 'installResources.musicCanPlay' : 'transfer.musicPreparing')}</span>{' '}
+        {musicProgress.completed}/{musicProgress.total}</span>
+    </span>;
     const Icon=resource.ready?CircleCheck:resource.downloadable?Download:FolderInput;
     return <span className="install-resource-status"><Icon aria-hidden="true"/>{status(resource)}</span>;
   }
@@ -68,7 +78,7 @@ export function GameInstallDialog({session,job,onClose,management=false,onBack}:
     const unit=resource.bytes>=1048576?'MiB':'KiB';
     return <small>{new Intl.NumberFormat(locale,{maximumFractionDigits:1}).format(resource.bytes/(unit==='MiB'?1048576:1024))} {unit}</small>;
   }
-  const musicMissing=!!plan && !plan.music.ready && !plan.music.downloadable;
+  const musicMissing=!!plan && !converting && !plan.music.ready && !plan.music.downloadable;
   const showMusicWarning=!!plan && !converting && (!plan.music.ready || !music);
   const blocked=!!plan?.required.some(resource=>!resource.ready && !resource.downloadable);
   function preferences(withMusic:boolean) {
@@ -76,7 +86,7 @@ export function GameInstallDialog({session,job,onClose,management=false,onBack}:
     // another game's preferences while an import is finishing.
     if (session.settings.getSnapshot()?.gameId!==job.game) return;
     const midi=session.settings.getSnapshot()?.context.musicAvailability.midiAvailable;
-    session.settings.setMusic(withMusic?'ogg-stream':midi?'midi':'none');
+    session.settings.setMusic(withMusic?'ogg-stream':midi?'midi':'none',{prepare:withMusic});
     session.settings.setLanguage(languages.find(language=>plan?.languages.some(entry=>entry.id===language))??'ja');
   }
   async function importSelection(files:File[]) {
@@ -107,8 +117,8 @@ export function GameInstallDialog({session,job,onClose,management=false,onBack}:
         title={t('installResources.missingTitle')} message={t('installResources.missingRequired')}
         cancelText={acquisitionUrl?`${t('installResources.acquire')} (${t('installResources.visit')} ${new URL(acquisitionUrl).hostname.replace(/^store\./,'')})`:''}
         cancelHref={acquisitionUrl??undefined} hideCancel={!acquisitionUrl}
-        confirmText={t('installResources.returnImport')} onCancel={()=>setMissingRequired(false)}
-        onConfirm={()=>{setMissingRequired(false);picker.current?.click();}}/>
+        confirmText={t('action.back')} onCancel={()=>setMissingRequired(false)}
+        onConfirm={()=>setMissingRequired(false)}/>
       {!plan && !error && <p role="status">{t('player.loading')}</p>}
       {plan && <>
         <section aria-labelledby={`${id}-required`}>

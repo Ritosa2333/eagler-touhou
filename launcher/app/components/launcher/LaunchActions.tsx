@@ -30,11 +30,12 @@ export function LaunchActions({ primary, primaryStateLabels, secondary, loading,
   return (
     <div className={`launch-wrap launch-actions${placement === 'compact' ? ' launch-actions-compact' : ''}`}>
       <UiButton
-        className={`launch min-h-9 px-3 pointer-coarse:min-h-11 max-[780px]:min-h-11${primary.activity ? ' disabled:opacity-100' : ''}`}
+        className={`launch min-h-9 px-3 pointer-coarse:min-h-11 max-[780px]:min-h-11${primary.activity || loading ? ' disabled:opacity-100' : ''}`}
         id={primary.id}
         type="button"
         data-action-icon={primary.icon ?? 'play'}
         data-action-activity={primary.activity?.state}
+        data-preparing={loading ? true : undefined}
         disabled={primary.disabled || !!loading}
         aria-busy={loading || primary.activity ? true : undefined}
         onClick={primary.onClick}
@@ -45,6 +46,7 @@ export function LaunchActions({ primary, primaryStateLabels, secondary, loading,
           {Array.from(new Set(primaryStateLabels), label => <span key={label} aria-hidden="true" data-measure-label={label} />)}
         </span> : primaryLabel}
         {primary.activity?.state === 'active' && <Progress className="launch-action-progress" value={primary.activity.value} inline smooth aria-hidden="true"/>}
+        {loading && <span className="launch-action-loading" aria-hidden="true">{loading}</span>}
       </UiButton>
       {secondary && <UiButton
         variant="outline"
@@ -57,7 +59,6 @@ export function LaunchActions({ primary, primaryStateLabels, secondary, loading,
         <SecondaryIcon aria-hidden="true" />
         <span id={secondary.textId}>{secondary.label}</span>
       </UiButton>}
-      {loading && <div className="launch-actions-status" role="status">{loading}</div>}
     </div>
   );
 }

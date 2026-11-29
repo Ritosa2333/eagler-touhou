@@ -16,6 +16,9 @@
 
   }
   .loading-activity[data-assets-ready="true"] {opacity:1;}
+  .loading-activity[data-wordmark-only] {display:block;inline-size:100px;}
+  .loading-activity[data-wordmark-only] .loading-activity-copy {display:block;}
+  .loading-activity[data-wordmark-only] .loading-activity-status {inline-size:100%;opacity:1;}
   .loading-activity[data-assets-ready="false"] [data-scene-motion] {animation-play-state:paused;}
   body.less-motion .loading-activity,
   .loading-activity[data-still] {transition:none;}

@@ -868,6 +868,26 @@ test('room native preload mounts the complete OGG set before reporting prepared'
   assert.equal(r.writes.length,writes,'Start cannot repeat music/FS loading');
   assert.equal(installs.length,downloads,'Start cannot download missing music in the background');
 });
+
+test('import-only launch waits for two locally converted tracks instead of falling back to silence',async()=>{
+  const initial=generation(),site=host(),gate=deferred(),requests=[];
+  initial.descriptor.runtimeRequirement.dataLayout=site.games.th06.gameData.layout;
+  site.shared={resourceMode:'import'};
+  site.games.th06.offlineCompatibility={schema:'eagler-touhou/offline-game-pack/1',
+    runtimeCompatibility:{protocol:'eagler-touhou/1',dataLayout:site.games.th06.gameData.layout,versionSource:'offline-pack'},
+    requiredShared:['/msgothic.ttc','/unifont.otf'],languages:{source:'offline-pack',baseline:['ja']}};
+  const f=acquisitionFixture({current:initial,hostValue:site}),r=runtimeFixture();
+  const task={getSnapshot:()=>({generation:f.current,done:false,completed:0,total:4}),
+    waitFor:async ids=>{requests.push(ids);await gate.promise;const next=added(initial,ids);f.setCurrent(next);return next;}};
+  const acquisition={...f.acquisition,getOriginalMusicTask:()=>task};
+  let settled=false;
+  const pending=api.prepareGame(gameInput(f,settingsFixture({music:'ogg-stream'}),{acquisition,runtime:r.service})).then(value=>{settled=true;return value;});
+  for(let n=0;n<100&&!requests.length;n++)await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(requests,[['track-1','track-2']]);assert.equal(settled,false);
+  gate.resolve();const result=await pending;
+  assert.equal(result.music,'ogg-stream');assert.deepEqual(result.plan.localOgg.fileIds,['track-1','track-2']);
+  assert.equal(result.plan.generation.files['track-3'],undefined);
+});
 test('main 5768 and music availability original: exactly two OGG tracks gate startup, DATA stays pinned, remaining tracks start after launch', async () => {
   const initial = generation(), order = [], installs = [], progress = [], third = deferred(), state = settingsFixture({music: 'ogg-full'});
   let f;

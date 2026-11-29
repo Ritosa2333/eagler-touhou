@@ -24,7 +24,7 @@ import {sha256Hex} from '../../src/launcher/sha256.mts';
 import type {Translate} from '../i18n';
 import {GameDataAcquisitionError} from './game-data-acquisition';
 import {runtimeOggFileIds} from './game-music-selection';
-import {gameDataFileIds} from '../../src/contracts/resource-mode.mts';
+import {originalResourcesRequireImport, originalResourceFileIds} from '../../src/contracts/resource-mode.mts';
 import type {PreparationNetwork} from './preparation-network';
 import type {RetailPackage, RetailTrack} from '../../src/launcher/retail-package.mjs';
 
@@ -365,7 +365,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
     let active = false;
     try {
       const generation = await deps.repairInstalled(installed, {
-        allowRemoteFile: id => !metadata.getSnapshot().siteManifest?.shared.gameDataImportOnly || !gameDataFileIds(installed.generation!.descriptor).includes(id),
+        allowRemoteFile: id => !originalResourcesRequireImport(metadata.getSnapshot().siteManifest) || !originalResourceFileIds(installed.generation!.descriptor).includes(id),
         getPublication: async () => {
           active = true;
           request.onAcquisitionActivity?.(true);

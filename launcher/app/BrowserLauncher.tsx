@@ -326,7 +326,7 @@ function SessionLaunchActions({session}: {session: BrowserSession}) {
   const label = labels[taskState ?? (ready ? 'start' : 'install')];
   return <LaunchActions primaryStateLabels={[...Object.values(labels), `${labels.active} 100%`]}
     loading={(checking||launching) && <LoadingActivity assetUrl={path => new URL(path, session.baseUrl).href}
-      status={t('player.loading')} context="solo" compact/>} primary={{id: 'launch', textId: 'launchText',
+      status={t('player.loading')} context="solo" wordmarkOnly/>} primary={{id: 'launch', textId: 'launchText',
     label: !taskState||task.percent === null ? label : `${label} ${task.percent}%`,
     icon: taskState === 'queued' ? 'clock' : !ready || taskState ? 'download' : undefined,
     activity: taskState ? {state: taskState, value: task.percent} : undefined,

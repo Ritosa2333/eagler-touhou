@@ -1,5 +1,5 @@
 import {PRODUCT_GAMES, languagePriority, type GameId} from '../../src/contracts/product-catalog.mts';
-import type {GameVersion, PackageDescriptor} from '../../src/contracts/package-read-models.mts';
+import type {GameVersion, PackageDescriptor, InstalledPackageGeneration} from '../../src/contracts/package-read-models.mts';
 import {fetchPublishedPackage} from '../../package/package-launcher.mjs';
 import {installPackageFromAcquisition} from '../../package/package-installer.mjs';
 import {sha256Hex} from '../../package/package-integrity.mjs';
@@ -7,6 +7,7 @@ import {parseStoredZip, readStoredZipEntry} from '../../package/stored-zip.mjs';
 import {buildLanguageCatalog, resolveLanguagePackSource} from '../../src/launcher/language-catalog.mts';
 import {validateStaticLanguagePackEntries} from '../../src/launcher/language-pack-validation.mts';
 import {canInstallGameData} from './metadata';
+import {originalResourcesRequireImport} from '../../src/contracts/resource-mode.mts';
 import {prepareLanguagePack, languagePackCacheKey} from './language-pack';
 import {runtimeOggFileIds} from './game-music-selection';
 import {waitWithAbort} from './abort-signals';
@@ -44,7 +45,7 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
       current.files[id]?.objectId && current.descriptor.files[id]?.target === target);
     const dataReady = !!current;
     const required: InstallResource[] = [{id:'data', title:t('installResources.data'), ready:dataReady,
-      downloadable:canInstallGameData(metadata, game), bytes:hosted?.gameData.bytes}];
+      downloadable:canInstallGameData(metadata, game), bytes:current?.descriptor.files[current.descriptor.runtimeRequirement?.dataFile??PRODUCT_GAMES[game].package.dataFileId]?.bytes??hosted?.gameData.bytes}];
     const product = PRODUCT_GAMES[game];
     const targets = new Set<string>('requiredShared' in product ? product.requiredShared : ['/msgothic.ttc','/unifont.otf']);
     for (const id of descriptor?.base.files ?? []) {
@@ -54,9 +55,10 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
     for (const target of targets) {
       const local=ready(target),shared=local?null:await acquisition.readSharedFont?.(target,signal,game);
       required.push({id:target, title:target.slice(1), ready:local||!!shared,shared:!!shared,removable:local,
-      bytes:shared?.size??Object.values(published?.descriptor.files??current?.descriptor.files??{}).find(file=>file.target===target)?.bytes,
-      downloadable:!!published?.descriptor.base.files.some(id=>published.descriptor.files[id].target===target) ||
-        host?.shared.resourceMode==='external' || !!(target==='/msgothic.ttc'?host?.shared.vanillaFont:host?.shared.unicodeFont)});
+      bytes:shared?.size??(Object.values(current?.descriptor.files??{}).find(file=>file.target===target)??
+        Object.values(published?.descriptor.files??{}).find(file=>file.target===target))?.bytes,
+      downloadable:host?.shared.resourceMode!=='import' && (!!published?.descriptor.base.files.some(id=>published.descriptor.files[id].target===target) ||
+        host?.shared.resourceMode==='external' || !!(target==='/msgothic.ttc'?host?.shared.vanillaFont:host?.shared.unicodeFont))});
     }
     let languageCache: Cache|null=null;
     try {languageCache=await globalThis.caches?.open('eagler-touhou-language-packs-v1')??null;} catch {}
@@ -72,7 +74,7 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
     const embedded = 'embeddedOgg' in product.musicRuntime && product.musicRuntime.embeddedOgg === true;
     return {required, dataReady, languages, music:{id:'music',title:t('installResources.music'),
       ready:embedded && dataReady || !!ogg.length && ogg.every(id=>!!current?.files[id]?.objectId),
-      downloadable:host?.shared.resourceMode !== 'import' && (!!published?.descriptor.components.ogg || !!hosted?.music.ogg),
+      downloadable:!originalResourcesRequireImport(host) && (!!published?.descriptor.components.ogg || !!hosted?.music.ogg),
       bytes:hosted?.music.ogg?.sizes.reduce((a,b)=>a+b,0)}};
   }
 
@@ -108,10 +110,12 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
       descriptor.files[id]={revision:hash,source:file.name,target,bytes:file.size,sha256:hash};
       payloads.set(id,file);
       if (language) {
-        const component=descriptor.components.language ??= {type:'language',entries:[]};
+        descriptor.components.language ??= {type:'language',entries:[]};
+        const component=descriptor.components.language;
         component.entries=[...(component.entries ?? []).filter(entry=>entry.id!==language),{id:language,file:id}];
       } else if (target.endsWith('.ogg')) {
-        const component=descriptor.components.ogg ??= {type:'ogg',files:[]};
+        descriptor.components.ogg ??= {type:'ogg',files:[]};
+        const component=descriptor.components.ogg;
         component.files=[...new Set([...(component.files??[]),id])];
       } else descriptor.base.files=[...new Set([...descriptor.base.files,id])];
     }
@@ -156,13 +160,24 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
 
   async function download(job: GameDownload, options: DownloadRun, packageFetch: typeof fetch) {
     const {game,version}=job, {signal}=options;
+    const product=PRODUCT_GAMES[game];
+    const required='requiredShared' in product?product.requiredShared:['/msgothic.ttc','/unifont.otf'];
     // A local conversion owns this generation until it finishes. Installing
     // remote optional files concurrently would race its next track commit.
     const localMusic=version==='original'?acquisition.getOriginalMusicTask(game):undefined;
+    const converting=localMusic?.getSnapshot();
+    if (converting?.generation && !converting.done) {
+      const current=(await acquisition.readCurrent(game,{gameVersion:version})).generation;
+      if (current?.descriptor.revision===converting.generation.descriptor.revision && required.every(target=>
+        current.descriptor.base.files.some(id=>current.descriptor.files[id].target===target && current.files[id]?.objectId))) {
+        // Language packs use their own cache. They can finish while the local
+        // soundtrack retains exclusive ownership of Package Store commits.
+        await prepareLanguages(job,current,signal,packageFetch);
+        return;
+      }
+    }
     if (localMusic && !localMusic.getSnapshot().done) await waitWithAbort(localMusic.done,signal);
     checkPreparationAbort(signal);
-    const product=PRODUCT_GAMES[game];
-    const required='requiredShared' in product?product.requiredShared:['/msgothic.ttc','/unifont.otf'];
     const installed=(await acquisition.readCurrent(game,{gameVersion:version})).generation;
     if(installed)await acquisition.reuseSharedFonts?.(installed,required,signal);
     const result=await acquisition.acquire({productId:game,gameVersion:version,music:'none',language:'ja',signal,
@@ -190,6 +205,8 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
     };
     if (job.music && !('embeddedOgg' in PRODUCT_GAMES[game].musicRuntime && PRODUCT_GAMES[game].musicRuntime.embeddedOgg)) {
       let ids=runtimeOggFileIds(generation.descriptor);
+      if (originalResourcesRequireImport(hostManifest) && (!ids.length || ids.some(id=>!generation.files[id]?.objectId)))
+        throw Error(t('installResources.musicMissing'));
       if (ids.length && ids.some(id=>!generation.files[id]?.objectId) &&
         publication.catalog?.games[game]?.revision===generation.descriptor.revision) {
         const totals=musicTotals(ids),verifier=reuseVerifiedPackageObjects(generation);
@@ -209,14 +226,18 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
       }
       if (!ids.length || ids.some(id=>!generation.files[id]?.objectId)) throw Error(t('installResources.musicMissing'));
     }
+    await prepareLanguages(job,generation,signal,packageFetch);
+    await acquisition.refreshInstalled(game);
+  }
+  async function prepareLanguages({game,languages}:GameDownload, generation:InstalledPackageGeneration, signal:AbortSignal, packageFetch:typeof fetch) {
+    checkPreparationAbort(signal);
     const host=acquisition.getMetadata().siteManifest?.games[game];
     const catalog=buildLanguageCatalog({languageOptions:host?.languageOptions,legacyLanguages:host?.languages,generation,translate:t,priority:languagePriority});
-    for (const language of job.languages??[]) {
+    for (const language of languages??[]) {
       const entry=catalog.find(entry=>entry.id===language);
       if (!entry?.pack && !entry?.packageObjectId) throw Error(t('installResources.languageMissing',{language}));
       await prepareLanguagePack({game,entry:entry!,baseUrl,signal,translate:t,fetchImpl:packageFetch});
     }
-    await acquisition.refreshInstalled(game);
   }
   async function remove(game:GameId,version:GameVersion,resourceId?:string) {
     if (version==='original') await acquisition.stopOriginalMusic(game);

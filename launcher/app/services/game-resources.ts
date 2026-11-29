@@ -7,6 +7,7 @@ import {packageObjectMatches, readPackageObject} from '../../package/package-sto
 import {linkAbortSignals} from './abort-signals';
 import {PRODUCT_GAMES, type GameId, type ProductId} from '../../src/contracts/product-catalog.mts';
 import type {SiteManifest} from '../../src/contracts/site-manifest.mts';
+import {originalResourcesRequireImport} from '../../src/contracts/resource-mode.mts';
 import {releaseCatalogEntryUrl, type ReleaseCatalog} from '../../src/contracts/release-catalog.mts';
 import type {InstalledPackageGeneration} from '../../src/contracts/package-read-models.mts';
 import type {MusicMode} from '../../src/launcher/game-preferences.mts';
@@ -145,6 +146,7 @@ export function sharedResources({game, generation, host, language, thprac, baseU
   return result;
 }
 export function remoteMusicResources(game: GameId, music: MusicMode, host: SiteManifest | null, baseUrl: string, t: Translate, productId: ProductId) {
+  if (originalResourcesRequireImport(host)) return [];
   if (!oggMusic(music)) return [];
   if ('embeddedOgg' in PRODUCT_GAMES[game].musicRuntime && PRODUCT_GAMES[game].musicRuntime.embeddedOgg === true) return [];
   const pack = host?.games[game]?.music.ogg;
@@ -168,7 +170,7 @@ async function hostedOggSources(generation:InstalledPackageGeneration,acquisitio
     :(pack?.files??[]).map((name,index)=>({declaration:{source:name,target:`${product.package.musicMounts.ogg}/${name}`,bytes:pack!.sizes[index],sha256:pack!.sha256[index],revision:pack!.version},url:new URL(name,new URL(typeof pack!.base==='string'?pack!.base:'./',acquisition.baseUrl)).href}));
 }
 export async function declareHostedOgg(generation:InstalledPackageGeneration,acquisition:PackageAcquisition,t:Translate,signal?:AbortSignal,fetchImpl=acquisition.fetchImpl) {
-  if(acquisition.getMetadata().siteManifest?.shared.resourceMode==='import')return generation;
+  if(originalResourcesRequireImport(acquisition.getMetadata().siteManifest))return generation;
   const soundtrack=await hostedOggSources(generation,acquisition,signal,fetchImpl);
   if(!soundtrack.length)return generation;
   const descriptor=structuredClone(generation.descriptor),oldIds=runtimeOggFileIds(descriptor),ids:string[]=[];
@@ -184,7 +186,7 @@ export async function declareHostedOgg(generation:InstalledPackageGeneration,acq
   await acquisition.refreshInstalled(generation.game);return installed.generation;
 }
 export async function installHostedOgg(generation:InstalledPackageGeneration,ids:readonly string[],acquisition:PackageAcquisition,t:Translate,options:Pick<Parameters<typeof installPackageFromAcquisition>[0],'signal'|'onProgress'|'onTotals'|'verifyObject'>={}) {
-  if(acquisition.getMetadata().siteManifest?.shared.resourceMode==='import')throw Error(t('music.initialOggIncomplete'));
+  if(originalResourcesRequireImport(acquisition.getMetadata().siteManifest))throw Error(t('music.initialOggIncomplete'));
   const fetchImpl=acquisition.getPackageFetch(generation.game),sources=await hostedOggSources(generation,acquisition,options.signal??undefined,fetchImpl),urls=new Map<string,string>();
   for(const id of ids){const file=generation.descriptor.files[id],source=sources.find(entry=>entry.declaration.target===file.target&&entry.declaration.sha256===file.sha256&&entry.declaration.bytes===file.bytes);if(!source)throw Error(t('music.manifestInvalid'));urls.set(id,source.url);}
   const current=await acquisition.readCurrent(generation.game,{gameVersion:descriptorGameVersion(generation.descriptor)});
@@ -224,7 +226,7 @@ export async function ensureOggStartup({generation, productId, music, acquisitio
   const {catalog, catalogUrl} = publication;
   const samePublication=catalog?.games[generation.game]?.revision===generation.descriptor.revision;
   const hosted=!samePublication&&(await acquisition.readCurrent?.(generation.game,{gameVersion}))?.installation?.source==='local';
-  if (metadata.siteManifest?.shared.resourceMode === 'import' || !samePublication&&!hosted) {
+  if (originalResourcesRequireImport(metadata.siteManifest) || !samePublication&&!hosted) {
     onWarning?.(t('music.initialOggIncomplete')); return {generation, music: fallback};
   }
   const linked = linkAbortSignals(signal, downloadSignal);

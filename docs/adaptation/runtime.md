@@ -59,6 +59,14 @@ Package Store 在领取暂存区和切换当前版本的 IndexedDB 事务中核�
 
 原版 DAT 音乐由单个编码槽逐首转换、提交，再沿同一 OGG 挂载接口交给当前实例。左上角进度显示曲名和完成数量。房间预载及其他完整曲目集场景仍等待全部曲目；th13 沿用整包导入。退出游戏可继续转换，清退启动器会取消编码。关闭页面后若尚未完成，需要重新选择原版音乐文件。
 
+转换中的音乐已由本地导入接管，不视为缺失，也不重复下载音乐。必需资源已齐时，独立语言缓存可同时下载，启动继续只等待前两首；需要修改同一游戏包时才等待本地转换结束。
+
+th17 原生音频区分暂缺曲目与损坏文件。曲目暂缺时静音继续，音效独立运行；补入文件不会自动重播，下次曲目请求才尝试读取。已存在但无法解码的 OGG 仍报告错误。普通版与多人版使用相同规则。
+
+原版资源导入限制同时覆盖游戏数据与音乐，包括转换后的 OGG。安装、启动、修复、后台补曲和发布打包共用该规则；可分发字体和语言包仍可下载。
+
+th12 普通版和多人版均可直接读取导入的原版 DAT，音乐转换复用同一套流程。固定平台表 `native-tables.bin` 随 Runtime 下载并校验，用户无需导入 EXE。旧的预转换 DATA 包继续可用。DAT 解包器由启动器和 Runtime 共用，重复文件名沿用原生读取器的首项规则。
+
 更新提示绑定当前 Runtime 实例。新版本完整下载并校验后才提示，关闭或替换实例后，其过期检查不会占用后继实例的通知标识。启动时先补齐必需资源，再固定 DATA 身份。
 
 对应检查：[`test-package-generation-conditions.mjs`](../../launcher/tests/test-package-generation-conditions.mjs)、[`game-preparation.test.mjs`](../../launcher/tests/react-main/game-preparation.test.mjs) 与 [`runtime-service.test.mjs`](../../launcher/tests/react-main/runtime-service.test.mjs)。

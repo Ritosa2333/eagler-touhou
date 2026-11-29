@@ -2,6 +2,7 @@ import {isReplayFilePath} from '../../src/launcher/replay-files.mts';
 import {PRODUCT_GAMES, gameIdForProduct, isMultiplayerProductId, languagePriority, productFeatureAvailable,
   type ProductId} from '../../src/contracts/product-catalog.mts';
 import type {SiteManifest} from '../../src/contracts/site-manifest.mts';
+import {originalResourcesRequireImport} from '../../src/contracts/resource-mode.mts';
 import type {InstalledPackageGeneration} from '../../src/contracts/package-read-models.mts';
 import type {RuntimeConfigureOptions} from '../../src/contracts/runtime-protocol.mts';
 import {buildLanguageCatalog, selectLanguageEntry, thpracLocaleForLanguage} from '../../src/launcher/language-catalog.mts';
@@ -138,7 +139,7 @@ function effectiveMusic(input: GamePreparationInput, generation: InstalledPackag
     musicSources: 'sources' in policy ? policy.sources : [],
     embeddedOgg: settings.context.musicAvailability.embeddedOgg,
     midiAvailable: PRODUCT_GAMES[settings.gameId].musicCapabilities.midi && hosted?.music.midi.supported !== false,
-    importServer: host?.shared.resourceMode === 'import', remoteOggAdvertised: !!hosted?.music.ogg || splitAssets,
+    importServer: originalResourcesRequireImport(host), remoteOggAdvertised: !!hosted?.music.ogg || splitAssets,
     remoteRevision: metadata.releaseCatalog?.games[settings.gameId]?.revision ?? null,
     installed: generation ? {revision: generation.descriptor.revision, oggFileIds: runtimeOggFileIds(generation.descriptor, input.productId), files: generation.files} : null,
     requested: settings.musicPreference, explicit: settings.musicPreferenceExplicit});
@@ -201,10 +202,12 @@ async function finishPlan(input: GamePreparationInput, initial: RuntimePlan, gua
   // Imported DATA has an independent revision. Its hosted soundtrack is
   // validated by target/hash at acquisition instead of the DATA catalog revision.
   if (generation && settings.context.musicAvailability.audio && oggMusic(settings.musicPreference)
-      && acquisition.baseUrl && host?.shared.resourceMode !== 'import'
-      && runtimeOggFileIds(generation.descriptor, input.productId).length
-      && (await acquisition.readCurrent(generation.game, {gameVersion: settings.gameVersion})).installation?.source === 'local') {
-    music = settings.musicPreference;
+      && runtimeOggFileIds(generation.descriptor, input.productId).length) {
+    const original = acquisition.getOriginalMusicTask?.(generation.game)?.getSnapshot();
+    const converting = original && !original.done && original.generation?.descriptor.revision === generation.descriptor.revision;
+    if (converting || acquisition.baseUrl && !originalResourcesRequireImport(host)
+        && (await acquisition.readCurrent(generation.game, {gameVersion: settings.gameVersion})).installation?.source === 'local')
+      music = settings.musicPreference;
   }
   // A late TH14 spectator may reach any stage before background installation
   // can deliver its music. Use the same full soundtrack as the room preview.

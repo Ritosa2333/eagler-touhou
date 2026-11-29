@@ -42,7 +42,7 @@ th05 使用已有的普通版与多人 Runtime Release，以及 `games/th05/asse
 | `external` | 发布在玩家访问的站点 | 重定向到配对的 Hosted 源站 | 从站点安装 |
 | `import` | 发布 | 不发布在站点 | 导入原版文件或游戏包 |
 
-在 Hosted 站点运行 `npm run host:build -- --game-data-import-only`，可要求玩家导入原版 `.dat` 或游戏包，字体、语言包与音乐仍正常提供下载。低层打包器对应 `--game-data-import-only=1`。该选项与 `--no-download` 互斥，沿用 `hosted` 模式，在 Site Manifest 中声明 `shared.gameDataImportOnly: true`，并从发布产物移除 DATA 与 PC-98 拆分磁盘资源。已部署站点也必须移除旧版本残留的游戏资源文件。
+在 Hosted 站点运行 `bun --bun run host:build --game-data-import-only`，要求玩家导入原版游戏数据和音乐，包括 `.dat`、`thbgm.dat` 或转换后的 OGG。字体、语言包仍可下载。低层打包器对应 `--game-data-import-only=1`。该选项与 `--no-download` 互斥，沿用 `hosted` 模式，在 Site Manifest 中声明 `shared.gameDataImportOnly: true`，并从发布产物移除 DATA、PC-98 拆分磁盘和音乐资源。已部署站点也必须移除旧版本残留的原版资源文件。
 
 安装窗口按作品声明列出必选资源和可选音乐、语言包。取消 OGG 音乐按该作原有的无 OGG 策略处理，取消语言包使用日文。导入支持完整游戏包、已支持作品的原版 DAT、共享字体和标准静态语言包 ZIP；已有曲目声明时也可补入对应 OGG 文件。`import` 模式不发起这些资源的下载。特殊作品的原版 DAT 支持范围沿用各作导入器。
 
