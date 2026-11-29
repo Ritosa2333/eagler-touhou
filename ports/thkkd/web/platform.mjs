@@ -72,24 +72,37 @@ export class Platform {
   bindWasm(core) {
     this.core = core;
     this.renderHeaderPtr = core._thkkd_render_header();
-    this.renderer.bindWasm(core, this.renderHeaderPtr, this.textRenderer, handle => {
+    this.renderer.bindWasm(core, this.renderHeaderPtr, this.textRenderer, (handle, defaultSize) => {
       const style = (handle !== 0 && handle !== 0xffffffff ? this.fonts.get(handle) : this.fonts.get(handle)) || this.fonts.get(0);
-      const size = (handle !== 0 && this.fonts.has(handle)) ? style.size : this.defaultSize;
+      const size = (handle !== 0 && this.fonts.has(handle)) ? style.size : (defaultSize || this.defaultSize);
       return { style, size };
     });
   }
 
+  syncVideoGraph(graph) {
+    const v = graph?.video;
+    if (!v || v.readyState < 2 || v.videoWidth <= 0 || v.videoHeight <= 0) return;
+    if (graph.width !== v.videoWidth || graph.height !== v.videoHeight || !graph.hasDimensions) {
+      graph.width = v.videoWidth;
+      graph.height = v.videoHeight;
+      graph.hasDimensions = true;
+      this.core?._thkkd_set_graph_meta(graph.handle, graph.texId, graph.width, graph.height, 0, 0, 1, 1, 0, 1);
+    }
+    if (v.currentTime !== graph.uploadedTime) {
+      if (!graph.hasUploaded) {
+        graph.hasUploaded = true;
+        this.core?._thkkd_set_graph_meta(graph.handle, graph.texId, graph.width, graph.height, 0, 0, 1, 1, 0, 1);
+      }
+      const gl = this.renderer.gl;
+      gl.bindTexture(gl.TEXTURE_2D, graph.texture);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, v);
+      graph.uploadedTime = v.currentTime;
+    }
+  }
+
   syncVideos() {
     if (!this.videoGraphs.size) return;
-    const gl = this.renderer.gl;
-    for (const graph of this.videoGraphs) {
-      const v = graph.video;
-      if (v && v.readyState >= 2 && v.currentTime !== graph.uploadedTime) {
-        gl.bindTexture(gl.TEXTURE_2D, graph.texture);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, v);
-        graph.uploadedTime = v.currentTime;
-      }
-    }
+    for (const graph of this.videoGraphs) this.syncVideoGraph(graph);
   }
 
   async load(buffer, progress = () => {}) {
@@ -127,12 +140,7 @@ export class Platform {
 
   graph(handle) {
     const graph = this.graphs.get(handle);
-    if (graph?.video && graph.video.readyState >= 2 && graph.video.currentTime !== graph.uploadedTime) {
-      const gl = this.renderer.gl;
-      gl.bindTexture(gl.TEXTURE_2D, graph.texture);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, graph.video);
-      graph.uploadedTime = graph.video.currentTime;
-    }
+    if (graph?.video) this.syncVideoGraph(graph);
     return graph;
   }
 
@@ -222,11 +230,12 @@ export class Platform {
         video.preload = 'auto';
         video.load();
         const texGraph = this.renderer.texture({ width: 1, height: 1, data: new Uint8Array([0, 0, 0, 255]) });
-        const graph = { ...texGraph, video, width: 640, height: 480, alpha: false, playing: false, seekTime: 0, uploadedTime: -1 };
+        const graph = { ...texGraph, handle, video, width: 0, height: 0, alpha: false, playing: false, seekTime: 0, uploadedTime: -1, hasDimensions: false, hasUploaded: false };
         this.graphs.set(handle, graph);
         this.videoGraphs.add(graph);
-        this.core?._thkkd_set_graph_meta(handle, graph.texId, 640, 480, 0, 0, 1, 1, 0, 1);
-        video.addEventListener('seeked', () => { if (this.graphs.has(handle)) this.graph(handle); });
+        this.core?._thkkd_set_graph_meta(handle, 0, 0, 0, 0, 0, 1, 1, 0, 1);
+        video.addEventListener('loadeddata', () => { if (this.graphs.has(handle)) this.syncVideoGraph(graph); });
+        video.addEventListener('seeked', () => { if (this.graphs.has(handle)) this.syncVideoGraph(graph); });
         video.addEventListener('error', () => { if (video.getAttribute('src')) this.emit('error', { error: '视频资源解码失败：' + t[0] }); });
       } else {
         throw Error('图像格式无效：' + t[0]);
@@ -279,17 +288,20 @@ export class Platform {
         }
         return -1;
       }
+      this.missingMusic?.delete(name);
       const handle = this.next++;
       if (bgm) {
         const audio = new Audio(asset.url);
         audio.preload = 'auto';
-        const sound = { bgm: true, audio, playing: false, seekTime: 0, gain: this.bgmGain };
+        const gain = this.context.createGain();
+        gain.connect(this.bgmGain);
+        const sound = { bgm: true, audio, playing: false, seekTime: 0, gain };
         audio.addEventListener('ended', () => { sound.playing = false; });
         audio.addEventListener('error', () => {
           sound.failure = { state: 'error', error: '音乐资源解码失败：' + t[0] };
           this.emit('audio-health', this.audioHealth());
         });
-        try { const media = this.context.createMediaElementSource(audio); media.connect(this.bgmGain); sound.media = media; } catch {}
+        try { const media = this.context.createMediaElementSource(audio); media.connect(gain); sound.media = media; } catch {}
         this.sounds.set(handle, sound);
       } else {
         const gain = this.context.createGain();
@@ -304,7 +316,7 @@ export class Platform {
       if (s) {
         this.stopSound(s);
         s.media?.disconnect();
-        s.gain.disconnect();
+        if (s.gain && s.gain !== this.bgmGain && s.gain !== this.sfxGain) s.gain.disconnect();
         if (s.audio) { s.audio.removeAttribute('src'); s.audio.load(); }
         this.sounds.delete(a[0]);
       }

@@ -250,7 +250,7 @@ export class TextRenderer {
   emitTextInstances(text, style, size, x, y, rgba, edgeRgba, vertical, dx, dy, currentCount) {
     const bucket = this.styleBucket(style, size);
     const pad = bucket.edge + 2;
-    const ox = x - pad;
+    const ox = x - pad + bucket.edge;
     const oy = y - pad;
     const str = String(text);
     const lines = vertical ? null : str.split('\n');

@@ -312,6 +312,7 @@ MenuScenePlatformResult WebHost::invoke(const MenuSceneRequest& r, MenuReplayFor
         break;
     }
     case 0x432c20: out.eax = browser(r); out.writes.push_back({0x8b63f4, word(out.eax)}); break;
+    case 0x4331b0: render_queue.set_default_font_size(decode_i32(arg(0))); out.eax = browser(r); break;
     case 0x437f00: {
         std::string formatted;
         if (!r.texts.empty()) {

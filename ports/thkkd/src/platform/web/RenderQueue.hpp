@@ -44,7 +44,7 @@ struct FreeVertex {
 };
 static_assert(sizeof(FreeVertex) == 40, "FreeVertex size");
 
-// 48 bytes per text command interleaved in exact layer order.
+// 52 bytes per text command interleaved in exact layer order.
 struct TextCmd {
     std::int32_t x, y;
     std::uint32_t rgba;
@@ -55,8 +55,9 @@ struct TextCmd {
     std::uint32_t flags; // bit 0: vertical, bits 1..7: blend_mode
     std::int16_t area_x1, area_y1, area_x2, area_y2;
     float dx, dy;
+    std::int32_t default_size;
 };
-static_assert(sizeof(TextCmd) == 48, "TextCmd size");
+static_assert(sizeof(TextCmd) == 52, "TextCmd size");
 
 // 24 bytes per batch.
 struct RenderBatch {
@@ -111,6 +112,7 @@ public:
 
     int mode = 0;
     int alpha = 255;
+    int default_font_size = 16;
     std::uint8_t bright_r = 255, bright_g = 255, bright_b = 255;
     int area_x1 = 0, area_y1 = 0, area_x2 = 640, area_y2 = 480;
     std::uint32_t packed_area_xy = 0;
@@ -152,7 +154,12 @@ public:
     void clear_graphs() {
         std::fill(graphs.begin(), graphs.end(), GraphMeta{});
         has_viewport = false;
+        default_font_size = 16;
         viewport = {{320,0,0,0, 0,-240,0,0, 0,0,1,0, 320,240,0,1}};
+    }
+
+    void set_default_font_size(int sz) noexcept {
+        default_font_size = sz > 0 ? sz : 1;
     }
 
     void begin_frame() {
@@ -484,21 +491,14 @@ public:
         const std::uint32_t off = static_cast<std::uint32_t>(text_arena.size());
         text_arena.insert(text_arena.end(), str, str + len);
         const std::uint32_t cmd_idx = static_cast<std::uint32_t>(text_cmds.size());
-        const std::uint32_t a = (mode == 0) ? 255u : static_cast<std::uint32_t>(alpha);
-        const std::uint32_t rgba = (((color_rgb >> 16) & 255u))
-                                 | ((((color_rgb >> 8) & 255u)) << 8)
-                                 | ((color_rgb & 255u) << 16)
-                                 | (a << 24);
-        const std::uint32_t edge_rgba = (((edge_rgb >> 16) & 255u))
-                                      | ((((edge_rgb >> 8) & 255u)) << 8)
-                                      | ((edge_rgb & 255u) << 16)
-                                      | (a << 24);
+        const std::uint32_t rgba = current_rgba(color_rgb);
+        const std::uint32_t edge_rgba = current_rgba(edge_rgb);
         text_cmds.push_back({
             x, y, rgba, edge_rgba, font, off, static_cast<std::uint32_t>(len),
             (vertical ? 1u : 0u) | (static_cast<std::uint32_t>(mode) << 1) | (is_utf8 ? 256u : 0u),
             static_cast<std::int16_t>(area_x1), static_cast<std::int16_t>(area_y1),
             static_cast<std::int16_t>(area_x2), static_cast<std::int16_t>(area_y2),
-            motion_dx, motion_dy
+            motion_dx, motion_dy, default_font_size
         });
         batches.push_back({BATCH_TEXT, 0u, static_cast<std::uint32_t>(mode), packed_area_xy, packed_area_wh, cmd_idx, 1u});
     }

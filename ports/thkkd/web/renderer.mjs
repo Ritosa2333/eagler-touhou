@@ -1,7 +1,7 @@
 // WebGL2 GPU 实例化渲染管线：C++ 线性实例缓冲零拷贝直传、SDF 圆环、GL 状态与 Uniform 缓存、支持低延迟画布与单图集文本。
 const INSTANCE_STRIDE = 52; // bytes: 13 * 4
 const FREE_VERT_STRIDE = 40; // bytes: 10 * 4
-const TEXT_CMD_STRIDE = 48; // bytes: 12 * 4
+const TEXT_CMD_STRIDE = 52; // bytes: 13 * 4
 const BATCH_STRIDE = 28; // bytes: 7 * 4
 
 export const rgb = value => [(value >>> 16 & 255) / 255, (value >>> 8 & 255) / 255, (value & 255) / 255, 1];
@@ -291,12 +291,13 @@ export class Renderer {
         const flags = H32[t32 + 7];
         const dx = HF32[t32 + 10];
         const dy = HF32[t32 + 11];
+        const defaultSize = HI32[t32 + 12];
         const bytes = core.HEAPU8.subarray(textArenaPtr + textOff, textArenaPtr + textOff + textLen);
         const decoder = (flags & 256)
           ? (this.utf8Decoder ||= new TextDecoder('utf-8'))
           : (this.gbkDecoder ||= new TextDecoder('gbk'));
         const str = decoder.decode(bytes);
-        const resolved = this.resolveFont ? this.resolveFont(fontHandle) : { style: null, size: 16 };
+        const resolved = this.resolveFont ? this.resolveFont(fontHandle, defaultSize) : { style: null, size: defaultSize || 16 };
         const start = totalGlyphs;
         const emitted = tr.emitTextInstances(str, resolved.style, resolved.size, x, y, rgba, edgeRgba, (flags & 1) !== 0, dx, dy, totalGlyphs);
         this.textBatches[i] = { first: start, count: emitted };

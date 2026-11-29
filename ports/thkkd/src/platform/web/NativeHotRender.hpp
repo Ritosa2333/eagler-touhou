@@ -82,88 +82,20 @@ inline void native_draw_items(NativeDisplayCtx& ctx, GameState& world, RenderQue
     q.clear_motion();
 }
 
-inline void native_draw_bullets(NativeDisplayCtx& ctx, GameState& world, RenderQueue& q,
-                                MotionTracker& motion, bool continuous) {
-    std::uint16_t pass2[1000];
-    std::uint16_t pass3[1000];
-    for (std::uint32_t group = 0; group < 3u; ++group) {
-        const std::uint32_t base = group * 1000u;
-        const std::uint32_t end = base + 1000u;
-        std::uint32_t p2_count = 0, p3_count = 0;
-
-        q.set_blend(0, 255);
-        for (std::uint32_t i = base; i < end; ++i) {
-            const auto& b = world.projectiles.bullets[i];
-            const std::uint32_t state = b.word(0);
-            if (state == 0u || state > 3u) {
-                motion.bullets[i].valid = 0;
-                continue;
-            }
-            const std::uint32_t kind = b.word(4);
-            const std::uint32_t id = b.word(0x38);
-            const double bx = MotionTracker::read_f64(b.data.data() + 0x40);
-            const double by = MotionTracker::read_f64(b.data.data() + 0x48);
-            const auto [dx, dy] = MotionTracker::step_coord(motion.bullets[i], bx, by, id, (state << 16) | kind, continuous);
-            if (state == 1u) {
-                const std::uint32_t blend = b.word(0x2c);
-                const std::uint32_t alpha = b.word(0x30);
-                if (blend == 0u) {
-                    q.set_motion(dx, dy);
-                    ctx.push(i);
-                    native_display_6168a0(ctx);
-                    ctx.pop();
-                } else if (blend == 2u && alpha == 255u) {
-                    pass2[p2_count++] = static_cast<std::uint16_t>(i);
-                } else {
-                    pass3[p3_count++] = static_cast<std::uint16_t>(i);
-                }
-            } else {
-                pass3[p3_count++] = static_cast<std::uint16_t>(i);
-            }
-        }
-
-        if (p2_count > 0u) {
-            q.set_blend(2, 255);
-            for (std::uint32_t k = 0; k < p2_count; ++k) {
-                const std::uint32_t i = pass2[k];
-                const auto& m = motion.bullets[i];
-                const double prev_x = m.x; (void)prev_x;
-                // dx/dy stored per bullet? Recompute directly? No! We can store small dx/dy array or store dx/dy in pass!
-                ctx.push(i);
-                native_display_6168a0(ctx);
-                ctx.pop();
-            }
-        }
-
-        if (p3_count > 0u) {
-            for (std::uint32_t k = 0; k < p3_count; ++k) {
-                const std::uint32_t i = pass3[k];
-                const auto& b = world.projectiles.bullets[i];
-                const std::uint32_t state = b.word(0);
-                ctx.push(i);
-                if (state == 1u) {
-                    q.set_blend(static_cast<int>(b.word(0x2c)), static_cast<int>(b.word(0x30)));
-                    native_display_6168a0(ctx);
-                } else if (state == 2u) {
-                    native_display_6157a0(ctx);
-                } else if (state == 3u) {
-                    native_display_614280(ctx);
-                }
-                ctx.pop();
-            }
-        }
-    }
-    q.clear_motion();
-    q.set_blend(0, 255);
-}
-
 struct HotBulletMotionSlot {
     std::uint16_t index;
     float dx, dy;
 };
 
-inline void native_draw_bullets_smooth(NativeDisplayCtx& ctx, GameState& world, RenderQueue& q,
-                                       MotionTracker& motion, bool continuous) {
+inline void invoke_bullet_draw(NativeDisplayCtx& ctx, void (*fn)(NativeDisplayCtx&), std::uint32_t idx) {
+    ctx.push(idx);
+    ctx.push(0u);
+    fn(ctx);
+    ctx.pop();
+}
+
+inline void native_draw_bullets(NativeDisplayCtx& ctx, GameState& world, RenderQueue& q,
+                                MotionTracker& motion, bool continuous) {
     HotBulletMotionSlot pass2[1000];
     HotBulletMotionSlot pass3[1000];
     for (std::uint32_t group = 0; group < 3u; ++group) {
@@ -189,9 +121,7 @@ inline void native_draw_bullets_smooth(NativeDisplayCtx& ctx, GameState& world, 
                 const std::uint32_t alpha = b.word(0x30);
                 if (blend == 0u) {
                     q.set_motion(dx, dy);
-                    ctx.push(i);
-                    native_display_6168a0(ctx);
-                    ctx.pop();
+                    invoke_bullet_draw(ctx, &native_display_6168a0, i);
                 } else if (blend == 2u && alpha == 255u) {
                     pass2[p2_count++] = {static_cast<std::uint16_t>(i), dx, dy};
                 } else {
@@ -207,9 +137,7 @@ inline void native_draw_bullets_smooth(NativeDisplayCtx& ctx, GameState& world, 
             for (std::uint32_t k = 0; k < p2_count; ++k) {
                 const auto& slot = pass2[k];
                 q.set_motion(slot.dx, slot.dy);
-                ctx.push(static_cast<std::uint32_t>(slot.index));
-                native_display_6168a0(ctx);
-                ctx.pop();
+                invoke_bullet_draw(ctx, &native_display_6168a0, slot.index);
             }
         }
 
@@ -219,21 +147,24 @@ inline void native_draw_bullets_smooth(NativeDisplayCtx& ctx, GameState& world, 
                 const auto& b = world.projectiles.bullets[slot.index];
                 const std::uint32_t state = b.word(0);
                 q.set_motion(slot.dx, slot.dy);
-                ctx.push(static_cast<std::uint32_t>(slot.index));
                 if (state == 1u) {
                     q.set_blend(static_cast<int>(b.word(0x2c)), static_cast<int>(b.word(0x30)));
-                    native_display_6168a0(ctx);
+                    invoke_bullet_draw(ctx, &native_display_6168a0, slot.index);
                 } else if (state == 2u) {
-                    native_display_6157a0(ctx);
+                    invoke_bullet_draw(ctx, &native_display_6157a0, slot.index);
                 } else if (state == 3u) {
-                    native_display_614280(ctx);
+                    invoke_bullet_draw(ctx, &native_display_614280, slot.index);
                 }
-                ctx.pop();
             }
         }
     }
     q.clear_motion();
     q.set_blend(0, 255);
+}
+
+inline void native_draw_bullets_smooth(NativeDisplayCtx& ctx, GameState& world, RenderQueue& q,
+                                       MotionTracker& motion, bool continuous) {
+    native_draw_bullets(ctx, world, q, motion, continuous);
 }
 
 struct EnemyMotionBridge {
