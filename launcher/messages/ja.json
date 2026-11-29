@@ -1,6 +1,5 @@
 {
-  "installResources_title": "{game}をインストール",
-  "installResources_intro": "必要な内容を選択するか、端末からインポートできます。",
+  "installResources_title": "インストール",
   "installResources_data": "ゲームデータ（thxx.dat / 複数の.dat）",
   "installResources_required": "必須",
   "installResources_optional": "任意",
@@ -2697,5 +2696,6 @@
   "game_spellCards": "スペルカード取得",
   "game_spellAllLoadouts": "全機体・全難易度の合計",
   "game_noSpellStats": "このセーブのスペルカード取得記録は利用できません",
-  "installResources_music": "音楽（thbgm.dat）"
+  "installResources_music": "音楽（thbgm.dat）",
+  "installResources_multiSelect": "注意：複数のファイルを選択できます。"
 }

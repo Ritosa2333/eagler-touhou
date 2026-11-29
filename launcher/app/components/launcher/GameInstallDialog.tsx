@@ -1,5 +1,5 @@
 import {useEffect, useId, useRef, useState} from 'react';
-import {AlertTriangle, Download, Upload, PackageOpen, Type, Music2, Languages, CircleCheck, FolderInput} from 'lucide-react';
+import {AlertTriangle, CircleAlert, Download, Upload, PackageOpen, Type, Music2, Languages, CircleCheck, FolderInput} from 'lucide-react';
 import {Dialog, DialogContent, DialogDescription, DialogTitle} from '../../ui/dialog';
 import {Button, Check} from '../../ui/controls';
 import {useLocale} from '../../i18n';
@@ -7,8 +7,6 @@ import type {BrowserSession} from '../../session/browser-session';
 import type {GameDownload} from '../../models/game-downloads';
 import type {GameInstallPlan, InstallResource} from '../../services/game-installation';
 import {preparationErrorText} from '../../services/package-acquisition';
-import {PRODUCT_GAMES} from '../../../src/contracts/product-catalog.mts';
-import {bookGameArtwork} from './book-artwork';
 import './game-install-dialog.css';
 
 export function GameInstallDialog({session,job,onClose}: {session:BrowserSession;job:GameDownload;onClose():void}) {
@@ -72,11 +70,7 @@ export function GameInstallDialog({session,job,onClose}: {session:BrowserSession
   return <Dialog open onOpenChange={open=>{if (!open && !busy) onClose();}}>
     <DialogContent className="game-install-dialog" showClose={!busy}
       onCloseAutoFocus={event=>{event.preventDefault();document.getElementById('launch')?.focus({preventScroll:true});}}>
-      <header className="install-game-heading">
-        <img src={bookGameArtwork(job.game)} alt="" width="64" height="64"/>
-        <DialogTitle>{t('installResources.title',{game:PRODUCT_GAMES[job.game].title})}</DialogTitle>
-      </header>
-      <DialogDescription>{t('installResources.intro')}</DialogDescription>
+      <DialogTitle>{t('installResources.title')}</DialogTitle>
       {!plan && !error && <p role="status">{t('player.loading')}</p>}
       {plan && <>
         <section aria-labelledby={`${id}-required`}>
@@ -119,6 +113,8 @@ export function GameInstallDialog({session,job,onClose}: {session:BrowserSession
       <input ref={picker} type="file" multiple hidden accept=".dat,.data,.zip,.rar,.7z,.wav,.ogg,.ttc,.otf,.ttf"
         onChange={event=>{const files=Array.from(event.target.files??[]);event.target.value='';void importSelection(files);}}/>
       <footer>
+        <DialogDescription className="install-import-hint"><CircleAlert aria-hidden="true"/>{t('installResources.multiSelect')}</DialogDescription>
+        <div className="install-resource-actions">
         <Button disabled={busy || !!lockedFiles && !password} onClick={()=>{if(lockedFiles)void importSelection(lockedFiles);else picker.current?.click();}}><Upload aria-hidden="true"/>{t('action.import')}</Button>
         <Button variant="primary" disabled={busy || !plan || blocked} onClick={()=>{
           if (!plan) return;
@@ -128,6 +124,7 @@ export function GameInstallDialog({session,job,onClose}: {session:BrowserSession
           session.downloads.enqueue({...job,music:withMusic,languages:languages.filter(id=>plan.languages.some(entry=>entry.id===id))});
           onClose();
         }}><Download aria-hidden="true"/>{t('action.download')}</Button>
+        </div>
       </footer>
     </DialogContent>
   </Dialog>;

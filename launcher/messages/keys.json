@@ -1,7 +1,7 @@
 {
+  "installResources.multiSelect": {"id": "installResources_multiSelect", "params": []},
   "installResources.music": {"id": "installResources_music", "params": []},
-  "installResources.title": {"id": "installResources_title", "params": ["game"]},
-  "installResources.intro": {"id": "installResources_intro", "params": []},
+  "installResources.title": {"id": "installResources_title", "params": []},
   "installResources.data": {"id": "installResources_data", "params": []},
   "installResources.required": {"id": "installResources_required", "params": []},
   "installResources.optional": {"id": "installResources_optional", "params": []},
