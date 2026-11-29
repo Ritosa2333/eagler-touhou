@@ -113,6 +113,7 @@ internal static class Program
 		public override SyntaxNode VisitBinaryExpression(BinaryExpressionSyntax node)
 		{
 			bool isDouble = false;
+			bool isMultiply = node.Kind() == SyntaxKind.MultiplyExpression;
 			switch (node.Kind())
 			{
 				case SyntaxKind.AddExpression:
@@ -123,6 +124,43 @@ internal static class Program
 					isDouble = IsDouble(node);
 					break;
 			}
+			if (isDouble && isMultiply)
+			{
+				// a * cos(x): the retail multiplies by the 64-bit transcendental result
+				// that is still in the x87 register, not by its 53-bit double.
+				ExpressionSyntax other;
+				InvocationExpressionSyntax call;
+				if (TryGetTranscendental(node.Right, out call))
+				{
+					other = node.Left;
+				}
+				else if (TryGetTranscendental(node.Left, out call))
+				{
+					other = node.Right;
+				}
+				else
+				{
+					call = null;
+					other = null;
+				}
+				if (call != null && IsDouble(other))
+				{
+					var name = ((MemberAccessExpressionSyntax)call.Expression).Name.Identifier.Text;
+					var visitedOther = (ExpressionSyntax)Visit(other);
+					var visitedArg = (ExpressionSyntax)Visit(call.ArgumentList.Arguments[0].Expression);
+					Count++;
+					return SyntaxFactory.InvocationExpression(
+						SyntaxFactory.MemberAccessExpression(
+							SyntaxKind.SimpleMemberAccessExpression,
+							SyntaxFactory.IdentifierName("Thsss.Numerics.X87Math"),
+							SyntaxFactory.IdentifierName(name == "Cos" ? "MulCos" : "MulSin")),
+						SyntaxFactory.ArgumentList(SyntaxFactory.SeparatedList(new[]
+						{
+							SyntaxFactory.Argument(visitedOther),
+							SyntaxFactory.Argument(visitedArg)
+						})));
+				}
+			}
 			var visited = (BinaryExpressionSyntax)base.VisitBinaryExpression(node);
 			if (!isDouble)
 			{
@@ -130,6 +168,27 @@ internal static class Program
 			}
 			Count++;
 			return Wrap(visited);
+		}
+
+		private static bool TryGetTranscendental(ExpressionSyntax node, out InvocationExpressionSyntax call)
+		{
+			call = node as InvocationExpressionSyntax;
+			if (call == null)
+			{
+				return false;
+			}
+			var member = call.Expression as MemberAccessExpressionSyntax;
+			if (member == null || member.Expression.ToString() != "Thsss.Numerics.X87Math")
+			{
+				return false;
+			}
+			var name = member.Name.Identifier.Text;
+			if ((name != "Cos" && name != "Sin") || call.ArgumentList.Arguments.Count != 1)
+			{
+				call = null;
+				return false;
+			}
+			return true;
 		}
 
 		// Compound assignments compile to the same x87 operations, so `x += y` on a

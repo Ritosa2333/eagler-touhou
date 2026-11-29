@@ -242,46 +242,75 @@ namespace Thsss.Numerics
             return Math.Sqrt(x);
         }
 
+        // Products of a double with a transcendental keep the x87's 64-bit
+        // significand on the retail: the internal call returns in ST0 and the
+        // multiply happens before anything stores the 53-bit result. MulCos and
+        // MulSin feed the extended value into the product.
+        public static double MulCos(double a, double x)
+        {
+            DD value;
+            if (!TryReduceValue(x, false, out value))
+            {
+                return Round24(a * Cos(x));
+            }
+            return Round24(RoundToDouble64(Mul(new DD(a, 0.0), value)));
+        }
+
+        public static double MulSin(double a, double x)
+        {
+            DD value;
+            if (!TryReduceValue(x, true, out value))
+            {
+                return Round24(a * Sin(x));
+            }
+            return Round24(RoundToDouble64(Mul(new DD(a, 0.0), value)));
+        }
+
         private static double Reduce(double x, bool wantSin)
         {
-            if (double.IsNaN(x))
+            DD value;
+            if (!TryReduceValue(x, wantSin, out value))
             {
-                return x;
+                return wantSin ? Math.Sin(x) : Math.Cos(x);
             }
-            if (double.IsInfinity(x))
+            return RoundToDouble64(value);
+        }
+
+        private static bool TryReduceValue(double x, bool wantSin, out DD value)
+        {
+            value = default(DD);
+            if (double.IsNaN(x) || double.IsInfinity(x))
             {
-                return double.NaN;
+                return false;
             }
             double ax = Math.Abs(x);
             if (ax == 0.0)
             {
-                return wantSin ? x : 1.0;
+                value = wantSin ? new DD(x, 0.0) : new DD(1.0, 0.0);
+                return true;
             }
             if (ax >= OutOfRange)
             {
-                // The hardware sets C2 and leaves the CRT to reduce; the game
-                // never reaches this, so keep the CRT here too.
-                return wantSin ? Math.Sin(x) : Math.Cos(x);
+                return false;
             }
-
             DD scaled = Mul(new DD(x, 0.0), TWO_OVER_PIDD);
             double n = Math.Round(scaled.Hi);
             double delta = Math.Round(scaled.Hi - n + scaled.Lo);
             int quadrant = (int)(((long)n + (long)delta) & 3L);
             DD r = Remainder(x, n, delta);
-
             bool useCosine = (quadrant == 1 || quadrant == 3);
             if (!wantSin)
             {
                 useCosine = !useCosine;
             }
-            DD value = useCosine ? CosPoly(r) : SinPoly(r);
+            DD poly = useCosine ? CosPoly(r) : SinPoly(r);
             bool negate = wantSin ? (quadrant >= 2) : (quadrant == 1 || quadrant == 2);
             if (negate)
             {
-                value = Neg(value);
+                poly = Neg(poly);
             }
-            return RoundToDouble64(value);
+            value = poly;
+            return true;
         }
 
         // r = x - (n + delta) * (pi66/2) to well past the 64 bits the x87 keeps.

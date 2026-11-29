@@ -426,6 +426,17 @@ namespace THSSS.Observe
 					json.Append(",\"dd\":").Append(D64(Get(item, "DirectionDegree")));
 					json.Append(",\"sx\":").Append(F32(Get(item, "scaleX")).ToString(CultureInfo.InvariantCulture));
 					json.Append(",\"sy\":").Append(F32(Get(item, "scaleY")).ToString(CultureInfo.InvariantCulture));
+					// Emitter inputs, so a spawn a float ulp away from the retail can be
+					// traced to the value that produced it.
+					json.Append(",\"er\":").Append(F32(Get(item, "EmitRadius")).ToString(CultureInfo.InvariantCulture));
+					json.Append(",\"rg\":").Append(F32(Get(item, "Range")).ToString(CultureInfo.InvariantCulture));
+					json.Append(",\"wy\":").Append(AsInt(Get(item, "Way")).ToString(CultureInfo.InvariantCulture));
+					json.Append(",\"rr\":").Append(F32(Get(item, "RanRadius")).ToString(CultureInfo.InvariantCulture));
+					json.Append(",\"ed\":").Append(F32(Get(item, "EmitDirection")).ToString(CultureInfo.InvariantCulture));
+					json.Append(",\"rd\":").Append(D64(Get(item, "RadiusDirection")));
+					json.Append(",\"rrd\":").Append(F32(Get(item, "RanRadiusDirection")).ToString(CultureInfo.InvariantCulture));
+					json.Append(",\"rx\":").Append(F32(Get(item, "RanX")).ToString(CultureInfo.InvariantCulture));
+					json.Append(",\"ry\":").Append(F32(Get(item, "RanY")).ToString(CultureInfo.InvariantCulture));
 					json.Append('}');
 				}
 			}
