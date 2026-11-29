@@ -225,7 +225,17 @@ namespace Thsss.Browser
 				return 0;
 			}
 			KeyboardStateMap.Down.Clear();
-			return game.OpenWorkspaceReplay(path, stage) ? 1 : 0;
+			// The retail parses stage and script data before its x87 precision control
+			// drops to single, so the load itself stays at full double precision.
+			Thsss.Numerics.X87Math.Round24Enabled = false;
+			try
+			{
+				return game.OpenWorkspaceReplay(path, stage) ? 1 : 0;
+			}
+			finally
+			{
+				Thsss.Numerics.X87Math.Round24Enabled = true;
+			}
 		}
 
 		public static int ReplayStep(int render)

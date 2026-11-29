@@ -103,8 +103,17 @@ namespace Thsss.Numerics
 
         // Rounds to the 24-bit significand the retail x87 delivers for basic
         // arithmetic while its precision control is set to single.
+        // The retail switches its x87 precision control to single when the native
+        // graphics path initialises, which happens after the stage data is loaded.
+        // The host therefore enables the rounding at the first simulated tick.
+        public static bool Round24Enabled = true;
+
         public static double Round24(double value)
         {
+            if (!Round24Enabled)
+            {
+                return value;
+            }
             return (double)(float)value;
         }
 

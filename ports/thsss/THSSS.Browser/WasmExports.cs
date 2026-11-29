@@ -40,6 +40,14 @@ namespace Thsss.Browser
 			return boot.IsCompletedSuccessfully ? 1 : 0;
 		}
 
+		// Diagnostic: lets a capture confirm that the running module applies the
+		// retail 24-bit rounding to double arithmetic.
+		[UnmanagedCallersOnly(EntryPoint = "thsss_round_probe")]
+		public static double RoundProbe(double value)
+		{
+			return Thsss.Numerics.X87Math.Round24(value);
+		}
+
 		[UnmanagedCallersOnly(EntryPoint = "thsss_frame")]
 		public static void Frame()
 		{

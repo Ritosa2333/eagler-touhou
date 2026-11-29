@@ -16,6 +16,7 @@ try {
   const runtime = await prepareRuntime({captureKeys: false});
   const module = runtime.module;
   module._thsss_start();
+globalThis.__roundProbe = module._thsss_round_probe(1 / 3);
   const readyAt = performance.now();
   while (module._thsss_ready() === 0) {
     if (performance.now() - readyAt > 180000) throw Error("runtime not ready");
@@ -78,7 +79,7 @@ try {
     }
     const line = take(module._thsss_replay_state());
     const row = JSON.parse(line || "{}");
-    if (row.record) rows.push(row);
+    if (row.record) { if (total === 0 && rows.length === 0) row.roundProbe = globalThis.__roundProbe; rows.push(row); }
     if (row.ended && !row.record) { complete = true; break; }
     flush(false);
   }
