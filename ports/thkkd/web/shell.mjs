@@ -208,20 +208,33 @@ function getReplay() {
     },
     state() {
       const frame = core._thkkd_word(0xb43110), total = Math.max(0, (activeReplay?.count || 1) - 1);
-      return { frame: Math.min(total, frame), total, ended: frame >= total };
+      return { frame: Math.min(total, frame), total, ended: frame >= total, stage: 0, startStage: 0 };
     },
     stopLoop() { cancelAnimationFrame(raf); lastTime = null; accumulator = 0; presentationClock.reset(); replayPresentationClock.reset(); },
     present() {
       platform.syncVideos();
       platform.renderer.present(replayPresentationClock.alpha(performance.now(), playbackState, options.limitPresentationTo60));
     },
+    async relocate(from, to) {
+      const a = core.FS.readFile(saveRoot + '/' + path(from)), b = core.FS.readFile(saveRoot + '/' + path(to));
+      if (a.length !== b.length || a.some((value, i) => value !== b[i])) throw Error('目标录像与当前录像内容不一致');
+      activeReplay.path = to;
+    },
     async close() { await stop('success'); },
-    setAudioMuted(muted) { platform.setSeeking(muted); },
+    audioState({ paused, hidden, seeking, ended }) {
+      const stop = paused || hidden || ended;
+      platform.playbackPaused = stop;
+      platform.setSeeking(seeking);
+      if (stop && (!platform.suspended || platform.context.state === 'running')) void platform.suspend();
+      else if (!stop && !seeking && (platform.suspended || platform.context.state !== 'running')) void platform.resume();
+      return seeking || stop || platform.context.state === 'running';
+    },
     onState(playback) {
       playbackState = playback;
       replayPresentationClock.setPlayback(playback);
       emit('runtime-info', { playback });
     },
+    onError: fatal,
   });
   return replayBridge;
 }
@@ -349,7 +362,7 @@ for (const [name, down] of [['keydown', true], ['keyup', false]]) {
 
 const clear = () => { input.clear(); lastTime = null; accumulator = 0; presentationClock.reset(); replayPresentationClock.reset(); };
 addEventListener('blur', clear);
-document.addEventListener('visibilitychange', () => { clear(); if (document.hidden) void platform?.suspend(); else void platform?.resume(); });
+document.addEventListener('visibilitychange', () => { clear(); if (document.hidden) void platform?.suspend(); else if (!platform?.playbackPaused) void platform?.resume(); });
 addEventListener('pagehide', () => { clear(); launched = false; cancelAnimationFrame(raf); display.dispose(); void sync(false); void platform?.destroy(); });
 
 const initialized = (async () => {

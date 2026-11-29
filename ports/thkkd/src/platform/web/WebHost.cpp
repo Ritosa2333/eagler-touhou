@@ -9,9 +9,10 @@
 
 EM_JS(int, thkkd_platform, (unsigned api, const unsigned* args, unsigned count, const char* const* texts, const unsigned* lengths, unsigned text_count, const unsigned char* bytes, unsigned byte_count), {
     const a = Array.from(HEAPU32.subarray(args >>> 2, (args >>> 2) + count));
-    const t = Array.from(HEAPU32.subarray(texts >>> 2, (texts >>> 2) + text_count), (p, i) => UTF8ToString(p, HEAPU32[(lengths >>> 2) + i]));
+    const decoder = Module.thkkdDecoder || (Module.thkkdDecoder = new TextDecoder('gbk'));
+    const t = Array.from(HEAPU32.subarray(texts >>> 2, (texts >>> 2) + text_count), (p, i) => decoder.decode(HEAPU8.subarray(p, p + HEAPU32[(lengths >>> 2) + i])));
     const b = HEAPU8.subarray(bytes, bytes + byte_count);
-    return Module.thkkdPlatform.call(api, a, t, b);
+    return Module.thkkdPlatform.call(api, a, t, b) | 0;
 });
 EM_JS(void, thkkd_div_handles, (unsigned* output, unsigned count), {
     HEAPU32.set(Module.thkkdPlatform.divHandles.slice(0, count), output >>> 2);

@@ -407,6 +407,7 @@ export class Platform {
       [0xffffffff, { size: 12, weight: 400, edge: 1, antialias: true, italic: false }],
     ]);
     this.defaultSize = 16;
+    this.playbackPaused = false;
     this.pausedAudio = [];
     if (this.fpsLabel) this.fpsLabel.hidden = true;
   }
