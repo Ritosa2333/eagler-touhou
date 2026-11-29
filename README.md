@@ -26,15 +26,19 @@ Eagler Touhou 是一个**重建**（主要是行为还原）、**移植**、**�
 
 ## 适配情况
 
-![各作品的还原、移植、增强和多人联机进度](docs/touhou-progress.svg)
+[![各作品的还原、移植、Web 适配和多人联机进度](docs/touhou-progress.svg)](docs/TOUHOU_PROGRESS.md)
 
 生成自[游戏还原和适配总进度表](docs/TOUHOU_PROGRESS.md)。
 
-如果您已经着手做某作了，欢迎提交 Issue 或 PR 更新进度表。
+如果您已经着手做某作了，直接提交修改表格的 Issue 或 PR。记得重新生成这张图。
+
+如果您对原作逆向或原作/东二适配感兴趣，欢迎加入我们的 [Discord](https://discord.gg/HwVz9ZTSF) 或 [QQ 群](https://qm.qq.com/q/eeUrxIltug?from=tim)！
 
 ## 参与开发
 
-[贡献指南](CONTRIBUTING.md) | [作品接入与验收](docs/README.md)
+**[贡献指南](CONTRIBUTING.md)**
+
+接入新作品、修复问题或补齐功能时，查[开发与验收](docs/README.md)。
 
 ## 自行托管
 
@@ -42,7 +46,7 @@ Eagler Touhou 是一个**重建**（主要是行为还原）、**移植**、**�
 > 账号服务端及其 `/api/` 的实现是闭源的。\
 > 不过，即使关闭账号功能，您自行搭建的站点也完全可以支持多人游戏。
 
-[从源码组装自己的站点](launcher/docs/SELF_HOSTING.md)
+[从源码组装自己的站点](launcher/docs/SELF_HOSTING.md) | [更新官方站点](launcher/docs/RELEASE.md)
 
 ## 许可证
 
