@@ -5039,13 +5039,13 @@
       "game": "th16",
       "variant": "normal",
       "directory": "ports/th16",
-      "sourceDigest": "55cb9d188558da57871cad2327b2c243b983ed00a8fd7bce414ae9e8d6c8eca0",
+      "sourceDigest": "a4e50b5bcb274a328f01d95689de30986bed2cdeeefeedb3306bd68066afca12",
       "sourceSelection": "build-entrypoint",
       "dependencies": [],
-      "translationUnits": 54,
+      "translationUnits": 62,
       "features": {
-        "thcrap": false,
-        "thprac": false
+        "thcrap": true,
+        "thprac": true
       },
       "command": [
         "node",
@@ -5225,67 +5225,6 @@
           ],
           "complete": true,
           "status": "passed"
-        },
-        {
-          "status": "passed",
-          "complete": true,
-          "environment": "rootless Podman th16-dev --rm; Node 24.22.3; emsdk 6.0.9; wasi-sdk 34; Linux x86_64",
-          "id": "th16-build-plan",
-          "level": "build",
-          "checks": [
-            "BUILD-02"
-          ],
-          "command": [
-            "node",
-            "launcher/scripts/build-runtime.mjs",
-            "--game=th16",
-            "--variant=normal",
-            "--emsdk=/opt/emsdk",
-            "--dry-run"
-          ],
-          "evidence": {
-            "sha256": "08828a77981989cd8feaf14dd75e82bc41964698e8dad857b05ca6b67f4b4504",
-            "record": "archive/th16-delivery-20261123/README.md"
-          }
-        },
-        {
-          "status": "passed",
-          "complete": true,
-          "environment": "rootless Podman th16-dev --rm; Node 24.22.3; emsdk 6.0.9; wasi-sdk 34; Linux x86_64",
-          "id": "th16-build-runtime",
-          "level": "build",
-          "checks": [
-            "BUILD-03"
-          ],
-          "command": [
-            "node",
-            "launcher/scripts/build-runtime.mjs",
-            "--game=th16",
-            "--variant=normal",
-            "--emsdk=/opt/emsdk"
-          ],
-          "evidence": {
-            "sha256": "3f9502c4d00588ecb2bda3bae43bbb888c77164f10467ba9be247f3f05072367",
-            "record": "archive/th16-delivery-20261123/README.md"
-          }
-        },
-        {
-          "status": "passed",
-          "complete": true,
-          "environment": "rootless Podman th16-dev --rm; Node 24.22.3; emsdk 6.0.9; wasi-sdk 34; Linux x86_64",
-          "id": "th16-package-runtime",
-          "level": "package",
-          "checks": [
-            "BUILD-04"
-          ],
-          "command": [
-            "node",
-            "ports/th16/portable/package-eagler.mjs"
-          ],
-          "evidence": {
-            "sha256": "0660ebfd5ce033cb6b07ae628c77e91945c2625a899dde0cf4efe806b5a6532e",
-            "record": "archive/th16-delivery-20261123/README.md"
-          }
         }
       ]
     },
