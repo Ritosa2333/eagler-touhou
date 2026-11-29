@@ -1,0 +1,39 @@
+{
+  "schema": "thkkd/singleplayer-validation/1",
+  "date": "2026-11-29",
+  "implementationBase": "e6c32e03",
+  "scope": "r11 启动器退出、资源清单、书架封面与存档导入文案对齐",
+  "runtime": {
+    "game": "thkkd",
+    "protocol": "eagler-touhou/1",
+    "variant": "normal",
+    "buildId": "e57fc121d86828388387cbb0ade765cefb964ca1c56da769b96faf6dbd0ade11",
+    "features": {
+      "thprac": false,
+      "languages": false,
+      "focusHitbox": false
+    }
+  },
+  "wasm": {
+    "bytes": 6240476,
+    "sha256": "c0e84d19314d49b2f6886d93109948d1f3eb6ba25abd5e349903674a18fee223"
+  },
+  "data": {
+    "bytes": 262787076,
+    "sha256": "a76c17e91014722204467ff0602ed8eedc36402c360b8374eddfb3e66cf24635",
+    "layout": "sha256-ccd958101cf8a6f2e84fd0c60e215651eede4690f40f109044cee32973b4f273"
+  },
+  "tests": {
+    "filesUi": {
+      "sha256": "ff00b0d77bfbc8bf90fed6501a54d39b4ab313eaa735eba059561b3285230bb6",
+      "record": "ports/thkkd/build/quality-mp/files-ui/result.json"
+    },
+    "typecheck": "tsc ui-rewrite and tools passed",
+    "i18n": "2653 messages",
+    "productCatalog": "launcher/tests/test-product-catalog.mjs",
+    "exit": {
+      "sha256": "b0fc0989bcc52c90469543412a99d5c678e54ed75a61e49f7bb43301774be6f3",
+      "record": "ports/thkkd/build/r11-exit/result.json"
+    }
+  }
+}
