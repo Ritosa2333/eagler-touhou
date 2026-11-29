@@ -154,6 +154,23 @@ bool StageWorld::consumeFrozenBullet(std::uint32_t slot,std::uint32_t identifier
     if(!bullets_.consume(slot,identifier,error))return false;
     if(phaseSpell_)spell::frozen(*phaseSpell_);return true;
 }
+bool StageWorld::spawnIceShard(bullet::Position position,std::string& error){
+    if(executing_||!started_||!bulletsConfigured_||!error_.empty()){
+        error="ice shard requires a healthy world before enemy passes";return false;
+    }
+    const auto& profile=bullet::Profile::iceShard();
+    bullet::Emitter emitter;
+    emitter.type=profile.type;
+    emitter.positionX=position.x;emitter.positionY=position.y;emitter.positionZ=position.z;
+    const auto signedUnit=float(double(effectGameRandom32())/2147483648.0-1.0);
+    emitter.angle=float(double(signedUnit)*3.1415927410125732);
+    emitter.speed=2;emitter.count=1;emitter.layers=1;emitter.transformSound=-1;
+    emitter.extension0.type=2;emitter.extension0.parameterA=1;
+    auto& deceleration=emitter.laterExtensions.front();
+    deceleration.type=4;deceleration.parameterA=60;
+    deceleration.parameterR=-0.01666666753590107f;deceleration.parameterS=-999;
+    return bullets_.emit(emitter,profile,playerPosition_,0,error);
+}
 bool StageWorld::cancelAllBullets(bullet::Manager::Cancellation cancellation,std::string& error){
     error.clear();
     if(executing_||!started_||!bulletsConfigured_||!error_.empty()){error="bullet cancellation requires a healthy world before enemy passes";return false;}

@@ -13,7 +13,7 @@ test('owning ice host retains native lists, delayed contacts, cloned bullets, ma
  const output=path.join(root,'artifacts/tests/ice-host.cjs');
  const build=spawnSync(python,[compiler,'tests/native/ice-host.cpp','src/game/IceHost.cpp','src/game/IceBirthRules.cpp','src/game/IceMaskRules.cpp','src/game/IceContact.cpp',
  'src/game/BulletVisuals.cpp','src/game/BulletRules.cpp','src/animation/AnmLogic.cpp','src/animation/AnmScene.cpp',
- '-Isrc','-std=c++20','-O1','-Wall','-Wextra','-Werror','-fexceptions','-fno-fast-math','-ffp-contract=off','-fsanitize=undefined','-fno-sanitize-recover=all','-sENVIRONMENT=node','-sNODERAWFS=1','-sEXIT_RUNTIME=1','-o',output],{cwd:root,env,encoding:'utf8',timeout:180000});
+ '-Isrc','-std=c++20','-O1','-Wall','-Wextra','-Werror','-fexceptions','-fno-fast-math','-ffp-contract=off','-fsanitize=undefined','-fno-sanitize-recover=all','-sENVIRONMENT=node','-sNODERAWFS=1','-sEXIT_RUNTIME=1','-sINITIAL_MEMORY=33554432','-o',output],{cwd:root,env,encoding:'utf8',timeout:180000});
  assert.equal(build.status,0,build.stdout+build.stderr);
  const catalog=JSON.parse(fs.readFileSync(path.join(root,'local/catalog.json'))),directory=path.dirname(path.join(root,'local',catalog.variants.ja.manifest));
  const masks=JSON.parse(fs.readFileSync(path.join(directory,'animations/ice-masks.json'))),maskFile=path.join(root,'artifacts/tests/ice-masks.bin');

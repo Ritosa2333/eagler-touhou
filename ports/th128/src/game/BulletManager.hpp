@@ -26,6 +26,7 @@ struct Profile {
     std::int32_t script = -1;
     std::int32_t secondaryScript = 0;
     SpawnPrefixProfile tail;
+    static const Profile& iceShard() noexcept;
     bool load(const void* bytes, std::size_t size, std::string& error);
     bool loadTyped(int selectedType,const void* bytes,std::size_t size,std::string& error);
     std::optional<std::int32_t> remap(std::int32_t color, std::int32_t sprite) const;

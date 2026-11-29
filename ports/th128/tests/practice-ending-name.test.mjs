@@ -50,3 +50,13 @@ test('older practice replays carry over after updating normal tools with the sam
   assert.equal(practiceReplayMatchesRuntime(before,after),true);
   assert.equal(practiceReplayMatchesRuntime(before,{...after,resourceSHA256:'b'.repeat(64)}),false);
 });
+
+test('known practice replays can keep their pre-shatter laser rules with the same resources',()=>{
+  const recorded={coreSHA256:'a6eeec124b0102d0d25c2b2088f17fef039fdc332626fc92822569911cf72e50',resourceSHA256:'a'.repeat(64)};
+  const current={...recorded,coreSHA256:'b'.repeat(64)};
+  const legacy={legacyLaserIce:true};
+  assert.equal(practiceReplayMatchesRuntime(recorded,current),false);
+  assert.equal(practiceReplayMatchesRuntime(recorded,current,legacy),true);
+  assert.equal(practiceReplayMatchesRuntime(current,recorded,legacy),false);
+  assert.equal(practiceReplayMatchesRuntime(recorded,{...current,resourceSHA256:'c'.repeat(64)},legacy),false);
+});

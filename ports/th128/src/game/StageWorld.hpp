@@ -99,6 +99,7 @@ public:
     bool setBulletType25Conversion(bullet::Manager::Constructor owner,std::string& error);
     bool cancelAllBullets(bullet::Manager::Cancellation cancellation,std::string& error);
     bool consumeFrozenBullet(std::uint32_t slot,std::uint32_t identifier,std::string& error);
+    bool spawnIceShard(bullet::Position position,std::string& error);
     bool enableLocalEnemyPasses(std::string& error);
     bool positionIntegrated() const;
     bool configurationOpen() const;

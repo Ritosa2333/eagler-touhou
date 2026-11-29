@@ -1,4 +1,5 @@
 #include "game/IceHost.hpp"
+#include "game/LaserLineHost.hpp"
 #include "engine/Random.hpp"
 #include <cassert>
 #include <fstream>
@@ -74,5 +75,42 @@ int main(int count,char** arguments){
     require(largeHost.tick(std::span(&large,1),error),error);assert(consumed==1&&largeHost.statistics().converted==1&&largeHost.statistics().pixels>1000);
     const auto largeIce=largeHost.objects();assert(std::any_of(largeIce.begin(),largeIce.end(),[](const auto& item){return item.mode==0&&item.value==22&&item.maskSelector==4;}));
     const auto largeDraws=largeHost.draws();assert(std::any_of(largeDraws.begin(),largeDraws.end(),[](const auto& draw){return draw.bank==0&&draw.state.script==72&&draw.state.sprite==371;}));
+
+    const auto addFrozenCandidate=[&](unsigned id,float x){
+        th128::bullet::BulletVisuals::CreateInfo info;info.spriteRemap={0,0,0,0};
+        const auto visual=visuals.create(info,error);require(bool(visual),error);
+        animations.emplace(id,*visual);
+        auto birth=large;birth.id=id;birth.type=8;birth.state.position={x,200,0};
+        birth.state.hitboxSize=4;birth.state.auxiliarySize=10;live.push_back(birth);
+    };
+    live.clear();addFrozenCandidate(92,50);addFrozenCandidate(93,52);
+    std::vector<th128::ice::Position> shards;
+    auto laserServices=services;
+    laserServices.shard=[&](auto position,std::string&){shards.push_back(position);return true;};
+    th128::ice::Host laserHost;
+    require(laserHost.configure(ice,masks,visuals,laserServices,error),error);
+    require(laserHost.activate(10000,{0,200,0},error),error);
+    require(laserHost.tick(live,error),error);
+    th128::laser::LineSnapshot beam;beam.source={36,200,0};beam.length=32;
+    const auto freezeArea=laserHost.statistics().pixels;
+    const auto shoot=[&](th128::bullet::Position player){
+        require(laserHost.tick({},std::span(&beam,1),player,error),error);
+    };
+    shoot({0,200,0});shoot({0,200,0});assert(laserHost.statistics().objects==3);
+    beam.nativeState=3;shoot({0,200,0});assert(laserHost.statistics().objects==3);
+    beam.nativeState=2;beam.retirement7c=1;shoot({0,200,0});assert(laserHost.statistics().objects==3);
+    beam.retirement7c=0;
+    const auto soundCount=sounds.size();
+    const auto expireCount=expired,damageCount=damage;
+    shoot({0,200,0});assert(laserHost.statistics().objects==2&&laserHost.statistics().pixels<freezeArea);
+    assert(shards.size()==1&&shards.front().x==52&&sounds.size()==soundCount+1&&sounds.back()==28);
+    shoot({50,200,0});assert(laserHost.statistics().objects==1&&laserHost.statistics().pixels==0&&shards.size()==1);
+    assert(expired==expireCount&&damage==damageCount);
+
+    beam.source={-32,200,0};
+    shoot({0,200,0});assert(laserHost.statistics().objects==1);
+    while(laserHost.statistics().elapsed<39)shoot({0,200,0});
+    shoot({0,200,0});assert(laserHost.statistics().objects==0&&laserHost.statistics().busy==0);
+    assert(expired==expireCount&&damage==damageCount&&shards.size()==1);
     std::cout<<"native ice ownership and delayed propagation, cloned primary VM, mask, shatter and required completion passed\n";
 }

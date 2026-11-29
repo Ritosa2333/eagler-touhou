@@ -47,7 +47,7 @@ const exports=[
   'th128_world_message_state','th128_world_enable_message_front','th128_world_enable_route_choice',
   'th128_world_enable_stage_transition','th128_world_initialize_stage_control','th128_world_acknowledge_stage_transition',
   'th128_world_music_control_state','th128_world_route_choice_context','th128_world_flow_capabilities',
-  'th128_world_acknowledge_music_control','th128_world_capture_stage_carry','th128_world_bind_stage_carry_target',
+  'th128_world_acknowledge_music_control','th128_world_capture_stage_carry','th128_world_bind_stage_carry_target','th128_world_set_legacy_laser_ice',
   'th128_world_restore_stage_carry_random','th128_world_restore_stage_carry','th128_world_discard_stage_carry',
   'th128_world_enable_spells','th128_world_enable_bullets','th128_world_bullet_draws',
   'th128_world_add_bullet_profile','th128_world_load_enemy_anm','th128_world_enable_geometry526',

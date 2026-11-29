@@ -51,6 +51,27 @@ bool initializeBirthExtension1048576(Birth& birth, Position player,
     return true;
 }
 
+const Profile& Profile::iceShard() noexcept {
+    static const Profile profile=[]{
+        Profile shard;
+        shard.type=12;
+        shard.script=47;
+        shard.tail={12,2.4f,16.f,4,0};
+        shard.cancellationMode_=6;
+        constexpr std::array<std::uint32_t,16> birthSprites{
+            323,324,324,325,325,326,326,327,327,328,328,328,329,329,329,330};
+        for(std::uint32_t color=0;color<birthSprites.size();++color){
+            const auto offset=1+color*4;
+            shard.words_[offset]=224+color;
+            shard.words_[offset+1]=birthSprites[color];
+            shard.words_[offset+2]=336+color;
+            shard.words_[offset+3]=337+2*color;
+        }
+        return shard;
+    }();
+    return profile;
+}
+
 bool Profile::load(const void* bytes, std::size_t size, std::string& error) {
     return loadTyped(8,bytes,size,error);
 }
@@ -393,7 +414,7 @@ bool Manager::emitInternal(const Emitter& emitter, const Profile& profile, const
         && (emitter.extension0.parameterA == 0 || emitter.extension0.parameterA == 1)
         && emitter.extension0.callback == 0 && emitter.laterExtensions[0].type == 4
         && emitter.laterExtensions[0].control == 0 && emitter.laterExtensions[0].callback == 0;
-    if (!std::isfinite(exclusionDistance)||exclusionDistance<0 || (emitter.type != 4&&emitter.type != 6&&emitter.type != 8&&emitter.type!=9&&emitter.type!=10&&emitter.type!=13&&emitter.type!=16&&emitter.type!=18&&emitter.type!=20&&emitter.type!=21&&emitter.type!=23&&emitter.type!=24&&emitter.type!=25&&emitter.type!=29&&emitter.type!=30&&emitter.type!=33) || profile.script < 0 || profile.type != emitter.type
+    if (!std::isfinite(exclusionDistance)||exclusionDistance<0 || (emitter.type != 4&&emitter.type != 6&&emitter.type != 8&&emitter.type!=9&&emitter.type!=10&&emitter.type!=12&&emitter.type!=13&&emitter.type!=16&&emitter.type!=18&&emitter.type!=20&&emitter.type!=21&&emitter.type!=23&&emitter.type!=24&&emitter.type!=25&&emitter.type!=29&&emitter.type!=30&&emitter.type!=33) || profile.script < 0 || profile.type != emitter.type
         || emitter.color < 0 || emitter.color > 15 || (emitter.aimMode > 3 && emitter.aimMode != 5)
         || (emitter.extension0.type != 0 && emitter.extension0.type != 2 && !initial1048576)) {
         error = "unsupported bullet type/color/aim/exclusion/extension lifecycle";
