@@ -171,7 +171,7 @@ bool GameHud::initialize(const HudEntryContext& context) {
         return false;
     }
     if (context.new_run) {
-        displayed_score = score.score;
+        restore_displayed_score();
         score_increment = 0;
         difficulty_notice = widget(79 + progress.difficulty);
         if (!difficulty_notice || !animations.interrupt(difficulty_notice, 3, false)) return false;
