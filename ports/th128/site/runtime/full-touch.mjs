@@ -6,9 +6,9 @@ import{createGameZoomController}from'./game-zoom.mjs';
 import{TOUCH_OPTIONS_KEY,TOUCH_DEFAULTS,touchOptions,touchStorage}from'./touch-options.mjs';
 import{bindFloatingTouchWindow}from'./touch-floating-window.mjs';
 
-export function mountFullTouch({canvas,container,layer,document,window,input,getGameContext,onTouchMotion,storage,options={},onSettingsOpen=()=>{},viewport=canvas,zoomEnabled=true,hostedControls=false}){
+export function mountFullTouch({canvas,container,layer,document,window,input,getGameContext,onTouchMotion,onPracticePointer,onTouchMode,storage,options={},onSettingsOpen=()=>{},viewport=canvas,zoomEnabled=true,hostedControls=false}){
  const practiceEnabled=options.thpracEnabled!==false;
- const layoutControls=practiceEnabled?touchLayoutControlNames:touchLayoutControlNames.filter(name=>name!=='thpracMenu'&&name!=='thpracTab');
+ const layoutControls=touchLayoutControlNames.filter(name=>name!=='thpracTab'&&(practiceEnabled||name!=='thpracMenu'));
  const source=Symbol('fixed-touch-input'),hotkeys=new Map(),listeners=[],controls={fireEnabled:true,focusEnabled:false,bombSerial:0,escapeSerial:0,joystickX:0,joystickY:0};
  let saved;try{saved=JSON.parse(storage?.getItem(TOUCH_OPTIONS_KEY)??'null');}catch{}
  let settings;try{settings=touchOptions({touchEnabled:!!window.matchMedia?.('(pointer: coarse)').matches||Number(window.navigator?.maxTouchPoints)>0,...saved,...options});}catch{settings=touchOptions(options);}
@@ -33,9 +33,7 @@ export function mountFullTouch({canvas,container,layer,document,window,input,get
  nodes.function=labelButton('touchFunction','touch-function touch-fire','Z','蓄力冻结');nodes.bomb=labelButton('touchBomb','touch-bomb','X','完美冻结');
  nodes.joystick=create('div','touchJoystick','touch-joystick');nodes.joystick.setAttribute('role','application');const base=create('div',null,'touch-joystick-base',nodes.joystick);create('i',null,'touch-joystick-ring',base);const knob=create('b','touchJoystickKnob','touch-joystick-knob',base);
  nodes.escape=labelButton('touchEscape','touch-escape','ESC',null,layer);nodes.restart=labelButton('touchRestart','touch-restart','R',null,layer);
- nodes.thpracTab=labelButton('touchThpracTab','touch-thprac-tab','Tab','Tracker',layer);
- nodes.thpracMenu=create('div','touchThpracMenu','touch-thprac-menu');const mobile=labelButton('touchThpracBackspace','touch-thprac-backspace','作弊和高级设置',null,nodes.thpracMenu),functionKeys=create('div','touchThpracFunctionKeys','touch-thprac-function-keys',nodes.thpracMenu);functionKeys.hidden=true;
- const functionNodes=[];for(const[key,label]of[['F12','高级设置'],['F1','无敌'],['F2','无限干劲'],['F3','无限完美冻结'],['F4','无限力量'],['F5','锁定时间'],['F6','自动完美冻结'],['F7','永续BGM']]){const b=labelButton(key==='F12'?'touchAdvanced':null,null,key,label,functionKeys);functionNodes.push([b,key]);}
+ nodes.thpracMenu=create('div','touchThpracMenu','touch-thprac-menu');const mobile=labelButton('touchThpracBackspace','touch-thprac-backspace','作弊和高级设置',null,nodes.thpracMenu);
  for(const[name,node]of Object.entries(nodes)){node.setAttribute('data-touch-layout-control',name);const resize=create('span',null,'touch-layout-resize-handle',node,'↘');resize.setAttribute('data-touch-resize',name);}
  const utility=create('nav',null,'touch-utility-row');const settingsButton=labelButton('touchSettingsOpen',null,'触控设置',null,utility),layoutButton=labelButton('touchLayoutOpen',null,'调整布局',null,utility),zoomButton=labelButton('gameZoomToggle','game-zoom-toggle','视口复原',null,utility),zoomLabel=create('small','gameZoomScale',null,zoomButton,'100%');
  const settingsHost=container.parentElement??container,windowsRoot=create('div','touchWindowsRoot','web-input-full touch-windows-root',document.body??settingsHost);
@@ -103,7 +101,7 @@ export function mountFullTouch({canvas,container,layer,document,window,input,get
  const keyState=(codes)=>input.setKeySource(source,codes);
  function clearMotion(){const s=game();if(s?.kind==='game'&&!s.paused&&lastMotion&&lastMotion.generation===s.generation)onTouchMotion?.({mode:0,x:0,y:0,generation:s.generation});lastMotion=null;}
  function cancelTouches(){controller.cancel();layoutGesture=viewportGesture=null;joystick.reset();const active=[...points.keys()];points.clear();for(const id of active){try{if(contactSurface.hasPointerCapture?.(id))contactSurface.releasePointerCapture(id);}catch{}}controls.focusEnabled=false;controls.joystickX=controls.joystickY=0;keyState([]);for(const owner of hotkeys.values())input.clearKeySource(owner);hotkeys.clear();clearMotion();zoom.cancelGesture();}
- function configureTouch(value,persist=false){settings=touchOptions(value,settings);controller.configure(settings);if(!settings.touchEnabled)cancelTouches();nodes.joystick.hidden=!settings.touchMovementMode.startsWith('joystick');nodes.restart.hidden=!settings.restartButtonEnabled;nodes.thpracMenu.hidden=!practiceEnabled||!settings.thpracTouchControlsEnabled;nodes.thpracTab.hidden=!practiceEnabled||game()?.trackerAvailable!==true;classes(layer,'touch-enabled',settings.touchEnabled);classes(layer,'touch-joystick-enabled',settings.touchMovementMode.startsWith('joystick'));layer.style.setProperty?.('--touch-control-opacity',String(settings.touchControlOpacity/100));for(const[key,n]of Object.entries(inputs)){if(n.type==='checkbox')n.checked=settings[key];else n.value=String(settings[key]);}if(persist&&storage){storage.setItem(TOUCH_OPTIONS_KEY,JSON.stringify(settings));if(storage.getItem(TOUCH_OPTIONS_KEY)!==JSON.stringify(settings))throw Error('Touch settings readback differs');}applyLayout();zoom.refreshUi();return settings;}
+ function configureTouch(value,persist=false){settings=touchOptions(value,settings);controller.configure(settings);onTouchMode?.(practiceEnabled&&settings.touchEnabled&&settings.thpracTouchControlsEnabled);if(!settings.touchEnabled)cancelTouches();nodes.joystick.hidden=!settings.touchMovementMode.startsWith('joystick');nodes.restart.hidden=!settings.restartButtonEnabled;nodes.thpracMenu.hidden=!practiceEnabled||!settings.thpracTouchControlsEnabled;classes(layer,'touch-enabled',settings.touchEnabled);classes(layer,'touch-joystick-enabled',settings.touchMovementMode.startsWith('joystick'));layer.style.setProperty?.('--touch-control-opacity',String(settings.touchControlOpacity/100));for(const[key,n]of Object.entries(inputs)){if(n.type==='checkbox')n.checked=settings[key];else n.value=String(settings[key]);}if(persist&&storage){storage.setItem(TOUCH_OPTIONS_KEY,JSON.stringify(settings));if(storage.getItem(TOUCH_OPTIONS_KEY)!==JSON.stringify(settings))throw Error('Touch settings readback differs');}applyLayout();zoom.refreshUi();return settings;}
  const codeForBit=new Map([[1,'KeyZ'],[2,'KeyX'],[8,'ShiftLeft'],[16,'ArrowUp'],[32,'ArrowDown'],[64,'ArrowLeft'],[128,'ArrowRight'],[256,'Escape'],[512,'KeyC']]);
  const arrowsHeld=()=>['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].some(code=>input.physicalKeyDown(code));
  const focusHeld=()=>input.physicalKeyDown('ShiftLeft')||input.physicalKeyDown('ShiftRight');
@@ -125,13 +123,18 @@ export function mountFullTouch({canvas,container,layer,document,window,input,get
    y:(clientY-rect.top-(rect.height-480*scale)/2)/scale};
  }
  function pointer(event,type){
-  if(!can()||event.pointerType==='mouse')return;
+  if(event.pointerType==='mouse')return;
   const id=event.pointerId;
+  const point=type==='cancel'?{x:0,y:0}:gamePoint(event.clientX,event.clientY);
+  if(point&&onPracticePointer?.(type,id,point.x,point.y)){
+   if(type==='down'){try{contactSurface.setPointerCapture(id);}catch{}}
+   event.preventDefault?.();return;
+  }
+  if(!can())return;
   if(type==='down'){
-   // A contact that starts in a practice control belongs to the browser.
-   if(hostedControls&&(settings.touchMovementMode.startsWith('joystick')||event.target?.closest?.('.thprac-layer')))return;
+   if(hostedControls&&settings.touchMovementMode.startsWith('joystick'))return;
   }else if(!points.has(id))return;
-  const s=game(),point=type==='cancel'?{x:0,y:0}:gamePoint(event.clientX,event.clientY);
+  const s=game();
   if(!s||!point)return;
   event.preventDefault?.();
   if(type==='down'){
@@ -144,9 +147,9 @@ export function mountFullTouch({canvas,container,layer,document,window,input,get
  }
  for(const[type,next]of[['pointerdown','down'],['pointermove','move'],['pointerup','up'],['pointercancel','cancel'],['lostpointercapture','cancel']])listen(contactSurface,type,event=>pointer(event,next));
  if(hostedControls)contactSurface.dataset.th128FrameTouch='true';
- const press=(node,code)=>{const owner=Symbol(code);listen(node,'pointerdown',event=>{if(!can()&&!(code==='Escape'&&overlayActive&&settings.touchEnabled&&!disposed))return;event.preventDefault();if(['Escape','KeyR','F12'].includes(code))cancelTouches();try{node.setPointerCapture(event.pointerId);}catch{}hotkeys.set(node,owner);input.setKeySource(owner,[code]);});const up=()=>{input.clearKeySource(owner);hotkeys.delete(node);};for(const event of ['pointerup','pointercancel','lostpointercapture'])listen(node,event,up);};
- press(nodes.function,'KeyZ');press(nodes.bomb,'KeyX');press(nodes.escape,'Escape');press(nodes.restart,'KeyR');if(practiceEnabled){press(nodes.thpracTab,'Tab');press(mobile,'Backspace');for(const[n,key]of functionNodes)press(n,key);}
- if(practiceEnabled)listen(mobile,'pointerdown',()=>{if(!can())return;menuVisible=!menuVisible;functionKeys.hidden=!menuVisible;mobile.setAttribute('aria-expanded',String(menuVisible));});
+ const press=(node,code)=>{const owner=Symbol(code);listen(node,'pointerdown',event=>{if(!can()&&!(code==='Escape'&&overlayActive&&settings.touchEnabled&&!disposed))return;event.preventDefault();if(['Escape','KeyR'].includes(code))cancelTouches();try{node.setPointerCapture(event.pointerId);}catch{}hotkeys.set(node,owner);input.setKeySource(owner,[code]);});const up=()=>{input.clearKeySource(owner);hotkeys.delete(node);};for(const event of ['pointerup','pointercancel','lostpointercapture'])listen(node,event,up);};
+ press(nodes.function,'KeyZ');press(nodes.bomb,'KeyX');press(nodes.escape,'Escape');press(nodes.restart,'KeyR');if(practiceEnabled)press(mobile,'Backspace');
+ if(practiceEnabled)listen(mobile,'pointerdown',()=>{if(!can())return;menuVisible=!menuVisible;mobile.setAttribute('aria-expanded',String(menuVisible));});
  listen(nodes.fire,'pointerdown',event=>{if(!can())return;event.preventDefault();controls.fireEnabled=!controls.fireEnabled;classes(nodes.fire,'is-on',controls.fireEnabled);});
  listen(nodes.focus,'pointerdown',event=>{if(!can()||settings.touchFocusMode==='two-finger')return;event.preventDefault();controls.focusEnabled=settings.touchFocusMode==='hold-button'||!controls.focusEnabled;try{nodes.focus.setPointerCapture(event.pointerId);}catch{}});for(const type of ['pointerup','pointercancel','lostpointercapture'])listen(nodes.focus,type,()=>{if(settings.touchFocusMode==='hold-button')controls.focusEnabled=false;});
  const joystick=bindPlayerJoystick({element:nodes.joystick,knob,allowed:can,movement:()=>settings.touchMovementMode,axes(x,y){controls.joystickX=x;controls.joystickY=y;},schedule(){},listen});
@@ -167,10 +170,11 @@ export function mountFullTouch({canvas,container,layer,document,window,input,get
  configureTouch(settings);applyLayout();
  return{sampleTouch,previewDirectMotion,openTouchSettings(){setSettingsOpen(true);},configureTouch,setOverlayActive(value){overlayActive=value===true;windowsRoot.hidden=overlayActive;cancelTouches();direct.style.pointerEvents=editing||overlayActive?'none':'auto';for(const n of [hud,nodes.joystick,nodes.thpracMenu,utility])n.style.visibility=overlayActive?'hidden':'';},
   syncTouchContext(){const s=game();if(s&&controller.context!==s.key){controller.sync(s);keyState([]);for(const owner of hotkeys.values())input.clearKeySource(owner);hotkeys.clear();clearMotion();lastKey=s.key;}},
-  touchControls(value){if(value.thpracMobilePanelsEnabled!==undefined)configureTouch({thpracTouchControlsEnabled:value.thpracMobilePanelsEnabled});if(value.thpracMobilePanelsVisible!==undefined){menuVisible=value.thpracMobilePanelsVisible;functionKeys.hidden=!menuVisible;mobile.setAttribute('aria-expanded',String(menuVisible));}for(const key of Object.keys(controls))if(value[key]!==undefined)controls[key]=value[key];if(value.touchSensitivity!==undefined)configureTouch({touchSensitivity:value.touchSensitivity});},
+  touchControls(value){if(value.thpracMobilePanelsEnabled!==undefined)configureTouch({thpracTouchControlsEnabled:value.thpracMobilePanelsEnabled});if(value.thpracMobilePanelsVisible!==undefined){menuVisible=value.thpracMobilePanelsVisible;mobile.setAttribute('aria-expanded',String(menuVisible));}for(const key of Object.keys(controls))if(value[key]!==undefined)controls[key]=value[key];if(value.touchSensitivity!==undefined)configureTouch({touchSensitivity:value.touchSensitivity});},
   directTouch({id,type,x,y}){
    // Launcher coordinates are normalized to the iframe, including its margins.
    const point=gamePoint(x*window.innerWidth,y*window.innerHeight),state=game();
+   if(point&&onPracticePointer?.(type,id,point.x,point.y))return;
    if(point&&state)controller.pointer({id,type,...point},state);
   },
   cancelTouch:cancelTouches,beginTouchLayout,endTouchLayout,updateTouchLayout,saveTouchLayout,touchSnapshot:()=>({options:settings,controls:{...controls},layout:layout.getSnapshot(),windows:layout.windowPositions.snapshot(),zoom:zoom.snapshot()}),

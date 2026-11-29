@@ -25,6 +25,7 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync, existsSync, statSync, readdirSync } from 'node:fs';
 import { dirname, join, posix, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 export const DEPLOYMENT_SCHEMA = 'th128-online-deployment/1';
 export const DEPLOYMENT_FILE = 'deployment.json';
@@ -51,6 +52,25 @@ export const SITE_FILES = Object.freeze([
   'runtime/dat-ogg-provider.mjs',
   'runtime/dat-package-install.mjs',
   'runtime/draw.mjs',
+  'runtime/game-audio-mix.mjs',
+  'runtime/gamepad-input.mjs',
+  'runtime/local-input-bindings.mjs',
+  'runtime/local-launch-panel.mjs',
+  'runtime/local-player-settings.mjs',
+  'runtime/local-player-tools.mjs',
+  'runtime/original-title-scenes.mjs',
+  'runtime/thprac128.mjs',
+  'runtime/thprac128-catalog.mjs',
+  'runtime/thprac128-menu.mjs',
+  'runtime/thprac128-imgui-panels.mjs',
+  'runtime/thprac-imgui.mjs',
+  'runtime/thprac-imgui-renderer.mjs',
+  'runtime/thprac-ui-core.mjs',
+  'runtime/thprac-ui-core.wasm',
+  'runtime/thprac128-recording.mjs',
+  'runtime/thprac128-replay.mjs',
+  'runtime/thprac128-tools.mjs',
+  'runtime/touch-floating-window.mjs',
   'runtime/ecl-includes.mjs',
   'runtime/ex-qualification.mjs',
   'runtime/extra-eligibility.mjs',
@@ -371,6 +391,7 @@ export function buildOnlineSite({ siteRoot, coreRoot, coreBuild, resourceZip, ou
     const source = resolveInside(site, relative, 'site file');
     payload.set(relative, readBytes(source, `site file ${relative}`));
   }
+  payload.set('licenses/thprac-mit.txt', readBytes(fileURLToPath(new URL('../licenses/THPRAC-MIT.txt', import.meta.url)), 'TH128 thprac license'));
   // 1b. REQUIRED online module (MAIN-owned automatic download/cache entry).
   const requiredOnline = [];
   for (const relative of REQUIRED_ONLINE_FILES) {

@@ -3,6 +3,7 @@ import {lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync} from 'n
 import {dirname, isAbsolute, join, relative, resolve, sep} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {describeCoreInputs, matchesBuiltCore} from './build-runtime.mjs';
+import {buildPracticeUi, practiceUiInputs} from './build-practice-ui.mjs';
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const coreReceipts=new Map([
@@ -40,10 +41,11 @@ const legal=new Map([
 export function launcherRuntimeInputs() {
  const {translationUnits,compilerFlags,sourceFiles}=describeCoreInputs();
  const front=JSON.parse(decoder.decode(read(root,'tools/launcher-runtime-files.json')));
- const paths=['tools/build-runtime.mjs','tools/package-launcher-runtime.mjs','tools/launcher-runtime-files.json',
+ const paths=['tools/build-runtime.mjs','tools/build-practice-ui.mjs','tools/package-launcher-runtime.mjs','tools/launcher-runtime-files.json',
    'tools/sound-identity-library.js', ...front.map(name=>'site/'+name), ...legal.values()];
  const inputs={...sourceFiles};
  for(const name of paths)inputs[name]=sha(read(root,name));
+ for(const [name,file] of Object.entries(practiceUiInputs()))inputs[name]=sha(readFileSync(file));
  return {schema:'eagler-touhou/runtime-inputs/1',translationUnits,compilerFlags,inputs};
 }
 
@@ -65,6 +67,10 @@ export async function packageLauncherRuntime({coreSite,out}) {
   const path=`${coreDir}/${name}`, bytes=read(core,path), expected=receipt.artifacts[name];
   if(bytes.length!==expected.bytes||sha(bytes)!==expected.sha256)throw new Error(`TH128 core file differs: ${name}`);
   payload.set(path,bytes);
+ }
+ buildPracticeUi({output:join(site,'runtime')});
+ for(const name of ['thprac-ui-core.mjs','thprac-ui-core.wasm']){
+  const file='runtime/'+name;payload.set(file,read(site,file));
  }
  const frontend=JSON.parse(decoder.decode(read(root,'tools/launcher-runtime-files.json')));
  if(!Array.isArray(frontend)||!frontend.includes('play.html')||new Set(frontend).size!==frontend.length)

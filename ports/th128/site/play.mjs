@@ -10,7 +10,9 @@ import {bindGameAudioMix,applyGameAudioMix} from './runtime/game-audio-mix.mjs';
 import {mountLocalPlayerTools} from './runtime/local-player-tools.mjs';
 import {mountLocalBindings} from './runtime/local-input-bindings.mjs';
 import {mountThprac128Menu} from './runtime/thprac128-menu.mjs';
-import {createThprac128Tools,Thprac128LogicClock,Thprac128Settings,mountThprac128ToolsPanel,validateThprac128Speed} from './runtime/thprac128-tools.mjs';
+import {createThpracImGui} from './runtime/thprac-imgui.mjs';
+import {mountThprac128ToolsPanel} from './runtime/thprac128-imgui-panels.mjs';
+import {createThprac128Tools,Thprac128LogicClock,Thprac128Settings,validateThprac128Speed} from './runtime/thprac128-tools.mjs';
 import {createThprac128Recorder} from './runtime/thprac128-recording.mjs';
 import {readThprac128Replay,Thprac128ReplayPlayback,practiceReplayMatchesRuntime} from './runtime/thprac128-replay.mjs';
 
@@ -994,12 +996,6 @@ function syncThpracRouteMenu(snapshot){
  if(!thpracRouteShown&&thpracSettings.enabled&&practiceMenu&&!menu.launching&&!state.handoff&&!state.pendingCarryToken&&!state.nativePausePending&&!state.replayPlayback){thpracRouteShown=true;void practiceMenu.open({route:true});}
  if(practiceMenu?.isOpen){if(Number.isInteger(state.thpracRouteTarget)&&state.thpracRouteTarget!==snapshot.selection){const code=(state.thpracRouteTarget-snapshot.selection+4)%4===1?'ArrowRight':'ArrowLeft';handleNativeTitleKey(code);state.mainController?.keyUp(code);}else{state.thpracRouteTarget=null;practiceMenu.syncRoute(snapshot.selection,menu.difficulty);}}
 }
-function scaleThpracViewport(){
- const screen=find('#gameViewport'),layer=find('#thprac-layer');if(!screen||!layer)return;
- const update=()=>{const scale=screen.clientWidth/640;layer.style.setProperty('--thprac-scale',String(scale));layer.style.setProperty('--thprac-surface-w',screen.clientWidth+'px');layer.style.setProperty('--thprac-surface-h',480*scale+'px');};update();
- const observer=new ResizeObserver(update);observer.observe(screen);window.addEventListener('pagehide',()=>observer.disconnect(),{once:true});
-}
-
 function inheritThpracTools(selection){
  const prior=state.stageSelection,tools=state.thpracTools;
  if(!selection.thprac&&!prior?.thprac&&tools&&!state.replayPlayback){
@@ -1011,12 +1007,13 @@ function inheritThpracTools(selection){
  if((s.mask&64)&&JSON.stringify(selection.thprac.params)===JSON.stringify(prior.thprac.params))selection.thpracRetainFrom=prior;return selection;
 }
 function handleThpracToolKey(event){
- if(!['Backspace','F1','F2','F3','F4','F5','F6','F7','F12'].includes(event.code)||!state.active||state.launcherExited||state.thpracUIEnabled===false)return false;
+ if(!['Backspace','Tab','F1','F2','F3','F4','F5','F6','F7','F8','F12'].includes(event.code)||!state.active||state.launcherExited||state.thpracUIEnabled===false)return false;
  event.preventDefault();if(event.repeat)return true;
  if(event.code==='Backspace'||event.code==='F12'){state.webInput?.cancelTouch?.();void thpracToolsPanel?.open(event.code==='F12');return true;}
+ if(event.code==='Tab'||event.code==='F8'){thpracToolsPanel?.toggleInfo();return true;}
  if(state.replayPlayback)return true;
  const tools=state.thpracTools??(!state.worldMode?state.thpracDraftOwner:null);if(!tools||state.normalPostrun||state.endingHost)return true;
- try{const bit=1<<(Number(event.code.slice(1))-1);tools.setMask(tools.snapshot().mask^bit);syncThpracToolMusic();thpracToolsPanel?.refresh();}
+ try{const bit=1<<(Number(event.code.slice(1))-1);tools.setMask(tools.snapshot().mask^bit);syncThpracToolMusic();}
  catch(e){status(e.message);}return true;
 }
 function syncThpracToolMusic(){
@@ -1028,23 +1025,106 @@ function practiceLogicRate(){
  if(state.replayPlayback){if(state.pressed.has('ControlLeft'))return speed.fast===21?15360:speed.fast*60;if(state.pressed.has('ShiftLeft')||state.pressed.has('ShiftRight'))return speed.slow;}
  return speed.fps;
 }
+let thpracUi = null, thpracUiPending = null, thpracUiFailed = false;
+const thpracUiInput = new AbortController();
+let thpracPointer = null, thpracVisible = false, thpracInputCaptured = false;
+const thpracContacts = new Set();
+function thpracPoint(clientX, clientY) {
+ const rect=find('#game').getBoundingClientRect(),scale=Math.min(rect.width/640,rect.height/480);
+ return [(clientX-rect.left-(rect.width-640*scale)/2)/scale,(clientY-rect.top-(rect.height-480*scale)/2)/scale];
+}
+function cancelThpracPointer() {
+ thpracContacts.clear();thpracPointer=null;thpracUi?.pointer('cancel',-1000,-1000);
+}
+function routeThpracPointer(type,id,x,y) {
+ if(type==='down') {
+  const modal=practiceMenu?.isOpen||thpracToolsPanel?.isOpen;
+  if(!modal&&!(thpracToolsPanel?.visible&&thpracUi?.hit(x,y)))return false;
+  thpracContacts.add(id);
+  if(thpracPointer===null)thpracPointer=id;
+ }
+ if(!thpracContacts.has(id))return false;
+ if(thpracPointer===id){thpracUi?.pointer(type,x,y);if(type==='up'||type==='cancel')thpracPointer=null;}
+ if(type==='up'||type==='cancel')thpracContacts.delete(id);
+ return true;
+}
+function bindThpracPointers() {
+ const viewport=find('#gameViewport'), signal=thpracUiInput.signal;
+ for(const [event,type] of [['pointerdown','down'],['pointermove','move'],['pointerup','up'],['pointercancel','cancel'],['lostpointercapture','cancel']]) {
+  viewport.addEventListener(event,e=>{
+   if(type==='down'&&e.button!==0)return;
+   const [x,y]=thpracPoint(e.clientX,e.clientY);
+   const handled=routeThpracPointer(type,e.pointerId,x,y);
+   if(!handled){if(type==='move'&&e.pointerType==='mouse'&&thpracPointer===null)thpracUi?.pointer(type,x,y);return;}
+   if(type==='down'){try{viewport.setPointerCapture?.(e.pointerId);}catch{}}
+   e.preventDefault();e.stopImmediatePropagation();
+  },{capture:true,passive:false,signal});
+ }
+ viewport.addEventListener('wheel',event=>{
+  const [x,y]=thpracPoint(event.clientX,event.clientY);
+  if(!thpracUi?.hit(x,y))return;
+  thpracUi.wheel(x,y,-Math.sign(event.deltaY));event.preventDefault();event.stopImmediatePropagation();
+ },{capture:true,passive:false,signal});
+ window.addEventListener('blur',()=>{cancelThpracPointer();thpracUi?.clearKeys();},{signal});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelThpracPointer();thpracUi?.clearKeys();}},{signal});
+}
+function renderThpracUi() {
+ const show=practiceMenu?.isOpen||thpracToolsPanel?.visible;
+ if(!show&&!thpracVisible)return;
+ if(!thpracUi&&!thpracUiPending&&!thpracUiFailed){
+  thpracUiPending=createThpracImGui(find('#thprac-imgui'),{signal:thpracUiInput.signal}).then(ui=>{thpracUi=ui;}).catch(reason=>{
+   if(thpracUiInput.signal.aborted)return;
+   thpracUiFailed=true;thpracToolsPanel?.close();practiceMenu?.close();
+   console.error('TH128 ImGui initialization failed',reason);status(reason.message);
+  });
+ }
+ if(!thpracUi)return;
+ thpracVisible=!!show;
+ try{
+  thpracUi.frame({practice:!!practiceMenu?.isOpen,mobile:thpracToolsPanel.mobile,mobileVisible:thpracToolsPanel.mobileVisible},ui=>{
+   thpracToolsPanel.render(ui,state.active&&!state.launcherExited&&!practiceMenu.isOpen);
+   practiceMenu.render(ui);
+  });
+ }catch(reason){
+  thpracUiFailed=true;thpracToolsPanel.close();practiceMenu.close();thpracUi.dispose();thpracUi=null;
+  console.error('TH128 ImGui rendering failed',reason);status(reason.message);
+ }
+}
 function publishThpracPanels(){
- if(!launcherContext)return;
  const practice=practiceMenu?.isOpen===true,advanced=thpracToolsPanel?.isOpen===true;
- document.documentElement.dataset.browserPracticeOpen=String(advanced);
- window.dispatchEvent(new CustomEvent('eagler-thprac-menu',{detail:{
+ if(thpracInputCaptured!==(practice||advanced)){
+  thpracInputCaptured=practice||advanced;state.webInput?.setOverlayActive?.(thpracInputCaptured);
+ }
+ document.documentElement.dataset.browserPracticeOpen=String(advanced||practice);
+ if(launcherContext)window.dispatchEvent(new CustomEvent('eagler-thprac-menu',{detail:{
   open:practice||advanced,practice,mobile:thpracToolsPanel?.overlayOpen===true
  }}));
 }
 function installThpracToolPanel(){
- if(thpracToolsPanel)return;thpracToolsPanel=mountThprac128ToolsPanel({root:find('#thprac-tool-ui'),getOwner:advanced=>{
+ if(thpracToolsPanel)return;
+ thpracToolsPanel=mountThprac128ToolsPanel({getOwner:advanced=>{
   if(state.normalPostrun||state.endingHost)return null;
   if(!state.worldMode||advanced&&!state.stageSelection?.thprac)return thpracDraftOwner;
   return state.thpracTools??null;
  },getLocale:()=>thpracSettings.locale,
-  onOpen:advanced=>{state.webInput?.setOverlayActive?.(advanced);publishThpracPanels();if(!advanced)return;state.thpracToolsPaused=state.paused;state.paused=true;state.pressed.clear();worldMovementInput(0,763);clock.reset();thpracLogicClock.reset();refreshOpenPracticeReplay();},
-  onClose:advanced=>{state.webInput?.setOverlayActive?.(false);publishThpracPanels();if(!advanced)return;if(state.active&&!menu.pauseOpen&&!document.hidden){state.paused=state.thpracToolsPaused===true;}clock.reset();thpracLogicClock.reset();find('#game')?.focus();},
-  onChange:()=>{syncThpracToolMusic();clock.reset();thpracLogicClock.reset();}
+  onOpen:()=>{state.thpracToolsPaused=state.paused;state.paused=true;releaseGameInput();clock.reset();thpracLogicClock.reset();publishThpracPanels();},
+  onClose:()=>{if(state.active&&!menu.pauseOpen&&!document.hidden)state.paused=state.thpracToolsPaused===true;clock.reset();thpracLogicClock.reset();publishThpracPanels();find('#game')?.focus();},
+  onChange:()=>{syncThpracToolMusic();publishThpracPanels();},
+  getStatus:()=>state.worldMode ? state.worldSnapshot?.practiceTracker??null : null,
+  getKeyState:()=>state.worldMode&&state.worldSnapshot ? {frame:state.worldSnapshot.frame,held:state.thpracHeldInput??0} : null,
+  onInputSettings:({disableX,disableC,disableZ,disableShift,forceShift})=>{
+   state.thpracBlockedInputs=(disableX?2|(disableC?512:0):0)|(disableZ?1:0)|(disableShift?8:0);
+   state.thpracForcedInputs=forceShift?8:0;
+  },
+  openPractice:()=>practiceMenu?.open(),
+  getReplay:()=>({rows:state.thpracReplayRows,canSave:!!state.thpracRecorder&&!state.replayPlayback,canWatch:!state.replayPlayback}),
+  refreshReplay:refreshThpracReplaySlots,saveReplay:saveThpracReplayFromMenu,watchReplay:async slot=>{
+   thpracToolsPanel.close();await watchThpracReplayFromMenu(slot);
+  },openWebsite:url=>window.open(url,'_blank','noopener'),loadLicense:async()=>{
+   const response=await fetch(new URL('licenses/thprac-mit.txt',import.meta.url));
+   if(!response.ok)throw new Error('TH128 thprac license could not be loaded');
+   return response.text();
+  },
  });
 }
 
@@ -1355,7 +1435,6 @@ function debugThirdStageSelection(route){
 }
 
 function syncDebugStageJumpControls(){
-  practiceMenu?.refresh();
   const select=find('#debug-stage-select'),button=find('#debug-stage-start'),note=find('#debug-stage-status');
   if(!select||!button)return;
   const ready=debugRespawnSupported()&&!!state.stageCatalog&&find('#variant')?.disabled!==true;
@@ -1448,30 +1527,28 @@ async function thpracReplayResourceIdentity(module,byteCache){
  return Object.freeze({coreSHA256,resourceSHA256});
 }
 async function refreshThpracReplaySlots(){
- const select=find('#thprac-replay-slot');if(!select)return;
  const module=state.module,action=state.action,selection=state.stageSelection;
  const rows=await (state.replayStore??=new OwnedReplayStore()).observe();
  if(module!==state.module||action!==state.action||selection!==state.stageSelection||state.launcherExited)return;
- const prior=select.value;select.replaceChildren(...rows.map((row,slot)=>{const o=document.createElement('option');o.value=String(slot);o.textContent='No.'+String(slot+1).padStart(2,'0')+(row?' · '+(row.source==='thprac-rpy'?'thprac':'Replay'):' · —');return o;}));select.value=/^(?:[0-9]|1[0-9]|2[0-4])$/.test(prior)?prior:'0';state.thpracReplayRows=rows;
- find('#thprac-replay-overwrite').checked=false;find('#thprac-replay-save').disabled=!state.thpracRecorder||!!state.replayPlayback;find('#thprac-replay-watch').disabled=!!state.replayPlayback;
+ state.thpracReplayRows=rows;
 }
-async function saveThpracReplayFromMenu(){
+async function saveThpracReplayFromMenu({slot,name:nameText,overwrite}){
  const owner=state.thpracRecorder,module=state.module,action=state.action,selection=state.stageSelection;
  if(!owner||!selection?.thprac||state.replayPlayback||state.thpracReplaySaving)throw new Error('Practice recording owner unavailable or busy');
- const slot=Number(find('#thprac-replay-slot').value),observed=state.thpracReplayRows?.[slot];
- if(!Number.isInteger(slot)||slot<0||slot>24)throw new Error('Practice Replay slot outside25entries');
- if(observed&&!find('#thprac-replay-overwrite').checked)throw new Error('请先确认覆盖所选录像槽');
- const nameText=find('#thprac-replay-name').value;if(!/^[\x20-\x7e]{1,8}$/.test(nameText))throw new Error('练习录像姓名须为1..8个ASCII字符');
+ const observed=state.thpracReplayRows?.[slot];
+ if(!Number.isInteger(slot)||slot<0||slot>24)throw new Error('Practice Replay slot outside 25 entries');
+ if(observed&&!overwrite)throw new Error('请先确认覆盖所选录像槽');
+ if(!/^[\x20-\x7e]{1,8}$/.test(nameText))throw new Error('练习录像姓名须为 1–8 个 ASCII 字符');
  const name=new TextEncoder().encode(nameText.padEnd(8,' ')),current=()=>owner===state.thpracRecorder&&module===state.module&&action===state.action&&selection===state.stageSelection&&!state.launcherExited;
  state.thpracReplaySaving=true;
- try{const bytes=owner.capture(BigInt(Math.floor(Date.now()/1000)),name),store=state.replayStore??=new OwnedReplayStore();const saved=await store.saveThprac(slot,bytes,{expectedDigest:observed?.digest??null,isCurrent:current});
+ try{const bytes=owner.capture(BigInt(Math.floor(Date.now()/1000)),name),store=state.replayStore??=new OwnedReplayStore();await store.saveThprac(slot,bytes,{expectedDigest:observed?.digest??null,isCurrent:current});
   if(!current())throw new DOMException('Practice save owner exited','AbortError');
-  await refreshThpracReplaySlots();find('#thprac-replay-status').textContent='练习录像已保存 No.'+String(slot+1).padStart(2,'0')+' · 参数/完整RPY已回读';return saved;
+  await refreshThpracReplaySlots();return '练习录像已保存 No.'+String(slot+1).padStart(2,'0');
  }finally{state.thpracReplaySaving=false;}
 }
-async function watchThpracReplayFromMenu(slotOverride=null){
+async function watchThpracReplayFromMenu(slot){
  if(menu.launching||state.handoff||state.thpracReplaySaving||state.replayPlayback)throw new Error('Replay playback owner is busy');
- const slot=slotOverride===null?Number(find('#thprac-replay-slot').value):slotOverride,store=state.replayStore??=new OwnedReplayStore(),module=state.module,action=state.action;
+ const store=state.replayStore??=new OwnedReplayStore(),module=state.module,action=state.action;
  const row=(await store.observe())[slot];if(!row?.bytes||row.digest!==await store.hash(row.bytes))throw new Error('所选练习录像为空或文件SHA不符');
  const metadata=readThprac128Replay(row.bytes);if(!metadata)throw new Error('所选录像不是带TH128 thprac参数的练习录像');
  if(module!==state.module||action!==state.action||state.launcherExited)throw new DOMException('Practice replay page changed','AbortError');
@@ -1480,17 +1557,9 @@ async function watchThpracReplayFromMenu(slotOverride=null){
  try{await startLaunch(selection,'route');if(state.replayPlayback!==owner||lastCheckWorldError||state.stageSelection!==selection||!state.worldMode)throw new Error(lastCheckWorldError||'Practice replay did not adopt its recorded stage');return owner;}
  catch(error){if(state.replayPlayback===owner){try{owner.cancel();}catch{}state.replayPlayback=null;state.active=false;state.paused=true;}throw error;}
 }
-function refreshOpenPracticeReplay(){
- if(find('#thprac-web-controls')?.open)refreshThpracReplaySlots().catch(error=>{find('#thprac-replay-status').textContent=String(error.message??error);});
-}
-function installThpracReplayControls(){
- const controls=find('#thprac-web-controls');
- controls?.addEventListener('toggle',refreshOpenPracticeReplay);
- for(const [id,run]of [['#thprac-replay-save',saveThpracReplayFromMenu],['#thprac-replay-watch',watchThpracReplayFromMenu]])find(id)?.addEventListener('click',()=>{run().catch(error=>{find('#thprac-replay-status').textContent=String(error.message??error);});});
-}
 function installPracticeMenu(){
- if(practiceMenu)return practiceMenu;installThpracToolPanel();scaleThpracViewport();
- practiceMenu=mountThprac128Menu({root:find('#practice-menu'),settings:thpracSettings,
+ if(practiceMenu)return practiceMenu;installThpracToolPanel();bindThpracPointers();
+ practiceMenu=mountThprac128Menu({settings:thpracSettings,
   getAvailability:()=>({
    ready:!state.launcherExited&&thprac128RuntimeSupported(state.module)&&!!state.stageCatalog&&find('#variant')?.disabled!==true,
    busy:state.restartSealing||menu.launching||state.handoff||!!state.pendingCarryToken||!!state.nativePausePending||!!state.normalPostrun||!!state.endingHost||state.endingLoading||!!state.replayPlayback,
@@ -1499,12 +1568,16 @@ function installPracticeMenu(){
   }),
   onRouteKey:code=>{handleNativeTitleKey(code);state.mainController?.keyUp(code);},
   onRouteChange:selection=>{if(selection>=0&&selection<4)state.thpracRouteTarget=selection;},
+  onOpen:()=>{releaseGameInput();renderThpracUi();},
   onVisibilityChange:publishThpracPanels,
   onCancel:()=>{if(!state.worldMode&&menu.page==='route'){thpracRouteShown=true;state.paused=false;clock.reset();resetHighFrameratePresentation();backNativePage();}},
   onFocusGame:()=>find('#game')?.focus(),launch:startThprac128Session
  });
- window.addEventListener('pagehide',()=>practiceMenu?.dispose(),{once:true});
+ window.addEventListener('pagehide',disposeThpracUi,{once:true});
  return practiceMenu;
+}
+function disposeThpracUi(){
+ practiceMenu?.dispose();thpracToolsPanel?.close();thpracUiInput.abort();thpracUi?.dispose();thpracUi=null;
 }
 function menuPageNodes(){return [...document.querySelectorAll('[data-menu-page]')];}
 function menuRows(page=menu.page){
@@ -1586,6 +1659,13 @@ function worldMovementInput(pressed=0,released=0){
   let holding=0;for(const [code,bit] of movementKeys)if(state.pressed.has(code)&&(state.shotMode||(bit&240)!==0))holding|=bit;
   if(gameplayXHeld())holding|=perfectFreezeXBit;
   if(!state.shotMode){pressed&=240;released&=240;}
+  else if (!state.normalPostrun&&!state.endingHost&&!state.endingLoading){
+    const blocked=state.thpracBlockedInputs??0, forced=state.thpracForcedInputs??0, previous=state.thpracHeldInput??0;
+    holding=(holding&~blocked)|forced;
+    pressed=(pressed&~blocked)|(holding&~previous&forced);
+    released=(released&~forced)|(previous&~holding&blocked);
+    state.thpracHeldInput=holding;
+  }
   if(state.extraRun){state.extraRun.queueInput(holding,pressed,released);return;}
   if(!state.module._th128_world_input(holding,pressed,released))status(state.module.UTF8ToString(state.module._th128_world_error()));
 }
@@ -1900,7 +1980,7 @@ function syncOriginalFPSPresentation(rate,draws){
 function draw(interpolation=1){
   if(!state.module||!state.renderer||state.sceneLoading)return false;
   if(state.normalPostrun||state.endingHost){
-    // The native ending and postrun steps already present their frames.
+    state.normalPostrun?.redraw();
     state.lastTitleDraw=null;syncOriginalFPSPresentation(null,[]);return false;
   }
   if(state.worldMode){state.lastTitleDraw=null;window.th128Debug.redrawEmission({interpolation});return !!state.shotMode;}
@@ -3501,9 +3581,8 @@ find('#debug-stage-start').addEventListener('click',()=>{
 find('#debug-extra-start').addEventListener('click',()=>{
   startDebugThirdStage('EX').catch(problem=>status(`EX 启动失败：${problem.message??String(problem)}`));
 });
-find('#thprac-layer').hidden=!state.thpracUIEnabled;
 find('[data-thprac-help]').hidden=!state.thpracUIEnabled;
-if(state.thpracUIEnabled){installPracticeMenu();installThpracReplayControls();}
+if(state.thpracUIEnabled)installPracticeMenu();
 syncDebugStageJumpControls();
 find('#previous').addEventListener('click',()=>select(-1));find('#next').addEventListener('click',()=>select(1));
 find('#ecl').addEventListener('click',async()=>{
@@ -4717,8 +4796,13 @@ window.addEventListener('keydown',event=>{
   if(!state.worldMode)titleDemoClock.reset();
   if(event.isTrusted)regainRuntimeFocus(true);
   if(state.restartSealing){event.preventDefault();return;}
-  if(practiceMenu?.isOpen&&practiceMenu.keyDown(event))return;
-  if(thpracToolsPanel?.isOpen){if(['Escape','F12','Backspace'].includes(event.code)){event.preventDefault();thpracToolsPanel.close();}return;}
+  if(practiceMenu?.isOpen&&practiceMenu.keyDown(event,thpracUi))return;
+  if(thpracToolsPanel?.isOpen){
+    event.preventDefault();
+    if(event.code==='F12'||['Escape','Backspace'].includes(event.code)&&!thpracUi?.editing())thpracToolsPanel.close();
+    else thpracUi?.key(event,true);
+    return;
+  }
   if(event.target instanceof HTMLSelectElement||event.target instanceof HTMLInputElement)return;
   if(handleThpracToolKey(event))return;
   if(state.launcherExited)return;
@@ -4730,7 +4814,7 @@ window.addEventListener('keydown',event=>{
   if(state.webInput&&!state.webInput.acceptKeyDown(event))return;
   if(state.pressed.has(event.code)||suppressedKeys.has(event.code))return;
   state.pressed.add(event.code);
-  if(event.code==='KeyR'&&state.active&&state.worldMode&&!state.endingHost&&!state.endingLoading&&!state.normalPostrun){
+  if((event.code==='KeyR'||event.code==='KeyF'&&event.shiftKey&&thpracToolsPanel?.fastRetry&&state.stageSelection?.thprac)&&state.active&&state.worldMode&&!state.endingHost&&!state.endingLoading&&!state.normalPostrun){
     event.preventDefault();void restartTouchRun().catch(error);return;
   }
   if(state.normalPostrun){
@@ -4782,7 +4866,8 @@ window.addEventListener('keydown',event=>{
 window.addEventListener('keyup',event=>{
   if(event.code==='ControlRight')return;
   if(state.titleDemoRun){state.webInput?.acceptKeyUp(event);suppressedKeys.delete(event.code);return;}
-  if(practiceMenu?.isOpen&&state.worldMode)return;
+  thpracUi?.key(event,false);
+  if(practiceMenu?.isOpen||thpracToolsPanel?.isOpen)return;
   if(state.launcherExited)return;
   if(state.webInput&&!state.webInput.acceptKeyUp(event))return;
   if(state.normalPostrun){state.pressed.delete(event.code);suppressedKeys.delete(event.code);state.normalPostrun.input.up(event.code);return;}
@@ -4842,7 +4927,7 @@ function regainRuntimeFocus(fromGesture=false){
   const wasHidden=state.backgroundPaused;
   if(wasHidden){
     state.backgroundPaused=false;resetForegroundTiming();
-    try{(state.normalPostrun??state.endingHost)?.redraw();}catch(problem){error(problem);}
+    try{(state.normalPostrun??state.endingHost)?.redraw(true);}catch(problem){error(problem);}
   }
   if((wasHidden||fromGesture)&&['suspended','interrupted'].includes(state.loadingAudio?.state))
     void state.loadingAudio.resume().catch(()=>{});
@@ -4933,12 +5018,14 @@ function installWebInput(){
     },
     isEnabled:()=>Boolean(state.active||menu.launching||state.normalPostrun||state.endingHost||state.titleDemoRun||menu.fault),
     hostedControls:!!launcherContext,storage:launcherContext?null:touchStorage,
+    onPracticePointer:routeThpracPointer,
+    onTouchMode:enabled=>{if(!launcherContext)thpracToolsPanel?.setMobile(enabled,thpracToolsPanel.mobileVisible);},
     options:{...launchOptions,thpracEnabled:state.thpracUIEnabled!==false,touchUtilityShortcuts:!localConfig&&!launcherContext},zoomEnabled:!launcherContext&&(localConfig?.layoutZoom??true),viewport:find('#gameViewport'),
     getGameContext:()=>{
       const module=battleTouchOwner()?state.module:null;
       const t=module?._th128_world_touch_state?JSON.parse(module.UTF8ToString(module._th128_world_touch_state())):null;
       const s=!t&&module?._th128_world_state?JSON.parse(module.UTF8ToString(module._th128_world_state())):null;
-      const blocked=state.paused||menu.pauseOpen||state.handoff||state.endingLoading||state.endingHost||state.normalPostrun||thpracToolsPanel?.isOpen;
+      const blocked=state.paused||menu.pauseOpen||state.handoff||state.endingLoading||state.endingHost||state.normalPostrun||practiceMenu?.isOpen||thpracToolsPanel?.isOpen;
       const choosingRoute=t?.route??(s?.message?.active===true&&['intro','select','confirm','releasing'].includes(s.message.routeChoice?.phase));
       const kind=state.replayPlayback&&!menu.pauseOpen?'replay':state.worldMode&&!blocked&&!choosingRoute?((t?.dialogue??s?.message?.active)?'dialogue':'game'):'menu';
       const generation=t?.generation??s?.flow?.worldGeneration??0,playerState=t?.state??s?.playerState??0;
@@ -4947,7 +5034,7 @@ function installWebInput(){
         ready:kind==='game'&&playerState===1,paused:!!blocked,generation,
         keyFocused:state.pressed.has('ShiftLeft')||state.pressed.has('ShiftRight')||t?.focused===true,
         arrowsHeld:state.pressed.has('ArrowLeft')||state.pressed.has('ArrowRight')||state.pressed.has('ArrowUp')||state.pressed.has('ArrowDown'),
-        x:Math.trunc((t?.x??s?.playerX??0)*128),y:Math.trunc((t?.y??s?.playerY??400)*128),fast:576,slow:256,trackerAvailable:false};
+        x:Math.trunc((t?.x??s?.playerX??0)*128),y:Math.trunc((t?.y??s?.playerY??400)*128),fast:576,slow:256};
     },
     onTouchMotion:motion=>{
       if(!battleTouchOwner()||state.paused||state.replayPlayback)return;
@@ -4966,7 +5053,7 @@ if(localConfig){
  document.body.dataset.localRuntime='true';
  const screen=find('.screen');
  pollLocalBindings=mountLocalBindings({window,document,input:state.webInput,bindings:localConfig.bindings,
-   getActive:()=>state.active&&!state.launcherExited&&!menu.launching&&(!document.activeElement?.closest?.('#player-help,#player-settings,#practice-menu,#touchWindowsRoot'))});
+   getActive:()=>state.active&&!state.launcherExited&&!menu.launching&&(!document.activeElement?.closest?.('#player-help,#player-settings,#touchWindowsRoot'))});
  if(localConfig.pixelPerfect){
    screen.dataset.pixelPerfect='';
    const update=()=>{const {clientWidth:w,clientHeight:h}=screen;const dpr=window.devicePixelRatio||1;
@@ -4990,15 +5077,18 @@ function installLauncherRuntime(){
       if(value.down)keys.add(value.code);else keys.delete(value.code);
       if(!input.setKeySource(owner,[...keys]))throw new Error('Runtime input owner is inactive');
     },
-    clearInput(){state.webInput?.clearKeySource(owner);},
+    clearInput(){thpracUi?.clearKeys();state.webInput?.clearKeySource(owner);},
     directTouch(value){state.webInput.directTouch(value);},
-    touchControls(value){state.webInput.touchControls(value);},
-    touchCancel(){state.webInput.cancelTouch();},
+    touchControls(value){
+      state.webInput.touchControls(value);
+      if(value.thpracMobilePanelsEnabled!==undefined)thpracToolsPanel?.setMobile(value.thpracMobilePanelsEnabled,value.thpracMobilePanelsVisible===true);
+    },
+    touchCancel(){cancelThpracPointer();state.webInput.cancelTouch();},
     exit(){
       if(state.launcherExited)return;
       state.launcherExited=true;state.active=false;state.paused=true;state.loading=(state.loading??0)+1;++menu.launchId;
       if(state.titleDemoRun){state.titleDemoRun.playback?.cancel();state.titleDemoRun.restoreMusic?.();state.titleDemoRun=null;state.replayPlayback=null;}
-      practiceMenu?.dispose();
+      disposeThpracUi();
       state.controller?.abort();
       try{cancelOriginalEnding();}finally{
         try{state.webInput?.dispose();releaseGameInput();}finally{
@@ -5037,7 +5127,7 @@ async function present(timestamp){
   if(state.launcherExited)return;
   if(state.sceneLoading||state.backgroundPaused||document.hidden){requestAnimationFrame(present);return;}
   try{
-    state.webInput?.syncContext();pollLocalBindings?.();pollStageGamepad();
+    renderThpracUi();state.webInput?.syncContext();pollLocalBindings?.();pollStageGamepad();
     let interpolation=1,presentationSteps=0;
     const nativeMenu=state.active&&state.worldMode&&menu.pauseOpen&&!menu.fault?state.nativePause:null;
     if(nativeMenu){

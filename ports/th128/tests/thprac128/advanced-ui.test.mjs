@@ -1,16 +1,84 @@
-import test from'node:test';import assert from'node:assert/strict';
-import{mountThprac128ToolsPanel,validateThprac128Speed}from'../../site/runtime/thprac128-tools.mjs';import fs from'node:fs';import{Element}from'../practice-menu/surface.mjs';
-const reference=JSON.parse(fs.readFileSync('D:/Codex-th128-owned-20261108/menu-lifecycle-fixes-20261113/thprac-reference-20261117/th128-games-definition-fixed.json','utf8')).commonGlossary;const expectedLabel=(key,locale)=>reference[key][['zh','en','ja'].indexOf(locale)];
-function fixture({locale='zh',playback=false}={}){
- const root=new Element('section'),nodes=new Map(),node=s=>{if(!nodes.has(s))nodes.set(s,new Element('input'));return nodes.get(s);},texts=['TH_ADV_OPT','TH_GAME_SPEED','TH_FPS_ADJ','TH_FPS_FREE_ADJ','TH_FPS_RPY_SLOW','TH_FPS_RPY_FAST','TH_ABOUT_THPRAC','TH_ABOUT_WEBSITE','TH_ABOUT_THANKS'].map(key=>{const n=new Element('span');n.setAttribute('data-tools-label',key);return n;});
- for(const k of ['fps','slow','fast','free']){const n=node('[data-tool-speed="'+k+'"]');n.type=k==='free'?'checkbox':'range';}const bits=Array.from({length:7},(_,bit)=>{const n=new Element('input');n.dataset={toolBit:String(bit)};const span=new Element('span');n.parentElement={querySelector:()=>span};return n;});
- root.querySelector=s=>node(s);root.querySelectorAll=s=>s==='[data-tool-bit]'?bits:s==='[data-tools-label]'?texts:[];root.ownerDocument={activeElement:null};let current=validateThprac128Speed(),mask=0,owner;const commits=[];
- const makeOwner=()=>({playback,snapshot:()=>({mask,frame:0}),speedFor:()=>current,setMask:n=>mask=n,setSpeed:value=>{if(playback)throw Error('playLock');current=validateThprac128Speed(value);commits.push(current);}});owner=makeOwner();const panel=mountThprac128ToolsPanel({root,getOwner:()=>owner,getLocale:()=>locale});
- return{root,nodes,node,texts,bits,panel,commits,get speed(){return current;},replaceOwner(){owner=makeOwner();},edit(k,value){node('[data-tool-speed="'+k+'"]').value=String(value);node('[data-tool-speed="'+k+'"]').emit('input');},free(value){node('[data-tool-speed="free"]').checked=value;node('[data-tool-speed="free"]').emit('change');},apply(){node('[data-tools-apply]').emit('click');}};
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mountThprac128ToolsPanel} from '../../site/runtime/thprac128-imgui-panels.mjs';
+import {THPRAC128_SPEED} from '../../site/runtime/thprac128-tools.mjs';
+import {thprac128Label} from '../../site/runtime/thprac128.mjs';
+import {widgets, flush} from './imgui-fixture.mjs';
+
+function fixture(locale = 'en') {
+  const writes = [], masks = [], states = [];
+  let speed = THPRAC128_SPEED, mask = 0, observed = 0;
+  const create = playback => ({playback, snapshot: () => ({frame: 1, mask}), speedFor: () => speed,
+    setSpeed(value) { writes.push(value); speed = value; }, setMask(value) { masks.push(value); mask = value; }});
+  let owner = create(false);
+  const panel = mountThprac128ToolsPanel({getOwner: () => owner, getLocale: () => locale,
+    onOpen: () => states.push(true), onClose: () => states.push(false), onChange() {}, getStatus: () => ({misses:3,bombs:5}),
+    getReplay: () => ({}), refreshReplay: async () => { observed++; }});
+  const render = (changes, edit = false) => {
+    const ui = widgets(changes);
+    if (edit) ui.advancedExpanded = () => true;
+    let statusBounds;
+    const window = ui.window;
+    ui.window = (title,panel,lang,bounds,render) => {
+      if (panel === 2) statusBounds = bounds;
+      window(title,panel,lang,bounds,render);
+    };
+    ui.speed = (value, reset, labels) => {
+      ui.fields.set('speed', {value,reset,labels});
+      return changes?.speed ?? null;
+    };
+    panel.render(ui, true);
+    ui.fields.statusBounds = statusBounds;
+    return ui.fields;
+  };
+  return {panel, render, writes, masks, states, observed: () => observed, replaceOwner: playback => {owner = create(playback);}};
 }
-test('F12 Apply only appears for actual pending speed changes and commits once',async()=>{const h=fixture();await h.panel.open(true);assert.equal(h.node('[data-tools-apply]').hidden,true);h.edit('fps',90);assert.equal(h.speed.fps,60);assert.equal(h.node('[data-tools-apply]').hidden,false);h.apply();assert.equal(h.speed.fps,90);assert.equal(h.commits.length,1);assert.equal(h.node('[data-tools-apply]').hidden,true);});
-test('pending original speed draft survives assist refresh and close/reopen, resets on owner change',async()=>{const h=fixture();await h.panel.open(true);h.edit('fps',105);h.bits[0].checked=true;h.bits[0].emit('change');assert.equal(h.node('[data-tool-speed="fps"]').value,'105');assert.equal(h.speed.fps,60);h.panel.close();await h.panel.open(true);assert.equal(h.node('[data-tool-speed="fps"]').value,'105');h.replaceOwner();h.panel.refresh();assert.equal(h.node('[data-tool-speed="fps"]').value,'60');});
-test('free integer field and preset floor reproduce original GameFPSOpt range',async()=>{const h=fixture();await h.panel.open(true);h.free(true);assert.equal(h.node('[data-tool-speed="fps"]').type,'number');h.edit('fps',5999);assert.equal(h.speed.fps,60);h.free(false);assert.equal(h.node('[data-tool-speed="fps"]').type,'range');assert.equal(h.node('[data-tool-speed="fps"]').value,'180');h.apply();assert.equal(h.speed.fps,180);});
-test('preset text uses exact upstream x1.5 and x2.5 instead of decimal padding',async()=>{const h=fixture();await h.panel.open(true);h.edit('fps',90);assert.equal(h.node('[data-tool-speed-text="fps"]').textContent,'x1.5 (90fps)');h.edit('fps',150);assert.equal(h.node('[data-tool-speed-text="fps"]').textContent,'x2.5 (150fps)');});
-for(const locale of ['zh','en','ja'])test('all advanced labels use fixed original '+locale+' glossary',async()=>{const h=fixture({locale});await h.panel.open(true);for(const n of h.texts){const key=n.getAttribute('data-tools-label'),expected=expectedLabel(key,locale).replace('%s','You!');assert.equal(n.textContent,expected,key);}assert.equal(h.node('[data-tools-apply]').textContent,expectedLabel('TH_ADV_OPT_APPLY',locale));});
-test('Replay owner hides Apply and rejects any attempted speed edit',async()=>{const h=fixture({playback:true});await h.panel.open(true);assert.equal(h.node('[data-tools-apply]').hidden,true);assert.equal(h.node('[data-tool-speed="fps"]').disabled,true);h.edit('fps',120);h.apply();assert.equal(h.commits.length,0);assert.equal(h.speed.fps,60);});
+const label = key => thprac128Label(key, 'en');
+test('F12 forwards the current speed and resets the native editor when the owner or applied settings change', () => {
+  const h = fixture(); h.panel.open(true);
+  assert.deepEqual(h.render().get('speed'), {value:THPRAC128_SPEED,reset:true,
+    labels:['TH_FPS_ADJ','TH_FPS_FREE_ADJ','TH_FPS_RPY_SLOW','TH_FPS_RPY_FAST','TH_ADV_OPT_APPLY'].map(label)});
+  assert.equal(h.render().get('speed').reset,false);
+  const speed = {fps:90,slow:15,fast:1,free:false};
+  h.render({speed});
+  assert.deepEqual(h.writes,[speed]);
+  assert.equal(h.render().get('speed').reset,true);
+  h.replaceOwner(false); assert.equal(h.render().get('speed').reset,true);
+  h.render({speed:{...speed,fps:6001,free:true}});assert.equal(h.writes.length,1);
+});
+
+test('purple tracker only displays the original miss and bomb counters in the right HUD gap', () => {
+  const h = fixture('zh'); h.panel.toggleInfo();
+  const rows = h.render();
+  assert.deepEqual(rows.statusBounds,[516,226,120,0]);
+  assert.deepEqual([...rows.keys()],['miss:','bomb:']);
+  assert.deepEqual([rows.get('miss:').value,rows.get('bomb:').value],['3','5']);
+});
+
+for(const locale of ['zh','en','ja']) test(`cheat labels resolve in ${locale}`, () => {
+  const h=fixture(locale);h.panel.open();
+  const labels=[...h.render().keys()];
+  assert.equal(labels.filter(key=>/^F[1-7]: /.test(key)).length,7);
+  assert.ok(labels.every(key=>!key.includes('TH_')));
+});
+
+test('mobile group starts passive and advanced expansion alone captures gameplay', () => {
+  const h = fixture(); h.panel.setMobile(true,true);
+  h.render(); assert.equal(h.panel.isOpen, false);
+  h.render({},true); assert.equal(h.panel.isOpen, true);
+  h.render(); assert.equal(h.panel.isOpen, false);
+  h.panel.close(); h.panel.close(); assert.deepEqual(h.states,[true,false]);
+});
+
+test('ImGui Replay disclosure refreshes slots only when opened', async () => {
+  const h = fixture(); h.panel.open(true); await flush();
+  const first = h.observed();
+  h.render({'Practice Replay': true}); await flush(); assert.equal(h.observed(),first+1);
+  h.render({'Practice Replay': true}); await flush(); assert.equal(h.observed(),first+1);
+});
+
+for (const locale of ['zh','en','ja']) test(`advanced speed controls use the ${locale} purple glossary`, () => {
+  const h = fixture(locale); h.panel.open(true);
+  for (const option of ['TH_FPS_ADJ','TH_FPS_FREE_ADJ','TH_FPS_RPY_SLOW','TH_FPS_RPY_FAST'])
+    assert.ok(h.render().get('speed').labels.includes(thprac128Label(option,locale)),option);
+});

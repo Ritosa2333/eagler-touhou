@@ -212,7 +212,7 @@ export class NormalPostrunController{
             if(typeof module['_th128_world_normal_postrun_'+name]!=='function')throw new Error('Ordinary postrun native API missing: '+name);
         if(practice&&typeof module._th128_world_practice_postrun_begin!=='function')throw new Error('Practice registration requires the native Ending16 consumer');
         Object.assign(this,{module,renderer,generation,assets,readAsset,loadBank,music,soundQueue,receipts,profileConsumer,replayConsumer,mainConsumer,isCurrent,practice,practiceRecorder});
-        this.input=new OriginalEndingInput();this.serial=0;this.busy=false;this.paused=false;this.stepPromise=null;this.pausePromise=null;this.phase='new';this.closed=false;this.lastDraws=null;
+        this.input=new OriginalEndingInput();this.serial=0;this.busy=false;this.paused=false;this.stepPromise=null;this.pausePromise=null;this.phase='new';this.closed=false;this.lastDraws=null;this.presentedDraws=null;
     }
     current(){if(this.closed||!this.isCurrent())throw new DOMException('Ordinary postrun owner cancelled','AbortError');}
     accepted(value){if(value!==1)throw new Error(this.module.UTF8ToString(this.module._th128_world_error())||'Ordinary native postrun rejected');}
@@ -283,7 +283,7 @@ export class NormalPostrunController{
     }
     async resume(){
         await this.pausePromise;this.current();if(this.phase!=='active')return false;
-        if(['suspended','interrupted'].includes(this.music.context.state))await this.music.context.resume();this.current();this.paused=false;return true;
+        if(['suspended','interrupted'].includes(this.music.context.state))await this.music.context.resume();this.current();this.paused=false;this.presentedDraws=null;return true;
     }
     async stepSerial(){
         if(this.busy||this.phase!=='active')throw new Error('Ordinary postrun serial step is unavailable');
@@ -299,7 +299,7 @@ export class NormalPostrunController{
             await this.replayConsumer.commit();this.current();
             const frame=JSON.parse(this.module.UTF8ToString(this.module._th128_world_normal_postrun_present(this.generation)));
             if(frame.generation!==this.generation||frame.serial!==serial||!Array.isArray(frame.draws))throw new Error('Ordinary postrun native presentation identity rejected');
-            this.lastDraws=orderDrawLayers(frame.draws);this.renderer.render(this.lastDraws,{nativeMenu:true});return this.state();
+            this.lastDraws=orderDrawLayers(frame.draws);return this.state();
         }catch(error){this.phase='failed';throw error;}finally{this.busy=false;}
     }
     async finishMain(){
@@ -313,7 +313,10 @@ export class NormalPostrunController{
         this.busy=true;try{const receipt=await this.mainConsumer.commit();this.current();this.phase='main-committed';return receipt;}finally{this.busy=false;}
     }
     detachMainMusic(){this.current();if(this.phase!=='main-committed'||!this.music)throw new Error('Ordinary Main music transfer has no sealed native commit');const music=this.music;this.music=null;return music;}
-    redraw(){if(this.lastDraws){this.current();this.renderer.render(this.lastDraws,{nativeMenu:true});}}
+    redraw(force=false){
+        if(!this.lastDraws||!force&&this.lastDraws===this.presentedDraws)return false;
+        this.current();this.renderer.render(this.lastDraws,{nativeMenu:true});this.presentedDraws=this.lastDraws;return true;
+    }
     close(){if(this.closed)return;this.closed=true;this.phase='closed';this.input.release();this.music?.dispose?.();this.profileConsumer?.names.close?.();this.replayConsumer.close?.();this.receipts.close();}
 }
 export async function createNormalPostrunController(options){

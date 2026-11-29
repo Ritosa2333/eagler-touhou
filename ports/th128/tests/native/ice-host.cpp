@@ -112,5 +112,26 @@ int main(int count,char** arguments){
     while(laserHost.statistics().elapsed<39)shoot({0,200,0});
     shoot({0,200,0});assert(laserHost.statistics().objects==0&&laserHost.statistics().busy==0);
     assert(expired==expireCount&&damage==damageCount&&shards.size()==1);
+    live.clear();addFrozenCandidate(94,50);
+    th128::ice::Host columnHost;
+    require(columnHost.configure(ice,masks,visuals,laserServices,error),error);
+    require(columnHost.activate(10000,{0,200,0},error),error);
+    require(columnHost.tick(live,error),error);
+    for(int tick=0;tick<3;++tick)require(columnHost.tick({},error),error);
+    namespace ray=th128::laser::selector3;
+    ray::Descriptor descriptor;descriptor.source={30,200,0};descriptor.length=80;descriptor.width=8;descriptor.lifetime=30;descriptor.identifier=1;
+    ray::FrameInput input;input.player={-80,200,0};
+    for(const auto& target:columnHost.laserTargets())input.ice.push_back({{{target.position.x,target.position.y,target.position.z},target.radius},target.slot});
+    ray::State beamState;ray::StepResult contact;
+    require(ray::initialize(descriptor,beamState,error),error);
+    input.shatterIce=false;
+    require(ray::advance(beamState,input,contact,error),error);assert(contact.iceContacts.empty());
+    input.shatterIce=true;
+    input.enemyBlockers={{{39,200,0},5}};
+    require(ray::advance(beamState,input,contact,error),error);assert(contact.iceContacts.empty());
+    input.enemyBlockers.clear();
+    require(ray::advance(beamState,input,contact,error),error);assert(contact.iceContacts.size()>1);
+    require(columnHost.shatterLaserContacts(contact.iceContacts,{-80,200,0},error),error);
+    assert(columnHost.statistics().objects==1&&columnHost.statistics().pixels==0&&shards.size()==2);
     std::cout<<"native ice ownership and delayed propagation, cloned primary VM, mask, shatter and required completion passed\n";
 }
