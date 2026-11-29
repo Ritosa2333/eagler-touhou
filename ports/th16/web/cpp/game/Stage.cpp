@@ -53,6 +53,11 @@ void zero_vm(AnmVm& vm) {
 bool StageManager::load(const u8* bytes, u32 size, i32 stage, const Camera& global_camera) {
     stage_number = stage;
     if (!std.parse(bytes, size)) { error = std.error; return false; }
+    for (auto& layer : instances_by_layer_) layer.clear();
+    for (size_t i = 0; i < std.instances.size(); ++i) {
+        const u8 layer = std.objects[std.instances[i].object].layer;
+        if (layer < instances_by_layer_.size()) instances_by_layer_[layer].push_back(i);
+    }
     // 相机整份抄自全局 0x4c168c（0x4b 个 dword：开局为 0x43cb10 的 fov π/6、视口 (116,4,408,472)；换关时是
     // 上一关最后抄出的相机，雾色 / 雾距因此沿用到本关 STD 设雾为止），再由 0x4097c0 覆盖：
     // pos=(0,0,-600) facing=(0,300,600) up=(0,1,0)，pos_offset / facing_offset 清零
@@ -709,7 +714,7 @@ void StageManager::draw_layer_sprites(int layer, AnmManager& manager, AnmRendere
 }
 
 bool StageManager::instance_visible(const StdObject& object, const Vec3& instance_pos, const Camera& cam,
-                                    const AnmGeometry& geometry) const {
+                                    const AnmGeometry& geometry, const float camera_transform[16]) const {
     const Vec3 eye = cam.eye();
     const float dx = (object.pos.x + instance_pos.x) - eye.x;
     const float dy = (object.pos.y + instance_pos.y) - eye.y;
@@ -725,11 +730,12 @@ bool StageManager::instance_visible(const StdObject& object, const Vec3& instanc
         {cx, cy - hy, cz - hz},      {cx, cy + hy, cz - hz},      {cx, cy - hy, cz + hz},      {cx, cy + hy, cz + hz},
         {cx, cy - hy, cz},           {cx, cy + hy, cz},           {cx, cy - hy, cz - hz * 0.5f}, {cx, cy + hy, cz + hz * 0.5f},
     };
-    // D3DXVec3ProjectArray(world = 平移(instance_pos))：只统计视口深度在 [0,1] 内的点
-    float world[16], world_view[16], full[16];
-    matrix::translation(world, instance_pos.x, instance_pos.y, instance_pos.z);
-    matrix::multiply(world_view, world, cam.view);
-    matrix::multiply(full, world_view, cam.projection);
+    // D3DXVec3ProjectArray 的世界矩阵仅最后一行随实例变化。每行保持 (World · View) · Projection 的运算顺序。
+    const float translation[4]{instance_pos.x, instance_pos.y, instance_pos.z, 1.0f};
+    float translated_view[4], full[16];
+    std::memcpy(full, camera_transform, 12 * sizeof(float));
+    matrix::multiply_row(translated_view, translation, cam.view);
+    matrix::multiply_row(full + 12, translated_view, cam.projection);
     // 0x40ab1c / 0x40abcc：投影坐标与实际场地左上角比较，不能把场地当成从 (0,0) 开始。
     const float field_x = geometry.field_offset_x - float(kFieldWidth) * 0.5f;
     const float field_y = geometry.field_offset_y;
@@ -762,10 +768,19 @@ void StageManager::draw_layer(int layer, AnmManager& manager, AnmRenderer& rende
     renderer.set_fog(true);
     global_camera.look_along_facing();
     renderer.use_camera(global_camera);
-    for (StdInstance& inst : std.instances) {
+    const auto& instances = instances_by_layer_[size_t(layer)];
+    if (instances.empty()) {
+        renderer.set_depth_write(false);
+        return;
+    }
+    float identity[16], view[16], camera_transform[16];
+    matrix::identity(identity);
+    matrix::multiply(view, identity, global_camera.view);
+    matrix::multiply(camera_transform, view, global_camera.projection);
+    for (size_t index : instances) {
+        StdInstance& inst = std.instances[index];
         StdObject& obj = std.objects[inst.object];
-        if (i32(obj.layer) != layer) continue;
-        if (!instance_visible(obj, inst.pos, global_camera, renderer.geometry())) {
+        if (!instance_visible(obj, inst.pos, global_camera, renderer.geometry(), camera_transform)) {
             ++culled_instances;
             inst.flags &= ~1u;
             continue;
