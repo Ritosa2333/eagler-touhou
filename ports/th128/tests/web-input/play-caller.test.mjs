@@ -27,6 +27,47 @@ test('production touch release leaves a keyboard owned direction active',()=>{
  e.emit(e.pad,'pointerup',1,130,800);assert(e.state.pressed.has('ArrowRight'));assert.deepEqual(e.receipts,[[128,128,0]]);
  e.key('keyup','ArrowRight');assert.deepEqual(e.receipts.at(-1),[0,0,128]);e.input.dispose();
 });
+test('battle dialogue feeds drag targets and tap confirmation to the native world',()=>{
+ for(const [touchMovementMode,mode] of [['touch',1],['touch-unlimited',2]]){
+  const e=bootPlay(),commands=[];
+  const world={generation:7,state:1,x:0,y:400,dialogue:false,route:false};
+  e.state.module._th128_world_touch_state=()=>JSON.stringify(world);
+  e.state.module._th128_world_touch_motion=(mode,x,y,generation)=>{commands.push({mode,x,y,generation});return 1;};
+  e.input.configureTouch({touchMovementMode,touchSensitivity:100});
+  const gesture=(type,id,x)=>e.emit(e.pad,type,id,x,480);
+  try{
+   gesture('pointerdown',1,640);
+   gesture('pointermove',1,660);
+   e.input.sampleTouch();
+   assert.equal(commands.at(-1).mode,mode);
+   world.dialogue=true;
+   e.input.syncContext();
+   gesture('pointermove',1,710);
+   e.input.sampleTouch();
+   assert.deepEqual(commands.at(-1),{mode,x:35*128,y:51200,generation:7});
+   gesture('pointerup',1,710);
+   gesture('pointerdown',2,640);
+   gesture('pointermove',2,720);
+   gesture('pointerup',2,720);
+   e.input.sampleTouch();
+   assert.deepEqual(commands.at(-1),{mode,x:40*128,y:51200,generation:7});
+   assert.deepEqual(e.receipts,[],'dragging does not advance text');
+   e.input.sampleTouch();
+   assert.equal(commands.at(-1).mode,0);
+   gesture('pointerdown',3,640);
+   gesture('pointerup',3,640);
+   e.input.sampleTouch();
+   assert.deepEqual(e.receipts,[[1,1,0]]);
+   world.route=true;
+   e.input.syncContext();
+   const before=commands.length;
+   gesture('pointerdown',4,640);
+   gesture('pointermove',4,720);
+   e.input.sampleTouch();
+   assert.equal(commands.length,before,'route choice keeps menu input ownership');
+  }finally{e.input.dispose();}
+ }
+});
 test('title touch navigation follows actual title menu dispatch and never calls World',()=>{
  const e=bootPlay({worldMode:false});e.emit(e.pad,'pointerdown',1,100,800);e.emit(e.pad,'pointermove',1,100,860);e.input.sampleTouch();
  e.emit(e.pad,'pointerup',1,100,860);e.input.sampleTouch();e.emit(e.button('shot'),'pointerdown',2);e.emit(e.button('shot'),'pointerup',2);
