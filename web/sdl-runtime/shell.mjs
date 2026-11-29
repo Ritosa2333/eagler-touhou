@@ -108,14 +108,15 @@ function practicePointer(type,x,y){
 }
 for(const [event,type] of [['pointerdown','down'],['pointermove','move'],['pointerup','up'],['pointercancel','up']]){
  canvas.addEventListener(event,e=>{
-  if(!launched||!options.thpracEnabled)return;
-  if(e.type==='pointercancel'){core.sdl_touch_cancel();return;}
+  if(!launched)return;
   if(e.pointerType==='touch'){
+   if(!options.touchEnabled&&!options.thpracEnabled)return;
+   if(e.type==='pointercancel'){core.sdl_touch_cancel();return;}
    const rect=canvas.getBoundingClientRect();
    if(rect.width<=0||rect.height<=0)return;
    if(e.type==='pointerdown')canvas.setPointerCapture?.(e.pointerId);
    core.sdl_touch(type==='down'?0:type==='up'?2:1,e.pointerId,(e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height);
-  }else if(e.button===0||type==='move')practicePointer(type,e.clientX,e.clientY);
+  }else if(options.thpracEnabled&&(e.button===0||type==='move'))practicePointer(type,e.clientX,e.clientY);
  });
 }
 canvas.addEventListener('wheel',event=>{

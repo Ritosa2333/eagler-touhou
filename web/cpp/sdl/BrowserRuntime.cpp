@@ -4,7 +4,7 @@
 //   sdl_game_open(chinese, seed) → 句柄  打开 /game/th16.dat，存档根 /savesth16/<jp|chs>，乐曲 /bgm-ogg
 //   sdl_loop_start / sdl_loop_stop / sdl_loop_pause   rAF 主循环；每帧先问 Module.runtimePrepare，末尾回 Module.runtimeFinish
 //   sdl_key(code, down) / sdl_keys_clear              启动器托管键盘（DOM KeyboardEvent.code）
-//   sdl_touch_controls / sdl_touch* / sdl_touch_options 触屏按钮与虚拟摇杆（canvas 上的手势只接收不解释）
+//   sdl_touch_controls / sdl_touch* / sdl_touch_options 触屏按钮、虚拟摇杆与画面手势
 //   application_save / application_error / sdl_game_status / sdl_audio_stats / sdl_music_enabled
 //   sdl_canvas / sdl_stats（[5] = Present 次数）由 portable/sdl/Renderer.cpp 导出；graphics_allocate / graphics_free 供壳传 C 字符串
 //
@@ -144,11 +144,8 @@ EMSCRIPTEN_KEEPALIVE void sdl_keys_clear() {
     if (app) app->clear_hosted_keys();
 }
 
-// 画面上的触点手势：th16 的移动是按位输入（0x4018e0），不接受位置注入；手势只被接收，不解释
 EMSCRIPTEN_KEEPALIVE void sdl_touch(unsigned type, int id, float x, float y) {
-#if TH_ENABLE_THPRAC
-    if (app) app->practice.touch(type, id, x * 640.f, y * 480.f);
-#endif
+    if (app) app->touch_pointer(type, id, x, y);
 }
 EMSCRIPTEN_KEEPALIVE void th16_thprac_mouse(unsigned type, float x, float y) {
 #if TH_ENABLE_THPRAC
@@ -165,16 +162,31 @@ EMSCRIPTEN_KEEPALIVE void sdl_touch_cancel() {
 #if TH_ENABLE_THPRAC
     if (app) app->practice.cancel_pointer();
 #endif
-    if (app) app->touch_controls = {};
+    if (app) app->touch_controls.cancel();
 }
-EMSCRIPTEN_KEEPALIVE void sdl_touch_options(unsigned /*enabled*/, unsigned /*unlimited*/, float /*sensitivity*/) {}
-EMSCRIPTEN_KEEPALIVE void sdl_touch_gestures(unsigned /*two_finger*/, unsigned /*double_tap*/) {}
-EMSCRIPTEN_KEEPALIVE void sdl_touch_mode(unsigned /*mode*/) {}
+EMSCRIPTEN_KEEPALIVE void sdl_touch_options(unsigned enabled, unsigned unlimited, float sensitivity) {
+    if (!app) return;
+    auto& controls = app->touch_controls;
+    if (!enabled) controls.reset();
+    controls.enabled = enabled != 0;
+    controls.unlimited = unlimited != 0;
+    controls.sensitivity = std::clamp(sensitivity, 1.f, 3.f);
+}
+
+EMSCRIPTEN_KEEPALIVE void sdl_touch_gestures(unsigned two_finger, unsigned double_tap) {
+    if (!app) return;
+    app->touch_controls.two_finger = two_finger != 0;
+    app->touch_controls.double_tap = double_tap != 0;
+}
+
+EMSCRIPTEN_KEEPALIVE void sdl_touch_mode(unsigned mode) {
+    if (!app) return;
+    app->touch_controls.mode = int(std::min(mode, 3u));
+}
 // 启动器触屏按钮快照：射击 / 低速为电平，炸弹 / Esc 为序号（变化即一次按下），摇杆 ±32767
 EMSCRIPTEN_KEEPALIVE void sdl_touch_controls(unsigned fire, unsigned focus, unsigned bomb_serial, unsigned escape_serial, float x, float y) {
     if (!app) return;
-    app->touch_controls.update(fire != 0, focus != 0, bomb_serial, escape_serial,
-                               int(std::clamp(x, -32767.0f, 32767.0f)), int(std::clamp(y, -32767.0f, 32767.0f)));
+    app->touch_controls.controls(fire != 0, focus != 0, bomb_serial, escape_serial, x, y);
 }
 
 // [0] 场景（DAT_004c17c4）[1] 关卡 [2] 错误 [3] 标题画面 [4] 标题子状态 [5] 难度 [6] 机体 [7] 标题光标 [8] 季节 [9] 当前 held 位

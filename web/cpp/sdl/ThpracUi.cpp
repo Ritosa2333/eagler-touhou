@@ -208,16 +208,15 @@ void ThpracUi::point(unsigned type, float x, float y) {
     else if (type == 2) mouse_held = false;
 }
 
-void ThpracUi::touch(unsigned type, int id, float x, float y) {
-    if (!enabled) return;
-    if (!pointer.route(type, id, type == 0 && pointer_inside(x,y))) return;
+bool ThpracUi::touch(unsigned type, int id, float x, float y) {
+    if (!enabled || !pointer.route(type, id, type == 0 && pointer_inside(x,y))) return false;
     if (type == 0 && !pointer_active) {
         pointer_id = id;
         pointer_active = true;
         touch_start_y = y;
         touch_scroll = false;
     }
-    if (!pointer_active || pointer_id != id) return;
+    if (!pointer_active || pointer_id != id) return true;
     const auto& imgui = *ImGui::GetCurrentContext();
     const bool active_widget = imgui.ActiveId != 0 && imgui.ActiveIdWindow && imgui.ActiveId != imgui.ActiveIdWindow->MoveId;
     if (type == 1 && (advanced || mobile::captures_advanced(false)) && !active_widget &&
@@ -228,6 +227,7 @@ void ThpracUi::touch(unsigned type, int id, float x, float y) {
     }
     point(type == 0 ? 1 : type == 2 ? 2 : 0, x, y);
     if (type == 2) pointer_active = false;
+    return true;
 }
 
 void ThpracUi::cancel_pointer() {

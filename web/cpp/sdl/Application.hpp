@@ -9,6 +9,7 @@
 #endif
 #include "../game/FrameClock.hpp"
 #include "../game/GameSession.hpp"
+#include "../../../portable/input/TouchController.hpp"
 
 #include <string>
 #include <vector>
@@ -51,14 +52,8 @@ public:
     // 启动器托管输入（eagler-touhou/1 keyboard / touch-controls 命令）：与 SDL 物理键盘 OR 后进 0x402130 快照
     void set_hosted_key(const char* dom_code, bool down);
     void clear_hosted_keys();
-    struct TouchControls {
-        bool fire = false, focus = false;
-        u32 bomb_serial = 0, escape_serial = 0;
-        i32 joystick_x = 0, joystick_y = 0;   // 启动器给的有符号 16 位量
-        u32 pulse = 0;
-        void update(bool fire_on, bool focus_on, u32 bomb, u32 escape, i32 x, i32 y);
-        u32 input_bits();
-    } touch_controls;
+    void touch_pointer(unsigned type, int id, float x, float y);
+    touhou::input::TouchController touch_controls;
 
 private:
     std::vector<u8> archive_bytes;
@@ -68,6 +63,7 @@ private:
 #endif
 
     void sample_input();
+    touhou::input::TouchState touch_state() const;
 };
 
 }  // namespace th16::sdl

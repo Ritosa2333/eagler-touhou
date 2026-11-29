@@ -20,7 +20,7 @@ public:
     bool captures_input() const;
     void render(Application&);
     void point(unsigned type, float x, float y);
-    void touch(unsigned type, int id, float x, float y);
+    bool touch(unsigned type, int id, float x, float y);
     void cancel_pointer();
     void scroll(float amount);
     void presented();

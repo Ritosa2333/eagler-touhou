@@ -3,6 +3,7 @@
 #include "../game/ScancodeMap.hpp"
 #include "../game/TitleScene.hpp"
 
+#include <chrono>
 #include <cstdio>
 #include <cstring>
 
@@ -25,6 +26,12 @@ bool read_file(const char* path, std::vector<u8>& out) {
     return got == out.size();
 }
 
+std::uint64_t touch_time_ms() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+constexpr u32 movement_keys = InputState::kLeft | InputState::kRight | InputState::kUp | InputState::kDown;
+
 }  // namespace
 
 Application::~Application() {
@@ -39,7 +46,7 @@ Application::~Application() {
 void Application::sample_input() {
     u8 keys[256];
     std::memcpy(keys, hosted_keys, sizeof(keys));
-    u32 held = touch_controls.input_bits();
+    u32 held = 0;
     u32 buttons = 0;
 #if defined(__EMSCRIPTEN__) || defined(TH16_HAS_SDL)
 #ifndef __EMSCRIPTEN__
@@ -84,9 +91,32 @@ void Application::sample_input() {
         if (SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_DPAD_RIGHT)) held |= InputState::kRight;
     }
 #endif
-#if TH_ENABLE_THPRAC
     const u32 physical = keyboard_input_bits(keys);
     const u32 pad = session.globals.pad_input_bits(buttons);
+    const u32 other_input = physical | pad | held;
+    const auto state = touch_state();
+    const auto touch = touch_controls.sample(state, touch_time_ms(),
+                                             (other_input & InputState::kSlow) != 0,
+                                             (other_input & movement_keys) != 0);
+    if (touch.keys[90]) held |= InputState::kShot;
+    if (touch.keys[88]) held |= InputState::kBomb;
+    if (touch.keys[16]) held |= InputState::kSlow;
+    if (touch.keys[17]) held |= InputState::kSkip;
+    if (touch.keys[27]) held |= InputState::kEscape;
+    if (touch.keys[37]) held |= InputState::kLeft;
+    if (touch.keys[38]) held |= InputState::kUp;
+    if (touch.keys[39]) held |= InputState::kRight;
+    if (touch.keys[40]) held |= InputState::kDown;
+    if (touch.motion && ((other_input | held) & movement_keys) == 0) {
+        const bool slow = ((other_input | held) & InputState::kSlow) != 0;
+        // Record the drag as direction bits in the original Replay format.
+        const float dead_zone = (slow ? state.slow : state.fast) * 0.5f;
+        if (touch.x < state.x - dead_zone) held |= InputState::kLeft;
+        if (touch.x > state.x + dead_zone) held |= InputState::kRight;
+        if (touch.y < state.y - dead_zone) held |= InputState::kUp;
+        if (touch.y > state.y + dead_zone) held |= InputState::kDown;
+    }
+#if TH_ENABLE_THPRAC
     practice.poll(*this, keys, held | pad | physical);
     if (practice.captures_input()) {
         std::memset(keys, 0, sizeof(keys));
@@ -127,32 +157,41 @@ void Application::set_hosted_key(const char* dom_code, bool down) {
 
 void Application::clear_hosted_keys() {
     std::memset(hosted_keys, 0, sizeof(hosted_keys));
-    touch_controls = {};
+    touch_controls.cancel();
 #if TH_ENABLE_THPRAC
     practice.clear();
 #endif
 }
 
-u32 Application::TouchControls::input_bits() {
-    u32 bits = pulse;
-    pulse = 0;
-    if (fire) bits |= InputState::kShot;
-    if (focus) bits |= InputState::kSlow;
-    if (joystick_x < -16384) bits |= InputState::kLeft;
-    if (joystick_x > 16384) bits |= InputState::kRight;
-    if (joystick_y < -16384) bits |= InputState::kUp;
-    if (joystick_y > 16384) bits |= InputState::kDown;
-    return bits;
+touhou::input::TouchState Application::touch_state() const {
+    touhou::input::TouchState state;
+    const auto& game = session.game;
+    if (session.supervisor.current != SceneId::Game || (game.flags & GameManager::kMenuOpen)) return state;
+    if (game.mode == 1) {
+        state.context = 3;
+        return state;
+    }
+    const auto& player = game.player;
+    state.context = game.gui.dialogue ? 2 : 1;
+    state.instance = session.globals.stage;
+    state.ready = player.state == Player::kNormal;
+    state.x = player.pos.x;
+    state.y = player.pos.y;
+    state.min_x = -184.f;
+    state.max_x = 184.f;
+    state.min_y = 32.f;
+    state.max_y = 432.f;
+    state.fast = float(player.speed) / 128.f;
+    state.slow = float(player.speed_focus) / 128.f;
+    return state;
 }
 
-void Application::TouchControls::update(bool fire_on, bool focus_on, u32 bomb, u32 escape, i32 x, i32 y) {
-    fire = fire_on;
-    focus = focus_on;
-    joystick_x = x;
-    joystick_y = y;
-    // 序号变化 = 一次按下：下一逻辑帧给一帧脉冲（菜单确定/取消与炸弹都按边沿判定）
-    if (bomb != bomb_serial) { bomb_serial = bomb; pulse |= InputState::kBomb; }
-    if (escape != escape_serial) { escape_serial = escape; pulse |= InputState::kEscape; }
+void Application::touch_pointer(unsigned type, int id, float x, float y) {
+#if TH_ENABLE_THPRAC
+    if (practice.touch(type, id, x * 640.f, y * 480.f) || practice.captures_input()) return;
+#endif
+    const bool slow = (keyboard_input_bits(hosted_keys) & InputState::kSlow) != 0;
+    touch_controls.pointer(type, id, x, y, touch_time_ms(), touch_state(), slow);
 }
 
 bool Application::initialize(const char* archive_path) {
@@ -230,7 +269,6 @@ bool Application::step() {
 
 bool Application::step_at(double wall_seconds) {
     if (!initialized) return false;
-    sample_input();
 #if TH_ENABLE_THPRAC
     const u32 steps = clock.begin_frame(wall_seconds, practice.frames_per_second(session.game.mode == 1, session.host_input));
 #else
@@ -238,6 +276,7 @@ bool Application::step_at(double wall_seconds) {
 #endif
     session.wall_clock_seconds = wall_seconds;
     for (u32 i = 0; i < steps; ++i) {
+        sample_input();
         if (!session.logic_step()) { failure = session.failure; return false; }
     }
     audio.pump();
