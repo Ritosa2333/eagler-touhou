@@ -4,7 +4,7 @@ import {copyFileSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {dirname, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {comparisonIdentity} from './identity.mjs';
-import {loadRaw, writeTrace} from './observation.mjs';
+import {writeTraceFromRaw} from './observation.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, '../..');
@@ -53,22 +53,18 @@ const child = spawn(command[0], command.slice(1), {cwd: assets, env, stdio: ['ig
 const timer = setTimeout(() => child.kill(native ? 'SIGTERM' : 'SIGTERM'), Number(process.env.THSSS_VERIFY_TIMEOUT_MS || 180000));
 const code = await new Promise(accept => child.on('exit', accept));
 clearTimeout(timer);
-const rows = loadRaw(rawPath);
-const end = rows.find(row => row.ended === true);
-const recorded = rows.filter(row => row.record).length;
-if (!end || !recorded) {
-  console.error('original capture incomplete', end || {code});
-  process.exit(code || 1);
-}
 const identity = comparisonIdentity({assets, replay, executable: retail});
-writeTrace(tracePath, {
+const summary = await writeTraceFromRaw(rawPath, tracePath, {
   identity,
   provider: native ? 'thsss/retail-native-inject' : 'thsss/retail-proton-inject',
   provenance: {injector: 'THSSS.Observe', rewrite: 'MainProcess.UpdateData'},
-  rows,
 });
-console.log(`${fixture.id}.original ${recorded} ticks ${end.reason}`);
-if (!end.complete) process.exit(end.reason === 'frame-budget' ? 0 : (code || 2));
+if (!summary.ticks || !summary.reason) {
+  console.error('original capture incomplete', summary, {code});
+  process.exit(code || 1);
+}
+console.log(`${fixture.id}.original ${summary.ticks} ticks ${summary.reason}`);
+if (!summary.complete) process.exit(summary.reason === 'frame-budget' ? 0 : (code || 2));
 
 function nativeEnv(settings) {
   return {

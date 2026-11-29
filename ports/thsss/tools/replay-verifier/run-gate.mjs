@@ -18,6 +18,28 @@ const {compareFileSuite, acceptFileSuite} = await import(pathToFileURL(resolve(c
 const corpus = JSON.parse(readFileSync(resolve(here, 'corpus.json'), 'utf8'));
 const captureRoot = resolve(args.output || resolve(repo, 'artifacts/replay-verifier'));
 const goldenRoot = resolve(here, 'golden');
+// --physics 1 judges frame lockstep instead of digest equality: the port may
+// drift in the last bits of a float, but the simulation has to stay in step.
+if (args.physics === '1') {
+  const {comparePhysics} = await import('./compare-physics.mjs');
+  const ids = corpus.suites[args.suite || 'long'];
+  if (!ids) throw Error('Unknown suite: ' + (args.suite || 'long'));
+  let failed = false;
+  for (const id of ids) {
+    const report = await comparePhysics(
+      resolve(captureRoot, `${id}.original.raw.jsonl`),
+      resolve(captureRoot, `${id}.candidate.raw.jsonl`));
+    const drift = report.maxDelta ? report.maxDelta.delta.toExponential(2) : '0';
+    const structural = report.structuralDifference
+      ? `desync@${report.structuralDifference.frame}:${report.structuralDifference.reason}`
+      : 'lockstep';
+    console.log(`${id}: ${report.status} frames=${report.frames} ${structural} firstDrift@${report.firstFloatDrift?.frame ?? '-'} maxDrift=${drift}px`);
+    if (report.structuralDifference) console.log('  desync ' + JSON.stringify(report.structuralDifference));
+    if (report.firstToleranceExceeded) console.log('  drift ' + JSON.stringify(report.firstToleranceExceeded));
+    if (report.status !== 'PASS') failed = true;
+  }
+  process.exit(failed ? 1 : 0);
+}
 if (args.accept === '1') {
   const manifest = await acceptFileSuite({corpus, captureRoot, goldenRoot});
   console.log(JSON.stringify({accepted: Object.keys(manifest.assets)}, null, 2));

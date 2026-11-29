@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import {spawnSync} from 'node:child_process';
 import {createServer} from 'node:http';
-import {mkdirSync, readFileSync, statSync, writeFileSync} from 'node:fs';
+import {appendFileSync, mkdirSync, readFileSync, statSync, writeFileSync} from 'node:fs';
 import {basename, dirname, extname, resolve, sep} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {comparisonIdentity} from './identity.mjs';
@@ -26,7 +26,9 @@ const assets = resolve(repo, 'Assets');
 const replay = resolve(repo, fixture.source);
 const retail = resolve(assets, 'THSSS.exe');
 const rngFile = resolve(output, `${fixture.id}.original.rng`);
-const server = await serve(publish, replay, exists(rngFile) ? rngFile : '');
+const rawPath = resolve(output, `${fixture.id}.candidate.raw.jsonl`);
+writeFileSync(rawPath, '');
+const server = await serve(publish, replay, exists(rngFile) ? rngFile : '', rawPath);
 const chromium = chromiumPath();
 const puppeteerPath = resolve(repo, '../../launcher/node_modules/puppeteer-core/lib/puppeteer/puppeteer-core.js');
 const puppeteer = await import(pathToFileURL(puppeteerPath));
@@ -46,7 +48,7 @@ try {
   });
   const replayName = 'Replay/' + basename(replay);
   const max = process.env.THSSS_VERIFY_MAX || '0';
-  const url = `${server.url}/verify.html?replay=${encodeURIComponent(replayName)}&stage=${fixture.stage || 1}&max=${max}`;
+  const url = `${server.url}/verify.html?replay=${encodeURIComponent(replayName)}&stage=${fixture.stage || 1}&max=${max}&stream=1`;
   await page.goto(url, {waitUntil: 'domcontentloaded', timeout: 180000});
   // Poll with page.evaluate rather than waitForFunction: the page runs the
   // replay loop synchronously, and a CDP wait task registered before the loop
@@ -55,7 +57,7 @@ try {
   // Only scalars cross the CDP boundary while polling: the row array is tens of
   // megabytes and CDP rejects it ("Object is too large to be returned by value").
   const probeState = () => page.evaluate(() => ({
-    count: (window.__thsssVerifyRows || []).length,
+    count: window.__thsssVerifyCount || (window.__thsssVerifyRows || []).length,
     complete: window.__thsssVerifyComplete === true,
     error: window.__thsssVerifyError || '',
     done: document.title === 'thsss-verify-done',
@@ -66,29 +68,23 @@ try {
     outcome = await probeState();
   }
   if (!outcome.done) throw Error('candidate capture did not finish' + (outcome.error ? ': ' + outcome.error : ''));
-  // Pull the rows as one JSON string in slices: a single evaluate of the array
-  // exceeds the CDP value limit for a long replay.
-  const length = await page.evaluate(() => {
-    window.__thsssVerifyJson = JSON.stringify(window.__thsssVerifyRows || []);
-    return window.__thsssVerifyJson.length;
-  });
-  let payload = '';
-  for (let offset = 0; offset < length; offset += 200000) {
-    payload += await page.evaluate(start => window.__thsssVerifyJson.slice(start, start + 200000), offset);
-  }
-  outcome.rows = JSON.parse(payload);
   if (outcome.error) throw Error(outcome.error + '\n' + errors.slice(-30).join('\n'));
-  if (!outcome.rows.length) throw Error(errors.join('\n') || 'candidate produced no replay frames');
+  if (!outcome.count) throw Error(errors.join('\n') || 'candidate produced no replay frames');
   const identity = comparisonIdentity({assets, replay, executable: retail});
   const end = {record: false, ended: true, complete: outcome.complete, reason: outcome.complete ? 'replay-complete' : 'frame-budget'};
-  writeFileSync(resolve(output, `${fixture.id}.candidate.raw.jsonl`), [...outcome.rows, end].map(row => JSON.stringify(row)).join('\n') + '\n');
-  writeTrace(resolve(output, `${fixture.id}.candidate.jsonl`), {
-    identity,
-    provider: 'thsss/diagnostic-wasm',
-    provenance: {build: 'ThsssDiagnostic'},
-    rows: [...outcome.rows, end],
-  });
-  console.log(`${fixture.id}.candidate ${outcome.rows.length} ticks`);
+  appendFileSync(rawPath, JSON.stringify(end) + '\n');
+  // The digest trace is a small convenience for bounded runs; a full replay's
+  // raw stream is hundreds of megabytes, so it is skipped there.
+  if (statSync(rawPath).size < 128 * 1024 * 1024) {
+    const rows = readFileSync(rawPath, 'utf8').split('\n').filter(Boolean).map(line => JSON.parse(line));
+    writeTrace(resolve(output, `${fixture.id}.candidate.jsonl`), {
+      identity,
+      provider: 'thsss/diagnostic-wasm',
+      provenance: {build: 'ThsssDiagnostic'},
+      rows,
+    });
+  }
+  console.log(`${fixture.id}.candidate ${outcome.count} ticks`);
 } finally {
   await browser.close();
   await server.close();
@@ -122,11 +118,20 @@ function exists(path) {
   catch { return false; }
 }
 
-function serve(root, replayFile, rngFile) {
+function serve(root, replayFile, rngFile, capturePath) {
   const types = {'.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json', '.rng': 'text/plain'};
   const harness = resolve(here, 'harness.html');
   const server = createServer((request, response) => {
     const url = new URL(request.url, 'http://127.0.0.1');
+    if (request.method === 'POST' && url.pathname === '/capture') {
+      const chunks = [];
+      request.on('data', chunk => chunks.push(chunk));
+      request.on('end', () => {
+        appendFileSync(capturePath, Buffer.concat(chunks));
+        response.writeHead(204); response.end();
+      });
+      return;
+    }
     const path = url.pathname === '/verify.html'
       ? harness
       : url.pathname === '/fixture.rpy'

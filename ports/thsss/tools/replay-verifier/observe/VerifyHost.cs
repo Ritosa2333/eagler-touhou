@@ -14,6 +14,9 @@ namespace THSSS.Observe
 		static bool finished;
 		static bool noted;
 		static bool listen;
+		// Off by default: fast-forward makes StageData.TimeMain advance once per
+		// presented frame, which would collapse several ticks into one sample.
+		static readonly bool FastForward = Environment.GetEnvironmentVariable("THSSS_VERIFY_FAST") == "1";
 		static bool listenHeld;
 		static int pauseDepth;
 		static int samples;
@@ -22,6 +25,35 @@ namespace THSSS.Observe
 
 		public static void BeginFrame(object game)
 		{
+			if (game != null)
+			{
+				// The retail build pauses the stage when the window loses focus
+				// (Form_Main_Deactivate). A capture runs in the background, so the
+				// pause is cleared every frame.
+				try
+				{
+					VerifySnapshot.Set(game, "OnPause", false);
+				}
+				catch
+				{
+				}
+				try
+				{
+					object keys = Member(Member(Member(game, "PresentState"), "GlobalData"), "KClass");
+					if (keys != null && FastForward)
+					{
+						// Ctrl is the replay fast-forward: BaseStage.UpdateData runs the
+						// remaining ticks of the group before it presents. StageData's
+						// clock only advances once per presented frame, so the capture
+						// keeps one sample per frame unless a per-tick clock is used.
+						VerifySnapshot.Set(keys, "Key_plus", true);
+						VerifySnapshot.Set(keys, "Key_Ctrl", true);
+					}
+				}
+				catch
+				{
+				}
+			}
 			if (opened)
 			{
 				listen = true;
@@ -107,7 +139,37 @@ namespace THSSS.Observe
 					Finish("replay-complete", true);
 					return;
 				}
-				string line = VerifySnapshot.Build(game);
+				// Sampling happens per tick in AfterStageUpdate.
+			}
+			catch (Exception ex)
+			{
+				try
+				{
+					Write("{\"record\":false,\"error\":\"" + ex.GetType().Name + ": " + ex.Message.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"}");
+				}
+				catch
+				{
+				}
+				Finish("capture-error", false);
+			}
+		}
+
+		// Called from BaseStage.UpdateData, once per simulated tick: a
+		// fast-forwarded frame runs several ticks before it presents.
+		public static void AfterStageUpdate(object present)
+		{
+			if (finished || !opened || present == null)
+			{
+				return;
+			}
+			try
+			{
+				if (VerifySnapshot.IsLeavingStage(present))
+				{
+					Finish("replay-complete", true);
+					return;
+				}
+				string line = VerifySnapshot.BuildFromState(present);
 				listen = false;
 				if (rngWriter != null)
 				{

@@ -25,6 +25,7 @@ internal static class Program
 		var main = game.Methods.First(method => method.Name == "MainProcess" && method.HasBody);
 		var imported = exe.MainModule.ImportReference(after);
 		HookBegin(main, exe.MainModule.ImportReference(begin));
+		HookStageTicks(exe, exe.MainModule.ImportReference(sink.Methods.First(method => method.Name == "AfterStageUpdate")));
 		HookRandom(exe, exe.MainModule.ImportReference(note), exe.MainModule.ImportReference(noteDouble));
 		HookMusicLoading(exe, exe.MainModule.ImportReference(pause), exe.MainModule.ImportReference(resume));
 		var inserted = false;
@@ -66,6 +67,24 @@ internal static class Program
 		foreach (var ret in update.Body.Instructions.Where(instruction => instruction.OpCode == OpCodes.Ret).ToList())
 		{
 			processor.InsertBefore(ret, processor.Create(OpCodes.Call, resume));
+		}
+		if (update.Body.MaxStackSize < 8)
+		{
+			update.Body.MaxStackSize = 8;
+		}
+	}
+
+	// A fast-forwarded replay frame runs several stage ticks before it presents,
+	// so the per-tick snapshot is hooked into the stage update itself.
+	static void HookStageTicks(AssemblyDefinition exe, MethodReference hook)
+	{
+		var stage = exe.MainModule.Types.First(type => type.FullName == "Shooting.BaseStage");
+		var update = stage.Methods.First(method => method.Name == "UpdateData" && method.HasBody);
+		var processor = update.Body.GetILProcessor();
+		foreach (var ret in update.Body.Instructions.Where(instruction => instruction.OpCode == OpCodes.Ret).ToList())
+		{
+			processor.InsertBefore(ret, processor.Create(OpCodes.Ldarg_0));
+			processor.InsertBefore(ret, processor.Create(OpCodes.Call, hook));
 		}
 		if (update.Body.MaxStackSize < 8)
 		{

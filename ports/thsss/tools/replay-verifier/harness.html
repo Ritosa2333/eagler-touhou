@@ -54,18 +54,38 @@ try {
   };
   const rows = [];
   let complete = false;
+  // Long replays are too big to hand over as one value: when the capture server
+  // offers /capture (stream=1) the rows are posted in chunks as they are made,
+  // and only the count comes back at the end.
+  const streaming = params.get("stream") === "1";
+  let total = 0;
+  const flush = force => {
+    if (!streaming || !rows.length) return;
+    if (!force && rows.length < 250) return;
+    const request = new XMLHttpRequest();
+    request.open("POST", "/capture", false);
+    request.setRequestHeader("content-type", "application/x-ndjson");
+    request.send(rows.map(row => JSON.stringify(row)).join("\n") + "\n");
+    if (request.status >= 300) throw Error("capture chunk failed: " + request.status);
+    total += rows.length;
+    rows.length = 0;
+  };
   for (let i = 0; i < 200000; i++) {
-    if (max > 0 && rows.length >= max) break;
+    if (max > 0 && total + rows.length >= max) break;
     if (module._thsss_replay_step(0) !== 1) {
-      window.__thsssVerifyError = "replay step failed after " + rows.length + " frames";
+      window.__thsssVerifyError = "replay step failed after " + (total + rows.length) + " frames";
       break;
     }
     const line = take(module._thsss_replay_state());
     const row = JSON.parse(line || "{}");
     if (row.record) rows.push(row);
     if (row.ended && !row.record) { complete = true; break; }
+    flush(false);
   }
-  window.__thsssVerifyRows = rows;
+  flush(true);
+  window.__thsssVerifyCount = total + rows.length;
+  if (streaming) window.__thsssVerifyStreamed = true;
+  else window.__thsssVerifyRows = rows;
   window.__thsssVerifyComplete = complete;
   document.title = "thsss-verify-done";
 } catch (error) {

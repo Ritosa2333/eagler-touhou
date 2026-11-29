@@ -1,5 +1,6 @@
 import {createHash} from 'node:crypto';
-import {readFileSync} from 'node:fs';
+import {createReadStream, readFileSync} from 'node:fs';
+import {createInterface} from 'node:readline';
 import {dirname, resolve} from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 
@@ -63,4 +64,52 @@ function logicClocks(clocks) {
 
 export function digest(value) {
   return createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 32);
+}
+
+// Turns a raw capture into a trace without holding it in memory: a full replay
+// is gigabytes, far past the string limit of readFileSync.
+export async function writeTraceFromRaw(rawPath, outPath, {identity, provider, provenance}) {
+  const input = createReadStream(rawPath);
+  const lines = createInterface({input, crlfDelay: Infinity});
+  const capture = new TraceCapture(outPath, {
+    identity,
+    provider,
+    categories: requiredCategories,
+    provenance: {...provenance, align: 'post-mainmenu-replay'},
+  });
+  let frames = 0;
+  let end = null;
+  try {
+    for await (const line of lines) {
+      if (!line.trim()) continue;
+      const row = JSON.parse(line);
+      if (row.record !== true) {
+        if (row.ended === true) end = row;
+        continue;
+      }
+      const categories = {};
+      for (const key of requiredCategories) {
+        categories[key] = key === 'clocks' ? logicClocks(row.categories[key]) : row.categories[key];
+      }
+      capture.tick({
+        stage: row.stageName || String(row.stageId || 'stage'),
+        replaySampleIndex: frames,
+        appliedInput: row.appliedInput | 0,
+        clocks: logicClocks(row.clocks),
+        scalars: row.scalars,
+        categories,
+      });
+      frames++;
+    }
+  } finally {
+    lines.close();
+    input.destroy();
+  }
+  const complete = !!(end && end.complete && frames);
+  capture.finish({
+    complete,
+    reason: end?.reason || (frames ? 'replay-complete' : 'no-replay-frames'),
+    evidence: {samples: frames, align: 'post-mainmenu-replay'},
+  });
+  return {ticks: frames, complete, reason: end?.reason || null};
 }

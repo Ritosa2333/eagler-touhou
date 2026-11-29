@@ -125,6 +125,18 @@ namespace THSSS.Observe
 			{
 				return null;
 			}
+			return BuildFrom(present, game);
+		}
+
+		// Snapshot from the state object itself, for the per-tick hook inside
+		// BaseStage.UpdateData (a fast-forwarded frame runs several ticks).
+		public static string BuildFromState(object present)
+		{
+			return present == null ? null : BuildFrom(present, null);
+		}
+
+		static string BuildFrom(object present, object game)
+		{
 			string stageName = AsString(Get(present, "StageName"));
 			object stage = Get(present, "StageData");
 			bool onReplay = stage != null && AsBool(Get(stage, "OnReplay"));
@@ -182,6 +194,13 @@ namespace THSSS.Observe
 		public static bool IsMainMenu(object game)
 		{
 			return StateType(game) == "GameState_MainMenu";
+		}
+
+		public static bool IsLeavingStage(object present)
+		{
+			object stage = present == null ? null : Get(present, "StageData");
+			object next = stage == null ? null : Get(stage, "StateSwitchData");
+			return next != null && AsString(Get(next, "NextState")) == "GameOverMenu";
 		}
 
 		public static bool IsGameOver(object game)
@@ -461,47 +480,64 @@ namespace THSSS.Observe
 			return collection == null ? 0 : collection.Count;
 		}
 
+		// Per-frame reflection over every entity dominates the capture cost once a
+		// stage fills up, so the member lookup is cached per (type, name).
+		static readonly Dictionary<string, MemberInfo> memberCache = new Dictionary<string, MemberInfo>();
+
+		static MemberInfo FindMember(Type type, string name)
+		{
+			string key = type.FullName + "|" + name;
+			MemberInfo cached;
+			if (memberCache.TryGetValue(key, out cached))
+			{
+				return cached;
+			}
+			MemberInfo found = null;
+			for (Type current = type; current != null && found == null; current = current.BaseType)
+			{
+				found = current.GetProperty(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+				if (found == null)
+				{
+					found = current.GetField(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+				}
+				if (found == null && name.Length > 0)
+				{
+					string lower = char.ToLowerInvariant(name[0]) + name.Substring(1);
+					found = current.GetField(lower, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+					if (found == null)
+					{
+						found = current.GetField("<" + name + ">k__BackingField", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+					}
+				}
+			}
+			memberCache[key] = found;
+			return found;
+		}
+
 		static object Get(object target, string name)
 		{
 			if (target == null || name == null)
 			{
 				return null;
 			}
-			for (Type type = target.GetType(); type != null; type = type.BaseType)
+			MemberInfo member = FindMember(target.GetType(), name);
+			if (member == null)
 			{
-				PropertyInfo property = type.GetProperty(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+				return null;
+			}
+			try
+			{
+				PropertyInfo property = member as PropertyInfo;
 				if (property != null)
 				{
-					try
-					{
-						return property.GetValue(target, null);
-					}
-					catch
-					{
-					}
+					return property.GetValue(target, null);
 				}
-				FieldInfo field = type.GetField(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-				if (field == null && name.Length > 0)
-				{
-					string lower = char.ToLowerInvariant(name[0]) + name.Substring(1);
-					field = type.GetField(lower, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-					if (field == null)
-					{
-						field = type.GetField("<" + name + ">k__BackingField", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-					}
-				}
-				if (field != null)
-				{
-					try
-					{
-						return field.GetValue(target);
-					}
-					catch
-					{
-					}
-				}
+				return ((FieldInfo)member).GetValue(target);
 			}
-			return null;
+			catch
+			{
+				return null;
+			}
 		}
 
 		public static void Set(object target, string name, object value)
