@@ -52,8 +52,7 @@ async function launch(){
  if(launched)return;clearKeyboard();
  ensureSharedFontAlias(Module);installCodePage();
  const mode=Module.touhouMusicMode||'none';music=mode!=='none';core.sdl_ogg_decode_mode(options.oggDecodeMode==='full');core.sdl_music_enabled(music);
- const renderScale=[options.renderScale,Number(query.get('renderScale'))].find(scale=>scale===1||scale===2)
-  ??(matchMedia('(pointer: coarse)').matches?1:2);
+ const renderScale=[options.renderScale,Number(query.get('renderScale'))].find(scale=>scale===1||scale===2)??2;
  app=core.sdl_game_open(language==='chs'?1:0,Date.now()&65535,renderScale);if(!app)throw Error('C++ game initialization failed: '+Module.UTF8ToString(core.th16_error()));
  core.sdl_music_enabled(music);applyOptions();launched=true;first=false;lastPresented=0;lastHealth=performance.now();lastFrame=0;frames=0;maxGap=0;
  canvas.focus({preventScroll:true});core.sdl_loop_pause(1);if(!document.hidden)void resumeForegroundAudio();core.sdl_loop_start(app);
