@@ -1764,7 +1764,7 @@
     "th13": {
       "normal": "ports/th13",
       "multiplayer": "ports/th13-mp",
-      "base": "85a74558daa1d33614b5f9bd8834de8d350649e2",
+      "base": "fb2a3eab7fe00656c0ab81aa0824ee912fd291b9",
       "history": [
         {
           "kind": "manual",
@@ -3287,6 +3287,33 @@
             "ports/th13-mp/web/cpp/game/StagePresentation.cpp"
           ],
           "note": "同步原版顶部道具指示图标透明度"
+        },
+        {
+          "kind": "manual",
+          "base": "85a74558daa1d33614b5f9bd8834de8d350649e2",
+          "source": "5a657ae345257933c517f39c7df60626fc80484a",
+          "targetHead": "ee64519dbdc757ce77147e9c5cd4b4995df6e72f",
+          "paths": [
+            "ports/th13-mp/web/cpp/game/GameHud.cpp",
+            "ports/th13-mp/web/cpp/game/GameHud.hpp",
+            "ports/th13-mp/web/cpp/sdl/Application.cpp"
+          ],
+          "note": "两版在换关加载开始后同步 HUD 显示分数，并保持原版清关奖励到账、最高分更新和显示分数更新的先后顺序。"
+        },
+        {
+          "kind": "manual",
+          "base": "5a657ae345257933c517f39c7df60626fc80484a",
+          "source": "fb2a3eab7fe00656c0ab81aa0824ee912fd291b9",
+          "targetHead": "ee64519dbdc757ce77147e9c5cd4b4995df6e72f",
+          "paths": [
+            "ports/th13-mp/tests/ui/option_hidden_lifecycle_test.cpp",
+            "ports/th13-mp/web/cpp/game/AnmRegistry.cpp",
+            "ports/th13-mp/web/cpp/game/AnmRegistry.hpp",
+            "ports/th13-mp/web/cpp/game/RunScene.cpp",
+            "ports/th13-mp/web/cpp/game/StagePresentation.cpp",
+            "ports/th13-mp/web/cpp/game/StagePresentation.hpp"
+          ],
+          "note": "同步单席妖梦的自机动画载入与子机生命周期用例。原版妖梦 Normal 与两版首 516 帧的网页状态一致。"
         }
       ]
     },
