@@ -120,10 +120,16 @@ the x87 ignores precision control for transcendental instructions -- which is ex
 tape shows: transcendental results match the double-precision model while the arithmetic around them
 lands on float values.
 
-The consequence for the browser build is mechanical: every `add`/`sub`/`mul`/`div`/`sqrt` on doubles
-has to round to a 24-bit significand, and a `conv.r4` + `conv.r8` pair after each such operation
-reproduces it, because the double intermediate is accurate enough for the float rounding to agree
-with the x87 except in double-rounding cases.
+The browser build reproduces it mechanically. `tools/RoundDoubleArithmetic` compiles the game
+sources with Roslyn, asks the semantic model for the type of every binary expression, and wraps each
+double `+`/`-`/`*`/`/` and every `Math.Sqrt` in `X87Math.Round24` -- the `conv.r4` + `conv.r8` pair
+the x87 performs, exact up to double-rounding cases. `THSSS.Browser.csproj` runs it between
+`TransformSources` and `CoreCompile` and compiles the rewritten copies, so the decompiled sources
+keep their shape and the rounding lives in one auditable place.
+
+Measured on replay `thSSS_19`: the 2,000-tick worst drift drops from 0.009 px to 0.0046 px, and the
+emitter whose `Direction` sat 152 ulp away from the retail now lands on the retail value,
+`float(pi)`.
 
 ## Integration
 

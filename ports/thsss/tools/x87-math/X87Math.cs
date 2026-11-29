@@ -101,6 +101,13 @@ namespace Thsss.Numerics
         // builds leave it null and every call computes.
         public static IX87ResultSource Source;
 
+        // Rounds to the 24-bit significand the retail x87 delivers for basic
+        // arithmetic while its precision control is set to single.
+        public static double Round24(double value)
+        {
+            return (double)(float)value;
+        }
+
         public static double Sin(double x)
         {
             double recorded;

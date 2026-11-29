@@ -1,0 +1,166 @@
+// Rewrites the game sources so every double arithmetic result is rounded to a
+// 24-bit significand, which is what the retail process does: its x87 control word
+// has precision control set to single, so +, -, *, / and sqrt round every
+// intermediate to float precision while the transcendental instructions keep
+// full precision.
+//
+// The rewrite is type driven: only expressions whose semantic type is double are
+// wrapped, so float and integer arithmetic stay exactly as written.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Text;
+
+internal static class Program
+{
+	private static int Main(string[] args)
+	{
+		string source = null;
+		string dest = null;
+		var refs = new List<string>();
+		var extra = new List<string>();
+		var defines = new List<string>();
+		for (int i = 0; i < args.Length; i++)
+		{
+			switch (args[i])
+			{
+				case "--source": source = args[++i]; break;
+				case "--dest": dest = args[++i]; break;
+				case "--extra": extra.Add(args[++i]); break;
+				case "--ref": refs.Add(args[++i]); break;
+				case "--define": defines.Add(args[++i]); break;
+				case "--reffile": foreach (var line in File.ReadAllLines(args[++i])) { if (line.Trim().Length > 0) refs.Add(line.Trim()); } break;
+				case "--defines": defines.AddRange(args[++i].Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries)); break;
+			}
+		}
+		if (source == null || dest == null)
+		{
+			Console.Error.WriteLine("usage: --source <dir> --dest <dir> [--extra <dir>] [--ref <dll>] [--define <symbol>]");
+			return 2;
+		}
+
+		var gameFiles = Directory.GetFiles(source, "*.cs", SearchOption.AllDirectories)
+			.OrderBy(path => path, StringComparer.Ordinal).ToList();
+		var trees = new List<SyntaxTree>();
+		var map = new Dictionary<SyntaxTree, string>();
+		foreach (var file in gameFiles)
+		{
+			var text = File.ReadAllText(file);
+			var tree = CSharpSyntaxTree.ParseText(SourceText.From(text, Encoding.UTF8), ParseOptions(defines), file);
+			trees.Add(tree);
+			map[tree] = file;
+		}
+		foreach (var dir in extra)
+		{
+			foreach (var file in Directory.GetFiles(dir, "*.cs", SearchOption.AllDirectories))
+			{
+				if (file.Contains("obj") || file.Contains("bin"))
+				{
+					continue;
+				}
+				var text = File.ReadAllText(file);
+				trees.Add(CSharpSyntaxTree.ParseText(SourceText.From(text, Encoding.UTF8), ParseOptions(defines), file));
+			}
+		}
+
+		var references = refs.Where(path => File.Exists(path))
+			.Select(path => (MetadataReference)MetadataReference.CreateFromFile(path)).ToList();
+		var compilation = CSharpCompilation.Create("RoundProbe", trees, references,
+			new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true));
+
+		long rewritten = 0;
+		foreach (var tree in trees)
+		{
+			string file;
+			if (!map.TryGetValue(tree, out file))
+			{
+				continue;
+			}
+			var model = compilation.GetSemanticModel(tree);
+			var rewriter = new RoundingRewriter(model);
+			var newRoot = rewriter.Visit(tree.GetRoot());
+			rewritten += rewriter.Count;
+			var relative = Path.GetRelativePath(source, file);
+			var target = Path.Combine(dest, relative);
+			Directory.CreateDirectory(Path.GetDirectoryName(target));
+			File.WriteAllText(target, newRoot.ToFullString(), new UTF8Encoding(false));
+		}
+		Console.WriteLine("rounded " + rewritten + " double operations in " + gameFiles.Count + " files");
+		return 0;
+	}
+
+	private static CSharpParseOptions ParseOptions(List<string> defines)
+	{
+		return new CSharpParseOptions(LanguageVersion.Latest, preprocessorSymbols: defines);
+	}
+
+	private sealed class RoundingRewriter : CSharpSyntaxRewriter
+	{
+		private readonly SemanticModel model;
+
+		public long Count;
+
+		public RoundingRewriter(SemanticModel model)
+		{
+			this.model = model;
+		}
+
+		public override SyntaxNode VisitBinaryExpression(BinaryExpressionSyntax node)
+		{
+			bool isDouble = false;
+			switch (node.Kind())
+			{
+				case SyntaxKind.AddExpression:
+				case SyntaxKind.SubtractExpression:
+				case SyntaxKind.MultiplyExpression:
+				case SyntaxKind.DivideExpression:
+					// Ask the original node: the rewritten one is detached from the tree.
+					isDouble = IsDouble(node);
+					break;
+			}
+			var visited = (BinaryExpressionSyntax)base.VisitBinaryExpression(node);
+			if (!isDouble)
+			{
+				return visited;
+			}
+			Count++;
+			return Wrap(visited);
+		}
+
+		public override SyntaxNode VisitInvocationExpression(InvocationExpressionSyntax node)
+		{
+			var symbol = model.GetSymbolInfo(node).Symbol as IMethodSymbol;
+			var visited = (InvocationExpressionSyntax)base.VisitInvocationExpression(node);
+			if (symbol == null || symbol.Name != "Sqrt" || symbol.ContainingType == null
+				|| symbol.ContainingType.ToDisplayString() != "System.Math"
+				|| symbol.Parameters.Length != 1
+				|| symbol.Parameters[0].Type.SpecialType != SpecialType.System_Double)
+			{
+				return visited;
+			}
+			Count++;
+			return Wrap(visited);
+		}
+
+		private bool IsDouble(ExpressionSyntax node)
+		{
+			var type = model.GetTypeInfo(node).Type;
+			return type != null && type.SpecialType == SpecialType.System_Double;
+		}
+
+		private static ExpressionSyntax Wrap(ExpressionSyntax inner)
+		{
+			return SyntaxFactory.InvocationExpression(
+				SyntaxFactory.MemberAccessExpression(
+					SyntaxKind.SimpleMemberAccessExpression,
+					SyntaxFactory.IdentifierName("Thsss.Numerics.X87Math"),
+					SyntaxFactory.IdentifierName("Round24")),
+				SyntaxFactory.ArgumentList(SyntaxFactory.SingletonSeparatedList(SyntaxFactory.Argument(inner))));
+		}
+	}
+}

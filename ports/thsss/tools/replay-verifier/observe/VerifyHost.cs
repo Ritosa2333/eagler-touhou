@@ -215,15 +215,19 @@ namespace THSSS.Observe
 			{
 				string path = Setting("OUT") + ".probe";
 				var text = new System.Text.StringBuilder();
+				double two = BitConverter.Int64BitsToDouble(4611686018427387904L);
 				double one = BitConverter.Int64BitsToDouble(4607182418800017408L);
 				double third = one / 3.0;
 				double pi = BitConverter.Int64BitsToDouble(4614256656552045848L);
 				double degrees = pi * 180.0 / 180.0;
+				double root = Math.Sqrt(two);
+				double sine = Math.Sin(one);
 				double sum = BitConverter.Int64BitsToDouble(4591870180066957722L) + BitConverter.Int64BitsToDouble(4596373779694328218L);
 				text.Append("tag ").Append(tag).Append('\n');
 				text.Append("third ").Append(BitConverter.DoubleToInt64Bits(third)).Append('\n');
-				text.Append("pi ").Append(BitConverter.DoubleToInt64Bits(pi)).Append('\n');
 				text.Append("deg ").Append(BitConverter.DoubleToInt64Bits(degrees)).Append('\n');
+				text.Append("sqrt ").Append(BitConverter.DoubleToInt64Bits(root)).Append('\n');
+				text.Append("sin ").Append(BitConverter.DoubleToInt64Bits(sine)).Append('\n');
 				text.Append("sum ").Append(BitConverter.DoubleToInt64Bits(sum)).Append('\n');
 				System.IO.File.AppendAllText(path, text.ToString());
 			}
