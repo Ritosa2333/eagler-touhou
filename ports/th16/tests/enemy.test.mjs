@@ -130,3 +130,11 @@ test('enemy: ECL 630（0x40c040）把背景 STD 脚本跳到标签——st6 符�
   assert.deepEqual(frames[1].stage_vm, {frame: 2, ins: 2308, flags: 1});
   assert.deepEqual(frames[2].stage_vm, {frame: 3, ins: 2584, flags: 1});
 });
+
+test('enemy clear: preserve a child spawned by the tail enemy death script', needDat, () => {
+  // 原版 0x41aa70 生成 ECir03，执行死亡子程序 ECir03DeadAttack1 后清场 0x41d900。
+  // 子机 ECir03DeadAttackEt1 保留，管理器推进 0x41b3d0 后清除隔帧标志。
+  assert.deepEqual(JSON.parse(run(['enemy-kill-all-tail', dat])), {
+    id: 3, after_clear: 0x00050120, after_update: 0x00010120,
+  });
+});

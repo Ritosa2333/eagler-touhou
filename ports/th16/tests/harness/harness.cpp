@@ -562,6 +562,37 @@ int main(int argc, char** argv) {
         std::printf(" flags=%x\n", g.flags);
         return 0;
     }
+    if (command == "enemy-kill-all-tail" && argc >= 3) {
+        std::vector<u8> bytes;
+        if (!read_file(argv[2], bytes)) return fail("read DAT");
+        auto session = std::make_unique<GameSession>();
+        if (!session->open(bytes.data(), u32(bytes.size()))) return fail(session->failure.c_str());
+        session->run_draw_chains = false;
+        session->globals.stage = session->globals.stage_copy = 5;
+        session->globals.difficulty = 2;
+        session->globals.replay_slot = -1;
+        if (!session->start_game_direct(0) || !session->logic_step()) return fail(session->failure.c_str());
+        auto& enemies = session->game.enemies;
+        EnemySpawnArgs args;
+        args.pos = {0.0f, 100.0f, 0.0f};
+        args.life = 150;
+        Enemy* tail = enemies.spawn_enemy("ECir03", args);
+        if (tail == nullptr) return fail(enemies.error.c_str());
+        const u32 tail_id = tail->id;
+        tail->death_sub = "ECir03DeadAttack1";
+        enemies.kill_all(0, nullptr);
+        const u32 child_id = enemies.last_id;
+        if (child_id == tail_id) return fail("death script did not spawn a child");
+        Enemy* child = enemies.find_id(child_id);
+        if (child == nullptr) return fail("missing child after clear");
+        const u32 flags_after_clear = child->flags;
+        enemies.update(1.0f);
+        child = enemies.find_id(child_id);
+        if (child == nullptr) return fail("missing child after update");
+        std::printf("{\"id\":%u,\"after_clear\":%u,\"after_update\":%u}\n",
+                    child_id, flags_after_clear, child->flags);
+        return 0;
+    }
     if (command == "replay-check" && argc >= 4) {
         bool fast = false, draw = false;
         for (int i = 4; i < argc; ++i) {
