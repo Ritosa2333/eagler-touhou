@@ -160,6 +160,29 @@ TEST(spawn_inherits_layer_and_child_interrupt) {
     CHECK_NEAR(detached->visual.child_anchor.x, root->variables.position.x, 1e-6);
 }
 
+TEST(detached_animation_inherits_layer_after_template_prelude) {
+    Fixture fixture;
+    std::vector<th13::u8> parent, trail;
+    th13test::push_insn(parent, 3, 0);
+    th13test::push_terminator(parent);
+    th13test::push_insn(trail, 304, -1, 0, {7});
+    th13test::push_insn(trail, 304, 2, 0, {8});
+    th13test::push_insn(trail, 3, 3);
+    th13test::push_terminator(trail);
+    CHECK(fixture.load(th13test::build_simple_anm({parent, trail})));
+    auto* root = fixture.manager->registry.find(fixture.manager->create(1, 0, 11));
+    CHECK(root != nullptr);
+    if (!root) return;
+    auto* detached = fixture.manager->spawn_detached(*root, 1);
+    CHECK(detached != nullptr);
+    if (!detached) return;
+    CHECK_EQ(detached->visual.layer, 11);
+    CHECK(fixture.manager->update());
+    CHECK_EQ(detached->visual.layer, 11);
+    CHECK(fixture.manager->update());
+    CHECK_EQ(detached->visual.layer, 8);
+}
+
 TEST(load_validation_and_template_tick) {
     Fixture fixture;
     std::vector<th13::u8> valid;
