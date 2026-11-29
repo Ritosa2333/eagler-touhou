@@ -132,6 +132,53 @@ internal static class Program
 			return Wrap(visited);
 		}
 
+		// Compound assignments compile to the same x87 operations, so `x += y` on a
+		// double rounds exactly like `x = x + y` does.
+		public override SyntaxNode VisitAssignmentExpression(AssignmentExpressionSyntax node)
+		{
+			SyntaxKind op;
+			switch (node.Kind())
+			{
+				case SyntaxKind.AddAssignmentExpression: op = SyntaxKind.AddExpression; break;
+				case SyntaxKind.SubtractAssignmentExpression: op = SyntaxKind.SubtractExpression; break;
+				case SyntaxKind.MultiplyAssignmentExpression: op = SyntaxKind.MultiplyExpression; break;
+				case SyntaxKind.DivideAssignmentExpression: op = SyntaxKind.DivideExpression; break;
+				default: return base.VisitAssignmentExpression(node);
+			}
+			bool isDouble = IsSimpleTarget(node.Left) && IsDouble(node.Left);
+			var visited = (AssignmentExpressionSyntax)base.VisitAssignmentExpression(node);
+			if (!isDouble)
+			{
+				return visited;
+			}
+			Count++;
+			var expression = SyntaxFactory.BinaryExpression(op, visited.Left, visited.Right);
+			return SyntaxFactory.AssignmentExpression(
+				SyntaxKind.SimpleAssignmentExpression,
+				visited.Left,
+				Wrap(expression));
+		}
+
+		private static bool IsSimpleTarget(ExpressionSyntax node)
+		{
+			switch (node.Kind())
+			{
+				case SyntaxKind.IdentifierName:
+				case SyntaxKind.SimpleMemberAccessExpression:
+				case SyntaxKind.ThisExpression:
+				case SyntaxKind.ElementAccessExpression:
+					return node.DescendantNodes().All(child =>
+						(child is ExpressionSyntax) && child.Kind() != SyntaxKind.InvocationExpression
+						&& child.Kind() != SyntaxKind.PostIncrementExpression
+						&& child.Kind() != SyntaxKind.PreIncrementExpression
+						&& child.Kind() != SyntaxKind.PostDecrementExpression
+						&& child.Kind() != SyntaxKind.PreDecrementExpression
+						&& child.Kind() != SyntaxKind.SimpleAssignmentExpression);
+				default:
+					return false;
+			}
+		}
+
 		public override SyntaxNode VisitInvocationExpression(InvocationExpressionSyntax node)
 		{
 			var symbol = model.GetSymbolInfo(node).Symbol as IMethodSymbol;

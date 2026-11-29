@@ -18,9 +18,10 @@ internal static class TapeCheck
     {
         if (args.Length < 1)
         {
-            Console.Error.WriteLine("usage: TapeCheck <tape>");
+            Console.Error.WriteLine("usage: TapeCheck <tape> [argumentBits]");
             return 2;
         }
+        long watch = args.Length > 1 ? unchecked((long)Convert.ToUInt64(args[1], 16)) : 0;
         using (var reader = new BinaryReader(new BufferedStream(File.OpenRead(args[0]), 1 << 20)))
         {
             long length = reader.BaseStream.Length;
@@ -50,6 +51,11 @@ internal static class TapeCheck
                     default: continue;
                 }
                 calls[op]++;
+                if (watch != 0 && op == 2 && Bits(a) == watch)
+                {
+                    Console.WriteLine(string.Format("watch cos arg={0:X16} want={1:X16} got={2:X16} match={3}",
+                        Bits(a), Bits(want), Bits(X87Math.Cos(a)), Bits(X87Math.Cos(a)) == Bits(want)));
+                }
                 if (Bits(got) != Bits(want))
                 {
                     bad[op]++;

@@ -337,6 +337,9 @@ namespace THSSS.Observe
 			json.Append(",\"starPoint\":").Append(AsInt(Get(plane, "StarPoint")).ToString(CultureInfo.InvariantCulture));
 			json.Append(",\"highItemScore\":").Append(AsInt(Get(plane, "HighItemScore")).ToString(CultureInfo.InvariantCulture));
 			json.Append(",\"rate\":").Append(F32(Get(plane, "Rate")).ToString(CultureInfo.InvariantCulture));
+			json.Append(",\"d\":").Append(D64(Get(plane, "Direction")));
+			json.Append(",\"dd\":").Append(D64(Get(plane, "DirectionDegree")));
+			json.Append(",\"v\":").Append(F32(Get(plane, "Velocity")).ToString(CultureInfo.InvariantCulture));
 			json.Append('}');
 		}
 
@@ -614,8 +617,10 @@ namespace THSSS.Observe
 
 		static string D64(object value)
 		{
+			// Quoted so the browser capture keeps the exact bit pattern: JSON numbers
+			// are parsed as doubles by the harness and lose the low bits.
 			double number = value == null ? 0.0 : Convert.ToDouble(value, CultureInfo.InvariantCulture);
-			return BitConverter.DoubleToInt64Bits(number).ToString(CultureInfo.InvariantCulture);
+			return "\"" + BitConverter.DoubleToInt64Bits(number).ToString(CultureInfo.InvariantCulture) + "\"";
 		}
 
 		static int F32(object value)
