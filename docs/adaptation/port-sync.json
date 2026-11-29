@@ -1764,7 +1764,7 @@
     "th13": {
       "normal": "ports/th13",
       "multiplayer": "ports/th13-mp",
-      "base": "00e31caaa2532ff67c705d05ae0a331678cc5dcd",
+      "base": "f7adbb1e8223e79fada93a14b80a2d52af1402e2",
       "history": [
         {
           "kind": "manual",
@@ -3328,6 +3328,18 @@
             "ports/th13-mp/web/cpp/game/StageSim.hpp"
           ],
           "note": "两版同步直线激光尾段的原始发射参数。多人版状态摘要包含新增参数，保持回滚复演一致。"
+        },
+        {
+          "kind": "manual",
+          "base": "00e31caaa2532ff67c705d05ae0a331678cc5dcd",
+          "source": "f7adbb1e8223e79fada93a14b80a2d52af1402e2",
+          "targetHead": "a6444f92bf78f818b589193534e0104a49f504ea",
+          "paths": [
+            "ports/th13-mp/docs/fidelity-map.md",
+            "ports/th13-mp/tests/ecl/ecl_interrupt_retirement_test.cpp",
+            "ports/th13-mp/web/cpp/game/StageSim.cpp"
+          ],
+          "note": "两版同步尾部敌机退场时的遍历节拍与回归用例。妖梦 Normal 第一关的消弹掉落与原版逐帧一致。"
         }
       ]
     },
