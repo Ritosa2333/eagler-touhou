@@ -147,7 +147,7 @@ test('original resource import takes fonts from the local archive without a font
 });
 
 test('retail imports follow declared font requirements and keep legacy fallback fonts optional', async () => {
-  assert.deepEqual(retailFontTargets('th14'), {fontTargets:[], optionalFontTargets:[]});
+  assert.deepEqual(retailFontTargets('th14'), {fontTargets:['/msgothic.ttc','/unifont.otf'], optionalFontTargets:[]});
   assert.deepEqual(retailFontTargets('th19'), {fontTargets:['/msgothic.ttc'], optionalFontTargets:['/unifont.otf']});
   assert.deepEqual(retailFontTargets('th08').fontTargets, ['/msgothic.ttc','/unifont.otf']);
   const options = retailFontTargets('th07');

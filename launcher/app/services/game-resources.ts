@@ -86,6 +86,12 @@ export async function ensureRequiredSharedResources(generation: InstalledPackage
   if (currentFiles.some(id => !same(id)) ||
       next.base.files.some(id => !generation.files[id]?.objectId && !missing.includes(next.files[id]?.target)) ||
       missing.some(path => !next.base.files.some(id => next.files[id]?.target === path))) {
+    // Early TH14 packages kept their fonts in the Runtime. A hosted site
+    // can mount its shared copies while the installed DATA stays pinned.
+    if (generation.game === 'th14') {
+      const shared = acquisition.getMetadata().siteManifest?.shared;
+      if (shared?.vanillaFont && shared.unicodeFont) return generation;
+    }
     throw new GameDataAcquisitionError('安装包缺少运行所需的共享字体，请更新游戏资源');
   }
   const result = await installPackageFromRemote(next, {descriptorUrl: published.descriptorUrl,
@@ -142,7 +148,8 @@ export function sharedResources({game, generation, host, language, thprac, baseU
     result.push({url: new URL(source, baseUrl).href, path});
   }
   if ((!('requiredShared' in product) ? language === 'ja' : product.requiredShared.some(path => path === '/msgothic.ttc')) && !targets.has('/msgothic.ttc')) add('/msgothic.ttc', host?.shared.vanillaFont);
-  if ((language !== 'ja' || thprac) && !targets.has('/unifont.otf')) add('/unifont.otf', host?.shared.unicodeFont);
+  // TH14 opens both faces for glyph fallback, including the Japanese baseline.
+  if ((game === 'th14' || language !== 'ja' || thprac) && !targets.has('/unifont.otf')) add('/unifont.otf', host?.shared.unicodeFont);
   return result;
 }
 export function remoteMusicResources(game: GameId, music: MusicMode, host: SiteManifest | null, baseUrl: string, t: Translate, productId: ProductId) {

@@ -31,7 +31,7 @@ before(async () => {
   await build({absWorkingDir: project, stdin: {resolveDir: project, loader: 'ts', contents: `
     export {createPackageAcquisition} from './app/services/package-acquisition.ts';
     export {prepareGame, prepareGameCheck, prepareFilePlan, prepareRoomResourcePlan, gameRuntimeOptions} from './app/services/game-preparation.ts';
-    export {packageResourceIds, ensureOggStartup,ensureRequiredSharedResources} from './app/services/game-resources.ts';
+    export {packageResourceIds, ensureOggStartup, ensureRequiredSharedResources, sharedResources} from './app/services/game-resources.ts';
     export {validatePackageDescriptor} from './package/package-descriptor.mjs';
     export {createRuntimeService} from './app/services/runtime.ts';
     export {createGameSettingsModel} from './app/models/game-settings.ts';
@@ -158,6 +158,27 @@ test('an older revision with the same layout still launches from cache without a
  const result=await f.acquisition.acquire({productId:'th06',music:'none',language:'ja'});
  assert.equal(result.generation,old);assert.ok(result.deferredUpdate);assert.deepEqual(f.calls,['current:th06']);
 });
+test('TH14 with a legacy hosted DATA package gets shared fonts without replacing DATA', async () => {
+  const current = generation();
+  current.game = current.descriptor.game = current.descriptor.runtimeRequirement.target = 'th14';
+  current.descriptor.files = {'game-data': {...current.descriptor.files['game-data'], source: 'th14.data', target: '/th14.dat'}};
+  current.descriptor.base.files = ['game-data'];
+  current.descriptor.components = {};
+  current.files = {'game-data': current.files['game-data']};
+  const site = host();
+  const catalogUrl = new URL('release-catalog.json', baseUrl).href;
+  const acquisition = {
+    getPublication: async () => ({catalogUrl, catalog: {...catalog(), games: {th14: {revision: current.descriptor.revision, descriptor: 'th14.package.json'}}}}),
+    getMetadata: () => ({siteManifest: site}),
+    fetchImpl: async () => Response.json(current.descriptor),
+  };
+  const reusable = await api.ensureRequiredSharedResources(current, acquisition);
+  assert.equal(reusable, current);
+  assert.deepEqual(api.sharedResources({game: 'th14', generation: reusable, host: site,
+    language: 'ja', thprac: false, baseUrl, translate: t}).map(resource => resource.path),
+    ['/msgothic.ttc', '/unifont.otf']);
+});
+
 function acquisitionFixture({current = generation(), hostValue = null, catalogValue = null, dependencies = {}, fetchImpl, network,
   initialize = async () => {}, testBuild = false, translate = t} = {}) {
   const calls = [], metadata = {siteManifest: hostValue, releaseCatalog: catalogValue};
