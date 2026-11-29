@@ -430,7 +430,7 @@ void StageBattle::sync_damage_registrations() {
 
 void StageBattle::move_player(u32 held, bool bomb_slow) {
     option_movement_tick_ = true;
-    focus = (held & 0x08) != 0 && !sim.enemies.empty() && player_state_.startup_clock.current >= 4;
+    focus = (held & 0x08) != 0 && !sim.enemies.empty() && player_state_.startup_clock.previous >= 4;
     const int dir = dir_index(held);
     i32 speed = dir == 0 ? 0
                 : focus  ? (dir < 5 ? speed_orth_focus : speed_diag_focus)
