@@ -1,0 +1,102 @@
+[
+  {
+    "title": "种子931865434，累计32349帧，左网页右原版；修复前：32350帧CPU多余左移，自动BossAttack遗漏C2出生点。复采原版玩法状态与首次全长参考逐项一致。",
+    "image": "screenshots/nazrin-auto-origin-before-931865434-32349.png",
+    "sha256": "50e1ff8cc68e99d7bc7416cb59e7f106459d00cd0993c9bc5282ee94406aa55b"
+  },
+  {
+    "title": "种子931865434，累计32350帧，左网页右原版；修复前：32350帧CPU多余左移，自动BossAttack遗漏C2出生点。复采原版玩法状态与首次全长参考逐项一致。",
+    "image": "screenshots/nazrin-auto-origin-before-931865434-32350.png",
+    "sha256": "c93bee984ebdf78e2864dd158bc0a41f52229d059909b27a5baf8ead6287a10c"
+  },
+  {
+    "title": "种子931865434，累计32349帧，左网页右原版；修复后：主RNG、CPU、自机和全场敌弹一致。复采原版玩法状态与首次全长参考逐项一致。",
+    "image": "screenshots/nazrin-auto-origin-fixed-931865434-32349.png",
+    "sha256": "50e1ff8cc68e99d7bc7416cb59e7f106459d00cd0993c9bc5282ee94406aa55b"
+  },
+  {
+    "title": "种子931865434，累计32350帧，左网页右原版；修复后：主RNG、CPU、自机和全场敌弹一致。复采原版玩法状态与首次全长参考逐项一致。",
+    "image": "screenshots/nazrin-auto-origin-fixed-931865434-32350.png",
+    "sha256": "036a77d5787ebc4e0fced26e1d12c61aeec8902d88ec0a85a9444295a63b874a"
+  },
+  {
+    "title": "修复后：种子931865434，累计32483帧，左网页右原版；主副RNG、CPU、自机和全场敌弹一致。复活伤害区域池归属已补齐，该组完整36000帧一致。",
+    "image": "screenshots/nazrin-respawn-area-fixed-931865434-32483.png",
+    "sha256": "3c9b1dbab28b4052cd0200be81339208a5e41912457787df9ab4257e64c501e2"
+  },
+  {
+    "title": "修复后：种子931865434，累计32484帧，左网页右原版；主副RNG、CPU、自机和全场敌弹一致。复活伤害区域池归属已补齐，该组完整36000帧一致。",
+    "image": "screenshots/nazrin-respawn-area-fixed-931865434-32484.png",
+    "sha256": "e32c6e0d95ace7909fd5b44b2e44ae66f68b5db969f0d09f0f40ea577a9efecb"
+  },
+  {
+    "title": "种子931865434，累计32483帧，左网页右原版；32484帧原版敌机转化，网页存活，主RNG首差。",
+    "image": "screenshots/nazrin-auto-origin-931865434-before-32483.png",
+    "sha256": "3c9b1dbab28b4052cd0200be81339208a5e41912457787df9ab4257e64c501e2"
+  },
+  {
+    "title": "种子931865434，累计32484帧，左网页右原版；32484帧原版敌机转化，网页存活，主RNG首差。",
+    "image": "screenshots/nazrin-auto-origin-931865434-before-32484.png",
+    "sha256": "22427b4a2874663a52f2d5f0adfce327f8e3c539a7ddb71f0b5e0ff1a828d386"
+  },
+  {
+    "title": "种子931865434，累计第31963帧，第二轮第31964帧原版侧弹正常命中，网页错误继承净化标记而漏判；31975帧主随机数分歧。左网页右原版。复采主随机数、CPU、玩家与全场敌弹和首次全长参考一致，动画随机数有差异。",
+    "image": "screenshots/nazrin-round-two-before-931865434-31963.png",
+    "sha256": "d7f470ae02d0f36851db57c0962336de7c5ca7bcdda37f31b586e53a26ce1c70"
+  },
+  {
+    "title": "种子931865434，累计第31964帧，第二轮第31964帧原版侧弹正常命中，网页错误继承净化标记而漏判；31975帧主随机数分歧。左网页右原版。复采主随机数、CPU、玩家与全场敌弹和首次全长参考一致，动画随机数有差异。",
+    "image": "screenshots/nazrin-round-two-before-931865434-31964.png",
+    "sha256": "cea228931ebc3cb403b399f1b6b89bf224c12ce8486bda5c33d91444449247ee"
+  },
+  {
+    "title": "种子931865434，累计第31879帧，第二轮EX子机清除时机修复后，主随机数、CPU输入、玩家与敌弹位置一致。左网页右原版。",
+    "image": "screenshots/nazrin-bomb-purification-fixed-931865434-31879.png",
+    "sha256": "b45f1341ba063464518957b903c288a68e01e7feee724b77b37709578cff2799"
+  },
+  {
+    "title": "种子931865434，累计第31879帧，第二轮第31879帧主随机数首次分歧，同帧敌弹出现位置偏差。左网页右原版。",
+    "image": "screenshots/nazrin-round-two-before-931865434-31879.png",
+    "sha256": "39e0461cc5cff52ed9d7906fd2046ab152214cb26eb5a5918edd7540b1e1de1a"
+  },
+  {
+    "title": "种子1755925051，累计第16955帧，修复后，第16955帧主副随机数、CPU输入、位置与敌弹均与原版一致。左网页右原版。",
+    "image": "screenshots/nazrin-c1-pickup-area-repaired-1755925051-16955.png",
+    "sha256": "74f78d150085799e082dcc91f12660c7ef30612529619afe301ad271006b7e6b"
+  },
+  {
+    "title": "种子1755925051，累计第16955帧，原版16954帧命中，网页漏判；16955帧副随机数首次分歧。左网页右原版。",
+    "image": "screenshots/nazrin-c1-pickup-area-before-1755925051-16955.png",
+    "sha256": "b830d762cbcbbfb0eb0c6d9c550796517f5b6cef91de672d867533398f0e58ff"
+  },
+  {
+    "title": "种子564189147，累计第14621帧，14621帧蓄力弹伤害区域登记顺序修复后。左网页右原版。",
+    "image": "screenshots/nazrin-field-area-fixed-564189147-14621.png",
+    "sha256": "f490490536082b68aefbcceed5332f7c526e4695774e85552964e0b80db4012d"
+  },
+  {
+    "title": "种子931865434，累计第18129帧，18129帧到场命中后的道具速度修复后。左网页右原版。",
+    "image": "screenshots/nazrin-arrival-pickup-fixed-931865434-18129.png",
+    "sha256": "1c92570709d225acf7dac97b78519d2fb6d32b52002e916e63e2647b99fdfdaf"
+  },
+  {
+    "title": "种子1425904631，累计第7262帧，7262帧出生擦弹修复后。左网页右原版。",
+    "image": "screenshots/nazrin-ex-child-graze-fixed-1425904631-7262.png",
+    "sha256": "7b08aab2733be3f51420b448825739d72a7f4dd356fa495a855eed8256957796"
+  },
+  {
+    "title": "seed931865434 累计18129帧：修复前取证；左网页右原版；自然换轮，重放确认首差 18129 帧",
+    "image": "screenshots/nazrin-fresh-natural-20261128-b2-931865434-before-18129.png",
+    "sha256": "95cacc1366c8a8b916916a68dfda8d0f9409bca0be6ff40c010c58b7ae1fd6ba"
+  },
+  {
+    "title": "seed564189147 累计14621帧：修复前取证；左网页右原版；自然换轮，重放确认首差 14621 帧",
+    "image": "screenshots/nazrin-fresh-natural-20261128-b2-564189147-before-14621.png",
+    "sha256": "d3caf0698b1842c2d8e3b06aa11eacde932145ef12991d499cdca38f325b2214"
+  },
+  {
+    "title": "seed1425904631 累计7262帧：修复前取证；左网页右原版；自然换轮，重放确认首差 7262 帧",
+    "image": "screenshots/nazrin-fresh-natural-20261128-b2-1425904631-before-7262.png",
+    "sha256": "c824f2519297764dae578a07e0ee1db673b384603fcf7b6d460f0011c4ac803c"
+  }
+]

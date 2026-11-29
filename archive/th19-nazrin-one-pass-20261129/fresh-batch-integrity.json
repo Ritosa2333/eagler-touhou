@@ -1,0 +1,35 @@
+{
+  "wasmSha256": "c343061ca99829526351ecdbf3c77722039c669dbb9f1c07f3ff30a1631b822b",
+  "seeds": [
+    [
+      666661897,
+      1111877640
+    ],
+    [
+      631033343,
+      140389654
+    ],
+    [
+      215863111,
+      473111807
+    ],
+    [
+      2144222324,
+      282279256
+    ],
+    [
+      2104881930,
+      1490999246
+    ]
+  ],
+  "newAgainstPriorPairs": 11,
+  "fixtureCharacters": [
+    5,
+    5
+  ],
+  "framesPerSeed": 36000,
+  "sourceSha256": {
+    "ports/th19/web/cpp/game/GameWorld.hpp": "2ffe1a8367849e5822c2f94590e054e28adc7b1784bfa336aa2ca0818945b60d",
+    "ports/th19/web/cpp/sdl/Application.cpp": "ff25db4340f7edf7d4f65dcc95309195bcc24a131bf136f2e0edbf1cb19639ee"
+  }
+}

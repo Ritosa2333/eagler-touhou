@@ -67,6 +67,15 @@ for (const row of nativeRows) {
 }
 for (const [round, span] of Object.entries(roundLoadingTicks))
   roundLoadingTicks[round] = span.last - span.first;
+// The stage owner copies the secondary stream before the wave table is generated.
+// Older observers record that copy on the first loading presentation. Compare
+// its timestamp with the RNG on either side of that presentation to recover
+// construction order. Only the order is passed to the simulated game.
+const transitionPresents = new Set(Object.values(firstLoadingPresent).flatMap(p => [p - 1, p]));
+const transitionRng = new Map();
+for (const row of nativeRows) {
+  if (row.rng && transitionPresents.has(row.present)) transitionRng.set(row.present, row.rng[2]);
+}
 for (const row of nativeRows) {
   const round = row.loadingStageObservation;
   if (!continuous || !Number.isInteger(round) || roundStageDelays[round] !== undefined) continue;
@@ -74,7 +83,10 @@ for (const row of nativeRows) {
   const delay = row.present - firstLoadingPresent[round];
   if (!Number.isInteger(delay) || delay < 0 || delay > roundLoadingTicks[round])
     throw Error("Stage construction falls outside its recorded loading interval");
-  roundStageDelays[round] = delay;
+  const before = transitionRng.get(row.present - 1), after = transitionRng.get(row.present);
+  const copiedBeforeLoading = delay === 0 && before !== undefined && after !== undefined &&
+    before !== after && row.waveState === before;
+  roundStageDelays[round] = copiedBeforeLoading ? -1 : delay;
 }
 const nativeFrames = new Map();
 const nativeFramesWithMultipleRngStates = new Set();

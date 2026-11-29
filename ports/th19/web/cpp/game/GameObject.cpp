@@ -364,8 +364,15 @@ bool EclVm::game_object(const EclInstruction& ins){
             // before an older actor can read those same registered damage areas.
             if(world_->constructor_contacts&&*world_->constructor_contacts){
                 const bool registeringVolley=world_->reward_mode==2 && name=="ExAttack2";
+                const u32 previous=world_->constructor_contact_id;
+                world_->constructor_contact_id=enemies[first].id;
                 (*world_->constructor_contacts)(enemies[first]);
+                world_->constructor_contact_id=previous;
                 auto& registered=enemies[first];
+                if(registeringVolley && world_->enemy_graze_enabled && (registered.flags&0x200)){
+                    world_->tick_enemy_graze(registered,world_->player_x,world_->player_y,world_->enemy_graze_radius);
+                    registered.extra_birth_graze_visited=true;
+                }
                 if(registeringVolley && (registered.status_flags&0x04000000u) && registered.life>0){
                     registered.active=true;
                     registered.status_flags|=4u;

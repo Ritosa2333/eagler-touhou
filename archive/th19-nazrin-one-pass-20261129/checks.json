@@ -1,0 +1,29 @@
+{
+  "wasmBuild": "PASS",
+  "nodeTests": {
+    "passed": 56,
+    "failed": 0
+  },
+  "docsIndex": "PASS",
+  "docsCheck": "PASS",
+  "gameplay": {
+    "freshFirstRunPassed": 5,
+    "historicalPassed": 11,
+    "framesPerSeed": 36000
+  },
+  "resourcePackageCheck": {
+    "status": "NOT_RUN_TO_COMPLETION",
+    "reason": "Local generated content/music/th19_01.ogg is absent; no resource package output is part of this commit."
+  },
+  "nativeCppTests": [
+    {
+      "test": "world-limits",
+      "exitCode": 0
+    },
+    {
+      "test": "anm-native-random",
+      "exitCode": 0
+    }
+  ],
+  "nativeFloatPatterns": 234
+}

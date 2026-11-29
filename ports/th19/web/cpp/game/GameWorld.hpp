@@ -4,6 +4,7 @@
 #include "BossPhase.hpp"
 #pragma once
 #include <optional>
+#include <cstdio>
 #include "SpiritMeter.hpp"
 #include "DeathRewards.hpp"
 #include "Types.hpp"
@@ -182,7 +183,7 @@ struct Enemy {
     void set_absolute_position(float px,float py){
         absolute_base_x=px;absolute_base_y=py;
         x=px;y=py;
-        if(relative_ellipse){
+        if(relative_ellipse||native_update_callback==1){
             x+=relative_x;y+=relative_y;
         }
     }
@@ -224,8 +225,8 @@ struct Enemy {
         recoil_pending=false;
         float dx=playerX-x,dy=playerY-y,d=std::hypot(dx,dy);
         if(d>=.01f){dx/=d;dy/=d;}
-        x-=dx;y-=dy;
-        absolute_base_x-=dx;absolute_base_y-=dy;
+        // The hit callback changes relative motion after the combined position is published.
+        relative_x-=dx;relative_y-=dy;
     }
     bool directional=false;
     int directional_base=0; // Enemy+280: written by ECL306, independent from ECL303 current pose (+27c).
@@ -318,7 +319,17 @@ struct Spirit {
     bool active=false;
 };
 struct Pickup {u32 id=0;float x=0,y=0,vx=0,vy=-2.f,speed=0;int type=9,state=1,delay=0;bool active=true;};
+// Native 0x52001c supplies 128 embedded areas. Heap overflow areas are
+// destroyed by 0x5203fb instead of returning to the embedded free list.
+struct DamageAreaLease {
+    bool tagged=false;
+    bool pooled=true;
+    DamageAreaLease()=default;
+    DamageAreaLease(bool value,bool from_pool=true):tagged(value),pooled(from_pool){}
+    operator bool() const { return tagged; }
+};
 struct DeathChain {
+    DamageAreaLease purifying_area=false;
     float x=0,y=0,target=32,radius=1;
     float area_x=0,area_y=0;
     int age=0,duration=30,damage=10,type=0;
@@ -350,9 +361,9 @@ public:
     Enemy& spawn_enemy(const std::string& sub_name,float x,float y,i32 life,i32 item,i32 score,
                       const std::vector<const EclProgram*>* source_programs=nullptr);
     // 0x50d8a0/0x50d800: receiving world, sender program set, life200.
-    bool receive_charge_attack(int tier,float x,float y,const std::vector<const EclProgram*>& source,bool defer_initial=false);
-    void initialize_pending_charge_attacks();
-    struct PendingChargeInitialization {u32 id;bool late_registration;};
+    bool receive_charge_attack(int tier,float x,float y,const std::vector<const EclProgram*>& source,bool defer_initial=false,bool automatic=false);
+    void initialize_pending_charge_attacks(bool automatic_only=false);
+    struct PendingChargeInitialization {u32 id;bool late_registration;bool automatic;};
     std::vector<PendingChargeInitialization> pending_charge_initializations;
     bool fire_bullets(const LaserShooter& shooter,float origin_x,float origin_y);
     bool late_attack_registration=false;
@@ -475,6 +486,21 @@ public:
     void finish_laser_graze(bool player_contacts,float player_radius);
     void finish_bullet_graze(bool player_contacts,float player_radius,bool cancel_contacts=false,u32 shield_contact=0,const std::function<bool(Bullet&)>& contact={});
     void cancel_contact_bullet(Bullet& bullet);
+    // Damage rectangles inherit status bits from the manager's last freed area.
+    std::vector<DamageAreaLease> free_area_purification=std::vector<DamageAreaLease>(128);
+    bool track_area_reuse=true;
+    DamageAreaLease take_area_purification(){
+        extern bool traceOpeningRng;
+        const auto lease=free_area_purification.empty()?DamageAreaLease{false,false}:free_area_purification.back();
+        if(!free_area_purification.empty())free_area_purification.pop_back();
+        if(traceOpeningRng)std::printf("ENEMYDBG {\"event\":\"area-pool-take\",\"frame\":%d,\"player\":[%.9g,%.9g],\"tagged\":%d,\"pooled\":%d,\"free\":%zu}\n",battle_frame,player_x,player_y,int(lease.tagged),int(lease.pooled),free_area_purification.size());
+        return lease;
+    }
+    void release_area_purification(DamageAreaLease lease){
+        if(lease.pooled)free_area_purification.push_back(lease);
+        extern bool traceOpeningRng;
+        if(traceOpeningRng)std::printf("ENEMYDBG {\"event\":\"area-pool-return\",\"frame\":%d,\"player\":[%.9g,%.9g],\"tagged\":%d,\"pooled\":%d,\"free\":%zu}\n",battle_frame,player_x,player_y,int(lease.tagged),int(lease.pooled),free_area_purification.size());
+    }
     std::vector<DeathChain> death_chains,death_chain_visuals; // one-shot ANM creation events
     std::vector<BulletCancel> bullet_cancels;
     u32 next_visual_order=1;
@@ -513,6 +539,7 @@ public:
     void apply_bullet_changes(Bullet& bullet);
     // Active only while the enemy manager dispatches constructor contact callbacks.
     const std::function<int(Enemy&)>* constructor_contacts=nullptr;
+    u32 constructor_contact_id=0;
     void tick_wave(bool tickSpiritMeter=true,
         const std::function<int(Enemy&)>& collect_shot_damage={},bool defer_new_lasers=false);
     void finish_new_lasers();

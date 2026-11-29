@@ -1,0 +1,92 @@
+{
+  "wasmSha256": "c343061ca99829526351ecdbf3c77722039c669dbb9f1c07f3ff30a1631b822b",
+  "freshFirstRunPassed": 5,
+  "total": 5,
+  "framesPerSeed": 36000,
+  "totalFrames": 180000,
+  "historicalSameBuildPassed": 11,
+  "sameBuildPassed": 16,
+  "sourceUnchanged": true,
+  "naturalRounds": true,
+  "noWaveOverrides": true,
+  "rows": [
+    {
+      "seed": 666661897,
+      "secondary": 1111877640,
+      "frames": 36000,
+      "report": "evidence/fresh-666661897-strict-report.json",
+      "primaryRngDifference": null,
+      "cpuDifference": null,
+      "substantivePlayerDifference": null,
+      "substantiveBulletDifferenceFrames": [],
+      "secondaryRngDifference": null,
+      "differentBulletPositionFrames": 0
+    },
+    {
+      "seed": 631033343,
+      "secondary": 140389654,
+      "frames": 36000,
+      "report": "evidence/fresh-631033343-strict-report.json",
+      "primaryRngDifference": null,
+      "cpuDifference": null,
+      "substantivePlayerDifference": null,
+      "substantiveBulletDifferenceFrames": [],
+      "secondaryRngDifference": {
+        "frame": 30151,
+        "web": 735551196,
+        "original": 1558478339
+      },
+      "differentBulletPositionFrames": 0
+    },
+    {
+      "seed": 215863111,
+      "secondary": 473111807,
+      "frames": 36000,
+      "report": "evidence/fresh-215863111-strict-report.json",
+      "primaryRngDifference": null,
+      "cpuDifference": null,
+      "substantivePlayerDifference": null,
+      "substantiveBulletDifferenceFrames": [],
+      "secondaryRngDifference": {
+        "frame": 15930,
+        "web": 905574991,
+        "original": 1681343343
+      },
+      "differentBulletPositionFrames": 0
+    },
+    {
+      "seed": 2144222324,
+      "secondary": 282279256,
+      "frames": 36000,
+      "report": "evidence/fresh-2144222324-strict-report.json",
+      "primaryRngDifference": null,
+      "cpuDifference": null,
+      "substantivePlayerDifference": null,
+      "substantiveBulletDifferenceFrames": [],
+      "secondaryRngDifference": {
+        "frame": 14041,
+        "web": 1579003882,
+        "original": 1811144843
+      },
+      "differentBulletPositionFrames": 0
+    },
+    {
+      "seed": 2104881930,
+      "secondary": 1490999246,
+      "frames": 36000,
+      "report": "evidence/fresh-2104881930-strict-report.json",
+      "primaryRngDifference": null,
+      "cpuDifference": null,
+      "substantivePlayerDifference": null,
+      "substantiveBulletDifferenceFrames": [],
+      "secondaryRngDifference": null,
+      "differentBulletPositionFrames": 0
+    }
+  ],
+  "progressPage": {
+    "url": "http://38.22.95.250:18480/",
+    "mainPassed": 5,
+    "total": 5,
+    "strictPassed": 2
+  }
+}

@@ -103,7 +103,7 @@ bool GameWorld::register_boss(Enemy& e,int slot){
     return true;
 }
 
-bool GameWorld::receive_charge_attack(int tier,float x,float y,const std::vector<const EclProgram*>& source,bool defer_initial){
+bool GameWorld::receive_charge_attack(int tier,float x,float y,const std::vector<const EclProgram*>& source,bool defer_initial,bool automatic){
     // Opponent attacks are rejected once this VS field has entered the result phase.
     if(reward_mode==2&&result_pause_id)return false;
     const char* name=tier==3?"ExtraAttack":tier==4?"BossAttack":nullptr;
@@ -112,8 +112,14 @@ bool GameWorld::receive_charge_attack(int tier,float x,float y,const std::vector
     if(!found)return false;
     const size_t first=enemies.size();
     auto& attack=spawn_enemy(name,x,y,200,0,0,&source);
+    if(reward_mode==2){
+        // The arrival controller's first combined displacement starts at zero.
+        attack.set_absolute_position(snapEnemyCoordinate(x),snapEnemyCoordinate(y));
+        attack.previous_x=0;
+        attack.previous_y=0;
+    }
     if(reward_mode==2&&defer_initial){
-        pending_charge_initializations.push_back({attack.id,late_attack_registration});
+        pending_charge_initializations.push_back({attack.id,late_attack_registration,automatic});
         return true;
     }
     if(reward_mode==2){
@@ -130,7 +136,7 @@ bool GameWorld::receive_charge_attack(int tier,float x,float y,const std::vector
             actor.script_initialized_this_tick=false;
             // The initial ExAttack2 volley moves during charge registration.
             // Later volleys enter through the ordinary enemy-manager guards.
-            if(i!=first&&actor.vm&&std::string_view(actor.vm->current_sub_name())=="ExAttack2"&&charge_region.character==4){
+            if(i!=first&&actor.vm&&std::string_view(actor.vm->current_sub_name())=="ExAttack2"&&(charge_region.character==4||charge_region.character==5)){
                 actor.hold_after_birth_update=true;
                 continue;
             }
@@ -147,10 +153,11 @@ bool GameWorld::receive_charge_attack(int tier,float x,float y,const std::vector
     }
     return true;
 }
-void GameWorld::initialize_pending_charge_attacks(){
+void GameWorld::initialize_pending_charge_attacks(bool automatic_only){
     auto pending=std::move(pending_charge_initializations);
     pending_charge_initializations.clear();
     for(const auto& entry:pending){
+        if(automatic_only&&!entry.automatic){pending_charge_initializations.push_back(entry);continue;}
         const u32 id=entry.id;
         auto it=std::find_if(enemies.begin(),enemies.end(),[id](const Enemy& e){return e.id==id;});
         if(it==enemies.end()||!it->vm)continue;
@@ -173,7 +180,7 @@ void GameWorld::initialize_pending_charge_attacks(){
             actor.script_initialized_this_tick=false;
             // The initial ExAttack2 volley moves during charge registration.
             // Later volleys enter through the ordinary enemy-manager guards.
-            if(i!=first&&actor.vm&&std::string_view(actor.vm->current_sub_name())=="ExAttack2"&&charge_region.character==4){
+            if(i!=first&&actor.vm&&std::string_view(actor.vm->current_sub_name())=="ExAttack2"&&(charge_region.character==4||charge_region.character==5)){
                 actor.hold_after_birth_update=true;
                 continue;
             }
@@ -214,6 +221,14 @@ bool GameWorld::queue_extra_attack(int character,float x,float y,int variant,con
         // 0x419770 uses the primary 16-bit duration, followed by two tangents.
         AnmVm::rand_integer(true);
         f.duration=(AnmVm::random_checkpoint(true)&65535u)%40u+50u;
+        f.tangent_start=AnmVm::rand_signed_unit(100.f,true);
+        f.tangent_end=AnmVm::rand_signed_unit(100.f,true);
+     }else if(reward_mode==2&&character==5){
+        // 0x5406ac assigns the destination before 0x41af40 builds the flight.
+        f.x=AnmVm::rand_signed_unit(120.f,true);
+        f.y=AnmVm::rand_unit(true)*210.f+130.f;
+        AnmVm::rand_integer(true);
+        f.duration=ReflectedBulletFlight::flightDuration(AnmVm::random_checkpoint(true));
         f.tangent_start=AnmVm::rand_signed_unit(100.f,true);
         f.tangent_end=AnmVm::rand_signed_unit(100.f,true);
     }else if(reward_mode==2&&(character==1||character==4)){
@@ -272,7 +287,7 @@ int GameWorld::send_native_extra_credit(GameWorld& target,const std::vector<cons
             }
             if(result_phase){++native_extra_sequence;++sent;continue;}
             if(!target.queue_extra_attack(character,tx,ty,0,source))break;
-        }else if(reward_mode==2&&(character==0||character==1||character==4)){
+        }else if(reward_mode==2&&(character==0||character==1||character==4||character==5)){
             // Reimu 0x53ad87 and Marisa 0x53cbe0 sample Y then X.
             // 0x53cbe0 chooses a provisional Y then X before virtual dispatch.
             const float ty=AnmVm::rand_unit(true)*60.f;
@@ -366,6 +381,8 @@ void GameWorld::set_spirit_kind(Enemy&e,int kind,bool purified){
 ChargeRegion::Point GameWorld::nazrin_seek_target(float x,float y,float fallback_x,float fallback_y)const{
     ChargeRegion::Point target{fallback_x,fallback_y};float best=320.f*320.f;
     for(const auto&e:enemies){
+        // Prepared flight arrivals join the native enemy list after the aura callback.
+        if(e.arrival_motion==Enemy::ArrivalMotion::FirstUpdate)continue;
         if(!e.active||(e.flags&0x21)||!(e.status_flags&0x700000u)||(e.status_flags&0x80c00u))continue;
         const float dx=e.x-x,dy=e.y-y,d=dx*dx+dy*dy;
         if(d<best){best=d;target={e.x,e.y};}
@@ -431,6 +448,8 @@ bool GameWorld::fire_bullets(const LaserShooter&s,float ox,float oy){
             b.x-=4*b.vx;b.y-=4*b.vy;b.state=2;b.changes.animation_interrupt=-1;
             if(reward_mode==2){
                 if(!skip_birth_update){b.x+=.5f*b.vx;b.y+=.5f*b.vy;}
+                // The first manager visit also advances the bounds grace timer.
+                if(birthManagerUpdate&&b.native_timer>0)--b.native_timer;
                 b.motion_advanced=late_attack_registration;
                 b.defer_animation_update=late_attack_registration;
             }
@@ -638,7 +657,7 @@ bool GameWorld::dispatch_enemy_death(Enemy& e,bool opponent_animation_queue,bool
             }
             c.duration=e.spirit_params[2];c.damage=e.spirit_params[0];
             c.type=kind==0?0:kind<=4?1:kind==5?3:4;
-            if(c.duration>0){death_chains.push_back(c);death_chain_visuals.push_back(c);}}
+            if(c.duration>0){c.purifying_area=take_area_purification();death_chains.push_back(c);death_chain_visuals.push_back(c);}}
 
         combo_timer=std::min(60,combo_timer+e.combo_frames);
         ++combo;combo_peak=std::max(combo_peak,combo);
@@ -1739,7 +1758,7 @@ void GameWorld::advance_bullet(Bullet& b){
     if(spawning){b.x+=b.vx*.5f;b.y+=b.vy*.5f;if(b.animation.ivar[0])b.state=1;}
     const bool auraSlow=!spawning&&b.state==1&&!(b.flags&0x200)&&
         (!b.reflected||b.scripted||b.age>0)&&charge_region.contains(b.x,b.y,nativeBulletContactRadius(b.kind));
-    if(traceOpeningRng&&b.kind==12&&b.color==10&&b.x>-30&&b.x<0)
+    if(traceOpeningRng&&((charge_region.character==5&&b.kind==1&&b.color==9)||(b.kind==12&&b.color==10&&b.x>-30&&b.x<0)))
         std::printf("ENEMYDBG {\"frame\":%d,\"event\":\"aura-bullet\",\"bullet\":[%.9g,%.9g],\"region\":[%.9g,%.9g,%.9g,%d,%d],\"slow\":%d}\n",battle_frame,b.x,b.y,charge_region.x,charge_region.y,charge_region.radius,charge_region.age,int(charge_region.held),int(auraSlow));
     b.motion_advanced=true;
     if(b.state==1&&b.scripted){
@@ -1891,7 +1910,7 @@ void GameWorld::resolve_marisa_extra_arrivals(u32 newer_than,bool result_phase,G
     // synchronously, so simultaneous arrivals take RNG in that order.
     for(auto it=extra_flights.rbegin();it!=extra_flights.rend();++it){
         auto& flight=*it;
-        if((flight.character!=0&&flight.character!=1&&flight.character!=2&&flight.character!=3&&flight.character!=4)||flight.age<flight.duration||flight.id<=newer_than)continue;
+        if((flight.character!=0&&flight.character!=1&&flight.character!=2&&flight.character!=3&&flight.character!=4&&flight.character!=5)||flight.age<flight.duration||flight.id<=newer_than)continue;
         extern bool traceOpeningRng;
         if(traceOpeningRng)std::printf("ENEMYDBG {\"frame\":%d,\"event\":\"extra-flight-arrival\",\"flight\":%u,\"age\":%d,\"duration\":%d,\"script\":%d,\"source\":[%.9g,%.9g],\"target\":[%.9g,%.9g]}\n",battle_frame,flight.id,flight.age,flight.duration,flight.script,flight.source_x,flight.source_y,flight.x,flight.y);
         if(!result_phase&&!flight.arrival_registered){
@@ -1904,7 +1923,7 @@ void GameWorld::resolve_marisa_extra_arrivals(u32 newer_than,bool result_phase,G
                 pickup_birth_before_item_pass=false;
                 actor.extra_birth_graze_visited=true;
             };
-            if(flight.character==4){
+            if(flight.character==4||flight.character==5){
                 sound_events.push_back(62);
                 auto& actor=enemies.back();
                 // Motion starts from the rounded absolute destination. CPU contact
@@ -1913,6 +1932,7 @@ void GameWorld::resolve_marisa_extra_arrivals(u32 newer_than,bool result_phase,G
                 actor.absolute_base_y=snapEnemyCoordinate(flight.y);
                 actor.hold_after_birth_update=true;
                 visit_birth_contact(actor);
+
             }
             if(flight.character==3&&!enemies.empty()){
                 auto& actor=enemies.back();
@@ -1949,7 +1969,7 @@ void GameWorld::tick_wave(bool tickSpiritMeter,
     ++battle_frame;
     for(auto&f:extra_flights){
         // 0x53d177 checks Marisa's flight age before 0x53d270 advances it.
-        if(reward_mode==2&&(f.character==0||f.character==1||f.character==2||f.character==3||f.character==4)){
+        if(reward_mode==2&&(f.character==0||f.character==1||f.character==2||f.character==3||f.character==4||f.character==5)){
             extern bool traceOpeningRng;
             if(traceOpeningRng&&f.character==3)std::printf("ENEMYDBG {\"frame\":%d,\"event\":\"flight-clock\",\"id\":%u,\"age\":%d,\"duration\":%d,\"target\":[%.9g,%.9g]}\n",battle_frame,f.id,f.age,f.duration,f.x,f.y);
             // Ran ECL arrivals register after this frame's native flight pass.
@@ -2010,7 +2030,18 @@ void GameWorld::tick_wave(bool tickSpiritMeter,
         int damage=0;
         // A chain born from an earlier enemy in this pass can already deal damage.
         for(auto& chain:death_chains){
-            if(!chain.damage||chain.age>=chain.duration||!deathChainHits(chain,enemy))continue;
+            if(!chain.damage||chain.age>=chain.duration)continue;
+            auto contact=chain;
+            if(enemy.hold_after_birth_update&&enemy.native_update_callback==1&&chain.age>0)
+                contact.radius=deathChainRadius(chain,chain.age-1);
+            if(!deathChainHits(contact,enemy))continue;
+            // A chain circle also keeps the previous area's purification flags.
+            if(chain.purifying_area){
+                if((enemy.status_flags&0x700000u)&&(enemy.status_flags&0x80000u)){
+                    if(damage_enemy(enemy,0,true))return;
+                }
+                continue;
+            }
             enemy.status_flags|=0x2000000;
             extern bool traceOpeningRng;
             if(traceOpeningRng)std::printf("ENEMYDBG {\"frame\":%d,\"event\":\"chain-damage\",\"id\":%u,\"damage\":%d,\"area\":[%.9g,%.9g,%.9g],\"age\":%d}\n",battle_frame,enemy.id,chain.damage,chain.area_x,chain.area_y,chain.radius,chain.age);
@@ -2032,8 +2063,17 @@ void GameWorld::tick_wave(bool tickSpiritMeter,
         return enemy.arrival_motion!=Enemy::ArrivalMotion::FirstUpdate;
     });
     const size_t initial_count=enemies.size();
+    // EX constructors consume shared shots in registration order. Later
+    // manager visits use the normal newest-first order.
+    std::vector<size_t> recoilBirths;
+    if(reward_mode==2)for(size_t i=0;i<initial_count;++i)
+        if(enemies[i].hold_after_birth_update&&enemies[i].native_update_callback==1)
+            recoilBirths.push_back(i);
+    size_t visitedBirths=0;
     for(size_t update=0;update<enemies.size();++update){
-        const size_t i=reward_mode==2&&update<initial_count?initial_count-1-update:update;
+        size_t i=reward_mode==2&&update<initial_count?initial_count-1-update:update;
+        if(visitedBirths<recoilBirths.size()&&i==recoilBirths[recoilBirths.size()-1-visitedBirths])
+            i=recoilBirths[visitedBirths++];
         if(!enemies[i].active||(result_pause_id&&enemies[i].id<=result_pause_id&&battle_frame>result_pause_frame))continue;
         // 0x509030: spirits enter the registered Disable script once;
         // only ordinary enemies use the half-speed clock below.
@@ -2200,6 +2240,10 @@ void GameWorld::tick_wave(bool tickSpiritMeter,
                 e.relative_x=snapEnemyCoordinate(e.relative_center_x+offset[0]);
                 e.relative_y=snapEnemyCoordinate(e.relative_center_y+offset[1]);
             }
+            if(e.native_update_callback==1&&!e.relative_ellipse){
+                e.relative_x=snapEnemyCoordinate(e.relative_x);
+                e.relative_y=snapEnemyCoordinate(e.relative_y);
+            }
             // 0x50c540 rounds the combined position separately from absolute motion.
             e.set_absolute_position(e.x,e.y);
             e.combined_dx=e.x-e.previous_x;
@@ -2260,12 +2304,20 @@ void GameWorld::tick_wave(bool tickSpiritMeter,
         if(script_step&&enemies[i].active&&
            ((move_before_script&&!script_updated)||converted_this_tick))step_enemy_script(enemies[i]);
         auto& updated=enemies[i];
-        if(updated.hold_after_birth_update){
+        // The Nazrin EX accepts projectile contacts on its arrival visit.
+        const bool recoilBirth=updated.hold_after_birth_update&&updated.native_update_callback==1;
+        if(updated.hold_after_birth_update&&!recoilBirth){
             updated.hold_after_birth_update=false;
             updated.spawn_hold=1;
         }
         if((updated.status_flags&0x80000u)&&updated.vm&&updated.vm->finished())updated.active=false;
         apply_damage(updated);
+        if(recoilBirth){
+            // The arrival visit consumes its first hit before the held update.
+            updated.apply_hit_recoil(player_x,player_y);
+            updated.hold_after_birth_update=false;
+            updated.spawn_hold=1;
+        }
         if(reward_mode==2&&enemy_graze_enabled&&!updated.extra_birth_graze_visited)tick_enemy_graze(updated,player_x,player_y,enemy_graze_radius);
         updated.extra_birth_graze_visited=false;
     }
