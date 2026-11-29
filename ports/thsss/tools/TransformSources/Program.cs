@@ -73,6 +73,15 @@ namespace Thsss.Tools.TransformSources
 					text = text.Replace("Math.Atan2(", "Thsss.Numerics.X87Math.Atan2(");
 					text = text.Replace("Math.Atan(", "Thsss.Numerics.X87Math.Atan(");
 				}
+				// Windows file lookup is case-insensitive; the unpacked content
+				// filesystem is not. Reads go through the port's case-insensitive
+				// resolver so a differently-cased asset still loads.
+				text = text.Replace("File.Exists(", "Thsss.Browser.PortFile.Exists(");
+				text = text.Replace("File.ReadAllLines(", "Thsss.Browser.PortFile.ReadAllLines(");
+				text = text.Replace("File.ReadAllText(", "Thsss.Browser.PortFile.ReadAllText(");
+				text = text.Replace("File.ReadAllBytes(", "Thsss.Browser.PortFile.ReadAllBytes(");
+				text = text.Replace("File.OpenRead(", "Thsss.Browser.PortFile.OpenRead(");
+				text = text.Replace("Directory.GetFiles(", "Thsss.Browser.PortFile.GetFiles(");
 				// ILSpy emits operator method calls; rewrite to normal C#.
 				text = StripOpImplicitCalls(text, "Color4");
 				text = StripOpImplicitCalls(text, "EffectHandle");

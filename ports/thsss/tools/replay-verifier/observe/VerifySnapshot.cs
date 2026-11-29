@@ -153,6 +153,7 @@ namespace THSSS.Observe
 			json.Append(",\"stageId\":").Append(StageId(stageName).ToString(CultureInfo.InvariantCulture));
 			int held = Held(stage);
 			json.Append(",\"appliedInput\":").Append(held.ToString(CultureInfo.InvariantCulture));
+			json.Append(",\"story\":").Append(Get(stage, "Story") != null ? "1" : "0");
 			json.Append(",\"clocks\":");
 			AppendClocks(json, stage, stageName);
 			json.Append(",\"scalars\":{\"stageId\":").Append(StageId(stageName).ToString(CultureInfo.InvariantCulture));
@@ -363,6 +364,10 @@ namespace THSSS.Observe
 			json.Append(",\"hp\":").Append(F32(Get(boss, "HealthPoint")).ToString(CultureInfo.InvariantCulture));
 			json.Append(",\"life\":").Append(AsInt(Get(boss, "Life")).ToString(CultureInfo.InvariantCulture));
 			json.Append(",\"time\":").Append(AsInt(Get(boss, "Time")).ToString(CultureInfo.InvariantCulture));
+			// A boss is frozen while a story dialogue owns the stage; both fields
+			// explain a timer that does not advance.
+			json.Append(",\"enabled\":").Append(AsBool(Get(boss, "Enabled")) ? "1" : "0");
+			json.Append(",\"hpEnabled\":").Append(AsBool(Get(boss, "HitEnabled")) ? "1" : "0");
 			json.Append('}');
 		}
 

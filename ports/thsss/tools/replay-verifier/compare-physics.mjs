@@ -4,8 +4,8 @@
 //
 // The trace digests are all-or-nothing, so this reads the raw captures. x/y/hp/
 // rate are float bit patterns; everything else is an integer, an enum or a name.
-// Structure â€?clocks, input, stage, entity counts and types in order, player and
-// economy integers, boss timing â€?must match exactly. Float fields may drift
+// Structure --?clocks, input, stage, entity counts and types in order, player and
+// economy integers, boss timing --?must match exactly. Float fields may drift
 // within a tolerance; the report keeps the first drift, the worst drift and the
 // first structural difference, so a run that stays in step can be told apart
 // from one that desynchronises even if neither matches bit for bit.
@@ -18,6 +18,9 @@ import {createInterface} from 'node:readline';
 
 const FLOAT_FIELDS = new Set(['x', 'y', 'hp', 'rate']);
 const SKIPPED_CATEGORIES = new Set(['rng']);
+// Diagnostic-only fields: they explain a frozen boss, but captures from older
+// observers do not carry them, and they are not gameplay state.
+const SKIPPED_FIELDS = new Set(['enabled', 'hpEnabled', 'story']);
 const VIEW = new DataView(new ArrayBuffer(4));
 const asFloat = bits => { VIEW.setInt32(0, bits | 0); return VIEW.getFloat32(0); };
 
@@ -87,6 +90,7 @@ function compareFrame(a, b, report) {
 
 function compareValue(a, b, path, report, frame) {
   if (a === b) return null;
+  if (SKIPPED_FIELDS.has(lastSegment(path))) return null;
   if (typeof a === 'number' && typeof b === 'number' && FLOAT_FIELDS.has(lastSegment(path))) {
     const left = asFloat(a), right = asFloat(b);
     if (!Number.isFinite(left) || !Number.isFinite(right)) {

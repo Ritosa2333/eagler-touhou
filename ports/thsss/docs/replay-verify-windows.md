@@ -26,6 +26,11 @@ What the script does on Windows:
 The capture matches the earlier Proton capture bit for bit: the first 200 frames of `thSSS_19`
 compare equal apart from `realTimeTotal`, which is wall-clock and removed from the trace.
 
+The observer clears the retail focus pause (`OnPause`) every frame, so a capture keeps running while
+the window is in the background, and samples once per simulated tick from `BaseStage.UpdateData`
+instead of once per presented frame. Member lookups are cached per type; without that the native
+lane drops to about 5 fps as a stage fills with bullets.
+
 ## Candidate lane
 
 ```powershell
@@ -34,15 +39,13 @@ node tools/replay-verifier/capture-candidate.mjs --case thSSS_19 --output artifa
 ```
 
 `dotnet publish -p:ThsssDiagnostic=true` produces the diagnostic wasm host, and headless Chromium
-runs the replay through `harness.html`. Three Windows details matter:
+runs the replay through `harness.html`. Windows details that matter:
 
 - The publish root is a native path, so the static server's guard has to compare with the platform
   separator; a hard-coded `/` returned 403 for every asset and the page never started.
-- SwiftShader WebGL needs `--enable-unsafe-swiftshader` on current Chromium/Edge; without it the
-  page hangs while creating the device.
-- The replay loop is synchronous, so the row array is pulled as one JSON string in slices after the
-  run. A single `page.evaluate` of the array, or a `waitForFunction` registered during the loop,
-  fails or never settles.
+- SwiftShader WebGL needs `--enable-unsafe-swiftshader` on current Chromium/Edge.
+- The replay loop is synchronous: rows are posted to the capture server in chunks, so neither the
+  page nor CDP ever carries the whole replay.
 
 ## Two gates
 
@@ -50,65 +53,59 @@ runs the replay through `harness.html`. Three Windows details matter:
 # digest equality: every category digest has to match exactly
 node tools/replay-verifier/run-gate.mjs --suite long --output artifacts/replay-verifier/win19
 
-# frame lockstep: the simulation has to stay in step, last-bit float drift allowed
+# frame lockstep: structure exact, float drift within 0.5 px
 node tools/replay-verifier/run-gate.mjs --suite long --physics 1 --output artifacts/replay-verifier/win19
 ```
 
-`--physics 1` reads the raw captures and compares structure exactly â€?clocks, input, stage, entity
-counts and types in order, player and economy integers, boss timing â€?while `x`/`y`/`hp`/`rate` may
-drift by up to 0.5 game units (pixels). It reports the first drift, the maximum drift and the first
-structural difference, so a run that stays in step is told apart from one that desynchronises.
+`--physics 1` reads the raw captures and compares structure exactly -- clocks, input, stage, entity
+counts and types in order, player and economy integers, boss presence and timing -- while
+`x`/`y`/`hp`/`rate` may drift by up to 0.5 game units (pixels). It reports the first drift, the
+maximum drift and the first structural difference. The RNG category is excluded (the retail lane
+records the draws it consumed, the browser lane replays the same tape), and so are the diagnostic
+fields `enabled`/`hpEnabled`/`story`.
 
-The RNG category is excluded from the lockstep gate: the retail lane records the draws it consumed
-and the browser lane replays the same tape without advancing the same generator, so `ranValue` and
-`draws` there are instrumentation, not game state.
-
-`thSSS_19` is registered in `corpus.json` under the `long` suite with stage 7 â€?the Extra-stage
+`thSSS_19` is registered in `corpus.json` under the `long` suite with stage 7 -- the Extra-stage
 resolver only accepts 7.
 
-## Result, replay `thSSS_19` (2,000 ticks)
+## File names are case-insensitive on Windows
 
-| Candidate build | Digest gate | Physics gate |
-| --- | --- | --- |
-| x87 math + `010`/`011` | DIVERGED at 109 | **PASS** â€?2,000 frames in lockstep, max drift 0.015 px |
-| x87 math, patches off | DIVERGED at 102 | FAIL â€?desync at 200 (`bullets` 228 vs 229) |
-| platform libm, patches off | DIVERGED at 102 | PASS â€?2,000 frames in lockstep, max drift 0.009 px |
+The retail game asks for `.\Story\Ex-1A.csv` while the shipped asset is `EX-1A.csv`. Windows
+resolves that; the content archive unpacked into the wasm filesystem does not, so `File.Exists`
+returned false, `LoadConversation` returned early, the boss dialogue was never created, and the boss
+ran its script from the first tick instead of after the dialogue. That single lookup is what put the
+mid-boss timer two ticks ahead.
 
-The three builds differ only in the math layer. Under digest equality they all diverge within the
-first two hundred ticks: the first difference is an entity `y` a few float ulps off, which the
-digest turns into a hard failure and which later changes when a bullet leaves the screen. Under the
-lockstep criterion the current build keeps every entity, every count and every clock in step for the
-whole 2,000-tick capture while positions stay within 0.015 px â€?two orders of magnitude below a
-bullet radius.
+`THSSS.Browser/PortFile.cs` resolves each path segment case-insensitively by scanning the directory,
+and `TransformSources` routes the game's `File.Exists`/`ReadAllLines`/`ReadAllText`/`ReadAllBytes`/
+`OpenRead` and `Directory.GetFiles` reads through it. With that in place the story and the boss timer
+match the retail run without renaming any asset. Writes still go through `System.IO` directly.
 
-The `010`/`011` float patches stay in `patches/series`: with them the same replay stays in lockstep,
-without them it drops a bullet at tick 200, so they align float-32 intermediates the transcendental
-work does not cover.
+## Result, replay `thSSS_19`
 
-## Full replay
+2,000-tick captures of the same replay, both gates, current build:
 
-`THSSS_VERIFY_MAX=0` captures the whole replay. Both lanes stream:
+| Gate | Outcome |
+| --- | --- |
+| digest equality | DIVERGED at 109 |
+| physics lockstep | PASS, 2,000 frames in lockstep, max drift 0.015 px |
 
-- The observer builds one JSON line per simulated tick ¡ª its hook sits at the end of
-  `BaseStage.UpdateData`, so a fast-forwarded frame still produces one sample per tick.
-- `BaseStage.UpdateData` hooks also mean the capture no longer depends on presentation timing.
-- The candidate posts its rows to the capture server in chunks (`/capture`), so the browser never
-  holds the whole replay.
-- The trace step streams the raw file; a full `thSSS_19` raw is 2.4 GB.
-
-The capture clears the focus pause (`OnPause`) every frame, because a background window would
-otherwise freeze the stage.
-
-Result for `thSSS_19`, 35,013 ticks on both sides:
+Full replay, 35,013 ticks:
 
 | Frames | Outcome |
 | --- | --- |
-| 0 ¨C 10,258 | in lockstep; worst position drift 0.017 px, no entity, count or clock difference |
-| 10,259 | `boss.time` differs: retail 0, browser 2 at the frame the mid-boss appears |
-| 10,500 | boss timer 189 vs 242 and boss `hp` differs at the same stage tick |
-| 11,436 | the browser replay ends (retail runs to 35,013) |
+| 0 - 14,159 | in lockstep; worst position drift 0.041 px, no entity, count or clock difference |
+| 14,160 | bullet count 489 vs 490 -- one bullet lives one frame longer in the browser |
+| 15,791 | the browser replay ends (retail runs to 35,013) |
 
-So the full replay is not frame-consistent yet. The first defect is the mid-boss: the browser boss
-is already two ticks into its script when it appears, the gap grows, and the resulting attack timing
-changes enough that the replay ends early. Everything before it stays in step, and the float drift
-over those 10,258 frames stays two orders of magnitude below a bullet radius.
+The mid-boss timer is fixed: the dialogue now starts, the boss stays disabled through it, and its
+timer matches the retail run tick for tick (verified over frames 10,258-10,345 with the original
+assets still named `EX-*.csv`). What remains is the drift itself: sub-ulp differences in the
+transcendentals accumulate to a few hundredths of a pixel, and at 14,160 one bullet crosses the
+boundary of the screen a frame apart. That boundary is the last-bit behaviour of the x87 polynomial
+described in [x87-native-math.md](x87-native-math.md), not a logic difference in this replay.
+
+## Scaling the loop
+
+Both lanes are now focus-free, so captures can run in parallel when each uses its own `Assets/`
+copy -- the retail lane owns `THSSS.verify.exe` and its output directory, and the candidate is
+headless. A queue of cases therefore costs the slowest capture rather than the sum of all of them.
