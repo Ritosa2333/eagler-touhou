@@ -73,6 +73,8 @@ set_target_properties(${BINARY_NAME}
 # Generated plugin build rules, which manage building the plugins and adding
 # them to the application.
 include(flutter/generated_plugins.cmake)
+include(wpe_settings_compat.cmake)
+include(webrtc_unused_messenger_compat.cmake)
 
 
 # === Installation ===

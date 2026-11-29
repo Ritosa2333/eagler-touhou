@@ -40,7 +40,9 @@ Linux 除 Flutter 的 GTK、Clang、CMake、Ninja 与 pkg-config 开发环境外
 
 Windows 构建应用内账号网页还需要将 [NuGet CLI](https://learn.microsoft.com/en-us/nuget/install-nuget-client-tools?tabs=windows#nugetexe-cli) 所在目录加入构建进程的 PATH。运行环境需要 WebView2 Runtime，容器启动时检查可用版本，并将浏览器数据写入应用支持目录。[InAppWebView Windows 配置](https://inappwebview.dev/docs/intro#setup-windows)
 
-当前锁定 InAppWebView 6.2.0-beta.3 及其官方 Linux 实现 0.1.0-beta.1，采用完整官方预发布依赖组。Linux 容器与其他平台共用账号入口、Cookie 和返回逻辑，已生成原生及 Dart 注册。Linux 的实际编译与引擎回归尚未完成。[官方 Linux 包](https://pub.dev/packages/flutter_inappwebview_linux)
+当前锁定 InAppWebView 6.2.0-beta.3 及其官方 Linux 实现 0.1.0-beta.1，采用完整官方预发布依赖组。Linux 容器与其他平台共用账号入口、Cookie 和返回逻辑，已生成原生及 Dart 注册。WPE WebKit 2.54 起将 `WPE_SETTING_DISABLE_ANIMATIONS` 更名为 `WPE_SETTING_REDUCED_MOTION`；Linux 构建通过 `wpe_settings_compat` 强制包含兼容头，Pub 缓存保持原文件。[官方 Linux 包](https://pub.dev/packages/flutter_inappwebview_linux)
+
+`flutter_webrtc` 1.6.3 在 Linux 上写入仅供 Windows 读取的宿主 messenger 全局变量；Clang `-Werror` 会将其判为 `unused-but-set-global`。Linux 构建通过 `webrtc_unused_messenger_compat` 对该插件关闭该诊断，Pub 缓存保持原文件。[flutter_webrtc](https://pub.dev/packages/flutter_webrtc)
 
 Linux 的 WPE 插件还要求 epoxy、Wayland Server、libsecret、libwpe 与 WPE WebKit 2.0 开发库，后端使用 WPEPlatform 与其 headless 组件，或官方插件支持的 FDO 后端。可先使用以下命令检查已安装库；缺失时按发行版提供的软件包安装。底层 nativeapi 还需要 GTK 3、X11 和 Xi 开发库。具体版本与依赖探测以所锁插件的 CMake 和构建入口为准。[WPE 配置](https://github.com/pichillilorenzo/flutter_inappwebview/blob/master/flutter_inappwebview_linux/WPE_BACKEND.md)
 
