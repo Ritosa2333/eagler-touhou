@@ -94,6 +94,36 @@ TEST(laser_update_saves_next_before_hit_callback_and_does_not_invalidate_parent)
     CHECK_EQ(r.sim.lasers[1].time, 1);
     CHECK_EQ(r.sim.lasers[1].origin[0], 72.0f);
 }
+TEST(line_laser_tail_restarts_the_emission_motion_and_queue) {
+    Rig r;
+    r.sim.lasers.clear();
+    StageEt et;
+    et.reset();
+    et.speed1 = 1;
+    et.spin = 2;
+    et.spawn[0] = et.spawn[1] = 128;
+    et.laser_width = 14;
+    et.ex[0].op = 4;
+    et.ex[0].args[0] = .5f;
+    et.ex[0].args[1] = -999;
+    et.ex[0].args[4] = 12;
+    r.sim.emit_line_laser(et, r.enemy);
+    auto& parent = r.sim.lasers.front();
+    parent.length_speed = 4;
+    parent.velocity[0] = 4;
+    parent.width = 20;
+    parent.ex_cursor = 1;
+    r.box(66);
+    CHECK_EQ(r.sim.lasers.size(), 2u);
+    CHECK_EQ(r.sim.lasers[1].origin[0], 84.f);
+    CHECK_EQ(r.sim.lasers[1].length, 48.f);
+    CHECK_EQ(r.sim.lasers[1].width, 14.f);
+    CHECK_EQ(r.sim.lasers[1].length_speed, 1.f);
+    CHECK_EQ(r.sim.lasers[1].ex_cursor, 0);
+    r.sim.advance_lasers();
+    CHECK_EQ(r.sim.lasers[1].origin[0], 85.5f);
+    CHECK_EQ(r.sim.lasers[1].length_speed, 1.5f);
+}
 TEST(laser_line_resplit_marks_short_remainders_for_next_traversal) {
     Rig r(160);
     r.box(0);
