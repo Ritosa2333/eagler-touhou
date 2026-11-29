@@ -492,6 +492,31 @@ TEST(title_extra_cancel_restores_saved_difficulty) {
     CHECK(harness.scene->error.empty());
 }
 
+TEST(title_story_selection_after_returning_from_extra_starts_stage_one) {
+    TitleHarness harness;
+    harness.host.extra = true;
+    harness.progress.difficulty = 4;
+    harness.progress.stage = harness.progress.starting_stage = 7;
+    harness.reach_menu();
+    harness.frame(0x01);
+    harness.advance(35);
+    CHECK_EQ(int(harness.scene->state.screen), int(TitleScreen::Difficulty));
+    CHECK_EQ(harness.scene->state.menu.count, 4);
+    CHECK(harness.scene->state.handles[123] != 0);
+    CHECK_EQ(harness.scene->state.handles[124], 0u);
+    harness.frame(0x20);
+    CHECK_EQ(harness.scene->state.menu.cursor, 2);
+    harness.frame(0x01);
+    harness.advance(25);
+    CHECK_EQ(int(harness.scene->state.screen), int(TitleScreen::Character));
+    CHECK_EQ(harness.progress.difficulty, 2);
+    harness.frame(0x01);
+    harness.advance(45);
+    CHECK_EQ(harness.host.start_stage, 1);
+    CHECK_EQ(harness.progress.starting_stage, 1);
+    CHECK(harness.scene->error.empty());
+}
+
 TEST(title_extra_character_selective_unlock_disables_locked_characters) {
     TitleHarness harness;
     harness.host.extra = true;
