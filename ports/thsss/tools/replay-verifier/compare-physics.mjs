@@ -20,7 +20,7 @@ const FLOAT_FIELDS = new Set(['x', 'y', 'hp', 'rate']);
 const SKIPPED_CATEGORIES = new Set(['rng']);
 // Diagnostic-only fields: they explain a frozen boss, but captures from older
 // observers do not carry them, and they are not gameplay state.
-const SKIPPED_FIELDS = new Set(['enabled', 'hpEnabled', 'story', 'v', 'd', 'sx', 'sy']);
+const SKIPPED_FIELDS = new Set(['enabled', 'hpEnabled', 'story', 'v', 'd', 'dd', 'sx', 'sy']);
 const VIEW = new DataView(new ArrayBuffer(4));
 const asFloat = bits => { VIEW.setInt32(0, bits | 0); return VIEW.getFloat32(0); };
 

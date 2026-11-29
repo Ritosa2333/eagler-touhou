@@ -19,7 +19,7 @@
 
 原因见适配表 VERIFY-01…08：本作以 IL 还原为主线，逻辑问题面已经收窄；Web 侧剩余小误差难与原版逐帧对齐，**暂时不做 VERIFY**，因此停用仅为 VERIFY 服务的浮点对齐补丁。
 
-同系列仍在 series 中的 [010-float-direction.patch](../patches/010-float-direction.patch)／[011-float-spread.patch](../patches/011-float-spread.patch) 是更早的方向／散射步进舍入，继续参与构建；本页只记录已停用的 013／014。
+同系列的 [010-float-direction.patch](../patches/010-float-direction.patch)／[011-float-spread.patch](../patches/011-float-spread.patch) 已按零售 IL 的证据停用：它们的 float32 舍入与反汇编不符（纯 double 运算，只有最后一次性 conv.r4），停用后 2,000 帧漂移从 0.015 px 降到 0.009 px。本页只记录 013／014。
 
 ## 重新启用
 

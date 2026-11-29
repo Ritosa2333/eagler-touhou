@@ -182,6 +182,7 @@ namespace THSSS.Observe
 				Write(line);
 				samples++;
 				MathTape.Mark(samples);
+				DirTape.Frame = samples;
 				int max = MaxFrames();
 				if (max > 0 && samples >= max)
 				{
@@ -204,6 +205,7 @@ namespace THSSS.Observe
 		static void OpenReplay(object game)
 		{
 			MathTape.Begin(Setting("MATHTAPE"));
+			DirTape.Begin(Setting("DIRTAPE"));
 			listen = true;
 			RngTape.Armed = true;
 			string path = Setting("REPLAY");
@@ -390,6 +392,7 @@ namespace THSSS.Observe
 			}
 			finished = true;
 			MathTape.End();
+			DirTape.End();
 			Write("{\"record\":false,\"ended\":true,\"complete\":" + (complete ? "true" : "false") + ",\"reason\":\"" + reason + "\",\"samples\":" + samples.ToString(CultureInfo.InvariantCulture) + "}");
 			if (writer != null)
 			{

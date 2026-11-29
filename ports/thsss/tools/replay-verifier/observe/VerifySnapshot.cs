@@ -418,6 +418,8 @@ namespace THSSS.Observe
 					// to the value that produced it.
 					json.Append(",\"v\":").Append(F32(Get(item, "Velocity")).ToString(CultureInfo.InvariantCulture));
 					json.Append(",\"d\":").Append(D64(Get(item, "Direction")));
+					json.Append(",\"dd\":").Append(D64(Get(item, "DirectionDegree")));
+					json.Append(",\"dd\":").Append(D64(Get(item, "DirectionDegree")));
 					json.Append(",\"sx\":").Append(F32(Get(item, "scaleX")).ToString(CultureInfo.InvariantCulture));
 					json.Append(",\"sy\":").Append(F32(Get(item, "scaleY")).ToString(CultureInfo.InvariantCulture));
 					json.Append('}');

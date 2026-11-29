@@ -29,6 +29,7 @@ internal static class Program
 		HookRandom(exe, exe.MainModule.ImportReference(note), exe.MainModule.ImportReference(noteDouble));
 		HookMusicLoading(exe, exe.MainModule.ImportReference(pause), exe.MainModule.ImportReference(resume));
 		HookMath(exe, observe);
+		HookDirection(exe, observe, args[2]);
 		var inserted = false;
 		for (var i = 0; i < main.Body.Instructions.Count; i++)
 		{
@@ -56,6 +57,74 @@ internal static class Program
 		exe.Write(args[2]);
 		Console.WriteLine("rewrote " + args[2]);
 		return 0;
+	}
+
+	// Wraps Direction/DirectionDegree assignments so the call site that produces
+	// a float-quantized angle can be named. The token written next to the output
+	// maps back to the calling method.
+	static void HookDirection(AssemblyDefinition exe, AssemblyDefinition observe, string output)
+	{
+		var tape = observe.MainModule.Types.First(type => type.FullName == "THSSS.Observe.DirTape");
+		var setDirection = tape.Methods.First(method => method.Name == "SetDirection");
+		var setDegree = tape.Methods.First(method => method.Name == "SetDirectionDegree");
+		var importSet = exe.MainModule.ImportReference(setDirection);
+		var importDegree = exe.MainModule.ImportReference(setDegree);
+		var names = new System.Collections.Generic.SortedDictionary<int, string>();
+		var hooked = 0;
+		foreach (var type in exe.MainModule.GetTypes())
+		{
+			foreach (var method in type.Methods)
+			{
+				if (!method.HasBody)
+				{
+					continue;
+				}
+				var pending = new System.Collections.Generic.List<Instruction>();
+				foreach (var instruction in method.Body.Instructions)
+				{
+					if (instruction.OpCode != OpCodes.Call && instruction.OpCode != OpCodes.Callvirt)
+					{
+						continue;
+					}
+					var target = instruction.Operand as MethodReference;
+					if (target == null || target.DeclaringType == null || target.DeclaringType.FullName != "Shooting.BaseObject")
+					{
+						continue;
+					}
+					if (target.Name != "set_Direction" && target.Name != "set_DirectionDegree")
+					{
+						continue;
+					}
+					pending.Add(instruction);
+				}
+				if (pending.Count == 0)
+				{
+					continue;
+				}
+				var token = method.MetadataToken.ToInt32();
+				var processor = method.Body.GetILProcessor();
+				foreach (var instruction in pending)
+				{
+					var target = (MethodReference)instruction.Operand;
+					processor.InsertBefore(instruction, processor.Create(OpCodes.Ldc_I4, token));
+					instruction.OpCode = OpCodes.Call;
+					instruction.Operand = target.Name == "set_Direction" ? (MethodReference)importSet : importDegree;
+					hooked++;
+				}
+				if (method.Body.MaxStackSize < 8)
+				{
+					method.Body.MaxStackSize = 8;
+				}
+				names[token] = type.FullName + "::" + method.Name;
+			}
+		}
+		var map = new System.Text.StringBuilder();
+		foreach (var pair in names)
+		{
+			map.Append(pair.Key).Append(' ').Append(pair.Value).Append('\n');
+		}
+		System.IO.File.WriteAllText(output + ".tokens.txt", map.ToString());
+		Console.WriteLine("direction hooks " + hooked);
 	}
 
 	// Records the retail processor's answers: the browser build replays the

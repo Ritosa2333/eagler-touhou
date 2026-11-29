@@ -44,7 +44,8 @@ if (rewrittenRun.status !== 0) process.exit(rewrittenRun.status ?? 1);
 writeFileSync(resolve(assets, 'THSSS.verify.exe.config'), '<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <startup useLegacyV2RuntimeActivationPolicy="true">\n    <supportedRuntime version="v4.0" sku=".NETFramework,Version=v4.0" />\n  </startup>\n</configuration>\n');
 copyFileSync(observeDll, resolve(assets, 'THSSS.Observe.dll'));
 const mathPath = resolve(output, `${fixture.id}.original.math`);
-const settings = {REPLAY: replay, STAGE: stage, OUT: rawPath, RNG: rngPath, MATHTAPE: process.env.THSSS_MATH_TAPE === '1' ? mathPath : '', MAX: process.env.THSSS_VERIFY_MAX || '0'};
+const dirPath = resolve(output, `${fixture.id}.original.dir`);
+const settings = {REPLAY: replay, STAGE: stage, OUT: rawPath, RNG: rngPath, MATHTAPE: process.env.THSSS_MATH_TAPE === '1' ? mathPath : '', DIRTAPE: process.env.THSSS_DIR_TAPE === '1' ? dirPath : '', MAX: process.env.THSSS_VERIFY_MAX || '0'};
 writeFileSync(resolve(assets, 'THSSS.verify.cfg'), Object.entries(settings).map(([key, value]) => `${key}=${native ? value : winePath(value)}`).join('\n') + '\n');
 ensureWindowed(resolve(assets, 'Setting.INI'));
 
@@ -76,6 +77,7 @@ function nativeEnv(settings) {
     THSSS_VERIFY_RNG: settings.RNG,
     THSSS_VERIFY_MAX: settings.MAX,
     THSSS_VERIFY_MATHTAPE: settings.MATHTAPE,
+    THSSS_VERIFY_DIRTAPE: settings.DIRTAPE,
   };
 }
 
@@ -99,11 +101,12 @@ function protonEnv(settings) {
     THSSS_VERIFY_RNG: winePath(settings.RNG),
     THSSS_VERIFY_MAX: settings.MAX,
     THSSS_VERIFY_MATHTAPE: settings.MATHTAPE,
+    THSSS_VERIFY_DIRTAPE: settings.DIRTAPE,
   };
 }
 
 function buildObserver(output) {
-  const sources = [resolve(here, 'observe/VerifySnapshot.cs'), resolve(here, 'observe/VerifyHost.cs'), resolve(here, 'observe/MathTape.cs')];
+  const sources = [resolve(here, 'observe/VerifySnapshot.cs'), resolve(here, 'observe/VerifyHost.cs'), resolve(here, 'observe/MathTape.cs'), resolve(here, 'observe/DirTape.cs')];
   if (native) {
     const framework = resolve(process.env.WINDIR || 'C:\\Windows', 'Microsoft.NET/Framework/v4.0.30319');
     const run = spawnSync(resolve(framework, 'csc.exe'), ['/nologo', '/t:library', '/define:THSSS_OBSERVE', '/r:System.Drawing.dll', `/out:${output}`, ...sources], {stdio: 'inherit'});
