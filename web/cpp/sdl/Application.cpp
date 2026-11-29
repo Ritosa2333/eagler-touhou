@@ -1107,7 +1107,10 @@ bool ApplicationState::update_scene_pass(const GameInput& input) {
         }
         if (stage_transition_active && stage_startup_age >= 0) ++stage_startup_age;
     }
-    if (transition_gate_active && stage_transition_active && gate_player_update) ++transition_gate_frames;
+    if (transition_gate_active && stage_transition_active && gate_player_update) {
+        if (transition_gate_frames == 1) run_hud->restore_displayed_score();
+        ++transition_gate_frames;
+    }
     if (title) {
         title_flow_ran = true;
         title->controls({input.held, input.pressed, input.repeated, 0});

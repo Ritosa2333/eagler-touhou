@@ -154,6 +154,7 @@ public:
     bool draw(const HudDrawContext&, HudDrawServices&);
     bool draw_trance_countdown(HudDrawServices&);
     bool reset_for_retry();
+    void restore_displayed_score() noexcept { displayed_score = score.score; }
     void prepare_stage_assets() noexcept {
         frame_age.set(0);
         boss_hud.prepare_stage_assets();
