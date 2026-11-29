@@ -46,11 +46,15 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
       if (/\.(ttc|otf|ttf)$/.test(target)) targets.add(target);
     }
     for (const target of targets) required.push({id:target, title:target.slice(1), ready:ready(target),
+      bytes:Object.values(published?.descriptor.files??current?.descriptor.files??{}).find(file=>file.target===target)?.bytes,
       downloadable:!!published?.descriptor.base.files.some(id=>published.descriptor.files[id].target===target) ||
         host?.shared.resourceMode==='external' || !!(target==='/msgothic.ttc'?host?.shared.vanillaFont:host?.shared.unicodeFont)});
     const languages = buildLanguageCatalog({languageOptions:hosted?.languageOptions, legacyLanguages:hosted?.languages,
-      generation:current, translate:t,priority:languagePriority}).filter(entry=>entry.id!=='ja').map(entry=>({id:entry.id, title:entry.title || entry.id,
-        ready:!!entry.packageObjectId, downloadable:host?.shared.resourceMode!=='import' && !!resolveLanguagePackSource(entry,baseUrl)}));
+      generation:current, translate:t,priority:languagePriority}).filter(entry=>entry.id!=='ja').map(entry=>{
+        const source=resolveLanguagePackSource(entry,baseUrl);
+        return {id:entry.id,title:entry.title||entry.id,ready:!!entry.packageObjectId,bytes:source?.bytes,
+          downloadable:host?.shared.resourceMode!=='import' && !!source};
+      });
     const ogg = descriptor ? runtimeOggFileIds(descriptor) : [];
     const embedded = 'embeddedOgg' in product.musicRuntime && product.musicRuntime.embeddedOgg === true;
     return {required, dataReady, languages, music:{id:'music',title:t('settings.music'),

@@ -1,5 +1,5 @@
 import {useEffect, useId, useRef, useState} from 'react';
-import {AlertTriangle, Download, Upload} from 'lucide-react';
+import {AlertTriangle, Download, Upload, PackageOpen, Type, Music2, Languages, CircleCheck, FolderInput} from 'lucide-react';
 import {Dialog, DialogContent, DialogDescription, DialogTitle} from '../../ui/dialog';
 import {Button, Check} from '../../ui/controls';
 import {useLocale} from '../../i18n';
@@ -8,10 +8,11 @@ import type {GameDownload} from '../../models/game-downloads';
 import type {GameInstallPlan, InstallResource} from '../../services/game-installation';
 import {preparationErrorText} from '../../services/package-acquisition';
 import {PRODUCT_GAMES} from '../../../src/contracts/product-catalog.mts';
+import {bookGameArtwork} from './book-artwork';
 import './game-install-dialog.css';
 
 export function GameInstallDialog({session,job,onClose}: {session:BrowserSession;job:GameDownload;onClose():void}) {
-  const {t}=useLocale(), id=useId(), picker=useRef<HTMLInputElement>(null);
+  const {t,locale}=useLocale(), id=useId(), picker=useRef<HTMLInputElement>(null);
   const [plan,setPlan]=useState<GameInstallPlan|null>(null), [error,setError]=useState(''), [busy,setBusy]=useState(false);
   const [music,setMusic]=useState(true), [languages,setLanguages]=useState<readonly string[]>(()=>{
     const selected=session.settings.getSnapshot()?.language; return selected && selected!=='ja'?[selected]:[];
@@ -26,6 +27,15 @@ export function GameInstallDialog({session,job,onClose}: {session:BrowserSession
     return ()=>abort.abort();
   },[session,job.game,job.version]);
   const status=(resource:InstallResource)=>t(resource.ready?'installResources.ready':resource.downloadable?'installResources.downloadable':'installResources.importOnly');
+  function resourceStatus(resource:InstallResource) {
+    const Icon=resource.ready?CircleCheck:resource.downloadable?Download:FolderInput;
+    return <span className="install-resource-status"><Icon aria-hidden="true"/>{status(resource)}</span>;
+  }
+  function size(resource:InstallResource) {
+    if (resource.bytes===undefined) return null;
+    const unit=resource.bytes>=1048576?'MiB':'KiB';
+    return <small>{new Intl.NumberFormat(locale,{maximumFractionDigits:1}).format(resource.bytes/(unit==='MiB'?1048576:1024))} {unit}</small>;
+  }
   const musicMissing=!!plan && !plan.music.ready && !plan.music.downloadable;
   const blocked=!!plan?.required.some(resource=>!resource.ready && !resource.downloadable);
   function preferences(withMusic:boolean) {
@@ -56,30 +66,41 @@ export function GameInstallDialog({session,job,onClose}: {session:BrowserSession
   return <Dialog open onOpenChange={open=>{if (!open && !busy) onClose();}}>
     <DialogContent className="game-install-dialog" showClose={!busy}
       onCloseAutoFocus={event=>{event.preventDefault();document.getElementById('launch')?.focus({preventScroll:true});}}>
-      <DialogTitle>{t('installResources.title',{game:PRODUCT_GAMES[job.game].title})}</DialogTitle>
+      <header className="install-game-heading">
+        <img src={bookGameArtwork(job.game)} alt="" width="64" height="64"/>
+        <DialogTitle>{t('installResources.title',{game:PRODUCT_GAMES[job.game].title})}</DialogTitle>
+      </header>
       <DialogDescription>{t('installResources.intro')}</DialogDescription>
       {!plan && !error && <p role="status">{t('player.loading')}</p>}
       {plan && <>
         <section aria-labelledby={`${id}-required`}>
           <h3 id={`${id}-required`}>{t('installResources.required')}</h3>
           <ul className="install-resource-list install-resource-required">
-            {plan.required.map(resource=><li key={resource.id}>
-              <strong>{resource.title}</strong><span>{status(resource)}</span>
-            </li>)}
+            {plan.required.map(resource=>{
+              const Icon=resource.id==='data'?PackageOpen:Type;
+              return <li key={resource.id}>
+                <Icon className="install-resource-icon" aria-hidden="true"/>
+                <div className="install-resource-name"><strong>{resource.title}</strong>{size(resource)}</div>
+                {resourceStatus(resource)}
+              </li>;
+            })}
           </ul>
         </section>
         <section aria-labelledby={`${id}-optional`}>
           <h3 id={`${id}-optional`}>{t('installResources.optional')}</h3>
           <ul className="install-resource-list">
             <li className="install-resource-music">
-              <label><Check checked={music} disabled={busy} onCheckedChange={setMusic}/><strong>{plan.music.title}</strong></label>
-              <span>{status(plan.music)}</span>
+              <label><Music2 className="install-resource-icon" aria-hidden="true"/>
+                <div className="install-resource-name"><strong>{plan.music.title}</strong>{size(plan.music)}</div>
+                {resourceStatus(plan.music)}<Check checked={music} disabled={busy} onCheckedChange={setMusic}/></label>
               <p><AlertTriangle aria-hidden="true"/>{t(musicMissing?'installResources.musicMissing':'installResources.musicWarning')}</p>
             </li>
             {plan.languages.map(resource=><li key={resource.id}>
-              <label><Check checked={languages.includes(resource.id)} disabled={busy} onCheckedChange={checked=>{
+              <label><Languages className="install-resource-icon" aria-hidden="true"/>
+                <div className="install-resource-name"><strong>{resource.title}</strong>{size(resource)}</div>
+                {resourceStatus(resource)}<Check checked={languages.includes(resource.id)} disabled={busy} onCheckedChange={checked=>{
                 setLanguages(value=>checked?[...value,resource.id]:value.filter(id=>id!==resource.id));
-              }}/><strong>{resource.title}</strong></label><span>{status(resource)}</span>
+              }}/></label>
             </li>)}
           </ul>
         </section>
