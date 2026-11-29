@@ -23,17 +23,22 @@ static void my_application_activate(GApplication* application) {
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
   gtk_window_set_default_size(window, 1280, 720);
-
-  // If you want to use a header bar, uncomment the following lines.
-  // Header bars are commonly used in GNOME based desktop environments and
-  // allow additional widgets to be added to the title bar.
-  // See https://docs.gtk.org/gtk3/class.HeaderBar.html
-  // GtkHeaderBar* header_bar = GTK_HEADER_BAR(gtk_header_bar_new());
-  // gtk_widget_show(GTK_WIDGET(header_bar));
-  // gtk_header_bar_set_show_close_button(header_bar, TRUE);
-  // gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
-
+  // Match Windows: Flutter draws the caption; hide the system title bar.
+  gtk_window_set_decorated(window, FALSE);
   gtk_window_set_title(window, "TouhouOnline");
+
+  // Hidden-title-bar shadows need an alpha-capable surface on X11/XWayland.
+  {
+    GdkScreen* screen = gtk_window_get_screen(window);
+    GdkVisual* visual = gdk_screen_get_rgba_visual(screen);
+    if (visual != nullptr && gdk_screen_is_composited(screen)) {
+      gtk_widget_set_visual(GTK_WIDGET(window), visual);
+    }
+  }
+
+  // Realize before starting Dart so WindowManager.getCurrent() can find this
+  // hidden toplevel and apply titleBarStyle before the first shown frame.
+  gtk_widget_realize(GTK_WIDGET(window));
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(

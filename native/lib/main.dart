@@ -47,7 +47,7 @@ Future<void> main(List<String> arguments) async {
   if (defaultTargetPlatform == TargetPlatform.windows) {
     await const LauncherShaderWarmUp().execute();
   }
-  initializeDesktopWindow();
+  await initializeDesktopWindow();
   final storage = SharedPreferencesAsync();
   final games = await Game.load();
   final favorites = await GameFavorites.load(storage);

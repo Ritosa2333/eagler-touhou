@@ -10,9 +10,14 @@ windows.Window? _window;
 
 bool get hasDesktopWindow => _window != null;
 
-void initializeDesktopWindow() {
+Future<void> initializeDesktopWindow() async {
   if (!(Platform.isWindows || Platform.isMacOS || Platform.isLinux)) return;
-  final window = windows.WindowManager.instance.getCurrent();
+  windows.Window? window = windows.WindowManager.instance.getCurrent();
+  // Linux may still be realizing the GtkWindow when Dart main starts.
+  for (var i = 0; window == null && i < 50; i++) {
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    window = windows.WindowManager.instance.getCurrent();
+  }
   if (window == null) return;
   window.minimumSize = const Size(320, 480).toNative();
   window.titleBarStyle = windows.TitleBarStyle.hidden;
