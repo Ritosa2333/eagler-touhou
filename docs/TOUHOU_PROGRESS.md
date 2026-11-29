@@ -63,6 +63,14 @@ th05 的启动器单机与联机现使用 Goan114 的 uth05win 系原生运行�
 | <img src="../launcher/docs/assets/game-covers/thumbnails/th04.jpg" width="60" alt="东方幻想乡"> | **[th04] 東方幻想郷** | - | - | [IxinorTyan](../ports/th04/ADAPTATION.md)<br>![In Progress][in-progress] | [AgentMystia、IxinorTyan](../ports/th04/ADAPTATION.md)<br>![In Progress][in-progress] |
 | <img src="../launcher/docs/assets/game-covers/thumbnails/th05.jpg" width="55" alt="东方怪绮谈"> | **[th05] 東方怪綺談** | - | [Goan114](https://github.com/Goan114/uth05win-vibe)<br>![Done][done] | [Goan114、Saekaze](../ports/th05/ADAPTATION.md)<br>![Done][done] | [Goan114、IxinorTyan](../ports/th05-mp/ADAPTATION.md)<br>![Done][done] |
 
+## Fangames
+
+### Community
+
+|  |  | 还原 | 移植 | 增强 | 多人联机 |
+| :---: | :---: | :---: | :---: | :---: | :---: |
+| <img src="../launcher/docs/assets/game-covers/thumbnails/thsss.jpg" width="40" alt="东方夏夜祭"> | **[thsss] 東方夏夜祭 v1.0.1** | [sblzdddd](https://github.com/sblzdddd/THSSS-WASM)<br>![Done][done] | [sblzdddd](https://github.com/sblzdddd/THSSS-WASM)<br>![Done][done] | [sblzdddd](../ports/thsss/ADAPTATION.md)<br>![In Progress][in-progress] | - |
+
 ## 适配详情
 
 阶段进度结合[产品发布配置](../common/contracts/product-catalog.mjs)、[逐作适配记录](../ports/README.md)和已留档的运行验收。增强和多人阶段的 Done 表示已接入默认发布配置且有相应运行证据，可选能力与长期回归仍见各作适配表。测试入口和独立实验按实际进展记录。Unassigned 指本表暂无已登记的负责人，短横线表示缺少阶段记录。人员按对应阶段的实际贡献列出，历史来源见[仓库迁移记录](migration/README.md)。
@@ -71,6 +79,7 @@ th05 的启动器单机与联机现使用 Goan114 的 uth05win 系原生运行�
 - th17 的[导入记录](../archive/th17-development-20261030/README.md)只有交付文件身份。SteinsGateON 的独立来源仓库尚未核实。
 - th19 的[原始交付](migration/th19-eagler-20261104.json)缺少提交历史。表中署名以[接入及后续提交](https://github.com/Ritosa2333/eagler-touhou/commits/main/ports/th19/)为依据，未覆盖初始快照的完整作者名单。
 - th18 的 SDL3 桌面版和 Web 版均有上游运行记录，Web 已验证标题、一面开局和暂停恢复，尚未接入启动器。见[独立项目记录](https://github.com/owo-aya/th18)。
+- thsss 以 `testOnly` 试验入口接入（默认构建收录、开启测试版功能后可见）；VERIFY 逐帧对照暂不收口。见[适配表](../ports/thsss/ADAPTATION.md)与[子树登记](migration/thsss-subtree-20261122.md)。
 
 th11 的高刷与回滚验收见[高刷记录](../ports/th11/docs/records/2026-10-24-display-high-refresh.md)和[多人生命周期验收](adaptation/multiplayer-lifecycle-20261025.md)。th15 的回滚和旁观入口见[多人开发指南](../ports/th15-mp/docs/DEVELOPMENT.md)，双人和三人的重开、录像及旁观恢复见同一份生命周期验收。
 

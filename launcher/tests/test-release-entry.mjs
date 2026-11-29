@@ -40,8 +40,8 @@ assert.deepEqual(plan.games, FORMAL_RELEASE_GAMES);
 assert.equal(plan.prepare.Profile, "web-release-hosted");
 assert.deepEqual(plan.prepare.Games, FORMAL_RELEASE_GAMES);
 assert.equal(plan.prepare.RuntimeRelease, resolve(inputDirectory, "runtime-release"));
-assert.equal(FORMAL_RELEASE_GAMES.length, 20);
-assert.equal(FORMAL_PACKAGE_GAMES.length, 19);
+assert.equal(FORMAL_RELEASE_GAMES.length, 21);
+assert.equal(FORMAL_PACKAGE_GAMES.length, 20);
 assert.ok(FORMAL_RELEASE_GAMES.includes("hsob"));
 assert.equal(plan.prepare.GameDirectories.hsob, undefined);
 for (const game of FORMAL_PACKAGE_GAMES) {
