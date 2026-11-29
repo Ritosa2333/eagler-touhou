@@ -38,6 +38,16 @@ test("HSoB uses native DAT paths and preserves occupied Replay slots", () => {
   assert.deepEqual(selectReplayExportPaths([...paths, backup]), paths);
 });
 
+test("TH128 preserves named user Replays independently of numbered slots", () => {
+  const prefix = "th128";
+  const slots = Array.from({length: 25}, (_, index) => `replay/th128_${String(index).padStart(2, "0")}.rpy`);
+  assert.equal(isValidReplayName(prefix, "th128_ud014c.rpy"), true);
+  assert.equal(isValidReplayName(prefix, "th128_ud014c.rpyx"), false);
+  assert.equal(isValidReplayName(prefix, "th128_25.rpy"), false);
+  assert.equal(allocateReplayName(prefix, slots, "th128_ud014c.rpy"), "th128_ud014c.rpy");
+  assert.equal(allocateReplayName(prefix, slots, "renamed.rpy"), "th128_ud0000.rpy");
+});
+
 test("replay files", async () => {
 assert.equal(replayImportAccept, ".zip,.rpy,.rpyx,.th01r,.th02r,.th03r,.th04r,.rep");
 assert.equal(isReplayFilePath("replay/replay000.rep"), true);

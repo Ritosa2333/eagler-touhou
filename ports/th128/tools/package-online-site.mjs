@@ -87,6 +87,7 @@ export const SITE_FILES = Object.freeze([
   'runtime/renderer-owned-ending-v2.mjs',
   'runtime/renderer.mjs',
   'runtime/replay.mjs',
+  'runtime/shared-text.mjs',
   'runtime/sound.mjs',
   'runtime/th128-dat.mjs',
   'runtime/timing.mjs',

@@ -588,6 +588,7 @@ function replayTransaction(transaction){
     transaction.onerror=()=>{};
   });
 }
+export const th128UserReplayName=/^th128_ud[0-9a-z_-]{4}\.rpy$/i;
 export class OwnedReplayStore{
   constructor(indexedDB=globalThis.indexedDB,crypto=globalThis.crypto){
     if(!indexedDB||!crypto?.subtle)throw new Error('Replay storage is unavailable');
@@ -628,6 +629,43 @@ export class OwnedReplayStore{
       decodeReplay(row.bytes);
     }
     return rows;
+  }
+  async readUserReplay(name){
+    if(!th128UserReplayName.test(name))throw new Error('Invalid TH128 user replay name');
+    const database=await this.open(),transaction=database.transaction('slots','readonly'),done=replayTransaction(transaction);
+    const row=await new Promise((resolve,reject)=>{
+      const request=transaction.objectStore('slots').get(name.toLowerCase());
+      request.onsuccess=()=>resolve(request.result??null);request.onerror=()=>reject(request.error);
+    });
+    await done;
+    if(row){
+      if(!(row.bytes instanceof Uint8Array)||await this.hash(row.bytes)!==row.digest)throw new Error('Stored user replay bytes differ');
+      decodeReplay(row.bytes);
+    }
+    return row;
+  }
+  async observeUserReplays(limit=Infinity){
+    const database=await this.open(),transaction=database.transaction('slots','readonly'),done=replayTransaction(transaction);
+    const names=await new Promise((resolve,reject)=>{
+      const request=transaction.objectStore('slots').getAllKeys();
+      request.onsuccess=()=>resolve(request.result.filter(key=>typeof key==='string'&&th128UserReplayName.test(key)).sort().slice(0,limit));
+      request.onerror=()=>reject(request.error);
+    });
+    await done;
+    return (await Promise.all(names.map(async name=>{
+      const row=await this.readUserReplay(name);
+      return row&&{...row,fileName:name};
+    }))).filter(Boolean);
+  }
+  async importUserReplay(name,input,{expectedDigest=null,isCurrent=()=>true,signal}={}){
+    if(!th128UserReplayName.test(name)||!(input instanceof Uint8Array)||input.length<36||input.length>16*1024*1024)
+      throw new Error('Invalid TH128 user replay file');
+    const file=input.slice(),decoded=decodeReplay(file);
+    new OwnedReplayPlayback(file,25);
+    const digest=await this.hash(file);
+    const record={bytes:file,digest,name:Array.from(decoded.metadata.nameRaw),timestamp:String(decoded.metadata.timestamp),
+      stageCount:decoded.stages.length,score:decoded.metadata.scoreRaw,source:'original-user-rpy',originalFileName:name.toLowerCase()};
+    return this.replaceFileSlot(name.toLowerCase(),expectedDigest,record,{isCurrent,signal});
   }
   async save(slot,native,{expectedDigest=null,isCurrent=()=>true}={}){
     if(typeof isCurrent!=='function')throw new Error('Replay save owner unavailable');
@@ -730,7 +768,8 @@ export class OwnedReplayStore{
       scoreProfileImported:false,strictFullReadback:true,strictDurability:true};
   }
   async removeSlot(slot,{expectedDigest,isCurrent=()=>true,signal}={}){
-    if(!Number.isInteger(slot)||slot<0||slot>=25)throw new Error('Replay target slot outside25entries');
+    if(typeof slot==='string'&&th128UserReplayName.test(slot))slot=slot.toLowerCase();
+    else if(!Number.isInteger(slot)||slot<0||slot>=25)throw new Error('Replay target slot outside25entries');
     if(typeof expectedDigest!=='string'||!/^[0-9a-f]{64}$/.test(expectedDigest))throw new Error('Replay removal requires the observed digest');
     await this.replaceFileSlot(slot,expectedDigest,null,{isCurrent,signal});
     return{slot,removed:true,strictFullReadback:true,strictDurability:true};
@@ -739,7 +778,8 @@ export class OwnedReplayStore{
     if(expectedDigest!==null&&(typeof expectedDigest!=='string'||!/^[0-9a-f]{64}$/.test(expectedDigest)))
       throw new Error('Replay expected digest rejected');
     const current=()=>{if(signal?.aborted||!isCurrent())throw new DOMException('Replay file owner cancelled','AbortError');};
-    current();const before=(await this.observe())[slot];current();
+    const read=async()=>typeof slot==='string'?this.readUserReplay(slot):(await this.observe())[slot];
+    current();const before=await read();current();
     if((before?.digest??null)!==expectedDigest)throw new Error('Replay slot digest conflict');
     const sameBytes=(a,b)=>a instanceof Uint8Array&&b instanceof Uint8Array&&a.length===b.length&&a.every((v,i)=>v===b[i]);
     const alreadyPresent=next!==null&&before?.digest===next.digest;
@@ -765,7 +805,7 @@ export class OwnedReplayStore{
       }
       try{await written;}catch(error){throw issue??error;}
     }finally{signal?.removeEventListener('abort',cancel);}
-    current();const actual=(await this.observe())[slot];current();
+    current();const actual=await read();current();
     if(next===null){if(actual!==null)throw new Error('Replay removal full absent readback differs');return{record:null,alreadyPresent:false};}
     const expected=alreadyPresent?before:next;
     if(!actual||!sameBytes(actual.bytes,expected.bytes)||actual.digest!==expected.digest
@@ -780,11 +820,11 @@ export class OwnedReplayStore{
   close(){this.openEpoch++;this.database?.close();this.database=null;this.opening=null;}
 }
 
-export function originalReplayPreviewPacket(rows){
-  if(!Array.isArray(rows)||rows.length!==25)throw new Error('Original replay preview requires25actualslots');
-  const output=new Uint8Array(3412),view=new DataView(output.buffer);
-  view.setUint32(0,0x31565052,true);view.setUint32(4,25,true);view.setUint32(8,136,true);
-  for(let index=0;index<25;++index){
+export function originalReplayPreviewPacket(rows,{title=false}={}){
+  if(!Array.isArray(rows)||rows.length<25||rows.length>(title?75:25))throw new Error('Original replay preview slot count differs');
+  const output=new Uint8Array(12+rows.length*136),view=new DataView(output.buffer);
+  view.setUint32(0,0x31565052,true);view.setUint32(4,rows.length,true);view.setUint32(8,136,true);
+  for(let index=0;index<rows.length;++index){
     const row=rows[index];if(row===null)continue;
     if(!row||!(row.bytes instanceof Uint8Array))throw new Error('Occupied replay slot lacks actual file bytes');
     const replay=decodeReplay(row.bytes),timestamp=replay.metadata.timestamp;
@@ -1074,7 +1114,7 @@ export class OwnedReplayPlayback{
   #closed=false;
   constructor(bytes,slot,demoToken){
     const demo=demoToken===demoPlaybackToken;
-    if(!(bytes instanceof Uint8Array)||(demo?slot!==null:!Number.isInteger(slot)||slot<0||slot>24))throw new Error('Owned replay file and slot identity rejected');
+    if(!(bytes instanceof Uint8Array)||(demo?slot!==null:!Number.isInteger(slot)||slot<0||slot>=75))throw new Error('Owned replay file and slot identity rejected');
     this.#file=bytes.slice();
     const decoded=decodeReplay(this.#file);this.#touch=readTouchReplay(decoded);
     if(demo&&(decoded.stages.length!==1||this.#touch))throw new Error('Original Demo must contain only its unassisted starting stage');

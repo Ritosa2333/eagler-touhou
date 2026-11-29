@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {setTimeout as delay} from 'node:timers/promises';
 import {OwnedReplayStore} from '../../site/runtime/sound.mjs';
 import {mountLauncherSession} from '../../site/runtime/launcher-session.mjs';
 import {createPageLaunchContext} from '../../site/runtime/page-launch-context.mjs';
@@ -23,7 +24,7 @@ async function setup({idb=createReplayIDB(),holdRuntime=false}={}){
  return{...env,idb,calls,handlers,get context(){return context;},runtime};
 }
 const response=(e,id)=>e.messages.find(row=>row.data.request===id)?.data;
-async function command(e,id,command,fields={}){e.send(envelope(command,id,fields));for(let i=0;i<100;i++){await flush();if(response(e,id))return response(e,id);}throw new Error('File command did not settle: '+id);}
+async function command(e,id,command,fields={}){e.send(envelope(command,id,fields));const deadline=performance.now()+2000;while(performance.now()<deadline){const result=response(e,id);if(result)return result;await delay(1);}throw new Error('File command did not settle: '+id);}
 test('current list/read uses upstream relative file shape and exact saved original RPY bytes without starting play',async()=>{
  const idb=createReplayIDB(),store=new OwnedReplayStore(idb),file=replayFile();
  // Seed through the existing production import consumer; no new mutator is needed for this control.
@@ -46,6 +47,25 @@ test('write imports exactly the requested slot, sync observes complete bytes and
   const sync=await command(e,'sync','sync');assert.equal(sync.ok,true);assert.equal(sync.verifiedFiles,1);assert.equal(sync.pendingWrites,0);
   assert.equal((await command(e,'remove','remove',{path:'replay/th128_07.rpy'})).ok,true);
   assert.deepEqual((await command(e,'empty','list')).files,[]);assert.equal(e.idb.peek(0),undefined);
+ }finally{e.handlers.pagehide();}
+});
+test('original user Replay names are stored separately from numbered slots',async()=>{
+ const e=await setup(),file=replayFile(),numbered='replay/th128_00.rpy',user='replay/th128_ud014c.rpy';
+ try{
+  for(const path of [numbered,user]){
+   const saved=await command(e,'write:'+path,'write',{path,bytes:[...file]});
+   assert.equal(saved.ok,true);assert.equal(saved.path,path);assert.equal(saved.strictFullReadback,true);
+  }
+  const listed=await command(e,'list','list');
+  assert.deepEqual(listed.files.map(row=>row.path),[numbered,user]);
+  assert.deepEqual((await command(e,'read','read',{path:user})).bytes,[...file]);
+  const store=new OwnedReplayStore(e.idb);
+  try{
+   assert.equal((await store.observe()).filter(Boolean).length,1);
+   assert.deepEqual((await store.observeUserReplays(50)).map(row=>row.fileName),['th128_ud014c.rpy']);
+  }finally{store.close();}
+  assert.equal((await command(e,'remove','remove',{path:user})).ok,true);
+  assert.deepEqual((await command(e,'list-after-removal','list')).files.map(row=>row.path),[numbered]);
  }finally{e.handlers.pagehide();}
 });
 test('canonical unknown, traversal, score and JSON-config paths fail rather than becoming fabricated files',async()=>{

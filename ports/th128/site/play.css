@@ -11,10 +11,7 @@ html[data-managed="true"] body>main{position:relative;width:min(100vw,calc(100vh
 html[data-managed="true"] body>main>.screen{max-width:none;aspect-ratio:4/3;border:0;box-shadow:none}
 html[data-managed="true"] body>main>:not(.screen,#error){display:none!important}
 html[data-managed="true"] body>main>#error:not([hidden]){position:absolute;inset:auto 0 0;z-index:5;margin:0;max-height:40%;overflow:auto}
-html[data-managed="true"] #loading{background:#000}
-html[data-managed="true"] #loading>*{visibility:hidden}
-.screen[data-scene-loading="true"] #loading{background:#000}
-.screen[data-scene-loading="true"] :is(#loading>*,#game-menu,#dialogue-text,#runtime-overlay){visibility:hidden}
+.screen[data-scene-loading="true"] :is(#game-menu,#dialogue-text,#runtime-overlay){visibility:hidden}
 .runtime-overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;background:#08131cde;text-align:center;z-index:2}.runtime-overlay strong{font-size:24px;color:#e8f5fc}.runtime-overlay p{max-width:560px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.8;color:#c1d2df}.runtime-overlay div{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
 #dialogue-text{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
 #debug-respawn-indicator{position:absolute;left:50%;bottom:5px;transform:translateX(-50%);z-index:1;padding:2px 7px;border:1px solid #9a8048;background:#1d1811d9;color:#f0d58f;font:10px/1.35 Consolas,monospace;white-space:nowrap;pointer-events:none}
