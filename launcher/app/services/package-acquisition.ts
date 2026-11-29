@@ -18,7 +18,7 @@ import type {CurrentPackageGeneration, InstalledPackageGeneration, PackageDescri
 import type {MusicMode} from '../../src/launcher/game-preferences.mts';
 import type {TransferPresentation} from '../../src/launcher/app-types.mts';
 import {createRawDataImportPackageDescriptor, rawDataImportHashMatches, rawDataImportMatchesFileName, rawDataImportSizeMatches} from '../../src/launcher/raw-data-import.mts';
-import {retailRequiredFiles} from '../../src/launcher/retail-package.mjs';
+import {retailRequiredFiles, retailFontTargets} from '../../src/launcher/retail-package.mjs';
 import type {RetailInput} from './retail-package';
 import {sha256Hex} from '../../src/launcher/sha256.mts';
 import type {Translate} from '../i18n';
@@ -398,7 +398,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
     if (!originalFileNames(game).length) throw Error(t('package.originalUnavailable'));
     const host = metadata.getSnapshot().siteManifest;
     const expected = host?.games[game]?.gameData;
-    const fontTargets = [...new Set([...requiredShared(game), '/msgothic.ttc', '/unifont.otf'])];
+    const {fontTargets, optionalFontTargets} = retailFontTargets(game);
     async function loadFont(target: string) {
       checkPreparationAbort(signal);
       const shared = metadata.getSnapshot().siteManifest?.shared;
@@ -448,7 +448,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
           inputs = [new File([archive], required[0]), ...inputs];
       }
     }
-    return convertRetailPackage({game, expected, inputs, archivePassword, fontTargets, loadFont, signal,
+    return convertRetailPackage({game, expected, inputs, archivePassword, fontTargets, optionalFontTargets, loadFont, signal,
       onPackage,
       onTrack: track => {onTrack?.(track); progress({onProgress}, 'package.originalEncoding', {...track, completed: track.completed + 1});}});
   }

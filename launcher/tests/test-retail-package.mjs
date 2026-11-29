@@ -3,7 +3,7 @@ import {test} from 'vitest';
 import {zipSync} from 'fflate';
 import {expandRetailInputs, isOriginalGameSelection} from '../app/services/retail-input-archive.ts';
 import {sha256Hex} from '../package/package-integrity.mjs';
-import {createRetailPackage, retailArchiveLimits} from '../src/launcher/retail-package.mjs';
+import {createRetailPackage, retailArchiveLimits, retailFontTargets} from '../src/launcher/retail-package.mjs';
 
 // A small, repacked TH07 DAT whose BGM table refers to replacement PCM.
 // Use literal LZSS tokens so the fixture is independent of the decoder.
@@ -97,6 +97,19 @@ test('original resource import takes fonts from the local archive without a font
     loadFont() {assert.fail('local font should take precedence');}});
   const font = descriptor.base.files.find(id => descriptor.files[id].target === '/unifont.otf');
   assert.equal(await payloads.get(font).text(), 'OTTO local font');
+});
+
+test('retail imports follow declared font requirements and keep legacy fallback fonts optional', async () => {
+  assert.deepEqual(retailFontTargets('th14'), {fontTargets:[], optionalFontTargets:[]});
+  assert.deepEqual(retailFontTargets('th19'), {fontTargets:['/msgothic.ttc'], optionalFontTargets:['/unifont.otf']});
+  assert.deepEqual(retailFontTargets('th08').fontTargets, ['/msgothic.ttc','/unifont.otf']);
+  const options = retailFontTargets('th07');
+  assert.deepEqual(options.fontTargets, []);
+  const value = await createRetailPackage({game:'th07',inputs:[th07()],...options,loadFont:async()=>null});
+  assert.ok(value.descriptor.files['game-data']);
+  assert.equal(Object.values(value.descriptor.files).some(file=>file.target.endsWith('.ttc')||file.target.endsWith('.otf')),false);
+  await assert.rejects(createRetailPackage({game:'th07',inputs:[th07()],fontTargets:['/msgothic.ttc'],
+    optionalFontTargets:['/unifont.otf'],loadFont:async()=>null}), /Missing shared font: msgothic.ttc/);
 });
 
 test('a Deflate ZIP is detected by its header and extracts only selected game resources', async () => {

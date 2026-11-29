@@ -20,6 +20,13 @@ export function supportsRetailImport(game) {
   return supported.has(game);
 }
 
+export function retailFontTargets(game) {
+  const product = PRODUCT_GAMES[game], fontTargets = [...(product.requiredShared ?? [])];
+  const optionalFontTargets = product.requiredShared?.length === 0 ? []
+    : ['/msgothic.ttc', '/unifont.otf'].filter(target => !fontTargets.includes(target));
+  return {fontTargets, optionalFontTargets};
+}
+
 export function retailRequiredFiles(game) {
   if (!supportsRetailImport(game)) return [];
   return game === 'th06' ? PRODUCT_CONTENT.th06.original.files : [`${game}.dat`];
@@ -142,7 +149,7 @@ async function prepareTh13Data(archive, directory, read, encodeOgg, onTrack, sig
   return {data: new Blob([header, manifest, ...payloads]), music};
 }
 
-export async function createRetailPackage({game, expected, inputs, fontTargets = [], loadFont, encodeOgg, onTrack, onPackage, signal}) {
+export async function createRetailPackage({game, expected, inputs, fontTargets = [], optionalFontTargets = [], loadFont, encodeOgg, onTrack, onPackage, signal}) {
   const required = retailRequiredFiles(game);
   if (!required.length) throw Error('Original file conversion is unavailable for this game');
   const flat = flatSlots[game] ? await flatLayout(game) : null;
@@ -194,9 +201,10 @@ export async function createRetailPackage({game, expected, inputs, fontTargets =
   const th13 = game === 'th13' ? await prepareTh13Data(archive, directory, read, encodeOgg, onTrack, signal) : null;
   const data = th13?.data ?? (flat ? await flatGameData(game, archives, addFile, read) : archive);
   await addFile(product.package.dataTarget, data, base, product.package.dataFileId);
-  for (const target of fontTargets) {
+  for (const target of new Set([...fontTargets, ...optionalFontTargets])) {
     const name = target.slice(1);
     const blob = await read(name, 64 * MiB) ?? await loadFont?.(target);
+    if (!blob && !fontTargets.includes(target)) continue;
     if (!blob?.size || blob.size > 64 * MiB) throw Error(`Missing shared font: ${name}`);
     const header = new Uint8Array(await blob.slice(0, 4).arrayBuffer());
     const magic = String.fromCharCode(...header);

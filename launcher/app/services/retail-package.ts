@@ -13,6 +13,7 @@ export async function convertRetailPackage(options: {
   inputs: readonly RetailInput[];
   archivePassword?: string;
   fontTargets?: readonly string[];
+  optionalFontTargets?: readonly string[];
   loadFont?(target: string): Promise<Blob | null>;
   onTrack?(track: RetailTrack): void;
   onPackage?(value: RetailPackage, track: RetailTrack): Promise<void>;
