@@ -378,6 +378,7 @@ void StageBattle::activate_stage_player() {
     player_phase_frame = 0;
     player_phase_clock_.set(0);
     player_state_.startup_clock.set(0);
+    player_state_.horizontal_velocity = 0;
     fire_clock_.set(-1);
     player_state_.charge_clock.set(0);
     option_power_ = -1;
@@ -548,10 +549,12 @@ void StageBattle::move_player(u32 held, bool bomb_slow) {
         }
         x = std::clamp(x, double(-0x5c00 - pos_fx), double(0x5c00 - pos_fx));
         y = std::clamp(y, double(0x1000 - pos_fy), double(0xd800 - pos_fy));
+        player_state_.horizontal_velocity = 0;
         pos_fx += truncate_int(float(x));
         pos_fy += truncate_int(float(y));
     } else {
-        pos_fx += truncate_int(float(float(speed * kDirX[dir]) * rate));
+        player_state_.horizontal_velocity = float(speed * kDirX[dir]) * rate;
+        pos_fx += truncate_int(player_state_.horizontal_velocity);
         pos_fy += truncate_int(float(float(speed * kDirY[dir]) * rate));
     }
     if (pos_fx < -0x5c00)
@@ -1403,9 +1406,9 @@ void StageBattle::step_bomb() {
         bomb_visual_angle_ = bomb_angle_;
         bomb_center_x_ = player_x;
         bomb_center_y_ = player_y;
-        if (input_state & 0x40)
+        if (player_state_.horizontal_velocity < 0)
             bomb_angle_ -= 0.0026179939f;
-        else if (input_state & 0x80)
+        else if (player_state_.horizontal_velocity > 0)
             bomb_angle_ += 0.0026179939f;
         if (age_advanced && bomb_age % 4 == 0) {
             static constexpr float distances[] = {208, 240, 304};
@@ -2634,6 +2637,7 @@ bool StageBattle::enable_seats(EclResourceProvider& provider, i32 count, const s
             state.y = 400;
             state.fixed_x = 0;
             state.fixed_y = 51200;
+            state.horizontal_velocity = 0;
             state.focus = false;
             state.dead = false;
             state.phase = StagePlayerState::Phase::Active;
