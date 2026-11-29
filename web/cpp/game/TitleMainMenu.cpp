@@ -69,6 +69,7 @@ void TitleMainMenu::enter(i32 entry) {
         state.change_screen(TitleScreen::Difficulty);
         state.menu.push();
         settings.saved_difficulty = progress.difficulty;
+        progress.difficulty = settings.configured_difficulty;
         state.menu.count = 4;
         state.menu.select(settings.configured_difficulty);
         break;

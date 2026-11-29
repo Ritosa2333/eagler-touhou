@@ -662,7 +662,7 @@ void RunScene::open_dialog(i32 entry) {
         return;
     }
     if (entry == -1 || entry == -3) {
-        if (!host.queue_music(2, entry == -1 ? 1 : 0, "")) fail("ECL music queue failed");
+        if (!host.play_stage_music(entry == -1 ? 1 : 0)) fail("ECL music queue failed");
         return;
     }
     if (!dialog_ready) return;
@@ -694,7 +694,7 @@ void RunScene::msg_bgm(i32 opcode) {
             fail("Dialog side portrait: " + msg_presentation->error);
         break;
     case 19:
-        if (!host.queue_music(2, 1, ""))
+        if (!host.play_stage_music(1))
             fail("Boss music queue failed");
         else if (!hud.stage_music_logo())
             fail(hud.error);
