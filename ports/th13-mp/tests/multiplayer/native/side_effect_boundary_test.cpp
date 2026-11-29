@@ -558,6 +558,7 @@ TEST(side_effect_file_event_queue_full) {
     CHECK(pin_boot(app, "t7se-queue-save.bin"));
     if (app.failure.empty()) {
         GameInput input;
+        CHECK(!app.files.music_heard(0));
         app.progress.character = 0;
         app.progress.selected_spell_id = 0;
         CHECK(app.record_spell_event(begin_event(2, "T7queue")));
@@ -570,14 +571,16 @@ TEST(side_effect_file_event_queue_full) {
         CHECK(app.record_result_entry("T7QUEUE", 8));
 
         const u32 capture_frame = app.recorder.capture_frame;
-        CHECK_EQ(app.pending_file_events_.size(), size_t(8));
         {
             const EventKind expected[] = {
-                EventKind::SpellEvent, EventKind::SpellPracticeScore,
+                EventKind::MusicUnlocked, EventKind::SpellEvent, EventKind::SpellPracticeScore,
                 EventKind::PauseOption, EventKind::PauseOption,
                 EventKind::MusicUnlocked, EventKind::MarkHeard,
                 EventKind::PersistOptions, EventKind::ResultEntry};
-            for (size_t i = 0; i < 8 && i < app.pending_file_events_.size(); ++i) {
+            const size_t expected_count = sizeof(expected) / sizeof(expected[0]);
+            CHECK_EQ(app.pending_file_events_.size(), expected_count);
+            if (!app.pending_file_events_.empty()) CHECK_EQ(app.pending_file_events_.front().track, 0);
+            for (size_t i = 0; i < expected_count && i < app.pending_file_events_.size(); ++i) {
                 CHECK(app.pending_file_events_[i].kind == expected[i]);
                 CHECK_EQ(app.pending_file_events_[i].capture_frame, capture_frame);
             }
@@ -623,6 +626,7 @@ TEST(side_effect_file_event_queue_full) {
         CHECK_EQ(app.audio_device.music_volume, 70);
         CHECK_EQ(app.files.effect_volume, 60);
         CHECK_EQ(app.audio_device.effect_volume, eff_before);
+        CHECK(app.files.music_heard(0));
         CHECK_EQ(app.files.music_heard(3), true);
         CHECK_EQ(app.files.music_heard(5), true);
         CHECK(app.title->option_menu().error.empty());
