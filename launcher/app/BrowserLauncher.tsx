@@ -328,7 +328,7 @@ function SessionLaunchActions({session}: {session: BrowserSession}) {
       } else session.requestInstallation(job);
     }}}
     secondary={preview && ready ? {id: 'installPreviewAgain', label: t('downloadTasks.previewAgain'), icon: 'repeat', onClick: () => session.downloads.enqueue(job)}
-      : {id: 'gamePackageImport', label: t('localResources.title'), onClick: () => navigation.openInfoDialog('gameDataImportDialog')}}/>;
+      : {id: 'gamePackageImport', label: t('localResources.entry'), onClick: () => navigation.openInfoDialog('gameDataImportDialog')}}/>;
 }
 function SessionOverlays({session, firstUse, assetUrl, onDonationUnavailable, network, onNetworkRunning}: {
   session: BrowserSession; firstUse: React.RefObject<FirstUseNoticeHandle | null>;

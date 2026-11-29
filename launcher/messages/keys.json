@@ -1,4 +1,5 @@
 {
+  "localResources.entry": {"id": "localResources_entry", "params": []},
   "localResources.title": {"id": "localResources_title", "params": []},
   "localResources.game": {"id": "localResources_game", "params": []},
   "localResources.files": {"id": "localResources_files", "params": []},
