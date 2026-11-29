@@ -35,6 +35,8 @@ constexpr std::array<i32, 2> kTeammateBanks{101, 102};
 constexpr i32 kSpiritBank = 25;
 constexpr i32 kStageLogoBank = 27;
 
+constexpr i32 stage_music_room_index(i32 stage, i32 slot) { return (stage - 1) * 2 + slot + 1; }
+
 void sync_mp_prediction_barrier(ApplicationState& app) {
     if (!multiplayer::session.Active()) return;
     const bool transition = app.stage_transition_loading || app.stage_transition_active || app.pending_destination >= 0;
@@ -569,7 +571,8 @@ bool ApplicationState::begin_title(i32 reason) {
     replay_active = false;
     replay_finished = false;
     replay_cursor.reset();
-    if (!audio_device.queue_music(2, -1, reason == 3 ? "th128_08.wav" : "th13_00.wav")) return fail(audio_device.error);
+    if (!queue_music(2, -1, reason == 3 ? "th128_08.wav" : "th13_00.wav")) return false;
+    if (reason != 3 && !record_music_unlocked(0)) return false;
     current_destination = i32(Destination::Title);
     title = std::make_unique<TitleScene>(progress, selection, animations, *this, scheduler, TitleSceneResources{});
     title->state.return_reason = reason;
@@ -840,10 +843,11 @@ bool ApplicationState::begin_run() {
     static constexpr const char* kStageBossMusic[7] = {"th13_03", "th13_06", "th13_08", "th13_11",
                                                        "th13_15", "th13_17", "th13_22"};
     if (progress.stage >= 1 && progress.stage <= 7) {
-        if (!audio_device.queue_music(1, 0, std::string(kStageMusic[progress.stage - 1]) + ".wav") ||
-            !audio_device.queue_music(1, 1, std::string(kStageBossMusic[progress.stage - 1]) + ".wav") ||
-            !audio_device.queue_music(2, -1, std::string(kStageMusic[progress.stage - 1]) + ".wav"))
-            return fail(audio_device.error);
+        if (!queue_music(1, 0, std::string(kStageMusic[progress.stage - 1]) + ".wav") ||
+            !queue_music(1, 1, std::string(kStageBossMusic[progress.stage - 1]) + ".wav") ||
+            !queue_music(2, -1, std::string(kStageMusic[progress.stage - 1]) + ".wav") ||
+            !record_music_unlocked(stage_music_room_index(progress.stage, 0)))
+            return false;
     }
     if (mp_seat_count < 2 && records_practice_stage(progress, replay_session) &&
         !files.practice_stage_played(progress.character, progress.difficulty, progress.stage)) {
@@ -1230,10 +1234,16 @@ bool ApplicationState::commit_pending_file_events() {
             files.remember_name(entry.result.name);
             if (!files.save_score()) return fail(files.error);
             break;
-        case PendingFileEvent::Kind::MusicUnlocked:
+        case PendingFileEvent::Kind::MusicUnlocked: {
+            if (files.music_heard(entry.track)) break;
+            const u32 previous = files.heard_mask;
             files.set_music_heard(entry.track);
-            if (!files.save()) return fail(files.error);
+            if (!files.save()) {
+                files.heard_mask = previous;
+                return fail(files.error);
+            }
             break;
+        }
         case PendingFileEvent::Kind::MarkHeard:
             files.set_music_heard(entry.track);
             (void)files.save();
@@ -1557,13 +1567,20 @@ bool ApplicationState::fade_out_music(i32 frames) {
 }
 
 bool ApplicationState::record_music_unlocked(i32 index) {
-    if (index < 0 || index >= 32) return fail("Ending music index out of range");
+    if (index < 0 || index >= 32) return fail("Music room track index out of range");
+    if (files.music_heard(index)) return true;
     PendingFileEvent entry;
     entry.kind = PendingFileEvent::Kind::MusicUnlocked;
     entry.capture_frame = recorder.capture_frame;
     entry.track = index;
     pending_file_events_.push_back(entry);
     return true;
+}
+
+bool ApplicationState::play_stage_music(i32 slot) {
+    if (progress.stage < 1 || progress.stage > 7 || slot < 0 || slot > 1)
+        return fail("Stage music slot out of range");
+    return queue_music(2, slot, "") && record_music_unlocked(stage_music_room_index(progress.stage, slot));
 }
 
 bool ApplicationState::advance_sound() { return sound(0); }
