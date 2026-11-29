@@ -1578,8 +1578,7 @@ bool ApplicationState::record_music_unlocked(i32 index) {
 }
 
 bool ApplicationState::play_stage_music(i32 slot) {
-    if (progress.stage < 1 || progress.stage > 7 || slot < 0 || slot > 1)
-        return fail("Stage music slot out of range");
+    if (progress.stage < 1 || progress.stage > 7 || slot < 0 || slot > 1) return fail("Stage music slot out of range");
     return queue_music(2, slot, "") && record_music_unlocked(stage_music_room_index(progress.stage, slot));
 }
 

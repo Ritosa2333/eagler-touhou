@@ -1764,7 +1764,7 @@
     "th13": {
       "normal": "ports/th13",
       "multiplayer": "ports/th13-mp",
-      "base": "30389211167d737295a6172d235cca98b5eeb3e6",
+      "base": "c47c7599f43d81654002e0623385ea902087fd4c",
       "history": [
         {
           "kind": "manual",
@@ -3227,6 +3227,16 @@
             "ports/th13-mp/web/cpp/sdl/FileStore.cpp"
           ],
           "note": "同步已有全关存档的音乐室恢复。"
+        },
+        {
+          "kind": "manual",
+          "base": "30389211167d737295a6172d235cca98b5eeb3e6",
+          "source": "c47c7599f43d81654002e0623385ea902087fd4c",
+          "targetHead": "c47c7599f43d81654002e0623385ea902087fd4c",
+          "paths": [
+            "ports/th13-mp/web/cpp/sdl/Application.cpp"
+          ],
+          "note": "两侧同步音乐室入口的排版。"
         }
       ]
     },
