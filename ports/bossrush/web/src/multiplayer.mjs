@@ -233,6 +233,30 @@ export class BROMultiplayer {
       blockedFrames: 0,        // 开闸前被拦下的帧数（UI 显示/诊断）
     };
 
+    // ---- SessionGate 会话握手（对齐 eagler Hello/Ready + D/P commit 栅栏） ----
+    // 契约五字段全等才允许开帧；Hello→Ready 两阶段；D/P 由 RTT survey 实测。
+    this.sessionGate = {
+      enabled: opts.sessionGate === true,
+      contract: null,          // {sessionId, seed, gameplayAbi, gameId, playerCount}
+      phase: 'init',           // init → hello → ready → committed
+      peersReady: new Set(),
+      dp: null,                // {rttP95Us, D, P, totalDelay, samples, lost}
+      localReady: false,
+    };
+
+    // ---- 暂停同步（对齐 eagler net-pause） ----
+    // 暂停状态由网络 PAUSE/RESUME 消息在两端同步；默认只广播/记录，不冻结引擎帧。
+    // freezeEngine 默认关：BRO 的暂停菜单需引擎帧跑 FlyIn/FlyOut 协程并处理 ESC，
+    // 且 ext.lua:301 已在菜单打开时跳过 DoFrameEx（游戏逻辑由引擎层冻结）。
+    this.pauseSync = {
+      enabled: opts.pauseSync !== false, // 默认开：联机暂停状态必须同步
+      freezeEngine: opts.pauseFreezeEngine === true, // 默认关：避免冻结菜单动画/ESC 恢复
+      localPaused: false,
+      remotePaused: false,
+      lastLocalFrame: 0,
+      frozenFrames: 0,
+    };
+
     // ---- 轻量快照 / 回滚（阶段 3K，opt-in） ----
     // 默认关闭：老 e2e/单测与只跑 UI 的 lobby 不会触发任何新的 Lua 调用。
     this.rollback = new RollbackJournal({
@@ -575,6 +599,15 @@ export class BROMultiplayer {
     this.tick(f);
     // 阶段 3J：开闸前只喂输入，不推进引擎（两端从共同帧号起跑）。
     if (this.gate.gated) return null;
+    // 暂停同步：默认只广播/记录暂停状态，不冻结 bro_frame。
+    // 原因：暂停菜单本身需要引擎帧处理 ESC 并跑 FlyIn/FlyOut 协程（FlyOut 要帧数才置 kill=true），
+    // 且 ext.lua:301 已在菜单打开时跳过 DoFrameEx（游戏逻辑已由引擎层冻结）。若在此 return null
+    // 冻结全部 bro_frame，菜单无法动画、ESC 无法恢复，会卡死在暂停态。
+    // freezeEngine 仅供确定性实验/单测使用，生产默认关闭。
+    if (this.isPaused() && this.pauseSync && this.pauseSync.freezeEngine) {
+      this.pauseSync.frozenFrames++;
+      return null;
+    }
     if (typeof advance === 'function') advance(f);
     else if (typeof this.ccall === 'function') this.ccall('bro_frame', 'number', [], []);
     return this.lastCollect && this.lastCollect.frame;
@@ -629,6 +662,113 @@ export class BROMultiplayer {
       margin: this.gate.margin,
       blockedFrames: this.gate.blockedFrames,
     };
+  }
+
+  // ---- SessionGate 会话握手（对齐 eagler Hello/Ready/commit） ------------
+  getSessionGate() {
+    const sg = this.sessionGate;
+    return {
+      enabled: sg.enabled, phase: sg.phase,
+      contract: sg.contract, dp: sg.dp,
+      peersReady: [...sg.peersReady],
+    };
+  }
+
+  _contractMatches(other) {
+    const mine = this.sessionGate.contract;
+    if (!mine || !other) return false;
+    return String(other.sessionId || '') === String(mine.sessionId || '')
+      && (other.seed == null || mine.seed == null || (other.seed | 0) === (mine.seed | 0))
+      && String(other.gameplayAbi || '') === String(mine.gameplayAbi || '')
+      && String(other.gameId || '') === String(mine.gameId || '')
+      && (other.playerCount == null || mine.playerCount == null
+          || (other.playerCount | 0) === (mine.playerCount | 0));
+  }
+
+  _sendSession(msg) {
+    if (this.net && typeof this.net.sendSession === 'function') this.net.sendSession(msg);
+  }
+
+  /** 发起会话握手：广播本端契约，等双方 Ready 后由 host 提交 D/P commit。 */
+  startSessionGate(contract) {
+    const sg = this.sessionGate;
+    sg.enabled = true;
+    if (contract) sg.contract = contract;
+    sg.phase = 'hello';
+    sg.peersReady.clear();
+    this._sendSession({ phase: 'hello', contract: sg.contract });
+    this.emit('session', { phase: 'hello', contract: sg.contract });
+    return this.getSessionGate();
+  }
+
+  _onSessionMessage(msg, who) {
+    const sg = this.sessionGate;
+    if (!sg.enabled || !msg || typeof msg !== 'object') return;
+    const phase = String(msg.phase || '');
+    if (phase === 'hello') {
+      if (!this._contractMatches(msg.contract)) {
+        this.emit('error', 'session contract mismatch (hello)');
+        return;
+      }
+      sg.peersReady.add(who);
+      // 契约一致才回 Ready —— 对应 eagler MatchesContract 后才 localReady。
+      this._sendSession({ phase: 'ready', contract: sg.contract });
+      if (sg.phase !== 'committed') sg.phase = 'ready';
+      this.emit('session', { phase: 'ready', peer: who });
+      return;
+    }
+    if (phase === 'ready') {
+      sg.peersReady.add(who);
+      if (sg.phase === 'hello' || sg.phase === 'init') sg.phase = 'ready';
+      this.emit('session', { phase: 'ready', peer: who });
+      return;
+    }
+    if (phase === 'commit') {
+      if (this.role !== 'host' && msg.dp) {
+        sg.dp = msg.dp;
+        sg.phase = 'committed';
+        // client 采纳 host 实测的 D（输入延迟），替换固定 margin。
+        if (Number.isFinite(msg.dp.D) && typeof this.clock?.setDelay === 'function') {
+          this.clock.setDelay(msg.dp.D);
+        }
+        this.emit('session-commit', { dp: msg.dp });
+      }
+      return;
+    }
+  }
+
+  /** host 在 RTT survey 完成后调用：把实测 D/P 作为栅栏提交给对端。 */
+  hostCommitSession(dp) {
+    const sg = this.sessionGate;
+    if (!sg.enabled || this.role !== 'host') return false;
+    sg.dp = dp || sg.dp;
+    sg.phase = 'committed';
+    this._sendSession({ phase: 'commit', dp: sg.dp });
+    this.emit('session-commit', { dp: sg.dp });
+    return true;
+  }
+
+  // ---- 暂停同步（对齐 eagler net-pause） --------------------------------
+  isPaused() {
+    const ps = this.pauseSync;
+    if (!ps || !ps.enabled) return false;
+    return !!(ps.localPaused || ps.remotePaused);
+  }
+
+  /** 本机暂停状态变化：更新本地状态并广播 PAUSE/RESUME 给对端。 */
+  setLocalPaused(paused, frame = 0) {
+    const ps = this.pauseSync;
+    if (!ps || !ps.enabled) return false;
+    const next = !!paused;
+    if (ps.localPaused === next) return false;
+    ps.localPaused = next;
+    ps.lastLocalFrame = frame | 0;
+    ps.frozenFrames = 0;
+    this.emit('pause-sync', { paused: this.isPaused(), by: 'local', frame: frame | 0 });
+    if (this.net && typeof this.net.sendPause === 'function') {
+      this.net.sendPause(next, frame | 0);
+    }
+    return true;
   }
 
   // ---- 轻量快照 / 回滚（阶段 3K） ---------------------------------------
@@ -1117,6 +1257,14 @@ export class BROMultiplayer {
     return report;
   }
 
+  /** 把 RTT survey 报告折算为 D/P（对齐 eagler computeDelayProbe）。 */
+  computeDelayProbe(report, opts = {}) {
+    if (typeof NetPeer.computeDelayProbe === 'function') {
+      return NetPeer.computeDelayProbe(report, opts);
+    }
+    return null;
+  }
+
   /** 读取最近一次选路测量状态（给网页 HUD）。 */
   getRouteSurvey() {
     const netSurvey = this.net && this.net.route ? this.net.route.lastSurvey : null;
@@ -1406,6 +1554,33 @@ export class BROMultiplayer {
           this._gateDirty = true;
           this.emit('gate', this.getGate());
         }
+      });
+    }
+
+    // ---- SessionGate 握手（对齐 eagler Hello/Ready + 双向契约校验） ----
+    if (typeof this.net.onSession === 'function') {
+      this.net.onSession((msg, who) => {
+        if (!this.sessionGate.enabled || !msg || typeof msg !== 'object') return;
+        this._onSessionMessage(msg, who);
+      });
+    }
+
+    // ---- 暂停同步（对齐 eagler net-pause）：对端暂停→本端停帧步进 ----
+    if (typeof this.net.onPause === 'function') {
+      this.net.onPause((paused, frame, who) => {
+        if (!this.pauseSync.enabled) return;
+        const wasPaused = this.isPaused();
+        this.pauseSync.remotePaused = !!paused;
+        this.pauseSync.lastRemotePauseFrame = frame | 0;
+        const nowPaused = this.isPaused();
+        if (wasPaused !== nowPaused) {
+          this.pauseSync.frozenFrames = 0;
+          this.emit('pause-sync', { paused: nowPaused, by: who, frame: frame | 0 });
+        }
+        // 注意：不镜像 Lua pause_menu 到对端。若在此 FlyIn/FlyOut，本机
+        // _pollLocalPause 会把镜像出来的菜单误判为「本地暂停」再广播回去，
+        // 形成反馈环（一端恢复后另一端卡在暂停）。锁步只需冻结帧步进，
+        // 暂停菜单保持各端本地显示即可。
       });
     }
 

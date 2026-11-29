@@ -43,6 +43,11 @@ export const MSG = {
   PONG: 7, ACK: 8, TIMING: 9, POS: 10, DIGEST: 11, GATE: 12,
   ROUTE: 13, // 3Q：换路交接 switch/accept/commit（走 packText 的 JSON）
   INPUT_BATCH: 14, // 确认前沿 + 冗余尾（eagler InputPacket 风格）：一包带多帧输入
+  // 对齐 eagler SessionGate / net-pause：会话握手与暂停广播（走 packText 的 JSON）
+  // 与直接 packInput 的轻量控制帧。这几类是「可靠有序 DC」上的控制面消息。
+  SESSION: 15,  // Hello/Ready 两阶段会话契约（packText JSON）
+  PAUSE: 16,    // 本机进入暂停（packInput，frame=本地逻辑帧）
+  RESUME: 17,   // 本机解除暂停（packInput，frame=本地逻辑帧）
 };
 import { RouteMonitor } from './route_monitor.mjs';
 import { RouteHandoff } from './route_handoff.mjs';
@@ -311,6 +316,10 @@ export class NetPeer {
     this._posCbs = [];
     this._digestCbs = [];
     this._gateCbs = [];
+    this._sessionCbs = [];           // SessionGate 握手（Hello/Ready/propose/accept/commit）
+    this._pauseCbs = [];             // 对端进入/解除暂停
+    this._session = null;            // 最近一次会话控制消息 {phase, contract}
+    this.paused = false;             // 对端是否已暂停（本地据此停帧步进）
     this.lastPos = null;             // 最近收到的对端位置 {frame, player, x, y}
     this.lastGate = null;            // 阶段 3J：host 下发的共同起跑帧号
     this.remoteSeed = null;
@@ -649,6 +658,20 @@ export class NetPeer {
         const t = unpackText(ev.data);
         if (!t) { this.stats.dropped++; return; }
         this._onRouteControl(t.text).catch((e) => console.error('[net] route control', e));
+      } else if (p.type === MSG.SESSION) {
+        // 对齐 eagler SessionGate：Hello/Ready/propose/accept/commit 走 JSON。
+        const t = unpackText(ev.data);
+        if (!t) { this.stats.dropped++; return; }
+        let msg = null;
+        try { msg = JSON.parse(t.text); } catch { this.stats.dropped++; return; }
+        this._session = msg;
+        this._rememberControl('session', msg);
+        this._sessionCbs.forEach((cb) => cb(msg, p.player));
+      } else if (p.type === MSG.PAUSE || p.type === MSG.RESUME) {
+        // 对齐 eagler net-pause：对端暂停/恢复是本端停帧步进的唯一依据。
+        this.paused = p.type === MSG.PAUSE;
+        this._rememberControl('pause', { paused: this.paused, frame: p.frame });
+        this._pauseCbs.forEach((cb) => cb(this.paused, p.frame, p.player));
       }
     };
     ch.onclose = () => { this.ready = false; };
@@ -663,6 +686,8 @@ export class NetPeer {
   onPos(cb) { this._posCbs.push(cb); return this; }
   onDigest(cb) { this._digestCbs.push(cb); return this; }
   onGate(cb) { this._gateCbs.push(cb); return this; }
+  onSession(cb) { this._sessionCbs.push(cb); return this; }
+  onPause(cb) { this._pauseCbs.push(cb); return this; }
 
   // ---- 时序（阶段 3E） --------------------------------------------------
   _addRttSample(ms) {
@@ -1017,6 +1042,23 @@ export class NetPeer {
     return true;
   }
 
+  /**
+   * 对齐 eagler SessionGate：会话握手控制帧（Hello/Ready/propose/accept/commit）。
+   * 复用 packText 的 7B 头 + JSON payload，可靠有序 DC 上投递。
+   */
+  sendSession(msg) {
+    if (!this.dc || this.dc.readyState !== 'open') return false;
+    this.dc.send(packText(MSG.SESSION, this.player, JSON.stringify(msg)));
+    return true;
+  }
+
+  /** 对齐 eagler net-pause：广播本机暂停/恢复，frame=本地逻辑帧号。 */
+  sendPause(paused, frame = 0) {
+    if (!this.dc || this.dc.readyState !== 'open') return false;
+    this.dc.send(packInput(paused ? MSG.PAUSE : MSG.RESUME, this.player, frame, paused ? 1 : 0));
+    return true;
+  }
+
   /** 定时 ping（毫秒）；返回停止函数。心跳只是采样，不影响游戏帧。 */
   startHeartbeat(intervalMs = 1000) {
     this.stopHeartbeat();
@@ -1088,6 +1130,35 @@ export class NetPeer {
       delayFrames: this.delayFrames,
       suggestedDelay: this.rtt == null ? 2 : Math.max(2, Math.ceil((this.rtt / 2) / (1000 / 60)) + 1),
       route: this.getRouteSnapshot(),
+    };
+  }
+
+  /**
+   * 对齐 eagler docs/architecture/netplay.md:78-115 的 RTT 实测 → D/P 公式。
+   * 输入 survey 报告（runRouteSurvey）：rtt95 毫秒、sent/lost、samples。
+   *   B = max(1, ceil(floor(worst_p95_us/2) * 60 / 1e6))
+   *   full-delay: P=0, D=B；hybrid: P=min(reserve,D-1), D=B-P。
+   * 返回 {rttP95Us, totalDelay, D, P, samples, lost, valid}，供 SessionGate commit 采纳。
+   * rttP95Us 用整数微秒（与 adapter 的 toNetplayTiming 契约一致）。
+   */
+  static computeDelayProbe(report, opts = {}) {
+    const r = report || {};
+    const rtt95Ms = Number.isFinite(r.rtt95) ? r.rtt95
+      : Number.isFinite(r.metrics && r.metrics.p95) ? r.metrics.p95
+      : Number.isFinite(r.rtt50) ? r.rtt50 : null;
+    if (rtt95Ms == null) return null;
+    const rttP95Us = Math.max(1, Math.round(rtt95Ms * 1000));
+    const B = Math.max(1, Math.ceil(Math.floor(rttP95Us / 2) * 60 / 1_000_000));
+    const reserve = Math.min(2, Math.max(0, opts.reserve == null ? 1 : (opts.reserve | 0)));
+    const hybrid = opts.hybrid !== false && B >= 2;
+    const P = hybrid ? Math.min(reserve, B - 1) : 0;
+    const D = Math.max(0, B - P);
+    const samples = Number.isFinite(r.samples) ? r.samples
+      : (Number.isFinite(r.sent) ? r.sent : 0);
+    const lost = Number.isFinite(r.lost) ? r.lost : 0;
+    return {
+      rttP95Us, totalDelay: B, D, P, samples, lost,
+      valid: samples > 0 && (samples - lost) > 0,
     };
   }
 

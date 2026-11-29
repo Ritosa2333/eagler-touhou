@@ -1044,6 +1044,9 @@ export class EaglerRuntimeAdapter {
       // 用输入流从关卡起点重放重建 boss/bullet/item/task，轻量快照做不到这点。
       // 默认打开，分叉时自动升级；DIGEST 仍保留做检测基线。
       autoFullReplay: n.autoFullReplay !== false,
+      // 对齐 eagler：SessionGate 会话契约握手 + 实测 RTT D/P 栅栏 + 暂停同步。
+      sessionGate: n.sessionGate !== false,   // 默认开（显式 false 才关）
+      pauseSync: n.pauseSync !== false,       // 默认开
       ...(Number.isFinite(n.rollbackKeep) ? { rollbackKeep: n.rollbackKeep | 0 } : {}),
     };
   }
@@ -1107,10 +1110,25 @@ export class EaglerRuntimeAdapter {
       //     _onSignalMessage 触发，否则 host 的 offer 会被 relay 因目标未注册而丢弃。
       //     BRO 自有信令服（直连）没有 peers/peer-join 语义，仍需这里直接启动。
       if (!this._relaySignal) this._requestNetStart();
+      // 2b2) SessionGate 会话握手（对齐 eagler Hello/Ready + 契约校验）。
+      //      宿主未注入这些方法时（老单测/旧页面）自动跳过，保持零行为变化。
+      if (typeof multi.startSessionGate === 'function') {
+        const npC = this.netplay || {};
+        multi.startSessionGate({
+          sessionId: np.room || 'bro-default',
+          seed: np.seed == null ? null : (np.seed | 0),
+          gameplayAbi: 'bro-lua515-lockstep-1',
+          gameId: 'thouhou-bossrush',
+          playerCount: clampInt(np.playerCount, 1, 4, 2),
+        });
+      }
       // 2c) 开局栅栏：两端各自从本地帧 1 起跑会帧号错位（先入关端已跑几十帧，
       //     后进关端才刚开始），输入/摘要/回滚全对不上。armGate 让开闸前只喂
       //     输入不推进引擎；host 收到对端首帧输入后 openGate 广播共同起跑帧号。
       this._armStartGate(multi);
+      // 2c2) 实测 RTT → D/P 输入延迟 + SessionGate commit（对齐 eagler）。
+      //      探测异步完成，不阻塞开局；完成后 host 用实测值替换固定延迟并提交。
+      this._armDelayProbe(multi);
       // 3) 发起 match：BRO_net_start_match 会设种子/关卡并 BRO_enter_stage。
       if (typeof multi.startMatch === 'function') multi.startMatch(undefined, np.seed ?? undefined);
       if (typeof multi.sendReady === 'function') multi.sendReady(true);
@@ -1245,6 +1263,32 @@ export class EaglerRuntimeAdapter {
     });
   }
 
+  /**
+   * 实测 RTT → D/P 输入延迟 + SessionGate commit（对齐 eagler docs/netplay.md:78-115）。
+   * 复用门面已有的 beginRouteSurvey（NetPeer.runRouteSurvey 密集 PING），把报告
+   * 交给 NetPeer.computeDelayProbe 算总延迟 B / 预测 P / 确定延迟 D，host 应用
+   * 到 clock 并 commit 给 client。探测异步、非致命：失败退回现成 margin 栅栏。
+   */
+  async _armDelayProbe(multi) {
+    if (!multi || this._delayProbeArmed) return;
+    this._delayProbeArmed = true;
+    if (multi.role !== 'host' || typeof multi.beginRouteSurvey !== 'function') return;
+    try {
+      const report = await multi.beginRouteSurvey({ applyDelay: false });
+      const dp = typeof multi.computeDelayProbe === 'function'
+        ? multi.computeDelayProbe(report) : null;
+      if (!dp || !dp.valid) return;
+      this.netplayDelayProbe = dp;
+      // host 按实测 D 设置输入延迟（替换固定 margin），并持久化到 clock。
+      if (typeof multi.setDelay === 'function') multi.setDelay(dp.D);
+      if (typeof multi.hostCommitSession === 'function') multi.hostCommitSession(dp);
+      this._emit('runtime-info', { netplay: this._netplaySummary() });
+    } catch (error) {
+      // 探测失败不影响开局：现成 openGate margin 栅栏继续有效。
+      this.netplayDelayProbeError = String(error && error.message || error);
+    }
+  }
+
   /** 把房间人数 / 本地槽 / 各槽自机下发给 Lua（远端真身生成依赖它）。 */
   applyNetplaySlots() {
     const np = this.netplay || {};
@@ -1273,6 +1317,9 @@ export class EaglerRuntimeAdapter {
   stepNetplayFrame(frame) {
     const multi = this.multi;
     if (!multi || typeof multi.stepGame !== 'function') return { advanced: false, reason: 'no-multi' };
+    // 暂停同步：每帧探测本机 Lua pause_menu 状态变化，广播 PAUSE/RESUME 给对端
+    // （ESC 是纯 Lua 本地行为、不进 KEY_BIT，必须从 Lua 侧读状态再走网络）。
+    this._pollLocalPause(multi, frame);
     let advanced = false;
     const advance = () => {
       advanced = true;
@@ -1288,6 +1335,23 @@ export class EaglerRuntimeAdapter {
     }
   }
 
+  /**
+   * 探测本机 pause_menu 开关并广播（对齐 eagler net-pause）。
+   * 节流：每 6 帧查一次 Lua（bro_eval 有跨 WASM 开销），状态变化才发包。
+   */
+  _pollLocalPause(multi, frame) {
+    if (!multi || typeof multi.setLocalPaused !== 'function') return;
+    if (typeof this.ccall !== 'function') return;
+    if ((frame | 0) % 6 !== 0) return;
+    let paused = false;
+    try {
+      const raw = this.ccall('bro_eval', 'string', ['string'],
+        ["return tostring((function() if ext and ext.pause_menu then return not ext.pause_menu:IsKilled() end return false end)())"]);
+      paused = String(raw) === 'true';
+    } catch { return; }
+    multi.setLocalPaused(paused, frame | 0);
+  }
+
   _netplaySummary() {
     const multi = this.multi;
     const np = this.netplay || {};
@@ -1300,6 +1364,13 @@ export class EaglerRuntimeAdapter {
       frames: multi && multi.stats ? multi.stats.frames : 0,
       netReady: !!(multi && multi.net && multi.net.ready),
       gate: multi && typeof multi.getGate === 'function' ? multi.getGate() : null,
+      session: multi && typeof multi.getSessionGate === 'function' ? multi.getSessionGate() : null,
+      pause: multi && multi.pauseSync ? {
+        local: !!multi.pauseSync.localPaused,
+        remote: !!multi.pauseSync.remotePaused,
+        frozenFrames: multi.pauseSync.frozenFrames | 0,
+      } : null,
+      delayProbe: this.netplayDelayProbe || null,
       wiring: this.netplayWiring || null,
       connectError: this.netplayConnectError || null,
       error: this.netplayFrameError || null,
@@ -1349,6 +1420,9 @@ export class EaglerRuntimeAdapter {
       // 分叉追不平时自动升级；仅 netplayAutoFullReplay:false 显式关闭。
       autoFullReplay: o.netplayAutoFullReplay !== false,
       posSync: o.netplayPosSync === true,   // POS 冗余路径默认关闭
+      // 对齐 eagler：SessionGate 握手 + 实测 D/P 栅栏 + 暂停同步，正式房间默认全开。
+      sessionGate: o.netplaySessionGate !== false,
+      pauseSync: o.netplayPauseSync !== false,
       rollbackKeep: Number.isFinite(o.netplayRollbackKeep) ? (o.netplayRollbackKeep | 0) : undefined,
     };
     // 阶段 3AZ：房间号/信令地址解析（netplay URL 形如 ws://host:port?room=xxx）。
