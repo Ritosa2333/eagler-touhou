@@ -138,14 +138,22 @@ void Camera::project(const float world[3], float& sx, float& sy, float& sz, floa
 
 void Camera::project_translated(const float translation[3], const float v[3], float& sx, float& sy, float& sz,
                                 float& rhw) const {
-    // D3DXVec3Project（Wine d3dx9 参考实现的单精度顺序，oracle 的 project_one 与此一致）：
-    // m = world · view · projection 先乘成一张矩阵，再 D3DXVec3TransformCoord，最后 X + (1 + x) × W / 2。
-    // mode 4 用两次投影之差定尺寸，相减放大 ulp 误差，所以顺序必须逐步照搬
+    float transform[16];
+    translated_projection(translation, transform);
+    project_with_matrix(v, transform, sx, sy, sz, rhw);
+}
+
+void Camera::translated_projection(const float translation[3], float out[16]) const {
     float world[16];
     matrix::translation(world, translation[0], translation[1], translation[2]);
-    float m[16];
-    matrix::multiply(m, world, view);
-    matrix::multiply(m, m, projection);
+    matrix::multiply(out, world, view);
+    matrix::multiply(out, out, projection);
+}
+
+void Camera::project_with_matrix(const float v[3], const float m[16], float& sx, float& sy,
+                                 float& sz, float& rhw) const {
+    // D3DXVec3Project 先算 (World · View) · Projection，再变换顶点和映射视口。
+    // mode 4 用两次投影之差定尺寸，逐项保持原版单精度顺序。
     float r[4];
     for (int c = 0; c < 4; ++c) {
         float acc = m[c] * v[0];

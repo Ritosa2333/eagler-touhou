@@ -53,9 +53,13 @@ struct Camera {
     Vec3 at() const { const Vec3 e = eye(); return {e.x + facing_norm.x, e.y + facing_norm.y, e.z + facing_norm.z}; }
     // D3DXVec3Project(v, viewport, projection, view, world = 单位阵)：世界坐标 →（屏幕 x, y, 视口深度）；rhw 另给
     void project(const float world[3], float& sx, float& sy, float& sz, float& rhw) const;
-    // D3DXVec3Project(v, viewport, projection, view, world = 平移 translation)：0x466390 的两次投影用法
+    // D3DXVec3Project(v, viewport, projection, view, world = 平移 translation)
     void project_translated(const float translation[3], const float v[3], float& sx, float& sy, float& sz,
                             float& rhw) const;
+    // 0x466390：同一世界变换下的两点可共用投影矩阵。
+    void translated_projection(const float translation[3], float out[16]) const;
+    void project_with_matrix(const float v[3], const float matrix[16], float& sx, float& sy,
+                             float& sz, float& rhw) const;
 };
 using StageCamera = Camera;
 
