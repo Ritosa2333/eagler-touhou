@@ -4,6 +4,8 @@ import {lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, u
 import {createPortal} from 'react-dom';
 import {useLocation} from 'react-router';
 import {gameIdForProduct, isMultiplayerProductId, PRODUCT_IDS, type ProductId} from '../src/contracts/product-catalog.mts';
+import {touchMovementUsesJoystick} from '../src/launcher/game-preferences.mts';
+import {playerUsesGameInput} from './models/player-mode';
 import {multiplayerGuidePath} from '../lib/multiplayer-guide.mjs';
 import {buildMultiplayerDiagnosticRelayUrl} from '../src/launcher/multiplayer-relay-url.mts';
 import {generateMultiplayerRoomCode} from '../src/launcher/multiplayer-identity.mts';
@@ -56,6 +58,8 @@ const workspaceView = (state: BrowserSessionSnapshot, session: BrowserSession) =
   roomPlayerExpanded: state.roomPlayerExpanded, th09NetworkOverlayOpen: state.th09NetworkOverlayOpen,
   metadataRevision: state.metadataRevision,
   fullscreen: session.nativeTouch.isFullscreen(), touchFireEnabled: session.touchFireState.getEnabled(),
+  gameplayTouchOptions: state.playerOpen && playerUsesGameInput(session.getPlayerMode())
+    ? session.getActiveSettings()?.options ?? (state.bootTouchPreview ? session.settings.getSnapshot()?.options : undefined) : undefined,
   replayModel: session.getReplays(),
 });
 function BrowserWorkspace({session}: {session: BrowserSession}) {
@@ -102,6 +106,10 @@ function BrowserWorkspace({session}: {session: BrowserSession}) {
     metadataRevision: state.metadataRevision,
     replayWorkspace,
     roomWorkspace,
+    gameplayTouchOpacity: state.gameplayTouchOptions?.touchEnabled
+      ? state.gameplayTouchOptions.touchControlOpacity / 100 : undefined,
+    gameplayTouchJoystick: state.gameplayTouchOptions?.touchEnabled === true &&
+      touchMovementUsesJoystick(state.gameplayTouchOptions.touchMovementMode),
     roomGameplayKeyboard: state.roomGameplayKeyboard,
     roomPlayerExpanded: state.roomPlayerExpanded,
     runtimeOpen: state.playerOpen, runtimeLaunched: state.runtimeLaunched, titleOverlayOpen: state.th09NetworkOverlayOpen, runtimeFrame: session.attachFrame, requestRuntimeClose: session.requestRuntimeClose, requestReplayClose: session.requestReplayManagerClose, requestRoomLeave: session.requestRoomLeave, requestRoomFullscreenExit: session.exitRoomPlayerFullscreen,

@@ -230,18 +230,6 @@ function PlayerInformationColumn({
 }
 /** Boot preview is original static presentation; it creates no native input owner. */
 function BootTouchControls({ session, settings }: { session: BrowserSession; settings: SettingsSnapshot }) {
-  const enabled = settings.options.touchEnabled,
-    wheel = touchMovementUsesJoystick(settings.options.touchMovementMode);
-  useLayoutEffect(() => {
-    const player = document.getElementById('player')!;
-    player.classList.toggle('touch-enabled', enabled);
-    player.classList.toggle('touch-joystick-enabled', enabled && wheel);
-    player.style.setProperty('--touch-control-opacity', String(settings.options.touchControlOpacity / 100));
-    return () => {
-      player.classList.remove('touch-enabled', 'touch-joystick-enabled');
-      player.style.removeProperty('--touch-control-opacity');
-    };
-  }, [enabled, wheel, settings.options.touchControlOpacity]);
   useLayoutEffect(() => {
     const player = document.getElementById('player')!,
       safe = document.getElementById('touchLayoutSafeZone')!;
@@ -294,28 +282,31 @@ function GameplayControls({ session, roomWorkspace, hideBomb }: { session: Brows
     enabled = settings.options.touchEnabled && playerUsesGameInput(session.getPlayerMode());
   const wheel = touchMovementUsesJoystick(settings.options.touchMovementMode);
   const product = PRODUCT_GAMES[settings.gameId];
+  const pc98Direct = ['th01', 'th02', 'th03', 'th04'].includes(settings.gameId);
+  const inlineTouchGame = roomWorkspace && enabled && state.runtime?.launched === true &&
+    (pc98Direct || settings.gameId === 'th09' && !state.th09NetworkOverlayOpen) ? settings.gameId : null;
   useLayoutEffect(() => {
     const player = document.getElementById('player'), frame = document.getElementById('gameFrame');
-    const active = !!player && roomWorkspace && ['th01','th02','th03','th04'].includes(settings.gameId) && enabled && state.runtime?.launched === true;
-    player?.classList.toggle('pc98-room-touch-active', active);
-    if (!active || !player || !frame) return () => player?.classList.remove('pc98-room-touch-active');
+    if (!inlineTouchGame || !player || !frame) return;
+    player.dataset.roomTouch = inlineTouchGame;
     const update = () => {
       const rect = frame.getBoundingClientRect();
-      for (const [name, value] of Object.entries({left:rect.left, top:rect.top, width:rect.width, height:rect.height})) player.style.setProperty(`--pc98-touch-${name}`, `${value}px`);
-      window.dispatchEvent(new Event('pc98-touch-surface-change'));
+      for (const [name, value] of Object.entries({left:rect.left, top:rect.top, width:rect.width, height:rect.height})) player.style.setProperty(`--room-touch-${name}`, `${value}px`);
+      window.dispatchEvent(new Event('room-touch-surface-change'));
     };
     const observer = new ResizeObserver(update); observer.observe(frame);
-    const classes = new MutationObserver(() => {if (!player.classList.contains('touch-enabled')) player.classList.add('touch-enabled');});
-    classes.observe(player, {attributes:true,attributeFilter:['class']});
     window.addEventListener('resize', update); window.addEventListener('scroll', update, true); update();
-    return () => {observer.disconnect(); classes.disconnect(); window.removeEventListener('resize', update); window.removeEventListener('scroll', update, true);
-      player.classList.remove('pc98-room-touch-active'); for (const name of ['left','top','width','height']) player.style.removeProperty(`--pc98-touch-${name}`);};
-  }, [roomWorkspace, settings.gameId, enabled, state.runtime?.launched]);
+    return () => {
+      observer.disconnect(); window.removeEventListener('resize', update); window.removeEventListener('scroll', update, true);
+      delete player.dataset.roomTouch;
+      for (const name of ['left','top','width','height']) player.style.removeProperty(`--room-touch-${name}`);
+      window.dispatchEvent(new Event('room-touch-surface-change'));
+    };
+  }, [inlineTouchGame]);
   useLayoutEffect(() => {if (roomWorkspace) input?.cancelPointers(); else input?.syncControls();}, [input, roomWorkspace]);
   const browserPractice = !settings.multiplayer && 'practiceUI' in product && product.practiceUI === 'browser';
   const hostDirect = navigator.maxTouchPoints > 0 || window.matchMedia('(pointer: coarse)').matches ||
     /\bAndroid\b|iPhone|iPad|iPod/i.test(navigator.userAgent);
-  const pc98Direct = ['th01', 'th02', 'th03', 'th04'].includes(settings.gameId);
   useLayoutEffect(() => {
     if (!browserPractice) return;
     const runtime = session.getRuntime(), player = document.getElementById('player');
@@ -341,6 +332,7 @@ function GameplayControls({ session, roomWorkspace, hideBomb }: { session: Brows
     return () => {unsubscribe();observer?.disconnect();player.classList.remove('browser-practice-open');};
   },[session,browserPractice,input]);
   useLayoutEffect(() => {
+    const player = document.getElementById('player');
     const binding = bindPlayerInput({
       session,
       document,
@@ -352,18 +344,9 @@ function GameplayControls({ session, roomWorkspace, hideBomb }: { session: Brows
     return () => {
       unbindRelayout();
       binding.dispose();
+      player?.classList.remove('touch-layout-custom');
     };
   }, [session]);
-  useLayoutEffect(() => {
-    const player = document.getElementById('player')!;
-    player.classList.toggle('touch-enabled', enabled);
-    player.classList.toggle('touch-joystick-enabled', enabled && wheel);
-    player.style.setProperty('--touch-control-opacity', String(settings.options.touchControlOpacity / 100));
-    return () => {
-      player.classList.remove('touch-enabled', 'touch-joystick-enabled', 'touch-layout-custom');
-      player.style.removeProperty('--touch-control-opacity');
-    };
-  }, [settings, enabled, wheel]);
   return (
     <>
       <div className="touch-layout-safe-zone" id="touchLayoutSafeZone" aria-hidden="true" />
