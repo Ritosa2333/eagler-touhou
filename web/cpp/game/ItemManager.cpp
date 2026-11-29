@@ -488,7 +488,7 @@ void ItemManager::add_max_point(float displayed_increment) {
 i32 ItemManager::point_value(float player_y, bool homing) const {
     const SessionState& progress = *last_player_.progress;
     const i32 a = progress.max_point / 100;
-    if (player_y < 128.0f || homing) {
+    if (player_y <= 128.0f || homing) {
         const i32 d = a - a % 10;
         return d >= 1 ? d : 10;
     }
