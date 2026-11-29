@@ -1764,7 +1764,7 @@
     "th13": {
       "normal": "ports/th13",
       "multiplayer": "ports/th13-mp",
-      "base": "f7adbb1e8223e79fada93a14b80a2d52af1402e2",
+      "base": "d34dc568ed55b9b8c860e2ad5b8bb8d6ff5563d1",
       "history": [
         {
           "kind": "manual",
@@ -3340,6 +3340,19 @@
             "ports/th13-mp/web/cpp/game/StageSim.cpp"
           ],
           "note": "两版同步尾部敌机退场时的遍历节拍与回归用例。妖梦 Normal 第一关的消弹掉落与原版逐帧一致。"
+        },
+        {
+          "kind": "manual",
+          "base": "f7adbb1e8223e79fada93a14b80a2d52af1402e2",
+          "source": "d34dc568ed55b9b8c860e2ad5b8bb8d6ff5563d1",
+          "targetHead": "5a24d46978dc7d08bc08089c3cd9c02dafa40709",
+          "paths": [
+            "ports/th13-mp/docs/fidelity-map.md",
+            "ports/th13-mp/tests/ui/stage1_player_state_test.cpp",
+            "ports/th13-mp/web/cpp/game/StageBattle.cpp",
+            "ports/th13-mp/web/cpp/game/StageBattle.hpp"
+          ],
+          "note": "同步魔理沙魔炮按横向速度转向的原版逻辑和决死回归。MP 每席保存该速度，世界状态摘要覆盖回滚恢复。"
         }
       ]
     },
