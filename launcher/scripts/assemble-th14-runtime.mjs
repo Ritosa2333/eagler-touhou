@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { gzipSync } from 'node:zlib';
 import { dirname, resolve } from 'node:path';
 import { runtimeFileNames } from '../lib/runtime-release.mjs';
 import { assertRuntimeDataShell } from '../lib/runtime-data-provider.mjs';
@@ -8,8 +7,8 @@ import { assertRuntimeProtocolSources } from '../lib/runtime-protocol-shell.mjs'
 
 const args = Object.create(null);
 for (const argument of process.argv.slice(2)) {
-  const match = /^--(template|core-build|fallback-core|output|max-file-bytes|practice-font|vanilla-font)=(.+)$/.exec(argument);
-  if (!match || args[match[1]]) throw Error('Use --template=DIR --core-build=DIR --output=NEW_DIRECTORY [--fallback-core=DIR] [--practice-font=FILE] [--vanilla-font=FILE] [--max-file-bytes=N]');
+  const match = /^--(template|core-build|fallback-core|output|max-file-bytes)=(.+)$/.exec(argument);
+  if (!match || args[match[1]]) throw Error('Use --template=DIR --core-build=DIR --output=NEW_DIRECTORY [--fallback-core=DIR] [--max-file-bytes=N]');
   args[match[1]] = match[1] === 'max-file-bytes' ? match[2] : resolve(match[2]);
 }
 const template = args.template, core = args['core-build'], output = args.output;
@@ -31,7 +30,7 @@ if (templateManifest.schema !== 'eagler-touhou/runtime-directory/1' || templateM
   throw Error('Missing TH14 runtime template manifest');
 const names = runtimeFileNames('th14', templateManifest.files);
 const build = JSON.parse(await readFile(resolve(core, 'build.json'), 'utf8'));
-if (!build.flags?.includes('-DPORT_TITLE=14') || !build.runtimeFiles ||
+if (!build.flags?.includes('-DPORT_TITLE=14') || !build.flags.includes('--use-port=sdl3_ttf') || !build.runtimeFiles ||
     build.sha256 !== build.runtimeFiles['th14-sdl.wasm']?.sha256 ||
     build.loaderSha256 !== build.runtimeFiles['th14-sdl.mjs']?.sha256)
   throw Error('Expected a TH14 GLES core build with verified runtime files');
@@ -70,7 +69,8 @@ let singleThreaded;
 if (fallback) {
   const fallbackBuild = JSON.parse(await readFile(resolve(fallback, 'build.json'), 'utf8'));
   if (!build.flags.includes('-pthread') ||
-      !fallbackBuild.flags?.includes('-DPORT_TITLE=14') || fallbackBuild.flags.includes('-pthread') ||
+      !fallbackBuild.flags?.includes('-DPORT_TITLE=14') || !fallbackBuild.flags.includes('--use-port=sdl3_ttf') ||
+      fallbackBuild.flags.includes('-pthread') ||
       fallbackBuild.flags.includes('-DTH14_MULTIPLAYER=1') !== multiplayer ||
       ['-DTH14_ENABLE_THPRAC=1', '-DTH_ENABLE_THCRAP=1'].some(flag => fallbackBuild.flags.includes(flag) !== build.flags.includes(flag)))
     throw Error('Expected compatible threaded and single-threaded TH14 builds');
@@ -117,41 +117,18 @@ replacements.set(crashCodeName, Buffer.from(JSON.stringify({
   files: ['th14-sdl.wasm', 'th14-sdl.mjs', 'shell.mjs', ...fallbackNames].map(path => ({path, ...identity(replacements.get(path))})),
 }, null, 2) + '\n'));
 
-const changedFonts = new Map();
 const resources = JSON.parse(await readTemplate('resources.json'));
-const baked = /^fonts\/(?:font[0-7]\.bin(?:\.gz)?|blend4444\.bin)$/;
-if (languages) resources.resources = resources.resources.filter(resource => !baked.test(resource.url?.slice(2)));
-for (const [mount, name, option, needed] of [
-  ['/unifont.otf', 'fonts/unifont.otf', 'practice-font', thprac || languages],
-  ['/msgothic.ttc', 'fonts/msgothic.ttc', 'vanilla-font', languages],
-]) {
-  if (!needed) continue;
-  const font = args[option] ? await readFile(args[option]) : templateManifest.files[name] ? await readTemplate(name) : null;
-  if (!font?.length || font.length > maxBytes) throw Error('Supply --' + option + ' with the shared font: ' + mount);
-  replacements.set(name, font);
-  resources.resources = resources.resources.filter(resource => resource.path !== mount);
-  resources.resources.push({path: mount, url: './'+name, ...identity(font)});
-}
-for (const resource of resources.resources) {
-  const name = resource.url?.slice(2);
-  if (!/^fonts\/font[0-7]\.bin$/.test(name) || !names.includes(name) || templateManifest.files[name].bytes <= maxBytes) continue;
-  if (resource.url !== './' + name || resource.path !== '/' + name) throw Error('Invalid TH14 font descriptor: ' + name);
-  const bytes = await readTemplate(name);
-  const compressed = gzipSync(bytes, { level: 6 });
-  if (compressed.length > maxBytes) throw Error('TH14 compressed font exceeds file size limit: ' + name);
-  changedFonts.set(name, name + '.gz');
-  replacements.set(name + '.gz', compressed);
-  Object.assign(resource, identity(bytes), {url: './' + name + '.gz', encoding: 'gzip'});
-}
-if (changedFonts.size || thprac || languages) replacements.set('resources.json', Buffer.from(JSON.stringify(resources, null, 2) + '\n'));
+const obsoleteFonts = /^fonts\/(?:font[0-7]\.bin(?:\.gz)?|blend4444\.bin(?:\.gz)?|msgothic\.ttc|unifont\.otf)$/;
+const obsoleteMounts = new Set(['/msgothic.ttc', '/unifont.otf']);
+resources.resources = resources.resources.filter(({path, url}) =>
+  !obsoleteMounts.has(path) && !obsoleteFonts.test(path?.slice(1)) && !obsoleteFonts.test(url?.slice(2)));
+replacements.set('resources.json', Buffer.from(JSON.stringify(resources, null, 2) + '\n'));
 
 for (const name of names) await readTemplate(name);
 const obsoletePracticeFiles = new Set(['Th14PracticeUi.mjs', 'Th14PracticeCatalog.mjs']);
-const outputNames = names.filter(name => !obsoletePracticeFiles.has(name) && !(languages && baked.test(name))).map(name => changedFonts.get(name) ?? name);
+const outputNames = names.filter(name => !obsoletePracticeFiles.has(name) && !obsoleteFonts.test(name));
 for (const name of [reporterName, crashCodeName, ...fallbackNames])
   if (!outputNames.includes(name)) outputNames.push(name);
-for (const font of ['fonts/unifont.otf', 'fonts/msgothic.ttc'])
-  if (replacements.has(font) && !outputNames.includes(font)) outputNames.push(font);
 for (const name of outputNames) {
   const size = replacements.get(name)?.length ?? templateManifest.files[name]?.bytes;
   if (!(size <= maxBytes)) throw Error('TH14 runtime exceeds file size limit: ' + name);

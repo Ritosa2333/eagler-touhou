@@ -680,7 +680,7 @@ export const PRODUCT_GAMES = Object.freeze({
             sourceRepository: "https://github.com/AdingApkgg/thp",
         }),
         runtimeFileLayout: "directory",
-        requiredShared: Object.freeze([]),
+        requiredShared: Object.freeze(["/msgothic.ttc", "/unifont.otf"]),
         runtimeAssets: Object.freeze([
             "th14.html", "manifest.json", "shell.mjs", "managed.css",
             "keyboard.mjs", "directory-keyboard.mjs", "eagler-host.mjs",
