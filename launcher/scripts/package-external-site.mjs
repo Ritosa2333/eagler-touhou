@@ -146,6 +146,7 @@ try {
     `--site-manifest=${resolve(source, "site-manifest.json")}`,
     `--artwork-dir=${resolve(source, "assets")}`,
     `--feature-config=${featureConfig}`,
+    ...(sourceManifest.shared.gameDataImportOnly ? ['--game-data-import-only=1'] : []),
     `--games=${games.join(",")}`,
     `--profile=${profile}`,
     `--test-build=${args["test-build"] || "0"}`,

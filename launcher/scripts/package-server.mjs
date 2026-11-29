@@ -6,7 +6,8 @@ import { preparePc98WasmGzip } from "../lib/pc98-wasm-compression.mjs";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { cp, mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
-import { basename, dirname, relative, resolve } from "node:path";
+import {gameDataFileIds} from '../lib/contracts/resource-mode.mjs';
+import { basename, dirname, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import {
@@ -55,6 +56,9 @@ if (args["no-download"] !== undefined && !["0", "1"].includes(args["no-download"
   throw new Error("--no-download must be 0 or 1");
 }
 const noDownload = args["no-download"] === "1";
+if (args['game-data-import-only'] !== undefined && !['0','1'].includes(args['game-data-import-only'])) throw Error('--game-data-import-only must be 0 or 1');
+const gameDataImportOnly = args['game-data-import-only'] === '1';
+if (gameDataImportOnly && noDownload) throw Error('Use either --no-download or --game-data-import-only');
 normalizeSiteManifestArguments(args);
 const required = name => {
   if (!args[name]) throw new Error(`missing --${name}=PATH`);
@@ -624,6 +628,7 @@ manifest.schema = SITE_MANIFEST_SCHEMA;
 manifest.profile = buildProfile;
 manifest.shared = {
   resourceMode: serverResourceMode,
+  ...(gameDataImportOnly ? {gameDataImportOnly:true} : {}),
   testBuild,
   ...(serverResourceMode === RESOURCE_MODE_HOSTED ? {
     vanillaFont: `shared/msgothic.ttc?v=${await versionFiles(dirname(vanillaFont), [basename(vanillaFont)])}`,
@@ -955,6 +960,24 @@ if (externalResources) {
   }
 }
 
+if (gameDataImportOnly) {
+  for (const [game,entry] of Object.entries(manifest.games)) {
+    delete entry.gameData.source;
+    if (entry.th075MultiplayerAssets) {
+      const path=new URL(entry.th075MultiplayerAssets.path,'https://site.invalid/').pathname.slice(1);
+      const target=resolve(staging,path);
+      if (!target.startsWith(staging + sep)) throw Error('Unsafe DATA path');
+      await rm(target,{force:true});delete entry.th075MultiplayerAssets;
+    }
+    if (!entry.package) continue;
+    const descriptor=validatePackageDescriptor(JSON.parse(await readFile(resolve(staging,entry.package.descriptor),'utf8')));
+    for (const id of gameDataFileIds(descriptor)) {
+      const file=descriptor.files[id];if (!file) continue;
+      // Descriptor sources have already passed relative-path validation.
+      await rm(resolve(staging,file.source),{force:true});
+    }
+  }
+}
 const releaseCatalog = validateReleaseCatalog({
   schema: RELEASE_CATALOG_SCHEMA,
   games: Object.fromEntries(Object.entries(manifest.games).flatMap(([game, entry]) => entry.package

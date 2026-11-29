@@ -60,18 +60,19 @@ test('cancelling keeps the next job waiting until the old installer stops', asyn
 
 test('a failed job can be retried at the end of the queue while another game is running', async () => {
   const {downloads, started, failed} = fixture();
-  downloads.enqueue(game('th06', 'beauty'));
+  const selection={...game('th06','beauty'),music:false,languages:['en']};
+  downloads.enqueue(selection);
   downloads.enqueue(game('th07'));
   started[0].reject(new Error('unavailable'));
   await turn();
   assert.equal(failed[0].game, 'th06');
   assert.equal(downloads.getSnapshot().failed.length, 1);
   downloads.retry('th06');
-  assert.deepEqual(downloads.getSnapshot().pending, [game('th06', 'beauty')]);
+  assert.deepEqual(downloads.getSnapshot().pending, [selection]);
   assert.deepEqual(downloads.getSnapshot().failed, []);
   started[1].resolve();
   await turn();
-  assert.deepEqual(started[2].job, game('th06', 'beauty'));
+  assert.deepEqual(started[2].job, selection);
   started[2].reject(new Error('still unavailable'));
   await turn();
   assert.equal(downloads.getSnapshot().active, null);

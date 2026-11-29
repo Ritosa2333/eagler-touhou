@@ -1,0 +1,107 @@
+import {useEffect, useId, useRef, useState} from 'react';
+import {AlertTriangle, Download, Upload} from 'lucide-react';
+import {Dialog, DialogContent, DialogDescription, DialogTitle} from '../../ui/dialog';
+import {Button, Check} from '../../ui/controls';
+import {useLocale} from '../../i18n';
+import type {BrowserSession} from '../../session/browser-session';
+import type {GameDownload} from '../../models/game-downloads';
+import type {GameInstallPlan, InstallResource} from '../../services/game-installation';
+import {preparationErrorText} from '../../services/package-acquisition';
+import {PRODUCT_GAMES} from '../../../src/contracts/product-catalog.mts';
+import './game-install-dialog.css';
+
+export function GameInstallDialog({session,job,onClose}: {session:BrowserSession;job:GameDownload;onClose():void}) {
+  const {t}=useLocale(), id=useId(), picker=useRef<HTMLInputElement>(null);
+  const [plan,setPlan]=useState<GameInstallPlan|null>(null), [error,setError]=useState(''), [busy,setBusy]=useState(false);
+  const [music,setMusic]=useState(true), [languages,setLanguages]=useState<readonly string[]>(()=>{
+    const selected=session.settings.getSnapshot()?.language; return selected && selected!=='ja'?[selected]:[];
+  });
+  const controller=useRef<AbortController|null>(null);
+  const [lockedFiles,setLockedFiles]=useState<File[]|null>(null), [password,setPassword]=useState('');
+  useEffect(()=>{
+    const abort=new AbortController(); controller.current=abort;
+    void session.installation.plan(job.game,job.version,abort.signal).then(setPlan).catch(error=>{
+      if (!abort.signal.aborted) setError(preparationErrorText(error));
+    });
+    return ()=>abort.abort();
+  },[session,job.game,job.version]);
+  const status=(resource:InstallResource)=>t(resource.ready?'installResources.ready':resource.downloadable?'installResources.downloadable':'installResources.importOnly');
+  const musicMissing=!!plan && !plan.music.ready && !plan.music.downloadable;
+  const blocked=!!plan?.required.some(resource=>!resource.ready && !resource.downloadable);
+  function preferences(withMusic:boolean) {
+    // The dialog is tied to the captured work. A route change must never write
+    // another game's preferences while an import is finishing.
+    if (session.settings.getSnapshot()?.gameId!==job.game) return;
+    const midi=session.settings.getSnapshot()?.context.musicAvailability.midiAvailable;
+    session.settings.setMusic(withMusic?'ogg-stream':midi?'midi':'none');
+    session.settings.setLanguage(languages.find(language=>plan?.languages.some(entry=>entry.id===language))??'ja');
+  }
+  async function importSelection(files:File[]) {
+    if (!files.length) return;
+    setBusy(true);setError('');
+    try {
+      await session.installation.importFiles(job.game,job.version,files,controller.current?.signal,password||undefined);
+      const next=await session.installation.plan(job.game,job.version,controller.current?.signal);
+      if (controller.current?.signal.aborted) return;
+      setPlan(next);
+      setLockedFiles(null);setPassword('');
+      // Keep this window available to fill missing resources or choose which
+      // language to use. Importing does not begin another download implicitly.
+    } catch(error) {if (!controller.current?.signal.aborted) {
+      if (error instanceof Error && error.name==='RetailArchivePasswordError') {setLockedFiles(files);setError(t(password?'package.archiveWrongPassword':'package.originalPassword'));}
+      else {setLockedFiles(null);setError(preparationErrorText(error));}
+    }}
+    finally {if (!controller.current?.signal.aborted) setBusy(false);}
+  }
+  return <Dialog open onOpenChange={open=>{if (!open && !busy) onClose();}}>
+    <DialogContent className="game-install-dialog" showClose={!busy}
+      onCloseAutoFocus={event=>{event.preventDefault();document.getElementById('launch')?.focus({preventScroll:true});}}>
+      <DialogTitle>{t('installResources.title',{game:PRODUCT_GAMES[job.game].title})}</DialogTitle>
+      <DialogDescription>{t('installResources.intro')}</DialogDescription>
+      {!plan && !error && <p role="status">{t('player.loading')}</p>}
+      {plan && <>
+        <section aria-labelledby={`${id}-required`}>
+          <h3 id={`${id}-required`}>{t('installResources.required')}</h3>
+          <ul className="install-resource-list install-resource-required">
+            {plan.required.map(resource=><li key={resource.id}>
+              <strong>{resource.title}</strong><span>{status(resource)}</span>
+            </li>)}
+          </ul>
+        </section>
+        <section aria-labelledby={`${id}-optional`}>
+          <h3 id={`${id}-optional`}>{t('installResources.optional')}</h3>
+          <ul className="install-resource-list">
+            <li className="install-resource-music">
+              <label><Check checked={music} disabled={busy} onCheckedChange={setMusic}/><strong>{plan.music.title}</strong></label>
+              <span>{status(plan.music)}</span>
+              <p><AlertTriangle aria-hidden="true"/>{t(musicMissing?'installResources.musicMissing':'installResources.musicWarning')}</p>
+            </li>
+            {plan.languages.map(resource=><li key={resource.id}>
+              <label><Check checked={languages.includes(resource.id)} disabled={busy} onCheckedChange={checked=>{
+                setLanguages(value=>checked?[...value,resource.id]:value.filter(id=>id!==resource.id));
+              }}/><strong>{resource.title}</strong></label><span>{status(resource)}</span>
+            </li>)}
+          </ul>
+        </section>
+        {blocked && <p className="install-resource-hint">{t('installResources.requiredImport')}</p>}
+      </>}
+      {error && <p className="install-resource-error" role="alert">{error}</p>}
+      {lockedFiles && <input type="password" aria-label={t('package.originalPassword')} autoComplete="off" value={password}
+        disabled={busy} onChange={event=>setPassword(event.target.value)}/>}
+      {busy && <p role="status">{t('package.importing')}</p>}
+      <input ref={picker} type="file" multiple hidden accept=".dat,.data,.zip,.rar,.7z,.wav,.ogg,.ttc,.otf,.ttf"
+        onChange={event=>{const files=Array.from(event.target.files??[]);event.target.value='';void importSelection(files);}}/>
+      <footer>
+        <Button disabled={busy || !!lockedFiles && !password} onClick={()=>{if(lockedFiles)void importSelection(lockedFiles);else picker.current?.click();}}><Upload aria-hidden="true"/>{t('action.import')}</Button>
+        <Button variant="primary" disabled={busy || !plan || blocked} onClick={()=>{
+          if (!plan) return;
+          const withMusic=music && !musicMissing;
+          preferences(withMusic);
+          if (musicMissing) session.feedback.toast(t('installResources.musicMissing'),6000);
+          session.downloads.enqueue({...job,music:withMusic,languages:languages.filter(id=>plan.languages.some(entry=>entry.id===id))});
+          onClose();
+        }}><Download aria-hidden="true"/>{t('action.download')}</Button>
+      </footer>
+    </DialogContent>
+  </Dialog>;
+}

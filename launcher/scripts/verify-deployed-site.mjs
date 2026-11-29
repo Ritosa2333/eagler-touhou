@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { validatePackageDescriptor } from "../package/package-descriptor.mjs";
 import { assertLanguagePublicationConsistency } from "../lib/language-publication-contract.mjs";
 import { PRODUCT_GAMES } from "../lib/contracts/product-catalog.mjs";
-import { RESOURCE_MODE_EXTERNAL, RESOURCE_MODE_HOSTED, RESOURCE_MODE_IMPORT, normalizeResourceMode } from "../lib/contracts/resource-mode.mjs";
+import { RESOURCE_MODE_EXTERNAL, RESOURCE_MODE_HOSTED, RESOURCE_MODE_IMPORT, normalizeResourceMode, gameDataFileIds } from "../lib/contracts/resource-mode.mjs";
 import { assertAppShellContract } from "../lib/app-shell-policy.mjs";
 import { RELEASE_CATALOG_FILE, releaseCatalogEntryUrl, validateReleaseCatalog } from "../lib/contracts/release-catalog.mjs";
 import { SITE_MANIFEST_FILE, validateSiteManifest } from "../lib/contracts/site-manifest.mjs";
@@ -254,6 +254,11 @@ else {
         .map(language => [language.file, games.games[game].languageOptions
           .find(option => option.id === language.id)]));
       for (const [fileId, file] of Object.entries(descriptor.files)) {
+        if (games.shared.gameDataImportOnly && gameDataFileIds(descriptor).includes(fileId)) {
+          const response=await fetch(new URL(file.source,descriptorHref),{method:'HEAD',cache:'no-store',signal:AbortSignal.timeout(15000)});
+          if (![404,410].includes(response.status)) failures.push(`${game}/${fileId}: import-only DATA must return 404 or 410`);
+          continue;
+        }
         if (!/^(?:games|shared)\//.test(file.source)) {
           failures.push(`${game}/${fileId}: Package source is outside redirect-owned routes`);
           continue;

@@ -25,13 +25,13 @@ export interface MetadataSnapshot {
 }
 /** An import-only catalog entry can still have a package on an external host. */
 export function requiresLocalGameData(snapshot: Pick<MetadataSnapshot, 'siteManifest' | 'releaseCatalog'>, game: GameId): boolean {
-  return snapshot.siteManifest?.shared.resourceMode === 'import' ||
+  return snapshot.siteManifest?.shared.resourceMode === 'import' || snapshot.siteManifest?.shared.gameDataImportOnly === true ||
     (productRequiresImport(game) && !snapshot.releaseCatalog?.games[game]);
 }
 /** Only data that acquisition can commit to the Package Store belongs in the download queue. */
 export function canInstallGameData({siteManifest, releaseCatalog}: Pick<MetadataSnapshot, 'siteManifest' | 'releaseCatalog'>, game: GameId): boolean {
   const mode = siteManifest?.shared.resourceMode;
-  return mode !== 'import' && (!!releaseCatalog?.games[game] ||
+  return mode !== 'import' && siteManifest?.shared.gameDataImportOnly !== true && (!!releaseCatalog?.games[game] ||
     !!siteManifest?.games[game]?.gameData.source && PRODUCT_GAMES[game].dataProvider === 'retail-memory' &&
       (siteManifest.profile === 'web-development' || mode !== 'external' && !productRequiresImport(game)));
 }
@@ -172,7 +172,7 @@ export function createMetadataService(options: MetadataServiceOptions) {
         audio: options.webAudioAvailable,
         embeddedOgg: 'embeddedOgg' in PRODUCT_GAMES[gameId].musicRuntime && PRODUCT_GAMES[gameId].musicRuntime.embeddedOgg === true,
         midiAvailable: PRODUCT_GAMES[gameId].musicCapabilities.midi && music?.midi?.supported !== false,
-        importServer: requiresLocalGameData(snapshot, gameId),
+        importServer: snapshot.siteManifest?.shared.resourceMode === 'import',
         publishedOggCapable: Boolean(music?.ogg || music?.wav),
         remoteOggAdvertised: Boolean(music?.ogg),
         remoteRevision: snapshot.releaseCatalog?.games?.[gameId]?.revision ?? null,

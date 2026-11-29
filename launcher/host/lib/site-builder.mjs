@@ -396,7 +396,7 @@ async function prepareOgg(projectRoot, layout, python, preparedContent) {
   return Object.freeze(roots);
 }
 
-export async function buildHostedSite({ projectRoot, hostRoot, music = "midi,ogg", python = "python", siteUrl } = {}) {
+export async function buildHostedSite({ projectRoot, hostRoot, music = "midi,ogg", python = "python", siteUrl, gameDataImportOnly = false } = {}) {
   const frontend = await resolveHostFrontend({ projectRoot, siteUrl });
   const layout = await inspectHostWorkspace(hostRoot, { music });
   const modes = [...layout.music];
@@ -419,6 +419,7 @@ export async function buildHostedSite({ projectRoot, hostRoot, music = "midi,ogg
     const args = [
       script(projectRoot, "scripts/package-server.mjs"),
       `--output=${layout.site}`,
+      ...(gameDataImportOnly ? ['--game-data-import-only=1'] : []),
       ...(frontend.siteUrl ? [`--site-url=${frontend.siteUrl}`] : []),
       `--font=${fonts.unicode}`,
       `--vanilla-font=${fonts.japanese}`,

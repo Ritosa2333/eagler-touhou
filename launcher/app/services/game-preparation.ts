@@ -1,4 +1,3 @@
-import {requiresLocalGameData} from './metadata';
 import {isReplayFilePath} from '../../src/launcher/replay-files.mts';
 import {PRODUCT_GAMES, gameIdForProduct, isMultiplayerProductId, languagePriority, productFeatureAvailable,
   type ProductId} from '../../src/contracts/product-catalog.mts';
@@ -127,7 +126,7 @@ function effectiveMusic(input: GamePreparationInput, generation: InstalledPackag
     musicSources: 'sources' in policy ? policy.sources : [],
     embeddedOgg: settings.context.musicAvailability.embeddedOgg,
     midiAvailable: PRODUCT_GAMES[settings.gameId].musicCapabilities.midi && hosted?.music.midi.supported !== false,
-    importServer: requiresLocalGameData(metadata, settings.gameId), remoteOggAdvertised: !!hosted?.music.ogg || splitAssets,
+    importServer: host?.shared.resourceMode === 'import', remoteOggAdvertised: !!hosted?.music.ogg || splitAssets,
     remoteRevision: metadata.releaseCatalog?.games[settings.gameId]?.revision ?? null,
     installed: generation ? {revision: generation.descriptor.revision, oggFileIds: runtimeOggFileIds(generation.descriptor, input.productId), files: generation.files} : null,
     requested: settings.musicPreference, explicit: settings.musicPreferenceExplicit});

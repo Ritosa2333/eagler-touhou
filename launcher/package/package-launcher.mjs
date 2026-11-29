@@ -192,7 +192,7 @@ export async function installPublishedPackage(game, {
 }
 
 export async function repairInstalledPackage({generation, installation}, {
-  getPublication, fetchImpl = globalThis.fetch, signal, onProgress, onTotals,
+  getPublication, fetchImpl = globalThis.fetch, signal, onProgress, onTotals, allowRemoteFile = () => true,
 }) {
   const {descriptor} = generation;
   const ids = unique([...descriptor.base.files, ...Object.keys(generation.files)
@@ -216,6 +216,7 @@ export async function repairInstalledPackage({generation, installation}, {
     onProgress,
     onTotals,
     acquire: async (id, file) => {
+      if (!allowRemoteFile(id, file)) throw new Error(`${id}: local import required`);
       if (!published) {
         const {catalog, catalogUrl} = await getPublication();
         if (catalog?.games[descriptor.game]) {

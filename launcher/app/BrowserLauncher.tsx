@@ -9,7 +9,7 @@ import {multiplayerGuidePath} from '../lib/multiplayer-guide.mjs';
 import {buildMultiplayerDiagnosticRelayUrl} from '../src/launcher/multiplayer-relay-url.mts';
 import {generateMultiplayerRoomCode} from '../src/launcher/multiplayer-identity.mts';
 import {readReactAppShellDeployment} from './services/app-shell-deployment';
-import {canInstallGameData, hasBundledGameData, requiresLocalGameData} from './services/metadata';
+import {hasBundledGameData} from './services/metadata';
 import {siteOriginMigrationAvailable} from '../src/contracts/site-manifest.mts';
 import {LauncherApplication, type LauncherHost} from './LauncherApplication';
 import {createBrowserSession, type BrowserSession, type BrowserSessionSnapshot} from './session/browser-session';
@@ -26,6 +26,7 @@ import {FirstUseNotice, DonationDialog, AppleRefreshDialog,
 import {GameDataImportWindows} from './components/player/GameDataImportWindows';
 import {LoadingActivity} from './ui/loading-activity';
 import {GameInstallPage, GameInstallShortcut, GameInstallSidebarProgress} from './components/launcher/GameInstallProgress';
+import {GameInstallDialog} from './components/launcher/GameInstallDialog';
 import {BeautyPackManager} from './components/launcher/BeautyPackManager';
 import {MultiplayerQuickChat} from './components/player/MultiplayerQuickChat';
 import {PlayerControls} from './components/player/PlayerControls';
@@ -307,7 +308,6 @@ function SessionLaunchActions({session}: {session: BrowserSession}) {
   const installed = metadata.installed.get(settings.gameId);
   const ready = preview ? task.simulated : settings.gameVersion === 'beauty' ? metadata.beautyInstalled.has(settings.gameId)
     : (!!installed && descriptorGameVersion(installed.descriptor) === 'original') || hasBundledGameData(metadata, settings.gameId);
-  const downloadable = canInstallGameData(metadata, settings.gameId);
   const labels = {
     active: t('downloadTasks.downloading'), queued: t('downloadTasks.queued'),
     start: t('action.start'), install: t('downloadTasks.acquire'),
@@ -324,9 +324,7 @@ function SessionLaunchActions({session}: {session: BrowserSession}) {
       if (preview) session.downloads.enqueue(job);
       else if (ready) {
         if (navigation.productId) void session.launch(navigation.productId).catch(session.reportError);
-      } else if (downloadable) session.downloads.enqueue(job);
-      else if (requiresLocalGameData(metadata, settings.gameId)) session.gameData.beginImportRequired();
-      else navigation.openInfoDialog('gameDataImportDialog');
+      } else session.requestInstallation(job);
     }}}
     secondary={preview && ready ? {id: 'installPreviewAgain', label: t('downloadTasks.previewAgain'), icon: 'repeat', onClick: () => session.downloads.enqueue(job)}
       : {id: 'gamePackageImport', label: t('action.import'), onClick: () => navigation.openInfoDialog('gameDataImportDialog')}}/>;
@@ -338,6 +336,7 @@ function SessionOverlays({session, firstUse, assetUrl, onDonationUnavailable, ne
   const navigation = useSurfaceNavigation(), location = useLocation();
   const libraryDocument = isLauncherHomePath(location.pathname);
   const playerOpen = useStoreSelector(session, value => value.playerOpen);
+  const installationJob = useStoreSelector(session,value=>value.installationJob);
   const releaseNavigation = useRef<(() => void) | null>(null);
   useLayoutEffect(() => {
     // A child dialog completes its close in the same layout phase. Keep the
@@ -379,6 +378,7 @@ function SessionOverlays({session, firstUse, assetUrl, onDonationUnavailable, ne
     <FirstUseNotice ref={firstUse} open={navigation.infoDialogOpen('firstUseNoticeDialog')} onCloseRequest={() => navigation.closeInfoDialog('firstUseNoticeDialog')} onOpenRequest={() => navigation.openInfoDialog('firstUseNoticeDialog')} storage={session.storage} contentUrl={assetUrl('content/FIRST_USE_NOTICE.html')} edgeGestures={libraryDocument}/>
     <DonationDialog open={navigation.infoDialogOpen('donationDialog')} onCloseRequest={() => navigation.closeInfoDialog('donationDialog')} closeDurationMs={navigation.context === 'lobby' ? 0 : 220} assetUrl={assetUrl} onArtworkUnavailable={onDonationUnavailable}/>
     <AppleRefreshDialog open={navigation.infoDialogOpen('appleRefreshDialog')} onCloseRequest={() => navigation.closeInfoDialog('appleRefreshDialog')}/>
+    {installationJob && <GameInstallDialog key={`${installationJob.game}:${installationJob.version}`} session={session} job={installationJob} onClose={session.dismissInstallation}/>}
 
   </>;
 }

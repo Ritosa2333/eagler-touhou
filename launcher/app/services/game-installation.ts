@@ -1,0 +1,216 @@
+import {PRODUCT_GAMES, languagePriority, type GameId} from '../../src/contracts/product-catalog.mts';
+import type {GameVersion, PackageDescriptor} from '../../src/contracts/package-read-models.mts';
+import {fetchPublishedPackage} from '../../package/package-launcher.mjs';
+import {installPackageFromAcquisition} from '../../package/package-installer.mjs';
+import {sha256Hex} from '../../package/package-integrity.mjs';
+import {parseStoredZip, readStoredZipEntry} from '../../package/stored-zip.mjs';
+import {buildLanguageCatalog, resolveLanguagePackSource} from '../../src/launcher/language-catalog.mts';
+import {validateStaticLanguagePackEntries} from '../../src/launcher/language-pack-validation.mts';
+import {canInstallGameData} from './metadata';
+import {prepareLanguagePack} from './language-pack';
+import {runtimeOggFileIds} from './game-music-selection';
+import {checkPreparationAbort, type PackageAcquisition} from './package-acquisition';
+import type {GameDownload, DownloadRun} from '../models/game-downloads';
+import type {Translate} from '../i18n';
+
+export interface InstallResource {id: string; title: string; ready: boolean; downloadable: boolean; bytes?: number}
+export interface GameInstallPlan {
+  required: InstallResource[];
+  music: InstallResource;
+  languages: InstallResource[];
+  dataReady: boolean;
+}
+
+/** The install dialog and FIFO use the same declarations and Package Store.
+ * Import-only sites never obtain game DATA or soundtrack from publications. */
+export function createGameInstallation({acquisition, baseUrl, translate: t}: {
+  acquisition: PackageAcquisition; baseUrl: string; translate: Translate;
+}) {
+  async function plan(game: GameId, version: GameVersion, signal?: AbortSignal): Promise<GameInstallPlan> {
+    const current = (await acquisition.readCurrent(game, {gameVersion: version})).generation;
+    const metadata = acquisition.getMetadata(), host = metadata.siteManifest, hosted = host?.games[game];
+    const publication = await acquisition.getPublication(version, signal);
+    const published = publication.catalog?.games[game]
+      ? await fetchPublishedPackage(game, {...publication, signal, fetchImpl: acquisition.fetchImpl}) : null;
+    checkPreparationAbort(signal);
+    const descriptor = current?.descriptor ?? published?.descriptor;
+    const ready = (target: string) => !!current && Object.keys(current.files).some(id =>
+      current.files[id]?.objectId && current.descriptor.files[id]?.target === target);
+    const dataReady = !!current;
+    const required: InstallResource[] = [{id:'data', title:t('installResources.data'), ready:dataReady,
+      downloadable:canInstallGameData(metadata, game), bytes:hosted?.gameData.bytes}];
+    const product = PRODUCT_GAMES[game];
+    const targets = new Set<string>('requiredShared' in product ? product.requiredShared : ['/msgothic.ttc','/unifont.otf']);
+    for (const id of descriptor?.base.files ?? []) {
+      const target = descriptor!.files[id].target;
+      if (/\.(ttc|otf|ttf)$/.test(target)) targets.add(target);
+    }
+    for (const target of targets) required.push({id:target, title:target.slice(1), ready:ready(target),
+      downloadable:!!published?.descriptor.base.files.some(id=>published.descriptor.files[id].target===target) ||
+        host?.shared.resourceMode==='external' || !!(target==='/msgothic.ttc'?host?.shared.vanillaFont:host?.shared.unicodeFont)});
+    const languages = buildLanguageCatalog({languageOptions:hosted?.languageOptions, legacyLanguages:hosted?.languages,
+      generation:current, translate:t,priority:languagePriority}).filter(entry=>entry.id!=='ja').map(entry=>({id:entry.id, title:entry.title || entry.id,
+        ready:!!entry.packageObjectId, downloadable:host?.shared.resourceMode!=='import' && !!resolveLanguagePackSource(entry,baseUrl)}));
+    const ogg = descriptor ? runtimeOggFileIds(descriptor) : [];
+    const embedded = 'embeddedOgg' in product.musicRuntime && product.musicRuntime.embeddedOgg === true;
+    return {required, dataReady, languages, music:{id:'music',title:t('settings.music'),
+      ready:embedded && dataReady || !!ogg.length && ogg.every(id=>!!current?.files[id]?.objectId),
+      downloadable:host?.shared.resourceMode !== 'import' && (!!published?.descriptor.components.ogg || !!hosted?.music.ogg),
+      bytes:hosted?.music.ogg?.sizes.reduce((a,b)=>a+b,0)}};
+  }
+
+  async function supplement(game: GameId, version: GameVersion, files: readonly File[], signal?: AbortSignal) {
+    const current = (await acquisition.readCurrent(game,{gameVersion:version})).generation;
+    if (!current) throw Error(t('installResources.dataFirst'));
+    const descriptor: PackageDescriptor = structuredClone(current.descriptor), payloads = new Map<string,Blob>();
+    for (const file of files) {
+      checkPreparationAbort(signal);
+      if (file.size<=0 || file.size>64*1024*1024) throw Error(t('package.invalidDataSize'));
+      let target: string | undefined, language: string | undefined;
+      if (/\.(ttc|ttf|otf)$/i.test(file.name)) {
+        if (!['msgothic.ttc','unifont.otf'].includes(file.name.toLowerCase()) ||
+          !['ttcf','OTTO','\0\x01\0\0','true'].includes(await file.slice(0,4).text())) throw Error(t('installResources.invalidFile',{name:file.name}));
+        target='/'+file.name.toLowerCase();
+      } else if (/\.ogg$/i.test(file.name)) {
+        if (await file.slice(0,4).text()!=='OggS') throw Error(t('installResources.invalidFile',{name:file.name}));
+        const id=runtimeOggFileIds(descriptor).find(id=>descriptor.files[id].target.split('/').at(-1)===file.name);
+        if (!id) throw Error(t('installResources.invalidFile',{name:file.name}));
+        target=descriptor.files[id].target;
+      } else if (/\.zip$/i.test(file.name)) {
+        const entries=await parseStoredZip(file), content: Record<string,Uint8Array>={};
+        if (entries.size>4096 || [...entries.values()].reduce((sum,entry)=>sum+entry.uncompressedSize,0)>64*1024*1024)
+          throw Error(t('package.invalidDataSize'));
+        for (const [name,entry] of entries) {checkPreparationAbort(signal); content[name]=await readStoredZipEntry(file,entry);}
+        const manifest=JSON.parse(new TextDecoder().decode(content['manifest.json']));
+        const validated=validateStaticLanguagePackEntries(content,{game,language:manifest.language});
+        language=validated.manifest.language;
+        target=`/language-packs/${language}.zip`;
+      } else throw Error(t('installResources.invalidFile',{name:file.name}));
+      const hash=await sha256Hex(file);
+      const id=Object.keys(descriptor.files).find(id=>descriptor.files[id].target===target) ?? `local-${hash.slice(0,24)}`;
+      descriptor.files[id]={revision:hash,source:file.name,target,bytes:file.size,sha256:hash};
+      payloads.set(id,file);
+      if (language) {
+        const component=descriptor.components.language ??= {type:'language',entries:[]};
+        component.entries=[...(component.entries ?? []).filter(entry=>entry.id!==language),{id:language,file:id}];
+      } else if (target.endsWith('.ogg')) {
+        const component=descriptor.components.ogg ??= {type:'ogg',files:[]};
+        component.files=[...new Set([...(component.files??[]),id])];
+      } else descriptor.base.files=[...new Set([...descriptor.base.files,id])];
+    }
+    const result=await installPackageFromAcquisition({descriptor,source:'local',reuseCurrent:true,
+      expectedGenerationId:current.id,signal,desiredFileIds:[...Object.keys(current.files),...payloads.keys()],
+      acquire:async(id:string)=>payloads.get(id)??null});
+    await acquisition.refreshInstalled(game); return result.generation;
+  }
+
+  async function importFiles(game: GameId, version: GameVersion, files: readonly File[], signal?: AbortSignal, archivePassword?: string) {
+    if (!files.length) return;
+    // A standalone language ZIP has its own manifest. Game Package and retail
+    // archives continue through the established package/archive validators.
+    const extras: File[]=[], data:File[]=[];
+    for (const file of files) {
+      let language=false;
+      if (/\.zip$/i.test(file.name) && file.size<=64*1024*1024) {
+        const entries=await parseStoredZip(file); const entry=entries.get('manifest.json');
+        if (entry && entry.uncompressedSize<=1024*1024) {
+          try {language=JSON.parse(new TextDecoder().decode(await readStoredZipEntry(file,entry))).schema==='eagler-touhou/thcrap-static-pack/1';} catch {}
+        }
+      }
+      (language || /\.(ttc|otf|ttf|ogg)$/i.test(file.name) ? extras : data).push(file);
+    }
+    if (data.length) {
+      const fonts=extras.filter(file=>/\.(ttc|otf|ttf)$/i.test(file.name));
+      // Retail conversion accepts fonts alongside DAT. Prepared Package ZIPs
+      // already declare their required resources and must validate unchanged.
+      const original=version==='original' && await (await import('./retail-input-archive')).isOriginalGameSelection(data);
+      if (original) {
+        await acquisition.importFiles(game,[...data,...fonts],{signal,archivePassword});
+        for (const font of fonts) extras.splice(extras.indexOf(font),1);
+      } else await acquisition.importFiles(game,data,{signal,archivePassword});
+    }
+    if (extras.length) {
+      const task=acquisition.getOriginalMusicTask(game);
+      if (task && !task.getSnapshot().done) await task.done;
+      await supplement(game,version,extras,signal);
+    }
+    return acquisition.readCurrent(game,{gameVersion:version});
+  }
+
+  async function download(job: GameDownload, options: DownloadRun, packageFetch: typeof fetch) {
+    const {game,version}=job, {signal}=options;
+    const result=await acquisition.acquire({productId:game,gameVersion:version,music:'none',language:'ja',signal,
+      onPackageTotals:options.onTotals,packageFetch});
+    if (result.kind!=='managed') throw Error(t('package.unavailable'));
+    let generation=result.generation;
+    const publication=await acquisition.getPublication(version,signal);
+    const hostManifest=acquisition.getMetadata().siteManifest;
+    const product=PRODUCT_GAMES[game];
+    const required='requiredShared' in product?product.requiredShared:['/msgothic.ttc','/unifont.otf'];
+    const fonts:File[]=[];
+    for (const target of required) {
+      if (generation.descriptor.base.files.some(id=>generation.descriptor.files[id].target===target && generation.files[id]?.objectId)) continue;
+      const path=(target==='/msgothic.ttc'?hostManifest?.shared.vanillaFont:hostManifest?.shared.unicodeFont) ??
+        (hostManifest?.shared.resourceMode==='external'?'shared'+target:undefined);
+      if (hostManifest?.shared.resourceMode==='import' || !path) throw Error(t('package.missingRequiredResource',{resource:target.slice(1)}));
+      const response=await packageFetch(new URL(path,baseUrl),{signal,cache:'reload'});
+      if (!response.ok) throw Error(`${target}: HTTP ${response.status}`);
+      fonts.push(new File([await response.blob()],target.slice(1)));
+    }
+    if (fonts.length) generation=await supplement(game,version,fonts,signal);
+    if (job.music && !('embeddedOgg' in PRODUCT_GAMES[game].musicRuntime && PRODUCT_GAMES[game].musicRuntime.embeddedOgg)) {
+      let ids=runtimeOggFileIds(generation.descriptor);
+      if (ids.length && ids.some(id=>!generation.files[id]?.objectId) &&
+        publication.catalog?.games[game]?.revision===generation.descriptor.revision) {
+        const installed=await acquisition.installPublished(game,{...publication,gameVersion:version,signal,
+          addFileIds:ids,preserveLocalSource:true,expectedGenerationId:generation.id,fetchImpl:packageFetch,onTotals:options.onTotals});
+        generation=installed.generation;
+      }
+      else if ((!ids.length || ids.some(id=>!generation.files[id]?.objectId)) && hostManifest?.shared.resourceMode!=='import') {
+        // A raw DAT import has its own DATA identity. Add only the soundtrack
+        // from this game's publication, preserving every imported base object.
+        const published=publication.catalog?.games[game]
+          ? await fetchPublishedPackage(game,{...publication,signal,fetchImpl:packageFetch}) : null;
+        const pack=hostManifest?.games[game]?.music.ogg;
+        const soundtrack=published ? runtimeOggFileIds(published.descriptor).map(id=>({declaration:published.descriptor.files[id],
+          url:new URL(published.descriptor.files[id].source,published.descriptorUrl).href}))
+          : (pack?.files??[]).map((name,index)=>({declaration:{source:name,target:`${product.package.musicMounts.ogg}/${name}`,
+            bytes:pack!.sizes[index],sha256:pack!.sha256[index],revision:pack!.version},
+            url:new URL(name,new URL(typeof pack!.base==='string'?pack!.base:'./',baseUrl)).href}));
+        if (soundtrack.length) {
+          const descriptor=structuredClone(generation.descriptor), urls=new Map<string,string>();
+          const selected:string[]=[];
+          for (const [index,{declaration,url}] of soundtrack.entries()) {
+            if (!declaration.sha256 || declaration.bytes==null) throw Error(t('music.manifestInvalid'));
+            const id=ids.find(id=>descriptor.files[id].target===declaration.target)??`optional-ogg-${index}`;
+            descriptor.files[id]={...declaration};selected.push(id);
+            urls.set(id,url);
+          }
+          descriptor.components.ogg={type:'ogg',files:selected};
+          if (selected.length) {
+            const installed=await installPackageFromAcquisition({descriptor,source:'local',reuseCurrent:true,signal,
+              expectedGenerationId:generation.id,desiredFileIds:[...Object.keys(generation.files),...selected],onTotals:options.onTotals,
+              acquire:async(id:string)=>{
+                const url=urls.get(id);if (!url) return null;
+                const response=await packageFetch(url,{signal,cache:'no-store'});
+                if (!response.ok) throw Error(`${url}: HTTP ${response.status}`);
+                return response.blob();
+              }});
+            generation=installed.generation;ids=selected;
+          }
+        }
+      }
+      if (!ids.length || ids.some(id=>!generation.files[id]?.objectId)) throw Error(t('installResources.musicMissing'));
+    }
+    const host=acquisition.getMetadata().siteManifest?.games[game];
+    const catalog=buildLanguageCatalog({languageOptions:host?.languageOptions,legacyLanguages:host?.languages,generation,translate:t,priority:languagePriority});
+    for (const language of job.languages??[]) {
+      const entry=catalog.find(entry=>entry.id===language);
+      if (!entry?.pack && !entry?.packageObjectId) throw Error(t('installResources.languageMissing',{language}));
+      await prepareLanguagePack({game,entry:entry!,baseUrl,signal,translate:t,fetchImpl:packageFetch});
+    }
+    await acquisition.refreshInstalled(game);
+  }
+  return {plan,importFiles,download};
+}
+export type GameInstallation = ReturnType<typeof createGameInstallation>;

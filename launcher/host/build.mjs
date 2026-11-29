@@ -44,6 +44,9 @@ if (args["no-download"] !== undefined && ![true, "0", "1"].includes(args["no-dow
   throw new Error("--no-download must be 0 or 1");
 }
 const noDownload = args["no-download"] === true || args["no-download"] === "1";
+if (args['game-data-import-only'] !== undefined && ![true,'0','1'].includes(args['game-data-import-only'])) throw Error('--game-data-import-only must be 0 or 1');
+const gameDataImportOnly = args['game-data-import-only'] === true || args['game-data-import-only'] === '1';
+if (gameDataImportOnly && noDownload) throw Error('Use either --no-download or --game-data-import-only');
 if (args.output !== undefined && (!noDownload || typeof args.output !== "string" || !args.output.trim())) {
   throw new Error("--output=PATH is available with --no-download");
 }
@@ -67,7 +70,7 @@ const { resolveHostFrontend, buildHostedSite, buildNoDownloadSite } = await impo
 await resolveHostFrontend({ projectRoot, siteUrl, serve: !buildOnly });
 const { layout, output } = noDownload
   ? await buildNoDownloadSite({ projectRoot, hostRoot, siteUrl, output: args.output, testBuild: args["test-build"] === undefined ? undefined : args["test-build"] === "1" })
-  : await buildHostedSite({ projectRoot, hostRoot, music, python, siteUrl });
+  : await buildHostedSite({ projectRoot, hostRoot, music, python, siteUrl, gameDataImportOnly });
 const siteDirectory = output ?? layout.site;
 if (noDownload) console.log(`[Build] Verified no-download site: ${siteDirectory}`);
 else await run(process.execPath, [

@@ -3,7 +3,7 @@ import type {GameVersion} from '../../src/contracts/package-read-models.mts';
 import type {NetworkActivitySnapshot} from '../../src/launcher/network-activity.mts';
 import type {PackageInstallTotals} from '../../package/package-installer.mjs';
 
-export interface GameDownload {game: GameId; version: GameVersion}
+export interface GameDownload {game: GameId; version: GameVersion; music?: boolean; languages?: readonly string[]}
 export interface GameDownloadFailure extends GameDownload {error: unknown}
 interface DownloadSnapshot {
   active: GameDownload | null;
@@ -100,7 +100,7 @@ export function createGameDownloads({download, onFailure}: {
     },
     retry(game: GameId) {
       const failed = snapshot.failed.find(item => item.game === game);
-      if (failed) enqueue({game: failed.game, version: failed.version});
+      if (failed) {const {error: _, ...job} = failed; enqueue(job);}
     },
     dispose() {disposed = true; current?.abort(); current = null; listeners.clear(); snapshot = idle;},
   };

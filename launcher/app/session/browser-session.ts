@@ -26,7 +26,8 @@ import {createDecisionStore, type DecisionOptions} from '../models/decisions';
 import {classifyPlayerMode, playerUsesGameInput, type PlayerMode} from '../models/player-mode';
 import {createGameUpdatePrompt, type GameUpdateContext} from '../models/game-update-prompt';
 import {createTransferModel} from '../models/transfer';
-import {createGameDownloads} from '../models/game-downloads';
+import {createGameDownloads, type GameDownload} from '../models/game-downloads';
+import {createGameInstallation} from '../services/game-installation';
 import {createGameInstallPreview, isLocalInstallPreview} from '../models/game-install-preview';
 import {createNetworkActivityTracker} from '../../src/launcher/network-activity.mts';
 import {createGameDataImportModel} from '../models/game-data-import';
@@ -110,6 +111,7 @@ export interface BrowserSessionSnapshot {
   metadataRevision: number;
   startupError: unknown | null;
   soloResourceCheck?: GameId | null;
+  installationJob?: GameDownload | null;
   roomLaunchStage: 'runtime' | 'path' | null;
   roomReloadPending?: boolean;
   replayViewer: boolean;
@@ -356,12 +358,21 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     onOriginalMusicFailure: (game, reason) => feedback.toast(`${game} | ${t('transfer.localOggPartialFailed', {reason})}`),
     requestPersistence: async () => {try {await window.navigator.storage?.persist?.();} catch {}}});
   const installPreview = isLocalInstallPreview(entryUrl, import.meta.env?.DEV === true) ? createGameInstallPreview(window) : null;
+  const installation = createGameInstallation({acquisition,baseUrl,translate:t});
   const downloads = createGameDownloads({
-    download: installPreview?.download ?? (async ({game, version}, {signal, onTotals, onNetwork}) => {
+    download: installPreview?.download ?? (async (job, options) => {
+      const {game}=job, {onNetwork}=options;
       const tracker = createNetworkActivityTracker({fetchImpl: fetchResource, onChange: onNetwork});
-      const result = await acquisition.acquire({productId: game, gameVersion: version, music: 'none', language: 'ja', signal, onPackageTotals: onTotals,
-        packageFetch: (input, init) => tracker.resourceFetch(input, init, packageNetworkMetadata(game, input, baseUrl, t))});
-      if (result.kind !== 'managed') throw new Error(t('package.unavailable'));
+      await installation.download(job,options,(input,init)=>tracker.resourceFetch(input,init,packageNetworkMetadata(game,input,baseUrl,t)));
+      if (job.music!==undefined || job.languages!==undefined) {
+        const target=settings.getSnapshot()?.gameId===game?settings:createGameSettingsModel({storage});
+        const context=settingsContext(game,snapshot.locale);
+        if (target===settings) target.refreshContext(context); else target.hydrate(context);
+        if (target.getGameVersion(game)===job.version) {
+          if (job.music!==undefined) target.setMusic(job.music?'ogg-stream':context.musicAvailability.midiAvailable?'midi':'none');
+          if (job.languages!==undefined) target.setLanguage(job.languages[0]??'ja');
+        }
+      }
     }),
     onFailure({game}, error) {
       feedback.toast(`${PRODUCT_GAMES[game].title} | ${t('downloadTasks.failed')} | ${errorText(error, t)}`, 5000);
@@ -1544,7 +1555,9 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
       if (command) await owner.send('spectator-playback', command);
     },
     room, titleNetwork, calibration, networkDiagnostics, appShell: appShellOwner, baseUrl, storage, mobile, metadata, settingsContext, acquisition, directory, gameData, transfer, startupError, startup, settings, gamepad, keyboardPreferences, th19Keyboard, th075Keyboard, th19Gamepad, th09LocalInput, touchLayout, preferences, feedback, decisions, nativeTouch, settingsActions,
-    readLocalSaves, downloads, installPreview, get cloudSync(){return cloudSync;},
+    readLocalSaves, downloads, installation, installPreview, get cloudSync(){return cloudSync;},
+    requestInstallation(job:GameDownload) {publish({installationJob:{...job}});},
+    dismissInstallation() {publish({installationJob:null});},
     subscribe(listener: () => void) {listeners.add(listener); return () => {listeners.delete(listener);};}, getSnapshot: () => snapshot,
     initialize, attachFrame, requestRuntimeClose, requestReplayManagerClose, launch, openReplayViewer, switchReplayProduct, exitRoomPlayerFullscreen,
     restoreRoomFromUrl,
