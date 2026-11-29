@@ -257,7 +257,8 @@ TEST(item_point_value_high_and_low) {
         ItemManager mgr;
         mgr.spawn_item(0.0f, 128.0f, 0.0f, 2, -1.5707964f, 2.2f);
         mgr.update(fix.collector);
-        CHECK_EQ(fix.score.score, 7);
+        CHECK_EQ(fix.score.score, 10);
+        CHECK(has_event(mgr, ItemEvent::Kind::ScorePopup, 100));
     }
     {
         Fixture fix(0.0f, 200.0f);
