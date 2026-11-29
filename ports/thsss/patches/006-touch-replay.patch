@@ -1,94 +1,10 @@
 From: PrepareGameSources
 Subject: 006-touch-replay.patch
 ---
-
-diff --git a/Shooting/GameState_ED.cs b/Shooting/GameState_ED.cs
-index ba6f077..1524140 100644
---- a/Shooting/GameState_ED.cs
-+++ b/Shooting/GameState_ED.cs
-@@ -51,6 +51,16 @@ internal class GameState_ED : BaseGameState, IGameState
- 			else
- 			{
- 				StageData.KClass.Hex2Key(num);
-+				if (StageData.Rep.TouchStream)
-+				{
-+					float dx;
-+					float dy;
-+					StageData.Rep.ReadTouch(out dx, out dy);
-+					if (StageData.MyPlane != null)
-+					{
-+						StageData.MyPlane.ApplyTouch(dx, dy);
-+					}
-+				}
- 			}
- 		}
- 		Background3D.Ctrl();
-
-diff --git a/Shooting/MenuGroup_ReplayNamer.cs b/Shooting/MenuGroup_ReplayNamer.cs
-index 1c8d95b..54171fa 100644
---- a/Shooting/MenuGroup_ReplayNamer.cs
-+++ b/Shooting/MenuGroup_ReplayNamer.cs
-@@ -180,7 +180,7 @@ internal class MenuGroup_ReplayNamer : BaseMenuGroup
- 			{
- 				repInfo.PlayerName += PlayerName[i];
- 			}
--			StageData.Rep.SaveRpy(".\\Replay\\thSSS_" + RepMenuItem.Name + ".rpy", repInfo);
-+			StageData.Rep.SaveRpy(Replay.SlotPath(RepMenuItem.Name, StageData.Rep.TouchStream), repInfo);
- 			RepMenuItem.Description = ((DescriptionMenuItem)MenuTilte).Description;
- 			OnRemoveMenu = TimeMain + 20;
- 			TransparentVelocity = -15f;
-
-diff --git a/Shooting/MenuGroup_ReplaySaver.cs b/Shooting/MenuGroup_ReplaySaver.cs
-index fad3566..830209b 100644
---- a/Shooting/MenuGroup_ReplaySaver.cs
-+++ b/Shooting/MenuGroup_ReplaySaver.cs
-@@ -23,7 +23,7 @@ internal class MenuGroup_ReplaySaver : BaseMenuGroup
- 			menuItem.Position = new PointF(x, BoundRect.Top + 10);
- 			menuItem.DestPoint = new PointF(x, num);
- 			num += 17f;
--			((DescriptionMenuItem)menuItem).Description = SetDescroption(".\\Replay\\thSSS_" + menuItem.Name + ".rpy");
-+			((DescriptionMenuItem)menuItem).Description = SetDescroption(Replay.ResolveSlotPath(menuItem.Name));
- 		}
- 		MenuItemList[MenuSelectIndex].Selected = true;
- 	}
-@@ -99,7 +99,7 @@ internal class MenuGroup_ReplaySaver : BaseMenuGroup
- 			{
- 				ReplayInfo repInfo = StageData.GlobalData.LastState.StageData.RepInfo;
- 				repInfo.PlayerName = "autosave";
--				StageData.Rep.SaveRpy(".\\Replay\\AutoSave.rpy", repInfo);
-+				StageData.Rep.SaveRpy(Replay.AutoSavePath(StageData.Rep.TouchStream), repInfo);
- 			}
- 			StageData.StateSwitchData = new StateSwitchDataPackage
- 			{
-
-diff --git a/Shooting/MenuGroup_ReplayStageSelect.cs b/Shooting/MenuGroup_ReplayStageSelect.cs
-index 5a53011..7832876 100644
---- a/Shooting/MenuGroup_ReplayStageSelect.cs
-+++ b/Shooting/MenuGroup_ReplayStageSelect.cs
-@@ -36,7 +36,7 @@ internal class MenuGroup_ReplayStageSelect : BaseMenuGroup
- 			menuItem.DestPoint = new PointF(x, num);
- 			num += 17f;
- 		}
--		string text = ".\\Replay\\thSSS_" + RepIndex + ".rpy";
-+		string text = Replay.ResolveSlotPath(RepIndex);
- 		if (File.Exists(text))
- 		{
- 			ReplayInfo replayInfo = Replay.ReadTitle(text);
-@@ -98,7 +98,7 @@ internal class MenuGroup_ReplayStageSelect : BaseMenuGroup
- 		if (((DescriptionMenuItem)MenuItemList[MenuSelectIndex]).Description != "----------")
- 		{
- 			StageData.SoundPlay("se_ok00.wav");
--			string fileName = ".\\Replay\\thSSS_" + RepIndex + ".rpy";
-+			string fileName = Replay.ResolveSlotPath(RepIndex);
- 			StageData.Rep.LoadRpy(fileName);
- 			ReplayInfo replayInfo = Replay.ReadTitle(fileName);
- 			StageData.RepInfo = replayInfo;
-
 diff --git a/Shooting/Replay.cs b/Shooting/Replay.cs
-index 375a193..b093be5 100644
 --- a/Shooting/Replay.cs
 +++ b/Shooting/Replay.cs
-@@ -10,6 +10,8 @@ public class Replay
+@@ -10,6 +10,8 @@
  
  	private string FileName { get; set; }
  
@@ -97,7 +13,7 @@ index 375a193..b093be5 100644
  	public long DataPosition
  	{
  		get
-@@ -22,7 +24,32 @@ public class Replay
+@@ -22,7 +24,32 @@
  		}
  	}
  
@@ -131,7 +47,7 @@ index 375a193..b093be5 100644
  
  	public static ReplayInfo ReadTitle(string fileName)
  	{
-@@ -44,12 +71,27 @@ public class Replay
+@@ -44,12 +71,27 @@
  				Rank = (DifficultLevel)Convert.ToInt32(array[num + 7]),
  				StartStage = array[num + 8],
  				LastStage = array[num + 9],
@@ -147,7 +63,7 @@ index 375a193..b093be5 100644
 +			}
 +			if (i < array.Length && array[i].StartsWith("Prac=", StringComparison.Ordinal))
 +			{
-+				Thsss.Browser.PracticeSession.RestoreTrailer(array[i]);
++				replayInfo.PracticeTrailer = array[i];
 +				i++;
 +			}
 +			for (; i < array.Length; i++)
@@ -161,7 +77,7 @@ index 375a193..b093be5 100644
  				MyPlaneInfo item = new MyPlaneInfo
  				{
  					Life = Convert.ToInt32(array2[0]),
-@@ -87,28 +129,62 @@ public class Replay
+@@ -87,28 +129,62 @@
  		ReplayData.WriteByte(value);
  	}
  
@@ -232,7 +148,7 @@ index 375a193..b093be5 100644
  			tmp += repInfo.PlayerName;
  			tmp += "\r\n";
  			tmp += DateTime.Now.Date.ToString("yy'/'MM'/'dd");
-@@ -119,71 +195,45 @@ public class Replay
+@@ -119,71 +195,45 @@
  			tmp += "\r\n";
  			tmp += repInfo.WeaponType.ToString();
  			tmp += "\r\n";
@@ -323,17 +239,93 @@ index 375a193..b093be5 100644
  		FileInfo fileInfo = new FileInfo(fileName);
  		ReplayData = fileInfo.OpenRead();
  	}
-
 diff --git a/Shooting/ReplayInfo.cs b/Shooting/ReplayInfo.cs
-index 2a762a1..ca8fa8e 100644
 --- a/Shooting/ReplayInfo.cs
 +++ b/Shooting/ReplayInfo.cs
-@@ -24,5 +24,7 @@ public class ReplayInfo
+@@ -24,5 +24,9 @@
  
  	public string SlowRate;
  
 +	public bool TouchDelta;
 +
++	public string PracticeTrailer;
++
  	public List<MyPlaneInfo> MyPlaneData = new List<MyPlaneInfo>();
  }
-
+diff --git a/Shooting/GameState_ED.cs b/Shooting/GameState_ED.cs
+--- a/Shooting/GameState_ED.cs
++++ b/Shooting/GameState_ED.cs
+@@ -51,6 +51,16 @@
+ 			else
+ 			{
+ 				StageData.KClass.Hex2Key(num);
++				if (StageData.Rep.TouchStream)
++				{
++					float dx;
++					float dy;
++					StageData.Rep.ReadTouch(out dx, out dy);
++					if (StageData.MyPlane != null)
++					{
++						StageData.MyPlane.ApplyTouch(dx, dy);
++					}
++				}
+ 			}
+ 		}
+ 		Background3D.Ctrl();
+diff --git a/Shooting/MenuGroup_ReplaySaver.cs b/Shooting/MenuGroup_ReplaySaver.cs
+--- a/Shooting/MenuGroup_ReplaySaver.cs
++++ b/Shooting/MenuGroup_ReplaySaver.cs
+@@ -23,7 +23,7 @@
+ 			menuItem.Position = new PointF(x, BoundRect.Top + 10);
+ 			menuItem.DestPoint = new PointF(x, num);
+ 			num += 17f;
+-			((DescriptionMenuItem)menuItem).Description = SetDescroption(".\\Replay\\thSSS_" + menuItem.Name + ".rpy");
++			((DescriptionMenuItem)menuItem).Description = SetDescroption(Replay.ResolveSlotPath(menuItem.Name));
+ 		}
+ 		MenuItemList[MenuSelectIndex].Selected = true;
+ 	}
+@@ -99,7 +99,7 @@
+ 			{
+ 				ReplayInfo repInfo = StageData.GlobalData.LastState.StageData.RepInfo;
+ 				repInfo.PlayerName = "autosave";
+-				StageData.Rep.SaveRpy(".\\Replay\\AutoSave.rpy", repInfo);
++				StageData.Rep.SaveRpy(Replay.AutoSavePath(StageData.Rep.TouchStream), repInfo);
+ 			}
+ 			StageData.StateSwitchData = new StateSwitchDataPackage
+ 			{
+diff --git a/Shooting/MenuGroup_ReplayNamer.cs b/Shooting/MenuGroup_ReplayNamer.cs
+--- a/Shooting/MenuGroup_ReplayNamer.cs
++++ b/Shooting/MenuGroup_ReplayNamer.cs
+@@ -180,7 +180,7 @@
+ 			{
+ 				repInfo.PlayerName += PlayerName[i];
+ 			}
+-			StageData.Rep.SaveRpy(".\\Replay\\thSSS_" + RepMenuItem.Name + ".rpy", repInfo);
++			StageData.Rep.SaveRpy(Replay.SlotPath(RepMenuItem.Name, StageData.Rep.TouchStream), repInfo);
+ 			RepMenuItem.Description = ((DescriptionMenuItem)MenuTilte).Description;
+ 			OnRemoveMenu = TimeMain + 20;
+ 			TransparentVelocity = -15f;
+diff --git a/Shooting/MenuGroup_ReplayStageSelect.cs b/Shooting/MenuGroup_ReplayStageSelect.cs
+--- a/Shooting/MenuGroup_ReplayStageSelect.cs
++++ b/Shooting/MenuGroup_ReplayStageSelect.cs
+@@ -36,7 +36,7 @@
+ 			menuItem.DestPoint = new PointF(x, num);
+ 			num += 17f;
+ 		}
+-		string text = ".\\Replay\\thSSS_" + RepIndex + ".rpy";
++		string text = Replay.ResolveSlotPath(RepIndex);
+ 		if (File.Exists(text))
+ 		{
+ 			ReplayInfo replayInfo = Replay.ReadTitle(text);
+@@ -98,9 +98,10 @@
+ 		if (((DescriptionMenuItem)MenuItemList[MenuSelectIndex]).Description != "----------")
+ 		{
+ 			StageData.SoundPlay("se_ok00.wav");
+-			string fileName = ".\\Replay\\thSSS_" + RepIndex + ".rpy";
++			string fileName = Replay.ResolveSlotPath(RepIndex);
+ 			StageData.Rep.LoadRpy(fileName);
+ 			ReplayInfo replayInfo = Replay.ReadTitle(fileName);
++			Thsss.Browser.PracticeSession.ApplyReplayTrailer(replayInfo.PracticeTrailer);
+ 			StageData.RepInfo = replayInfo;
+ 			string text;
+ 			if (MenuSelectIndex >= 6)

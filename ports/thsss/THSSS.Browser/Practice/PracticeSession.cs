@@ -64,6 +64,25 @@ namespace Thsss.Browser
 				+ "," + Life + "," + Spell + "," + Power;
 		}
 
+		public static void ClearReplayTools()
+		{
+			Enabled = false;
+			Invulnerable = false;
+			DisableBomb = false;
+			IgnoreFocusLoss = false;
+			Life = -1;
+			Spell = -1;
+			Power = -1;
+			Warp = "";
+			ResourcesPending = false;
+		}
+
+		public static void ApplyReplayTrailer(string line)
+		{
+			ClearReplayTools();
+			RestoreTrailer(line);
+		}
+
 		public static void RestoreTrailer(string line)
 		{
 			if (string.IsNullOrEmpty(line) || !line.StartsWith("Prac=1,", StringComparison.Ordinal)) return;

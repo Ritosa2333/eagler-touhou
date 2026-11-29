@@ -5897,10 +5897,10 @@
       "game": "thsss",
       "variant": "normal",
       "directory": "ports/thsss",
-      "sourceDigest": "643f33f9ca22a02cc50f5958638d93443729e7b129725f3d43dd6c0aee6f2725",
+      "sourceDigest": "817bf9a21f724977160bba02522bf77f5a20fcefeb03c05e8fa206e742e6459f",
       "sourceSelection": "build-entrypoint",
       "dependencies": [],
-      "translationUnits": 656,
+      "translationUnits": 669,
       "features": {
         "thcrap": false,
         "thprac": true
@@ -6068,7 +6068,7 @@
           ],
           "environment": "CachyOS; .NET SDK 10.0.404; wasm-tools 10.0.115/10.0.100; Node v24.22.1; Bun 1.4.4",
           "evidence": {
-            "sha256": "4e719e4cdbf9c07162c31aa82e6e7ad0365129470e2ca4ef12fcf8997fa5f6c3"
+            "sha256": "e7a688a95c8eb7b8135c53cb244d980167fab10fac63e8c039586417581308e4"
           }
         },
         {
@@ -6086,11 +6086,11 @@
           ],
           "environment": "CachyOS; .NET SDK 10.0.404; wasm-tools 10.0.115/10.0.100; Node v24.22.1; Bun 1.4.4",
           "evidence": {
-            "sha256": "b9f2ef31a3a54a240d8489eb5437a08cf33e0d6187b328242abfe76049475a00",
+            "sha256": "02e2719993f47810274a710c3f9478c9ed511953eb96bf6ded961d971f8c9bbc",
             "files": {
               "THSSS.Browser.wasm": {
-                "bytes": 6029938,
-                "sha256": "4e719e4cdbf9c07162c31aa82e6e7ad0365129470e2ca4ef12fcf8997fa5f6c3"
+                "bytes": 6111708,
+                "sha256": "e7a688a95c8eb7b8135c53cb244d980167fab10fac63e8c039586417581308e4"
               },
               "directory-keyboard.mjs": {
                 "bytes": 1797,
@@ -6101,8 +6101,8 @@
                 "sha256": "8d052e81c70f79bb76e76211ecffbb4cb46158325a8acf2c8ccd291e0d1946b6"
               },
               "shell.mjs": {
-                "bytes": 171717,
-                "sha256": "af5bb562c03cd2e4d4516cd2d3661dbe479d586c3bd8d9e6a290d424c0a500c2"
+                "bytes": 186322,
+                "sha256": "02e2719993f47810274a710c3f9478c9ed511953eb96bf6ded961d971f8c9bbc"
               },
               "thsss.html": {
                 "bytes": 616,

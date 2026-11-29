@@ -86,6 +86,7 @@ namespace Shooting
 			THSSS.Observe.RngTape.Load("RngTape.txt");
 #endif
 			var info = Replay.ReadTitle(native);
+			Thsss.Browser.PracticeSession.ApplyReplayTrailer(info.PracticeTrailer);
 			string state;
 			int planeIndex;
 			if (!TryResolve(info, stageId, out state, out planeIndex) || !GameStatesDictionary.ContainsKey(state))
