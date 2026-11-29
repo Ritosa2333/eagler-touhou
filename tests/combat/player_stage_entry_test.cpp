@@ -89,6 +89,35 @@ TEST(continuing_stage_does_not_apply_cold_entry_power) {
     CHECK_EQ(battle.option_count, 2);
 }
 
+TEST(initial_focus_changes_movement_after_four_frames) {
+    Provider provider;
+    Host host;
+    SessionState progress;
+    HudPlayerState player;
+    HudScoreState score;
+    StageBattle battle;
+    provider.names = &battle.sim.anim_list;
+    const float speed = 4.5f;
+    const float focused_speed = 2.f;
+    std::memcpy(provider.sht.data() + 0x10, &speed, sizeof speed);
+    std::memcpy(provider.sht.data() + 0x14, &focused_speed, sizeof focused_speed);
+    CHECK(battle.load(provider, "stage.ecl", 2, host, progress, player, score, nullptr, "player.sht"));
+    auto enemy = std::make_unique<StageEnemy>();
+    enemy->serial = enemy->script_id = 9999;
+    enemy->position[0] = enemy->position[1] = 1000.f;
+    battle.sim.enemies.push_back(std::move(enemy));
+    GameInput input;
+    input.update(0x18);
+    for (int frame = 1; frame <= 4; ++frame) {
+        CHECK(battle.step(input));
+        CHECK(!battle.focus);
+        CHECK_EQ(battle.player_y, 400.f - frame * speed);
+    }
+    CHECK(battle.step(input));
+    CHECK(battle.focus);
+    CHECK_EQ(battle.player_y, 380.f);
+}
+
 TEST(power_item_rebuilds_options_during_collection_without_extra_movement) {
     Provider provider;
     Host host;
