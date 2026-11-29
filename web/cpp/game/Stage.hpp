@@ -24,6 +24,7 @@
 #include "Std.hpp"
 #include "Types.hpp"
 
+#include <array>
 #include <functional>
 #include <string>
 #include <vector>
@@ -122,13 +123,14 @@ public:
     Vec3 at() const;
 
 private:
+    std::array<std::vector<size_t>, 12> instances_by_layer_;
     // 0x40af70：画第 layer 层——先 0x40c280 的层精灵（无雾、Z 关），再逐实例 × 四边形的面 VM
     //（写入 entity_offset / 尺寸缩放后立即绘制：同一面 VM 被多个实例复用）；实例先过 0x40a7d0 视锥剔除
     void draw_layer(int layer, AnmManager& manager, AnmRenderer& renderer, Camera& global_camera, const ScreenShakeOffset& shake);
     void draw_layer_sprites(int layer, AnmManager& manager, AnmRenderer& renderer, Camera& global_camera, const ScreenShakeOffset& shake);
     // 0x40a7d0：实例中心超过绘制距离，或包围盒 16 个采样点投影后与场地矩形 [0,384]×[0,448] 不相交 → 剔除
     bool instance_visible(const StdObject& object, const Vec3& instance_pos, const Camera& camera,
-                          const AnmGeometry& geometry) const;
+                          const AnmGeometry& geometry, const float camera_transform[16]) const;
     // 0x409f90 / 0x40a410 开头共用：抖动偏移写进相机、整体抄到全局、0x43c940 建矩阵并切换
     void look_through_stage_camera(AnmRenderer& renderer, Camera& global_camera, const ScreenShakeOffset& shake);
     // 0x409f90 中段：bit2（新关淡入）下的启用位与白闪

@@ -63,6 +63,12 @@ using StageCamera = Camera;
 namespace matrix {
 void identity(float m[16]);
 void multiply(float out[16], const float a[16], const float b[16]);   // D3DXMatrixMultiply(out, a, b)
+inline void multiply_row(float out[4], const float row[4], const float matrix[16]) {
+    for (int j = 0; j < 4; ++j) {
+        out[j] = row[0] * matrix[j] + row[1] * matrix[4 + j] +
+                 row[2] * matrix[8 + j] + row[3] * matrix[12 + j];
+    }
+}
 void rotation_x(float m[16], float angle);
 void rotation_y(float m[16], float angle);
 void rotation_z(float m[16], float angle);

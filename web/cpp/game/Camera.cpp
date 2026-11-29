@@ -14,10 +14,7 @@ void identity(float m[16]) {
 void multiply(float out[16], const float a[16], const float b[16]) {
     float r[16];
     for (int i = 0; i < 4; ++i) {
-        for (int j = 0; j < 4; ++j) {
-            r[i * 4 + j] = a[i * 4 + 0] * b[0 * 4 + j] + a[i * 4 + 1] * b[1 * 4 + j] +
-                           a[i * 4 + 2] * b[2 * 4 + j] + a[i * 4 + 3] * b[3 * 4 + j];
-        }
+        multiply_row(r + i * 4, a + i * 4, b);
     }
     for (int k = 0; k < 16; ++k) out[k] = r[k];
 }
