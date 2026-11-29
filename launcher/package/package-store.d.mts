@@ -41,6 +41,7 @@ export function readCurrentPackageGeneration(
   options?: { indexedDBFactory?: IDBFactory; gameVersion?: "original" | "beauty" },
 ): Promise<CurrentPackageGeneration>;
 
+export function uninstallPackage(game:string,options?:{gameVersion?:'original'|'beauty';expectedGenerationId?:string;indexedDBFactory?:IDBFactory}):Promise<void>;
 export function garbageCollectPackageStore(options?: {
   indexedDBFactory?: IDBFactory;
   now?: number;

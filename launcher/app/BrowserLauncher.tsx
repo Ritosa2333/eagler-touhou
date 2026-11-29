@@ -27,6 +27,7 @@ import {GameDataImportWindows} from './components/player/GameDataImportWindows';
 import {LoadingActivity} from './ui/loading-activity';
 import {GameInstallPage, GameInstallShortcut, GameInstallSidebarProgress} from './components/launcher/GameInstallProgress';
 import {GameInstallDialog} from './components/launcher/GameInstallDialog';
+import {LocalResourceManager} from './components/launcher/LocalResourceManager';
 import {BeautyPackManager} from './components/launcher/BeautyPackManager';
 import {MultiplayerQuickChat} from './components/player/MultiplayerQuickChat';
 import {PlayerControls} from './components/player/PlayerControls';
@@ -327,7 +328,7 @@ function SessionLaunchActions({session}: {session: BrowserSession}) {
       } else session.requestInstallation(job);
     }}}
     secondary={preview && ready ? {id: 'installPreviewAgain', label: t('downloadTasks.previewAgain'), icon: 'repeat', onClick: () => session.downloads.enqueue(job)}
-      : {id: 'gamePackageImport', label: t('action.import'), onClick: () => navigation.openInfoDialog('gameDataImportDialog')}}/>;
+      : {id: 'gamePackageImport', label: t('localResources.title'), onClick: () => navigation.openInfoDialog('gameDataImportDialog')}}/>;
 }
 function SessionOverlays({session, firstUse, assetUrl, onDonationUnavailable, network, onNetworkRunning}: {
   session: BrowserSession; firstUse: React.RefObject<FirstUseNoticeHandle | null>;
@@ -369,8 +370,10 @@ function SessionOverlays({session, firstUse, assetUrl, onDonationUnavailable, ne
   useLayoutEffect(() => {if (navigation.directoryFormMode) session.directory.restoreFormMode(navigation.directoryFormMode);}, [session, navigation.directoryFormMode]);
   const importFallback = useStoreSelector(session.metadata, value => value.siteManifest?.shared.gameDataFallback);
   return <><input id="fileInput" type="file" hidden/>{!playerOpen && <GameInstallShortcut downloads={session.downloads} assetUrl={assetUrl} fallback={importFallback}/>}<FullscreenTransient><ServerStatusNote session={session}/><Feedback model={session.feedback}/><StartupError model={session.startupError}/>
-    <GameDataImportWindows model={session.gameData} assetUrl={assetUrl} getRuntimeReady={() => session.getRuntime()?.getSnapshot().ready === true}
-      manualOpen={navigation.infoDialogOpen('gameDataImportDialog')} onManualClose={() => navigation.closeInfoDialog('gameDataImportDialog')}/></FullscreenTransient>
+    <GameDataImportWindows model={session.gameData} assetUrl={assetUrl} getRuntimeReady={() => session.getRuntime()?.getSnapshot().ready === true}/></FullscreenTransient>
+    {navigation.infoDialogOpen('gameDataImportDialog') && session.settings.getSnapshot() && <LocalResourceManager session={session}
+      job={{game:session.settings.getSnapshot()!.gameId,version:session.settings.getSnapshot()!.gameVersion}}
+      onClose={()=>navigation.closeInfoDialog('gameDataImportDialog')}/>}
     {navigation.context === 'lobby' && <NetworkDiagnosticsDialog model={session.networkDiagnostics} ref={network} open={navigation.infoDialogOpen('lobbyNetworkDialog')} onCloseRequest={() => navigation.closeInfoDialog('lobbyNetworkDialog')}
       getRelayUrl={() => {const relay = session.directory.getSnapshot().siteManifest?.shared.netplayRelay; return relay ? buildMultiplayerDiagnosticRelayUrl(relay) : '';}} onRunningChange={onNetworkRunning}/>}
     {navigation.context === 'lobby' && <DirectoryRoomDialog service={session.directory} assetUrl={assetUrl} open={navigation.directoryFormMode !== null} onCloseRequest={navigation.closeDirectoryForm}

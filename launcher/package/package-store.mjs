@@ -619,6 +619,17 @@ export async function releasePackageGeneration(leaseId, { indexedDBFactory } = {
   }, indexedDBFactory);
 }
 
+export async function uninstallPackage(game, {gameVersion = 'original', expectedGenerationId, indexedDBFactory} = {}) {
+  return withPackageDb(async db => {
+    const transaction=db.transaction(PACKAGE_INSTALLATIONS,'readwrite'),done=transactionDone(transaction);
+    const store=transaction.objectStore(PACKAGE_INSTALLATIONS),slot=packageInstallationKey(game,gameVersion);
+    const current=await requestResult(store.get(slot));
+    if (current?.pendingGeneration || current?.currentGeneration !== expectedGenerationId) throw Error('Package installation changed');
+    store.delete(slot);
+    await done;
+  },indexedDBFactory);
+}
+
 export async function garbageCollectPackageStore({ indexedDBFactory, now = Date.now(), leaseStaleMs = LEASE_STALE_MS } = {}) {
   return withPackageDb(async db => {
     const transaction = db.transaction([PACKAGE_INSTALLATIONS, PACKAGE_GENERATIONS, PACKAGE_OBJECTS, PACKAGE_LEASES], "readwrite");

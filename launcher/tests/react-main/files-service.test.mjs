@@ -86,6 +86,21 @@ function fixture({ready = true, launched = false, confirm = true, corrupt = fals
 }
 const save = () => new File([new Uint8Array([3, 7, 9])], 'any.dat');
 
+test('local file manager lists saves/config, exports config and deletes only the chosen file',async()=>{
+  const f=fixture();f.stored.set('score.dat',[1,2]);f.stored.set('config.dat',[3]);f.stored.set('replay/th06_01.rpy',[9]);
+  assert.deepEqual((await f.actions.manage('th06','list')).map(entry=>entry.path),['score.dat','config.dat']);
+  await f.actions.manage('th06','download','config.dat');assert.equal(f.downloads[0].name,'config.dat');
+  await f.actions.manage('th06','delete','config.dat');
+  assert.equal(f.stored.has('config.dat'),false);assert.ok(f.stored.has('score.dat'));assert.ok(f.stored.has('replay/th06_01.rpy'));
+  await assert.rejects(f.actions.manage('th06','delete','../score.dat'),/runtime.invalidFileEntry/);
+});
+
+test('local file manager imports a config through the exclusive Runtime writer',async()=>{
+  const f=fixture();f.pick(new File([Uint8Array.of(7,8)],'config.dat'));
+  await f.actions.manage('th06','import');assert.deepEqual(f.stored.get('config.dat'),[7,8]);
+  assert.ok(f.events.includes('restart:sync=false'));
+});
+
 for (const product of ['th15','th15mp']) test(`${product} save archive round-trips score and every Pointdevice slot`,async()=>{
  const f=fixture({launched:true});f.stored.set('scoreth15.dat',[1,2,3]);
  for(let character=0;character<4;character++)for(let difficulty=0;difficulty<5;difficulty++)f.stored.set(`autosave/save${character}_${difficulty}.dat`,[character,difficulty,7]);

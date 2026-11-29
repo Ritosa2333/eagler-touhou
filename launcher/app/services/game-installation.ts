@@ -10,6 +10,7 @@ import {canInstallGameData} from './metadata';
 import {prepareLanguagePack, languagePackCacheKey} from './language-pack';
 import {runtimeOggFileIds} from './game-music-selection';
 import {waitWithAbort} from './abort-signals';
+import {uninstallPackage,garbageCollectPackageStore} from '../../package/package-store.mjs';
 import {checkPreparationAbort, type PackageAcquisition} from './package-acquisition';
 import type {GameDownload, DownloadRun} from '../models/game-downloads';
 import type {Translate} from '../i18n';
@@ -228,6 +229,26 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
     }
     await acquisition.refreshInstalled(game);
   }
-  return {plan,importFiles,download};
+  async function remove(game:GameId,version:GameVersion,resourceId?:string) {
+    if (version==='original') await acquisition.stopOriginalMusic(game);
+    const {generation:current,installation}=await acquisition.readCurrent(game,{gameVersion:version});
+    if (current && (!resourceId || resourceId==='data')) await uninstallPackage(game,{gameVersion:version,expectedGenerationId:current.id});
+    else if (current) {
+      const descriptor=structuredClone(current.descriptor);
+      const removed=new Set(resourceId==='music'?runtimeOggFileIds(descriptor):Object.keys(descriptor.files).filter(id=>
+        descriptor.files[id].target===resourceId || descriptor.components.language?.entries?.some(entry=>entry.id===resourceId && entry.file===id)));
+      descriptor.base.files=descriptor.base.files.filter(id=>!removed.has(id));
+      await installPackageFromAcquisition({descriptor,source:installation?.source??'local',reuseCurrent:true,expectedGenerationId:current.id,
+        desiredFileIds:Object.keys(current.files).filter(id=>!removed.has(id)),acquire:async()=>null});
+    }
+    const cache=await globalThis.caches?.open('eagler-touhou-language-packs-v1');
+    if (cache) for(const key of await cache.keys()) {
+      const prefix=`/__eagler-language/${game}/`;
+      if (new URL(key.url).pathname.includes(prefix) && (!resourceId || resourceId==='data' || new URL(key.url).pathname.includes(prefix+resourceId+'/'))) await cache.delete(key);
+    }
+    await acquisition.refreshInstalled(game);
+    await garbageCollectPackageStore();
+  }
+  return {plan,importFiles,download,remove};
 }
 export type GameInstallation = ReturnType<typeof createGameInstallation>;

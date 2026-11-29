@@ -667,6 +667,11 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
     background.set(game, task); return task;
   }
   return Object.freeze({acquire, importPackage, importFiles, originalFileNames, getOriginalMusicTask: (game: GameId) => originalMusic.get(game)?.task,
+    async stopOriginalMusic(game:GameId) {
+      const owner=originalMusic.get(game);if (!owner) return;
+      owner.controller.abort();await owner.task.done.catch(()=>{});
+      if (originalMusic.get(game)===owner) originalMusic.delete(game);
+    },
     cancelOriginalImports() {for (const {controller} of originalMusic.values()) controller.abort(); originalMusic.clear();},
     startBackgroundUpdate, catalogUrl, fetchImpl, getPackageFetch, languageNetwork: network, installPublished,
     readCurrent, getGameVersion, getPublication, getCatalogUrl, getMetadata: () => metadata.getSnapshot(), refreshInstalled: installedChanged});

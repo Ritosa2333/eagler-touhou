@@ -1,4 +1,13 @@
 {
+  "localResources_title": "ローカルリソース管理",
+  "localResources_game": "ゲームリソース管理",
+  "localResources_files": "セーブ・設定ファイル管理",
+  "localResources_uninstall": "ゲームリソースをアンインストール",
+  "localResources_removeConfirm": "ローカルのゲームリソースを削除しますか？セーブ・設定ファイルには影響しません。後から再インポート・ダウンロードできます。",
+  "localResources_fileChangeConfirm": "ローカルのセーブ・設定ファイルを上書きまたは削除します。必要なファイルをバックアップしてから続行してください。",
+  "localResources_empty": "セーブ・設定ファイルが見つかりません。",
+  "localResources_downloadActive": "このゲームのダウンロードを中止するか、完了するまでお待ちください。",
+  "localResources_closeGame": "実行中のゲームを終了してからリソースを削除してください。",
   "installResources_missingTitle": "必須リソースがありません",
   "installResources_visit": "アクセス先",
   "installResources_missingRequired": "続行するには、ゲームの起動に必要な原作ゲームのリソースをインポートしてください。",

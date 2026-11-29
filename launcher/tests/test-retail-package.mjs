@@ -171,6 +171,21 @@ test('original import obtains shared fonts when resource downloads are enabled',
   });
 });
 
+test('resource removal keeps DATA until explicit uninstall and permits reimport',async()=>{
+  await withFontAcquisition(async({acquisition,files})=>{
+    const original=await acquisition.importFiles('th06',files);await acquisition.getOriginalMusicTask('th06').done;
+    const service=createGameInstallation({acquisition,baseUrl:'https://launcher.invalid/',translate:key=>key});
+    await service.remove('th06','original','/msgothic.ttc');
+    const remaining=(await acquisition.readCurrent('th06')).generation;
+    assert.equal(remaining.files['game-data'].objectId,original.files['game-data'].objectId);
+    assert.equal((await service.plan('th06','original')).required.find(item=>item.id==='/msgothic.ttc').ready,false);
+    await service.remove('th06','original');
+    assert.equal((await acquisition.readCurrent('th06')).generation,null);
+    await acquisition.importFiles('th06',files);await acquisition.getOriginalMusicTask('th06').done;
+    assert.ok((await acquisition.readCurrent('th06')).generation);
+  });
+});
+
 test('fully import-only sites never fetch fonts implicitly', async () => {
   await withFontAcquisition(async ({acquisition,files,calls})=>{
     const generation=await acquisition.importFiles('th06',files);

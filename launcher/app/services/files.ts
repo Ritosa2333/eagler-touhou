@@ -272,5 +272,36 @@ export function createFileActions(options: FileActionsOptions) {
       feedback.playerStatus(reason); feedback.status(t('status.errorReason', {reason})); feedback.toast(t('status.errorReason', {reason}));
     }
   }
-  return {run, importFile};
+  async function manage(product:ProductId,action:'list'|'download'|'import'|'delete',path?:string) {
+    let file:File|null=null;
+    if(action==='import') {
+      file=await options.pickFile('.dat,.cfg,.ini,.bin,.txt,.json');if(!file)return [];
+      path=file.name;
+      if(!file.size || file.size>maxStoredFileBytes)throw Error(t('file.importTooLarge'));
+      if(path===PRODUCT_GAMES[gameIdForProduct(product)].storage.scoreFile) {
+        await importFile('save',file,product);return [];
+      }
+    }
+    if(path && (path.length>256 || path.startsWith('/') || path.includes('\\') || path.split('/').some(part=>!part||part==='.'||part==='..')))throw Error(t('runtime.invalidFileEntry'));
+    await options.prepareFiles(product,{retireRunning:action==='import'||action==='delete'});
+    try {
+      return await runtime.withFileSession(gameIdForProduct(product),async access=>{
+        await access.sync();
+        const stored=listing(await access.send('list',{})).filter(entry=>!entry.path.toLowerCase().endsWith('.rpy'));
+        if(action==='download'||action==='delete') {
+          if(!path || !stored.some(entry=>entry.path===path))throw Error(t('runtime.invalidFileEntry'));
+          if(action==='download') {
+            if(stored.find(entry=>entry.path===path)!.size>maxStoredFileBytes)throw Error(t('file.importTooLarge'));
+            const content=bytes(await access.send('read',{path}));
+            options.download(path.split('/').at(-1)!,copyBuffer(new Uint8Array(content)),'application/octet-stream');
+          } else {await access.send('remove',{path});await access.restart({sync:false});}
+        } else if(action==='import' && file && path) {
+          await access.send('write',{path,bytes:[...new Uint8Array(await file.arrayBuffer())]});
+          await access.restart({sync:false});
+        }
+        return stored;
+      },sessionOptions(product));
+    } finally {await options.releasePrepared(product);}
+  }
+  return {run, importFile,manage};
 }

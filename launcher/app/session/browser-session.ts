@@ -1556,6 +1556,9 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     },
     room, titleNetwork, calibration, networkDiagnostics, appShell: appShellOwner, baseUrl, storage, mobile, metadata, settingsContext, acquisition, directory, gameData, transfer, startupError, startup, settings, gamepad, keyboardPreferences, th19Keyboard, th075Keyboard, th19Gamepad, th09LocalInput, touchLayout, preferences, feedback, decisions, nativeTouch, settingsActions,
     readLocalSaves, downloads, installation, installPreview, get cloudSync(){return cloudSync;},
+    localFiles(product:ProductId,action:'list'|'download'|'import'|'delete',path?:string) {
+      if(!files)throw Error('File service is not attached');return files.manage(product,action,path);
+    },
     requestInstallation(job:GameDownload) {publish({installationJob:{...job}});},
     dismissInstallation() {publish({installationJob:null});},
     subscribe(listener: () => void) {listeners.add(listener); return () => {listeners.delete(listener);};}, getSnapshot: () => snapshot,

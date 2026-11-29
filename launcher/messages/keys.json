@@ -1,4 +1,13 @@
 {
+  "localResources.title": {"id": "localResources_title", "params": []},
+  "localResources.game": {"id": "localResources_game", "params": []},
+  "localResources.files": {"id": "localResources_files", "params": []},
+  "localResources.uninstall": {"id": "localResources_uninstall", "params": []},
+  "localResources.removeConfirm": {"id": "localResources_removeConfirm", "params": []},
+  "localResources.fileChangeConfirm": {"id": "localResources_fileChangeConfirm", "params": []},
+  "localResources.empty": {"id": "localResources_empty", "params": []},
+  "localResources.downloadActive": {"id": "localResources_downloadActive", "params": []},
+  "localResources.closeGame": {"id": "localResources_closeGame", "params": []},
   "installResources.missingTitle": {"id": "installResources_missingTitle", "params": []},
   "installResources.visit": {"id": "installResources_visit", "params": []},
   "installResources.missingRequired": {"id": "installResources_missingRequired", "params": []},

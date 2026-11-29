@@ -1,5 +1,5 @@
 import {useEffect, useId, useRef, useState, useSyncExternalStore} from 'react';
-import {AlertTriangle, CircleAlert, Download, Upload, PackageOpen, Type, Music2, Languages, CircleCheck, FolderInput, LoaderCircle} from 'lucide-react';
+import {AlertTriangle, CircleAlert, Download, Upload, PackageOpen, Type, Music2, Languages, CircleCheck, FolderInput, LoaderCircle, Trash2, ArrowLeft} from 'lucide-react';
 import {Dialog, DialogContent, DialogDescription, DialogTitle} from '../../ui/dialog';
 import {Button, Check} from '../../ui/controls';
 import {useLocale} from '../../i18n';
@@ -13,10 +13,11 @@ import './game-install-dialog.css';
 // Original releases only: remasters may use incompatible resource formats.
 const steamApps:Readonly<Record<string,string>>={th06:'4924840',th09:'1420810',th10:'1100140',th11:'1100150',th12:'1100160',th13:'1043230',th14:'1043240',th15:'937580',th17:'1079160'};
 
-export function GameInstallDialog({session,job,onClose}: {session:BrowserSession;job:GameDownload;onClose():void}) {
+export function GameInstallDialog({session,job,onClose,management=false,onBack}: {session:BrowserSession;job:GameDownload;onClose():void;management?:boolean;onBack?():void}) {
   const {t,locale}=useLocale(), id=useId(), picker=useRef<HTMLInputElement>(null);
   const [plan,setPlan]=useState<GameInstallPlan|null>(null), [error,setError]=useState(''), [busy,setBusy]=useState(false);
   const [missingRequired,setMissingRequired]=useState(false);
+  const [removeTarget,setRemoveTarget]=useState<{id?:string;title:string}|null>(null);
   const musicTask=job.version==='original'?session.acquisition.getOriginalMusicTask(job.game):undefined;
   const musicProgress=useSyncExternalStore(musicTask?.subscribe??(()=>()=>{}),musicTask?.getSnapshot??(()=>null),()=>null);
   const converting=!!musicProgress && !musicProgress.done;
@@ -46,6 +47,20 @@ export function GameInstallDialog({session,job,onClose}: {session:BrowserSession
     if (resource.id==='music' && converting) return <span className="install-resource-status"><LoaderCircle aria-hidden="true" className="animate-spin"/>{t('transfer.musicPreparing')} {musicProgress.completed}/{musicProgress.total}</span>;
     const Icon=resource.ready?CircleCheck:resource.downloadable?Download:FolderInput;
     return <span className="install-resource-status"><Icon aria-hidden="true"/>{status(resource)}</span>;
+  }
+  function removeButton(resource:InstallResource) {
+    if(!management || resource.id==='data' || !resource.ready && !(resource.id==='music' && converting))return null;
+    return <Button variant="icon" disabled={busy} aria-label={`${t('action.delete')} ${resource.title}`} onClick={event=>{event.preventDefault();setRemoveTarget({id:resource.id,title:resource.title});}}><Trash2 aria-hidden="true"/></Button>;
+  }
+  async function removeResource() {
+    if(!removeTarget)return;
+    setBusy(true);setError('');
+    try {
+      if(session.downloads.getSnapshot().active?.game===job.game || session.downloads.getSnapshot().pending.some(entry=>entry.game===job.game))throw Error(t('localResources.downloadActive'));
+      if(session.getRuntime()?.getSnapshot().launched)throw Error(t('localResources.closeGame'));
+      await session.installation.remove(job.game,job.version,removeTarget.id);
+      setPlan(await session.installation.plan(job.game,job.version,controller.current?.signal));
+    }catch(error){setError(preparationErrorText(error));}finally{setBusy(false);setRemoveTarget(null);}
   }
   function size(resource:InstallResource) {
     if (resource.bytes===undefined) return null;
@@ -82,7 +97,10 @@ export function GameInstallDialog({session,job,onClose}: {session:BrowserSession
   return <Dialog open onOpenChange={open=>{if (!open && !busy) onClose();}}>
     <DialogContent className="game-install-dialog" showClose={!busy}
       onCloseAutoFocus={event=>{event.preventDefault();document.getElementById('launch')?.focus({preventScroll:true});}}>
-      <DialogTitle>{t('installResources.title')}</DialogTitle>
+      {onBack && <Button variant="quiet" onClick={onBack} disabled={busy}><ArrowLeft aria-hidden="true"/>{t('localResources.title')}</Button>}
+      <DialogTitle>{t(management?'localResources.game':'installResources.title')}</DialogTitle>
+      <ConfirmationDialog open={!!removeTarget} idPrefix="removeLocalResource" title={removeTarget?.title??''} message={t('localResources.removeConfirm')}
+        confirmText={t('action.delete')} cancelText={t('action.cancel')} tone="danger" onCancel={()=>setRemoveTarget(null)} onConfirm={()=>{void removeResource();}}/>
       <ConfirmationDialog open={missingRequired} idPrefix="installRequired" variant="browser-warning"
         title={t('installResources.missingTitle')} message={t('installResources.missingRequired')}
         cancelText={acquisitionUrl?`${t('installResources.acquire')} (${t('installResources.visit')} ${new URL(acquisitionUrl).hostname.replace(/^store\./,'')})`:''}
@@ -99,7 +117,7 @@ export function GameInstallDialog({session,job,onClose}: {session:BrowserSession
               return <li key={resource.id} data-ready={resource.ready}>
                 <Icon className="install-resource-icon" aria-hidden="true"/>
                 <div className="install-resource-name"><strong>{resource.title}</strong>{size(resource)}</div>
-                {resourceStatus(resource)}
+                {resourceStatus(resource)}{removeButton(resource)}
               </li>;
             })}
           </ul>
@@ -111,6 +129,7 @@ export function GameInstallDialog({session,job,onClose}: {session:BrowserSession
               <label><Music2 className="install-resource-icon" aria-hidden="true"/>
                 <div className="install-resource-name"><strong>{plan.music.title}</strong>{size(plan.music)}</div>
                 {resourceStatus(plan.music)}<Check checked={music} disabled={busy} onCheckedChange={setMusic}/></label>
+              {removeButton(plan.music)}
               {!converting && (!plan.music.ready || !music) && <p><AlertTriangle aria-hidden="true"/>{musicProgress?.error??t(musicMissing?'installResources.musicMissing':'installResources.musicWarning')}</p>}
             </li>
             {plan.languages.map(resource=><li key={resource.id} data-ready={resource.ready}>
@@ -119,6 +138,7 @@ export function GameInstallDialog({session,job,onClose}: {session:BrowserSession
                 {resourceStatus(resource)}<Check checked={languages.includes(resource.id)} disabled={busy} onCheckedChange={checked=>{
                 setLanguages(value=>checked?[...value,resource.id]:value.filter(id=>id!==resource.id));
               }}/></label>
+              {removeButton(resource)}
             </li>)}
           </ul>
         </section>
@@ -126,7 +146,8 @@ export function GameInstallDialog({session,job,onClose}: {session:BrowserSession
       {error && <p className="install-resource-error" role="alert">{error}</p>}
       {lockedFiles && <input type="password" aria-label={t('package.originalPassword')} autoComplete="off" value={password}
         disabled={busy} onChange={event=>setPassword(event.target.value)}/>}
-      {busy && <p role="status">{t('package.importing')}</p>}
+      {busy && <p role="status">{t(removeTarget?'player.loading':'package.importing')}</p>}
+      {management && plan?.dataReady && <Button variant="danger" disabled={busy} onClick={()=>setRemoveTarget({title:t('localResources.uninstall')})}><Trash2 aria-hidden="true"/>{t('localResources.uninstall')}</Button>}
       <input ref={picker} type="file" multiple hidden accept=".dat,.data,.zip,.rar,.7z,.wav,.ogg,.ttc,.otf,.ttf"
         onChange={event=>{const files=Array.from(event.target.files??[]);event.target.value='';void importSelection(files);}}/>
       <footer>

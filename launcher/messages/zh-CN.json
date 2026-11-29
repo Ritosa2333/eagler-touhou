@@ -1,4 +1,13 @@
 {
+  "localResources_title": "本地资源管理",
+  "localResources_game": "游戏资源管理",
+  "localResources_files": "存档和配置文件管理",
+  "localResources_uninstall": "卸载游戏资源",
+  "localResources_removeConfirm": "确认删除这些本地游戏资源？存档和配置文件不受影响，之后可重新导入或下载。",
+  "localResources_fileChangeConfirm": "此操作会覆盖或删除本地存档或配置文件。请先备份需要的文件。是否继续？",
+  "localResources_empty": "没有找到存档或配置文件。",
+  "localResources_downloadActive": "请先取消或等待当前游戏的下载完成。",
+  "localResources_closeGame": "请先退出正在运行的游戏，再删除资源。",
   "installResources_missingTitle": "缺少必需资源",
   "installResources_visit": "前往",
   "installResources_missingRequired": "您需要导入启动游戏必需的原版游戏资源才能继续。",
