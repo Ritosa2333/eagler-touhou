@@ -5,7 +5,7 @@ export function fontStyle(args) {
   const signed = value => value | 0, type = signed(args[2]), thick = signed(args[1]);
   return {
     size: Math.max(1, signed(args[0])),
-    weight: thick <= 0 ? 400 : Math.min(900, thick * 100),
+    weight: thick <= 4 ? 400 : Math.min(900, thick * 100),
     edge: type & 1 ? Math.max(1, signed(args[4])) : 0,
     antialias: type >= 2,
     italic: !!args[5],
@@ -150,7 +150,7 @@ export class TextRenderer {
   ensurePackedGlyph(bucket, ch) {
     const entry = this.measureGlyph(bucket, ch);
     if (entry.packed || !this.gl) return entry;
-    const pad = bucket.edge + 2;
+    const pad = bucket.edge + 4;
     const gw = Math.max(1, Math.min(120, entry.advance + pad * 2));
     const gh = Math.max(1, Math.min(120, bucket.size + pad * 2 + bucket.descent));
     if (this.glyphScratch.width < gw || this.glyphScratch.height < gh) {
@@ -196,7 +196,7 @@ export class TextRenderer {
       const px = src.data;
       const nPix = gw * gh;
       const mask = new Uint8Array(nPix);
-      for (let i = 0; i < nPix; i++) mask[i] = px[i * 4 + 3] >= 128 ? 1 : 0;
+      for (let i = 0; i < nPix; i++) mask[i] = px[i * 4 + 3] >= 64 ? 1 : 0;
 
       if (bucket.edge > 0) {
         const edgeData = new Uint8ClampedArray(nPix * 4);
@@ -226,7 +226,9 @@ export class TextRenderer {
 
       for (let i = 0; i < nPix; i++) {
         const o = i * 4;
-        px[o] = 255; px[o + 1] = 255; px[o + 2] = 255; px[o + 3] = mask[i] ? 255 : 0;
+        const a = px[o + 3];
+        px[o] = 255; px[o + 1] = 255; px[o + 2] = 255;
+        px[o + 3] = a >= 112 ? 255 : a > 16 ? Math.min(255, Math.round(a * 2.1)) : 0;
       }
       const fRect = this.allocAtlasRect(gw, gh);
       gl.texSubImage2D(gl.TEXTURE_2D, 0, fRect.x, fRect.y, gw, gh, gl.RGBA, gl.UNSIGNED_BYTE, src);
@@ -249,7 +251,7 @@ export class TextRenderer {
 
   emitTextInstances(text, style, size, x, y, rgba, edgeRgba, vertical, dx, dy, currentCount) {
     const bucket = this.styleBucket(style, size);
-    const pad = bucket.edge + 2;
+    const pad = bucket.edge + 4;
     const ox = x - pad + bucket.edge;
     const oy = y - pad;
     const str = String(text);
@@ -307,7 +309,7 @@ export class TextRenderer {
 
   // Fallback compatibility for any caller/test calling textRenderer.raster(...) directly.
   raster(text, style, size, color, edgeColor, vertical = false) {
-    const layout = this.layout(text, style, size, vertical), padding = (style?.edge || 0) + 2;
+    const layout = this.layout(text, style, size, vertical), padding = (style?.edge || 0) + 4;
     const canvas = document.createElement('canvas');
     canvas.width = layout.width + padding * 2;
     canvas.height = layout.height + padding * 2 + layout.descent;

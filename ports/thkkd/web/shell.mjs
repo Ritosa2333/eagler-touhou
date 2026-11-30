@@ -4,7 +4,7 @@ import { Input } from './input.mjs';
 import { createSaveSync } from './save-sync.mjs';
 import { createDirectInputBridge } from './direct-input-bridge.mjs';
 import { createLocalReplay } from './local-replay.mjs';
-import { decodeReplay, encodeExtended } from './replay.mjs';
+import { decodeReplay } from './replay.mjs';
 import { PresentationClock, ReplayPresentationClock } from './presentation-clock.mjs';
 import { installDisplay } from './display.mjs';
 
@@ -42,7 +42,7 @@ function path(value) {
   if (typeof value !== 'string') throw Error('用户文件路径无效');
   let name = value.replaceAll('\\', '/');
   if (name.startsWith(saveRoot + '/')) name = name.slice(saveRoot.length + 1);
-  if (!/^(?:config\.txt|th_kaikeidou(?:01|_score00|_score10|_spell01|_spell10)\.dat|replay\/(?:[\p{L}\p{N} _().-]+\/)*[\p{L}\p{N} _().-]+\.(?:rpy|thkkdr))$/iu.test(name) || name.split('/').some(p => p === '..' || p === '.'))
+  if (!/^(?:config\.txt|th_kaikeidou(?:01|_score00|_score10|_spell01|_spell10)\.dat|replay\/(?:[\p{L}\p{N} _().-]+\/)*[\p{L}\p{N} _().-]+\.rpy)$/iu.test(name) || name.split('/').some(p => p === '..' || p === '.'))
     throw Error('用户文件路径超出允许范围');
   return name;
 }
@@ -144,30 +144,14 @@ function uploadReplayMotion(motionMap) {
   }
 }
 
-function readRecordedMotionFromWasm() {
-  const count = core._thkkd_recorded_motion_count();
-  const map = new Map();
-  if (!count) return map;
-  const ptr = core._thkkd_recorded_motion_ptr();
-  // ReplayMotionEntry: uint32_t cursor (0), 4B pad, double x (8), double y (16) -> 24 bytes
-  const U32 = core.HEAPU32, F64 = core.HEAPF64;
-  for (let i = 0; i < count; i++) {
-    const base = ptr + i * 24;
-    const cursor = U32[base >>> 2];
-    const x = F64[(base + 8) >>> 3];
-    const y = F64[(base + 16) >>> 3];
-    map.set(cursor, { x, y });
-  }
-  return map;
-}
-
 function getReplay() {
   if (replayBridge) return replayBridge;
   replayBridge = createLocalReplay({
     inspect: async name => (await decodeReplay(core.FS.readFile(saveRoot + '/' + path(name)))).description,
     async open(name, stage) {
       if (stage !== 0) throw Error('海惠堂录像按原作完整输入流播放');
-      activeReplay = await decodeReplay(core.FS.readFile(saveRoot + '/' + path(name)));
+      const raw = core.FS.readFile(saveRoot + '/' + path(name));
+      activeReplay = await decodeReplay(raw);
       input.clear();
       input.resetRecording();
       input.unlimitedUsed = activeReplay.description.slowdown === 100;
@@ -178,7 +162,7 @@ function getReplay() {
       if (core._thkkd_start() < 0) throw Error(nativeError());
       uploadReplayMotion(activeReplay.motion);
       const temporary = 'replay/.thkkd-playback.rpy';
-      core.FS.writeFile(saveRoot + '/' + temporary, activeReplay.native);
+      core.FS.writeFile(saveRoot + '/' + temporary, raw);
       const nameBytes = new TextEncoder().encode(temporary + '\0');
       core.HEAPU8.set(nameBytes, core._thkkd_replay_path());
       try {
@@ -377,20 +361,8 @@ const initialized = (async () => {
     platform.bgmGain.gain.value = Math.max(0, Math.min(1, music));
     platform.sfxGain.gain.value = Math.max(0, Math.min(1, effects));
   };
-  platform.onFileSaved = name => {
-    const recCount = core._thkkd_recorded_motion_count();
-    const convert = name.endsWith('.rpy') && recCount > 0;
-    const native = convert ? core.FS.readFile(name) : null;
-    const motion = convert ? readRecordedMotionFromWasm() : null;
-    const unlimited = core._thkkd_unlimited_used() !== 0;
-    savedQueue = savedQueue.then(async () => {
-      if (convert) {
-        const bytes = await encodeExtended(native, motion, unlimited);
-        core.FS.writeFile(name.replace(/\.rpy$/, '.thkkdr'), bytes);
-        core.FS.unlink(name);
-      }
-      await sync(false);
-    }).catch(fatal);
+  platform.onFileSaved = () => {
+    savedQueue = savedQueue.then(() => sync(false)).catch(fatal);
   };
   core.FS.mkdirTree(saveRoot);
   core.FS.mount(core.IDBFS, {}, saveRoot);

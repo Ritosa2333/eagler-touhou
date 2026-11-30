@@ -80,14 +80,11 @@ struct DirectMotionState {
             }
             return false;
         }
-        if (!buf.touch_enabled) return false;
-
-        if (buf.motion_cursor != 0 && cursor < buf.motion_cursor) {
-            recorded_entries.clear();
-            buf.extended_recorded = 0;
-            buf.unlimited_used = 0;
+        if (buf.motion_cursor != 0 && (cursor + 1u) < buf.motion_cursor) {
+            reset_recording();
         }
-        buf.motion_cursor = cursor;
+        buf.motion_cursor = cursor + 1u;
+        if (!buf.touch_enabled) return false;
 
         if (state != 0) {
             buf.motion_blocked = 1;

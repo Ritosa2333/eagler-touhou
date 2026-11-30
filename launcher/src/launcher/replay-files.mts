@@ -4,7 +4,7 @@ const replayExtensions = new Set([...defaultReplayExtensions,...Object.values(PR
 export const replayImportAccept = ['zip', ...defaultReplayExtensions].map(extension => '.' + extension).join(',');
 const hsobReplayName = /^Main_replay(\d{2}|ud[0-9a-z]{4})\.dat$/i;
 const hsobReplayPrefix = "Main_replay";
-export function replayImportAcceptFor(product: string): string {return product === 'thkkd' ? '.zip,.rpy,.thkkdr' : product === 'hsob' ? '.zip,.dat' : replayImportAccept;}
+export function replayImportAcceptFor(product: string): string {return product === 'thkkd' ? '.zip,.rpy' : product === 'hsob' ? '.zip,.dat' : replayImportAccept;}
 export function isHsobReplayPath(path: string): boolean {return path.startsWith('replay/') && hsobReplayName.test(path.slice(7));}
 
 
@@ -201,7 +201,7 @@ export function isReplayImportFileName(name: unknown, product?: string): name is
   if(name.toLowerCase().endsWith('.zip'))return true;
   if(product==='hsob')return hsobReplayName.test(name);
   const extension=replayExtension(name);
-  return extension!==null&&!hsobReplayName.test(name)&&(product==='thkkd'?['.rpy','.thkkdr'].includes(extension):!product||defaultReplayExtensions.has(extension.slice(1)));
+  return extension!==null&&!hsobReplayName.test(name)&&(product==='thkkd'?extension==='.rpy':!product||defaultReplayExtensions.has(extension.slice(1)));
 }
 
 export function planReplayArchiveImport(

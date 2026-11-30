@@ -108,7 +108,7 @@ export const PRODUCT_GAMES = Object.freeze({
         package:Object.freeze({dataFileId:'game-data',dataTarget:'/thkkd.data',musicSourceDirectories:Object.freeze({ogg:'music'}),musicMounts:Object.freeze({ogg:'/music'})}),
         musicCapabilities:Object.freeze({midi:false}),musicRuntime:Object.freeze({localOggConfigureMode:'runtime-selection',embeddedOgg:true}),touchFire:TOGGLE_TOUCH_FIRE,
         support:Object.freeze({highRefreshRate:true,sourceRepository:'https://github.com/Renko2333/thkkd'}),
-        replay:Object.freeze({prefix:'thkkd',extensions:Object.freeze(['rpy','thkkdr']),naming:'filename'}),
+        replay:Object.freeze({prefix:'thkkd',extensions:Object.freeze(['rpy']),naming:'filename'}),
         features:Object.freeze({thprac:false,languages:false,focusHitbox:false}),
     }),
     th01: Object.freeze({

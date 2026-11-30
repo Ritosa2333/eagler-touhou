@@ -39,7 +39,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         musicCapabilities:Readonly<{midi:false}>;musicRuntime:Readonly<{localOggConfigureMode:'runtime-selection';embeddedOgg:true}>;
         touchFire:Readonly<{mode:'toggle';labelKey:'touch.tapToggle'}>;
         support:Readonly<{highRefreshRate:true;sourceRepository:string}>;
-        replay:Readonly<{prefix:'thkkd';extensions:readonly ['rpy','thkkdr'];naming:'filename'}>;
+        replay:Readonly<{prefix:'thkkd';extensions:readonly ['rpy'];naming:'filename'}>;
         features:Readonly<{thprac:false;languages:false;focusHitbox:false}>;
     }>;
     th01: Readonly<{
