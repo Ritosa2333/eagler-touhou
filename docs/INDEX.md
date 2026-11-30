@@ -694,6 +694,7 @@
 | 其他说明 | [native/docs/acceptance.md](../native/docs/acceptance.md) | 迁移验收 |
 | 其他说明 | [native/docs/account.md](../native/docs/account.md) | 账号统一使用正式站网页 |
 | 其他说明 | [native/docs/appearance.md](../native/docs/appearance.md) | 主题与背景 |
+| 其他说明 | [native/docs/architecture.md](../native/docs/architecture.md) | 原生启动器架构 |
 | 其他说明 | [native/docs/architecture-proposal.md](../native/docs/architecture-proposal.md) | 原生启动器架构提案 |
 | 其他说明 | [native/docs/baseline.md](../native/docs/baseline.md) | 网页启动器迁移基准 |
 | 其他说明 | [native/docs/cloud-saves.md](../native/docs/cloud-saves.md) | 云存档 |
