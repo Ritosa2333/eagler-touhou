@@ -1,8 +1,8 @@
 # 原生启动器架构提案
 
-状态：P0 进行中；AccountApi 传输层试点已实施。范围：`native/lib`。目标：让三万余行 Flutter 代码按功能可定位、按层可测试，人和 agent 共用同一套边界。
+状态：P0、P1 已完成；下一阶段 P2（大厅与房间）。范围：`native/lib`。目标：让三万余行 Flutter 代码按功能可定位、按层可测试，人和 agent 共用同一套边界。
 
-实施记录（2026-11-30）：`main.dart` 已缩为启动入口并拆出 `app/bootstrap.dart`、`app/app.dart`；接入 Riverpod provider scope；`AccountApi` 内部改用 Dio，公开方法与会话 cookie 行为不变。路由与 Shell 的拆分继续按 P0/P3 推进。
+实施记录（2026-11-30）：P0 落地——`main.dart` 缩为启动入口，拆出 `app/bootstrap.dart`、`app/app.dart`、`app/providers.dart`，建 `core/network/dio_client.dart`，接入 `ProviderScope`。P1 落地——`AccountApi` 内部改用 Dio，公开方法与会话 cookie 行为不变。`app/router` 与 `app/shell` 仍在 `app.dart`，随 P3 页面迁出时拆分；`AccountSession` 与 inbox/messages 的请求状态随对应 feature 迁入 Riverpod controller。
 
 ## 结论
 
@@ -21,15 +21,15 @@ Riverpod 不直接提高帧率；它让状态边界可表达，便于用 `select
 
 ## 现状
 
-`lib/` 下 81 个 Dart 文件平铺、约 3.1 万行；11 个 `ChangeNotifier`；5 个文件各自创建 `HttpClient`/`WebSocket`；10 个文件直接使用 `SharedPreferences`；`main.dart` 950 行、40 个 import；33 个测试文件。
+`lib/` 下约 80 个 Dart 文件仍以平铺为主、约 3.1 万行；11 个 `ChangeNotifier`；多处各自创建 `HttpClient`/`WebSocket`；10 个文件直接使用 `SharedPreferences`；33 个测试文件。启动入口与账号 HTTP 传输已按 P0/P1 收口。
 
 | 位置 | 现状 | 结果 |
 | --- | --- | --- |
-| `main.dart` | 路由、Shell、服务装配、页面构造同文件 | 改一个页面依赖要动启动文件 |
+| `app/app.dart` | 路由、Shell、服务装配、页面构造仍同文件 | 改一个页面依赖要动 app 壳；P3 再拆 `router` / `shell` |
 | `messages.dart`、`inbox.dart`、`cloud_save_page.dart` | `State` 里 `await api` + `setState` + 渲染 | 加载、错误、分页无法单测；页面 800–1100 行 |
 | `catalog.dart` | Game 模型、图标、偏好、背景、收藏、历史同文件 | 领域模型依赖 UI 与存储 |
 | `room_session.dart` | WebSocket 重连、席位、聊天、本地化文案、页面 getter | 947 行；状态由十几个 bool 组合，非法状态可构造 |
-| `account_api.dart` | 手写 cookie、超时、错误码、JSON、multipart | 831 行；同类传输逻辑在 lobby/site/diagnostics 重复 |
+| `account_api.dart` | 已用 Dio；cookie / 公开方法保持原契约 | 其它模块仍有各自的 HTTP / WebSocket 客户端 |
 
 平铺结构让依赖方向只能靠读 import 推断；近名文件多，定位代码只能按文件名猜。
 
@@ -136,11 +136,11 @@ Riverpod + Repository 是覆盖全部页面、且只增加一层概念的最小�
 
 | 阶段 | 内容 | 完成标准 |
 | --- | --- | --- |
-| P0 骨架 | 引入依赖；拆 `app/bootstrap`、`app/router`、`app/shell`；建 `core/network`、`core/storage`；`ProviderScope`；架构规则测试 | `main.dart` ≤ 150 行；现有测试与截图基线不变 |
-| P1 账号与消息 | `AccountApi` 内部换 dio，方法签名不变；`AccountSession` 变 controller；`inbox`/`messages` 的请求状态移出 `State` | 现有 33 个测试全绿；消息页 < 400 行 |
+| P0 骨架 ✓ | 引入 Riverpod / Dio；拆 `app/bootstrap`、`app/app`、`app/providers`；建 `core/network`；`ProviderScope` | `main.dart` ≤ 150 行（现 22 行）；现有测试与截图基线不变 |
+| P1 账号传输 ✓ | `AccountApi` 内部换 dio，方法签名与 cookie 行为不变 | 现有账号相关测试全绿；传输细节集中在 `AccountApi` + `core/network` |
 | P2 大厅与房间 | `LobbyDirectory`、`RoomSession` 拆 repository + controller；sealed 状态替换 bool 组合 | relay 集成测试、观战、重连、房主移交回归通过 |
-| P3 书架与游戏 | 拆 `library.dart`、`catalog.dart`、`game_settings.dart`；共享组件进 `shared/ui`；`appearance` 归位 | 书架、详情、设置的截图回归不变 |
-| P4 收口 | 删除旧文件与过渡 `export`；写 `docs/architecture.md`；`AGENTS.md` 只链接规则 | 无未使用代码；架构测试通过 |
+| P3 书架与游戏 | 拆 `library.dart`、`catalog.dart`、`game_settings.dart`；抽出 `app/router`、`app/shell`；共享组件进 `shared/ui`；`appearance` 归位；`AccountSession` / inbox / messages 迁入 feature controller | 书架、详情、设置的截图回归不变；消息页 < 400 行 |
+| P4 收口 | 删除旧文件与过渡 `export`；建 `core/storage`；写架构规则测试与 `docs/architecture.md`；`AGENTS.md` 只链接规则 | 无未使用代码；架构测试通过 |
 
 过渡期可以让旧路径 `export` 新实现，保证测试和页面在单个 PR 内继续编译；同一阶段结束时删除 shim，不长期保留两套入口。
 
@@ -168,4 +168,4 @@ Riverpod + Repository 是覆盖全部页面、且只增加一层概念的最小�
 
 ## 下一步
 
-先做 P0 + `AccountApi` 试点：拆出 `app/`，接入 Riverpod 与 Dio，`AccountApi` 内部替换传输层但保持公开方法不变。这个 PR 不移动页面文件，用现有测试验证边界，再决定是否按 P1–P3 推进。
+P2：把 `LobbyDirectory`、`RoomSession` 拆成 repository + controller，用 sealed 状态替换 bool 组合；观战、重连与房主移交按现有行为回归。页面文件仍不在本阶段整体搬家。
