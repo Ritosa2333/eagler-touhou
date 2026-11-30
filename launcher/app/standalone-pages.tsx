@@ -34,7 +34,8 @@ function StandaloneShell({children, titleKey, mainClassName}: {children: ReactNo
   useEffect(() => {
     const baseUrl = new URL(base, window.location.href);
     const deployment = readReactAppShellDeployment(document, baseUrl);
-    const worker = navigator.serviceWorker;
+    let worker: ServiceWorkerContainer | null = null;
+    try {worker = navigator.serviceWorker ?? null;} catch {}
     const age = createBrandUpdateAge({baseUrl: baseUrl.href, translate: (key, params) => translate(locale, key as UiMessageKey, params), timers: window});
     const update = () => setUpdatedAge(age.getSnapshot());
     const unsubscribe = age.subscribe(update);

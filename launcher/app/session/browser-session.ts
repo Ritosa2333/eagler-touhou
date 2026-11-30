@@ -1251,7 +1251,9 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
   });
   document.documentElement.lang = snapshot.locale; document.documentElement.dataset.uiLocale = snapshot.locale;
   window.dispatchEvent(new CustomEvent('eagler-ui-locale-change', {detail: {locale: snapshot.locale}}));
-  appShell = createAppShellService({baseUrl, deployment: appShellDeployment, serviceWorker: window.navigator.serviceWorker,
+  let serviceWorker: ServiceWorkerContainer | null = null;
+  try {serviceWorker = window.navigator.serviceWorker ?? null;} catch {}
+  appShell = createAppShellService({baseUrl, deployment: appShellDeployment, serviceWorker,
     secureContext: window.isSecureContext, translate: stringTranslate, online: () => window.navigator.onLine,
     reload: () => window.location.reload(), timers: window, fetchImpl: window.fetch.bind(window),
     activity: () => ({launched: runtime?.getSnapshot().launched === true, runtimeReady: runtime?.getSnapshot().ready === true,
