@@ -4,6 +4,7 @@ import {assertReactFrontendEnvironment} from '../compat/frontend-environment.mjs
 assertReactFrontendEnvironment();
 import {writeLegacySiteManifestAlias} from '../compat/site-manifest.mjs';
 import { createHash, randomUUID } from "node:crypto";
+import { constants as fsConstants } from "node:fs";
 import { copyFile, cp, lstat, mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -36,16 +37,19 @@ const siteUrlOption = values.find(value => value.startsWith("--site-url="));
 const artworkOption = values.find(value => value.startsWith("--artwork-dir="));
 const sharedOption = values.find(value => value.startsWith("--shared-overrides="));
 const runtimeOption = values.find(value => value.startsWith("--runtime-release="));
+const resourcesOption = values.find(value => value.startsWith("--game-resources="));
+const externalInventoryOption = values.find(value => value.startsWith("--external-resource-inventory="));
 const rootValue = values.find(value => !value.startsWith("--"));
 if (!rootValue || values.some(value => value !== rootValue && value !== "--frontend" && value !== "--enable-app-shell" &&
-    ![siteUrlOption, artworkOption, sharedOption, runtimeOption].includes(value))) {
-  throw new Error("usage: node scripts/refresh-deployment-app-shell.mjs <deployment-root> [--frontend] [--enable-app-shell] [--site-url=https://example.com/] [--artwork-dir=<path>] [--shared-overrides=<json>] [--runtime-release=<path>]");
+    ![siteUrlOption, artworkOption, sharedOption, runtimeOption, resourcesOption, externalInventoryOption].includes(value))) {
+  throw new Error("usage: node scripts/refresh-deployment-app-shell.mjs <deployment-root> [--frontend] [--enable-app-shell] [--site-url=https://example.com/] [--artwork-dir=<path>] [--shared-overrides=<json>] [--runtime-release=<path>] [--game-resources=<path>] [--external-resource-inventory=<json>]");
 }
 if (enableAppShell && (!refreshFrontend || !siteUrlOption)) throw new Error("--enable-app-shell requires --frontend and an explicit --site-url");
 const root = resolve(rootValue);
 const artworkRoot = artworkOption ? resolve(artworkOption.slice("--artwork-dir=".length)) : null;
 if (artworkRoot && !refreshFrontend) throw new Error("--artwork-dir requires --frontend");
 if (runtimeOption && !refreshFrontend) throw new Error("--runtime-release requires --frontend");
+if (resourcesOption && !runtimeOption) throw new Error("--game-resources requires --runtime-release");
 
 const deploymentBytes = await readFile(resolve(root, "deployment.json"));
 const deployment = JSON.parse(deploymentBytes);
@@ -96,6 +100,7 @@ const swPath = resolve(appRoot, "app-shell-sw.js");
 const deploymentPath = resolve(appRoot, "deployment.json");
 const hostManifestPath = resolve(appRoot, SITE_MANIFEST_FILE);
 let originalFiles = null, selectedFiles = null, previousRelease = null, ownsLock = false;
+const externalPayloads = new Set();
 
 async function inventoryTree(directory, {sidecars = false} = {}, prefix = "", files = []) {
   for (const item of await readdir(directory, {withFileTypes: true})) {
@@ -155,8 +160,20 @@ if (reactTarget) {
     }
   }
   if (refreshFrontend) selectedFiles = await artifactIdentities(selectedArtifact);
+  if (externalInventoryOption) {
+    if (hostManifest.shared.resourceMode !== "external") throw new Error("Resource inventory requires an External site");
+    const file = resolve(externalInventoryOption.slice("--external-resource-inventory=".length));
+    const resources = JSON.parse(await readFile(file, "utf8"));
+    for (const { path, bytes, sha256 } of originalFiles) {
+      if (!/^(?:games|shared|language|language-updates)\//.test(path)) continue;
+      const external = resources["/" + path];
+      if (external?.bytes !== bytes || external.sha256 !== sha256) throw new Error(`No matching download node file for ${path}`);
+      externalPayloads.add(resolve(root, path));
+    }
+  }
   await cp(root, candidate, {recursive: true, dereference: false, errorOnExist: true, force: false,
-    filter: source => basename(source) !== ".tmp"});
+    mode: fsConstants.COPYFILE_FICLONE,
+    filter: source => basename(source) !== ".tmp" && !externalPayloads.has(source)});
   await mkdir(resolve(candidate, ".tmp"));
 }
 
@@ -183,6 +200,27 @@ if (runtimeOption) {
   if (!games.length) throw new Error("Runtime update has no games");
   const runtimeRelease = await verifyRuntimeRelease(input, { requiredGames: games });
   if (runtimeRelease.schema !== RUNTIME_RELEASE_SCHEMA) throw new Error("Runtime updates require an immutable generation");
+  if (resourcesOption) {
+    const { RELEASE_CATALOG_FILE, validateReleaseCatalog } = await import("../lib/contracts/release-catalog.mjs");
+    const resources = resolve(resourcesOption.slice("--game-resources=".length));
+    const additions = validateSiteManifest(JSON.parse(await readFile(resolve(resources, SITE_MANIFEST_FILE), "utf8")));
+    const catalogPath = resolve(appRoot, RELEASE_CATALOG_FILE);
+    const catalog = validateReleaseCatalog(JSON.parse(await readFile(catalogPath, "utf8")));
+    if (hostManifest.shared.resourceMode !== "external" || additions.shared.resourceMode !== "hosted") {
+      throw new Error("New game resources require Hosted metadata for an External site");
+    }
+    for (const [game, entry] of Object.entries(additions.games)) {
+      if (!Object.hasOwn(runtimeRelease.games, game) || Object.hasOwn(hostManifest.games, game) ||
+          entry.package?.descriptor !== `${game}.package.json`) {
+        throw new Error(`${game}: expected Hosted metadata for a new Runtime`);
+      }
+      await copyFile(resolve(resources, entry.package.descriptor), resolve(appRoot, entry.package.descriptor));
+      hostManifest.games[game] = entry;
+      catalog.games[game] = entry.package;
+    }
+    assertReactFrontendGameCoverage(selectedArtifact, Object.keys(hostManifest.games));
+    await writeFile(catalogPath, `${JSON.stringify(validateReleaseCatalog(catalog), null, 2)}\n`);
+  }
   const copied = new Set();
   for (const [game, update] of Object.entries(runtimeRelease.games)) {
     const host = hostManifest.games[game];
