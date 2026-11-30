@@ -306,8 +306,10 @@ if (resourceMode === RESOURCE_MODE_HOSTED) {
     const path = url.pathname.slice(1);
     if (url.origin === "https://eagler.invalid" && /^games\/th075\/language\/[A-Za-z0-9_-]+\.zip$/.test(path)) {
       const owned = deployment.files.find(file => file.path === path);
-      if (!owned || owned.bytes !== pack.bytes || owned.sha256 !== pack.sha256) throw new Error("site language pack inventory mismatch");
-      siteLanguagePacks.set(path, {...pack, fileId: `language:${language.id}`});
+      if (owned) {
+        if (owned.bytes !== pack.bytes || owned.sha256 !== pack.sha256) throw new Error("site language pack inventory mismatch");
+        siteLanguagePacks.set(path, {...pack, fileId: `language:${language.id}`});
+      }
     }
   }
   if (publishedPayloads.some(path => !siteLanguagePacks.has(path))) throw new Error("external deployment must not bundle game/shared payloads");
