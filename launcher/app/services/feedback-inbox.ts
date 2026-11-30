@@ -44,7 +44,40 @@ export async function updateFeedbackThread(post: string, body: {read: string} | 
   ack.parse(await accountRequest(repliesPath, body, {query: replyQuery(post), signal}));
   window.dispatchEvent(new Event(feedbackChanged));
 }
+let readingReplies: Promise<ReadonlySet<string>> | undefined;
+/** A list visit acknowledges its existing reminders, including older pages. */
+export function markFeedbackRepliesRead(firstPage?: Awaited<ReturnType<typeof fetchFeedbackList>>) {
+  if (readingReplies) return readingReplies;
+  readingReplies = (async () => {
+    const read = new Set<string>();
+    let page = firstPage ?? await fetchFeedbackList(undefined);
+    for (;;) {
+      const unread = page.items.filter(item => item.unread);
+      for (let offset = 0; offset < unread.length; offset += 4) {
+        const results = await Promise.allSettled(unread.slice(offset, offset + 4).map(async item => {
+          ack.parse(await accountRequest(repliesPath, {read: item.id}, {query: replyQuery(item.postId)}));
+          read.add(item.id);
+        }));
+        const failure = results.find(result => result.status === 'rejected');
+        if (failure?.status === 'rejected') throw failure.reason;
+      }
+      if (!page.nextCursor) return read;
+      page = await fetchFeedbackList(page.nextCursor);
+    }
+  })().then(read => {
+    readingReplies = undefined;
+    window.dispatchEvent(new CustomEvent(feedbackChanged, {detail: 0}));
+    return read;
+  }, cause => {
+    readingReplies = undefined;
+    window.dispatchEvent(new Event(feedbackChanged));
+    throw cause;
+  });
+  window.dispatchEvent(new CustomEvent(feedbackChanged, {detail: 0}));
+  return readingReplies;
+}
 async function fetchFeedbackCount(signal: AbortSignal) {
+  if (readingReplies) return 0;
   const query = new URLSearchParams({summary: '1'});
   return z.object({unread}).parse(await accountRequest(repliesPath, undefined, {query, signal})).unread;
 }

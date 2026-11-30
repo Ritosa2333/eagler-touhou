@@ -115,8 +115,12 @@ export function useMessageCount(username: string | undefined, event: string, rea
   useEffect(() => {
     if (!username) return;
     let pending: AbortController | undefined;
-    const refresh = () => {
+    const refresh = (event?: Event) => {
       pending?.abort();
+      if (event instanceof CustomEvent && event.detail === 0) {
+        setSummary({username, unread: 0});
+        return;
+      }
       const controller = new AbortController();
       pending = controller;
       void read(controller.signal).then(unread => {

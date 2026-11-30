@@ -2,7 +2,7 @@ import {Popover} from 'radix-ui';
 import {Mail, Megaphone} from 'lucide-react';
 import {useLocale} from '../../i18n';
 import {feedbackInboxEnabled} from '../../release-features';
-import {useFeedbackUnread, usePublishedUpdates} from '../../services/feedback-inbox';
+import {markFeedbackRepliesRead, useFeedbackUnread, usePublishedUpdates} from '../../services/feedback-inbox';
 import {useInboxSummary, useMessageIdentity, usePublishedAnnouncements} from '../../services/launcher-messages';
 import {Button} from '../../ui/button';
 import {uiPortalHost} from '../../ui/portal';
@@ -42,7 +42,9 @@ export function MastheadInbox({compact, interactive, homeHref, assetUrl, nativeL
         ? <Button key={id} asChild className="masthead-action masthead-inbox-action" variant="ghost" size={compact ? 'icon' : 'icon-sm'}>
           <Link href={href} {...entryLink} aria-label={accessible} data-unread={count > 0}>{contents}</Link>
         </Button>
-        : <Popover.Root key={id}>
+        : <Popover.Root key={id} onOpenChange={open => {
+          if (open && id === 'messages' && (replies ?? 0) > 0) void markFeedbackRepliesRead().catch(() => {});
+        }}>
           <MastheadTooltip label={label}><Popover.Trigger asChild>
             <Button variant="ghost" size={compact ? 'icon' : 'icon-sm'} className="masthead-action masthead-inbox-action"
               aria-label={accessible} data-unread={count > 0}>{contents}</Button>

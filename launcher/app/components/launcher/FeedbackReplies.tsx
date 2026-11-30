@@ -3,7 +3,7 @@ import {ArrowLeft, MessageCircle, RefreshCw} from 'lucide-react';
 import {useLocation} from 'react-router';
 import {useLocale, type UiMessageKey} from '../../i18n';
 import {AccountRequestError} from '../../services/account-client';
-import {feedbackChanged, fetchFeedbackList, fetchFeedbackThread, updateFeedbackThread, type FeedbackReply, type FeedbackStatus} from '../../services/feedback-inbox';
+import {feedbackChanged, fetchFeedbackList, fetchFeedbackThread, markFeedbackRepliesRead, updateFeedbackThread, type FeedbackReply, type FeedbackStatus} from '../../services/feedback-inbox';
 import {observeMessageUpdates} from '../../services/launcher-messages';
 import {Button} from '../../ui/button';
 import {AppLink} from './AppLink';
@@ -60,6 +60,13 @@ export function FeedbackReplies({post, reply, listHref}: {post?: string; reply?:
 function FeedbackList({listHref}: {listHref: string}) {
   const {t} = useLocale();
   const {pages, error, refresh, cursor, more, loadingMore} = useFeedbackPages(fetchFeedbackList, feedbackChanged);
+  const [read, setRead] = useState<ReadonlySet<string>>(new Set());
+  const acknowledged = useRef(false);
+  useEffect(() => {
+    if (!pages[0] || acknowledged.current) return;
+    acknowledged.current = true;
+    void markFeedbackRepliesRead(pages[0]).then(setRead).catch(() => {acknowledged.current = false;});
+  }, [pages]);
   const unique = new Map(pages.slice().reverse().flatMap(page => page.items).map(item => [item.id, item]));
   const items = [...unique.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
   return <div className="private-inbox">
@@ -68,7 +75,7 @@ function FeedbackList({listHref}: {listHref: string}) {
     {!error && !pages.length && <p role="status">{t('messages.loading')}</p>}
     {!error && pages.length > 0 && !items.length && <div className="message-empty"><MessageCircle aria-hidden="true"/><p>{t('feedback.empty')}</p></div>}
     <ul className="feedback-reply-list">
-      {items.map(item => <ReplyReminder key={item.id} item={item} listHref={listHref}/>)}
+      {items.map(item => <ReplyReminder key={item.id} item={read.has(item.id) ? {...item, unread: false} : item} listHref={listHref}/>)}
     </ul>
     {cursor && <Button variant="outline" disabled={loadingMore} onClick={more}>{t('messages.older')}</Button>}
   </div>;

@@ -73,6 +73,10 @@ beforeAll(async () => {
         }
         export function cancelAccountRequests() {}
         export function mailCaptchaError() {}
+        export const publicProfileChanged = 'account-profile-change';
+        export function notifyPublicProfileChange() {}
+        export function cachedPublicProfile() {}
+        export function subscribePublicProfile() {return () => {};}
         export async function accountRequest(path, body) {
           const request = globalThis.__accountRequest;
           if (!request) throw new Error('account request fixture is not installed');

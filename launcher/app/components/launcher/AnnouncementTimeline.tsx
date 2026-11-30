@@ -85,9 +85,9 @@ export function AnnouncementTimeline({recent = false, published = noPublished, a
   useEffect(() => {
     const seen = new Set(readBookPreference(seenKey, [], stringArray));
     const readCount = seen.size;
-    for (const item of entries) seen.add(item.id);
+    for (const item of published) seen.add(announcementKey(item.id));
     if (seen.size !== readCount) writeBookPreference(seenKey, [...seen]);
-  }, [entries]);
+  }, [published]);
   return <ol className="announcement-timeline" data-density={recent ? 'recent' : 'full'}>
     {entries.map(entry => <li key={entry.id} className="announcement-entry">
       <PublicAccountAvatar username={entry.authorUsername} assetUrl={assetUrl} loading="lazy"/>
