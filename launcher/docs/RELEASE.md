@@ -56,6 +56,20 @@ node scripts/deploy-static-site.mjs --source=/path/to/validated-site --releases=
 
 局部前端更新也要完成镜像分发：从干净提交构建并核对已发布作品的兼容性，切换香港后先导出当前发布清单，再同步大陆回退站和 [Cloudflare](../../services/edge-home/README.md)。分别从公网核对前端构建 ID、入口与账号就绪接口；采用不同资源模式的节点分别校验自己的发布 ID。Cloudflare 核对活动版本、流量比例和发布校验结果。镜像导出、同步或校验失败应报错并告警，发布记录保留各节点的实际结果。
 
+## 更新日志
+
+部署验收通过后保存 `last-success.json`，包含实际构建的完整 `revision` 和 UTC `verifiedAt`，站点另记 `releaseId`、前端构建 ID 和对应的 Release Manifest。下一次成功时，将旧记录和旧清单保存为 `previous-success.json` 与前一版清单。首次接入以已核对的线上版本建立基线。失败、回退和重复发布同一内容不推进基线，各站分别记录自己的实际版本。
+
+在有完整历史的源码仓库读取前后成功记录，准备更新日志素材：
+
+```sh
+node launcher/scripts/prepare-release-notes.mjs --repo=. --previous=/path/to/previous-success.json --current=/path/to/last-success.json --previous-manifest=/path/to/previous-release-manifest.json --current-manifest=/path/to/release-manifest.json --path=launcher --output=/path/to/release-notes
+```
+
+工具输出 `release-notes.json` 和 `release-notes.md`，保留提交正文、源码路径、发布文件变化与补丁身份。只更新前端时用 `--path=launcher` 限定 Git 范围，其他发布范围可重复传入 `--path`。反馈站等独立应用用其源码仓库和成功记录运行，不传两份站点清单。成功记录内嵌完整的 `previous` 时可省略 `--previous`。工具不改发布记录，输出目录中的同名文件不会被覆盖。
+
+交给 Codex 时，读取素材并核对实际差异及验收结果，再沿 FeedLog 的 MCP 查询已有日志、读取后创建或更新草稿。整理玩家能看见的变化，公开发布由维护者确认。相同提交下的未提交补丁、清单中的旧源码身份，以及没有实际更新的游戏程序，都要分别核对。工具的提交列表不代表其中每项功能已经上线。
+
 ## 回退
 
 按生产节点找到本次切换记录的 `previous`。确认该目录仍在版本仓库内，校验清单通过后，在 `current` 同目录创建临时符号链接，再用 `mv -Tf` 原子替换 `current`。资源清单变动时，恢复旧版配对资源。最后核对旧版发布 ID、资源路由和游戏启动。各节点最多保留一份可用回退版本。
