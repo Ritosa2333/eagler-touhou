@@ -402,7 +402,7 @@ function LauncherSurfaces({ host }: { host: LauncherHost }) {
           <Suspense fallback={<main className="account-page" aria-busy="true"/>}><AccountPage /></Suspense>
         ) : profilePage ? (
           <Suspense fallback={<ProfileLoading/>}><ProfilePage readLocalSaves={host.readLocalSaves} cloudSync={host.cloudSync} watchTh09Replay={host.watchTh09Replay}/></Suspense>
-        ) : section === 'announcements' || section === 'messages' ? (
+        ) : section === 'announcements' || section === 'messages' || section === 'replies' ? (
           <MessageCenter section={section} homeHref={host.assetUrl(localeHome(host.locale))} assetUrl={host.assetUrl}/>
         ) : section === 'installs' ? (
           host.installsPage

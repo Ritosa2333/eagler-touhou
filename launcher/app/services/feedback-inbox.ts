@@ -1,0 +1,81 @@
+import {useEffect, useState} from 'react';
+import {z} from 'zod';
+import {feedbackInboxEnabled} from '../release-features';
+import {accountRequest} from './account-client';
+import {observeMessageUpdates, useMessageCount, type AnnouncementEntry} from './launcher-messages';
+
+const status = z.enum(['open', 'planned', 'in_progress', 'done', 'closed', 'works_as_intended']).catch('open');
+export type FeedbackStatus = z.infer<typeof status>;
+const unread = z.number().int().nonnegative();
+const nextCursor = z.string().nullable();
+const date = z.iso.datetime();
+const reply = z.object({id: z.uuid(), content: z.string(), author: z.string().nullable(), createdAt: date});
+const item = reply.extend({
+  postId: z.uuid(), title: z.string(), username: z.string().nullable(), parentContent: z.string().nullable(),
+  merged: z.boolean(), unread: z.boolean(),
+});
+export type FeedbackReply = z.infer<typeof item>;
+const list = z.object({items: z.array(item), nextCursor});
+const threadReply = reply.extend({outgoing: z.boolean()});
+const thread = z.object({
+  post: z.object({id: z.uuid(), title: z.string(), status, content: z.string(), merged: z.boolean()}),
+  comments: z.array(threadReply),
+  selected: threadReply.nullable(), nextCursor,
+});
+const ack = z.object({ok: z.literal(true)});
+const updates = z.object({
+  data: z.array(z.object({id: z.uuid(), title: z.string(), content: z.string(), publishedAt: date})),
+  pagination: z.object({nextCursor}),
+});
+export const feedbackChanged = 'launcher-feedback-changed';
+export const validFeedbackPost = (value: string | null) => z.uuid().safeParse(value).data;
+const repliesPath = 'v1/feedback/replies';
+
+function replyQuery(post?: string, cursor?: string, reply?: string) {
+  return new URLSearchParams({...post && {post}, ...cursor && {cursor}, ...reply && {reply}});
+}
+export async function fetchFeedbackList(cursor: string | undefined, signal?: AbortSignal) {
+  return list.parse(await accountRequest(repliesPath, undefined, {query: replyQuery(undefined, cursor), signal}));
+}
+export async function fetchFeedbackThread(post: string, reply: string | undefined, cursor?: string, signal?: AbortSignal) {
+  return thread.parse(await accountRequest(repliesPath, undefined, {query: replyQuery(post, cursor, reply), signal}));
+}
+export async function updateFeedbackThread(post: string, body: {read: string} | {content: string; requestId: string; replyTo?: string}, signal?: AbortSignal) {
+  ack.parse(await accountRequest(repliesPath, body, {query: replyQuery(post), signal}));
+  window.dispatchEvent(new Event(feedbackChanged));
+}
+async function fetchFeedbackCount(signal: AbortSignal) {
+  const query = new URLSearchParams({summary: '1'});
+  return z.object({unread}).parse(await accountRequest(repliesPath, undefined, {query, signal})).unread;
+}
+export function useFeedbackUnread(username?: string) {
+  return useMessageCount(feedbackInboxEnabled ? username : undefined, feedbackChanged, fetchFeedbackCount);
+}
+
+export async function fetchPublishedUpdates(cursor?: string, signal?: AbortSignal) {
+  const query = cursor ? new URLSearchParams({cursor}) : undefined;
+  const {data, pagination} = updates.parse(await accountRequest('v1/feedback/updates', undefined, {signal, query, anonymous: true}));
+  const items: AnnouncementEntry[] = data.map(({id, title, content, publishedAt}) => ({
+    id, title, body: content, author: 'Touhou Online', publishedAt: Date.parse(publishedAt),
+  }));
+  return {items, nextCursor: pagination.nextCursor};
+}
+export function usePublishedUpdates(enabled = true) {
+  const [page, setPage] = useState<Awaited<ReturnType<typeof fetchPublishedUpdates>>>();
+  useEffect(() => {
+    if (!feedbackInboxEnabled || !enabled) return;
+    let pending: AbortController | undefined;
+    const refresh = () => {
+      pending?.abort();
+      const controller = new AbortController();
+      pending = controller;
+      void fetchPublishedUpdates(undefined, controller.signal).then(result => {
+        if (!controller.signal.aborted) setPage(result);
+      }).catch(() => {});
+    };
+    refresh();
+    const dispose = observeMessageUpdates('launcher-announcements-changed', refresh, 60_000);
+    return () => {pending?.abort(); dispose();};
+  }, [enabled]);
+  return page;
+}
