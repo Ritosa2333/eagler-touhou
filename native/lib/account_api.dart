@@ -4,8 +4,10 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
+import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:http/http.dart' show MultipartFile, MultipartRequest;
+
+import 'core/network/dio_client.dart';
 
 import 'cloud_saves.dart';
 import 'game_file_archive.dart' show isGameFilePath;
@@ -110,14 +112,14 @@ typedef AccountIdentity = ({String username, String name, DateTime? expiresAt});
 typedef ProfileChange = ({String username, bool reviewFinished});
 
 class AccountApi {
-  AccountApi({Uri? origin, this._sessionStorage})
+  AccountApi({Uri? origin, this._sessionStorage, Dio? dio})
     : _origin = origin ?? Uri.https('touhouonline.com'),
-      _client = HttpClient()..connectionTimeout = _timeout;
+      _dio = dio ?? createLauncherDio();
 
   static const _timeout = Duration(seconds: 10);
   final Uri _origin;
   final FlutterSecureStorage? _sessionStorage;
-  final HttpClient _client;
+  final Dio _dio;
   final _profiles =
       <String, ({DateTime requestedAt, Future<PublicProfile> result})>{};
   Cookie? _sessionCookie;
@@ -215,7 +217,7 @@ class AccountApi {
   Future<Map<String, dynamic>?> _request(
     Uri address, {
     Map<String, Object>? data,
-    MultipartRequest? form,
+    FormData? form,
     bool authenticated = false,
     Duration timeout = _timeout,
   }) async {
@@ -236,7 +238,7 @@ class AccountApi {
   Future<Uint8List> _exchange(
     Uri address, {
     Map<String, Object>? data,
-    MultipartRequest? form,
+    FormData? form,
     required bool authenticated,
     required Duration timeout,
     required String accept,
@@ -252,49 +254,47 @@ class AccountApi {
     }
     final changed = data != null || form != null;
     final cookie = _sessionCookie;
-    final request = await _client
-        .openUrl(changed ? 'POST' : 'GET', address)
-        .timeout(_timeout);
-    request.followRedirects = false;
-    request.headers.set(HttpHeaders.acceptHeader, accept);
-    if (authenticated && cookie != null && _validCookie(cookie)) {
-      request.cookies.add(cookie);
-    }
-    if (changed) request.headers.set('Origin', _origin.origin);
+    final cancel = CancelToken();
+    final headers = <String, dynamic>{
+      HttpHeaders.acceptHeader: accept,
+      if (changed) 'Origin': _origin.origin,
+      if (authenticated && cookie != null && _validCookie(cookie))
+        HttpHeaders.cookieHeader: '${cookie.name}=${cookie.value}',
+    };
 
     Future<Uint8List> transfer() async {
-      if (form != null) {
-        final stream = form.finalize();
-        request.contentLength = form.contentLength;
-        request.headers.set(
-          HttpHeaders.contentTypeHeader,
-          form.headers['content-type']!,
-        );
-        await request.addStream(stream);
-      } else if (data != null) {
-        request.headers.contentType = ContentType.json;
-        request.write(jsonEncode(data));
-      }
-      final response = await request.close();
-      final buffer = BytesBuilder(copy: false);
-      final ok = response.statusCode >= 200 && response.statusCode < 300;
-      if (response.statusCode == HttpStatus.unauthorized &&
+      final response = await _dio.requestUri<ResponseBody>(
+        address,
+        data: form ?? (data == null ? null : jsonEncode(data)),
+        cancelToken: cancel,
+        options: Options(
+          method: changed ? 'POST' : 'GET',
+          responseType: ResponseType.stream,
+          followRedirects: false,
+          validateStatus: (_) => true,
+          headers: headers,
+          contentType: data == null ? null : Headers.jsonContentType,
+          receiveTimeout: timeout,
+          sendTimeout: timeout,
+        ),
+      );
+      final body = response.data;
+      if (body == null) throw const FormatException('Empty account response');
+      final status = response.statusCode ?? 0;
+      final ok = status >= 200 && status < 300;
+      if (status == HttpStatus.unauthorized &&
           authenticated &&
           cookie != null &&
           identical(_sessionCookie, cookie)) {
         await _writeSessionCookie(null);
       }
       final limit = ok ? maxBytes : 1024 * 1024;
-      if (response.contentLength > limit) {
+      final declared = response.headers.value(HttpHeaders.contentLengthHeader);
+      final declaredSize = declared == null ? null : int.tryParse(declared);
+      if (declaredSize != null && declaredSize > limit) {
         throw const FormatException('Account response too large');
       }
-      await for (final chunk in response) {
-        if (buffer.length + chunk.length > limit) {
-          throw const FormatException('Account response too large');
-        }
-        buffer.add(chunk);
-      }
-      final bytes = buffer.takeBytes();
+      final bytes = await _readAccountBody(body.stream, limit: limit);
       if (!ok) {
         String? code;
         try {
@@ -309,35 +309,66 @@ class AccountApi {
         } on FormatException {
           // Account gateways may return a plain error body.
         }
-        throw AccountRequestException(
-          response.statusCode,
-          code ?? 'ACCOUNT_REQUEST_FAILED',
-        );
+        throw AccountRequestException(status, code ?? 'ACCOUNT_REQUEST_FAILED');
       }
       if ((authenticated || changed) && identical(_sessionCookie, cookie)) {
-        for (final updated in response.cookies) {
-          if (updated.name == _sessionCookieName) {
-            final maxAge = updated.maxAge;
-            if (maxAge != null && maxAge > 0) {
-              updated.expires = DateTime.now().add(Duration(seconds: maxAge));
-            }
-            final next = _validCookie(updated) ? updated : null;
-            if (next?.toString() != cookie?.toString()) {
-              await _writeSessionCookie(next);
-            }
-            break;
+        final values =
+            response.headers[HttpHeaders.setCookieHeader] ?? const <String>[];
+        for (final value in values) {
+          final updated = _readCookie(value);
+          if (updated == null || updated.name != _sessionCookieName) continue;
+          final maxAge = updated.maxAge;
+          if (maxAge != null && maxAge > 0) {
+            updated.expires = DateTime.now().add(Duration(seconds: maxAge));
           }
+          final next = _validCookie(updated) ? updated : null;
+          if (next?.toString() != cookie?.toString()) {
+            await _writeSessionCookie(next);
+          }
+          break;
         }
       }
-      onContentType?.call(response.headers.contentType);
+      onContentType?.call(_readContentType(response.headers));
       return bytes;
     }
 
     try {
       return await transfer().timeout(timeout);
     } catch (_) {
-      request.abort();
+      cancel.cancel();
       rethrow;
+    }
+  }
+
+  Future<Uint8List> _readAccountBody(
+    Stream<Uint8List> stream, {
+    required int limit,
+  }) async {
+    final buffer = BytesBuilder(copy: false);
+    await for (final chunk in stream) {
+      if (buffer.length + chunk.length > limit) {
+        throw const FormatException('Account response too large');
+      }
+      buffer.add(chunk);
+    }
+    return buffer.takeBytes();
+  }
+
+  Cookie? _readCookie(String value) {
+    try {
+      return Cookie.fromSetCookieValue(value);
+    } on FormatException {
+      return null;
+    }
+  }
+
+  ContentType? _readContentType(Headers headers) {
+    final value = headers.value(HttpHeaders.contentTypeHeader);
+    if (value == null) return null;
+    try {
+      return ContentType.parse(value);
+    } on FormatException {
+      return null;
     }
   }
 
@@ -625,17 +656,18 @@ class AccountApi {
     return CloudSaveDirectory.fromJson(result);
   }
 
-  MultipartRequest _saveForm(
-    Uri address,
-    List<CloudFilePayload> files, {
-    int? revision,
-  }) {
+  FormData _saveForm(List<CloudFilePayload> files, {int? revision}) {
     const CloudSaveLimits().validate(files);
-    return MultipartRequest('POST', address)
-      ..fields.addAll({if (revision != null) 'baseRevision': '$revision'})
+    return FormData()
+      ..fields.addAll([
+        if (revision != null) MapEntry('baseRevision', '$revision'),
+      ])
       ..files.addAll([
         for (final file in files)
-          MultipartFile.fromBytes('files', file.bytes, filename: file.name),
+          MapEntry(
+            'files',
+            MultipartFile.fromBytes(file.bytes, filename: file.name),
+          ),
       ]);
   }
 
@@ -646,7 +678,7 @@ class AccountApi {
     final address = _cloudRoute(product.id);
     final json = await _request(
       address,
-      form: _saveForm(address, files, revision: product.revision),
+      form: _saveForm(files, revision: product.revision),
       authenticated: true,
       timeout: const Duration(seconds: 90),
     );
@@ -665,7 +697,7 @@ class AccountApi {
     final address = _cloudRoute(product, '/preview');
     final json = await _request(
       address,
-      form: _saveForm(address, files),
+      form: _saveForm(files),
       authenticated: true,
       timeout: const Duration(milliseconds: 2500),
     );
@@ -826,6 +858,6 @@ class AccountApi {
 
   void close() {
     _profileChanges.close();
-    _client.close(force: true);
+    _dio.close(force: true);
   }
 }
