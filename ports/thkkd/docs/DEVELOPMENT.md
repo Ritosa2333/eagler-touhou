@@ -24,6 +24,7 @@ node launcher/scripts/serve-static.mjs ports/thkkd/build/site 8174
 - **热路径与渲染管线**：正式 WASM 启用 `-O3 -fno-exceptions -fno-rtti`（`NativeRenderDialogue.cpp` 为 `-O1`，全系列保留 `-fno-fast-math -ffp-contract=off`），摘除 `DisplayState`（25 MB 每帧快照）与两套 x86 虚拟机，改由 `NativeDisplayRuntime.hpp`、`NativeHotRender.hpp` 与 `RenderQueue.hpp` 直接读取核心状态，配合 WebGL2 `glDrawArraysInstanced`、常驻 `2048x2048` 字形图集（GBK/UTF-8 双解码）、`DirectInput.hpp` 固定输入槽与 C++ 实体增量插值推进；
 - **音频、视频、字体与回放修复**：`platform.mjs` 为局内 BGM 建立独立增益并在加载时同步 `videoWidth`/`videoHeight` 与首帧视频元数据；`WebHost.cpp` 与 `text.mjs` 统一 GBK 测宽与默认字号透传；`shell.mjs` 补齐 `replayBridge` 的 `relocate`／`audioState` 修复录像管理重播与暂停静音；
 - **决死窗口低速位补全（r16，`d4ba4044`）**：`ReplayGameplayInput.hpp` 在进入决死窗口（`memory.word(0xa8cd68) == 1`）且处于实时录制（`replay_variant && memory.word(0xb4310c) == 0`）时，在 `dead_return` 提前返回前仍读取 `slow_binding` 并写入低速位（`slow * 128u`）到 `0xb43108`，使按住低速决死时的录像、子机与后续逻辑分支同实时游玩一致，回放模式不改写旧 `.rpy` 原字节；详见[r16 交付记录](../../../archive/thkkd-singleplayer-r16-20261130/README.md)。
+- **局域网非安全上下文、移动端小字与扩展 `.rpy` 统一格式（r17～r18，`7e0befef`、`dc5582d5`）**：`replay.mjs` 与 `launcher` 补充纯 JS SHA-256、`randomUUID` 与 `serviceWorker` 判空以兼容 `--lan` HTTP 非安全上下文；`text.mjs` 调整小字最低字重（`>= 400`）、非抗锯齿笔画平滑保留与 `edge + 4` 边距修复 Boss 战黄色小字显示；`WebHost.cpp` 移除 `0x40e6b0` 局内自由移动提示并在 `.rpy` 末尾原生 62 字节前以 `THKKDM1\0` 二进制扩展块同步保存与读取触控轨迹；详见[r18 交付记录](../../../archive/thkkd-singleplayer-r18-20261201/README.md)。
 
 说明：由于渲染批处理与输入采样已从 JS 辅助函数下沉至 C++（`RenderQueue.hpp`、`DirectInput.hpp`），旧版单元回归文件 `tests/extensions.test.mjs` 与 `tests/high-refresh.test.mjs` 中针对原 `input.motion()`／`renderer.circle()` 接口的 9 条前端断言尚待同步重构。
 
@@ -37,9 +38,9 @@ node launcher/scripts/serve-static.mjs ports/thkkd/build/site 8174
 
 ## 输入、存档和 Replay
 
-标准操作使用原输入逻辑；触控移动在原移动结果与碰撞之间应用，并量化为 24 位有效数。扩展录像记录各原生游标上的实际坐标，实际使用无限速移动时记录处理落率标记。
+标准操作使用原输入逻辑；触控移动在原移动结果与碰撞之间应用，并量化为 24 位有效数。扩展录像记录各原生游标上的实际坐标，实际使用无限速移动时在扩展标志位记录标记（`flags & 1`），游戏内不额外叠加顶部文字提示。
 
-`.rpy` 保持原格式。`.thkkdr` 以 `THKKDR1\0` 开始，随后是 little-endian JSON 长度、版本 `thkkd/extended-replay/1` 的元数据和完整原生录像。元数据包含原生流 SHA-256、递增游标与坐标。播放器按原生 `cursor + 1 == count` 停止条件报告结束，播放、暂停、快进和定位共用原生状态机。
+标准 8 向与扩展移动录像统一使用 `.rpy` 后缀：扩展 `.rpy` 在原生输入流（`count` 字节）与原版 62 字节尾部之间嵌入 `THKKDM1\0` 二进制扩展块（4B `version=1`、4B `flags`、4B `motionCount` 与每条 20B 的 `(uint32 cursor, float64 x, float64 y)`）。因原版 62 字节尾部仍保持在文件末尾，游戏内 Replay 菜单列表与启动器录像工作台均可直接识别、加载并播放，同时完整兼容旧版 8 向 `.rpy`。播放器按原生 `cursor + 1 == count` 停止条件报告结束，播放、暂停、快进和定位共用原生状态机。
 
 Omniverse 回放在共用原生载入流程中，用录像尾部第 5 个 DWORD 的 Boss 编号恢复菜单选关，再初始化对应挑战。恢复限定于难度 5、关卡 7、编号 0～7，覆盖游戏内 Replay 菜单、网页工作台及扩展录像。Practice 返回后沿用原残机和 Bomb 数量的行为保持原样。
 

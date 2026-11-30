@@ -32,7 +32,7 @@ node launcher/scripts/serve-static.mjs ports/thkkd/build/site 8174
 
 ## 存档与录像
 
-原版五份 DAT 存档及 `config.txt` 可一次选择多份导入，也可导入存档 ZIP；核对文件后统一确认覆盖。导出文件名为 `thkkd-save.zip`。录像工作台支持同时导入多份 `.rpy`、`.thkkdr` 或录像 ZIP，并自动分配空闲文件名。标准操作录制继续使用原版格式，触控自由坐标等扩展操作录制为 `.thkkdr`。
+原版五份 DAT 存档及 `config.txt` 可一次选择多份导入，也可导入存档 ZIP；核对文件后统一确认覆盖。导出文件名为 `thkkd-save.zip`。录像工作台支持同时导入多份 `.rpy` 或录像 ZIP，并自动分配空闲文件名。标准 8 向操作与触控自由坐标等扩展移动均统一保存为 `.rpy`，支持在游戏内 Replay 菜单与网站录像工作台直接读取播放，同时兼容旧版 8 向 `.rpy`。
 
 游戏详情页直接读取本地原生存档，展示九种机体在 Easy、Normal、Hard、Lunatic、Extra 的通关进度，区分续关通关与不续关通关。导入存档或退出游戏后，可用进度表的“刷新”按钮重新读取。
 

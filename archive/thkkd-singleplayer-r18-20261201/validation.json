@@ -1,0 +1,27 @@
+{
+  "schema": "thkkd/singleplayer-validation/1",
+  "date": "2026-12-01",
+  "implementationBase": "dc5582d5",
+  "scope": "r17-r18 HTTP 非安全上下文与 --lan 支持、移动端黄色小字修复、移除局内自由移动提示及扩展录像 .rpy 统一格式",
+  "runtime": {
+    "game": "thkkd",
+    "protocol": "eagler-touhou/1",
+    "variant": "normal",
+    "buildId": "81cdbb58bfb28be3aa077057aa98dbce6342bc53879d96183bd2952ecc10cf30",
+    "features": {
+      "thprac": false,
+      "languages": false,
+      "focusHitbox": false
+    }
+  },
+  "wasm": {
+    "bytes": 5746487,
+    "sha256": "4e28aa258f7e202cdf14c415475aa08894be60859fa3b1d900d24ffe34835e30"
+  },
+  "tests": {
+    "buildSite": "passed (825 files)",
+    "releasePackage": "passed (thkkd-web-local.zip sha256 bd058c27c6f4157b7431f686b95fd6689ae65aaff5d2011bf77cf5baa619526d)",
+    "mobileLanCheck": "passed (manual verification on mobile over --lan)",
+    "fullSuite": "skipped per instruction"
+  }
+}

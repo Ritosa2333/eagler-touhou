@@ -17,12 +17,13 @@
 | BUILD-01 | [源码目录与普通版／MP归属](../../docs/adaptation/build.md#build-01) | 已验证 | normal：普通版目录、构建配方与源码输入归属一致；[公共接口检查](../../docs/adaptation/status.json)。 |
 | BUILD-02 | [工具链与外部依赖](../../docs/adaptation/build.md#build-02) | 已验证 | normal：Emscripten 6.0.9、Node.js 24.19.0、Bun 1.4.4 及字体依赖按开发指南完成构建；视频转换使用固定 Emscripten 3.1.40 编译的专用 FFmpeg 5.1.4／libvpx 1.13.1；[转码验收](../../archive/thkkd-video-core-20261127/README.md)。 |
 | BUILD-03 | [对应模式独立构建](../../docs/adaptation/build.md#build-03) | 已验证 | normal：normal WASM 与启动器独立构建通过；本作只有单机模式；[构建与接入记录](../../archive/thkkd-import-20261126/README.md)。 |
-| BUILD-04 | [Runtime 文件与来源记录](../../docs/adaptation/build.md#build-04) | 已验证 | normal：当前 28 项 Runtime 文件、619 项 C++ 输入与构建记录一致；本轮 r16 buildId `8d78bc30e234e31c5a8b730eb2052a160fb589490a19eb190c309ea2edd08432`，WASM SHA-256 `8F493495C520C69DA3706020DAE2437E801848672E9F54D75F5C9ED864A93CED`（5,727,130 字节）；[本轮记录](../../archive/thkkd-singleplayer-r16-20261130/README.md)。 |
+| BUILD-04 | [Runtime 文件与来源记录](../../docs/adaptation/build.md#build-04) | 已验证 | normal：当前 28 项 Runtime 文件、619 项 C++ 输入与构建记录一致；本轮 r18 buildId `81cdbb58bfb28be3aa077057aa98dbce6342bc53879d96183bd2952ecc10cf30`，WASM SHA-256 `4E28AA258F7E202CDF14C415475AA08894BE60859FA3B1D900D24FFE34835E30`（5,746,487 字节）；[本轮记录](../../archive/thkkd-singleplayer-r18-20261201/README.md)。 |
 | BUILD-05 | [前端搭配单个游戏运行](../../docs/adaptation/build.md#build-05) | 已验证 | normal：单作品站点实际启动，以及四种前端隔离构建、10 项检查通过；[r5 验收](../../archive/thkkd-web-only-20261126/R5-FINAL.md)。 |
 | BUILD-06 | [源码与素材来源](../../docs/adaptation/build.md#build-06) | 待验证 | normal：源码基线、素材位置与哈希已登记；见[来源登记](../../docs/migration/thkkd-file-import-20261126.md)及[第三方来源](THIRD_PARTY.md)。 |
 
 ## 近期专项
 
+- **2026-12-01 r17～r18 移动端适配、小字渲染与扩展 `.rpy` 统一格式**（`7e0befef`、`dc5582d5`）：兼容 HTTP 局域网非安全上下文（纯 JS SHA-256、`randomUUID` 与 `serviceWorker` 判空回退）并为 `local-launch.mjs` 增加 `--lan` 开关；`text.mjs` 为非抗锯齿小字将最低 CSS 字重兜底至 `400`、平滑保留 10px 细笔画覆盖率并将边距扩至 `edge + 4`，修复移动端 Boss 战黄色小字残缺；移除 `WebHost.cpp` `0x40e6b0` 局内顶部 `自由移动 · 处理落率 100%` 提示（对齐 `th07`／`th08`／`th10`）；取消 `.thkkdr` 后缀，扩展移动轨迹直接以 `THKKDM1\0` 二进制扩展块写入 `.rpy` 原版 62 字节尾部前，由 `WebHost.cpp` 同步读写并在游戏内 Replay 菜单与启动器工作台共同播放、兼容旧 8 向 `.rpy`。经 `--lan` 移动端实机测试通过，记录见[r18 说明](../../archive/thkkd-singleplayer-r18-20261201/README.md)。
 - **2026-11-30 r13～r16 单机原生渲染改造与缺陷修复**（`0bb68017`、`548d4d6e`、`059f9e26`、`d4ba4044`）：摘除 `DisplayState`（25 MB）与两套 x86 虚拟机改用原生 C++ 直读与 WebGL2 实例化渲染；恢复局内 BGM 独立增益、视频原始宽高元数据与弹幕渲染映射；修复 `replayBridge` 重播定位、回放暂停静音及 Boss 符卡名 GBK 测宽；在 `ReplayGameplayInput.hpp` 决死窗口补齐实时录制低速位（`slow * 128u`）写入。r16 实测 118,558 帧六面决死通关样本实时录制与完整回放全程 0 差异；完整 T01～T15 回归待后续按需补跑，记录见[r16 说明](../../archive/thkkd-singleplayer-r16-20261130/README.md)。
 - **2026-11-28 r10 热路径清理与保存修复**（`fa7c19ab`）：去除 `GameplayHostPlatform::call` 三次内存同步、三角函数与 `WebHost` 范围检查，内存改为页／span 索引，`create_file` 空路径返回无效句柄；覆盖 T01～T14，见[热路径清理与保存修复](../../archive/thkkd-performance-20261128/README.md)。
 
@@ -63,7 +64,7 @@
 | TOUCH-07 | [双指低速](../../docs/adaptation/input.md#touch-07) | 已验证 | normal：双指触摸激活低速，抬起一指后恢复高速并保留移动触点。 [专项验收](../../archive/thkkd-adaptation-20261127/README.md)。 |
 | TOUCH-08 | [射击、Bomb 与暂停](../../docs/adaptation/input.md#touch-08) | 已验证 | normal：射击、Bomb 与暂停进入原生输入；移动触点与放雷同时保持，共用暂停按钮生效。 [专项验收](../../archive/thkkd-adaptation-20261127/README.md)。 |
 | TOUCH-09 | [暂时禁移与触点连续性](../../docs/adaptation/input.md#touch-09) | 已验证 | normal：真实中弹和复活期间保留同一触点，保持原入场坐标与速度，复活后继续拖动；修复复活时向场内跳位。 [专项验收](../../archive/thkkd-adaptation-20261127/README.md)。 |
-| TOUCH-10 | [无限速移动落率记录](../../docs/adaptation/input.md#touch-10) | 已验证 | normal：实际无限速移动显示处理落率 100%，原生保存菜单生成带坐标和 100% 标记的 .thkkdr，导入回放通过。 [专项验收](../../archive/thkkd-adaptation-20261127/README.md)。 |
+| TOUCH-10 | [无限速移动落率记录](../../docs/adaptation/input.md#touch-10) | 已验证 | normal：参照 th07／th08／th10 已移除局内画面上方提示文字；实际无限速移动仍在原生保存的 `.rpy` 扩展块 `flags`（`unlimitedUsed`）与坐标记录中保留，录像工作台展示 `slowdown = 100` 并可在游戏内外直接回放。 [r18 记录](../../archive/thkkd-singleplayer-r18-20261201/README.md)、[专项验收](../../archive/thkkd-adaptation-20261127/README.md)。 |
 | TOUCH-11 | [双击 Bomb](../../docs/adaptation/input.md#touch-11) | 已验证 | normal：短双击触发原生 Bomb 并保留另一触点；拖动、长按、取消和菜单确认不会串成双击。 [专项验收](../../archive/thkkd-adaptation-20261127/README.md)。 |
 | TOUCH-12 | [菜单与对话手势](../../docs/adaptation/input.md#touch-12) | 已验证 | normal：单指确认、双指返回已有模块检查；Boss 对话中的触控短按及长按已实测；[本作模块检查](tests/extensions.test.mjs)、[r5 验收](../../archive/thkkd-web-only-20261126/R5-FINAL.md)。 |
 | TOUCH-13 | [确认键的新按下边沿](../../docs/adaptation/input.md#touch-13) | 已验证 | normal：实际触控完成保存询问、槽位、署名与结束确认；持续射击进入对话的新确认边沿检查通过。 [专项验收](../../archive/thkkd-adaptation-20261127/README.md)。 |
@@ -105,7 +106,7 @@
 | REPLAY-01 | [导入原版 Replay](../../docs/adaptation/storage.md#replay-01) | 已验证 | normal：兼容 rep 系统版的原生 .rpy；Omniverse 按保存的 Boss 编号恢复挑战，两个入口的八挑战、三角色和实际录像通过[选关验收](../../archive/thkkd-replay-entry-20261127/README.md)。17 份录像实际连续播放到最后输入；[完整录像与文件管理](../../archive/thkkd-web-only-20261126/BATCH-VALIDATION.md)。 |
 | REPLAY-02 | [按原版格式导出可表达输入](../../docs/adaptation/storage.md#replay-02) | 已验证 | normal：原生菜单完成录像询问、槽位和署名保存，导出 .rpy 并重新读取／播放通过；[r5 验收](../../archive/thkkd-web-only-20261126/R5-FINAL.md)。 |
 | REPLAY-03 | [记录实际生效输入](../../docs/adaptation/storage.md#replay-03) | 已验证 | normal：生产手柄映射记录实际射击、方向和低速位，原生保存和回放通过；触控坐标及落率元数据往返通过；`d4ba4044`（r16）补齐决死窗口实时录制低速位写入（118,558 帧六面样本实测 0 差异）。 [专项验收](../../archive/thkkd-adaptation-20261127/README.md)、[r16 记录](../../archive/thkkd-singleplayer-r16-20261130/README.md)。 |
-| REPLAY-04 | [扩展格式与版本](../../docs/adaptation/storage.md#replay-04) | 已验证 | normal：.thkkdr 版本、原生流哈希和坐标记录检查，实际录制回放及扩展录像播至结束通过；[网页接入验收](../../archive/thkkd-web-20261126/README.md)、[完整录像与文件管理](../../archive/thkkd-web-only-20261126/BATCH-VALIDATION.md)。 |
+| REPLAY-04 | [扩展格式与版本](../../docs/adaptation/storage.md#replay-04) | 已验证 | normal：扩展移动统一保存为 `.rpy`，在原生输入流与 62 字节尾部之间嵌入 `THKKDM1\0`（version 1）二进制扩展块，`WebHost.cpp` 支持游戏内 Replay 菜单与启动器工作台共同播放，纯 8 向不写扩展块并完整兼容旧 8 向 `.rpy`；[r18 记录](../../archive/thkkd-singleplayer-r18-20261201/README.md)、[网页接入验收](../../archive/thkkd-web-20261126/README.md)。 |
 | REPLAY-05 | [Replay 文件管理](../../docs/adaptation/storage.md#replay-05) | 已验证 | normal：多选导入、读取、原字节导出、重命名、删除与刷新保留通过；[完整录像与文件管理](../../archive/thkkd-web-only-20261126/BATCH-VALIDATION.md)。 |
 | REPLAY-06 | [回放与实时输入隔离](../../docs/adaptation/storage.md#replay-06) | 已验证 | normal：播放／暂停／定位期间实时键盘输入隔离通过；触控与手柄隔离另有模块检查；[r5 验收](../../archive/thkkd-web-only-20261126/R5-FINAL.md)、[本作模块检查](tests/extensions.test.mjs)。 |
 | REPLAY-07 | [回放独立于显示刷新率](../../docs/adaptation/storage.md#replay-07) | 待验证 | normal：同一原生录像在模拟 60／120／144／240 Hz 调度下以相同步数结束，最终状态一致；实体高刷全程体验待验收。 [专项验收](../../archive/thkkd-adaptation-20261127/README.md)。 |
@@ -177,7 +178,7 @@
 
 ## 运行验收记录
 
-r16（`d4ba4044`，接续 `0bb68017`／`548d4d6e`／`059f9e26`）在性能架构改造与音画／重播／GBK 测宽修复之上，补齐了 `ReplayGameplayInput.hpp` 在决死窗口（`0xa8cd68 == 1`）的实时录制低速位写入，并已在浏览器端对 118,558 帧六面决死样本完成实时录制+完整回放 0 差异实测（见[r16 记录](../../archive/thkkd-singleplayer-r16-20261130/README.md)）；其余全套长录像与适配回归条目（`BUILD-04` 之外的 `r5`～`r10` 记录）沿用前序专项基线，待后续安排针对原生渲染架构的完整复测。此前 r9 补齐 Omniverse 录像选关恢复（见[录像选关验收](../../archive/thkkd-replay-entry-20261127/README.md)），r8 完善 GPU 高刷显示与插帧（见[高刷验收](../../archive/thkkd-high-refresh-20261127/README.md)），早期网页单机功能见[适配验收](../../archive/thkkd-adaptation-20261127/README.md)。测试使用独立站点、专用浏览器数据和后台 Edge，原版资源由实际双 DXA 导入。既有完整录像与文件管理记录继续对应各行已验收范围。
+r17～r18（`7e0befef`、`dc5582d5`）在 r16 基线（`d4ba4044`，决死窗口低速位补全）之上补齐 HTTP 局域网非安全上下文兼容与 `--lan` 启动支持，修复移动端 Boss 战黄色小字 10px 渲染残缺，移除局内顶部 `自由移动 · 处理落率 100%` 提示，并将扩展移动录像重构为游戏内 Replay 菜单与启动器工作台通用的 `.rpy` 格式（兼容旧 8 向 `.rpy`），已于移动端 `--lan` 实机测试通过（见[r18 记录](../../archive/thkkd-singleplayer-r18-20261201/README.md)）；`r16` 已在浏览器端完成 118,558 帧六面决死样本实时录制与回放 0 差异实测（见[r16 记录](../../archive/thkkd-singleplayer-r16-20261130/README.md)）。其余全套长录像与适配回归条目（`BUILD-04`、`TOUCH-10`、`REPLAY-04` 之外的 `r5`～`r10` 记录）沿用前序专项基线，待后续安排针对原生渲染架构的完整复测。此前 r9 补齐 Omniverse 录像选关恢复（见[录像选关验收](../../archive/thkkd-replay-entry-20261127/README.md)），r8 完善 GPU 高刷显示与插帧（见[高刷验收](../../archive/thkkd-high-refresh-20261127/README.md)），早期网页单机功能见[适配验收](../../archive/thkkd-adaptation-20261127/README.md)。测试使用独立站点、专用浏览器数据和后台 Edge，原版资源由实际双 DXA 导入。既有完整录像与文件管理记录继续对应各行已验收范围。
 
 触控事件通过 DevTools 和正式共用控件注入，手柄使用虚拟标准设备及生产映射；高刷新使用 60／120／144／240 Hz 的可重复调度。实体触屏、手柄及高刷显示器的体验单独验收。
 
