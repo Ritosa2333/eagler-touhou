@@ -418,6 +418,12 @@ bool EclVm::game_object(const EclInstruction& ins){
                 // emitter, even when the following binding replaces that root.
                 const auto* constructorScripts=e.anm_slot==1&&sid==107?world_->effect_scripts:
                     e.anm_slot==2&&sid>=265&&sid<=270?world_->enemy_scripts:nullptr;
+                // Native 0x4fe980 executes the Seiran EX emitter constructor
+                // immediately, including a binding replaced in this ECL visit.
+                const int userFile=e.anm_slot-2;
+                if(!constructorScripts&&sid==13&&userFile>=0&&userFile<int(e.animation_files.size())&&
+                   e.animation_files[userFile]=="pl06b.anm"&&world_->resolve_animation_scripts)
+                    constructorScripts=world_->resolve_animation_scripts(e.animation_files[userFile]);
                 if(world_->reward_mode==2&&constructorScripts){
                     const auto script=constructorScripts->find(sid);
                     if(script!=constructorScripts->end()){

@@ -1,0 +1,39 @@
+{
+  "gameSourceSha256": {
+    "count": 105,
+    "allMatch": true
+  },
+  "harnessSha256": {
+    "count": 10,
+    "allMatch": true
+  },
+  "wasmMatch": true,
+  "readonlyObserverMatch": true,
+  "readonlySourceMatch": true,
+  "freshPairsUniqueAgainstPriorFreshBatches": true,
+  "overlaps": [],
+  "checkedAt": 1796048213.72864,
+  "planBeforeFirstCapture": true,
+  "seeds": [
+    [
+      395437044,
+      106795801
+    ],
+    [
+      695281453,
+      8322535
+    ],
+    [
+      846617611,
+      1078669807
+    ],
+    [
+      474961380,
+      806819604
+    ],
+    [
+      300902142,
+      2126832279
+    ]
+  ]
+}

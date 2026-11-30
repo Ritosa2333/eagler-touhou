@@ -196,7 +196,7 @@ void AnmVm::tick(const AnmVm* parent,bool advance_children){
     if(traceOpeningRng&&global_scripts){
         int sid=-1;for(const auto& sc:*global_scripts)if(sc.second.stream==stream){sid=sc.first;break;}
         if(true)
-            std::printf("ENEMYDBG {\"event\":\"queue-tick\",\"script\":%d,\"registration\":%u,\"parent\":%u,\"time\":%d,\"seed\":%u}\n",sid,registration,parent?parent->registration:0,time,random_checkpoint());
+            std::printf("ENEMYDBG {\"event\":\"queue-tick\",\"script\":%d,\"registration\":%u,\"parent\":%u,\"time\":%d,\"seed\":%u,\"ip\":%u,\"deleted\":%d,\"halted\":%d}\n",sid,registration,parent?parent->registration:0,time,random_checkpoint(),ip,int(deleted),int(halted));
     }
 
     execution_parent_=parent;

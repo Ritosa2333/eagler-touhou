@@ -1,0 +1,26 @@
+{
+  "seed": 3058262,
+  "secondary": 424182232,
+  "referenceMode": "\u9ed8\u8ba4\u4e0e1802985292\u4f7f\u7528\u539f\u7248\u53ea\u8bfb\u89c2\u5bdf\u5668\uff1b\u5176\u4f5914\u7ec4\u4fdd\u7559\u5386\u53f2\u534a\u5f84\u517c\u5bb9\u57fa\u51c6\u6761\u4ef6\uff1b\u7f51\u9875\u81ea\u7136\u6362\u8f6e\uff0c\u65e0\u6ce2\u6b21\u6216\u72b6\u6001\u8986\u76d6",
+  "originalExecutableSha256": "804107d9033601f69c251a5e6e449bd88d9add36591129db394765295893bac6",
+  "observerSha256": "30b3de509d8ab4677a7947df608d8b0345c2e49664753a2a148f56770292fb7e",
+  "wasmSha256": "05136f4225510c47fec4d5c193cb1d425cf3d005434882d6bc3571a77ba6d6af",
+  "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-seiran-regression-r66-20261130\\th19-web-xwOa26\\report.json",
+  "audit": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-seiran-regression-r66-20261130\\th19-web-xwOa26\\bullet-tolerance-audit.json",
+  "mainMechanismPass": true,
+  "strictStatus": "FAIL",
+  "secondaryRngDifference": {
+    "frame": 5540,
+    "web": 252846530,
+    "original": 2031683422
+  },
+  "acceptedMicroDifferenceEvidence": null,
+  "capturedThrough": 36000,
+  "auditedBulletFrames": 36000,
+  "bulletDifferenceFrames": 0,
+  "acceptedBulletMicroDifferenceEvidence": null,
+  "coverageOk": true,
+  "initializationBoundaries": [],
+  "nativeTraceSha256": "acdb0df7764db0723faf2c89f170a4a3e8b2dd6ecaa8500d66b050db27209c39",
+  "noStateOrWaveOverrides": true
+}

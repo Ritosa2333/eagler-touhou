@@ -18,3 +18,5 @@
 *.obj
 *.pdb
 *.dmp
+/ports/th19/tools/parity/.capture-memory-slot/
+ports/th19/tools/parity/.capture-memory-slot.priority.json

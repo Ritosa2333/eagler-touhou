@@ -1,0 +1,128 @@
+{
+  "seed": 1802985292,
+  "secondary": 1106347865,
+  "frame": 15277,
+  "nativeExecutableSha256": "804107d9033601f69c251a5e6e449bd88d9add36591129db394765295893bac6",
+  "nativeFunctionAddresses": [
+    "0x4f4d54",
+    "0x4f5359",
+    "0x4f54a7"
+  ],
+  "mechanism": "Physical contact1 takes the protected-hit exit; it clears contact streak without outside recovery or graze-jitter RNG. Genuine graze2 retains the age8 extra visit before flag0x200 normal-pass gating.",
+  "nativeGrazeBulletCount": 46,
+  "webBeforeGrazeBulletCount": 47,
+  "extraWebContact": {
+    "event": "bullet-graze-contact",
+    "id": 23847,
+    "kind": 13,
+    "color": 4,
+    "position": [
+      -84.6451569,
+      140.97699
+    ],
+    "player": [
+      -80.96875,
+      140.203125
+    ],
+    "radius": [
+      2.4000001,
+      3
+    ],
+    "contact": 1,
+    "aura": 0,
+    "passes": 1,
+    "captureFrame": 15277
+  },
+  "nativeCandidateBulletAddress": 408047096,
+  "nativeCandidatePosition": [
+    -84.6451569,
+    140.97699
+  ],
+  "candidatePositionsEqual": true,
+  "matchedGrazeCoordinateMaxDistance": 0.0,
+  "beforeWasmSha256": "d6f133180203ad3bdb8f5b2e27ed20ffc97f2513b05af62e7fede1d1c09d5a31",
+  "afterWasmSha256": "05136f4225510c47fec4d5c193cb1d425cf3d005434882d6bc3571a77ba6d6af",
+  "nativeSecondaryCalls": 294,
+  "webBeforeSecondaryCalls": 296,
+  "webAfterSecondaryCalls": 294,
+  "nativeSecondaryAfter": 1166998762,
+  "webBeforeSecondaryAfter": 1890384014,
+  "webAfterSecondaryAfter": 1166998762,
+  "focusedThrough": 15285,
+  "focusedPrimaryDifference": null,
+  "focusedCpuDifference": null,
+  "focusedPlayerDifference": null,
+  "focusedBulletDifferenceFrames": 0,
+  "unitTest": {
+    "command": "node tests/world-limits.mjs",
+    "compiler": "D:\\Codex-th19-parity-tools\\mingw32\\bin\\g++.exe",
+    "result": "PASS",
+    "fixture": "Seiran1802985292 protected contact; no RNG draw or outside-timer advancement; genuine graze4 draws, flag0x200 extra pass2 draws"
+  },
+  "full36000RegressionPending": false,
+  "noStateOrWaveOverrides": true,
+  "latePrefixValidation": {
+    "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-seiran-r66-round2-readonly-after-20261130\\th19-web-2LXgrz",
+    "capturedThrough": 35400,
+    "primaryRngDifference": null,
+    "cpuDifference": null,
+    "playerDifference": null,
+    "bulletDifferenceFrames": 0,
+    "waveFinalStateRound2": 1222022649,
+    "full36000RegressionPending": false,
+    "checks": {
+      "nativeRoundWaveStateRestored": true,
+      "primaryCpuPositionBulletExactTo35400": true,
+      "noStateOrWaveOverrides": true
+    }
+  },
+  "sharedNormalMultiplayerGameWorldSource": {
+    "bytes": 153595,
+    "sha256": "101a089f0c22b703fa8168ecfddf845a113cff3ca1d40e788bce800839602a25"
+  },
+  "full36000TargetSeedVerified": {
+    "verifiedAt": 1796049593.3807929,
+    "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\seiran-r65-round2-35182-20261130\\native-full-1802985292-readonly\\present-hlgf1w5p",
+    "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-seiran-regression-r66-20261130\\th19-web-LyUlJE",
+    "validation": {
+      "status": "FAIL",
+      "referenceMode": "默认与1802985292使用原版只读观察器；其余14组保留历史半径兼容基准条件；网页自然换轮，无波次或状态覆盖",
+      "capturedThrough": 36000,
+      "primaryRngDifference": null,
+      "secondaryRngDifference": {
+        "frame": 5346,
+        "web": 1089461665,
+        "original": 1851635696
+      },
+      "cpuDifference": null,
+      "playerDifference": null,
+      "substantiveBulletDifferenceFrames": [],
+      "bulletAudit": {
+        "frames": 35999,
+        "through": 36000,
+        "coordinateTolerance": 0.05,
+        "differentFrames": 0,
+        "records": 0,
+        "insideFieldFrames": [],
+        "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\seiran-r65-round2-35182-20261130\\native-full-1802985292-readonly\\present-hlgf1w5p\\native-present.jsonl",
+        "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-seiran-regression-r66-20261130\\th19-web-LyUlJE\\web-bullet-positions.jsonl"
+      },
+      "coverageOk": true,
+      "browserErrors": [],
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-seiran-regression-r66-20261130\\th19-web-LyUlJE\\report.json",
+      "controlledRoundWaveSeeds": {},
+      "comparisonMode": "natural original RNG and round wave generation; no overrides",
+      "substantivePlayerDifference": null,
+      "substantivePrimaryRngDifference": null,
+      "primaryRngPolicy": "Strict first difference preserved; isolated single-tick mismatches may pass only with next-tick recovery and full gameplay coverage"
+    },
+    "all16IndependentAuditPending": false
+  },
+  "full16IndependentAudit": {
+    "complete": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\seiran-regression-r66-20261130\\complete.json",
+    "verifiedAt": 1796051081.6030211,
+    "count": 16,
+    "wasmSha256": "05136f4225510c47fec4d5c193cb1d425cf3d005434882d6bc3571a77ba6d6af",
+    "allGameplayPassed": true
+  }
+}

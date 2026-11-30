@@ -231,11 +231,11 @@ bool GameWorld::queue_extra_attack(int character,float x,float y,int variant,con
         f.duration=ReflectedBulletFlight::flightDuration(AnmVm::random_checkpoint(true));
         f.tangent_start=AnmVm::rand_signed_unit(100.f,true);
         f.tangent_end=AnmVm::rand_signed_unit(100.f,true);
-    }else if(reward_mode==2&&(character==1||character==4)){
+    }else if(reward_mode==2&&(character==1||character==4||character==6)){
         // Aunn (0x53eeb0) replaces both provisional coordinates before the
         // duration and tangent draws. Marisa replaces X and fixes Y at 448.
         f.x=AnmVm::rand_signed_unit(120.f,true);
-        f.y=character==4?AnmVm::rand_unit(true)*200.f+40.f:448.f;
+        f.y=character==4?AnmVm::rand_unit(true)*200.f+40.f:character==6?AnmVm::rand_unit(true)*180.f+120.f:448.f;
         AnmVm::rand_integer(true);
         f.duration=ReflectedBulletFlight::flightDuration(AnmVm::random_checkpoint(true));
         f.tangent_start=AnmVm::rand_signed_unit(100.f,true);
@@ -287,7 +287,7 @@ int GameWorld::send_native_extra_credit(GameWorld& target,const std::vector<cons
             }
             if(result_phase){++native_extra_sequence;++sent;continue;}
             if(!target.queue_extra_attack(character,tx,ty,0,source))break;
-        }else if(reward_mode==2&&(character==0||character==1||character==4||character==5)){
+        }else if(reward_mode==2&&(character==0||character==1||character==4||character==5||character==6)){
             // Reimu 0x53ad87 and Marisa 0x53cbe0 sample Y then X.
             // 0x53cbe0 chooses a provisional Y then X before virtual dispatch.
             const float ty=AnmVm::rand_unit(true)*60.f;
@@ -1414,19 +1414,28 @@ static bool marisaAuraOverlapsLaser(const ChargeRegion& region,const InfiniteLas
 // graze stock, attached animation, secondary tint and energy-item accumulator.
 void GameWorld::tick_bullet_graze(Bullet& b,float px,float py,float player_radius){
     b.graze_x=b.graze_y=0;b.graze_tint=0;
-    // 0x4f4d6a checks contacts during spawn. The extra pass at
-    // 0x4f4d54 treats overlap as graze once the slot is eight ticks old.
+    // 0x4f4d54 visits spawning slots at age eight before the flag-0x200
+    // check for their ordinary contact pass.
     const bool spawningGraze=reward_mode==2&&b.state==2;
-    if((b.state!=1&&!spawningGraze)||(b.flags&0x200))return;
+    const bool extraSpawnPass=spawningGraze&&b.age>=8;
+    if((b.state!=1&&!spawningGraze)||((b.flags&0x200)&&!extraSpawnPass))return;
     const float radius=nativeBulletContactRadius(b.kind);
     const int contact=nativeOrdinaryBulletContact(b.kind,px-b.x,py-b.y,radius,player_radius);
     // 0x4f52dc joins aura-only contact to the ordinary graze reward
     // path at 0x4f54a7, including the trail and pickup accumulator.
     const bool aura_graze=b.state==1&&charge_region.contains(b.x,b.y,radius);
-    const bool grazed=contact==2||(spawningGraze&&b.age>=8&&contact==1)||aura_graze;
-    // 0x4f4d60 adds a pass for state 2 at age eight. The normal pass
-    // at 0x4f4d77 still runs unless the first pass hit the player.
-    const int passes=spawningGraze&&b.age>=8&&contact!=1?2:1;
+    // 0x4f5359 returns contact 1 without entering the graze path at
+    // 0x4f54a7. Protected overlap clears its contact streak but neither
+    // advances the outside timer nor consumes the two graze-jitter draws.
+    if(contact==1){
+        if(b.graze.contactFrames&&b.attached_effect.stream){
+            b.attached_effect.interrupt(3);b.attached_effect.tick();
+        }
+        b.graze.contactFrames=0;
+        return;
+    }
+    const bool grazed=contact==2||aura_graze;
+    const int passes=extraSpawnPass&&!(b.flags&0x200)?2:1;
     if(traceOpeningRng&&grazed)std::printf("ENEMYDBG {\"event\":\"bullet-graze-contact\",\"id\":%u,\"kind\":%d,\"color\":%d,\"position\":[%.9g,%.9g],\"player\":[%.9g,%.9g],\"radius\":[%.9g,%.9g],\"contact\":%d,\"aura\":%d,\"passes\":%d}\n",b.id,b.kind,b.color,b.x,b.y,px,py,radius,player_radius,contact,int(aura_graze),passes);
     if(traceOpeningRng&&b.kind==11&&b.color==6)
         std::printf("BULLETDBG {\"event\":\"graze-state\",\"frame\":%d,\"id\":%u,\"position\":[%.9g,%.9g],\"stock\":%d,\"elapsed\":%d,\"previous\":%d,\"outside\":%d,\"contacts\":%d,\"grazed\":%d}\n",battle_frame,b.id,b.x,b.y,b.graze.stock,b.graze.elapsed,b.graze.previous,b.graze.outsideFrames,b.graze.contactFrames,int(grazed));
@@ -1474,18 +1483,21 @@ void GameWorld::tick_graze(float px,float py,float player_radius,bool defer_rewa
 }
 
 void GameWorld::tick_enemy_graze(const Enemy& e,float px,float py,float radius){
-    if(visit_enemy_contact)visit_enemy_contact(e);
+    tick_enemy_graze(e,px,py,radius,e.x,e.y);
+}
+void GameWorld::tick_enemy_graze(const Enemy& e,float px,float py,float radius,float contact_x,float contact_y){
+    if(visit_enemy_contact)visit_enemy_contact(e,contact_x,contact_y);
     // 0x50a277: graze follows this actor's contact visit, before the next ECL.
     if(!e.active||!(e.flags&0x200)||(e.flags&0x22)||(e.status_flags&0x400)||
        e.contact_protection_time>=1||e.age%6)return;
-    const float dx=px-e.x,dy=py-e.y;
+    const float dx=px-contact_x,dy=py-contact_y;
     const auto overlaps=[&](float r){return (e.flags&0x1000)
         ? nativeEnemyRectangleContact(dx,dy,e.contact_angle,e.contact_w,e.contact_h,r)
         : nativeCircleContact(dx,dy,r,e.contact_w*.5f);};
     const float grazeRadius=radius+std::max(40.f,e.contact_w*.5f/2.5f);
     if(!overlaps(radius)&&overlaps(grazeRadius)){
         extern bool traceOpeningRng;
-        if(traceOpeningRng)std::printf("ENEMYCONTACT {\"frame\":%d,\"id\":%u,\"age\":%d,\"hold\":%u,\"position\":[%.9g,%.9g],\"player\":[%.9g,%.9g],\"flags\":[%u,%u]}\n",battle_frame,e.id,e.age,unsigned(e.spawn_hold),e.x,e.y,px,py,e.flags,e.status_flags);
+        if(traceOpeningRng)std::printf("ENEMYCONTACT {\"frame\":%d,\"id\":%u,\"age\":%d,\"hold\":%u,\"position\":[%.9g,%.9g],\"player\":[%.9g,%.9g],\"flags\":[%u,%u]}\n",battle_frame,e.id,e.age,unsigned(e.spawn_hold),contact_x,contact_y,px,py,e.flags,e.status_flags);
         award_graze(px,py,0);
     }
 }
@@ -1811,6 +1823,9 @@ void GameWorld::advance_vs_projectiles(){
             cull_vs_bullet(bullet);
         }
     }
+    // Native retirement returns slots immediately. Later counter arrivals
+    // precede the enemy emitters and must see this pass's newly free slots.
+    discard_retired_bullets();
     // 0x4f9c7d advances the laser before 0x4f9d4e exports its CPU geometry.
     advance_lasers(LaserPass::BeforeCpu,battle_frame+1);
 }
@@ -1910,7 +1925,7 @@ void GameWorld::resolve_marisa_extra_arrivals(u32 newer_than,bool result_phase,G
     // synchronously, so simultaneous arrivals take RNG in that order.
     for(auto it=extra_flights.rbegin();it!=extra_flights.rend();++it){
         auto& flight=*it;
-        if((flight.character!=0&&flight.character!=1&&flight.character!=2&&flight.character!=3&&flight.character!=4&&flight.character!=5)||flight.age<flight.duration||flight.id<=newer_than)continue;
+        if((flight.character!=0&&flight.character!=1&&flight.character!=2&&flight.character!=3&&flight.character!=4&&flight.character!=5&&flight.character!=6)||flight.age<flight.duration||flight.id<=newer_than)continue;
         extern bool traceOpeningRng;
         if(traceOpeningRng)std::printf("ENEMYDBG {\"frame\":%d,\"event\":\"extra-flight-arrival\",\"flight\":%u,\"age\":%d,\"duration\":%d,\"script\":%d,\"source\":[%.9g,%.9g],\"target\":[%.9g,%.9g]}\n",battle_frame,flight.id,flight.age,flight.duration,flight.script,flight.source_x,flight.source_y,flight.x,flight.y);
         if(!result_phase&&!flight.arrival_registered){
@@ -1923,7 +1938,7 @@ void GameWorld::resolve_marisa_extra_arrivals(u32 newer_than,bool result_phase,G
                 pickup_birth_before_item_pass=false;
                 actor.extra_birth_graze_visited=true;
             };
-            if(flight.character==4||flight.character==5){
+            if(flight.character==4||flight.character==5||flight.character==6){
                 sound_events.push_back(62);
                 auto& actor=enemies.back();
                 // Motion starts from the rounded absolute destination. CPU contact
@@ -1969,7 +1984,7 @@ void GameWorld::tick_wave(bool tickSpiritMeter,
     ++battle_frame;
     for(auto&f:extra_flights){
         // 0x53d177 checks Marisa's flight age before 0x53d270 advances it.
-        if(reward_mode==2&&(f.character==0||f.character==1||f.character==2||f.character==3||f.character==4||f.character==5)){
+        if(reward_mode==2&&(f.character==0||f.character==1||f.character==2||f.character==3||f.character==4||f.character==5||f.character==6)){
             extern bool traceOpeningRng;
             if(traceOpeningRng&&f.character==3)std::printf("ENEMYDBG {\"frame\":%d,\"event\":\"flight-clock\",\"id\":%u,\"age\":%d,\"duration\":%d,\"target\":[%.9g,%.9g]}\n",battle_frame,f.id,f.age,f.duration,f.x,f.y);
             // Ran ECL arrivals register after this frame's native flight pass.
@@ -2182,6 +2197,9 @@ void GameWorld::tick_wave(bool tickSpiritMeter,
         }
         // Integrate field-local movement.
         Enemy& e=enemies[i];
+        // Registration contacts sample the constructor position before its first displacement.
+        const bool birthContactBeforeMotion=reward_mode==2&&e.age==0&&!reuse_birth_motion;
+        const float birthContactX=e.x,birthContactY=e.y;
         initialize_enemy_death_effect(e);
         if(e.active){
             extern bool traceOpeningRng;
@@ -2318,7 +2336,10 @@ void GameWorld::tick_wave(bool tickSpiritMeter,
             updated.hold_after_birth_update=false;
             updated.spawn_hold=1;
         }
-        if(reward_mode==2&&enemy_graze_enabled&&!updated.extra_birth_graze_visited)tick_enemy_graze(updated,player_x,player_y,enemy_graze_radius);
+        if(reward_mode==2&&enemy_graze_enabled&&!updated.extra_birth_graze_visited){
+            if(birthContactBeforeMotion)tick_enemy_graze(updated,player_x,player_y,enemy_graze_radius,birthContactX,birthContactY);
+            else tick_enemy_graze(updated,player_x,player_y,enemy_graze_radius);
+        }
         updated.extra_birth_graze_visited=false;
     }
     // The VS laser manager advances newly registered beams after ECL clears.

@@ -1,0 +1,255 @@
+{
+  "wasmSha256": "05136f4225510c47fec4d5c193cb1d425cf3d005434882d6bc3571a77ba6d6af",
+  "results": [
+    {
+      "seed": 395437044,
+      "secondary": 106795801,
+      "phase": "FAIL",
+      "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\seiran-fresh-natural-20261129-b4\\native\\present-87d526uy",
+      "nativeExitCode": 0,
+      "browserAttempt": 1,
+      "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-seiran-fresh-natural-20261129-b4\\th19-web-B1fXnp",
+      "validation": {
+        "status": "FAIL",
+        "referenceMode": "\u539f\u7248\u53ea\u8bfb\u89c2\u5bdf\u5668\uff1b\u4e0d\u6539CPU\u969c\u788d\u534a\u5f84\uff1b\u7f51\u9875\u81ea\u7136\u6362\u8f6e\uff0c\u65e0\u6ce2\u6b21\u8868\u6216\u72b6\u6001\u8986\u76d6",
+        "capturedThrough": 36000,
+        "primaryRngDifference": null,
+        "secondaryRngDifference": {
+          "frame": 8865,
+          "web": 357489641,
+          "original": 71016011
+        },
+        "cpuDifference": null,
+        "playerDifference": null,
+        "substantiveBulletDifferenceFrames": [],
+        "bulletAudit": {
+          "frames": 36000,
+          "through": 36000,
+          "coordinateTolerance": 0.05,
+          "differentFrames": 0,
+          "records": 0,
+          "insideFieldFrames": [],
+          "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\seiran-fresh-natural-20261129-b4\\native\\present-87d526uy\\native-present.jsonl",
+          "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-seiran-fresh-natural-20261129-b4\\th19-web-B1fXnp\\web-bullet-positions.jsonl"
+        },
+        "coverageOk": true,
+        "browserErrors": [],
+        "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-seiran-fresh-natural-20261129-b4\\th19-web-B1fXnp\\report.json",
+        "controlledRoundWaveSeeds": {},
+        "comparisonMode": "natural original RNG and round wave generation; no overrides",
+        "substantivePlayerDifference": null,
+        "substantivePrimaryRngDifference": null,
+        "primaryRngPolicy": "Strict first difference preserved; isolated single-tick mismatches may pass only with next-tick recovery and full gameplay coverage"
+      },
+      "strictValidationPath": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-seiran-fresh-natural-20261129-b4\\th19-web-B1fXnp\\bullet-tolerance-audit.json",
+      "browserAttempts": [
+        {
+          "attempt": 1,
+          "phase": "FAIL",
+          "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-seiran-fresh-natural-20261129-b4\\th19-web-B1fXnp",
+          "failure": null
+        }
+      ]
+    },
+    {
+      "seed": 695281453,
+      "secondary": 8322535,
+      "phase": "FAIL",
+      "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\seiran-fresh-natural-20261129-b4\\native\\present-qzr9y16x",
+      "nativeExitCode": 0,
+      "browserAttempt": 1,
+      "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-seiran-fresh-natural-20261129-b4\\th19-web-TGXCMv",
+      "validation": {
+        "status": "FAIL",
+        "referenceMode": "\u539f\u7248\u53ea\u8bfb\u89c2\u5bdf\u5668\uff1b\u4e0d\u6539CPU\u969c\u788d\u534a\u5f84\uff1b\u7f51\u9875\u81ea\u7136\u6362\u8f6e\uff0c\u65e0\u6ce2\u6b21\u8868\u6216\u72b6\u6001\u8986\u76d6",
+        "capturedThrough": 36000,
+        "primaryRngDifference": null,
+        "secondaryRngDifference": {
+          "frame": 12808,
+          "web": 1718361098,
+          "original": 473895441
+        },
+        "cpuDifference": null,
+        "playerDifference": null,
+        "substantiveBulletDifferenceFrames": [],
+        "bulletAudit": {
+          "frames": 36000,
+          "through": 36000,
+          "coordinateTolerance": 0.05,
+          "differentFrames": 0,
+          "records": 0,
+          "insideFieldFrames": [],
+          "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\seiran-fresh-natural-20261129-b4\\native\\present-qzr9y16x\\native-present.jsonl",
+          "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-seiran-fresh-natural-20261129-b4\\th19-web-TGXCMv\\web-bullet-positions.jsonl"
+        },
+        "coverageOk": true,
+        "browserErrors": [],
+        "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-seiran-fresh-natural-20261129-b4\\th19-web-TGXCMv\\report.json",
+        "controlledRoundWaveSeeds": {},
+        "comparisonMode": "natural original RNG and round wave generation; no overrides",
+        "substantivePlayerDifference": null,
+        "substantivePrimaryRngDifference": null,
+        "primaryRngPolicy": "Strict first difference preserved; isolated single-tick mismatches may pass only with next-tick recovery and full gameplay coverage"
+      },
+      "strictValidationPath": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-seiran-fresh-natural-20261129-b4\\th19-web-TGXCMv\\bullet-tolerance-audit.json",
+      "browserAttempts": [
+        {
+          "attempt": 1,
+          "phase": "FAIL",
+          "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-seiran-fresh-natural-20261129-b4\\th19-web-TGXCMv",
+          "failure": null
+        }
+      ]
+    },
+    {
+      "seed": 846617611,
+      "secondary": 1078669807,
+      "phase": "FAIL",
+      "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\seiran-fresh-natural-20261129-b4\\native\\present-lzuqlg4i",
+      "nativeExitCode": 0,
+      "browserAttempt": 1,
+      "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-seiran-fresh-natural-20261129-b4\\th19-web-tteR2L",
+      "validation": {
+        "status": "FAIL",
+        "referenceMode": "\u539f\u7248\u53ea\u8bfb\u89c2\u5bdf\u5668\uff1b\u4e0d\u6539CPU\u969c\u788d\u534a\u5f84\uff1b\u7f51\u9875\u81ea\u7136\u6362\u8f6e\uff0c\u65e0\u6ce2\u6b21\u8868\u6216\u72b6\u6001\u8986\u76d6",
+        "capturedThrough": 36000,
+        "primaryRngDifference": null,
+        "secondaryRngDifference": {
+          "frame": 4310,
+          "web": 518352941,
+          "original": 1595637968
+        },
+        "cpuDifference": null,
+        "playerDifference": null,
+        "substantiveBulletDifferenceFrames": [],
+        "bulletAudit": {
+          "frames": 35999,
+          "through": 36000,
+          "coordinateTolerance": 0.05,
+          "differentFrames": 0,
+          "records": 0,
+          "insideFieldFrames": [],
+          "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\seiran-fresh-natural-20261129-b4\\native\\present-lzuqlg4i\\native-present.jsonl",
+          "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-seiran-fresh-natural-20261129-b4\\th19-web-tteR2L\\web-bullet-positions.jsonl"
+        },
+        "coverageOk": true,
+        "browserErrors": [],
+        "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-seiran-fresh-natural-20261129-b4\\th19-web-tteR2L\\report.json",
+        "controlledRoundWaveSeeds": {},
+        "comparisonMode": "natural original RNG and round wave generation; no overrides",
+        "substantivePlayerDifference": null,
+        "substantivePrimaryRngDifference": null,
+        "primaryRngPolicy": "Strict first difference preserved; isolated single-tick mismatches may pass only with next-tick recovery and full gameplay coverage"
+      },
+      "strictValidationPath": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-seiran-fresh-natural-20261129-b4\\th19-web-tteR2L\\bullet-tolerance-audit.json",
+      "browserAttempts": [
+        {
+          "attempt": 1,
+          "phase": "FAIL",
+          "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-seiran-fresh-natural-20261129-b4\\th19-web-tteR2L",
+          "failure": null
+        }
+      ]
+    },
+    {
+      "seed": 474961380,
+      "secondary": 806819604,
+      "phase": "FAIL",
+      "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\seiran-fresh-natural-20261129-b4\\native\\present-fzzyg_sn",
+      "nativeExitCode": 0,
+      "browserAttempt": 1,
+      "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-seiran-fresh-natural-20261129-b4\\th19-web-3yKv1P",
+      "validation": {
+        "status": "FAIL",
+        "referenceMode": "\u539f\u7248\u53ea\u8bfb\u89c2\u5bdf\u5668\uff1b\u4e0d\u6539CPU\u969c\u788d\u534a\u5f84\uff1b\u7f51\u9875\u81ea\u7136\u6362\u8f6e\uff0c\u65e0\u6ce2\u6b21\u8868\u6216\u72b6\u6001\u8986\u76d6",
+        "capturedThrough": 36000,
+        "primaryRngDifference": null,
+        "secondaryRngDifference": {
+          "frame": 8458,
+          "web": 1877423639,
+          "original": 983268784
+        },
+        "cpuDifference": null,
+        "playerDifference": null,
+        "substantiveBulletDifferenceFrames": [],
+        "bulletAudit": {
+          "frames": 36000,
+          "through": 36000,
+          "coordinateTolerance": 0.05,
+          "differentFrames": 0,
+          "records": 0,
+          "insideFieldFrames": [],
+          "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\seiran-fresh-natural-20261129-b4\\native\\present-fzzyg_sn\\native-present.jsonl",
+          "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-seiran-fresh-natural-20261129-b4\\th19-web-3yKv1P\\web-bullet-positions.jsonl"
+        },
+        "coverageOk": true,
+        "browserErrors": [],
+        "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-seiran-fresh-natural-20261129-b4\\th19-web-3yKv1P\\report.json",
+        "controlledRoundWaveSeeds": {},
+        "comparisonMode": "natural original RNG and round wave generation; no overrides",
+        "substantivePlayerDifference": null,
+        "substantivePrimaryRngDifference": null,
+        "primaryRngPolicy": "Strict first difference preserved; isolated single-tick mismatches may pass only with next-tick recovery and full gameplay coverage"
+      },
+      "strictValidationPath": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-seiran-fresh-natural-20261129-b4\\th19-web-3yKv1P\\bullet-tolerance-audit.json",
+      "browserAttempts": [
+        {
+          "attempt": 1,
+          "phase": "FAIL",
+          "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-seiran-fresh-natural-20261129-b4\\th19-web-3yKv1P",
+          "failure": null
+        }
+      ]
+    },
+    {
+      "seed": 300902142,
+      "secondary": 2126832279,
+      "phase": "FAIL",
+      "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\seiran-fresh-natural-20261129-b4\\native\\present-w3cn8bz2",
+      "nativeExitCode": 0,
+      "browserAttempt": 1,
+      "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-seiran-fresh-natural-20261129-b4\\th19-web-WcFTyX",
+      "validation": {
+        "status": "FAIL",
+        "referenceMode": "\u539f\u7248\u53ea\u8bfb\u89c2\u5bdf\u5668\uff1b\u4e0d\u6539CPU\u969c\u788d\u534a\u5f84\uff1b\u7f51\u9875\u81ea\u7136\u6362\u8f6e\uff0c\u65e0\u6ce2\u6b21\u8868\u6216\u72b6\u6001\u8986\u76d6",
+        "capturedThrough": 36000,
+        "primaryRngDifference": null,
+        "secondaryRngDifference": {
+          "frame": 12037,
+          "web": 1785092909,
+          "original": 91985226
+        },
+        "cpuDifference": null,
+        "playerDifference": null,
+        "substantiveBulletDifferenceFrames": [],
+        "bulletAudit": {
+          "frames": 36000,
+          "through": 36000,
+          "coordinateTolerance": 0.05,
+          "differentFrames": 0,
+          "records": 0,
+          "insideFieldFrames": [],
+          "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\seiran-fresh-natural-20261129-b4\\native\\present-w3cn8bz2\\native-present.jsonl",
+          "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-seiran-fresh-natural-20261129-b4\\th19-web-WcFTyX\\web-bullet-positions.jsonl"
+        },
+        "coverageOk": true,
+        "browserErrors": [],
+        "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-seiran-fresh-natural-20261129-b4\\th19-web-WcFTyX\\report.json",
+        "controlledRoundWaveSeeds": {},
+        "comparisonMode": "natural original RNG and round wave generation; no overrides",
+        "substantivePlayerDifference": null,
+        "substantivePrimaryRngDifference": null,
+        "primaryRngPolicy": "Strict first difference preserved; isolated single-tick mismatches may pass only with next-tick recovery and full gameplay coverage"
+      },
+      "strictValidationPath": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-seiran-fresh-natural-20261129-b4\\th19-web-WcFTyX\\bullet-tolerance-audit.json",
+      "browserAttempts": [
+        {
+          "attempt": 1,
+          "phase": "FAIL",
+          "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-seiran-fresh-natural-20261129-b4\\th19-web-WcFTyX",
+          "failure": null
+        }
+      ]
+    }
+  ]
+}

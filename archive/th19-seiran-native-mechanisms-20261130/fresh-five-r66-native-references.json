@@ -1,0 +1,106 @@
+{
+  "checkedAt": 1796048978.2455823,
+  "status": "all5 native reference captures verified; web acceptance pending",
+  "verified": [
+    {
+      "seed": 395437044,
+      "secondary": 106795801,
+      "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\seiran-fresh-natural-20261129-b4\\native\\present-87d526uy",
+      "capturedThrough": 36042,
+      "observerSha256": "30b3de509d8ab4677a7947df608d8b0345c2e49664753a2a148f56770292fb7e",
+      "selection": {
+        "mode": 2,
+        "matchup": 2,
+        "difficulty": 3,
+        "characters": [
+          6,
+          6
+        ],
+        "cards": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "seed": 695281453,
+      "secondary": 8322535,
+      "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\seiran-fresh-natural-20261129-b4\\native\\present-qzr9y16x",
+      "capturedThrough": 36027,
+      "observerSha256": "30b3de509d8ab4677a7947df608d8b0345c2e49664753a2a148f56770292fb7e",
+      "selection": {
+        "mode": 2,
+        "matchup": 2,
+        "difficulty": 3,
+        "characters": [
+          6,
+          6
+        ],
+        "cards": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "seed": 846617611,
+      "secondary": 1078669807,
+      "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\seiran-fresh-natural-20261129-b4\\native\\present-lzuqlg4i",
+      "capturedThrough": 36107,
+      "observerSha256": "30b3de509d8ab4677a7947df608d8b0345c2e49664753a2a148f56770292fb7e",
+      "selection": {
+        "mode": 2,
+        "matchup": 2,
+        "difficulty": 3,
+        "characters": [
+          6,
+          6
+        ],
+        "cards": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "seed": 474961380,
+      "secondary": 806819604,
+      "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\seiran-fresh-natural-20261129-b4\\native\\present-fzzyg_sn",
+      "capturedThrough": 36025,
+      "observerSha256": "30b3de509d8ab4677a7947df608d8b0345c2e49664753a2a148f56770292fb7e",
+      "selection": {
+        "mode": 2,
+        "matchup": 2,
+        "difficulty": 3,
+        "characters": [
+          6,
+          6
+        ],
+        "cards": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "seed": 300902142,
+      "secondary": 2126832279,
+      "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\seiran-fresh-natural-20261129-b4\\native\\present-w3cn8bz2",
+      "capturedThrough": 36038,
+      "observerSha256": "30b3de509d8ab4677a7947df608d8b0345c2e49664753a2a148f56770292fb7e",
+      "selection": {
+        "mode": 2,
+        "matchup": 2,
+        "difficulty": 3,
+        "characters": [
+          6,
+          6
+        ],
+        "cards": [
+          0,
+          0
+        ]
+      }
+    }
+  ]
+}

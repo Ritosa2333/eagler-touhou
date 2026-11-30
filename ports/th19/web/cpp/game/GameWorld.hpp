@@ -406,6 +406,7 @@ public:
     std::vector<CounterBulletRequest> counter_bullet_requests;
     int spirit_rank=0,spirit_rank_cap=0; // shared native rank source still pending
     int field_rank=0,opponent_field_rank=0;
+    int opponent_rank_before_player=0; // Per-tick input to early EX context initialization.
     void increase_field_rank(){field_rank=std::min(field_rank+1,200);}
     void tick_combo_timer();
     // Explicit native configuration; unknown (-1) retains only verified
@@ -507,6 +508,7 @@ public:
     int cancelled_bullets=0;
     int grazed_bullets=0;
     const std::unordered_map<i32,AnmScriptLoc>* enemy_scripts=nullptr;
+    const std::unordered_map<i32,AnmScriptLoc>* (*resolve_animation_scripts)(const std::string&)=nullptr;
     std::unordered_map<u64,AnmVm> initialized_enemy_animations;
     std::vector<GrazeParticle> graze_particles;
     int purify_orin(float x,float y,float radius);
@@ -552,10 +554,11 @@ public:
     void register_marisa_extra_arrival(const std::string& sub,float x,float y,int life,
                                        const std::vector<const EclProgram*>& source);
 
-    std::function<void(const Enemy&)> visit_enemy_contact;
+    std::function<void(const Enemy&,float,float)> visit_enemy_contact;
     bool enemy_graze_enabled=false;
     float enemy_graze_radius=3.f;
     void tick_enemy_graze(const Enemy& enemy,float px,float py,float radius);
+    void tick_enemy_graze(const Enemy& enemy,float px,float py,float radius,float contact_x,float contact_y);
 private:
     enum class LaserPass { BeforeCpu, Remaining, NewStraight };
     void advance_lasers(LaserPass pass,int motion_frame);

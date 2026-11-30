@@ -7,6 +7,31 @@
 #include <cassert>
 #include <iostream>
 int main(){
+ // Retail Seiran seed1802985292 frame15277: protected overlap is contact 1,
+ // not graze. Its extra jitter draws otherwise seed a different next round.
+ {const auto oldPrimary=th19::AnmVm::random_checkpoint(true);
+  const auto oldSecondary=th19::AnmVm::random_checkpoint(false);
+  th19::GameWorld world;world.reward_mode=2;
+  th19::Bullet bullet;bullet.kind=13;bullet.color=4;bullet.state=2;bullet.age=13;
+  bullet.x=-84.6451569f;bullet.y=140.97699f;
+  bullet.graze.stock=0;bullet.graze.outsideFrames=59;bullet.graze.contactFrames=5;
+  world.bullets.push_back(bullet);th19::AnmVm::seed_random(765622332u);
+  world.tick_graze(-80.96875f,140.203125f,3.f);
+  assert(th19::AnmVm::random_checkpoint()==765622332u);
+  assert(world.bullets[0].graze.stock==0&&world.bullets[0].graze.outsideFrames==59);
+  assert(world.bullets[0].graze.contactFrames==0);
+  world.tick_graze(500.f,500.f,3.f);
+  assert(world.bullets[0].graze.outsideFrames==61&&world.bullets[0].graze.stock==1);
+  // A genuine graze retains both visits; flag0x200 suppresses only the second.
+  for(unsigned flags:{0u,0x200u}){
+   auto& b=world.bullets[0];b=bullet;b.flags=flags;b.x=-60.96875f;b.y=140.203125f;
+   b.graze.outsideFrames=0;b.graze.contactFrames=0;
+   th19::AnmVm::seed_random(765622332u);world.tick_graze(-80.96875f,140.203125f,3.f);
+   assert(b.graze.contactFrames==(flags?1:2));
+   assert(th19::AnmVm::random_checkpoint()==(flags?19131534u:412084749u));
+  }
+  th19::AnmVm::restore_random(oldPrimary,true);th19::AnmVm::restore_random(oldSecondary,false);
+ }
  // Native second-round9601 still freezes ordinary fire at the C2 tail.
  {th19::ChargeAttack attack;assert(attack.release_skill(2));
   for(int i=0;i<70;++i)attack.tick(true);
@@ -200,7 +225,7 @@ int main(){
   old.state=th19::Bullet::Canceling;old.contact_cancel=true;
   old.contact_interrupt_pending=true;old.animation.ivar[0]=1;
   const auto slot=old.native_slot;
-  world.advance_vs_projectiles();assert(world.bullets[0].state==4);
+  world.advance_vs_projectiles();assert(world.bullets.empty());
   auto saved=world;
   auto& replacement=world.spawn_bullet();
   assert(replacement.native_slot==slot&&replacement.contact_interrupt_pending);
@@ -209,6 +234,22 @@ int main(){
   assert(replayed.native_slot==slot&&replayed.contact_interrupt_pending&&replayed.animation.ivar[0]==1);
   world.clear_bullets();auto& fresh=world.spawn_bullet();
   assert(!fresh.contact_interrupt_pending&&fresh.animation.ivar[0]==0);
+ }
+ // A full pool returns a culled slot before arrivals, not at the later ECL pass.
+ {th19::GameWorld world;world.reward_mode=2;
+  std::unordered_map<th19::i32,std::array<float,2>> sizes{{2,{8,8}}};
+  world.bullet_sprite_sizes=&sizes;
+  for(size_t i=0;i<th19::GameWorld::bullet_capacity;++i){
+   auto& b=world.spawn_bullet();b.reflected=true;b.sprite=2;b.x=i?0.f:200.f;b.y=100;b.native_timer=0;
+  }
+  const auto retiredSlot=world.bullets.front().native_slot;
+  world.advance_vs_projectiles();assert(world.bullets.size()==1999);
+  auto& arrival=world.spawn_bullet();arrival.reflected=true;arrival.x=125;arrival.y=13;
+  assert(arrival.native_slot==retiredSlot);
+  th19::LaserShooter emitter;emitter.type=0;emitter.count1=emitter.count2=1;
+  assert(world.fire_bullets(emitter,0,100));
+  assert(world.bullets.size()==2000&&world.dropped_bullets==1);
+  assert(world.bullets.back().x==125&&world.bullets.back().y==13);
  }
  th19::ReplayInput replay;bool physical[512]{},restored[512]{};th19::u8 injected[512]{};
  physical[29]=true;replay.begin();for(int i=0;i<120;i++)replay.capture(physical,injected,0,0,false);

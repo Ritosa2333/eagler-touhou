@@ -1,0 +1,23 @@
+{
+  "baseObserverSha256": "1f1b43bde5eca5fa04fe8331c1f5d25fb8559629f168a80eaff61280b9526dfe",
+  "baseSourceSha256": "f49afdfaac2c7ea5fb9fa90154eb7998c77a480bfcb76f983cfe63a8ae500415",
+  "readOnlySourceSha256": "2ce6669e0d495781218691df9aed4cd5292fa60c0d6229a28184bb0201faea56",
+  "removedNativeCpuWrite": "line obstacle radius at row+0x20 forced to zero",
+  "replacement": "read-only counters; native obstacle memory never assigned",
+  "existingCapturesPreserved": true,
+  "readOnlyDllSha256": "30b3de509d8ab4677a7947df608d8b0345c2e49664753a2a148f56770292fb7e",
+  "exports": [
+    "Direct3DCreate9"
+  ],
+  "imports": [
+    "USER32.dll",
+    "api-ms-win-crt-convert-l1-1-0.dll",
+    "api-ms-win-crt-environment-l1-1-0.dll",
+    "api-ms-win-crt-runtime-l1-1-0.dll",
+    "api-ms-win-crt-stdio-l1-1-0.dll",
+    "api-ms-win-crt-string-l1-1-0.dll",
+    "KERNEL32.dll",
+    "api-ms-win-crt-heap-l1-1-0.dll",
+    "api-ms-win-crt-private-l1-1-0.dll"
+  ]
+}

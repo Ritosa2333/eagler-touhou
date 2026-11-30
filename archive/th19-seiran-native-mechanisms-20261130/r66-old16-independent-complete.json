@@ -1,0 +1,31 @@
+{
+  "status": "all gameplay passed",
+  "policy": "Pure animation ignored; steering jitter only with complete raw-evidence proof and negative controls; enemy bullets retain original0.05 tolerance; one outward departure only with raw trajectory proof, strict whole-run primary/CPU/positions and negative controls; raw differences retained; no simulation state overrides",
+  "referenceMode": "\u9ed8\u8ba4\u4e0e1802985292\u4f7f\u7528\u539f\u7248\u53ea\u8bfb\u89c2\u5bdf\u5668\uff1b\u5176\u4f5914\u7ec4\u4fdd\u7559\u5386\u53f2\u534a\u5f84\u517c\u5bb9\u57fa\u51c6\u6761\u4ef6\uff1b\u7f51\u9875\u81ea\u7136\u6362\u8f6e\uff0c\u65e0\u6ce2\u6b21\u6216\u72b6\u6001\u8986\u76d6",
+  "originalExecutableSha256": "804107d9033601f69c251a5e6e449bd88d9add36591129db394765295893bac6",
+  "observerSha256": [
+    "1f1b43bde5eca5fa04fe8331c1f5d25fb8559629f168a80eaff61280b9526dfe",
+    "30b3de509d8ab4677a7947df608d8b0345c2e49664753a2a148f56770292fb7e"
+  ],
+  "wasmSha256": "05136f4225510c47fec4d5c193cb1d425cf3d005434882d6bc3571a77ba6d6af",
+  "count": 16,
+  "verifiedSeeds": [
+    1008791793,
+    2127223464,
+    76744146,
+    1878615831,
+    3058262,
+    158596881,
+    1133346719,
+    2043692836,
+    274459957,
+    1009890759,
+    1716512672,
+    1883266247,
+    1802985292,
+    1452207418,
+    1733879880,
+    554965987
+  ],
+  "newRandomOneShotBatch": false
+}

@@ -29,6 +29,7 @@ struct PlayerBomb {
   *this={};character=ch;frame=0;initial_energy=std::clamp(energy,0,2500);
   x=back_x=px;y=back_y=py;
   if(ch==1)y=back_y=0; // 53dc50 explicitly clears BombMarisaInf+34.
+  if(ch==6)y-=160.f; // Seiran 0x541b10 fixes the clearing centre above the launch point.
   last_px=px;
   // Ran and Aunn scale the single-precision gauge fraction before truncating.
   // For 1325 energy this gives 158 ticks for the clearing area.

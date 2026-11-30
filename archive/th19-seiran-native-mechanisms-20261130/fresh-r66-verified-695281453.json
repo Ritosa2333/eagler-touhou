@@ -1,0 +1,26 @@
+{
+  "seed": 695281453,
+  "secondary": 8322535,
+  "referenceMode": "\u539f\u7248\u53ea\u8bfb\u89c2\u5bdf\u5668\uff1b\u4e0d\u6539CPU\u969c\u788d\u534a\u5f84\uff1b\u7f51\u9875\u81ea\u7136\u6362\u8f6e\uff0c\u65e0\u6ce2\u6b21\u8868\u6216\u72b6\u6001\u8986\u76d6",
+  "originalExecutableSha256": "804107d9033601f69c251a5e6e449bd88d9add36591129db394765295893bac6",
+  "observerSha256": "30b3de509d8ab4677a7947df608d8b0345c2e49664753a2a148f56770292fb7e",
+  "wasmSha256": "05136f4225510c47fec4d5c193cb1d425cf3d005434882d6bc3571a77ba6d6af",
+  "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-seiran-fresh-natural-20261129-b4\\th19-web-TGXCMv\\report.json",
+  "audit": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-seiran-fresh-natural-20261129-b4\\th19-web-TGXCMv\\bullet-tolerance-audit.json",
+  "mainMechanismPass": true,
+  "strictStatus": "FAIL",
+  "secondaryRngDifference": {
+    "frame": 12808,
+    "web": 1718361098,
+    "original": 473895441
+  },
+  "acceptedMicroDifferenceEvidence": null,
+  "capturedThrough": 36000,
+  "auditedBulletFrames": 36000,
+  "bulletDifferenceFrames": 0,
+  "acceptedBulletMicroDifferenceEvidence": null,
+  "coverageOk": true,
+  "initializationBoundaries": [],
+  "nativeTraceSha256": "e7cd65aab303e895b35f8ddb847915b3a6688e0a84456e67ad5b12f7b2caa93b",
+  "noStateOrWaveOverrides": true
+}

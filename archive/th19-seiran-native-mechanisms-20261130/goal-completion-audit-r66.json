@@ -1,0 +1,144 @@
+{
+  "checkedAt": 1796053121.4941573,
+  "status": "all objective requirements independently verified",
+  "defaultSeed36000": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\seiran-regression-r66-20261130\\verified-3058262.json",
+  "old16IndependentAudit": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\seiran-regression-r66-20261130\\complete.json",
+  "freshFiveIndependentAudit": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\seiran-fresh-natural-20261129-b4\\complete.json",
+  "sameFrozenWasmSha256": "05136f4225510c47fec4d5c193cb1d425cf3d005434882d6bc3571a77ba6d6af",
+  "gameSourceFilesFrozen": 105,
+  "harnessFilesFrozen": 10,
+  "fiveNewPairsNeverUsedInEarlierSeiranPlans": true,
+  "rows": [
+    {
+      "seed": 395437044,
+      "secondary": 106795801,
+      "frames": 36000,
+      "firstAttempt": true,
+      "primaryCpuPositionExact": true,
+      "bulletDifferenceFrames": 0,
+      "originalReadOnly": true,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-seiran-fresh-natural-20261129-b4\\th19-web-B1fXnp\\report.json",
+      "independentProof": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\seiran-fresh-natural-20261129-b4\\verified-395437044.json",
+      "rawSecondaryDifference": {
+        "frame": 8865,
+        "web": 357489641,
+        "original": 71016011
+      }
+    },
+    {
+      "seed": 695281453,
+      "secondary": 8322535,
+      "frames": 36000,
+      "firstAttempt": true,
+      "primaryCpuPositionExact": true,
+      "bulletDifferenceFrames": 0,
+      "originalReadOnly": true,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-seiran-fresh-natural-20261129-b4\\th19-web-TGXCMv\\report.json",
+      "independentProof": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\seiran-fresh-natural-20261129-b4\\verified-695281453.json",
+      "rawSecondaryDifference": {
+        "frame": 12808,
+        "web": 1718361098,
+        "original": 473895441
+      }
+    },
+    {
+      "seed": 846617611,
+      "secondary": 1078669807,
+      "frames": 36000,
+      "firstAttempt": true,
+      "primaryCpuPositionExact": true,
+      "bulletDifferenceFrames": 0,
+      "originalReadOnly": true,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-seiran-fresh-natural-20261129-b4\\th19-web-tteR2L\\report.json",
+      "independentProof": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\seiran-fresh-natural-20261129-b4\\verified-846617611.json",
+      "rawSecondaryDifference": {
+        "frame": 4310,
+        "web": 518352941,
+        "original": 1595637968
+      }
+    },
+    {
+      "seed": 474961380,
+      "secondary": 806819604,
+      "frames": 36000,
+      "firstAttempt": true,
+      "primaryCpuPositionExact": true,
+      "bulletDifferenceFrames": 0,
+      "originalReadOnly": true,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-seiran-fresh-natural-20261129-b4\\th19-web-3yKv1P\\report.json",
+      "independentProof": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\seiran-fresh-natural-20261129-b4\\verified-474961380.json",
+      "rawSecondaryDifference": {
+        "frame": 8458,
+        "web": 1877423639,
+        "original": 983268784
+      }
+    },
+    {
+      "seed": 300902142,
+      "secondary": 2126832279,
+      "frames": 36000,
+      "firstAttempt": true,
+      "primaryCpuPositionExact": true,
+      "bulletDifferenceFrames": 0,
+      "originalReadOnly": true,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-seiran-fresh-natural-20261129-b4\\th19-web-WcFTyX\\report.json",
+      "independentProof": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\seiran-fresh-natural-20261129-b4\\verified-300902142.json",
+      "rawSecondaryDifference": {
+        "frame": 12037,
+        "web": 1785092909,
+        "original": 91985226
+      }
+    }
+  ],
+  "screenshotsLeftWebRightNative": [
+    {
+      "phase": "before",
+      "frame": 35182,
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\seiran-r65-round2-35182-20261130\\screenshots-round2-readonly-before\\frame-35182.png",
+      "sha256": "e21d40ded903c56d5afb192162e93d9bbd4f528db0e19c7ee2a12348afa8f1cb",
+      "url": "http://38.22.95.250:18480/images/seiran-r66-native-before/frame-35182.png"
+    },
+    {
+      "phase": "before",
+      "frame": 35253,
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\seiran-r65-round2-35182-20261130\\screenshots-round2-readonly-before\\frame-35253.png",
+      "sha256": "b7b3e2c2f46af947cd27ca6ab297aaca0b4b3da7719c0b5a4db22a9a8c283868",
+      "url": "http://38.22.95.250:18480/images/seiran-r66-native-before/frame-35253.png"
+    },
+    {
+      "phase": "before",
+      "frame": 35389,
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\seiran-r65-round2-35182-20261130\\screenshots-round2-readonly-before\\frame-35389.png",
+      "sha256": "ff58425ef7176cc6288957adbb751c24afbaf13eabd13a03c32d914007686a5a",
+      "url": "http://38.22.95.250:18480/images/seiran-r66-native-before/frame-35389.png"
+    },
+    {
+      "phase": "after",
+      "frame": 35182,
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\seiran-r65-round2-35182-20261130\\screenshots-round2-readonly-after-r66\\frame-35182.png",
+      "sha256": "ac4988aa7d75cdb432ca87fe67fa570f2262e4ee87855fb2508559dd9102ee29",
+      "url": "http://38.22.95.250:18480/images/seiran-r66-native-after/frame-35182.png"
+    },
+    {
+      "phase": "after",
+      "frame": 35253,
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\seiran-r65-round2-35182-20261130\\screenshots-round2-readonly-after-r66\\frame-35253.png",
+      "sha256": "c454b809f4727c952482efebdd5abbb5d5e1e2f3f4dbaffba27e192fe5469a45",
+      "url": "http://38.22.95.250:18480/images/seiran-r66-native-after/frame-35253.png"
+    },
+    {
+      "phase": "after",
+      "frame": 35389,
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\seiran-r65-round2-35182-20261130\\screenshots-round2-readonly-after-r66\\frame-35389.png",
+      "sha256": "cacf76d5626b3e874e2e3a135b6bba2b1844c099ccfc2972cf94c0302a763cd4",
+      "url": "http://38.22.95.250:18480/images/seiran-r66-native-after/frame-35389.png"
+    }
+  ],
+  "publicProgressHttpStatus": 200,
+  "publicStage": "清兰全新五组首跑（原版已提前并行采集）：5/5 全程玩法一致，最终对照与结果已保存",
+  "allDataOnD": true,
+  "noWaveOrStateOverrides": true,
+  "fullSecondaryRawRecordsRetained": true,
+  "docsCheckLog": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\seiran-fresh-natural-20261129-b4\\final-docs-check.log",
+  "noComputerUseOrGitPushPerformedByThisContinuation": true
+}

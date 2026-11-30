@@ -126,6 +126,8 @@ i32 EclVm::var_int(i32 addr) const {
         return 0;
     }
     if(world_&&addr==-9896)return world_->boss_escape_result;
+    // 0x4fd99d -> 0x40e510: current game difficulty used by Seiran EX counts.
+    if(world_&&addr==-9885)return world_->difficulty;
     if(world_&&addr==-9887)return world_->story_boss_phase;
     if(world_&&addr==-9886)return world_->story_final_boss;
     if(world_&&addr>=-9926&&addr<=-9923)return world_->field_ints[addr+9926];
@@ -163,7 +165,14 @@ float EclVm::var_float(i32 addr) const {
     // opposite-field player are live values, not per-VM copied globals.
     if(world_){
         if(addr==-9960)return float(std::clamp(world_->spirit_rank,0,std::max(0,world_->spirit_rank_cap)))/200.f;
-        if(addr==-9888)return float(world_->opponent_field_rank)/200.f; // 0x4fd1e3
+        if(addr==-9888){ // 0x4fd1e3
+            // The deferred Seiran EX2 initializer runs before the player's
+            // combo expiry in retail. Preserve that input while batching its
+            // non-random setup with the later enemy visit.
+            const bool earlyExtra=world_->reward_mode==2&&world_->charge_region.character==6&&
+                time_==0&&std::strcmp(current_sub_name(),"ExAttackFunc2")==0;
+            return float(earlyExtra?world_->opponent_rank_before_player:world_->opponent_field_rank)/200.f;
+        }
         if(addr==-9991||addr==-9965)return world_->player_x;
         if(addr==-9990||addr==-9964)return world_->player_y;
         if(addr==-9884)return world_->opponent_x;

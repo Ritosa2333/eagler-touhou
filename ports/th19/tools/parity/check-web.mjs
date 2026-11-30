@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
+import {waitForCaptureMemorySlot} from "./capture-memory.mjs";
 import {createHash} from "node:crypto";
+import {createWriteStream} from "node:fs";
+import {Readable} from "node:stream";
+import {pipeline} from "node:stream/promises";
 import {mkdir, mkdtemp, readFile, writeFile} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {resolve} from "node:path";
@@ -12,6 +16,7 @@ import {readNativeTrace} from "./native-trace.mjs";
 const capture = process.argv[2];
 const continuous = process.argv.includes("--continuous");
 if (!capture) throw Error("Usage: node check-web.mjs <capture directory> [--reverse] [--opening-only] [--through FRAME] [--trace-window FIRST LAST] [--rollback-window FIRST LAST]");
+await waitForCaptureMemorySlot();
 const diagnosticRoundSeedIndex=process.argv.indexOf("--diagnostic-round-wave-seed");
 let diagnosticRoundSeed=diagnosticRoundSeedIndex<0?null:Number(process.argv[diagnosticRoundSeedIndex+1]);
 if(diagnosticRoundSeed!==null&&(!Number.isSafeInteger(diagnosticRoundSeed)||diagnosticRoundSeed<1||diagnosticRoundSeed>=2147483647)){
@@ -41,9 +46,13 @@ function frameWindow(option, minimumSpan = 0) {
   return [first, last];
 }
 const traceWindow = frameWindow("--trace-window");
+const diagnosticBulletWindow = frameWindow("--diagnostic-bullet-window");
 // CPU instrumentation uses the round clock; capture frames can be cumulative.
 const cpuTraceWindow = frameWindow("--cpu-trace-window") ?? traceWindow;
 const requestedRollback = frameWindow("--rollback-window", 1);
+if (diagnosticBulletWindow) assert.ok(process.argv.includes("--opening-only") &&
+  through !== null && through < 36000 && !requestedRollback,
+  "Diagnostic bullet windows are restricted to short opening-only replays");
 const stopOnPrimaryRngDifference = process.argv.includes("--stop-on-primary-rng-difference");
 const stopOnRngDifference = stopOnPrimaryRngDifference || process.argv.includes("--stop-on-rng-difference");
 if (stopOnRngDifference && (!process.argv.includes("--opening-only") || requestedRollback))
@@ -51,7 +60,12 @@ if (stopOnRngDifference && (!process.argv.includes("--opening-only") || requeste
 const nativePath = resolve(capture, "native-present.jsonl");
 const port = Number(process.env.TH19_CAPTURE_PORT ?? 18439);
 const {rows: nativeRows, sha256: nativeTraceSha256, incompleteTail: incompleteNativeTail} =
-  await readNativeTrace(nativePath);
+  await readNativeTrace(nativePath, {projectRow: row => {
+    // Retain coverage and every RNG/Present observation without holding all
+    // original bullet arrays alongside the browser's full capture.
+    if (row.bulletPositions) row.bulletPositions = true;
+    return row;
+  }});
 // Loading advances presentation animations while the round battle clock stays zero.
 // Preserve that recorded cadence rather than injecting checkpoint RNG states.
 const roundLoadingTicks = {};
@@ -119,7 +133,8 @@ const includeFrame = frame => {
 if (traceWindow) for (let frame = traceWindow[0]; frame <= traceWindow[1]; ++frame) includeFrame(frame);
 if (requestedRollback) requestedRollback.forEach(includeFrame);
 const frames = [...frameNumbers].sort((a, b) => a - b);
-const bulletFrames = frames.filter(frame => nativeFrames.get(frame).bulletPositions);
+const bulletFrames = frames.filter(frame => nativeFrames.get(frame).bulletPositions &&
+  (!diagnosticBulletWindow || (frame >= diagnosticBulletWindow[0] && frame <= diagnosticBulletWindow[1])));
 const originalHud = {120:598, 300:595, 600:590, 1200:580};
 const openingOnly = process.argv.includes("--opening-only");
 const identity = JSON.parse(await readFile(resolve(capture, "capture.json"), "utf8"));
@@ -154,7 +169,7 @@ const browser = await puppeteer.launch({
   // Keep browser scratch files beside the selected capture output (D: on Server).
   userDataDir: resolve(directory, "browser-profile"),
   executablePath: process.env.TH19_CHROME || "C:/Program Files/Google/Chrome/Application/chrome.exe",
-  headless: true, protocolTimeout: Number(process.env.TH19_CAPTURE_PROTOCOL_TIMEOUT_MS) || (continuous || through > 18000 ? 900000 : 180000),
+  headless: true, timeout: 180000, protocolTimeout: Number(process.env.TH19_CAPTURE_PROTOCOL_TIMEOUT_MS) || (continuous || through > 18000 ? 900000 : 180000),
   args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--autoplay-policy=no-user-gesture-required"]
 });
 
@@ -196,7 +211,7 @@ async function inGame(action, payload) {
         await new Promise(resolve => setTimeout(resolve, 250));
       }
     }
-    await page.waitForFunction(() => window.__TH19_HARNESS.configured, {timeout: 60000});
+    await page.waitForFunction(() => window.__TH19_HARNESS.configured, {timeout: 300000});
     await page.evaluate(captureSeed => window.__TH19_HARNESS.command("launch", {captureSeed}), nativeRng[0]);
     await page.evaluate(() => {
       const win = window.__TH19_HARNESS.frame.contentWindow;
@@ -514,6 +529,7 @@ const report = {
   nativePath,
   nativeExe: identity.originalExecutableSha256,
   nativeTraceSha256, wasmPath, wasmSha256,
+  diagnosticBulletWindow,
   incompleteNativeTail,
   fixture,
   continuous,
@@ -522,6 +538,21 @@ const report = {
   nativeRoundStageDelays:roundStageDelays,
   initialAnimationRng: [nativeRng[0], nativeRng[2]]
 };
+let browserClosed = false;
+async function closeCaptureBrowser() {
+  if (browserClosed) return;
+  browserClosed = true;
+  let closeTimer;
+  try {
+    await Promise.race([browser.close(), new Promise(resolve => {
+      closeTimer = setTimeout(() => {browser.process()?.kill(); resolve();}, 10000);
+    })]).finally(() => clearTimeout(closeTimer));
+  } catch (error) {
+    // Shutdown follows capture; preserve the collected observations on failure.
+    report.browserShutdownError = String(error);
+    try {browser.process()?.kill();} catch {}
+  }
+}
 try {
   const root = fileURLToPath(new URL("../../", import.meta.url));
   server = startServer({routes:[{prefix:"/runtime/",directory:runtime},{prefix:"/",directory:root}],host:"127.0.0.1",port});
@@ -536,6 +567,12 @@ try {
       ? [...nativeFrames].filter(([frame,row]) => row.image && frame <= through).map(([frame]) => frame)
       : openingOnly ? [86, 125, 140, 180] : [86,105,112,113,120,124,125,126,127,130,140,180]
   });
+  // Opening-only capture has returned every sample and PNG. Release the
+  // browser's copy before serializing and comparing the large bullet arrays.
+  if (openingOnly) {
+    await closeCaptureBrowser();
+    report.browserReleasedBeforeComparison = true;
+  }
   report.requestedThrough = through;
   report.stopOnPrimaryRngDifference = stopOnPrimaryRngDifference;
   report.capturedThrough = seeded.at(-1)?.frame ?? null;
@@ -551,8 +588,10 @@ try {
   }));
   const bulletSamples = seeded.filter(row => row.bulletPositions);
   if (bulletSamples.length) {
-    await writeFile(`${directory}/web-bullet-positions.jsonl`, bulletSamples.map(({frame, bulletPositions}) =>
-      JSON.stringify({frame, bulletPositions})).join("\n") + "\n");
+    await pipeline(Readable.from((function* () {
+      for (const {frame, bulletPositions} of bulletSamples)
+        yield JSON.stringify({frame, bulletPositions}) + "\n";
+    })()), createWriteStream(`${directory}/web-bullet-positions.jsonl`));
     report.bulletPositionCoverage = {
       frames: bulletSamples.length, first: bulletSamples[0].frame, last: bulletSamples.at(-1).frame,
       nonemptyFrames: 0, originalBulletSamples: 0, webBulletSamples: 0,
@@ -561,8 +600,24 @@ try {
     report.differentBulletPositionFrames = 0;
     report.firstDifferentBulletPosition = null;
     report.firstDifferentBulletCount = null;
-    for (const {frame, bulletPositions: web} of bulletSamples) {
-      const original = nativeFrames.get(frame).bulletPositions;
+    const webByFrame = new Map(bulletSamples.map(row => [row.frame, row.bulletPositions]));
+    const visitedReferenceFrames = new Set();
+    let previousReferenceFrame, continuousReferenceFrame = 0, comparedReferenceFrames = 0;
+    const comparisonSource = await readNativeTrace(nativePath, {projectRow: row => {
+      if ((!continuous && row.segment !== 0) || !Number.isInteger(row.frame)) return;
+      if (continuous && previousReferenceFrame) {
+        continuousReferenceFrame += row.segment === previousReferenceFrame.segment
+          ? Math.max(0, row.frame - previousReferenceFrame.frame) : 1;
+      }
+      previousReferenceFrame = row;
+      const frame = continuous ? continuousReferenceFrame : row.frame;
+      if (visitedReferenceFrames.has(frame)) return;
+      visitedReferenceFrames.add(frame);
+      const web = webByFrame.get(frame);
+      if (!web) return;
+      const original = row.bulletPositions;
+      assert.ok(original, `Missing original bullet positions at ${frame}`);
+      ++comparedReferenceFrames;
       if ([...original, ...web].some(field => field.length)) ++report.bulletPositionCoverage.nonemptyFrames;
       let different = false;
       for (let side = 0; side < 2; ++side) {
@@ -578,7 +633,10 @@ try {
         }
       }
       if (different) ++report.differentBulletPositionFrames;
-    }
+      return undefined;
+    }});
+    assert.equal(comparisonSource.sha256, nativeTraceSha256, "Native trace changed during comparison");
+    assert.equal(comparedReferenceFrames, bulletSamples.length, "Incomplete native bullet comparison");
   }
   const comparablePositions = report.samples.filter(row => row.originalPositionBits?.length === 4);
   const differentRound = report.samples.find(row => row.round !== row.originalRound || row.elapsed !== row.originalRoundFrame);
@@ -689,8 +747,6 @@ try {
     differentBulletPositionFrames: report.differentBulletPositionFrames,
     firstDifferentBulletCount: report.firstDifferentBulletCount,
     firstDifferentBulletPosition: report.firstDifferentBulletPosition}));
-  // The report is durable before shutdown; a lost browser must not stall a batch.
-  let closeTimer;
-  await Promise.race([browser.close(), new Promise(resolve => {closeTimer = setTimeout(() => {browser.process()?.kill(); resolve();}, 10000);})]).finally(() => clearTimeout(closeTimer));
+  await closeCaptureBrowser();
   if (server?.listening) {server.closeAllConnections(); await new Promise(resolve => server.close(resolve));}
 }

@@ -1,0 +1,12 @@
+{
+  "normalAndMultiplayerShareInputs": true,
+  "translationUnitCount": 14,
+  "GameWorld": {
+    "bytes": 153595,
+    "sha256": "101a089f0c22b703fa8168ecfddf845a113cff3ca1d40e788bce800839602a25"
+  },
+  "Application": {
+    "bytes": 683398,
+    "sha256": "169b2ab671be1b78d4d6943d7e241de5118ecd256a058772e268933254eb4ddb"
+  }
+}
