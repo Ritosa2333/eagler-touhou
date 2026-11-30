@@ -47,6 +47,7 @@ test('successful deployment range is independent of HEAD, scope excludes unshipp
 
     assert.throws(() => prepareReleaseNotes({...options, current: {...current, status: 'failed'}}), /did not succeed/);
     assert.throws(() => prepareReleaseNotes({...options, current: {...current, verifiedAt: null}}), /verifiedAt/);
+    assert.match(prepareReleaseNotes({...options, previous: {...previous, verifiedAt: null}}).warnings.join('\n'), /time was not recorded/);
     assert.throws(() => prepareReleaseNotes({...options, current: {...current, previousRevision: b}}), /does not match/);
     assert.throws(() => prepareReleaseNotes({...options, previous: record(b), current: record(a)}), /ancestor/);
     assert.throws(() => prepareReleaseNotes({...options, paths: ['../private']}), /repository-relative/);

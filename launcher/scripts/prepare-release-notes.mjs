@@ -10,9 +10,10 @@ const sha256 = value => createHash('sha256').update(JSON.stringify(value)).diges
 const commitPattern = /^[a-f0-9]{40}$/;
 const json = async path => JSON.parse(await readFile(path, 'utf8'));
 
-function checkedRecord(record, label) {
+function checkedRecord(record, label, requireVerification = true) {
   if (!record || !commitPattern.test(record.revision) ||
-      typeof record.verifiedAt !== 'string' || !Number.isFinite(Date.parse(record.verifiedAt))) {
+      ((requireVerification || record.verifiedAt != null) &&
+        (typeof record.verifiedAt !== 'string' || !Number.isFinite(Date.parse(record.verifiedAt))))) {
     throw new Error(`${label}: expected a successful deployment record with full revision and verifiedAt`);
   }
   if (record.status !== undefined && record.status !== 'success') throw new Error(`${label}: deployment did not succeed`);
@@ -40,7 +41,7 @@ function inventoryDelta(previous, current) {
 /** Read-only evidence for Codex/FeedLog. Deployment verification owns the input
  * records. This tool neither advances that state nor publishes a changelog. */
 export function prepareReleaseNotes({repo, previous, current, previousManifest, currentManifest, paths = []}) {
-  checkedRecord(previous, 'previous');
+  checkedRecord(previous, 'previous', false);
   checkedRecord(current, 'current');
   if (Date.parse(current.verifiedAt) < Date.parse(previous.verifiedAt)) throw new Error('Current verification predates previous success');
   if (current.previousRevision && current.previousRevision !== previous.revision) throw new Error('previousRevision does not match previous success');
@@ -67,6 +68,7 @@ export function prepareReleaseNotes({repo, previous, current, previousManifest, 
     .flatMap(name => isDeepStrictEqual(previousManifest.sources[name], currentManifest.sources[name]) ? [] : [{name,
       before: previousManifest.sources[name] ?? null, after: currentManifest.sources[name] ?? null}]) : [];
   const warnings = [];
+  if (previous.verifiedAt == null) warnings.push('Previous deployment verification time was not recorded. The baseline revision needs its original deployment evidence.');
   if (commits.length && !sourcePaths.length) warnings.push('The selected source tree has no net changes. Inspect reverted commits before describing a feature as released.');
   if (!currentManifest) warnings.push('No Release Manifests supplied. Git history is not evidence that every runtime/resource was deployed.');
   if (!paths.length) warnings.push('Git scope is the whole repository. Inspect changed publication files before describing player-visible changes.');
@@ -88,7 +90,7 @@ export function prepareReleaseNotes({repo, previous, current, previousManifest, 
 export function renderReleaseNotesInput(input) {
   return [
     '# 更新日志素材', '',
-    `上次成功部署：\`${input.previous.revision}\` | ${input.previous.verifiedAt}`,
+    `上次部署基线：\`${input.previous.revision}\` | ${input.previous.verifiedAt ?? '验收时间未记录'}`,
     `本次成功部署：\`${input.current.revision}\` | ${input.current.verifiedAt}`, '',
     '供 Codex 核对差异并整理 FeedLog 草稿。提交说明是线索，功能完成与上线范围需对照发布文件和验收结果。',
     '沿现有 FeedLog MCP 先查询对应草稿，读取后创建或更新。把玩家可见的变化改写成简短文字，公开发布由维护者确认。', '',
