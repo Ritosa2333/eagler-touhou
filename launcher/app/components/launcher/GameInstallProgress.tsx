@@ -3,7 +3,7 @@ import {useMemo, useSyncExternalStore, type ReactNode, type CSSProperties} from 
 import {PRODUCT_GAMES, type GameId} from '../../../src/contracts/product-catalog.mts';
 import {localeHome} from '../../../src/launcher/i18n.mts';
 import {useLocale} from '../../i18n';
-import {gameDownloadProgress, type GameDownloads} from '../../models/game-downloads';
+import {gameDownloadProgress, type GameDownload, type GameDownloads} from '../../models/game-downloads';
 import {errorText} from '../../services/error-text';
 import {transferClock} from '../../models/transfer';
 import {shallowEqual, useStoreSelector} from '../../shared/react-store';
@@ -36,7 +36,7 @@ export function GameInstallSidebarProgress({downloads}: Pick<InstallProps, 'down
   return percent === null ? null : <span className="book-sidebar-footer-progress">{percent}%</span>;
 }
 
-export function GameInstallShortcut({downloads, assetUrl, fallback}: InstallProps & {fallback?: {url: string; hint?: string}}) {
+export function GameInstallShortcut({downloads, assetUrl, onImport}: InstallProps & {onImport(job: GameDownload): void}) {
   const section = useLauncherSection(), {locale, t} = useLocale();
   const {active, failure, pending, percent, speed} = useStoreSelector(downloads, shortcutState, shallowEqual);
   const numbers = useMemo(() => new Intl.NumberFormat(locale, {maximumFractionDigits: 1}), [locale]);
@@ -44,10 +44,10 @@ export function GameInstallShortcut({downloads, assetUrl, fallback}: InstallProp
   if (!job || section === 'installs') return null;
   const progress = !active ? t('downloadTasks.failed') : percent === null ? t('transfer.preparingShort') : `${percent}%`;
   const rate = !active ? t('downloadTasks.title') : speed === null ? '—' : `${formatBytes(speed, numbers)}/s`;
-  const slow = active && speed !== null && speed < 500 * 1024 && fallback;
+  const slow = active && speed !== null && speed < 500 * 1024;
   return <div className="game-install-dock">
     {slow && <p className="game-install-slow" role="status">{t('downloadTasks.slow')}{' '}
-      <a href={fallback.url} target="_blank" rel="noopener noreferrer" title={fallback.hint}>{t('downloadTasks.importGame')}</a>
+      <Button variant="link" className="inline h-auto p-0 align-baseline text-[13px] font-normal leading-[inherit] underline underline-offset-[3px]" onClick={() => onImport(active)}>{t('downloadTasks.importGame')}</Button>
     </p>}
     <Button asChild className="game-install-shortcut h-auto rounded-full bg-transparent p-0 text-foreground hover:bg-transparent" variant="ghost" size="lg">
     <AppLink href={launcherSectionHref(assetUrl(localeHome(locale)), 'installs')} rememberEntry
