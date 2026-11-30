@@ -1,6 +1,6 @@
 # 文档总表
 
-共 815 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
+共 688 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
 
 项目说明按当前目录重写；许可证保留原文，生成报告由各自工具更新。原有 498 份 Markdown 的逐篇去向见[旧文档去向](history/INDEX.md)。
 
@@ -11,15 +11,17 @@
 | 项目入口 | [README.md](../README.md) | 项目 README |
 | 项目入口 | [WORKSPACE.md](../WORKSPACE.md) | 工作区 |
 | 文档总表 | [docs/INDEX.md](INDEX.md) | 文档总表 |
-| 适配指南 | [docs/adaptation/README.md](adaptation/README.md) | 适配一个游戏 |
+| 适配指南 | [docs/adaptation/README.md](adaptation/README.md) | 接入启动器 |
 | 适配指南 | [docs/adaptation/build.md](adaptation/build.md) | 源码与构建 |
 | 适配指南 | [docs/adaptation/desktop-20261018.md](adaptation/desktop-20261018.md) | 桌面逐作运行记录 |
 | 适配指南 | [docs/adaptation/input.md](adaptation/input.md) | 键盘、手柄与触控 |
 | 适配指南 | [docs/adaptation/localization.md](adaptation/localization.md) | 语言与练习 |
+| 适配指南 | [docs/adaptation/maintenance.md](adaptation/maintenance.md) | 维护已有作品 |
 | 适配指南 | [docs/adaptation/multiplayer-lifecycle-20261025.md](adaptation/multiplayer-lifecycle-20261025.md) | 合作多人生命周期 ｜ 2026-10-25 |
 | 适配指南 | [docs/adaptation/multiplayer.md](adaptation/multiplayer.md) | 多人接入与规则 |
 | 适配指南 | [docs/adaptation/port-sync.md](adaptation/port-sync.md) | 普通版与多人版同步 |
 | 适配指南 | [docs/adaptation/presentation.md](adaptation/presentation.md) | 画面与声音 |
+| 适配指南 | [docs/adaptation/reconstruction.md](adaptation/reconstruction.md) | 重建原作行为与底层移植 |
 | 适配指南 | [docs/adaptation/record-template.md](adaptation/record-template.md) | 验证记录模板 |
 | 适配指南 | [docs/adaptation/room-start-20261019.md](adaptation/room-start-20261019.md) | 房间预加载与首帧确认 ｜ 2026-10-19 |
 | 适配指南 | [docs/adaptation/runtime.md](adaptation/runtime.md) | 启动与资源 |
@@ -64,6 +66,8 @@
 | 作品入口 | [ports/th17/README.md](../ports/th17/README.md) | TH17 · 东方鬼形兽 |
 | 作品入口 | [ports/th19/README.md](../ports/th19/README.md) | 东方兽王园 TH19 |
 | 作品入口 | [ports/th20/README.md](../ports/th20/README.md) | TH20 · 东方锦上京 |
+| 作品入口 | [ports/thsss/README.en.md](../ports/thsss/README.en.md) | thsss README |
+| 作品入口 | [ports/thsss/README.md](../ports/thsss/README.md) | thsss（東方夏夜祭） |
 | 作品适配表 | [ports/th01/ADAPTATION.md](../ports/th01/ADAPTATION.md) | th01 适配检查 |
 | 作品适配表 | [ports/th02/ADAPTATION.md](../ports/th02/ADAPTATION.md) | th02 适配检查 |
 | 作品适配表 | [ports/th03/ADAPTATION.md](../ports/th03/ADAPTATION.md) | th03 适配检查 |
@@ -92,6 +96,7 @@
 | 作品适配表 | [ports/th17/ADAPTATION.md](../ports/th17/ADAPTATION.md) | th17 适配检查 |
 | 作品适配表 | [ports/th19/ADAPTATION.md](../ports/th19/ADAPTATION.md) | th19 适配检查 |
 | 作品适配表 | [ports/th20/ADAPTATION.md](../ports/th20/ADAPTATION.md) | th20 适配检查 |
+| 作品适配表 | [ports/thsss/ADAPTATION.md](../ports/thsss/ADAPTATION.md) | thsss 适配检查 |
 | 作品源码文档 | [ports/th01/README-NETPLAY.md](../ports/th01/README-NETPLAY.md) | 原生移植版 UDP 联机 |
 | 作品源码文档 | [ports/th01/README-PUBLIC.md](../ports/th01/README-PUBLIC.md) | 公网联机 |
 | 作品源码文档 | [ports/th01/README-UPSTREAM.md](../ports/th01/README-UPSTREAM.md) | TH01《东方灵异传》· 原生移植与多人合作 |
@@ -161,7 +166,7 @@
 | 作品源码文档 | [ports/th12-mp/tools/replay-verifier/README.md](../ports/th12-mp/tools/replay-verifier/README.md) | TH12 Replay verification |
 | 作品源码文档 | [ports/th12/decompiled/README.md](../ports/th12/decompiled/README.md) | TH12 1.00b 反编译索引 |
 | 作品源码文档 | [ports/th12/docs/BUILD.md](../ports/th12/docs/BUILD.md) | 构建与验证 |
-| 作品源码文档 | [ports/th12/docs/CONTENT_PREPARATION.md](../ports/th12/docs/CONTENT_PREPARATION.md) | 准备自己的 TH12 游戏资源 |
+| 作品源码文档 | [ports/th12/docs/CONTENT_PREPARATION.md](../ports/th12/docs/CONTENT_PREPARATION.md) | 准备自己的 th12 游戏资源 |
 | 作品源码文档 | [ports/th12/docs/CPP-RESTORATION.md](../ports/th12/docs/CPP-RESTORATION.md) | C++ runtime |
 | 作品源码文档 | [ports/th12/docs/DEVELOPMENT.md](../ports/th12/docs/DEVELOPMENT.md) | 星莲船开发入口 |
 | 作品源码文档 | [ports/th12/docs/FULL_GAME_FLOW.md](../ports/th12/docs/FULL_GAME_FLOW.md) | th12 旧网页前端流程 |
@@ -384,11 +389,20 @@
 | 作品源码文档 | [ports/th19/docs/DEVELOPMENT.md](../ports/th19/docs/DEVELOPMENT.md) | TH19 开发与构建 |
 | 作品源码文档 | [ports/th19/docs/REPLAY.md](../ports/th19/docs/REPLAY.md) | 旁观与扩展录像 |
 | 作品源码文档 | [ports/th20/docs/DEVELOPMENT.md](../ports/th20/docs/DEVELOPMENT.md) | TH20 开发指南 |
+| 作品源码文档 | [ports/thsss/PRACTICE.md](../ports/thsss/PRACTICE.md) | thsss 练习 |
+| 作品源码文档 | [ports/thsss/README-UPSTREAM.md](../ports/thsss/README-UPSTREAM.md) | README UPSTREAM |
+| 作品源码文档 | [ports/thsss/docs/adaptation-roadmap.plan.md](../ports/thsss/docs/adaptation-roadmap.plan.md) | THSSS-WASM 适配收口（README 路线图 + Prac） |
+| 作品源码文档 | [ports/thsss/docs/float-verify-patches.md](../ports/thsss/docs/float-verify-patches.md) | VERIFY 浮点对齐补丁（遗留） |
+| 作品源码文档 | [ports/thsss/docs/replay-verify-windows.md](../ports/thsss/docs/replay-verify-windows.md) | Replay verification on Windows |
+| 作品源码文档 | [ports/thsss/docs/touch-th01-parity.plan.md](../ports/thsss/docs/touch-th01-parity.plan.md) | THSSS 触控对标 th01 |
+| 作品源码文档 | [ports/thsss/docs/touch-th06.plan.md](../ports/thsss/docs/touch-th06.plan.md) | THSSS 触控对标 th06 |
+| 作品源码文档 | [ports/thsss/docs/x87-native-math.md](../ports/thsss/docs/x87-native-math.md) | Native x87 math in the browser port |
 | 公共库 | [common/README.md](../common/README.md) | common/ |
 | 公共库 | [common/browser/README.md](../common/browser/README.md) | 浏览器共享模块 |
 | 公共库 | [common/contracts/README.md](../common/contracts/README.md) | 客户端与服务端契约 |
 | 公共库 | [common/docs/input-replay.md](../common/docs/input-replay.md) | 多人输入 Replay |
 | 公共库 | [common/docs/thprac.md](../common/docs/thprac.md) | 共用 thprac 工具 |
+| 公共库 | [common/fonts/README.md](../common/fonts/README.md) | 共享日文字体 |
 | 公共库 | [common/pc98/pmd-player/pmd-core/README.md](../common/pc98/pmd-player/pmd-core/README.md) | pmd-core |
 | 公共库 | [common/testkit/presentation-lab/CONTRACT.md](../common/testkit/presentation-lab/CONTRACT.md) | Presentation Lab 接入契约 |
 | 公共库 | [common/testkit/presentation-lab/README.md](../common/testkit/presentation-lab/README.md) | Presentation Lab |
@@ -417,9 +431,9 @@
 | Launcher | [launcher/docs/GAME_ADAPTER_CONTRACT.md](../launcher/docs/GAME_ADAPTER_CONTRACT.md) | Game Adapter 契约入口 |
 | Launcher | [launcher/docs/PWA.md](../launcher/docs/PWA.md) | 安装与离线使用 |
 | Launcher | [launcher/docs/README.md](../launcher/docs/README.md) | 启动器文档 |
-| Launcher | [launcher/docs/RELEASE.md](../launcher/docs/RELEASE.md) | 发布候选 |
+| Launcher | [launcher/docs/RELEASE.md](../launcher/docs/RELEASE.md) | 正式站点部署 |
 | Launcher | [launcher/docs/RUNTIME_STORAGE_TESTING.md](../launcher/docs/RUNTIME_STORAGE_TESTING.md) | Runtime 存档验证 |
-| Launcher | [launcher/docs/SELF_HOSTING.md](../launcher/docs/SELF_HOSTING.md) | 自托管 |
+| Launcher | [launcher/docs/SELF_HOSTING.md](../launcher/docs/SELF_HOSTING.md) | 自行托管 |
 | Launcher | [launcher/docs/SELF_HOSTING_REFERENCE.md](../launcher/docs/SELF_HOSTING_REFERENCE.md) | 自托管参考 |
 | Launcher | [launcher/docs/TOUCH_FUNCTION_KEY.md](../launcher/docs/TOUCH_FUNCTION_KEY.md) | 移动端 C 功能键 |
 | Launcher | [launcher/docs/TOUHOU_PROGRESS.md](../launcher/docs/TOUHOU_PROGRESS.md) | 东方作品进度 |
@@ -470,7 +484,9 @@
 | 迁移记录 | [docs/migration/th13-subtree-20261028.md](migration/th13-subtree-20261028.md) | th13 独立源码与子树维护 |
 | 迁移记录 | [docs/migration/th13mp-derivation-20261108.md](migration/th13mp-derivation-20261108.md) | th13-mp 目录来源登记（仓内派生） |
 | 迁移记录 | [docs/migration/th17-subtree-20261106.md](migration/th17-subtree-20261106.md) | TH17 普通版与多人版目录历史 |
+| 迁移记录 | [docs/migration/thsss-subtree-20261122.md](migration/thsss-subtree-20261122.md) | thsss 独立源码与子树维护 |
 | 历史记录 | [archive/README.md](../archive/README.md) | 历史记录 |
+| 历史记录 | [archive/android-bluetooth-arrows-20261127/README.md](../archive/android-bluetooth-arrows-20261127/README.md) | 外接键盘方向键与输入法标记 |
 | 历史记录 | [archive/hk-mirror-relay-20261028/deployment.md](../archive/hk-mirror-relay-20261028/deployment.md) | 香港镜像与统一 Relay 入口 ｜ 2026-10-28 |
 | 历史记录 | [archive/main-refresh-20261028/README.md](../archive/main-refresh-20261028/README.md) | 主线发布与镜像一致性 |
 | 历史记录 | [archive/main-thprac-th08-test-th12-20261028/README.md](../archive/main-thprac-th08-test-th12-20261028/README.md) | 主站 THPrac／TH08 与测试站 TH12 多人发布 |
@@ -809,6 +825,7 @@
 | 许可证与声明 | [ports/th17/portable/sdl/third_party/miniaudio.LICENSE](../ports/th17/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
 | 许可证与声明 | [ports/th19/portable/sdl/third_party/miniaudio.LICENSE](../ports/th19/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
 | 许可证与声明 | [ports/th20/portable/sdl/third_party/miniaudio.LICENSE](../ports/th20/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
+| 许可证与声明 | [ports/thsss/LICENSE](../ports/thsss/LICENSE) | LICENSE |
 | 许可证与声明 | [services/relay/LICENSE](../services/relay/LICENSE) | LICENSE |
 | 许可证与声明 | [services/telemetry/LICENSE](../services/telemetry/LICENSE) | LICENSE |
 | 许可证与声明 | [services/turn/LICENSE](../services/turn/LICENSE) | LICENSE |
@@ -816,8 +833,9 @@
 | 协作约定 | [launcher/tools/maintainer/operator-delivery/payload/AGENTS.md](../launcher/tools/maintainer/operator-delivery/payload/AGENTS.md) | 部署代理约定 |
 | 协作约定 | [ports/th13-mp/AGENTS.md](../ports/th13-mp/AGENTS.md) | th13-mp 端口局部入口 |
 | 协作约定 | [ports/th13/AGENTS.md](../ports/th13/AGENTS.md) | th13 端口局部入口 |
+| 协作约定 | [ports/thsss/AGENTS.md](../ports/thsss/AGENTS.md) | Agent rules |
 | CI 与协作模板 | [.github/PULL_REQUEST_TEMPLATE.md](../.github/PULL_REQUEST_TEMPLATE.md) | 改动 |
-| 项目文档 | [docs/README.md](README.md) | 文档 |
-| 项目文档 | [docs/TOUHOU_PROGRESS.md](TOUHOU_PROGRESS.md) | 东方作品进度 |
+| 项目文档 | [docs/README.md](README.md) | 开发与验收 |
+| 项目文档 | [docs/TOUHOU_PROGRESS.md](TOUHOU_PROGRESS.md) | TOUHOU_PROGRESS |
 | 项目文档 | [docs/pc98-server-build.md](pc98-server-build.md) | TH01–TH04 服务器构建 |
 | 项目文档 | [docs/th075-thcrap.md](th075-thcrap.md) | th075 语言资源准备 |

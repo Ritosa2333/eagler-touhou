@@ -6,7 +6,7 @@ import {Button} from '../../ui/button';
 import {ChoiceGroup, ChoiceItem} from '../../ui/choice-group';
 import {Popover, PopoverContent, PopoverTrigger} from '../../ui/popover';
 import {useLocale, type Translate, type UiMessageKey} from '../../i18n';
-import {bookGameArtwork} from './book-artwork';
+import {bookGameArtwork} from './game-book-artwork';
 import '../../ui/menu-motion.css';
 import './clear-matrix.css';
 
@@ -74,7 +74,7 @@ function groupProgress(game: GameId, progress: readonly SaveProgress[]) {
 function loadoutLabel(game: GameId, character: number, shot: number | null, t: Translate) {
   const option = gameLoadouts(game).find(item => item.character === character && item.shot === (shot ?? 0));
   if (option) {
-    if (shot === null && (game === 'th075' || game === 'th17') && option.selection?.[0]) {
+    if (shot === null && option.selection?.[0]) {
       return t(option.selection[0].labelKey as UiMessageKey);
     }
     const team = game === 'th08' ? th08Teams[character] : undefined;
@@ -82,6 +82,12 @@ function loadoutLabel(game: GameId, character: number, shot: number | null, t: T
   }
   const name = t('profile.loadoutNumber', {number: character + 1});
   return shot === null ? name : name + ' ' + String.fromCharCode(65 + shot);
+}
+
+function loadoutBranchLabel(game: GameId, character: number, shot: number | null, t: Translate) {
+  const option = gameLoadouts(game).find(item => item.character === character && item.shot === shot);
+  return option?.selection?.[1] ? t(option.selection[1].labelKey as UiMessageKey)
+    : shot === null ? '—' : String.fromCharCode(65 + shot);
 }
 
 function MatrixCell({difficulty, records, active, onSelect, showUnread}: {
@@ -161,12 +167,13 @@ export function ClearMatrix(props: MatrixProps) {
               {options.map(difficulty => <MatrixCell key={difficulty} difficulty={difficulty} records={[]} showUnread/>)}
             </tr>}
             {work && groups.map(([character, shots]) => {
-              const grouped = shots.size > 1 && letterShots.has(work.game);
+              const namedBranches = gameLoadouts(work.game).some(item => item.character === character && item.selection?.length === 2);
+              const grouped = shots.size > 1 && (letterShots.has(work.game) || namedBranches);
               const entries = [...shots].sort(([left], [right]) => (left ?? -1) - (right ?? -1));
-              const name = loadoutLabel(work.game, character, entries[0]?.[0] ?? null, t).replace(grouped ? /\s*[ABC]$/u : /$^/u, '');
+              const name = loadoutLabel(work.game, character, namedBranches ? null : entries[0]?.[0] ?? null, t).replace(grouped && !namedBranches ? /\s*[ABC]$/u : /$^/u, '');
               return entries.map(([shot, records], index) => <tr key={character + ':' + shot}
                 data-character={character} data-shot={shot ?? 'none'} data-group-start={index === 0}>
-                <th scope="row"><div className="clear-loadout-label" data-grouped={grouped}
+                <th scope="row"><div className="clear-loadout-label" data-grouped={grouped} data-named-branches={namedBranches || undefined}
                   title={grouped ? name : loadoutLabel(work.game, character, shot, t)}>
                   <span className={grouped && index === 0 ? 'clear-loadout-name' : undefined}
                     style={grouped && index === 0 ? {'--clear-branch-offset': (entries.length - 1) / 2} as CSSProperties : undefined}>
@@ -174,7 +181,7 @@ export function ClearMatrix(props: MatrixProps) {
                       <span className="clear-loadout-text">{grouped ? name : loadoutLabel(work.game, character, shot, t)}</span>}
                   </span>
                   {grouped && <><i data-branch={index === 0 ? 'first' : index === entries.length - 1 ? 'last' : 'middle'}/>
-                    <small>{shot === null ? '—' : String.fromCharCode(65 + shot)}</small></>}
+                    <small>{loadoutBranchLabel(work.game, character, shot, t)}</small></>}
                 </div></th>
                 {options.map(difficulty => {
                   const item = records.find(record => record.difficulty === difficulty);

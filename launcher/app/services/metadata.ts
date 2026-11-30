@@ -8,6 +8,7 @@ import type {ReleaseCatalog} from '../../src/contracts/release-catalog.mts';
 import type {InstalledPackageGeneration} from '../../src/contracts/package-read-models.mts';
 import {readCurrentPackageGeneration} from '../../package/package-store.mjs';
 import {componentFileIds} from '../../package/package-generation.mjs';
+import {originalResourcesRequireImport} from '../../src/contracts/resource-mode.mts';
 import {buildLanguageCatalog} from '../../src/launcher/language-catalog.mts';
 import {loadOfflineLanguageIndex} from '../../src/launcher/offline-language-index.mts';
 import type {SettingsContext} from '../models/game-settings';
@@ -26,15 +27,22 @@ export interface MetadataSnapshot {
   releaseCatalogError: unknown | null;
 }
 /** An import-only catalog entry can still have a package on an external host. */
-export function requiresLocalGameData({siteManifest, releaseCatalog}: Pick<MetadataSnapshot, 'siteManifest' | 'releaseCatalog'>, game: GameId): boolean {
-  if (siteManifest?.shared.resourceMode === 'import') return true;
-  if (!productRequiresImport(game)) return false;
-  const published = releaseCatalog?.games[game];
-  if (game !== 'th128') return !published;
-  // TH128 needs matching revisions from both halves of the host's metadata.
-  const pointer = siteManifest?.games.th128?.package;
-  return !published || !pointer || typeof pointer !== 'object' ||
-    !('revision' in pointer) || pointer.revision !== published.revision;
+export function requiresLocalGameData(snapshot: Pick<MetadataSnapshot, 'siteManifest' | 'releaseCatalog'>, game: GameId): boolean {
+  return snapshot.siteManifest?.shared.resourceMode === 'import' || snapshot.siteManifest?.shared.gameDataImportOnly === true ||
+    (productRequiresImport(game) && !snapshot.releaseCatalog?.games[game]);
+}
+/** Only data that acquisition can commit to the Package Store belongs in the download queue. */
+export function canInstallGameData({siteManifest, releaseCatalog}: Pick<MetadataSnapshot, 'siteManifest' | 'releaseCatalog'>, game: GameId): boolean {
+  const mode = siteManifest?.shared.resourceMode;
+  return mode !== 'import' && siteManifest?.shared.gameDataImportOnly !== true && (!!releaseCatalog?.games[game] ||
+    !!siteManifest?.games[game]?.gameData.source && PRODUCT_GAMES[game].dataProvider === 'retail-memory' &&
+      (siteManifest.profile === 'web-development' || mode !== 'external' && !productRequiresImport(game)));
+}
+/** Older hosted runtimes may already carry the DATA through their own preload. */
+export function hasBundledGameData({siteManifest, releaseCatalog}: Pick<MetadataSnapshot, 'siteManifest' | 'releaseCatalog'>, game: GameId): boolean {
+  const hosted = siteManifest?.games[game];
+  return !!hosted && siteManifest?.shared.resourceMode === 'hosted' && !releaseCatalog?.games[game] &&
+    PRODUCT_GAMES[game].dataProvider === 'emscripten-preload' && !hosted.gameData.source && !productRequiresImport(game);
 }
 export interface MetadataServiceOptions {
   /** Deployment document/root URL, not a selected client route. */
@@ -184,7 +192,7 @@ export function createMetadataService(options: MetadataServiceOptions) {
         audio: options.webAudioAvailable,
         embeddedOgg: 'embeddedOgg' in PRODUCT_GAMES[gameId].musicRuntime && PRODUCT_GAMES[gameId].musicRuntime.embeddedOgg === true,
         midiAvailable: PRODUCT_GAMES[gameId].musicCapabilities.midi && music?.midi?.supported !== false,
-        importServer: requiresLocalGameData(snapshot, gameId),
+        importServer: originalResourcesRequireImport(snapshot.siteManifest),
         publishedOggCapable: Boolean(music?.ogg || music?.wav),
         remoteOggAdvertised: Boolean(music?.ogg),
         remoteRevision: snapshot.releaseCatalog?.games?.[gameId]?.revision ?? null,
@@ -216,3 +224,14 @@ export function createMetadataService(options: MetadataServiceOptions) {
   };
 }
 export type MetadataService = ReturnType<typeof createMetadataService>;
+
+export function requiresTh128CompatibleGameData({siteManifest, releaseCatalog}: Pick<MetadataSnapshot, 'siteManifest' | 'releaseCatalog'>, game: GameId): boolean {
+  if (siteManifest?.shared.resourceMode === 'import' || siteManifest?.shared.gameDataImportOnly === true) return true;
+  if (!productRequiresImport(game)) return false;
+  const published = releaseCatalog?.games[game];
+  if (game !== 'th128') return !published;
+  // TH128 needs matching revisions from both halves of the host's metadata.
+  const pointer = siteManifest?.games.th128?.package;
+  return !published || !pointer || typeof pointer !== 'object' ||
+    !('revision' in pointer) || pointer.revision !== published.revision;
+}
