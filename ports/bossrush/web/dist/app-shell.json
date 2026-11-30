@@ -1,6 +1,6 @@
 {
   "schema": "bro/app-shell/1",
-  "version": "sha256-02e5c705ea83e9888fb801de1880b1a4920d9f51c5318d6f14b8ab59ad8ec73c",
+  "version": "sha256-310447499dc734baf7002f99fed772767fc02c5f6d66bdc177e94afa10baf67c",
   "files": [
     {
       "p": "bro.html",
@@ -29,8 +29,8 @@
     },
     {
       "p": "src/eagler_adapter.mjs",
-      "n": 93905,
-      "h": "1376feb9fff5f67ed387ded599004e4a22793be2e3db32e4aaa9aadc256a6a26"
+      "n": 94725,
+      "h": "27f22f2c28ff427198d321c85334477b9165f2fd3f0d4b94c245abb5774316bb"
     },
     {
       "p": "src/input.mjs",
@@ -49,13 +49,13 @@
     },
     {
       "p": "src/multiplayer.mjs",
-      "n": 75447,
-      "h": "7bfcbad84d30804891e7b96e76903be9b3da42e2705a033b3280ff1663029e5a"
+      "n": 79179,
+      "h": "c37fa4a234a02beaec022a1ed4331f733d721ac9e59f53896e9fa2dc225740a6"
     },
     {
       "p": "src/netcode.mjs",
-      "n": 55212,
-      "h": "4738900816c5eb22311a4d693912fe642ecaebb3ea6a07eddef6a0658b8a2005"
+      "n": 58296,
+      "h": "15c5fe4ef426eb8fb4ce2de6cb51095586615a2c1c56100ab2daf60c9da07cb3"
     },
     {
       "p": "src/netmesh.mjs",

@@ -331,9 +331,13 @@ export class NetPeer {
     this._pingSeq = 0;
     this._pendingPing = new Map();   // seq -> 发送时刻
     this.remoteAck = -1;             // 对端确认收到的最大 INPUT 帧号
+    this._lastSentFrame = -1;        // 本端已发出的最大帧号（用于校验对端 ACK 越界/伪造）
     this.frameAdvantage = 0;         // 本端领先对端的帧数（来自对端 INPUT_BATCH）
     this._outInputs = [];            // 未确认的本地输入 [{frame,keys}]，冗余尾重传用
-    this._batchInterval = 2;         // 每 N 帧发一次 INPUT_BATCH（0=每帧）
+    // 审计#6：重发节奏按【墙钟】而非帧计数——停帧/低帧率时仍按 32ms 补发冗余尾。
+    this._inputResendMs = 32;        // eagler inputResendMs=32
+    this._lastBatchSendMs = 0;
+    this._batchInterval = 2;         // 兼容旧字段（不再用于节奏，仅保留接口）
     this._sendTick = 0;
     this.delayFrames = 2;            // host 下发的统一输入延迟；开局后应锁定
     this._heartbeat = null;
@@ -573,9 +577,12 @@ export class NetPeer {
       if (headType === MSG.INPUT_BATCH) {
         const batch = unpackInputBatch(ev.data);
         if (!batch) { this.stats.dropped++; return; }
-        // 确认前沿：对端已收到我方最大帧号。
-        if (batch.ackSequence > this.remoteAck) this.remoteAck = batch.ackSequence;
-        this._ackCbs.forEach((cb) => cb(batch.ackSequence, 0));
+        // 审计#5：确认前沿必须【单调且不超过本端已发帧】，防止伪造/越界 ACK
+        // 把未确认帧误删、造成重发缺口。对端最多只能确认到我们发过的帧。
+        const ackCeiling = this._lastSentFrame >= 0 ? this._lastSentFrame : -1;
+        const safeAck = Math.min(batch.ackSequence >>> 0, ackCeiling);
+        if (safeAck > this.remoteAck) this.remoteAck = safeAck;
+        this._ackCbs.forEach((cb) => cb(this.remoteAck, 0));
         // 帧优势：本端 - 对端（正数=本端领先）。
         this.frameAdvantage = -batch.frameAdvantage;
         // 冗余尾逐帧回吐：重复帧无害（buffer.push 幂等覆盖同一 frame）。
@@ -595,8 +602,11 @@ export class NetPeer {
         this.sendAck(p.frame);
         this._inputCbs.forEach((cb) => cb(p.frame, p.player, p.keys));
       } else if (p.type === MSG.ACK) {
-        if (p.frame > this.remoteAck) this.remoteAck = p.frame;
-        this._ackCbs.forEach((cb) => cb(p.frame, p.keys));
+        // 审计#5：同样钳制到本端已发帧，避免越界 ACK 误删未确认帧。
+        const ackCeiling = this._lastSentFrame >= 0 ? this._lastSentFrame : -1;
+        const safeAck = Math.min(p.frame >>> 0, ackCeiling);
+        if (safeAck > this.remoteAck) this.remoteAck = safeAck;
+        this._ackCbs.forEach((cb) => cb(this.remoteAck, p.keys));
       } else if (p.type === MSG.PING) {
         // 回传对方的时间戳（p.frame），不改写成自己的时钟。
         this.dc.send(packInput(MSG.PONG, this.player, p.frame, p.keys));
@@ -1064,10 +1074,19 @@ export class NetPeer {
     this.stopHeartbeat();
     this.ping();
     this._heartbeat = setInterval(() => this.ping(), Math.max(100, intervalMs | 0));
+    // 审计#6：独立的墙钟冗余尾重发泵——即使游戏停帧（栅栏/暂停/后台节流），
+    // 未确认输入仍按 32ms 补发，避免孤立丢帧让两端都无法推进（对齐 eagler
+    // SessionChannel::SendInputs 的 inputResendMs，不依赖帧率）。
+    this._resendPump = setInterval(() => {
+      if (this.dc && this.dc.readyState === 'open' && this._outInputs.length) {
+        this._sendInputBatch();
+      }
+    }, this._inputResendMs);
     return () => this.stopHeartbeat();
   }
   stopHeartbeat() {
     if (this._heartbeat) { clearInterval(this._heartbeat); this._heartbeat = null; }
+    if (this._resendPump) { clearInterval(this._resendPump); this._resendPump = null; }
   }
 
   /** 3O：一次性的路径采样（async），结果同时缓存在 this.route 供 UI 同步读取。 */
@@ -1174,36 +1193,65 @@ export class NetPeer {
 
   sendInput(frame, keysByte) {
     if (!this.dc || this.dc.readyState !== 'open') { this.stats.dropped++; return false; }
+    const f = frame >>> 0;
     // 兼容旧单帧包：仍逐帧发 INPUT（上层/观战/旧测试都依赖它）。
     this.dc.send(packInput(MSG.INPUT, this.player, frame, keysByte));
     this.stats.sent++;
+    if (f > this._lastSentFrame) this._lastSentFrame = f;
     // 记录未确认输入尾，periodic 发 INPUT_BATCH 冗余重传（eagler 风格）。
-    this._outInputs.push({ frame: frame >>> 0, keys: keysByte & 0xff });
+    this._outInputs.push({ frame: f, keys: keysByte & 0xff });
+    // 审计#4：不再 eager 删除 <=remoteAck 的帧——保留到批次构造时按
+    // 「对端确认前沿 +1 的连续段」选取（ACK 丢包时可重发，避免退休死锁）。
+    // 仅做硬上限裁剪（保留最近 MAX_INPUT_BATCH*2 帧）。
     if (this._outInputs.length > MAX_INPUT_BATCH * 2) {
       this._outInputs.splice(0, this._outInputs.length - MAX_INPUT_BATCH * 2);
     }
-    // 丢弃已被对端确认的帧（ackSequence = 对端收到的最大帧号）。
-    if (this.remoteAck >= 0 && this._outInputs.length) {
-      let i = 0;
-      while (i < this._outInputs.length && this._outInputs[i].frame <= this.remoteAck) i++;
-      if (i > 0) this._outInputs.splice(0, i);
-    }
     this._sendTick++;
-    if (this._batchInterval > 0 && this._sendTick % this._batchInterval === 0) {
+    // 审计#6：墙钟 32ms 定时重发，停帧/低帧率时仍补冗余尾。
+    const now = Date.now();
+    if (now - this._lastBatchSendMs >= this._inputResendMs) {
       this._sendInputBatch();
     }
     return true;
   }
 
-  /** eagler 风格冗余尾：把未确认的输入帧打包重发，附确认前沿与帧优势。 */
+  /**
+   * eagler 风格冗余尾：从【对端确认前沿+1】起的连续本地帧段（上限 32），
+   * 不是简单 slice(-32)。对端 ack 之后若我方出现空洞，遇洞即停（对齐
+   * NetplayCore.cpp BuildInputPacket :713-730），附确认前沿与帧优势。
+   * 审计#6：墙钟节流（32ms）由 sendInput/心跳调用方控制，本方法只管构造。
+   */
   _sendInputBatch() {
-    if (!this.dc || this.dc.readyState !== 'open' || !this._outInputs.length) return;
-    // 帧优势：本端已发送的最大帧 - 对端确认的最大帧（clamp 到 i8）。
-    const maxSent = this._outInputs[this._outInputs.length - 1].frame;
+    if (!this.dc || this.dc.readyState !== 'open' || !this._outInputs.length) return false;
+    const startAck = this.remoteAck >= 0 ? this.remoteAck : -1;
+    const sorted = this._outInputs.slice().sort((a, b) => a.frame - b.frame);
+    const maxSent = sorted.length ? sorted[sorted.length - 1].frame : -1;
+    let first = startAck >= 0 ? startAck + 1 : -1;
+    // 对齐 eagler BuildInputPacket :714-715：对端还没确认过（peerAck 无效）时，
+    // 从【本端持有的最旧帧】起发（BRO 帧号从 1 起，first=0 会因 0 号空洞永远
+    // 遇洞即停）；若持有帧数超过冗余窗口，退化为最近 32 帧。
+    if (startAck < 0) {
+      first = sorted.length ? sorted[0].frame : 0;
+      if (maxSent - first + 1 > MAX_INPUT_BATCH) first = maxSent + 1 - MAX_INPUT_BATCH;
+    }
+    // 从第 first 帧起按帧号升序遍历 _outInputs，遇空洞即停，最多 32 帧。
+    const tail = [];
+    let expect = first;
+    for (const row of sorted) {
+      if (tail.length >= MAX_INPUT_BATCH) break;
+      if (row.frame < first) continue;             // 已确认帧跳过，但仍保留在 _outInputs 供 ACK 丢失重发
+      if (row.frame > expect) break;               // 空洞：对端还缺更早的帧，先不跳过去发
+      tail.push(row);
+      expect = row.frame + 1;
+    }
+    if (!tail.length) return false;
+    // 帧优势：本端已发最大帧 - 对端确认最大帧（clamp 到 i8）。
     const adv = this.remoteAck >= 0 ? (maxSent - this.remoteAck) : 0;
     const ack = this.remoteAck >= 0 ? this.remoteAck : 0;
-    this.dc.send(packInputBatch(this.player, ack, adv, this._outInputs));
+    this.dc.send(packInputBatch(this.player, ack, adv, tail));
     this.stats.sent++;
+    this._lastBatchSendMs = Date.now();
+    return true;
   }
 
   /** 阶段 3G：每帧把本端 player 世界坐标发给对端，供其实体位置同步。 */

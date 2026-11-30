@@ -1047,6 +1047,10 @@ export class EaglerRuntimeAdapter {
       // 对齐 eagler：SessionGate 会话契约握手 + 实测 RTT D/P 栅栏 + 暂停同步。
       sessionGate: n.sessionGate !== false,   // 默认开（显式 false 才关）
       pauseSync: n.pauseSync !== false,       // 默认开
+      // 预测前沿 STALL 门控：对齐 eagler maxRollbackFrames 硬窗口，默认开；
+      // 可通过 netplayMaxPredictFrames 调阈值（帧），显式 false 关闭。
+      stallGate: n.stallGate !== false,
+      ...(Number.isFinite(n.maxPredictFrames) ? { maxPredictFrames: n.maxPredictFrames | 0 } : {}),
       ...(Number.isFinite(n.rollbackKeep) ? { rollbackKeep: n.rollbackKeep | 0 } : {}),
     };
   }
@@ -1370,6 +1374,13 @@ export class EaglerRuntimeAdapter {
         remote: !!multi.pauseSync.remotePaused,
         frozenFrames: multi.pauseSync.frozenFrames | 0,
       } : null,
+      stall: multi && multi.stallGate ? {
+        enabled: multi.stallGate.enabled,
+        maxFrames: multi.stallGate.maxFrames,
+        stalled: !!multi.stallGate.stalled,
+        stallFrames: multi.stallGate.stallFrames | 0,
+        totalStalls: multi.stallGate.totalStalls | 0,
+      } : null,
       delayProbe: this.netplayDelayProbe || null,
       wiring: this.netplayWiring || null,
       connectError: this.netplayConnectError || null,
@@ -1423,6 +1434,8 @@ export class EaglerRuntimeAdapter {
       // 对齐 eagler：SessionGate 握手 + 实测 D/P 栅栏 + 暂停同步，正式房间默认全开。
       sessionGate: o.netplaySessionGate !== false,
       pauseSync: o.netplayPauseSync !== false,
+      stallGate: o.netplayStallGate !== false,   // 预测前沿 STALL 门控默认开
+      maxPredictFrames: Number.isFinite(o.netplayMaxPredictFrames) ? (o.netplayMaxPredictFrames | 0) : undefined,
       rollbackKeep: Number.isFinite(o.netplayRollbackKeep) ? (o.netplayRollbackKeep | 0) : undefined,
     };
     // 阶段 3AZ：房间号/信令地址解析（netplay URL 形如 ws://host:port?room=xxx）。

@@ -257,6 +257,19 @@ export class BROMultiplayer {
       frozenFrames: 0,
     };
 
+    // ---- 预测前沿 STALL 门控（对齐 eagler maxRollbackFrames=8 硬阈值） ----
+    // eagler 的 PrepareFrame 在远端距离确认前沿 > 8 帧时直接停帧（STALL），
+    // 绝不在过深的预测上继续模拟；BRO 此前预测前沿可涨到 180 帧（InputBuffer.keep），
+    // 事后 DIGEST 才回滚，高延迟下必然 miss。这里在 stepGame 推进前卡一道：
+    // 只有当「存在真实远端且它确实发过输入」时才启用，避免单机/无网单测被冻住。
+    this.stallGate = {
+      enabled: opts.stallGate !== false,
+      maxFrames: Number.isFinite(opts.maxPredictFrames) ? Math.max(1, opts.maxPredictFrames | 0) : 8,
+      stalled: false,
+      stallFrames: 0,       // 本轮连续停帧数
+      totalStalls: 0,       // 累计进入停帧次数
+    };
+
     // ---- 轻量快照 / 回滚（阶段 3K，opt-in） ----
     // 默认关闭：老 e2e/单测与只跑 UI 的 lobby 不会触发任何新的 Lua 调用。
     this.rollback = new RollbackJournal({
@@ -608,6 +621,17 @@ export class BROMultiplayer {
       this.pauseSync.frozenFrames++;
       return null;
     }
+    // 预测前沿 STALL 门控：远端真实输入前沿落后本地 playFrame 超过 maxFrames 时
+    // 停帧（只喂输入、不推进引擎），等真值追上再继续——对齐 eagler 的硬回滚窗口。
+    // 仅在「有真实远端且发过输入」时生效，避免单机/无网环境被误冻。
+    if (this._shouldStall(f)) {
+      this.stallGate.stalled = true;
+      this.stallGate.stallFrames++;
+      this.stallGate.totalStalls++;
+      return null;
+    }
+    this.stallGate.stalled = false;
+    this.stallGate.stallFrames = 0;
     if (typeof advance === 'function') advance(f);
     else if (typeof this.ccall === 'function') this.ccall('bro_frame', 'number', [], []);
     return this.lastCollect && this.lastCollect.frame;
@@ -1006,12 +1030,19 @@ export class BROMultiplayer {
     if (replayTo < 1) return skip('no-history-before-target');
     if (bad.length === 0) return skip('no-unresolved-frame-in-window');
     if (wallFrame - this._lastAutoFullReplayWall < this._fullReplayMinGap) return skip('cooldown');
-    // 输入窗口必须覆盖帧 1..replayTo；否则重放会漏帧，必然再分叉。
-    // 3BF：同样按 maxPlayers 检查全部席位（3 人房不能只看 P0/P1）。
-    for (let p = 0; p < this.maxPlayers; p++) {
-      if (this.buffer.get(p, 1) === null || this.buffer.get(p, replayTo) === null) {
-        return skip('input-window-incomplete');
+    // 审计#2：输入窗口必须【逐帧完整】覆盖 1..replayTo。旧实现只查两端点
+    // buffer.get(p,1)/get(p,replayTo)，中间缺帧照样开跑 → 白跑回滚再报 input-gap。
+    // 用 archive.completeRange() 查中间缺帧（归档只在真值齐备时写入，见 _tryArchiveFrame）。
+    if (!(this.archive && this.archive.completeRange(1, replayTo))) {
+      // 归档缺失时退回 InputBuffer 逐帧检查（兼容未启用 archive 的旧调用方）。
+      let complete = true;
+      for (let f = 1; f <= replayTo; f++) {
+        for (let p = 0; p < this.maxPlayers; p++) {
+          if (this.buffer.get(p, f) === null) { complete = false; break; }
+        }
+        if (!complete) break;
       }
+      if (!complete) return skip('input-window-incomplete');
     }
     const expect = this._remoteDigests.get(replayTo);
     const info = this.fullReplayRollback(replayTo, {
@@ -1059,10 +1090,50 @@ export class BROMultiplayer {
     };
   }
 
+  /**
+   * 是否因预测前沿过深而停帧（STALL）。
+   * 只在真实联机（有 net、且对端确实发过输入）时启用：
+   *   - 单机 / 无网 / 对端还没发首帧：返回 false，绝不停帧（兼容既有 e2e/单测）；
+   *   - 联机：确认前沿 = min(各远端 confirmed)，playFrame = f - delay；
+   *     若 playFrame - confirmedAll > maxFrames，说明本地在过深预测上跑，停帧等真值。
+   */
+  _shouldStall(wallFrame) {
+    const sg = this.stallGate;
+    if (!sg || !sg.enabled) return false;
+    const net = this.net;
+    if (!net || !net.ready) return false;                 // 无真实传输 → 不门控
+    if (!(this.stats && this.stats.recv > 0)) return false; // 对端还没发过输入 → 不门控
+    const playFrame = this.lastCollect
+      ? this.lastCollect.frame : this.clock.playFrame(wallFrame | 0);
+    const confirmedAll = this.buffer.confirmedThroughAllRemotes();
+    if (confirmedAll < 0) return false;                    // 还没确认任何帧 → 让它先跑起来
+    const distance = playFrame - confirmedAll;
+    return distance > sg.maxFrames;
+  }
+
   /** 3N：把一项不可逆副作用按当前逻辑帧暂存，确认后才提交。 */
   pushOutput(kind, payload) {
     const f = this.lastCollect ? this.lastCollect.frame : this.clock.playFrame(this.stats.frames);
     return this.output.push(f, kind, payload);
+  }
+
+  /**
+   * 审计#1：把所有席位的【真值】输入写进长归档——仅当该帧每槽都有真实字节。
+   * 缺帧一律跳过（不写 0），由 onInput 收到真值后再次调用补齐。
+   * fullReplay 的 rowAt() 依赖本归档，绝不能让「缺帧」冒充「合法全松手」。
+   */
+  _tryArchiveFrame(frame) {
+    if (!this.archive) return false;
+    const f = Number(frame) | 0;
+    if (f < 0) return false;
+    const row = new Array(this.maxPlayers);
+    for (let p = 0; p < this.maxPlayers; p++) {
+      const v = this.buffer.get(p, f);
+      if (v === null || v === undefined) return false; // 有槽缺真值 → 整帧不入档
+      row[p] = v & 0xff;
+    }
+    this.archive.record(f, row);
+    return true;
   }
 
   /**
@@ -1082,12 +1153,10 @@ export class BROMultiplayer {
 
     // 本地输入入缓冲（即使还没连上网也能单机跑，预测逻辑一致）
     this.buffer.push(this.player, f, keys);
-    // 3X：真值输入同时记入长归档（供关卡级重放回滚跨 180 帧窗口）。
-    if (this.archive) {
-      const row = new Array(this.maxPlayers);
-      for (let p = 0; p < this.maxPlayers; p++) row[p] = p === this.player ? keys : (this.buffer.get(p, f) ?? 0);
-      this.archive.record(f, row);
-    }
+    // 3X/审计#1：真值输入记入长归档——只在【所有席位真值齐备】时写完整行。
+    // 旧实现把远端缺帧写成 ?? 0，把「缺帧」伪装成「全松手合法帧」，fullReplay
+    // 拿它回放必然再分叉。现在缺帧一律不入档，等 onInput 真值到齐再写。
+    this._tryArchiveFrame(f);
     if (this.net && this.net.ready) {
       this.net.sendInput(f, keys);
       this.stats.sent++;
