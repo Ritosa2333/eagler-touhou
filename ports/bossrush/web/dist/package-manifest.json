@@ -1,6 +1,6 @@
 {
   "schema": "bro/package-manifest/1",
-  "version": "sha256-d8c57878d48b2f4ef55219286c0b6e1767d0903d25b2b80981f85365c2328a23",
+  "version": "sha256-bd0ff798ccb0816d70834dfd8f885a567cea96bc8b49b4188f18dc87a7326e1a",
   "generated": "2026-11-27T16:48:18+0800",
   "base": "./game/",
   "counts": {
@@ -9,7 +9,7 @@
     "incomplete": 0
   },
   "bytes": {
-    "total": 205819755
+    "total": 205820081
   },
   "components": {
     "fonts": {
@@ -63,9 +63,9 @@
       ]
     },
     "scripts": {
-      "revision": "sha256-876cb9707c6f78113e1474d2",
+      "revision": "sha256-7609aff6c38b4f034c291621",
       "files": 167,
-      "bytes": 4304228,
+      "bytes": 4304554,
       "tags": [
         "script"
       ]
@@ -5689,8 +5689,8 @@
     },
     {
       "p": "THlib/player/aya/aya.lua",
-      "n": 10416,
-      "h": "dc6aad2809d90d28d1c77176068a410e250de4a276e6f58cc0f4178c4130d750",
+      "n": 10380,
+      "h": "b8868f85e6ad96bc2728b4e0cbf010699f6d8d701029b8de9430497280da8e08",
       "d": "scripts",
       "m": "scripts",
       "t": [
@@ -5769,8 +5769,8 @@
     },
     {
       "p": "THlib/player/chiruno/chiruno.lua",
-      "n": 11443,
-      "h": "405837661ff8b534fb056ed56668ac60e574b49d06114ae1c41b8ec27d582c13",
+      "n": 11407,
+      "h": "02f37f25ed3a10cf61d8d18d63a19afbe8f1d17e8e9f272883f9df935a282d9e",
       "d": "scripts",
       "m": "scripts",
       "t": [
@@ -5839,8 +5839,8 @@
     },
     {
       "p": "THlib/player/player.lua",
-      "n": 10336,
-      "h": "419aee0a0efb243cf5bd0013dfbe206c70f9f062988eb9b01a10105880f05623",
+      "n": 10734,
+      "h": "f2fae50c0c7def6fd167ed6e63aff3bf06c8631adc8005a6b29a9c5b4bf3f522",
       "d": "scripts",
       "m": "scripts",
       "t": [
