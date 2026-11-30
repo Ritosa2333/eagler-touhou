@@ -62,22 +62,22 @@ bool rollback_initialize(){
     graphics.backend.deferredRaster=true;
     rollback_world=std::make_unique<WorldRollback>(session);return true;
 }
-void refresh_multiplayer_touch_frontier(){
+touhou::input::TouchState multiplayer_touch_state() const {
     touhou::input::TouchState value;
     if(netplay.ReadOnly())value.context=3;
     else if(session.state.phase==GameSessionPhase::ending)value.context=2;
     else if(session.state.phase==GameSessionPhase::game_over)value.context=netplay.Setup().local_player==0?0:3;
     else if(session.state.phase==GameSessionPhase::stage&&multiplayer_world){
-        if(session.battle&&session.battle->dialogue&&session.battle->dialogue->active)value.context=2;
-        else {
-            const auto seat=session.multiplayer_seat(netplay.Setup().local_player);
-            value.context=1;value.instance=int(session.state.stage);
-            value.ready=seat.active&&!seat.ghost&&seat.life_state==1;
-            value.x=seat.x;value.y=seat.y;value.fast=seat.fast_speed;value.slow=seat.slow_speed;
-            value.min_x=-184;value.max_x=184;value.min_y=32;value.max_y=432;
-        }
+        const auto seat=session.multiplayer_seat(netplay.Setup().local_player);
+        value.context=session.battle&&session.battle->dialogue&&session.battle->dialogue->active?2:1;
+        value.instance=int(session.state.stage);value.ready=seat.active&&!seat.ghost&&seat.life_state==1;
+        value.x=seat.x;value.y=seat.y;value.fast=seat.fast_speed;value.slow=seat.slow_speed;
+        value.min_x=-184;value.max_x=184;value.min_y=32;value.max_y=432;
     }
-    multiplayer_touch_frontier=value;multiplayer_touch_valid=true;multiplayer_touch_frame=netplay.NextFrame();
+    return value;
+}
+void refresh_multiplayer_touch_frontier(){
+    multiplayer_touch_frontier=multiplayer_touch_state();multiplayer_touch_valid=true;multiplayer_touch_frame=netplay.NextFrame();
 }
 bool rollback_capture_renderer(){
     return rollback_capture_values(rollback_journal,renderer.offset,renderer.viewport,renderer.camera,
