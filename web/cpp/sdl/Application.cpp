@@ -822,16 +822,8 @@ touhou::input::TouchState touch_state(){
     touhou::input::TouchState s;auto& session=app.session;
 #ifdef TH11_MULTIPLAYER
     if(app.multiplayer_world&&app.multiplayer_touch_valid)return app.multiplayer_touch_frontier;
-    if(app.netplay.ReadOnly()){s.context=3;return s;}
-    if(session.state.phase==GameSessionPhase::ending){s.context=2;return s;}
-    if(session.state.phase==GameSessionPhase::game_over){s.context=app.netplay.Setup().local_player==0?0:3;return s;}
-    if(session.state.phase==GameSessionPhase::stage&&app.multiplayer_world){
-        if(session.battle&&session.battle->dialogue&&session.battle->dialogue->active){s.context=2;return s;}
-        const auto v=session.multiplayer_seat(app.netplay.Setup().local_player);
-        s.context=1;s.instance=int(session.state.stage);s.ready=v.active&&!v.ghost&&v.life_state==1;
-        s.x=v.x;s.y=v.y;s.fast=v.fast_speed;s.slow=v.slow_speed;
-        s.min_x=-184;s.max_x=184;s.min_y=32;s.max_y=432;return s;
-    }
+    if(app.multiplayer_world||app.netplay.ReadOnly()||session.state.phase==GameSessionPhase::game_over)
+        return app.multiplayer_touch_state();
 #endif
     if(session.state.phase==GameSessionPhase::ending){s.context=2;return s;}
     if(session.state.phase!=GameSessionPhase::stage||!session.battle||!session.battle->player)return s;
@@ -918,7 +910,8 @@ bool sample_and_tick(bool advance=true){
 #endif
     if(app.session.title&&local_title_input){auto& title=*app.session.title;for(u32 i=0;i<256;++i)title.key_edges[i]=scans[i]&~previous_scans[i];title.number_keys=0;for(u32 i=0;i<9;++i)if(keys[49+i])title.number_keys|=1u<<i;}
     previous_scans=scans;
-    const auto sample=gestures.sample(touch_state(),SDL_GetTicks(),keys[16],keys[37]||keys[38]||keys[39]||keys[40]);
+    const auto state=touch_state();
+    const auto sample=gestures.sample(state,SDL_GetTicks(),keys[16],keys[37]||keys[38]||keys[39]||keys[40]);
     for(u32 n=0;n<256;++n)keys[n]=keys[n]||sample.keys[n];
 #ifdef TH11_MULTIPLAYER
     // Story taps keep their native confirmation path. Retain the action
@@ -952,7 +945,7 @@ bool sample_and_tick(bool advance=true){
     int motion=sample.motion;float x=sample.x,y=sample.y;
     // The ordinary free stick derives a target from the current player
     // position. A delayed input carries the stable raw vector instead.
-    if(gestures.mode==3&&touch_state().context==1&&!(keys[37]||keys[38]||keys[39]||keys[40])){
+    if(gestures.mode==3&&(state.context==1||(state.context==2&&state.ready))&&!(keys[37]||keys[38]||keys[39]||keys[40])){
         motion=(gestures.stick_x||gestures.stick_y)?3:0;x=gestures.stick_x;y=gestures.stick_y;
     }
     Netplay::FrameInput input;
