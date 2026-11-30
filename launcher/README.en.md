@@ -148,7 +148,7 @@ Operators can choose among three modes based on their resources and bandwidth:
 - **External**: the user-facing site serves the Launcher and game programs, while a separate complete resource site or CDN serves large game files. Players can still install games directly without sending large-file traffic through the frontend server;
 - **Import**: the site serves only the Launcher and game programs and does not publish original game data. Players import a ZIP made from their legally owned game copy. This suits operators without a CDN traffic budget or who do not want to host original resources.
 
-All three modes share the same frontend, browser-local game packages, and offline-play support. Self-hosted sites run in guest mode by default, and multiplayer works without an account service. See the [self-hosting guide](docs/SELF_HOSTING.md) for complete deployment instructions.
+All three modes share the same frontend, browser-local game packages, and offline-play support. Production source builds enable accounts by default. Set `VITE_ACCOUNTS_ENABLED=false` when building a guest site. Multiplayer uses its own Relay/TURN configuration and works without an account service. See the [self-hosting guide](docs/SELF_HOSTING.md) for complete deployment instructions.
 
 ## Contributing
 

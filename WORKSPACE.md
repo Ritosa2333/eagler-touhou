@@ -8,6 +8,7 @@
 | `services/relay/` | [联机大厅与房间信令](services/relay/README.md) |
 | `services/turn/` | [TURN 中继配置](services/turn/README.md) |
 | `services/resource-router/` | [资源下载路由](services/resource-router/README.md) |
+| `services/edge-home/` | [正式站点边缘分发](services/edge-home/README.md) |
 | `services/telemetry/` | [服务状态与联机遥测](services/telemetry/README.md) |
 
 ## 找到正确的游戏源码

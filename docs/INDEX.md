@@ -1,6 +1,6 @@
 # 文档总表
 
-共 688 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
+共 689 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
 
 项目说明按当前目录重写；许可证保留原文，生成报告由各自工具更新。原有 498 份 Markdown 的逐篇去向见[旧文档去向](history/INDEX.md)。
 
@@ -327,6 +327,7 @@
 | Relay 服务 | [services/relay/docs/protocol.md](../services/relay/docs/protocol.md) | Relay 客户端协议 |
 | TURN 服务 | [services/turn/README.md](../services/turn/README.md) | TURN 配置工具 |
 | Telemetry 服务 | [services/telemetry/README.md](../services/telemetry/README.md) | 服务状态与联机遥测 |
+| 服务 | [services/edge-home/README.md](../services/edge-home/README.md) | 正式站点边缘分发 |
 | 服务 | [services/resource-router/README.md](../services/resource-router/README.md) | 资源下载服务 |
 | 开发工具 | [tools/README.md](../tools/README.md) | 开发工具 |
 | 开发工具 | [tools/browser/README.md](../tools/browser/README.md) | 浏览器测试工具 |

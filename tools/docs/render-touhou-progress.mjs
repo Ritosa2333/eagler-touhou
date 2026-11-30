@@ -2,6 +2,9 @@ import { readFileSync, writeFileSync } from 'node:fs';
 
 const source = new URL('../../docs/TOUHOU_PROGRESS.md', import.meta.url);
 const target = new URL('../../docs/touhou-progress.svg', import.meta.url);
+const args = process.argv.slice(2);
+if (args.some(arg => arg !== '--check') || args.length > 1) throw new Error('Usage: node tools/docs/render-touhou-progress.mjs [--check]');
+const check = args.includes('--check');
 const xml = (text) => text.replace(/[&<>"']/g, (char) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;',
 })[char]);
@@ -150,5 +153,7 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${hei
 <rect width="${width}" height="${height}" rx="12" fill="#17181b"/>
 <g fill="#ececef" font-family="system-ui, Segoe UI, sans-serif">${picture.join('\n')}</g></svg>
 `;
-writeFileSync(target, svg, 'utf8');
-console.log(`Generated ${groups.length} groups and ${groups.reduce((total, group) => total + group.rows.length, 0)} titles.`);
+if (check) {
+  if (readFileSync(target, 'utf8').replace(/\r\n/g, '\n') !== svg) throw new Error('docs/touhou-progress.svg 已过期，请运行 node tools/docs/render-touhou-progress.mjs');
+} else writeFileSync(target, svg, 'utf8');
+console.log(`${check ? 'Checked' : 'Generated'} ${groups.length} groups and ${groups.reduce((total, group) => total + group.rows.length, 0)} titles.`);

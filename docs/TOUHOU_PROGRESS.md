@@ -2,7 +2,7 @@
   <img src="touhou-progress.svg" alt="Touhou Project progress across reconstruction, porting, enhancements, and multiplayer">
 </p>
 
-从仓库根目录运行 `node tools/docs/render-touhou-progress.mjs`，即可重新生成该表。
+从仓库根目录运行 `node tools/docs/render-touhou-progress.mjs`，即可重新生成该表。`npm run docs:check` 只读核对生成图与总表、封面是否一致，图已过期时报告重生成命令。
 
 > [!TIP]
 > - 封面使用表格第一列里的缩略图。

@@ -1,0 +1,15 @@
+{
+  "source": "/srv/eagler-publication/current",
+  "stateDirectory": "/var/lib/eagler-edge-sync",
+  "account": "CLOUDFLARE_ACCOUNT_ID",
+  "apiToken": "PRIVATE_WORKER_API_TOKEN",
+  "worker": "eagler-main",
+  "bucket": "eagler-resources",
+  "accessKeyId": "PRIVATE_R2_ACCESS_KEY_ID",
+  "secretAccessKey": "PRIVATE_R2_SECRET_ACCESS_KEY",
+  "resourceOrigins": ["https://resources.example.org"],
+  "maxStorageBytes": 9000000000,
+  "edgeProbeHost": "online-preview.ritosa.cyou",
+  "publicHost": "touhouonline.com",
+  "originAddresses": ["192.0.2.10"]
+}

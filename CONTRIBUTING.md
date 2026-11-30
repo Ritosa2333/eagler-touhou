@@ -50,9 +50,9 @@ git switch -c your-change
 
 ## 5. 提交与合并
 
-- **需要别人审核时开 PR。** 请按 [PR 模板](.github/PULL_REQUEST_TEMPLATE.md)撰写。
+- **外部贡献者从自己的 fork 向上游 `main` 开 PR。** 请按 [PR 模板](.github/PULL_REQUEST_TEMPLATE.md)撰写。协作者需要别人审核时也使用 PR。
 
-- **协作者处理小改动时，推荐在 `Checks` 通过后直接推送 `main`。** 推送后请删除用于跑 CI 的临时分支。
+- **具备直推权限的协作者处理小改动时，可先推到 `ci/<主题>` 临时分支运行检查。** `Checks` 通过后，将同一提交推到 `main`，再删除临时分支。推送触发器只匹配 `main` 和 `ci/**`；实际写入权限以仓库设置为准。
 
 - **导入作品目录或同步普通版到 MP 时，用 `Create a merge commit`。** 合入后按[迁移指南](docs/migration/README.md)或[同步指南](docs/adaptation/port-sync.md#下一次提交与同步)核对来源提交。父链已断时，见[恢复来源历史](docs/history/README.md#恢复来源历史)。
 

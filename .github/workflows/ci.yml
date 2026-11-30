@@ -95,7 +95,10 @@ jobs:
       with:
         node-version: 24
     - run: npm run docs:check
+    - run: node --test tools/docs/check.test.mjs tools/docs/render-touhou-progress.test.mjs services/edge-home/test-worker.mjs services/edge-home/test-resource-gateway.mjs
+    - run: python3 -m unittest discover -s services/edge-home -p 'test_sync.py'
     - run: node launcher/scripts/audit-publication.mjs --workspace
+    - run: node launcher/scripts/audit-publication.mjs --directory=services/edge-home
   source-contracts:
     needs: scope
     if: ${{ needs.scope.outputs.affected != '["launcher"]' }}

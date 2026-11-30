@@ -46,6 +46,8 @@ th05 使用已有的普通版与多人 Runtime Release，以及 `games/th05/asse
 
 在 Hosted 站点运行 `bun --bun run host:build --game-data-import-only`，要求玩家导入原版游戏数据和音乐，包括 `.dat`、`thbgm.dat` 或转换后的 OGG。字体、语言包仍可下载。低层打包器对应 `--game-data-import-only=1`。该选项与 `--no-download` 互斥，沿用 `hosted` 模式，在 Site Manifest 中声明 `shared.gameDataImportOnly: true`，并从发布产物移除 DATA、PC-98 拆分磁盘和音乐资源。已部署站点也必须移除旧版本残留的原版资源文件。
 
+镜像同步应保留该开关语义。转换为 `hosted` 时，两份站点清单都须声明 `vanillaFont` 与 `unicodeFont`，并通过项目的 Site Manifest 校验器。`resourceMode: import` 会同时禁止字体、语言包等资源下载，适用于完全导入站点。不同公开入口的限制范围在发布验收中分别记录。
+
 安装窗口按作品声明列出必选资源和可选音乐、语言包。取消 OGG 音乐按该作原有的无 OGG 策略处理，取消语言包使用日文。导入支持完整游戏包、已支持作品的原版 DAT、共享字体和标准静态语言包 ZIP；已有曲目声明时也可补入对应 OGG 文件。`import` 模式不发起这些资源的下载。特殊作品的原版 DAT 支持范围沿用各作导入器。
 
 `bun --bun run host:build` 生成 Hosted 站点 `dist/site/`。`npm run package:external-site` 从其构建配套 External 站点。`bun --bun run import` 生成 `dist/import-site/`，并把各作 Package ZIP 放入 `dist/import/`。输入变化后重新构建对应输出目录。
