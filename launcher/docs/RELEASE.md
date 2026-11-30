@@ -4,6 +4,12 @@
 
 公开 `main` 的 CI 通过后，部署工作流构建前端和有变动的游戏，并更新主站测试环境。测试站验证通过后，工作流核对账号 API、Relay 和候选产物，立即使用同一份候选发布正式站并校验生产镜像。账号 API 和 Relay 由各自的发布流程更新。
 
+在 [Actions 发布流水线](https://github.com/Ritosa2333/eagler-touhou/actions/workflows/launcher-deploy.yml)查看源提交、测试回执和正式发布结果。将 GitHub 通知中的 Actions 设置为仅失败邮件或站内通知，可以收到自己触发的失败。 [GitHub 通知设置](https://github.com/settings/notifications)
+
+- 遇到网络或镜像故障，先看失败作业。恢复后使用 **Re-run failed jobs** 继续当前候选。正式站切换后如果镜像校验超时，发布器回退并在镜像恢复后重试一次。
+- 已有更新的 `main` 提交，使用该提交的自动发布。如果 `main` 的 CI 成功但需要补发，可以在发布工作流选择 **Run workflow**，由它重新确认当前提交及正式基线。
+- 游戏原包、可用作品范围、需要新配方的 Runtime 会在计划阶段要求维护者处理。先在下载节点准备资源和证明，再用下文流程验证并提交候选。
+
 ## 先核对在线版本
 
 1. 保存玩家站的 [Site Manifest](https://touhouonline.com/site-manifest.json)、[下载清单](https://touhouonline.com/release-catalog.json)和 [Deployment Manifest](https://touhouonline.com/deployment.json)。把 Site Manifest 保存为 `production-site-manifest.json`，组装时用它核对作品范围。

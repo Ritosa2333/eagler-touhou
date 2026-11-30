@@ -3,7 +3,14 @@ import { createHash } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 
+const supported = ['th11', 'th13', 'th14', 'th15', 'th16'];
+if (process.argv.length === 3 && process.argv[2] === '--list') {
+  console.log(JSON.stringify(supported));
+  process.exit(0);
+}
+
 const [checkout, game, directory, emsdk] = process.argv.slice(2);
+if (!supported.includes(game)) throw new Error(`A verified CI packaging recipe is required for ${game}`);
 const root = resolve(checkout);
 const output = resolve(directory);
 const sdk = resolve(emsdk);
@@ -81,7 +88,7 @@ if (game === 'th14') {
     run(node, [launcher('assemble-th14-runtime'), '--template=' + template, '--core-build=' + pthread,
       '--single-core=' + single, '--output=' + builds[variant]]);
   }
-} else if (['th11', 'th13', 'th15', 'th16'].includes(game)) {
+} else {
   for (const variant of variants) {
     const environment = {
       [`TH${game.slice(2)}_OUTPUT`]: resolve(output, variant + '-objects'),
@@ -100,8 +107,6 @@ if (game === 'th14') {
       run(node, packageArgs, environment);
     }
   }
-} else {
-  throw new Error(`A verified CI packaging recipe is required for ${game}`);
 }
 
 if (templates) verifyBase();

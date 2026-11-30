@@ -15,7 +15,7 @@ concurrency:
   group: >-
     ${{ (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success') &&
         'launcher-release' || format('launcher-release-skipped-{0}', github.run_id) }}
-  cancel-in-progress: false
+  queue: max
 
 jobs:
   plan:
@@ -71,7 +71,8 @@ jobs:
         env:
           REVISION: ${{ steps.source.outputs.revision }}
         run: |
-          base=$(curl -fsS --retry 2 https://touhouonline.com/release-manifest.json)
+          set -o pipefail
+          base=$(curl -fsS --compressed --retry 2 --connect-timeout 10 --max-time 45 https://touhouonline.com/release-manifest.json)
           revision=$(jq -er '(.sources.launcher // .sources["eagler-touhou"]).revision' <<< "$base")
           release=$(jq -er '.releaseId' <<< "$base")
           [[ $release =~ ^sha256-[a-f0-9]{64}$ ]]
@@ -81,11 +82,23 @@ jobs:
           fi
           node launcher/scripts/plan-runtime-updates.mjs "$revision" "$REVISION" |
             jq --arg release "$release" '. + {baseReleaseId:$release}' > "$RUNNER_TEMP/release-plan.json"
+          games=$(jq -c '[.updates[] | select(.rebuild) | .game]' "$RUNNER_TEMP/release-plan.json")
           echo 'needed=true' >> "$GITHUB_OUTPUT"
-          printf 'games=%s\n' "$(jq -c '[.updates[] | select(.rebuild) | .game]' "$RUNNER_TEMP/release-plan.json")" >> "$GITHUB_OUTPUT"
+          printf 'games=%s\n' "$games" >> "$GITHUB_OUTPUT"
           printf 'base_release=%s\n' "$release" >> "$GITHUB_OUTPUT"
+          if ! jq -e '.removedGames == [] and all(.updates[]; .rebuild and (.resources == false) and (.newGame == false))' \
+            "$RUNNER_TEMP/release-plan.json" >/dev/null; then
+            echo '::error::The release changes game resources, available titles, or Runtime assembly. Prepare and verify the candidate through the maintenance release procedure.'
+            exit 1
+          fi
+          supported=$(node launcher/scripts/build-runtime-candidate.mjs --list)
+          missing=$(jq -nc --argjson requested "$games" --argjson supported "$supported" '$requested - $supported')
+          if [[ $missing != '[]' ]]; then
+            echo "::error::These games require a verified CI packaging recipe: $missing"
+            exit 1
+          fi
       - uses: actions/upload-artifact@v4
-        if: steps.plan.outputs.needed == 'true'
+        if: ${{ !cancelled() && steps.plan.outputs.needed == 'true' }}
         with:
           name: launcher-candidate-plan
           path: ${{ runner.temp }}/release-plan.json
@@ -222,7 +235,9 @@ jobs:
     if: ${{ !cancelled() && needs.candidate.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    environment: launcher-release
+    environment:
+      name: launcher-test
+      url: https://test.touhouonline.com
     env:
       REVISION: ${{ needs.plan.outputs.revision }}
       CI_RUN: ${{ needs.plan.outputs.ci_run }}
@@ -275,11 +290,20 @@ jobs:
           trap 'rm -f "$key" "$known_hosts"' EXIT
           printf '%s\n' "$DEPLOY_KEY" > "$key"
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$known_hosts"
-          ssh -T -i "$key" -o IdentitiesOnly=yes -o BatchMode=yes \
-            -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 \
-            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$known_hosts" \
-            "root@$DEPLOY_HOST" "stage-combined $REVISION $CI_RUN" \
-            < "$RUNNER_TEMP/launcher-transfer.tar.gz" | tee "$RUNNER_TEMP/launcher-stage.log"
+          for attempt in 1 2 3; do
+            if ssh -T -i "$key" -o IdentitiesOnly=yes -o BatchMode=yes \
+              -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 \
+              -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$known_hosts" \
+              "root@$DEPLOY_HOST" "stage-combined $REVISION $CI_RUN" \
+              < "$RUNNER_TEMP/launcher-transfer.tar.gz" | tee "$RUNNER_TEMP/launcher-stage.log"; then
+              break
+            else
+              result=$?
+              if [[ $result != 255 || $attempt == 3 ]]; then exit "$result"; fi
+              echo 'SSH interrupted. Reconnecting with the same sealed candidate.'
+              sleep 10
+            fi
+          done
           sed -n 's/^LAUNCHER_RELEASE_RECORD=//p' "$RUNNER_TEMP/launcher-stage.log" > "$RUNNER_TEMP/launcher-release.json"
           release_id=$(jq -er --arg revision "$REVISION" 'select(.revision == $revision and .mode == "combined-stage" and
             (.frontendDigest | type == "string") and (.runtimeDigest | type == "string") and
@@ -298,7 +322,9 @@ jobs:
     if: ${{ !cancelled() && needs.test-site.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 75
-    environment: launcher-release
+    environment:
+      name: launcher-production
+      url: https://touhouonline.com
     env:
       REVISION: ${{ needs.plan.outputs.revision }}
       CI_RUN: ${{ needs.plan.outputs.ci_run }}
@@ -364,3 +390,34 @@ jobs:
             ${{ runner.temp }}/release-notes/
           if-no-files-found: error
           retention-days: 30
+
+  report:
+    needs: [plan, frontend, runtime, candidate, test-site, production]
+    if: ${{ !cancelled() && needs.plan.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      REVISION: ${{ needs.plan.outputs.revision }}
+      CI_RUN: ${{ needs.plan.outputs.ci_run }}
+      PLAN: ${{ needs.plan.result }}
+      FRONTEND: ${{ needs.frontend.result }}
+      RUNTIME: ${{ needs.runtime.result }}
+      CANDIDATE: ${{ needs.candidate.result }}
+      TEST: ${{ needs.test-site.result }}
+      PRODUCTION: ${{ needs.production.result }}
+      TEST_RELEASE: ${{ needs.test-site.outputs.release_id }}
+    steps:
+      - name: Summarize release and recovery
+        run: |
+          {
+            printf '## Launcher release\n\n'
+            if [[ -n $CI_RUN ]]; then
+              printf '[Main CI](%s/%s/actions/runs/%s) for `%s`\n\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$CI_RUN" "$REVISION"
+            fi
+            printf '| Plan | Frontend | Runtime | Candidate | Test | Production |\n'
+            printf '| --- | --- | --- | --- | --- | --- |\n'
+            printf '| %s | %s | %s | %s | %s | %s |\n\n' "$PLAN" "$FRONTEND" "$RUNTIME" "$CANDIDATE" "$TEST" "$PRODUCTION"
+            if [[ -n $TEST_RELEASE ]]; then printf 'Verified test release `%s`.\n\n' "$TEST_RELEASE"; fi
+            printf '[Release and recovery procedures](%s/%s/blob/main/launcher/docs/RELEASE.md#launcher-和-runtime-自动发布)\n' \
+              "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY"
+          } >> "$GITHUB_STEP_SUMMARY"
