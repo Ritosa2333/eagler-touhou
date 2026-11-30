@@ -12,8 +12,8 @@ const presentations = new WeakMap<BrowserSession, {epoch: number | null; expande
 
 /** Cooperative reports/actions adapt to the same view used by TH09's native
  * timeline. The view owns controls, pointer handling and all timeline markup. */
-export function SpectatorPlayback({session, score, minutes, names}: {
-  session: BrowserSession; score?: readonly [number,number]; minutes?: number; names?: readonly [string,string];
+export function SpectatorPlayback({session, score, minutes, names, compact = false}: {
+  session: BrowserSession; score?: readonly [number,number]; minutes?: number; names?: readonly [string,string]; compact?: boolean;
 }) {
   const state = useSyncExternalStore(session.spectatorPlayback.subscribe,
     session.spectatorPlayback.getSnapshot, session.spectatorPlayback.getSnapshot);
@@ -26,11 +26,11 @@ export function SpectatorPlayback({session, score, minutes, names}: {
 
   const retireView = useCallback(() => {
     if (!view.current) return;
-    presentations.set(session, {epoch: viewEpoch.current, expanded: view.current.panel.dataset.collapsed !== 'true'});
+    if (!compact) presentations.set(session, {epoch: viewEpoch.current, expanded: view.current.panel.dataset.collapsed !== 'true'});
     view.current.destroy();
     view.current = null;
     setScoreSlot(null);
-  }, [session]);
+  }, [session, compact]);
   useLayoutEffect(() => retireView, [retireView]);
   useLayoutEffect(() => {
     if (!state || !host.current) {retireView(); return;}
@@ -50,7 +50,7 @@ export function SpectatorPlayback({session, score, minutes, names}: {
       viewEpoch.current = epoch;
       view.current = createSpectatorTimelineView({
         document: host.current.ownerDocument, mount: host.current, idPrefix: 'cooperativeSpectator',
-        expanded: previous?.epoch === epoch ? previous.expanded : true,
+        expanded: !compact && (previous?.epoch === epoch ? previous.expanded : true),
         async onAction(action, frame, key) {
           const current = session.spectatorPlayback.getSnapshot();
           if (!current || key !== keyFor(current)) return;
@@ -95,8 +95,8 @@ export function SpectatorPlayback({session, score, minutes, names}: {
       marks: nodes.map(node => ({id: String(node.id), frame: node.frame, kind: node.kind,
         label: labelFor(node), current: node.id === currentNode?.id})),
     });
-  }, [session, state, t, retireView, firstWins, secondWins, minutes]);
+  }, [session, state, t, retireView, firstWins, secondWins, minutes, compact]);
 
-  return state ? <><div ref={host} className="spectator-playback-host"/>
+  return state ? <><div ref={host} className="spectator-playback-host" data-compact-spectator={compact || undefined}/>
     {score && scoreSlot && createPortal(<SpectatorScore wins={score} names={names}/>, scoreSlot)}</> : null;
 }

@@ -162,6 +162,7 @@
     "test:th09-spectator-continuity:browser": "node tests/browser/test-th09-spectator-continuity.mjs",
     "test:th09-spectator-directory:browser": "node tests/browser/test-th09-spectator-directory.mjs",
     "test:th09-spectator-panel:browser": "node tests/browser/test-th09-spectator-panel.mjs",
+    "test:mobile-spectator-fullscreen:browser": "node tests/browser/test-mobile-spectator-fullscreen.mjs",
     "test:th09-spectator-timeline:browser": "node tests/browser/test-th09-spectator-timeline.mjs",
     "test:th09-duel-card-browser:browser": "node tests/browser/test-th09-duel-card-browser.mjs",
     "test:th09-spectator-history": "node ../services/relay/tests/test-th09-spectator-history-relay.mjs",

@@ -23,6 +23,7 @@ import { TransferPanel } from './TransferPanel';
 import { TouchControlPreview } from '../settings/TouchControlPreview';
 import { GameSettingsPopover } from '../settings/GameAudioControls';
 import { useSurfaceNavigation } from '../../navigation/surface-navigation';
+import { useCompactNavigation } from '../../navigation/navigation-motion';
 import { useLocale } from '../../i18n';
 import {LoadingCover} from '../../ui/loading-activity';
 import { FullscreenIcons, PlayerExitIcon, TouchHelpIcon, OrientationIcon } from './utility-icons';
@@ -91,6 +92,15 @@ export function PlayerControls({
   const spectatorTimeline = state.runtime?.launched && room.spectatorRequested && room.room?.spectatorTimeline === true;
   const mode = session.getPlayerMode(),
     spectating = mode === 'spectator';
+  const narrow = useCompactNavigation();
+  const compactSpectator = state.playerOpen && spectating && !roomWorkspace && !replayWorkspace &&
+    (state.roomPlayerExpanded === true || session.isPlayerFullscreen()) && (session.mobile || narrow);
+  useLayoutEffect(() => {
+    if (!compactSpectator) return;
+    const player = document.getElementById('player')!;
+    player.setAttribute('data-mobile-spectator-fullscreen', '');
+    return () => player.removeAttribute('data-mobile-spectator-fullscreen');
+  }, [compactSpectator]);
   const {t} = useLocale();
   const runtime = state.runtime;
   const needsLoadingCover = state.playerOpen && !roomWorkspace && !replayWorkspace &&
@@ -169,7 +179,7 @@ export function PlayerControls({
         className={th09Information ? 'th09-player-information' : undefined}
       >
         {cooperativeSpectator && !roomWorkspace && <SpectatorPlayback session={session} score={th075Score?.wins}
-          minutes={th075Score?.minutes} names={names}/>}
+          minutes={th075Score?.minutes} names={names} compact={compactSpectator}/>}
         {th09Information &&
           !roomWorkspace &&
           (spectatorTimeline && room.product !== 'th075mp' ? (
@@ -177,6 +187,7 @@ export function PlayerControls({
               wins={wins}
               minutes={minutes}
               names={names}
+              compact={compactSpectator}
             />
           ) : !room.spectatorRequested && room.seat != null && (room.product !== 'th075mp' || th075Score) ? (
             <Th09MatchStats
