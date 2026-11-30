@@ -219,6 +219,7 @@ jobs:
 
   test-site:
     needs: [plan, candidate]
+    if: ${{ !cancelled() && needs.candidate.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     environment: launcher-release
@@ -294,6 +295,7 @@ jobs:
 
   production:
     needs: [plan, test-site]
+    if: ${{ !cancelled() && needs.test-site.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 75
     environment: launcher-release
