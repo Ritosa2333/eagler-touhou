@@ -15,7 +15,7 @@ import {AccountRequestError} from '../../services/account-client';
 import type {LocalSaveReader} from '../../services/local-save-storage';
 import {compareSaveVersions, localSaveFingerprint, relateSaveVersions, saveComparisonCards, type SaveVersionComparison} from '../../services/cloud-save-comparison';
 import {cloudSaveFileName, deleteCloudSave, downloadCloudSave, listCloudSaves, supportsCloudSaveSync, uploadCloudSave, type CloudSaveList, type CloudSaveSnapshot} from '../../services/cloud-saves';
-import {bookGameArtwork} from './book-artwork';
+import {bookGameArtwork} from './game-book-artwork';
 import './cloud-saves.css';
 
 function errorKey(error: unknown): UiMessageKey {

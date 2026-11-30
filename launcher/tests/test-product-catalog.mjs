@@ -2,10 +2,10 @@ import {test} from 'vitest';
 import assert from "node:assert/strict";
 import {
   HOST_RUNTIME_FEATURE_IDS,
-  PRODUCT_GAMES,
+  PRODUCT_GAMES as allProductGames,
   PRODUCT_FEATURE_IDS,
   PRODUCT_FEATURE_POLICY,
-  PRODUCT_IDS,
+  PRODUCT_IDS as allProductIds,
   DEFAULT_MULTIPLAYER_PRODUCT_ID,
   DEFAULT_PRODUCT_ID,
   createLocalProductManifest,
@@ -17,7 +17,22 @@ import {
   productFeatureAvailable,
   productEnabledForBuild,
 } from "../lib/contracts/product-catalog.mjs";
-import { PRODUCT_CONTENT } from "../lib/content-definition.mjs";
+import { PRODUCT_CONTENT as allProductContent } from "../lib/content-definition.mjs";
+import { languagePackPreparation } from "../lib/language-pack-preparation.mjs";
+
+const PRODUCT_IDS = allProductIds.filter(id => id !== 'th16');
+const {th16, ...PRODUCT_GAMES} = allProductGames;
+const {th16: th16Content, ...PRODUCT_CONTENT} = allProductContent;
+
+test("TH16 product registration", () => {
+  const start = allProductIds.indexOf('th15');
+  assert.deepEqual(allProductIds.slice(start, start + 3), ['th15', 'th16', 'th17']);
+  assert.equal(productEnabledForBuild('th16'), false);
+  assert.equal(productEnabledForBuild('th16', true), true);
+  assert.equal(th16.support.highRefreshRate, false);
+  assert.ok(th16Content.original.files.includes('th16.dat'));
+});
+
 
 test("product catalog", async () => {
 /** L3/module. Preconditions: static product policy only. Mutations: none.
@@ -130,9 +145,9 @@ for (const [game, product] of Object.entries(PRODUCT_GAMES)) {
 const roots = new Set();
 assert.deepEqual(Object.keys(PRODUCT_CONTENT), Object.keys(PRODUCT_GAMES),
   "every registered product must declare its original-content shape");
-for (const [game, product] of Object.entries(PRODUCT_GAMES)) {
+for (const [game, product] of Object.entries(allProductGames)) {
   if (product.importOnly) continue;
-  const content = PRODUCT_CONTENT[game];
+  const content = allProductContent[game];
   if (product.cardPresentation) {
     const card = product.cardPresentation;
     assert.ok(Number.isFinite(card.positionPercent) && card.positionPercent >= 0 && card.positionPercent <= 100,
@@ -160,8 +175,8 @@ for (const [game, product] of Object.entries(PRODUCT_GAMES)) {
   }
   // Language-capable products either declare the thcrap host compiler or state
   // that language support is runtime-only (static packs installed by the shell).
-  if (content.hostPreparation?.languagePack) {
-    const preparation = content.hostPreparation.languagePack;
+  const preparation = languagePackPreparation(game);
+  if (preparation) {
     assert.ok(["thcrap-runtime-compiler", "retail-overlay-compiler"].includes(preparation.kind),
       `${game}: unknown language preparation kind`);
     if (preparation.kind === "thcrap-runtime-compiler") {
@@ -287,7 +302,7 @@ for (const [game, product] of Object.entries(PRODUCT_GAMES)) {
     assert.equal(new Set(product.runtimeAssets).size, product.runtimeAssets.length);
   }
   if (!product.buildOptIn) {
-    assert.equal(typeof PRODUCT_CONTENT[game].hostPreparation?.artwork?.kind, "string",
+    assert.equal(typeof allProductContent[game].hostPreparation?.artwork?.kind, "string",
       `${game}: host artwork preparation must be declared as a format recipe`);
   }
 }

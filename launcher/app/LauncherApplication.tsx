@@ -1,6 +1,6 @@
 import type {CloudSaveSync} from './services/cloud-save-sync';
 import { useLocation } from 'react-router';
-import { bookArtwork } from './components/launcher/book-artwork';
+import { bookArtwork } from './components/launcher/game-book-artwork';
 import {
   Activity,
   useCallback,

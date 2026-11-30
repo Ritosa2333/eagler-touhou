@@ -12,7 +12,7 @@ import {impressFavorite} from './ink-feedback';
 import {beginFavoriteReorder,beginFilterReorder,useFavoriteReorder} from './favorite-reorder';
 import {compareWorkNumbers,createLibraryProducts,groupMultiplayerWorks,multiplayerGroupLabelKey,type LibraryProduct,type MultiplayerGroup} from './products';
 import type {ProductId} from '../../../src/contracts/product-catalog.mts';
-import {bookArtwork} from './book-artwork';
+import {bookArtwork} from './game-book-artwork';
 import {BOOK_PREFERENCES_EVENT,readBookPreference,writeBookPreference,stringArray,matchesBookQuery} from './book-preferences';
 import './book-game-strip.css';
 import './directory-page.css';

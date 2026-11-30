@@ -30,7 +30,7 @@ import {
   stringArray,
   type BookCategory,
 } from './book-preferences';
-import { bookArtwork } from './book-artwork';
+import { bookArtwork } from './game-book-artwork';
 import {impressFavorite} from './ink-feedback';
 import { BookWorkNumber } from './BookWorkNumber';
 import {BookGameRail} from './BookGameRail';

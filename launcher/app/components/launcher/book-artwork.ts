@@ -6,6 +6,7 @@ import th03 from './book-covers/th03.webp?url';
 import th04 from './book-covers/th04.webp?url';
 import th05 from './book-covers/th05.webp?url';
 import th06 from './book-covers/th06.webp?url';
+import type {BookRegistry as Record} from './book-registry';
 import th07 from './book-covers/th07.webp?url';
 import th075 from './book-covers/th075.webp?url';
 import th08 from './book-covers/th08.webp?url';

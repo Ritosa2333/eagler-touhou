@@ -11,6 +11,7 @@ import { normalizeSiteUrl, writeSiteMetadata } from "../../lib/site-metadata.mjs
 import { HOST_WORKSPACE_GAMES as GAMES, hostWorkspacePaths, inspectHostWorkspace } from "../../lib/host-workspace.mjs";
 import { readHostConfig } from "../../lib/host-config.mjs";
 import { PRODUCT_CONTENT } from "../../lib/content-definition.mjs";
+import { languagePackPreparation } from "../../lib/language-pack-preparation.mjs";
 import { PRODUCT_GAMES } from "../../lib/contracts/product-catalog.mjs";
 import { normalizeProductSelection } from "../../lib/product-selection.mjs";
 import { workspacePath } from "../../lib/workspace-layout.mjs";
@@ -95,7 +96,7 @@ async function treeHasFileNewerThan(root, cutoff) {
 export function hostedLanguagesComplete(manifest, games = GAMES) {
   for (const game of games) {
     if (!PRODUCT_GAMES[game].features.languages) continue;
-    const preparation = PRODUCT_CONTENT[game].hostPreparation?.languagePack;
+    const preparation = languagePackPreparation(game);
     const required = preparation?.optional ? ["ja"]
       : ["ja", ...(preparation?.languages ?? DEFAULT_LANGUAGES.slice(1))];
     const options=manifest.games?.[game]?.languageOptions;
@@ -220,7 +221,7 @@ async function prepareLanguages(projectRoot, layout, python, thtk, font) {
   const selections = {};
   for (const game of games) {
     selections[game] = ["ja"];
-    const preparation = PRODUCT_CONTENT[game].hostPreparation?.languagePack;
+    const preparation = languagePackPreparation(game);
     if (!["thcrap-runtime-compiler", "retail-overlay-compiler"].includes(preparation?.kind)) {
       throw new Error(`${game}: language capability has no supported Host preparation declaration`);
     }

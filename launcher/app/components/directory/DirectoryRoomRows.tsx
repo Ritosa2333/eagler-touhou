@@ -19,7 +19,7 @@ import { useLocale } from '../../i18n';
 import {accountsEnabled} from '../../release-features';
 import { RoomElapsed } from '../room/RoomElapsed';
 import {ParticipantAvatar} from '../room/ParticipantAvatar';
-import {bookGameArtwork} from '../launcher/book-artwork';
+import {bookGameArtwork} from '../launcher/game-book-artwork';
 import {Th09RatingText} from '../room/Th09RatingText';
 import {Th09RatingCardsContext, type Th09Rating, type Th09RatingCards} from '../../services/th09-ratings';
 import {directoryRoomDifficulty} from './directory-room-filter';

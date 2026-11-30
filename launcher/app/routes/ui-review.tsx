@@ -30,7 +30,7 @@ import {BeautyPackManager} from '../components/launcher/BeautyPackManager';
 import {createLibraryProducts} from '../components/launcher/products';
 import { BookThemeToggle } from '../components/launcher/BookThemeToggle';
 import { LibraryAnnouncements } from '../components/launcher/LibraryAnnouncements';
-import { bookGameArtwork } from '../components/launcher/book-artwork';
+import { bookGameArtwork } from '../components/launcher/game-book-artwork';
 import { SiteBrand } from '../components/launcher/SiteBrand';
 import {
   SiteBottomNavigation,
