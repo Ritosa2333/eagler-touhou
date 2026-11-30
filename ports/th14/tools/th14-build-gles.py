@@ -38,7 +38,7 @@ def main():
     parser.add_argument('--common', type=Path, default=os.environ.get('EAGLER_COMMON', repo.parents[1] / 'common'))
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--jobs', type=int, choices=range(1, 17), default=3)
-    parser.add_argument('--single-threaded', action='store_true', help='Build the fallback for browsers without cross-origin isolation')
+    parser.add_argument('--single-threaded', action='store_true', help='Build the single-threaded core used by the browser')
     args = parser.parse_args()
     sdk = args.emsdk.resolve()
     compiler = sdk / 'upstream/emscripten/emcc.py'

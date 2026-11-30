@@ -7,13 +7,15 @@ import { assertRuntimeProtocolSources } from '../lib/runtime-protocol-shell.mjs'
 
 const args = Object.create(null);
 for (const argument of process.argv.slice(2)) {
-  const match = /^--(template|core-build|fallback-core|output|max-file-bytes)=(.+)$/.exec(argument);
-  if (!match || args[match[1]]) throw Error('Use --template=DIR --core-build=DIR --output=NEW_DIRECTORY [--fallback-core=DIR] [--max-file-bytes=N]');
+  const match = /^--(template|core-build|single-core|fallback-core|output|max-file-bytes)=(.+)$/.exec(argument);
+  if (!match || args[match[1]]) throw Error('Use --template=DIR --core-build=PTHREAD_DIR --single-core=DIR --output=NEW_DIRECTORY [--max-file-bytes=N]');
   args[match[1]] = match[1] === 'max-file-bytes' ? match[2] : resolve(match[2]);
 }
 const template = args.template, core = args['core-build'], output = args.output;
-if (!template || !core || !output || new Set([template, core, output]).size !== 3)
-  throw Error('Supply distinct template, core build and output directories');
+const single = args['single-core'] ?? args['fallback-core'];
+if (args['single-core'] && args['fallback-core']) throw Error('Supply only --single-core');
+if (!template || !core || !single || !output || new Set([template, core, single, output]).size !== 4)
+  throw Error('Supply distinct --template, pthread --core-build, --single-core and --output directories');
 const maxBytes = args['max-file-bytes'] == null ? Infinity : Number(args['max-file-bytes']);
 if (args['max-file-bytes'] != null && (!Number.isSafeInteger(maxBytes) || maxBytes < 1)) throw Error('Invalid file size limit');
 
@@ -63,33 +65,29 @@ if(multiplayer){
 }
 manifest.execution.sha256 = build.sha256;
 manifest.execution.loaderSha256 = build.loaderSha256;
-const fallback = args['fallback-core'];
-const fallbackNames = [];
-let singleThreaded;
-if (fallback) {
-  const fallbackBuild = JSON.parse(await readFile(resolve(fallback, 'build.json'), 'utf8'));
-  if (!build.flags.includes('-pthread') ||
-      !fallbackBuild.flags?.includes('-DPORT_TITLE=14') || !fallbackBuild.flags.includes('--use-port=sdl3_ttf') ||
-      fallbackBuild.flags.includes('-pthread') ||
-      fallbackBuild.flags.includes('-DTH14_MULTIPLAYER=1') !== multiplayer ||
-      ['-DTH14_ENABLE_THPRAC=1', '-DTH_ENABLE_THCRAP=1'].some(flag => fallbackBuild.flags.includes(flag) !== build.flags.includes(flag)))
-    throw Error('Expected compatible threaded and single-threaded TH14 builds');
-  for (const ext of ['wasm', 'mjs']) {
-    const original = 'th14-sdl.' + ext;
-    const output = 'th14-sdl-single.' + ext;
-    replacements.set(output, await checked(fallback, original, fallbackBuild.runtimeFiles[original]));
-    fallbackNames.push(output);
-  }
-  replacements.set('shell.mjs', await checked(fallback, 'shell.mjs', fallbackBuild.runtimeFiles['shell.mjs']));
-  singleThreaded = {sha256: identity(replacements.get(fallbackNames[0])).sha256,
-    loaderSha256: identity(replacements.get(fallbackNames[1])).sha256};
-  manifest.execution.singleThreaded = singleThreaded;
+const singleBuild = JSON.parse(await readFile(resolve(single, 'build.json'), 'utf8'));
+if (!build.flags.includes('-pthread') ||
+    !singleBuild.flags?.includes('-DPORT_TITLE=14') || !singleBuild.flags.includes('--use-port=sdl3_ttf') ||
+    singleBuild.flags.includes('-pthread') || !singleBuild.runtimeFiles ||
+    singleBuild.flags.includes('-DTH14_MULTIPLAYER=1') !== multiplayer ||
+    ['-DTH14_ENABLE_THPRAC=1', '-DTH_ENABLE_THCRAP=1'].some(flag => singleBuild.flags.includes(flag) !== build.flags.includes(flag)))
+  throw Error('Expected compatible pthread and single-threaded TH14 builds');
+
+const singleNames = ['th14-sdl-single.wasm', 'th14-sdl-single.mjs'];
+for (const name of singleNames) {
+  const original = name.replace('-single', '');
+  replacements.set(name, await checked(single, original, singleBuild.runtimeFiles[original]));
 }
+const singleThreaded = {
+  sha256: identity(replacements.get('th14-sdl-single.wasm')).sha256,
+  loaderSha256: identity(replacements.get('th14-sdl-single.mjs')).sha256,
+};
+manifest.execution.singleThreaded = singleThreaded;
 replacements.set('manifest.json', Buffer.from(JSON.stringify(manifest, null, 2) + '\n'));
 
-// Current core builds carry their source-derived host shell. Legacy core
-// receipts can still use the verified template for older releases.
-const originalShell = (replacements.get('shell.mjs') ?? await readTemplate('shell.mjs')).toString('utf8');
+const originalShell = (await checked(single, 'shell.mjs', singleBuild.runtimeFiles['shell.mjs'])).toString('utf8');
+if (!originalShell.includes("const entry='./th14-sdl-single.';"))
+  throw Error('Rebuild the TH14 shell with the single-threaded browser entry');
 const buildInfo = /\/\*TH14_BUILD_INFO\*\/\{[^\n]+?\}(?=;)/g;
 if ([...originalShell.matchAll(buildInfo)].length !== 1) throw Error('Missing TH14 shell build identity');
 const shell = originalShell.replace(buildInfo, '/*TH14_BUILD_INFO*/' + JSON.stringify({
@@ -114,7 +112,7 @@ replacements.set('shell.mjs', Buffer.from(shell));
 replacements.set('th14.html', Buffer.from(html));
 replacements.set(reporterName, await readFile(new URL('../../common/browser/' + reporterName, import.meta.url)));
 replacements.set(crashCodeName, Buffer.from(JSON.stringify({
-  files: ['th14-sdl.wasm', 'th14-sdl.mjs', 'shell.mjs', ...fallbackNames].map(path => ({path, ...identity(replacements.get(path))})),
+  files: ['th14-sdl.wasm', 'th14-sdl.mjs', 'shell.mjs', ...singleNames].map(path => ({path, ...identity(replacements.get(path))})),
 }, null, 2) + '\n'));
 
 const resources = JSON.parse(await readTemplate('resources.json'));
@@ -127,7 +125,7 @@ replacements.set('resources.json', Buffer.from(JSON.stringify(resources, null, 2
 for (const name of names) await readTemplate(name);
 const obsoletePracticeFiles = new Set(['Th14PracticeUi.mjs', 'Th14PracticeCatalog.mjs']);
 const outputNames = names.filter(name => !obsoletePracticeFiles.has(name) && !obsoleteFonts.test(name));
-for (const name of [reporterName, crashCodeName, ...fallbackNames])
+for (const name of [reporterName, crashCodeName, ...singleNames])
   if (!outputNames.includes(name)) outputNames.push(name);
 for (const name of outputNames) {
   const size = replacements.get(name)?.length ?? templateManifest.files[name]?.bytes;

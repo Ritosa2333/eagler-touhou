@@ -210,10 +210,8 @@ const startupAbort=new AbortController();
 window.addEventListener('pagehide',event=>{if(!event.persisted)startupAbort.abort();},{once:true});
 const initialized=(async()=>{
  let audioContext;try{audioContext=parent.__touhouAudioContext;}catch{}
- const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
- const useSingleThread=!!runtimeBuild.singleThreaded&&(ios||!globalThis.crossOriginIsolated||typeof SharedArrayBuffer!=='function');
- const entry=useSingleThread?'./th14-sdl-single.':'./th11-sdl.';
- const details={...runtimeBuild,threading:useSingleThread?'single':'workers'};
+ const entry='./th14-sdl-single.';
+ const details={...runtimeBuild,...runtimeBuild.singleThreaded,threading:'single'};
  crashReporter?.identify?.(details);
  const {default:createModule}=await import(entry+'mjs');
  Module=await createModule({canvas,noInitialRun:true,resetBrowserKeyboard:()=>keyboard.clear(),...(audioContext?{SDL3:{audioContext}}:{}),print:console.log,printErr:console.error,
