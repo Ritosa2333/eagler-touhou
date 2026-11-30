@@ -1,8 +1,10 @@
 # 原生启动器架构提案
 
-状态：P0、P1 已完成；下一阶段 P2（大厅与房间）。范围：`native/lib`。目标：让三万余行 Flutter 代码按功能可定位、按层可测试，人和 agent 共用同一套边界。
+状态：P0、P1、P2 已完成；下一阶段 P3（书架与游戏）。范围：`native/lib`。目标：让三万余行 Flutter 代码按功能可定位、按层可测试，人和 agent 共用同一套边界。
 
 实施记录（2026-11-30）：P0 落地——`main.dart` 缩为启动入口，拆出 `app/bootstrap.dart`、`app/app.dart`、`app/providers.dart`，建 `core/network/dio_client.dart`，接入 `ProviderScope`。P1 落地——`AccountApi` 内部改用 Dio，公开方法与会话 cookie 行为不变。`app/router` 与 `app/shell` 仍在 `app.dart`，随 P3 页面迁出时拆分；`AccountSession` 与 inbox/messages 的请求状态随对应 feature 迁入 Riverpod controller。
+
+实施记录（2026-11-30）：P2 落地——`features/lobby`、`features/room` 各成三层。`LobbyController`、`RoomController` 持有准入、重连、观战、席位与成员释放逻辑，通过 `LobbyRepository`、`RoomRepository` 访问 `dart:io` WebSocket；JSON 分帧、站点清单与成员标识存储留在 `data`。连接生命周期由 sealed 状态承载：房间为 `RoomPhase`（`RoomConnecting` / `RoomReconnecting` / `RoomLive` / `RoomClosed`，`RoomLive` 内含 `RoomRole` 席位、观战、未入座），大厅为 `LobbyViewState`（`LobbyLoading` / `LobbyLive` / `LobbyOffline` / `LobbyUnconfigured`）。`lobby_directory.dart`、`room_session.dart` 保留公开类名、构造器与全部 getter，页面与测试零改动，并导出各层类型与 `label(LauncherStrings)` 扩展；`RoomRelay`、`RoomMovement`、`validRoomCode` 归入 `shared/domain/room_common.dart`。新增 `room_controller_test.dart`、`lobby_controller_test.dart`，用 fake repository 覆盖准入、掉线、终止码、观战、重连与成员释放。
 
 ## 结论
 
@@ -28,7 +30,7 @@ Riverpod 不直接提高帧率；它让状态边界可表达，便于用 `select
 | `app/app.dart` | 路由、Shell、服务装配、页面构造仍同文件 | 改一个页面依赖要动 app 壳；P3 再拆 `router` / `shell` |
 | `messages.dart`、`inbox.dart`、`cloud_save_page.dart` | `State` 里 `await api` + `setState` + 渲染 | 加载、错误、分页无法单测；页面 800–1100 行 |
 | `catalog.dart` | Game 模型、图标、偏好、背景、收藏、历史同文件 | 领域模型依赖 UI 与存储 |
-| `room_session.dart` | WebSocket 重连、席位、聊天、本地化文案、页面 getter | 947 行；状态由十几个 bool 组合，非法状态可构造 |
+| `room_session.dart`、`lobby_directory.dart` | P2 后为 `ChangeNotifier` 门面，逻辑在 `features/{room,lobby}` 的 controller，连接生命周期由 sealed 状态表达 | 各约 100 行；页面按 P3 起逐步改读 controller 状态 |
 | `account_api.dart` | 已用 Dio；cookie / 公开方法保持原契约 | 其它模块仍有各自的 HTTP / WebSocket 客户端 |
 
 平铺结构让依赖方向只能靠读 import 推断；近名文件多，定位代码只能按文件名猜。
@@ -138,7 +140,7 @@ Riverpod + Repository 是覆盖全部页面、且只增加一层概念的最小�
 | --- | --- | --- |
 | P0 骨架 ✓ | 引入 Riverpod / Dio；拆 `app/bootstrap`、`app/app`、`app/providers`；建 `core/network`；`ProviderScope` | `main.dart` ≤ 150 行（现 22 行）；现有测试与截图基线不变 |
 | P1 账号传输 ✓ | `AccountApi` 内部换 dio，方法签名与 cookie 行为不变 | 现有账号相关测试全绿；传输细节集中在 `AccountApi` + `core/network` |
-| P2 大厅与房间 | `LobbyDirectory`、`RoomSession` 拆 repository + controller；sealed 状态替换 bool 组合 | relay 集成测试、观战、重连、房主移交回归通过 |
+| P2 大厅与房间 ✓ | `LobbyDirectory`、`RoomSession` 拆 repository + controller；sealed 状态替换 bool 组合 | relay 集成测试、观战、重连、房主移交回归通过 |
 | P3 书架与游戏 | 拆 `library.dart`、`catalog.dart`、`game_settings.dart`；抽出 `app/router`、`app/shell`；共享组件进 `shared/ui`；`appearance` 归位；`AccountSession` / inbox / messages 迁入 feature controller | 书架、详情、设置的截图回归不变；消息页 < 400 行 |
 | P4 收口 | 删除旧文件与过渡 `export`；建 `core/storage`；写架构规则测试与 `docs/architecture.md`；`AGENTS.md` 只链接规则 | 无未使用代码；架构测试通过 |
 
@@ -168,4 +170,4 @@ Riverpod + Repository 是覆盖全部页面、且只增加一层概念的最小�
 
 ## 下一步
 
-P2：把 `LobbyDirectory`、`RoomSession` 拆成 repository + controller，用 sealed 状态替换 bool 组合；观战、重连与房主移交按现有行为回归。页面文件仍不在本阶段整体搬家。
+P3：拆 `library.dart`、`catalog.dart`、`game_settings.dart`；抽出 `app/router`、`app/shell`；共享组件进 `shared/ui`；`appearance` 归位；`AccountSession`、inbox、messages 迁入 feature controller。房间与大厅页面随之改为直接读取 `RoomPhase`、`LobbyViewState`，届时删除门面中的兼容 getter。
