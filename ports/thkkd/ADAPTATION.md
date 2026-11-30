@@ -17,13 +17,14 @@
 | BUILD-01 | [源码目录与普通版／MP归属](../../docs/adaptation/build.md#build-01) | 已验证 | normal：普通版目录、构建配方与源码输入归属一致；[公共接口检查](../../docs/adaptation/status.json)。 |
 | BUILD-02 | [工具链与外部依赖](../../docs/adaptation/build.md#build-02) | 已验证 | normal：Emscripten 6.0.9、Node.js 24.19.0、Bun 1.4.4 及字体依赖按开发指南完成构建；视频转换使用固定 Emscripten 3.1.40 编译的专用 FFmpeg 5.1.4／libvpx 1.13.1；[转码验收](../../archive/thkkd-video-core-20261127/README.md)。 |
 | BUILD-03 | [对应模式独立构建](../../docs/adaptation/build.md#build-03) | 已验证 | normal：normal WASM 与启动器独立构建通过；本作只有单机模式；[构建与接入记录](../../archive/thkkd-import-20261126/README.md)。 |
-| BUILD-04 | [Runtime 文件与来源记录](../../docs/adaptation/build.md#build-04) | 已验证 | normal：当前 28 项 Runtime 文件、611 项 C++ 输入与构建记录一致；本轮 buildId `cfc860d7f88937618670ac708c0317b79ebca4cbaea404054957934f4830f989`，WASM SHA-256 `C0E84D19314D49B2F6886D93109948D1F3EB6BA25ABD5E349903674A18FEE223`；[本轮验收](../../archive/thkkd-performance-20261128/README.md)。 |
+| BUILD-04 | [Runtime 文件与来源记录](../../docs/adaptation/build.md#build-04) | 已验证 | normal：当前 28 项 Runtime 文件、619 项 C++ 输入与构建记录一致；本轮 r16 buildId `8d78bc30e234e31c5a8b730eb2052a160fb589490a19eb190c309ea2edd08432`，WASM SHA-256 `8F493495C520C69DA3706020DAE2437E801848672E9F54D75F5C9ED864A93CED`（5,727,130 字节）；[本轮记录](../../archive/thkkd-singleplayer-r16-20261130/README.md)。 |
 | BUILD-05 | [前端搭配单个游戏运行](../../docs/adaptation/build.md#build-05) | 已验证 | normal：单作品站点实际启动，以及四种前端隔离构建、10 项检查通过；[r5 验收](../../archive/thkkd-web-only-20261126/R5-FINAL.md)。 |
 | BUILD-06 | [源码与素材来源](../../docs/adaptation/build.md#build-06) | 待验证 | normal：源码基线、素材位置与哈希已登记；见[来源登记](../../docs/migration/thkkd-file-import-20261126.md)及[第三方来源](THIRD_PARTY.md)。 |
 
 ## 近期专项
 
-2026-11-28 的单机热路径清理以 r10 `21c9eac7` 为基线，源码提交 `fa7c19ab`。平台绘制调用去除三次内存同步，三角函数和平台参数访问去除范围检查，内存读写改为页／span 索引；关闭高刷时不再写绘制身份。保存菜单空路径在 `create_file` 中按无效句柄处理。验证记录见[热路径清理与保存修复](../../archive/thkkd-performance-20261128/README.md)，覆盖 T01、T02、T03、T04、T05、T06、T07、T08、T09、T10、T11、T12、T13、T14。
+- **2026-11-30 r13～r16 单机原生渲染改造与缺陷修复**（`0bb68017`、`548d4d6e`、`059f9e26`、`d4ba4044`）：摘除 `DisplayState`（25 MB）与两套 x86 虚拟机改用原生 C++ 直读与 WebGL2 实例化渲染；恢复局内 BGM 独立增益、视频原始宽高元数据与弹幕渲染映射；修复 `replayBridge` 重播定位、回放暂停静音及 Boss 符卡名 GBK 测宽；在 `ReplayGameplayInput.hpp` 决死窗口补齐实时录制低速位（`slow * 128u`）写入。r16 实测 118,558 帧六面决死通关样本实时录制与完整回放全程 0 差异；完整 T01～T15 回归待后续按需补跑，记录见[r16 说明](../../archive/thkkd-singleplayer-r16-20261130/README.md)。
+- **2026-11-28 r10 热路径清理与保存修复**（`fa7c19ab`）：去除 `GameplayHostPlatform::call` 三次内存同步、三角函数与 `WebHost` 范围检查，内存改为页／span 索引，`create_file` 空路径返回无效句柄；覆盖 T01～T14，见[热路径清理与保存修复](../../archive/thkkd-performance-20261128/README.md)。
 
 ## 启动与资源
 
@@ -103,7 +104,7 @@
 | --- | --- | --- | --- |
 | REPLAY-01 | [导入原版 Replay](../../docs/adaptation/storage.md#replay-01) | 已验证 | normal：兼容 rep 系统版的原生 .rpy；Omniverse 按保存的 Boss 编号恢复挑战，两个入口的八挑战、三角色和实际录像通过[选关验收](../../archive/thkkd-replay-entry-20261127/README.md)。17 份录像实际连续播放到最后输入；[完整录像与文件管理](../../archive/thkkd-web-only-20261126/BATCH-VALIDATION.md)。 |
 | REPLAY-02 | [按原版格式导出可表达输入](../../docs/adaptation/storage.md#replay-02) | 已验证 | normal：原生菜单完成录像询问、槽位和署名保存，导出 .rpy 并重新读取／播放通过；[r5 验收](../../archive/thkkd-web-only-20261126/R5-FINAL.md)。 |
-| REPLAY-03 | [记录实际生效输入](../../docs/adaptation/storage.md#replay-03) | 已验证 | normal：生产手柄映射记录实际射击、方向和低速位，原生保存和回放通过；触控坐标及落率元数据往返通过。 [专项验收](../../archive/thkkd-adaptation-20261127/README.md)。 |
+| REPLAY-03 | [记录实际生效输入](../../docs/adaptation/storage.md#replay-03) | 已验证 | normal：生产手柄映射记录实际射击、方向和低速位，原生保存和回放通过；触控坐标及落率元数据往返通过；`d4ba4044`（r16）补齐决死窗口实时录制低速位写入（118,558 帧六面样本实测 0 差异）。 [专项验收](../../archive/thkkd-adaptation-20261127/README.md)、[r16 记录](../../archive/thkkd-singleplayer-r16-20261130/README.md)。 |
 | REPLAY-04 | [扩展格式与版本](../../docs/adaptation/storage.md#replay-04) | 已验证 | normal：.thkkdr 版本、原生流哈希和坐标记录检查，实际录制回放及扩展录像播至结束通过；[网页接入验收](../../archive/thkkd-web-20261126/README.md)、[完整录像与文件管理](../../archive/thkkd-web-only-20261126/BATCH-VALIDATION.md)。 |
 | REPLAY-05 | [Replay 文件管理](../../docs/adaptation/storage.md#replay-05) | 已验证 | normal：多选导入、读取、原字节导出、重命名、删除与刷新保留通过；[完整录像与文件管理](../../archive/thkkd-web-only-20261126/BATCH-VALIDATION.md)。 |
 | REPLAY-06 | [回放与实时输入隔离](../../docs/adaptation/storage.md#replay-06) | 已验证 | normal：播放／暂停／定位期间实时键盘输入隔离通过；触控与手柄隔离另有模块检查；[r5 验收](../../archive/thkkd-web-only-20261126/R5-FINAL.md)、[本作模块检查](tests/extensions.test.mjs)。 |
@@ -176,7 +177,7 @@
 
 ## 运行验收记录
 
-r9 补齐 Omniverse 录像选关恢复，结果见[录像选关验收](../../archive/thkkd-replay-entry-20261127/README.md)。r8 在 r7-final 基础上完善 GPU 高刷显示与插帧，结果见[高刷验收](../../archive/thkkd-high-refresh-20261127/README.md)；此前在 `f0013c1c` 基础上补齐网页单机功能，专项结果见[适配验收](../../archive/thkkd-adaptation-20261127/README.md)。测试使用独立站点、专用浏览器数据和后台 Edge，原版资源由实际双 DXA 导入。既有完整录像与文件管理记录继续对应各行已验收范围。
+r16（`d4ba4044`，接续 `0bb68017`／`548d4d6e`／`059f9e26`）在性能架构改造与音画／重播／GBK 测宽修复之上，补齐了 `ReplayGameplayInput.hpp` 在决死窗口（`0xa8cd68 == 1`）的实时录制低速位写入，并已在浏览器端对 118,558 帧六面决死样本完成实时录制+完整回放 0 差异实测（见[r16 记录](../../archive/thkkd-singleplayer-r16-20261130/README.md)）；其余全套长录像与适配回归条目（`BUILD-04` 之外的 `r5`～`r10` 记录）沿用前序专项基线，待后续安排针对原生渲染架构的完整复测。此前 r9 补齐 Omniverse 录像选关恢复（见[录像选关验收](../../archive/thkkd-replay-entry-20261127/README.md)），r8 完善 GPU 高刷显示与插帧（见[高刷验收](../../archive/thkkd-high-refresh-20261127/README.md)），早期网页单机功能见[适配验收](../../archive/thkkd-adaptation-20261127/README.md)。测试使用独立站点、专用浏览器数据和后台 Edge，原版资源由实际双 DXA 导入。既有完整录像与文件管理记录继续对应各行已验收范围。
 
 触控事件通过 DevTools 和正式共用控件注入，手柄使用虚拟标准设备及生产映射；高刷新使用 60／120／144／240 Hz 的可重复调度。实体触屏、手柄及高刷显示器的体验单独验收。
 

@@ -17,11 +17,15 @@ node launcher/scripts/serve-static.mjs ports/thkkd/build/site 8174
 
 本作按需参与构建，站点脚本显式选择 `thkkd` 并使用 `--test-build=1` 组装验证站点，游戏 Runtime 模式为 `normal`。默认全作品发布流程沿用已有游戏清单。
 
-## 热路径与保存路径
+## 热路径、渲染架构与录像修复
 
-单机 Runtime 的绘制调用不再在 `GameplayHostPlatform::call` 前后做三次内存同步；纯像素绘制走 `pixel_drawing`。三角函数不检查大参数和归约指数，`WebHost` 的参数与文本访问直接使用下标，关闭高刷时跳过绘制身份标注。内存读写使用页／span 索引，不执行整体 `range()` 覆盖校验。
+单机 Runtime 沿用 `r10` 去冗余同步与页／span 索引的基础上，在 `0bb68017`（r13）、`548d4d6e`（r14）、`059f9e26`（r15）与 `d4ba4044`（r16）完成了原生 C++ 渲染与问题修复：
 
-保存菜单扫描空录像槽时 `create_file` 会收到空路径指针。`WebHost::create_file` 对空路径返回无效句柄，保持旧 `range()` 抛出故障后被原有 `try/catch` 捕获的行为；普通键盘和 `--free-touch` 保存路径都实际写入并重新载入录像。当前构建为 `fa7c19ab`，验证记录见[热路径清理与保存修复](../../../archive/thkkd-performance-20261128/README.md)。
+- **热路径与渲染管线**：正式 WASM 启用 `-O3 -fno-exceptions -fno-rtti`（`NativeRenderDialogue.cpp` 为 `-O1`，全系列保留 `-fno-fast-math -ffp-contract=off`），摘除 `DisplayState`（25 MB 每帧快照）与两套 x86 虚拟机，改由 `NativeDisplayRuntime.hpp`、`NativeHotRender.hpp` 与 `RenderQueue.hpp` 直接读取核心状态，配合 WebGL2 `glDrawArraysInstanced`、常驻 `2048x2048` 字形图集（GBK/UTF-8 双解码）、`DirectInput.hpp` 固定输入槽与 C++ 实体增量插值推进；
+- **音频、视频、字体与回放修复**：`platform.mjs` 为局内 BGM 建立独立增益并在加载时同步 `videoWidth`/`videoHeight` 与首帧视频元数据；`WebHost.cpp` 与 `text.mjs` 统一 GBK 测宽与默认字号透传；`shell.mjs` 补齐 `replayBridge` 的 `relocate`／`audioState` 修复录像管理重播与暂停静音；
+- **决死窗口低速位补全（r16，`d4ba4044`）**：`ReplayGameplayInput.hpp` 在进入决死窗口（`memory.word(0xa8cd68) == 1`）且处于实时录制（`replay_variant && memory.word(0xb4310c) == 0`）时，在 `dead_return` 提前返回前仍读取 `slow_binding` 并写入低速位（`slow * 128u`）到 `0xb43108`，使按住低速决死时的录像、子机与后续逻辑分支同实时游玩一致，回放模式不改写旧 `.rpy` 原字节；详见[r16 交付记录](../../../archive/thkkd-singleplayer-r16-20261130/README.md)。
+
+说明：由于渲染批处理与输入采样已从 JS 辅助函数下沉至 C++（`RenderQueue.hpp`、`DirectInput.hpp`），旧版单元回归文件 `tests/extensions.test.mjs` 与 `tests/high-refresh.test.mjs` 中针对原 `input.motion()`／`renderer.circle()` 接口的 9 条前端断言尚待同步重构。
 
 ## 资源与显示
 
