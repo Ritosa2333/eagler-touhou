@@ -30,6 +30,19 @@ const shared = paths.filter(path => sourcePath(path) && (
 const contractChanged = previousCatalog.HOST_PROTOCOL !== nextCatalog.HOST_PROTOCOL ||
   !isDeepStrictEqual(previousCatalog.PRODUCT_FEATURE_POLICY, nextCatalog.PRODUCT_FEATURE_POLICY);
 const buildDefaultsChanged = !isDeepStrictEqual(previousConfig.defaults, nextConfig.defaults);
+const languageBuilderChanged = paths.some(path => (
+  path === "launcher/scripts/prepare-th06-language-pack.mjs" ||
+  path === "launcher/scripts/subset-font.py" ||
+  path === "launcher/integrations/thcrap.mjs" ||
+  path === "launcher/lib/language-pack-preparation.mjs" ||
+  /^launcher\/server\/(?:th[a-z0-9]*-)?(?:thcrap|thtk)-/.test(path)
+));
+const contentPackagingChanged = paths.some(path => [
+  "launcher/host/lib/site-builder.mjs",
+  "launcher/lib/content-definition.mjs",
+  "launcher/scripts/package-server.mjs",
+  "launcher/scripts/prepare-host-artwork.py",
+].includes(path));
 const removedGames = Object.keys(previousCatalog.PRODUCT_GAMES)
   .filter(game => !Object.hasOwn(nextCatalog.PRODUCT_GAMES, game));
 const updates = [];
@@ -50,7 +63,8 @@ for (const [game, product] of Object.entries(nextCatalog.PRODUCT_GAMES)) {
   const contentChanged = paths.some(path => path === `launcher/lib/${game}-content-layout.mjs` ||
     path.startsWith(`launcher/scripts/prepare-${game}-`) && path !== `launcher/scripts/prepare-${game}-runtime.mjs`);
   const rebuild = ownerChanged || gameConfigChanged || contractChanged || buildDefaultsChanged || shared.length > 0;
-  const resources = contentChanged || productChanged;
+  const resources = contentChanged || productChanged || contentPackagingChanged ||
+    (product.features?.languages === true && languageBuilderChanged);
   if (rebuild || resources || runtimeAssemblyChanged) {
     updates.push({
       game,
