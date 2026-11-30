@@ -1,0 +1,66 @@
+import { execFileSync } from "node:child_process";
+import { isDeepStrictEqual } from "node:util";
+
+const [base, head] = process.argv.slice(2);
+if (process.argv.length !== 4 || ![base, head].every(value => /^[a-f0-9]{40}$/.test(value ?? ""))) {
+  throw new Error("Usage: node launcher/scripts/plan-runtime-updates.mjs BASE_COMMIT CANDIDATE_COMMIT");
+}
+
+const git = (...args) => execFileSync("git", args, { encoding: "utf8", cwd: new URL("../../", import.meta.url) });
+git("merge-base", "--is-ancestor", base, head);
+const paths = git("diff", "--name-only", "--no-renames", "-z", base, head).split("\0").filter(Boolean);
+const config = revision => JSON.parse(git("show", `${revision}:launcher/config/runtime-builds.json`));
+const workspace = revision => JSON.parse(git("show", `${revision}:launcher/config/workspace.json`)).repositories;
+const catalog = revision => import(`data:text/javascript;base64,${Buffer.from(
+  git("show", `${revision}:common/contracts/product-catalog.mjs`),
+).toString("base64")}`);
+
+const [previousCatalog, nextCatalog] = await Promise.all([catalog(base), catalog(head)]);
+const previousConfig = config(base), nextConfig = config(head);
+const previousWorkspace = workspace(base), nextWorkspace = workspace(head);
+const catalogPaths = new Set([
+  "common/contracts/product-catalog.mjs",
+  "common/contracts/product-catalog.d.mts",
+]);
+const sourcePath = path => !/(^|\/)(?:docs|tests)(\/|$)|\.(?:md|rst)$/i.test(path);
+const shared = paths.filter(path => sourcePath(path) && (
+  (path.startsWith("common/") && !catalogPaths.has(path)) ||
+  /^(?:tools\/build\/|launcher\/(?:lib\/runtime-(?:release|generations|source-plan)\.mjs|scripts\/(?:build-runtime|package-runtime-release)\.mjs))/.test(path)
+));
+const contractChanged = previousCatalog.HOST_PROTOCOL !== nextCatalog.HOST_PROTOCOL ||
+  !isDeepStrictEqual(previousCatalog.PRODUCT_FEATURE_POLICY, nextCatalog.PRODUCT_FEATURE_POLICY);
+const buildDefaultsChanged = !isDeepStrictEqual(previousConfig.defaults, nextConfig.defaults);
+const removedGames = Object.keys(previousCatalog.PRODUCT_GAMES)
+  .filter(game => !Object.hasOwn(nextCatalog.PRODUCT_GAMES, game));
+const updates = [];
+
+for (const [game, product] of Object.entries(nextCatalog.PRODUCT_GAMES)) {
+  const previous = previousConfig.games[game], next = nextConfig.games[game];
+  if (!next && !product.importOnly) throw new Error(`${game}: missing Runtime build definition`);
+  const gameConfigChanged = !isDeepStrictEqual(previous, next);
+  const productChanged = !isDeepStrictEqual(previousCatalog.PRODUCT_GAMES[game], product);
+  const ownerChanged = Object.values(next?.variants ?? {}).some(variant => {
+    const owner = variant.workspaceRepository ?? next.workspaceRepository;
+    const path = nextWorkspace[owner];
+    if (!path) throw new Error(`${game}: Runtime owner ${owner} is missing from the workspace`);
+    return path !== previousWorkspace[owner] || paths.some(file => file.startsWith(`${path}/`) && sourcePath(file));
+  });
+  const runtimeAssemblyChanged = paths.some(path => path === `launcher/scripts/prepare-${game}-runtime.mjs` ||
+    path.startsWith(`launcher/scripts/assemble-${game}-`));
+  const contentChanged = paths.some(path => path === `launcher/lib/${game}-content-layout.mjs` ||
+    path.startsWith(`launcher/scripts/prepare-${game}-`) && path !== `launcher/scripts/prepare-${game}-runtime.mjs`);
+  const rebuild = ownerChanged || gameConfigChanged || contractChanged || buildDefaultsChanged || shared.length > 0;
+  const resources = contentChanged || productChanged;
+  if (rebuild || resources || runtimeAssemblyChanged) {
+    updates.push({
+      game,
+      rebuild,
+      resources,
+      testOnly: product.testOnly === true,
+      newGame: !Object.hasOwn(previousCatalog.PRODUCT_GAMES, game),
+      managedImport: product.importOnly === true,
+    });
+  }
+}
+
+console.log(JSON.stringify({ base, head, updates, removedGames }, null, 2));
