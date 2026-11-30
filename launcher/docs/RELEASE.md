@@ -1,5 +1,9 @@
 # 正式站点部署
 
+## Launcher 前端自动发布
+
+公开 `main` 的 CI 通过后，部署工作流构建前端并更新测试站。测试站与正式站的账号 API 和 Relay 版本一致，且接口探测连续通过 10 分钟后，工作流将该次构建的前端产物发布到正式站并核对生产镜像。换版后重新计时。前端发布只切换静态站点，账号 API 和 Relay 由各自的发布流程更新。
+
 ## 先核对在线版本
 
 1. 保存玩家站的 [Site Manifest](https://touhouonline.com/site-manifest.json)、[下载清单](https://touhouonline.com/release-catalog.json)和 [Deployment Manifest](https://touhouonline.com/deployment.json)。把 Site Manifest 保存为 `production-site-manifest.json`，组装时用它核对作品范围。
