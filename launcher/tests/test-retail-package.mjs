@@ -3,7 +3,7 @@ import {test} from 'vitest';
 import {zipSync} from 'fflate';
 import {expandRetailInputs, isOriginalGameSelection} from '../app/services/retail-input-archive.ts';
 import {sha256Hex} from '../package/package-integrity.mjs';
-import {createRetailPackage, retailArchiveLimits, retailFontTargets} from '../src/launcher/retail-package.mjs';
+import {createRetailPackage, retailArchiveLimits, retailFontTargets, retailRequiredFiles} from '../src/launcher/retail-package.mjs';
 import {createPackageAcquisition} from '../app/services/package-acquisition.ts';
 import {IDBFactory, IDBKeyRange} from 'fake-indexeddb';
 import {PRODUCT_CONTENT} from '../lib/content-definition.mjs';
@@ -14,7 +14,14 @@ import {createGameDownloads} from '../app/models/game-downloads';
 import {startPreparedGameBackground} from '../app/services/game-preparation-background';
 import {prepareGame} from '../app/services/game-preparation';
 
-for (const game of ['th14','th15']) test(`${game} download finishes without waiting for the remaining local soundtrack`,async()=>{
+test('TH16 original import recognizes its DATA, soundtrack and shared fonts', () => {
+  assert.deepEqual(retailRequiredFiles('th16'), ['th16.dat']);
+  const limits = retailArchiveLimits('th16');
+  for (const file of ['th16.dat', 'thbgm.dat', 'th16_01.ogg', 'th128_08.ogg']) assert.ok(limits[file] > 0, file);
+  assert.deepEqual(retailFontTargets('th16'), {fontTargets: ['/msgothic.ttc', '/unifont.otf'], optionalFontTargets: []});
+});
+
+for (const game of ['th14','th15','th16']) test(`${game} download finishes without waiting for the remaining local soundtrack`,async()=>{
   const generation={descriptor:{revision:'local',base:{files:['data']},files:{data:{target:`/${game}.dat`}},components:{}},files:{data:{objectId:'data'}}};
   for(const target of retailFontTargets(game).fontTargets){generation.descriptor.base.files.push(target);generation.descriptor.files[target]={target};generation.files[target]={objectId:target};}
   let acquired=0;

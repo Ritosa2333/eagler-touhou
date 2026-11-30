@@ -13,7 +13,7 @@ const flatSlots = {
   ],
   th07: [['/th07.dat', 23829135]],
 };
-const supported = new Set(['th06', 'th07', 'th08', 'th09', 'th10', 'th11', 'th12', 'th13', 'th14', 'th15', 'th17', 'th19', 'th20']);
+const supported = new Set(['th06', 'th07', 'th08', 'th09', 'th10', 'th11', 'th12', 'th13', 'th14', 'th15', 'th16', 'th17', 'th19', 'th20']);
 const encoder = new TextEncoder();
 
 export function supportsRetailImport(game) {
