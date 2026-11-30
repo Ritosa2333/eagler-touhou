@@ -175,5 +175,14 @@
     "source_sha256": "77f5c185ab51a6dbbf779b7deb40599f6968eb1d0889fbc5cd4aeb6404612a4f",
     "generated_sha256": "9c5c1d6507716abfdcc0e350ad5d2082932eac2a2dfcdeb154013b8b83866af8",
     "conversion": "Pillow; RGB; original 512x512; WebP quality 82, method 6"
+  },
+  {
+    "game": "thsss",
+    "file": "thsss.webp",
+    "source_file": "docs/assets/game-covers/thsss.jpg",
+    "source_page": "https://github.com/sblzdddd/THSSS-WASM",
+    "source_sha256": "9fbc226724c692228b85ee035bcd7305b18833f685f67ec14d9e650997574b9f",
+    "generated_sha256": "23d799e84516833545ac1b9ef3b4dab22996c36dcf51944eb36ad5870ea7e7e4",
+    "conversion": "Pillow; RGB; maximum 640x640 (640x480); WebP quality 82, method 6"
   }
 ]

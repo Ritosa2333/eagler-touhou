@@ -26,6 +26,7 @@
 | th16 | [开发](th16/README.md) | — | [普通版](th16/ADAPTATION.md) |
 | th19 | [开发](th19/README.md) | 同一源码目录，双人对战 | [普通版／MP](th19/ADAPTATION.md) |
 | th20 | [开发](th20/README.md) | — | [普通版实验适配](th20/ADAPTATION.md) |
+| thsss | [开发](thsss/README.md) | — | [普通版](thsss/ADAPTATION.md) |
 
 从仓库根目录增加需要的源码：
 

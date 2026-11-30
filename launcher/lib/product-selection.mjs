@@ -1,6 +1,8 @@
-import { PRODUCT_GAMES } from "./contracts/product-catalog.mjs";
+import { PRODUCT_GAMES, productRequiresImport } from "./contracts/product-catalog.mjs";
 
 export const DEFAULT_BUILD_GAMES = Object.freeze(Object.keys(PRODUCT_GAMES).filter(game => !PRODUCT_GAMES[game].buildOptIn));
+export const FORMAL_RELEASE_GAMES = Object.freeze(Object.keys(PRODUCT_GAMES));
+export const FORMAL_PACKAGE_GAMES = Object.freeze(FORMAL_RELEASE_GAMES.filter(game => !productRequiresImport(game)));
 
 export function normalizeProductSelection(value) {
   const registered = Object.keys(PRODUCT_GAMES);

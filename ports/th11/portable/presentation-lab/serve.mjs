@@ -58,8 +58,8 @@ for(const name of readdirSync(runtime)){
 }
 for(const name of readdirSync(resolve(runtime,'fonts')))files.set('/runtime/fonts/'+name,resolve(runtime,'fonts',name));
 
-const font=process.env.TH11_LAB_FONT||'C:/Windows/Fonts/msgothic.ttc';
-if(!existsSync(font))throw Error('Set TH11_LAB_FONT to a local MS Gothic font');
+const font=process.env.TH11_LAB_FONT||resolve(root,'../../common/fonts/msgothic.ttc');
+if(!existsSync(font))throw Error('Set TH11_LAB_FONT to a shared Ume Gothic font');
 files.set('/msgothic.ttc',font);
 const data=process.env.TH11_LAB_DATA||'';
 if(existsSync(data))files.set('/input/th11.dat',data);

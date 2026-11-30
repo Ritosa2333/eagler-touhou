@@ -13,7 +13,7 @@ bun --bun run --cwd launcher install:locked # 仅首次安装
 node launcher/scripts/prepare-th11-content.mjs --original='C:\Games\TH11' --output='ports/th11/assets-ogg'
 $env:EAGLER_FONT_ROOT='C:\local-content\th11-fonts'
 $env:EAGLER_TH11_CONTENT_DIR=(Resolve-Path 'ports/th11/assets-ogg').Path
-$env:EAGLER_DEVELOPMENT_VANILLA_FONT='C:\Windows\Fonts\msgothic.ttc'
+$env:EAGLER_DEVELOPMENT_VANILLA_FONT='common\fonts\msgothic.ttc'
 $env:EAGLER_DEVELOPMENT_UNICODE_FONT='C:\local-content\fonts\unifont-15.1.05.otf'
 $env:EAGLER_DEVELOPMENT_GAMES='th11'
 node launcher/scripts/build-runtime.mjs --game=th11 --variant=normal --emsdk='C:\tools\emsdk'
@@ -35,3 +35,32 @@ npm --prefix launcher run dev:workspace
 | 原版 C++ 对照 | 上述 WASI 模块与分析文件；`target.json` 指定的 TH11 EXE/DAT；`ports/th11/web/reference/native/unicorn-bounded.wasm`；Windows GDI；Node 依赖 `@alexaltea/unicorn-js@2.1.4`、`koffi@3.2.1` | 首次运行 `npm install --prefix ports/th11/web --no-save --package-lock=false @alexaltea/unicorn-js@2.1.4 koffi@3.2.1`；之后运行 `node --test ports/th11/web/tests/cpp/*.test.mjs`。 |
 
 原版文件放在 `ports/th11/[th11] 东方地灵殿 (汉化版+日文版)/`，文件名和版本须与 `target.json` 一致。源码或测试输入变更后，先重建 WASI 模块，再运行对照测试。
+
+## 用原版 Demo 核对逻辑
+
+准备日文版 v1.00a 的 `th11.exe`、`th11.dat`，以及 WASI SDK 34.0 和 THTK 12 的 `thdat`。校验器按[样本清单](../tools/replay-verifier/corpus.json)检查身份，再比较轨迹。以下命令从仓库根目录运行。
+
+```powershell
+$original = 'C:\Games\TH11'
+$work = Join-Path ([System.IO.Path]::GetTempPath()) ('th11-replay-' + [guid]::NewGuid())
+$env:WASI_SDK_ROOT = 'C:\tools\wasi-sdk-34.0-x86_64-windows'
+$env:TH11_CORE_TEST_OUTPUT = Join-Path $work 'build'
+$env:TH11_CORE_TEST_FILE = Join-Path $env:TH11_CORE_TEST_OUTPUT 'game-core-test.wasm'
+$demos = Join-Path $work 'demos'
+New-Item -ItemType Directory -Path $demos | Out-Null
+Push-Location -LiteralPath $demos
+try {
+    thdat -x 11 (Join-Path $original 'th11.dat') demo3.rpy demo2.rpy demo1.rpy demo0.rpy
+    if ($LASTEXITCODE -ne 0) { throw 'Demo 提取失败' }
+} finally {
+    Pop-Location
+}
+
+node ports/th11/web/scripts/cpp/build.mjs
+if ($LASTEXITCODE -ne 0) { throw '候选构建失败' }
+node ports/th11/tools/replay-verifier/capture-candidate.mjs --lane quick --original $original --demo-dir $demos --output "$work/captures"
+if ($LASTEXITCODE -ne 0) { throw '候选轨迹采集失败' }
+node ports/th11/tools/replay-verifier/run-gate.mjs --lane quick --capture-root "$work/captures" --report "$work/comparison.json"
+```
+
+候选用四份 Demo 的真实输入重放，对比仓库已采集的原版轨迹。一次通过的样本分别比较了 3,878、4,963、4,444 和 4,764 个逻辑帧，涵盖分数与资源、玩家、随机数和实体状态。构建记录和候选轨迹记录了 WASM 的 SHA-256。浏览器画面、音频和输入设备各有独立验收。

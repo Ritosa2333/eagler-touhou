@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { stat } from "node:fs/promises";
 import { resolve } from "node:path";
-import { DEFAULT_BUILD_GAMES } from "./product-selection.mjs";
+import { DEFAULT_BUILD_GAMES, normalizeProductSelection } from "./product-selection.mjs";
 import { PRODUCT_CONTENT } from "./content-definition.mjs";
 import { hostConfigWarnings, readHostConfig } from "./host-config.mjs";
 import { verifyRuntimeRelease } from "./runtime-release.mjs";
@@ -45,7 +45,7 @@ async function preparedAlternativeReady(gameRoot, alternative) {
   return true;
 }
 
-export function hostWorkspacePaths(root) {
+export function hostWorkspacePaths(root, games) {
   const hostRoot = resolve(root);
   const gamesRoot = resolve(hostRoot, "games");
   const distRoot = resolve(hostRoot, "dist");
@@ -59,22 +59,22 @@ export function hostWorkspacePaths(root) {
     importSite: resolve(distRoot, "import-site"),
     importPackages: resolve(distRoot, "import"),
     shared: resolve(hostRoot, "shared"),
-    games: Object.freeze(Object.fromEntries(HOST_WORKSPACE_GAMES.map(game => [game, resolve(gamesRoot, game)]))),
+    games: Object.freeze(Object.fromEntries(normalizeProductSelection(games).map(game => [game, resolve(gamesRoot, game)]))),
   });
 }
 
-export async function inspectHostWorkspace(root, { music = ["midi", "ogg"] } = {}) {
-  const layout = hostWorkspacePaths(root);
+export async function inspectHostWorkspace(root, { music = ["midi", "ogg"], games } = {}) {
+  const layout = hostWorkspacePaths(root, games);
+  const selected = Object.keys(layout.games);
   const modes = normalizeMusic(music);
   const hostConfig = await readHostConfig(layout.config);
   await requireDirectory(layout.runtimeRelease, "Runtime Release directory");
-  const runtimeRelease = await verifyRuntimeRelease(layout.runtimeRelease);
-  for (const game of HOST_WORKSPACE_GAMES) {
-    if (!runtimeRelease.games[game]) throw new Error(`Runtime Release does not contain ${game}`);
+  const runtimeRelease = await verifyRuntimeRelease(layout.runtimeRelease, { requiredGames: games === undefined ? undefined : selected });
+  for (const game of selected) {
     await requireDirectory(layout.games[game], `${game.toUpperCase()} game directory`);
   }
 
-  for (const game of HOST_WORKSPACE_GAMES) {
+  for (const game of selected) {
     const declaration = PRODUCT_CONTENT[game]?.original;
     if (!declaration) throw new Error(`${game}: original-content input declaration is missing`);
     for (const name of declaration.files || []) {
@@ -89,7 +89,8 @@ export async function inspectHostWorkspace(root, { music = ["midi", "ogg"] } = {
   }
 
   const bundledUnicode = resolve(layout.shared, "unifont.otf");
-  const bundledJapanese = resolve(layout.shared, "japanese-font.otf");
+  const bundledJapanese = existsSync(resolve(layout.shared, "msgothic.ttc"))
+    ? resolve(layout.shared, "msgothic.ttc") : resolve(layout.shared, "japanese-font.otf");
   return Object.freeze({
     ...layout,
     music: Object.freeze(modes),

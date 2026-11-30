@@ -13,11 +13,18 @@ const flatSlots = {
   ],
   th07: [['/th07.dat', 23829135]],
 };
-const supported = new Set(['th06', 'th07', 'th08', 'th09', 'th10', 'th11', 'th13', 'th14', 'th15', 'th17', 'th19', 'th20']);
+const supported = new Set(['th06', 'th07', 'th08', 'th09', 'th10', 'th11', 'th12', 'th13', 'th14', 'th15', 'th17', 'th19', 'th20']);
 const encoder = new TextEncoder();
 
 export function supportsRetailImport(game) {
   return supported.has(game);
+}
+
+export function retailFontTargets(game) {
+  const product = PRODUCT_GAMES[game], fontTargets = [...(product.requiredShared ?? [])];
+  const optionalFontTargets = product.requiredShared?.length === 0 ? []
+    : ['/msgothic.ttc', '/unifont.otf'].filter(target => !fontTargets.includes(target));
+  return {fontTargets, optionalFontTargets};
 }
 
 export function retailRequiredFiles(game) {
@@ -142,7 +149,7 @@ async function prepareTh13Data(archive, directory, read, encodeOgg, onTrack, sig
   return {data: new Blob([header, manifest, ...payloads]), music};
 }
 
-export async function createRetailPackage({game, expected, inputs, fontTargets = [], loadFont, encodeOgg, onTrack, signal}) {
+export async function createRetailPackage({game, expected, inputs, fontTargets = [], optionalFontTargets = [], loadFont, encodeOgg, onTrack, onPackage, signal}) {
   const required = retailRequiredFiles(game);
   if (!required.length) throw Error('Original file conversion is unavailable for this game');
   const flat = flatSlots[game] ? await flatLayout(game) : null;
@@ -194,9 +201,10 @@ export async function createRetailPackage({game, expected, inputs, fontTargets =
   const th13 = game === 'th13' ? await prepareTh13Data(archive, directory, read, encodeOgg, onTrack, signal) : null;
   const data = th13?.data ?? (flat ? await flatGameData(game, archives, addFile, read) : archive);
   await addFile(product.package.dataTarget, data, base, product.package.dataFileId);
-  for (const target of fontTargets) {
+  for (const target of new Set([...fontTargets, ...optionalFontTargets])) {
     const name = target.slice(1);
     const blob = await read(name, 64 * MiB) ?? await loadFont?.(target);
+    if (!blob && !fontTargets.includes(target)) continue;
     if (!blob?.size || blob.size > 64 * MiB) throw Error(`Missing shared font: ${name}`);
     const header = new Uint8Array(await blob.slice(0, 4).arrayBuffer());
     const magic = String.fromCharCode(...header);
@@ -214,31 +222,54 @@ export async function createRetailPackage({game, expected, inputs, fontTargets =
   }
   const tracks = packedTracks.length ? packedTracks : PRODUCT_CONTENT[game].music.ogg.files.map(name => ({name}));
   const mount = product.package.musicMounts.ogg;
-  for (const [index, track] of tracks.entries()) {
-    signal?.throwIfAborted();
+  const planned = [];
+  for (const track of tracks) {
     const name = track.name;
     const ogg = th13?.music ?? await read(`bgm-ogg/${name}`, 64 * MiB) ?? await read(`music/${name}`, 64 * MiB) ?? await read(`bgm/${name}`, 64 * MiB) ?? await read(name, 64 * MiB);
     const wavName = name.replace(/\.ogg$/, '.wav');
     const wav = !ogg && game === 'th06' ? await read('bgm/' + wavName, 64 * MiB) ?? await read(wavName, 64 * MiB) : null;
+    if (ogg || wav || bgm) planned.push({...track, ogg, wav});
+  }
+  const progressive = game !== 'th13' && typeof onPackage === 'function';
+  const importId = () => globalThis.crypto?.randomUUID?.().replaceAll('-', '') || `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
+  const revision = progressive ? `retail-${importId()}` : null;
+  if (progressive) for (const [index, {name}] of planned.entries()) {
+    const id = `music-${index}`;
+    // The original track list fixes paths before encoding. OGG sizes/hashes
+    // are not known yet; each immutable Store object records its own digest.
+    files[id] = {source: `files/${id}/${name}`, target: `${mount}/${name}`, revision};
+    music.push(id);
+  }
+  function descriptor(version) {
+    return {schema: PACKAGE_DESCRIPTOR_SCHEMA, game, gameVersion: 'original', revision: version,
+      runtimeRequirement: {protocol: HOST_PROTOCOL, target: game, dataFile: product.package.dataFileId, dataLayout: layout},
+      files, base: {files: base}, components: music.length ? {ogg: {type: 'music', files: music}} : {}};
+  }
+  const publish = async (completed, name = '') => {
+    if (progressive) await onPackage({descriptor: structuredClone(descriptor(revision)), payloads: new Map(payloads)},
+      {name, completed, total: planned.length});
+  };
+  // DATA and the declared soundtrack are available before encoding starts.
+  // Launch preparation owns the first-two-track barrier, just like downloads.
+  if (progressive) await publish(0);
+  for (const [index, track] of planned.entries()) {
+    signal?.throwIfAborted();
+    const {name, ogg, wav} = track;
     let converted = ogg;
     if (!converted && (wav || bgm)) {
-      onTrack?.({name, completed: index, total: tracks.length});
+      onTrack?.({name, completed: index, total: planned.length});
       const input = wav || bgm.slice(track.offset, track.offset + track.length);
       converted = await encodeOgg(input, {pcm: !wav, signal});
     }
     if (converted) {
       if (await converted.slice(0, 4).text() !== 'OggS') throw Error(`Invalid OGG resource: ${name}`);
-      await addFile(`${mount}/${name}`, converted, music);
+      if (progressive) {
+        payloads.set(`music-${index}`, converted);
+        if (index + 1 >= Math.min(2, planned.length)) await publish(index + 1, name);
+      } else await addFile(`${mount}/${name}`, converted, music);
     }
   }
 
-  const revision = await sha256Hex(encoder.encode(JSON.stringify(Object.values(files).map(({target, sha256}) => [target, sha256]))));
-  const descriptor = {
-    schema: PACKAGE_DESCRIPTOR_SCHEMA, game, gameVersion: 'original', revision: `retail-${revision.slice(0, 32)}`,
-    runtimeRequirement: {protocol: HOST_PROTOCOL, target: game, dataFile: product.package.dataFileId, dataLayout: layout},
-    files, base: {files: base}, components: {
-      ...(music.length ? {ogg: {type: 'music', files: music}} : {}),
-    },
-  };
-  return {descriptor, payloads};
+  const version = revision ?? `retail-${(await sha256Hex(encoder.encode(JSON.stringify(Object.values(files).map(({target, sha256}) => [target, sha256]))))).slice(0, 32)}`;
+  return {descriptor: descriptor(version), payloads};
 }

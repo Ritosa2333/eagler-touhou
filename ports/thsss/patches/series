@@ -1,0 +1,19 @@
+# Ordered browser-port patches applied to the ILSpy decompile of vendor/THSSS.exe
+# Lines starting with # are inactive: kept on disk, not applied by PrepareGameSources.
+001-browser-stubs.patch
+002-audio-bind.patch
+003-frame-touch-host.patch
+004-textures-draw.patch
+005-polish-batch.patch
+006-touch-replay.patch
+007-keyboard-menu.patch
+008-diagnostic-rng.patch
+009-stage-fade.patch
+# 010-float-direction.patch  retired: IL shows a plain double setter, no float32 rounding
+# 011-float-spread.patch     retired: IL shows plain double arithmetic
+012-music-loading-rng.patch
+015-cs-load-precision.patch
+016-move-extended-cos.patch
+# Retired Wine-targeted ULP alignment; new target: docs/x87-native-math.md
+#013-float-degree.patch
+#014-float-aim.patch

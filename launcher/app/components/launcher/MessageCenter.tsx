@@ -74,7 +74,7 @@ function Announcements({feed, assetUrl}: {
         send={async (body, requestId) => {setPublished(false); await publishAnnouncement(body, requestId); setPublished(true);}}/>
       {published && <p role="status">{t('announcements.published')}</p>}
     </>}
-    <AnnouncementTimeline assetUrl={assetUrl} published={entries} includeLegacy={!next}/>
+    <AnnouncementTimeline assetUrl={assetUrl} published={entries}/>
     {error && <p role="status" className="message-request-error">{t('messages.loadFailed')}</p>}
     {next && <Button variant="outline" disabled={loading} onClick={async () => {
       setLoading(true);
