@@ -1,6 +1,6 @@
 # 文档总表
 
-共 702 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
+共 703 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
 
 项目说明按当前目录重写；许可证保留原文，生成报告由各自工具更新。原有 498 份 Markdown 的逐篇去向见[旧文档去向](history/INDEX.md)。
 
@@ -694,6 +694,7 @@
 | 其他说明 | [native/docs/acceptance.md](../native/docs/acceptance.md) | 迁移验收 |
 | 其他说明 | [native/docs/account.md](../native/docs/account.md) | 账号统一使用正式站网页 |
 | 其他说明 | [native/docs/appearance.md](../native/docs/appearance.md) | 主题与背景 |
+| 其他说明 | [native/docs/architecture-proposal.md](../native/docs/architecture-proposal.md) | 原生启动器架构提案 |
 | 其他说明 | [native/docs/baseline.md](../native/docs/baseline.md) | 网页启动器迁移基准 |
 | 其他说明 | [native/docs/cloud-saves.md](../native/docs/cloud-saves.md) | 云存档 |
 | 其他说明 | [native/docs/comparison.md](../native/docs/comparison.md) | 网页、Pencil 与 Flutter 对照 |
