@@ -271,6 +271,21 @@ export class BROMultiplayer {
       totalStalls: 0,       // 累计进入停帧次数
     };
 
+    // ---- 确认输入看门狗（对齐 eagler ConfirmedInputWatchdog.hpp） ----
+    // 对端切后台（rAF 降到 1Hz）/锁屏/WiFi 黑洞但 DC 未 close 时，BRO 此前只有
+    // stallGate 做帧级背压（停帧），房间会永远挂着不报错。这里按【墙钟】观察
+    // "所有远端连续确认前沿"，超过 15s 未推进就 emit('error') 让上层提示/退房，
+    // 而不是无止境地停帧等待。对齐 eagler SessionChannel::Tick 每帧
+    // watchdog_[peer].Observe(core.ConfirmedThrough(peer), nowMs) 的语义。
+    this.watchdog = {
+      enabled: opts.watchdog !== false,
+      timeoutMs: Number.isFinite(opts.watchdogTimeoutMs) ? Math.max(1000, opts.watchdogTimeoutMs | 0) : 15000,
+      armed: false,
+      lastConfirmedFrame: -1,
+      lastAdvanceMs: 0,
+      timedOut: false,
+    };
+
     // ---- 运行期墙钟自适应（对齐 eagler AdonisPhase） ----
     // post-D/P：按「到期 vs 到达」的 16 帧窗口统计，产出 TakeDelayMs 从累计墙钟
     // 扣除（不改 1/60 步长）。pacing 是网络状态，与 sessionId 绑定；未在
@@ -578,6 +593,8 @@ export class BROMultiplayer {
     this.gate.startFrame = null;
     this.gate.blockedFrames = 0;
     this._gateDirty = false;
+    this._disarmWatchdog();
+    this._stopWatchdogPump();
     this.rollback.reset();
     return this.getState();
   }
@@ -624,6 +641,9 @@ export class BROMultiplayer {
     // 3K：若上一帧之后有迟到的真实输入推翻了预测，先回到同帧再写本帧输入。
     this._rollbackBefore(f, advance);
     this.tick(f);
+    // 确认输入看门狗：每逻辑帧观察一次墙钟停滞。完全后台的标签页可能停掉 rAF，
+    // 这里由 startNetplay 里挂的 1s 墙钟泵兜底（见 _armWatchdogPump）。
+    this._observeWatchdog();
     // 阶段 3J：开闸前只喂输入，不推进引擎（两端从共同帧号起跑）。
     if (this.gate.gated) return null;
     // 暂停同步：默认只广播/记录暂停状态，不冻结 bro_frame。
@@ -1205,6 +1225,71 @@ export class BROMultiplayer {
     if (confirmedAll < 0) return false;                    // 还没确认任何帧 → 让它先跑起来
     const distance = playFrame - confirmedAll;
     return distance > sg.maxFrames;
+  }
+
+  /** 确认输入看门狗：解除武装（断链/未进局/超时后调用）。 */
+  _disarmWatchdog() {
+    const w = this.watchdog;
+    if (!w) return;
+    w.armed = false;
+    w.lastConfirmedFrame = -1;
+    w.lastAdvanceMs = 0;
+    w.timedOut = false;
+  }
+
+  /**
+   * 每逻辑帧观察「所有远端连续确认前沿」。前沿推进就重置墙钟锚点；
+   * 同一前沿持续 >= timeoutMs 且链路确实开着（有真实对端发过输入）时，
+   * emit('error', {message:'confirmed-timeout',...}) 一次，交上层处理。
+   * 一旦触发即 disarm，避免每帧刷错误；重连/重开经 reset() 重新武装。
+   */
+  _observeWatchdog() {
+    const w = this.watchdog;
+    if (!w || !w.enabled || w.timedOut) return;
+    const net = this.net;
+    // 无真实传输 / 对端还没发过输入：不武装（对齐 eagler 的 Disarm 条件）。
+    if (!net || !net.ready || !(this.stats && this.stats.recv > 0)) {
+      this._disarmWatchdog();
+      return;
+    }
+    const confirmed = this.buffer.confirmedThroughAllRemotes();
+    if (confirmed < 0) { this._disarmWatchdog(); return; }
+    const now = Date.now();
+    if (!w.armed) {
+      w.armed = true;
+      w.lastConfirmedFrame = confirmed;
+      w.lastAdvanceMs = now;
+      return;
+    }
+    if (confirmed > w.lastConfirmedFrame) {
+      w.lastConfirmedFrame = confirmed;
+      w.lastAdvanceMs = now;
+      return;
+    }
+    const elapsed = now >= w.lastAdvanceMs ? now - w.lastAdvanceMs : 0;
+    if (elapsed >= w.timeoutMs) {
+      w.timedOut = true;
+      this.emit('error', {
+        message: 'confirmed-timeout',
+        error: `远端确认输入前沿停滞 >${w.timeoutMs}ms（frame ${confirmed}）`,
+        confirmedFrame: confirmed,
+        elapsedMs: elapsed,
+      });
+    }
+  }
+
+  /**
+   * 墙钟看门狗泵：rAF 被后台节流/暂停时，stepGame 不再被调用，但远端掉线判定
+   * 必须照常进行。每秒观察一次确认前沿，与逐帧观测共用同一套 armed 状态。
+   */
+  _armWatchdogPump() {
+    if (!this.watchdog || !this.watchdog.enabled) return;
+    this._stopWatchdogPump();
+    this._watchdogTimer = setInterval(() => this._observeWatchdog(), 1000);
+  }
+
+  _stopWatchdogPump() {
+    if (this._watchdogTimer) { clearInterval(this._watchdogTimer); this._watchdogTimer = null; }
   }
 
   /** 3N：把一项不可逆副作用按当前逻辑帧暂存，确认后才提交。 */
@@ -1803,6 +1888,8 @@ export class BROMultiplayer {
     const r = await this.net.start();
     // 心跳只用于 RTT 采样；开局前由 host 下发统一延迟，保证两端 playFrame 一致。
     if (typeof this.net.startHeartbeat === 'function') this.net.startHeartbeat(1000);
+    // 确认输入看门狗墙钟泵：rAF 被后台节流时仍能发现远端确认停滞。
+    this._armWatchdogPump();
     // 3Q：持续质量监控 / 换路交接事件转发给网页（默认 net 未 arm，不会触发）。
     if (typeof this.net.onQuality === 'function') {
       this.net.onQuality((ev) => this.emit('route-quality', { status: 'evaluate', ...ev }));
@@ -1820,6 +1907,8 @@ export class BROMultiplayer {
 
   disconnect() {
     if (!this.net) return false;
+    this._disarmWatchdog();
+    this._stopWatchdogPump();
     if (typeof this.net.stopHeartbeat === 'function') this.net.stopHeartbeat();
     this.net.close();
     this.net = null;

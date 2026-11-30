@@ -1116,6 +1116,17 @@ export class EaglerRuntimeAdapter {
       if (!this._relaySignal) this._requestNetStart();
       // 2b2) SessionGate 会话握手（对齐 eagler Hello/Ready + 契约校验）。
       //      宿主未注入这些方法时（老单测/旧页面）自动跳过，保持零行为变化。
+      // 2b1) 确认输入看门狗：远端长时间不推进确认前沿（切后台/WiFi 黑洞但 DC 未关）
+      //      由 multiplayer 逐帧观测并 emit('error',{message:'confirmed-timeout'})，
+      //      这里转接到网页 runtime，避免房间永远卡在「等输入」态。
+      if (typeof multi.on === 'function' && !this._watchdogWired) {
+        this._watchdogWired = true;
+        multi.on('error', (e) => {
+          if (e && (e.message === 'confirmed-timeout' || e.error === 'confirmed-timeout')) {
+            this._emit('error', { message: 'confirmed-timeout', error: e.error || e.message });
+          }
+        });
+      }
       if (typeof multi.startSessionGate === 'function') {
         const npC = this.netplay || {};
         multi.startSessionGate({

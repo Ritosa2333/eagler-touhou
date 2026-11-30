@@ -1319,8 +1319,18 @@ export class NetPeer {
   _maybeRepair() {
     if (!this.dc || this.dc.readyState !== 'open') return false;
     const now = Date.now();
-    if (now - this._lastRepairMs < this._repairIntervalMs) return false;
     const frontier = this.remoteAck;
+    // 前沿推进 = 链路有进展：重置 repair 计时锚点，避免把「ACK 刚推进但还没到
+    // 250ms」误判成停滞而多发一次冗余副本（对齐 eagler
+    // SessionChannel::lastRepairFrontier_ 的前沿变化重置语义）。
+    if (frontier > this._repairFrontier) {
+      this._repairFrontier = frontier;
+      this._lastRepairMs = now;
+      return false;
+    }
+    // 反时钟保护：系统时钟回拨/沙箱时间跳变时不允许负间隔绕过节奏节流。
+    const elapsed = now >= this._lastRepairMs ? now - this._lastRepairMs : 0;
+    if (elapsed < this._repairIntervalMs) return false;
     const hasUnackedTail = this._outInputs.length > 0 && this._lastSentFrame > frontier;
     const frontierStalled = frontier === this._repairFrontier;
     if (!hasUnackedTail && !(this._peerNeedsAck && frontierStalled)) return false;
