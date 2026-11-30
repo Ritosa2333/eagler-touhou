@@ -39,7 +39,7 @@ EAGLER_TOUHOU_NETPLAY_RELAY=ws://127.0.0.1:18142 \
 node launcher/scripts/serve.mjs 8130
 ```
 
-第二条命令只适合本机访问：公网客户端需要能够访问的 Relay 地址和 HTTPS/WSS。Relay 的生产配置及代理说明见 [Relay 文档](../services/relay/README.md)。开发服务器不等同于正式部署包；正式站点的 Runtime Release、Host 组装和验证流程见 [自托管文档](../launcher/docs/SELF_HOSTING.md)及[发布文档](../launcher/docs/RELEASE.md)。现有正式 Host 流程要求 Product Catalog 的全部已登记作品，不能直接把上述四作开发服务器当成完整正式发布包。
+第二条命令只适合本机访问：公网客户端需要能够访问的 Relay 地址和 HTTPS/WSS。Relay 的生产配置及代理说明见 [Relay 文档](../services/relay/README.md)。自托管可按 `--games` 选择单作或多作，输入检查与 Host 组装使用同一份名单，见[自托管文档](../launcher/docs/SELF_HOSTING.md)。官方站点的完整候选另按[发布文档](../launcher/docs/RELEASE.md)核对产品目录和在线作品范围。
 
 房间选项和触控入口来自启动器 React 构建。更新游戏 Runtime 时一并发布对应的前端产物；资源大小和 SHA-256 由 Host 打包生成。发布后可对实际站点核对大厅引用的前端版本、四作的 Package 指针、布局及下载字节：
 

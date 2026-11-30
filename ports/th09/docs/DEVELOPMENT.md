@@ -6,7 +6,7 @@
 
 ## 构建并在 Launcher 启动
 
-需要 Bun 1.4.4、Node.js 22.18 以上、Python 3、Emscripten SDK 6.0.9、`ffmpeg` 和 `ffprobe`。原版目录需含日文 th09 1.50a 的 `th09.exe`、`th09.dat`、`thbgm.dat`。准备独立字体目录，包含 `blend.bin`（131072 字节）、`msgothic.ttc`，以及 `cp932.bin`（131072 字节）或 `codepages.bin`（262144 字节）。`msgothic.ttc` 可从 Windows 字体目录复制，其余私有字体资源来自已有字体资源包。
+需要 Bun 1.4.4、Node.js 22.18 以上、Python 3、Emscripten SDK 6.0.9、`ffmpeg` 和 `ffprobe`。原版目录需含日文 th09 1.50a 的 `th09.exe`、`th09.dat`、`thbgm.dat`。准备转码表目录，包含 `blend.bin`（131072 字节），以及 `cp932.bin`（131072 字节）或 `codepages.bin`（262144 字节）。资源准备工具自动使用仓库 `common/fonts/msgothic.ttc` 中的 Ume Gothic，无需从 Windows 复制字体。
 
 ```powershell
 bun --bun run --cwd launcher install:locked # 仅首次安装
@@ -14,7 +14,7 @@ node ports/th09/web/scripts/prepare-retail-assets.mjs --help
 node ports/th09/web/scripts/prepare-retail-assets.mjs 'C:\Games\TH09' --font-root 'C:\local-content\th09-fonts'
 node launcher/scripts/prepare-th09-content.mjs --original='C:\Games\TH09' --output='ports/th09/assets-ogg'
 $env:EAGLER_TH09_CONTENT_DIR=(Resolve-Path 'ports/th09/assets-ogg').Path
-$env:EAGLER_DEVELOPMENT_VANILLA_FONT='C:\local-content\th09-fonts\msgothic.ttc'
+$env:EAGLER_DEVELOPMENT_VANILLA_FONT='common\fonts\msgothic.ttc'
 $env:EAGLER_DEVELOPMENT_UNICODE_FONT='C:\local-content\fonts\unifont-15.1.05.otf'
 $env:EAGLER_DEVELOPMENT_GAMES='th09'
 $env:EAGLER_COMMON_ROOT=(Resolve-Path 'common').Path

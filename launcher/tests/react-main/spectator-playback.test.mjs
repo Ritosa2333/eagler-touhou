@@ -35,28 +35,53 @@ test('TH09 native controls retain their listeners when moved from room to fullsc
  const native=frame.contentDocument,panel=native.createElement('section'),toggle=native.createElement('button'),score=native.createElement('div');
  panel.id='spectatorTimeline';panel.dataset.collapsed='true';toggle.className='spectator-toggle';score.id='spectatorScore';panel.append(toggle,score);native.body.append(panel);
  let toggles=0;toggle.addEventListener('click',()=>{toggles++;panel.dataset.collapsed=String(panel.dataset.collapsed!=='true');});
- const render=async()=>{const host=env.document.createElement('div');env.document.body.append(host);const root=createRoot(host);mounts.push(root);
-  await React.act(async()=>root.render(React.createElement(views.LocaleProvider,{locale:'en'},React.createElement(views.SpectatorMatchScore,{wins:[2,1],minutes:3,names:['A','B']}))));return {host,root};};
+ const render=async(compact=false)=>{const host=env.document.createElement('div');env.document.body.append(host);const root=createRoot(host);mounts.push(root);
+  await React.act(async()=>root.render(React.createElement(views.LocaleProvider,{locale:'en'},React.createElement(views.SpectatorMatchScore,{wins:[2,1],minutes:3,names:['A','B'],compact}))));return {host,root};};
  const room=await render();assert.equal(room.host.querySelector('#spectatorTimeline'),panel);assert.equal(panel.dataset.collapsed,'false');assert.equal(toggles,1);
  assert.ok(score.textContent.includes('<2 : 1>'));
  await React.act(async()=>room.root.unmount());mounts.splice(mounts.indexOf(room.root),1);assert.equal(panel.parentElement,native.body);
  const fullscreen=await render();assert.equal(fullscreen.host.querySelector('#spectatorTimeline'),panel);assert.equal(toggles,1,'the native panel and playback callbacks are reused');
+ await React.act(async()=>fullscreen.root.unmount());mounts.splice(mounts.indexOf(fullscreen.root),1);
+ const mobile=await render(true);
+ assert.equal(mobile.host.querySelector('[data-compact-spectator] #spectatorTimeline'),panel);
+ assert.equal(panel.dataset.collapsed,'true');
+ assert.ok(score.textContent.includes('<2 : 1>'),'the score is still present while collapsed');
+ toggle.click();assert.equal(panel.dataset.collapsed,'false');
+ toggle.click();assert.equal(panel.dataset.collapsed,'true');
+ await React.act(async()=>mobile.root.unmount());mounts.splice(mounts.indexOf(mobile.root),1);
+ assert.equal(panel.dataset.collapsed,'false','fullscreen does not change the previous room state');
+ assert.equal(panel.parentElement,native.body);
 });
 async function fixture(locale='zh-CN'){
  const model=views.createSpectatorPlayback(),calls=[];
  let runtime=owner;
  const container=env.document.createElement('div');env.document.body.append(container);const root=createRoot(container);mounts.push(root);
  const session={baseUrl:'https://example.test/',spectatorPlayback:model,getSnapshot:()=>({runtime}),async controlSpectator(...args){calls.push(args);}};
- await React.act(async()=>root.render(React.createElement(views.LocaleProvider,{locale},React.createElement(views.SpectatorPlayback,{session}))));
- return {model,calls,container,session,async update(value,context=owner){runtime=context;await React.act(async()=>model.update(context,value));},async click(selector){await React.act(async()=>container.querySelector(selector).click());}};
+ const render=(compact=false)=>React.act(async()=>root.render(React.createElement(views.LocaleProvider,{locale},React.createElement(views.SpectatorPlayback,{session,compact}))));
+ await render();
+ return {model,calls,container,session,render,async update(value,context=owner){runtime=context;await React.act(async()=>model.update(context,value));},async click(selector){await React.act(async()=>container.querySelector(selector).click());}};
 }
+test('mobile fullscreen keeps the cooperative summary and opens the same playback controls on demand',async()=>{
+ const f=await fixture('en');await f.update(report());
+ await f.render(true);
+ const panel=f.container.querySelector('[data-compact-spectator] .spectator-timeline');
+ const details=panel.querySelector('[id$="Details"]');
+ assert.equal(details.hidden,true);
+ assert.equal(panel.querySelector('[id$="Score"]').textContent,'Stage 4');
+ await f.click('[id$="Toggle"]');
+ assert.equal(details.hidden,false);
+ await f.click('[id$="Pause"]');assert.deepEqual(f.calls.pop(),['pause',undefined,'session_1']);
+ await f.click('[id$="Toggle"]');
+ await f.render();
+ assert.equal(f.container.querySelector('[id$="Details"]').hidden,false,'the room keeps its expanded state');
+});
 test('TH03 spectator timeline displays the room match score',async()=>{
  const model=views.createSpectatorPlayback(),container=env.document.createElement('div');env.document.body.append(container);
  const root=createRoot(container);mounts.push(root);const session={baseUrl:'https://example.test/',spectatorPlayback:model,getSnapshot:()=>({runtime:owner}),async controlSpectator(){}};
  const render=score=>React.act(async()=>root.render(React.createElement(views.LocaleProvider,{locale:'en'},React.createElement(views.SpectatorPlayback,{session,score}))));
  await render([2,1]);await React.act(async()=>model.update(owner,report()));
- assert.equal(container.querySelector('[id$="Score"]').textContent,'<2 : 1>');
- await render([2,2]);assert.equal(container.querySelector('[id$="Score"]').textContent,'<2 : 2>');
+ assert.equal(container.querySelector('.spectator-score-value').textContent,'<2 : 1>');
+ await render([2,2]);assert.equal(container.querySelector('.spectator-score-value').textContent,'<2 : 2>');
 });
 for(const locale of ['zh-CN','en'])test(locale+': cooperative data and commands use the shared TH09 view',async()=>{
  const f=await fixture(locale);assert.equal(f.container.textContent,'');await f.update(report());
@@ -70,7 +95,7 @@ for(const locale of ['zh-CN','en'])test(locale+': cooperative data and commands 
  assert.equal(nodes[1].dataset.nodeKind,'boss');assert.equal(nodes[1].dataset.kind,'round');
  await React.act(async()=>nodes[1].click());assert.deepEqual(f.calls.pop(),['seek',1200,'session_1']);
  await f.click('[id$="Pause"]');assert.deepEqual(f.calls.pop(),['pause',undefined,'session_1']);
- assert.ok(panel.textContent.includes(locale==='en'?'Seeking':'正在定位'),'commands wait for authoritative native reports');
+ assert.ok(panel.textContent.includes(views.translate(locale,'spectator.seeking')),'commands wait for authoritative native reports');
  await f.update(report({revision:2,paused:true,seeking:false}));await f.click('[id$="Pause"]');assert.equal(f.calls.pop()[0],'play');
  await f.click('[id$="Live"]');assert.equal(f.calls.pop()[0],'live');
  await f.update(null,{...owner,epoch:4,game:'th09'});assert.equal(f.container.textContent,'');
@@ -82,7 +107,7 @@ test('seeking displays actual progress and keeps pause available before reaching
  assert.equal(panel.querySelector('[id$="Score"]').textContent,'Stage 4');
  await f.update(report({revision:2,position:900}));
  assert.equal(range.value,'900');assert.equal(range.getAttribute('aria-valuetext'),'0:05');
- assert.ok(panel.textContent.includes('Seeking'));
+ assert.ok(panel.textContent.includes(views.translate('en','spectator.seeking')));
  await f.click('[id$="Pause"]');assert.deepEqual(f.calls.pop(),['pause',undefined,'session_1']);
  await f.update(report({revision:3,position:900,target:900,paused:true,seeking:false}));
  assert.equal(range.value,'900');assert.ok(panel.textContent.includes('Paused'));

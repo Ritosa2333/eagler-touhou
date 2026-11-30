@@ -8,5 +8,34 @@
 #player :is(.spectator-playback-host,.th09-playback-host) :is(.spectator-details,#spectatorDetails){width:100%;padding-bottom:6px}
 #player :is(.spectator-playback-host,.th09-playback-host) .spectator-detail-bar{align-items:flex-start;gap:8px}
 #player :is(.spectator-playback-host,.th09-playback-host) .spectator-actions{gap:4px}
-
 }
+
+/* The compact summary is a single touch target, not a second playback panel. */
+#player [data-compact-spectator]{
+  max-width:calc(100dvw - max(8px,env(safe-area-inset-left)) - max(8px,env(safe-area-inset-right)));
+}
+#player [data-compact-spectator] :is(.spectator-timeline,#spectatorTimeline)[data-collapsed=true]{
+  min-height:44px;padding:0;border:0;border-radius:999px;
+  background:#141417c9;color:#f4f4f5;max-width:min(128px,100%);
+}
+#player [data-compact-spectator] .spectator-timeline[data-collapsed=true] .spectator-bar{width:auto;min-height:44px;padding:0 25px 0 10px}
+#player [data-compact-spectator] .spectator-timeline[data-collapsed=true] .spectator-duration-slot{display:none}
+#player [data-compact-spectator] .spectator-timeline[data-collapsed=true] :is(.spectator-score-slot,#spectatorScore){
+  display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;
+}
+#player [data-compact-spectator] .spectator-timeline[data-collapsed=true] .spectator-score-value{font-size:14px}
+#player [data-compact-spectator] .spectator-timeline[data-collapsed=true] .spectator-toggle{
+  position:absolute;inset:0;width:100%;min-height:44px;justify-content:flex-end;padding:0 8px;background:none;border-radius:inherit;
+}
+#player [data-compact-spectator] .spectator-timeline[data-collapsed=true] .spectator-toggle img{width:12px;height:12px;filter:brightness(0) invert(.9)}
+#player [data-compact-spectator] .spectator-timeline[data-collapsed=true] .spectator-toggle:focus-visible{outline-color:#f4f4f5}
+
+/* Neither the room behind the Player nor the game iframe's inline line box
+ * contributes scrollable overflow to the mobile fullscreen surface. */
+html:has(#player.open[data-mobile-spectator-fullscreen]){
+  scrollbar-gutter:auto;scrollbar-width:none;overflow:hidden;overscroll-behavior:none
+}
+html:has(#player.open[data-mobile-spectator-fullscreen])::-webkit-scrollbar{display:none}
+#player[data-mobile-spectator-fullscreen]::backdrop{background:#000}
+#player[data-mobile-spectator-fullscreen] #gameViewport{overflow:hidden;background:#000}
+#player[data-mobile-spectator-fullscreen] #gameFrame{display:block}

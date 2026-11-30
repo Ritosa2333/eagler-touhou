@@ -56,7 +56,9 @@ def main() -> int:
             "url": page.url,
         }
         page.locator("#gamePackageImport").click()
-        page.locator("#gameDataImportInput").set_input_files(package_zip)
+        with page.expect_file_chooser() as chooser:
+            page.locator("#transferImport").click()
+        chooser.value.set_files(package_zip)
         page.wait_for_function("""() =>
           document.getElementById('status')?.textContent.includes('游戏包已导入，可以启动游戏') &&
           document.getElementById('transferImport')?.disabled === false

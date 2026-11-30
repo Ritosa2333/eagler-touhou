@@ -4,8 +4,7 @@
 import { spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { createReadStream, existsSync } from "node:fs";
-import { cp, lstat, mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { cp, link, lstat, mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { COMPLETION_REPORT_SCHEMA, validateCompletionReport } from "../lib/completion-report.mjs";
@@ -21,12 +20,14 @@ import { sourceIdentity, writeReleaseManifest } from "../lib/release-manifest.mj
 import { sourceProjectRoot } from "../lib/source-layout.mjs";
 import { SITE_MANIFEST_FILE } from "../lib/contracts/site-manifest.mjs";
 import { verifyReleaseBundle } from "../lib/release-bundle-verifier.mjs";
+import { normalizeSiteUrl } from "../lib/site-metadata.mjs";
+import { FORMAL_PACKAGE_GAMES } from "../lib/product-selection.mjs";
 
 const project = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const workspace = workspaceRoot();
 function usage() {
   console.log([
-    "node scripts/release.mjs --input=release-input.json --output=NEW_DIRECTORY",
+    "node scripts/release.mjs --input=release-input.json --output=NEW_DIRECTORY [--production-site=SITE_MANIFEST_JSON] [--site-only=1] [--link-input-files=1]",
     "Input schema: eagler-touhou/release-input/1",
     "The prepare object uses tools/maintainer/assemble-site.ps1 parameter names.",
     "Full hosted inputs are required. This command performs no upload.",
@@ -131,9 +132,14 @@ if (process.argv.includes("--help")) {
   process.exit(0);
 }
 const options = parseOptions(process.argv.slice(2));
-if (!options.input || !options.output || Object.keys(options).some(key => !["input", "output"].includes(key))) {
-  throw new Error("use --input=FILE --output=NEW_DIRECTORY (or --help)");
+if (!options.input || !options.output ||
+    Object.keys(options).some(key => !["input", "output", "production-site", "site-only", "link-input-files"].includes(key)) ||
+    ["site-only", "link-input-files"].some(key => options[key] !== undefined && options[key] !== "1")) {
+  throw new Error("use --input=FILE --output=NEW_DIRECTORY (see --help for optional flags)");
 }
+const packageArchives = options["site-only"] !== "1";
+const linkInputFiles = options["link-input-files"] === "1";
+const storageOptions = linkInputFiles ? ["--link-input-files=1"] : [];
 
 const inputPath = resolve(options.input);
 const destination = resolve(options.output);
@@ -142,10 +148,24 @@ const input = JSON.parse(await readFile(inputPath, "utf8"));
 const plan = normalizeFormalReleaseInput(input, {
   inputDirectory: dirname(inputPath),
   workspace,
-  windir: process.env.WINDIR || "C:/Windows",
 });
 const releaseGames = plan.games;
 const prepare = { ...plan.prepare };
+if (linkInputFiles && (packageArchives || !prepare.PreparedResources)) {
+  throw new Error("--link-input-files is for a site-only rehearsal using immutable inputs");
+}
+if (options["production-site"]) {
+  const production = JSON.parse(await readFile(resolve(options["production-site"]), "utf8"));
+  if (production?.schema !== "eagler-touhou/site-manifest/1" || !production.games ||
+      typeof production.games !== "object" || Array.isArray(production.games) ||
+      !Object.keys(production.games).length) {
+    throw new Error("--production-site must contain a Site Manifest with games");
+  }
+  const missingGames = Object.keys(production.games).filter(game => !releaseGames.includes(game)).sort();
+  if (missingGames.length) throw new Error(`Candidate would drop production games: ${missingGames.join(", ")}`);
+}
+const siteUrl = normalizeSiteUrl(prepare.SiteUrl);
+if (siteUrl) prepare.SiteUrl = siteUrl;
 for (const key of RELEASE_PATH_INPUT_KEYS) {
   if (!prepare[key]) continue;
   if (!existsSync(prepare[key])) throw new Error(`input path missing: ${key}`);
@@ -155,7 +175,7 @@ for (const key of RELEASE_PATH_MAP_INPUT_KEYS) {
     if (!existsSync(path)) throw new Error(`input path missing: ${key}.${game}`);
   }
 }
-await verifyRuntimeRelease(prepare.RuntimeRelease);
+await verifyRuntimeRelease(prepare.RuntimeRelease, { requiredGames: releaseGames });
 
 const features = JSON.parse(await readFile(prepare.FeatureConfig, "utf8"));
 if ((features.resourceMode || "hosted") !== "hosted") {
@@ -170,11 +190,12 @@ if (input.gameDataFallback != null && (!/^https:\/\//.test(input.gameDataFallbac
 }
 
 const operationId = `${Date.now()}-${randomUUID()}`;
-const scratch = resolve(tmpdir(), "eagler-release-build", operationId);
 const incompleteRoot = resolve(dirname(destination), ".release-incomplete");
+const scratch = resolve(incompleteRoot, `.build-${operationId}`);
 const incompleteOutput = resolve(incompleteRoot, `${basename(destination)}-${operationId}`);
 await mkdir(scratch, { recursive: true });
 await mkdir(incompleteRoot, { recursive: true });
+let retainScratch = false;
 try {
 const report = [];
 const sourcesBefore = await identifySources();
@@ -190,10 +211,21 @@ await writeFile(wrapper, [
   "& $args[1] @parameters",
   "",
 ].join("\n"));
-await runStep(report, "hosted-build", "pwsh", [
-  "-NoProfile", "-File", wrapper, parameterFile,
-  resolve(project, "tools/maintainer/assemble-site.ps1"),
-]);
+if (prepare.PreparedResources) {
+  await runStep(report, "hosted-build", process.execPath, [
+    "scripts/package-server.mjs", `--output=${prepare.OutputDirectory}`,
+    `--prepared-resources=${prepare.PreparedResources}`, `--artwork-dir=${prepare.ArtworkDirectory}`,
+    ...storageOptions,
+    `--feature-config=${prepare.FeatureConfig}`, `--runtime-release=${prepare.RuntimeRelease}`,
+    `--games=${releaseGames.join(",")}`, `--profile=${prepare.Profile}`, `--music=${prepare.Music.join(",")}`,
+    ...(siteUrl ? [`--site-url=${siteUrl}`] : []),
+  ]);
+} else {
+  await runStep(report, "hosted-build", "pwsh", [
+    "-NoProfile", "-File", wrapper, parameterFile,
+    resolve(project, "tools/maintainer/assemble-site.ps1"),
+  ]);
+}
 
 const hosted = prepare.OutputDirectory;
 await runStep(report, "hosted-verify", process.execPath, ["scripts/verify-server-build.mjs", hosted]);
@@ -205,6 +237,7 @@ await runStep(report, "external-build", process.execPath, [
   `--runtime-release=${prepare.RuntimeRelease}`,
   `--games=${releaseGames.join(",")}`,
   "--profile=web-release-external",
+  ...storageOptions,
 ]);
 const importConfig = resolve(scratch, "import-features.json");
 await writeFile(importConfig, JSON.stringify({
@@ -222,6 +255,8 @@ const importArgs = [
   `--artwork-dir=${resolve(hosted, "assets")}`,
   `--games=${releaseGames.join(",")}`,
   "--profile=web-release-import",
+  ...storageOptions,
+  ...(siteUrl ? [`--site-url=${siteUrl}`] : []),
 ];
 await runStep(report, "import-build", process.execPath, importArgs);
 await runStep(report, "import-verify", process.execPath, ["scripts/verify-server-build.mjs", importSite]);
@@ -229,24 +264,38 @@ await runStep(report, "import-verify", process.execPath, ["scripts/verify-server
 const sourcesAfter = await identifySources();
 for (const repository of Object.keys(sourcesBefore)) {
   if (sourcesBefore[repository].sha256 !== sourcesAfter[repository].sha256) {
-    throw new Error(`source changed during release: ${repository}; incomplete work retained under ${incompleteRoot}`);
+    retainScratch = true;
+    throw new Error(`source changed during release: ${repository}; unsealed sites retained under ${scratch}`);
   }
 }
 const inputsAfter = await identifyInputs(inputPath, prepare);
 if (inputsBefore.sha256 !== inputsAfter.sha256) {
-  throw new Error(`release inputs changed during release; incomplete work retained under ${incompleteRoot}`);
+  retainScratch = true;
+  throw new Error(`release inputs changed during release; unsealed sites retained under ${scratch}`);
 }
 
 await mkdir(dirname(incompleteOutput), { recursive: true });
 await mkdir(incompleteOutput);
-await cp(hosted, resolve(incompleteOutput, "hosted-site"), { recursive: true });
-await cp(externalSite, resolve(incompleteOutput, "external-site"), { recursive: true });
-await cp(importSite, resolve(incompleteOutput, "import-site"), { recursive: true });
-await cp(prepare.RuntimeRelease, resolve(incompleteOutput, "runtime-release"), { recursive: true });
+await rename(hosted, resolve(incompleteOutput, "hosted-site"));
+await rename(externalSite, resolve(incompleteOutput, "external-site"));
+await rename(importSite, resolve(incompleteOutput, "import-site"));
+const runtimeOutput = resolve(incompleteOutput, "runtime-release");
+if (linkInputFiles) {
+  for (const file of await inventory(prepare.RuntimeRelease)) {
+    const target = resolve(runtimeOutput, file.path);
+    await mkdir(dirname(target), { recursive: true });
+    await link(resolve(prepare.RuntimeRelease, file.path), target);
+  }
+} else {
+  await cp(prepare.RuntimeRelease, runtimeOutput, { recursive: true });
+}
+if (packageArchives) {
 await mkdir(resolve(incompleteOutput, "game-package"));
 await mkdir(resolve(incompleteOutput, "offline-zip"));
-for (const game of releaseGames) {
-  const descriptorPath = resolve(hosted, `${game}.package.json`);
+const hostedOutput = resolve(incompleteOutput, "hosted-site");
+const hostedManifest = JSON.parse(await readFile(resolve(hostedOutput, SITE_MANIFEST_FILE), "utf8"));
+for (const game of FORMAL_PACKAGE_GAMES) {
+  const descriptorPath = resolve(hostedOutput, basename(hostedManifest.games[game].package.descriptor));
   const descriptor = JSON.parse(await readFile(descriptorPath, "utf8"));
   const packageRoot = resolve(incompleteOutput, "game-package", game);
   await mkdir(packageRoot);
@@ -257,12 +306,13 @@ for (const game of releaseGames) {
     }
     const target = resolve(packageRoot, file.source);
     await mkdir(dirname(target), { recursive: true });
-    await cp(resolve(hosted, file.source), target);
+    await cp(resolve(hostedOutput, file.source), target);
   }
   await runStep(report, `offline-${game}`, process.execPath, [
-    "scripts/package-offline-game.mjs", hosted, game,
+    "scripts/package-offline-game.mjs", hostedOutput, game,
     resolve(incompleteOutput, "offline-zip", `${game}.zip`),
   ]);
+}
 }
 
 const completionReport = validateCompletionReport({
@@ -286,6 +336,8 @@ await writeReleaseManifest(incompleteOutput, {
     inputSha256: sha256(await readFile(inputPath)),
     runtimeBuildProvenance: "verified-runtime-release",
     music: prepare.Music,
+    packageArchives,
+    ...(linkInputFiles ? { linkedInputFiles: true } : {}),
     games: releaseGames,
   },
 });
@@ -300,5 +352,5 @@ console.log(JSON.stringify({
   completion: candidateCompletion,
 }));
 } finally {
-  await rm(scratch, { recursive: true, force: true });
+  if (!retainScratch) await rm(scratch, { recursive: true, force: true });
 }

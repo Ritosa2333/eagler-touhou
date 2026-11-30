@@ -21,8 +21,8 @@ if(!snapshot)for(const [name,digest] of Object.entries(build.sourceFiles))if(sha
 const files=new Map([['/','index.html'],['/index.html','index.html'],['/app.mjs','app.mjs'],['/controller.mjs','controller.mjs'],['/adapter.mjs','adapter.mjs'],['/native-abi.mjs','native-abi.mjs'],['/analyzer.mjs','analyzer.mjs'],['/owners.mjs','owners.mjs'],['/timing.mjs','timing.mjs'],['/style.css','style.css'],['/fullscreen.css','fullscreen.css']].map(([url,file])=>[url,resolve(lab,file)]));
 for(const name of commonModules)files.set('/common/testkit/presentation-lab/'+name,resolve(common,name));
 for(const file of Object.keys(inventory))files.set('/runtime/'+file,resolve(runtime,file));
-const font=process.env.TH08_LAB_FONT||resolve(workspace,'th06-eagler/assets/msgothic.ttc');
-if(!existsSync(font))throw Error('Set TH08_LAB_FONT to your local MS Gothic font');
+const font=process.env.TH08_LAB_FONT||resolve(root,'../../common/fonts/msgothic.ttc');
+if(!existsSync(font))throw Error('Set TH08_LAB_FONT to your shared Ume Gothic font');
 files.set('/msgothic.ttc',font);
 const data=process.env.TH08_LAB_DATA||resolve(input,'th08.dat');
 if(existsSync(data))files.set('/input/th08.dat',data);

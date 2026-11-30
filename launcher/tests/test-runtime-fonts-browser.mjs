@@ -18,7 +18,7 @@ for(const game of games){
  const retail=game==='th11'?'[th11] 东方地灵殿 (汉化版+日文版)':'[th15] 东方绀珠传 (汉化版+日文版)';
  files.set('/private/'+game+'.dat',process.env['EAGLER_'+game.toUpperCase()+'_TEST_ARCHIVE']||resolve(root,retail,game+'.dat'));
 }
-files.set('/private/msgothic.ttc',process.env.EAGLER_TEST_FONT||resolve(process.env.WINDIR||'C:/Windows','Fonts/msgothic.ttc'));
+files.set('/private/msgothic.ttc',process.env.EAGLER_TEST_FONT||resolve(import.meta.dirname,'../../common/fonts/msgothic.ttc'));
 files.set('/private/unifont.otf',process.env.EAGLER_TEST_UNICODE_FONT||resolve(workspace,'dependencies/unifont-15.1.05/unifont-15.1.05.otf'));
 const parentHtml=game=>`<!doctype html><style>html,body{margin:0;background:#111}iframe{width:640px;height:480px;border:0}</style><script>
 window.events=[];window.__eaglerPrepareManagedRuntimeDataV1=async()=>({buffer:await fetch('/private/${game}.dat').then(r=>r.arrayBuffer())});

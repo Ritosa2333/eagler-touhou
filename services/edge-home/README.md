@@ -1,0 +1,40 @@
+# 正式站点边缘分发
+
+本目录维护正式站点的 Cloudflare 同步器、Worker 和资源目录生成器。以主站导出的同一发布快照为输入，静态首页、前端和适合 Static Assets 的程序文件增量上传，较大的对象进入私有 R2。账号请求转发到既有账号入口；账号服务端实现不在本目录。
+
+## 配置与运行
+
+服务使用 Linux、Python、Node.js 和 curl，Python 依赖见 [`requirements.txt`](requirements.txt)。将 [`config.example.json`](config.example.json) 复制到静态站点之外，填写 Cloudflare 与桶级凭据，限制文件读取权限。安装 [`eagler-edge-sync.service`](eagler-edge-sync.service) 与 [`eagler-edge-sync.timer`](eagler-edge-sync.timer)，按实际路径调整，再启动定时器。
+
+```sh
+python3 -m venv /opt/eagler-edge-sync/venv
+/opt/eagler-edge-sync/venv/bin/pip install -r services/edge-home/requirements.txt
+/opt/eagler-edge-sync/venv/bin/python services/edge-home/sync.py /etc/eagler-edge-sync/config.json
+```
+
+`source` 指向已导出的权威发布目录，`stateDirectory` 保存同步锁和 `published.json`。`resourceOrigins` 与可选的 `localResourceSources` 提供文件来源，下载后核对长度和 SHA-256。`maxStorageBytes` 限制对象存储容量；凭据和私有配置不进入发布目录。
+
+默认验证从发布机串行直连解析到的 Cloudflare 地址，核对文件摘要并拒绝源站地址。需要独立出口时，可配置 `probeCommand` 程序及参数数组，通过标准输入接收 `paths`（路径到摘要的映射）和 `originAddresses`，验证后输出含 `verifiedFiles`、`edgeAddress` 的 JSON。验证出口与发布节点分别配置。`edgeProbeHost` 是用于资源路由探测的独立预览域名，`publicHost` 是玩家使用的主站域名。Worker 当前服务 `touhouonline.com`、`ritosa.cyou` 和 `online-preview.ritosa.cyou`，更换域名时同步维护 Worker 的入口校验。
+
+## 原版资源仅导入
+
+同步器沿用 [`gameDataImportOnly` 契约](../../launcher/docs/SELF_HOSTING_REFERENCE.md#生成模式)。两份站点清单转为 `hosted`，字体字段从现有清单或 Package 的字体声明取得。游戏数据、PC-98 磁盘和音乐路径交给 Worker 拒绝，字体、语言包和程序文件继续提供。数据路径按当前描述文件计算，检查不依赖固定作品。
+
+站内 `assets/fonts/` 字体不进入外置库存，语言包从当前 Site Manifest 发现。资源长度或摘要不符时，候选源不参与发布。Ume Gothic 的实际文件名可带内容哈希，游戏内目标路径仍由 Package 决定。
+
+公开主站的阻断不改变独立预览与资源源站的访问权限。完整的限制范围按[发布指南](../../launcher/docs/RELEASE.md#在测试站验收)逐入口验收，记录浏览器安装与启动结果。
+
+## 发布与回退
+
+同步通过文件锁串行执行。文件以有界分块方式准备和上传；主站发布代在准备期间改变时中止并重试。发布后核对前端、程序、资源路由、语言包和原版资源阻断，失败时恢复上一活动版本。`published.json` 记录已验证的版本、内容身份和上一版本；公网 `/edge-release.json` 提供对应来源身份。
+
+香港切换、发布清单导出、大陆回退站和 Cloudflare 同步属于同一条发布链路，见[正式站点部署](../../launcher/docs/RELEASE.md#切换正式站点)。部署时启用失败告警，核对 `systemctl --failed` 与同步服务日志，再从公网检查活动构建。历史演练结果不替代本次发布验收。
+
+## 检查
+
+```sh
+node --test services/edge-home/test-worker.mjs services/edge-home/test-resource-gateway.mjs
+python3 -m unittest discover -s services/edge-home -p 'test_sync.py'
+```
+
+测试使用临时目录、模拟资源桶和发布 API，覆盖数据限制、字体与语言资源、内容身份、流式上传和校验失败回退。实际 Cloudflare 发布、外部出口与游戏启动按上述发布流程另行验收。Windows 可运行纯逻辑测试，生产文件锁仍在 Linux 上验收。

@@ -2,7 +2,7 @@ import {normalizeGameVersion} from "./game-version.mjs";
 import { validatePackageDescriptor } from "./package-descriptor.mjs";
 import { componentFileIds } from "./package-generation.mjs";
 import { installPackageFromAcquisition, installPackageFromRemote } from "./package-installer.mjs";
-import { packageObjectMatches, readCurrentPackageGeneration, readPackageObject } from "./package-store.mjs";
+import { verifyPackageObject, readCurrentPackageGeneration } from "./package-store.mjs";
 import { sha256Hex } from "./package-integrity.mjs";
 import { releaseCatalogEntryUrl, validateReleaseCatalog } from "../release-catalog.mjs";
 
@@ -10,13 +10,12 @@ function unique(ids) {
   return [...new Set(ids)];
 }
 
-async function damagedInstalledFileIds(generation, ids, signal) {
+async function damagedInstalledFileIds(generation, ids, signal, verifyObject = verifyPackageObject) {
   const damaged = new Set();
   for (const id of ids) {
     signal?.throwIfAborted();
     const file = generation.descriptor.files[id], ref = generation.files[id];
-    const object = await readPackageObject(ref?.objectId);
-    if (!await packageObjectMatches(object, file.bytes, file.sha256)) damaged.add(id);
+    if (!await verifyObject(ref?.objectId, file.bytes, file.sha256)) damaged.add(id);
   }
   return damaged;
 }
@@ -147,8 +146,10 @@ export async function installPublishedPackage(game, {
   expectedGenerationId = null,
   fetchImpl = globalThis.fetch,
   onProgress = null,
+  onTotals,
   signal = null,
   validatePublication,
+  verifyObject = verifyPackageObject,
 } = {}) {
   const published = await fetchPublishedPackage(game, { catalog, catalogUrl, fetchImpl, signal });
   if (!published) throw new Error(`${game}: no published Package`);
@@ -167,7 +168,7 @@ export async function installPublishedPackage(game, {
       if (current) {
         const required = new Set(current.descriptor.base.files);
         const optional = Object.keys(current.files).filter(id => current.files[id]?.objectId && !required.has(id));
-        const damaged = await damagedInstalledFileIds(current, optional, signal);
+        const damaged = await damagedInstalledFileIds(current, optional, signal, verifyObject);
         if (damaged.size) current = {...current,
           files: Object.fromEntries(Object.entries(current.files).filter(([id]) => !damaged.has(id)))};
       }
@@ -183,13 +184,15 @@ export async function installPublishedPackage(game, {
     source: currentResult => preserveLocalSource && currentResult.installation?.source === "local" ? "local" : "remote",
     fetchImpl,
     onProgress,
+    onTotals,
     signal,
+    verifyObject,
   });
   return { ...published, ...installed };
 }
 
 export async function repairInstalledPackage({generation, installation}, {
-  getPublication, fetchImpl = globalThis.fetch, signal, onProgress,
+  getPublication, fetchImpl = globalThis.fetch, signal, onProgress, onTotals, allowRemoteFile = () => true,
 }) {
   const {descriptor} = generation;
   const ids = unique([...descriptor.base.files, ...Object.keys(generation.files)
@@ -211,7 +214,9 @@ export async function repairInstalledPackage({generation, installation}, {
     reuseCurrent: true,
     signal,
     onProgress,
+    onTotals,
     acquire: async (id, file) => {
+      if (!allowRemoteFile(id, file)) throw new Error(`${id}: local import required`);
       if (!published) {
         const {catalog, catalogUrl} = await getPublication();
         if (catalog?.games[descriptor.game]) {

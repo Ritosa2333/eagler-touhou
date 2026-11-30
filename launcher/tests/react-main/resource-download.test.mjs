@@ -105,6 +105,28 @@ function paced(bytes, size, interval, {stall = false, onCancel = () => {}} = {})
 }
 const downloadOptions = {idleMs: 80, hedgeDelayMs: 10, probeBytes: 16, slowWindowMs: 30, minimumRate: 100 * 1024};
 
+test('a broken transfer resumes from the last byte when there is only one download node', async () => {
+  const ranges = [];
+  const download = createResourceDownloader({...downloadOptions, fetchImpl: async (input, init) => {
+    if (new URL(input).pathname === '/_eagler/resource-routes') {
+      return route(payload.length, {sources: [nodes[0] + source.pathname + source.search]});
+    }
+    const range = init.headers.get('Range');
+    ranges.push(range);
+    if (range) return partial(input, init);
+    let started = false;
+    return partial(input, init, payload, bytes => new ReadableStream({pull(controller) {
+      if (started) controller.error(new TypeError('Connection interrupted'));
+      else {
+        started = true;
+        controller.enqueue(bytes.slice(0, 64));
+      }
+    }}));
+  }});
+  assert.deepEqual(new Uint8Array(await (await download(source)).arrayBuffer()), payload);
+  assert.deepEqual(ranges, [null, 'bytes=64-']);
+});
+
 test('cold selection cancels an unresponsive node and reuses every byte of the winning Range', async () => {
   const requests = []; let cancelled = false;
   const fetchImpl = async (input, init) => {

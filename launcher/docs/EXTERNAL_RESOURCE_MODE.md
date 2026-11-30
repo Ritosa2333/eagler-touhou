@@ -51,4 +51,8 @@ npm run verify:deployed -- https://play.example.org/
 
 验证器检查部署清单、资源重定向、最终 CORS 响应头和 Range 响应。还应在支持的浏览器打开玩家站、安装一个游戏包并启动 Runtime，确认跨源流程完整。
 
+站内 `assets/fonts/` 字体由静态站提供。资源路由器读取 Package 时跳过这类合法字体路径，继续登记外置包和当前清单中的语言包；候选源仍须匹配文件长度与 SHA-256。Ume Gothic 可使用带内容哈希的发布文件名，游戏内目标路径沿用 `/msgothic.ttc`，字体来源与许可随资源发布。
+
+原版资源仅导入是独立的分发策略，见[生成模式](SELF_HOSTING_REFERENCE.md#生成模式)。玩家站隐藏下载或拒绝原版资源请求，不会自动改变独立源站的访问权限。要求源站也受限时，在实际提供文件的节点实施限制，并按[发布验收](RELEASE.md#在测试站验收)检查所有公开入口。
+
 Host 配置中的 `externalImportSource` 是玩家手动下载 ZIP 的入口，与本模式无关。普通 Hosted 构建见[自托管](SELF_HOSTING.md)，三种交付方式见[自托管参考](SELF_HOSTING_REFERENCE.md)。

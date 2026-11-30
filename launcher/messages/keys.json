@@ -1,4 +1,75 @@
 {
+  "installResources.sharedReady": {"id": "installResources_sharedReady", "params": []},
+  "localResources.entry": {"id": "localResources_entry", "params": []},
+  "localResources.title": {"id": "localResources_title", "params": []},
+  "localResources.game": {"id": "localResources_game", "params": []},
+  "localResources.files": {"id": "localResources_files", "params": []},
+  "localResources.uninstall": {"id": "localResources_uninstall", "params": []},
+  "localResources.removeConfirm": {"id": "localResources_removeConfirm", "params": []},
+  "localResources.fileChangeConfirm": {"id": "localResources_fileChangeConfirm", "params": []},
+  "localResources.empty": {"id": "localResources_empty", "params": []},
+  "localResources.downloadActive": {"id": "localResources_downloadActive", "params": []},
+  "localResources.closeGame": {"id": "localResources_closeGame", "params": []},
+  "installResources.missingTitle": {"id": "installResources_missingTitle", "params": []},
+  "installResources.visit": {"id": "installResources_visit", "params": []},
+  "installResources.missingRequired": {"id": "installResources_missingRequired", "params": []},
+  "installResources.acquire": {"id": "installResources_acquire", "params": []},
+  "installResources.multiSelect": {"id": "installResources_multiSelect", "params": []},
+  "installResources.music": {"id": "installResources_music", "params": []},
+  "installResources.title": {"id": "installResources_title", "params": []},
+  "installResources.data": {"id": "installResources_data", "params": []},
+  "installResources.required": {"id": "installResources_required", "params": []},
+  "installResources.optional": {"id": "installResources_optional", "params": []},
+  "installResources.ready": {"id": "installResources_ready", "params": []},
+  "installResources.downloadable": {"id": "installResources_downloadable", "params": []},
+  "installResources.importOnly": {"id": "installResources_importOnly", "params": []},
+  "installResources.musicWarning": {"id": "installResources_musicWarning", "params": []},
+  "installResources.musicCanPlay": {"id": "installResources_musicCanPlay", "params": []},
+  "installResources.musicMissing": {"id": "installResources_musicMissing", "params": []},
+  "installResources.requiredImport": {"id": "installResources_requiredImport", "params": []},
+  "installResources.dataFirst": {"id": "installResources_dataFirst", "params": []},
+  "installResources.invalidFile": {"id": "installResources_invalidFile", "params": ["name"]},
+  "installResources.languageMissing": {"id": "installResources_languageMissing", "params": ["language"]},
+  "beautyPacks.title": {"id": "beautyPacks_title", "params": []},
+  "beautyPacks.enableAll": {"id": "beautyPacks_enableAll", "params": []},
+  "beautyPacks.restoreAll": {"id": "beautyPacks_restoreAll", "params": []},
+  "beautyPacks.empty": {"id": "beautyPacks_empty", "params": []},
+  "loadingTip.controls": {"id": "loadingTip_controls", "params": []},
+  "loadingTip.touch": {"id": "loadingTip_touch", "params": []},
+  "loadingTip.replay": {"id": "loadingTip_replay", "params": []},
+  "loadingTip.chat": {"id": "loadingTip_chat", "params": []},
+  "loadingTip.filter": {"id": "loadingTip_filter", "params": []},
+  "loadingTip.spectate": {"id": "loadingTip_spectate", "params": []},
+  "loadingTip.queue": {"id": "loadingTip_queue", "params": []},
+  "loadingTip.favorites": {"id": "loadingTip_favorites", "params": []},
+  "downloadTasks.acquire": {
+    "id": "downloadTasks_acquire",
+    "params": []
+  },
+  "downloadTasks.title": {
+    "id": "downloadTasks_title",
+    "params": []
+  },
+  "downloadTasks.pageTitle": {"id": "downloadTasks_pageTitle", "params": []},
+  "downloadTasks.addOns": {"id": "downloadTasks_addOns", "params": []},
+  "downloadTasks.downloading": {
+    "id": "downloadTasks_downloading",
+    "params": []
+  },
+  "downloadTasks.queued": {
+    "id": "downloadTasks_queued",
+    "params": []
+  },
+  "downloadTasks.slow": {"id": "downloadTasks_slow", "params": []},
+  "downloadTasks.importGame": {"id": "downloadTasks_importGame", "params": []},
+  "downloadTasks.failed": {
+    "id": "downloadTasks_failed",
+    "params": []
+  },
+  "downloadTasks.saving": {"id": "downloadTasks_saving", "params": []},
+  "downloadTasks.empty": {"id": "downloadTasks_empty", "params": []},
+  "downloadTasks.eta": {"id": "downloadTasks_eta", "params": ["time"]},
+  "downloadTasks.previewAgain": {"id": "downloadTasks_previewAgain", "params": []},
   "cloudSave.waitingTitle": {
     "id": "cloudSave_waitingTitle",
     "params": []
@@ -1069,6 +1140,18 @@
     "id": "spectator_nodes",
     "params": []
   },
+  "spectator.versusNodes": {
+    "id": "spectator_versusNodes",
+    "params": []
+  },
+  "spectator.matchNode": {
+    "id": "spectator_matchNode",
+    "params": ["number"]
+  },
+  "spectator.roundNode": {
+    "id": "spectator_roundNode",
+    "params": ["number"]
+  },
   "spectator.progress": {
     "id": "spectator_progress",
     "params": []
@@ -1523,6 +1606,48 @@
   },
   "lobby.loadingOptions": {
     "id": "lobby_loadingOptions",
+    "params": []
+  },
+  "roomName.label": {
+    "id": "roomName_label",
+    "params": []
+  },
+  "roomName.limit": {
+    "id": "roomName_limit",
+    "params": [
+      "count"
+    ]
+  },
+  "roomName.save": {
+    "id": "roomName_save",
+    "params": []
+  },
+  "roomName.status.reviewing": {
+    "id": "roomName_status_reviewing",
+    "params": []
+  },
+  "roomName.status.saved": {
+    "id": "roomName_status_saved",
+    "params": []
+  },
+  "roomName.status.approved": {
+    "id": "roomName_status_approved",
+    "params": []
+  },
+  "roomName.status.rejected": {
+    "id": "roomName_status_rejected",
+    "params": []
+  },
+  "roomName.status.invalid": {
+    "id": "roomName_status_invalid",
+    "params": []
+  },
+  "roomName.status.unavailable": {
+    "id": "roomName_status_unavailable",
+    "params": []
+  },
+  "roomName.status.rate-limited": {
+    "id": "roomName_status_rate_limited",
     "params": []
   },
   "room.visibility": {
@@ -3430,6 +3555,10 @@
     "id": "update_nextLaunch",
     "params": []
   },
+  "package.incompatibleUpdateUnavailable": {
+    "id": "package_incompatibleUpdateUnavailable",
+    "params": []
+  },
   "package.updateCancelled": {
     "id": "package_updateCancelled",
     "params": []
@@ -4186,6 +4315,10 @@
   },
   "music.startAnyway": {
     "id": "music_startAnyway",
+    "params": []
+  },
+  "music.useRecommended": {
+    "id": "music_useRecommended",
     "params": []
   },
   "runtime.switched": {
@@ -5934,6 +6067,10 @@
     "id": "nav_help",
     "params": []
   },
+  "nav.feedback": {
+    "id": "nav_feedback",
+    "params": []
+  },
   "nav.settings": {
     "id": "nav_settings",
     "params": []
@@ -7619,6 +7756,14 @@
     "id": "library_category_windows",
     "params": []
   },
+  "library.category.versus": {
+    "id": "library_category_versus",
+    "params": []
+  },
+  "library.category.fighting": {
+    "id": "library_category_fighting",
+    "params": []
+  },
   "library.category.spinOff": {
     "id": "library_category_spinOff",
     "params": []
@@ -8931,6 +9076,10 @@
     "id": "directory_filters",
     "params": []
   },
+  "directory.filterMode": {
+    "id": "directory_filterMode",
+    "params": []
+  },
   "directory.filter.all": {
     "id": "directory_filter_all",
     "params": []
@@ -9503,6 +9652,10 @@
     "id": "cloudSave_backupUsed",
     "params": []
   },
+  "cloudSave.spellArchiveUnavailable": {
+    "id": "cloudSave_spellArchiveUnavailable",
+    "params": []
+  },
   "game.name.th19": {
     "id": "game_name_th19",
     "params": []
@@ -10063,6 +10216,10 @@
   },
   "th09.boardPlayer": {
     "id": "th09_boardPlayer",
+    "params": []
+  },
+  "th09.boardMainCharacter": {
+    "id": "th09_boardMainCharacter",
     "params": []
   },
   "th09.boardRating": {
@@ -10747,6 +10904,343 @@
   },
   "content.terms": {
     "id": "content_terms",
+    "params": []
+  },
+  "profile.clear.notAttempted": {
+    "id": "profile_clear_notAttempted",
+    "params": []
+  },
+  "nav.theme": {
+    "id": "nav_theme",
+    "params": []
+  },
+  "nav.themeBackground": {
+    "id": "nav_themeBackground",
+    "params": []
+  },
+  "game.friendsNoVisible": {
+    "id": "game_friendsNoVisible",
+    "params": []
+  },
+  "game.viewFriends": {
+    "id": "game_viewFriends",
+    "params": []
+  },
+  "nav.supportUs": {
+    "id": "nav_supportUs",
+    "params": []
+  },
+  "nav.shortServiceStatus": {
+    "id": "nav_shortServiceStatus",
+    "params": []
+  },
+  "nav.switchTheme": {
+    "id": "nav_switchTheme",
+    "params": []
+  },
+  "profile.matchReplays": {
+    "id": "profile_matchReplays",
+    "params": [
+      "count"
+    ]
+  },
+  "profile.matchRound": {
+    "id": "profile_matchRound",
+    "params": [
+      "round"
+    ]
+  },
+  "profile.matchNoReplays": {
+    "id": "profile_matchNoReplays",
+    "params": []
+  },
+  "game.spellMap": {
+    "id": "game_spellMap",
+    "params": []
+  },
+  "game.spellList": {
+    "id": "game_spellList",
+    "params": []
+  },
+  "game.spellStageColumn": {
+    "id": "game_spellStageColumn",
+    "params": []
+  },
+  "game.spellCaptured": {
+    "id": "game_spellCaptured",
+    "params": []
+  },
+  "game.spellName": {
+    "id": "game_spellName",
+    "params": []
+  },
+  "game.spellRate": {
+    "id": "game_spellRate",
+    "params": []
+  },
+  "game.spellFraction": {
+    "id": "game_spellFraction",
+    "params": []
+  },
+  "game.spellAttempted": {
+    "id": "game_spellAttempted",
+    "params": []
+  },
+  "game.spellUnknown": {
+    "id": "game_spellUnknown",
+    "params": []
+  },
+  "game.spellStage": {
+    "id": "game_spellStage",
+    "params": [
+      "stage"
+    ]
+  },
+  "game.matrixWork": {
+    "id": "game_matrixWork",
+    "params": []
+  },
+  "game.matrixLoadout": {
+    "id": "game_matrixLoadout",
+    "params": []
+  },
+  "profile.flowerView": {
+    "id": "profile_flowerView",
+    "params": []
+  },
+  "profile.matchWin": {
+    "id": "profile_matchWin",
+    "params": []
+  },
+  "profile.matchLoss": {
+    "id": "profile_matchLoss",
+    "params": []
+  },
+  "profile.matchDraw": {
+    "id": "profile_matchDraw",
+    "params": []
+  },
+  "profile.image.coverSafeArea": {
+    "id": "profile_image_coverSafeArea",
+    "params": []
+  },
+  "launcher.home": {
+    "id": "launcher_home",
+    "params": []
+  },
+  "launcher.viewProfile": {
+    "id": "launcher_viewProfile",
+    "params": []
+  },
+  "launcher.settings": {
+    "id": "launcher_settings",
+    "params": []
+  },
+  "launcher.theme": {
+    "id": "launcher_theme",
+    "params": []
+  },
+  "messages.center": {
+    "id": "messages_center",
+    "params": []
+  },
+  "messages.private": {
+    "id": "messages_private",
+    "params": []
+  },
+  "messages.unavailable": {
+    "id": "messages_unavailable",
+    "params": []
+  },
+  "messages.viewAll": {
+    "id": "messages_viewAll",
+    "params": []
+  },
+  "messages.username": {
+    "id": "messages_username",
+    "params": []
+  },
+  "messages.openConversation": {
+    "id": "messages_openConversation",
+    "params": []
+  },
+  "messages.backToInbox": {
+    "id": "messages_backToInbox",
+    "params": []
+  },
+  "messages.refresh": {
+    "id": "messages_refresh",
+    "params": []
+  },
+  "messages.loading": {
+    "id": "messages_loading",
+    "params": []
+  },
+  "messages.loadFailed": {
+    "id": "messages_loadFailed",
+    "params": []
+  },
+  "messages.sendFailed": {
+    "id": "messages_sendFailed",
+    "params": []
+  },
+  "messages.rateLimited": {
+    "id": "messages_rateLimited",
+    "params": []
+  },
+  "messages.signIn": {
+    "id": "messages_signIn",
+    "params": []
+  },
+  "messages.noConversations": {
+    "id": "messages_noConversations",
+    "params": []
+  },
+  "messages.userMissing": {
+    "id": "messages_userMissing",
+    "params": []
+  },
+  "messages.older": {
+    "id": "messages_older",
+    "params": []
+  },
+  "messages.unread": {
+    "id": "messages_unread",
+    "params": ["count"]
+  },
+  "messages.viewInbox": {
+    "id": "messages_viewInbox",
+    "params": []
+  },
+  "messages.write": {
+    "id": "messages_write",
+    "params": []
+  },
+  "messages.send": {
+    "id": "messages_send",
+    "params": []
+  },
+  "messages.contact": {
+    "id": "messages_contact",
+    "params": []
+  },
+  "announcements.write": {
+    "id": "announcements_write",
+    "params": []
+  },
+  "announcements.publish": {
+    "id": "announcements_publish",
+    "params": []
+  },
+  "announcements.published": {
+    "id": "announcements_published",
+    "params": []
+  },
+  "announcements.title": {
+    "id": "announcements_title",
+    "params": []
+  },
+  "announcements.latest": {
+    "id": "announcements_latest",
+    "params": []
+  },
+  "announcements.more": {
+    "id": "announcements_more",
+    "params": []
+  },
+  "announcements.less": {
+    "id": "announcements_less",
+    "params": []
+  },
+  "announcements.justNow": {
+    "id": "announcements_justNow",
+    "params": []
+  },
+  "announcements.byline": {
+    "id": "announcements_byline",
+    "params": [
+      "author",
+      "time"
+    ]
+  },
+  "announcements.titleBarGap": {
+    "id": "announcements_titleBarGap",
+    "params": []
+  },
+  "announcements.adaptationNotice": {
+    "id": "announcements_adaptationNotice",
+    "params": []
+  },
+  "announcements.registrationCaptcha": {
+    "id": "announcements_registrationCaptcha",
+    "params": []
+  },
+  "game.lastPlayed": {
+    "id": "game_lastPlayed",
+    "params": []
+  },
+  "game.playtime": {
+    "id": "game_playtime",
+    "params": []
+  },
+  "profile.workPlaytime": {
+    "id": "profile_workPlaytime",
+    "params": []
+  },
+  "th09.characterRatingCompare": {
+    "id": "th09_characterRatingCompare",
+    "params": []
+  },
+  "th09.allLoadouts": {
+    "id": "th09_allLoadouts",
+    "params": []
+  },
+  "th09.duelReplays": {
+    "id": "th09_duelReplays",
+    "params": []
+  },
+  "th09.roundDuration": {
+    "id": "th09_roundDuration",
+    "params": []
+  },
+  "th09.roundNumber": {
+    "id": "th09_roundNumber",
+    "params": []
+  },
+  "game.settings": {
+    "id": "game_settings",
+    "params": []
+  },
+  "game.backToDetail": {
+    "id": "game_backToDetail",
+    "params": []
+  },
+  "game.savesReplays": {
+    "id": "game_savesReplays",
+    "params": []
+  },
+  "game.clearProgress": {
+    "id": "game_clearProgress",
+    "params": []
+  },
+  "game.noSaveStats": {
+    "id": "game_noSaveStats",
+    "params": []
+  },
+  "game.bestScore": {
+    "id": "game_bestScore",
+    "params": []
+  },
+  "game.spellCards": {
+    "id": "game_spellCards",
+    "params": []
+  },
+  "game.spellAllLoadouts": {
+    "id": "game_spellAllLoadouts",
+    "params": []
+  },
+  "game.noSpellStats": {
+    "id": "game_noSpellStats",
     "params": []
   }
 }

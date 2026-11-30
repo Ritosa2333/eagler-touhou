@@ -1,0 +1,483 @@
+{
+  "schema": "th16/pr299-optimization-recheck/1",
+  "sourceCommit": "b5a7f1d890fd2e0c44ad7088fbcd91a5e3921474",
+  "sourceTree": "d91e8a356bb0a8b0f447bc1c69c8e044fe4f4150",
+  "replayGate": {
+    "referenceCommit": "3df361d5499de530039066171d0ce4923951a4d6",
+    "referenceResults": "replay-gate.json",
+    "manifestSha256": "4676a8886108b96974717959a545e3c47fb82a54ab18401588efa787816b7536",
+    "harnessSha256": "88a15932873b4affdeaac3be020a3a4a08688d52a4610dc9637d7f1c264773d8",
+    "groups": 20,
+    "replaysPerGroup": 5,
+    "passed": 100,
+    "elapsedSeconds": 343.26,
+    "matchesEveryReferenceResult": true
+  },
+  "nativeTargetedTestsPassed": 89,
+  "productionBrowserSmoke": {
+    "title": true,
+    "size": [
+      1280,
+      960
+    ],
+    "glError": 0,
+    "pngSha256": "44c5a4b4e08f62c396545ae50ecb388a60ed1169ee35e667709561d13217857e",
+    "runtimeWasmSha256": "5b9bf778399a6b414977becc818f6e1abd50ebcbee9eb98788eac5216aefa5c0"
+  },
+  "wasi": {
+    "referenceCommit": "3df361d5499de530039066171d0ce4923951a4d6",
+    "parameters": {
+      "stage": 1,
+      "shot": 0,
+      "season": 0,
+      "difficulty": 0,
+      "frames": 3600,
+      "input": "0:1",
+      "lives": 8,
+      "refillLives": true
+    },
+    "node": "v24.22.3",
+    "datSha256": "c84e04181c1c08c80fb0eaba641cec9eb27244ac372749314bd886e3e5a4b64f",
+    "runs": [
+      {
+        "mode": "game-digest",
+        "version": "3df361d5",
+        "wasm_sha256": "a7b1344b9e30dff07062642ac54029f6739d5b39c5278150c85b1cfc4f5c1b7b",
+        "wall": 0.99584,
+        "cpu_user": 0.779,
+        "cpu_sys": 0.21021,
+        "cgroup_throttled_usec": 0,
+        "stdout": "stage=1 shot=0 season=0 frames=3600 scene_exit=-1 exit_frame=0 digest=8e5f01cb18dda990 enemies=97c1ae2434ae7932 bullets=153f4f4be698c732 enemy_vms=70441f1ff6b1bad0 items=4e3d5bc8e1df5b10 spell=b62e51cf6dd5be4c lasers=4c83b9003d4334fb bombs=25e6365d518797a7 menu=8ff4049fa35b4e25 sound=da603210b6e43c12 bgm=th16_02.wav"
+      },
+      {
+        "mode": "game-digest",
+        "version": "submit",
+        "wasm_sha256": "3e2fa455e3535c710c0eaa054963d45a8aaa09690b598e156461ca0ae1c6ce9f",
+        "wall": 1.0009,
+        "cpu_user": 0.82993,
+        "cpu_sys": 0.14398,
+        "cgroup_throttled_usec": 0,
+        "stdout": "stage=1 shot=0 season=0 frames=3600 scene_exit=-1 exit_frame=0 digest=8e5f01cb18dda990 enemies=97c1ae2434ae7932 bullets=153f4f4be698c732 enemy_vms=70441f1ff6b1bad0 items=4e3d5bc8e1df5b10 spell=b62e51cf6dd5be4c lasers=4c83b9003d4334fb bombs=25e6365d518797a7 menu=8ff4049fa35b4e25 sound=da603210b6e43c12 bgm=th16_02.wav"
+      },
+      {
+        "mode": "game-digest",
+        "version": "submit",
+        "wasm_sha256": "3e2fa455e3535c710c0eaa054963d45a8aaa09690b598e156461ca0ae1c6ce9f",
+        "wall": 0.90815,
+        "cpu_user": 0.79886,
+        "cpu_sys": 0.10361,
+        "cgroup_throttled_usec": 0,
+        "stdout": "stage=1 shot=0 season=0 frames=3600 scene_exit=-1 exit_frame=0 digest=8e5f01cb18dda990 enemies=97c1ae2434ae7932 bullets=153f4f4be698c732 enemy_vms=70441f1ff6b1bad0 items=4e3d5bc8e1df5b10 spell=b62e51cf6dd5be4c lasers=4c83b9003d4334fb bombs=25e6365d518797a7 menu=8ff4049fa35b4e25 sound=da603210b6e43c12 bgm=th16_02.wav"
+      },
+      {
+        "mode": "game-digest",
+        "version": "3df361d5",
+        "wasm_sha256": "a7b1344b9e30dff07062642ac54029f6739d5b39c5278150c85b1cfc4f5c1b7b",
+        "wall": 0.97042,
+        "cpu_user": 0.85028,
+        "cpu_sys": 0.09513,
+        "cgroup_throttled_usec": 0,
+        "stdout": "stage=1 shot=0 season=0 frames=3600 scene_exit=-1 exit_frame=0 digest=8e5f01cb18dda990 enemies=97c1ae2434ae7932 bullets=153f4f4be698c732 enemy_vms=70441f1ff6b1bad0 items=4e3d5bc8e1df5b10 spell=b62e51cf6dd5be4c lasers=4c83b9003d4334fb bombs=25e6365d518797a7 menu=8ff4049fa35b4e25 sound=da603210b6e43c12 bgm=th16_02.wav"
+      },
+      {
+        "mode": "game-draw",
+        "version": "3df361d5",
+        "wasm_sha256": "a7b1344b9e30dff07062642ac54029f6739d5b39c5278150c85b1cfc4f5c1b7b",
+        "wall": 10.53336,
+        "cpu_user": 10.27895,
+        "cpu_sys": 0.14755,
+        "cgroup_throttled_usec": 0,
+        "stdout": "{\"stage\":1,\"shot\":0,\"season\":0,\"frames\":[],\"scene_exit\":-1,\"exit_frame\":0}",
+        "draw_sha256": "b094b4a7fbb454807d5662c6c560c9f1e836b2f702090295a6913f53338ee72d",
+        "frame_count": 3600,
+        "bytes": 763411
+      },
+      {
+        "mode": "game-draw",
+        "version": "submit",
+        "wasm_sha256": "3e2fa455e3535c710c0eaa054963d45a8aaa09690b598e156461ca0ae1c6ce9f",
+        "wall": 10.19758,
+        "cpu_user": 9.99819,
+        "cpu_sys": 0.13233,
+        "cgroup_throttled_usec": 0,
+        "stdout": "{\"stage\":1,\"shot\":0,\"season\":0,\"frames\":[],\"scene_exit\":-1,\"exit_frame\":0}",
+        "draw_sha256": "b094b4a7fbb454807d5662c6c560c9f1e836b2f702090295a6913f53338ee72d",
+        "frame_count": 3600,
+        "bytes": 763411
+      },
+      {
+        "mode": "game-draw",
+        "version": "submit",
+        "wasm_sha256": "3e2fa455e3535c710c0eaa054963d45a8aaa09690b598e156461ca0ae1c6ce9f",
+        "wall": 10.13874,
+        "cpu_user": 9.98769,
+        "cpu_sys": 0.10796,
+        "cgroup_throttled_usec": 0,
+        "stdout": "{\"stage\":1,\"shot\":0,\"season\":0,\"frames\":[],\"scene_exit\":-1,\"exit_frame\":0}",
+        "draw_sha256": "b094b4a7fbb454807d5662c6c560c9f1e836b2f702090295a6913f53338ee72d",
+        "frame_count": 3600,
+        "bytes": 763411
+      },
+      {
+        "mode": "game-draw",
+        "version": "3df361d5",
+        "wasm_sha256": "a7b1344b9e30dff07062642ac54029f6739d5b39c5278150c85b1cfc4f5c1b7b",
+        "wall": 10.27844,
+        "cpu_user": 10.12356,
+        "cpu_sys": 0.1124,
+        "cgroup_throttled_usec": 0,
+        "stdout": "{\"stage\":1,\"shot\":0,\"season\":0,\"frames\":[],\"scene_exit\":-1,\"exit_frame\":0}",
+        "draw_sha256": "b094b4a7fbb454807d5662c6c560c9f1e836b2f702090295a6913f53338ee72d",
+        "frame_count": 3600,
+        "bytes": 763411
+      }
+    ]
+  },
+  "browser": {
+    "engine": "Chromium 156.0.8078.79",
+    "graphics": "WebGL 2 via ANGLE SwiftShader",
+    "imageHashInput": "canvas PNG from toDataURL",
+    "correctness": [
+      {
+        "scenario": "reimu1x",
+        "stage": 1,
+        "size": [
+          640,
+          480
+        ],
+        "callbacks": 28,
+        "logicSteps": 57,
+        "stateAndPresentCountsMatched": true,
+        "drawBatches": [
+          2370,
+          2167
+        ],
+        "colorClears": [
+          171,
+          142
+        ],
+        "depthClears": 114,
+        "canvasPngSha256ByCallback": [
+          [
+            0,
+            "b417eae22dbb12dad851f80decdfcf1e7963c4c5d9bd060dd72f800ec652d82f"
+          ],
+          [
+            11,
+            "67ebc61c43991091231c38e9268743265b92ca025c6e11db8e6a6a9983805363"
+          ],
+          [
+            22,
+            "7fae783b679e5778a79e629e42ed8f11543da1290483e0f9a5efd81b983669d7"
+          ],
+          [
+            27,
+            "a95462442e073730c15a785e842a4e419dbae01ab180ffa179161b45b8c86d54"
+          ]
+        ]
+      },
+      {
+        "scenario": "marisa2x",
+        "stage": 6,
+        "size": [
+          1280,
+          960
+        ],
+        "callbacks": 64,
+        "logicSteps": 130,
+        "stateAndPresentCountsMatched": true,
+        "drawBatches": [
+          6983,
+          6521
+        ],
+        "colorClears": [
+          390,
+          324
+        ],
+        "depthClears": 260,
+        "canvasPngSha256ByCallback": [
+          [
+            0,
+            "42ce4473087c6408d469df9b7a9b9cc4a65803037a614a6a12d157cab318e9ac"
+          ],
+          [
+            11,
+            "d10bac0b5c9f91a65cc20137ef02a264cb2b0278c20ab6b45d72c740a3137bb4"
+          ],
+          [
+            22,
+            "0291305ad3adf82627c27e4beb3f78577c01af343bf6d1f5070d29b1ab2fe393"
+          ],
+          [
+            33,
+            "1f574a5afab2a572c3e9d6f105291674239c58fd2cafbcc6b077a5a11b3c0a7f"
+          ],
+          [
+            44,
+            "7424677038086c3757fa245125a1509d9f4ee3df60d7b8c3a87c0ec5239f1e3f"
+          ],
+          [
+            55,
+            "68fe27e69502fc36a07a8fa2a94cf33cfe295485f5ee63650ba092379e62a871"
+          ],
+          [
+            63,
+            "e9c6f54adb7eb1ce54c76d40cf17b4c494eff84b5b2af71b254be15087b5d8c1"
+          ]
+        ]
+      },
+      {
+        "scenario": "pause",
+        "stage": 1,
+        "size": [
+          640,
+          480
+        ],
+        "callbacks": 1,
+        "logicSteps": 3,
+        "stateAndPresentCountsMatched": true,
+        "drawBatches": [
+          158,
+          144
+        ],
+        "colorClears": [
+          9,
+          7
+        ],
+        "depthClears": 6,
+        "canvasPngSha256ByCallback": [
+          [
+            0,
+            "0f58501aeec019c37f1d64b8a5ad8347ab1b362521d09a3a9cd409e43d1fac00"
+          ]
+        ]
+      },
+      {
+        "scenario": "continue",
+        "stage": 1,
+        "size": [
+          1280,
+          960
+        ],
+        "callbacks": 1,
+        "logicSteps": 3,
+        "stateAndPresentCountsMatched": true,
+        "drawBatches": [
+          157,
+          150
+        ],
+        "colorClears": [
+          9,
+          8
+        ],
+        "depthClears": 6,
+        "canvasPngSha256ByCallback": [
+          [
+            0,
+            "cd65cfa613d04ca8bf1aa97e16264eec5c60bd7edf6b28c1bae89eab17e2769e"
+          ]
+        ]
+      },
+      {
+        "scenario": "title",
+        "stage": 1,
+        "size": [
+          640,
+          480
+        ],
+        "callbacks": 1,
+        "logicSteps": 3,
+        "stateAndPresentCountsMatched": true,
+        "drawBatches": [
+          63,
+          56
+        ],
+        "colorClears": [
+          7,
+          6
+        ],
+        "depthClears": 2,
+        "canvasPngSha256ByCallback": [
+          [
+            0,
+            "03e763827724bb2f97555a6ab4bff77a7573c22b1db4f7bd1692c93922ba5f38"
+          ]
+        ]
+      },
+      {
+        "scenario": "exit",
+        "stage": 1,
+        "size": [
+          1280,
+          960
+        ],
+        "callbacks": 1,
+        "logicSteps": 3,
+        "stateAndPresentCountsMatched": true,
+        "drawBatches": [
+          61,
+          54
+        ],
+        "colorClears": [
+          7,
+          6
+        ],
+        "depthClears": 2,
+        "canvasPngSha256ByCallback": [
+          [
+            0,
+            "6f6d57ad55bd0d0f9fe4b4fffc926c840e2c211408e9d76bfc6d6090c12fbc01"
+          ]
+        ]
+      },
+      {
+        "scenario": "error",
+        "stage": 1,
+        "size": [
+          640,
+          480
+        ],
+        "callbacks": 1,
+        "logicSteps": 4,
+        "stateAndPresentCountsMatched": true,
+        "drawBatches": [
+          62,
+          55
+        ],
+        "colorClears": [
+          7,
+          6
+        ],
+        "depthClears": 2,
+        "canvasPngSha256ByCallback": [
+          [
+            0,
+            "68c4dad27388fcf9f528832f6665f6525ae9b463630285563e8bf97020af0d5f"
+          ]
+        ]
+      },
+      {
+        "scenario": "replay-continue",
+        "stage": 1,
+        "size": [
+          1280,
+          960
+        ],
+        "callbacks": 1,
+        "logicSteps": 3,
+        "stateAndPresentCountsMatched": true,
+        "drawBatches": [
+          63,
+          56
+        ],
+        "colorClears": [
+          7,
+          6
+        ],
+        "depthClears": 2,
+        "canvasPngSha256ByCallback": [
+          [
+            0,
+            "49ffd8b76ee34e1e451c2ab892e03a80efab8b3842afa97fffd541b4a65f67ac"
+          ]
+        ]
+      }
+    ],
+    "timing": {
+      "scenario": "marisa2x",
+      "featuresEnabledOnBothRuns": [
+        "billboard projection reuse"
+      ],
+      "replaySource": "https://www.silentselene.net/replays/th16/69126",
+      "stage": 6,
+      "size": [
+        1280,
+        960
+      ],
+      "substepsPattern": [
+        1,
+        3,
+        2,
+        4,
+        1,
+        1,
+        3,
+        2,
+        1,
+        2
+      ],
+      "warmupCallbacksExcluded": 24,
+      "measuredCallbacksPerRun": 120,
+      "percentiles": [
+        50,
+        95,
+        99
+      ],
+      "trials": [
+        {
+          "elideOverwrittenColor": false,
+          "callbackWorkMs": [
+            1.6,
+            5,
+            10.4
+          ],
+          "rafIntervalMs": [
+            116.6,
+            283.3,
+            366.6
+          ],
+          "drawBatches": 17168
+        },
+        {
+          "elideOverwrittenColor": true,
+          "callbackWorkMs": [
+            1.6,
+            7.4,
+            10.4
+          ],
+          "rafIntervalMs": [
+            116.6,
+            233.4,
+            300
+          ],
+          "drawBatches": 16146
+        },
+        {
+          "elideOverwrittenColor": true,
+          "callbackWorkMs": [
+            1.7,
+            6.4,
+            12.3
+          ],
+          "rafIntervalMs": [
+            116.7,
+            233.3,
+            266.7
+          ],
+          "drawBatches": 16146
+        },
+        {
+          "elideOverwrittenColor": false,
+          "callbackWorkMs": [
+            1.6,
+            5.7,
+            8.2
+          ],
+          "rafIntervalMs": [
+            116.8,
+            250,
+            333.2
+          ],
+          "drawBatches": 17168
+        }
+      ],
+      "canvasPngSha256ByCallback": [
+        [
+          143,
+          "205a63a8a2f3801aec4f2f471a8ffee0b6e819e372d555d4a4fdb1da3b35058c"
+        ]
+      ],
+      "stateAndPresentCountsMatched": true
+    }
+  }
+}

@@ -51,7 +51,7 @@ export function InitialLauncher() {
 function InitialSurface({ lobby, profile, account }: { lobby: boolean; profile: boolean; account: boolean }) {
   const { locale, t } = useLocale();
   const base = useHref('/');
-  const mastheadUrl = profile ? (path: string) => `${base.replace(/\/$/,'')}/${path.replace(/^\.\//,'')}` : assetUrl;
+  const mastheadUrl = (path: string) => `${base.replace(/\/$/,'')}/${path.replace(/^\.\//,'')}`;
   const masthead = (
     <LauncherMasthead
       interactive={false}
@@ -72,6 +72,7 @@ function InitialSurface({ lobby, profile, account }: { lobby: boolean; profile: 
         <MainSelect
           className="option-select ui-language-select"
           id="uiLanguageSelect"
+          density="compact"
           aria-label={t('ui.language')}
           data-trigger-i18n="ui.language.menu"
           defaultValue={locale}
@@ -117,6 +118,7 @@ function InitialSurface({ lobby, profile, account }: { lobby: boolean; profile: 
   ) : (
     <LibrarySurface
       masthead={masthead}
+      homeHref={mastheadUrl(localeHome(locale))}
       products={products}
       interactive={false}
       onSelect={inactive}

@@ -3,9 +3,10 @@ import { resolve } from 'node:path';
 
 export const retailAssetUsage = `Usage: node ports/th09/web/scripts/prepare-retail-assets.mjs ORIGINAL_GAME_DIRECTORY [--font-root DIR]
 
-Font directory must contain blend.bin (131072 bytes), msgothic.ttc, and either
+Font directory must contain blend.bin (131072 bytes) and either
 cp932.bin (131072 bytes) or codepages.bin (262144 bytes). Set --font-root or
-EAGLER_FONT_ROOT. With neither set, the legacy TH10 asset directory is used.`;
+EAGLER_FONT_ROOT. With neither set, the legacy TH10 asset directory is used.
+The runtime font is the repository's shared Ume Gothic (msgothic.ttc).`;
 
 export function parseRetailAssetArgs(args, env, legacyFontRoot) {
   let original;
@@ -41,7 +42,7 @@ export function resolveRetailFontInputs(fontRoot) {
   const cp932Path = resolve(root, 'cp932.bin');
   const codepagesPath = resolve(root, 'codepages.bin');
   const blendPath = resolve(root, 'blend.bin');
-  const msgothicPath = resolve(root, 'msgothic.ttc');
+  const msgothicPath = resolve(import.meta.dirname, '../../../../common/fonts/msgothic.ttc');
   const missing = [];
   const cp932Exists = existsSync(cp932Path);
   const codepagesExists = existsSync(codepagesPath);

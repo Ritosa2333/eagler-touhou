@@ -59,6 +59,11 @@ await writeFile(join(root,'site-manifest.json'),JSON.stringify({games:{th14:{lan
 const matching={...inventory,[manifestLanguage]:pack,[versionedData]:versionedFile,'/language/th075/en.zip':{sha256:'c'.repeat(64),bytes:4}};
 await writeFile(otherInventory,JSON.stringify(matching));
 await writeFile(inventoryFile,JSON.stringify(matching));
+const siteFont='assets/fonts/ume-gothic-46b4748d44e90388.ttc';
+await writeFile(join(root,'th06.package.json'),JSON.stringify({files:{
+ 'game-data':{source:'games/th06/th06.data',sha256:'a'.repeat(64),bytes:1},
+ font:{source:siteFont,target:'/msgothic.ttc',sha256:'f'.repeat(64),bytes:4},
+}}));
 try {
  service=await start({port:0,sites:{'play.example':{root,languageGames:['th14'],packageGames:['th02'],nodes:[
   {id:'a',origin:'https://a.example',weight:1,inventoryFile},
@@ -69,6 +74,10 @@ try {
    let body='';response.on('data',chunk=>body+=chunk);response.on('end',()=>resolve({status:response.statusCode,headers:response.headers,body}));
   }).on('error',reject));
  const regular=await request('/games/th06/th06.data?v=abc');assert.equal(regular.status,307);
+ const health=JSON.parse((await request('/_status')).body);
+ assert.equal(health['play.example'].error,null,'a site-local font must not abort the package and language refresh');
+ assert.equal((await request('/_eagler/resource-routes?path='+encodeURIComponent('/'+siteFont))).status,404,
+  'the static site owns its font instead of the download router');
  const routes=await request('/_eagler/resource-routes?path='+encodeURIComponent('/games/th06/th06.data?v=abc'));assert.equal(routes.status,200);
  const value=JSON.parse(routes.body);assert.equal(value.sources[0],regular.headers.location);
  assert.equal(value.bytes,1);assert.equal(value.sha256,'a'.repeat(64));assert.equal(value.sources.length,2);
