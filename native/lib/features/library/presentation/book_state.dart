@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'game_favorites.dart';
-import 'game_play_history.dart';
-import '../../../l10n/strings.dart';
-import '../../../shared/domain/game.dart';
+import 'package:touhouonline/features/library/presentation/game_favorites.dart';
+import 'package:touhouonline/features/library/presentation/game_play_history.dart';
+import 'package:touhouonline/l10n/strings.dart';
+import 'package:touhouonline/shared/domain/game.dart';
 
 enum GameOrder {
   number,

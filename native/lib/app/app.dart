@@ -4,26 +4,26 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:prism_ui/prism_ui.dart' as prism;
 
-import '../account_api.dart';
-import '../core/storage/key_value_store.dart';
-import '../desktop_window.dart';
-import '../features/account/presentation/account_session.dart';
-import '../features/appearance/presentation/launcher_background.dart';
-import '../features/appearance/presentation/launcher_preferences.dart';
-import '../features/appearance/presentation/launcher_prism.dart';
-import '../features/appearance/presentation/launcher_wallpaper.dart';
-import '../features/inbox/presentation/message_highlights.dart';
-import '../features/library/presentation/book_state.dart';
-import '../features/lobby/presentation/lobby_directory.dart';
-import '../features/lobby/presentation/lobby_selection.dart';
-import '../game_launcher.dart';
-import '../game_preferences.dart';
-import '../game_resources.dart';
-import '../game_user_files.dart';
-import '../l10n/strings.dart';
-import '../launcher_navigation.dart';
-import '../shared/ui/launcher_controls.dart';
-import 'router.dart';
+import 'package:touhouonline/features/account/data/account_api.dart';
+import 'package:touhouonline/core/storage/key_value_store.dart';
+import 'package:touhouonline/core/platform/desktop_window.dart';
+import 'package:touhouonline/features/account/presentation/account_session.dart';
+import 'package:touhouonline/features/appearance/presentation/launcher_background.dart';
+import 'package:touhouonline/features/appearance/presentation/launcher_preferences.dart';
+import 'package:touhouonline/features/appearance/presentation/launcher_prism.dart';
+import 'package:touhouonline/features/appearance/presentation/launcher_wallpaper.dart';
+import 'package:touhouonline/features/inbox/presentation/message_highlights.dart';
+import 'package:touhouonline/features/library/presentation/book_state.dart';
+import 'package:touhouonline/features/lobby/presentation/lobby_directory.dart';
+import 'package:touhouonline/features/lobby/presentation/lobby_selection.dart';
+import 'package:touhouonline/features/game/presentation/game_launcher.dart';
+import 'package:touhouonline/features/game/data/game_preferences.dart';
+import 'package:touhouonline/features/game/data/game_resources.dart';
+import 'package:touhouonline/features/game/data/game_user_files.dart';
+import 'package:touhouonline/l10n/strings.dart';
+import 'package:touhouonline/app/launcher_navigation.dart';
+import 'package:touhouonline/shared/ui/launcher_controls.dart';
+import 'package:touhouonline/app/router.dart';
 
 class LauncherApp extends StatefulWidget {
   const LauncherApp({

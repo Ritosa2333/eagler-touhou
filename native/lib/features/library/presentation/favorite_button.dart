@@ -1,11 +1,11 @@
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'book_motion.dart';
-import 'book_state.dart';
-import '../../../l10n/strings.dart';
-import '../../../shared/domain/game.dart';
-import '../../../shared/ui/launcher_controls.dart';
+import 'package:touhouonline/features/library/presentation/book_motion.dart';
+import 'package:touhouonline/features/library/presentation/book_state.dart';
+import 'package:touhouonline/l10n/strings.dart';
+import 'package:touhouonline/shared/domain/game.dart';
+import 'package:touhouonline/shared/ui/launcher_controls.dart';
 
 class FavoriteButton extends StatelessWidget {
   const FavoriteButton({

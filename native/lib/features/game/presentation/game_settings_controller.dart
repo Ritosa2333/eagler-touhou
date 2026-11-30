@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
-import '../../../game_preferences.dart';
-import '../../../shared/domain/game.dart';
-import '../../room/presentation/room_session.dart';
+import 'package:touhouonline/features/game/data/game_preferences.dart';
+import 'package:touhouonline/shared/domain/game.dart';
+import 'package:touhouonline/features/room/presentation/room_session.dart';
 
 /// Loads and saves one game's launcher settings.
 ///

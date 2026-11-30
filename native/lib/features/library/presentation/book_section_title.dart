@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../launcher_navigation.dart';
+import 'package:touhouonline/app/launcher_navigation.dart';
 
 class BookSectionTitle extends StatelessWidget {
   const BookSectionTitle(this.label, {super.key});

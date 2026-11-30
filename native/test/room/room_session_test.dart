@@ -12,7 +12,7 @@ import 'package:touhouonline/features/lobby/domain/lobby_models.dart';
 import 'package:touhouonline/features/lobby/presentation/lobby_directory.dart';
 import 'package:touhouonline/features/room/domain/room_models.dart';
 import 'package:touhouonline/features/room/presentation/room_session.dart';
-import 'package:touhouonline/room_chat.dart';
+import 'package:touhouonline/features/room/presentation/room_chat.dart';
 import 'package:touhouonline/shared/domain/game.dart';
 import 'package:touhouonline/shared/domain/room_common.dart';
 import 'package:uuid/uuid.dart';

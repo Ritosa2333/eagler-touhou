@@ -2,9 +2,9 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../l10n/strings.dart';
-import '../../features/appearance/presentation/launcher_background.dart';
-import '../../launcher_navigation.dart';
+import 'package:touhouonline/l10n/strings.dart';
+import 'package:touhouonline/features/appearance/presentation/launcher_background.dart';
+import 'package:touhouonline/app/launcher_navigation.dart';
 
 List<NavigationDestination> _destinations(LauncherStrings strings) => [
   NavigationDestination(

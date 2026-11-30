@@ -10,7 +10,7 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:touhouonline/features/library/presentation/game_play_history.dart';
 import 'package:touhouonline/shared/domain/game.dart';
-import 'package:touhouonline/game_detail.dart';
+import 'package:touhouonline/features/game/presentation/game_detail.dart';
 import 'package:touhouonline/features/library/presentation/favorite_button.dart';
 import 'package:touhouonline/features/library/presentation/game_artwork.dart';
 import 'package:touhouonline/features/library/presentation/game_row.dart';

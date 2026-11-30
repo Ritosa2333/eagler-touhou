@@ -1,4 +1,4 @@
-import 'game.dart';
+import 'package:touhouonline/shared/domain/game.dart';
 
 /// Relay access shared by the lobby directory and room sessions.
 typedef RoomRelay = ({

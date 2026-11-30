@@ -1,5 +1,5 @@
-import '../../../l10n/strings.dart';
-import '../domain/lobby_models.dart';
+import 'package:touhouonline/l10n/strings.dart';
+import 'package:touhouonline/features/lobby/domain/lobby_models.dart';
 
 extension LobbyFailureLabel on LobbyFailure {
   String label(LauncherStrings strings) => switch (this) {

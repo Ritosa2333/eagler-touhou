@@ -2,9 +2,9 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:touhouonline/game_file_archive.dart';
-import 'package:touhouonline/game_file_picker.dart';
-import 'package:touhouonline/game_user_files.dart';
+import 'package:touhouonline/features/game/data/game_file_archive.dart';
+import 'package:touhouonline/features/game/data/game_file_picker.dart';
+import 'package:touhouonline/features/game/data/game_user_files.dart';
 import 'package:touhouonline/shared/domain/game.dart';
 
 GameFileInput localFile(File file) => (

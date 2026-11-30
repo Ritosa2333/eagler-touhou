@@ -1,8 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../account_api.dart';
-import '../core/storage/key_value_store.dart';
-import '../core/storage/session_store.dart';
+import 'package:touhouonline/features/account/data/account_api.dart';
+import 'package:touhouonline/core/storage/key_value_store.dart';
+import 'package:touhouonline/core/storage/session_store.dart';
 
 /// Process-wide key-value store. Features receive it through providers
 /// instead of constructing their own platform-channel clients.

@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../domain/launcher_locale.dart';
-import 'launcher_preferences.dart';
-import '../../../l10n/strings.dart';
-import '../../../shared/ui/launcher_controls.dart';
+import 'package:touhouonline/features/appearance/presentation/launcher_locale.dart';
+import 'package:touhouonline/features/appearance/presentation/launcher_preferences.dart';
+import 'package:touhouonline/l10n/strings.dart';
+import 'package:touhouonline/shared/ui/launcher_controls.dart';
 
 Future<void> showLauncherLanguage(
   BuildContext context,

@@ -3,13 +3,13 @@ import 'dart:async';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../account/presentation/account_avatar.dart';
-import '../../account/presentation/account_session.dart';
-import 'inbox_controller.dart';
-import 'message_highlights.dart';
-import 'message_sign_in.dart';
-import 'messages_visibility.dart';
-import '../../../l10n/strings.dart';
+import 'package:touhouonline/features/account/presentation/account_avatar.dart';
+import 'package:touhouonline/features/account/presentation/account_session.dart';
+import 'package:touhouonline/features/inbox/presentation/inbox_controller.dart';
+import 'package:touhouonline/features/inbox/presentation/message_highlights.dart';
+import 'package:touhouonline/features/inbox/presentation/message_sign_in.dart';
+import 'package:touhouonline/features/inbox/presentation/messages_visibility.dart';
+import 'package:touhouonline/l10n/strings.dart';
 
 class Inbox extends StatefulWidget {
   const Inbox({

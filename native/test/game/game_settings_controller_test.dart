@@ -3,7 +3,7 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:touhouonline/core/storage/key_value_store.dart';
 import 'package:touhouonline/features/game/presentation/game_settings_controller.dart';
-import 'package:touhouonline/game_preferences.dart';
+import 'package:touhouonline/features/game/data/game_preferences.dart';
 import 'package:touhouonline/shared/domain/game.dart';
 
 class _Store extends GamePreferenceStore {

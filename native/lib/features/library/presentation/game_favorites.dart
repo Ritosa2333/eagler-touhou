@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-import '../../../core/storage/key_value_store.dart';
+import 'package:touhouonline/core/storage/key_value_store.dart';
 
 class GameFavorites extends ChangeNotifier {
   GameFavorites(this._storage, this.ids);

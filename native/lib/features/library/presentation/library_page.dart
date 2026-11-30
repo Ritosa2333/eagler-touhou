@@ -1,15 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'book_motion.dart';
-import 'book_state.dart';
-import 'game_card.dart';
-import 'game_row.dart';
-import 'library_header.dart';
-import 'library_metrics.dart';
-import 'recent_games.dart';
-import '../../../l10n/strings.dart';
-import '../../../launcher_navigation.dart';
-import '../../../shared/domain/game.dart';
+import 'package:touhouonline/features/library/presentation/book_motion.dart';
+import 'package:touhouonline/features/library/presentation/book_state.dart';
+import 'package:touhouonline/features/library/presentation/game_card.dart';
+import 'package:touhouonline/features/library/presentation/game_row.dart';
+import 'package:touhouonline/features/library/presentation/library_header.dart';
+import 'package:touhouonline/features/library/presentation/library_metrics.dart';
+import 'package:touhouonline/features/library/presentation/recent_games.dart';
+import 'package:touhouonline/l10n/strings.dart';
+import 'package:touhouonline/app/launcher_navigation.dart';
+import 'package:touhouonline/shared/domain/game.dart';
 
 class LibraryPage extends StatelessWidget {
   const LibraryPage({super.key, required this.book});

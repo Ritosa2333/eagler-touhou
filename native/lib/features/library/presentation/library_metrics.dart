@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../shared/domain/game.dart';
-import '../../../shared/ui/launcher_controls.dart';
+import 'package:touhouonline/shared/domain/game.dart';
+import 'package:touhouonline/shared/ui/launcher_controls.dart';
 
 double bookCardCaptionHeight(BuildContext context) {
   final scaler = MediaQuery.textScalerOf(context);

@@ -3,13 +3,13 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:super_sliver_list/super_sliver_list.dart';
 
-import '../../../account_api.dart';
-import '../../account/presentation/account_avatar.dart';
-import '../../account/presentation/account_session.dart';
-import 'conversation_controller.dart';
-import 'message_highlights.dart';
-import 'messages_visibility.dart';
-import '../../../l10n/strings.dart';
+import 'package:touhouonline/features/account/data/account_api.dart';
+import 'package:touhouonline/features/account/presentation/account_avatar.dart';
+import 'package:touhouonline/features/account/presentation/account_session.dart';
+import 'package:touhouonline/features/inbox/presentation/conversation_controller.dart';
+import 'package:touhouonline/features/inbox/presentation/message_highlights.dart';
+import 'package:touhouonline/features/inbox/presentation/messages_visibility.dart';
+import 'package:touhouonline/l10n/strings.dart';
 
 class ConversationPane extends StatefulWidget {
   const ConversationPane({

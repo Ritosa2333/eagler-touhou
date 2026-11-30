@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:touhouonline/network_diagnostics.dart';
+import 'package:touhouonline/core/network/network_diagnostics.dart';
 
 void main() {
   test('VPN and documentation addresses do not count as a public route', () {

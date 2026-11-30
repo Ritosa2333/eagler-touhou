@@ -1,4 +1,4 @@
-import '../domain/lobby_models.dart';
+import 'package:touhouonline/features/lobby/domain/lobby_models.dart';
 
 /// Rooms and membership the directory last reported. Offline and loading
 /// states keep showing the previous listing.

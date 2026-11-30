@@ -1,10 +1,10 @@
-import 'app/app.dart';
-import 'app/bootstrap.dart';
-import 'features/library/presentation/book_state.dart';
-import 'game_launcher.dart';
-import 'game_preferences.dart';
+import 'package:touhouonline/app/app.dart';
+import 'package:touhouonline/app/bootstrap.dart';
+import 'package:touhouonline/features/library/presentation/book_state.dart';
+import 'package:touhouonline/features/game/presentation/game_launcher.dart';
+import 'package:touhouonline/features/game/data/game_preferences.dart';
 
-export 'app/app.dart' show LauncherApp;
+export 'package:touhouonline/app/app.dart' show LauncherApp;
 
 Future<void> main(List<String> arguments) => bootstrapLauncher(
   arguments,

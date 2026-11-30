@@ -4,10 +4,10 @@ import 'dart:io';
 
 import 'package:uuid/uuid.dart';
 
-import '../../../core/storage/key_value_store.dart';
-import '../../../site_manifest.dart';
-import '../domain/lobby_models.dart';
-import '../domain/lobby_repository.dart';
+import 'package:touhouonline/core/storage/key_value_store.dart';
+import 'package:touhouonline/features/lobby/data/site_manifest.dart';
+import 'package:touhouonline/features/lobby/domain/lobby_models.dart';
+import 'package:touhouonline/features/lobby/domain/lobby_repository.dart';
 
 const _readLimit = Duration(seconds: 12);
 

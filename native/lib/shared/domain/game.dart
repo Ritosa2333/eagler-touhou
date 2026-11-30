@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../l10n/strings.dart';
+import 'package:touhouonline/l10n/strings.dart';
 
 enum BookCategory {
   all(Icons.grid_view_outlined),

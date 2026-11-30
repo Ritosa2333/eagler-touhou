@@ -5,10 +5,10 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:touhouonline/account_api.dart';
-import 'package:touhouonline/cloud_saves.dart';
-import 'package:touhouonline/game_file_archive.dart';
-import 'package:touhouonline/game_user_files.dart';
+import 'package:touhouonline/features/account/data/account_api.dart';
+import 'package:touhouonline/features/cloud_save/data/cloud_saves.dart';
+import 'package:touhouonline/features/game/data/game_file_archive.dart';
+import 'package:touhouonline/features/game/data/game_user_files.dart';
 import 'package:touhouonline/shared/domain/game.dart';
 
 const testCloudGame = Game(

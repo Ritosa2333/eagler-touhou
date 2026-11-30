@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/storage/key_value_store.dart';
-import '../../../room_phrases.dart';
-import '../domain/launcher_locale.dart';
-import 'launcher_background.dart';
+import 'package:touhouonline/core/storage/key_value_store.dart';
+import 'package:touhouonline/features/room/domain/room_phrases.dart';
+import 'package:touhouonline/features/appearance/presentation/launcher_locale.dart';
+import 'package:touhouonline/features/appearance/presentation/launcher_background.dart';
 
 class LauncherPreferences extends ChangeNotifier {
   LauncherPreferences(

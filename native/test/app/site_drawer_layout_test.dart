@@ -9,14 +9,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
-import 'package:touhouonline/account_api.dart';
-import 'package:touhouonline/features/appearance/domain/launcher_locale.dart';
+import 'package:touhouonline/features/account/data/account_api.dart';
+import 'package:touhouonline/features/appearance/presentation/launcher_locale.dart';
 import 'package:touhouonline/features/appearance/presentation/launcher_preferences.dart';
 import 'package:touhouonline/shared/domain/game.dart';
 import 'package:touhouonline/l10n/strings.dart';
 import 'package:touhouonline/features/appearance/presentation/launcher_language.dart';
-import 'package:touhouonline/profile_data.dart';
-import 'package:touhouonline/site_navigation.dart';
+import 'package:touhouonline/features/account/domain/profile_data.dart';
+import 'package:touhouonline/features/site/presentation/site_navigation.dart';
 
 import '../../tools/capture_native_baseline_test.dart' show loadFonts, save;
 import 'widget_test.dart' as launcher;

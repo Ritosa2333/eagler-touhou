@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../features/appearance/presentation/launcher_preferences.dart';
-import '../../features/appearance/presentation/launcher_background.dart';
-import '../../launcher_navigation.dart';
-import '../../features/inbox/presentation/message_highlights.dart';
-import '../../site_navigation.dart';
+import 'package:touhouonline/features/appearance/presentation/launcher_preferences.dart';
+import 'package:touhouonline/features/appearance/presentation/launcher_background.dart';
+import 'package:touhouonline/app/launcher_navigation.dart';
+import 'package:touhouonline/features/inbox/presentation/message_highlights.dart';
+import 'package:touhouonline/features/site/presentation/site_navigation.dart';
 
 int workspaceIndex(Uri address) => address.path.startsWith('/lobby')
     ? 1

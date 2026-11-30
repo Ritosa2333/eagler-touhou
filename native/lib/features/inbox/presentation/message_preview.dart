@@ -3,11 +3,11 @@ import 'dart:async';
 import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../account_api.dart';
-import 'announcement_entry.dart';
-import 'message_highlights.dart';
-import 'message_section.dart';
-import '../../../l10n/strings.dart';
+import 'package:touhouonline/features/account/data/account_api.dart';
+import 'package:touhouonline/features/inbox/presentation/announcement_entry.dart';
+import 'package:touhouonline/features/inbox/presentation/message_highlights.dart';
+import 'package:touhouonline/features/inbox/presentation/message_section.dart';
+import 'package:touhouonline/l10n/strings.dart';
 
 class MessagePreview extends StatefulWidget {
   const MessagePreview({

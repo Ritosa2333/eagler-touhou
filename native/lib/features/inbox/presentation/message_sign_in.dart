@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../l10n/strings.dart';
-import '../../../site_documents.dart';
+import 'package:touhouonline/l10n/strings.dart';
+import 'package:touhouonline/features/site/presentation/site_documents.dart';
 
 class MessageSignIn extends StatelessWidget {
   const MessageSignIn({super.key, this.padding = const EdgeInsets.all(16)});

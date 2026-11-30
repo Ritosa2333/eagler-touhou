@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'conversation_pane.dart';
-import 'inbox_list.dart';
-import 'message_highlights.dart';
-import '../../../l10n/strings.dart';
+import 'package:touhouonline/features/inbox/presentation/conversation_pane.dart';
+import 'package:touhouonline/features/inbox/presentation/inbox_list.dart';
+import 'package:touhouonline/features/inbox/presentation/message_highlights.dart';
+import 'package:touhouonline/l10n/strings.dart';
 
 class InboxWorkspace extends StatelessWidget {
   const InboxWorkspace({

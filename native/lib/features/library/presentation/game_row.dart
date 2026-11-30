@@ -1,13 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:prism_ui/prism_ui.dart' as prism;
 
-import '../../appearance/presentation/launcher_background.dart';
-import 'book_motion.dart';
-import 'book_state.dart';
-import 'favorite_button.dart';
-import 'game_artwork.dart';
-import '../../../l10n/strings.dart';
-import '../../../shared/domain/game.dart';
+import 'package:touhouonline/features/appearance/presentation/launcher_background.dart';
+import 'package:touhouonline/features/library/presentation/book_motion.dart';
+import 'package:touhouonline/features/library/presentation/book_state.dart';
+import 'package:touhouonline/features/library/presentation/favorite_button.dart';
+import 'package:touhouonline/features/library/presentation/game_artwork.dart';
+import 'package:touhouonline/l10n/strings.dart';
+import 'package:touhouonline/shared/domain/game.dart';
 
 class GameTitleLine extends StatelessWidget {
   const GameTitleLine(this.game, {super.key, this.style});

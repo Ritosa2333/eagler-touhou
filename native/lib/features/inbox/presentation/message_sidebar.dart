@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:prism_ui/prism_ui.dart' as prism;
 
-import 'message_highlights.dart';
-import 'message_section.dart';
-import '../../../l10n/strings.dart';
+import 'package:touhouonline/features/inbox/presentation/message_highlights.dart';
+import 'package:touhouonline/features/inbox/presentation/message_section.dart';
+import 'package:touhouonline/l10n/strings.dart';
 
 class MessageSidebar extends StatelessWidget {
   const MessageSidebar({

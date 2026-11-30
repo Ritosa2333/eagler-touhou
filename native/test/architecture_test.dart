@@ -82,51 +82,73 @@ const _removedShims = [
 /// Cross-feature imports of another feature's `data/` or `presentation/` that
 /// predate the rule. Importer -> imported. New edges fail; each entry is
 /// removed when the shared type moves to `shared/` or the dependency inverts.
-/// Inbox, library and game reach into account, appearance, lobby and room
-/// widgets and session types (account session and avatar, launcher
-/// background, lobby selection, room session, launcher preferences).
 const _crossFeatureAllowlist = <String, Set<String>>{
-  'features/inbox/presentation/message_highlights.dart': {
+  'features/account/data/account_api.dart': {
+    'features/cloud_save/data/cloud_saves.dart',
+    'features/game/data/game_file_archive.dart',
+    'features/th09/data/th09_replay_match.dart',
+  },
+  'features/account/presentation/account_relationships.dart': {
+    'features/site/presentation/site_documents.dart',
+  },
+  'features/account/presentation/account_settings_layout.dart': {
+    'features/site/presentation/site_documents.dart',
+  },
+  'features/account/presentation/account_summary.dart': {
+    'features/site/presentation/site_documents.dart',
+  },
+  'features/account/presentation/account_web_page.dart': {
+    'features/site/presentation/site_documents.dart',
+  },
+  'features/account/presentation/desktop_account_button.dart': {
+    'features/site/presentation/site_documents.dart',
+  },
+  'features/appearance/presentation/launcher_background.dart': {
+    'features/game/data/game_file_picker.dart',
+  },
+  'features/cloud_save/data/cloud_saves.dart': {
+    'features/game/data/game_file_archive.dart',
+  },
+  'features/cloud_save/presentation/cloud_save_page.dart': {
+    'features/account/data/account_api.dart',
     'features/account/presentation/account_session.dart',
+    'features/account/presentation/account_settings_layout.dart',
+    'features/game/data/game_file_archive.dart',
+    'features/game/data/game_preferences.dart',
+    'features/game/data/game_user_files.dart',
+    'features/game/presentation/game_file_feedback.dart',
+    'features/library/presentation/game_artwork.dart',
+    'features/site/presentation/site_documents.dart',
   },
-  'features/inbox/presentation/inbox_controller.dart': {
+  'features/game/data/game_file_archive.dart': {
+    'features/th09/data/th09_replay_match.dart',
+  },
+  'features/game/data/game_resources.dart': {
+    'features/lobby/data/site_manifest.dart',
+  },
+  'features/game/data/game_user_files.dart': {
+    'features/cloud_save/data/cloud_saves.dart',
+    'features/th09/data/th09_replay_match.dart',
+  },
+  'features/game/presentation/game_detail.dart': {
     'features/account/presentation/account_session.dart',
+    'features/appearance/presentation/launcher_prism.dart',
+    'features/library/presentation/book_state.dart',
+    'features/library/presentation/favorite_button.dart',
+    'features/library/presentation/game_artwork.dart',
+    'features/site/presentation/site_documents.dart',
   },
-  'features/inbox/presentation/announcement_controller.dart': {
+  'features/game/presentation/game_friends.dart': {
     'features/account/presentation/account_session.dart',
+    'features/account/presentation/profile_identity.dart',
+    'features/appearance/presentation/launcher_prism.dart',
+    'features/site/presentation/site_documents.dart',
   },
-  'features/inbox/presentation/conversation_controller.dart': {
-    'features/account/presentation/account_session.dart',
+  'features/game/presentation/game_import_dialog.dart': {
+    'features/site/presentation/site_documents.dart',
   },
-  'features/inbox/presentation/messages_page.dart': {
-    'features/appearance/presentation/launcher_background.dart',
-  },
-  'features/inbox/presentation/announcement_entry.dart': {
-    'features/account/presentation/account_avatar.dart',
-  },
-  'features/inbox/presentation/announcement_list.dart': {
-    'features/account/presentation/account_session.dart',
-  },
-  'features/inbox/presentation/conversation_page_view.dart': {
-    'features/account/presentation/account_session.dart',
-  },
-  'features/inbox/presentation/inbox_list.dart': {
-    'features/account/presentation/account_avatar.dart',
-    'features/account/presentation/account_session.dart',
-  },
-  'features/inbox/presentation/conversation_pane.dart': {
-    'features/account/presentation/account_avatar.dart',
-    'features/account/presentation/account_session.dart',
-  },
-  'features/library/presentation/game_row.dart': {
-    'features/appearance/presentation/launcher_background.dart',
-  },
-  'features/library/presentation/game_card.dart': {
-    'features/appearance/presentation/launcher_background.dart',
-  },
-  'features/library/presentation/book_sidebar.dart': {
-    'features/appearance/presentation/launcher_background.dart',
-    'features/lobby/presentation/lobby_selection.dart',
+  'features/game/presentation/game_launcher.dart': {
+    'features/library/presentation/game_play_history.dart',
   },
   'features/game/presentation/game_settings_controller.dart': {
     'features/room/presentation/room_session.dart',
@@ -134,6 +156,127 @@ const _crossFeatureAllowlist = <String, Set<String>>{
   'features/game/presentation/game_settings_page.dart': {
     'features/appearance/presentation/launcher_preferences.dart',
     'features/room/presentation/room_session.dart',
+  },
+  'features/game/presentation/game_spell_archive.dart': {
+    'features/appearance/presentation/launcher_prism.dart',
+  },
+  'features/inbox/presentation/announcement_controller.dart': {
+    'features/account/data/account_api.dart',
+    'features/account/presentation/account_session.dart',
+  },
+  'features/inbox/presentation/announcement_entry.dart': {
+    'features/account/data/account_api.dart',
+    'features/account/presentation/account_avatar.dart',
+  },
+  'features/inbox/presentation/announcement_list.dart': {
+    'features/account/presentation/account_session.dart',
+  },
+  'features/inbox/presentation/conversation_controller.dart': {
+    'features/account/data/account_api.dart',
+    'features/account/presentation/account_session.dart',
+  },
+  'features/inbox/presentation/conversation_page_view.dart': {
+    'features/account/presentation/account_session.dart',
+  },
+  'features/inbox/presentation/conversation_pane.dart': {
+    'features/account/data/account_api.dart',
+    'features/account/presentation/account_avatar.dart',
+    'features/account/presentation/account_session.dart',
+  },
+  'features/inbox/presentation/inbox_controller.dart': {
+    'features/account/data/account_api.dart',
+    'features/account/presentation/account_session.dart',
+  },
+  'features/inbox/presentation/inbox_list.dart': {
+    'features/account/presentation/account_avatar.dart',
+    'features/account/presentation/account_session.dart',
+  },
+  'features/inbox/presentation/message_highlights.dart': {
+    'features/account/data/account_api.dart',
+    'features/account/presentation/account_session.dart',
+  },
+  'features/inbox/presentation/message_preview.dart': {
+    'features/account/data/account_api.dart',
+  },
+  'features/inbox/presentation/message_sign_in.dart': {
+    'features/site/presentation/site_documents.dart',
+  },
+  'features/inbox/presentation/messages_page.dart': {
+    'features/appearance/presentation/launcher_background.dart',
+  },
+  'features/library/presentation/book_sidebar.dart': {
+    'features/appearance/presentation/launcher_background.dart',
+    'features/lobby/presentation/lobby_selection.dart',
+  },
+  'features/library/presentation/game_card.dart': {
+    'features/appearance/presentation/launcher_background.dart',
+  },
+  'features/library/presentation/game_row.dart': {
+    'features/appearance/presentation/launcher_background.dart',
+  },
+  'features/lobby/presentation/lobby_page.dart': {
+    'features/account/presentation/account_session.dart',
+    'features/appearance/presentation/launcher_background.dart',
+    'features/game/data/replay_manager.dart',
+    'features/game/presentation/game_launcher.dart',
+    'features/library/presentation/book_sidebar.dart',
+    'features/library/presentation/book_state.dart',
+    'features/library/presentation/game_artwork.dart',
+    'features/library/presentation/game_row.dart',
+    'features/network/presentation/network_check_dialog.dart',
+    'features/room/presentation/room_options_fields.dart',
+    'features/site/presentation/site_documents.dart',
+    'features/th09/presentation/th09_rating_feed.dart',
+  },
+  'features/lobby/presentation/lobby_room_card.dart': {
+    'features/account/presentation/account_avatar.dart',
+    'features/account/presentation/account_session.dart',
+    'features/library/presentation/game_artwork.dart',
+    'features/th09/presentation/th09_player_card.dart',
+  },
+  'features/room/presentation/room_chat_pane.dart': {
+    'features/appearance/presentation/launcher_preferences.dart',
+  },
+  'features/room/presentation/room_page.dart': {
+    'features/account/presentation/account_avatar.dart',
+    'features/account/presentation/account_session.dart',
+    'features/account/presentation/profile_identity.dart',
+    'features/appearance/presentation/launcher_background.dart',
+    'features/appearance/presentation/launcher_preferences.dart',
+    'features/appearance/presentation/launcher_prism.dart',
+    'features/game/data/game_preferences.dart',
+    'features/game/data/touch_preferences.dart',
+    'features/game/presentation/game_launcher.dart',
+    'features/game/presentation/game_settings_page.dart',
+    'features/library/presentation/game_artwork.dart',
+    'features/lobby/presentation/lobby_directory.dart',
+    'features/site/presentation/site_documents.dart',
+    'features/th09/presentation/th09_player_card.dart',
+    'features/th09/presentation/th09_rating_feed.dart',
+  },
+  'features/room/presentation/room_quick_picker.dart': {
+    'features/appearance/presentation/launcher_preferences.dart',
+  },
+  'features/site/presentation/site_navigation.dart': {
+    'features/account/presentation/account_session.dart',
+    'features/account/presentation/account_summary.dart',
+    'features/appearance/presentation/launcher_appearance.dart',
+    'features/appearance/presentation/launcher_language.dart',
+    'features/appearance/presentation/launcher_preferences.dart',
+  },
+  'features/th09/presentation/th09_duel_replay_list.dart': {
+    'features/account/data/account_api.dart',
+    'features/game/data/replay_manager.dart',
+    'features/game/presentation/game_launcher.dart',
+  },
+  'features/th09/presentation/th09_player_card.dart': {
+    'features/account/data/account_api.dart',
+    'features/account/presentation/account_avatar.dart',
+    'features/account/presentation/profile_identity.dart',
+    'features/site/presentation/site_documents.dart',
+  },
+  'features/th09/presentation/th09_rating_feed.dart': {
+    'features/account/presentation/account_session.dart',
   },
 };
 
@@ -146,40 +289,40 @@ const _domainFlutterAllowlist = {'shared/domain/game.dart'};
 /// widgets) before those calls move to `data/`.
 const _presentationDartIoAllowlist = {
   'features/account/presentation/account_session.dart',
-  'features/game/presentation/game_settings_page.dart',
+  'features/account/presentation/account_web_page.dart',
   'features/appearance/presentation/launcher_background.dart',
+  'features/game/presentation/game_files_panel.dart',
+  'features/game/presentation/game_launcher.dart',
+  'features/game/presentation/game_settings_page.dart',
 };
 
 /// Files outside `core/network` and `features/*/data` that construct HTTP or
 /// WebSocket clients directly.
-const _clientConstructionAllowlist = {
-  'game_resources.dart',
-  'network_diagnostics.dart',
-};
+const _clientConstructionAllowlist = <String>{};
 
 /// Files over 400 lines, with their current line count as the ceiling. A file
 /// may shrink, never grow. Once a file is at or below 400 lines it leaves this
 /// list. Any file not listed must stay within 400 lines.
 const _sizeCeilings = <String, int>{
-  'account_api.dart': 861,
-  'account_web_page.dart': 452,
-  'cloud_save_page.dart': 862,
+  'core/network/network_diagnostics.dart': 500,
+  'features/account/data/account_api.dart': 861,
+  'features/account/presentation/account_web_page.dart': 452,
+  'features/cloud_save/presentation/cloud_save_page.dart': 862,
+  'features/game/data/game_user_files.dart': 854,
+  'features/game/data/replay_manager.dart': 504,
+  'features/game/domain/game_progress_catalog.dart': 867,
+  'features/game/presentation/game_clear_matrix.dart': 670,
+  'features/game/presentation/game_detail.dart': 740,
   'features/game/presentation/game_settings_page.dart': 660,
+  'features/game/presentation/game_spell_archive.dart': 663,
+  'features/game/presentation/gamepad_settings.dart': 415,
+  'features/game/presentation/touch_layout_editor.dart': 890,
+  'features/game/presentation/touch_layout_preview.dart': 441,
   'features/lobby/presentation/lobby_controller.dart': 406,
+  'features/lobby/presentation/lobby_page.dart': 1109,
   'features/room/presentation/room_controller.dart': 611,
-  'game_clear_matrix.dart': 670,
-  'game_detail.dart': 740,
-  'gamepad_settings.dart': 415,
-  'game_progress_catalog.dart': 867,
-  'game_spell_archive.dart': 663,
-  'game_user_files.dart': 854,
-  'lobby_page.dart': 1109,
-  'network_diagnostics.dart': 500,
-  'replay_manager.dart': 504,
-  'room_page.dart': 1162,
-  'site_navigation.dart': 430,
-  'touch_layout_editor.dart': 890,
-  'touch_layout_preview.dart': 441,
+  'features/room/presentation/room_page.dart': 1162,
+  'features/site/presentation/site_navigation.dart': 430,
 };
 
 void main() {
@@ -301,7 +444,8 @@ void main() {
                     !_presentationDartIoAllowlist.contains(file) ||
                 _isProject(target) &&
                     _layer(target) == 'data' &&
-                    _feature(target) != _feature(file))
+                    _feature(target) != _feature(file) &&
+                    !(_crossFeatureAllowlist[file]?.contains(target) ?? false))
               '$file -> $target',
     ];
     expect(offenders, isEmpty);
@@ -320,13 +464,19 @@ void main() {
     expect(offenders, isEmpty);
   });
 
+  test('lib root only keeps main.dart', () {
+    final loose = [
+      for (final file in _sources.keys)
+        if (!file.contains('/')) file,
+    ];
+    expect(loose, ['main.dart']);
+  });
+
   test('dio and shared_preferences stay behind core', () {
-    const dioHosts = {'account_api.dart'};
     final dio = [
       for (final file in _sources.keys)
         if (!file.startsWith('core/network/') &&
             _layer(file) != 'data' &&
-            !dioHosts.contains(file) &&
             _imports(file).any((t) => t.startsWith('package:dio/')))
           file,
     ];

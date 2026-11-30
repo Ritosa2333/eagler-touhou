@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
-import '../../../account_api.dart';
-import '../../../core/storage/key_value_store.dart';
-import '../../account/presentation/account_session.dart';
+import 'package:touhouonline/features/account/data/account_api.dart';
+import 'package:touhouonline/core/storage/key_value_store.dart';
+import 'package:touhouonline/features/account/presentation/account_session.dart';
 
 /// Owns the first announcement page and unread counts shared by launcher entries.
 class MessageHighlights extends ChangeNotifier {

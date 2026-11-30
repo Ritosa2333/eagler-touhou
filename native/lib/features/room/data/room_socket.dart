@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import '../domain/room_repository.dart';
+import 'package:touhouonline/features/room/domain/room_repository.dart';
 
 /// `dart:io` implementation of the room transport.
 class SocketRoomRepository implements RoomRepository {

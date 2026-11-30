@@ -8,10 +8,10 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart' as web;
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:touhouonline/features/account/presentation/account_session.dart';
-import 'package:touhouonline/account_api.dart';
-import 'package:touhouonline/account_web_page.dart';
+import 'package:touhouonline/features/account/data/account_api.dart';
+import 'package:touhouonline/features/account/presentation/account_web_page.dart';
 import 'package:touhouonline/l10n/strings.dart';
-import 'package:touhouonline/launcher_navigation.dart';
+import 'package:touhouonline/app/launcher_navigation.dart';
 
 class _Session extends AccountSession {
   _Session([AccountApi? api]) : super(api ?? AccountApi());

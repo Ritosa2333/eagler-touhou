@@ -3,14 +3,14 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
-import '../../../shared/domain/game.dart';
-import '../../../l10n/strings.dart';
-import '../../../room_chat.dart';
-import '../../../shared/domain/room_common.dart';
-import '../domain/room_models.dart';
-import '../domain/room_repository.dart';
-import 'room_labels.dart';
-import 'room_state.dart';
+import 'package:touhouonline/shared/domain/game.dart';
+import 'package:touhouonline/l10n/strings.dart';
+import 'package:touhouonline/features/room/presentation/room_chat.dart';
+import 'package:touhouonline/shared/domain/room_common.dart';
+import 'package:touhouonline/features/room/domain/room_models.dart';
+import 'package:touhouonline/features/room/domain/room_repository.dart';
+import 'package:touhouonline/features/room/presentation/room_labels.dart';
+import 'package:touhouonline/features/room/presentation/room_state.dart';
 
 /// Owns admission, reconnect, seat and spectator logic of one room session.
 /// Sockets and JSON framing stay behind [RoomRepository].

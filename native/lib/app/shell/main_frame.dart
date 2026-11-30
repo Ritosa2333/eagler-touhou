@@ -1,13 +1,13 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'workspace_shell.dart';
-import '../../features/appearance/presentation/launcher_preferences.dart';
-import '../../desktop_masthead.dart';
-import '../../features/appearance/presentation/launcher_background.dart';
-import '../../launcher_navigation.dart';
-import '../../features/inbox/presentation/message_highlights.dart';
-import '../../features/inbox/presentation/message_section.dart';
+import 'package:touhouonline/app/shell/workspace_shell.dart';
+import 'package:touhouonline/features/appearance/presentation/launcher_preferences.dart';
+import 'package:touhouonline/app/shell/desktop_masthead.dart';
+import 'package:touhouonline/features/appearance/presentation/launcher_background.dart';
+import 'package:touhouonline/app/launcher_navigation.dart';
+import 'package:touhouonline/features/inbox/presentation/message_highlights.dart';
+import 'package:touhouonline/features/inbox/presentation/message_section.dart';
 
 Widget buildMainFrame(
   BuildContext context,

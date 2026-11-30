@@ -1,10 +1,10 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../account/presentation/account_session.dart';
-import 'conversation_pane.dart';
-import 'message_highlights.dart';
-import 'message_sign_in.dart';
+import 'package:touhouonline/features/account/presentation/account_session.dart';
+import 'package:touhouonline/features/inbox/presentation/conversation_pane.dart';
+import 'package:touhouonline/features/inbox/presentation/message_highlights.dart';
+import 'package:touhouonline/features/inbox/presentation/message_sign_in.dart';
 
 class ConversationPageView extends StatelessWidget {
   const ConversationPageView({

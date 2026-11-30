@@ -1,13 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:prism_ui/prism_ui.dart' as prism;
 
-import 'book_section_title.dart';
-import 'game_artwork.dart';
-import 'game_row.dart';
-import 'library_metrics.dart';
-import '../../../l10n/strings.dart';
-import '../../../launcher_navigation.dart';
-import '../../../shared/domain/game.dart';
+import 'package:touhouonline/features/library/presentation/book_section_title.dart';
+import 'package:touhouonline/features/library/presentation/game_artwork.dart';
+import 'package:touhouonline/features/library/presentation/game_row.dart';
+import 'package:touhouonline/features/library/presentation/library_metrics.dart';
+import 'package:touhouonline/l10n/strings.dart';
+import 'package:touhouonline/app/launcher_navigation.dart';
+import 'package:touhouonline/shared/domain/game.dart';
 
 class RecentGames extends StatelessWidget {
   const RecentGames({super.key, required this.games, required this.compact});

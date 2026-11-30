@@ -1,14 +1,14 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'workspace_shell.dart';
-import '../../features/library/presentation/book_state.dart';
-import '../../features/appearance/presentation/launcher_background.dart';
-import '../../launcher_navigation.dart';
-import '../../features/library/presentation/library_page.dart';
-import '../../features/library/presentation/library_search.dart';
-import '../../features/inbox/presentation/message_highlights.dart';
-import '../../features/inbox/presentation/message_actions.dart';
+import 'package:touhouonline/app/shell/workspace_shell.dart';
+import 'package:touhouonline/features/library/presentation/book_state.dart';
+import 'package:touhouonline/features/appearance/presentation/launcher_background.dart';
+import 'package:touhouonline/app/launcher_navigation.dart';
+import 'package:touhouonline/features/library/presentation/library_page.dart';
+import 'package:touhouonline/features/library/presentation/library_search.dart';
+import 'package:touhouonline/features/inbox/presentation/message_highlights.dart';
+import 'package:touhouonline/features/inbox/presentation/message_actions.dart';
 
 Widget buildLibraryTab(
   BuildContext context, {

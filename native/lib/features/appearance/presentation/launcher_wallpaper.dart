@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import 'launcher_background.dart';
+import 'package:touhouonline/features/appearance/presentation/launcher_background.dart';
 
 /// Gives a route its own background while preserving the window's wallpaper.
 class LauncherPageSurface extends StatelessWidget {

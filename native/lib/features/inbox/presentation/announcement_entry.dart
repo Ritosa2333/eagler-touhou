@@ -1,10 +1,10 @@
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../account_api.dart';
-import '../../account/presentation/account_avatar.dart';
-import '../../../l10n/strings.dart';
-import '../../../launcher_navigation.dart';
+import 'package:touhouonline/features/account/data/account_api.dart';
+import 'package:touhouonline/features/account/presentation/account_avatar.dart';
+import 'package:touhouonline/l10n/strings.dart';
+import 'package:touhouonline/app/launcher_navigation.dart';
 
 class AnnouncementEntry extends StatefulWidget {
   const AnnouncementEntry({

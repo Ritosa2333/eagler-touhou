@@ -1,12 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../features/library/presentation/book_sidebar.dart';
-import '../../features/library/presentation/book_state.dart';
-import '../../features/lobby/presentation/lobby_directory.dart';
-import '../../features/lobby/presentation/lobby_selection.dart';
-import '../../launcher_navigation.dart';
-import '../../lobby_page.dart';
-import 'workspace_shell.dart';
+import 'package:touhouonline/features/library/presentation/book_sidebar.dart';
+import 'package:touhouonline/features/library/presentation/book_state.dart';
+import 'package:touhouonline/features/lobby/presentation/lobby_directory.dart';
+import 'package:touhouonline/features/lobby/presentation/lobby_selection.dart';
+import 'package:touhouonline/app/launcher_navigation.dart';
+import 'package:touhouonline/features/lobby/presentation/lobby_page.dart';
+import 'package:touhouonline/app/shell/workspace_shell.dart';
 
 Widget buildLauncherSidebars(
   BuildContext context,

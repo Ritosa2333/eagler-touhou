@@ -2,11 +2,11 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../account/presentation/account_session.dart';
-import 'announcement_controller.dart';
-import 'announcement_entry.dart';
-import 'message_highlights.dart';
-import '../../../l10n/strings.dart';
+import 'package:touhouonline/features/account/presentation/account_session.dart';
+import 'package:touhouonline/features/inbox/presentation/announcement_controller.dart';
+import 'package:touhouonline/features/inbox/presentation/announcement_entry.dart';
+import 'package:touhouonline/features/inbox/presentation/message_highlights.dart';
+import 'package:touhouonline/l10n/strings.dart';
 
 class AnnouncementList extends StatefulWidget {
   const AnnouncementList({

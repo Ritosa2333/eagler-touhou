@@ -2,11 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
-import '../../../shared/domain/game.dart';
-import '../../../shared/domain/room_common.dart';
-import '../domain/lobby_models.dart';
-import '../domain/lobby_repository.dart';
-import 'lobby_state.dart';
+import 'package:touhouonline/shared/domain/game.dart';
+import 'package:touhouonline/shared/domain/room_common.dart';
+import 'package:touhouonline/features/lobby/domain/lobby_models.dart';
+import 'package:touhouonline/features/lobby/domain/lobby_repository.dart';
+import 'package:touhouonline/features/lobby/presentation/lobby_state.dart';
 
 /// Owns the directory lifecycle: manifest, Relay failover, refresh pacing,
 /// product filtering and membership release. Sockets stay behind

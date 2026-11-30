@@ -2,17 +2,17 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../features/account/presentation/account_session.dart';
-import '../../features/account/presentation/account_summary.dart';
-import '../../features/account/presentation/account_relationships.dart';
-import '../../features/appearance/presentation/launcher_preferences.dart';
-import '../../l10n/strings.dart';
-import '../../features/appearance/presentation/launcher_appearance.dart';
-import '../../features/appearance/presentation/launcher_background.dart';
-import '../../features/appearance/presentation/launcher_language.dart';
-import '../../launcher_navigation.dart';
-import '../../profile_identity.dart';
-import '../../site_documents.dart';
+import 'package:touhouonline/features/account/presentation/account_session.dart';
+import 'package:touhouonline/features/account/presentation/account_summary.dart';
+import 'package:touhouonline/features/account/presentation/account_relationships.dart';
+import 'package:touhouonline/features/appearance/presentation/launcher_preferences.dart';
+import 'package:touhouonline/l10n/strings.dart';
+import 'package:touhouonline/features/appearance/presentation/launcher_appearance.dart';
+import 'package:touhouonline/features/appearance/presentation/launcher_background.dart';
+import 'package:touhouonline/features/appearance/presentation/launcher_language.dart';
+import 'package:touhouonline/app/launcher_navigation.dart';
+import 'package:touhouonline/features/account/presentation/profile_identity.dart';
+import 'package:touhouonline/features/site/presentation/site_documents.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key, required this.preferences, required this.session});

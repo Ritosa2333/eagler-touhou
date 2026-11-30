@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../account_api.dart';
+import 'package:touhouonline/features/account/data/account_api.dart';
 
 class AccountAvatar extends StatelessWidget {
   const AccountAvatar({

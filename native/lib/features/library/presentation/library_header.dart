@@ -1,11 +1,11 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'book_section_title.dart';
-import 'book_state.dart';
-import 'category_rail.dart';
-import '../../../l10n/strings.dart';
-import '../../../shared/ui/launcher_controls.dart';
+import 'package:touhouonline/features/library/presentation/book_section_title.dart';
+import 'package:touhouonline/features/library/presentation/book_state.dart';
+import 'package:touhouonline/features/library/presentation/category_rail.dart';
+import 'package:touhouonline/l10n/strings.dart';
+import 'package:touhouonline/shared/ui/launcher_controls.dart';
 
 class LibraryHeader extends StatelessWidget {
   const LibraryHeader({

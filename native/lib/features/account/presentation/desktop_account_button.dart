@@ -1,12 +1,12 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'account_avatar.dart';
-import 'account_session.dart';
-import 'account_summary.dart';
-import '../../../l10n/strings.dart';
-import '../../../profile_identity.dart';
-import '../../../site_documents.dart';
+import 'package:touhouonline/features/account/presentation/account_avatar.dart';
+import 'package:touhouonline/features/account/presentation/account_session.dart';
+import 'package:touhouonline/features/account/presentation/account_summary.dart';
+import 'package:touhouonline/l10n/strings.dart';
+import 'package:touhouonline/features/account/presentation/profile_identity.dart';
+import 'package:touhouonline/features/site/presentation/site_documents.dart';
 
 class DesktopAccountButton extends StatelessWidget {
   const DesktopAccountButton({super.key, required this.session});

@@ -1,4 +1,4 @@
-import '../domain/room_models.dart';
+import 'package:touhouonline/features/room/domain/room_models.dart';
 
 /// Where the local client sits in the room.
 sealed class RoomRole {

@@ -1,10 +1,10 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'message_highlights.dart';
-import 'message_preview.dart';
-import 'message_section.dart';
-import '../../../l10n/strings.dart';
+import 'package:touhouonline/features/inbox/presentation/message_highlights.dart';
+import 'package:touhouonline/features/inbox/presentation/message_preview.dart';
+import 'package:touhouonline/features/inbox/presentation/message_section.dart';
+import 'package:touhouonline/l10n/strings.dart';
 
 class MessageActions extends StatelessWidget {
   const MessageActions({

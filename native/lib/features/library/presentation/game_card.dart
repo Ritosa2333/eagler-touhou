@@ -1,15 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:prism_ui/prism_ui.dart' as prism;
 
-import '../../appearance/presentation/launcher_background.dart';
-import 'book_motion.dart';
-import 'book_state.dart';
-import 'favorite_button.dart';
-import 'game_artwork.dart';
-import 'game_row.dart';
-import '../../../launcher_navigation.dart';
-import '../../../shared/domain/game.dart';
-import '../../../shared/ui/launcher_controls.dart';
+import 'package:touhouonline/features/appearance/presentation/launcher_background.dart';
+import 'package:touhouonline/features/library/presentation/book_motion.dart';
+import 'package:touhouonline/features/library/presentation/book_state.dart';
+import 'package:touhouonline/features/library/presentation/favorite_button.dart';
+import 'package:touhouonline/features/library/presentation/game_artwork.dart';
+import 'package:touhouonline/features/library/presentation/game_row.dart';
+import 'package:touhouonline/app/launcher_navigation.dart';
+import 'package:touhouonline/shared/domain/game.dart';
+import 'package:touhouonline/shared/ui/launcher_controls.dart';
 
 class GameCard extends StatelessWidget {
   const GameCard({

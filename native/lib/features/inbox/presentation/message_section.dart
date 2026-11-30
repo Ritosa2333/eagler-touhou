@@ -1,8 +1,8 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'message_highlights.dart';
-import '../../../l10n/strings.dart';
+import 'package:touhouonline/features/inbox/presentation/message_highlights.dart';
+import 'package:touhouonline/l10n/strings.dart';
 
 enum MessageSection {
   announcements('/announcements', LucideIcons.megaphone),

@@ -8,8 +8,8 @@ import 'package:flutter/widgets.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 
-import '../../../core/storage/key_value_store.dart';
-import '../../../game_file_picker.dart';
+import 'package:touhouonline/core/storage/key_value_store.dart';
+import 'package:touhouonline/features/game/data/game_file_picker.dart';
 
 enum BackgroundMode { plain, dots, grid, seigaiha, image }
 

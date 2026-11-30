@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:prism_ui/prism_ui.dart' as prism;
 
-import 'launcher_background.dart';
-import '../../../launcher_navigation.dart';
-import '../../../l10n/strings.dart' show LauncherStrings;
+import 'package:touhouonline/features/appearance/presentation/launcher_background.dart';
+import 'package:touhouonline/app/launcher_navigation.dart';
+import 'package:touhouonline/l10n/strings.dart' show LauncherStrings;
 
 const launcherAccentSeed = Color(0xFFC9748B);
 final _unfoldCurve = prism.SpringCurve(

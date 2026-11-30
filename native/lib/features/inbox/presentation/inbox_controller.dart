@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
-import '../../../account_api.dart';
-import '../../account/presentation/account_session.dart';
-import 'message_highlights.dart';
+import 'package:touhouonline/features/account/data/account_api.dart';
+import 'package:touhouonline/features/account/presentation/account_session.dart';
+import 'package:touhouonline/features/inbox/presentation/message_highlights.dart';
 
 /// Owns the thread list requests of the private-message inbox.
 ///

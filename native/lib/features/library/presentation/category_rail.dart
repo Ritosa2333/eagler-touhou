@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'book_state.dart';
-import '../../../l10n/strings.dart';
-import '../../../shared/domain/game.dart';
-import '../../../shared/ui/launcher_controls.dart';
+import 'package:touhouonline/features/library/presentation/book_state.dart';
+import 'package:touhouonline/l10n/strings.dart';
+import 'package:touhouonline/shared/domain/game.dart';
+import 'package:touhouonline/shared/ui/launcher_controls.dart';
 
 class CategoryRail extends StatelessWidget {
   const CategoryRail({super.key, required this.book, this.multiplayer = false});

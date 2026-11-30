@@ -9,21 +9,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
-import 'package:touhouonline/account_api.dart';
-import 'package:touhouonline/features/appearance/domain/launcher_locale.dart';
+import 'package:touhouonline/features/account/data/account_api.dart';
+import 'package:touhouonline/features/appearance/presentation/launcher_locale.dart';
 import 'package:touhouonline/features/appearance/presentation/launcher_preferences.dart';
 import 'package:touhouonline/shared/domain/game.dart';
-import 'package:touhouonline/cloud_save_comparison.dart';
-import 'package:touhouonline/cloud_save_page.dart';
-import 'package:touhouonline/cloud_saves.dart';
-import 'package:touhouonline/desktop_masthead.dart';
-import 'package:touhouonline/game_preferences.dart';
+import 'package:touhouonline/features/cloud_save/presentation/cloud_save_comparison.dart';
+import 'package:touhouonline/features/cloud_save/presentation/cloud_save_page.dart';
+import 'package:touhouonline/features/cloud_save/data/cloud_saves.dart';
+import 'package:touhouonline/app/shell/desktop_masthead.dart';
+import 'package:touhouonline/features/game/data/game_preferences.dart';
 import 'package:touhouonline/features/game/presentation/game_settings_page.dart';
-import 'package:touhouonline/game_user_files.dart';
+import 'package:touhouonline/features/game/data/game_user_files.dart';
 import 'package:touhouonline/l10n/strings.dart';
 import 'package:touhouonline/features/library/presentation/game_artwork.dart';
 import 'package:touhouonline/core/storage/key_value_store.dart';
-import 'package:touhouonline/save_progress.dart'
+import 'package:touhouonline/features/game/domain/save_progress.dart'
     show CloudGameSave, SaveStatistics;
 
 import '../../tools/capture_native_baseline_test.dart' show loadFonts, save;

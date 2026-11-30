@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-import '../../../shared/domain/game.dart';
+import 'package:touhouonline/shared/domain/game.dart';
 
 class LobbySelection extends ValueNotifier<Set<String>> {
   LobbySelection() : super(const {});

@@ -1,5 +1,5 @@
-import '../../l10n/strings.dart';
-import '../domain/room_common.dart';
+import 'package:touhouonline/l10n/strings.dart';
+import 'package:touhouonline/shared/domain/room_common.dart';
 
 extension RoomMovementLabel on RoomMovement {
   String label(LauncherStrings strings) => switch (this) {

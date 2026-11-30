@@ -1,5 +1,5 @@
-import '../../../shared/domain/game.dart';
-import '../../../shared/domain/room_common.dart';
+import 'package:touhouonline/shared/domain/game.dart';
+import 'package:touhouonline/shared/domain/room_common.dart';
 
 enum LobbyConnection { loading, live, offline, unconfigured }
 

@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../shared/domain/game.dart';
+import 'package:touhouonline/shared/domain/game.dart';
 
 class GameArtwork extends StatelessWidget {
   const GameArtwork({

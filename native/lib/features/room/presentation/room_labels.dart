@@ -1,5 +1,5 @@
-import '../../../l10n/strings.dart';
-import '../domain/room_models.dart';
+import 'package:touhouonline/l10n/strings.dart';
+import 'package:touhouonline/features/room/domain/room_models.dart';
 
 extension RoomProblemLabel on RoomProblem {
   String label(LauncherStrings strings) => switch (this) {

@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'lobby_models.dart';
+import 'package:touhouonline/features/lobby/domain/lobby_models.dart';
 
 /// One open directory socket to a Relay.
 abstract interface class LobbyChannel {

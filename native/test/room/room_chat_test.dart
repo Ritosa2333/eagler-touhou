@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:touhouonline/room_chat.dart';
+import 'package:touhouonline/features/room/presentation/room_chat.dart';
 
 void main() {
   test('room text history, moderation, and delivery use Relay responses', () {

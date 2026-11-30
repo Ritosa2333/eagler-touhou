@@ -1,9 +1,9 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'book_state.dart';
-import '../../../l10n/strings.dart';
-import '../../../shared/ui/launcher_controls.dart';
+import 'package:touhouonline/features/library/presentation/book_state.dart';
+import 'package:touhouonline/l10n/strings.dart';
+import 'package:touhouonline/shared/ui/launcher_controls.dart';
 
 class LibrarySearch extends StatelessWidget {
   const LibrarySearch({super.key, required this.book, this.toolbar = false});

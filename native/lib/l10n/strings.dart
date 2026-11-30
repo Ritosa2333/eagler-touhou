@@ -1,8 +1,8 @@
 import 'package:flutter/widgets.dart';
 
-import 'generated/launcher_strings.dart';
+import 'package:touhouonline/l10n/generated/launcher_strings.dart';
 
-export 'generated/launcher_strings.dart';
+export 'package:touhouonline/l10n/generated/launcher_strings.dart';
 
 String bundledLanguage(Locale locale) => switch (locale.languageCode) {
   'en' => 'en',

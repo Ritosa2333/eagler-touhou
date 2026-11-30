@@ -3,11 +3,11 @@ import 'dart:async';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'account_session.dart';
-import '../../../l10n/strings.dart';
-import '../../../profile_data.dart';
-import '../../../profile_identity.dart';
-import '../../../site_documents.dart';
+import 'package:touhouonline/features/account/presentation/account_session.dart';
+import 'package:touhouonline/l10n/strings.dart';
+import 'package:touhouonline/features/account/domain/profile_data.dart';
+import 'package:touhouonline/features/account/presentation/profile_identity.dart';
+import 'package:touhouonline/features/site/presentation/site_documents.dart';
 
 /// Read-only launcher shortcuts. The corresponding lists are maintained on web.
 class AccountRelationships extends StatefulWidget {

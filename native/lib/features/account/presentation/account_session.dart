@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../../account_api.dart';
+import 'package:touhouonline/features/account/data/account_api.dart';
 
 enum AccountRestoreStatus { idle, checking, failed }
 

@@ -2,12 +2,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:prism_ui/prism_ui.dart' as prism;
 import 'package:wolt_modal_sheet/wolt_modal_sheet.dart';
 
-import 'launcher_preferences.dart';
-import '../../../l10n/strings.dart';
-import 'launcher_background.dart';
-import '../../../launcher_navigation.dart';
-import '../../../shared/ui/launcher_controls.dart';
-import 'launcher_wallpaper.dart';
+import 'package:touhouonline/features/appearance/presentation/launcher_preferences.dart';
+import 'package:touhouonline/l10n/strings.dart';
+import 'package:touhouonline/features/appearance/presentation/launcher_background.dart';
+import 'package:touhouonline/app/launcher_navigation.dart';
+import 'package:touhouonline/shared/ui/launcher_controls.dart';
+import 'package:touhouonline/features/appearance/presentation/launcher_wallpaper.dart';
 
 Future<void> showBackgroundSettings(
   BuildContext context,

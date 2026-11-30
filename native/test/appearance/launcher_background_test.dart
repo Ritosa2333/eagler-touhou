@@ -9,7 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:prism_ui/prism_ui.dart' as prism;
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
-import 'package:touhouonline/features/appearance/domain/launcher_locale.dart';
+import 'package:touhouonline/features/appearance/presentation/launcher_locale.dart';
 import 'package:touhouonline/features/appearance/presentation/launcher_preferences.dart';
 import 'package:touhouonline/features/library/presentation/book_state.dart';
 import 'package:touhouonline/shared/domain/game.dart';

@@ -1,17 +1,17 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../appearance/presentation/launcher_background.dart';
-import 'announcement_list.dart';
-import 'conversation_page_view.dart';
-import 'inbox_list.dart';
-import 'inbox_workspace.dart';
-import 'message_highlights.dart';
-import 'message_section.dart';
-import 'message_sidebar.dart';
-import 'message_sign_in.dart';
-import '../../../l10n/strings.dart';
-import '../../../launcher_navigation.dart';
+import 'package:touhouonline/features/appearance/presentation/launcher_background.dart';
+import 'package:touhouonline/features/inbox/presentation/announcement_list.dart';
+import 'package:touhouonline/features/inbox/presentation/conversation_page_view.dart';
+import 'package:touhouonline/features/inbox/presentation/inbox_list.dart';
+import 'package:touhouonline/features/inbox/presentation/inbox_workspace.dart';
+import 'package:touhouonline/features/inbox/presentation/message_highlights.dart';
+import 'package:touhouonline/features/inbox/presentation/message_section.dart';
+import 'package:touhouonline/features/inbox/presentation/message_sidebar.dart';
+import 'package:touhouonline/features/inbox/presentation/message_sign_in.dart';
+import 'package:touhouonline/l10n/strings.dart';
+import 'package:touhouonline/app/launcher_navigation.dart';
 
 class MessagesPage extends StatelessWidget {
   const MessagesPage({
