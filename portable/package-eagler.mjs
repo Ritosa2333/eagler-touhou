@@ -8,7 +8,7 @@ import {createHash} from 'node:crypto';
 const root = resolve(import.meta.dirname, '..');
 const game = 'th16';
 const out = process.env.EAGLER_RUNTIME_OUTPUT ? resolve(process.env.EAGLER_RUNTIME_OUTPUT) : resolve(root, 'build-eagler');
-const buildRoot = resolve(root, 'web/artifacts/sdl3');
+const buildRoot = resolve(root, 'web/artifacts', process.env.TH16_OUTPUT || 'sdl3');
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const build = JSON.parse(readFileSync(resolve(buildRoot, 'build.json'), 'utf8'));
 if (!Number.isFinite(Date.parse(build.builtAt))) throw Error('Rebuild Runtime with build timestamp');
