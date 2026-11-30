@@ -21,6 +21,16 @@ const activeRequests = new Set<AbortController>();
 const readiness = new Map<string, SharedRead<AccountReady | null>>();
 const readyOrigins = new Map<string, {value: AccountReady; until: number}>();
 const publicProfiles = new Map<string, SharedRead<unknown>>();
+type PublicProfileEntry = {value: unknown; fetchedAt: number; until: number};
+const publicProfileCache = new Map<string, PublicProfileEntry>();
+const publicProfileMaxAge = 30_000;
+const profileSnapshotMaxAge = 600_000;
+const publicProfileCacheSize = 128;
+const publicProfileMediaPath = /^v1\/profiles\/([a-z0-9._-]+)(?:\?media=urls)?$/i;
+const profileSnapshotChanged = 'account-profile-snapshot';
+const profileSnapshotStorage = 'public-profile-snapshots-v1';
+let profileSnapshotsLoaded = false;
+let profileSnapshotWritePending = false;
 const readinessTtlMs = 30_000;
 const cancelRead = () => new DOMException('Request cancelled', 'AbortError');
 
@@ -162,10 +172,109 @@ async function selectAccountEndpoint(signal?: AbortSignal) {
   return (await edgeReady) ?? (await siteReady) ?? accountReady('', signal);
 }
 
+function profileMediaKey(path: string, query?: string) {
+  const username = publicProfileMediaPath.exec(path)?.[1];
+  return username && (path.endsWith('?media=urls') && !query || query === 'media=urls' && !path.includes('?'))
+    ? username.toLowerCase() : undefined;
+}
+
+export function cachedPublicProfile<T>(username: string): T | undefined {
+  loadProfileSnapshots();
+  return publicProfileCache.get(username.toLowerCase())?.value as T | undefined;
+}
+
+function loadProfileSnapshots() {
+  if (profileSnapshotsLoaded || typeof window === 'undefined') return;
+  profileSnapshotsLoaded = true;
+  try {
+    const entries: unknown = JSON.parse(sessionStorage.getItem(profileSnapshotStorage) || '[]');
+    if (!Array.isArray(entries)) return;
+    for (const [key, entry] of entries.slice(-publicProfileCacheSize)) {
+      if (typeof key !== 'string' || !entry?.value || typeof entry.value !== 'object' ||
+          !Number.isFinite(entry.fetchedAt) || Date.now() - entry.fetchedAt > profileSnapshotMaxAge) continue;
+      // Render the saved profile immediately, then validate it on this page.
+      publicProfileCache.set(key, {value: entry.value, fetchedAt: entry.fetchedAt, until: 0});
+    }
+  } catch {}
+}
+
+function persistProfileSnapshots() {
+  if (profileSnapshotWritePending) return;
+  profileSnapshotWritePending = true;
+  queueMicrotask(() => {
+    profileSnapshotWritePending = false;
+    try {
+      const entries = [...publicProfileCache].filter(([, entry]) => Date.now() - entry.fetchedAt <= profileSnapshotMaxAge &&
+        JSON.stringify(entry.value).length <= 12_288);
+      sessionStorage.setItem(profileSnapshotStorage, JSON.stringify(entries));
+    } catch {}
+  });
+}
+
+export function subscribePublicProfile(username: string, update: () => void) {
+  const key = username.toLowerCase();
+  const listener = (event: Event) => {if ((event as CustomEvent<string>).detail === key) update();};
+  window.addEventListener(profileSnapshotChanged, listener);
+  return () => window.removeEventListener(profileSnapshotChanged, listener);
+}
+
+function publishProfileSnapshot(key: string, value: unknown) {
+  publicProfileCache.delete(key);
+  if (value !== undefined) {
+    if (publicProfileCache.size >= publicProfileCacheSize) {
+      const oldest = publicProfileCache.keys().next().value;
+      if (oldest !== undefined) publicProfileCache.delete(oldest);
+    }
+    const fetchedAt = Date.now();
+    publicProfileCache.set(key, {value, fetchedAt, until: fetchedAt + publicProfileMaxAge});
+  }
+  persistProfileSnapshots();
+  window.dispatchEvent(new CustomEvent(profileSnapshotChanged, {detail: key}));
+}
+
+export const publicProfileChanged = 'account-profile-change';
+
+export function notifyPublicProfileChange(username: string, broadcast = true) {
+  const key = username.toLowerCase();
+  const entry = publicProfileCache.get(key);
+  if (entry) entry.until = 0;
+  publicProfiles.get(key)?.controller.abort();
+  publicProfiles.delete(key);
+  window.dispatchEvent(new CustomEvent(publicProfileChanged, {detail: key}));
+  if (broadcast) {
+    try {localStorage.setItem(publicProfileChanged, JSON.stringify({username: key, time: Date.now()}));} catch {}
+  }
+}
+
+if (typeof window !== 'undefined') window.addEventListener('storage', event => {
+  if (event.key !== publicProfileChanged || !event.newValue) return;
+  try {
+    const {username} = JSON.parse(event.newValue);
+    if (typeof username === 'string') notifyPublicProfileChange(username, false);
+  } catch {}
+});
+
 export async function accountRequest<T = unknown>(path: string, body?: Record<string, unknown> | FormData, options: RequestOptions = {}): Promise<T> {
   const profileQuery = options.query?.toString();
   const publicProfile = body === undefined && (!profileQuery || profileQuery === 'media=urls') &&
-    !options.responseType && /^v1\/profiles\/[a-z0-9._-]+(?:\?media=urls)?$/i.test(path);
+    !options.responseType && publicProfileMediaPath.test(path);
+  const mediaKey = publicProfile ? profileMediaKey(path, profileQuery) : undefined;
+  if (mediaKey) {
+    loadProfileSnapshots();
+    const cached = publicProfileCache.get(mediaKey);
+    if (!options.signal?.aborted && !options.fresh && cached && cached.until > Date.now()) return cached.value as T;
+    return sharedRead(publicProfiles, mediaKey, async signal => {
+      try {
+        const value = await sendAccountRequest(path, undefined, {...options, signal, anonymous:true});
+        if (typeof window !== 'undefined' && !signal.aborted) publishProfileSnapshot(mediaKey, value);
+        return value;
+      } catch (cause) {
+        if (typeof window !== 'undefined' && !signal.aborted && cause instanceof AccountRequestError && cause.status === 404)
+          publishProfileSnapshot(mediaKey, undefined);
+        throw cause;
+      }
+    }, options.signal) as Promise<T>;
+  }
   if (publicProfile && !options.fresh) {
     const key = path.toLowerCase() + (profileQuery ? '?' + profileQuery : '');
     return sharedRead(publicProfiles, key, signal => sendAccountRequest(path, undefined,
