@@ -50,11 +50,6 @@
   .announcement-clip {overflow:hidden;transition:height var(--ui-window-enter-duration,245ms) var(--ui-window-enter-easing,ease-out)}
   .announcement-copy-content {font-size:16px;line-height:23px;font-weight:400;color:var(--kit-foreground)}
   .masthead-inbox-panel .announcement-copy-content {font-size:14px;line-height:22px}
-  .announcement-copy-content strong {font-size:15px;font-weight:700}
-  .announcement-copy-content :is(ul,li) {margin:0;padding:0;list-style:none}
-  .announcement-copy-content > div + div {margin-block-start:7px}
-  .announcement-copy-content li {position:relative;padding-inline-start:20px}
-  .announcement-copy-content li::before {content:"–";position:absolute;inset-inline-start:0;color:var(--kit-brand)}
   .announcement-copy .announcement-more {height:auto;min-height:0;padding:0 2px;color:var(--kit-brand);font-size:12px;line-height:22px}
   .announcement-copy[data-collapsed="true"] .announcement-more {position:absolute;inset:auto 0 0 auto;background:var(--kit-popover)}
   .announcement-copy[data-collapsed="true"] .announcement-clip {
@@ -106,7 +101,6 @@
     .message-center-navigation nav small {margin:0}
     .message-center-content {padding:16px}
     .announcement-timeline {--announcement-indent:8px}
-    .announcement-copy-content li {padding-inline-start:16px}
     .announcement-copy-content {font-size:15px;line-height:22px}
   }
   .less-motion .announcement-clip {transition:none}

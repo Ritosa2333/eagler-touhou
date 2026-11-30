@@ -21,7 +21,7 @@
 | 游戏详情与设置 | [BookGameDetail](../app/components/launcher/BookGameDetail.tsx)、[MobileGameDetail](../app/components/launcher/MobileGameDetail.tsx) | 桌面详情和设置在书库右侧切换，手机使用全屏详情和设置。两端共用作品信息、收藏、进度和设置返回记录。详情页的本地资源管理分为游戏资源与存档和配置文件，支持导入、下载和删除。卸载游戏资源不删除存档。录像继续在游戏设置中管理。 |
 | 个人主页与统计 | [ProfilePreview](../app/components/launcher/ProfilePreview.tsx)、[ClearMatrix](../app/components/launcher/ClearMatrix.tsx)、[ProfileTh09Duels](../app/components/launcher/ProfileTh09Duels.tsx) | 关注、粉丝与好友数字打开独立列表，并选中对应分类。花映塚与全部作品单选切换，沿用切换前的滚动位置。个人主页复用只读通关表，未读取的作品显示灰度封面。花映塚的对局按日期排列，使用文字和颜色提示胜、负、平。逐局录像在对局卡内展开，播放复用 th09 多人版播放器。 |
 
-管理员可在公告页发布文字公告。内置版本公告及三语文案继续从 [announcements.ts](../app/components/launcher/announcements.ts) 读取。玩家登录后可在私信页按用户名打开会话，也可从其他玩家的个人主页发起会话。游戏详情的最后运行日期来自本机成功启动记录，时长和通关读取账号云存档统计。
+公告内容从账号服务读取，管理员可在公告页发布文字公告。玩家登录后可在私信页按用户名打开会话，也可从其他玩家的个人主页发起会话。游戏详情的最后运行日期来自本机成功启动记录，时长和通关读取账号云存档统计。
 
 [SpellCardArchive](../app/components/launcher/SpellCardArchive.tsx) 接收通关矩阵选中的机体与难度，默认选游玩次数最多的组合。当 th07 存档提供逐卡数据时，按关卡与 Midboss / Boss 显示收取图和列表。收取图以主题色亮度表达收率，进度条显示该关已收取的符卡数。悬停、键盘聚焦或触屏点按显示原始编号、符卡名称和收取次数。列表使用对齐的编号和次数列，手机把分组名移到行上方。未遇到的名字按原长度显示全角问号。 [th07 符卡编号与难度](https://github.com/y-iihoshi/ThScoreFileConverter/blob/main/ThScoreFileConverter.Core/Models/Th07/Definitions.cs)
 

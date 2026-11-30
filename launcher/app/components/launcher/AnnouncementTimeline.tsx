@@ -4,14 +4,12 @@ import {announcementKey, type PublishedAnnouncement} from '../../services/launch
 import {Button} from '../../ui/button';
 import {PublicAccountAvatar} from './AccountAvatar';
 import {BOOK_PREFERENCES_EVENT, readBookPreference, stringArray, writeBookPreference} from './book-preferences';
-import {announcements, type Announcement} from './announcements';
 
 const seenKey = 'announcements-read';
 const noPublished: readonly PublishedAnnouncement[] = [];
 const unread = (published: readonly PublishedAnnouncement[]) => {
   const seen = new Set(readBookPreference(seenKey, [], stringArray));
-  return announcements.filter(item => !seen.has(item.id)).length
-    + published.filter(item => !seen.has(announcementKey(item.id))).length;
+  return published.filter(item => !seen.has(announcementKey(item.id))).length;
 };
 function subscribeUnread(update: () => void) {
   window.addEventListener(BOOK_PREFERENCES_EVENT, update);
@@ -38,7 +36,7 @@ function RelativeTime({published}: {published: string}) {
     age >= 60000 ? format.format(-Math.floor(age / 60000), 'minute') : t('announcements.justNow')}</time>;
 }
 
-function AnnouncementCopy({entry, lines}: {entry: Announcement; lines: 6 | 10}) {
+function AnnouncementCopy({body, lines}: {body: string; lines: 6 | 10}) {
   const {t} = useLocale();
   const content = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState(false);
@@ -63,10 +61,7 @@ function AnnouncementCopy({entry, lines}: {entry: Announcement; lines: 6 | 10}) 
   return <div className="announcement-copy" data-collapsed={collapsed}>
     <div className="announcement-clip" style={{height: height.full ? (collapsed ? height.limit : height.full) : undefined}}>
       <div ref={content} className="announcement-copy-content">
-        {'body' in entry ? <p className="announcement-body">{entry.body}</p> : entry.groups.map(group => <div key={group.points.join('|')}>
-          {group.type && <strong lang="en">{group.type}</strong>}
-          <ul>{group.points.map(point => <li key={point}>{t(point)}</li>)}</ul>
-        </div>)}
+        <p className="announcement-body">{body}</p>
       </div>
     </div>
     {overflow && action(collapsed ? 'announcements.more' : 'announcements.less')}
@@ -76,20 +71,16 @@ function AnnouncementCopy({entry, lines}: {entry: Announcement; lines: 6 | 10}) 
 const timestamp = (value: string) => new Date(Date.parse(value) + 8 * 3600_000)
   .toISOString().slice(0, 19).replaceAll('-', '.').replace('T', ' ') + ' (UTC+8)';
 
-export function AnnouncementTimeline({recent = false, published = noPublished, includeLegacy = true, assetUrl}: {
-  recent?: boolean; published?: readonly PublishedAnnouncement[]; includeLegacy?: boolean; assetUrl: (path: string) => string;
+export function AnnouncementTimeline({recent = false, published = noPublished, assetUrl}: {
+  recent?: boolean; published?: readonly PublishedAnnouncement[]; assetUrl: (path: string) => string;
 }) {
   const {t} = useLocale();
-  const entries = useMemo((): readonly Announcement[] => {
-    const live = published.map(item => ({
+  const entries = useMemo(() => {
+    const sorted = [...published].sort((a, b) => b.publishedAt - a.publishedAt);
+    return (recent ? sorted.slice(0, 1) : sorted).map(item => ({
       ...item, id: announcementKey(item.id), published: new Date(item.publishedAt).toISOString(),
     }));
-    const oldestLive = live.at(-1)?.published;
-    const bundled = includeLegacy || !oldestLive ? announcements :
-      announcements.filter(item => item.published >= oldestLive);
-    const sorted = [...live, ...bundled].sort((a, b) => b.published.localeCompare(a.published));
-    return recent ? sorted.slice(0, 1) : sorted;
-  }, [published, recent, includeLegacy]);
+  }, [published, recent]);
   useEffect(() => {
     const seen = new Set(readBookPreference(seenKey, [], stringArray));
     const readCount = seen.size;
@@ -101,7 +92,7 @@ export function AnnouncementTimeline({recent = false, published = noPublished, i
       <PublicAccountAvatar username={entry.authorUsername} assetUrl={assetUrl} loading="lazy"/>
       <article>
         <RelativeTime published={entry.published}/>
-        <AnnouncementCopy entry={entry} lines={recent ? 6 : 10}/>
+        <AnnouncementCopy body={entry.body} lines={recent ? 6 : 10}/>
         <footer>{t('announcements.byline', {author: entry.author, time: timestamp(entry.published)})}</footer>
       </article>
     </li>)}
