@@ -70,14 +70,18 @@
   .private-message-controls small,.private-thread small {color:var(--kit-muted-foreground);font-size:12px;font-weight:400}
   .private-thread-list,.private-message-list {display:grid;gap:6px;list-style:none;padding:0;margin:0;min-width:0}
   .private-thread-list .private-thread {
-    position:relative;display:grid;justify-items:start;width:100%;min-width:0;height:auto;min-height:50px;
-    padding:8px 36px 8px 12px;white-space:normal;text-align:start
+    display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;justify-content:stretch;
+    justify-items:stretch;width:100%;min-width:0;height:auto;min-height:50px;
+    padding:8px 12px;white-space:normal;text-align:start
   }
-  .private-thread > span {max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .private-thread-identity,.private-thread-preview {grid-column:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .private-thread-identity {display:flex;align-items:baseline;gap:4px}
+  .private-thread-identity strong {min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--kit-foreground)}
+  .private-thread-identity small {flex:none;max-width:55%;overflow:hidden;text-overflow:ellipsis}
   .private-thread-preview {font-size:13px;color:var(--kit-muted-foreground)}
   .private-thread-badge {
-    position:absolute;inset:12px 9px auto auto;border-radius:99px;padding:2px 6px;
-    background:color-mix(in srgb,var(--kit-brand) 15%,transparent);color:var(--kit-brand)
+    grid-column:2;grid-row:1 / 3;align-self:center;border-radius:99px;padding:2px 6px;
+    background:color-mix(in srgb,var(--kit-brand) 15%,transparent);color:var(--kit-brand);font-variant-numeric:tabular-nums
   }
   .private-message-list > li {
     justify-self:start;width:fit-content;max-width:90%;min-width:0;
