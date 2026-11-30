@@ -26,7 +26,7 @@ import {DirectoryRoomDialog} from './components/directory/DirectoryRoomDialog';
 import {FirstUseNotice, DonationDialog, AppleRefreshDialog,
   type FirstUseNoticeHandle} from './components/notices';
 import {GameDataImportWindows} from './components/player/GameDataImportWindows';
-import {LoadingActivity} from './ui/loading-activity';
+import {LoadingActivity, LoadingCover} from './ui/loading-activity';
 import {GameInstallPage, GameInstallShortcut, GameInstallSidebarProgress} from './components/launcher/GameInstallProgress';
 import {RequestedGameInstallDialog} from './components/launcher/GameInstallDialog';
 import {LocalResourceManager} from './components/launcher/LocalResourceManager';
@@ -152,6 +152,7 @@ const diagnosticsDisabled = () => false;
 
 /** History stays active before the large replay view is requested or ready. */
 export function ReplayWorkspaceHost({session, products}: {session: BrowserSession; products?: readonly ProductId[]}) {
+  const {t} = useLocale();
   const navigation = useSurfaceNavigation(), model = session.getReplays()!;
   const files = useSyncExternalStore(model.subscribe,model.getSnapshot,model.getSnapshot);
   const routeOpen = navigation.infoDialogOpen('replayDialog'), routeVisible = useRef(false);
@@ -166,7 +167,7 @@ export function ReplayWorkspaceHost({session, products}: {session: BrowserSessio
     }
   },[routeOpen,model,files.open,files.productId,session.reportError]);
   // Once requested, the view keeps its layer IDs for nested Back/Forward entries.
-  return requested || routeOpen ? <Suspense><ReplayWorkspace session={session} products={products}/></Suspense> : null;
+  return requested || routeOpen ? <Suspense fallback={routeOpen ? <LoadingCover assetUrl={path => new URL(path, session.baseUrl).href} status={t('player.loading')} context="solo" wordmarkOnly/> : null}><ReplayWorkspace session={session} products={products}/></Suspense> : null;
 }
 
 function InlineMultiplayerDiagnostics({session}: {session: BrowserSession}) {

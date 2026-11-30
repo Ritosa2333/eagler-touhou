@@ -152,9 +152,11 @@ test('Back works before the lazy Replay chunk resolves, and Forward opens the re
   try {
     await started;
     assert.equal(view.container.querySelector('.replay-file-browser'), null, 'the delayed view has not mounted');
+    assert.ok(view.container.querySelector('.player-loading-cover'), 'the pending route shows its loading state');
     assert.deepEqual(f.events, ['model.open:th06'], 'the host starts listing before its view chunk is ready');
     await setRouteOpen(false);
     assert.equal(f.getSnapshot().open, false, 'browser Back closes the model while the chunk is pending');
+    assert.equal(view.container.querySelector('.player-loading-cover'), null, 'Back also removes the pending loading state');
     await React.act(async () => {replayChunk.release?.(); await new Promise(resolve => setTimeout(resolve, 0));});
     assert.equal(view.container.querySelector('.replay-file-browser'), null, 'resolving the chunk does not reopen the departed route');
 

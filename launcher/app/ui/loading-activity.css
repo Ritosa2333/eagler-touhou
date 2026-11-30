@@ -1,4 +1,5 @@
 @layer components {
+  .standalone-page-loading {display:grid;place-items:center;min-block-size:50vh;}
   .player-loading-cover {
     position:absolute;inset:0;z-index:1;display:grid;place-items:center;box-sizing:border-box;
     padding:16px;pointer-events:none;
@@ -15,7 +16,13 @@
     opacity:0;transition:opacity 280ms ease-out;
 
   }
-  .loading-activity[data-assets-ready="true"] {opacity:1;}
+  .loading-activity:is([data-assets-ready="true"],[data-assets-ready="fallback"]) {opacity:1;}
+  .loading-activity > .loading-scene,.loading-activity-status img {transition:opacity 280ms ease-out;}
+  .loading-activity[data-assets-ready="fallback"] > .loading-scene,
+  .loading-activity[data-assets-ready="fallback"] .loading-activity-status img {opacity:0;}
+  .loading-activity[data-assets-ready="fallback"] .loading-activity-status {opacity:1;}
+  .loading-activity[data-assets-ready="fallback"] .loading-activity-status > span {position:absolute;inset:0;display:grid;place-items:center;font:500 12px/1.5 var(--kit-font);}
+  body.less-motion :is(.loading-activity > .loading-scene,.loading-activity-status img) {transition:none;}
   .loading-activity[data-wordmark-only] {display:block;inline-size:100px;}
   .loading-activity[data-wordmark-only] .loading-activity-copy {display:block;}
   .loading-activity[data-wordmark-only] .loading-activity-status {inline-size:100%;opacity:1;}
@@ -26,7 +33,7 @@
     display:grid;grid-template-columns:minmax(0,1fr) 132px;align-items:center;
     inline-size:100%;gap:20px;min-inline-size:0;
   }
-  .loading-activity-status {grid-column:2;grid-row:1;display:block;inline-size:132px;opacity:.65;line-height:0;}
+  .loading-activity-status {position:relative;grid-column:2;grid-row:1;display:block;inline-size:132px;opacity:.65;line-height:0;}
   .loading-activity-status img {display:block;inline-size:100%;block-size:auto;}
   .loading-activity-status .loading-wordmark-still {display:none;}
   :root:not([data-book-theme="light"]) .loading-activity-status img {filter:invert(1);}
@@ -55,7 +62,7 @@
   :is(body.less-motion,.is-done) .loading-activity .loading-wordmark-still,
   .loading-activity[data-still] .loading-wordmark-still {display:block;}
   @media(prefers-reduced-motion:reduce) {
-    .loading-activity {transition:none;}
+    .loading-activity,.loading-activity > .loading-scene,.loading-activity-status img {transition:none;}
     .loading-activity .loading-wordmark-motion {display:none;}
     .loading-activity .loading-wordmark-still {display:block;}
   }

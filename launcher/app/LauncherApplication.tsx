@@ -28,6 +28,8 @@ import { BookGameStatistics, useBookGameStatistics } from './components/launcher
 import { GameFriends, SocialProvider } from './components/launcher/SocialSection';
 import { LobbySurface, type LobbySurfaceProps } from './components/launcher/LobbySurface';
 import { ProfileLoading } from './components/launcher/ProfileLoading';
+import { AccountPageLoading } from './components/launcher/AccountPageLoading';
+import { LoadingCover } from './ui/loading-activity';
 import { OptionsPanel } from './components/launcher/OptionsPanel';
 import { OptionsBackdrop } from './components/launcher/OptionsBackdrop';
 import { LobbyOptionsHost } from './components/launcher/LobbyOptionsHost';
@@ -348,7 +350,7 @@ function LauncherSurfaces({ host }: { host: LauncherHost }) {
     </OptionsPanel>
   );
   const editor = playerElement && navigation.surface === 'touch' && settings && (
-    <Suspense><TouchLayoutEditor
+    <Suspense fallback={<LoadingCover assetUrl={host.assetUrl} status={translate(host.locale, 'player.loading')} context="solo" wordmarkOnly/>}><TouchLayoutEditor
       playerElement={playerElement}
       model={host.touchLayout}
       settings={host.settings}
@@ -399,7 +401,7 @@ function LauncherSurfaces({ host }: { host: LauncherHost }) {
         data-page={page}
       >
         {accountPage ? (
-          <Suspense fallback={<main className="account-page" aria-busy="true"/>}><AccountPage /></Suspense>
+          <Suspense fallback={<AccountPageLoading/>}><AccountPage /></Suspense>
         ) : profilePage ? (
           <Suspense fallback={<ProfileLoading/>}><ProfilePage readLocalSaves={host.readLocalSaves} cloudSync={host.cloudSync} watchTh09Replay={host.watchTh09Replay}/></Suspense>
         ) : section === 'announcements' || section === 'messages' || section === 'replies' ? (

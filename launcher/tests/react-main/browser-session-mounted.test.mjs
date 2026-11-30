@@ -4294,6 +4294,38 @@ test('game settings open all sections by default and remember manual collapse', 
   assert.equal(node(settings+' #fileOptions .options-group-head').getAttribute('aria-expanded'),'false');
 });
 
+ test('loading artwork has readable fallback while assets stall and recovers after load',async()=>{
+  const element=env.document.createElement('div');
+  element.innerHTML='<strong class="loading-activity-status"><span class="sr-only">Loading</span><img src="https://assets.invalid/slow.svg"></strong>';
+  env.document.body.append(element);
+  const image=element.querySelector('img'), label=element.querySelector('span');
+  Object.defineProperty(image,'complete',{value:false,configurable:true});
+  Object.defineProperty(image,'naturalWidth',{value:128,configurable:true});
+  image.decode=()=>Promise.resolve();
+  const dispose=api.prepareLoadingActivity(element);
+  try {
+    await new Promise(resolve=>setTimeout(resolve,2100));
+    assert.equal(element.dataset.assetsReady,'fallback');
+    assert.equal(label.classList.contains('sr-only'),false);
+    image.dispatchEvent(new env.window.Event('load'));await tick();
+    assert.equal(element.dataset.assetsReady,'true');
+    assert.equal(label.classList.contains('sr-only'),true);
+  } finally {dispose();element.remove();}
+ });
+
+ test('loading artwork keeps its status when an asset fails',async()=>{
+  const element=env.document.createElement('div');
+  element.innerHTML='<strong class="loading-activity-status"><span class="sr-only">Loading</span><img src="https://assets.invalid/missing.svg"></strong>';
+  env.document.body.append(element);
+  const image=element.querySelector('img');
+  Object.defineProperty(image,'complete',{value:true});
+  Object.defineProperty(image,'naturalWidth',{value:0});
+  const dispose=api.prepareLoadingActivity(element);await tick();
+  assert.equal(element.dataset.assetsReady,'fallback');
+  assert.equal(element.querySelector('span').classList.contains('sr-only'),false);
+  dispose();element.remove();
+ });
+
  test('loading artwork waits for every decode and ignores disposal',async()=>{
   const element=env.document.createElement('div');env.document.body.append(element);
   const images=[0,1].map(i=>{const image=env.document.createElement('img');image.src='https://assets.invalid/'+i;Object.defineProperty(image,'complete',{value:false,configurable:true});Object.defineProperty(image,'naturalWidth',{value:128});element.append(image);return image;});

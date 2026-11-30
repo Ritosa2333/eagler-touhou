@@ -62,7 +62,7 @@ function AnnouncementCopy({body, lines, rich}: {body: string; lines: 6 | 10; ric
   return <div className="announcement-copy" data-collapsed={collapsed}>
     <div className="announcement-clip" style={{height: height.full ? (collapsed ? height.limit : height.full) : undefined}}>
       <div ref={content} className="announcement-copy-content">
-        {rich ? <Suspense><FeedbackMarkdown body={body}/></Suspense> : <p className="announcement-body">{body}</p>}
+        {rich ? <Suspense fallback={<p className="announcement-body">{body}</p>}><FeedbackMarkdown body={body}/></Suspense> : <p className="announcement-body">{body}</p>}
       </div>
     </div>
     {overflow && action(collapsed ? 'announcements.more' : 'announcements.less')}

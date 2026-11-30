@@ -35,16 +35,21 @@ function RotatingLoadingTip({context, initialIndex}: {context: LoadingContext; i
   return t(tips[index]);
 }
 
-/** Reveal one complete loading block after its images have settled and decoded. */
+/** Decode artwork before revealing it; slow or failed assets retain a readable status. */
 export function prepareLoadingActivity(element: HTMLElement) {
   const images = [...element.querySelectorAll<HTMLImageElement>('img[src]')];
-  let disposed = false, pending = images.length;
+  const label = element.querySelector('.loading-activity-status > span');
+  let disposed = false, pending = images.length, failed = false;
   const cleanups: Array<() => void> = [];
   element.dataset.assetsReady = 'false';
-  const reveal = () => {
-    if (!disposed && element.isConnected && !element.closest('.is-done')) element.dataset.assetsReady = 'true';
+  label?.classList.add('sr-only');
+  const reveal = (fallback = false) => {
+    if (disposed || !element.isConnected || element.closest('.is-done')) return;
+    element.dataset.assetsReady = fallback ? 'fallback' : 'true';
+    label?.classList.toggle('sr-only', !fallback);
   };
-  if (!pending) reveal();
+  const fallbackTimer = window.setTimeout(() => {if (pending) reveal(true);}, 2000);
+  if (!pending) {window.clearTimeout(fallbackTimer); reveal();}
   for (const image of images) {
     let settled = false;
     const ready = async () => {
@@ -55,7 +60,8 @@ export function prepareLoadingActivity(element: HTMLElement) {
       if (image.naturalWidth && typeof image.decode === 'function') {
         try {await image.decode();} catch { /* A failed image must not hold the loader forever. */ }
       }
-      if (--pending === 0) reveal();
+      failed ||= !image.naturalWidth;
+      if (--pending === 0) {window.clearTimeout(fallbackTimer); reveal(failed);}
     };
     if (image.complete) void ready();
     else {
@@ -64,7 +70,7 @@ export function prepareLoadingActivity(element: HTMLElement) {
       cleanups.push(() => {image.removeEventListener('load', ready); image.removeEventListener('error', ready);});
     }
   }
-  return () => {disposed = true; for (const cleanup of cleanups) cleanup();};
+  return () => {disposed = true; window.clearTimeout(fallbackTimer); for (const cleanup of cleanups) cleanup();};
 }
 
 interface LoadingActivityProps {
