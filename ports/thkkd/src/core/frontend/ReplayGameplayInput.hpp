@@ -50,7 +50,14 @@ template<class Memory>ReplayGameplayInputOutcome update_replay_gameplay_movement
    keys[3]=value&1u;keys[0]=(value>>1)&1u;keys[1]=(value>>2)&1u;keys[2]=(value>>3)&1u;
   }
  }
- if(memory.word(0xa8cd68)==1){result.dead_return=true;return result;}
+ if(memory.word(0xa8cd68)==1){
+  if(replay_variant&&memory.word(0xb4310c)==0){
+   const auto slow_binding=memory.word(0xa733f4);
+   const auto slow=counter(memory,physical,slow_binding,replay_variant,0x660585,slow_binding);
+   const auto value=memory.word(0xb43108);memory.word(0xb43108,value|slow*128u);
+  }
+  result.dead_return=true;return result;
+ }
  if(keys[0]&&keys[1])keys[0]=keys[1]=0;if(keys[2]&&keys[3])keys[2]=keys[3]=0;
  if(positive(keys[0]))memory.word(0xa8cdf0,memory.word(0xa8cdf0)+8u);else if(positive(keys[1]))memory.word(0xa8cdf0,memory.word(0xa8cdf0)+4u);
  const auto slow_binding=memory.word(0xa733f4);result.input.slow=counter(memory,physical,slow_binding,replay_variant,0x660585,slow_binding);
