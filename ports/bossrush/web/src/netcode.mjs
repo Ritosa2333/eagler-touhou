@@ -48,6 +48,7 @@ export const MSG = {
   SESSION: 15,  // Hello/Ready 两阶段会话契约（packText JSON）
   PAUSE: 16,    // 本机进入暂停（packInput，frame=本地逻辑帧）
   RESUME: 17,   // 本机解除暂停（packInput，frame=本地逻辑帧）
+  PACING: 18,   // AdonisPhase 16 帧窗口样本（走 packText 的 28B ADP 编码，base64 JSON）
 };
 import { RouteMonitor } from './route_monitor.mjs';
 import { RouteHandoff } from './route_handoff.mjs';
@@ -109,25 +110,27 @@ export function unpackInput(buf) {
  *   [0]    type = MSG.INPUT_BATCH
  *   [1]    player
  *   [2]    count (u8, 1..MAX_BATCH=32)
- *   [3]    frameAdvantage (i8, 本端领先对端的帧数, 可负)
- *   [4..7] ackSequence (u32) —— 已确认收到的对端最大帧号
- *   [8..]  count × [baseFrame:u32 LE + keys:u8] = 5 字节/帧
+ *   [3..4] frameAdvantage (i16 LE) —— senderFrame - peerFrame（本端时钟领先对端的帧数，可负）
+ *   [5..8] ackSequence (u32) —— 已确认收到的对端最大帧号
+ *   [9..]  count × [baseFrame:u32 LE + keys:u8] = 5 字节/帧
  * 冗余尾：发送方把「对端 ack 之后的所有本地帧」都带上，某帧丢包时下一包补上，
  * 不需要可靠重传通道；确认前沿让接收方知道哪些帧已被对方采信。
+ * frameAdvantage 对齐 eagler NetplayProtocol.hpp：int16 时钟优势，仅喂墙钟 pacing/
+ * 诊断，绝不参与确定性逻辑（不是「未确认积压量」那种被误用的语义）。
  */
 export const MAX_INPUT_BATCH = 32;
 export function packInputBatch(player, ackSequence, frameAdvantage, frames) {
   const list = (frames && frames.length ? frames : []).slice(-MAX_INPUT_BATCH);
-  const buf = new ArrayBuffer(8 + 5 * list.length);
+  const buf = new ArrayBuffer(9 + 5 * list.length);
   const v = new DataView(buf);
   v.setUint8(0, MSG.INPUT_BATCH);
   v.setUint8(1, player & 0xff);
   v.setUint8(2, list.length & 0xff);
-  v.setInt8(3, Math.max(-128, Math.min(127, frameAdvantage | 0)));
-  v.setUint32(4, ackSequence >>> 0, true);
+  v.setInt16(3, Math.max(-32768, Math.min(32767, frameAdvantage | 0)), true);
+  v.setUint32(5, ackSequence >>> 0, true);
   for (let i = 0; i < list.length; i++) {
     const row = list[i];
-    const off = 8 + 5 * i;
+    const off = 9 + 5 * i;
     v.setUint32(off, (row.frame >>> 0), true);
     v.setUint8(off + 4, row.keys & 0xff);
   }
@@ -137,23 +140,23 @@ export function packInputBatch(player, ackSequence, frameAdvantage, frames) {
 /** 解包输入批次；长度/类型非法返回 null。返回 {player,count,frameAdvantage,ackSequence,frames:[{frame,keys}]} */
 export function unpackInputBatch(buf) {
   const bytes = buf instanceof ArrayBuffer ? new Uint8Array(buf) : buf;
-  if (!bytes || bytes.byteLength < 8) return null;
+  if (!bytes || bytes.byteLength < 9) return null;
   const v = bytes instanceof DataView ? bytes : new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (v.getUint8(0) !== MSG.INPUT_BATCH) return null;
   const count = v.getUint8(2);
   if (count < 1 || count > MAX_INPUT_BATCH) return null;
-  if (bytes.byteLength !== 8 + 5 * count) return null;
+  if (bytes.byteLength !== 9 + 5 * count) return null;
   const frames = [];
   for (let i = 0; i < count; i++) {
-    const off = 8 + 5 * i;
+    const off = 9 + 5 * i;
     frames.push({ frame: v.getUint32(off, true), keys: v.getUint8(off + 4) });
   }
   return {
     type: MSG.INPUT_BATCH,
     player: v.getUint8(1),
     count,
-    frameAdvantage: v.getInt8(3),
-    ackSequence: v.getUint32(4, true),
+    frameAdvantage: v.getInt16(3, true),
+    ackSequence: v.getUint32(5, true),
     frames,
   };
 }
@@ -318,6 +321,7 @@ export class NetPeer {
     this._gateCbs = [];
     this._sessionCbs = [];           // SessionGate 握手（Hello/Ready/propose/accept/commit）
     this._pauseCbs = [];             // 对端进入/解除暂停
+    this._pacingCbs = [];            // AdonisPhase 16 帧窗口样本（对端 → 本端）
     this._session = null;            // 最近一次会话控制消息 {phase, contract}
     this.paused = false;             // 对端是否已暂停（本地据此停帧步进）
     this.lastPos = null;             // 最近收到的对端位置 {frame, player, x, y}
@@ -339,6 +343,15 @@ export class NetPeer {
     this._lastBatchSendMs = 0;
     this._batchInterval = 2;         // 兼容旧字段（不再用于节奏，仅保留接口）
     this._sendTick = 0;
+    // ---- repair lane 雏形（对齐 eagler SessionChannel.cpp:125-216）----
+    // 常规输入走 32ms 冗余尾；若停滞 >=250ms 且仍有未确认尾、或对端在重发
+    // （peerNeedsAck），则用同一条可靠 DC 发一个带 ack 的 repair 批次，
+    // 让孤立丢帧/纯 ACK 丢包在双方都无法推进时仍可恢复。
+    this._repairIntervalMs = 250;
+    this._lastRepairMs = 0;
+    this._repairFrontier = -1;       // 上次 repair 时的确认前沿
+    this._peerNeedsAck = false;      // 对端正在重发输入 → 我方需主动回 ACK
+    this.stats.repairs = 0;
     this.delayFrames = 2;            // host 下发的统一输入延迟；开局后应锁定
     this._heartbeat = null;
 
@@ -583,14 +596,23 @@ export class NetPeer {
         const safeAck = Math.min(batch.ackSequence >>> 0, ackCeiling);
         if (safeAck > this.remoteAck) this.remoteAck = safeAck;
         this._ackCbs.forEach((cb) => cb(this.remoteAck, 0));
-        // 帧优势：本端 - 对端（正数=本端领先）。
+        // repair lane：对端在重发输入说明我方的 ACK 可能丢了，标记需要主动回 ACK
+        // （对齐 eagler peerNeedsAck，防纯 ACK 丢包导致的退休死锁）。
+        if (batch.frames && batch.frames.length) this._peerNeedsAck = true;
+        // 帧优势（eagler 语义）：发送方填 senderFrame - 其视角的对端帧；
+        // 接收方取负得到「本端 - 对端」。仅用于墙钟诊断/pacing，绝不进确定性逻辑。
         this.frameAdvantage = -batch.frameAdvantage;
         // 冗余尾逐帧回吐：重复帧无害（buffer.push 幂等覆盖同一 frame）。
+        let maxRecvFrame = -1;
         for (const row of batch.frames) {
           this.stats.recv++;
           if (row.frame > this.stats.lastFrame) this.stats.lastFrame = row.frame;
+          if (row.frame > maxRecvFrame) maxRecvFrame = row.frame;
           this._inputCbs.forEach((cb) => cb(row.frame, batch.player, row.keys));
         }
+        // 批里的输入也要逐批 ACK：否则对端收不到确认会一直重发整条尾
+        // （对齐 eagler SendInputs 收到 inputCount>0 必须回 ACK）。
+        if (maxRecvFrame >= 0) this.sendAck(maxRecvFrame);
         return;
       }
       const p = unpackInput(ev.data);
@@ -682,6 +704,13 @@ export class NetPeer {
         this.paused = p.type === MSG.PAUSE;
         this._rememberControl('pause', { paused: this.paused, frame: p.frame });
         this._pauseCbs.forEach((cb) => cb(this.paused, p.frame, p.player));
+      } else if (p.type === MSG.PACING) {
+        // 对齐 eagler AdonisPhase：对端 16 帧窗口样本（28B ADP 编码）走 JSON base64。
+        const t = unpackText(ev.data);
+        if (!t) { this.stats.dropped++; return; }
+        let sample = null;
+        try { sample = JSON.parse(t.text); } catch { this.stats.dropped++; return; }
+        this._pacingCbs.forEach((cb) => cb(sample, p.player));
       }
     };
     ch.onclose = () => { this.ready = false; };
@@ -698,6 +727,7 @@ export class NetPeer {
   onGate(cb) { this._gateCbs.push(cb); return this; }
   onSession(cb) { this._sessionCbs.push(cb); return this; }
   onPause(cb) { this._pauseCbs.push(cb); return this; }
+  onPacing(cb) { this._pacingCbs.push(cb); return this; }
 
   // ---- 时序（阶段 3E） --------------------------------------------------
   _addRttSample(ms) {
@@ -1069,6 +1099,24 @@ export class NetPeer {
     return true;
   }
 
+  /**
+   * 对齐 eagler AdonisPhase：发一个 16 帧窗口样本（28B ADP 编码 → base64 → JSON）。
+   * packText 的 payload 上限 4096，28B base64 远小于此。字段名 s=样本字节的 base64。
+   */
+  sendPacing(sampleBytes) {
+    if (!this.dc || this.dc.readyState !== 'open') return false;
+    let b64;
+    if (typeof Buffer !== 'undefined' && Buffer.from) {
+      b64 = Buffer.from(sampleBytes).toString('base64');
+    } else {
+      let bin = '';
+      const bytes = new Uint8Array(sampleBytes.buffer || sampleBytes, sampleBytes.byteOffset || 0, sampleBytes.byteLength);
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      b64 = btoa(bin);
+    }
+    return this.sendText(MSG.PACING, JSON.stringify({ s: b64 }));
+  }
+
   /** 定时 ping（毫秒）；返回停止函数。心跳只是采样，不影响游戏帧。 */
   startHeartbeat(intervalMs = 1000) {
     this.stopHeartbeat();
@@ -1078,9 +1126,9 @@ export class NetPeer {
     // 未确认输入仍按 32ms 补发，避免孤立丢帧让两端都无法推进（对齐 eagler
     // SessionChannel::SendInputs 的 inputResendMs，不依赖帧率）。
     this._resendPump = setInterval(() => {
-      if (this.dc && this.dc.readyState === 'open' && this._outInputs.length) {
-        this._sendInputBatch();
-      }
+      if (!this.dc || this.dc.readyState !== 'open') return;
+      if (this._outInputs.length) this._sendInputBatch();
+      this._maybeRepair();
     }, this._inputResendMs);
     return () => this.stopHeartbeat();
   }
@@ -1146,6 +1194,9 @@ export class NetPeer {
       rtt: this.rtt,
       samples: this._rttSamples.length,
       remoteAck: this.remoteAck,
+      // eagler 语义：本端 - 对端的帧时钟优势（i16），仅供墙钟 pacing/诊断；
+      // 绝不参与确定性输入延迟计算（那由 D/P SessionGate 决定）。
+      frameAdvantage: this.frameAdvantage,
       delayFrames: this.delayFrames,
       suggestedDelay: this.rtt == null ? 2 : Math.max(2, Math.ceil((this.rtt / 2) / (1000 / 60)) + 1),
       route: this.getRouteSnapshot(),
@@ -1245,12 +1296,45 @@ export class NetPeer {
       expect = row.frame + 1;
     }
     if (!tail.length) return false;
-    // 帧优势：本端已发最大帧 - 对端确认最大帧（clamp 到 i8）。
-    const adv = this.remoteAck >= 0 ? (maxSent - this.remoteAck) : 0;
+    // 帧优势（eagler senderFrame-peerFrame 语义）：本端下一帧 - 对端已确认前沿。
+    // clamp 到 i16，仅喂墙钟 pacing/诊断；不再用「未确认积压」这种无消费者的语义。
+    const senderFrame = maxSent + 1;
+    const peerFrame = this.remoteAck >= 0 ? this.remoteAck : senderFrame;
+    const adv = Math.max(-32768, Math.min(32767, senderFrame - peerFrame));
     const ack = this.remoteAck >= 0 ? this.remoteAck : 0;
     this.dc.send(packInputBatch(this.player, ack, adv, tail));
     this.stats.sent++;
     this._lastBatchSendMs = Date.now();
+    return true;
+  }
+
+  /**
+   * repair lane 雏形（对齐 eagler SessionChannel.cpp:125-216 / :199-210）：
+   * 当「仍有未确认输入尾」或「对端在重发（peerNeedsAck）」且距上次 repair >=250ms，
+   * 主动发一个带有 ACK 的 repair 批次。当前 BRO 整条 DC 已是 reliable+ordered，
+   * 这里复用同一条 DC（不做物理 lane 分离，避免队头阻塞加重），目的只是给停滞的
+   * 未确认尾一次有界可靠副本，并让纯 ACK 丢包能被对端感知。
+   * 注意：repair 不以帧计数触发，完全按墙钟（停帧/后台节流时也跑）。
+   */
+  _maybeRepair() {
+    if (!this.dc || this.dc.readyState !== 'open') return false;
+    const now = Date.now();
+    if (now - this._lastRepairMs < this._repairIntervalMs) return false;
+    const frontier = this.remoteAck;
+    const hasUnackedTail = this._outInputs.length > 0 && this._lastSentFrame > frontier;
+    const frontierStalled = frontier === this._repairFrontier;
+    if (!hasUnackedTail && !(this._peerNeedsAck && frontierStalled)) return false;
+    // 发一个带 ACK 的 repair 批次（复用冗余尾构造；_sendInputBatch 内部会设 _lastBatchSendMs）。
+    const sent = this._sendInputBatch();
+    if (!sent && this._peerNeedsAck) {
+      // 没有输入尾也要回纯 ACK：packText 的单帧 ACK 足够让对端推进确认前沿。
+      this.dc.send(packInput(MSG.ACK, this.player, Math.max(0, frontier), 0));
+      this.stats.sent++;
+    }
+    this._lastRepairMs = now;
+    this._repairFrontier = frontier;
+    this._peerNeedsAck = false;
+    this.stats.repairs++;
     return true;
   }
 

@@ -33,6 +33,7 @@ import { InputBuffer, InputClock, makeAdaptivePredict } from './input_buffer.mjs
 import { ReplayArchive } from './replay_archive.mjs';
 import { RollbackJournal } from './rollback.mjs';
 import { OutputQueue } from './output_queue.mjs';
+import { AdonisPhase, encodeAdonisPhaseSample, decodeAdonisPhaseSample } from './pacing.mjs';
 
 const KEY_NAMES = Object.keys(KEY_BIT);
 
@@ -268,6 +269,19 @@ export class BROMultiplayer {
       stalled: false,
       stallFrames: 0,       // 本轮连续停帧数
       totalStalls: 0,       // 累计进入停帧次数
+    };
+
+    // ---- 运行期墙钟自适应（对齐 eagler AdonisPhase） ----
+    // post-D/P：按「到期 vs 到达」的 16 帧窗口统计，产出 TakeDelayMs 从累计墙钟
+    // 扣除（不改 1/60 步长）。pacing 是网络状态，与 sessionId 绑定；未在
+    // SessionGate commit 前不启用（协议 ABI 未对齐不该互相校正）。
+    this.pacing = {
+      enabled: opts.pacing !== false,
+      phase: new AdonisPhase(),
+      sessionId: 0,
+      predictionFrames: 0, // 由 D/P commit 的 P 注入
+      started: false,
+      samplesSent: 0, samplesRecv: 0, adjustments: 0,
     };
 
     // ---- 轻量快照 / 回滚（阶段 3K，opt-in） ----
@@ -756,6 +770,8 @@ export class BROMultiplayer {
           this.clock.setDelay(msg.dp.D);
         }
         this.emit('session-commit', { dp: msg.dp });
+        // client 也在同一 sessionId/P 下启动墙钟自适应（两端样本才对得上）。
+        this.startPacing(sg.contract, sg.dp);
       }
       return;
     }
@@ -769,7 +785,87 @@ export class BROMultiplayer {
     sg.phase = 'committed';
     this._sendSession({ phase: 'commit', dp: sg.dp });
     this.emit('session-commit', { dp: sg.dp });
+    // 会话契约对齐后才启动运行期墙钟自适应；P 由 D/P commit 注入。
+    this.startPacing(sg.contract, sg.dp);
     return true;
+  }
+
+  // ---- 运行期墙钟自适应（对齐 eagler AdonisPhase） ------------------------
+  /** 会话 commit 后启动 pacing：绑定 sessionId，注入预测额度 P（≤2）。 */
+  startPacing(contract, dp) {
+    const pc = this.pacing;
+    if (!pc || !pc.enabled) return false;
+    const sid = contract && contract.sessionId ? contract.sessionId
+      : (this.sessionGate.contract && this.sessionGate.contract.sessionId);
+    // sessionId 要能塞进 u64：room 字符串先稳定 hash 成一个正整数。
+    let id = 0;
+    if (typeof sid === 'number' && Number.isFinite(sid)) id = sid >>> 0 || 1;
+    else if (sid) {
+      const str = String(sid);
+      let h = 2166136261 >>> 0;
+      for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+      id = h || 1;
+    }
+    if (!id || this.maxPlayers < 2 || this.player >= this.maxPlayers) return false;
+    const pred = Math.min(2, Math.max(0, Number.isFinite(dp && dp.P) ? (dp.P | 0) : 0));
+    pc.predictionFrames = pred;
+    pc.sessionId = id;
+    const ok = pc.phase.reset(id, this.player, this.maxPlayers, pred);
+    pc.started = ok;
+    return ok;
+  }
+
+  /** 本帧到期时刻（墙钟微秒）。放在 tick 开头，且不覆盖重放/回滚。 */
+  _pacingObserveDue(wallFrame) {
+    const pc = this.pacing;
+    if (!pc || !pc.started) return;
+    const nowUs = BigInt(Math.round((typeof performance !== 'undefined' && performance.now)
+      ? performance.now() * 1000 : Date.now() * 1000));
+    pc.phase.observeDue(wallFrame | 0, nowUs);
+    const s = pc.phase.pollLocalSample();
+    if (s && this.net && typeof this.net.sendPacing === 'function') {
+      const bytes = encodeAdonisPhaseSample(s);
+      if (bytes && this.net.sendPacing(bytes)) pc.samplesSent++;
+    }
+  }
+
+  /** 收到远端某帧输入时记到达时刻（first-write-wins，重传不改）。 */
+  _pacingObserveArrival(peer, frame) {
+    const pc = this.pacing;
+    if (!pc || !pc.started) return;
+    const nowUs = BigInt(Math.round((typeof performance !== 'undefined' && performance.now)
+      ? performance.now() * 1000 : Date.now() * 1000));
+    pc.phase.observeArrival(peer | 0, frame | 0, nowUs);
+  }
+
+  /** 对端 16 帧窗口样本 → 本地相位器；可能产出墙钟校正额度。 */
+  _pacingReceive(sample, peer) {
+    const pc = this.pacing;
+    if (!pc || !pc.started || !sample) return;
+    const bytes = sample.s;
+    if (typeof bytes !== 'string') return;
+    let raw;
+    try {
+      if (typeof Buffer !== 'undefined' && Buffer.from) raw = Buffer.from(bytes, 'base64');
+      else {
+        const bin = atob(bytes);
+        raw = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) raw[i] = bin.charCodeAt(i);
+      }
+    } catch { return; }
+    const s = decodeAdonisPhaseSample(raw);
+    if (!s) return;
+    pc.samplesRecv++;
+    const before = pc.phase.adjustments();
+    pc.phase.receiveSample(s);
+    pc.adjustments += pc.phase.adjustments() - before;
+  }
+
+  /** 外层调度器每帧取一次：从累计墙钟扣，一次性消费（8ms 上限由 phase 保证）。 */
+  takePacingDelayMs() {
+    const pc = this.pacing;
+    if (!pc || !pc.started) return 0;
+    return pc.phase.takeDelayMs();
   }
 
   // ---- 暂停同步（对齐 eagler net-pause） --------------------------------
@@ -1148,6 +1244,8 @@ export class BROMultiplayer {
   tick(frame) {
     const f = Number(frame) | 0;
     this.gate.lastWallFrame = Math.max(this.gate.lastWallFrame, f);
+    // 运行期墙钟自适应：本帧到期时刻 + 尝试发一个 16 帧窗口样本（对齐 eagler）。
+    this._pacingObserveDue(f);
     this.call('BRO_net_tick', f);
     const keys = this.getLocalKeysByte();
 
@@ -1572,6 +1670,8 @@ export class BROMultiplayer {
     });
 
     this.net.onInput((frame, who, keys) => {
+      // 运行期墙钟自适应：记录该帧真实到达时刻（重传/回滚不改）。
+      this._pacingObserveArrival(who, frame);
       // 按帧号入缓冲，不按到达顺序直接写 KeyState —— 这是帧同步的核心。
       this.buffer.push(who, frame, keys);
       // 3X：远端真值回填长归档对应帧的槽（tick 时该帧远端值可能尚未到达）。
@@ -1651,6 +1751,11 @@ export class BROMultiplayer {
         // 形成反馈环（一端恢复后另一端卡在暂停）。锁步只需冻结帧步进，
         // 暂停菜单保持各端本地显示即可。
       });
+    }
+
+    // ---- 运行期墙钟自适应（对齐 eagler AdonisPhase）：对端 16 帧窗口样本 ----
+    if (typeof this.net.onPacing === 'function') {
+      this.net.onPacing((sample, who) => this._pacingReceive(sample, who));
     }
 
     if (typeof this.net.onDigest === 'function') {

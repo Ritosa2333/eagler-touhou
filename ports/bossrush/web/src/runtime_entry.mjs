@@ -370,12 +370,26 @@ export async function startBRO(options = {}) {
           stepped++;
         }
       } else if (netplay) {
+        // 对齐 eagler AdonisPhase：运行期由「到期 vs 到达」的 16 帧窗口统计给出
+        // 一个应扣除的墙钟额度（TakeDelayMs）。只从累计 WALL 时间扣，不改固定
+        // 1/60 仿真步长，也不叠加旧的比例 pacer（AdonisTiming.hpp:130-133）。
+        // 单次上限 8ms 由 phase 内部 clamp，这里再夹一道防御。
+        let paceDelayMs = 0;
+        if (typeof netplay.takePacingDelayMs === 'function') {
+          try {
+            paceDelayMs = Math.max(0, Math.min(8, netplay.takePacingDelayMs() || 0));
+          } catch { /* 无 pacing 样本则退化为不校正 */ }
+        }
+        if (paceDelayMs > 0) accumulator = Math.max(0, accumulator - paceDelayMs);
+
         // 单机/普通分支每 rAF 最多补 4 帧；联机分支额外做「帧优势追赶」：
         // 后台窗口 rAF 被节流（甚至降到 1Hz），若仍按 4 帧/rAF，就会永远
         // 追不上前台对端——表现为「收到了对端输入却不推进、看起来不动」。
         // 用对端已确认的最大帧号（lastRemoteFrame）作为追赶目标，每 rAF 额外
         // 补最多 CATCHUP_MAX 帧，把差距摊到若干个 rAF 内 drains，避免一次
         // 性灌入上千帧卡住主线程。
+        // 收敛：pacing 本帧要求「放慢」时不做额外追赶，否则刚扣掉的墙钟额度
+        // 会被追赶立刻补回，等于没校正（对齐 eagler「只缩放墙钟不改步长」）。
         const CATCHUP_MAX = 30;
         let frameTarget = -1;
         try {
@@ -412,7 +426,7 @@ export async function startBRO(options = {}) {
         // 帧优势追赶：本地落后对端超过 2 帧时，额外补帧（不消耗 accumulator，
         // 因为被节流的 rAF 根本攒不出那么多时间步）。落后越多补得越多，
         // 但每 rAF 有 CATCHUP_MAX 上限，保证主线程不会被单次大批量重放卡死。
-        if (frameTarget >= 0) {
+        if (frameTarget >= 0 && paceDelayMs === 0) {
           let behind = frameTarget - runtime.frames - 2;
           while (behind > 0 && stepped < 4 + CATCHUP_MAX) {
             if (!stepOne()) break;
