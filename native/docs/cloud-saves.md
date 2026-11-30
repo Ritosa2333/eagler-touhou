@@ -41,4 +41,4 @@
 
 重新定位到与既有 Windows 原作文件记录一致的回归样本：`score.dat` 为 3000 字节，`th9_01.rpy` 为 15562 字节。当前源码通过两项现有测试，覆盖带文件元数据和 SHA-256 校验的云存档 ZIP 恢复、本机字节读回，以及存档录像导入导出、重名处理、中文目录移动和单机／联机隔离。两份原档的校验值均未改变。[输入校验值与结果](evidence/windows/cloud-file-recheck.json)
 
-复现时将 `TOUHOU_CAPTURE_TH09_SCORE`、`TOUHOU_CAPTURE_TH09_REPLAY` 指向这批原档，`TOUHOU_CAPTURE_SCRATCH` 指向项目源码外的专用临时目录。运行 `flutter test test/cloud_saves_test.dart --plain-name "verified cloud ZIP round-trips a real th09 save" --concurrency=1` 和 `flutter test tools/verify_game_files_test.dart --concurrency=1`。系统选择器和正式账号上传另作验收，附带的 th10、th15 样例只验证目录隔离与 ZIP 封装规则。
+复现时将 `TOUHOU_CAPTURE_TH09_SCORE`、`TOUHOU_CAPTURE_TH09_REPLAY` 指向这批原档，`TOUHOU_CAPTURE_SCRATCH` 指向项目源码外的专用临时目录。运行 `flutter test test/cloud_save/cloud_saves_test.dart --plain-name "verified cloud ZIP round-trips a real th09 save" --concurrency=1` 和 `flutter test tools/verify_game_files_test.dart --concurrency=1`。系统选择器和正式账号上传另作验收，附带的 th10、th15 样例只验证目录隔离与 ZIP 封装规则。

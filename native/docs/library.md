@@ -176,7 +176,7 @@ Windows 控件渲染以 iOS 平台行为覆盖运行 390 × 844 和 834 × 844 �
 
 取消返回的 36 组整页截图与各自起始图完全一致。[回书架后的画面](evidence/flutter/ios-back-returned-library.png)保留原滚动。根页底部导航已归入根页 Scaffold，由外层 ShellRoute 承接详情和设置，桌面侧栏留在该页面栈之外。390 px 的返回松手帧中，导航已在 y = 778、高 66 px 的目标位置，与书架一起露出。[原先的松手帧](evidence/flutter/ios-back-navigation-before.png) | [调整后的松手帧](evidence/flutter/ios-back-navigation-after.png)。这些检查不代表整套界面已通过视觉验收。
 
-重新采集时设置 `TOUHOU_IOS_BACK_CAPTURE` 为任务临时目录，`TOUHOU_NAV_TRACE` 使用同一目录，再运行 `flutter test test/launcher_navigation_test.dart --plain-name "iOS edge-back" --concurrency=1`。截图用 Microsoft YaHei 代替 Apple 字体，仅用于动效和遮挡对照。采样时间来自测试时钟，包含人为停留的手势时间。iOS 设备或模拟器、Apple 字体、真实帧率、自定义图片背景及覆盖页面时即时改变减少动画偏好仍待验证。
+重新采集时设置 `TOUHOU_IOS_BACK_CAPTURE` 为任务临时目录，`TOUHOU_NAV_TRACE` 使用同一目录，再运行 `flutter test test/app/launcher_navigation_test.dart --plain-name "iOS edge-back" --concurrency=1`。截图用 Microsoft YaHei 代替 Apple 字体，仅用于动效和遮挡对照。采样时间来自测试时钟，包含人为停留的手势时间。iOS 设备或模拟器、Apple 字体、真实帧率、自定义图片背景及覆盖页面时即时改变减少动画偏好仍待验证。
 
 ## 分组动效
 

@@ -2,7 +2,7 @@
 
 桌面和移动启动器，布局和功能基准是网页提交 85941f0d56。游戏本体由统一原生入口预留。
 
-当前设计还原集中于书架、游戏详情、单作设置和联机大厅，均覆盖桌面与手机。个人主页和全部账号界面使用正式站应用内网页，旧 Flutter 页面已归档。消息、云存档和联机配套继续支持，可复用网页；其余独立页面已归档并改用网页，详见[交付范围](docs/baseline.md#当前交付范围)。
+当前设计还原集中于书架、游戏详情、单作设置和联机大厅，均覆盖桌面与手机。个人主页和全部账号界面使用正式站应用内网页，旧 Flutter 页面已归档。消息、云存档和联机配套继续支持，可复用网页；其余独立页面已归档并改用网页，详见[交付范围](docs/baseline.md#当前交付范围)。代码结构、分层与测试布局见[架构](docs/architecture.md)。
 
 ## 本地运行
 
@@ -70,45 +70,45 @@ Windows 上项目和 Pub 缓存跨盘时，两个插件的 Kotlin 增量缓存�
 
 Flutter 控件图像在 Windows 下复现。将 `TOUHOU_CAPTURE_DIR` 指向截图目录，将 `TOUHOU_CAPTURE_FONTS` 指向 Flutter SDK 的 `bin/cache/artifacts/material_fonts`。在 `native/` 执行 `flutter test tools/capture_native_baseline_test.dart --concurrency=1`。游客公告从正式站读取，截图数据随公告内容变化。
 
-过渡中间帧使用 `TOUHOU_MOTION_CAPTURE` 和 `TOUHOU_CAPTURE_FONTS`，运行 `flutter test test/launcher_navigation_test.dart --concurrency=1`。将 `TOUHOU_NAV_TRACE` 指到同一目录可同时输出坐标记录。
+过渡中间帧使用 `TOUHOU_MOTION_CAPTURE` 和 `TOUHOU_CAPTURE_FONTS`，运行 `flutter test test/app/launcher_navigation_test.dart --concurrency=1`。将 `TOUHOU_NAV_TRACE` 指到同一目录可同时输出坐标记录。
 
-侧栏与设置折叠使用 `TOUHOU_UNFOLD_CAPTURE`、`TOUHOU_NAV_TRACE` 和 `TOUHOU_CAPTURE_FONTS`。运行 `flutter test test/launcher_navigation_test.dart --name "Sidebar fold|Settings fold" --concurrency=1`，记录普通、站内减少动画和系统减少动画。Prism 依赖固定到 FlClash 使用的提交，排版尺寸由应用显式配置。
+侧栏与设置折叠使用 `TOUHOU_UNFOLD_CAPTURE`、`TOUHOU_NAV_TRACE` 和 `TOUHOU_CAPTURE_FONTS`。运行 `flutter test test/app/launcher_navigation_test.dart --name "Sidebar fold|Settings fold" --concurrency=1`，记录普通、站内减少动画和系统减少动画。Prism 依赖固定到 FlClash 使用的提交，排版尺寸由应用显式配置。
 
-主题与背景的网页场景为 `background-settings`。Flutter 设置 `TOUHOU_APPEARANCE_CAPTURE` 和 `TOUHOU_CAPTURE_FONTS`，运行 `flutter test test/launcher_background_test.dart --concurrency=1`。
+主题与背景的网页场景为 `background-settings`。Flutter 设置 `TOUHOU_APPEARANCE_CAPTURE` 和 `TOUHOU_CAPTURE_FONTS`，运行 `flutter test test/appearance/launcher_background_test.dart --concurrency=1`。
 
-大字号布局运行 `flutter test test/launcher_text_scale_test.dart --concurrency=1`，覆盖 150% 和 200% 的三语导航、详情、设置与返回。Windows 验收加载实际系统字体检查断词。需要截图时，先创建输出目录，再设置 `TOUHOU_TEXT_SCALE_CAPTURE` 和 `TOUHOU_CAPTURE_FONTS`。[排版验收](docs/appearance.md#大字号与换行)
+大字号布局运行 `flutter test test/app/launcher_text_scale_test.dart --concurrency=1`，覆盖 150% 和 200% 的三语导航、详情、设置与返回。Windows 验收加载实际系统字体检查断词。需要截图时，先创建输出目录，再设置 `TOUHOU_TEXT_SCALE_CAPTURE` 和 `TOUHOU_CAPTURE_FONTS`。[排版验收](docs/appearance.md#大字号与换行)
 
-共用头像运行 `flutter test test/account_avatar_test.dart test/account_transport_test.dart --concurrency=1`。需要公告入口截图时，设置 `TOUHOU_AVATAR_CAPTURE` 和 `TOUHOU_CAPTURE_FONTS`，输出目录须已存在。图片使用目录内机体样例，HTTP 检查在本机运行。[头像验收](docs/inbox.md#共用头像回归)
+共用头像运行 `flutter test test/account/account_avatar_test.dart test/account/account_transport_test.dart --concurrency=1`。需要公告入口截图时，设置 `TOUHOU_AVATAR_CAPTURE` 和 `TOUHOU_CAPTURE_FONTS`，输出目录须已存在。图片使用目录内机体样例，HTTP 检查在本机运行。[头像验收](docs/inbox.md#共用头像回归)
 
 账号、个人主页、资料编辑及裁切统一使用正式站应用内网页，旧 Flutter 专用测试和采集工具已归档。当前 Windows 网页与容器检查使用 `integration_test/account_window_test.dart`，截图范围与待验项见[账号验收](docs/account.md#windows-真实网页区域)。
 
-联机大厅对照可指定网页截图场景 lobby-live,lobby-disconnected,lobby-capped,lobby-membership,lobby-rating-card,network-check。Flutter 设置 TOUHOU_LOBBY_CAPTURE 和 TOUHOU_CAPTURE_FONTS 后运行 flutter test test/lobby_page_test.dart --concurrency=1。设置 TOUHOU_VERIFY_LIVE_LOBBY=1 后另跑 flutter test test/lobby_directory_test.dart，可从正式站读取公开房间列表并刷新。
+联机大厅对照可指定网页截图场景 lobby-live,lobby-disconnected,lobby-capped,lobby-membership,lobby-rating-card,network-check。Flutter 设置 TOUHOU_LOBBY_CAPTURE 和 TOUHOU_CAPTURE_FONTS 后运行 flutter test test/lobby/lobby_page_test.dart --concurrency=1。设置 TOUHOU_VERIFY_LIVE_LOBBY=1 后另跑 flutter test test/lobby/lobby_directory_test.dart，可从正式站读取公开房间列表并刷新。
 
-联机房间对照用网页场景 room-waiting,room-chat,room-rules,room-timing,room-quick-picker,room-rating-card,board-rating-card。独立排行榜已改为网页。Flutter 设置 TOUHOU_ROOM_CAPTURE 和 TOUHOU_CAPTURE_FONTS 后运行 flutter test test/room_page_test.dart --concurrency=1。验证真实房间协议时先在 services/relay 安装仓库依赖，再在 native 设置 TOUHOU_VERIFY_RELAY_ROOMS=1 并运行 flutter test test/room_session_test.dart --concurrency=1。测试在本机临时端口启动 Relay 和隔离账号桥，验证房主接任、作品规则、时序配置及发言，结束后关闭。网页短语或语音更新后，在 native/ 运行 node tools/generate-room-phrases.mjs 同步。 [房间规则与视觉对照](docs/room.md)
+联机房间对照用网页场景 room-waiting,room-chat,room-rules,room-timing,room-quick-picker,room-rating-card,board-rating-card。独立排行榜已改为网页。Flutter 设置 TOUHOU_ROOM_CAPTURE 和 TOUHOU_CAPTURE_FONTS 后运行 flutter test test/room/room_page_test.dart --concurrency=1。验证真实房间协议时先在 services/relay 安装仓库依赖，再在 native 设置 TOUHOU_VERIFY_RELAY_ROOMS=1 并运行 flutter test test/room/room_session_test.dart --concurrency=1。测试在本机临时端口启动 Relay 和隔离账号桥，验证房主接任、作品规则、时序配置及发言，结束后关闭。网页短语或语音更新后，在 native/ 运行 node tools/generate-room-phrases.mjs 同步。 [房间规则与视觉对照](docs/room.md)
 
-邀请直达使用网页场景 `room-invite-direct`。Flutter 设置 `TOUHOU_ROOM_LINK_CAPTURE` 和 `TOUHOU_CAPTURE_FONTS`，运行 `flutter test test/room_page_test.dart --concurrency=1`。
+邀请直达使用网页场景 `room-invite-direct`。Flutter 设置 `TOUHOU_ROOM_LINK_CAPTURE` 和 `TOUHOU_CAPTURE_FONTS`，运行 `flutter test test/room/room_page_test.dart --concurrency=1`。
 
-房间内游戏设置的网页场景为 `room-game-display-th05,room-game-display-th05-en,room-game-display-th05-ja`。创建截图目录后，设置 `TOUHOU_ROOM_SETTINGS_CAPTURE` 和 `TOUHOU_CAPTURE_FONTS`，运行 `flutter test test/room_page_test.dart --plain-name "room game settings affect" --concurrency=1`。 [房间内游戏设置](docs/room.md#房间内游戏设置)
+房间内游戏设置的网页场景为 `room-game-display-th05,room-game-display-th05-en,room-game-display-th05-ja`。创建截图目录后，设置 `TOUHOU_ROOM_SETTINGS_CAPTURE` 和 `TOUHOU_CAPTURE_FONTS`，运行 `flutter test test/room/room_page_test.dart --plain-name "room game settings affect" --concurrency=1`。 [房间内游戏设置](docs/room.md#房间内游戏设置)
 
-限速房间的网页场景为 `room-touch-policy,room-touch-policy-ja,room-touch-policy-en`。Flutter 设置 `TOUHOU_ROOM_POLICY_CAPTURE` 与 `TOUHOU_CAPTURE_FONTS` 后运行 `flutter test test/room_page_test.dart --plain-name "enforces the room touch movement policy" --concurrency=1`。 [限速房间对照](docs/room.md#限速房间的触控设置)
+限速房间的网页场景为 `room-touch-policy,room-touch-policy-ja,room-touch-policy-en`。Flutter 设置 `TOUHOU_ROOM_POLICY_CAPTURE` 与 `TOUHOU_CAPTURE_FONTS` 后运行 `flutter test test/room/room_page_test.dart --plain-name "enforces the room touch movement policy" --concurrency=1`。 [限速房间对照](docs/room.md#限速房间的触控设置)
 
-通关及符卡对照使用网页场景 game-progress-guest,game-progress,spell-map,spell-list。Flutter 设置 TOUHOU_PROGRESS_CAPTURE 和 TOUHOU_CAPTURE_FONTS 后运行 `flutter test test/game_progress_test.dart --concurrency=1`，从详情进入登录并验证当前版本、错误重试、最高分、符卡点按与返回。
+通关及符卡对照使用网页场景 game-progress-guest,game-progress,spell-map,spell-list。Flutter 设置 TOUHOU_PROGRESS_CAPTURE 和 TOUHOU_CAPTURE_FONTS 后运行 `flutter test test/game/game_progress_test.dart --concurrency=1`，从详情进入登录并验证当前版本、错误重试、最高分、符卡点按与返回。
 
 真实存档回归将 `TOUHOU_PROGRESS_INPUT` 指向同一批账号解析结果的 JSON，数据以作品编号为键。Flutter 同一套测试校验该批 th06、th07、th08、th10、th11、th12 的具体通关结果。网页可指定 `real-progress-th08,real-progress-th10,real-progress-th11,real-progress-th12` 截取对应状态。 [对照截图](docs/comparison.md#真实存档通关状态)
 
-MIDI 控件运行 `flutter test test/external_midi_test.dart --concurrency=1`。设置 `TOUHOU_MIDI_CAPTURE` 与 `TOUHOU_CAPTURE_FONTS` 可采集三种宽度的资源可用样例。[可用性与截图](docs/game.md#外部-midi)说明它与固定发布清单的区别。
+MIDI 控件运行 `flutter test test/game/external_midi_test.dart --concurrency=1`。设置 `TOUHOU_MIDI_CAPTURE` 与 `TOUHOU_CAPTURE_FONTS` 可采集三种宽度的资源可用样例。[可用性与截图](docs/game.md#外部-midi)说明它与固定发布清单的区别。
 
 Windows 原生枚举使用 `flutter build windows --release --target tools/verify_midi_devices.dart`。将 `TOUHOU_MIDI_REPORT` 环境变量指向源码目录外的输出 JSON，再运行该验证程序。程序读取 MIDI 输出列表、写报告并退出。验证后用 `flutter build windows --release --target lib/main.dart` 重新构建启动器。
 
-th08 符卡专项可将 `TOUHOU_TH08_SPELL_STATISTICS` 指向构造存档经账号解析器生成的统计对象。运行 `flutter test test/game_progress_test.dart --plain-name "th08 separates"` 验证从详情切换正作、练习、Last Word 和列表。移动宽度在本机渲染。 [对照截图](docs/comparison.md#th08-符卡收取)
+th08 符卡专项可将 `TOUHOU_TH08_SPELL_STATISTICS` 指向构造存档经账号解析器生成的统计对象。运行 `flutter test test/game/game_progress_test.dart --plain-name "th08 separates"` 验证从详情切换正作、练习、Last Word 和列表。移动宽度在本机渲染。 [对照截图](docs/comparison.md#th08-符卡收取)
 
-详情好友区的网页场景为 `game-friend-activity`。Flutter 设置 `TOUHOU_FRIENDS_CAPTURE` 和 `TOUHOU_CAPTURE_FONTS`，运行 `flutter test test/game_progress_test.dart --concurrency=1`。两端读取同一份好友样例。
+详情好友区的网页场景为 `game-friend-activity`。Flutter 设置 `TOUHOU_FRIENDS_CAPTURE` 和 `TOUHOU_CAPTURE_FONTS`，运行 `flutter test test/game/game_progress_test.dart --concurrency=1`。两端读取同一份好友样例。
 
-云存档对照用网页场景 `cloud-saves`、`cloud-files-en` 和 `cloud-files-ja`。Flutter 设置 `TOUHOU_CLOUD_CAPTURE` 和 `TOUHOU_CAPTURE_FONTS` 后运行 `flutter test test/cloud_save_page_test.dart --concurrency=1`。协议、存档校验及真实 th09 文件用 `flutter test test/cloud_saves_test.dart --concurrency=1` 验证，真实输入通过 `TOUHOU_CAPTURE_TH09_SCORE` 指定。
+云存档对照用网页场景 `cloud-saves`、`cloud-files-en` 和 `cloud-files-ja`。Flutter 设置 `TOUHOU_CLOUD_CAPTURE` 和 `TOUHOU_CAPTURE_FONTS` 后运行 `flutter test test/cloud_save/cloud_save_page_test.dart --concurrency=1`。协议、存档校验及真实 th09 文件用 `flutter test test/cloud_save/cloud_saves_test.dart --concurrency=1` 验证，真实输入通过 `TOUHOU_CAPTURE_TH09_SCORE` 指定。
 
 帮助、关于、玩法指南、服务状态、支持与独立排行榜交给系统浏览器，沿用启动器语言。旧原生实现、专用测试与生成工具已移至 [归档目录](archive/web-only/README.md)，不参与构建、静态检查和默认测试。
 
-导航回归使用 `flutter test test/launcher_navigation_test.dart --concurrency=1`。将 `TOUHOU_NAV_TRACE` 指向外部目录可保存切换帧的布局记录。书架排序用 `flutter test test/library_order_test.dart --concurrency=1`，同状态网页截图场景为 `library-reverse,library-list-reverse`。最近游玩及日期联动用 `flutter test test/library_history_test.dart --concurrency=1`，同状态网页场景为 `library-recent,game-last-played`。
+导航回归使用 `flutter test test/app/launcher_navigation_test.dart --concurrency=1`。将 `TOUHOU_NAV_TRACE` 指向外部目录可保存切换帧的布局记录。书架排序用 `flutter test test/library/library_order_test.dart --concurrency=1`，同状态网页截图场景为 `library-reverse,library-list-reverse`。最近游玩及日期联动用 `flutter test test/library/library_history_test.dart --concurrency=1`，同状态网页场景为 `library-recent,game-last-played`。
 
 键盘排序使用网页场景 `library-sort-keyboard`。运行书架排序测试时设置 `TOUHOU_KEYBOARD_CAPTURE` 与 `TOUHOU_CAPTURE_FONTS` 可保存 Flutter 对照。
 
@@ -118,7 +118,7 @@ th08 符卡专项可将 `TOUHOU_TH08_SPELL_STATISTICS` 指向构造存档经账�
 
 原生专用文案和占位参数也在同一脚本维护。运行 `node tools/sync-localizations.mjs --check` 核对核心界面、窗口按钮与必要配套文案是否与生成源一致。校验兼容 Windows 换行符。
 
-移动和桌面入口的语言回归用 `flutter test test/launcher_language_test.dart --concurrency=1`。设置 `TOUHOU_GAME_SETTINGS_CAPTURE` 和 `TOUHOU_CAPTURE_FONTS` 可同时采集 th06 显示与存档面板。网页场景为 `interface-language,library-en,library-ja`。Flutter 设置 `TOUHOU_LANGUAGE_CAPTURE` 和 `TOUHOU_CAPTURE_FONTS`，运行 `flutter test tools/capture_native_language_test.dart --concurrency=1`。
+移动和桌面入口的语言回归用 `flutter test test/appearance/launcher_language_test.dart --concurrency=1`。设置 `TOUHOU_GAME_SETTINGS_CAPTURE` 和 `TOUHOU_CAPTURE_FONTS` 可同时采集 th06 显示与存档面板。网页场景为 `interface-language,library-en,library-ja`。Flutter 设置 `TOUHOU_LANGUAGE_CAPTURE` 和 `TOUHOU_CAPTURE_FONTS`，运行 `flutter test tools/capture_native_language_test.dart --concurrency=1`。
 
 ## 游戏文件验证
 
@@ -126,15 +126,15 @@ th08 符卡专项可将 `TOUHOU_TH08_SPELL_STATISTICS` 指向构造存档经账�
 
 验证命令为 `flutter test tools/verify_game_data_test.dart --concurrency=1`。运行前将 `TOUHOU_CAPTURE_TH06_DATA` 指向真实的 `th06.data`，将 `TOUHOU_CAPTURE_SCRATCH` 指向外部临时目录。测试会在该目录创建隔离的应用数据并在完成后清掉自己的测试副本。
 
-改键与录像管理三语对照用 `flutter test test/input_replay_locale_test.dart --concurrency=1`。设置 `TOUHOU_INPUT_REPLAY_CAPTURE` 和 `TOUHOU_CAPTURE_FONTS` 输出图像，设置 `TOUHOU_CAPTURE_TH09_REPLAY` 可验证导入后的菜单。
+改键与录像管理三语对照用 `flutter test test/game/input_replay_locale_test.dart --concurrency=1`。设置 `TOUHOU_INPUT_REPLAY_CAPTURE` 和 `TOUHOU_CAPTURE_FONTS` 输出图像，设置 `TOUHOU_CAPTURE_TH09_REPLAY` 可验证导入后的菜单。
 
-触控工作台三语使用网页场景 `touch-layout,touch-layout-en,touch-layout-fighting-ja`。Flutter 设置 `TOUHOU_TOUCH_EDITOR_CAPTURE` 和 `TOUHOU_CAPTURE_FONTS` 后运行 `flutter test test/touch_layout_editor_test.dart --concurrency=1`。 [触控工作台对照](docs/game.md#触控工作台三语)
+触控工作台三语使用网页场景 `touch-layout,touch-layout-en,touch-layout-fighting-ja`。Flutter 设置 `TOUHOU_TOUCH_EDITOR_CAPTURE` 和 `TOUHOU_CAPTURE_FONTS` 后运行 `flutter test test/game/touch_layout_editor_test.dart --concurrency=1`。 [触控工作台对照](docs/game.md#触控工作台三语)
 
 存档和录像从游戏设置进入。运行 `flutter test tools/verify_game_files_test.dart --concurrency=1` 前，将 `TOUHOU_CAPTURE_TH09_SCORE` 和 `TOUHOU_CAPTURE_TH09_REPLAY` 分别指向真实的 th09 `score.dat` 与 `th9_01.rpy`，并设置同一个临时目录变量 `TOUHOU_CAPTURE_SCRATCH`。截图测试也可使用录像变量采集已导入的录像与操作菜单。
 
-th15 存档流程使用 `flutter test test/game_save_flow_test.dart --concurrency=1` 验证。设置 `TOUHOU_SAVE_FLOW_CAPTURE` 和 `TOUHOU_CAPTURE_FONTS` 后可重拍覆盖确认和文件按钮。 [同状态对照](docs/game.md#th15-存档导入)
+th15 存档流程使用 `flutter test test/game/game_save_flow_test.dart --concurrency=1` 验证。设置 `TOUHOU_SAVE_FLOW_CAPTURE` 和 `TOUHOU_CAPTURE_FONTS` 后可重拍覆盖确认和文件按钮。 [同状态对照](docs/game.md#th15-存档导入)
 
-花映塚联机录像用 `flutter test test/replay_match_test.dart test/lobby_page_test.dart --concurrency=1` 验证。设置 `TOUHOU_PUBLIC_MATCH_REPLAY` 可使用公开对局下载的录像字节，配合 `TOUHOU_LOBBY_CAPTURE` 和 `TOUHOU_CAPTURE_FONTS` 记录三种宽度的导入反馈及对局资料。 [录像规格与截图](docs/game.md#联机录像)
+花映塚联机录像用 `flutter test test/game/replay_match_test.dart test/lobby/lobby_page_test.dart --concurrency=1` 验证。设置 `TOUHOU_PUBLIC_MATCH_REPLAY` 可使用公开对局下载的录像字节，配合 `TOUHOU_LOBBY_CAPTURE` 和 `TOUHOU_CAPTURE_FONTS` 记录三种宽度的导入反馈及对局资料。 [录像规格与截图](docs/game.md#联机录像)
 
 
-游戏资源回归使用 `flutter test test/game_import_test.dart tools/verify_game_data_test.dart --concurrency=1`。运行文件回归时设置 `TOUHOU_CAPTURE_TH06_DATA`、`TOUHOU_CAPTURE_RELEASE_ZIP` 和 `TOUHOU_CAPTURE_SCRATCH`。截图另需 `TOUHOU_PACKAGE_CAPTURE`、`TOUHOU_CAPTURE_FONTS` 和同版本站点清单 `TOUHOU_PACKAGE_MANIFEST`。 [导入规格](docs/game.md#游戏资源导入)
+游戏资源回归使用 `flutter test test/game/game_import_test.dart tools/verify_game_data_test.dart --concurrency=1`。运行文件回归时设置 `TOUHOU_CAPTURE_TH06_DATA`、`TOUHOU_CAPTURE_RELEASE_ZIP` 和 `TOUHOU_CAPTURE_SCRATCH`。截图另需 `TOUHOU_PACKAGE_CAPTURE`、`TOUHOU_CAPTURE_FONTS` 和同版本站点清单 `TOUHOU_PACKAGE_MANIFEST`。 [导入规格](docs/game.md#游戏资源导入)

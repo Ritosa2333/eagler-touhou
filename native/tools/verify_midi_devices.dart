@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
-import 'package:touhouonline/external_midi.dart';
+import 'package:touhouonline/features/game/data/external_midi.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
