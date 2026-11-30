@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
-import '../../../catalog.dart';
+import '../../../shared/domain/game.dart';
 import '../../../l10n/strings.dart';
 import '../../../room_chat.dart';
 import '../../../shared/domain/room_common.dart';

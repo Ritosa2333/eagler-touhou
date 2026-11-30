@@ -5,10 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../account_api.dart';
-import '../catalog.dart';
+import '../features/appearance/presentation/launcher_preferences.dart';
+import '../features/library/presentation/game_favorites.dart';
+import '../features/library/presentation/game_play_history.dart';
+import '../shared/domain/game.dart';
 import '../desktop_window.dart';
 import '../launcher_navigation.dart';
-import '../launcher_rendering.dart';
+import '../features/appearance/presentation/launcher_rendering.dart';
 import '../l10n/strings.dart';
 import '../lobby_directory.dart';
 import '../site_documents.dart';

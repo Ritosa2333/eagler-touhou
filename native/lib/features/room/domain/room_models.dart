@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
 
-import '../../../catalog.dart';
+import '../../../shared/domain/game.dart';
 import '../../../shared/domain/room_common.dart';
 
 typedef RoomOptions = ({

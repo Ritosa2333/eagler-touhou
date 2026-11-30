@@ -1,4 +1,4 @@
-import '../../catalog.dart';
+import 'game.dart';
 
 /// Relay access shared by the lobby directory and room sessions.
 typedef RoomRelay = ({

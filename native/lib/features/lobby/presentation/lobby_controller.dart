@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
-import '../../../catalog.dart';
+import '../../../shared/domain/game.dart';
 import '../../../shared/domain/room_common.dart';
 import '../domain/lobby_models.dart';
 import '../domain/lobby_repository.dart';

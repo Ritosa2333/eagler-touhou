@@ -1,10 +1,20 @@
 # 原生启动器架构提案
 
-状态：P0、P1、P2 已完成；下一阶段 P3（书架与游戏）。范围：`native/lib`。目标：让三万余行 Flutter 代码按功能可定位、按层可测试，人和 agent 共用同一套边界。
+状态：P0–P3 已完成；下一阶段 P4（收口）。范围：`native/lib`。目标：让三万余行 Flutter 代码按功能可定位、按层可测试，人和 agent 共用同一套边界。
 
-实施记录（2026-11-30）：P0 落地——`main.dart` 缩为启动入口，拆出 `app/bootstrap.dart`、`app/app.dart`、`app/providers.dart`，建 `core/network/dio_client.dart`，接入 `ProviderScope`。P1 落地——`AccountApi` 内部改用 Dio，公开方法与会话 cookie 行为不变。`app/router` 与 `app/shell` 仍在 `app.dart`，随 P3 页面迁出时拆分；`AccountSession` 与 inbox/messages 的请求状态随对应 feature 迁入 Riverpod controller。
+实施记录（2026-11-30）：P0 落地——`main.dart` 缩为启动入口，拆出 `app/bootstrap.dart`、`app/app.dart`、`app/providers.dart`，建 `core/network/dio_client.dart`，接入 `ProviderScope`。P1 落地——`AccountApi` 内部改用 Dio，公开方法与会话 cookie 行为不变。
 
 实施记录（2026-11-30）：P2 落地——`features/lobby`、`features/room` 各成三层。`LobbyController`、`RoomController` 持有准入、重连、观战、席位与成员释放逻辑，通过 `LobbyRepository`、`RoomRepository` 访问 `dart:io` WebSocket；JSON 分帧、站点清单与成员标识存储留在 `data`。连接生命周期由 sealed 状态承载：房间为 `RoomPhase`（`RoomConnecting` / `RoomReconnecting` / `RoomLive` / `RoomClosed`，`RoomLive` 内含 `RoomRole` 席位、观战、未入座），大厅为 `LobbyViewState`（`LobbyLoading` / `LobbyLive` / `LobbyOffline` / `LobbyUnconfigured`）。`lobby_directory.dart`、`room_session.dart` 保留公开类名、构造器与全部 getter，页面与测试零改动，并导出各层类型与 `label(LauncherStrings)` 扩展；`RoomRelay`、`RoomMovement`、`validRoomCode` 归入 `shared/domain/room_common.dart`。新增 `room_controller_test.dart`、`lobby_controller_test.dart`，用 fake repository 覆盖准入、掉线、终止码、观战、重连与成员释放。
+
+实施记录（2026-11-30）：P3 落地——领域模型、书架、游戏设置、外观、账号、消息各归其 feature，旧路径保留仅含 `export` 的门面，页面、测试、证据清单路径零改动。
+- `app/`：`app.dart`（199 行）只留 `LauncherApp`、`MaterialApp.router` 与主题；`router.dart` 持有 `GoRouter` 单实例、`LauncherRouterDeps`（服务与 navigator key）及全部路由构建；`app/shell/` 放 `main_frame`、`workspace_shell`、`root_tabs`、`library_tab`、`sidebars`、`home_page`。路径、深链、`redirect` 与页面树保持原样。
+- `shared/domain/game.dart`：`Game`、`BookCategory`、各类目录模型与 `MultiplayerRules`，`catalog.dart` 成为导出门面。
+- `features/library/presentation/`：`BookState`、`GameFavorites`、`GamePlayHistory` 与 `library.dart` 拆出的 12 个组件文件（书架页、侧栏、卡片、行、搜索、最近游玩、动效、度量）。
+- `features/game/presentation/`：`GameSettingsController` 持有设置加载、保存、保存中状态与重载，`GameSettingsPage` 只负责展示与提示；`GameVolumeField` 独立成文件。
+- `features/appearance/`：`launcher_appearance`、`launcher_background`、`launcher_language`、`launcher_wallpaper`、`launcher_prism`、`launcher_rendering` 迁入 `presentation/`；`LauncherPreferences` 与 `LauncherLanguage` 分属 `presentation/` 与 `domain/`。`launcher_select.dart` 迁为 `shared/ui/launcher_controls.dart`。
+- `features/account/presentation/`：`AccountSession` 与头像、摘要、桌面账号按钮、关系入口分文件；`account.dart` 导出全部公开类型。
+- `features/inbox/presentation/`：`messages.dart`、`inbox.dart` 拆为 16 个文件，`MessagesPage` 为 264 行。`InboxController`、`AnnouncementController`、`ConversationController` 持有分页、合并、重试、发送去重、已读与过期会话处理，视图通过 `ListenableBuilder` 读取，滚动位置与可见性经回调注入；`MessageHighlights` 随之迁入。
+- 新增 `inbox_controller_test.dart`、`announcement_controller_test.dart`（含会话控制器）、`book_state_test.dart`、`game_settings_controller_test.dart`，用 fake `AccountApi` 与 fake 存储覆盖分页合并、重试复用请求 ID、会话过期、可见性刷新、销毁后忽略响应、排序与收藏持久化、设置保存失败。
 
 ## 结论
 
@@ -23,14 +33,15 @@ Riverpod 不直接提高帧率；它让状态边界可表达，便于用 `select
 
 ## 现状
 
-`lib/` 下约 80 个 Dart 文件仍以平铺为主、约 3.1 万行；11 个 `ChangeNotifier`；多处各自创建 `HttpClient`/`WebSocket`；10 个文件直接使用 `SharedPreferences`；33 个测试文件。启动入口与账号 HTTP 传输已按 P0/P1 收口。
+`lib/` 下约 160 个 Dart 文件（不含生成的 l10n）、约 3.3 万行；17 个 `ChangeNotifier`；多处各自创建 `HttpClient`/`WebSocket`；15 个文件直接使用 `SharedPreferences`；39 个测试文件。启动入口、账号 HTTP 传输、大厅与房间、书架、游戏设置、账号与消息已按 P0–P3 分层。
 
 | 位置 | 现状 | 结果 |
 | --- | --- | --- |
-| `app/app.dart` | 路由、Shell、服务装配、页面构造仍同文件 | 改一个页面依赖要动 app 壳；P3 再拆 `router` / `shell` |
-| `messages.dart`、`inbox.dart`、`cloud_save_page.dart` | `State` 里 `await api` + `setState` + 渲染 | 加载、错误、分页无法单测；页面 800–1100 行 |
-| `catalog.dart` | Game 模型、图标、偏好、背景、收藏、历史同文件 | 领域模型依赖 UI 与存储 |
-| `room_session.dart`、`lobby_directory.dart` | P2 后为 `ChangeNotifier` 门面，逻辑在 `features/{room,lobby}` 的 controller，连接生命周期由 sealed 状态表达 | 各约 100 行；页面按 P3 起逐步改读 controller 状态 |
+| `app/` | `app.dart` 199 行；路由在 `router.dart`；壳层在 `app/shell/` | 改路由、壳层、主题互不牵连 |
+| `features/inbox/presentation` | `MessagesPage` 264 行；三个 controller 持有请求状态；`messages.dart`、`inbox.dart` 为导出门面 | 加载、错误、分页、发送重试可脱离 Widget 单测 |
+| `shared/domain/game.dart`、`features/library`、`features/appearance` | `Game` 与目录模型、书架状态、偏好各自成文件；`catalog.dart`、`library.dart` 为导出门面 | 领域模型与书架展示分开演进 |
+| `features/game/presentation` | `GameSettingsController` 持有保存状态；`game_settings.dart` 为导出门面 | 设置读写可单测 |
+| `room_session.dart`、`lobby_directory.dart` | P2 后为 `ChangeNotifier` 门面，逻辑在 `features/{room,lobby}` 的 controller，连接生命周期由 sealed 状态表达 | 各约 100 行；页面改读 controller 状态属 P4 |
 | `account_api.dart` | 已用 Dio；cookie / 公开方法保持原契约 | 其它模块仍有各自的 HTTP / WebSocket 客户端 |
 
 平铺结构让依赖方向只能靠读 import 推断；近名文件多，定位代码只能按文件名猜。
@@ -141,8 +152,8 @@ Riverpod + Repository 是覆盖全部页面、且只增加一层概念的最小�
 | P0 骨架 ✓ | 引入 Riverpod / Dio；拆 `app/bootstrap`、`app/app`、`app/providers`；建 `core/network`；`ProviderScope` | `main.dart` ≤ 150 行（现 22 行）；现有测试与截图基线不变 |
 | P1 账号传输 ✓ | `AccountApi` 内部换 dio，方法签名与 cookie 行为不变 | 现有账号相关测试全绿；传输细节集中在 `AccountApi` + `core/network` |
 | P2 大厅与房间 ✓ | `LobbyDirectory`、`RoomSession` 拆 repository + controller；sealed 状态替换 bool 组合 | relay 集成测试、观战、重连、房主移交回归通过 |
-| P3 书架与游戏 | 拆 `library.dart`、`catalog.dart`、`game_settings.dart`；抽出 `app/router`、`app/shell`；共享组件进 `shared/ui`；`appearance` 归位；`AccountSession` / inbox / messages 迁入 feature controller | 书架、详情、设置的截图回归不变；消息页 < 400 行 |
-| P4 收口 | 删除旧文件与过渡 `export`；建 `core/storage`；写架构规则测试与 `docs/architecture.md`；`AGENTS.md` 只链接规则 | 无未使用代码；架构测试通过 |
+| P3 书架与游戏 ✓ | 拆 `library.dart`、`catalog.dart`、`game_settings.dart`；抽出 `app/router`、`app/shell`；共享组件进 `shared/ui`；`appearance` 归位；`AccountSession` / inbox / messages 迁入 feature controller | 书架、详情、设置的截图回归不变；消息页 < 400 行 |
+| P4 收口 | 删除旧文件与过渡 `export`；`ChangeNotifier` 迁入 Riverpod provider；房间与大厅页面直读 `RoomPhase` / `LobbyViewState`；建 `core/storage`；写架构规则测试与 `docs/architecture.md`；`AGENTS.md` 只链接规则 | 无未使用代码；架构测试通过 |
 
 过渡期可以让旧路径 `export` 新实现，保证测试和页面在单个 PR 内继续编译；同一阶段结束时删除 shim，不长期保留两套入口。
 
@@ -170,4 +181,12 @@ Riverpod + Repository 是覆盖全部页面、且只增加一层概念的最小�
 
 ## 下一步
 
-P3：拆 `library.dart`、`catalog.dart`、`game_settings.dart`；抽出 `app/router`、`app/shell`；共享组件进 `shared/ui`；`appearance` 归位；`AccountSession`、inbox、messages 迁入 feature controller。房间与大厅页面随之改为直接读取 `RoomPhase`、`LobbyViewState`，届时删除门面中的兼容 getter。
+P4 收口，范围如下：
+
+- 删除 14 个旧路径门面：`account.dart`、`catalog.dart`、`game_settings.dart`、`inbox.dart`、`library.dart`、`messages.dart`、`message_highlights.dart`、`launcher_appearance.dart`、`launcher_background.dart`、`launcher_language.dart`、`launcher_prism.dart`、`launcher_rendering.dart`、`launcher_select.dart`、`launcher_wallpaper.dart`；同步更新 `tools/`、`test/` 与 `native/evidence` 清单里的 import 与源码路径，随后刷新 Windows 证据哈希。
+- `ChangeNotifier` 迁入 Riverpod provider：`AccountSession`、`MessageHighlights`、`InboxController`、`AnnouncementController`、`ConversationController`、`GameSettingsController`、`BookState`、`LobbyController`、`RoomController`；`LauncherApp` 里的服务装配改为 provider override。
+- `room_page.dart`、`lobby_page.dart` 改为直接读取 `RoomPhase`、`LobbyViewState`，删除 `room_session.dart`、`lobby_directory.dart` 里的兼容 getter。
+- 建 `core/storage`（`KeyValueStore`、`SessionStore`），收拢 15 个直接使用 `SharedPreferences` 的文件；`AccountSession` 中的 `dart:io` `Cookie` 随之移到 `data`。
+- 写 `test/architecture_test.dart`，规则见“约束与验收”；超过 400 行的 `game_settings_page.dart`（660 行）、`room_controller.dart`（611 行）、`lobby_controller.dart`（406 行）及其余旧页面按清单递减。
+- `BookCategory` 的 `icon` / `label(LauncherStrings)` 移到 `presentation`，使 `shared/domain/game.dart` 成为纯 Dart。
+- `MessagePreview` 的最新公告请求并入 `AnnouncementController`；`cloud_save_page.dart` 的请求状态迁入 `features/cloud_save` controller。

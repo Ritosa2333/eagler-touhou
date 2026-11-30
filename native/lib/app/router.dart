@@ -1,0 +1,377 @@
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../features/account/presentation/account_session.dart';
+import '../account_web_page.dart';
+import 'shell/home_page.dart';
+import 'shell/library_tab.dart';
+import 'shell/main_frame.dart';
+import 'shell/root_tabs.dart';
+import 'shell/sidebars.dart';
+import 'shell/workspace_shell.dart';
+import '../features/appearance/presentation/launcher_preferences.dart';
+import '../features/library/presentation/book_state.dart';
+import '../cloud_save_page.dart';
+import '../desktop_window.dart';
+import '../game_detail.dart';
+import '../game_launcher.dart';
+import '../game_preferences.dart';
+import '../game_resources.dart';
+import '../features/game/presentation/game_settings_page.dart';
+import '../game_user_files.dart';
+import '../l10n/strings.dart';
+import '../launcher_navigation.dart';
+import '../lobby_directory.dart';
+import '../lobby_page.dart';
+import '../features/inbox/presentation/message_highlights.dart';
+import '../features/inbox/presentation/message_section.dart';
+import '../features/inbox/presentation/messages_page.dart';
+import '../room_page.dart';
+import '../room_session.dart';
+import '../site_documents.dart';
+
+/// Services and navigator keys shared by the launcher's route builders.
+class LauncherRouterDeps {
+  LauncherRouterDeps({
+    required this.book,
+    required this.lobby,
+    required this.preferences,
+    required this.gamePreferences,
+    required this.resources,
+    required this.gameFiles,
+    required this.gameLaunch,
+    required this.session,
+    required this.highlights,
+    required this.lobbyDirectory,
+    required this.lobbySelection,
+  });
+
+  final BookState book;
+  final BookState lobby;
+  final LauncherPreferences preferences;
+  final GamePreferenceStore gamePreferences;
+  final GameResources resources;
+  final GameUserFiles gameFiles;
+  final GameLaunchService gameLaunch;
+  final AccountSession session;
+  final MessageHighlights highlights;
+  final LobbyDirectory lobbyDirectory;
+  final LobbySelection lobbySelection;
+
+  final shellKey = GlobalKey<ScaffoldState>();
+  final rootNavigator = GlobalKey<NavigatorState>();
+  final mainNavigator = GlobalKey<NavigatorState>();
+  final workspaceNavigator = GlobalKey<NavigatorState>();
+  final exitGuards = LauncherExitGuards();
+}
+
+GoRouter createLauncherRouter(
+  LauncherRouterDeps d, {
+  String? initialLocation,
+}) => GoRouter(
+  navigatorKey: d.rootNavigator,
+  initialLocation: initialLocation ?? '/',
+  redirect: (_, state) =>
+      launcherEntryLocation(
+        state.uri,
+        d.lobby.games,
+        d.lobbyDirectory.origin,
+      ) ??
+      accountWebLocation(
+        state.uri,
+        bundledLanguage(d.preferences.language.locale),
+      ) ??
+      (state.uri.hasScheme || state.uri.hasAuthority ? '/' : null),
+  routes: [
+    GoRoute(
+      path: accountWebPath,
+      builder: (_, state) {
+        final address = Uri.tryParse(state.uri.queryParameters['url'] ?? '');
+        return DesktopWindowPage(
+          child: AccountWebPage(
+            session: d.session,
+            address: address != null && isAccountSiteUrl(address)
+                ? address
+                : Uri.https('touhouonline.com', '/profile.html'),
+          ),
+        );
+      },
+    ),
+    GoRoute(
+      path: '/room/:id/:code',
+      redirect: (_, state) => '/lobby${state.uri}',
+    ),
+    ShellRoute(
+      navigatorKey: d.mainNavigator,
+      builder: (context, state, child) => buildMainFrame(
+        context,
+        state,
+        child,
+        preferences: d.preferences,
+        highlights: d.highlights,
+      ),
+      routes: [
+        GoRoute(
+          path: '/account/cloud-saves',
+          onExit: (_, state) => d.exitGuards.allowExit(state.pageKey),
+          builder: (_, state) {
+            final game = state.uri.queryParameters['game'];
+            return CloudSavePage(
+              exitGuard: d.exitGuards.page(state.pageKey),
+              session: d.session,
+              games: d.book.games,
+              files: d.gameFiles,
+              preferences: d.gamePreferences,
+              initialGame: d.book.games.any((entry) => entry.id == game)
+                  ? game
+                  : null,
+            );
+          },
+        ),
+        for (final section in MessageSection.values)
+          GoRoute(
+            path: section.path,
+            builder: (_, state) => _messagePage(d, state, section),
+          ),
+        GoRoute(
+          path: '/messages/:username',
+          builder: (_, state) => _messagePage(
+            d,
+            state,
+            MessageSection.inbox,
+            peer: state.pathParameters['username'],
+          ),
+        ),
+        ShellRoute(
+          navigatorKey: d.workspaceNavigator,
+          builder: (context, state, child) => WorkspaceShell(
+            scaffoldKey: d.shellKey,
+            sidebars: buildLauncherSidebars(
+              context,
+              state.uri,
+              book: d.book,
+              lobby: d.lobby,
+              directory: d.lobbyDirectory,
+              selection: d.lobbySelection,
+            ),
+            address: state.uri,
+            highlights: d.highlights,
+            preferences: d.preferences,
+            child: child,
+          ),
+          routes: [
+            StatefulShellRoute(
+              pageBuilder: (context, state, navigation) =>
+                  launcherGamePage(state, RootTabs(navigation: navigation)),
+              navigatorContainerBuilder: (context, navigation, children) =>
+                  LauncherBranches(
+                    key: const ValueKey('launcher branches'),
+                    index: navigation.currentIndex,
+                    children: children,
+                  ),
+              branches: [
+                StatefulShellBranch(
+                  routes: [
+                    GoRoute(
+                      path: '/',
+                      pageBuilder: (context, state) => launcherGamePage(
+                        state,
+                        buildLibraryTab(
+                          context,
+                          book: d.book,
+                          highlights: d.highlights,
+                          shellKey: d.shellKey,
+                        ),
+                      ),
+                      routes: [_gameRoute(d)],
+                    ),
+                  ],
+                ),
+                StatefulShellBranch(
+                  routes: [
+                    GoRoute(
+                      path: '/lobby',
+                      pageBuilder: (context, state) => launcherGamePage(
+                        state,
+                        primaryPage(
+                          context,
+                          LobbyPage(
+                            book: d.lobby,
+                            directory: d.lobbyDirectory,
+                            selection: d.lobbySelection,
+                            session: d.session,
+                            launcher: d.gameLaunch,
+                          ),
+                        ),
+                      ),
+                      routes: [
+                        _gameRoute(d),
+                        GoRoute(
+                          path: 'room/:id/:code',
+                          parentNavigatorKey: d.rootNavigator,
+                          builder: (context, state) => _room(d, context, state),
+                        ),
+                        GoRoute(
+                          path: 'invite-unavailable',
+                          parentNavigatorKey: d.rootNavigator,
+                          builder: (context, _) => _unavailableRoom(context),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+                StatefulShellBranch(
+                  routes: [
+                    GoRoute(
+                      path: '/home',
+                      builder: (context, _) => primaryPage(
+                        context,
+                        HomePage(
+                          preferences: d.preferences,
+                          session: d.session,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ],
+        ),
+      ],
+    ),
+  ],
+);
+
+Widget _room(LauncherRouterDeps d, BuildContext context, GoRouterState state) {
+  final id = state.pathParameters['id'];
+  final code = state.pathParameters['code']!;
+  final game = d.lobby.games
+      .where((game) => game.multiplayer && game.id == id)
+      .firstOrNull;
+  if (game == null || !validRoomCode(code)) return _unavailableRoom(context);
+  final extra = state.extra;
+  final request =
+      extra is RoomRequest && extra.game.id == id && extra.code == code
+      ? extra
+      : RoomRequest(
+          game: game,
+          code: code,
+          watch: state.uri.queryParameters['watch'] == '1',
+          autoSeat: state.uri.queryParameters['join'] == '1',
+        );
+  return DesktopWindowPage(
+    child: RoomPage(
+      key: ValueKey((id, code)),
+      request: request,
+      directory: d.lobbyDirectory,
+      account: d.session,
+      launcher: d.gameLaunch,
+      preferences: d.preferences,
+    ),
+  );
+}
+
+Widget _unavailableRoom(BuildContext context) => DesktopWindowPage(
+  child: Scaffold(
+    appBar: AppBar(
+      title: Text(context.strings.roomInviteUnavailable),
+      leading: BackButton(
+        onPressed: () => closeLauncherPage(context, '/lobby'),
+      ),
+    ),
+    body: Center(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Text(context.strings.roomInviteUnavailableHint),
+      ),
+    ),
+  ),
+);
+
+MessagesPage _messagePage(
+  LauncherRouterDeps d,
+  GoRouterState state,
+  MessageSection section, {
+  String? peer,
+}) => MessagesPage(
+  highlights: d.highlights,
+  section: section,
+  peer: peer,
+  returnToInbox: state.extra == MessageEntryOrigin.inbox,
+);
+
+GoRoute _gameRoute(LauncherRouterDeps d) => GoRoute(
+  path: 'game/:id',
+  parentNavigatorKey: d.workspaceNavigator,
+  pageBuilder: (_, state) =>
+      launcherGamePage(state, _game(d, state, settings: false)),
+  routes: [
+    GoRoute(
+      path: 'settings',
+      parentNavigatorKey: d.workspaceNavigator,
+      pageBuilder: (_, state) =>
+          launcherGamePage(state, _game(d, state, settings: true)),
+    ),
+  ],
+);
+
+Widget _game(
+  LauncherRouterDeps d,
+  GoRouterState state, {
+  required bool settings,
+}) {
+  final id = state.pathParameters['id'];
+  final multiplayer = state.uri.path.startsWith('/lobby/');
+  final book = multiplayer ? d.lobby : d.book;
+  final game = book.games
+      .where((game) => game.id == id && (!multiplayer || game.multiplayer))
+      .firstOrNull;
+  if (game == null) {
+    return Builder(
+      builder: (context) => SafeArea(
+        top: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: BackButton(
+                onPressed: () =>
+                    closeLauncherPage(context, multiplayer ? '/lobby' : '/'),
+              ),
+            ),
+            Expanded(child: Center(child: Text(context.strings.gameNotFound))),
+          ],
+        ),
+      ),
+    );
+  }
+  final key = ValueKey((game.id, multiplayer));
+  if (settings) {
+    return SafeArea(
+      top: false,
+      child: GameSettingsPage(
+        key: key,
+        game: game,
+        multiplayer: multiplayer,
+        store: d.gamePreferences,
+        files: d.gameFiles,
+        launchService: d.gameLaunch,
+        launcherPreferences: d.preferences,
+      ),
+    );
+  }
+  return SafeArea(
+    top: false,
+    child: GameDetail(
+      key: key,
+      book: book,
+      game: game,
+      multiplayer: multiplayer,
+      launchService: d.gameLaunch,
+      resources: d.resources,
+      session: d.session,
+    ),
+  );
+}

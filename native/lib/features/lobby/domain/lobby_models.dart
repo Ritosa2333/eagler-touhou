@@ -1,4 +1,4 @@
-import '../../../catalog.dart';
+import '../../../shared/domain/game.dart';
 import '../../../shared/domain/room_common.dart';
 
 enum LobbyConnection { loading, live, offline, unconfigured }

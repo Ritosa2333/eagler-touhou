@@ -1,0 +1,120 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'book_section_title.dart';
+import 'book_state.dart';
+import 'category_rail.dart';
+import '../../../l10n/strings.dart';
+import '../../../shared/ui/launcher_controls.dart';
+
+class LibraryHeader extends StatelessWidget {
+  const LibraryHeader({
+    super.key,
+    required this.book,
+    required this.compact,
+    required this.count,
+  });
+  final BookState book;
+  final bool compact;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final strings = context.strings;
+    final title = Row(
+      spacing: 8,
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
+      children: [
+        Flexible(child: BookSectionTitle(book.category.label(strings))),
+        Text(
+          strings.gameCount(count),
+          style: theme.textTheme.labelSmall?.copyWith(
+            letterSpacing: 0,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    );
+    LauncherSegments<bool> mode(bool showLabels) => LauncherSegments<bool>(
+      key: const ValueKey('library view control'),
+      segments: [
+        ButtonSegment(
+          value: true,
+          icon: const Icon(LucideIcons.layoutGrid),
+          label: showLabels ? Text(strings.coverView) : null,
+          tooltip: showLabels ? null : strings.coverView,
+        ),
+        ButtonSegment(
+          value: false,
+          icon: const Icon(LucideIcons.list),
+          label: showLabels ? Text(strings.listView) : null,
+          tooltip: showLabels ? null : strings.listView,
+        ),
+      ],
+      value: book.covers,
+      onChanged: book.changeView,
+    );
+    final sort = LauncherSelect<GameOrder>(
+      key: const ValueKey('library sort control'),
+      label: book.order.label(strings),
+      value: book.order,
+      expand: true,
+      labels: {
+        for (final order in GameOrder.values) order: order.label(strings),
+      },
+      onChanged: (value) {
+        if (value != null) book.changeOrder(value);
+      },
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        double measure(String label) =>
+            LauncherControl.labelWidth(context, label);
+
+        final coverWidth = measure(strings.coverView);
+        final listWidth = measure(strings.listView);
+        final viewWidth =
+            2 * (coverWidth > listWidth ? coverWidth : listWidth) + 92;
+        final sortLabelWidth =
+            GameOrder.values
+                .map((order) => measure(order.label(strings)))
+                .reduce((a, b) => a > b ? a : b) +
+            44;
+
+        final width = constraints.maxWidth;
+        if (compact) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 10,
+            children: [
+              title,
+              CategoryRail(book: book),
+              Row(
+                spacing: 8,
+                children: [
+                  mode(width >= viewWidth + sortLabelWidth + 8),
+                  Expanded(child: sort),
+                ],
+              ),
+            ],
+          );
+        }
+
+        final sortWidth = sortLabelWidth.clamp(
+          120.0,
+          (width * .4).clamp(120.0, 224.0),
+        );
+        return Row(
+          spacing: 12,
+          children: [
+            Expanded(child: title),
+            mode(width - sortWidth >= viewWidth + 132),
+            SizedBox(width: sortWidth, child: sort),
+          ],
+        );
+      },
+    );
+  }
+}
