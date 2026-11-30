@@ -1,22 +1,21 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../account_api.dart';
+import '../core/storage/key_value_store.dart';
+import '../core/storage/session_store.dart';
 
-/// Process-wide preferences handle. Features receive it through providers
+/// Process-wide key-value store. Features receive it through providers
 /// instead of constructing their own platform-channel clients.
-final sharedPreferencesProvider = Provider<SharedPreferencesAsync>(
-  (ref) => SharedPreferencesAsync(),
+final keyValueStoreProvider = Provider<KeyValueStore>((ref) => KeyValueStore());
+
+/// Keychain-backed credential store for the account session cookie.
+final sessionStoreProvider = Provider<SessionStore>(
+  (ref) => const SessionStore(),
 );
 
 /// Signed-in account transport owned by the provider container.
 final accountApiProvider = Provider<AccountApi>((ref) {
-  final api = AccountApi(
-    sessionStorage: const FlutterSecureStorage(
-      mOptions: MacOsOptions(usesDataProtectionKeychain: false),
-    ),
-  );
+  final api = AccountApi(sessionStorage: ref.watch(sessionStoreProvider));
   ref.onDispose(api.close);
   return api;
 });

@@ -5,7 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'l10n/strings.dart';
-import 'launcher_select.dart';
+import 'shared/ui/launcher_controls.dart';
 import 'th09_ratings.dart';
 
 class Th09CharacterPortrait extends StatelessWidget {

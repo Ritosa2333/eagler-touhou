@@ -6,9 +6,9 @@ import 'input_binding_row.dart';
 import 'input_settings_frame.dart';
 import 'keyboard_layouts.dart';
 import 'keyboard_settings.dart';
-import 'local_duel_preferences.dart';
 import 'l10n/strings.dart';
-import 'launcher_select.dart';
+import 'local_duel_preferences.dart';
+import 'shared/ui/launcher_controls.dart';
 
 class LocalDuelSettings extends StatefulWidget {
   const LocalDuelSettings({

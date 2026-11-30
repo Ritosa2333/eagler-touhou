@@ -1,13 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:prism_ui/prism_ui.dart' as prism;
 
-import 'catalog.dart';
+import 'features/appearance/presentation/launcher_preferences.dart';
+import 'features/room/presentation/room_session.dart';
 import 'l10n/strings.dart';
-import 'launcher_select.dart';
 import 'room_chat.dart';
 import 'room_phrases.dart';
-import 'room_session.dart';
 import 'room_quick_picker.dart';
+import 'shared/ui/launcher_controls.dart';
 
 class RoomChatPane extends StatefulWidget {
   const RoomChatPane({

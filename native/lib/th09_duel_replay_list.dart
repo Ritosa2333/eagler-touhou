@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'account_api.dart';
-import 'catalog.dart';
 import 'game_launcher.dart';
 import 'l10n/strings.dart';
 import 'replay_manager.dart';
+import 'shared/domain/game.dart';
 import 'th09_ratings.dart';
 
 class Th09DuelReplayList extends StatefulWidget {

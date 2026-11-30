@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../core/storage/key_value_store.dart';
+import '../../../room_phrases.dart';
 import '../domain/launcher_locale.dart';
 import 'launcher_background.dart';
-import '../../../room_phrases.dart';
 
 class LauncherPreferences extends ChangeNotifier {
   LauncherPreferences(
@@ -27,7 +27,7 @@ class LauncherPreferences extends ChangeNotifier {
   static const _volumeKey = 'launcher.quick-chat-volume';
   static const _slotsKey = 'launcher.quick-chat-slots';
   static const quickChatSlotCount = 9;
-  final SharedPreferencesAsync _storage;
+  final KeyValueStore _storage;
   final LauncherBackground background;
   ThemeMode theme;
   bool lessMotion;
@@ -38,9 +38,7 @@ class LauncherPreferences extends ChangeNotifier {
   int get quickChatVolume => _quickChatVolume;
   List<String> get quickChatSlots => _quickChatSlots;
 
-  static Future<LauncherPreferences> load(
-    SharedPreferencesAsync storage,
-  ) async {
+  static Future<LauncherPreferences> load(KeyValueStore storage) async {
     final storedTheme = await storage.getString('launcher.theme');
     final storedLanguage = await storage.getString(_languageKey);
     final theme = switch (storedTheme) {

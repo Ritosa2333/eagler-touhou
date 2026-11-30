@@ -1,10 +1,10 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'account.dart';
+import 'features/account/presentation/account_session.dart';
 import 'account_api.dart';
 import 'account_settings_layout.dart';
-import 'catalog.dart';
+import 'shared/domain/game.dart';
 import 'cloud_save_comparison.dart';
 import 'cloud_saves.dart';
 import 'game_file_archive.dart';
@@ -13,10 +13,10 @@ import 'game_preferences.dart';
 import 'game_user_files.dart';
 import 'l10n/strings.dart';
 import 'site_documents.dart';
-import 'launcher_select.dart';
+import 'shared/ui/launcher_controls.dart';
 import 'launcher_navigation.dart'
     show launcherCompactWidth, LauncherExitGuard, closeLauncherPage;
-import 'library.dart';
+import 'features/library/presentation/game_artwork.dart';
 import 'modal_keyboard_dismiss.dart';
 import 'save_progress.dart';
 

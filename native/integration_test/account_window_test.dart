@@ -12,7 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:window_manager/window_manager.dart' as windows;
 import 'package:touhouonline/account_web_page.dart';
 import 'package:touhouonline/game_detail.dart';
-import 'package:touhouonline/library.dart';
+import 'package:touhouonline/features/library/presentation/library_page.dart';
 import 'package:touhouonline/l10n/strings.dart';
 import 'package:touhouonline/main.dart' as app;
 import 'package:touhouonline/site_documents.dart';

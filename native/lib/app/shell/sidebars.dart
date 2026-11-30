@@ -1,11 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'workspace_shell.dart';
-import '../../features/library/presentation/book_state.dart';
-import '../../launcher_navigation.dart';
 import '../../features/library/presentation/book_sidebar.dart';
-import '../../lobby_directory.dart';
+import '../../features/library/presentation/book_state.dart';
+import '../../features/lobby/presentation/lobby_directory.dart';
+import '../../features/lobby/presentation/lobby_selection.dart';
+import '../../launcher_navigation.dart';
 import '../../lobby_page.dart';
+import 'workspace_shell.dart';
 
 Widget buildLauncherSidebars(
   BuildContext context,

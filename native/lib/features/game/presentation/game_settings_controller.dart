@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../../game_preferences.dart';
-import '../../../room_session.dart';
 import '../../../shared/domain/game.dart';
+import '../../room/presentation/room_session.dart';
 
 /// Loads and saves one game's launcher settings.
 ///

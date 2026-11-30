@@ -1,10 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../account/presentation/account_session.dart';
 import '../../../account_api.dart';
+import '../../../core/storage/key_value_store.dart';
+import '../../account/presentation/account_session.dart';
 
 /// Owns the first announcement page and unread counts shared by launcher entries.
 class MessageHighlights extends ChangeNotifier {
@@ -25,7 +25,7 @@ class MessageHighlights extends ChangeNotifier {
   final inboxRefreshRevision = ValueNotifier(0);
   Timer? _inboxTimer;
   late bool _foreground;
-  final SharedPreferencesAsync _storage;
+  final KeyValueStore _storage;
   final _seen = <String>{};
   final _conversationReadThrough = <String, int>{};
   final _conversationReads = <String, ({int through, Future<void> request})>{};

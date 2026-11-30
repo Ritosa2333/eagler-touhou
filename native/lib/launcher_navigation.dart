@@ -4,10 +4,10 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:prism_ui/prism_ui.dart' as prism;
 
-import 'catalog.dart';
-import 'launcher_background.dart';
-import 'launcher_wallpaper.dart';
-import 'room_session.dart';
+import 'shared/domain/game.dart';
+import 'features/appearance/presentation/launcher_background.dart';
+import 'features/appearance/presentation/launcher_wallpaper.dart';
+import 'features/room/domain/room_models.dart';
 
 const launcherCompactWidth = 780.0;
 

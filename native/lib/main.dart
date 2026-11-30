@@ -1,6 +1,6 @@
 import 'app/app.dart';
 import 'app/bootstrap.dart';
-import 'catalog.dart';
+import 'features/library/presentation/book_state.dart';
 import 'game_launcher.dart';
 import 'game_preferences.dart';
 

@@ -2,12 +2,13 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-import 'account.dart';
-import 'catalog.dart';
+import 'features/account/presentation/account_session.dart';
+import 'features/account/presentation/account_summary.dart';
+import 'features/appearance/presentation/launcher_preferences.dart';
 import 'l10n/strings.dart';
-import 'launcher_appearance.dart';
-import 'launcher_language.dart';
-import 'launcher_select.dart';
+import 'features/appearance/presentation/launcher_appearance.dart';
+import 'features/appearance/presentation/launcher_language.dart';
+import 'shared/ui/launcher_controls.dart';
 import 'site_documents.dart';
 
 enum _SiteAction {

@@ -6,9 +6,9 @@ import 'dart:ui' as ui;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/widgets.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../core/storage/key_value_store.dart';
 import '../../../game_file_picker.dart';
 
 enum BackgroundMode { plain, dots, grid, seigaiha, image }
@@ -77,7 +77,7 @@ class LauncherBackground extends ChangeNotifier {
     r'^launcher-wallpaper-[0-9a-f-]{36}[.]image$',
   );
 
-  final SharedPreferencesAsync _storage;
+  final KeyValueStore _storage;
   final Future<Directory> Function() _appDirectory;
   final Future<GameFileInput?> Function() _pickImage;
   final _alphas = <BackgroundLayer, int>{};

@@ -1,12 +1,13 @@
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../core/storage/key_value_store.dart';
 
 class GameFavorites extends ChangeNotifier {
   GameFavorites(this._storage, this.ids);
-  final SharedPreferencesAsync _storage;
+  final KeyValueStore _storage;
   final Set<String> ids;
 
-  static Future<GameFavorites> load(SharedPreferencesAsync storage) async =>
+  static Future<GameFavorites> load(KeyValueStore storage) async =>
       GameFavorites(
         storage,
         (await storage.getStringList('library.favorites'))?.toSet() ?? {},

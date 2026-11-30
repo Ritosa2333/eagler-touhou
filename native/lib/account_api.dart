@@ -5,17 +5,15 @@ import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-
-import 'core/network/dio_client.dart';
 
 import 'cloud_saves.dart';
+import 'core/network/dio_client.dart';
+import 'core/storage/session_store.dart';
 import 'game_file_archive.dart' show isGameFilePath;
-
 import 'profile_data.dart';
+import 'save_progress.dart';
 import 'th09_ratings.dart';
 import 'th09_replay_match.dart' show th09ReplayLimit;
-import 'save_progress.dart';
 
 Future<Object?> _decodeAccountJson(Uint8List bytes) async {
   if (bytes.length < 64 * 1024) return jsonDecode(utf8.decode(bytes));
@@ -118,7 +116,7 @@ class AccountApi {
 
   static const _timeout = Duration(seconds: 10);
   final Uri _origin;
-  final FlutterSecureStorage? _sessionStorage;
+  final SessionStore? _sessionStorage;
   final Dio _dio;
   final _profiles =
       <String, ({DateTime requestedAt, Future<PublicProfile> result})>{};

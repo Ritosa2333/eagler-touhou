@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import 'account.dart';
+import 'features/account/presentation/account_session.dart';
 import 'th09_ratings.dart';
 
 typedef _Query = ({String roster, String? viewer});

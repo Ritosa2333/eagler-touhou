@@ -1,9 +1,9 @@
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
+import 'core/storage/key_value_store.dart';
 import 'keyboard_layouts.dart';
 
 typedef DuelBindings = Map<String, List<String>>;
@@ -141,7 +141,7 @@ class LocalDuelStore {
   LocalDuelStore(this._storage);
 
   static const _key = 'th09-local-input.v1';
-  final SharedPreferencesAsync _storage;
+  final KeyValueStore _storage;
   DuelPresets? _presets;
 
   Future<DuelPresets> _loadPresets() async {

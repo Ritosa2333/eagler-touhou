@@ -1,10 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'account.dart';
-import 'catalog.dart';
-import 'library.dart';
+import 'features/account/presentation/account_avatar.dart';
+import 'features/account/presentation/account_session.dart';
+import 'features/library/presentation/game_artwork.dart';
+import 'features/lobby/domain/lobby_models.dart';
+import 'features/lobby/presentation/lobby_labels.dart';
 import 'l10n/strings.dart';
-import 'lobby_directory.dart';
+import 'shared/domain/game.dart';
+import 'shared/ui/room_movement_label.dart';
 import 'th09_player_card.dart';
 import 'th09_ratings.dart';
 

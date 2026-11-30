@@ -3,7 +3,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show Orientation;
-import 'package:shared_preferences/shared_preferences.dart';
+
+import 'core/storage/key_value_store.dart';
 
 const _touchMovements = {
   'touch',
@@ -199,7 +200,7 @@ class TouchConfiguration {
 class TouchPreferenceStore {
   TouchPreferenceStore(this._storage);
 
-  final SharedPreferencesAsync _storage;
+  final KeyValueStore _storage;
   TouchCatalog? _catalog;
   final _optionWrites = <String, Future<TouchOptions>>{};
 

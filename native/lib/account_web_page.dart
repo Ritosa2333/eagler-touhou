@@ -8,7 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
-import 'account.dart';
+import 'features/account/presentation/account_session.dart';
 import 'l10n/strings.dart';
 import 'launcher_navigation.dart';
 import 'site_documents.dart';

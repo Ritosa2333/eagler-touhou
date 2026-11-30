@@ -3,8 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'catalog.dart';
 import 'l10n/strings.dart';
+import 'shared/domain/game.dart';
 import 'touch_preferences.dart';
 
 extension TouchControlLabels on TouchControl {

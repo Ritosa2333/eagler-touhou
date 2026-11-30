@@ -5,11 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../appearance/presentation/launcher_preferences.dart';
-import '../../../shared/domain/game.dart';
 import '../../../external_midi.dart';
-import 'game_settings_controller.dart';
-import 'game_volume_field.dart';
 import '../../../game_detail.dart';
 import '../../../game_files_panel.dart';
 import '../../../game_input_dialog.dart';
@@ -18,9 +14,13 @@ import '../../../game_preferences.dart';
 import '../../../game_user_files.dart';
 import '../../../l10n/strings.dart';
 import '../../../launcher_navigation.dart';
-import '../../../room_session.dart';
+import '../../../shared/domain/game.dart';
 import '../../../shared/ui/launcher_controls.dart';
 import '../../../touch_layout_editor.dart';
+import '../../appearance/presentation/launcher_preferences.dart';
+import '../../room/presentation/room_session.dart';
+import 'game_settings_controller.dart';
+import 'game_volume_field.dart';
 
 class GameSettingsPage extends StatefulWidget {
   const GameSettingsPage({

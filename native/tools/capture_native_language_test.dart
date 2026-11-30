@@ -2,16 +2,18 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
-import 'package:touhouonline/catalog.dart';
-import 'package:touhouonline/launcher_select.dart';
+import 'package:touhouonline/core/storage/key_value_store.dart';
+import 'package:touhouonline/features/appearance/domain/launcher_locale.dart';
+import 'package:touhouonline/features/appearance/presentation/launcher_preferences.dart';
+import 'package:touhouonline/features/library/presentation/library_page.dart';
 import 'package:touhouonline/l10n/strings.dart';
-import 'package:touhouonline/library.dart';
+import 'package:touhouonline/shared/domain/game.dart';
+import 'package:touhouonline/shared/ui/launcher_controls.dart';
 import 'package:touhouonline/site_navigation.dart';
 
-import '../test/widget_test.dart' as fixtures;
+import '../test/app/widget_test.dart' as fixtures;
 import 'capture_native_baseline_test.dart' show loadFonts, save;
 
 void main() {
@@ -40,7 +42,7 @@ void main() {
 
       final games = (await tester.runAsync(Game.load))!;
       final preferences = LauncherPreferences(
-        SharedPreferencesAsync(),
+        KeyValueStore(),
         ThemeMode.dark,
         true,
       );

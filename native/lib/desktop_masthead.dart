@@ -1,13 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:prism_ui/prism_ui.dart' as prism;
 
-import 'account.dart';
-import 'catalog.dart';
+import 'features/account/presentation/desktop_account_button.dart';
+import 'features/appearance/presentation/launcher_preferences.dart';
 import 'desktop_window.dart';
 import 'l10n/strings.dart';
-import 'launcher_background.dart';
-import 'message_highlights.dart';
-import 'messages.dart';
+import 'features/appearance/presentation/launcher_background.dart';
+import 'features/inbox/presentation/message_highlights.dart';
+import 'features/inbox/presentation/message_actions.dart';
+import 'features/inbox/presentation/message_section.dart';
 import 'site_navigation.dart';
 
 const _siteName = '東方 Online';

@@ -4,8 +4,9 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'account.dart';
-import 'catalog.dart';
+import 'features/account/presentation/account_session.dart';
+import 'features/library/presentation/book_state.dart';
+import 'shared/domain/game.dart';
 import 'game_clear_matrix.dart';
 import 'game_friends.dart';
 import 'game_progress_catalog.dart';
@@ -14,12 +15,13 @@ import 'game_import_dialog.dart';
 import 'game_launcher.dart';
 
 import 'game_resources.dart';
-import 'library.dart';
+import 'features/library/presentation/favorite_button.dart';
+import 'features/library/presentation/game_artwork.dart';
 import 'l10n/strings.dart';
 import 'site_documents.dart';
 import 'launcher_navigation.dart';
-import 'launcher_prism.dart';
-import 'launcher_select.dart';
+import 'features/appearance/presentation/launcher_prism.dart';
+import 'shared/ui/launcher_controls.dart';
 import 'save_progress.dart';
 
 class GameHeading extends StatelessWidget {

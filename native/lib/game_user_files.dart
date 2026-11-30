@@ -3,10 +3,10 @@ import 'dart:typed_data';
 
 import 'package:path_provider/path_provider.dart';
 
-import 'catalog.dart';
 import 'cloud_saves.dart';
 import 'game_file_archive.dart';
 import 'game_file_picker.dart';
+import 'shared/domain/game.dart';
 import 'th09_replay_match.dart';
 
 enum GameUserFileKind { save, replay, hint }

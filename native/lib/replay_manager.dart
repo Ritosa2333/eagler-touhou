@@ -7,8 +7,8 @@ import 'game_file_feedback.dart';
 import 'game_launcher.dart';
 import 'game_user_files.dart';
 import 'l10n/strings.dart';
-import 'launcher_select.dart';
 import 'modal_keyboard_dismiss.dart';
+import 'shared/ui/launcher_controls.dart';
 
 Future<void> showReplayUnavailable(BuildContext context, {String? name}) =>
     showDialog<void>(

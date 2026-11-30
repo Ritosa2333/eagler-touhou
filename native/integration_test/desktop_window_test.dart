@@ -10,11 +10,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:prism_ui/prism_ui.dart' as prism;
 import 'package:window_manager/window_manager.dart' as windows;
 import 'package:touhouonline/desktop_masthead.dart';
-import 'package:touhouonline/catalog.dart';
+import 'package:touhouonline/features/appearance/domain/launcher_locale.dart';
 import 'package:touhouonline/desktop_window.dart';
-import 'package:touhouonline/game_settings.dart';
+import 'package:touhouonline/features/game/presentation/game_settings_page.dart';
 import 'package:touhouonline/game_detail.dart';
-import 'package:touhouonline/library.dart';
+import 'package:touhouonline/features/library/presentation/game_artwork.dart';
+import 'package:touhouonline/features/library/presentation/library_page.dart';
 import 'package:touhouonline/l10n/strings.dart';
 import 'package:touhouonline/main.dart' as app;
 

@@ -1,13 +1,13 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'launcher_prism.dart';
+import 'features/appearance/presentation/launcher_prism.dart';
 
-import 'account.dart';
+import 'features/account/presentation/account_session.dart';
 import 'l10n/strings.dart';
 import 'site_documents.dart';
 import 'launcher_navigation.dart';
-import 'launcher_select.dart';
+import 'shared/ui/launcher_controls.dart';
 import 'profile_data.dart';
 import 'profile_identity.dart';
 

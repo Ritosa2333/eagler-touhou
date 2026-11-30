@@ -1,13 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'catalog.dart';
 import 'game_preferences.dart';
 import 'gamepad_settings.dart';
 import 'input_settings_frame.dart';
 import 'keyboard_settings.dart';
 import 'l10n/strings.dart';
-import 'launcher_select.dart';
 import 'local_duel_settings.dart';
+import 'shared/domain/game.dart';
+import 'shared/ui/launcher_controls.dart';
 
 enum GameInputDevice { keyboard, gamepad }
 

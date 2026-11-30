@@ -2,8 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:just_gamepads/just_gamepads.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
+import 'core/storage/key_value_store.dart';
 import 'keyboard_layouts.dart';
 
 class PadControl {
@@ -146,7 +146,7 @@ class PadMappings {
 class GamepadPreferenceStore {
   GamepadPreferenceStore(this._storage);
 
-  final SharedPreferencesAsync _storage;
+  final KeyValueStore _storage;
   PadProfile? _defaults;
 
   String _key(String gameId) =>

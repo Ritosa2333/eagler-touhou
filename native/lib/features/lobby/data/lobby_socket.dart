@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../core/storage/key_value_store.dart';
 import '../../../site_manifest.dart';
 import '../domain/lobby_models.dart';
 import '../domain/lobby_repository.dart';
@@ -16,7 +16,7 @@ class SocketLobbyRepository implements LobbyRepository {
   SocketLobbyRepository({required this.origin, this.preferences});
 
   final Uri origin;
-  final SharedPreferencesAsync? preferences;
+  final KeyValueStore? preferences;
   HttpClient? _client;
   late final Future<String> _storedMember = _readMember();
 

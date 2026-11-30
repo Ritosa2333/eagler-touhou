@@ -6,9 +6,9 @@ import 'package:archive/archive_io.dart';
 import 'package:crypto/crypto.dart';
 import 'package:path_provider/path_provider.dart';
 
-import 'catalog.dart';
 import 'game_file_archive.dart' show isGameFilePath;
 import 'game_file_picker.dart';
+import 'shared/domain/game.dart';
 import 'site_manifest.dart';
 
 enum DataImportError { filename, size, checksum, archive, wrongGame }

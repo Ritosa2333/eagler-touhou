@@ -1,13 +1,12 @@
 import 'dart:convert';
 
-import 'package:shared_preferences/shared_preferences.dart';
-
-import 'catalog.dart';
+import 'shared/domain/game.dart';
 import 'external_midi.dart';
 import 'gamepad_preferences.dart';
 import 'keyboard_layouts.dart';
 import 'local_duel_preferences.dart';
 import 'touch_preferences.dart';
+import 'core/storage/key_value_store.dart';
 
 enum GameToggle {
   frameLimit60Enabled(true),
@@ -157,7 +156,7 @@ class GamePreferenceStore {
       gamepad = GamepadPreferenceStore(_storage),
       localDuel = LocalDuelStore(_storage),
       touch = TouchPreferenceStore(_storage);
-  final SharedPreferencesAsync _storage;
+  final KeyValueStore _storage;
   final ExternalMidi midi;
   final KeyboardLayoutStore keyboard;
   final GamepadPreferenceStore gamepad;

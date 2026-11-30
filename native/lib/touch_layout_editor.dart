@@ -5,9 +5,9 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'catalog.dart';
 import 'l10n/strings.dart';
-import 'launcher_select.dart';
+import 'shared/domain/game.dart';
+import 'shared/ui/launcher_controls.dart';
 import 'touch_layout_preview.dart';
 import 'touch_preferences.dart';
 

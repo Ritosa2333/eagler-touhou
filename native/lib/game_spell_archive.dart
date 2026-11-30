@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'launcher_prism.dart';
+import 'features/appearance/presentation/launcher_prism.dart';
 
-import 'launcher_select.dart';
+import 'shared/ui/launcher_controls.dart';
 import 'l10n/strings.dart';
 
 import 'game_progress_catalog.dart';

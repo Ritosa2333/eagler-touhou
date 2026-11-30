@@ -1,8 +1,9 @@
+import '../core/storage/key_value_store.dart';
+
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../account_api.dart';
 import '../features/appearance/presentation/launcher_preferences.dart';
@@ -13,7 +14,7 @@ import '../desktop_window.dart';
 import '../launcher_navigation.dart';
 import '../features/appearance/presentation/launcher_rendering.dart';
 import '../l10n/strings.dart';
-import '../lobby_directory.dart';
+import '../features/lobby/presentation/lobby_directory.dart';
 import '../site_documents.dart';
 import 'providers.dart';
 
@@ -30,7 +31,7 @@ class LauncherBootstrapData {
     required this.initialLocation,
   });
 
-  final SharedPreferencesAsync storage;
+  final KeyValueStore storage;
   final List<Game> games;
   final GameFavorites favorites;
   final LauncherPreferences preferences;
@@ -52,7 +53,7 @@ Future<void> bootstrapLauncher(
   await initializeDesktopWindow();
 
   final container = ProviderContainer();
-  final storage = container.read(sharedPreferencesProvider);
+  final storage = container.read(keyValueStoreProvider);
   final games = await Game.load();
   final favorites = await GameFavorites.load(storage);
   final preferences = await LauncherPreferences.load(storage);

@@ -3,10 +3,10 @@ import 'dart:async';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'account.dart';
+import 'features/account/presentation/account_avatar.dart';
 import 'account_api.dart';
 import 'l10n/strings.dart';
-import 'launcher_select.dart';
+import 'shared/ui/launcher_controls.dart';
 import 'site_documents.dart';
 import 'profile_data.dart';
 import 'profile_identity.dart';

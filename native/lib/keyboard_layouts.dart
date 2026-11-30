@@ -1,10 +1,10 @@
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
-import 'catalog.dart';
+import 'core/storage/key_value_store.dart';
+import 'shared/domain/game.dart';
 
 class KeyboardProfile {
   const KeyboardProfile(this.actions, this.wasd);
@@ -162,7 +162,7 @@ class KeyboardLayouts {
 class KeyboardLayoutStore {
   KeyboardLayoutStore(this._storage);
 
-  final SharedPreferencesAsync _storage;
+  final KeyValueStore _storage;
   Map<String, dynamic>? _profiles;
 
   String _scope(Game game) =>

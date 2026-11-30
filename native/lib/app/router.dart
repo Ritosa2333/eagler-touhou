@@ -1,34 +1,36 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../features/account/presentation/account_session.dart';
 import '../account_web_page.dart';
+import '../cloud_save_page.dart';
+import '../desktop_window.dart';
+import '../features/account/presentation/account_session.dart';
+import '../features/appearance/presentation/launcher_preferences.dart';
+import '../features/game/presentation/game_settings_page.dart';
+import '../features/inbox/presentation/message_highlights.dart';
+import '../features/inbox/presentation/message_section.dart';
+import '../features/inbox/presentation/messages_page.dart';
+import '../features/library/presentation/book_state.dart';
+import '../features/lobby/presentation/lobby_directory.dart';
+import '../features/lobby/presentation/lobby_selection.dart';
+import '../features/room/domain/room_models.dart';
+import '../game_detail.dart';
+import '../game_launcher.dart';
+import '../game_preferences.dart';
+import '../game_resources.dart';
+import '../game_user_files.dart';
+import '../l10n/strings.dart';
+import '../launcher_navigation.dart';
+import '../lobby_page.dart';
+import '../room_page.dart';
+import '../shared/domain/room_common.dart';
+import '../site_documents.dart';
 import 'shell/home_page.dart';
 import 'shell/library_tab.dart';
 import 'shell/main_frame.dart';
 import 'shell/root_tabs.dart';
 import 'shell/sidebars.dart';
 import 'shell/workspace_shell.dart';
-import '../features/appearance/presentation/launcher_preferences.dart';
-import '../features/library/presentation/book_state.dart';
-import '../cloud_save_page.dart';
-import '../desktop_window.dart';
-import '../game_detail.dart';
-import '../game_launcher.dart';
-import '../game_preferences.dart';
-import '../game_resources.dart';
-import '../features/game/presentation/game_settings_page.dart';
-import '../game_user_files.dart';
-import '../l10n/strings.dart';
-import '../launcher_navigation.dart';
-import '../lobby_directory.dart';
-import '../lobby_page.dart';
-import '../features/inbox/presentation/message_highlights.dart';
-import '../features/inbox/presentation/message_section.dart';
-import '../features/inbox/presentation/messages_page.dart';
-import '../room_page.dart';
-import '../room_session.dart';
-import '../site_documents.dart';
 
 /// Services and navigator keys shared by the launcher's route builders.
 class LauncherRouterDeps {

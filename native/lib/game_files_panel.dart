@@ -8,9 +8,9 @@ import 'game_file_feedback.dart';
 import 'game_launcher.dart';
 import 'game_user_files.dart';
 import 'l10n/strings.dart';
-import 'launcher_select.dart';
 import 'modal_keyboard_dismiss.dart';
 import 'replay_manager.dart';
+import 'shared/ui/launcher_controls.dart';
 
 typedef _FileAction = (IconData, String, VoidCallback);
 

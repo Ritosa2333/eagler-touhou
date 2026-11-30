@@ -1,7 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../core/storage/key_value_store.dart';
 
 class GamePlayHistory extends ChangeNotifier {
   GamePlayHistory._(this._storage, this._dates);
@@ -10,7 +11,7 @@ class GamePlayHistory extends ChangeNotifier {
   static const _limit = 20;
   static const _maxMillis = 8640000000000000;
 
-  final SharedPreferencesAsync _storage;
+  final KeyValueStore _storage;
   Map<String, DateTime> _dates;
   Future<void> _saving = Future.value();
 
@@ -18,7 +19,7 @@ class GamePlayHistory extends ChangeNotifier {
 
   DateTime? lastPlayed(String id) => _dates[id];
 
-  static Future<GamePlayHistory> load(SharedPreferencesAsync storage) async {
+  static Future<GamePlayHistory> load(KeyValueStore storage) async {
     final dates = <String, DateTime>{};
     try {
       final saved = jsonDecode(await storage.getString(_key) ?? '{}');

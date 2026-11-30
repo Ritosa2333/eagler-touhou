@@ -3,26 +3,27 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:prism_ui/prism_ui.dart' as prism;
-import 'package:shared_preferences/shared_preferences.dart';
 
-import '../features/account/presentation/account_session.dart';
 import '../account_api.dart';
-import 'router.dart';
-import '../features/appearance/presentation/launcher_preferences.dart';
-import '../features/library/presentation/book_state.dart';
+import '../core/storage/key_value_store.dart';
 import '../desktop_window.dart';
+import '../features/account/presentation/account_session.dart';
+import '../features/appearance/presentation/launcher_background.dart';
+import '../features/appearance/presentation/launcher_preferences.dart';
+import '../features/appearance/presentation/launcher_prism.dart';
+import '../features/appearance/presentation/launcher_wallpaper.dart';
+import '../features/inbox/presentation/message_highlights.dart';
+import '../features/library/presentation/book_state.dart';
+import '../features/lobby/presentation/lobby_directory.dart';
+import '../features/lobby/presentation/lobby_selection.dart';
 import '../game_launcher.dart';
 import '../game_preferences.dart';
 import '../game_resources.dart';
 import '../game_user_files.dart';
 import '../l10n/strings.dart';
-import '../features/appearance/presentation/launcher_background.dart';
 import '../launcher_navigation.dart';
-import '../features/appearance/presentation/launcher_prism.dart';
 import '../shared/ui/launcher_controls.dart';
-import '../features/appearance/presentation/launcher_wallpaper.dart';
-import '../lobby_directory.dart';
-import '../features/inbox/presentation/message_highlights.dart';
+import 'router.dart';
 
 class LauncherApp extends StatefulWidget {
   const LauncherApp({
@@ -49,7 +50,7 @@ class LauncherApp extends StatefulWidget {
   final GameResources? gameResources;
   final GameUserFiles? gameUserFiles;
   final LobbyDirectory? lobbyDirectory;
-  final SharedPreferencesAsync? storage;
+  final KeyValueStore? storage;
 
   @override
   State<LauncherApp> createState() => _LauncherAppState();
@@ -68,13 +69,13 @@ class _LauncherAppState extends State<LauncherApp> {
   late final session = AccountSession(widget.accountApi ?? AccountApi());
   late final highlights = MessageHighlights(
     session,
-    widget.storage ?? SharedPreferencesAsync(),
+    widget.storage ?? KeyValueStore(),
   );
   late final lobbyDirectory =
       widget.lobbyDirectory ??
       LobbyDirectory(
         widget.lobby.games,
-        preferences: widget.storage ?? SharedPreferencesAsync(),
+        preferences: widget.storage ?? KeyValueStore(),
       );
   late final lobbySelection = LobbySelection();
 

@@ -1,11 +1,11 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'catalog.dart';
 import 'game_resources.dart';
 import 'l10n/strings.dart';
-import 'launcher_select.dart';
 import 'modal_keyboard_dismiss.dart';
+import 'shared/domain/game.dart';
+import 'shared/ui/launcher_controls.dart';
 import 'site_documents.dart';
 
 class GameDataImportDialog extends StatefulWidget {

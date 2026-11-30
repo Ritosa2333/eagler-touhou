@@ -2,15 +2,15 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:prism_ui/prism_ui.dart' as prism;
 
+import '../../../l10n/strings.dart';
+import '../../../launcher_navigation.dart';
+import '../../../shared/domain/game.dart';
 import '../../appearance/presentation/launcher_background.dart';
+import '../../lobby/presentation/lobby_selection.dart';
 import 'book_motion.dart';
 import 'book_state.dart';
 import 'game_row.dart';
 import 'library_search.dart';
-import '../../../l10n/strings.dart';
-import '../../../launcher_navigation.dart';
-import '../../../lobby_directory.dart';
-import '../../../shared/domain/game.dart';
 
 double bookSidebarWidth(BuildContext context) =>
     (MediaQuery.sizeOf(context).width * .24).clamp(248.0, 296.0);

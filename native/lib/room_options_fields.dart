@@ -2,10 +2,10 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:prism_ui/prism_ui.dart' as prism;
 
-import 'catalog.dart';
+import 'features/room/domain/room_models.dart';
 import 'l10n/strings.dart';
-import 'launcher_select.dart';
-import 'room_session.dart';
+import 'shared/domain/game.dart';
+import 'shared/ui/launcher_controls.dart';
 
 RoomOptions initialRoomOptions(Game game) {
   final rules = game.multiplayerRules;

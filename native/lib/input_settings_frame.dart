@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'l10n/strings.dart';
-import 'launcher_select.dart';
 import 'modal_keyboard_dismiss.dart';
+import 'shared/ui/launcher_controls.dart';
 
 class InputSettingsFrame extends StatelessWidget {
   const InputSettingsFrame({
