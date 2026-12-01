@@ -142,8 +142,8 @@ jobs:
         working-directory: launcher
         run: |
           export EAGLER_REACT_BUILD_DIRECTORY="$RUNNER_TEMP/launcher-frontend"
-          node scripts/write-self-host-provenance.mjs --output="$RUNNER_TEMP/launcher-source-provenance.json"
           bun run install:locked
+          node scripts/write-self-host-provenance.mjs --output="$RUNNER_TEMP/launcher-source-provenance.json"
           ln -s "$PWD/node_modules" "$RUNNER_TEMP/node_modules"
           bun --bun run build
           test -s "$EAGLER_REACT_BUILD_DIRECTORY/client/.vite/react-app-shell-graph.json"
