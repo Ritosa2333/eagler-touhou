@@ -1786,6 +1786,26 @@
               "note": "单人和多人同步窗口缓冲尺寸固定与退出全屏恢复。单人浏览器回归覆盖窗口尺寸调整。"
             }
           ]
+        },
+        "native-multiarch": {
+          "paths": [
+            "CMakeLists.txt",
+            "CMakePresets.json"
+          ],
+          "base": "ed0376613d31346ef02dfc259690e34024957ee1",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "e36b135d0b0df9b3d547f5162a90a9104e42ad78",
+              "source": "ed0376613d31346ef02dfc259690e34024957ee1",
+              "targetHead": "ed0376613d31346ef02dfc259690e34024957ee1",
+              "paths": [
+                "ports/th12-mp/CMakeLists.txt",
+                "ports/th12-mp/CMakePresets.json"
+              ],
+              "note": "普通版和 MP 共用多架构 CMake 预设，分别构建各自的 SDL 入口。"
+            }
+          ]
         }
       }
     },
@@ -2199,7 +2219,75 @@
           ],
           "note": "普通版与多人版共用对话气泡边界、字体居中和 Manual 重入修复。多人版保留回滚时符卡名的纹理写入流程，普通版浏览器测试继续覆盖 Manual 回归。已合并两侧投影，写回前后多人运行时源码一致。"
         }
-      ]
+      ],
+      "watches": {
+        "native-multiarch": {
+          "paths": [
+            "CMakeLists.txt",
+            "CMakePresets.json",
+            "docs/DEVELOPMENT.md",
+            "portable/input/KeyboardMap.inc",
+            "portable/native/main.cpp",
+            "portable/native/replay-layout.cpp",
+            "portable/package-eagler.mjs",
+            "portable/sdl/Renderer.cpp",
+            "portable/sdl/Renderer.hpp",
+            "portable/sdl/ResampleShader.hpp",
+            "web/cpp/game/AnmInterpreter.cpp",
+            "web/cpp/game/BitScan.hpp",
+            "web/cpp/game/BulletManager.cpp",
+            "web/cpp/game/ItemManager.cpp",
+            "web/cpp/sdl/Application.cpp",
+            "web/cpp/sdl/AudioDevice.hpp",
+            "web/cpp/sdl/BrowserRuntime.cpp",
+            "web/cpp/sdl/FileStore.cpp",
+            "web/cpp/sdl/FontDevice.cpp",
+            "web/cpp/sdl/FontDevice.hpp",
+            "web/cpp/sdl/FontLocalization.cpp",
+            "web/cpp/sdl/GraphicsImages.cpp",
+            "web/cpp/sdl/PhysicalInput.hpp",
+            "web/cpp/sdl/TrophyNotice.cpp",
+            "web/scripts/build-sdl-application.mjs"
+          ],
+          "base": "ed0376613d31346ef02dfc259690e34024957ee1",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "e36b135d0b0df9b3d547f5162a90a9104e42ad78",
+              "source": "ed0376613d31346ef02dfc259690e34024957ee1",
+              "targetHead": "ed0376613d31346ef02dfc259690e34024957ee1",
+              "paths": [
+                "ports/th17-mp/CMakeLists.txt",
+                "ports/th17-mp/CMakePresets.json",
+                "ports/th17-mp/docs/DEVELOPMENT.md",
+                "ports/th17-mp/portable/input/KeyboardMap.inc",
+                "ports/th17-mp/portable/native/main.cpp",
+                "ports/th17-mp/portable/native/replay-layout.cpp",
+                "ports/th17-mp/portable/package-eagler.mjs",
+                "ports/th17-mp/portable/sdl/Renderer.cpp",
+                "ports/th17-mp/portable/sdl/Renderer.hpp",
+                "ports/th17-mp/portable/sdl/ResampleShader.hpp",
+                "ports/th17-mp/web/cpp/game/AnmInterpreter.cpp",
+                "ports/th17-mp/web/cpp/game/BitScan.hpp",
+                "ports/th17-mp/web/cpp/game/BulletManager.cpp",
+                "ports/th17-mp/web/cpp/game/ItemManager.cpp",
+                "ports/th17-mp/web/cpp/sdl/Application.cpp",
+                "ports/th17-mp/web/cpp/sdl/AudioDevice.hpp",
+                "ports/th17-mp/web/cpp/sdl/BrowserRuntime.cpp",
+                "ports/th17-mp/web/cpp/sdl/FileStore.cpp",
+                "ports/th17-mp/web/cpp/sdl/FontDevice.cpp",
+                "ports/th17-mp/web/cpp/sdl/FontDevice.hpp",
+                "ports/th17-mp/web/cpp/sdl/FontLocalization.cpp",
+                "ports/th17-mp/web/cpp/sdl/GraphicsImages.cpp",
+                "ports/th17-mp/web/cpp/sdl/PhysicalInput.hpp",
+                "ports/th17-mp/web/cpp/sdl/TrophyNotice.cpp",
+                "ports/th17-mp/web/scripts/build-sdl-application.mjs"
+              ],
+              "note": "两侧同步输入映射、资源路径、渲染、字库、位扫描与录像布局检查。普通版提供 SDL 可执行程序；MP 构建会话、回滚及 SDL 平台库，联机大厅和观战沿用 Web 入口。"
+            }
+          ]
+        }
+      }
     },
     "th14": {
       "normal": "ports/th14",
