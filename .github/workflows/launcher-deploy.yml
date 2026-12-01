@@ -15,7 +15,8 @@ concurrency:
   group: >-
     ${{ (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success') &&
         'launcher-release' || format('launcher-release-skipped-{0}', github.run_id) }}
-  queue: max
+  queue: single
+  cancel-in-progress: false
 
 jobs:
   plan:
