@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 
-const supported = ['th11', 'th13', 'th14', 'th15', 'th16'];
+const supported = ['th075', 'th08', 'th11', 'th13', 'th14', 'th15', 'th16'];
 if (process.argv.length === 3 && process.argv[2] === '--list') {
   console.log(JSON.stringify(supported));
   process.exit(0);
@@ -42,8 +42,9 @@ function verifyBase() {
 }
 
 let templates;
-const needsEncodingMap = game === 'th11' || game === 'th15';
-if (game === 'th14' || needsEncodingMap) {
+const templateFonts = game === 'th08' ? ['fonts/cp932.bin', 'fonts/blend.bin']
+  : game === 'th11' || game === 'th15' ? ['fonts/cp932.bin'] : [];
+if (game === 'th14' || templateFonts.length > 0) {
   verifyBase();
   templates = JSON.parse(download('runtime-manifest.json'));
 }
@@ -99,9 +100,9 @@ if (game === 'th14') {
     if (game !== 'th13') {
       const packageArgs = [source(variant, 'portable/package-eagler.mjs')];
       if (variant === 'multiplayer') packageArgs.push('--multiplayer');
-      if (needsEncodingMap) {
+      if (templateFonts.length > 0) {
         const template = resolve(output, `${variant}-template`);
-        await copyTemplateFiles(variant, template, path => path === 'fonts/cp932.bin', 1);
+        await copyTemplateFiles(variant, template, path => templateFonts.includes(path), templateFonts.length);
         environment.EAGLER_FONT_ROOT = resolve(template, 'fonts');
       }
       run(node, packageArgs, environment);

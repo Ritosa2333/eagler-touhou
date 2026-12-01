@@ -33,7 +33,7 @@ export function updateKeyboardOwners(owners, event, bit, down) {
 
 // The Launcher owns remapping. Runtime adapters synchronously consume the
 // resulting canonical key transitions before their next simulation sample.
-export function createKeyboardInputBridge({target=globalThis,protocol,game,epoch,origin,ready,dispatch,reset,profile=()=> 'standard'}) {
+export function createKeyboardInputBridge({target=globalThis,protocol,game,epoch,origin,ready,dispatch,reset,onMappingChange=()=>{},profile=()=> 'standard'}) {
   const schema='eagler-touhou/keyboard-input/1',held=new Set();
   function gamepadMapper(){
     const value=target.__eaglerGamepadMapping;
@@ -46,10 +46,19 @@ export function createKeyboardInputBridge({target=globalThis,protocol,game,epoch
       if(!ready()){owner.clear();return 0;}
       const bits=owner.sample(seat);return Number.isInteger(bits)&&bits>=-1&&bits<=4095?bits:0;
     }});
+  let keyboardOwner=null;
   function mapper() {
     const value=target.__eaglerKeyboardMapping;
-    return value&&value.schema===schema&&value.protocol===protocol&&value.game===game&&
+    const next=value&&value.schema===schema&&value.protocol===protocol&&value.game===game&&
       value.epoch===epoch&&value.origin===origin&&typeof value.map==='function'&&typeof value.clear==='function'&&typeof value.supports==='function'?value:null;
+    if(next!==keyboardOwner){
+      const previous=keyboardOwner;keyboardOwner=next;
+      // An UP can arrive after the owner that accepted its DOWN was replaced.
+      // Retire that owner before interpreting the event with the new mapping.
+      try{if(previous)apply(previous.clear());}
+      finally{held.clear();onMappingChange();}
+    }
+    return next;
   }
   function apply(events) {
     if(!Array.isArray(events)||events.some(e=>!e||typeof e.code!=='string'||!e.code||typeof e.down!=='boolean'||typeof e.key!=='string'||!Number.isInteger(e.keyCode)||!Number.isInteger(e.location)))
@@ -61,7 +70,10 @@ export function createKeyboardInputBridge({target=globalThis,protocol,game,epoch
   function event(raw,down,source='physical') {
     const owner=mapper();if(!owner||!ready())return false;
     const editing=!!raw.launcherOwnsFocus||!!raw.target?.closest?.('input,textarea,select,[contenteditable="true"]');
-    if(source==='physical'&&down&&(raw.isComposing||editing))return false;
+    // Direction keys can carry the IME composition flag with a hardware
+    // keyboard. Keep them usable over the game, while editors own all input.
+    const direction=/^Arrow(?:Up|Down|Left|Right)$/.test(raw.code&&raw.code!=='Unidentified'?raw.code:raw.key);
+    if(source==='physical'&&down&&(editing||(raw.isComposing&&!direction)))return false;
     const events=owner.map({code:String(raw.code||''),key:String(raw.key||''),keyCode:Number(raw.keyCode)||0,
       location:Number(raw.location)||0,repeat:!!raw.repeat,altKey:!!raw.altKey,metaKey:!!raw.metaKey,ctrlKey:!!raw.ctrlKey,
       launcherOwnsFocus:editing},!!down,source,currentProfile());
@@ -72,7 +84,7 @@ export function createKeyboardInputBridge({target=globalThis,protocol,game,epoch
     profile:currentProfile,
     sampleLocal(seat){const mode=currentProfile(),owner=mapper();if(mode!=='th09-local'||typeof owner?.sampleLocal!=='function')return -1;
       if(!ready()){apply(owner.clear());return 0;}const bits=owner.sampleLocal(seat);return Number.isInteger(bits)&&bits>=-1&&bits<=4095?bits:0;},
-    active:()=>!!mapper(),keyDown:code=>held.has(code),
+    active:()=>!!mapper(),keyDown:code=>{mapper();return held.has(code);},
     // SDL uses USB HID scancodes. Keep physical-only THPrac helpers on the
     // same canonical keyboard without sampling or consuming gameplay pulses.
     scancodeState(scan){
@@ -157,9 +169,13 @@ export function createBrowserKeyboard({send,accept=()=>true,onClear=()=>{},hostC
   let input;
   const keyboard={
     get generation(){return generation;},
+    mapped(){return input?.active()===true;},
     mapNative(event,down){return input?.event(event,down)??false;},
     event(event,down,source='native'){
-      if(source==='hosted'&&input?.event(event,down,event.inputSource==='physical'?'physical':'virtual'))return true;
+      // A bound Launcher mapper owns both acceptance and rejection. Falling
+      // through after a rejected DOWN installs a second, raw owner whose UP
+      // will instead be consumed by the mapper and never release that key.
+      if(source==='hosted'&&input?.active())return input.event(event,down,event.inputSource==='physical'?'physical':'virtual');
       const code=runtimeKeyboardCode(event);if(!code||!accept(code))return false;
       let owners=sources.get(source);if(!owners){owners=new Map();sources.set(source,owners);}
       // Match releases using the actual event evidence, never the synthesized
@@ -178,6 +194,7 @@ export function createBrowserKeyboard({send,accept=()=>true,onClear=()=>{},hostC
     }
   };
   if(hostContext)input=createKeyboardInputBridge({...hostContext,
+    onMappingChange(){++generation;sources.clear();publish();onClear();},
     dispatch:(event,down)=>keyboard.event(event,down,'mapped'),reset:()=>hostContext.reset?hostContext.reset():keyboard.clear()});
   return keyboard;
 }

@@ -132,11 +132,13 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
   const testBuild = testFeaturesEnabled(window) || entryUrl.searchParams.has('test');
   let storage: Storage | null = null;
   try {storage = window.localStorage;} catch {}
-  const gamepad = createGamepadMappingModel({storage,getGamepads:typeof window.navigator.getGamepads==='function'?()=>window.navigator.getGamepads():undefined});
+  const getGamepads=typeof window.navigator.getGamepads==='function'?()=>window.navigator.getGamepads():undefined;
+  const gamepad = createGamepadMappingModel({storage,getGamepads});
   const keyboardPreferences = createKeyboardPreferences(storage);
   const th19Keyboard = createKeyboardPreferences(storage,'th19');
   const th075Keyboard = createKeyboardPreferences(storage,'th075');
-  const th19Gamepad = createGamepadMappingModel({storage,scope:'th19',getGamepads:typeof window.navigator.getGamepads==='function'?()=>window.navigator.getGamepads():undefined});
+  const th075Gamepad = createGamepadMappingModel({storage,scope:'th075',getGamepads});
+  const th19Gamepad = createGamepadMappingModel({storage,scope:'th19',getGamepads});
   const th09LocalInput = createTh09LocalInput(storage);
   const iosWebKitTouch = /iPad|iPhone|iPod/i.test(window.navigator.userAgent) || /Macintosh/i.test(window.navigator.userAgent) && window.navigator.maxTouchPoints > 1;
   const mobile = iosWebKitTouch || (window.navigator as Navigator & {userAgentData?: {mobile?: boolean}}).userAgentData?.mobile === true || /Android|Mobile/i.test(window.navigator.userAgent);
@@ -652,7 +654,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
   }
   document.addEventListener('fullscreenchange', fullscreenChanged); document.addEventListener('webkitfullscreenchange', fullscreenChanged);
   const settingsActions: SettingsActions = {
-    confirm: decisions.askConfirmation, externalMidi, gamepad, th19Gamepad, th19Keyboard, th075Keyboard, keyboard:keyboardPreferences, th09Local:th09LocalInput, reportError,
+    confirm: decisions.askConfirmation, externalMidi, gamepad, th075Gamepad, th19Gamepad, th19Keyboard, th075Keyboard, keyboard:keyboardPreferences, th09Local:th09LocalInput, reportError,
     showAppleNotice: () => requiredNavigation().openInfoDialog('appleRefreshDialog'),
     feedback(message, status) {if (message) feedback.toast(message); if (status) feedback.status(status);},
     file: (action, product) => activity(async () => {if (!files) throw new Error('File service is not attached'); await files.run(action, product);}),
@@ -1588,7 +1590,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
       const command = spectatorPlaybackCommand(state, action, frame);
       if (command) await owner.send('spectator-playback', command);
     },
-    room, titleNetwork, calibration, networkDiagnostics, appShell: appShellOwner, baseUrl, storage, mobile, metadata, settingsContext, acquisition, directory, gameData, transfer, startupError, startup, settings, gamepad, keyboardPreferences, th19Keyboard, th075Keyboard, th19Gamepad, th09LocalInput, touchLayout, preferences, feedback, decisions, nativeTouch, settingsActions,
+    room, titleNetwork, calibration, networkDiagnostics, appShell: appShellOwner, baseUrl, storage, mobile, metadata, settingsContext, acquisition, directory, gameData, transfer, startupError, startup, settings, gamepad, keyboardPreferences, th19Keyboard, th075Keyboard, th075Gamepad, th19Gamepad, th09LocalInput, touchLayout, preferences, feedback, decisions, nativeTouch, settingsActions,
     readLocalSaves, downloads, installation, installPreview, get cloudSync(){return cloudSync;},
     localFiles(product:ProductId,action:'list'|'download'|'import'|'delete',path?:string) {
       if(!files)throw Error('File service is not attached');return files.manage(product,action,path);

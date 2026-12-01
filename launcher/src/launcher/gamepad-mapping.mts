@@ -3,6 +3,7 @@
 export const gamepadMappingSchema = 'eagler-touhou/gamepad-input/1';
 export const gamepadActions = ['shoot','bomb','focus','pause','up','down','left','right','skip','confirm','action','restart'] as const;
 export type GamepadAction = typeof gamepadActions[number];
+export type GamepadScope = 'th075' | 'th19';
 export type GamepadControl = {kind:'button'; index:number} | {kind:'axis'; index:number; rest:number; value:number};
 export interface GamepadDevice {id:string; index:number; connected:boolean; mapping:string; buttons:readonly {pressed:boolean; value:number}[]; axes:readonly number[]}
 export type GamepadBindings = Record<GamepadAction, GamepadControl[]>;
@@ -10,10 +11,13 @@ export interface GamepadProfile {bindings:GamepadBindings; threshold:number}
 export interface GamepadChoice {key:string; name:string; index:number; standard:boolean}
 export interface GamepadMappingSnapshot {enabled:boolean; seats:readonly string[]; profiles:Readonly<Record<string,GamepadProfile>>; devices:readonly GamepadChoice[]; supported:boolean; learning:GamepadAction|null; active:number;deviceActive:Readonly<Record<string,number>>}
 const emptyBindings=():GamepadBindings=>({shoot:[],bomb:[],focus:[],pause:[],up:[],down:[],left:[],right:[],skip:[],confirm:[],action:[],restart:[]});
-export function defaultGamepadProfile(standard:boolean):GamepadProfile {
+export function defaultGamepadProfile(standard:boolean,scope?:GamepadScope):GamepadProfile {
   const bindings=emptyBindings();
   if(standard){
-    for(const [action,index] of Object.entries({shoot:0,bomb:1,focus:4,pause:9,skip:5,action:2})) bindings[action as GamepadAction]=[{kind:'button',index}];
+    const buttons=scope==='th075'
+      ? {shoot:0,bomb:1,focus:3,pause:9,action:2}
+      : {shoot:0,bomb:1,focus:4,pause:9,skip:5,action:2};
+    for(const [action,index] of Object.entries(buttons)) bindings[action as GamepadAction]=[{kind:'button',index}];
     for(const [action,index,axis,value] of [['up',12,1,-1],['down',13,1,1],['left',14,0,-1],['right',15,0,1]] as const)
       bindings[action]=[{kind:'button',index},{kind:'axis',index:axis,rest:0,value}];
   }
@@ -41,7 +45,7 @@ export interface GamepadMappingModel {
 /** No rendering timer feeds gameplay. sample() reads a fresh device snapshot
  * synchronously on the Runtime's input stack. refresh() is only for the editor. */
 export function createGamepadMappingModel({storage,getGamepads,scope}: {
-  storage:Pick<Storage,'getItem'|'setItem'>|null; scope?:'th19'; getGamepads?:()=>readonly (GamepadDevice|null)[];
+  storage:Pick<Storage,'getItem'|'setItem'>|null; scope?:GamepadScope; getGamepads?:()=>readonly (GamepadDevice|null)[];
 }):GamepadMappingModel {
   const storageKey=scope?'eagler-touhou-'+scope+'-gamepad-mapping-v1':'eagler-touhou-gamepad-mapping-v1';
   const listeners=new Set<()=>void>();
@@ -72,7 +76,7 @@ export function createGamepadMappingModel({storage,getGamepads,scope}: {
   function publish(persist=false){snapshot={enabled,seats:[...seats],profiles:{...profiles},devices,supported:!!getGamepads,learning:learning?.action??null,active,deviceActive};
     if(persist)try{storage?.setItem(storageKey,JSON.stringify({version:1,enabled,seats,profiles}));}catch{}
     for(const listener of listeners)listener();}
-  function profile(key:string,standard=devices.find(d=>d.key===key)?.standard===true){return profiles[key]??defaultGamepadProfile(standard);}
+  function profile(key:string,standard=devices.find(d=>d.key===key)?.standard===true){return profiles[key]??defaultGamepadProfile(standard,scope);}
   function suspend(){blocked.add(0);blocked.add(1);}
   function mutate(key:string,value:GamepadProfile){profiles={...profiles,[key]:value};suspend();publish(true);}
   function refresh(){
@@ -112,7 +116,7 @@ export function createGamepadMappingModel({storage,getGamepads,scope}: {
     select(seat,key){if(seat!==0&&seat!==1)return;if(key&&!devices.some(d=>d.key===key))return;
       seats[seat]=key;if(key){if(seats[1-seat]===key)seats[1-seat]='';if(!profiles[key])profiles={...profiles,[key]:profile(key)};}suspend();publish(true);},
     bind(key,action,controls){if(!controlsValid(controls))throw Error('Invalid gamepad binding');const current=profile(key);mutate(key,{...current,bindings:{...current.bindings,[action]:controls}});},
-    reset(key){mutate(key,defaultGamepadProfile(devices.find(d=>d.key===key)?.standard===true));},
+    reset(key){mutate(key,defaultGamepadProfile(devices.find(d=>d.key===key)?.standard===true,scope));},
     setThreshold(key,value){if(!Number.isFinite(value)||value<.1||value>.9)return;mutate(key,{...profile(key),threshold:value});},
     learn(key,action){refresh();const choice=devices.find(d=>d.key===key),pad=read().find(p=>p.index===choice?.index);if(!pad)return;
       learning={key,action,buttons:pad.buttons.map(b=>b.pressed||b.value>.5),axes:[...pad.axes],released:false};suspend();publish();},

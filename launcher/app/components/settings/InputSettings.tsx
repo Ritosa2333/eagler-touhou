@@ -162,7 +162,7 @@ export function InputSettings({
                             {device === 'keyboard' && keyboard && (
                               <KeyboardSettings model={keyboard} active={editing} th19={th19} th075={th075} />
                             )}
-                            {device === 'gamepad' && gamepad && <GamepadSettings model={gamepad} active={editing} th19={th19} />}
+                            {device === 'gamepad' && gamepad && <GamepadSettings model={gamepad} active={editing} th19={th19} th075={th075} />}
                           </>
                         )}
                       </div>
