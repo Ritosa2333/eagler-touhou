@@ -13,7 +13,24 @@ test('缓存命中采用当前清单的响应类型而不读取存储', async ()
   const response = await serveResources(new Request('https://touhou.vip' + path), env, {}, cache, catalog);
   assert.equal(response.headers.get('Content-Type'), 'application/javascript');
   assert.equal(response.headers.get('X-Eagler-Resource-Cache'), 'HIT');
+  assert.equal(response.headers.get('Access-Control-Allow-Origin'), '*');
   assert.equal(await response.text(), 'abc');
+});
+
+test('range errors and missing objects expose their real status across origins', async () => {
+  const env = {RESOURCE_ENABLED: 'true', RESOURCE_LIMIT_MODE: 'workers-free', RESOURCES: {get: async () => null}};
+  const cache = {match: async () => undefined};
+  for (const [url, headers, status] of [
+    ['https://ritosa.cyou' + path, {Range: 'bytes=3-'}, 416],
+    ['https://ritosa.cyou/missing', {}, 404],
+    ['https://ritosa.cyou' + path, {}, 503],
+  ]) {
+    const response = await serveResources(new Request(url, {headers}), env, {}, cache, catalog);
+    assert.equal(response.status, status);
+    assert.equal(response.headers.get('Access-Control-Allow-Origin'), '*');
+    assert.equal(response.headers.get('Cross-Origin-Resource-Policy'), 'cross-origin');
+    if (status === 416) assert.equal(response.headers.get('Content-Range'), 'bytes */3');
+  }
 });
 
 test('正式资源入口使用固定清单和原生流，查询参数不产生新缓存键', async () => {

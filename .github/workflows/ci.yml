@@ -263,3 +263,5 @@ jobs:
         node-version: 24
     - run: npm test
       working-directory: services/resource-router
+    - run: python3 -m pip install -r services/resource-router/requirements.txt
+    - run: python3 -m unittest discover -s services/resource-router -p 'test_publication.py'
