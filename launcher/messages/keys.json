@@ -15,6 +15,7 @@
   "feedback.closed": {"id": "feedback_closed", "params": []},
   "feedback.worksAsIntended": {"id": "feedback_worksAsIntended", "params": []},
   "installResources.sharedReady": {"id": "installResources_sharedReady", "params": []},
+  "installResources.availabilityUnknown": {"id": "installResources_availabilityUnknown", "params": []},
   "localResources.entry": {"id": "localResources_entry", "params": []},
   "localResources.title": {"id": "localResources_title", "params": []},
   "localResources.game": {"id": "localResources_game", "params": []},

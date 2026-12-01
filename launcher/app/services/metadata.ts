@@ -32,7 +32,7 @@ export function requiresLocalGameData(snapshot: Pick<MetadataSnapshot, 'siteMani
 /** Only data that acquisition can commit to the Package Store belongs in the download queue. */
 export function canInstallGameData({siteManifest, releaseCatalog}: Pick<MetadataSnapshot, 'siteManifest' | 'releaseCatalog'>, game: GameId): boolean {
   const mode = siteManifest?.shared.resourceMode;
-  return mode !== 'import' && siteManifest?.shared.gameDataImportOnly !== true && (!!releaseCatalog?.games[game] ||
+  return !!siteManifest && mode !== 'import' && siteManifest.shared.gameDataImportOnly !== true && (!!releaseCatalog?.games[game] ||
     !!siteManifest?.games[game]?.gameData.source && PRODUCT_GAMES[game].dataProvider === 'retail-memory' &&
       (siteManifest.profile === 'web-development' || mode !== 'external' && !productRequiresImport(game)));
 }

@@ -286,6 +286,16 @@ test('original-resource import sites download fonts but never game data or music
   });
 });
 
+test('a release catalog cannot advertise downloads before the site policy is known',async()=>{
+  const metadata={siteManifest:null,releaseCatalog:{schema:'eagler-touhou/release-catalog/1',games:{th06:{revision:'published',descriptor:'th06.package.json'}}}};
+  assert.equal(canInstallGameData(metadata,'th06'),false);
+  let publications=0;
+  const service=createGameInstallation({acquisition:{readCurrent:async()=>({generation:null}),getMetadata:()=>metadata,
+    getPublication:async()=>{publications++;throw Error('policy must be loaded first');}},baseUrl:'https://launcher.invalid/',translate:key=>key});
+  await assert.rejects(service.plan('th06','original'),/installResources.availabilityUnknown/);
+  assert.equal(publications,0);
+});
+
 test('two downloaded songs survive launch handoff while the third download is blocked',async()=>{
   await withFontAcquisition(async({acquisition,files,responses,metadataSnapshot})=>{
     const original=await acquisition.importFiles('th06',files);await acquisition.getOriginalMusicTask('th06').done;

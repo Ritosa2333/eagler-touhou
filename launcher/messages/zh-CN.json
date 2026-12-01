@@ -15,6 +15,7 @@
   "feedback_closed": "已关闭",
   "feedback_worksAsIntended": "符合预期",
   "installResources_sharedReady": "已准备（共享）",
+  "installResources_availabilityUnknown": "暂时无法确认本站提供哪些资源，请重试。",
   "localResources_entry": "文件管理",
   "localResources_title": "本地资源管理",
   "localResources_game": "游戏资源管理",

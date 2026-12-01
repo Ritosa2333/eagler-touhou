@@ -31,6 +31,7 @@ export function RequestedGameInstallDialog({session,job}:{session:BrowserSession
 export function GameInstallDialog({session,job,onClose,management=false,onBack}: {session:BrowserSession;job:GameDownload;onClose():void;management?:boolean;onBack?():void}) {
   const {t,locale}=useLocale(), id=useId(), picker=useRef<HTMLInputElement>(null);
   const [plan,setPlan]=useState<GameInstallPlan|null>(null), [error,setError]=useState(''), [busy,setBusy]=useState(false);
+  const [planError,setPlanError]=useState('');
   const [missingRequired,setMissingRequired]=useSurfaceLayerState<boolean>('install-required',false);
   const [removeId,setRemoveId]=useSurfaceLayerState<string|null>('remove-local-resource',null);
   const removeTarget=removeId===null?null:removeId==='all'?{id:undefined,title:t('localResources.uninstall')}:
@@ -56,14 +57,16 @@ export function GameInstallDialog({session,job,onClose,management=false,onBack}:
     let revision=0;
     const refresh=()=>{
       const current=++revision;
+      const phase=session.metadata.getSnapshot().phase;
+      if(phase==='idle' || phase==='loading'){setPlan(null);setPlanError('');return;}
       void session.installation.plan(job.game,job.version,abort.signal).then(value=>{
-        if (!abort.signal.aborted && current===revision) setPlan(value);
-      }).catch(error=>{if (!abort.signal.aborted && current===revision) setError(preparationErrorText(error));});
+        if (!abort.signal.aborted && current===revision) {setPlan(value);setPlanError('');}
+      }).catch(error=>{if (!abort.signal.aborted && current===revision) {setPlan(null);setPlanError(preparationErrorText(error));}});
     };
     refresh();
     const unsubscribe=session.metadata.subscribe(refresh);
     return ()=>{abort.abort();unsubscribe();};
-  },[session,job.game,job.version]);
+  },[session,job.game,job.version,t]);
   const status=(resource:InstallResource)=>t(resource.shared?'installResources.sharedReady':resource.ready?'installResources.ready':resource.downloadable?'installResources.downloadable':'installResources.importOnly');
   function resourceStatus(resource:InstallResource) {
     if (resource.id==='music' && converting) return <span className="install-resource-status">
@@ -134,7 +137,7 @@ export function GameInstallDialog({session,job,onClose,management=false,onBack}:
         cancelHref={acquisitionUrl??undefined} hideCancel={!acquisitionUrl}
         confirmText={t('action.back')} onCancel={()=>setMissingRequired(false)}
         onConfirm={()=>setMissingRequired(false)}/>
-      {!plan && !error && <p role="status">{t('player.loading')}</p>}
+      {!plan && !planError && <p role="status">{t('player.loading')}</p>}
       {plan && <>
         <section aria-labelledby={`${id}-required`}>
           <h3 id={`${id}-required`}>{t('installResources.required')}</h3>
@@ -180,7 +183,8 @@ export function GameInstallDialog({session,job,onClose,management=false,onBack}:
           </ul>
         </section>
       </>}
-      {error && <p className="install-resource-error" role="alert">{error}</p>}
+      {(planError || error) && <p className="install-resource-error" role="alert">{planError || error}</p>}
+      {planError && !plan && <Button variant="quiet" onClick={()=>{void session.metadata.initialize();}}>{t('action.retry')}</Button>}
       {lockedFiles && <input type="password" aria-label={t('package.originalPassword')} autoComplete="off" value={password}
         disabled={busy} onChange={event=>setPassword(event.target.value)}/>}
       {busy && <p role="status">{t(removeTarget?'player.loading':'package.importing')}</p>}

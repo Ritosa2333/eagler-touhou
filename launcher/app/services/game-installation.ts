@@ -33,6 +33,7 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
   async function plan(game: GameId, version: GameVersion, signal?: AbortSignal): Promise<GameInstallPlan> {
     const current = (await acquisition.readCurrent(game, {gameVersion: version})).generation;
     const metadata = acquisition.getMetadata(), host = metadata.siteManifest, hosted = host?.games[game];
+    if (!host) throw Error(t('installResources.availabilityUnknown'));
     let published: Awaited<ReturnType<typeof fetchPublishedPackage>> = null;
     try {
       const publication = await acquisition.getPublication(version, signal);

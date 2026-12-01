@@ -15,6 +15,7 @@
   "feedback_closed": "終了",
   "feedback_worksAsIntended": "仕様どおり",
   "installResources_sharedReady": "準備済み（共有）",
+  "installResources_availabilityUnknown": "このサイトで提供されるリソースを確認できません。再試行してください。",
   "localResources_entry": "ファイル管理",
   "localResources_title": "ローカルリソース管理",
   "localResources_game": "ゲームリソース管理",

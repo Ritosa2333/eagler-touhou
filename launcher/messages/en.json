@@ -15,6 +15,7 @@
   "feedback_closed": "Closed",
   "feedback_worksAsIntended": "Works as intended",
   "installResources_sharedReady": "Ready (shared)",
+  "installResources_availabilityUnknown": "Unable to check which resources this site provides. Try again.",
   "localResources_entry": "File manager",
   "localResources_title": "Local resource management",
   "localResources_game": "Game resources",
