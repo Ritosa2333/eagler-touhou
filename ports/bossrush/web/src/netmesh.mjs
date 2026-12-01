@@ -197,6 +197,22 @@ export class NetMesh {
     return this;
   }
 
+  /**
+   * 会话级重置（rematch 复用 mesh 链路时调用）：对每条 NetPeer 清帧号水位，
+   * 并清聚合统计。不关链路、不重建 peer（对齐 NetPeer.resetSession）。
+   */
+  resetSession() {
+    for (const peer of this.peers.values()) {
+      if (typeof peer.resetSession === 'function') peer.resetSession();
+    }
+    if (this.stats) {
+      this.stats.sent = 0;
+      this.stats.recv = 0;
+      this.stats.dropped = 0;
+      this.stats.lastFrame = -1;
+    }
+  }
+
   close() {
     let n = 0;
     for (const peer of this.peers.values()) {

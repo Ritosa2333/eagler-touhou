@@ -10,7 +10,7 @@
     "webMaintainer": "清酒 (Tidew)",
     "eagler": "eagler 开发者"
   },
-  "note": "BadApple 明文 file1..7 改 BA1 稀疏增量编码（21.7MB→5.18MB），Web 端 boot 前解码写入 MEMFS；wasm 由 25.7MiB 降至 4.94MiB；修复 chapter_content_p1.lua 的 Lua 5.1 table.pack/unpack 兼容问题（AEX/BadApple 直接进关黑屏）。；观战断线重连（对齐 eagler BrowserPeerTransport 3 次指数退避重连+1008 不重连，复用 spectator URL 继承 session/seed/history）+ 清理 fullReplayMaxFrames 死配置（纯 JS，WASM build_id 仍 c5f78f57）",
+  "note": "BadApple 明文 file1..7 改 BA1 稀疏增量编码（21.7MB→5.18MB），Web 端 boot 前解码写入 MEMFS；wasm 由 25.7MiB 降至 4.94MiB；修复 chapter_content_p1.lua 的 Lua 5.1 table.pack/unpack 兼容问题（AEX/BadApple 直接进关黑屏）。；观战断线重连（对齐 eagler BrowserPeerTransport 3 次指数退避重连+1008 不重连，复用 spectator URL 继承 session/seed/history）+ 清理 fullReplayMaxFrames 死配置（纯 JS，WASM build_id 仍 c5f78f57）；rematch 会话状态重置（startRematch 复用 DC 时清 NetPeer/NetMesh 的 remoteAck/_lastSentFrame/_outInputs/repair 水位，避免 BRO_net_reset 回帧 1 后新局帧被冗余尾跳过）+ DataChannel 发送背压（bufferedAmount>2MiB 丢高频帧但保留冗余尾账本，控制帧不饿死，drain 后补发；对齐 eagler NativePeerTransport BufferLimit）——纯 JS，WASM build_id 仍 c5f78f57",
   "inputs": [
     {
       "path": "bro.html",
@@ -30,7 +30,7 @@
     {
       "path": "dist/app-shell.json",
       "bytes": 11788,
-      "sha256": "d29a04bbae44fd5b4e70e02566bc06b1ad444cffb49a4a2ac4baf0c320548f8d"
+      "sha256": "e58742e178bdba165cb5abb2a0d171bdc4421b7dd9cfb330181ec61b7233325e"
     },
     {
       "path": "dist/package-manifest.json",
@@ -84,18 +84,18 @@
     },
     {
       "path": "src/multiplayer.mjs",
-      "bytes": 88624,
-      "sha256": "2f02445c8b812386d8e4679463f6ee5c45f2fdeee1b5bdeb65b9345f4dfca992"
+      "bytes": 89124,
+      "sha256": "72cc9ae5a7cdd34817a0c468fe45d1b4ed40e54036b42de5612674df9251ad82"
     },
     {
       "path": "src/netcode.mjs",
-      "bytes": 65671,
-      "sha256": "0fafa4e3a40dd2dd70a1ddaa7331b7cc024da981ece4aede56ba98df2f45c20b"
+      "bytes": 68790,
+      "sha256": "eed9951f08233c3e20a1d24b52e7f99358c93b41c390c11eeefefbb47f0cbb3e"
     },
     {
       "path": "src/netmesh.mjs",
-      "bytes": 15924,
-      "sha256": "bf6af4e0afe2eddadcb0a5580d817648992393f8ef4e5607ad9318097e24e1aa"
+      "bytes": 16422,
+      "sha256": "d35153f74b2d92307f11c240919217b259da46006df1cf8aed7978e9aef48841"
     },
     {
       "path": "src/output_queue.mjs",

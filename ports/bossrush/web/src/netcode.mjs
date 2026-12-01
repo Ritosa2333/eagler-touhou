@@ -119,6 +119,13 @@ export function unpackInput(buf) {
  * 诊断，绝不参与确定性逻辑（不是「未确认积压量」那种被误用的语义）。
  */
 export const MAX_INPUT_BATCH = 32;
+/**
+ * DataChannel 发送背压上限（对齐 eagler NativePeerTransport.cpp:20-34 BufferLimit=2MB）。
+ * reliable+ordered DC 在对端停滞（切后台/网络黑洞）时 bufferedAmount 会无界排队，
+ * 输入帧堆积只会过期；超过此上限时丢弃新输入帧（由 ACK+repair 冗余尾补发），
+ * 控制帧不检查此上限，避免 SESSION/GATE/ACK 等关键帧被饿死。
+ */
+export const DC_BUFFER_LIMIT = 2 * 1024 * 1024;
 export function packInputBatch(player, ackSequence, frameAdvantage, frames) {
   const list = (frames && frames.length ? frames : []).slice(-MAX_INPUT_BATCH);
   const buf = new ArrayBuffer(9 + 5 * list.length);
@@ -1269,9 +1276,16 @@ export class NetPeer {
   sendInput(frame, keysByte) {
     if (!this.dc || this.dc.readyState !== 'open') { this.stats.dropped++; return false; }
     const f = frame >>> 0;
-    // 兼容旧单帧包：仍逐帧发 INPUT（上层/观战/旧测试都依赖它）。
-    this.dc.send(packInput(MSG.INPUT, this.player, frame, keysByte));
-    this.stats.sent++;
+    // 背压：对端停滞时 DC 缓冲无界增长没有意义（输入会过期）。单帧 INPUT 是
+    // 兼容旧链路的快路径，拥塞时跳过；但仍写入 _outInputs 让 ACK+repair 冗余尾
+    // 在缓冲消化后补发，避免该帧永久丢失造成对端卡死。
+    const congested = this._dcCongested();
+    if (!congested) {
+      this.dc.send(packInput(MSG.INPUT, this.player, frame, keysByte));
+      this.stats.sent++;
+    } else {
+      this.stats.dropped++;
+    }
     if (f > this._lastSentFrame) this._lastSentFrame = f;
     // 记录未确认输入尾，periodic 发 INPUT_BATCH 冗余重传（eagler 风格）。
     this._outInputs.push({ frame: f, keys: keysByte & 0xff });
@@ -1283,8 +1297,9 @@ export class NetPeer {
     }
     this._sendTick++;
     // 审计#6：墙钟 32ms 定时重发，停帧/低帧率时仍补冗余尾。
+    // 拥塞时不再尝试批次（_sendInputBatch 同样受背压拦，调用只会重复计 dropped）。
     const now = Date.now();
-    if (now - this._lastBatchSendMs >= this._inputResendMs) {
+    if (!congested && now - this._lastBatchSendMs >= this._inputResendMs) {
       this._sendInputBatch();
     }
     return true;
@@ -1298,6 +1313,9 @@ export class NetPeer {
    */
   _sendInputBatch() {
     if (!this.dc || this.dc.readyState !== 'open' || !this._outInputs.length) return false;
+    // 背压：缓冲超过上限时本轮不追加冗余尾（等 drain 后由 32ms 重发泵补发），
+    // 否则队头阻塞下只会越堆越多。_outInputs 保留，故不丢帧。
+    if (this._dcCongested()) { this.stats.dropped++; return false; }
     const startAck = this.remoteAck >= 0 ? this.remoteAck : -1;
     const sorted = this._outInputs.slice().sort((a, b) => a.frame - b.frame);
     const maxSent = sorted.length ? sorted[sorted.length - 1].frame : -1;
@@ -1374,14 +1392,14 @@ export class NetPeer {
 
   /** 阶段 3G：每帧把本端 player 世界坐标发给对端，供其实体位置同步。 */
   sendPos(frame, x, y) {
-    if (!this.dc || this.dc.readyState !== 'open') return false;
+    if (!this.dc || this.dc.readyState !== 'open' || this._dcCongested()) return false;
     this.dc.send(packPos(this.player, frame, x, y));
     return true;
   }
 
   /** 阶段 3I：每帧把本端状态摘要发给对端，供分叉检测/回滚基线比对。 */
   sendDigest(frame, hash, objCount) {
-    if (!this.dc || this.dc.readyState !== 'open') return false;
+    if (!this.dc || this.dc.readyState !== 'open' || this._dcCongested()) return false;
     this.dc.send(packDigest(this.player, frame, hash, objCount));
     return true;
   }
@@ -1394,6 +1412,54 @@ export class NetPeer {
     v.setUint32(6, seed >>> 0, true);
     this.dc.send(buf);
     return true;
+  }
+
+  /**
+   * 会话级重置（rematch 复用同一条 DC 时调用，对齐 eagler SessionChannel::Reset）。
+   *
+   * BRO_net_reset 把对局帧号重置回 1，但 rematch 不重建 RTCPeerConnection/DC
+   * （startRematch 特意复用链路，避免重新协商），因此 NetPeer 内所有「帧号水位」
+   * 状态必须显式清零，否则上一局的大帧号会永久污染新局：
+   *   - remoteAck 残留 → _sendInputBatch 的 first=remoteAck+1 跳过新局所有帧；
+   *   - _lastSentFrame 残留 → 对端新局的小帧号 ACK 被当成「越界」钳制掉；
+   *   - _outInputs 残留 → 混入上一局的 keys 进冗余尾；
+   *   - repair 锚点残留 → 新局首帧被误判成「停滞」多发冗余副本。
+   * 不碰链路本身（dc/pc/route/signal/回调），故对端无需重新协商。
+   */
+  resetSession() {
+    this.remoteAck = -1;
+    this._lastSentFrame = -1;
+    this._outInputs.length = 0;
+    this.frameAdvantage = 0;
+    this._lastBatchSendMs = 0;
+    this._sendTick = 0;
+    this._repairFrontier = -1;
+    this._lastRepairMs = 0;
+    this._peerNeedsAck = false;
+    this._repairIntervalMs = 250;
+    this._inputResendMs = 32;
+    if (this.stats) {
+      this.stats.sent = 0;
+      this.stats.recv = 0;
+      this.stats.dropped = 0;
+      this.stats.lastFrame = -1;
+      this.stats.repairs = 0;
+    }
+    this.lastPos = null;
+    this.lastGate = null;
+    this.remoteSeed = null;
+    this._session = null;
+    this.paused = false;
+  }
+
+  /**
+   * DataChannel 背压检查（eagler BufferLimit 对齐）。仅用于高频输入/位置/摘要帧；
+   * 控制帧（SESSION/GATE/ACK/TIMING/PAUSE）不走这里，避免关键帧被饿死。
+   */
+  _dcCongested() {
+    if (!this.dc || this.dc.readyState !== 'open') return true;
+    const buffered = Number(this.dc.bufferedAmount);
+    return Number.isFinite(buffered) && buffered > DC_BUFFER_LIMIT;
   }
 
   close() {

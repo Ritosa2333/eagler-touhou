@@ -595,6 +595,11 @@ export class BROMultiplayer {
     this._gateDirty = false;
     this._disarmWatchdog();
     this._stopWatchdogPump();
+    // rematch 复用同一条 NetPeer/DC（startRematch 刻意不重建链路），但 BRO_net_reset
+    // 把帧号重置回 1。网络层的帧号水位（remoteAck/_lastSentFrame/_outInputs/repair
+    // 锚点）若不一起清，新局所有帧会被 _sendInputBatch 的 first=remoteAck+1 跳过。
+    // 这里显式重置网络会话，不碰 DC/PC 本身（对齐 eagler SessionChannel::Reset）。
+    if (this.net && typeof this.net.resetSession === 'function') this.net.resetSession();
     this.rollback.reset();
     return this.getState();
   }
