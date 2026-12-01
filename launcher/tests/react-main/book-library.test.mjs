@@ -328,8 +328,8 @@ test('default single-player list starts at TH01 and keeps favorite priority', as
   assert.deepEqual(order([], 'reverse'), [...ascending].reverse());
 });
 
-test('TH13, TH14 and TH17 single-player cards use the bundled disc covers', async () => {
-  const games = ['th13', 'th14', 'th17'];
+test('TH13, TH14, TH16 and TH17 single-player cards use the bundled disc covers', async () => {
+  const games = ['th13', 'th14', 'th16', 'th17'];
   const coverDir = resolve(project, 'app/components/launcher/book-covers');
   const sources = JSON.parse(await readFile(resolve(coverDir, 'sources.json'), 'utf8'));
   const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
