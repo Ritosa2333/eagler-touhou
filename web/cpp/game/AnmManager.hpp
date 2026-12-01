@@ -78,8 +78,8 @@ public:
     bool interrupt_effect(AnmVm&, i32 label, float rate) override;
     bool rebind(u32& handle, i32 script);
     bool retire(u32& handle);
-    void retire_resource(i32 id) noexcept {
-        if (auto* bank = resource(id)) registry.retire_resource(bank);
+    void retire_resource(i32 id, u32 preserve_tree = 0) noexcept {
+        if (auto* bank = resource(id)) registry.retire_resource(bank, preserve_tree);
     }
     bool pause(u32 handle, bool paused = true);
     bool interrupt(u32 handle, i32 label, bool immediate = false);

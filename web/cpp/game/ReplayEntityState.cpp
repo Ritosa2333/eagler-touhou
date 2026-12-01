@@ -41,7 +41,7 @@ ReplayEntityState sample_replay_entities(const StageBattle& battle) {
                                  bits(e.position[1]),
                                  bits(e.life),
                                  e.dead,
-                                 e.hit_anim_timer,
+                                 e.hit_anim_timer.current,
                                  bits(e.spirit_accum),
                                  bits(e.spirit_threshold),
                                  {bits(e.vel.pos[0]), bits(e.vel.pos[1]), bits(e.vel.pos[2])},
