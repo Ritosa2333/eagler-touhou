@@ -81,4 +81,4 @@ export function createLibraryProducts(ids: readonly ProductId[], assetUrl: (path
   });
 }
 
-Object.assign(shortTitles, {th128: '战'});
+Object.assign(shortTitles, {th16: '天', th128: '战'});

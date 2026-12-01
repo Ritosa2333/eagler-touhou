@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { resolve, relative, isAbsolute } from "node:path";
+import { createFileIdentityReader } from "./file-identity.mjs";
 
 export const RELEASE_MANIFEST_SCHEMA = "eagler-touhou/release-manifest/1";
 const hash = bytes => createHash("sha256").update(bytes).digest("hex");
@@ -107,6 +108,7 @@ export async function writeReleaseManifest(root, { profile, sources, parameters 
 }
 
 async function readAndVerifyReleaseManifest(root, verifyFiles) {
+  const fileIdentity = createFileIdentityReader();
   const manifest = JSON.parse(await readFile(resolve(root, "release-manifest.json"), "utf8"));
   const { schema, releaseId, ...identity } = manifest;
   if (schema !== RELEASE_MANIFEST_SCHEMA || releaseId !== `sha256-${hash(JSON.stringify(identity))}`) {
@@ -124,8 +126,8 @@ async function readAndVerifyReleaseManifest(root, verifyFiles) {
     seen.add(file.path);
     const path = safeFile(root, file.path);
     if (verifyFiles) {
-      const bytes = await readFile(path);
-      if (bytes.length !== file.bytes || hash(bytes) !== file.sha256) throw new Error(`release file mismatch: ${file.path}`);
+      const actual = await fileIdentity(path);
+      if (actual.bytes !== file.bytes || actual.sha256 !== file.sha256) throw new Error(`release file mismatch: ${file.path}`);
     }
   }
   const expected = [

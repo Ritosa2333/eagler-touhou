@@ -23,6 +23,10 @@ export function createPublicationHostSeed(profile, games = Object.keys(PRODUCT_C
         gameData: {
           path: product.package.dataTarget.slice(1),
           ...(content.dataLayout ? { layout: content.dataLayout } : {}),
+          ...(content.importIdentity ? {
+            ...content.importIdentity,
+            version: `sha256-${content.importIdentity.sha256}`,
+          } : {}),
         },
         features: { thprac: product.features.thprac },
         music: {

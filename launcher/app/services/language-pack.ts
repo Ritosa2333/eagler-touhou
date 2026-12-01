@@ -20,6 +20,9 @@ function browserCaches() {
 function browserStorage() {
   try {return globalThis.localStorage ?? null;} catch {return null;}
 }
+export function languagePackCacheKey(game: GameId, language: string, sha256: string, baseUrl: string) {
+  return new Request(new URL(`/__eagler-language/${game}/${language}/${sha256}`, new URL(baseUrl).origin));
+}
 /** Main app 6061–6228: one optional launch asset, never a durable language
  * preference mutation. An invalid cached object gets one verified redownload. */
 export async function prepareLanguagePack({game, entry, baseUrl, signal, translate: t, fetchImpl = globalThis.fetch,
@@ -116,7 +119,7 @@ export async function prepareLanguagePack({game, entry, baseUrl, signal, transla
     else throw new Error(t('language.localMissing'));
   } else {
     try {cache = await caches?.open('eagler-touhou-language-packs-v1') ?? null;} catch {}
-    cacheKey = new Request(new URL(`/__eagler-language/${game}/${pack.language}/${pack.sha256}`, new URL(baseUrl).origin));
+    cacheKey = languagePackCacheKey(game, pack.language, pack.sha256, baseUrl);
     const cached = cache ? await cache.match(cacheKey) : null; checkPreparationAbort(signal);
     if (cached) {archive = new Uint8Array(await cached.arrayBuffer()); fromCache = true; durableCache = true;}
     if (!archive) archive = await downloadArchive(pack, 'force-cache');

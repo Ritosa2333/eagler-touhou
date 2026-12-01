@@ -6,7 +6,8 @@ import { verifyReleaseManifest } from "./release-manifest.mjs";
 import { verifyRuntimeRelease } from "./runtime-release.mjs";
 import { RESOURCE_MODE_EXTERNAL } from "./contracts/resource-mode.mjs";
 import { validateReleaseCatalog } from "./contracts/release-catalog.mjs";
-import { FORMAL_RELEASE_GAMES } from "./release-plan.mjs";
+import { FORMAL_PACKAGE_GAMES, FORMAL_RELEASE_GAMES } from "./product-selection.mjs";
+import { validateSiteManifest } from "./contracts/site-manifest.mjs";
 
 async function requireDirectory(path, label) {
   if (!(await stat(path)).isDirectory()) throw new Error(`release bundle directory missing: ${label}`);
@@ -23,12 +24,14 @@ export async function verifyReleaseBundle(root) {
   if (deployment.format !== "eagler-touhou-release-bundle/2") throw new Error("invalid release bundle deployment manifest");
   const games = [...FORMAL_RELEASE_GAMES];
   if (JSON.stringify(deployment.games) !== JSON.stringify(games)) {
-    throw new Error("formal release bundle must contain every non-test product in canonical order");
+    throw new Error("formal release bundle must contain every registered product in canonical order");
   }
   if (JSON.stringify(manifest.parameters?.games) !== JSON.stringify(games)) {
     throw new Error("Release Manifest game selection does not match release bundle");
   }
-  for (const directory of ["hosted-site", "external-site", "import-site", "runtime-release", "game-package", "offline-zip"]) {
+  const packageArchives = manifest.parameters?.packageArchives !== false;
+  for (const directory of ["hosted-site", "external-site", "import-site", "runtime-release",
+    ...(packageArchives ? ["game-package", "offline-zip"] : [])]) {
     await requireDirectory(resolve(target, directory), directory);
   }
   const externalRoot = resolve(target, "external-site");
@@ -39,19 +42,25 @@ export async function verifyReleaseBundle(root) {
     throw new Error("release bundle external-site contains game/shared payloads");
   }
   const externalCatalog = validateReleaseCatalog(JSON.parse(await readFile(resolve(externalRoot, "release-catalog.json"), "utf8")));
-  if (JSON.stringify(Object.keys(externalCatalog.games)) !== JSON.stringify(games)) {
-    throw new Error("release bundle external-site must publish every formal-release Package Descriptor");
+  if (JSON.stringify(Object.keys(externalCatalog.games)) !== JSON.stringify(FORMAL_PACKAGE_GAMES)) {
+    throw new Error("release bundle external-site must publish every downloadable Package Descriptor");
   }
   for (const [game, entry] of Object.entries(externalCatalog.games)) {
     await requireFile(resolve(externalRoot, entry.descriptor), `${game} external Package Descriptor`);
   }
-  await verifyRuntimeRelease(resolve(target, "runtime-release"));
+  for (const directory of ["hosted-site", "external-site", "import-site"]) {
+    const site = validateSiteManifest(JSON.parse(await readFile(resolve(target, directory, "site-manifest.json"), "utf8")));
+    if (JSON.stringify(Object.keys(site.games)) !== JSON.stringify(games)) {
+      throw new Error(`${directory}: Site Manifest does not cover the formal release`);
+    }
+  }
+  await verifyRuntimeRelease(resolve(target, "runtime-release"), { requiredGames: games });
   for (const file of ["input-manifest.json", "deployment.json", "verification-report.json", "checksums.txt", "release-manifest.json"]) {
     await requireFile(resolve(target, file), file);
   }
   const report = validateCompletionReport(JSON.parse(await readFile(resolve(target, "verification-report.json"), "utf8")));
   if (report.completion.RELEASED !== "no") throw new Error("local release candidate must not claim publication");
-  for (const game of games) {
+  for (const game of packageArchives ? FORMAL_PACKAGE_GAMES : []) {
     await requireFile(resolve(target, "game-package", game, "package.json"), `${game} Package Descriptor`);
     await requireFile(resolve(target, "offline-zip", `${game}.zip`), `${game} offline ZIP`);
   }

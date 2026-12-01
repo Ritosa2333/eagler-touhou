@@ -11,8 +11,7 @@ import {
   putPendingPackageObject,
   refreshPendingPackageOperation,
   packageMimeType,
-  packageObjectMatches,
-  readPackageObject,
+  verifyPackageObject,
   readCurrentPackageGeneration,
   readVerifiedPackageObjectBySha256,
   stagePendingPackageGeneration,
@@ -43,7 +42,7 @@ function throwIfAborted(signal) {
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-async function invalidReusableFileIds(current, descriptor, desiredFileIds) {
+async function invalidReusableFileIds(current, descriptor, desiredFileIds, verifyObject) {
   if (!current?.descriptor?.files || !current.files || typeof current.files !== "object") return [];
   const invalid = [];
   for (const fileId of desiredFileIds) {
@@ -59,8 +58,7 @@ async function invalidReusableFileIds(current, descriptor, desiredFileIds) {
       invalid.push(fileId);
       continue;
     }
-    const object = await readPackageObject(reference.objectId);
-    if (!await packageObjectMatches(object, nextBytes, nextHash ?? previousHash)) {
+    if (!await verifyObject(reference.objectId, nextBytes, nextHash ?? previousHash)) {
       invalid.push(fileId);
       continue;
     }
@@ -119,7 +117,9 @@ async function installPackageFromAcquisitionExclusive({
   reuseCurrent = source === "remote",
   expectedGenerationId,
   onProgress = null,
+  onTotals,
   signal = null,
+  verifyObject = verifyPackageObject,
 }, webLockHeld = false) {
   const gameVersion = descriptorGameVersion(descriptor);
   const storeOptions = { gameVersion };
@@ -146,6 +146,7 @@ async function installPackageFromAcquisitionExclusive({
     currentResult.generation,
     descriptor,
     resolvedDesiredFileIds,
+    verifyObject,
   );
 
   const plan = planPackageGeneration({
@@ -165,6 +166,19 @@ async function installPackageFromAcquisitionExclusive({
   let generation = plan.generation;
   let completed = resolvedDesiredFileIds.length - plan.needs.length;
   try {
+    const sizes = onTotals && resolvedDesiredFileIds.map(id => descriptor.files[id].bytes);
+    const totalBytes = sizes && sizes.every(size => Number.isSafeInteger(size) && size >= 0)
+      ? sizes.reduce((sum, size) => sum + size, 0) : null;
+    let completedBytes = totalBytes === null ? 0 : totalBytes - plan.needs.reduce((sum, id) => sum + descriptor.files[id].bytes, 0);
+    function reportTotals() {
+      onTotals?.({completed, total: resolvedDesiredFileIds.length, completedBytes, totalBytes});
+    }
+    function markCompleted(fileId) {
+      completed++;
+      if (totalBytes !== null) completedBytes += descriptor.files[fileId].bytes;
+      reportTotals();
+    }
+    reportTotals();
     for (const fileId of plan.needs) {
       throwIfAborted(signal);
       const declaration = descriptor.files[fileId];
@@ -179,7 +193,7 @@ async function installPackageFromAcquisitionExclusive({
           verified.objectId,
           { ...storeOptions, operationId: owner },
         );
-        completed++;
+        markCompleted(fileId);
         onProgress?.({ completed, total: resolvedDesiredFileIds.length, fileId, found: true, reused: true });
         continue;
       }
@@ -196,9 +210,9 @@ async function installPackageFromAcquisitionExclusive({
         if (declaration?.bytes != null && acquiredBytes !== Number(declaration.bytes)) {
           throw new Error(`${fileId}: Package file size mismatch (${acquiredBytes}/${declaration.bytes})`);
         }
+        const actualHash = await sha256Hex(acquired);
+        throwIfAborted(signal);
         if (declaration?.sha256) {
-          const actualHash = await sha256Hex(acquired);
-          throwIfAborted(signal);
           if (actualHash.toLowerCase() !== declaration.sha256.toLowerCase()) {
             throw new Error(`${fileId}: Package file SHA-256 mismatch`);
           }
@@ -206,7 +220,7 @@ async function installPackageFromAcquisitionExclusive({
         const stored = await putPendingPackageObject(descriptor.game, generation.id, fileId, acquired, {
           ...storeOptions,
           type: acquired?.type || packageMimeType(declaration.source),
-          sha256: declaration?.sha256 || null,
+          sha256: actualHash,
           operationId: owner,
         });
         generation = stored.generation;
@@ -216,7 +230,7 @@ async function installPackageFromAcquisitionExclusive({
         // update transaction and must be acquired before current may switch.
         throw new Error(`${fileId}: desired Package file is unavailable`);
       }
-      completed++;
+      markCompleted(fileId);
       onProgress?.({ completed, total: resolvedDesiredFileIds.length, fileId, found: acquiredBytes >= 0 });
       throwIfAborted(signal);
     }
@@ -314,8 +328,10 @@ export async function installPackageFromRemote(descriptor, {
   source = "remote",
   fetchImpl = globalThis.fetch,
   onProgress = null,
+  onTotals,
   signal = null,
   expectedGenerationId,
+  verifyObject = verifyPackageObject,
 } = {}) {
   if (typeof descriptorUrl !== "string" && !(descriptorUrl instanceof URL)) throw new Error("remote Descriptor URL required");
   if (typeof fetchImpl !== "function") throw new Error("fetch unavailable");
@@ -326,8 +342,10 @@ export async function installPackageFromRemote(descriptor, {
     source,
     reuseCurrent: true,
     expectedGenerationId,
+    verifyObject,
     signal,
     acquire: (_fileId, declaration) => fetchPackageFile(declaration, base, {fetchImpl, signal}),
     onProgress,
+    onTotals,
   });
 }

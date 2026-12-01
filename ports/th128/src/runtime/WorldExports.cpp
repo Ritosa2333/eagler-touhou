@@ -4949,8 +4949,10 @@ int th128_world_tick(){
     // Native ice runs at priority 0x12, before the Perfect system at 0x14.
     if(perfectConfigured&&!perfectHost->freezePendingBullets(operationError)){world->reportRuntimeFault(operationError);return 0;}
     if(playerFireConfigured){
-        const auto beams=legacyPracticeLaserIce?std::vector<th128::laser::LineSnapshot>{}:laserLines->snapshots();
-        if(!iceHost->tick(world->bullets().snapshots(),beams,world->playerAimPosition(),operationError)){
+        const bool hasIce=iceHost->hasObjects();
+        const auto beams=hasIce&&!legacyPracticeLaserIce?laserLines->snapshots():std::vector<th128::laser::LineSnapshot>{};
+        const auto bullets=hasIce?world->bullets().snapshots():std::vector<th128::bullet::Birth>{};
+        if(!iceHost->tick(bullets,beams,world->playerAimPosition(),operationError)){
             world->reportRuntimeFault(operationError);return 0;
         }
     }

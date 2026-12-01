@@ -84,7 +84,7 @@ export function createPlayerTouch(options: PlayerTouchOptions) {
   function syncControls() {
     const current = settings(); if (!current) return false;
     return postTouchControls(context(), {...controls,
-      fireEnabled: heldMode() ? false : controls.fireEnabled,
+      fireEnabled: current.options.touchEnabled && !heldMode() && controls.fireEnabled,
       thpracMobilePanelsEnabled: !runtime.getInputContext().spectator && current.options.touchEnabled && current.options.thpracTouchControlsEnabled,
       thpracMobilePanelsVisible: thpracMenuOpen && !options.editing(),
     }, current.options.touchSensitivity);
@@ -252,7 +252,7 @@ export function createPlayerTouch(options: PlayerTouchOptions) {
       if (next) {
         const handler: EventListener = event => {
           const now = runtime.getMidiEventContext(); if (now?.epoch !== next.epoch || now.document !== next.document || now.target !== next.target) return;
-          if (now.game !== 'th14' && now.game !== 'th128') return;
+          if (now.game !== 'th14' && now.game !== 'th16' && now.game !== 'th128') return;
           const detail = (event as CustomEvent<{open?: unknown; practice?: unknown; mobile?: unknown}>).detail;
           if (typeof detail?.open !== 'boolean') return;
           const {open} = detail;

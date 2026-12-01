@@ -1,6 +1,7 @@
 import type {
   CurrentPackageGeneration,
   StoredPackageObject,
+  InstalledPackageGeneration,
 } from "../src/contracts/package-read-models.mjs";
 
 export type { StoredPackageObject } from "../src/contracts/package-read-models.mjs";
@@ -11,6 +12,11 @@ export function readPackageObject(
 ): Promise<StoredPackageObject | null>;
 
 export function packageObjectMatches(object: StoredPackageObject | null, bytes: number | null, sha256: string | null): Promise<boolean>;
+export function verifyPackageObject(objectId: string, bytes: number | null, sha256: string | null): Promise<boolean>;
+export function reuseVerifiedPackageObjects(generation: InstalledPackageGeneration): {
+  remember(generation: InstalledPackageGeneration): void;
+  verify: typeof verifyPackageObject;
+};
 
 export function readVerifiedPackageObjectBySha256(
   sha256: string,
@@ -35,6 +41,7 @@ export function readCurrentPackageGeneration(
   options?: { indexedDBFactory?: IDBFactory; gameVersion?: "original" | "beauty" },
 ): Promise<CurrentPackageGeneration>;
 
+export function uninstallPackage(game:string,options?:{gameVersion?:'original'|'beauty';expectedGenerationId?:string;indexedDBFactory?:IDBFactory}):Promise<void>;
 export function garbageCollectPackageStore(options?: {
   indexedDBFactory?: IDBFactory;
   now?: number;

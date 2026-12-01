@@ -1,6 +1,7 @@
 {
   "schema": "eagler-touhou/workspace-layout/1",
   "repositories": {
+    "th16": "ports/th16",
     "launcher": "launcher",
     "th06": "ports/th06",
     "th07": "ports/th07",
@@ -39,6 +40,7 @@
     "th01": "ports/th01",
     "th02": "ports/th02",
     "th04": "ports/th04",
-    "th03": "ports/th03"
+    "th03": "ports/th03",
+    "thsss": "ports/thsss"
   }
 }

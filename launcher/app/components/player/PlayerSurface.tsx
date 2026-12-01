@@ -2,18 +2,22 @@ import {bindReplayPracticePointer} from '../../services/replay-practice-pointer'
 import {useLocale} from '../../i18n';
 import {createContext, useLayoutEffect, useState, type CSSProperties, type ReactNode, type RefCallback} from 'react';
 import {useWorkspaceViewport} from './use-workspace-viewport';
+import {useWorkspaceLayout} from './workspace-layout';
 import './workspace-viewport.css';
 
 /** Controls can compose inside the stage without moving or remounting the iframe. */
 export const PlayerStage = createContext<HTMLDivElement | null>(null);
 /** Main's one direct player/iframe. It is never keyed by route or product, and
  * touch editing only composes its workbench into this already existing stage. */
-export function PlayerSurface({open, editing, replayWorkspace = false, roomWorkspace = false, roomGameplayKeyboard = false, preview = false, previewImage, onElement, onFrame, children}: {
+export function PlayerSurface({open, editing, replayWorkspace = false, roomWorkspace = false, roomGameplayKeyboard = false,
+  gameplayTouchOpacity, gameplayTouchJoystick, preview = false, previewImage, onElement, onFrame, children}: {
   open: boolean; editing: boolean; replayWorkspace?: boolean; roomWorkspace?: boolean; roomGameplayKeyboard?: boolean; preview?: boolean; previewImage?: string; onElement: RefCallback<HTMLElement>;
+  gameplayTouchOpacity?: number; gameplayTouchJoystick?: boolean;
   onFrame?: RefCallback<HTMLIFrameElement>; children?: ReactNode;
 }) {
   const {t} = useLocale();
   const [stage, setStage] = useState<HTMLDivElement | null>(null);
+  const layout = useWorkspaceLayout(roomWorkspace ? 'room' : replayWorkspace ? 'replay' : undefined);
   useWorkspaceViewport(stage, roomWorkspace || replayWorkspace);
   useLayoutEffect(() => {
     const frame = stage?.querySelector('iframe');
@@ -41,8 +45,15 @@ export function PlayerSurface({open, editing, replayWorkspace = false, roomWorks
     frame.addEventListener('load', bind); bind();
     return () => {frame.removeEventListener('load', bind); unbind();};
   }, [stage, roomWorkspace, roomGameplayKeyboard]);
-  return <section ref={onElement} className={`player${open ? ' open' : ''}${replayWorkspace ? ' replay-workspace' : ''}${roomWorkspace ? ' room-workspace' : ''}${editing ? ' touch-preview touch-layout-edit touch-enabled' : preview ? ' touch-preview' : ''}`} style={previewImage ? {'--touch-preview-image': previewImage} as CSSProperties : undefined}
-    id="player" data-launcher-document="" aria-hidden={!open}>
+  const gameplayTouch = gameplayTouchOpacity !== undefined;
+  const style = {
+    ...(previewImage && {'--touch-preview-image': previewImage}),
+    ...(gameplayTouch && {'--touch-control-opacity': gameplayTouchOpacity}),
+  } as CSSProperties;
+  return <section ref={onElement} className={`player${open ? ' open' : ''}${replayWorkspace ? ' replay-workspace' : ''}${roomWorkspace ? ' room-workspace' : ''}${editing ? ' touch-preview touch-layout-edit' : preview ? ' touch-preview' : ''}${editing || gameplayTouch ? ' touch-enabled' : ''}${gameplayTouch && gameplayTouchJoystick ? ' touch-joystick-enabled' : ''}`} style={style}
+    id="player" data-launcher-document="" data-workspace-compact={layout.compact || undefined}
+    data-workspace-short-landscape={layout.shortLandscape || undefined}
+    data-room-gameplay={roomWorkspace && roomGameplayKeyboard || undefined} aria-hidden={!open}>
     <PlayerStage value={stage}>{children}</PlayerStage>
     <div ref={setStage} className="player-stage" style={replayWorkspace || roomWorkspace ? undefined : {display: 'contents'}}>
       <div className="game-viewport" id="gameViewport"><iframe ref={onFrame} id="gameFrame" title={t('player.frameTitle')} allow="autoplay; fullscreen" tabIndex={roomWorkspace ? -1 : 0}/></div>

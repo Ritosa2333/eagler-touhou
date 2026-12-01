@@ -4,6 +4,10 @@
 .ui-kit-dialog>h2{margin:0;padding-right:32px;font:600 18px/1.4 var(--kit-font)}
 .ui-kit-dialog>p{margin:8px 0 14px;color:var(--kit-muted-foreground);font-size:12px}
 .ui-kit-dialog-close{position:absolute;right:8px;top:8px}
+.ui-kit-dialog-heading{display:flex;align-items:center;gap:6px;min-height:32px;margin-left:-6px;padding-right:28px}
+.ui-kit-dialog-heading>h2{margin:0;font-size:21px;line-height:1.4}
+.ui-kit-dialog-heading>button{flex:none;width:32px;height:32px;min-height:32px;padding:7px}
+.ui-kit-dialog-heading>button svg{width:18px;height:18px}
 .ui-field-group{display:flex;flex-direction:column;gap:0;min-width:0;container:fields/inline-size}
 .ui-field{display:flex;min-width:0;min-inline-size:0;width:100%;gap:10px;margin:0;padding:14px 0;border:0;color:var(--kit-foreground);font:400 13px/1.5 var(--kit-font)}
 .ui-field[data-orientation='vertical']{flex-direction:column}
@@ -20,11 +24,17 @@
 .ui-badge-destructive{background:var(--kit-muted);color:var(--kit-destructive)}
 .ui-badge svg{width:12px;height:12px;flex:none}
 .ui-progress{height:5px;overflow:hidden;border-radius:4px;background:var(--kit-muted)}
-.ui-progress-indicator{display:block;height:100%;border-radius:inherit;background:var(--kit-primary)}
+.ui-progress-indicator{display:block;height:100%;border-radius:inherit;background:var(--ui-progress-fill,var(--kit-primary))}
+.ui-progress[data-smooth]:not([data-state='indeterminate'])>.ui-progress-indicator{transform-origin:left;transition:transform 190ms ease-out}
 .ui-progress[data-state='indeterminate']>.ui-progress-indicator{width:34%;animation:ui-progress-sweep .9s linear infinite}
+.ui-progress[data-smooth][data-state='indeterminate']>.ui-progress-indicator{animation-duration:1.3s;animation-timing-function:ease-in-out}
 @keyframes ui-progress-sweep{from{transform:translateX(-120%)}to{transform:translateX(320%)}}
 .less-motion .ui-progress[data-state='indeterminate']>.ui-progress-indicator{width:100%;animation:none;opacity:.55}
-@media(prefers-reduced-motion:reduce){.ui-progress[data-state='indeterminate']>.ui-progress-indicator{width:100%;animation:none;opacity:.55}}
+.less-motion .ui-progress[data-smooth]>.ui-progress-indicator{transition:none}
+@media(prefers-reduced-motion:reduce){
+  .ui-progress[data-state='indeterminate']>.ui-progress-indicator{width:100%;animation:none;opacity:.55}
+  .ui-progress[data-smooth]:not([data-state='indeterminate'])>.ui-progress-indicator{transition:none}
+}
 .ui-field-group>.ui-field+.ui-field{border-top:1px solid var(--kit-border)}
 .ui-field>[role='switch']{flex:none}
 .ui-field:has(:disabled) .ui-field-label{cursor:default}

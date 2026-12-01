@@ -238,8 +238,7 @@ if (![IO.File]::Exists($executable) -or ![IO.File]::Exists($launcher)) {
 $font = Join-Path $runtime 'fonts/msgothic.ttc'
 if (![IO.File]::Exists($font)) {
     $fontSource = Join-Path $installation 'runtime/fonts/msgothic.ttc'
-    if (![IO.File]::Exists($fontSource)) { $fontSource = Join-Path $env:SystemRoot 'Fonts/msgothic.ttc' }
-    if (![IO.File]::Exists($fontSource)) { $fontSource = Join-Path $runtime 'ChillRoundGothic_Medium.ttf' }
+    if (![IO.File]::Exists($fontSource)) { throw 'Bundled Ume Gothic is missing. Restore runtime/fonts/msgothic.ttc from the game package.' }
     try { [IO.File]::Copy($fontSource, $font) }
     catch [IO.IOException] { if (![IO.File]::Exists($font)) { throw } }
 }

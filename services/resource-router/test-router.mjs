@@ -54,13 +54,22 @@ const pack={url:manifestLanguage.slice(1),sha256:'d'.repeat(64),bytes:9};
 const versionedData='/games/th02/pr201/abcd.data';
 const versionedFile={source:versionedData.slice(1),sha256:'e'.repeat(64),bytes:120};
 await writeFile(join(root,'th02-pr201.package.json'),JSON.stringify({files:{data:versionedFile}}));
+const discoveredData='/games/th01/pr201/new.data';
+const discoveredFile={source:discoveredData.slice(1),sha256:'f'.repeat(64),bytes:121};
+await writeFile(join(root,'th01-pr201.package.json'),JSON.stringify({files:{data:discoveredFile}}));
 await writeFile(join(root,'site-manifest.json'),JSON.stringify({games:{th14:{languages:[{pack}]},
+  th01:{package:{descriptor:'th01-pr201.package.json'}},
   th02:{package:{descriptor:'th02-pr201.package.json'}}}}));
-const matching={...inventory,[manifestLanguage]:pack,[versionedData]:versionedFile,'/language/th075/en.zip':{sha256:'c'.repeat(64),bytes:4}};
+const matching={...inventory,[manifestLanguage]:pack,[versionedData]:versionedFile,[discoveredData]:discoveredFile,'/language/th075/en.zip':{sha256:'c'.repeat(64),bytes:4}};
 await writeFile(otherInventory,JSON.stringify(matching));
 await writeFile(inventoryFile,JSON.stringify(matching));
+const siteFont='assets/fonts/ume-gothic-46b4748d44e90388.ttc';
+await writeFile(join(root,'th06.package.json'),JSON.stringify({files:{
+ 'game-data':{source:'games/th06/th06.data',sha256:'a'.repeat(64),bytes:1},
+ font:{source:siteFont,target:'/msgothic.ttc',sha256:'f'.repeat(64),bytes:4},
+}}));
 try {
- service=await start({port:0,sites:{'play.example':{root,languageGames:['th14'],packageGames:['th02'],nodes:[
+ service=await start({port:0,sites:{'play.example':{root,packageGames:['th02'],nodes:[
   {id:'a',origin:'https://a.example',weight:1,inventoryFile},
   {id:'b',origin:'https://b.example',weight:1,emergency:true,inventoryFile:otherInventory},
  ]}}});
@@ -69,6 +78,13 @@ try {
    let body='';response.on('data',chunk=>body+=chunk);response.on('end',()=>resolve({status:response.statusCode,headers:response.headers,body}));
   }).on('error',reject));
  const regular=await request('/games/th06/th06.data?v=abc');assert.equal(regular.status,307);
+ const health=JSON.parse((await request('/_status')).body);
+ assert.equal(health['play.example'].error,null,'a site-local font must not abort the package and language refresh');
+ const discovered=await request('/_eagler/resource-routes?path='+encodeURIComponent(discoveredData));
+ assert.equal(discovered.status,200,'active versioned packages are discovered without a per-game configuration entry');
+ assert.equal(JSON.parse(discovered.body).sources.length,2);
+ assert.equal((await request('/_eagler/resource-routes?path='+encodeURIComponent('/'+siteFont))).status,404,
+  'the static site owns its font instead of the download router');
  const routes=await request('/_eagler/resource-routes?path='+encodeURIComponent('/games/th06/th06.data?v=abc'));assert.equal(routes.status,200);
  const value=JSON.parse(routes.body);assert.equal(value.sources[0],regular.headers.location);
  assert.equal(value.bytes,1);assert.equal(value.sha256,'a'.repeat(64));assert.equal(value.sources.length,2);

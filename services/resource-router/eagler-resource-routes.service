@@ -1,0 +1,9 @@
+[Unit]
+Description=Publish verified node inventories from authority
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/eagler-resource-publication/venv/bin/python /opt/eagler-resource-publication/publication.py routes /etc/eagler-resource-routes.json
+TimeoutStartSec=10min
+Nice=10

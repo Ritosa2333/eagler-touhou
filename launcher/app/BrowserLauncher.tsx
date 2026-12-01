@@ -27,7 +27,7 @@ import {DirectoryRoomDialog} from './components/directory/DirectoryRoomDialog';
 import {FirstUseNotice, DonationDialog, AppleRefreshDialog,
   type FirstUseNoticeHandle} from './components/notices';
 import {GameDataImportWindows} from './components/player/GameDataImportWindows';
-import {LoadingActivity} from './ui/loading-activity';
+import {LoadingActivity, LoadingCover} from './ui/loading-activity';
 import {GameInstallPage, GameInstallShortcut, GameInstallSidebarProgress} from './components/launcher/GameInstallProgress';
 import {RequestedGameInstallDialog} from './components/launcher/GameInstallDialog';
 import {LocalResourceManager} from './components/launcher/LocalResourceManager';
@@ -153,6 +153,7 @@ const diagnosticsDisabled = () => false;
 
 /** History stays active before the large replay view is requested or ready. */
 export function ReplayWorkspaceHost({session, products}: {session: BrowserSession; products?: readonly ProductId[]}) {
+  const {t} = useLocale();
   const navigation = useSurfaceNavigation(), model = session.getReplays()!;
   const files = useSyncExternalStore(model.subscribe,model.getSnapshot,model.getSnapshot);
   const routeOpen = navigation.infoDialogOpen('replayDialog'), routeVisible = useRef(false);
@@ -167,7 +168,7 @@ export function ReplayWorkspaceHost({session, products}: {session: BrowserSessio
     }
   },[routeOpen,model,files.open,files.productId,session.reportError]);
   // Once requested, the view keeps its layer IDs for nested Back/Forward entries.
-  return requested || routeOpen ? <Suspense><ReplayWorkspace session={session} products={products}/></Suspense> : null;
+  return requested || routeOpen ? <Suspense fallback={routeOpen ? <LoadingCover assetUrl={path => new URL(path, session.baseUrl).href} status={t('player.loading')} context="solo" wordmarkOnly/> : null}><ReplayWorkspace session={session} products={products}/></Suspense> : null;
 }
 
 function InlineMultiplayerDiagnostics({session}: {session: BrowserSession}) {
@@ -380,8 +381,7 @@ function SessionOverlays({session, firstUse, assetUrl, onDonationUnavailable, ne
   useEffect(() => {void session.restoreRoomFromUrl(new URL(location.pathname+location.search+location.hash,session.baseUrl).href).catch(session.reportError);}, [session, location.pathname, location.search, location.hash]);
   useLayoutEffect(() => session.settleRoomReturnPresentation(navigation.surface, navigation.productId), [session, navigation.surface, navigation.productId]);
   useLayoutEffect(() => {if (navigation.directoryFormMode) session.directory.restoreFormMode(navigation.directoryFormMode);}, [session, navigation.directoryFormMode]);
-  const importFallback = useStoreSelector(session.metadata, value => value.siteManifest?.shared.gameDataFallback);
-  return <><input id="fileInput" type="file" hidden/>{!playerOpen && <GameInstallShortcut downloads={session.downloads} assetUrl={assetUrl} fallback={importFallback}/>}<FullscreenTransient><ServerStatusNote session={session}/><Feedback model={session.feedback}/><StartupError model={session.startupError}/>
+  return <><input id="fileInput" type="file" hidden/>{!playerOpen && <GameInstallShortcut downloads={session.downloads} assetUrl={assetUrl} onImport={job => session.requestInstallation(job)}/>}<FullscreenTransient><ServerStatusNote session={session}/><Feedback model={session.feedback}/><StartupError model={session.startupError}/>
     <GameDataImportWindows model={session.gameData} assetUrl={assetUrl} getRuntimeReady={() => session.getRuntime()?.getSnapshot().ready === true}/></FullscreenTransient>
     {navigation.infoDialogOpen('gameDataImportDialog') && session.settings.getSnapshot() && <LocalResourceManager session={session}
       job={{game:session.settings.getSnapshot()!.gameId,version:session.settings.getSnapshot()!.gameVersion}}

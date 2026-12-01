@@ -90,8 +90,6 @@ body:has(#player.room-workspace) :is(.ui-kit-select-content,.ui-menu)[data-ui-su
 .room-workspace-actions{grid-column:2;grid-row:4;display:flex;gap:10px}
 .room-workspace-preparation{position:absolute;inset:0;display:grid;place-items:center;background:var(--kit-background);padding:24px;box-sizing:border-box;overflow:auto}
 .room-preparation-caption{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;max-width:600px;font-size:16px}
-.room-preparation-spinner{width:32px;height:32px;border:4px solid var(--line);border-top-color:var(--red-bright);border-right-color:var(--paper);border-radius:50%;animation:room-loading-spin 1s linear infinite}
-@keyframes room-loading-spin{to{transform:rotate(360deg)}}
 .room-workspace-preparation .mp-resource-tracks,.room-workspace-preparation #mpRoomResourceAmount{display:none}
 .room-workspace-preparation .mp-room-resource-progress{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px;background:none;padding:0;border:0;font:14px/1.6 var(--ui-font);color:var(--paper)}
 .room-workspace-preparation .mp-room-resource-progress button{padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--paper);font:14px var(--ui-font)}
@@ -173,57 +171,57 @@ body:has(#player.room-workspace) :is(.ui-kit-select-content,.ui-menu)[data-ui-su
 
 
 @keyframes room-card-enter{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
-@media (max-width: 760px), (max-width: 1000px) and (pointer: coarse) {
- #player.room-workspace{display:flex!important;flex-direction:column;height:100dvh!important;min-height:0;gap:12px;padding:12px 12px calc(100px + env(safe-area-inset-bottom))!important;overflow-y:auto!important;overflow-x:hidden!important;touch-action:pan-y!important;overscroll-behavior-y:contain}
- #player.room-workspace:has(.room-workspace-actions[hidden]){padding-bottom:calc(12px + env(safe-area-inset-bottom))!important}
- #player.room-workspace :is(.room-workspace-header,.room-workspace-roster,.room-workspace-roster button,.room-workspace-sidebar,.room-workspace-spectators){touch-action:pan-y!important}
- #mpRoomView.room-workspace-view .room-workspace-header{order:0;display:grid!important;grid-template-columns:44px minmax(0,1fr) max-content!important;gap:8px!important;flex-wrap:nowrap!important}
- .room-workspace-heading{justify-content:center;gap:6px;white-space:nowrap}
- .room-workspace-heading h2{font-size:14px!important;margin:0!important;text-align:center;min-width:0;flex:0 1 auto}
- .room-workspace-meta{font-size:10px;gap:4px;flex-shrink:0}
- .room-workspace-meta>span{border:0;padding-left:0}
- .room-workspace-meta>span+span{border-left:1px solid var(--line);padding-left:5px}
- .room-workspace-meta .room-challenge-on{white-space:normal;font-size:9px;max-width:40px}
- #mpRoomView.room-workspace-view .room-workspace-top-actions{grid-column:3!important;grid-row:1!important;gap:4px;margin:0;width:max-content!important;min-width:max-content!important}
- #mpRoomView.room-workspace-view .room-workspace-heading{grid-column:2!important;grid-row:1!important;width:auto!important}
- #mpRoomView.room-workspace-view .room-workspace-top-actions .mp-room-code{padding:0 8px!important;gap:5px!important}
- #mpRoomView.room-workspace-view .room-workspace-top-actions .mp-room-code strong{font-size:14px!important;letter-spacing:.03em!important}
- #mpRoomView.room-workspace-view .room-workspace-header .mp-room-back{min-width:44px!important;width:44px!important;padding:0!important}
- #mpRoomView.room-workspace-view .room-workspace-top-actions #mpSettingsRoomDrawerToggle{width:44px!important;padding:0!important}
- .room-workspace-top-actions #mpSettingsRoomDrawerToggle span{display:none}
- #player.room-workspace .player-stage{order:1;flex:none;gap:12px;min-height:0}
- #player.room-workspace #gameViewport{flex:none;aspect-ratio:4/3;min-height:0!important}
- #player.room-workspace .room-workspace-roster .mp-seat-stage{gap:6px!important}
- #player.room-workspace .room-workspace-roster .mp-seat{--seat-avatar-size:32px;grid-template-columns:var(--seat-avatar-size) minmax(0,1fr)!important;gap:10px!important;padding:12px!important;min-height:104px!important}
- #player.room-workspace .room-workspace-roster .mp-seat-glyph{font-size:14px!important}
- #player.room-workspace .room-workspace-roster .mp-seat-name{font-size:16px!important}
- #player.room-workspace .room-workspace-roster .mp-seat-index>span:first-child{display:none}
- #player.room-workspace .room-workspace-roster .mp-seat-details{font-size:11px!important;gap:0}
- #player.room-workspace .room-workspace-roster .mp-seat-loadout{font-size:11px!important}
- #player.room-workspace .room-workspace-roster .mp-seat-latency{font-size:9px!important;gap:3px 9px;min-height:16px!important}
- #player.room-workspace .room-workspace-roster .mp-seat-owner-mark{display:none}
- .room-workspace-spectators{order:2;gap:10px;padding:6px 10px;flex:none;min-height:36px}
- .room-workspace-column{display:contents}
- .room-workspace-sidebar{order:3;flex:none;overflow:visible}
- #player.room-workspace .room-workspace-playback{order:4}
- .room-workspace-panels{overflow:visible;padding:16px}
- .room-workspace-chat{height:auto;min-height:0}
- .room-seat-player-tag{font-size:10px}
- /* Keep the original card contents beside an avatar-only spectator rail. */
- #player.room-workspace .room-workspace-roster[data-side-lounge="true"]:is([data-player-count="2"],[data-player-count="3"]){display:grid;grid-template-columns:minmax(0,3fr) minmax(64px,1fr);gap:8px}
- #player.room-workspace .room-workspace-roster:is([data-player-count="2"],[data-player-count="3"]) .room-workspace-lounge-host{position:relative;align-self:stretch}
- #player.room-workspace .room-workspace-roster .mp-seat-stage:is([data-player-count="2"],[data-player-count="3"]){grid-template-columns:minmax(0,1fr)!important}
- #player.room-workspace .mp-seat-stage:is([data-player-count="2"],[data-player-count="3"]) .mp-seat{min-height:84px!important;padding:8px 10px!important}
- #player.room-workspace .mp-seat-stage:is([data-player-count="2"],[data-player-count="3"]) .mp-seat-identity{gap:2px}
- #player.room-workspace .mp-seat-stage:is([data-player-count="2"],[data-player-count="3"]) .mp-seat-latency{margin-top:2px!important}
- #player.room-workspace .room-workspace-roster:is([data-player-count="2"],[data-player-count="3"]) .room-workspace-spectators{--preview-avatar-size:28px;position:absolute;inset:0;box-sizing:border-box;width:100%;height:100%;min-height:0;flex-direction:column;gap:6px;padding:6px 4px}
- #player.room-workspace .room-workspace-roster:is([data-player-count="2"],[data-player-count="3"]) .room-spectator-preview-trigger{flex-wrap:wrap;justify-content:center;gap:2px;min-height:24px;font-size:11px;line-height:1.3}
- #player.room-workspace .room-workspace-roster:is([data-player-count="2"],[data-player-count="3"]) .room-spectator-preview-avatars{display:grid;grid-template-columns:repeat(2,var(--preview-avatar-size));grid-auto-rows:var(--preview-avatar-size);justify-content:center;align-content:start;gap:4px;flex:1;width:100%;max-height:184px;overflow-y:auto}
- #player.room-workspace .room-workspace-roster:is([data-player-count="2"],[data-player-count="3"]) .room-workspace-spectators:is([data-member-count="1"],[data-member-count="2"]){--preview-avatar-size:40px}
- #player.room-workspace .room-workspace-roster:is([data-player-count="2"],[data-player-count="3"]) .room-workspace-spectators:is([data-member-count="1"],[data-member-count="2"]) .room-spectator-preview-avatars{grid-template-columns:var(--preview-avatar-size);gap:4px}
- #player.room-workspace .room-workspace-roster:is([data-player-count="2"],[data-player-count="3"]) .room-spectator-preview-join{width:100%;min-height:32px;margin:auto 0 0;padding:6px 4px;font-size:11px}
- .room-workspace-actions{position:fixed;z-index:220;bottom:0;left:0;right:0;padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--kit-background) 94%,transparent);border-top:1px solid var(--line);backdrop-filter:blur(16px)}
-}
+#player.room-workspace:where([data-workspace-compact]){display:flex!important;flex-direction:column;height:100dvh!important;min-height:0;gap:12px;padding:12px 12px calc(100px + env(safe-area-inset-bottom))!important;overflow-y:auto!important;overflow-x:hidden!important;touch-action:pan-y!important;overscroll-behavior-y:contain}
+#player.room-workspace:where([data-workspace-compact]):has(.room-workspace-actions[hidden]){padding-bottom:calc(12px + env(safe-area-inset-bottom))!important}
+#player.room-workspace:where([data-workspace-compact]) :is(.room-workspace-header,.room-workspace-roster,.room-workspace-roster button,.room-workspace-sidebar,.room-workspace-spectators){touch-action:pan-y!important}
+:where(#player.room-workspace[data-workspace-compact]) #mpRoomView.room-workspace-view .room-workspace-header{order:0;display:grid!important;grid-template-columns:44px minmax(0,1fr) max-content!important;gap:8px!important;flex-wrap:nowrap!important}
+:where(#player.room-workspace[data-workspace-compact]) .room-workspace-heading{justify-content:center;gap:6px;white-space:nowrap}
+:where(#player.room-workspace[data-workspace-compact]) .room-workspace-heading h2{font-size:14px!important;margin:0!important;text-align:center;min-width:0;flex:0 1 auto}
+:where(#player.room-workspace[data-workspace-compact]) .room-workspace-meta{font-size:10px;gap:4px;flex-shrink:0}
+:where(#player.room-workspace[data-workspace-compact]) .room-workspace-meta>span{border:0;padding-left:0}
+:where(#player.room-workspace[data-workspace-compact]) .room-workspace-meta>span+span{border-left:1px solid var(--line);padding-left:5px}
+:where(#player.room-workspace[data-workspace-compact]) .room-workspace-meta .room-challenge-on{white-space:normal;font-size:9px;max-width:40px}
+:where(#player.room-workspace[data-workspace-compact]) #mpRoomView.room-workspace-view .room-workspace-top-actions{grid-column:3!important;grid-row:1!important;gap:4px;margin:0;width:max-content!important;min-width:max-content!important}
+:where(#player.room-workspace[data-workspace-compact]) #mpRoomView.room-workspace-view .room-workspace-heading{grid-column:2!important;grid-row:1!important;width:auto!important}
+:where(#player.room-workspace[data-workspace-compact]) #mpRoomView.room-workspace-view .room-workspace-top-actions .mp-room-code{padding:0 8px!important;gap:5px!important}
+:where(#player.room-workspace[data-workspace-compact]) #mpRoomView.room-workspace-view .room-workspace-top-actions .mp-room-code strong{font-size:14px!important;letter-spacing:.03em!important}
+:where(#player.room-workspace[data-workspace-compact]) #mpRoomView.room-workspace-view .room-workspace-header .mp-room-back{min-width:44px!important;width:44px!important;padding:0!important}
+:where(#player.room-workspace[data-workspace-compact]) #mpRoomView.room-workspace-view .room-workspace-top-actions #mpSettingsRoomDrawerToggle{width:44px!important;padding:0!important}
+:where(#player.room-workspace[data-workspace-compact]) .room-workspace-top-actions #mpSettingsRoomDrawerToggle span{display:none}
+#player.room-workspace:where([data-workspace-compact]) .player-stage{order:1;flex:none;gap:12px;min-height:0}
+#player.room-workspace:where([data-workspace-compact]) #gameViewport{flex:none;aspect-ratio:4/3;min-height:0!important}
+#player.room-workspace:where([data-workspace-compact]) .room-workspace-roster .mp-seat-stage{gap:6px!important}
+#player.room-workspace:where([data-workspace-compact]) .room-workspace-roster .mp-seat{--seat-avatar-size:32px;grid-template-columns:var(--seat-avatar-size) minmax(0,1fr)!important;gap:10px!important;padding:12px!important;min-height:104px!important}
+#player.room-workspace:where([data-workspace-compact]) .room-workspace-roster .mp-seat-glyph{font-size:14px!important}
+#player.room-workspace:where([data-workspace-compact]) .room-workspace-roster .mp-seat-name{font-size:16px!important}
+#player.room-workspace:where([data-workspace-compact]) .room-workspace-roster .mp-seat-index>span:first-child{display:none}
+#player.room-workspace:where([data-workspace-compact]) .room-workspace-roster .mp-seat-details{font-size:11px!important;gap:0}
+#player.room-workspace:where([data-workspace-compact]) .room-workspace-roster .mp-seat-loadout{font-size:11px!important}
+#player.room-workspace:where([data-workspace-compact]) .room-workspace-roster .mp-seat-latency{font-size:9px!important;gap:3px 9px;min-height:16px!important}
+#player.room-workspace:where([data-workspace-compact]) .room-workspace-roster .mp-seat-owner-mark{display:none}
+:where(#player.room-workspace[data-workspace-compact]) .room-workspace-spectators{order:2;gap:10px;padding:6px 10px;flex:none;min-height:36px}
+:where(#player.room-workspace[data-workspace-compact]) .room-workspace-column{display:contents}
+:where(#player.room-workspace[data-workspace-compact]) .room-workspace-sidebar{order:3;flex:none;overflow:visible}
+#player.room-workspace:where([data-workspace-compact]) .room-workspace-playback{order:4}
+:where(#player.room-workspace[data-workspace-compact]) .room-workspace-panels{overflow:visible;padding:16px}
+:where(#player.room-workspace[data-workspace-compact]) .room-workspace-chat{height:auto;min-height:0}
+:where(#player.room-workspace[data-workspace-compact]) .room-seat-player-tag{font-size:10px}
+/* Keep the original card contents beside an avatar-only spectator rail. */
+#player.room-workspace:where([data-workspace-compact]) .room-workspace-roster[data-side-lounge="true"]:is([data-player-count="2"],[data-player-count="3"]){display:grid;grid-template-columns:minmax(0,3fr) minmax(64px,1fr);gap:8px}
+#player.room-workspace:where([data-workspace-compact]) .room-workspace-roster:is([data-player-count="2"],[data-player-count="3"]) .room-workspace-lounge-host{position:relative;align-self:stretch}
+#player.room-workspace:where([data-workspace-compact]) .room-workspace-roster .mp-seat-stage:is([data-player-count="2"],[data-player-count="3"]){grid-template-columns:minmax(0,1fr)!important}
+#player.room-workspace:where([data-workspace-compact]) .mp-seat-stage:is([data-player-count="2"],[data-player-count="3"]) .mp-seat{min-height:84px!important;padding:8px 10px!important}
+#player.room-workspace:where([data-workspace-compact]) .mp-seat-stage:is([data-player-count="2"],[data-player-count="3"]) .mp-seat-identity{gap:2px}
+#player.room-workspace:where([data-workspace-compact]) .mp-seat-stage:is([data-player-count="2"],[data-player-count="3"]) .mp-seat-latency{margin-top:2px!important}
+#player.room-workspace:where([data-workspace-compact]) .room-workspace-roster:is([data-player-count="2"],[data-player-count="3"]) .room-workspace-spectators{--preview-avatar-size:28px;position:absolute;inset:0;box-sizing:border-box;width:100%;height:100%;min-height:0;flex-direction:column;gap:6px;padding:6px 4px}
+#player.room-workspace:where([data-workspace-compact]) .room-workspace-roster:is([data-player-count="2"],[data-player-count="3"]) .room-spectator-preview-trigger{flex-wrap:wrap;justify-content:center;gap:2px;min-height:24px;font-size:11px;line-height:1.3}
+#player.room-workspace:where([data-workspace-compact]) .room-workspace-roster:is([data-player-count="2"],[data-player-count="3"]) .room-spectator-preview-avatars{display:grid;grid-template-columns:repeat(2,var(--preview-avatar-size));grid-auto-rows:var(--preview-avatar-size);justify-content:center;align-content:start;gap:4px;flex:1;width:100%;max-height:184px;overflow-y:auto}
+#player.room-workspace:where([data-workspace-compact]) .room-workspace-roster:is([data-player-count="2"],[data-player-count="3"]) .room-workspace-spectators:is([data-member-count="1"],[data-member-count="2"]){--preview-avatar-size:40px}
+#player.room-workspace:where([data-workspace-compact]) .room-workspace-roster:is([data-player-count="2"],[data-player-count="3"]) .room-workspace-spectators:is([data-member-count="1"],[data-member-count="2"]) .room-spectator-preview-avatars{grid-template-columns:var(--preview-avatar-size);gap:4px}
+#player.room-workspace:where([data-workspace-compact]) .room-workspace-roster:is([data-player-count="2"],[data-player-count="3"]) .room-spectator-preview-join{width:100%;min-height:32px;margin:auto 0 0;padding:6px 4px;font-size:11px}
+:where(#player.room-workspace[data-workspace-compact]) .room-workspace-actions{position:fixed;z-index:220;bottom:0;left:0;right:0;padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--kit-background) 94%,transparent);border-top:1px solid var(--line);backdrop-filter:blur(16px)}
+/* A passive preview should scroll with the room, not send the swipe into the Runtime. */
+#player.room-workspace:where([data-workspace-short-landscape]):not([data-room-gameplay],.th09-network-open) #gameFrame{pointer-events:none}
 @media(max-width:540px){
  .room-workspace-heading{flex-direction:column;align-items:flex-start;gap:2px}
  .room-workspace-heading .workspace-product-heading{justify-content:flex-start;max-width:100%}
@@ -234,7 +232,7 @@ body:has(#player.room-workspace) :is(.ui-kit-select-content,.ui-menu)[data-ui-su
  #player.room-workspace .room-workspace-chat:has(>.mp-room-chat-log)>.mp-room-quick-chat{order:-1;flex:none;margin:0 0 12px}
  #mpRoomView.room-workspace-view .room-workspace-chat>.mp-room-chat-log{justify-content:flex-start;margin:0!important}
 }
-@media(prefers-reduced-motion:reduce){.room-preparation-spinner,.room-seat-ring.indeterminate{animation:none}}
+@media(prefers-reduced-motion:reduce){.room-seat-ring.indeterminate{animation:none}}
 .less-motion #player.room-workspace .room-workspace-roster .mp-seat{transition:none!important}
 .less-motion #player.room-workspace *,.less-motion #player.room-workspace *::after{animation:none!important;transition:none!important}
 @media(prefers-reduced-motion:reduce){
@@ -282,7 +280,22 @@ body:has(#player.room-workspace) :is(.ui-kit-select-content,.ui-menu)[data-ui-su
 #mpRoomView .mp-local-player{display:flex;flex-direction:column-reverse;gap:12px;margin:0;padding:0;border:0;background:none}
 #mpRoomView :is(.mp-seated-loadout,.mp-local-actions){display:flex;align-items:center;justify-content:space-between;gap:12px;height:auto}
 #mpRoomView .mp-seated-loadout span{font:500 13px/1.5 var(--kit-font)}
-#mpRoomView .mp-loadout-fields{display:grid;gap:12px}
+#mpRoomView .mp-seated-loadout-value:not([hidden]):has(>.mp-loadout-portraits){display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;text-align:center}
+.mp-loadout-portraits{display:flex;flex:none;gap:3px;pointer-events:none}
+.mp-loadout-portraits img{display:block;box-sizing:border-box;width:34px;height:34px;border:1px solid var(--kit-border);border-radius:5px;background:var(--kit-muted)}
+#mpRoomView .mp-loadout-fields{display:grid;gap:8px}
+.mp-loadout-field{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center;margin:0;padding:0;border:0;min-inline-size:0}
+.mp-loadout-field-label{font:600 13px/1.45 var(--kit-font);min-inline-size:5.5em}
+.mp-loadout-field-controls{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px}
+.mp-loadout-field-value{display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;text-align:center;font:500 13px/1.45 var(--kit-font)}
+.mp-loadout-field-value .mp-loadout-portraits img{width:32px;height:32px}
+.room-loadout-guide{display:grid;gap:3px;padding:8px 12px 10px;border:1px solid var(--kit-border);border-radius:6px;color:var(--kit-foreground);font-size:13px;line-height:1.6}
+.mp-loadout-fields + .room-loadout-guide{margin-top:12px}
+.room-loadout-guide-heading{font-weight:600}
+.room-loadout-guide-copy{display:grid;gap:4px}
+.room-loadout-guide-copy p{margin:0}
+.room-loadout-guide-copy p>strong{display:block;font-weight:600}
+.room-loadout-guide-coop{color:var(--kit-muted-foreground)}
 #mpRoomView :is(#mpStandUp,#mpCheckGame,#mpSpectatorJoin){display:flex;width:100%;margin-top:12px}
 #mpRoomView .mp-room-network header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:16px}
 #mpRoomView .mp-room-network header h3{display:none}

@@ -69,6 +69,7 @@ export interface LauncherState {
 }
 
 export interface MultiplayerRoomState {
+  roomName?: string | null;
   unrated?: boolean;
   th19Rules?: number[];
   initialSpares?: number;
@@ -216,7 +217,7 @@ export interface RuntimeDiagnosticState {
   fps: number | null;
   maxGapMs: number | null;
   minQueuedMs: number | null;
-  backend: '' | 'worklet' | 'script';
+  backend: '' | 'worklet' | 'script' | 'web-audio';
   underruns: number;
   robust: boolean | null;
   renderer: string;

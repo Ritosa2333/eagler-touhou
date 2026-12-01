@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import { PRODUCT_GAMES } from "./contracts/product-catalog.mjs";
-import { DEFAULT_BUILD_GAMES, normalizeProductSelection } from "./product-selection.mjs";
+import { FORMAL_PACKAGE_GAMES, FORMAL_RELEASE_GAMES, normalizeProductSelection } from "./product-selection.mjs";
+export { FORMAL_RELEASE_GAMES } from "./product-selection.mjs";
 
 export const RELEASE_INPUT_SCHEMA = "eagler-touhou/release-input/1";
 export const RELEASE_PATH_INPUT_KEYS = Object.freeze([
@@ -9,6 +10,7 @@ export const RELEASE_PATH_INPUT_KEYS = Object.freeze([
   "FontFile",
   "VanillaFontFile",
   "ArtworkDirectory",
+  "PreparedResources",
 ]);
 export const RELEASE_PATH_MAP_INPUT_KEYS = Object.freeze(["GameDirectories", "LanguagePackDirectories"]);
 
@@ -18,12 +20,6 @@ const FORBIDDEN_FORMAL_BUILD_INPUTS = Object.freeze([
   "CMake",
   "Ninja",
 ]);
-
-// Test visibility is a Launcher discovery rule. The bytes must still be in the
-// same publication so ?test=1 can launch a hidden test title on that site.
-// Explicitly opt-in adapters (e.g. th13) are assembled only by a selected
-// validation build and stay out of the default publication set.
-export const FORMAL_RELEASE_GAMES = DEFAULT_BUILD_GAMES;
 
 const legacyGameDirectoryKey = game => `Th${PRODUCT_GAMES[game].number}Directory`;
 const legacyLanguagePackKey = game => `Th${PRODUCT_GAMES[game].number}LanguagePacks`;
@@ -54,7 +50,7 @@ function normalizePathMap(prepare, name, games, { required = false, legacyKey = 
   return Object.freeze(result);
 }
 
-export function normalizeFormalReleaseInput(input, { inputDirectory, workspace, windir = "C:/Windows" } = {}) {
+export function normalizeFormalReleaseInput(input, { inputDirectory, workspace } = {}) {
   if (!input || input.schema !== RELEASE_INPUT_SCHEMA || !input.prepare || typeof input.prepare !== "object") {
     throw new Error("invalid release input");
   }
@@ -79,13 +75,15 @@ export function normalizeFormalReleaseInput(input, { inputDirectory, workspace, 
     throw new Error("formal release requires prepare.RuntimeRelease (resource-free all-product Runtime Release)");
   }
 
-  prepare.FontFile ||= resolve(workspace, "dependencies/unifont-15.1.05/unifont-15.1.05.otf");
-  prepare.VanillaFontFile ||= resolve(windir, "Fonts/msgothic.ttc");
+  if (!prepare.PreparedResources) {
+    prepare.FontFile ||= resolve(workspace, "dependencies/unifont-15.1.05/unifont-15.1.05.otf");
+    prepare.VanillaFontFile ||= resolve(import.meta.dirname, "../../common/fonts/msgothic.ttc");
+  }
   prepare.Profile = "web-release-hosted";
   prepare.Games = games;
 
-  prepare.GameDirectories = normalizePathMap(prepare, "GameDirectories", games, {
-    required: true,
+  prepare.GameDirectories = normalizePathMap(prepare, "GameDirectories", FORMAL_PACKAGE_GAMES, {
+    required: !prepare.PreparedResources,
     legacyKey: legacyGameDirectoryKey,
     inputDirectory,
   });
@@ -103,6 +101,10 @@ export function normalizeFormalReleaseInput(input, { inputDirectory, workspace, 
   for (const key of RELEASE_PATH_INPUT_KEYS) {
     if (!prepare[key]) continue;
     prepare[key] = resolve(inputDirectory, prepare[key]);
+  }
+  if (prepare.PreparedResources && (!prepare.ArtworkDirectory || prepare.FontFile || prepare.VanillaFontFile ||
+      Object.keys(prepare.GameDirectories).length || Object.keys(prepare.LanguagePackDirectories).length)) {
+    throw new Error("prepare.PreparedResources requires ArtworkDirectory and supplies its own game files, language packs, and fonts");
   }
   return Object.freeze({ games, prepare: Object.freeze(prepare) });
 }

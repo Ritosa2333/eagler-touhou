@@ -198,7 +198,7 @@ export function createGameDataImportModel({acquisition, translate: t, getContext
     const roomImport = ports.roomPreparationForImport?.(attempt!.continuation) ?? null;
     const controller = automatic ? new AbortController() : null;
     conversion = controller;
-    busy = true; busyText = t(automatic ? 'package.originalConverting' : roomImport ? 'package.importingSimple' : 'package.importing');
+    busy = true; busyText = t(roomImport ? 'package.importingSimple' : 'package.importing');
     roomImport?.markImporting(); publish();
     try {
       const onProgress: NonNullable<Parameters<PackageAcquisition['importPackage']>[0]['onProgress']> = progress => {
@@ -295,7 +295,7 @@ export function createGameDataImportModel({acquisition, translate: t, getContext
       }
       const id = attempt!.id;
       const files = originalFiles().length && ports.pickFiles
-        ? await ports.pickFiles({accept: '.dat,.data,.zip,.rar,.7z,.wav,.ogg,application/zip'})
+        ? await ports.pickFiles({accept: '.dat,.data,.zip,.rar,.7z,.wav,.ogg,.ttc,.otf,application/zip'})
         : [await ports.pickFile({accept: '.zip,.dat,application/zip'})].filter((file): file is ImportFile => file !== null);
       if (!disposed && attempt?.id === id) await importSelection(files);
     },

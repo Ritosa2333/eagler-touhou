@@ -1,8 +1,8 @@
 import {useLayoutEffect, useRef, type ReactNode} from 'react';
 import {ProfileCover} from './ProfileCover';
 
-export function ProfileBanner({src, loading = false, children}: {
-  src?: string; loading?: boolean; children: ReactNode;
+export function ProfileBanner({src, loading = false, navigation, children}: {
+  src?: string; loading?: boolean; navigation?: ReactNode; children: ReactNode;
 }) {
   const banner = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -36,6 +36,7 @@ export function ProfileBanner({src, loading = false, children}: {
     aria-hidden={loading || undefined} aria-labelledby={loading ? undefined : 'profile-name'}>
     <div className="profile-page-banner-art" ref={banner}>
       {!loading && <ProfileCover src={src} className="profile-page-banner-cover" responsive/>}
+      {navigation}
     </div>
     {children}
   </section>;

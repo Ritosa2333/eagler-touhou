@@ -1362,7 +1362,7 @@ function syncGameplayFrameUI(snapshot=state.worldSnapshot){
   for(const selector of ['#game-frame-indicator','#runtime-overlay-frame']){
     const node=find(selector);if(!node)continue;
     if(node.textContent!==details.text)node.textContent=details.text;
-    node.dataset.status=details.status;
+    if(node.dataset.status!==details.status)node.dataset.status=details.status;
   }
   return details;
 }
@@ -5046,9 +5046,9 @@ function finishLauncherStartup(){
   context.finish();
 }
 function noteLauncherPresentation(before,started,presented){
-  if((state.presentationSerial??0)<=before)return;
+  if(!presented&&(state.presentationSerial??0)<=before)return;
   const context=getPageLaunchContext(),now=performance.now();
-  context?.notePresented(true,presented?{now,workMs:now-started,gl:state.renderer?.gl,audio:state.audio??state.titleAudio?.context}:undefined);
+  context?.notePresented(true,{now,workMs:now-started,gl:state.renderer?.gl,audio:state.audio??state.titleAudio?.context});
 }
 installLauncherRuntime();
 

@@ -24,17 +24,17 @@ test('TH09 font root prefers an explicit path, then EAGLER_FONT_ROOT, then legac
   );
 });
 
-test('TH09 accepts a small standalone font fixture and reports missing required files', async t => {
+test('TH09 uses bundled Ume Gothic and reports missing encoding inputs', async t => {
   const temp = await mkdtemp(join(tmpdir(), 'th09-font-fixture-'));
   t.after(() => rm(temp, { recursive: true, force: true }));
   const fontRoot = join(temp, 'fonts');
   await mkdir(fontRoot);
   await writeFile(join(fontRoot, 'cp932.bin'), Buffer.alloc(131072, 1));
   await writeFile(join(fontRoot, 'blend.bin'), Buffer.alloc(131072, 2));
-  await writeFile(join(fontRoot, 'msgothic.ttc'), Buffer.from('fixture font'));
   const inputs = resolveRetailFontInputs(fontRoot);
   assert.equal(inputs.codepageName, 'cp932.bin');
   assert.equal(inputs.root, fontRoot);
+  assert.equal(inputs.msgothicPath, resolve(import.meta.dirname, '../../../../../common/fonts/msgothic.ttc'));
 
   await rm(join(fontRoot, 'blend.bin'));
   assert.throws(() => resolveRetailFontInputs(fontRoot), /Missing TH09 font input\(s\).*blend\.bin/);

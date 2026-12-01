@@ -1,8 +1,9 @@
 import {useLocation} from 'react-router';
 import {isLauncherHomePath} from '../../navigation/addresses';
+import {feedbackInboxEnabled} from '../../release-features';
 
-export type MessageSection = 'announcements' | 'messages';
-export type LauncherSection = 'home' | MessageSection;
+export type MessageSection = 'announcements' | 'messages' | 'replies';
+export type LauncherSection = 'home' | 'installs' | MessageSection;
 
 export function useLauncherSection(): LauncherSection | null {
   return launcherSection(useLocation());
@@ -11,7 +12,8 @@ export function useLauncherSection(): LauncherSection | null {
 export function launcherSection({pathname, search}: {pathname: string; search: string}): LauncherSection | null {
   if (!isLauncherHomePath(pathname)) return null;
   const section = new URLSearchParams(search).get('section');
-  return section === 'home' || section === 'announcements' || section === 'messages' ? section : null;
+  return section === 'home' || section === 'announcements' || section === 'messages' || section === 'installs' ||
+    section === 'replies' && feedbackInboxEnabled ? section : null;
 }
 
 export function primaryLauncherView(location: {pathname: string; search: string}) {

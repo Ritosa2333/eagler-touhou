@@ -5,6 +5,7 @@ import {SettingsDisclosure, SettingsField, SettingsGroup, SettingsRowContent, Se
 import {Button} from '../../ui/button';
 import {BookThemeToggle} from './BookThemeToggle';
 import {AppLink} from './AppLink';
+import {AccountSignOut} from './AccountMenu';
 
 export interface LauncherPreferencesProps {
   languageControl: ReactNode;
@@ -44,6 +45,7 @@ export function LauncherPreferences({settings, profileHref}: {settings: Launcher
       <Button variant="ghost" size="row" className="settings-navigation-row" asChild><AppLink href={profileHref + '#security'} rememberEntry state={{settingsFromHome: true}}>
         <SettingsRowContent>{t('profile.security')}</SettingsRowContent>
       </AppLink></Button>
+      <AccountSignOut/>
     </SettingsDisclosure>}
   </SettingsGroup>;
 }

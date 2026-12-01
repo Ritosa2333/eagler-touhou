@@ -126,11 +126,11 @@ export function createTransferModel({translate: t, context, ports, frames,
         : {title: t('transfer.loading'), label: t('transfer.gameResources')};
     publish({hidden: false, networkOwned: false, indeterminate: !!message.indeterminate || (!!message.phase && !Number(message.total)),
       kind: message.kind || (mode === 'ogg' ? 'music' : 'game'), mode, title: message.title || profile.title, label: message.label || profile.label,
-      amount: message.phase === 'requesting' && !total ? t('transfer.waitingServer') : message.phase === 'preparing' && !total ? message.statusText || t('transfer.preparing')
+      amount: message.phase === 'converting' ? message.statusText || `${loaded} / ${total}` : message.phase === 'requesting' && !total ? t('transfer.waitingServer') : message.phase === 'preparing' && !total ? message.statusText || t('transfer.preparing')
         : total ? `${(loaded / 1048576).toFixed(1)} / ${(total / 1048576).toFixed(1)} MiB` : loaded ? `${(loaded / 1048576).toFixed(1)} MiB` : t('transfer.requesting'),
       barWidth: total ? `${Math.min(100, loaded / total * 100).toFixed(1)}%` : message.phase ? '34%' : '0%',
-      speedText: message.phase === 'requesting' ? t('transfer.waiting') : message.phase === 'preparing' ? t('transfer.preparingShort') : speedText(speed),
-      etaText: total && speed > 1024 ? transferClock((total - loaded) / speed) : '--:--'});
+      speedText: message.phase === 'requesting' ? t('transfer.waiting') : message.phase === 'preparing' || message.phase === 'converting' ? t('transfer.preparingShort') : speedText(speed),
+      etaText: message.phase !== 'converting' && total && speed > 1024 ? transferClock((total - loaded) / speed) : '--:--'});
   }
   function runtimeTransfer(message: unknown) {
     const progress = transferPresentation(message); show(progress);
