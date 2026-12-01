@@ -72,11 +72,12 @@ test('native score menus present once per logic frame and redraw for a replaceme
 });
 const hfrSource=span('// BEGIN HIGH_FRAMERATE_PRESENTATION','// END HIGH_FRAMERATE_PRESENTATION');
 const presentSource=span('async function present(timestamp){','\nrequestAnimationFrame(present);');
-function presentationHarness({endWithPostrun=false}={}){
+function presentationHarness({endWithPostrun=false,handoffAt=0}={}){
  const calls={states:0,draws:0,captures:0,samples:0,ticks:0,presentations:[],inputs:[]};
  const state={worldMode:true,shotMode:true,active:true,paused:false,handoff:false,endingHost:null,endingLoading:false,normalPostrun:null,
-  stageSelection:{stage:{id:1}},background:{tick(){},geometry:()=>[]},frame:0,autoFlow:false,extraPresentation:null};
+  stageSelection:{stage:{id:1}},background:{tick(){},geometry:()=>[]},frame:0,autoFlow:handoffAt>0,extraPresentation:null};
  state.module={UTF8ToString:v=>v,
+  _th128_world_stage_transition_requested:()=>Number(handoffAt>0&&state.frame>=handoffAt),
   _th128_world_state(){calls.states++;return JSON.stringify({frame:state.frame,playerState:1,flow:{currentId:1,worldGeneration:7}});},
   _th128_world_bullet_draws(){calls.draws++;return JSON.stringify([{id:4000000,drawPass:'player',x:state.frame*2,y:400,bank:1,entry:0,sprite:0}]);},
   _th128_world_bullet_draw_error:()=>''};
@@ -103,6 +104,12 @@ test('four catch-up logic ticks export only the final display and keep all four 
  assert.equal(h.calls.ticks,4);assert.deepEqual(h.calls.inputs,[0,1,2,3]);
  assert.deepEqual(h.calls.presentations,[{frame:4,x:8,interpolated:false}]);
  assert.equal(h.calls.states,1);assert.equal(h.calls.draws,1);assert.equal(h.calls.captures,0);assert.equal(h.calls.samples,0);
+});
+test('a native stage handoff stops catch-up before ticking the old stage again',async()=>{
+ const h=presentationHarness({handoffAt:2});await h.present(0);
+ await h.present(1000/15);
+ assert.deepEqual(h.calls.inputs,[0,1]);
+ assert.equal(h.calls.presentations.at(-1).frame,2);
 });
 test('high-refresh interpolation resumes after catch-up without stale frame history',async()=>{
  const h=presentationHarness();h.setHighFramerateMode(true);await h.present(0);await h.present(1000/15);

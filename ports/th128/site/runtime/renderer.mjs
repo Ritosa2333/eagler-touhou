@@ -186,6 +186,9 @@ export function portraitTextureAddressMode(bank,entry){
   return (bank===3||bank===7)&&typeof entry?.name==='string'&&entry.name.startsWith('face/')?'clamp':'repeat';
 }
 
+const UNCLAMPED_SPRITES=[-1048576,-1048576,1048576,1048576];
+const UNCLAMPED_VERTICAL=[-1048576,1048576];
+
 export class WebGlRenderer {
   constructor(canvas) {
     this.canvas = canvas;
@@ -251,8 +254,8 @@ export class WebGlRenderer {
     graphics.pixelStorei(graphics.UNPACK_COLORSPACE_CONVERSION_WEBGL, graphics.NONE);
     this.verticalClampUniform=graphics.getUniformLocation(this.program,'verticalClamp');
     this.spriteClampUniform=graphics.getUniformLocation(this.program,'spriteClamp');
-    this.spriteClamp=[-1048576,-1048576,1048576,1048576];
-    this.verticalClamp=[-1048576,1048576];
+    this.spriteClamp=UNCLAMPED_SPRITES;
+    this.verticalClamp=UNCLAMPED_VERTICAL;
     this.vertices = [];
     this.current = null;
     this.blend = -1;
@@ -462,18 +465,17 @@ export class WebGlRenderer {
   }
 
   material(mode) {
+    if(this.blend===mode)return;
     const graphics = this.gl;
     const factors = [[graphics.SRC_ALPHA,graphics.ONE_MINUS_SRC_ALPHA],[graphics.SRC_ALPHA,graphics.ONE],
       [graphics.SRC_ALPHA,graphics.ONE],[graphics.ONE,graphics.ZERO],
       [graphics.ONE_MINUS_DST_COLOR,graphics.ONE_MINUS_SRC_ALPHA],[graphics.DST_COLOR,graphics.ZERO],
       [graphics.ONE_MINUS_SRC_COLOR,graphics.ONE_MINUS_SRC_ALPHA]];
     if (!factors[mode]) throw new Error(`Unimplemented blend mode ${mode}`);
-    if (this.blend !== mode) {
-      this.flush();
-      graphics.blendEquation(mode === 2 ? graphics.FUNC_REVERSE_SUBTRACT : graphics.FUNC_ADD);
-      graphics.blendFunc(...factors[mode]);
-      this.blend = mode;
-    }
+    this.flush();
+    graphics.blendEquation(mode === 2 ? graphics.FUNC_REVERSE_SUBTRACT : graphics.FUNC_ADD);
+    graphics.blendFunc(...factors[mode]);
+    this.blend = mode;
   }
 
   captureStage() {
@@ -508,7 +510,7 @@ export class WebGlRenderer {
   render(records,{world=false,background=null,shake=[0,0],overlay=false,nativeMenu=false}={}) {
     if(!Array.isArray(records)||records.length>65536)throw new Error('Invalid draw-record budget');
     if(nativeMenu&&(world||background||overlay||this.canvas.width!==1280||this.canvas.height!==960))throw new Error('Invalid native menu raster context');
-    if(world)records=records.map(record=>applyWorldShake(record,shake));
+    if(world&&(shake[0]!==0||shake[1]!==0))records=records.map(record=>applyWorldShake(record,shake));
     const meshes=new Map(),fans=new Map(),lines=new Map();
     let meshPoints=0,mainCount=0,priority=-1,mainSeen=false;
     for(const record of records){
@@ -596,10 +598,10 @@ export class WebGlRenderer {
         &&record.u===0&&record.v===0&&record.uvScaleX===1&&record.uvScaleY===1;
       const spriteClamp=staticAtlas
         ?[Math.min(record.u0,record.u1)+.5/texture.width,Math.min(record.v0,record.v1)+.5/texture.height,Math.max(record.u0,record.u1)-.5/texture.width,Math.max(record.v0,record.v1)-.5/texture.height]
-        :[-1048576,-1048576,1048576,1048576];
+        :UNCLAMPED_SPRITES;
       const verticalClamp=texture.balloon&&record.script>=138&&record.script<=155
-        ?[Math.min(record.v0,record.v1)+0.5/texture.height,Math.max(record.v0,record.v1)-0.5/texture.height]:[-1048576,1048576];
-      if (this.current !== texture || point !== this.point || verticalClamp[0]!==this.verticalClamp[0] || verticalClamp[1]!==this.verticalClamp[1]||spriteClamp.some((value,index)=>value!==this.spriteClamp?.[index])) {
+        ?[Math.min(record.v0,record.v1)+0.5/texture.height,Math.max(record.v0,record.v1)-0.5/texture.height]:UNCLAMPED_VERTICAL;
+      if (this.current !== texture || point !== this.point || verticalClamp[0]!==this.verticalClamp[0] || verticalClamp[1]!==this.verticalClamp[1]||(spriteClamp!==this.spriteClamp&&spriteClamp.some((value,index)=>value!==this.spriteClamp[index]))) {
         this.flush();
         this.current = texture;
         this.point = point;

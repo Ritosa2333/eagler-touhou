@@ -125,3 +125,25 @@ test('external native score writes/removals and fabricated provenance remain ref
  const idb=createReplayIDB(),bad=await nativeRecordFixture();bad.provenance='file-imported-as-world';idb.seedNativeRecord(bad);
  const x=await setup({idb});try{assert.equal((await command(x,'badscore','read',{path:'scoreth128.dat'})).ok,false);assert.equal(idb.counts.writes,0);}finally{x.handlers.pagehide();}
 });
+test('launcher statistics read real totals and clears from the ordinary profile without writing',async()=>{
+ const read=(await import('../../site/runtime/sound.mjs')).readNativeLauncherStatistics;
+ assert.equal(typeof read,'function');
+ const idb=createReplayIDB();
+ assert.equal(await read(idb),null);
+ const record=await nativeRecordFixture(),view=new DataView(record.profile.buffer);
+ view.setBigUint64(13152+0x48,7350n,true);
+ view.setUint32(0x650,3,true);
+ view.setUint32(0x658+2*4,1,true);
+ const highScore=16+2*320;
+ view.setUint32(highScore,231000,true);
+ view.setUint8(highScore+4,17);
+ view.setBigUint64(highScore+16,1700000000n,true);
+ record.sha256=Buffer.from(await crypto.subtle.digest('SHA-256',record.profile)).toString('hex');
+ idb.seedNativeRecord(record);
+ const stats=await read(idb);
+ assert.equal(stats.playtimeSeconds,73.5);
+ assert.equal(stats.playCount,3);
+ assert.deepEqual(stats.progress[2],{character:0,shot:null,difficulty:'hard',cleared:true,oneCreditClear:true,clearCount:1,playCount:null,bestScore:2310000,playtimeSeconds:null});
+ assert.equal(stats.progress[4].bestScore,null);
+ assert.equal(idb.counts.writes,0);
+});

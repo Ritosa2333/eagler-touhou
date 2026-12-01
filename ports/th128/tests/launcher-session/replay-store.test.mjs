@@ -1,8 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {OwnedReplayStore} from '../../site/runtime/sound.mjs';
+import {OwnedReplayPlayback,OwnedReplayStore} from '../../site/runtime/sound.mjs';
 import {createReplayIDB,replayFile} from './replay-idb.mjs';
 function requireMethods(store){assert.equal(typeof store.importAtSlot,'function','Exact-slot Replay import is missing');assert.equal(typeof store.removeSlot,'function','CAS Replay remove is missing');}
+test('original EX imports byte for byte and opens a single rank-4 stage',async()=>{
+ const store=new OwnedReplayStore(createReplayIDB());
+ const file=replayFile(1234,{route:6,rank:4,stageId:16});
+ const receipt=await store.importOriginal(file);
+ assert.deepEqual(await store.export(receipt.slot),file);
+ const replay=await OwnedReplayPlayback.fromStore(store,receipt.slot);
+ assert.deepEqual(replay.stageChoices().map(({stage,available})=>({stage,available})),[{stage:16,available:true}]);
+ assert.equal(replay.chooseStage(0).difficulty,4);
+ assert.equal(replay.restartSelected().firstSelection().stage,16);
+ assert.throws(()=>replay.chooseStage(1));
+ store.close();
+});
 test('strict exact-slot import preserves original file and metadata, leaving all other slots empty',async()=>{
  const idb=createReplayIDB(),store=new OwnedReplayStore(idb),file=replayFile();requireMethods(store);
  const receipt=await store.importAtSlot(7,file,{expectedDigest:null,fileName:'th128_07.rpy'});

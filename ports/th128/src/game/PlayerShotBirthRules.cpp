@@ -233,7 +233,8 @@ std::optional<FirstShotBirthPlan> planRecycledShotBirth(
 }
 
 std::optional<FirstShotBirthPlan> completeFirstShotMotion(
-    const ShtBank& bank, const FirstShotBirthPlan& pending, const ShotMotionResult& genuineMotion) noexcept {
+    const ShtBank& bank, const FirstShotBirthPlan& pending, const ShotMotionResult& genuineMotion,
+    ShotBirthPrecision precision) noexcept {
     if (!bank.owns(pending) || pending.continuation != ShotBirthContinuation::NeedsMotion ||
         !bounded(genuineMotion.normalizedAngle) || std::abs(genuineMotion.normalizedAngle) > 4.f ||
         !motionTerm(genuineMotion.velocity.x) || !motionTerm(genuineMotion.velocity.y) ||
@@ -247,8 +248,14 @@ std::optional<FirstShotBirthPlan> completeFirstShotMotion(
     storeFloat(result.slotImage, 0x24, genuineMotion.velocity.y);
     storeFloat(result.slotImage, 0x28, genuineMotion.velocity.z);
     storeFloat(result.slotImage, 0x30, genuineMotion.normalizedAngle);
-    storeFloat(result.slotImage, 0x14, exactThreeTerms(floating(pending.record.raw, 4), -genuineMotion.velocity.x, pending.input.position.x));
-    storeFloat(result.slotImage, 0x18, exactThreeTerms(floating(pending.record.raw, 8), -genuineMotion.velocity.y, pending.input.position.y));
+    const auto birthPosition = [precision](float offset, float velocity, float position) {
+        // The retail battle loop rounds the offset-minus-velocity before adding the player position.
+        return precision == ShotBirthPrecision::Single
+            ? (offset - velocity) + position
+            : exactThreeTerms(offset, -velocity, position);
+    };
+    storeFloat(result.slotImage, 0x14, birthPosition(floating(pending.record.raw, 4), genuineMotion.velocity.x, pending.input.position.x));
+    storeFloat(result.slotImage, 0x18, birthPosition(floating(pending.record.raw, 8), genuineMotion.velocity.y, pending.input.position.y));
     return result;
 }
 

@@ -173,7 +173,7 @@ function requestNormalExtraStart() {
   throw error;
 }
 
-function assertStageStartAllowed(stageId, difficulty, {debugExtra=false}={}) {
+function assertStageStartAllowed(stageId, difficulty, {debugExtra=false, replay=null}={}) {
   if (!Number.isInteger(stageId) || stageId < 1 || stageId > 16
       || !Number.isInteger(difficulty) || difficulty < 0 || difficulty > 4) {
     const error = new Error('Invalid stage/difficulty start request');
@@ -183,6 +183,7 @@ function assertStageStartAllowed(stageId, difficulty, {debugExtra=false}={}) {
   if (debugExtra && (stageId !== 16 || difficulty !== 4)) throw new Error('Debug EX requires original stage16/rank4');
   if (stageId === 16 || difficulty === 4) {
     if (debugExtra === true && stageId === 16 && difficulty === 4) return true;
+    if (stageId === 16 && difficulty === 4 && replay?.stageInitial?.().stage === 16) return true;
     requestNormalExtraStart();
   }
   return true;
@@ -3580,7 +3581,7 @@ function originalStageTextFamily(variant){
 }
 function enemyAnimationBankLimit(selection,names){
   const expected=['enemy.anm','enemy_ll.anm','boss04.anm','enemy_bf.anm'];
-  if(selection?.debugExtra===true){
+  if(selection?.debugExtra===true||selection?.stage?.id===16||selection?.difficulty===4){
     if(selection.stage?.id!==16||selection.difficulty!==4||selection.stage.ecl!=='st_ex.ecl'
       ||names.length!==4||names.some((name,index)=>name!==expected[index]))
       throw new Error('EX requires the original four ANM banks in authored order');
@@ -3614,7 +3615,7 @@ function verifyFreshExtraOwner(snapshot,selection){
   return true;
 }
 async function checkWorld(emission=false,updates=false,shots=false,selection=state.stageSelection){
-  assertStageStartAllowed(selection?.stage?.id,selection?.difficulty,{debugExtra:selection?.debugExtra===true});
+  assertStageStartAllowed(selection?.stage?.id,selection?.difficulty,{debugExtra:selection?.debugExtra===true,replay:state.replayPlayback});
   lastCheckWorldError='';
   const flowReady=flowCapabilitiesReady();
   if(state.autoFlow&&!flowReady)state.autoFlow=false;
@@ -4145,7 +4146,7 @@ async function checkWorld(emission=false,updates=false,shots=false,selection=sta
           state.replayNativeBound=false;state.replayPlayback.bindNativeStage(module);
           if(state.titleDemoRun?.playback&&state.titleDemoRun.playback===state.replayPlayback)
             state.titleDemoRun.overlay=bindOriginalDemoPlay(module,frontBytes);
-          if(terminalStageIds.has(stage.id)&&!thprac){
+          if((terminalStageIds.has(stage.id)||stage.id===16)&&!thprac){
             const pointer=memory(frontBytes);
             try{
               if(module._th128_world_enable_stage_transition(pointer,frontBytes.length,stage.id,progress,
@@ -4221,10 +4222,9 @@ async function checkWorld(emission=false,updates=false,shots=false,selection=sta
   finally{sceneLoading?.close();extraRun?.close();disposeOriginalStageTextRasters(preparedTextRasters);if(pendingAudio){pendingAudio.queue.dispose();pendingAudio.music?.dispose();if(!pendingAudio.retainedTitle)pendingAudio.audio.close().catch(()=>{});}if(ticket===state.loading){find('#world').disabled=false;find('#emission').disabled=!module._th128_world_enable_bullets;find('#segment').disabled=!module._th128_world_enable_bullet_updates;find('#shots').disabled=!module._th128_world_enable_player_shots;find('#play-stage').disabled=!module._th128_world_enable_z_fire;}}
 }
 function prepareStage(stageId,{difficulty=1,seed=34772,progress=0,debugExtra=false,thprac=null,thpracReplayIdentity=null}={}){
-  assertStageStartAllowed(stageId,difficulty,{debugExtra});
+  assertStageStartAllowed(stageId,difficulty,{debugExtra,replay:state.replayPlayback});
   if(!state.stageCatalog)throw new Error('关卡目录尚未加载');
   if(!Number.isInteger(stageId)||stageId<1||stageId>16)throw new Error(`非法关卡ID：${stageId}`);
-  if(!Number.isInteger(difficulty)||difficulty<0||difficulty>(debugExtra?4:3))throw new Error(`非法难度：${difficulty}`);
   if(!Number.isInteger(seed)||seed<0||seed>65535)throw new Error(`非法 seed：${seed}`);
   if(!Number.isInteger(progress))throw new Error(`非法 stage progress：${progress}`);
   const selection={stage:resolveStage(state.stageCatalog,stageId),difficulty,seed,progress};
@@ -4238,7 +4238,7 @@ function prepareStage(stageId,{difficulty=1,seed=34772,progress=0,debugExtra=fal
   return selection;
 }
 async function startStage(stageId,options={}){
-  assertStageStartAllowed(stageId,options.difficulty??1,{debugExtra:options.debugExtra===true});
+  assertStageStartAllowed(stageId,options.difficulty??1,{debugExtra:options.debugExtra===true,replay:state.replayPlayback});
   state.autoFlow=options.autoFlow===true;
   state.handoffFailed=false;
   const selection=prepareStage(stageId,options);
@@ -4526,7 +4526,7 @@ function showLaunchError(message){
   find('#menu-launch-body').textContent=message;showMenuPage('launch');status(message);
 }
 function startLaunch(selection,returnPage='route'){
-  assertStageStartAllowed(selection?.stage?.id,selection?.difficulty,{debugExtra:selection?.debugExtra===true});
+  assertStageStartAllowed(selection?.stage?.id,selection?.difficulty,{debugExtra:selection?.debugExtra===true,replay:state.replayPlayback});
   if(menu.launching)return;
   menu.launching=true;menu.launchReturn=returnPage;menu.launchSelection=selection;
   syncDebugStageJumpControls();
@@ -5045,8 +5045,10 @@ function finishLauncherStartup(){
   }
   context.finish();
 }
-function noteLauncherPresentation(before){
-  if((state.presentationSerial??0)>before)getPageLaunchContext()?.notePresented(true);
+function noteLauncherPresentation(before,started,presented){
+  if((state.presentationSerial??0)<=before)return;
+  const context=getPageLaunchContext(),now=performance.now();
+  context?.notePresented(true,presented?{now,workMs:now-started,gl:state.renderer?.gl,audio:state.audio??state.titleAudio?.context}:undefined);
 }
 installLauncherRuntime();
 
@@ -5062,7 +5064,11 @@ function pollStageGamepad(){
 
 async function present(timestamp){
   if(state.launcherExited)return;
-  if(state.sceneLoading||state.backgroundPaused||document.hidden){requestAnimationFrame(present);return;}
+  if(state.sceneLoading||state.backgroundPaused||document.hidden){
+    if(state.launcherManaged)getPageLaunchContext()?.resetPresentationHealth();
+    requestAnimationFrame(present);return;
+  }
+  const presentationStart=state.launcherManaged?performance.now():0;
   try{
     renderThpracUi();state.webInput?.syncContext();pollLocalBindings?.();pollStageGamepad();
     let interpolation=1,presentationSteps=0;
@@ -5098,6 +5104,9 @@ async function present(timestamp){
         const demoBefore=state.titleDemoRun;
         if(state.normalPostrun)await advanceNormalPostrun();else if(state.endingHost)await advanceOriginalEnding();else await advance();
         if(state.titleDemoRun!==demoBefore)break;
+        // Present and hand off the completed stage before any further World tick.
+        if(count+1<timing.steps&&state.autoFlow&&state.worldMode
+          &&state.module?._th128_world_stage_transition_requested?.()===1)break;
         if(!highFramerateCatchup)captureHighFramerateWorld();
         if(state.endingPromise)await state.endingPromise;
         if(practiceWorld&&(state.endingHost||state.endingLoading||state.normalPostrun||!state.worldMode)){
@@ -5111,7 +5120,7 @@ async function present(timestamp){
     const shouldPresent=highFramerateEnabled||!fixedWorld||presentationSteps>0;
     const beforePresentation=state.presentationSerial??0;
     const presented=state.active&&shouldPresent?draw(interpolation):false;
-    if(state.launcherManaged)noteLauncherPresentation(beforePresentation);
+    if(state.launcherManaged)noteLauncherPresentation(beforePresentation,presentationStart,presented);
     if(presented&&state.worldMode&&state.shotMode&&!document.hidden)originalPresentationFPS.observe(performance.now());
     else if(!state.active||!state.worldMode||!state.shotMode||document.hidden||state.endingHost||state.endingLoading)originalPresentationFPS.reset();
     if(state.autoFlow&&state.worldMode&&!state.paused&&!state.normalPostrun&&!state.endingHost&&!state.endingLoading)maybeAutoHandoff();

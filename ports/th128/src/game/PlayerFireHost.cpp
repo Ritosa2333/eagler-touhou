@@ -75,8 +75,8 @@ bool Host::tick(int playerState,Input input,int busy,int mode,int& power,const E
                 const int saved=power;set(timer,-40);
                 if(!freeze(saved,error)||!error.empty()||!failure_.empty())return fail(error.empty()?"required freeze activation rejected":error,error);
                 if(!keepPower)power=0;
-            }else{set(timer,0);if(!callSound(1,31))return false;}
-            state_.savedPower=0;return true;
+            }else set(timer,0);
+            if(!callSound(1,31)||!callSound(1,70))return false;
         }
         state_.savedPower=0;return addPower(5);
     }catch(...){return fail("fire host callback threw",error);}

@@ -211,6 +211,8 @@ export interface PackageSnapshotState {
 }
 
 export interface RuntimeDiagnosticState {
+  p95Ms?: number | null;
+  outputLatencyMs?: number | null;
   fps: number | null;
   maxGapMs: number | null;
   minQueuedMs: number | null;

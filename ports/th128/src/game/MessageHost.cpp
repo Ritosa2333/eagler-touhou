@@ -44,7 +44,7 @@ bool Host::load(std::span<const std::uint8_t> bytes,std::string& error){
         candidate.push_back(std::move(commands));
     }
     entries_=std::move(candidate);routeChoicePresent_=routeChoicePresent;
-    state_={};cursor_=0;externalHeld_=false;failure_.clear();return true;
+    state_={};cursor_=0;eclHeld_=awaitsFirstTick_=externalHeld_=false;failure_.clear();return true;
 }
 bool Host::setEventHost(EventHost host,std::string& error){
     error.clear();if(executing_)return fail("message event replacement reentered",error);
@@ -66,11 +66,15 @@ bool Host::start(int entry,std::string& error){
     if(!failure_.empty()||entry<0||std::size_t(entry)>=entries_.size()||state_.active)return fail(failure_.empty()?"invalid or overlapping original message entry":failure_,error);
     Guard guard(executing_);Event event;event.opcode=-1;event.entry=entry;
     if(!deliver(event,error))return false;
-    state_={};state_.entry=entry;state_.active=true;state_.eclReleased=false;cursor_=0;externalHeld_=false;return true;
+    state_={};state_.entry=entry;state_.active=true;state_.eclReleased=false;cursor_=0;eclHeld_=awaitsFirstTick_=true;externalHeld_=false;return true;
 }
 bool Host::tick(Input input,std::string& error){
     error.clear();if(executing_)return fail("message tick reentered",error);
-    if(!failure_.empty())return fail(failure_,error);if(!state_.active)return true;
+    if(!failure_.empty())return fail(failure_,error);
+    // Enemy ECL observes the gate before this frame's dialogue update.
+    eclHeld_=state_.active&&!state_.eclReleased;
+    if(!state_.active)return true;
+    awaitsFirstTick_=false;
     Guard guard(executing_);state_.eclReleased=false;
     if(externalHeld_){
         std::optional<bool> held;

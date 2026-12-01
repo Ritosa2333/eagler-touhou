@@ -26,7 +26,8 @@ public:
         Pose world;
     };
 
-    CancellationEffects() = default;
+    explicit CancellationEffects(anm::PrimaryUpdateQueue* primaryUpdates = nullptr)
+        : primaryUpdates_(primaryUpdates), scene_(anm::Scene::AllocationPolicy::Native4096PoolWithHeapFallback, primaryUpdates) {}
     CancellationEffects(const CancellationEffects&) = delete;
     CancellationEffects& operator=(const CancellationEffects&) = delete;
     CancellationEffects(CancellationEffects&&) = delete;
@@ -53,7 +54,8 @@ private:
     struct Root {
         size_t reservation = 1;
     };
-    anm::Scene scene_{anm::Scene::AllocationPolicy::Native4096PoolWithHeapFallback};
+    anm::PrimaryUpdateQueue* primaryUpdates_;
+    anm::Scene scene_;
     std::unordered_map<Handle, Root> roots_;
     std::function<uint32_t()> gameRandom32_;
     std::string failure_;

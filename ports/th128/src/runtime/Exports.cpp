@@ -5,6 +5,7 @@
 #include "game/OriginalHelpHost.hpp"
 #include "game/OriginalMenuFont.hpp"
 #include "game/NativeReplaySlotPreview.hpp"
+#include "NativeReplayRoute.hpp"
 #include "game/OriginalMenuInputFilter.hpp"
 #include "runtime/Memory.hpp"
 #include <algorithm>
@@ -74,6 +75,7 @@ unsigned titleReplaySlot = 0;
 unsigned titleExtraClearMask = 0;
 struct TitleReplayStage {unsigned available=0,stage=0,score=0,frames=0;};
 std::array<TitleReplayStage,3> titleReplayStages;
+int titleReplayStageCount(){return titleReplayStages.front().stage==16?1:3;}
 std::string titleReplayDetailHeading;
 unsigned titleMusicBgmSerial = 0;
 struct TitleBgmRequest {unsigned epoch,serial;int operation,row;};
@@ -270,9 +272,9 @@ void capture() {
         std::vector<std::string> lines;
         if(titlePage==6&&titleReplayDetails){
             lines.push_back(titleReplayDetailHeading);
-            for(unsigned row=0;row<3;++row){
+            for(int row=0;row<titleReplayStageCount();++row){
                 const auto& stage=titleReplayStages[row];char buffer[112]{};
-                constexpr std::array<const char*,17> names{"","A1-1","A1-2","A1-3","A2-2","A2-3","B1-1","B1-2","B1-3","B2-2","B2-3","C1-1","C1-2","C1-3","C2-2","C2-3"};
+                constexpr std::array<const char*,17> names{"","A1-1","A1-2","A1-3","A2-2","A2-3","B1-1","B1-2","B1-3","B2-2","B2-3","C1-1","C1-2","C1-3","C2-2","C2-3","Extra"};
                 if(stage.available)std::snprintf(buffer,sizeof(buffer),"Stage %-5s   %9u",names[stage.stage],stage.score*10u);
                 else std::snprintf(buffer,sizeof(buffer),"Stage %-5s   ---------",names[stage.stage]);
                 lines.emplace_back(buffer);
@@ -414,7 +416,7 @@ void advanceOriginalResultInput(unsigned keys,unsigned pressed){
 }
 
 int titleChoiceCount(int page) {
-    const int replayCount=titleReplayDetails?3:titleReplaySlots[50].occupied?75:titleReplaySlots[25].occupied?50:25;
+    const int replayCount=titleReplayDetails?titleReplayStageCount():titleReplaySlots[50].occupied?75:titleReplaySlots[25].occupied?50:25;
     return page == 0 ? 7 : page == 1 ? 4 : page == 2 ? 4 : page == 3 ? 5 : page == 4 ? 7 : page == 5 ? 10 : page == 6 ? replayCount : page == 7 ? 1 : page == 8 ? 9 : -1;
 }
 
@@ -932,6 +934,7 @@ bool adoptOrdinaryMain(std::unique_ptr<NativeNormalMainPermit>& permit,std::stri
     titleRemoveFrame=0;titleRemoveOwners.clear();titleHeaderRemoveFrame={0,0};titleHeaderRemoveOwner={0,0};
     titleOptionsInputFilter.reset();titleOptionsHeld=titleOptionsPressed=0;titleOptionsCloseFrame=titleOptionsNextAction=0;
     titleKeyCloseFrame=0;titleKeyButtons=0;titleMusicPrepared=false;titleMusicAge=titleMusicBornRows=titleMusicCloseFrame=0;
+    th128::runtime::selectedReplayRoute.reset();
     titleMusicWarning=false;titleMusicPreviewRow=-1;titleReplayPrepared=false;titleReplayDetails=false;titleReplaySlots={};titleReplayStages={};
     titleSimpleCloseFrame=0;titleMainAction=0;titleMainActionSerial=0;titleResultCloseFrame=0;
     ++titleSoundEpoch;titleSoundNextSerial=titleSoundWindowSerial=titleSoundWindowEpoch=titleSoundWindowCount=0;
@@ -999,6 +1002,7 @@ void th128_reset() {
     titleMusicWarning=false;titleMusicPreviewRow=-1;titleMusicBgmRequests.clear();titleMusicBgmSerial=0;
     titleReplayDetails=false;titleReplayStages={};titleReplayDetailHeading.clear();titleExtraClearMask=0;
     titleHelpSoundCursor=0;titleSimpleCloseFrame=0;titleMainAction=0;titleMainActionSerial=0;resetOriginalResultData();
+    th128::runtime::selectedReplayRoute.reset();
     titleReplayPrepared=false;titleReplaySlots={};titleOwnedResultRows.clear();titleRouteHighScores={};
     titleMusicAge = titleMusicBornRows = titleMusicCloseFrame = 0;
     titleMusicCatalogLoaded = false;
@@ -1706,21 +1710,23 @@ int th128_title_replay_stage_prepare(const std::uint8_t* data,unsigned length){
     const auto bytes=std::span<const std::uint8_t>(data,length);
     const auto word=[&](unsigned offset){return th128::record::NativeReplaySlotPreview::word(bytes,offset);};
     const unsigned slot=word(4),route=word(8),rank=word(12);
-    if(word(0)!=0x31545352u||slot>=titleReplaySlots.size()||route>5||rank>3||!titleReplaySlots[slot].known)return 0;
-    constexpr std::array<std::array<unsigned,3>,6> paths{{{1,2,3},{1,4,5},{6,7,8},{6,9,10},{11,12,13},{11,14,15}}};
+    if(word(0)!=0x31545352u||slot>=titleReplaySlots.size()||route>6||rank>4||(route==6)!=(rank==4)||!titleReplaySlots[slot].known)return 0;
+    constexpr std::array<std::array<unsigned,3>,7> paths{{{1,2,3},{1,4,5},{6,7,8},{6,9,10},{11,12,13},{11,14,15},{16,0,0}}};
     const auto& saved=titleReplaySlots[slot];const auto metadata=std::span<const std::uint8_t>(saved.metadata);
-    if(th128::record::NativeReplaySlotPreview::word(metadata,100)!=rank)return 0;
+    if(th128::record::NativeReplaySlotPreview::word(metadata,92)!=route
+        ||th128::record::NativeReplaySlotPreview::word(metadata,100)!=rank)return 0;
     std::array<TitleReplayStage,3> candidate{};unsigned available=0;
     for(unsigned index=0;index<3;++index){
         const unsigned base=24+index*16;
         candidate[index]={word(base),word(base+4),word(base+8),word(base+12)};
         if(candidate[index].available>1||candidate[index].stage!=paths[route][index]||candidate[index].score>999999999
             ||candidate[index].frames>1000000||(!candidate[index].available&&candidate[index].frames))return 0;
+        if(route==6&&index!=0&&(candidate[index].available||candidate[index].score))return 0;
         available+=candidate[index].available;
     }
     if(!available||!candidate[0].available)return 0;
     char name[9]{};for(unsigned index=0;index<8;++index)name[index]=char(saved.metadata[index]);
-    constexpr std::array<const char*,4> ranks{"Easy","Normal","Hard","Lunatic"};
+    constexpr std::array<const char*,5> ranks{"Easy","Normal","Hard","Lunatic","Extra"};
     char heading[196]{};
     const auto slowdown=std::bit_cast<float>(th128::record::NativeReplaySlotPreview::word(metadata,84));
     std::snprintf(heading,sizeof(heading),"No.%02u %-8s %02u/%02u/%02u %02u:%02u  %u %s  %4.1f%%",slot+1,name,
@@ -1731,6 +1737,13 @@ int th128_title_replay_stage_prepare(const std::uint8_t* data,unsigned length){
 
 int th128_title_main_action_ack(unsigned serial,int action) {
     if(!titleMainAction||serial!=titleMainActionSerial||action!=titleMainAction)return 0;
+    if(action==4){
+        const auto metadata=std::span<const std::uint8_t>(titleReplaySlots[titleReplaySlot].metadata);
+        using Preview=th128::record::NativeReplaySlotPreview;
+        th128::runtime::selectedReplayRoute=th128::runtime::NativeReplayRoute{
+            Preview::word(metadata,92),Preview::word(metadata,100),
+            titleReplayStages.front().stage,titleReplayStages.front().frames};
+    }
     titleMainAction=0;return 1;
 }
 
@@ -1768,7 +1781,7 @@ void advanceMainInput() {
     if(choice!=selection){
         if(titlePage==6&&titleReplayDetails){
             const int delta=(keys&0x50u)?-1:1;
-            for(int attempts=0;attempts<3&&!titleReplayStages[choice].available;++attempts)choice=(choice+delta+3)%3;
+            for(int attempts=0;attempts<count&&!titleReplayStages[choice].available;++attempts)choice=(choice+delta+count)%count;
         }
         if(th128_title_menu_select(choice))enqueueTitleSound(10);
     }

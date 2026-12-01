@@ -103,6 +103,21 @@ int main() {
             require(aim.has_value()&&m2Step.has_value()&&std::abs(m2Step->angle-*aim)<1e-6f,
                     "old mode2 boundary preserved");
         }
+        {
+            // Original B2 Hard, stage 3 frame 22627, bullet slot 593.
+            Extension16 state;
+            state.active = true;
+            state.period = 60;
+            state.limit = 1;
+            state.time = 25;
+            state.fraction = 25.f;
+            constexpr float angle = 2.094395160675049f;
+            const auto step = stepExtension16(state, 3.5f, angle, {0, 0, .1f}, {}, {}, -1);
+            require(step && step->velocity.x == -1.0208333730697632f && step->velocity.y == 1.7681349515914917f,
+                    "ETEX16 slowdown matches the original single-precision velocity");
+            require(170.7318572998047f + step->velocity.y == 172.49998474121094f,
+                    "ETEX16 keeps the original position below the ice-mask row boundary");
+        }
         std::puts("PASS extension16 C1/D3 snapshot-angle, sound order, Z preserve and old C0/2 cases");
     }catch(const std::exception& error){
         std::fprintf(stderr,"%s\n",error.what());

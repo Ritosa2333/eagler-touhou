@@ -38,7 +38,6 @@ std::optional<PreAnimationTick> preAnimationTick(const TickInput& input) noexcep
 std::optional<PreAnimationTick> resumeAfterCollisionMiss(const PreAnimationTick& pending) noexcept;
 std::optional<PreAnimationTick> resumeAfterResolvedHit(const PreAnimationTick& pending) noexcept;
 std::optional<PreAnimationTick> resumeAfterResolvedExtension(const PreAnimationTick& pending,Position velocity,std::uint32_t activeExtensions,bool nextRecordEmpty) noexcept;
-std::optional<PreAnimationTick> resumeAfterRestartedExtension(const PreAnimationTick& pending,std::uint32_t activeExtensions,bool nextRecordEmpty) noexcept;
 std::optional<PreAnimationTick> resumeAfterExtension4096(const PreAnimationTick& pending,Position position,std::uint32_t activeExtensions) noexcept;
 
 }

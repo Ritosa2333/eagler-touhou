@@ -56,7 +56,7 @@ async function launch(config=null){
  try{
   requireCurrent();installResourceFetchProvider(provider);
   if(config){pageLaunch=createPageLaunchContext({config,onPresented:actual=>launcher?.notePresented(actual),
-    onStartupPresented:actual=>launcher?.noteStartupPresented(actual),onExit:()=>launcher?.requestExit()});installPageLaunchContext(pageLaunch);}
+    onStartupPresented:actual=>launcher?.noteStartupPresented(actual),onRuntimeInfo:info=>launcher?.runtimeInfo(info),onHealth:(frame,audio)=>launcher?.health(frame,audio),onExit:()=>launcher?.requestExit()});installPageLaunchContext(pageLaunch);}
   else if(localLaunchPanel){const settings=localLaunchPanel.settings();configureLocalPlayerLaunch(settings);if(settings.openLayout)writeLocalPlayerSettings(window,{openLayout:false});}
   // The original startup ANM is drawn before the game reports Title ready.
   if(main){main.hidden=false;loader.hidden=true;}

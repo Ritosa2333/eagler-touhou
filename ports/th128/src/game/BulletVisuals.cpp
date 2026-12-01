@@ -98,7 +98,7 @@ std::optional<BulletVisuals::Visual> BulletVisuals::createInternal(const CreateI
         error = "bullet ANM bank is not loaded";
         return std::nullopt;
     }
-    if ((info.type != 4&&info.type != 6&&info.type != 8&&info.type!=9&&info.type!=10&&info.type!=12&&info.type!=13&&info.type!=16&&info.type!=18&&info.type!=20&&info.type!=21&&info.type!=23&&info.type!=24&&info.type!=25&&info.type!=29&&info.type!=30&&info.type!=32&&info.type!=33) || info.color < 0 || info.color > 15||(info.type==4&&info.script!=39)||(info.type==6&&info.script!=41)||(info.type==9&&info.script!=44)||(info.type==10&&info.script!=45)||(info.type==12&&info.script!=47)||(info.type==13&&info.script!=48)||(info.type==16&&info.script!=51)||(info.type==18&&info.script!=72)||(info.type==20&&info.script!=74)||(info.type==21&&info.script!=75)||(info.type==23&&info.script!=77)||(info.type==24&&info.script!=283)||(info.type==25&&info.script!=102)||(info.type==29&&info.script!=282)||(info.type==30&&info.script!=285)||(info.type==32&&info.script!=54)||(info.type==33&&info.script!=55)) {
+    if ((info.type != 0&&info.type != 4&&info.type != 6&&info.type != 8&&info.type!=9&&info.type!=10&&info.type!=12&&info.type!=13&&info.type!=16&&info.type!=18&&info.type!=20&&info.type!=21&&info.type!=23&&info.type!=24&&info.type!=25&&info.type!=29&&info.type!=30&&info.type!=32&&info.type!=33) || info.color < 0 || info.color > 15||(info.type==0&&info.script!=35)||(info.type==4&&info.script!=39)||(info.type==6&&info.script!=41)||(info.type==9&&info.script!=44)||(info.type==10&&info.script!=45)||(info.type==12&&info.script!=47)||(info.type==13&&info.script!=48)||(info.type==16&&info.script!=51)||(info.type==18&&info.script!=72)||(info.type==20&&info.script!=74)||(info.type==21&&info.script!=75)||(info.type==23&&info.script!=77)||(info.type==24&&info.script!=283)||(info.type==25&&info.script!=102)||(info.type==29&&info.script!=282)||(info.type==30&&info.script!=285)||(info.type==32&&info.script!=54)||(info.type==33&&info.script!=55)) {
         error = "only proven bullet8/18 profile/ANM bindings are supported";
         return std::nullopt;
     }
@@ -123,11 +123,8 @@ std::optional<BulletVisuals::Visual> BulletVisuals::createInternal(const CreateI
                 return std::nullopt;
             }
         }
-    const bool a2BlueDeflectionRemap = info.color == 6
-        && info.spriteRemap == std::array<int32_t, 4>{70, 326, 342, 349};
-    if (info.deferPostBindAdvance && (info.type != 4 || (info.color != 13 && !a2BlueDeflectionRemap) || info.script != 39
-        || info.secondaryScript.has_value() || info.birthInterrupt != 0 || info.identitySpriteRemap)) {
-        error = "deferred conversion advance requires exact type4/color13 or Blue Deflection color6 primary";
+    if (info.deferPostBindAdvance && info.birthInterrupt != 0) {
+        error = "deferred bullet conversion requires the caller to queue its interrupt after binding";
         return std::nullopt;
     }
     Visual visual;

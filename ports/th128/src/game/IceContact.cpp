@@ -8,8 +8,10 @@ std::optional<bool> contacts(Position ice,float radius,int lifetime,int delay,Po
     for(const float value:{ice.x,ice.y,point.x,point.y,radius,pointRadius})if(!std::isfinite(value)||std::abs(value)>65536)return std::nullopt;
     if(radius<0||pointRadius<0)return std::nullopt;
     if(lifetime<=5||delay>0)return false;
-    const double horizontal=double(point.x)-ice.x,vertical=double(point.y)-ice.y;
-    const double combined=double(radius)+pointRadius;
-    return horizontal*horizontal+vertical*vertical<=combined*combined;
+    // The original helper uses the game's single-precision x87 mode.
+    const float horizontal=point.x-ice.x,vertical=point.y-ice.y;
+    const float combined=radius+pointRadius;
+    const float horizontalSquared=horizontal*horizontal,verticalSquared=vertical*vertical;
+    return horizontalSquared+verticalSquared<=combined*combined;
 }
 }

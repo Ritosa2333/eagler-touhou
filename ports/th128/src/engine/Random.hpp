@@ -23,7 +23,11 @@ struct Random {
     }
 
     float unit() { return float(double(next32())/4294967296.0); }
-    float signedUnit() { return float(double(next32())/2147483648.0-1.0); }
+    float signedUnit() {
+        // The original rounds the scaled value before shifting it into [-1, 1].
+        const float scaled = float(next32()) / 2147483648.0f;
+        return scaled - 1.0f;
+    }
     float signedAngle() { return float(double(signedUnit())*3.1415927410125732); }
 };
 }

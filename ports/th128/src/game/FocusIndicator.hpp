@@ -5,6 +5,9 @@ namespace th128::player {
 struct FocusDraw {std::uint32_t id=0,parent=0;anm::State state;anm::SpriteInfo sprite;float x=0,y=0,z=0;};
 class FocusIndicator {
 public:
+    explicit FocusIndicator(anm::PrimaryUpdateQueue* primaryUpdates = nullptr)
+        : scene_(anm::Scene::AllocationPolicy::BoundedComponent, primaryUpdates) {}
+
     bool configure(const anm::Registry& actualBulletBank,std::string& error);
     bool update(bool focused,float horizontal,float vertical,float depth,std::string& error);
     bool tick(std::string& error);

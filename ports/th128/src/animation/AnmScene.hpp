@@ -1,6 +1,7 @@
 // Native VM ownership and saved-successor traversal. Simulation-only.
 #pragma once
 #include "AnmLogic.hpp"
+#include "PrimaryUpdateQueue.hpp"
 #include <list>
 namespace th128::anm {
 enum class Membership { Embedded, Primary, Secondary };
@@ -14,6 +15,7 @@ struct Node {
   std::function<int(int)> spriteRemap;
   std::function<bool()> beforeTick;
   std::function<void(int)> onInterrupt;
+  PrimaryUpdateQueue::Registration update;
   // Native VM+10 is an intrusive node: +14/+18 are reused as child-list head
   // or sibling next/previous links. The geometry parent is separate (VM+3c).
   uint32_t childNext = 0, childPrevious = 0;
@@ -24,6 +26,7 @@ public:
 
 private:
   const AllocationPolicy allocationPolicy_;
+  PrimaryUpdateQueue* primaryUpdates_;
   std::list<std::shared_ptr<Node>> primary_, secondary_, embedded_;
   std::unordered_map<uint64_t, std::shared_ptr<Node>> roots_;
   std::unordered_map<uint32_t, std::shared_ptr<Node>> nodes_;
@@ -31,10 +34,12 @@ private:
   size_t birthDepth_ = 0;
   Runtime runtimeFor(Node& node);
   void tickNode(Node& node);
+  void registerPrimary(Node& node, bool head);
   void traverse(std::list<std::shared_ptr<Node>>& list);
 
 public:
-  explicit Scene(AllocationPolicy policy = AllocationPolicy::BoundedComponent) : allocationPolicy_(policy) {}
+  explicit Scene(AllocationPolicy policy = AllocationPolicy::BoundedComponent, PrimaryUpdateQueue* primaryUpdates = nullptr)
+      : allocationPolicy_(policy), primaryUpdates_(primaryUpdates) {}
   Registry registry;
   Runtime runtime;
   void reset();

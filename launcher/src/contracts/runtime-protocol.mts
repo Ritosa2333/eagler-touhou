@@ -373,10 +373,10 @@ export interface RuntimeEventPayloads {
   "first-frame": {launchSerial?: number};
   "room-menu": {launchSerial?: number};
   "runtime-info": { renderer?: string; architecture?: string; version?: string; [key: string]: unknown };
-  "frame-health": { fps?: number; maxGapMs?: number; frameMs?: number; [key: string]: unknown };
+  "frame-health": { fps?: number; maxGapMs?: number; frameMs?: number; p95Ms?: number; [key: string]: unknown };
   exit: { code?: number; status?: string; [key: string]: unknown };
   error: { message?: unknown; error?: unknown; [key: string]: unknown };
-  "audio-health": { queuedMs?: number; minQueuedMs?: number; backend?: string; underruns?: number; robust?: boolean; [key: string]: unknown };
+  "audio-health": { queuedMs?: number; minQueuedMs?: number; outputLatencyMs?: number; backend?: string; underruns?: number; robust?: boolean; [key: string]: unknown };
   "midi-fallback": Record<string, unknown>;
   "music-complete": { mode?: string; loaded?: number; total?: number; [key: string]: unknown };
   "music-error": { failed?: number; [key: string]: unknown };

@@ -174,7 +174,7 @@ bool beginPolarInterpolation(Polar& polar, PolarInterpolation& interpolation,
         interpolation.duration = 0;
         return true;
     }
-    if ((mode != 0&&mode!=1&&mode!=7&&mode!=9) || !finite(polar) || !std::isfinite(targetAngle) || !std::isfinite(targetSpeed)) {
+    if ((mode!=0&&mode!=1&&mode!=4&&mode!=7&&mode!=9) || !finite(polar) || !std::isfinite(targetAngle) || !std::isfinite(targetSpeed)) {
         return false;
     }
     float startAngle = polar.angle;
@@ -229,7 +229,12 @@ bool stepPolarInterpolation(Polar& polar, PolarInterpolation& interpolation) noe
         float ratio = static_cast<float>(static_cast<double>(elapsedFloat) / interpolation.duration);
         if(interpolation.mode==1)ratio=float(double(ratio)*double(ratio));
         if(interpolation.mode==2)ratio=float(double(ratio)*double(ratio)*double(ratio));
-        if(interpolation.mode==4)ratio=float(1.0-(1.0-double(ratio))*(1.0-double(ratio)));
+        if(interpolation.mode==4){
+            // The original battle loop uses single-precision x87 arithmetic.
+            const float complement=1.f-ratio;
+            const float squared=complement*complement;
+            ratio=1.f-squared;
+        }
         if(interpolation.mode==9){
             const float twice=float(double(ratio)*2.0);
             if(twice<1.0f)ratio=float(0.5*(double(twice)*double(twice)));
@@ -356,12 +361,14 @@ std::optional<Position> stepPositionInterpolation(PositionInterpolation& interpo
     else if(interpolation.mode==4){
         eased=float(1.0-(1.0-double(ratio))*(1.0-double(ratio)));
     }else if(interpolation.mode==9){
-        const float twice=float(double(ratio)*2.0);
-        if(twice<1.0f){
-            eased=float(0.5*(double(twice)*double(twice)));
+        // The battle's x87 control word rounds the square and subtraction separately.
+        const float twice=ratio*2.f;
+        if(twice<1.f){
+            eased=(twice*twice)*.5f;
         }else{
-            const float complement=float(2.0-double(twice));
-            eased=float(0.5*(2.0-(double(complement)*double(complement))));
+            const float complement=2.f-twice;
+            const float squared=complement*complement;
+            eased=(2.f-squared)*.5f;
         }
     }else if(interpolation.mode==11){
         if(ratio<0.5f){

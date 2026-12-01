@@ -4,6 +4,7 @@
 #include "RouteHandoffRules.hpp"
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -29,6 +30,7 @@ struct StageTransitionContext {
     std::int32_t message78 = 0;
     StageControlSession session;
     StageSettlementContext settlement;
+    std::optional<std::int32_t> recordedRouteProgress;
 };
 
 struct StageTransitionCallbacks {
@@ -48,6 +50,7 @@ struct StageTransitionState {
     bool failed = false;
     int currentId = 0;
     std::int32_t progress = 0;
+    std::int32_t routingProgress = 0;
     int nextId = 0;
     std::int32_t nextProgress = 0;
     std::uint32_t controlFlags = 0;

@@ -102,7 +102,7 @@ bool LineHost::configure(const void* bytes,std::size_t size,CollisionOwner colli
 void LineHost::reset(){
     if(executing_)return;
     lines_.clear();registry_.reset();wholeEffects_.reset();collision_={};sound_={};random_={};regionEffect_={};failure_.clear();serial_=0x10000;
-    selector3Begin_={};selector3End_={};selector3Input_={};selector3Contact_={};selector3IceContact_={};
+    selector3Begin_={};selector3End_={};selector3Input_={};selector3Contact_={};
     if(++epoch_==0)++epoch_;
 }
 anm::Runtime LineHost::runtime(Line& line,bool remapped){
@@ -284,11 +284,10 @@ bool LineHost::tick(std::string& error){
             if(current->selector3State){
                 auto& state=*current->selector3State;
                 if(state.retirement){if(++state.retirement>=2){current=lines_.erase(current);continue;}}
-                if(!selector3Input_||!selector3Contact_||!selector3IceContact_){error="selector3 actual input/contact owners are unavailable";return recordFailure(error,"selector3 service owner lost");}
+                if(!selector3Input_||!selector3Contact_){error="selector3 actual input/contact owners are unavailable";return recordFailure(error,"selector3 service owner lost");}
                 const auto input=selector3Input_(error);selector3::StepResult step;
                 if(!input||!error.empty()||!selector3::advance(state,*input,step,error))return recordFailure(error,"selector3 actual column update rejected");
                 if(step.playerColumns&&!selector3Contact_(step.playerColumns,error))return recordFailure(error,"selector3 actual player contact tail rejected");
-                if(!step.iceContacts.empty()&&!selector3IceContact_(step.iceContacts,error))return recordFailure(error,"selector3 ice contact rejected");
                 current->state.age=std::uint32_t(state.age);current->state.retirement7c=std::uint8_t(state.retirement);
                 if(!hadNext)break;++current;continue;
             }
@@ -536,8 +535,7 @@ bool LineHost::cancelEntryRadius(bullet::Position center,float radius,bool honor
             const auto plan=cancel::planCircleCancellation(owned,center.x,center.y,center.z,radius,honorGuard,error);
             if(!plan)return recordFailure(error,"native42cd90 circle domain rejected");
             if(plan->requiresRemainder&&((!plan->remainder&&!plan->remainderBelowThreshold)
-                ||(plan->remainder&&(lines_.size()>=Capacity||lines_.capacity()<Capacity||serial_>=0x0fffffffu))
-                ||line.state.maximumLength!=line.state.length)){
+                ||(plan->remainder&&(lines_.size()>=Capacity||lines_.capacity()<Capacity||serial_>=0x0fffffffu)))){
                 error="entry partial circle requires original42cd90 clipping/remainder owner0x42d28f ->0x47296c; not whole cancellation";
                 return recordFailure(error,"entry partial circle owner unavailable");
             }
@@ -603,14 +601,14 @@ std::optional<std::vector<LineDraw>> LineHost::effectDraws(std::string& error) c
     return result;
 }
 
-bool LineHost::setSelector3Services(Selector3Begin begin,Selector3Input input,Selector3Contact contact,Selector3IceContact iceContact,Selector3Begin end,std::string& error){
+bool LineHost::setSelector3Services(Selector3Begin begin,Selector3Input input,Selector3Contact contact,Selector3Begin end,std::string& error){
     error.clear();
-    if(!healthy()||!lines_.empty()||selector3Begin_||!begin||!input||!contact||!iceContact||!end){error="selector3 services require fresh actual manager owners";return false;}
-    selector3Begin_=std::move(begin);selector3Input_=std::move(input);selector3Contact_=std::move(contact);selector3IceContact_=std::move(iceContact);selector3End_=std::move(end);return true;
+    if(!healthy()||!lines_.empty()||selector3Begin_||!begin||!input||!contact||!end){error="selector3 services require fresh actual manager owners";return false;}
+    selector3Begin_=std::move(begin);selector3Input_=std::move(input);selector3Contact_=std::move(contact);selector3End_=std::move(end);return true;
 }
 bool LineHost::birthSelector3(std::uint32_t owner,const selector3::Descriptor& descriptor,std::string& error){
     error.clear();
-    if(!healthy()||!selector3Begin_||!selector3Input_||!selector3Contact_||!selector3IceContact_||!selector3End_||!owner){error="selector3 birth requires current real column manager and services";return false;}
+    if(!healthy()||!selector3Begin_||!selector3Input_||!selector3Contact_||!selector3End_||!owner){error="selector3 birth requires current real column manager and services";return false;}
     if(lines_.size()>=Capacity||serial_>=0x0fffffffu){error="original shared laser256 capacity or monotonic identity exhausted";return false;}
     selector3::State state;if(!selector3::initialize(descriptor,state,error))return false;
     Line candidate;candidate.selector3State=state;candidate.state.serial=serial_+1;candidate.state.epoch=epoch_;candidate.state.ownerEntity=owner;candidate.state.nativeState=3;

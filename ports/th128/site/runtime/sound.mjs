@@ -1119,9 +1119,16 @@ export class OwnedReplayPlayback{
     const decoded=decodeReplay(this.#file);this.#touch=readTouchReplay(decoded);
     if(demo&&(decoded.stages.length!==1||this.#touch))throw new Error('Original Demo must contain only its unassisted starting stage');
     this.#route=decoded.metadata.route;this.#metadata={scoreRaw:decoded.metadata.scoreRaw,slowdown:decoded.metadata.slowdown};
-    if(!Number.isInteger(decoded.metadata.rank)||decoded.metadata.rank<0||decoded.metadata.rank>3)
-      throw new Error('当前回放仅接受已保存的普通关卡录像；没有伪造其它回放分支。');
-    if(!decoded.stages.length||![1,6,11].includes(decoded.stages[0].stage))throw new Error('录像不是从原普通路线起点录制');
+    this.#rank=decoded.metadata.rank;
+    const extra=this.#route===6;
+    if(!Number.isInteger(this.#rank)||this.#rank<0||this.#rank>4||(this.#rank===4)!==extra)
+      throw new Error('原版录像的路线和难度不匹配');
+    if(extra){
+      if(demo||decoded.stages.length!==1||decoded.stages[0].stage!==16)
+        throw new Error('原版 EX 录像必须包含一段 EX 关卡');
+    }else if(!decoded.stages.length||![1,6,11].includes(decoded.stages[0].stage)){
+      throw new Error('录像不是从原普通路线起点录制');
+    }
     this.#stages=decoded.stages.map(stage=>{
       if(!Number.isInteger(stage.numFrames)||stage.numFrames<1||stage.numFrames>1000000||stage.inputRaw.length!==stage.numFrames*6)
         throw new Error('Owned replay input extent rejected');
@@ -1130,7 +1137,7 @@ export class OwnedReplayPlayback{
     const nextIds={1:[2,4],2:[3],4:[5],6:[7,9],7:[8],9:[10],11:[12,14],12:[13],14:[15]};
     for(let index=1;index<this.#stages.length;++index)if(!nextIds[this.#stages[index-1].stage]?.includes(this.#stages[index].stage))
       throw new Error('Owned replay natural stage order rejected');
-    this.#rank=decoded.metadata.rank;this.slot=slot;this.totalFrames=this.#stages.reduce((sum,stage)=>sum+stage.numFrames,0);
+    this.slot=slot;this.totalFrames=this.#stages.reduce((sum,stage)=>sum+stage.numFrames,0);
   }
   static fromOriginalDemo(bytes,{stage,frames}){
     const owner=new OwnedReplayPlayback(bytes,null,demoPlaybackToken);
@@ -1145,8 +1152,8 @@ export class OwnedReplayPlayback{
     return new OwnedReplayPlayback(record.bytes,slot);
   }
   stageChoices(){
-    const paths=[[1,2,3],[1,4,5],[6,7,8],[6,9,10],[11,12,13],[11,14,15]],path=paths[this.#route];
-    if(!path)throw new Error('Original three-stage replay route unavailable');
+    const paths=[[1,2,3],[1,4,5],[6,7,8],[6,9,10],[11,12,13],[11,14,15],[16]],path=paths[this.#route];
+    if(!path)throw new Error('Original replay route unavailable');
     return path.map(stage=>{
       const recordedIndex=this.#stages.findIndex(row=>row.stage===stage),record=this.#stages[recordedIndex];
       return{stage,available:Boolean(record),recordedIndex,frames:record?.numFrames??0,
@@ -1404,6 +1411,33 @@ export class OwnedNativeTitleRecordStore{
       ||observed.profile.length!==source.profile.length||observed.profile.some((b,i)=>b!==source.profile[i]))throw new Error('Owned native record full durable payload readback differs');
     return{...observed,strictFullReadback:true,strictDurability:true};
   }
+}
+
+/** Read the native ordinary score profile through its existing readonly owner. */
+export async function readNativeLauncherStatistics(indexedDB=globalThis.indexedDB){
+  const record=await new OwnedNativeTitleRecordStore(indexedDB).observe();
+  if(!record)return null;
+  const view=nativeProfileView(record.profile);
+  const difficulties=/** @type {const} */ (['easy','normal','hard','lunatic','extra']);
+  let playCount=0;
+  for(let route=0;route<7;++route)playCount+=view.getUint32(route*ROUTE_BYTES+0x650,true);
+  const progress=difficulties.map((difficulty,rank)=>{
+    let clearCount=0,bestScore=null,wonWithoutContinue=false;
+    for(let route=rank===4?6:0;route<(rank===4?7:6);++route){
+      const base=route*ROUTE_BYTES;
+      clearCount+=view.getUint32(base+0x658+rank*4,true);
+      for(let row=0;row<10;++row){
+        const offset=base+16+rank*320+row*32;
+        if(!view.getBigUint64(offset+16,true))continue;
+        const score=view.getUint32(offset,true)*10;
+        bestScore=Math.max(bestScore??0,score);
+        if(view.getUint8(offset+4)===17+route&&view.getUint8(offset+5)===0)wonWithoutContinue=true;
+      }
+    }
+    return {character:0,shot:null,difficulty,cleared:clearCount>0,
+      oneCreditClear:wonWithoutContinue?true:clearCount>0?null:false,clearCount,playCount:null,bestScore,playtimeSeconds:null};
+  });
+  return {playtimeSeconds:Number(view.getBigUint64(STATS_OFFSET+0x48,true))/100,playCount,progress};
 }
 
 const OriginalResultSpellRanks=Object.freeze([0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,4,4,4,4,4,4,4,4,4,4]);

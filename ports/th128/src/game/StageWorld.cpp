@@ -90,11 +90,11 @@ bool StageWorld::bindThpracTerminalDrain(std::function<bool(std::string&)> valid
 }
 bool StageWorld::bindReplayTerminalDrain(const record::OwnedReplayPlaybackInput& owner,unsigned generation,unsigned stage,unsigned rank,
         std::function<bool(std::string&)> validator,std::string& error){
-    error.clear();constexpr std::array<unsigned,6> terminals{3,5,8,10,13,15};
+    error.clear();constexpr std::array<unsigned,7> terminals{3,5,8,10,13,15,16};
     if(!started_||executing_||frame_||!error_.empty()||activeThpracChapter_||stageTransitionOwner_
         ||ordinaryTerminalDrain_.bound()||thpracTerminalDrain_||replayTerminalDrain_||!validator
         ||!generation||!owner.active()||owner.pending()||owner.consumed()||owner.generation()!=generation
-        ||owner.stage()!=stage||owner.rank()!=rank||rank>=4
+        ||owner.stage()!=stage||owner.rank()!=rank||rank>4||(rank==4)!=(stage==16)
         ||std::find(terminals.begin(),terminals.end(),stage)==terminals.end()){
         error="Replay terminal drain requires its fresh actual native playback owner";return false;
     }
@@ -124,7 +124,7 @@ void StageWorld::reset() {
     error_.clear();operationError_.clear();frame_=spawnCount_=animationSerial_=0;nextId_=1;birthDepth_=0;
     started_=executing_=false;random_=Random{};spellStageDepth_=1;extraStage16Rank4SpellDomain_=false;
     entityRetirementAttempted_=entityRetirementCompleted_=bulletRetirementAttempted_=false;retiredEntityOwners_=0;
-    instructionsThisTick_=0;managerVariables_={};originalIdentities_={};bosses_={};bossGauges_={};phaseCountdown_={0xffffffffu,0};phaseSpell_.reset();spellHost_={};spellTitle_.clear();phaseTransitions_.clear();screenShake_={};shakeStates_.clear();
+    instructionsThisTick_=0;managerVariables_={};originalIdentities_={};bosses_={};bossGauges_={};phaseCountdown_={0xffffffffu,0};phaseSpell_.reset();spellHost_={};spellTitle_.clear();phaseTransitions_.clear();screenShake_={};shakeStates_.clear();screenShakeFrame_=-1;
     bullets_.reset();bulletType25Conversion_={};bulletProfiles_.clear();playerPosition_={};playerAimConfigured_=false;bulletsConfigured_=false;
     localHead_=localTail_=nullptr;localEnemyPasses_=false;enemySweepTimer_={-1,0,0,0x4b6f58,1};
     appearanceBounds_={};primaryAppearanceBounds_={};
@@ -160,7 +160,7 @@ bool StageWorld::spawnIceShard(bullet::Position position,std::string& error){
     }
     const auto& profile=bullet::Profile::iceShard();
     bullet::Emitter emitter;
-    emitter.type=profile.type;
+    emitter.type=profile.type;emitter.color=12;
     emitter.positionX=position.x;emitter.positionY=position.y;emitter.positionZ=position.z;
     const auto signedUnit=float(double(effectGameRandom32())/2147483648.0-1.0);
     emitter.angle=float(double(signedUnit)*3.1415927410125732);
@@ -363,7 +363,49 @@ bool StageWorld::setSpellHost(SpellHost host,std::string& error){
 bool StageWorld::applySpellTail(std::uint32_t flags,std::uint32_t bonus,std::string& error){
     error.clear();if(executing_||!phaseSpell_){error="spell tail requires an explicit idle owning context";return false;}phaseSpell_->flags=flags;phaseSpell_->value80=bonus;return true;
 }
+void StageWorld::applyPerfectFreezeSpellPenalty() noexcept {
+    if(!phaseSpell_||!(phaseSpell_->flags&1u))return;
+    if(phaseSpell_->age<60){
+        phaseSpell_->flags|=0x40u;
+        return;
+    }
+    phaseSpell_->flags&=~0x46u;
+    phaseSpell_->value80=0;
+}
 std::array<float,2> StageWorld::screenShake() const{return screenShake_;}
+bool StageWorld::startPerfectFreezeShake(std::string& error) {
+    if(shakeStates_.size()>=4096){error="screen shake owner budget";return false;}
+    // The shake pass has already run on the activation frame. The next pass
+    // advances the new timer to 1, when the original starts drawing RNG.
+    shakeStates_.insert(shakeStates_.begin(),{100,2,0,0,true});
+    return true;
+}
+void StageWorld::advanceScreenShake() {
+    if(screenShakeFrame_==frame_)return;
+    screenShakeFrame_=frame_;
+    screenShake_={};
+    for(auto current=shakeStates_.begin();current!=shakeStates_.end();){
+        const int time=++current->elapsed;
+        if(time>=current->duration){current=shakeStates_.erase(current);continue;}
+        float amount;
+        if(current->perfectFreeze){
+            // 0x457110 ramps up for 10 ticks, holds for 60, and fades for 30.
+            float scale=1;
+            if(time<10)scale=float(double(time)/10);
+            else if(time>=70)scale=float(double(current->duration-time)/30);
+            amount=current->initial*scale;
+        }else{
+            const float delta=float(current->final-current->initial);
+            const float scaled=float(double(delta)*time),ratio=float(double(scaled)/current->duration);
+            amount=float(double(ratio)+current->initial);
+        }
+        for(auto& coordinate:screenShake_){
+            const auto selector=random_.next32()%3u;
+            coordinate=selector==0?0:selector==1?amount:-amount;
+        }
+        ++current;
+    }
+}
 std::array<int,2> StageWorld::sceneControl() const{return sceneControl_;}
 bool StageWorld::setMessageHost(MessageStart start,MessageGate gate,bullet::Manager::Cancellation cancellation,std::string& error){
     error.clear();
@@ -476,7 +518,7 @@ bool StageWorld::retireEntitiesForSession(std::string& error) {
     started_=false;executing_=false;entityRetirementCompleted_=true;return true;
 }
 
-bool StageWorld::advancePhase(Entity& entity,bool immediate) {
+bool StageWorld::advancePhase(Entity& entity,bool immediate,bool iceDamage) {
     enemy::PhaseContext context;
     context.records=entity.state.phases;context.timer=entity.state.phaseTimer;
     context.life=entity.state.life;context.remaining=entity.state.phaseRemaining;context.threshold=entity.state.phaseThreshold;
@@ -493,6 +535,7 @@ bool StageWorld::advancePhase(Entity& entity,bool immediate) {
         phaseTransitions_.push_back({frame_,entity.state.id,decision->target,entity.state.life,decision->timedOut});
         const auto* target=linked_.find(decision->target);
         if(!target||target->instructions.empty())return fail("invalid phase continuation entry: "+decision->target);
+        if(iceDamage)entity.state.drop=enemy::upgradeFrozenPointDrops(entity.state.drops);
         if(!entity.vm->start(decision->target,std::uint8_t(1u<<difficulty_)))return fail("phase ECL context reset failed: "+decision->target);
         entity.state.entry=decision->target;
         entity.state.active=true;
@@ -600,7 +643,8 @@ bool StageWorld::updateLocal(Entity& entity) {
         if(plan.continuation==shotenemy::DamageContinuation::NeedsSpellModeSnapshot)return fail("unresolved spell-mode snapshot at 0x416619");
         if(plan.continuation==shotenemy::DamageContinuation::NeedsNativeContinuation){
             const auto transitions=phaseTransitions_.size();
-            if(!advancePhase(entity,true))return false;
+            const bool iceDamage=sample->query.outFlag!=0;
+            if(!advancePhase(entity,true,iceDamage))return false;
             phaseSwitched=phaseTransitions_.size()!=transitions;
             if(!entity.state.active){retireLocal(entity);return error_.empty();}
             entity.state.lifeWords[2]=entity.state.lifeWords[0];entity.state.lifeWords[4]=0;
@@ -608,19 +652,14 @@ bool StageWorld::updateLocal(Entity& entity) {
                 if(entity.state.flags&0x1000000u){
                     if(!phaseSwitched)return fail("registered boss death/phase continuation has no authored target");
                 }else{
+                    if(iceDamage&&!phaseSwitched)entity.state.drop=enemy::upgradeFrozenPointDrops(entity.state.drops);
                     if(!additionalDropsSupported_&&std::any_of(entity.state.drops.words.begin()+1,entity.state.drops.words.end(),[](auto count){return count!=0;}))
                         return fail("unimplemented additional drop list lifecycle at 0x4148e0");
                     if(!enemyDeathHost_)return fail("unimplemented enemy death lifecycle at 0x417370");
                     try{if(!enemyDeathHost_(entity.state,reason)||!reason.empty()||!error_.empty())return fail(reason.empty()?"enemy death host rejected":reason);}
                     catch(...){return fail("enemy death host threw");}
                     if(additionalDropsSupported_)enemy::resetAdditionalDrops(entity.state.drops);
-                    if(!entity.deathSubroutine.empty()){
-                        const std::string target=entity.deathSubroutine;
-                        entity.state.entry=target;entity.state.active=true;
-                        if(!entity.vm->start(target,std::uint8_t(1u<<difficulty_)))return fail("original463 deathscript VM restart failed: "+target);
-                        if(!run(entity,false))return false;
-                        entity.deathSubroutine.clear();
-                    }
+                    if(!runDeathSubroutine(entity))return false;
                     retireLocal(entity);return error_.empty();
                 }
             }
@@ -628,10 +667,9 @@ bool StageWorld::updateLocal(Entity& entity) {
         }
     }
     if(!phaseSwitched&&!advancePhase(entity))return false;
-    // 0x4167ae: body contact is separate from the 0x21 shot query gate.
-    // The registered owner covers the default circle, not transformed or callback bodies.
-    if(enemyContactHost_&&!entity.state.root&&entity.state.active&&entity.callbackSelector==0
-        &&!(entity.state.flags&0x08008022u)){
+    // ECL529 updates bullets through +0x3fa0. The body-contact branch at
+    // 0x4167ae uses a separate +0x3fac override, so ECL529 keeps the circle.
+    if(enemyContactHost_&&!entity.state.root&&entity.state.active&&!(entity.state.flags&0x08008022u)){
         std::string reason;
         try{if(!enemyContactHost_(entity.state,entity.hurtbox,reason)||!reason.empty()||!error_.empty())
             return fail(reason.empty()?"enemy body contact host rejected":reason);}
@@ -658,12 +696,14 @@ bool StageWorld::updateLocal(Entity& entity) {
             auto binding=entity.animation;binding.bank=entity.state.animationBanks[0];
             const auto request=enemy::animationSlot(binding,0,int(script),entity.state.flags);
             if(!request)return fail("invalid original primary motion animation binding");
-            std::string reason;const AnimationBirth birth{entity.state.id,animationSerial_+1,*request};
+            // Original 0x41f520 registers replacement motion VMs at the tail.
+            std::string reason;const AnimationBirth birth{entity.state.id,animationSerial_+1,*request,true};
             try{if(!animationHost_(birth,reason))return fail(reason.empty()?"original primary motion animation owner rejected":reason);}
             catch(...){return fail("original primary motion animation owner threw");}
             entity.animation.motionSelector=direction;
             entity.state.animation[0]=request->script;entity.state.animationBanks[0]=request->bank;
-            animations_.push_back({entity.state.id,++animationSerial_,*request});
+            ++animationSerial_;
+            animations_.push_back(birth);
         }
     }
     if(enemyHitFeedbackHost_){
@@ -840,7 +880,11 @@ StageWorld::Entity* StageWorld::create(const enemy::SpawnRequest& request,bool r
     state.originalIdentifier=originalIdentities_.construct();
     if(request.mode==1)state.flags|=0x100000U;
     if(request.life>=1000)state.flags|=0x80000000U;
-    state.x=request.position.x;state.y=request.position.y;state.z=request.position.z;
+    // The original constructor writes only the absolute position. The first
+    // enemy update computes displacement from the zeroed combined position.
+    if(!localEnemyPasses_){
+        state.x=request.position.x;state.y=request.position.y;state.z=request.position.z;
+    }
     state.life=request.life;state.score=request.score;state.drop=request.drop;
     state.drops.words[0]=request.drop;
     state.lifeWords={std::uint32_t(request.life),std::uint32_t(request.life),0,0,0,0};
@@ -854,7 +898,7 @@ StageWorld::Entity* StageWorld::create(const enemy::SpawnRequest& request,bool r
     {
         std::string hostDomainError;
         if(!entity->vm->enableOriginalHostMissDomain(hostDomainError))return fail(hostDomainError),nullptr;
-        if(extraStage16Rank4SpellDomain_&&!entity->vm->enableOriginalAsyncRegistry(hostDomainError))return fail(hostDomainError),nullptr;
+        if(!entity->vm->enableOriginalAsyncRegistry(hostDomainError))return fail(hostDomainError),nullptr;
     }
     auto* result=entity.get();
     entities_.push_back(std::move(entity));
@@ -867,6 +911,14 @@ StageWorld::Entity* StageWorld::create(const enemy::SpawnRequest& request,bool r
         const bool success=localEnemyPasses_?updateLocal(*result):run(*result);
         --birthDepth_;
         if(!success)return nullptr;
+        // 0x415197 selects the death effect from the authored base animation.
+        if(state.animationBanks[0]==1){
+            switch(result->animation.baseScript){
+            case 5: state.deathScript=85;break;
+            case 10: state.deathScript=91;break;
+            case 15: state.deathScript=94;break;
+            }
+        }
         if(localEnemyPasses_&&result->state.active)appendLocal(*result);
     }
     return result;
@@ -1004,29 +1056,40 @@ std::optional<ecl::Value> StageWorld::reference(Entity& entity,std::int32_t iden
     }
 }
 
+bool StageWorld::clearForMessage() {
+    const auto liveLasers=laserObjectCount();
+    if(!liveLasers&&bulletsConfigured_)return fail("MSG start requires current laser owner");
+    std::string reason;
+    if(!bullets_.cancelAll(messageCancellation_,reason))return fail(reason);
+    if(liveLasers&&*liveLasers!=0){
+        if(!laserHost_||!laserHost_->healthy())return fail("MSG start requires actual current42a820laserowner");
+        if(!laserHost_->cancelLive(reason,false,false,true))return fail(reason.empty()?"originalMSG42a820lasercancellationrejected":reason);
+    }
+    for(auto* target=localHead_;target;){
+        auto* successor=target->next;
+        const auto flags=target->state.flags;
+        if((flags&0x100u)||(!(flags&0xa0u)&&!(flags&0x1800400u))){
+            if(target->state.deathScript>=0&&eclEffectHost_&&!eclEffectHost_(0,target->state.deathScript,{target->state.x,target->state.y,target->state.z},4,false,reason))return fail(reason);
+            if(!runDeathSubroutine(*target))return false;
+            target->state.flags|=0x4000000u;
+        }
+        target=successor;
+    }
+    return true;
+}
+
 bool StageWorld::host(Entity& entity,ecl::HostCall& call) {
     const auto& instruction=call.instruction();
     const auto opcode=instruction.opcode;
     const auto fixed=[&](std::size_t parameters){return instruction.parameterCount==parameters&&instruction.rawWords.size()==parameters;};
     if(opcode==418){
-        const auto liveLasers=laserObjectCount();
-        int entry=0;if(!fixed(1)||!call.readInteger(0,entry)||!messageStart_||!messageCancellation_||(!liveLasers&&bulletsConfigured_))return false;
+        int entry=0;if(!fixed(1)||!call.readInteger(0,entry)||!messageStart_||!messageCancellation_)return false;
         std::string reason;
         try{if(!messageStart_(entry,reason)||!reason.empty()||!error_.empty())return fail(reason.empty()?"original MSG constructor rejected":reason);}
         catch(...){return fail("original MSG constructor threw");}
-        if(!bullets_.cancelAll(messageCancellation_,reason))return fail(reason);
-        if(liveLasers&&*liveLasers!=0){
-            if(!laserHost_||!laserHost_->healthy())return fail("MSG start requires actual current42a820laserowner");
-            if(!laserHost_->cancelLive(reason,false,false,true))return fail(reason.empty()?"originalMSG42a820lasercancellationrejected":reason);
-        }
-        for(auto* target=localHead_;target;target=target->next){
-            const auto flags=target->state.flags;
-            if((flags&0x100u)||(!(flags&0xa0u)&&!(flags&0x1800400u))){
-                if(target->state.deathScript>=0&&eclEffectHost_&&!eclEffectHost_(0,target->state.deathScript,{target->state.x,target->state.y,target->state.z},4,false,reason))return fail(reason);
-                target->state.flags|=0x4000000u;
-            }
-        }
-        return true;
+        // Both the MSG constructor and ECL418 clear the field. The second
+        // pass can cancel bullets emitted by the first pass's death scripts.
+        return clearForMessage()&&clearForMessage();
     }
     if(opcode==426){
         float radius=0;if(!fixed(1)||!call.readFloat(0,radius)||!std::isfinite(radius))return false;
@@ -1751,6 +1814,18 @@ bool StageWorld::runEnemyCallback(Entity& entity) {
     entity.variables[4]=std::bit_cast<std::uint32_t>(plan.nextVariable4);
     return true;
 }
+bool StageWorld::runDeathSubroutine(Entity& entity) {
+    if(entity.deathSubroutine.empty())return true;
+    const auto target=entity.deathSubroutine;
+    entity.state.entry=target;
+    entity.state.active=true;
+    if(!entity.vm->start(target,std::uint8_t(1u<<difficulty_)))
+        return fail("original463 deathscript VM restart failed: "+target);
+    if(!run(entity,false))return false;
+    entity.deathSubroutine.clear();
+    return true;
+}
+
 bool StageWorld::run(Entity& entity,bool allowEnemyCallback) {
     const auto result=entity.vm->runTick();
     instructionsThisTick_+=result.instructions;
@@ -1774,16 +1849,7 @@ bool StageWorld::tick() {
     if(bullets_.activeCount()!=0&&!bullets_.hasUpdater())return fail("bullet update collision/animation/ETEX scheduling is not implemented");
     operationError_.clear();
     instructionsThisTick_=0;
-    screenShake_={};
-    for(auto current=shakeStates_.begin();current!=shakeStates_.end();){
-        const int time=++current->elapsed;
-        if(time>=current->duration){current=shakeStates_.erase(current);continue;}
-        const float delta=float(current->final-current->initial);
-        const float scaled=float(double(delta)*time),ratio=float(double(scaled)/current->duration);
-        const float amount=float(double(ratio)+current->initial);
-        for(auto& coordinate:screenShake_){const auto selector=random_.next32()%3u;coordinate=selector==0?0:selector==1?amount:-amount;}
-        ++current;
-    }
+    advanceScreenShake();
     executing_=true;
     if(localEnemyPasses_) {
         auto* current=localHead_;

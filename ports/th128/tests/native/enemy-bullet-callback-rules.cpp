@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <exception>
 #include <limits>
+#include <stdexcept>
 #include <vector>
 
 using namespace th128::enemybullet;
@@ -37,14 +38,14 @@ int main() {
                     plan.nextVariable4 == .3f && plan.effects.size() == bullets.size(),
                     "selector2 plan shape");
             require(plan.effects[0].matched && plan.effects[0].changed &&
-                    std::abs(plan.effects[0].angle - .6f) < 1e-6f &&
-                    std::abs(plan.effects[0].velocity.x - 2.f * std::cos(.6f)) < 1e-6f &&
-                    std::abs(plan.effects[0].velocity.y - 2.f * std::sin(.6f)) < 1e-6f,
-                    "below entity angle plus variable4 and fsincos velocity");
-            require(plan.effects[1].matched && std::abs(plan.effects[1].angle - (-2.1f)) < 1e-6f,
-                    "above entity positive delta subtracts variable4");
-            require(plan.effects[2].matched && std::abs(plan.effects[2].angle - (-1.4f)) < 1e-6f,
-                    "above entity negative delta adds variable4");
+                    std::abs(plan.effects[0].angle - .4f) < 1e-6f &&
+                    std::abs(plan.effects[0].velocity.x - 2.f * std::cos(.4f)) < 1e-6f &&
+                    std::abs(plan.effects[0].velocity.y - 2.f * std::sin(.4f)) < 1e-6f,
+                    "smaller y and negative angle difference subtract variable4");
+            require(plan.effects[1].matched && std::abs(plan.effects[1].angle - (-1.9f)) < 1e-6f,
+                    "larger y and negative angle difference add variable4");
+            require(plan.effects[2].matched && std::abs(plan.effects[2].angle - (-1.6f)) < 1e-6f,
+                    "larger y and positive angle difference subtract variable4");
             require(!plan.effects[3].matched && !plan.effects[3].changed &&
                     plan.effects[3].angle == .5f, "distance equal to 96^2 must be excluded");
             require(!plan.effects[4].matched && !plan.effects[4].changed, "inactive bullet exclusion");
@@ -58,6 +59,13 @@ int main() {
             const auto plan = evaluate(Selector::Curve, entity, center);
             require(plan.effects[0].matched && std::abs(plan.effects[0].angle - .1f) < 1e-6f,
                     "zero angle difference at equal y uses native plus-variable4 branch");
+        }
+        {
+            const EntityContext entity{0, 160, .02f, 0};
+            const auto sample = bullet(-18.694616317749023f, 182.21363830566406f, 2.270383596420288f);
+            const auto plan = evaluate(Selector::Curve, entity, std::span(&sample, 1));
+            require(plan.supported && plan.effects[0].angle == sample.angle - entity.variable4,
+                    "angle difference rounding to pi keeps the original turn");
         }
         {
             EntityContext entity;
@@ -112,10 +120,13 @@ int main() {
             const auto clear = evaluate(Selector::Clear, entity, {});
             require(clear.supported && clear.clearCallback && clear.effects.empty() &&
                     clear.nextVariable4 == entity.variable4, "selector0 real clear rule");
-            const auto conversion = evaluate(Selector::Type25Conversion, entity, {});
-            require(!conversion.supported && !conversion.clearCallback &&
-                    conversion.reason.find("in-place type25 conversion owner") != std::string::npos,
-                    "selector3 explicit conversion-owner dependency");
+            auto converted = bullet(0, 10, .5f);
+            converted.type = 25;
+            const std::vector<BulletState> bullets{bullet(0, 10, .5f), converted};
+            const auto conversion = evaluate(Selector::Type25Conversion, entity, bullets);
+            require(conversion.supported && !conversion.clearCallback &&
+                    conversion.effects[0].changed && conversion.effects[0].type == 25 &&
+                    !conversion.effects[1].changed, "selector3 plans conversion for other bullet types");
             const auto unknown = evaluate(static_cast<Selector>(7), entity, {});
             require(!unknown.supported && !unknown.clearCallback &&
                     unknown.reason.find("unknown 529 selector") != std::string::npos,
