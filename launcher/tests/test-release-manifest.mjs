@@ -5,6 +5,7 @@ import { mkdtemp, readFile, rm, writeFile, stat, utimes, rename } from "node:fs/
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {createFileIdentityReader} from "../lib/file-identity.mjs";
+import {frontendReuseIdentities} from "../lib/react-frontend-artifact.mjs";
 import { writeReleaseManifest, verifyReleaseManifest, fileSetIdentity } from "../lib/release-manifest.mjs";
 
 test("release manifest", async () => {
@@ -82,8 +83,26 @@ test("publication digests invalidate on same-size edits and atomic replacement",
     await writeFile(join(directory, "replacement"), Buffer.alloc(payload.length, 44));
     await rename(join(directory, "replacement"), path);
     assert.notEqual((await readIdentity(path)).sha256, edited.sha256);
+    const inherited = await readIdentity(path);
+    const trusted = createFileIdentityReader({verifiedIdentities: new Map([[path, inherited]])});
+    assert.equal(await trusted(path), inherited);
+    await writeFile(path, "truncated inherited program");
+    await assert.rejects(trusted(path), /Verified publication input changed/);
     await assert.rejects(readIdentity(directory), /ordinary file/);
     await rm(path);
     await assert.rejects(readIdentity(path), {code: "ENOENT"});
   } finally {await rm(directory, {recursive: true, force: true});}
+});
+
+test("frontend reuse excludes every file the overlay can replace", () => {
+  const source = join(tmpdir(), "verified-base"), candidate = join(tmpdir(), "frontend-candidate");
+  const paths = ["assets/old.js", "assets/new.js", "assets/donation.webp", "host-manifest.json",
+    "runtime/th08/th08.html", "runtime/th08/" + "a".repeat(64) + "/shell.mjs", "native/game.zip"];
+  const release = {files: paths.map(path => ({path, bytes: 10, sha256: "b".repeat(64)}))};
+  const identities = frontendReuseIdentities(release,
+    [{packageFiles: ["assets/old.js"]}, {packageFiles: ["assets/new.js"]}], [source, candidate]);
+  for (const root of [source, candidate]) {
+    for (const path of paths.slice(0, 5)) assert.equal(identities.has(join(root, path)), false, path);
+    for (const path of paths.slice(5)) assert.deepEqual(identities.get(join(root, path)), {bytes: 10, sha256: "b".repeat(64)});
+  }
 });

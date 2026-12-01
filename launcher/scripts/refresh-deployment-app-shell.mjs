@@ -8,7 +8,7 @@ import { constants as fsConstants } from "node:fs";
 import { copyFile, cp, lstat, mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { assertReactFrontendGameCoverage, reactFrontendArtifactDirectory, readReactFrontendArtifact } from "../lib/react-frontend-artifact.mjs";
+import { frontendReuseIdentities, assertReactFrontendGameCoverage, reactFrontendArtifactDirectory, readReactFrontendArtifact } from "../lib/react-frontend-artifact.mjs";
 import { resolveRuntimeGenerationWorkerSource } from "../lib/contracts-build.mjs";
 import { run } from "../host/lib/process.mjs";
 import { isDeepStrictEqual } from "node:util";
@@ -33,6 +33,7 @@ async function renamePublicationDirectory(source, target) {
 const project = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const values = process.argv.slice(2);
 const refreshFrontend = values.includes("--frontend");
+const verifiedBaseOption = values.find(value => value.startsWith("--verified-base="));
 const enableAppShell = values.includes("--enable-app-shell");
 const siteUrlOption = values.find(value => value.startsWith("--site-url="));
 const artworkOption = values.find(value => value.startsWith("--artwork-dir="));
@@ -42,7 +43,7 @@ const resourcesOption = values.find(value => value.startsWith("--game-resources=
 const externalInventoryOption = values.find(value => value.startsWith("--external-resource-inventory="));
 const rootValue = values.find(value => !value.startsWith("--"));
 if (!rootValue || values.some(value => value !== rootValue && value !== "--frontend" && value !== "--enable-app-shell" &&
-    ![siteUrlOption, artworkOption, sharedOption, runtimeOption, resourcesOption, externalInventoryOption].includes(value))) {
+    ![siteUrlOption, artworkOption, sharedOption, runtimeOption, resourcesOption, externalInventoryOption, verifiedBaseOption].includes(value))) {
   throw new Error("usage: node scripts/refresh-deployment-app-shell.mjs <deployment-root> [--frontend] [--enable-app-shell] [--site-url=https://example.com/] [--artwork-dir=<path>] [--shared-overrides=<json>] [--runtime-release=<path>] [--game-resources=<path>] [--external-resource-inventory=<json>]");
 }
 if (enableAppShell && (!refreshFrontend || !siteUrlOption)) throw new Error("--enable-app-shell requires --frontend and an explicit --site-url");
@@ -59,21 +60,27 @@ if (deployment.format !== "eagler-touhou-deployment/1" || !Array.isArray(deploym
 }
 const reactTarget = deployment.frontend?.kind === "react";
 if (!reactTarget) throw new Error("Retired UI deployments require fresh React packaging; in-place old UI refresh is unavailable");
-const { freezeHostRuntimes, readRuntimeManifest, verifyRuntimePublication, verifyRuntimeGenerationDirectory, writeRuntimeGeneration } = await import("../lib/runtime-generations.mjs");
+const { freezeHostRuntimes, publishRuntimeManifest, readRuntimeManifest, verifyRuntimePublication, verifyRuntimeGenerationDirectory, writeRuntimeGeneration } = await import("../lib/runtime-generations.mjs");
 const { buildAppShell } = await import("../lib/app-shell-build.mjs");
 const { runtimeAppShellPaths } = await import("../lib/app-shell-validation.mjs");
 const { hostArtworkFiles } = await import("../lib/host-artwork.mjs");
 const { RUNTIME_GENERATION_FILE, RUNTIME_MANIFEST_FILE, parseRuntimeGenerationPath } = await import("../lib/contracts/runtime-generations.mjs");
 const { SITE_MANIFEST_FILE, validateSiteManifest } = await import("../lib/contracts/site-manifest.mjs");
 let hostManifest = validateSiteManifest(JSON.parse(await readFile(resolve(root, SITE_MANIFEST_FILE), "utf8")));
+const reuseRuntime = Boolean(verifiedBaseOption);
+if (reuseRuntime && (!refreshFrontend || runtimeOption || resourcesOption || artworkOption || externalInventoryOption || hostManifest.shared.resourceMode !== "external")) {
+  throw new Error("Verified base reuse requires a frontend-only External publication");
+}
 const siteUrl = normalizeSiteUrl(siteUrlOption?.slice("--site-url=".length) || deployment.siteUrl);
 let previousArtifact = null, selectedArtifact = null, frontend = null;
 if (reactTarget) {
   previousArtifact = await readReactFrontendArtifact({directory: root,
+    verifyBrowserModules: !reuseRuntime,
     metadata: deployment.frontend.validationMetadata, expectedMountPath: deployment.frontend.mountPath,
     publicationFiles: deployment.files.map(item => item.path)});
   if ((previousArtifact.appShell === null) !== (deployment.appShell === null)) throw new Error("React deployment App Shell permission does not match its artifact");
   selectedArtifact = refreshFrontend ? await readReactFrontendArtifact({
+    verifyBrowserModules: !reuseRuntime,
     directory: reactFrontendArtifactDirectory({project}), expectedMountPath: previousArtifact.mountPath,
   }) : previousArtifact;
   assertReactFrontendGameCoverage(selectedArtifact, Object.keys(hostManifest.games));
@@ -102,7 +109,7 @@ const deploymentPath = resolve(appRoot, "deployment.json");
 const hostManifestPath = resolve(appRoot, SITE_MANIFEST_FILE);
 let originalFiles = null, selectedFiles = null, previousRelease = null, ownsLock = false;
 const externalPayloads = new Set();
-const fileIdentity = createFileIdentityReader();
+let fileIdentity = createFileIdentityReader();
 const runtimeManifest = await readRuntimeManifest(root, {optional: true});
 const retainedGenerations = runtimeManifest && new Set(runtimeManifest.groups.flatMap(group =>
   [group.current, ...group.previous].map(generation => group.root + generation.generation)));
@@ -131,7 +138,7 @@ async function inventoryTree(directory, {sidecars = false, retainedOnly = resolv
       files.push({path, ...await fileIdentity(resolve(directory, item.name))});
     }
   }
-  return files.sort((a, b) => a.path.localeCompare(b.path, "en"));
+  return prefix ? files : files.sort((a, b) => a.path.localeCompare(b.path, "en"));
 }
 async function artifactIdentities(artifact) {
   const files = [];
@@ -144,6 +151,11 @@ if (reactTarget) {
   await mkdir(lock); ownsLock = true;
   if (!(await readFile(resolve(root, "deployment.json"))).equals(deploymentBytes)) throw new Error("deployment changed while preparing refresh");
   previousRelease = await verifyReleaseManifestDeclaration(root);
+  if (reuseRuntime) {
+    if (previousRelease.releaseId !== verifiedBaseOption.slice("--verified-base=".length) || !runtimeManifest) throw new Error("Verified publication base mismatch");
+    const verifiedIdentities = frontendReuseIdentities(previousRelease, [previousArtifact, selectedArtifact], [root, appRoot]);
+    fileIdentity = createFileIdentityReader({verifiedIdentities});
+  }
   if (!isDeepStrictEqual(previousRelease.parameters?.frontend, {kind: "react", mountPath: previousArtifact.mountPath})) {
     throw new Error("deployment frontend does not match Release Manifest provenance");
   }
@@ -156,11 +168,11 @@ if (reactTarget) {
   // license to regenerate their hashes.
   for (const item of previousRelease.files) {
     if (!retainedPath(item.path)) continue;
-    if (item.path !== RUNTIME_MANIFEST_FILE && !isDeepStrictEqual(observed.get(item.path), item)) {
+    if ((reuseRuntime || item.path !== RUNTIME_MANIFEST_FILE) && !isDeepStrictEqual(observed.get(item.path), item)) {
       throw new Error(`refresh source file differs from Release Manifest: ${item.path}`);
     }
   }
-  await verifyRuntimePublication(root, hostManifest);
+  await verifyRuntimePublication(root, hostManifest, {verifyGenerations: !reuseRuntime});
   const checked = new Set();
   for (const item of originalFiles) {
     if (declared.has(item.path) || ["deployment.json", "release-manifest.json", "checksums.txt"].includes(item.path)) continue;
@@ -269,10 +281,11 @@ if (runtimeOption) {
 
 // Source/deployment preparation, not a hot in-place server update. Migrate any
 // legacy loose code as one verified generation before rebuilding the shell.
-await freezeHostRuntimes(appRoot, hostManifest);
+if (reuseRuntime) await publishRuntimeManifest(appRoot, runtimeManifest.groups, {verifyGenerations: false});
+else await freezeHostRuntimes(appRoot, hostManifest);
 await writeFile(hostManifestPath, `${JSON.stringify(hostManifest, null, 2)}\n`);
   await writeLegacySiteManifestAlias(appRoot, hostManifest);
-await verifyRuntimePublication(appRoot, hostManifest);
+await verifyRuntimePublication(appRoot, hostManifest, {verifyGenerations: !reuseRuntime});
 const runtimePaths = runtimeAppShellPaths(hostManifest);
 const inventoryPaths = new Set(deployment.files.map(item => item.path));
 const availableHostArtwork = hostArtworkFiles(Object.keys(hostManifest.games)).filter(name =>
@@ -406,7 +419,8 @@ try {
 
   if (reactTarget) {
     if (selectedFiles && !isDeepStrictEqual(selectedFiles, await artifactIdentities(selectedArtifact))) throw new Error("React frontend artifact changed during refresh");
-    await run(process.execPath, [resolve(project, "scripts/verify-server-build.mjs"), appRoot], {capture: true});
+    await run(process.execPath, [resolve(project, "scripts/verify-server-build.mjs"), appRoot,
+      ...(reuseRuntime ? [`--verified-runtime-base=${root}`] : [])], {capture: true});
     if (!isDeepStrictEqual(originalFiles, await inventoryTree(root, {sidecars: true}))) throw new Error("deployment changed while preparing refresh");
     await renamePublicationDirectory(root, backup);
     try {await renamePublicationDirectory(candidate, root);}
@@ -422,6 +436,7 @@ try {
   }
   console.log(JSON.stringify({
     refreshed: true,
+    reusedRuntime: reuseRuntime,
     frontend: refreshFrontend,
     artwork: Boolean(artworkRoot),
     buildId: result?.buildId ?? null,

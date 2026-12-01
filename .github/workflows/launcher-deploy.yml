@@ -84,6 +84,11 @@ jobs:
           node launcher/scripts/plan-runtime-updates.mjs "$revision" "$REVISION" |
             jq --arg release "$release" '. + {baseReleaseId:$release}' > "$RUNNER_TEMP/release-plan.json"
           games=$(jq -c '[.updates[] | select(.rebuild) | .game]' "$RUNNER_TEMP/release-plan.json")
+          if [[ $(jq '.updates | length' "$RUNNER_TEMP/release-plan.json") == 0 ]] &&
+             git diff --quiet "$revision" "$REVISION" -- launcher .github/workflows/launcher-deploy.yml; then
+            echo 'No Launcher or game changes require publication.'
+            exit 0
+          fi
           echo 'needed=true' >> "$GITHUB_OUTPUT"
           printf 'games=%s\n' "$games" >> "$GITHUB_OUTPUT"
           printf 'base_release=%s\n' "$release" >> "$GITHUB_OUTPUT"
@@ -112,6 +117,7 @@ jobs:
     timeout-minutes: 15
     env:
       VITE_ACCOUNTS_ENABLED: 'true'
+      REVISION: ${{ needs.plan.outputs.revision }}
       VITE_FEEDBACK_INBOX_ENABLED: ${{ vars.FEEDBACK_INBOX_ENABLED }}
       VITE_ACCOUNT_EDGE_ORIGIN: https://api.touhouonline.com
       VITE_ACCOUNT_DIRECT_ORIGIN: https://direct-api.touhouonline.com
@@ -142,10 +148,18 @@ jobs:
           test -s "$EAGLER_REACT_BUILD_DIRECTORY/client/.vite/react-app-shell-graph.json"
           git rev-parse HEAD > "$EAGLER_REACT_BUILD_DIRECTORY/source-revision"
           tar -czf "$RUNNER_TEMP/launcher-frontend.tar.gz" -C "$EAGLER_REACT_BUILD_DIRECTORY" client source-revision
+          node scripts/package-frontend-publisher.mjs "$RUNNER_TEMP/publisher/bundle"
+          tar -czf "$RUNNER_TEMP/launcher-source.tar.gz" -C "$RUNNER_TEMP/publisher" bundle
       - uses: actions/upload-artifact@v4
         with:
           name: launcher-frontend
           path: ${{ runner.temp }}/launcher-frontend.tar.gz
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: launcher-source
+          path: ${{ runner.temp }}/launcher-source.tar.gz
           if-no-files-found: error
 
   runtime:
@@ -212,8 +226,10 @@ jobs:
         run: |
           set -o pipefail
           parts="$RUNNER_TEMP/parts"
-          output="$RUNNER_TEMP/candidate"
-          mkdir "$output"
+          output="$RUNNER_TEMP/candidate/parts"
+          mkdir -p "$output"
+          tar -xzf "$parts/launcher-source/launcher-source.tar.gz" -C "$RUNNER_TEMP/candidate"
+          test "$(jq -r '.launcherSource.revision' "$RUNNER_TEMP/candidate/bundle/launcher/self-host-provenance.json")" = "$REVISION"
           cp "$parts/launcher-candidate-plan/release-plan.json" "$output/release-plan.json"
           cp "$parts/launcher-frontend/launcher-frontend.tar.gz" "$output/launcher-frontend.tar.gz"
           test "$(tar -xOzf "$output/launcher-frontend.tar.gz" source-revision)" = "$REVISION"
@@ -229,6 +245,7 @@ jobs:
           name: launcher-candidate
           path: ${{ runner.temp }}/candidate
           compression-level: 0
+          include-hidden-files: true
           if-no-files-found: error
 
   test-site:
@@ -248,33 +265,16 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: launcher-candidate
-          path: ${{ runner.temp }}/test-candidate/parts
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ needs.plan.outputs.revision }}
-          sparse-checkout: |
-            launcher
-            common
-            tools
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-      - name: Pack the pinned source and its provenance
+          path: ${{ runner.temp }}/test-candidate
+      - name: Pack the sealed publisher and frontend
         run: |
           set -o pipefail
-          [[ $REVISION =~ ^[a-f0-9]{40}$ && $(git rev-parse HEAD) == "$REVISION" ]]
+          [[ $REVISION =~ ^[a-f0-9]{40}$ ]]
           transfer="$RUNNER_TEMP/test-candidate"
-          mkdir "$transfer/bundle"
-          git archive "$REVISION" launcher common tools | tar -x -C "$transfer/bundle"
-          node --input-type=module -e '
-            import {readFileSync} from "node:fs";
-            import {sourceIdentity} from "./launcher/lib/release-manifest.mjs";
-            const {repositories} = JSON.parse(readFileSync("./launcher/config/workspace.json", "utf8"));
-            const launcherSource = await sourceIdentity("./launcher");
-            if (launcherSource.dirty || launcherSource.revision !== process.env.REVISION) process.exit(1);
-            console.log(JSON.stringify({schema:"eagler-touhou/self-host-bundle-provenance/1", launcherRepository:repositories.launcher, launcherSource}));
-          ' > "$transfer/bundle/launcher/self-host-provenance.json"
+          mkdir -p "$transfer/bundle/common" "$transfer/bundle/tools"
+          jq -e --arg revision "$REVISION" '.launcherSource | .revision == $revision and .dirty == false' \
+            "$transfer/bundle/launcher/self-host-provenance.json"
+          (cd "$transfer/parts" && sha256sum -c SHA256SUMS)
           tar -czf "$RUNNER_TEMP/launcher-transfer.tar.gz" -C "$transfer" bundle parts
       - name: Verify the candidate on the test site
         id: stage
