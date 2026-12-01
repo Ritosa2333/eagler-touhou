@@ -200,7 +200,7 @@ TEST(high_score_flag_updates_global_state_without_replacing_trance_or_mode_bits)
     CHECK_EQ(harness.progress.high_score_extra, 3);
 }
 
-TEST(trance_countdown_keeps_decimal_on_playfield_centre_and_preserves_warning_flash) {
+TEST(trance_countdown_centres_the_whole_string_and_flashes_on_retail_frames) {
     HudHarness harness;
     struct Sink : HudDrawServices {
         std::vector<HudTextDraw> entries;
@@ -214,16 +214,16 @@ TEST(trance_countdown_keeps_decimal_on_playfield_centre_and_preserves_warning_fl
     harness.progress.run_mode_flags |= kTranceActiveFlag;
     const i32 values[] = {600, 599, 90, 89, 88, 30, 29, 28, 1, 0};
     const char* strings[] = {"10.00s", "9.98s", "1.50s", "1.48s", "1.47s", "0.50s", "0.48s", "0.47s", "0.02s", "0.00s"};
-    const bool red[] = {false, false, false, true, false, true, true, false, true, false};
+    const bool red[] = {false, false, false, false, true, false, true, false, true, false};
     for (size_t i = 0; i < 10; ++i) {
         harness.progress.ending_points = values[i];
         CHECK(harness.hud.draw_trance_countdown(sink));
         const auto& text = sink.entries.back();
         CHECK_EQ(text.text, std::string(strings[i]));
-        CHECK_EQ(text.position.x, i == 0 ? 159.f : 189.f);
+        CHECK_EQ(text.position.x, 224.f);
         CHECK_EQ(text.position.y, 112.f);
         CHECK_EQ(text.style.font, 7);
-        CHECK_EQ(text.style.alignment, 1);
+        CHECK_EQ(text.style.alignment, 0);
         CHECK_EQ(text.style.vertical_alignment, 1);
         CHECK_EQ(text.style.coordinate_space, 0);
         CHECK_EQ(text.style.color, red[i] ? 0xffff0000u : 0xffffffffu);
@@ -238,7 +238,7 @@ TEST(trance_countdown_keeps_decimal_on_playfield_centre_and_preserves_warning_fl
             }
         } glyphs;
         CHECK(ascii.draw(0, glyphs));
-        CHECK_EQ(glyphs.decimal_x + 5.f, 224.f);
+        CHECK_EQ(glyphs.decimal_x, i == 0 ? 208.f : 193.f);
     }
 }
 

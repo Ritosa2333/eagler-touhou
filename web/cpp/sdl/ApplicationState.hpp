@@ -264,7 +264,7 @@ struct ApplicationState final : TitleScenePlatform, RunSceneServices, RunPausePl
     bool begin_replay_run(const u8* data, size_t size, u32 stage_index);
     bool begin_replay_stage(u32 stage_index, bool stage_transition = false);
     u32 replay_take_input();
-    void release_run(bool preserve_hud = false);
+    void release_run(bool preserve_hud = false, u32 preserve_prayer = 0);
     const i32* projection();
     bool read(const std::string&, std::vector<u8>&, bool required = true);
     StageAssetStager stage_assets;

@@ -34,6 +34,7 @@ public:
     bool interrupt_player_options();
     bool reimu_bomb_orb_birth(const StageBattle& battle, i32 index);
     bool initialize_player_shot(PlayerShot& shot, u32 index);
+    bool missile_impact(u32 generation);
     bool tick_bullet(StageBullet& bullet, bool birth);
     bool initialize_bullet(StageBullet& bullet, i32 interrupt);
     bool bullet_cancel(i32 script, const Vec3& position, const Vec3& displacement, bool interpolate = true);

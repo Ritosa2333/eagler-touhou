@@ -673,6 +673,20 @@ TEST(spirit_cull_box_and_bit1_exemption) {
     CHECK(s2.alive);
 }
 
+TEST(reimu_deathbomb_still_attracts_nearby_trance_spirits_on_the_reset_frame) {
+    GameRandom random(3);
+    ItemManager mgr(&random);
+    Fixture fix;
+    fix.collector.state = 4;
+    for (float x : {80.f, 120.f})
+        mgr.spawn_value_item(0, x, 200.f, 0.f, 0.f);
+    auto& spirits = mgr.spirits();
+    spirits[0].state = spirits[1].state = 4;
+    mgr.update_spirits(fix.collector);
+    CHECK_EQ(spirits[0].state, 2);
+    CHECK_EQ(spirits[1].state, 1);
+}
+
 TEST(spirit_frame_480_closes_bounce_gate) {
     GameRandom random(3);
     ItemManager mgr(&random);
