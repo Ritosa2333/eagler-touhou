@@ -5,8 +5,16 @@
 namespace th13::sdl {
 
 inline constexpr u32 kStageLoaderSceneFlag = 4u;
+inline constexpr u32 kStageSceneryTransitionFlag = 0x800u;
 
 inline u32 stage_loader_completed_scene_flags(u32 scene_flags) noexcept { return scene_flags & ~kStageLoaderSceneFlag; }
+
+inline bool stage_loader_restore_ready(u32 completed_passes) noexcept {
+    constexpr u32 wait_ms = 60;
+    constexpr u32 wait_frames = (wait_ms * 60 + 999) / 1000;
+    constexpr u32 request_and_worker_entry = 2;
+    return completed_passes >= request_and_worker_entry + wait_frames;
+}
 
 inline bool stage_loading_holds_game_fade(i32 kind, u32 scene_flags) noexcept {
     return kind == 5 && (scene_flags & 5u) != 0;

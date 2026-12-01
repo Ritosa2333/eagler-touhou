@@ -773,7 +773,14 @@ TEST(retail4475b0_allocates_before_retirement_and_obeys_slot_scan_order) {
         enemy.life = 100;
         enemy.position[1] = 200;
         enemy.hurtbox[0] = enemy.hurtbox[1] = 16;
+        std::vector<u32> impact_generations;
+        f.battle.missile_impact = [&](u32 generation) {
+            impact_generations.push_back(generation);
+            return true;
+        };
         f.battle.sim.enemy_hit(enemy);
+        CHECK_EQ(impact_generations.size(), 1u);
+        if (!impact_generations.empty()) CHECK_EQ(impact_generations.front(), shot.generation);
         const int new_slot = (old_slot + 1) & 255;
         auto& blast = f.battle.damage_registrations[size_t(new_slot)];
         CHECK(!reg.active);
