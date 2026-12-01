@@ -26,6 +26,15 @@ i32 ship_tilt(u32 held, float player_x, bool touch_active, const AnmVm* ship) {
     return (x > previous_x) - (x < previous_x);
 }
 
+i32 player_pose_script(bool trance, i32 tilt, i32 previous) {
+    const i32 base = trance ? 5 : 0;
+    if (tilt < 0) return base + 1;
+    if (tilt > 0) return base + 3;
+    if (previous < 0) return base + 2;
+    if (previous > 0) return base + 4;
+    return base;
+}
+
 bool shot_script_has_interrupt(const AnmResource& resource, u32 script, i32 id) {
     if (script >= resource.scripts.size()) return false;
     const auto& bytes = resource.scripts[script].bytes;
@@ -1073,6 +1082,32 @@ bool StagePresentation::reimu_bomb_orb_birth(const StageBattle& battle, i32 inde
     return handle != 0;
 }
 
+bool StagePresentation::remember_shot_fade(u64 key) {
+    auto& keys = shot_faded_generations_[u32(key >> 32)];
+    const u32 generation = u32(key);
+    if (keys.empty() || keys.back() < generation) {
+        keys.push_back(generation);
+        return true;
+    }
+    const auto it = std::lower_bound(keys.begin(), keys.end(), generation);
+    if (it != keys.end() && *it == generation) return false;
+    keys.insert(it, generation);
+    return true;
+}
+
+bool StagePresentation::missile_impact(u32 generation, i32 seat) {
+    const bool multiplayer = battle_ && battle_->seat_count >= 2;
+    const size_t stride = multiplayer ? 3u : 1u;
+    for (size_t i = multiplayer ? size_t(seat) : 0; i < shot_generations_.size(); i += stride) {
+        if (shot_generations_[i] != generation || !animations.registry.find(shot_handles_[i])) continue;
+        if (remember_shot_fade((u64(u32(seat)) << 32) | generation) &&
+            !animations.interrupt(shot_handles_[i], 1, false))
+            return fail("Player missile hit animation: " + animations.error);
+        break;
+    }
+    return true;
+}
+
 bool StagePresentation::initialize_player_shot(PlayerShot& shot, u32 index, i32 seat) {
     if (shot.script < 0) return true;
     const i32 bank = seat > 0 ? banks.teammate_player[size_t(seat - 1)] : banks.player;
@@ -1568,9 +1603,11 @@ bool StagePresentation::sync(StageBattle& battle, u32 held) {
         const auto buttons = battle.seat_inputs[seat].held;
         const i32 tilt = state.ghost ? 0 : ship_tilt(buttons, state.x, state.touch.mode != 0, vm.get());
         if (!vm) vm = std::make_unique<AnmVm>();
-        const bool rebound = !vm->resource || tilt != old_tilt;
+        const bool trance = !state.ghost && battle.seat_trance_active();
+        const bool form_changed = trance != (vm->source_script >= 5);
+        const bool rebound = !vm->resource || tilt != old_tilt || form_changed;
         if (rebound) {
-            const i32 script = tilt < 0 ? 1 : tilt > 0 ? 3 : old_tilt < 0 ? 2 : old_tilt > 0 ? 4 : 0;
+            const i32 script = player_pose_script(trance, tilt, form_changed ? 0 : old_tilt);
             if (vm->resource) animations.release_tree(*vm);
             const auto bank = banks.teammate_player[seat - 1];
             auto* resource = animations.resource(bank ? bank : banks.player);
@@ -1783,18 +1820,7 @@ bool StagePresentation::sync_player_shots(StageBattle& battle) {
         const i32 bank = seat > 0 && seat < battle.seat_count ? banks.teammate_player[size_t(seat - 1)] : banks.player;
         auto* player_resource = animations.resource(bank);
         const auto fade_key = [seat](u32 generation) { return (u64(u32(seat)) << 32) | generation; };
-        const auto insert_fade_key = [this](u64 key) {
-            auto& keys = shot_faded_generations_[u32(key >> 32)];
-            const u32 generation = u32(key);
-            if (keys.empty() || keys.back() < generation) {
-                keys.push_back(generation);
-                return true;
-            }
-            const auto it = std::lower_bound(keys.begin(), keys.end(), generation);
-            if (it != keys.end() && *it == generation) return false;
-            keys.insert(it, generation);
-            return true;
-        };
+
         const auto contains_fade_key = [this](u64 key) {
             const auto bucket = shot_faded_generations_.find(u32(key >> 32));
             return bucket != shot_faded_generations_.end() &&
@@ -1860,7 +1886,7 @@ bool StagePresentation::sync_player_shots(StageBattle& battle) {
                 }
                 shot_generations_[i] = shot.generation;
             }
-            if (shot.state == 2 && insert_fade_key(fade_key(shot.generation))) {
+            if (shot.state == 2 && remember_shot_fade(fade_key(shot.generation))) {
                 if (shot.script >= 0) {
                     if (!animations.interrupt(shot_handles_[i], 1, false))
                         return fail("Player shot fade interrupt failed");
@@ -1925,7 +1951,7 @@ bool StagePresentation::sync_player_shots(StageBattle& battle) {
                 vm->visual.translation = {corpse.x + kGameToScreenX, corpse.y + kGameToScreenY,
                                           corpse.sine_moving ? 0.0f : 0.1f};
                 vm->variables.rotation.z = corpse.angle;
-                insert_fade_key(fade_key(corpse.generation));
+                remember_shot_fade(fade_key(corpse.generation));
                 shot_fades_.push_back(corpse);
                 shot_handles_[i] = 0;
                 shot_generations_[i] = 0;
@@ -1983,8 +2009,10 @@ bool StagePresentation::sync_player_ship(StageBattle& battle, u32 held, AnmResou
         const i32 tilt = first_ghost ? 0 : ship_tilt(held, battle.player_x, battle.touch.mode != 0, player_.get());
         if (!player_) player_ = std::make_unique<AnmVm>();
         bool rebound = false;
-        if (!player_->resource || tilt != player_tilt_) {
-            const i32 script = tilt < 0 ? 1 : tilt > 0 ? 3 : player_tilt_ < 0 ? 2 : player_tilt_ > 0 ? 4 : 0;
+        const bool trance = !first_ghost && battle.sim.session && trance_active(*battle.sim.session);
+        const bool form_changed = trance != (player_script_ >= 5);
+        if (!player_->resource || tilt != player_tilt_ || form_changed) {
+            const i32 script = player_pose_script(trance, tilt, form_changed ? 0 : player_tilt_);
             if (player_->resource) animations.release_tree(*player_);
             player_->environment = &animations.scene_environment();
             player_->object_host = &animations;
@@ -2136,8 +2164,16 @@ bool StagePresentation::draw(u32 pass) {
             if (slot.active && slot.vm) draw_bullet_order_.push_back(&slot);
         std::sort(draw_bullet_order_.begin(), draw_bullet_order_.end(),
                   [](const BulletSlot* a, const BulletSlot* b) { return a->generation > b->generation; });
+        const bool saved_enabled = renderer.tint_enabled;
+        const u32 saved_tint = renderer.tint;
+        if (battle_ && battle_->sim.session && trance_active(*battle_->sim.session)) {
+            renderer.tint_enabled = true;
+            renderer.tint = 0x80505050u;
+        }
         for (auto* slot : draw_bullet_order_)
             one(*slot->vm);
+        renderer.tint_enabled = saved_enabled;
+        renderer.tint = saved_tint;
         if (renderer.always_hitbox && battle_) {
             const auto& local =
                 battle_->seat_count >= 2 ? battle_->seats[size_t(battle_->mp_local_seat)] : battle_->player_state();

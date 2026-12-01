@@ -417,7 +417,7 @@ void verify_enemy_drops_match_single_player() {
         enemy.hurtbox[0] = enemy.hurtbox[1] = 20;
         enemy.age = 30; enemy.death_spirit_limit = 60; enemy.death_spirit_count = 3;
         enemy.death_sound = enemy.death_effect = -1;
-        enemy.spirit_accum = 0; enemy.spirit_threshold = 8; enemy.hit_anim_timer = 20;
+        enemy.spirit_accum = 0; enemy.spirit_threshold = 8; enemy.hit_anim_timer.set(20);
         enemy.drop_main = ItemPower;
         enemy.drop_extra[ItemBigPower - 1] = 2;
         enemy.drop_extra[ItemExtraLife - 1] = 1;

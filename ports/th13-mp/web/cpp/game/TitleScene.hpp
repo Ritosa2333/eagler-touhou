@@ -108,6 +108,7 @@ private:
     bool practice_stage_played(i32 character, i32 difficulty, i32 stage) override;
 
 public:
+    u32 take_replay_prayer() noexcept { return replay.take_launch_prayer(); }
     const TitleOptionsMenu& option_menu() const noexcept { return option; }
     TitleOptionsMenu& option_menu() noexcept { return option; }
     const TitleKeyConfigMenu& key_config_menu() const noexcept { return key_config; }

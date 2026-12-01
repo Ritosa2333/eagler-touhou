@@ -141,6 +141,7 @@ bool ApplicationState::start_replay(i32 file_index, i32 stage_index) {
         return fail("Replay start on empty slot: " + std::to_string(file_index));
     if (stage_index < 0) return fail("Replay start with negative stage index");
     if (!begin_run_transition()) return false;
+    if (title) transition_prayer = title->take_replay_prayer();
     pending_replay_file = file_index;
     replay_catalog_index = file_index;
     pending_replay_stage_slot = stage_index;
@@ -470,8 +471,9 @@ ApplicationState::~ApplicationState() {
     animations.resource_release = nullptr;
 }
 
-void ApplicationState::release_run(bool preserve_hud) {
+void ApplicationState::release_run(bool preserve_hud, u32 preserve_prayer) {
     const bool transition_alive = run_transition.active();
+    pending_transition_restore = false;
     stage_assets.discard();
     audio_device.stop(-1);
     graphics.presentation.reset();
@@ -495,7 +497,7 @@ void ApplicationState::release_run(bool preserve_hud) {
     }
     if (!preserve_hud)
         for (const auto bank : {0, 2, 8})
-            if (!(transition_alive && bank == 8)) animations.retire_resource(bank);
+            if (!(transition_alive && bank == 8)) animations.retire_resource(bank, preserve_prayer);
     animations.retire(transition_prayer);
     transition_prayer = 0;
     transition_scenery_pending = false;
@@ -625,6 +627,8 @@ bool ApplicationState::begin_run() {
             return fail(run_transition.error.empty() ? "Run transition adopt failed" : run_transition.error);
     }
     title.reset();
+    const u32 entry_prayer = transition_prayer;
+    transition_prayer = 0;
     if (continuing) {
         pause.reset();
         previous_run = std::move(run);
@@ -632,7 +636,7 @@ bool ApplicationState::begin_run() {
             animations.unload(bank);
         animations.collect_resources();
     } else {
-        release_run(preserve_hud);
+        release_run(preserve_hud, entry_prayer);
         next_scenery_bank = 26;
     }
     if (mp_seat_count >= 2 && multiplayer::session.Active() && multiplayer::session.SimFrame() == 0 && !continuing) {
@@ -794,9 +798,9 @@ bool ApplicationState::begin_run() {
         };
         wire_multiplayer_audio();
     }
-    if (continuing) {
-        if (!animations.retire(transition_prayer))
-            return fail("Next-stage loading caption release: " + animations.error);
+    if (entry_prayer) {
+        if (!loading_animations.retire(loading_prayer)) return fail(loading_animations.error);
+        if (!animations.interrupt(entry_prayer, 1, false)) return fail(animations.error);
     }
     if (!stage_start_run_transition()) return false;
     if (!replay_session)
@@ -1092,14 +1096,16 @@ bool ApplicationState::update_scene_pass(const GameInput& input) {
     }
     if (stage_transition_active && !loaded_transition && !environment.paused && !(progress.scene_flags & 0x70u)) {
         if (stage_startup_age < 0) {
-            if (!(run->hud.flags & 0x100u) || run->hud.clear_age.current >= 120) {
-                if (transition_scenery_pending) {
-                    if (!run->prepare_transition(transition_scenery_bank, transition_scenery_std))
-                        return fail(run->error);
-                    transition_scenery_pending = false;
-                }
-                if (!run->start_transition()) return false;
+            const bool clear_finished = !(run->hud.flags & 0x100u) || run->hud.clear_age.current >= 120;
+            const bool assets_ready = mp_seat_count >= 2 ? clear_finished : stage_assets.done();
+            if (transition_scenery_pending && assets_ready && !pending_transition_restore) {
+                if (!run->prepare_transition(transition_scenery_bank, transition_scenery_std)) return fail(run->error);
+                transition_scenery_pending = false;
                 progress.scene_flags = stage_loader_completed_scene_flags(progress.scene_flags);
+            }
+            if (!transition_scenery_pending && clear_finished) {
+                if (!run->start_transition()) return false;
+                progress.scene_flags |= kStageSceneryTransitionFlag;
                 stage_startup_age = 0;
             }
         } else if (stage_startup_age == 30) {
@@ -1127,7 +1133,7 @@ bool ApplicationState::update_scene_pass(const GameInput& input) {
     } else {
         return fail("Application has no active scene");
     }
-    if (pending_transition_restore) {
+    if (pending_transition_restore && stage_loader_restore_ready(transition_gate_frames)) {
         pending_transition_restore = false;
         ReplayRestoreLog log;
         std::string error;

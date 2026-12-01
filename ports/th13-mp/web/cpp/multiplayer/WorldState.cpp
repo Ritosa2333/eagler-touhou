@@ -489,7 +489,8 @@ void digest_stage_enemy(DigestSink& d, const StageEnemy& enemy,
     for (i32 value : enemy.drop_extra) d.i32(value);
     d.f32(enemy.drop_area[0]); d.f32(enemy.drop_area[1]);
     d.f32(enemy.spirit_accum); d.i32(enemy.spirit_threshold);
-    d.i32(enemy.hit_anim_timer); d.i32(enemy.hit_feedback_cooldown);
+    digest_timer(d, "enemy.hit_anim_timer", enemy.hit_anim_timer);
+    d.i32(enemy.hit_feedback_cooldown);
     d.i32(enemy.hit_sound); d.boolean(enemy.periodic_flash);
     d.i32(enemy.death_spirit_limit); d.i32(enemy.death_spirit_count);
     d.boolean(enemy.damage_spirits_disabled);
@@ -1242,7 +1243,7 @@ void WorldState::digest_domains(char* buffer, size_t capacity) const {
             for (u32 handle : fields.anm_slot_handle) handles.u32(handle);
             digest_stage_enemy(values, fields, false);
             digest_enemy_fog(values, enemy);
-            feedback.i32(fields.hit_anim_timer);
+            digest_timer(feedback, "enemy.hit_anim_timer", fields.hit_anim_timer);
             feedback.i32(fields.hit_feedback_cooldown);
             feedback.boolean(fields.periodic_flash);
         }

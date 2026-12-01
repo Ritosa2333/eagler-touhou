@@ -65,6 +65,11 @@ public:
     TitleReplayMenu(TitleState& state_, AnmManager& animations_, TitleReplayPlatform& host, TitleSceneResources bank)
         : state(state_), animations(animations_), replay_host(host), resources(bank) {}
     ~TitleReplayMenu();
+    u32 take_launch_prayer() noexcept {
+        const u32 handle = launch_prayer;
+        launch_prayer = 0;
+        return handle;
+    }
     bool update(u32 pressed, u32 repeated);
     bool draw_texts(HudDrawServices& host);
 };

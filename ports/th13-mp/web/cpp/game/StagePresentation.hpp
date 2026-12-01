@@ -36,6 +36,7 @@ public:
     bool interrupt_player_options();
     bool reimu_bomb_orb_birth(const StageBattle& battle, i32 index);
     bool initialize_player_shot(PlayerShot& shot, u32 index, i32 seat = 0);
+    bool missile_impact(u32 generation, i32 seat);
     bool tick_bullet(StageBullet& bullet, bool birth);
     bool initialize_bullet(StageBullet& bullet, i32 interrupt);
     bool bullet_cancel(i32 script, const Vec3& position, const Vec3& displacement, bool interpolate = true);
@@ -220,6 +221,7 @@ private:
     };
     std::vector<ShotFade> shot_fades_;
     std::map<u32, std::vector<u32>> shot_faded_generations_;
+    bool remember_shot_fade(u64 key);
     std::unique_ptr<AnmVm> player_;
     std::array<std::unique_ptr<AnmVm>, 2> teammate_players_{};
     std::array<i32, 2> teammate_tilts_{};
