@@ -189,7 +189,14 @@ export function GameInstallDialog({session,job,onClose,management=false,onBack}:
       <footer>
         <DialogDescription className="install-import-hint"><CircleAlert aria-hidden="true"/>{t('installResources.multiSelect')}</DialogDescription>
         <div className="install-resource-actions">
-        <Button disabled={busy || !!lockedFiles && !password} onClick={()=>{if(lockedFiles)void importSelection(lockedFiles);else picker.current?.click();}}><Upload aria-hidden="true"/>{t('action.import')}</Button>
+        <Button disabled={busy || !!lockedFiles && !password} onClick={()=>{if(lockedFiles)void importSelection(lockedFiles);else if(picker.current){
+          const {userAgent,maxTouchPoints}=navigator;
+          if(/iPad|iPhone|iPod/i.test(userAgent) || /Macintosh/i.test(userAgent) && maxTouchPoints>1){
+            // iOS Files can disable archives and DAT files with unrecognized types.
+            picker.current.removeAttribute('accept');
+          }
+          picker.current.click();
+        }}}><Upload aria-hidden="true"/>{t('action.import')}</Button>
         <Button variant="primary" disabled={busy || !plan} onClick={()=>{
           if (!plan) return;
           if (blocked) {setMissingRequired(true);return;}
