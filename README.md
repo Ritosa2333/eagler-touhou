@@ -8,6 +8,8 @@ TH19 的 C++ / SDL3 / WebAssembly 实现，提供独立浏览器入口与 Eagler
 
 ## 运行
 
+普通版和双人对战版均使用原版 **1.10c** 游戏数据。
+
 保留已有 `content/` 和 `runtime/` 时，运行 `npm start` 或双击“启动兽王园.bat”，访问 `http://127.0.0.1:8130/`。
 
 ## 源码
