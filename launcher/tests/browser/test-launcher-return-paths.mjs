@@ -512,7 +512,19 @@ try {
           const content = await wait('.profile-content');
           const before = await content.evaluate(element => element.getBoundingClientRect().top);
           resumeSocial();
-          await wait('.profile-social-summary .launcher-social-counts a');
+          await wait('.profile-actions .profile-social-counts a');
+          const profileHeader = await page.$eval('#profile-overview', header => {
+            const counts = header.querySelector('.profile-social-counts');
+            const actions = header.querySelector('.profile-action-buttons');
+            const art = header.querySelector('.profile-page-banner-art');
+            const back = header.querySelector('.profile-page-back');
+            return {counts: counts.children.length,
+              ordered: counts.getBoundingClientRect().right < actions.getBoundingClientRect().left,
+              aligned: Math.abs(counts.getBoundingClientRect().top - actions.getBoundingClientRect().top) < 1,
+              backInset: back.getBoundingClientRect().top - art.getBoundingClientRect().top,
+              coverImages: art.querySelectorAll('img').length};
+          });
+          assert.deepEqual(profileHeader, {counts:2, ordered:true, aligned:true, backInset:6, coverImages:1});
           const after = await content.evaluate(element => element.getBoundingClientRect().top);
           assert.ok(Math.abs(after-before) < 1,'profile statistics stay in place when social counts arrive');
         }

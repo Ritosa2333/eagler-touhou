@@ -159,8 +159,8 @@ function ProfileBody({remote,owner,panel,viewer,viewerLoading,readLocalSaves,clo
   </> : null;
   const actions = actionButtons && <div className="profile-action-buttons">{actionButtons}</div>;
   const overview = <>
-    <ProfileBanner src={local ? profile.cover : remote.media?.cover || (imageData(profile.cover) ? profile.cover : undefined)}>
-      <LauncherBack href={launcherHref} className="launcher-mobile-back profile-page-back" replace returnToEntry/>
+    <ProfileBanner src={local ? profile.cover : remote.media?.cover || (imageData(profile.cover) ? profile.cover : undefined)}
+      navigation={<LauncherBack href={launcherHref} className="launcher-mobile-back profile-page-back" replace returnToEntry/>}>
       <div className="profile-identity">
         {visitor ? <UiButton variant="unstyled" type="button" className="profile-avatar" disabled>
           <AccountAvatar src={local ? profile.avatar : remote.media?.avatar || profile.avatar} alt={t('profile.avatar.alt')}/>
@@ -178,14 +178,16 @@ function ProfileBody({remote,owner,panel,viewer,viewerLoading,readLocalSaves,clo
             </span>}
           </div>
         </div>
-        <div className="profile-actions">{actions}</div>
+        <div className="profile-actions">
+          {!characterPreview && <SocialCounts username={remote.username} compact/>}
+          {actions}
+        </div>
       </div>
     </ProfileBanner>
     <div className="profile-wrap">
       <div className="profile-columns">
         <aside className="profile-aside">
-          {!characterPreview && <div className="profile-social-summary"><SocialCounts username={remote.username}/></div>}
-          <div className="profile-sidebar-details" data-empty={(!profile.bio.trim() && !links.length) || undefined}>{details}</div>
+          <div className="profile-sidebar-details" data-empty={(!profile.bio.trim() && !links.length && !remote.joinedAt) || undefined}>{details}</div>
         </aside>
         <div className="profile-content">
           {showGameData && <ProfileGameDataCard key={remote.username} username={remote.username} owner={owner} watchTh09Replay={watchTh09Replay}

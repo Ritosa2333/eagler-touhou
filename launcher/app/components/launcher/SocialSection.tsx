@@ -118,7 +118,7 @@ export function SocialSection({username, tab}: {username: string; tab: SocialTab
   </section>;
 }
 
-export function SocialCounts({username, href}: {username: string; href?: string}) {
+export function SocialCounts({username, href, compact = false}: {username: string; href?: string; compact?: boolean}) {
   const {t, locale} = useLocale();
   const location = useLocation();
   const [state] = useSocial(username);
@@ -130,8 +130,8 @@ export function SocialCounts({username, href}: {username: string; href?: string}
     ['followers', data.followerCount, 'profile.followers'],
     ['friends', data.friendCount, 'profile.tab.friends'],
   ] as const;
-  return <div className="launcher-social-counts">
-    {counts.map(([tab, count, label]) => <AppLink key={tab} href={socialListHref(href ?? location.pathname + location.search, tab)} rememberEntry>
+  return <div className={compact ? 'profile-social-counts' : 'launcher-social-counts'}>
+    {(compact ? counts.slice(0, 2) : counts).map(([tab, count, label]) => <AppLink key={tab} href={socialListHref(href ?? location.pathname + location.search, tab)} rememberEntry>
       <strong>{count == null ? '—' : numbers.format(count)}</strong><span>{t(label)}</span>
     </AppLink>)}
   </div>;
@@ -188,7 +188,7 @@ export function SocialFollowControl({username}: {username: string}) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const following = state.data?.following;
-  if (state.loading && !state.data) return <span aria-hidden="true"/>;
+  if (state.loading && !state.data) return null;
   if (following === null) return <BookButton variant="action" size="sm" asChild>
     <AppLink href={withUiLanguage('/login.html?next=' + encodeURIComponent('/u/' + username), locale)} rememberEntry>{t('profile.followSignIn')}</AppLink>
   </BookButton>;

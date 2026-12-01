@@ -19,7 +19,7 @@
 | 主页与设置 | [LauncherHome](../app/components/launcher/LauncherHome.tsx)、[SettingsGroup](../app/components/settings/SettingsGroup.tsx)、[LauncherPreferences](../app/components/launcher/LauncherPreferences.tsx) | 同组使用一个外框，行之间分隔，图标和箭头采用同一列距。全局设置分组默认收起，单作设置页默认展开并可手动收起。主题组可直接切换亮暗和进入背景设置。账户组直达个人资料、账户安全。 |
 | 消息中心 | [MastheadInbox](../app/components/launcher/MastheadInbox.tsx)、[MessageCenter](../app/components/launcher/MessageCenter.tsx)、[AnnouncementTimeline](../app/components/launcher/AnnouncementTimeline.tsx) | 登录后显示顶栏入口。桌面先打开小窗，手机直接进对应栏目。公告小窗显示最新一条，正文最多 6 行。全量列表每条默认最多 10 行，点击「查看更多」原位展开。未读数由公告 ID 和本地已读记录计算。 |
 | 游戏详情与设置 | [BookGameDetail](../app/components/launcher/BookGameDetail.tsx)、[MobileGameDetail](../app/components/launcher/MobileGameDetail.tsx) | 桌面详情和设置在书库右侧切换，手机使用全屏详情和设置。两端共用作品信息、收藏、进度和设置返回记录。详情页的本地资源管理分为游戏资源与存档和配置文件，支持导入、下载和删除。卸载游戏资源不删除存档。录像继续在游戏设置中管理。 |
-| 个人主页与统计 | [ProfilePreview](../app/components/launcher/ProfilePreview.tsx)、[ClearMatrix](../app/components/launcher/ClearMatrix.tsx)、[ProfileTh09Duels](../app/components/launcher/ProfileTh09Duels.tsx) | 关注、粉丝与好友数字打开独立列表，并选中对应分类。花映塚与全部作品单选切换，沿用切换前的滚动位置。个人主页复用只读通关表，未读取的作品显示灰度封面。花映塚的对局按日期排列，使用文字和颜色提示胜、负、平。逐局录像在对局卡内展开，播放复用 th09 多人版播放器。 |
+| 个人主页与统计 | [ProfilePreview](../app/components/launcher/ProfilePreview.tsx)、[ClearMatrix](../app/components/launcher/ClearMatrix.tsx)、[ProfileTh09Duels](../app/components/launcher/ProfileTh09Duels.tsx) | 公开关注和粉丝数在操作行左对齐，点击进入对应列表。花映塚与全部作品单选切换，沿用切换前的滚动位置。个人主页复用只读通关表，未读取的作品显示灰度封面。花映塚的对局按日期排列，使用文字和颜色提示胜、负、平。逐局录像在对局卡内展开，播放复用 th09 多人版播放器。 |
 
 公告内容从账号服务读取，管理员可在公告页发布文字公告。玩家登录后可在私信页按用户名打开会话，也可从其他玩家的个人主页发起会话。游戏详情的最后运行日期来自本机成功启动记录，时长和通关读取账号云存档统计。
 

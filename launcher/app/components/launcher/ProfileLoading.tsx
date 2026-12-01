@@ -35,7 +35,7 @@ export function ProfileLoading({message, retry}: {message?: UiMessageKey; retry?
           {retry && <Button size="sm" variant="outline" onClick={retry}>{t('action.retry')}</Button>}
         </div>
       </> : social ? <ProfilePanelLoading/> : <div className="profile-columns" aria-hidden="true">
-        <div className="profile-aside profile-loading-aside"><div className="profile-social-summary"/><ProfilePanelLoading/></div>
+        <div className="profile-aside profile-loading-aside"><ProfilePanelLoading/></div>
         <div className="profile-content"><ProfilePanelLoading/></div>
       </div>}
     </div>
