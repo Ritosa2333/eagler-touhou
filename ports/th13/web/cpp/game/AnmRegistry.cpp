@@ -3,11 +3,19 @@
 #include <algorithm>
 namespace th13 {
 ChainEntryObserver chain_entry_observer = nullptr;
-void AnmRegistry::retire_resource(const AnmResource* resource) noexcept {
+void AnmRegistry::retire_resource(const AnmResource* resource, u32 preserve_tree) noexcept {
     if (!resource) return;
     for (auto& group : groups)
-        for (auto* entry : group)
-            if (entry->vm.resource == resource) entry->vm.visual.render_flags = entry->vm.visual.render_flags | 32u;
+        for (auto* entry : group) {
+            if (entry->vm.resource != resource) continue;
+            if (preserve_tree) {
+                auto* parent = entry;
+                while (parent && parent->handle != preserve_tree)
+                    parent = parent->parent;
+                if (parent) continue;
+            }
+            entry->vm.visual.render_flags |= 32u;
+        }
 }
 bool AnmRegistry::references_resource(const AnmResource* resource) const noexcept {
     if (!resource) return false;
