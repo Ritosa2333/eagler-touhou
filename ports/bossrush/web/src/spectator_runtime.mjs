@@ -280,6 +280,18 @@ export class SpectatorClient {
     this.seekStepCap = clampInt(opts.seekStepCap, 1, 600, 30);   // 每次 pump 最多重演帧数
     this._lastEmitAt = -1e9;           // 第一次变化必须立刻上报
     this._replayed = 0;                // 本次 seek 已重演的帧数（诊断）
+    // ---- 断线重连（对齐 eagler BrowserPeerTransport.cpp:1800-1804）----
+    // eagler 观战 socket 异常断开最多重连 3 次，1008（协议拒绝：落后/非法观众）
+    // 直接停、不重连。重连复用同一 spectator URL（含 clientId），relay 按 id
+    // 恢复历史会话 —— 即 eagler 的 generation/session 继承语义。
+    this.maxReconnects = clampInt(opts.maxReconnects, 0, 10, 3);
+    this.reconnectBaseMs = clampInt(opts.reconnectBaseMs, 20, 10000, 400);
+    this._setTimeout = typeof opts.setTimeoutFn === 'function' ? opts.setTimeoutFn : (fn, ms) => setTimeout(fn, ms);
+    this._clearTimeout = typeof opts.clearTimeoutFn === 'function' ? opts.clearTimeoutFn : (id) => clearTimeout(id);
+    this._url = '';
+    this._reconnects = 0;
+    this._reconnectTimer = null;
+    this._manualClose = false;
   }
 
   _now() {
@@ -300,17 +312,59 @@ export class SpectatorClient {
 
   connect(url) {
     if (!url || !this.WebSocketCtor) { this.state = 'error'; return false; }
+    this._url = String(url);
+    this._manualClose = false;
     let ws;
-    try { ws = new this.WebSocketCtor(url); }
-    catch (e) { this.state = 'error'; this.errors.push(String(e)); return false; }
+    try { ws = new this.WebSocketCtor(this._url); }
+    catch (e) { this.state = 'error'; this.errors.push(String(e)); this._scheduleReconnect(String(e)); return false; }
     this.ws = ws;
     this.state = 'connecting';
     if (ws.binaryType !== undefined) ws.binaryType = 'arraybuffer';
-    ws.onopen = () => { this.state = 'open'; this._log('spectator ws open'); };
-    ws.onclose = () => { this.state = 'closed'; };
-    ws.onerror = () => { this.state = 'error'; };
+    ws.onopen = () => { this.state = 'open'; this._reconnects = 0; this._log('spectator ws open'); };
+    ws.onclose = (ev) => {
+      this.state = 'closed';
+      // 1008 = relay 协议拒绝（落后/非法观众/session 失效），重连无意义。
+      const code = ev && (ev.code | 0);
+      if (code === 1008) { this._log('spectator ws close 1008, no reconnect'); return; }
+      this._scheduleReconnect('close ' + code);
+    };
+    ws.onerror = (ev) => { this.state = 'error'; };
     ws.onmessage = (ev) => this._receive(ev.data);
     return true;
+  }
+
+  /** 异常断开后指数退避重连；手动 close / 1008 / 超次数都不再重连。 */
+  _scheduleReconnect(reason) {
+    if (this._manualClose || !this._url || !this.WebSocketCtor) return;
+    if (this._reconnects >= this.maxReconnects) {
+      this._log('spectator reconnect exhausted (' + this._reconnects + '/' + this.maxReconnects + '): ' + reason);
+      return;
+    }
+    if (this._reconnectTimer !== null) return;
+    const n = this._reconnects++;
+    const delay = this.reconnectBaseMs * Math.pow(2, n);
+    this._log('spectator reconnect ' + (n + 1) + '/' + this.maxReconnects + ' in ' + delay + 'ms: ' + reason);
+    this._reconnectTimer = this._setTimeout(() => {
+      this._reconnectTimer = null;
+      if (this._manualClose) return;
+      // 重连复用同一 URL（含 clientId/session），relay 按 id 恢复历史会话。
+      // 只重建 socket，不重置 buffer/playback/history，实现 session/seed 继承。
+      let ws;
+      try { ws = new this.WebSocketCtor(this._url); }
+      catch (e) { this.errors.push(String(e)); this._scheduleReconnect(String(e)); return; }
+      this.ws = ws;
+      this.state = 'connecting';
+      if (ws.binaryType !== undefined) ws.binaryType = 'arraybuffer';
+      ws.onopen = () => { this.state = 'open'; this._reconnects = 0; this._log('spectator ws reopened'); };
+      ws.onclose = (ev) => {
+        this.state = 'closed';
+        const code = ev && (ev.code | 0);
+        if (code === 1008) { this._log('spectator ws close 1008, no reconnect'); return; }
+        this._scheduleReconnect('close ' + code);
+      };
+      ws.onerror = () => { this.state = 'error'; };
+      ws.onmessage = (ev) => this._receive(ev.data);
+    }, delay);
   }
 
   _receive(data) {
@@ -610,6 +664,8 @@ export class SpectatorClient {
   _log(msg) { if (this.log) try { this.log(msg); } catch { /* 忽略 */ } }
 
   close() {
+    this._manualClose = true;
+    if (this._reconnectTimer !== null) { try { this._clearTimeout(this._reconnectTimer); } catch { /* 忽略 */ } this._reconnectTimer = null; }
     if (this.ws) { try { this.ws.close(); } catch { /* 忽略 */ } this.ws = null; }
     this.state = 'closed';
     this.playback.markEnded();

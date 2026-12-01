@@ -320,8 +320,8 @@ export class BROMultiplayer {
     // 3N：不可逆输出按帧暂存，只在确认水位后提交（回滚时丢弃未提交部分）。
     this.output = new OutputQueue();
     this._autoFullReplay = opts.autoFullReplay === true;  // 分级选路：轻量失败后是否自动全量恢复
-    this._fullReplayMaxFrames = Number.isFinite(opts.fullReplayMaxFrames)
-      ? Math.max(1, opts.fullReplayMaxFrames | 0) : 60;
+    // fullReplayMaxFrames 已剔除：fullReplayRollback 从 1..replayTo 全量重演，
+    // 「关卡级最多回溯 N 帧」与其语义冲突，从未被读取，属死配置。
     this._fullReplayMinGap = Number.isFinite(opts.fullReplayMinGap)
       ? Math.max(1, opts.fullReplayMinGap | 0) : 90;
     this._lastAutoFullReplayWall = -Infinity;
@@ -920,9 +920,6 @@ export class BROMultiplayer {
     this.reactToDivergence = opts.reactToDivergence !== false;
     // 3N：分级选路默认关闭。显式打开后，轻量回滚追不平才自动做关卡级重放恢复。
     this._autoFullReplay = opts.autoFullReplay === true;
-    if (Number.isFinite(opts.fullReplayMaxFrames)) {
-      this._fullReplayMaxFrames = Math.max(1, opts.fullReplayMaxFrames | 0);
-    }
     if (Number.isFinite(opts.minGap)) this.rollbackMinGap = Math.max(1, opts.minGap | 0);
     return {
       ...state, reactToDivergence: this.reactToDivergence,
