@@ -1764,7 +1764,7 @@
     "th13": {
       "normal": "ports/th13",
       "multiplayer": "ports/th13-mp",
-      "base": "d34dc568ed55b9b8c860e2ad5b8bb8d6ff5563d1",
+      "base": "802ce35956a82cc129ebe557a7699d790d1659de",
       "history": [
         {
           "kind": "manual",
@@ -3353,6 +3353,54 @@
             "ports/th13-mp/web/cpp/game/StageBattle.hpp"
           ],
           "note": "同步魔理沙魔炮按横向速度转向的原版逻辑和决死回归。MP 每席保存该速度，世界状态摘要覆盖回滚恢复。"
+        },
+        {
+          "kind": "manual",
+          "base": "d34dc568ed55b9b8c860e2ad5b8bb8d6ff5563d1",
+          "source": "d5212fa0369d24e2c7fd50b6c37b05ebfbc60211",
+          "targetHead": "031b5645c0e02c5296fbc3153a85ee1e9329c7da",
+          "paths": [
+            "ports/th13-mp/docs/fidelity-map.md",
+            "ports/th13-mp/tests/combat/bullet_collision_boundary_test.cpp",
+            "ports/th13-mp/tests/combat/enemy_hit_feedback_test.cpp",
+            "ports/th13-mp/tests/combat/player_shot_birth_order_test.cpp",
+            "ports/th13-mp/tests/combat/ship_damage_test.cpp",
+            "ports/th13-mp/tests/items/items_core_test.cpp",
+            "ports/th13-mp/tests/ui/hud_test.cpp",
+            "ports/th13-mp/tests/ui/marisa_beam_effect_test.cpp",
+            "ports/th13-mp/tests/ui/stage_transition_clock_test.cpp",
+            "ports/th13-mp/web/cpp/game/AnmDrawSchedule.cpp",
+            "ports/th13-mp/web/cpp/game/AnmManager.hpp",
+            "ports/th13-mp/web/cpp/game/AnmRegistry.cpp",
+            "ports/th13-mp/web/cpp/game/AnmRegistry.hpp",
+            "ports/th13-mp/web/cpp/game/GameHudDraw.cpp",
+            "ports/th13-mp/web/cpp/game/ItemManager.cpp",
+            "ports/th13-mp/web/cpp/game/ReplayEntityState.cpp",
+            "ports/th13-mp/web/cpp/game/RunScene.cpp",
+            "ports/th13-mp/web/cpp/game/RunScene.hpp",
+            "ports/th13-mp/web/cpp/game/StageBattle.cpp",
+            "ports/th13-mp/web/cpp/game/StageBattle.hpp",
+            "ports/th13-mp/web/cpp/game/StagePresentation.cpp",
+            "ports/th13-mp/web/cpp/game/StagePresentation.hpp",
+            "ports/th13-mp/web/cpp/game/StageSim.cpp",
+            "ports/th13-mp/web/cpp/game/StageSim.hpp",
+            "ports/th13-mp/web/cpp/game/TitleReplayMenu.hpp",
+            "ports/th13-mp/web/cpp/game/TitleScene.hpp",
+            "ports/th13-mp/web/cpp/sdl/Application.cpp",
+            "ports/th13-mp/web/cpp/sdl/ApplicationState.hpp",
+            "ports/th13-mp/web/cpp/sdl/StageTransitionClock.hpp"
+          ],
+          "note": "普通版录像计分、复归消弹、读盘动画、灵界呈现与换关恢复已同步。多人版按席位定位导弹动画，回滚摘要包含受击计时的小数部分。原版比对记录维护在普通版保真地图。"
+        },
+        {
+          "kind": "manual",
+          "base": "d5212fa0369d24e2c7fd50b6c37b05ebfbc60211",
+          "source": "802ce35956a82cc129ebe557a7699d790d1659de",
+          "targetHead": "802ce35956a82cc129ebe557a7699d790d1659de",
+          "paths": [
+            "ports/th13-mp/tests/harness/state_digest.hpp"
+          ],
+          "note": "完整计时器写入普通版 WASI 验证摘要。多人版的回滚摘要已单独覆盖计时器，本项属于普通版验证工具。"
         }
       ]
     },
