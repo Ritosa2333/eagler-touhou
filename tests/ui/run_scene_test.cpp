@@ -340,6 +340,32 @@ TEST(run_scene_score_display_precedes_this_frames_battle_awards) {
     CHECK(harness.scene->hud.displayed_score > 103125);
 }
 
+TEST(extra_clear_overlay_rolls_the_hud_without_advancing_playback) {
+    RunHarness harness;
+    harness.progress.stage = 7;
+    harness.progress.scene_flags = 0x10;
+    harness.score.score = 200000;
+    harness.scene->hud.displayed_score = 100000;
+    harness.environment.paused = true;
+    const auto stage_frame = harness.progress.stage_frame;
+
+    CHECK(harness.scheduler.update() >= 0);
+    CHECK_EQ(harness.scene->hud.displayed_score, 100000);
+
+    harness.progress.stage_clear_bonus = 100000;
+    CHECK(harness.scheduler.update() >= 0);
+    CHECK_EQ(harness.scene->hud.displayed_score, 103125);
+    CHECK(harness.scheduler.update() >= 0);
+    CHECK_EQ(harness.scene->hud.displayed_score, 106250);
+    CHECK_EQ(harness.progress.stage_frame, stage_frame);
+    CHECK_EQ(harness.score.score, 200000);
+
+    harness.progress.stage = 6;
+    harness.progress.scene_flags = 0x4010;
+    CHECK(harness.scheduler.update() >= 0);
+    CHECK_EQ(harness.scene->hud.displayed_score, 106250);
+}
+
 TEST(run_scene_bomb_consumes_stock_and_clears) {
     RunHarness harness;
     const i32 bombs = harness.player.bombs;

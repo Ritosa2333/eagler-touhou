@@ -535,12 +535,13 @@ bool RunScene::update() {
                                 [this](const auto& shake) { return !scheduler.contains(shake->callback); }),
                  shakes.end());
     if (!error.empty()) return false;
-    if (environment.paused) return true;
     if ((progress.scene_flags & 0x4010u) == 0x4010u) return true;
+    const bool extra_clear_overlay = progress.stage == 7 && post_flow.frozen() && progress.stage_clear_bonus > 0;
+    if (environment.paused && !extra_clear_overlay) return true;
     const bool clear_roll_frozen =
         (hud.flags & 0x100u) != 0 && hud.clear_age.current < 120 && (progress.scene_flags & 0x10u) == 0;
     if (!(progress.scene_flags & 4u) && !clear_roll_frozen) hud.update_score();
-    if (progress.scene_flags & 0x70u) return true;
+    if (environment.paused || (progress.scene_flags & 0x70u)) return true;
     const GameInput* effective_input = input_frame;
     if (playback_input) {
         effective_input = playback_input();
