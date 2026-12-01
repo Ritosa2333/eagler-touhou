@@ -2,6 +2,7 @@
 
 #include "../game/ScancodeMap.hpp"
 #include "../game/TitleScene.hpp"
+#include <eagler/input/BrowserGamepad.hpp>
 
 #include <chrono>
 #include <cmath>
@@ -72,11 +73,16 @@ void Application::sample_input() {
         SDL_CloseGamepad(gamepad);
         gamepad = nullptr;
     }
-    if (gamepad != nullptr
+    const bool accepts_gamepad =
 #if TH_ENABLE_THPRAC
-        && practice.accepts_gamepad()
+        practice.accepts_gamepad();
+#else
+        true;
 #endif
-    ) {
+    const int mapped_pad = accepts_gamepad ? eagler::input::BrowserGamepadState() : -1;
+    if (mapped_pad >= 0) {
+        eagler::input::ApplyGamepadScanKeys(keys, mapped_pad);
+    } else if (accepts_gamepad && gamepad != nullptr) {
         for (int i = 0; i < SDL_GAMEPAD_BUTTON_COUNT && i < 32; ++i) {
             if (SDL_GetGamepadButton(gamepad, SDL_GamepadButton(i))) buttons |= 1u << i;
         }

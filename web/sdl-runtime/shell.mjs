@@ -144,6 +144,7 @@ for(const name of ['pointerdown','keydown'])window.addEventListener(name,()=>{if
 for(const name of ['keydown','keyup'])window.addEventListener(name,event=>{
  if(!core||!launched||closing||document.hidden)return;
  if(keyboard.mapNative(event,name==='keydown')){event.preventDefault();event.stopImmediatePropagation();return;}
+ if(keyboard.mapped())return;
  if(keyboard.event(event,name==='keydown')&&options.thpracEnabled&&
   /^(?:F(?:[1-9]|1[0-2])|Tab|Backspace|KeyU)$/.test(event.code))event.preventDefault();
 },{capture:true});
