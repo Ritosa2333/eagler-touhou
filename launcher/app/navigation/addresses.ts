@@ -15,6 +15,7 @@ export function launcherBaseUrl(address: string, routerPathname?: string): strin
 
 export function routerDestination(address: string, baseUrl: string): string {
   const base = new URL(baseUrl), url = new URL(address, base);
-  if (url.origin !== base.origin || !url.pathname.startsWith(base.pathname)) throw new Error('Navigation must stay within the Launcher mount');
-  return '/' + url.pathname.slice(base.pathname.length) + url.search + url.hash;
+  const mount = base.pathname.replace(/\/$/, '');
+  if (url.origin !== base.origin || (url.pathname !== mount && !url.pathname.startsWith(mount + '/'))) throw new Error('Navigation must stay within the Launcher mount');
+  return (url.pathname.slice(mount.length) || '/') + url.search + url.hash;
 }

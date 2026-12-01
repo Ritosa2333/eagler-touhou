@@ -17,6 +17,11 @@
   height:var(--workspace-game-height,auto)!important;
   aspect-ratio:4/3;
 }
+/* Leave space for page gestures and controls on short touch screens. The
+ * centered 4:3 frame still accepts input when gameplay or practice owns it. */
+#player:is(.room-workspace,.replay-workspace):where([data-workspace-short-landscape]) #gameViewport:not(:is(:fullscreen,:-webkit-full-screen)){
+  align-self:center;max-width:80dvh;max-height:60dvh;touch-action:pan-y;
+}
 /* Workspace controls own these surfaces; gameplay hit areas stay inactive. */
 #player:is(.room-workspace,.replay-workspace):not(.touch-layout-edit,[data-room-touch]) :is(.touch-hud,.touch-escape,.touch-restart,.touch-joystick,.touch-direct-surface,.touch-layout-safe-zone,.touch-layout-reserved-zone,.touch-thprac-input,.touch-thprac-tab,.touch-thprac-menu,.touch-utility-row,.touch-help-open){display:none!important}
 #player.room-workspace[data-room-touch]{

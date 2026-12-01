@@ -7,6 +7,7 @@ import {
   createMultiplayerQuickChatModel,
   type MultiplayerQuickChatModel,
 } from '../../src/launcher/multiplayer-quick-chat-model.mts';
+import { useWorkspaceLayout } from '../components/player/workspace-layout';
 import { RoomActionMenu } from '../components/room/RoomActionMenu';
 import { RoomGameSettings } from '../components/room/RoomGameSettings';
 import { RoomNetwork } from '../components/room/RoomNetwork';
@@ -104,6 +105,7 @@ export function RoomExample({
   chatDemo?: boolean;
   renderRegion?(id: string, children: ReactNode): ReactNode;
 }) {
+  const {compact} = useWorkspaceLayout('room');
   const [state, setState] = useState(initial);
   const [nameReview, setNameReview] = useState<{name: string} | null>(null);
   const [chatSerial, setChatSerial] = useState(0);
@@ -469,7 +471,7 @@ export function RoomExample({
           重置房间示例
         </Button>
       </div>
-      <div id="player" className="room-workspace catalog-room-workspace" data-launcher-document="">
+      <div id="player" className="room-workspace catalog-room-workspace" data-launcher-document="" data-workspace-compact={compact || undefined}>
         <div id="mpRoomView" className="room-workspace-view">
           {renderRegion(
             'seats',

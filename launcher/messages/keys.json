@@ -8240,6 +8240,18 @@
     "id": "profile_social_heading",
     "params": []
   },
+  "profile.playerSearch.title": {
+    "id": "profile_player_search_title",
+    "params": []
+  },
+  "profile.playerSearch.placeholder": {
+    "id": "profile_player_search_placeholder",
+    "params": []
+  },
+  "profile.playerSearch.empty": {
+    "id": "profile_player_search_empty",
+    "params": []
+  },
   "profile.friends.empty": {
     "id": "profile_friends_empty",
     "params": []

@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url';
 import {build} from 'esbuild';
 import puppeteer from 'puppeteer-core';
 import {findChromiumExecutable} from '../../lib/chromium-executable.mjs';
-import {authoredSourcesPlugin} from '../../lib/authored-source-resolution.mjs';
+import {authoredSourcesPlugin} from '../react-main/authored-sources.mjs';
 
 const project = fileURLToPath(new URL('../../', import.meta.url));
 const out = resolve(process.argv[2] ?? resolve(project, '.cache/room-fullscreen-viewport'));

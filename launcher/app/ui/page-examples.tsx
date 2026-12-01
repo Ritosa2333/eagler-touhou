@@ -10,6 +10,7 @@ import { createLibraryProducts } from '../components/launcher/products';
 import { SiteBrand } from '../components/launcher/SiteBrand';
 import {ReplayTransport, type ReplayTransportState} from '../components/player/ReplayTransport';
 import {ReplayFileRow} from '../components/player/ReplayFileRow';
+import {useWorkspaceLayout} from '../components/player/workspace-layout';
 import {replayClock} from '../components/player/ReplaySeekBar';
 import {useLocale} from '../i18n';
 import '../components/player/replay-workspace.css';
@@ -468,8 +469,9 @@ function ExitExample() {
   );
 }
 function ReplayFiles() {
+  const {compact} = useWorkspaceLayout('replay');
   const {t} = useLocale(), [selected, setSelected] = useState(''), [status, setStatus] = useState('');
-  return <div className="catalog-recipe replay-workspace" data-example="production">
+  return <div className="catalog-recipe replay-workspace" data-example="production" data-workspace-compact={compact || undefined}>
     <div className="replay-workspace-files">
       {['th10_01.rpy', 'th10_02.rpy'].map((name, index) => <ReplayFileRow key={name} path={`replay/${name}`} name={name} size={61388 + index * 1024} selected={selected === name} expanded={selected === name}
         onOpen={() => setSelected(current => current === name ? '' : name)} metadata={<small>{t('replay.ui.unknownTime')}</small>}
