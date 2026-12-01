@@ -2,6 +2,8 @@
 
 资源分流服务按站点当前 Package 清单核对节点库存，同一路径、字节数和 SHA-256 一致的节点才参与下载。Launcher 在节点间自动接续文件下载，成功节点优先服务本次会话的后续资源。服务使用 Node.js 22.18+，无第三方运行依赖。
 
+路由器自动读取当前 Site Manifest 中的全部 Package Descriptor 和语言包，包含带版本名的描述文件。旧站点缺少 Site Manifest 时继续发现普通 `thxx.package.json`；现有 `packageGames`、`languageGames` 配置作为补充。
+
 ## 运行
 
 ```sh
