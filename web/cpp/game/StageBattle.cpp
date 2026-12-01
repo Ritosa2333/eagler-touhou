@@ -1112,6 +1112,10 @@ float StageBattle::query_enemy_damage(StageEnemy& state, float width, float heig
             auto& blast = damage_registrations[size_t(area)];
             blast.travel_speed = 2.f;
             blast.travel_angle = shot->angle;
+            if (missile_impact && !missile_impact(shot->generation)) {
+                error_ = "Player missile hit animation failed";
+                return 0;
+            }
             shot->state = 2;
             shot->speed = 2.f;
             shot->registration_slot = -1;
@@ -1302,11 +1306,11 @@ void StageBattle::collide_shots(StageEnemy& state) {
             step = 400;
         else if (dist2 < 36864.0f)
             step = 600;
-        if (enemy->hit_anim_timer > 19 && !enemy->damage_spirits_disabled)
+        if (enemy->hit_anim_timer.current >= 20 && !enemy->damage_spirits_disabled)
             item_manager.spawn_value_item(1, enemy->position[0], enemy->position[1], enemy->position[2], 2.0f);
         enemy->spirit_threshold += step;
     }
-    enemy->hit_anim_timer = 30;
+    enemy->hit_anim_timer.set(30);
     sim.damage(*enemy, applied);
     if (!enemy->dead) enemy->flags |= 0x400000u;
     if (enemy->dead) reward_kill(*enemy);
@@ -1561,7 +1565,7 @@ void StageBattle::collide_player_bullet_seat(StageBullet& bullet, i32 seat) {
     const int result = classify_player_bullet(player_state_, bullet);
     const bool dialog_gate = !(sim.dialog_host && sim.dialog_host->dialog_active());
     if (result == 1) {
-        if (!dialog_gate || player_phase != PlayerPhase::Active) return;
+        if (!dialog_gate || (player_phase != PlayerPhase::Active && player_phase != PlayerPhase::Entering)) return;
         if (invulnerable <= 0 && !team_bomb_protected()) kill_player();
         if (bullet.cancel_protection == 0 && !sim.cancel_bullet(bullet, bullet.state != 2, false)) error_ = sim.error();
         return;

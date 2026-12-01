@@ -511,13 +511,14 @@ void StageSim::tick_enemy(StageEnemy& e) {
         if (!e.dead && error_.empty() && e.threads) interrupt_enemy(e);
         if (!e.dead && error_.empty() && enemy_body_collision) enemy_body_collision(e);
         if (!e.dead && error_.empty()) update_enemy_feedback(e);
-        if (!e.dead && error_.empty() && e.hit_anim_timer > 0) --e.hit_anim_timer;
+
         if (!e.dead && error_.empty() && e.fog) {
             e.fog->update({e.position[0], e.position[1], e.position[2]}, session ? session->rate : 1.f);
             if (enemy_fog && !enemy_fog(e, false)) error_ = "Enemy fog update failed";
         }
         if (!e.dead && error_.empty()) {
             const float rate = time_rate();
+            if (e.hit_anim_timer.current > 0) e.hit_anim_timer.decrement(&rate);
             if (e.invulnerable > 0) {
                 if (e.invulnerable_clock.current != e.invulnerable) e.invulnerable_clock.set(e.invulnerable);
                 e.invulnerable_clock.decrement(&rate);
