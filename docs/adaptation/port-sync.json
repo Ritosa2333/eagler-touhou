@@ -2237,6 +2237,7 @@
             "web/cpp/game/BitScan.hpp",
             "web/cpp/game/BulletManager.cpp",
             "web/cpp/game/ItemManager.cpp",
+            "web/cpp/game/StageDrawFrame.cpp",
             "web/cpp/sdl/Application.cpp",
             "web/cpp/sdl/AudioDevice.hpp",
             "web/cpp/sdl/BrowserRuntime.cpp",
@@ -2249,7 +2250,7 @@
             "web/cpp/sdl/TrophyNotice.cpp",
             "web/scripts/build-sdl-application.mjs"
           ],
-          "base": "ed0376613d31346ef02dfc259690e34024957ee1",
+          "base": "7caafb14a78c8d16de21bd9dd169d0708ff17f5c",
           "history": [
             {
               "kind": "manual",
@@ -2284,6 +2285,16 @@
                 "ports/th17-mp/web/scripts/build-sdl-application.mjs"
               ],
               "note": "两侧同步输入映射、资源路径、渲染、字库、位扫描与录像布局检查。普通版提供 SDL 可执行程序；MP 构建会话、回滚及 SDL 平台库，联机大厅和观战沿用 Web 入口。"
+            },
+            {
+              "kind": "manual",
+              "base": "ed0376613d31346ef02dfc259690e34024957ee1",
+              "source": "7caafb14a78c8d16de21bd9dd169d0708ff17f5c",
+              "targetHead": "7caafb14a78c8d16de21bd9dd169d0708ff17f5c",
+              "paths": [
+                "ports/th17-mp/web/cpp/game/StageDrawFrame.cpp"
+              ],
+              "note": "普通版和 MP 的前景、背景绘制回调分别赋给 FrameCallback 函数指针，保留两个绘制阶段的调度优先级与返回值。"
             }
           ]
         }
