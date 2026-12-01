@@ -1,9 +1,10 @@
 import {test} from 'vitest';
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile, stat, utimes, rename } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import {createFileIdentityReader} from "../lib/file-identity.mjs";
 import { writeReleaseManifest, verifyReleaseManifest, fileSetIdentity } from "../lib/release-manifest.mjs";
 
 test("release manifest", async () => {
@@ -60,4 +61,29 @@ assert.equal((await verifyReleaseManifest(root)).releaseId, manifest.releaseId);
   await rm(root, { recursive: true, force: true });
 }
 console.log("Release manifest L2: PASS (four tamper cases; fixture cleaned)");
+});
+
+test("publication digests invalidate on same-size edits and atomic replacement", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "eagler-file-identity-"));
+  try {
+    const path = join(directory, "runtime.wasm");
+    const payload = Buffer.alloc(3 * 1024 * 1024 + 7, 42);
+    await writeFile(path, payload);
+    const readIdentity = createFileIdentityReader();
+    const original = await readIdentity(path);
+    assert.deepEqual(original, {bytes: payload.length, sha256: createHash("sha256").update(payload).digest("hex")});
+    assert.equal(await readIdentity(path), original, "unchanged files reuse only the digest");
+    const times = await stat(path);
+    payload[0] = 43;
+    await writeFile(path, payload);
+    await utimes(path, times.atime, times.mtime);
+    const edited = await readIdentity(path);
+    assert.notEqual(edited.sha256, original.sha256, "restoring mtime must not hide an edit");
+    await writeFile(join(directory, "replacement"), Buffer.alloc(payload.length, 44));
+    await rename(join(directory, "replacement"), path);
+    assert.notEqual((await readIdentity(path)).sha256, edited.sha256);
+    await assert.rejects(readIdentity(directory), /ordinary file/);
+    await rm(path);
+    await assert.rejects(readIdentity(path), {code: "ENOENT"});
+  } finally {await rm(directory, {recursive: true, force: true});}
 });

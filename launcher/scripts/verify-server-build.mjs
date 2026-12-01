@@ -17,7 +17,8 @@ import { SITE_MANIFEST_FILE, validateSiteManifest } from "../lib/contracts/site-
 import {originalResourceFileIds} from '../lib/contracts/resource-mode.mjs';
 import { extractGameDataLayout } from "../lib/runtime-data-layout.mjs";
 import { assertRuntimeDataShell } from "../lib/runtime-data-provider.mjs";
-import { verifyReleaseManifest } from "../lib/release-manifest.mjs";
+import { verifyReleaseManifestDeclaration } from "../lib/release-manifest.mjs";
+import { createFileIdentityReader } from "../lib/file-identity.mjs";
 import {
   RESOURCE_MODE_EXTERNAL,
   RESOURCE_MODE_HOSTED,
@@ -48,7 +49,7 @@ if (deployment.format !== "eagler-touhou-deployment/1" || !Array.isArray(deploym
 let releaseIdentity = null;
 if (deployment.releaseManifest != null) {
   if (deployment.releaseManifest !== "release-manifest.json") throw new Error("invalid release manifest path");
-  releaseIdentity = await verifyReleaseManifest(root);
+  releaseIdentity = await verifyReleaseManifestDeclaration(root);
 }
 if (typeof deployment.profile !== "string" || !deployment.profile || releaseIdentity?.profile !== deployment.profile) {
   throw new Error("deployment profile does not match Release Manifest");
@@ -130,16 +131,16 @@ if (deployment.appShell) {
 const knownHostUiPaths = new Set(hostArtworkFiles(Object.keys(PRODUCT_GAMES)).map(name => `assets/${name}`));
 const selectedArtwork = hostArtworkFiles(gameIds);
 const inventoryPaths = new Set();
+const fileIdentity = createFileIdentityReader();
 for (const item of deployment.files) {
   if (item.path.includes("..") || item.path.startsWith("/")) throw new Error(`unsafe inventory path: ${item.path}`);
   if (inventoryPaths.has(item.path)) throw new Error(`duplicate inventory path: ${item.path}`);
   inventoryPaths.add(item.path);
   const path = resolve(root, item.path);
-  const info = await stat(path);
-  const bytes = await readFile(path);
-  const hash = createHash("sha256").update(bytes).digest("hex");
-  if (!info.isFile() || info.size !== item.bytes || hash !== item.sha256) throw new Error(`inventory mismatch: ${item.path}`);
+  const identity = await fileIdentity(path);
+  if (identity.bytes !== item.bytes || identity.sha256 !== item.sha256) throw new Error(`inventory mismatch: ${item.path}`);
   if (knownHostUiPaths.has(item.path)) {
+    const bytes = await readFile(path);
     if (item.path.endsWith(".webp") && (bytes.length < 16 || bytes.subarray(0, 4).toString("ascii") !== "RIFF" || bytes.subarray(8, 12).toString("ascii") !== "WEBP")) {
       throw new Error(`invalid WebP host artwork: ${item.path}`);
     }
@@ -253,8 +254,8 @@ for (const game of gameIds.filter(id => PRODUCT_GAMES[id].runtimeFileLayout === 
     files = metadata.files;
   }
   for (const name of runtimeFileNames(game, files)) {
-    const bytes = await readFile(resolve(runtimeRoot, name)), expected = files[name];
-    if (bytes.length !== expected.bytes || createHash("sha256").update(bytes).digest("hex") !== expected.sha256) throw new Error(`${game}: stale Runtime asset: ${name}`);
+    const actual = await fileIdentity(resolve(runtimeRoot, name)), expected = files[name];
+    if (actual.bytes !== expected.bytes || actual.sha256 !== expected.sha256) throw new Error(`${game}: stale Runtime asset: ${name}`);
   }
   const shell = await readFile(resolve(runtimeRoot, `${game}.html`), "utf8");
   assertRuntimeDataShell(shell, game, "normal");

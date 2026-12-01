@@ -4,7 +4,6 @@ import { dirname, relative, resolve, sep } from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { publishRuntimeManifest, readRuntimeManifest } from "./runtime-generations.mjs";
-import { verifyReleaseManifest } from "./release-manifest.mjs";
 import { fileURLToPath } from "node:url";
 
 const run = promisify(execFile);
@@ -14,7 +13,6 @@ function inside(parent, child) {
   return !path || (path !== ".." && !path.startsWith(".." + sep) && !path.startsWith(sep));
 }
 async function validate(site) {
-  await verifyReleaseManifest(site);
   await run(process.execPath, [resolve(project, "scripts/verify-server-build.mjs"), site], { maxBuffer: 8 * 1024 * 1024 });
 }
 /** Local filesystem publication only. No SSH, guessed host configuration,
@@ -54,9 +52,7 @@ export async function deployStaticSite({ source, releases, current }) {
     await cp(source, stage, { recursive: true, dereference: false, errorOnExist: true, force: false });
     if (previous) {
       const manifest = await readRuntimeManifest(stage);
-      // Keep every retained immutable generation from the live site, including
-      // generations absent from the new pointer. Existing clients may still use
-      // them. Default publication never prunes these server archives.
+      // Carry the previous program for rollback and prune older generations.
       await publishRuntimeManifest(stage, manifest.groups, { previousSite: previous });
       await run(process.execPath, [resolve(project, "scripts/refresh-deployment-app-shell.mjs"), stage],
         { maxBuffer: 8 * 1024 * 1024 });

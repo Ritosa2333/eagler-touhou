@@ -6,7 +6,7 @@ import {writeLegacySiteManifestAlias} from '../compat/site-manifest.mjs';
 import { createHash, randomUUID } from "node:crypto";
 import { constants as fsConstants } from "node:fs";
 import { copyFile, cp, lstat, mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
-import { basename, dirname, resolve } from "node:path";
+import { basename, dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { assertReactFrontendGameCoverage, reactFrontendArtifactDirectory, readReactFrontendArtifact } from "../lib/react-frontend-artifact.mjs";
 import { resolveRuntimeGenerationWorkerSource } from "../lib/contracts-build.mjs";
@@ -16,6 +16,7 @@ import { sourceIdentity, verifyReleaseManifestDeclaration, writeReleaseManifest 
 import { normalizeSiteUrl, writeSiteMetadata } from "../lib/site-metadata.mjs";
 import { PRIVATE_FRONTEND_ASSETS, privateFrontendAssetSource } from "../lib/private-frontend-assets.mjs";
 import { writeAppShellRetirementWorker } from "../lib/app-shell-retirement.mjs";
+import { createFileIdentityReader } from "../lib/file-identity.mjs";
 
 // Windows scanners can briefly hold a freshly verified directory open. Retry
 // only those transient sharing failures; every other failure retains rollback.
@@ -58,7 +59,7 @@ if (deployment.format !== "eagler-touhou-deployment/1" || !Array.isArray(deploym
 }
 const reactTarget = deployment.frontend?.kind === "react";
 if (!reactTarget) throw new Error("Retired UI deployments require fresh React packaging; in-place old UI refresh is unavailable");
-const { freezeHostRuntimes, verifyRuntimePublication, verifyRuntimeGenerationDirectory, writeRuntimeGeneration } = await import("../lib/runtime-generations.mjs");
+const { freezeHostRuntimes, readRuntimeManifest, verifyRuntimePublication, verifyRuntimeGenerationDirectory, writeRuntimeGeneration } = await import("../lib/runtime-generations.mjs");
 const { buildAppShell } = await import("../lib/app-shell-build.mjs");
 const { runtimeAppShellPaths } = await import("../lib/app-shell-validation.mjs");
 const { hostArtworkFiles } = await import("../lib/host-artwork.mjs");
@@ -101,28 +102,41 @@ const deploymentPath = resolve(appRoot, "deployment.json");
 const hostManifestPath = resolve(appRoot, SITE_MANIFEST_FILE);
 let originalFiles = null, selectedFiles = null, previousRelease = null, ownsLock = false;
 const externalPayloads = new Set();
+const fileIdentity = createFileIdentityReader();
+const runtimeManifest = await readRuntimeManifest(root, {optional: true});
+const retainedGenerations = runtimeManifest && new Set(runtimeManifest.groups.flatMap(group =>
+  [group.current, ...group.previous].map(generation => group.root + generation.generation)));
+function retainedPath(path) {
+  const parsed = parseRuntimeGenerationPath(path);
+  return !retainedGenerations || !parsed || retainedGenerations.has(parsed.root + parsed.generation);
+}
 
-async function inventoryTree(directory, {sidecars = false} = {}, prefix = "", files = []) {
+async function inventoryTree(directory, {sidecars = false, retainedOnly = resolve(directory) === root} = {}, prefix = "", files = []) {
   for (const item of await readdir(directory, {withFileTypes: true})) {
     if (item.name === ".tmp") {
       if (reactTarget && !item.isDirectory()) throw new Error(`React refresh temporary path must be an ordinary directory: ${prefix}.tmp`);
       continue;
     }
     const path = prefix + item.name;
-    if (item.isDirectory()) await inventoryTree(resolve(directory, item.name), {sidecars}, path + "/", files);
+    if (retainedOnly && !retainedPath(item.isDirectory() ? `${path}/${RUNTIME_GENERATION_FILE}` : path)) {
+      if (item.isDirectory()) {
+        const descriptor = JSON.parse(await readFile(resolve(directory, item.name, RUNTIME_GENERATION_FILE), "utf8"));
+        if (descriptor.generation !== item.name) throw new Error(`Runtime archive directory identity mismatch: ${path}`);
+      }
+      continue;
+    }
+    if (item.isDirectory()) await inventoryTree(resolve(directory, item.name), {sidecars, retainedOnly}, path + "/", files);
     else if (sidecars || !["deployment.json", "release-manifest.json", "checksums.txt"].includes(path)) {
       if (!item.isFile()) throw new Error(`Non-file in publication: ${path}`);
-      const contents = await readFile(resolve(directory, item.name));
-      files.push({path, bytes: contents.length, sha256: createHash("sha256").update(contents).digest("hex")});
+      files.push({path, ...await fileIdentity(resolve(directory, item.name))});
     }
   }
   return files.sort((a, b) => a.path.localeCompare(b.path, "en"));
 }
 async function artifactIdentities(artifact) {
-  return Promise.all(artifact.packageFiles.map(async path => {
-    const bytes = await readFile(artifact.resolveSource(path));
-    return {path, bytes: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex")};
-  }));
+  const files = [];
+  for (const path of artifact.packageFiles) files.push({path, ...await fileIdentity(artifact.resolveSource(path))});
+  return files;
 }
 
 try {
@@ -141,6 +155,7 @@ if (reactTarget) {
   // still required to match its release identity; arbitrary edits are not a
   // license to regenerate their hashes.
   for (const item of previousRelease.files) {
+    if (!retainedPath(item.path)) continue;
     if (item.path !== RUNTIME_MANIFEST_FILE && !isDeepStrictEqual(observed.get(item.path), item)) {
       throw new Error(`refresh source file differs from Release Manifest: ${item.path}`);
     }
@@ -173,7 +188,9 @@ if (reactTarget) {
   }
   await cp(root, candidate, {recursive: true, dereference: false, errorOnExist: true, force: false,
     mode: fsConstants.COPYFILE_FICLONE,
-    filter: source => basename(source) !== ".tmp" && !externalPayloads.has(source)});
+    filter: source => basename(source) !== ".tmp" && !externalPayloads.has(source) &&
+      retainedPath(relative(root, source).replaceAll("\\", "/") + `/${RUNTIME_GENERATION_FILE}`) &&
+      retainedPath(relative(root, source).replaceAll("\\", "/"))});
   await mkdir(resolve(candidate, ".tmp"));
 }
 
