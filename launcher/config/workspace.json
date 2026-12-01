@@ -39,6 +39,7 @@
     "th02": "ports/th02",
     "th04": "ports/th04",
     "th03": "ports/th03",
-    "thkkd": "ports/thkkd"
+    "thkkd": "ports/thkkd",
+    "thkkdmp": "ports/thkkd-mp"
   }
 }

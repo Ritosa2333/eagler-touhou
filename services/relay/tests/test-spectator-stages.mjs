@@ -17,6 +17,17 @@ test('TH13 uses its own protocol for confirmed spectator input and stage headers
   }
 });
 
+test('海恵堂两／三人旁观保留开局前缀和后续关卡标记',()=>{
+  const marker=COOPERATIVE_SPECTATOR_MARKERS.thkkdmp;assert.equal(marker,0x4b);
+  for(const count of [2,3]){
+    const stream=new SpectatorStageRelay(marker,count),root=event(marker,count,{frame:0,stage:0,schema:1});stream.accept(root);
+    for(let frame=0;frame<12;frame++){if(frame===6)assert.equal(stream.accept(event(marker,count,{frame,stage:1,serial:2,schema:1})),'stage-bookmark');stream.accept(input(marker,count,frame));}
+    assert.equal(stream.retainsRun,true);assert.equal(stream.history[0].equals(root),true);assert.equal(stream.frames,12);assert.equal(stream.history.length,14);assert.equal(stream.frameLimit,TH13_SPECTATOR_RUN_FRAMES);
+    assert.equal(stream.bootstrap().readUInt32LE(20),12);assert.equal(isSpectatorFrameForRoom('thkkdmp-test',input(marker,count,0),count),true);
+    const invalid=new SpectatorStageRelay(marker,count);assert.throws(()=>invalid.accept(event(marker,count,{frame:6,stage:1,schema:1})),/root missing/);
+  }
+});
+
 function event(marker, count, {kind = 1, frame = 600, stage = 4, serial = 1, checkpoint = 1, node = 2, slots = 1, schema = 7} = {}) {
   const b = Buffer.alloc(kind === 1 ? 44 : kind === 2 ? 40 : 32);
   b.set([69, marker, 83, 86, 2, kind, count, 0]);

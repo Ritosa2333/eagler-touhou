@@ -1596,7 +1596,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
       } catch (error) {feedback.playerStatus(t('fullscreen.switchFailed', {reason: errorText(error)}));}
     },
     getRuntime: () => runtime, getReplays: () => replays, getDiagnostics: () => diagnostics, getGameplayNetwork: () => gameplayNetwork,
-    async chooseReplayFile(product: ProductId) {if(product==='thkkd'){await importReplayFiles(await ports.pickFiles(replayImportAcceptFor(product)),product);return;}const file = await ports.pickFile(replayImportAcceptFor(product)); if (file) await importReplayFile(file, product);},
+    async chooseReplayFile(product: ProductId) {if(product==='thkkd'||product==='thkkdmp'){await importReplayFiles(await ports.pickFiles(replayImportAcceptFor(product)),product);return;}const file = await ports.pickFile(replayImportAcceptFor(product)); if (file) await importReplayFile(file, product);},
     accessTh09MatchReplay,
     async warnDiscouragedBrowser(isCurrent: () => boolean = () => true): Promise<boolean> {
       let dismissed = false; try {dismissed = storage?.getItem('browser-warning-dismissed') === '1';} catch {}

@@ -81,7 +81,13 @@ try {
       plans.push(plan);
     }
   }
-  assert.equal(plans.length, 33);
+  assert.equal(plans.length, 37);
+  const thkkd = plans.filter(plan => plan.game === 'thkkd');
+  assert.deepEqual(thkkd.map(plan => plan.variant), ['normal', 'multiplayer']);
+  assert.equal(thkkd[0].source, layout.path('thkkd'));
+  assert.equal(thkkd[1].source, layout.path('thkkdmp'));
+  assert.notEqual(thkkd[0].source, thkkd[1].source);
+  assert.equal(thkkd[1].steps[0].args[0], resolve(layout.path('thkkdmp'), 'scripts/build-eagler.mjs'));
   const th13 = plans.find(plan => plan.game === 'th13');
   assert.equal(th13.variant, 'normal');
   assert.equal(th13.source, layout.path('th13'));

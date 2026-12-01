@@ -24,6 +24,8 @@ struct SessionChannelConfig
     std::size_t bufferedLimit = 256 * 1024;
     std::size_t receiveBudget = 256;
     bool adonisPhase = false;
+    // 可选的乱序通道策略：提前到达的 READY 等待后续 HELLO / READY 重传。
+    bool retryEarlyReady = false;
     unsigned adonisPredictionFrames = 0;
 };
 

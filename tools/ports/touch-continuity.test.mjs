@@ -39,7 +39,7 @@ for(const directory of directories.filter(directory => !["ports/th01","ports/th0
  const families=[header,module,legacy,fighter,native05].filter(existsSync);
  assert.equal(families.length,1,`${directory}: register exactly one production input architecture`);
  const variants=targets().filter(target=>target.directory===directory).map(target=>target.variant).join('|');
- if(directory==='ports/thkkd'){
+ if(directory==='ports/thkkd'||directory==='ports/thkkd-mp'){
   test(directory+' held pointer resumes after native relocation',async()=>{
    const {Input}=await import(pathToFileURL(native05));
    for(const mode of ['touch','touch-unlimited']){

@@ -621,7 +621,19 @@ static void connection_recovery_keeps_captured_input(){
     for(unsigned i=0;i<2000;++i)mesh.pump(true);
     for(auto& peer:mesh.peers){CHECK(!peer->gate.CanStart());CHECK(peer->channel.Error()==SessionChannel::Failure::None);}
 }
+static void early_ready_waits_for_retransmitted_handshake(){
+    for(bool retry:{false,true}){
+        Mesh mesh(2);auto& p=*mesh.peers[0];SessionChannelConfig policy;policy.retryEarlyReady=retry;
+        p.channel.Clear();CHECK(p.channel.BeginSession(p.gate.Config(),0,policy));
+        std::vector<std::uint8_t> ready;CHECK(EncodeSessionPacket(mesh.peers[1]->gate.BuildPacket(SessionPhase::Ready),&ready));p.link.inbox.push_back(ready);
+        CHECK(p.channel.Pump(p.gate,p.core,0,false)==retry);
+        CHECK(!p.gate.PeerHello(1)&&!p.gate.PeerReady(1)&&!p.gate.CanStart());
+        if(!retry){CHECK(p.channel.Error()==SessionChannel::Failure::MalformedPacket);continue;}
+        mesh.barrier();CHECK(p.gate.CanStart());CHECK(p.core.LastSimulatedFrame()==INVALID_FRAME);
+    }
+}
 int main(){
+    early_ready_waits_for_retransmitted_handshake();
     future_capture_tail_remains_deliverable();
     connection_recovery_keeps_captured_input();
     lossy_three_peer_stream();retired_final_ack_echo();reliable_tail_repairs_blackout();

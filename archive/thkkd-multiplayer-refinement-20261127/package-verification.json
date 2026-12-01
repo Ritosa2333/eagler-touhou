@@ -1,0 +1,36 @@
+{
+  "schema": "thkkd/multiplayer-package-verification/1",
+  "result": "passed",
+  "date": "2026-11-27",
+  "sourceCommit": "354dfc98c17cce1de66b305e944f6203b5be7fb9",
+  "runtimeBuildId": "525b72f3cd491ed0d7c3856ba9da0b003eb80c0ebb1e3ab041ce0973aafac23a",
+  "runtimeFiles": 39,
+  "singleplayerFiles": 28,
+  "gameInventoryFiles": 722,
+  "packagedNodeAndRelaySteps": [
+    "包内Node启动网站和Relay",
+    "启动参数覆盖响应中的Relay地址且磁盘清单保持原字节",
+    "HTTP Runtime逐文件身份与正式导出检查",
+    "单机Runtime与本轮长录像受测构建逐文件相同",
+    "包内Relay真实WebSocket房间准备与开局",
+    "相同站点重复启动复用现有服务",
+    "队友使用自己的本地网页，停止后房主和Relay继续运行",
+    "端口冲突退出并保留原服务",
+    "停止命令清理本次网站与Relay"
+  ],
+  "packages": [
+    {
+      "path": "thkkd-multiplayer-source.zip",
+      "bytes": 74312333,
+      "sha256": "f4b283a1d7dac898ccb4f86112d1b9b08707df1909c6ca7a5f322293a2290797",
+      "entries": 4076
+    },
+    {
+      "path": "thkkd-multiplayer-local.zip",
+      "bytes": 77692043,
+      "sha256": "874a162bb50eaa51cdffd8faee855e39575c096e73c473cce2b158f9b1df23ca",
+      "entries": 723
+    }
+  ],
+  "noFilesChangedByStartup": true
+}

@@ -618,6 +618,7 @@ function maybeDeleteRun(room, runId, run) {
     String(room.lobby.startSerial) === String(runId)
   ) {
     run.ended = true;
+    if (room.id.startsWith('thkkdmp-') && !run.spectatorComplete) stopSpectatorStream(run);
     resetLobbyAfterRun(room);
   }
   if (run.clients.size !== 0 || run.signalClients.size !== 0 || run.spectatorClients.size !== 0)

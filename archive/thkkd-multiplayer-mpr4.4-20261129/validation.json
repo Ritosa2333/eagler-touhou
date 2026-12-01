@@ -1,0 +1,70 @@
+﻿{
+    "schema":  "thkkd/multiplayer-validation/1",
+    "date":  "2026-11-29",
+    "implementationBase":  "447a2138",
+    "scope":  "mpr4.4 联机断线处理、房间选项校验、网络诊断、局末原生保存、观战与启动器回归",
+    "runtime":  {
+                    "game":  "thkkd",
+                    "protocol":  "eagler-touhou/1",
+                    "variant":  "multiplayer",
+                    "buildId":  "d9e55533e009d04002648d29770ccdd578499a974c9218511e3738c9f8467107",
+                    "features":  {
+                                     "thprac":  false,
+                                     "languages":  false,
+                                     "focusHitbox":  false
+                                 }
+                },
+    "wasm":  {
+                 "bytes":  6471754,
+                 "sha256":  "4cd269e857c040b710af834a349b2f525ae7d0446e4a5f339abe257f50f8b2d4"
+             },
+    "singleplayer":  {
+                         "wasm":  {
+                                      "bytes":  6240476,
+                                      "sha256":  "c0e84d19314d49b2f6886d93109948d1f3eb6ba25abd5e349903674a18fee223"
+                                  },
+                         "runtime":  {
+                                         "game":  "thkkd",
+                                         "protocol":  "eagler-touhou/1",
+                                         "variant":  "normal",
+                                         "buildId":  "cfc860d7f88937618670ac708c0317b79ebca4cbaea404054957934f4830f989",
+                                         "features":  {
+                                                          "thprac":  false,
+                                                          "languages":  false,
+                                                          "focusHitbox":  false
+                                                      }
+                                     }
+                     },
+    "tests":  {
+                  "network-disconnect":  {
+                                             "category":  "T16",
+                                             "scope":  "RTC/Relay 各600帧；断线冻结、无自动录像、旁观尾帧",
+                                             "record":  "ports/thkkd-mp/build/network-disconnect/result.json",
+                                             "sha256":  "9de6eedfcff73a064a1101bcbd3baea0b90ae59433f94dfa466f7662402686a1"
+                                         },
+                  "launcher-disconnect":  {
+                                              "category":  "T16/T17/T18",
+                                              "scope":  "正式站点房间、观战、原生保存、断线连接窗口与不自动录像",
+                                              "record":  "ports/thkkd-mp/build/launcher-room-spectator-disconnect/result.json",
+                                              "sha256":  "686cb6edf8148b9166197b1ffd1e705d380b1a615d63c3df2acfa861a7131594"
+                                          },
+                  "network":  {
+                                  "category":  "T16",
+                                  "scope":  "两/三人、回滚/延迟、RTC/Relay 八组网络时序",
+                                  "record":  "ports/thkkd-mp/build/network/result.json",
+                                  "sha256":  "1c59dc7b2413d698300f67f1c93081c8428e5cbb07ad86c12ea2b2b67f8aa28b"
+                              },
+                  "terminal":  {
+                                   "category":  "T07/T17",
+                                   "scope":  "原生保存、结局/EX、断线截断",
+                                   "record":  "ports/thkkd-mp/build/multiplayer-terminal/result.json",
+                                   "sha256":  "fa3db156ce66fddd5567fb9b09e8641f74508b4e06a4cb890ce827c8eafe460b"
+                               },
+                  "room-options":  {
+                                       "category":  "T16",
+                                       "scope":  "房间与传输选项校验（node --test room-options.test.mjs）",
+                                       "record":  null,
+                                       "sha256":  null
+                                   }
+              }
+}

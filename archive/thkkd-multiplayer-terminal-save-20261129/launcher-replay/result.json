@@ -1,0 +1,76 @@
+{
+  "category": "T03/T04/T17",
+  "playerCount": 2,
+  "route": "rtc",
+  "withSpectator": false,
+  "scope": "正式站点多人录像选择器、多选导入、播放控制和文件管理",
+  "runtime": {
+    "game": "thkkd",
+    "protocol": "eagler-touhou/1",
+    "variant": "multiplayer",
+    "buildId": "d3a17d61880d5b604370ed60642dcdc4749f3dd5abbd2b753c1f0e285133bde5",
+    "features": {
+      "thprac": false,
+      "languages": false,
+      "focusHitbox": false
+    }
+  },
+  "steps": [
+    "复用已转换原版资源",
+    "从正式房间打开多人录像页面",
+    "真实多选文件选择器导入两份录像",
+    "第二份录像通过正式页面完整播放",
+    "展开多人参数并完整播放",
+    "尾帧停止、向后定位和重新播放",
+    "下载保持原字节",
+    "重命名和正在播放的文件关联",
+    "删除确认与刷新持久保存",
+    "刷新后重新载入保留的录像"
+  ],
+  "phase": "刷新后重新载入保留的录像",
+  "imported": [
+    "replay/thkkdmp-ai.thkkdmpr",
+    "replay/thkkdmp-second.thkkdmpr"
+  ],
+  "secondReplay": {
+    "encoding": "buttons",
+    "frames": 6000,
+    "ended": true
+  },
+  "playback": {
+    "kind": "replay",
+    "path": "replay/thkkdmp-ai.thkkdmpr",
+    "difficulty": 1,
+    "frame": 3600,
+    "total": 3600,
+    "ended": true,
+    "stage": 0,
+    "startStage": 0,
+    "startFrame": 0,
+    "paused": false,
+    "rate": 0,
+    "seeking": false,
+    "target": null,
+    "description": {
+      "name": "thkkdmp-ai.thkkdmpr",
+      "character": 0,
+      "shot": 0,
+      "difficulty": 1,
+      "mode": "multiplayer",
+      "players": 2,
+      "stages": [
+        {
+          "id": 0,
+          "label": "多人六面",
+          "score": null,
+          "frames": 3600
+        }
+      ],
+      "lastStage": 5
+    },
+    "fileRelocation": 1
+  },
+  "result": "passed",
+  "errors": [],
+  "relayLog": "Eagler Touhou netplay relay listening ws://127.0.0.1:18175 delay=0 jitter=0 dropEvery=0 dropFirstInput=0 dropInputLatest=off\nLOBBY JOIN room=thkkdmp-6828 client=c0kbq1jf1nf9l5d peers=1\nLOBBY LEAVE room=thkkdmp-6828 client=c0kbq1jf1nf9l5d\nLOBBY JOIN room=thkkdmp-6828 client=c0kbq1jf1nf9l5d peers=1\n"
+}

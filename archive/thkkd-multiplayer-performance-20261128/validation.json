@@ -1,0 +1,23 @@
+{
+  "schema": "thkkd/multiplayer-validation/1",
+  "date": "2026-11-28",
+  "branch": "thkkd-multiplayer",
+  "sourceCommit": "aab32735",
+  "mergedSingleCommit": "94d8b45e",
+  "wasmSha256": "c2908842efa2f1b13a8adaf6fe154a2d0bc7091402e6aa4a9a57249ea2de0972",
+  "aiProbeWasmSha256": "d2edd8ae8272f11dc02902feb31bae283118f429183e2863cf5e0b30f7b96c8f",
+  "t19": {
+    "result": "passed",
+    "normalReplacedWithLunatic": true,
+    "groups": [
+      {"players": 2, "difficulty": 3, "frames": 103773, "seconds": 856.756},
+      {"players": 3, "difficulty": 3, "frames": 91572, "seconds": 850.951},
+      {"players": 2, "difficulty": 4, "frames": 54962, "seconds": 438.961},
+      {"players": 3, "difficulty": 4, "frames": 49574, "seconds": 528.363}
+    ]
+  },
+  "unitTests": {"passed": 42, "failed": 0},
+  "projectCheck": {"variant": "multiplayer", "passed": 9, "total": 9},
+  "browserSmoke": "passed",
+  "indexedMemoryDifferential": "failed: stale test expects removed bounds-fault semantics"
+}

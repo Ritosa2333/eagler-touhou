@@ -17,6 +17,8 @@ import {
 const root = resolve(process.argv[2] || ".");
 const port = Number.parseInt(process.argv[3] || process.env.EAGLER_TOUHOU_PORT || "8130", 10);
 const host = process.env.EAGLER_TOUHOU_HOST || "127.0.0.1";
+const relayOverride = process.env.EAGLER_TOUHOU_NETPLAY_RELAY ? new URL(process.env.EAGLER_TOUHOU_NETPLAY_RELAY) : null;
+if (relayOverride && (!['ws:', 'wss:'].includes(relayOverride.protocol) || relayOverride.username || relayOverride.password || relayOverride.hash)) throw new Error('invalid Relay override');
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("invalid port");
 const rootInfo = await stat(root);
 if (!rootInfo.isDirectory()) throw new Error(`site root is not a directory: ${root}`);
@@ -48,6 +50,17 @@ const server = createServer(async (request, response) => {
     }
     if (info.isDirectory()) { file = resolve(file, "index.html"); info = await stat(file); }
     if (!info.isFile()) throw new Error("not a file");
+
+    if (relayOverride && ['/site-manifest.json', '/host-manifest.json'].includes(pathname)) {
+      const manifest = JSON.parse(await readFile(file, 'utf8'));
+      if (manifest.protocol === 'eagler-touhou/1' && manifest.shared?.netplayRelay !== relayOverride.href) {
+        manifest.shared = {...manifest.shared, netplayRelay: relayOverride.href};
+        const bytes = Buffer.from(JSON.stringify(manifest, null, 2) + '\n');
+        response.writeHead(200, {'Content-Type': 'application/json; charset=utf-8', 'Content-Length': bytes.length, 'Cache-Control': 'no-store'});
+        response.end(request.method === 'HEAD' ? undefined : bytes);
+        return;
+      }
+    }
 
     const tag = etag(info);
     const commonHeaders = {
@@ -94,6 +107,7 @@ server.once("error", async error => {
   if (error.code === "EADDRINUSE") {
     try {
       const expected = JSON.parse(await readFile(resolve(root, "site-manifest.json"), "utf8"));
+      if (relayOverride) expected.shared = {...expected.shared, netplayRelay: relayOverride.href};
       const response = await fetch(new URL("site-manifest.json", address), {
         signal: AbortSignal.timeout(2000), redirect: "error", cache: "no-store",
       });

@@ -2652,5 +2652,7 @@
   "thkkd_character_reimu": "博麗霊夢",
   "thkkd_character_marisa": "霧雨魔理沙",
   "thkkd_character_sanae": "東風谷早苗",
-  "thkkd_progress_oneCredit": "ノーコンティニュークリア"
+  "thkkd_progress_oneCredit": "ノーコンティニュークリア",
+  "game_title_thkkdmp": "東方海恵堂 マルチプレイ",
+  "multiplayer_loadout_sanaeC": "早苗 C"
 }

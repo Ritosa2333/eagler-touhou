@@ -1,0 +1,24 @@
+{
+  "schema": "thkkd/multiplayer-replay-version-validation/1",
+  "date": "2026-11-29",
+  "branch": "thkkd-multiplayer",
+  "replayVersion": "0.4",
+  "build": {
+    "wasmSha256": "c2908842efa2f1b13a8adaf6fe154a2d0bc7091402e6aa4a9a57249ea2de0972",
+    "loaderBytes": 174976,
+    "loaderSha256": "9d3fb24ed8c270455380b86789917ee617ebe602a81e84e600dffbd9ca17fc67"
+  },
+  "tests": {
+    "unit": {"passed": 43, "failed": 0},
+    "t17": {"result": "passed", "groups": 4, "framesPerGroup": 600},
+    "launcherReplay": {"result": "passed", "steps": 10},
+    "projectCheck": {"variant": "multiplayer", "passed": 9, "total": 9}
+  },
+  "format": {
+    "extension": ".thkkdmpr",
+    "schema": "thkkd/multiplayer-replay/1",
+    "version": "0.4",
+    "storesBuildId": false,
+    "mismatch": "reject"
+  }
+}

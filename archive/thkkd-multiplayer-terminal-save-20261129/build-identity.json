@@ -1,0 +1,22 @@
+﻿{
+    "runtime":  {
+                    "game":  "thkkd",
+                    "protocol":  "eagler-touhou/1",
+                    "variant":  "multiplayer",
+                    "buildId":  "d3a17d61880d5b604370ed60642dcdc4749f3dd5abbd2b753c1f0e285133bde5",
+                    "features":  {
+                                     "thprac":  false,
+                                     "languages":  false,
+                                     "focusHitbox":  false
+                                 }
+                },
+    "wasm":  {
+                 "bytes":  6471754,
+                 "sha256":  "4cd269e857c040b710af834a349b2f525ae7d0446e4a5f339abe257f50f8b2d4"
+             },
+    "mjs":  {
+                "bytes":  176398,
+                "sha256":  "c8a7e6c7d6d1a35505c1c08c15da20bb286941625db4c0c66f0449a5f5b87093"
+            },
+    "site":  "ports/thkkd-mp/build/site-terminal-save-20261129"
+}

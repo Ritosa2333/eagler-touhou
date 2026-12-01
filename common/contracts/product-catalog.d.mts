@@ -40,6 +40,8 @@ export declare const PRODUCT_GAMES: Readonly<{
         touchFire:Readonly<{mode:'toggle';labelKey:'touch.tapToggle'}>;
         support:Readonly<{highRefreshRate:true;sourceRepository:string}>;
         replay:Readonly<{prefix:'thkkd';extensions:readonly ['rpy'];naming:'filename'}>;
+        multiplayerRuntime:'./runtime/thkkd/multiplayer/thkkd.html';
+        multiplayer:Readonly<MultiplayerProductConfig>;
         features:Readonly<{thprac:false;languages:false;focusHitbox:false}>;
     }>;
     th01: Readonly<{
@@ -1120,6 +1122,7 @@ export interface MultiplayerInputTimingConfig {
     manualDelayLimit?: number;
 }
 export interface MultiplayerProductConfig {
+    replay?: Readonly<{prefix: string; extensions: readonly string[]; naming: 'filename'}>;
     challengeMode?: boolean;
     challengeKeepBullets?: boolean;
     relaySourceEnvelope?: boolean;

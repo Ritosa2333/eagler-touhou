@@ -1,0 +1,41 @@
+{
+  "category": "T07/T16/T17/T18",
+  "build": {
+    "game": "thkkd",
+    "protocol": "eagler-touhou/1",
+    "variant": "multiplayer",
+    "buildId": "ecacc7932764617e8ab522aaa879eb273c091a1286d56fa91091182873c1b3cc",
+    "features": {
+      "thprac": false,
+      "languages": false,
+      "focusHitbox": false
+    }
+  },
+  "rows": [
+    {
+      "route": "rtc",
+      "frames": 600,
+      "digest": "7c1914432963f7bc495bdf0d1f5ec364819bb0189514e7711e8de178e425fcc2",
+      "playerSavedConfirmedPrefix": true,
+      "viewerRetainedTail": true,
+      "pausedAudio": true,
+      "byteExact": true,
+      "replayExact": true,
+      "result": "passed"
+    },
+    {
+      "route": "relay",
+      "frames": 600,
+      "digest": "7c1914432963f7bc495bdf0d1f5ec364819bb0189514e7711e8de178e425fcc2",
+      "playerSavedConfirmedPrefix": true,
+      "viewerRetainedTail": true,
+      "pausedAudio": true,
+      "byteExact": true,
+      "replayExact": true,
+      "result": "passed"
+    }
+  ],
+  "result": "passed",
+  "errors": [],
+  "relayLog": "Eagler Touhou netplay relay listening ws://127.0.0.1:61041 delay=0 jitter=0 dropEvery=0 dropFirstInput=0 dropInputLatest=off\nLOBBY JOIN room=thkkdmp-70000001 client=client_1_0 peers=1\nLOBBY JOIN room=thkkdmp-70000001 client=client_1_1 peers=2\nJOIN room=thkkdmp-70000001 run=1 player=0 peers=1\nJOIN room=thkkdmp-70000001 run=1 player=1 peers=2\nSIGNAL JOIN room=thkkdmp-70000001 run=1 player=0 peers=1\nSIGNAL JOIN room=thkkdmp-70000001 run=1 player=1 peers=2\nROUTE room=thkkdmp-70000001 run=1 mode=rtc\nLEAVE room=thkkdmp-70000001 run=1 player=1\nSPECTATOR SESSION room=thkkdmp-70000001 run=1 generation=0\nLOBBY JOIN room=thkkdmp-70000001 client=viewer_1 peers=3\nSPECTATOR JOIN room=thkkdmp-70000001 run=1 client=viewer_1\nSIGNAL LEAVE room=thkkdmp-70000001 run=1 player=0\nLEAVE room=thkkdmp-70000001 run=1 player=0\nSIGNAL LEAVE room=thkkdmp-70000001 run=1 player=1\nSPECTATOR LEAVE room=thkkdmp-70000001 run=1 client=viewer_1\nLOBBY JOIN room=thkkdmp-70000002 client=client_2_0 peers=1\nLOBBY JOIN room=thkkdmp-70000002 client=client_2_1 peers=2\nJOIN room=thkkdmp-70000002 run=1 player=1 peers=1\nJOIN room=thkkdmp-70000002 run=1 player=0 peers=2\nSIGNAL JOIN room=thkkdmp-70000002 run=1 player=1 peers=1\nSIGNAL JOIN room=thkkdmp-70000002 run=1 player=0 peers=2\nROUTE room=thkkdmp-70000002 run=1 mode=relay\nSIGNAL LEAVE room=thkkdmp-70000002 run=1 player=0\nSIGNAL LEAVE room=thkkdmp-70000002 run=1 player=1\nSPECTATOR SESSION room=thkkdmp-70000002 run=1 generation=0\nLOBBY JOIN room=thkkdmp-70000002 client=viewer_2 peers=3\nSPECTATOR JOIN room=thkkdmp-70000002 run=1 client=viewer_2\nLEAVE room=thkkdmp-70000002 run=1 player=0\nLEAVE room=thkkdmp-70000002 run=1 player=1\nSPECTATOR LEAVE room=thkkdmp-70000002 run=1 client=viewer_2\n"
+}

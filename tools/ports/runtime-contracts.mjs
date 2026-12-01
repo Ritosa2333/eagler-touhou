@@ -50,7 +50,9 @@ export function checkRuntimeSource({game, variant, product, directory, nativeFil
       execFileSync(process.execPath,['--test',resolve(root,directory,'tests/extensions.test.mjs')],{cwd:resolve(root,directory),encoding:'utf8',windowsHide:true});
     }),result('native-gamepad',['INPUT-04'],[...files,'src/platform/web/WebHost.cpp'],()=>{
       assert.match(native,/thkkd_keys/);assert.match(source,/this\.input\.sample\(output\)/);assert.match(source,/__eaglerGamepadInputBridge\?\.sample\(0\)/);
-      assert.match(source,/createBrowserKeyboard/);assert.match(native,/case 0x43da40:out\.eax=browser\(r\)/);assert.match(source,/case 0x43da40:return this\.input\.padState\(\)/);
+      assert.match(source,/createBrowserKeyboard/);
+      assert.match(native,variant==='multiplayer'?/case 0x43da40:out\.eax=virtual_input\?0:browser\(r\)/:/case 0x43da40:out\.eax=browser\(r\)/);
+      assert.match(source,/case 0x43da40:return this\.input\.padState\(\)/);
       execFileSync(process.execPath,['--test','--test-name-pattern=手柄语义输入|公共键盘 Enter',resolve(root,directory,'tests/extensions.test.mjs')],{cwd:resolve(root,directory),encoding:'utf8',windowsHide:true});
     })];
   }

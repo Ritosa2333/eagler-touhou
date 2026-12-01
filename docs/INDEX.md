@@ -1,6 +1,6 @@
 # 文档总表
 
-共 705 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
+共 732 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
 
 项目说明按当前目录重写；许可证保留原文，生成报告由各自工具更新。原有 498 份 Markdown 的逐篇去向见[旧文档去向](history/INDEX.md)。
 
@@ -63,6 +63,7 @@
 | 作品入口 | [ports/th17/README.md](../ports/th17/README.md) | TH17 · 东方鬼形兽 |
 | 作品入口 | [ports/th19/README.md](../ports/th19/README.md) | 东方兽王园 TH19 |
 | 作品入口 | [ports/th20/README.md](../ports/th20/README.md) | TH20 · 东方锦上京 |
+| 作品入口 | [ports/thkkd-mp/README.md](../ports/thkkd-mp/README.md) | 東方海恵堂联机版 |
 | 作品入口 | [ports/thkkd/README.md](../ports/thkkd/README.md) | thkkd（東方海恵堂） |
 | 作品适配表 | [ports/th01/ADAPTATION.md](../ports/th01/ADAPTATION.md) | th01 适配检查 |
 | 作品适配表 | [ports/th02/ADAPTATION.md](../ports/th02/ADAPTATION.md) | th02 适配检查 |
@@ -91,6 +92,7 @@
 | 作品适配表 | [ports/th17/ADAPTATION.md](../ports/th17/ADAPTATION.md) | th17 适配检查 |
 | 作品适配表 | [ports/th19/ADAPTATION.md](../ports/th19/ADAPTATION.md) | th19 适配检查 |
 | 作品适配表 | [ports/th20/ADAPTATION.md](../ports/th20/ADAPTATION.md) | th20 适配检查 |
+| 作品适配表 | [ports/thkkd-mp/ADAPTATION.md](../ports/thkkd-mp/ADAPTATION.md) | thkkd MP 适配检查 |
 | 作品适配表 | [ports/thkkd/ADAPTATION.md](../ports/thkkd/ADAPTATION.md) | thkkd 适配检查 |
 | 作品源码文档 | [ports/th01/README-NETPLAY.md](../ports/th01/README-NETPLAY.md) | 原生移植版 UDP 联机 |
 | 作品源码文档 | [ports/th01/README-PUBLIC.md](../ports/th01/README-PUBLIC.md) | 公网联机 |
@@ -252,6 +254,14 @@
 | 作品源码文档 | [ports/th19/docs/DEVELOPMENT.md](../ports/th19/docs/DEVELOPMENT.md) | TH19 开发与构建 |
 | 作品源码文档 | [ports/th19/docs/REPLAY.md](../ports/th19/docs/REPLAY.md) | 旁观与扩展录像 |
 | 作品源码文档 | [ports/th20/docs/DEVELOPMENT.md](../ports/th20/docs/DEVELOPMENT.md) | TH20 开发指南 |
+| 作品源码文档 | [ports/thkkd-mp/THIRD_PARTY.md](../ports/thkkd-mp/THIRD_PARTY.md) | 第三方依赖与资源 |
+| 作品源码文档 | [ports/thkkd-mp/docs/DEVELOPMENT.md](../ports/thkkd-mp/docs/DEVELOPMENT.md) | 海恵堂多人开发 |
+| 作品源码文档 | [ports/thkkd-mp/docs/LOCAL_RUN.md](../ports/thkkd-mp/docs/LOCAL_RUN.md) | 東方海恵堂网页联机本地版 |
+| 作品源码文档 | [ports/thkkd-mp/docs/MULTIPLAYER_RULES.md](../ports/thkkd-mp/docs/MULTIPLAYER_RULES.md) | 海恵堂联机规则 |
+| 作品源码文档 | [ports/thkkd-mp/docs/PERFORMANCE.md](../ports/thkkd-mp/docs/PERFORMANCE.md) | 网页性能与兼容验证 |
+| 作品源码文档 | [ports/thkkd-mp/docs/RENDERING.md](../ports/thkkd-mp/docs/RENDERING.md) | 网页显示与原作对照 |
+| 作品源码文档 | [ports/thkkd-mp/docs/architecture.md](../ports/thkkd-mp/docs/architecture.md) | 多人架构 |
+| 作品源码文档 | [ports/thkkd-mp/docs/packaging.md](../ports/thkkd-mp/docs/packaging.md) | 资源与打包 |
 | 作品源码文档 | [ports/thkkd/THIRD_PARTY.md](../ports/thkkd/THIRD_PARTY.md) | 第三方依赖与资源 |
 | 作品源码文档 | [ports/thkkd/docs/DEVELOPMENT.md](../ports/thkkd/docs/DEVELOPMENT.md) | 网页单机开发 |
 | 作品源码文档 | [ports/thkkd/docs/PERFORMANCE.md](../ports/thkkd/docs/PERFORMANCE.md) | 网页性能与兼容验证 |
@@ -346,6 +356,7 @@
 | 迁移记录 | [docs/migration/th13mp-derivation-20261108.md](migration/th13mp-derivation-20261108.md) | th13-mp 目录来源登记（仓内派生） |
 | 迁移记录 | [docs/migration/th17-subtree-20261106.md](migration/th17-subtree-20261106.md) | TH17 普通版与多人版目录历史 |
 | 迁移记录 | [docs/migration/thkkd-file-import-20261126.md](migration/thkkd-file-import-20261126.md) | 海惠堂单机文件导入 |
+| 迁移记录 | [docs/migration/thkkd-multiplayer-local.md](migration/thkkd-multiplayer-local.md) | 海恵堂多人版来源与同步 |
 | 历史记录 | [archive/README.md](../archive/README.md) | 历史记录 |
 | 历史记录 | [archive/hk-mirror-relay-20261028/deployment.md](../archive/hk-mirror-relay-20261028/deployment.md) | 香港镜像与统一 Relay 入口 ｜ 2026-10-28 |
 | 历史记录 | [archive/main-refresh-20261028/README.md](../archive/main-refresh-20261028/README.md) | 主线发布与镜像一致性 |
@@ -525,6 +536,17 @@
 | 历史记录 | [archive/thkkd-high-refresh-20261127/README.md](../archive/thkkd-high-refresh-20261127/README.md) | 東方海恵堂高刷新率与插帧 |
 | 历史记录 | [archive/thkkd-import-20261126/CHANGES.md](../archive/thkkd-import-20261126/CHANGES.md) | 本轮改动文件 |
 | 历史记录 | [archive/thkkd-import-20261126/README.md](../archive/thkkd-import-20261126/README.md) | 海惠堂单机接入验证 |
+| 历史记录 | [archive/thkkd-multiplayer-core-20261127/README.md](../archive/thkkd-multiplayer-core-20261127/README.md) | 海恵堂多人核心阶段验收 |
+| 历史记录 | [archive/thkkd-multiplayer-delivery-20261127/README.md](../archive/thkkd-multiplayer-delivery-20261127/README.md) | 海恵堂联机本地交付验收 |
+| 历史记录 | [archive/thkkd-multiplayer-live-disconnect-20261129/README.md](../archive/thkkd-multiplayer-live-disconnect-20261129/README.md) | 海恵堂联机对局中断线处理验收（2026-11-29） |
+| 历史记录 | [archive/thkkd-multiplayer-mpr4.4-20261129/README.md](../archive/thkkd-multiplayer-mpr4.4-20261129/README.md) | 海恵堂联机 mpr4.4 交付验收（2026-11-29） |
+| 历史记录 | [archive/thkkd-multiplayer-performance-20261128/README.md](../archive/thkkd-multiplayer-performance-20261128/README.md) | 海惠堂联机版热路径同步与 T19 Lunatic 验收（2026-11-28） |
+| 历史记录 | [archive/thkkd-multiplayer-playability-20261127/README.md](../archive/thkkd-multiplayer-playability-20261127/README.md) | 海恵堂多人旁观与自然通关验收 |
+| 历史记录 | [archive/thkkd-multiplayer-refinement-20261127/README.md](../archive/thkkd-multiplayer-refinement-20261127/README.md) | 東方海恵堂联机 mp-r2 验收 |
+| 历史记录 | [archive/thkkd-multiplayer-replay-version-20261129/README.md](../archive/thkkd-multiplayer-replay-version-20261129/README.md) | 海惠堂联机 Replay 版本 0.4 验收（2026-11-29） |
+| 历史记录 | [archive/thkkd-multiplayer-rollback-20261127/README.md](../archive/thkkd-multiplayer-rollback-20261127/README.md) | 海恵堂多人回滚与录像验收 |
+| 历史记录 | [archive/thkkd-multiplayer-terminal-save-20261129/README.md](../archive/thkkd-multiplayer-terminal-save-20261129/README.md) | 海恵堂联机终局收尾与原生录像保存验收（2026-11-29） |
+| 历史记录 | [archive/thkkd-multiplayer-terminal-save-20261129/测试清单.md](../archive/thkkd-multiplayer-terminal-save-20261129/测试清单.md) | 测试清单（源码验收，未重新打包） |
 | 历史记录 | [archive/thkkd-native-render-20261202/README.md](../archive/thkkd-native-render-20261202/README.md) | 海惠堂单机原生渲染、录像格式与移动端触控验证 · 2026-12-02 |
 | 历史记录 | [archive/thkkd-original-import-20261126/CHANGES.md](../archive/thkkd-original-import-20261126/CHANGES.md) | 原版资源导入改动文件 |
 | 历史记录 | [archive/thkkd-original-import-20261126/README.md](../archive/thkkd-original-import-20261126/README.md) | 海惠堂原版资源导入 |
@@ -695,6 +717,11 @@
 | 许可证与声明 | [ports/th17/portable/sdl/third_party/miniaudio.LICENSE](../ports/th17/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
 | 许可证与声明 | [ports/th19/portable/sdl/third_party/miniaudio.LICENSE](../ports/th19/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
 | 许可证与声明 | [ports/th20/portable/sdl/third_party/miniaudio.LICENSE](../ports/th20/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
+| 许可证与声明 | [ports/thkkd-mp/tests/vendor/avoidance-ai/LICENSE](../ports/thkkd-mp/tests/vendor/avoidance-ai/LICENSE) | LICENSE |
+| 许可证与声明 | [ports/thkkd-mp/third_party/FFmpeg-WASM-LICENSE.txt](../ports/thkkd-mp/third_party/FFmpeg-WASM-LICENSE.txt) | MIT License |
+| 许可证与声明 | [ports/thkkd-mp/third_party/GARbro-LICENSE.txt](../ports/thkkd-mp/third_party/GARbro-LICENSE.txt) | DXA 格式与压缩算法参考 |
+| 许可证与声明 | [ports/thkkd-mp/third_party/OFL-Unifont.txt](../ports/thkkd-mp/third_party/OFL-Unifont.txt) | OFL Unifont |
+| 许可证与声明 | [ports/thkkd-mp/third_party/UPNG-LICENSE.txt](../ports/thkkd-mp/third_party/UPNG-LICENSE.txt) | MIT License |
 | 许可证与声明 | [ports/thkkd/third_party/FFmpeg-WASM-LICENSE.txt](../ports/thkkd/third_party/FFmpeg-WASM-LICENSE.txt) | MIT License |
 | 许可证与声明 | [ports/thkkd/third_party/GARbro-LICENSE.txt](../ports/thkkd/third_party/GARbro-LICENSE.txt) | DXA 格式与压缩算法参考 |
 | 许可证与声明 | [ports/thkkd/third_party/OFL-Unifont.txt](../ports/thkkd/third_party/OFL-Unifont.txt) | OFL Unifont |

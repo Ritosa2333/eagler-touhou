@@ -54,6 +54,8 @@ const TH08_MULTIPLAYER_LOADOUTS = Object.freeze([
 ]);
 const TH10_MULTIPLAYER_LOADOUTS = Object.freeze([REIMU_A, REIMU_B, REIMU_C, MARISA_A, MARISA_B, MARISA_C]);
 const TH11_MULTIPLAYER_LOADOUTS = Object.freeze([REIMU_A, REIMU_B, REIMU_C, MARISA_A, MARISA_B, MARISA_C]);
+const THKKD_MULTIPLAYER_LOADOUTS = Object.freeze([...TH11_MULTIPLAYER_LOADOUTS,
+    ...['A','B','C'].map((suffix,shot)=>Object.freeze({labelKey:`multiplayer.loadout.sanae${suffix}`,glyph:'早',character:2,shot}))]);
 const TH12_MULTIPLAYER_LOADOUTS = Object.freeze([REIMU_A, REIMU_B, MARISA_A, MARISA_B,
     Object.freeze({ labelKey: "multiplayer.loadout.sanaeA", glyph: "早", character: 2, shot: 0 }),
     Object.freeze({ labelKey: "multiplayer.loadout.sanaeB", glyph: "早", character: 2, shot: 1 })]);
@@ -109,6 +111,13 @@ export const PRODUCT_GAMES = Object.freeze({
         musicCapabilities:Object.freeze({midi:false}),musicRuntime:Object.freeze({localOggConfigureMode:'runtime-selection',embeddedOgg:true}),touchFire:TOGGLE_TOUCH_FIRE,
         support:Object.freeze({highRefreshRate:true,sourceRepository:'https://github.com/Renko2333/thkkd'}),
         replay:Object.freeze({prefix:'thkkd',extensions:Object.freeze(['rpy']),naming:'filename'}),
+        multiplayerRuntime:'./runtime/thkkd/multiplayer/thkkd.html',
+        multiplayer:Object.freeze({titleKey:'game.title.thkkdmp',gameplay:'cooperative',
+            replay:Object.freeze({prefix:'thkkdmp',extensions:Object.freeze(['thkkdmpr']),naming:'filename'}),
+            playerCounts:STANDARD_MULTIPLAYER_PLAYER_COUNTS,difficulties:STANDARD_MULTIPLAYER_DIFFICULTIES,
+            loadouts:THKKD_MULTIPLAYER_LOADOUTS,peerTransportGlobal:'__thkkdPeerTransport',
+            spectator:true,titleRoomEntry:false,
+            inputTiming:Object.freeze({rollbackLimit:12,sendPredictionLimit:12,measuredStartup:true,manualDelayLimit:9})}),
         features:Object.freeze({thprac:false,languages:false,focusHitbox:false}),
     }),
     th01: Object.freeze({

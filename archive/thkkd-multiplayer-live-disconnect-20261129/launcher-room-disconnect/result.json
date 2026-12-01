@@ -1,0 +1,142 @@
+{
+  "category": "T05/T07/T08/T12/T16/T17/T18",
+  "playerCount": 2,
+  "route": "rtc",
+  "withSpectator": true,
+  "scope": "正式站点房间控件、复用已转换本地 DATA、原生暂停返回与再次开局",
+  "runtime": {
+    "game": "thkkd",
+    "protocol": "eagler-touhou/1",
+    "variant": "multiplayer",
+    "buildId": "d9e55533e009d04002648d29770ccdd578499a974c9218511e3738c9f8467107",
+    "features": {
+      "thprac": false,
+      "languages": false,
+      "focusHitbox": false
+    }
+  },
+  "steps": [
+    "P1安装已转换资源",
+    "P1进入海恵堂房间",
+    "P2安装已转换资源",
+    "P2进入海恵堂房间",
+    "正式房间同步开局",
+    "完整旁观入口与时间轴",
+    "原生暂停菜单同步返回",
+    "旁观尾帧与保存按钮",
+    "同一房间再次开局",
+    "中途断开显示联机连接窗口"
+  ],
+  "phase": "中途断开显示联机连接窗口",
+  "room": "4229",
+  "first": [
+    {
+      "options": {
+        "count": 2,
+        "host": 0,
+        "difficulty": 1,
+        "seed": 4229,
+        "selections": [
+          0,
+          0
+        ],
+        "challenge": false
+      },
+      "status": {
+        "ready": true,
+        "delay": 0,
+        "last": 179,
+        "confirmed": 179,
+        "rollback": 4294967295,
+        "captured": 180,
+        "sent": 352,
+        "received": 350,
+        "repairs": 1,
+        "mode": 0,
+        "calibrating": false,
+        "finishing": false,
+        "retired": false,
+        "disconnected": false,
+        "route": "rtc",
+        "rollbacks": 0,
+        "maxRollback": 0,
+        "resimulated": 0
+      },
+      "local": 0,
+      "saveRoot": "/savesthkkd-multiplayer"
+    },
+    {
+      "options": {
+        "count": 2,
+        "host": 0,
+        "difficulty": 1,
+        "seed": 4229,
+        "selections": [
+          0,
+          0
+        ],
+        "challenge": false
+      },
+      "status": {
+        "ready": true,
+        "delay": 0,
+        "last": 180,
+        "confirmed": 179,
+        "rollback": 4294967295,
+        "captured": 181,
+        "sent": 352,
+        "received": 352,
+        "repairs": 1,
+        "mode": 0,
+        "calibrating": false,
+        "finishing": false,
+        "retired": false,
+        "disconnected": false,
+        "route": "rtc",
+        "rollbacks": 0,
+        "maxRollback": 0,
+        "resimulated": 0
+      },
+      "local": 1,
+      "saveRoot": "/savesthkkd-multiplayer"
+    }
+  ],
+  "spectator": {
+    "timeline": true,
+    "paused": true,
+    "seeked": true,
+    "returnedLive": true,
+    "fullTail": true,
+    "savedByteExact": true,
+    "bytes": 6246
+  },
+  "resourceReused": [
+    true,
+    true
+  ],
+  "saved": [
+    [
+      {
+        "path": "replay/mp-A.thkkdmpr",
+        "size": 6265,
+        "mtime": 1795906318619
+      }
+    ],
+    [
+      {
+        "path": "replay/mp-A.thkkdmpr",
+        "size": 6265,
+        "mtime": 1795906320019
+      }
+    ]
+  ],
+  "disconnectWindow": {
+    "title": "联机连接已断开",
+    "frozen": true,
+    "returnedToRoom": true,
+    "noErrorToast": true
+  },
+  "result": "passed",
+  "errors": [],
+  "relayLog": "Eagler Touhou netplay relay listening ws://127.0.0.1:18175 delay=0 jitter=0 dropEvery=0 dropFirstInput=0 dropInputLatest=off\nLOBBY JOIN room=thkkdmp-4229 client=c191nkoy10ewrsa peers=1\nLOBBY JOIN room=thkkdmp-4229 client=c0oks5ni06cicq7 peers=2\nJOIN room=thkkdmp-4229 run=1 player=1 peers=1\nJOIN room=thkkdmp-4229 run=1 player=0 peers=2\nSIGNAL JOIN room=thkkdmp-4229 run=1 player=0 peers=1\nSIGNAL JOIN room=thkkdmp-4229 run=1 player=1 peers=2\nROUTE room=thkkdmp-4229 run=1 mode=rtc\nLEAVE room=thkkdmp-4229 run=1 player=1\nSPECTATOR SESSION room=thkkdmp-4229 run=1 generation=0\nLOBBY JOIN room=thkkdmp-4229 client=c135oypr04f7ckz peers=3\nSPECTATOR JOIN room=thkkdmp-4229 run=1 client=c135oypr04f7ckz\nSPECTATOR STOP room=thkkdmp-4229 run=1 source=host-upload ended=true viewers=1\nSIGNAL LEAVE room=thkkdmp-4229 run=1 player=0\nLEAVE room=thkkdmp-4229 run=1 player=0\nSIGNAL LEAVE room=thkkdmp-4229 run=1 player=1\nLOBBY LEAVE room=thkkdmp-4229 client=c135oypr04f7ckz\nSPECTATOR LEAVE room=thkkdmp-4229 run=1 client=c135oypr04f7ckz\nJOIN room=thkkdmp-4229 run=2 player=1 peers=1\nJOIN room=thkkdmp-4229 run=2 player=0 peers=2\nSIGNAL JOIN room=thkkdmp-4229 run=2 player=1 peers=1\nSIGNAL JOIN room=thkkdmp-4229 run=2 player=0 peers=2\nROUTE room=thkkdmp-4229 run=2 mode=rtc\nLEAVE room=thkkdmp-4229 run=2 player=1\nSPECTATOR SESSION room=thkkdmp-4229 run=2 generation=0\nSIGNAL LEAVE room=thkkdmp-4229 run=2 player=0\nLEAVE room=thkkdmp-4229 run=2 player=0\nSIGNAL LEAVE room=thkkdmp-4229 run=2 player=1\n"
+}

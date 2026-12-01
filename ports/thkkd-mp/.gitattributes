@@ -1,0 +1,3 @@
+# 固定第三方源码和许可保留上游字节。
+tests/vendor/avoidance-ai/** -text whitespace=-blank-at-eol
+third_party/** -text whitespace=-blank-at-eol

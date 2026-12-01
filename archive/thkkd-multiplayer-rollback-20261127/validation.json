@@ -1,0 +1,4788 @@
+{
+  "schema": "thkkd/multiplayer-rollback-validation/1",
+  "date": "2026-11-27",
+  "stage": "多人回滚、确认提交、真实通道与独立录像",
+  "sourceBase": "74d23342a623ab8591e1945e96dc5e6b5d1fd75d",
+  "runtime": {
+    "game": "thkkd",
+    "protocol": "eagler-touhou/1",
+    "variant": "multiplayer",
+    "buildId": "eff135bdb9701271a0d904d84a98b5d166c8d17678cf17190546be9522be011f",
+    "features": {
+      "thprac": false,
+      "languages": false,
+      "focusHitbox": false
+    }
+  },
+  "compiledInputsSha256": "cbd253ad09e88467946c9c53b0a1230dc961b2da3d753d38aa1c798efc505ed6",
+  "binaries": {
+    "thkkd.mjs": {
+      "bytes": 158453,
+      "sha256": "9621d5487ac78be78c066438b5da4a40c6f32fa123971270f06e3195a55e3a93"
+    },
+    "thkkd.wasm": {
+      "bytes": 6411494,
+      "sha256": "646e1441d505221c54611b90bb6a7f097fa8bf5c6f9e6957b759ab014cfe12d7"
+    }
+  },
+  "rules": {
+    "schema": "thkkd/multiplayer-rules/1",
+    "version": 1,
+    "logicHz": 60,
+    "precisionBits": 24,
+    "players": [
+      2,
+      3
+    ],
+    "characters": 3,
+    "weapons": 3,
+    "rollbackFrames": 12,
+    "lifeCap": 8,
+    "bombCap": 8,
+    "powerCap": 400,
+    "powerGift": 100,
+    "oxygenThreshold": 64,
+    "hydrogenThreshold": 384,
+    "hydrogenRemainderByDifficulty": [
+      160,
+      128,
+      96,
+      64,
+      96
+    ],
+    "damageDenominator": 12,
+    "damageNumerators": [
+      12,
+      9,
+      8
+    ],
+    "transferTaps": 5,
+    "transferWindow": 24,
+    "transferRadius": 20,
+    "wipeWaitFrames": 180,
+    "deathbombMultiplier": 2,
+    "revivePower": 200,
+    "rescueInvulnerableFrames": 280,
+    "stageInvulnerableFrames": 120,
+    "ghostDirectionFrames": 90,
+    "challengeDefault": false
+  },
+  "T01": {
+    "result": "passed",
+    "runtime": {
+      "game": "thkkd",
+      "protocol": "eagler-touhou/1",
+      "variant": "normal",
+      "buildId": "13e2a630627f67811e257f8b09186f9006d9c4cfdfdda227ce9c4d3fb995698a",
+      "features": {
+        "thprac": false,
+        "languages": false,
+        "focusHitbox": false
+      }
+    },
+    "cases": [
+      {
+        "id": "normal-speed",
+        "inputSha256": "360ac0d28f21bf1d133d69ba3d54da098c940b5486bec9d4e69ef19bafd0b0f2",
+        "count": 360,
+        "finalCursor": 359,
+        "steps": 359,
+        "rate": 1,
+        "seconds": 7.126,
+        "ended": true,
+        "stoppedAtEnd": true,
+        "continuous": true
+      },
+      {
+        "id": "extended-motion",
+        "inputSha256": "6ef99656c55e2e949203b601dcae874d5a6eb7bccc23c798477cee1180d0a253",
+        "count": 480,
+        "finalCursor": 479,
+        "steps": 479,
+        "rate": 0,
+        "seconds": 1.344,
+        "ended": true,
+        "stoppedAtEnd": true,
+        "continuous": true
+      },
+      {
+        "id": "corpus-15",
+        "inputSha256": "eee206c719c6d9160c23653f14da57e8544682dd2941e4f59c98b6a00947dc43",
+        "count": 72884,
+        "finalCursor": 72883,
+        "steps": 72883,
+        "rate": 0,
+        "seconds": 440.928,
+        "ended": true,
+        "stoppedAtEnd": true,
+        "continuous": true
+      },
+      {
+        "id": "corpus-14",
+        "inputSha256": "f54ed8e517bb9f73842bfbc7984678094a49a348aebb221baf2563505a0b43c5",
+        "count": 73458,
+        "finalCursor": 73457,
+        "steps": 73457,
+        "rate": 0,
+        "seconds": 244.089,
+        "ended": true,
+        "stoppedAtEnd": true,
+        "continuous": true
+      },
+      {
+        "id": "corpus-13",
+        "inputSha256": "e165e1118d272f8b219829ff1d40d2a127c0f211e52f177ee1874ab1ac0ef212",
+        "count": 74806,
+        "finalCursor": 74805,
+        "steps": 74805,
+        "rate": 0,
+        "seconds": 288.066,
+        "ended": true,
+        "stoppedAtEnd": true,
+        "continuous": true
+      },
+      {
+        "id": "corpus-17",
+        "inputSha256": "7e5bb1a7cb330b205c24f005b755a9550fbebd57365c90518ca97ffb7b82e30f",
+        "count": 84397,
+        "finalCursor": 84396,
+        "steps": 84396,
+        "rate": 0,
+        "seconds": 290.37,
+        "ended": true,
+        "stoppedAtEnd": true,
+        "continuous": true
+      },
+      {
+        "id": "corpus-16",
+        "inputSha256": "d82f94aabc9bcbc82406a7144e8c0ff3b01f184c158620698312b9c5d9bf8bcf",
+        "count": 110282,
+        "finalCursor": 110281,
+        "steps": 110281,
+        "rate": 0,
+        "seconds": 497.285,
+        "ended": true,
+        "stoppedAtEnd": true,
+        "continuous": true
+      },
+      {
+        "id": "corpus-02",
+        "inputSha256": "406072dd472da4d00db2b8d279ce09e5eb312c651873d9a8fc2fc67a4244df7b",
+        "count": 110374,
+        "finalCursor": 110373,
+        "steps": 110373,
+        "rate": 0,
+        "seconds": 494.472,
+        "ended": true,
+        "stoppedAtEnd": true,
+        "continuous": true
+      }
+    ]
+  },
+  "T11": {
+    "result": "passed",
+    "probe": {
+      "core-probe.cjs": {
+        "bytes": 77333,
+        "sha256": "e9f271c7c5e3ed63d2af5b0d508497fd2ad6666562ca83cd02f964c507a3c397"
+      },
+      "core-probe.wasm": {
+        "bytes": 3693286,
+        "sha256": "bff939846a087ad4c44a2ba460b11dcf654ac8765e22cdd332aeb3f63ff06818"
+      }
+    },
+    "cases": [
+      {
+        "id": "corpus-01",
+        "result": "passed",
+        "steps": 32858,
+        "snapshots": 948,
+        "actual": {
+          "bytes": 764828408,
+          "sha256": "fa92d76a84d1eea65d1bb81f5500fed7a5ca49ca2706d735bc9aaf37b8885f73"
+        },
+        "expected": {
+          "bytes": 764828408,
+          "sha256": "fa92d76a84d1eea65d1bb81f5500fed7a5ca49ca2706d735bc9aaf37b8885f73"
+        }
+      },
+      {
+        "id": "corpus-02",
+        "result": "passed",
+        "steps": 110373,
+        "snapshots": 1892,
+        "actual": {
+          "bytes": 1526429672,
+          "sha256": "098144037aeba6d9ac0c778c48ccb792d917610b69ce6b0cc29803346d878aa9"
+        },
+        "expected": {
+          "bytes": 1526429672,
+          "sha256": "098144037aeba6d9ac0c778c48ccb792d917610b69ce6b0cc29803346d878aa9"
+        }
+      },
+      {
+        "id": "corpus-03",
+        "result": "passed",
+        "steps": 15239,
+        "snapshots": 267,
+        "actual": {
+          "bytes": 215410547,
+          "sha256": "dfdf89d5d69adbf0323c69671cc64f42b0e89dae10744427073140226b7141de"
+        },
+        "expected": {
+          "bytes": 215410547,
+          "sha256": "dfdf89d5d69adbf0323c69671cc64f42b0e89dae10744427073140226b7141de"
+        }
+      },
+      {
+        "id": "corpus-04",
+        "result": "passed",
+        "steps": 60321,
+        "snapshots": 908,
+        "actual": {
+          "bytes": 733646768,
+          "sha256": "948114bc74fb24588823e8e491606ef3da805c7b33f5341d0762cc7abb8bac3d"
+        },
+        "expected": {
+          "bytes": 733646768,
+          "sha256": "948114bc74fb24588823e8e491606ef3da805c7b33f5341d0762cc7abb8bac3d"
+        }
+      },
+      {
+        "id": "corpus-05",
+        "result": "passed",
+        "steps": 4182,
+        "snapshots": 154,
+        "actual": {
+          "bytes": 124244294,
+          "sha256": "dd2c52f80c61f515fb441fe8c31a1737e9c88841c2e23d89c6832a2992aca9e3"
+        },
+        "expected": {
+          "bytes": 124244294,
+          "sha256": "dd2c52f80c61f515fb441fe8c31a1737e9c88841c2e23d89c6832a2992aca9e3"
+        }
+      },
+      {
+        "id": "corpus-06",
+        "result": "passed",
+        "steps": 1592,
+        "snapshots": 113,
+        "actual": {
+          "bytes": 91166273,
+          "sha256": "0c7e7401c9c510ce0b7dd2ea71aebae63064a80dec2009d2c9f1f267014f1ba5"
+        },
+        "expected": {
+          "bytes": 91166273,
+          "sha256": "0c7e7401c9c510ce0b7dd2ea71aebae63064a80dec2009d2c9f1f267014f1ba5"
+        }
+      },
+      {
+        "id": "corpus-07",
+        "result": "passed",
+        "steps": 1440,
+        "snapshots": 100,
+        "actual": {
+          "bytes": 80678120,
+          "sha256": "a016fb1566599e1590277e9f7ba0fd6f8f153b5e001dbdb200a5d9c22d3d21b5"
+        },
+        "expected": {
+          "bytes": 80678120,
+          "sha256": "a016fb1566599e1590277e9f7ba0fd6f8f153b5e001dbdb200a5d9c22d3d21b5"
+        }
+      },
+      {
+        "id": "corpus-08",
+        "result": "passed",
+        "steps": 2023,
+        "snapshots": 115,
+        "actual": {
+          "bytes": 92779835,
+          "sha256": "b0bdda72e116124ced5285ab371d3b8ac44d50eff2a0f681cb43b3e736ff0bfa"
+        },
+        "expected": {
+          "bytes": 92779835,
+          "sha256": "b0bdda72e116124ced5285ab371d3b8ac44d50eff2a0f681cb43b3e736ff0bfa"
+        }
+      },
+      {
+        "id": "corpus-09",
+        "result": "passed",
+        "steps": 1132,
+        "snapshots": 99,
+        "actual": {
+          "bytes": 79871339,
+          "sha256": "f4f71357356ad6578b69a94502b17e36f7d46c9cfddf08344f9318b0e9f96500"
+        },
+        "expected": {
+          "bytes": 79871339,
+          "sha256": "f4f71357356ad6578b69a94502b17e36f7d46c9cfddf08344f9318b0e9f96500"
+        }
+      },
+      {
+        "id": "corpus-10",
+        "result": "passed",
+        "steps": 1234,
+        "snapshots": 100,
+        "actual": {
+          "bytes": 80678120,
+          "sha256": "ddb72554a8cbcc43dda25b8ae1dfc6a0e0fef0d4a6eccfe4638e7ba97aab1715"
+        },
+        "expected": {
+          "bytes": 80678120,
+          "sha256": "ddb72554a8cbcc43dda25b8ae1dfc6a0e0fef0d4a6eccfe4638e7ba97aab1715"
+        }
+      },
+      {
+        "id": "corpus-11",
+        "result": "passed",
+        "steps": 1508,
+        "snapshots": 113,
+        "actual": {
+          "bytes": 91166273,
+          "sha256": "9e2713ebb6f8fdf67fe3c1b7fe41fe0396c3459b2d73ecc190f8b5c391d4b659"
+        },
+        "expected": {
+          "bytes": 91166273,
+          "sha256": "9e2713ebb6f8fdf67fe3c1b7fe41fe0396c3459b2d73ecc190f8b5c391d4b659"
+        }
+      },
+      {
+        "id": "corpus-12",
+        "result": "passed",
+        "steps": 1083,
+        "snapshots": 105,
+        "actual": {
+          "bytes": 84712025,
+          "sha256": "e37a2cae543758cf39710f8053b8d2a13660a7c5c104b41c2e75ce8f4580ecc6"
+        },
+        "expected": {
+          "bytes": 84712025,
+          "sha256": "e37a2cae543758cf39710f8053b8d2a13660a7c5c104b41c2e75ce8f4580ecc6"
+        }
+      },
+      {
+        "id": "corpus-13",
+        "result": "passed",
+        "steps": 74805,
+        "snapshots": 871,
+        "actual": {
+          "bytes": 703751471,
+          "sha256": "116408076da912e842f9f83103be4b7cde3223f16e2745f4b851b2c25a954fd1"
+        },
+        "expected": {
+          "bytes": 703751471,
+          "sha256": "116408076da912e842f9f83103be4b7cde3223f16e2745f4b851b2c25a954fd1"
+        }
+      },
+      {
+        "id": "corpus-14",
+        "result": "passed",
+        "steps": 73457,
+        "snapshots": 901,
+        "actual": {
+          "bytes": 727990901,
+          "sha256": "d828ff51719e4298213d8bbd83e53b53cbef88ae6de0777f823e0e0e1e76516d"
+        },
+        "expected": {
+          "bytes": 727990901,
+          "sha256": "d828ff51719e4298213d8bbd83e53b53cbef88ae6de0777f823e0e0e1e76516d"
+        }
+      },
+      {
+        "id": "corpus-15",
+        "result": "passed",
+        "steps": 72883,
+        "snapshots": 874,
+        "actual": {
+          "bytes": 706175414,
+          "sha256": "cb4a23ddd596d1a1cda5e21e0d90a9a1278f2d36f7859f990ee58b7760c9ff50"
+        },
+        "expected": {
+          "bytes": 706175414,
+          "sha256": "cb4a23ddd596d1a1cda5e21e0d90a9a1278f2d36f7859f990ee58b7760c9ff50"
+        }
+      },
+      {
+        "id": "corpus-16",
+        "result": "passed",
+        "steps": 110281,
+        "snapshots": 1720,
+        "actual": {
+          "bytes": 1387663340,
+          "sha256": "ddecc9344902bd263499a210614e2596e0c65877c21da528d09bc9c1358a714f"
+        },
+        "expected": {
+          "bytes": 1387663340,
+          "sha256": "ddecc9344902bd263499a210614e2596e0c65877c21da528d09bc9c1358a714f"
+        }
+      },
+      {
+        "id": "corpus-17",
+        "result": "passed",
+        "steps": 84396,
+        "snapshots": 1554,
+        "actual": {
+          "bytes": 1253737694,
+          "sha256": "c43b633e17218c66f70b65b02523284111a087b75654cac9721eb368f4f3b92f"
+        },
+        "expected": {
+          "bytes": 1253737694,
+          "sha256": "c43b633e17218c66f70b65b02523284111a087b75654cac9721eb368f4f3b92f"
+        }
+      },
+      {
+        "id": "omniverse-01",
+        "result": "passed",
+        "steps": 991,
+        "snapshots": 282,
+        "actual": {
+          "bytes": 227859682,
+          "sha256": "e51682c35050f1f555c297708c7d8309a08096196bffbca8b6d69a9194128267"
+        },
+        "expected": {
+          "bytes": 227859682,
+          "sha256": "e51682c35050f1f555c297708c7d8309a08096196bffbca8b6d69a9194128267"
+        }
+      },
+      {
+        "id": "omniverse-02",
+        "result": "passed",
+        "steps": 3831,
+        "snapshots": 301,
+        "actual": {
+          "bytes": 243202281,
+          "sha256": "61f6ea9ef3b688c963105a0621d23412d63a0fc307db20c644828fde1d66f558"
+        },
+        "expected": {
+          "bytes": 243202281,
+          "sha256": "61f6ea9ef3b688c963105a0621d23412d63a0fc307db20c644828fde1d66f558"
+        }
+      },
+      {
+        "id": "omniverse-03",
+        "result": "passed",
+        "steps": 3831,
+        "snapshots": 301,
+        "actual": {
+          "bytes": 243202281,
+          "sha256": "acfcf8306937f67a4debba56905d550f2882e31109a75719c73f3b4fcd14bc9c"
+        },
+        "expected": {
+          "bytes": 243202281,
+          "sha256": "acfcf8306937f67a4debba56905d550f2882e31109a75719c73f3b4fcd14bc9c"
+        }
+      },
+      {
+        "id": "omniverse-04",
+        "result": "passed",
+        "steps": 3831,
+        "snapshots": 301,
+        "actual": {
+          "bytes": 243202281,
+          "sha256": "d94786b79e3e649abf625d91f6a1cf0f72bd1b7e93933597f0f0ef2cdb563ef8"
+        },
+        "expected": {
+          "bytes": 243202281,
+          "sha256": "d94786b79e3e649abf625d91f6a1cf0f72bd1b7e93933597f0f0ef2cdb563ef8"
+        }
+      },
+      {
+        "id": "omniverse-05",
+        "result": "passed",
+        "steps": 3831,
+        "snapshots": 301,
+        "actual": {
+          "bytes": 243202281,
+          "sha256": "084687647f7cb11a53819302c0a01d769c53e3137ef886356ee2a684da8da066"
+        },
+        "expected": {
+          "bytes": 243202281,
+          "sha256": "084687647f7cb11a53819302c0a01d769c53e3137ef886356ee2a684da8da066"
+        }
+      },
+      {
+        "id": "omniverse-06",
+        "result": "passed",
+        "steps": 2541,
+        "snapshots": 329,
+        "actual": {
+          "bytes": 265834789,
+          "sha256": "16c9a3825234831c3d45d054676c417dd12ca3e9d44061cfcb00bef577f7f0ee"
+        },
+        "expected": {
+          "bytes": 265834789,
+          "sha256": "16c9a3825234831c3d45d054676c417dd12ca3e9d44061cfcb00bef577f7f0ee"
+        }
+      },
+      {
+        "id": "omniverse-07",
+        "result": "passed",
+        "steps": 3831,
+        "snapshots": 301,
+        "actual": {
+          "bytes": 243202281,
+          "sha256": "95d95009b796e29f7f77e092a5ef847fba67e9b9741caa66239b47fef1c92d36"
+        },
+        "expected": {
+          "bytes": 243202281,
+          "sha256": "95d95009b796e29f7f77e092a5ef847fba67e9b9741caa66239b47fef1c92d36"
+        }
+      },
+      {
+        "id": "omniverse-08",
+        "result": "passed",
+        "steps": 1634,
+        "snapshots": 294,
+        "actual": {
+          "bytes": 237555454,
+          "sha256": "d31e2b5efb74a8706ffcbca22d7aa616c350ec741edd34cb1ea00246ce018cb4"
+        },
+        "expected": {
+          "bytes": 237555454,
+          "sha256": "d31e2b5efb74a8706ffcbca22d7aa616c350ec741edd34cb1ea00246ce018cb4"
+        }
+      },
+      {
+        "id": "omniverse-09",
+        "result": "passed",
+        "steps": 3831,
+        "snapshots": 301,
+        "actual": {
+          "bytes": 243202281,
+          "sha256": "5f920f226f8a4715dd66375a8f70d4b15461f7cf622b1eeb6a2f8b287c9db34f"
+        },
+        "expected": {
+          "bytes": 243202281,
+          "sha256": "5f920f226f8a4715dd66375a8f70d4b15461f7cf622b1eeb6a2f8b287c9db34f"
+        }
+      },
+      {
+        "id": "omniverse-10",
+        "result": "passed",
+        "steps": 2992,
+        "snapshots": 335,
+        "actual": {
+          "bytes": 270682675,
+          "sha256": "023c02f428c6e444ed52db43b6be4772bc4cdccc0144fd8a27cc7269da833771"
+        },
+        "expected": {
+          "bytes": 270682675,
+          "sha256": "023c02f428c6e444ed52db43b6be4772bc4cdccc0144fd8a27cc7269da833771"
+        }
+      },
+      {
+        "id": "omniverse-11",
+        "result": "passed",
+        "steps": 3961,
+        "snapshots": 347,
+        "actual": {
+          "bytes": 280369407,
+          "sha256": "763e4c39eb0dfc26bc12074ef52add5cdac975b255d92cb96e6cd79bb910f990"
+        },
+        "expected": {
+          "bytes": 280369407,
+          "sha256": "763e4c39eb0dfc26bc12074ef52add5cdac975b255d92cb96e6cd79bb910f990"
+        }
+      },
+      {
+        "id": "omniverse-12",
+        "result": "passed",
+        "steps": 2221,
+        "snapshots": 349,
+        "actual": {
+          "bytes": 281994409,
+          "sha256": "2bccebca49c2552690e8256ae84639978d6295a499f7eb463fd35bbf734024f5"
+        },
+        "expected": {
+          "bytes": 281994409,
+          "sha256": "2bccebca49c2552690e8256ae84639978d6295a499f7eb463fd35bbf734024f5"
+        }
+      },
+      {
+        "id": "omniverse-13",
+        "result": "passed",
+        "steps": 3961,
+        "snapshots": 347,
+        "actual": {
+          "bytes": 280369407,
+          "sha256": "2211dbcb37083799c0cb5bc56c0ab6738c15d09a4ea7e269deecc427b83f804c"
+        },
+        "expected": {
+          "bytes": 280369407,
+          "sha256": "2211dbcb37083799c0cb5bc56c0ab6738c15d09a4ea7e269deecc427b83f804c"
+        }
+      },
+      {
+        "id": "omniverse-14",
+        "result": "passed",
+        "steps": 3961,
+        "snapshots": 347,
+        "actual": {
+          "bytes": 280369407,
+          "sha256": "72748ecbcc0cb950dc3d5773985586fa6fc289d26f4e1cf929dbd9c56a40cbf7"
+        },
+        "expected": {
+          "bytes": 280369407,
+          "sha256": "72748ecbcc0cb950dc3d5773985586fa6fc289d26f4e1cf929dbd9c56a40cbf7"
+        }
+      },
+      {
+        "id": "omniverse-15",
+        "result": "passed",
+        "steps": 3831,
+        "snapshots": 301,
+        "actual": {
+          "bytes": 243202281,
+          "sha256": "96ad416c49399bed9b2aa33a7ddb6b2708e45a88f3970799f4cacf2ba16f5ab2"
+        },
+        "expected": {
+          "bytes": 243202281,
+          "sha256": "96ad416c49399bed9b2aa33a7ddb6b2708e45a88f3970799f4cacf2ba16f5ab2"
+        }
+      },
+      {
+        "id": "omniverse-16",
+        "result": "passed",
+        "steps": 1689,
+        "snapshots": 296,
+        "actual": {
+          "bytes": 239171416,
+          "sha256": "1770a8f1ddd2ec15c8d6d6f9544f09c07ebb021051f676e21c35d31b7c370f4f"
+        },
+        "expected": {
+          "bytes": 239171416,
+          "sha256": "1770a8f1ddd2ec15c8d6d6f9544f09c07ebb021051f676e21c35d31b7c370f4f"
+        }
+      },
+      {
+        "id": "omniverse-17",
+        "result": "passed",
+        "steps": 5972,
+        "snapshots": 416,
+        "actual": {
+          "bytes": 336129136,
+          "sha256": "c190c8ec9cb5c95a39c762d71d273bc0003abb025ecf2cc90cd75d75983028c4"
+        },
+        "expected": {
+          "bytes": 336129136,
+          "sha256": "c190c8ec9cb5c95a39c762d71d273bc0003abb025ecf2cc90cd75d75983028c4"
+        }
+      },
+      {
+        "id": "omniverse-18",
+        "result": "passed",
+        "steps": 5972,
+        "snapshots": 416,
+        "actual": {
+          "bytes": 336129136,
+          "sha256": "89d5ea990eae25d611335b0b2c7c69548c1e4d9e799bd30869beb95dadea6f6d"
+        },
+        "expected": {
+          "bytes": 336129136,
+          "sha256": "89d5ea990eae25d611335b0b2c7c69548c1e4d9e799bd30869beb95dadea6f6d"
+        }
+      },
+      {
+        "id": "omniverse-19",
+        "result": "passed",
+        "steps": 4172,
+        "snapshots": 372,
+        "actual": {
+          "bytes": 300577972,
+          "sha256": "b9f91733b395e0c8ca3ad78ef1772079cf062c90ba267b5b8e40b1aafe4d84ce"
+        },
+        "expected": {
+          "bytes": 300577972,
+          "sha256": "b9f91733b395e0c8ca3ad78ef1772079cf062c90ba267b5b8e40b1aafe4d84ce"
+        }
+      },
+      {
+        "id": "omniverse-20",
+        "result": "passed",
+        "steps": 4172,
+        "snapshots": 372,
+        "actual": {
+          "bytes": 300577972,
+          "sha256": "4b07e35ce23020460a1b4b7bc57b1a7ef25d3210fefbc7b8642fec89c67b5050"
+        },
+        "expected": {
+          "bytes": 300577972,
+          "sha256": "4b07e35ce23020460a1b4b7bc57b1a7ef25d3210fefbc7b8642fec89c67b5050"
+        }
+      },
+      {
+        "id": "omniverse-21",
+        "result": "passed",
+        "steps": 4172,
+        "snapshots": 371,
+        "actual": {
+          "bytes": 299769991,
+          "sha256": "385fbc4dcb0ff6fd95750e276847cd41dc8dd07c264b10709e7bb271463b13df"
+        },
+        "expected": {
+          "bytes": 299769991,
+          "sha256": "385fbc4dcb0ff6fd95750e276847cd41dc8dd07c264b10709e7bb271463b13df"
+        }
+      },
+      {
+        "id": "omniverse-22",
+        "result": "passed",
+        "steps": 4172,
+        "snapshots": 371,
+        "actual": {
+          "bytes": 299769991,
+          "sha256": "9d55a4b8165fea0331268c06f64fd900fa977ac8189c29911ae35019805e0324"
+        },
+        "expected": {
+          "bytes": 299769991,
+          "sha256": "9d55a4b8165fea0331268c06f64fd900fa977ac8189c29911ae35019805e0324"
+        }
+      },
+      {
+        "id": "omniverse-23",
+        "result": "passed",
+        "steps": 5972,
+        "snapshots": 416,
+        "actual": {
+          "bytes": 336129136,
+          "sha256": "b3d636b9fb4f5b03b1718323f2ad001028361a19b9e47d2eaa0ea2a7985e2702"
+        },
+        "expected": {
+          "bytes": 336129136,
+          "sha256": "b3d636b9fb4f5b03b1718323f2ad001028361a19b9e47d2eaa0ea2a7985e2702"
+        }
+      },
+      {
+        "id": "omniverse-24",
+        "result": "passed",
+        "steps": 5972,
+        "snapshots": 416,
+        "actual": {
+          "bytes": 336129136,
+          "sha256": "e4aa1131c5f69eee17a2eaeb5483609e02406533f311a33796192f361c285d77"
+        },
+        "expected": {
+          "bytes": 336129136,
+          "sha256": "e4aa1131c5f69eee17a2eaeb5483609e02406533f311a33796192f361c285d77"
+        }
+      },
+      {
+        "id": "omniverse-25",
+        "result": "passed",
+        "steps": 4172,
+        "snapshots": 373,
+        "actual": {
+          "bytes": 301385953,
+          "sha256": "70fa9eb328135af4d5a023bb93bb45d280074e4f027ab384bbd5bcb2ba640a96"
+        },
+        "expected": {
+          "bytes": 301385953,
+          "sha256": "70fa9eb328135af4d5a023bb93bb45d280074e4f027ab384bbd5bcb2ba640a96"
+        }
+      },
+      {
+        "id": "omniverse-26",
+        "result": "passed",
+        "steps": 4172,
+        "snapshots": 373,
+        "actual": {
+          "bytes": 301385953,
+          "sha256": "f2b74df45672a607176e4406ca46b1ba2c9615df234593287233a53b507c27bb"
+        },
+        "expected": {
+          "bytes": 301385953,
+          "sha256": "f2b74df45672a607176e4406ca46b1ba2c9615df234593287233a53b507c27bb"
+        }
+      },
+      {
+        "id": "omniverse-27",
+        "result": "passed",
+        "steps": 4172,
+        "snapshots": 374,
+        "actual": {
+          "bytes": 302193934,
+          "sha256": "d82769489104f31989ced5220572d5378fe84e6abd80c121b9b5a6eede7ea697"
+        },
+        "expected": {
+          "bytes": 302193934,
+          "sha256": "d82769489104f31989ced5220572d5378fe84e6abd80c121b9b5a6eede7ea697"
+        }
+      },
+      {
+        "id": "omniverse-28",
+        "result": "passed",
+        "steps": 4172,
+        "snapshots": 374,
+        "actual": {
+          "bytes": 302193934,
+          "sha256": "f1beebea4d44aa8158ae21d299cab16edd1ef130b9ce51a4406473f9a0bea6b5"
+        },
+        "expected": {
+          "bytes": 302193934,
+          "sha256": "f1beebea4d44aa8158ae21d299cab16edd1ef130b9ce51a4406473f9a0bea6b5"
+        }
+      },
+      {
+        "id": "omniverse-29",
+        "result": "passed",
+        "steps": 250,
+        "snapshots": 94,
+        "actual": {
+          "bytes": 75950214,
+          "sha256": "9e5b5cf38c7fdce29820b633816d93d6ce65bbb50b89ec2353eff941e9ddee69"
+        },
+        "expected": {
+          "bytes": 75950214,
+          "sha256": "9e5b5cf38c7fdce29820b633816d93d6ce65bbb50b89ec2353eff941e9ddee69"
+        }
+      },
+      {
+        "id": "omniverse-30",
+        "result": "passed",
+        "steps": 268,
+        "snapshots": 103,
+        "actual": {
+          "bytes": 83222043,
+          "sha256": "1a283a60d29b6e39aa9157565c3b19e435d90d57d27b05f35feaa497e81d2436"
+        },
+        "expected": {
+          "bytes": 83222043,
+          "sha256": "1a283a60d29b6e39aa9157565c3b19e435d90d57d27b05f35feaa497e81d2436"
+        }
+      },
+      {
+        "id": "omniverse-31",
+        "result": "passed",
+        "steps": 247,
+        "snapshots": 93,
+        "actual": {
+          "bytes": 75142233,
+          "sha256": "963489d3991c703d03173207ad77344f9848657e23d2fa7c44648774cdabc430"
+        },
+        "expected": {
+          "bytes": 75142233,
+          "sha256": "963489d3991c703d03173207ad77344f9848657e23d2fa7c44648774cdabc430"
+        }
+      },
+      {
+        "id": "omniverse-32",
+        "result": "passed",
+        "steps": 396,
+        "snapshots": 141,
+        "actual": {
+          "bytes": 113925321,
+          "sha256": "91837913940b1102bfd06e20877a76dbc074d66240b1358bead5238050ed9095"
+        },
+        "expected": {
+          "bytes": 113925321,
+          "sha256": "91837913940b1102bfd06e20877a76dbc074d66240b1358bead5238050ed9095"
+        }
+      },
+      {
+        "id": "omniverse-33",
+        "result": "passed",
+        "steps": 440,
+        "snapshots": 147,
+        "actual": {
+          "bytes": 118773207,
+          "sha256": "f484b3cbbe047db48f80e7de60715d2af411fa12e1561fca883d0f4c0a7bbcb6"
+        },
+        "expected": {
+          "bytes": 118773207,
+          "sha256": "f484b3cbbe047db48f80e7de60715d2af411fa12e1561fca883d0f4c0a7bbcb6"
+        }
+      },
+      {
+        "id": "omniverse-34",
+        "result": "passed",
+        "steps": 353,
+        "snapshots": 135,
+        "actual": {
+          "bytes": 109077435,
+          "sha256": "cf4886947e381f032de74e0280c65cbd46f3befc271e3b5cc73e6b84f867132b"
+        },
+        "expected": {
+          "bytes": 109077435,
+          "sha256": "cf4886947e381f032de74e0280c65cbd46f3befc271e3b5cc73e6b84f867132b"
+        }
+      },
+      {
+        "id": "omniverse-35",
+        "result": "passed",
+        "steps": 627,
+        "snapshots": 203,
+        "actual": {
+          "bytes": 164020143,
+          "sha256": "603c4f290bbe388d9cb9db1449665163b83724cf7da62e75117bd039b53a694a"
+        },
+        "expected": {
+          "bytes": 164020143,
+          "sha256": "603c4f290bbe388d9cb9db1449665163b83724cf7da62e75117bd039b53a694a"
+        }
+      },
+      {
+        "id": "omniverse-36",
+        "result": "passed",
+        "steps": 318,
+        "snapshots": 116,
+        "actual": {
+          "bytes": 93725796,
+          "sha256": "c882efa78a5826b666f78b2f19a0129170642813dabcb0ce29ab75baafa05bb3"
+        },
+        "expected": {
+          "bytes": 93725796,
+          "sha256": "c882efa78a5826b666f78b2f19a0129170642813dabcb0ce29ab75baafa05bb3"
+        }
+      },
+      {
+        "id": "omniverse-37",
+        "result": "passed",
+        "steps": 535,
+        "snapshots": 157,
+        "actual": {
+          "bytes": 126853017,
+          "sha256": "0f398cceec5fa9ffe6fd093fdea93dc9c72c089f9a2ce31507deaff4b29af16d"
+        },
+        "expected": {
+          "bytes": 126853017,
+          "sha256": "0f398cceec5fa9ffe6fd093fdea93dc9c72c089f9a2ce31507deaff4b29af16d"
+        }
+      },
+      {
+        "id": "omniverse-38",
+        "result": "passed",
+        "steps": 334,
+        "snapshots": 129,
+        "actual": {
+          "bytes": 104229549,
+          "sha256": "36c96d13583498d859e976fe392313a2e1a0387e2d6204ddbc879c4f202058d7"
+        },
+        "expected": {
+          "bytes": 104229549,
+          "sha256": "36c96d13583498d859e976fe392313a2e1a0387e2d6204ddbc879c4f202058d7"
+        }
+      },
+      {
+        "id": "omniverse-39",
+        "result": "passed",
+        "steps": 72,
+        "snapshots": 30,
+        "actual": {
+          "bytes": 24239430,
+          "sha256": "0b6d2e02d48e9d9e8a5ea3af0695cfe4692536de4d4a3e4412260653fc382e9c"
+        },
+        "expected": {
+          "bytes": 24239430,
+          "sha256": "0b6d2e02d48e9d9e8a5ea3af0695cfe4692536de4d4a3e4412260653fc382e9c"
+        }
+      },
+      {
+        "id": "omniverse-40",
+        "result": "passed",
+        "steps": 261,
+        "snapshots": 100,
+        "actual": {
+          "bytes": 80798100,
+          "sha256": "bc769403827703d3f4372b179438b82b9a5f3975d8720ec784651cd820c580c7"
+        },
+        "expected": {
+          "bytes": 80798100,
+          "sha256": "bc769403827703d3f4372b179438b82b9a5f3975d8720ec784651cd820c580c7"
+        }
+      },
+      {
+        "id": "omniverse-41",
+        "result": "passed",
+        "steps": 443,
+        "snapshots": 152,
+        "actual": {
+          "bytes": 122813112,
+          "sha256": "bed635c7d4622f99a8153d78e9caa7e84c87d0e986b376392f3683ed249addda"
+        },
+        "expected": {
+          "bytes": 122813112,
+          "sha256": "bed635c7d4622f99a8153d78e9caa7e84c87d0e986b376392f3683ed249addda"
+        }
+      },
+      {
+        "id": "omniverse-42",
+        "result": "passed",
+        "steps": 448,
+        "snapshots": 152,
+        "actual": {
+          "bytes": 122813112,
+          "sha256": "5bc5cc13a40c6e044a37d54db3f4677f5a6f33bf7cf54c141f1943c79e4e129a"
+        },
+        "expected": {
+          "bytes": 122813112,
+          "sha256": "5bc5cc13a40c6e044a37d54db3f4677f5a6f33bf7cf54c141f1943c79e4e129a"
+        }
+      },
+      {
+        "id": "ex-return",
+        "result": "passed",
+        "steps": 73458,
+        "snapshots": 900,
+        "actual": {
+          "bytes": 727256399,
+          "sha256": "a092cf6b2af73160a6ac4c692a40b818696d1d0484caa92b1fc157b40452d796"
+        },
+        "expected": {
+          "bytes": 727256399,
+          "sha256": "a092cf6b2af73160a6ac4c692a40b818696d1d0484caa92b1fc157b40452d796"
+        }
+      }
+    ]
+  },
+  "T15": {
+    "module": {
+      "category": "T15",
+      "scope": "合作资源、原生拾取、分配与手势模块；完整游戏帧循环另行验收",
+      "rules": {
+        "schema": "thkkd/multiplayer-rules/1",
+        "version": 1,
+        "logicHz": 60,
+        "precisionBits": 24,
+        "players": [
+          2,
+          3
+        ],
+        "characters": 3,
+        "weapons": 3,
+        "rollbackFrames": 12,
+        "lifeCap": 8,
+        "bombCap": 8,
+        "powerCap": 400,
+        "powerGift": 100,
+        "oxygenThreshold": 64,
+        "hydrogenThreshold": 384,
+        "hydrogenRemainderByDifficulty": [
+          160,
+          128,
+          96,
+          64,
+          96
+        ],
+        "damageDenominator": 12,
+        "damageNumerators": [
+          12,
+          9,
+          8
+        ],
+        "transferTaps": 5,
+        "transferWindow": 24,
+        "transferRadius": 20,
+        "wipeWaitFrames": 180,
+        "deathbombMultiplier": 2,
+        "revivePower": 200,
+        "rescueInvulnerableFrames": 280,
+        "stageInvulnerableFrames": 120,
+        "ghostDirectionFrames": 90,
+        "challengeDefault": false
+      },
+      "result": "passed",
+      "output": "{\"result\":\"passed\",\"assertions\":338,\"rules\":\"f829f554f9aca15f515ef26ebd172dc6856b6b4a93c0736e47071b659b64296d\"}",
+      "error": ""
+    },
+    "world": {
+      "rows": [
+        {
+          "count": 2,
+          "selection": 0,
+          "before": [
+            {
+              "x": 172,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 212,
+              "y": 384,
+              "fast": 5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "moved": [
+            {
+              "x": 118,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 272,
+              "y": 384,
+              "fast": 5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "after": [
+            {
+              "x": 118,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 272,
+              "y": 384,
+              "fast": 5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "frames": 60,
+          "worldFrames": 60,
+          "character": 0,
+          "weapon": 0,
+          "scene": 0
+        },
+        {
+          "count": 2,
+          "selection": 1,
+          "before": [
+            {
+              "x": 172,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 212,
+              "y": 384,
+              "fast": 5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "moved": [
+            {
+              "x": 118,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 272,
+              "y": 384,
+              "fast": 5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "after": [
+            {
+              "x": 118,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 272,
+              "y": 384,
+              "fast": 5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "frames": 60,
+          "worldFrames": 60,
+          "character": 0,
+          "weapon": 1,
+          "scene": 0
+        },
+        {
+          "count": 2,
+          "selection": 2,
+          "before": [
+            {
+              "x": 172,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 212,
+              "y": 384,
+              "fast": 5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "moved": [
+            {
+              "x": 118,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 272,
+              "y": 384,
+              "fast": 5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "after": [
+            {
+              "x": 118,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 272,
+              "y": 384,
+              "fast": 5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "frames": 60,
+          "worldFrames": 60,
+          "character": 0,
+          "weapon": 2,
+          "scene": 0
+        },
+        {
+          "count": 2,
+          "selection": 3,
+          "before": [
+            {
+              "x": 172,
+              "y": 384,
+              "fast": 5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 212,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "moved": [
+            {
+              "x": 112,
+              "y": 384,
+              "fast": 5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 266,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "after": [
+            {
+              "x": 112,
+              "y": 384,
+              "fast": 5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 266,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "frames": 60,
+          "worldFrames": 60,
+          "character": 1,
+          "weapon": 0,
+          "scene": 0
+        },
+        {
+          "count": 2,
+          "selection": 4,
+          "before": [
+            {
+              "x": 172,
+              "y": 384,
+              "fast": 5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 212,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "moved": [
+            {
+              "x": 112,
+              "y": 384,
+              "fast": 5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 266,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "after": [
+            {
+              "x": 112,
+              "y": 384,
+              "fast": 5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 266,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "frames": 60,
+          "worldFrames": 60,
+          "character": 1,
+          "weapon": 1,
+          "scene": 0
+        },
+        {
+          "count": 2,
+          "selection": 5,
+          "before": [
+            {
+              "x": 172,
+              "y": 384,
+              "fast": 5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 212,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "moved": [
+            {
+              "x": 112,
+              "y": 384,
+              "fast": 5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 266,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "after": [
+            {
+              "x": 112,
+              "y": 384,
+              "fast": 5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 266,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "frames": 60,
+          "worldFrames": 60,
+          "character": 1,
+          "weapon": 2,
+          "scene": 0
+        },
+        {
+          "count": 2,
+          "selection": 6,
+          "before": [
+            {
+              "x": 172,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 212,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "moved": [
+            {
+              "x": 118,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 266,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "after": [
+            {
+              "x": 118,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 266,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "frames": 60,
+          "worldFrames": 60,
+          "character": 2,
+          "weapon": 0,
+          "scene": 0
+        },
+        {
+          "count": 2,
+          "selection": 7,
+          "before": [
+            {
+              "x": 172,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 212,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "moved": [
+            {
+              "x": 118,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 266,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "after": [
+            {
+              "x": 118,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 266,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "frames": 60,
+          "worldFrames": 60,
+          "character": 2,
+          "weapon": 1,
+          "scene": 0
+        },
+        {
+          "count": 2,
+          "selection": 8,
+          "before": [
+            {
+              "x": 172,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 212,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "moved": [
+            {
+              "x": 118,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 266,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "after": [
+            {
+              "x": 118,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 266,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "frames": 60,
+          "worldFrames": 60,
+          "character": 2,
+          "weapon": 2,
+          "scene": 0
+        },
+        {
+          "count": 3,
+          "selection": 0,
+          "before": [
+            {
+              "x": 152,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 192,
+              "y": 384,
+              "fast": 5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 232,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "moved": [
+            {
+              "x": 98,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 252,
+              "y": 384,
+              "fast": 5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 232,
+              "y": 330,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "after": [
+            {
+              "x": 98,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 252,
+              "y": 384,
+              "fast": 5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 232,
+              "y": 330,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "frames": 60,
+          "worldFrames": 60,
+          "character": 0,
+          "weapon": 0,
+          "scene": 0
+        },
+        {
+          "count": 3,
+          "selection": 1,
+          "before": [
+            {
+              "x": 152,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 192,
+              "y": 384,
+              "fast": 5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 232,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "moved": [
+            {
+              "x": 98,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 252,
+              "y": 384,
+              "fast": 5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 232,
+              "y": 330,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "after": [
+            {
+              "x": 98,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 252,
+              "y": 384,
+              "fast": 5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 232,
+              "y": 330,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "frames": 60,
+          "worldFrames": 60,
+          "character": 0,
+          "weapon": 1,
+          "scene": 0
+        },
+        {
+          "count": 3,
+          "selection": 2,
+          "before": [
+            {
+              "x": 152,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 192,
+              "y": 384,
+              "fast": 5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 232,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "moved": [
+            {
+              "x": 98,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 252,
+              "y": 384,
+              "fast": 5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 232,
+              "y": 330,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "after": [
+            {
+              "x": 98,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 252,
+              "y": 384,
+              "fast": 5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 232,
+              "y": 330,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "frames": 60,
+          "worldFrames": 60,
+          "character": 0,
+          "weapon": 2,
+          "scene": 0
+        },
+        {
+          "count": 3,
+          "selection": 3,
+          "before": [
+            {
+              "x": 152,
+              "y": 384,
+              "fast": 5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 192,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 232,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "moved": [
+            {
+              "x": 92,
+              "y": 384,
+              "fast": 5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 246,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 232,
+              "y": 330,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "after": [
+            {
+              "x": 92,
+              "y": 384,
+              "fast": 5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 246,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 232,
+              "y": 330,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "frames": 60,
+          "worldFrames": 60,
+          "character": 1,
+          "weapon": 0,
+          "scene": 0
+        },
+        {
+          "count": 3,
+          "selection": 4,
+          "before": [
+            {
+              "x": 152,
+              "y": 384,
+              "fast": 5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 192,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 232,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "moved": [
+            {
+              "x": 92,
+              "y": 384,
+              "fast": 5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 246,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 232,
+              "y": 330,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "after": [
+            {
+              "x": 92,
+              "y": 384,
+              "fast": 5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 246,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 232,
+              "y": 330,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "frames": 60,
+          "worldFrames": 60,
+          "character": 1,
+          "weapon": 1,
+          "scene": 0
+        },
+        {
+          "count": 3,
+          "selection": 5,
+          "before": [
+            {
+              "x": 152,
+              "y": 384,
+              "fast": 5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 192,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 232,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "moved": [
+            {
+              "x": 92,
+              "y": 384,
+              "fast": 5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 246,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 232,
+              "y": 330,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "after": [
+            {
+              "x": 92,
+              "y": 384,
+              "fast": 5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 246,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 232,
+              "y": 330,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "frames": 60,
+          "worldFrames": 60,
+          "character": 1,
+          "weapon": 2,
+          "scene": 0
+        },
+        {
+          "count": 3,
+          "selection": 6,
+          "before": [
+            {
+              "x": 152,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 192,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 232,
+              "y": 384,
+              "fast": 5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "moved": [
+            {
+              "x": 98,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 246,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 232,
+              "y": 324,
+              "fast": 5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "after": [
+            {
+              "x": 98,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 246,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 232,
+              "y": 324,
+              "fast": 5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "frames": 60,
+          "worldFrames": 60,
+          "character": 2,
+          "weapon": 0,
+          "scene": 0
+        },
+        {
+          "count": 3,
+          "selection": 7,
+          "before": [
+            {
+              "x": 152,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 192,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 232,
+              "y": 384,
+              "fast": 5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "moved": [
+            {
+              "x": 98,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 246,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 232,
+              "y": 324,
+              "fast": 5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "after": [
+            {
+              "x": 98,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 246,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 232,
+              "y": 324,
+              "fast": 5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "frames": 60,
+          "worldFrames": 60,
+          "character": 2,
+          "weapon": 1,
+          "scene": 0
+        },
+        {
+          "count": 3,
+          "selection": 8,
+          "before": [
+            {
+              "x": 152,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 192,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 232,
+              "y": 384,
+              "fast": 5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "moved": [
+            {
+              "x": 98,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 246,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 232,
+              "y": 324,
+              "fast": 5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "after": [
+            {
+              "x": 98,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 246,
+              "y": 384,
+              "fast": 4.5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            },
+            {
+              "x": 232,
+              "y": 324,
+              "fast": 5,
+              "lives": 2,
+              "bombs": 2,
+              "power": 200
+            }
+          ],
+          "frames": 60,
+          "worldFrames": 60,
+          "character": 2,
+          "weapon": 2,
+          "scene": 0
+        }
+      ],
+      "combat": {
+        "frames": 1800,
+        "worldFrame": 1800,
+        "hostCharacter": 1,
+        "hostWeapon": 1,
+        "players": [
+          {
+            "state": 0,
+            "lives": 2,
+            "bombs": 1,
+            "ghost": 0
+          },
+          {
+            "state": 0,
+            "lives": 2,
+            "bombs": 2,
+            "ghost": 0
+          },
+          {
+            "state": 0,
+            "lives": 2,
+            "bombs": 2,
+            "ghost": 0
+          }
+        ],
+        "livePadIsolation": {
+          "frames": 1812,
+          "scene": 0
+        }
+      }
+    },
+    "lifecycle": [
+      {
+        "count": 2,
+        "difficulty": 1,
+        "players": [
+          {
+            "selection": 0,
+            "ghost": 0,
+            "lives": 2,
+            "bombs": 2,
+            "power": 200,
+            "misses": 0
+          },
+          {
+            "selection": 4,
+            "ghost": 0,
+            "lives": 2,
+            "bombs": 2,
+            "power": 200,
+            "misses": 0
+          }
+        ],
+        "pauseAnySeat": true,
+        "heldPeerDoesNotMask": true,
+        "restartHeldCompletes": true,
+        "restartRollbackExact": true,
+        "frames": 113,
+        "worldFrames": 5,
+        "confirmedEvents": 35
+      },
+      {
+        "count": 2,
+        "difficulty": 4,
+        "players": [
+          {
+            "selection": 0,
+            "ghost": 0,
+            "lives": 2,
+            "bombs": 2,
+            "power": 200,
+            "misses": 0
+          },
+          {
+            "selection": 4,
+            "ghost": 0,
+            "lives": 2,
+            "bombs": 2,
+            "power": 200,
+            "misses": 0
+          }
+        ],
+        "pauseAnySeat": true,
+        "heldPeerDoesNotMask": true,
+        "restartHeldCompletes": true,
+        "restartRollbackExact": true,
+        "frames": 113,
+        "worldFrames": 5,
+        "confirmedEvents": 27
+      },
+      {
+        "count": 3,
+        "difficulty": 1,
+        "players": [
+          {
+            "selection": 0,
+            "ghost": 0,
+            "lives": 2,
+            "bombs": 2,
+            "power": 200,
+            "misses": 0
+          },
+          {
+            "selection": 4,
+            "ghost": 0,
+            "lives": 2,
+            "bombs": 2,
+            "power": 200,
+            "misses": 0
+          },
+          {
+            "selection": 8,
+            "ghost": 0,
+            "lives": 2,
+            "bombs": 2,
+            "power": 200,
+            "misses": 0
+          }
+        ],
+        "pauseAnySeat": true,
+        "heldPeerDoesNotMask": true,
+        "restartHeldCompletes": true,
+        "restartRollbackExact": true,
+        "frames": 113,
+        "worldFrames": 5,
+        "confirmedEvents": 35
+      },
+      {
+        "count": 3,
+        "difficulty": 4,
+        "players": [
+          {
+            "selection": 0,
+            "ghost": 0,
+            "lives": 2,
+            "bombs": 2,
+            "power": 200,
+            "misses": 0
+          },
+          {
+            "selection": 4,
+            "ghost": 0,
+            "lives": 2,
+            "bombs": 2,
+            "power": 200,
+            "misses": 0
+          },
+          {
+            "selection": 8,
+            "ghost": 0,
+            "lives": 2,
+            "bombs": 2,
+            "power": 200,
+            "misses": 0
+          }
+        ],
+        "pauseAnySeat": true,
+        "heldPeerDoesNotMask": true,
+        "restartHeldCompletes": true,
+        "restartRollbackExact": true,
+        "frames": 113,
+        "worldFrames": 5,
+        "confirmedEvents": 27
+      }
+    ],
+    "boundaries": [
+      {
+        "count": 2,
+        "stage": 0,
+        "nextStage": 1,
+        "score": 3000000,
+        "files": [
+          {
+            "path": "/savesthkkd-multiplayer/th_kaikeidou01.dat",
+            "bytes": 1316
+          },
+          {
+            "path": "/savesthkkd-multiplayer/th_kaikeidou_score00.dat",
+            "bytes": 180
+          }
+        ],
+        "rewards": {
+          "lives": 2,
+          "bombs": 3,
+          "power": 200
+        },
+        "saveConfirmedOnce": true,
+        "stageRollbackExact": true,
+        "ghostRevived": true
+      },
+      {
+        "count": 2,
+        "stage": 1,
+        "nextStage": 2,
+        "score": 4000000,
+        "files": [
+          {
+            "path": "/savesthkkd-multiplayer/th_kaikeidou01.dat",
+            "bytes": 1316
+          },
+          {
+            "path": "/savesthkkd-multiplayer/th_kaikeidou_score00.dat",
+            "bytes": 180
+          }
+        ],
+        "rewards": {
+          "lives": 2,
+          "bombs": 3,
+          "power": 200
+        },
+        "saveConfirmedOnce": true,
+        "stageRollbackExact": true,
+        "ghostRevived": true
+      },
+      {
+        "count": 2,
+        "stage": 2,
+        "nextStage": 3,
+        "score": 5000000,
+        "files": [
+          {
+            "path": "/savesthkkd-multiplayer/th_kaikeidou01.dat",
+            "bytes": 1316
+          },
+          {
+            "path": "/savesthkkd-multiplayer/th_kaikeidou_score00.dat",
+            "bytes": 180
+          }
+        ],
+        "rewards": {
+          "lives": 2,
+          "bombs": 3,
+          "power": 200
+        },
+        "saveConfirmedOnce": true,
+        "stageRollbackExact": true,
+        "ghostRevived": true
+      },
+      {
+        "count": 2,
+        "stage": 3,
+        "nextStage": 4,
+        "score": 6000000,
+        "files": [
+          {
+            "path": "/savesthkkd-multiplayer/th_kaikeidou01.dat",
+            "bytes": 1316
+          },
+          {
+            "path": "/savesthkkd-multiplayer/th_kaikeidou_score00.dat",
+            "bytes": 180
+          }
+        ],
+        "rewards": {
+          "lives": 2,
+          "bombs": 3,
+          "power": 200
+        },
+        "saveConfirmedOnce": true,
+        "stageRollbackExact": true,
+        "ghostRevived": true
+      },
+      {
+        "count": 2,
+        "stage": 4,
+        "nextStage": 5,
+        "score": 7000000,
+        "files": [
+          {
+            "path": "/savesthkkd-multiplayer/th_kaikeidou01.dat",
+            "bytes": 1316
+          },
+          {
+            "path": "/savesthkkd-multiplayer/th_kaikeidou_score00.dat",
+            "bytes": 180
+          }
+        ],
+        "rewards": {
+          "lives": 2,
+          "bombs": 3,
+          "power": 200
+        },
+        "saveConfirmedOnce": true,
+        "stageRollbackExact": true,
+        "ghostRevived": true
+      },
+      {
+        "count": 3,
+        "stage": 0,
+        "nextStage": 1,
+        "score": 3000000,
+        "files": [
+          {
+            "path": "/savesthkkd-multiplayer/th_kaikeidou01.dat",
+            "bytes": 1316
+          },
+          {
+            "path": "/savesthkkd-multiplayer/th_kaikeidou_score00.dat",
+            "bytes": 180
+          }
+        ],
+        "rewards": {
+          "lives": 2,
+          "bombs": 3,
+          "power": 200
+        },
+        "saveConfirmedOnce": true,
+        "stageRollbackExact": true,
+        "ghostRevived": true
+      },
+      {
+        "count": 3,
+        "stage": 1,
+        "nextStage": 2,
+        "score": 4000000,
+        "files": [
+          {
+            "path": "/savesthkkd-multiplayer/th_kaikeidou01.dat",
+            "bytes": 1316
+          },
+          {
+            "path": "/savesthkkd-multiplayer/th_kaikeidou_score00.dat",
+            "bytes": 180
+          }
+        ],
+        "rewards": {
+          "lives": 2,
+          "bombs": 3,
+          "power": 200
+        },
+        "saveConfirmedOnce": true,
+        "stageRollbackExact": true,
+        "ghostRevived": true
+      },
+      {
+        "count": 3,
+        "stage": 2,
+        "nextStage": 3,
+        "score": 5000000,
+        "files": [
+          {
+            "path": "/savesthkkd-multiplayer/th_kaikeidou01.dat",
+            "bytes": 1316
+          },
+          {
+            "path": "/savesthkkd-multiplayer/th_kaikeidou_score00.dat",
+            "bytes": 180
+          }
+        ],
+        "rewards": {
+          "lives": 2,
+          "bombs": 3,
+          "power": 200
+        },
+        "saveConfirmedOnce": true,
+        "stageRollbackExact": true,
+        "ghostRevived": true
+      },
+      {
+        "count": 3,
+        "stage": 3,
+        "nextStage": 4,
+        "score": 6000000,
+        "files": [
+          {
+            "path": "/savesthkkd-multiplayer/th_kaikeidou01.dat",
+            "bytes": 1316
+          },
+          {
+            "path": "/savesthkkd-multiplayer/th_kaikeidou_score00.dat",
+            "bytes": 180
+          }
+        ],
+        "rewards": {
+          "lives": 2,
+          "bombs": 3,
+          "power": 200
+        },
+        "saveConfirmedOnce": true,
+        "stageRollbackExact": true,
+        "ghostRevived": true
+      },
+      {
+        "count": 3,
+        "stage": 4,
+        "nextStage": 5,
+        "score": 7000000,
+        "files": [
+          {
+            "path": "/savesthkkd-multiplayer/th_kaikeidou01.dat",
+            "bytes": 1316
+          },
+          {
+            "path": "/savesthkkd-multiplayer/th_kaikeidou_score00.dat",
+            "bytes": 180
+          }
+        ],
+        "rewards": {
+          "lives": 2,
+          "bombs": 3,
+          "power": 200
+        },
+        "saveConfirmedOnce": true,
+        "stageRollbackExact": true,
+        "ghostRevived": true
+      }
+    ],
+    "readOnly": {
+      "nativeClearFilesSuppressed": true,
+      "score": 3000000
+    }
+  },
+  "T16": {
+    "restore": [
+      {
+        "count": 2,
+        "difficulty": 1,
+        "frames": 312,
+        "prefix": 300,
+        "rollbackFrames": 12,
+        "snapshotBytes": 1018257,
+        "digest": "0f4b1c1e563f19938a5f2884088ab3faaf255ab68f63f2ba04c2743bce375fef",
+        "confirmedEvents": 16,
+        "repeatStart": true,
+        "snapshotReadOnly": true,
+        "restoredExact": true,
+        "localPresentationReadOnly": true,
+        "predictionBounded": true,
+        "confirmedInputs": 312
+      },
+      {
+        "count": 2,
+        "difficulty": 1,
+        "frames": 1812,
+        "prefix": 1800,
+        "rollbackFrames": 12,
+        "snapshotBytes": 1018257,
+        "digest": "a2f9001485163dd92820ef0cba3549385071241c4f6cfce714477218936c850c",
+        "confirmedEvents": 0,
+        "repeatStart": true,
+        "snapshotReadOnly": true,
+        "restoredExact": true,
+        "localPresentationReadOnly": true,
+        "predictionBounded": true,
+        "confirmedInputs": 1812
+      },
+      {
+        "count": 2,
+        "difficulty": 4,
+        "frames": 312,
+        "prefix": 300,
+        "rollbackFrames": 12,
+        "snapshotBytes": 1018257,
+        "digest": "a5985f2ab1c386ea2178867269a0b2dae78f162fa4e73151f2de885641d98496",
+        "confirmedEvents": 40,
+        "repeatStart": true,
+        "snapshotReadOnly": true,
+        "restoredExact": true,
+        "localPresentationReadOnly": true,
+        "predictionBounded": true,
+        "confirmedInputs": 312
+      },
+      {
+        "count": 2,
+        "difficulty": 4,
+        "frames": 1812,
+        "prefix": 1800,
+        "rollbackFrames": 12,
+        "snapshotBytes": 1018257,
+        "digest": "3a0c4585b75e56e9c224f9b9389840a5066c60e3867cad8ed348f531ed6320ad",
+        "confirmedEvents": 3,
+        "repeatStart": true,
+        "snapshotReadOnly": true,
+        "restoredExact": true,
+        "localPresentationReadOnly": true,
+        "predictionBounded": true,
+        "confirmedInputs": 1812
+      },
+      {
+        "count": 3,
+        "difficulty": 1,
+        "frames": 312,
+        "prefix": 300,
+        "rollbackFrames": 12,
+        "snapshotBytes": 1018257,
+        "digest": "eb566d0433b3e43bd808135835861a12f93b06e482f937f4d009a69a6a355858",
+        "confirmedEvents": 0,
+        "repeatStart": true,
+        "snapshotReadOnly": true,
+        "restoredExact": true,
+        "localPresentationReadOnly": true,
+        "predictionBounded": true,
+        "confirmedInputs": 312
+      },
+      {
+        "count": 3,
+        "difficulty": 1,
+        "frames": 1812,
+        "prefix": 1800,
+        "rollbackFrames": 12,
+        "snapshotBytes": 1018257,
+        "digest": "d393b7121b8179154c93cd41b5c873691c074f2d6820d209f4dd03993541b471",
+        "confirmedEvents": 0,
+        "repeatStart": true,
+        "snapshotReadOnly": true,
+        "restoredExact": true,
+        "localPresentationReadOnly": true,
+        "predictionBounded": true,
+        "confirmedInputs": 1812
+      },
+      {
+        "count": 3,
+        "difficulty": 4,
+        "frames": 312,
+        "prefix": 300,
+        "rollbackFrames": 12,
+        "snapshotBytes": 1018257,
+        "digest": "a105b8b07486fad5ac4de2d29cf5c5265f7a466241308c45767e31963ebc2ee1",
+        "confirmedEvents": 38,
+        "repeatStart": true,
+        "snapshotReadOnly": true,
+        "restoredExact": true,
+        "localPresentationReadOnly": true,
+        "predictionBounded": true,
+        "confirmedInputs": 312
+      },
+      {
+        "count": 3,
+        "difficulty": 4,
+        "frames": 1812,
+        "prefix": 1800,
+        "rollbackFrames": 12,
+        "snapshotBytes": 1018257,
+        "digest": "667c848561304a22f326048340e8c8c0cf192d10942ffd594ceea5be769da71a",
+        "confirmedEvents": 33,
+        "repeatStart": true,
+        "snapshotReadOnly": true,
+        "restoredExact": true,
+        "localPresentationReadOnly": true,
+        "predictionBounded": true,
+        "confirmedInputs": 1812
+      }
+    ],
+    "network": [
+      {
+        "count": 2,
+        "mode": "rollback",
+        "route": "rtc",
+        "impaired": true,
+        "frames": 360,
+        "peers": [
+          {
+            "digest": "1901d9b3fbe1c1545048ec22c15230f2448579ea46e6e1554cfba1ddd1afdeee",
+            "network": {
+              "ready": true,
+              "delay": 0,
+              "last": 359,
+              "confirmed": 359,
+              "rollback": 4294967295,
+              "captured": 360,
+              "sent": 524,
+              "received": 483,
+              "repairs": 1,
+              "mode": 0,
+              "calibrating": false,
+              "route": "rtc",
+              "rollbacks": 19,
+              "maxRollback": 11
+            },
+            "calibration": [
+              1,
+              0,
+              0,
+              0,
+              2,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              16000
+            ],
+            "samples": 360,
+            "impairment": {
+              "sent": 520,
+              "dropped": 40,
+              "delayed": 480
+            }
+          },
+          {
+            "digest": "1901d9b3fbe1c1545048ec22c15230f2448579ea46e6e1554cfba1ddd1afdeee",
+            "network": {
+              "ready": true,
+              "delay": 0,
+              "last": 359,
+              "confirmed": 359,
+              "rollback": 4294967295,
+              "captured": 360,
+              "sent": 525,
+              "received": 481,
+              "repairs": 1,
+              "mode": 0,
+              "calibrating": false,
+              "route": "rtc",
+              "rollbacks": 19,
+              "maxRollback": 11
+            },
+            "calibration": [
+              1,
+              0,
+              0,
+              0,
+              2,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              16000
+            ],
+            "samples": 360,
+            "impairment": {
+              "sent": 522,
+              "dropped": 40,
+              "delayed": 482
+            }
+          }
+        ],
+        "result": "passed"
+      },
+      {
+        "count": 2,
+        "mode": "rollback",
+        "route": "relay",
+        "impaired": true,
+        "frames": 360,
+        "peers": [
+          {
+            "digest": "1901d9b3fbe1c1545048ec22c15230f2448579ea46e6e1554cfba1ddd1afdeee",
+            "network": {
+              "ready": true,
+              "delay": 0,
+              "last": 359,
+              "confirmed": 359,
+              "rollback": 4294967295,
+              "captured": 360,
+              "sent": 544,
+              "received": 495,
+              "repairs": 0,
+              "mode": 0,
+              "calibrating": false,
+              "route": "relay",
+              "rollbacks": 19,
+              "maxRollback": 7
+            },
+            "calibration": [
+              1,
+              0,
+              0,
+              0,
+              2,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              16000
+            ],
+            "samples": 360,
+            "impairment": {
+              "sent": 0,
+              "dropped": 0,
+              "delayed": 0
+            }
+          },
+          {
+            "digest": "1901d9b3fbe1c1545048ec22c15230f2448579ea46e6e1554cfba1ddd1afdeee",
+            "network": {
+              "ready": true,
+              "delay": 0,
+              "last": 359,
+              "confirmed": 359,
+              "rollback": 4294967295,
+              "captured": 360,
+              "sent": 538,
+              "received": 500,
+              "repairs": 0,
+              "mode": 0,
+              "calibrating": false,
+              "route": "relay",
+              "rollbacks": 19,
+              "maxRollback": 7
+            },
+            "calibration": [
+              1,
+              0,
+              0,
+              0,
+              2,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              16000
+            ],
+            "samples": 360,
+            "impairment": {
+              "sent": 0,
+              "dropped": 0,
+              "delayed": 0
+            }
+          }
+        ],
+        "result": "passed"
+      },
+      {
+        "count": 2,
+        "mode": "delay",
+        "route": "rtc",
+        "impaired": true,
+        "frames": 360,
+        "peers": [
+          {
+            "digest": "f9389714a99128bd63992d4bc920498d4826863880672c1f666d19c798d453b8",
+            "network": {
+              "ready": true,
+              "delay": 1,
+              "last": 359,
+              "confirmed": 360,
+              "rollback": 4294967295,
+              "captured": 360,
+              "sent": 901,
+              "received": 818,
+              "repairs": 0,
+              "mode": 1,
+              "calibrating": false,
+              "route": "rtc",
+              "rollbacks": 0,
+              "maxRollback": 0
+            },
+            "calibration": [
+              1,
+              5,
+              129,
+              120,
+              2,
+              0,
+              1,
+              1,
+              1,
+              1,
+              0,
+              1000002,
+              17066,
+              120,
+              0,
+              7636,
+              17485,
+              15379,
+              16935,
+              120,
+              0,
+              8085,
+              18245,
+              15330,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              16000
+            ],
+            "samples": 360,
+            "impairment": {
+              "sent": 876,
+              "dropped": 67,
+              "delayed": 809
+            }
+          },
+          {
+            "digest": "f9389714a99128bd63992d4bc920498d4826863880672c1f666d19c798d453b8",
+            "network": {
+              "ready": true,
+              "delay": 1,
+              "last": 359,
+              "confirmed": 359,
+              "rollback": 4294967295,
+              "captured": 360,
+              "sent": 889,
+              "received": 831,
+              "repairs": 0,
+              "mode": 1,
+              "calibrating": false,
+              "route": "rtc",
+              "rollbacks": 0,
+              "maxRollback": 0
+            },
+            "calibration": [
+              1,
+              5,
+              129,
+              120,
+              2,
+              1,
+              1,
+              1,
+              1,
+              1,
+              0,
+              1000002,
+              17066,
+              120,
+              0,
+              7636,
+              17485,
+              15379,
+              16935,
+              120,
+              0,
+              8085,
+              18245,
+              15330,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              16000
+            ],
+            "samples": 360,
+            "impairment": {
+              "sent": 865,
+              "dropped": 66,
+              "delayed": 799
+            }
+          }
+        ],
+        "result": "passed"
+      },
+      {
+        "count": 2,
+        "mode": "delay",
+        "route": "relay",
+        "impaired": true,
+        "frames": 360,
+        "peers": [
+          {
+            "digest": "a138a0c8090496d8cbe9e8ee9a2d05aee5f6ef189bee635135afc31f78ee78c6",
+            "network": {
+              "ready": true,
+              "delay": 4,
+              "last": 359,
+              "confirmed": 363,
+              "rollback": 4294967295,
+              "captured": 360,
+              "sent": 565,
+              "received": 516,
+              "repairs": 0,
+              "mode": 1,
+              "calibrating": false,
+              "route": "relay",
+              "rollbacks": 0,
+              "maxRollback": 0
+            },
+            "calibration": [
+              1,
+              5,
+              129,
+              100,
+              2,
+              0,
+              1,
+              1,
+              4,
+              4,
+              0,
+              1000003,
+              111763,
+              100,
+              20,
+              31571,
+              128510,
+              74410,
+              110942,
+              106,
+              14,
+              31065,
+              119875,
+              74434,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              16000
+            ],
+            "samples": 360,
+            "impairment": {
+              "sent": 0,
+              "dropped": 0,
+              "delayed": 0
+            }
+          },
+          {
+            "digest": "a138a0c8090496d8cbe9e8ee9a2d05aee5f6ef189bee635135afc31f78ee78c6",
+            "network": {
+              "ready": true,
+              "delay": 4,
+              "last": 359,
+              "confirmed": 363,
+              "rollback": 4294967295,
+              "captured": 360,
+              "sent": 561,
+              "received": 521,
+              "repairs": 0,
+              "mode": 1,
+              "calibrating": false,
+              "route": "relay",
+              "rollbacks": 0,
+              "maxRollback": 0
+            },
+            "calibration": [
+              1,
+              5,
+              129,
+              106,
+              2,
+              1,
+              1,
+              1,
+              4,
+              4,
+              0,
+              1000003,
+              111763,
+              100,
+              20,
+              31571,
+              128510,
+              74410,
+              110942,
+              106,
+              14,
+              31065,
+              119875,
+              74434,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              16000
+            ],
+            "samples": 360,
+            "impairment": {
+              "sent": 0,
+              "dropped": 0,
+              "delayed": 0
+            }
+          }
+        ],
+        "result": "passed"
+      },
+      {
+        "count": 3,
+        "mode": "rollback",
+        "route": "rtc",
+        "impaired": true,
+        "frames": 360,
+        "peers": [
+          {
+            "digest": "d92c33549dcee2f7ab785daecab5a7e4ff917c8a3851f685293c4f9d812f44c7",
+            "network": {
+              "ready": true,
+              "delay": 0,
+              "last": 359,
+              "confirmed": 359,
+              "rollback": 4294967295,
+              "captured": 360,
+              "sent": 1264,
+              "received": 1149,
+              "repairs": 1,
+              "mode": 0,
+              "calibrating": false,
+              "route": "rtc",
+              "rollbacks": 33,
+              "maxRollback": 12
+            },
+            "calibration": [
+              1,
+              0,
+              0,
+              0,
+              2,
+              0,
+              1,
+              1,
+              0,
+              0,
+              0,
+              1000003,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              16000
+            ],
+            "samples": 360,
+            "impairment": {
+              "sent": 1260,
+              "dropped": 96,
+              "delayed": 1164
+            }
+          },
+          {
+            "digest": "d92c33549dcee2f7ab785daecab5a7e4ff917c8a3851f685293c4f9d812f44c7",
+            "network": {
+              "ready": true,
+              "delay": 0,
+              "last": 359,
+              "confirmed": 359,
+              "rollback": 4294967295,
+              "captured": 360,
+              "sent": 1274,
+              "received": 1145,
+              "repairs": 1,
+              "mode": 0,
+              "calibrating": false,
+              "route": "rtc",
+              "rollbacks": 35,
+              "maxRollback": 12
+            },
+            "calibration": [
+              1,
+              0,
+              0,
+              0,
+              2,
+              1,
+              1,
+              1,
+              0,
+              0,
+              0,
+              1000003,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              16000
+            ],
+            "samples": 360,
+            "impairment": {
+              "sent": 1270,
+              "dropped": 97,
+              "delayed": 1173
+            }
+          },
+          {
+            "digest": "d92c33549dcee2f7ab785daecab5a7e4ff917c8a3851f685293c4f9d812f44c7",
+            "network": {
+              "ready": true,
+              "delay": 0,
+              "last": 359,
+              "confirmed": 359,
+              "rollback": 4294967295,
+              "captured": 360,
+              "sent": 1232,
+              "received": 1168,
+              "repairs": 2,
+              "mode": 0,
+              "calibrating": false,
+              "route": "rtc",
+              "rollbacks": 34,
+              "maxRollback": 10
+            },
+            "calibration": [
+              1,
+              0,
+              0,
+              0,
+              2,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              16000
+            ],
+            "samples": 360,
+            "impairment": {
+              "sent": 1228,
+              "dropped": 94,
+              "delayed": 1134
+            }
+          }
+        ],
+        "result": "passed"
+      },
+      {
+        "count": 3,
+        "mode": "rollback",
+        "route": "relay",
+        "impaired": true,
+        "frames": 360,
+        "peers": [
+          {
+            "digest": "d92c33549dcee2f7ab785daecab5a7e4ff917c8a3851f685293c4f9d812f44c7",
+            "network": {
+              "ready": true,
+              "delay": 0,
+              "last": 359,
+              "confirmed": 359,
+              "rollback": 4294967295,
+              "captured": 360,
+              "sent": 1199,
+              "received": 1119,
+              "repairs": 0,
+              "mode": 0,
+              "calibrating": false,
+              "route": "relay",
+              "rollbacks": 31,
+              "maxRollback": 7
+            },
+            "calibration": [
+              1,
+              0,
+              0,
+              0,
+              2,
+              0,
+              1,
+              1,
+              0,
+              0,
+              0,
+              1000003,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              16000
+            ],
+            "samples": 360,
+            "impairment": {
+              "sent": 0,
+              "dropped": 0,
+              "delayed": 0
+            }
+          },
+          {
+            "digest": "d92c33549dcee2f7ab785daecab5a7e4ff917c8a3851f685293c4f9d812f44c7",
+            "network": {
+              "ready": true,
+              "delay": 0,
+              "last": 359,
+              "confirmed": 359,
+              "rollback": 4294967295,
+              "captured": 360,
+              "sent": 1205,
+              "received": 1115,
+              "repairs": 0,
+              "mode": 0,
+              "calibrating": false,
+              "route": "relay",
+              "rollbacks": 31,
+              "maxRollback": 7
+            },
+            "calibration": [
+              1,
+              0,
+              0,
+              0,
+              2,
+              1,
+              1,
+              1,
+              0,
+              0,
+              0,
+              1000003,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              16000
+            ],
+            "samples": 360,
+            "impairment": {
+              "sent": 0,
+              "dropped": 0,
+              "delayed": 0
+            }
+          },
+          {
+            "digest": "d92c33549dcee2f7ab785daecab5a7e4ff917c8a3851f685293c4f9d812f44c7",
+            "network": {
+              "ready": true,
+              "delay": 0,
+              "last": 359,
+              "confirmed": 359,
+              "rollback": 4294967295,
+              "captured": 360,
+              "sent": 1223,
+              "received": 1108,
+              "repairs": 0,
+              "mode": 0,
+              "calibrating": false,
+              "route": "relay",
+              "rollbacks": 31,
+              "maxRollback": 6
+            },
+            "calibration": [
+              1,
+              0,
+              0,
+              0,
+              2,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              16000
+            ],
+            "samples": 360,
+            "impairment": {
+              "sent": 0,
+              "dropped": 0,
+              "delayed": 0
+            }
+          }
+        ],
+        "result": "passed"
+      },
+      {
+        "count": 3,
+        "mode": "delay",
+        "route": "rtc",
+        "impaired": true,
+        "frames": 360,
+        "peers": [
+          {
+            "digest": "6661ce37377097d865136a795011f5b31af38d468e7e0e18a8ebc05b8b3d6f8a",
+            "network": {
+              "ready": true,
+              "delay": 1,
+              "last": 359,
+              "confirmed": 359,
+              "rollback": 4294967295,
+              "captured": 360,
+              "sent": 2245,
+              "received": 2131,
+              "repairs": 0,
+              "mode": 1,
+              "calibrating": false,
+              "route": "rtc",
+              "rollbacks": 0,
+              "maxRollback": 0
+            },
+            "calibration": [
+              1,
+              5,
+              129,
+              120,
+              3,
+              0,
+              1,
+              1,
+              1,
+              1,
+              0,
+              1000006,
+              17019,
+              120,
+              0,
+              6554,
+              17281,
+              14987,
+              17012,
+              120,
+              0,
+              6895,
+              17280,
+              15467,
+              17020,
+              120,
+              0,
+              7625,
+              17289,
+              15105,
+              1,
+              16000
+            ],
+            "samples": 360,
+            "impairment": {
+              "sent": 2198,
+              "dropped": 169,
+              "delayed": 2029
+            }
+          },
+          {
+            "digest": "6661ce37377097d865136a795011f5b31af38d468e7e0e18a8ebc05b8b3d6f8a",
+            "network": {
+              "ready": true,
+              "delay": 1,
+              "last": 359,
+              "confirmed": 359,
+              "rollback": 4294967295,
+              "captured": 360,
+              "sent": 2269,
+              "received": 2121,
+              "repairs": 0,
+              "mode": 1,
+              "calibrating": false,
+              "route": "rtc",
+              "rollbacks": 0,
+              "maxRollback": 0
+            },
+            "calibration": [
+              1,
+              5,
+              129,
+              120,
+              3,
+              1,
+              1,
+              1,
+              1,
+              1,
+              0,
+              1000006,
+              17019,
+              120,
+              0,
+              6554,
+              17281,
+              14987,
+              17012,
+              120,
+              0,
+              6895,
+              17280,
+              15467,
+              17020,
+              120,
+              0,
+              7625,
+              17289,
+              15105,
+              1,
+              16000
+            ],
+            "samples": 360,
+            "impairment": {
+              "sent": 2222,
+              "dropped": 170,
+              "delayed": 2052
+            }
+          },
+          {
+            "digest": "6661ce37377097d865136a795011f5b31af38d468e7e0e18a8ebc05b8b3d6f8a",
+            "network": {
+              "ready": true,
+              "delay": 1,
+              "last": 359,
+              "confirmed": 360,
+              "rollback": 4294967295,
+              "captured": 360,
+              "sent": 2255,
+              "received": 2126,
+              "repairs": 0,
+              "mode": 1,
+              "calibrating": false,
+              "route": "rtc",
+              "rollbacks": 0,
+              "maxRollback": 0
+            },
+            "calibration": [
+              1,
+              5,
+              129,
+              120,
+              3,
+              2,
+              1,
+              1,
+              1,
+              1,
+              0,
+              1000006,
+              17019,
+              120,
+              0,
+              6554,
+              17281,
+              14987,
+              17012,
+              120,
+              0,
+              6895,
+              17280,
+              15467,
+              17020,
+              120,
+              0,
+              7625,
+              17289,
+              15105,
+              1,
+              16000
+            ],
+            "samples": 360,
+            "impairment": {
+              "sent": 2208,
+              "dropped": 169,
+              "delayed": 2039
+            }
+          }
+        ],
+        "result": "passed"
+      },
+      {
+        "count": 3,
+        "mode": "delay",
+        "route": "relay",
+        "impaired": true,
+        "frames": 360,
+        "peers": [
+          {
+            "digest": "bf42ae5078ddd02d4ae67662aefe63bb864c27052a46af36fadbdef2584fd14e",
+            "network": {
+              "ready": true,
+              "delay": 4,
+              "last": 359,
+              "confirmed": 363,
+              "rollback": 4294967295,
+              "captured": 360,
+              "sent": 1363,
+              "received": 1236,
+              "repairs": 0,
+              "mode": 1,
+              "calibrating": false,
+              "route": "relay",
+              "rollbacks": 0,
+              "maxRollback": 0
+            },
+            "calibration": [
+              1,
+              5,
+              129,
+              102,
+              3,
+              0,
+              1,
+              1,
+              4,
+              4,
+              0,
+              1000007,
+              104922,
+              102,
+              18,
+              23875,
+              112410,
+              73069,
+              111605,
+              99,
+              21,
+              31165,
+              120875,
+              71837,
+              108329,
+              102,
+              18,
+              31575,
+              112465,
+              76644,
+              1,
+              16000
+            ],
+            "samples": 360,
+            "impairment": {
+              "sent": 0,
+              "dropped": 0,
+              "delayed": 0
+            }
+          },
+          {
+            "digest": "bf42ae5078ddd02d4ae67662aefe63bb864c27052a46af36fadbdef2584fd14e",
+            "network": {
+              "ready": true,
+              "delay": 4,
+              "last": 359,
+              "confirmed": 363,
+              "rollback": 4294967295,
+              "captured": 360,
+              "sent": 1301,
+              "received": 1267,
+              "repairs": 0,
+              "mode": 1,
+              "calibrating": false,
+              "route": "relay",
+              "rollbacks": 0,
+              "maxRollback": 0
+            },
+            "calibration": [
+              1,
+              5,
+              129,
+              99,
+              3,
+              1,
+              1,
+              1,
+              4,
+              4,
+              0,
+              1000007,
+              104922,
+              102,
+              18,
+              23875,
+              112410,
+              73069,
+              111605,
+              99,
+              21,
+              31165,
+              120875,
+              71837,
+              108329,
+              102,
+              18,
+              31575,
+              112465,
+              76644,
+              1,
+              16000
+            ],
+            "samples": 360,
+            "impairment": {
+              "sent": 0,
+              "dropped": 0,
+              "delayed": 0
+            }
+          },
+          {
+            "digest": "bf42ae5078ddd02d4ae67662aefe63bb864c27052a46af36fadbdef2584fd14e",
+            "network": {
+              "ready": true,
+              "delay": 4,
+              "last": 359,
+              "confirmed": 363,
+              "rollback": 4294967295,
+              "captured": 360,
+              "sent": 1291,
+              "received": 1270,
+              "repairs": 0,
+              "mode": 1,
+              "calibrating": false,
+              "route": "relay",
+              "rollbacks": 0,
+              "maxRollback": 0
+            },
+            "calibration": [
+              1,
+              5,
+              129,
+              102,
+              3,
+              2,
+              1,
+              1,
+              4,
+              4,
+              0,
+              1000007,
+              104922,
+              102,
+              18,
+              23875,
+              112410,
+              73069,
+              111605,
+              99,
+              21,
+              31165,
+              120875,
+              71837,
+              108329,
+              102,
+              18,
+              31575,
+              112465,
+              76644,
+              1,
+              16000
+            ],
+            "samples": 360,
+            "impairment": {
+              "sent": 0,
+              "dropped": 0,
+              "delayed": 0
+            }
+          }
+        ],
+        "result": "passed"
+      }
+    ],
+    "admission": [
+      {
+        "kind": "seed-mismatch",
+        "peers": [
+          {
+            "error": "Peer gameplay contracts differ",
+            "started": false,
+            "status": {
+              "ready": false,
+              "delay": 0,
+              "last": 4294967295,
+              "confirmed": 4294967295,
+              "rollback": 4294967295,
+              "captured": 0,
+              "sent": 1,
+              "received": 1,
+              "repairs": 0,
+              "mode": 0,
+              "calibrating": false,
+              "route": "rtc",
+              "rollbacks": 0,
+              "maxRollback": 0
+            }
+          },
+          {
+            "error": "Peer gameplay contracts differ",
+            "started": false,
+            "status": {
+              "ready": false,
+              "delay": 0,
+              "last": 4294967295,
+              "confirmed": 4294967295,
+              "rollback": 4294967295,
+              "captured": 0,
+              "sent": 1,
+              "received": 1,
+              "repairs": 0,
+              "mode": 0,
+              "calibrating": false,
+              "route": "rtc",
+              "rollbacks": 0,
+              "maxRollback": 0
+            }
+          }
+        ],
+        "result": "passed"
+      },
+      {
+        "kind": "loadout-mismatch",
+        "peers": [
+          {
+            "error": "Peer gameplay contracts differ",
+            "started": false,
+            "status": {
+              "ready": false,
+              "delay": 0,
+              "last": 4294967295,
+              "confirmed": 4294967295,
+              "rollback": 4294967295,
+              "captured": 0,
+              "sent": 1,
+              "received": 1,
+              "repairs": 0,
+              "mode": 0,
+              "calibrating": false,
+              "route": "rtc",
+              "rollbacks": 0,
+              "maxRollback": 0
+            }
+          },
+          {
+            "error": "Peer gameplay contracts differ",
+            "started": false,
+            "status": {
+              "ready": false,
+              "delay": 0,
+              "last": 4294967295,
+              "confirmed": 4294967295,
+              "rollback": 4294967295,
+              "captured": 0,
+              "sent": 1,
+              "received": 1,
+              "repairs": 0,
+              "mode": 0,
+              "calibrating": false,
+              "route": "rtc",
+              "rollbacks": 0,
+              "maxRollback": 0
+            }
+          }
+        ],
+        "result": "passed"
+      },
+      {
+        "kind": "fallback-disabled",
+        "peers": [
+          {
+            "error": "玩家联机通道已断开",
+            "started": false,
+            "status": {
+              "ready": false,
+              "delay": 0,
+              "last": 4294967295,
+              "confirmed": 4294967295,
+              "rollback": 4294967295,
+              "captured": 0,
+              "sent": 0,
+              "received": 0,
+              "repairs": 0,
+              "mode": 0,
+              "calibrating": false,
+              "route": "connecting",
+              "rollbacks": 0,
+              "maxRollback": 0
+            }
+          },
+          {
+            "error": "玩家联机通道已断开",
+            "started": false,
+            "status": {
+              "ready": false,
+              "delay": 0,
+              "last": 4294967295,
+              "confirmed": 4294967295,
+              "rollback": 4294967295,
+              "captured": 0,
+              "sent": 0,
+              "received": 0,
+              "repairs": 0,
+              "mode": 0,
+              "calibrating": false,
+              "route": "connecting",
+              "rollbacks": 0,
+              "maxRollback": 0
+            }
+          }
+        ],
+        "result": "passed"
+      }
+    ],
+    "relayImpairment": {
+      "delayMs": 35,
+      "jitterMs": 25,
+      "dropEvery": 13
+    }
+  },
+  "T17": {
+    "rows": [
+      {
+        "count": 2,
+        "difficulty": 1,
+        "frames": 600,
+        "sha256": "6a811a299dba4c030cea83ee5ec8359d17b86cf3bad0f8167d8c527b46e836ab",
+        "bytes": 2996,
+        "path": "replay/test-2-1.thkkdmpr",
+        "terminalDigest": "b35a9d0fbf52a55675c23d51b707183a375a1e7315f379bd8537a0204cf30065",
+        "confirmedOnly": true,
+        "realTimeMatchesReplay": true,
+        "forwardBackwardSeek": true,
+        "stoppedAtEnd": true,
+        "readOnly": true,
+        "byteExactExport": true
+      },
+      {
+        "count": 2,
+        "difficulty": 4,
+        "frames": 600,
+        "sha256": "b3677929d8d0d2ab634e168199771bd8f3a66ceec70134c38f28a48ff6ee58a2",
+        "bytes": 2995,
+        "path": "replay/test-2-4.thkkdmpr",
+        "terminalDigest": "ff7b7016b859218d3d7dc036fde496e9de92f12018f6bf7ee075f3f81593c816",
+        "confirmedOnly": true,
+        "realTimeMatchesReplay": true,
+        "forwardBackwardSeek": true,
+        "stoppedAtEnd": true,
+        "readOnly": true,
+        "byteExactExport": true
+      },
+      {
+        "count": 3,
+        "difficulty": 1,
+        "frames": 600,
+        "sha256": "52e7b726da9ab31ab714adb6f9979479f3e18eed1e0ad04bc8b6777f8aca4056",
+        "bytes": 4232,
+        "path": "replay/test-3-1.thkkdmpr",
+        "terminalDigest": "c0ae393110686c7a126637e9e9933708b27e854da9e709f5ad5e8c157aa7fbc5",
+        "confirmedOnly": true,
+        "realTimeMatchesReplay": true,
+        "forwardBackwardSeek": true,
+        "stoppedAtEnd": true,
+        "readOnly": true,
+        "byteExactExport": true
+      },
+      {
+        "count": 3,
+        "difficulty": 4,
+        "frames": 600,
+        "sha256": "0b717109303f5cd7a6e8751e2ce0e8fb470047560c47868d2988481832ab9ccf",
+        "bytes": 4231,
+        "path": "replay/test-3-4.thkkdmpr",
+        "terminalDigest": "76da31eaf672680f948fefa61b038fdfd1469845c5ec57fe94838250dcf3d9f9",
+        "confirmedOnly": true,
+        "realTimeMatchesReplay": true,
+        "forwardBackwardSeek": true,
+        "stoppedAtEnd": true,
+        "readOnly": true,
+        "byteExactExport": true
+      }
+    ],
+    "runtimeControls": {
+      "reloadPersisted": true,
+      "pauseStops": true,
+      "seekToEnd": true
+    },
+    "roomLaunch": [
+      {
+        "count": 2,
+        "difficulty": 1,
+        "mode": 0,
+        "peers": [
+          {
+            "digest": "fe078ca411ffcc9c21be023f050d82ffdf09fbeae8f741d541dbfb767fb6ae9c",
+            "recordingSha": "998013b5bfec431fa919f3db257f8c3b2f47e15e6c334f6e1aa72a8052afce3f",
+            "frames": 180,
+            "status": {
+              "ready": true,
+              "delay": 0,
+              "last": 179,
+              "confirmed": 179,
+              "rollback": 4294967295,
+              "captured": 180,
+              "sent": 351,
+              "received": 347,
+              "repairs": 0,
+              "mode": 0,
+              "calibrating": false,
+              "route": "rtc",
+              "rollbacks": 1,
+              "maxRollback": 1
+            },
+            "local": 0
+          },
+          {
+            "digest": "fe078ca411ffcc9c21be023f050d82ffdf09fbeae8f741d541dbfb767fb6ae9c",
+            "recordingSha": "998013b5bfec431fa919f3db257f8c3b2f47e15e6c334f6e1aa72a8052afce3f",
+            "frames": 180,
+            "status": {
+              "ready": true,
+              "delay": 0,
+              "last": 179,
+              "confirmed": 179,
+              "rollback": 4294967295,
+              "captured": 180,
+              "sent": 347,
+              "received": 351,
+              "repairs": 1,
+              "mode": 0,
+              "calibrating": false,
+              "route": "rtc",
+              "rollbacks": 1,
+              "maxRollback": 1
+            },
+            "local": 1
+          }
+        ],
+        "result": "passed"
+      },
+      {
+        "count": 2,
+        "difficulty": 4,
+        "mode": 1,
+        "peers": [
+          {
+            "digest": "1c1d3516ade4f799102555a17550e38e175e0dc5ba0e66d216c3645e5cf44443",
+            "recordingSha": "2d23d37596b3a93b177fc8b0a4b77062495597fc42bb1bd85c7e013aa86f2b86",
+            "frames": 180,
+            "status": {
+              "ready": true,
+              "delay": 1,
+              "last": 179,
+              "confirmed": 180,
+              "rollback": 4294967295,
+              "captured": 180,
+              "sent": 387,
+              "received": 381,
+              "repairs": 0,
+              "mode": 1,
+              "calibrating": false,
+              "route": "rtc",
+              "rollbacks": 0,
+              "maxRollback": 0
+            },
+            "local": 0
+          },
+          {
+            "digest": "1c1d3516ade4f799102555a17550e38e175e0dc5ba0e66d216c3645e5cf44443",
+            "recordingSha": "2d23d37596b3a93b177fc8b0a4b77062495597fc42bb1bd85c7e013aa86f2b86",
+            "frames": 180,
+            "status": {
+              "ready": true,
+              "delay": 1,
+              "last": 179,
+              "confirmed": 180,
+              "rollback": 4294967295,
+              "captured": 180,
+              "sent": 381,
+              "received": 386,
+              "repairs": 0,
+              "mode": 1,
+              "calibrating": false,
+              "route": "rtc",
+              "rollbacks": 0,
+              "maxRollback": 0
+            },
+            "local": 1
+          }
+        ],
+        "result": "passed"
+      },
+      {
+        "count": 3,
+        "difficulty": 1,
+        "mode": 0,
+        "peers": [
+          {
+            "digest": "b7687281b0bf9b967c94623f0e19bf94921136ef84db49d863d263d0c6b1a8b6",
+            "recordingSha": "7f882616be49e8d9d9116547f0a92f10a95e8e51736cadf0d060c59ca0c40883",
+            "frames": 180,
+            "status": {
+              "ready": true,
+              "delay": 0,
+              "last": 179,
+              "confirmed": 179,
+              "rollback": 4294967295,
+              "captured": 180,
+              "sent": 922,
+              "received": 915,
+              "repairs": 1,
+              "mode": 0,
+              "calibrating": false,
+              "route": "rtc",
+              "rollbacks": 2,
+              "maxRollback": 3
+            },
+            "local": 0
+          },
+          {
+            "digest": "b7687281b0bf9b967c94623f0e19bf94921136ef84db49d863d263d0c6b1a8b6",
+            "recordingSha": "7f882616be49e8d9d9116547f0a92f10a95e8e51736cadf0d060c59ca0c40883",
+            "frames": 180,
+            "status": {
+              "ready": true,
+              "delay": 0,
+              "last": 179,
+              "confirmed": 179,
+              "rollback": 4294967295,
+              "captured": 180,
+              "sent": 892,
+              "received": 930,
+              "repairs": 1,
+              "mode": 0,
+              "calibrating": false,
+              "route": "rtc",
+              "rollbacks": 2,
+              "maxRollback": 3
+            },
+            "local": 1
+          },
+          {
+            "digest": "b7687281b0bf9b967c94623f0e19bf94921136ef84db49d863d263d0c6b1a8b6",
+            "recordingSha": "7f882616be49e8d9d9116547f0a92f10a95e8e51736cadf0d060c59ca0c40883",
+            "frames": 180,
+            "status": {
+              "ready": true,
+              "delay": 0,
+              "last": 179,
+              "confirmed": 179,
+              "rollback": 4294967295,
+              "captured": 180,
+              "sent": 934,
+              "received": 911,
+              "repairs": 0,
+              "mode": 0,
+              "calibrating": false,
+              "route": "rtc",
+              "rollbacks": 1,
+              "maxRollback": 1
+            },
+            "local": 2
+          }
+        ],
+        "result": "passed"
+      },
+      {
+        "count": 3,
+        "difficulty": 4,
+        "mode": 1,
+        "peers": [
+          {
+            "digest": "2c8d74abdb9a34b1b61730e4f13a842332567574bb558085f19ede0388e11335",
+            "recordingSha": "78c23703073a3ab175e71d8335b841d0ed1171f990af7967e127ddd2849c9030",
+            "frames": 180,
+            "status": {
+              "ready": true,
+              "delay": 1,
+              "last": 179,
+              "confirmed": 180,
+              "rollback": 4294967295,
+              "captured": 180,
+              "sent": 921,
+              "received": 955,
+              "repairs": 0,
+              "mode": 1,
+              "calibrating": false,
+              "route": "rtc",
+              "rollbacks": 0,
+              "maxRollback": 0
+            },
+            "local": 0
+          },
+          {
+            "digest": "2c8d74abdb9a34b1b61730e4f13a842332567574bb558085f19ede0388e11335",
+            "recordingSha": "78c23703073a3ab175e71d8335b841d0ed1171f990af7967e127ddd2849c9030",
+            "frames": 180,
+            "status": {
+              "ready": true,
+              "delay": 1,
+              "last": 179,
+              "confirmed": 180,
+              "rollback": 4294967295,
+              "captured": 180,
+              "sent": 949,
+              "received": 941,
+              "repairs": 0,
+              "mode": 1,
+              "calibrating": false,
+              "route": "rtc",
+              "rollbacks": 0,
+              "maxRollback": 0
+            },
+            "local": 1
+          },
+          {
+            "digest": "2c8d74abdb9a34b1b61730e4f13a842332567574bb558085f19ede0388e11335",
+            "recordingSha": "78c23703073a3ab175e71d8335b841d0ed1171f990af7967e127ddd2849c9030",
+            "frames": 180,
+            "status": {
+              "ready": true,
+              "delay": 1,
+              "last": 179,
+              "confirmed": 180,
+              "rollback": 4294967295,
+              "captured": 180,
+              "sent": 912,
+              "received": 960,
+              "repairs": 0,
+              "mode": 1,
+              "calibrating": false,
+              "route": "rtc",
+              "rollbacks": 0,
+              "maxRollback": 0
+            },
+            "local": 2
+          }
+        ],
+        "result": "passed"
+      }
+    ]
+  },
+  "moduleTests": {
+    "total": 37,
+    "T09": 9,
+    "T14": 23,
+    "T16Effects": 5
+  },
+  "publicChecks": {
+    "status": "finished-with-failures",
+    "summary": [
+      "Test Files  30 failed | 232 passed (262)",
+      "Tests  47 failed | 2487 passed | 8 skipped (2542)"
+    ],
+    "reportedFailures": [
+      "× actual BrowserLauncher server render publishes only supported default book cards: / 202ms",
+      "× actual BrowserLauncher server render publishes only supported default book cards: /index.html 106ms",
+      "× actual BrowserLauncher server render publishes only supported default book cards: /en.html 67ms",
+      "× actual BrowserLauncher server render publishes only supported default book cards: /ja.html 81ms",
+      "× actual BrowserLauncher server render publishes only supported default book cards: /nested/ 86ms",
+      "× actual BrowserLauncher server render publishes only supported default book cards: /nested/en.html 64ms",
+      "× actual BrowserLauncher server render publishes only supported default book cards: /nested/ja.html 67ms",
+      "× actual BrowserLauncher server render publishes only supported default book cards: /?game=th20&test=1 84ms",
+      "× original empty lobby boot presentation: /lobby.html 19ms",
+      "× original empty lobby boot presentation: /lobby 11ms",
+      "× original empty lobby boot presentation: /nested/lobby.html?game=th09mp 11ms",
+      "× fresh React operator CLIs set up dependencies before full artifact parsing 429ms",
+      "× cold content generation coordinates concurrent callers and leaves unchanged outputs untouched 264ms",
+      "× migration brand fallback normalizes SVG line endings before base64 encoding 258ms",
+      "× failed content checks preserve the actual file and release ownership for a retry 693ms",
+      "× one authored FAQ update supplies the shared message without generating a second page 273ms",
+      "× standalone document generation supplies the theme ownership marker for every entry 277ms",
+      "× relay endpoint exit closes the gameplay run, preserves seats/lobby and permits a new run 5351ms",
+      "× runtime generations 2057ms",
+      "× shared font selection across locale, practice and installed resources 77ms",
+      "× host artwork adapter coverage 148ms",
+      "× i18n 95ms",
+      "× development site manifest 18ms",
+      "× test ownership 17ms",
+      "× runtime launch 11ms",
+      "× adapter capabilities 9ms",
+      "× adapter contract report 6ms",
+      "× release entry 5ms",
+      "× operator delivery 4ms",
+      "× native harness setup changes retain the independent original scenario assertions 79ms",
+      "× HTTP setup preserves explicit artifact, game/font/data overrides, import-only data removal and TH09 dynamic Relay 59ms",
+      "× actual React development server preserves th20 identity, readable shared font routes and per-run Relay metadata; missing selected build fails closed 60ms",
+      "× actual BrowserLauncher: original warning, fullscreen, ready/configure/ACK launch and native success Exit preserve one frame 715ms",
+      "× actual BrowserLauncher: original warning, fullscreen, ready/configure/ACK launch and native error Exit preserve one frame 800ms",
+      "× actual BrowserLauncher: original warning, fullscreen, ready/configure/ACK launch and native error-on-exit Exit preserve one frame 705ms",
+      "× actual BrowserLauncher: original warning, fullscreen, ready/configure/ACK launch and native error-without-reason Exit preserve one frame 708ms",
+      "× actual BrowserLauncher: original warning, fullscreen, ready/configure/ACK launch and native success-with-error-code Exit preserve one frame 716ms",
+      "× actual BrowserLauncher: desktop thkkd spectator return retains its Runtime and settles each launch cover 2ms",
+      "× actual BrowserLauncher: mobile thkkd spectator return retains its Runtime and settles each launch cover 2ms",
+      "× actual BrowserLauncher: thkkd leave spectator retains its game through spectator to player 1ms",
+      "× actual BrowserLauncher: thkkd take seat retains its game through spectator to player 0ms",
+      "× actual BrowserLauncher: thkkd Return to room restores its native menu and reuses the engine for the next start 1ms",
+      "× thkkd prepared room title stays visible when entering fullscreen before a match starts 2ms",
+      "× TH17 and TH075 use separate loadout fields with relay indices 103ms",
+      "× same-page and cross-tab identity changes are shared, and late account data cannot restore a retired user 287ms",
+      "× a failed sign-out leaves the account menu open with its error 165ms",
+      "× TH03 spectator timeline displays the room match score 25ms"
+    ],
+    "log": "ports/thkkd-mp/build/rollback-public-tests.log",
+    "scope": "公共全套观察；运行期间旁观开发继续，最终贡献检查在冻结构建上重新核对"
+  },
+  "remaining": [
+    "旁观完整生命周期",
+    "AI 避弹适配与四组自然通关",
+    "完整合作边界与角色分支",
+    "断线返回、局末确认与各端独立结局",
+    "多人触控与完整高刷联机验收",
+    "正式房间页面与文件选择器完整验收",
+    "来源历史锚点",
+    "网站、Runtime 与 Relay 最终打包"
+  ]
+}

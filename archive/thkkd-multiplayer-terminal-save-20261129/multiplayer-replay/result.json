@@ -1,0 +1,83 @@
+{
+  "category": "T17",
+  "build": {
+    "game": "thkkd",
+    "protocol": "eagler-touhou/1",
+    "variant": "multiplayer",
+    "buildId": "ecacc7932764617e8ab522aaa879eb273c091a1286d56fa91091182873c1b3cc",
+    "features": {
+      "thprac": false,
+      "languages": false,
+      "focusHitbox": false
+    }
+  },
+  "rows": [
+    {
+      "count": 2,
+      "difficulty": 1,
+      "frames": 600,
+      "sha256": "169a1e9324d139ea385b6c6336b6c8339abc10b01f449587111ee52de7d8ca45",
+      "bytes": 2835,
+      "path": "replay/test-2-1.thkkdmpr",
+      "terminalDigest": "b35a9d0fbf52a55675c23d51b707183a375a1e7315f379bd8537a0204cf30065",
+      "confirmedOnly": true,
+      "realTimeMatchesReplay": true,
+      "forwardBackwardSeek": true,
+      "stoppedAtEnd": true,
+      "readOnly": true,
+      "byteExactExport": true
+    },
+    {
+      "count": 2,
+      "difficulty": 4,
+      "frames": 600,
+      "sha256": "02cb092dba35f0a8e177cd6242b839e8e127ded3ae00b85189ae3ed09a3b7322",
+      "bytes": 2834,
+      "path": "replay/test-2-4.thkkdmpr",
+      "terminalDigest": "7fac7e6703420670a051613d845edf0290fbdc2947daf94c4d5ca4a872da69e7",
+      "confirmedOnly": true,
+      "realTimeMatchesReplay": true,
+      "forwardBackwardSeek": true,
+      "stoppedAtEnd": true,
+      "readOnly": true,
+      "byteExactExport": true
+    },
+    {
+      "count": 3,
+      "difficulty": 1,
+      "frames": 600,
+      "sha256": "494d69398cceb18f987d590cc641d6b1d7f1594cb8cde0701c0d034eaaad4a37",
+      "bytes": 4071,
+      "path": "replay/test-3-1.thkkdmpr",
+      "terminalDigest": "c0ae393110686c7a126637e9e9933708b27e854da9e709f5ad5e8c157aa7fbc5",
+      "confirmedOnly": true,
+      "realTimeMatchesReplay": true,
+      "forwardBackwardSeek": true,
+      "stoppedAtEnd": true,
+      "readOnly": true,
+      "byteExactExport": true
+    },
+    {
+      "count": 3,
+      "difficulty": 4,
+      "frames": 600,
+      "sha256": "cdb5ef73406ec5fd64f1fd2e1bd264fe28d26d205922db9de8e3f046d21811d7",
+      "bytes": 4070,
+      "path": "replay/test-3-4.thkkdmpr",
+      "terminalDigest": "b67071dc56ef19f71c924c8868b40373eeb8dc5a6184eb4d184ae261eac70666",
+      "confirmedOnly": true,
+      "realTimeMatchesReplay": true,
+      "forwardBackwardSeek": true,
+      "stoppedAtEnd": true,
+      "readOnly": true,
+      "byteExactExport": true
+    }
+  ],
+  "runtimeControls": {
+    "reloadPersisted": true,
+    "pauseStops": true,
+    "seekToEnd": true
+  },
+  "result": "passed",
+  "errors": []
+}

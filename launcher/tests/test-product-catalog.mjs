@@ -40,7 +40,16 @@ assert.deepEqual(
   ["ja", "lang_zh-hans", "lang_zh-hant", "lang_en", "lang_de", "lang_ru"],
 );
 
-assert.deepEqual(PRODUCT_IDS, ["thkkd", "th01", "th02", "th03", "th04", "th05", "hsob", "th06", "th07", "th075", "th08", "th09", "th10", "th11", "th12", "th13", "th14", "th15", "th17", "th19", "th20", "th01mp", "th02mp", "th03mp", "th04mp", "th05mp", "th06mp", "th07mp", "th075mp", "th08mp", "th09mp", "th10mp", "th11mp", "th12mp", "th13mp", "th14mp", "th15mp", "th17mp", "th19mp"]);
+assert.deepEqual(PRODUCT_IDS, ["thkkd", "th01", "th02", "th03", "th04", "th05", "hsob", "th06", "th07", "th075", "th08", "th09", "th10", "th11", "th12", "th13", "th14", "th15", "th17", "th19", "th20", "thkkdmp", "th01mp", "th02mp", "th03mp", "th04mp", "th05mp", "th06mp", "th07mp", "th075mp", "th08mp", "th09mp", "th10mp", "th11mp", "th12mp", "th13mp", "th14mp", "th15mp", "th17mp", "th19mp"]);
+assert.equal(gameIdForProduct("thkkdmp"), "thkkd");
+assert.equal(multiplayerProductIdForGame("thkkd"), "thkkdmp");
+assert.equal(PRODUCT_GAMES.thkkd.multiplayerRuntime, "./runtime/thkkd/multiplayer/thkkd.html");
+assert.deepEqual(PRODUCT_GAMES.thkkd.multiplayer.playerCounts, [2, 3]);
+assert.deepEqual(PRODUCT_GAMES.thkkd.multiplayer.loadouts.map(item => [item.character, item.shot]),
+  [[0,0],[0,1],[0,2],[1,0],[1,1],[1,2],[2,0],[2,1],[2,2]]);
+assert.equal(PRODUCT_GAMES.thkkd.multiplayer.inputTiming.rollbackLimit, 12);
+assert.equal(PRODUCT_GAMES.thkkd.multiplayer.inputTiming.measuredStartup, true);
+assert.equal(PRODUCT_GAMES.thkkd.multiplayer.spectator, true);
 assert.equal(DEFAULT_PRODUCT_ID, "th06");
 assert.ok(PRODUCT_IDS.includes(DEFAULT_PRODUCT_ID));
 assert.equal(DEFAULT_MULTIPLAYER_PRODUCT_ID, "th07mp");

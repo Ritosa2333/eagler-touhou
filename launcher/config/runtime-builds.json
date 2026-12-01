@@ -669,6 +669,19 @@
             "thprac": false
           },
           "cache": {}
+        },
+        "multiplayer": {
+          "workspaceRepository": "thkkdmp",
+          "sourceBuild": {
+            "build": [
+              "scripts/build-eagler.mjs"
+            ]
+          },
+          "features": {
+            "thcrap": false,
+            "thprac": false
+          },
+          "cache": {}
         }
       }
     }

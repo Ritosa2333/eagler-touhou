@@ -230,3 +230,14 @@ test('录像 ZIP 按目标游戏筛选支持的格式',()=>{
  assert.equal(thkkd.filter({name:'run.thkkdr',originalSize:20}),true);
  assert.equal(thkkd.filter({name:'run.rpyx',originalSize:20}),false);
 });
+
+test('海恵堂多人录像使用独立格式与文件命名规则',()=>{
+ assert.equal(replayImportAcceptFor('thkkdmp'),'.zip,.thkkdmpr');
+ assert.equal(isReplayImportFileName('team.thkkdmpr','thkkdmp'),true);
+ assert.equal(isReplayImportFileName('team.thkkdmpr','thkkd'),false);
+ assert.equal(isReplayImportFileName('solo.rpy','thkkdmp'),false);
+ assert.equal(isValidReplayName('thkkdmp','team.thkkdmpr'),true);
+ assert.equal(allocateReplayName('thkkdmp',[],'team.thkkdmpr'),'team.thkkdmpr');
+ assert.deepEqual(selectReplayExportPaths(['replay/team.thkkdmpr']),['replay/team.thkkdmpr']);
+ assert.equal(planReplayArchiveImport('thkkdmp',['team.thkkdmpr'],[]).entries[0].targetPath,'replay/team.thkkdmpr');
+});

@@ -1,0 +1,39 @@
+{
+  "repository": "https://github.com/Tweet-META/eagler-touhou-AI",
+  "commit": "cf4329de355ea53766ed84ee9950c518fd53f775",
+  "license": "MIT",
+  "files": {
+    "CMakeLists.txt": {
+      "bytes": 1114,
+      "sha256": "45b3584221b56d235d2009a5e23677fc442eb99aad467416b3d372f934542e75"
+    },
+    "LICENSE": {
+      "bytes": 1067,
+      "sha256": "bbb03aab0b0998c7fb644ef3992c623cdcdd3709d74f03c731bd27d3acd64a4b"
+    },
+    "include/eagler/ai/InputDelay.hpp": {
+      "bytes": 882,
+      "sha256": "a12179990018a592f637b34fc975167a48f4bb30005d8b9cd6b40948534f004c"
+    },
+    "include/eagler/ai/Planner.hpp": {
+      "bytes": 4929,
+      "sha256": "012ba3712fed167048d2b3a865e087a99a509f2d46b8bb222383c335f9165d5f"
+    },
+    "src/Planner.cpp": {
+      "bytes": 23413,
+      "sha256": "4c625c680b0c197a29451aa60a808f83e0e821b48b70b50b0e80f2cde420d6bd"
+    },
+    "src/WebApi.cpp": {
+      "bytes": 4352,
+      "sha256": "b862fb20e3fc6a76abc3170b526cbc9f012afaa98e6938866a65e516decec428"
+    },
+    "web/avoidance-ai.mjs": {
+      "bytes": 4782,
+      "sha256": "b6485c9aaa8014c6d68b6f3c98e7bdbc4a128eada1608a2beada5a616a69d1d6"
+    },
+    "web/eagler-adapter.mjs": {
+      "bytes": 1859,
+      "sha256": "ac8b2326f51fdba2633a510b437dc64241a8a618c0746aeb5930042e2c31579b"
+    }
+  }
+}

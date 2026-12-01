@@ -2178,6 +2178,45 @@
       "multiplayer": "ports/th14-mp",
       "base": "c4faf858a047bfe2b26d6274ab946a5166ec576e",
       "history": []
+    },
+    "thkkd": {
+      "normal": "ports/thkkd",
+      "multiplayer": "ports/thkkd-mp",
+      "base": "62bdb01d5c66cae2bf6306362d797bccd461a09d",
+      "history": [
+        {
+          "kind": "manual",
+          "base": "74d23342a623ab8591e1945e96dc5e6b5d1fd75d",
+          "source": "21c9eac76960e2f5b9775b29a0a33ea35214b160",
+          "targetHead": "4677e4326caba7613efb743df2e7c2b13d9f7fb8",
+          "paths": [
+            "ports/thkkd-mp/ADAPTATION.md",
+            "ports/thkkd-mp/THIRD_PARTY.md",
+            "ports/thkkd-mp/docs/DEVELOPMENT.md",
+            "ports/thkkd-mp/scripts/build-eagler.mjs",
+            "ports/thkkd-mp/scripts/release-web.py",
+            "ports/thkkd-mp/tests/installed-resource-browser.mjs",
+            "ports/thkkd-mp/tests/original-import-browser.mjs",
+            "ports/thkkd-mp/tests/package-adaptation-browser.mjs",
+            "ports/thkkd-mp/tests/replay-completion-browser.mjs",
+            "ports/thkkd-mp/tests/test_release_source_inventory.py",
+            "ports/thkkd-mp/tests/video-compare.py",
+            "ports/thkkd-mp/tests/video-transcode-browser.mjs",
+            "ports/thkkd-mp/third_party/FFmpeg-GPLv2.txt"
+          ],
+          "note": "合并普通版精简视频内核来源历史；启动器共用专用内核，联机同步 Runtime 许可证与来源清单、打包验收记录，游戏联机实现保留。"
+        },
+        {
+          "kind": "manual",
+          "base": "21c9eac76960e2f5b9775b29a0a33ea35214b160",
+          "source": "62bdb01d5c66cae2bf6306362d797bccd461a09d",
+          "targetHead": "62bdb01d5c66cae2bf6306362d797bccd461a09d",
+          "paths": [
+            "ports/thkkd-mp/tests/replay-completion-browser.mjs"
+          ],
+          "note": "单人与多人T01共用完整播放入口；新增的不限后台呈现帧率与单份等待参数由多人包装透传，仍逐输入核对六份固定录像。"
+        }
+      ]
     }
   }
 }

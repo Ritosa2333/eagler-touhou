@@ -11155,5 +11155,13 @@
   "thkkd.progress.oneCredit": {
     "id": "thkkd_progress_oneCredit",
     "params": []
+  },
+  "game.title.thkkdmp": {
+    "id": "game_title_thkkdmp",
+    "params": []
+  },
+  "multiplayer.loadout.sanaeC": {
+    "id": "multiplayer_loadout_sanaeC",
+    "params": []
   }
 }

@@ -1,0 +1,1570 @@
+{
+  "schema": "thkkd/multiplayer-refinement/1",
+  "version": "2026-11-27 mp-r2",
+  "date": "2026-11-27",
+  "implementationCommit": "62bdb01d5c66cae2bf6306362d797bccd461a09d",
+  "normalSourceCommit": "21c9eac76960e2f5b9775b29a0a33ea35214b160",
+  "mergeCommit": "4677e4326caba7613efb743df2e7c2b13d9f7fb8",
+  "runtime": {
+    "game": "thkkd",
+    "protocol": "eagler-touhou/1",
+    "variant": "multiplayer",
+    "buildId": "525b72f3cd491ed0d7c3856ba9da0b003eb80c0ebb1e3ab041ce0973aafac23a",
+    "features": {
+      "thprac": false,
+      "languages": false,
+      "focusHitbox": false
+    }
+  },
+  "singleplayerRuntime": {
+    "game": "thkkd",
+    "protocol": "eagler-touhou/1",
+    "variant": "normal",
+    "buildId": "f2e8cd3e696da5eb072a34faa5eae866000ab66bb407fa966d973e2c65582936",
+    "features": {
+      "thprac": false,
+      "languages": false,
+      "focusHitbox": false
+    }
+  },
+  "wasm": {
+    "multiplayer": "0bc2031e57254f1f24d6091405391ec0e3b2a719bc8cfb371346ed2814145290",
+    "normal": "e1634bbe0db6f4d478c3c1b146428a5ffeeb55938c1c51ca9ea4e202aa346424"
+  },
+  "video": {
+    "source": {
+      "schema": "thkkd/video-core-build/1",
+      "license": "LGPL-2.1-or-later",
+      "toolchain": "Emscripten 3.1.40",
+      "upstream": {
+        "ffmpeg": "5.1.4",
+        "libvpx": "1.13.1",
+        "ffmpegWasmCore": "0.12.10",
+        "ffmpegWasmRevision": "71aa99d37c02a7b4c435275ca9ef50e612f6efa1"
+      },
+      "singleThread": true,
+      "simd": true,
+      "components": {
+        "decoder": [
+          "H263_DECODER",
+          "VC1_DECODER",
+          "WMV3_DECODER"
+        ],
+        "encoder": [
+          "LIBVPX_VP8_ENCODER"
+        ],
+        "demuxer": [
+          "ASF_DEMUXER"
+        ],
+        "muxer": [
+          "WEBM_MUXER"
+        ],
+        "parser": [
+          "H263_PARSER",
+          "VC1_PARSER"
+        ],
+        "filter": [
+          "FORMAT_FILTER",
+          "NULL_FILTER",
+          "SCALE_FILTER"
+        ],
+        "protocol": [
+          "FILE_PROTOCOL"
+        ]
+      },
+      "libvpx": {
+        "vp8Encoder": true,
+        "vp8Decoder": false,
+        "vp9Encoder": false,
+        "vp9Decoder": false,
+        "multithread": false
+      },
+      "recipe": {
+        "sources.lock.json": "bac5e07f4b10f1f05b4de79e84ccf71d6093dc39a689c8253812fbde2fdad10e",
+        "build.sh": "61bf41d1d532c8cfdcae1aa9f11867cc574b24eef2d0d41318481bc31b24ff33",
+        "build.py": "de5feb8459b4ac4710036f947b668e09a5d812ea9852503d15b73820e6ea3594"
+      },
+      "files": {
+        "ffmpeg-core.js": {
+          "bytes": 83244,
+          "sha256": "3638576607ebde85015e2cae033f9d9e07317e9ef4f544daa6ce1b02aadf73b2",
+          "gzipBytes": 22510
+        },
+        "ffmpeg-core.wasm": {
+          "bytes": 2691835,
+          "sha256": "7cea94133787db6852a77951841add48100c57038ef831bd831abe59d1e7111a",
+          "gzipBytes": 901053
+        }
+      }
+    },
+    "baselineWasmBytes": 32232419,
+    "browserImportChecks": [
+      "import-after-service-worker-controlled-reload",
+      "file-picker-and-format-guidance",
+      "page-interruption-leaves-no-partial-install-and-retry",
+      "two-original-dxa-through-production-import",
+      "original-images-mp3-and-converted-video",
+      "four-original-video-dimensions-duration-and-playback",
+      "refresh-reuses-installed-resources",
+      "offline-refresh-reuses-installed-resources",
+      "lazy-load-and-worker-release"
+    ]
+  },
+  "hud": {
+    "image": "ports/thkkd-mp/web/hud-background.png",
+    "imageSha256": "7962573d88b77d8eb29810124cece6093ae070e1471d6fed7e2b8d10f68380c1",
+    "selection": "用户选择第一次生成的底图",
+    "tool": "built-in imagegen",
+    "rows": [
+      {
+        "count": 2,
+        "fixture": false,
+        "groups": [
+          {
+            "seat": 1,
+            "lives": 2,
+            "bombs": 2,
+            "power": 200,
+            "base": 88,
+            "originalStars": true
+          },
+          {
+            "seat": 2,
+            "lives": 2,
+            "bombs": 2,
+            "power": 200,
+            "base": 238,
+            "originalStars": true
+          }
+        ],
+        "nativeRight": [
+          "Score",
+          "000000070",
+          "010000000",
+          "NORMAL",
+          "不会日文机翻组",
+          "1P"
+        ],
+        "sharedGraze": 0,
+        "texts": [
+          "1P",
+          "Player",
+          "Spell",
+          "Power",
+          "2.",
+          "00",
+          "1P",
+          "2P",
+          "Player",
+          "Spell",
+          "Power",
+          "2.",
+          "00",
+          "2P",
+          "Graze",
+          "0"
+        ],
+        "readOnly": true,
+        "originalLabels": true,
+        "originalTitleRemoved": true,
+        "result": "passed"
+      },
+      {
+        "count": 2,
+        "fixture": true,
+        "groups": [
+          {
+            "seat": 1,
+            "lives": 8,
+            "bombs": 0,
+            "power": 37,
+            "base": 88,
+            "originalStars": true
+          },
+          {
+            "seat": 2,
+            "lives": 0,
+            "bombs": 8,
+            "power": 215,
+            "base": 238,
+            "originalStars": true
+          }
+        ],
+        "nativeRight": [
+          "Score",
+          "000000070",
+          "010000000",
+          "NORMAL",
+          "不会日文机翻组",
+          "1P"
+        ],
+        "sharedGraze": 0,
+        "texts": [
+          "1P",
+          "Player",
+          "Spell",
+          "Power",
+          "0.",
+          "37",
+          "1P",
+          "2P",
+          "Player",
+          "Spell",
+          "Power",
+          "2.",
+          "15",
+          "2P",
+          "Graze",
+          "0"
+        ],
+        "readOnly": true,
+        "originalLabels": true,
+        "originalTitleRemoved": true,
+        "result": "passed"
+      },
+      {
+        "count": 3,
+        "fixture": false,
+        "groups": [
+          {
+            "seat": 1,
+            "lives": 2,
+            "bombs": 2,
+            "power": 200,
+            "base": 88,
+            "originalStars": true
+          },
+          {
+            "seat": 2,
+            "lives": 2,
+            "bombs": 2,
+            "power": 200,
+            "base": 200,
+            "originalStars": true
+          },
+          {
+            "seat": 3,
+            "lives": 2,
+            "bombs": 2,
+            "power": 200,
+            "base": 312,
+            "originalStars": true
+          }
+        ],
+        "nativeRight": [
+          "Score",
+          "000000120",
+          "010000000",
+          "NORMAL",
+          "不会日文机翻组",
+          "1P"
+        ],
+        "sharedGraze": 0,
+        "texts": [
+          "1P",
+          "Player",
+          "Spell",
+          "Power",
+          "2.",
+          "00",
+          "1P",
+          "2P",
+          "Player",
+          "Spell",
+          "Power",
+          "2.",
+          "00",
+          "2P",
+          "3P",
+          "Player",
+          "Spell",
+          "Power",
+          "2.",
+          "00",
+          "3P",
+          "Graze",
+          "0"
+        ],
+        "readOnly": true,
+        "originalLabels": true,
+        "originalTitleRemoved": true,
+        "result": "passed"
+      },
+      {
+        "count": 3,
+        "fixture": true,
+        "groups": [
+          {
+            "seat": 1,
+            "lives": 8,
+            "bombs": 0,
+            "power": 37,
+            "base": 88,
+            "originalStars": true
+          },
+          {
+            "seat": 2,
+            "lives": 0,
+            "bombs": 8,
+            "power": 215,
+            "base": 200,
+            "originalStars": true
+          },
+          {
+            "seat": 3,
+            "lives": 4,
+            "bombs": 3,
+            "power": 400,
+            "base": 312,
+            "originalStars": true
+          }
+        ],
+        "nativeRight": [
+          "Score",
+          "000000120",
+          "010000000",
+          "NORMAL",
+          "不会日文机翻组",
+          "1P"
+        ],
+        "sharedGraze": 0,
+        "texts": [
+          "1P",
+          "Player",
+          "Spell",
+          "Power",
+          "0.",
+          "37",
+          "1P",
+          "2P",
+          "Player",
+          "Spell",
+          "Power",
+          "2.",
+          "15",
+          "2P",
+          "3P",
+          "Player",
+          "Spell",
+          "Power",
+          "4.",
+          "00",
+          "3P",
+          "Graze",
+          "0"
+        ],
+        "readOnly": true,
+        "originalLabels": true,
+        "originalTitleRemoved": true,
+        "result": "passed"
+      }
+    ],
+    "presentationRows": [
+      {
+        "count": 2,
+        "limit": true,
+        "hz": 60,
+        "presented": 120,
+        "frames": 120,
+        "digest": "1decb47e82044cdc6d0a922fde6470954b6de0a8d18f5528f465410490498273",
+        "seats": [
+          true,
+          true
+        ],
+        "readOnly": true,
+        "result": "passed"
+      },
+      {
+        "count": 2,
+        "limit": true,
+        "hz": 90,
+        "presented": 120,
+        "frames": 120,
+        "digest": "1decb47e82044cdc6d0a922fde6470954b6de0a8d18f5528f465410490498273",
+        "seats": [
+          true,
+          true
+        ],
+        "readOnly": true,
+        "result": "passed"
+      },
+      {
+        "count": 2,
+        "limit": true,
+        "hz": 120,
+        "presented": 120,
+        "frames": 120,
+        "digest": "1decb47e82044cdc6d0a922fde6470954b6de0a8d18f5528f465410490498273",
+        "seats": [
+          true,
+          true
+        ],
+        "readOnly": true,
+        "result": "passed"
+      },
+      {
+        "count": 2,
+        "limit": true,
+        "hz": 144,
+        "presented": 120,
+        "frames": 120,
+        "digest": "1decb47e82044cdc6d0a922fde6470954b6de0a8d18f5528f465410490498273",
+        "seats": [
+          true,
+          true
+        ],
+        "readOnly": true,
+        "result": "passed"
+      },
+      {
+        "count": 2,
+        "limit": true,
+        "hz": 240,
+        "presented": 120,
+        "frames": 120,
+        "digest": "1decb47e82044cdc6d0a922fde6470954b6de0a8d18f5528f465410490498273",
+        "seats": [
+          true,
+          true
+        ],
+        "readOnly": true,
+        "result": "passed"
+      },
+      {
+        "count": 2,
+        "limit": true,
+        "hz": 360,
+        "presented": 120,
+        "frames": 120,
+        "digest": "1decb47e82044cdc6d0a922fde6470954b6de0a8d18f5528f465410490498273",
+        "seats": [
+          true,
+          true
+        ],
+        "readOnly": true,
+        "result": "passed"
+      },
+      {
+        "count": 2,
+        "limit": false,
+        "hz": 60,
+        "presented": 120,
+        "frames": 120,
+        "digest": "1decb47e82044cdc6d0a922fde6470954b6de0a8d18f5528f465410490498273",
+        "seats": [
+          true,
+          true
+        ],
+        "readOnly": true,
+        "result": "passed"
+      },
+      {
+        "count": 2,
+        "limit": false,
+        "hz": 90,
+        "presented": 180,
+        "frames": 120,
+        "digest": "1decb47e82044cdc6d0a922fde6470954b6de0a8d18f5528f465410490498273",
+        "seats": [
+          true,
+          true
+        ],
+        "readOnly": true,
+        "result": "passed"
+      },
+      {
+        "count": 2,
+        "limit": false,
+        "hz": 120,
+        "presented": 240,
+        "frames": 120,
+        "digest": "1decb47e82044cdc6d0a922fde6470954b6de0a8d18f5528f465410490498273",
+        "seats": [
+          true,
+          true
+        ],
+        "readOnly": true,
+        "result": "passed"
+      },
+      {
+        "count": 2,
+        "limit": false,
+        "hz": 144,
+        "presented": 288,
+        "frames": 120,
+        "digest": "1decb47e82044cdc6d0a922fde6470954b6de0a8d18f5528f465410490498273",
+        "seats": [
+          true,
+          true
+        ],
+        "readOnly": true,
+        "result": "passed"
+      },
+      {
+        "count": 2,
+        "limit": false,
+        "hz": 240,
+        "presented": 480,
+        "frames": 120,
+        "digest": "1decb47e82044cdc6d0a922fde6470954b6de0a8d18f5528f465410490498273",
+        "seats": [
+          true,
+          true
+        ],
+        "readOnly": true,
+        "result": "passed"
+      },
+      {
+        "count": 2,
+        "limit": false,
+        "hz": 360,
+        "presented": 720,
+        "frames": 120,
+        "digest": "1decb47e82044cdc6d0a922fde6470954b6de0a8d18f5528f465410490498273",
+        "seats": [
+          true,
+          true
+        ],
+        "readOnly": true,
+        "result": "passed"
+      },
+      {
+        "count": 3,
+        "limit": true,
+        "hz": 60,
+        "presented": 120,
+        "frames": 120,
+        "digest": "bf96ed0daf1dbac84ebe12eb01adbf323b0eae90d3a93c2d32643ad5183f8eaf",
+        "seats": [
+          true,
+          true,
+          true
+        ],
+        "readOnly": true,
+        "result": "passed"
+      },
+      {
+        "count": 3,
+        "limit": true,
+        "hz": 90,
+        "presented": 120,
+        "frames": 120,
+        "digest": "bf96ed0daf1dbac84ebe12eb01adbf323b0eae90d3a93c2d32643ad5183f8eaf",
+        "seats": [
+          true,
+          true,
+          true
+        ],
+        "readOnly": true,
+        "result": "passed"
+      },
+      {
+        "count": 3,
+        "limit": true,
+        "hz": 120,
+        "presented": 120,
+        "frames": 120,
+        "digest": "bf96ed0daf1dbac84ebe12eb01adbf323b0eae90d3a93c2d32643ad5183f8eaf",
+        "seats": [
+          true,
+          true,
+          true
+        ],
+        "readOnly": true,
+        "result": "passed"
+      },
+      {
+        "count": 3,
+        "limit": true,
+        "hz": 144,
+        "presented": 120,
+        "frames": 120,
+        "digest": "bf96ed0daf1dbac84ebe12eb01adbf323b0eae90d3a93c2d32643ad5183f8eaf",
+        "seats": [
+          true,
+          true,
+          true
+        ],
+        "readOnly": true,
+        "result": "passed"
+      },
+      {
+        "count": 3,
+        "limit": true,
+        "hz": 240,
+        "presented": 120,
+        "frames": 120,
+        "digest": "bf96ed0daf1dbac84ebe12eb01adbf323b0eae90d3a93c2d32643ad5183f8eaf",
+        "seats": [
+          true,
+          true,
+          true
+        ],
+        "readOnly": true,
+        "result": "passed"
+      },
+      {
+        "count": 3,
+        "limit": true,
+        "hz": 360,
+        "presented": 120,
+        "frames": 120,
+        "digest": "bf96ed0daf1dbac84ebe12eb01adbf323b0eae90d3a93c2d32643ad5183f8eaf",
+        "seats": [
+          true,
+          true,
+          true
+        ],
+        "readOnly": true,
+        "result": "passed"
+      },
+      {
+        "count": 3,
+        "limit": false,
+        "hz": 60,
+        "presented": 120,
+        "frames": 120,
+        "digest": "bf96ed0daf1dbac84ebe12eb01adbf323b0eae90d3a93c2d32643ad5183f8eaf",
+        "seats": [
+          true,
+          true,
+          true
+        ],
+        "readOnly": true,
+        "result": "passed"
+      },
+      {
+        "count": 3,
+        "limit": false,
+        "hz": 90,
+        "presented": 180,
+        "frames": 120,
+        "digest": "bf96ed0daf1dbac84ebe12eb01adbf323b0eae90d3a93c2d32643ad5183f8eaf",
+        "seats": [
+          true,
+          true,
+          true
+        ],
+        "readOnly": true,
+        "result": "passed"
+      },
+      {
+        "count": 3,
+        "limit": false,
+        "hz": 120,
+        "presented": 240,
+        "frames": 120,
+        "digest": "bf96ed0daf1dbac84ebe12eb01adbf323b0eae90d3a93c2d32643ad5183f8eaf",
+        "seats": [
+          true,
+          true,
+          true
+        ],
+        "readOnly": true,
+        "result": "passed"
+      },
+      {
+        "count": 3,
+        "limit": false,
+        "hz": 144,
+        "presented": 288,
+        "frames": 120,
+        "digest": "bf96ed0daf1dbac84ebe12eb01adbf323b0eae90d3a93c2d32643ad5183f8eaf",
+        "seats": [
+          true,
+          true,
+          true
+        ],
+        "readOnly": true,
+        "result": "passed"
+      },
+      {
+        "count": 3,
+        "limit": false,
+        "hz": 240,
+        "presented": 480,
+        "frames": 120,
+        "digest": "bf96ed0daf1dbac84ebe12eb01adbf323b0eae90d3a93c2d32643ad5183f8eaf",
+        "seats": [
+          true,
+          true,
+          true
+        ],
+        "readOnly": true,
+        "result": "passed"
+      },
+      {
+        "count": 3,
+        "limit": false,
+        "hz": 360,
+        "presented": 720,
+        "frames": 120,
+        "digest": "bf96ed0daf1dbac84ebe12eb01adbf323b0eae90d3a93c2d32643ad5183f8eaf",
+        "seats": [
+          true,
+          true,
+          true
+        ],
+        "readOnly": true,
+        "result": "passed"
+      }
+    ]
+  },
+  "T01": {
+    "inputs": 526201,
+    "steps": 526195,
+    "unlimitedPresentation": true,
+    "caseTimeout": 3600000,
+    "cases": [
+      {
+        "id": "corpus-15",
+        "inputSha256": "eee206c719c6d9160c23653f14da57e8544682dd2941e4f59c98b6a00947dc43",
+        "count": 72884,
+        "finalCursor": 72883,
+        "steps": 72883,
+        "rate": 0,
+        "seconds": 988.144,
+        "ended": true,
+        "stoppedAtEnd": true,
+        "continuous": true
+      },
+      {
+        "id": "corpus-14",
+        "inputSha256": "f54ed8e517bb9f73842bfbc7984678094a49a348aebb221baf2563505a0b43c5",
+        "count": 73458,
+        "finalCursor": 73457,
+        "steps": 73457,
+        "rate": 0,
+        "seconds": 271.279,
+        "ended": true,
+        "stoppedAtEnd": true,
+        "continuous": true
+      },
+      {
+        "id": "corpus-13",
+        "inputSha256": "e165e1118d272f8b219829ff1d40d2a127c0f211e52f177ee1874ab1ac0ef212",
+        "count": 74806,
+        "finalCursor": 74805,
+        "steps": 74805,
+        "rate": 0,
+        "seconds": 299.948,
+        "ended": true,
+        "stoppedAtEnd": true,
+        "continuous": true
+      },
+      {
+        "id": "corpus-17",
+        "inputSha256": "7e5bb1a7cb330b205c24f005b755a9550fbebd57365c90518ca97ffb7b82e30f",
+        "count": 84397,
+        "finalCursor": 84396,
+        "steps": 84396,
+        "rate": 0,
+        "seconds": 396.859,
+        "ended": true,
+        "stoppedAtEnd": true,
+        "continuous": true
+      },
+      {
+        "id": "corpus-16",
+        "inputSha256": "d82f94aabc9bcbc82406a7144e8c0ff3b01f184c158620698312b9c5d9bf8bcf",
+        "count": 110282,
+        "finalCursor": 110281,
+        "steps": 110281,
+        "rate": 0,
+        "seconds": 464.348,
+        "ended": true,
+        "stoppedAtEnd": true,
+        "continuous": true
+      },
+      {
+        "id": "corpus-02",
+        "inputSha256": "406072dd472da4d00db2b8d279ce09e5eb312c651873d9a8fc2fc67a4244df7b",
+        "count": 110374,
+        "finalCursor": 110373,
+        "steps": 110373,
+        "rate": 0,
+        "seconds": 367.032,
+        "ended": true,
+        "stoppedAtEnd": true,
+        "continuous": true
+      }
+    ],
+    "supplementary": [
+      {
+        "id": "normal-speed",
+        "inputSha256": "360ac0d28f21bf1d133d69ba3d54da098c940b5486bec9d4e69ef19bafd0b0f2",
+        "count": 360,
+        "finalCursor": 359,
+        "steps": 359,
+        "rate": 1,
+        "seconds": 7.698,
+        "ended": true,
+        "stoppedAtEnd": true,
+        "continuous": true
+      },
+      {
+        "id": "extended-motion",
+        "inputSha256": "6ef99656c55e2e949203b601dcae874d5a6eb7bccc23c798477cee1180d0a253",
+        "count": 480,
+        "finalCursor": 479,
+        "steps": 479,
+        "rate": 0,
+        "seconds": 3.663,
+        "ended": true,
+        "stoppedAtEnd": true,
+        "continuous": true
+      }
+    ]
+  },
+  "T19": {
+    "adapterRows": [
+      {
+        "count": 2,
+        "selection": 0,
+        "digest": "8e318ad28fe84bc5d7c99c64205b6fe126a925b678bd5c0670b169c828a10a66",
+        "inputs": [
+          21,
+          18
+        ],
+        "readOnly": true,
+        "cached": true,
+        "result": "passed"
+      },
+      {
+        "count": 2,
+        "selection": 1,
+        "digest": "bf9d1bfc67768e2a238ab6295575cc968540de567f290da494f685068fe5e5ce",
+        "inputs": [
+          21,
+          18
+        ],
+        "readOnly": true,
+        "cached": true,
+        "result": "passed"
+      },
+      {
+        "count": 2,
+        "selection": 2,
+        "digest": "6887387b35b3181da019e7f95e97f32d84cda0b116d7dba12c03d1f86998af2e",
+        "inputs": [
+          21,
+          18
+        ],
+        "readOnly": true,
+        "cached": true,
+        "result": "passed"
+      },
+      {
+        "count": 2,
+        "selection": 3,
+        "digest": "12719dd6f4e2420c830e011456d935655a67cede1be7e1344d3ad907ef3457e9",
+        "inputs": [
+          21,
+          18
+        ],
+        "readOnly": true,
+        "cached": true,
+        "result": "passed"
+      },
+      {
+        "count": 2,
+        "selection": 4,
+        "digest": "ecb087bdbc982e25a545097dcfb5ed620a0c2ff2a4c580040e020a43433df489",
+        "inputs": [
+          21,
+          18
+        ],
+        "readOnly": true,
+        "cached": true,
+        "result": "passed"
+      },
+      {
+        "count": 2,
+        "selection": 5,
+        "digest": "3ebef2e5d3b6f90ba609b0b27aecddff0c93d9c0219bbd83cfcd6978d1bb234a",
+        "inputs": [
+          21,
+          18
+        ],
+        "readOnly": true,
+        "cached": true,
+        "result": "passed"
+      },
+      {
+        "count": 2,
+        "selection": 6,
+        "digest": "4fa4ebdf6bebd43a6787ea19156e335feb06b757aaeacb9d0be9524764116c14",
+        "inputs": [
+          21,
+          18
+        ],
+        "readOnly": true,
+        "cached": true,
+        "result": "passed"
+      },
+      {
+        "count": 2,
+        "selection": 7,
+        "digest": "53fe1cb09699a72a2faab3ceb86bf52e9f7de8da0a9d1efefdc43aa36a693927",
+        "inputs": [
+          21,
+          18
+        ],
+        "readOnly": true,
+        "cached": true,
+        "result": "passed"
+      },
+      {
+        "count": 2,
+        "selection": 8,
+        "digest": "66b35fdf9f5c72a11b59c855e946cadc8da564880725c408e07ed1244c15d9ad",
+        "inputs": [
+          21,
+          18
+        ],
+        "readOnly": true,
+        "cached": true,
+        "result": "passed"
+      },
+      {
+        "count": 3,
+        "selection": 0,
+        "digest": "e07218ff11aa819e75c4576a161b3612aab292958a167c1379adce3a259cdb08",
+        "inputs": [
+          21,
+          20,
+          18
+        ],
+        "readOnly": true,
+        "cached": true,
+        "result": "passed"
+      },
+      {
+        "count": 3,
+        "selection": 1,
+        "digest": "899cd9fddfe465da37b191f03030e5f52bee6941453832a3726ea5c98ce7516b",
+        "inputs": [
+          21,
+          20,
+          18
+        ],
+        "readOnly": true,
+        "cached": true,
+        "result": "passed"
+      },
+      {
+        "count": 3,
+        "selection": 2,
+        "digest": "943061b7ad3f6a8d359c724f7b64e7d26c1282cb5d7410e23dc53b7b3a3eb3c9",
+        "inputs": [
+          21,
+          20,
+          18
+        ],
+        "readOnly": true,
+        "cached": true,
+        "result": "passed"
+      },
+      {
+        "count": 3,
+        "selection": 3,
+        "digest": "93956f02f590f51a07e9e0267be6d081a2de534fefa536d7e64a458492bff351",
+        "inputs": [
+          21,
+          20,
+          18
+        ],
+        "readOnly": true,
+        "cached": true,
+        "result": "passed"
+      },
+      {
+        "count": 3,
+        "selection": 4,
+        "digest": "7e2df8425c05b2c9b77987145f3f1d46f17516a5908efbfbe80b9e497ccef20f",
+        "inputs": [
+          21,
+          20,
+          18
+        ],
+        "readOnly": true,
+        "cached": true,
+        "result": "passed"
+      },
+      {
+        "count": 3,
+        "selection": 5,
+        "digest": "80d9ac6cf2a40bac49a9779fe982f5329f1d448eb04ffa9a854ed4032c20caaf",
+        "inputs": [
+          21,
+          20,
+          18
+        ],
+        "readOnly": true,
+        "cached": true,
+        "result": "passed"
+      },
+      {
+        "count": 3,
+        "selection": 6,
+        "digest": "666b8d5748f01793c640dc73a061eb77a52e6088bf88ee141058d22227da433b",
+        "inputs": [
+          21,
+          20,
+          18
+        ],
+        "readOnly": true,
+        "cached": true,
+        "result": "passed"
+      },
+      {
+        "count": 3,
+        "selection": 7,
+        "digest": "b5129433ae90b690c523867db50be45f9780fb3ff0f6c1f51d325b49dab1fd3b",
+        "inputs": [
+          21,
+          20,
+          18
+        ],
+        "readOnly": true,
+        "cached": true,
+        "result": "passed"
+      },
+      {
+        "count": 3,
+        "selection": 8,
+        "digest": "0e1682a1ca2a571b40a1535c82c5e49b9c56002d0162aec5573e9be363eb7cda",
+        "inputs": [
+          21,
+          20,
+          18
+        ],
+        "readOnly": true,
+        "cached": true,
+        "result": "passed"
+      }
+    ],
+    "combat": {
+      "stats": {
+        "frames": 3600,
+        "hazards": 22,
+        "incomplete": 0,
+        "invalid": 0,
+        "bombs": 0
+      },
+      "diversity": [
+        {
+          "seats": [
+            1,
+            2
+          ],
+          "frames": 3000,
+          "distanceSum": 278092.99189180345,
+          "overlap16": 0,
+          "close32": 0,
+          "differentInputs": 1160,
+          "differentMovement": 1160,
+          "meanDistance": 92.69766396393449,
+          "overlapRate": 0,
+          "closeRate": 0
+        }
+      ],
+      "digest": "1e4b160d6ebc31beb74102903ee7419525dbe545f864ebfa9e52cc9d0f774978",
+      "bytes": 14988,
+      "stage": 0,
+      "misses": [
+        0,
+        0
+      ],
+      "replayExact": true
+    },
+    "naturalFrames": 279871,
+    "recordings": [
+      {
+        "players": 2,
+        "difficulty": 1,
+        "selections": [
+          0,
+          4
+        ],
+        "frames": 98207,
+        "digest": "30ba7b754c703bf1fb20176d58907892c9e50254ee95f08e510e2cb96ac6acba",
+        "fileSha256": "ab9cce3842d90e66cfe690c60ec5985c78224bd214ad42ce3b282e2bc18e46d0",
+        "fileBytes": 393417,
+        "freshDecisionsFromFrameZero": true,
+        "allPeersSameStateAndBytes": true,
+        "peerRecordingHashes": [
+          "ab9cce3842d90e66cfe690c60ec5985c78224bd214ad42ce3b282e2bc18e46d0",
+          "ab9cce3842d90e66cfe690c60ec5985c78224bd214ad42ce3b282e2bc18e46d0"
+        ],
+        "terminal": {
+          "frame": 98206,
+          "kind": "ending"
+        },
+        "replay": {
+          "players": 2,
+          "difficulty": 1,
+          "recordingSha256": "ab9cce3842d90e66cfe690c60ec5985c78224bd214ad42ce3b282e2bc18e46d0",
+          "count": 98207,
+          "steps": 98207,
+          "digest": "30ba7b754c703bf1fb20176d58907892c9e50254ee95f08e510e2cb96ac6acba",
+          "stages": [
+            {
+              "frame": 1,
+              "stage": 0
+            },
+            {
+              "frame": 11173,
+              "stage": 1
+            },
+            {
+              "frame": 22276,
+              "stage": 2
+            },
+            {
+              "frame": 38558,
+              "stage": 3
+            },
+            {
+              "frame": 56619,
+              "stage": 4
+            },
+            {
+              "frame": 80043,
+              "stage": 5
+            }
+          ],
+          "diversity": [
+            {
+              "seats": [
+                1,
+                2
+              ],
+              "frames": 95554,
+              "distanceSum": 6469923.186618149,
+              "overlap16": 12621,
+              "close32": 13713,
+              "differentInputs": 41783,
+              "differentMovement": 41780,
+              "meanDistance": 67.70960071392248,
+              "overlapRate": 0.13208238273646314,
+              "closeRate": 0.14351047575193085
+            }
+          ],
+          "readOnly": true,
+          "ended": true,
+          "stopped": true,
+          "seeked": true,
+          "result": "passed"
+        },
+        "evidence": "ports/thkkd-mp/build/mp-r2-final-2-1/result.json"
+      },
+      {
+        "players": 3,
+        "difficulty": 1,
+        "selections": [
+          6,
+          1,
+          5
+        ],
+        "frames": 81640,
+        "digest": "d1cc4790f6614c565e76b48a8093a00a70874033b484c376f705abebd4f1f45d",
+        "fileSha256": "1b7e28af51518101f2d074f10175d72cc7c534759d7c53695fc2f6d2a9dca7b9",
+        "fileBytes": 490465,
+        "freshDecisionsFromFrameZero": true,
+        "allPeersSameStateAndBytes": true,
+        "peerRecordingHashes": [
+          "1b7e28af51518101f2d074f10175d72cc7c534759d7c53695fc2f6d2a9dca7b9",
+          "1b7e28af51518101f2d074f10175d72cc7c534759d7c53695fc2f6d2a9dca7b9",
+          "1b7e28af51518101f2d074f10175d72cc7c534759d7c53695fc2f6d2a9dca7b9"
+        ],
+        "terminal": {
+          "frame": 81639,
+          "kind": "ending"
+        },
+        "replay": {
+          "players": 3,
+          "difficulty": 1,
+          "recordingSha256": "1b7e28af51518101f2d074f10175d72cc7c534759d7c53695fc2f6d2a9dca7b9",
+          "count": 81640,
+          "steps": 81640,
+          "digest": "d1cc4790f6614c565e76b48a8093a00a70874033b484c376f705abebd4f1f45d",
+          "stages": [
+            {
+              "frame": 1,
+              "stage": 0
+            },
+            {
+              "frame": 9495,
+              "stage": 1
+            },
+            {
+              "frame": 18301,
+              "stage": 2
+            },
+            {
+              "frame": 31553,
+              "stage": 3
+            },
+            {
+              "frame": 46863,
+              "stage": 4
+            },
+            {
+              "frame": 66987,
+              "stage": 5
+            }
+          ],
+          "diversity": [
+            {
+              "seats": [
+                1,
+                2
+              ],
+              "frames": 78992,
+              "distanceSum": 3782674.912525643,
+              "overlap16": 11128,
+              "close32": 19743,
+              "differentInputs": 30418,
+              "differentMovement": 30418,
+              "meanDistance": 47.886810215283106,
+              "overlapRate": 0.14087502531901966,
+              "closeRate": 0.2499367024508811
+            },
+            {
+              "seats": [
+                1,
+                3
+              ],
+              "frames": 78992,
+              "distanceSum": 7241356.4827539725,
+              "overlap16": 10508,
+              "close32": 10886,
+              "differentInputs": 33448,
+              "differentMovement": 33446,
+              "meanDistance": 91.67202353091417,
+              "overlapRate": 0.13302612922827628,
+              "closeRate": 0.13781142394166498
+            },
+            {
+              "seats": [
+                2,
+                3
+              ],
+              "frames": 78992,
+              "distanceSum": 3881766.9903373825,
+              "overlap16": 11062,
+              "close32": 19094,
+              "differentInputs": 30359,
+              "differentMovement": 30356,
+              "meanDistance": 49.141267347799555,
+              "overlapRate": 0.1400394976706502,
+              "closeRate": 0.24172068057524812
+            }
+          ],
+          "readOnly": true,
+          "ended": true,
+          "stopped": true,
+          "seeked": false,
+          "result": "passed"
+        },
+        "evidence": "ports/thkkd-mp/build/mp-r2-final-3-1/result.json"
+      },
+      {
+        "players": 2,
+        "difficulty": 4,
+        "selections": [
+          3,
+          7
+        ],
+        "frames": 52778,
+        "digest": "1fdf4fe493a5b1d33f54f62705da994e92f9cd2b59d8df06f440c5ca17fedbd2",
+        "fileSha256": "cc2e0328492d564263974792cc644ef6bc94792fee413bda1a13661a20e41007",
+        "fileBytes": 211700,
+        "freshDecisionsFromFrameZero": true,
+        "allPeersSameStateAndBytes": true,
+        "peerRecordingHashes": [
+          "cc2e0328492d564263974792cc644ef6bc94792fee413bda1a13661a20e41007",
+          "cc2e0328492d564263974792cc644ef6bc94792fee413bda1a13661a20e41007"
+        ],
+        "terminal": {
+          "frame": 52777,
+          "kind": "extra-clear"
+        },
+        "replay": {
+          "players": 2,
+          "difficulty": 4,
+          "recordingSha256": "cc2e0328492d564263974792cc644ef6bc94792fee413bda1a13661a20e41007",
+          "count": 52778,
+          "steps": 52778,
+          "digest": "1fdf4fe493a5b1d33f54f62705da994e92f9cd2b59d8df06f440c5ca17fedbd2",
+          "stages": [
+            {
+              "frame": 1,
+              "stage": 6
+            }
+          ],
+          "diversity": [
+            {
+              "seats": [
+                1,
+                2
+              ],
+              "frames": 50609,
+              "distanceSum": 3635230.229274759,
+              "overlap16": 4224,
+              "close32": 5194,
+              "differentInputs": 20268,
+              "differentMovement": 20264,
+              "meanDistance": 71.82971861279138,
+              "overlapRate": 0.08346341559801616,
+              "closeRate": 0.10262996700191665
+            }
+          ],
+          "readOnly": true,
+          "ended": true,
+          "stopped": true,
+          "seeked": true,
+          "result": "passed"
+        },
+        "evidence": "ports/thkkd-mp/build/mp-r2-final-2-4/result.json"
+      },
+      {
+        "players": 3,
+        "difficulty": 4,
+        "selections": [
+          2,
+          4,
+          8
+        ],
+        "frames": 47246,
+        "digest": "07f1bfe290e87e5b720897b930b4775a8609b31291cb3f9923e59be9cf1e62af",
+        "fileSha256": "acacdd33144f50dbf3d616c1a0c6d642c523f356e0ee9970147abf3432ec6520",
+        "fileBytes": 284100,
+        "freshDecisionsFromFrameZero": true,
+        "allPeersSameStateAndBytes": true,
+        "peerRecordingHashes": [
+          "acacdd33144f50dbf3d616c1a0c6d642c523f356e0ee9970147abf3432ec6520",
+          "acacdd33144f50dbf3d616c1a0c6d642c523f356e0ee9970147abf3432ec6520",
+          "acacdd33144f50dbf3d616c1a0c6d642c523f356e0ee9970147abf3432ec6520"
+        ],
+        "terminal": {
+          "frame": 47245,
+          "kind": "extra-clear"
+        },
+        "replay": {
+          "players": 3,
+          "difficulty": 4,
+          "recordingSha256": "acacdd33144f50dbf3d616c1a0c6d642c523f356e0ee9970147abf3432ec6520",
+          "count": 47246,
+          "steps": 47246,
+          "digest": "07f1bfe290e87e5b720897b930b4775a8609b31291cb3f9923e59be9cf1e62af",
+          "stages": [
+            {
+              "frame": 1,
+              "stage": 6
+            }
+          ],
+          "diversity": [
+            {
+              "seats": [
+                1,
+                2
+              ],
+              "frames": 45106,
+              "distanceSum": 2350494.44023483,
+              "overlap16": 5743,
+              "close32": 10899,
+              "differentInputs": 18460,
+              "differentMovement": 18459,
+              "meanDistance": 52.11046069779697,
+              "overlapRate": 0.12732230745355386,
+              "closeRate": 0.2416308251673835
+            },
+            {
+              "seats": [
+                1,
+                3
+              ],
+              "frames": 45106,
+              "distanceSum": 4292076.854653733,
+              "overlap16": 4961,
+              "close32": 5304,
+              "differentInputs": 20326,
+              "differentMovement": 20324,
+              "meanDistance": 95.15534196456642,
+              "overlapRate": 0.10998536780029264,
+              "closeRate": 0.11758967764820645
+            },
+            {
+              "seats": [
+                2,
+                3
+              ],
+              "frames": 45106,
+              "distanceSum": 2276523.2507619117,
+              "overlap16": 5586,
+              "close32": 9926,
+              "differentInputs": 19978,
+              "differentMovement": 19975,
+              "meanDistance": 50.4705194599812,
+              "overlapRate": 0.12384161752316765,
+              "closeRate": 0.22005941559881168
+            }
+          ],
+          "readOnly": true,
+          "ended": true,
+          "stopped": true,
+          "seeked": false,
+          "result": "passed"
+        },
+        "evidence": "ports/thkkd-mp/build/mp-r2-final-3-4/result.json"
+      }
+    ],
+    "otherDifficultySegments": [
+      {
+        "difficulty": 0,
+        "frames": 6000,
+        "result": "passed",
+        "segment": true
+      },
+      {
+        "difficulty": 2,
+        "frames": 6000,
+        "result": "passed",
+        "segment": true
+      },
+      {
+        "difficulty": 3,
+        "frames": 6000,
+        "result": "passed",
+        "segment": true
+      }
+    ]
+  },
+  "formalUI": {
+    "roomSteps": [
+      "P1安装已转换资源",
+      "P1进入海恵堂房间",
+      "P2安装已转换资源",
+      "P2进入海恵堂房间",
+      "P3安装已转换资源",
+      "P3进入海恵堂房间",
+      "正式房间同步开局",
+      "完整旁观入口与时间轴",
+      "原生暂停菜单同步返回",
+      "旁观尾帧与保存按钮",
+      "同一房间再次开局"
+    ],
+    "resourceReused": [
+      true,
+      true,
+      true
+    ],
+    "replaySteps": [
+      "复用已转换原版资源",
+      "从正式房间打开多人录像页面",
+      "真实多选文件选择器导入两份录像",
+      "第二份录像通过正式页面完整播放",
+      "展开多人参数并完整播放",
+      "尾帧停止、向后定位和重新播放",
+      "下载保持原字节",
+      "重命名和正在播放的文件关联",
+      "删除确认与刷新持久保存",
+      "刷新后重新载入保留的录像"
+    ],
+    "secondReplay": {
+      "encoding": "buttons",
+      "frames": 6000,
+      "ended": true
+    }
+  },
+  "moduleTests": {
+    "extensions": 23,
+    "multiplayerInput": 5,
+    "confirmedEffects": 5,
+    "launcherTargeted": 16,
+    "sourceInventory": 2
+  },
+  "projectChecks": {
+    "normalInterfaces": "10/10",
+    "multiplayerInterfaces": "9/9",
+    "typecheck": "passed",
+    "i18n": "2653 messages",
+    "lint": "passed with existing warnings"
+  },
+  "siteInventory": {
+    "result": "passed",
+    "runtimes": [
+      {
+        "port": "thkkd",
+        "files": 28,
+        "buildId": "f2e8cd3e696da5eb072a34faa5eae866000ab66bb407fa966d973e2c65582936"
+      },
+      {
+        "port": "thkkd-mp",
+        "files": 39,
+        "buildId": "525b72f3cd491ed0d7c3856ba9da0b003eb80c0ebb1e3ab041ce0973aafac23a"
+      }
+    ],
+    "ffmpeg": {
+      "files": 1,
+      "wasmBytes": 2691835,
+      "sha256": "7cea94133787db6852a77951841add48100c57038ef831bd831abe59d1e7111a"
+    }
+  },
+  "sourceIdentity": {
+    "result": "passed",
+    "unchangedSince": "a4f87c576a0382f6f1dd50d31bf2927719682b59",
+    "unchangedPaths": [
+      "ports/thkkd/src",
+      "ports/thkkd/web",
+      "ports/thkkd-mp/src",
+      "ports/thkkd-mp/rules.json",
+      "ports/thkkd-mp/web/network-session.mjs",
+      "ports/thkkd-mp/web/multiplayer-simulation.mjs",
+      "ports/thkkd-mp/web/multiplayer-replay.mjs",
+      "ports/thkkd-mp/web/spectator-session.mjs",
+      "ports/thkkd-mp/web/confirmed-effects.mjs",
+      "common/src/netplay",
+      "common/browser/spectator-playback.mjs"
+    ],
+    "videoSourceAncestor": true,
+    "selectedBackgroundSha256": "7962573d88b77d8eb29810124cece6093ae070e1471d6fed7e2b8d10f68380c1",
+    "selectedBackgroundBytes": 2152476,
+    "aiVendor": {
+      "commit": "cf4329de355ea53766ed84ee9950c518fd53f775",
+      "license": "MIT",
+      "verifiedFiles": 8
+    }
+  },
+  "reuse": {
+    "source": "archive/thkkd-multiplayer-delivery-20261127/validation.json",
+    "unchangedGameWasm": true,
+    "nativeCoreCases": 60,
+    "nativeCoreSteps": 835289,
+    "nativeCoreSamples": 23163,
+    "scope": [
+      "固定原版核心",
+      "合作规则和边界",
+      "触控与机体速度",
+      "十二帧恢复及延迟抖动丢包矩阵",
+      "旁观八组生命周期及完整长局"
+    ],
+    "videoSource": "archive/thkkd-video-core-20261127/validation.json",
+    "videoScope": "相同专用内核、参数和资源配方的四视频固定时钟逐帧对照、真实时钟画质性能及可重复构建"
+  },
+  "retainedIssues": [
+    "前轮公共全套47项失败和8项跳过，未改动部分沿用记录",
+    "来源历史登记门禁仍按前轮记录单列处理"
+  ],
+  "testAttempts": [
+    "T01 首次静态服务缺少站点响应头，改用项目 serve-static 后成功启动。",
+    "初次站点构建和 Vitest 准备并发写入同一缓存，改为串行构建后通过。",
+    "接口检查首轮未配置 Bun，配置工作区工具环境后 10/10、9/9 通过。",
+    "房间检查首轮 Relay 端口与站点设置不一致，按站点 8175 端口复测。",
+    "并行负载下 T01 在持续推进到65300步时达到原20分钟限时；最终逐输入完整重跑并记录呈现参数。",
+    "并行录制负载下旁观回到直播达到测试等待期限，降低并行负载后按同一入口复测。"
+  ],
+  "result": "passed"
+}
