@@ -1,3 +1,4 @@
+#include <eagler/netplay/RoomRestartVote.hpp>
 #include "Multiplayer.hpp"
 #include "GameState.hpp"
 #include "GameSession.hpp"
@@ -293,7 +294,8 @@ bool update(const std::array<Input,MaxPlayers>& inputs) {
     const auto menuFrame=menuInput.Update(buttons,options.count);
     const auto menuHeld=menuFrame.held,menuPressed=menuFrame.pressed;
     if(!menuConfirm&&(menuPressed&0x2000u)){
-      menuAction=3;menuSelection=0;menuConfirm=restartRequested=finished=true;return true;
+      if(!Netplay::RequestRoomRestart()) {menuAction=3;menuSelection=0;menuConfirm=restartRequested=finished=true;}
+      return true;
     }
     if(cancelEdge&&!pauseEdge){
       if(menuConfirm){menuConfirm=false;menuSelection=menuAction;menuAge=0;}else paused=false;
@@ -311,7 +313,7 @@ bool update(const std::array<Input,MaxPlayers>& inputs) {
         if(menuSelection){menuConfirm=false;menuSelection=menuAction;menuAge=0;menuReadySeats=0;menuInput={};}
         else {restartRequested=menuAction==3;returnRequested=menuAction==1;saveRequested=menuAction==2;finished=true;}
       }else if(!menuSelection)paused=false;
-      else {menuAction=menuSelection;menuSelection=1;menuConfirm=true;menuAge=0;menuHoldAge=0;menuReadySeats=0;menuInput={};}
+      else if(menuSelection!=3||!Netplay::RequestRoomRestart()) {menuAction=menuSelection;menuSelection=1;menuConfirm=true;menuAge=0;menuHoldAge=0;menuReadySeats=0;menuInput={};}
     }
     return true;
   }
