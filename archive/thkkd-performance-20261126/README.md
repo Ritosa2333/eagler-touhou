@@ -29,10 +29,10 @@ FPS 为每秒实际 WebGL 呈现次数，逻辑 Hz 为每秒实际完成的固�
 
 九种机体的 27 张同帧画面逐像素一致。1800 条绘图命令在七个插值参数下的 GPU 调用与 Float32 顶点流一致，覆盖缓冲扩容、逐顶点颜色、透视、裁剪、混合及身份边界。18 个贴图 RGBA 样本、七组 DPI/横竖屏尺寸、全屏、120 次只读额外呈现及离线重载通过。副屏 180 Hz 实测标题、难度、游戏和暂停均约 180 FPS，逻辑约 60 Hz。
 
-正式界面中的默认按键、WASD、自定义改键、虚拟标准手柄映射与断开、DevTools 触控移动及取消、布局、横竖屏、放大、失焦释放、独立音量和全屏通过。从 r5 更新到本版后，原生存档配置与 Replay 保留；关闭 HTTP 服务并设为离线后刷新、启动通过。相关记录见 [browser-checks.json](browser-checks.json) 和 [high-refresh.json](high-refresh.json)。单机扩展模块的 18 项局部检查通过，源码契约为 10/10。
+正式界面中的默认按键、WASD、自定义改键、虚拟标准手柄映射与断开、DevTools 触控移动及取消、布局、横竖屏、放大、失焦释放、独立音量和全屏通过。从前序版本更新到本版后，原生存档配置与 Replay 保留；关闭 HTTP 服务并设为离线后刷新、启动通过。相关记录见 [browser-checks.json](browser-checks.json) 和 [high-refresh.json](high-refresh.json)。单机扩展模块的 18 项局部检查通过，源码契约为 10/10。
 
-## 构建与本地交付
+## Runtime 身份与源码验证
 
-Runtime 为 `d535ee72d90647205347ea94e59097471e0bfa5ee9c9f73ec8cbeebff7b81d34`；WASM SHA-256 为 `08dbae188106b4858eeec43946edf12c26dcb5d2339a2e66995ff2dddc0d1b8e`。游戏资源 DATA 保持 `a76c17e91014722204467ff0602ed8eedc36402c360b8374eddfb3e66cf24635`。原素材、显示索引、字体与透明度修正沿用 r5。
+Runtime 为 `d535ee72d90647205347ea94e59097471e0bfa5ee9c9f73ec8cbeebff7b81d34`；WASM SHA-256 为 `08dbae188106b4858eeec43946edf12c26dcb5d2339a2e66995ff2dddc0d1b8e`。游戏资源 DATA 保持 `a76c17e91014722204467ff0602ed8eedc36402c360b8374eddfb3e66cf24635`。原素材、显示索引、字体与透明度修正沿用前序基线。
 
-构建、采样和完整回归入口见[性能开发说明](../../ports/thkkd/docs/PERFORMANCE.md)。交付目录为 `exports/thkkd-web-singleplayer-20261126-r6`，包含可直接启动的目录、游戏 ZIP、源码 ZIP、离线资源包、逐文件清单及 SHA-256。各包的 `SOURCE.json` 关联最终源码提交、目录树、固定工具链、编译输入和实际 Runtime 文件。资源原有信息、署名和修改时间保留。
+构建、采样和完整回归入口见[性能开发说明](../../ports/thkkd/docs/PERFORMANCE.md)。

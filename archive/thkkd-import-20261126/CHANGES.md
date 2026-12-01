@@ -53,7 +53,6 @@
 
 - [archive/thkkd-cpu-performance-20261126/README.md](../../archive/thkkd-cpu-performance-20261126/README.md)
 - [archive/thkkd-cpu-performance-20261126/result.json](../../archive/thkkd-cpu-performance-20261126/result.json)
-- [archive/thkkd-performance-20261126/DELIVERY.md](../../archive/thkkd-performance-20261126/DELIVERY.md)
 - [archive/thkkd-performance-20261126/README.md](../../archive/thkkd-performance-20261126/README.md)
 - [archive/thkkd-performance-20261126/browser-checks.json](../../archive/thkkd-performance-20261126/browser-checks.json)
 - [archive/thkkd-performance-20261126/frozen-source.json](../../archive/thkkd-performance-20261126/frozen-source.json)
@@ -88,7 +87,6 @@
 - [archive/thkkd-quality-mp-20261126/system-fixed.json](../../archive/thkkd-quality-mp-20261126/system-fixed.json)
 - [archive/thkkd-quality-mp-20261126/touch-continuity.txt](../../archive/thkkd-quality-mp-20261126/touch-continuity.txt)
 - [archive/thkkd-quality-mp-20261126/upgrade-offline.json](../../archive/thkkd-quality-mp-20261126/upgrade-offline.json)
-- [archive/thkkd-rendering-20261126/DELIVERY.md](../../archive/thkkd-rendering-20261126/DELIVERY.md)
 - [archive/thkkd-rendering-20261126/README.md](../../archive/thkkd-rendering-20261126/README.md)
 - [archive/thkkd-rendering-20261126/browser.json](../../archive/thkkd-rendering-20261126/browser.json)
 - [archive/thkkd-rendering-20261126/build-identity.json](../../archive/thkkd-rendering-20261126/build-identity.json)

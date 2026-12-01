@@ -20,7 +20,7 @@ WebGL2 按原命令顺序绘制，以贴图、混合模式、透明标志和裁�
 
 ## 复现入口
 
-以下命令在网页仓库根目录执行。构建与资源准备见[开发说明](DEVELOPMENT.md)，本地成品使用相同正式启动器和 Runtime。
+以下命令在网页仓库根目录执行。构建与资源准备见[开发说明](DEVELOPMENT.md)，导出的离线站点使用相同正式启动器和 Runtime。
 
 ```powershell
 python -X utf8 ports/thkkd/scripts/test-indexed-memory.py

@@ -37,7 +37,7 @@
 - 公共 WASD、自定义键位、手柄轴与按键、断开释放、触控移动与取消、横竖屏布局、放大镜、音量与全屏检查通过。
 - 安装后断网重载，新的显示与字体模块随 Runtime 从 Service Worker 与本地资源存储恢复并进入首帧。
 
-公共能力检查 10/10、扩展模块检查 18/18 通过；文档检查覆盖 692 份文档和 28 个源码目录，结果见[检查汇总](validation-summary.json)。源码打包同时收录本轮图片与机器结果，便于在本地交付中复核。
+公共能力检查 10/10、扩展模块检查 18/18 通过；文档检查覆盖 692 份文档和 28 个源码目录，结果见[检查汇总](validation-summary.json)。源码归档同时收录本轮图片与机器结果，便于后续核对。
 
 ## 性能复测
 
@@ -55,6 +55,6 @@
 
 独立 Windows 源码保持 `64d48dc366f2d57210dbdac25be82e0e71b2641d`。WASM SHA-256 继续为 `c842659b384e9492105ac7071e082c509d6f9c814b5d479e8c54e8445f4ca4dc`，DATA 为 `a76c17e91014722204467ff0602ed8eedc36402c360b8374eddfb3e66cf24635`。最终交付 Runtime 为 `ef20ada5e4e78ced7a8412f0da93a36b5b9f07176b2f011533212bc927440b8c`。
 
-性能与同帧采集构建在整理文本换行之前完成，交付构建将 `platform.mjs` 统一为仓库的 LF；执行文件归一化摘要一致，最终交付构建另通过真实浏览器、DPI 与离线检查。[构建身份](build-identity.json)记录两次清单及归一化身份。[原程序调用](native-rendering.json)、[同帧状态](corpus.json)、[像素统计](comparison.json)、[菜单统计](menu-comparison.json)、[浏览器与离线](browser.json)、[高刷新率](high-refresh.json)、[系统检查](system.json)、[输入与公共功能](controls.json)和[性能数据](performance.json)保存实际结果。使用入口见[显示说明](../../ports/thkkd/docs/RENDERING.md)。
+性能与同帧采集构建在整理文本换行之前完成，随后构建将 `platform.mjs` 统一为仓库的 LF；执行文件归一化摘要一致，最终构建另通过真实浏览器、DPI 与离线检查。[构建身份](build-identity.json)记录两次清单及归一化身份。[原程序调用](native-rendering.json)、[同帧状态](corpus.json)、[像素统计](comparison.json)、[菜单统计](menu-comparison.json)、[浏览器与离线](browser.json)、[高刷新率](high-refresh.json)、[系统检查](system.json)、[输入与公共功能](controls.json)和[性能数据](performance.json)保存实际结果。使用入口见[显示说明](../../ports/thkkd/docs/RENDERING.md)。
 
-已有 60 用例、835289 逻辑步的核心迁移结果继续复用，本轮检查集中在实际变化的浏览器显示后台。共享渲染代码按作品同步规则迁入 MP 来源历史；这里的运行验收范围为 normal。[来源记录](history.json)保存普通版、MP 的提交与真实合并关系，以及原核心字节、用户工作区和远程配置的核对结果。
+已有 60 用例、835289 逻辑步的核心迁移结果继续复用，本轮检查集中在实际变化的浏览器显示后台。共享渲染代码按作品同步规则迁入 MP 来源历史；这里的运行验收范围为 normal。[来源记录](history.json)保存普通版、MP 的提交与合并关系，以及原核心字节核对结果。

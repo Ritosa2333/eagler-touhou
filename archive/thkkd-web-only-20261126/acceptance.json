@@ -1,5 +1,5 @@
 {
-  "schema": "thkkd/r5-final/1",
+  "schema": "thkkd/web-acceptance/1",
   "deliveryCommit": "4e9693cf3656fb2e5ceeb6e418a4133e94eedd39",
   "browserTests": {
     "pairedDxa": {
@@ -260,8 +260,8 @@
     "sameBytes": true,
     "sha256": "e3629d0ec2ecda7635904c16f275725736acb575e499a0168860cd22ab75ee97",
     "path": "launcher/src/launcher/thkkd-original-assets.json",
-    "compiledImporterSameAsR5": true,
-    "compiledImporterSha256": "d29694a5ea5e426c7e41c0b9ea33bcc6d76b6fe324c5de858b5eaeb5df0ac311"
+    "compiledImporterSha256": "d29694a5ea5e426c7e41c0b9ea33bcc6d76b6fe324c5de858b5eaeb5df0ac311",
+    "compiledImporterMatchesArchive": true
   },
   "checks": {
     "lint": "passed",

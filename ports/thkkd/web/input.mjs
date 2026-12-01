@@ -8,6 +8,8 @@ const scans = {
 };
 const defaultBindings = [1, 2, 3, 0, 5, 4, 11, 13, 6];
 const tapDistance = (x, y) => Math.hypot(x * 640, y * 480);
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+const clampTarget = target => ({ x: clamp(target.x, 8, 376), y: clamp(target.y, 16, 432) });
 
 export class Input {
   constructor(identity, ready) {
@@ -74,7 +76,12 @@ export class Input {
         if (source === 'touch' || source === 'joystick' || source === 'two-finger') this.key(code, false, source);
     this.pulses.clear();
     this.pointers.clear();
-    this.controls = {};
+    this.controls = {
+      ...this.controls,
+      focusEnabled: false,
+      joystickX: 0,
+      joystickY: 0,
+    };
     this.target = null;
     this.lastTap = null;
     this.motionBlocked = false;
@@ -110,6 +117,10 @@ export class Input {
     this.clearTouch();
   }
 
+  movesPlayer() {
+    return this.isGameplay?.() === true || this.isDialogue?.() === true;
+  }
+
   syncTouchOwners() {
     const enabled = this.options.touchEnabled === true, digital = enabled && this.options.touchMovementMode !== 'joystick-free';
     this.key('KeyZ', enabled && !!this.controls.fireEnabled && this.isGameplay?.() === true, 'touch');
@@ -126,7 +137,7 @@ export class Input {
     switch (m.command) {
     case 'keyboard': this.keyboard.event(m, !!m.down, 'hosted'); return true;
     case 'keyboard-clear': this.keyboard.clear(); return true;
-    case 'touch-cancel': this.clearTouch(); return true;
+    case 'touch-cancel': this.clearTouch(); this.syncTouchOwners(); return true;
     case 'touch-controls': {
       if (!Number.isFinite(m.touchSensitivity) || m.touchSensitivity < 100 || m.touchSensitivity > 300) throw Error('触控灵敏度应为 100–300%');
       if (this.options.touchEnabled === true) {
@@ -146,18 +157,18 @@ export class Input {
         if (!this.pointers.size) this.menuBackSent = false;
         this.pointers.set(m.id, { x: m.x, y: m.y, startX: m.x, startY: m.y, time: performance.now(), gesture: false, gameplay: this.isGameplay?.() === true });
         if (this.pointers.size > 1) for (const pointer of this.pointers.values()) pointer.multi = true;
-        if (this.pointers.size === 1 && this.player) this.target = { x: this.player.x, y: this.player.y };
+        if (this.pointers.size === 1 && this.player) this.target = clampTarget(this.player);
         if (this.options.doubleTapBombEnabled && this.isGameplay?.() && this.lastTap && performance.now() - this.lastTap.time < 280 && Math.hypot(m.x - this.lastTap.x, m.y - this.lastTap.y) < .08) this.pulse('KeyX');
         this.lastTap = null;
       } else if (m.type === 'move' && old) {
         old.moved ||= tapDistance(m.x - old.startX, m.y - old.startY) > 8;
-        if (this.isGameplay?.() && this.pointers.keys().next().value === m.id && ['touch', 'touch-unlimited', undefined].includes(this.options.touchMovementMode) && this.player) {
-          if (!this.target || this.reanchorTouch) this.target = { x: this.player.x, y: this.player.y };
+        if (this.movesPlayer() && this.pointers.keys().next().value === m.id && ['touch', 'touch-unlimited', undefined].includes(this.options.touchMovementMode) && this.player) {
+          if (!this.target || this.reanchorTouch) this.target = clampTarget(this.player);
           this.reanchorTouch = false;
           const gain = (this.controls.touchSensitivity || this.options.touchSensitivity || 100) / 100;
-          this.target.x += (m.x - old.x) * 640 * gain;
-          this.target.y += (m.y - old.y) * 480 * gain;
-        } else if (!old.gesture && !old.multi) {
+          this.target.x = clamp(this.target.x + (m.x - old.x) * 640 * gain, 8, 376);
+          this.target.y = clamp(this.target.y + (m.y - old.y) * 480 * gain, 16, 432);
+        } else if (!this.movesPlayer() && !old.gesture && !old.multi) {
           const dx = m.x - old.startX, dy = m.y - old.startY;
           if (Math.hypot(dx, dy) > .075) {
             this.pulse(Math.abs(dx) > Math.abs(dy) ? dx > 0 ? 'ArrowRight' : 'ArrowLeft' : dy > 0 ? 'ArrowDown' : 'ArrowUp');
@@ -168,7 +179,7 @@ export class Input {
         old.y = m.y;
       } else if (m.type === 'up' && old) {
         if (!this.isGameplay?.() && !old.moved && !old.gesture && tapDistance(m.x - old.startX, m.y - old.startY) <= 8) {
-          if (old.multi) { if (!this.menuBackSent) { this.pulse('KeyX'); this.menuBackSent = true; } }
+          if (old.multi) { if (!this.movesPlayer() && !this.menuBackSent) { this.pulse('KeyX'); this.menuBackSent = true; } }
           else this.pulse('KeyZ');
         }
         this.lastTap = old.gameplay && this.isGameplay?.() && !old.moved && !old.gesture && performance.now() - old.time < 280 && tapDistance(m.x - old.startX, m.y - old.startY) <= 8

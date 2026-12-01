@@ -1,6 +1,6 @@
 # 文档总表
 
-共 709 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
+共 705 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
 
 项目说明按当前目录重写；许可证保留原文，生成报告由各自工具更新。原有 498 份 Markdown 的逐篇去向见[旧文档去向](history/INDEX.md)。
 
@@ -525,24 +525,20 @@
 | 历史记录 | [archive/thkkd-high-refresh-20261127/README.md](../archive/thkkd-high-refresh-20261127/README.md) | 東方海恵堂高刷新率与插帧 |
 | 历史记录 | [archive/thkkd-import-20261126/CHANGES.md](../archive/thkkd-import-20261126/CHANGES.md) | 本轮改动文件 |
 | 历史记录 | [archive/thkkd-import-20261126/README.md](../archive/thkkd-import-20261126/README.md) | 海惠堂单机接入验证 |
+| 历史记录 | [archive/thkkd-native-render-20261202/README.md](../archive/thkkd-native-render-20261202/README.md) | 海惠堂单机原生渲染、录像格式与移动端触控验证 · 2026-12-02 |
 | 历史记录 | [archive/thkkd-original-import-20261126/CHANGES.md](../archive/thkkd-original-import-20261126/CHANGES.md) | 原版资源导入改动文件 |
 | 历史记录 | [archive/thkkd-original-import-20261126/README.md](../archive/thkkd-original-import-20261126/README.md) | 海惠堂原版资源导入 |
-| 历史记录 | [archive/thkkd-performance-20261126/DELIVERY.md](../archive/thkkd-performance-20261126/DELIVERY.md) | 海惠堂网页单机 r6 验收 |
 | 历史记录 | [archive/thkkd-performance-20261126/README.md](../archive/thkkd-performance-20261126/README.md) | 海惠堂 Web 性能与完整录像验收 |
 | 历史记录 | [archive/thkkd-performance-20261128/README.md](../archive/thkkd-performance-20261128/README.md) | 海惠堂单机热路径清理与保存修复（2026-11-28） |
 | 历史记录 | [archive/thkkd-quality-mp-20261126/README.md](../archive/thkkd-quality-mp-20261126/README.md) | 海惠堂网页单机质量验收 |
 | 历史记录 | [archive/thkkd-render-overhead-20261126/README.md](../archive/thkkd-render-overhead-20261126/README.md) | 東方海恵堂绘制开销验证 |
-| 历史记录 | [archive/thkkd-rendering-20261126/DELIVERY.md](../archive/thkkd-rendering-20261126/DELIVERY.md) | 海惠堂网页单机显示验收 |
 | 历史记录 | [archive/thkkd-rendering-20261126/README.md](../archive/thkkd-rendering-20261126/README.md) | 海惠堂网页显示对照 |
 | 历史记录 | [archive/thkkd-replay-entry-20261127/README.md](../archive/thkkd-replay-entry-20261127/README.md) | 東方海恵堂 Omniverse 录像选关 |
-| 历史记录 | [archive/thkkd-singleplayer-r11-20261129/README.md](../archive/thkkd-singleplayer-r11-20261129/README.md) | 海恵堂单机 r11 交付验收（2026-11-29） |
-| 历史记录 | [archive/thkkd-singleplayer-r16-20261130/README.md](../archive/thkkd-singleplayer-r16-20261130/README.md) | 海恵堂单机 r13～r16 架构更新与问题修复（2026-11-30） |
-| 历史记录 | [archive/thkkd-singleplayer-r18-20261201/README.md](../archive/thkkd-singleplayer-r18-20261201/README.md) | 海恵堂单机 r17～r18 移动端与录像格式更新（2026-12-01） |
-| 历史记录 | [archive/thkkd-video-core-20261127/README.md](../archive/thkkd-video-core-20261127/README.md) | 海恵堂单机专用视频内核验收 |
+| 历史记录 | [archive/thkkd-video-core-20261127/README.md](../archive/thkkd-video-core-20261127/README.md) | 海惠堂单机专用视频内核验收 |
 | 历史记录 | [archive/thkkd-web-20261126/README.md](../archive/thkkd-web-20261126/README.md) | 海惠堂网页单机验证 |
+| 历史记录 | [archive/thkkd-web-only-20261126/ACCEPTANCE.md](../archive/thkkd-web-only-20261126/ACCEPTANCE.md) | 東方海恵堂功能与契约整体验收 |
 | 历史记录 | [archive/thkkd-web-only-20261126/BATCH-VALIDATION.md](../archive/thkkd-web-only-20261126/BATCH-VALIDATION.md) | 東方海恵堂批量导入与运行验证 |
-| 历史记录 | [archive/thkkd-web-only-20261126/R5-FINAL.md](../archive/thkkd-web-only-20261126/R5-FINAL.md) | 東方海恵堂 r5 最终验收 |
-| 历史记录 | [archive/thkkd-web-only-20261126/R6-IMPORT.md](../archive/thkkd-web-only-20261126/R6-IMPORT.md) | r6 原版资源导入 |
+| 历史记录 | [archive/thkkd-web-only-20261126/IMPORT.md](../archive/thkkd-web-only-20261126/IMPORT.md) | 原版资源导入与离线缓存接管 |
 | 历史记录 | [archive/thkkd-web-only-20261126/README.md](../archive/thkkd-web-only-20261126/README.md) | 東方海恵堂网页工程整理 |
 | 历史记录 | [archive/thprac-information-touch-20261027/README.md](../archive/thprac-information-touch-20261027/README.md) | THPrac 信息窗触控归属 |
 | 历史记录 | [archive/turn-fallback-20261028/README.md](../archive/turn-fallback-20261028/README.md) | TURN 选择同步 |

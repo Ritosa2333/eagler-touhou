@@ -19,12 +19,13 @@ node launcher/scripts/serve-static.mjs ports/thkkd/build/site 8174
 
 ## 热路径、渲染架构与录像修复
 
-单机 Runtime 沿用 `r10` 去冗余同步与页／span 索引的基础上，在 `0bb68017`（r13）、`548d4d6e`（r14）、`059f9e26`（r15）与 `d4ba4044`（r16）完成了原生 C++ 渲染与问题修复：
+单机 Runtime 在热路径去冗余同步与页／span 地址索引基础上，完成了原生 C++ 直接渲染与输入／回放相关修复：
 
 - **热路径与渲染管线**：正式 WASM 启用 `-O3 -fno-exceptions -fno-rtti`（`NativeRenderDialogue.cpp` 为 `-O1`，全系列保留 `-fno-fast-math -ffp-contract=off`），摘除 `DisplayState`（25 MB 每帧快照）与两套 x86 虚拟机，改由 `NativeDisplayRuntime.hpp`、`NativeHotRender.hpp` 与 `RenderQueue.hpp` 直接读取核心状态，配合 WebGL2 `glDrawArraysInstanced`、常驻 `2048x2048` 字形图集（GBK/UTF-8 双解码）、`DirectInput.hpp` 固定输入槽与 C++ 实体增量插值推进；
-- **音频、视频、字体与回放修复**：`platform.mjs` 为局内 BGM 建立独立增益并在加载时同步 `videoWidth`/`videoHeight` 与首帧视频元数据；`WebHost.cpp` 与 `text.mjs` 统一 GBK 测宽与默认字号透传；`shell.mjs` 补齐 `replayBridge` 的 `relocate`／`audioState` 修复录像管理重播与暂停静音；
-- **决死窗口低速位补全（r16，`d4ba4044`）**：`ReplayGameplayInput.hpp` 在进入决死窗口（`memory.word(0xa8cd68) == 1`）且处于实时录制（`replay_variant && memory.word(0xb4310c) == 0`）时，在 `dead_return` 提前返回前仍读取 `slow_binding` 并写入低速位（`slow * 128u`）到 `0xb43108`，使按住低速决死时的录像、子机与后续逻辑分支同实时游玩一致，回放模式不改写旧 `.rpy` 原字节；详见[r16 交付记录](../../../archive/thkkd-singleplayer-r16-20261130/README.md)。
-- **局域网非安全上下文、移动端小字与扩展 `.rpy` 统一格式（r17～r18，`7e0befef`、`dc5582d5`）**：`replay.mjs` 与 `launcher` 补充纯 JS SHA-256、`randomUUID` 与 `serviceWorker` 判空以兼容 `--lan` HTTP 非安全上下文；`text.mjs` 调整小字最低字重（`>= 400`）、非抗锯齿笔画平滑保留与 `edge + 4` 边距修复 Boss 战黄色小字显示；`WebHost.cpp` 移除 `0x40e6b0` 局内自由移动提示并在 `.rpy` 末尾原生 62 字节前以 `THKKDM1\0` 二进制扩展块同步保存与读取触控轨迹；详见[r18 交付记录](../../../archive/thkkd-singleplayer-r18-20261201/README.md)。
+- **音频、视频、字体与回放修复**：`platform.mjs` 为局内 BGM 建立独立增益并在加载时同步 `videoWidth`/`videoHeight` 与首帧视频元数据；`WebHost.cpp` 与 `text.mjs` 统一 GBK 测宽与默认字号透传；`shell.mjs` 补齐 `replayBridge` 的 `relocate`／`audioState` 修复录像重播与暂停静音；
+- **决死窗口低速位补全**：`ReplayGameplayInput.hpp` 在进入决死窗口（`memory.word(0xa8cd68) == 1`）且处于实时录制（`replay_variant && memory.word(0xb4310c) == 0`）时，在 `dead_return` 提前返回前仍读取 `slow_binding` 并写入低速位（`slow * 128u`）到 `0xb43108`，使按住低速决死时的录像、子机与后续逻辑分支同实时游玩一致，回放模式不改写旧 `.rpy` 原字节；
+- **局域网 HTTP 兼容、移动端小字与扩展 `.rpy` 统一格式**：`replay.mjs` 与 `launcher` 补充纯 JS SHA-256、`randomUUID` 与 `serviceWorker` 判空以兼容 `--lan` HTTP 非安全上下文；`text.mjs` 调整小字最低字重（`>= 400`）、非抗锯齿笔画平滑保留与 `edge + 4` 边距修复 Boss 战黄色小字显示；`WebHost.cpp` 移除 `0x40e6b0` 局内自由移动提示并在 `.rpy` 末尾原生 62 字节前以 `THKKDM1\0` 二进制扩展块同步保存与读取触控轨迹；
+- **移动端触控边界钳制、开火切换保留与对话拖动**：`input.mjs` 新增 `clampTarget` 将直触目标坐标钳制在 `[8, 376] × [16, 432]` 消除板边溢出死区；`clearTouch()` 仅重置瞬态字段并保留 `fireEnabled` 等切换配置，在 `touch-cancel` 后立即 `syncTouchOwners()`；新增 `movesPlayer()`（`isGameplay() || isDialogue()`）在对话期间开放直触拖动并抑制菜单滑动手势／多指 `KeyX` 返回脉冲，同时保持自动开火、双击 Bomb 与菜单手势隔离；详见[原生渲染、录像与触控验证](../../../archive/thkkd-native-render-20261202/README.md)。
 
 说明：由于渲染批处理与输入采样已从 JS 辅助函数下沉至 C++（`RenderQueue.hpp`、`DirectInput.hpp`），旧版单元回归文件 `tests/extensions.test.mjs` 与 `tests/high-refresh.test.mjs` 中针对原 `input.motion()`／`renderer.circle()` 接口的 9 条前端断言尚待同步重构。
 
@@ -73,18 +74,18 @@ node tools/ports/check.mjs --game=thkkd --variant=normal
 
 字体覆盖检查先安装 `tests/font-requirements.txt`，再运行 `python -X utf8 -B ports/thkkd/tests/font-coverage.py --output=ports/thkkd/build/font-coverage.json`。该检查汇集核心文本、显示常量和网页标记，核对随包 WOFF2 的字符映射。
 
-高刷显示修改运行 `node --test ports/thkkd/tests/high-refresh.test.mjs`，并按影响范围选择 `high-refresh-browser.mjs`、`normal-cadence-browser.mjs` 和 `presentation-adaptation-browser.mjs`。前者对比 r7 像素、GPU 几何和缓冲复用；后两者覆盖正式帧循环与录像的刷新率调度。`normal-cadence-browser.mjs --data=本机测试DATA` 复用已经准备的素材，模拟 60～360 Hz 与显示限频开关。
+高刷显示修改运行 `node --test ports/thkkd/tests/high-refresh.test.mjs`，并按影响范围选择 `high-refresh-browser.mjs`、`normal-cadence-browser.mjs` 和 `presentation-adaptation-browser.mjs`。前者对比逻辑帧像素、GPU 几何和缓冲复用；后两者覆盖正式帧循环与录像的刷新率调度。`normal-cadence-browser.mjs --data=本机测试DATA` 复用已经准备的素材，模拟 60～360 Hz 与显示限频开关。
 
 辅助对象池的定点显示检查先运行 `node ports/thkkd/scripts/build-eagler.mjs --presentation-probe`，再运行 `presentation-probe-browser.mjs --url=站点 --profile=专用测试目录`。诊断入口复用正式游戏与显示代码，测试驱动按请求提供诊断模块；状态写入接口由诊断构建提供，normal Runtime 保持正式入口。纯显示修改复用已核对的核心、原版基准和资源转换结果，测试组合与范围见[高刷验收](../../../archive/thkkd-high-refresh-20261127/README.md)。
 
-## 本地交付
+## 离线网站导出
 
-`python -X utf8 -B ports/thkkd/scripts/release-web.py --site ports/thkkd/build/site --output ports/thkkd/dist/版本目录` 生成源码 ZIP 和本地网站 ZIP，并核对构建身份、文件清单、哈希。双击本地网站目录中的“启动海惠堂.cmd”启动浏览器服务器；它使用 Node 托管相同的网页程序。具体规则见 [packaging.md](packaging.md)。
+`python -X utf8 -B ports/thkkd/scripts/release-web.py --site ports/thkkd/build/site --output 输出目录` 生成源码 ZIP 和独立网站 ZIP，并核对构建身份、文件清单与 SHA-256。启动器或本地入口规则见 [packaging.md](packaging.md)。
 
 ## 专用视频内核回归
 
 `video-transcode-browser.mjs --assets=原版视频目录 --baseline=旧内核目录 --output=结果目录` 使用原编码参数完整转换四段视频，记录耗时、WASM 线性内存容量、进度与取消／错误重试；再加 `--fixed-clock=1` 生成固定时钟输出，使用 `video-compare.py --real=真实时钟结果 --fixed=固定时钟结果 --output=比较.json` 完整解码、比较时间戳和画面，并核对耗时预算。固定时钟用于统一 libvpx realtime 的自适应速度选择，实际导入沿用浏览器真实时钟。
 
-`original-import-browser.mjs --controlled=1 --interrupt=1` 额外覆盖 Service Worker 接管后的 Blob Worker、转换中刷新重试、视频播放、安装后刷新和离线复用。视频内核改动运行此专项、六份长录像、适配模块、打包与项目接口检查；参考[单机转码验收](../../../archive/thkkd-video-core-20261127/README.md)。
+`original-import-browser.mjs --controlled=1 --interrupt=1` 额外覆盖 Service Worker 接管后的 Blob Worker、转换中刷新重试、视频播放、安装后刷新和离线复用。视频内核改动运行此专项、六份长录像、适配模块与项目接口检查；参考[单机转码验收](../../../archive/thkkd-video-core-20261127/README.md)。
 
-`installed-resource-browser.mjs --url=测试站点 --profile=旧版测试配置副本 --reference=r9` 检查沿用旧版已安装 DATA、启动当前 Runtime、刷新和转码 Worker 按需加载；测试配置使用独立副本。
+`installed-resource-browser.mjs --url=测试站点 --profile=旧版测试配置副本 --reference=<基线目录>` 检查沿用旧版已安装 DATA、启动当前 Runtime、刷新和转码 Worker 按需加载；测试配置使用独立副本。

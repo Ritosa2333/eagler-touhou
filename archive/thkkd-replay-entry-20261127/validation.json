@@ -1,7 +1,6 @@
 {
   "schema": "thkkd/replay-entry-validation/1",
   "date": "2026-11-27",
-  "version": "r9",
   "baseCommit": "3026c4e444b58ba74d4ab27d7ed28bb6dba05fc2",
   "build": {
     "compiler": "6.0.9",

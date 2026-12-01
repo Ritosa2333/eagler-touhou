@@ -518,12 +518,12 @@
     "extraControlSteps": 2514
   },
   "checks": {
-    "T01": {
+    "longReplays": {
       "result": "passed",
       "steps": 526195,
       "longReplays": 6
     },
-    "T05": {
+    "importAndTransaction": {
       "result": "passed",
       "importChecks": [
         "import-after-service-worker-controlled-reload",
@@ -547,17 +547,17 @@
         "SAVE-06-resource-generation-replacement-preserves-native-save-config-and-replay",
         "PACKAGE-03-reload-and-launch-after-replacement"
       ],
-      "oldR9Checks": [
+      "previousInstallChecks": [
         "previous-install-starts-with-current-runtime",
         "301-existing-assets-and-four-webm",
         "refresh-without-video-core-load"
       ]
     },
-    "T12": {
-      "result": "source-inventory-passed; package verification recorded with delivery",
+    "sourceInventory": {
+      "result": "source-inventory-passed",
       "sourceInventoryTests": 2
     },
-    "T13": {
+    "projectChecks": {
       "contracts": "10 passed",
       "documents": "705 documents / 28 ports passed",
       "lint": "passed with existing warnings",
@@ -586,11 +586,11 @@
         }
       }
     },
-    "T14": {
+    "adaptationUnits": {
       "result": "passed",
       "tests": 23
     },
-    "T20": {
+    "videoCoreBuildAndFormat": {
       "result": "passed",
       "reproducibleCleanBuild": true,
       "coreAndFormatTests": 11

@@ -543,7 +543,7 @@
   "gpu": {
     "result": "passed",
     "checks": [
-      "native-logic-frames-match-r7-pixels-exactly",
+      "native-logic-frames-match-baseline-pixels-exactly",
       "GPU-shortest-angle-and-scale-preserve-shape",
       "extra-presents-reuse-GPU-buffer",
       "extra-presents-preserve-complete-WASM-memory",
