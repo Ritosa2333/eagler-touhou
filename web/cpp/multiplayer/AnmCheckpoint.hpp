@@ -1,20 +1,40 @@
 #pragma once
 #include "../game/AnmVm.hpp"
-#include "SnapshotCompare.hpp"
+#include <cstddef>
+#include <cstring>
 #include <type_traits>
 
 namespace th17::multiplayer {
-// Stable curves can survive several frames and slot reuse. Share only exact
-// copies, including expired interpolation fields that later scripts can reuse.
 class AnmCheckpoint {
     enum class GeometryKind { Empty, Trail, Other };
     struct TrailImage {
         AnmTrail data;
         u32 allocation_bytes;
     };
+    // Curves are trivially copyable but have different sizes. The channel
+    // order here matches the update mask in AnmInterpolators.
+    using Curves=AnmInterpolators;
+    static_assert(std::is_trivially_copyable_v<Curves> && std::is_standard_layout_v<Curves>);
+    struct CurvePart {size_t offset,size;};
+    static constexpr std::array<CurvePart,Curves::ChannelCount> curve_parts{{
+        {offsetof(Curves,position),sizeof(Curves::position)},
+        {offsetof(Curves,color),sizeof(Curves::color)},
+        {offsetof(Curves,alpha),sizeof(Curves::alpha)},
+        {offsetof(Curves,scale),sizeof(Curves::scale)},
+        {offsetof(Curves,secondary_scale),sizeof(Curves::secondary_scale)},
+        {offsetof(Curves,uv_scale),sizeof(Curves::uv_scale)},
+        {offsetof(Curves,rotation),sizeof(Curves::rotation)},
+        {offsetof(Curves,angle),sizeof(Curves::angle)},
+        {offsetof(Curves,secondary_color),sizeof(Curves::secondary_color)},
+        {offsetof(Curves,secondary_alpha),sizeof(Curves::secondary_alpha)},
+        {offsetof(Curves,uv_x),sizeof(Curves::uv_x)},
+        {offsetof(Curves,uv_y),sizeof(Curves::uv_y)},
+    }};
+    static constexpr u16 valid_mask=1u<<Curves::ChannelCount;
+    static_assert(Curves::ChannelCount<16);
     AnmVmState state;
-    std::shared_ptr<const AnmInterpolators> resting;
-    size_t curve_index=0;
+    size_t curve_offset;
+    u16 curve_channels,curve_state;
     size_t geometry_index=0;
     GeometryKind geometry_kind=GeometryKind::Empty;
     static bool simple_geometry(const AnmGeometry& value)noexcept{
@@ -22,25 +42,31 @@ class AnmCheckpoint {
             !value.gather&&!value.overlay;
     }
 public:
-    using Cache=std::weak_ptr<const AnmInterpolators>;
     struct Storage {
-        std::vector<AnmInterpolators> changing;
-        std::shared_ptr<const AnmInterpolators> last_resting;
+        std::vector<std::byte> curves;
         std::vector<TrailImage> trails;
         std::vector<AnmGeometry> other_geometry;
 
         size_t capacity_bytes()const noexcept{
-            return changing.capacity()*sizeof(AnmInterpolators)+trails.capacity()*sizeof(TrailImage)+
+            return curves.capacity()+trails.capacity()*sizeof(TrailImage)+
                 other_geometry.capacity()*sizeof(AnmGeometry);
         }
         void clear(){
-            changing.clear();last_resting.reset();trails.clear();other_geometry.clear();
+            curves.clear();trails.clear();other_geometry.clear();
         }
     };
-    static bool changing(const AnmVm& vm)noexcept{
-        return !vm.interpolators.mask_valid||vm.interpolators.active_mask!=0;
-    }
-    AnmCheckpoint(const AnmVm& vm,Cache& cache,Storage& storage):state(vm){
+    AnmCheckpoint(const AnmVm& vm,Storage& storage):state(vm),
+        curve_offset(storage.curves.size()),curve_channels(u16(vm.interpolators.written_mask)),
+        curve_state(u16(vm.interpolators.active_mask|(vm.interpolators.mask_valid?valid_mask:0))){
+        // Keep exact state for every channel a script has written, including
+        // expired timers. Unwritten channels always have their default value.
+        const auto* curves=reinterpret_cast<const std::byte*>(&vm.interpolators);
+        for(u32 bits=curve_channels;bits;bits&=bits-1){
+            const auto part=curve_parts[__builtin_ctz(bits)];
+            const auto* begin=curves+part.offset;
+            storage.curves.insert(storage.curves.end(),begin,begin+part.size);
+        }
+
         // Empty geometry needs no payload. Independent particle trails fit in
         // one buffer owned by the frame, including during mass cancellation.
         const auto& geometry=vm.geometry;
@@ -54,25 +80,29 @@ public:
             storage.other_geometry.push_back(geometry);
             geometry_kind=GeometryKind::Other;
         }
-        if(changing(vm)){
-            curve_index=storage.changing.size();
-            storage.changing.push_back(vm.interpolators);
-            return;
-        }
-        static_assert(std::is_trivially_copyable_v<AnmInterpolators>);
-        const auto matches=[&](const auto& saved){
-            return saved&&snapshot_equal<sizeof(AnmInterpolators)>(saved.get(),&vm.interpolators);
-        };
-        resting=cache.lock();
-        if(!matches(resting)){
-            if(!matches(storage.last_resting))
-                storage.last_resting=std::shared_ptr<const AnmInterpolators>(new AnmInterpolators(vm.interpolators));
-            resting=storage.last_resting;
-            cache=resting;
-        }
     }
-    void restore(AnmVm& vm,Cache& cache,const Storage& storage)const{
+    void restore(AnmVm& vm,const Storage& storage)const{
         static_cast<AnmVmState&>(vm)=state;
+
+        static constexpr Curves defaults{};
+        const auto* initial=reinterpret_cast<const std::byte*>(&defaults);
+        auto& curves=vm.interpolators;
+        auto* target=reinterpret_cast<std::byte*>(&curves);
+        size_t offset=curve_offset;
+        for(u32 bits=curve_channels|curves.written_mask;bits;bits&=bits-1){
+            const u32 channel=__builtin_ctz(bits);
+            const auto part=curve_parts[channel];
+            if(curve_channels&(1u<<channel)){
+                std::memcpy(target+part.offset,storage.curves.data()+offset,part.size);
+                offset+=part.size;
+            }else{
+                std::memcpy(target+part.offset,initial+part.offset,part.size);
+            }
+        }
+        curves.written_mask=curve_channels;
+        curves.active_mask=curve_state&(valid_mask-1);
+        curves.mask_valid=curve_state&valid_mask;
+
         auto& geometry=vm.geometry;
         switch(geometry_kind){
         case GeometryKind::Empty:
@@ -90,8 +120,6 @@ public:
             geometry=storage.other_geometry[geometry_index];
             break;
         }
-        vm.interpolators=resting?*resting:storage.changing[curve_index];
-        if(resting)cache=resting;
     }
 };
 }

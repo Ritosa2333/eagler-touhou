@@ -51,7 +51,7 @@ struct GameBattle::Services {
         void sound(i32 id)override{g.sound(id);}
         void laser_sound(i32 id,bool queued)override{g.sound(id,0,PlayerShots::SoundAction::play,queued);}
         void cancellation_effect(i32 script,const Vec3& p,const Vec3& velocity)override{
-            const auto handle=g.animations.create(g.resources.bullet,script,-1,0,p);auto* vm=g.animations.registry.find(handle);if(!vm){g.fail(g.animations.error);return;}vm->interpolators.invalidate();vm->interpolators.position.begin(30,6,{0,0,0},{velocity.x,velocity.y,velocity.z});
+            const auto handle=g.animations.create(g.resources.bullet,script,-1,0,p);auto* vm=g.animations.registry.find(handle);if(!vm){g.fail(g.animations.error);return;}vm->interpolators.edit_position().begin(30,6,{0,0,0},{velocity.x,velocity.y,velocity.z});
         }
         void graze_spark(const Vec3& p)override{g.record_graze(p,seat);}
         void graze()override{}
