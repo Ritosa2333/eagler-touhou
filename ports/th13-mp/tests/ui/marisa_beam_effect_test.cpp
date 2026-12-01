@@ -95,6 +95,30 @@ TEST(youmu_charge_effect_is_created_interrupted_and_retired_synchronously) {
     CHECK(vm->visual.render_flags & 0x20u);
 }
 
+TEST(missile_impact_interrupts_the_registered_vm_once_on_its_next_update) {
+    GameRandom random;
+    AnmEnvironment environment;
+    AnmManager animations(random, environment);
+    Graphics graphics;
+    AnmRenderer renderer(graphics);
+    auto scripts = trivial_scripts(17);
+    scripts[16] = {wait(), label(1), {100, 0, {10000, 10022}, 2}, wait(), stop()};
+    CHECK(load_bank(animations, 6, synthetic_anm(1, scripts)));
+    StagePresentation presentation(animations, renderer, {4, 5, 6}, 0);
+    PlayerShot shot;
+    shot.script = 16;
+    shot.generation = 19;
+    CHECK(presentation.initialize_player_shot(shot, 0));
+    const auto before = random.index();
+    CHECK(presentation.missile_impact(shot.generation, 0));
+    CHECK_EQ(random.index(), before);
+    CHECK(animations.update(false));
+    CHECK_EQ(random.index(), before + 2);
+    CHECK(presentation.missile_impact(shot.generation, 0));
+    CHECK(animations.update(false));
+    CHECK_EQ(random.index(), before + 2);
+}
+
 TEST(shot_birth_initializes_before_its_separate_manager_update) {
     GameRandom random;
     AnmEnvironment environment;

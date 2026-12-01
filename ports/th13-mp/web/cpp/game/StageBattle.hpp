@@ -289,6 +289,7 @@ public:
     std::function<bool(StageBattle&)> option_power_changed;
     bool& death_option_rebuild = player_state_.death_option_rebuild;
     std::function<bool(PlayerShot&, u32)> player_shot_birth;
+    std::function<bool(u32)> missile_impact;
     AnmRegistry* mp_registry_hook = nullptr;
     AnmRegistry* mp_registry() { return mp_registry_hook; }
     std::function<bool(StageBattle&)> youmu_bomb_update;

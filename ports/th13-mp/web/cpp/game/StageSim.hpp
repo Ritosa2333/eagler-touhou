@@ -199,7 +199,7 @@ struct StageEnemy {
     float drop_area[2] = {32, 32};
     float spirit_accum = 0;
     i32 spirit_threshold = 0;
-    i32 hit_anim_timer = 0;
+    Timer hit_anim_timer;
     i32 hit_feedback_cooldown = 0;
     i32 hit_sound = -1;
     bool periodic_flash = false;

@@ -88,6 +88,17 @@ float nextdown(float f) {
     return f;
 }
 
+TEST(respawning_player_cancels_a_bullet_on_direct_contact) {
+    Rig r;
+    r.battle.player_phase = StageBattle::PlayerPhase::Entering;
+    r.battle.invulnerable = 280;
+    auto& bullet = r.circle_bullet(r.battle.player_x, r.battle.player_y, 3.f);
+    bullet.collision_ready = true;
+    r.battle.sim.bullet_player_collision(bullet);
+    CHECK(bullet.state == 3 || !bullet.alive);
+    CHECK_EQ(r.battle.player_phase, StageBattle::PlayerPhase::Entering);
+}
+
 TEST(circle_hit_equality_falls_through_to_graze_not_hit) {
     {
         Rig r;

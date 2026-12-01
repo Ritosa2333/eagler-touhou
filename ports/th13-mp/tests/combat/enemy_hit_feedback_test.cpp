@@ -127,9 +127,20 @@ TEST(surviving_hit_timer_decrements_once_on_hit_frame_and_once_after) {
     Rig r;
     r.shot();
     CHECK(r.battle.sim.step_frame());
-    CHECK_EQ(r.target->hit_anim_timer, 29);
+    CHECK_EQ(r.target->hit_anim_timer.current, 29);
     CHECK(r.battle.sim.step_frame());
-    CHECK_EQ(r.target->hit_anim_timer, 28);
+    CHECK_EQ(r.target->hit_anim_timer.current, 28);
+}
+
+TEST(surviving_hit_timer_preserves_half_speed_between_frames) {
+    Rig r;
+    r.battle.sim.set_time_rate(.5f);
+    r.shot();
+    CHECK(r.battle.sim.step_frame());
+    CHECK_EQ(r.target->hit_anim_timer.current, 29);
+    CHECK_EQ(r.target->hit_anim_timer.fractional, 29.5f);
+    CHECK(r.battle.sim.step_frame());
+    CHECK_EQ(r.target->hit_anim_timer.current, 29);
 }
 
 TEST(restart_failure_keeps_hit_timer_at_thirty) {
@@ -138,7 +149,7 @@ TEST(restart_failure_keeps_hit_timer_at_thirty) {
     CHECK(!r.battle.sim.step_frame());
     CHECK(!r.battle.sim.error().empty());
     CHECK_EQ(r.target->interrupts[0].life, -1);
-    CHECK_EQ(r.target->hit_anim_timer, 30);
+    CHECK_EQ(r.target->hit_anim_timer.current, 30);
     CHECK_EQ(r.target->life, 790.f);
 }
 
@@ -158,7 +169,7 @@ TEST(lethal_hit_retire_sink_sees_unclamped_00419a90_hit_timer) {
     bool retired = false;
     r.battle.sim.retire_sink = [&](u32 serial) {
         if (r.target && serial == r.target->serial) {
-            timer_at_retire = r.target->hit_anim_timer;
+            timer_at_retire = r.target->hit_anim_timer.current;
             retired = true;
         }
     };

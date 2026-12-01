@@ -133,7 +133,7 @@ class RunScene final : private StageDialogHost, private MsgHost, private PostGam
         RunScene* owner = nullptr;
         u32 pass = 0;
     };
-    std::array<StageDraw, 5> stage_draws;
+    std::array<StageDraw, 6> stage_draws;
     i32 ascii_bank = -1;
     ScorePopups score_popups{animations, environment};
     FrameCallback score_popup_draw{};

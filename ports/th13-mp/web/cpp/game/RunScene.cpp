@@ -8,7 +8,9 @@ RunDialogObserver run_dialog_observer = nullptr;
 
 namespace {
 constexpr i32 kRunUpdatePriority = 20;
-constexpr std::array<i32, 5> kStageDrawPriorities = {20, 24, 19, 32, 29};
+constexpr u32 kBulletPass = 3;
+constexpr u32 kTranceBulletPass = 5;
+constexpr std::array<i32, 6> kStageDrawPriorities = {20, 24, 19, 31, 29, 16};
 constexpr std::array<i32, 2> kSceneryDrawPriorities = {2, 5};
 }
 
@@ -93,6 +95,9 @@ RunScene::RunScene(SessionState& p, HudPlayerState& player, HudScoreState& score
     battle.sim.graze_effect = [this](const Vec3& pos) { return presentation->graze_effect(pos); };
     battle.beam_hit_effect = [this](const Vec3& position, const Vec3& displacement, float angle, i32 seat) {
         return presentation->beam_hit_effect(position, displacement, angle, seat);
+    };
+    battle.missile_impact = [this](u32 generation) {
+        return presentation->missile_impact(generation, battle.active_seat);
     };
     battle.player_shot_birth = [this](PlayerShot& shot, u32 index) {
         return presentation->initialize_player_shot(shot, index, battle.active_seat);
@@ -202,6 +207,7 @@ RunScene::~RunScene() {
     battle.beam_hit_effect = {};
     battle.option_power_changed = {};
     battle.player_shot_birth = {};
+    battle.missile_impact = {};
     battle.mp_registry_hook = nullptr;
     battle.youmu_bomb_update = {};
     battle.youmu_charge_effect = {};
@@ -811,6 +817,9 @@ void RunScene::msg_dialog_end() {
 
 bool RunScene::draw_stage(u32 pass) {
     if (transition_wait && pass >= 2) return true;
+    if ((pass == kBulletPass || pass == kTranceBulletPass) &&
+        ((progress.scene_flags & 4u) || trance_active(progress) != (pass == kTranceBulletPass)))
+        return true;
     if (!error.empty()) return false;
     if (!host.camera_if_changed(DrawCamera::Fullscreen, false)) return fail("Stage camera unavailable");
     const GraphicsViewport clip{u32(truncate_int(float(float(environment.screen_width) - 408.f) * .5f)),
@@ -821,7 +830,8 @@ bool RunScene::draw_stage(u32 pass) {
                                 1};
     scene_renderer.clip = clip;
     scene_renderer.clip_set = true;
-    const bool ok = pass == 4 ? laser_presentation->draw() : presentation->draw(pass);
+    const bool ok =
+        pass == 4 ? laser_presentation->draw() : presentation->draw(pass == kTranceBulletPass ? kBulletPass : pass);
     scene_renderer.clip_set = false;
     if (!ok) return fail(pass == 4 ? laser_presentation->error : presentation->error());
     return true;
