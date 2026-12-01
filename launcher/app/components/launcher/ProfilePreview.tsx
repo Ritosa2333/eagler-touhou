@@ -130,7 +130,8 @@ function ProfileBody({remote,owner,panel,viewer,viewerLoading,readLocalSaves,clo
   const visitor = !owner;
   const characterPreview = import.meta.env?.DEV && remote.characterRatingPreview === true;
   const profileHref = location.pathname + location.search;
-  const messagesHref = launcherSectionHref(useHref('/' + localeHome(locale).replace(/^\.\//, '')), 'messages');
+  const launcherHref = useHref('/' + localeHome(locale).replace(/^\.\//, ''));
+  const messagesHref = launcherSectionHref(launcherHref, 'messages');
   const showGameData = display.visible.versus || display.visible.career || display.visible.records;
   const links = [...new Map(profile.links.map(link => [link.url,link])).values()];
   const details = characterPreview ? null : <><p className="profile-bio">{profile.bio || t('profile.bio.missing')}</p>{remote.joinedAt && <dl className="profile-about-meta">
@@ -159,7 +160,7 @@ function ProfileBody({remote,owner,panel,viewer,viewerLoading,readLocalSaves,clo
   const actions = actionButtons && <div className="profile-action-buttons">{actionButtons}</div>;
   const overview = <>
     <ProfileBanner src={local ? profile.cover : remote.media?.cover || (imageData(profile.cover) ? profile.cover : undefined)}>
-      <LauncherBack href={localeHome(locale)} className="launcher-mobile-back profile-page-back" replace returnToEntry/>
+      <LauncherBack href={launcherHref} className="launcher-mobile-back profile-page-back" replace returnToEntry/>
       <div className="profile-identity">
         {visitor ? <UiButton variant="unstyled" type="button" className="profile-avatar" disabled>
           <AccountAvatar src={local ? profile.avatar : remote.media?.avatar || profile.avatar} alt={t('profile.avatar.alt')}/>

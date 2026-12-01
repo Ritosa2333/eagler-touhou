@@ -488,6 +488,21 @@ try {
         await wait(overview,true);
       }
 
+      if (width === 390 && motion === 'normal') {
+        for (const [path, lang, homePath, back] of [
+          [profile, 'zh-CN', './', '.profile-page-back'],
+          [profile + '/', 'ja', 'ja.html', '.profile-page-back'],
+          ['/u/missing-player', 'en', 'en.html', '.player-profile .launcher-back'],
+        ]) {
+          await page.goto(new URL(`${path}?lang=${lang}`, origin).href, {waitUntil:'domcontentloaded'});
+          const destination = new URL(homePath, origin).href;
+          const button = await wait(back);
+          assert.equal(await button.evaluate(anchor => anchor.href), destination);
+          await tap(back);
+          await page.waitForFunction(expected => location.href === expected, {}, destination);
+        }
+      }
+
       const resumeSocial = width === 390 && motion === 'normal' ? pauseFixture(apiProfile + '/social') : undefined;
       try {
         await page.goto(new URL(profile + '?lang=zh-CN',origin).href,{waitUntil:'domcontentloaded'});
