@@ -30,6 +30,11 @@ std::vector<std::byte> read_asset(const std::filesystem::path& path) {
 void check_text(const std::filesystem::path& root) {
     constexpr std::array names{"END1.TXT", "END2.TXT", "END3.TXT"};
     constexpr std::array counts{51u, 94u, 12u};
+    constexpr std::array openings{
+        std::array{std::byte{0x81}, std::byte{0x40}},
+        std::array{std::byte{0x81}, std::byte{0x40}},
+        std::array{std::byte{0x82}, std::byte{0xc4}},
+    };
     for (std::size_t i = 0; i < names.size(); ++i) {
         auto bytes = read_asset(root / names[i]);
         const auto file = EndingText::decode(bytes, names[i]);
@@ -38,7 +43,8 @@ void check_text(const std::filesystem::path& root) {
             require(std::equal(file.lines[row].begin(), file.lines[row].end(), bytes.begin() + row * 46),
                 "Original CP932 content was modified");
         }
-        require(file.lines.front()[0] == std::byte{0x81}, "Unexpected original opening byte");
+        require(std::equal(openings[i].begin(), openings[i].end(), file.lines.front().begin()),
+            "Unexpected original opening character");
         const auto rejects = [&](std::span<const std::byte> raw, std::string_view name) {
             try { (void)EndingText::decode(raw, name); }
             catch (const std::runtime_error&) { return true; }
@@ -200,13 +206,13 @@ void check_staff_music_clock(){
     EndingPlayer player(std::move(script));
     unsigned versions=0,verdicts=0;
     const auto sink=[&](const auto& step){versions+=step.event.kind==K::StaffVersion;verdicts+=step.event.kind==K::VerdictBackdrop;};
-    for(int i=0;i<120;++i)player.advance_display_frame({false,false,4},true,sink);
-    require(versions==0&&player.event_index()==0, "Fast-forward crossed an unheard cue");
-    for(int i=0;i<8;++i)player.advance_display_frame({false,false,5},true,sink);
-    require(versions==1&&player.event_index()==3, "Fast-forward did not stop at the next cue");
-    player.advance_display_frame({false,false,5},false,sink);
+    for(int i=0;i<120;++i)player.advance_display_frame({false,false,4},false,sink);
+    require(versions==0&&player.event_index()==0, "Normal Staff should follow the soundtrack");
+    for(int i=0;i<29;++i)player.advance_display_frame({true,true,4},true,sink);
+    require(versions==1&&player.event_index()==4, "Held Z stalled at an unheard cue");
+    for(int i=0;i<96;++i)player.advance_display_frame({false,false,4},false,sink);
     require(versions==1&&verdicts==0, "Release applied queued fast-forward steps");
-    require(player.advance_display_frame({false,false,6},true,sink)&&versions==2&&verdicts==0,
+    require(player.advance_display_frame({true,true,4},true,sink)&&versions==2&&verdicts==0,
             "Staff crossed the Verdict boundary in the fast display batch");
     player.advance_display_frame({false,false,6},false,sink);
     require(verdicts==1, "Verdict did not start on the next display step");
@@ -234,7 +240,7 @@ void check_staff_playback(const EndingRun& run, bool replay) {
         const auto staff_frame = held_staff_frames + released_staff_frames;
         // Begin Staff at normal speed, hold, release briefly, then hold
         // through the first verdict gate. Replay supplies its own gate.
-        const bool held = !playing_staff || (staff_frame >= 4 && (staff_frame < 60 || staff_frame >= 64));
+        const bool held = playing_staff && staff_frame >= 4 && (staff_frame < 60 || staff_frame >= 64);
         const bool at_gate = viewer.event_index() < script.events.size() &&
             script.events[viewer.event_index()].kind == K::WaitKey;
         if (at_gate && staff && !replay && !tested_gate) {
@@ -328,6 +334,82 @@ void check_replay_ending_speed(const EndingRun& run) {
     }
 }
 
+void check_staff_skip_tap(){
+    StaffSkipTap tap;
+    tap.release(true,false,10);
+    require(!tap.take(),"Release without a press");
+    tap.press(true,false,false,20);
+    require(!tap.take(),"Skip before release");
+    tap.release(true,false,519);
+    require(tap.take()&&!tap.take(),"Short S tap must be consumed once");
+    for(unsigned rejected=0;rejected<6;++rejected){
+        tap.press(rejected!=0,rejected==1,false,600);
+        if(rejected==2)tap.press(true,false,true,601);
+        if(rejected==3)tap.cancel_press();
+        if(rejected==4)tap.reset(true);
+        tap.release(true,false,rejected==5?1100:602);
+        require(!tap.take(),"Unavailable, modified, held or interrupted press skipped Staff");
+    }
+    tap.press(true,false,false,1200);
+    tap.release(true,false,1201);
+    tap.reset(false);
+    require(!tap.take(),"Queued tap survived focus change");
+    tap.press(true,false,false,0xfffffff0u);
+    tap.release(true,false,20);
+    require(tap.take(),"Timer wrap lost the tap");
+}
+
+void check_skip_and_verdict(const EndingRun &run){
+    const auto script=make_ending_script(run);
+    const auto simulate=[&](bool fast,bool replay){
+        EndingPlayer player(script);
+        unsigned songs=0,backdrops=0,registrations=0;
+        std::vector<int> masks;
+        const auto draw=[&](const EndingDrawStep &s){
+            if(s.kind==EndingDrawStep::Kind::VerdictMask)masks.push_back(s.event.a*3+s.value);
+            if(s.kind!=EndingDrawStep::Kind::Event)return;
+            songs+=s.event.kind==K::PlaySong&&s.event.asset=="ENDING.M";
+            backdrops+=s.event.kind==K::VerdictBackdrop;
+            registrations+=s.event.kind==K::RegisterScore;
+        };
+        require(!player.skip_staff(draw),"Story skipped before Staff");
+        for(unsigned i=0;i<30000&&!player.staff_skip_available()&&!player.finished();++i)
+            player.advance_display_frame({true,i%16>=8,0},false,draw);
+        if(script.branch==EndingBranch::Extra){
+            require(player.finished()&&!player.skip_staff(draw)&&!songs&&!backdrops&&registrations==1,"Extra must remain unskippable");
+            return std::pair{0u,masks};
+        }
+        bool black=false;
+        require(songs==1&&player.skip_staff([&](const auto &s){black=s.kind==EndingDrawStep::Kind::Tone&&s.value==0;})&&
+                black&&player.event_index()==script.staff.end&&!backdrops&&!registrations,"Skip must end on a standalone blackout");
+        require(!player.skip_staff(draw)&&player.verdict_revealing(),"Verdict cannot be skipped");
+        unsigned frames=0;
+        for(;frames<5000&&player.verdict_revealing();++frames){
+            if(replay)player.advance_replay_frame(false,0,draw);
+            else player.advance_display_frame({fast,fast,0},fast,draw);
+        }
+        const auto gate=player.event_index();
+        require(backdrops==1&&masks.size()==27&&!registrations&&script.events.at(gate).kind==K::WaitKey,
+                "Verdict dropped rows or missed its confirmation");
+        if(!replay){
+            for(unsigned i=0;i<10;++i)player.advance_display_frame({true,true,0},true,draw);
+            require(player.event_index()==gate,"Held Z acknowledged the verdict");
+            for(unsigned i=0;i<8;++i)player.advance_display_frame({false,false,0},false,draw);
+            require(player.event_index()==gate,"Releasing Z acknowledged the verdict");
+        }
+        for(unsigned i=0;i<1000&&!player.finished();++i){
+            if(replay)player.advance_replay_frame(true,0,draw);
+            else player.advance_display_frame({true,i%16<8,0},true,draw);
+        }
+        require(player.finished()&&registrations==1&&songs==1,"Verdict duplicated the song or registration");
+        return std::pair{frames,masks};
+    };
+    const auto [normal,masks]=simulate(false,false);
+    const auto [fast,fast_masks]=simulate(true,false);
+    require(fast==(normal+3)/4&&fast_masks==masks&&simulate(false,true).second==masks,
+            "Verdict presentation speed changed draw order");
+}
+
 void check_replay_staff_audio_release() {
     EndingScript script;
     script.events={{K::WaitMeasure,{},5,100},{K::StaffVersion},{K::WaitMeasure,{},6,100},
@@ -357,6 +439,10 @@ int main(int argc, char** argv) {
         require(argc <= 3, "Pass the original-asset directory and optional locale root, or no arguments");
         check_verdict_and_extra();
         check_staff_music_clock();
+        check_staff_skip_tap();
+        check_skip_and_verdict({.extra_unlocked=true});
+        check_skip_and_verdict({.continues_used=1});
+        check_skip_and_verdict({.rank=4,.extra_unlocked=true});
         check_replay_staff_audio_release();
         check_replay_ending_speed({.extra_unlocked = true});
         check_replay_ending_speed({.continues_used = 1});

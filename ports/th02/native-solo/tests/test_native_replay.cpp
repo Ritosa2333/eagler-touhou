@@ -341,6 +341,32 @@ int main(int argc,char **argv){
         const auto bytes_v2=encode(run,v2_version);
         fixed_v2_layout(run,bytes_v2);
         v3_payload_cases(run,bytes_v2);
+        for(const auto revision:{story_weather_rules_revision,stock_boss_rules_revision}){
+            auto story=repeated_run(run,64);
+            story.config.rules_revision=revision;
+            story.config.english=true;
+            story.events[0].pointer=pointer_active|pointer_begin|(48ull<<16);
+            auto encoded=encode(story);
+            check(encoded[54]==revision&&encoded[10]&english_launch_bit);
+            check(get(encoded,22,2)&pointer_payload);
+            check(decode(encoded)==story&&listing(encoded).config==story.config);
+            check_rejected([&]{encode(story,v2_version);});
+            encoded[54]=legacy_rules_revision;
+            reseal(encoded);
+            check_rejected_bytes(encoded);
+        }
+        {
+            auto extra=repeated_run(run,64);
+            extra.config.stage=5;extra.config.rank=4;extra.config.extra=true;extra.config.english=true;
+            extra.config.rules_revision=stock_boss_rules_revision;
+            extra.summary->final_stage=5;
+            extra.summary->stage_scores={};extra.summary->stage_checks={};
+            extra.summary->stage_scores[5]=extra.summary->final_score;
+            extra.summary->stage_checks[5]=NativeReplayBoundary{extra.summary->ticks,extra.summary->state_hash};
+            check(decode(encode(extra))==extra);
+            extra.config.rules_revision=story_weather_rules_revision;
+            check_rejected([&]{encode(extra);});
+        }
         v4_practice_cases();
         check_rejected([&]{encode(saved,v2_version);});check_rejected([&]{encode(saved,current_version);});
         check(!inspect_native_replay(first).summary&&inspect_native_replay(first).name.empty());

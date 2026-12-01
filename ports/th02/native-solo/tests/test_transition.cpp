@@ -105,4 +105,51 @@ int main(int argc,char**argv){try{if(argc!=2)throw std::runtime_error("need asse
     }
     check(with_overlay.phase==P::Battle);
 }
+{
+    using P=soew::StageTransition::Phase;
+    using Particle=soew::RoadWeather::Particle;
+    struct Handoff {std::uint32_t resident;std::uint8_t cursor;unsigned live,first_free,spawn_x,speed;};
+    // Original Continue traces, plus a full pool with a wrapping cursor.
+    constexpr std::array cases{Handoff{11459,215,19,9,492,6},
+        Handoff{11509,111,27,27,310,6},Handoff{11509,255,50,50,0,0}};
+    for(const auto &f:cases){
+        auto s=soew::EncounterScene::load(argv[1],0,1,0,4,2);
+        s.story_weather.emplace();s.stock_boss_timing=true;s.enable_effects(295);
+        check(s.resident_frame==295&&s.runtime.random.cursor==1);
+        s.resident_frame=f.resident;s.runtime.random.cursor=f.cursor;
+        auto &weather=*s.story_weather;
+        weather.stage1_counter=1002;weather.lightning_frame=540;weather.lightning_next=667;
+        unsigned live=0;
+        for(unsigned i=0;i<weather.slots.size();++i){
+            const auto flag=i==f.first_free?Particle::Erase:live<f.live?Particle::Live:Particle::Free;
+            live+=flag==Particle::Live;
+            weather.slots[i]={flag,{std::int16_t(160+i),std::int16_t(150+i)},{std::int16_t(30+i),std::int16_t(35+i)},5};
+        }
+        s.transition.phase=P::Ready;
+        auto next=s.next_stage();
+        auto &rain=*next.story_weather;
+        check(next.stock_boss_timing&&next.stage==1&&next.ticks==0&&next.resident_frame==f.resident&&next.runtime.page==0);
+        check(rain.slots==weather.slots&&rain.stage1_counter==1002&&!rain.stage2_counter&&!rain.lightning_frame&&rain.lightning_next==667);
+        // Seed 64 spark cels first, then refill the whole ring and read the item byte at the carried cursor.
+        auto rng=f.resident;
+        for(unsigned i=0;i<128;++i)rng=rng*0x015a4e35u+1;
+        std::array<std::uint8_t,256> bytes{};
+        for(auto &value:bytes){rng=rng*0x015a4e35u+1;value=std::uint8_t(rng>>16);}
+        const auto first=std::uint8_t(f.cursor+1);
+        check(next.runtime.random.bytes==bytes&&next.runtime.random.cursor==first&&next.items.ring_index==(bytes[f.cursor]&7));
+        for(unsigned i=0;i<soew::StageTransition::fade_frames;++i)next.tick(soew::Shot);
+        check(next.transition.phase==P::Battle&&!next.ticks&&next.resident_frame==f.resident&&
+              next.runtime.random.cursor==first&&rain.slots==weather.slots);
+        next.tick(0);
+        check(next.ticks==1&&next.resident_frame==f.resident+1&&next.runtime.random.cursor==first&&rain.stage2_counter==1);
+        check(rain.slots[0].left==std::array<std::int16_t,2>{145,150}&&rain.slots[0].top==std::array<std::int16_t,2>{40,35});
+        next.tick(0);
+        check(next.ticks==2&&next.resident_frame==f.resident+2&&rain.stage2_counter==2);
+        if(f.first_free<rain.slots.size()){
+            const auto &p=rain.slots[f.first_free];
+            check(next.runtime.random.cursor==std::uint8_t(first+2)&&p.flag==Particle::Live&&p.speed==int(f.speed)&&
+                  p.left[0]==int(f.spawn_x)&&p.left[1]==int(f.spawn_x-f.speed)&&p.top[0]==16&&p.top[1]==int(16+f.speed));
+        }else check(next.runtime.random.cursor==1); // Position only; no free slot to draw a speed.
+    }
+}
 std::cout<<"transition_checks="<<checks<<" failures=0\n";return 0;}catch(const std::exception&e){std::cerr<<e.what()<<'\n';return 1;}}

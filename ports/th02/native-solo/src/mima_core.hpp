@@ -30,6 +30,7 @@ struct MimaCore {
         unsigned rank=1,stage_frame=0;
         bool reduce_effects=false;
         unsigned page=0;
+        bool stock_orb_bounds=false;
     };
     struct Orb {
         int x=0,y=0;
@@ -251,7 +252,8 @@ private:
             const auto &pos=orb_position[p.page][i];
             orbs[i]={pos[0],pos[1],137+(i&3),orb_flag[i]==1};
             if(!orbs[i].active)continue;
-            if(h.damage)h.damage(pos[0]+4,pos[1],32,24);
+            // mima_17D59 passes width 24, height 32 to the shot query.
+            if(h.damage)h.damage(pos[0]+4,pos[1],p.stock_orb_bounds?24:32,p.stock_orb_bounds?32:24);
             const auto bounds=CollisionBounds::open(pos[0]-16,pos[1]-16,pos[0]+16,pos[1]+16);
             const CollisionPoint front{p.front_x,p.front_y};
             if(h.collision_display)h.collision_display->hazard(CollisionSource::MimaOrb,bounds,CollisionSample::Front,front);

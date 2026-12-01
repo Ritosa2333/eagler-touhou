@@ -22,8 +22,10 @@ struct Capture {
     NativeReplay run;
     ReplaySession session;
     explicit Capture(const NativeReplayConfig &c):session(c){run.config=c;run.name="TEST";run.played_at=1;}
-    ReplayStep tick(EncounterScene &s,std::uint16_t input=0,bool group=false,bool fast=false){
-        auto step=session.tick(s,normalize_replay_tick(input,group,fast));
+    ReplayStep tick(EncounterScene &s,std::uint16_t input=0,bool group=false,bool fast=false,std::uint64_t pointer=0){
+        auto event=normalize_replay_tick(input,group,fast);
+        event.pointer=pointer;
+        auto step=session.tick(s,event);
         if(step.status==Status::Failed)throw std::runtime_error(step.error);
         if(step.consumed_tick)run.events.push_back(step.event);
         if(step.stage_advanced)run.events.push_back({Kind::NextStage});
@@ -200,6 +202,51 @@ void rika_clear_fixture(EncounterScene &s){
     s.bind_rika_battle({0,0,0,0,0,0});s.rika.done=true;
     s.dialogue.phase=StageDialogue::Phase::Complete;s.dialogue.current=s.dialogue.pre_count;
     s.score_core.score=4400;s.score_core.delta=13;s.pickups.points_collected=7;
+}
+void story_weather_replay(const fs::path &root,std::uint8_t revision){
+    NativeReplayConfig config;
+    config.rules_revision=revision;
+    config.seed=997;
+    config.reduced=true;
+    const auto load=[&]{
+        auto scene=std::make_unique<EncounterScene>(load_replay_scene(root,config,Language::English));
+        check(scene->resident_frame==997&&scene->runtime.random.cursor==1&&scene->language==Language::Japanese);
+        rika_clear_fixture(*scene);
+        scene->runtime.random.cursor=255;
+        auto &weather=*scene->story_weather;
+        weather.stage1_counter=1000;weather.lightning_frame=71;weather.lightning_next=100;
+        weather.slots[0]={RoadWeather::Particle::Live,{201,205},{94,90},4};
+        return scene;
+    };
+    auto live=load();
+    Capture capture(config);
+    bool advanced=false;
+    for(unsigned i=0;i<800&&!advanced;++i){
+        const auto context=replay_tick_context(*live);
+        const bool fast=context==Context::Dialogue;
+        const bool group=!fast&&live->transition.gate.waiting_press;
+        const auto cursor=live->runtime.random.cursor;
+        const auto slots=live->story_weather->slots;
+        advanced=capture.tick(*live,fast?Shot:0,group,fast).stage_advanced;
+        if(advanced){
+            check(live->runtime.random.cursor==std::uint8_t(cursor+1));
+            check(live->story_weather->slots==slots&&!live->story_weather->lightning_frame);
+        }
+    }
+    check(advanced&&live->stage==1&&live->stock_boss_timing==(revision==stock_boss_rules_revision));
+    for(unsigned i=0;i<StageTransition::fade_frames+6;++i)capture.tick(*live,Shot);
+    const auto start=live->player.x;
+    const auto pointer=pointer_active|pointer_begin|(48ull<<16);
+    check(capture.tick(*live,Focus,false,false,pointer).event.pointer==pointer);
+    check(live->player.x>start&&live->story_weather->stage2_counter>0);
+    capture.finish(*live);
+    const auto run=bytes_roundtrip(capture.run);
+    auto playback=load();
+    const auto result=play(*playback,run,no_fixture);
+    finished(result,run);
+    check(result.stage_advances==1&&replay_state_digest(*playback)==replay_state_digest(*live));
+    auto fast=load();
+    check_fast_parity(*fast,run,result,replay_state_digest(*live),no_fixture);
 }
 void stage_boundary(const fs::path &root){
     NativeReplayConfig c;
@@ -1227,7 +1274,7 @@ void touch_replay(const fs::path &root){
 
 int main(int argc,char **argv){
     try{
-        if(argc<2||argc>3)throw std::runtime_error("Usage: soew-replay-session-tests <staged assets> [frozen stage 2 v4 replay | --background-smoothing | --focus-mode | --sprite-edges]");
+        if(argc<2||argc>3)throw std::runtime_error("Usage: soew-replay-session-tests <staged assets> [frozen stage 2 v4 replay | --background-smoothing | --focus-mode | --sprite-edges | --story-weather]");
         const fs::path root=argv[1];
         if(argc==3&&std::string_view(argv[2])=="--focus-mode"){
             focus_mode(root);
@@ -1238,6 +1285,13 @@ int main(int argc,char **argv){
         if(argc==3&&std::string_view(argv[2])=="--sprite-edges"){
             sprite_edges(root);
             std::cout<<"sprite_edge_checks="<<checks<<" failures=0\n";
+            return 0;
+        }
+        if(argc==3&&std::string_view(argv[2])=="--story-weather"){
+            story_weather_replay(root,story_weather_rules_revision);
+            story_weather_replay(root,stock_boss_rules_revision);
+            stage_boundary(root);
+            std::cout<<"story_weather_replay_checks="<<checks<<" failures=0\n";
             return 0;
         }
         if(argc==3&&std::string_view(argv[2])=="--background-smoothing"){

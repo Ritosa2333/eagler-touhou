@@ -16,11 +16,12 @@ struct FakeScene {
     unsigned terminal_index=title_demo_play_ticks;
 };
 struct FakeStep {
-    void operator()(FakeScene &s,std::uint16_t input,unsigned index)const{
+    TitleDemoScoreSample operator()(FakeScene &s,std::uint16_t input,unsigned index)const{
         expect(input==(index?Shot:UpRight),"exact REC input, never live input");
         expect(*s.steps==index,"one simulation update per sampled input word");
         if(index==s.terminal_index)throw std::runtime_error("non-sampler phase");
         ++*s.steps;
+        return {*s.steps,index!=1};
     }
 };
 using Controller=BasicTitleDemoController<FakeScene,FakeStep>;
@@ -78,6 +79,7 @@ void controller_contract(){
     for(unsigned i=0;i<title_demo_play_ticks-1;++i){
         expect(demo.update(true,false,load)&&demo.phase()==P::Play&&demo.played_ticks()==i+1,
                "REC sampler advances exactly once per eligible update");
+        expect(demo.hud_score()==(i==1?1:i+1),"Demo 1 keeps the last published HUD score");
     }
     expect(demo.update(true,false,load)&&demo.phase()==P::Score&&demo.outcome()==O::Natural&&
            demo.played_ticks()==6949&&steps==6949&&!demo.scene(),"natural completion retires the scene and enters scoreboard");
@@ -89,7 +91,11 @@ void controller_contract(){
 
     wait_for_demo(demo,load);
     expect(demo.update(true,false,load)&&last_loaded==2&&demo.phase()==P::Play,"next idle selects DEMO2");
-    for(unsigned i=0;i<title_demo_play_ticks-1;++i)demo.update(true,false,load);
+    expect(demo.hud_score()==0,"the next demo starts with a clear HUD");
+    for(unsigned i=0;i<title_demo_play_ticks-1;++i){
+        demo.update(true,false,load);
+        expect(demo.hud_score()==i+1,"Demo 2 displays its current score");
+    }
     expect(demo.update(true,true,load)&&demo.phase()==P::Rearm&&demo.outcome()==O::InputAbort&&
            !demo.scene()&&steps==6948,"live input on final tick aborts before simulation and skips Score");
     demo.update(true,false,load);
@@ -127,10 +133,9 @@ void controller_contract(){
 
 void original_asset_contract(const std::filesystem::path &root){
     struct Checkpoint {int x,y,playperf; unsigned scroll,lives,bombs,power,misses,spawns,score,delta,rng;};
-    constexpr std::array<Checkpoint,3> expected{{
+    constexpr std::array<Checkpoint,2> expected{{
         {278,53,1,1737,3,2,73,1,239,265791,0,118},
         {190,202,16,217,3,2,80,0,263,175616,3651,153},
-        {241,284,16,217,2,3,80,0,170,69589,0,6},
     }}; // Last sampled tick of each recording in the native demo probe.
     for(const auto &spec:title_demos){
         auto run=load_title_demo(root,spec);
@@ -138,20 +143,42 @@ void original_asset_contract(const std::filesystem::path &root){
         expect(s.stage==spec.stage&&s.player.shot==spec.shot&&s.rank==1&&s.life.lives==2&&s.life.bombs==3&&
                s.life.power==80&&s.pickups.power==80&&s.resident_frame==18&&s.life.playperf==12&&s.bullet_core.playperf==12&&
                !s.script.stage4_compatibility,"verified original demo initialization");
-        const auto &e=expected[spec.number-1];
         for(unsigned i=0;i<title_demo_play_ticks;++i)TickTitleDemoScene{}(s,run.recording[i],i);
+        if(spec.number==3){
+            expect(s.story_weather&&s.ticks==6949&&s.resident_frame==6967&&s.score_core.score==103758&&
+                   s.life.lives==3&&s.life.bombs==3,"Demo 3 uses the original weather RNG and reaches the original score");
+            continue;
+        }
+        const auto &e=expected[spec.number-1];
         expect(s.ticks==6949&&s.resident_frame==6967&&s.player.x==e.x&&s.player.y==e.y&&s.life.playperf==e.playperf&&
                s.runtime.scroll.progress==e.scroll&&s.life.lives==e.lives&&s.life.bombs==e.bombs&&s.life.power==e.power&&
                s.life.total_misses==e.misses&&s.runtime.spawns==e.spawns&&s.score_core.score==e.score&&
                s.score_core.delta==e.delta&&s.runtime.random.cursor==e.rng,"verified final gameplay checkpoint");
     }
 }
+
+void original_demo1_score(const std::filesystem::path &root){
+    TitleDemoController demo(true);
+    const auto load=[&](const TitleDemoSpec &spec){return load_title_demo(root,spec);};
+    wait_for_demo(demo,load);
+    demo.update(true,false,load);
+    for(unsigned i=0;i<title_demo_play_ticks;++i){
+        demo.update(true,false,load);
+        if(i==5599)expect(demo.scene()->score_core.score==188900&&demo.hud_score()==188900,"score before the miss");
+        if(i>=5600&&i<5688)expect(demo.scene()->score_core.score==194057&&demo.hud_score()==188900,"the miss commits the internal score without repainting the HUD");
+        if(i==5688)expect(demo.scene()->score_core.score==194074&&demo.hud_score()==194074,"the first transfer after the miss republishes the score");
+    }
+    expect(demo.outcome()==TitleDemoOutcome::Natural&&demo.hud_score()==265791,"Demo 1 final published score");
+}
 }
 
 int main(int argc,char **argv){
     try{
         recording_contract();controller_contract();
-        if(argc==2)original_asset_contract(std::filesystem::path(argv[1]));
+        if(argc==2){
+            const std::filesystem::path root(argv[1]);
+            original_asset_contract(root);original_demo1_score(root);
+        }
         else if(argc!=1)throw std::runtime_error("Usage: test_title_demo [original-assets-directory]");
         std::cout<<"Title demo contract passed\n";
         return 0;

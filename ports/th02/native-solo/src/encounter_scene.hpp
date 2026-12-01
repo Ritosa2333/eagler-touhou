@@ -1,6 +1,7 @@
 #pragma once
 #include "stage_sprites.hpp"
 #include "stage_ambient.hpp"
+#include "road_weather.hpp"
 #include "enemy_path_runtime.hpp"
 #include "bullet_core.hpp"
 #include "player_shots.hpp"
@@ -56,6 +57,8 @@ struct EncounterScene:StageScene {
     void update_sound(){if(auto id=sound.update();id&&sound_output)sound_output(*id);}
     unsigned rendered_page=0;
     bool reduced_effects=false;
+    bool stock_boss_timing=false;
+    bool preboss_score_pending=false,mima_frame_suspended=false;
     CoopPointerMotion solo_pointer;
     bool always_focus_point=false;
     bool local_player_guide=false;
@@ -123,6 +126,7 @@ struct EncounterScene:StageScene {
             throw std::runtime_error("Invalid Marisa battle handoff");
         marisa=MarisaCore{};marisa_enabled=true;
         marisa_stars_=MarisaStarfield{};
+        marisa_story_stars_=MarisaStoryStarfield{};
         midboss4.active=midboss4.visible=false;
         clear_enemies();
         death_patterns.fill(std::nullopt);
@@ -132,7 +136,7 @@ struct EncounterScene:StageScene {
     std::map<unsigned,unsigned> stones_stripe;
     void bind_stones_battle(){
         if(stage!=2||!runtime.scroll.done||stones_enabled)throw std::runtime_error("Invalid Stones test binding");
-        stones.init();stones_stripe.clear();lasers=LaserCore{};
+        stones.init();stones.stock_sweep_limit=stock_boss_timing;stones_stripe.clear();lasers=LaserCore{};
         clear_enemies();
         stones_enabled=true;
     }
@@ -151,6 +155,7 @@ struct EncounterScene:StageScene {
     ContinueChoice continue_choice=ContinueChoice::Inactive;
     bool continue_yes=true;
     std::uint32_t resident_frame=0;
+    std::optional<RoadWeather> story_weather;
     std::string transition_error;
     LaserCore lasers;
     std::uint32_t rika_stage_frame=0;
@@ -231,6 +236,17 @@ struct EncounterScene:StageScene {
         else life.lives=std::uint8_t(stock);
         lives=life.lives;
     }
+    void publish_gameplay_score(){
+        unsigned stock=coop?0u:life.lives,bomb_stock=life.bombs;
+        const auto before=score_core.extends;
+        score_core.update(stock,bomb_stock);
+        if(coop){if(before!=score_core.extends)coop_life_award(true);}
+        else{life.lives=std::uint8_t(stock);life.bombs=std::uint8_t(bomb_stock);}
+        lives=life.lives;bombs=life.bombs;if(run_over())score_core.commit();
+    }
+    void publish_extend_sounds(){
+        while(observed_extend_sounds<score_core.sound8){++observed_extend_sounds;request_sound(8);}
+    }
     bool coop_challenge=false;
     void coop_pickup(unsigned i,unsigned type,int x,int y){
         auto &p=seat_pickups(i);auto &l=seat_life(i);
@@ -307,6 +323,7 @@ private:
     SpriteDepartures departures_;
     StageAmbient ambient_;
     MarisaStarfield marisa_stars_;
+    MarisaStoryStarfield marisa_story_stars_;
     struct EnemyDraw {unsigned pattern,generation;RenderPoint position;StageSprites::Paint paint;};
     std::array<std::optional<EnemyDraw>,25> enemy_draws_{};
     void clear_enemies(){
@@ -468,8 +485,14 @@ public:
         next.combat_enabled=combat_enabled;next.survival_enabled=survival_enabled;next.pickup_enabled=pickup_enabled;
         next.reduced_effects=reduced_effects;next.set_hitbox_mode(hitbox_mode_);next.always_focus_point=always_focus_point;
         next.local_player_guide=local_player_guide;
+        next.stock_boss_timing=stock_boss_timing;
         next.continues_used=continues_used;next.highest_run_score=highest_run_score;
         next.run_start_lives=run_start_lives;next.run_start_bombs=run_start_bombs;next.resident_frame=resident_frame;
+        if(story_weather){
+            next.story_weather=story_weather;
+            if(stage==0)next.story_weather->leave_stage1();
+            next.runtime.random.cursor=runtime.random.cursor;
+        }
         next.life.start_bombs=life.start_bombs;next.life.playperf=life.playperf;next.life.power=life.power;next.life.total_misses=life.total_misses;
         next.score_core=score_core;next.score_core.stage_extend_init();next.observed_extend_sounds=next.score_core.sound8;
         next.pickups.power=pickups.power;next.pickups.overflow=pickups.overflow;next.pickups.collect_skill=pickups.collect_skill;next.pickups.item_skill=pickups.item_skill;
@@ -534,6 +557,8 @@ public:
     void complete_mima_dialogue(){
         MimaCore::Hooks h;h.random8=[&]{return unsigned(runtime.random.next8());};
         const auto result=mima.event==MimaCore::Event::Form1Defeated?mima.resolve_form1(h,continues_used):mima.resolve_final(continues_used);
+        const bool resume_frame=mima_frame_suspended&&result.enter_form2;
+        mima_frame_suspended=false;
         if(result.ending&&practice_mode){
             practice_completed=true;
         }else if(result.ending){
@@ -543,6 +568,10 @@ public:
             stage5_result=result;
         }else if(result.enter_form2){
             mima_draws.clear();dialogue_snapshot.clear();transition.phase=StageTransition::Phase::Battle;
+            if(resume_frame){
+                CollisionFrame coop_hazards;
+                commit_mima_gameplay_frame(nullptr,coop_hazards);
+            }
         }
     }
     void force_mima_sound(unsigned id){++sound_requests;if(auto play=sound.force(id);play&&sound_output)sound_output(*play);}
@@ -562,8 +591,12 @@ public:
         }
         dialogue=load_dialogue(unsigned(stage));dialogue_art=DialogueRenderer::load(assets_root);preboss_enabled=true;
     }
+    bool can_start_preboss()const{
+        return preboss_enabled&&!preboss_started&&runtime.scroll.done&&!rika_enabled&&!meira_enabled&&
+            !runtime.blocked&&!weapon_blocked&&!(survival_enabled&&run_over());
+    }
     void start_preboss(){
-        if(!preboss_enabled||preboss_started||!runtime.scroll.done||rika_enabled||meira_enabled||runtime.blocked||weapon_blocked||(survival_enabled&&run_over()))return;
+        if(!can_start_preboss())return;
         player.clear_focus();
         // Capture existing sprites/bullets/terrain once; blocking source dialog
         // does not advance gameplay or re-render simulation underneath the box.
@@ -587,10 +620,25 @@ public:
     void enable_midboss(){if(stage!=0)throw std::runtime_error("Only stage1 midboss supported");midboss_enabled=true;}
     void enable_bombing(){bomb.init(static_cast<unsigned>(player.shot));bomb_art=BombRenderer::load(assets_root,static_cast<unsigned>(player.shot));bomb_enabled=true;}
     void enable_effects(std::uint32_t seed=1234){
+        if(story_weather&&stage==0)resident_frame=seed;
         // Reproducible development init: IRand seeds64 spark defaults BEFORE
         // filling ring; item init then consumes one ring byte. Other original
         // initialization users/clock seed are NOT yet modeled, no parity claim.
         IRand rng(seed);sparks.initialize(rng,false);runtime.random.fill(rng);items.initialize(runtime.random);effects_enabled=true;
+    }
+    bool assist(PracticeTool tool)const{return !preparation_only&&practice_assist.enabled(tool);}
+    bool start_solo_bomb(){
+        if(!bomb_enabled||!bomb.start(life.bombs,unsigned(player.shot),assist(PracticeTool::Bombs)))return false;
+        life.bomb_invincible=true;return true;
+    }
+    void handle_assisted_hit(){
+        if(!life.hit||life.miss_active||(!assist(PracticeTool::Invincible)&&!assist(PracticeTool::AutoBomb)))return;
+        life.negate();if(!life.hit)return;
+        if(assist(PracticeTool::Invincible)){request_sound(2);life.invincibility=30;life.hit=false;}
+        else if(start_solo_bomb())life.hit=false;
+    }
+    void clear_team_hit(unsigned page){
+        if(coop&&coop->hit_clear){clear_bullets(page);lasers.slots={};coop->hit_clear=false;}
     }
     void tick(std::uint16_t input,bool dialogue_group_key=false,bool dialogue_fast_forward=false,std::uint64_t pointer=0){
         solo_pointer.sample(pointer,false,(input&Focus)!=0);
@@ -647,7 +695,8 @@ public:
             }
             if(stage==4){
                 update_sound();const unsigned before=dialogue.current;
-                const bool complete=dialogue.tick(action_input!=0,dialogue_group_key,dialogue_fast_forward);
+                const bool slide_out=stock_boss_timing&&mima.event==MimaCore::Event::Form1Defeated&&!continues_used;
+                const bool complete=dialogue.tick(action_input!=0,dialogue_group_key,dialogue_fast_forward,slide_out);
                 if(mima.event==MimaCore::Event::FinalDefeated&&dialogue.current!=before){
                     // dialog.cpp:551–587: five flashes, with 10/30/20/20/20/20/20 VSYNC delays.
                     constexpr std::array<unsigned,4> delays={12,52,20,118};
@@ -677,6 +726,11 @@ public:
                 else if(stage==3)bind_marisa_battle();
                 else if(stage==2)bind_stones_battle();
                 else if(stage==1)bind_meira_battle();else{bind_rika_battle(rika_handoff_context);normal_rika_handoff=true;}
+                if(preboss_score_pending){
+                    preboss_score_pending=false;
+                    publish_gameplay_score();
+                    publish_extend_sounds();
+                }
             }
             return;
         }
@@ -691,23 +745,12 @@ public:
         update_sound();
         const std::uint32_t logic_frame=rika_enabled?rika_stage_frame:static_cast<std::uint32_t>(ticks);
         const auto page=runtime.page;
-        const auto assist=[&](PracticeTool tool){return !preparation_only&&practice_assist.enabled(tool);};
-        const bool infinite_bombs=assist(PracticeTool::Bombs),enemy_invincible=assist(PracticeTool::EnemyInvincible),lock_timeout=assist(PracticeTool::Timeout);
-        const auto start_bomb=[&]{
-            if(!bomb_enabled||!bomb.start(life.bombs,unsigned(player.shot),infinite_bombs))return false;
-            life.bomb_invincible=true;return true;
-        };
+        const bool enemy_invincible=assist(PracticeTool::EnemyInvincible),lock_timeout=assist(PracticeTool::Timeout);
         const auto start_coop_bomb=[&](unsigned i){
             auto &l=seat_life(i);
             if(!bomb.start(l.bombs,unsigned(seat_motion(i).shot)))return;
             coop->bomb_owner=i;
             for(unsigned j=0;j<seat_count();++j)if(!seat_life(j).game_over)seat_life(j).bomb_invincible=true;
-        };
-        const auto handle_assisted_hit=[&]{
-            if(!life.hit||life.miss_active||(!assist(PracticeTool::Invincible)&&!assist(PracticeTool::AutoBomb)))return;
-            life.negate();if(!life.hit)return;
-            if(assist(PracticeTool::Invincible)){request_sound(2);life.invincibility=30;life.hit=false;}
-            else if(start_bomb())life.hit=false;
         };
         const auto damage_query=[&](int x,int y,int w,int h,std::uint32_t frame,unsigned mask=1){
             unsigned value=0;
@@ -724,7 +767,9 @@ public:
         auto *boss_hazards=coop?&coop_hazards:display;
         if(display)display->begin(hitbox_mode_,logic_frame,page);
         departures_.advance();
-        rendered_page=page;bullet_core.begin_frame(page);
+        const bool ordered_mima=mima_enabled&&stock_boss_timing;
+        if(!ordered_mima)rendered_page=page;
+        bullet_core.begin_frame(page);
         if(midboss_enabled)midboss.begin_frame(page);
         if(midboss2_enabled)midboss2.begin_frame(page);
         if(midboss3_enabled)midboss3.begin_frame(page);
@@ -736,7 +781,9 @@ public:
         const unsigned midboss_progress=runtime.scroll.progress;
         if(stage==3)midboss4.begin_frame(page);
         const bool extra_road_frame=extra_road_enabled&&!runtime.scroll.done;
+        const bool weather_frame=story_weather&&stage<=1;
         if(!marisa_enabled&&(midboss_enabled||midboss2_enabled||midboss3_enabled||stage==3||extra_road_frame)){runtime.prepare_frame(script,suppress_midboss_formations||midboss4.active||(extra_road_frame&&extra_midboss.active));if(runtime.blocked)return;}
+        if(weather_frame)story_weather->tick(stage,page,reduced_effects,runtime.random);
         if(extra_road_frame)extra_midboss.trigger(midboss_progress);
         if(stage==3)midboss4.trigger(midboss_progress);
         // Source formation dispatch precedes the trigger equality check.
@@ -790,10 +837,7 @@ public:
         const auto &boss_target=seat_motion(boss_seat);
         const auto boss_target_front=seat_life(boss_seat).positions[page^1];
         if(coop)step_rescue();
-        const auto clear_team_hit=[&]{
-            if(coop&&coop->hit_clear){clear_bullets(page);lasers.slots={};coop->hit_clear=false;}
-        };
-        clear_team_hit();
+        clear_team_hit(page);
         EnemyPathRuntime::CombatHooks combat;
         if(combat_enabled){
             const auto fired_before=shots.fired;
@@ -814,7 +858,7 @@ public:
                 if(coop){
                     for(unsigned i=0;i<seat_count()&&!bomb.active;++i)
                         if((coop->input[i]&Bomb)&&seat_life(i).input_allowed())start_coop_bomb(i);
-                }else if(accepts_input&&(input&Bomb))start_bomb();
+                }else if(accepts_input&&(input&Bomb))start_solo_bomb();
                 if(bomb.clear_requested){clear_bullets(page);bomb.clear_requested=false;}
                 bombing_for_spawn=bomb.active;
                 bomb.update(runtime.random);
@@ -858,7 +902,7 @@ public:
                 if(const auto pat=enemy_pattern(s,hit))paint_enemy(slot,s,*pat,hit?StageSprites::Paint::AllPlanesHit:StageSprites::Paint::Artwork);
             });
         }
-        else {runtime.page^=1;++runtime.ticks;}
+        else if(!ordered_mima){runtime.page^=1;++runtime.ticks;}
         if(!extra_road_frame)scroll=runtime.scroll;
         encounter_observer=runtime.dispatch;observed_requests=runtime.spawns;
         if(runtime.blocked){if(tile_error)runtime.blocked->result.reason=tile_error;return;}
@@ -872,6 +916,7 @@ public:
             h.spark=[&](const auto &s){if(effects_enabled)sparks.add(s.x,s.y,s.speed,s.count,s.sprite,page);};
             h.tile=[&](int x,int vram_y,unsigned image){if(image>=background.tiles.size())throw std::runtime_error("Midboss track tile out of range");const unsigned screen_y=unsigned((vram_y-int(scroll.line)+400)%400);const unsigned virtual_row=(383-screen_y+scroll.display_pixels)/16;track_tiles[virtual_row*24+unsigned((x-32)/16)]=image;};
             midboss.update(page,scroll.line,midboss_progress,h);shots.target_x=midboss.target_x;shots.target_y=midboss.target_y;
+            if(weather_frame&&midboss.phase_frame==1)story_weather->start_stage1_weather();
         }
         if(midboss2_enabled&&midboss2.active){
             Midboss2Core::Hooks h;h.lock_timeout=lock_timeout;h.damage_divisor=damage_divisor;
@@ -879,6 +924,7 @@ public:
             h.damage=[&](int x,int y,int w,int height){return damage_query(x,y,w,height,logic_frame);};
             h.score=[&](unsigned n){if(effects_enabled)score_core.add(n);};h.sound=[&](unsigned n){request_sound(n);};h.spark=[&](const auto&s){if(effects_enabled)sparks.add(s.x,s.y,s.speed,s.count,s.sprite,page);};
             midboss2.update(page,scroll.line,h);shots.target_x=midboss2.target_x;shots.target_y=midboss2.target_y;
+            if(weather_frame&&midboss2.phase_frame==1)story_weather->start_lightning();
         }
         if(midboss3_enabled&&midboss3.active){
             Midboss3Core::Hooks h;h.lock_timeout=lock_timeout;h.damage_divisor=damage_divisor;
@@ -888,6 +934,7 @@ public:
             midboss3.update(page,scroll.line,runtime.scroll.attempted_pixels-scroll_attempt_before,unsigned(rank),h);shots.target_x=midboss3.target_x;shots.target_y=midboss3.target_y;
         }
         if(marisa_enabled){
+            if(story_weather)marisa_story_stars_.tick(logic_frame,runtime.random);
             MarisaCore::Hooks h;h.collision_display=boss_hazards;h.lock_timeout=lock_timeout;h.damage_divisor=damage_divisor;
             h.bullet=[&](const auto &r){if(!spawn_bullet(r,bomb_enabled&&bomb.active))throw std::runtime_error("Unsupported Marisa bullet");};
             h.damage=[&](int x,int y,int w,int height){return combat_enabled?damage_query(x,y,w,height,logic_frame):0u;};
@@ -901,8 +948,8 @@ public:
             h.spark=[&](const auto &p){if(effects_enabled)sparks.add(p.x,p.y,p.speed,p.count,p.sprite,page);};
             h.player_hit=[&]{if(survival_enabled&&!coop)life.register_hit();};
             h.invincibility=[&](unsigned n){for(unsigned i=0;i<seat_count();++i)if(!seat_life(i).game_over)seat_life(i).invincibility=std::uint8_t(n);};
-            marisa.update(h,{survival_enabled?boss_target_front.x:boss_target.x,survival_enabled?boss_target_front.y:boss_target.y,seat_pickups(boss_seat).power,boss_target.x,unsigned(rank)});
-            marisa_stars_.tick(logic_frame,reduced_effects);
+            marisa.update(h,{survival_enabled?boss_target_front.x:boss_target.x,survival_enabled?boss_target_front.y:boss_target.y,seat_pickups(boss_seat).power,boss_target.x,unsigned(rank),stock_boss_timing});
+            if(!story_weather)marisa_stars_.tick(logic_frame,reduced_effects);
             shots.target_x=marisa.target_x;shots.target_y=marisa.target_y;
         }
         if(sigma_enabled){
@@ -921,7 +968,12 @@ public:
             h.reduced=reduced_effects;
             sigma.update(page,logic_frame,h);
             shots.target_x=sigma.left[page]+60;shots.target_y=sigma.top[page]+60;
-            if(sigma.done){if(practice_mode&&!practice_show_dialogue)practice_completed=true;else start_postboss();return;}
+            if(sigma.done){
+                // MAIN flips the final gameplay page before sigma_end, bypassing BF60.
+                if(stock_boss_timing)finish_gameplay_frame(page,logic_frame,display,coop_hazards,false,true);
+                if(practice_mode&&!practice_show_dialogue)practice_completed=true;else start_postboss();
+                return;
+            }
         }
         if(mima_enabled){
             MimaCore::Hooks h;h.collision_display=boss_hazards;
@@ -944,7 +996,7 @@ public:
             h.palette0=[&](unsigned r,unsigned g,unsigned b){mima_palette0={std::uint8_t(r),std::uint8_t(g),std::uint8_t(b)};};
             h.tone=[&](unsigned n){mima_tone=n;};
             mima_draws.clear();mima.render_background(h,reduced_effects);
-            mima.update(h,{survival_enabled?boss_target_front.x:boss_target.x,survival_enabled?boss_target_front.y:boss_target.y,boss_target.x,boss_target.y,unsigned(rank),logic_frame,reduced_effects,page});
+            mima.update(h,{survival_enabled?boss_target_front.x:boss_target.x,survival_enabled?boss_target_front.y:boss_target.y,boss_target.x,boss_target.y,unsigned(rank),logic_frame,reduced_effects,page,stock_boss_timing});
             shots.target_x=mima.target_x;shots.target_y=mima.target_y;
         }
         if(stage==3&&!marisa_enabled&&midboss4.active){
@@ -1007,6 +1059,23 @@ public:
             h.spark=[&](int x,int y,int speed,int count,bool sprite){if(effects_enabled)sparks.add(x,y,speed,count,sprite,page);};
             rika.update(page,logic_frame,h);shots.target_x=rika.target_x;shots.target_y=rika.target_y;
         }
+        if(ordered_mima){
+            // MAIN blocks in boss_update, before the player, items and projectiles.
+            if(mima.event!=MimaCore::Event::None){
+                mima_frame_suspended=true;
+                start_mima_defeat();
+            }else commit_mima_gameplay_frame(display,coop_hazards);
+            return;
+        }
+        finish_gameplay_frame(page,logic_frame,display,coop_hazards,extra_road_frame);
+    }
+    void commit_mima_gameplay_frame(CollisionFrame *display,CollisionFrame &coop_hazards){
+        const auto page=runtime.page;
+        rendered_page=page;runtime.page^=1;++runtime.ticks;
+        finish_gameplay_frame(page,static_cast<std::uint32_t>(ticks),display,coop_hazards,false);
+    }
+    void finish_gameplay_frame(unsigned page,std::uint32_t logic_frame,CollisionFrame *display,CollisionFrame &coop_hazards,bool extra_road_frame,bool clearing_sigma=false){
+        auto *boss_hazards=coop?&coop_hazards:display;
         const auto team_hazards=[&](unsigned first){
             for(unsigned k=first;k<coop_hazards.hazard_count;++k){
                 const auto &hazard=coop_hazards.hazards[k];
@@ -1018,9 +1087,11 @@ public:
             }
         };
         if(coop)team_hazards(0);
-        clear_team_hit();
+        clear_team_hit(page);
         if(survival_enabled){handle_assisted_hit();life.player_phase_begin();}
-        if(combat_enabled)shots.update(page,logic_frame,[&](const auto &s,const auto &old){
+        // The intro returns with the first Rika shot-update at local frame 1.
+        const auto shot_frame=logic_frame+unsigned(stock_boss_timing&&rika_enabled&&normal_rika_handoff);
+        if(combat_enabled)shots.update(page,shot_frame,[&](const auto &s,const auto &old){
             depart_pattern(MotionTrack::Shot,shots.pattern_for(s),motion_q4(old),motion_q4(s.position[page]));
         });
         if(survival_enabled){
@@ -1118,18 +1189,17 @@ public:
             if(b.kind==EnemyBulletRequest::Bullet16)depart_pattern(MotionTrack::Bullet,b.pattern,previous,current);
             else departures_.leave(MotionTrack::Bullet,pellet_pattern,previous,current,8,8);
         },shared_hit,shared_target)){++hit_checks;if(survival_enabled&&!coop)life.register_hit();}
-        clear_team_hit();
+        clear_team_hit(page);
         if(effects_enabled){
             sparks.update(page);
-            unsigned stock=coop?0u:life.lives,bomb_stock=life.bombs;
-            const auto before=score_core.extends;
-            score_core.update(stock,bomb_stock);
-            if(coop){if(before!=score_core.extends)coop_life_award(true);}
-            else{life.lives=std::uint8_t(stock);life.bombs=std::uint8_t(bomb_stock);}
-            lives=life.lives;bombs=life.bombs;if(run_over())score_core.commit();
+            if(!clearing_sigma){
+                // The blocking Rika and Stones intros precede this road tick's score transfer.
+                if(stock_boss_timing&&(stage==0||stage==2)&&can_start_preboss())preboss_score_pending=true;
+                else publish_gameplay_score();
+            }
         }
         while(consumed_pickup_sounds<pickups.sounds.size())request_sound(pickups.sounds[consumed_pickup_sounds++]);
-        while(observed_extend_sounds<score_core.sound8){++observed_extend_sounds;request_sound(8);}
+        publish_extend_sounds();
         if(extra_road_frame){
             runtime.finish_deferred_scroll(static_cast<unsigned>(script.map.size()),[&](bool reload){
                 const auto &s=runtime.scroll;
@@ -1138,9 +1208,9 @@ public:
             extra_tiles.flip(page);
             scroll=runtime.scroll;
         }
-        if(stage!=2)ambient_.tick((midboss_enabled&&midboss.phase_frame==1)||(midboss2_enabled&&midboss2.phase_frame==1),reduced_effects);
+        if(stage!=2&&!(story_weather&&stage<=1))ambient_.tick((midboss_enabled&&midboss.phase_frame==1)||(midboss2_enabled&&midboss2.phase_frame==1),reduced_effects);
         ++resident_frame;++ticks;if(rika_enabled)++rika_stage_frame;
-        if(survival_enabled){if(!assist(PracticeTool::Rank))life.advance_playperf(rika_enabled?rika_stage_frame:std::uint32_t(ticks),unsigned(rank));bullet_core.playperf=life.playperf;}
+        if(survival_enabled&&!clearing_sigma){if(!assist(PracticeTool::Rank))life.advance_playperf(rika_enabled?rika_stage_frame:std::uint32_t(ticks),unsigned(rank));bullet_core.playperf=life.playperf;}
         if(preboss_enabled&&runtime.scroll.done&&!rika_enabled&&!meira_enabled&&!preboss_started)start_preboss();
         if(display&&hitbox_battle_visible())display->publish(this,ticks,sigma_enabled&&sigma.shake);
     }
@@ -1562,7 +1632,10 @@ private:
         const int terrain_top=filter_terrain?15:16;
         const int terrain_bottom=filter_terrain?384+std::min(1+scroll_sample_rows(lag),int(scroll.display_pixels)):384;
         const unsigned anim_phase=motion.previous?motion.phase:motion_subpixels;
-        const auto terrain_palette=BombRenderer::palette(ambient_.palette(background.palette,reduced_effects),bomb);
+        const bool weather_frame=story_weather&&stage<=1;
+        auto road_palette=ambient_.palette(background.palette,reduced_effects);
+        if(weather_frame&&stage==0)story_weather->winter_palette(road_palette);
+        const auto terrain_palette=BombRenderer::palette(road_palette,bomb);
         const auto sprite_palette=scroll_terrain&&bomb.active?terrain_palette:BombRenderer::palette(background.palette,bomb);
         const bool motif=stage4_overlay_enabled(stage,runtime.scroll.done,reduced_effects);
         // sub_19E2F paints at y=152 before the GDC scrolls the current frame.
@@ -1572,7 +1645,10 @@ private:
         // Boss backgrounds replace the terrain before any battle sprites.
         if(marisa_enabled){
             clear_marisa_playfield(pixels,384);
-            if(!marisa.cleared||show_boss_terminal)marisa_stars_.render(pixels,sprite_palette,anim_phase);
+            if(!marisa.cleared||show_boss_terminal){
+                if(story_weather)marisa_story_stars_.render(pixels,sprite_palette,rendered_page,anim_phase,reduced_effects);
+                else marisa_stars_.render(pixels,sprite_palette,anim_phase);
+            }
         }
         if(sigma_enabled){
             for(int y=16;y<384;++y)std::fill_n(pixels.begin()+y*640+32,384,stage5_rgb(sprite_palette[0]));
@@ -1627,7 +1703,10 @@ private:
         }
         if(!track_tiles.empty())for(const auto &[key,tile]:track_tiles){const unsigned virtual_row=key/24,col=key%24;const int top=368+int(scroll.display_pixels)-int(virtual_row*16);if(top>=terrain_bottom||top+16<=terrain_top)continue;for(int y=0;y<16;++y)for(unsigned x=0;x<16;++x){int py=top+y;if(py<terrain_top||py>=terrain_bottom)continue;const auto c=terrain_palette[background.tiles[tile][y*16+x]];pixels[py*640+32+col*16+x]=(unsigned(c[0])<<16)|(unsigned(c[1])<<8)|c[2];}}
         if(filter_terrain)filter_stage_background(pixels,lag,terrain_bottom);
-        if(scroll_terrain)ambient_.render(pixels,terrain_palette,anim_phase,reduced_effects);
+        if(scroll_terrain){
+            if(weather_frame)story_weather->render(pixels,rendered_page,anim_phase,stage5_rgb(terrain_palette[stage==0?8:3]));
+            else ambient_.render(pixels,terrain_palette,anim_phase,reduced_effects);
+        }
         std::array<unsigned,3> opacity{256,256,256};
         if(view_seat){
             const auto position=[&](unsigned seat){
@@ -1682,7 +1761,7 @@ private:
         auto death_fx=(!marisa.cleared||marisa_terminal)&&stones_effects?boss_death_presentation():DeathPresentation{};
         if(scroll_terrain&&battle_presentation()&&ambient_.opening_shake()&&!stones_enabled){
             death_fx.shift=stage3_opening_shift();
-            death_fx.tone=ambient_.opening_tone(reduced_effects);
+            death_fx.tone=ambient_.opening_tone(reduced_effects,smooth_background);
         }
         if(marisa_enabled)draw_marisa(pixels,marisa_terminal,death_fx.shift,motion);
         if(mima_enabled)draw_mima(pixels,false,motion);
@@ -1773,7 +1852,7 @@ private:
         if(effects_enabled){
             // Exact eight cels from ReC98/th02/sprites/sparks.bmp (64x8,1bpp).
             constexpr std::array<std::array<unsigned,8>,8> rows={{{0x10,0x40,0,0,0x40,0,0,0x3c},{0x10,0x21,0x42,0,0x21,0x42,0,0x42},{0x10,0x12,0x24,0x24,0x12,0x24,0x24,0x81},{0x1f,0x1c,0x18,0x18,0x1c,0x18,0x18,0x99},{0xf8,0x38,0x18,0x18,0x38,0x18,0x18,0x99},{8,0x48,0x24,0x24,0x48,0x24,0x24,0x81},{8,0x84,0x42,0,0x84,0x42,0,0x42},{8,2,0,0,2,0,0,0x3c}}};
-            auto color=sprite_palette[14];const auto rgb=(unsigned(color[0])<<16)|(unsigned(color[1])<<8)|color[2];
+            auto color=(weather_frame&&stage==0?terrain_palette:sprite_palette)[14];const auto rgb=(unsigned(color[0])<<16)|(unsigned(color[1])<<8)|color[2];
             for(unsigned i=0;i<sparks.slots.size();++i){
                 const auto &s=sparks.slots[i];if(s.flag!=1)continue;
                 const auto p=motion.at(T::Spark,i,motion_q4(s.position[rendered_page]),unsigned(s.sprite)+2u*s.shot_hit,s.age);
@@ -1788,8 +1867,9 @@ private:
             std::copy(first+death_fx.shift,first+384+death_fx.shift,first);
             std::fill_n(first+384,death_fx.shift,0u);
         }
+        if(weather_frame&&death_fx.tone==100)death_fx.tone=story_weather->lightning_tone(reduced_effects,smooth_background);
         if(death_fx.tone!=100){
-            if(stage==2&&!stones_enabled){
+            if(weather_frame||(stage==2&&!stones_enabled)){
                 for(int y=16;y<384;++y)apply_mima_tone(pixels.subspan(y*640+32,384),death_fx.tone);
             }else apply_mima_tone(pixels,death_fx.tone);
         }

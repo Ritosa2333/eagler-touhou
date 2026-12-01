@@ -9,10 +9,33 @@ namespace soew {
 // (Stage 2), sub_10E95 (Stage 3). This layer owns no gameplay state.
 class StageAmbient {
     struct Particle {int x=0,y=0,speed=0;};
+    struct Ring {
+        unsigned radius=0;
+        std::uint8_t angle=0;
+        std::array<std::uint8_t,3> color{};
+        RenderPoint point(unsigned offset)const{
+            const auto d=enemy_vector(angle+offset,int(radius));
+            return RenderPoint::pixels(224+d[0],200+d[1]);
+        }
+    };
     int stage;
     IRand random;
     unsigned age=0,lightning_age=0,next_flash=100;
     std::array<Particle,50> particles{};
+    Ring ring,previous_ring;
+
+    void tick_stage3(){
+        ++age;
+        previous_ring=ring;
+        if(age<stage3_ring)return;
+        if(age==1000){age=stage3_ring;return;} // Redraw the last ring for one extra tick.
+        const unsigned band=(age-stage3_ring)/200;
+        const auto level=std::uint8_t(200+100*band-age/2);
+        ring.radius=(age-stage3_ring)%200;
+        ring.angle=std::uint8_t(ring.angle+((band&1)?-1:1));
+        ring.color={std::uint8_t((band==0||band==3)?level:0),
+            std::uint8_t(band==1?level:0),std::uint8_t(band>=2?level:0)};
+    }
 
     void falling_particles(bool spawn){
         if(spawn){
@@ -40,10 +63,10 @@ public:
     static constexpr unsigned stage3_ring=200;
     bool opening_explosion()const{return stage==2&&age==stage3_explosion;}
     bool opening_shake()const{return stage==2&&age>stage3_explosion&&age<stage3_ring;}
-    unsigned opening_tone(bool reduced)const{
+    unsigned opening_tone(bool reduced,bool smooth)const{
         if(reduced||!opening_shake()||age>180)return 100;
-        // Keep the explosion and shake, but replace ReC98's 100/170 strobe
-        // with a softer build-up and release over the same event window.
+        if(!smooth)return 100+70*(age&1);
+        // Smooth Motion preserves the native build-up and release.
         constexpr unsigned peak_age=171, peak=26;
         if(age<peak_age)return 100+peak*(age-stage3_explosion)/(peak_age-stage3_explosion);
         return 100+peak*(180-age)/(180-peak_age);
@@ -65,7 +88,7 @@ public:
             ++age;
             falling_particles(age%(reduced?4:2)==0);
         }else if(stage==2){
-            ++age;return;
+            tick_stage3();return;
         }else return;
         if(stage==0||midboss_intro||lightning_age)++lightning_age;
         if(lightning_age==next_flash+8)next_flash+=20+(random.next()&1023);
@@ -81,14 +104,7 @@ public:
             colors[13]={shift(160-t/16),shift(160-t/16),shift(255-t/4)};
             if(age>=512)colors[14]={224,192,176};
         }else if(stage==2&&age>=stage3_ring){
-            const unsigned t=(age-stage3_ring)%800,fall=100-t%200/2;
-            const auto channel=std::uint8_t(fall);
-            switch(t/200){
-            case 0:colors[0]={channel,0,0};break;
-            case 1:colors[0]={0,channel,0};break;
-            case 2:colors[0]={0,0,channel};break;
-            case 3:colors[0]={channel,0,channel};break;
-            }
+            colors[0]=ring.color;
         }
         // Original effects alternated palette tone every frame. Keep the light
         // pulse without reintroducing the display-page strobe.
@@ -105,18 +121,13 @@ public:
                 const RenderPoint at{p.x*256+p.speed*lag,p.y*256-p.speed*lag};
                 blit_motion_sprite(pixels,at,2,2,[&](int,int){return color;});
             }
-        }else if(stage==2&&age>=169){
-            const unsigned t=(std::max(age,stage3_ring)-stage3_ring)%800;
+        }else if(stage==2&&age>stage3_explosion){
             const unsigned angle_step=reduced?8:4;
             const auto color=rgb(colors,7);
-            const auto point=[](unsigned i,unsigned t){
-                const unsigned a=t%200;
-                const auto d=enemy_vector(i+1+((t/200)&1?-int(a):int(a)),int(a));
-                return RenderPoint::pixels(224+d[0],200+d[1]);
-            };
-            const unsigned prev=t-(t%200!=0); // A new ring starts at the center.
+            // Snap at a radius reset instead of interpolating across the playfield.
+            const Ring &from=ring.radius<previous_ring.radius?ring:previous_ring;
             for(unsigned i=0;i<256;i+=angle_step){
-                const auto at=motion_lerp(point(i,prev),point(i,t),phase);
+                const auto at=motion_lerp(from.point(i),ring.point(i),phase);
                 blit_motion_sprite(pixels,at,1,1,[&](int,int){return color;});
             }
         }
@@ -162,6 +173,51 @@ public:
             const int extent=size(s.speed);
             blit_motion_sprite(pixels,phase==motion_subpixels?position.snapped():position,
                 extent,extent,[&](int,int){return rgb;});
+        }
+    }
+};
+
+// TH02 MAIN: sub_3E1C/sub_3EF4/sub_3F8A and the odd-frame gate in marisa_update.
+// The shared RNG draw occurs even when all star slots are occupied.
+class MarisaStoryStarfield {
+    struct Star {
+        int x=0,y=0;
+        RenderPoint previous;
+        std::uint8_t angle=0,speed=0,size=0;
+        bool live=false;
+        RenderPoint point()const{return RenderPoint::pixels(enemy_shift8(x*16),enemy_shift8(y*16));}
+    };
+    std::array<Star,30> stars{};
+    unsigned color=9,cycle=0;
+public:
+    void tick(unsigned frame,RandomRing &random){
+        if(frame&1){
+            const int x=32+random.next16()%384;
+            for(auto &s:stars)if(!s.live){
+                s={x*16,16*16,RenderPoint::pixels(x,16),std::uint8_t(64+(224-x)/3),24,1,true};
+                break;
+            }
+        }
+        if(!(frame&31)){
+            constexpr std::array<unsigned,6> colors={10,12,13,13,12,10};
+            cycle=(cycle+1)%colors.size();color=colors[cycle];
+        }
+        for(auto &s:stars)if(s.live){
+            s.previous=s.point();
+            s.speed=std::uint8_t(s.speed+4);
+            const auto d=enemy_vector(s.angle,s.speed);
+            s.x+=d[0];s.y+=d[1];
+            const int x=enemy_shift8(s.x*16),y=enemy_shift8(s.y*16);
+            if(x<=24||x>=416||y<=8||y>=384){s.live=false;continue;}
+            s.size=std::uint8_t(s.speed>96?5:s.speed>72?4:s.speed>48?3:s.speed>24?2:1);
+        }
+    }
+    void render(std::span<std::uint32_t> pixels,const StageBackground::Palette &palette,unsigned page,unsigned phase,bool reduced)const{
+        const auto &c=palette[color];const auto rgb=unsigned(c[0])<<16|unsigned(c[1])<<8|c[2];
+        for(unsigned i=0;i<stars.size();++i){
+            const auto &s=stars[i];
+            if(s.live&&(!reduced||(i&1)==page))
+                blit_motion_sprite(pixels,motion_lerp(s.previous,s.point(),phase),s.size,s.size,[=](int,int){return rgb;});
         }
     }
 };

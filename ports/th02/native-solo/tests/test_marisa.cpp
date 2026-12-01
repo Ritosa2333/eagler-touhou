@@ -360,5 +360,24 @@ int main(int argc,char **argv){try{
     }
     if(argc!=2)throw std::runtime_error("Expected original resources path");
     test_art(argv[1]);
+    for(bool corrected:{false,true})for(bool shielded:{false,true}){
+        using Core=soew::MarisaCore;
+        Core boss;boss.phase=Core::Phase::ExpandingOrbs;boss.phase_frame=269;
+        boss.orbs[0].active=shielded;
+        unsigned shots=0;
+        Core::Hooks hooks;hooks.bullet=[&](const auto &r){++shots;check(r.speed==60,"exposed spiral speed");};
+        const Core::Player player{-1000,-1000,80,208,3,corrected};
+        boss.update(hooks,player);
+        check(boss.phase==Core::Phase::ExpandingOrbs&&boss.phase_frame==270,"spiral stays active at 270");
+        boss.update(hooks,player);
+        check(shots==(shielded?0u:2u),"exposed spiral emits at 270 and 271");
+        if(corrected&&!shielded)
+            check(boss.phase==Core::Phase::AttackWait&&boss.phase_frame==0&&boss.pattern==128,"stock exposed spiral ends after 270");
+        else{
+            check(boss.phase==Core::Phase::ExpandingOrbs&&boss.phase_frame==271,"shielded or legacy spiral keeps its timer");
+            boss.phase_frame=509;boss.update(hooks,player);
+            check(boss.phase==Core::Phase::AttackWait&&boss.phase_frame==0,"spiral fallback ends at 510");
+        }
+    }
     std::cout<<"Marisa combat, retirement and orb presentation passed\n";return 0;
 }catch(const std::exception &e){std::cerr<<e.what()<<'\n';return 1;}}

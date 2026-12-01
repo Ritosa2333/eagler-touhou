@@ -143,10 +143,10 @@ struct StageDialogue {
         return stage_id==4&&postboss&&active()&&end_box==stage5_final_start&&
             current>=stage5_pre_final_start&&current<stage5_final_start;
     }
-    bool show_portrait()const{return stage_id!=4||!postboss||current<stage5_final_start;}
+    bool show_portrait()const{return stage_id!=4||!postboss||current<stage5_final_start||phase==Phase::SlideOut;}
     // Reveal acceleration follows gameplay key_det; key_delay uses different
     // raw keyboard groups. A dedicated fast-forward key also advances the gate.
-    bool tick(bool accelerate,bool group_key,bool fast_forward=false){
+    bool tick(bool accelerate,bool group_key,bool fast_forward=false,bool postboss_slide_out=false){
         if(!active())return false;
         ++updates;
         switch(phase){
@@ -163,7 +163,7 @@ struct StageDialogue {
                 (stage_id==4&&(current==stage5_intro_end||current==stage5_winged))||(stage_id==5&&current==extra_intro_end))){
                 phase=Phase::IntroAppearance;return false;
             }
-            if(current==end_box){if(postboss){phase=Phase::Complete;return true;}phase=Phase::SlideOut;}
+            if(current==end_box){if(postboss&&!postboss_slide_out){phase=Phase::Complete;return true;}phase=Phase::SlideOut;}
             else phase=Phase::Text;
             break;
         case Phase::SlideOut:box_left-=16;if(box_left+384<=32){phase=Phase::Complete;return true;}break;

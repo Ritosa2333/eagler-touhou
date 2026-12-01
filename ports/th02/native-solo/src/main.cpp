@@ -1160,6 +1160,7 @@ struct App {
     std::optional<soew::NativeReplay> replay_pending;
     bool replay_recording=true,replay_return_browser=false;
     soew::StaffMusicClock staff_music;
+    soew::StaffSkipTap staff_skip;
     bool staff_song_started=false;
     ULONGLONG staff_music_poll=0;
     std::uint64_t staff_song_generation=0;
@@ -1169,6 +1170,9 @@ struct App {
     bool stage_entry_release=false,run_pause_menu=false;
     int run_entry_stage=0;
     bool run_entry_stage4_trial=false;
+    PresentationClock story_title_clock;
+    std::uint32_t story_resident=0;
+    std::optional<std::uint32_t> story_seed;
     std::string settings_warning;
     fs::path evidence_dir;
     PresentationClock stage_clock; // host test cadence, NOT verified original scheduler
@@ -1755,6 +1759,10 @@ void arm_stage_intro(App &app,bool authentic_entry){
     // Synthetic smoke calls step the scene directly, not via the host timer.
     app.stage_intro.arm(host_ms(),authentic_entry&&!app.smoke&&app.menu.stage_intro&&app.stage_intro_art.has_value());
 }
+void inherit_story_resident(App &app){
+    if(app.stage_scene&&app.stage_scene->story_weather&&!app.replay_playback)
+        app.story_resident=app.stage_scene->resident_frame;
+}
 void launch_stage(App &app,int id,bool stage4_trial=false){
     app.death_presented=false;app.score_review=App::ScoreReview::None;app.pending_score.reset();
     if(!app.stage_scene)app.practice_assist.info=app.menu.show_more_info;
@@ -1779,8 +1787,17 @@ void launch_stage(App &app,int id,bool stage4_trial=false){
     if(extra&&!app.local_coop&&!app.extra_trial&&!app.replay_playback&&(!app.menu.extra_mode||!app.menu.unlocked))throw std::runtime_error("Extra is locked");
     const auto seed=app.confirmed_coop?app.confirmed_coop->seed:1234u;
     const bool reduced=!app.confirmed_coop&&app.menu.reduced;
-    const soew::NativeReplayConfig config=app.replay_playback?app.replay_playback->config:soew::NativeReplayConfig{seed,id,rules.shot,rules.rank,rules.lives,rules.bombs,app.menu.replay_music(),reduced,app.menu.autofire,stage4_trial,id==4&&(app.local_coop||app.stage5_trial),bool(app.local_coop)||app.stage5_mainline,extra};
-    app.stage_scene=soew::load_replay_scene(app.assets_root,config,app.confirmed_coop?soew::Language::Japanese:soew::simulation_language(app.menu.language));
+    auto config=app.replay_playback?app.replay_playback->config:soew::NativeReplayConfig{seed,id,rules.shot,rules.rank,rules.lives,rules.bombs,app.menu.replay_music(),reduced,app.menu.autofire,stage4_trial,id==4&&(app.local_coop||app.stage5_trial),bool(app.local_coop)||app.stage5_mainline,extra};
+    const auto language=app.confirmed_coop?soew::Language::Japanese:soew::simulation_language(app.menu.language);
+    if(app.story_seed&&!app.replay_playback&&!app.local_coop&&!app.confirmed_coop&&id==0&&!stage4_trial&&!extra){
+        config.seed=*app.story_seed;
+        config.rules_revision=soew::stock_boss_rules_revision;
+        config.english=language==soew::Language::English;
+    }else if(extra&&!app.replay_playback&&!app.local_coop&&!app.confirmed_coop&&!app.extra_trial){
+        config.rules_revision=soew::stock_boss_rules_revision;
+        config.english=language==soew::Language::English;
+    }
+    app.stage_scene=soew::load_replay_scene(app.assets_root,config,language);
 #ifdef __EMSCRIPTEN__
     app.stage_scene->always_focus_point=app.browser_always_hitbox;
 #endif
@@ -1830,6 +1847,8 @@ void return_to_title(App &app){
     app.stage_intro.cancel();
     app.page_transition.start(PageTransition::Idle);
     app.mima_dialogue_tap.reset((GetAsyncKeyState('Z')&0x8000)!=0);
+    inherit_story_resident(app);
+    app.story_seed.reset();app.story_title_clock.reset(host_ms());
     stop_gameplay_bgm(app);app.stage_scene.reset();app.ending_player.reset();app.ending_surface.reset();
     app.pending_score.reset();app.score_review=App::ScoreReview::None;app.score_release=false;app.run_pause_menu=false;
     app.recorder.reset();app.replay_playback.reset();app.replay_cursor=0;app.replay_session.reset();app.replay_seek.reset();
@@ -2585,7 +2604,9 @@ void start_stage5_ending(App &app){
     app.staff_song_started=false;
     app.staff_music_poll=0;
     app.staff_music={};
+    app.staff_skip.reset((GetAsyncKeyState('S')&0x8000)!=0);
     auto script=soew::make_ending_script(run);
+    inherit_story_resident(app);
     stop_gameplay_bgm(app);app.ending_surface.emplace(std::move(hooks),language);app.ending_player.emplace(std::move(script));app.stage_scene.reset();app.z_input.clear();
     app.notice=extra?(cleared?app.tr(L"エキストラクリア",L"Extra clear",L"额外关卡已通关",L"額外關卡已通關"):app.tr(L"エキストラ：ゲームオーバー",L"Extra game over",L"额外关卡：游戏结束",L"額外關卡：遊戲結束")):app.tr(L"５面のエンディング",L"Stage 5 ending",L"第 5 关结局",L"第 5 關結局");
 }
@@ -2821,6 +2842,19 @@ void caption(HWND hwnd, const App &app) {
     if(!app.local_coop)title+=app.tr(L" | F2：画面比率　F8：リプレイ",L" | F2: aspect   F8: Open Replay",L" | F2：画面比例  F8：打开录像",L" | F2：畫面比例  F8：開啟錄影");
     SetWindowTextW(hwnd,title.c_str());
 }
+bool staff_skip_available(HWND hwnd,const App &app){
+    return app.ending_player&&app.staff_song_started&&app.ending_player->staff_skip_available()&&
+        app.focused&&GetForegroundWindow()==hwnd&&IsWindowEnabled(hwnd)&&!app.minimized&&!app.resizing&&
+        !app.replay_menu.active()&&!app.page_transition.active()&&app.score_review==App::ScoreReview::None;
+}
+bool staff_skip_modifier(unsigned key){
+    return key==VK_SHIFT||key==VK_CONTROL||key==VK_MENU||key==VK_LWIN||key==VK_RWIN||
+        (key>=VK_LSHIFT&&key<=VK_RMENU);
+}
+bool staff_skip_modified(){
+    for(int key:{VK_SHIFT,VK_CONTROL,VK_MENU,VK_LWIN,VK_RWIN})if(GetKeyState(key)&0x8000)return true;
+    return false;
+}
 LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
     auto *app = reinterpret_cast<App *>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
     if(message == WM_NCCREATE) {
@@ -2828,6 +2862,24 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(app));
     }
     if(!app) return DefWindowProcW(hwnd, message, w, l);
+    if(app->ending_player){
+        switch(message){
+        case WM_ACTIVATE: case WM_KILLFOCUS: case WM_SETFOCUS: case WM_CANCELMODE:
+        case WM_ENTERSIZEMOVE: case WM_EXITSIZEMOVE: case WM_ENTERMENULOOP: case WM_EXITMENULOOP:
+            app->staff_skip.reset((GetAsyncKeyState('S')&0x8000)!=0);
+            break;
+        case WM_SIZE:
+            if(app->minimized!=(w==SIZE_MINIMIZED))app->staff_skip.reset((GetAsyncKeyState('S')&0x8000)!=0);
+            break;
+        case WM_KEYDOWN: case WM_SYSKEYDOWN:
+            if(staff_skip_modifier(unsigned(w))||(w=='S'&&message==WM_SYSKEYDOWN))app->staff_skip.cancel_press();
+            break;
+        case WM_KEYUP: case WM_SYSKEYUP:
+            if(w=='S')app->staff_skip.release(message==WM_KEYUP&&staff_skip_available(hwnd,*app),
+                staff_skip_modified(),std::uint32_t(host_ms()));
+            break;
+        }
+    }
     switch(message) {
     case WM_SYSKEYDOWN:
         title_demo_activity(*app);
@@ -3049,6 +3101,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
             if(w==VK_ESCAPE&&!repeat){app->practice_escape=true;app->pause_choice=0;app->practice_choice=0;app->practice_menu.allowed=false;app->stage_scene->paused=true;app->z_input.clear();app->audio.pause(true);InvalidateRect(hwnd,nullptr,FALSE);return 0;}
         }
         if(app->ending_player){
+            if(w=='S')app->staff_skip.press(staff_skip_available(hwnd,*app),staff_skip_modified(),repeat,std::uint32_t(host_ms()));
             if(app->replay_playback&&!repeat&&(w==VK_ESCAPE||w=='Q')){transition_page(*app,[app]{exit_replay_playback(*app,app->tr(L"リプレイを停止しました",L"Replay stopped",L"已停止录像回放",L"已停止錄影重播"));});InvalidateRect(hwnd,nullptr,FALSE);return 0;}
             return 0;
         }
@@ -3178,6 +3231,11 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                 const bool reset_options=was_options&&was_allowed&&(input&Menu::confirm)&&app->menu.option()==Menu::Option::Reset;
                 const int action=app->menu.update(input);
                 const bool shots=app->menu.shot_screen,music=app->menu.music_room,extra=app->menu.extra_mode;
+                if(shots!=was_shots){
+                    app->story_title_clock.reset(host_ms());
+                    if(shots&&!extra&&!app->menu.practice_shot_select()&&!app->smoke)app->story_seed=app->story_resident;
+                    else app->story_seed.reset();
+                }
                 const auto page_notice=[app]{
                     app->notice=app->menu.music_room?app->tr(L"音楽室：決定で再生。戻っても再生は続きます",L"Music room: confirm plays selected track; exit keeps playing",L"音乐室：确认播放曲目，返回后继续播放",L"音樂室：確認播放曲目，返回後繼續播放"):
                         app->menu.practice_shot_select()?soew::text::confirm_back(app->menu.language):
@@ -3333,7 +3391,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
             demo->render(app->composed.pixels,true,app->menu.smooth_background,app->title_demo->scroll_phase,&app->title_demo->motion_before);
             soew::mask_gameplay_tram(app->composed.pixels);
             soew::HudState hud;
-            hud.score=demo->score_core.score;hud.high_score=hud.score;hud.lives=demo->life.lives;hud.bombs=demo->life.bombs;
+            hud.score=app->title_demo->controller.hud_score();hud.high_score=hud.score;hud.lives=demo->life.lives;hud.bombs=demo->life.bombs;
             hud.power=int(demo->pickups.power);hud.difficulty=demo->rank;
             if(app->scores){const auto stored=app->scores->at(demo->rank).entries[0].score;hud.high_score=std::max(hud.high_score,stored/10);hud.high_continues=stored%10;}
             soew::draw_original_hud(app->composed.pixels,app->font,hud);
@@ -3737,9 +3795,14 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                 }
                 return 0;
             }
-            if(advance_title_demo(hwnd,*app,now))return 0;
+            const bool demo_owns_title=advance_title_demo(hwnd,*app,now);
+            app->story_resident+=app->story_title_clock.advance(now,
+                enabled&&IsWindowEnabled(hwnd)&&!demo_owns_title&&title_demo_idle_screen(*app),1,nullptr,
+                PresentationClock::period_ms(1)*soew::pc98_refresh_num,1000*soew::pc98_refresh_den);
+            if(demo_owns_title)return 0;
             if(replay_menu_active){
                 app->staff_music_poll=0;
+                if(app->ending_player)app->staff_skip.reset((GetAsyncKeyState('S')&0x8000)!=0);
                 app->stage_clock.advance(now,false);
                 if(enabled&&practice_keys_released()&&!(GetAsyncKeyState(VK_BACK)&0x8000))app->replay_menu.update(0,app->replay_catalog);
                 if(app->replay_seek){
@@ -3966,7 +4029,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
             if(app->ending_player){
                 const auto steps=app->stage_clock.advance(now,enabled);
                 const bool live_key=!app->replay_playback&&!practice_keys_released();
-                const bool fast_live_staff=enabled&&app->focused&&GetForegroundWindow()==hwnd&&z_held;
+                const bool fast_live_ending=enabled&&app->focused&&GetForegroundWindow()==hwnd&&z_held;
                 try{
                     if(app->replay_menu.active()){app->staff_music_poll=0;return 0;}
                     std::optional<unsigned> music_measure;
@@ -3979,11 +4042,15 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                         music_measure=app->staff_music.update(active,app->audio.completed_frames(),app->audio.completed_measure(),elapsed);
                     }
                     const auto render_ending=[&](const auto &step){app->ending_surface->apply(step,app->ending_player->script().verdict);};
+                    if(!staff_skip_available(hwnd,*app))app->staff_skip.reset((GetAsyncKeyState('S')&0x8000)!=0);
                     for(unsigned i=0;i<steps&&!app->ending_player->finished();++i){
-                        const bool at_verdict=app->replay_playback?
+                        if(app->staff_skip.take()&&app->ending_player->skip_staff(render_ending)){
+                            app->stage_clock.defer_batch(now);break;
+                        }
+                        const bool at_boundary=app->replay_playback?
                             app->ending_player->advance_replay_frame(fast_replay,music_measure,render_ending):
-                            app->ending_player->advance_display_frame({live_key,live_key,music_measure},fast_live_staff,render_ending);
-                        if(at_verdict){app->stage_clock.defer_batch(now);break;}
+                            app->ending_player->advance_display_frame({live_key,live_key,music_measure},fast_live_ending,render_ending);
+                        if(at_boundary){app->stage_clock.defer_batch(now);break;}
                     }
                     if(app->ending_player->finished()&&app->score_review==App::ScoreReview::None){
                         if(app->replay_playback)exit_replay_playback(*app,app->tr(L"リプレイが終了しました",L"Replay finished",L"录像回放结束",L"錄影重播結束"));
@@ -4416,10 +4483,12 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                 bool saw_story=false,saw_credits=false,saw_staff_hint=false,staff_boundary=false;
                 for(unsigned i=0;i<30000&&!app->ending_player->finished();++i){
                     const bool gate=(i%16)>=8;
+                    const bool was_staff=app->ending_player->staff_playing();
                     const bool boundary=app->ending_player->advance_display_frame({true,gate,std::nullopt},true,
                         [&](const auto &step){app->ending_surface->apply(step,app->ending_player->script().verdict);});
+                    const bool staff_finished=was_staff&&boundary;
                     if(app->playing_track==12){
-                        if((app->ending_player->staff_playing()&&!saw_staff_hint)||boundary)
+                        if((app->ending_player->staff_playing()&&!saw_staff_hint)||staff_finished)
                             app->check(app->midi_mode==(used!=0)&&app->audio.active()&&app->audio.requested_measure()==0&&app->audio.positioned_ticks()==0);
                         if(app->ending_player->staff_playing()&&!saw_staff_hint){
                             std::vector<std::uint32_t> pixels(640*400);
@@ -4427,7 +4496,7 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                             app->check(smoke_repaint()&&app->composed.pixels!=pixels);
                             saw_staff_hint=true;
                         }
-                        if(boundary){
+                        if(staff_finished){
                             std::vector<std::uint32_t> pixels(640*400);
                             app->ending_surface->render(pixels);
                             app->check(smoke_repaint()&&app->composed.pixels==pixels&&!staff_boundary);

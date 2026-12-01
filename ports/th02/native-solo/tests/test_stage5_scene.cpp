@@ -168,8 +168,9 @@ void check_dialogue_tones(const std::filesystem::path &root){
 
 enum class Route { Good, EarlierContinue, FinalContinue };
 
-void run(const std::filesystem::path &root, Route route, const char *label) {
+void run(const std::filesystem::path &root, Route route, const char *label, bool stock_order=false) {
     auto scene = EncounterScene::load(root, 4, 0, 1, 2, 3);
+    scene.stock_boss_timing=stock_order;
     scene.enable_effects(seed);
     scene.combat_enabled = scene.survival_enabled = scene.transitions_enabled = scene.reduced_effects = true;
     scene.enable_stage5_preview();
@@ -218,7 +219,7 @@ void run(const std::filesystem::path &root, Route route, const char *label) {
     const auto boss_start_bullets = scene.bullet_core.spawned;
     const auto boss_start_shots = scene.shots.fired;
     bool saw_form1_dialogue = false, saw_final_dialogue = false, continued_in_final = false;
-    unsigned damage_windows = 0;
+    unsigned damage_windows = 0, slide_updates = 0;
     for (unsigned i = 0; i < frame_budget && !scene.stage5_result; ++i) {
         check_running(scene);
         if (scene.dialogue.active() || scene.mima_delay) {
@@ -234,7 +235,27 @@ void run(const std::filesystem::path &root, Route route, const char *label) {
                       scene.mima_music_stopped, "Final defeat did not stop the boss track and open final dialogue");
                 scene.render(surface);
             }
+            const auto ticks=scene.ticks;
+            const auto resident=scene.resident_frame;
+            const auto runtime_ticks=scene.runtime.ticks;
+            const auto page=scene.runtime.page;
+            const auto rng=scene.runtime.random.cursor;
+            const bool suspended=scene.mima_frame_suspended;
+            const bool sliding=scene.dialogue.phase==DialoguePhase::SlideOut;
             dialogue_step(scene);
+            if(suspended){
+                if(sliding){
+                    ++slide_updates;
+                    if(scene.dialogue.active())check(scene.dialogue.show_portrait(),"Keep rendering the box while it slides out");
+                }
+                if(scene.mima.form2&&sliding&&!scene.mima_frame_suspended)
+                    check(slide_updates==24&&scene.ticks==ticks+1&&scene.resident_frame==resident+1&&
+                          scene.runtime.ticks==runtime_ticks+1&&scene.runtime.page==(page^1)&&
+                          scene.runtime.random.cursor==std::uint8_t(rng+1),
+                          "Form 2 consumes its RNG before committing the interrupted tick after the slide");
+                else check(scene.ticks==ticks&&scene.resident_frame==resident&&scene.runtime.ticks==runtime_ticks&&scene.runtime.page==page,
+                           "Suspended gameplay cannot advance during dialogue or on ending handoff");
+            }
         } else if (route == Route::FinalContinue && !continued_in_final && scene.mima.phase == BattlePhase::Final &&
                    scene.mima.rounds >= 1) {
             accept_continue(scene);
@@ -242,7 +263,16 @@ void run(const std::filesystem::path &root, Route route, const char *label) {
             check(scene.mima_music && !scene.mima_music_stopped, "Continue in form 2 stopped boss music");
         } else {
             const auto damage = scene.mima.damage_taken;
+            const auto ticks=scene.ticks;
+            const auto resident=scene.resident_frame;
+            const auto runtime_ticks=scene.runtime.ticks;
+            const auto page=scene.runtime.page;
+            const auto transferred=scene.score_core.transferred;
             play_step(scene);
+            if(stock_order&&scene.mima.event!=MimaCore::Event::None)
+                check(scene.mima_frame_suspended&&scene.dialogue.active()&&scene.ticks==ticks&&
+                      scene.resident_frame==resident&&scene.runtime.ticks==runtime_ticks&&scene.runtime.page==page&&
+                      scene.score_core.transferred==transferred,"Mima defeat suspends before the gameplay tail");
             if (scene.mima.damage_taken > damage) damage_windows |= scene.mima.form2 ? 2u : 1u;
         }
         if (scene.life.game_over) throw std::runtime_error("Unexpected Game Over in protected test gameplay");
@@ -284,6 +314,9 @@ int wmain(int argc, wchar_t **argv) {
         run(root, Route::Good, "good");
         run(root, Route::EarlierContinue, "bad-form1");
         run(root, Route::FinalContinue, "bad-form2");
+        run(root, Route::Good, "stock-good", true);
+        run(root, Route::EarlierContinue, "stock-bad-form1", true);
+        run(root, Route::FinalContinue, "stock-bad-form2", true);
         std::cout << "stage5_scene_checks=" << checks << " seed=" << seed << " failures=0\n";
         return 0;
     } catch (const std::exception &error) {

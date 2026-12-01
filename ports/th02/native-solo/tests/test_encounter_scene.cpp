@@ -3,19 +3,145 @@
 #include <iostream>
 #include <source_location>
 unsigned checks=0;void check(bool b,std::source_location at=std::source_location::current()){++checks;if(!b)throw std::runtime_error("Visible encounter contract failed: check " + std::to_string(checks)+" at line "+std::to_string(at.line()));}
+void weather_and_stars(std::span<std::uint32_t> pixels){
+ using namespace soew;
+ for(bool reduced:{false,true}){
+  RoadWeather weather;
+  RandomRing rng;
+  rng.bytes.fill(50);
+  weather.start_stage1_weather();
+  for(unsigned i=0;i<511;++i)weather.tick(0,i&1,reduced,rng);
+  check(weather.stage1_counter==1000&&weather.lightning_frame==1&&rng.cursor==0);
+  StageBackground::Palette palette{};
+  weather.winter_palette(palette);
+  check(palette[8]==std::array<std::uint8_t,3>{176,176,208}&&palette[14]==std::array<std::uint8_t,3>{224,192,176});
+  const unsigned interval=reduced?5:3;
+  for(unsigned i=1;i<=2*interval;++i){
+   weather.tick(0,i&1,reduced,rng);
+   check(rng.cursor==2*(i/interval));
+  }
+  const auto snow=weather.slots;
+  weather.leave_stage1();
+  check(weather.slots==snow&&!weather.lightning_frame);
+  weather.tick(1,1,reduced,rng);check(rng.cursor==4);
+  weather.tick(1,0,reduced,rng);check(rng.cursor==6);
+  check(weather.slots[2].top==std::array<std::int16_t,2>{21,16});
+ }
+ for(int stage:{0,1}){
+  RoadWeather weather;
+  RandomRing rng;
+  rng.bytes[0]=4;rng.bytes[1]=3;rng.bytes[2]=2;rng.bytes[3]=1;
+  weather.stage1_counter=1002;weather.stage2_counter=1;
+  weather.lightning_frame=106;weather.lightning_next=100;
+  weather.tick(stage,1,false,rng);
+  check(rng.cursor==3&&weather.lightning_tone(false,false)==100);
+  check(weather.lightning_next==120+(stage==0?0x304:0x102));
+  check(weather.slots[0].left[0]==(stage==0?563:180)&&weather.slots[0].speed==(stage==0?5:6));
+ }
+ {
+  RoadWeather weather;
+  weather.lightning_next=100;
+  for(unsigned f=99;f<=107;++f){
+   weather.lightning_frame=f;
+   check(weather.lightning_tone(false,false)==(f>=100&&f<=106&&f%2?140:100));
+   check(weather.lightning_tone(true,false)==100&&weather.lightning_tone(true,true)==100);
+  }
+  weather.lightning_frame=103;check(weather.lightning_tone(false,true)==132);
+  RandomRing rng;
+  const RoadWeather::Particle below{RoadWeather::Particle::Live,{300,300},{384,384},4};
+  weather.leave_stage1();weather.slots.fill(below);
+  weather.slots[0]={RoadWeather::Particle::Live,{32,32},{16,16},3};
+  weather.tick(1,0,true,rng);check(weather.slots[0].flag==RoadWeather::Particle::Erase);
+  check(weather.slots[1].flag==RoadWeather::Particle::Live&&weather.slots[1].top[0]==388);
+  weather.tick(1,1,true,rng);
+  check(weather.slots[0].flag==RoadWeather::Particle::Live&&rng.cursor==2);
+  weather.tick(1,0,true,rng);weather.tick(1,1,true,rng);
+  check(rng.cursor==3); // Full pool: the X sample is still consumed, but not speed.
+ }
+ {
+  MarisaStoryStarfield stars;
+  RandomRing rng;
+  rng.bytes[0]=192;
+  StageBackground::Palette palette{};
+  palette[9]={255,255,255};
+  stars.tick(1,rng);
+  const auto paint=[&](unsigned page,unsigned phase,bool reduced){
+   std::ranges::fill(pixels,0);
+   stars.render(pixels,palette,page,phase,reduced);
+  };
+  paint(0,motion_subpixels,true);check(pixels[17*640+224]==0xffffff&&pixels[16*640+224]==0);
+  paint(1,motion_subpixels,true);check(std::ranges::all_of(pixels,[](auto c){return c==0;}));
+  paint(1,128,false);check(pixels[16*640+224]>0&&pixels[16*640+224]<0xffffff);
+  for(unsigned f=2;f<=127;++f)stars.tick(f,rng);
+  check(rng.cursor==64); // All odd frames use RNG, including when the pool is full.
+ }
+}
 int wmain(int argc,wchar_t**argv){try{
  if(argc!=2)throw std::runtime_error("Usage: encounter-tests <assets>");std::vector<std::uint32_t> pixels(640*400);
+ weather_and_stars(pixels);
  {
   soew::StageAmbient ambient(2);
   unsigned previous=100;
   for(unsigned age=1;age<=200;++age){
    ambient.tick(false,false);
-   const auto tone=ambient.opening_tone(false);
-   check(ambient.opening_tone(true)==100&&tone>=100&&tone<=126);
+   const auto tone=ambient.opening_tone(false,true);
+   check(ambient.opening_tone(true,true)==100&&ambient.opening_tone(true,false)==100);
+   check(ambient.opening_tone(false,false)==(age>=169&&age<=180&&age%2?170:100));
+   check(tone>=100&&tone<=126);
    if(age<=168||age>=180)check(tone==100);
    if(age==171)check(tone==126);
    check(age<=171?tone>=previous:tone<=previous);
    previous=tone;
+  }
+ }
+ {
+  soew::StageAmbient ambient(2);
+  soew::StageBackground::Palette palette{};
+  palette[7]={255,255,255};
+  std::vector<std::uint32_t> expected(pixels.size());
+  auto render_ring=[&](unsigned phase){
+   std::ranges::fill(pixels,0);
+   ambient.render(pixels,ambient.palette(palette,false),phase,false);
+  };
+  auto check_ring=[&](unsigned radius,unsigned angle,std::array<std::uint8_t,3> color){
+   check(ambient.palette(palette,false)[0]==color);
+   std::ranges::fill(expected,0);
+   for(unsigned i=0;i<256;i+=4){
+    const auto [dx,dy]=soew::enemy_vector(angle+i,int(radius));
+    const int x=224+dx,y=200+dy;
+    if(x>=32&&x<416&&y>=16&&y<384)expected[y*640+x]=0xffffff;
+   }
+   render_ring(256);
+   check(pixels==expected);
+  };
+  for(unsigned frame=1;frame<=1020;++frame){
+   ambient.tick(false,false);
+   switch(frame){
+   case 200: check_ring(0,1,{100,0,0}); break;
+   case 399:
+    check_ring(199,200,{1,0,0});
+    render_ring(128);
+    check(pixels!=expected);
+    break;
+   case 400:
+    check_ring(0,199,{0,100,0});
+    render_ring(128);
+    check(pixels==expected);
+    break;
+   case 450: check_ring(50,149,{0,75,0}); break;
+   case 650: check_ring(50,51,{0,0,75}); break;
+   case 850: check_ring(50,149,{75,0,75}); break;
+   case 999: case 1000:
+    check_ring(199,0,{1,0,1});
+    if(frame==1000){render_ring(128);check(pixels==expected);}
+    break;
+   case 1001:
+    check_ring(1,1,{100,0,0});
+    render_ring(128);
+    check(pixels==expected);
+    break;
+   case 1020: check_ring(20,20,{90,0,0}); break;
+   }
   }
  }
  for(auto mode:{soew::ShotInputMode::Autofire12Hz,soew::ShotInputMode::Fast}){
@@ -47,11 +173,12 @@ int wmain(int argc,wchar_t**argv){try{
   check(s.presentation_slowdown()==1&&std::ranges::count(sounds,14)==0);
   s.tick(0);check(s.presentation_slowdown()==1);
   s.tick(0);check(s.presentation_slowdown()==3&&std::ranges::count(sounds,14)==1);
+  s.background.palette.fill({0x44,0x44,0x44});
+  constexpr auto terrain_pixel=16*640+32;
   s.render(pixels);
-  if(!reduced){
-   auto sharp=pixels; s.reduced_effects=true;s.render(sharp);s.reduced_effects=false;
-   check(pixels[16*640+32]!=sharp[16*640+32]);
-  }
+  check(pixels[terrain_pixel]==(reduced?0x444444u:0xccccccu));
+  s.render(pixels,true,true);
+  check(pixels[terrain_pixel]==(reduced?0x444444u:0x555555u));
   while(s.ticks<200)s.tick(0);
   check(s.presentation_slowdown()==1&&std::ranges::count(sounds,14)==1);
  }

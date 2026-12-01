@@ -10,7 +10,12 @@ namespace soew {
 // All run-affecting launch options live here. The host attaches audio output
 // and owns rendering, keyboard synthesis, focus, and fixed-clock scheduling.
 inline EncounterScene load_replay_scene(const std::filesystem::path &root,const NativeReplayConfig &c,Language language=Language::Japanese){
+    const bool stock_boss_timing=c.rules_revision==stock_boss_rules_revision;
+    const bool story_weather=c.rules_revision==story_weather_rules_revision||(stock_boss_timing&&!c.extra);
+    if(story_weather||stock_boss_timing)language=c.english?Language::English:Language::Japanese;
     auto s=EncounterScene::load(root,c.stage,c.shot,c.rank,c.lives,c.bombs,language);
+    if(story_weather)s.story_weather.emplace();
+    s.stock_boss_timing=stock_boss_timing;
     if(c.extra)s.enable_extra();
     if(c.stage4_trial){
         if(c.stage!=3)throw std::runtime_error("Stage 4 trial requires Stage 4");
@@ -124,6 +129,13 @@ inline std::uint64_t replay_state_digest(const EncounterScene &s){
     }
     h.add(s.stage5_result.has_value());
     if(s.stage5_result){const auto &a=*s.stage5_result;h.fields(a.enter_form2,a.ending,a.good_ending,a.bonus);}
+    if(s.story_weather){
+        const auto &w=*s.story_weather;
+        h.fields(story_weather_rules_revision,s.language,s.reduced_effects,w.stage1_counter,w.stage2_counter,w.lightning_frame,w.lightning_next);
+        for(const auto &p:w.slots)h.fields(p.flag,p.left,p.top,p.speed);
+    }
+    if(s.stock_boss_timing)
+        h.fields(stock_boss_rules_revision,s.language,s.reduced_effects,s.preboss_score_pending,s.mima_frame_suspended,s.stones.stock_sweep_limit);
     return h.value;
 }
 

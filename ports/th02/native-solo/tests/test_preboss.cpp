@@ -22,6 +22,30 @@ int main(int argc,char**argv){try{if(argc<2)throw std::runtime_error("need asset
  // Acceleration has no original frame_delay:finish text on that update, but a
  // held key cannot satisfy the separate release-and-new-press handshake.
  {auto d=soew::StageDialogue::decode(soew::StageScene::read(std::filesystem::path(argv[1])/"STAGE0.TXT"));d.start_preboss();for(unsigned i=0;i<23;++i)d.tick(false,false);d.tick(true,true);check(d.phase==soew::StageDialogue::Phase::KeyDelay&&d.reveal.waiting);for(unsigned i=0;i<20;++i)d.tick(true,true);check(d.current==0);}
+ // The map-end score transfer waits for Rika's or the Stones' blocking intro.
+ for(unsigned stage:{0u,2u})for(bool stock:{false,true}){
+  auto s=stage==0?setup(argv[1],0,3):soew::EncounterScene::load(argv[1],2,0,3,3,2);
+  if(stage==2){s.enable_effects();s.enable_preboss();}
+  s.stock_boss_timing=stock;
+  for(unsigned i=0;i<20000&&!s.dialogue.active();++i){s.life.invincibility=200;s.tick(0);check(!s.runtime.blocked);}
+  check(s.dialogue.active()&&s.preboss_score_pending==stock);
+  const auto ticks=s.ticks;
+  const auto resident=s.resident_frame;
+  s.score_core.score=91689;s.score_core.delta=90;s.score_core.transferred=2;
+  for(unsigned i=0;i<3000&&!s.rika_enabled&&!s.stones_enabled;++i){
+   s.tick(soew::Shot,true,true);
+   check(s.ticks==ticks&&s.resident_frame==resident);
+   if(!s.rika_enabled&&!s.stones_enabled)check(s.score_core.score==91689&&s.score_core.delta==90);
+  }
+  check((s.rika_enabled||s.stones_enabled)&&!s.preboss_score_pending);
+  check(s.score_core.score==(stock?91691u:91689u)&&s.score_core.delta==(stock?88u:90u));
+  if(stage==0){
+   s.clear_shots();
+   auto &q=s.shots.slots[0];q.flag=1;q.type=5;q.position={{{1600,3200},{1600,3200}}};
+   s.tick(0);
+   check(s.rika_stage_frame==1&&q.flag==1&&q.type==(stock?5u:6u));
+  }else check(s.stones.stock_sweep_limit==stock);
+ }
  // Original bonus grant intentionally retains delta; capped lives don't add bombs.
  {soew::ScoreCore s;s.score=99990;s.delta=20;unsigned lives=5;s.grant_dialogue_bonus(lives);check(s.score==100010&&s.delta==20&&lives==5&&s.extends==1&&s.sound8==0);s.score=199990;lives=2;s.grant_dialogue_bonus(lives);check(lives==3&&s.extends==2&&s.delta==20&&s.sound8==1);}
  std::cout<<"preboss_checks="<<checks<<" failures=0\n";return 0;

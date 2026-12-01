@@ -154,6 +154,15 @@ int main(){
         CHECK(f.m.blocked==MimaCore::Blocked::MissingRng&&f.m.blocked_reason());
         CHECK(f.m.event==Event::None&&f.bullets.empty());
     }
+    for(bool corrected:{false,true}){
+        Fixture f;f.p.stock_orb_bounds=corrected;f.opening(2);f.seek_frame(79);
+        f.hitboxes.clear();f.tick();
+        CHECK(f.hitboxes.size()==5);
+        for(unsigned i=0;i<4;++i){
+            const auto &orb=f.m.orbs[i];CHECK(orb.active);
+            CHECK((f.hitboxes[i+1]==std::tuple<int,int,int,int>{orb.x+4,orb.y,corrected?24:32,corrected?32:24}));
+        }
+    }
     for(unsigned final_selection=0;final_selection<3;++final_selection){
         Fixture f;f.opening(0);f.damage=20;f.seek_event(Event::Form1Defeated);
         f.sample=final_selection;

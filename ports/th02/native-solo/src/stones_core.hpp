@@ -24,6 +24,7 @@ struct StonesCore {
     int target_x=-1,target_y=-1;
     unsigned stripe_completed=0, north_attack=0;
     std::uint8_t sweep_angle=0, second_angle=0, laser_stage=0;
+    bool stock_sweep_limit=false;
     int laser_x=32;
     std::array<std::uint8_t,5> aimed_angles{};
     // Ordered requests for sub_FFF8. The scene owns the page/palette effects.
@@ -165,7 +166,8 @@ public:
                 if(phase_frame%4==0){
                     emit(220,40,sweep_angle,0x23,70);
                     sweep_angle=std::uint8_t(sweep_angle+8);
-                    if(sweep_angle>126){sweep_angle=0;phase_frame=attack_frame=0;++north_attack;}
+                    // stones_11BFE compares the angle to 82h as an unsigned byte.
+                    if(sweep_angle>(stock_sweep_limit?0x82u:126u)){sweep_angle=0;phase_frame=attack_frame=0;++north_attack;}
                 }
             }else if(north_attack==2){
                 if(phase_frame>=24&&phase_frame%(28-3*rank)==0)h.laser((player_x+16)&~15,96,30,103,0);
@@ -262,7 +264,7 @@ public:
                 }
             }else if(north_attack==1){
                 if(phase_frame%4==0){emit(220,40,sweep_angle,0x23,70);sweep_angle=std::uint8_t(sweep_angle+8);
-                    if(sweep_angle>126){sweep_angle=0;phase_frame=attack_frame=0;++north_attack;}}
+                    if(sweep_angle>(stock_sweep_limit?0x82u:126u)){sweep_angle=0;phase_frame=attack_frame=0;++north_attack;}}
             }else if(north_attack==2){
                 if(phase_frame>=102){phase_frame=attack_frame=0;++north_attack;}
                 else if(phase_frame%6==0){

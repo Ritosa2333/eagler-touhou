@@ -1,6 +1,6 @@
 # TH02 东方封魔录 · SoEW Native
 
-[适配检查](ADAPTATION.md) · [来源与子树维护](../../docs/migration/th02-eagler-20261025.md)
+[适配检查](ADAPTATION.md) · [原作还原清单](native-solo/PC98-FIDELITY.md) · [来源与子树维护](../../docs/migration/th02-eagler-20261025.md)
 
 书库单人、二至三人合作和观战都运行 SoEW Native。单人的练习、设置、成绩和 `.rep` 在游戏内管理；合作从 Eagler 大厅开局。
 
