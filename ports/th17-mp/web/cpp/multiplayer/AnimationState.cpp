@@ -26,7 +26,7 @@ bool AnmRegistry::save_rollback(multiplayer::FrameImage& image){
         u32 draw_layer,draw_position;
         u32 child_start,child_count;
         SavedNode(Node& n,multiplayer::AnmCheckpoint::Storage& storage,std::vector<Node*>& children):
-            owner(&n),borrowed(n.borrowed),value(borrowed?*borrowed:n.vm,n.rollback_curves,storage),
+            owner(&n),borrowed(n.borrowed),value(borrowed?*borrowed:n.vm,storage),
             handle(n.handle),active(n.active),registered(n.registered),alternate(n.alternate),frozen(n.frozen_root),
             draw_layer(n.draw_layer),draw_position(n.draw_position),
             child_start(u32(children.size())),child_count(n.children.size()){
@@ -67,16 +67,14 @@ bool AnmRegistry::save_rollback(multiplayer::FrameImage& image){
     auto& saved=snapshot.saved;
     auto& children=snapshot.children;
     auto& storage=snapshot.storage;
-    size_t child_count=0,changing=0,trails=0;
+    size_t child_count=0,trails=0;
     for(const auto* n:selected){
         const auto& vm=n->borrowed?*n->borrowed:n->vm;
         child_count+=n->children.size();
-        changing+=multiplayer::AnmCheckpoint::changing(vm);
         trails+=bool(vm.geometry.trail);
     }
     saved.reserve((selected.size()+63)/64*64);
     children.reserve(child_count);
-    storage.changing.reserve(changing);
     storage.trails.reserve(trails);
     for(auto* n:selected)saved.emplace_back(*n,storage,children);
     snapshot.borrowed.assign(external.begin(),external.end());
@@ -111,7 +109,7 @@ bool AnmRegistry::save_rollback(multiplayer::FrameImage& image){
         for(const auto& row:checkpoint->saved){
             auto& n=*row.owner;
             n.borrowed=row.borrowed;
-            row.value.restore(n.borrowed?*n.borrowed:n.vm,n.rollback_curves,checkpoint->storage);
+            row.value.restore(n.borrowed?*n.borrowed:n.vm,checkpoint->storage);
             n.handle=row.handle;n.active=row.active;n.registered=row.registered;n.alternate=row.alternate;n.frozen_root=row.frozen;
             n.draw_layer=row.draw_layer;n.draw_position=row.draw_position;
             n.parent=nullptr;

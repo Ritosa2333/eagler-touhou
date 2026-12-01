@@ -34,7 +34,6 @@ struct BulletScene::Slot final:BulletFrameHost,BulletContactHost {
     };
     // An untouched idle body can be reused across separate rollback bursts.
     std::shared_ptr<const VisualImage> idle_image;
-    multiplayer::AnmCheckpoint::Cache rollback_curves;
     bool visual_touched=false;
 #endif
     void touch_visual(){
@@ -85,8 +84,7 @@ struct BulletScene::Slot final:BulletFrameHost,BulletContactHost {
         const u32 handle=owner.create(scene.cancellation_bank,script,-1,0,position);
         if(!handle){scene.error=owner.error;return;}
         if(!cancelling)if(auto* vm=owner.registry.find(handle)){
-            vm->interpolators.invalidate();
-            vm->interpolators.position.begin(30,6,{0,0,0},{velocity.x,velocity.y,velocity.z});
+            vm->interpolators.edit_position().begin(30,6,{0,0,0},{velocity.x,velocity.y,velocity.z});
         }
     }
     void graze_spark(const Vec3& position)override{scene.host.graze_spark(position);}
@@ -153,7 +151,7 @@ void BulletScene::save_rollback(multiplayer::FrameImage& image){
         Slot::VisualFields fields;
         multiplayer::AnmCheckpoint body;
         Active(Slot& s,multiplayer::AnmCheckpoint::Storage& storage):
-            slot(&s),fields(s),body(s.visual.body,s.rollback_curves,storage){}
+            slot(&s),fields(s),body(s.visual.body,storage){}
     };
     struct Idle {Slot* slot;std::shared_ptr<const Slot::VisualImage> image;};
     struct Snapshot {
@@ -197,7 +195,7 @@ void BulletScene::save_rollback(multiplayer::FrameImage& image){
     image.restore_with([this,saved=&checkpoint]{
         for(const auto& row:saved->active){
             row.slot->idle_image.reset();
-            row.body.restore(row.slot->visual.body,row.slot->rollback_curves,saved->storage);
+            row.body.restore(row.slot->visual.body,saved->storage);
             row.fields.restore(*row.slot);
         }
         for(const auto& row:saved->idle){
@@ -208,7 +206,7 @@ void BulletScene::save_rollback(multiplayer::FrameImage& image){
             if(saved->membership.test(i))continue;
             auto& s=*slots[i];auto& v=s.visual;
             s.cancelling=false;v.body={};v.resource=nullptr;v.manager=nullptr;v.overlay_handle=0;v.rate=1;v.error.clear();
-            s.idle_image.reset();s.rollback_curves.reset();s.visual_touched=false;
+            s.idle_image.reset();s.visual_touched=false;
         }
         touched_slots=saved->bound;
         return true;

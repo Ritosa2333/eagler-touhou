@@ -8,8 +8,8 @@ void ItemManager::save_rollback(multiplayer::FrameImage& image){
     struct Visual {
         AnmVm* owner;
         multiplayer::AnmCheckpoint vm;
-        Visual(AnmVm& value,multiplayer::AnmCheckpoint::Cache& cache,multiplayer::AnmCheckpoint::Storage& storage):
-            owner(&value),vm(value,cache,storage){}
+        Visual(AnmVm& value,multiplayer::AnmCheckpoint::Storage& storage):
+            owner(&value),vm(value,storage){}
     };
     struct Idle {AnmVm* owner;std::shared_ptr<const AnmVm> vm;};
     struct SavedSlot {u32 index;ItemState state;u8 flags;bool arrow_ended;};
@@ -37,7 +37,7 @@ void ItemManager::save_rollback(multiplayer::FrameImage& image){
     snapshot.recycled=recycled;
     std::array<u8,pool_size> flags{};
     if(!idle_visuals)idle_visuals=std::make_unique<std::array<IdleVisuals,pool_size>>();
-    size_t slot_count=0,visual_count=0,idle_count=0,changing=0;
+    size_t slot_count=0,visual_count=0,idle_count=0;
     const auto reusable=[&](const AnmVm& vm){
         return !vm.creation_parent&&!vm.rotation_parent&&(!vm.object_host||vm.object_host==&animations)&&
             !animations.registry.borrowed_root(vm);
@@ -51,20 +51,17 @@ void ItemManager::save_rollback(multiplayer::FrameImage& image){
         flags[i]=u8(bool(s.body)|(bool(s.arrow)<<1)|(body_idle<<2)|(arrow_idle<<3));
         visual_count+=bool(s.body)+bool(s.arrow)-body_idle-arrow_idle;
         idle_count+=body_idle+arrow_idle;
-        changing+=s.body&&!body_idle&&multiplayer::AnmCheckpoint::changing(*s.body);
-        changing+=s.arrow&&!arrow_idle&&multiplayer::AnmCheckpoint::changing(*s.arrow);
     }
     saved.reserve(slot_count);
     visuals.reserve(visual_count);
     idle.reserve(idle_count);
-    storage.changing.reserve(changing);
-    const auto capture_visual=[&](AnmVm* vm,CachedVisual& cache,bool share){
+    const auto capture_visual=[&](AnmVm* vm,std::weak_ptr<const AnmVm>& cache,bool share){
         if(!vm)return;
-        if(!share){cache.idle.reset();visuals.emplace_back(*vm,cache.curves,storage);return;}
-        auto cached=cache.idle.lock();
+        if(!share){cache.reset();visuals.emplace_back(*vm,storage);return;}
+        auto cached=cache.lock();
         if(!cached){
             cached=std::shared_ptr<const AnmVm>(new AnmVm(*vm));
-            cache.idle=cached;
+            cache=cached;
         }
         idle.push_back({vm,std::move(cached)});
     };
@@ -95,19 +92,19 @@ void ItemManager::save_rollback(multiplayer::FrameImage& image){
         recycled=checkpoint->recycled;
         auto vm=checkpoint->visuals.begin();
         auto shared=checkpoint->idle.begin();
-        const auto restore_visual=[&](auto& owner,CachedVisual& cache,bool present,bool share){
-            if(!present){owner.reset();cache={};return true;}
+        const auto restore_visual=[&](auto& owner,std::weak_ptr<const AnmVm>& cache,bool present,bool share){
+            if(!present){owner.reset();cache.reset();return true;}
             if(share){
                 const auto& visual=*shared++;
                 if(owner.get()!=visual.owner)return false;
-                if(cache.idle.lock()!=visual.vm)*owner=*visual.vm;
-                cache.idle=visual.vm;
+                if(cache.lock()!=visual.vm)*owner=*visual.vm;
+                cache=visual.vm;
                 return true;
             }
             const auto& visual=*vm++;
             if(owner.get()!=visual.owner)return false;
-            cache.idle.reset();
-            visual.vm.restore(*owner,cache.curves,storage);return true;
+            cache.reset();
+            visual.vm.restore(*owner,storage);return true;
         };
         auto next=saved.begin();
         for(u32 i=next_used(0);i<pool_size;i=next_used(i+1)){
