@@ -1764,7 +1764,7 @@
     "th13": {
       "normal": "ports/th13",
       "multiplayer": "ports/th13-mp",
-      "base": "802ce35956a82cc129ebe557a7699d790d1659de",
+      "base": "f1f9950310d7ac6cfca5c128dbde3025c082cade",
       "history": [
         {
           "kind": "manual",
@@ -3401,6 +3401,18 @@
             "ports/th13-mp/tests/harness/state_digest.hpp"
           ],
           "note": "完整计时器写入普通版 WASI 验证摘要。多人版的回滚摘要已单独覆盖计时器，本项属于普通版验证工具。"
+        },
+        {
+          "kind": "manual",
+          "base": "802ce35956a82cc129ebe557a7699d790d1659de",
+          "source": "f1f9950310d7ac6cfca5c128dbde3025c082cade",
+          "targetHead": "a83f523d69c4bc558513e80560e96a9af9780193",
+          "paths": [
+            "ports/th13-mp/docs/fidelity-map.md",
+            "ports/th13-mp/tests/ui/run_scene_test.cpp",
+            "ports/th13-mp/web/cpp/game/RunScene.cpp"
+          ],
+          "note": "同步 Extra 结算覆盖层的 HUD 计分推进与暂停回归。多人版沿用现有场景冻结及回放门。"
         }
       ]
     },
