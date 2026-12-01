@@ -784,7 +784,11 @@ def main() -> int:
             for page in live:
                 page.locator(".mp-seat-edit:visible").click()
                 current = page.evaluate("Number(localStorage.getItem('eagler-touhou-th11mp-loadout-v1') || 0)")
-                for _ in range((4 - current) % 6):page.locator("#mpLoadoutNextSeat").click()
+                if current // 3 != 1:
+                    page.locator("#mpLoadoutField0Next").click()
+                if current % 3 != 1:
+                    page.locator("#mpLoadoutField1" + ("Next" if current % 3 == 0 else "Prev")).click()
+                page.wait_for_function("Number(localStorage.getItem('eagler-touhou-th11mp-loadout-v1')) === 4")
                 page.locator("#mpRoomPanelClose").click()
                 page.wait_for_function("!document.querySelector('#mpRoomPanel').open")
             for page in live:
