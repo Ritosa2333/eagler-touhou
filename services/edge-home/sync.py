@@ -102,6 +102,8 @@ class Cloudflare:
     def __init__(self, config):
         self.account = config['account']
         self.token = config['apiToken']
+        proxy = config.get('apiProxy')
+        self.opener = urllib.request.build_opener(urllib.request.ProxyHandler({'https': proxy})) if proxy else OPENER
 
     def call(self, suffix, method='GET', data=None, content_type='application/json', token=None, *, content_length=None):
         if content_length is None and data is not None and not isinstance(data, bytes) and not hasattr(data, 'read'):
@@ -114,7 +116,7 @@ class Cloudflare:
         elif hasattr(data, 'read'):
             request.add_header('Content-Length', str(os.fstat(data.fileno()).st_size))
         try:
-            with OPENER.open(request, timeout=120) as response:
+            with self.opener.open(request, timeout=120) as response:
                 value = json.load(response)
         except urllib.error.HTTPError as error:
             # Error responses can contain request details; log bounded API codes only.

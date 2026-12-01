@@ -1,4 +1,5 @@
 import json
+import io
 import pathlib
 import subprocess
 import tempfile
@@ -14,6 +15,16 @@ import sync
 
 
 class SyncTests(unittest.TestCase):
+    def test_api_proxy_does_not_change_public_verification_transport(self):
+        public_opener = sync.OPENER
+        proxy_opener = types.SimpleNamespace(open=lambda *args, **kwargs: io.BytesIO(b'{"success":true,"result":{"ok":true}}'))
+        with patch.object(sync.urllib.request, 'build_opener', return_value=proxy_opener) as build:
+            client = sync.Cloudflare({'account':'test','apiToken':'test','apiProxy':'http://localhost:17890'})
+            self.assertEqual(client.call('test'), {'ok':True})
+            self.assertEqual(build.call_args.args[0].proxies, {'https':'http://localhost:17890'})
+        self.assertIs(sync.OPENER, public_opener)
+        self.assertIs(sync.Cloudflare({'account':'test','apiToken':'test'}).opener, public_opener)
+
     def test_default_probe_checks_edge_bytes_without_a_fixed_ssh_host(self):
         files={path:path.encode() for path in ('/index.html','/site-manifest.json','/runtime-manifest.json','/app-shell-sw.js','/edge-release.json')}
         config={'edgeProbeHost':'preview.example','publicHost':'play.example','originAddresses':['192.0.2.1']}
