@@ -1,0 +1,40 @@
+import {useEffect, useState} from 'react';
+import type {MultiplayerRestartVote} from '../../../src/launcher/multiplayer-lobby-snapshot.mts';
+import {useLocale} from '../../i18n';
+import {Button} from '../../ui/controls';
+
+export function RoomRestartVote({vote, deadline, playerCount, localSeat, canVote, onVote}: {
+  vote: MultiplayerRestartVote;
+  deadline: number;
+  playerCount: number;
+  localSeat: number | null;
+  canVote: boolean;
+  onVote(accept: boolean): void;
+}) {
+  const {t} = useLocale();
+  const timed = vote.status === 'voting' || vote.status === 'countdown';
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!timed) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 100);
+    return () => window.clearInterval(timer);
+  }, [timed]);
+  const seconds = Math.ceil(Math.max(0, Math.min(vote.remainingMs, deadline - now)) / 1000);
+  const voted = localSeat !== null && vote.accepted.includes(localSeat);
+  const status = vote.status === 'countdown' ? t('room.restartCountdown', {seconds}) :
+    vote.status === 'rejected' ? t('room.restartRejected') :
+    vote.status === 'expired' ? t('room.restartExpired') :
+    vote.status === 'cancelled' ? t('room.restartCancelled') :
+    t('room.restartVotes', {count: vote.accepted.length, total: playerCount});
+  return <section className="room-restart-vote" aria-label={t('room.restartTitle')}>
+    <strong>{t('room.restartTitle')}</strong>
+    <span role="status">{status}</span>
+    {vote.status === 'voting' && <div className="room-restart-vote-actions">
+      {localSeat !== null && !voted && <>
+        <Button size="sm" type="button" disabled={!canVote || !seconds} onClick={()=>onVote(false)}>{t('room.restartReject')}</Button>
+        <Button variant="primary" size="sm" type="button" disabled={!canVote || !seconds} onClick={()=>onVote(true)}>{t('room.restartAccept')}</Button>
+      </>}
+      <span aria-hidden="true">{seconds}s</span>
+    </div>}
+  </section>;
+}

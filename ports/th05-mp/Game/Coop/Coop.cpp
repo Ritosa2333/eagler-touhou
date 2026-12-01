@@ -1,3 +1,4 @@
+#include <eagler/netplay/RoomRestartVote.hpp>
 #include "Coop.h"
 #include "../Stage/Stage.h"
 #include "../Stage/Chara/Chara.h"
@@ -255,11 +256,11 @@ void CStage::StepCoopMenu(){
  const unsigned short pressed=m_coopMenu&~m_coopLastMenu;
  if(pressed&1)m_pauseSelection=(m_pauseSelection+2)%3;
  if(pressed&2)m_pauseSelection=(m_pauseSelection+1)%3;
- if(pressed&4096){if(m_bContinueScr)SetQuit(STAGE_END_RESTART);else m_bPaused=false;return;}
+ if(pressed&4096){if(m_bContinueScr){if(!Netplay::RequestRoomRestart())SetQuit(STAGE_END_RESTART);}else m_bPaused=false;return;}
  int action=(pressed&32768)?1:(pressed&16384)?2:((pressed&(32|8192))?m_pauseSelection:-1);
  if(action<0)return;
  if(action==0&&!m_bContinueScr)m_bPaused=false;
- else if(action==1||(action==0&&m_bContinueScr))SetQuit(STAGE_END_RESTART);
+ else if(action==1||(action==0&&m_bContinueScr)){if(!Netplay::RequestRoomRestart())SetQuit(STAGE_END_RESTART);}
  else SetQuit(STAGE_END_PLAYER_QUIT);
 }
 int CStage::SeatValue(int seat,int field){

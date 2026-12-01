@@ -1,10 +1,14 @@
 import { useLayoutEffect, useState, useSyncExternalStore } from 'react';
+import {createPortal} from 'react-dom';
+import {RotateCcw} from 'lucide-react';
 import { gameIdForProduct, isMultiplayerProductId } from '../../src/contracts/product-catalog.mts';
 import { multiplayerGuidePath } from '../../lib/multiplayer-guide.mjs';
 import { withUiLanguage } from '../../src/launcher/i18n.mts';
 import {DEFAULT_GAME_OPTIONS} from '../../src/launcher/game-preferences.mts';
 import {readTh075RoomScore} from '../../src/launcher/th09-room-stats.mts';
 import { RoomView } from '../components/room';
+import {RoomRestartVote} from '../components/room/RoomRestartVote';
+import {Button} from '../ui/controls';
 import { RoomMusicInvite } from '../components/room/RoomMusic';
 import type { BrowserSession } from './browser-session';
 import { useLocale } from '../i18n';
@@ -45,6 +49,10 @@ export function RoomComposition({
   const [workspace, setWorkspace] = useState<{host:HTMLElement;stage:HTMLElement} | null>(null);
   const workspaceVisible = roomWorkspace && navigation.surface !== 'touch';
   const canReturnToRoom = state.runtime?.runtimeVariant === 'multiplayer' && state.runtime.roomReturnSupported;
+  const viewport = workspace?.stage.querySelector('.game-viewport');
+  const restartRoom = state.playerOpen && state.runtime?.launched && state.runtime.runtimeVariant === 'multiplayer' &&
+    !state.replayViewer && !state.th09NetworkOverlayOpen ? room.room : null;
+  const canVote = room.connected && !room.launchBusy && restartRoom?.restartAvailable === true;
   const th075Score = room.product === 'th075mp' ? readTh075RoomScore(room.room?.seats) : undefined;
   const playback = state.runtime?.launched && state.runtime.spectator
     ? state.runtime.game !== 'th09' ? <SpectatorPlayback session={session} score={th075Score?.wins}
@@ -108,6 +116,14 @@ export function RoomComposition({
       onOpenPanel={navigation.openRoomPanel}
       onClosePanel={navigation.closeRoomPanel}
     />
+    {viewport && restartRoom && createPortal(<>
+      {restartRoom.restartVote && <RoomRestartVote vote={restartRoom.restartVote}
+        deadline={restartRoom.restartVoteDeadline ?? 0} playerCount={restartRoom.playerCount}
+        localSeat={room.seat} canVote={canVote} onVote={session.room.service.requestRestart}/>}
+      {!workspaceVisible && room.seat !== null && canVote && !restartRoom.restartVote &&
+        <Button variant="unstyled" className="room-restart-fullscreen" type="button" aria-label={t('room.restartRequest')}
+          title={t('room.restartRequest')} onClick={()=>session.room.service.requestRestart()}><RotateCcw aria-hidden="true"/></Button>}
+    </>,viewport)}
     {room.room && session.room.music && navigation.surface !== 'touch' &&
       <RoomMusicInvite model={session.room.music} panelOpen={!!navigation.roomPanel} />}
   </>;

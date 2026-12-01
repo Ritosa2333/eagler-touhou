@@ -1064,6 +1064,47 @@
     "id": "room_nudgeCooldown",
     "params": []
   },
+  "room.restartRequest": {
+    "id": "room_restartRequest",
+    "params": []
+  },
+  "room.restartTitle": {
+    "id": "room_restartTitle",
+    "params": []
+  },
+  "room.restartAccept": {
+    "id": "room_restartAccept",
+    "params": []
+  },
+  "room.restartReject": {
+    "id": "room_restartReject",
+    "params": []
+  },
+  "room.restartVotes": {
+    "id": "room_restartVotes",
+    "params": [
+      "count",
+      "total"
+    ]
+  },
+  "room.restartCountdown": {
+    "id": "room_restartCountdown",
+    "params": [
+      "seconds"
+    ]
+  },
+  "room.restartRejected": {
+    "id": "room_restartRejected",
+    "params": []
+  },
+  "room.restartExpired": {
+    "id": "room_restartExpired",
+    "params": []
+  },
+  "room.restartCancelled": {
+    "id": "room_restartCancelled",
+    "params": []
+  },
   "room.gameSettingsGroup": {
     "id": "room_gameSettingsGroup",
     "params": []

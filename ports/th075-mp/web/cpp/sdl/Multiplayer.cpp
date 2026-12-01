@@ -1,4 +1,5 @@
 #if TH075_MULTIPLAYER
+#include <eagler/netplay/RoomRestartVote.hpp>
 #include "Multiplayer.hpp"
 #include "Application.hpp"
 #include "RollbackState.hpp"
@@ -528,7 +529,7 @@ EMSCRIPTEN_KEEPALIVE const unsigned* th075_mp_calibration(){
         calibration[at]=p.p95Us;calibration[at+1]=p.received;calibration[at+2]=p.lost;calibration[at+3]=p.minUs;calibration[at+4]=p.maxUs;calibration[at+5]=p.meanUs;}
     calibration[30]=s.Attempt()|(unsigned(s.Reason())<<8);calibration[31]=s.NextWakeUs();return calibration.data();
 }
-EMSCRIPTEN_KEEPALIVE void th075_mp_restart(){using namespace th075::sdl::multiplayer;if(enabled&&!spectator&&!finished)restartPending=true;}
+EMSCRIPTEN_KEEPALIVE void th075_mp_restart(){using namespace th075::sdl::multiplayer;if(enabled&&!spectator&&!finished&&!Netplay::RequestRoomRestart())restartPending=true;}
 EMSCRIPTEN_KEEPALIVE int th075_mp_save_replay(){using namespace th075::sdl::multiplayer;if(!enabled||spectator||saved||frame==0)return 1;
     if(!retire())return 0;
     if(!history.empty()){const auto& h=history.front();if(!h.state||!th075::sdl::app->restore_rollback(*h.state)||!session->Rewind(h.frame))return 0;frame=h.frame;counts=h.counts;cancel=h.cancel;digest=h.digestBefore;history.clear();}

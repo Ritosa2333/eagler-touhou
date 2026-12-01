@@ -810,6 +810,7 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
             receivedBytes: 0, pendingReceivedBytes: 0, pendingReceivedPackets: 0,
             maxReceivedPackets: 16384, maxReceivedBytes: 16 * 1024 * 1024,
             localPlayer, playerCount, tag, legacyGlobal,
+            restartVote: relay.searchParams.get('restartVote') === '1',
             controlLabel: `${tag}-control`, inputLabel: `${tag}-input`,
             route: null, failed: false, disconnected: false, error: String(), closed: false,
             channelEvents: [],
@@ -1677,6 +1678,7 @@ EM_JS(int, eagler_spectator_connect,
         const state = {
             relay: null, peers: new Map(), received: [], receivedHead: 0,
             playerCount, tag, legacyGlobal, route: 'spectator', failed: false, error: String(), closed: false,
+            restartVote: relay.searchParams.get('restartVote') === '1',
             maxReceivedPackets: stageSpectatorHistory ? 131072 : 16384,
             // A complete stage can exceed the legacy packet count even while
             // remaining comfortably inside its byte budget. Keep both bounded.

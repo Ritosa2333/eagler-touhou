@@ -54,6 +54,7 @@
 #player.room-workspace[data-room-touch]:not([data-room-touch="th09"]) #gameViewport{z-index:35}
 #player.room-workspace[data-room-touch] #gameFrame{pointer-events:none!important}
 #player.room-workspace[data-room-touch] .room-workspace-viewport-tools{pointer-events:auto}
-#player.room-workspace[data-room-touch] .room-workspace-viewport-tools{position:fixed;z-index:40;right:auto;bottom:auto;left:calc(var(--room-touch-left) + var(--room-touch-width) - 108px);top:max(calc(var(--room-touch-top) + 8px),8px)}
+#player.room-workspace[data-room-touch] .room-workspace-viewport-tools{position:fixed;z-index:40;right:auto;bottom:auto;left:calc(var(--room-touch-left) + var(--room-touch-width) - 8px);transform:translateX(-100%);top:max(calc(var(--room-touch-top) + 8px),8px)}
+#player.room-workspace[data-room-touch] .room-restart-vote{position:fixed;z-index:41;left:calc(var(--room-touch-left) + var(--room-touch-width) / 2);top:max(calc(var(--room-touch-top) + 8px),8px)}
 
 }

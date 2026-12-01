@@ -54,6 +54,14 @@ export interface MultiplayerLobbySpectator {
   profile?: RoomAccountProfile;
 }
 
+const restartVoteStatuses = ['voting', 'countdown', 'rejected', 'expired', 'cancelled'] as const;
+export interface MultiplayerRestartVote {
+  id: string;
+  status: typeof restartVoteStatuses[number];
+  accepted: number[];
+  remainingMs: number;
+}
+
 export interface NormalizedMultiplayerLobbySnapshot {
   th19Rules?: number[];
   initialSpares?: number;
@@ -81,6 +89,9 @@ export interface NormalizedMultiplayerLobbySnapshot {
   predictionLimit: number;
   settingsVersion: number;
   phase: 'lobby' | 'starting' | 'running';
+  restartAvailable: boolean;
+  restartFrom?: number;
+  restartVote: MultiplayerRestartVote | null;
   gameplayRelayFallback: boolean;
   runtimeGeneration?: string;
   spectators: MultiplayerLobbySpectator[];
@@ -269,6 +280,11 @@ export function normalizeMultiplayerLobbySnapshot(
     predictionLimit,
     settingsVersion,
     phase,
+    restartAvailable: phase === 'running' && source.restartAvailable === true,
+    restartFrom: phase !== 'lobby' && typeof source.restartFrom === 'number' &&
+      Number.isSafeInteger(source.restartFrom) && source.restartFrom > 0 &&
+      source.restartFrom + 1 === source.startSerial ? source.restartFrom : undefined,
+    restartVote: phase === 'running' ? normalizeRestartVote(source.restartVote, playerCount) : null,
     // Relay-server capability mirror: only a deployment that enables the
     // gameplay relay fallback may select a relay route. Absent (older relay)
     // normalizes to false; runtime options only opt in on server truth.
@@ -286,6 +302,19 @@ export function normalizeMultiplayerLobbySnapshot(
     ...(timingChoice !== undefined ? {timingChoice} : {}),
     ...(typeof source.startedAt === 'number' && Number.isSafeInteger(source.startedAt) && source.startedAt > 0 ? {startedAt: source.startedAt} : {}),
   };
+}
+
+function normalizeRestartVote(value: unknown, playerCount: number): MultiplayerRestartVote | null {
+  const source = record(value);
+  if (!source || typeof source.id !== 'string' || !/^[0-9a-f-]{36}$/.test(source.id) ||
+      typeof source.status !== 'string' || !restartVoteStatuses.includes(source.status as MultiplayerRestartVote['status']) ||
+      typeof source.remainingMs !== 'number' || !Number.isInteger(source.remainingMs) ||
+      source.remainingMs < 0 || source.remainingMs > 20_000 ||
+      !Array.isArray(source.accepted) || source.accepted.length > playerCount ||
+      source.accepted.some(seat => !Number.isInteger(seat) || seat < 0 || seat >= playerCount) ||
+      new Set(source.accepted).size !== source.accepted.length) return null;
+  return {id: source.id, status: source.status as MultiplayerRestartVote['status'],
+    accepted: [...source.accepted], remainingMs: source.remainingMs};
 }
 
 function normalizeResourceProgress(value: unknown): MultiplayerResourceProgress | null {

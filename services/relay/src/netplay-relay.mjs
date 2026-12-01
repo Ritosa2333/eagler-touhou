@@ -625,6 +625,7 @@ function maybeDeleteRun(room, runId, run) {
     return;
   }
   if (run.routeTimer) clearTimeout(run.routeTimer);
+  clearTimeout(run.restartVote?.timer);
   if (run.spectatorGraceTimer) clearTimeout(run.spectatorGraceTimer);
   run.swarmSurvey?.close();
   clearTimeout(run.rtcReplacement?.timer);
@@ -902,6 +903,7 @@ function removeClient(roomId, runId, player, socket) {
   if (!run) return;
   if (run.clients.get(player) === socket) {
     run.clients.delete(player);
+    if (!restartSeats(room, run)) finishRestartVote(room, run, 'cancelled');
     if (run.route === 'relay' && !run.ended) {
       // Retire this non-resumable gameplay stream while the Launcher keeps
       // ownership of the lobby. RTC closes unused relay sockets normally.
@@ -1320,6 +1322,11 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
       if (run.signalClients.get(player) === socket) acceptTh09PlayerReport(room, run, runId, player, message);
       return;
     }
+    if (message.type === 'restart-request') {
+      if (run.signalClients.get(player) === socket)
+        handleRestartVote(room, run.lobbyClientIds?.[player], player, {type: 'restart-request', serial: Number(runId)});
+      return;
+    }
     if (roomId.startsWith('th09mp-') && message.type === 'th09-replay-saved') {
       if (run.signalClients.get(player) === socket) announceTh09Replay(room, run, message);
       return;
@@ -1419,6 +1426,7 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
       run.disconnectedPlayers ??= new Set();
       if (!run.disconnectedPlayers.has(player)) {
         run.disconnectedPlayers.add(player);
+        finishRestartVote(room, run, 'cancelled');
         broadcastSignal(run, { type: 'peer-disconnected', from: player });
         publishExpiredLobbySeats(room);
       }
@@ -1537,7 +1545,177 @@ function startupRoutes() {
   return ['auto', 'direct', ...(ordinaryTurn ? ['turn'] : []), ...(swarmAvailable ? ['swarm'] : [])];
 }
 
+function swarmProbeWorkers(room) {
+  return room.lobby.playerCount === 2 && swarmAvailable ? swarmWorkers.current().slice(0, 24) : [];
+}
+
+function startLobbyRun(room, activeSeats, runtimeGeneration, restartFrom) {
+  const roomId = room.id;
+  room.lobby.phase = 'starting';
+  room.lobby.startedAt = Date.now();
+  room.lobby.startSerial++;
+  const run = getRun(room, String(room.lobby.startSerial));
+  run.initialInputDelay = room.lobby.inputDelay;
+  run.restartFrom = restartFrom;
+  run.lobbyClientIds = activeSeats.map((entry) => entry.clientId);
+  const seatedClients = new Set(activeSeats.map((entry) => entry.clientId));
+  run.playerCount = room.lobby.playerCount;
+  run.rtcReplacementAllowed = activeSeats.length === 2 && activeSeats.some(seat => seat.nativeRuntime);
+  run.adaptiveTurn = run.playerCount === 2 && iceServersFor(roomId, String(room.lobby.startSerial), 0, false, undefined, []).length > 0;
+  run.runtimeGeneration = runtimeGeneration;
+  const routes = startupRoutes();
+  const fixedRoute = activeSeats.map(entry => entry.startupRoute).find(route => route !== 'auto' && routes.includes(route));
+  run.swarm = swarmAvailable && activeSeats.some(prefersSwarm);
+  const available = run.swarm ? swarmProbeWorkers(room) : [];
+  let preferredPath, estimatedWorker;
+  if (available.length && activeSeats.length === 2 && !activeSeats.some(seat => seat.swarmWorkerManual)) {
+    const left = room.lobbyClients.get(activeSeats[0].clientId);
+    const right = room.lobbyClients.get(activeSeats[1].clientId);
+    const reports = (socket, peer) => new Map([...socket?.routeProbes ?? []].filter(([, report]) => report.peer === peer));
+    const leftReports = reports(left,right), rightReports = reports(right,left);
+    const now = Date.now();
+    const ranked = rankSwarmCandidates(available, leftReports, rightReports, now, [left?.swarmPings, right?.swarmPings]);
+    run.adaptiveSwarmWorkers = ranked.map(candidate => candidate.worker);
+    const ordinaryTurnAvailable = iceServersFor(roomId, String(room.lobby.startSerial), 0, false, undefined, []).length > 0;
+    preferredPath = selectSwarmRoute(ranked, ordinaryTurnAvailable);
+    run.surveyInitialSwarm = preferredPath == null;
+    if (ranked[0]?.measuredEndpoints) estimatedWorker = ranked[0].worker;
+    if (preferredPath?.mode === 'turn') run.swarm = false;
+  }
+  run.turnMode = run.swarm ? 'swarm' : preferredPath?.mode === 'turn' ? 'first-party' : undefined;
+  if (run.swarm) {
+    const workerFor = (entry, seat) => prefersSwarm(entry, seat) && available.some(node => node.id === entry.swarmWorker)
+      ? entry.swarmWorker : undefined;
+    const preferred = activeSeats.map(workerFor);
+    const defaultWorker = preferredPath?.worker ?? estimatedWorker ?? preferred.find(worker => worker != null) ?? available[0]?.id;
+    run.swarmWorkers = run.adaptiveSwarmWorkers?.length ? activeSeats.map(() => defaultWorker)
+      : preferred.map(worker => worker ?? defaultWorker);
+    if ((!fixedRoute || fixedRoute === 'swarm') && swarmAccessToken && activeSeats.length === 2) {
+      const native = activeSeats.findIndex(seat => seat.nativeRuntime && seat.swarmDirect);
+      if (native !== -1) {
+        run.swarmDirectPlayer = native;
+        run.swarmGrant = allocateDesktopSwarm(run);
+      }
+    }
+  }
+  if (fixedRoute) configureInitialIceChoice(run, fixedRoute);
+  run.admittedSpectators = new Set(
+    [...room.lobby.spectators.keys()].filter(
+      (id) => room.lobbyClients.has(id) && !seatedClients.has(id),
+    ),
+  );
+  // Bind this run to the admitted members, not reusable public client IDs.
+  run.memberIds = new Map(
+    [...seatedClients, ...run.admittedSpectators].map((id) => [
+      id,
+      roomDirectory.memberIdFor(roomId, id),
+    ]),
+  );
+  if (roomId.startsWith('th09mp-')) {
+    run.th09Rated = !room.lobby.unrated;
+    const players = run.lobbyClientIds.map((id) => room.lobbyClients.get(id)?.accountIdentity?.userId ?? null);
+    bindTh09Duel(room, run, players);
+  } else if (roomId.startsWith('th075mp-')) {
+    bindTh09Duel(room, run);
+  }
+  clearSpectatorHistory(run);
+  startSpectatorGrace(roomId, room, String(room.lobby.startSerial), run);
+  const snapshot = lobbySnapshot(room);
+  snapshot.spectatorCount = run.admittedSpectators.size;
+  broadcastLobby(room, { type: 'start', serial: room.lobby.startSerial, room: snapshot });
+}
+
+const restartVoteMs = 20_000;
+const restartCountdownMs = 3_000;
+const restartResultMs = 5_000;
+
+function restartSeats(room, run) {
+  if (!room.multiplayer || room.lobby.phase !== 'running' || !run || run.ended ||
+      run.returnedLobbyClients.size || run.releasedPlayers?.size || run.disconnectedPlayers?.size) return null;
+  const seats = room.lobby.seats.slice(0, room.lobby.playerCount);
+  if (seats.length !== run.lobbyClientIds?.length || seats.some((seat, player) =>
+    !seat || seat.clientId !== run.lobbyClientIds[player] ||
+    room.lobbyClients.get(seat.clientId)?.readyState !== WebSocket.OPEN ||
+    run.memberIds.get(seat.clientId) !== roomDirectory.memberIdFor(room.id, seat.clientId) ||
+    (run.clients.get(player)?.readyState !== WebSocket.OPEN &&
+     run.signalClients.get(player)?.readyState !== WebSocket.OPEN))) return null;
+  return seats;
+}
+
+function finishRestartVote(room, run, status) {
+  const vote = run?.restartVote;
+  if (!vote || !['voting', 'countdown'].includes(vote.status)) return;
+  clearTimeout(vote.timer);
+  vote.status = status;
+  vote.deadline = Date.now() + restartResultMs;
+  vote.timer = setTimeout(() => {
+    delete run.restartVote;
+    if (room.runs.get(String(room.lobby.startSerial)) === run) broadcastLobby(room);
+  }, restartResultMs).unref();
+  broadcastLobby(room);
+}
+
+function handleRestartVote(room, clientId, seat, message) {
+  if (!clientId) return;
+  const serial = room.lobby.startSerial;
+  if (message.serial !== serial) return;
+  const run = room.runs.get(String(serial));
+  const seats = restartSeats(room, run);
+  if (seats?.[seat]?.clientId !== clientId) return;
+
+  if (message.type === 'restart-request') {
+    if (run.restartVote) return;
+    const vote = {
+      id: randomUUID(),
+      status: 'voting',
+      deadline: Date.now() + restartVoteMs,
+      accepted: [],
+      timer: setTimeout(() => finishRestartVote(room, run, 'expired'), restartVoteMs).unref(),
+    };
+    run.restartVote = vote;
+    broadcastLobby(room);
+    return;
+  }
+
+  const vote = run.restartVote;
+  if (!vote || vote.id !== message.id || vote.status !== 'voting' ||
+      typeof message.accept !== 'boolean' || vote.accepted.includes(seat)) return;
+  if (Date.now() >= vote.deadline) {
+    finishRestartVote(room, run, 'expired');
+    return;
+  }
+  if (!message.accept) {
+    finishRestartVote(room, run, 'rejected');
+    return;
+  }
+  vote.accepted.push(seat);
+  if (vote.accepted.length === seats.length) {
+    clearTimeout(vote.timer);
+    vote.status = 'countdown';
+    vote.deadline = Date.now() + restartCountdownMs;
+    vote.timer = setTimeout(() => {
+      if (room.lobby.startSerial !== serial || run.restartVote !== vote || vote.status !== 'countdown') return;
+      const activeSeats = restartSeats(room, run);
+      if (!activeSeats) {
+        finishRestartVote(room, run, 'cancelled');
+        return;
+      }
+      delete run.restartVote;
+      // Players and spectators release the previous run as they switch to the
+      // new serial. A relay socket closing during that handoff is expected.
+      run.ended = true;
+      room.lobby.inputDelay = run.initialInputDelay;
+      room.lobby.timing = null;
+      startLobbyRun(room, activeSeats, run.runtimeGeneration, serial);
+    }, restartCountdownMs).unref();
+  }
+  broadcastLobby(room);
+}
+
 function lobbySnapshot(room) {
+  const run = room.lobby.phase === 'lobby' ? null : room.runs.get(String(room.lobby.startSerial));
+  const vote = run?.restartVote;
+  const restartAvailable = !!restartSeats(room, run);
   const spectators = [...room.lobby.spectators.entries()]
     .filter(([clientId]) => room.lobbyClients.has(clientId))
     .map(([clientId, name]) => ({ clientId, name, profile: publicRoomProfile(room, clientId) }));
@@ -1581,6 +1759,12 @@ function lobbySnapshot(room) {
     ...(room.lobby.phase !== 'lobby' && room.runs.get(String(room.lobby.startSerial))?.runtimeGeneration
       ? {runtimeGeneration: room.runs.get(String(room.lobby.startSerial)).runtimeGeneration} : {}),
     startSerial: room.lobby.startSerial,
+    restartAvailable,
+    ...(run?.restartFrom ? {restartFrom: run.restartFrom} : {}),
+    ...(vote ? {restartVote: {
+      id: vote.id, status: vote.status, accepted: vote.accepted,
+      remainingMs: Math.max(0, vote.deadline - Date.now()),
+    }} : {}),
     spectators,
     spectatorCount: spectators.length,
     ...((process.env.EAGLER_NETPLAY_TH09_SPECTATOR_TIMELINE === '1' && room.id.startsWith('th09mp-')) ||
@@ -1674,6 +1858,9 @@ function invalidateLobbyReady(room) {
 
 function resetLobbyAfterRun(room) {
   if (room.lobby.phase === 'lobby') return;
+  const run = room.runs.get(String(room.lobby.startSerial));
+  clearTimeout(run?.restartVote?.timer);
+  if (run) delete run.restartVote;
   room.lobby.phase = 'lobby';
   clearExpiredLobbySeats(room);
   roomDirectory.activity(room);
@@ -1864,14 +2051,12 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
     previous.close(1000, 'lobby reconnected');
   room.lobbyClients.set(clientId, socket);
   console.log(`LOBBY JOIN room=${roomId} client=${clientId} peers=${room.lobbyClients.size}`);
-  const swarmProbeWorkers = () => room.lobby.playerCount === 2 && swarmAvailable
-    ? swarmWorkers.current().slice(0, 24) : [];
   const routeProbes = new Map();
   socket.routeProbes = routeProbes;
   sendLobby(socket, {
     type: 'state',
     room: lobbySnapshot(room),
-    roomDirectory: { version: 1, controlModes: true, runtimeVersions: true, runReturn: true, globalRoomCodes: !!code },
+    roomDirectory: { version: 1, controlModes: true, runtimeVersions: true, runReturn: true, restartVote: true, globalRoomCodes: !!code },
     roomActions: 1,
     roomNames: !!nicknameService,
     accountChallenge: socket.accountChallenge,
@@ -1879,7 +2064,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
     roomProbe: {
       swarmPings: swarmAvailable,
       iceServers: iceServersFor(roomId, 'lobby-probe', 0, false, undefined, stunUrls, false),
-      swarm: swarmProbeWorkers().map(node => ({
+      swarm: swarmProbeWorkers(room).map(node => ({
         id: node.id,
         iceServers: iceServersFor(roomId, 'lobby-swarm', 0, true, node.id, []),
       })),
@@ -1979,7 +2164,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
     if (message.type === 'swarm-pings') {
       if (room.lobby.phase !== 'lobby' || room.lobbyClients.get(clientId) !== socket || lobbySeatOf(room, clientId) < 0 ||
           !Array.isArray(message.samples) || message.samples.length > 24) return;
-      const workers = new Map(swarmProbeWorkers().map(worker => [worker.id, worker.ip]));
+      const workers = new Map(swarmProbeWorkers(room).map(worker => [worker.id, worker.ip]));
       const samples = new Map();
       for (const sample of message.samples) {
         if (!sample || !workers.has(sample.id) || workers.get(sample.id) !== sample.ip ||
@@ -2007,7 +2192,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
           .filter((seat) => seat && room.lobbyClients.has(seat.clientId))
           .map((seat) => seat.clientId),
       );
-      const workers = new Set(swarmProbeWorkers().map(node => 'swarm-' + node.id));
+      const workers = new Set(swarmProbeWorkers(room).map(node => 'swarm-' + node.id));
       if (message.type === 'room-probe-report') {
         if (message.to === clientId || !onlinePeers.has(message.to) || !(message.lane === 'turn' || workers.has(message.lane)))
           return;
@@ -2183,6 +2368,10 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
     }
 
     const seat = lobbySeatOf(room, clientId);
+    if (message.type === 'restart-request' || message.type === 'restart-vote') {
+      handleRestartVote(room, clientId, seat, message);
+      return;
+    }
     if (message.type === 'run-returned') {
       const run = room.runs.get(String(message.serial));
       if (!Number.isSafeInteger(message.serial) || message.serial <= 0 ||
@@ -2190,6 +2379,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
           !run?.lobbyClientIds || run.lobbyClientIds[seat] !== clientId ||
           run.memberIds?.get(clientId) !== memberId || roomDirectory.memberIdFor(roomId, clientId) !== memberId) return;
       run.returnedLobbyClients.add(clientId);
+      finishRestartVote(room, run, 'cancelled');
       // Logical return is independent of the transports that still echo the
       // final input ACK and serve completed history to slower spectators.
       if (run.lobbyClientIds.every(id => run.returnedLobbyClients.has(id))) resetLobbyAfterRun(room);
@@ -2740,76 +2930,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       room.lobby.timing = null;
       if (room.th15) room.lobby.predictionLimit = rollback ? 12 : 0;
       else if (configurablePredictionLimit != null) room.lobby.predictionLimit = predictionLimit;
-      room.lobby.phase = 'starting';
-      room.lobby.startedAt = Date.now();
-      room.lobby.startSerial++;
-      const run = getRun(room, String(room.lobby.startSerial));
-      run.lobbyClientIds = activeSeats.map((entry) => entry.clientId);
-      const seatedClients = new Set(activeSeats.map((entry) => entry.clientId));
-      run.playerCount = room.lobby.playerCount;
-      run.rtcReplacementAllowed = activeSeats.length === 2 && activeSeats.some(seat => seat.nativeRuntime);
-      run.adaptiveTurn = run.playerCount === 2 && iceServersFor(roomId, String(room.lobby.startSerial), 0, false, undefined, []).length > 0;
-      run.runtimeGeneration = runtimeGeneration;
-      const routes = startupRoutes();
-      const fixedRoute = activeSeats.map(entry => entry.startupRoute).find(route => route !== 'auto' && routes.includes(route));
-      run.swarm = swarmAvailable && activeSeats.some(prefersSwarm);
-      const available = run.swarm ? swarmProbeWorkers() : [];
-      let preferredPath, estimatedWorker;
-      if (available.length && activeSeats.length === 2 && !activeSeats.some(seat => seat.swarmWorkerManual)) {
-        const left = room.lobbyClients.get(activeSeats[0].clientId);
-        const right = room.lobbyClients.get(activeSeats[1].clientId);
-        const reports = (socket, peer) => new Map([...socket?.routeProbes ?? []].filter(([, report]) => report.peer === peer));
-        const leftReports = reports(left,right), rightReports = reports(right,left);
-        const now = Date.now();
-        const ranked = rankSwarmCandidates(available, leftReports, rightReports, now, [left?.swarmPings, right?.swarmPings]);
-        run.adaptiveSwarmWorkers = ranked.map(candidate => candidate.worker);
-        const ordinaryTurnAvailable = iceServersFor(roomId, String(room.lobby.startSerial), 0, false, undefined, []).length > 0;
-        preferredPath = selectSwarmRoute(ranked, ordinaryTurnAvailable);
-        run.surveyInitialSwarm = preferredPath == null;
-        if (ranked[0]?.measuredEndpoints) estimatedWorker = ranked[0].worker;
-        if (preferredPath?.mode === 'turn') run.swarm = false;
-      }
-      run.turnMode = run.swarm ? 'swarm' : preferredPath?.mode === 'turn' ? 'first-party' : undefined;
-      if (run.swarm) {
-        const workerFor = (entry, seat) => prefersSwarm(entry, seat) && available.some(node => node.id === entry.swarmWorker)
-          ? entry.swarmWorker : undefined;
-        const preferred = activeSeats.map(workerFor);
-        const defaultWorker = preferredPath?.worker ?? estimatedWorker ?? preferred.find(worker => worker != null) ?? available[0]?.id;
-        run.swarmWorkers = run.adaptiveSwarmWorkers?.length ? activeSeats.map(() => defaultWorker)
-          : preferred.map(worker => worker ?? defaultWorker);
-        if ((!fixedRoute || fixedRoute === 'swarm') && swarmAccessToken && activeSeats.length === 2) {
-          const native = activeSeats.findIndex(seat => seat.nativeRuntime && seat.swarmDirect);
-          if (native !== -1) {
-            run.swarmDirectPlayer = native;
-            run.swarmGrant = allocateDesktopSwarm(run);
-          }
-        }
-      }
-      if (fixedRoute) configureInitialIceChoice(run, fixedRoute);
-      run.admittedSpectators = new Set(
-        [...room.lobby.spectators.keys()].filter(
-          (id) => room.lobbyClients.has(id) && !seatedClients.has(id),
-        ),
-      );
-      // Bind this run to the admitted members, not reusable public client IDs.
-      run.memberIds = new Map(
-        [...seatedClients, ...run.admittedSpectators].map((id) => [
-          id,
-          roomDirectory.memberIdFor(roomId, id),
-        ]),
-      );
-      if (roomId.startsWith('th09mp-')) {
-        run.th09Rated = !room.lobby.unrated;
-        const players = run.lobbyClientIds.map((id) => room.lobbyClients.get(id)?.accountIdentity?.userId ?? null);
-        bindTh09Duel(room, run, players);
-      } else if (roomId.startsWith('th075mp-')) {
-        bindTh09Duel(room, run);
-      }
-      clearSpectatorHistory(run);
-      startSpectatorGrace(roomId, room, String(room.lobby.startSerial), run);
-      const snapshot = lobbySnapshot(room);
-      snapshot.spectatorCount = run.admittedSpectators.size;
-      broadcastLobby(room, { type: 'start', serial: room.lobby.startSerial, room: snapshot });
+      startLobbyRun(room, activeSeats, runtimeGeneration);
       return;
     }
     sendLobby(socket, { type: 'error', error: 'unknown lobby message' });
@@ -2818,6 +2939,8 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
   socket.on('close', (code, reason) => {
     if (room.lobbyClients.get(clientId) === socket) {
       room.lobbyClients.delete(clientId);
+      if (lobbySeatOf(room, clientId) >= 0)
+        finishRestartVote(room, room.runs.get(String(room.lobby.startSerial)), 'cancelled');
       listenTogether?.disconnect(room, clientId);
       const spectatorChanged = room.lobby.spectators.delete(clientId);
       const deliberateLeave = code === 1000 && String(reason || '') === 'leave room';
@@ -2963,6 +3086,7 @@ function releaseMemberTransports(roomId, clientId) {
     const player = run.lobbyClientIds?.indexOf(clientId) ?? -1;
     if (player >= 0) {
       (run.releasedPlayers ??= new Set()).add(player);
+      finishRestartVote(room, run, 'cancelled');
       run.clients.get(player)?.close(4008, 'membership released');
       run.signalClients.get(player)?.close(4008, 'membership released');
     }
@@ -3213,6 +3337,11 @@ server.on('connection', (socket, request) => {
     else if (!acceptRelayMessage(socket, data, stageInitializer ? acceptStageInitializer : acceptGameplay)) return;
     if (!isBinary) {
       let message; try { message = JSON.parse(String(data)); } catch {}
+      if (message?.type === 'restart-request') {
+        if (run.clients.get(player) === socket)
+          handleRestartVote(room, run.lobbyClientIds?.[player], player, {type: 'restart-request', serial: Number(runId)});
+        return;
+      }
       if (roomId.startsWith('th09mp-') && message?.type === 'th09-match') {
         if (run.clients.get(player) === socket) acceptTh09PlayerReport(room, run, runId, player, message);
         return;

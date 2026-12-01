@@ -25,6 +25,7 @@ const relayRoleParams = Object.freeze([
   "prankMode",
   "difficulty",
   "runtimeGeneration",
+  "restartVote",
 ]);
 
 export interface MultiplayerLobbyRelayUrl {
@@ -109,6 +110,7 @@ export function buildMultiplayerGameplayRelayUrl(
     role,
     memberId,
     runtimeGeneration,
+    restartVote,
   }: {
     product: string;
     roomCode: string;
@@ -116,6 +118,7 @@ export function buildMultiplayerGameplayRelayUrl(
     role: MultiplayerGameplayRelayRole;
     memberId?: string;
     runtimeGeneration?: string;
+    restartVote?: boolean;
   },
 ): string {
   const url = relayUrl(baseUrl);
@@ -123,6 +126,7 @@ export function buildMultiplayerGameplayRelayUrl(
   url.searchParams.set("room", multiplayerTransportRoomId(product, roomCode));
   url.searchParams.set("run", String(Math.max(0, Math.trunc(Number(runId) || 0))));
   if (memberId) url.searchParams.set("member", memberId);
+  if (restartVote) url.searchParams.set("restartVote", "1");
   if (runtimeGeneration) {
     if (!/^[a-f0-9]{64}$/.test(runtimeGeneration)) throw new TypeError('invalid Runtime generation');
     url.searchParams.set('runtimeGeneration', runtimeGeneration);

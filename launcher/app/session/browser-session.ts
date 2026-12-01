@@ -203,6 +203,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
   let roomPreload: {product: ProductId; epoch: number; prepared: PreparedGame} | null = null;
   let roomPreloadTask: Promise<unknown> = Promise.resolve();
   let roomLeaveTask: Promise<void> | null = null;
+  let returningForRestart = false;
   let replayRoomEpoch: number | null = null;
   function retireChangedSettings() {
     const owner = runtime, current = owner?.getSnapshot();
@@ -695,10 +696,14 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
       if (ownsPresentation && message.event === 'first-frame' && runtime?.getSnapshot().firstFrame) {reportGameLoaded(); transfer.launchAcknowledged();}
       if (message.event === 'network-request') titleNetwork.open();
       if (message.event === 'runtime-info' && message.netplayTiming) {calibration.record(message.netplayTiming, runtime!.getSnapshot().epoch ?? 0); roomSession?.service.acceptMeasuredTiming(message.netplayTiming);}
+      if (!context.fileOnly && message.event === 'runtime-info' && message.netplayRestartRequested === true) {
+        const url = runtime?.getLauncherControlContext()?.options?.netplayUrl;
+        if (url) roomSession?.service.requestRestart(undefined, Number(new URL(url, baseUrl).searchParams.get('run')));
+      }
       if (message.event === 'runtime-info' && (message.th09Match || message.th03Match || message.th075Match))
         roomSession?.service.acceptTh09Match(message.th09Match || message.th03Match || message.th075Match);
       if (message.event === 'notice' && typeof message.message === 'string' && message.message) feedback.toast(message.message);
-      if (message.event === 'room-menu' && runtime?.getSnapshot().roomPreview && !runtime.getSnapshot().launched) {
+      if (message.event === 'room-menu' && !returningForRestart && runtime?.getSnapshot().roomPreview && !runtime.getSnapshot().launched) {
         void nativeTouch.exitPlayerFullscreen().catch(reportError);
         activeSettings = null; transfer.hide(); startupError.close();
         publish({playerOpen:false,touchHelpOpen:false,startupError:null,roomLaunchStage:null,spectatorViewer:false});
@@ -972,16 +977,21 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
   }
   async function launchRoom(context: RoomLaunchContext) {
     const fromTitle = snapshot.th09NetworkOverlayOpen;
+    let coldRestart = false;
     if (!fromTitle) {
       await roomPreloadTask;
+      if (roomLeaveTask || !context.isCurrent()) throw new RuntimeSessionSupersededError();
       const retained = requiredRuntime().getSnapshot();
+      coldRestart = context.restarting === true && !retained.roomReturnSupported;
       if (retained.launched && retained.roomReturnSupported && retained.game === gameIdForProduct(context.product) && retained.runtimeVariant === 'multiplayer') {
-        await requiredRuntime().returnToRoom();
+        returningForRestart = context.restarting === true;
+        try { await requiredRuntime().returnToRoom(); }
+        finally { returningForRestart = false; }
         if (!context.isCurrent()) throw new RuntimeSessionSupersededError();
       }
       const current = requiredRuntime().getSnapshot(), preloaded = roomPreload;
       const retainedTitle = current.roomPreview && current.game === gameIdForProduct(context.product) && current.runtimeVariant === 'multiplayer';
-      if (current.phase !== 'prepared' || (!retainedTitle && (!preloaded || preloaded.product !== context.product || preloaded.epoch !== current.epoch))) {
+      if (!coldRestart && (current.phase !== 'prepared' || (!retainedTitle && (!preloaded || preloaded.product !== context.product || preloaded.epoch !== current.epoch)))) {
         // Never replace a missing/stale native preload with a cold launch after
         // synchronized Start. Return the room to its preparation gate instead.
         roomSession?.service.resourcesChanged();
@@ -990,7 +1000,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     }
     // Native title previews already completed this consent before room-ready;
     // never put a fresh dialog between synchronized Start and network binding.
-    if (context.snapshot.seat != null && roomMusicConsentEpoch !== requiredRuntime().getSnapshot().epoch) {
+    if (!context.restarting && context.snapshot.seat != null && roomMusicConsentEpoch !== requiredRuntime().getSnapshot().epoch) {
       if (!await confirmMusicWarnings()) return;
       roomMusicConsentEpoch = requiredRuntime().getSnapshot().epoch;
     }
@@ -1004,7 +1014,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
       titleNetwork.close(false);
     }
     requiredNavigation().closeRoomPanel(); requiredNavigation().closeRoomSettings();
-    await showRoomPlayer(context, !context.snapshot.spectatorRequested, context.snapshot.seat != null);
+    await showRoomPlayer(context, !context.restarting && !context.snapshot.spectatorRequested, !context.restarting && context.snapshot.seat != null);
     const owner = requiredRuntime(), preloaded = roomPreload;
     const current = owner.getSnapshot();
     if (current.phase === 'prepared' && current.epoch !== null &&
@@ -1016,7 +1026,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
       if (preloaded?.epoch === current.epoch) void preloaded.prepared.startBackground().catch(reportError);
       // The prepared plan and permanent iframe remain the room's title owner.
       transfer.launchAcknowledged(); feedback.playerStatus(t('runtime.ready')); frame?.focus({preventScroll: true});
-    } else if (fromTitle) await configuredLaunch(context.product, {signal: context.signal, multiplayer: {kind: 'room', options: context.runtimeOptions}, awaitFirstFrame: true, throwErrors: true});
+    } else if (fromTitle || coldRestart) await configuredLaunch(context.product, {signal: context.signal, multiplayer: {kind: 'room', options: context.runtimeOptions}, awaitFirstFrame: true, throwErrors: true});
     else throw new Error(t('room.resourcesUnavailable'));
     if (!context.isCurrent()) throw new RuntimeSessionSupersededError();
     publish({roomLaunchStage: 'path'});

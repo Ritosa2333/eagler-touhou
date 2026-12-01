@@ -24,6 +24,7 @@ before(async () => {
     export * from './app/components/room/index.ts';
     export * from './app/components/room/RoomMusic.tsx';
     export * from './app/components/room/RoomPanel.tsx';
+    export * from './app/components/room/RoomRestartVote.tsx';
     export * from './app/components/room/presentation.ts';
     export * from './app/components/launcher/OptionsPanel.tsx';
     export * from './app/components/launcher/products.ts';
@@ -680,6 +681,42 @@ test('seated players may enter the spectator lounge before start, never during a
   await f.receive({phase:'running'});
   assert.equal(n('#mpSpectatorJoin').hidden, true);
   const count = f.socket.sent.length; await act(() => f.service.spectate()); assert.equal(f.socket.sent.length, count);
+});
+
+test('the room opens a restart vote, submits consent, and launches the authorized successor once', async () => {
+  const f = await fixture().live();
+  const seats = [{clientId: f.id, name: 'Host', loadout: 0}, {clientId: 'peer12345', name: 'Guest', loadout: 1}];
+  const state = {playerCount: 2, difficulty: 1, inputDelay: 0, seats, phase: 'starting', startSerial: 1};
+  const send = message => act(() => f.socket.emit('message', {data: JSON.stringify(message)}));
+  await act(() => f.preparations[0].resolve());
+  await send({type: 'state', roomDirectory: {version: 1, restartVote: true}, room: state});
+  assert.equal(f.events.filter(([type]) => type === 'launch').length, 1);
+  f.runtimeState.launched = true;
+  const running = {...state, phase: 'running', restartAvailable: true};
+  await send({type: 'state', room: running});
+  await mountRoom(f, {context: {...defaultContext, launched: true, previewReady: true}});
+  await click('[aria-label="Request a restart"]');
+  assert.deepEqual(f.socket.sent.at(-1), {type: 'restart-request', serial: 1});
+  const vote = {id: 'b5fb122b-6d20-4e6f-a43a-62d381ee52b5', status: 'voting', accepted: [], remainingMs: 20_000};
+  await send({type: 'state', room: {...running, restartVote: vote}});
+  const options = {vote, deadline: Date.now() + vote.remainingMs, playerCount: 2, localSeat: 0, canVote: true,
+    onVote: f.service.requestRestart};
+  const overlay = await mount(owners.RoomRestartVote, options);
+  await act(() => [...overlay.container.querySelectorAll('button')].find(button => button.textContent === 'Agree').click());
+  assert.deepEqual(f.socket.sent.at(-1), {type: 'restart-vote', serial: 1, id: vote.id, accept: true});
+  await overlay.update({localSeat: null});
+  assert.equal(overlay.container.querySelectorAll('button').length, 0);
+
+  const start = {type: 'start', serial: 2, room: {...state, startSerial: 2, restartFrom: 1}};
+  await send(start);
+  await send(start);
+  const launches = f.events.filter(([type]) => type === 'launch');
+  assert.equal(launches.length, 2);
+  assert.equal(launches[1][1].restarting, true);
+  const url = new URL(launches[1][1].runtimeOptions.netplayUrl);
+  assert.equal(url.searchParams.get('run'), '2');
+  assert.equal(url.searchParams.get('restartVote'), '1');
+  assert.equal(f.service.getSnapshot().room.restartVote, null);
 });
 
 for (const product of ['th12mp', 'th15mp']) test(`${product} defaults to rollback and permits pure delay`, async () => {
