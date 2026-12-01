@@ -16,7 +16,7 @@ const {outputFiles} = await build({
     import {createRoot} from 'react-dom/client';
     import {LocaleProvider} from './app/i18n';
     import {AppLink} from './app/components/launcher/AppLink';
-    import {SocialSection, SocialProvider, profileSocialTab} from './app/components/launcher/SocialSection';
+    import {SocialSection, SocialProvider, SocialFollowControl, profileSocialTab} from './app/components/launcher/SocialSection';
     import './app/components/launcher/profile-preview.css';
     import './app/ui/patterns.css';
     function Page() {
@@ -27,7 +27,10 @@ const {outputFiles} = await build({
           <SocialSection username="alice" tab={tab}/>
         </SocialProvider>
       </main>;
-      return <AppLink id="profile-back" href="/u/alice?social=friends" replace returnToEntry>Back</AppLink>;
+      return <main>
+        <AppLink id="profile-back" href="/u/alice?social=friends" replace returnToEntry>Back</AppLink>
+        {pathname === '/u/youmu' && <SocialProvider username="youmu" includeLists={false}><SocialFollowControl username="youmu"/></SocialProvider>}
+      </main>;
     }
     createRoot(document.querySelector('#root')).render(
       <BrowserRouter><LocaleProvider locale="en"><Page/></LocaleProvider></BrowserRouter>
@@ -36,11 +39,16 @@ const {outputFiles} = await build({
 });
 const files = new Map(outputFiles.map(file => [file.path.endsWith('.css') ? '/friends-fixture.css' : '/friends-fixture.js', file.contents]));
 const profiles = {
-  marisa: {username: 'marisa', nickname: '霧雨 魔理沙'},
+  marisa: {username: 'marisa', nickname: 'Youmu（好友昵称）'},
   youmu: {username: 'youmu', nickname: 'Youmu Konpaku'},
+  reimu: {username: 'reimu', nickname: 'Reimu', regionCode: 'JP', countryCode: 'US'},
+  reisen: {username: 'reisen', nickname: 'Reisen', countryCode: 'SG'},
+  sanae: {username: 'sanae', nickname: 'Sanae'},
 };
 const reads = [];
-const server = createServer((request, response) => {
+const followWrites = [];
+let followingYoumu = false;
+const server = createServer(async (request, response) => {
   const url = new URL(request.url, 'http://friends-fixture.invalid');
   if (files.has(url.pathname)) {
     response.setHeader('Content-Type', url.pathname.endsWith('.css') ? 'text/css' : 'text/javascript');
@@ -50,8 +58,21 @@ const server = createServer((request, response) => {
     response.setHeader('Content-Type', 'application/json');
     reads.push(url.pathname + url.search);
     if (url.pathname === '/api/ready') return response.end(JSON.stringify({ready: true}));
+    if (url.pathname === '/api/v1/profiles/youmu/social') return response.end(JSON.stringify({
+      visible: true, following: followingYoumu, friends: [], followingUsers: [], followers: [],
+    }));
+    if (url.pathname === '/api/v1/me/following' && request.method === 'POST') {
+      let body = '';
+      for await (const chunk of request) body += chunk;
+      const intent = JSON.parse(body);
+      followWrites.push(intent);
+      followingYoumu = intent.follow;
+      return response.end(JSON.stringify({following: followingYoumu}));
+    }
     if (url.pathname === '/api/v1/profiles/alice/social') return response.end(JSON.stringify({
-      visible: true, following: null, friends: [profiles.marisa], followingUsers: [], followers: [],
+      visible: true, following: null, friends: [profiles.marisa],
+      followingUsers: [{username: 'reisen', nickname: 'Reisen'}],
+      followers: [{username: 'reimu', nickname: 'Reimu'}, profiles.sanae],
     }));
     const username = url.pathname.split('/').at(-1);
     if (Object.hasOwn(profiles, username)) return response.end(JSON.stringify(profiles[username]));
@@ -68,6 +89,8 @@ let browser;
 try {
   browser = await puppeteer.launch({headless: true, executablePath: await findChromiumExecutable()});
   for (const width of [1024, 320]) {
+    followingYoumu = false;
+    const firstRead = reads.length;
     const page = await browser.newPage();
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
@@ -93,8 +116,9 @@ try {
       await page.locator(input).fill(term);
       await page.keyboard.press('Enter');
     }
-    await search('霧雨');
-    await page.waitForSelector(results + ' a[href="/u/marisa?lang=en"]');
+    await search('Youmu');
+    await page.waitForSelector(results + ' a[href="/u/youmu?lang=en"]');
+    assert.equal(await page.$(results + ' a[href="/u/marisa?lang=en"]'), null, 'a matching friend nickname does not replace the server result');
     await search('@Youmu');
     assert.ok((await page.waitForSelector(results + ' a[href="/u/youmu?lang=en"]')));
     assert.ok(reads.includes('/api/v1/profiles/youmu?media=urls'));
@@ -102,6 +126,10 @@ try {
     await page.click(results + ' a');
     await page.waitForSelector('#profile-back');
     assert.equal(page.url(), origin + '/u/youmu?lang=en');
+    await page.waitForSelector('button[aria-pressed="false"]', {visible: true});
+    await page.click('button[aria-pressed="false"]');
+    await page.waitForSelector('button[aria-pressed="true"]');
+    assert.deepEqual(followWrites.at(-1), {username: 'youmu', follow: true});
     await page.click('#profile-back');
     await page.waitForSelector(results + ' a[href="/u/youmu?lang=en"]');
     assert.equal(await page.$eval(input, field => field.value), '@Youmu');
@@ -120,10 +148,24 @@ try {
     await page.click('.profile-social-tabs a[href*="social=followers"]');
     await page.waitForSelector('.profile-social-tabs a[aria-current="page"][href*="social=followers"]');
     assert.equal(await page.$(trigger), null);
+    const waitForCountry = (username, label, hasFlag) => page.waitForFunction((user, country, flag) => {
+      const row = document.querySelector(`.profile-social-users a[href^="/u/${user}?"]`)?.closest('.profile-social-user');
+      const metadata = row?.querySelector('.launcher-identity-meta > span:last-child');
+      return metadata?.lastChild?.textContent === country && !!metadata.querySelector('.country-flag svg') === flag;
+    }, {timeout: 5000}, username, label, hasFlag);
+    const assertSocialCountry = async (username, label) => {
+      await waitForCountry(username, label, true);
+      assert.equal(reads.slice(firstRead).filter(path => path === '/api/v1/profiles/' + username + '?media=urls').length, 1,
+        'location and avatar share one public profile request per page');
+    };
+    await assertSocialCountry('reimu', 'Japan');
+    await waitForCountry('sanae', 'Unknown', false);
+    await page.click('.profile-social-tabs a[href*="social=following"]');
+    await assertSocialCountry('reisen', 'Singapore');
     assert.deepEqual(errors, []);
     await page.close();
   }
-  console.log('PASS: friends player search, profile return, request states, and narrow layout');
+  console.log('PASS: server account search, follow a new player, profile return, and public locations in followers and following');
 } finally {
   await browser?.close();
   await new Promise(done => server.close(done));
