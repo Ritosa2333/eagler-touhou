@@ -370,7 +370,7 @@ inline void digest_value(Digest64& d, const StageEnemy& v) {
         d.f32(value);
     d.f32(v.spirit_accum);
     d.i32(v.spirit_threshold);
-    d.i32(v.hit_anim_timer);
+    digest_value(d, v.hit_anim_timer);
     d.i32(v.hit_feedback_cooldown);
     d.i32(v.hit_sound);
     d.boolean(v.periodic_flash);
