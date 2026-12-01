@@ -47,7 +47,12 @@ int AnmVm::tick(Rng& rng,float rate){
     return execute_instructions(rng,rate);
 }
 // Do not merge the decoder back into the per-particle waiting path under LTO.
-__attribute__((noinline)) int AnmVm::execute_instructions(Rng& rng,float rate){
+#if defined(_MSC_VER)
+__declspec(noinline)
+#else
+__attribute__((noinline))
+#endif
+int AnmVm::execute_instructions(Rng& rng,float rate){
     interpolators.invalidate();
     auto fail=[&](const char* reason){error=reason;return -1;};
     auto jump=[&](u32 offset,i32 time){if(!span(offset,8,script->size()))return false;instruction_offset=i32(offset);timer.set(time);return true;};

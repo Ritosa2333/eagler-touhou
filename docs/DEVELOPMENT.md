@@ -2,7 +2,26 @@
 
 [开发入口](../README.md) · [适配表](../ADAPTATION.md) · [Runtime 契约](../../../launcher/docs/GAME_ADAPTER_CONTRACT.md)
 
-## 构建
+## 原生构建
+
+在本作源码目录使用 [CMake 架构预设](../../../docs/adaptation/build.md#原生目标与数据布局)。`native` 使用当前编译器，交叉编译可选 Linux x86、x64、ARMv7 hard-float、ARM64，或 Windows x86、x64、ARM64。
+
+从仓库根目录准备资源并构建：
+
+```sh
+# 换成存放日文 1.00b th17.dat 的目录
+DATA=/absolute/path/to/th17-data
+node common/tools/cp932.mjs "$DATA/fonts/cp932.bin"
+cp common/fonts/msgothic.ttc "$DATA/msgothic.ttc"
+cd ports/th17
+cmake --preset native
+cmake --build --preset native
+../../artifacts/native/th17/native/touhou17 "$DATA"
+```
+
+`DATA` 使用绝对路径。也可以在数据目录直接启动可执行文件。可选 OGG 放在 `music/`，语言包在 `thcrap/th17/`，存档与录像使用 SDL 返回的用户数据目录 `eagler-touhou/th17`。已安装 Web 运行包的 `fonts/cp932.bin` 可直接共用。桌面入口驱动 SDL 键盘、手柄、音频和 GLES 渲染，逻辑步进沿用 60 Hz。
+
+## Web 构建
 
 使用 Node.js 22.18 以上、Python 3、Emscripten 6.0.9。编译默认读取仓库 `common/` 的键盘与手柄边界，在每次原生模拟采样时消费 Host 映射。TH17 的渲染、原版帧节奏与触控运动轨迹保留本作实现。
 
