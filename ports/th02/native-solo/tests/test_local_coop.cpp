@@ -1,5 +1,4 @@
-#include "encounter_scene.hpp"
-#include "shot_input.hpp"
+#include "confirmed_coop.hpp"
 #include <iostream>
 #include <source_location>
 
@@ -330,6 +329,37 @@ void check_run(const std::filesystem::path &assets){
     check(scene.alive_count()==3&&scene.continues_used==1);
 }
 
+void check_challenge_keep_bullets(const std::filesystem::path &assets){
+    for(bool keep:{false,true}){
+        auto scene=EncounterScene::load(assets,0,0,1,2,0);
+        scene.combat_enabled=scene.survival_enabled=scene.bomb_enabled=true;
+        scene.enable_coop({.count=2,.lives=2,.bombs=0,.shots={0,0,0}});
+        ConfirmedCoop run;
+        run.challenge=true;
+        run.challenge_keep_bullets=keep;
+        ReplaySession session;
+        const auto tick=[&]{
+            const auto step=run.step(scene,session,run.frame,{Bomb,Bomb,0});
+            check(step.consumed_tick&&step.status==ReplayStepStatus::Running);
+        };
+        const auto &p=scene.seat_motion(1);
+        auto &hit=scene.bullet_core.bullets[0];
+        auto &other=scene.bullet_core.bullets[1];
+        hit.flag=other.flag=1;
+        hit.position.fill({std::uint16_t((p.x+12)*16),std::uint16_t((p.y+16)*16)});
+        other.position.fill({48*16,72*16});
+        scene.lasers.slots[0].flag=1;
+        tick();
+        check(scene.seat_life(1).hit&&!scene.seat_life(0).hit&&!scene.bomb.active);
+        check((hit.flag==1)==keep&&(other.flag==1)==keep&&(scene.lasers.slots[0].flag==1)==keep);
+        for(unsigned i=0;i<75;++i)tick();
+        check(run.challenge_counts[0]==0&&run.challenge_counts[1]==1);
+        const auto &life=scene.seat_life(1);
+        check(life.total_misses==1&&life.lives==2&&life.bombs==0&&!life.hit&&!life.game_over);
+        check((hit.flag==1)==keep&&(other.flag==1)==keep&&(scene.lasers.slots[0].flag==1)==keep);
+    }
+}
+
 int main(int argc,char **argv){
     try{
         check_limited_touch();
@@ -342,6 +372,7 @@ int main(int argc,char **argv){
             check_player_view(argv[1]);
             check_focus_view(argv[1]);
             check_run(argv[1]);
+            check_challenge_keep_bullets(argv[1]);
         }
         return 0;
     }catch(const std::exception &error){std::cerr<<error.what()<<'\n';return 1;}

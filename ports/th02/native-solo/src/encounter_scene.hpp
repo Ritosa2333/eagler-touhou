@@ -214,7 +214,9 @@ struct EncounterScene:StageScene {
     bool coop_hit(unsigned seat){
         auto &l=seat_life(seat);
         if(l.game_over||l.hit||l.miss_active||l.invincibility||l.bomb_invincible)return false;
-        l.register_hit();coop->hit_clear=true;return true;
+        l.register_hit();
+        if(!coop_keep_bullets)coop->hit_clear=true;
+        return true;
     }
     void coop_life_award(bool overflow_to_bomb=false){
         for(unsigned i=0;i<seat_count();++i){
@@ -247,7 +249,7 @@ struct EncounterScene:StageScene {
     void publish_extend_sounds(){
         while(observed_extend_sounds<score_core.sound8){++observed_extend_sounds;request_sound(8);}
     }
-    bool coop_challenge=false;
+    bool coop_challenge=false,coop_keep_bullets=false;
     void coop_pickup(unsigned i,unsigned type,int x,int y){
         auto &p=seat_pickups(i);auto &l=seat_life(i);
         const unsigned previous=p.power;
@@ -1188,7 +1190,7 @@ public:
             const auto previous=motion_q4(old),current=motion_q4(b.position[page]);
             if(b.kind==EnemyBulletRequest::Bullet16)depart_pattern(MotionTrack::Bullet,b.pattern,previous,current);
             else departures_.leave(MotionTrack::Bullet,pellet_pattern,previous,current,8,8);
-        },shared_hit,shared_target)){++hit_checks;if(survival_enabled&&!coop)life.register_hit();}
+        },shared_hit,shared_target,!coop_keep_bullets)){++hit_checks;if(survival_enabled&&!coop)life.register_hit();}
         clear_team_hit(page);
         if(effects_enabled){
             sparks.update(page);

@@ -8,10 +8,12 @@ const puppeteer=require('puppeteer-core');
 const base=process.env.PC98_LAUNCHER_URL||'http://127.0.0.1:18326/';
 const seats=Number(process.env.TH02_TEST_SEATS??2);
 const challenge=process.env.TH02_TEST_CHALLENGE==='1',rapidFire=process.env.TH02_TEST_RAPID_FIRE!=='0';
+const keepBullets=process.env.TH02_TEST_KEEP_BULLETS==='1';
 const akyu=process.env.TH02_TEST_AKYU==='1';
 const touch=process.env.TH02_TEST_TOUCH==='1';
 const renderer='SoEW Native';
 assert([2,3].includes(seats));
+assert(!keepBullets||challenge);
 const browser=await puppeteer.launch({executablePath:await findChromiumExecutable(),headless:true,protocolTimeout:60000,
   args:['--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required','--disable-background-timer-throttling','--disable-renderer-backgrounding']});
 const pages=[];
@@ -93,6 +95,14 @@ try {
     (await Promise.all(players.map(async page=>await enabled(page,'#mpReady')&&
       await page.$eval('#mpRoomChallengeToggle',(e,v)=>e.getAttribute('aria-checked')===String(v),challenge)&&
       await page.$eval('#mpTh02RapidFire',(e,v)=>e.getAttribute('aria-checked')===String(v),rapidFire)))).every(Boolean));
+  if(challenge){
+    const toggle='#mpChallengeKeepBullets';
+    await wait('host can set challenge bullet clearing',()=>enabled(host,toggle));
+    assert.equal(await host.$eval(toggle,e=>e.getAttribute('aria-checked')),'false');
+    if(keepBullets)await host.click(toggle);
+    await wait('challenge bullet rule reaches all players',async()=>
+      (await Promise.all(players.map(page=>page.$eval(toggle,(e,v)=>e.getAttribute('aria-checked')===String(v),keepBullets)))).every(Boolean));
+  }else for(const page of players)assert.equal(await page.$('#mpChallengeKeepBullets'),null);
   if(!rapidFire)for(const page of players)assert(await page.$('.room-workspace-meta .room-challenge-on'));
   for(const page of players)await page.click('#mpReady');
   await wait('start match',()=>enabled(host,'#mpStartGame'));
@@ -107,8 +117,9 @@ try {
     if(akyu)assert.equal(options.musicSource,'akyu',JSON.stringify(await page.evaluate(()=>localStorage.getItem('eagler-touhou-game-options-v1-th02'))));
     assert.equal(options.netplayRapidFire,rapidFire);
     assert.equal(options.netplayChallengeMode===true,challenge);
+    assert.equal(options.netplayChallengeKeepBullets===true,keepBullets);
   }
-  console.log('PASS Eagler create, join, seat, ready, '+renderer+' '+seats+'P launch, rapid fire '+(rapidFire?'on':'off')+', challenge '+(challenge?'on':'off'));
+  console.log('PASS Eagler create, join, seat, ready, '+renderer+' '+seats+'P launch, rapid fire '+(rapidFire?'on':'off')+', challenge '+(challenge?'on':'off')+', keep bullets '+(keepBullets?'on':'off'));
 
   const guest=players.at(-1);
   if(touch)await runtime(guest).$eval(gameCanvas,el=>el.focus());
@@ -158,6 +169,7 @@ try {
     await observer.click('#mpSpectatorPreviewJoin');
     await wait('running spectator',()=>received(observer,m=>m.renderer===renderer)&&received(observer,m=>m.event==='first-frame')&&playback(observer)?.position>=120);
     assert.equal(await runtime(observer).evaluate(()=>globalThis.__eaglerPC98Options().netplayRapidFire),rapidFire);
+    assert.equal(await runtime(observer).evaluate(()=>globalThis.__eaglerPC98Options().netplayChallengeKeepBullets===true),keepBullets);
     const pixels=await runtime(observer).$eval('canvas:last-of-type',e=>{
       const data=e.getContext('2d').getImageData(0,0,e.width,e.height).data;
       return data.some((c,i)=>i%4!==3&&c>0);

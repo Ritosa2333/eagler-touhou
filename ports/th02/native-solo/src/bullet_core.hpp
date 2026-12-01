@@ -130,7 +130,8 @@ struct BulletCore {
     using SharedHit=std::function<bool(CollisionPoint,bool)>;
     using SharedTarget=std::function<CollisionPoint(int,int)>;
     bool update(unsigned page,int player_x,int player_y,std::uint32_t stage_frame=0,CollisionFrame *display=nullptr,
-                const BoundaryExit &on_exit={},const SharedHit &shared_hit={},const SharedTarget &shared_target={}){
+                const BoundaryExit &on_exit={},const SharedHit &shared_hit={},const SharedTarget &shared_target={},
+                bool erase_on_hit=true){
         if(page>1)throw std::runtime_error("Invalid bullet page");
         const CollisionPoint player{player_x,player_y};
         if(display)display->sample_player(CollisionSample::Projectile,player);
@@ -147,7 +148,7 @@ struct BulletCore {
             if(erase&&on_exit&&((left&&step[0]<0)||(right&&step[0]>0)||(top&&step[1]<0)||(bottom&&step[1]>0)))on_exit(b,old);
             if(!erase){const bool small=b.kind==EnemyBulletRequest::Pellet;
                 if(capture_bullets)display->bullet({x,y},small);
-                if(shared_hit?shared_hit({x,y},small):(small?pellet_window:bullet_window).contains({x,y})){erase=true;hit=true;}
+                if(shared_hit?shared_hit({x,y},small):(small?pellet_window:bullet_window).contains({x,y})){erase=erase_on_hit;hit=true;}
             }
             if(erase){b.flag=2;++removed;}
         }

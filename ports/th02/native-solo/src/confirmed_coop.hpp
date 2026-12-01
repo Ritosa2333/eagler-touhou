@@ -21,6 +21,7 @@ struct ConfirmedCoop {
     unsigned frame=0;
     std::uint32_t seed=1234;
     bool focus=true,autofire=true,restrict_speed=false,challenge=false,finished=false,paused=false;
+    bool challenge_keep_bullets=false;
     std::array<int,3> challenge_counts{};
     static constexpr unsigned challenge_spares=2;
 
@@ -50,6 +51,7 @@ struct ConfirmedCoop {
         }
         const auto context=replay_tick_context(scene);
         scene.coop_challenge=challenge;
+        scene.coop_keep_bullets=challenge&&challenge_keep_bullets;
         const auto mode=shot_input_mode(autofire,true,context!=NativeReplayContext::Gameplay);
         scene.sound.shot_cadence.set_autofire(autofire);
         for(unsigned seat=0;seat<coop.config.count;++seat){
@@ -81,7 +83,7 @@ struct ConfirmedCoop {
     std::uint64_t digest(const EncounterScene &scene)const{
         replay_session_detail::Digest h;
         const auto &coop=*scene.coop;
-        h.fields(frame,seed,focus,autofire,restrict_speed,challenge,paused,menu_held,challenge_counts,replay_state_digest(scene),coop.input,coop.previous,
+        h.fields(frame,seed,focus,autofire,restrict_speed,challenge,challenge_keep_bullets,paused,menu_held,challenge_counts,replay_state_digest(scene),coop.input,coop.previous,
                  coop.bomb_owner,coop.half_power,coop.fire_held,coop.hit_clear,
                  scene.midboss.damage_taken.sixths(),scene.midboss2.damage_taken.sixths(),
                  scene.midboss4.damage_taken.sixths(),scene.rika.damage_taken.sixths(),

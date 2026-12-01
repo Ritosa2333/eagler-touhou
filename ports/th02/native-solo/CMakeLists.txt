@@ -552,6 +552,7 @@ add_executable(soew-local-coop-tests tests/test_local_coop.cpp
     "${TH98}/src/assets/pi.cpp" "${TH98}/src/assets/rgb.cpp" "${TH98}/src/assets/bfnt.cpp")
 target_compile_features(soew-local-coop-tests PRIVATE cxx_std_23)
 target_include_directories(soew-local-coop-tests PRIVATE "${TH98}/include")
+target_link_libraries(soew-local-coop-tests PRIVATE ${SOEW_ZLIB_TARGET})
 if(MINGW)
     target_link_options(soew-local-coop-tests PRIVATE -static)
 endif()

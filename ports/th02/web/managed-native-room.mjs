@@ -20,7 +20,8 @@ const roomRules=(options,language)=>[
     options.netplayInitialSpares??2,options.netplayInitialBombs??3,
     ...roles.map((_,i)=>options.netplayLoadouts[i]?.shot??0),
     options.netplaySeed>>>0,(options.netplayDisableFocus?0:1)|(options.netplayRapidFire===false?0:2)|
-        (options.netplayDisableCheatMovement?4:0)|(options.netplayChallengeMode?8:0),nativeLanguage(language),
+        (options.netplayDisableCheatMovement?4:0)|(options.netplayChallengeMode?8:0)|
+        (options.netplayChallengeKeepBullets?16:0),nativeLanguage(language),
 ];
 
 export function createNativeRoomPreview(host){
@@ -117,7 +118,8 @@ export function createNativeRoomSpectator(emit,audioLevels){
             if(h?.game!=='02'||h.version!==3||h.spectatorInputOnly!==true||h.tickMs!==tickMs||![2,3].includes(h.players)||
                 h.rules?.length!==11||h.rules[0]!==h.players||![0,5].includes(h.rules[1])||!own(h.rules[2],0,3)||
                 h.rules.slice(3,5).some(v=>!own(v,0,5))||h.rules.slice(5,8).some(v=>!own(v,0,2))||
-                !own(h.rules[8],0,0xffffffff)||!own(h.rules[9],0,15)||!own(h.rules[10],0,3))throw Error('观战开局数据无效');
+                !own(h.rules[8],0,0xffffffff)||!own(h.rules[9],0,31)||((h.rules[9]&24)===16)||
+                !own(h.rules[10],0,3))throw Error('观战开局数据无效');
     }
     return {
         async start({options,music,language}){

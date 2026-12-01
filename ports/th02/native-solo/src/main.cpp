@@ -4836,11 +4836,12 @@ static int start_browser_coop(int count,int stage,int rank,int spare,int stock,i
 }
 extern "C" EMSCRIPTEN_KEEPALIVE int soew_full_start_confirmed_coop(int count,int stage,int rank,int spare,int stock,
     int p1,int p2,int p3,std::uint32_t seed,unsigned rules,int lang,int seat,int music,int local_player_guide){
-    if(rules>15||lang<0||lang>3||seat< -1||seat>=count||music< -1||music>3)return 0;
+    if(rules>31||(rules&24)==16||lang<0||lang>3||seat< -1||seat>=count||music< -1||music>3)return 0;
     auto &app=browser_app;
     app.coop_view_seat=seat<0?std::nullopt:std::optional<unsigned>(seat);
     auto &run=app.confirmed_coop.emplace();
     run.seed=seed;run.focus=(rules&1)!=0;run.autofire=(rules&2)!=0;run.restrict_speed=(rules&4)!=0;run.challenge=(rules&8)!=0;
+    run.challenge_keep_bullets=(rules&16)!=0;
     app.menu.language=soew::Language(lang);
     if(music>=0)app.menu.music=music;
     app.settings_enabled=false;
