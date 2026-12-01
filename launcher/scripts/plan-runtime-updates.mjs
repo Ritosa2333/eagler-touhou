@@ -25,7 +25,7 @@ const catalogPaths = new Set([
 const sourcePath = path => !/(^|\/)(?:docs|tests)(\/|$)|\.(?:md|rst)$/i.test(path);
 const shared = paths.filter(path => sourcePath(path) && (
   (path.startsWith("common/") && !catalogPaths.has(path)) ||
-  /^(?:tools\/build\/|launcher\/(?:lib\/runtime-(?:release|generations|source-plan)\.mjs|scripts\/(?:build-runtime|package-runtime-release)\.mjs))/.test(path)
+  /^(?:tools\/build\/|launcher\/(?:lib\/runtime-(?:release|source-plan)\.mjs|scripts\/(?:build-runtime|package-runtime-release)\.mjs))/.test(path)
 ));
 const contractChanged = previousCatalog.HOST_PROTOCOL !== nextCatalog.HOST_PROTOCOL ||
   !isDeepStrictEqual(previousCatalog.PRODUCT_FEATURE_POLICY, nextCatalog.PRODUCT_FEATURE_POLICY);
