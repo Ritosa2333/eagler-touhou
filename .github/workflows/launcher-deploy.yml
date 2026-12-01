@@ -143,12 +143,13 @@ jobs:
         run: |
           export EAGLER_REACT_BUILD_DIRECTORY="$RUNNER_TEMP/launcher-frontend"
           bun run install:locked
+          node scripts/write-self-host-provenance.mjs --output="$RUNNER_TEMP/launcher-source-provenance.json"
           ln -s "$PWD/node_modules" "$RUNNER_TEMP/node_modules"
           bun --bun run build
           test -s "$EAGLER_REACT_BUILD_DIRECTORY/client/.vite/react-app-shell-graph.json"
           git rev-parse HEAD > "$EAGLER_REACT_BUILD_DIRECTORY/source-revision"
           tar -czf "$RUNNER_TEMP/launcher-frontend.tar.gz" -C "$EAGLER_REACT_BUILD_DIRECTORY" client source-revision
-          node scripts/package-frontend-publisher.mjs "$RUNNER_TEMP/publisher/bundle"
+          node scripts/package-frontend-publisher.mjs "$RUNNER_TEMP/publisher/bundle" "$RUNNER_TEMP/launcher-source-provenance.json"
           tar -czf "$RUNNER_TEMP/launcher-source.tar.gz" -C "$RUNNER_TEMP/publisher" bundle
       - uses: actions/upload-artifact@v4
         with:
