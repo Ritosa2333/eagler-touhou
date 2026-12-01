@@ -43,6 +43,7 @@ public:
     bool freezePerfect(std::span<const bullet::Birth> bullets,PerfectFreezeResult& result,std::string& error);
     bool tickAnimations(std::string& error);
     bool shatterPerfect(std::string& error);
+    bool hasObjects() const { return stats_.objects != 0; }
     Statistics statistics() const;
     std::vector<IceObjectState> objects() const;
     std::vector<Draw> draws() const;

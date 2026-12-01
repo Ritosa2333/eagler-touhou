@@ -339,7 +339,7 @@ bool Host::tick(std::span<const bullet::Birth> bullets,std::span<const laser::Li
             }
             stats_.elapsed=++activation.elapsed;
         }
-        if(!triggered&&!bullets.empty()){
+        if(!triggered&&stats_.objects&&!bullets.empty()){
             // All conversions push to the front with a three-tick delay.
             // List iterators stay valid: a bullet need only see ice that can
             // already contact it, not ice just born earlier in this pass.
