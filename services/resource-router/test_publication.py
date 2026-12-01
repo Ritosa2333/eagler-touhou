@@ -124,6 +124,27 @@ class PublicationTests(unittest.TestCase):
             p.routes(config)
         self.assertEqual(p.read(output), {'previous': 'valid'})
 
+    def test_failed_optional_node_is_withdrawn_while_required_node_serves_the_release(self):
+        def response(value):
+            result = unittest.mock.MagicMock()
+            result.__enter__.return_value.status = 200
+            result.__enter__.return_value.read.return_value = json.dumps(value).encode()
+            return result
+        best = dict(origin='https://optional.example', required=False, inventoryUrl='https://optional.example/receipt',
+                    state=str(self.root / 'optional-state.json'), output=str(self.root / 'optional-inventory.json'))
+        primary = dict(origin=self.config['origin'], inventoryUrl=self.config['origin'] + '/receipt',
+                       state=str(self.root / 'primary-state.json'), output=str(self.root / 'primary-inventory.json'))
+        entry = {key: self.entry[key] for key in ('bytes', 'sha256')}
+        replies = [response(dict(schema=p.SCHEMA, origin=best['origin'], files={}, errors={'/file': 'Missing CORS'})),
+                   response(dict(schema=p.SCHEMA, origin=primary['origin'], files={'/games/th07/th07.data': entry}, errors={}))]
+        config = dict(catalog=str(self.catalog), origins=self.config['origins'], report=str(self.root / 'routes.json'), nodes=[best, primary])
+        with patch.object(p, 'request', side_effect=replies):
+            result = p.routes(config)
+        self.assertEqual(p.read(best['output']), {})
+        self.assertEqual(len(p.read(primary['output'])), 1)
+        self.assertTrue(result[0]['error'])
+        self.assertEqual(p.read(config['report'])['uncovered'], [])
+
     def test_authority_change_during_verification_aborts_publication(self):
         def change(*args):
             self.authority['releaseId'] = 'concurrent-release'

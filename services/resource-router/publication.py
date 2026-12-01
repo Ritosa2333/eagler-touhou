@@ -310,15 +310,10 @@ def synchronize(base, path, target, entry, origin):
         Path(temporary).unlink(missing_ok=True)
 
 
-def routes(config):
-    authority = validate_catalog(read(config['catalog']))
-    results = []
-    coverage = set()
-    prepared = []
-    for source in config['nodes']:
-        # Receipts carry the checked files, not credentials or local proof paths.
+def node_inventory(source, origin, authority):
+    try:
         if source.get('inventoryUrl'):
-            with request(source['inventoryUrl'], config['origins'][0]) as response:
+            with request(source['inventoryUrl'], origin) as response:
                 if response.status != 200:
                     raise ValueError('Node inventory is unavailable: ' + source['origin'])
                 data = response.read(8 * 1024**2 + 1)
@@ -332,7 +327,20 @@ def routes(config):
         receipt = published.get('schema') == SCHEMA
         if receipt and (published['origin'] != source['origin'] or published.get('errors')):
             raise ValueError('Node receipt is incomplete or has the wrong origin')
-        inventory = published['files'] if receipt else published
+        return published['files'] if receipt else published, receipt, None
+    except (OSError, ValueError) as error:
+        if source.get('required', True):
+            raise
+        return {}, False, str(error)
+
+
+def routes(config):
+    authority = validate_catalog(read(config['catalog']))
+    results = []
+    coverage = set()
+    prepared = []
+    for source in config['nodes']:
+        inventory, receipt, source_error = node_inventory(source, config['origins'][0], authority)
         state_file = Path(source['state'])
         previous = read(state_file) if state_file.exists() else {}
         checked_config = identity({'node': source, 'origins': config['origins'], 'code': Path(__file__).read_text()})
@@ -385,7 +393,10 @@ def routes(config):
                     selected[path] = entry
         if errors:
             atomic(source['state'] + '.failed', errors)
-            raise RuntimeError('Node resource verification failed: ' + source['origin'])
+            if source.get('required', True):
+                raise RuntimeError('Node resource verification failed: ' + source['origin'])
+            source_error = f'{len(errors)} resources failed public verification'
+            selected = {}
         if authority != read(config['catalog']):
             raise RuntimeError('Authority changed during inventory preparation')
         prepared.append((source, selected, state_file, checked_config))
@@ -394,7 +405,7 @@ def routes(config):
                  if not (source.get('supportOnly') and e['original'])
                  and not any(p.startswith(prefix) for prefix in source.get('excludePrefixes', []))}
         results.append(dict(origin=source['origin'], resources=len(selected), checked=checked,
-                            missing=sorted(scope - selected.keys())))
+                            missing=sorted(scope - selected.keys()), error=source_error))
     uncovered = sorted(p for p in authority['files'] if not p.startswith('/runtime/') and p not in coverage)
     report = dict(catalogId=authority['catalogId'], nodes=results, uncovered=uncovered)
     if uncovered:
@@ -408,7 +419,7 @@ def routes(config):
             atomic(output, selected)
         atomic(state_file, dict(configId=checked_config, files=selected, catalogId=authority['catalogId']))
     atomic(config['report'], report)
-    return results
+    return [{**item, 'missing': len(item['missing'])} for item in results]
 
 
 if __name__ == '__main__':

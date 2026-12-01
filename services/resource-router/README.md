@@ -60,6 +60,8 @@ NGINX 静态资源使用 `add_header ... always` 时，416 的错误处理可能
 
 三个命令均使用配置中的文件锁串行执行，来源在验证期间变化时中止。先在测试环境完成首次全量验证，再启用定时器。无变化时只读取元数据和文件属性，网络只拉取清单或回执。原版数据、音乐和程序字体可用 `excludePrefixes` 分配到实际负责的节点；`availableOnlyPrefixes` 为部分历史程序字体记录未托管路径，普通游戏资源缺失仍报错。配置样例见 [`publication.example.json`](publication.example.json)。
 
+部分镜像可设置 `availableOnly: true`，登记已有文件并报告尚未托管的路径。`routes` 中的可选节点设置 `required: false`，其回执或协议校验失败时撤回该节点候选，并在报告中记录错误。最终所有普通包资源都必须至少有一个已验证节点，缺少候选时整个发布失败。
+
 ```sh
 python3 -m pip install -r requirements.txt
 python3 publication.py catalog authority.json
