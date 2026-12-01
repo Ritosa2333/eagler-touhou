@@ -101,6 +101,7 @@ export class NetMesh {
       signal: this.signal,
       iceServers: this.iceServers,
       preferTurn: this.preferTurn,
+      maxPlayers: this.maxPlayers,
       connectTimeoutMs: this.connectTimeoutMs,
     };
     const peer = this.netFactory ? this.netFactory(opts) : new NetPeer(opts);

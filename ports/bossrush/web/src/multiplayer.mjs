@@ -1292,6 +1292,27 @@ export class BROMultiplayer {
     if (this._watchdogTimer) { clearInterval(this._watchdogTimer); this._watchdogTimer = null; }
   }
 
+  /**
+   * eagler 对齐：检查「已连续确认的输入帧被改写」的致命冲突。
+   * eagler 把 peer 改动已确认输入当 SessionChannel Fail(InputConflict)，
+   * BRO 此前只在 InputBuffer.stats 里计数、无人消费。这里把 InputBuffer
+   * 记录的冲突事件转成 error('input-conflict')，由 eagler_adapter 上报网页层。
+   * 冲突帧仍按新值入缓冲（保持原覆盖语义），但上层可据此判负/断开/重开，
+   * 避免确定性与回滚建立在被篡改的未来输入之上。
+   */
+  _checkInputConflicts() {
+    if (!this.buffer || typeof this.buffer.takeConflicts !== 'function') return;
+    const conflicts = this.buffer.takeConflicts();
+    if (!conflicts || !conflicts.length) return;
+    for (const c of conflicts) {
+      this.emit('error', {
+        message: 'input-conflict',
+        error: `已确认输入被改写：player ${c.player} frame ${c.frame} (${c.from}→${c.to})`,
+        player: c.player, frame: c.frame, from: c.from, to: c.to,
+      });
+    }
+  }
+
   /** 3N：把一项不可逆副作用按当前逻辑帧暂存，确认后才提交。 */
   pushOutput(kind, payload) {
     const f = this.lastCollect ? this.lastCollect.frame : this.clock.playFrame(this.stats.frames);
@@ -1336,6 +1357,7 @@ export class BROMultiplayer {
 
     // 本地输入入缓冲（即使还没连上网也能单机跑，预测逻辑一致）
     this.buffer.push(this.player, f, keys);
+    this._checkInputConflicts();
     // 3X/审计#1：真值输入记入长归档——只在【所有席位真值齐备】时写完整行。
     // 旧实现把远端缺帧写成 ?? 0，把「缺帧」伪装成「全松手合法帧」，fullReplay
     // 拿它回放必然再分叉。现在缺帧一律不入档，等 onInput 真值到齐再写。
@@ -1676,6 +1698,7 @@ export class BROMultiplayer {
   async connect() {
     if (this.net) return this.net;
     const opts = { role: this.role, room: this.room, player: this.player,
+      maxPlayers: this.maxPlayers,
       signal: this.signal, iceServers: [...this.iceServers, ...this.turnServers],
       preferTurn: this.preferTurn };
     if (this.maxPlayers > 2) {
@@ -1759,6 +1782,7 @@ export class BROMultiplayer {
       this._pacingObserveArrival(who, frame);
       // 按帧号入缓冲，不按到达顺序直接写 KeyState —— 这是帧同步的核心。
       this.buffer.push(who, frame, keys);
+      this._checkInputConflicts();
       // 3X：远端真值回填长归档对应帧的槽（tick 时该帧远端值可能尚未到达）。
       if (this.archive && who >= 0 && who < this.maxPlayers) {
         const row = this.archive.at(frame) || new Array(this.maxPlayers).fill(0);

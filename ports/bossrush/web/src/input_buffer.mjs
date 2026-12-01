@@ -66,8 +66,9 @@ export class InputBuffer {
     this.predictions = [];                          // predictions[p] = Map<frame, keys>
     this.confirmedAt = [];                          // 连续确认指针
     this.lowest = [];                               // 已清理的最小帧号
-    this.stats = { pushed: 0, corrections: 0, predicted: 0, evicted: 0, conflicts: 0 };
+    this.stats = { pushed: 0, corrections: 0, predicted: 0, evicted: 0, conflicts: 0, confirmedConflicts: 0 };
     this.correctionEvents = [];              // 3K：待消费的纠错帧（预测被真值推翻）
+    this.conflictEvents = [];                // 已确认输入被改写（eagler InputConflict 致命错误）
     this.reset();
   }
 
@@ -82,8 +83,9 @@ export class InputBuffer {
       this.confirmedAt[p] = this.startFrame - 1;
       this.lowest[p] = 0;
     }
-    this.stats = { pushed: 0, corrections: 0, predicted: 0, evicted: 0, conflicts: 0 };
+    this.stats = { pushed: 0, corrections: 0, predicted: 0, evicted: 0, conflicts: 0, confirmedConflicts: 0 };
     this.correctionEvents = [];
+    this.conflictEvents = [];
   }
 
   /** 写入一帧真实输入。重复写同帧不同值记为冲突（输入流本应不可变）。 */
@@ -91,7 +93,16 @@ export class InputBuffer {
     const p = player | 0, f = Number(frame) | 0, k = Number(keys) & 0xff;
     if (p < 0 || p >= this.players || f < 0) return false;
     const h = this.history[p];
-    if (h.has(f) && h.get(f) !== k) this.stats.conflicts++;
+    if (h.has(f) && h.get(f) !== k) {
+      this.stats.conflicts++;
+      // eagler 对齐：已连续确认的帧被改写是致命的 InputConflict
+      // （NetplayCore::HasConfirmedInputConflict → SessionChannel Fail）。
+      // 未确认帧的改写只算正常纠错（冗余尾/重传输到的旧值），不升级为致命。
+      if (f <= (this.confirmedAt[p] ?? -1)) {
+        this.stats.confirmedConflicts++;
+        this.conflictEvents.push({ player: p, frame: f, from: h.get(f), to: k });
+      }
+    }
 
     // 若曾对该帧做过预测，记录是否猜错（回滚阶段要用这个指标）。
     const pred = this.predictions[p].get(f);
@@ -122,6 +133,16 @@ export class InputBuffer {
   takeCorrections() {
     const out = this.correctionEvents;
     this.correctionEvents = [];
+    return out;
+  }
+
+  /**
+   * eagler 对齐：取出并清空「已确认输入被改写」致命冲突事件。
+   * 由 multiplayer.onInput 消费并上报 error('input-conflict')。
+   */
+  takeConflicts() {
+    const out = this.conflictEvents;
+    this.conflictEvents = [];
     return out;
   }
 

@@ -137,8 +137,19 @@ export function packInputBatch(player, ackSequence, frameAdvantage, frames) {
   return buf;
 }
 
-/** 解包输入批次；长度/类型非法返回 null。返回 {player,count,frameAdvantage,ackSequence,frames:[{frame,keys}]} */
-export function unpackInputBatch(buf) {
+/**
+ * 解包输入批次；长度/类型/帧区间/席位非法返回 null。
+ * 返回 {player,count,frameAdvantage,ackSequence,frames:[{frame,keys}]}
+ *
+ * eagler 对齐（NetplayProtocol.cpp:131-184 EncodeInputPacket /
+ * NetplayCore.cpp:738+ ApplyInputPacket）：输入批次必须满足
+ *   - 帧区间连续：firstInputFrame + inputCount - 1 === latestFrame
+ *   - 席位在房间人数范围内（senderPlayer < playerCount）
+ * BRO 自己的 _sendInputBatch 遇洞即停，生产的批次天然连续，故严格校验不会
+ * 误伤自家包；畸形包直接丢弃比让它污染 InputBuffer 的确认前沿更安全。
+ * opts.maxPlayers 缺省时不校验席位范围（兼容未传房间人数的旧调用方/单测）。
+ */
+export function unpackInputBatch(buf, opts = {}) {
   const bytes = buf instanceof ArrayBuffer ? new Uint8Array(buf) : buf;
   if (!bytes || bytes.byteLength < 9) return null;
   const v = bytes instanceof DataView ? bytes : new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -146,6 +157,13 @@ export function unpackInputBatch(buf) {
   const count = v.getUint8(2);
   if (count < 1 || count > MAX_INPUT_BATCH) return null;
   if (bytes.byteLength !== 9 + 5 * count) return null;
+  const player = v.getUint8(1);
+  const maxPlayers = Number(opts && opts.maxPlayers) | 0;
+  if (maxPlayers > 0 && (player < 0 || player >= maxPlayers)) return null;
+  // 帧序列连续性：首尾必须正好相差 count-1 帧（降序/跳号/重复尾都拒绝）。
+  const firstFrame = v.getUint32(9, true);
+  const lastFrame = v.getUint32(9 + 5 * (count - 1), true);
+  if (lastFrame < firstFrame || lastFrame - firstFrame + 1 !== count) return null;
   const frames = [];
   for (let i = 0; i < count; i++) {
     const off = 9 + 5 * i;
@@ -153,7 +171,7 @@ export function unpackInputBatch(buf) {
   }
   return {
     type: MSG.INPUT_BATCH,
-    player: v.getUint8(1),
+    player,
     count,
     frameAdvantage: v.getInt16(3, true),
     ackSequence: v.getUint32(5, true),
@@ -270,6 +288,8 @@ export class NetPeer {
     this.role = opts.role || 'host';           // host | client（仅影响游戏权威：种子/TIMING/GATE）
     this.room = opts.room || 'bro-default';
     this.player = opts.player | 0;
+    // 房间席位总数（0=未配置，跳过席位范围校验；由 multiplayer 下发）。
+    this.maxPlayers = Number(opts.maxPlayers) | 0;
     // 3T：对端席位 + offer 主导权。1v1 未传 remotePlayer 时保持旧语义
     // （to = 1-player、host 发 offer）；mesh 模式显式传 remotePlayer，
     // 每对连接由 player 号小的一方发 offer —— 确定性，避免双方 glare。
@@ -588,8 +608,12 @@ export class NetPeer {
         headType = h[0];
       } catch { /* ignore */ }
       if (headType === MSG.INPUT_BATCH) {
-        const batch = unpackInputBatch(ev.data);
+        const batch = unpackInputBatch(ev.data, { maxPlayers: this.maxPlayers });
         if (!batch) { this.stats.dropped++; return; }
+        // 席位校验：正常链路上输入必来自对端席位。放宽到「非本端」是为了兼容
+        // 旧版对端发来 player!==remotePlayer 的容错语义，同时挡住明显的
+        // 本端回环串包与超范围席位（unpackInputBatch 已按 maxPlayers 校验范围）。
+        if (batch.player === this.player) { this.stats.dropped++; return; }
         // 审计#5：确认前沿必须【单调且不超过本端已发帧】，防止伪造/越界 ACK
         // 把未确认帧误删、造成重发缺口。对端最多只能确认到我们发过的帧。
         const ackCeiling = this._lastSentFrame >= 0 ? this._lastSentFrame : -1;

@@ -1119,11 +1119,20 @@ export class EaglerRuntimeAdapter {
       // 2b1) 确认输入看门狗：远端长时间不推进确认前沿（切后台/WiFi 黑洞但 DC 未关）
       //      由 multiplayer 逐帧观测并 emit('error',{message:'confirmed-timeout'})，
       //      这里转接到网页 runtime，避免房间永远卡在「等输入」态。
+      //      同时转接 input-conflict：已确认输入被改写（对齐 eagler
+      //      SessionChannel Fail(InputConflict)），上层可据此判负/断开/重开。
       if (typeof multi.on === 'function' && !this._watchdogWired) {
         this._watchdogWired = true;
         multi.on('error', (e) => {
-          if (e && (e.message === 'confirmed-timeout' || e.error === 'confirmed-timeout')) {
+          if (!e) return;
+          if (e.message === 'confirmed-timeout' || e.error === 'confirmed-timeout') {
             this._emit('error', { message: 'confirmed-timeout', error: e.error || e.message });
+          } else if (e.message === 'input-conflict' || e.error === 'input-conflict') {
+            this._emit('error', {
+              message: 'input-conflict',
+              error: e.error || e.message,
+              player: e.player, frame: e.frame, from: e.from, to: e.to,
+            });
           }
         });
       }
