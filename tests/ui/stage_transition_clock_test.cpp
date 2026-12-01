@@ -50,6 +50,12 @@ TEST(kind5_exit_fade_freezes_through_loader_gate_then_ticks) {
     CHECK_EQ(time >= 32, true);
 }
 
+TEST(replay_restore_waits_for_worker_entry_and_the_sixty_millisecond_delay) {
+    CHECK(!stage_loader_restore_ready(1));
+    CHECK(!stage_loader_restore_ready(5));
+    CHECK(stage_loader_restore_ready(6));
+}
+
 TEST(kind0_enter_fade_never_holds_on_loader_bit) {
     i32 time = 0;
     for (i32 frame = 0; frame < 30; ++frame)

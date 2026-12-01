@@ -162,7 +162,7 @@ TEST(zero_life_boss_death_animation_still_queries_hits_without_losing_health) {
     r.boss->hurtbox[0] = r.boss->hurtbox[1] = 32;
     r.boss->spirit_accum = 990;
     r.boss->spirit_threshold = 1000;
-    r.boss->hit_anim_timer = 30;
+    r.boss->hit_anim_timer.set(30);
     r.shot(0, 80, 12);
     const auto before = r.battle.sim.random.index();
     r.battle.sim.enemy_hit(*r.boss);

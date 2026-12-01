@@ -67,7 +67,7 @@ public:
     void requeue_to_back(AnmVm&);
     bool preserve_embedded_children(AnmVm&);
     bool retire_children(AnmVm&);
-    void retire_resource(const AnmResource* resource) noexcept;
+    void retire_resource(const AnmResource* resource, u32 preserve_tree = 0) noexcept;
     bool references_resource(const AnmResource*) const noexcept;
     bool update(GameRandom&, float rate);
     bool update_chain(bool alternate, GameRandom&, float rate, const AnmResource* = nullptr);
