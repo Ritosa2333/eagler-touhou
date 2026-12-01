@@ -40,15 +40,33 @@ class PublicationTests(unittest.TestCase):
         self.cors.start()
         self.addCleanup(self.cors.stop)
 
-    def test_unchanged_resources_do_not_rehash_or_probe_on_frontend_release(self):
+    def test_unchanged_resources_rotate_http_checks_without_rehashing_on_frontend_release(self):
         with patch.object(p, 'check_http') as probe:
             self.assertEqual(p.node(self.config)['checked'], 1)
             probe.assert_called_once()
         self.authority['releaseId'] = 'release-2'
         p.atomic(self.catalog, self.authority)
         with patch.object(p, 'check_http') as probe, patch.object(p.hashlib, 'file_digest', side_effect=AssertionError('rehash')):
-            self.assertEqual(p.node(self.config)['checked'], 0)
-            probe.assert_not_called()
+            self.assertEqual(p.node(self.config)['checked'], 1)
+            probe.assert_called_once()
+
+    def test_warm_node_detects_public_failure_without_local_configuration_changes(self):
+        with patch.object(p, 'check_http'):
+            p.node(self.config)
+        with patch.object(p, 'check_http', side_effect=ValueError('Missing CORS')), \
+             patch.object(p.hashlib, 'file_digest', side_effect=AssertionError('rehash')):
+            with self.assertRaises(RuntimeError):
+                p.node(self.config)
+        self.assertIn('/games/th07/th07.data', p.read(self.config['report'])['errors'])
+
+    def test_periodic_checks_are_bounded_and_revisit_the_oldest_paths(self):
+        proofs = {str(n): {'checkedAt': n} for n in range(7)}
+        self.assertEqual(p.scheduled_checks(proofs, list(proofs), {}), {'0', '1'})
+        proofs['0']['checkedAt'] = proofs['1']['checkedAt'] = 10
+        self.assertEqual(p.scheduled_checks(proofs, list(proofs), {}), {'2', '3'})
+        for limit in (0, 17, True):
+            with self.assertRaises(ValueError):
+                p.scheduled_checks(proofs, list(proofs), {'httpChecksPerRun': limit})
 
     def test_public_path_failure_cannot_publish_inventory(self):
         p.atomic(self.config['output'], {'old': 'good'})
@@ -94,8 +112,8 @@ class PublicationTests(unittest.TestCase):
         self.authority['catalogId'] = p.identity(self.authority['files'])
         p.atomic(self.catalog, self.authority)
         with patch.object(p, 'check_http') as probe:
-            self.assertEqual(p.node(self.config)['checked'], 1)
-            probe.assert_called_once()
+            self.assertEqual(p.node(self.config)['checked'], 2)
+            self.assertEqual(probe.call_count, 2)
         self.assertEqual(len(p.read(self.config['output'])), 2)
 
     def test_authority_uses_active_packages_and_does_not_read_resource_bytes(self):
@@ -144,6 +162,38 @@ class PublicationTests(unittest.TestCase):
         self.assertEqual(len(p.read(primary['output'])), 1)
         self.assertTrue(result[0]['error'])
         self.assertEqual(p.read(config['report'])['uncovered'], [])
+
+    def test_cached_edge_faults_are_withdrawn_and_recover_without_full_downloads(self):
+        from contextlib import contextmanager
+        import io
+        from types import SimpleNamespace
+        self.authority['files']['/games/th07/th07.data']['original'] = False
+        self.authority['catalogId'] = p.identity(self.authority['files'])
+        p.atomic(self.catalog, self.authority)
+        edge = dict(origin='https://edge.example', supportOnly=True, required=False,
+                    state=str(self.root / 'edge-state.json'), output=str(self.root / 'edge-inventory.json'))
+        primary = dict(origin=self.config['origin'], inventoryUrl='https://primary.example/receipt',
+                       state=str(self.root / 'primary-state.json'), output=str(self.root / 'primary-inventory.json'))
+        config = dict(catalog=str(self.catalog), origins=self.config['origins'], report=str(self.root / 'routes.json'),
+                      nodes=[edge, primary])
+        @contextmanager
+        def content(*args, **kwargs):
+            yield SimpleNamespace(status=200, read=io.BytesIO(b'game').read)
+        def inventory(source, *args):
+            return self.authority['files'], source is primary, None
+        with patch.object(p, 'node_inventory', side_effect=inventory), patch.object(p, 'check_http') as probe:
+            with patch.object(p, 'request', side_effect=content):
+                p.routes(config)
+            self.assertEqual(len(p.read(edge['output'])), 1)
+            for failure in ('404', 'Missing CORS', 'Duplicate CORS', 'Invalid Range'):
+                with patch.object(p, 'request', side_effect=AssertionError('full download repeated')):
+                    probe.side_effect = ValueError(failure)
+                    p.routes(config)
+                    self.assertEqual(p.read(edge['output']), {})
+                    self.assertEqual(len(p.read(primary['output'])), 1)
+                    probe.side_effect = None
+                    p.routes(config)
+                    self.assertEqual(len(p.read(edge['output'])), 1)
 
     def test_authority_change_during_verification_aborts_publication(self):
         def change(*args):

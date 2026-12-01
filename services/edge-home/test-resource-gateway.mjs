@@ -33,6 +33,28 @@ test('range errors and missing objects expose their real status across origins',
   }
 });
 
+test('storage exceptions and missing HEAD objects return readable failures, while cache outages use storage', async () => {
+  let reads = 0;
+  const cache = {match: async () => {throw new Error('cache unavailable');}};
+  const env = {RESOURCE_ENABLED: 'true', RESOURCE_LIMIT_MODE: 'workers-free', RESOURCES: {
+    get: async () => {reads++; throw new Error('storage credentials must not leak');},
+  }};
+  for (const method of ['GET', 'HEAD']) {
+    const response = await serveResources(new Request('https://ritosa.cyou' + path, {method}), env, {}, cache, catalog);
+    assert.equal(response.status, 503);
+    assert.equal(response.headers.get('Access-Control-Allow-Origin'), '*');
+    assert.equal(response.headers.get('Cache-Control'), 'no-store');
+    assert.equal(await response.text(), method === 'HEAD' ? '' : 'Unavailable');
+  }
+  env.RESOURCES.get = async () => {reads++; return null;};
+  assert.equal((await serveResources(new Request('https://ritosa.cyou' + path, {method: 'HEAD'}), env, {}, cache, catalog)).status, 503);
+  env.RESOURCES.get = async () => {reads++; return {size: 3, body: new Response('abc').body};};
+  const response = await serveResources(new Request('https://ritosa.cyou' + path), env, {waitUntil() {}}, {...cache, put: async () => {}}, catalog);
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), 'abc');
+  assert.equal(reads, 4);
+});
+
 test('正式资源入口使用固定清单和原生流，查询参数不产生新缓存键', async () => {
   const keys = [];
   const stored = [];

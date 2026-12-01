@@ -9,6 +9,7 @@
     "catalogUrl": "https://play.example.org/_eagler/resource-catalog.json",
     "origin": "https://assets.example.org",
     "origins": ["https://play.example.org"],
+    "httpChecksPerRun": 2,
     "roots": [{"prefix": "/", "directory": "/srv/resources"}],
     "serverConfig": ["/etc/nginx/sites-enabled/resources.conf", "/etc/nginx/snippets/resources-cors.conf"],
     "receipt": "/var/lib/resource-node/receipt.json",

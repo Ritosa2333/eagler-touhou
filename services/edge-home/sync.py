@@ -494,16 +494,26 @@ def sync(config):
     source = pathlib.Path(config['source']).resolve(strict=True)
     identity = fingerprint(source, tools)
     state_path = state_dir / 'published.json'
-    if state_path.exists() and json.loads(state_path.read_text()).get('fingerprint') == identity:
-        print('Edge release unchanged')
+    previous = json.loads(state_path.read_text()) if state_path.exists() else {}
+    unchanged = previous.get('fingerprint') == identity
+    cf = Cloudflare(config)
+    prefix = 'accounts/' + config['account'] + '/workers/scripts/' + config['worker']
+    active = cf.call(prefix + '/deployments')['deployments'][0]['versions']
+    if unchanged and 'r2Catalog' in previous and active == previous.get('versions'):
+        with tempfile.TemporaryDirectory(prefix='repair-', dir=state_dir) as temporary:
+            objects = sync_objects(config, source, previous['r2Catalog'], pathlib.Path(temporary))
+        if pathlib.Path(config['source']).resolve() != source or fingerprint(source, tools) != identity:
+            raise RuntimeError('Authoritative release changed during edge repair; retry latest')
+        atomic_json(state_path, {**previous, 'reconciledAt': time.time(), 'repairedObjects': objects['uploadedObjects'],
+                                'storageBytes': objects['storageBytes']})
+        print(json.dumps({'unchanged': True, 'repairedObjects': objects['uploadedObjects'],
+                          'uploadedBytes': objects['uploadedBytes']}), flush=True)
         return
     probe_command(config)
     files = static_files(source, file_backed=True)
     blocked = prepare_import_only_files(files, source)
-    cf = Cloudflare(config)
     check_free_plan(cf, config)
-    prefix = 'accounts/' + config['account'] + '/workers/scripts/' + config['worker']
-    before = cf.call(prefix + '/deployments')['deployments'][0]['versions']
+    before = previous['versions'] if unchanged and previous.get('versions') else active
     if len(before) != 1 or before[0]['percentage'] != 100:
         raise RuntimeError('A single active edge version is required')
     with tempfile.TemporaryDirectory(prefix='candidate-', dir=state_dir) as temporary:
@@ -572,7 +582,7 @@ def sync(config):
         atomic_json(state_path, {'fingerprint': identity, 'source': str(source), 'publishedAt': time.time(),
             'versions': deployed['versions'], 'previousVersions': before, 'staticFiles': len(files),
             'resourcePaths': len(catalog), 'staticRuntimeFiles': len(runtime_files),
-            'r2ResourcePaths': len(r2_catalog), **objects, **verification})
+            'r2ResourcePaths': len(r2_catalog), 'r2Catalog': r2_catalog, **objects, **verification})
         print(json.dumps({'published': source.name, 'fingerprint': identity,
                           'versions': deployed['versions'], **verification}), flush=True)
 

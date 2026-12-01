@@ -51,20 +51,21 @@ export async function serveResources(request, env, ctx, cache, catalog, now = Da
     headers.delete('Content-Length');
     return new Response(null, { status: 304, headers });
   }
-  if (request.method === 'HEAD') return new Response(null, { headers });
+  const head = request.method === 'HEAD';
   let range;
   try {
     const ifRange = request.headers.get('If-Range');
-    range = selectRange(ifRange && ifRange !== headers.get('ETag') ? null : request.headers.get('Range'), asset.bytes);
+    range = selectRange(head || (ifRange && ifRange !== headers.get('ETag')) ? null : request.headers.get('Range'), asset.bytes);
   } catch {
     return resourceError(request, 416, null, {'Content-Range': `bytes */${asset.bytes}`});
   }
   // One canonical cache key prevents arbitrary query/header cache fragmentation.
   const cacheUrl = new URL(`/__resource-cache/${asset.sha256}`, url.origin);
   const cacheRequest = new Request(cacheUrl, { headers: range ? { Range: `bytes=${range.offset}-${range.offset + range.length - 1}` } : {} });
-  const hit = await cache.match(cacheRequest);
+  const hit = await cache.match(cacheRequest).catch(() => undefined);
   if (hit) {
-    const response = new Response(hit.body, hit);
+    if (head) hit.body?.cancel().catch(() => {});
+    const response = new Response(head ? null : hit.body, hit);
     for (const [name, value] of Object.entries(RESOURCE_HEADERS)) response.headers.set(name, value);
     response.headers.set('Content-Type', headers.get('Content-Type'));
     response.headers.set('Cache-Control', headers.get('Cache-Control'));
@@ -74,11 +75,20 @@ export async function serveResources(request, env, ctx, cache, catalog, now = Da
     return response;
   }
   // The only R2 operation reachable from a public request. No HEAD/LIST/retry/write.
-  const object = await env.RESOURCES.get(asset.key, range ? { range } : undefined);
+  let object;
+  try {
+    object = await env.RESOURCES.get(asset.key, range ? { range } : undefined);
+  } catch {
+    return resourceError(request, 503, 'Unavailable');
+  }
   if (!object) return resourceError(request, 503, 'Unavailable');
   if (object.size !== asset.bytes) {
-    await object.body.cancel();
+    await object.body.cancel().catch(() => {});
     return resourceError(request, 503, 'Generation mismatch');
+  }
+  if (head) {
+    await object.body.cancel().catch(() => {});
+    return new Response(null, {headers});
   }
   if (range) {
     headers.set('Content-Length', String(range.length));

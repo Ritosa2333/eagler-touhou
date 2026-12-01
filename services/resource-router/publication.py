@@ -148,6 +148,14 @@ def tokens(response, header):
     return {part.strip().lower() for part in response.headers.get(header, '').split(',')}
 
 
+def scheduled_checks(proofs, paths, config):
+    limit = config.get('httpChecksPerRun', 2)
+    if type(limit) is not int or not 1 <= limit <= 16:
+        raise ValueError('httpChecksPerRun must be between 1 and 16')
+    return set(sorted((path for path in paths if path in proofs),
+                      key=lambda path: (proofs[path].get('checkedAt', 0), path))[:limit])
+
+
 def check_http(base, path, entry, origins):
     for origin in origins:
         url = base.rstrip('/') + path + '?resource-contract=' + entry['sha256'][:16]
@@ -211,6 +219,7 @@ def node(config):
                 and not any(p.startswith(prefix) for prefix in config.get('excludePrefixes', []))}
     if not config.get('origins') or not config.get('serverConfig'):
         raise ValueError('Configure browser origins and all resource server configuration files')
+    scheduled = scheduled_checks(proofs, expected, config)
     verified = {}
     errors = {}
     missing = []
@@ -232,7 +241,13 @@ def node(config):
             stat = file.stat()
             stamp = [str(file), stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns, entry['sha256']]
             if proofs.get(path, {}).get('stamp') == stamp:
-                return path, {key: entry[key] for key in ('bytes', 'sha256')}, proofs[path], False, None
+                proof = proofs[path]
+                if path in scheduled:
+                    with file.open('rb') as stream:
+                        first = stream.read(1)
+                    check_http(config['origin'], path, {**entry, 'firstByte': first}, config['origins'])
+                    proof = {**proof, 'checkedAt': time.time()}
+                return path, {key: entry[key] for key in ('bytes', 'sha256')}, proof, path in scheduled, None
             with file.open('rb') as stream:
                 first = stream.read(1)
                 stream.seek(0)
@@ -251,7 +266,7 @@ def node(config):
                     != (stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)):
                 raise ValueError('Local content mismatch')
             check_http(config['origin'], path, {**entry, 'firstByte': first}, config['origins'])
-            return path, {key: entry[key] for key in ('bytes', 'sha256')}, {'stamp': stamp}, True, None
+            return path, {key: entry[key] for key in ('bytes', 'sha256')}, {'stamp': stamp, 'checkedAt': time.time()}, True, None
         except (OSError, ValueError) as error:
             return path, None, None, True, str(error)
 
@@ -344,7 +359,9 @@ def routes(config):
         state_file = Path(source['state'])
         previous = read(state_file) if state_file.exists() else {}
         checked_config = identity({'node': source, 'origins': config['origins'], 'code': Path(__file__).read_text()})
-        proofs = previous.get('files', {}) if previous.get('configId') == checked_config else {}
+        proofs = previous.get('proofs', {}) if previous.get('configId') == checked_config else {}
+        scheduled = scheduled_checks(proofs, authority['files'], source)
+        next_proofs = {}
         selected = {}
         checked = 0
         errors = {}
@@ -353,40 +370,52 @@ def routes(config):
             path, entry = item
             actual = inventory.get(path)
             if any(path.startswith(prefix) for prefix in source.get('excludePrefixes', [])):
-                return path, None, False, None
+                return path, None, False, None, None
             if source.get('supportOnly') and entry['original']:
-                return path, None, False, None
+                return path, None, False, None, None
             expected = {key: entry[key] for key in ('bytes', 'sha256')}
             if not actual or any(actual.get(key) != value for key, value in expected.items()):
-                return path, None, False, None
-            if receipt or proofs.get(path) == expected:
-                return path, expected, False, None
+                return path, None, False, None, None
+            if receipt:
+                return path, expected, False, None, None
+            proof = proofs.get(path)
+            if proof and proof.get('entry') != expected:
+                proof = None
+            if proof and path not in scheduled:
+                error = proof.get('error')
+                return path, None if error else expected, False, error, proof
             try:
                 # Legacy node inventories have no verified receipt. Bootstrap only
-                # newly advertised bytes, then reuse their content identity.
-                with request(source['origin'] + path, config['origins'][0]) as response:
-                    if response.status != 200:
-                        raise ValueError('Cannot verify node content')
-                    digest = hashlib.sha256()
-                    count = 0
-                    first = b''
-                    while chunk := response.read(1024 * 1024):
-                        if not first:
-                            first = chunk[:1]
-                        count += len(chunk)
-                        if count > entry['bytes']:
-                            raise ValueError('Node file exceeds expected size')
-                        digest.update(chunk)
-                if count != entry['bytes'] or digest.hexdigest() != entry['sha256']:
-                    raise ValueError('Node content identity mismatch')
+                # newly advertised bytes. Rotate small protocol probes afterwards.
+                if proof:
+                    first = bytes.fromhex(proof['firstByte'])
+                else:
+                    with request(source['origin'] + path, config['origins'][0]) as response:
+                        if response.status != 200:
+                            raise ValueError('Cannot verify node content')
+                        digest = hashlib.sha256()
+                        count = 0
+                        first = b''
+                        while chunk := response.read(1024 * 1024):
+                            if not first:
+                                first = chunk[:1]
+                            count += len(chunk)
+                            if count > entry['bytes']:
+                                raise ValueError('Node file exceeds expected size')
+                            digest.update(chunk)
+                    if count != entry['bytes'] or digest.hexdigest() != entry['sha256']:
+                        raise ValueError('Node content identity mismatch')
+                    proof = dict(entry=expected, firstByte=first.hex())
                 check_http(source['origin'], path, {**entry, 'firstByte': first}, config['origins'])
-                return path, expected, True, None
+                return path, expected, True, None, {**proof, 'checkedAt': time.time(), 'error': None}
             except (OSError, ValueError) as error:
-                return path, None, True, str(error)
+                return path, None, True, str(error), {**proof, 'error': str(error), 'checkedAt': time.time()} if proof else None
 
         with concurrent.futures.ThreadPoolExecutor(max_workers=2) as executor:
-            for path, entry, changed, error in executor.map(verify, authority['files'].items()):
+            for path, entry, changed, error, proof in executor.map(verify, authority['files'].items()):
                 checked += changed
+                if proof:
+                    next_proofs[path] = proof
                 if error:
                     errors[path] = error
                 if entry:
@@ -399,7 +428,7 @@ def routes(config):
             selected = {}
         if authority != read(config['catalog']):
             raise RuntimeError('Authority changed during inventory preparation')
-        prepared.append((source, selected, state_file, checked_config))
+        prepared.append((source, selected, state_file, checked_config, next_proofs))
         coverage.update(selected)
         scope = {p for p, e in authority['files'].items()
                  if not (source.get('supportOnly') and e['original'])
@@ -413,11 +442,11 @@ def routes(config):
         raise RuntimeError(f'{len(uncovered)} resources have no verified download node')
     if authority != read(config['catalog']):
         raise RuntimeError('Authority changed during inventory preparation')
-    for source, selected, state_file, checked_config in prepared:
+    for source, selected, state_file, checked_config, proofs in prepared:
         atomic(source['output'], selected)
         for output in source.get('exports', []):
             atomic(output, selected)
-        atomic(state_file, dict(configId=checked_config, files=selected, catalogId=authority['catalogId']))
+        atomic(state_file, dict(configId=checked_config, proofs=proofs, catalogId=authority['catalogId']))
     atomic(config['report'], report)
     return [{**item, 'missing': len(item['missing'])} for item in results]
 

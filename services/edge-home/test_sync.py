@@ -156,15 +156,66 @@ class SyncTests(unittest.TestCase):
                 sync.download_resource(source, 'games/th075/game.data', entry, [], root / 'tmp',
                         [dict(prefix='games/th075/', directory=str(file.parent))])
 
-    def test_unchanged_release_does_not_contact_cloudflare(self):
+    def test_unchanged_release_repairs_objects_without_uploading_the_worker(self):
         with tempfile.TemporaryDirectory() as folder:
             root = pathlib.Path(folder)
             source, _ = self.release(root)
             identity = sync.fingerprint(source, pathlib.Path(sync.__file__).resolve().parent)
-            (root / 'published.json').write_text(json.dumps(dict(fingerprint=identity)))
-            with patch.object(sync, 'Cloudflare') as api, patch('builtins.print'):
-                sync.sync(dict(source=str(source), stateDirectory=str(root)))
-            api.assert_not_called()
+            versions = [{'version_id': 'verified-version', 'percentage': 100}]
+            catalog = {'/games/example/lang.zip': {'bytes': 4, 'sha256': sync.digest(b'lang'), 'key': 'sha256/test'}}
+            (root / 'published.json').write_text(json.dumps(dict(fingerprint=identity, versions=versions,
+                r2Catalog=catalog, publishedAt=100)))
+            with patch.object(sync, 'Cloudflare') as api, patch.object(sync, 'sync_objects') as objects, \
+                 patch.object(sync, 'upload_assets') as upload, patch('builtins.print'):
+                api.return_value.call.return_value = {'deployments': [{'versions': versions}]}
+                objects.return_value = {'uploadedObjects': 1, 'uploadedBytes': 4, 'storageBytes': 4}
+                sync.sync(dict(source=str(source), stateDirectory=str(root), account='account', worker='worker'))
+            api.return_value.call.assert_called_once_with('accounts/account/workers/scripts/worker/deployments')
+            self.assertEqual(objects.call_args.args[2], catalog)
+            upload.assert_not_called()
+            result = json.loads((root / 'published.json').read_text())
+            self.assertEqual(result['publishedAt'], 100)
+            self.assertEqual(result['repairedObjects'], 1)
+
+    def test_deleted_objects_are_restored_and_unchanged_objects_do_not_read_source_bytes(self):
+        import base64, hashlib
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            data = root / 'games/example/lang.zip'
+            data.parent.mkdir(parents=True)
+            data.write_bytes(b'lang')
+            sha = sync.digest(b'lang')
+            entry = dict(bytes=4, sha256=sha, key='sha256/' + sha, contentType='application/zip')
+            catalog = {'/games/example/lang.zip': entry}
+            stored = {entry['key']: b'lang'}
+            uploads = []
+            class Storage:
+                def get_paginator(self, operation):
+                    assert operation == 'list_objects_v2'
+                    return types.SimpleNamespace(paginate=lambda **_: [dict(Contents=[
+                        dict(Key=key, Size=len(value)) for key, value in stored.items()])])
+                def put_object(self, **kwargs):
+                    body = kwargs['Body'].read()
+                    assert len(body) == kwargs['ContentLength']
+                    assert base64.b64encode(hashlib.md5(body).digest()).decode() == kwargs['ContentMD5']
+                    assert kwargs['Metadata']['sha256'] == sync.digest(body)
+                    stored[kwargs['Key']] = body
+                    uploads.append(kwargs['Key'])
+                    return {'ETag': '"' + hashlib.md5(body).hexdigest() + '"'}
+                def head_object(self, **kwargs):
+                    body = stored[kwargs['Key']]
+                    return {'ContentLength': len(body), 'Metadata': {'sha256': sync.digest(body)}}
+            modules = {'boto3': types.SimpleNamespace(client=lambda *args, **kwargs: Storage()),
+                       'botocore.config': types.SimpleNamespace(Config=lambda **kwargs: None)}
+            config = dict(account='account', accessKeyId='fixture', secretAccessKey='fixture', bucket='bucket',
+                          maxStorageBytes=100, resourceOrigins=[])
+            with patch.dict(sys.modules, modules), patch('builtins.print'):
+                with patch.object(sync, 'download_resource', side_effect=AssertionError('unchanged bytes read')):
+                    self.assertEqual(sync.sync_objects(config, root, catalog, root)['uploadedObjects'], 0)
+                del stored[entry['key']]
+                self.assertEqual(sync.sync_objects(config, root, catalog, root)['uploadedObjects'], 1)
+                self.assertEqual(stored[entry['key']], b'lang')
+                self.assertEqual(uploads, [entry['key']])
 
     def test_runtime_stylesheet_catalog_uses_css_mime(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -230,6 +281,34 @@ class SyncTests(unittest.TestCase):
                     sync.sync(config)
             self.assertEqual(calls[-1][1:], ('POST', {'strategy': 'percentage', 'versions': old}))
             self.assertFalse((root / 'published.json').exists())
+
+    def test_unexpected_active_version_is_republished_and_rollback_uses_the_verified_version(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            source, _ = self.release(root)
+            config = dict(source=str(source), stateDirectory=str(root), worker='worker', account='account', bucket='bucket')
+            old = [{'version_id': 'verified', 'percentage': 100}]
+            drift = [{'version_id': 'broken-cors', 'percentage': 100}]
+            previous = dict(fingerprint=sync.fingerprint(source, pathlib.Path(sync.__file__).resolve().parent),
+                            versions=old, r2Catalog={})
+            (root / 'published.json').write_text(json.dumps(previous))
+            calls = []
+            class Fake:
+                def __init__(self, config): pass
+                def call(self, path, method='GET', data=None, *args):
+                    calls.append((path, method, data))
+                    return {'deployments': [{'versions': drift}]}
+            def catalog(args, **kwargs):
+                pathlib.Path(next(a[9:] for a in args if a.startswith('--output='))).write_text('{}')
+            with patch.object(sync, 'Cloudflare', Fake), patch.object(sync, 'check_free_plan'), \
+                 patch.object(sync.subprocess, 'run', side_effect=catalog), \
+                 patch.object(sync, 'sync_objects', return_value={}), patch.object(sync, 'upload_assets', return_value='jwt'), \
+                 patch.object(sync, 'verify_edge', side_effect=RuntimeError('verification failed')):
+                with self.assertRaisesRegex(RuntimeError, 'verification failed'):
+                    sync.sync(config)
+            self.assertTrue(any(method == 'PUT' for _, method, _ in calls))
+            self.assertEqual(calls[-1][1:], ('POST', {'strategy': 'percentage', 'versions': old}))
+            self.assertEqual(json.loads((root / 'published.json').read_text()), previous)
 
     def test_file_backed_bucket_stream_preserves_hash_and_content(self):
         import base64, hashlib
