@@ -307,7 +307,7 @@ def verify_resource_route(payload, path, asset, host='online-preview.ritosa.cyou
         raise RuntimeError('Edge resource route mismatch: ' + path)
 
 
-def verify_public_contract(files, catalog, public_host='touhouonline.com'):
+def verify_public_contract(files, catalog, public_host='touhouonline.com', blocked=()):
     from concurrent.futures import ThreadPoolExecutor
     site = json.loads(b''.join(asset_chunks(files['/site-manifest.json'])))
     manifest = json.loads(b''.join(asset_chunks(files['/runtime-manifest.json'])))
@@ -325,6 +325,10 @@ def verify_public_contract(files, catalog, public_host='touhouonline.com'):
                 path = '/' + language['pack']['url']
                 checks.append((path, None, False))
 
+    samples = {next((path for path in sorted(blocked) if re.search(pattern, path)), None)
+               for pattern in (r'\.(?:dat|data|hdi|fdi|img)$', r'\.(?:ogg|wav|mid)$')} - {None}
+    checks.extend((path, None, False) for path in sorted(samples))
+
     def check(item, attempt=0):
         path, source, isolated = item
         headers = {'User-Agent': 'curl/8.14.1'}
@@ -332,6 +336,8 @@ def verify_public_contract(files, catalog, public_host='touhouonline.com'):
             headers['Range'] = 'bytes=0-0'
         try:
             with OPENER.open(urllib.request.Request('https://' + public_host + path, headers=headers), timeout=18) as response:
+                if path in samples:
+                    raise ValueError('Original resource still accessible: ' + path)
                 if isolated and (response.headers.get('Cross-Origin-Opener-Policy') != 'same-origin'
                                  or response.headers.get('Cross-Origin-Embedder-Policy') != 'require-corp'):
                     raise ValueError('missing cross-origin isolation headers')
@@ -343,6 +349,9 @@ def verify_public_contract(files, catalog, public_host='touhouonline.com'):
                 elif response.read() != b''.join(asset_chunks(files[source])):
                     raise ValueError('published file differs from release')
         except Exception as error:
+            if path in samples and isinstance(error, urllib.error.HTTPError) and error.code == 404:
+                error.close()
+                return
             if (isinstance(error, (urllib.error.URLError, ConnectionError, TimeoutError))
                     and not isinstance(error, urllib.error.HTTPError) and attempt < 2):
                 time.sleep(1)
@@ -599,17 +608,8 @@ def sync(config):
                 if json.load(response).get('fingerprint') != identity:
                     raise RuntimeError('Cloudflare activation could not be confirmed')
         try:
-            samples = {next((path for path in sorted(blocked) if re.search(pattern, path)), None)
-                       for pattern in (r'\.(?:dat|data|hdi|fdi|img)$', r'\.(?:ogg|wav|mid)$')}
-            for path in sorted(samples - {None}):
-                try:
-                    with OPENER.open(urllib.request.Request('https://' + config.get('publicHost', 'touhouonline.com') + path, headers={'Range': 'bytes=0-0', 'User-Agent': 'curl/8.14.1'}), timeout=18) as response:
-                        raise RuntimeError('Original resource still accessible: ' + path)
-                except urllib.error.HTTPError as error:
-                    if error.code != 404:
-                        raise
             verification = verify_edge(config, files, catalog)
-            verification["publicContractChecks"] = verify_public_contract(files, catalog, config.get('publicHost', 'touhouonline.com'))
+            verification["publicContractChecks"] = verify_public_contract(files, catalog, config.get('publicHost', 'touhouonline.com'), blocked)
         except Exception:
             cf.call(prefix + '/deployments', 'POST', {'strategy': 'percentage', 'versions': before})
             raise

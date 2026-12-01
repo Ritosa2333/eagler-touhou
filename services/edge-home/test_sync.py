@@ -18,17 +18,25 @@ class SyncTests(unittest.TestCase):
     def test_public_contract_retries_connection_failure_and_still_compares_content(self):
         files={'/index.html':b'index','/site-manifest.json':b'{"games":{}}','/runtime-manifest.json':b'{"groups":[]}'}
         attempts={}
+        accessible=False
         def open_request(request, **kwargs):
             path=sync.urllib.parse.urlsplit(request.full_url).path
             attempts[path]=attempts.get(path,0)+1
-            if path=='/' and attempts[path]==1:
+            if path in ('/','/game.dat') and attempts[path]==1:
                 raise sync.urllib.error.URLError('connection reset')
+            if path=='/game.dat':
+                if accessible:
+                    return io.BytesIO(b'private data')
+                raise sync.urllib.error.HTTPError(request.full_url,404,'Not Found',{},None)
             response=io.BytesIO(files['/index.html' if path=='/' else path])
             response.headers={'Cross-Origin-Opener-Policy':'same-origin','Cross-Origin-Embedder-Policy':'require-corp'}
             return response
         with patch.object(sync.OPENER,'open',side_effect=open_request),patch.object(sync.time,'sleep'):
-            self.assertEqual(sync.verify_public_contract(files,{}),3)
-        self.assertEqual(attempts['/'],2)
+            self.assertEqual(sync.verify_public_contract(files,{},blocked={'/game.dat'}),4)
+            accessible=True
+            with self.assertRaisesRegex(RuntimeError,'Original resource still accessible'):
+                sync.verify_public_contract(files,{},blocked={'/game.dat'})
+        self.assertEqual(attempts['/game.dat'],3)
 
     def test_offline_shell_uses_transformed_policy_and_a_distinct_cache_generation(self):
         old = 'a' * 20
