@@ -1,3 +1,4 @@
+#include <eagler/io/AssetPath.hpp>
 #include "ApplicationState.hpp"
 #include "ThpracUi.hpp"
 #include <SDL3/SDL.h>
@@ -6,7 +7,7 @@
 namespace th17::sdl {
 namespace {
 void load_table(LocalizationTable& table,const char* name){
- const std::string path=std::string("/thcrap/th17/localization/")+name;
+ const std::string path=std::string(eagler::io::asset_path("/thcrap/th17/localization/"))+name;
  size_t size=0;
  auto* bytes=static_cast<u8*>(SDL_LoadFile(path.c_str(),&size));
  if(bytes)table.open(bytes,size);
@@ -18,14 +19,14 @@ bool Application::initialize(bool device){return state->initialize(device);}bool
 bool ApplicationState::fail(const std::string& why){if(failure.empty())failure=why.empty()?"TH17 application operation failed":why;return false;}
 bool ApplicationState::localized_message(const std::string& name)const{
  SDL_PathInfo info;
- return has_language_pack&&SDL_GetPathInfo(("/thcrap/th17/"+name).c_str(),&info)&&info.type==SDL_PATHTYPE_FILE;
+ return has_language_pack&&SDL_GetPathInfo((eagler::io::asset_path("/thcrap/th17/")+name).c_str(),&info)&&info.type==SDL_PATHTYPE_FILE;
 }
 bool ApplicationState::read(const std::string& requested,std::vector<u8>& bytes){
  const auto slash=requested.find_last_of("/\\");const auto name=requested.substr(slash==std::string::npos?0:slash+1);if(name.empty()||name=="."||name==".."||name.find(char(0))!=std::string::npos)return fail("Invalid game asset name");
  const auto cached=resource_cache.find(name);if(cached!=resource_cache.end()){bytes=cached->second;return true;}
  if(has_language_pack&&(name.size()>4&&(name.compare(name.size()-4,4,".msg")==0||name.compare(0,5,"help_")==0))){
   size_t size=0;
-  auto* data=static_cast<u8*>(SDL_LoadFile(("/thcrap/th17/"+name).c_str(),&size));
+  auto* data=static_cast<u8*>(SDL_LoadFile((eagler::io::asset_path("/thcrap/th17/")+name).c_str(),&size));
   if(data){
    bytes.assign(data,data+size);
    SDL_free(data);
@@ -34,16 +35,16 @@ bool ApplicationState::read(const std::string& requested,std::vector<u8>& bytes)
   }
  }
  if(archive_file){const auto at=archive_names.find(name);if(at==archive_names.end()||!archive.read(at->second,bytes))return fail("Missing or invalid game archive entry: "+name);}
- else {size_t n=0;auto* data=static_cast<u8*>(SDL_LoadFile(("/assets/"+name).c_str(),&n));if(!data)return fail("Missing game asset: "+name);bytes.assign(data,data+n);SDL_free(data);}
+ else {size_t n=0;auto* data=static_cast<u8*>(SDL_LoadFile((eagler::io::asset_path("/assets/")+name).c_str(),&n));if(!data)return fail("Missing game asset: "+name);bytes.assign(data,data+n);SDL_free(data);}
  if(bytes.size()<=1024*1024&&name.size()>=4&&name.substr(name.size()-4)!=".wav"&&name.substr(name.size()-4)!=".anm")resource_cache.emplace(name,bytes);return true;
 }
 bool ApplicationState::initialize(bool device){
  if(initialized)return true;
  SDL_PathInfo language_path;
- has_language_pack=SDL_GetPathInfo("/thcrap/th17/localization/options.json",&language_path);
+ has_language_pack=SDL_GetPathInfo(eagler::io::asset_path("/thcrap/th17/localization/options.json"),&language_path);
  graphics.language_pack=has_language_pack;
  if(!graphics.initialize()||!fonts.initialize())return fail(graphics.error.empty()?fonts.error:graphics.error);graphics.backend.defer=true;
- archive_file.reset(SDL_IOFromFile("/th17.dat","rb"));
+ archive_file.reset(SDL_IOFromFile(eagler::io::asset_path("/th17.dat"),"rb"));
  if(auto* stream=archive_file.get()){
   const auto size=SDL_GetIOSize(stream);
   const auto read_at=[stream](u32 offset,u8* bytes,u32 count){

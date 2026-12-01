@@ -3,6 +3,7 @@
 #include "ThpracUi.hpp"
 #include <eagler/thprac/PracticePointer.hpp>
 #include "../game/GameKeyboard.hpp"
+#include "PhysicalInput.hpp"
 #include "../../../portable/sdl/FrameCadence.hpp"
 #include "../../../portable/input/TouchController.hpp"
 #include <SDL3/SDL.h>
@@ -347,8 +348,7 @@ RoomRuntime::Status RoomRuntime::status(u32 number)const{
  return result;
 }
 #endif
-struct Key {const char* code;const char* sdl;u32 scan,vk;bool hosted=false;SDL_Scancode native=SDL_SCANCODE_UNKNOWN;};
-#include "../../../portable/input/KeyboardMap.inc"
+using namespace physical_input;
 touhou::input::TouchController gestures;
 eagler::thprac::PracticePointer practice_pointers;
 std::optional<int> imgui_touch;
@@ -390,15 +390,7 @@ touhou::input::TouchState touch_state(){
  value.x=motion.position.x;value.y=motion.position.y;value.fast=float(motion.normal_speed)/128;value.slow=float(motion.focus_speed)/128;
  value.min_x=-184;value.max_x=184;value.min_y=32;value.max_y=432;return value;
 }
-u32 sample_controller(u32& buttons){
- buttons=0;if(!controller)return 0;
- for(int i=0;i<std::min(32,SDL_GetNumJoystickButtons(controller));i++)if(SDL_GetJoystickButton(controller,i))buttons|=1u<<i;
- u32 keys=0;constexpr u32 actions[]={1,2,8,0x100};for(u32 i=0;i<4;i++){const i32 binding=app->controller.values[i];if(binding>=0&&(buttons&(1u<<(u32(binding)&31))))keys|=actions[i];}
- const float x=SDL_GetNumJoystickAxes(controller)>0?float(SDL_GetJoystickAxis(controller,0))/32768:0,y=SDL_GetNumJoystickAxes(controller)>1?float(SDL_GetJoystickAxis(controller,1))/32768:0;
- if(x<-.5f)keys|=0x40;if(x>.5f)keys|=0x80;if(y<-.5f)keys|=0x10;if(y>.5f)keys|=0x20;
- const auto hat=SDL_GetNumJoystickHats(controller)>0?SDL_GetJoystickHat(controller,0):0;
- if(hat&SDL_HAT_UP)keys|=0x10;if(hat&SDL_HAT_DOWN)keys|=0x20;if(hat&SDL_HAT_LEFT)keys|=0x40;if(hat&SDL_HAT_RIGHT)keys|=0x80;return keys;
-}
+
 bool sample_and_tick(){
  if(!app)return false;SDL_Event event;while(SDL_PollEvent(&event)){
   ThpracUi::process_event(event,float(render_scale));
@@ -422,14 +414,13 @@ bool sample_and_tick(){
   app->title->state.room_preview=true;app->title->frame.demo_idle=0;
  }
  #endif
- bool keys[256]{};const auto* physical=SDL_GetKeyboardState(nullptr);const bool browser_keyboard=th17_browser_keyboard_owned();
- for(const auto& key:keyboard_map)if(key.hosted||(!browser_keyboard&&key.native!=SDL_SCANCODE_UNKNOWN&&physical[key.native])){if(key.vk<256)keys[key.vk]=true;if(key.vk>=160&&key.vk<=165)keys[16+(key.vk-160)/2]=true;if(key.scan==28||key.scan==156)keys[13]=true;}
+ bool keys[256]{};sample_keyboard(keys,th17_browser_keyboard_owned());
  const int mappedPad=eagler::input::BrowserGamepadState();eagler::input::ApplyGamepadVirtualKeys(keys,mappedPad);
  app->keyboard_state.format=2;for(u32 i=0;i<256;i++)app->keyboard_state.keys[i]=keys[i]?128:0;
  const auto sample=gestures.sample(touch_state(),SDL_GetTicks(),keys[16],keys[37]||keys[38]||keys[39]||keys[40]);
  for(u32 i=0;i<256;i++)keys[i]=keys[i]||sample.keys[i];app->touch={sample.motion,sample.x,sample.y};
  u32 buttons=0;
- const u32 controller_keys=mappedPad<0?sample_controller(buttons):0;
+ const u32 controller_keys=mappedPad<0?sample_controller(controller,app->controller,buttons):0;
  ThpracUi::update_input(*app,keys);
  practice_fast=keys[85];practice_slow=keys[16];practice_debug=keys[32];
  u32 held=keyboard_keys(keys)|controller_keys;

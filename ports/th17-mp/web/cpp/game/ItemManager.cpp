@@ -1,4 +1,5 @@
 #include "ItemManager.hpp"
+#include "BitScan.hpp"
 #include "AnmVisualState.hpp"
 #include <cmath>
 namespace th17 {
@@ -21,7 +22,7 @@ u32 ItemManager::next_used(u32 start)const noexcept{
         if(++word==used.size())return pool_size;
         bits=used[word];
     }
-    return word*32+u32(__builtin_ctz(bits));
+    return word*32+trailing_zero_bits(bits);
 }
 bool ItemManager::appearance(Slot& slot,i32 kind){
     if(kind<1||kind>14){error="Item animation kind unavailable";return false;}if(!slot.body)slot.body=std::make_unique<AnmVm>();

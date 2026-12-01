@@ -2,11 +2,12 @@
 #include "GraphicsDevice.hpp"
 #include "../game/TextLayout.hpp"
 #include <SDL3_ttf/SDL_ttf.h>
+#include <eagler/io/AssetPath.hpp>
 #include <eagler/text/RuntimeFontRaster.hpp>
 namespace th17::sdl {
 class FontDevice {GraphicsDevice& graphics;TextRaster raster;
- eagler::text::RuntimeFontRaster original_font{{24,400},{28,400},{32,400},{40,400},{32,600},{40,600},{15,700},{15,700},
-     {36,400},{42,400},{48,400},{60,400},{16,400}};
+ eagler::text::RuntimeFontRaster original_font{{{24,400},{28,400},{32,400},{40,400},{32,600},{40,600},{15,700},{15,700},
+     {36,400},{42,400},{48,400},{60,400},{16,400}}, eagler::io::asset_path("/")};
  bool original_ready=false;
  std::string font_path;
  std::array<TTF_Font*,10> localized_fonts{},japanese_fallback{};

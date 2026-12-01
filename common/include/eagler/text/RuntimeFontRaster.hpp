@@ -24,8 +24,9 @@ private:
     std::vector<std::uint16_t> encoding;
     bool initialized=false;
     static constexpr std::size_t maxGlyphs=256,maxBytes=1024*1024;
-    static TTF_Font* open(const char* path,Profile profile) {
-        auto* font=TTF_OpenFont(path,profile.height);
+    std::string root;
+    TTF_Font* open(const char* path,Profile profile) {
+        auto* font=TTF_OpenFont((root + path).c_str(),profile.height);
         if(font){TTF_SetFontKerning(font,false);TTF_SetFontHinting(font,TTF_HINTING_NORMAL);
             if(profile.weight>=600)TTF_SetFontStyle(font,TTF_STYLE_BOLD);}
         return font;
@@ -33,12 +34,12 @@ private:
     const Glyph* glyph(Face& face,std::uint32_t code) {
         const auto requested=code;
         const auto found=face.glyphs.find(code);if(found!=face.glyphs.end())return &found->second;
-        if(!face.font){face.font=open("/msgothic.ttc",face.profile);
-            if(!face.font)face.font=open("/fonts/msgothic.ttc",face.profile);
+        if(!face.font){face.font=open("msgothic.ttc",face.profile);
+            if(!face.font)face.font=open("fonts/msgothic.ttc",face.profile);
             if(!face.font)return nullptr;}
         auto* font=face.font;
         if(!TTF_FontHasGlyph(font,code)){
-            if(!face.fallbackTried){face.fallback=open("/unifont.otf",face.profile);face.fallbackTried=true;}
+            if(!face.fallbackTried){face.fallback=open("unifont.otf",face.profile);face.fallbackTried=true;}
             if(face.fallback&&TTF_FontHasGlyph(face.fallback,code))font=face.fallback;
             else code=0x30fb;
         }
@@ -60,15 +61,15 @@ private:
             channel((before>>4)&15,(color>>8)&255)<<4|channel(before&15,(color>>16)&255));
     }
 public:
-    explicit RuntimeFontRaster(std::initializer_list<Profile> profiles){for(auto profile:profiles){Face face;face.profile=profile;faces.push_back(std::move(face));}}
+    explicit RuntimeFontRaster(std::initializer_list<Profile> profiles, const char* fontRoot = "/") : root(fontRoot) {for(auto profile:profiles){Face face;face.profile=profile;faces.push_back(std::move(face));}}
     RuntimeFontRaster(const RuntimeFontRaster&)=delete;
     RuntimeFontRaster& operator=(const RuntimeFontRaster&)=delete;
     ~RuntimeFontRaster(){for(auto& face:faces){if(face.font)TTF_CloseFont(face.font);if(face.fallback)TTF_CloseFont(face.fallback);}if(initialized)TTF_Quit();}
     bool initialize(const std::uint8_t* mapping,std::size_t size) {
         if(initialized)return true;if(!mapping||size!=131072||faces.empty())return false;
         if(!TTF_Init())return false;
-        faces[0].font=open("/msgothic.ttc",faces[0].profile);
-        if(!faces[0].font)faces[0].font=open("/fonts/msgothic.ttc",faces[0].profile);
+        faces[0].font=open("msgothic.ttc",faces[0].profile);
+        if(!faces[0].font)faces[0].font=open("fonts/msgothic.ttc",faces[0].profile);
         if(!faces[0].font){TTF_Quit();return false;}
         encoding.resize(65536);for(std::size_t i=0;i<encoding.size();++i)encoding[i]=std::uint16_t(mapping[i*2])|(std::uint16_t(mapping[i*2+1])<<8);
         initialized=true;return true;

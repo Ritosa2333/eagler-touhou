@@ -1,0 +1,70 @@
+name: Native ports
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/native-ports.yml'
+      - 'common/cmake/**'
+      - 'common/include/**'
+      - 'common/src/**'
+      - 'ports/th12/**'
+      - 'ports/th12-mp/**'
+      - 'ports/th17/**'
+      - 'ports/th17-mp/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { port: th17, preset: linux-x86, arch: i386, compiler: g++-i686-linux-gnu, emulator: qemu-i386 }
+          - { port: th12-mp, preset: linux-x64, arch: amd64, compiler: g++, emulator: qemu-x86_64 }
+          - { port: th17-mp, preset: linux-armhf, arch: armhf, compiler: g++-arm-linux-gnueabihf, emulator: qemu-arm }
+          - { port: th12, preset: linux-arm64, arch: arm64, compiler: g++-aarch64-linux-gnu, emulator: qemu-aarch64 }
+    steps:
+      - name: Install target toolchain and SDL development files
+        env:
+          ARCH: ${{ matrix.arch }}
+          COMPILER: ${{ matrix.compiler }}
+        run: |
+          if [ "$ARCH" != "$(dpkg --print-architecture)" ]; then dpkg --add-architecture "$ARCH"; fi
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates cmake ninja-build python3 qemu-user "$COMPILER" \
+            "libsdl3-dev:$ARCH" "libsdl3-ttf-dev:$ARCH" "libgles-dev:$ARCH" "libfreetype-dev:$ARCH"
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            common
+            ports/${{ matrix.port }}
+      - name: Build and exercise native runtime
+        working-directory: ports/${{ matrix.port }}
+        run: |
+          cmake --preset ${{ matrix.preset }} -DCMAKE_CROSSCOMPILING_EMULATOR=${{ matrix.emulator }}
+          cmake --build --preset ${{ matrix.preset }} --parallel 2
+          ctest --test-dir ../../artifacts/native/${{ matrix.port }}/${{ matrix.preset }} --output-on-failure
+
+  windows:
+    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [windows-x86, windows-x64, windows-arm64]
+    defaults:
+      run:
+        working-directory: ports/th17
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            common
+            ports/th17
+      - run: cmake --preset ${{ matrix.preset }} -DEAGLER_BUILD_SDL_HOST=OFF
+      - run: cmake --build --preset ${{ matrix.preset }} --parallel 2
+      - if: matrix.preset != 'windows-arm64'
+        run: ctest --test-dir ../../artifacts/native/th17/${{ matrix.preset }} -C Release --output-on-failure

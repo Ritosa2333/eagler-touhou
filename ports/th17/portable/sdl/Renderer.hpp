@@ -89,6 +89,7 @@ private:
 Renderer* current();void set_current(Renderer*);
 }
 
+#ifdef __EMSCRIPTEN__
 extern "C" {
 __attribute__((export_name("sdl_stats"))) const touhou::sdl::Statistics* sdl_stats();
 __attribute__((export_name("sdl_defer"))) void sdl_defer(int);
@@ -97,3 +98,4 @@ __attribute__((export_name("sdl_error"))) const char* sdl_error();
 __attribute__((export_name("sdl_version"))) int sdl_version();
 __attribute__((export_name("sdl_ticks"))) double sdl_ticks();
 }
+#endif

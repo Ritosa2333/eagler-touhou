@@ -30,6 +30,31 @@ SDK 版本核对读取带引号或纯文本的版本文件，统一比较版本�
 
 并行编译前先准备 SDL 与字体依赖缓存。th11 普通版和 th15 两种模式每次启动编译均执行串行准备，已缓存的游戏对象可直接复用。th20 模块搜索目录按名称固定排序，跨平台保持相同的头文件搜索优先级。
 
+## 原生目标与数据布局
+
+TH12、TH12-MP、TH17 和 TH17-MP 的源码目录共用 [CMake 架构预设](../../common/cmake/NativePresets.json)。在选定的作品目录运行 `cmake --list-presets`。预设需要 CMake 3.23 以上，使用 Ninja 或 Visual Studio 2022。
+
+| 预设 | 目标和工具链 |
+| --- | --- |
+| `native` | 当前开发环境的 C++ 编译器与目标 ABI，适用于 x86、x64、ARM 等宿主 |
+| `linux-x86`、`linux-x64` | Linux GNU，分别使用 `i686-linux-gnu` 和 `x86_64-linux-gnu` 工具链 |
+| `linux-armhf`、`linux-arm64` | Linux GNU，分别使用 `arm-linux-gnueabihf` 和 `aarch64-linux-gnu` 工具链 |
+| `windows-x86`、`windows-x64`、`windows-arm64` | Windows 上的 Visual Studio 2022，分别选择 Win32、x64 和 ARM64 平台 |
+
+例如在 `ports/th17` 运行：
+
+```sh
+cmake --preset native
+cmake --build --preset native
+ctest --test-dir ../../artifacts/native/th17/native --output-on-failure
+```
+
+TH17 普通版构建 `touhou17`，TH12 两种模式各自构建 `touhou12`。TH17-MP 构建游戏核心、SDL 平台库及回滚与会话测试，在线房间和观战由现有 Web 宿主驱动。原生 SDL 目标需要目标架构的 SDL3；TH17 还需要 SDL3_ttf、GLES 3 头文件与 GLESv2 链接库，TH12 使用 FreeType。第三方 SDK 可通过 `CMAKE_PREFIX_PATH` 指定。Windows 多配置构建的可执行文件在 `Release/`，对应 CTest 命令加 `-C Release`。
+
+交叉编译时把上面两条 CMake 命令的预设名称同时换成目标名称。安装相应的目标库并按工具链需要传入 `-DCMAKE_SYSROOT=...`。测试可以在目标设备运行，也可以在配置时指定模拟器，例如 Debian 交叉工具链使用 `-DCMAKE_CROSSCOMPILING_EMULATOR="qemu-aarch64;-L;/usr/aarch64-linux-gnu"`。已有其他 SDK 的宿主可以用 `cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=...`。只构建核心和测试时，TH17 两种模式使用 `-DEAGLER_BUILD_SDL_HOST=OFF`，TH12 使用 `-DTH12_BUILD_SDL_HOST=OFF`。
+
+新增 C++ 实现时，把游戏规则和文件编解码放进可独立链接的运行时目标，SDL 和浏览器入口分别接入它。原作档案、录像与联机包用定宽字段、格式规定的字节序和显式字节偏移；用 `sizeof`、`offsetof` 断言核对格式，用跨架构测试读写同一份布局。运行时对象使用本机指针，容器长度使用 `size_t`，写入定宽字段前检查范围。Web 继续使用各作现有的 wasm32 配方。
+
 ## 逐项检查
 
 | 编号 | 操作 | 通过时应看到 |

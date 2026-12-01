@@ -1,4 +1,5 @@
 #pragma once
+#include <eagler/io/AssetPath.hpp>
 #include "../game/StageAssets.hpp"
 #include "../game/SoundEffects.hpp"
 #include "../game/MusicLayout.hpp"
@@ -11,7 +12,7 @@ namespace th17::sdl {
 class AudioDevice final:public SoundOutput {
  struct Impl;std::unique_ptr<Impl> impl;
 public:
- std::string error;SoundEffects effects{*this};i32 music_volume=100;bool music_enabled=true;std::string music_directory="/music";
+ std::string error;SoundEffects effects{*this};i32 music_volume=100;bool music_enabled=true;std::string music_directory=eagler::io::asset_path("/music");
  AudioDevice();~AudioDevice();bool initialize(AssetSource&,bool device=true);void close();
  bool prepare_music(const std::string&);bool music_file(const std::string&);bool music(i32);void stop_music();void fade_music(i32 frames=240);void pause_music(bool);bool seek_music(double seconds);bool current_music(std::string&,double&);
  bool queue_music(i32 code,i32 value,const std::string& text="");bool finish_music_requests();const MusicCommands& music_commands()const;

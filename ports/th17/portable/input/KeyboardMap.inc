@@ -1,4 +1,4 @@
-Key keyboard_map[]{
+inline Key keyboard_map[]{
 {"Escape","Escape",1,27,false},
 {"Digit1","1",2,49,false},
 {"Digit2","2",3,50,false},
