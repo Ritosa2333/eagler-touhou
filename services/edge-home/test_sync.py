@@ -15,6 +15,39 @@ import sync
 
 
 class SyncTests(unittest.TestCase):
+    def test_public_contract_retries_connection_failure_and_still_compares_content(self):
+        files={'/index.html':b'index','/site-manifest.json':b'{"games":{}}','/runtime-manifest.json':b'{"groups":[]}'}
+        attempts={}
+        def open_request(request, **kwargs):
+            path=sync.urllib.parse.urlsplit(request.full_url).path
+            attempts[path]=attempts.get(path,0)+1
+            if path=='/' and attempts[path]==1:
+                raise sync.urllib.error.URLError('connection reset')
+            response=io.BytesIO(files['/index.html' if path=='/' else path])
+            response.headers={'Cross-Origin-Opener-Policy':'same-origin','Cross-Origin-Embedder-Policy':'require-corp'}
+            return response
+        with patch.object(sync.OPENER,'open',side_effect=open_request),patch.object(sync.time,'sleep'):
+            self.assertEqual(sync.verify_public_contract(files,{}),3)
+        self.assertEqual(attempts['/'],2)
+
+    def test_offline_shell_uses_transformed_policy_and_a_distinct_cache_generation(self):
+        old = 'a' * 20
+        entries = [{'url': path, 'revision': 'b' * 64} for path in ('index.html', './', 'site-manifest.json', 'host-manifest.json')]
+        source = 'const CACHE_NAME = "shell-' + old + '";\nconst PRECACHE_MANIFEST = ' + json.dumps(entries) + ';\nconst status = {build: "' + old + '"};'
+        files = {'/app-shell-sw.js': source.encode(), '/index.html': b'<html>shell</html>',
+                 '/site-manifest.json': b'{"shared":{"gameDataImportOnly":true}}',
+                 '/host-manifest.json': b'{"shared":{"gameDataImportOnly":true}}'}
+        sync.prepare_app_shell(files)
+        worker = files['/app-shell-sw.js'].decode()
+        self.assertNotIn(old, worker)
+        declaration = sync.re.search(r'const PRECACHE_MANIFEST\s*=\s*', worker)
+        updated, _ = json.JSONDecoder().raw_decode(worker[declaration.end():])
+        for entry in updated:
+            path = '/index.html' if entry['url'] == './' else '/' + entry['url']
+            self.assertEqual(entry['revision'], sync.digest(files[path]))
+        with self.assertRaisesRegex(ValueError, 'Cannot identify'):
+            sync.prepare_app_shell({'/app-shell-sw.js': b'unknown worker format'})
+
     def test_api_proxy_does_not_change_public_verification_transport(self):
         public_opener = sync.OPENER
         proxy_opener = types.SimpleNamespace(open=lambda *args, **kwargs: io.BytesIO(b'{"success":true,"result":{"ok":true}}'))

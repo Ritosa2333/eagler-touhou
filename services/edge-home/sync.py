@@ -325,7 +325,7 @@ def verify_public_contract(files, catalog, public_host='touhouonline.com'):
                 path = '/' + language['pack']['url']
                 checks.append((path, None, False))
 
-    def check(item):
+    def check(item, attempt=0):
         path, source, isolated = item
         headers = {'User-Agent': 'curl/8.14.1'}
         if source is None:
@@ -343,6 +343,10 @@ def verify_public_contract(files, catalog, public_host='touhouonline.com'):
                 elif response.read() != b''.join(asset_chunks(files[source])):
                     raise ValueError('published file differs from release')
         except Exception as error:
+            if (isinstance(error, (urllib.error.URLError, ConnectionError, TimeoutError))
+                    and not isinstance(error, urllib.error.HTTPError) and attempt < 2):
+                time.sleep(1)
+                return check(item, attempt + 1)
             return f'{path}: {error}'
     with ThreadPoolExecutor(max_workers=8) as executor:
         errors = [error for error in executor.map(check, checks) if error]
@@ -490,6 +494,34 @@ def prepare_import_only_files(files, source):
     return blocked
 
 
+def prepare_app_shell(files):
+    """Bind the copied offline shell to this publication's transformed bytes."""
+    if '/app-shell-sw.js' not in files:
+        return
+    worker = b''.join(asset_chunks(files['/app-shell-sw.js'])).decode()
+    declaration = re.search(r'\bconst PRECACHE_MANIFEST\s*=\s*', worker)
+    build = re.search(r'\bbuild:\s*"([a-f0-9]{20})"', worker)
+    if not declaration or not build:
+        raise ValueError('Cannot identify the published App Shell manifest and build')
+    entries, length = json.JSONDecoder().raw_decode(worker[declaration.end():])
+    if not isinstance(entries, list) or not entries:
+        raise ValueError('Invalid published App Shell manifest')
+    for entry in entries:
+        relative = entry['url']
+        path = '/index.html' if relative == './' else '/' + relative.removeprefix('./')
+        if path not in files:
+            raise ValueError('Missing App Shell publication file: ' + path)
+        hasher = hashlib.sha256()
+        for chunk in asset_chunks(files[path]):
+            hasher.update(chunk)
+        entry['revision'] = hasher.hexdigest()
+    manifest = json.dumps(entries, separators=(',', ':'))
+    worker = worker[:declaration.end()] + manifest + worker[declaration.end() + length:]
+    build_id = digest(worker.encode())[:20]
+    worker = worker.replace(build[1], build_id)
+    files['/app-shell-sw.js'] = worker.encode()
+
+
 def sync(config):
     tools = pathlib.Path(__file__).resolve().parent
     state_dir = pathlib.Path(config['stateDirectory'])
@@ -539,6 +571,7 @@ def sync(config):
             raise ValueError('Static publication exceeds free-plan asset count')
         # This marker provides the published source identity without changing the launcher.
         files['/edge-release.json'] = json.dumps({'fingerprint': identity, 'release': source.name}).encode()
+        prepare_app_shell(files)
         completion = upload_assets(cf, prefix, files)
         if pathlib.Path(config['source']).resolve() != source or fingerprint(source, tools) != identity:
             raise RuntimeError('Authoritative release changed during edge preparation; retry latest')
