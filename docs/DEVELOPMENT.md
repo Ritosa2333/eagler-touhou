@@ -2,7 +2,19 @@
 
 [开发入口](../README.md) · [适配表](../ADAPTATION.md) · [Runtime 契约](../../../launcher/docs/GAME_ADAPTER_CONTRACT.md)
 
-## 构建
+## 原生构建
+
+在本作源码目录使用 [CMake 架构预设](../../../docs/adaptation/build.md#原生目标与数据布局)。`native` 使用当前编译器，交叉编译可选 Linux x86、x64、ARMv7 hard-float、ARM64，或 Windows x86、x64、ARM64。
+
+```sh
+cmake --preset native
+cmake --build --preset native
+ctest --test-dir ../../artifacts/native/th17-mp/native --output-on-failure
+```
+
+`th17_runtime` 提供多人游戏规则、会话、录像与回滚，宿主向会话注入 `Netplay::PeerTransport`。`th17_sdl_host` 提供 SDL 应用、帧快照与关卡恢复。下方 Web 构建入口提供带房间与观战的可运行产品。
+
+## Web 构建
 
 使用 Node.js 22.18 以上、Python 3、Emscripten 6.0.9。编译默认读取仓库 `common/` 的键盘与手柄边界，在每次原生模拟采样时消费 Host 映射。TH17 的渲染、原版帧节奏与触控运动轨迹保留本作实现。
 
