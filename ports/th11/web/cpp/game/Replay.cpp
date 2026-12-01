@@ -64,11 +64,13 @@ bool Replay::open(const u8* data,u32 size){
         if(dword(data+tail)!=0x52455355)break;
         const u32 length=dword(data+tail+4);if(length<12||length>size-tail)return fail("invalid replay USER block");
         if(dword(data+tail+8)==0x11){
-            if(length<32||dword(data+tail+12)!=0x54313154||dword(data+tail+16)!=1)return fail("invalid replay touch header");
+            if(length<32||dword(data+tail+12)!=0x54313154)return fail("invalid replay touch header");
+            const u32 version=dword(data+tail+16);
+            if(version!=1&&version!=2)return fail("invalid replay touch version");
             const u32 entries=dword(data+tail+20);if(entries>(length-32)/16||entries*16!=length-32)return fail("invalid replay touch length");
             for(u32 i=0;i<entries;++i){const u8* p=data+tail+32+i*16;const u32 st=word(p),mode=word(p+2),frame=dword(p+4);float x,y;std::memcpy(&x,p+8,4);std::memcpy(&y,p+12,4);
                 if(st<1||st>7||!parsed[st].number||frame>=parsed[st].frames||mode<1||mode>2||!std::isfinite(x)||!std::isfinite(y)||(!touches[st].empty()&&frame<=touches[st].back().frame))return fail("invalid replay touch entry");
-                touches[st].push_back({frame,i32(mode),x,y});
+                touches[st].push_back({frame,i32(mode),x,y,version==1&&mode==2});
             }
         }
         tail+=length;
@@ -91,7 +93,7 @@ bool Replay::select(u32 number){if(metadata_only||!stage(number))return false;se
 ReplayInput Replay::tick(bool active){
     if(!active)return input;
     input.previous=input.held;input.end_marker=false;
-    input.touch_mode=0;input.touch_x=input.touch_y=0;
+    input.touch_mode=0;input.touch_x=input.touch_y=0;input.legacy_touch_boost=false;
     const auto* s=stage(selected);
     if(s&&cursor<s->frames){
         const auto* p=bytes.data()+s->offset+0x90+cursor*6;
@@ -102,7 +104,7 @@ ReplayInput Replay::tick(bool active){
         const u32 fps_size=s->payload_size-s->frames*6;
         input.fps=fps_size?bytes[s->offset+0x90+s->frames*6+(fps_index<fps_size?fps_index:fps_size-1)]:0;
     }else{input.held=input.pressed=input.released=0;}
-    if(selected<touches.size()&&touch_cursor<touches[selected].size()){const auto& t=touches[selected][touch_cursor];if(t.frame==cursor){input.touch_mode=t.mode;input.touch_x=t.x;input.touch_y=t.y;++touch_cursor;}}
+    if(selected<touches.size()&&touch_cursor<touches[selected].size()){const auto& t=touches[selected][touch_cursor];if(t.frame==cursor){input.touch_mode=t.mode;input.touch_x=t.x;input.touch_y=t.y;input.legacy_touch_boost=t.legacy_boost;++touch_cursor;}}
     ++cursor;return input;
 }
 }
