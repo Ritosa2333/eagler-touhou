@@ -8,5 +8,5 @@
 .profile-cover[data-wide] .profile-cover-frame > img {left:-50%;right:auto;width:200%;object-fit:fill}
 .profile-cover[data-default] .profile-cover-frame > img {object-fit:cover;object-position:50% 18%}
 @media(min-width:781px){
-  .profile-cover[data-responsive][data-wide] .profile-cover-frame > img {inset:0;width:100%;object-fit:contain}
+  .profile-cover[data-responsive] .profile-cover-frame > img {inset:0;width:100%;object-fit:cover}
 }
