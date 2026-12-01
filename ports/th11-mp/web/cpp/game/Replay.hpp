@@ -19,10 +19,10 @@ struct ReplayStageState {
 // restores the stored edges; it must not derive them from the previous tick.
 struct ReplayInput {
     u32 held=0,previous=0,pressed=0,released=0;
-    u32 fps=0;bool end_marker=false;
+    u32 fps=0;bool end_marker=false,legacy_touch_boost=false;
     i32 touch_mode=0;float touch_x=0,touch_y=0;
 };
-struct ReplayTouch {u32 frame=0;i32 mode=0;float x=0,y=0;};
+struct ReplayTouch {u32 frame=0;i32 mode=0;float x=0,y=0;bool legacy_boost=false;};
 struct ReplayStage {
     u32 number=0,offset=0,frames=0,payload_size=0;
 };
