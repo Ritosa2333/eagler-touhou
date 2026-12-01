@@ -236,6 +236,7 @@ public:
     std::function<bool(StageBattle&)> option_power_changed;
     bool death_option_rebuild = false;
     std::function<bool(PlayerShot&, u32)> player_shot_birth;
+    std::function<bool(u32)> missile_impact;
     std::function<bool(StageBattle&)> youmu_bomb_update;
     std::function<bool(i32, const Vec3&)> youmu_charge_effect;
     std::function<bool(i32, i32, i32, i32)> bomb_screen_shake;
