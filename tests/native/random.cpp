@@ -26,5 +26,8 @@ int main() {
     const float angle=generator.signedAngle();
     std::uint32_t angleBits=0;std::memcpy(&angleBits,&angle,4);
     assert(angleBits==0xbff89771u&&generator.calls==2);
+    generator={56580,0};
+    const float positiveAngle=generator.signedAngle();
+    assert(positiveAngle==2.5005431175231934f&&generator.calls==2);
     std::puts("native RNG vectors and unsigned counter wrap verified");
 }

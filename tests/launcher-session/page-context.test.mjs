@@ -26,3 +26,20 @@ test('first-frame callback follows a positive actual presentation after ready an
 test('exit clears one runtime only once even when abort and page cleanup overlap',()=>{
  let stops=0;const c=create();c.bindRuntime({keyboard(){},clearInput(){},exit(){stops++;}});c.finish();c.abort();c.abort();assert.equal(stops,1);assert.equal(c.signal.aborted,true);
 });
+test('runtime diagnostics report actual presentation cost, cadence and output devices',()=>{
+ const reports=[],renderers=[],gl={
+  RENDERER:1,getExtension:()=>({UNMASKED_RENDERER_WEBGL:2}),getParameter:key=>key===2?'ANGLE Test GPU':'WebGL 2'
+ },audio={state:'running',baseLatency:.01,outputLatency:.02};
+ const context=create({onRuntimeInfo:value=>renderers.push(value.renderer),onHealth:(frame,sound)=>reports.push({frame,sound})});
+ context.bindRuntime({keyboard(){},clearInput(){},exit(){}});context.finish();
+ for(let i=0;i<=61;i++)context.notePresented(true,{now:i*17,workMs:i%2?5:2,gl,audio});
+ assert.deepEqual(renderers,['ANGLE Test GPU']);
+ assert.equal(reports.length,1);
+ assert.ok(reports[0].frame.fps>58&&reports[0].frame.fps<60);
+ assert.equal(reports[0].frame.maxGapMs,17);
+ assert.equal(reports[0].frame.p95Ms,5);
+ assert.equal(reports[0].sound.outputLatencyMs,30);
+ context.abort();
+ context.notePresented(true,{now:3000,workMs:99,gl,audio});
+ assert.equal(reports.length,1);
+});

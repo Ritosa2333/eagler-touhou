@@ -44,7 +44,14 @@ int main(int count,char** arguments){
     const auto original=animations.at(1).primary.state();
     const auto tick=[&]{std::vector<th128::bullet::Birth> current;for(const auto& birth:live)if(animations.contains(birth.id))current.push_back(birth);
         require(host.tick(current,error),error);require(host.tickAnimations(error),error);};
-    tick();assert(consumed==1&&host.statistics().objects==2&&host.statistics().pixels>0);
+    const auto gameRandomBefore=random;
+    const auto displayRandomBefore=display.calls;
+    require(host.tick(live,error),error);
+    assert(consumed==1&&host.statistics().objects==2&&host.statistics().pixels>0);
+    // The overlay root draws two game values. Opcode 87 directs the four
+    // particle children to the display generator.
+    assert(random==gameRandomBefore+2&&display.calls==displayRandomBefore+32);
+    require(host.tickAnimations(error),error);
     const auto frozen=host.draws();const auto clone=std::find_if(frozen.begin(),frozen.end(),[](const auto& draw){return draw.bank==0;});
     assert(clone!=frozen.end()&&clone->state.layer==13&&(clone->state.flags&0x80000u));assert(clone->state.script==original.script);
     assert(clone->state.rotation==*th128::bullet::directionalDrawAngle(.4f,original.rotation,original.flags));
@@ -75,6 +82,19 @@ int main(int count,char** arguments){
     require(largeHost.tick(std::span(&large,1),error),error);assert(consumed==1&&largeHost.statistics().converted==1&&largeHost.statistics().pixels>1000);
     const auto largeIce=largeHost.objects();assert(std::any_of(largeIce.begin(),largeIce.end(),[](const auto& item){return item.mode==0&&item.value==22&&item.maskSelector==4;}));
     const auto largeDraws=largeHost.draws();assert(std::any_of(largeDraws.begin(),largeDraws.end(),[](const auto& draw){return draw.bank==0&&draw.state.script==72&&draw.state.sprite==371;}));
+
+    auto perfectBullet=large;perfectBullet.id=94;perfectBullet.state.freezePolicy=1;
+    animations.emplace(perfectBullet.id,*largeVisual);
+    auto perfectServices=largeServices;
+    perfectServices.perfectComplete=[](th128::ice::Completion,std::string&){return true;};
+    th128::ice::Host perfectHost;
+    require(perfectHost.configure(ice,masks,visuals,perfectServices,error),error);
+    th128::ice::PerfectFreezeResult perfectResult;
+    require(perfectHost.freezePerfect(std::span(&perfectBullet,1),perfectResult,error),error);
+    const auto perfectIce=perfectHost.objects();
+    assert(perfectResult.completed&&perfectResult.frozen==1&&perfectIce.size()==1);
+    assert(perfectIce.front().maskSelector==4);
+    assert(perfectResult.pixels==largeHost.statistics().pixels);
 
     const auto addFrozenCandidate=[&](unsigned id,float x){
         th128::bullet::BulletVisuals::CreateInfo info;info.spriteRemap={0,0,0,0};
@@ -120,18 +140,19 @@ int main(int count,char** arguments){
     for(int tick=0;tick<3;++tick)require(columnHost.tick({},error),error);
     namespace ray=th128::laser::selector3;
     ray::Descriptor descriptor;descriptor.source={30,200,0};descriptor.length=80;descriptor.width=8;descriptor.lifetime=30;descriptor.identifier=1;
-    ray::FrameInput input;input.player={-80,200,0};
-    for(const auto& target:columnHost.laserTargets())input.ice.push_back({{{target.position.x,target.position.y,target.position.z},target.radius},target.slot});
+    ray::FrameInput input;input.player={70,200,0};
+    for(const auto& object:columnHost.objects())if(object.delay.current<=0&&object.lifetime.current>5)
+        input.ice.push_back({object.position,object.value*.65f});
+    const auto iceBeforeColumn=columnHost.statistics();
     ray::State beamState;ray::StepResult contact;
     require(ray::initialize(descriptor,beamState,error),error);
-    input.shatterIce=false;
-    require(ray::advance(beamState,input,contact,error),error);assert(contact.iceContacts.empty());
-    input.shatterIce=true;
-    input.enemyBlockers={{{39,200,0},5}};
-    require(ray::advance(beamState,input,contact,error),error);assert(contact.iceContacts.empty());
-    input.enemyBlockers.clear();
-    require(ray::advance(beamState,input,contact,error),error);assert(contact.iceContacts.size()>1);
-    require(columnHost.shatterLaserContacts(contact.iceContacts,{-80,200,0},error),error);
-    assert(columnHost.statistics().objects==1&&columnHost.statistics().pixels==0&&shards.size()==2);
+    require(ray::advance(beamState,input,contact,error),error);
+    assert(contact.playerColumns==0&&beamState.lengths[1]<30);
+    require(ray::initialize(descriptor,beamState,error),error);
+    input.ice.clear();
+    require(ray::advance(beamState,input,contact,error),error);
+    assert(contact.playerColumns>0);
+    const auto iceAfterColumn=columnHost.statistics();
+    assert(iceAfterColumn.objects==iceBeforeColumn.objects&&iceAfterColumn.pixels==iceBeforeColumn.pixels&&shards.size()==1);
     std::cout<<"native ice ownership and delayed propagation, cloned primary VM, mask, shatter and required completion passed\n";
 }

@@ -29,6 +29,8 @@ public:
     bool start(int entry,std::string& error);
     bool tick(Input input,std::string& error);
     const State& state() const{return state_;}
+    bool holdsEcl() const{return eclHeld_;}
+    bool awaitsFirstTick() const{return awaitsFirstTick_;}
     std::optional<bool> recordAuxiliaryLive() const noexcept {
         if(entries_.empty()||!failure_.empty()||routeChoicePresent_)return std::nullopt;
         return false;
@@ -42,6 +44,8 @@ private:
     ExternalWait externalWait_;
     std::size_t cursor_=0;
     bool executing_=false;
+    bool eclHeld_=false;
+    bool awaitsFirstTick_=false;
     bool externalHeld_=false;
     bool routeChoicePresent_=false;
     std::string failure_;

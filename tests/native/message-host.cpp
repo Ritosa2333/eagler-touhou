@@ -19,6 +19,8 @@ int main(int count,char** arguments){try{
     require(!host.state().waiting&&host.state().clock==39,"fresh Z press consumes actual11 wait and advances exactly once");
     for(int tick=0;tick<15000&&host.state().active;++tick)require(host.tick({},error),error);
     require(!host.state().active&&host.state().eclReleased,"authored0 must finish after all real waits");
+    require(host.holdsEcl(),"enemy ECL must still wait on the frame when MSG0 ends the dialogue");
+    require(host.tick({},error)&&!host.holdsEcl(),"enemy ECL must resume on the next frame");
     require(std::any_of(events.begin(),events.end(),[](const auto& event){return event.opcode==12;})&&std::any_of(events.begin(),events.end(),[](const auto& event){return event.opcode==19;}),"actual ECL-release and boss music events are not skipped");
     const auto previous=host.state();auto bad=bytes;bad.resize(12);require(!host.load(bad,error),"truncated MSG must reject");require(host.state().clock==previous.clock,"rejected load retains current state");
     th128::message::Host failure;require(failure.load(bytes,error),error);unsigned calls=0;

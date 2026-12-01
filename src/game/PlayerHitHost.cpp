@@ -81,16 +81,11 @@ std::optional<int> PlayerHitHost::confirmedOverlap(hit::Position player,hit::Hit
     } catch(...){fail("player hit host callback threw",error);return std::nullopt;}
     return 1;
 }
-bool PlayerHitHost::commitPracticeDeathbomb(std::string& error){
-    error.clear();
-    if(!configured_||executing_||!error_.empty()||state_.gate.stateF78!=4||state_.stateTimer.current>=8||state_.heldTimer.current>0){error="practice deathbomb requires the actual unexpired hit window";return false;}
-    state_.gate.stateF78=1;state_.stateTimer={59,60,60,0x4b6f58,1};
-    return true;
-}
 bool PlayerHitHost::assignPerfectProtection200(std::string& error){
     error.clear();
-    if(!configured_||executing_||!error_.empty()||state_.gate.stateF78!=1)
-        return fail(error_.empty()?"perfect protection requires configured normal live player":error_,error);
+    if(!configured_||executing_||!error_.empty()
+        ||(state_.gate.stateF78!=1&&(state_.gate.stateF78!=4||state_.stateTimer.current>=8)))
+        return fail(error_.empty()?"perfect protection requires a live player or an unexpired hit window":error_,error);
     auto timer=state_.protection;
     timer.previous=199;timer.current=200;timer.fractional=200.f;
     timer.clockSource=0x4b6f58;timer.flags|=1U;
@@ -217,23 +212,37 @@ std::optional<RawPosition> PlayerHitHost::entryUnit(EntryHost entry,std::string&
     if(elapsed>=60){state_.gate.stateF78=1;state_.stateTimer={-1,0,0,0x4b6f58,1};}
     return position;
 }
-bool PlayerHitHost::advanceWindowUnit(hit::WindowControl control,std::string& error){
+bool PlayerHitHost::advanceWindowUnit(hit::WindowControl control,std::string& error,const DeathbombHost& deathbomb){
     error.clear();
     if(!configured_||executing_||!error_.empty()||state_.gate.stateF78!=4)
         return fail(error_.empty()?"only configured state4 unit-window steps are supported":error_,error);
-    const auto window=hit::windowPrefix(4,state_.stateTimer,state_.heldTimer,control);
+    auto window=hit::windowPrefix(4,state_.stateTimer,state_.heldTimer,control);
     if(!window)return fail("unsupported player state4 window snapshot",error);
-    state_.stateTimer=window->stateTimer;state_.heldTimer=window->heldTimer;
-    ExecutionGuard guard(executing_);
-    if(window->requiredCall){
-        if(window->outcome==hit::WindowOutcome::DeathCommitRequired)return fail("unimplemented player death commit lifecycle at 0x43cdd0",error);
-        if(window->outcome==hit::WindowOutcome::DeathbombSystemRequired)return fail("unimplemented deathbomb system lifecycle at 0x407810",error);
+    if(window->outcome==hit::WindowOutcome::DeathCommitRequired)
+        return fail("unimplemented player death commit lifecycle at 0x43cdd0",error);
+    if(window->outcome==hit::WindowOutcome::HeldFreezeSoundRequired){
+        state_.heldTimer=window->heldTimer;
         if(!soundOperation_)return fail("unimplemented held-freeze window sound operation at 0x458590",error);
+        ExecutionGuard guard(executing_);
         try{
             for(const int identifier:{31,70})
                 if(!soundOperation_(1,identifier,error)||!error.empty()||!error_.empty())return fail(error.empty()?"required hit charge sound stop rejected":error,error);
         }catch(...){return fail("required hit charge sound stop threw",error);}
+        window=hit::windowPrefix(4,state_.stateTimer,state_.heldTimer,control);
+        if(!window)return fail("unsupported state4 snapshot after clearing held freeze",error);
     }
+    if(window->outcome==hit::WindowOutcome::DeathbombSystemRequired){
+        if(!deathbomb)return fail("unimplemented deathbomb system lifecycle at 0x407810",error);
+        try{
+            const auto activated=deathbomb(error);
+            if(!activated||!error.empty())return fail(error.empty()?"required deathbomb callback failed":error,error);
+            if(*activated){
+                state_.stateTimer=window->stateTimer;
+                state_.gate.stateF78=1;
+            }
+        }catch(...){return fail("required deathbomb callback threw",error);}
+    }
+    ExecutionGuard guard(executing_);
     auto& timer=state_.stateTimer;
     if(timer.clockSource!=0x4b6f58||!(timer.flags&1U)||timer.current<0||timer.current>65535
         ||!std::isfinite(timer.fractional)||timer.fractional!=float(timer.current))
@@ -261,7 +270,7 @@ bool PlayerHitHost::commitDeathState(int state,hit::Timer timer,hit::Timer prote
 bool PlayerHitHost::advancePostDeathUnit(std::string& error){
     error.clear();
     if(!configured_||executing_||!error_.empty()||state_.gate.stateF78!=2||state_.stateTimer.current<0
-        ||state_.stateTimer.current>=30||state_.stateTimer.fractional!=float(state_.stateTimer.current)
+        ||state_.stateTimer.current>30||state_.stateTimer.fractional!=float(state_.stateTimer.current)
         ||state_.stateTimer.clockSource!=0x4b6f58||!(state_.stateTimer.flags&1U))
         return fail(error_.empty()?"unsupported post-death unit timer phase":error_,error);
     ExecutionGuard guard(executing_);
@@ -273,7 +282,7 @@ bool PlayerHitHost::advancePostDeathUnit(std::string& error){
     ++state_.stateTimer.current;state_.stateTimer.fractional=float(double(state_.stateTimer.fractional)+1.0);
     return true;
 }
-std::optional<Movement> PlayerHitHost::moveUnit(RawPosition position,Input input,FocusContext focus,std::string& error,TouchMotion touch){
+std::optional<Movement> PlayerHitHost::moveUnit(RawPosition position,Input input,FocusContext focus,std::string& error,TouchMotion touch,bool halfSpeed){
     error.clear();
     if(!configured_||executing_||!error_.empty()||state_.gate.stateF78!=1){
         fail(error_.empty()?"player movement requires explicit normal-state context":error_,error);return std::nullopt;
@@ -283,8 +292,8 @@ std::optional<Movement> PlayerHitHost::moveUnit(RawPosition position,Input input
         fail("player movement raw position is outside the normal-state domain",error);return std::nullopt;
     }
     if(!validTouch(touch)){fail("player touch movement command is outside its raw domain",error);return std::nullopt;}
-    const auto base=moveOneTick(position,input,focus);
-    const auto movement=(input.holding&240)?base:moveTouch(base,position,touch);
+    const auto base=moveOneTick(position,input,focus,halfSpeed);
+    const auto movement=(input.holding&240)?base:moveTouch(base,position,touch,halfSpeed);
     const auto horizontal=movement.delta.horizontal;
     int script=-1;
     if(horizontal<0&&previousHorizontal_>=0)script=1;

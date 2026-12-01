@@ -1,11 +1,11 @@
 // Transactional in-memory IndexedDB boundary for store tests, not browser durability.
 import {encodeReplay} from '../../site/runtime/replay.mjs';
-export function replayFile(score=1234){
+export function replayFile(score=1234,{route=0,rank=1,stageId=1}={}){
  const header=new Uint8Array(36),metadata=new Uint8Array(112),stage=new Uint8Array(144);
  header.set([49,50,56,114]);new DataView(header.buffer).setUint32(4,2,true);
  metadata.set(new TextEncoder().encode('TEST    '));const m=new DataView(metadata.buffer);
- m.setBigUint64(12,1281268800n,true);m.setUint32(20,score,true);m.setUint32(92,0,true);m.setUint32(100,1,true);m.setUint32(104,1,true);
- const s=new DataView(stage.buffer);s.setUint16(0,1,true);s.setUint16(2,34772,true);
+ m.setBigUint64(12,1281268800n,true);m.setUint32(20,score,true);m.setUint32(92,route,true);m.setUint32(100,rank,true);m.setUint32(104,stageId,true);
+ const s=new DataView(stage.buffer);s.setUint16(0,stageId,true);s.setUint16(2,34772,true);
  s.setInt32(24,0,true);s.setInt32(28,0,true);s.setUint32(128,10000,true);
  return encodeReplay({header:{raw:header},metadata:{raw:metadata},stages:[{rawHeader:stage,inputRaw:new Uint8Array(12),fpsRaw:new Uint8Array()}],payloadTailRaw:new Uint8Array(),dataGapRaw:new Uint8Array(),fileTailRaw:new Uint8Array(),userBlocks:[]},{recompress:true});
 }

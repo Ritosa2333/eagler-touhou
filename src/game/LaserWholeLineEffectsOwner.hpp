@@ -90,8 +90,8 @@ public:
             error="native circle/whole colored effect sample is not owned";return false;
         }
         if(requests.empty())return true;
-        if(scene_.nodes().size()+requests.size()*2>512||nextOwner_>std::numeric_limits<std::uint32_t>::max()-requests.size()){
-            error="laser FX preflight primary-node/owner budget";return false;
+        if(nextOwner_>std::numeric_limits<std::uint32_t>::max()-requests.size()){
+            error="laser FX owner identifiers exhausted";return false;
         }
         std::vector<std::uint32_t> pending;
         pending.reserve(requests.size());
@@ -157,7 +157,7 @@ private:
         if(!command(bank.scripts[16].commands[3],-1,0,0,{}))return false;
         return true;
     }
-    anm::Scene scene_;
+    anm::Scene scene_{anm::Scene::AllocationPolicy::Native4096PoolWithHeapFallback};
     std::function<std::uint32_t()> random_;
     std::string failure_;
     std::uint32_t nextOwner_=1;

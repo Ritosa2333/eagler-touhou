@@ -46,7 +46,7 @@ test('452 layer offset is consumer-wired and 529 stays a bounded original callba
   assert.match(world,/opcode==452/,'452 is not dispatched');
   assert.match(world,/entity\.animation\.layerOffset=offset/,'452 does not feed the animation layer consumer');
   assert.match(world,/opcode==529/,'529 is not dispatched');
-  assert.match(world,/ECL529 native enemy-update callback selector is not ported/,'529 callback selectors are not explicitly rejected');
+  assert.match(world,/ECL529 unsupported native enemy-update callback selector/,'529 callback selectors are not explicitly rejected');
   assert.ok(world.includes('448,452,'),'452 is not registered for world entities');
   assert.ok(world.includes('525,529,'),'529 is not registered for world entities');
   fs.mkdirSync(path.join(root,'artifacts/tests'),{recursive:true});

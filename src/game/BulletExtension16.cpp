@@ -55,7 +55,11 @@ std::optional<Extension16Step> stepExtension16(const Extension16& state,float sp
         result.speed=currentSpeed=state.targetSpeed;++result.next.count;
         result.next.previous=-1;result.next.time=0;result.next.fraction=0;
         if(result.next.count>=state.limit){result.next.active=false;result.finished=true;}
-    }else currentSpeed=float(double(speed)-double(speed)*state.fraction/state.period);
+    }else{
+        // Match the original battle loop's single-precision multiply, divide and subtract.
+        const float speedLost = (speed * state.fraction) / float(state.period);
+        currentSpeed = speed - speedLost;
+    }
     result.velocity.x=float(std::cos(double(result.angle))*currentSpeed);
     result.velocity.y=float(std::sin(double(result.angle))*currentSpeed);
     if(!result.finished){result.next.previous=result.next.time;++result.next.time;result.next.fraction+=1;}

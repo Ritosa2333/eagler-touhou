@@ -29,9 +29,8 @@ struct State {
     std::array<float,512> lengths{},rounded{};
 };
 struct Circle {Position position;float radius=0;};
-struct IceTarget {Circle circle;std::uint32_t slot;};
-struct FrameInput {Position player;std::optional<Position> boss0;std::vector<IceTarget> ice;std::vector<Circle> enemyBlockers;bool shatterIce=true;};
-struct StepResult {unsigned playerColumns=0;std::vector<std::uint32_t> iceContacts;};
+struct FrameInput {Position player;std::optional<Position> boss0;std::vector<Circle> ice,enemyBlockers;};
+struct StepResult {unsigned playerColumns=0;};
 struct Vertex {float x=0,y=0,z=0,rhw=1;std::uint32_t color=0;};
 struct Quad {unsigned column=0;std::array<Vertex,4> vertices;};
 inline bool finite(float value){return std::isfinite(value)&&std::abs(value)<=65536;}
@@ -102,19 +101,10 @@ inline bool advance(State& state,const FrameInput& input,StepResult& result,std:
     for(unsigned column=0;column<columns;++column){
         const auto start=add(origin,{float(double(direction.x)*state.rounded[column]),float(double(direction.y)*state.rounded[column]),0});
         float nearest=9999;
+        for(const auto& circle:input.ice){const auto contact=rayCircle(start,state.angle,circle);if(contact)nearest=std::min(nearest,std::max(0.f,(*contact)[0]));}
         for(const auto& circle:input.enemyBlockers){const auto contact=rayCircle(start,state.angle,circle);if(contact)nearest=std::min(nearest,std::max(0.f,(*contact)[0]));}
-        const IceTarget* struck=nullptr;
-        for(const auto& target:input.ice){
-            const auto contact=rayCircle(start,state.angle,target.circle);
-            if(!contact||input.shatterIce&&(*contact)[1]<0)continue;
-            const float distance=std::max(0.f,(*contact)[0]);
-            if(distance<nearest&&(!input.shatterIce||distance<=state.length)){nearest=distance;if(input.shatterIce)struck=&target;}
-        }
         if(nearest<9999)state.lengths[column]=nearest;else if(state.lengths[column]<state.length)state.lengths[column]=float(double(state.lengths[column])+320.);
-        const auto contact=rayCircle(start,state.angle,{input.player,6});
-        if(contact&&(*contact)[0]<state.lengths[column]&&(*contact)[1]>0){
-            ++result.playerColumns;state.lengths[column]=std::max(0.f,(*contact)[0]);
-        }else if(struck)result.iceContacts.push_back(struck->slot);
+        if(state.width>0){const auto contact=rayCircle(start,state.angle,{input.player,6});if(contact&&(*contact)[0]<state.lengths[column]&&(*contact)[1]>0){++result.playerColumns;state.lengths[column]=std::max(0.f,(*contact)[0]);}}
         origin=add(origin,lateralStep);
     }
     ++state.age;return true;

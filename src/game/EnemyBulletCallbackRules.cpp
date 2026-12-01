@@ -7,9 +7,10 @@ namespace {
 constexpr double pi = 3.1415927410125732421875;
 constexpr double tau = 6.283185482025146484375;
 
-std::optional<float> normalizedDifference(float target, float angle) {
+std::optional<float> normalizedDifference(float angle, float target) {
     if (!std::isfinite(target) || !std::isfinite(angle)) return std::nullopt;
-    double value = double(target) - double(angle);
+    // The original x87 subtraction rounds at single precision before comparing to pi.
+    double value = float(angle - target);
     int loops = 0;
     while (value > pi && loops++ <= 32) value -= tau;
     while (value < -pi && loops++ <= 32) value += tau;
@@ -90,7 +91,7 @@ Plan evaluate(Selector selector, const EntityContext& entity, std::span<const Bu
             continue;
         }
         const float target = float(std::atan2(double(dy), double(dx)));
-        const auto difference = normalizedDifference(target, bullet.angle);
+        const auto difference = normalizedDifference(bullet.angle, target);
         if (!difference) {
             plan.supported = false;
             plan.reason = "selector2 angle delta exceeds the implemented normalization domain";

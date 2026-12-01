@@ -13,7 +13,6 @@ namespace th128::ice {
 struct Completion {int power=0;std::uint32_t pixels=0;float percent=0;};
 struct PerfectFreezeResult {std::uint32_t frozen=0,skipped=0,pixels=0;bool completed=false;};
 struct Draw {std::uint32_t id=0;int bank=36;anm::State state;anm::SpriteInfo sprite;float x=0,y=0,z=0;};
-struct LaserTarget {std::uint32_t slot;Position position;float radius;};
 struct Statistics {int busy=0,power=0,elapsed=0;std::uint32_t objects=0,converted=0,shattered=0,pixels=0,completions=0;};
 struct Services {
     std::function<std::uint32_t()> random;
@@ -29,18 +28,21 @@ struct Services {
 };
 class Host {
 public:
+    explicit Host(anm::PrimaryUpdateQueue* primaryUpdates = nullptr)
+        : scene_(anm::Scene::AllocationPolicy::Native4096PoolWithHeapFallback, primaryUpdates) {}
+
     bool configure(std::span<const std::uint8_t> animation,std::span<const std::uint8_t> masks,
                    bullet::BulletVisuals& bullets,Services services,std::string& error);
+    void useLegacyAnimationRandom() noexcept;
     bool activate(int power,Position position,std::string& error);
     bool charge(int held,Position position,std::string& error);
     bool tick(std::span<const bullet::Birth> bullets,std::string& error);
     bool tick(std::span<const bullet::Birth> bullets,std::span<const laser::LineSnapshot> lasers,
               bullet::Position player,std::string& error);
+    bool beginPerfectFreeze(std::string& error);
     bool freezePerfect(std::span<const bullet::Birth> bullets,PerfectFreezeResult& result,std::string& error);
     bool tickAnimations(std::string& error);
     bool shatterPerfect(std::string& error);
-    std::vector<LaserTarget> laserTargets() const;
-    bool shatterLaserContacts(std::span<const std::uint32_t> contacts,bullet::Position player,std::string& error);
     Statistics statistics() const;
     std::vector<IceObjectState> objects() const;
     std::vector<Draw> draws() const;
@@ -61,7 +63,7 @@ private:
     mutable std::uint32_t cachedMaskPixels_=0;
     mutable bool maskPixelsDirty_=false;
     std::vector<std::uint8_t> bitmaps_,scratchMask_;
-    anm::Scene scene_{anm::Scene::AllocationPolicy::Native4096PoolWithHeapFallback};
+    anm::Scene scene_;
     bullet::BulletVisuals* visuals_=nullptr;
     Services services_;
     Statistics stats_;
@@ -69,12 +71,13 @@ private:
     struct Activation {std::uint64_t animation=0;int elapsed=0;bool active=false;};
     std::array<Activation,2> activations_{};
     std::uint64_t charge_=0;
-    bool configured_=false,executing_=false,perfectBatch_=false;
+    bool configured_=false,executing_=false,perfectBatch_=false,perfectPending_=false;
     std::string failure_;
     bool fail(std::string reason,std::string& error);
     bool checked(std::string& error);
     std::optional<std::uint32_t> birth(IceBirthInput input,std::string& error);
     bool bind(std::uint64_t key,int script,Position position,std::string& error);
+    std::optional<IceBitmapView> maskBitmap(std::uint32_t selector) const;
     std::optional<std::uint32_t> contact(Position position,float radius,const BucketHeads* heads,std::string& error) const;
     bool convert(const bullet::Birth& bullet,BucketHeads& heads,std::string& error);
     bool updateMask(const IceObjectState& ice,IceMaskOperation operation,std::string& error);

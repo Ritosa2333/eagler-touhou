@@ -61,6 +61,7 @@ bool updateBulletWithKnownMisses(Birth& bullet,BulletVisuals& visuals,BulletVisu
         bullet.lifeTime=state.lifeTime;bullet.grace=state.grace;bullet.cooldown=state.cooldown;
     };
     unsigned contacts=0;
+    bool cancelledByExtension=false;
     for(unsigned phases=0;phases<8&&(pending->continuation==Continuation::NeedsCollision||pending->continuation==Continuation::NeedsExtension);++phases) {
         commit(pending->next);
         if(pending->continuation==Continuation::NeedsExtension){
@@ -82,7 +83,6 @@ bool updateBulletWithKnownMisses(Birth& bullet,BulletVisuals& visuals,BulletVisu
             if(pending->boundary!=0x4088a6||(bullet.state.activeExtensions&~0x8000115du))
                 return failExtension("unimplemented bullet active extension lifecycle");
             bool completedQueue=false;
-            bool restartedScript=false;
             for(unsigned extensionPass=0;extensionPass<64;++extensionPass){
             while(!bullet.extensionListEmpty){
                 const int index=bullet.state.extensionIndex;
@@ -107,12 +107,17 @@ bool updateBulletWithKnownMisses(Birth& bullet,BulletVisuals& visuals,BulletVisu
                     continue;
                 }
                 if(record.type==1024){
+                    if(cancelledByExtension){
+                        ++bullet.state.extensionIndex;
+                        bullet.extensionListEmpty=nextExtensionEmpty(bullet.state);
+                        continue;
+                    }
                     if(!restart)return failExtension("unimplemented original type1024 script restart owner");
                     if(!restart(bullet,visuals,visual,record,index,error))
                         return failExtension(error.empty()?"original type1024 script restart rejected":error);
                     if(bullet.state.motionState!=3||bullet.state.extensionIndex!=index)
                         return failExtension("type1024 restart did not commit the original state word and index");
-                    restartedScript=true;
+                    cancelledByExtension=true;
                     ++bullet.state.extensionIndex;
                     bullet.extensionListEmpty=nextExtensionEmpty(bullet.state);
                     continue;
@@ -164,6 +169,17 @@ bool updateBulletWithKnownMisses(Birth& bullet,BulletVisuals& visuals,BulletVisu
                     const auto request=makeExtension8192Request(*state,*childProfile,bullet,player,next.parameterR,count);
                     if(!request)return failExtension("unsupported ETEX8192 packed fields/profile/count/resolved next record angle");
                     if(!nestedEmitter(bullet,*request,error))return failExtension(error.empty()?"nested ETEX8192 emission rejected":error);
+                    if(state->signFlag&&!cancelledByExtension&&bullet.state.motionState==1){
+                        bullet.state.motionState=3;
+                        if(!visuals.interrupt(visual,1,error))return false;
+                        if(visual.hasSecondary)visual.secondary.interrupt(1);
+                        if(bullet.cancellationScript>=0){
+                            if(!cancellation)return failExtension("ETEX8192 requires the parent cancellation effect host");
+                            if(!cancellation(bullet,true,error))return false;
+                        }
+                        bullet.age=0;
+                        cancelledByExtension=true;
+                    }
                     ++bullet.state.extensionIndex;
                     bullet.extensionListEmpty=nextExtensionEmpty(bullet.state);
                     continue;
@@ -200,7 +216,9 @@ bool updateBulletWithKnownMisses(Birth& bullet,BulletVisuals& visuals,BulletVisu
                     if(!step)return failExtension("unimplemented exact type512 conversion context");
                     BulletVisuals::CreateInfo info;
                     info.type=step->type;info.color=step->color;info.script=step->script;
-                    info.deferPostBindAdvance=step->primaryInterrupt!=0;
+                    // The original conversion binds each VM once. The bullet
+                    // update below advances it after movement and bounds checks.
+                    info.deferPostBindAdvance=true;
                     if(step->secondaryVisualActive)info.secondaryScript=step->secondaryScript;
                     info.identitySpriteRemap=targetProfile->identitySpriteRemap();
                     for(std::size_t remapIndex=0;remapIndex<info.spriteRemap.size();++remapIndex){
@@ -307,12 +325,6 @@ bool updateBulletWithKnownMisses(Birth& bullet,BulletVisuals& visuals,BulletVisu
             if(!finished){completedQueue=true;break;}
             }
             if(!completedQueue)return failExtension("extension completion loop budget exceeded");
-            if(restartedScript){
-                pending=resumeAfterRestartedExtension(*pending,bullet.state.activeExtensions,bullet.extensionListEmpty);
-                if(!pending)return failExtension("invalid original type1024 restart continuation");
-                pending->next.flags=bullet.state.flags;
-                continue;
-            }
             pending=resumeAfterResolvedExtension(*pending,bullet.state.velocity,bullet.state.activeExtensions,bullet.extensionListEmpty);
             if(!pending)return failExtension("unimplemented later extension continuation");
             pending->next.flags=bullet.state.flags;
@@ -343,6 +355,7 @@ bool updateBulletWithKnownMisses(Birth& bullet,BulletVisuals& visuals,BulletVisu
             const bool fullStep=pending->next.motionState==1;
             bullet.state.motionState=3;
             if(!visuals.interrupt(visual,1,error))return false;
+            if(!fullStep&&visual.hasSecondary)visual.secondary.interrupt(1);
             if(bullet.cancellationScript>=0){
                 if(!cancellation){error="unimplemented bullet hit-effect callback";return false;}
                 if(!cancellation(bullet,fullStep,error))return false;
@@ -367,6 +380,8 @@ bool updateBulletWithKnownMisses(Birth& bullet,BulletVisuals& visuals,BulletVisu
     }
     commit(pending->next);
     if(pending->continuation==Continuation::Removed){removed=true;return true;}
+    // The full-step update finishes the frame that triggered cancellation.
+    if(cancelledByExtension)bullet.state.motionState=3;
     if(pending->continuation!=Continuation::NeedsAnimation) {
         std::ostringstream message;message<<"unimplemented bullet update continuation at 0x"<<std::hex<<pending->boundary;
         error=message.str();return false;

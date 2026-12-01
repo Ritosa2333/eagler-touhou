@@ -19,11 +19,13 @@ public:
     static constexpr std::size_t IceCapacity=100;
     bool load(std::span<const std::uint8_t> animation,std::string& error);
     bool spawn(int kind,Position position,float angle,float speed,std::string& error);
-    bool tick(Position player,int playerState,bool focused,std::string& error);
+    bool tick(Position player,int playerState,bool focused,std::string& error,bool dialogueActive=false);
     using CollectHost=std::function<bool(int,Position,int,std::string&)>;
     bool setCollectHost(CollectHost host);
     bool setMissHost(std::function<bool(std::string&)> host);
+    bool setFrozenPointBirthHost(std::function<bool(Position,std::string&)> host);
     bool enableIceItems(float attractionSpeed,std::string& error);
+    bool setLegacyAttractionSpeed(float attractionSpeed,std::string& error);
     IceState iceState() const;
     std::vector<Snapshot> snapshots() const;
 private:
@@ -40,6 +42,7 @@ private:
     anm::Registry registry_;
     std::vector<std::unique_ptr<Item>> slots_=std::vector<std::unique_ptr<Item>>(Capacity+IceCapacity);
     unsigned iceCursor_=0,iceBirths_=0;
+    unsigned iceBirthsThisTick_=0;
     bool iceEnabled_=false;
     float nativeAttractionSpeed_=5;
     std::uint32_t nextId_=1;
@@ -47,6 +50,7 @@ private:
     std::string failure_;
     CollectHost collect_;
     std::function<bool(std::string&)> miss_;
+    std::function<bool(Position,std::string&)> frozenPointBirth_;
     anm::Runtime runtime(Item& item);
     bool fail(std::string reason,std::string& error);
 };
