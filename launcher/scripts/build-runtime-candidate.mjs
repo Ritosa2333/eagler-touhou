@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 
-const supported = ['th075', 'th08', 'th11', 'th13', 'th14', 'th15', 'th16'];
+const supported = ['th075', 'th08', 'th11', 'th13', 'th14', 'th15', 'th16', 'th19'];
 if (process.argv.length === 3 && process.argv[2] === '--list') {
   console.log(JSON.stringify(supported));
   process.exit(0);
@@ -89,6 +89,12 @@ if (game === 'th14') {
     run(node, [launcher('assemble-th14-runtime'), '--template=' + template, '--core-build=' + pthread,
       '--single-core=' + single, '--output=' + builds[variant]]);
   }
+} else if (game === 'th19') {
+  const nativeBuild = resolve(output, 'objects');
+  run(node, [launcher('build-runtime'), '--game=th19', '--variant=normal', '--emsdk=' + sdk,
+    '--emscripten-version=6.0.9', '--jobs=1'], {TH19_BUILD_DIR: nativeBuild, TH19_OUTPUT_DIR: builds.normal});
+  run(node, [source('normal', 'portable/package-eagler.mjs'), '--multiplayer'],
+    {TH19_BUILD_DIR: nativeBuild, TH19_PACKAGE_DIR: builds.multiplayer});
 } else {
   for (const variant of variants) {
     const environment = {
