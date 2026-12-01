@@ -3790,9 +3790,11 @@ test('TH09 solo keeps tablet touch controls and the same game frame after fullsc
 });
 
 for (const device of [
-  {name: 'iPhone', agent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15', standalone: true},
-  {name: 'iPad desktop user agent', agent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15) AppleWebKit/605.1.15', standalone: false},
-]) test(`Apple PWA on ${device.name} keeps multiplayer playable in viewport fullscreen`, async t => {
+  {name: 'iPhone PWA', agent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15', standalone: 'navigator'},
+  {name: 'iPad PWA with desktop user agent', agent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15) AppleWebKit/605.1.15', standalone: 'media'},
+  {name: 'iPhone Safari without element fullscreen', agent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15'},
+  {name: 'iPad Safari rejecting fullscreen after system exit', agent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15) AppleWebKit/605.1.15', nativeExit: true},
+]) test(`Apple room fullscreen on ${device.name} keeps the same running multiplayer game`, async t => {
   const {navigator, HTMLElement, matchMedia} = env.window;
   const agent = Object.getOwnPropertyDescriptor(navigator, 'userAgent');
   const requestFullscreen = HTMLElement.prototype.requestFullscreen;
@@ -3804,14 +3806,18 @@ for (const device of [
     HTMLElement.prototype.requestFullscreen = requestFullscreen;
   });
   Object.defineProperty(navigator, 'userAgent', {configurable: true, value: device.agent});
-  if (device.standalone) Object.defineProperty(navigator, 'standalone', {configurable: true, value: true});
-  else env.window.matchMedia = query => query === '(display-mode: standalone)'
+  if (device.standalone === 'navigator') Object.defineProperty(navigator, 'standalone', {configurable: true, value: true});
+  if (device.standalone === 'media') env.window.matchMedia = query => query === '(display-mode: standalone)'
     ? {...matchMedia(query), matches: true}
     : matchMedia(query);
-  HTMLElement.prototype.requestFullscreen = device.standalone ? undefined : async () => {
-    fullscreenRequests++;
-    throw new env.window.DOMException('Fullscreen unavailable', 'NotSupportedError');
-  };
+  HTMLElement.prototype.requestFullscreen = undefined;
+  if (device.nativeExit || device.standalone === 'media') {
+    HTMLElement.prototype.requestFullscreen = async function (options) {
+      fullscreenRequests++;
+      if (device.nativeExit && fullscreenRequests === 1) return requestFullscreen.call(this, options);
+      throw new env.window.DOMException('Fullscreen unavailable', 'NotSupportedError');
+    };
+  }
 
   const host = developmentAcquisitionHost(['th06']);
   host.shared.netplayRelay = 'wss://relay.invalid/socket';
@@ -3849,22 +3855,35 @@ for (const device of [
   assertExpanded();
   const ownsFullscreenEntry = () => Boolean(f.router.state.location.state?.launcherRoomFullscreen);
   await until(ownsFullscreenEntry, 'match start adds the fullscreen history entry');
-  await React.act(async () => env.document.dispatchEvent(new env.window.Event('webkitfullscreenchange')));
-  assertExpanded();
-  await click('#fullscreenToggle');
+  if (device.nativeExit) {
+    assert.equal(f.fullscreen, node('#player'));
+    await React.act(async () => env.document.exitFullscreen());
+  } else {
+    assert.equal(f.fullscreen, null);
+    await React.act(async () => env.document.dispatchEvent(new env.window.Event('webkitfullscreenchange')));
+    assertExpanded();
+    await click('#fullscreenToggle');
+  }
   await until(() => !ownsFullscreenEntry(), 'leaving fullscreen settles room navigation');
   assert.ok(node('#player').classList.contains('room-workspace'));
   assert.equal(frame.tabIndex, -1);
   await click('.room-workspace-fullscreen');
   assertExpanded();
+  assert.equal(f.fullscreen, null, 'the room remains fullscreen in the page when WebKit cannot enter native fullscreen');
   await until(ownsFullscreenEntry, 'manual fullscreen adds its own history entry');
   await browserBack();
   await until(() => node('#player').classList.contains('room-workspace'), 'Back returns to the live room');
+  await until(() => !ownsFullscreenEntry(), 'Back removes the fullscreen history entry');
+  await click('.room-workspace-fullscreen');
+  assertExpanded();
+  await click('#fullscreenToggle');
+  await until(() => !ownsFullscreenEntry(), 'the fullscreen button exits the second entry');
+  assert.ok(node('#player').classList.contains('room-workspace'));
   assert.equal(node('#gameFrame'), frame);
   assert.equal(session.getRuntime().getSnapshot().epoch, epoch);
   assert.equal(session.getRuntime().getSnapshot().launched, true);
   assert.equal(f.outbound.filter(m => m.command === 'return-room').length, 0);
-  assert.equal(fullscreenRequests, 0);
+  assert.equal(fullscreenRequests, device.nativeExit ? 3 : 0);
 });
 
 for(const presented of [true,false])test(`room ready requires native game menu presentation (${presented?'presented':'rejected'})`,async()=>{

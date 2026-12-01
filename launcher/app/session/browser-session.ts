@@ -142,7 +142,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
   const th09LocalInput = createTh09LocalInput(storage);
   const iosWebKitTouch = /iPad|iPhone|iPod/i.test(window.navigator.userAgent) || /Macintosh/i.test(window.navigator.userAgent) && window.navigator.maxTouchPoints > 1;
   const mobile = iosWebKitTouch || (window.navigator as Navigator & {userAgentData?: {mobile?: boolean}}).userAgentData?.mobile === true || /Android|Mobile/i.test(window.navigator.userAgent);
-  const roomFullscreenUsesViewport = iosWebKitTouch && ((window.navigator as Navigator & {standalone?: boolean}).standalone === true || window.matchMedia('(display-mode: standalone)').matches);
+  const appleStandalone = iosWebKitTouch && ((window.navigator as Navigator & {standalone?: boolean}).standalone === true || window.matchMedia('(display-mode: standalone)').matches);
   const primaryTouchPointer = window.matchMedia('(pointer: coarse)');
   const preferTouchSettings = () => mobile || primaryTouchPointer.matches;
   const audio = 'AudioContext' in window || 'webkitAudioContext' in window;
@@ -634,22 +634,32 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     leaveRoom() {const game = runtime?.getSnapshot().game; roomSession?.service.resetRoomWithoutNavigation(); if (game) requiredNavigation().leaveTitleRoomRoute(game);},
   });
   const unsubscribeTitle = titleNetwork.subscribe(() => {const state = titleNetwork.getSnapshot(); document.getElementById('player')?.classList.toggle('th09-network-open', state.open); publish({th09NetworkOverlayOpen: state.open}); roomSession?.sync();});
-  const isRoomViewportFullscreen = () => roomFullscreenUsesViewport && snapshot.roomPlayerExpanded === true && !!roomSession?.service.getSnapshot().room;
+  let roomViewportFullscreen = false;
+  const isRoomViewportFullscreen = () => roomViewportFullscreen && snapshot.roomPlayerExpanded === true && !!roomSession?.service.getSnapshot().room;
   const fullscreenChanged = () => {
     const fullscreen = nativeTouch.isFullscreen(), expanded = snapshot.roomPlayerExpanded;
     if (!fullscreen && isRoomViewportFullscreen()) return;
+    if (fullscreen) roomViewportFullscreen = false;
     publish({roomPlayerExpanded: fullscreen});
     if (fullscreen) void nativeTouch.probeOrientation().then(() => publish({}));
     else if (expanded && roomSession?.service.getSnapshot().room) navigation?.closeRoomFullscreen?.();
   };
   async function enterRoomPlayerFullscreen(player: HTMLElement) {
     navigation?.openRoomFullscreen?.();
+    roomViewportFullscreen = appleStandalone;
     publish({roomPlayerExpanded: true});
-    // An installed Apple web app can use the fixed Player even when WebKit cannot fullscreen HTML elements.
-    if (!roomFullscreenUsesViewport) await nativeTouch.enterFullscreen(player);
+    if (roomViewportFullscreen) return;
+    try {await nativeTouch.enterFullscreen(player);}
+    catch (error) {if (!iosWebKitTouch) throw error;}
+    // Keep the fixed Player usable when WebKit lacks or refuses element fullscreen.
+    if (iosWebKitTouch && snapshot.roomPlayerExpanded && !nativeTouch.isFullscreen()) {
+      roomViewportFullscreen = true;
+      publish({});
+    }
   }
   async function exitRoomPlayerFullscreen() {
     try {await nativeTouch.exitPlayerFullscreen();} catch (error) {reportError(error);}
+    roomViewportFullscreen = false;
     publish({roomPlayerExpanded: false});
   }
   document.addEventListener('fullscreenchange', fullscreenChanged); document.addEventListener('webkitfullscreenchange', fullscreenChanged);
