@@ -2,6 +2,7 @@ import {bindReplayPracticePointer} from '../../services/replay-practice-pointer'
 import {useLocale} from '../../i18n';
 import {createContext, useLayoutEffect, useState, type CSSProperties, type ReactNode, type RefCallback} from 'react';
 import {useWorkspaceViewport} from './use-workspace-viewport';
+import {useWorkspaceLayout} from './workspace-layout';
 import './workspace-viewport.css';
 
 /** Controls can compose inside the stage without moving or remounting the iframe. */
@@ -16,6 +17,7 @@ export function PlayerSurface({open, editing, replayWorkspace = false, roomWorks
 }) {
   const {t} = useLocale();
   const [stage, setStage] = useState<HTMLDivElement | null>(null);
+  const layout = useWorkspaceLayout(roomWorkspace ? 'room' : replayWorkspace ? 'replay' : undefined);
   useWorkspaceViewport(stage, roomWorkspace || replayWorkspace);
   useLayoutEffect(() => {
     const frame = stage?.querySelector('iframe');
@@ -49,7 +51,9 @@ export function PlayerSurface({open, editing, replayWorkspace = false, roomWorks
     ...(gameplayTouch && {'--touch-control-opacity': gameplayTouchOpacity}),
   } as CSSProperties;
   return <section ref={onElement} className={`player${open ? ' open' : ''}${replayWorkspace ? ' replay-workspace' : ''}${roomWorkspace ? ' room-workspace' : ''}${editing ? ' touch-preview touch-layout-edit' : preview ? ' touch-preview' : ''}${editing || gameplayTouch ? ' touch-enabled' : ''}${gameplayTouch && gameplayTouchJoystick ? ' touch-joystick-enabled' : ''}`} style={style}
-    id="player" data-launcher-document="" aria-hidden={!open}>
+    id="player" data-launcher-document="" data-workspace-compact={layout.compact || undefined}
+    data-workspace-short-landscape={layout.shortLandscape || undefined}
+    data-room-gameplay={roomWorkspace && roomGameplayKeyboard || undefined} aria-hidden={!open}>
     <PlayerStage value={stage}>{children}</PlayerStage>
     <div ref={setStage} className="player-stage" style={replayWorkspace || roomWorkspace ? undefined : {display: 'contents'}}>
       <div className="game-viewport" id="gameViewport"><iframe ref={onFrame} id="gameFrame" title={t('player.frameTitle')} allow="autoplay; fullscreen" tabIndex={roomWorkspace ? -1 : 0}/></div>

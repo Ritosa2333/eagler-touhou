@@ -21,6 +21,7 @@ import {RoomPanel} from './RoomPanel';
 import {RoomPersonal} from './RoomPersonal';
 import {RoomNetwork} from './RoomNetwork';
 import {FullscreenIcons} from '../player/utility-icons';
+import {useWorkspaceLayout} from '../player/workspace-layout';
 import {readTh075RoomScore} from '../../../src/launcher/th09-room-stats.mts';
 import './room-workspace.css';
 
@@ -42,7 +43,7 @@ export function RoomWorkspace(props: RoomViewProps) {
   const musicJoined = useSyncExternalStore(
     props.music?.subscribe ?? noMusicSubscription, () => props.music?.getSnapshot().joined === true, () => false,
   );
-  const [narrow, setNarrow] = useState(false);
+  const {compact: narrow} = useWorkspaceLayout(props.visible === false ? undefined : 'room');
   const [loungeHost, setLoungeHost] = useState<HTMLDivElement | null>(null);
   const [playbackHost, setPlaybackHost] = useState<HTMLDivElement | null>(null);
   const trigger = useRef<HTMLElement | null>(null);
@@ -55,12 +56,6 @@ export function RoomWorkspace(props: RoomViewProps) {
   useLayoutEffect(()=>{setTab('chat');setMusicOpen(false);setMusicTab('search');}, [state.product,code]);
   useLayoutEffect(()=>{if(musicJoined)setMusicOpen(true);}, [musicJoined]);
   useLayoutEffect(()=>{service.setRoomSettingsOpen(props.visible !== false && tab === 'game');return ()=>service.setRoomSettingsOpen(false);}, [service,tab,props.visible]);
-  useLayoutEffect(()=>{
-    const media = window.matchMedia('(max-width: 760px), (max-width: 1000px) and (pointer: coarse)');
-    const update = ()=>setNarrow(media.matches);
-    update(); media.addEventListener('change',update);
-    return ()=>media.removeEventListener('change',update);
-  },[]);
   const view = roomPresentation(state,t);
   if (!view || !props.workspaceHost || !props.workspaceStage || props.visible === false) return null;
   const {room,game,config,ready,owner} = view;
