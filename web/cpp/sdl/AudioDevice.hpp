@@ -3,6 +3,9 @@
 #include <memory>
 #include <string>
 #include <functional>
+#if defined(TH_NATIVE_PLATFORM) && !defined(__EMSCRIPTEN__) && !defined(TH13_AUDIO_MIXER_ONLY)
+#include <atomic>
+#endif
 
 namespace th13::sdl {
 // TH13 owns decoding and frame-channel sequencing. Browser device SFX use the
@@ -32,8 +35,13 @@ public:
         bool ready = false, device = false, suspended = false, music_paused = false;
     };
     std::string error;
+#if defined(TH_NATIVE_PLATFORM) && !defined(__EMSCRIPTEN__) && !defined(TH13_AUDIO_MIXER_ONLY)
+    std::atomic<i32> music_volume{100};
+    std::atomic<bool> music_enabled{true};
+#else
     i32 music_volume = 100;
     bool music_enabled = true;
+#endif
     // Global SE volume = original DAT_004e4770. 0x44ed70 writes it from the
     // config byte DAT_004dc893 every time the options change (0x44dd00), so it
     // is live state, not a startup constant. 0x4613c0 reads it at each voice
