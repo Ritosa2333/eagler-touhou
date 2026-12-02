@@ -108,7 +108,7 @@ const exports=[
   'th128_world_restore_thprac_replay_initial','th128_world_finish_thprac_ending','th128_world_touch_motion',
   'th128_world_touch_playback'
 ];
-const flags=['-Isrc','-std=c++20','-O3','-fno-fast-math','-ffp-contract=off','-fexceptions','-sDISABLE_EXCEPTION_CATCHING=0','--no-entry','-sMODULARIZE=1','-sEXPORT_ES6=1','-sENVIRONMENT=web,node',
+const flags=['-Isrc','-std=c++20','-O3','-fno-fast-math','-ffp-contract=off','-fexceptions','-sDISABLE_EXCEPTION_CATCHING=0','--no-entry','-sMODULARIZE=1','-sEXPORT_ES6=1',process.env.TH128_BROWSER_ONLY === '1' ? '-sENVIRONMENT=web' : '-sENVIRONMENT=web,node',
   '-sALLOW_MEMORY_GROWTH=1','-sSTACK_SIZE=1048576','-sINITIAL_MEMORY=67108864','-sMAXIMUM_MEMORY=268435456','-sASSERTIONS=1',
   '--js-library','tools/sound-identity-library.js',
   '-sEXPORTED_FUNCTIONS='+JSON.stringify(exports.map(name=>'_'+name)),

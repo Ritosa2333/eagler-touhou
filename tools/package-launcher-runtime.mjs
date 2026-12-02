@@ -38,11 +38,17 @@ const legal=new Map([
  ['licenses/ecl-upstream.txt','src/ecl/UPSTREAM_LICENSE.txt'],
 ]);
 
+// The standalone site discovers an online resource archive. Launcher obtains
+// game resources through its managed package or local import instead.
+function launcherSource(name) {
+ return name === 'runtime/online-resources.mjs' ? 'tools/launcher-local-resources.mjs' : 'site/' + name;
+}
+
 export function launcherRuntimeInputs() {
  const {translationUnits,compilerFlags,sourceFiles}=describeCoreInputs();
  const front=JSON.parse(decoder.decode(read(root,'tools/launcher-runtime-files.json')));
  const paths=['tools/build-runtime.mjs','tools/build-practice-ui.mjs','tools/package-launcher-runtime.mjs','tools/launcher-runtime-files.json',
-   'tools/sound-identity-library.js', ...front.map(name=>'site/'+name), ...legal.values()];
+   'tools/sound-identity-library.js', ...front.map(launcherSource), ...legal.values()];
  const inputs={...sourceFiles};
  for(const name of paths)inputs[name]=sha(read(root,name));
  for(const [name,file] of Object.entries(practiceUiInputs()))inputs[name]=sha(readFileSync(file));
@@ -78,7 +84,7 @@ export async function packageLauncherRuntime({coreSite,out}) {
  for(const name of frontend){
   if(name!=='play.html'&&!/^(?:runtime\/)?[a-z0-9][a-z0-9._-]*\.(?:mjs|css|json)$/.test(name))
    throw new Error(`Not a Runtime source file: ${name}`);
-  let bytes=read(site,name);
+  let bytes=read(root,launcherSource(name));
   if(name==='play.html'){
    const html=decoder.decode(bytes);
    if(!html.includes('<head>')||html.includes('eagler-data-provider'))throw new Error('Unexpected TH128 page header');
