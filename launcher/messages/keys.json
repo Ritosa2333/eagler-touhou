@@ -1,4 +1,7 @@
 {
+  "account.closeAccount": {"id": "account_closeAccount", "params": []},
+  "account.closeConsequences": {"id": "account_closeConsequences", "params": []},
+  "account.closed": {"id": "account_closed", "params": []},
   "feedback.replies": {"id": "feedback_replies", "params": []},
   "feedback.empty": {"id": "feedback_empty", "params": []},
   "feedback.missing": {"id": "feedback_missing", "params": []},

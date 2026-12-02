@@ -29,6 +29,10 @@ node launcher/tests/test-peer-runtime-update.mjs
 
 双方运行包均支持按需 TURN 时，普通自动双人房先用 STUN 建立直连。直连质量达标便开局。开局试探满 500 ms 仍未选定线路，或直连提前失败时，信令服务下发当时的 TURN 池，建立一条强制中继的候选连接。玩家进入房间时的网络诊断使用首选自建 TURN。
 
+公共传输由较小席位创建数据通道并发送 SDP offer。ICE 双方都做连通性检查，控制方提名候选对；指定 1P 只决定本实现谁发起协商。[RFC 8445 §2.2](https://www.rfc-editor.org/rfc/rfc8445.html#section-2.2)
+
+2026-12-02 对一组跨网端点交替换座测试，每个方向各三次。Windows Chromium 仅取得 host 直连候选，外网 Linux aiortc 取得 host 和 srflx。双方轮流发起，直连均为 0/3。强制 Windows 走 TURN 后，外网端发起的 3 次均回显可靠控制消息和全部 20 个无重传输入包；Windows 发起的 3 次虽选中 relay/host 候选对，30 秒内均未打开数据通道。此结果同时受网络与两种客户端实现影响，不能据此推算两个浏览器之间的直连概率。详见 [#344](https://github.com/Ritosa2333/eagler-touhou/issues/344)。
+
 按需模式通过信令服务发起局中候选探测。换路确认后，上一条连接在五秒接收窗结束时释放。兼容路径通过可靠控制通道交换 `etr1:` 能力和备用 SDP/ICE，并使用开局取得的候选。手动固定路线按玩家选择建立。
 
 备用路径协商、探测和切换按玩家对隔离。房间、旁观、Replay 与原生时序参数保持各自所有权。RTC 与 WebSocket 的开局选择继续由现有服务端屏障完成。
