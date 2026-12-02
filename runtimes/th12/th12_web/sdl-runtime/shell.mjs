@@ -210,13 +210,14 @@ const startupAbort=new AbortController();
 window.addEventListener('pagehide',event=>{if(!event.persisted)startupAbort.abort();},{once:true});
 const initialized=(async()=>{
  let audioContext;try{audioContext=parent.__touhouAudioContext;}catch{}
- const entry='./th14-sdl-single.';
- const details={...runtimeBuild,...runtimeBuild.singleThreaded,threading:'single'};
+ const entry='./th14-sdl.';
+ const details={...runtimeBuild,threading:'single'};
  crashReporter?.identify?.(details);
  const {default:createModule}=await import(entry+'mjs');
  Module=await createModule({canvas,noInitialRun:true,resetBrowserKeyboard:()=>keyboard.clear(),...(audioContext?{SDL3:{audioContext}}:{}),print:console.log,printErr:console.error,
   onAbort:reason=>crashReporter?.fatal(new Error(String(reason)),{source:'wasm-abort'}),
   instantiateWasm(imports,ready){return WebAssembly.instantiateStreaming(fetch(entry+'wasm'),imports).then(({instance,module})=>{core=instance.exports;ready(instance,module);return core;});}});
+ if(!(Module.HEAPU8.buffer instanceof ArrayBuffer))throw Error('th14 Web runtime requires non-shared memory');
  window.Module=Module;window.FS=Module.FS;window.core=core;
  crashReporter?.bindCore(Module,{build:details,hookAbort:false});
  Module.onWebGpuError=error;
