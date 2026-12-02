@@ -1,5 +1,5 @@
 import {sha256Hex} from '../../package/package-integrity.mjs';
-import {CONTENT_SCHEMA} from '../../../ports/th075/portable/content-bundle.mjs';
+export const TH075_CONTENT_SCHEMA = 'eagler-touhou/th075-content/1';
 
 export function th075Directory(bytes, archiveSize) {
   const header = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -88,6 +88,6 @@ export async function th075Data(base, patch, font, signal, onProgress) {
       onProgress?.({completed: ++completed, total});
     }
   }
-  const table = new Blob([JSON.stringify({schema: CONTENT_SCHEMA, files})]);
+  const table = new Blob([JSON.stringify({schema: TH075_CONTENT_SCHEMA, files})]);
   return new Blob(['E75DATA1', word(table.size), table, ...payloads]);
 }
