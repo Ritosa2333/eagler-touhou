@@ -4,6 +4,7 @@ import {assertReactFrontendEnvironment} from '../compat/frontend-environment.mjs
 assertReactFrontendEnvironment();
 import {writeLegacySiteManifestAlias} from '../compat/site-manifest.mjs';
 import { HOST_RUNTIME_FEATURE_IDS, PRODUCT_GAMES } from "../lib/contracts/product-catalog.mjs";
+import { PRODUCT_CONTENT } from "../lib/content-definition.mjs";
 import { createImportOnlyGameEntry } from "../lib/publication-host-seed.mjs";
 import { createHash, randomUUID } from "node:crypto";
 import { constants as fsConstants } from "node:fs";
@@ -222,6 +223,7 @@ if (sharedOption) {
   hostManifest = validateSiteManifest(hostManifest);
 }
 
+const addedArtwork = new Set();
 let runtimeUpdate;
 if (runtimeOption) {
   const { RUNTIME_RELEASE_SCHEMA, verifyRuntimeRelease } = await import("../lib/runtime-release.mjs");
@@ -260,6 +262,18 @@ if (runtimeOption) {
       const features = Object.fromEntries(HOST_RUNTIME_FEATURE_IDS.map(feature => [feature, update.features[feature] === true]));
       hostManifest.games[game] = createImportOnlyGameEntry(game, `${update.runtime.root}/${game}.html?hosted=1`, features);
       assertReactFrontendGameCoverage(selectedArtifact, [game]);
+      if (product.cardArtwork) {
+        const path = `assets/${product.cardArtwork}`;
+        if (!deployment.files.some(file => file.path === path)) {
+          const source = PRODUCT_CONTENT[game].hostPreparation?.artwork?.bundledSource;
+          if (!source) throw new Error(`${game}: missing bundled host artwork`);
+          const target = resolve(appRoot, path);
+          await mkdir(dirname(target), {recursive: true});
+          await copyFile(resolve(project, source), target);
+          deployment.files.push({path, ...await fileIdentity(target)});
+          addedArtwork.add(product.cardArtwork);
+        }
+      }
     }
     const host = hostManifest.games[game];
     if (!host || host.gameData.layout !== update.dataLayout ||
@@ -355,7 +369,11 @@ try {
       for (const name of availableHostArtwork) {
         const path = `assets/${name}`;
         const target = resolve(appRoot, path);
-        await copyFile(resolve(artworkRoot, name), target);
+        try { await copyFile(resolve(artworkRoot, name), target); }
+        catch (error) {
+          if (error.code === "ENOENT" && addedArtwork.has(name)) continue;
+          throw error;
+        }
         const bytes = await readFile(target);
         Object.assign(inventory.get(path), {
           bytes: bytes.length,
