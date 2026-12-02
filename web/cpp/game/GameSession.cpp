@@ -310,6 +310,7 @@ bool GameSession::update(const GameSessionInput& input) {
             if(recorded.end_marker){playback_ended=true;return false;}
             edges.held=recorded.held;edges.pressed=recorded.pressed;edges.released=recorded.released;
             auto& motion=battle->player_input.movement;motion.touch_mode=recorded.touch_mode;motion.touch_x=recorded.touch_x;motion.touch_y=recorded.touch_y;
+            motion.legacy_touch_boost=recorded.legacy_touch_boost;
         }else{
             game_input.update(input.held,config.auto_focus());
             edges.held=game_input.held;edges.pressed=game_input.pressed;edges.released=game_input.released;
