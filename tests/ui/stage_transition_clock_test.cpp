@@ -56,6 +56,24 @@ TEST(replay_restore_waits_for_worker_entry_and_the_sixty_millisecond_delay) {
     CHECK(stage_loader_restore_ready(6));
 }
 
+TEST(browser_replay_loader_uses_elapsed_time_across_catch_up_passes) {
+    ReplayStageLoaderClock loader;
+    loader.start(1000.0);
+    CHECK(!loader.restore_ready(7, 1003.0));
+    CHECK(!loader.restore_ready(9, 1059.99));
+    CHECK(loader.restore_ready(3, 1060.0));
+    CHECK(loader.restore_ready(3, 1080.0));
+    loader.start(2000.0);
+    CHECK(!loader.restore_ready(7, 2016.0));
+}
+
+TEST(manually_stepped_replay_keeps_a_deterministic_worker_delay) {
+    ReplayStageLoaderClock loader;
+    loader.start(ReplayStageLoaderClock::kUnpaced);
+    CHECK(!loader.restore_ready(5, ReplayStageLoaderClock::kUnpaced));
+    CHECK(loader.restore_ready(6, ReplayStageLoaderClock::kUnpaced));
+}
+
 TEST(kind0_enter_fade_never_holds_on_loader_bit) {
     i32 time = 0;
     for (i32 frame = 0; frame < 30; ++frame)

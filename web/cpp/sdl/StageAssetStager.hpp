@@ -2,6 +2,7 @@
 
 #include "../game/AnmResource.hpp"
 #include "../game/EclResource.hpp"
+#include "../game/StageResource.hpp"
 #include "GraphicsDevice.hpp"
 
 #include <cstdio>
@@ -18,7 +19,7 @@ public:
 
     static constexpr const char* kStageKey = "stage";
 
-    void begin(i32 stage, GraphicsDevice* graphics, Reader reader) {
+    void begin(i32 stage, const std::string& scenery, GraphicsDevice* graphics, Reader reader) {
         discard();
         stage_ = stage;
         graphics_ = graphics;
@@ -26,11 +27,12 @@ public:
         char name[20];
         std::snprintf(name, sizeof name, "st%02d.ecl", stage);
         ecl_ = name;
-        entries_.push_back(Entry{kStageKey, {}});
-        entries_.push_back(Entry{"bullet.anm", {"bullet.anm"}});
-        entries_.push_back(Entry{"astral.anm", {"astral.anm"}});
         std::snprintf(name, sizeof name, "st%02dlogo.anm", stage);
-        entries_.push_back(Entry{name, {name}});
+        scenery_ = scenery;
+        entries_.push_back({name, {name}});
+        entries_.push_back({"", {}});
+        entries_.push_back({kStageKey, {}});
+        entries_.push_back({"astral.anm", {"astral.anm"}});
     }
 
     bool active() const { return stage_ > 0 && !failed_; }
@@ -45,28 +47,34 @@ public:
 
     bool step() {
         if (!active()) return false;
-        if (!ecl_.empty()) {
-            std::vector<u8> bytes;
-            EclResource head;
-            if (!reader_(ecl_, bytes) || !head.open(bytes.data(), u32(bytes.size())) || head.animations.empty())
-                return abandon();
-            entries_.front().files = head.animations;
-            ecl_.clear();
-            return true;
-        }
         for (auto& entry : entries_) {
             if (complete(entry)) continue;
+            if (entry.key.empty()) {
+                std::vector<u8> bytes;
+                StageResource scenery;
+                if (!reader_(scenery_, bytes) || !scenery.open(bytes.data(), u32(bytes.size()))) return abandon();
+                entry.key = scenery.animation_name;
+                entry.files.push_back(entry.key);
+            }
+            if (entry.key == kStageKey && !ecl_.empty()) {
+                std::vector<u8> bytes;
+                EclResource head;
+                if (!reader_(ecl_, bytes) || !head.open(bytes.data(), u32(bytes.size())) || head.animations.empty())
+                    return abandon();
+                entry.files = std::move(head.animations);
+                ecl_.clear();
+                return true;
+            }
             if (!entry.resource) entry.resource = std::make_unique<AnmResource>();
-            if (entry.appended < entry.files.size()) {
+            if (entry.prepared == entry.resource->textures.size() && entry.appended < entry.files.size()) {
                 std::vector<u8> bytes;
                 if (!reader_(entry.files[entry.appended], bytes) ||
                     !entry.resource->append(bytes.data(), u32(bytes.size())))
                     return abandon();
                 ++entry.appended;
-                return true;
             }
-            if (!graphics_->preload(*entry.resource)) return abandon();
-            entry.preloaded = true;
+            if (!graphics_->preload_entries(*entry.resource, ++entry.prepared)) return abandon();
+            entry.preloaded = entry.prepared == entry.resource->textures.size() && entry.appended == entry.files.size();
             return true;
         }
         return true;
@@ -90,6 +98,7 @@ public:
         }
         entries_.clear();
         ecl_.clear();
+        scenery_.clear();
         stage_ = -1;
         failed_ = false;
         graphics_ = nullptr;
@@ -102,6 +111,7 @@ private:
         std::vector<std::string> files;
         std::unique_ptr<AnmResource> resource;
         size_t appended = 0;
+        u32 prepared = 0;
         bool preloaded = false;
         Entry(std::string entry_key, std::vector<std::string> entry_files)
             : key(std::move(entry_key)), files(std::move(entry_files)) {}
@@ -119,7 +129,7 @@ private:
 
     i32 stage_ = -1;
     bool failed_ = false;
-    std::string ecl_;
+    std::string ecl_, scenery_;
     GraphicsDevice* graphics_ = nullptr;
     Reader reader_;
     std::vector<Entry> entries_;
