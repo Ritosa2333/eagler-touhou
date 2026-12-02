@@ -1724,10 +1724,32 @@ export class BROMultiplayer {
     this._rosterWired = true;
     this.signal.onMessage((m) => {
       if (!m || !this.mesh || (m.room && m.room !== this.room)) return;
-      if (m.kind !== 'peer' && m.kind !== 'joined' && m.kind !== 'leave') return;
-      const roster = Array.isArray(m.roster) ? m.roster : [];
-      this.mesh.configure(roster);
-      this.emit('roster-signal', { kind: m.kind, from: m.from, roster: this.mesh.getPlayers() });
+      let kind = m.kind;
+      let roster = Array.isArray(m.roster) ? m.roster.slice() : null;
+
+      // eagler relay 控制面用 type 字段（与 BRO 自有信令的 kind 不同），且
+      // peers 消息带的是 peers 数组而非 roster；peer-join / peer-disconnected
+      // 是增量事件，维护一个本地 roster 缓存再喂给 mesh.configure。
+      if (!kind && m.type === 'peers' && Array.isArray(m.peers)) {
+        kind = 'joined';
+        roster = m.peers.slice();
+      } else if (!kind && m.type === 'peer-join' && Number.isInteger(Number(m.player))) {
+        kind = 'joined';
+        const base = Array.isArray(this._relayRoster) ? this._relayRoster.slice() : [];
+        const p = Number(m.player);
+        if (!base.includes(p)) base.push(p);
+        roster = base;
+      } else if (!kind && m.type === 'peer-disconnected' && Number.isInteger(Number(m.from))) {
+        kind = 'leave';
+        const base = Array.isArray(this._relayRoster) ? this._relayRoster.slice() : [];
+        const p = Number(m.from);
+        roster = base.filter((x) => Number(x) !== p);
+      }
+
+      if (kind !== 'peer' && kind !== 'joined' && kind !== 'leave') return;
+      if (roster) this._relayRoster = roster.slice();
+      this.mesh.configure(Array.isArray(roster) ? roster : []);
+      this.emit('roster-signal', { kind, from: m.from, roster: this.mesh.getPlayers() });
       if (this._meshStartRequested && !this._meshStarted && this.mesh.peerCount > 0) {
         this._startMesh().catch((e) => this.emit('error', 'mesh start: ' + e.message));
       }
@@ -1751,6 +1773,16 @@ export class BROMultiplayer {
 
   /** 传输层回调接线：1v1 与 mesh 共用（NetMesh 对外接口与 NetPeer 同形）。 */
   _wireNet() {
+    // 对齐 eagler：当前 DC 被对端关闭 → 房间快速判负/退回，而不是干等看门狗。
+    // NetPeer/NetMesh 都把 onstate 的 'peer-disconnected' 透传到这里（换路/主动
+    // 关闭产生的陈旧 DC 事件已被 netcode 用 dc!==ch 判据挡掉）。
+    // NetPeer 的 onstate 是按需调用的普通属性（未在构造器声明），NetMesh 则是
+    // setter（会把回调广播到各 peer）——两者都可直接赋值，故不做 'in' 判断。
+    this.net.onstate = (state, remote) => {
+      if (state === 'peer-disconnected') {
+        this.emit('error', { message: 'peer-disconnected', player: remote });
+      }
+    };
     this.net.onOpen(() => {
       this.emit('open', { player: this.player, room: this.room });
       this._broadcastLoadout();

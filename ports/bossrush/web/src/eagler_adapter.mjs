@@ -369,6 +369,9 @@ export function createRelaySignalFacade({ url, room, player, WebSocketCtor, onMe
         return true;
       } else if (msg.type === 'rtc-ready') {
         out = { type: 'rtc-ready' };
+      } else if (msg.type === 'peer-disconnected') {
+        // 对齐 eagler：DC 掉线广播，relay 在 route==='rtc' 时转发并对端据此判失败。
+        out = { type: 'peer-disconnected' };
       }
       if (!out) return true;              // 未知 BRO 消息：静默丢弃，不喂给 relay
       ws.send(JSON.stringify(out));
@@ -1241,6 +1244,12 @@ export class EaglerRuntimeAdapter {
     }
     if (type === 'peer-join' && Number(message.player) !== Number(multi.player)) {
       return this._requestNetStart();
+    }
+    if (type === 'peer-disconnected') {
+      // 对端 DC 已断（eagler：route==='rtc' 时 relay 转发）。转给网页层，
+      // 让房间快速判负/退回，而不是干等 confirmed-timeout 看门狗。
+      this._emit('error', { message: 'peer-disconnected', from: message.from });
+      return;
     }
     if (type === 'route') {
       this.netplayRoute = message.mode === 'rtc' ? 'rtc' : (message.mode || null);

@@ -799,7 +799,18 @@ export class NetPeer {
         this._pacingCbs.forEach((cb) => cb(sample, p.player));
       }
     };
-    ch.onclose = () => { this.ready = false; };
+    ch.onclose = () => {
+      // 对齐 eagler BrowserPeerTransport fail() 的 peer-disconnected 信号。
+      // 换路/主动关闭会先把 this.dc 置空，陈旧 DC 的 onclose 不应误判为对端掉线。
+      if (this.dc !== ch) return;
+      this.ready = false;
+      // 通知对端/relay「我已掉线」，让房间不残留幽灵席位（relay 只在 route==='rtc'
+      // 时处理，BRO 自有信令服走通用转发，均无副作用）。
+      if (this.signal && typeof this.signal.send === 'function') {
+        try { this.signal.send({ type: 'peer-disconnected', room: this.room, from: this.player }); } catch (_) { /* noop */ }
+      }
+      if (typeof this.onstate === 'function') this.onstate('peer-disconnected');
+    };
   }
 
   onOpen(cb) { this._openCbs.push(cb); return this; }
