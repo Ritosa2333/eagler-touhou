@@ -37267,5 +37267,36 @@
       "Linux six-stage replay was interrupted after 11,795 active samples matching Windows; it is not a completed replay",
       "Practice overlay operations remain separate"
     ]
+  },
+  "th10NativeDisconnectUi": {
+    "date": "2026-12-03",
+    "evidence": "native-th10-disconnect-ui-evidence.zip",
+    "sha256": "676c8129604eeaa9a066c3c856cf79e8175c2e78468fc309387ca89fbb901729",
+    "archiveMembers": 105,
+    "productionEntrySha256": "a16026acc68ce2845fc7ec936c39859dcc258583953e6a0e177fda033495fefd",
+    "productionCodeChanged": false,
+    "ctests": 7,
+    "abruptHostRollbackReturnMs": 30410,
+    "abruptGuestDelayReturnMs": 30536,
+    "normalWindowCloseExitCodes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "actualUi": [
+      "spectator pause",
+      "spectator play",
+      "host F9 return",
+      "remaining client window closes"
+    ],
+    "scopeGaps": [
+      "Physical listening/device loss",
+      "Linux and mixed-platform player recovery in this round",
+      "Seek/live through actual arrow/End keys",
+      "Normal early-game F9 peer return",
+      "Final native spectator replay consumption",
+      "No new performance qualification or Web runtime rerun"
+    ]
   }
 }
