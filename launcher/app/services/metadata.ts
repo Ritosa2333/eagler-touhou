@@ -12,6 +12,9 @@ import {originalResourcesRequireImport} from '../../src/contracts/resource-mode.
 import {buildLanguageCatalog} from '../../src/launcher/language-catalog.mts';
 import {loadOfflineLanguageIndex} from '../../src/launcher/offline-language-index.mts';
 import type {SettingsContext} from '../models/game-settings';
+import {storyLanguages} from '../../../common/contracts/th03/story-languages.mjs';
+
+const th03RoomLanguages = storyLanguages.map(({id, title}) => ({id, title, pack: null}));
 
 export interface MetadataSnapshot {
   phase: 'idle' | 'loading' | 'ready';
@@ -164,7 +167,10 @@ export function createMetadataService(options: MetadataServiceOptions) {
     return {
       productId, uiLocale: locale, hostFeatures: hostGame?.features,
       beautyInstalled: snapshot.beautyInstalled.has(gameId),
-      languages: buildLanguageCatalog({
+      languages: productId === 'th03mp' ? buildLanguageCatalog({
+        languageOptions: th03RoomLanguages,
+        translate: key => options.translate(locale, key), priority: languagePriority,
+      }) : buildLanguageCatalog({
         languageOptions: game?.languageOptions, legacyLanguages: hostGame?.languages,
         offlineEntries: loadOfflineLanguageIndex(options.storage, gameId), generation,
         translate: key => options.translate(locale, key), priority: languagePriority,

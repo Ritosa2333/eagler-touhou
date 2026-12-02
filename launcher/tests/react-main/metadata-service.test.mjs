@@ -94,6 +94,17 @@ test('metadata: construction is side-effect free; concurrent initialize shares a
   await first; assert.equal(net.calls.length, 2); assert.equal(service.getSnapshot().phase, 'ready');
   assert.ok(notifications >= 2); unsubscribe(); service.dispose();
 });
+test('TH03 multiplayer pause languages do not depend on the solo story packs', async () => {
+  const service = fixture(network(host({th03: hostGame('th03', {
+    languageOptions:[{id:'ja', title:'Japanese', pack:null}],
+  })})));
+  await service.initialize();
+  const room = service.settingsContext('th03mp','en').languages;
+  assert.deepEqual(room.map(entry=>entry.id).sort(),['ja','lang_en','lang_zh-hans','lang_zh-hant']);
+  assert.ok(room.every(entry=>entry.pack===null&&!entry.packageFile));
+  assert.deepEqual(service.settingsContext('th03','en').languages.map(entry=>entry.id),['ja']);
+  service.dispose();
+});
 for (const fail of ['host', 'catalog', 'both']) test(`metadata: ${fail} failure preserves independent successful authority`, async () => {
   const net = network(fail === 'host' || fail === 'both' ? new Error('host offline') : host(),
     fail === 'catalog' || fail === 'both' ? new Error('catalog offline') : catalog);

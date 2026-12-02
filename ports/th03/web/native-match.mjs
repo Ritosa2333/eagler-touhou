@@ -33,6 +33,6 @@ export function createNativeMatch({seat, channel, engine, sample, options = {}, 
   }});
   channel.onmessage = event=>sync.receive(event.data);
   channel.onclose = () => { if (running) {running=false;onError(Error('另一位玩家已断开'));} };
-  return {tick() { if(!running)return;if(now()-lastProgress>10000){running=false;sync.close();onError(Error('另一位玩家连接超时'));return;}if(sync.local === null) sync.submit(sample() + (options.rapid === false ? 1024 : 0)); }, stop() {running=false;sync.close();},
+  return {tick() { if(!running)return;if(now()-lastProgress>(frames===0?45000:10000)){running=false;sync.close();onError(Error('另一位玩家连接超时'));return;}if(sync.local === null) sync.submit(sample() + (options.rapid === false ? 1024 : 0)); }, stop() {running=false;sync.close();},
     get pause(){return pause;},get frame(){return frames;}, get running(){return running;}};
 }

@@ -49,6 +49,17 @@ after(async () => {if(abortAnyDescriptor)Object.defineProperty(AbortSignal,'any'
 const t = (key, params) => api.translate('zh-CN', key, params);
 const flush = async () => {for (let index = 0; index < 30; index++) await Promise.resolve();};
 
+test('TH03 sends the launcher language for local multiplayer pause labels, separate from the game language', () => {
+  const {snapshot} = settingsFixture({productId:'th03mp'});
+  for (const uiLocale of ['zh-CN','en','ja']) {
+    const settings = {...snapshot, context: {...snapshot.context, uiLocale}};
+    const options = api.gameRuntimeOptions({productId:'th03mp',settings,multiplayer:{kind:'replay'}},'ja','none',null);
+    assert.equal(options.th03PauseLocale,uiLocale);
+  }
+  const solo = settingsFixture({productId:'th03'}).snapshot;
+  assert.equal(api.gameRuntimeOptions({productId:'th03',settings:solo},'ja','none',null).th03PauseLocale,undefined);
+});
+
 test('TH05 uses one runtime for vanilla/thprac and carries the album and language selection', () => {
   const state=settingsFixture({productId:'th05'}), model=state.model;
   model.setMusic('ogg-akyu');
@@ -133,6 +144,21 @@ for (const stamp of ['legacy','native','missing']) test(`TH03 legacy disk packag
  let f;f=acquisitionFixture({current:old,testBuild:true,initialize:async()=>{f.metadata.siteManifest=site;f.metadata.releaseCatalog=catalogValue;},dependencies:{repairInstalled:async()=>{throw Error('old disk must not be repaired');},installPublished:async(game,options)=>{assert.equal(game,'th03');assert.equal(options.expectedGenerationId,old.id);return {generation:next};}}});
  const result=await f.acquisition.acquire({productId:'th03mp',music:'none',language:'ja'});
  assert.equal(result.generation,next);assert.ok(f.calls.includes('metadata'));assert.equal(result.generation.descriptor.components['pc98-manifest'],undefined);
+});
+test('TH03 new runtime reuses an installed native DATA generation with the same package revision', async () => {
+ const revision='th03-native-package',layout='sha256-03621c9e4f8978c2763875c137938265dc3bc93b2457d6274028af95e72a7d3e';
+ const current=generation({revision});
+ current.game=current.descriptor.game=current.descriptor.runtimeRequirement.target='th03';
+ current.descriptor.runtimeRequirement.dataLayout=layout;
+ const site=host();
+ const runtime='runtime/th03/'+ 'b'.repeat(64)+'/th03.html?hosted=1';
+ const f=acquisitionFixture({current,testBuild:true,
+  hostValue:{...site,games:{th03:{...site.games.th06,runtime,gameData:{...site.games.th06.gameData,layout}}}},
+  catalogValue:{...catalog(revision),games:{th03:{revision,descriptor:'th03-pr232.package.json'}}},
+  dependencies:{installPublished:async()=>{throw Error('A runtime-only update must not reinstall native DATA');}}});
+ const result=await f.acquisition.acquire({productId:'th03',music:'none',language:'ja'});
+ assert.equal(result.generation,current);
+ assert.equal(result.deferredUpdate,null);
 });
 test('TH03 legacy disk package is not used when new metadata is unavailable', async () => {
  const old=generation();old.game=old.descriptor.game=old.descriptor.runtimeRequirement.target='th03';
@@ -282,9 +308,17 @@ test('TH05 native thprac preference reaches configure without a Windows session 
   assert.equal('thpracSession' in options, false);
 });
 
-for(const productId of ['th03','th03mp']) test(`${productId} saves and applies its rapid-fire preference`,()=>{
+test('TH03 solo owns gameplay options in the game, not Runtime configure',()=>{
+  const productId='th03',state=settingsFixture({productId});
+  const options=api.gameRuntimeOptions({productId,settings:state.model.getSnapshot()},'ja','none',null);
+  assert.equal('th03RapidFire' in options,false);
+  assert.equal('th03FocusEnabled' in options,false);
+});
+
+test('TH03 multiplayer saves and applies its local rapid-fire preference',()=>{
+  const productId='th03mp';
   const state=settingsFixture({productId});
-  const multiplayer=productId.endsWith('mp')?{kind:'room',options:{netplayMode:'lan',netplayUrl:'wss://relay.invalid/?room=th03mp-1234',netplayPlayer:0,netplayPlayerCount:2,netplaySeed:1,netplayDifficulty:3}}:undefined;
+  const multiplayer={kind:'room',options:{netplayMode:'lan',netplayUrl:'wss://relay.invalid/?room=th03mp-1234',netplayPlayer:0,netplayPlayerCount:2,netplaySeed:1,netplayDifficulty:3}};
   const configure=model=>api.gameRuntimeOptions({productId,settings:model.getSnapshot(),multiplayer},'ja','none',null);
   assert.equal(configure(state.model).th03RapidFire,true);
   state.model.setOption('th03RapidFire',false);assert.equal(configure(state.model).th03RapidFire,false);
@@ -729,7 +763,7 @@ test('main 5904: ordinary acquisition cancellation exists only during an actual 
   for (const mode of ['installed', 'direct', 'success', 'failure', 'cancel']) {
     const activity = [], controller = new AbortController();
     const f = acquisitionFixture({current: mode === 'installed' ? generation() : null,
-      hostValue: mode === 'direct' ? host() : null, catalogValue: mode === 'installed' || mode === 'direct' ? null : catalog(),
+      hostValue: mode === 'installed' ? null : host(), catalogValue: mode === 'installed' || mode === 'direct' ? null : catalog(),
       dependencies: {installPublished: async () => {
         activity.push('install');
         if (mode === 'failure') throw new Error('fixture failed acquisition');
@@ -779,9 +813,9 @@ test('main 1392/5744: acquisition injects per-game foreground fetch and quiet ba
   const network = {packageFetch: game => async () => {called.push(`foreground:${game}`); return new Response('');},
     backgroundFetch: async () => {called.push('background'); return new Response('');}};
   const dependencies = {installPublished: async (_game, options) => {await options.fetchImpl('https://launcher.invalid/package'); return {generation:generation({revision:options.catalog.games.th06.revision})};}};
-  const first = acquisitionFixture({current: null, catalogValue: catalog(), network, dependencies});
+  const first = acquisitionFixture({current: null, hostValue: host(), catalogValue: catalog(), network, dependencies});
   await first.acquisition.acquire({productId: 'th06', music: 'none', language: 'ja'});
-  const update = acquisitionFixture({catalogValue: catalog('newer'), network, dependencies});
+  const update = acquisitionFixture({hostValue: host(), catalogValue: catalog('newer'), network, dependencies});
   await update.acquisition.acquire({productId: 'th06', music: 'none', language: 'ja', decideUpdate: async () => 'confirm'});
   await update.acquisition.startBackgroundUpdate({generation: update.current, installation: {source: 'local'}}, {productId: 'th06', music: 'none', language: 'ja'});
   assert.deepEqual(called, ['foreground:th06', 'background']);

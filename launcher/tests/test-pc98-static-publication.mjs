@@ -6,7 +6,7 @@ import {join} from 'node:path';
 import {gzipSync} from 'node:zlib';
 import {test} from 'node:test';
 import {exportPC98Disks} from '../../tools/build/pc98-disks.mjs';
-import {publishPC98Blocks, validateNativeTH03Data} from '../lib/pc98-static-publication.mjs';
+import {publishPC98Blocks, th03StoryLanguageOptions, validateNativeTH03Data} from '../lib/pc98-static-publication.mjs';
 
 test('native TH03 publication rejects validly hashed legacy disks and corrupted native data', () => {
   const payload = Buffer.from('asset data'), header = Buffer.alloc(12);
@@ -19,6 +19,10 @@ test('native TH03 publication rejects validly hashed legacy disks and corrupted 
   };
   const native = make('native-th03/PODDUI/splash.bmp');
   assert.doesNotThrow(() => validateNativeTH03Data(native));
+  assert.deepEqual(th03StoryLanguageOptions(make('native-th03/TH3EN.DAT')).map(({id})=>id), ['ja','lang_en']);
+  const review = make('native-th03/story/zh-CN.t3sb');
+  assert.throws(() => th03StoryLanguageOptions(review), /local story preview/);
+  assert.deepEqual(th03StoryLanguageOptions(review,{localPreview:true}).map(({id})=>id), ['ja','lang_zh-hans']);
   assert.throws(() => validateNativeTH03Data(make('disks/3-jp.hdi.gz')), /native-th03/);
   native[native.length-1] ^= 1;
   assert.throws(() => validateNativeTH03Data(native), /Corrupt TH03 DATA asset/);

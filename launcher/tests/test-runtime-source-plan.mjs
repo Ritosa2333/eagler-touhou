@@ -20,9 +20,12 @@ test("release planning separates publication changes from game compilation", asy
   const commit = () => {git("add", "."); git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-qm", "fixture"); return git("rev-parse", "HEAD");};
   try {
     git("init", "-q");
-    await put("launcher/config/runtime-builds.json", JSON.stringify({defaults: {}, games: {th08: {workspaceRepository: "port", variants: {normal: {}}}}}));
-    await put("launcher/config/workspace.json", JSON.stringify({repositories: {port: "ports/th08"}}));
-    await put("common/contracts/product-catalog.mjs", 'export const HOST_PROTOCOL="fixture", PRODUCT_FEATURE_POLICY={}, PRODUCT_GAMES={th08:{features:{languages:false}}};');
+    await put("launcher/config/runtime-builds.json", JSON.stringify({defaults: {}, games: {
+      th08: {workspaceRepository: "port", variants: {normal: {}}},
+      th03: {workspaceRepository: "classic", variants: {normal: {}, multiplayer: {}}},
+    }}));
+    await put("launcher/config/workspace.json", JSON.stringify({repositories: {port: "ports/th08", classic: "ports/th03"}}));
+    await put("common/contracts/product-catalog.mjs", 'export const HOST_PROTOCOL="fixture", PRODUCT_FEATURE_POLICY={}, PRODUCT_GAMES={th08:{features:{languages:false}},th03:{testOnly:true}};');
     await put("launcher/lib/runtime-generations.mjs", "// publication before");
     await put("ports/th08/runtime.cpp", "// game before");
     await mkdir(resolve(root, "launcher/scripts"), {recursive: true});
@@ -33,8 +36,21 @@ test("release planning separates publication changes from game compilation", asy
     const publication = commit();
     const plan = head => JSON.parse(execFileSync(process.execPath, [script, base, head], {encoding: "utf8"}));
     assert.deepEqual(plan(publication).updates, []);
+    await put("tools/ports/th03-native-probe/reduced-flash-test.cjs", "// test only");
+    const testOnly = commit();
+    assert.deepEqual(plan(testOnly).updates, []);
     await put("ports/th08/runtime.cpp", "// game after");
-    assert.deepEqual(plan(commit()).updates.map(({game, rebuild}) => ({game, rebuild})), [{game: "th08", rebuild: true}]);
+    const th08 = commit();
+    assert.deepEqual(plan(th08).updates.map(({game, rebuild}) => ({game, rebuild})), [{game: "th08", rebuild: true}]);
+    const th03Only = head => JSON.parse(execFileSync(process.execPath, [script, th08, head], {encoding: "utf8"})).updates
+      .map(({game,rebuild,resources,testOnly})=>({game,rebuild,resources,testOnly}));
+    const expected = [{game:"th03",rebuild:true,resources:false,testOnly:true}];
+    await put("tools/ports/th03-native-probe/apply_visual_effects.py", "# patch the core");
+    assert.deepEqual(th03Only(commit()),expected);
+    await put("common/contracts/th03/story-languages.mjs", "// TH03 metadata");
+    const metadata = commit();
+    assert.deepEqual(JSON.parse(execFileSync(process.execPath, [script, git("rev-parse", metadata + "^"), metadata], {encoding: "utf8"}))
+      .updates.map(({game})=>game),["th03"]);
   } finally {await rm(root, {recursive: true, force: true});}
 });
 

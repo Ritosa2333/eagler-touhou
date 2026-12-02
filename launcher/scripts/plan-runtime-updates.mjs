@@ -23,8 +23,10 @@ const catalogPaths = new Set([
   "common/contracts/product-catalog.d.mts",
 ]);
 const sourcePath = path => !/(^|\/)(?:docs|tests)(\/|$)|\.(?:md|rst)$/i.test(path);
+const th03CorePath = path => /^tools\/ports\/th03-native-probe\/(?:build-visual\.ps1|(?:classic|visual)\.cpp|apply[-_][^/]+\.py|[^/]+\.(?:hpp|inc))$/.test(path);
+const th03ContractPath = path => path.startsWith("common/contracts/th03/");
 const shared = paths.filter(path => sourcePath(path) && (
-  (path.startsWith("common/") && !catalogPaths.has(path)) ||
+  (path.startsWith("common/") && !catalogPaths.has(path) && !th03ContractPath(path)) ||
   /^(?:tools\/build\/|launcher\/(?:lib\/runtime-(?:release|source-plan)\.mjs|scripts\/(?:build-runtime|package-runtime-release)\.mjs))/.test(path)
 ));
 const contractChanged = previousCatalog.HOST_PROTOCOL !== nextCatalog.HOST_PROTOCOL ||
@@ -62,7 +64,9 @@ for (const [game, product] of Object.entries(nextCatalog.PRODUCT_GAMES)) {
     path.startsWith(`launcher/scripts/assemble-${game}-`));
   const contentChanged = paths.some(path => path === `launcher/lib/${game}-content-layout.mjs` ||
     path.startsWith(`launcher/scripts/prepare-${game}-`) && path !== `launcher/scripts/prepare-${game}-runtime.mjs`);
-  const rebuild = ownerChanged || gameConfigChanged || contractChanged || buildDefaultsChanged || shared.length > 0;
+  const nativeTh03Changed = game === "th03" && paths.some(path => th03CorePath(path) ||
+    (th03ContractPath(path) && sourcePath(path)) || path === "launcher/lib/th03-brotli.mjs");
+  const rebuild = ownerChanged || nativeTh03Changed || gameConfigChanged || contractChanged || buildDefaultsChanged || shared.length > 0;
   const resources = contentChanged || productChanged || contentPackagingChanged ||
     (product.features?.languages === true && languageBuilderChanged);
   if (rebuild || resources || runtimeAssemblyChanged) {

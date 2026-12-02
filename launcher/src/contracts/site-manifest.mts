@@ -163,7 +163,7 @@ function sameLanguagePack(left: SiteLanguagePack, right: SiteLanguagePack): bool
     left.runtimeVersion === right.runtimeVersion && left.files === right.files;
 }
 
-function validLanguageCatalogs(value: UnknownRecord): boolean {
+function validLanguageCatalogs(value: UnknownRecord, gameId: GameId): boolean {
   const hasLanguages = value.languages != null;
   const hasOptions = value.languageOptions != null;
   // Development and old third-party schema-1 manifests may omit both fields.
@@ -179,6 +179,7 @@ function validLanguageCatalogs(value: UnknownRecord): boolean {
 
   const selectable = new Set<string>();
   let japanese = 0;
+  let embedded = 0;
   for (const raw of value.languageOptions) {
     if (!isRecord(raw) || typeof raw.id !== "string" || !raw.id || selectable.has(raw.id)) return false;
     selectable.add(raw.id);
@@ -187,10 +188,15 @@ function validLanguageCatalogs(value: UnknownRecord): boolean {
       japanese++;
       continue;
     }
+    if (gameId === "th03" && raw.pack === null && !packaged.has(raw.id) &&
+        ["lang_zh-hans", "lang_en", "lang_zh-hant"].includes(raw.id)) {
+      embedded++;
+      continue;
+    }
     const pack = packaged.get(raw.id);
     if (!pack || !validLanguagePack(raw.pack) || !sameLanguagePack(pack, raw.pack)) return false;
   }
-  return japanese === 1 && selectable.size === packaged.size + 1;
+  return japanese === 1 && selectable.size === packaged.size + embedded + 1;
 }
 
 function validOfflineCompatibility(item: UnknownRecord, resourceMode: ResourceMode, gameId: GameId): boolean {
@@ -251,7 +257,7 @@ function validGame(gameId: string, value: unknown, resourceMode: ResourceMode): 
     Number.isSafeInteger(gameData.bytes) && Number(gameData.bytes) > 0 &&
     typeof gameData.sha256 === "string" && SHA256.test(gameData.sha256) &&
     validExternalPackage && validHostRuntimeFeatures(value.features) && validOggManifest(music.ogg, gameId) &&
-    validLanguageCatalogs(value) &&
+    validLanguageCatalogs(value, gameId) &&
     validOfflineCompatibility(value, resourceMode, gameId);
 }
 

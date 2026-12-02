@@ -154,8 +154,8 @@ export function gameRuntimeOptions(input: GamePreparationInput, language: string
   if (!isMultiplayer && multiplayer) throw new Error('A single-player Runtime cannot use multiplayer launch options');
   return {limitPresentationTo60: !product.support.highRefreshRate || options.frameLimit60Enabled,
     ...(game === 'th02' ? {th02RapidFire: options.th02RapidFire} : {}),
-    ...(game === 'th03' ? {th03RapidFire: options.th03RapidFire} : {}),
-    ...(game === 'th03' && !isMultiplayer ? {th03FocusEnabled: options.th03FocusEnabled} : {}),
+    ...(game === 'th03' && isMultiplayer ? {th03RapidFire: options.th03RapidFire} : {}),
+    ...(game === 'th03' && isMultiplayer ? {th03PauseLocale: settings.context.uiLocale} : {}),
     touchEnabled: options.touchEnabled, touchMovementMode: options.touchMovementMode, touchSensitivity: options.touchSensitivity,
     touchFocusMode: options.touchFocusMode, doubleTapBombEnabled: options.doubleTapBombEnabled, alwaysHitbox: options.alwaysHitbox,
     oggDecodeMode: music === 'ogg-full' ? 'full' : 'stream',
@@ -178,7 +178,7 @@ export function gameRuntimeOptions(input: GamePreparationInput, language: string
 async function finishPlan(input: GamePreparationInput, initial: RuntimePlan, guard: () => void): Promise<PreparedGamePlan> {
   const {settings, acquisition, translate: t} = input, metadata = acquisition.getMetadata(), host = metadata.siteManifest;
   let generation = initial.generation, music = effectiveMusic(input, generation, host, initial.th075SplitAssets), language = settings.language;
-  const catalog = buildLanguageCatalog({languageOptions: host?.games[settings.gameId]?.languageOptions,
+  const catalog = input.productId === 'th03mp' ? settings.context.languages : buildLanguageCatalog({languageOptions: host?.games[settings.gameId]?.languageOptions,
     legacyLanguages: host?.games[settings.gameId]?.languages, offlineEntries: settings.context.languages,
     generation, translate: t, priority: languagePriority});
   const entry = selectLanguageEntry(catalog, language);
