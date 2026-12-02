@@ -31,7 +31,7 @@ node launcher/tests/test-peer-runtime-update.mjs
 
 公共传输由较小席位创建数据通道并发送 SDP offer。ICE 双方都做连通性检查，控制方提名候选对；指定 1P 只决定本实现谁发起协商。[RFC 8445 §2.2](https://www.rfc-editor.org/rfc/rfc8445.html#section-2.2)
 
-一组 Windows Chromium 与外网 Linux aiortc 的换座实测观察到 TURN 数据通道的建连差异，两个方向的直连均失败。自动排座还缺少两端都用浏览器、跨多组 NAT 的直连数据。[逐轮结果与测试条件](../../archive/netplay-seats-20261202/README.md)
+同版 Chrome 的受控实验中，开放网关与严格网关配对时，两端轮流坐 1P 均能直连。将开放端改为限制入站后，双方换座均未打通。席位分配沿用房间选择，开局选路依据实际通道探测。[公网与受控 NAT 的换座记录](../../archive/netplay-seats-20261202/README.md)
 
 按需模式通过信令服务发起局中候选探测。换路确认后，上一条连接在五秒接收窗结束时释放。兼容路径通过可靠控制通道交换 `etr1:` 能力和备用 SDP/ICE，并使用开局取得的候选。手动固定路线按玩家选择建立。
 
