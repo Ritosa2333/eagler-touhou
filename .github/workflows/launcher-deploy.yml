@@ -45,13 +45,16 @@ jobs:
           revision=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
           [[ $revision =~ ^[a-f0-9]{40}$ ]]
           if [[ $GITHUB_EVENT_NAME == workflow_dispatch ]]; then
-            CI_RUN=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch main \
-              --event push --commit "$revision" --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+            CI_RUN=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?per_page=100" \
+              --jq "[.workflow_runs[] | select(.event == \"push\" and .head_branch == \"main\" and .head_sha == \"$revision\" and .conclusion == \"success\" and .head_repository.full_name == \"$GITHUB_REPOSITORY\")] | .[0].id // empty")
           elif [[ $revision != "$CI_REVISION" ]]; then
             echo 'Main has advanced. Its own CI run will trigger the release.'
             exit 0
           fi
-          [[ $CI_RUN =~ ^[0-9]+$ ]]
+          if [[ ! $CI_RUN =~ ^[0-9]+$ ]]; then
+            echo '::error::No successful main push CI run was found for the current revision.'
+            exit 1
+          fi
           printf 'revision=%s\nci_run=%s\n' "$revision" "$CI_RUN" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         if: steps.source.outputs.revision != ''
