@@ -38,7 +38,7 @@ export function checkReplaySeekAudio(c,Module){
       }
     };
     c.sdl_audio_pause(1);
-    const maxTicks=1200,testFrames=6144+maxTicks*735+8192;
+    const maxTicks=1200,maxPrefill=3072,testFrames=maxPrefill+maxTicks*735+8192;
     const baseline=new Float32Array(testFrames*2);
     device=c.sdl_audio_device();
     new Uint8Array(c.memory.buffer,format,18).set(fmt.subarray(32,50));
@@ -50,6 +50,9 @@ export function checkReplaySeekAudio(c,Module){
       const frame=i<total?i:intro+(i-total)%(total-intro);
       raw[i*2]=source[frame*2];raw[i*2+1]=source[frame*2+1];
     }
+    // Route the immutable reference through the same music mixer.
+    new Uint32Array(c.memory.buffer,out+16,2).set([(testFrames+4096)*4-1,0]);
+    call(reference,17,[1,out+16]);
     call(reference,10,[0,0,0]);
     for(let frame=0;frame<testFrames;frame+=1024){
       const count=Math.min(1024,testFrames-frame);
@@ -65,7 +68,8 @@ export function checkReplaySeekAudio(c,Module){
       c.mp_fixture_audio_seek_output(0);c.sdl_audio_pause(0);
       const before=stats();c.sdl_audio_pump();const prefilled=stats();
       const prefix=prefilled[4]-before[4];
-      require(prefix===6144&&prefilled[5]>0,'Expected one bounded native output prefill');
+      require(prefix>0&&prefix<=maxPrefill&&prefilled[5]===prefix&&!prefilled[8],
+        'Expected one bounded native output prefill: '+JSON.stringify(prefilled));
       if(suspended)c.sdl_audio_pause(1);
       c.mp_fixture_audio_seek_output(1);
       require(stats()[5]===0&&stats()[9]===1,name+': Seek did not clear and suppress queued device output: '+JSON.stringify(stats()));
