@@ -122,7 +122,7 @@ bool closed(){
     return false;
 }
 
-struct FrameSample {u32 stage,frame,stage_frame;Uint64 work,interval;bool gameplay;};
+struct FrameSample {u32 stage,frame,stage_frame;Uint64 work,interval;bool gameplay;std::int64_t score;u32 rng,rng_calls;};
 
 bool active_gameplay(const Application& app){
     const auto* world=app.world;
@@ -179,7 +179,7 @@ int run_replay(Application& app){
         }
         if(!options.frame_times.empty()){
             const bool active=already_playing&&active_gameplay(app)&&app.state.game.stage==previous_stage;
-            times.push_back({state[3],state[0],app.state.game.stage_frames,work,previous?before-previous:0,active});
+            times.push_back({state[3],state[0],app.state.game.stage_frames,work,previous?before-previous:0,active,std::int64_t(app.state.game.score)*10+app.state.game.score_units,app.engine.script_random.seed,app.engine.script_random.calls});
             previous=before;
         }
         if(!ok){
@@ -190,10 +190,10 @@ int run_replay(Application& app){
             if(!options.frame_times.empty()){
                 if(eagler::io::OutputAliasesInput(options.frame_times,{options.replay}))return 1;
                 std::ofstream file(options.frame_times,std::ios::binary|std::ios::trunc);
-                file<<"tick,stage,replay_frame,stage_frame,work_ns,active_gameplay,interval_ns\n";
+                file<<"tick,stage,replay_frame,stage_frame,work_ns,active_gameplay,interval_ns,score,rng,rng_calls\n";
                 for(std::size_t i=0;i<times.size();++i){
                     const auto& sample=times[i];
-                    file<<i+1<<','<<sample.stage<<','<<sample.frame<<','<<sample.stage_frame<<','<<sample.work<<','<<sample.gameplay<<','<<sample.interval<<'\n';
+                    file<<i+1<<','<<sample.stage<<','<<sample.frame<<','<<sample.stage_frame<<','<<sample.work<<','<<sample.gameplay<<','<<sample.interval<<','<<sample.score<<','<<sample.rng<<','<<sample.rng_calls<<'\n';
                 }
                 file.close();
                 if(!file)return 1;

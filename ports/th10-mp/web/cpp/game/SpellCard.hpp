@@ -32,8 +32,10 @@ struct SpellCard {
     void start(i32 id,i32 name_id,const char* title,i32 frames,SpellEnvironment& environment);
     void finish(SpellEnvironment& environment);
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(sizeof(SpellCard)==0x37b0&&offsetof(SpellCard,elapsed)==0x3734);
 static_assert(offsetof(SpellCard,bonus_digits)==0x778&&offsetof(SpellCard,record_digits)==0x24d8);
+#endif
 struct SpellEnvironment {
     SpellCard** current;
     Stage** stage;

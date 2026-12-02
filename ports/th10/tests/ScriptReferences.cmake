@@ -79,3 +79,11 @@ function(th10_add_menu_reference_test target cpp)
     target_compile_definitions(${target} PRIVATE TH_NATIVE_PLATFORM=1 ${ARGN})
     th10_configure_reference_test(${target} "${cpp}" FALSE)
 endfunction()
+
+function(th10_add_runtime_reference_test target cpp)
+    add_executable(${target} "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/runtime-reference-test.cpp"
+        "${cpp}/game/TextFormat.cpp" "${cpp}/game/ArchiveStreams.cpp"
+        "${cpp}/game/PlayerShotCallbacks.cpp")
+    target_compile_definitions(${target} PRIVATE TH_NATIVE_PLATFORM=1 ${ARGN})
+    th10_configure_reference_test(${target} "${cpp}" TRUE)
+endfunction()

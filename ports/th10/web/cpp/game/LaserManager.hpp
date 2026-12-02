@@ -47,8 +47,10 @@ struct TimedLaser {
     i32 cancel_rectangle(const Vec3& center,const Vec3& size,i32 convert,LaserBehaviorEnvironment& environment);
     i32 cancel_circle(const Vec3& center,float radius,i32 convert,LaserBehaviorEnvironment& environment);
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(sizeof(StraightLaser)==0xd58);
 static_assert(sizeof(TimedLaser)==0xd74);
+#endif
 struct LaserEnvironment {
     const float* default_rate;
     u32 straight_methods,timed_methods;
@@ -89,7 +91,9 @@ struct LaserManager {
     i32 tick(u32 controller_flags,float& global_rate,LaserEnvironment& environment);
     i32 render(u32 controller_flags,LaserEnvironment& environment);
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(offsetof(LaserManager,tail)==0x434);
 static_assert(offsetof(LaserManager,last_cancel_position)==0x440);
 static_assert(sizeof(LaserManager)==0x45c);
+#endif
 }

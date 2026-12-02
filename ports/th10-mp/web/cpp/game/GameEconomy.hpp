@@ -49,8 +49,10 @@ struct GameEconomy
     void select_section(i32 next) noexcept;
 };
 #ifndef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(offsetof(GameEconomy,faith_timer)==0x14);
 static_assert(offsetof(GameEconomy,rank)==0x58);
 static_assert(offsetof(GameEconomy,flags)==0x60);
+#endif
 #endif
 }

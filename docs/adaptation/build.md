@@ -42,7 +42,7 @@ SDK 版本核对读取带引号或纯文本的版本文件，统一比较版本�
 
 共用原生房间的 HTTP 依赖为 libcurl 8.12 及以上，需要 HTTPS 与 threadsafe 能力。SDK 通过 `CURL_DIR` 或 `CMAKE_PREFIX_PATH` 提供 CMake 包。录像上传和 th09 本机账户接口共用该传输，Windows 系统代理选择由平台接入负责。TLS 后端与根证书来源随 SDK 核对。[HTTP 接入与验收](../../archive/native-platform-audit-20261130/README.md#原生-http-依赖)
 
-文件记录和运行时对象分别核对位宽。ECL 指令头与操作数栈采用格式规定的宽度，返回位置使用带资源边界的偏移，运行时指针按宿主宽度保存。th10、th11、th14 已接入这一方式，th10 的整作位宽迁移继续按 ANM 与音频边界验收。[脚本引用及验证范围](../../archive/native-platform-audit-20261130/README.md#th10-脚本引用)
+文件记录和运行时对象分别核对位宽。ECL 指令头与操作数栈采用格式规定的宽度，返回位置使用带资源边界的偏移，运行时指针按宿主宽度保存。th10、th11、th14 已接入这一方式。th10 的 SHT 目录也使用固定宽度偏移，字符串格式化参数承载宿主指针，数值格式沿用 Windows 32 位参数语义。[整作接入及验证范围](../../archive/native-platform-audit-20261130/README.md#th10-整作原生位宽)
 
 原生 SDK 配套记录编译器、CRT、标准库及 C++ 依赖的构建版本。升级时重建 C++ 依赖，并复验工作线程退出。依赖的头文件目录应与选定工具链相容；从另一套工具链提供库时，独立导出该依赖的头文件，避免混入它的标准头文件。[旧 SDK 故障与新 x64 对照](../../archive/native-platform-audit-20261130/README.md#工具链线程局部对象)
 

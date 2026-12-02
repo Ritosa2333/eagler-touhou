@@ -49,5 +49,5 @@ bool ReplayWriter::is_open(){return output!=0xffffffff;}
 u32 ReplayWriter::write(const void* bytes,u32 length){const auto written=files.host.write(output,static_cast<const u8*>(bytes),length);if(written!=length){motion_trailer=nullptr;write_failed=true;}return written;}
 void ReplayWriter::close_and_unlock(){if(output!=0xffffffff){if(motion_trailer&&!motion_trailer->empty())write_failed|=files.host.write(output,motion_trailer->data(),motion_trailer->size())!=motion_trailer->size();files.host.close(output);output=0xffffffff;}}
 ReplayDate ReplayWriter::local_date(i32 timestamp){return calendar.local_date(timestamp);}
-i32 ReplayWriter::format(char* output,const char* pattern,const u32* arguments,u32 count){const i32 length=format_text(output,512,pattern,arguments,count);if(length<0)__builtin_trap();return length;}
+i32 ReplayWriter::format(char* output,const char* pattern,const TextArgument* arguments,u32 count){const i32 length=format_text(output,512,pattern,arguments,count);if(length<0)__builtin_trap();return length;}
 }

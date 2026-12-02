@@ -39,12 +39,14 @@ struct CommonResources {
     void mark_small() noexcept;
     i32 draw(bool early,AsciiRenderEnvironment& environment);
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(offsetof(CommonResources,characters)==0x14);
 static_assert(offsetof(CommonResources,text)==0x76c);
 static_assert(offsetof(CommonResources,early_text)==0x6f6c);
 static_assert(offsetof(CommonResources,text_count)==0x896c);
 static_assert(offsetof(CommonResources,effects)==0x8994);
 static_assert(sizeof(CommonResources)==0x89ac);
+#endif
 struct CommonResourceEnvironment {
     CommonResources** current;
     UpdateChain** chain;

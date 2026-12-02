@@ -36838,5 +36838,65 @@
     "remainingApplicationHeaderAssertionFailures": 84,
     "remainingApplicationHeaderFiles": 29,
     "remainingScope": "Header probe is incomplete. Whole-game native64 build remains the integration gate; archive memory stream, graphics address parameters, score byte offset and other runtime layouts require migration."
+  },
+  "nativeTh10Native64": {
+    "scope": "Whole Windows native64 games and Linux normal native64, actual replay entries. Selected original/Web state and existing portable multiplayer diagnostic hashes; no whole-world or shared-memory-thread claim.",
+    "evidence": "native-th10-native64-evidence.zip",
+    "sha256": "426b46ba17553c60c1fae9a2dfb0f7c7aa8e23ba3c3716b2817194fa6fa4d452",
+    "bytes": 4861642,
+    "members": 110,
+    "baselineCommit": "73ff6bacf8052023f6302c5b8c58f6b3e8df80de",
+    "sourceReviewEntries": 126,
+    "recoveredRuntimeLayoutTypes": 49,
+    "windowsWholeTargets": [
+      "th10",
+      "th10-mp"
+    ],
+    "windowsArchitecture": "x64",
+    "windowsCtestsPerTarget": 6,
+    "windowsReferenceTraces": 6,
+    "runtimeReferenceRowsPerVariant": 282,
+    "realShtFiles": 6,
+    "realShotDefinitions": 272,
+    "linuxNormalExtraPassed": true,
+    "linuxNormalExtraSelectedFrames": 39112,
+    "linuxCurrentSourceFiles": 1722,
+    "linuxMultiplayerAcceptance": "queued after a still-running six-stage replay on the same verified job",
+    "normalExtraOriginalJitFramesEqual": 39111,
+    "normalExtraNativeWebSelectedFramesEqual": 39112,
+    "multiplayerNativeWebHashFramesEqual": 2499,
+    "multiplayerPortableDiagnosticWords": 108,
+    "newWindowsPacedResult": {
+      "activeSamples": 39111,
+      "p95WorkMs": 3.4371,
+      "p99WorkMs": 4.9609,
+      "maximumWorkMs": 27.8426,
+      "longestSlowRun": 1
+    },
+    "slowFrames": 4,
+    "nativeRoomProbe": {
+      "liveRoomEstablished": true,
+      "nativePlayers": 2,
+      "lateNativeViewers": 1,
+      "actualPlayerRoute": "rtc UDP host/host",
+      "maxObservedFrontiers": [
+        960,
+        961,
+        840
+      ],
+      "unintendedExitsBeforeInjectedDrop": 0,
+      "abruptLossReturnedWithin30Seconds": false,
+      "probeExitCode": 1,
+      "failedAssertion": "survivor returns after abrupt peer loss",
+      "postprocessedFromActualLogs": true,
+      "scope": "Live room and late viewing ran. Player 0 was intentionally killed. The 30-second peer-return assertion timed out, after which the harness deliberately stopped remaining processes. Normal application quit and viewer controls were not exercised."
+    },
+    "remainingValidation": [
+      "Linux six-stage replay and full multiplayer target remain on live job",
+      "New native64 normal application quit, viewer controls and active-picture readback",
+      "Abrupt peer-loss timeout requires baseline comparison and deadline analysis",
+      "Native64 audible audio and actual device lifecycle",
+      "Other target toolchains and broader platform acceptance"
+    ]
   }
 }

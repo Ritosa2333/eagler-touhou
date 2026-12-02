@@ -40,9 +40,7 @@ void PlayerProfile::resolve(const PlayerCallbackTables& callbacks){
     const auto diagonal=sine(Extended::from_double(.7853981852531433));
     fast_diagonal=(diagonal*number(fast_speed)).to_float();slow_diagonal=(diagonal*number(slow_speed)).to_float();
     for(u32 i=0;i<pattern_count;++i){
-        auto& definitions=patterns[i].definitions;
-        definitions=reinterpret_cast<PlayerShotDefinition*>(reinterpret_cast<uintptr_t>(this)+reinterpret_cast<uintptr_t>(definitions));
-        for(auto* definition=definitions;definition->fire_interval>=0;++definition){
+        for(auto* definition=definitions(i);definition->fire_interval>=0;++definition){
             definition->on_initialize=callbacks.initialize[definition->on_initialize];definition->on_update=callbacks.update[definition->on_update];
             definition->on_draw=callbacks.draw[definition->on_draw];definition->on_hit=callbacks.hit[definition->on_hit];
         }

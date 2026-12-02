@@ -36,7 +36,7 @@ struct Gameplay final:ReplayEnvironment {
     void release(void* bytes) override{if(!bytes)return;if(w.replay_memory.owns(bytes))w.replay_memory.release(bytes);else w.replay_files.memory.release(bytes);}
     void configure_options(Player&) override{w.configure_player();}
     void activate_player(Player&) override{w.activate_player();}
-    void draw_rate(const Vec3& position,u32 color,u8 fps) override{w.common.value->color=color;const u32 argument=fps;w.queue_text(position,"%3d",&argument,1);w.common.value->color=0xffffffff;}
+    void draw_rate(const Vec3& position,u32 color,u8 fps) override{w.common.value->color=color;const TextArgument argument=fps;w.queue_text(position,"%3d",&argument,1);w.common.value->color=0xffffffff;}
     void timestamp(i32& destination) override{destination=w.calendar.timestamp();}
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     void restart_recording_buffer(Replay& replay,i32 stage) override{

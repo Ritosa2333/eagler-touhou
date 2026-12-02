@@ -22,5 +22,7 @@ struct AnmCaptureBuffers {
     void* pixels[32];
     void release(i32 slot,AnmCaptureEnvironment& environment);
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(sizeof(AnmCaptureBuffers)==0x180);
+#endif
 }

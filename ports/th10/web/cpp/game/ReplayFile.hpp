@@ -1,4 +1,5 @@
 #pragma once
+#include "TextFormat.hpp"
 #include "Replay.hpp"
 #include "ResourceCodec.hpp"
 namespace th10 {
@@ -40,7 +41,7 @@ struct ReplaySaveEnvironment : CodecMemory {
     virtual ReplayDate local_date(i32 timestamp)=0;
     // Standard C string/number formatting is a platform service, with bounded
     // argument lists rather than exposing game state or an instruction stream.
-    virtual i32 format(char* output,const char* format,const u32* arguments,u32 count)=0;
+    virtual i32 format(char* output,const char* format,const TextArgument* arguments,u32 count)=0;
 };
 i32 save_replay(Replay& replay,const char* file_name,const char* player_name,ReplaySaveEnvironment& environment);
 }

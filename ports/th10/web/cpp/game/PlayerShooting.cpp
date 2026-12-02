@@ -39,7 +39,7 @@ i32 Player::spawn_shot(PlayerShotDefinition& definition,i32 frame,PlayerShooting
 // 0x428160: each power/focus band is a sentinel-terminated shot definition list.
 i32 Player::fire_pattern(i32 frame,PlayerShootingEnvironment& env){
     i32 band=static_cast<u16>(env.economy->power)/20;if(band>=5)band=4;if(focused)band+=5;
-    for(auto* definition=profile->patterns[band].definitions;definition->fire_interval>=0;++definition)
+    for(auto* definition=profile->definitions(u32(band));definition->fire_interval>=0;++definition)
         if(frame%definition->fire_interval==definition->fire_offset)spawn_shot(*definition,frame,env);
     return 0;
 }
