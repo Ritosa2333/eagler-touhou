@@ -1764,7 +1764,7 @@
     "th13": {
       "normal": "ports/th13",
       "multiplayer": "ports/th13-mp",
-      "base": "eee44262b43ab6d56a56bc2d98ea3934463aa924",
+      "base": "9960dadf16d37b437a3f158f498e45989fc2cada",
       "history": [
         {
           "kind": "manual",
@@ -3447,6 +3447,18 @@
             "ports/th13-mp/web/cpp/sdl/StageTransitionClock.hpp"
           ],
           "note": "同步 ECL 转换、灵界效果、判定圈层次、单席换关录像恢复和 ANM／音频加载。多人锁步继续按确认帧提交音频和控制场景。"
+        },
+        {
+          "kind": "manual",
+          "base": "eee44262b43ab6d56a56bc2d98ea3934463aa924",
+          "source": "9960dadf16d37b437a3f158f498e45989fc2cada",
+          "targetHead": "b146fc55167212e9ddeea04405b80fed29797852",
+          "paths": [
+            "ports/th13-mp/docs/ASSETS.md",
+            "ports/th13-mp/web/sdl-runtime/runtime-assets.mjs",
+            "ports/th13-mp/web/sdl-runtime/shell.mjs"
+          ],
+          "note": "多人版沿用同一 OGG 分片布局与启动前组装，兼容旧版整份音乐资源。"
         }
       ]
     },
