@@ -110,11 +110,14 @@ bool GraphicsDevice::initialize() {
 }
 
 bool GraphicsDevice::preload(AnmResource& file, bool low_color) {
-    if (resources.find(&file) != resources.end()) return true;
-    std::vector<u32> handles;
-    handles.reserve(file.textures.size());
+    return preload_entries(file, u32(file.textures.size()), low_color);
+}
+
+bool GraphicsDevice::preload_entries(AnmResource& file, u32 count, bool low_color) {
+    auto& handles = resources[&file];
+    if (handles.size() >= count) return true;
     const bool localized = language_pack_active();
-    for (u32 index = 0; index < file.textures.size(); index++) {
+    for (u32 index = u32(handles.size()); index < count; index++) {
         const auto& source = file.textures[index];
         AnmTexture replaced;
         const AnmTexture* used = &source;
@@ -130,12 +133,7 @@ bool GraphicsDevice::preload(AnmResource& file, bool low_color) {
         texture.gpu_content = source.kind == AnmTexture::Kind::RenderTarget;
         if (!texture.image.load(*used, low_color)) {
             error = "Unable to prepare ANM texture: " + source.name;
-            for (const auto id : handles) {
-                RenderSubmission c{RenderSubmission::Kind::Release, backend.state};
-                c.resource = id;
-                submit(c);
-                textures.erase(id);
-            }
+            unload(file);
             return false;
         }
         const auto id = next_handle++;
@@ -145,7 +143,6 @@ bool GraphicsDevice::preload(AnmResource& file, bool low_color) {
         c.resource = id;
         submit(c);
     }
-    resources.emplace(&file, std::move(handles));
     return true;
 }
 
