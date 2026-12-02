@@ -7,6 +7,9 @@
 namespace th11::sdl {
 class AudioDevice final:public SoundOutput {
     struct Impl;std::unique_ptr<Impl> impl;
+#ifndef __EMSCRIPTEN__
+    bool music(i32 track,bool restore_pending);
+#endif
     // Independent callback diagnostics, outside Impl/gameplay/journal lifetime.
     // Version, words, enabled, callback; fields 4..17 reset at the next rAF.
     std::array<double,18> pump_profile_{1,18,0,0,0,0,0,0,0,0,0,0,0,0,-1,-1,0,0};
