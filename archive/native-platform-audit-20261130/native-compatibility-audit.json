@@ -37298,5 +37298,85 @@
       "Final native spectator replay consumption",
       "No new performance qualification or Web runtime rerun"
     ]
+  },
+  "th13NativeDeviceAudio": {
+    "date": "2026-12-03",
+    "evidence": "native-th13-device-audio-evidence.zip",
+    "sha256": "1d4ddd9526ac84e2a0f1cffacca8c95bf4ee8b6697945ab8abe9fe4b0d19fbc7",
+    "archiveMembers": 190,
+    "sourceHead": "e9919e493370acf486f2e36e292cfccf7c2617f2",
+    "pcm": {
+      "variants": 2,
+      "platforms": [
+        "Windows x64",
+        "Linux x64"
+      ],
+      "casesEach": 243,
+      "framesEach": 157175712,
+      "beforeAfterAndPlatformsEqual": true,
+      "callbackFileReads": 0,
+      "callbackFileSeeks": 0
+    },
+    "device": {
+      "dummyCyclesEach": 5,
+      "wasapiMutedCyclesEach": 5,
+      "gameThreadPauseMs": 250
+    },
+    "cacheMemory": {
+      "realTracks": 31,
+      "pairPayloadBytes": 41326464,
+      "transitionConservativePayloadBytes": 82652928,
+      "scope": "Raw int16 PCM vector payload only. Excludes WAV voices, game/rollback allocations and allocator overhead. Not a process peak measurement.",
+      "allocationPolicy": "Current music and trance mate are prepared outside the SDL stream lock; at most current and preparing pairs are alive."
+    },
+    "windowsPaced": {
+      "p95": 2.9351,
+      "p99": 4.8545,
+      "maximum": 13.9178,
+      "overBudget": 0,
+      "longestConsecutive": 0
+    },
+    "windowsPacedActiveSamples": 4044,
+    "savedNativeRecordingFrames": 2600,
+    "savedNativeRecordingExitCode": 0,
+    "windowsRoomExitCodes": [
+      0,
+      0,
+      0
+    ],
+    "linuxRoomExitCodes": [
+      0,
+      0,
+      0
+    ],
+    "linuxPlayersAfterViewerExit": [
+      723,
+      724
+    ],
+    "webHostGuard": {
+      "brokenRequiresNativePcm": true,
+      "preNativeReferenceAndCurrentInitialize": true,
+      "wasmAndAudioObjectByteIdentical": true,
+      "browserRun": false,
+      "optionalAbsentOgg": true,
+      "threads": false
+    },
+    "sourceSync": {
+      "nativeWatchReceived": [
+        "d646c6a5fc6ff6a1691c9f3993c979b0ed46018f",
+        "3bbc59aad31520b6f1691a3d9c06c3e59e25a10c"
+      ],
+      "fullDirectoryMergeAccepted": false,
+      "normalUniqueHistoryCommits": 93,
+      "mergeConflicts": 58,
+      "globalBaseline": "6e28c016b6d6e920808fc19287f8002445d7057e"
+    },
+    "scopeGaps": [
+      "Browser OGG playback/full-page RTC for this host guard fix",
+      "Audible quality, first sound latency and device loss",
+      "Linux GUI spectator controls",
+      "Mixed-platform players and hardware Linux rendering",
+      "Complete th13 ordinary-to-MP source-history merge"
+    ]
   }
 }
