@@ -30,3 +30,31 @@ function(th10_add_animation_reference_test target cpp)
     target_compile_definitions(${target} PRIVATE TH_NATIVE_PLATFORM=1 ${ARGN})
     th10_configure_reference_test(${target} "${cpp}")
 endfunction()
+
+function(th10_add_audio_reference_test target cpp)
+    if(NOT TARGET SDL3::SDL3)
+        find_package(SDL3 3.2 CONFIG REQUIRED)
+    endif()
+    add_executable(${target} "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/audio-reference-test.cpp"
+        "${cpp}/platform/Audio.cpp" "${cpp}/platform/AudioExports.cpp"
+        "${cpp}/platform/FileSystem.cpp" "${cpp}/sdl/AudioHost.cpp")
+    foreach(source SoundBuffer SoundStream SoundResources SoundSources WaveReader
+            AudioManager AudioControl AudioDevice AudioWorkers AudioResources
+            ArchiveLifecycle ResourceArchive ResourceCodec ResourceEncoder ResourceFiles Rng)
+        target_sources(${target} PRIVATE "${cpp}/game/${source}.cpp")
+    endforeach()
+    target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../../../common/include")
+    target_compile_definitions(${target} PRIVATE TH_SDL3=1 TH_NATIVE_PLATFORM=1 ${ARGN})
+    target_link_libraries(${target} PRIVATE SDL3::SDL3)
+    if(MINGW AND CMAKE_SIZEOF_VOID_P EQUAL 4)
+        target_compile_options(${target} PRIVATE -msse2 -mfpmath=sse)
+    endif()
+    th10_configure_reference_test(${target} "${cpp}")
+    if(WIN32)
+        get_target_property(sdl_type SDL3::SDL3 TYPE)
+        if(sdl_type STREQUAL "SHARED_LIBRARY")
+            set_property(TEST ${target} APPEND PROPERTY ENVIRONMENT_MODIFICATION
+                "PATH=path_list_prepend:$<TARGET_FILE_DIR:SDL3::SDL3>")
+        endif()
+    endif()
+endfunction()

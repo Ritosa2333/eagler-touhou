@@ -6,13 +6,13 @@ char* ResourceArchive::duplicate_name(const char* name,CodecMemory& memory){
 }
 void ResourceArchive::release_entry(ArchiveEntry& entry,CodecMemory& memory){if(entry.name){memory.release_bytes(entry.name);entry.name=nullptr;}}
 void ResourceArchive::release_entries(ArchiveEntry* value,ArchiveLifecycleEnvironment& env){
-    auto* allocation=reinterpret_cast<u32*>(value)-1;u32 remaining=*allocation;
+    auto* allocation=reinterpret_cast<u8*>(value)-alignof(ArchiveEntry);u32 remaining;std::memcpy(&remaining,allocation,sizeof(remaining));
     while(remaining)release_entry(value[--remaining],env);env.free_object(allocation);
 }
 ArchiveEntry* ResourceArchive::parse_index(const u8* bytes,i32 count,u32 offset,ArchiveLifecycleEnvironment& env){
     const u32 elements=static_cast<u32>(count)+1;
-    auto* allocation=static_cast<u32*>(env.allocate_object(elements*16+4));if(!allocation)return nullptr;
-    *allocation=elements;auto* result=reinterpret_cast<ArchiveEntry*>(allocation+1);
+    auto* allocation=static_cast<u8*>(env.allocate_object(elements*sizeof(ArchiveEntry)+alignof(ArchiveEntry)));if(!allocation)return nullptr;
+    std::memcpy(allocation,&elements,sizeof(elements));auto* result=reinterpret_cast<ArchiveEntry*>(allocation+alignof(ArchiveEntry));
     // The original entry constructor initializes only the owning name pointer.
     for(u32 i=0;i<elements;++i)result[i].name=nullptr;
     for(i32 i=0;i<count;++i){

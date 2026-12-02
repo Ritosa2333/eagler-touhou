@@ -36589,5 +36589,73 @@
       "sourceObjectDirectoryExists": false
     },
     "pixelEquivalenceAllSamplesPassed": false
+  },
+  "nativeTh10AudioWidth": {
+    "scope": "th10 and th10-mp host-width audio and archive-index components. Windows baseline32/current32/current64 and Linux current64. Complete Windows 32 normal replay entry and rebuilt Web normal/multiplayer regressions.",
+    "evidence": "native-th10-audio-width-evidence.zip",
+    "sha256": "9426f3918abeb78a04b35860eee51b2d21b046806c4a39a2b585b2a61e74da48",
+    "bytes": 3244970,
+    "members": 208,
+    "baselineCommit": "0f4ed8efb1d76722cea8cb87545d49384e2cfcbc",
+    "componentPlatforms": [
+      "Windows x86 baseline",
+      "Windows x86 current",
+      "Windows x64 current",
+      "Linux x64 current"
+    ],
+    "normalAndMultiplayerComponents": true,
+    "archiveInput": {
+      "name": "th10.dat",
+      "bytes": 27696219,
+      "sha256": "1fb1d0ffe34115f563f5feb43755c0feee2315b0ac2b32e2f9e84c81e9433bea"
+    },
+    "waveInputs": [
+      {
+        "name": "se_graze.wav",
+        "bytes": 4542,
+        "sha256": "cca0bb46e2936548e582ebd94c995174f3a565839f32ac2950bba9459b1499e9"
+      },
+      {
+        "name": "se_ok00.wav",
+        "bytes": 10876,
+        "sha256": "78ca9f9fdfe69ff24581c8c2a3c226e5b62eff175330f9bef25a49b490e46815"
+      },
+      {
+        "name": "se_tan00.wav",
+        "bytes": 15100,
+        "sha256": "f29bffaef4186fb2ba2bf8d1ecbe1c689f036bb9d742606465268229686da87e"
+      }
+    ],
+    "audioTraceRowsPerInputModeVariant": 36,
+    "stereoMixerFramesPerInputModeVariant": 9216,
+    "sampleComparison": "Q15 quantization, output hashes and exact cursor/status/notification/refill records",
+    "allFourVariantTracesByteEqual": true,
+    "highAddressesAndAlignedArchiveEntriesChecked": true,
+    "finalObjectsEventsErrors": 0,
+    "windowsNativeCtestsPassed": 3,
+    "linuxComponentCtestsPassed": 6,
+    "nativeWindowsNormalReplayRows": {
+      "extra": 39114,
+      "lunatic": 84960,
+      "demo2": 7057
+    },
+    "nativeWindowsNormalExtraComplete": true,
+    "nativeWindowsNormalLunaticBaselineEqual": true,
+    "nativeWindowsNormalDemo2ExistingScoreGap": 30,
+    "webNormalSelectedFramesPerEnvironment": 39112,
+    "originalGoldenFramesPerEnvironment": 39111,
+    "webMultiplayerReplayFramesPerVariantAndEnvironment": 2499,
+    "webMultiplayerDiagnosticWordsPerCursor": 108,
+    "webContinuityScenariosPerBaselineAndCurrent": 5,
+    "webSeekResumeScenarios": 3,
+    "webSeekResumedPcmFramesPerScenario": 8192,
+    "webOutputLifecycleChecksPassed": 8,
+    "fullGameNative64Passed": false,
+    "fullGameNativeMultiplayerCurrentPassed": false,
+    "physicalAudioQualityPassed": false,
+    "newPacedPerformanceQualified": false,
+    "remainingApplicationHeaderAssertionFailures": 89,
+    "remainingApplicationHeaderFiles": 32,
+    "remainingScope": "Application header probe is incomplete. Stage resource offset/pointer overlays, graphics address parameters and the AudioGame score-data byte offset require separate migration."
   }
 }

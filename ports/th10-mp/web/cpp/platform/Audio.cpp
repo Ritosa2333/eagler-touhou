@@ -6,7 +6,7 @@ extern "C" void audio_host_attach(th10::browser::Audio*,bool);
 #endif
 namespace th10::browser {
 namespace {
-u32 pointer(const void* value){return static_cast<u32>(reinterpret_cast<uintptr_t>(value));}
+AudioArgument pointer(const void* value){return reinterpret_cast<AudioArgument>(value);}
 constexpr u32 buffer_interface[4]={0x279afa86,0x11ce4981,0x200021a5,0x60e50baf};
 constexpr u32 notification_interface[4]={0xb0210783,0x11d089cd,0xa00008af,0x16cd25c9};
 }
@@ -106,7 +106,7 @@ Audio::~Audio(){release();
     audio_host_attach(this,false);
 #endif
 }
-i32 Audio::call(void* h,AudioOperation operation,std::initializer_list<u32> args){return host.call(pointer(h),operation,args.begin());}
+i32 Audio::call(void* h,AudioOperation operation,std::initializer_list<AudioArgument> args){return host.call(static_cast<u32>(pointer(h)),operation,args.begin());}
 AudioTask* Audio::task(u32 id){if(!id)return nullptr;for(auto& task:tasks)if(task.id==id)return &task;return nullptr;}
 u32 Audio::create_task(AudioTaskKind kind){for(auto& task:tasks)if(!task.id){task={};task.id=next_task++;task.kind=kind;return task.id;}error=-1;return 0;}
 void Audio::pump(){

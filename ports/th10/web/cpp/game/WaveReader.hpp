@@ -30,5 +30,7 @@ struct WaveReader {
     i32 read(u8* destination,u32 requested,u32* actual,WaveEnvironment& environment);
     i32 close(WaveEnvironment& environment);
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(sizeof(WaveReader)==0x94&&offsetof(WaveReader,memory_mode)==0x7c&&offsetof(WaveReader,format)==0x90);
+#endif
 }

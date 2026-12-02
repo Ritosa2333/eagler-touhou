@@ -3,19 +3,20 @@
 #include <cstdlib>
 #include <new>
 using namespace th10;
+using browser::AudioArgument;
 #ifdef TH_SDL3
 #define AUDIO_IMPORT(name) extern "C"
 #else
 #define AUDIO_IMPORT(name) extern "C" __attribute__((import_module("th10_audio"),import_name(name)))
 #endif
 AUDIO_IMPORT("create") u32 audio_host_create();
-AUDIO_IMPORT("call") i32 audio_host_call(u32,u32,const u32*);
+AUDIO_IMPORT("call") i32 audio_host_call(u32,u32,const AudioArgument*);
 AUDIO_IMPORT("event") u32 audio_host_event(u32,u32);
 AUDIO_IMPORT("advance") void audio_host_advance(u32);
 namespace {
 struct Host final:browser::AudioHost {
     u32 create() override{return audio_host_create();}
-    i32 call(u32 h,browser::AudioOperation o,const u32* args) override{return audio_host_call(h,static_cast<u32>(o),args);}
+    i32 call(u32 h,browser::AudioOperation o,const AudioArgument* args) override{return audio_host_call(h,static_cast<u32>(o),args);}
     u32 event(u32 op,u32 h) override{return audio_host_event(op,h);}
     void advance(u32 ms) override{audio_host_advance(ms);}
 } host;
@@ -48,4 +49,4 @@ AUDIO_EXPORT("audio_stream_operation") i32 audio_stream_operation(browser::Audio
     return -1;
 }
 AUDIO_EXPORT("audio_tasks") u32 audio_tasks(browser::Audio* audio){u32 count=0;for(const auto& task:audio->tasks)if(task.id)++count;return count;}
-AUDIO_EXPORT("audio_call") i32 audio_call(u32 handle,u32 operation,const u32* arguments){return host.call(handle,static_cast<browser::AudioOperation>(operation),arguments);}
+AUDIO_EXPORT("audio_call") i32 audio_call(u32 handle,u32 operation,const AudioArgument* arguments){return host.call(handle,static_cast<browser::AudioOperation>(operation),arguments);}
