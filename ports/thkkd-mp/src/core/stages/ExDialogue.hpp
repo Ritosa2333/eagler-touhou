@@ -6,6 +6,7 @@
 #include "core/player/ItemPool.hpp"
 #include "core/math/GameMath.hpp"
 #include "core/math/Random.hpp"
+#include "multiplayer/FrameHooks.hpp"
 namespace kaikeidou::ex_dialogue_detail {
 inline std::uint64_t quiet(std::uint64_t bits){if((bits&0x7fffffffffffffffull)>0x7ff0000000000000ull)bits|=0x8000000000000ull;return bits;}
 inline Enemy& enemy_at(EnemyPool& enemies,Enemy& prefix,std::uint32_t slot){return slot==0xffffffffu?prefix:enemies.enemies.at(slot);}
@@ -48,7 +49,8 @@ inline void drop_items(ItemPool& items,ProjectilePools& projectiles,PatternParam
                 item_at_projectile(items,projectiles,parameters,slot,source,source?4u:0u,angle,speed,math,precision);
             }
         }
-        const auto slot=find_free_item(items);if(slot!=-1)item_at_projectile(items,projectiles,parameters,slot,source,source?7u:2u,0,0,math,precision);
+        const auto bonus=source?1u:multiplayer::player_count();
+        for(unsigned n=0;n<bonus;++n){const auto slot=find_free_item(items);if(slot!=-1)item_at_projectile(items,projectiles,parameters,slot,source,source?7u:2u,0,0,math,precision);}
     }
 }
 inline dialogue_detail::Lines script(DialogueState& state,DialogueContext& context,EnemyPool& enemies,Enemy& prefix,

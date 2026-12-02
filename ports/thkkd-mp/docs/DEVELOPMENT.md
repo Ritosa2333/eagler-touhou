@@ -31,9 +31,9 @@ powershell -ExecutionPolicy Bypass -File ports/thkkd-mp/scripts/build-site.ps1
 
 联机保存复用单机版原生 `MenuReplay`：`thkkd_mp_finish_local` 在初始摘要计算之后晚绑定 Replay 状态并初始化同一套 UI 文字，`return_menu_title` 依据 `MenuTitleReturnContext::multiplayer_save` 进入保存询问。提问、列表、命名三步的状态仍是 `b41215` 的 3 → 1 → 2；保存动作改由 `MultiplayerReplayUi` 平台服务处理，不再写单机版 Replay footer。
 
-`WebHost` 实现 `MultiplayerReplayUi`，通过有限的 EM_JS 调用读取网页层准备的列表行与保存状态。列表来自 `/savesthkkd-multiplayer/replay/*.thkkdmpr`，按文件修改时间倒序取最近 13 份；每行显示人数、名称、各席位机体与武器、难度、输入帧数和结束状态。头部解析使用网页侧同步读取函数，版本不是 `0.4`、长度不符或头部损坏的文件显示为不可用行，不能被选择保存。选择已有行覆盖该文件；选择空行时用原生输入的名称生成 `replay/mp-<名称>.thkkdmpr`，重名时追加序号。
+`WebHost` 实现 `MultiplayerReplayUi`，通过有限的 EM_JS 调用读取网页层准备的列表行与保存状态。列表来自 `/savesthkkd-multiplayer/replay/*.thkkdmpr`，按文件修改时间倒序取最近 13 份；每行显示人数、名称、各席位机体与武器、难度、输入帧数和结束状态。头部解析使用网页侧同步读取函数，版本不是当前联机版本（`0.7`）、长度不符或头部损坏的文件显示为不可用行，不能被选择保存。选择已有行覆盖该文件；选择空行时用原生输入的名称生成 `replay/mp-<名称>.thkkdmpr`，重名时追加序号。
 
-保存时网页层以当前 `MultiplayerRecording` 调用 `encode` 生成 `0.4` 字节并同步 IndexedDB。结局和 EX 结束写 `ending: complete`，团灭写 `ending: stopped`，截断前缀写 `ending: disconnected`；新增可选的 `result` 字段区分 `ending`、`extra-clear` 和 `gameover`，旧文件缺少该字段时按 `ending` 与难度显示。保存等待期间原生界面显示进度并逐帧轮询结果；失败时保留当前界面并显示错误，不创建空文件。
+保存时网页层以当前 `MultiplayerRecording` 调用 `encode` 生成当前版本（`0.7`）字节并同步 IndexedDB。结局和 EX 结束写 `ending: complete`，团灭写 `ending: stopped`，截断前缀写 `ending: disconnected`；新增可选的 `result` 字段区分 `ending`、`extra-clear` 和 `gameover`，旧文件缺少该字段时按 `ending` 与难度显示。保存等待期间原生界面显示进度并逐帧轮询结果；失败时保留当前界面并显示错误，不创建空文件。
 
 ## 对局中玩家断开
 
@@ -91,13 +91,13 @@ HUD 保留原版右侧的信息种类，团队得分与擦弹共享显示，每�
 
 T01 的 `singleplayer-regression.mjs` 可透传 `--unlimited-presentation=1 --case-timeout=3600000`，解除专用后台浏览器的呈现限频并延长单份等待时间。游戏仍逐输入执行 60 Hz 逻辑；报告记录这些参数，连续性、输入计数、末帧、结束与停止检查保持完整。
 
-局末边界测试使用 `--multiplayer-probe` 构造六面和 EX 的原生结束前两帧，检查确认交接、各端独立推进、EX 结束直接进入保存询问、通关结局翻页与片尾后的原生保存，以及列表为空时按名称生成新文件。`--endings` 依次验证三个角色的结局画面与取消路径。`multiplayer-gameover-browser.mjs` 通过诊断入口触发 180 帧团灭，检查 `terminal.kind='gameover'`、原生团灭菜单、列表信息、覆盖已有文件，并在另一名玩家退出后完成保存。两者都检查保存文件版本为 `0.4`、结束状态正确、当前 Runtime 能重新打开。终局确认阶段的截断路径在终局测试中单独覆盖；网络断线测试继续覆盖终局前的失败退场与确认前缀保存。自然通关另由 T19 实际输入驱动完成。
+局末边界测试使用 `--multiplayer-probe` 构造六面和 EX 的原生结束前两帧，检查确认交接、各端独立推进、EX 结束直接进入保存询问、通关结局翻页与片尾后的原生保存，以及列表为空时按名称生成新文件。`--endings` 依次验证三个角色的结局画面与取消路径。`multiplayer-gameover-browser.mjs` 通过诊断入口触发 180 帧团灭，检查 `terminal.kind='gameover'`、原生团灭菜单、列表信息、覆盖已有文件，并在另一名玩家退出后完成保存。两者都检查保存文件版本为 `0.7`、结束状态正确、当前 Runtime 能重新打开。终局确认阶段的截断路径在终局测试中单独覆盖；网络断线测试继续覆盖终局前的失败退场与确认前缀保存。自然通关另由 T19 实际输入驱动完成。
 
 旁观使用公共 `SpectatorStagePublisher`、`SpectatorStagePlayback` 和时间轴桥接。开局标量头配合全程确认输入重建状态，关卡与 Boss 事件作为定位标记。接收历史与播放游标独立，断线重入保留暂停位置；永久断线封闭本地连续前缀并记录中断状态。T18 覆盖两／三人、两种时序与两种玩家通道，比较玩家、旁观保存文件及独立重播的原字节和同帧状态。
 
 海恵堂的通道策略启用 `retryEarlyReady`，在 READY 早于 HELLO 时等待匹配握手与准备包重传，开局契约仍先核对。公共 `session-channel-test.cpp` 同时验证默认拒绝行为和本作启用的重传路径。批量浏览器测试使用专用 Relay 容量配置，保留生产默认限额。
 
-多人录像使用 `.thkkdmpr`，保存联机玩法版本、人数、全部机体、房主、随机种子、初始资源和连续确认输入，并为完整文件附 SHA-256 校验；录像不再保存构建号，播放只接受相同联机版本。当前联机玩法版本为 `0.4`，仅在联机版游戏逻辑、机制或数值变化时递增，界面、渲染、启动器和纯构建变化不递增。局末新增的可选 `result` 字段只补充结局状态，不改变输入编码和播放语义。播放复用 `MultiplayerSimulation`，只读回放保留游戏内的数值结果；通关文件的外部写入关闭。网页 `playback` 命令沿用公共播放器的暂停、速度、定位、结束和文件重命名接口。
+多人录像使用 `.thkkdmpr`，保存联机玩法版本、人数、全部机体、房主、随机种子、初始资源和连续确认输入，并为完整文件附 SHA-256 校验；录像不再保存构建号，播放只接受相同联机版本。当前联机玩法版本为 `0.7`，仅在联机版游戏逻辑、机制或数值变化时递增，界面、渲染、启动器和纯构建变化不递增。局末新增的可选 `result` 字段只补充结局状态，不改变输入编码和播放语义。播放复用 `MultiplayerSimulation`，只读回放保留游戏内的数值结果；通关文件的外部写入关闭。网页 `playback` 命令沿用公共播放器的暂停、速度、定位、结束和文件重命名接口。
 
 T19 的 `playability-browser.mjs` 通过 `--count=2|3 --difficulty=3|4` 运行四组自然通关，参数 `--prefix` 从第零帧连续执行已经确认的输入，然后每个新输入帧生成一次普通按键。`--segment=true --limit=6000` 用于独立记录 Easy、Hard、Lunatic 的短段；完整通关样例与短段分别计数。`long-replay-browser.mjs --runs=结果目录列表` 在正式 Runtime 重播自然通关，核对末帧、连续性、只读行为及定位状态。
 

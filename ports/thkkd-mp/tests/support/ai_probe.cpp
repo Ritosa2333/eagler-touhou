@@ -18,6 +18,8 @@ struct AiSeat {
     std::array<Observation,3000> bullets{};
     std::vector<unsigned> buttons;
     std::array<unsigned,12> stats{};
+    ai::Settings normal_settings{},safe_settings{};
+    bool safe_mode=false;
     explicit AiSeat(unsigned index){
         ai::Settings settings;settings.maxHazards=4096;settings.maxCollisionTests=80000;settings.maxTreeVisits=240000;
         const auto f=[index](std::array<float,3> v){return v[index];};
@@ -39,7 +41,12 @@ struct AiSeat {
         settings.horizon=i({12,10,14});
         settings.beamWidth=i({8,10,6});
         settings.actionFrames=i({3,4,2});
-        planner.configure(settings);hazards.reserve(4096);pickups.reserve(100);targets.reserve(80);
+        normal_settings=settings;
+        safe_settings=settings;
+        safe_settings.edgeWeight=0.f;
+        safe_settings.edgeDistance=8.f;
+        safe_settings.goalWeight=.08f;
+        planner.configure(normal_settings);hazards.reserve(4096);pickups.reserve(100);targets.reserve(80);
     }
 };
 std::array<std::unique_ptr<AiSeat>,3> ai_seats;
@@ -114,6 +121,8 @@ unsigned decide_ai(unsigned index,unsigned capture){
     }
     std::stable_sort(seat.pickups.begin(),seat.pickups.end(),[&](const auto& a,const auto& b){return squared(a.position,view.player.position)/a.value<squared(b.position,view.player.position)/b.value;});if(seat.pickups.size()>ai::Planner::MaxPickups)seat.pickups.resize(ai::Planner::MaxPickups);
     view.hazards=seat.hazards.data();view.hazardCount=seat.hazards.size();view.pickups=seat.pickups.data();view.pickupCount=special?0:seat.pickups.size();view.targets=seat.targets.data();view.targetCount=special?0:seat.targets.size();
+    const bool want_safe_mode=special>0;
+    if(want_safe_mode!=seat.safe_mode){seat.safe_mode=want_safe_mode;seat.planner.configure(want_safe_mode?seat.safe_settings:seat.normal_settings);}
     const auto result=seat.planner.decide(view);unsigned held=0;
     for(const auto pair:std::array<std::array<unsigned,2>,6>{{{{ai::Left,1}},{{ai::Right,2}},{{ai::Up,4}},{{ai::Down,8}},{{ai::Fire,16}},{{ai::Focus,64}}}})if(result.buttons&pair[0])held|=pair[1];
     if(participant.operable()&&p.word(0x18)>0&&!p.word(0x2c)&&!p.word(0x28)&&((p.word(0)==1)||(result.safeFrames<4&&(result.flags&(ai::NoSafePath|ai::IncompleteWorld)))))held|=32;

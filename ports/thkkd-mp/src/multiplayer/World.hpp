@@ -97,6 +97,7 @@ public:
         }
         return false;
     }
+    unsigned player_count()const override{return state.config.count;}
 private:
     void move_player(){
         const auto old_x=memory_.quad(0xa8cdf8),old_y=memory_.quad(0xa8ce00);

@@ -20,6 +20,7 @@ struct FrameHooks {
     virtual void seat_players(std::array<ObjectRecord<240>,3>& out,unsigned& count)const=0;
     virtual bool team_bombing()const=0;
     virtual bool team_power_below_cap()const=0;
+    virtual unsigned player_count()const=0;
 };
 class AimScope {
     FrameHooks* hooks_=nullptr;
@@ -80,5 +81,9 @@ inline bool any_power_below_cap(const ObjectRecord<240>& fallback){
     const auto power=fallback.word(8);
     const auto signed_power=power>>31?static_cast<std::int64_t>(power)-0x100000000ll:static_cast<std::int64_t>(power);
     return signed_power<400;
+}
+inline unsigned player_count(){
+    if(auto* hooks=ambient_hooks())return hooks->player_count();
+    return 1u;
 }
 }

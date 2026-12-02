@@ -93,7 +93,7 @@ inline void drop_enemy_items(ItemPool& items, const EnemyPool& enemies, std::uin
         }
         fixed_three(items, x, y, 0, working);
         scatter(items, 20, 3, 0, x, y, true, random, math, precision);
-        scatter(items, 10, 0, 0, x, y, true, random, math, precision);
+        scatter(items, 10u * multiplayer::player_count(), 0, 0, x, y, true, random, math, precision);
     }
     if (kind == 5) {
         if (signed_word(enemy.word(0x1c)) > 0) fixed_three(items, enemy.quad(0x38), enemy.quad(0x40), special_five(context) ? 1 : 0, working);
@@ -105,7 +105,8 @@ inline void drop_enemy_items(ItemPool& items, const EnemyPool& enemies, std::uin
     case 1: item_kind = 3; break; case 2: item_kind = 4; break; case 3: item_kind = 5; break; case 4: item_kind = 7; break;
     default: return;
     }
-    scatter(items, enemy.word(0x1c), item_kind, special_five(context) ? 1 : 0, enemy.quad(0x38), enemy.quad(0x40), false, random, math, precision);
+    const auto count = (!special_five(context) && item_kind == 0) ? enemy.word(0x1c) * multiplayer::player_count() : enemy.word(0x1c);
+    scatter(items, count, item_kind, special_five(context) ? 1 : 0, enemy.quad(0x38), enemy.quad(0x40), false, random, math, precision);
 }
 inline void resolve_enemy_death(EnemyPool& enemies, std::uint32_t index, ItemPool& items, EffectPool& effects,
     EffectShake& shake, ProjectilePools& projectiles, const ObjectRecord<240>& player, PatternParameters& parameters,
