@@ -9,7 +9,7 @@ AnmFile* AnmManager::open(i32 slot,const char* filename,AnmResourceEnvironment& 
     const auto* chunk=reinterpret_cast<const AnmChunk*>(data);i32 sprites=chunk->sprite_count,scripts=chunk->script_count;u32 textures=1;
     while(chunk->next_offset){chunk=chunk->next();sprites=wrapping_add(sprites,chunk->sprite_count);scripts=wrapping_add(scripts,chunk->script_count);++textures;}
     file->texture_count=textures;file->textures=static_cast<AnmTexture*>(env.allocate_bytes(textures*sizeof(AnmTexture)));__builtin_memset(file->textures,0,textures*sizeof(AnmTexture));
-    file->sprites=static_cast<AnmSprite*>(env.allocate_bytes(static_cast<u32>(sprites)*sizeof(AnmSprite)));file->scripts=static_cast<AnmInstruction**>(env.allocate_bytes(static_cast<u32>(scripts)*4));file->script_count=scripts;file->sprite_count=sprites;
+    file->sprites=static_cast<AnmSprite*>(env.allocate_bytes(static_cast<u32>(sprites)*sizeof(AnmSprite)));file->scripts=static_cast<AnmInstruction**>(env.allocate_bytes(static_cast<u32>(scripts)*sizeof(*file->scripts)));file->script_count=scripts;file->sprite_count=sprites;
     chunk=reinterpret_cast<const AnmChunk*>(data);i32 index=0;for(;;){if(file->prepare_chunk(index,chunk,env)<0)return nullptr;if(!chunk->next_offset)return file;chunk=chunk->next();++index;}
 }
 // 0x447280. The platform pumps its loader at this blocking resource barrier.

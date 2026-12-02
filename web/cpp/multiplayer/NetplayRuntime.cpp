@@ -222,6 +222,9 @@ bool NetplayRuntime::FlushNetworkInputs(){
 
 bool NetplayRuntime::PumpNetwork(bool expectsInput,bool captureFollows){
     if(!network_enabled_)return true;
+#ifdef TH10_NATIVE_ROOM
+    transport_.Pump();
+#endif
     network_now_=network_clock();
     const auto tail=publication_tail_.Drain(network_now_,transport_.SpectatorState()<0,
         [&](const auto& wire){return transport_.SendSpectator(wire.data(),wire.size());},network_clock_us);
@@ -382,6 +385,14 @@ bool NetplayRuntime::FeedSpectator(u32 frame){
 
 const char* NetplayRuntime::SpectatorPlaybackState(){
     return spectator_stage_view_.State(spectator_stage_playback_);
+}
+
+void NetplayRuntime::ShareSpectatorReplay(const std::vector<u8>& bytes){
+#ifdef TH10_NATIVE_ROOM
+    transport_.ShareSpectatorReplay(bytes.data(),bytes.size(),true);
+#else
+    Netplay::BrowserPeerTransport::ShareSpectatorReplay(bytes.data(),bytes.size(),true);
+#endif
 }
 
 bool NetplayRuntime::SpectatorPlaybackControl(const char* run,const char* action,u32 frame){

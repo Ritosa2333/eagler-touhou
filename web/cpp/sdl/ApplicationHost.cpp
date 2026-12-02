@@ -1,8 +1,12 @@
 #include <eagler/presentation/Extrapolation.hpp>
 #include "../platform/Application.hpp"
 #include <SDL3/SDL.h>
+#ifdef __EMSCRIPTEN__
 #include <emscripten.h>
 #include <emscripten/html5.h>
+#else
+#include "Host.hpp"
+#endif
 #include <cmath>
 #include "FrameCadence.hpp"
 #include "PresentationCadence.hpp"
@@ -21,7 +25,9 @@ extern "C" void sdl_audio_pump();
 extern "C" void sdl_audio_pause(th10::u32);
 extern "C" void sdl_native_input(th10::browser::Application*);
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+#ifdef __EMSCRIPTEN__
 #include <emscripten/eventloop.h>
+#endif
 #include <eagler/netplay/FrameBudget.hpp>
 #include <eagler/netplay/PendingFrameSchedule.hpp>
 #include "RafDeadlineGuard.hpp"
@@ -33,6 +39,7 @@ extern "C" void sdl_audio_replay_seek_output(th10::u32);
 extern "C" th10::u32 sdl_audio_replay_seek_tick();
 extern "C" int sdl_replay_seek_batch(th10::browser::Application*);
 #endif
+#ifdef __EMSCRIPTEN__
 EM_JS(int, browser_prepare_frame, (), { return Module['runtimePrepare'] ? Module['runtimePrepare']() : 0; });
 EM_JS(int, th10_limit_presentation_to_60, (), { return Module['eaglerOptions']?.limitPresentationTo60 ? 1 : 0; });
 EM_JS(void, browser_finish_frame, (int result,double milliseconds), { Module['runtimeFinish'](result,milliseconds); });
@@ -42,7 +49,20 @@ EM_JS(int, th10_raf_guard_visible, (), {
     return typeof document!=='undefined'&&!document.hidden?1:0;
 });
 #endif
+#else
+int browser_prepare_frame(){return 1;}
+int th10_limit_presentation_to_60(){return 1;}
+void browser_finish_frame(int result,double milliseconds){th10::desktop::frame_finished(result,milliseconds);}
+void browser_loop_stopped(){}
+#endif
 namespace {
+double host_clock_ms(){
+#ifdef __EMSCRIPTEN__
+    return emscripten_get_now();
+#else
+    return double(SDL_GetTicksNS())/SDL_NS_PER_MS;
+#endif
+}
 th10::browser::Application* application=nullptr;
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
 using HostCadence=Netplay::PendingFrameSchedule<touhou::sdl::FrameCadence>;
@@ -57,12 +77,14 @@ bool network_identity_valid=false;std::uint64_t network_session=0;th10::u32 netw
 double multiplayer_presentation_sample[6]{1,0,0,1,0,0};
 using RafGuard=th10::host::RafDeadlineGuard;
 RafGuard raf_guard;
+bool guarded_clock_ready=false;
+#ifdef __EMSCRIPTEN__
 int guarded_raf_handle=0,guarded_timer_handle=0;
 bool guarded_raf_pending=false,guarded_timer_pending=false;
-bool guarded_clock_ready=false;
 void cancel_guarded_requests();
 void cancel_guarded_timer();
 void request_guarded_raf();
+#endif
 struct LiveMotionCallback {
     th10::browser::Application* owner;
     const bool active;
@@ -131,16 +153,16 @@ struct CallbackTiming {
             work_token=work_timing::state.BeginCallback(active,values[Sequence],epoch,
                 reinterpret_cast<std::uintptr_t>(owner),work_generation,
                 owner_valid?owner->state.netplay_runtime.LastSimulatedFrame():work_timing::InvalidFrame,
-                []{return emscripten_get_now();});
+                []{return host_clock_ms();});
         }
 #endif
     }
-    double start() const {return active?emscripten_get_now():0.;}
+    double start() const {return active?host_clock_ms():0.;}
     void add_at(Field field,double start,double end){
         if(active&&field<Count)values[field]+=std::max(0.,end-start);
     }
     void add(Field field,double start){
-        if(active)add_at(field,start,emscripten_get_now());
+        if(active)add_at(field,start,host_clock_ms());
     }
     void progress(unsigned offered,unsigned completed){
         if(active){values[Offered]=offered;values[Completed]=completed;}
@@ -156,7 +178,7 @@ struct CallbackTiming {
     }
     void step(double input_start,double step_start,bool spectator=false){
         if(!active)return;
-        const double end=emscripten_get_now();
+        const double end=host_clock_ms();
         add_at(InputStep,input_start,end);
         values[MaxStep]=std::max(values[MaxStep],std::max(0.,end-step_start));
         ++values[StepCalls];if(spectator)++values[SpectatorStepCalls];
@@ -187,13 +209,13 @@ struct CallbackTiming {
     void finish(int result,CallbackTimingExit reason,Field pending=Count,double start=0.){
         // Replaces the pre-existing Finish timestamp, even when disabled.
         // Publish BEFORE runtimeFinish reads the row; its JS work is excluded.
-        const double end=emscripten_get_now();
+        const double end=host_clock_ms();
         add_at(pending,start,end);publish(reason,result,true,end);
         browser_finish_frame(result,end-callback_begin);
     }
     void returned(CallbackTimingExit reason,Field pending=Count,double start=0.){
         if(!active)return;
-        const double end=emscripten_get_now();
+        const double end=host_clock_ms();
         add_at(pending,start,end);publish(reason,-1,false,end);
     }
 };
@@ -247,18 +269,18 @@ th10::u32 hash_replay_cursor(const th10::Replay* replay){
 }
 #endif
 bool interpolation_ready(){if(!application||application->stopped||!application->initialized||application->world&&application->world->loading)return false;const th10::i32 screen=application->value.screen;return screen==1||screen==4||screen==7||screen==14;}
-EM_BOOL frame(double timestamp,void* epoch){
+bool frame(double timestamp,void* epoch){
     if(!running||uintptr_t(epoch)!=loop_epoch){
         if(callback_timing_enabled){
-            CallbackTiming timing(emscripten_get_now(),epoch);
+            CallbackTiming timing(host_clock_ms(),epoch);
             timing.returned(CallbackTimingExit::StaleCallback);
         }
-        return EM_FALSE;
+        return false;
     }
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     if(raf_guard.enabled())guarded_clock_ready=false;
 #endif
-    const double now=timestamp/1000.,delta=last<0?0:std::max(0.,now-last);last=now;callback_begin=emscripten_get_now();
+    const double now=timestamp/1000.,delta=last<0?0:std::max(0.,now-last);last=now;callback_begin=host_clock_ms();
     CallbackTiming timing(callback_begin,epoch);
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     LiveMotionCallback motion_observation(application);
@@ -266,7 +288,7 @@ EM_BOOL frame(double timestamp,void* epoch){
     // suspended or waiting for input. Network timing is real wall time, not
     // sdl_loop_time(), whose simulation clock legitimately stops here.
     if(!application->multiplayer_pump_network(true)){
-        timing.finish(2,CallbackTimingExit::NetworkFailure,CallbackTiming::NetworkPrepare,timing.began);return running?EM_TRUE:EM_FALSE;
+        timing.finish(2,CallbackTimingExit::NetworkFailure,CallbackTiming::NetworkPrepare,timing.began);return running?true:false;
     }
 #endif
     // Browser responsibilities end at resource readiness and input snapshots.
@@ -274,11 +296,11 @@ EM_BOOL frame(double timestamp,void* epoch){
     // 60Hz cadence, independent of display callback frequency.
     const int ready=browser_prepare_frame();
     timing.add(CallbackTiming::NetworkPrepare,timing.began);
-    if(!running||!application||uintptr_t(epoch)!=loop_epoch){timing.returned(CallbackTimingExit::RetiredAfterPrepare);return EM_FALSE;}
+    if(!running||!application||uintptr_t(epoch)!=loop_epoch){timing.returned(CallbackTimingExit::RetiredAfterPrepare);return false;}
     if(ready<=0||suspended){
         const double flush_started=timing.start();
         flush_network_inputs();sdl_audio_pause(1);reset_cadence();presentation.reset();presentation_primed=false;
-        timing.returned(CallbackTimingExit::NotReadyOrSuspended,CallbackTiming::FlushPresentation,flush_started);return EM_TRUE;
+        timing.returned(CallbackTimingExit::NotReadyOrSuspended,CallbackTiming::FlushPresentation,flush_started);return true;
     }
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     // This callback has passed its own readiness/suspension fence. Release
@@ -287,7 +309,7 @@ EM_BOOL frame(double timestamp,void* epoch){
     sdl_audio_pause(0);
     if(application->multiplayer_replay_seeking()){
         const double flush_started=timing.start();
-        if(!flush_network_inputs()){timing.finish(2,CallbackTimingExit::FlushFailure,CallbackTiming::FlushPresentation,flush_started);return running?EM_TRUE:EM_FALSE;}
+        if(!flush_network_inputs()){timing.finish(2,CallbackTimingExit::FlushFailure,CallbackTiming::FlushPresentation,flush_started);return running?true:false;}
         timing.add(CallbackTiming::FlushPresentation,flush_started);
         const double seek_started=timing.start();
         const int result=sdl_replay_seek_batch(application);
@@ -296,7 +318,7 @@ EM_BOOL frame(double timestamp,void* epoch){
         // Resume the existing live/SP cadence with no accumulated backlog.
         reset_cadence();presentation.reset();presentation_primed=false;last=-1;
         timing.finish(result,CallbackTimingExit::ReplaySeek);
-        return running?EM_TRUE:EM_FALSE;
+        return running?true:false;
     }
 #endif
     sdl_audio_pause(0);elapsed+=delta;audio_remainder+=delta*1000;
@@ -304,14 +326,14 @@ EM_BOOL frame(double timestamp,void* epoch){
     application->audio.advance(milliseconds);
     if(application->world&&application->world->loading){
         const double flush_started=timing.start();
-        if(!flush_network_inputs()){timing.finish(2,CallbackTimingExit::FlushFailure,CallbackTiming::FlushPresentation,flush_started);return running?EM_TRUE:EM_FALSE;}
+        if(!flush_network_inputs()){timing.finish(2,CallbackTimingExit::FlushFailure,CallbackTiming::FlushPresentation,flush_started);return running?true:false;}
         timing.add(CallbackTiming::FlushPresentation,flush_started);
         // Share the exact object creation sequence with the synchronous test
         // entry point, but yield between owners on the browser thread. Keep
         // gameplay/RNG/recording frozen until the original loading barrier.
         const double loading_started=timing.start();
-        const double deadline=emscripten_get_now()+2.;
-        do{application->world->advance_loading_step();}while(application->world->loading&&emscripten_get_now()<deadline);
+        const double deadline=host_clock_ms()+2.;
+        do{application->world->advance_loading_step();}while(application->world->loading&&host_clock_ms()<deadline);
         application->sync_views();
         timing.add(CallbackTiming::LoadingWork,loading_started);
         if(application->world->loading){
@@ -320,7 +342,7 @@ EM_BOOL frame(double timestamp,void* epoch){
             timing.add(CallbackTiming::FlushPresentation,present_started);
             const double audio_started=timing.start();sdl_audio_pump();
             timing.finish(0,CallbackTimingExit::Loading,CallbackTiming::AudioPump,audio_started);
-            reset_cadence();presentation.reset();presentation_primed=false;return EM_TRUE;
+            reset_cadence();presentation.reset();presentation_primed=false;return true;
         }
     }
     const bool limit60=th10_limit_presentation_to_60()!=0;
@@ -386,7 +408,7 @@ EM_BOOL frame(double timestamp,void* epoch){
     while(completed<offered&&!result){
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
         if(rollback_clock&&!Netplay::FrameBudget::CanStartTick(completed,
-            std::uint64_t(std::max(0.,emscripten_get_now()-callback_begin)*1.e6)))break;
+            std::uint64_t(std::max(0.,host_clock_ms()-callback_begin)*1.e6)))break;
         // An additional admitted tick still gets one fresh input opportunity.
         if(completed){
             const double prepare_started=timing.start();
@@ -395,7 +417,7 @@ EM_BOOL frame(double timestamp,void* epoch){
             // Preparation may stop/replace this loop and release its app.
             // Never finish the old callback through that retired lifetime.
             if(!running||!application||uintptr_t(epoch)!=loop_epoch){
-                sdl_defer(0);timing.returned(CallbackTimingExit::RetiredDuringCatchup);return EM_FALSE;
+                sdl_defer(0);timing.returned(CallbackTimingExit::RetiredDuringCatchup);return false;
             }
             if(additional_ready<=0||suspended)break;
         }
@@ -440,7 +462,7 @@ EM_BOOL frame(double timestamp,void* epoch){
     // Spectator backlog is confirmed history, separate from live recovery.
     if(!rollback_clock&&tick_due){
         for(th10::u32 i=1;!result&&application->multiplayer_spectator_catchup_budget()>1&&
-            Netplay::FrameBudget::CanStartTick(i,std::uint64_t(std::max(0.,emscripten_get_now()-callback_begin)*1.e6));++i){
+            Netplay::FrameBudget::CanStartTick(i,std::uint64_t(std::max(0.,host_clock_ms()-callback_begin)*1.e6));++i){
             const auto before=runtime.LastSimulatedFrame();
             const double step_started=timing.start();
             work_timing::InputRegion work_input;
@@ -468,7 +490,7 @@ EM_BOOL frame(double timestamp,void* epoch){
             // Keep the same gate clock and the global 10 ms threshold. Only
             // the default-OFF network presentation may spend one final Draw in
             // [10,14) ms; it never admits another input/update/correction.
-            const double presentation_gate_ms=emscripten_get_now()-callback_begin;
+            const double presentation_gate_ms=host_clock_ms()-callback_begin;
             const bool budget_spent=presentation_gate_ms>=10.;
             const bool corrected=application->multiplayer_corrected_presentation_pending;
             const double schedule_alpha=network_schedule.presentation_alpha();
@@ -539,9 +561,12 @@ EM_BOOL frame(double timestamp,void* epoch){
     timing.add(CallbackTiming::FlushPresentation,present_started);
     const double audio_started=timing.start();sdl_audio_pump();
     timing.finish(result,CallbackTimingExit::Normal,CallbackTiming::AudioPump,audio_started);
-    return running?EM_TRUE:EM_FALSE;
+    return running?true:false;
 }
-#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+#ifdef __EMSCRIPTEN__
+EM_BOOL browser_frame(double time,void* epoch){return frame(time,epoch)?EM_TRUE:EM_FALSE;}
+#endif
+#if defined(TH_ENABLE_MULTIPLAYER_GAMEPLAY) && defined(__EMSCRIPTEN__)
 // Browser handles never enter the world or the rollback journal. A stale
 // callback must pass the policy's RAF request or independent timer-arm token
 // before clearing a CURRENT handle. Old arms may arrive within the same RAF
@@ -581,7 +606,7 @@ void sample_skipped_real_raf(const RafGuard::Dispatch& dispatch){
     else {presentation.reset();presentation_primed=false;}
 }
 EM_BOOL guarded_raf_frame(double timestamp,void* request){
-    const auto dispatch=raf_guard.Raf(uintptr_t(request),timestamp,emscripten_get_now());
+    const auto dispatch=raf_guard.Raf(uintptr_t(request),timestamp,host_clock_ms());
     if(!dispatch.current)return EM_FALSE;
     guarded_raf_pending=false;cancel_guarded_timer();
     if(dispatch.service){
@@ -591,7 +616,7 @@ EM_BOOL guarded_raf_frame(double timestamp,void* request){
         // This timestamp follows runtimeFinish and native destructors. The
         // existing timing row intentionally excludes that JS tail; the RAF
         // deadline must not mistake it for time outside the completed callback.
-        if(!raf_guard.Complete(dispatch.ticket,emscripten_get_now()))return EM_FALSE;
+        if(!raf_guard.Complete(dispatch.ticket,host_clock_ms()))return EM_FALSE;
         if(!keep||!running||!application||application!=owner||
            dispatch.ticket.epoch!=loop_epoch)return EM_FALSE;
     }else sample_skipped_real_raf(dispatch);
@@ -607,7 +632,7 @@ void guarded_timer_frame(void* arm){
         raf_guard.timer_current(token)&&!raf_guard.callback_active()&&
         raf_guard.epoch()==loop_epoch;
     if(current)guarded_timer_pending=false;
-    const auto dispatch=raf_guard.Timer(token,emscripten_get_now(),
+    const auto dispatch=raf_guard.Timer(token,host_clock_ms(),
         current&&guarded_timer_eligible());
     if(!dispatch.service)return;
     auto* const owner=application;
@@ -615,7 +640,7 @@ void guarded_timer_frame(void* arm){
         reinterpret_cast<void*>(dispatch.ticket.epoch))!=EM_FALSE;
     // Completion includes synchronous runtimeFinish and all native destructors.
     // A replacement loop owns its own handles; never touch them from this tail.
-    if(!raf_guard.Complete(dispatch.ticket,emscripten_get_now()))return;
+    if(!raf_guard.Complete(dispatch.ticket,host_clock_ms()))return;
     if(!keep||!running||!application||application!=owner||
        dispatch.ticket.epoch!=loop_epoch)return;
     // Keep ONE original RAF pending. Each successful complete service gets a
@@ -626,12 +651,12 @@ void schedule_guarded_timer(){
     if(guarded_timer_pending||!guarded_raf_pending||!raf_guard.timer_armed())return;
     guarded_timer_pending=true;
     guarded_timer_handle=emscripten_set_timeout(guarded_timer_frame,
-        raf_guard.timeout_delay_ms(emscripten_get_now()),
+        raf_guard.timeout_delay_ms(host_clock_ms()),
         reinterpret_cast<void*>(raf_guard.timer_serial()));
 }
 void request_guarded_raf(){
     if(!running||!application||!raf_guard.enabled()||raf_guard.epoch()!=loop_epoch)return;
-    const auto token=raf_guard.Request(emscripten_get_now(),guarded_timer_eligible());
+    const auto token=raf_guard.Request(host_clock_ms(),guarded_timer_eligible());
     if(!token)return;
     guarded_raf_pending=true;
     guarded_raf_handle=emscripten_request_animation_frame(
@@ -700,10 +725,10 @@ __attribute__((export_name("sdl_loop_time"))) double sdl_loop_time(){
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     if(raf_guard.enabled()){
         const bool advancing=running&&!suspended&&guarded_clock_ready;
-        return raf_guard.HostTime(elapsed,advancing?emscripten_get_now():0.,advancing);
+        return raf_guard.HostTime(elapsed,advancing?host_clock_ms():0.,advancing);
     }
 #endif
-    return elapsed+(running&&!suspended?std::max(0.,emscripten_get_now()-callback_begin)/1000.:0.);
+    return elapsed+(running&&!suspended?std::max(0.,host_clock_ms()-callback_begin)/1000.:0.);
 }
 // A deterministic, stopped-loop entry point for replay/regression runners.
 // It shares native input, audio progression and the same Application tick.
@@ -713,25 +738,39 @@ __attribute__((export_name("sdl_loop_tick"))) int sdl_loop_tick(th10::browser::A
 __attribute__((export_name("sdl_loop_pause"))) void sdl_loop_pause(th10::u32 pause){
     suspended=pause!=0;last=-1;reset_cadence();presentation.reset();presentation_primed=false;
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+#ifdef __EMSCRIPTEN__
     if(raf_guard.enabled()){guarded_clock_ready=false;cancel_guarded_timer();raf_guard.ResetAfterPause();}
+#endif
 #endif
     sdl_audio_pause(pause);
 }
 __attribute__((export_name("sdl_loop_start"))) void sdl_loop_start(th10::browser::Application* app){
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+#ifdef __EMSCRIPTEN__
     if(raf_guard.enabled()){guarded_clock_ready=false;cancel_guarded_requests();}
 #endif
-    application=app;elapsed=audio_remainder=0;reset_cadence();presentation.reset();presentation_primed=false;last=-1;callback_begin=emscripten_get_now();running=true;
+#endif
+    application=app;elapsed=audio_remainder=0;reset_cadence();presentation.reset();presentation_primed=false;last=-1;callback_begin=host_clock_ms();running=true;
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     raf_guard.Start(loop_epoch+1u);
+#ifdef __EMSCRIPTEN__
     if(raf_guard.enabled()){++loop_epoch;request_guarded_raf();return;}
 #endif
-    emscripten_request_animation_frame_loop(frame,reinterpret_cast<void*>(uintptr_t(++loop_epoch)));
+#endif
+    ++loop_epoch;
+#ifdef __EMSCRIPTEN__
+    emscripten_request_animation_frame_loop(browser_frame,reinterpret_cast<void*>(uintptr_t(loop_epoch)));
+#endif
 }
+#ifndef __EMSCRIPTEN__
+bool sdl_desktop_frame(){return frame(host_clock_ms(),reinterpret_cast<void*>(uintptr_t(loop_epoch)));}
+#endif
 __attribute__((export_name("sdl_loop_stop"))) void sdl_loop_stop(){
     if(!running&&!application)return;running=false;++loop_epoch;sdl_audio_pause(1);
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+#ifdef __EMSCRIPTEN__
     if(raf_guard.enabled()){guarded_clock_ready=false;cancel_guarded_requests();}
+#endif
     raf_guard.Stop(loop_epoch);
     if(application)application->invalidate_remote_player_presentation();
     if(th10::multiplayer::live_motion::enabled)th10::multiplayer::live_motion::Stop(application);
@@ -758,19 +797,27 @@ __attribute__((export_name("presentation_lab_freeze"))) int presentation_lab_fre
     if(!app||application!=app)return -1;if(!running)return 0;
     running=false;++loop_epoch;last=-1;sdl_audio_pause(1);
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+#ifdef __EMSCRIPTEN__
     if(raf_guard.enabled())cancel_guarded_requests();
+#endif
     raf_guard.Stop(loop_epoch);
 #endif
     return 0;
 }
 __attribute__((export_name("presentation_lab_resume"))) int presentation_lab_resume(th10::browser::Application* app){
     if(!app||application!=app)return -1;if(running)return 0;
-    last=-1;callback_begin=emscripten_get_now();running=true;sdl_audio_pause(suspended?1:0);
+    last=-1;callback_begin=host_clock_ms();running=true;sdl_audio_pause(suspended?1:0);
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     raf_guard.Start(loop_epoch+1u);
+#ifdef __EMSCRIPTEN__
     if(raf_guard.enabled()){++loop_epoch;request_guarded_raf();return 0;}
 #endif
-    emscripten_request_animation_frame_loop(frame,reinterpret_cast<void*>(uintptr_t(++loop_epoch)));return 0;
+#endif
+    ++loop_epoch;
+#ifdef __EMSCRIPTEN__
+    emscripten_request_animation_frame_loop(browser_frame,reinterpret_cast<void*>(uintptr_t(loop_epoch)));
+#endif
+    return 0;
 }
 __attribute__((export_name("presentation_lab_tick"))) int presentation_lab_tick(th10::browser::Application* app){
     if(running||!app||application!=app)return -1;
