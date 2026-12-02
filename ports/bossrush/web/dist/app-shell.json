@@ -1,6 +1,6 @@
 {
   "schema": "bro/app-shell/1",
-  "version": "sha256-fc062eedf7e92b9556e1aba8874952f0dd359e6381f97a07aac3c2bfa2e74213",
+  "version": "sha256-54023e97ae2c1e6b6a4a8c406b4788eb314e251b06b1dafa3d1eee22af482d54",
   "files": [
     {
       "p": "bro.html",
@@ -54,8 +54,8 @@
     },
     {
       "p": "src/netcode.mjs",
-      "n": 68790,
-      "h": "eed9951f08233c3e20a1d24b52e7f99358c93b41c390c11eeefefbb47f0cbb3e"
+      "n": 72408,
+      "h": "efc0bbc581f158e9f21175aeca1a01c52a74be9725160e3eda177ec50b70faf7"
     },
     {
       "p": "src/netmesh.mjs",

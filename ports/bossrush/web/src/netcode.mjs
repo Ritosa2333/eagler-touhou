@@ -126,6 +126,14 @@ export const MAX_INPUT_BATCH = 32;
  * 控制帧不检查此上限，避免 SESSION/GATE/ACK 等关键帧被饿死。
  */
 export const DC_BUFFER_LIMIT = 2 * 1024 * 1024;
+/**
+ * 帧号合法性上界（audit-malformed G1）：异常巨大帧号会让 InputBuffer 的
+ * cutoff=f-keep 删光全部历史帧、确认前沿悬空（DoS）。本地帧从 1 起、60fps，
+ * 正常对局最后一帧远小于此；相对窗口 1024 帧（≈17s，已超看门狗 15s）。
+ */
+export const MAX_FRAME_AHEAD = 1024;
+export const MAX_ABS_FRAME = 1 << 26;          // ≈12.9 天 @60fps
+export const MAX_PENDING_CANDIDATES = 512;     // 对齐 eagler NativePeerTransport.cpp Signals cap
 export function packInputBatch(player, ackSequence, frameAdvantage, frames) {
   const list = (frames && frames.length ? frames : []).slice(-MAX_INPUT_BATCH);
   const buf = new ArrayBuffer(9 + 5 * list.length);
@@ -171,10 +179,20 @@ export function unpackInputBatch(buf, opts = {}) {
   const firstFrame = v.getUint32(9, true);
   const lastFrame = v.getUint32(9 + 5 * (count - 1), true);
   if (lastFrame < firstFrame || lastFrame - firstFrame + 1 !== count) return null;
+  // G1：绝对上界挡住畸形巨大帧号（否则 InputBuffer cutoff=f-keep 会删光历史、
+  // 确认前沿悬空）。maxFrame 由接收方按本端进度给相对窗口，缺省只做绝对上界。
+  const maxFrame = Number(opts && opts.maxFrame);
+  const ceiling = Number.isFinite(maxFrame)
+    ? Math.min(MAX_ABS_FRAME, maxFrame) : MAX_ABS_FRAME;
   const frames = [];
   for (let i = 0; i < count; i++) {
     const off = 9 + 5 * i;
-    frames.push({ frame: v.getUint32(off, true), keys: v.getUint8(off + 4) });
+    const frame = v.getUint32(off, true);
+    // G2：仅验首尾不足——[5,5,7] 首尾连续但中间重复，会触发假 InputConflict。
+    // 逐帧校验严格连续（升序 +1），非法批次直接丢弃。
+    if (frame !== firstFrame + i) return null;
+    if (frame > ceiling) return null;
+    frames.push({ frame, keys: v.getUint8(off + 4) });
   }
   return {
     type: MSG.INPUT_BATCH,
@@ -350,6 +368,11 @@ export class NetPeer {
     this._pauseCbs = [];             // 对端进入/解除暂停
     this._pacingCbs = [];            // AdonisPhase 16 帧窗口样本（对端 → 本端）
     this._session = null;            // 最近一次会话控制消息 {phase, contract}
+    // candidate 早到缓存（对齐 eagler NativePeerTransport.cpp:161-188）：
+    // remoteDescription 未就绪时 addIceCandidate 会抛 InvalidState，直接丢弃
+    // 会偶发建连失败。缓存到 setRemoteDescription 之后统一 flush；上限 512
+    // 防恶意/异常洪泛（超限丢最旧）。
+    this._pendingCandidates = [];
     this.paused = false;             // 对端是否已暂停（本地据此停帧步进）
     this.lastPos = null;             // 最近收到的对端位置 {frame, player, x, y}
     this.lastGate = null;            // 阶段 3J：host 下发的共同起跑帧号
@@ -419,6 +442,8 @@ export class NetPeer {
   /** 建连超时 / ICE failed 时，改用强制 relay 重建一条候选连接。 */
   _openPc({ forceTurn = false } = {}) {
     if (this.pc) { try { this.pc.close(); } catch (_) { /* noop */ } }
+    // 重建 PC 后旧 PC 的早到候选作废（新协商会重新收集）。
+    this._pendingCandidates.length = 0;
     const useRelay = forceTurn || this.preferTurn;
     const config = { iceServers: this.iceServers };
     if (useRelay) config.iceTransportPolicy = 'relay';
@@ -585,10 +610,31 @@ export class NetPeer {
         this.pc.setRemoteDescription(description),
       ]);
       else await this.pc.setRemoteDescription(description);
+      // remoteDescription 就绪后统一 flush 早到候选（对齐 eagler flushPendingCandidates）。
+      await this._flushPendingCandidates();
       if (description.type === 'offer') await this._negotiate();
     } else if (candidate) {
+      // eagler 对齐：remoteDescription 未就绪时 addIceCandidate 会抛 InvalidState，
+      // 缓存到 setRemoteDescription 后再 flush，避免偶发建连失败。
+      if (!this.pc.remoteDescription) {
+        if (this._pendingCandidates.length >= MAX_PENDING_CANDIDATES)
+          this._pendingCandidates.shift();   // 上限防洪泛，丢最旧
+        this._pendingCandidates.push(candidate);
+        return;
+      }
       try { await this.pc.addIceCandidate(candidate); }
       catch (e) { if (!this._ignoreOffer) throw e; }
+    }
+  }
+
+  /** 把 setRemoteDescription 之前收到的 ICE 候选统一投递（对齐 eagler）。 */
+  async _flushPendingCandidates() {
+    if (!this.pc || !this.pc.remoteDescription || !this._pendingCandidates.length) return;
+    const pending = this._pendingCandidates;
+    this._pendingCandidates = [];
+    for (const candidate of pending) {
+      try { await this.pc.addIceCandidate(candidate); }
+      catch (e) { /* 过期/无效候选（如对端已换路）忽略，不阻断后续候选 */ }
     }
   }
 
@@ -615,7 +661,10 @@ export class NetPeer {
         headType = h[0];
       } catch { /* ignore */ }
       if (headType === MSG.INPUT_BATCH) {
-        const batch = unpackInputBatch(ev.data, { maxPlayers: this.maxPlayers });
+        // G1：相对窗口按本端已发帧给上界（对端最多领先 MAX_FRAME_AHEAD 帧），
+        // 防止畸形巨大帧号清空 InputBuffer 历史/悬空确认前沿。
+        const frameCeiling = Math.max(0, this._lastSentFrame) + MAX_FRAME_AHEAD;
+        const batch = unpackInputBatch(ev.data, { maxPlayers: this.maxPlayers, maxFrame: frameCeiling });
         if (!batch) { this.stats.dropped++; return; }
         // 席位校验：正常链路上输入必来自对端席位。放宽到「非本端」是为了兼容
         // 旧版对端发来 player!==remotePlayer 的容错语义，同时挡住明显的
@@ -649,6 +698,9 @@ export class NetPeer {
       const p = unpackInput(ev.data);
       if (!p) { this.stats.dropped++; return; }
       if (p.type === MSG.INPUT) {
+        // G1：单帧输入同样要做未来帧上界，挡住畸形帧号清空 InputBuffer。
+        if (p.frame > Math.max(0, this._lastSentFrame) + MAX_FRAME_AHEAD ||
+            p.frame > MAX_ABS_FRAME) { this.stats.dropped++; return; }
         this.stats.recv++;
         this.stats.lastFrame = p.frame;
         // 可靠有序通道：收到第 N 帧即可确认到 N（缓冲层的空洞由应用侧判断）。
@@ -708,7 +760,10 @@ export class NetPeer {
         this._rememberControl('digest', { frame: dg.frame, hash: dg.hash, objCount: dg.objCount });
         this._digestCbs.forEach((cb) => cb(dg.frame, dg.player, dg.hash, dg.objCount));
       } else if (p.type === MSG.SEED && this.role === 'client') {
-        const v = new DataView(ev.data);
+        // G3：短包在 getUint32(6) 会抛 RangeError；读前校验精确长度（sendSeed 产 10B）。
+        const bytes = ev.data instanceof ArrayBuffer ? new Uint8Array(ev.data) : ev.data;
+        if (!bytes || bytes.byteLength < 10) { this.stats.dropped++; return; }
+        const v = bytes instanceof DataView ? bytes : new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
         this.remoteSeed = v.getUint32(6, true);
       } else if (p.type === MSG.LOADOUT || p.type === MSG.READY) {
         const t = unpackText(ev.data);

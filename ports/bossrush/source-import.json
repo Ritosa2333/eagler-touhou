@@ -10,7 +10,7 @@
     "webMaintainer": "清酒 (Tidew)",
     "eagler": "eagler 开发者"
   },
-  "note": "BadApple 明文 file1..7 改 BA1 稀疏增量编码（21.7MB→5.18MB），Web 端 boot 前解码写入 MEMFS；wasm 由 25.7MiB 降至 4.94MiB；修复 chapter_content_p1.lua 的 Lua 5.1 table.pack/unpack 兼容问题（AEX/BadApple 直接进关黑屏）。；观战断线重连（对齐 eagler BrowserPeerTransport 3 次指数退避重连+1008 不重连，复用 spectator URL 继承 session/seed/history）+ 清理 fullReplayMaxFrames 死配置（纯 JS，WASM build_id 仍 c5f78f57）；rematch 会话状态重置（startRematch 复用 DC 时清 NetPeer/NetMesh 的 remoteAck/_lastSentFrame/_outInputs/repair 水位，避免 BRO_net_reset 回帧 1 后新局帧被冗余尾跳过）+ DataChannel 发送背压（bufferedAmount>2MiB 丢高频帧但保留冗余尾账本，控制帧不饿死，drain 后补发；对齐 eagler NativePeerTransport BufferLimit）——纯 JS，WASM build_id 仍 c5f78f57",
+  "note": "BadApple 明文 file1..7 改 BA1 稀疏增量编码（21.7MB→5.18MB），Web 端 boot 前解码写入 MEMFS；wasm 由 25.7MiB 降至 4.94MiB；修复 chapter_content_p1.lua 的 Lua 5.1 table.pack/unpack 兼容问题（AEX/BadApple 直接进关黑屏）。；观战断线重连（对齐 eagler BrowserPeerTransport 3 次指数退避重连+1008 不重连，复用 spectator URL 继承 session/seed/history）+ 清理 fullReplayMaxFrames 死配置（纯 JS，WASM build_id 仍 c5f78f57）；rematch 会话状态重置（startRematch 复用 DC 时清 NetPeer/NetMesh 的 remoteAck/_lastSentFrame/_outInputs/repair 水位，避免 BRO_net_reset 回帧 1 后新局帧被冗余尾跳过）+ DataChannel 发送背压（bufferedAmount>2MiB 丢高频帧但保留冗余尾账本，控制帧不饿死，drain 后补发；对齐 eagler NativePeerTransport BufferLimit）——纯 JS，WASM build_id 仍 c5f78f57；畸形帧防御：G1 未来帧上界+G2 逐帧连续性+G3 SEED 长度校验+ICE candidate 早到缓存（纯 .mjs，WASM build_id 仍 c5f78f57）",
   "inputs": [
     {
       "path": "bro.html",
@@ -30,7 +30,7 @@
     {
       "path": "dist/app-shell.json",
       "bytes": 11788,
-      "sha256": "e58742e178bdba165cb5abb2a0d171bdc4421b7dd9cfb330181ec61b7233325e"
+      "sha256": "2860f67ad39733817ab6aca153c631beb48a6710d460b6ad274dc036f0792109"
     },
     {
       "path": "dist/package-manifest.json",
@@ -89,8 +89,8 @@
     },
     {
       "path": "src/netcode.mjs",
-      "bytes": 68790,
-      "sha256": "eed9951f08233c3e20a1d24b52e7f99358c93b41c390c11eeefefbb47f0cbb3e"
+      "bytes": 72408,
+      "sha256": "efc0bbc581f158e9f21175aeca1a01c52a74be9725160e3eda177ec50b70faf7"
     },
     {
       "path": "src/netmesh.mjs",
