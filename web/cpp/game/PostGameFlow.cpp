@@ -138,7 +138,7 @@ void PostGameFlow::update() {
                 return;
             }
         }
-        if (clear_frame_ > 379) {
+        if (clear_frame_ >= stage6_clear_ticks) {
             clear_sequence_ = false;
             progress_.scene_flags &= ~0x4000u;
             if (progress_.practice_mode != 0) {

@@ -75,6 +75,8 @@ struct PostGamePlatform {
 
 class PostGameFlow {
 public:
+    static constexpr u32 stage6_clear_ticks = 380;
+
     PostGameFlow(SessionState& progress, HudPlayerState& player, HudScoreState& score,
                  PostGamePlatform& host)
         : progress_(progress), player_(player), score_(score), host_(host) {}
