@@ -72,5 +72,7 @@ target_sources(th17-team-spirits PRIVATE
     ${game}/ShtResource.cpp ${game}/StationaryLaserProgram.cpp)
 set_source_files_properties(${game}/LaserScene.cpp PROPERTIES COMPILE_DEFINITIONS TH17_MULTIPLAYER=1)
 target_compile_features(th17-team-spirits PRIVATE cxx_std_17)
-target_compile_options(th17-team-spirits PRIVATE -ffp-contract=off)
+include("../../../../../common/cmake/NativeCompiler.cmake")
+eagler_configure_native_compiler(th17-multiplayer-session)
+eagler_configure_native_compiler(th17-team-spirits)
 add_test(NAME th17-team-spirits COMMAND th17-team-spirits)
