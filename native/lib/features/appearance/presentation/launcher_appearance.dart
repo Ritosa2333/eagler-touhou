@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:prism_ui/prism_ui.dart' as prism;
 import 'package:wolt_modal_sheet/wolt_modal_sheet.dart';
 
 import 'package:touhouonline/features/appearance/presentation/launcher_preferences.dart';
@@ -256,7 +255,7 @@ class _BackgroundSettingsState extends State<_BackgroundSettings> {
                 spacing: 8,
                 runSpacing: 4,
                 children: [
-                  prism.FilledButton.icon(
+                  FilledButton.icon(
                     onPressed: wallpaper.busy
                         ? null
                         : () => _update(wallpaper.chooseImage),
@@ -268,7 +267,7 @@ class _BackgroundSettingsState extends State<_BackgroundSettings> {
                     ),
                   ),
                   if (hasImage)
-                    prism.TextButton(
+                    TextButton(
                       onPressed: wallpaper.busy
                           ? null
                           : () => _update(wallpaper.removeImage),

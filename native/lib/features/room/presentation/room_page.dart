@@ -2,9 +2,8 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:prism_ui/icons/icons.dart' as prism_icons;
-import 'package:prism_ui/prism_ui.dart' as prism;
 
 import 'package:touhouonline/features/account/presentation/account_session.dart';
 import 'package:touhouonline/features/account/presentation/account_avatar.dart';
@@ -14,8 +13,11 @@ import 'package:touhouonline/features/game/presentation/game_launcher.dart';
 import 'package:touhouonline/features/game/data/game_preferences.dart';
 import 'package:touhouonline/features/game/presentation/game_settings_page.dart';
 import 'package:touhouonline/l10n/strings.dart';
+import 'package:touhouonline/shared/ui/launcher_app_bar.dart';
 import 'package:touhouonline/shared/ui/launcher_controls.dart';
 import 'package:touhouonline/shared/ui/launcher_panel.dart';
+import 'package:touhouonline/shared/ui/launcher_tonal_group.dart';
+import 'package:touhouonline/shared/ui/launcher_tokens.dart';
 import 'package:touhouonline/shared/ui/launcher_typography.dart';
 import 'package:touhouonline/features/site/presentation/site_documents.dart';
 import 'package:touhouonline/features/library/presentation/game_artwork.dart';
@@ -454,10 +456,6 @@ class _RoomPageState extends State<RoomPage> {
         final game = session?.game ?? widget.request.game;
         final roomLabel = strings.roomNumber(widget.request.code);
         final titleStyle = LauncherTextStyle.headline.of(context);
-        final compactBar = prism.isCompactBar(
-          context,
-          prism.ViewScope.isMobileOf(context),
-        );
         const barHeight = 56.0;
         return Scaffold(
           backgroundColor: LauncherBackdrop.page(context),
@@ -468,20 +466,19 @@ class _RoomPageState extends State<RoomPage> {
                 constraints: const BoxConstraints(
                   maxWidth: _roomMaxWidth + 2 * _roomGutter,
                 ),
-                child: prism.AppBar(
+                child: LauncherAppBar(
                   toolbarHeight: barHeight,
-                  titleSpacing:
-                      _roomGutter +
-                      _coverSize +
-                      _coverGap -
-                      prism.appBarLeadingWidth(context, compactBar),
-                  title: prism.TextButton(
+                  leadingWidth: 60,
+                  titleSpacing: _roomGutter + _coverSize + _coverGap - 60,
+                  title: TextButton(
                     onPressed: _copyCode,
-                    style: prism.ButtonStyle.from(
+                    style: TextButton.styleFrom(
                       padding: EdgeInsets.zero,
                       minimumSize: const Size.square(44),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       foregroundColor: Theme.of(context).colorScheme.onSurface,
                       textStyle: titleStyle,
+                      shape: LauncherShape.sm,
                     ),
                     child: Tooltip(
                       message: strings.roomCodeCopy,
@@ -509,26 +506,25 @@ class _RoomPageState extends State<RoomPage> {
                       ),
                     ),
                   ),
-                  leading: prism.IconButton(
+                  leading: IconButton(
                     tooltip: MaterialLocalizations.of(context)
                         .backButtonTooltip,
-                    icon: const prism_icons.GlyphIcon(
-                      prism_icons.Glyphs.arrowBack,
-                    ),
+                    icon: const Icon(LucideIcons.arrowLeft),
+                    color: Theme.of(context).colorScheme.onSurface,
                     onPressed: _leave,
                   ),
                   actions: [
                     if (online)
                       Padding(
                         padding: const EdgeInsetsDirectional.only(end: 8),
-                        child: prism.TonalButtonGroup(
+                        child: LauncherTonalGroup(
                           children: [
-                            prism.IconButton(
+                            IconButton(
                               tooltip: strings.roomInviteCopy,
                               icon: const Icon(Icons.link),
                               onPressed: () => _copyInvite(session!),
                             ),
-                            prism.IconButton(
+                            IconButton(
                               tooltip: strings.gameSettings,
                               icon: const Icon(Icons.settings_outlined),
                               onPressed:
@@ -540,7 +536,7 @@ class _RoomPageState extends State<RoomPage> {
                             ),
                             if (session?.ownsRoom == true &&
                                 snapshot?.waiting == true)
-                              prism.IconButton(
+                              IconButton(
                                 tooltip: strings.roomPinnedSettings,
                                 icon: const Icon(Icons.tune),
                                 onPressed: () => _settings(session!, snapshot!),
@@ -1086,11 +1082,17 @@ class _RoomPageState extends State<RoomPage> {
         launchButtonWidth + 2 * (iconTarget + spacing) > available;
     final launch = connected && !_launching ? () => _launch(room) : null;
     final colors = Theme.of(context).colorScheme;
-    final secondary = prism.ButtonStyle.from(
+    final secondary = TextButton.styleFrom(
       foregroundColor: colors.onSurface,
       padding: compactPadding,
+      minimumSize: const Size(0, 44),
+      shape: LauncherShape.sm,
     );
-    const primary = prism.ButtonStyle(padding: compactPadding);
+    final primary = FilledButton.styleFrom(
+      padding: compactPadding,
+      minimumSize: const Size(0, 44),
+      shape: LauncherShape.sm,
+    );
     return Material(
       color: colors.surfaceContainerLow,
       child: SafeArea(
@@ -1113,38 +1115,44 @@ class _RoomPageState extends State<RoomPage> {
               children: [
                 if (seated && snapshot.waiting)
                   if (compactLeaveSeat)
-                    prism.IconButton(
+                    IconButton(
                       tooltip: strings.roomLeaveSeat,
                       onPressed: connected ? room.standUp : null,
+                      style: IconButton.styleFrom(
+                        foregroundColor: colors.onSurface,
+                      ),
                       icon: const Icon(Icons.event_seat_outlined),
                     )
                   else
-                    prism.TextButton(
+                    TextButton(
                       onPressed: connected ? room.standUp : null,
                       style: secondary,
                       child: Text(strings.roomLeaveSeat),
                     ),
                 if (narrow && seated)
-                  prism.IconButton(
+                  IconButton(
                     tooltip: watchLabel,
                     onPressed: watch,
-                    icon: const prism_icons.GlyphIcon(prism_icons.Glyphs.eye),
+                    style: IconButton.styleFrom(
+                      foregroundColor: colors.onSurface,
+                    ),
+                    icon: const Icon(LucideIcons.eye),
                   )
                 else
-                  prism.TextButton(
+                  TextButton(
                     onPressed: watch,
                     style: secondary,
                     child: Text(watchLabel),
                   ),
                 if (seated || room.watching && room.watchReady)
                   if (textOnlyLaunch)
-                    prism.FilledButton(
+                    FilledButton(
                       onPressed: launch,
                       style: primary,
                       child: Text(launchLabel),
                     )
                   else
-                    prism.FilledButton.icon(
+                    FilledButton.icon(
                       onPressed: launch,
                       style: width < 500 ? primary : null,
                       icon: const Icon(Icons.play_arrow),

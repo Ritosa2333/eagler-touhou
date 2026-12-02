@@ -1,6 +1,6 @@
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:prism_ui/prism_ui.dart' as prism;
+import 'package:touhouonline/shared/ui/launcher_tonal_group.dart';
 
 import 'package:touhouonline/features/room/domain/room_models.dart';
 import 'package:touhouonline/l10n/strings.dart';
@@ -159,10 +159,9 @@ class RoomTimingFields extends StatelessWidget {
             spacing: 8,
             children: [
               Expanded(child: Text(strings.roomInputDelay)),
-              prism.TonalButtonGroup(
-                size: prism.TonalButtonSize.bar,
+              LauncherTonalGroup(
                 children: [
-                  prism.IconButton(
+                  IconButton(
                     tooltip: strings.roomDecreaseDelay,
                     onPressed: !adjust || (frames ?? 0) == 0
                         ? null
@@ -179,7 +178,7 @@ class RoomTimingFields extends StatelessWidget {
                       ),
                     )
                   else
-                    prism.TextButton(
+                    TextButton(
                       onPressed: frames == null
                           ? null
                           : () => onChanged((rollback: false, frames: null)),
@@ -192,7 +191,7 @@ class RoomTimingFields extends StatelessWidget {
                         ),
                       ),
                     ),
-                  prism.IconButton(
+                  IconButton(
                     tooltip: strings.roomIncreaseDelay,
                     onPressed:
                         !adjust || (frames ?? 0) >= policy.manualDelayLimit

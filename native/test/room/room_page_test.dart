@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:prism_ui/prism_ui.dart' as prism;
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:touhouonline/features/appearance/presentation/launcher_locale.dart';
@@ -222,8 +221,8 @@ Future<void> _enter(WidgetTester tester, LauncherStrings strings) async {
   await tester.pumpAndSettle();
 }
 
-Finder _prismAction(String label) => find.byWidgetPredicate(
-  (widget) => widget is prism.IconButton && widget.tooltip == label,
+Finder _roomAction(String label) => find.byWidgetPredicate(
+  (widget) => widget is IconButton && widget.tooltip == label,
 );
 
 const _roomCodeTitle = ValueKey('room-code-title');
@@ -318,7 +317,7 @@ void main() {
         strings.touchEditorUnlimited,
       );
       Future<void> openEditor() async {
-        await _tap(tester, _prismAction(strings.gameSettings));
+        await _tap(tester, _roomAction(strings.gameSettings));
         await _tap(tester, find.text(strings.gameTouchSettings));
         await _tap(tester, find.text(strings.gameTouchLayout));
         expect(editor, findsOneWidget);
@@ -375,12 +374,9 @@ void main() {
             'touch-unlimited',
           );
 
-          final start = find.widgetWithText(
-            prism.FilledButton,
-            strings.startGame,
-          );
+          final start = find.widgetWithText(FilledButton, strings.startGame);
           bool canLaunch() =>
-              tester.widget<prism.FilledButton>(start).onPressed != null;
+              tester.widget<FilledButton>(start).onPressed != null;
           Future<void> startAndWaitForPrompt() async {
             await until(canLaunch);
             await tester.runAsync(() async {
@@ -447,7 +443,7 @@ void main() {
             await tester.pumpAndSettle();
             await closeEditor();
 
-            await _tap(tester, _prismAction(strings.roomWatch));
+            await _tap(tester, _roomAction(strings.roomWatch));
             await until(
               () => find.text(strings.roomTakeHostSeat).evaluate().isNotEmpty,
             );
@@ -506,8 +502,8 @@ void main() {
       addTearDown(() => appData.delete(recursive: true));
       final runner = launcher.RecordingGameLauncher();
       final boundary = GlobalKey();
-      final trigger = _prismAction(strings.gameSettings);
-      final ruleTrigger = _prismAction(strings.roomPinnedSettings);
+      final trigger = _roomAction(strings.gameSettings);
+      final ruleTrigger = _roomAction(strings.roomPinnedSettings);
       final roomTitle = find.byKey(_roomCodeTitle);
       final displayHeading = find.text(strings.gameDisplaySettings);
       final settings = find.byType(GameSettingsPage);
@@ -647,8 +643,8 @@ void main() {
           );
 
           final watch = size.width <= 370
-              ? _prismAction(strings.roomWatch)
-              : find.widgetWithText(prism.TextButton, strings.roomWatch);
+              ? _roomAction(strings.roomWatch)
+              : find.widgetWithText(TextButton, strings.roomWatch);
           await tester.tap(watch);
           await tester.runAsync(
             () => _until(
@@ -800,7 +796,7 @@ void main() {
           expect(spectator, findsOneWidget);
           expect(server.requests, hasLength(1));
 
-          final back = _prismAction('Back');
+          final back = _roomAction('Back');
           await tester.runAsync(() async {
             if (desktop) {
               await tester.tap(back);
@@ -1065,16 +1061,16 @@ void main() {
             expect(server.requests.single['intent'], 'join');
             expect(find.text('${strings.roomSpectators} | 1'), findsOneWidget);
             final standLabel = find.widgetWithText(
-              prism.TextButton,
+              TextButton,
               strings.roomLeaveSeat,
             );
             final stand = standLabel.evaluate().isEmpty
-                ? _prismAction(strings.roomLeaveSeat)
+                ? _roomAction(strings.roomLeaveSeat)
                 : standLabel;
             expect(stand.hitTestable(), findsOneWidget);
             final watch = size.width <= 370
-                ? _prismAction(strings.roomWatch)
-                : find.widgetWithText(prism.TextButton, strings.roomWatch);
+                ? _roomAction(strings.roomWatch)
+                : find.widgetWithText(TextButton, strings.roomWatch);
             final launch = find.text(strings.startGame);
             if (outputPath != null) {
               await save(
@@ -1101,7 +1097,7 @@ void main() {
             final spectators = tester.getRect(cards.at(1));
             final chat = tester.getRect(cards.at(2));
             final playButton = tester.getRect(
-              find.widgetWithText(prism.FilledButton, strings.startGame),
+              find.widgetWithText(FilledButton, strings.startGame),
             );
             final wide = size.width >= 820;
             expect(heading.left, closeTo(cover.right + 12, 0.5));
@@ -1164,12 +1160,12 @@ void main() {
                 await tester.binding.handlePopRoute();
                 await tester.pumpAndSettle();
               }
-              await _tap(tester, _prismAction(strings.roomPinnedSettings));
+              await _tap(tester, _roomAction(strings.roomPinnedSettings));
               await save(tester, boundary, output, '$device-room-rules$suffix');
               await _tap(tester, find.text(strings.cancel));
             }
             if (device == 'mobile-narrow') {
-              await _tap(tester, _prismAction(strings.roomInviteCopy));
+              await _tap(tester, _roomAction(strings.roomInviteCopy));
               final invitation = Uri.parse(copied!);
               expect(invitation.queryParameters['lang'], language.tag);
               final token = invitation.queryParameters['j']!;
@@ -1307,7 +1303,7 @@ void main() {
                   server.commands.any((command) => command['messageId'] == 1),
                   isTrue,
                 );
-                await _tap(tester, _prismAction(strings.roomPinnedSettings));
+                await _tap(tester, _roomAction(strings.roomPinnedSettings));
                 await _tap(tester, find.text(strings.roomPlayerCount(2)));
                 await _tap(tester, find.text(strings.roomPlayerCount(3)));
                 await _tap(tester, find.text(strings.cancel));
@@ -1317,7 +1313,7 @@ void main() {
                   ),
                   isEmpty,
                 );
-                await _tap(tester, _prismAction(strings.roomPinnedSettings));
+                await _tap(tester, _roomAction(strings.roomPinnedSettings));
                 expect(find.text(strings.roomPlayerCount(2)), findsOneWidget);
                 expect(
                   find.text(strings.roomChallengeKeepBullets),
@@ -1365,12 +1361,12 @@ void main() {
                       .isNotEmpty,
                 );
                 expect(find.text(strings.roomLeaveSpectator), findsOneWidget);
-                expect(_prismAction(strings.roomPinnedSettings), findsNothing);
+                expect(_roomAction(strings.roomPinnedSettings), findsNothing);
                 await _tap(tester, find.text(strings.roomTakeHostSeat));
                 await _until(
                   tester,
                   () =>
-                      _prismAction(strings.roomPinnedSettings)
+                      _roomAction(strings.roomPinnedSettings)
                           .evaluate()
                           .isNotEmpty,
                 );
@@ -1605,7 +1601,7 @@ void main() {
           );
           await tester.pumpAndSettle();
           await tester.runAsync(() => _enter(tester, strings));
-          await _tap(tester, _prismAction(strings.roomPinnedSettings));
+          await _tap(tester, _roomAction(strings.roomPinnedSettings));
           expect(find.text('2f'), findsOneWidget);
           final title = find.text(strings.roomPinnedSettings);
           final titleTop = tester.getTopLeft(title).dy;
@@ -1631,11 +1627,11 @@ void main() {
           await _tap(tester, find.text(strings.cancel));
           expect(server.commands, isEmpty);
 
-          await _tap(tester, _prismAction(strings.roomPinnedSettings));
+          await _tap(tester, _roomAction(strings.roomPinnedSettings));
           expect(find.text('2f'), findsOneWidget);
           await _tap(tester, find.text(strings.roomInputDelayAutoToggle));
-          final increase = _prismAction(strings.roomIncreaseDelay);
-          expect(tester.widget<prism.IconButton>(increase).onPressed, isNull);
+          final increase = _roomAction(strings.roomIncreaseDelay);
+          expect(tester.widget<IconButton>(increase).onPressed, isNull);
           await tester.runAsync(() async {
             await _tap(tester, find.text(strings.roomSave));
             await _until(tester, () => server.commands.isNotEmpty);
@@ -1651,7 +1647,7 @@ void main() {
                   .evaluate()
                   .isNotEmpty,
             );
-            final back = _prismAction(
+            final back = _roomAction(
               MaterialLocalizations.of(tester.element(find.byType(RoomPage)))
                   .backButtonTooltip,
             );
