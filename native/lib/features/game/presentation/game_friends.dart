@@ -1,7 +1,7 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:touhouonline/features/appearance/presentation/launcher_prism.dart';
+import 'package:touhouonline/shared/ui/launcher_theme.dart';
 
 import 'package:touhouonline/features/account/presentation/account_session.dart';
 import 'package:touhouonline/l10n/strings.dart';

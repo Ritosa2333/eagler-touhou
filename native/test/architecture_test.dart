@@ -132,7 +132,6 @@ const _crossFeatureAllowlist = <String, Set<String>>{
   },
   'features/game/presentation/game_detail.dart': {
     'features/account/presentation/account_session.dart',
-    'features/appearance/presentation/launcher_prism.dart',
     'features/library/presentation/book_state.dart',
     'features/library/presentation/favorite_button.dart',
     'features/library/presentation/game_artwork.dart',
@@ -141,7 +140,6 @@ const _crossFeatureAllowlist = <String, Set<String>>{
   'features/game/presentation/game_friends.dart': {
     'features/account/presentation/account_session.dart',
     'features/account/presentation/profile_identity.dart',
-    'features/appearance/presentation/launcher_prism.dart',
     'features/site/presentation/site_documents.dart',
   },
   'features/game/presentation/game_import_dialog.dart': {
@@ -156,9 +154,6 @@ const _crossFeatureAllowlist = <String, Set<String>>{
   'features/game/presentation/game_settings_page.dart': {
     'features/appearance/presentation/launcher_preferences.dart',
     'features/room/presentation/room_session.dart',
-  },
-  'features/game/presentation/game_spell_archive.dart': {
-    'features/appearance/presentation/launcher_prism.dart',
   },
   'features/inbox/presentation/announcement_controller.dart': {
     'features/account/data/account_api.dart',

@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:touhouonline/features/appearance/presentation/launcher_prism.dart';
+import 'package:touhouonline/shared/ui/launcher_fonts.dart';
 
 import '../../tools/capture_native_baseline_test.dart' show loadFonts, save;
 

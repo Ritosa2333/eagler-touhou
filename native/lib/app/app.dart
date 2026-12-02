@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:prism_ui/prism_ui.dart' as prism;
 
 import 'package:touhouonline/features/account/data/account_api.dart';
 import 'package:touhouonline/core/storage/key_value_store.dart';
@@ -22,7 +21,8 @@ import 'package:touhouonline/features/game/data/game_resources.dart';
 import 'package:touhouonline/features/game/data/game_user_files.dart';
 import 'package:touhouonline/l10n/strings.dart';
 import 'package:touhouonline/app/launcher_navigation.dart';
-import 'package:touhouonline/shared/ui/launcher_controls.dart';
+import 'package:touhouonline/shared/ui/launcher_fonts.dart';
+import 'package:touhouonline/shared/ui/launcher_theme.dart';
 import 'package:touhouonline/app/router.dart';
 
 class LauncherApp extends StatefulWidget {
@@ -169,33 +169,17 @@ class _LauncherAppState extends State<LauncherApp> {
   );
 
   ThemeData _theme(Brightness brightness) {
-    final colors = launcherMaterialColors(brightness);
     final fonts = launcherFonts(defaultTargetPlatform, [
       widget.preferences.language.locale,
       ...WidgetsBinding.instance.platformDispatcher.locales,
     ]);
-    return ThemeData(
-      useMaterial3: true,
-      colorScheme: colors,
-      visualDensity: VisualDensity.standard,
-      pageTransitionsTheme: LauncherPageTransitions(
+    return launcherTheme(
+      brightness: brightness,
+      fonts: fonts,
+      pageTransitions: LauncherPageTransitions(
         reduced: widget.preferences.lessMotion,
       ),
-      fontFamily: fonts.family,
-      fontFamilyFallback: fonts.fallback,
-      filledButtonTheme: const FilledButtonThemeData(
-        style: LauncherControl.geometry,
-      ),
-      outlinedButtonTheme: const OutlinedButtonThemeData(
-        style: LauncherControl.geometry,
-      ),
-      textButtonTheme: const TextButtonThemeData(
-        style: LauncherControl.geometry,
-      ),
-      dialogTheme: const DialogThemeData(shape: prism.AppShape.md),
-      navigationBarTheme: const NavigationBarThemeData(
-        height: launcherBottomBarHeight,
-      ),
+      navigationBarHeight: launcherBottomBarHeight,
     );
   }
 }

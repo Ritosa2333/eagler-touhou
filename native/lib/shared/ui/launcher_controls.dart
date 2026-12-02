@@ -1,7 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:prism_ui/prism_ui.dart' as prism;
+
+import 'package:touhouonline/shared/ui/launcher_tokens.dart';
 
 class LauncherControl {
   static AnimationStyle? overlayMotion(BuildContext context) =>
@@ -11,7 +12,7 @@ class LauncherControl {
 
   static const height = 44.0;
   static const iconSize = 16.0;
-  static const shape = prism.AppShape.sm;
+  static const shape = LauncherShape.sm;
   static const geometry = ButtonStyle(
     iconSize: WidgetStatePropertyAll(iconSize),
     minimumSize: WidgetStatePropertyAll(Size(height, height)),

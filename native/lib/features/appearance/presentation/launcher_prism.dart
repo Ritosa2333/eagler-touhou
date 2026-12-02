@@ -1,85 +1,73 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:prism_ui/prism_ui.dart' as prism;
 
-import 'package:touhouonline/features/appearance/presentation/launcher_background.dart';
 import 'package:touhouonline/app/launcher_navigation.dart';
-import 'package:touhouonline/l10n/strings.dart' show LauncherStrings;
+import 'package:touhouonline/features/appearance/presentation/launcher_background.dart';
+import 'package:touhouonline/shared/ui/launcher_fonts.dart';
+import 'package:touhouonline/shared/ui/launcher_palette.dart';
 
-const launcherAccentSeed = Color(0xFFC9748B);
 final _unfoldCurve = prism.SpringCurve(
   prism.UnfoldMotion.spring,
   seconds: .367,
 );
 
-({String family, List<String> fallback}) launcherFonts(
-  TargetPlatform platform,
-  Iterable<Locale> locales,
-) => (
-  family: prism.systemFontOf(platform).family,
-  fallback: [
-    ...{
-      ...prism.appFontFamilyFallback(platform: platform, locales: locales),
-      // Player names can use any supported script, independently of UI language.
-      for (final locale in LauncherStrings.supportedLocales)
-        ...prism.appFontFamilyFallback(platform: platform, locales: [locale]),
-    },
-  ],
-);
-
-TextStyle launcherSectionTitle(BuildContext context) =>
-    Theme.of(context).textTheme.titleMedium!.copyWith(
-      fontSize: 19,
-      fontWeight: FontWeight.w700,
-      letterSpacing: 0,
-      height: 1.4,
-      leadingDistribution: TextLeadingDistribution.even,
-    );
-
 final _palettes = <Brightness, prism.ColorScheme>{};
 
+// Prism still reads its own ColorScheme type. This adapter exposes the single
+// launcher palette to it until the remaining prism widgets are replaced.
 prism.ColorScheme _palette(Brightness brightness) =>
     _palettes.putIfAbsent(brightness, () {
-      final dark = brightness == Brightness.dark;
-      return prism
-          .seededColorScheme(
-            seedColor: launcherAccentSeed,
-            brightness: brightness,
-            style: prism.ColorStyle.soft,
-          )
-          .copyWith(
-            surface: Color(dark ? 0xFF17181B : 0xFFF7F7F8),
-            surfaceContainerLow: Color(dark ? 0xFF1B1C20 : 0xFFF2F2F4),
-            surfaceContainer: Color(dark ? 0xFF212227 : 0xFFF7F7F8),
-            surfaceContainerHigh: Color(dark ? 0xFF292A30 : 0xFFEEEEF1),
-            surfaceContainerHighest: Color(dark ? 0xFF303138 : 0xFFEAEAF0),
-            surfaceBright: Color(dark ? 0xFF303138 : 0xFFFFFFFF),
-            onSurface: Color(dark ? 0xFFECECEF : 0xFF27272D),
-            onSurfaceVariant: Color(dark ? 0xFFB0B0B9 : 0xFF66666F),
-            outline: Color(dark ? 0xFFA8A9B4 : 0xFF8B8B9C),
-            outlineVariant: Color(dark ? 0xFF37383F : 0xFFE1E1E6),
-            primary: Color(dark ? 0xFFECAAB2 : 0xFFA93648),
-            onPrimary: Color(dark ? 0xFF232428 : 0xFFFFFFFF),
-          );
+      final colors = launcherColorScheme(brightness);
+      return prism.ColorScheme(
+        brightness: colors.brightness,
+        primary: colors.primary,
+        onPrimary: colors.onPrimary,
+        primaryContainer: colors.primaryContainer,
+        onPrimaryContainer: colors.onPrimaryContainer,
+        primaryFixed: colors.primaryFixed,
+        primaryFixedDim: colors.primaryFixedDim,
+        onPrimaryFixed: colors.onPrimaryFixed,
+        onPrimaryFixedVariant: colors.onPrimaryFixedVariant,
+        secondary: colors.secondary,
+        onSecondary: colors.onSecondary,
+        secondaryContainer: colors.secondaryContainer,
+        onSecondaryContainer: colors.onSecondaryContainer,
+        secondaryFixed: colors.secondaryFixed,
+        secondaryFixedDim: colors.secondaryFixedDim,
+        onSecondaryFixed: colors.onSecondaryFixed,
+        onSecondaryFixedVariant: colors.onSecondaryFixedVariant,
+        tertiary: colors.tertiary,
+        onTertiary: colors.onTertiary,
+        tertiaryContainer: colors.tertiaryContainer,
+        onTertiaryContainer: colors.onTertiaryContainer,
+        tertiaryFixed: colors.tertiaryFixed,
+        tertiaryFixedDim: colors.tertiaryFixedDim,
+        onTertiaryFixed: colors.onTertiaryFixed,
+        onTertiaryFixedVariant: colors.onTertiaryFixedVariant,
+        error: colors.error,
+        onError: colors.onError,
+        errorContainer: colors.errorContainer,
+        onErrorContainer: colors.onErrorContainer,
+        surface: colors.surface,
+        onSurface: colors.onSurface,
+        surfaceDim: colors.surfaceDim,
+        surfaceBright: colors.surfaceBright,
+        surfaceContainerLowest: colors.surfaceContainerLowest,
+        surfaceContainerLow: colors.surfaceContainerLow,
+        surfaceContainer: colors.surfaceContainer,
+        surfaceContainerHigh: colors.surfaceContainerHigh,
+        surfaceContainerHighest: colors.surfaceContainerHighest,
+        onSurfaceVariant: colors.onSurfaceVariant,
+        outline: colors.outline,
+        outlineVariant: colors.outlineVariant,
+        shadow: colors.shadow,
+        scrim: colors.scrim,
+        inverseSurface: colors.inverseSurface,
+        onInverseSurface: colors.onInverseSurface,
+        inversePrimary: colors.inversePrimary,
+        surfaceTint: colors.surfaceTint,
+      );
     });
-
-ColorScheme launcherMaterialColors(Brightness brightness) {
-  final colors = _palette(brightness);
-  return ColorScheme.fromSeed(
-    seedColor: launcherAccentSeed,
-    brightness: brightness,
-    surface: prism.SurfaceLevel.page.colorOf(colors),
-    surfaceContainerLow: colors.surfaceContainerLow,
-    surfaceContainer: colors.surfaceContainer,
-    surfaceContainerHigh: colors.surfaceContainerHigh,
-    surfaceContainerHighest: colors.surfaceContainerHighest,
-    onSurface: colors.onSurface,
-    onSurfaceVariant: colors.onSurfaceVariant,
-    outline: colors.outline,
-    outlineVariant: colors.outlineVariant,
-    primary: colors.primary,
-    onPrimary: colors.onPrimary,
-  );
-}
 
 /// Applies the configured wallpaper panel opacity to a Prism workspace.
 class LauncherPrismPanel extends StatelessWidget {
