@@ -222,7 +222,7 @@ AnmVm* AnmManager::spawn_child(AnmVm& source, i32 script, u32 ordering) {
         error = "Child animation source has no resource";
         return nullptr;
     }
-    auto* vm = instantiate(*source.resource, source.local_script_index(script));
+    auto* vm = instantiate_preserve_ip(*source.resource, source.local_script_index(script));
     if (!vm) return nullptr;
     vm->shot_effect_owner = source.shot_effect_owner;
     vm->player_support_effect = source.player_support_effect;
@@ -269,10 +269,10 @@ AnmVm* AnmManager::spawn_detached(AnmVm& source, i32 script) {
 bool AnmManager::spawn_effect(AnmVm& vm, i32 script) {
     if (effect) return effect(vm, script);
     if (script == 0) {
-        AnmResource* astral = nullptr;
+        i32 astral_bank = -1;
         for (const auto& item : resource_names)
             if (item.second == "astral.anm") {
-                astral = resource(item.first);
+                astral_bank = item.first;
                 break;
             }
         if (!vm.resource) {
@@ -283,7 +283,7 @@ bool AnmManager::spawn_effect(AnmVm& vm, i32 script) {
         vm.geometry.overlay = std::make_unique<AnmOverlay>();
         vm.geometry.allocation_bytes = 0x1c3c;
         vm.visual.layer = 0;
-        if (!vm.geometry.overlay->initialize(*vm.resource, astral, vm, random)) {
+        if (!vm.geometry.overlay->initialize(*vm.resource, astral_bank, vm, *this)) {
             error = "Scene effect 0 overlay initialization failed";
             return false;
         }

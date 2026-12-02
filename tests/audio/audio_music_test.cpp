@@ -274,4 +274,21 @@ TEST(music_archive_validation_and_errors) {
     CHECK(effects_only.error.find("Missing TH13 music track") != std::string::npos);
 }
 
+TEST(stage_music_preloads_finish_after_all_queued_commands) {
+    AudioDevice audio;
+    CHECK(audio.initialize_for_test(kAssetRoot, kMusicArchive));
+    CHECK(!audio.music_requests_pending());
+    CHECK(audio.queue_music(3, 0));
+    CHECK(audio.queue_music(1, 0, "th13_04.wav"));
+    CHECK(audio.queue_music(1, 1, "th13_06.wav"));
+    for (i32 i = 0; i < 3; ++i) {
+        CHECK(audio.music_requests_pending());
+        audio.update();
+    }
+    CHECK(!audio.music_requests_pending());
+    CHECK(audio.queue_music(2, 0));
+    CHECK(audio.finish_music_requests());
+    CHECK_EQ(audio.music_filename(), std::string("th13_04.wav"));
+}
+
 int main() { return th13test::run_all("audio music PCM"); }
