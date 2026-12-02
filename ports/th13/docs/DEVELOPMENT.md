@@ -176,7 +176,9 @@ ports/th13/tools/container.sh python3 -m tools.oracle.probes --out-dir /work/art
 
 ### 网页 thprac
 
-在启动器开启单机 thprac 后，按 P 打开面板并应用参数。设置用于下一次从标题开始的普通对局，选定节点会从所属关卡的开头开始。关内重试沿用同一组参数，返回标题后可直接开始普通对局。
+在启动器开启单机 thprac 后，按 P 打开面板。可设置起始关卡、练习点、残机、灵击、灵力和灵界槽。支持阶段或对话选择的练习点会显示对应控件。设置用于下一次从标题开始的对局，关内重试沿用同一组参数。Extra 的练习点从标题的 Extra Start 进入。
+
+练习点使用 RUEEE/thprac 的 v1.00c ECL 补丁，生成入口为 `portable/generate-thprac.mjs`。运行时先载入并校验关卡及其包含文件，再对本局持有的 ECL 副本应用补丁。
 
 thprac 对局使用关卡练习的结算流程，普通通关、最高分、符卡记录和游玩统计均不计入存档，也不生成普通录像。
 

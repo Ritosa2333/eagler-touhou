@@ -372,6 +372,7 @@ struct ApplicationState final : TitleScenePlatform, RunSceneServices, RunPausePl
     bool mp_legacy_stage_positions = false;
     bool mp_legacy_boss_mitigation = false;
     bool mp_legacy_pickup_rewards = false;
+    bool mp_legacy_ecl_targeting = false;
     std::array<GameInput, 3> mp_seat_inputs{};
     u32 mp_transition_handle_ = 0;
     bool configure_multiplayer(i32 count, const std::array<i32, 3>& characters) {
@@ -391,11 +392,12 @@ struct ApplicationState final : TitleScenePlatform, RunSceneServices, RunPausePl
         mp_legacy_stage_positions = false;
         mp_legacy_boss_mitigation = false;
         mp_legacy_pickup_rewards = false;
+        mp_legacy_ecl_targeting = false;
         return true;
     }
     bool begin_replay_run(const u8* data, size_t size, u32 stage_index);
     bool begin_replay_stage(u32 stage_index, bool stage_transition = false);
-    u32 replay_take_input();
+    ReplayFrame replay_take_input();
     void release_run(bool preserve_hud = false, u32 preserve_prayer = 0);
     const i32* projection();
     bool read(const std::string&, std::vector<u8>&, bool required = true);

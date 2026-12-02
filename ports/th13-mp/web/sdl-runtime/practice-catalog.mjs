@@ -8,7 +8,9 @@ export const practiceSections = [
     "spell": 0,
     "zh": "道中一非",
     "en": "Mid Nonspell 1",
-    "ja": "道中 通常1"
+    "ja": "道中 通常1",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 2,
@@ -19,7 +21,9 @@ export const practiceSections = [
     "spell": 0,
     "zh": "关底一非",
     "en": "Boss Nonspell 1",
-    "ja": "ボス 通常1"
+    "ja": "ボス 通常1",
+    "phases": 0,
+    "dialogue": true
   },
   {
     "id": 3,
@@ -30,7 +34,9 @@ export const practiceSections = [
     "spell": 1,
     "zh": "符牒「死蝶之舞」",
     "en": "Symbol \"Dance of the Dead Butterflies\"",
-    "ja": "符牒「死蝶の舞」"
+    "ja": "符牒「死蝶の舞」",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 4,
@@ -41,7 +47,9 @@ export const practiceSections = [
     "spell": 0,
     "zh": "关底二非",
     "en": "Boss Nonspell 2",
-    "ja": "ボス 通常2"
+    "ja": "ボス 通常2",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 5,
@@ -52,7 +60,9 @@ export const practiceSections = [
     "spell": 1,
     "zh": "幽蝶「幽魂聚地」",
     "en": "Ghostly Butterfly \"Ghost Spot\"",
-    "ja": "幽蝶「ゴーストスポット」"
+    "ja": "幽蝶「ゴーストスポット」",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 6,
@@ -63,7 +73,9 @@ export const practiceSections = [
     "spell": 1,
     "zh": "冥符「常夜樱」",
     "en": "Nether Sign \"Endless Evening Cherry Blossoms\"",
-    "ja": "冥符「常夜桜」"
+    "ja": "冥符「常夜桜」",
+    "phases": 3,
+    "dialogue": false
   },
   {
     "id": 7,
@@ -74,7 +86,9 @@ export const practiceSections = [
     "spell": 1,
     "zh": "樱符「西行樱吹雪」",
     "en": "Cherry Blossom Sign \"Saigyou Cherry Blossom Blizzard\"",
-    "ja": "桜符「西行桜吹雪」"
+    "ja": "桜符「西行桜吹雪」",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 8,
@@ -85,7 +99,9 @@ export const practiceSections = [
     "spell": 0,
     "zh": "道中一非",
     "en": "Mid Nonspell 1",
-    "ja": "道中 通常1"
+    "ja": "道中 通常1",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 9,
@@ -96,7 +112,9 @@ export const practiceSections = [
     "spell": 1,
     "zh": "响符「山谷回声」",
     "en": "Echo Sign \"Mountain Echo\"",
-    "ja": "響符「マウンテンエコー」"
+    "ja": "響符「マウンテンエコー」",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 10,
@@ -107,7 +125,9 @@ export const practiceSections = [
     "spell": 0,
     "zh": "关底一非",
     "en": "Boss Nonspell 1",
-    "ja": "ボス 通常1"
+    "ja": "ボス 通常1",
+    "phases": 0,
+    "dialogue": true
   },
   {
     "id": 11,
@@ -118,7 +138,9 @@ export const practiceSections = [
     "spell": 1,
     "zh": "响符「强力共振」",
     "en": "Echo Sign \"Power Resonance\"",
-    "ja": "響符「パワーレゾナンス」"
+    "ja": "響符「パワーレゾナンス」",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 12,
@@ -129,7 +151,9 @@ export const practiceSections = [
     "spell": 0,
     "zh": "关底二非",
     "en": "Boss Nonspell 2",
-    "ja": "ボス 通常2"
+    "ja": "ボス 通常2",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 13,
@@ -140,7 +164,9 @@ export const practiceSections = [
     "spell": 1,
     "zh": "山彦「远距离回声」",
     "en": "Mountain Echo \"Long-Range Echo\"",
-    "ja": "山彦「ロングレンジエコー」"
+    "ja": "山彦「ロングレンジエコー」",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 14,
@@ -151,7 +177,9 @@ export const practiceSections = [
     "spell": 1,
     "zh": "大声「激动的呼喊」",
     "en": "Great Voice \"Charged Cry\"",
-    "ja": "大声「チャージドクライ」"
+    "ja": "大声「チャージドクライ」",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 15,
@@ -162,7 +190,9 @@ export const practiceSections = [
     "spell": 0,
     "zh": "道中一非",
     "en": "Mid Nonspell 1",
-    "ja": "道中 通常1"
+    "ja": "道中 通常1",
+    "phases": 0,
+    "dialogue": true
   },
   {
     "id": 16,
@@ -173,7 +203,9 @@ export const practiceSections = [
     "spell": 1,
     "zh": "道中二非",
     "en": "Mid Nonspell 2",
-    "ja": "道中 通常2"
+    "ja": "道中 通常2",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 17,
@@ -184,7 +216,9 @@ export const practiceSections = [
     "spell": 1,
     "zh": "虹符「雨伞风暴」",
     "en": "Rainbow Sign \"Umbrella Cyclone\"",
-    "ja": "虹符「アンブレラサイクロン」"
+    "ja": "虹符「アンブレラサイクロン」",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 18,
@@ -195,7 +229,9 @@ export const practiceSections = [
     "spell": 0,
     "zh": "关底一非",
     "en": "Boss Nonspell 1",
-    "ja": "ボス 通常1"
+    "ja": "ボス 通常1",
+    "phases": 0,
+    "dialogue": true
   },
   {
     "id": 19,
@@ -206,7 +242,9 @@ export const practiceSections = [
     "spell": 1,
     "zh": "回复「借由欲望的恢复」",
     "en": "Recovery \"Heal By Desire\"",
-    "ja": "回復「ヒールバイデザイア」"
+    "ja": "回復「ヒールバイデザイア」",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 20,
@@ -217,7 +255,9 @@ export const practiceSections = [
     "spell": 0,
     "zh": "关底二非",
     "en": "Boss Nonspell 2",
-    "ja": "ボス 通常2"
+    "ja": "ボス 通常2",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 21,
@@ -228,7 +268,9 @@ export const practiceSections = [
     "spell": 1,
     "zh": "毒爪「剧毒抹消」",
     "en": "Poison Nail \"Poison Raze\"",
-    "ja": "毒爪「ポイズンレイズ」"
+    "ja": "毒爪「ポイズンレイズ」",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 22,
@@ -239,7 +281,9 @@ export const practiceSections = [
     "spell": 0,
     "zh": "关底三非",
     "en": "Boss Nonspell 3",
-    "ja": "ボス 通常3"
+    "ja": "ボス 通常3",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 23,
@@ -250,7 +294,9 @@ export const practiceSections = [
     "spell": 1,
     "zh": "欲符「赚钱欲灵招来」",
     "en": "Desire Sign \"Saved Up Desire Spirit Invitation\"",
-    "ja": "欲符「稼欲霊招来」"
+    "ja": "欲符「稼欲霊招来」",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 24,
@@ -261,7 +307,9 @@ export const practiceSections = [
     "spell": 0,
     "zh": "道中一非",
     "en": "Mid Nonspell 1",
-    "ja": "道中 通常1"
+    "ja": "道中 通常1",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 25,
@@ -272,7 +320,9 @@ export const practiceSections = [
     "spell": 1,
     "zh": "邪符「孤魂野鬼」",
     "en": "Evil Sign \"Gūhún Yěguǐ\"",
-    "ja": "邪符「グーフンイエグイ」"
+    "ja": "邪符「グーフンイエグイ」",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 26,
@@ -283,7 +333,9 @@ export const practiceSections = [
     "spell": 0,
     "zh": "关底一非",
     "en": "Boss Nonspell 1",
-    "ja": "ボス 通常1"
+    "ja": "ボス 通常1",
+    "phases": 0,
+    "dialogue": true
   },
   {
     "id": 27,
@@ -294,7 +346,9 @@ export const practiceSections = [
     "spell": 1,
     "zh": "入魔「走火入魔」",
     "en": "Demonify \"Zǒuhuǒ Rùmó\"",
-    "ja": "入魔「ゾウフォルゥモォ」"
+    "ja": "入魔「ゾウフォルゥモォ」",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 28,
@@ -305,7 +359,9 @@ export const practiceSections = [
     "spell": 0,
     "zh": "关底二非",
     "en": "Boss Nonspell 2",
-    "ja": "ボス 通常2"
+    "ja": "ボス 通常2",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 29,
@@ -316,7 +372,9 @@ export const practiceSections = [
     "spell": 1,
     "zh": "降灵「死人童乩」",
     "en": "Possession \"Corpse Tóngjī\"",
-    "ja": "降霊「死人タンキー」"
+    "ja": "降霊「死人タンキー」",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 30,
@@ -327,7 +385,9 @@ export const practiceSections = [
     "spell": 0,
     "zh": "关底三非",
     "en": "Boss Nonspell 3",
-    "ja": "ボス 通常3"
+    "ja": "ボス 通常3",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 31,
@@ -338,7 +398,9 @@ export const practiceSections = [
     "spell": 1,
     "zh": "道符「道胎动」",
     "en": "Taoist Sign \"Tao Fetal Movement\"",
-    "ja": "道符「タオ胎動」"
+    "ja": "道符「タオ胎動」",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 32,
@@ -349,7 +411,9 @@ export const practiceSections = [
     "spell": 0,
     "zh": "道中一非",
     "en": "Mid Nonspell 1",
-    "ja": "道中 通常1"
+    "ja": "道中 通常1",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 33,
@@ -360,7 +424,9 @@ export const practiceSections = [
     "spell": 1,
     "zh": "雷矢「元兴寺的龙卷」",
     "en": "Thunder Arrow \"Gagouji's Tornado\"",
-    "ja": "雷矢「ガゴウジトルネード」"
+    "ja": "雷矢「ガゴウジトルネード」",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 34,
@@ -371,7 +437,9 @@ export const practiceSections = [
     "spell": 0,
     "zh": "关底一非",
     "en": "Boss Nonspell 1",
-    "ja": "ボス 通常1"
+    "ja": "ボス 通常1",
+    "phases": 0,
+    "dialogue": true
   },
   {
     "id": 35,
@@ -382,7 +450,9 @@ export const practiceSections = [
     "spell": 1,
     "zh": "天符「雨之磐舟」",
     "en": "Heaven Sign \"Rainy Iwafune\"",
-    "ja": "天符「雨の磐舟」"
+    "ja": "天符「雨の磐舟」",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 36,
@@ -393,7 +463,9 @@ export const practiceSections = [
     "spell": 0,
     "zh": "关底二非",
     "en": "Boss Nonspell 2",
-    "ja": "ボス 通常2"
+    "ja": "ボス 通常2",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 37,
@@ -404,7 +476,9 @@ export const practiceSections = [
     "spell": 1,
     "zh": "投皿「物部氏的八十平瓮」",
     "en": "Throwing Dishes \"Mononobe's Eighty Saké Cups\"",
-    "ja": "投皿「物部の八十平瓮」"
+    "ja": "投皿「物部の八十平瓮」",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 38,
@@ -415,7 +489,9 @@ export const practiceSections = [
     "spell": 0,
     "zh": "关底三非",
     "en": "Boss Nonspell 3",
-    "ja": "ボス 通常3"
+    "ja": "ボス 通常3",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 39,
@@ -426,7 +502,9 @@ export const practiceSections = [
     "spell": 1,
     "zh": "炎符「废佛之炎风」",
     "en": "Blaze Sign \"Blazing Winds of Haibutsu\"",
-    "ja": "炎符「廃仏の炎風」"
+    "ja": "炎符「廃仏の炎風」",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 40,
@@ -437,7 +515,9 @@ export const practiceSections = [
     "spell": 1,
     "zh": "圣童女「大物忌正餐」",
     "en": "Saint Girl \"Oomonoimi's Dinner\"",
-    "ja": "聖童女「大物忌正餐」"
+    "ja": "聖童女「大物忌正餐」",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 41,
@@ -448,7 +528,9 @@ export const practiceSections = [
     "spell": 0,
     "zh": "关底一非",
     "en": "Boss Nonspell 1",
-    "ja": "ボス 通常1"
+    "ja": "ボス 通常1",
+    "phases": 0,
+    "dialogue": true
   },
   {
     "id": 42,
@@ -459,7 +541,9 @@ export const practiceSections = [
     "spell": 1,
     "zh": "名誉「十二阶之色彩」",
     "en": "Honor \"Colors of Twelve Levels\"",
-    "ja": "名誉「十二階の色彩」"
+    "ja": "名誉「十二階の色彩」",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 43,
@@ -470,7 +554,9 @@ export const practiceSections = [
     "spell": 0,
     "zh": "关底二非",
     "en": "Boss Nonspell 2",
-    "ja": "ボス 通常2"
+    "ja": "ボス 通常2",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 44,
@@ -481,7 +567,9 @@ export const practiceSections = [
     "spell": 1,
     "zh": "仙符「日出之处的道士」",
     "en": "Hermit Sign \"Taoist of the Land of the Rising Sun\"",
-    "ja": "仙符「日出ずる処の道士」"
+    "ja": "仙符「日出ずる処の道士」",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 45,
@@ -492,7 +580,9 @@ export const practiceSections = [
     "spell": 0,
     "zh": "关底三非",
     "en": "Boss Nonspell 3",
-    "ja": "ボス 通常3"
+    "ja": "ボス 通常3",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 46,
@@ -503,7 +593,9 @@ export const practiceSections = [
     "spell": 1,
     "zh": "召唤「豪族乱舞」",
     "en": "Summon \"Royal Clan's Chaotic Dance\"",
-    "ja": "召喚「豪族乱舞」"
+    "ja": "召喚「豪族乱舞」",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 47,
@@ -514,7 +606,9 @@ export const practiceSections = [
     "spell": 0,
     "zh": "关底四非",
     "en": "Boss Nonspell 4",
-    "ja": "ボス 通常4"
+    "ja": "ボス 通常4",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 48,
@@ -525,7 +619,9 @@ export const practiceSections = [
     "spell": 1,
     "zh": "秘宝「斑鸠寺的天球仪」",
     "en": "Secret Treasure \"Armillary Sphere of Ikaruga-dera\"",
-    "ja": "秘宝「斑鳩寺の天球儀」"
+    "ja": "秘宝「斑鳩寺の天球儀」",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 49,
@@ -536,7 +632,9 @@ export const practiceSections = [
     "spell": 1,
     "zh": "光符「救世观音的佛光」",
     "en": "Light Sign \"Halo of the Guse Kannon\"",
-    "ja": "光符「救世観音の光後光」"
+    "ja": "光符「救世観音の光後光」",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 50,
@@ -547,7 +645,9 @@ export const practiceSections = [
     "spell": 1,
     "zh": "眼光「十七条的光芒」",
     "en": "Discernment \"Lasers of Seventeen Articles\"",
-    "ja": "眼光「十七条のレーザー」"
+    "ja": "眼光「十七条のレーザー」",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 51,
@@ -558,7 +658,9 @@ export const practiceSections = [
     "spell": 1,
     "zh": "「星辰降落的神灵庙」",
     "en": "\"Falling Stars on Divine Spirit Mausoleum\"",
-    "ja": "「星降る神霊廟」"
+    "ja": "「星降る神霊廟」",
+    "phases": 2,
+    "dialogue": false
   },
   {
     "id": 52,
@@ -569,7 +671,9 @@ export const practiceSections = [
     "spell": 1,
     "zh": "未知「轨道不明的鬼火」",
     "en": "Unknown \"Will-o'-wisps in Unknown Orbit\"",
-    "ja": "アンノウン「軌道不明の鬼火」"
+    "ja": "アンノウン「軌道不明の鬼火」",
+    "phases": 0,
+    "dialogue": true
   },
   {
     "id": 53,
@@ -580,7 +684,9 @@ export const practiceSections = [
     "spell": 1,
     "zh": "未知「姿态不明的空鱼」",
     "en": "Unknown \"Skyfish with Unknown Shape\"",
-    "ja": "アンノウン「姿態不明の空魚」"
+    "ja": "アンノウン「姿態不明の空魚」",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 54,
@@ -591,7 +697,9 @@ export const practiceSections = [
     "spell": 1,
     "zh": "未知「原理不明的妖怪玉」",
     "en": "Unknown \"Youkai Orb of Unknown Mechanics\"",
-    "ja": "アンノウン「原理不明の妖怪玉」"
+    "ja": "アンノウン「原理不明の妖怪玉」",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 55,
@@ -602,7 +710,9 @@ export const practiceSections = [
     "spell": 0,
     "zh": "关底一非",
     "en": "Boss Nonspell 1",
-    "ja": "ボス 通常1"
+    "ja": "ボス 通常1",
+    "phases": 0,
+    "dialogue": true
   },
   {
     "id": 56,
@@ -613,7 +723,9 @@ export const practiceSections = [
     "spell": 1,
     "zh": "一回胜负「灵长类弹幕变化」",
     "en": "First Duel \"Primate Danmaku Transformation\"",
-    "ja": "壱番勝負「霊長化弾幕変化」"
+    "ja": "壱番勝負「霊長化弾幕変化」",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 57,
@@ -624,7 +736,9 @@ export const practiceSections = [
     "spell": 0,
     "zh": "关底二非",
     "en": "Boss Nonspell 2",
-    "ja": "ボス 通常2"
+    "ja": "ボス 通常2",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 58,
@@ -635,7 +749,9 @@ export const practiceSections = [
     "spell": 1,
     "zh": "二回胜负「肉食类弹幕变化」",
     "en": "Second Duel \"Carnivorous Danmaku Transformation\"",
-    "ja": "弐番勝負「肉食化弾幕変化」"
+    "ja": "弐番勝負「肉食化弾幕変化」",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 59,
@@ -646,7 +762,9 @@ export const practiceSections = [
     "spell": 0,
     "zh": "关底三非",
     "en": "Boss Nonspell 3",
-    "ja": "ボス 通常3"
+    "ja": "ボス 通常3",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 60,
@@ -657,7 +775,9 @@ export const practiceSections = [
     "spell": 1,
     "zh": "三回胜负「羽鸟类弹幕变化」",
     "en": "Third Duel \"Avian Danmaku Transformation\"",
-    "ja": "参番勝負「延羽化弾幕変化」"
+    "ja": "参番勝負「延羽化弾幕変化」",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 61,
@@ -668,7 +788,9 @@ export const practiceSections = [
     "spell": 0,
     "zh": "关底四非",
     "en": "Boss Nonspell 4",
-    "ja": "ボス 通常4"
+    "ja": "ボス 通常4",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 62,
@@ -679,7 +801,9 @@ export const practiceSections = [
     "spell": 1,
     "zh": "四回胜负「两栖类弹幕变化」",
     "en": "Fourth Duel \"Amphibian Danmaku Transformation\"",
-    "ja": "四番勝負「両生化弾幕変化」"
+    "ja": "四番勝負「両生化弾幕変化」",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 63,
@@ -690,7 +814,9 @@ export const practiceSections = [
     "spell": 0,
     "zh": "关底五非",
     "en": "Boss Nonspell 5",
-    "ja": "ボス 通常5"
+    "ja": "ボス 通常5",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 64,
@@ -701,7 +827,9 @@ export const practiceSections = [
     "spell": 1,
     "zh": "五回胜负「鸟兽戏画」",
     "en": "Fifth Duel \"Scrolls of Frolicking Animals\"",
-    "ja": "伍番勝負「鳥獣戯画」"
+    "ja": "伍番勝負「鳥獣戯画」",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 65,
@@ -712,7 +840,9 @@ export const practiceSections = [
     "spell": 0,
     "zh": "关底六非",
     "en": "Boss Nonspell 6",
-    "ja": "ボス 通常6"
+    "ja": "ボス 通常6",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 66,
@@ -723,7 +853,9 @@ export const practiceSections = [
     "spell": 1,
     "zh": "六回胜负「狸猫的变身学校」",
     "en": "Sixth Duel \"Tanuki's Monstrous School\"",
-    "ja": "六番勝負「狸の化け学校」"
+    "ja": "六番勝負「狸の化け学校」",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 67,
@@ -734,7 +866,9 @@ export const practiceSections = [
     "spell": 0,
     "zh": "关底七非",
     "en": "Boss Nonspell 7",
-    "ja": "ボス 通常7"
+    "ja": "ボス 通常7",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 68,
@@ -745,7 +879,9 @@ export const practiceSections = [
     "spell": 1,
     "zh": "七回胜负「野生的离岛」",
     "en": "Seventh Duel \"Wild Deserted Island\"",
-    "ja": "七番勝負「野生の離島」"
+    "ja": "七番勝負「野生の離島」",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 69,
@@ -756,7 +892,9 @@ export const practiceSections = [
     "spell": 0,
     "zh": "关底八非",
     "en": "Boss Nonspell 8",
-    "ja": "ボス 通常8"
+    "ja": "ボス 通常8",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 70,
@@ -767,7 +905,9 @@ export const practiceSections = [
     "spell": 1,
     "zh": "变化「魔奴化巫女的伪退治」",
     "en": "Transformation \n\"Pseudo-Exorcism of the Stupid Shrine Maiden\"",
-    "ja": "変化「まぬけ巫女の偽調伏」"
+    "ja": "変化「まぬけ巫女の偽調伏」",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 71,
@@ -778,7 +918,9 @@ export const practiceSections = [
     "spell": 1,
     "zh": "「猯藏化弹幕十变化」",
     "en": "\"Mamizou Danmaku in Ten Transformations\"",
-    "ja": "「マミゾウ化弾幕十変化」"
+    "ja": "「マミゾウ化弾幕十変化」",
+    "phases": 0,
+    "dialogue": false
   },
   {
     "id": 72,
@@ -789,7 +931,9 @@ export const practiceSections = [
     "spell": 1,
     "zh": "貉符「满月下的腹鼓舞」",
     "en": "Raccoon Sign \"Full Moon Pompokolin\"",
-    "ja": "狢符「満月のポンポコリン」"
+    "ja": "狢符「満月のポンポコリン」",
+    "phases": 1,
+    "dialogue": false
   }
 ];
 export function practiceSection(key){return practiceSections.find(section => section.key === key) ?? null;}

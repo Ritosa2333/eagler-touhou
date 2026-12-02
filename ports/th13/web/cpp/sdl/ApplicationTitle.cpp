@@ -63,13 +63,15 @@ bool ApplicationState::begin_transition(u32& animation) {
     return true;
 }
 
-void ApplicationState::set_practice(bool enabled, i32 section, i32 life, i32 bomb, i32 power, i32 trance) {
+void ApplicationState::set_practice(bool enabled, i32 section, i32 life, i32 bomb, i32 power, i32 trance,
+                                    PracticeTarget target) {
     practice.enabled = enabled;
     practice.section = section;
     practice.life = life;
     practice.bomb = bomb;
     practice.power = power;
     practice.trance = trance;
+    practice.target = target;
 }
 i32 ApplicationState::practice_stage() const {
     if (practice.enabled) return th13::resolve_practice(practice, selected_stage).stage;

@@ -792,6 +792,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         }>;
     }>;
     th13: Readonly<{
+        practiceUI: "browser";
         testOnly: true;
         buildOptIn: true;
         number: "13";

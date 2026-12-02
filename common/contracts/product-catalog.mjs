@@ -643,6 +643,7 @@ export const PRODUCT_GAMES = Object.freeze({
         features: Object.freeze({thprac: true, languages: true, focusHitbox: false}),
     }),
     th13: Object.freeze({
+        practiceUI: 'browser',
         testOnly: true,
         buildOptIn: true,
         number: "13",

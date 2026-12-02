@@ -267,7 +267,7 @@ struct ApplicationState final : TitleScenePlatform, RunSceneServices, RunPausePl
     bool release_run_transition();
     bool begin_replay_run(const u8* data, size_t size, u32 stage_index);
     bool begin_replay_stage(u32 stage_index, bool stage_transition = false);
-    u32 replay_take_input();
+    ReplayFrame replay_take_input();
     void release_run(bool preserve_hud = false, u32 preserve_prayer = 0);
     const i32* projection();
     bool read(const std::string&, std::vector<u8>&, bool required = true);
@@ -297,7 +297,7 @@ struct ApplicationState final : TitleScenePlatform, RunSceneServices, RunPausePl
     bool begin_transition(u32&) override;
     bool start_game(i32 stage) override;
     bool queue_run(i32 stage);
-    void set_practice(bool enabled, i32 section, i32 life, i32 bomb, i32 power, i32 trance);
+    void set_practice(bool enabled, i32 section, i32 life, i32 bomb, i32 power, i32 trance, PracticeTarget target);
     i32 practice_stage() const;
     bool start_spell_practice(const SpellPracticeCommand&) override;
     bool can_start_spell_practice(const SpellPracticeCommand&) const override;

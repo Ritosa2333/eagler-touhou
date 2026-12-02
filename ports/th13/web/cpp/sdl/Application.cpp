@@ -39,8 +39,9 @@ Application::~Application() = default;
 bool Application::initialize(bool device) { return state->initialize(device); }
 bool Application::step(const GameInput& input, float fps, bool focus) { return state->step(input, fps, focus); }
 const std::string& Application::error() const { return state->failure; }
-void Application::set_practice(bool enabled, i32 section, i32 life, i32 bomb, i32 power, i32 trance) {
-    if (state) state->set_practice(enabled, section, life, bomb, power, trance);
+void Application::set_practice(bool enabled, i32 section, i32 life, i32 bomb, i32 power, i32 trance,
+                               PracticeTarget target) {
+    if (state) state->set_practice(enabled, section, life, bomb, power, trance, target);
 }
 i32 Application::practice_stage() const { return state ? state->practice_stage() : 0; }
 const i32* Application::projection() const { return state->projection(); }
@@ -61,7 +62,7 @@ bool ApplicationState::read(const std::string& name, std::vector<u8>& bytes, boo
     }
     size_t size = 0;
     auto* data = static_cast<u8*>(nullptr);
-    if (language_pack_active() && language_asset_allowed(base)) {
+    if ((language_asset_allowed(base) || language_message_allowed(base)) && language_pack_active()) {
         std::vector<u8> patched;
         if (read_language_file(language_asset_path(base), patched)) {
             bytes = std::move(patched);
@@ -101,7 +102,11 @@ bool ApplicationState::prepare_platform() {
 }
 
 #ifdef __EMSCRIPTEN__
-extern "C" void th13_browser_replay_request();
+// clang-format off
+EM_JS(void, th13_browser_replay_request, (), {
+    Module["onReplayImportRequest"]?.();
+});
+// clang-format on
 #endif
 
 i32 ApplicationState::replay_count() const { return i32(replay_slots.size()); }
@@ -687,6 +692,7 @@ bool ApplicationState::begin_run() {
     char sht[16];
     std::snprintf(sht, sizeof sht, "pl%02da.sht", character);
     run->battle_sht = sht;
+    run->practice_target = active_practice.target;
     if (cold_replay) {
         pending_replay_stage = nullptr;
         run->restore_after_player_prepare = [this] {
@@ -746,12 +752,12 @@ bool ApplicationState::begin_run() {
                 restore_player = false;
                 restore_player_first = 1;
             }
-            const u32 recorded = replay_take_input();
+            const auto recorded = replay_take_input();
             if (replay_finished) return nullptr;
-            replay_input.update(recorded);
+            replay_input.replay_update(recorded.state, recorded.pressed, recorded.released);
             if (::th13::damage_probe_enabled)
                 std::printf("PB stage=%d f=%d first=%d rec=%u\n", progress.stage, progress.stage_frame,
-                            int(restore_player_first), recorded);
+                            int(restore_player_first), unsigned(recorded.state));
             restore_player_first = 0;
             return &replay_input;
         };
@@ -915,17 +921,18 @@ bool ApplicationState::begin_replay_stage(u32 stage_index, bool stage_transition
     return true;
 }
 
-u32 ApplicationState::replay_take_input() {
-    if (!replay_active || replay_finished || !replay_cursor || !replay_cursor->valid()) return 0;
+ReplayFrame ApplicationState::replay_take_input() {
+    if (!replay_active || replay_finished || !replay_cursor) return {};
+    const bool available = replay_cursor->valid();
     const ReplayFrame frame = replay_cursor->next();
-    if (frame.eof()) {
+    if (!available || frame.eof()) {
         replay_finished = true;
         if (!pause || !pause->open(PauseEntrance::PracticeEnd))
             fail(pause ? pause->error : "Replay end has no overlay");
-        return 0;
+        return {};
     }
     ++replay_consumed;
-    return frame.state;
+    return frame;
 }
 
 bool ApplicationState::apply_destination() {

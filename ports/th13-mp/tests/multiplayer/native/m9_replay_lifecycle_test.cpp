@@ -141,6 +141,7 @@ TEST(replay_roundtrip_seek) {
     CHECK(!player.UsesLegacyStagePositions());
     CHECK(!player.UsesLegacyPickupRewards());
     CHECK(!player.UsesLegacyBossMitigation());
+    CHECK(!player.UsesLegacyEclTargeting());
     auto legacy = wire;
     legacy[4] = ReplayArchive::LegacyVersion;
     ReplayArchive old_player;
@@ -153,6 +154,10 @@ TEST(replay_roundtrip_seek) {
     CHECK(!old_player.UsesLegacyBossMitigation());
     CHECK(old_player.UsesLegacyPickupRewards());
     CHECK_EQ(old_player.FrameCount(), player.FrameCount());
+    legacy[4] = 4;
+    CHECK(old_player.Load(legacy.data(), legacy.size()));
+    CHECK(old_player.UsesLegacyEclTargeting());
+    CHECK(!old_player.UsesLegacyPickupRewards());
     auto quarters = wire;
     quarters[4] = 2;
     ReplayArchive quarter_player;
