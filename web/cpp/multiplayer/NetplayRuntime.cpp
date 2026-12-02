@@ -368,6 +368,9 @@ void NetplayRuntime::NoteInputStarved() {
 }
 
 bool NetplayRuntime::Pump(bool world_ready, std::uint64_t now_ms) {
+#ifdef TH13_NATIVE_ROOM
+    if (configured_ && !local_simulation_) transport_.Pump();
+#endif
     if (!configured_) return true;  // 未配置：静默（单席/本地模式）
     // P3.4：失配是终态（error_ 已含帧号；Error() 优先返回它）。
     if (digest_mismatch_ || transport_lost_) return false;
@@ -409,6 +412,9 @@ bool NetplayRuntime::Pump(bool world_ready, std::uint64_t now_ms) {
 
 bool NetplayRuntime::PumpTerminal(std::uint64_t now_ms) {
     if (!configured_ || local_simulation_ || spectator_) return true;
+#ifdef TH13_NATIVE_ROOM
+    transport_.Pump();
+#endif
     // The room preview also pumps the next run's handshake through here;
     // only a run with simulated frames has a terminal to hand over.
     const auto terminal = core_.LastSimulatedFrame();
