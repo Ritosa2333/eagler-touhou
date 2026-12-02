@@ -18,7 +18,7 @@ import { createSpectatorPlaybackBridge } from '../../../common/browser/spectator
 const game = 'thkkd', protocol = 'eagler-touhou/1', query = new URLSearchParams(location.search), epoch = Number(query.get('runtimeEpoch'));
 const canvas = document.querySelector('canvas'), loading = document.querySelector('#loading'), errorBox = document.querySelector('#error');
 const saveRoot = '/savesthkkd-multiplayer', identity = { protocol, game, epoch, origin: location.origin };
-let core, platform, configured = false, launched = false, roomOwned = false, roomPreview = false, stopping = false, first = false, options = {}, launchSerial, raf = 0, lastTime = null, accumulator = 0, lastDisplay = 0, healthTime = 0, logicFrames = 0, displayFrames = 0, queue = Promise.resolve(), savedQueue = Promise.resolve(), replayBridge, activeReplay, multiplayerPlayback, playbackState, replayHasStepped = false;
+let core, platform, configured = false, launched = false, roomOwned = false, roomPreview = false, stopping = false, first = false, options = { limitPresentationTo60: true, touchEnabled: false }, launchSerial, raf = 0, lastTime = null, accumulator = 0, lastDisplay = 0, healthTime = 0, logicFrames = 0, displayFrames = 0, queue = Promise.resolve(), savedQueue = Promise.resolve(), replayBridge, activeReplay, multiplayerPlayback, playbackState, replayHasStepped = false;
 let networkTimer = 0, networkLast = 0, spectatorBridge, spectatorSaveButton, localEffectFrame = 0, disconnecting = false, stopPromise;
 let liveDisconnect = false;
 const mpSampleKeys = new Uint8Array(256);
@@ -85,18 +85,39 @@ async function stopRuntime(status, fields) {
   stopping = true; launched = false; roomPreview = false; cancelAnimationFrame(raf); raf = 0; clearInterval(networkTimer); networkTimer = 0; spectatorBridge?.stop(); spectatorSaveButton?.remove(); spectatorSaveButton = null; platform?.multiplayerReplay?.invalidate();
   const n = globalThis.__thkkdRuntime?.network; await n?.drain(); n?.close(); globalThis.__thkkdPeerTransport = null; globalThis.__eaglerPeerTransport = null; replayBridge?.close(); replayBridge = null; activeReplay = null; multiplayerPlayback = null; input.replaying = false; input.replayMotion = null; input.clear(); core?._thkkd_stop(); await savedQueue; await sync(false); platform.effects.dispose(); platform.stopAllMusic?.(); await platform.suspend(); emit('exit', { code: status === 'success' ? 0 : 1, status, ...fields }); stopping = false; liveDisconnect = false; netplayState.active = false; publishNetplay();
 }
+function stepFixed60(time, onTick) {
+  if (lastTime === null) lastTime = time;
+  accumulator += Math.min(100, Math.max(0, time - lastTime));
+  lastTime = time;
+  let stepped = false, ticks = 0;
+  while ((launched || roomPreview) && !stopping && !liveDisconnect && accumulator + 1e-7 >= 1000 / 60 && ticks < 4) {
+    ticks++;
+    stepped = true;
+    onTick();
+    accumulator = Math.max(0, accumulator - 1000 / 60);
+  }
+  return stepped;
+}
 function previewFrame(time) {
   if (!roomPreview || launched || stopping) return;
   try {
     display.check();
-    if (!document.hidden && core) {
+    if (document.hidden || !core) {
+      lastTime = null;
+      accumulator = 0;
+      raf = requestAnimationFrame(previewFrame);
+      return;
+    }
+    const stepped = stepFixed60(time, () => {
       input.syncToWasm();
       const result = core._thkkd_step();
       if (result < 0) throw Error(nativeError());
-      if (presentationClock.due(time, options.limitPresentationTo60, true)) {
-        platform.syncVideos();
-        platform.renderer.present(0);
-      }
+    });
+    const limit60 = options.limitPresentationTo60 !== false;
+    if (presentationClock.due(time, limit60, stepped)) {
+      platform.syncVideos();
+      platform.renderer.present(limit60 ? 0 : accumulator / (1000 / 60));
+      loading.textContent = '';
     }
     raf = requestAnimationFrame(previewFrame);
   } catch (error) { fatal(error); }
@@ -235,22 +256,16 @@ function frame(time) {
     const n = __thkkdRuntime.network;
     let stepped = false;
     if (!n.connected || n.localResults) {
-      if (lastTime === null) lastTime = time;
-      accumulator += Math.min(100, Math.max(0, time - lastTime));
-      lastTime = time;
-      let ticks = 0;
-      while (accumulator + 1e-7 >= 1000 / 60 && ticks < 4) {
-        ticks++;
-        stepped = true;
+      stepped = stepFixed60(time, () => {
         if (n.localResults) platform.effects.begin(localEffectFrame);
         input.syncToWasm();
         const result = core._thkkd_step();
         if (result < 0) throw Error(nativeError());
         if (n.localResults) { platform.effects.end(); platform.effects.confirm(localEffectFrame++); }
         if (result === 1 || n.localResults && core._thkkd_word(0xa8ce58) === 10) { void stop(); return; }
-        accumulator = Math.max(0, accumulator - 1000 / 60);
         logicFrames++;
-      }
+      });
+      if (!launched || stopping || liveDisconnect) return;
     }
     if (presentationClock.due(time, options.limitPresentationTo60, stepped)) {
       platform.syncVideos();
@@ -346,18 +361,24 @@ async function command(m) {
       document.body.append(spectatorSaveButton);
     }
     raf = requestAnimationFrame(frame); emit('runtime-info', { renderer: 'WebGL2 Instanced / C++ NativeDisplay', architecture: protocol, version: 'thkkd-multiplayer-1' }); return {};
-  case 'prepare-room':
+  case 'prepare-room': {
     roomOwned = true;
     if (launched) throw Error('房间预览启动状态无效');
     cancelAnimationFrame(raf); raf = 0; roomPreview = false;
+    loading.textContent = '';
+    const limit60 = options.limitPresentationTo60 !== false;
+    platform.renderer.setSmoothing(!limit60);
+    core._thkkd_set_high_refresh(limit60 ? 0 : 1);
     if (core._thkkd_word(0xa8ce58) !== 10) {
       if (core._thkkd_start() < 0) throw Error(nativeError());
     }
-    input.clear(); presentationClock.reset();
-    await platform.suspend();
+    input.clear(); lastTime = null; accumulator = 1000 / 60; presentationClock.reset();
+    if (document.hidden) await platform.suspend();
+    else await platform.resume();
     roomPreview = true;
     raf = requestAnimationFrame(previewFrame);
     return { presented: true };
+  }
   case 'list': return { files: listFiles() };
   case 'read': return { bytes: Array.from(core.FS.readFile(saveRoot + '/' + path(m.path))) };
   case 'write': { const name = path(m.path); if (!Array.isArray(m.bytes) && !(m.bytes instanceof Uint8Array)) throw Error('文件内容无效'); if (m.bytes.length > 64 * 1024 * 1024 || Array.from(m.bytes).some(n => !Number.isInteger(n) || n < 0 || n > 255)) throw Error('文件内容无效'); const full = saveRoot + '/' + name; core.FS.mkdirTree(full.slice(0, full.lastIndexOf('/'))); core.FS.writeFile(full, Uint8Array.from(m.bytes)); await sync(false); return {}; }
@@ -366,7 +387,7 @@ async function command(m) {
   case 'save-multiplayer-replay': { const n = __thkkdRuntime.network, recording = n.spectator || n.recording; if (!recording) throw Error('本次对局还没有录像'); const name = path(m.path); if (!name.endsWith('.thkkdmpr')) throw Error('多人录像使用 .thkkdmpr 扩展名'); const ending = m.ending || (n.spectator ? 'stopped' : n.saveEnding()); const result = m.result !== undefined ? m.result : n.spectator ? null : n.saveResult(); const bytes = await recording.encode(ending, result); core.FS.writeFile(saveRoot + '/' + name, bytes); await sync(false); return { path: name, frames: n.spectator ? n.spectator.status().received : recording.inputs.length }; }
   case 'spectator-playback': { const result = await spectatorBridge.command(m); __thkkdRuntime.network.spectator?.audio(); return result; }
   case 'playback': return getReplay().command({ ...m, ...(m.path !== undefined ? { path: path(m.path) } : {}), ...(m.target !== undefined ? { target: path(m.target) } : {}) });
-  case 'retry-music': if (launched) await platform.resume(); return {};
+  case 'retry-music': if (launched || roomPreview) await platform.resume(); return {};
   case 'return-room':
     roomOwned = true;
     stopping = true; launched = false; roomPreview = false; cancelAnimationFrame(raf); raf = 0; clearInterval(networkTimer); networkTimer = 0;
@@ -379,10 +400,21 @@ async function command(m) {
       publishNetplay();
       replayBridge?.close(); replayBridge = null; activeReplay = null; multiplayerPlayback = null; input.replaying = false; input.replayMotion = null; input.clear(); input.resetRecording();
       core?._thkkd_mp_set_local_results?.(0);
-      core?._thkkd_stop(); await savedQueue; await sync(false); platform.effects.dispose(); platform.stopAllMusic?.(); await platform.suspend();
-      if (!options.replayViewer && core._thkkd_start() < 0) throw Error(nativeError());
+      core?._thkkd_stop(); await savedQueue; await sync(false); platform.effects.dispose(); platform.stopAllMusic?.();
+      loading.textContent = '';
       first = false;
-      if (!options.replayViewer) { roomPreview = true; presentationClock.reset(); raf = requestAnimationFrame(previewFrame); }
+      if (!options.replayViewer) {
+        const limit60 = options.limitPresentationTo60 !== false;
+        platform.renderer.setSmoothing(!limit60);
+        core._thkkd_set_high_refresh(limit60 ? 0 : 1);
+        if (core._thkkd_start() < 0) throw Error(nativeError());
+        if (document.hidden) await platform.suspend();
+        else await platform.resume();
+        roomPreview = true; lastTime = null; accumulator = 1000 / 60; presentationClock.reset();
+        raf = requestAnimationFrame(previewFrame);
+      } else {
+        await platform.suspend();
+      }
       return { presented: !options.replayViewer };
     } finally { stopping = false; }
   case 'network-cancel':
@@ -401,10 +433,11 @@ addEventListener('message', event => {
   queue = queue.then(run).catch(fatal);
 });
 function emitResponse(m, result) { parent.postMessage({ protocol, game, epoch, request: m.request, ...result }, location.origin); }
-for (const [name, down] of [['keydown', true], ['keyup', false]]) addEventListener(name, event => { if (input.keyboard.mapNative(event, down) || input.keyboard.event(event, down)) { event.preventDefault(); } if (down && launched && (!replayBridge?.active || !playbackState?.paused)) void platform?.context.resume(); });
+for (const [name, down] of [['keydown', true], ['keyup', false]]) addEventListener(name, event => { if (input.keyboard.mapNative(event, down) || input.keyboard.event(event, down)) { event.preventDefault(); } if (down && (launched || roomPreview) && (!replayBridge?.active || !playbackState?.paused)) void platform?.resume(); });
+addEventListener('pointerdown', () => { if ((launched || roomPreview) && !document.hidden && (!replayBridge?.active || !playbackState?.paused) && platform?.context.state !== 'running') void platform?.resume(); }, { capture: true });
 const clear = () => { input.clear(); lastTime = null; accumulator = 0; presentationClock.reset(); replayPresentationClock.reset(); };
 addEventListener('blur', clear);
-document.addEventListener('visibilitychange', () => { clear(); if (document.hidden || !launched) void platform?.suspend(); else if (!platform?.playbackPaused) void platform?.resume(); });
+document.addEventListener('visibilitychange', () => { clear(); if (document.hidden || (!launched && !roomPreview)) void platform?.suspend(); else if (!platform?.playbackPaused) void platform?.resume(); });
 addEventListener('pagehide', () => { clear(); launched = false; cancelAnimationFrame(raf); display.dispose(); void sync(false); void platform?.destroy(); });
 
 const initialized = (async () => {
