@@ -165,7 +165,8 @@ export class WorldPresentationInterpolator {
   #index=null;
   #pairs=null;
   #draw=null;
-  reset(){this.#previous=null;this.#current=null;this.#index=null;this.#pairs=null;this.#draw=null;}
+  #backgroundPairs=null;
+  reset(){this.#previous=null;this.#current=null;this.#index=null;this.#pairs=null;this.#draw=null;this.#backgroundPairs=null;}
   capture(snapshot){return this.#capture(snapshot,false);}
   captureOwned(snapshot){return this.#capture(snapshot,true);}
   #capture(snapshot,owned){
@@ -184,7 +185,7 @@ export class WorldPresentationInterpolator {
         pairs.push({index:i,first,last,mask:displayMotionMask(first,last),geometry:canBlendGeometry(first.geometry,last.geometry)});
       }
     }
-    this.#previous=consecutive?current:null;this.#pairs=pairs;this.#index=index;this.#draw=null;
+    this.#previous=consecutive?current:null;this.#pairs=pairs;this.#index=index;this.#draw=null;this.#backgroundPairs=null;
     this.#current=next;return true;
   }
   // The renderer borrows this view synchronously. Only records that move need
@@ -200,23 +201,33 @@ export class WorldPresentationInterpolator {
         records[index]=copy;
       }
       this.#draw={...this.#current,records};
+      const background=this.#current.background,previous=this.#previous.background;
+      if(background&&previous){
+        // Source pairing is invariant across all samples of these two World frames.
+        this.#backgroundPairs=pairDisplayBackground(previous,background);
+        if(this.#backgroundPairs)this.#draw.background=background.map(mesh=>({...mesh,vertices:mesh.vertices.slice()}));
+      }
     }
-    return this.#blend(this.#draw,alpha);
+    if(this.#backgroundPairs)blendDisplayBackground(this.#backgroundPairs,this.#current.background,this.#draw.background,alpha);
+    this.#blendRecords(this.#draw,alpha);
+    return this.#draw;
   }
   sample(alpha){
     checkDisplayPhase(alpha);
     if(!this.#current)return null;
     const output={...this.#current,records:this.#current.records.map(copyDisplaySample)};
     if(alpha!==1)for(const {index} of this.#pairs)output.records[index].presentationInterpolated=true;
-    return this.#blend(output,alpha);
-  }
-  #blend(output,alpha){
-    if(this.#current.background){
-      output.background=structuredClone(this.#current.background);
-      if(alpha!==1&&this.#previous?.background)blendDisplayBackground(this.#previous.background,output.background,alpha);
+    const background=this.#current.background,previous=this.#previous?.background;
+    if(background){
+      output.background=structuredClone(background);
+      const pairs=alpha!==1&&previous?pairDisplayBackground(previous,background):null;
+      if(pairs)blendDisplayBackground(pairs,background,output.background,alpha);
     }
-    if(alpha!==1)for(const pair of this.#pairs)if(pair.mask||pair.geometry)blendDisplayRecord(pair,output.records[pair.index],alpha);
+    if(alpha!==1)this.#blendRecords(output,alpha);
     return output;
+  }
+  #blendRecords(output,alpha){
+    for(const pair of this.#pairs)if(pair.mask||pair.geometry)blendDisplayRecord(pair,output.records[pair.index],alpha);
   }
 }
 
@@ -239,20 +250,23 @@ function backgroundKey(mesh){return JSON.stringify([mesh.presentationId,mesh.ban
 function uniqueBackground(meshes){
   const index=new Map();for(const mesh of meshes){const key=backgroundKey(mesh);index.set(key,index.has(key)?null:mesh);}return index;
 }
-function blendDisplayBackground(previous,current,alpha){
+function pairDisplayBackground(previous,current){
   const before=uniqueBackground(previous),now=uniqueBackground(current);
-  // A background is one camera view. Never mix a snapped tile with interpolated
-  // neighbours. Clip coordinates can cross the near plane; WebGL clips them
-  // after interpolation, keeping shared edges at exactly the same phase.
-  if(before.size!==previous.length||now.size!==current.length||before.size!==now.size)return;
-  for(const mesh of current){
-    const old=before.get(backgroundKey(mesh));
-    if(!old||old.fog.some((value,index)=>index<4&&value!==mesh.fog[index]))return;
+  // Never mix camera phases. Near-plane clipping happens after interpolation.
+  if(before.size!==previous.length||now.size!==current.length||before.size!==now.size)return null;
+  const pairs=new Array(current.length);
+  for(let i=0;i<current.length;++i){
+    const mesh=current[i],old=before.get(backgroundKey(mesh));
+    if(!old||old.fog.some((value,index)=>index<4&&value!==mesh.fog[index]))return null;
+    pairs[i]=old.vertices;
   }
-  for(const mesh of current){
-    const old=before.get(backgroundKey(mesh));
+  return pairs;
+}
+function blendDisplayBackground(previous,current,output,alpha){
+  for(let i=0;i<current.length;++i){
+    const a=previous[i],b=current[i].vertices,vertices=output[i].vertices;
     for(let base=0;base<66;base+=11)for(let component=0;component<4;++component){
-      const index=base+component;mesh.vertices[index]=old.vertices[index]+(mesh.vertices[index]-old.vertices[index])*alpha;
+      const index=base+component;vertices[index]=a[index]+(b[index]-a[index])*alpha;
     }
   }
 }

@@ -1,6 +1,17 @@
 import {fetchResource} from '../resource-fetch.mjs';
 import {argbColor, quadVertices, nativeRecordPriority,applyWorldShake,triangleStripVertices,triangleStripCorners,circleFanVertices,circleLineVertices,ringStripVertices,ringStripCorners,decodeDrawBuffer,nativeQuadColors,selector3QuadVertices} from './draw.mjs';
 import {safeAssetUrl} from '../inspector.mjs';
+import {isSharedWorldRing} from './world-presentation.mjs';
+const indexedRingData=new WeakMap(),expandedRingData=new WeakMap();
+function preparedRing(record,indexed){
+  // An interpolated or shaken ring has different coordinates and is not shared.
+  const pack=indexed?ringStripCorners:ringStripVertices,geometry=record.geometry;
+  if(!isSharedWorldRing(geometry))return pack(record);
+  const cache=indexed?indexedRingData:expandedRingData;
+  let data=cache.get(geometry);
+  if(!data){data=pack(record);cache.set(geometry,data);}
+  return data;
+}
 const scalar=Math.fround;
 const finite=value=>Number.isFinite(value)&&Math.abs(value)<=1048576;
 const unboundedSpriteClamp=Object.freeze([-1048576,-1048576,1048576,1048576]);
@@ -915,7 +926,7 @@ export class WebGlRenderer {
           if(!world||record.mode!==17||record.layer!==6)throw new Error('Invalid original level-up circle-line context');lines.set(record,circleLineVertices(record));
         }else if(record.geometry.kind==='anm-ring'){
           if(!world||!((record.bank===5&&record.layer===17&&(record.mode===9||record.mode===14))||(record.bank===0&&record.layer===4&&record.mode===9)))throw new Error('Invalid original Boss/spell ring context');
-          meshes.set(record,indexed?ringStripCorners(record):ringStripVertices(record));
+          meshes.set(record,preparedRing(record,indexed));
         }else if(record.geometry.kind==='laser-selector3-quad'){
           if(!world)throw new Error('Original selector3 quad requires its actual World draw pass');
           fans.set(record,selector3QuadVertices(record));
