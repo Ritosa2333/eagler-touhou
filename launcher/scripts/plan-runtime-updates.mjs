@@ -2,9 +2,9 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 
-const [base, head, siteManifestFile] = process.argv.slice(2);
-if (![4, 5].includes(process.argv.length) || ![base, head].every(value => /^[a-f0-9]{40}$/.test(value ?? ""))) {
-  throw new Error("Usage: node launcher/scripts/plan-runtime-updates.mjs BASE_COMMIT CANDIDATE_COMMIT [DEPLOYED_SITE_MANIFEST]");
+const [base, head, siteManifestFile, releaseManifestFile] = process.argv.slice(2);
+if (![4, 6].includes(process.argv.length) || ![base, head].every(value => /^[a-f0-9]{40}$/.test(value ?? ""))) {
+  throw new Error("Usage: node launcher/scripts/plan-runtime-updates.mjs BASE_COMMIT CANDIDATE_COMMIT [DEPLOYED_SITE_MANIFEST RELEASE_MANIFEST]");
 }
 
 const git = (...args) => execFileSync("git", args, { encoding: "utf8", cwd: new URL("../../", import.meta.url) });
@@ -48,6 +48,12 @@ const removedGames = Object.keys(previousCatalog.PRODUCT_GAMES)
   .filter(game => !Object.hasOwn(nextCatalog.PRODUCT_GAMES, game));
 const updates = [];
 const publishedGames = siteManifestFile ? JSON.parse(readFileSync(siteManifestFile, "utf8")).games : {};
+const releasedFiles = new Set(releaseManifestFile
+  ? JSON.parse(readFileSync(releaseManifestFile, "utf8")).files.map(file => file.path)
+  : []);
+function isPublishedRuntime(entry) {
+  return typeof entry === "string" && releasedFiles.has(entry.split("?")[0].replace(/^\.\//, ""));
+}
 function resourcePolicy(product) {
   if (!product) return null;
   const {testOnly, buildOptIn, ...policy} = product;
@@ -62,7 +68,8 @@ for (const [game, product] of Object.entries(nextCatalog.PRODUCT_GAMES)) {
   // Once both required variants are published, changing Launcher visibility
   // or the default build selection only requires a frontend refresh.
   const published = publishedGames[game];
-  const variantsPublished = published?.runtime && (!product.multiplayerRuntime || published.multiplayerRuntime);
+  const variantsPublished = isPublishedRuntime(published?.runtime) &&
+    (!product.multiplayerRuntime || isPublishedRuntime(published.multiplayerRuntime));
   const productChanged = variantsPublished
     ? !isDeepStrictEqual(resourcePolicy(previousProduct), resourcePolicy(product))
     : !isDeepStrictEqual(previousProduct, product);
