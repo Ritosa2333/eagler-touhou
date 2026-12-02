@@ -21,6 +21,7 @@ const activeRequests = new Set<AbortController>();
 const readiness = new Map<string, SharedRead<AccountReady | null>>();
 const readyOrigins = new Map<string, {value: AccountReady; until: number}>();
 const publicProfiles = new Map<string, SharedRead<unknown>>();
+const privateReads = new Map<string, SharedRead<unknown>>();
 type PublicProfileEntry = {value: unknown; fetchedAt: number; until: number};
 const publicProfileCache = new Map<string, PublicProfileEntry>();
 const publicProfileMaxAge = 30_000;
@@ -71,6 +72,7 @@ function sharedRead<T>(pending: Map<string, SharedRead<T>>, key: string, load: (
 }
 
 export function cancelAccountRequests() {
+  privateReads.clear();
   for (const controller of activeRequests) controller.abort();
 }
 
@@ -280,7 +282,15 @@ export async function accountRequest<T = unknown>(path: string, body?: Record<st
     return sharedRead(publicProfiles, key, signal => sendAccountRequest(path, undefined,
       {...options, signal, anonymous:true}), options.signal) as Promise<T>;
   }
-  const anonymous = body === undefined && (publicProfile || options.anonymous);
+  if (body !== undefined && path.startsWith('v1/me/cloud-saves/')) privateReads.delete('v1/me/cloud-saves');
+  if (body === undefined && path === 'v1/me/cloud-saves' && !options.query && !options.responseType && !options.anonymous) {
+    return sharedRead(privateReads, path, signal => performAccountRequest(path, undefined, {...options, signal}), options.signal) as Promise<T>;
+  }
+  return performAccountRequest(path, body, {...options, anonymous: body === undefined && (publicProfile || options.anonymous)});
+}
+
+async function performAccountRequest<T>(path: string, body: Record<string, unknown> | FormData | undefined, options: RequestOptions): Promise<T> {
+  const anonymous = body === undefined && options.anonymous;
   const controller = new AbortController();
   const abort = () => controller.abort();
   options.signal?.addEventListener('abort', abort, {once: true});

@@ -22,6 +22,8 @@ npm start
 
 状态页面随 Launcher 发布到 `/uptime/`，反向代理将 `/uptime/summary` 和 `/netplay-stats/` 转发到本服务，关闭这些接口的访问日志。旧页面地址重定向到 `/uptime/`；`/netplay-stats/summary` 与 `/netplay-stats/sample` 保持原接口。代理示例见 [`nginx.conf`](../../launcher/examples/deployment/nginx.conf)。
 
+Cloudflare Worker 使用独立的 Relay 域名读取状态时，该域名也须提供 `/uptime/summary`。从国内直连和海外出口分别请求三个时间范围，核对 JSON 的 `range` 与请求一致。
+
 ## 探测配置
 
 ```json

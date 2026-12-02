@@ -1747,7 +1747,7 @@ test('resource management Back unwinds subpages and confirmations before closing
   assert.equal(f.router.state.location.key,detailKey,'Close skips the whole manager, including its child entry');
 });
 
-test('installation Back dismisses required-resource warnings and the request without leaving the game', async () => {
+test('an import-only installation leads with import and closes without leaving the game', async () => {
   const f=await mountBrowser({initial:'/?game=th07',host:subsetHost(['th07'])});
   const session=api.getTestSession();
   session.installation.plan=async()=>({required:[{id:'data',title:'Game data',ready:false,downloadable:false}],music:{id:'music',title:'Music',ready:false,downloadable:false},languages:[],dataReady:false});
@@ -1755,12 +1755,9 @@ test('installation Back dismisses required-resource warnings and the request wit
   for(const close of ['back','button']) {
     await React.act(async()=>session.requestInstallation({game:'th07',version:'original'}));
     await until(()=>env.document.querySelector('.game-install-dialog'),'installation request opens');
-    const installKey=f.router.state.location.key;
-    await click('.install-resource-actions button:last-child');
-    assert.equal(node('#installRequiredDialog').open,true);
-    await back();
-    assert.equal(node('#installRequiredDialog').open,false);
-    assert.equal(f.router.state.location.key,installKey);
+    assert.equal(node('.install-resource-actions button[data-ui-variant="primary"]').textContent.trim(),'导入');
+    assert.deepEqual([...env.document.querySelectorAll('.install-resource-actions button')].map(button=>button.textContent.trim()),['导入']);
+    assert.ok(node('.install-import-hint').textContent.includes('导入'));
     if(close==='back')await back();else await click('.game-install-dialog .ui-kit-dialog-close');
     await until(()=>!session.getSnapshot().installationJob,'request is dismissed');
     assert.equal(f.router.state.location.key,detailKey);
@@ -3054,7 +3051,7 @@ test('touch coordinate changes do not rebuild unchanged launcher settings', asyn
 });
 
 test('lobby masthead Replay opens the selected multiplayer workspace without creating membership', async () => {
-  const {session, f} = await liveActualDirectory(), directoryBefore = session.directory.getSnapshot();
+  const {session, f, directorySocket} = await liveActualDirectory(), directoryBefore = session.directory.getSnapshot();
   await click('#mastheadMenuToggle');
   const replayItem = node('#watchReplayButton');
   assert.equal(replayItem.getAttribute('role'),'menuitem');
@@ -3062,12 +3059,16 @@ test('lobby masthead Replay opens the selected multiplayer workspace without cre
   await click('#watchReplayButton');
   await until(() => !!env.document.querySelector('.replay-file-browser'), 'independent Replay workspace opens');
   assert.equal(session.getReplays().getSnapshot().productId, 'th06mp');
-  assert.equal(session.directory.getSnapshot(), directoryBefore, 'opening Replay preserves the live directory snapshot');
+  assert.equal(session.directory.getSnapshot().rooms, directoryBefore.rooms, 'opening Replay preserves the room list');
+  assert.equal(session.directory.getSnapshot().leaving, true, 'hidden directory stops its live subscription');
+  assert.equal(directorySocket.readyState, 3);
   assert.equal(session.room.service.getSnapshot().room, null);
   assert.equal(f.sockets.some(socket => new URL(socket.url).searchParams.has('lobby')), false);
   await until(() => session.getRuntime().getSnapshot().launched, 'standalone viewer prepares its Replay engine');
   assert.equal(f.outbound.findLast(message => message.command === 'configure').options.replayViewer, true);
   assert.equal(f.outbound.findLast(message => message.command === 'configure').options.netplayMode, undefined);
+  await click('.replay-workspace-header .replay-back');
+  await until(() => !session.directory.getSnapshot().leaving, 'returning to the lobby resumes its directory');
 });
 
 test('offline lobby masthead Replay opens the selected multiplayer workspace and preserves the lobby', async () => {
@@ -3083,7 +3084,8 @@ test('offline lobby masthead Replay opens the selected multiplayer workspace and
   await click('#watchReplayButton');
   await until(() => !!env.document.querySelector('.replay-file-browser'), 'Replay workspace opens while the directory is offline');
   assert.equal(session.getReplays().getSnapshot().productId, 'th06mp');
-  assert.equal(session.directory.getSnapshot(), directoryBefore, 'opening Replay preserves the offline directory snapshot');
+  assert.equal(session.directory.getSnapshot().rooms, directoryBefore.rooms, 'opening Replay preserves the offline room list');
+  assert.equal(session.directory.getSnapshot().leaving, true);
   assert.equal(session.directory.getSnapshot().selectedProduct, 'th06mp');
   assert.equal(session.room.service.getSnapshot().room, null);
   assert.equal(f.sockets.some(socket => new URL(socket.url).searchParams.has('lobby')), false);

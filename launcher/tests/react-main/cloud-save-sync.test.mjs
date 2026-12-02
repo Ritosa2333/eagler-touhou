@@ -116,6 +116,21 @@ const journal=f=>JSON.parse(f.storage.getItem(journalKey));
 const sessions=f=>f.requests.filter(item=>item.path==='v1/me/cloud-saves/th06/sessions');
 const signal=()=>new AbortController().signal;
 const beforeStart=sync=>sync.beforeStart('th06',signal());
+
+test('one background flush shares its listing across unchanged journals for different games', async () => {
+  const f=environment(), fingerprint=await api.localSaveFingerprint([]);
+  const score12=PRODUCT_GAMES.th12.storage.scoreFile;
+  f.current.products.push({id:'th12',game:'th12',multiplayer:false,files:[score12],requiredFiles:[score12],revision:0});
+  for(const product of ['th06','th12']) f.storage.setItem('eagler-cloud-sync-v1:save:'+product, JSON.stringify({
+    owner:'alice',product,revision:0,fingerprint,verifiedBase:true,runId:crypto.randomUUID(),
+  }));
+  const sync=f.makeSync();
+  await sync.flush();
+  assert.equal(sync.hasLocalPending('th06'),false);
+  assert.equal(sync.hasLocalPending('th12'),false);
+  assert.equal(f.requests.filter(item=>item.path==='v1/me/cloud-saves').length,1);
+  assert.equal(f.uploaded.length,0);
+});
 test('TH17 keeps its local journal without making cloud requests or showing sync prompts', async () => {
   const f = environment(), key = 'eagler-cloud-sync-v1:save:th17';
   const stored = JSON.stringify({owner:'alice',product:'th17',revision:0,fingerprint:'',
