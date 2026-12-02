@@ -141,9 +141,15 @@ struct AudioDevice::Impl {
     bool seek_music(Voice& v,ma_uint64 frame,bool subframe=false){
         // Retail481ee0 recreates its streaming buffer. Recreate the mixer node
         // as well: ma_sound_seek alone retains already decoded cache frames.
+#ifndef __EMSCRIPTEN__
+        if(subframe&&v.music_stream->prepare_subframe()!=MA_SUCCESS)return false;
+        if(v.attached){ma_sound_stop(&v.sound);ma_sound_uninit(&v.sound);v.attached=false;}
+        if(!subframe&&ma_data_source_seek_to_pcm_frame(&v.music_stream->base,frame)!=MA_SUCCESS)return false;
+#else
         if(v.attached){ma_sound_stop(&v.sound);ma_sound_uninit(&v.sound);v.attached=false;}
         if(subframe)v.music_stream->begin_subframe();
         else if(ma_data_source_seek_to_pcm_frame(&v.music_stream->base,frame)!=MA_SUCCESS)return false;
+#endif
         if(!attach(v))return false;ma_sound_set_looping(&v.sound,MA_TRUE);return true;
     }
 #endif

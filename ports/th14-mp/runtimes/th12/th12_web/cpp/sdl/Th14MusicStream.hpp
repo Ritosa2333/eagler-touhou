@@ -5,15 +5,14 @@ namespace th11::sdl {
 // Prefer the published Ogg tracks. Old installations may still have FLAC files
 // mounted under their previous package revision.
 class Th14MusicFile {
-#if defined(_WIN32) && !defined(__EMSCRIPTEN__)
-    // The wide-file Vorbis path uses push decoding, which cannot report
-    // sample length. SDL opens the UTF-8 path and memory decoding keeps
-    // sample counts and loop offsets in the original PCM address space.
+#ifndef __EMSCRIPTEN__
+    // Native streams decode owned compressed bytes. File reads happen when
+    // a track is prepared, before the mixer consumes its PCM frames.
     std::unique_ptr<void, decltype(&SDL_free)> bytes{nullptr, SDL_free};
 #endif
 
     ma_result open(const std::string& path, const ma_decoder_config& config, ma_decoder& decoder) {
-#if defined(_WIN32) && !defined(__EMSCRIPTEN__)
+#ifndef __EMSCRIPTEN__
         std::size_t size = 0;
         bytes.reset(SDL_LoadFile(path.c_str(), &size));
         if (!bytes) return SDL_GetPathInfo(path.c_str(), nullptr) ? MA_IO_ERROR : MA_DOES_NOT_EXIST;
@@ -40,16 +39,37 @@ struct Th14MusicStream {
     ma_decoder* primary;
     const std::vector<u8>& formats;
     const u8* current;
+#ifndef __EMSCRIPTEN__
+    struct PreparedTrack {
+        ma_decoder decoder{};
+        Th14MusicFile file;
+        bool ready=false;
+        ~PreparedTrack(){if(ready)ma_decoder_uninit(&decoder);}
+    };
+    // Keep decoder ownership out of read(). A later control-side seek or
+    // track change retires these compressed sources.
+    std::vector<std::unique_ptr<PreparedTrack>> prepared_tracks;
+    bool initialized=false,exceptional=false;
+#else
     ma_decoder preceding{};
     Th14MusicFile preceding_file;
     bool initialized=false,preceding_ready=false,exceptional=false;
+#endif
     i32 selected=-1;
     u32 physical=0,remaining=0;
 
     static u32 word(const u8* p){u32 v;std::memcpy(&v,p,4);return v;}
     static u16 half(const u8* p){u16 v;std::memcpy(&v,p,2);return v;}
     u32 align()const{return half(current+44);}
-    void close_preceding(){if(preceding_ready)ma_decoder_uninit(&preceding);preceding_ready=false;selected=-1;}
+    void close_preceding(){
+#ifndef __EMSCRIPTEN__
+        prepared_tracks.clear();
+#else
+        if(preceding_ready)ma_decoder_uninit(&preceding);
+        preceding_ready=false;
+#endif
+        selected=-1;
+    }
     u32 subframe_relative()const{
         u32 value=0u-align();if(value>=word(current+28))value+=word(current+24)-word(current+28);return value;
     }
@@ -71,11 +91,67 @@ struct Th14MusicStream {
     void begin_subframe(){
         close_preceding();exceptional=true;physical=subframe_address();remaining=word(current+28)-subframe_relative();
     }
+#ifndef __EMSCRIPTEN__
+    const u8* entry_at(u32 address)const{
+        for(size_t n=0;n+52<=formats.size();n+=52){
+            const auto* entry=formats.data()+n;
+            if(address>=word(entry+16)&&u64(address)<u64(word(entry+16))+word(entry+28))return entry;
+        }
+        return nullptr;
+    }
+    ma_result prepare_subframe(){
+        begin_subframe();
+        prepared_tracks.resize(formats.size()/52);
+        u32 address=physical,bytes=remaining;
+        while(bytes){
+            const auto* entry=entry_at(address);
+            if(!entry||half(entry+44)!=align()||half(entry+34)!=half(current+34)||
+               word(entry+36)!=word(current+36))return MA_INVALID_DATA;
+            const auto index=size_t(entry-formats.data())/52;
+            if(entry!=current&&!prepared_tracks[index]){
+                auto track=std::make_unique<PreparedTrack>();
+                const auto end=std::find(entry,entry+16,u8(0));
+                std::string name(reinterpret_cast<const char*>(entry),size_t(end-entry));
+                const auto dot=name.find_last_of('.');
+                if(dot==std::string::npos)return MA_INVALID_DATA;
+                name.resize(dot);auto path=runtime::asset_path("music/"+name+".ogg");
+                const auto config=ma_decoder_config_init(ma_format_f32,half(entry+34),word(entry+36));
+                const auto result=track->file.open_track(path,config,track->decoder);
+                if(result!=MA_SUCCESS)return result;
+                track->ready=true;prepared_tracks[index]=std::move(track);
+            }
+            const u32 take=std::min(bytes,word(entry+28)-(address-word(entry+16)));
+            if(!take||take%align())return MA_INVALID_DATA;
+            bytes-=take;address+=take;
+        }
+        return MA_SUCCESS;
+    }
+#endif
     ma_result resume_loop(){
-        close_preceding();exceptional=false;
+#ifdef __EMSCRIPTEN__
+        close_preceding();
+#endif
+        exceptional=false;
         return ma_data_source_seek_to_pcm_frame(primary,word(current+24)/align());
     }
     ma_result select(ma_decoder*& decoder,u32& available){
+#ifndef __EMSCRIPTEN__
+        const auto* entry=entry_at(physical);
+        if(!entry)return MA_INVALID_DATA;
+        const auto index=size_t(entry-formats.data())/52;
+        decoder=primary;
+        if(entry!=current){
+            if(index>=prepared_tracks.size()||!prepared_tracks[index])return MA_INVALID_DATA;
+            decoder=&prepared_tracks[index]->decoder;
+        }
+        if(selected!=i32(index)){
+            const auto result=ma_data_source_seek_to_pcm_frame(decoder,(physical-word(entry+16))/align());
+            if(result!=MA_SUCCESS)return result;
+            selected=i32(index);
+        }
+        available=(word(entry+28)-(physical-word(entry+16)))/align();
+        return MA_SUCCESS;
+#else
         for(size_t n=0;n+52<=formats.size();n+=52){const auto* p=formats.data()+n;
             const u32 offset=word(p+16),total=word(p+28);
             if(physical<offset||u64(physical)>=u64(offset)+total)continue;
@@ -97,6 +173,7 @@ struct Th14MusicStream {
             available=(total-(physical-offset))/align();return MA_SUCCESS;
         }
         return MA_INVALID_DATA;
+#endif
     }
     static ma_result read(ma_data_source* source,void* output,ma_uint64 count,ma_uint64* done){
         auto& s=*reinterpret_cast<Th14MusicStream*>(source);*done=0;
