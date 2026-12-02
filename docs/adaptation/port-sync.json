@@ -1764,7 +1764,7 @@
     "th13": {
       "normal": "ports/th13",
       "multiplayer": "ports/th13-mp",
-      "base": "f1f9950310d7ac6cfca5c128dbde3025c082cade",
+      "base": "eee44262b43ab6d56a56bc2d98ea3934463aa924",
       "history": [
         {
           "kind": "manual",
@@ -3413,6 +3413,40 @@
             "ports/th13-mp/web/cpp/game/RunScene.cpp"
           ],
           "note": "同步 Extra 结算覆盖层的 HUD 计分推进与暂停回归。多人版沿用现有场景冻结及回放门。"
+        },
+        {
+          "kind": "manual",
+          "base": "f1f9950310d7ac6cfca5c128dbde3025c082cade",
+          "source": "eee44262b43ab6d56a56bc2d98ea3934463aa924",
+          "targetHead": "40324ef6f26c2c4a42f65375278b17266d13518e",
+          "paths": [
+            "ports/th13-mp/docs/fidelity-map.md",
+            "ports/th13-mp/tests/anm/anm_merged_archive_test.cpp",
+            "ports/th13-mp/tests/audio/audio_music_test.cpp",
+            "ports/th13-mp/tests/ecl/ecl_float_integer_test.cpp",
+            "ports/th13-mp/tests/ui/pause_presentation_test.cpp",
+            "ports/th13-mp/tests/ui/stage_transition_clock_test.cpp",
+            "ports/th13-mp/tests/ui/stage_transition_lifecycle_test.cpp",
+            "ports/th13-mp/tests/ui/trance_overlay_test.cpp",
+            "ports/th13-mp/web/cpp/game/AnmManager.cpp",
+            "ports/th13-mp/web/cpp/game/AnmOverlay.cpp",
+            "ports/th13-mp/web/cpp/game/AnmOverlay.hpp",
+            "ports/th13-mp/web/cpp/game/AnmOverlayRenderer.cpp",
+            "ports/th13-mp/web/cpp/game/EclInterpreter.cpp",
+            "ports/th13-mp/web/cpp/game/RunScene.cpp",
+            "ports/th13-mp/web/cpp/game/StagePresentation.cpp",
+            "ports/th13-mp/web/cpp/game/StagePresentation.hpp",
+            "ports/th13-mp/web/cpp/sdl/Application.cpp",
+            "ports/th13-mp/web/cpp/sdl/ApplicationState.hpp",
+            "ports/th13-mp/web/cpp/sdl/AudioDevice.cpp",
+            "ports/th13-mp/web/cpp/sdl/AudioDevice.hpp",
+            "ports/th13-mp/web/cpp/sdl/BrowserRuntime.cpp",
+            "ports/th13-mp/web/cpp/sdl/GraphicsDevice.cpp",
+            "ports/th13-mp/web/cpp/sdl/GraphicsDevice.hpp",
+            "ports/th13-mp/web/cpp/sdl/StageAssetStager.hpp",
+            "ports/th13-mp/web/cpp/sdl/StageTransitionClock.hpp"
+          ],
+          "note": "同步 ECL 转换、灵界效果、判定圈层次、单席换关录像恢复和 ANM／音频加载。多人锁步继续按确认帧提交音频和控制场景。"
         }
       ]
     },
