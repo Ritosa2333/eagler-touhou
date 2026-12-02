@@ -41,3 +41,33 @@ export const musicFinalShardSize = 150104;
 export const musicShardAssets = Array.from(
   {length: musicShardCount},
   (_, index) => `thbgm-${String(index).padStart(2, '0')}.part`);
+
+const managedMusicPaths = Array.from({length: 8}, (_, index) => '/assets/thbgm-p0' + index + '.part');
+export const isManagedMusicShard = path => managedMusicPaths.includes(path);
+
+export function writeManagedMusic(fs, parts) {
+  if (!parts.length) return;
+  const pieces = new Map(parts);
+  const ordered = managedMusicPaths.map(path => pieces.get(path));
+  if (parts.length !== ordered.length || ordered.some(piece => !piece?.length || piece.length > 8 * 1024 * 1024))
+    throw Error('原版音乐分片不完整或长度错误');
+  const size = ordered.reduce((total, piece) => total + piece.length, 0);
+  if (ordered.some((piece, index) =>
+      piece.length !== Math.floor(size * (index + 1) / ordered.length) - Math.floor(size * index / ordered.length)))
+    throw Error('原版音乐分片长度错误');
+  if (String.fromCharCode(...ordered[0].subarray(0, 4)) !== 'OggS')
+    throw Error('原版音乐格式错误');
+  const stream = fs.open('/assets/thbgm.ogg', 'w');
+  try {
+    for (const piece of ordered) fs.write(stream, piece, 0, piece.length);
+  } finally {
+    fs.close(stream);
+  }
+}
+
+export function assembleInstalledMusic(fs) {
+  const installed = managedMusicPaths.filter(path => fs.analyzePath(path).exists);
+  if (!installed.length) return;
+  writeManagedMusic(fs, installed.map(path => [path, fs.readFile(path)]));
+  for (const path of installed) fs.unlink(path);
+}
