@@ -324,7 +324,7 @@ bool update(const std::array<Input,MaxPlayers>& inputs) {
 eb::Collision bulletCollision(eb::State& state) {
   eb::Collision result=eb::Collision::None;auto& mask=bulletGrazeMasks[state.id];
   for(unsigned s=0;s<options.count;++s)if(operable(s)) {
-    Scope owner(s);auto& p=pilot();const auto c=eb::collide(state,p.px/128.f,p.py/128.f,eb::playerHitboxes[p.character]);
+    Scope owner(s);auto& p=pilot();const auto c=eb::collideGeometry(state,p.px/128.f,p.py/128.f,eb::playerHitboxes[p.character]);
     if(c==eb::Collision::Graze&&!(mask&(1u<<s))){mask|=uint8_t(1u<<s);awardPlayerGraze(p.px/128.f,p.py/128.f);}
     if(c==eb::Collision::Hit&&!dialogue&&p.playerState!=2&&p.playerState!=3&&p.playerState!=4&&!(p.playerFlags&2u)){playerMissCollision();result=c;}
   }

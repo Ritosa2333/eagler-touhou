@@ -981,10 +981,20 @@ void command(Enemy& e, Context& c, int op) {
   case 534:
     runEnemyCallback(e, I(0));
     break;
-  case 509:
-    if (!eb::set(s.extensions, I(1), I(2) != 0, u32(I(3)), I(4), I(5), F(6), F(7)))
+  case 509: {
+    // Retail 4185cf..418663 resolves these operands in script order.
+    // Each operand may read the shared game RNG.
+    const int slot = I(1);
+    const bool concurrent = I(2) != 0;
+    const u32 kind = u32(I(3));
+    const int intA = I(4);
+    const int intB = I(5);
+    const float a = F(6);
+    const float b = F(7);
+    if (!eb::set(s.extensions, slot, concurrent, kind, intA, intB, a, b))
       unsupported[op]++;
     break;
+  }
   case 510:
     clearHostileViewport(true);
     // Native4187b6 sets EBX=convert1/EDI=force0 before428750's vtable call.

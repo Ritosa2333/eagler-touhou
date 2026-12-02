@@ -3,7 +3,11 @@
 #include <eagler/netplay/NetplayCore.hpp>
 #include <eagler/netplay/ConfirmedInputClock.hpp>
 #include <eagler/netplay/NetplaySession.hpp>
+#ifdef TH12_NATIVE_ROOM
+#include <eagler/netplay/NativeStagePeerTransport.hpp>
+#else
 #include <eagler/netplay/BrowserPeerTransport.hpp>
+#endif
 #include <eagler/netplay/AdonisConnection.hpp>
 #include <eagler/netplay/AdonisSpectatorTiming.hpp>
 #include <eagler/netplay/SessionChannel.hpp>
@@ -44,8 +48,13 @@ public:
     // Read-only timeout diagnostics: publisher frontier, transport admission,
     // receiver frontier, and native playback/restore state are distinct.
     std::array<std::uint32_t,21> SpectatorDiagnostics()const{
+#ifdef TH12_NATIVE_ROOM
+        constexpr std::uint32_t spectator_hint=0; // lobby count is owned by the launcher
+#else
+        const auto spectator_hint=std::uint32_t(transport_.HasSpectators());
+#endif
         return {{1u,std::uint32_t(SpectatorPublisherOwner()),spectator_stage_publisher_.Published(),publish_frame_,
-            std::uint32_t(publish_failed_),std::uint32_t(transport_.HasSpectators()),std::uint32_t(transport_.SpectatorState()+1),
+            std::uint32_t(publish_failed_),spectator_hint,std::uint32_t(transport_.SpectatorState()+1),
             std::uint32_t(transport_.Failed()),std::uint32_t(transport_.Disconnected()),std::uint32_t(timing_sent_),
             std::uint32_t(timing_ready_),receive_frame_,std::uint32_t(spectator_frames_.size()),
             std::uint32_t(spectator_stage_playback_.Ready()),spectator_stage_playback_.History().Received(),
@@ -117,7 +126,17 @@ public:
     const std::uint32_t* Status();
     const double* PacingStatistics()const{return pacing_statistics_.data();}
     const std::uint32_t* CalibrationStatus(){return calibration_.Status();}
-    Netplay::BrowserPeerTransport& Transport(){return transport_;}
+    auto& Transport(){return transport_;}
+#ifdef TH12_NATIVE_ROOM
+    bool SpectatorUploadPending()const{return publish_tail_.Pending()||transport_.HasPendingSpectatorReplay();}
+#endif
+    void ShareSpectatorReplay(const std::vector<std::uint8_t>& bytes){
+#ifdef TH12_NATIVE_ROOM
+        transport_.ShareSpectatorReplay(bytes.data(),bytes.size(),false);
+#else
+        Netplay::BrowserPeerTransport::ShareSpectatorReplay(bytes.data(),bytes.size());
+#endif
+    }
     // Transport-free deterministic test lane; still uses the real gate/core.
     Netplay::SessionPacket Hello()const{return gate_.BuildPacket(Netplay::SessionPhase::Hello);}
     Netplay::SessionPacket Ready()const{return gate_.BuildPacket(Netplay::SessionPhase::Ready);}
@@ -140,7 +159,11 @@ private:
     Netplay::ConfirmedInputClock capture_clock_;
     std::uint64_t capture_now_us_=0;
     bool capture_ui_=false;
+#ifdef TH12_NATIVE_ROOM
+    Netplay::NativeStagePeerTransport transport_{"th12mp"};
+#else
     Netplay::BrowserPeerTransport transport_;
+#endif
     Netplay::AdonisConnection calibration_{transport_};
     Netplay::SessionChannel channel_{calibration_};
     std::uint64_t base_session_=0,now_ms_=0,initial_wait_=0,spectator_deadline_=0;

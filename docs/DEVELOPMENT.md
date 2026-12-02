@@ -16,9 +16,32 @@ node ports/th12-mp/scripts/check-sdl-multiplayer-browser.mjs
 
 依赖与数据准备见 [SDL3 指南](../portable/sdl/README.md)，同步来源按 [目录维护流程](../../../docs/adaptation/port-sync.md) 登记。
 
+<a id="windows-桌面构建"></a>
+
+## 原生桌面构建
+
+Windows 与 Linux 使用[普通版的 SDL3 与 FreeType 构建参数](../../th12/docs/DEVELOPMENT.md#构建与输出)，将源码目录设为 `ports/th12-mp`。非 Web、非 Switch 的 SDL 宿主接入共用原生房间传输，另需 libdatachannel、nlohmann_json、OpenSSL 和支持 HTTPS、threadsafe 的 libcurl 8.12 以上版本。可用 `TH12_LIBDATACHANNEL_SOURCE` 指向含依赖子模块的 libdatachannel 源码目录。Windows x64 验证构建使用 MinGW-w64 UCRT64 和 `TH12_STATIC_RUNTIME=OFF`。两端通过 `NativeRuntime` 组件安装到 `bin/`。
+
+依赖已安装或由 SDK 导出 CMake 包时，可通过 `CMAKE_PREFIX_PATH` 指定位置：
+
+```sh
+cmake -S ports/th12-mp -B /tmp/th12-mp-build -DTH12_BUILD_SDL_HOST=ON -DCMAKE_PREFIX_PATH=/path/to/native-sdk
+cmake --build /tmp/th12-mp-build --target touhou12
+```
+
+Linux 程序名为 `touhou12`，Windows 为 `touhou12.exe`。`--room FILE` 接收房间会话文件。JSON 的 `setup` 使用 `multiplayerSetupWords` 生成的配置字，`relay` 提供本局地址，观战另传 `spectator` 客户端 ID。观战用 Space 暂停或继续，左右键跳转，End 回到直播，Esc 返回标题。[Windows 联机实测](../../../archive/th12-windows-native-20261128/README.md#双人房间与观战)
+
+同一份真实多人录像在 Windows 与 Linux 的 2,751 个输入游标、关卡和分数逐项一致。Linux 还通过双人 RTC、迟加入观战、退房及进程退出，图形使用离屏软件渲染、音频使用 dummy。[跨平台回放与 Linux 房间](../../../archive/native-platform-audit-20261130/README.md#th12-linux-联机入口)
+
+`--replay FILE` 从本地路径打开多人录像，默认按 60 Hz 播放，`--uncapped` 每次呈现推进一个逻辑步并跳过等待。可用 `--frame-times FILE` 将耗时、实战标记、输入游标及原始计分写入独立的 CSV。回放到末帧后核对实际计分与存档计分，并返回退出码。
+
+```powershell
+& 'C:/build/th12-mp/touhou12.exe' --data-dir 'C:/Games/th12' --save-dir 'C:/local-saves/th12-mp' --replay 'C:/replays/th12_mp_01.rpy' --uncapped --frame-times 'C:/reports/th12-mp.csv'
+```
+
 ## 局次、旁观与结算
 
-多人输入规则版本为 7。菜单按席位维护按下边沿与释放状态，队友持续射击时其他席位可以确认。R 经暂停菜单建立新局，普通游戏中的 R 沿本局继续。录像记录生效后的原生输入，按录制程序的构建身份校验。
+多人输入规则版本为 8。菜单按席位维护按下边沿与释放状态，队友持续射击时其他席位可以确认。R 经暂停菜单建立新局，普通游戏中的 R 沿本局继续。录像记录生效后的原生输入。Web 播放按录制程序的构建身份校验。原生离线播放校验多人录像格式、玩法版本和 ABI。
 
 每次重开更新旁观局次与 seed，从新的原生 Replay 关头重建。玩家历史按连续确认前沿发布，发送受阻时延后发送，结算时由共用尾包保存器排空本局输入和结束标记。旁观暂停位置与玩家结算分别推进。
 
