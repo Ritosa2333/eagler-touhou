@@ -224,6 +224,22 @@ assert.doesNotMatch(patched, /third/);
 assert.match(patched, /\t8;1;0;标题\n\t8;1;1;名字/);
 assert.match(patched, /\t3;0;0;untouched/);
 
+const legacyDialogue = Buffer.from("entry 0\n@108\n\t3;0;0;first\n\t3;0;1;second\n\t4;400\n");
+const longDialogue = { "0": { "108_0": { lines: [
+  "Dialogue.\x14" + "Translator note. ".repeat(20),
+  "a".repeat(245) + "界" + "b".repeat(10)
+] } } };
+for (const version of [6, 7]) {
+  const [header, time, first, second, wait] = patchThmsgDump(legacyDialogue, longDialogue, version).toString("utf8").split("\n");
+  assert.deepEqual([header, time, first, second, wait], [
+    "entry 0", "@108", "\t3;0;0;Dialogue.", "\t3;0;1;" + "a".repeat(245), "\t4;400"
+  ]);
+  const exactLimit = "a".repeat(244) + "界";
+  const boundary = { "0": { "108_0": { lines: [exactLimit, exactLimit + "b"] } } };
+  assert.equal(patchThmsgDump(legacyDialogue, boundary, version).toString("utf8"),
+    `entry 0\n@108\n\t3;0;0;${exactLimit}\n\t3;0;1;${exactLimit}\n\t4;400\n`);
+}
+
 // TH08 msg08: regular dialogue is op-16 auto lines grouped into time_index
 // boxes split by op 4/15; op 3 remains the side/line-numbered boss-intro hard
 // line; op 8 has no MSG_TH08 opcode entry upstream and must pass through.
