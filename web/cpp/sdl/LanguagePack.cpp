@@ -22,6 +22,13 @@ bool safe_relative(std::string_view name) {
 bool language_asset_allowed(std::string_view base) {
     return safe_relative(base) && (suffix(base, ".anm") || suffix(base, ".png"));
 }
+bool language_message_allowed(std::string_view name) {
+    if (name.size() == 9 && name.substr(0, 2) == "st" && name[2] == '0' && name[3] >= '1' && name[3] <= '7' &&
+        name[4] >= 'a' && name[4] <= 'd' && suffix(name, ".msg"))
+        return true;
+    return name.size() == 7 && name[0] == 'e' && name[1] >= '0' && name[1] <= '9' && name[2] >= '0' && name[2] <= '9' &&
+           suffix(name, ".msg");
+}
 bool language_texture_allowed(std::string_view name) { return language_asset_allowed(name) && suffix(name, ".png"); }
 std::string language_asset_path(std::string_view base) { return std::string("/thcrap/th13/") + std::string(base); }
 std::string language_texture_path(std::string_view name) { return language_asset_path(name); }

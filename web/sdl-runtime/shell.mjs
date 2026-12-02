@@ -11,7 +11,7 @@ const runtimeBuild = {version: 'development-incomplete', completeGame: false};
 const game = 'th13', protocol = 'eagler-touhou/1', query = new URLSearchParams(location.search), canvas = document.querySelector('canvas'), $ = s => document.querySelector(s);
 const epoch = Number(query.get('runtimeEpoch'));
 const validEpoch = Number.isSafeInteger(epoch) && epoch > 0;
-let core, launched = false, first = false, stopping = false, options = {}, music = true, queue = Promise.resolve();
+let core, launched = false, first = false, stopping = false, options = {}, practiceLanguage = 'lang_zh-hans', music = true, queue = Promise.resolve();
 const emit = (event, fields = {}) => parent.postMessage({protocol, game, epoch, event, ...fields}, location.origin);
 let canvasBox = null;
 const invalidateCanvasBox = () => { canvasBox = null; };
@@ -25,7 +25,7 @@ const keyboard = createBrowserKeyboard({
     game,
     epoch,
     origin: location.origin,
-    ready: () => launched && !document.hidden && !stopping,
+    ready: () => launched && !document.hidden && !stopping && !document.getElementById('th13-practice')?.open,
     reset: clearKeyboard,
   },
   accept: code => !!scanCodes[code],
@@ -181,6 +181,7 @@ async function stop() {
   if (stopping) return;
   stopping = true;
   try {
+    document.getElementById('th13-practice')?.close();
     core._th13_loop_stop();
     closeAudio();
     launched = false;
@@ -196,28 +197,99 @@ function sanitizePath(value) {
   return name;
 }
 
+function practiceKey(event, down) {
+  if (!options.thpracEnabled || (event.code !== 'KeyP' && !/^[pP]$/.test(event.key))) return false;
+  const dialog = document.getElementById('th13-practice');
+  if (down && !event.repeat && dialog && !dialog.open) {
+    clearKeyboard();
+    core._th13_touch_cancel();
+    core._th13_loop_pause(1);
+    document.documentElement.dataset.browserPracticeOpen = 'true';
+    dialog.showModal();
+  }
+  return true;
+}
+
 function syncPracticePanel() {
   let dialog = document.getElementById('th13-practice');
-  if (!options.thpracEnabled) {
-    if (dialog instanceof HTMLDialogElement) dialog.close();
+  if (!options.thpracEnabled || dialog?.lang !== practiceLanguage) {
+    dialog?.close();
     dialog?.remove();
+    dialog = null;
+  }
+  if (!options.thpracEnabled) {
     core?._th13_practice_set?.(0, 0, -1, -1, -1, -1);
     return;
   }
   if (dialog) return;
+  const language = practiceLanguage === 'lang_zh-hans' ? 'zh' : practiceLanguage === 'ja' ? 'ja' : 'en';
+  const labels = {
+    zh: ['起始关卡', '按所选模式', '第 {n} 关', '残机', '灵击', '灵力', '灵界槽', '应用到下一局', '关闭',
+      '练习点', '关卡开头', '阶段', '显示对话'],
+    ja: ['開始ステージ', '選択したモードに従う', 'ステージ {n}', '残機', 'ボム', 'パワー', '霊界ゲージ',
+      '次のプレイに適用', '閉じる', '練習地点', 'ステージ開始', 'フェーズ', '会話を表示'],
+    en: ['Starting stage', 'Follow selected mode', 'Stage {n}', 'Lives', 'Bombs', 'Power', 'Trance', 'Apply to next run',
+      'Close', 'Practice checkpoint', 'Stage start', 'Phase', 'Show dialogue'],
+  }[language];
   dialog = document.createElement('dialog');
   dialog.id = 'th13-practice';
+  dialog.lang = practiceLanguage;
+  dialog.setAttribute('aria-label', 'thprac');
+  const form = document.createElement('form');
+  form.method = 'dialog';
+  const title = document.createElement('p');
+  title.textContent = 'thprac';
+  const stageLabel = document.createElement('label');
+  stageLabel.textContent = labels[0];
   const section = document.createElement('select');
-  const none = document.createElement('option');
-  none.value = '0';
-  none.textContent = '不传送';
-  section.append(none);
-  for (const item of practiceSections) {
-    const option = document.createElement('option');
-    option.value = String(item.id);
-    option.textContent = `${item.stage}-${item.group}-${item.index} ${item.zh}`;
-    section.append(option);
+  section.id = 'th13-practice-stage';
+  section.append(new Option(labels[1], '0'));
+  for (let stage = 1; stage <= 7; stage++) {
+    const item = practiceSections.find(section => section.stage === stage);
+    section.append(new Option(stage === 7 ? 'Extra' : labels[2].replace('{n}', stage), String(item.id)));
   }
+  stageLabel.append(section);
+  form.append(title, stageLabel);
+  const targetLabel = document.createElement('label');
+  targetLabel.textContent = labels[9];
+  const target = document.createElement('select');
+  target.id = 'th13-practice-target';
+  targetLabel.append(target);
+  const phaseLabel = document.createElement('label');
+  phaseLabel.textContent = labels[11];
+  const phase = document.createElement('select');
+  phase.id = 'th13-practice-phase';
+  phaseLabel.append(phase);
+  const dialogueLabel = document.createElement('label');
+  dialogueLabel.textContent = labels[12];
+  const dialogue = document.createElement('input');
+  dialogue.id = 'th13-practice-dialogue';
+  dialogue.type = 'checkbox';
+  dialogueLabel.append(dialogue);
+  form.append(targetLabel, phaseLabel, dialogueLabel);
+
+  const syncTarget = () => {
+    const checkpoint = practiceSections.find(item => item.id === Number(target.value));
+    phase.replaceChildren();
+    for (let n = 0; n <= (checkpoint?.phases ?? 0); n++) {
+      phase.append(new Option(String(n + 1), String(n)));
+    }
+    phaseLabel.hidden = !checkpoint?.phases;
+    dialogue.checked = false;
+    dialogueLabel.hidden = !checkpoint?.dialogue;
+  };
+  const syncStage = () => {
+    const stage = practiceSections.find(item => item.id === Number(section.value))?.stage;
+    target.replaceChildren(new Option(labels[10], '0'));
+    for (const item of practiceSections.filter(item => item.stage === stage)) {
+      target.append(new Option(item[language], String(item.id)));
+    }
+    targetLabel.hidden = !stage;
+    syncTarget();
+  };
+  section.addEventListener('change', syncStage);
+  target.addEventListener('change', syncTarget);
+  syncStage();
   const field = (id, label, max, value) => {
     const input = document.createElement('input');
     input.id = id;
@@ -225,35 +297,37 @@ function syncPracticePanel() {
     input.min = '0';
     input.max = String(max);
     input.value = String(value);
+    input.required = true;
     const caption = document.createElement('label');
     caption.textContent = label;
     caption.append(input);
-    dialog.append(caption);
+    form.append(caption);
     return input;
   };
-  const title = document.createElement('p');
-  title.textContent = 'thprac';
-  dialog.append(title, section);
-  const life = field('th13-practice-life', '残机', 8, 8);
-  const bomb = field('th13-practice-bomb', '灵击', 8, 8);
-  const power = field('th13-practice-power', '灵力', 400, 400);
+  const life = field('th13-practice-life', labels[3], 8, 8);
+  const bomb = field('th13-practice-bomb', labels[4], 8, 8);
+  const power = field('th13-practice-power', labels[5], 400, 400);
+  const trance = field('th13-practice-trance', labels[6], 600, 200);
   const applyButton = document.createElement('button');
-  applyButton.type = 'button';
-  applyButton.textContent = '应用练习';
-  applyButton.addEventListener('click', () => {
-    core?._th13_practice_set?.(1, Number(section.value) || 0, Number(life.value), Number(bomb.value), Number(power.value), 200);
-    if (dialog instanceof HTMLDialogElement) dialog.close();
+  applyButton.type = 'submit';
+  applyButton.textContent = labels[7];
+  form.addEventListener('submit', () => {
+    const checkpoint = Number(target.value);
+    core._th13_practice_set(1, checkpoint || Number(section.value), life.valueAsNumber, bomb.valueAsNumber,
+      power.valueAsNumber, trance.valueAsNumber, checkpoint, Number(phase.value), Number(dialogue.checked));
   });
   const close = document.createElement('button');
   close.type = 'button';
-  close.textContent = '关闭';
-  close.addEventListener('click', () => { if (dialog instanceof HTMLDialogElement) dialog.close(); });
-  dialog.append(applyButton, close);
-  document.body.append(dialog);
-  addEventListener('keydown', event => {
-    if (!options.thpracEnabled || (event.key !== 'p' && event.key !== 'P') || event.repeat) return;
-    if (dialog instanceof HTMLDialogElement && !dialog.open) dialog.showModal();
+  close.textContent = labels[8];
+  close.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => {
+    delete document.documentElement.dataset.browserPracticeOpen;
+    clearKeyboard();
+    if (launched && !stopping) core._th13_loop_pause(+document.hidden);
   });
+  form.append(applyButton, close);
+  dialog.append(form);
+  document.body.append(dialog);
 }
 
 function apply() {
@@ -291,16 +365,18 @@ async function command(m) {
       if (launched) throw Error('不能配置正在运行的游戏');
       if (!['ogg', 'none'].includes(m.music)) throw Error('不支持的音乐模式');
       options = m.options || {};
+      practiceLanguage = m.language || 'lang_zh-hans';
       music = m.music === 'ogg';
       for (const r of [...(m.sharedResources || []), ...(m.runtimeResources || []), ...(m.resources || [])]) await resource(r);
-      if (m.runtimePack) await installLanguagePack(core, m.runtimePack, game);
+      await installLanguagePack(core, m.runtimePack, game);
       apply();
       return {};
     case 'resources':
       for (const r of m.resources || []) await resource(r);
       return {};
     case 'keyboard':
-      if (launched && !document.hidden && !stopping) keyboard.event(m, !!m.down, 'hosted');
+      if (launched && !document.hidden && !stopping && !practiceKey(m, !!m.down) &&
+          !document.getElementById('th13-practice')?.open) keyboard.event(m, !!m.down, 'hosted');
       return {};
     case 'keyboard-clear':
       clearKeyboard();
@@ -310,7 +386,7 @@ async function command(m) {
       return {};
     case 'direct-touch': {
       if (m.type === 'cancel') { core._th13_touch_cancel(); return {}; }
-      if (!launched || document.hidden || stopping || !options.touchEnabled ||
+      if (!launched || document.hidden || stopping || !options.touchEnabled || document.getElementById('th13-practice')?.open ||
           !['down', 'move', 'up'].includes(m.type) || ![m.x, m.y, m.id].every(Number.isFinite)) return {};
       const b = canvas.getBoundingClientRect();
       if (b.width && b.height) core._th13_touch(({down: 0, move: 1, up: 2})[m.type], m.id,
@@ -445,7 +521,7 @@ document.addEventListener('visibilitychange', () => {
   if (launched) {
     clearKeyboard();
     core?._th13_touch_cancel();
-    core?._th13_loop_pause(+document.hidden);
+    core?._th13_loop_pause(+(document.hidden || !!document.getElementById('th13-practice')?.open));
   }
 });
 window.addEventListener('blur', () => {
@@ -455,7 +531,7 @@ window.addEventListener('blur', () => {
 
 for (const [event, type] of [['pointerdown', 0], ['pointermove', 1], ['pointerup', 2], ['pointercancel', 2]]) {
   canvas.addEventListener(event, e => {
-    if (!launched || !options.touchEnabled || e.pointerType === 'mouse') return;
+    if (!launched || !options.touchEnabled || document.getElementById('th13-practice')?.open || e.pointerType === 'mouse') return;
     e.preventDefault();
     if (type === 0) canvas.setPointerCapture(e.pointerId);
     const b = canvas.getBoundingClientRect();
@@ -466,6 +542,11 @@ for (const [event, type] of [['pointerdown', 0], ['pointermove', 1], ['pointerup
 
 for (const event of ['keydown', 'keyup']) window.addEventListener(event, e => {
   if (!launched || e.altKey || e.metaKey) return;
+  if (practiceKey(e, event === 'keydown')) {
+    e.preventDefault();
+    return;
+  }
+  if (document.getElementById('th13-practice')?.open) return;
   if (keyboard.mapNative(e, event === 'keydown')) {
     e.preventDefault();
     e.stopImmediatePropagation();

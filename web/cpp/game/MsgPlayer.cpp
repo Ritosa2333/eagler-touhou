@@ -297,7 +297,8 @@ MsgPlayer::Flow MsgPlayer::execute(u8 opcode, const u8* args, u32 arg_bytes, con
         MsgLine line;
         line.text_cp932 = decoded;
         const u8* raw = reinterpret_cast<const u8*>(decoded.data());
-        line.text_utf8 = cp932_to_utf8(raw, u32(decoded.size()));
+        const bool utf8 = msg_has_utf8_marker(decoded);
+        line.text_utf8 = utf8 ? decoded.substr(kMsgUtf8Marker.size()) : cp932_to_utf8(raw, u32(decoded.size()));
 
         if (line_index_ == 0 && block_open_ == 0) {
             state_.lines.clear();
@@ -307,6 +308,11 @@ MsgPlayer::Flow MsgPlayer::execute(u8 opcode, const u8* args, u32 arg_bytes, con
         }
         line.block = state_.block;
         u32 len = u32(std::strlen(decoded.c_str()));
+        if (utf8) {
+            len = 0;
+            for (const unsigned char byte : line.text_utf8)
+                if ((byte & 0xc0) != 0x80) len += (byte & 0x80) ? 2 : 1;
+        }
         u32 align_width = len > 0 ? ((len * 8) & 0xfffffff0u) : 0;
         float calc_w = float(align_width) - 28.0f;
         if (calc_w > state_.bubble_width) {

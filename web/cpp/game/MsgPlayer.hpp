@@ -3,6 +3,7 @@
 #include "Types.hpp"
 
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace th13 {
@@ -26,6 +27,11 @@ private:
 };
 
 std::string msg_decrypt_text(const u8* args, u32 arg_bytes);
+inline constexpr std::string_view kMsgUtf8Marker = "\xef\xbb\xbf";
+
+inline bool msg_has_utf8_marker(std::string_view text) {
+    return text.substr(0, kMsgUtf8Marker.size()) == kMsgUtf8Marker;
+}
 std::string cp932_to_utf8(const u8* data, u32 size);
 bool build_cp932_font_mapping(std::vector<u8>& out);
 
