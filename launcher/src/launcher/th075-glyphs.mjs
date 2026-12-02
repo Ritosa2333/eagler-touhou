@@ -1,6 +1,22 @@
-// The original uses Windows text rendering. Build its GG75 bitmap bank with
-// the importing device's Japanese font. Each atlas read covers 64 glyphs.
-export async function createTh075GlyphBank(signal) {
+const deviceFonts = '"MS Gothic", "Hiragino Kaku Gothic ProN", "Noto Sans CJK JP", sans-serif';
+
+export async function createTh075GlyphBank(signal, loadFont) {
+  for (const name of ['msgothic.ttc', 'unifont.otf']) {
+    signal?.throwIfAborted();
+    const blob = await loadFont(name);
+    if (!blob) continue;
+    const face = new FontFace('Th075Import-' + crypto.randomUUID(), await blob.arrayBuffer());
+    try {await face.load();} catch {signal?.throwIfAborted(); continue;}
+    signal?.throwIfAborted();
+    document.fonts.add(face);
+    try {return await renderGlyphBank('"' + face.family + '", ' + deviceFonts, signal);}
+    finally {document.fonts.delete(face);}
+  }
+  return renderGlyphBank(deviceFonts, signal);
+}
+
+// GG75 holds rasterized glyphs at the five sizes used by the game.
+async function renderGlyphBank(fontFamily, signal) {
   const decoder = new TextDecoder('shift_jis', {fatal: true}), glyphs = new Map();
   function include(bytes) {
     let text;
@@ -24,7 +40,7 @@ export async function createTh075GlyphBank(signal) {
   for (const height of sizes) {
     const cell = height * 2;
     canvas.width = cell * 8; canvas.height = cell * 8;
-    ctx.font = height + 'px "MS Gothic", "Hiragino Kaku Gothic ProN", "Noto Sans CJK JP", sans-serif';
+    ctx.font = height + 'px ' + fontFamily;
     ctx.textBaseline = 'top';
     for (let i = 0; i < entries.length; i += 64) {
       signal?.throwIfAborted();

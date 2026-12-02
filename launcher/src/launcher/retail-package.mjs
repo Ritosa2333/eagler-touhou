@@ -206,7 +206,9 @@ export async function createRetailPackage({game, expected, inputs, fontTargets =
   if (game === 'th075') {
     const {th075Data, th075MusicTracks} = await import('./th075-retail.mjs');
     const {createTh075GlyphBank} = await import('./th075-glyphs.mjs');
-    th075 = await th075Data(archive, archives.get('th075b.dat'), createTh075GlyphBank, signal, onDataProgress);
+    const glyphBank = signal => createTh075GlyphBank(signal, async name =>
+      await read(name, 64 * MiB) ?? await loadFont?.('/' + name));
+    th075 = await th075Data(archive, archives.get('th075b.dat'), glyphBank, signal, onDataProgress);
     const soundtrack = await read('th075bgm.dat', limits['th075bgm.dat']);
     if (soundtrack) tracks075 = await th075MusicTracks(soundtrack);
   }
