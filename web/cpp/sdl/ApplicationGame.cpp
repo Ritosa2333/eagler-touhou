@@ -296,7 +296,8 @@ bool ApplicationState::request_extra_results() {
 }
 
 bool ApplicationState::restart_run() {
-    if (multiplayer::session.Active() && !multiplayer::session.Simulating()) return return_to_title();
+    if (multiplayer::session.Active() && !multiplayer::session.Simulating() && !mp_history_playback)
+        return return_to_title();
     stage_transition_loading = false;
     stage_transition_active = false;
     stage_startup_age = -1;
