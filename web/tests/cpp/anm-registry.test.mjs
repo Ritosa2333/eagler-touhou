@@ -55,3 +55,37 @@ test('TH17 animation registry matches original parent/child pause, interrupts, d
   assert.equal(c.anm_registry_retire(registry,instances[8].vm),1);m.call(0x476620,{args:[instances[8].handle]});for(let alternate=0;alternate<2;alternate++){assert.equal(c.anm_registry_update(registry,alternate,1),1);m.call(alternate?0x475940:0x475830,{ecx:manager});}compareOrder();for(let i=0;i<24;i++){const native=m.call(0x476a60)>>>0,vm=c.anm_registry_allocate(registry);assert.equal(c.anm_registry_slot(registry,vm),m.u32(native+0x53c),'deletion reuse '+i);checks++;}report('anm-registry-lifecycle',{passed:true,checks,initialInstances:96,originalFunctions:['0x4767e0','0x476820','0x476510','0x475830','0x475940','0x475ba0','0x475a60','0x475f00','0x476620'],scope:'Parent/child tree order, recursive visibility pause, immediate-child interrupt propagation, two update groups, layer remapping and queues, recursive retirement and deferred destruction and subsequent reuse. Instances intentionally have stopped script cursors; real ANM binding and child spawning need their own integration verification.'});}
  finally{c.anm_registry_delete(registry);m.close();}
 });
+test('TH17 bulk retirement removes cross-group children before their draw slots are reused',async()=>{
+ const c=await core(),registry=c.anm_registry_create();
+ const layer=38,alternate=4,capacity=16383;
+ const live=()=>Array.from({length:c.anm_registry_layer_count(registry,layer)},(_,i)=>
+  c.anm_registry_layer_handle(registry,layer,i)>>>0);
+ const create=(ordering)=>{
+  const vm=c.anm_registry_allocate(registry),view=new DataView(c.memory.buffer);
+  const visual=c.anm_vm_visual(vm);
+  view.setInt32(visual+8,layer,true);
+  return {vm,visual,handle:c.anm_registry_submit(registry,vm,ordering)>>>0};
+ };
+ try{
+  const root=create(0),first=create(alternate);
+  const children=Array.from({length:capacity+4},()=>create(alternate));
+  const last=create(alternate);
+  for(const child of children)assert.equal(c.anm_registry_attach(registry,child.vm,root.vm),1);
+  assert.ok(children.some(child=>c.anm_registry_slot(registry,child.vm)===capacity));
+  assert.equal(c.anm_registry_update(registry,1,1),1);
+  assert.deepEqual(live(),[first.handle,...children.map(child=>child.handle),last.handle]);
+
+  new DataView(c.memory.buffer).setUint32(root.visual+4,0x20,true);
+  assert.equal(c.anm_registry_update(registry,0,1),1);
+  const reused=create(alternate);
+  new DataView(c.memory.buffer).setUint32(reused.visual+4,0x8000,true);
+  assert.equal(reused.vm,children[capacity-3].vm,'The freed pool slot is reused before the next alternate update');
+  for(const child of children)assert.equal(c.anm_registry_find(registry,child.handle),0);
+  assert.deepEqual(live(),[first.handle,last.handle]);
+  assert.equal(c.anm_registry_release(registry,last.vm,0),1);
+  assert.deepEqual(live(),[first.handle],'Compaction updates the surviving entry indices');
+
+  assert.equal(c.anm_registry_update(registry,1,1),1);
+  assert.deepEqual(live(),[first.handle,reused.handle]);
+ }finally{c.anm_registry_delete(registry);}
+});

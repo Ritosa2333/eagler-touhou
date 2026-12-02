@@ -16,11 +16,24 @@ class StageScene final:public StageScriptWorld {
     const StageResource& file;AnmManager& animations;AnmEnvironment& environment;StageSceneServices& services;i32 bank;
     std::vector<AnmVm> primitives;std::array<AnmVm,8> embedded;std::vector<u8> object_flags;std::vector<i16> instance_flags;
     std::array<std::vector<u32>,256> layer_instances;
+    std::vector<StageVisibility::Bounds> stage_bounds;
+    // Visibility depends only on the static STD and the camera transform.
+    // Remember recent exact transforms across layer passes and rewinds.
+    struct VisibilityCache {
+        std::array<u32,41> key{};
+        std::array<u32,2> origin{};
+        u32 distance=0;
+        std::vector<u8> entries;
+        bool valid=false;
+    };
+    std::array<VisibilityCache,4> visibility_cache;
+    unsigned next_visibility_cache=0;
+    std::vector<u8>& visibility_for(const AnmCamera&,const GraphicsViewport&,Vec2);
     bool initialized=false,deforming=false;float rate=1;Vec3 view_direction{};
     bool bind(AnmVm&,i32);bool fail(const std::string&);
     bool clear_color(u32)override;bool animation(u32,i32,i32)override;
     bool deformation(i32,i32)override;bool object_interrupt(i32)override;
-    bool draw_layer(AnmRenderer&,ZunGraphics&,i32,const AnmCamera&,const StageVisibility&);
+    bool draw_layer(AnmRenderer&,ZunGraphics&,i32,const AnmCamera&,const StageVisibility&,std::vector<u8>&);
 public:
     StageScript script;std::string error;u32 color=0,frames=0,drawn_instances=0,culled_instances=0,drawn_primitives=0;
     bool draw_objects=true;
