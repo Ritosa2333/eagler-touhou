@@ -24,18 +24,26 @@ type StatisticsView = {owner?: string; local?: LocalResult; retryLocal?(): void}
 /** One read for the open detail, shared across games and both presentations. */
 export function useBookGameStatistics(game: GameId | undefined, runtimeLaunched = false): StatisticsView | undefined {
   const [local, setLocal] = useState<LocalResult>({status: 'loading'});
-  const [localRevision, setLocalRevision] = useState(0);
-  const retryLocal = useCallback(() => setLocalRevision(revision => revision + 1), []);
+  const refreshLocal = useRef<(() => void) | undefined>(undefined);
+  const retryLocal = useCallback(() => refreshLocal.current?.(), []);
   useEffect(() => {
     if (game !== 'th128' || runtimeLaunched) return;
-    let cancelled = false;
-    setLocal({status: 'loading'});
-    void import('../../../../ports/th128/site/runtime/sound.mjs').then(module => module.readNativeLauncherStatistics()).then(
-      data => { if (!cancelled) setLocal({status: 'ready', data}); },
-      () => { if (!cancelled) setLocal({status: 'error'}); },
-    );
-    return () => {cancelled = true;};
-  }, [game, runtimeLaunched, localRevision]);
+    let request = 0;
+    function load() {
+      const current = ++request;
+      setLocal({status: 'loading'});
+      void import('../../../../ports/th128/site/runtime/sound.mjs').then(module => module.readNativeLauncherStatistics()).then(
+        data => { if (current === request) setLocal({status: 'ready', data}); },
+        () => { if (current === request) setLocal({status: 'error'}); },
+      );
+    }
+    refreshLocal.current = load;
+    load();
+    return () => {
+      refreshLocal.current = undefined;
+      ++request;
+    };
+  }, [game, runtimeLaunched]);
   const localView = game === 'th128' ? {local, retryLocal} : {};
   const enabled = accountsEnabled && !!game;
   const {state: account, retry: retryAccount} = useAccountSession(enabled);
