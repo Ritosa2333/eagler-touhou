@@ -5,14 +5,19 @@ import {withUiLanguage} from '../../../src/launcher/i18n.mts';
 import {useLocale} from '../../i18n';
 import {accountsEnabled} from '../../release-features';
 import {useAccountSession} from '../../services/account-session';
-import {formatPlaytime, listCloudSaves, type CloudSaveList, type CloudSaveSnapshot} from '../../services/cloud-saves';
+import {formatPlaytime, listCloudSaves, type CloudSaveList, type CloudSaveSnapshot, type SaveProgress} from '../../services/cloud-saves';
 import {Button} from '../../ui/button';
 import {AppLink} from './AppLink';
 import {ClearMatrix} from './ClearMatrix';
 import {SpellCardArchive} from './SpellCardArchive';
 
-type LocalStatistics = NonNullable<Awaited<ReturnType<typeof import('../../../../ports/th128/site/runtime/sound.mjs').readNativeLauncherStatistics>>>;
+type LocalStatistics = {progress: SaveProgress[]; playtimeSeconds: number | null; playCount: number};
 type LocalResult = {status: 'loading'} | {status: 'ready'; data: LocalStatistics | null} | {status: 'error'};
+type LocalGame = 'th128' | 'th16' | 'th17';
+function readLocalStatistics(game: LocalGame, language: string) {
+  if (game === 'th128') return import('../../../../ports/th128/site/runtime/sound.mjs').then(module => module.readNativeLauncherStatistics());
+  return import('../../services/windows-clear-records').then(module => module.readWindowsClearRecords(game, language));
+}
 
 type Result = {owner: string; data: CloudSaveList} | {owner: string; failed: true};
 type StatisticsView = {owner?: string; local?: LocalResult; retryLocal?(): void} & (
@@ -22,29 +27,37 @@ type StatisticsView = {owner?: string; local?: LocalResult; retryLocal?(): void}
   | {status: 'ready'; save?: CloudSaveSnapshot});
 
 /** One read for the open detail, shared across games and both presentations. */
-export function useBookGameStatistics(game: GameId | undefined, runtimeLaunched = false): StatisticsView | undefined {
-  const [local, setLocal] = useState<LocalResult>({status: 'loading'});
+export function useBookGameStatistics(game: GameId | undefined, runtimeLaunched = false, gameLanguage = 'ja'): StatisticsView | undefined {
+  const localGame = game === 'th128' || game === 'th16' || game === 'th17' ? game : undefined;
+  const language = localGame === 'th16' ? gameLanguage : 'ja';
+  const [localResult, setLocal] = useState<{game: LocalGame; language: string; result: LocalResult}>();
   const refreshLocal = useRef<(() => void) | undefined>(undefined);
   const retryLocal = useCallback(() => refreshLocal.current?.(), []);
   useEffect(() => {
-    if (game !== 'th128' || runtimeLaunched) return;
+    if (!localGame || runtimeLaunched) return;
     let request = 0;
-    function load() {
+    const load = () => {
       const current = ++request;
-      setLocal({status: 'loading'});
-      void import('../../../../ports/th128/site/runtime/sound.mjs').then(module => module.readNativeLauncherStatistics()).then(
-        data => { if (current === request) setLocal({status: 'ready', data}); },
-        () => { if (current === request) setLocal({status: 'error'}); },
-      );
-    }
+      const update = (result: LocalResult) => {
+        if (current === request) setLocal({game: localGame, language, result});
+      };
+      update({status: 'loading'});
+      void readLocalStatistics(localGame, language).then(data => update({status: 'ready', data}), () => update({status: 'error'}));
+    };
+    const scoreChanged = (event: Event) => { if ((event as CustomEvent).detail === localGame) load(); };
     refreshLocal.current = load;
+    window.addEventListener('local-score-change', scoreChanged);
+    window.addEventListener('cloud-save-change', load);
     load();
     return () => {
       refreshLocal.current = undefined;
       ++request;
+      window.removeEventListener('local-score-change', scoreChanged);
+      window.removeEventListener('cloud-save-change', load);
     };
-  }, [game, runtimeLaunched]);
-  const localView = game === 'th128' ? {local, retryLocal} : {};
+  }, [localGame, language, runtimeLaunched]);
+  const local = localResult?.game === localGame && localResult?.language === language ? localResult.result : {status: 'loading'} as const;
+  const localView = localGame ? {local, retryLocal} : {};
   const enabled = accountsEnabled && !!game;
   const {state: account, retry: retryAccount} = useAccountSession(enabled);
   const owner = account.status === 'member' ? account.user.username : undefined;
@@ -78,7 +91,7 @@ export function useBookGameStatistics(game: GameId | undefined, runtimeLaunched 
     };
   }, [owner]);
 
-  if (!enabled) return game === 'th128' ? {status: 'ready', ...localView} : undefined;
+  if (!enabled) return localGame ? {status: 'ready', ...localView} : undefined;
   if (account.status === 'guest') return {status: 'guest', ...localView};
   if (account.status === 'error') return {status: 'error', retry: retryAccount, ...localView};
   if (!owner || result?.owner !== owner) return {status: 'loading', owner, ...localView};
@@ -126,11 +139,12 @@ export function BookGameStatistics({game, view}: {game: GameId; view?: Statistic
   return <section className="book-game-detail-statistics book-game-stats" data-statistics-game={game} data-cloud-record={!!save} aria-labelledby="bookGameStatistics">
     <div className="game-detail-section-heading">
       <h2 id="bookGameStatistics">{t('game.clearProgress')}</h2>
-      {save && <span className="book-game-stats-source" title={new Intl.DateTimeFormat(locale, {dateStyle: 'medium', timeStyle: 'short'}).format(new Date(save.uploadedAt))}>
+      {localStatistics && <span className="book-game-stats-source">{t('room.localDevice')}</span>}
+      {save && !localStatistics && <span className="book-game-stats-source" title={new Intl.DateTimeFormat(locale, {dateStyle: 'medium', timeStyle: 'short'}).format(new Date(save.uploadedAt))}>
         {t('cloudSave.cloudUploaded')}
       </span>}
     </div>
-    {game === 'th128' && <dl className="book-game-native-totals">
+    {local && <dl className="book-game-native-totals">
       <div><dt>{t('game.playtime')}</dt><dd>{playtime == null ? missing : formatPlaytime(playtime, locale)}</dd></div>
       <div><dt>{t('cloudSave.playCount')}</dt><dd>{number(localStatistics?.playCount ?? statistics?.playCount)}</dd></div>
       <div><dt>{t('game.bestScore')}</dt><dd>{number(bestScore)}</dd></div>

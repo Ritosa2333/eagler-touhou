@@ -4,6 +4,7 @@ import {authoredSourcesPlugin} from './authored-sources.mjs';
  */
 import {test, beforeAll as before, afterAll as after, afterEach} from 'vitest';
 import assert from 'node:assert/strict';
+import {windowsScoreFile} from '../fixtures/windows-score-file.mjs';
 import {readUiHistoryText} from '../support/ui-history.mjs';
 import {execFileSync} from 'node:child_process';
 import {runInNewContext} from 'node:vm';
@@ -1837,6 +1838,43 @@ test('book details read only current single-player cloud statistics and keep the
   assert.equal(env.document.querySelector('[data-cloud-record="true"]'), null);
   node('[data-statistics-game="th06"] .clear-matrix[data-clear-game="th06"]');
   assert.equal(requests, 4, 'the guest view never reads private statistics');
+});
+
+for (const [game, character, shot, name, difficulty] of [
+  ['th16', 2, 'none', 'Aya', 'normal'], ['th17', 2, 1, 'Otter', 'lunatic'],
+]) test(`book details show ${game} local clears after a save import without an account`, async () => {
+  const host = developmentAcquisitionHost([game]);
+  host.shared.testBuild = true;
+  await mountBrowser({initial: '/en.html?game=' + game + '&test', host});
+  const matrix = `.clear-matrix[data-clear-game="${game}"]`;
+  const row = `${matrix} [data-character="${character}"][data-shot="${shot}"]`;
+  const cell = rank => `${row} [data-difficulty="${rank}"] [data-status]`;
+  await until(() => env.document.querySelector(cell(difficulty))?.dataset.status === 'unread', 'empty save is unread');
+  const root = '/saves' + game;
+  await React.act(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const request = env.window.indexedDB.open(root, 21);
+      request.onupgradeneeded = () => request.result.createObjectStore('FILE_DATA');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const bytes = windowsScoreFile(game);
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('FILE_DATA', 'readwrite');
+      tx.objectStore('FILE_DATA').put({mode: 0o100666, timestamp: 1, contents: bytes},
+        root + (game === 'th16' ? '/jp' : '') + '/score' + game + '.dat');
+      tx.oncomplete = resolve;
+      tx.onabort = () => reject(tx.error);
+    });
+    db.close();
+    env.window.dispatchEvent(new env.window.CustomEvent('local-score-change', {detail: game}));
+  });
+  await until(() => env.document.querySelector(cell(difficulty))?.dataset.status === 'cleared', 'local score is loaded');
+  assert.match(node(row).textContent, new RegExp(name, 'i'));
+  assert.match(node(cell(difficulty)).getAttribute('title'), /421,002/);
+  assert.equal(node(cell('extra')).dataset.status, 'one-credit');
+  assert.equal(node(cell('easy')).dataset.status, 'uncleared');
+  assert.equal(node(cell('hard')).dataset.status, 'not-attempted');
 });
 
 test('book details reuse the profile matrix and keep TH15 mode records separate', async () => {
