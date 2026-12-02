@@ -1,4 +1,5 @@
 import {createManagedStageText} from './managed-stage-text.mjs';
+import {bindOriginalTransitionScene} from '../../th128/site/runtime/original-title-scenes.mjs';
 import {cooperativeArt} from './coop-hud.mjs';
 import {applyCirnoPalettes,chooseCirnoPalettes,cirnoPalettes,loadCirnoPalette} from './coop-cirno-palettes.mjs';
 import {WebGlRenderer,StageBackground,parseStd} from '../../th128/site/runtime/renderer-owned-ending-v2.mjs';
@@ -32,26 +33,32 @@ export function managedSceneStep(pair,background,{confirmedOnly=false,players=2}
   return row=>{
     if(row?.frame!==background.frame||row.inputs?.length!==players||row.inputs.some(input=>input?.predicted!==false))
       throw new Error('Replay rendering requires contiguous confirmed inputs');
-    pair.step(row);background.tick();
+    const effect=pair.step(row);background.tick();return effect;
   };
 }
 
 // Presentation is not a rollback owner. Only switch textures and STD once the first
 // successor row is confirmed, even if the simulation has already predicted it.
 export function createCoopStageScreen({id,background,signal,open}){
- let current=id,bg=background,pending=null,closed=false,failed=null;
+ let current=id,start=0,bg=background,previousFog=null,pending=null,closed=false,failed=null;
  const life=new AbortController(),live=AbortSignal.any([life.signal,signal]);
  function at(state,confirmed){live.throwIfAborted();if(closed||failed)throw failed??Error('Stage presentation is closed');
   const target=Math.max(0,Math.min(state.stageFrame,confirmed-state.stageStart));
   if(state.stageId!==current||target<bg.frame||pending){
    if(confirmed<=state.stageStart)return null;
    if(!pending||pending.id!==state.stageId){pending?.controller.abort();const controller=new AbortController(),task={id:state.stageId,controller};pending=task;
-    Promise.resolve(open(task.id,AbortSignal.any([live,controller.signal]))).then(next=>{if(pending===task&&!live.aborted){bg=next;current=task.id;pending=null;}},e=>{if(pending===task&&!live.aborted){failed=e;pending=null;}});}
+    Promise.resolve(open(task.id,AbortSignal.any([live,controller.signal]))).then(next=>{if(pending===task&&!live.aborted){
+      if(current!==task.id&&bg.camera){
+        while(bg.frame<state.stageStart-start)bg.tick();
+        const [b,g,r]=bg.camera.cameraView().fog;previousFog=[r,g,b];
+      }
+      bg=next;current=task.id;start=state.stageStart;pending=null;
+    }},e=>{if(pending===task&&!live.aborted){failed=e;pending=null;}});}
    return null;
   }
   while(bg.frame<target)bg.tick();return bg;
  }
- return Object.freeze({at,close(){closed=true;life.abort();pending?.controller.abort();pending=null;bg=null;}});
+ return Object.freeze({at,previousFog:()=>previousFog,close(){closed=true;life.abort();pending?.controller.abort();pending=null;bg=null;}});
 }
 // This is a per-browser draw policy, not a room/simulation rule. A deadline
 // advances on the 60 Hz time grid without ever queuing old presentations.
@@ -161,9 +168,10 @@ export async function createManagedView({canvas,textCanvas,resources,factory,coo
       if(cooperative){await Promise.all([loadBanks([...prepared.banks,[46,'help']],assetSignal),stageText.prepare(),...palettes.filter(Boolean).map(preparePalette)]);assetSignal.throwIfAborted();}
       pair=cooperative?await prepared.openCoopStage(rules,runSignal):await prepared.openPair(rules,runSignal);
     }catch(error){battleBanks.release(bankOwner);throw error;}
-    let background,stageScreen=null,lastTag='',lastAlpha=null;const fps=createManagedFps(),presentation=createManagedBattlePresentation(limitPresentationTo60);
+    let background,stageScreen=null,loadingModule=null,loading=null,lastTag='',lastAlpha=null;const fps=createManagedFps(),presentation=createManagedBattlePresentation(limitPresentationTo60);
     try{
       const initial=cooperative?await prepared.openBackground(rules.stageId,assetSignal):await prepared.openBackground();assetSignal.throwIfAborted();check();background=new StageBackground(parseStd(initial.std),initial.module);
+      if(cooperative&&rules.stageId!==16)loadingModule=await prepared.openTransition(assetSignal);
       if(cooperative)stageScreen=createCoopStageScreen({id:rules.stageId,background,signal:assetSignal,async open(id,owner){
         await loadBanks(prepared.banksFor(id),owner);const next=await prepared.openBackground(id,owner);owner.throwIfAborted();check();return new StageBackground(parseStd(next.std),next.module);
       }});
@@ -199,6 +207,17 @@ export async function createManagedView({canvas,textCanvas,resources,factory,coo
         pose=presentation.sample(paint.alpha);if(!pose||pose.frame!==state.frame)return false;
         personal=pose.records;drawBackground={geometry:()=>pose.background};
       }else{personal=drawRecords();if(!personal)return false;}
+      if(cooperative){
+        const incoming=state.stageFrame<=10&&state.carryTicks>0;
+        const age=incoming?state.carryTicks:state.transitionTicks;
+        if(incoming&&stageScreen.previousFog())drawBackground={geometry:()=>[],clearRgb:stageScreen.previousFog()};
+        if(loadingModule&&age>0){
+          const start=state.frame-age;
+          if(!loading||loading.start!==start||loading.age>age)loading={start,age:0,scene:bindOriginalTransitionScene(loadingModule,384,392)};
+          while(loading.age<age){loading.scene.step();++loading.age;}
+          personal=personal.concat(loading.scene.draws());
+        }else loading=null;
+      }
       const fpsRecords=fps.present(performance.now(),Boolean(pause)||Boolean(pair.outcome?.()));
       const draws=orderDrawLayers(fpsRecords.length?[...personal,...fpsRecords]:personal,{world:true});
       const textState=cooperative?pair.presentation():state;
