@@ -21,7 +21,7 @@ class StageRuntime final:private BackgroundActions {
     bool loaded=false;
     AnmVm* moon() override;
     void move_effects(const Vec3& offset) override;
-    void sparkle(const Vec3& position) override;
+    void sparkle(const Vec3& position,bool visible) override;
     bool integrity_failed() override{return false;}
 public:
     explicit StageRuntime(Rng& random):executor(random){}

@@ -30,6 +30,10 @@ public:
     Statistics stats{};State state{};bool defer=false,allowWorldInstancing=false;
     Renderer(int version,Resolve,void*);~Renderer();
     bool initialize();void flush();void discard();bool commit();
+#ifndef __EMSCRIPTEN__
+    bool measure_present=false;
+    std::uint64_t present_ns=0;
+#endif
     PipelineState& pipeline() override { return state.pipeline; }
     void transform(MatrixKind,const void*);void viewport(const Viewport&);
     void draw(Topology primitive,u32 count,const void*,u32 stride,const void* indices=nullptr,IndexType indexFormat=IndexType::UInt16);

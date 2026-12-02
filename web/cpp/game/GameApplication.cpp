@@ -6,7 +6,11 @@
 namespace th08 {
 namespace {
 u32 flag_bits(const TitleGameFlags& flags){u32 value;std::memcpy(&value,&flags,4);return value;}
-void set_flags(TitleGameFlags& flags,u32 value){std::memcpy(&flags,&value,4);}
+constexpr u32 title_unlock_mask=0x38000;
+void set_game_flags(TitleGameFlags& flags,u32 value){
+    const auto combined=(flag_bits(flags)&title_unlock_mask)|(value&~title_unlock_mask);
+    std::memcpy(&flags,&combined,4);
+}
 std::string replay_path(i32 slot){char path[64];std::snprintf(path,sizeof(path),"replay/th8_%02d.rpy",slot);return path;}
 }
 GameApplication::GameApplication(ApplicationPlatform& p,SpriteBackend& backend)
@@ -57,7 +61,7 @@ bool GameApplication::enter_game(){
     const auto target=Scene(supervisor.state.target);const bool from_title=supervisor.state.previous==i32(Scene::Title);
     const bool initial=target!=Scene::Reinitialize&&target!=Scene::SpellRestart&&target!=Scene::NextStage;
     auto& g=game.globals;
-    if(from_title){const auto& c=title.context;g.stage=c.currentStage;g.difficulty=c.difficulty;g.shot=c.character;g.current_spell=c.currentSpellCardNumber;g.game_flags=flag_bits(c.flags);supervisor.state.stage=g.stage;supervisor.state.difficulty=g.difficulty;supervisor.state.practice=g.game_flags&1;}
+    if(from_title){const auto& c=title.context;g.stage=c.currentStage;g.difficulty=c.difficulty;g.shot=c.character;g.current_spell=c.currentSpellCardNumber;g.game_flags=flag_bits(c.flags)&~title_unlock_mask;supervisor.state.stage=g.stage;supervisor.state.difficulty=g.difficulty;supervisor.state.practice=g.game_flags&1;}
     else if(target==Scene::Restart)g.stage=supervisor.state.stage;
     const auto request=GameplayLoad{i32(g.stage),i32(g.difficulty),g.shot,g.current_spell,g.game_flags,initial,supervisor.state.keep_resources,initial,i32(target)};
     if(from_title){
@@ -109,7 +113,7 @@ void GameApplication::publish_scene(){
     case Scene::Title:s.target=title.context.supervisor_state;break;
     case Scene::Game:
         s.target=game.menus.context.supervisor_state;s.stage=game.globals.stage;s.difficulty=game.globals.difficulty;s.practice=game.globals.game_flags&1;s.sticky_input=game.control.state.sticky_input;
-        set_flags(title.context.flags,game.globals.game_flags);title.context.character=game.globals.shot;title.context.difficulty=game.globals.difficulty;title.context.currentStage=game.globals.stage;break;
+        set_game_flags(title.context.flags,game.globals.game_flags);title.context.character=game.globals.shot;title.context.difficulty=game.globals.difficulty;title.context.currentStage=game.globals.stage;break;
     case Scene::Results:case Scene::GameResults:s.target=results.controls.context.supervisor_state;break;
     case Scene::Music:s.target=music.context.supervisor_state;break;
     default:break;

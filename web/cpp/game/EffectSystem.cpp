@@ -114,7 +114,7 @@ JobResult EffectSystem::update(){
     state.active_count=0;for(u32 i=0;i<5;++i){state.tails[i]=&state.sentinels[i];state.sentinels[i].next=nullptr;}
     for(u32 i=0;i<653;++i){auto& e=state.objects[i];if(!e.active){EffectGeometry::release(e);continue;}++state.active_count;
         if(!paused||e.ignore_pause){if((e.update&&e.update(e,*this)!=1)||anm.execute(e)){e.active=0;continue;}e.age.tick(anm.timing);}
-        e.next=nullptr;if(e.kind==64)continue;
+        e.next=nullptr;if(e.kind==64||e.hide_from_draw)continue;
         const u32 list=(i8(e.layer)==1||i8(e.layer)>2)?1:e.layer==0?(e.alternative?3:e.blendMode==1?4:0):2;
         state.tails[list]->next=&e;state.tails[list]=&e;
     }
