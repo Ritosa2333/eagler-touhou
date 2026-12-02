@@ -360,7 +360,7 @@ export const PRODUCT_CONTENT = Object.freeze({
   }),
   th128: Object.freeze({
     original: Object.freeze({files: Object.freeze(['th128.dat'])}),
-    hostPreparation: Object.freeze({artwork: Object.freeze({kind: "retail-memory-title-no-reader"})}),
+    hostPreparation: Object.freeze({artwork: Object.freeze({kind: "retail-memory-title-no-reader", bundledSource: "docs/assets/game-covers/thumbnails/th128.jpg"})}),
     // Original DAT identity recorded in ports/th128/docs/WEB_DELIVERY.md.
     importIdentity: Object.freeze({bytes: 32336111, sha256: '38be25a5f1b0bf5e88dd7f66e34e295338d6bb968794a1ff587337f46b3db045'}),
     dataLayout: "sha256-58cd45fe7cac9af281d9de993a527ccfbbe6f27b89bcd0ca98a7031333fce200",

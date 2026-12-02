@@ -179,6 +179,10 @@ try {
   assert.equal(th128.multiplayerRuntime, undefined);
   assert.deepEqual(await readFile(resolve(output, "release-catalog.json")), releaseCatalog);
   const deployment=await json(resolve(output,"deployment.json"));
+  const card = await readFile(resolve(output, "assets/th128.jpg"));
+  assert.deepEqual(card, await readFile(new URL("../docs/assets/game-covers/thumbnails/th128.jpg", import.meta.url)));
+  assert.ok(deployment.files.some(file => file.path === "assets/th128.jpg" &&
+    file.bytes === card.length && file.sha256 === createHash("sha256").update(card).digest("hex")));
   if (deployment.appShell) assert.ok(deployment.appShell.entries.every(path=>!path.startsWith("runtime/") && path!==RUNTIME_MANIFEST_FILE));
   else {
     assert.ok(deployment.files.some(file=>file.path==="app-shell-sw.js"),"disabled offline mode retains its upgrade endpoint");
