@@ -688,7 +688,7 @@ bool GameSession::activate_stage(){
 #if PORT_TITLE == 14
     // Retail435b6c..435b9c records the entered stage for practice selection.
     // The separate stage-completed byte is written by StageCompletion only.
-    if(!state.replay&&!state.demo&&score_selection>=0&&score_selection<6&&state.difficulty>=0&&state.difficulty<5&&stage>=1&&stage<=7)
+    if(!state.replay&&!state.demo&&!coop_observer&&score_selection>=0&&score_selection<6&&state.difficulty>=0&&state.difficulty<5&&stage>=1&&stage<=7)
         clear_records.stages[score_selection][state.difficulty*8+stage][1]=1;
 #endif
     battle->hud.score.high=scores.high_score(score_selection,state.difficulty);
