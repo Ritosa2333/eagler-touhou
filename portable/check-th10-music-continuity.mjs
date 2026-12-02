@@ -35,6 +35,9 @@ try {
   call(device,2,[desc,out,0]);const reference=u32(out);call(reference,14,[0,(testFrames+4096)*4,out,out+4,out+8,out+12,0]);
   const raw=new Int16Array(c.memory.buffer,u32(out),(testFrames+4096)*2);
   for(let i=0;i<testFrames+4096;i++){const frame=i<total?i:intro+(i-total)%(total-intro);raw[i*2]=source[frame*2];raw[i*2+1]=source[frame*2+1];}
+  // Route the immutable reference through the same music mixer.
+  new Uint32Array(c.memory.buffer,out+16,2).set([(testFrames+4096)*4-1,0]);
+  call(reference,17,[1,out+16]);
   call(reference,10,[0,0,0]);for(let frame=0;frame<testFrames;frame+=1024){c.sdl_audio_render(pcm,1024);baseline.set(new Float32Array(c.memory.buffer,pcm,2048),frame*2);}
   call(reference,11);call(reference,1);call(device,1);
   const scenarios=[];
