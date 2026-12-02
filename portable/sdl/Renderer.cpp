@@ -415,6 +415,21 @@ Renderer::GPU& Renderer::surface(u32 h) {
         bind_framebuffer(GL_FRAMEBUFFER, g.framebuffer);
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, g.texture, 0);
     }
+    if (s.format == PixelFormat::Bgra8 && !s.data && !s.size) {
+        if (g.version == ~0u) {
+            bind_texture(g.texture);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, s.width * s.renderScale, s.height * s.renderScale, 0, GL_RGBA,
+                         GL_UNSIGNED_BYTE, nullptr);
+            bind_framebuffer(GL_FRAMEBUFFER, g.framebuffer);
+            glDisable(GL_SCISSOR_TEST);
+            glColorMask(true, true, true, true);
+            drawState.pipeline.colorMask = 15;
+            const GLfloat transparent[4]{};
+            glClearBufferfv(GL_COLOR, 0, transparent);
+            g.version = s.version;
+        }
+        return g;
+    }
     const auto& r = g.dirty;
     if (g.version != ~0u && g.version == g.dirtyBase && g.version != s.version && s.format == PixelFormat::Argb4444 &&
         r[0] < r[2] && r[1] < r[3] && r[2] <= s.width && r[3] <= s.height) {
@@ -728,7 +743,6 @@ void Renderer::issue(const State& d, Topology primitive, u32 count, const void* 
     integer(23, u32(p.alphaCompare));
     integer(24, version == 10 && p.depthTest && d.depth && resolve(owner, d.depth).format == PixelFormat::Depth16);
     if (texture) {
-        glActiveTexture(GL_TEXTURE0);
         bind_texture(texture->texture);
         constexpr GLint address[]{GL_REPEAT, GL_MIRRORED_REPEAT, GL_CLAMP_TO_EDGE};
         GLint sampler[]{address[u32(p.addressU)], address[u32(p.addressV)],
@@ -978,6 +992,7 @@ void Renderer::read(u32 id) {
     auto it = surfaces.find(id);
     if (it == surfaces.end() || !it->second.rendered) return;
     auto s = resolve(owner, id);
+    if (!s.data) return;
     auto& g = it->second;
     stats.readBytes += s.size;
     pixels.resize(size_t(s.width) * s.height * s.renderScale * s.renderScale * 4);
