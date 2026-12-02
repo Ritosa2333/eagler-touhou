@@ -157,7 +157,7 @@ struct AudioDevice::Impl {
     MusicLayout layout;
     bool soundtrack_absent = false;
     stb_vorbis* music = nullptr;
-#ifdef TH_NATIVE_PLATFORM
+#if defined(TH_NATIVE_PLATFORM) && !defined(__EMSCRIPTEN__)
     std::FILE* pcm_music = nullptr;
 #endif
 #ifndef TH13_AUDIO_MIXER_ONLY
@@ -225,7 +225,7 @@ struct AudioDevice::Impl {
         if (stream) SDL_DestroyAudioStream(stream);
 #endif
         if (music) stb_vorbis_close(music);
-#ifdef TH_NATIVE_PLATFORM
+#if defined(TH_NATIVE_PLATFORM) && !defined(__EMSCRIPTEN__)
         if (pcm_music) std::fclose(pcm_music);
 #endif
     }
@@ -272,7 +272,7 @@ struct AudioDevice::Impl {
         if (!t || frame >= t->frames()) return false;
         // The installed thbgm.dat is one OGG stream over the original virtual
         // PCM archive (including its 16-byte header). Offsets remain byte units.
-#ifdef TH_NATIVE_PLATFORM
+#if defined(TH_NATIVE_PLATFORM) && !defined(__EMSCRIPTEN__)
         if (pcm_music) {
 #ifndef TH13_NATIVE_DEVICE_AUDIO
             if (std::fseek(pcm_music, long(u64(t->offset) + u64(frame) * 4), SEEK_SET)) return false;
@@ -299,7 +299,7 @@ struct AudioDevice::Impl {
         }
         return expected;
     }
-#ifdef TH_NATIVE_PLATFORM
+#if defined(TH_NATIVE_PLATFORM) && !defined(__EMSCRIPTEN__)
     bool open_pcm(const std::string& fmt_path, const std::string& pcm_path, std::string& why) {
         if (!open_layout(fmt_path, why)) return false;
         pcm_music = open_runtime_file(pcm_path, "rb");
@@ -340,7 +340,7 @@ struct AudioDevice::Impl {
         }
         if (music_buffer_at == music_buffer_size) {
             const u32 want = std::min(2048u, t->frames() - music_cursor);
-#ifdef TH_NATIVE_PLATFORM
+#if defined(TH_NATIVE_PLATFORM) && !defined(__EMSCRIPTEN__)
             if (pcm_music) {
 #ifdef TH13_NATIVE_DEVICE_AUDIO
                 const auto found = std::find_if(pcm_cache.begin(), pcm_cache.end(),
@@ -389,7 +389,7 @@ bool AudioDevice::initialize(bool device) {
         }
     }
     const auto fmt = runtime_paths.asset("thbgm.fmt");
-#ifdef TH_NATIVE_PLATFORM
+#if defined(TH_NATIVE_PLATFORM) && !defined(__EMSCRIPTEN__)
     if (!a.open_pcm(fmt, runtime_paths.asset("thbgm.dat"), error)) return false;
 #else
     const auto ogg = runtime_paths.asset("thbgm.ogg");

@@ -2011,7 +2011,7 @@
             "web/cpp/sdl/AudioDevice.cpp",
             "web/cpp/sdl/AudioDevice.hpp"
           ],
-          "base": "d646c6a5fc6ff6a1691c9f3993c979b0ed46018f",
+          "base": "3bbc59aad31520b6f1691a3d9c06c3e59e25a10c",
           "history": [
             {
               "kind": "manual",
@@ -2023,6 +2023,16 @@
                 "ports/th13-mp/web/cpp/sdl/AudioDevice.hpp"
               ],
               "note": "接入同一原生设备回调与曲目配对缓存，锁放在多人确认后应用入口，Web 目标文件逐字节相同；既有整作同步基线继续独立维护"
+            },
+            {
+              "kind": "manual",
+              "base": "d646c6a5fc6ff6a1691c9f3993c979b0ed46018f",
+              "source": "3bbc59aad31520b6f1691a3d9c06c3e59e25a10c",
+              "targetHead": "3bbc59aad31520b6f1691a3d9c06c3e59e25a10c",
+              "paths": [
+                "ports/th13-mp/web/cpp/sdl/AudioDevice.cpp"
+              ],
+              "note": "按 Emscripten 区分网页 OGG 与原生 PCM，修复此前原生适配引入的网页资源判断；两版 Wasm 初始化与原生适配前的网页参照逐字节相同"
             }
           ]
         }
