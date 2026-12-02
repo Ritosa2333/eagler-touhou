@@ -3,6 +3,9 @@
 #include <memory>
 #include <string>
 #include <functional>
+#if defined(TH_NATIVE_PLATFORM) && !defined(__EMSCRIPTEN__) && !defined(TH13_AUDIO_MIXER_ONLY)
+#include <atomic>
+#endif
 
 namespace th13::sdl {
 // TH13 owns decoding and frame-channel sequencing. Browser device SFX use the
@@ -32,8 +35,13 @@ public:
         bool ready = false, device = false, suspended = false, music_paused = false;
     };
     std::string error;
+#if defined(TH_NATIVE_PLATFORM) && !defined(__EMSCRIPTEN__) && !defined(TH13_AUDIO_MIXER_ONLY)
+    std::atomic<i32> music_volume{100};
+    std::atomic<bool> music_enabled{true};
+#else
     i32 music_volume = 100;
     bool music_enabled = true;
+#endif
     // P3.1：确认后冲账模式（只由 MP 会话开启；单人/SP 路径恒 false）。
     // true 时 enqueue/stop/queue_music/trance_music 只发射 request_observer
     // 并做同步校验，不写 12 通道帧表、不触音乐命令队列（听感不变——宿主在
