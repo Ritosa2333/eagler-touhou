@@ -22,16 +22,31 @@ struct OriginalScoreDisplay {
         step=std::max(step,increment);step=std::min(step,difference);value+=step;if(value>=target)step=0;
     }
 };
+inline std::string groupedNumber(std::int64_t value){
+    auto text=std::to_string(value);
+    for(int position=int(text.size())-3;position>0;position-=3)text.insert(std::size_t(position),1,',');
+    return text;
+}
+inline std::vector<PercentGlyph> numberGlyphs(const std::string& text,float x,float y,int alignment){
+    const auto commas=std::count(text.begin(),text.end(),',');
+    // The original measures commas at 8 px but advances their pen by 6 px.
+    const float width=14.f*float(text.size())-6.f*float(commas);
+    if(alignment==2)x-=width;
+    else if(alignment==0)x-=width/2;
+    std::vector<PercentGlyph> glyphs;
+    for(char c:text){
+        glyphs.push_back({c==','?253:243+c-'0',x,c==','?y+3:y});
+        x+=c==','?6.f:14.f;
+    }
+    return glyphs;
+}
 inline std::optional<std::array<ScoreLine,2>> originalScoreHUD(int score,int highScore,int continues,int highContinues){
     if(score<0||score>999999999||highScore<0||highScore>999999999||continues<0||continues>9||highContinues<0||highContinues>9)return std::nullopt;
     std::array<ScoreLine,2> lines;
     const std::array<std::int64_t,2> values{std::int64_t(highScore)*10+highContinues,std::int64_t(score)*10+continues};
     for(unsigned line=0;line<2;++line){
-        auto text=std::to_string(values[line]);
-        for(int position=int(text.size())-3;position>0;position-=3)text.insert(std::size_t(position),1,',');
-        auto& out=lines[line];out.text=text;out.color=line?0xffffffc0u:0xffc0ffc0u;
-        float x=line?512.f-14.f*float(text.size()):128.f;
-        for(char code:text){out.glyphs.push_back({code==','?253:243+code-'0',x,16});x+=14;}
+        auto& out=lines[line];out.text=groupedNumber(values[line]);out.color=line?0xffffffc0u:0xffc0ffc0u;
+        out.glyphs=numberGlyphs(out.text,line?512.f:128.f,16,line?2:1);
     }
     return lines;
 }

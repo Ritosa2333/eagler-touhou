@@ -19,6 +19,8 @@
 #include <string>
 #include <vector>
 
+namespace th128::anm { struct State; }
+
 namespace th128::bullet {
 
 struct Profile {
@@ -66,7 +68,7 @@ struct Birth {
     bool updateExecuting=false;
 };
 
-bool initializeBirthExtension1048576(Birth& birth, Position player,
+bool initializeBirthExtension1048576(Birth& birth, anm::State& primary, Position player,
     const std::function<bool(int, std::string&)>& sound, std::string& error);
 
 struct CallbackSnapshot {
