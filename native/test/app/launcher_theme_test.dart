@@ -2,9 +2,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:touhouonline/shared/ui/launcher_controls.dart';
 import 'package:touhouonline/shared/ui/launcher_fonts.dart';
+import 'package:touhouonline/shared/ui/launcher_motion.dart';
 import 'package:touhouonline/shared/ui/launcher_palette.dart';
 import 'package:touhouonline/shared/ui/launcher_theme.dart';
 import 'package:touhouonline/shared/ui/launcher_tokens.dart';
+import 'package:touhouonline/shared/ui/launcher_typography.dart';
 
 const _light = <String, int>{
   'primary': 0xFFA93648,
@@ -235,5 +237,72 @@ void main() {
       fallback(TargetPlatform.linux, const Locale('zh', 'CN')),
       contains('Noto Sans CJK SC'),
     );
+  });
+
+  testWidgets('text roles keep the design scale', (tester) async {
+    final fonts = (
+      family: 'Test Family',
+      fallback: <String>['Test Fallback'],
+    );
+    late BuildContext context;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: launcherTheme(
+          brightness: Brightness.light,
+          fonts: fonts,
+          pageTransitions: const PageTransitionsTheme(),
+          navigationBarHeight: 64,
+        ),
+        home: Builder(
+          builder: (value) {
+            context = value;
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+
+    void check(
+      LauncherTextStyle style,
+      double size,
+      double leading,
+      FontWeight weight,
+    ) {
+      final text = style.of(context);
+      expect(text.fontSize, size, reason: style.name);
+      expect(text.height, leading / size, reason: style.name);
+      expect(text.fontWeight, weight, reason: style.name);
+      expect(text.letterSpacing, 0, reason: style.name);
+      expect(text.inherit, isFalse, reason: style.name);
+      expect(text.color, launcherColorScheme(Brightness.light).onSurface);
+      expect(text.fontFamily, 'Test Family');
+      expect(text.fontFamilyFallback, ['Test Fallback']);
+      expect(text.leadingDistribution, TextLeadingDistribution.even);
+    }
+
+    check(LauncherTextStyle.title2, 22, 28, FontWeight.w400);
+    check(LauncherTextStyle.headline, 17, 22, FontWeight.w600);
+    check(LauncherTextStyle.subheadline, 15, 20, FontWeight.w400);
+    check(LauncherTextStyle.footnote, 13, 18, FontWeight.w400);
+    expect(
+      LauncherTextStyle.headline.of(context, emphasized: true).fontWeight,
+      FontWeight.w600,
+    );
+    expect(
+      LauncherTextStyle.subheadline.of(context, emphasized: true).fontWeight,
+      FontWeight.w600,
+    );
+    expect(
+      LauncherTextStyle.title2.of(context, emphasized: true).fontWeight,
+      FontWeight.w700,
+    );
+  });
+
+  test('motion tokens keep the documented timings', () {
+    expect(LauncherMotion.fadeTabDuration, const Duration(milliseconds: 220));
+    expect(LauncherMotion.fadeTabCurve, Curves.easeInOut);
+    expect(LauncherMotion.unfoldDuration, const Duration(milliseconds: 367));
+    expect(LauncherMotion.unfoldCurve.transform(0), closeTo(0, 1e-9));
+    expect(LauncherMotion.unfoldCurve.transform(1), closeTo(1, 1e-9));
   });
 }

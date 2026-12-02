@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:prism_ui/prism_ui.dart' as prism;
 
 import 'package:touhouonline/features/appearance/presentation/launcher_background.dart';
 import 'package:touhouonline/features/library/presentation/book_motion.dart';
@@ -10,6 +9,7 @@ import 'package:touhouonline/features/library/presentation/game_row.dart';
 import 'package:touhouonline/app/launcher_navigation.dart';
 import 'package:touhouonline/shared/domain/game.dart';
 import 'package:touhouonline/shared/ui/launcher_controls.dart';
+import 'package:touhouonline/shared/ui/launcher_tokens.dart';
 
 class GameCard extends StatelessWidget {
   const GameCard({
@@ -44,7 +44,7 @@ class GameCard extends StatelessWidget {
         BackgroundLayer.card,
         theme.colorScheme.surfaceContainerLow,
       ),
-      shape: prism.AppShape.sm.copyWith(
+      shape: LauncherShape.sm.copyWith(
         side: BorderSide(color: theme.colorScheme.outlineVariant),
       ),
       clipBehavior: Clip.antiAlias,
@@ -123,7 +123,7 @@ class GameCard extends StatelessWidget {
       AspectRatio(
         aspectRatio: 1,
         child: Material(
-          shape: prism.AppShape.sm,
+          shape: LauncherShape.sm,
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: () => openLibraryGame(context, game.id),

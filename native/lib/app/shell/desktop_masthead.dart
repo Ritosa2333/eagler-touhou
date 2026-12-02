@@ -10,6 +10,7 @@ import 'package:touhouonline/features/inbox/presentation/message_highlights.dart
 import 'package:touhouonline/features/inbox/presentation/message_actions.dart';
 import 'package:touhouonline/features/inbox/presentation/message_section.dart';
 import 'package:touhouonline/features/site/presentation/site_navigation.dart';
+import 'package:touhouonline/shared/ui/launcher_tokens.dart';
 
 const _siteName = '東方 Online';
 const _mastheadHeight = 44.0;
@@ -92,7 +93,7 @@ class DesktopMasthead extends StatelessWidget implements PreferredSizeWidget {
                                     child: prism.PressSurface(
                                       onPressed: onLibrary,
                                       fill: Colors.transparent,
-                                      shape: prism.AppShape.sm,
+                                      shape: LauncherShape.sm,
                                       child: SizedBox(
                                         width: 98,
                                         height: _controlSize,
@@ -166,7 +167,7 @@ class DesktopMasthead extends StatelessWidget implements PreferredSizeWidget {
                                     child: DecoratedBox(
                                       decoration: ShapeDecoration(
                                         color: colors.surfaceContainerHigh,
-                                        shape: prism.AppShape.sm,
+                                        shape: LauncherShape.sm,
                                       ),
                                       child: Padding(
                                         padding: const EdgeInsets.symmetric(
@@ -232,7 +233,7 @@ class _MastheadTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = prism.Theme.of(context).colorScheme;
+    final colors = Theme.of(context).colorScheme;
     final foreground = selected ? colors.onSurface : colors.onSurfaceVariant;
     final showLabel =
         MediaQuery.textScalerOf(context).scale(14) <= 24 &&
@@ -243,7 +244,7 @@ class _MastheadTab extends StatelessWidget {
       child: prism.PressSurface(
         selected: selected,
         onPressed: onPressed,
-        shape: prism.AppShape.sm,
+        shape: LauncherShape.sm,
         fill: selected ? colors.surfaceContainerHighest : Colors.transparent,
         showsHover: !selected,
         child: Semantics(

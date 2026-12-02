@@ -4,12 +4,8 @@ import 'package:prism_ui/prism_ui.dart' as prism;
 import 'package:touhouonline/app/launcher_navigation.dart';
 import 'package:touhouonline/features/appearance/presentation/launcher_background.dart';
 import 'package:touhouonline/shared/ui/launcher_fonts.dart';
+import 'package:touhouonline/shared/ui/launcher_motion.dart';
 import 'package:touhouonline/shared/ui/launcher_palette.dart';
-
-final _unfoldCurve = prism.SpringCurve(
-  prism.UnfoldMotion.spring,
-  seconds: .367,
-);
 
 final _palettes = <Brightness, prism.ColorScheme>{};
 
@@ -116,9 +112,9 @@ class LauncherPrismScope extends StatelessWidget {
         expansionAnimationStyle: MediaQuery.disableAnimationsOf(context)
             ? AnimationStyle.noAnimation
             : AnimationStyle(
-                duration: const Duration(milliseconds: 367),
-                curve: _unfoldCurve,
-                reverseCurve: FlippedCurve(_unfoldCurve),
+                duration: LauncherMotion.unfoldDuration,
+                curve: LauncherMotion.unfoldCurve,
+                reverseCurve: FlippedCurve(LauncherMotion.unfoldCurve),
               ),
       ),
       child: prism.Theme(

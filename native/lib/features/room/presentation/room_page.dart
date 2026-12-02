@@ -15,6 +15,7 @@ import 'package:touhouonline/features/game/data/game_preferences.dart';
 import 'package:touhouonline/features/game/presentation/game_settings_page.dart';
 import 'package:touhouonline/l10n/strings.dart';
 import 'package:touhouonline/shared/ui/launcher_controls.dart';
+import 'package:touhouonline/shared/ui/launcher_typography.dart';
 import 'package:touhouonline/features/site/presentation/site_documents.dart';
 import 'package:touhouonline/features/library/presentation/game_artwork.dart';
 import 'package:touhouonline/features/appearance/presentation/launcher_background.dart';
@@ -451,7 +452,7 @@ class _RoomPageState extends State<RoomPage> {
         final online = session?.connected == true;
         final game = session?.game ?? widget.request.game;
         final roomLabel = strings.roomNumber(widget.request.code);
-        final titleStyle = prism.AppTextStyle.headline.of(context);
+        final titleStyle = LauncherTextStyle.headline.of(context);
         final compactBar = prism.isCompactBar(
           context,
           prism.ViewScope.isMobileOf(context),
@@ -478,9 +479,7 @@ class _RoomPageState extends State<RoomPage> {
                     style: prism.ButtonStyle.from(
                       padding: EdgeInsets.zero,
                       minimumSize: const Size.square(44),
-                      foregroundColor: prism.Theme.of(context)
-                          .colorScheme
-                          .onSurface,
+                      foregroundColor: Theme.of(context).colorScheme.onSurface,
                       textStyle: titleStyle,
                     ),
                     child: Tooltip(
@@ -703,7 +702,7 @@ class _RoomPageState extends State<RoomPage> {
             children: [
               Text(
                 snapshot?.title ?? game.title,
-                style: prism.AppTextStyle.title2.of(context),
+                style: LauncherTextStyle.title2.of(context),
               ),
               Text(
                 snapshot?.title == null ? game.subtitle : game.title,
@@ -1027,7 +1026,7 @@ class _RoomPageState extends State<RoomPage> {
     final painter = TextPainter(
       text: TextSpan(
         text: label,
-        style: prism.AppTextStyle.subheadline.of(context, emphasized: true),
+        style: LauncherTextStyle.subheadline.of(context, emphasized: true),
       ),
       textDirection: Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context),
@@ -1087,7 +1086,7 @@ class _RoomPageState extends State<RoomPage> {
         compactLeaveSeat &&
         launchButtonWidth + 2 * (iconTarget + spacing) > available;
     final launch = connected && !_launching ? () => _launch(room) : null;
-    final colors = prism.Theme.of(context).colorScheme;
+    final colors = Theme.of(context).colorScheme;
     final secondary = prism.ButtonStyle.from(
       foregroundColor: colors.onSurface,
       padding: compactPadding,

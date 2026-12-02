@@ -8,6 +8,8 @@ import 'package:touhouonline/features/library/presentation/favorite_button.dart'
 import 'package:touhouonline/features/library/presentation/game_artwork.dart';
 import 'package:touhouonline/l10n/strings.dart';
 import 'package:touhouonline/shared/domain/game.dart';
+import 'package:touhouonline/shared/ui/launcher_tokens.dart';
+import 'package:touhouonline/shared/ui/launcher_typography.dart';
 
 class GameTitleLine extends StatelessWidget {
   const GameTitleLine(this.game, {super.key, this.style});
@@ -87,7 +89,7 @@ class GameRow extends StatelessWidget {
           leading: GameArtwork(
             game: game,
             size: dense ? 32 : 40,
-            borderRadius: prism.AppRadius.xs,
+            borderRadius: LauncherRadius.xs,
           ),
           title: Padding(
             padding: const EdgeInsetsDirectional.only(end: 36),
@@ -104,10 +106,10 @@ class GameRow extends StatelessWidget {
           ),
           subtitle: Text(
             game.subtitle,
-            style: prism.AppTextStyle.footnote
+            style: LauncherTextStyle.footnote
                 .of(context)
                 .copyWith(
-                  color: prism.Theme.of(context).colorScheme.onSurfaceVariant,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                   fontSize: dense ? 11 : null,
                   height: dense ? 1.25 : null,
                 ),
@@ -163,7 +165,7 @@ class BookRowSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = prism.Theme.of(context).colorScheme;
+    final colors = Theme.of(context).colorScheme;
     return prism.PressSurface(
       selected: selected,
       fill: LauncherBackdrop.tint(
@@ -175,7 +177,7 @@ class BookRowSurface extends StatelessWidget {
             ? colors.surfaceContainerHigh
             : Colors.transparent,
       ),
-      shape: prism.AppShape.sm,
+      shape: LauncherShape.sm,
       onPressed: onPressed,
       showsHover: !hovered && !selected,
       child: child,

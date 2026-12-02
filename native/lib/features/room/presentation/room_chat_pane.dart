@@ -8,6 +8,7 @@ import 'package:touhouonline/features/room/presentation/room_chat.dart';
 import 'package:touhouonline/features/room/domain/room_phrases.dart';
 import 'package:touhouonline/features/room/presentation/room_quick_picker.dart';
 import 'package:touhouonline/shared/ui/launcher_controls.dart';
+import 'package:touhouonline/shared/ui/launcher_typography.dart';
 
 class RoomChatPane extends StatefulWidget {
   const RoomChatPane({
@@ -155,7 +156,7 @@ class _RoomChatPaneState extends State<RoomChatPane> {
           children: [
             Text(
               strings.roomChatTitle,
-              style: prism.AppTextStyle.headline.of(context),
+              style: LauncherTextStyle.headline.of(context),
             ),
             SizedBox(
               height: 150,

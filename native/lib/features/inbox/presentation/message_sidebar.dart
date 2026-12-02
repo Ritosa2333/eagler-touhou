@@ -4,6 +4,7 @@ import 'package:prism_ui/prism_ui.dart' as prism;
 import 'package:touhouonline/features/inbox/presentation/message_highlights.dart';
 import 'package:touhouonline/features/inbox/presentation/message_section.dart';
 import 'package:touhouonline/l10n/strings.dart';
+import 'package:touhouonline/shared/ui/launcher_tokens.dart';
 
 class MessageSidebar extends StatelessWidget {
   const MessageSidebar({
@@ -21,7 +22,7 @@ class MessageSidebar extends StatelessWidget {
   Widget build(BuildContext context) {
     final strings = context.strings;
     final theme = Theme.of(context);
-    final palette = prism.Theme.of(context).colorScheme;
+    final palette = Theme.of(context).colorScheme;
     return DecoratedBox(
       decoration: BoxDecoration(
         border: BorderDirectional(
@@ -102,7 +103,7 @@ class MessageSidebarRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = prism.Theme.of(context).colorScheme;
+    final palette = Theme.of(context).colorScheme;
     final color = selected ? palette.primary : palette.onSurfaceVariant;
     final strings = context.strings;
     final label = section.label(strings);
@@ -114,7 +115,7 @@ class MessageSidebarRow extends StatelessWidget {
         key: ValueKey((section.path, 'sidebar')),
         onPressed: onPressed,
         fill: selected ? palette.surfaceContainerHigh : Colors.transparent,
-        shape: prism.AppShape.sm,
+        shape: LauncherShape.sm,
         showsHover: !selected,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -153,7 +154,7 @@ class SectionBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (count <= 0) return const SizedBox.shrink();
-    final primary = prism.Theme.of(context).colorScheme.primary;
+    final primary = Theme.of(context).colorScheme.primary;
     return Padding(
       padding: const EdgeInsetsDirectional.only(start: 6),
       child: Semantics(

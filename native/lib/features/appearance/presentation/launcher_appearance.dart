@@ -8,6 +8,7 @@ import 'package:touhouonline/features/appearance/presentation/launcher_backgroun
 import 'package:touhouonline/app/launcher_navigation.dart';
 import 'package:touhouonline/shared/ui/launcher_controls.dart';
 import 'package:touhouonline/features/appearance/presentation/launcher_wallpaper.dart';
+import 'package:touhouonline/shared/ui/launcher_tokens.dart';
 
 Future<void> showBackgroundSettings(
   BuildContext context,
@@ -358,7 +359,7 @@ class _Preset extends StatelessWidget {
       key: ValueKey(('background preset', mode)),
       selected: selected,
       onPressed: onPress,
-      shape: prism.AppShape.sm,
+      shape: LauncherShape.sm,
       fill: selected ? colors.primaryContainer : colors.surfaceContainerLow,
       child: Padding(
         padding: const EdgeInsets.all(5),

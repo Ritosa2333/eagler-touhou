@@ -2,12 +2,12 @@ import 'package:cupertino_ui/cupertino_ui.dart'
     show CupertinoPageTransition, CupertinoPageTransitionsBuilder;
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:prism_ui/prism_ui.dart' as prism;
 
 import 'package:touhouonline/shared/domain/game.dart';
 import 'package:touhouonline/features/appearance/presentation/launcher_background.dart';
 import 'package:touhouonline/features/appearance/presentation/launcher_wallpaper.dart';
 import 'package:touhouonline/features/room/domain/room_models.dart';
+import 'package:touhouonline/shared/ui/launcher_motion.dart';
 
 const launcherCompactWidth = 780.0;
 
@@ -280,11 +280,11 @@ class _LauncherBranchesState extends State<LauncherBranches>
     with SingleTickerProviderStateMixin {
   late final _controller = AnimationController(
     vsync: this,
-    duration: prism.fadeTabDuration,
+    duration: LauncherMotion.fadeTabDuration,
     value: 1,
   );
   late final Animation<double> _progress = _controller.drive(
-    CurveTween(curve: prism.fadeTabCurve),
+    CurveTween(curve: LauncherMotion.fadeTabCurve),
   );
   late List<double> _from = List.filled(widget.children.length, 0.0);
   bool _reducedMotion = false;

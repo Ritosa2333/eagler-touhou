@@ -20,7 +20,7 @@ import 'package:touhouonline/features/library/presentation/game_artwork.dart';
 import 'package:touhouonline/l10n/strings.dart';
 import 'package:touhouonline/features/site/presentation/site_documents.dart';
 import 'package:touhouonline/app/launcher_navigation.dart';
-import 'package:touhouonline/shared/ui/launcher_theme.dart';
+import 'package:touhouonline/shared/ui/launcher_typography.dart';
 import 'package:touhouonline/shared/ui/launcher_controls.dart';
 import 'package:touhouonline/features/game/domain/save_progress.dart';
 

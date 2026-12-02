@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:touhouonline/shared/ui/launcher_theme.dart';
+import 'package:touhouonline/shared/ui/launcher_typography.dart';
 
 import 'package:touhouonline/shared/ui/launcher_controls.dart';
 import 'package:touhouonline/l10n/strings.dart';

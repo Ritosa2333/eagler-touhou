@@ -11,6 +11,7 @@ import 'package:touhouonline/features/library/presentation/book_motion.dart';
 import 'package:touhouonline/features/library/presentation/book_state.dart';
 import 'package:touhouonline/features/library/presentation/game_row.dart';
 import 'package:touhouonline/features/library/presentation/library_search.dart';
+import 'package:touhouonline/shared/ui/launcher_motion.dart';
 
 double bookSidebarWidth(BuildContext context) =>
     (MediaQuery.sizeOf(context).width * .24).clamp(248.0, 296.0);
@@ -145,7 +146,7 @@ class BookSidebar extends StatelessWidget {
                                     padding: EdgeInsets.zero,
                                     icon: RotationTransition(
                                       turns: unfold.drive(
-                                        prism.UnfoldMotion.chevronTurns,
+                                        LauncherMotion.chevronTurns,
                                       ),
                                       child: const Icon(
                                         Icons.expand_more,
@@ -232,7 +233,7 @@ class _BookGroupState extends State<_BookGroup>
   void didUpdateWidget(_BookGroup oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.expanded == widget.expanded) return;
-    prism.UnfoldMotion.run(
+    LauncherMotion.run(
       _controller,
       open: widget.expanded,
       animate: !_reduced,

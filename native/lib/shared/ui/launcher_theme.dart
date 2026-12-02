@@ -4,15 +4,6 @@ import 'package:touhouonline/shared/ui/launcher_controls.dart';
 import 'package:touhouonline/shared/ui/launcher_palette.dart';
 import 'package:touhouonline/shared/ui/launcher_tokens.dart';
 
-TextStyle launcherSectionTitle(BuildContext context) =>
-    Theme.of(context).textTheme.titleMedium!.copyWith(
-      fontSize: 19,
-      fontWeight: FontWeight.w700,
-      letterSpacing: 0,
-      height: 1.4,
-      leadingDistribution: TextLeadingDistribution.even,
-    );
-
 /// Builds the launcher's single Material theme from the shared palette.
 ///
 /// [pageTransitions] and [navigationBarHeight] stay parameters because they
