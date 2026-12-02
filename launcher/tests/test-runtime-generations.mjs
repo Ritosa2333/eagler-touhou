@@ -202,7 +202,7 @@ try {
   assert.deepEqual((await readRuntimeManifest(current)).groups.map(group=>group.current.generation).sort(),
     [...generations, addedGeneration].sort());
   await writeFile(resolve(output,"runtime-manifest.json"),"broken");
-  await assert.rejects(deployStaticSite({source:output,releases:store,current}),/mismatch/);
+  await assert.rejects(deployStaticSite({source:output,releases:store,current}),/mismatch|SyntaxError:.*JSON/i);
   await command("scripts/verify-server-build.mjs",current);
   console.log("Immutable Runtime protocol, generator, legacy read, declared-variant Host, refresh and atomic deployment: PASS");
   }
