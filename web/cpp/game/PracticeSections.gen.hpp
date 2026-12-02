@@ -79,4 +79,6 @@ inline constexpr PracticeSectionInfo practice_sections[]{{0,0,0,0},
  {7,2,18,1}, // TH13_ST7_END_S10
 };
 inline constexpr int practice_section_count = 72;
+inline constexpr int practice_stage3_mid_spell_easy_normal = 16;
+inline constexpr int practice_stage3_mid_spell_hard_lunatic = 17;
 }

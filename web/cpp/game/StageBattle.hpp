@@ -2,6 +2,7 @@
 
 #include "GameInput.hpp"
 #include "ItemManager.hpp"
+#include "PracticePatch.hpp"
 #include "SessionState.hpp"
 #include "StageSim.hpp"
 #include "YoumuBomb.hpp"
@@ -280,7 +281,7 @@ public:
 
     bool load(EclResourceProvider& provider, const char* stage_file, i32 difficulty_rank, StageBattleServices& host,
               SessionState& progress, HudPlayerState& player, HudScoreState& score, const char* event_path = nullptr,
-              const char* sht_name = nullptr);
+              const char* sht_name = nullptr, PracticeTarget practice = {});
     bool prepare_player(EclResourceProvider& provider, SessionState& progress, HudPlayerState& player,
                         const char* sht_name, bool cold_entry);
     bool step(const GameInput& input);

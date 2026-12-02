@@ -192,7 +192,7 @@ bool StageBattle::prepare_player(EclResourceProvider& provider, SessionState& pr
 
 bool StageBattle::load(EclResourceProvider& provider, const char* stage_file, i32 difficulty_rank,
                        StageBattleServices& host, SessionState& progress, HudPlayerState& player, HudScoreState& score,
-                       const char* event_path, const char* sht_name) {
+                       const char* event_path, const char* sht_name, PracticeTarget practice) {
     host_ = &host;
     progress_ = &progress;
     sim.session = &progress;
@@ -268,6 +268,10 @@ bool StageBattle::load(EclResourceProvider& provider, const char* stage_file, i3
     };
     if (!sim.begin(provider, stage_file, difficulty_rank, event_path)) {
         error_ = sim.error();
+        return false;
+    }
+    if (practice.section && !patch_practice_section(sim.program, practice, progress.difficulty)) {
+        error_ = "Practice section patch does not match the stage resources";
         return false;
     }
     if (!sink_open_) events_ = event_path != nullptr;
