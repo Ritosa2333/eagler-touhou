@@ -44,8 +44,8 @@ struct World final:HudActions,CallbackReceiver {
     void select_screen(i32);void sound(i32);void sound(i32,float);
     AudioGame music();u32 animation(AnmFile&,i32,u32 tag=15);
     void effect(AnmFile&,i32,const Vec3&);void rectangle(const ScreenRect&,u32);
-    void text(AnmVm&,u32,const char*,TextAlignment,const u32* words=nullptr,u32 count=0);
-    void queue_text(const Vec3&,const char*,const u32*,u32);
+    void text(AnmVm&,u32,const char*,TextAlignment,const TextArgument* words=nullptr,u32 count=0);
+    void queue_text(const Vec3&,const char*,const TextArgument*,u32);
     void* read_file(const char*);void fail();
     bool create_player();void destroy_player(Player*);void activate_player();void configure_player();
     i32 update_player();i32 draw_player();void hit_player();

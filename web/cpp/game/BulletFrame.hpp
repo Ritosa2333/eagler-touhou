@@ -43,7 +43,9 @@ struct EnemyBulletManager {
     i32 tick(BulletFrameEnvironment& environment);
     i32 render(BulletFrameEnvironment& environment);
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(offsetof(EnemyBulletManager,pool)==0x60);
 static_assert(offsetof(EnemyBulletManager,animation_file)==0x3e0b50);
+#endif
 bool bullet_outside_playfield(const Vec3& point,float width,float height,bool extended_top) noexcept;
 }
