@@ -36,6 +36,14 @@ cmake --build artifacts/native/th12 --target touhou12 --config Release --paralle
 
 桌面通过 `--data-dir` 指定自有原版数据，通过 `--save-dir` 指定存档。路径、系统字体、手柄和图形上下文的差异集中在平台层。Web 使用 GLES 3／WebGL 2，桌面支持 GLES 3 和 OpenGL 核心上下文。
 
+Windows 宿主需要 CMake 3.27 及以上，构建后按[Windows 运行目录](../../../docs/adaptation/build.md#windows-运行目录)安装 `NativeRuntime` 组件。Linux 同样使用该组件，可执行文件安装到 `bin/`。资源和字体独立准备。
+
+Windows 回放入口使用 `--replay` 指定存档目录下 `replay/` 中的文件名。默认以 60 Hz 回放，`--uncapped` 每次呈现推进一个逻辑步并跳过等待。`--frame-times` 记录帧耗时、实战标记及对应输入游标的原始计分 `score_stored`（显示分数除以 10）。命令核对每关消费的输入帧数，并输出实际计分和录像记录值。[Windows 回放实测](../../../archive/th12-windows-native-20261128/README.md)
+
+```powershell
+& 'C:/build/th12/touhou12.exe' --data-dir 'C:/Games/th12' --save-dir 'C:/local-saves/th12' --replay demo2.rpy --uncapped --frame-times 'C:/reports/demo2.csv'
+```
+
 ## 录像、触控与声音
 
 普通录像沿用 TH12 1.00b 格式。`ReplayExtension.cpp` 读写与既有网页一致的 `TH12WEB1` 尾部：版本化 JSON、长度、CRC32，以及实际生效的触控位移、练习参数和跨关伤害源。解析有大小、深度、字段与身份限制。回放输入独立于实时触控，定位从所选关卡起点重算。

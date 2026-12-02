@@ -16,7 +16,7 @@ struct CollisionWorld : World {
   }
   Collision playerCollision(State& state) override {
     queries.push_back(state.x); queries.push_back(state.y); events.push_back(1);
-    const auto result = collide(state, 0, 120, 2);
+    const auto result = collideGeometry(state, 0, 120, 2);
     if (result == Collision::Hit) { ++misses; events.push_back(2); }
     if (result == Collision::Graze && !state.grazed) { ++grazes; state.grazed = true; events.push_back(3); }
     return result;
@@ -25,11 +25,12 @@ struct CollisionWorld : World {
 State state;
 float output[8];
 extern "C" {
-void collision_run(int phase, float x, float vx, int age, int ready, int word4, int extension200) {
+void collision_run(int phase, float x, float vx, int age, int ready, int word4, int extension) {
   world = {}; world.ready = ready; state = {};
   state.phase = Phase(phase); state.x = x; state.y = 120; state.vx = vx; state.age = age;
   state.type = 0; state.cancelEffect = -1; state.collisionDelay = word4; state.offscreenGrace = 10;
-  if (extension200) set(state.program, 0, false, 0x200, 5, -999999, -999999, -999999);
+  if (extension == 1) set(state.program, 0, false, 0x200, 5, -999999, -999999, -999999);
+  if (extension == 2) set(state.program, 0, false, 0x2000, 0, 0, 0, 0);
   tick(state, world);
   output[0] = int(state.phase); output[1] = state.x; output[2] = state.y;
   output[3] = state.collisionDelay; output[4] = state.interrupt;

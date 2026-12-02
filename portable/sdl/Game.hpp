@@ -40,6 +40,10 @@ enum Input:u32 {InShot=1,InBomb=2,InFocus=8,InUp=16,InDown=32,InLeft=64,InRight=
 //   0 B  1 A  2 L/ZL  3 R/ZR  4 +  5 X  6 Y
 struct PadSample {u32 buttons=0,directions=0,keyboard=0,pressed=0;};
 
+#if !defined(__EMSCRIPTEN__) && !defined(TH12_MULTIPLAYER)
+struct ReplayProgress {i32 stage=0,score=0;u32 cursor=0;bool gameplay=false;};
+#endif
+
 class Game {
 public:
     Game();~Game();
@@ -61,6 +65,9 @@ public:
     const std::string& host_state();
     const double* host_state_values();
     bool playback(int action,const char* path,int value);
+#if !defined(__EMSCRIPTEN__) && !defined(TH12_MULTIPLAYER)
+    ReplayProgress replay_progress() const;
+#endif
     void practice_key(int code,bool down);
     void clear_inputs(bool pointers){practice_ui.clear(pointers);}
     void mobile_panels(bool enabled,bool visible){practice_ui.mobile(enabled,visible);}
@@ -139,6 +146,15 @@ private:
     PresentationCounter picture_counter;float game_fps=0;
     double fps_since=-1;float fps_value=0;u32 fps_frames=0;double last_frame=-1;
     double timing[3]{};u32 timed_frames=0; // CPU ms per frame: ticks, capture, draw
+    struct TimingReport {
+        std::array<double,3> cpu;
+        double present,fps,worst_present;
+        std::array<double,4> worst;
+        u32 late,late_after_work,catch_up;
+        i32 stage;
+    };
+    std::deque<TimingReport> timing_reports;
+    void flush_timing_reports();
     // The log's frame pacing: present + swap, frames shown late (a missed
     // vsync) and how many followed a frame of over 14 ms of CPU work, catch-up
     // ticks, and the slowest frame's CPU time.

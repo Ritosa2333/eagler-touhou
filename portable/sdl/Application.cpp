@@ -1,9 +1,14 @@
 // Shared SDL3 application lifecycle. Platform code supplies files and inputs;
 // Game owns menus, stages, playback and rendering on desktop and Web alike.
 #include "Game.hpp"
+#include "DesktopReplay.hpp"
 #include "FrameClock.hpp"
 #include "RuntimeOptions.hpp"
 #include <SDL3/SDL.h>
+#ifndef __EMSCRIPTEN__
+#include <eagler/presentation/SdlPresentationPacer.hpp>
+#include <eagler/presentation/SdlSwapInterval.hpp>
+#endif
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -42,7 +47,10 @@ struct Application {
     SDL_Window* window=nullptr;SDL_GLContext context=nullptr;
     std::unique_ptr<Game> game;std::vector<SDL_Gamepad*> pads;FrameClock clock;
     u32 virtual_held=0,controls=0,pulses=0;int motion=0,x=0,y=0;
-    bool focused=true,stop=false,vsync=false;
+    bool focused=true,stop=false;
+#if !defined(__EMSCRIPTEN__) && !defined(TH12_MULTIPLAYER)
+    DesktopReplay replay;
+#endif
     ~Application(){
         game.reset();for(auto* pad:pads)SDL_CloseGamepad(pad);
         if(context)SDL_GL_DestroyContext(context);if(window)SDL_DestroyWindow(window);SDL_Quit();
@@ -94,6 +102,9 @@ SDL_AppResult failure(const std::string& why){
 #ifdef __EMSCRIPTEN__
     EM_ASM({Module.th12Error?.(UTF8ToString($0));},why.c_str());
 #else
+#if !defined(__EMSCRIPTEN__) && !defined(TH12_MULTIPLAYER)
+    if(!active||!active->replay.enabled())
+#endif
     SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,"Touhou 12",why.c_str(),active?active->window:nullptr);
 #endif
     return SDL_APP_FAILURE;
@@ -118,6 +129,10 @@ extern "C" SDL_AppResult SDL_AppInit(void** state,int argc,char** argv){
     if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_EVENTS|SDL_INIT_GAMEPAD))return failure(SDL_GetError());
     host::locate_data(argc,argv);
     host::log("TH12 SDL3: data %s; saves %s",host::paths().data.c_str(),host::paths().save.c_str());
+#if !defined(__EMSCRIPTEN__) && !defined(TH12_MULTIPLAYER)
+    std::string replay_error;
+    if(!active->replay.configure(argc,argv,replay_error))return failure(replay_error);
+#endif
     for(int backend=0;backend<2&&!active->context;++backend){
 #ifdef __EMSCRIPTEN__
         if(backend)break;
@@ -143,7 +158,11 @@ extern "C" SDL_AppResult SDL_AppInit(void** state,int argc,char** argv){
         if(!active->context&&active->window){SDL_DestroyWindow(active->window);active->window=nullptr;}
     }
     if(!active->context)return failure(std::string("GLES 3 / desktop OpenGL: ")+SDL_GetError());
-    active->vsync=SDL_GL_SetSwapInterval(1);
+#ifndef __EMSCRIPTEN__
+    if(!eagler::presentation::DisableSwapSynchronization())return failure(SDL_GetError());
+#else
+    SDL_GL_SetSwapInterval(1);
+#endif
     int count=0;if(auto* ids=SDL_GetGamepads(&count)){for(int i=0;i<count;++i)active->add(ids[i]);SDL_free(ids);}
     active->game=std::make_unique<Game>();if(!active->game->boot())return failure(active->game->error);
 #ifdef __EMSCRIPTEN__
@@ -153,17 +172,34 @@ extern "C" SDL_AppResult SDL_AppInit(void** state,int argc,char** argv){
 }
 extern "C" SDL_AppResult SDL_AppIterate(void* state){
     auto& app=*static_cast<Application*>(state);if(app.stop)return SDL_APP_SUCCESS;
+#if !defined(__EMSCRIPTEN__) && !defined(TH12_MULTIPLAYER)
+    if(!app.replay.enabled()&&!runtime_options.limit_presentation){
+        static eagler::presentation::SdlPresentationPacer pacer(app.window,false);
+        pacer.Wait();
+    }
+#endif
     const double now=host::seconds(),period=app.game->logical_interval();
+    unsigned ticks=0;
+    bool draw_frame=false;
+#if !defined(__EMSCRIPTEN__) && !defined(TH12_MULTIPLAYER)
+    const bool benchmark=app.replay.enabled();
+    if(benchmark){
+        if(!app.replay.tick_due(now)){SDL_Delay(1);return SDL_APP_CONTINUE;}
+        ticks=1;draw_frame=true;
+    }else
+#endif
+    {
     double (*pace)(double)=nullptr;
 #ifdef TH12_MULTIPLAYER
     if(th12::multiplayer::active)pace=[](double elapsed){return th12::multiplayer::session.network.PacedElapsed(elapsed*1000)/1000;};
 #endif
-    const unsigned ticks=app.clock.advance(now,period,pace);
+    ticks=app.clock.advance(now,period,pace);
     const bool limited=runtime_options.limit_presentation;
     // At the normal 60 Hz game rate, submit on the callback that advances
     // the world. Independent deadlines can draw twice and skip a new world.
-    const bool draw_frame=limited&&!pace&&period==FrameClock::interval&&app.game->draw_on_game_tick()
+    draw_frame=limited&&!pace&&period==FrameClock::interval&&app.game->draw_on_game_tick()
         ?app.clock.present_after_tick(now,ticks):app.clock.present(now,limited);
+    }
     if(!ticks&&!draw_frame){
 #ifndef __EMSCRIPTEN__
         SDL_Delay(1);
@@ -174,25 +210,62 @@ extern "C" SDL_AppResult SDL_AppIterate(void* state){
     if(ticks)EM_ASM({Module.th12BeforeFrame?.();});
 #endif
     app.game->set_motion(app.motion,app.x,app.y);
-    if(!app.game->frame(app.sample(),ticks,now*1000,app.clock.alpha(period),draw_frame)){
+#if !defined(__EMSCRIPTEN__) && !defined(TH12_MULTIPLAYER)
+    const auto before=benchmark?app.game->replay_progress():ReplayProgress{};
+    const u64 began=benchmark?SDL_GetTicksNS():0;
+    u64 present=0;
+    const auto pad=benchmark?PadSample{}:app.sample();
+    const double time=benchmark?app.replay.frame_time(now):now;
+    const float alpha=benchmark?1:app.clock.alpha(period);
+#else
+    const auto pad=app.sample();
+    const double time=now;
+    const float alpha=app.clock.alpha(period);
+#endif
+    if(!app.game->frame(pad,ticks,time*1000,alpha,draw_frame)){
         if(!app.game->error.empty())return failure(app.game->error);
         stop_source="menu-quit";return SDL_APP_SUCCESS;
     }
     int w=0,h=0;SDL_GetWindowSizeInPixels(app.window,&w,&h);
-    if(draw_frame&&w>0&&h>0){const double start=host::seconds();app.game->present(w,h);SDL_GL_SwapWindow(app.window);app.game->presented((host::seconds()-start)*1000);
+    if(draw_frame&&w>0&&h>0){
+        const double start=host::seconds();
+        app.game->present(w,h);
+        if(!SDL_GL_SwapWindow(app.window))return failure(SDL_GetError());
+        const double submitted=host::seconds()-start;
+        app.game->presented(submitted*1000);
+#if !defined(__EMSCRIPTEN__) && !defined(TH12_MULTIPLAYER)
+        if(benchmark)present=u64(submitted*1e9);
+#endif
 #ifdef __EMSCRIPTEN__
         EM_ASM({Module.th12Frame?.();});
 #endif
     }
+#if !defined(__EMSCRIPTEN__) && !defined(TH12_MULTIPLAYER)
+    if(benchmark){
+        const u64 work=SDL_GetTicksNS()-began;
+        std::string error;
+        if(!app.replay.advance(*app.game,before,work,present,began,error))return failure(error);
+        if(app.replay.finished()){
+            if(!app.replay.write_times())return failure("Cannot write replay frame times");
+            stop_source="replay-complete";
+            return SDL_APP_SUCCESS;
+        }
+        return SDL_APP_CONTINUE;
+    }
+#endif
 #ifndef __EMSCRIPTEN__
-    if(!app.vsync)SDL_Delay(1);
+    SDL_Delay(1);
 #endif
     return SDL_APP_CONTINUE;
 }
 extern "C" SDL_AppResult SDL_AppEvent(void* state,SDL_Event* event){
     auto& app=*static_cast<Application*>(state);
     switch(event->type){
-    case SDL_EVENT_QUIT:stop_source="sdl-quit";return SDL_APP_SUCCESS;
+    case SDL_EVENT_QUIT:
+#if !defined(__EMSCRIPTEN__) && !defined(TH12_MULTIPLAYER)
+        if(app.replay.enabled()&&!app.replay.finished())return failure("Replay interrupted");
+#endif
+        stop_source="sdl-quit";return SDL_APP_SUCCESS;
     case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
     case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
     case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
@@ -205,6 +278,9 @@ extern "C" SDL_AppResult SDL_AppEvent(void* state,SDL_Event* event){
     case SDL_EVENT_GAMEPAD_REMOVED:app.remove(event->gdevice.which);break;
     case SDL_EVENT_WINDOW_FOCUS_LOST:
 #ifndef __EMSCRIPTEN__
+#if !defined(__EMSCRIPTEN__) && !defined(TH12_MULTIPLAYER)
+        if(app.replay.enabled())break;
+#endif
         app.focused=false;app.virtual_held=app.controls=0;app.motion=0;app.clock.reset();app.game->focus_lost();app.game->suspend_audio(true);break;
     case SDL_EVENT_WINDOW_FOCUS_GAINED:app.focused=true;app.clock.reset();app.game->suspend_audio(false);break;
 #else
