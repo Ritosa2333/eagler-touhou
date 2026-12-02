@@ -36898,5 +36898,127 @@
       "Native64 audible audio and actual device lifecycle",
       "Other target toolchains and broader platform acceptance"
     ]
+  },
+  "nativeWebSingleThread": {
+    "evidence": "native-web-single-thread-evidence.zip",
+    "sha256": "13fe14356030cbb8db4a386ebde0bb3cf85b6acff1b1af6b4c6117d24da7dcd2",
+    "bytes": 4404997,
+    "members": 86,
+    "baseCommit": "bb147158e8cb530484f42d3c605d49a2c0ae16b8",
+    "policy": {
+      "web": "single-thread non-shared Wasm",
+      "native": "multithreaded by default with explicit ownership"
+    },
+    "builds": [
+      {
+        "variant": "th14",
+        "sourceBindings": 377,
+        "commonBindings": 27,
+        "allSourceBindingsCurrent": true,
+        "nativeCmakeUnchanged": true,
+        "nativeResourceWorkerDefinitionsPresent": true,
+        "nativeApplicationBodyUnchanged": true,
+        "threadedWebCompilationRejected": true,
+        "wasmSha256": "1e652a63740c4097a48c8a4df09613c0d6a74454ec30f21d168084c5ccfe48a8"
+      },
+      {
+        "variant": "th14-mp",
+        "sourceBindings": 385,
+        "commonBindings": 78,
+        "allSourceBindingsCurrent": true,
+        "nativeCmakeUnchanged": true,
+        "nativeResourceWorkerDefinitionsPresent": true,
+        "nativeApplicationBodyUnchanged": true,
+        "threadedWebCompilationRejected": true,
+        "wasmSha256": "d630b9eb3a7cb193cd8169e2033dbea4baf33691e143d284520eae0c14a03745"
+      }
+    ],
+    "normalReplay": {
+      "frames": 5773,
+      "score": 2347260,
+      "inputSha256": "2fc20b3a257762c21246126ede18736d7ec8c9980edb48f16af0a3b2b0778b8c",
+      "environments": [
+        "isolated",
+        "plain"
+      ],
+      "workersCreated": 0
+    },
+    "rooms": [
+      {
+        "threading": "single",
+        "memory": [
+          {
+            "plain": true,
+            "isolated": true
+          },
+          {
+            "plain": true,
+            "isolated": true
+          },
+          {
+            "plain": true,
+            "isolated": true
+          },
+          {
+            "plain": true,
+            "isolated": true
+          }
+        ],
+        "workerCreations": 0,
+        "version": "1.00b-thp-d630b9eb3a7c",
+        "wasm": "d630b9eb3a7cb193cd8169e2033dbea4baf33691e143d284520eae0c14a03745",
+        "mode": "rollback",
+        "count": 2,
+        "delay": 90,
+        "jitter": 24,
+        "compared": 1808,
+        "peakBullets": 10,
+        "viewers": {
+          "spectatorFrame": 500,
+          "replayFrame": 500
+        }
+      },
+      {
+        "threading": "single",
+        "memory": [
+          {
+            "plain": true,
+            "isolated": false
+          },
+          {
+            "plain": true,
+            "isolated": false
+          },
+          {
+            "plain": true,
+            "isolated": false
+          },
+          {
+            "plain": true,
+            "isolated": false
+          }
+        ],
+        "workerCreations": 0,
+        "version": "1.00b-thp-d630b9eb3a7c",
+        "wasm": "d630b9eb3a7cb193cd8169e2033dbea4baf33691e143d284520eae0c14a03745",
+        "mode": "rollback",
+        "count": 2,
+        "delay": 90,
+        "jitter": 24,
+        "compared": 1827,
+        "peakBullets": 10,
+        "viewers": {
+          "spectatorFrame": 500,
+          "replayFrame": 500
+        }
+      }
+    ],
+    "frameSchedulerTests": {
+      "exitCode": 0,
+      "passed": 2
+    },
+    "nativeDevicesRevalidated": false,
+    "initialRoomFailure": "The real room and late spectator passed, then the list command could not see a saved recording because the browser used native paths. Fixed in RuntimePaths and revalidated through the public protocol.",
+    "retiredWorkerSources": "Historical source snapshots for the archived worker experiments. Never executed in this validation."
   }
 }

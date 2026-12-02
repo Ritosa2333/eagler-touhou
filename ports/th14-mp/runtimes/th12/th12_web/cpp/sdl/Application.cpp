@@ -1,3 +1,9 @@
+#if defined(__EMSCRIPTEN__) && (defined(__EMSCRIPTEN_PTHREADS__) || defined(__EMSCRIPTEN_SHARED_MEMORY__) || \
+    defined(__EMSCRIPTEN_WASM_WORKERS__) || defined(TH14_CPP_BOOT_WORKER) || defined(TH14_CPP_STAGE_WORKER) || \
+    defined(TH14_CPP_STAGE_DECODE) || defined(TH14_CPP_STAGE_RESOURCE_HANDSHAKE) || defined(TH14_SHARED_SCENE_COPY) || \
+    defined(TH14_STAGE_RESTORE_DELIVERY) || defined(TH14_ARCHIVE_WORKER) || defined(TH14_PHYSICAL_STAGE_MEMORY))
+#error "th14 Web runtime requires a single thread"
+#endif
 #include <eagler/input/BrowserGamepad.hpp>
 #include "GraphicsDevice.hpp"
 #include "RuntimePaths.hpp"

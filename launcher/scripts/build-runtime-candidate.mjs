@@ -80,14 +80,12 @@ if (game === 'th14') {
     await writeFile(resolve(template, 'runtime-files.json'), JSON.stringify({
       schema: 'eagler-touhou/runtime-directory/1', game, files,
     }));
-    const pthread = resolve(output, variant + '-pthread');
-    const single = resolve(output, variant + '-single');
+    const core = resolve(output, variant + '-core');
     const compile = ['python3', [source(variant, 'tools/th14-build-gles.py'), '--common', resolve(root, 'common'),
       '--emsdk', sdk, '--jobs', '2']];
-    run(compile[0], [...compile[1], '--out', pthread]);
-    run(compile[0], [...compile[1], '--single-threaded', '--out', single]);
-    run(node, [launcher('assemble-th14-runtime'), '--template=' + template, '--core-build=' + pthread,
-      '--single-core=' + single, '--output=' + builds[variant]]);
+    run(compile[0], [...compile[1], '--out', core]);
+    run(node, [launcher('assemble-th14-runtime'), '--template=' + template, '--core-build=' + core,
+      '--output=' + builds[variant]]);
   }
 } else if (game === 'th19') {
   const nativeBuild = resolve(output, 'objects');

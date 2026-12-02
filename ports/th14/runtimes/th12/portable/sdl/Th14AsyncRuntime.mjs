@@ -1,9 +1,6 @@
 // SDL's WebGL swap can suspend through Asyncify. A raw RAF callback sees the
 // unwind return, not the eventual C++ result. Own every callback stack with an
 // async ccall and serialize mutations until that stack has finished.
-import {Th14StageRestoreDelivery} from './Th14StageRestoreDelivery.mjs';
-import {Th14SharedSceneCopy} from './Th14SharedSceneCopy.mjs';
-import {Th14StageMemoryClient} from './Th14StageMemoryClient.mjs';
 const queuedVoid=new Set([
   'th11_music_enabled',
   'th11_loop_start','th11_loop_stop','th11_loop_pause','th11_touch','th11_touch_cancel',
@@ -17,9 +14,6 @@ export class Th14AsyncRuntime {
     this.module=module;this.requestFrame=requestFrame;this.setTimer=setTimer;this.onError=onError;
     this.tail=Promise.resolve();this.failure=null;this.pendingCallbacks=0;this.completedCallbacks=0;
     this.boundCores=new WeakSet();
-    this.stageRestore=new Th14StageRestoreDelivery({onError:error=>this.fail(error)});
-    this.sceneCopy=new Th14SharedSceneCopy({onError:error=>this.fail(error)});
-    this.stageMemory=new Th14StageMemoryClient({onError:error=>this.fail(error)});
   }
   fail(error) {if(!this.failure){this.failure=error;this.onError(error);}}
   run(action) {
