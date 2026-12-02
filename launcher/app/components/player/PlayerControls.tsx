@@ -48,10 +48,9 @@ export function PlayerControls({
   roomWorkspace?: boolean;
 }) {
   const stage = useContext(PlayerStage);
-  const transferHost = roomWorkspace ? stage?.querySelector<HTMLElement>('.game-viewport') : null;
-  const transferPanel = <TransferPanel model={session.transfer} />;
   const state = useSyncExternalStore(session.subscribe, session.getSnapshot, session.getSnapshot),
     navigation = useSurfaceNavigation();
+  const transferHost = !state.playerOpen ? stage?.ownerDocument.body : roomWorkspace ? stage?.querySelector<HTMLElement>('.game-viewport') : null;
   const feedback = useSyncExternalStore(
     session.feedback.subscribe,
     session.feedback.getSnapshot,
@@ -62,6 +61,16 @@ export function PlayerControls({
     session.settings.getSnapshot,
     session.settings.getSnapshot,
   );
+  const installJob = useSyncExternalStore(session.downloads.subscribe,
+    () => session.downloads.getSnapshot().requiredReady ? session.downloads.getSnapshot().active : null, () => null);
+  const installingForRoom = navigation.roomCode !== null && selected?.multiplayer && selected.gameId === installJob?.game;
+  const skipInstall = installJob && !state.playerOpen && selected?.gameVersion === installJob.version &&
+    (installingForRoom || selected?.context.productId === installJob.game && navigation.productId === installJob.game) ? async () => {
+      await session.downloads.releaseForLaunch(installJob.game, installJob.version);
+      if (!installingForRoom && session.settings.getSnapshot()?.context.productId === installJob.game) await session.launch(installJob.game, true);
+    } : undefined;
+  const transferPanel = <TransferPanel model={session.transfer} onSkipInstall={skipInstall && (() => skipInstall().catch(session.reportError))}
+    preparingRoom={!!installingForRoom}/>;
   const settings = session.getActiveSettings() ?? selected,
     diagnostics = session.getDiagnostics();
   const gameplay = session.getGameplayNetwork();

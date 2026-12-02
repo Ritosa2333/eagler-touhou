@@ -62,6 +62,8 @@
   "downloadTasks_addOns": "追加コンテンツ",
   "downloadTasks_downloading": "インストール中",
   "downloadTasks_queued": "待機中",
+  "transfer_skipSlowDownload": "ダウンロードが遅い？ スキップしてゲームを開始",
+  "transfer_skipRoomDownload": "ダウンロードが遅い場合は任意ファイルをスキップしてルームの準備を続ける",
   "downloadTasks_slow": "ダウンロードが遅い場合は",
   "downloadTasks_importGame": "ゲームをインポート",
   "downloadTasks_failed": "インストールに失敗しました",

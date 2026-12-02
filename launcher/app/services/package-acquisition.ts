@@ -447,7 +447,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
       try {
         // Download-capable Hosts may provide conventional same-origin paths.
         // Never reuse a stale failed redirect.
-        const response = await fetchImpl(new URL(path ?? 'shared' + target, baseUrl), {signal, cache: 'reload'});
+        const response = await getPackageFetch(game)(new URL(path ?? 'shared' + target, baseUrl), {signal, cache: 'reload'});
         if (!response.ok) throw Error(`HTTP ${response.status}`);
         const font = await response.blob();
         if (!await validSharedFont(font)) throw Error('Invalid font response');
@@ -478,6 +478,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
     }
     return convertRetailPackage({game, expected, inputs, archivePassword, fontTargets, optionalFontTargets, loadFont, signal,
       onPackage,
+      onDataProgress: value => progress({onProgress}, 'package.importingProgress', {game, ...value}),
       onTrack: track => {onTrack?.(track); progress({onProgress}, 'package.originalEncoding', {...track, completed: track.completed + 1});}});
   }
   async function importOriginal(game: GameId, inputs: readonly RetailInput[], {signal, onProgress, archivePassword}: Pick<AcquisitionRequest, 'signal' | 'onProgress'> & {archivePassword?: string} = {}) {
@@ -676,7 +677,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
       if (current.generation?.id !== installed.generation!.id) return;
       const result = await installPublished(game, {catalog, catalogUrl:publicationUrl, gameVersion:request.gameVersion ?? 'original', addComponents:[], preserveLocalSource:true,
         expectedGenerationId:installed.generation!.id,
-        fetchImpl:network?.backgroundFetch ?? fetchImpl, preferredLanguage:request.language});
+        fetchImpl:getPackageFetch(game), preferredLanguage:request.language});
       if (result.generation.descriptor.revision !== published.revision) throw new Error('Downloaded Package does not match its publication');
       await installedChanged(game);
       request.onUpdateReady?.();

@@ -62,6 +62,8 @@
     "id": "downloadTasks_acquire",
     "params": []
   },
+  "transfer.skipSlowDownload": {"id": "transfer_skipSlowDownload", "params": []},
+  "transfer.skipRoomDownload": {"id": "transfer_skipRoomDownload", "params": []},
   "downloadTasks.title": {
     "id": "downloadTasks_title",
     "params": []

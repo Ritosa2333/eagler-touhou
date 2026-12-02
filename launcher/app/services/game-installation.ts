@@ -13,7 +13,7 @@ import {runtimeOggFileIds} from './game-music-selection';
 import {waitWithAbort} from './abort-signals';
 import {uninstallPackage,garbageCollectPackageStore,reuseVerifiedPackageObjects} from '../../package/package-store.mjs';
 import {declareHostedOgg,installHostedOgg} from './game-resources';
-import {checkPreparationAbort, type PackageAcquisition} from './package-acquisition';
+import {checkPreparationAbort, type PackageAcquisition, type PreparationProgress} from './package-acquisition';
 import type {GameDownload, DownloadRun} from '../models/game-downloads';
 import type {Translate} from '../i18n';
 
@@ -126,7 +126,7 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
     await acquisition.refreshInstalled(game); return result.generation;
   }
 
-  async function importFiles(game: GameId, version: GameVersion, files: readonly File[], signal?: AbortSignal, archivePassword?: string) {
+  async function importFiles(game: GameId, version: GameVersion, files: readonly File[], signal?: AbortSignal, archivePassword?: string, onProgress?: (value: PreparationProgress) => void) {
     if (!files.length) return;
     // A standalone language ZIP has its own manifest. Game Package and retail
     // archives continue through the established package/archive validators.
@@ -134,7 +134,8 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
     for (const file of files) {
       let language=false;
       if (/\.zip$/i.test(file.name) && file.size<=64*1024*1024) {
-        const entries=await parseStoredZip(file); const entry=entries.get('manifest.json');
+        const {parseOriginalZip}=await import('./retail-input-archive');
+        const entries=await parseOriginalZip(file); const entry=entries?.get('manifest.json');
         if (entry && entry.uncompressedSize<=1024*1024) {
           try {language=JSON.parse(new TextDecoder().decode(await readStoredZipEntry(file,entry))).schema==='eagler-touhou/thcrap-static-pack/1';} catch {}
         }
@@ -142,14 +143,13 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
       (language || /\.(ttc|otf|ttf|ogg)$/i.test(file.name) ? extras : data).push(file);
     }
     if (data.length) {
-      const fonts=extras.filter(file=>/\.(ttc|otf|ttf)$/i.test(file.name));
-      // Retail conversion accepts fonts alongside DAT. Prepared Package ZIPs
-      // already declare their required resources and must validate unchanged.
-      const original=version==='original' && await (await import('./retail-input-archive')).isOriginalGameSelection(data);
+      const original = version === 'original' && acquisition.originalFileNames(game).length > 0 &&
+        await (await import('./retail-input-archive')).isOriginalGameSelection(data);
       if (original) {
-        await acquisition.importFiles(game,[...data,...fonts],{signal,archivePassword});
-        for (const font of fonts) extras.splice(extras.indexOf(font),1);
-      } else await acquisition.importFiles(game,data,{signal,archivePassword});
+        const resources = extras.filter(file => /\.(ttc|otf|ttf|ogg)$/i.test(file.name));
+        await acquisition.importFiles(game, [...data, ...resources], {signal, archivePassword, onProgress});
+        for (const file of resources) extras.splice(extras.indexOf(file), 1);
+      } else await acquisition.importFiles(game, data, {signal, archivePassword, onProgress});
     }
     if (extras.length) {
       const task=acquisition.getOriginalMusicTask(game);
@@ -173,6 +173,7 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
         current.descriptor.base.files.some(id=>current.descriptor.files[id].target===target && current.files[id]?.objectId))) {
         // Language packs use their own cache. They can finish while the local
         // soundtrack retains exclusive ownership of Package Store commits.
+        options.onRequiredReady?.();
         await prepareLanguages(job,current,signal,packageFetch);
         return;
       }
@@ -199,6 +200,7 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
     }
     if (fonts.length) generation=await supplement(game,version,fonts,signal);
     await acquisition.refreshInstalled(game);
+    options.onRequiredReady?.();
     const musicTotals=(ids:readonly string[])=>{
       const all=[...new Set([...Object.keys(generation.files),...ids])],descriptor=generation.descriptor;
       const totalBytes=all.every(id=>Number.isSafeInteger(descriptor.files[id]?.bytes))?all.reduce((sum,id)=>sum+descriptor.files[id].bytes!,0):null;

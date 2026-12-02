@@ -62,6 +62,8 @@
   "downloadTasks_addOns": "附加内容",
   "downloadTasks_downloading": "安装中",
   "downloadTasks_queued": "排队中",
+  "transfer_skipSlowDownload": "下载太慢？点击取消，立刻启动游戏",
+  "transfer_skipRoomDownload": "下载太慢？点击跳过可选资源，继续准备房间",
   "downloadTasks_slow": "下载异常？可以尝试",
   "downloadTasks_importGame": "导入游戏",
   "downloadTasks_failed": "安装失败",

@@ -271,6 +271,7 @@ export const PRODUCT_GAMES = Object.freeze({
         package: Object.freeze({
             dataFileId: "game-data",
             dataTarget: "/thsss.dat",
+            rawDataImport: Object.freeze({fileNames: Object.freeze(["thsss.dat"])}),
             musicSourceDirectories: Object.freeze({ ogg: "BGM" }),
             musicMounts: Object.freeze({ ogg: "/BGM" }),
         }),
