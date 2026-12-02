@@ -83,6 +83,8 @@ export interface MultiplayerRoomState {
   showHitboxes?: boolean;
   ballCount?: number;
   challengeMode?: boolean;
+  randomCirnoPalette?: boolean;
+  freezeMotivationMultiplier?: import("./th128-freeze-motivation.mjs").Th128FreezeMotivationMultiplier;
   challengeKeepBullets?: boolean;
   chapterThreshold?: number;
   prankMode?: boolean;
@@ -213,10 +215,12 @@ export interface PackageSnapshotState {
 }
 
 export interface RuntimeDiagnosticState {
+  p95Ms?: number | null;
+  outputLatencyMs?: number | null;
   fps: number | null;
   maxGapMs: number | null;
   minQueuedMs: number | null;
-  backend: '' | 'worklet' | 'script';
+  backend: '' | 'worklet' | 'script' | 'web-audio';
   underruns: number;
   robust: boolean | null;
   renderer: string;

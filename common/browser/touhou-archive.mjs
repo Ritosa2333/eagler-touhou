@@ -48,6 +48,10 @@ function lzss(bytes, size, maxSize = tableLimit) {
   return output;
 }
 
+const fairyWarsKeys = [
+  [0x1b, 0x73, 0x40, 0x3800], [0x51, 0x9e, 0x40, 0x4000], [0xc1, 0x15, 0x400, 0x2c00], [0x03, 0x91, 0x80, 0x6400],
+  [0xab, 0xdc, 0x80, 0x6e00], [0x12, 0x43, 0x200, 0x3c00], [0x35, 0x79, 0x400, 0x3c00], [0x99, 0x7d, 0x80, 0x2800],
+];
 const earlyKeys = [
   [0x1b, 0x37, 0x40, 0x2800], [0x51, 0xe9, 0x40, 0x3000], [0xc1, 0x51, 0x80, 0x3200], [0x03, 0x19, 0x400, 0x7800],
   [0xab, 0xcd, 0x200, 0x2800], [0x12, 0x34, 0x80, 0x3200], [0x35, 0x97, 0x80, 0x2800], [0x99, 0x37, 0x400, 0x2000],
@@ -125,7 +129,7 @@ export async function readRetailThaEntry(blob, game, entry, maxSize) {
   if (entry.length <= 0 || entry.length > maxSize || entry.end < entry.start)
     throw Error('Invalid THA member size: ' + entry.name);
   const packed = await bytes(blob, entry.start, entry.end);
-  const keys = game === 'th12' ? th12Keys : game === 'th10' || game === 'th11' ? earlyKeys : lateKeys;
+  const keys = game === 'th128' ? fairyWarsKeys : game === 'th12' ? th12Keys : game === 'th10' || game === 'th11' ? earlyKeys : lateKeys;
   const [key, step, block, limit] = keys[entry.keyIndex];
   const decoded = decrypt(packed, key, step, block, game === 'th13' && entry.keyIndex === 4 ? 0x6e00 : limit);
   return decoded.length === entry.length ? decoded : lzss(decoded, entry.length, maxSize);

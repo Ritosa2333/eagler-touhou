@@ -131,6 +131,7 @@ jobs:
             docs
             tools
             ports/th09/web/sdl-runtime
+            ports/th128/site/runtime
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:

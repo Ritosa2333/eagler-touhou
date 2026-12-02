@@ -1,5 +1,13 @@
 // Generated from purple shared tools (MIT). Algorithm and drawing order remain source-owned.
-bool GameFPSOpt(eagler::thprac::PracticeSpeed& ctx, bool replay, bool* reset_ui=nullptr, int min_fps=60)
+struct PracticeSpeedWidgetOptions {
+    bool* free = nullptr;
+    const char* slow = "Replay slow FPS";
+    const char* fast = "Replay fast FPS";
+    const char* unlimited = "infinite";
+    bool debug = true;
+};
+bool GameFPSOpt(eagler::thprac::PracticeSpeed& ctx, bool replay, bool* reset_ui=nullptr, int min_fps=60,
+                const PracticeSpeedWidgetOptions& options={})
 {
     static char tmpStr[32] {};
     static int fps = 0;
@@ -49,6 +57,7 @@ bool GameFPSOpt(eagler::thprac::PracticeSpeed& ctx, bool replay, bool* reset_ui=
 
             fpsDebugAcc = ctx.fps_debug_acc;
         }
+        if (options.free) canFpsChangeFreely = *options.free;
     }
 
     if (ctx.fps_status <= 0) {
@@ -115,24 +124,26 @@ bool GameFPSOpt(eagler::thprac::PracticeSpeed& ctx, bool replay, bool* reset_ui=
     if (replay) {
         ImGui::PushItemWidth(ImGui::GetIO().DisplaySize.x*.23f);
         if (fpsFastStatic > 20) {
-            sprintf(tmpStr, "infinite");
+            std::snprintf(tmpStr, sizeof tmpStr, "%s", options.unlimited);
         } else {
             sprintf(tmpStr, "x%d.0 (%dfps)", fpsFastStatic, fpsFastStatic * 60);
         }
 
-        ImGui::SliderInt("Replay slow FPS", &fpsSlowStatic, 1, 60);
-        ImGui::SliderInt("Replay fast FPS", &fpsFastStatic, 1, 21, tmpStr);
+        ImGui::SliderInt(options.slow, &fpsSlowStatic, 1, 60);
+        ImGui::SliderInt(options.fast, &fpsFastStatic, 1, 21, tmpStr);
         ImGui::PopItemWidth();
     }
-    ImGui::Checkbox("Debug acc.", (bool*)&fpsDebugAcc);
-    ImGui::SameLine();
-    ImGui::TextDisabled("(?)");
+    if (options.debug) {
+        ImGui::Checkbox("Debug acc.", (bool*)&fpsDebugAcc);
+        ImGui::SameLine();
+        ImGui::TextDisabled("(?)");
+    }
 
     if (fpsStatic != fps
         || fpsSlowStatic != ctx.fps_replay_slow
         || fpsFastStatic != ctx.fps_replay_fast / 60
-        || fpsDebugAcc != ctx.fps_debug_acc) {
-        ImGui::SameLine();
+        || fpsDebugAcc != ctx.fps_debug_acc || (options.free && canFpsChangeFreely != *options.free)) {
+        if (options.debug) ImGui::SameLine();
         if (ImGui::Button(label(practice_TH_ADV_OPT_APPLY))) {
             clickedApply = true;
             if (fpsStatic > fps && ctx.fps_status != 1)
@@ -141,6 +152,7 @@ bool GameFPSOpt(eagler::thprac::PracticeSpeed& ctx, bool replay, bool* reset_ui=
             ctx.fps_replay_slow = fpsSlowStatic;
             ctx.fps_replay_fast = fpsFastStatic * 60;
             ctx.fps_debug_acc = fpsDebugAcc;
+            if (options.free) *options.free = canFpsChangeFreely;
         }
     }
 

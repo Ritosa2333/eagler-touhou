@@ -39,8 +39,10 @@ export function createRuntimeDiagnostics(options: RuntimeDiagnosticsOptions) {
     const software = /SwiftShader|llvmpipe|software raster/i.test(data.renderer);
     const bad = software || data.underruns > 0 || (finite(data.minQueuedMs) && data.minQueuedMs < 5) || (finite(data.maxGapMs) && data.maxGapMs >= 80);
     const warn = !bad && ((finite(data.minQueuedMs) && data.minQueuedMs < 20) || (finite(data.maxGapMs) && data.maxGapMs >= 35));
-    const audio = [finite(data.minQueuedMs) ? `${Math.max(0, Math.round(data.minQueuedMs))}ms` : '--', data.backend === 'worklet' ? 'AW' : data.backend === 'script' ? 'SP' : '', data.robust ? t('diagnostics.audioRobust') : '', data.underruns > 0 ? t('diagnostics.audioUnderruns', {count: data.underruns}) : ''].filter(Boolean).join(' ');
-    const frame = [t('diagnostics.frameShort', {hz: hz(data.hostRafHz), age: ''}), `C${hz(data.childRafHz)}`, `P${hz(data.fps)}`, `gap ${finite(data.maxGapMs) ? `${Math.round(data.maxGapMs)}ms` : '--'}`, `lock ${options.frameLimit60() ? '60' : 'off'}`].join(' - ');
+    const outputLatency = data.outputLatencyMs ?? null;
+    const sampleP95 = data.p95Ms ?? null;
+    const audio = [finite(data.minQueuedMs) ? `${Math.max(0, Math.round(data.minQueuedMs))}ms` : finite(outputLatency) ? `out ${Math.round(outputLatency)}ms` : '--', data.backend === 'worklet' ? 'AW' : data.backend === 'script' ? 'SP' : data.backend === 'web-audio' ? 'WebAudio' : '', data.robust ? t('diagnostics.audioRobust') : '', data.underruns > 0 ? t('diagnostics.audioUnderruns', {count: data.underruns}) : ''].filter(Boolean).join(' ');
+    const frame = [t('diagnostics.frameShort', {hz: hz(data.hostRafHz), age: ''}), `C${hz(data.childRafHz)}`, `P${hz(data.fps)}`, `gap ${finite(data.maxGapMs) ? `${Math.round(data.maxGapMs)}ms` : '--'}`, `lock ${options.frameLimit60() ? '60' : 'off'}`, finite(sampleP95) ? `p95 ${sampleP95.toFixed(1)}ms` : ''].filter(Boolean).join(' - ');
     snapshot = Object.freeze({enabled: preference ?? options.testBuild(), visible: runtimeDiagnosticsVisibleByDefault(options.testBuild(), state.launched, preference), severity: bad ? 'bad' : warn ? 'warn' : '', browser: compactDiagnosticText(t('diagnostics.browser', {value: options.browser()})), audio: compactDiagnosticText(t('diagnostics.audio', {value: audio})), renderer: compactDiagnosticText(t('diagnostics.graphics', {value: compactRendererLabel(data.renderer)})), frame: compactDiagnosticText(frame)});
     for (const listener of listeners) listener();
   }
@@ -72,8 +74,8 @@ export function createRuntimeDiagnostics(options: RuntimeDiagnosticsOptions) {
   });
   const unsubscribeEvents = runtime.subscribeEvents(message => {
     if (message.event === 'runtime-info' && typeof message.renderer === 'string') data.renderer = message.renderer;
-    if (message.event === 'frame-health') {data.fps = Number.isFinite(Number(message.fps)) ? Number(message.fps) : null; data.maxGapMs = Number.isFinite(Number(message.maxGapMs)) ? Number(message.maxGapMs) : null;}
-    if (message.event === 'audio-health') {data.minQueuedMs = Number.isFinite(Number(message.minQueuedMs)) ? Number(message.minQueuedMs) : null; data.backend = message.backend === 'worklet' ? 'worklet' : message.backend === 'script' ? 'script' : ''; data.underruns = Math.max(0, Number(message.underruns) || 0); data.robust = !!message.robust;}
+    if (message.event === 'frame-health') {data.fps = Number.isFinite(Number(message.fps)) ? Number(message.fps) : null; data.maxGapMs = Number.isFinite(Number(message.maxGapMs)) ? Number(message.maxGapMs) : null; data.p95Ms = typeof message.p95Ms === 'number' && Number.isFinite(message.p95Ms) && message.p95Ms >= 0 ? message.p95Ms : null;}
+    if (message.event === 'audio-health') {data.minQueuedMs = Number.isFinite(Number(message.minQueuedMs)) ? Number(message.minQueuedMs) : null; data.backend = message.backend === 'worklet' ? 'worklet' : message.backend === 'script' ? 'script' : message.backend === 'web-audio' ? 'web-audio' : ''; data.outputLatencyMs = typeof message.outputLatencyMs === 'number' && Number.isFinite(message.outputLatencyMs) && message.outputLatencyMs >= 0 ? message.outputLatencyMs : null; data.underruns = Math.max(0, Number(message.underruns) || 0); data.robust = !!message.robust;}
     if (message.event === 'first-frame') startProbe();
     render();
   });

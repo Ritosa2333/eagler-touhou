@@ -1711,6 +1711,26 @@
     "id": "room_challengeMode",
     "params": []
   },
+  "room.freezeMotivationMultiplier": {
+    "id": "room_freezeMotivationMultiplier",
+    "params": []
+  },
+  "room.freezeMotivationHint": {
+    "id": "room_freezeMotivationHint",
+    "params": []
+  },
+  "room.freezeMotivationDefault": {
+    "id": "room_freezeMotivationDefault",
+    "params": []
+  },
+  "room.randomCirnoPalette": {
+    "id": "room_randomCirnoPalette",
+    "params": []
+  },
+  "room.randomCirnoPaletteHint": {
+    "id": "room_randomCirnoPaletteHint",
+    "params": []
+  },
   "room.th15ChapterThreshold": {
     "id": "room_th15ChapterThreshold",
     "params": []
@@ -2481,6 +2501,18 @@
     "params": [
       "count"
     ]
+  },
+  "room.parallel": {
+    "id": "room_parallel",
+    "params": ["count"]
+  },
+  "game.title.th128mp": {
+    "id": "game_title_th128mp",
+    "params": []
+  },
+  "multiplayer.loadout.cirno": {
+    "id": "multiplayer_loadout_cirno",
+    "params": []
   },
   "room.watching": {
     "id": "room_watching",
@@ -3802,6 +3834,14 @@
   },
   "file.missingSavePrompt": {
     "id": "file_missingSavePrompt",
+    "params": []
+  },
+  "file.noScoreToExport": {
+    "id": "file_noScoreToExport",
+    "params": []
+  },
+  "file.scoreReadOnly": {
+    "id": "file_scoreReadOnly",
     "params": []
   },
   "file.missingReplayPrompt": {
@@ -5849,6 +5889,10 @@
   },
   "help.thpracMobilePanels": {
     "id": "help_thpracMobilePanels",
+    "params": []
+  },
+  "help.th128ThpracTouch": {
+    "id": "help_th128ThpracTouch",
     "params": []
   },
   "player.switchLandscape": {

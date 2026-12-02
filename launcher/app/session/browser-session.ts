@@ -43,9 +43,10 @@ import {describeBrowserEnvironment} from '../../src/launcher/runtime-diagnostics
 import {createSitePreferencesModel, bindSitePreferencesToDocument} from '../models/site-preferences';
 import {createReplayModel, type ReplayModel} from '../models/replays';
 import {relocateReplayPlayback} from '../services/replay-relocation';
-import {createMetadataService, requiresLocalGameData} from '../services/metadata';
+import {createMetadataService, requiresTh128CompatibleGameData as requiresLocalGameData} from '../services/metadata';
 import {createPackageAcquisition} from '../services/package-acquisition';
 import {prepareFilePlan, prepareGame, prepareGameCheck, prepareRoomResourcePlan, type MultiplayerPreparation, type GamePreparationInput, type PreparedGame} from '../services/game-preparation';
+import {th128RequestedMusic} from '../../src/launcher/th128-installed-config.mts';
 import {musicModeLabel} from '../services/game-resources';
 import {resolveMusicAvailability} from '../../src/launcher/music-availability.mts';
 import {createPreparationNetwork, packageNetworkMetadata} from '../services/preparation-network';
@@ -299,7 +300,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     testBuild});
   function settingsContext(product: ProductId, locale: string) {const room = roomSession?.service.getSnapshot(); return {...metadata.settingsContext(product, locale), mobile: preferTouchSettings(), forbidUnlimitedMovement: !!room?.room?.disableCheatMovement && room.seat != null};}
   const directoryEntry = /\/lobby(?:\.html)?\/?$/.test(entryUrl.pathname);
-  const rawInitialProduct = directoryEntry ? null : routedProductFromUrl(entryUrl, new Set(PRODUCT_IDS));
+  const rawInitialProduct = directoryEntry ? null : routedProductFromUrl(entryUrl, new Set([...PRODUCT_IDS, 'th128mp' as const]));
   const initialProduct = rawInitialProduct && productEnabledForBuild(rawInitialProduct, testBuild) ? rawInitialProduct : DEFAULT_PRODUCT_ID;
   settings.hydrate(settingsContext(DEFAULT_PRODUCT_ID, snapshot.locale));
   if (initialProduct !== DEFAULT_PRODUCT_ID) settings.hydrate(settingsContext(initialProduct, snapshot.locale));
@@ -322,7 +323,9 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
       const firstHost = appliedHost === null, host = current.siteManifest;
       const previousProduct = settings.getSnapshot()!.context.productId;
       let product = previousProduct;
-      if (!Object.hasOwn(host.games, gameIdForProduct(product))) {
+      if (firstHost && rawInitialProduct === 'th128mp' && current.products.includes('th128mp') &&
+          routedProductFromUrl(window.location.href, new Set(['th128mp'])) === 'th128mp') product = 'th128mp';
+      if (!Object.hasOwn(host.games, gameIdForProduct(product)) || product === 'th128mp' && !current.products.includes(product)) {
         const fallback = Object.keys(PRODUCT_GAMES).find(game => Object.hasOwn(host.games, game)) as ProductId | undefined;
         if (!fallback) throw new Error('Site Manifest 没有可用游戏');
         product = fallback;
@@ -335,7 +338,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
       if (firstHost && !runtime?.getSnapshot().launched) settings.restoreHostPreferences(settingsContext(product, snapshot.locale));
       appliedHost = host;
       localPackageMaintenance.schedule();
-    const hadSelection = pendingHostSelection?.hasSelection ?? navigation?.hasSelection ?? (!!rawInitialProduct && productEnabledForBuild(rawInitialProduct, testBuild));
+    const hadSelection = product === 'th128mp' || (pendingHostSelection?.hasSelection ?? navigation?.hasSelection ?? (!!rawInitialProduct && productEnabledForBuild(rawInitialProduct, testBuild)));
       pendingHostSelection = {productId: product, hasSelection: hadSelection && current.products.includes(product)};
       if (navigation) {navigation.applyHostSelection(pendingHostSelection); pendingHostSelection = null;}
       if (roomSession?.service.getSnapshot().room && host.shared.netplayRelay) roomSession.service.reconnect();
@@ -356,7 +359,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
       setTimer: callback => window.setTimeout(callback, 0), clearTimer: id => window.clearTimeout(id)},
   });
   const preparationNetwork = createPreparationNetwork({foreground: network, baseUrl, translate: t});
-  const acquisition = createPackageAcquisition({metadata, baseUrl, getGameVersion: selectedVersion, translate: t, fetchImpl: fetchResource, network: preparationNetwork,
+  const acquisition = createPackageAcquisition({metadata, baseUrl, getGameLanguage: game => capturedSettings(game).language, getGameVersion: selectedVersion, translate: t, fetchImpl: fetchResource, network: preparationNetwork,
     testBuild,
     onOriginalMusicFailure: (game, reason) => feedback.toast(`${game} | ${t('transfer.localOggPartialFailed', {reason})}`),
     requestPersistence: async () => {try {await window.navigator.storage?.persist?.();} catch {}}});
@@ -995,7 +998,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     // Native title previews already completed this consent before room-ready;
     // never put a fresh dialog between synchronized Start and network binding.
     if (context.snapshot.seat != null && roomMusicConsentEpoch !== requiredRuntime().getSnapshot().epoch) {
-      if (!await confirmMusicWarnings()) return;
+      if (!await confirmLaunchMusic()) return;
       roomMusicConsentEpoch = requiredRuntime().getSnapshot().epoch;
     }
     if (!context.isCurrent()) throw new RuntimeSessionSupersededError();
@@ -1014,7 +1017,12 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     if (current.phase === 'prepared' && current.epoch !== null &&
         (current.roomPreview && current.game === gameIdForProduct(context.product) && current.runtimeVariant === 'multiplayer' ||
           preloaded?.product === context.product && preloaded.epoch === current.epoch)) {
-      await owner.configurePreparedRoom(current.epoch, context.runtimeOptions);
+      // The ready-room iframe can predate a change to this player's display option.
+      const latestSettings = settings.getSnapshot();
+      const roomOptions = gameIdForProduct(context.product) === 'th128' && latestSettings?.context.productId === context.product
+        ? {...context.runtimeOptions, limitPresentationTo60: latestSettings.options.frameLimit60Enabled}
+        : context.runtimeOptions;
+      await owner.configurePreparedRoom(current.epoch, roomOptions);
       if (!context.isCurrent()) throw new RuntimeSessionSupersededError();
       await owner.launch({awaitFirstFrame: true});
       if (preloaded?.epoch === current.epoch) void preloaded.prepared.startBackground().catch(reportError);
@@ -1028,6 +1036,15 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     if (context.isCurrent()) publish({roomLaunchStage: null});
   }
   async function checkRoom(context: RoomOperationContext) {
+    if (context.product === 'th128mp') {
+      // The room already owns its loaded title; this title-only check never
+      // fabricates a live opponent or a first gameplay frame.
+      await roomPreloadTask;
+      const owner = requiredRuntime(), state = owner.getSnapshot();
+      if (!context.isCurrent() || state.game !== 'th128' || state.runtimeVariant !== 'multiplayer' || !state.roomPreview)
+        throw new Error(t('room.resourcesUnavailable'));
+      return;
+    }
     if (!await confirmTouchInput('multiplayer', context.signal)) return;
     const owner = requiredRuntime();
     await roomPreloadTask;
@@ -1170,6 +1187,14 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     requiredNavigation().closeReplayFileLayers();
     await model.open(product);
   }
+
+  async function confirmLaunchMusic() {
+    const state = settings.getSnapshot();
+    if (state?.gameId !== 'th128') return confirmMusicWarnings();
+    const music = th128RequestedMusic(state.musicPreference, state.context.musicAvailability.audio);
+    return music !== 'none' || decisions.askConfirmation({message: t('music.noneLaunchWarning'), confirmText: t('music.startAnyway')});
+  }
+
   function launch(product: ProductId, skipOptional = false): Promise<void> {
     if (launchPending) return launchPending;
     product = navigation?.syncSelectionFromRoute() ?? settings.getSnapshot()?.context.productId ?? product;
@@ -1192,7 +1217,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
       if (missing) {
         publish({startupError: null}); feedback.status(t('package.needImport')); gameData.beginImportRequired(); return;
       }
-      if (!await confirmTouchInput('singleplayer') || !skipOptional && !await confirmMusicWarnings()) return;
+      if (!await confirmTouchInput('singleplayer') || !skipOptional && !await confirmLaunchMusic()) return;
       // Main9560–9569 reads business selection again after each awaited UI
       // boundary. A first Host may have replaced the provisional game while
       // its warning/fullscreen request was pending; the raw URL stays intact.
@@ -1402,6 +1427,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
   const roomPreparation = createRoomPreparation({acquisition, requestInstallation: waitForRoomInstallation, metadataReady: metadata.initialize, baseUrl, translate: t,
     activeWorker: () => appShellOwner.activeWorker(), network});
   roomSession = createRoomSession({document, window, storage, identity, sessions, memberId: multiplayerMemberId,
+    th128LocalRoomAvailable: () => metadata.getSnapshot().products.includes('th128mp'),
     publicRelayUrl: () => metadata.getSnapshot().siteManifest?.shared.netplayRelay ?? '',
     createSocket: url => relayRouting.createSocket(url), relayUrl: () => relayRouting.resolve(metadata.getSnapshot().siteManifest?.shared.netplayRelay ?? ''),
     settingsModel: settings, sitePreferences: preferences, runtime: () => runtime, replayViewer: () => snapshot.replayViewer,
@@ -1418,7 +1444,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
         async function presentPreview(epoch: number) {
           const owner = requiredRuntime();
           if (owner.getSnapshot().roomPreviewSupported && roomSession?.service.getSnapshot().seat != null && roomMusicConsentEpoch !== epoch) {
-            if (!await waitWithAbort(confirmMusicWarnings(), context.signal)) throw new DOMException(t('room.resourcesCancelled'), 'AbortError');
+            if (!await waitWithAbort(confirmLaunchMusic(), context.signal)) throw new DOMException(t('room.resourcesCancelled'), 'AbortError');
             if (!context.isCurrent()) return;
             roomMusicConsentEpoch = epoch;
           }
@@ -1543,6 +1569,14 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
   });
   function restoreRoomFromUrl(url: string): Promise<void> {
     const expected = resolveRoomInvite(url); if (!expected?.r) return Promise.resolve();
+    if (expected.g === 'th128mp' && !metadata.getSnapshot().products.includes('th128mp')) {
+      if (metadata.getSnapshot().phase === 'ready') return Promise.resolve();
+      return metadata.initialize().then(() => {
+        const current = resolveRoomInvite(window.location.href);
+        if (!disposed && current?.g === expected.g && current.r === expected.r && metadata.getSnapshot().products.includes('th128mp'))
+          return restoreRoomFromUrl(window.location.href);
+      });
+    }
     const existing = room.service.getSnapshot();
     // Retained membership is independent of later Host business fallback.
     if (existing.room?.code === expected.r && existing.product === expected.g) return Promise.resolve();
