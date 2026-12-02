@@ -2384,7 +2384,7 @@
     "th14": {
       "normal": "ports/th14",
       "multiplayer": "ports/th14-mp",
-      "base": "cf59db2d40b83d14787e224225b1c1035cb9bdaf",
+      "base": "b62b3e970cb4bf286bff1af8c459c4741379eede",
       "history": [
         {
           "kind": "manual",
@@ -2467,6 +2467,16 @@
             "ports/th14-mp/tools/th14-gles-profile.json"
           ],
           "note": "逐项核对普通版15个来源提交，接收共用修复并保留多人房间、音频增益和共享测试接线。多人描述版本1沿用旧激光规则，版本2使用有界回退，原生与Web回归见架构归档。"
+        },
+        {
+          "kind": "manual",
+          "base": "cf59db2d40b83d14787e224225b1c1035cb9bdaf",
+          "source": "b62b3e970cb4bf286bff1af8c459c4741379eede",
+          "targetHead": "1dc8e90e8f5418fc20ce91649d665e7af5f8c470",
+          "paths": [
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/sdl/Application.cpp"
+          ],
+          "note": "两版原生事件入口复用既有短按缓冲，Web目标文件逐字节相同，保留模式专属事件处理。"
         }
       ]
     }
