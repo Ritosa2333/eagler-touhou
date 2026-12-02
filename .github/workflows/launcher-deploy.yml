@@ -84,7 +84,11 @@ jobs:
             echo 'The validated source is already in production.'
             exit 0
           fi
-          node launcher/scripts/plan-runtime-updates.mjs "$revision" "$REVISION" |
+          site="$RUNNER_TEMP/production-site-manifest.json"
+          curl -fsS --compressed --retry 2 --max-time 45 https://touhouonline.com/site-manifest.json -o "$site"
+          site_sha=$(jq -er '.files[] | select(.path == "site-manifest.json") | .sha256' <<< "$base")
+          printf '%s  %s\n' "$site_sha" "$site" | sha256sum --check --status
+          node launcher/scripts/plan-runtime-updates.mjs "$revision" "$REVISION" "$site" |
             jq --arg release "$release" '. + {baseReleaseId:$release}' > "$RUNNER_TEMP/release-plan.json"
           games=$(jq -c '[.updates[] | select(.rebuild) | .game]' "$RUNNER_TEMP/release-plan.json")
           if [[ $(jq '.updates | length' "$RUNNER_TEMP/release-plan.json") == 0 ]] &&

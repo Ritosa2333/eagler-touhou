@@ -262,6 +262,11 @@ export const DEVELOPMENT_CONTENT = Object.freeze({
         }),
       } : {}),
     }),
+    th14: Object.freeze({
+      runtime: `${ws("th14", "build-eagler", "th14.html")}?hosted=1`,
+      multiplayerRuntime: `${ws("th14mp", "build-eagler-multiplayer", "th14.html")}?hosted=1`,
+      data: Object.freeze({identity: {bytes: 90776747, sha256: "57d84a5cbe82460931cca26f090a0fde7aef180889ce5bfe8315851fc97b0233", layout: PRODUCT_CONTENT.th14.dataLayout}}),
+    }),
     th15: Object.freeze({
       runtime: `${ws("th15", "build-eagler", "th15.html")}?hosted=1`,
       multiplayerRuntime: `${ws("th15mp", "build-eagler-multiplayer", "th15.html")}?hosted=1`,
