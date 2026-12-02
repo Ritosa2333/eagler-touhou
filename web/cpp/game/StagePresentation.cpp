@@ -250,6 +250,7 @@ bool StagePresentation::youmu_charge_effect(i32 action, const Vec3& position, i3
 }
 
 void StagePresentation::release_stage() {
+    release_trance_effects();
     while (!fog_handles_.empty())
         retire_enemy_fog(fog_handles_.begin()->first);
     for (auto& enemy : enemies_)
@@ -711,8 +712,7 @@ void StagePresentation::release() {
     for (auto& handle : bullet_cancel_handles_)
         if (handle) animations.retire(handle);
     bullet_cancel_handles_.clear();
-    if (trance_handle_) animations.retire(trance_handle_);
-    trance_was_active_ = false;
+    release_trance_effects();
     while (!fog_handles_.empty())
         retire_enemy_fog(fog_handles_.begin()->first);
     for (auto& enemy : enemies_)
@@ -789,7 +789,8 @@ u32 StagePresentation::create_player_effect(i32 bank, i32 script, i32 layer, u32
     }
     if (bank == banks.effect && script == 22) {
         for (auto* child : animations.registry.children(*vm))
-            child->visual.set_layer(layer);
+            if (const auto* child_template = animations.script_template(bank, u32(child->source_script)))
+                child->visual.set_layer(child_template->visual.layer);
     }
     pause_player_effect(*vm);
     vm->ordering = ordering;
@@ -1262,18 +1263,27 @@ bool StagePresentation::spirit_spawn_animation(u32 slot, u32 serial, i32 kind, u
     return true;
 }
 
+void StagePresentation::release_trance_effects() {
+    for (u32 i = 0; i < animations.registry.ordered_count(false); ++i) {
+        u32 handle = animations.registry.ordered_handle(false, i);
+        const auto* vm = animations.registry.find(handle);
+        if (vm && vm->geometry.overlay && vm->geometry.overlay->mode == 2) animations.retire(handle);
+    }
+    trance_handle_ = 0;
+    trance_was_active_ = false;
+}
+
 bool StagePresentation::sync_trance_effect(const StageBattle& battle) {
     const bool active = battle.sim.session && trance_active(*battle.sim.session);
     if (active && !trance_was_active_) {
         auto* effect = animations.resource(banks.effect);
-        auto* astral = animations.resource(banks.spirit);
-        if (!effect || !astral) return fail("Trance animation banks unavailable");
+        if (!effect || !animations.resource(banks.spirit)) return fail("Trance animation banks unavailable");
         trance_handle_ = animations.create(banks.effect, 0, 26, 0);
         auto* vm = animations.registry.find(trance_handle_);
         if (!vm) return fail("Trance effect creation failed: " + animations.error);
         vm->geometry.overlay = std::make_unique<AnmOverlay>();
         vm->geometry.allocation_bytes = 0x1c3c;
-        if (!vm->geometry.overlay->initialize(*effect, *astral, *vm, random))
+        if (!vm->geometry.overlay->initialize(*effect, banks.spirit, *vm, animations))
             return fail("Trance panels initialization failed");
         if (!animations.interrupt(trance_handle_, 9, false)) return fail(animations.error);
     } else if (!active && trance_was_active_) {
