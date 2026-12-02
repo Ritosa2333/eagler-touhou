@@ -7,7 +7,9 @@
 namespace th11 {
 class AnmRenderer {
 public:
-    explicit AnmRenderer(ZunGraphics& graphics):graphics(graphics){vertices.reserve(6144);}
+    explicit AnmRenderer(ZunGraphics& graphics):graphics(graphics),indexed_quads(graphics.supports_indexed_quads()){
+        vertices.reserve(max_quads*quad_vertices());
+    }
     Vec2 offset{};
     GraphicsViewport viewport;
     AnmCamera camera;
@@ -43,6 +45,9 @@ public:
 #endif
 private:
     ZunGraphics& graphics;
+    const bool indexed_quads;
+    static constexpr u32 max_quads=1024;
+    u32 quad_vertices()const noexcept{return indexed_quads?4:6;}
     std::vector<AnmVertex> vertices;
     u32 texture_handle=~0u,blend_mode=~0u,filter=~0u;
     const AnmSprite* uv_sprite=nullptr;Matrix4 cached_uv{};

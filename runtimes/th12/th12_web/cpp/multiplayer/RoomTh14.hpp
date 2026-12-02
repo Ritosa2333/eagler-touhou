@@ -1,6 +1,10 @@
 #pragma once
 #include "../game/GameSession.hpp"
+#ifdef TH14_NATIVE_ROOM
+#include <eagler/netplay/NativeStagePeerTransport.hpp>
+#else
 #include <eagler/netplay/BrowserPeerTransport.hpp>
+#endif
 #include <eagler/netplay/ConfirmedInputClock.hpp>
 #include <eagler/netplay/InputReplay.hpp>
 #include <eagler/netplay/SessionChannel.hpp>
@@ -47,7 +51,11 @@ public:
         }
     };
     RoomSetupTh14 setup;
+#ifdef TH14_NATIVE_ROOM
+    Netplay::NativeStagePeerTransport transport{"th14mp"};
+#else
     Netplay::BrowserPeerTransport transport;
+#endif
     Netplay::SessionGate gate;
     Netplay::RollbackCore inputs;
     Netplay::ConfirmedInputClock capture_clock;

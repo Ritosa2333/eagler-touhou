@@ -1,16 +1,37 @@
 #pragma once
+#include "RuntimePaths.hpp"
 
 namespace th11::sdl {
 // Prefer the published Ogg tracks. Old installations may still have FLAC files
 // mounted under their previous package revision.
-inline ma_result open_th14_music(std::string& path,const ma_decoder_config& config,ma_decoder& decoder){
-    const auto result=ma_decoder_init_file(path.c_str(),&config,&decoder);
-    if(result!=MA_DOES_NOT_EXIST)return result;
-    auto legacy=path.substr(0,path.size()-4)+".flac";
-    const auto fallback=ma_decoder_init_file(legacy.c_str(),&config,&decoder);
-    if(fallback==MA_SUCCESS)path=std::move(legacy);
-    return fallback;
-}
+class Th14MusicFile {
+#if defined(_WIN32) && !defined(__EMSCRIPTEN__)
+    // The wide-file Vorbis path uses push decoding, which cannot report
+    // sample length. SDL opens the UTF-8 path and memory decoding keeps
+    // sample counts and loop offsets in the original PCM address space.
+    std::unique_ptr<void, decltype(&SDL_free)> bytes{nullptr, SDL_free};
+#endif
+
+    ma_result open(const std::string& path, const ma_decoder_config& config, ma_decoder& decoder) {
+#if defined(_WIN32) && !defined(__EMSCRIPTEN__)
+        std::size_t size = 0;
+        bytes.reset(SDL_LoadFile(path.c_str(), &size));
+        if (!bytes) return SDL_GetPathInfo(path.c_str(), nullptr) ? MA_IO_ERROR : MA_DOES_NOT_EXIST;
+        return ma_decoder_init_memory(bytes.get(), size, &config, &decoder);
+#else
+        return ma_decoder_init_file(path.c_str(), &config, &decoder);
+#endif
+    }
+public:
+    ma_result open_track(std::string& path, const ma_decoder_config& config, ma_decoder& decoder) {
+        const auto result = open(path, config, decoder);
+        if (result != MA_DOES_NOT_EXIST) return result;
+        auto legacy = path.substr(0, path.size() - 4) + ".flac";
+        const auto fallback = open(legacy, config, decoder);
+        if (fallback == MA_SUCCESS) path = std::move(legacy);
+        return fallback;
+    }
+};
 
 // Reconstruct the retail PCM address space from the decoded tracks.
 // Original loop points and Continue offsets remain in retail sample frames.
@@ -20,6 +41,7 @@ struct Th14MusicStream {
     const std::vector<u8>& formats;
     const u8* current;
     ma_decoder preceding{};
+    Th14MusicFile preceding_file;
     bool initialized=false,preceding_ready=false,exceptional=false;
     i32 selected=-1;
     u32 physical=0,remaining=0;
@@ -64,9 +86,9 @@ struct Th14MusicStream {
                 else{
                     const auto end=std::find(p,p+16,u8(0));std::string name(reinterpret_cast<const char*>(p),size_t(end-p));
                     const auto dot=name.find_last_of('.');if(dot==std::string::npos)return MA_INVALID_DATA;
-                    name.resize(dot);auto path=std::string("/music/")+name+".ogg";
+                    name.resize(dot);auto path=runtime::asset_path("music/"+name+".ogg");
                     auto config=ma_decoder_config_init(ma_format_f32,half(p+34),word(p+36));
-                    const auto result=open_th14_music(path,config,preceding);if(result!=MA_SUCCESS)return result;
+                    const auto result=preceding_file.open_track(path,config,preceding);if(result!=MA_SUCCESS)return result;
                     preceding_ready=true;decoder=&preceding;
                 }
                 const auto result=ma_data_source_seek_to_pcm_frame(decoder,(physical-offset)/align());if(result!=MA_SUCCESS)return result;

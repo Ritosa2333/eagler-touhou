@@ -376,7 +376,11 @@ public:
     bool callback_indicator(i16,bool)override;
 #if PORT_TITLE == 14
     AnmVm* callback_th14_visual()override{return &compositor.copies[3];}
-    bool th14_spawn_enemy(const char* name,const EnemySpawn& value)override{return enemies.spawn(name,value)!=nullptr;}
+    bool th14_spawn_enemy(u32 script,const EnemySpawn& value)override{
+        const auto* program=enemies.bound_timeline();
+        const auto* name=program?reinterpret_cast<const char*>(program->resolve(script)):nullptr;
+        return name&&enemies.spawn(name,value)!=nullptr;
+    }
     bool callback_th14_player_scale(float value)override{
         if(!player)return false;
         if(coop_seats>1&&value<=1.f)return reset_coop_player_scales();
