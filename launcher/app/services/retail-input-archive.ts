@@ -15,6 +15,7 @@ export async function isOriginalGameSelection(inputs: readonly (Blob & {name?: s
   if (inputs.length !== 1) return true;
   const input = inputs[0];
   if (!input.name || /\.data$/i.test(input.name)) return false;
+  if (/^thbgm(?:ogg)?\.dat$/i.test(input.name)) return true;
   const kind = await archiveType(input as RetailInput);
   if (kind === 'rar' || kind === '7z') return true;
   if (kind !== 'zip') return hasRetailDatHeader(input);

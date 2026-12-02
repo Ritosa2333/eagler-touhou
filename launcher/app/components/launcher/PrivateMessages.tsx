@@ -59,8 +59,8 @@ function Inbox({open}: {open: (username: string) => void}) {
     {pages.length > 0 && !threads.length && <div className="message-empty"><Mail aria-hidden="true"/><p>{t('messages.noConversations')}</p></div>}
     <ul className="private-thread-list">
       {threads.map(({username: name, nickname, lastMessage, unread}) => <li key={name}>
-        <Button variant="ghost" className="private-thread" onClick={() => open(name)}>
-          <span><strong>{nickname}</strong> <small>@{name}</small></span>
+        <Button variant="ghost" size="row" className="private-thread" onClick={() => open(name)}>
+          <span className="private-thread-identity"><strong>{nickname}</strong><small>@{name}</small></span>
           <span className="private-thread-preview">{lastMessage.body}</span>
           {unread > 0 && <>
             <span className="private-thread-badge" aria-hidden="true">{unread}</span>

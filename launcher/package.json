@@ -9,7 +9,7 @@
     "type": "git",
     "url": "git+https://github.com/YomotsuHisami/eagler-touhou.git"
   },
-  "homepage": "https://touhou.vip/",
+  "homepage": "https://github.com/Ritosa2333/eagler-touhou",
   "bugs": {
     "url": "https://github.com/YomotsuHisami/eagler-touhou/issues"
   },
@@ -162,6 +162,7 @@
     "test:th09-spectator-continuity:browser": "node tests/browser/test-th09-spectator-continuity.mjs",
     "test:th09-spectator-directory:browser": "node tests/browser/test-th09-spectator-directory.mjs",
     "test:th09-spectator-panel:browser": "node tests/browser/test-th09-spectator-panel.mjs",
+    "test:mobile-spectator-fullscreen:browser": "node tests/browser/test-mobile-spectator-fullscreen.mjs",
     "test:th09-spectator-timeline:browser": "node tests/browser/test-th09-spectator-timeline.mjs",
     "test:th09-duel-card-browser:browser": "node tests/browser/test-th09-duel-card-browser.mjs",
     "test:th09-spectator-history": "node ../services/relay/tests/test-th09-spectator-history-relay.mjs",
@@ -204,7 +205,8 @@
     "test:career-hover:browser": "node tests/browser/test-career-thumbnail-hover.mjs",
     "test:page-transitions:browser": "node tests/browser/test-launcher-page-transitions.mjs",
     "test:return-paths:browser": "node tests/browser/test-launcher-return-paths.mjs",
-    "test:cross-document-transition:browser": "node tests/browser/test-cross-document-transition-opt-in.mjs",
+    "test:book-layout:browser": "node tests/browser/test-book-layout.mjs",
+    "test:cross-document-transition:browser": "node tests/browser/test-cross-document-navigation.mjs",
     "test:lobby-hover:browser": "node tests/browser/test-lobby-hover.mjs",
     "test:profile:browser": "node tests/browser/test-profile-display.mjs",
     "test:profile-motion:browser": "node tests/browser/test-profile-motion.mjs",

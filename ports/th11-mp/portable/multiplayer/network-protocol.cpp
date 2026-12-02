@@ -1,6 +1,7 @@
 #include "../../web/cpp/multiplayer/NetplayRuntime.hpp"
 #include "../../web/cpp/multiplayer/InputLanes.hpp"
 #include "../../web/cpp/multiplayer/ReplayArchive.hpp"
+#include "../input/TouchController.hpp"
 #include <array>
 #include <vector>
 #include <cstdio>
@@ -10,6 +11,28 @@
 using namespace th11::multiplayer;
 #define CHECK(x) do{if(!(x)){std::fprintf(stderr,"network check failed at %d: %s\n",__LINE__,#x);std::exit(1);}}while(false)
 namespace {
+void touch_capture_at_warp_boundary(){
+ for(bool unlimited:{false,true})for(float edge:{-200.f,200.f}){
+    touhou::input::TouchState player;player.context=1;player.instance=1;player.ready=true;
+    player.x=edge;player.y=400;player.min_x=-184;player.max_x=184;player.min_y=32;player.max_y=432;
+    touhou::input::TouchController controller;controller.unlimited=unlimited;
+    controller.controls(true,false,0,0,0,0);
+    controller.pointer(0,1,.5f,.5f,0,player,false);
+    const auto motion=controller.sample(player,1,false,false);
+    CHECK(motion.keys[90]&&motion.motion==(unlimited?2:1));
+    Netplay::FrameInput wire;
+    CHECK(InputLanes::Capture(1,false,motion.motion,motion.x,motion.y,wire));
+    CHECK(motion.x==(edge<0?-184:184));
+    player.context=2;
+    controller.pointer(1,1,edge<0?.6f:.4f,.5f,2,player,false);
+    const auto dialogue=controller.sample(player,3,false,false);
+    CHECK(dialogue.motion==motion.motion);
+    CHECK(edge<0?dialogue.x>motion.x:dialogue.x<motion.x);
+    CHECK(InputLanes::Capture(0,false,dialogue.motion,dialogue.x,dialogue.y,wire));
+    controller.pointer(2,1,edge<0?.6f:.4f,.5f,4,player,false);
+    CHECK(!controller.sample(player,5,false,false).keys[90]);
+ }
+}
 SessionSetup setup(unsigned count,unsigned seat,unsigned delay){
  SessionSetup s;s.session_id=0x1122334455667788ull;s.player_count=count;s.local_player=seat;s.seed=417;s.difficulty=1;
  s.automatic=false;s.requested_delay=s.input_delay=delay;s.selections={0,4,count==3?5u:0u};s.build={0x12345678,0x90abcdef,0x87654321,0xfedcba09};return s;
@@ -81,6 +104,7 @@ __attribute__((export_name("network_validate"))) int network_validate(const unsi
 }
 void rollback_tests(const char* direct_path,const char* hybrid_path);
 int main(int argc,char** argv){
+ touch_capture_at_warp_boundary();
  rollback_tests(argc>3?argv[3]:nullptr,argc>4?argv[4]:nullptr);
  auto config=setup(3,2,2);auto words=EncodeSessionSetup(config);SessionSetup decoded;CHECK(DecodeSessionSetup(decoded,words.data(),words.size()));
  CHECK(GameplayAbi(config)==GameplayAbi(setup(3,0,2)));CHECK(!decoded.challenge);words[14]=2;CHECK(!DecodeSessionSetup(decoded,words.data(),words.size()));words[14]=1;words[21]=1;CHECK(DecodeSessionSetup(decoded,words.data(),words.size())&&decoded.challenge);CHECK(EncodeSessionSetup(decoded)==words);CHECK(GameplayAbi(config)!=GameplayAbi(decoded));words[21]=2;CHECK(!DecodeSessionSetup(decoded,words.data(),words.size()));

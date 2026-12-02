@@ -1,14 +1,16 @@
 import { RUNTIME_MANIFEST_FILE, RUNTIME_GENERATION_FILE, RUNTIME_GENERATION_SCHEMA, RUNTIME_PROTOCOL,
   validateRuntimeManifest, canonicalRuntimePayload, parseRuntimeGenerationPath, runtimeGenerationBase } from "../lib/contracts/runtime-generations.mjs";
 import { createHash } from "node:crypto";
+import { parse as parseHtml } from "parse5";
 import { validatePackageDescriptor } from "../package/package-descriptor.mjs";
 import { assertLanguagePublicationConsistency } from "../lib/language-publication-contract.mjs";
-import { PRODUCT_GAMES } from "../lib/contracts/product-catalog.mjs";
-import { RESOURCE_MODE_EXTERNAL, RESOURCE_MODE_HOSTED, RESOURCE_MODE_IMPORT, normalizeResourceMode } from "../lib/contracts/resource-mode.mjs";
-import { assertAppShellContract } from "../lib/app-shell-policy.mjs";
+import { PRODUCT_GAMES, productRequiresImport } from "../lib/contracts/product-catalog.mjs";
+import { RESOURCE_MODE_EXTERNAL, RESOURCE_MODE_HOSTED, RESOURCE_MODE_IMPORT, normalizeResourceMode, originalResourceFileIds } from "../lib/contracts/resource-mode.mjs";
+import { assertAppShellContract } from "../lib/app-shell-validation.mjs";
+import { APP_SHELL_RETIREMENT_WORKER } from "../lib/app-shell-retirement.mjs";
 import { RELEASE_CATALOG_FILE, releaseCatalogEntryUrl, validateReleaseCatalog } from "../lib/contracts/release-catalog.mjs";
 import { SITE_MANIFEST_FILE, validateSiteManifest } from "../lib/contracts/site-manifest.mjs";
-import { validateExternalResourceFinalUrl, validateExternalResourceRedirect } from "../lib/external-resource-routing.mjs";
+import { isSiteOwnedSharedFont, validateExternalResourceFinalUrl, validateExternalResourceRedirect } from "../lib/external-resource-routing.mjs";
 
 if (!process.argv[2]) throw new Error("usage: node scripts/verify-deployed-site.mjs URL");
 const base = new URL(process.argv[2]);
@@ -196,7 +198,9 @@ else {
   } else {
     const worker = new TextDecoder().decode(appShellWorkerResult.bytes);
     try {
-      assertAppShellContract(deployment.appShell, games);
+      assertAppShellContract(deployment.appShell, games, {
+        shellFiles: deployment.frontend?.validationMetadata?.graph?.shellFiles,
+      });
       if (!worker.includes(deployment.appShell.buildId)) {
         failures.push("app-shell-sw.js: build id does not match deployment App Shell contract");
       }
@@ -208,7 +212,9 @@ else {
       failures.push(`App Shell deployment contract invalid: ${error?.message || error}`);
     }
   }
-  } else if (appShellWorkerResult) failures.push('disabled offline mode published an unexpected Service Worker');
+  } else if (!appShellWorkerResult || new TextDecoder().decode(appShellWorkerResult.bytes) !== APP_SHELL_RETIREMENT_WORKER) {
+    failures.push('disabled offline mode must publish its canonical retirement worker');
+  }
   const declaredResourceMode = deployment.resourceMode || "hosted";
   const resourceMode = normalizeResourceMode(declaredResourceMode);
   if (!resourceMode) failures.push(`invalid resourceMode: ${declaredResourceMode}`);
@@ -227,7 +233,7 @@ else {
     if (games.shared?.vanillaFont != null || games.shared?.unicodeFont != null) failures.push("external: runtime font URL must be absent");
     const payloads = [...inventory.keys()].filter(path => path.startsWith("games/") || path.startsWith("shared/"));
     if (payloads.length) failures.push("external deployment bundles game/shared payloads");
-    const gameIds = Object.keys(games.games).sort();
+    const gameIds = Object.keys(games.games).filter(game => !productRequiresImport(game)).sort();
     if (Object.keys(catalog.games).sort().join(",") !== gameIds.join(",")) {
       failures.push("external deployment does not publish every selected Package Descriptor");
     }
@@ -254,6 +260,12 @@ else {
         .map(language => [language.file, games.games[game].languageOptions
           .find(option => option.id === language.id)]));
       for (const [fileId, file] of Object.entries(descriptor.files)) {
+        if (games.shared.gameDataImportOnly && originalResourceFileIds(descriptor).includes(fileId)) {
+          const response=await fetch(new URL(file.source,descriptorHref),{method:'HEAD',cache:'no-store',signal:AbortSignal.timeout(15000)});
+          if (![404,410].includes(response.status)) failures.push(`${game}/${fileId}: import-only original resources must return 404 or 410`);
+          continue;
+        }
+        if (isSiteOwnedSharedFont(file, inventory.get(file.source), PRODUCT_GAMES[game].requiredShared)) continue;
         if (!/^(?:games|shared)\//.test(file.source)) {
           failures.push(`${game}/${fileId}: Package source is outside redirect-owned routes`);
           continue;
@@ -325,7 +337,7 @@ else {
     if (!entry) failures.push(`shared ${key} missing from manifest: ${path}`);
     else await verifyExactReference(url, entry);
   }
-  const preloadGames = Object.keys(PRODUCT_GAMES).filter(game => PRODUCT_GAMES[game].dataProvider === "emscripten-preload");
+  const preloadGames = Object.keys(games.games).filter(game => PRODUCT_GAMES[game].dataProvider === "emscripten-preload");
   for (const game of preloadGames) {
     const runtime = games.games?.[game]?.runtime;
     const runtimeUrl = typeof runtime === "string" ? new URL(runtime, base) : null;
@@ -384,24 +396,32 @@ else {
 }
 
 
+function* htmlResourceReferences(node) {
+  for (const {name, value} of node.attrs ?? []) if (name === "src" || name === "href") yield value;
+  for (const child of node.childNodes ?? []) yield* htmlResourceReferences(child);
+  if (node.content) yield* htmlResourceReferences(node.content);
+}
+
 for (const htmlPath of ["index.html", "about.html"]) {
   const htmlResult = results.get(htmlPath);
   if (!htmlResult) continue;
-  const html = new TextDecoder().decode(htmlResult.bytes);
-  for (const tagMatch of html.matchAll(/<[^>]+>/g)) {
-    for (const match of tagMatch[0].matchAll(/\b(?:src|href)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi)) {
-      const value = match[1] ?? match[2] ?? match[3];
-      if (!value || /^(?:data:|https?:|mailto:|#)/i.test(value)) continue;
-      const url = new URL(value, new URL(htmlPath, base));
-      const path = url.pathname.slice(base.pathname.length).replace(/^\//, "");
-      const entry = inventory.get(path);
-      if (!entry) {
-        // Directory navigation links are not deployment files.
-        if (!url.pathname.endsWith("/")) failures.push(`${htmlPath}: reference missing from manifest: ${value}`);
-        continue;
-      }
-      await verifyExactReference(url, entry, !!parseRuntimeGenerationPath(path) || /[a-f0-9]{24}\.zip$/.test(path));
+  const document = parseHtml(new TextDecoder().decode(htmlResult.bytes));
+  for (const value of htmlResourceReferences(document)) {
+    if (!value || /^(?:data:|https?:|mailto:|#)/i.test(value)) continue;
+    const url = new URL(value, new URL(htmlPath, base));
+    if (url.origin !== base.origin) continue;
+    if (!url.pathname.startsWith(base.pathname)) {
+      failures.push(`${htmlPath}: reference outside deployment mount: ${value}`);
+      continue;
     }
+    const path = url.pathname.slice(base.pathname.length);
+    const entry = inventory.get(path);
+    if (!entry) {
+      const indexPath = path && !path.endsWith("/") ? `${path}/index.html` : `${path}index.html`;
+      if (!inventory.has(indexPath)) failures.push(`${htmlPath}: reference missing from manifest: ${value}`);
+      continue;
+    }
+    await verifyExactReference(url, entry, !!parseRuntimeGenerationPath(path) || /[a-f0-9]{24}\.zip$/.test(path));
   }
 }
 

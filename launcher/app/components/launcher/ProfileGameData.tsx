@@ -8,7 +8,7 @@ import {WorkIdentity} from './WorkIdentity';
 import {useSurfaceLayerState} from '../../navigation/surface-layer';
 import {useLocale} from '../../i18n';
 import {formatPlaytime, type ProfileStatistics} from '../../services/cloud-saves';
-import {bookGameArtwork} from './book-artwork';
+import {bookGameArtwork} from './game-book-artwork';
 import './profile-game-data.css';
 
 export function ProfileAllGames({data, showCareer, showRecords}: {

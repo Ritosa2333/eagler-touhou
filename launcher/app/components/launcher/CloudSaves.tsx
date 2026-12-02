@@ -15,7 +15,7 @@ import {AccountRequestError} from '../../services/account-client';
 import type {LocalSaveReader} from '../../services/local-save-storage';
 import {compareSaveVersions, localSaveFingerprint, relateSaveVersions, saveComparisonCards, type SaveVersionComparison} from '../../services/cloud-save-comparison';
 import {cloudSaveFileName, deleteCloudSave, downloadCloudSave, listCloudSaves, supportsCloudSaveSync, uploadCloudSave, type CloudSaveList, type CloudSaveSnapshot} from '../../services/cloud-saves';
-import {bookGameArtwork} from './book-artwork';
+import {bookGameArtwork} from './game-book-artwork';
 import './cloud-saves.css';
 
 function errorKey(error: unknown): UiMessageKey {
@@ -246,6 +246,7 @@ export function CloudSaves({readLocalSaves, sync}: {readLocalSaves?: LocalSaveRe
               {latest.statistics.warnings.includes('playtime-file-missing') && <p className="cloud-save-hint">{t('cloudSave.th06TimeHint')}</p>}
               {latest.statistics.game === 'th05' && latest.statistics.warnings.includes('clear-unavailable') && <p className="cloud-save-hint">{t('cloudSave.th05ClearHint')}</p>}
               {latest.statistics.warnings.includes('backup-used') && <p className="cloud-save-hint">{t('cloudSave.backupUsed')}</p>}
+              {latest.statistics.warnings.includes('spell-archive-unavailable') && <p className="cloud-save-hint" role="status">{t('cloudSave.spellArchiveUnavailable')}</p>}
 
             </div>}
             {supported && <div className="cloud-save-upload">

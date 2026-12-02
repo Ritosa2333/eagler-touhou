@@ -2,7 +2,7 @@
 //
 // Serves the probe directory plus the two files the browser runtime needs but
 // which are not part of the repository: the retail th20.dat archive and a
-// system font. Read-only.
+// bundled Ume Gothic font. Read-only.
 //
 //   node web/replay-probe/serve-replay-probe.mjs [--port 8791]
 //        [--root <probe dir>] [--game "<TH20 install dir>"] [--font <ttc path>]
@@ -22,7 +22,7 @@ const arg = (name, fallback) => {
 const ROOT = resolve(arg('--root', here));
 const PORT = Number(arg('--port', '8791'));
 const GAME = arg('--game', 'C:/Program Files (x86)/上海アリス幻樂団/東方錦上京');
-const FONT = arg('--font', 'C:/Windows/Fonts/msgothic.ttc');
+const FONT = arg('--font', resolve(here,'../../../../common/fonts/msgothic.ttc'));
 const REPLAY = arg('--replay', resolve(here, '..', '..', '..', 'th20_02.rpy'));
 // Build outputs are not committed; serve the newest artifact directly when the
 // probe directory has no local copy.

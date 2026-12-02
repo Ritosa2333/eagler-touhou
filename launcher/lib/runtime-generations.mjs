@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { copyFile, lstat, mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { copyFile, link, lstat, mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, resolve, posix } from "node:path";
 import { parse } from "acorn";
 import {
@@ -106,7 +106,7 @@ export async function verifyRuntimeGenerationDirectory(site, root, raw) {
 }
 
 /** Materialize final bytes once. A same-ID directory is verified, never overwritten. */
-export async function writeRuntimeGeneration({ site, root, entry, source, names, expected }) {
+export async function writeRuntimeGeneration({ site, root, entry, source, names, expected, linkLooseFiles = false }) {
   if (!isRuntimeRoot(root) || !isRuntimePath(entry) || !Array.isArray(names)) throw new Error("Invalid Runtime generation input");
   const sources = new Map();
   let total = 0;
@@ -137,7 +137,8 @@ export async function writeRuntimeGeneration({ site, root, entry, source, names,
   try {
     for (const [path, bytes] of sources) {
       await mkdir(dirname(resolve(temporary, path)), { recursive: true });
-      await writeFile(resolve(temporary, path), bytes, { flag: "wx" });
+      if (linkLooseFiles) await link(resolve(source, path), resolve(temporary, path));
+      else await writeFile(resolve(temporary, path), bytes, { flag: "wx" });
     }
     await writeFile(resolve(temporary, RUNTIME_GENERATION_FILE), json({
       schema: RUNTIME_GENERATION_SCHEMA, protocol: RUNTIME_PROTOCOL, root, ...generation,
@@ -210,7 +211,7 @@ export async function publishRuntimeManifest(site, inputs, { previousSite = site
   return manifest;
 }
 
-export async function freezeHostRuntimes(site, manifest, { previousSite = site } = {}) {
+export async function freezeHostRuntimes(site, manifest, { previousSite = site, linkLooseFiles = false } = {}) {
   const { runtimeFileNames } = await import("./runtime-release.mjs");
   const groups = [];
   const entries = new Map();
@@ -239,7 +240,7 @@ export async function freezeHostRuntimes(site, manifest, { previousSite = site }
         const directory = PRODUCT_GAMES[game]?.runtimeFileLayout === "directory";
         const expected = directory ? JSON.parse(await readFile(resolve(source, "runtime-files.json"), "utf8")).files : null;
         const names = directory ? runtimeFileNames(game, expected) : ["html", "js", "wasm"].map(extension => `${game}.${extension}`);
-        current = await writeRuntimeGeneration({ site, root, source, entry: `${game}.html`, names, expected });
+        current = await writeRuntimeGeneration({ site, root, source, entry: `${game}.html`, names, expected, linkLooseFiles });
         // These are exact build-owned loose files, not other generations or data.
         for (const name of names) await rm(resolve(source, name));
         if (directory) await rm(resolve(source, "runtime-files.json"));

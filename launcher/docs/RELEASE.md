@@ -1,26 +1,79 @@
-# 发布候选
+# 正式站点部署
 
-在 `launcher/` 运行 `npm run release`，使用当前 Runtime Release 和本地原作资源组装可验证的正式候选。已有站点目录或自托管包时，直接从[部署指南](SELF_HOSTING.md)开始。
+## Launcher 前端自动发布
 
-## 准备输入
+公开 `main` 的 CI 通过后，部署工作流构建前端并更新测试站。测试站与正式站的账号 API 和 Relay 版本一致，且接口探测连续通过 10 分钟后，工作流将该次构建的前端产物发布到正式站并核对生产镜像。换版后重新计时。前端发布只切换静态站点，账号 API 和 Relay 由各自的发布流程更新。
 
-复制 [`tools/maintainer/release-input.example.json`](../tools/maintainer/release-input.example.json)，填写 Runtime Release、游戏目录映射、功能配置、音乐模式，以及需要的语言、字体和封面输入。输入 schema 为 `eagler-touhou/release-input/1`；相对路径以输入文件所在目录为基准。正式候选包含所有已登记产品。
+## 先核对在线版本
 
-构建器通过 PowerShell (`pwsh`) 执行 Host 组装，因此需要 Node.js 22.18+、PowerShell 7、Python 3 和 Host 准备工具。原作 `.dat`、`.data`、音乐和封面由 Host 从维护者本地资源目录读取。
+1. 保存玩家站的 [Site Manifest](https://touhouonline.com/site-manifest.json)、[下载清单](https://touhouonline.com/release-catalog.json)和 [Deployment Manifest](https://touhouonline.com/deployment.json)。把 Site Manifest 保存为 `production-site-manifest.json`，组装时用它核对作品范围。
+2. 分别核对香港主站、大陆回退站和 Cloudflare 的当前版本。Linux 节点记录实际 Web 根目录、符号链接和解析后的版本目录，Cloudflare 记录活动版本与流量比例。各节点分别记录回退目标。
+3. 读取各站的 `resourceMode` 和 `shared.gameDataImportOnly`，按实际模式检查资源响应。External 站点还要查 `/_eagler/resource-routes?path=/games/<作品>/<文件>`，核对资源站、资源版本与跳转。海外原版资源仅导入的参数和范围见[自托管参考](SELF_HOSTING_REFERENCE.md#生成模式)。
 
-## 构建与验证
+## 组装候选
 
-选择一个尚不存在的输出目录，然后运行：
+进入 `launcher/`，准备 Node.js 22.18+、Bun 1.4.4 和构建好的 Launcher 前端。用 `node scripts/list-product-games.mjs --formal` 核对候选作品，用 `--downloadable` 核对可下载范围，两份名单以当前产品目录为准。hsob 发布游戏程序和导入兼容信息，玩家须自行导入资源。
+
+把[输入样例](../tools/maintainer/release-input.example.json)复制为 `release-input.json`。相对路径以 JSON 所在目录为基准。
+
+- `RuntimeRelease` 指向覆盖候选作品普通版和已声明多人版的程序包。以 th08 为例，按[普通版](../../ports/th08/docs/DEVELOPMENT.md#构建并在-launcher-启动)和[多人版](../../ports/th08-mp/docs/DEVELOPMENT.md#构建并在-launcher-启动)各自的步骤构建并打包。
+- 已整理好资源时，用 `PreparedResources` 指向包含 `site-manifest.json`、下载包描述和对应 `games/`、`shared/` 文件的目录。填好 `ArtworkDirectory`，并把 `FeatureConfig` 的语言选项与资源清单对齐。
+- 从原作资源组装时，按可下载名单填写 `GameDirectories`，准备 PowerShell 7 和[资源准备工具](SELF_HOSTING.md#从源码组装站点)。可用 `FontFile` 和 `VanillaFontFile` 指定字体。两种入口都用 `SiteUrl` 指定目标站址。
+
+正式站的下载备用地址由 `FeatureConfig` 的 `gameDataFallback` 提供。组装时若收到缺失警告，发布前需要核对相应地址。
+
+核对发布素材的来源、使用依据和实际发布路径，包含[封面与生成图](assets/game-covers/README.md)、机体立绘和语言包内的转载素材。来源记录中的待核实项保留其状态。按实际程序包核对上游版本、许可证、版权声明及对应源码交付，来源登记沿用[贡献指南](../../CONTRIBUTING.md#3-修改代码和验收记录)。
 
 ```sh
-npm run release -- --input=release-input.json --output=releases/candidate
+npm run release -- --input=release-input.json --output=releases/candidate --production-site=production-site-manifest.json --site-only=1
 npm run verify:release -- releases/candidate
 ```
 
-输出包含 `hosted-site/`、配套的 `external-site/`、`import-site/`、Runtime Release、每作 Package 目录和离线 ZIP、输入与 Release 清单、校验和及完成报告。目标目录必须不存在。构建成功后，报告将实现、构建和结构检查标为完成；Runtime 验收、语义审查和人工验收在报告中单独记录。
+候选包含 `hosted-site/`、`external-site/`、`import-site/`、程序包和校验清单。External 与同一次组装的 Hosted 配对。测试盘空间有限时，可对同一卷内的只读资源快照和程序包使用 `--link-input-files=1`。
 
-## 发布
+## 在测试站验收
 
-从候选中取本次要发布的目录。Hosted 用 `hosted-site/`，Import 用 `import-site/`。External 需要同一候选的 `hosted-site/` 和 `external-site/`，并分别验证两个地址。见[静态站点部署](SELF_HOSTING.md#发布静态站点)和[外置资源模式](EXTERNAL_RESOURCE_MODE.md)。
+1. 在测试环境分开部署玩家站与资源端。先验证资源端，再切换玩家站。测试站使用独立的版本目录、域名和联机配置。按[服务器配置示例](../examples/deployment/README.md)设置 HTTPS、缓存以及 `.mjs` 和 `.wasm` 的 MIME 类型。
+2. 用干净浏览器配置安装并启动本次受影响的作品。需要自动首帧记录时，从 `launcher/` 运行以下命令，把域名和游戏编号换成测试目标。
 
-公开附件按[自托管与 Runtime 下载包](../tools/maintainer/PUBLIC_RELEASE_ASSETS.md)准备。向指定运营者交付已构建站点与服务时，可生成[部署交接包](../tools/maintainer/operator-delivery/README.md)。
+   ```sh
+   node tools/maintainer/verify-public-first-install.mjs https://staging.example.org/ --game=th10
+   ```
+
+3. 按[作品验收](../../docs/adaptation/README.md#验收后启用)核对受影响的能力和构建。涉及账号、联机或资源分流时，在测试环境实际走一遍对应路径。
+4. 至少做一次旧版 → 候选 → 旧版。每次运行 `npm run verify:deployed -- https://staging.example.org/`，并核对 HTTPS 返回的发布 ID。External 模式还要确认资源请求保留查询参数、返回 307，跳转后 Range 请求返回 206。回退时发布 ID 应与切换前一致。
+5. 发布仅导入站点时，用干净浏览器确认导入前原版 DATA、音乐和 PC-98 磁盘资源无法下载，字体与语言包仍可获取；导入合法持有的原版文件后，从正常入口启动受影响作品。按声明的限制范围分别探测玩家站、路由发现接口、资源源站、旧地址和备用节点，不能由主站返回 404 推断所有源站均已受限。涉及联机、观战或录像传输时，另走实际入口检查传输内容。
+
+`verify:release` 检查候选结构。候选生成时，`verification-report.json` 中的运行、语义和人工验收都是 `pending`。测试站的验收报告单独保存，用候选发布 ID 和程序哈希关联到本次构建。
+
+2026-11-29 的隔离演练在三轮部署中核对了 20 作、37 组游戏程序和 19 作下载资源，并抽验了一份完整游戏资源的 SHA-256。hsob 的数据请求始终返回 404。演练覆盖部署、资源分流和回退，浏览器首帧、额外音乐与语言包需按本次改动范围另行验证。
+
+## 切换正式站点
+
+上线前核对 Web 根目录、资源站和当前版本。若 Linux 部署机以符号链接指向站点版本，用下面的命令切换。三条路径分别指向已验收的候选、版本目录和 Web 根目录使用的符号链接。
+
+```sh
+node scripts/deploy-static-site.mjs --source=/path/to/validated-site --releases=/path/to/versions --current=/path/to/webroot-link
+```
+
+记录命令返回的 `release` 和 `previous`，以及线上 `release-manifest.json` 的发布 ID。切换工具会带上旧版程序文件并重算清单，核对时读实际切换后的 ID。执行 `npm run verify:deployed -- https://play.example.org/`，再实际安装、启动并检查本次影响的功能。更新 Relay 时同时从两个网络验证客户端 IP 归属、房间配额和离房释放。[Relay 部署](../../services/relay/deploy/README.md)
+
+局部前端更新也要完成镜像分发：从干净提交构建并核对已发布作品的兼容性，切换香港后先导出当前发布清单，再同步大陆回退站和 [Cloudflare](../../services/edge-home/README.md)。分别从公网核对前端构建 ID、入口与账号就绪接口；采用不同资源模式的节点分别校验自己的发布 ID。Cloudflare 核对活动版本、流量比例和发布校验结果。镜像导出、同步或校验失败应报错并告警，发布记录保留各节点的实际结果。
+
+## 更新日志
+
+部署验收通过后保存 `last-success.json`，包含实际构建的完整 `revision` 和 UTC `verifiedAt`，站点另记 `releaseId`、前端构建 ID 和对应的 Release Manifest。下一次成功时，将旧记录和旧清单保存为 `previous-success.json` 与前一版清单。首次接入以已核对的线上版本建立基线。失败、回退和重复发布同一内容不推进基线，各站分别记录自己的实际版本。
+
+在有完整历史的源码仓库读取前后成功记录，准备更新日志素材：
+
+```sh
+node launcher/scripts/prepare-release-notes.mjs --repo=. --previous=/path/to/previous-success.json --current=/path/to/last-success.json --previous-manifest=/path/to/previous-release-manifest.json --current-manifest=/path/to/release-manifest.json --path=launcher --output=/path/to/release-notes
+```
+
+工具输出 `release-notes.json` 和 `release-notes.md`，保留提交正文、源码路径、发布文件变化与补丁身份。只更新前端时用 `--path=launcher` 限定 Git 范围，其他发布范围可重复传入 `--path`。反馈站等独立应用用其源码仓库和成功记录运行，不传两份站点清单。成功记录内嵌完整的 `previous` 时可省略 `--previous`。工具不改发布记录，输出目录中的同名文件不会被覆盖。
+
+交给 Codex 时，读取素材并核对实际差异及验收结果，再沿 FeedLog 的 MCP 查询已有日志、读取后创建或更新草稿。整理玩家能看见的变化，公开发布由维护者确认。相同提交下的未提交补丁、清单中的旧源码身份，以及没有实际更新的游戏程序，都要分别核对。工具的提交列表不代表其中每项功能已经上线。
+
+## 回退
+
+按生产节点找到本次切换记录的 `previous`。确认该目录仍在版本仓库内，校验清单通过后，在 `current` 同目录创建临时符号链接，再用 `mv -Tf` 原子替换 `current`。资源清单变动时，恢复旧版配对资源。最后核对旧版发布 ID、资源路由和游戏启动。各节点最多保留一份可用回退版本。

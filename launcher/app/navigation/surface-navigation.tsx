@@ -806,7 +806,7 @@ export function SurfaceNavigationProvider({dirty, isEditing, onDiscard, decision
     surfaceOpenIssuedKey.current = location.key;
     setHostSelection(null);
     const replace = address.surface !== 'library';
-    void navigate(next, {replace, preventScrollReset: true, state: {
+    void navigate(next, {replace, preventScrollReset: address.context === 'lobby', state: {
       ...withoutEntry(location.state),
       [entryKey]: {version: 1, surface: 'options', productId, session: dialogSession,
         parentKey: replace && ownedOptions ? optionEntry.parentKey : location.key, href: href(next)},

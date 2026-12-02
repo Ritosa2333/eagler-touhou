@@ -1,0 +1,308 @@
+#include "Application.hpp"
+
+#include "../game/ScancodeMap.hpp"
+#include "../game/TitleScene.hpp"
+
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+
+#if defined(__EMSCRIPTEN__) || defined(TH16_HAS_SDL)
+#include <SDL3/SDL.h>
+#endif
+
+namespace th16::sdl {
+
+namespace {
+bool read_file(const char* path, std::vector<u8>& out) {
+    FILE* f = std::fopen(path, "rb");
+    if (!f) return false;
+    std::fseek(f, 0, SEEK_END);
+    const long size = std::ftell(f);
+    std::fseek(f, 0, SEEK_SET);
+    out.resize(size_t(size));
+    const size_t got = std::fread(out.data(), 1, out.size(), f);
+    std::fclose(f);
+    return got == out.size();
+}
+
+std::uint64_t touch_time_ms() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+constexpr u32 movement_keys = InputState::kLeft | InputState::kRight | InputState::kUp | InputState::kDown;
+
+}  // namespace
+
+Application::~Application() {
+#if TH_ENABLE_THPRAC
+    practice.shutdown();
+#endif
+}
+
+// 0x401d50 / 0x402130：物理键盘（SDL）与启动器托管键（DOM code）先折成 DIK 快照，再按 DirectInput 分支合成输入位；
+// 手柄：0x401c30 按钮快照交给 GameSession（0x4018e0 按表合成），左摇杆按原版“中心 ± 1/4 量程”阈值出方向位；
+// 原版不读 POV 帽，这里把 SDL 标准布局的十字键一并映射到方向（现代手柄十字键多报为帽）
+void Application::sample_input() {
+    u8 keys[256];
+    std::memcpy(keys, hosted_keys, sizeof(keys));
+    u32 held = 0;
+    u32 buttons = 0;
+#if defined(__EMSCRIPTEN__) || defined(TH16_HAS_SDL)
+#ifndef __EMSCRIPTEN__
+    // Browser keys have one owner: the DOM/launcher bridge. SDL may retain a
+    // pre-launch keydown whose keyup the bridge consumes, masking later edges.
+    int n = 0;
+    if (const bool* physical = SDL_GetKeyboardState(&n)) {
+        for (int i = 0; i < n && i < SDL_SCANCODE_COUNT; ++i) {
+            if (!physical[i]) continue;
+            const i16 di = sdl_to_di(SDL_Scancode(i));
+            if (di >= 0) keys[di] = 0x80;
+        }
+    }
+#endif
+    if (gamepad == nullptr) {
+        int count = 0;
+        if (SDL_JoystickID* ids = SDL_GetGamepads(&count)) {
+            if (count > 0) gamepad = SDL_OpenGamepad(ids[0]);
+            SDL_free(ids);
+        }
+    } else if (!SDL_GamepadConnected(gamepad)) {
+        SDL_CloseGamepad(gamepad);
+        gamepad = nullptr;
+    }
+    if (gamepad != nullptr
+#if TH_ENABLE_THPRAC
+        && practice.accepts_gamepad()
+#endif
+    ) {
+        for (int i = 0; i < SDL_GAMEPAD_BUTTON_COUNT && i < 32; ++i) {
+            if (SDL_GetGamepadButton(gamepad, SDL_GamepadButton(i))) buttons |= 1u << i;
+        }
+        const i32 x = SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFTX);
+        const i32 y = SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFTY);
+        if (x < -16384) held |= InputState::kLeft;
+        if (x > 16384) held |= InputState::kRight;
+        if (y < -16384) held |= InputState::kUp;
+        if (y > 16384) held |= InputState::kDown;
+        if (SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_DPAD_UP)) held |= InputState::kUp;
+        if (SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_DPAD_DOWN)) held |= InputState::kDown;
+        if (SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_DPAD_LEFT)) held |= InputState::kLeft;
+        if (SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_DPAD_RIGHT)) held |= InputState::kRight;
+    }
+#endif
+    const u32 physical = keyboard_input_bits(keys);
+    const u32 pad = session.globals.pad_input_bits(buttons);
+    const u32 other_input = physical | pad | held;
+    const auto state = touch_state();
+    const auto touch = touch_controls.sample(state, touch_time_ms(),
+                                             (other_input & InputState::kSlow) != 0,
+                                             (other_input & movement_keys) != 0);
+    if (touch.keys[90]) held |= InputState::kShot;
+    if (touch.keys[88]) held |= InputState::kBomb;
+    if (touch.keys[16]) held |= InputState::kSlow;
+    if (touch.keys[17]) held |= InputState::kSkip;
+    if (touch.keys[27]) held |= InputState::kEscape;
+    if (touch.keys[37]) held |= InputState::kLeft;
+    if (touch.keys[38]) held |= InputState::kUp;
+    if (touch.keys[39]) held |= InputState::kRight;
+    if (touch.keys[40]) held |= InputState::kDown;
+    PlayerTouch target;
+    if (touch.motion && ((other_input | held | session.injected_input) & movement_keys) == 0 &&
+        std::isfinite(touch.x) && std::isfinite(touch.y)) {
+        target = {touch.motion == 2 ? PlayerTouch::Unlimited : PlayerTouch::Limited,
+                  i32(std::clamp(touch.x, state.min_x, state.max_x) * 128.f),
+                  i32(std::clamp(touch.y, state.min_y, state.max_y) * 128.f)};
+    }
+#if TH_ENABLE_THPRAC
+    practice.poll(*this, keys, held | pad | physical);
+    if (practice.captures_input()) {
+        std::memset(keys, 0, sizeof(keys));
+        held = buttons = 0;
+        target = {};
+    } else if (session.globals.practice_tools && session.supervisor.current == SceneId::Game &&
+               (session.game.flags & GameManager::kMenuOpen) == 0) {
+        u8 vk[256]{};
+        vk['A'] = keys[0x1e];
+        vk['Z'] = (physical | held | pad) & InputState::kShot ? 0x80 : 0;
+        vk['X'] = (physical | held | pad) & InputState::kBomb ? 0x80 : 0;
+        vk['C'] = (physical | held | pad) & InputState::kRelease ? 0x80 : 0;
+        vk['D'] = keys[0x20]; vk['Q'] = keys[0x10]; vk['R'] = keys[0x13];
+        vk[27] = keys[0x01];
+        vk[160] = (physical | held | pad) & InputState::kSlow ? 0x80 : 0;
+        practice.input.apply(vk);
+        keys[0x2c] = keys[0x2d] = keys[0x2e] = keys[0x2a] = keys[0x36] = 0;
+        held = (held | pad) & ~(InputState::kShot | InputState::kBomb | InputState::kRelease | InputState::kSlow);
+        buttons = 0;
+        if (vk['Z']) held |= InputState::kShot;
+        if (vk['X']) held |= InputState::kBomb;
+        if (vk['C']) held |= InputState::kRelease | InputState::kSkip;
+        if (vk[160] || vk[161]) held |= InputState::kSlow;
+        practice.key_monitor.record(16, held | keyboard_input_bits(keys));
+    }
+#endif
+    std::memcpy(session.keyboard_state, keys, sizeof(keys));
+    session.host_input = held | keyboard_input_bits(keys);
+    session.host_touch = target;
+    session.pad_buttons = buttons;
+}
+
+void Application::set_hosted_key(const char* dom_code, bool down) {
+    const i16 di = dom_code_to_di(dom_code);
+    if (di >= 0) hosted_keys[di] = down ? 0x80 : 0;
+#if TH_ENABLE_THPRAC
+    practice.key(di, down);
+#endif
+}
+
+void Application::clear_hosted_keys() {
+    std::memset(hosted_keys, 0, sizeof(hosted_keys));
+    touch_controls.cancel();
+#if TH_ENABLE_THPRAC
+    practice.clear();
+#endif
+}
+
+touhou::input::TouchState Application::touch_state() const {
+    touhou::input::TouchState state;
+    const auto& game = session.game;
+    if (session.supervisor.current != SceneId::Game || (game.flags & GameManager::kMenuOpen)) return state;
+    if (game.mode == 1) {
+        state.context = 3;
+        return state;
+    }
+    const auto& player = game.player;
+    state.context = game.gui.dialogue ? 2 : 1;
+    state.instance = session.globals.stage;
+    state.ready = session.game_live && game.player_live && !(game.flags & GameManager::kLoading) &&
+                  player.state == Player::kNormal;
+    state.x = player.pos.x;
+    state.y = player.pos.y;
+    state.min_x = PlayerTouch::kMinX / 128.f;
+    state.max_x = PlayerTouch::kMaxX / 128.f;
+    state.min_y = PlayerTouch::kMinY / 128.f;
+    state.max_y = PlayerTouch::kMaxY / 128.f;
+    state.fast = float(player.speed) / 128.f;
+    state.slow = float(player.speed_focus) / 128.f;
+    return state;
+}
+
+void Application::touch_pointer(unsigned type, int id, float x, float y) {
+#if TH_ENABLE_THPRAC
+    if (practice.touch(type, id, x * 640.f, y * 480.f) || practice.captures_input()) return;
+#endif
+    const bool slow = (keyboard_input_bits(hosted_keys) & InputState::kSlow) != 0;
+    touch_controls.pointer(type, id, x, y, touch_time_ms(), touch_state(), slow);
+}
+
+bool Application::initialize(const char* archive_path, u32 render_scale) {
+    if (initialized) return true;
+    if (!read_file(archive_path, archive_bytes)) { failure = std::string("cannot read ") + archive_path; return false; }
+    if (!session.open(archive_bytes.data(), u32(archive_bytes.size()))) { failure = session.failure; return false; }
+    session.localization.load();
+    session.measure_dialogue = [this](std::string_view text, i32 font, i32 width, i32 height) {
+        return fonts.measure_dialogue(text, font, width, height);
+    };
+    // 0x44af80 demo 路径相对游戏目录：demo/demoN.rpy（与 th16.dat 同级）
+    if (const char* slash = std::strrchr(archive_path, '/')) {
+        session.demo_directory.assign(archive_path, slash);
+    } else if (const char* slash = std::strrchr(archive_path, '\\')) {
+        session.demo_directory.assign(archive_path, slash);
+    } else {
+        session.demo_directory = ".";
+    }
+    // 0x4497e0：scoreth16.dat 在游戏目录（0x479a65 切到该目录后相对路径读写）；0x43c050：th16.cfg 同目录
+    session.score_path = session.replay_directory() + "/scoreth16.dat";
+    session.config_path = session.replay_directory() + "/th16.cfg";
+    session.load_config();
+    graphics.animations = &session.animations;
+    if (!graphics.initialize(render_scale)) { failure = graphics.error; return false; }
+#if TH_ENABLE_THPRAC
+    if (!practice.initialize(*this)) return false;
+#endif
+
+    session.attach_device(&graphics);
+#if defined(__EMSCRIPTEN__) || defined(TH16_HAS_SDL)
+    // 0x401c30 手柄：无手柄或子系统不可用时不致命，按钮位图保持 0
+    if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD)) std::fprintf(stderr, "th16: gamepad disabled: %s\n", SDL_GetError());
+#endif
+    // 原版 SoundManager（DAT_004d9e10）的 DirectSound 侧：thbgm.dat 与 th16.dat 同目录（0x43adc0 以 "thbgm.dat" 打开）
+    audio.thbgm_path = session.demo_directory + "/thbgm.dat";
+    audio.music_directory = music_directory.empty() ? session.demo_directory + "/music" : music_directory;
+    audio.music = &session.music;
+    // 打不开音频时逻辑（命令队列 / 音效队列）照常推进，只是无输出——与 harness 同口径，逐帧行为不变
+    if (audio.initialize(session.archive())) {
+        session.sound.output = &audio.sfx_output();
+        session.music.output = &audio.music_output();
+    } else {
+        std::fprintf(stderr, "th16: audio disabled: %s\n", audio.error.c_str());
+    }
+    session.on_loaded = [this](AnmResource& res) -> bool {
+        graphics.unload(res);
+        if (!graphics.preload(res)) { failure = graphics.error; session.failure = graphics.error; return false; }
+        return true;
+    };
+    session.on_before_draw = [this]() {
+        fonts.flush(graphics, session.animations, session.text_into_texture);
+    };
+
+    if (!session.begin_boot(render_scale == 2)) { failure = session.failure; return false; }
+    initialized = true;
+    return true;
+}
+
+bool Application::step() {
+    if (!initialized) return false;
+    sample_input();
+    if (!session.logic_step()) { failure = session.failure; return false; }
+    audio.pump();
+#if TH_ENABLE_THPRAC
+    practice.render(*this);
+#endif
+    graphics.present();
+#if TH_ENABLE_THPRAC
+    practice.presented();
+#endif
+    ++frames;
+    if (!graphics.error.empty()) failure = graphics.error;
+    return failure.empty();
+}
+
+bool Application::step_at(double wall_seconds) {
+    if (!initialized) return false;
+#if TH_ENABLE_THPRAC
+    const u32 steps = clock.begin_frame(wall_seconds, practice.frames_per_second(session.game.mode == 1, session.host_input));
+#else
+    const u32 steps = clock.begin_frame(wall_seconds);
+#endif
+    session.wall_clock_seconds = wall_seconds;
+    for (u32 i = 0; i < steps; ++i) {
+        sample_input();
+        // 合成链 0x38 每步完整清除后备缓冲色彩，本次回调只呈现最后一步。
+        // 追帧时保留绘制链的状态更新、场地纹理合成，以及共享深度缓冲写入。
+        const bool skip_backbuffer_color = i + 1 < steps && session.game_live &&
+            session.supervisor.current == SceneId::Game &&
+            session.supervisor.requested == SceneId::Game && session.globals.scene_request < 0 &&
+            (session.game.flags & (GameManager::kLoading | GameManager::kMenuOpen | GameManager::kStageTransition)) == 0;
+        graphics.set_skip_backbuffer_color(skip_backbuffer_color);
+        const bool advanced = session.logic_step();
+        graphics.set_skip_backbuffer_color(false);
+        if (!advanced) { failure = session.failure; return false; }
+    }
+    audio.pump();
+    if (steps != 0) {
+#if TH_ENABLE_THPRAC
+        practice.render(*this);
+#endif
+        graphics.present();
+#if TH_ENABLE_THPRAC
+        practice.presented();
+#endif
+    }
+    ++frames;
+    if (!graphics.error.empty()) failure = graphics.error;
+    return failure.empty();
+}
+
+}  // namespace th16::sdl

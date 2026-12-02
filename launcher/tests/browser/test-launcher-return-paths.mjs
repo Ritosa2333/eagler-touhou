@@ -3,6 +3,9 @@ import puppeteer from 'puppeteer-core';
 import {findChromiumExecutable} from '../../lib/chromium-executable.mjs';
 
 const origin = new URL(process.argv[2] || 'http://127.0.0.1:5173/');
+// Exercise installation, rather than treating a preload Host's DATA as installed.
+const siteManifest=await (await fetch(new URL('site-manifest.json',origin))).json();
+siteManifest.games.th07.gameData.source='/__navigation_fixture__/th07.data';
 const username = 'navigation-tester';
 const user = {username, name:'Navigation Tester', emailVerified:true};
 const profile = '/u/' + username;
@@ -18,6 +21,8 @@ const workStatistics = {
   spellCards:[{number:3,name:'Test Spell',attempts:[3,0,0,0,0,0],captures:[2,0,0,0,0,0]}],
 };
 const fixtures = {
+  '/site-manifest.json':siteManifest,
+  '/release-catalog.json': {schema:'eagler-touhou/release-catalog/1', games:{}},
   '/api/ready': {ready:true},
   '/api/auth/get-session': {user},
   '/api/v1/me/cloud-saves': {
@@ -76,7 +81,7 @@ try {
       await page.setRequestInterception(true);
       page.on('request', async request => {
         const url = new URL(request.url());
-        if (url.origin !== origin.origin || !url.pathname.startsWith('/api/')) return request.continue();
+        if (url.origin !== origin.origin || (!url.pathname.startsWith('/api/') && !['/site-manifest.json','/release-catalog.json'].includes(url.pathname))) return request.continue();
         const paused = pausedFixtures.get(url.pathname);
         if (paused) await paused;
         const data = url.pathname === '/api/auth/get-session' && !signedIn ? {user:null} : fixtures[url.pathname];
@@ -131,6 +136,22 @@ try {
             Math.max(...bossStarts) - Math.min(...bossStarts) < 1 && scroller.scrollWidth <= scroller.clientWidth + 1;
         }), true, 'spell tiles share one width and the Boss column stays aligned');
       };
+      if (mobile) {
+        await page.goto(origin, {waitUntil:'domcontentloaded'});
+        await wait('#mastheadMenuToggle:not(:disabled)');
+        await wait('.book-grid [data-book-product="th07"]');
+        await page.evaluate(async () => {await document.fonts.ready; window.scrollTo(0,320);});
+        await page.waitForFunction(() => scrollY > 100);
+        const shelfScroll = await page.evaluate(() => scrollY);
+        await page.$eval('.book-grid [data-book-product="th07"]', element => element.click());
+        await wait('.tools[data-options-panel]:not([hidden])');
+        await page.waitForFunction(() => scrollY === 0);
+        await page.evaluate(() => window.scrollTo(0,120));
+        await page.goBack();
+        await wait('.book-grid [data-book-product="th07"]');
+        await page.waitForFunction(top => Math.abs(scrollY - top) < 2, {}, shelfScroll);
+        console.log('PASS shelf and full-page detail have independent scroll positions');
+      }
       if (!mobile) {
         await page.goto(new URL('?game=th07',origin).href,{waitUntil:'domcontentloaded'});
         const desktopSettings = '.book-game-detail-settings';
@@ -147,6 +168,10 @@ try {
         await tap('#gameSettingsOpen');
         await wait(desktopSettings);
         await wait('#launch',true);
+        const sectionHeads = desktopSettings + ' > .options-settings > .options-group > .options-group-head';
+        const initialGroups = await page.$$eval(sectionHeads, heads => heads.map(head => head.getAttribute('aria-expanded')));
+        assert.ok(initialGroups.length >= 5 && initialGroups.every(value => value === 'true'), 'game settings sections start expanded');
+        for (const head of await page.$$(sectionHeads)) await head.click();
         const measureRail = () => page.evaluate(() => {
           const rail = document.querySelector('.book-sidebar').getBoundingClientRect();
           const header = document.querySelector('.book-masthead').getBoundingClientRect();
@@ -166,7 +191,7 @@ try {
           'short settings fill the area below the masthead without making an empty scroll range');
         assert.ok(collapsed.searchOffset > 0,'the masthead leaves the sidebar search visible');
         await page.setViewport(desktopViewport);
-        await tap('#advancedOptions button.options-group-head');
+        if (await page.$eval('#advancedOptions button.options-group-head', button => button.getAttribute('aria-expanded')) !== 'true') await tap('#advancedOptions button.options-group-head');
         const version = await wait('#gameVersionSelect-trigger');
         assert.equal(await version.evaluate(button => {
           const row = button.closest('.settings-choice-row');
@@ -196,7 +221,7 @@ try {
         await wait(desktopSettings,true);
         await wait('#gameSettingsOpen');
         await tap('#gameSettingsOpen');
-        await tap('#fileOptions button.options-group-head');
+        if (await page.$eval('#fileOptions button.options-group-head', button => button.getAttribute('aria-expanded')) !== 'true') await tap('#fileOptions button.options-group-head');
         await tap('[data-action="manage-replay"]');
         await tap('#player .replay-back');
         await wait(desktopSettings);
@@ -321,14 +346,48 @@ try {
         assert.deepEqual(viewport.panel,viewport.page,'game detail occupies the phone viewport');
         assert.equal(viewport.heroWidth,viewport.panel.width,'the detail artwork extends to both phone edges');
         assert.equal(await page.$(gameSettings),null,'the detail does not mount game settings');
+        const detailKey=await page.evaluate(()=>history.state.key);
         await tap('#gamePackageImport');
-        await tap('#gameDataImportClose');
-        await wait('#gameDataImportWindow[data-state="open"]',true);
+        await tap('.local-resource-manager .ui-kit-dialog-close');
+        await wait('.local-resource-manager',true);
+        assert.equal(await page.evaluate(()=>history.state.key),detailKey);
         await wait(fullPage);
         await tap('#gamePackageImport');
-        await wait('#gameDataImportClose');
+        const manager='.local-resource-manager', installer='.game-install-dialog';
+        const managerKey=await page.evaluate(()=>history.state.key);
+        await tap(manager+' .settings-navigation-row:nth-child(2)');
+        await tap(manager+' footer button');
+        await wait('#localFileChangeDialog[open]');
         await page.goBack();
-        await wait('#gameDataImportWindow[data-state="open"]',true);
+        await wait('#localFileChangeDialog[open]',true);
+        await wait(manager+' footer button');
+        await page.goBack();
+        await wait(manager+' .settings-navigation-row');
+        assert.equal(await page.evaluate(()=>history.state.key),managerKey);
+        await tap(manager+' .settings-navigation-row:first-child');
+        await wait(installer+' .install-resource-list');
+        await tap(installer+' .ui-kit-dialog-heading button');
+        await wait(manager+' .settings-navigation-row');
+        assert.equal(await page.evaluate(()=>history.state.key),managerKey);
+        await tap(manager+' .settings-navigation-row:first-child');
+        await wait(installer+' .install-resource-list');
+        await page.goBack();
+        await wait(manager+' .settings-navigation-row');
+        await page.goBack();
+        await wait(manager,true);
+        assert.equal(await page.evaluate(()=>history.state.key),detailKey);
+        // No download is started: Back must retire the request itself.
+        for(const close of ['back','button']) {
+          await tap('#launch');
+          await wait(installer+' .install-resource-list');
+          if(close==='back')await page.goBack();else await tap(installer+' .ui-kit-dialog-close');
+          await wait(installer,true);
+          assert.equal(await page.evaluate(()=>history.state.key),detailKey);
+        }
+        await tap('#gamePackageImport');
+        await wait(manager);
+        await page.goBack();
+        await wait(manager,true);
         await wait(fullPage);
         await tap('.spell-map button.spell-tile[data-capture="captured"]');
         const hint = await wait('.spell-tooltip[data-state$="open"]');
@@ -348,7 +407,7 @@ try {
           range.selectNode(heading.lastChild);
           return Math.abs(range.getBoundingClientRect().left - label.getBoundingClientRect().left) < 1;
         }),true,'nested settings labels align with the section title');
-        await tap('#mobileOptionsToggle');
+        if (await page.$eval('#mobileOptionsToggle', button => button.getAttribute('aria-expanded')) !== 'true') await tap('#mobileOptionsToggle');
         await tap('#touchLayoutEdit');
         await tap('#touchLayoutExit');
         await wait(gameSettings);
@@ -358,7 +417,7 @@ try {
         await page.goBack();
         await wait('#touchLayoutEditor',true);
         await wait(gameSettings);
-        await tap('#fileOptions button.options-group-head');
+        if (await page.$eval('#fileOptions button.options-group-head', button => button.getAttribute('aria-expanded')) !== 'true') await tap('#fileOptions button.options-group-head');
         await tap('[data-action="manage-replay"]');
         await tap('#player .replay-back');
         await wait(gameSettings);
@@ -512,13 +571,14 @@ try {
       }
 
       await tap('.profile-th09-history-meta button');
-      await wait('.profile-th09-replays[data-open=true] tbody tr');
-      await wait('.profile-th09-replays .profile-round-actions button');
+      await wait('.profile-th09-replays[data-open=true] .th09-replay-row');
+      await wait('.profile-th09-replays .th09-replay-actions button');
       assert.equal(new URL(page.url()).pathname,profile,'rounds expand inside the current profile');
       await tap('.profile-th09-history-meta button');
       await wait('.profile-th09-replays[data-open=true]',true);
 
       const gameDataTab = name => '.profile-game-data-switch button[aria-label="' + name + '"]';
+      await page.$eval(gameDataTab('全部作品'), button => button.scrollIntoView({block:'center',behavior:'instant'}));
       await tap(gameDataTab('全部作品'));
       {
         const viewport = page.viewport();
@@ -694,6 +754,21 @@ try {
         await tap('#mastheadMenuToggle');
         await tap('#mastheadMenuPanel .launcher-account-sign-in a:first-child');
         await wait('.account-page');
+        await tap('.account-switch');
+        await wait('#registration-terms');
+        await page.type('#account-username','back_test');
+        const registrationKey=await page.evaluate(()=>history.state.key);
+        for(const close of ['back','cancel','agree']) {
+          await tap('#registration-terms');
+          await wait('.account-terms-dialog');
+          if(close==='back')await page.goBack();
+          else await tap('.account-terms-actions button:'+(close==='cancel'?'first-child':'last-child'));
+          await wait('.account-terms-dialog',true);
+          assert.equal(await page.evaluate(()=>history.state.key),registrationKey);
+          assert.equal(await page.$eval('#account-username',input=>input.value),'back_test','terms Back preserves the registration draft');
+          assert.equal(await page.$eval('#registration-terms',checkbox=>checkbox.getAttribute('data-state')),close==='agree'?'checked':'unchecked');
+        }
+        await tap('.account-switch');
         await tap('.account-forgot');
         await wait('.account-back');
         assert.equal(await page.$('.account-page .launcher-mobile-back'),null,'password reset has one visible return control');

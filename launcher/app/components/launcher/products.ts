@@ -1,5 +1,6 @@
+import type {BookRegistry as Record} from './book-registry';
 import {PRODUCT_GAMES, gameIdForProduct, isMultiplayerProductId, type ProductId, type GameId} from '../../../src/contracts/product-catalog.mts';
-const shortTitles:Record<GameId,string>={hsob:'珠',th01:'灵',th02:'封',th03:'梦',th04:'幻',th05:'怪',th06:'红',th07:'妖',th075:'萃',th08:'永',th09:'花',th10:'风',th11:'地',th12:'星',th13:'神',th14:'针',th15:'绀',th17:'兽',th19:'园',th20:'锦'};
+const shortTitles:Record<GameId,string>={hsob:'珠',th01:'灵',th02:'封',th03:'梦',th04:'幻',th05:'怪',thsss:'夏',th06:'红',th07:'妖',th075:'萃',th08:'永',th09:'花',th10:'风',th11:'地',th12:'星',th13:'神',th14:'针',th15:'绀',th17:'兽',th19:'园',th20:'锦'};
 export const bookGameShortTitle=(game:GameId)=>shortTitles[game];
 
 /** Host/publication decides membership and URLs before constructing this view data. */
@@ -23,17 +24,46 @@ export function isPc98Product(product: Pick<LibraryProduct, 'number'>): boolean 
   return Number.isInteger(number) && number <= 5;
 }
 
-export type MultiplayerGroup = 'versus' | 'original' | 'fighting' | 'pc98';
-export function bookGameKind(id: GameId): Exclude<MultiplayerGroup, 'pc98'> {
+type BookGameKind = 'versus' | 'original' | 'fighting';
+export function bookGameKind(id: GameId): BookGameKind {
   const game = PRODUCT_GAMES[id];
   if ('inputProfile' in game && game.inputProfile === 'fighting') return 'fighting';
   if ('multiplayer' in game && game.multiplayer.gameplay === 'versus') return 'versus';
   return 'original';
 }
 
+export type BookWorkCategory = 'pc98' | 'windows' | 'spin-off' | 'doujin';
+
+function bookWorkSeries(product: Pick<LibraryProduct, 'number'>): BookWorkCategory {
+  if (!/^\d+(?:\.\d+)?$/.test(product.number)) return 'doujin';
+  if (isPc98Product(product)) return 'pc98';
+  return Number.isInteger(Number(product.number)) ? 'windows' : 'spin-off';
+}
+
+// The first category is the default sidebar group for a direct detail link.
+export function bookWorkCategories(product: Pick<LibraryProduct, 'gameId' | 'number'>): readonly [BookWorkCategory, ...BookWorkCategory[]] {
+  return [bookWorkSeries(product)];
+}
+
+export type MultiplayerGroup = BookGameKind | 'pc98';
 export function multiplayerGroup(product: Pick<LibraryProduct, 'gameId'>): MultiplayerGroup {
   const kind = bookGameKind(product.gameId);
   return kind === 'original' && isPc98Product(PRODUCT_GAMES[product.gameId]) ? 'pc98' : kind;
+}
+
+const multiplayerGroups = ['versus', 'fighting', 'original', 'pc98'] as const;
+
+export const multiplayerGroupLabelKey = (group: MultiplayerGroup) =>
+  group === 'pc98' ? 'library.category.pc98' : `directory.group.${group}` as const;
+
+export function groupMultiplayerWorks<T extends Pick<LibraryProduct, 'gameId'>>(works: readonly T[]) {
+  return multiplayerGroups
+    .map(id => ({id, products: works.filter(work => multiplayerGroup(work) === id)}))
+    .filter(group => group.products.length > 0);
+}
+
+export function compareWorkNumbers(a: Pick<LibraryProduct, 'number'>, b: Pick<LibraryProduct, 'number'>) {
+  return Number(a.number) - Number(b.number);
 }
 
 /** Same catalog fields as lib/frontend-assets.mjs; no copied product list. */
@@ -41,7 +71,7 @@ export function createLibraryProducts(ids: readonly ProductId[], assetUrl: (path
   return ids.map(id => {
     const gameId = gameIdForProduct(id), game = PRODUCT_GAMES[gameId], support = game.support;
     return {
-      id, gameId, title: game.title, subtitle: game.subtitle, shortTitle:shortTitles[gameId], number: game.number,
+      id, gameId, title: game.title, subtitle: game.subtitle, shortTitle:bookGameShortTitle(gameId) ?? '', number: game.number,
       multiplayer: isMultiplayerProductId(id),
       artwork: 'cardArtwork' in game && game.cardArtwork ? assetUrl(`assets/${game.cardArtwork}`) : null,
       href: hrefForProduct(id),
@@ -50,3 +80,5 @@ export function createLibraryProducts(ids: readonly ProductId[], assetUrl: (path
     };
   });
 }
+
+Object.assign(shortTitles, {th16: '天'});

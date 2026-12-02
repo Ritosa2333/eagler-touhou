@@ -1,0 +1,15 @@
+From: PrepareGameSources
+Subject: 016-move-extended-cos.patch
+---
+diff --git a/Shooting/BaseObject.cs b/Shooting/BaseObject.cs
+--- a/Shooting/BaseObject.cs
++++ b/Shooting/BaseObject.cs
+@@ -901,7 +901,7 @@ public class BaseObject
+ 		}
+ 		// The original rounds the screen position to float before subtracting the playfield offset.
+ 		PointF position = Position;
+-		Position = new PointF((float)(position.X + Velocity * dirCos * scaleX), (float)(position.Y + Velocity * dirSin * scaleY));
++		Position = new PointF((float)(position.X + Velocity * Math.Cos(direction) * scaleX), (float)(position.Y + Velocity * Math.Sin(direction) * scaleY));
+ 	}
+ 
+ 	public void MovePoint()
