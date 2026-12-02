@@ -51,7 +51,7 @@ These ten titles are playable at [touhouonline.com](https://touhouonline.com/).
 
 Every title supports keyboard, gamepad, and touch, and can be spectated online.
 
-For other titles, see the [game progress table](../docs/TOUHOU_PROGRESS.md). Enable early-access titles under Developer options → Beta features in the top-right menu.
+For other titles, see the [game progress table](../docs/TOUHOU_PROGRESS.md). Enable early-access titles under Developer options → Beta features in the top-right menu. TH12.8 single-player uses an imported game package.
 
 ## Features
 

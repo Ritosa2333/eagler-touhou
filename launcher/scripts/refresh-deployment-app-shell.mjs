@@ -3,6 +3,8 @@ import {reactAppShellMatchesSite} from '../lib/react-app-shell-deployment.mjs';
 import {assertReactFrontendEnvironment} from '../compat/frontend-environment.mjs';
 assertReactFrontendEnvironment();
 import {writeLegacySiteManifestAlias} from '../compat/site-manifest.mjs';
+import { HOST_RUNTIME_FEATURE_IDS, PRODUCT_GAMES } from "../lib/contracts/product-catalog.mjs";
+import { createImportOnlyGameEntry } from "../lib/publication-host-seed.mjs";
 import { createHash, randomUUID } from "node:crypto";
 import { constants as fsConstants } from "node:fs";
 import { copyFile, cp, lstat, mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
@@ -252,6 +254,13 @@ if (runtimeOption) {
   }
   const copied = new Set();
   for (const [game, update] of Object.entries(runtimeRelease.games)) {
+    const product = PRODUCT_GAMES[game];
+    if (!hostManifest.games[game] && product?.importOnly && product.localLanguageOptions &&
+        !product.multiplayerRuntime && !update.multiplayerRuntime) {
+      const features = Object.fromEntries(HOST_RUNTIME_FEATURE_IDS.map(feature => [feature, update.features[feature] === true]));
+      hostManifest.games[game] = createImportOnlyGameEntry(game, `${update.runtime.root}/${game}.html?hosted=1`, features);
+      assertReactFrontendGameCoverage(selectedArtifact, [game]);
+    }
     const host = hostManifest.games[game];
     if (!host || host.gameData.layout !== update.dataLayout ||
         Object.keys(update.features).some(key => host.features?.[key] === true && !update.features[key])) {
@@ -276,6 +285,7 @@ if (runtimeOption) {
       host[field] = url.pathname.slice(1) + url.search;
     }
   }
+  hostManifest = validateSiteManifest(hostManifest);
   runtimeUpdate = { manifestSha256: createHash("sha256").update(manifestBytes).digest("hex"), games };
 }
 

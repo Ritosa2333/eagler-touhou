@@ -246,6 +246,10 @@ export const DEVELOPMENT_CONTENT = Object.freeze({
         }),
       } : {}),
     }),
+    th128: Object.freeze({
+      runtime: `${ws("th128", "build-eagler", "th128.html")}?hosted=1`,
+      data: Object.freeze({identity: {...PRODUCT_CONTENT.th128.importIdentity, layout: PRODUCT_CONTENT.th128.dataLayout}}),
+    }),
     th13: Object.freeze({
       runtime: `${ws("th13", "build-eagler", "th13.html")}?hosted=1`,
       multiplayerRuntime: `${ws("th13mp", "build-eagler-multiplayer", "th13.html")}?hosted=1`,
