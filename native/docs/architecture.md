@@ -20,10 +20,10 @@ lib/
     platform/                       # 桌面窗口
   shared/
     domain/                         # Game、目录模型、RoomRelay 与房间通用类型
-    ui/                             # launcher_controls、房间动作标签、键盘收起
+    ui/                             # 启动器主题、token、控件与房间动作标签
   features/
     account/                        # data: AccountApi；domain: 资料；presentation: 会话与页面
-    appearance/presentation/        # 偏好、背景、语言、壁纸、Prism、渲染
+    appearance/presentation/        # 偏好、背景、语言、壁纸、渲染
     cloud_save/                     # data: 云存档编解码；presentation: 页面与比较
     game/                           # data: 资源/偏好/输入；domain: 进度；presentation: 详情与设置
     inbox/presentation/             # 公告、私信、未读与三个 controller
@@ -37,6 +37,8 @@ lib/
 ```
 
 `lib/` 根目录只保留 `main.dart`。页面、传输与平台代码都按 feature 或 `app` / `core` / `shared` 归位。
+
+启动器的主题、颜色、字体、动效和基础控件集中在 `shared/ui/`；Material 只作为渲染底座，`test/architecture_test.dart` 禁止重新引入 `prism_ui`。
 
 ## 分层
 

@@ -72,7 +72,7 @@ Flutter 控件图像在 Windows 下复现。将 `TOUHOU_CAPTURE_DIR` 指向截�
 
 过渡中间帧使用 `TOUHOU_MOTION_CAPTURE` 和 `TOUHOU_CAPTURE_FONTS`，运行 `flutter test test/app/launcher_navigation_test.dart --concurrency=1`。将 `TOUHOU_NAV_TRACE` 指到同一目录可同时输出坐标记录。
 
-侧栏与设置折叠使用 `TOUHOU_UNFOLD_CAPTURE`、`TOUHOU_NAV_TRACE` 和 `TOUHOU_CAPTURE_FONTS`。运行 `flutter test test/app/launcher_navigation_test.dart --name "Sidebar fold|Settings fold" --concurrency=1`，记录普通、站内减少动画和系统减少动画。Prism 依赖固定到 FlClash 使用的提交，排版尺寸由应用显式配置。
+侧栏与设置折叠使用 `TOUHOU_UNFOLD_CAPTURE`、`TOUHOU_NAV_TRACE` 和 `TOUHOU_CAPTURE_FONTS`。运行 `flutter test test/app/launcher_navigation_test.dart --name "Sidebar fold|Settings fold" --concurrency=1`，记录普通、站内减少动画和系统减少动画。折叠动效使用 `LauncherMotion` 的弹簧与曲线，排版尺寸由应用显式配置。
 
 主题与背景的网页场景为 `background-settings`。Flutter 设置 `TOUHOU_APPEARANCE_CAPTURE` 和 `TOUHOU_CAPTURE_FONTS`，运行 `flutter test test/appearance/launcher_background_test.dart --concurrency=1`。
 

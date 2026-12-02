@@ -115,7 +115,7 @@ Windows 实际进程以正式站参数启动后进入 th07，以其他域名参�
 
 当前 Windows 发布包已通过真实指针双击确认最大化与还原。另从右边缘拖窄到 390 px，在 th08 详情点击最大化跨回桌面，详情与侧栏选择保持正确，返回书架可用。标题栏拖动与 Snap 菜单继续单独验收。窗口可能被其他应用遮挡，实拍判读前先将目标窗口置前。[包与操作核对记录](../archive/delivery-audit-20261128/audit.json) | [窗口测量](../archive/performance-audit-20261128/window-frames.jsonl)
 
-窗口行为使用 [window_manager 0.7](https://pub.dev/packages/window_manager)。顶栏的三项账户操作共用 Prism 的小号连续圆角表面，普通与紧凑窗口栏共用库提供的 WindowCaptionButton 和 MaximizeButtonArea，沿用原生窗口操作与绘制。已登录头像为 28 px，游客入口沿用同组的线性人物图标。站点入口和两项主导航位置沿用原布局，窄窗口可收起导航文字并保留提示。
+窗口行为使用 [window_manager 0.7](https://pub.dev/packages/window_manager)。顶栏的三项账户操作共用启动器的小号连续圆角表面，普通与紧凑窗口栏共用库提供的 WindowCaptionButton 和 MaximizeButtonArea，沿用原生窗口操作与绘制。已登录头像为 28 px，游客入口沿用同组的线性人物图标。站点入口和两项主导航位置沿用原布局，窄窗口可收起导航文字并保留提示。
 
 独立页面在自己的路由内承载窗口栏，根导航视口不随进入、退出该页而改变。书架和消息中心由共用框架持有桌面顶栏，账号与个人主页使用应用内生产站网页，子页转场作用于顶栏下方的内容。Windows 通过显式 AppUserModelID 声明应用身份。[Microsoft 窗口分组约定](https://learn.microsoft.com/en-us/windows/win32/api/shobjidl_core/nf-shobjidl_core-setcurrentprocessexplicitappusermodelid)
 
@@ -143,13 +143,13 @@ Windows 实际进程以正式站参数启动后进入 th07，以其他域名参�
 ## 逐帧回归
 
 - 手机的顶栏随书架页进入和退出。三个根页共用带底部导航的 Scaffold，二级页用全屏空间。底部导航在根页切换中位置固定，进入和返回详情时随根页一起过渡。
-- 单机和联机的侧栏使用同一组件，各自和内容独立滚动。切换期间保留原页面尺寸。桌面页面采用 Prism／FlClash 的 200 ms 连续淡化：底页维持可见，新页随路由淡入或淡出。iOS 各宽度沿用 Cupertino 的平台过渡，其余平台沿用 Flutter 的平台过渡。系统减少动画和启动器设置均作用于这些切换。 [Prism 桌面转场](https://github.com/chen08209/prism_ui/blob/cae9a43572bddb9b20b9350ef7fde3f434a758c7/lib/navigator.dart) | [Flutter 导航](https://docs.flutter.dev/ui/navigation) | [分支容器](https://pub.dev/documentation/go_router/latest/go_router/StatefulShellRoute-class.html) | [Chrome 层级导航指南](https://developer.chrome.com/docs/modern-web-guidance/guides/ui-components/stack-drill-down)
+- 单机和联机的侧栏使用同一组件，各自和内容独立滚动。切换期间保留原页面尺寸。桌面页面采用 FlClash 风格的 200 ms 连续淡化：底页维持可见，新页随路由淡入或淡出。iOS 各宽度沿用 Cupertino 的平台过渡，其余平台沿用 Flutter 的平台过渡。系统减少动画和启动器设置均作用于这些切换。 [Flutter 导航](https://docs.flutter.dev/ui/navigation) | [分支容器](https://pub.dev/documentation/go_router/latest/go_router/StatefulShellRoute-class.html) | [Chrome 层级导航指南](https://developer.chrome.com/docs/modern-web-guidance/guides/ui-components/stack-drill-down)
 - 验收使用发布作品目录，覆盖 320 和 390 px、模拟系统安全区、1100 px 桌面、普通和减少动画。记录切换帧中的底栏矩形、书架视口与侧栏矩形，并验证排序外的纵横滚动、详情替换、系统返回，以及从个人主页回原大厅。
 - [打开详情中间帧](evidence/flutter/motion-open-game.png) | [进入设置中间帧](evidence/flutter/motion-open-settings.png) | [回书架中间帧](evidence/flutter/motion-back-to-library.png)
 - [桌面逐帧记录](evidence/flutter/navigation-desktop-normal.json) | [手机默认](evidence/flutter/navigation-mobile-normal.json) | [站内减少动画](evidence/flutter/navigation-mobile-app-reduced.json) | [系统减少动画](evidence/flutter/navigation-mobile-system-reduced.json)
 - 781 px 和 1440 px 从书架打开 th07 后返回，逐 16 ms 记录两页的不透明度与侧栏位置。旧共享轴过渡在 48 ms 时，详情只剩 9.2%，书架仍为 0%；连续淡化后，整个采样期间至少有一页完整覆盖视口，80 ms 时详情仍为 60%。静止页的大小与滚动位置不变。[64 ms 调整前](evidence/flutter/desktop-detail-fade-before.png) | [调整后](evidence/flutter/desktop-detail-fade-after.png) | [记录](evidence/flutter/desktop-detail-fade.json)。这些是控件渲染和测试时钟的结果，设备帧率另验。
 - `NAV-07` 用发布目录在 390 × 720 依次点单机、联机、主页、单机，在 1100 × 720 快速往返单机与联机。分别在 64 ms 和 32 ms 中断两段淡入，点击前与点击后的内容区像素相同，导航位置和书架的 110 px 滚动位置保持稳定。深色无背景、亮色星点背景均通过窄屏检查，验证旧页面停止响应点击和焦点，同时从读屏树退出。 [中断前](evidence/flutter/rapid-tabs-source.png) | [旧版中断](evidence/flutter/rapid-tabs-old-interruption.png) | [修复后](evidence/flutter/rapid-tabs-interruption.png) | [星点背景](evidence/flutter/rapid-tabs-wallpaper.png) | [桌面](evidence/flutter/rapid-tabs-desktop.png)
-- 主分栏与作品侧栏共用 Prism 的 `fadeTabDuration` 和 `fadeTabCurve`，采用 FlClash 的 220 ms 缓入缓出节奏。两次反向点击仍从当前混合画面接续，输入权限、焦点与读屏栏目立即交给新页面。普通与减少动画的采样延长到 224 ms，覆盖完整过渡。[Prism 时序](https://github.com/chen08209/prism_ui/blob/cae9a43572bddb9b20b9350ef7fde3f434a758c7/lib/motion.dart) | [FlClash 分栏](https://github.com/chen08209/FlClash/blob/afe7136002271fd64f098b154e7fff40be721eb8/lib/pages/home.dart)
+- 主分栏与作品侧栏共用 `LauncherMotion.fadeTabDuration` 和 `LauncherMotion.fadeTabCurve`，采用 FlClash 的 220 ms 缓入缓出节奏。两次反向点击仍从当前混合画面接续，输入权限、焦点与读屏栏目立即交给新页面。普通与减少动画的采样延长到 224 ms，覆盖完整过渡。[FlClash 分栏](https://github.com/chen08209/FlClash/blob/afe7136002271fd64f098b154e7fff40be721eb8/lib/pages/home.dart)
 - `LIB-04` 与 `LIB-06` 使用发布目录中的 th06、th07、th08 和 th10 验证编号倒序。桌面封面、列表、侧栏和 390 px 手机封面逐帧核对位置，收藏图标随同一作品一起移动。复测 320 px 下的启动器减少动画和系统减少动画，排序直接到位。
 - 桌面以鼠标从作品行移到收藏图标，检查高亮连续。`flutter_animate` 只缩放收藏星图标，按钮命中范围和作品行的位置固定。倒序后点星，确认收藏写入对应作品。320 px 截图核对「编号倒序」完整显示。切换英文或日文时，封面和列表按钮可收起文字并保留可访问名称，为排序选项留宽。 [Flutter Animate](https://pub.dev/packages/flutter_animate) | [网页动态排序指南](https://developer.chrome.com/docs/modern-web-guidance/guides/ui-behaviors/dynamic-sort)
 - `LIB-03` 用同一组七部作品的本机历史采集[网页与 Flutter 截图](comparison.md)。覆盖 320、390、1440 px。以实际按钮验证成功回执、持久化、日期联动、从横滑后的封面进入详情并返回。占位、录像、联机及未启动的分支保持空历史。
@@ -180,7 +180,7 @@ Windows 控件渲染以 iOS 平台行为覆盖运行 390 × 844 和 834 × 844 �
 
 ## 分组动效
 
-Prism 固定在 FlClash 使用的 `cae9a43572bddb9b20b9350ef7fde3f434a758c7`。侧栏复用其 `UnfoldMotion` 弹簧与箭头进度，分类行显式配置 38 px 最小高度和紧凑间距。作品行沿用文字、封面和上下内边距计算高度。主页与游戏设置继续使用 Material ExpansionTile，共用相同弹簧参数生成的曲线。[折叠实现](https://github.com/chen08209/prism_ui/blob/cae9a43572bddb9b20b9350ef7fde3f434a758c7/lib/collapsible_section.dart)
+侧栏使用 `LauncherMotion.unfoldSpring`、`chevronTurns` 和 `run`，弹簧参数沿用 FlClash 的折叠时序；分类行显式配置 38 px 最小高度和紧凑间距。作品行沿用文字、封面和上下内边距计算高度。主页与游戏设置继续使用 Material ExpansionTile，共用相同弹簧参数生成的曲线。[折叠实现](../lib/shared/ui/launcher_motion.dart)
 
 Windows 控件回归使用发布目录中的 11 部作品，分别从单机和联机侧栏点击展开箭头。记录第一帧、中间帧、收束与反向位置，同时核对标题、侧栏视口和滚动值。320 和 1440 px 主页设置验证展开及途中反向。站内和系统减少动画均直接呈现目标状态。
 
