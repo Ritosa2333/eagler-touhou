@@ -6600,13 +6600,65 @@
          result.continuation = 0x43b853;
 --- a/src/game/StageWorld.cpp
 +++ b/src/game/StageWorld.cpp
-@@ -1,4 +1,5 @@
+@@ -1,4 +1,6 @@
  #include "StageWorld.hpp"
 +#include "CoopPhysics.hpp"
++#include "CoopBossHealth.hpp"
  #include "EnemyBulletCallbackRules.hpp"
  #include "EnemyRandomMovement.hpp"
  #include "EnemyMotion327.hpp"
-@@ -158,7 +159,7 @@
+@@ -39,6 +41,41 @@
+     std::uint32_t parentIdentifier=0;
+     float exclusionRadiusSquared=0;
+     bool geometryActive=false;
++    std::optional<coopphysics::BossPhaseHealth> cooperativeHealth;
++
++    EnemySnapshot authoredState() const {
++        auto copy=state;
++        if(cooperativeHealth){
++            copy.life=cooperativeHealth->authoredLife(state.life);
++            copy.lifeWords[0]=std::uint32_t(copy.life);
++        }
++        return copy;
++    }
++    void setEffectiveLife(std::int32_t life){
++        const auto added=std::int64_t(life)-state.life;
++        state.life=life;state.lifeWords[0]=std::uint32_t(life);
++        if(state.lifeWords[5]&1u)state.lifeWords[3]+=std::uint32_t(added*7);
++    }
++    void releaseCooperativeHealth(){
++        if(!cooperativeHealth)return;
++        setEffectiveLife(cooperativeHealth->authoredLife(state.life));cooperativeHealth.reset();
++    }
++    bool prepareCooperativeHealth(const StageWorld* world,const enemy::BossSlots& bosses){
++        if(!(state.flags&0x1000000u)&&!cooperativeHealth)return true;
++        const bool boss=state.active&&std::find(bosses.owners.begin(),bosses.owners.end(),state.id)!=bosses.owners.end();
++        if(!boss){releaseCooperativeHealth();return true;}
++        const auto record=std::find_if(state.phases.begin(),state.phases.end(),[](const auto& p){return p.threshold>=0;});
++        if(record==state.phases.end()&&(state.flags&0x21u))return true;
++        const auto floor=record==state.phases.end()?0:record->threshold;
++        if(cooperativeHealth&&cooperativeHealth->floor==floor)return true;
++        const auto seats=cooperativeHealth?cooperativeHealth->halfUnits-1:coopphysics::bossHealthSeats(world);
++        releaseCooperativeHealth();
++        if(!seats||state.life<=floor)return true;
++        const auto next=coopphysics::BossPhaseHealth::begin(state.life,floor,seats);
++        if(!next)return false;
++        setEffectiveLife(next->effectiveStart);cooperativeHealth=next;
++        return true;
++    }
+ };
+ 
+ StageWorld::StageWorld()=default;
+@@ -66,7 +103,7 @@
+ enemy::PhaseTimer StageWorld::enemySweepTimer() const{return enemySweepTimer_;}
+ std::optional<EnemySnapshot> StageWorld::bossEntity(std::size_t slot) const{
+     if(slot>=bosses_.owners.size()||!bosses_.owners[slot])return std::nullopt;
+-    for(const auto& entity:entities_)if(entity->state.id==bosses_.owners[slot]&&entity->state.active)return entity->state;
++    for(const auto& entity:entities_)if(entity->state.id==bosses_.owners[slot]&&entity->state.active)return entity->authoredState();
+     return std::nullopt;
+ }
+ bool StageWorld::prepareBossHudPass(std::string& error){
+@@ -158,7 +195,7 @@
      error.clear();
      if(executing_||!started_||!bulletsConfigured_||!error_.empty()){error="bullet cancellation requires a healthy world before enemy passes";return false;}
      if(!bullets_.cancelAll(std::move(cancellation),error))return false;
@@ -6615,7 +6667,52 @@
      return true;
  }
  bool StageWorld::bindStageTransitionOwner(const stage::StageTransitionHost& owner,int currentId,int progress,std::string& error){
-@@ -901,7 +902,7 @@
+@@ -472,6 +509,7 @@
+     phaseCountdown_=decision->next.countdown;managerVariables_[2]=decision->next.managerWord18;
+     phaseSpell_=decision->next.spell;
+     if(!decision->target.empty()){
++        entity.cooperativeHealth.reset(); // native continuation already installed the authored floor
+         if(phaseTransitions_.size()>=1024)return fail("phase transition journal budget");
+         phaseTransitions_.push_back({frame_,entity.state.id,decision->target,entity.state.life,decision->timedOut});
+         const auto* target=linked_.find(decision->target);
+@@ -479,7 +517,10 @@
+         if(!entity.vm->start(decision->target,std::uint8_t(1u<<difficulty_)))return fail("phase ECL context reset failed: "+decision->target);
+         entity.state.entry=decision->target;
+         entity.state.active=true;
+-        if(immediate&&!run(entity))return false;
++        if(immediate){
++            if(!run(entity))return false;
++            if(!entity.prepareCooperativeHealth(this,bosses_))return fail("co-op continuation HP is outside the native life range");
++        }
+     }
+     return true;
+ }
+@@ -487,6 +528,7 @@
+ bool StageWorld::synchronizeBoss(Entity& entity,const std::string& target){
+     const auto* subroutine=linked_.find(target);
+     if(!subroutine||subroutine->instructions.empty())return fail("ECL613 cross-Boss target is missing: "+target);
++    entity.releaseCooperativeHealth();
+     entity.state.entry=target;
+     entity.state.active=true;
+     entity.state.phaseTimer={-1,0,0,0x4b6f58,1};
+@@ -568,11 +610,15 @@
+     } else entity.state.flags|=0x20000U;
+     if(!error_.empty())return false;
+     if(!run(entity))return false;
++    if(!entity.prepareCooperativeHealth(this,bosses_))return fail("co-op phase HP is outside the native life range");
+     entity.state.flags&=~0x400000u;
+     bool phaseSwitched=false;
+     if(!entity.state.root&&entity.state.active&&!(entity.state.flags&0x21u)&&enemyDamageHost_){
+         std::string reason;std::optional<EnemyDamageSample> sample;
+-        try{sample=enemyDamageHost_(entity.state,entity.hitbox,reason);}
++        // Damage/reward attribution observes authored HP. Only the authoritative
++        // depletion plan below sees the added phase pool.
++        try{if(entity.cooperativeHealth)sample=enemyDamageHost_(entity.authoredState(),entity.hitbox,reason);
++            else sample=enemyDamageHost_(entity.state,entity.hitbox,reason);}
+         catch(...){return fail("enemy damage host threw");}
+         if(!sample||!reason.empty()||!error_.empty())return fail(reason.empty()?"enemy damage host rejected":reason);
+         const auto plan=shotenemy::planEnemyDamageAfterCompletedQuery(sample->query,{sample->playerState,sample->controlDamageBypass,
+@@ -901,7 +947,7 @@
      }
      if(identifier==-9944){
          if(!playerAimConfigured_)return std::nullopt;
@@ -6624,7 +6721,19 @@
          if(!std::isfinite(dx)||!std::isfinite(dy))return std::nullopt;
          const float distance=float(std::sqrt(double(dx*dx+dy*dy)));
          if(!std::isfinite(distance))return std::nullopt;
-@@ -956,7 +957,7 @@
+@@ -940,7 +986,10 @@
+         }
+         return std::nullopt;
+     }
+-    if(identifier==-9954)return ecl::Value::integer(std::bit_cast<std::int32_t>(entity.state.lifeWords[0]));
++    if(identifier==-9954){
++        const auto life=std::bit_cast<std::int32_t>(entity.state.lifeWords[0]);
++        return ecl::Value::integer(entity.cooperativeHealth?entity.cooperativeHealth->authoredLife(life):life);
++    }
+     if(identifier==-9959)return ecl::Value::integer(difficulty_);
+     if(identifier>=-9953&&identifier<=-9950)return ecl::Value::integer(difficulty_==identifier+9953);
+     if(identifier>=-9985&&identifier<=-9982)return ecl::Value::integer(std::bit_cast<std::int32_t>(entity.variables[std::size_t(identifier+9985)]));
+@@ -956,7 +1005,7 @@
          if(identifier==-10000)return ecl::Value::integer(std::int32_t(random_.next32()&0x7FFFFFFF));
          return std::nullopt;
      }
@@ -6633,7 +6742,7 @@
      if(identifier==-9963||identifier==-9962){
          const std::uint32_t owner=bosses_.owners[0];
          if(owner)
-@@ -979,7 +980,7 @@
+@@ -979,7 +1028,7 @@
      case -9981:case -9980:return ecl::Value::floating(std::bit_cast<float>(entity.variables[std::size_t(4+identifier+9981)]));
      case -9989:{
          if(!bulletsConfigured_)return std::nullopt;
@@ -6642,7 +6751,7 @@
          if(!angle)return std::nullopt;
          return ecl::Value::floating(*angle);
      }
-@@ -1186,7 +1187,7 @@
+@@ -1186,7 +1235,7 @@
          if(*liveLasers!=0){
              if(!laserHost_)return fail("ECL445 live count has no current typed laser owner");
              std::string reason;
@@ -6651,7 +6760,7 @@
          }
          return true;
      }
-@@ -1276,7 +1277,7 @@
+@@ -1276,7 +1325,7 @@
          if(!fixed(3))return false;
          if(!entity.movementArea)return fail("enemy312 requires explicit original404 movement area");
          if(!playerAimConfigured_)return fail("enemy312 requires explicit actual player context");
@@ -6660,7 +6769,15 @@
          if(!direction)return fail("unsupported enemy312 original direction domain");
          std::int32_t mode=0,duration=0;float speed=0;
          if(!call.readInteger(1,mode)||!call.readFloat(2,speed)||!call.readInteger(0,duration))return false;
-@@ -1501,7 +1502,7 @@
+@@ -1416,6 +1465,7 @@
+     if(opcode==411){
+         std::int32_t life=0;
+         if(!fixed(1)||!call.readInteger(0,life))return false;
++        entity.cooperativeHealth.reset();
+         enemy::setLife(entity.state.lifeWords,entity.state.flags,life);entity.state.life=life;return true;
+     }
+     if(opcode==22) {
+@@ -1501,7 +1551,7 @@
          std::string error;
          const auto profile=bulletProfiles_.find(emitter.type);
          if(profile==bulletProfiles_.end())return fail("unimplemented bullet type profile: "+std::to_string(emitter.type));
@@ -6669,7 +6786,7 @@
          entity.emitters[std::size_t(slot)]=emitter;
          entity.state.emitter0=entity.emitters[0];
          return true;
-@@ -1536,7 +1537,7 @@
+@@ -1536,7 +1586,7 @@
          for(const auto* source:eligible){
              const auto origin=bullet::emissionOrigin(emitter,source->state.position);
              emitter.positionX=origin.x;emitter.positionY=origin.y;emitter.positionZ=origin.z;
@@ -6678,7 +6795,7 @@
          }
          entity.state.emitter0=emitter;
          return true;
-@@ -1798,6 +1799,7 @@
+@@ -1798,6 +1848,7 @@
              }
              if(!ready&&activeThpracChapter_&&thpracTerminalDrain_){std::string reason;ready=thpracTerminalDrain_(reason);if(!ready&&!reason.empty())fail(reason);}
              if(!ready&&replayTerminalDrain_){std::string reason;ready=replayTerminalDrain_(reason);if(!ready&&!reason.empty())fail(reason);}

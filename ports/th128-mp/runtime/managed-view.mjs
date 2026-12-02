@@ -2,6 +2,7 @@ import {createManagedStageText} from './managed-stage-text.mjs';
 import {cooperativeArt} from './coop-hud.mjs';
 import {applyCirnoPalettes,chooseCirnoPalettes,cirnoPalettes,loadCirnoPalette} from './coop-cirno-palettes.mjs';
 import {WebGlRenderer,StageBackground,parseStd} from '../../th128/site/runtime/renderer-owned-ending-v2.mjs';
+import {WorldPresentationInterpolator} from '../../th128/site/runtime/timing.mjs';
 import {safeAssetUrl} from '../../th128/site/inspector.mjs';
 import {loadOriginalHelpPage,orderDrawLayers,originalHelpPagePins,OriginalPresentationFPS,originalFPSDraws} from '../../th128/site/runtime/draw.mjs';
 import {installResourceFetchProvider} from '../../th128/site/resource-fetch.mjs';
@@ -52,9 +53,51 @@ export function createCoopStageScreen({id,background,signal,open}){
  }
  return Object.freeze({at,close(){closed=true;life.abort();pending?.controller.abort();pending=null;bg=null;}});
 }
+// This is a per-browser draw policy, not a room/simulation rule. A deadline
+// advances on the 60 Hz time grid without ever queuing old presentations.
+const displayStep=1000/60, displayTolerance=.2;
+export function createManagedBattlePresentation(limitTo60=true){
+  const high=limitTo60===false,history=high?new WorldPresentationInterpolator():null;
+  let deadline=null,previous=null;
+  function reset(){deadline=previous=null;history?.reset();}
+  function allow(now){return high||deadline===null||now+displayTolerance>=deadline||deadline-now>250;}
+  function painted(now){
+    if(high)return;
+    if(deadline===null||Math.abs(now-deadline)>250)deadline=now+displayStep;
+    else deadline+=displayStep*(1+Math.max(0,Math.floor((now+displayTolerance-deadline)/displayStep)));
+  }
+  function capture(key,records){
+    if(!history)return;
+    if(previous&&previous.stage===key.stage&&previous.revision===key.revision&&previous.frame===key.frame
+      &&previous.background===key.background&&previous.backgroundFrame===key.backgroundFrame)return;
+    if(previous&&(previous.stage!==key.stage||previous.revision!==key.revision||key.frame!==previous.frame+1
+      ||previous.background!==key.background))history.reset();
+    const data=typeof records==='function'?records():{records};if(!data)return;
+    // Records/meshes are fresh presentation-owned values; no World state is retained.
+    history.captureOwned({generation:1,stage:key.stage,frame:key.frame,...data});previous=key;
+  }
+  return Object.freeze({high,allow,painted,capture,sample:alpha=>previous?history.sampleForDraw(alpha):null,reset});
+}
+
+// One renderer owns each bank number. Loading a replacement stage deletes
+// unused texture entries before decoding the new ones, so the previous
+// scene must stop drawing before a new match or replay acquires the banks.
+export function createManagedBattleBanks(signal){
+  let owner=null,controller=null;
+  function retire(){owner=null;controller?.abort();controller=null;}
+  function claim(runSignal){
+    signal.throwIfAborted();runSignal.throwIfAborted();retire();controller=new AbortController();
+    owner={signal:AbortSignal.any([signal,runSignal,controller.signal]),loaded:false};return owner;
+  }
+  function ready(value){value.signal.throwIfAborted();if(owner!==value)throw Error('Battle renderer owner changed');value.loaded=true;}
+  return Object.freeze({claim,ready,retire,canDraw:value=>owner===value&&value.loaded&&!value.signal.aborted,
+    release:value=>{if(owner===value)retire();}});
+}
+
 export async function createManagedView({canvas,textCanvas,resources,factory,coopFactory,signal,onError=()=>{}}){
   installResourceFetchProvider(resources);
   const renderer=new WebGlRenderer(canvas),stageText=createManagedStageText({canvas:textCanvas,resources,signal}),none=()=>{};
+  const battleBanks=createManagedBattleBanks(signal);
   let title=null,stage=null,closed=false;
   let titlePresenter=null,helpTexture=null,helpPending=null,helpError=null;
   const check=()=>{signal.throwIfAborted();if(closed||renderer.gl.isContextLost())throw new Error('画面已经失去所有权');};
@@ -70,7 +113,7 @@ export async function createManagedView({canvas,textCanvas,resources,factory,coo
     }
   }
   function close(){
-    if(closed)return;closed=true;signal.removeEventListener('abort',close);
+    if(closed)return;closed=true;signal.removeEventListener('abort',close);battleBanks.retire();
     titlePresenter?.close();stageText.close();helpPending?.scope.abort();
     try{title?.close();}finally{renderer.dispose();}
   }
@@ -91,7 +134,7 @@ export async function createManagedView({canvas,textCanvas,resources,factory,coo
       canvas.dataset.scene='title';canvas.dataset.frame=String(title.ticks());delete canvas.dataset.gameOver;delete canvas.dataset.resultMenu;delete canvas.dataset.helpPage;delete canvas.dataset.sharedPause;delete canvas.dataset.pauseMenu;delete canvas.dataset.pauseConfirm;delete canvas.dataset.replaySave;delete canvas.dataset.replaySaveSlot;return true;
     }});
   document.addEventListener('visibilitychange',titlePresenter.resetClock,{signal});
-  function presentTitle(presentationSignal=signal,options){check();return titlePresenter.present(presentationSignal,options);}
+  function presentTitle(presentationSignal=signal,options){check();battleBanks.retire();return titlePresenter.present(presentationSignal,options);}
   function stopTitle(){titlePresenter.stop();}
   function helpPage(topic,owner){
     if(helpError)throw helpError;
@@ -107,38 +150,62 @@ export async function createManagedView({canvas,textCanvas,resources,factory,coo
     }
     return false;
   }
-  async function openWorld(rules,runSignal,{confirmedOnly=false,seatCues=true}={}){
+  async function openWorld(rules,runSignal,{confirmedOnly=false,seatCues=true,limitPresentationTo60=true}={}){
     check();runSignal.throwIfAborted();stopTitle();const cooperative=rules.mode==='same-stage-coop';
     if(cooperative!==(resources.build?.gameplay==='same-stage-coop'))throw Error('Room mode does not match the loaded battle program');
     const prepared=cooperative?await prepareCoopStage({rules,resources,factory:coopFactory,backgroundFactory:factory,onFactory:none,onWorldStart:none,onTick:none,signal:runSignal}):stage;
     const palettes=cooperative?chooseCirnoPalettes(rules):null;
-    if(cooperative){await Promise.all([loadBanks([...prepared.banks,[46,'help']],runSignal),stageText.prepare(),...palettes.filter(Boolean).map(preparePalette)]);runSignal.throwIfAborted();}
-    const pair=cooperative?await prepared.openCoopStage(rules,runSignal):await prepared.openPair(rules,runSignal);
-    let background,stageScreen=null,lastTag='';const fps=createManagedFps();
+    const bankOwner=battleBanks.claim(runSignal),assetSignal=bankOwner.signal;
+    let pair;
     try{
-      const initial=cooperative?await prepared.openBackground(rules.stageId,runSignal):await prepared.openBackground();runSignal.throwIfAborted();check();background=new StageBackground(parseStd(initial.std),initial.module);
-      if(cooperative)stageScreen=createCoopStageScreen({id:rules.stageId,background,signal:runSignal,async open(id,owner){
+      if(cooperative){await Promise.all([loadBanks([...prepared.banks,[46,'help']],assetSignal),stageText.prepare(),...palettes.filter(Boolean).map(preparePalette)]);assetSignal.throwIfAborted();}
+      pair=cooperative?await prepared.openCoopStage(rules,runSignal):await prepared.openPair(rules,runSignal);
+    }catch(error){battleBanks.release(bankOwner);throw error;}
+    let background,stageScreen=null,lastTag='',lastAlpha=null;const fps=createManagedFps(),presentation=createManagedBattlePresentation(limitPresentationTo60);
+    try{
+      const initial=cooperative?await prepared.openBackground(rules.stageId,assetSignal):await prepared.openBackground();assetSignal.throwIfAborted();check();background=new StageBackground(parseStd(initial.std),initial.module);
+      if(cooperative)stageScreen=createCoopStageScreen({id:rules.stageId,background,signal:assetSignal,async open(id,owner){
         await loadBanks(prepared.banksFor(id),owner);const next=await prepared.openBackground(id,owner);owner.throwIfAborted();check();return new StageBackground(parseStd(next.std),next.module);
       }});
-    }catch(error){pair.close();throw error;}
-    function display(seat,confirmed,revision,pause=null){
+      battleBanks.ready(bankOwner);
+    }catch(error){battleBanks.release(bankOwner);pair.close();throw error;}
+    function display(seat,confirmed,revision,pause=null,paint=null){
+      if(!battleBanks.canDraw(bankOwner))return false;
       check();runSignal.throwIfAborted();
       const terminal=pair.terminal?.(seat);
       if(terminal&&terminal.frame>=confirmed)return false;
       const state=pair.state(seat);
-      const helpReady=pause?.help?.page?helpPage(pause.help.topic,runSignal):false;
+      const helpReady=pause?.help?.page?helpPage(pause.help.topic,assetSignal):false;
       if(!pause?.help?.page&&helpPending){helpPending.scope.abort();helpPending=null;}
       const next=`${seat}/${state.frame}/${confirmed}/${revision}/${pause?.revision??0}/${helpReady}`;
-      if(lastTag===next&&canvas.dataset.scene==='match'&&canvas.dataset.epoch===String(rules.epoch))return false;
+      const presenting=Boolean(paint?.playing&&!pause&&!confirmedOnly);
+      if(!presenting||paint.reset){presentation.reset();lastAlpha=null;}
+      if(presenting&&!presentation.allow(paint.now))return false;
+      const interpolate=presenting&&presentation.high;
+      if((!interpolate||lastAlpha===paint.alpha)&&lastTag===next&&canvas.dataset.scene==='match'&&canvas.dataset.epoch===String(rules.epoch))return false;
       if(cooperative){const active=stageScreen.at(state,confirmed);if(!active)return false;background=active;}else{
         if(confirmedOnly&&background.frame!==confirmed)throw new Error('Replay draw must match the stepped confirmed background');
         while(background.frame<confirmed)background.tick();}
-      const native=pair.draws(seat);if(!native.length)return false;
-      const personal=cooperative?applyCirnoPalettes(cooperativeArt(native,state,seatCues?seat:null),palettes):native;
+      let personal,drawBackground=background,pose;
+      const drawRecords=()=>{
+        const native=pair.draws(seat);if(!native.length)return null;
+        return cooperative?applyCirnoPalettes(cooperativeArt(native,state,seatCues?seat:null),palettes):native;
+      };
+      if(interpolate){
+        presentation.capture({frame:state.frame,stage:cooperative?state.stageId:rules.stageId??3,revision,
+          background,backgroundFrame:background.frame},()=>{
+          const records=drawRecords();return records?{records,background:background.geometry()}:null;
+        });
+        pose=presentation.sample(paint.alpha);if(!pose||pose.frame!==state.frame)return false;
+        personal=pose.records;drawBackground={geometry:()=>pose.background};
+      }else{personal=drawRecords();if(!personal)return false;}
       const fpsRecords=fps.present(performance.now(),Boolean(pause)||Boolean(pair.outcome?.()));
       const draws=orderDrawLayers(fpsRecords.length?[...personal,...fpsRecords]:personal,{world:true});
       const textState=cooperative?pair.presentation():state;
-      renderer.render(draws,{world:true,background,shake:textState.screenShake});
+      renderer.render(draws,{world:true,background:drawBackground,shake:textState.screenShake});
+      if(presenting)presentation.painted(paint.now);
+      if(paint&&canvas.dataset.presentationMode!==(presentation.high?'high-refresh':'locked-60'))
+        canvas.dataset.presentationMode=presentation.high?'high-refresh':'locked-60';
       if(cooperative&&!pause)stageText.paint(textState);else stageText.hide();
       if(pause){
         renderer.renderOriginalPauseFrame(pause.help?.page&&!helpReady?pause.originalRecords.filter(r=>r.bank!==46):pause.originalRecords,pause.snapshot);
@@ -149,13 +216,13 @@ export async function createManagedView({canvas,textCanvas,resources,factory,coo
       if(pause?.replaySave){canvas.dataset.replaySave=String(pause.replaySave.phase);canvas.dataset.replaySaveSlot=String(pause.replaySave.slot);}
       else{delete canvas.dataset.replaySave;delete canvas.dataset.replaySaveSlot;}
       if(cooperative)canvas.dataset.stage=String(state.stageId);check();
-      lastTag=next;canvas.dataset.scene='match';canvas.dataset.epoch=String(rules.epoch);canvas.dataset.frame=String(state.frame);
+      lastTag=next;lastAlpha=interpolate?paint.alpha:null;canvas.dataset.scene='match';canvas.dataset.epoch=String(rules.epoch);canvas.dataset.frame=String(state.frame);
       const confirmedTerminal=confirmedGameOver(pair,seat,confirmed);
       if(confirmedTerminal)canvas.dataset.gameOver=String(seat+1);else delete canvas.dataset.gameOver;
       return true;
     }
     const timeline=cooperative?{frame:0,tick(){this.frame++;}}:background;
-    return Object.freeze({...pair,step:managedSceneStep(pair,timeline,{confirmedOnly,players:rules.players}),display,close(){stageScreen?.close();pair.close();}});
+    return Object.freeze({...pair,step:managedSceneStep(pair,timeline,{confirmedOnly,players:rules.players}),display,close(){battleBanks.release(bankOwner);stageScreen?.close();pair.close();}});
   }
   function displayReplaySave(save,records){
     check();stageText.hide();renderer.render(records,{nativeMenu:true});

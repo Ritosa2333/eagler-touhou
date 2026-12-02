@@ -947,7 +947,12 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     if (current.phase === 'prepared' && current.epoch !== null &&
         (current.roomPreview && current.game === gameIdForProduct(context.product) && current.runtimeVariant === 'multiplayer' ||
           preloaded?.product === context.product && preloaded.epoch === current.epoch)) {
-      await owner.configurePreparedRoom(current.epoch, context.runtimeOptions);
+      // The ready-room iframe can predate a change to this player's display option.
+      const latestSettings = settings.getSnapshot();
+      const roomOptions = gameIdForProduct(context.product) === 'th128' && latestSettings?.context.productId === context.product
+        ? {...context.runtimeOptions, limitPresentationTo60: latestSettings.options.frameLimit60Enabled}
+        : context.runtimeOptions;
+      await owner.configurePreparedRoom(current.epoch, roomOptions);
       if (!context.isCurrent()) throw new RuntimeSessionSupersededError();
       await owner.launch({awaitFirstFrame: cover});
       if (preloaded?.epoch === current.epoch) void preloaded.prepared.startBackground().catch(reportError);

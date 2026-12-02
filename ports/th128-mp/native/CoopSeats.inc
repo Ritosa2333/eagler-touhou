@@ -511,6 +511,7 @@ void target(unsigned id,item::Position at,item::Position& pos,int& state,bool& f
 }
 
 namespace th128::coopphysics {
+unsigned bossHealthSeats(const StageWorld* owner) noexcept {return world.get()==owner&&coopActive()?livingSeats():0;}
 bullet::Position aim(bullet::Position origin,bullet::Position fallback){
     if(!coopActive())return fallback;
     // During a wipe or a death animation there may be no eligible character.
