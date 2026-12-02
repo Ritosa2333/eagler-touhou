@@ -127,7 +127,7 @@ struct Scene final:EnemySceneEnvironment {
     void delete_lasers() override{w.actors.lasers->schedule_deletion();}
 };
 }
-bool World::create_enemies(){Resources env(*this);return EnemyManager::create(reinterpret_cast<const char*>(state.current_stage->resources[3]),env)!=nullptr;}
+bool World::create_enemies(){Resources env(*this);return EnemyManager::create(state.current_stage->resources.enemy_script,env)!=nullptr;}
 void World::destroy_enemies(EnemyManager* p){Resources env(*this);p->shutdown(env);std::free(p);}
 void World::clear_enemies(bool all){if(all){Resources env(*this);actors.enemies->clear_all(env);}else{Enemies env(*this);actors.enemies->clear_enemies(env);}}
 i32 World::update_enemies(){Enemies env(*this);return actors.enemies->update(env);}

@@ -36792,5 +36792,51 @@
     "remainingApplicationHeaderAssertionFailures": 85,
     "remainingApplicationHeaderFiles": 30,
     "remainingScope": "Header probe is incomplete. Stage configuration address storage, archive memory stream, graphics addresses and AudioGame score byte offset require migration."
+  },
+  "nativeTh10StageConfig": {
+    "scope": "th10 and th10-mp typed native resource paths and numeric music identifiers. Shipped JP/CHS menu/configuration components on Windows baseline32/current32/current64 and Linux current64. Complete game regressions are Windows 32 and Wasm32.",
+    "evidence": "native-th10-stage-config-evidence.zip",
+    "sha256": "46a2e67f487ebb545a1bebe9c7d791b1e6e39fee00f5ca833c95893d17fb85f4",
+    "bytes": 3017301,
+    "members": 129,
+    "baselineCommit": "0044089c4d96437a2165dcbf032a42bfb56709aa",
+    "componentPlatforms": [
+      "Windows x86 baseline",
+      "Windows x86 current",
+      "Windows x64 current",
+      "Linux x64 current"
+    ],
+    "normalAndMultiplayerComponents": true,
+    "languages": 2,
+    "stageConfigurationsPerModeVariant": 16,
+    "normalizedRowsPerModeVariant": 338,
+    "traceSha256": "0a61909f15869e730690bcce05ca0895f7c6ef3d8a9205757a1538877685bb8d",
+    "fourVariantTracesByteEqual": true,
+    "allStringsAndTablesAbove4GiBOn64Bit": true,
+    "constexprStageTables": true,
+    "numericBossTrackInsteadOfPointer": true,
+    "menuPublicHeaderIndependentOfGui": true,
+    "nativeWindowsEntrySha256": "c2ec608ba6e109fb08c65d28b7fbc01fc530f306f75ff653df358f224b4a5c44",
+    "nativeWindowsGameArchitecture": "x86",
+    "nativeWindowsCtestsPassed": 5,
+    "nativeWindowsNormalReplayRows": {
+      "extra": 39114,
+      "lunatic": 84960,
+      "demo2": 7057
+    },
+    "nativeWindowsNormalExtraComplete": true,
+    "nativeWindowsNormalLunaticBaselineEqual": true,
+    "nativeWindowsNormalDemo2ExistingScoreGap": 30,
+    "webArchitecture": "wasm32 with ArrayBuffer",
+    "webNormalSelectedFramesPerEnvironment": 39112,
+    "originalGoldenFramesPerEnvironment": 39111,
+    "webMultiplayerReplayFramesPerVariantAndEnvironment": 2499,
+    "webMultiplayerDiagnosticWordsPerCursor": 108,
+    "fullGameNative64Passed": false,
+    "fullGameNativeMultiplayerCurrentPassed": false,
+    "newPacedPerformanceQualified": false,
+    "remainingApplicationHeaderAssertionFailures": 84,
+    "remainingApplicationHeaderFiles": 29,
+    "remainingScope": "Header probe is incomplete. Whole-game native64 build remains the integration gate; archive memory stream, graphics address parameters, score byte offset and other runtime layouts require migration."
   }
 }

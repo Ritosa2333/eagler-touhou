@@ -160,7 +160,7 @@ bool World::create_object(SessionObject kind,i32 mode){
     case SessionObject::Replay:return create_replay(mode,state.replay_filename);
     case SessionObject::Stage:
         if(backgrounds.current==backgrounds.previous)backgrounds.current=nullptr;
-        return backgrounds.create(reinterpret_cast<const char*>(state.current_stage->resources[1]))!=nullptr;
+        return backgrounds.create(state.current_stage->resources.background)!=nullptr;
     case SessionObject::Gui:
         if(!hud)hud=new(std::malloc(sizeof(Hud))) Hud(state,actors,engine,common,fonts,input,audio,scores,effects,*this);
         hud->controller_stage=&actors.session->replay_mode;hud->difficulty_visible=new_game;return hud->initialize();

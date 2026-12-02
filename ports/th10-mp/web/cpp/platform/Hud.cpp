@@ -34,7 +34,7 @@ void HudMessages::bind_sprite(AnmVm& vm,DialogueAnimationFile kind,i32 sprite,bo
 void HudMessages::draw_text(AnmVm* vm,u32 color,const char* pattern){char output[128];if(format_text(output,sizeof(output),pattern,nullptr,0)<0)__builtin_trap();AnmText::draw(*vm,color,output,TextAlignment::Left,owner.fonts);}
 void HudMessages::clear_projectiles_and_enemies(){owner.actions.clear_for_dialogue();}
 void HudMessages::play_sound(i32 id){owner.sound(id);}
-void HudMessages::start_music(){owner.music().play(1,static_cast<u32>(reinterpret_cast<uintptr_t>(owner.state.current_stage->music)));}
+void HudMessages::start_music(){owner.music().play(1,owner.state.current_stage->boss_track);}
 void HudMessages::fade_music(float seconds){owner.music().fade(seconds);}
 void HudMessages::complete_stage(){HudProgress env(owner);th10::complete_stage(env);}
 HudFrame::HudFrame(Hud& h):owner(h){GuiFrameEnvironment::game=GuiDrawEnvironment::game=&h.state.game;player=&h.actors.player;GuiFrameEnvironment::enemies=GuiDrawEnvironment::enemies=&h.actors.enemies;spell_flags=&h.actors.spell->spell_flags;engine_flags=&h.state.engine_flags;pending_screen=&h.state.pending_screen;registry=&h.engine.manager.registry;
