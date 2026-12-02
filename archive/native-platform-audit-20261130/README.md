@@ -304,6 +304,14 @@ Windows x64 普通版从第五关播完同一份 Lunatic 录像，36,114 个实�
 | Windows x64 | 观战窗口届满后启动双端，RTC 自然结算至 2,079 帧，迟加入观战消费到末帧。三端退出码为 0，EGL 与 SDL 交换间隔均为 0。两席保存录像分别全速播完，2,077 个实战采样的关卡、游标、确认帧和分数一致。 |
 | Web 单线程 | 开局后等待 61 秒再启动双端，经实际 RTC 对齐 1,823 个确认帧，覆盖延迟注入与回滚。观战和保存录像均复现第 500 帧状态，四个客户端使用非共享内存，Worker 创建数为 0。 |
 
+### th14 音频供给与恢复
+
+Windows x64 两版音频宿主用真实 `th14.data` 与 18 首 OGG 曲目独立验证。后台线程执行 `prepare_cpu`，主线程调用 `adopt_prepared`。首次补给排队 6,144 个 PCM 帧，主线程等待 250 ms 后队列为 0，混音块计数一直为 6。设备采用 SDL dummy。[源码身份、输入哈希与可重跑程序](native-th14-audio-ownership-evidence.zip)
+
+恢复测试将各曲目的保存位置设为 0 秒，进入已有的不足一采样帧恢复路径，然后混音 1,024 帧。17 首在混音内打开另一曲目文件。18 个输出块均有限且非静音，两版的逐块 PCM 哈希一致。该测试覆盖音频宿主的受控恢复条件，游戏内 Continue、实际设备听感及设备回调迁移继续验收。
+
+设备回调接入时，混音器实例的绑定须随设备流接管完成，外层增益与声音节点共同受流锁保护。跨曲文件准备在音频控制路径完成后再交给混音器。[SDL 流锁](https://wiki.libsdl.org/SDL3/SDL_LockAudioStream) | [回调设置](https://wiki.libsdl.org/SDL3/SDL_SetAudioStreamGetCallback)
+
 ## th08 原生依赖与 Linux 入口
 
 th08 普通版与多人版沿用共享游戏源码，在 Windows、Linux 接入共用编译策略、GLES 包目标和安装组件。原生 MIDI 使用 RtMidi 6.1，消息编码、设备关闭与许可随运行包验收。宿主移除手工查找 EGL.dll 的接线，复用 SDL 已链接 GLES 驱动选择。联机时钟按原生与 Emscripten 执行环境选择。音频边界隔离 stb_vorbis 的内联宏修改后，程序移除了直接 WinMM 调用与 mincore 链接。[源码、制品与结果](native-compatibility-audit.json)
