@@ -5107,6 +5107,10 @@
     "id": "networkCheck_checking",
     "params": []
   },
+  "networkCheck.mapping": {"id": "networkCheck_mapping", "params": []},
+  "networkCheck.publicMapping": {"id": "networkCheck_publicMapping", "params": []},
+  "networkCheck.multipleMappings": {"id": "networkCheck_multipleMappings", "params": []},
+  "networkCheck.observedMapping": {"id": "networkCheck_observedMapping", "params": []},
   "networkCheck.wsLatency": {
     "id": "networkCheck_wsLatency",
     "params": [

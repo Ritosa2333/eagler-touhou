@@ -14,6 +14,7 @@
 .mp-network-result:is([data-state='good'],[data-state='bad']) i{display:grid;place-items:center;width:14px;height:14px;border:0;border-radius:0;animation:none}
 .mp-network-result[data-state='good'] i::before{content:'';width:7px;height:4px;border:solid var(--kit-success);border-width:0 0 1.5px 1.5px;transform:rotate(-45deg)}
 .mp-network-result[data-state='bad'] i::before{content:'×';color:var(--kit-destructive);font:16px/1 var(--kit-font)}
+.mp-network-result[data-state='neutral'] i{visibility:hidden;animation:none}
 @keyframes network-result-spin{to{transform:rotate(360deg)}}
 @media(max-width:480px){.mp-network-group-rows{grid-template-columns:1fr}}
 }
