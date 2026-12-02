@@ -94,7 +94,9 @@ async function makeClient(seat){
    packets:delayedPackets,error:document.querySelector('#error')?.textContent||''});
   globalThis.watchAt=(target)=>{
    const ptr=core.th14_room_live_status(),row=read(ptr,8);
-   if(row&&row[0]===target){globalThis.watchRow=row;return true;}
+   // Continuous replay can skip a presentation of the requested logical
+   // frame. Spectator seeks still require the exact requested state.
+   if(row&&(row[0]===target||(seat===-2&&row[0]>target))){globalThis.watchRow=row;return true;}
    return false;
   };
   const raf=requestAnimationFrame;
@@ -220,9 +222,12 @@ try{
   await replay.cmd('launch');
   await replay.cmd('playback',{action:'open',path});
   await replay.frame.waitForFunction(()=>!!globalThis.watchRow,null,{timeout:60000});
-  assert.deepEqual(await replay.frame.evaluate(()=>watchRow),expected,'disk replay reproduces the confirmed battle');
-  console.log('disk replay matched frame',target);
-  viewers={spectatorFrame:target,replayFrame:target};
+  const replayRow=await replay.frame.evaluate(()=>watchRow);
+  const replayExpected=lastTraces[0].frames.find(row=>row[0]===replayRow[0]);
+  assert.ok(replayExpected,'observed replay frame has a confirmed reference');
+  assert.deepEqual(replayRow,replayExpected,'disk replay reproduces the confirmed battle');
+  console.log('disk replay matched frame',replayRow[0]);
+  viewers={spectatorFrame:target,replayFrame:replayRow[0]};
  }
  for(const client of allClients){assert.deepEqual(client.workers,[]);assert.equal(await client.frame.evaluate(()=>th14WorkerAttempts),0);}
  const report={threading:'single',memory:allClients.map(client=>client.heap),workerCreations:0,version:manifest.version,wasm:manifest.execution.sha256,mode:mode?'manual-delay':'rollback',count,
