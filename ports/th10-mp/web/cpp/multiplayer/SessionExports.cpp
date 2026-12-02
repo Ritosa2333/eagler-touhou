@@ -284,8 +284,8 @@ u32 hash_stage(const Stage* stage){
     if(!stage)return 0;u32 hash=hash_value(*stage);
     if(stage->object_animations&&stage->file&&stage->file->primitive_count>0)
         hash=hash_bytes(stage->object_animations,std::size_t(stage->file->primitive_count)*sizeof(AnmVm),hash);
-    if(stage->objects&&stage->file)for(i32 i=0;i<stage->file->object_count;++i)
-        if(stage->objects[i])hash=hash_value(stage->objects[i]->flags,hash);
+    if(stage->object_offsets&&stage->file)for(i32 i=0;i<stage->file->object_count;++i)
+        if(stage->object(i))hash=hash_value(stage->object(i)->flags,hash);
     return hash;
 }
 void normalize_timer(Timer& timer){timer.rate=nullptr;}
@@ -1023,7 +1023,7 @@ u32 hash_stage_scene(const Stage* s){
         h=hash_anm_vm_portable(vm,h);
     };
     if(s->file)for(i32 i=0;i<s->file->object_count;++i){
-        const auto* object=s->objects[i];h=hash_value(object->id,h);h=hash_value(object->layer,h);
+        const auto* object=s->object(i);h=hash_value(object->id,h);h=hash_value(object->layer,h);
         h=hash_value(object->flags,h);
         for(auto* p=const_cast<StageObject*>(object)->primitives();p->type>=0;p=p->next()){
             h=hash_value(p->animation,h);vmHash(s->object_animations[p->animation]);
@@ -1121,12 +1121,12 @@ bool write_stage_scene_fields(const Stage& s,u32* out){
     // StageResources allocates primitive VM storage before restart initializes it.
     // Its raw bytes are not readable until an instruction PC has been installed.
     if(!initialized)return true;
-    if(!s.file||!s.objects||(s.file->primitive_count>0&&!s.object_animations))return false;
+    if(!s.file||!s.object_offsets||(s.file->primitive_count>0&&!s.object_animations))return false;
     u32 objectFlags=2166136261u,primitiveDescriptors=2166136261u;
     u32 primitiveVms=2166136261u,scriptVms=2166136261u,effectVms=2166136261u;
     u32 primitiveCount=0;
     for(i32 object=0;object<s.file->object_count;++object){
-        const auto* owner=s.objects[object];if(!owner)return false;
+        const auto* owner=s.object(object);if(!owner)return false;
         objectFlags=hash_value(u32(object),objectFlags);objectFlags=hash_value(owner->id,objectFlags);
         objectFlags=hash_value(owner->layer,objectFlags);objectFlags=hash_value(owner->flags,objectFlags);
         for(auto* primitive=const_cast<StageObject*>(owner)->primitives();primitive->type>=0;

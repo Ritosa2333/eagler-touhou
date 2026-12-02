@@ -36657,5 +36657,140 @@
     "remainingApplicationHeaderAssertionFailures": 89,
     "remainingApplicationHeaderFiles": 32,
     "remainingScope": "Application header probe is incomplete. Stage resource offset/pointer overlays, graphics address parameters and the AudioGame score-data byte offset require separate migration."
+  },
+  "nativeTh10StageWidth": {
+    "scope": "th10 and th10-mp STD file-offset directory migration. Windows baseline32/current32/current64 and Linux current64 components, complete Windows 32 normal replay entry, rebuilt Web ordinary/multiplayer and below-transport rollback/presentation tests.",
+    "evidence": "native-th10-stage-width-evidence.zip",
+    "sha256": "a3e8025b33789212721680140f8a7c053be0a50eb2baa21fa32c26f7db8eaf6b",
+    "bytes": 4069802,
+    "members": 254,
+    "baselineCommit": "56a8563b26de8b672b45e260247be5c6bde68131",
+    "componentPlatforms": [
+      "Windows x86 baseline",
+      "Windows x86 current",
+      "Windows x64 current",
+      "Linux x64 current"
+    ],
+    "normalAndMultiplayerComponents": true,
+    "resourceDirectory": "Unmodified u32 file offsets, resolved by the owning Stage without a host-pointer overlay or extra pointer allocation.",
+    "inputs": [
+      {
+        "name": "stage01.std",
+        "bytes": 2536,
+        "objects": 8,
+        "primitives": 19,
+        "instancesOffset": 964,
+        "scriptOffset": 1876,
+        "sha256": "0a27826c3c598837b02a3624f5cd9c4c9e8382c5de7de2698ee36ff1936de948"
+      },
+      {
+        "name": "stage02.std",
+        "bytes": 1464,
+        "objects": 4,
+        "primitives": 5,
+        "instancesOffset": 428,
+        "scriptOffset": 1052,
+        "sha256": "2df46037701bbe079ec6ec35a643f64ca340820a40047827cbf2985b786845eb"
+      },
+      {
+        "name": "stage03.std",
+        "bytes": 2484,
+        "objects": 5,
+        "primitives": 9,
+        "instancesOffset": 576,
+        "scriptOffset": 1952,
+        "sha256": "17e10d23d03a6213046d01e03b4f379bfae0c0bdd331f6adcd638c7e7a074d5d"
+      },
+      {
+        "name": "stage04.std",
+        "bytes": 2588,
+        "objects": 4,
+        "primitives": 4,
+        "instancesOffset": 400,
+        "scriptOffset": 1504,
+        "sha256": "c463e52db2fd289608c446c216f0b0477d924ecf93a27aab3d1305ebfd870d7d"
+      },
+      {
+        "name": "stage05.std",
+        "bytes": 3304,
+        "objects": 6,
+        "primitives": 19,
+        "instancesOffset": 892,
+        "scriptOffset": 2156,
+        "sha256": "85cc971d364a9750b861bb86276f024668d0bcaa688cce1ba7c399f2d7aa284f"
+      },
+      {
+        "name": "stage06.std",
+        "bytes": 3100,
+        "objects": 4,
+        "primitives": 47,
+        "instancesOffset": 1604,
+        "scriptOffset": 2452,
+        "sha256": "2d95c8d65bb019a40a1dd20c25bb94542337e34f44a6564a95a76cbeae012bbd"
+      },
+      {
+        "name": "stage07.std",
+        "bytes": 3388,
+        "objects": 4,
+        "primitives": 35,
+        "instancesOffset": 1268,
+        "scriptOffset": 2116,
+        "sha256": "e96346e4667cb485aee76c3fa4550301b2e9c6428cdd8d2eb4574a48f4a4d450"
+      }
+    ],
+    "realObjects": 35,
+    "realPrimitives": 138,
+    "framesPerRealInputModeVariant": 1200,
+    "realFramesPerModeVariant": 8400,
+    "fixtureFramesPerModeVariant": 360,
+    "fourVariantTracesByteEqual": true,
+    "highAddressesAndAllocationBoundariesChecked": true,
+    "failedLoadOwnershipChecked": true,
+    "animationAdapterScope": "Component tests isolate STD resource, camera/fog scripts and animation invocation. Actual ANM and drawing covered by complete-program regressions.",
+    "nativeWindowsEntrySha256": "84a466c099bad13f31a0dacc2c431e6045db97ea2dc3a7f3c8c384bfebd43260",
+    "nativeWindowsCtestsPassed": 4,
+    "nativeWindowsNormalReplayRows": {
+      "extra": 39114,
+      "lunatic": 84960,
+      "demo2": 7057
+    },
+    "nativeWindowsNormalExtraComplete": true,
+    "nativeWindowsNormalLunaticBaselineEqual": true,
+    "nativeWindowsNormalDemo2ExistingScoreGap": 30,
+    "webNormalSelectedFramesPerEnvironment": 39112,
+    "originalGoldenFramesPerEnvironment": 39111,
+    "webMultiplayerReplayFramesPerVariantAndEnvironment": 2499,
+    "webMultiplayerDiagnosticWordsPerCursor": 108,
+    "rollback": {
+      "corrections": 404,
+      "depths": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "extraPresentationDraws": 3491,
+      "lastConfirmedFrame": 1860,
+      "stageFieldsUnchangedByPresentation": true,
+      "canonicalGameAndAudioEqualAfterCorrection": true,
+      "stageSceneCanonicalEqualAfterCorrection": true,
+      "pageErrors": [],
+      "transportAcceptance": false
+    },
+    "existingPlayerPresentationAssertion": {
+      "passed": false,
+      "identicalFailureBeforeAndAfter": true,
+      "frame": 62,
+      "cause": "Unproven. Original checks unchanged; exact values and both results archived separately."
+    },
+    "fullGameNative64Passed": false,
+    "fullGameNativeMultiplayerCurrentPassed": false,
+    "newPacedPerformanceQualified": false,
+    "remainingApplicationHeaderAssertionFailures": 85,
+    "remainingApplicationHeaderFiles": 30,
+    "remainingScope": "Header probe is incomplete. Stage configuration address storage, archive memory stream, graphics addresses and AudioGame score byte offset require migration."
   }
 }
