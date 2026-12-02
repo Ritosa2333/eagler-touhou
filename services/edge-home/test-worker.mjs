@@ -8,7 +8,10 @@ test('original-resource policy covers direct and discovered paths while support 
  const worker=createEdgeHandler({[data]:asset,[music]:asset,[language]:asset},[data,music]);
  for(const path of [data,music,data+'?v=1','/games/example/%67ame.dat',
   '/_eagler/resource-routes?path='+encodeURIComponent(data),'/_eagler/resource-routes?path='+encodeURIComponent(music)]) {
-  assert.equal((await worker.fetch(new Request('https://touhouonline.com'+path),{RESOURCE_ENABLED:'true'})).status,404,path);
+  const denied = await worker.fetch(new Request('https://touhouonline.com'+path),{RESOURCE_ENABLED:'true'});
+  assert.equal(denied.status,404,path);
+  assert.equal(denied.headers.get('Access-Control-Allow-Origin'),'*');
+  assert.equal(denied.headers.get('Cross-Origin-Resource-Policy'),'cross-origin');
  }
  const request=new Request('https://touhouonline.com/_eagler/resource-routes?path='+encodeURIComponent(language));
  const response=await worker.fetch(request,{RESOURCE_ENABLED:'true'});

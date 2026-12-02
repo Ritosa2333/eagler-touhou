@@ -488,6 +488,21 @@ try {
         await wait(overview,true);
       }
 
+      if (width === 390 && motion === 'normal') {
+        for (const [path, lang, homePath, back] of [
+          [profile, 'zh-CN', './', '.profile-page-back'],
+          [profile + '/', 'ja', 'ja.html', '.profile-page-back'],
+          ['/u/missing-player', 'en', 'en.html', '.player-profile .launcher-back'],
+        ]) {
+          await page.goto(new URL(`${path}?lang=${lang}`, origin).href, {waitUntil:'domcontentloaded'});
+          const destination = new URL(homePath, origin).href;
+          const button = await wait(back);
+          assert.equal(await button.evaluate(anchor => anchor.href), destination);
+          await tap(back);
+          await page.waitForFunction(expected => location.href === expected, {}, destination);
+        }
+      }
+
       const resumeSocial = width === 390 && motion === 'normal' ? pauseFixture(apiProfile + '/social') : undefined;
       try {
         await page.goto(new URL(profile + '?lang=zh-CN',origin).href,{waitUntil:'domcontentloaded'});
@@ -497,7 +512,19 @@ try {
           const content = await wait('.profile-content');
           const before = await content.evaluate(element => element.getBoundingClientRect().top);
           resumeSocial();
-          await wait('.profile-social-summary .launcher-social-counts a');
+          await wait('.profile-actions .profile-social-counts a');
+          const profileHeader = await page.$eval('#profile-overview', header => {
+            const counts = header.querySelector('.profile-social-counts');
+            const actions = header.querySelector('.profile-action-buttons');
+            const art = header.querySelector('.profile-page-banner-art');
+            const back = header.querySelector('.profile-page-back');
+            return {counts: counts.children.length,
+              ordered: counts.getBoundingClientRect().right < actions.getBoundingClientRect().left,
+              aligned: Math.abs(counts.getBoundingClientRect().top - actions.getBoundingClientRect().top) < 1,
+              backInset: back.getBoundingClientRect().top - art.getBoundingClientRect().top,
+              coverImages: art.querySelectorAll('img').length};
+          });
+          assert.deepEqual(profileHeader, {counts:2, ordered:true, aligned:true, backInset:6, coverImages:1});
           const after = await content.evaluate(element => element.getBoundingClientRect().top);
           assert.ok(Math.abs(after-before) < 1,'profile statistics stay in place when social counts arrive');
         }

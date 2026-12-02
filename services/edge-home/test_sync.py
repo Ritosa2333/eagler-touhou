@@ -1,4 +1,5 @@
 import json
+import io
 import pathlib
 import subprocess
 import tempfile
@@ -14,6 +15,57 @@ import sync
 
 
 class SyncTests(unittest.TestCase):
+    def test_public_contract_retries_connection_failure_and_still_compares_content(self):
+        files={'/index.html':b'index','/site-manifest.json':b'{"games":{}}','/runtime-manifest.json':b'{"groups":[]}'}
+        attempts={}
+        accessible=False
+        def open_request(request, **kwargs):
+            path=sync.urllib.parse.urlsplit(request.full_url).path
+            attempts[path]=attempts.get(path,0)+1
+            if path in ('/','/game.dat') and attempts[path]==1:
+                raise sync.urllib.error.URLError('connection reset')
+            if path=='/game.dat':
+                if accessible:
+                    return io.BytesIO(b'private data')
+                raise sync.urllib.error.HTTPError(request.full_url,404,'Not Found',{},None)
+            response=io.BytesIO(files['/index.html' if path=='/' else path])
+            response.headers={'Cross-Origin-Opener-Policy':'same-origin','Cross-Origin-Embedder-Policy':'require-corp'}
+            return response
+        with patch.object(sync.OPENER,'open',side_effect=open_request),patch.object(sync.time,'sleep'):
+            self.assertEqual(sync.verify_public_contract(files,{},blocked={'/game.dat'}),4)
+            accessible=True
+            with self.assertRaisesRegex(RuntimeError,'Original resource still accessible'):
+                sync.verify_public_contract(files,{},blocked={'/game.dat'})
+        self.assertEqual(attempts['/game.dat'],3)
+
+    def test_offline_shell_uses_transformed_policy_and_a_distinct_cache_generation(self):
+        old = 'a' * 20
+        entries = [{'url': path, 'revision': 'b' * 64} for path in ('index.html', './', 'site-manifest.json', 'host-manifest.json')]
+        source = 'const CACHE_NAME = "shell-' + old + '";\nconst PRECACHE_MANIFEST = ' + json.dumps(entries) + ';\nconst status = {build: "' + old + '"};'
+        files = {'/app-shell-sw.js': source.encode(), '/index.html': b'<html>shell</html>',
+                 '/site-manifest.json': b'{"shared":{"gameDataImportOnly":true}}',
+                 '/host-manifest.json': b'{"shared":{"gameDataImportOnly":true}}'}
+        sync.prepare_app_shell(files)
+        worker = files['/app-shell-sw.js'].decode()
+        self.assertNotIn(old, worker)
+        declaration = sync.re.search(r'const PRECACHE_MANIFEST\s*=\s*', worker)
+        updated, _ = json.JSONDecoder().raw_decode(worker[declaration.end():])
+        for entry in updated:
+            path = '/index.html' if entry['url'] == './' else '/' + entry['url']
+            self.assertEqual(entry['revision'], sync.digest(files[path]))
+        with self.assertRaisesRegex(ValueError, 'Cannot identify'):
+            sync.prepare_app_shell({'/app-shell-sw.js': b'unknown worker format'})
+
+    def test_api_proxy_does_not_change_public_verification_transport(self):
+        public_opener = sync.OPENER
+        proxy_opener = types.SimpleNamespace(open=lambda *args, **kwargs: io.BytesIO(b'{"success":true,"result":{"ok":true}}'))
+        with patch.object(sync.urllib.request, 'build_opener', return_value=proxy_opener) as build:
+            client = sync.Cloudflare({'account':'test','apiToken':'test','apiProxy':'http://localhost:17890'})
+            self.assertEqual(client.call('test'), {'ok':True})
+            self.assertEqual(build.call_args.args[0].proxies, {'https':'http://localhost:17890'})
+        self.assertIs(sync.OPENER, public_opener)
+        self.assertIs(sync.Cloudflare({'account':'test','apiToken':'test'}).opener, public_opener)
+
     def test_default_probe_checks_edge_bytes_without_a_fixed_ssh_host(self):
         files={path:path.encode() for path in ('/index.html','/site-manifest.json','/runtime-manifest.json','/app-shell-sw.js','/edge-release.json')}
         config={'edgeProbeHost':'preview.example','publicHost':'play.example','originAddresses':['192.0.2.1']}
@@ -70,6 +122,33 @@ class SyncTests(unittest.TestCase):
             files={path:json.dumps(manifest).encode() for path in files}
             with self.assertRaisesRegex(ValueError,'escapes release'):
                 sync.prepare_import_only_files(files,release)
+
+    def test_pc98_originals_remain_downloadable_while_later_games_stay_blocked(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source=pathlib.Path(folder)
+            manifest={'shared':{'vanillaFont':'shared/font.ttc','unicodeFont':'shared/font.otf'},'games':{}}
+            files={}
+            for game in ['th01','th02','th03','th04','th05','th06']:
+                root='games/'+game+'/'
+                descriptor={'runtimeRequirement':{'dataFile':'data'},'files':{
+                    'data':{'source':root+'game.data','target':'/game.data'},
+                    'music':{'source':root+'song.ogg'},'disk':{'source':root+'disk.gz'}},
+                    'components':{'ogg':{'type':'ogg','files':['music']},'disk':{'type':'pc98-disk','files':['disk']}}}
+                name=game+'.package.json';(source/name).write_text(json.dumps(descriptor))
+                manifest['games'][game]={'gameData':{'path':'game.data','source':root+'game.data'},
+                    'package':{'descriptor':name},'music':{'ogg':{'base':root,'files':['song.ogg']},'midi':{'supported':True}}}
+                for file in descriptor['files'].values():files['/'+file['source']]=b'fixture'
+            for name in ['/site-manifest.json','/host-manifest.json']:files[name]=json.dumps(manifest).encode()
+            blocked=sync.prepare_import_only_files(files,source)
+            self.assertEqual(blocked,{'/games/th06/game.data','/games/th06/song.ogg','/games/th06/disk.gz'})
+            for name in ['/site-manifest.json','/host-manifest.json']:
+                output=json.loads(files[name])
+                for game in ['th01','th02','th03','th04','th05']:
+                    self.assertFalse(output['games'][game]['gameDataImportOnly'])
+                    self.assertEqual(output['games'][game]['gameData'],manifest['games'][game]['gameData'])
+                    self.assertEqual(output['games'][game]['music'],manifest['games'][game]['music'])
+                    self.assertTrue(all('/games/'+game+'/'+path in files for path in ['game.data','song.ogg','disk.gz']))
+                self.assertTrue(output['games']['th06']['gameDataImportOnly'])
 
     def test_resource_route_rejects_domestic_sources_and_wrong_identity(self):
         path = '/games/th09/language/lang.zip?v=abc'
@@ -156,15 +235,66 @@ class SyncTests(unittest.TestCase):
                 sync.download_resource(source, 'games/th075/game.data', entry, [], root / 'tmp',
                         [dict(prefix='games/th075/', directory=str(file.parent))])
 
-    def test_unchanged_release_does_not_contact_cloudflare(self):
+    def test_unchanged_release_repairs_objects_without_uploading_the_worker(self):
         with tempfile.TemporaryDirectory() as folder:
             root = pathlib.Path(folder)
             source, _ = self.release(root)
             identity = sync.fingerprint(source, pathlib.Path(sync.__file__).resolve().parent)
-            (root / 'published.json').write_text(json.dumps(dict(fingerprint=identity)))
-            with patch.object(sync, 'Cloudflare') as api, patch('builtins.print'):
-                sync.sync(dict(source=str(source), stateDirectory=str(root)))
-            api.assert_not_called()
+            versions = [{'version_id': 'verified-version', 'percentage': 100}]
+            catalog = {'/games/example/lang.zip': {'bytes': 4, 'sha256': sync.digest(b'lang'), 'key': 'sha256/test'}}
+            (root / 'published.json').write_text(json.dumps(dict(fingerprint=identity, versions=versions,
+                r2Catalog=catalog, publishedAt=100)))
+            with patch.object(sync, 'Cloudflare') as api, patch.object(sync, 'sync_objects') as objects, \
+                 patch.object(sync, 'upload_assets') as upload, patch('builtins.print'):
+                api.return_value.call.return_value = {'deployments': [{'versions': versions}]}
+                objects.return_value = {'uploadedObjects': 1, 'uploadedBytes': 4, 'storageBytes': 4}
+                sync.sync(dict(source=str(source), stateDirectory=str(root), account='account', worker='worker'))
+            api.return_value.call.assert_called_once_with('accounts/account/workers/scripts/worker/deployments')
+            self.assertEqual(objects.call_args.args[2], catalog)
+            upload.assert_not_called()
+            result = json.loads((root / 'published.json').read_text())
+            self.assertEqual(result['publishedAt'], 100)
+            self.assertEqual(result['repairedObjects'], 1)
+
+    def test_deleted_objects_are_restored_and_unchanged_objects_do_not_read_source_bytes(self):
+        import base64, hashlib
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            data = root / 'games/example/lang.zip'
+            data.parent.mkdir(parents=True)
+            data.write_bytes(b'lang')
+            sha = sync.digest(b'lang')
+            entry = dict(bytes=4, sha256=sha, key='sha256/' + sha, contentType='application/zip')
+            catalog = {'/games/example/lang.zip': entry}
+            stored = {entry['key']: b'lang'}
+            uploads = []
+            class Storage:
+                def get_paginator(self, operation):
+                    assert operation == 'list_objects_v2'
+                    return types.SimpleNamespace(paginate=lambda **_: [dict(Contents=[
+                        dict(Key=key, Size=len(value)) for key, value in stored.items()])])
+                def put_object(self, **kwargs):
+                    body = kwargs['Body'].read()
+                    assert len(body) == kwargs['ContentLength']
+                    assert base64.b64encode(hashlib.md5(body).digest()).decode() == kwargs['ContentMD5']
+                    assert kwargs['Metadata']['sha256'] == sync.digest(body)
+                    stored[kwargs['Key']] = body
+                    uploads.append(kwargs['Key'])
+                    return {'ETag': '"' + hashlib.md5(body).hexdigest() + '"'}
+                def head_object(self, **kwargs):
+                    body = stored[kwargs['Key']]
+                    return {'ContentLength': len(body), 'Metadata': {'sha256': sync.digest(body)}}
+            modules = {'boto3': types.SimpleNamespace(client=lambda *args, **kwargs: Storage()),
+                       'botocore.config': types.SimpleNamespace(Config=lambda **kwargs: None)}
+            config = dict(account='account', accessKeyId='fixture', secretAccessKey='fixture', bucket='bucket',
+                          maxStorageBytes=100, resourceOrigins=[])
+            with patch.dict(sys.modules, modules), patch('builtins.print'):
+                with patch.object(sync, 'download_resource', side_effect=AssertionError('unchanged bytes read')):
+                    self.assertEqual(sync.sync_objects(config, root, catalog, root)['uploadedObjects'], 0)
+                del stored[entry['key']]
+                self.assertEqual(sync.sync_objects(config, root, catalog, root)['uploadedObjects'], 1)
+                self.assertEqual(stored[entry['key']], b'lang')
+                self.assertEqual(uploads, [entry['key']])
 
     def test_runtime_stylesheet_catalog_uses_css_mime(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -230,6 +360,34 @@ class SyncTests(unittest.TestCase):
                     sync.sync(config)
             self.assertEqual(calls[-1][1:], ('POST', {'strategy': 'percentage', 'versions': old}))
             self.assertFalse((root / 'published.json').exists())
+
+    def test_unexpected_active_version_is_republished_and_rollback_uses_the_verified_version(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            source, _ = self.release(root)
+            config = dict(source=str(source), stateDirectory=str(root), worker='worker', account='account', bucket='bucket')
+            old = [{'version_id': 'verified', 'percentage': 100}]
+            drift = [{'version_id': 'broken-cors', 'percentage': 100}]
+            previous = dict(fingerprint=sync.fingerprint(source, pathlib.Path(sync.__file__).resolve().parent),
+                            versions=old, r2Catalog={})
+            (root / 'published.json').write_text(json.dumps(previous))
+            calls = []
+            class Fake:
+                def __init__(self, config): pass
+                def call(self, path, method='GET', data=None, *args):
+                    calls.append((path, method, data))
+                    return {'deployments': [{'versions': drift}]}
+            def catalog(args, **kwargs):
+                pathlib.Path(next(a[9:] for a in args if a.startswith('--output='))).write_text('{}')
+            with patch.object(sync, 'Cloudflare', Fake), patch.object(sync, 'check_free_plan'), \
+                 patch.object(sync.subprocess, 'run', side_effect=catalog), \
+                 patch.object(sync, 'sync_objects', return_value={}), patch.object(sync, 'upload_assets', return_value='jwt'), \
+                 patch.object(sync, 'verify_edge', side_effect=RuntimeError('verification failed')):
+                with self.assertRaisesRegex(RuntimeError, 'verification failed'):
+                    sync.sync(config)
+            self.assertTrue(any(method == 'PUT' for _, method, _ in calls))
+            self.assertEqual(calls[-1][1:], ('POST', {'strategy': 'percentage', 'versions': old}))
+            self.assertEqual(json.loads((root / 'published.json').read_text()), previous)
 
     def test_file_backed_bucket_stream_preserves_hash_and_content(self):
         import base64, hashlib

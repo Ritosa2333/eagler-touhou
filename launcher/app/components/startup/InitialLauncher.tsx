@@ -7,6 +7,7 @@ import { LibrarySurface } from '../launcher/LibrarySurface';
 import { LobbySurface } from '../launcher/LobbySurface';
 import { LauncherMasthead } from '../launcher/LauncherMasthead';
 import { ProfileLoading } from '../launcher/ProfileLoading';
+import { AccountPageLoading } from '../launcher/AccountPageLoading';
 import { createLibraryProducts } from '../launcher/products';
 import { LobbyRoomTools } from '../directory/LobbyRoomTools';
 import {
@@ -90,7 +91,7 @@ function InitialSurface({ lobby, profile, account }: { lobby: boolean; profile: 
   return account ? (
     <>
       {masthead}
-      <Suspense fallback={<main className="account-page" aria-busy="true"/>}><AccountPage /></Suspense>
+      <Suspense fallback={<AccountPageLoading/>}><AccountPage /></Suspense>
     </>
   ) : profile ? (
     <>

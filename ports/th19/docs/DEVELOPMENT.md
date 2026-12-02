@@ -28,7 +28,7 @@ node ports/th19/portable/package-eagler.mjs --multiplayer
 
 ## 游戏资源与本地联调
 
-本地 `content/` 保留 `th19.dat`、`music/th19_*.ogg` 和 `msgothic.ttf`，不进入源码提交或 Runtime 包。完整轨道顺序与已知资源身份保存在 `game-resources.json`。字体在运行时通过共享 `/msgothic.ttc` 资源加载，源码编译不依赖原版资源。
+普通版和双人对战版的原版数据固定为 **1.10c**。本地 `content/` 保留该版本的 `th19.dat`、对应的 `music/th19_*.ogg` 和字体 `msgothic.ttf`，不进入源码提交或 Runtime 包。完整轨道顺序与游戏数据校验值见[资源清单](../game-resources.json)。字体在运行时通过共享 `/msgothic.ttc` 资源加载，源码编译不依赖原版资源。
 
 独立运行使用 `npm start`，默认端口 8130。`npm run check` 校验本机原版数据、24 首 OGG 和 Runtime 的完整性。
 

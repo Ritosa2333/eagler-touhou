@@ -17,6 +17,7 @@ const requests = [], servers = [], modes = ['ok', 'ok', 'ok'];
 const files = new Map([
   ['index.html', ['text/html', '<h1>launcher</h1><script>navigator.serviceWorker.register("app-shell-sw.js").catch(()=>{});</script>']],
   ['a.mjs', ['text/javascript', 'export const entry = import.meta.url; export const release = "verified";']],
+  ['site-manifest.json', ['application/json', JSON.stringify({shared:{gameDataImportOnly:false}})]],
 ]);
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const root = 'runtime/th09/';
@@ -32,10 +33,16 @@ try {
   for (let i=0;i<3;i++) {
     const server = createServer(tls,(request,response) => {
       const path = new URL(request.url,'https://fixture.test').pathname.slice(1) || 'index.html';
-      requests.push({node:i,path});
+      const record={node:i,path}; requests.push(record);
       if (modes[i] === 'reset') {request.socket.destroy();return;}
       response.setHeader('Access-Control-Allow-Origin','*');
       const file = files.get(path);
+      if (file && path === 'site-manifest.json') {
+        const etag='"'+sha(file[1])+'"';
+        response.setHeader('ETag',etag);
+        if(request.headers['if-none-match']===etag){record.status=304;response.writeHead(304);response.end();return;}
+        record.status=200;
+      }
       response.writeHead(file ? 200 : 404, {'Content-Type':file?.[0] || 'text/plain','Cache-Control':'no-store'});
       response.end(modes[i] === 'corrupt' ? 'corrupt' : file?.[1] || 'missing');
     });
@@ -55,6 +62,15 @@ try {
   await page.waitForFunction(async () => (await navigator.serviceWorker.getRegistration())?.active?.state === 'activated');
   await page.reload({waitUntil:'load'});
   await page.evaluate(() => localStorage.setItem('save-sentinel','preserved'));
+  const policy=()=>page.evaluate(async()=> (await (await fetch('site-manifest.json',{cache:'no-store'})).json()).shared.gameDataImportOnly);
+  assert.equal(await policy(),false);
+  assert.equal(requests.filter(r=>r.path==='site-manifest.json').at(-1).status,304);
+  files.set('site-manifest.json',['application/json',JSON.stringify({shared:{gameDataImportOnly:true}})]);
+  await page.reload({waitUntil:'load'});
+  assert.equal(await policy(),true,'switching the network entry and refreshing updates the data import policy');
+  assert.equal(requests.filter(r=>r.path==='site-manifest.json').at(-1).status,200);
+  assert.equal(await policy(),true);
+  assert.equal(requests.filter(r=>r.path==='site-manifest.json').at(-1).status,304,'unchanged policy transfers no document body');
   async function evict() {
     await page.evaluate(async () => {
       for (const name of await caches.keys()) if (name.startsWith('eagler-touhou-app-shell-')) {
@@ -80,7 +96,7 @@ try {
   assert.equal(await page.evaluate(async () => (await (await fetch('runtime-manifest.json')).json()).groups[0].root), root);
   await page.setOfflineMode(true); await page.reload({waitUntil:'load'});
   assert.equal(await page.$eval('h1',node => node.textContent),'launcher');
-  console.log(JSON.stringify({passed:true,primaryDownUsesSecond:true,restartUsesThird:true,
+  console.log(JSON.stringify({passed:true,entryPolicyRefresh:true,unchangedPolicy304:true,primaryDownUsesSecond:true,restartUsesThird:true,
     immutableRuntimeUsesThird:true,sameOrigin:true,storagePreserved:true,offlineReload:true,requests}));
 } finally {
   if(browser) await browser.close();

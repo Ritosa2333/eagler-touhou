@@ -31,6 +31,7 @@ export function RequestedGameInstallDialog({session,job}:{session:BrowserSession
 export function GameInstallDialog({session,job,onClose,management=false,onBack}: {session:BrowserSession;job:GameDownload;onClose():void;management?:boolean;onBack?():void}) {
   const {t,locale}=useLocale(), id=useId(), picker=useRef<HTMLInputElement>(null);
   const [plan,setPlan]=useState<GameInstallPlan|null>(null), [error,setError]=useState(''), [busy,setBusy]=useState(false);
+  const [planError,setPlanError]=useState('');
   const [missingRequired,setMissingRequired]=useSurfaceLayerState<boolean>('install-required',false);
   const [removeId,setRemoveId]=useSurfaceLayerState<string|null>('remove-local-resource',null);
   const removeTarget=removeId===null?null:removeId==='all'?{id:undefined,title:t('localResources.uninstall')}:
@@ -56,9 +57,11 @@ export function GameInstallDialog({session,job,onClose,management=false,onBack}:
     let revision=0;
     const refresh=()=>{
       const current=++revision;
+      const phase=session.metadata.getSnapshot().phase;
+      if(phase==='idle' || phase==='loading'){setPlan(null);setPlanError('');return;}
       void session.installation.plan(job.game,job.version,abort.signal).then(value=>{
-        if (!abort.signal.aborted && current===revision) setPlan(value);
-      }).catch(error=>{if (!abort.signal.aborted && current===revision) setError(preparationErrorText(error));});
+        if (!abort.signal.aborted && current===revision) {setPlan(value);setPlanError('');}
+      }).catch(error=>{if (!abort.signal.aborted && current===revision) {setPlan(null);setPlanError(preparationErrorText(error));}});
     };
     refresh();
     const unsubscribe=session.metadata.subscribe(refresh);
@@ -134,7 +137,7 @@ export function GameInstallDialog({session,job,onClose,management=false,onBack}:
         cancelHref={acquisitionUrl??undefined} hideCancel={!acquisitionUrl}
         confirmText={t('action.back')} onCancel={()=>setMissingRequired(false)}
         onConfirm={()=>setMissingRequired(false)}/>
-      {!plan && !error && <p role="status">{t('player.loading')}</p>}
+      {!plan && !planError && <p role="status">{t('player.loading')}</p>}
       {plan && <>
         <section aria-labelledby={`${id}-required`}>
           <h3 id={`${id}-required`}>{t('installResources.required')}</h3>
@@ -180,7 +183,8 @@ export function GameInstallDialog({session,job,onClose,management=false,onBack}:
           </ul>
         </section>
       </>}
-      {error && <p className="install-resource-error" role="alert">{error}</p>}
+      {(planError || error) && <p className="install-resource-error" role="alert">{planError || error}</p>}
+      {planError && !plan && <Button variant="quiet" onClick={()=>{void session.metadata.initialize();}}>{t('action.retry')}</Button>}
       {lockedFiles && <input type="password" aria-label={t('package.originalPassword')} autoComplete="off" value={password}
         disabled={busy} onChange={event=>setPassword(event.target.value)}/>}
       {busy && <p role="status">{t(removeTarget?'player.loading':'package.importing')}</p>}
@@ -189,7 +193,14 @@ export function GameInstallDialog({session,job,onClose,management=false,onBack}:
       <footer>
         <DialogDescription className="install-import-hint"><CircleAlert aria-hidden="true"/>{t('installResources.multiSelect')}</DialogDescription>
         <div className="install-resource-actions">
-        <Button disabled={busy || !!lockedFiles && !password} onClick={()=>{if(lockedFiles)void importSelection(lockedFiles);else picker.current?.click();}}><Upload aria-hidden="true"/>{t('action.import')}</Button>
+        <Button disabled={busy || !!lockedFiles && !password} onClick={()=>{if(lockedFiles)void importSelection(lockedFiles);else if(picker.current){
+          const {userAgent,maxTouchPoints}=navigator;
+          if(/iPad|iPhone|iPod/i.test(userAgent) || /Macintosh/i.test(userAgent) && maxTouchPoints>1){
+            // iOS Files can disable archives and DAT files with unrecognized types.
+            picker.current.removeAttribute('accept');
+          }
+          picker.current.click();
+        }}}><Upload aria-hidden="true"/>{t('action.import')}</Button>
         <Button variant="primary" disabled={busy || !plan} onClick={()=>{
           if (!plan) return;
           if (blocked) {setMissingRequired(true);return;}

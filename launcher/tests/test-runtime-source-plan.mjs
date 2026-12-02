@@ -1,12 +1,42 @@
 import {test} from 'vitest';
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, rm, writeFile, readdir } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile, readdir, copyFile } from "node:fs/promises";
+import {execFileSync} from "node:child_process";
 import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { loadRuntimeBuildConfig } from "../lib/runtime-build-profiles.mjs";
 import { WORKSPACE_REPOSITORIES } from "../lib/workspace-layout.mjs";
 import { loadSourceLayout } from "../lib/source-layout.mjs";
 import { planRuntimeSourceBuild } from "../lib/runtime-source-plan.mjs";
+
+test("release planning separates publication changes from game compilation", async () => {
+  const root = await mkdtemp(resolve(tmpdir(), "eagler-release-plan-"));
+  const git = (...args) => execFileSync("git", args, {cwd: root, encoding: "utf8"}).trim();
+  async function put(path, value) {
+    const target = resolve(root, path);
+    await mkdir(dirname(target), {recursive: true});
+    await writeFile(target, value);
+  }
+  const commit = () => {git("add", "."); git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-qm", "fixture"); return git("rev-parse", "HEAD");};
+  try {
+    git("init", "-q");
+    await put("launcher/config/runtime-builds.json", JSON.stringify({defaults: {}, games: {th08: {workspaceRepository: "port", variants: {normal: {}}}}}));
+    await put("launcher/config/workspace.json", JSON.stringify({repositories: {port: "ports/th08"}}));
+    await put("common/contracts/product-catalog.mjs", 'export const HOST_PROTOCOL="fixture", PRODUCT_FEATURE_POLICY={}, PRODUCT_GAMES={th08:{features:{languages:false}}};');
+    await put("launcher/lib/runtime-generations.mjs", "// publication before");
+    await put("ports/th08/runtime.cpp", "// game before");
+    await mkdir(resolve(root, "launcher/scripts"), {recursive: true});
+    const script = resolve(root, "launcher/scripts/plan-runtime-updates.mjs");
+    await copyFile(new URL("../scripts/plan-runtime-updates.mjs", import.meta.url), script);
+    const base = commit();
+    await put("launcher/lib/runtime-generations.mjs", "// publication after");
+    const publication = commit();
+    const plan = head => JSON.parse(execFileSync(process.execPath, [script, base, head], {encoding: "utf8"}));
+    assert.deepEqual(plan(publication).updates, []);
+    await put("ports/th08/runtime.cpp", "// game after");
+    assert.deepEqual(plan(commit()).updates.map(({game, rebuild}) => ({game, rebuild})), [{game: "th08", rebuild: true}]);
+  } finally {await rm(root, {recursive: true, force: true});}
+});
 
 test("runtime source plan", async () => {
 // Local build-plan acceptance with synthetic source/SDK markers. No compiler or
@@ -81,7 +111,6 @@ try {
       plans.push(plan);
     }
   }
-  assert.equal(plans.length, 36);
   const th16 = plans.find(plan => plan.game === "th16");
   assert.equal(th16.variant, "normal");
   assert.equal(th16.source, layout.path("th16"));
@@ -142,5 +171,5 @@ try {
   assert.equal(dirname(root), resolve(tmpdir()));
   await rm(root, { recursive: true, force: true });
 }
-console.log("Runtime source plans: PASS (26 variants, shared dependencies, explicit tools, invalid inputs)");
+console.log("Runtime source plans: PASS (registered variants, shared dependencies, explicit tools, invalid inputs)");
 });

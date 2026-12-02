@@ -165,5 +165,36 @@ const migrated = harness({ stores: legacyStores, files: { "./": "fresh" } });
 await migrated.lifecycle("install");
 assert.equal(migrated.requests.length, 1, "legacy revision labels are not proof of verified bytes");
 assert.equal(await (await migrated.request("./")).text(), "fresh");
+
+let entryPolicy = 'china';
+let policyFailure;
+const policyRequests = [];
+const policyBody = () => JSON.stringify({shared: {resourceMode: 'hosted', gameDataImportOnly: entryPolicy === 'japan'}});
+const chinaPolicy = policyBody();
+const policy = harness({files: {'./': 'home', 'site-manifest.json': chinaPolicy}, fetchImpl: async request => {
+  if (!request.url.endsWith('/site-manifest.json')) return new Response('home');
+  if (policyFailure === 'offline') throw Error('network unavailable');
+  if (policyFailure === 'http') return new Response('unavailable', {status: 503});
+  const etag = `"${entryPolicy}"`;
+  const unchanged = request.headers.get('If-None-Match') === etag;
+  policyRequests.push({etag: request.headers.get('If-None-Match'), status: unchanged ? 304 : 200});
+  return new Response(unchanged ? null : policyBody(), {status: unchanged ? 304 : 200, headers: {ETag: etag}});
+}});
+await policy.lifecycle('install');
+assert.equal((await (await policy.request('site-manifest.json')).json()).shared.gameDataImportOnly, false);
+assert.equal(policyRequests.at(-1).status, 304, 'unchanged metadata reuses its cached body');
+entryPolicy = 'japan';
+assert.equal((await (await policy.request('site-manifest.json')).json()).shared.gameDataImportOnly, true,
+  'a proxy/entry change must not reuse the former entry policy');
+assert.equal(policyRequests.at(-1).etag, '"china"');
+assert.equal(policyRequests.at(-1).status, 200);
+assert.equal((await (await policy.request('site-manifest.json')).json()).shared.gameDataImportOnly, true);
+assert.equal(policyRequests.at(-1).status, 304);
+policyFailure = 'offline';
+assert.equal((await (await policy.request('site-manifest.json')).json()).shared.gameDataImportOnly, true);
+policyFailure = 'http';
+assert.equal((await policy.request('site-manifest.json')).status, 503, 'server errors must reach the metadata owner for retry');
+assert.equal(await (await (await policy.caches.open('eagler-touhou-app-shell-%2F-test')).match('https://example.test/site-manifest.json')).text(),
+  chinaPolicy, 'live metadata must not replace the immutable precache or its hash proof');
 console.log("app shell worker update status, integrity, on-demand Runtimes and scope isolation: PASS");
 });

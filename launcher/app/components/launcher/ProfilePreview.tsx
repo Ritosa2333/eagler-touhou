@@ -1,6 +1,7 @@
 import type {CloudSaveSync} from '../../services/cloud-save-sync';
-import {AccountRequestError, accountRequest} from '../../services/account-client';
+import {AccountRequestError, cachedPublicProfile, notifyPublicProfileChange, publicProfileChanged} from '../../services/account-client';
 import {accountSession, notifyRoomProfileChange, useAccountSession} from '../../services/account-session';
+import {fetchPublicProfile, usePublicProfileSnapshot} from '../../services/public-profile';
 
 import {AccountAvatar} from './AccountAvatar';
 import {ArrowUp, ArrowUpRight, CalendarDays, CloudCheck, CodeXml, Link2, MessageCircle, Pencil, TvMinimal} from 'lucide-react';
@@ -31,7 +32,10 @@ const blankProfile: Profile = {name: '', bio: '', avatar: '', cover: '', links: 
 const imageData = (value: string) => /^data:image\/(png|jpeg|webp);base64,/i.test(value);
 const safeUrl = (value: string) => {try {const url = new URL(value); return ['http:', 'https:'].includes(url.protocol) ? url : null;} catch {return null;}};
 export type ProfileReview = Partial<Record<'name' | 'bio' | 'avatar' | 'cover' | 'links', 'pending' | 'rejected'>>;
-type RemoteProfile = {username: string; nickname: string; joinedAt: string | null; countryCode?:string | null; regionCode?:string | null; roomAvatarReady?:boolean; reviewPending?:boolean; characterRatingPreview?:boolean; details: (Profile & {display:unknown}) | null};
+type RemoteProfile = {username: string; nickname: string; joinedAt: string | null; countryCode?:string | null; regionCode?:string | null; roomAvatarReady?:boolean; reviewPending?:boolean; characterRatingPreview?:boolean; details: (Profile & {display:unknown}) | null; media?: {avatar?: string; cover?: string}};
+function profileUsername(pathname: string) {
+  try {return decodeURIComponent(pathname.slice(3).replace(/\/$/, '')).toLowerCase();} catch {return '';}
+}
 export function ProfilePage({readLocalSaves,cloudSync,watchTh09Replay}:{readLocalSaves?:LocalSaveReader;cloudSync?:CloudSaveSync|null;watchTh09Replay?:WatchTh09Replay}={}) {
   const {pathname, search, hash, state: entryState} = useLocation();
   const {state,retry} = useAccountSession();
@@ -51,14 +55,16 @@ function AccountProfile({pathname,viewer,viewerLoading,readLocalSaves,cloudSync,
 }) {
   const {hash} = useLocation();
   const panel = ['#edit','#settings','#security','#game-settings'].includes(hash) ? hash : '';
-  const [state,setState] = useState<{profile?:RemoteProfile; error?:UiMessageKey}>({});
+  const name = profileUsername(pathname);
+  const profile = usePublicProfileSnapshot<RemoteProfile>(name);
+  const [error,setError] = useState<UiMessageKey>();
   const [attempt,setAttempt] = useState(0);
   // biome-ignore lint/correctness/useExhaustiveDependencies: The retry counter starts a new request for the same profile.
   useEffect(() => {
     const controller = new AbortController();
-    let generation = 0, poll: ReturnType<typeof setTimeout> | undefined, latest: RemoteProfile | undefined;
-    setState({});
+    let generation = 0, poll: ReturnType<typeof setTimeout> | undefined, latest = cachedPublicProfile<RemoteProfile>(name);
     const refresh = () => {if (latest?.reviewPending !== undefined) void load(true).catch(schedule);};
+    const onChange = (event: Event) => {if (!(event instanceof CustomEvent) || event.detail === name) refresh();};
     const schedule = () => {
       clearTimeout(poll);
       if (controller.signal.aborted || !latest?.reviewPending) return;
@@ -69,29 +75,32 @@ function AccountProfile({pathname,viewer,viewerLoading,readLocalSaves,cloudSync,
     };
     async function load(fresh = false) {
       const request = ++generation;
-      const name = decodeURIComponent(pathname.slice(3).replace(/\/$/, ''));
       if (!name) throw new AccountRequestError('PROFILE_NOT_FOUND',404);
-      const profile = await accountRequest<RemoteProfile>(`v1/profiles/${encodeURIComponent(name)}`,undefined,{signal:controller.signal,fresh});
+      const profile = await fetchPublicProfile<RemoteProfile>(name, controller.signal, fresh);
       if (controller.signal.aborted || request !== generation) return;
       const previous = latest;
       latest = profile;
-      setState({profile});
+      setError(undefined);
       schedule();
       const session = accountSession.getSnapshot();
       if (session.status === 'member' && session.user.username === profile.username && previous?.reviewPending && (previous.nickname !== profile.nickname ||
-        previous.details?.avatar !== profile.details?.avatar || previous.roomAvatarReady !== profile.roomAvatarReady)) {
-        window.dispatchEvent(new Event('account-profile-change'));
+        previous.media?.avatar !== profile.media?.avatar || previous.details?.avatar !== profile.details?.avatar || previous.roomAvatarReady !== profile.roomAvatarReady)) {
+        notifyPublicProfileChange(profile.username);
         notifyRoomProfileChange();
       }
     }
-    load().catch(error => {if (!controller.signal.aborted) setState({error:error instanceof AccountRequestError && error.status === 404 ? 'profile.notFound' : 'account.requestFailed'});});
-    window.addEventListener('account-profile-change',refresh);
-    return () => {controller.abort();clearTimeout(poll);window.removeEventListener('account-profile-change',refresh);};
-  }, [pathname,attempt]);
-  if (!state.profile) return <ProfileLoading message={state.error} retry={state.error !== 'profile.notFound' ? ()=>setAttempt(value=>value+1) : undefined}/>;
-  const owner = viewer === state.profile.username;
+    load().catch(error => {
+      if (controller.signal.aborted) return;
+      if (error instanceof AccountRequestError && error.status === 404) setError('profile.notFound');
+      else if (!cachedPublicProfile(name)) setError('account.requestFailed');
+    });
+    window.addEventListener(publicProfileChanged,onChange);
+    return () => {controller.abort();clearTimeout(poll);window.removeEventListener(publicProfileChanged,onChange);};
+  }, [name,attempt]);
+  if (!profile) return <ProfileLoading message={error} retry={error !== 'profile.notFound' ? ()=>setAttempt(value=>value+1) : undefined}/>;
+  const owner = viewer === profile.username;
   if (panel && viewerLoading) return <ProfileLoading/>;
-  return <ProfileBody key={owner ? 'owner' : 'public'} panel={panel} remote={state.profile} owner={owner}
+  return <ProfileBody key={owner ? 'owner' : 'public'} panel={panel} remote={profile} owner={owner}
     viewer={viewer} viewerLoading={viewerLoading} readLocalSaves={readLocalSaves} cloudSync={cloudSync} watchTh09Replay={watchTh09Replay}/>;
 }
 function ProfileBody({remote,owner,panel,viewer,viewerLoading,readLocalSaves,cloudSync,watchTh09Replay}: {
@@ -121,7 +130,8 @@ function ProfileBody({remote,owner,panel,viewer,viewerLoading,readLocalSaves,clo
   const visitor = !owner;
   const characterPreview = import.meta.env?.DEV && remote.characterRatingPreview === true;
   const profileHref = location.pathname + location.search;
-  const messagesHref = launcherSectionHref(useHref('/' + localeHome(locale).replace(/^\.\//, '')), 'messages');
+  const launcherHref = useHref('/' + localeHome(locale).replace(/^\.\//, ''));
+  const messagesHref = launcherSectionHref(launcherHref, 'messages');
   const showGameData = display.visible.versus || display.visible.career || display.visible.records;
   const links = [...new Map(profile.links.map(link => [link.url,link])).values()];
   const details = characterPreview ? null : <><p className="profile-bio">{profile.bio || t('profile.bio.missing')}</p>{remote.joinedAt && <dl className="profile-about-meta">
@@ -149,14 +159,14 @@ function ProfileBody({remote,owner,panel,viewer,viewerLoading,readLocalSaves,clo
   </> : null;
   const actions = actionButtons && <div className="profile-action-buttons">{actionButtons}</div>;
   const overview = <>
-    <ProfileBanner src={imageData(profile.cover) ? profile.cover : undefined}>
-      <LauncherBack href={localeHome(locale)} className="launcher-mobile-back profile-page-back" replace returnToEntry/>
+    <ProfileBanner src={local ? profile.cover : remote.media?.cover || (imageData(profile.cover) ? profile.cover : undefined)}
+      navigation={<LauncherBack href={launcherHref} className="launcher-mobile-back profile-page-back" replace returnToEntry/>}>
       <div className="profile-identity">
         {visitor ? <UiButton variant="unstyled" type="button" className="profile-avatar" disabled>
-          <AccountAvatar src={profile.avatar} alt={t('profile.avatar.alt')}/>
+          <AccountAvatar src={local ? profile.avatar : remote.media?.avatar || profile.avatar} alt={t('profile.avatar.alt')}/>
         </UiButton> : <UiButton variant="unstyled" asChild className="profile-avatar">
           <AppLink href={profileHref + '#edit'} rememberEntry aria-label={t('profile.avatar.change')}>
-            <AccountAvatar src={profile.avatar} alt={t('profile.avatar.alt')}/>
+            <AccountAvatar src={local ? profile.avatar : remote.media?.avatar || profile.avatar} alt={t('profile.avatar.alt')}/>
           </AppLink>
         </UiButton>}
         <div className="profile-name">
@@ -168,14 +178,16 @@ function ProfileBody({remote,owner,panel,viewer,viewerLoading,readLocalSaves,clo
             </span>}
           </div>
         </div>
-        <div className="profile-actions">{actions}</div>
+        <div className="profile-actions">
+          {!characterPreview && <SocialCounts username={remote.username} compact/>}
+          {actions}
+        </div>
       </div>
     </ProfileBanner>
     <div className="profile-wrap">
       <div className="profile-columns">
         <aside className="profile-aside">
-          {!characterPreview && <div className="profile-social-summary"><SocialCounts username={remote.username}/></div>}
-          <div className="profile-sidebar-details" data-empty={(!profile.bio.trim() && !links.length) || undefined}>{details}</div>
+          <div className="profile-sidebar-details" data-empty={(!profile.bio.trim() && !links.length && !remote.joinedAt) || undefined}>{details}</div>
         </aside>
         <div className="profile-content">
           {showGameData && <ProfileGameDataCard key={remote.username} username={remote.username} owner={owner} watchTh09Replay={watchTh09Replay}

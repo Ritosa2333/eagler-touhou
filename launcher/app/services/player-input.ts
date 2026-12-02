@@ -273,12 +273,12 @@ export function bindPlayerInput({
   const gamepad = createPlayerGamepad({
     runtime,
     model: session.gamepad,
+    th075Model: session.th075Gamepad,
     th19Model: session.th19Gamepad,
     th09Local: session.th09LocalInput,
     window,
     document,
-    playerOpen: () =>
-      session.getSnapshot().playerOpen && !editing() && !document.activeElement?.closest(keyboardUiSelector),
+    playerOpen: () => session.getSnapshot().playerOpen && !editing(),
   });
   let currentNative: ReturnType<typeof runtime.getMidiEventContext> = null,
     startedEpoch: number | null = null,

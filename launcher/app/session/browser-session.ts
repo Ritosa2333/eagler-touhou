@@ -132,15 +132,17 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
   const testBuild = testFeaturesEnabled(window) || entryUrl.searchParams.has('test');
   let storage: Storage | null = null;
   try {storage = window.localStorage;} catch {}
-  const gamepad = createGamepadMappingModel({storage,getGamepads:typeof window.navigator.getGamepads==='function'?()=>window.navigator.getGamepads():undefined});
+  const getGamepads=typeof window.navigator.getGamepads==='function'?()=>window.navigator.getGamepads():undefined;
+  const gamepad = createGamepadMappingModel({storage,getGamepads});
   const keyboardPreferences = createKeyboardPreferences(storage);
   const th19Keyboard = createKeyboardPreferences(storage,'th19');
   const th075Keyboard = createKeyboardPreferences(storage,'th075');
-  const th19Gamepad = createGamepadMappingModel({storage,scope:'th19',getGamepads:typeof window.navigator.getGamepads==='function'?()=>window.navigator.getGamepads():undefined});
+  const th075Gamepad = createGamepadMappingModel({storage,scope:'th075',getGamepads});
+  const th19Gamepad = createGamepadMappingModel({storage,scope:'th19',getGamepads});
   const th09LocalInput = createTh09LocalInput(storage);
   const iosWebKitTouch = /iPad|iPhone|iPod/i.test(window.navigator.userAgent) || /Macintosh/i.test(window.navigator.userAgent) && window.navigator.maxTouchPoints > 1;
   const mobile = iosWebKitTouch || (window.navigator as Navigator & {userAgentData?: {mobile?: boolean}}).userAgentData?.mobile === true || /Android|Mobile/i.test(window.navigator.userAgent);
-  const roomFullscreenUsesViewport = iosWebKitTouch && ((window.navigator as Navigator & {standalone?: boolean}).standalone === true || window.matchMedia('(display-mode: standalone)').matches);
+  const appleStandalone = iosWebKitTouch && ((window.navigator as Navigator & {standalone?: boolean}).standalone === true || window.matchMedia('(display-mode: standalone)').matches);
   const primaryTouchPointer = window.matchMedia('(pointer: coarse)');
   const preferTouchSettings = () => mobile || primaryTouchPointer.matches;
   const audio = 'AudioContext' in window || 'webkitAudioContext' in window;
@@ -632,27 +634,37 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     leaveRoom() {const game = runtime?.getSnapshot().game; roomSession?.service.resetRoomWithoutNavigation(); if (game) requiredNavigation().leaveTitleRoomRoute(game);},
   });
   const unsubscribeTitle = titleNetwork.subscribe(() => {const state = titleNetwork.getSnapshot(); document.getElementById('player')?.classList.toggle('th09-network-open', state.open); publish({th09NetworkOverlayOpen: state.open}); roomSession?.sync();});
-  const isRoomViewportFullscreen = () => roomFullscreenUsesViewport && snapshot.roomPlayerExpanded === true && !!roomSession?.service.getSnapshot().room;
+  let roomViewportFullscreen = false;
+  const isRoomViewportFullscreen = () => roomViewportFullscreen && snapshot.roomPlayerExpanded === true && !!roomSession?.service.getSnapshot().room;
   const fullscreenChanged = () => {
     const fullscreen = nativeTouch.isFullscreen(), expanded = snapshot.roomPlayerExpanded;
     if (!fullscreen && isRoomViewportFullscreen()) return;
+    if (fullscreen) roomViewportFullscreen = false;
     publish({roomPlayerExpanded: fullscreen});
     if (fullscreen) void nativeTouch.probeOrientation().then(() => publish({}));
     else if (expanded && roomSession?.service.getSnapshot().room) navigation?.closeRoomFullscreen?.();
   };
   async function enterRoomPlayerFullscreen(player: HTMLElement) {
     navigation?.openRoomFullscreen?.();
+    roomViewportFullscreen = appleStandalone;
     publish({roomPlayerExpanded: true});
-    // An installed Apple web app can use the fixed Player even when WebKit cannot fullscreen HTML elements.
-    if (!roomFullscreenUsesViewport) await nativeTouch.enterFullscreen(player);
+    if (roomViewportFullscreen) return;
+    try {await nativeTouch.enterFullscreen(player);}
+    catch (error) {if (!iosWebKitTouch) throw error;}
+    // Keep the fixed Player usable when WebKit lacks or refuses element fullscreen.
+    if (iosWebKitTouch && snapshot.roomPlayerExpanded && !nativeTouch.isFullscreen()) {
+      roomViewportFullscreen = true;
+      publish({});
+    }
   }
   async function exitRoomPlayerFullscreen() {
     try {await nativeTouch.exitPlayerFullscreen();} catch (error) {reportError(error);}
+    roomViewportFullscreen = false;
     publish({roomPlayerExpanded: false});
   }
   document.addEventListener('fullscreenchange', fullscreenChanged); document.addEventListener('webkitfullscreenchange', fullscreenChanged);
   const settingsActions: SettingsActions = {
-    confirm: decisions.askConfirmation, externalMidi, gamepad, th19Gamepad, th19Keyboard, th075Keyboard, keyboard:keyboardPreferences, th09Local:th09LocalInput, reportError,
+    confirm: decisions.askConfirmation, externalMidi, gamepad, th075Gamepad, th19Gamepad, th19Keyboard, th075Keyboard, keyboard:keyboardPreferences, th09Local:th09LocalInput, reportError,
     showAppleNotice: () => requiredNavigation().openInfoDialog('appleRefreshDialog'),
     feedback(message, status) {if (message) feedback.toast(message); if (status) feedback.status(status);},
     file: (action, product) => activity(async () => {if (!files) throw new Error('File service is not attached'); await files.run(action, product);}),
@@ -1588,7 +1600,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
       const command = spectatorPlaybackCommand(state, action, frame);
       if (command) await owner.send('spectator-playback', command);
     },
-    room, titleNetwork, calibration, networkDiagnostics, appShell: appShellOwner, baseUrl, storage, mobile, metadata, settingsContext, acquisition, directory, gameData, transfer, startupError, startup, settings, gamepad, keyboardPreferences, th19Keyboard, th075Keyboard, th19Gamepad, th09LocalInput, touchLayout, preferences, feedback, decisions, nativeTouch, settingsActions,
+    room, titleNetwork, calibration, networkDiagnostics, appShell: appShellOwner, baseUrl, storage, mobile, metadata, settingsContext, acquisition, directory, gameData, transfer, startupError, startup, settings, gamepad, keyboardPreferences, th19Keyboard, th075Keyboard, th075Gamepad, th19Gamepad, th09LocalInput, touchLayout, preferences, feedback, decisions, nativeTouch, settingsActions,
     readLocalSaves, downloads, installation, installPreview, get cloudSync(){return cloudSync;},
     localFiles(product:ProductId,action:'list'|'download'|'import'|'delete',path?:string) {
       if(!files)throw Error('File service is not attached');return files.manage(product,action,path);

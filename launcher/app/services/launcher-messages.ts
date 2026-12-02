@@ -28,7 +28,11 @@ const conversationPath = (username: string) => inboxPath + '/' + username;
 export const validMessageUsername = (value: string) => /^(?!\.{1,2}$)[\w.-]{1,32}$/.test(value);
 export const announcementsChanged = 'launcher-announcements-changed';
 export const inboxChanged = 'launcher-inbox-changed';
-const announcementKey = (id: number) => 'published:' + id;
+const announcementKey = (id: number | string) => typeof id === 'number' ? 'published:' + id : 'feedlog:' + id;
+
+export type AnnouncementEntry = PublishedAnnouncement | {
+  id: string; author: string; title: string; body: string; publishedAt: number; authorUsername?: undefined;
+};
 
 function pageQuery(before?: number) {
   return before ? new URLSearchParams({before: String(before)}) : undefined;
@@ -99,22 +103,34 @@ export function usePublishedAnnouncements(username?: string, enabled = true) {
 }
 
 export function useInboxSummary(username?: string) {
+  return useMessageCount(username, inboxChanged, fetchMessageCount);
+}
+
+async function fetchMessageCount(signal: AbortSignal) {
+  return (await fetchInbox(undefined, signal, true)).unread;
+}
+
+export function useMessageCount(username: string | undefined, event: string, read: (signal: AbortSignal) => Promise<number>) {
   const [summary, setSummary] = useState<{username: string; unread: number}>();
   useEffect(() => {
     if (!username) return;
     let pending: AbortController | undefined;
-    const refresh = () => {
+    const refresh = (event?: Event) => {
       pending?.abort();
+      if (event instanceof CustomEvent && event.detail === 0) {
+        setSummary({username, unread: 0});
+        return;
+      }
       const controller = new AbortController();
       pending = controller;
-      void fetchInbox(undefined, controller.signal, true).then(({unread}) => {
+      void read(controller.signal).then(unread => {
         if (!controller.signal.aborted) setSummary({username, unread});
       }).catch(() => {});
     };
     refresh();
-    const cleanup = observeMessageUpdates(inboxChanged, refresh, 30_000);
+    const cleanup = observeMessageUpdates(event, refresh, 30_000);
     return () => {pending?.abort(); cleanup();};
-  }, [username]);
+  }, [username, event, read]);
   return summary?.username === username ? summary?.unread : undefined;
 }
 

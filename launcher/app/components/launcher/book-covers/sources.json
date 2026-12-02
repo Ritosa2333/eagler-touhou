@@ -142,6 +142,15 @@
     "conversion": "Pillow; RGB; maximum 640x640; WebP quality 82, method 6"
   },
   {
+    "game": "th16",
+    "file": "th16.webp",
+    "source_file": "docs/assets/game-covers/th16.png",
+    "source_page": "https://thwiki.cc/%E6%96%87%E4%BB%B6:%E4%B8%9C%E6%96%B9%E5%A4%A9%E7%A9%BA%E7%92%8B%E5%B0%81%E9%9D%A2.png",
+    "source_sha256": "1a6651de9b0d3495a44746d9c4cf9852b068c2ac26cc2296f87242421b16b1f7",
+    "generated_sha256": "f8c2b790d702136187add6c18d6ea11b1950347a45a488d6c1dbabaf1216fc41",
+    "conversion": "Pillow; RGB; maximum 640x640; WebP quality 82, method 6"
+  },
+  {
     "game": "th17",
     "file": "th17.webp",
     "source_file": "docs/assets/game-covers/th17.png",

@@ -1,0 +1,258 @@
+import importlib.util
+import json
+from pathlib import Path
+import tempfile
+import threading
+import unittest
+from unittest.mock import patch
+
+spec = importlib.util.spec_from_file_location('publication', Path(__file__).with_name('publication.py'))
+p = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(p)
+
+
+class PublicationTests(unittest.TestCase):
+    def setUp(self):
+        self.work = tempfile.TemporaryDirectory()
+        self.addCleanup(self.work.cleanup)
+        self.root = Path(self.work.name)
+        self.file = self.root / 'games/th07/th07.data'
+        self.file.parent.mkdir(parents=True)
+        self.file.write_bytes(b'game')
+        self.entry = dict(bytes=4, sha256=p.hashlib.sha256(b'game').hexdigest(), original=True)
+        self.authority = dict(schema=p.SCHEMA, releaseId='release-1', files={'/games/th07/th07.data': self.entry})
+        self.authority['catalogId'] = p.identity(self.authority['files'])
+        self.catalog = self.root / 'catalog.json'
+        p.atomic(self.catalog, self.authority)
+        self.server = self.root / 'nginx.conf'
+        self.server.write_text('server config')
+        self.config = dict(catalog=str(self.catalog), receipt=str(self.root / 'receipt.json'),
+                           output=str(self.root / 'inventory.json'), report=str(self.root / 'report.json'),
+                           origin='https://node.example', origins=['https://play.example'],
+                           serverConfig=[str(self.server)], roots=[{'prefix': '/', 'directory': str(self.root)}])
+        response = unittest.mock.MagicMock()
+        response.__enter__.return_value.status = 404
+        self.real_request = p.request
+        self.request = patch.object(p, 'request', return_value=response)
+        self.request.start()
+        self.addCleanup(self.request.stop)
+        self.cors = patch.object(p, 'cors')
+        self.cors.start()
+        self.addCleanup(self.cors.stop)
+
+    def test_unchanged_resources_rotate_http_checks_without_rehashing_on_frontend_release(self):
+        with patch.object(p, 'check_http') as probe:
+            self.assertEqual(p.node(self.config)['checked'], 1)
+            probe.assert_called_once()
+        self.authority['releaseId'] = 'release-2'
+        p.atomic(self.catalog, self.authority)
+        with patch.object(p, 'check_http') as probe, patch.object(p.hashlib, 'file_digest', side_effect=AssertionError('rehash')):
+            self.assertEqual(p.node(self.config)['checked'], 1)
+            probe.assert_called_once()
+
+    def test_warm_node_detects_public_failure_without_local_configuration_changes(self):
+        with patch.object(p, 'check_http'):
+            p.node(self.config)
+        with patch.object(p, 'check_http', side_effect=ValueError('Missing CORS')), \
+             patch.object(p.hashlib, 'file_digest', side_effect=AssertionError('rehash')):
+            with self.assertRaises(RuntimeError):
+                p.node(self.config)
+        self.assertIn('/games/th07/th07.data', p.read(self.config['report'])['errors'])
+
+    def test_periodic_checks_are_bounded_and_revisit_the_oldest_paths(self):
+        proofs = {str(n): {'checkedAt': n} for n in range(7)}
+        self.assertEqual(p.scheduled_checks(proofs, list(proofs), {}), {'0', '1'})
+        proofs['0']['checkedAt'] = proofs['1']['checkedAt'] = 10
+        self.assertEqual(p.scheduled_checks(proofs, list(proofs), {}), {'2', '3'})
+        for limit in (0, 17, True):
+            with self.assertRaises(ValueError):
+                p.scheduled_checks(proofs, list(proofs), {'httpChecksPerRun': limit})
+
+    def test_public_path_failure_cannot_publish_inventory(self):
+        p.atomic(self.config['output'], {'old': 'good'})
+        with patch.object(p, 'check_http', side_effect=ValueError('404')):
+            with self.assertRaises(RuntimeError):
+                p.node(self.config)
+        self.assertEqual(p.read(self.config['output']), {'old': 'good'})
+        self.assertIn('/games/th07/th07.data', p.read(self.config['report'])['errors'])
+
+    def test_server_configuration_change_invalidates_http_proof(self):
+        with patch.object(p, 'check_http'):
+            p.node(self.config)
+        self.server.write_text('changed CORS')
+        with patch.object(p, 'check_http', side_effect=ValueError('Missing CORS')):
+            with self.assertRaises(RuntimeError):
+                p.node(self.config)
+
+    def test_content_change_cannot_reuse_proof(self):
+        with patch.object(p, 'check_http'):
+            p.node(self.config)
+        self.file.write_bytes(b'evil')
+        with self.assertRaises(RuntimeError):
+            p.node(self.config)
+
+    def test_import_policy_excludes_data_but_keeps_support_files(self):
+        self.config['supportOnly'] = True
+        support = self.root / 'games/th07/language/en.zip'
+        support.parent.mkdir()
+        support.write_bytes(b'lang')
+        self.authority['files']['/games/th07/language/en.zip'] = dict(bytes=4, sha256=p.hashlib.sha256(b'lang').hexdigest(), original=False)
+        self.authority['catalogId'] = p.identity(self.authority['files'])
+        p.atomic(self.catalog, self.authority)
+        with patch.object(p, 'check_http'):
+            p.node(self.config)
+        self.assertEqual(list(p.read(self.config['output'])), ['/games/th07/language/en.zip'])
+
+    def test_added_file_is_automatically_included(self):
+        with patch.object(p, 'check_http'):
+            p.node(self.config)
+        other = self.root / 'games/th07/extra.ogg'
+        other.write_bytes(b'game')
+        self.authority['files']['/games/th07/extra.ogg'] = self.entry
+        self.authority['catalogId'] = p.identity(self.authority['files'])
+        p.atomic(self.catalog, self.authority)
+        with patch.object(p, 'check_http') as probe:
+            self.assertEqual(p.node(self.config)['checked'], 2)
+            self.assertEqual(probe.call_count, 2)
+        self.assertEqual(len(p.read(self.config['output'])), 2)
+
+    def test_authority_uses_active_packages_and_does_not_read_resource_bytes(self):
+        p.atomic(self.root / 'release-manifest.json', {'releaseId': 'release-1'})
+        p.atomic(self.root / 'deployment.json', {'files': []})
+        p.atomic(self.root / 'site-manifest.json', {'games': {'th07': {'package': {'descriptor': 'th07.package.json'}}}})
+        p.atomic(self.root / 'th07.package.json', {'runtimeRequirement': {'dataFile': 'game-data'}, 'components': {},
+                 'files': {'game-data': {**self.entry, 'source': 'games/th07/th07.data'}}})
+        (self.root / 'stale.package.json').write_text('invalid stale metadata')
+        self.file.unlink()
+        output = self.root / 'authority.json'
+        p.catalog({'source': str(self.root), 'output': str(output)})
+        self.assertEqual(p.read(output)['files'], self.authority['files'])
+
+    def test_route_publication_requires_a_download_node_for_each_game_resource(self):
+        response = unittest.mock.MagicMock()
+        response.__enter__.return_value.status = 200
+        response.__enter__.return_value.read.return_value = json.dumps({
+            'schema': p.SCHEMA, 'origin': self.config['origin'], 'errors': {}, 'files': {}}).encode()
+        output = self.root / 'route-inventory.json'
+        p.atomic(output, {'previous': 'valid'})
+        config = dict(catalog=str(self.catalog), origins=self.config['origins'], report=str(self.root / 'route-report.json'),
+                      nodes=[dict(origin=self.config['origin'], inventoryUrl=self.config['origin'] + '/receipt.json',
+                                  state=str(self.root / 'route-state.json'), output=str(output))])
+        with patch.object(p, 'request', return_value=response), self.assertRaises(RuntimeError):
+            p.routes(config)
+        self.assertEqual(p.read(output), {'previous': 'valid'})
+
+    def test_failed_optional_node_is_withdrawn_while_required_node_serves_the_release(self):
+        def response(value):
+            result = unittest.mock.MagicMock()
+            result.__enter__.return_value.status = 200
+            result.__enter__.return_value.read.return_value = json.dumps(value).encode()
+            return result
+        best = dict(origin='https://optional.example', required=False, inventoryUrl='https://optional.example/receipt',
+                    state=str(self.root / 'optional-state.json'), output=str(self.root / 'optional-inventory.json'))
+        primary = dict(origin=self.config['origin'], inventoryUrl=self.config['origin'] + '/receipt',
+                       state=str(self.root / 'primary-state.json'), output=str(self.root / 'primary-inventory.json'))
+        entry = {key: self.entry[key] for key in ('bytes', 'sha256')}
+        replies = [response(dict(schema=p.SCHEMA, origin=best['origin'], files={}, errors={'/file': 'Missing CORS'})),
+                   response(dict(schema=p.SCHEMA, origin=primary['origin'], files={'/games/th07/th07.data': entry}, errors={}))]
+        config = dict(catalog=str(self.catalog), origins=self.config['origins'], report=str(self.root / 'routes.json'), nodes=[best, primary])
+        with patch.object(p, 'request', side_effect=replies):
+            result = p.routes(config)
+        self.assertEqual(p.read(best['output']), {})
+        self.assertEqual(len(p.read(primary['output'])), 1)
+        self.assertTrue(result[0]['error'])
+        self.assertEqual(p.read(config['report'])['uncovered'], [])
+
+    def test_cached_edge_faults_are_withdrawn_and_recover_without_full_downloads(self):
+        from contextlib import contextmanager
+        import io
+        from types import SimpleNamespace
+        self.authority['files']['/games/th07/th07.data']['original'] = False
+        self.authority['catalogId'] = p.identity(self.authority['files'])
+        p.atomic(self.catalog, self.authority)
+        edge = dict(origin='https://edge.example', supportOnly=True, required=False,
+                    state=str(self.root / 'edge-state.json'), output=str(self.root / 'edge-inventory.json'))
+        primary = dict(origin=self.config['origin'], inventoryUrl='https://primary.example/receipt',
+                       state=str(self.root / 'primary-state.json'), output=str(self.root / 'primary-inventory.json'))
+        config = dict(catalog=str(self.catalog), origins=self.config['origins'], report=str(self.root / 'routes.json'),
+                      nodes=[edge, primary])
+        @contextmanager
+        def content(*args, **kwargs):
+            yield SimpleNamespace(status=200, read=io.BytesIO(b'game').read)
+        def inventory(source, *args):
+            return self.authority['files'], source is primary, None
+        with patch.object(p, 'node_inventory', side_effect=inventory), patch.object(p, 'check_http') as probe:
+            with patch.object(p, 'request', side_effect=content):
+                p.routes(config)
+            self.assertEqual(len(p.read(edge['output'])), 1)
+            for failure in ('404', 'Missing CORS', 'Duplicate CORS', 'Invalid Range'):
+                with patch.object(p, 'request', side_effect=AssertionError('full download repeated')):
+                    probe.side_effect = ValueError(failure)
+                    p.routes(config)
+                    self.assertEqual(p.read(edge['output']), {})
+                    self.assertEqual(len(p.read(primary['output'])), 1)
+                    probe.side_effect = None
+                    p.routes(config)
+                    self.assertEqual(len(p.read(edge['output'])), 1)
+
+    def test_authority_change_during_verification_aborts_publication(self):
+        def change(*args):
+            self.authority['releaseId'] = 'concurrent-release'
+            p.atomic(self.catalog, self.authority)
+        with patch.object(p, 'check_http', side_effect=change):
+            with self.assertRaises(RuntimeError):
+                p.node(self.config)
+        self.assertFalse(Path(self.config['output']).exists())
+
+    def test_protocol_verifier_rejects_missing_error_cors_and_bad_ranges(self):
+        self.cors.stop()
+        from email.message import Message
+        class Response:
+            def __init__(self, status, headers, body=b''):
+                self.status, self.headers, self.body = status, Message(), body
+                for k, v in headers.items(): self.headers[k] = v
+            def __enter__(self): return self
+            def __exit__(self, *args): pass
+            def read(self, size): return self.body[:size]
+        common = {'Access-Control-Allow-Origin': '*', 'Cross-Origin-Resource-Policy': 'cross-origin'}
+        def replies(error_headers=common, start='bytes 0-0/4'):
+            return [Response(206, {**common, 'Content-Range': start, 'Content-Length': '1',
+                                  'Access-Control-Expose-Headers': 'Content-Length,Content-Range,Accept-Ranges,ETag'}, b'g'),
+                    Response(200, {**common, 'Content-Length': '4', 'Accept-Ranges': 'bytes', 'ETag': 'v1'}),
+                    Response(204, {**common, 'Access-Control-Allow-Methods': 'GET,HEAD,OPTIONS',
+                                   'Access-Control-Allow-Headers': 'Range,If-Range'}),
+                    Response(416, {**error_headers, 'Content-Range': 'bytes */4'})]
+        with patch.object(p, 'request', side_effect=replies()):
+            p.check_http(self.config['origin'], '/games/th07/th07.data', {**self.entry, 'firstByte': b'g'}, self.config['origins'])
+        for responses in (replies(error_headers={}), replies(start='bytes 1-1/4')):
+            with patch.object(p, 'request', side_effect=responses), self.assertRaises(ValueError):
+                p.check_http(self.config['origin'], '/games/th07/th07.data', {**self.entry, 'firstByte': b'g'}, self.config['origins'])
+
+    def test_streamed_requests_reuse_the_connection(self):
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        ports = []
+        class Handler(BaseHTTPRequestHandler):
+            protocol_version = 'HTTP/1.1'
+            def do_GET(self):
+                ports.append(self.client_address[1])
+                self.send_response(200)
+                self.send_header('Content-Length', '1')
+                self.end_headers()
+                self.wfile.write(b'g')
+            def log_message(self, *args): pass
+        server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            for _ in range(2):
+                with self.real_request(f'http://127.0.0.1:{server.server_port}/file', 'https://play.example') as response:
+                    self.assertEqual(response.read(2), b'g')
+            self.assertEqual(len(set(ports)), 1)
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join()
+
+
+if __name__ == '__main__':
+    unittest.main()

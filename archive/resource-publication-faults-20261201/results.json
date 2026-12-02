@@ -1,0 +1,629 @@
+{
+  "verifiedAt": "2026-12-01T12:32:03.1910777Z",
+  "revision": "45ef0ccc3d9de88158fb683a74c44b3f9185c826",
+  "scope": "Production Best withdrawal and isolated CF failure injection. CF production objects and headers were unchanged.",
+  "production": {
+    "candidates": {
+      "one": 503,
+      "two": 25
+    },
+    "resourceCount": 528,
+    "bestDownloadCandidateRemoved": true,
+    "bestInventoryTimer": "disabled",
+    "uncovered": 0
+  },
+  "input": {
+    "path": "/games/th05/language/lang_zh-hans.zip",
+    "bytes": 21050,
+    "sha256": "f05a1c93332bab2a01ef261ad7d4a1e426d2a1b0e6e8daadfb9460812ed44cc5",
+    "original": false
+  },
+  "routes": [
+    {
+      "name": "baseline",
+      "exit": 0,
+      "requests": [
+        1,
+        1,
+        5
+      ],
+      "candidates": [
+        "best",
+        "primary129",
+        "cf"
+      ],
+      "nodes": [
+        {
+          "origin": "http://127.0.0.1:33331",
+          "resources": 1,
+          "checked": 0,
+          "missing": 0,
+          "error": null
+        },
+        {
+          "origin": "http://127.0.0.1:39231",
+          "resources": 1,
+          "checked": 0,
+          "missing": 0,
+          "error": null
+        },
+        {
+          "origin": "http://127.0.0.1:41311",
+          "resources": 1,
+          "checked": 1,
+          "missing": 0,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "best-file-deleted",
+      "exit": 0,
+      "requests": [
+        1,
+        1,
+        0
+      ],
+      "candidates": [
+        "primary129",
+        "cf"
+      ],
+      "nodes": [
+        {
+          "origin": "http://127.0.0.1:33331",
+          "resources": 0,
+          "checked": 0,
+          "missing": 1,
+          "error": null
+        },
+        {
+          "origin": "http://127.0.0.1:39231",
+          "resources": 1,
+          "checked": 0,
+          "missing": 0,
+          "error": null
+        },
+        {
+          "origin": "http://127.0.0.1:41311",
+          "resources": 1,
+          "checked": 0,
+          "missing": 0,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "best-file-restored",
+      "exit": 0,
+      "requests": [
+        1,
+        1,
+        0
+      ],
+      "candidates": [
+        "best",
+        "primary129",
+        "cf"
+      ],
+      "nodes": [
+        {
+          "origin": "http://127.0.0.1:33331",
+          "resources": 1,
+          "checked": 0,
+          "missing": 0,
+          "error": null
+        },
+        {
+          "origin": "http://127.0.0.1:39231",
+          "resources": 1,
+          "checked": 0,
+          "missing": 0,
+          "error": null
+        },
+        {
+          "origin": "http://127.0.0.1:41311",
+          "resources": 1,
+          "checked": 0,
+          "missing": 0,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "cf-warm-missing",
+      "exit": 0,
+      "requests": [
+        1,
+        1,
+        0
+      ],
+      "candidates": [
+        "best",
+        "primary129",
+        "cf"
+      ],
+      "nodes": [
+        {
+          "origin": "http://127.0.0.1:33331",
+          "resources": 1,
+          "checked": 0,
+          "missing": 0,
+          "error": null
+        },
+        {
+          "origin": "http://127.0.0.1:39231",
+          "resources": 1,
+          "checked": 0,
+          "missing": 0,
+          "error": null
+        },
+        {
+          "origin": "http://127.0.0.1:41311",
+          "resources": 1,
+          "checked": 0,
+          "missing": 0,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "cf-warm-bad-cors",
+      "exit": 0,
+      "requests": [
+        1,
+        1,
+        0
+      ],
+      "candidates": [
+        "best",
+        "primary129",
+        "cf"
+      ],
+      "nodes": [
+        {
+          "origin": "http://127.0.0.1:33331",
+          "resources": 1,
+          "checked": 0,
+          "missing": 0,
+          "error": null
+        },
+        {
+          "origin": "http://127.0.0.1:39231",
+          "resources": 1,
+          "checked": 0,
+          "missing": 0,
+          "error": null
+        },
+        {
+          "origin": "http://127.0.0.1:41311",
+          "resources": 1,
+          "checked": 0,
+          "missing": 0,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "cf-warm-duplicate-cors",
+      "exit": 0,
+      "requests": [
+        1,
+        1,
+        0
+      ],
+      "candidates": [
+        "best",
+        "primary129",
+        "cf"
+      ],
+      "nodes": [
+        {
+          "origin": "http://127.0.0.1:33331",
+          "resources": 1,
+          "checked": 0,
+          "missing": 0,
+          "error": null
+        },
+        {
+          "origin": "http://127.0.0.1:39231",
+          "resources": 1,
+          "checked": 0,
+          "missing": 0,
+          "error": null
+        },
+        {
+          "origin": "http://127.0.0.1:41311",
+          "resources": 1,
+          "checked": 0,
+          "missing": 0,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "cf-warm-bad-range",
+      "exit": 0,
+      "requests": [
+        1,
+        1,
+        0
+      ],
+      "candidates": [
+        "best",
+        "primary129",
+        "cf"
+      ],
+      "nodes": [
+        {
+          "origin": "http://127.0.0.1:33331",
+          "resources": 1,
+          "checked": 0,
+          "missing": 0,
+          "error": null
+        },
+        {
+          "origin": "http://127.0.0.1:39231",
+          "resources": 1,
+          "checked": 0,
+          "missing": 0,
+          "error": null
+        },
+        {
+          "origin": "http://127.0.0.1:41311",
+          "resources": 1,
+          "checked": 0,
+          "missing": 0,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "cf-warm-healthy",
+      "exit": 0,
+      "requests": [
+        1,
+        1,
+        0
+      ],
+      "candidates": [
+        "best",
+        "primary129",
+        "cf"
+      ],
+      "nodes": [
+        {
+          "origin": "http://127.0.0.1:33331",
+          "resources": 1,
+          "checked": 0,
+          "missing": 0,
+          "error": null
+        },
+        {
+          "origin": "http://127.0.0.1:39231",
+          "resources": 1,
+          "checked": 0,
+          "missing": 0,
+          "error": null
+        },
+        {
+          "origin": "http://127.0.0.1:41311",
+          "resources": 1,
+          "checked": 0,
+          "missing": 0,
+          "error": null
+        }
+      ]
+    },
+    {
+      "name": "cf-cold-missing",
+      "exit": 0,
+      "requests": [
+        1,
+        1,
+        1
+      ],
+      "candidates": [
+        "best",
+        "primary129"
+      ],
+      "nodes": [
+        {
+          "origin": "http://127.0.0.1:33331",
+          "resources": 1,
+          "checked": 0,
+          "missing": 0,
+          "error": null
+        },
+        {
+          "origin": "http://127.0.0.1:39231",
+          "resources": 1,
+          "checked": 0,
+          "missing": 0,
+          "error": null
+        },
+        {
+          "origin": "http://127.0.0.1:41311",
+          "resources": 0,
+          "checked": 1,
+          "missing": 1,
+          "error": "1 resources failed public verification"
+        }
+      ]
+    },
+    {
+      "name": "cf-cold-bad-cors",
+      "exit": 0,
+      "requests": [
+        1,
+        1,
+        2
+      ],
+      "candidates": [
+        "best",
+        "primary129"
+      ],
+      "nodes": [
+        {
+          "origin": "http://127.0.0.1:33331",
+          "resources": 1,
+          "checked": 0,
+          "missing": 0,
+          "error": null
+        },
+        {
+          "origin": "http://127.0.0.1:39231",
+          "resources": 1,
+          "checked": 0,
+          "missing": 0,
+          "error": null
+        },
+        {
+          "origin": "http://127.0.0.1:41311",
+          "resources": 0,
+          "checked": 1,
+          "missing": 1,
+          "error": "1 resources failed public verification"
+        }
+      ]
+    },
+    {
+      "name": "cf-cold-duplicate-cors",
+      "exit": 0,
+      "requests": [
+        1,
+        1,
+        2
+      ],
+      "candidates": [
+        "best",
+        "primary129"
+      ],
+      "nodes": [
+        {
+          "origin": "http://127.0.0.1:33331",
+          "resources": 1,
+          "checked": 0,
+          "missing": 0,
+          "error": null
+        },
+        {
+          "origin": "http://127.0.0.1:39231",
+          "resources": 1,
+          "checked": 0,
+          "missing": 0,
+          "error": null
+        },
+        {
+          "origin": "http://127.0.0.1:41311",
+          "resources": 0,
+          "checked": 1,
+          "missing": 1,
+          "error": "1 resources failed public verification"
+        }
+      ]
+    },
+    {
+      "name": "cf-cold-bad-range",
+      "exit": 0,
+      "requests": [
+        1,
+        1,
+        2
+      ],
+      "candidates": [
+        "best",
+        "primary129"
+      ],
+      "nodes": [
+        {
+          "origin": "http://127.0.0.1:33331",
+          "resources": 1,
+          "checked": 0,
+          "missing": 0,
+          "error": null
+        },
+        {
+          "origin": "http://127.0.0.1:39231",
+          "resources": 1,
+          "checked": 0,
+          "missing": 0,
+          "error": null
+        },
+        {
+          "origin": "http://127.0.0.1:41311",
+          "resources": 0,
+          "checked": 1,
+          "missing": 1,
+          "error": "1 resources failed public verification"
+        }
+      ]
+    },
+    {
+      "name": "cf-cold-healthy",
+      "exit": 0,
+      "requests": [
+        1,
+        1,
+        5
+      ],
+      "candidates": [
+        "best",
+        "primary129",
+        "cf"
+      ],
+      "nodes": [
+        {
+          "origin": "http://127.0.0.1:33331",
+          "resources": 1,
+          "checked": 0,
+          "missing": 0,
+          "error": null
+        },
+        {
+          "origin": "http://127.0.0.1:39231",
+          "resources": 1,
+          "checked": 0,
+          "missing": 0,
+          "error": null
+        },
+        {
+          "origin": "http://127.0.0.1:41311",
+          "resources": 1,
+          "checked": 1,
+          "missing": 0,
+          "error": null
+        }
+      ]
+    }
+  ],
+  "browser": {
+    "input": {
+      "path": "/games/th05/language/lang_zh-hans.zip",
+      "bytes": 21050,
+      "sha256": "f05a1c93332bab2a01ef261ad7d4a1e426d2a1b0e6e8daadfb9460812ed44cc5"
+    },
+    "cases": [
+      {
+        "name": "baseline",
+        "readable": true,
+        "status": 200,
+        "bytes": 21050,
+        "sha256": "f05a1c93332bab2a01ef261ad7d4a1e426d2a1b0e6e8daadfb9460812ed44cc5",
+        "range": null,
+        "etag": "\"f05a1c93332bab2a01ef261ad7d4a1e426d2a1b0e6e8daadfb9460812ed44cc5\"",
+        "cache": null
+      },
+      {
+        "name": "cache-hit-with-damaged-cors",
+        "readable": true,
+        "status": 200,
+        "bytes": 21050,
+        "sha256": "f05a1c93332bab2a01ef261ad7d4a1e426d2a1b0e6e8daadfb9460812ed44cc5",
+        "range": null,
+        "etag": "\"f05a1c93332bab2a01ef261ad7d4a1e426d2a1b0e6e8daadfb9460812ed44cc5\"",
+        "cache": null
+      },
+      {
+        "name": "range-and-if-range",
+        "readable": true,
+        "status": 206,
+        "bytes": 1,
+        "sha256": "5c62e091b8c0565f1bafad0dad5934276143ae2ccef7a5381e8ada5b1a8d26d2",
+        "range": "bytes 0-0/21050",
+        "etag": "\"f05a1c93332bab2a01ef261ad7d4a1e426d2a1b0e6e8daadfb9460812ed44cc5\"",
+        "cache": null
+      },
+      {
+        "name": "invalid-range",
+        "readable": true,
+        "status": 416,
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "range": "bytes */21050",
+        "etag": null,
+        "cache": null
+      },
+      {
+        "name": "missing",
+        "readable": true,
+        "status": 503,
+        "bytes": 11,
+        "sha256": "ca184496974204a0bd3fd4925e0540bc4b0df6fcc232994d29754272b7183812",
+        "range": null,
+        "etag": null,
+        "cache": null
+      },
+      {
+        "name": "head-of-missing-object",
+        "readable": true,
+        "status": 200,
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "range": null,
+        "etag": "\"f05a1c93332bab2a01ef261ad7d4a1e426d2a1b0e6e8daadfb9460812ed44cc5\"",
+        "cache": null
+      },
+      {
+        "name": "wrong-size",
+        "readable": true,
+        "status": 503,
+        "bytes": 19,
+        "sha256": "fb5af56775bae024e562994d3de7108b184f3a88342829252d18d607ebb16727",
+        "range": null,
+        "etag": null,
+        "cache": null
+      },
+      {
+        "name": "r2-exception",
+        "readable": false,
+        "error": "TypeError"
+      },
+      {
+        "name": "healthy",
+        "readable": true,
+        "status": 200,
+        "bytes": 21050,
+        "sha256": "f05a1c93332bab2a01ef261ad7d4a1e426d2a1b0e6e8daadfb9460812ed44cc5",
+        "range": null,
+        "etag": "\"f05a1c93332bab2a01ef261ad7d4a1e426d2a1b0e6e8daadfb9460812ed44cc5\"",
+        "cache": null
+      },
+      {
+        "name": "bad-cors",
+        "readable": false,
+        "error": "TypeError"
+      },
+      {
+        "name": "duplicate-cors",
+        "readable": false,
+        "error": "TypeError"
+      },
+      {
+        "name": "healthy",
+        "readable": true,
+        "status": 200,
+        "bytes": 21050,
+        "sha256": "f05a1c93332bab2a01ef261ad7d4a1e426d2a1b0e6e8daadfb9460812ed44cc5",
+        "range": null,
+        "etag": "\"f05a1c93332bab2a01ef261ad7d4a1e426d2a1b0e6e8daadfb9460812ed44cc5\"",
+        "cache": null
+      }
+    ],
+    "uncaughtWorkerErrors": [
+      "simulated R2 outage"
+    ]
+  },
+  "unchangedSync": {
+    "scenario": "same release after downstream object/header fault",
+    "exit": 0,
+    "stdout": "Edge release unchanged",
+    "withCloudflareCredentials": false,
+    "downstreamCheckRan": false,
+    "reason": "unchanged fingerprint returns before constructing the Cloudflare client or inspecting R2 objects"
+  },
+  "findings": [
+    "CF cached content identity skips subsequent missing-file, CORS and Range faults.",
+    "Worker normalizes cached CORS headers. Missing R2 objects produce readable 503 responses, but uncaught R2 exceptions produce browser TypeError.",
+    "Same-release edge sync exits before downstream inspection and does not repair remote drift."
+  ]
+}
