@@ -147,6 +147,7 @@ bool MsgPlayer::open(MsgFile& file, u32 entry_index, MsgHost& host, std::string&
     file_ = &file;
     host_ = &host;
     cursor_ = file.bytes() + file.entry(entry_index).offset;
+    cursor_index_ = 0;
     state_ = MsgDialogState{};
     state_.active = true;
     state_.entry = i32(entry_index);
@@ -200,6 +201,7 @@ bool MsgPlayer::step(const MsgAdvance& input) {
         const Flow flow = execute(opcode, cursor_ + 4, arg_bytes, input);
         if (flow == Flow::Blocked) return true;
         cursor_ += 4 + arg_bytes;
+        ++cursor_index_;
     }
     return state_.active;
 }
@@ -297,7 +299,8 @@ MsgPlayer::Flow MsgPlayer::execute(u8 opcode, const u8* args, u32 arg_bytes, con
         MsgLine line;
         line.text_cp932 = decoded;
         const u8* raw = reinterpret_cast<const u8*>(decoded.data());
-        line.text_utf8 = cp932_to_utf8(raw, u32(decoded.size()));
+        const bool utf8 = msg_has_utf8_marker(decoded);
+        line.text_utf8 = utf8 ? decoded.substr(kMsgUtf8Marker.size()) : cp932_to_utf8(raw, u32(decoded.size()));
 
         if (line_index_ == 0 && block_open_ == 0) {
             state_.lines.clear();
@@ -307,6 +310,11 @@ MsgPlayer::Flow MsgPlayer::execute(u8 opcode, const u8* args, u32 arg_bytes, con
         }
         line.block = state_.block;
         u32 len = u32(std::strlen(decoded.c_str()));
+        if (utf8) {
+            len = 0;
+            for (const unsigned char byte : line.text_utf8)
+                if ((byte & 0xc0) != 0x80) len += (byte & 0x80) ? 2 : 1;
+        }
         u32 align_width = len > 0 ? ((len * 8) & 0xfffffff0u) : 0;
         float calc_w = float(align_width) - 28.0f;
         if (calc_w > state_.bubble_width) {
@@ -393,6 +401,7 @@ MsgPlayer::Snapshot MsgPlayer::capture() const {
         const u8* base = file_->bytes();
         out.cursor_offset = u32(cursor_ - base);
     }
+    out.cursor_index = cursor_index_;
     out.state = state_;
     out.clock = clock_;
     out.line_index = line_index_;
@@ -411,6 +420,7 @@ void MsgPlayer::restore(const Snapshot& source) {
     cursor_ = nullptr;
     if (file_ && source.cursor_offset != Snapshot::kNoCursor && source.cursor_offset < file_->size())
         cursor_ = file_->bytes() + source.cursor_offset;
+    cursor_index_ = source.cursor_index;
     state_ = source.state;
     clock_ = source.clock;
     line_index_ = source.line_index;

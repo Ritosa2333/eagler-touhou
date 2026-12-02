@@ -330,6 +330,21 @@ TEST(replay_input_cursor) {
     CHECK_EQ(rate.current_slow_rate(), 55);
 }
 
+TEST(replay_input_uses_recorded_edges) {
+    th13::GameInput input;
+    input.update(1);
+    input.replay_update(9, 2, 4);
+    CHECK_EQ(input.held, 9u);
+    CHECK_EQ(input.previous, 1u);
+    CHECK_EQ(input.pressed, 2u);
+    CHECK_EQ(input.released, 4u);
+    CHECK_EQ(input.duration[0], 2u);
+    CHECK_EQ(input.duration[3], 1u);
+    input.update(1);
+    CHECK_EQ(input.pressed, 0u);
+    CHECK_EQ(input.released, 8u);
+}
+
 TEST(stage_header_preserved_raw) {
     th13::ReplayFile replay;
     if (!load_replay(replay)) {
