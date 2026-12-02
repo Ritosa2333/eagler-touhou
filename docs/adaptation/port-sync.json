@@ -1048,6 +1048,26 @@
               "note": "普通版与多人版对应接入平板默认渲染倍率和绘制前音频补充；保留两侧联机调度与呈现边界。"
             }
           ]
+        },
+        "native-device-audio": {
+          "paths": [
+            "web/cpp/sdl/AudioDevice.cpp",
+            "web/scripts/build-sdl-application.mjs"
+          ],
+          "base": "d3a1c855db8fc14371091500e26763f3a3fbbcea",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "c77b3329842c1b0ad834f29eb355a2144748b08e",
+              "source": "d3a1c855db8fc14371091500e26763f3a3fbbcea",
+              "targetHead": "d3a1c855db8fc14371091500e26763f3a3fbbcea",
+              "paths": [
+                "ports/th15-mp/web/cpp/sdl/AudioDevice.cpp",
+                "ports/th15-mp/web/scripts/build-sdl-application.mjs"
+              ],
+              "note": "成对接入 SDL 设备回调和共用流锁，锁外准备音乐，整批应用音效。多人观战静音、清队列与主音量受同一锁保护，Web 构建登记新增头文件依赖。Windows 269/272 组 PCM 与各自旧版相同，五轮设备供给通过，全目录其他监控独立维护。"
+            }
+          ]
         }
       }
     },
