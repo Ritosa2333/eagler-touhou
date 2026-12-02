@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 project(th12_runtime LANGUAGES CXX)
 
-option(TH12_BUILD_SDL_HOST "Build the shared SDL3 / GLES 3 application" OFF)
+option(TH12_BUILD_SDL_HOST "Build the shared SDL3 / GLES 3 application" ${EAGLER_BUILD_SDL_HOST})
 if(TH12_BUILD_SDL_HOST)
   enable_language(C)
 endif()
