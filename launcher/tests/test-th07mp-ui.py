@@ -191,22 +191,26 @@ def main() -> int:
         room_code = page.locator("#mpRoomCode").inner_text()
         assert f"mpRoom={room_code}" in page.url
         assert not page.locator(".game").first.is_visible()
-        assert page.locator("#mpLocalRoleLabel").inner_text() in ("灵梦 A", "灵梦 B", "魔理沙 A", "魔理沙 B", "咲夜 A", "咲夜 B")
-        assert "准备" not in page.locator("#mpLocalRoleLabel").inner_text()
-        assert "房主" not in page.locator("#mpLocalRoleLabel").inner_text()
+        seat_label = '[data-mp-seat="0"] .mp-seat-loadout'
+        assert page.locator(seat_label).inner_text().split(" (")[0] in ("灵梦 A", "灵梦 B", "魔理沙 A", "魔理沙 B", "咲夜 A", "咲夜 B")
         assert not page.locator("#mpRoomPlayerCount").is_disabled()
         assert page.locator("#mpStartGame").is_visible()
         assert page.locator("#mpRoomSettingsDrawer").is_visible()
         assert page.locator("#mpRoomSettings").is_hidden()
-        for _ in range(6):
-            if page.locator("#mpLocalRoleLabel").inner_text() == "魔理沙 B":
+        page.locator('[data-mp-seat="0"] .mp-seat-edit').click()
+        for _ in range(3):
+            if page.locator("#mpLoadoutField0").inner_text() == "魔理沙":
                 break
-            page.locator("#mpLoadoutNextSeat").click()
-        assert page.locator("#mpLocalRoleLabel").inner_text() == "魔理沙 B"
-        assert page.locator("#mpLocalRoleLabel").inner_text() != "魔理沙 B 未准备"
+            page.locator("#mpLoadoutField0Next").click()
+        if page.locator("#mpLoadoutField1").inner_text() != "[B] 激光":
+            page.locator("#mpLoadoutField1Next").click()
+        wait_for_text(page, "#mpLoadoutField1", "[B] 激光")
+        page.wait_for_function("selector => document.querySelector(selector)?.textContent.startsWith('魔理沙 B')", arg=seat_label)
 
         # Leaving P1 leaves the room alive but ownerless.
         page.locator("#mpStandUp").click()
+        if page.locator("#mpRoomPanel[open]").count():
+            page.locator("#mpRoomPanelClose").click()
         assert page.locator("#mpLocalPlayer").is_hidden()
         assert page.locator("#mpRoomPlayerCount").is_disabled()
         assert page.locator("#mpReady").is_hidden()
@@ -216,13 +220,17 @@ def main() -> int:
 
         # Any player may take P2, then move to P1 and become owner.
         page.locator('[data-mp-seat-drop="1"] button').click()
-        assert page.locator("#mpLocalRoleLabel").inner_text() in ("灵梦 A", "灵梦 B", "魔理沙 A", "魔理沙 B", "咲夜 A", "咲夜 B")
-        assert "未准备" not in page.locator("#mpLocalRoleLabel").inner_text()
+        page.wait_for_selector('[data-mp-seat="1"] .mp-seat-edit:visible')
+        assert "未准备" not in page.locator('[data-mp-seat="1"] .mp-seat-loadout').inner_text()
         page.locator("#mpReady").click()
         wait_for_text(page, "#mpReady", "已准备")
+        page.locator('[data-mp-seat="1"] .mp-seat-edit').click()
         page.locator("#mpStandUp").click()
+        if page.locator("#mpRoomPanel[open]").count():
+            page.locator("#mpRoomPanelClose").click()
         page.locator('[data-mp-seat-drop="0"] button').click()
-        assert "房主" not in page.locator("#mpLocalRoleLabel").inner_text()
+        page.wait_for_selector('[data-mp-seat="0"] .mp-seat-edit:visible')
+        assert "房主" not in page.locator(seat_label).inner_text()
         # Standing up relinquishes the ready state; re-arm it in the new seat.
         assert page.locator("#mpReady").inner_text() == "准备"
         page.locator("#mpReady").click()
@@ -242,7 +250,7 @@ def main() -> int:
         page.wait_for_function("window.__eaglerBoot?.done === true", timeout=30000)
         page.wait_for_selector("#mpRoomView:not([hidden])")
         assert page.locator("#mpRoomCode").inner_text() == room_code
-        assert "房主" not in page.locator("#mpLocalRoleLabel").inner_text()
+        assert "房主" not in page.locator(seat_label).inner_text()
         assert page.locator("#mpReady").inner_text() == "已准备"
         assert page.locator("#mpRoomPlayerCount").input_value() == "3"
         assert page.locator("#mpRoomDifficulty").input_value() == "5"

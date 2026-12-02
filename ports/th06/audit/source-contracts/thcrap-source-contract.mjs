@@ -109,16 +109,16 @@ if (unifontSha256 !== '7b62b50acbb186689dc30c446ce4367b87d79489e9907b83255f9fbe0
 if (!portableI18n.includes('#define TH_FONT_NAME "ＭＳ ゴシック"') ||
     !portableI18n.includes('#define TH_PRIMARY_FONT_FILENAME "msgothic.ttc"') ||
     !portableI18n.includes('#define TH_LOCALIZED_FONT_FILENAME "unifont.otf"')) {
-    throw new Error('TH06 must preserve MS Gothic for vanilla text and reserve GNU Unifont for localized text');
+    throw new Error('TH06 must preserve Ume Gothic for vanilla text and reserve GNU Unifont for localized text');
 }
 if (!portableCMake.includes('TH_UNIFONT_FILE') || !portableCMake.includes('unifont-15.1.05.otf') ||
     !portableCMake.includes('msgothic.ttc') || !portableCMake.includes('/unifont.otf')) {
-    throw new Error('TH06 build must keep the vanilla MS Gothic and localized/thprac Unifont resources distinct');
+    throw new Error('TH06 build must keep the vanilla Ume Gothic and localized/thprac Unifont resources distinct');
 }
 if (!portableTextHelper.includes('localized ? TH_LOCALIZED_FONT_FILENAME : TH_PRIMARY_FONT_FILENAME') ||
     !portableTextHelper.includes('const wchar_t *faceName = L"Unifont";') ||
     portableTextHelper.includes('NotoSans')) {
-    throw new Error('TH06 vanilla text must use MS Gothic while the localized GDI/SDL path uses GNU Unifont');
+    throw new Error('TH06 vanilla text must use Ume Gothic while the localized GDI/SDL path uses GNU Unifont');
 }
 const thpracFontBuilder = portableThpracImGui.slice(
     portableThpracImGui.indexOf('bool BuildLocaleFont'),

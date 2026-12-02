@@ -85,7 +85,7 @@ bool StageTransitionHost::begin(const StageTransitionContext& context,
     controlDestroyExisting_ = commit.action.destroyExisting;
     controlSessionArgument_ = commit.action.sessionArgument;
     const auto plan = planRouteHandoff(
-        {context.currentId, context.progress, context.gate74, context.message78});
+        {context.currentId, context.recordedRouteProgress.value_or(context.progress), context.gate74, context.message78});
     if (!plan) {
         return fail("stage transition route has no next stage", error);
     }
@@ -158,6 +158,7 @@ StageTransitionState StageTransitionHost::state() const {
     result.failed = !failure_.empty();
     result.currentId = context_.currentId;
     result.progress = context_.progress;
+    result.routingProgress = context_.recordedRouteProgress.value_or(context_.progress);
     result.nextId = nextId_;
     result.nextProgress = nextProgress_;
     if (control_) {

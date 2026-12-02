@@ -236,15 +236,15 @@ void syntheticCases() {
     const auto triple = synthetic({{88, 0, {356}}, {88, 0, {356}}, {63, 0, {}}});
     loaded(effects, triple);
     Handle oldest = 0;
-    for (int index = 0; index < 1024; ++index) {
+    for (int index = 0; index < 1365; ++index) {
         const auto handle = spawn(effects);
         if (index == 0) oldest = handle;
     }
-    check(effects.nodeCount() == 3072 && effects.rootCount() == 1024, "total-node plus owned-root budget accounting");
-    check(!effects.spawn(357, 0, 0, 0, 23, error) && error.find("budget") != std::string::npos &&
-          effects.nodeCount() == 3072 && effects.rootCount() == 1024,
-          "reserve delayed child capacity plus owned-root metadata before accepting another root");
-    check(effects.remove(oldest) && effects.nodeCount() == 3069 && effects.rootCount() == 1023,
+    check(effects.nodeCount() == 4095 && effects.rootCount() == 1365, "each root owns two children");
+    spawn(effects);
+    check(effects.nodeCount() == 4098 && effects.rootCount() == 1366,
+          "one cancellation can cross the native animation pool boundary with its children");
+    check(effects.remove(oldest) && effects.nodeCount() == 4095 && effects.rootCount() == 1365,
           "removal frees three Scene nodes and their reservation");
     spawn(effects);
     check(effects.clear() && effects.nodeCount() == 0 && effects.rootCount() == 0, "clear cannot retain resource metadata");
@@ -371,13 +371,43 @@ void unifiedSyntheticCases() {
     const std::vector<Instruction> hold{{63, 0, {}}};
     loaded(effects, synthetic({{88, 0, {356}}, {88, 0, {356}}, {63, 0, {}}}, randomLoop, 16,
                               {{83, hold}, {84, hold}, {175, hold}}));
-    for (int index = 0; index < 2048; ++index) tail(index % 2 ? 84 : 175, index % 2 ? 0 : 23);
-    check(effects.rootCount() == 2048 && effects.nodeCount() == 2048,
-          "childless root reservations cost one node plus one root record, not cancellation's four units");
-    check(!effects.spawn(83, 0, 0, 0, 0, error) && error.find("budget") != std::string::npos,
-          "unified mixed-root total budget remains4096");
-    check(effects.clear(), "unified budget cleanup");
+    for (int index = 0; index < 4096; ++index) tail(index % 2 ? 84 : 175, index % 2 ? 0 : 23);
+    const auto overflow = tail(83, 0);
+    check(effects.rootCount() == 4097 && effects.nodeCount() == 4097,
+          "mixed childless effects can share the native animation pool and its overflow");
+    check(effects.remove(overflow) && effects.rootCount() == 4096 && effects.nodeCount() == 4096,
+          "removing the overflow effect preserves the other owners");
+    check(effects.clear() && effects.rootCount() == 0 && effects.nodeCount() == 0, "unified pool cleanup");
+
     std::cout << "unified tail synthetic RNG ordering passed\n";
+}
+
+void sharedPrimaryCases() {
+    const std::vector<Instruction> randomLoop{{40, 0, {10000, 1000}, 1}, {3, 0, {0}}, {4, 1, {0, 0}}};
+    const auto bytes = synthetic({{40, 0, {10000, 1000}, 1}, {88, 1, {356}}, {63, 1, {}}}, randomLoop);
+    std::string error;
+    // Native skips a new tail child when the parent saved an empty link.
+    // A later VM from another service makes that child reachable this pass.
+    for (bool withLaterVm : {false, true}) {
+        th128::anm::PrimaryUpdateQueue primary;
+        CancellationEffects cancellation(&primary);
+        loaded(cancellation, bytes);
+        cancellation.setGameRandom([value = 0u]() mutable { return value++; });
+        const auto parent = spawn(cancellation);
+        int laterTicks = 0;
+        th128::anm::PrimaryUpdateQueue::Registration later;
+        if (withLaterVm)
+            later = primary.add([&laterTicks](std::string&) {
+                ++laterTicks;
+                return true;
+            }, false);
+        check(cancellation.tickPrimary(error), error);
+        const auto state = children(cancellation, parent).at(0).state;
+        check(laterTicks == int(withLaterVm), "registered VM from a different effect owner ticks once");
+        check(state.ticks == (withLaterVm ? 2 : 1) && state.integers[0] == (withLaterVm ? 2 : 1),
+              "a child born during the pass advances only when the saved successor reaches it");
+    }
+    std::cout << "shared primary saved-successor regression passed\n";
 }
 
 void unifiedActualCases(const Bytes& bytes) {
@@ -572,6 +602,7 @@ int main(int argc, char** argv) {
     check(argc == 2, "pass --synthetic, --throws or actual bullet.anm");
     if (std::string(argv[1]) == "--synthetic") syntheticCases();
     else if (std::string(argv[1]) == "--unified-synthetic") unifiedSyntheticCases();
+    else if (std::string(argv[1]) == "--shared-primary") sharedPrimaryCases();
     else if (std::string(argv[1]) == "--throws") exceptionCases();
     else actualCases(argv[1]);
 }

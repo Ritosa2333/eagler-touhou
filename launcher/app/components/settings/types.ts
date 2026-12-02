@@ -26,6 +26,7 @@ export interface ExternalMidiPort {
 export interface SettingsActions {
   confirm(decision: SettingsDecision): Promise<boolean>;
   file(action: SettingsFileAction, productId: ProductId): Promise<void>;
+  openGameDataImport?(): void;
   showAppleNotice(): void;
   feedback(message: string, status?: string): void;
   reportError(error: unknown): void;
@@ -34,6 +35,7 @@ export interface SettingsActions {
   keyboard?: KeyboardPreferences;
   th19Keyboard?: KeyboardPreferences;
   th075Keyboard?: KeyboardPreferences;
+  th075Gamepad?: GamepadMappingModel;
   th19Gamepad?: GamepadMappingModel;
   th09Local?:Th09LocalInput;
 }

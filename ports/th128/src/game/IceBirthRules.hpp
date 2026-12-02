@@ -14,7 +14,9 @@ inline constexpr std::uint32_t NativeClockSource = 0x4b6f58;
 struct Position {
     float x = 0, y = 0, z = 0;
 };
-std::optional<std::array<std::int32_t,2>> iceCell(Position position) noexcept;
+enum class IceCellPrecision { Extended, Single };
+std::optional<std::array<std::int32_t,2>> iceCell(
+    Position position, IceCellPrecision precision = IceCellPrecision::Extended) noexcept;
 
 struct Timer {
     std::int32_t previous = 0;
@@ -69,7 +71,8 @@ std::optional<SlotSelection> selectIceSlot(
     std::span<const std::int32_t> occupancy, std::uint32_t cursor) noexcept;
 std::optional<IceBirthPlan> prepareIceBirth(
     std::span<const std::int32_t> occupancy, std::uint32_t cursor,
-    const IceBirthInput& input, const IceObjectState& prior, bool linksDetached) noexcept;
+    const IceBirthInput& input, const IceObjectState& prior, bool linksDetached,
+    IceCellPrecision precision = IceCellPrecision::Extended) noexcept;
 
 enum class RequiredCallKind { AnimationEffect, PositionedSound };
 
@@ -95,6 +98,7 @@ struct ActivationIcePlan {
 };
 
 std::optional<ActivationIcePlan> planActivationIceBirth(
-    std::int32_t nativeFrozenPower, const Position& position) noexcept;
+    std::int32_t nativeFrozenPower, const Position& position,
+    IceCellPrecision precision = IceCellPrecision::Extended) noexcept;
 
 }

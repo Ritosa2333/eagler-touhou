@@ -129,6 +129,8 @@ const hostRuntimeModules = await localModuleClosure({
 const hostRuntimeFiles = [...new Set([...hostRuntimeRoots, ...hostRuntimeModules])];
 
 const mappedFiles = [
+  ["../common/fonts/msgothic.ttc", "shared/msgothic.ttc"],
+  ["../common/fonts/Umefont.LICENSE.html", "shared/Umefont.LICENSE.html"],
   ["config/eagler-touhou.config.example.json", "eagler-touhou.config.json"],
   ["host/bundle/package.json", "package.json"],
   ["host/bundle/package-lock.json", "package-lock.json"],

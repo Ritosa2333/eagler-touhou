@@ -34,5 +34,6 @@ export function resolveReleaseFeatures(environment: ReleaseFeatureEnvironment) {
 const releaseFeatures = resolveReleaseFeatures(import.meta.env ?? {});
 export const uiReviewEnabled = releaseFeatures.uiReviewEnabled;
 export const accountsEnabled = releaseFeatures.accountsEnabled;
+export const feedbackInboxEnabled = accountsEnabled && import.meta.env?.VITE_FEEDBACK_INBOX_ENABLED === 'true';
 export const listenTogetherEnabled = releaseFeatures.listenTogetherEnabled;
 export const isPreviewOnlyPage = releaseFeatures.isPreviewOnlyPage;

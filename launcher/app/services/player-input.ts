@@ -273,12 +273,12 @@ export function bindPlayerInput({
   const gamepad = createPlayerGamepad({
     runtime,
     model: session.gamepad,
+    th075Model: session.th075Gamepad,
     th19Model: session.th19Gamepad,
     th09Local: session.th09LocalInput,
     window,
     document,
-    playerOpen: () =>
-      session.getSnapshot().playerOpen && !editing() && !document.activeElement?.closest(keyboardUiSelector),
+    playerOpen: () => session.getSnapshot().playerOpen && !editing(),
   });
   let currentNative: ReturnType<typeof runtime.getMidiEventContext> = null,
     startedEpoch: number | null = null,
@@ -353,8 +353,8 @@ export function bindPlayerInput({
       if (message.event === 'first-frame' && runtime.getSnapshot().launched) touch.syncControls();
     });
   const unsubscribeLayout = session.touchLayout.subscribe(applyLayout);
-  const applyPc98SurfaceLayout = () => applySavedPlayerTouchLayout(player, safe, profile());
-  window.addEventListener('pc98-touch-surface-change', applyPc98SurfaceLayout);
+  const applyRoomTouchLayout = () => applySavedPlayerTouchLayout(player, safe, profile());
+  window.addEventListener('room-touch-surface-change', applyRoomTouchLayout);
   const reset = (event: Event) => {
     if (!runtime.getSnapshot().launched) return;
     event.preventDefault();
@@ -380,7 +380,7 @@ export function bindPlayerInput({
       unsubscribe();
       unsubscribeEvents();
       unsubscribeLayout();
-      window.removeEventListener('pc98-touch-surface-change', applyPc98SurfaceLayout);
+      window.removeEventListener('room-touch-surface-change', applyRoomTouchLayout);
       gamepad.dispose();
       keyboard.dispose();
       touch.dispose();

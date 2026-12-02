@@ -1,16 +1,19 @@
 import {fetchResource,isImportedResourceMode} from './resource-fetch.mjs';
+import {loadSharedFonts,uploadMenuText} from './runtime/shared-text.mjs';
 import {readWorldDrawRecords} from './runtime/world-presentation.mjs';
 import {mountWebInput} from './runtime/web-input.mjs';
 import {mountStageGamepad,mappedGamepadCodes,rawGamepadDirections,readBrowserGamepad} from './runtime/gamepad-input.mjs';
 import {getPageLaunchContext} from './runtime/page-launch-context.mjs';
-import {OriginalTitleDemoClock,originalTitleDemoInputs,originalTitleDemoLimit,originalStartupSignatureBank,showOriginalStartup,showOriginalTransition,bindOriginalDemoPlay,duckOriginalDemoMusic} from './runtime/original-title-scenes.mjs';
+import {OriginalTitleDemoClock,originalTitleDemoInputs,originalTitleDemoLimit,originalStartupSignatureBank,showOriginalStartup,showOriginalTransition,bindOriginalTransitionScene,bindOriginalDemoPlay,duckOriginalDemoMusic} from './runtime/original-title-scenes.mjs';
 import {musicOutput,musicOutputEnabled} from './runtime/music-output.mjs';
 import {localPlayerLaunch,writeLocalPlayerSettings} from './runtime/local-player-settings.mjs';
 import {bindGameAudioMix,applyGameAudioMix} from './runtime/game-audio-mix.mjs';
 import {mountLocalPlayerTools} from './runtime/local-player-tools.mjs';
 import {mountLocalBindings} from './runtime/local-input-bindings.mjs';
 import {mountThprac128Menu} from './runtime/thprac128-menu.mjs';
-import {createThprac128Tools,Thprac128LogicClock,Thprac128Settings,mountThprac128ToolsPanel,validateThprac128Speed} from './runtime/thprac128-tools.mjs';
+import {createThpracImGui} from './runtime/thprac-imgui.mjs';
+import {mountThprac128ToolsPanel} from './runtime/thprac128-imgui-panels.mjs';
+import {createThprac128Tools,Thprac128LogicClock,Thprac128Settings,validateThprac128Speed} from './runtime/thprac128-tools.mjs';
 import {createThprac128Recorder} from './runtime/thprac128-recording.mjs';
 import {readThprac128Replay,Thprac128ReplayPlayback,practiceReplayMatchesRuntime} from './runtime/thprac128-replay.mjs';
 
@@ -170,7 +173,7 @@ function requestNormalExtraStart() {
   throw error;
 }
 
-function assertStageStartAllowed(stageId, difficulty, {debugExtra=false}={}) {
+function assertStageStartAllowed(stageId, difficulty, {debugExtra=false, replay=null}={}) {
   if (!Number.isInteger(stageId) || stageId < 1 || stageId > 16
       || !Number.isInteger(difficulty) || difficulty < 0 || difficulty > 4) {
     const error = new Error('Invalid stage/difficulty start request');
@@ -180,6 +183,7 @@ function assertStageStartAllowed(stageId, difficulty, {debugExtra=false}={}) {
   if (debugExtra && (stageId !== 16 || difficulty !== 4)) throw new Error('Debug EX requires original stage16/rank4');
   if (stageId === 16 || difficulty === 4) {
     if (debugExtra === true && stageId === 16 && difficulty === 4) return true;
+    if (stageId === 16 && difficulty === 4 && replay?.stageInitial?.().stage === 16) return true;
     requestNormalExtraStart();
   }
   return true;
@@ -888,15 +892,37 @@ function installCheckpointAdapter({
 }
 return {installCheckpointAdapter,checkpointFetch};
 })();
+function foregroundTimeout(callback, milliseconds){
+  let remaining=milliseconds,started=0,timer=null;
+  function stop(){
+    if(timer===null)return;
+    clearTimeout(timer);timer=null;
+    remaining-=performance.now()-started;
+  }
+  function update(){
+    stop();
+    if(document.hidden)return;
+    started=performance.now();
+    timer=setTimeout(()=>{
+      timer=null;
+      if(document.hidden)return;
+      cancel();
+      callback();
+    },Math.max(0,remaining));
+  }
+  function cancel(){stop();document.removeEventListener('visibilitychange',update);}
+  document.addEventListener('visibilitychange',update);
+  update();
+  return cancel;
+}
 async function loadingDeadline(operation, resource, cancel){
-  let timer;
+  let stop;
   try{return await Promise.race([operation,new Promise((resolve,reject)=>{
-    timer=setTimeout(()=>{reject(new Error(`本地资源读取超时：${resource}`));cancel?.();},15000);
-  })]);}finally{clearTimeout(timer);}
+    stop=foregroundTimeout(()=>{reject(new Error(`本地资源读取超时：${resource}`));cancel?.();},15000);
+  })]);}finally{stop();}
 }
 
 function startupFailure(problem){
-  document.querySelector('#loading').hidden=true;
   const selector=document.querySelector('#variant'),option=document.createElement('option');
   option.textContent='加载失败，请刷新重试';selector.replaceChildren(option);selector.disabled=true;
   const box=document.querySelector('#error');box.hidden=false;
@@ -941,7 +967,7 @@ const [renderer,draws,timing,inspector,sound]=await loadingDeadline(Promise.all(
 launcherContext?.signal.throwIfAborted();
 const {OwnedNativeTitleRecordStore,nativeRouteScorePacket,originalResultModel,originalResultPacket,persistOwnedNativeScoreCapture}=sound;
 const {OwnedPracticeSpellMedalStore,nativeSpellMedalFlags,SPELL_MEDAL_CARDS}=sound;
-const {WebGlRenderer}=renderer,{OriginalPresentationFPS,originalFPSDraws,originalFPSText,decodeDrawBuffer,orderDrawLayers,messageTextLayout,loadOriginalStageTextBank,drawOriginalStageText,loadOriginalHelpPage,splitOriginalMenuDraws,originalHelpPagePins,loadOriginalMainMusicRasters,disposeOriginalMainMusicRasters,uploadOriginalMainMusicRequest,decodeOriginalMainMusicPNG,loadOriginalResultFont,uploadOriginalResultTextRequest}=draws,{FrameStepper,WorldPresentationInterpolator,renderInterpolationPhase}=timing,
+const {WebGlRenderer}=renderer,{OriginalPresentationFPS,originalFPSDraws,originalFPSText,decodeDrawBuffer,orderDrawLayers,messageTextLayout,loadOriginalStageTextBank,drawOriginalStageText,loadOriginalHelpPage,splitOriginalMenuDraws,originalHelpPagePins}=draws,{FrameStepper,WorldPresentationInterpolator,renderInterpolationPhase}=timing,
   {safeAssetUrl}=inspector,{GameSoundQueue,StageMusic,OriginalPauseController,MenuAudioGate,OwnedMenuSoundLedger,consumeMenuSoundWindow,OwnedReplayStore,originalReplayPreviewPacket,originalReplayNameContextPacket,OwnedLastNameFieldStore,originalNameProfilePacket,OriginalMainMenuController,OriginalMainSettingsStore,OriginalTitleAudio,TitleSoundWindowConsumer,OwnedReplayPlayback,clearOwnedWebSaveData}=sound,{parseStd,StageBackground}=renderer;
 if([WebGlRenderer,decodeDrawBuffer,orderDrawLayers,FrameStepper,WorldPresentationInterpolator,renderInterpolationPhase,OriginalPresentationFPS,originalFPSDraws,originalFPSText,safeAssetUrl,GameSoundQueue,StageMusic].some(value=>typeof value!=='function')){
   throw new Error('运行页依赖接口不完整，请重启本地预览服务后刷新。');
@@ -971,26 +997,24 @@ function syncThpracRouteMenu(snapshot){
  if(!thpracRouteShown&&thpracSettings.enabled&&practiceMenu&&!menu.launching&&!state.handoff&&!state.pendingCarryToken&&!state.nativePausePending&&!state.replayPlayback){thpracRouteShown=true;void practiceMenu.open({route:true});}
  if(practiceMenu?.isOpen){if(Number.isInteger(state.thpracRouteTarget)&&state.thpracRouteTarget!==snapshot.selection){const code=(state.thpracRouteTarget-snapshot.selection+4)%4===1?'ArrowRight':'ArrowLeft';handleNativeTitleKey(code);state.mainController?.keyUp(code);}else{state.thpracRouteTarget=null;practiceMenu.syncRoute(snapshot.selection,menu.difficulty);}}
 }
-function scaleThpracViewport(){
- const screen=find('#gameViewport'),layer=find('#thprac-layer');if(!screen||!layer)return;
- const update=()=>{const scale=screen.clientWidth/640;layer.style.setProperty('--thprac-scale',String(scale));layer.style.setProperty('--thprac-surface-w',screen.clientWidth+'px');layer.style.setProperty('--thprac-surface-h',480*scale+'px');};update();
- const observer=new ResizeObserver(update);observer.observe(screen);window.addEventListener('pagehide',()=>observer.disconnect(),{once:true});
-}
-
 function inheritThpracTools(selection){
  const prior=state.stageSelection,tools=state.thpracTools;
+ if(!selection.thprac&&!prior?.thprac&&tools&&!state.replayPlayback){
+  selection.thpracRestartTools={mask:tools.snapshot().mask};return selection;
+ }
  const origin=prior?.thpracOrigin??prior?.thprac;
  if(!selection.thprac||!origin||!tools||state.replayPlayback||selection.thprac.difficulty!==origin.difficulty||JSON.stringify(selection.thprac.params)!==JSON.stringify(origin.params))return selection;
  const s=tools.snapshot();selection.thpracRestartTools={mask:s.mask,speed:tools.speedFor(s.frame)};
  if((s.mask&64)&&JSON.stringify(selection.thprac.params)===JSON.stringify(prior.thprac.params))selection.thpracRetainFrom=prior;return selection;
 }
 function handleThpracToolKey(event){
- if(!['Backspace','F1','F2','F3','F4','F5','F6','F7','F12'].includes(event.code)||!state.active||state.launcherExited||state.thpracUIEnabled===false)return false;
+ if(!['Backspace','Tab','F1','F2','F3','F4','F5','F6','F7','F8','F12'].includes(event.code)||!state.active||state.launcherExited||state.thpracUIEnabled===false)return false;
  event.preventDefault();if(event.repeat)return true;
  if(event.code==='Backspace'||event.code==='F12'){state.webInput?.cancelTouch?.();void thpracToolsPanel?.open(event.code==='F12');return true;}
+ if(event.code==='Tab'||event.code==='F8'){thpracToolsPanel?.toggleInfo();return true;}
  if(state.replayPlayback)return true;
- const tools=state.thpracTools??state.thpracDraftOwner;if(!tools)return true;
- try{const bit=1<<(Number(event.code.slice(1))-1);tools.setMask(tools.snapshot().mask^bit);syncThpracToolMusic();thpracToolsPanel?.refresh();}
+ const tools=state.thpracTools??(!state.worldMode?state.thpracDraftOwner:null);if(!tools||state.normalPostrun||state.endingHost)return true;
+ try{const bit=1<<(Number(event.code.slice(1))-1);tools.setMask(tools.snapshot().mask^bit);syncThpracToolMusic();}
  catch(e){status(e.message);}return true;
 }
 function syncThpracToolMusic(){
@@ -1002,11 +1026,121 @@ function practiceLogicRate(){
  if(state.replayPlayback){if(state.pressed.has('ControlLeft'))return speed.fast===21?15360:speed.fast*60;if(state.pressed.has('ShiftLeft')||state.pressed.has('ShiftRight'))return speed.slow;}
  return speed.fps;
 }
+let thpracUi = null, thpracUiPending = null, thpracUiFailed = false;
+const thpracUiInput = new AbortController();
+let thpracPointer = null, thpracVisible = false, thpracInputCaptured = false;
+const thpracContacts = new Set();
+function thpracPoint(clientX, clientY) {
+ const rect=find('#game').getBoundingClientRect(),scale=Math.min(rect.width/640,rect.height/480);
+ return [(clientX-rect.left-(rect.width-640*scale)/2)/scale,(clientY-rect.top-(rect.height-480*scale)/2)/scale];
+}
+function cancelThpracPointer() {
+ thpracContacts.clear();thpracPointer=null;thpracUi?.pointer('cancel',-1000,-1000);
+}
+function routeThpracPointer(type,id,x,y) {
+ if(type==='down') {
+  const modal=practiceMenu?.isOpen||thpracToolsPanel?.isOpen;
+  if(!modal&&!(thpracToolsPanel?.visible&&thpracUi?.hit(x,y)))return false;
+  thpracContacts.add(id);
+  if(thpracPointer===null)thpracPointer=id;
+ }
+ if(!thpracContacts.has(id))return false;
+ if(thpracPointer===id){thpracUi?.pointer(type,x,y);if(type==='up'||type==='cancel')thpracPointer=null;}
+ if(type==='up'||type==='cancel')thpracContacts.delete(id);
+ return true;
+}
+function bindThpracPointers() {
+ const viewport=find('#gameViewport'), signal=thpracUiInput.signal;
+ const surface=viewport.closest('.screen')??viewport;
+ let suppressClick=false;
+ for(const [event,type] of [['pointerdown','down'],['pointermove','move'],['pointerup','up'],['pointercancel','cancel'],['lostpointercapture','cancel']]) {
+  surface.addEventListener(event,e=>{
+   if(type==='down'&&e.button!==0)return;
+   const [x,y]=thpracPoint(e.clientX,e.clientY);
+   if(type==='down'){
+    if(e.isPrimary!==false)suppressClick=false;
+    if(e.target.closest?.('#touchEscape,#touchThpracBackspace,#player-help,#player-settings,#touchWindowsRoot'))return;
+    if(!viewport.contains(e.target)&&!thpracUi?.hit(x,y))return;
+   }
+   const handled=routeThpracPointer(type,e.pointerId,x,y);
+   if(!handled){if(type==='move'&&e.pointerType==='mouse'&&thpracPointer===null)thpracUi?.pointer(type,x,y);return;}
+   if(type==='down'){
+    if(e.isPrimary!==false)suppressClick=true;
+    try{surface.setPointerCapture?.(e.pointerId);}catch{}
+   }
+   e.preventDefault();e.stopImmediatePropagation();
+  },{capture:true,passive:false,signal});
+ }
+ surface.addEventListener('click',event=>{
+  if(!suppressClick||event.detail===0)return;
+  suppressClick=false;event.preventDefault();event.stopImmediatePropagation();
+ },{capture:true,signal});
+ viewport.addEventListener('wheel',event=>{
+  const [x,y]=thpracPoint(event.clientX,event.clientY);
+  if(!thpracUi?.hit(x,y))return;
+  thpracUi.wheel(x,y,-Math.sign(event.deltaY));event.preventDefault();event.stopImmediatePropagation();
+ },{capture:true,passive:false,signal});
+ window.addEventListener('blur',()=>{cancelThpracPointer();thpracUi?.clearKeys();},{signal});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelThpracPointer();thpracUi?.clearKeys();}},{signal});
+}
+function renderThpracUi() {
+ const show=practiceMenu?.isOpen||thpracToolsPanel?.visible;
+ if(!show&&!thpracVisible)return;
+ if(!thpracUi&&!thpracUiPending&&!thpracUiFailed){
+  thpracUiPending=createThpracImGui(find('#thprac-imgui'),{signal:thpracUiInput.signal}).then(ui=>{thpracUi=ui;}).catch(reason=>{
+   if(thpracUiInput.signal.aborted)return;
+   thpracUiFailed=true;thpracToolsPanel?.close();practiceMenu?.close();
+   console.error('TH128 ImGui initialization failed',reason);status(reason.message);
+  });
+ }
+ if(!thpracUi)return;
+ thpracVisible=!!show;
+ try{
+  thpracUi.frame({practice:!!practiceMenu?.isOpen,mobile:thpracToolsPanel.mobile,mobileVisible:thpracToolsPanel.mobileVisible},ui=>{
+   thpracToolsPanel.render(ui,state.active&&!state.launcherExited&&!practiceMenu.isOpen);
+   practiceMenu.render(ui);
+  });
+ }catch(reason){
+  thpracUiFailed=true;thpracToolsPanel.close();practiceMenu.close();thpracUi.dispose();thpracUi=null;
+  console.error('TH128 ImGui rendering failed',reason);status(reason.message);
+ }
+}
+function publishThpracPanels(){
+ const practice=practiceMenu?.isOpen===true,advanced=thpracToolsPanel?.isOpen===true;
+ if(thpracInputCaptured!==(practice||advanced)){
+  thpracInputCaptured=practice||advanced;state.webInput?.setOverlayActive?.(thpracInputCaptured);
+ }
+ document.documentElement.dataset.browserPracticeOpen=String(advanced||practice);
+ document.documentElement.dataset.th128TouchPanels=String(thpracToolsPanel?.overlayOpen===true);
+ if(launcherContext)window.dispatchEvent(new CustomEvent('eagler-thprac-menu',{detail:{
+  open:practice||advanced,practice,mobile:thpracToolsPanel?.overlayOpen===true
+ }}));
+}
 function installThpracToolPanel(){
- if(thpracToolsPanel)return;thpracToolsPanel=mountThprac128ToolsPanel({root:find('#thprac-tool-ui'),getOwner:()=>state.thpracTools??thpracDraftOwner,getLocale:()=>thpracSettings.locale,
-  onOpen:advanced=>{state.webInput?.setOverlayActive?.(advanced);if(!advanced)return;state.thpracToolsPaused=state.paused;state.paused=true;state.pressed.clear();worldMovementInput(0,763);clock.reset();thpracLogicClock.reset();refreshOpenPracticeReplay();},
-  onClose:advanced=>{state.webInput?.setOverlayActive?.(false);if(!advanced)return;if(state.active&&!menu.pauseOpen&&!document.hidden){state.paused=state.thpracToolsPaused===true;}clock.reset();thpracLogicClock.reset();find('#game')?.focus();},
-  onChange:()=>{syncThpracToolMusic();clock.reset();thpracLogicClock.reset();}
+ if(thpracToolsPanel)return;
+ thpracToolsPanel=mountThprac128ToolsPanel({getOwner:advanced=>{
+  if(state.normalPostrun||state.endingHost)return null;
+  if(!state.worldMode||advanced&&!state.stageSelection?.thprac)return thpracDraftOwner;
+  return state.thpracTools??null;
+ },getLocale:()=>thpracSettings.locale,
+  onOpen:()=>{state.thpracToolsPaused=state.paused;state.paused=true;releaseGameInput();clock.reset();thpracLogicClock.reset();publishThpracPanels();},
+  onClose:()=>{if(state.active&&!menu.pauseOpen&&!document.hidden)state.paused=state.thpracToolsPaused===true;clock.reset();thpracLogicClock.reset();publishThpracPanels();find('#game')?.focus();},
+  onChange:()=>{syncThpracToolMusic();publishThpracPanels();},
+  getStatus:()=>state.worldMode ? state.worldSnapshot?.practiceTracker??null : null,
+  getKeyState:()=>state.worldMode&&state.worldSnapshot ? {frame:state.worldSnapshot.frame,held:state.thpracHeldInput??0} : null,
+  onInputSettings:({disableX,disableC,disableZ,disableShift,forceShift})=>{
+   state.thpracBlockedInputs=(disableX?2|(disableC?512:0):0)|(disableZ?1:0)|(disableShift?8:0);
+   state.thpracForcedInputs=forceShift?8:0;
+  },
+  openPractice:()=>practiceMenu?.open(),
+  getReplay:()=>({rows:state.thpracReplayRows,canSave:!!state.thpracRecorder&&!state.replayPlayback,canWatch:!state.replayPlayback}),
+  refreshReplay:refreshThpracReplaySlots,saveReplay:saveThpracReplayFromMenu,watchReplay:async slot=>{
+   thpracToolsPanel.close();await watchThpracReplayFromMenu(slot);
+  },openWebsite:url=>window.open(url,'_blank','noopener'),loadLicense:async()=>{
+   const response=await fetch(new URL('licenses/thprac-mit.txt',import.meta.url));
+   if(!response.ok)throw new Error('TH128 thprac license could not be loaded');
+   return response.text();
+  },
  });
 }
 
@@ -1038,7 +1172,7 @@ function captureHighFramerateWorld(){
   highFramerateRaw=raw;return captured;
 }
 function readNativeWorldPresentation(){
-  const module=state.module,records=state.extraPresentation?.draws??(typeof readWorldDrawRecords==='function'?readWorldDrawRecords(module,{fastNumbers:true}):JSON.parse(module.UTF8ToString(module._th128_world_bullet_draws())));
+  const module=state.module,records=state.extraPresentation?.draws??(typeof readWorldDrawRecords==='function'?readWorldDrawRecords(module,{fastNumbers:true,reuseRings:true}):JSON.parse(module.UTF8ToString(module._th128_world_bullet_draws())));
   const drawError=module.UTF8ToString(module._th128_world_bullet_draw_error());if(drawError)throw new Error(drawError);
   const stageError=stageIntroDrawFailure(module);if(stageError)throw new Error(stageError);
   const world=JSON.parse(module.UTF8ToString((module._th128_world_presentation_state??module._th128_world_state)()));
@@ -1054,6 +1188,29 @@ function worldPresentationForDraw(){
   if(!highFramerateEligible())return readNativeWorldPresentation();
   if(!highFramerateOwnerMatches()||!highFramerateRaw)captureHighFramerateWorld();
   return highFramerateRaw;
+}
+// The old HUD and front82 survive the original STD swap. The loading ANM runs
+// on its own clock, so presenting an accelerated frame must catch up its children.
+function replayTransitionView(world,records,background){
+  const selection=state.stageSelection;
+  if(!selection?.transitionAnimation||!state.replayPlayback)return {records,background};
+  const elapsed=world.stageTransition?.elapsed??0,carry=selection.handoffPresentation;
+  let loading=null,age=0;
+  if(world.stageTransition?.settlementDone){
+    age=elapsed;
+    loading=selection.loadingAnimation??={scene:bindOriginalTransitionScene(selection.transitionAnimation,384,392),ticks:0};
+  }else if(carry){
+    if(world.frame<=10){
+      loading=carry.loading??={scene:bindOriginalTransitionScene(selection.transitionAnimation,384,392),ticks:0};
+      age=carry.elapsed+world.frame;
+      background={geometry:()=>[],clearRgb:carry.fog};
+    }else{delete selection.handoffPresentation;}
+  }
+  if(loading){
+    while(loading.ticks<age){loading.scene.step();++loading.ticks;}
+    records=records.concat(loading.scene.draws());
+  }
+  return {records,background};
 }
 function highFramerateWorldView(world,records,alpha=1){
   const current={records,background:state.background,interpolated:false};
@@ -1228,7 +1385,7 @@ function syncGameplayFrameUI(snapshot=state.worldSnapshot){
   for(const selector of ['#game-frame-indicator','#runtime-overlay-frame']){
     const node=find(selector);if(!node)continue;
     if(node.textContent!==details.text)node.textContent=details.text;
-    node.dataset.status=details.status;
+    if(node.dataset.status!==details.status)node.dataset.status=details.status;
   }
   return details;
 }
@@ -1317,7 +1474,6 @@ function debugThirdStageSelection(route){
 }
 
 function syncDebugStageJumpControls(){
-  practiceMenu?.refresh();
   const select=find('#debug-stage-select'),button=find('#debug-stage-start'),note=find('#debug-stage-status');
   if(!select||!button)return;
   const ready=debugRespawnSupported()&&!!state.stageCatalog&&find('#variant')?.disabled!==true;
@@ -1410,31 +1566,29 @@ async function thpracReplayResourceIdentity(module,byteCache){
  return Object.freeze({coreSHA256,resourceSHA256});
 }
 async function refreshThpracReplaySlots(){
- const select=find('#thprac-replay-slot');if(!select)return;
  const module=state.module,action=state.action,selection=state.stageSelection;
  const rows=await (state.replayStore??=new OwnedReplayStore()).observe();
  if(module!==state.module||action!==state.action||selection!==state.stageSelection||state.launcherExited)return;
- const prior=select.value;select.replaceChildren(...rows.map((row,slot)=>{const o=document.createElement('option');o.value=String(slot);o.textContent='No.'+String(slot+1).padStart(2,'0')+(row?' · '+(row.source==='thprac-rpy'?'thprac':'Replay'):' · —');return o;}));select.value=/^(?:[0-9]|1[0-9]|2[0-4])$/.test(prior)?prior:'0';state.thpracReplayRows=rows;
- find('#thprac-replay-overwrite').checked=false;find('#thprac-replay-save').disabled=!state.thpracRecorder||!!state.replayPlayback;find('#thprac-replay-watch').disabled=!!state.replayPlayback;
+ state.thpracReplayRows=rows;
 }
-async function saveThpracReplayFromMenu(){
+async function saveThpracReplayFromMenu({slot,name:nameText,overwrite}){
  const owner=state.thpracRecorder,module=state.module,action=state.action,selection=state.stageSelection;
  if(!owner||!selection?.thprac||state.replayPlayback||state.thpracReplaySaving)throw new Error('Practice recording owner unavailable or busy');
- const slot=Number(find('#thprac-replay-slot').value),observed=state.thpracReplayRows?.[slot];
- if(!Number.isInteger(slot)||slot<0||slot>24)throw new Error('Practice Replay slot outside25entries');
- if(observed&&!find('#thprac-replay-overwrite').checked)throw new Error('请先确认覆盖所选录像槽');
- const nameText=find('#thprac-replay-name').value;if(!/^[\x20-\x7e]{1,8}$/.test(nameText))throw new Error('练习录像姓名须为1..8个ASCII字符');
+ const observed=state.thpracReplayRows?.[slot];
+ if(!Number.isInteger(slot)||slot<0||slot>24)throw new Error('Practice Replay slot outside 25 entries');
+ if(observed&&!overwrite)throw new Error('请先确认覆盖所选录像槽');
+ if(!/^[\x20-\x7e]{1,8}$/.test(nameText))throw new Error('练习录像姓名须为 1–8 个 ASCII 字符');
  const name=new TextEncoder().encode(nameText.padEnd(8,' ')),current=()=>owner===state.thpracRecorder&&module===state.module&&action===state.action&&selection===state.stageSelection&&!state.launcherExited;
  state.thpracReplaySaving=true;
- try{const bytes=owner.capture(BigInt(Math.floor(Date.now()/1000)),name),store=state.replayStore??=new OwnedReplayStore();const saved=await store.saveThprac(slot,bytes,{expectedDigest:observed?.digest??null,isCurrent:current});
+ try{const bytes=owner.capture(BigInt(Math.floor(Date.now()/1000)),name),store=state.replayStore??=new OwnedReplayStore();await store.saveThprac(slot,bytes,{expectedDigest:observed?.digest??null,isCurrent:current});
   if(!current())throw new DOMException('Practice save owner exited','AbortError');
-  await refreshThpracReplaySlots();find('#thprac-replay-status').textContent='练习录像已保存 No.'+String(slot+1).padStart(2,'0')+' · 参数/完整RPY已回读';return saved;
+  await refreshThpracReplaySlots();return '练习录像已保存 No.'+String(slot+1).padStart(2,'0');
  }finally{state.thpracReplaySaving=false;}
 }
-async function watchThpracReplayFromMenu(slotOverride=null){
+async function watchThpracReplayFromMenu(slot,selectedRow){
  if(menu.launching||state.handoff||state.thpracReplaySaving||state.replayPlayback)throw new Error('Replay playback owner is busy');
- const slot=slotOverride===null?Number(find('#thprac-replay-slot').value):slotOverride,store=state.replayStore??=new OwnedReplayStore(),module=state.module,action=state.action;
- const row=(await store.observe())[slot];if(!row?.bytes||row.digest!==await store.hash(row.bytes))throw new Error('所选练习录像为空或文件SHA不符');
+ const store=state.replayStore??=new OwnedReplayStore(),module=state.module,action=state.action;
+ const row=selectedRow??(await store.observe())[slot];if(!row?.bytes||row.digest!==await store.hash(row.bytes))throw new Error('所选练习录像为空或文件SHA不符');
  const metadata=readThprac128Replay(row.bytes);if(!metadata)throw new Error('所选录像不是带TH128 thprac参数的练习录像');
  if(module!==state.module||action!==state.action||state.launcherExited)throw new DOMException('Practice replay page changed','AbortError');
  const owner=new Thprac128ReplayPlayback(row.bytes,slot),next=owner.firstSelection(),selection=thpracStageSelection(next.thprac).selection;
@@ -1442,17 +1596,9 @@ async function watchThpracReplayFromMenu(slotOverride=null){
  try{await startLaunch(selection,'route');if(state.replayPlayback!==owner||lastCheckWorldError||state.stageSelection!==selection||!state.worldMode)throw new Error(lastCheckWorldError||'Practice replay did not adopt its recorded stage');return owner;}
  catch(error){if(state.replayPlayback===owner){try{owner.cancel();}catch{}state.replayPlayback=null;state.active=false;state.paused=true;}throw error;}
 }
-function refreshOpenPracticeReplay(){
- if(find('#thprac-web-controls')?.open)refreshThpracReplaySlots().catch(error=>{find('#thprac-replay-status').textContent=String(error.message??error);});
-}
-function installThpracReplayControls(){
- const controls=find('#thprac-web-controls');
- controls?.addEventListener('toggle',refreshOpenPracticeReplay);
- for(const [id,run]of [['#thprac-replay-save',saveThpracReplayFromMenu],['#thprac-replay-watch',watchThpracReplayFromMenu]])find(id)?.addEventListener('click',()=>{run().catch(error=>{find('#thprac-replay-status').textContent=String(error.message??error);});});
-}
 function installPracticeMenu(){
- if(practiceMenu)return practiceMenu;installThpracToolPanel();scaleThpracViewport();
- practiceMenu=mountThprac128Menu({root:find('#practice-menu'),settings:thpracSettings,
+ if(practiceMenu)return practiceMenu;installThpracToolPanel();bindThpracPointers();
+ practiceMenu=mountThprac128Menu({settings:thpracSettings,
   getAvailability:()=>({
    ready:!state.launcherExited&&thprac128RuntimeSupported(state.module)&&!!state.stageCatalog&&find('#variant')?.disabled!==true,
    busy:state.restartSealing||menu.launching||state.handoff||!!state.pendingCarryToken||!!state.nativePausePending||!!state.normalPostrun||!!state.endingHost||state.endingLoading||!!state.replayPlayback,
@@ -1461,11 +1607,16 @@ function installPracticeMenu(){
   }),
   onRouteKey:code=>{handleNativeTitleKey(code);state.mainController?.keyUp(code);},
   onRouteChange:selection=>{if(selection>=0&&selection<4)state.thpracRouteTarget=selection;},
+  onOpen:()=>{releaseGameInput();renderThpracUi();},
+  onVisibilityChange:publishThpracPanels,
   onCancel:()=>{if(!state.worldMode&&menu.page==='route'){thpracRouteShown=true;state.paused=false;clock.reset();resetHighFrameratePresentation();backNativePage();}},
   onFocusGame:()=>find('#game')?.focus(),launch:startThprac128Session
  });
- window.addEventListener('pagehide',()=>practiceMenu?.dispose(),{once:true});
+ window.addEventListener('pagehide',disposeThpracUi,{once:true});
  return practiceMenu;
+}
+function disposeThpracUi(){
+ practiceMenu?.dispose();thpracToolsPanel?.close();thpracUiInput.abort();thpracUi?.dispose();thpracUi=null;
 }
 function menuPageNodes(){return [...document.querySelectorAll('[data-menu-page]')];}
 function menuRows(page=menu.page){
@@ -1547,6 +1698,13 @@ function worldMovementInput(pressed=0,released=0){
   let holding=0;for(const [code,bit] of movementKeys)if(state.pressed.has(code)&&(state.shotMode||(bit&240)!==0))holding|=bit;
   if(gameplayXHeld())holding|=perfectFreezeXBit;
   if(!state.shotMode){pressed&=240;released&=240;}
+  else if (!state.normalPostrun&&!state.endingHost&&!state.endingLoading){
+    const blocked=state.thpracBlockedInputs??0, forced=state.thpracForcedInputs??0, previous=state.thpracHeldInput??0;
+    holding=(holding&~blocked)|forced;
+    pressed=(pressed&~blocked)|(holding&~previous&forced);
+    released=(released&~forced)|(previous&~holding&blocked);
+    state.thpracHeldInput=holding;
+  }
   if(state.extraRun){state.extraRun.queueInput(holding,pressed,released);return;}
   if(!state.module._th128_world_input(holding,pressed,released))status(state.module.UTF8ToString(state.module._th128_world_error()));
 }
@@ -1604,7 +1762,7 @@ function handleFaultKey(code){
 function error(problem){state.active=false;state.paused=true;
   if(state.audio?.state==='running')state.audio.suspend().catch(()=>{});
   if(!state.module){startupFailure(problem);return;}
-  find('#loading').hidden=true;find('#error').hidden=false;find('#error').textContent=problem.message??String(problem);
+  find('#error').hidden=false;find('#error').textContent=problem.message??String(problem);
   if(state.worldMode){enterFaultMenu(problem.message??String(problem));return;}
   runtimeOverlay(problem.message??String(problem));
   status('运行停止；请查看诊断，不会静默跳过。');}
@@ -1860,18 +2018,23 @@ function syncOriginalFPSPresentation(rate,draws){
 }
 function draw(interpolation=1){
   if(!state.module||!state.renderer||state.sceneLoading)return false;
-  if(state.normalPostrun){state.normalPostrun.redraw();syncOriginalFPSPresentation(null,[]);return false;}
-  if(state.endingHost){state.endingHost.redraw();syncOriginalFPSPresentation(null,[]);return false;}
-  if(state.worldMode){window.th128Debug.redrawEmission({interpolation});return !!state.shotMode;}
+  if(state.normalPostrun||state.endingHost){
+    state.normalPostrun?.redraw();
+    state.lastTitleDraw=null;syncOriginalFPSPresentation(null,[]);return false;
+  }
+  if(state.worldMode){state.lastTitleDraw=null;window.th128Debug.redrawEmission({interpolation});return !!state.shotMode;}
+  const frame=state.module._th128_frame(),previous=state.lastTitleDraw;
+  if(previous?.frame===frame&&previous.module===state.module&&previous.renderer===state.renderer)return false;
   const count=state.module._th128_draw_count();
   if(coreError())throw new Error(coreError());
   const records=decodeDrawBuffer(state.module.HEAPU8.buffer,state.module._th128_draw_ptr(),count,state.module._th128_draw_stride());
   state.renderer.render(records,{nativeMenu:true});
+  state.lastTitleDraw={frame,module:state.module,renderer:state.renderer};
   if(records.length>0)state.presentationSerial=(state.presentationSerial??0)+1;
   syncOriginalFPSPresentation(null,[]);
   const snapshot=nativeMenuSnapshot();
   find('#game').dataset.nativeMenuPresentation=JSON.stringify({
-    frame:state.module._th128_frame(),
+    frame,
     page:snapshot.page,selection:snapshot.selection,
     ready:snapshot.ready,transitioning:snapshot.transitioning,
     ...(snapshot.page===7?{resultRoute:snapshot.resultRoute,resultRank:snapshot.resultRank,resultPage:snapshot.resultPage,resultPageCount:snapshot.resultPageCount}:{} )
@@ -1973,10 +2136,12 @@ async function ordinaryWorldAudioLane(){
   if(state.ordinaryWorldAudioLoading)return state.ordinaryWorldAudioLoading;
   const module=state.module,action=state.action,selection=state.stageSelection,audio=state.audio,soundQueue=state.gameSounds,legacyMusic=state.stageMusic;
   const ticket=state.ordinaryWorldAudioTicket??0,prepared=state.endingResources;
+  const signal=state.controller?.signal;
   const current=()=>ticket===(state.ordinaryWorldAudioTicket??0)&&module===state.module&&action===state.action
     &&selection===state.stageSelection&&state.worldMode&&audio===state.audio&&soundQueue===state.gameSounds&&legacyMusic===state.stageMusic;
   const loading=(async()=>{
-    const owner=await prepared.createAudio({module,audio,soundQueue,legacyMusic,isCurrent:current,presentAudio:!window.__TH128_FAST_REPLAY__});
+    const owner=await prepared.createAudio({module,audio,soundQueue,legacyMusic,isCurrent:current,presentAudio:!window.__TH128_FAST_REPLAY__,
+      waitForAudio:()=>waitForBackgroundAudio(audio,signal)});
     if(!current()){owner.close();throw new DOMException('Ordinary audio load owner changed','AbortError');}
     state.ordinaryWorldAudio={owner,module,action,selection};return owner;
   })().catch(problem=>{if(!current())throw new DOMException('Ordinary audio initialization owner was cancelled','AbortError');throw problem;});
@@ -2097,7 +2262,8 @@ async function prepareGameSounds(base,signal,tracks,selection=null){
   if(!retained){gain.gain.value=Number(find('#volume').value)/100;gain.connect(audio.destination);if(localVolumes)bindGameAudioMix(audio,gain,localVolumes);}
   const queue=new GameSoundQueue(audio,gain),music=retained?state.stageMusic:new StageMusic(audio,gain);
   try{
-    await audio.resume();
+    state.loadingAudio=audio;
+    try{await audio.resume();}finally{if(state.loadingAudio===audio)state.loadingAudio=null;}
     const bindings=await readJson('/assets/runtime/sound-bindings.json',signal);
     await Promise.all([queue.load(bindings,base,safeAssetUrl,{signal}),retained?Promise.resolve():music.load(state.manifest.music,base,safeAssetUrl,{signal,tracks})]);
     return {audio,gain,queue,music,retained};
@@ -2314,17 +2480,29 @@ function beginOriginalSceneLoading(){
   const {renderer,base,controller,manifest}=state;
   if(!renderer||!controller||!manifest?.files?.some(row=>row.name==='ascii.anm')||window.__TH128_FAST_REPLAY__)return null;
   state.sceneLoading?.close();
-  const signal=controller.signal,screen=find('.screen'),cover=find('#loading');
+  const signal=controller.signal,screen=find('.screen');
   const cancel=new AbortController();let animation=null,closed=false;
   const owner={ready:null,close(){
     if(closed)return;closed=true;cancel.abort();animation?.close();signal.removeEventListener('abort',owner.close);
     if(state.sceneLoading!==owner)return;
-    state.sceneLoading=null;delete screen.dataset.sceneLoading;cover.hidden=true;
+    state.sceneLoading=null;delete screen.dataset.sceneLoading;
     clock.reset();originalMenuClock.reset();resetHighFrameratePresentation();
   }};
   if(signal.aborted)return null;
   state.sceneLoading=owner;signal.addEventListener('abort',owner.close,{once:true});
-  screen.dataset.sceneLoading='true';cover.hidden=false;
+  screen.dataset.sceneLoading='true';
+  const resource=transitionAnimationResource();
+  owner.ready=(async()=>{
+    const module=await resource.module;if(closed)return;
+    animation=showOriginalTransition({module,renderer,document,window,signal:cancel.signal});
+    await animation.ready;
+  })();
+  owner.ready.catch(()=>{});
+  return owner;
+}
+
+function transitionAnimationResource(){
+  const {controller,renderer,base}=state,signal=controller.signal;
   let resource=state.transitionSceneResource;
   if(resource?.controller!==controller||resource.renderer!==renderer){
     resource={controller,renderer,module:(async()=>{
@@ -2341,13 +2519,7 @@ function beginOriginalSceneLoading(){
     state.transitionSceneResource=resource;
     resource.module.catch(()=>{if(state.transitionSceneResource===resource)state.transitionSceneResource=null;});
   }
-  owner.ready=(async()=>{
-    const module=await resource.module;if(closed)return;
-    animation=showOriginalTransition({module,renderer,document,window,signal:cancel.signal,onPresent(){cover.hidden=true;}});
-    await animation.ready;
-  })();
-  owner.ready.catch(()=>{});
-  return owner;
+  return resource;
 }
 
 async function loadVariant(variant){
@@ -2367,17 +2539,18 @@ async function loadVariant(variant){
   state.controller?.abort();state.controller=new AbortController();
   const {signal}=state.controller;
   state.renderer?.dispose();state.renderer=null;stopAudio();state.buffer=null;state.track=null;
-  find('#loading').hidden=false;find('#error').hidden=true;
+  find('#error').hidden=true;
   state.worldMode=false;state.shotMode=false;
   syncGameplayFrameUI();
   syncDebugRespawnUI(null);
   find('#runtime-overlay').hidden=true;
   state.background=null;
   for(const name of ['start','pause','reset','ecl','world','emission','segment','shots','play-stage','emit-shot','debug-stage-select','debug-stage-start'])find('#'+name).disabled=true;
-  const deadline=setTimeout(()=>{
+  let loadingStep='读取原版资源';
+  const stopDeadline=foregroundTimeout(()=>{
     if(ticket!==state.loading)return;
     ++state.loading;state.controller.abort();
-    error(new Error(`原版资源加载超时：${find('#loading-text').textContent}`));
+    error(new Error(`原版资源加载超时：${loadingStep}`));
   },15000);
   let startup=null;
   try{
@@ -2399,7 +2572,7 @@ async function loadVariant(variant){
     if(ticket!==state.loading){renderer.dispose();return;}
     state.renderer=renderer;
     const loadTitleBank=async(bank,name)=>{
-      find('#loading-text').textContent=`读取原版动画：${name}.anm`;
+      loadingStep=`读取原版动画：${name}.anm`;
       const metadata=await readJson(safeAssetUrl(base,`animations/${name}.json`),signal);
       const response=await checkpointFetch(safeAssetUrl(base,`runtime/${name}.anm`),{signal});
       if(!response.ok)throw new Error(`ANM 读取失败：${name}`);
@@ -2413,11 +2586,11 @@ async function loadVariant(variant){
     if(manifest.files?.some(row=>row.name==='sig.anm')){
       await loadTitleBank(originalStartupSignatureBank,'sig');signal.throwIfAborted();
       startup=showOriginalStartup({module,renderer,document,window,signal,onPresent(){
-        find('#loading').hidden=true;launcherContext?.noteStartupPresented(true);
+        launcherContext?.noteStartupPresented(true);
       }});
     }
     for(const [bank,name] of [[24,'title'],[25,'title_v']])await loadTitleBank(bank,name);
-    find('#loading-text').textContent='解码原版标题音乐…';
+    loadingStep='解码原版标题音乐…';
     const track=manifest.music.find(track=>track.name==='th128_07.wav');
     if(track&&typeof globalThis.AudioContext==='function'&&typeof globalThis.OfflineAudioContext==='function'){
       const response=await checkpointFetch(safeAssetUrl(base,track.file),{signal});if(!response.ok)throw new Error('标题音乐读取失败');
@@ -2432,7 +2605,6 @@ async function loadVariant(variant){
     syncDebugRespawnControl();
     if(!module._th128_boot_title(0x1234))throw new Error(coreError());
     draw();
-    find('#loading-text').textContent='资源就绪，正在进入原版标题与键盘菜单…';
     find('#start').disabled=false;find('#reset').disabled=false;find('#ecl').disabled=false;
     find('#world').disabled=!module._th128_world_load;
     find('#emission').disabled=!module._th128_world_enable_bullets;
@@ -2442,7 +2614,7 @@ async function loadVariant(variant){
     enterTitleMenu();
     syncDebugStageJumpControls();
   }catch(problem){if(ticket===state.loading&&problem.name!=='AbortError')error(problem);}
-  finally{startup?.close();clearTimeout(deadline);}
+  finally{startup?.close();stopDeadline();}
 }
 
 function cancelOriginalEnding(){
@@ -2453,7 +2625,7 @@ function cancelOriginalEnding(){
   state.normalPostrunPauseBinding=state.normalPostrunResumeBinding=null;normalOwner?.close();
   const host=state.endingHost;
   state.endingHost=null;state.endingResources=null;state.endingLoading=false;state.endingBusy=false;
-  state.endingPromise=null;state.endingStepPromise=null;state.focusPausedAnimation=null;
+  state.endingPromise=null;state.endingStepPromise=null;
   if(host)host.close();
 }
 function thcrapLocalization(){
@@ -2506,12 +2678,14 @@ function maybeStartOriginalEnding(){
   state.endingPromise=(async()=>{
     let host=null;
     try{
+      const audio=state.audio;
       host=await prepared.createHost({module,renderer:state.renderer,resources:prepared.resources,
         readAsset:async record=>{
           const response=await checkpointFetch(safeAssetUrl(prepared.base,record.file),{signal:prepared.signal});
           if(!response.ok)throw new Error('Original ending asset unavailable: '+record.file);
           return new Uint8Array(await response.arrayBuffer());
-        },audio:state.audio,gain:state.gain,soundQueue:state.gameSounds,legacyMusic:state.stageMusic,
+        },audio,gain:state.gain,soundQueue:state.gameSounds,legacyMusic:state.stageMusic,
+        waitForAudio:()=>waitForBackgroundAudio(audio,prepared.signal),
         isCurrent:current,presentAudio:!window.__TH128_FAST_REPLAY__,
         prepareOrdinary:request.kind==='ordinary'?async()=>{
           if(!current())throw new Error('Ordinary ending profile owner changed before capture');
@@ -2623,6 +2797,8 @@ async function finishNormalPostrunMain(controller,snapshot){
 }
 async function advanceNormalPostrun(){
   const controller=state.normalPostrun;if(!controller||state.paused)return;
+  state.webInput?.sampleTouch?.();
+  if(controller!==state.normalPostrun||state.paused)return;
   const snapshot=await controller.step();if(controller!==state.normalPostrun)return;
   if(snapshot?.menu?.mainHandoffReady){await finishNormalPostrunMain(controller,snapshot);return;}
   if(controller.phase==='awaiting-name-owner'||controller.phase==='awaiting-replay-owner'){
@@ -2633,6 +2809,8 @@ async function advanceNormalPostrun(){
 async function advanceOriginalEnding(){
   if(!state.endingHost||state.endingBusy||state.paused)return;
   const ticket=state.endingTicket,host=state.endingHost;
+  state.webInput?.sampleTouch?.();
+  if(host!==state.endingHost||state.paused)return;
   state.endingBusy=true;
   try{
     state.endingStepPromise=(async()=>{
@@ -2669,7 +2847,7 @@ function resumeOriginalEnding(){
     if(state.normalPostrun){await resumeNormalPostrun();return;}
     if(!state.endingHost)return;
     state.endingHost.owner.setPaused(false);
-    if(state.audio?.state==='suspended')await state.audio.resume();
+    if(['suspended','interrupted'].includes(state.audio?.state))await state.audio.resume();
     if(ticket!==state.endingTicket||module!==state.module)return;
     state.paused=false;clock.reset();resetHighFrameratePresentation();find('#runtime-overlay').hidden=true;status('动画继续。');
   })();state.endingResumePromise=pending;
@@ -2886,27 +3064,18 @@ function actualMainControllerButtons(){
   if(nativeKeyConfig)held&=0xf0;
   return{buttons,held};
 }
-async function loadOriginalMainRasters(){
-  const signal=state.controller.signal,url=safeAssetUrl(state.base,'animations/original-main-music.json');
-  const response=await checkpointFetch(url,{signal});if(!response.ok)throw new Error('Original Music raster catalogue unavailable');
-  const bytes=new Uint8Array(await response.arrayBuffer());
+async function loadOriginalMusicCatalog(variant,signal){
+  const response=await checkpointFetch(safeAssetUrl(state.base,'animations/original-main-music.json'),{signal});
+  if(!response.ok)throw new Error('Original Music catalogue unavailable');
+  const bytes=await response.arrayBuffer();
   const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),value=>value.toString(16).padStart(2,'0')).join('');
-  if(digest!==(thcrapLocalization()?.musicSHA256??ORIGINAL_MAIN_MUSIC_PACK_SHA256))throw new Error('Music catalogue full-byte pin differs');
   const metadata=JSON.parse(new TextDecoder('utf8',{fatal:true}).decode(bytes));
-  const bank=await loadOriginalMainMusicRasters(metadata,async(file,expected)=>{
-    const response=await checkpointFetch(safeAssetUrl(state.base,file),{signal});if(!response.ok)throw new Error('Original Music glyph PNG unavailable');
-    const bytes=await response.arrayBuffer(),actual=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),value=>value.toString(16).padStart(2,'0')).join('');
-    if(actual!==expected)throw new Error('Original Music glyph PNG full-byte pin differs');
-    return await decodeOriginalMainMusicPNG(bytes);
-  },{signal});
-  return{metadata,bank};
-}
-const ORIGINAL_RESULT_GLYPH_PACK_SHA256='137f7e9b1a49036504d0ed620306d153dfbb4bdfafe82cc065bfca85b93501b6';
-async function loadOriginalResultRasters(){
-  const signal=state.controller.signal,glyphBase=state.base;
-  const response=await checkpointFetch(safeAssetUrl(glyphBase,'animations/original-result-glyphs.json'),{signal});if(!response.ok)throw new Error('Original RESULT glyph catalogue unavailable');
-  const bytes=new Uint8Array(await response.arrayBuffer()),digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');if(digest!==ORIGINAL_RESULT_GLYPH_PACK_SHA256)throw new Error('Original RESULT glyph catalogue whole bytes differ');
-  const metadata=JSON.parse(new TextDecoder('utf8',{fatal:true}).decode(bytes));return await loadOriginalResultFont(metadata,async(file,expected)=>{const response=await checkpointFetch(safeAssetUrl(glyphBase,file),{signal});if(!response.ok)throw new Error('Original RESULT glyph page unavailable');const page=new Uint8Array(await response.arrayBuffer()),actual=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',page)),b=>b.toString(16).padStart(2,'0')).join('');if(actual!==expected)throw new Error('Original RESULT glyph page whole bytes differ');return await decodeOriginalMainMusicPNG(page);},{signal});
+  const expected=metadata.schema==='th128-music-catalog/1'?state.manifest?.musicCatalogSHA256
+    :thcrapLocalization()?.musicSHA256??ORIGINAL_MAIN_MUSIC_PACK_SHA256;
+  if(digest!==expected)throw new Error('Music catalogue full-byte pin differs');
+  const catalog=metadata.variantCatalogs?.[variant];
+  if(!catalog||!/^(?:[a-f0-9]{2})+$/.test(catalog.rawHex))throw new Error('Original Music variant catalogue unavailable');
+  return Uint8Array.from(catalog.rawHex.match(/../g),value=>parseInt(value,16));
 }
 async function observeOriginalExtraQualification(module,signal){
   const action=state.action,selection=state.stageSelection,controller=state.controller;
@@ -2958,16 +3127,18 @@ async function prepareOriginalMain(){
     }
     await state.renderer.loadBank(bank,metadata,state.base,{signal});
   }
-  const rasters=await loadOriginalMainRasters();
-  if(signal.aborted||state.module!==module){disposeOriginalMainMusicRasters(rasters.bank);throw new DOMException('Aborted','AbortError');}
-  disposeOriginalMainMusicRasters(state.mainRasters);state.mainRasters=rasters.bank;
-  const variant=find('#variant').value,catalog=rasters.metadata.variantCatalogs?.[variant];
-  if(!catalog||!/^(?:[a-f0-9]{2})+$/.test(catalog.rawHex))throw new Error('Original Music variant catalogue unavailable');
-  const bytes=Uint8Array.from(catalog.rawHex.match(/../g),value=>parseInt(value,16));
-  if(nativeMainMemory(bytes,(pointer,length)=>module._th128_title_music_catalog(pointer,length,variant==='zh'?0:1))!==1
+  const variant=find('#variant').value;
+  const [bytes]=await Promise.all([loadOriginalMusicCatalog(variant,signal),loadSharedFonts({signal})]);
+  signal.throwIfAborted();
+  if(state.module!==module)throw new DOMException('Aborted','AbortError');
+  const encoding=variant==='zh'?0:variant==='en'?2:1;
+  if(nativeMainMemory(bytes,(pointer,length)=>module._th128_title_music_catalog(pointer,length,encoding))!==1
     ||module._th128_title_music_prepare(saved.seenMask)!==1)throw new Error('Original Music owned catalogue rejected');
-  state.mainReplayStore??=new OwnedReplayStore();state.mainReplayRows=await state.mainReplayStore.observe();
-  const packet=originalReplayPreviewPacket(state.mainReplayRows);
+  const store=state.mainReplayStore??=new OwnedReplayStore();
+  const [numbered,users]=await Promise.all([store.observe(),store.observeUserReplays(50)]);
+  signal.throwIfAborted();
+  state.mainReplayRows=[...numbered,...users];
+  const packet=originalReplayPreviewPacket(state.mainReplayRows,{title:true});
   if(nativeMainMemory(packet,(pointer,length)=>module._th128_title_replay_prepare(pointer,length))!==1)throw new Error('Original owned main Replay rows rejected');
   const results=new Uint8Array(8+saved.results.length*16),view=new DataView(results.buffer);
   view.setUint32(0,0x5352454d,true);view.setUint32(4,saved.results.length,true);
@@ -2977,7 +3148,7 @@ async function prepareOriginalMain(){
   if(nativeMainMemory(routeScores,(pointer,length)=>module._th128_title_results_prepare(pointer,length))!==1)throw new Error('Owned native Route score snapshot rejected');
   const fullResult=originalResultPacket(originalResultModel(nativeTitleRecord?.profile??null));
   if(nativeMainMemory(fullResult,(pointer,length)=>module._th128_title_results_prepare(pointer,length))!==1)throw new Error('Owned complete RESULT snapshot rejected');
-  state.mainResultGlyphs=await loadOriginalResultRasters();state.mainResultTextCache=new Map();
+  state.mainResultTextCache=new Map();
   if(signal.aborted||state.module!==module)throw new DOMException('Original RESULT load replaced','AbortError');
   state.mainTextCache=new Map();state.mainHelpPage=-1;
 }
@@ -3013,20 +3184,20 @@ async function ensureOriginalTitleAudio({forPostrunHandoff=false}={}){
   })();return state.mainAudioLoading;
 }
 async function syncOriginalMainPresentation(){
-  if(!state.mainRasters)return;
+  if(!state.mainTextCache)return;
   const snapshot=nativeMenuSnapshot(),module=state.module;
   if(snapshot.page===5){
     const count=module._th128_title_music_text_count();
     if(!Number.isInteger(count)||count<0||count>18)throw new Error('Original Music text snapshot capacity differs');
     for(let index=0;index<count;++index){
       const raw=module.UTF8ToString(module._th128_title_music_text_request(index));if(!raw||state.mainTextCache.get(index)===raw)continue;
-      const request=JSON.parse(raw);await uploadOriginalMainMusicRequest(state.renderer,state.mainRasters,request,find('#variant').value,{signal:state.controller.signal});
+      const request=JSON.parse(raw);await uploadMenuText(state.renderer,request,find('#variant').value,{signal:state.controller.signal});
       state.mainTextCache.set(index,raw);
     }
   }else state.mainTextCache.clear();
   if(snapshot.page===7){
-    if(!state.mainResultGlyphs)throw new Error('Original RESULT glyph owner unavailable');const count=module._th128_title_music_text_count();if(!Number.isInteger(count)||count<0||count>10)throw new Error('Original RESULT text request bounds differ');if(!count)state.mainResultTextCache.clear();
-    for(let index=0;index<count;index++){const raw=module.UTF8ToString(module._th128_title_music_text_request(index));if(!raw||state.mainResultTextCache.get(index)===raw)continue;await uploadOriginalResultTextRequest(state.renderer,state.mainResultGlyphs,JSON.parse(raw),{signal:state.controller.signal});state.mainResultTextCache.set(index,raw);}
+    const count=module._th128_title_music_text_count();if(!Number.isInteger(count)||count<0||count>10)throw new Error('Original RESULT text request bounds differ');if(!count)state.mainResultTextCache.clear();
+    for(let index=0;index<count;index++){const raw=module.UTF8ToString(module._th128_title_music_text_request(index));if(!raw||state.mainResultTextCache.get(index)===raw)continue;await uploadMenuText(state.renderer,JSON.parse(raw),'zh',{signal:state.controller.signal,result:true});state.mainResultTextCache.set(index,raw);}
   }else state.mainResultTextCache?.clear();
   if(snapshot.page===8&&snapshot.helpPage>=0&&state.mainHelpPage!==snapshot.helpPage){
     const reference=helpPageRecord(snapshot.helpPage);if(!reference)throw new Error('Original main Help page unavailable');
@@ -3034,83 +3205,26 @@ async function syncOriginalMainPresentation(){
   }
 }
 async function syncOriginalMainSettings(snapshot){
-  syncOriginalReplayImportControls(snapshot);await refreshOriginalReplayImportRows(snapshot);
   if(!state.mainSavedSettings||snapshot.keyPrepared!==1||!state.mainController?.prepared||state.mainController.disposed)return;
   const changes={bgm:snapshot.bgmVolume,se:snapshot.seVolume,rapid:snapshot.rapid,mapping:snapshot.keyCommitted};
   const saved=state.mainSavedSettings;
   if(saved.bgm!==changes.bgm||saved.se!==changes.se||saved.rapid!==changes.rapid||JSON.stringify(saved.mapping)!==JSON.stringify(changes.mapping))
     state.mainSavedSettings=await updateOwnedMainSettings(()=>changes);
   state.titleAudio?.setVolumes(changes.bgm,changes.se);
-  find('#export-owned-replay').hidden=snapshot.page!==6||snapshot.replayDetails===1;
   if(snapshot.page===0&&snapshot.ready&&!snapshot.transitioning&&state.replayReturnSlot!==null&&state.replayReturnSlot!==undefined){const slot=state.replayReturnSlot;state.replayReturnSlot=null;nativeMenuPage(6,slot);return;}
   if(snapshot.page===0)status('原版主菜单 · 方向键选择，Z/Enter 确认，X/Esc 返回。');
 }
 
-function syncOriginalReplayImportControls(snapshot){
-  const button=find('#import-original-replay');
-  button.hidden=state.worldMode||!state.active||!snapshot.ready||!!snapshot.transitioning
-    ||(snapshot.page!==0&&(snapshot.page!==6||snapshot.replayDetails===1));
-  button.disabled=!!state.mainSaveDebugBusy||!!state.mainReplayImportPending||!!menu.launching;
-}
-async function importOriginalReplayFile(file){
-  const before=nativeMenuSnapshot();
-  if(state.worldMode||!state.active||menu.launching||state.mainSaveDebugBusy||state.mainReplayImportPending
-      ||!before.ready||before.transitioning||(before.page!==0&&(before.page!==6||before.replayDetails===1)))
-    throw new Error('请在主菜单或 REPLAY 列表导入原版录像');
-  if(!file||typeof file.arrayBuffer!=='function'||!Number.isSafeInteger(file.size)||file.size<36
-      ||file.size>16*1024*1024||typeof file.name!=='string'||!file.name.toLowerCase().endsWith('.rpy'))
-    throw new Error('请选择原版 .rpy 录像文件（最大16MiB）');
-  const module=state.module,action=state.action,controller=originalMainController();
-  const current=()=>state.module===module&&state.action===action&&!state.worldMode&&state.active;
-  state.mainSaveDebugBusy=true;controller.release();suppressHeldConfirmKeys();
-  syncOriginalReplayImportControls(before);find('#export-owned-replay').disabled=true;
-  try{
-    const deadline=Date.now()+10000;
-    while(controller.busy){
-      if(!current()||Date.now()>deadline)throw new DOMException('录像导入等待菜单结束失败','AbortError');
-      await new Promise(resolve=>setTimeout(resolve,10));
-    }
-    if(!current())throw new DOMException('录像导入页面已变更','AbortError');
-    const settled=nativeMenuSnapshot();
-    if(!settled.ready||settled.transitioning||(settled.page!==0&&(settled.page!==6||settled.replayDetails===1)))
-      throw new DOMException('录像导入前菜单页面已变更','AbortError');
-    const selected=new Uint8Array(await file.arrayBuffer());
-    if(selected.length!==file.size)throw new Error('所选录像文件读取长度不一致');
-    state.mainReplayStore??=new OwnedReplayStore();
-    const receipt=await state.mainReplayStore.importOriginal(selected,{fileName:file.name,isCurrent:current});
-    if(!current())throw new DOMException('录像导入页面已变更','AbortError');
-    if(receipt.strictFullReadback!==true||receipt.externalSource!==true||receipt.scoreProfileImported!==false)
-      throw new Error('原版录像完整文件回读凭据不可用');
-    state.mainReplayImportPending={slot:receipt.slot,module,action};state.mainReplayChoice=null;
-    if(settled.page===6){controller.keyDown('Escape');controller.keyUp('Escape');}
-    status(`原版录像${receipt.alreadyPresent?'已存在于':'已导入'}第 ${receipt.slot+1} 槽；正在更新 REPLAY 列表。仅导入录像文件。`);
-  }finally{
-    find('#import-original-replay-file').value='';find('#export-owned-replay').disabled=false;
-    state.mainSaveDebugBusy=false;clock.reset();resetHighFrameratePresentation();
-    syncOriginalReplayImportControls(nativeMenuSnapshot());
-  }
-}
-async function refreshOriginalReplayImportRows(snapshot){
-  const pending=state.mainReplayImportPending;
-  if(!pending||snapshot.page!==0||!snapshot.ready||snapshot.transitioning)return;
-  if(state.module!==pending.module||state.action!==pending.action||state.worldMode){state.mainReplayImportPending=null;return;}
-  const rows=await state.mainReplayStore.observe();
-  if(state.module!==pending.module||state.action!==pending.action||state.worldMode){state.mainReplayImportPending=null;return;}
-  const packet=originalReplayPreviewPacket(rows);
-  if(nativeMainMemory(packet,(pointer,length)=>state.module._th128_title_replay_prepare(pointer,length))!==1)
-    throw new Error('原版录像已保存，但原生 REPLAY 列表更新被拒绝');
-  state.mainReplayRows=rows;state.replayReturnSlot=pending.slot;state.mainReplayImportPending=null;
-  status('原版录像已加入 REPLAY；选择关卡后按 Z/Enter 观看。');
-}
-
 async function showOwnedReplayStages(snapshot){
   if(state.module._th128_title_sound_count()!==0)return;
-  const row=(await state.mainReplayStore.observe())[snapshot.selection];
+  const index=snapshot.selection,store=state.mainReplayStore;
+  const row=index<25?(await store.observe())[index]:state.mainReplayRows?.[index];
+  if(!row?.bytes)throw new Error('所选录像为空');
   if(row?.bytes&&readThprac128Replay(row.bytes)){
     if(state.module._th128_title_main_action_ack(snapshot.mainActionSerial,3)!==1)throw new Error('Practice Replay selection action rejected');
-    state.replayStore=state.mainReplayStore;await watchThpracReplayFromMenu(snapshot.selection);return;
+    state.replayStore=state.mainReplayStore;await watchThpracReplayFromMenu(index,row);return;
   }
-  const owner=await OwnedReplayPlayback.fromStore(state.mainReplayStore,snapshot.selection),packet=owner.stageChoicePacket();
+  const owner=new OwnedReplayPlayback(row.bytes,index),packet=owner.stageChoicePacket();
   if(nativeMainMemory(packet,(pointer,length)=>state.module._th128_title_replay_stage_prepare(pointer,length))!==1)
     throw new Error('原录像关卡选择页不可用');
   state.mainReplayChoice=owner;
@@ -3123,7 +3237,6 @@ async function startOwnedReplayFromMain(snapshot){
   const selection=owner.chooseStage(snapshot.selection),module=state.module;
   if(module._th128_title_main_action_ack(snapshot.mainActionSerial,4)!==1)throw new Error('Replay selected-stage action rejected');
   state.replayPlayback=owner;state.replayReturnSlot=null;
-  find('#export-owned-replay').hidden=true;find('#import-original-replay').hidden=true;
   try{
     await startStage(selection.stage,selection);
     if(state.replayPlayback!==owner)throw new Error('Replay playback load ownership changed');
@@ -3146,16 +3259,6 @@ async function restartOwnedReplay(){
 function returnOwnedReplayToTitle(){
   const owner=state.replayPlayback;if(!owner)return;owner.cancel();state.replayPlayback=null;state.replayReturnSlot=null;
   state.replayReturning=true;try{returnToTitle();}finally{state.replayReturning=false;}
-}
-async function exportSelectedOwnedReplay(){
-  const snapshot=nativeMenuSnapshot();
-  if(snapshot.page!==6||snapshot.replayDetails===1||!snapshot.ready||snapshot.transitioning||!state.mainReplayStore)return;
-  const bytes=await state.mainReplayStore.export(snapshot.selection),url=URL.createObjectURL(new Blob([bytes],{type:'application/octet-stream'}));
-  try{
-    const link=document.createElement('a');link.href=url;
-    link.download='th128_'+String(snapshot.selection+1).padStart(2,'0')+'.rpy';link.click();
-  }finally{setTimeout(()=>URL.revokeObjectURL(url),1000);}
-  status('已按独立导出操作下载录像；Z/Enter 是进入游戏观看。');
 }
 async function finishOwnedReplay(alreadyOpened=false){
   if(!state.replayPlayback||state.titleDemoRun)return;
@@ -3265,8 +3368,8 @@ function disposeOriginalMain({keepTitleMusic=false}={}){
   state.mainController?.dispose();state.mainController=null;
   if(!keepTitleMusic){state.titleAudio?.dispose();state.titleAudio=null;state.ordinaryMainMusic=null;state.mainBgmLedger?.close();state.mainBgmLedger=null;}
   state.mainSoundLedger?.close();state.mainSoundLedger=null;state.titleSoundConsumer=null;
-  disposeOriginalMainMusicRasters(state.mainRasters);state.mainRasters=null;state.mainReplayStore?.close();state.mainReplayStore=null;
-  state.mainResultGlyphs=null;state.mainResultTextCache?.clear();
+  state.mainTextCache=null;state.mainReplayRows=null;state.mainReplayStore?.close();state.mainReplayStore=null;
+  state.mainResultTextCache?.clear();
 }
 
 function nativeMenuSnapshot(){
@@ -3319,7 +3422,7 @@ function mainAudioDiagnosticSnapshot(){
   };
 }
 function syncNativeMenuState(){
-  if(!state.active||state.worldMode){find("#import-original-replay").hidden=true;return null;}
+  if(!state.active||state.worldMode)return null;
   const snapshot=nativeMenuSnapshot();
   if(!snapshot.available||snapshot.page===null)return snapshot;
   if(menu.page!=='launch')menu.page=nativePageNames[snapshot.page];
@@ -3387,7 +3490,7 @@ function launchNativeRoute(route=menu.route){
 }
 function confirmNativePage(){handleNativeTitleKey('Enter');state.mainController?.keyUp('Enter');}
 function backNativePage(){handleNativeTitleKey('Escape');state.mainController?.keyUp('Escape');}
-function handleNativeTitleKey(code){if(state.mainSaveDebugBusy)return;if(code==='KeyD'&&nativeMenuSnapshot().page===6&&nativeMenuSnapshot().replayDetails!==1){exportSelectedOwnedReplay().catch(error);return;}originalMainController().keyDown(code);}
+function handleNativeTitleKey(code){if(!state.mainSaveDebugBusy)originalMainController().keyDown(code);}
 function select(delta){
   if(!state.active||state.paused)return;
   if(!state.worldMode){selectNativePage(delta);return;}
@@ -3397,7 +3500,6 @@ function select(delta){
 }
 
 function resumeTitlePause(){
-  state.focusPausedTitle=null;state.focusPausedAnimation=null;
   if(state.normalPostrun){resumeNormalPostrun();return;}
   if(state.endingHost||state.endingLoading){resumeOriginalEnding();return;}
   state.paused=false;clock.reset();resetHighFrameratePresentation();find('#runtime-overlay').hidden=true;
@@ -3407,7 +3509,6 @@ function resumeTitlePause(){
 }
 function pause(){
   if(state.titleDemoRun){requestTitleDemoExit('Escape');return;}
-  state.focusPausedTitle=null;state.focusPausedWorld=null;state.focusPausedAnimation=null;
   if(state.normalPostrun){if(state.paused)resumeNormalPostrun();else pauseNormalPostrun();return;}
   if(state.endingHost||state.endingLoading){if(state.paused)resumeTitlePause();else pauseOriginalEnding();return;}
   if(state.worldMode){if(state.paused)resumeGame();else openPauseMenu();return;}
@@ -3450,9 +3551,8 @@ find('#debug-stage-start').addEventListener('click',()=>{
 find('#debug-extra-start').addEventListener('click',()=>{
   startDebugThirdStage('EX').catch(problem=>status(`EX 启动失败：${problem.message??String(problem)}`));
 });
-find('#thprac-layer').hidden=!state.thpracUIEnabled;
 find('[data-thprac-help]').hidden=!state.thpracUIEnabled;
-if(state.thpracUIEnabled){installPracticeMenu();installThpracReplayControls();}
+if(state.thpracUIEnabled)installPracticeMenu();
 syncDebugStageJumpControls();
 find('#previous').addEventListener('click',()=>select(-1));find('#next').addEventListener('click',()=>select(1));
 find('#ecl').addEventListener('click',async()=>{
@@ -3510,7 +3610,7 @@ function originalStageTextFamily(variant){
 }
 function enemyAnimationBankLimit(selection,names){
   const expected=['enemy.anm','enemy_ll.anm','boss04.anm','enemy_bf.anm'];
-  if(selection?.debugExtra===true){
+  if(selection?.debugExtra===true||selection?.stage?.id===16||selection?.difficulty===4){
     if(selection.stage?.id!==16||selection.difficulty!==4||selection.stage.ecl!=='st_ex.ecl'
       ||names.length!==4||names.some((name,index)=>name!==expected[index]))
       throw new Error('EX requires the original four ANM banks in authored order');
@@ -3544,7 +3644,7 @@ function verifyFreshExtraOwner(snapshot,selection){
   return true;
 }
 async function checkWorld(emission=false,updates=false,shots=false,selection=state.stageSelection){
-  assertStageStartAllowed(selection?.stage?.id,selection?.difficulty,{debugExtra:selection?.debugExtra===true});
+  assertStageStartAllowed(selection?.stage?.id,selection?.difficulty,{debugExtra:selection?.debugExtra===true,replay:state.replayPlayback});
   lastCheckWorldError='';
   const flowReady=flowCapabilitiesReady();
   if(state.autoFlow&&!flowReady)state.autoFlow=false;
@@ -3592,7 +3692,7 @@ async function checkWorld(emission=false,updates=false,shots=false,selection=sta
   const memory=bytes=>{const pointer=module._malloc(bytes.length);module.HEAPU8.set(bytes,pointer);return pointer;};
   try{
     if(!stage)throw new Error('关卡选择不可用');
-    if(shots)sceneLoading=beginOriginalSceneLoading();
+    if(shots&&!selection.handoffPresentation)sceneLoading=beginOriginalSceneLoading();
     const carryRoute=incomingCarryRoute(stage.id,carryToken,flowCapabilities());
     if(carryToken){
       if(carryToken!==state.pendingCarryToken)throw new Error('stage carry token is stale or does not belong to this handoff');
@@ -4044,7 +4144,15 @@ async function checkWorld(emission=false,updates=false,shots=false,selection=sta
         if(thprac){
           readThprac128Native(module,thprac);selection.thpracIdentity=await thpracReplayResourceIdentity(module,byteCache);
           if(stale())return;
-          const expected=selection.thpracReplayIdentity;if(expected&&!practiceReplayMatchesRuntime(expected,selection.thpracIdentity))throw new Error('Practice replay core/resource identity differs from loaded bytes');
+          const expected=selection.thpracReplayIdentity;
+          if(expected){
+            const legacyLaserIce=expected.coreSHA256!==selection.thpracIdentity.coreSHA256
+              &&typeof module._th128_world_set_legacy_laser_ice==='function';
+            if(!practiceReplayMatchesRuntime(expected,selection.thpracIdentity,{legacyLaserIce}))
+              throw new Error('Practice replay core/resource identity differs from loaded bytes');
+            if(legacyLaserIce&&module._th128_world_set_legacy_laser_ice()!==1)
+              throw new Error(module.UTF8ToString(module._th128_world_error())||'Could not restore recorded practice laser rules');
+          }
         }
         else verifyFreshExtraOwner(JSON.parse(module.UTF8ToString(module._th128_world_state())),selection);
         if((thprac||state.replayPlayback)&&typeof module._th128_world_spell_medals_restore==='function'){
@@ -4058,6 +4166,8 @@ async function checkWorld(emission=false,updates=false,shots=false,selection=sta
         // The native profile and recorder must be installed before World frame 1.
         const observed=recordOrdinary&&!carryToken?await (state.nativeScoreStore??=new OwnedNativeTitleRecordStore()).observe():null;
         if(sceneLoading)await sceneLoading.ready;
+        if(state.replayPlayback&&!state.titleDemoRun&&!selection.thprac)
+          selection.transitionAnimation=await transitionAnimationResource().module;
         if(stale()||signal.aborted||module!==state.module)return;
         installPreparedStageAudio(pendingAudio);pendingAudio=null;
         state.stageSelection=selection;state.endingResources=preparedEnding;thpracLogicClock.reset();
@@ -4067,7 +4177,7 @@ async function checkWorld(emission=false,updates=false,shots=false,selection=sta
           state.replayNativeBound=false;state.replayPlayback.bindNativeStage(module);
           if(state.titleDemoRun?.playback&&state.titleDemoRun.playback===state.replayPlayback)
             state.titleDemoRun.overlay=bindOriginalDemoPlay(module,frontBytes);
-          if(terminalStageIds.has(stage.id)&&!thprac){
+          if((terminalStageIds.has(stage.id)||stage.id===16)&&!thprac){
             const pointer=memory(frontBytes);
             try{
               if(module._th128_world_enable_stage_transition(pointer,frontBytes.length,stage.id,progress,
@@ -4094,6 +4204,15 @@ async function checkWorld(emission=false,updates=false,shots=false,selection=sta
           const clockSeconds=performance.now()/1000;
           if(!module._th128_world_replay_begin(carryToken?65536:selection.seed,clockSeconds))throw new Error(module.UTF8ToString(module._th128_world_error()));
           state.replayClockLast=clockSeconds;state.replayNativeBound=true;
+          if(state.thpracUIEnabled&&typeof module._th128_world_thprac_tools_state==='function'){
+            const {generation}=JSON.parse(module.UTF8ToString(module._th128_world_thprac_tools_state()));
+            if(generation>0){
+              const tools=createThprac128Tools(module,null,{generation,isCurrent:()=>state.module===module&&state.stageSelection===selection&&!state.launcherExited});
+              const mask=selection.thpracRestartTools?.mask??thpracDraft.mask;
+              if(mask)tools.setMask(mask);
+              state.thpracTools=tools;
+            }
+          }
         }
         state.shotMode=shots;find('#emit-shot').disabled=!shots;
         practiceMenu?.dismissTitleRoute();stageGamepadOwner()?.suppressHeldActions();
@@ -4103,7 +4222,7 @@ async function checkWorld(emission=false,updates=false,shots=false,selection=sta
         captureHighFramerateWorld();
         refreshDebugRespawnUIFromWorld();
         if(!state.replayPlayback)worldMovementInput();
-        find('#loading').hidden=true;find('#pause').disabled=false;find('#game').focus();
+        find('#pause').disabled=false;find('#game').focus();
         find(resultTarget).textContent=shots?'方向键移动；点按 Z 射击，按住 Z 蓄力，至少 45 帧且头顶 ≥30% 时松开 Z 冻结附近弹幕；左 Ctrl／C 连射、Shift 低速。使用该关原曲与原始动态 STD 背景。局部子弹、冻结、伤害与分数链路仍按此前证据，未证明整关或全路线可玩；缺失分支明确停止。':
           '方向键使用原版速度/边界与转向ANM移动琪露诺。初始位置(0,400)，碰撞上下文显式给定state1/flags0/保护120/系统门控0，这是局部集成而非完整原版初始化。首次命中执行受击特效与8tick窗口；死亡提交、射击、低速与冻结未完成时会明确停止。';
         status('真实首段运行中：原始ECL、子弹池、运动与ANM；不是完整可玩关卡。');
@@ -4122,7 +4241,7 @@ async function checkWorld(emission=false,updates=false,shots=false,selection=sta
       const stageDrawError=stageIntroDrawFailure(module);
       if(stageDrawError)throw new Error(stageDrawError);
       state.active=false;state.paused=true;state.worldMode=false;clock.reset();resetHighFrameratePresentation();stopAudio();
-      find('#loading').hidden=true;find('#pause').disabled=true;
+      find('#pause').disabled=true;
       renderer.render(orderDrawLayers(records,{world:true}),{world:true});
       status('已显示真实首发出生对象；后续碰撞更新未完成，明确停止。点击进入动画验证可返回标题。');
     }
@@ -4134,10 +4253,9 @@ async function checkWorld(emission=false,updates=false,shots=false,selection=sta
   finally{sceneLoading?.close();extraRun?.close();disposeOriginalStageTextRasters(preparedTextRasters);if(pendingAudio){pendingAudio.queue.dispose();pendingAudio.music?.dispose();if(!pendingAudio.retainedTitle)pendingAudio.audio.close().catch(()=>{});}if(ticket===state.loading){find('#world').disabled=false;find('#emission').disabled=!module._th128_world_enable_bullets;find('#segment').disabled=!module._th128_world_enable_bullet_updates;find('#shots').disabled=!module._th128_world_enable_player_shots;find('#play-stage').disabled=!module._th128_world_enable_z_fire;}}
 }
 function prepareStage(stageId,{difficulty=1,seed=34772,progress=0,debugExtra=false,thprac=null,thpracReplayIdentity=null}={}){
-  assertStageStartAllowed(stageId,difficulty,{debugExtra});
+  assertStageStartAllowed(stageId,difficulty,{debugExtra,replay:state.replayPlayback});
   if(!state.stageCatalog)throw new Error('关卡目录尚未加载');
   if(!Number.isInteger(stageId)||stageId<1||stageId>16)throw new Error(`非法关卡ID：${stageId}`);
-  if(!Number.isInteger(difficulty)||difficulty<0||difficulty>(debugExtra?4:3))throw new Error(`非法难度：${difficulty}`);
   if(!Number.isInteger(seed)||seed<0||seed>65535)throw new Error(`非法 seed：${seed}`);
   if(!Number.isInteger(progress))throw new Error(`非法 stage progress：${progress}`);
   const selection={stage:resolveStage(state.stageCatalog,stageId),difficulty,seed,progress};
@@ -4151,7 +4269,7 @@ function prepareStage(stageId,{difficulty=1,seed=34772,progress=0,debugExtra=fal
   return selection;
 }
 async function startStage(stageId,options={}){
-  assertStageStartAllowed(stageId,options.difficulty??1,{debugExtra:options.debugExtra===true});
+  assertStageStartAllowed(stageId,options.difficulty??1,{debugExtra:options.debugExtra===true,replay:state.replayPlayback});
   state.autoFlow=options.autoFlow===true;
   state.handoffFailed=false;
   const selection=prepareStage(stageId,options);
@@ -4188,7 +4306,7 @@ function transitionSelection(transition){
   const recorded=state.replayPlayback?.prepareNaturalHandoff(transition);
   const selected=prepareStage(transition.nextId,{difficulty:state.stageSelection.difficulty,seed:recorded?.seed??state.stageSelection.seed,progress:transition.nextProgress});
   if(recorded?.thprac){selected.thprac=recorded.thprac;selected.thpracReplayIdentity=recorded.thpracReplayIdentity;selected.practiceContinuation=true;return selected;}
-  return state.stageSelection.thprac?prepareThprac128Continuation(selected,state.stageSelection):selected;
+  return state.stageSelection.thprac?prepareThprac128Continuation(selected,state.stageSelection):inheritThpracTools(selected);
 }
 function maybeAutoHandoff(){
   if(!state.autoFlow)return;
@@ -4208,6 +4326,11 @@ function maybeAutoHandoff(){
   try{token=state.module._th128_world_capture_stage_carry();}catch(problem){handoffFailure(problem.message??String(problem));return;}
   if(!token){handoffFailure(state.module.UTF8ToString(state.module._th128_world_error())||'stage carry capture returned no token');return;}
   state.pendingCarryToken=token;selection.carryToken=token;
+  if(state.replayPlayback&&!state.titleDemoRun&&!selection.thprac&&state.background){
+    const [b,g,r]=state.background.camera.cameraView().fog;
+    selection.handoffPresentation={fog:[r,g,b],loading:state.stageSelection.loadingAnimation,
+      elapsed:transition.elapsed};
+  }
   state.active=false;state.paused=true;clock.reset();resetHighFrameratePresentation();state.pressed.clear();worldMovementInput(0,state.shotMode?761:240);
   if(state.audio?.state==='running')state.audio.suspend().catch(()=>{});
   find('#runtime-overlay').hidden=true;
@@ -4231,7 +4354,7 @@ function enterTitleMenu(){
   ++menu.musicRequestId;stopMenuMusic();
   state.autoFlow=false;state.handoff=false;state.handoffFailed=false;
   state.worldMode=false;state.shotMode=false;state.active=true;state.paused=false;state.pressed.clear();clock.reset();resetHighFrameratePresentation();
-  find('#loading').hidden=!state.sceneLoading;find('#runtime-overlay').hidden=true;find('#error').hidden=true;
+  find('#runtime-overlay').hidden=true;find('#error').hidden=true;
   find('#pause').disabled=false;find('#emit-shot').disabled=true;
   nativeMainRows();showMenuPage('main');setMenuIndex('main',Math.min(menu.main,6));
   find('#game-menu').hidden=true;find('#game-menu').setAttribute('aria-hidden','true');
@@ -4341,7 +4464,7 @@ function originalPauseConsumer(){
       if(selected.thprac){menu.pauseOpen=false;return startLaunch(inheritThpracTools(thpracStageSelection(selected.thpracOrigin??selected.thprac).selection),'route');}
       const stageId=selected.stage.id===16?16:selected.stage.id<=5?1:selected.stage.id<=10?6:11;
       const next=prepareStage(stageId,{difficulty:selected.difficulty,seed:34772,progress:0,debugExtra:selected.debugExtra===true});
-      menu.pauseOpen=false;return startLaunch(next,'route');
+      menu.pauseOpen=false;return startLaunch(inheritThpracTools(next),'route');
     }),
     onPresentation:snapshot=>owned(async()=>{
       if(snapshot.replayPhase===2&&!snapshot.replayNameContextReady)bindOriginalReplayNameContext(snapshot);
@@ -4439,7 +4562,7 @@ function showLaunchError(message){
   find('#menu-launch-body').textContent=message;showMenuPage('launch');status(message);
 }
 function startLaunch(selection,returnPage='route'){
-  assertStageStartAllowed(selection?.stage?.id,selection?.difficulty,{debugExtra:selection?.debugExtra===true});
+  assertStageStartAllowed(selection?.stage?.id,selection?.difficulty,{debugExtra:selection?.debugExtra===true,replay:state.replayPlayback});
   if(menu.launching)return;
   menu.launching=true;menu.launchReturn=returnPage;menu.launchSelection=selection;
   syncDebugStageJumpControls();
@@ -4613,9 +4736,6 @@ async function runOwnedSaveDebug(operation){
 find('#main-audio-refresh').addEventListener('click',()=>{find('#main-audio-state').textContent=JSON.stringify(mainAudioDiagnosticSnapshot(),null,2);});
 find('#debug-clear-save').addEventListener('click',()=>runOwnedSaveDebug('clear'));
 find('#debug-unlock-save').addEventListener('click',()=>runOwnedSaveDebug('unlock'));
-find('#export-owned-replay').addEventListener('click',()=>exportSelectedOwnedReplay().catch(error));
-find('#import-original-replay').addEventListener('click',()=>find('#import-original-replay-file').click());
-find('#import-original-replay-file').addEventListener('change',event=>{const file=event.currentTarget.files?.[0];if(file)importOriginalReplayFile(file).catch(error);});
 find('#world').addEventListener('click',()=>{state.autoFlow=false;checkWorld();});
 find('#emission').addEventListener('click',()=>{state.autoFlow=false;checkWorld(true);});
 find('#segment').addEventListener('click',()=>{state.autoFlow=false;checkWorld(true,true);});
@@ -4647,10 +4767,15 @@ window.addEventListener('keydown',event=>{
     return;
   }
   if(!state.worldMode)titleDemoClock.reset();
-  if(!document.hidden&&(state.focusPausedWorld||state.focusPausedTitle)&&event.isTrusted)regainRuntimeFocus();
+  if(event.isTrusted)regainRuntimeFocus(true);
   if(state.restartSealing){event.preventDefault();return;}
-  if(practiceMenu?.isOpen&&practiceMenu.keyDown(event))return;
-  if(thpracToolsPanel?.isOpen){if(['Escape','F12','Backspace'].includes(event.code)){event.preventDefault();thpracToolsPanel.close();}return;}
+  if(practiceMenu?.isOpen&&practiceMenu.keyDown(event,thpracUi))return;
+  if(thpracToolsPanel?.isOpen){
+    event.preventDefault();
+    if(event.code==='F12'||['Escape','Backspace'].includes(event.code)&&!thpracUi?.editing())thpracToolsPanel.close();
+    else thpracUi?.key(event,true);
+    return;
+  }
   if(event.target instanceof HTMLSelectElement||event.target instanceof HTMLInputElement)return;
   if(handleThpracToolKey(event))return;
   if(state.launcherExited)return;
@@ -4662,7 +4787,7 @@ window.addEventListener('keydown',event=>{
   if(state.webInput&&!state.webInput.acceptKeyDown(event))return;
   if(state.pressed.has(event.code)||suppressedKeys.has(event.code))return;
   state.pressed.add(event.code);
-  if(event.code==='KeyR'&&state.active&&state.worldMode&&!state.endingHost&&!state.endingLoading&&!state.normalPostrun){
+  if((event.code==='KeyR'||event.code==='KeyF'&&event.shiftKey&&thpracToolsPanel?.fastRetry&&state.stageSelection?.thprac)&&state.active&&state.worldMode&&!state.endingHost&&!state.endingLoading&&!state.normalPostrun){
     event.preventDefault();void restartTouchRun().catch(error);return;
   }
   if(state.normalPostrun){
@@ -4714,7 +4839,8 @@ window.addEventListener('keydown',event=>{
 window.addEventListener('keyup',event=>{
   if(event.code==='ControlRight')return;
   if(state.titleDemoRun){state.webInput?.acceptKeyUp(event);suppressedKeys.delete(event.code);return;}
-  if(practiceMenu?.isOpen&&state.worldMode)return;
+  thpracUi?.key(event,false);
+  if(practiceMenu?.isOpen||thpracToolsPanel?.isOpen)return;
   if(state.launcherExited)return;
   if(state.webInput&&!state.webInput.acceptKeyUp(event))return;
   if(state.normalPostrun){state.pressed.delete(event.code);suppressedKeys.delete(event.code);state.normalPostrun.input.up(event.code);return;}
@@ -4743,59 +4869,90 @@ function releaseGameInput(){
   if(hadGameplayX)released|=perfectFreezeXBit;
   worldMovementInput(0,released);
 }
-function loseFocus(){
-  titleDemoClock.reset();
-  if(menu.pauseOpen&&state.nativePause){state.pressed.clear();state.nativePause.suspend().catch(error);return;}
-  if(state.normalPostrun||state.endingHost||state.endingLoading){
-    state.pressed.clear();
-    if(!state.paused){
-      state.focusPausedAnimation={module:state.module,action:state.action,ticket:state.endingTicket};
-      if(state.normalPostrun)pauseNormalPostrun();else pauseOriginalEnding();
-    }
-    return;
-  }
-  releaseGameInput();
-  if(menu.launching){cancelLaunch();return;}
-  if(state.worldMode&&state.active&&!state.paused&&!menu.fault&&!state.handoff&&!state.nativePausePending){
-    const audio=state.audio,owner={module:state.module,action:state.action,selection:state.stageSelection,audio,audioSuspend:null};
-    state.focusPausedWorld=owner;
-    state.paused=true;clock.reset();resetHighFrameratePresentation();
-    if(audio?.state==='running')owner.audioSuspend=audio.suspend().catch(()=>{});
-  }else if(state.active&&!state.worldMode&&!state.paused){
-    const controller=state.mainController;
-    state.focusPausedTitle=controller?.prepared?{controller,module:state.module,action:state.action,page:menu.page}:null;
-    state.paused=true;clock.reset();resetHighFrameratePresentation();state.audio?.suspend().catch(()=>{});
-  }
+function resetForegroundTiming(){
+  clock.reset();thpracLogicClock.reset();originalMenuClock.reset();
+  titleDemoClock.reset();originalPresentationFPS.reset();resetHighFrameratePresentation();
+  state.lastTitleDraw=null;
 }
-function regainRuntimeFocus(){
-  if(document.hidden)return;
-  const animation=state.focusPausedAnimation;state.focusPausedAnimation=null;
-  if(animation&&state.paused&&state.active&&!state.launcherExited&&!menu.fault
-    &&animation.module===state.module&&animation.action===state.action&&animation.ticket===state.endingTicket){
-    if(state.normalPostrun){resumeNormalPostrun();return;}
-    if(state.endingHost||state.endingLoading){resumeOriginalEnding();return;}
+function loseFocus(){
+  if(state.backgroundPaused)return;
+  state.backgroundPaused=true;
+  releaseGameInput();suppressedKeys.clear();resetForegroundTiming();
+  const audio=state.audio;
+  if(!audio||audio.state==='closed'||state.paused)return;
+  const handoff=()=>menu.launching||state.sceneLoading||state.handoff||state.endingLoading;
+  const request={audio,suspending:false};
+  state.backgroundAudio=request;
+  if(handoff())return;
+  // Pending native audio receipts retain their running context until the tick finishes.
+  const pending=state.endingStepPromise??state.worldAdvancePromise??state.normalPostrun?.stepPromise;
+  Promise.resolve(pending).then(async()=>{
+    if(!state.backgroundPaused||state.backgroundAudio!==request||state.audio!==audio||
+        state.paused||handoff()||audio.state!=='running')return;
+    request.suspending=true;
+    try{await audio.suspend();}catch{/* The browser can interrupt the context itself. */}
+    finally{request.suspending=false;if(!state.backgroundPaused)regainRuntimeFocus();}
+  }).catch(()=>{});
+}
+function regainRuntimeFocus(fromGesture=false){
+  if(document.hidden||state.launcherExited)return;
+  // Returning from a visibility change can precede the iframe's focus event.
+  const wasHidden=state.backgroundPaused;
+  if(wasHidden){
+    state.backgroundPaused=false;resetForegroundTiming();
+    try{(state.normalPostrun??state.endingHost)?.redraw(true);}catch(problem){error(problem);}
   }
-  const world=state.focusPausedWorld;state.focusPausedWorld=null;
-  if(world){
-    const current=()=>state.worldMode&&state.active&&!state.handoff&&!state.launcherExited&&!state.endingHost
-      &&!state.endingLoading&&!state.normalPostrun&&!menu.pauseOpen&&!menu.launching&&!menu.fault&&!state.nativePausePending
-      &&state.module===world.module&&state.action===world.action&&state.stageSelection===world.selection;
-    if(!state.paused||!current()||thpracToolsPanel?.isOpen||practiceMenu?.isOpen)return;
-    state.paused=false;clock.reset();resetHighFrameratePresentation();
-    if(world.audioSuspend)void world.audioSuspend.then(()=>{
-      if(current()&&!document.hidden&&!state.paused&&state.audio===world.audio&&world.audio.state!=='closed')return world.audio.resume();
-    }).catch(error);
+  if((wasHidden||fromGesture)&&['suspended','interrupted'].includes(state.loadingAudio?.state))
+    void state.loadingAudio.resume().catch(()=>{});
+  const audio=state.audio;
+  let request=state.backgroundAudio;
+  if(wasHidden&&audio&&['suspended','interrupted'].includes(audio.state)&&!state.paused&&request?.audio!==audio)
+    request=state.backgroundAudio={audio,suspending:false};
+  if(!audio||audio.state==='closed'||request?.audio!==audio){
+    state.backgroundAudio=null;
     return;
   }
-  const owner=state.focusPausedTitle;state.focusPausedTitle=null;
-  if(!owner||!state.paused||!state.active||state.worldMode||state.handoff||state.launcherExited
-    ||state.endingHost||state.endingLoading||state.normalPostrun||state.mainQuit||menu.launching||menu.pauseOpen||menu.page!==owner.page
-    ||owner.controller!==state.mainController||owner.controller.disposed||owner.module!==state.module||owner.action!==state.action)return;
-  resumeTitlePause();
+  if(request.suspending||state.paused)return;
+  if(audio.state==='running'){
+    state.backgroundAudio=null;
+    return;
+  }
+  if(!fromGesture&&request.resuming)return;
+  const resume=audio.resume();
+  request.resuming=resume;
+  resume.catch(()=>{}).finally(()=>{
+    if(request.resuming===resume)request.resuming=null;
+    if(state.backgroundAudio===request&&state.audio===audio&&!state.backgroundPaused&&audio.state==='running'){
+      state.backgroundAudio=null;resetForegroundTiming();
+    }
+  });
+}
+function waitForBackgroundAudio(audio,signal){
+  if(!audio||['running','closed'].includes(audio.state))return;
+  if(!document.hidden&&!state.backgroundPaused&&state.backgroundAudio?.audio!==audio&&audio.state!=='interrupted')return;
+  if(audio===state.audio&&!state.backgroundPaused&&!document.hidden&&!state.paused){
+    if(state.backgroundAudio?.audio!==audio)state.backgroundAudio={audio,suspending:false};
+    regainRuntimeFocus();
+  }
+  return new Promise((resolve,reject)=>{
+    function finish(){
+      audio.removeEventListener('statechange',changed);
+      signal?.removeEventListener('abort',aborted);
+    }
+    function changed(){
+      if(audio.state!=='running'&&audio.state!=='closed')return;
+      finish();resolve();
+    }
+    function aborted(){finish();reject(signal.reason);}
+    audio.addEventListener('statechange',changed);
+    signal?.addEventListener('abort',aborted,{once:true});
+    if(signal?.aborted){aborted();return;}
+    changed();
+  });
 }
 window.addEventListener('blur',loseFocus);
-window.addEventListener('focus',regainRuntimeFocus);
-document.addEventListener('pointerdown',event=>{if(event.isTrusted&&(state.focusPausedWorld||state.focusPausedTitle||state.focusPausedAnimation))regainRuntimeFocus();},true);
+window.addEventListener('focus',()=>regainRuntimeFocus());
+document.addEventListener('pointerdown',event=>{if(event.isTrusted)regainRuntimeFocus(true);},true);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)loseFocus();else regainRuntimeFocus();});
 window.addEventListener('pagehide',()=>{state.webInput?.dispose();cancelOriginalEnding();state.controller?.abort();state.renderer?.dispose();stopAudio();});
 
@@ -4817,7 +4974,7 @@ async function restartTouchRun(){
   menu.pauseOpen=false;
   if(selected.thprac)return startLaunch(inheritThpracTools(thpracStageSelection(selected.thpracOrigin??selected.thprac).selection),'route');
   const stageId=selected.stage.id===16?16:selected.stage.id<=5?1:selected.stage.id<=10?6:11;
-  return startLaunch(prepareStage(stageId,{difficulty:selected.difficulty,seed:34772,progress:0,debugExtra:selected.debugExtra===true}),'route');
+  return startLaunch(inheritThpracTools(prepareStage(stageId,{difficulty:selected.difficulty,seed:34772,progress:0,debugExtra:selected.debugExtra===true})),'route');
 }
 function installWebInput(){
   if(state.webInput)return state.webInput;
@@ -4834,21 +4991,23 @@ function installWebInput(){
     },
     isEnabled:()=>Boolean(state.active||menu.launching||state.normalPostrun||state.endingHost||state.titleDemoRun||menu.fault),
     hostedControls:!!launcherContext,storage:launcherContext?null:touchStorage,
+    onPracticePointer:routeThpracPointer,
+    onTouchMode:enabled=>{if(!launcherContext)thpracToolsPanel?.setMobile(enabled,thpracToolsPanel.mobileVisible);},
     options:{...launchOptions,thpracEnabled:state.thpracUIEnabled!==false,touchUtilityShortcuts:!localConfig&&!launcherContext},zoomEnabled:!launcherContext&&(localConfig?.layoutZoom??true),viewport:find('#gameViewport'),
     getGameContext:()=>{
       const module=battleTouchOwner()?state.module:null;
       const t=module?._th128_world_touch_state?JSON.parse(module.UTF8ToString(module._th128_world_touch_state())):null;
       const s=!t&&module?._th128_world_state?JSON.parse(module.UTF8ToString(module._th128_world_state())):null;
-      const blocked=state.paused||menu.pauseOpen||state.handoff||state.endingLoading||state.endingHost||state.normalPostrun||thpracToolsPanel?.isOpen;
+      const blocked=state.paused||menu.pauseOpen||state.handoff||state.endingLoading||state.endingHost||state.normalPostrun||practiceMenu?.isOpen||thpracToolsPanel?.isOpen;
       const choosingRoute=t?.route??(s?.message?.active===true&&['intro','select','confirm','releasing'].includes(s.message.routeChoice?.phase));
       const kind=state.replayPlayback&&!menu.pauseOpen?'replay':state.worldMode&&!blocked&&!choosingRoute?((t?.dialogue??s?.message?.active)?'dialogue':'game'):'menu';
       const generation=t?.generation??s?.flow?.worldGeneration??0,playerState=t?.state??s?.playerState??0;
       return{key:[state.action,menu.launchId,menu.page,generation,playerState,kind].join(':'),kind,
         instance:[state.action,generation,playerState].join(':'),gestureScope:state.action,
-        ready:kind==='game'&&playerState===1,paused:!!blocked,generation,
+        ready:(kind==='game'||kind==='dialogue')&&playerState===1,paused:!!blocked,generation,
         keyFocused:state.pressed.has('ShiftLeft')||state.pressed.has('ShiftRight')||t?.focused===true,
         arrowsHeld:state.pressed.has('ArrowLeft')||state.pressed.has('ArrowRight')||state.pressed.has('ArrowUp')||state.pressed.has('ArrowDown'),
-        x:Math.trunc((t?.x??s?.playerX??0)*128),y:Math.trunc((t?.y??s?.playerY??400)*128),fast:576,slow:256,trackerAvailable:false};
+        x:Math.trunc((t?.x??s?.playerX??0)*128),y:Math.trunc((t?.y??s?.playerY??400)*128),fast:576,slow:256};
     },
     onTouchMotion:motion=>{
       if(!battleTouchOwner()||state.paused||state.replayPlayback)return;
@@ -4867,7 +5026,7 @@ if(localConfig){
  document.body.dataset.localRuntime='true';
  const screen=find('.screen');
  pollLocalBindings=mountLocalBindings({window,document,input:state.webInput,bindings:localConfig.bindings,
-   getActive:()=>state.active&&!state.launcherExited&&!menu.launching&&(!document.activeElement?.closest?.('#player-help,#player-settings,#practice-menu,#touchWindowsRoot'))});
+   getActive:()=>state.active&&!state.launcherExited&&!menu.launching&&(!document.activeElement?.closest?.('#player-help,#player-settings,#touchWindowsRoot'))});
  if(localConfig.pixelPerfect){
    screen.dataset.pixelPerfect='';
    const update=()=>{const {clientWidth:w,clientHeight:h}=screen;const dpr=window.devicePixelRatio||1;
@@ -4891,15 +5050,18 @@ function installLauncherRuntime(){
       if(value.down)keys.add(value.code);else keys.delete(value.code);
       if(!input.setKeySource(owner,[...keys]))throw new Error('Runtime input owner is inactive');
     },
-    clearInput(){state.webInput?.clearKeySource(owner);},
+    clearInput(){thpracUi?.clearKeys();state.webInput?.clearKeySource(owner);},
     directTouch(value){state.webInput.directTouch(value);},
-    touchControls(value){state.webInput.touchControls(value);},
-    touchCancel(){state.webInput.cancelTouch();},
+    touchControls(value){
+      state.webInput.touchControls(value);
+      if(value.thpracMobilePanelsEnabled!==undefined)thpracToolsPanel?.setMobile(value.thpracMobilePanelsEnabled,value.thpracMobilePanelsVisible===true);
+    },
+    touchCancel(){cancelThpracPointer();state.webInput.cancelTouch();},
     exit(){
       if(state.launcherExited)return;
       state.launcherExited=true;state.active=false;state.paused=true;state.loading=(state.loading??0)+1;++menu.launchId;
       if(state.titleDemoRun){state.titleDemoRun.playback?.cancel();state.titleDemoRun.restoreMusic?.();state.titleDemoRun=null;state.replayPlayback=null;}
-      practiceMenu?.dispose();
+      disposeThpracUi();
       state.controller?.abort();
       try{cancelOriginalEnding();}finally{
         try{state.webInput?.dispose();releaseGameInput();}finally{
@@ -4919,8 +5081,10 @@ function finishLauncherStartup(){
   }
   context.finish();
 }
-function noteLauncherPresentation(before){
-  if((state.presentationSerial??0)>before)getPageLaunchContext()?.notePresented(true);
+function noteLauncherPresentation(before,started,presented){
+  if(!presented&&(state.presentationSerial??0)<=before)return;
+  const context=getPageLaunchContext(),now=performance.now();
+  context?.notePresented(true,{now,workMs:now-started,gl:state.renderer?.gl,audio:state.audio??state.titleAudio?.context});
 }
 installLauncherRuntime();
 
@@ -4929,16 +5093,20 @@ function stageGamepadOwner(){
   return state.stageGamepad??=mountStageGamepad({window,document,input:state.webInput});
 }
 function pollStageGamepad(){
-  if(state.worldMode&&state.active&&!state.handoff&&!menu.launching&&!state.nativePausePending&&!state.focusPausedWorld&&!state.endingLoading)
+  if(state.worldMode&&state.active&&!state.handoff&&!menu.launching&&!state.nativePausePending&&!state.backgroundPaused&&!state.endingLoading)
     stageGamepadOwner()?.poll();
   else state.stageGamepad?.clear();
 }
 
 async function present(timestamp){
   if(state.launcherExited)return;
-  if(state.sceneLoading){requestAnimationFrame(present);return;}
+  if(state.sceneLoading||state.backgroundPaused||document.hidden){
+    if(state.launcherManaged)getPageLaunchContext()?.resetPresentationHealth();
+    requestAnimationFrame(present);return;
+  }
+  const presentationStart=state.launcherManaged?performance.now():0;
   try{
-    state.webInput?.syncContext();pollLocalBindings?.();pollStageGamepad();
+    renderThpracUi();state.webInput?.syncContext();pollLocalBindings?.();pollStageGamepad();
     let interpolation=1,presentationSteps=0;
     const nativeMenu=state.active&&state.worldMode&&menu.pauseOpen&&!menu.fault?state.nativePause:null;
     if(nativeMenu){
@@ -4947,16 +5115,19 @@ async function present(timestamp){
       const ready=nativeMenu.active&&!nativeMenu.busy&&!state.nativePausePending&&!document.hidden&&(!nativeMenu.suspended||presentationOnly);
       const timing=originalMenuClock.advance(timestamp,ready);presentationSteps=timing.steps;
       if(timing.stalled&&ready&&!nativeMenu.suspended){await nativeMenu.suspend();status('菜单帧调度停顿，已暂停菜单输入与音频；按键后恢复。');}
-      for(let count=0;count<timing.steps&&state.nativePause===nativeMenu&&nativeMenu.active&&menu.pauseOpen;++count){
+      for(let count=0;count<timing.steps&&state.nativePause===nativeMenu&&nativeMenu.active&&menu.pauseOpen
+          &&!state.backgroundPaused&&!document.hidden;++count){
         state.webInput?.sampleTouch?.();
         if(nativeMenu.suspended)await nativeMenu.stepPresentation();else await nativeMenu.step();
       }
     }else{
       originalMenuClock.advance(timestamp,false);
-      const active=state.active&&!state.paused&&!state.endingLoading&&!document.hidden&&!state.thpracReplaySaving&&(!state.worldMode||!practiceMenu?.isOpen)&&!thpracToolsPanel?.isOpen;
+      const audioRecovery=state.backgroundAudio;
+      const awaitingAudio=audioRecovery?.audio===state.audio&&audioRecovery&&(audioRecovery.suspending||state.audio.state!=='running');
+      const active=state.active&&!state.paused&&!state.endingLoading&&!awaitingAudio&&!state.thpracReplaySaving&&(!state.worldMode||!practiceMenu?.isOpen)&&!thpracToolsPanel?.isOpen;
       // Practice rates are scoped to the playable World. The original ending
       // runs its own 60 Hz media and durable-receipt sequence.
-      const practiceWorld=!!state.thpracTools&&state.worldMode&&!state.endingHost&&!state.endingLoading&&!state.normalPostrun;
+      const practiceWorld=!!state.stageSelection?.thprac&&!!state.thpracTools&&state.worldMode&&!state.endingHost&&!state.endingLoading&&!state.normalPostrun;
       const timing=practiceWorld?thpracLogicClock.advance(timestamp,active,practiceLogicRate()):clock.advance(timestamp,active);presentationSteps=timing.steps;
       highFramerateCatchup=timing.steps>1;
       if(highFramerateCatchup)resetHighFrameratePresentation();
@@ -4965,10 +5136,13 @@ async function present(timestamp){
       if(timing.stalled&&active&&(state.worldMode||state.titleDemoRun)&&!state.endingHost&&!state.normalPostrun){
         pause();status('浏览器帧调度停顿，已暂停而不是跳过游戏逻辑帧。');
       }
-      for(let count=0;count<timing.steps&&state.active&&!state.paused;count++){
+      for(let count=0;count<timing.steps&&state.active&&!state.paused&&!state.backgroundPaused&&!document.hidden;count++){
         const demoBefore=state.titleDemoRun;
         if(state.normalPostrun)await advanceNormalPostrun();else if(state.endingHost)await advanceOriginalEnding();else await advance();
         if(state.titleDemoRun!==demoBefore)break;
+        // Present and hand off the completed stage before any further World tick.
+        if(count+1<timing.steps&&state.autoFlow&&state.worldMode
+          &&state.module?._th128_world_stage_transition_requested?.()===1)break;
         if(!highFramerateCatchup)captureHighFramerateWorld();
         if(state.endingPromise)await state.endingPromise;
         if(practiceWorld&&(state.endingHost||state.endingLoading||state.normalPostrun||!state.worldMode)){
@@ -4977,11 +5151,12 @@ async function present(timestamp){
       }
       interpolation=renderInterpolationPhase(clock);
     }
+    if(state.backgroundPaused||document.hidden){requestAnimationFrame(present);return;}
     const fixedWorld=state.worldMode&&state.shotMode&&!state.normalPostrun&&!state.endingHost&&!state.endingLoading;
     const shouldPresent=highFramerateEnabled||!fixedWorld||presentationSteps>0;
     const beforePresentation=state.presentationSerial??0;
     const presented=state.active&&shouldPresent?draw(interpolation):false;
-    if(state.launcherManaged)noteLauncherPresentation(beforePresentation);
+    if(state.launcherManaged)noteLauncherPresentation(beforePresentation,presentationStart,presented);
     if(presented&&state.worldMode&&state.shotMode&&!document.hidden)originalPresentationFPS.observe(performance.now());
     else if(!state.active||!state.worldMode||!state.shotMode||document.hidden||state.endingHost||state.endingLoading)originalPresentationFPS.reset();
     if(state.autoFlow&&state.worldMode&&!state.paused&&!state.normalPostrun&&!state.endingHost&&!state.endingLoading)maybeAutoHandoff();
@@ -5054,7 +5229,8 @@ window.th128Debug={
     const raw=worldPresentationForDraw();let records=raw.records;const world=raw.world;
     state.worldSnapshot=world;
     const nativePlayer=records.find(record=>record.id===4000000&&record.drawPass==='player');
-    const presentation=highFramerateWorldView(world,records,interpolation);records=presentation.records;
+    const presentation=highFramerateWorldView(world,records,interpolation);
+    const stageView=replayTransitionView(world,presentation.records,presentation.background);records=stageView.records;
     const displayedPlayer=records.find(record=>record.id===4000000&&record.drawPass==='player');
     const fpsRate=state.shotMode?originalPresentationFPS.value:null,fpsDraws=originalFPSDraws(fpsRate),canvas=find('#game');
     if(state.titleDemoRun?.overlay)records=records.concat(state.titleDemoRun.overlay.draws());
@@ -5063,7 +5239,7 @@ window.th128Debug={
     syncGameplayFrameUI(world);
     if(menu.pauseOpen&&!menu.fault&&state.nativePause){
       const layers=splitOriginalMenuDraws(records);
-      state.renderer.render(orderDrawLayers(layers.battle,{world:true}),{world:true,background:state.background,shake:world.screenShake??[0,0]});
+      state.renderer.render(orderDrawLayers(layers.battle,{world:true}),{world:true,background:stageView.background,shake:world.screenShake??[0,0]});
       if(state.nativePause.active){
         const paused=state.nativePause.snapshot();
         state.renderer.renderOriginalPauseFrame(orderDrawLayers(layers.menu,{world:true}),paused);
@@ -5073,7 +5249,7 @@ window.th128Debug={
       const dialogue=find('#dialogue-text');if(dialogue)dialogue.hidden=true;
       return records.length;
     }
-    state.renderer.render(orderDrawLayers(records,{world:true}),{world:true,background:presentation.background,shake:world.screenShake??[0,0]});
+    state.renderer.render(orderDrawLayers(records,{world:true}),{world:true,background:stageView.background,shake:world.screenShake??[0,0]});
     syncOriginalFPSPresentation(fpsRate,fpsDraws);
     if(!state.replayPlayback&&world.normalRecord?.bound&&!world.normalRecord?.tainted&&!world.normalRecord?.prepared&&state.replayNativeBound)
       if(state.module._th128_world_records_present(performance.now()/1000)!==1)throw new Error(state.module.UTF8ToString(state.module._th128_world_error())||'原生成绩显示时钟被拒绝');

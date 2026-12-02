@@ -11,7 +11,6 @@
 namespace th128::perfect {
 inline constexpr int CostRaw = 10000;
 inline constexpr int ProtectionTicks = 200;
-inline constexpr int DeathbombProtectionTicks = 10;
 inline constexpr std::uint32_t XKeyBit = 2;
 inline constexpr int NativeEffectBank = 36;
 inline constexpr int NativeEffectScript = 0x24;
@@ -58,6 +57,7 @@ struct Services {
     std::function<bool(const EffectRequest&, std::string&)> effect;
     std::function<bool(int, std::string&)> protect;
     std::function<bool(int, std::string&)> freezeLasers;
+    std::function<bool(std::string&)> beginBulletFreeze;
     std::function<bool(std::string&)> shatterIce;
 };
 
@@ -91,10 +91,12 @@ public:
     ~Host();
     bool configure(const Context& context, Services services, std::string& error);
     bool loadNativeEffect(std::span<const std::uint8_t> animation, std::string& error);
+    bool canActivate() const;
     bool setCharge(int charge, std::string& error);
     bool activate(const Context& input,std::string& error,bool keepCharge=false);
-    bool activatePracticeDeathbomb(const Context& input,std::string& error,bool keepCharge=false);
+    bool activateDeathbomb(const Context& input,std::string& error,bool keepCharge=false);
     bool reject(std::string reason, std::string& error);
+    bool freezePendingBullets(std::string& error);
     bool tick(bool paused, std::string& error);
     bool shutdown(std::string& error);
     Status status() const;

@@ -254,13 +254,45 @@ export async function readVerifiedPackageObjectBySha256(sha256, bytes, { indexed
 
 export async function packageObjectMatches(object, bytes, sha256) {
   if (!object || (bytes != null && (object.data?.byteLength ?? object.blob.size) !== Number(bytes))) return false;
+  sha256 ??= object.sha256;
   if (!sha256) return true;
+  if (typeof sha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(sha256)) return false;
   try {
     return await sha256Hex(object.data || object.blob) === sha256.toLowerCase();
   } catch (error) {
     if (error?.name === "NotReadableError" || error?.name === "NotFoundError") return false;
     throw error;
   }
+}
+
+export async function verifyPackageObject(objectId, bytes, sha256) {
+  return packageObjectMatches(await readPackageObject(objectId), bytes, sha256);
+}
+
+/** Scope to one launch's progressive installation. The caller supplies only
+ * generations verified at launch or just committed by the checked installer.
+ * Objects are immutable; still check their keys for browser eviction. */
+export function reuseVerifiedPackageObjects(generation) {
+  const verified = new Map();
+  const identity = (bytes, sha256) => JSON.stringify([bytes ?? null, sha256?.toLowerCase() ?? null]);
+  function remember(next) {
+    for (const [id, ref] of Object.entries(next.files)) {
+      const file = next.descriptor.files[id];
+      if (file && ref?.objectId && ref.revision === file.revision) {
+        verified.set(ref.objectId, identity(file.bytes, file.sha256));
+      }
+    }
+  }
+  remember(generation);
+  return {
+    remember,
+    async verify(objectId, bytes, sha256) {
+      if (verified.get(objectId) === identity(bytes, sha256)) {
+        return (await readPackageObjectKeys([objectId])).has(objectId);
+      }
+      return verifyPackageObject(objectId, bytes, sha256);
+    },
+  };
 }
 
 export async function attestPackageObjectSha256(objectId, sha256, bytes, { indexedDBFactory } = {}) {
@@ -585,6 +617,17 @@ export async function releasePackageGeneration(leaseId, { indexedDBFactory } = {
     transaction.objectStore(PACKAGE_LEASES).delete(leaseId);
     await done;
   }, indexedDBFactory);
+}
+
+export async function uninstallPackage(game, {gameVersion = 'original', expectedGenerationId, indexedDBFactory} = {}) {
+  return withPackageDb(async db => {
+    const transaction=db.transaction(PACKAGE_INSTALLATIONS,'readwrite'),done=transactionDone(transaction);
+    const store=transaction.objectStore(PACKAGE_INSTALLATIONS),slot=packageInstallationKey(game,gameVersion);
+    const current=await requestResult(store.get(slot));
+    if (current?.pendingGeneration || current?.currentGeneration !== expectedGenerationId) throw Error('Package installation changed');
+    store.delete(slot);
+    await done;
+  },indexedDBFactory);
 }
 
 export async function garbageCollectPackageStore({ indexedDBFactory, now = Date.now(), leaseStaleMs = LEASE_STALE_MS } = {}) {

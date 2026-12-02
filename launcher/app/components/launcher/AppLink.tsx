@@ -1,30 +1,27 @@
-import { Link, useHref, useLocation, type LinkProps } from 'react-router';
-import { nextPageHistory, pageOf, readPageHistory, PAGE_HISTORY_KEY } from '../../navigation/page-history';
-import { routerDestination } from '../../navigation/addresses';
-import { isStandalonePage } from '../documents/catalog';
+import {Link, type LinkProps} from 'react-router';
+import {useDocumentLink} from '../../navigation/document-link';
 
 /** Known launcher document links share the Router's fixed page parent records. */
-export function AppLink({ href, state, replace, ...props }: Omit<LinkProps, 'to'> & { href: string }) {
-  const location = useLocation(),
-    routerBase = useHref('/'),
-    currentAddress = useHref(location.pathname + location.search + location.hash);
-  const currentUrl = new URL(currentAddress, 'https://launcher.invalid'),
-    url = new URL(href, currentUrl);
-  const destination = routerDestination(url.href, new URL(routerBase, url.origin).href);
-  const record = nextPageHistory(
-    readPageHistory(location.state),
-    pageOf({ pathname: url.pathname, search: url.search, hash: url.hash, state }),
-    replace === true,
-  );
-  const reloadDocument = props.reloadDocument || isStandalonePage(location.pathname) !== isStandalonePage(url.pathname);
+export function AppLink({href, state, replace, rememberEntry, returnToEntry, reloadDocument, onClick, ...props}: Omit<LinkProps, 'to'> & {
+  href: string;
+  rememberEntry?: boolean;
+  returnToEntry?: boolean;
+}) {
+  const link = useDocumentLink(href, {state, replace, rememberEntry, returnToEntry, reloadDocument});
   return (
     <Link
       {...props}
-      reloadDocument={reloadDocument}
-      viewTransition={!reloadDocument && url.pathname !== currentUrl.pathname && props.viewTransition !== false}
-      to={destination}
+      reloadDocument={link.reloadDocument}
+      to={link.to}
       replace={replace}
-      state={{ ...state, [PAGE_HISTORY_KEY]: record }}
+      onClick={event => {
+        onClick?.(event);
+        if (event.defaultPrevented || event.button !== 0 ||
+            event.metaKey || event.ctrlKey || event.shiftKey || event.altKey ||
+            (props.target && props.target !== '_self')) return;
+        if (link.goBackToEntry(event.currentTarget.href)) event.preventDefault();
+      }}
+      state={link.state}
     />
   );
 }

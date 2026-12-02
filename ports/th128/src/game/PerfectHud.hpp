@@ -19,8 +19,12 @@ public:
     bool spellTimes(unsigned frames,std::optional<double> seconds,std::string& error);
     bool charge(int value,std::string& error);
     bool rank(int value,std::string& error);
+    bool restartStageRank(std::string& error);
+    void initializeScore(int value){score_={value,0};}
     void score(int value){score_.update(value);}
     int displayedScore() const{return score_.value;}
+    bool beginFreezeShade(float x,float y,std::string& error);
+    void releaseFreezeShade();
     bool notice(std::string& error);
     bool motivationNotice(std::string& error);
     bool tick(std::string& error);

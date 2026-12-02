@@ -4,10 +4,11 @@ import {assertReactFrontendEnvironment} from '../compat/frontend-environment.mjs
 assertReactFrontendEnvironment();
 import {writeLegacySiteManifestAlias} from '../compat/site-manifest.mjs';
 import { createHash, randomUUID } from "node:crypto";
+import { constants as fsConstants } from "node:fs";
 import { copyFile, cp, lstat, mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
-import { basename, dirname, resolve } from "node:path";
+import { basename, dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { assertReactFrontendGameCoverage, reactFrontendArtifactDirectory, readReactFrontendArtifact } from "../lib/react-frontend-artifact.mjs";
+import { frontendReuseIdentities, assertReactFrontendGameCoverage, reactFrontendArtifactDirectory, readReactFrontendArtifact } from "../lib/react-frontend-artifact.mjs";
 import { resolveRuntimeGenerationWorkerSource } from "../lib/contracts-build.mjs";
 import { run } from "../host/lib/process.mjs";
 import { isDeepStrictEqual } from "node:util";
@@ -15,6 +16,7 @@ import { sourceIdentity, verifyReleaseManifestDeclaration, writeReleaseManifest 
 import { normalizeSiteUrl, writeSiteMetadata } from "../lib/site-metadata.mjs";
 import { PRIVATE_FRONTEND_ASSETS, privateFrontendAssetSource } from "../lib/private-frontend-assets.mjs";
 import { writeAppShellRetirementWorker } from "../lib/app-shell-retirement.mjs";
+import { createFileIdentityReader } from "../lib/file-identity.mjs";
 
 // Windows scanners can briefly hold a freshly verified directory open. Retry
 // only those transient sharing failures; every other failure retains rollback.
@@ -31,17 +33,25 @@ async function renamePublicationDirectory(source, target) {
 const project = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const values = process.argv.slice(2);
 const refreshFrontend = values.includes("--frontend");
+const verifiedBaseOption = values.find(value => value.startsWith("--verified-base="));
 const enableAppShell = values.includes("--enable-app-shell");
 const siteUrlOption = values.find(value => value.startsWith("--site-url="));
 const artworkOption = values.find(value => value.startsWith("--artwork-dir="));
+const sharedOption = values.find(value => value.startsWith("--shared-overrides="));
+const runtimeOption = values.find(value => value.startsWith("--runtime-release="));
+const resourcesOption = values.find(value => value.startsWith("--game-resources="));
+const externalInventoryOption = values.find(value => value.startsWith("--external-resource-inventory="));
 const rootValue = values.find(value => !value.startsWith("--"));
-if (!rootValue || values.some(value => value !== rootValue && value !== "--frontend" && value !== "--enable-app-shell" && value !== siteUrlOption && value !== artworkOption)) {
-  throw new Error("usage: node scripts/refresh-deployment-app-shell.mjs <deployment-root> [--frontend] [--enable-app-shell] [--site-url=https://example.com/] [--artwork-dir=<path>]");
+if (!rootValue || values.some(value => value !== rootValue && value !== "--frontend" && value !== "--enable-app-shell" &&
+    ![siteUrlOption, artworkOption, sharedOption, runtimeOption, resourcesOption, externalInventoryOption, verifiedBaseOption].includes(value))) {
+  throw new Error("usage: node scripts/refresh-deployment-app-shell.mjs <deployment-root> [--frontend] [--enable-app-shell] [--site-url=https://example.com/] [--artwork-dir=<path>] [--shared-overrides=<json>] [--runtime-release=<path>] [--game-resources=<path>] [--external-resource-inventory=<json>]");
 }
 if (enableAppShell && (!refreshFrontend || !siteUrlOption)) throw new Error("--enable-app-shell requires --frontend and an explicit --site-url");
 const root = resolve(rootValue);
 const artworkRoot = artworkOption ? resolve(artworkOption.slice("--artwork-dir=".length)) : null;
 if (artworkRoot && !refreshFrontend) throw new Error("--artwork-dir requires --frontend");
+if (runtimeOption && !refreshFrontend) throw new Error("--runtime-release requires --frontend");
+if (resourcesOption && !runtimeOption) throw new Error("--game-resources requires --runtime-release");
 
 const deploymentBytes = await readFile(resolve(root, "deployment.json"));
 const deployment = JSON.parse(deploymentBytes);
@@ -50,21 +60,27 @@ if (deployment.format !== "eagler-touhou-deployment/1" || !Array.isArray(deploym
 }
 const reactTarget = deployment.frontend?.kind === "react";
 if (!reactTarget) throw new Error("Retired UI deployments require fresh React packaging; in-place old UI refresh is unavailable");
-const { freezeHostRuntimes, verifyRuntimePublication, verifyRuntimeGenerationDirectory } = await import("../lib/runtime-generations.mjs");
+const { freezeHostRuntimes, publishRuntimeManifest, readRuntimeManifest, verifyRuntimePublication, verifyRuntimeGenerationDirectory, writeRuntimeGeneration } = await import("../lib/runtime-generations.mjs");
 const { buildAppShell } = await import("../lib/app-shell-build.mjs");
 const { runtimeAppShellPaths } = await import("../lib/app-shell-validation.mjs");
 const { hostArtworkFiles } = await import("../lib/host-artwork.mjs");
 const { RUNTIME_GENERATION_FILE, RUNTIME_MANIFEST_FILE, parseRuntimeGenerationPath } = await import("../lib/contracts/runtime-generations.mjs");
 const { SITE_MANIFEST_FILE, validateSiteManifest } = await import("../lib/contracts/site-manifest.mjs");
-const hostManifest = validateSiteManifest(JSON.parse(await readFile(resolve(root, SITE_MANIFEST_FILE), "utf8")));
+let hostManifest = validateSiteManifest(JSON.parse(await readFile(resolve(root, SITE_MANIFEST_FILE), "utf8")));
+const reuseRuntime = Boolean(verifiedBaseOption);
+if (reuseRuntime && (!refreshFrontend || runtimeOption || resourcesOption || artworkOption || externalInventoryOption || hostManifest.shared.resourceMode !== "external")) {
+  throw new Error("Verified base reuse requires a frontend-only External publication");
+}
 const siteUrl = normalizeSiteUrl(siteUrlOption?.slice("--site-url=".length) || deployment.siteUrl);
 let previousArtifact = null, selectedArtifact = null, frontend = null;
 if (reactTarget) {
   previousArtifact = await readReactFrontendArtifact({directory: root,
+    verifyBrowserModules: !reuseRuntime,
     metadata: deployment.frontend.validationMetadata, expectedMountPath: deployment.frontend.mountPath,
     publicationFiles: deployment.files.map(item => item.path)});
   if ((previousArtifact.appShell === null) !== (deployment.appShell === null)) throw new Error("React deployment App Shell permission does not match its artifact");
   selectedArtifact = refreshFrontend ? await readReactFrontendArtifact({
+    verifyBrowserModules: !reuseRuntime,
     directory: reactFrontendArtifactDirectory({project}), expectedMountPath: previousArtifact.mountPath,
   }) : previousArtifact;
   assertReactFrontendGameCoverage(selectedArtifact, Object.keys(hostManifest.games));
@@ -75,7 +91,9 @@ if (reactTarget) {
   const selectedSite = siteUrl ? new URL(siteUrl) : null;
   if (selectedSite && selectedSite.pathname !== selectedArtifact.mountPath) throw new Error("site URL does not match the React frontend artifact mount");
   if (!reactAppShellMatchesSite(selectedArtifact.appShell, selectedSite)) throw new Error("React refresh site URL must match the exact isolated origin and mount");
-  if (!refreshFrontend && siteUrl !== normalizeSiteUrl(deployment.siteUrl)) throw new Error("React site URL changes require --frontend");
+  if (!refreshFrontend && !sharedOption && siteUrl !== normalizeSiteUrl(deployment.siteUrl)) {
+    throw new Error("React site URL changes require --frontend or explicit site-local overrides");
+  }
   if (!(await lstat(root)).isDirectory()) throw new Error("React refresh requires an ordinary preparation directory, not a live publication symlink");
 }
 
@@ -90,28 +108,42 @@ const swPath = resolve(appRoot, "app-shell-sw.js");
 const deploymentPath = resolve(appRoot, "deployment.json");
 const hostManifestPath = resolve(appRoot, SITE_MANIFEST_FILE);
 let originalFiles = null, selectedFiles = null, previousRelease = null, ownsLock = false;
+const externalPayloads = new Set();
+let fileIdentity = createFileIdentityReader();
+const runtimeManifest = await readRuntimeManifest(root, {optional: true});
+const retainedGenerations = runtimeManifest && new Set(runtimeManifest.groups.flatMap(group =>
+  [group.current, ...group.previous].map(generation => group.root + generation.generation)));
+function retainedPath(path) {
+  const parsed = parseRuntimeGenerationPath(path);
+  return !retainedGenerations || !parsed || retainedGenerations.has(parsed.root + parsed.generation);
+}
 
-async function inventoryTree(directory, {sidecars = false} = {}, prefix = "", files = []) {
+async function inventoryTree(directory, {sidecars = false, retainedOnly = resolve(directory) === root} = {}, prefix = "", files = []) {
   for (const item of await readdir(directory, {withFileTypes: true})) {
     if (item.name === ".tmp") {
       if (reactTarget && !item.isDirectory()) throw new Error(`React refresh temporary path must be an ordinary directory: ${prefix}.tmp`);
       continue;
     }
     const path = prefix + item.name;
-    if (item.isDirectory()) await inventoryTree(resolve(directory, item.name), {sidecars}, path + "/", files);
+    if (retainedOnly && !retainedPath(item.isDirectory() ? `${path}/${RUNTIME_GENERATION_FILE}` : path)) {
+      if (item.isDirectory()) {
+        const descriptor = JSON.parse(await readFile(resolve(directory, item.name, RUNTIME_GENERATION_FILE), "utf8"));
+        if (descriptor.generation !== item.name) throw new Error(`Runtime archive directory identity mismatch: ${path}`);
+      }
+      continue;
+    }
+    if (item.isDirectory()) await inventoryTree(resolve(directory, item.name), {sidecars, retainedOnly}, path + "/", files);
     else if (sidecars || !["deployment.json", "release-manifest.json", "checksums.txt"].includes(path)) {
       if (!item.isFile()) throw new Error(`Non-file in publication: ${path}`);
-      const contents = await readFile(resolve(directory, item.name));
-      files.push({path, bytes: contents.length, sha256: createHash("sha256").update(contents).digest("hex")});
+      files.push({path, ...await fileIdentity(resolve(directory, item.name))});
     }
   }
-  return files.sort((a, b) => a.path.localeCompare(b.path, "en"));
+  return prefix ? files : files.sort((a, b) => a.path.localeCompare(b.path, "en"));
 }
 async function artifactIdentities(artifact) {
-  return Promise.all(artifact.packageFiles.map(async path => {
-    const bytes = await readFile(artifact.resolveSource(path));
-    return {path, bytes: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex")};
-  }));
+  const files = [];
+  for (const path of artifact.packageFiles) files.push({path, ...await fileIdentity(artifact.resolveSource(path))});
+  return files;
 }
 
 try {
@@ -119,6 +151,11 @@ if (reactTarget) {
   await mkdir(lock); ownsLock = true;
   if (!(await readFile(resolve(root, "deployment.json"))).equals(deploymentBytes)) throw new Error("deployment changed while preparing refresh");
   previousRelease = await verifyReleaseManifestDeclaration(root);
+  if (reuseRuntime) {
+    if (previousRelease.releaseId !== verifiedBaseOption.slice("--verified-base=".length) || !runtimeManifest) throw new Error("Verified publication base mismatch");
+    const verifiedIdentities = frontendReuseIdentities(previousRelease, [previousArtifact, selectedArtifact], [root, appRoot]);
+    fileIdentity = createFileIdentityReader({verifiedIdentities});
+  }
   if (!isDeepStrictEqual(previousRelease.parameters?.frontend, {kind: "react", mountPath: previousArtifact.mountPath})) {
     throw new Error("deployment frontend does not match Release Manifest provenance");
   }
@@ -130,11 +167,12 @@ if (reactTarget) {
   // still required to match its release identity; arbitrary edits are not a
   // license to regenerate their hashes.
   for (const item of previousRelease.files) {
-    if (item.path !== RUNTIME_MANIFEST_FILE && !isDeepStrictEqual(observed.get(item.path), item)) {
+    if (!retainedPath(item.path)) continue;
+    if ((reuseRuntime || item.path !== RUNTIME_MANIFEST_FILE) && !isDeepStrictEqual(observed.get(item.path), item)) {
       throw new Error(`refresh source file differs from Release Manifest: ${item.path}`);
     }
   }
-  await verifyRuntimePublication(root, hostManifest);
+  await verifyRuntimePublication(root, hostManifest, {verifyGenerations: !reuseRuntime});
   const checked = new Set();
   for (const item of originalFiles) {
     if (declared.has(item.path) || ["deployment.json", "release-manifest.json", "checksums.txt"].includes(item.path)) continue;
@@ -149,17 +187,105 @@ if (reactTarget) {
     }
   }
   if (refreshFrontend) selectedFiles = await artifactIdentities(selectedArtifact);
+  if (externalInventoryOption) {
+    if (hostManifest.shared.resourceMode !== "external") throw new Error("Resource inventory requires an External site");
+    const file = resolve(externalInventoryOption.slice("--external-resource-inventory=".length));
+    const resources = JSON.parse(await readFile(file, "utf8"));
+    for (const { path, bytes, sha256 } of originalFiles) {
+      if (!/^(?:games|shared|language|language-updates)\//.test(path)) continue;
+      const external = resources["/" + path];
+      if (external?.bytes !== bytes || external.sha256 !== sha256) throw new Error(`No matching download node file for ${path}`);
+      externalPayloads.add(resolve(root, path));
+    }
+  }
   await cp(root, candidate, {recursive: true, dereference: false, errorOnExist: true, force: false,
-    filter: source => basename(source) !== ".tmp"});
+    mode: fsConstants.COPYFILE_FICLONE,
+    filter: source => basename(source) !== ".tmp" && !externalPayloads.has(source) &&
+      retainedPath(relative(root, source).replaceAll("\\", "/") + `/${RUNTIME_GENERATION_FILE}`) &&
+      retainedPath(relative(root, source).replaceAll("\\", "/"))});
   await mkdir(resolve(candidate, ".tmp"));
+}
+
+if (sharedOption) {
+  const overrides = JSON.parse(await readFile(resolve(sharedOption.slice("--shared-overrides=".length)), "utf8"));
+  const allowed = new Set(["netplayRelay", "netplayRelayFallbacks", "netplayTelemetry", "testBuild"]);
+  if (!overrides || typeof overrides !== "object" || Array.isArray(overrides) ||
+      Object.keys(overrides).some(key => !allowed.has(key) || overrides[key] === undefined)) {
+    throw new Error("Invalid site-local Runtime publication overrides");
+  }
+  for (const [key, value] of Object.entries(overrides)) {
+    if (value === null) delete hostManifest.shared[key];
+    else hostManifest.shared[key] = value;
+  }
+  hostManifest = validateSiteManifest(hostManifest);
+}
+
+let runtimeUpdate;
+if (runtimeOption) {
+  const { RUNTIME_RELEASE_SCHEMA, verifyRuntimeRelease } = await import("../lib/runtime-release.mjs");
+  const input = resolve(runtimeOption.slice("--runtime-release=".length));
+  const manifestBytes = await readFile(resolve(input, "runtime-release.json"));
+  const games = Object.keys(JSON.parse(manifestBytes).games ?? {});
+  if (!games.length) throw new Error("Runtime update has no games");
+  const runtimeRelease = await verifyRuntimeRelease(input, { requiredGames: games });
+  if (runtimeRelease.schema !== RUNTIME_RELEASE_SCHEMA) throw new Error("Runtime updates require an immutable generation");
+  if (resourcesOption) {
+    const { RELEASE_CATALOG_FILE, validateReleaseCatalog } = await import("../lib/contracts/release-catalog.mjs");
+    const resources = resolve(resourcesOption.slice("--game-resources=".length));
+    const additions = validateSiteManifest(JSON.parse(await readFile(resolve(resources, SITE_MANIFEST_FILE), "utf8")));
+    const catalogPath = resolve(appRoot, RELEASE_CATALOG_FILE);
+    const catalog = validateReleaseCatalog(JSON.parse(await readFile(catalogPath, "utf8")));
+    if (hostManifest.shared.resourceMode !== "external" || additions.shared.resourceMode !== "hosted") {
+      throw new Error("New game resources require Hosted metadata for an External site");
+    }
+    for (const [game, entry] of Object.entries(additions.games)) {
+      if (!Object.hasOwn(runtimeRelease.games, game) || Object.hasOwn(hostManifest.games, game) ||
+          entry.package?.descriptor !== `${game}.package.json`) {
+        throw new Error(`${game}: expected Hosted metadata for a new Runtime`);
+      }
+      await copyFile(resolve(resources, entry.package.descriptor), resolve(appRoot, entry.package.descriptor));
+      hostManifest.games[game] = entry;
+      catalog.games[game] = entry.package;
+    }
+    assertReactFrontendGameCoverage(selectedArtifact, Object.keys(hostManifest.games));
+    await writeFile(catalogPath, `${JSON.stringify(validateReleaseCatalog(catalog), null, 2)}\n`);
+  }
+  const copied = new Set();
+  for (const [game, update] of Object.entries(runtimeRelease.games)) {
+    const host = hostManifest.games[game];
+    if (!host || host.gameData.layout !== update.dataLayout ||
+        Object.keys(update.features).some(key => host.features?.[key] === true && !update.features[key])) {
+      throw new Error(`${game}: updated Runtime requires repackaging its game resources`);
+    }
+    for (const field of ["runtime", "multiplayerRuntime"]) {
+      const next = update[field];
+      if (Boolean(next) !== Boolean(host[field])) throw new Error(`${game}: Runtime variant changed`);
+      if (!next) continue;
+      if (!copied.has(next.root)) {
+        const runtimeRoot = next.root.slice(0, -(next.generation.length));
+        const generated = await writeRuntimeGeneration({
+          site: appRoot, root: runtimeRoot, source: resolve(input, next.root),
+          entry: `${game}.html`, names: Object.keys(next.files), expected: next.files,
+        });
+        if (generated.generation !== next.generation) throw new Error(`${game}: Runtime generation mismatch`);
+        copied.add(next.root);
+      }
+      const url = new URL(host[field], "https://runtime.invalid/");
+      url.pathname = `/${next.root}/${game}.html`;
+      url.searchParams.delete("v");
+      host[field] = url.pathname.slice(1) + url.search;
+    }
+  }
+  runtimeUpdate = { manifestSha256: createHash("sha256").update(manifestBytes).digest("hex"), games };
 }
 
 // Source/deployment preparation, not a hot in-place server update. Migrate any
 // legacy loose code as one verified generation before rebuilding the shell.
-await freezeHostRuntimes(appRoot, hostManifest);
+if (reuseRuntime) await publishRuntimeManifest(appRoot, runtimeManifest.groups, {verifyGenerations: false});
+else await freezeHostRuntimes(appRoot, hostManifest);
 await writeFile(hostManifestPath, `${JSON.stringify(hostManifest, null, 2)}\n`);
   await writeLegacySiteManifestAlias(appRoot, hostManifest);
-await verifyRuntimePublication(appRoot, hostManifest);
+await verifyRuntimePublication(appRoot, hostManifest, {verifyGenerations: !reuseRuntime});
 const runtimePaths = runtimeAppShellPaths(hostManifest);
 const inventoryPaths = new Set(deployment.files.map(item => item.path));
 const availableHostArtwork = hostArtworkFiles(Object.keys(hostManifest.games)).filter(name =>
@@ -234,6 +360,9 @@ try {
       Object.assign(inventory.get(path), { bytes: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex") });
     }
     if (siteUrl) deployment.siteUrl = siteUrl;
+  } else if (sharedOption && siteUrlOption) {
+    await writeSiteMetadata(appRoot, siteUrl);
+    deployment.siteUrl = siteUrl;
   }
   const result = reactTarget && !selectedArtifact.appShell ? null : await buildAppShell({
     quiet: true,
@@ -267,28 +396,31 @@ try {
   if (deployment.releaseManifest === "release-manifest.json") {
     const { WORKSPACE_REPOSITORIES } = await import("../lib/workspace-layout.mjs");
     const previous = previousRelease || JSON.parse(await readFile(resolve(root, "release-manifest.json"), "utf8"));
-    let launcherSource;
-    try {
-      launcherSource = await sourceIdentity(project);
-    } catch {
-      const provenance = JSON.parse(await readFile(resolve(project, "self-host-provenance.json"), "utf8"));
-      if (provenance.schema !== "eagler-touhou/self-host-bundle-provenance/1" ||
-          provenance.launcherRepository !== WORKSPACE_REPOSITORIES.launcher ||
-          !provenance.launcherSource || typeof provenance.launcherSource !== "object") {
-        throw new Error("cannot identify Launcher source for refreshed release provenance");
+    const sources = { ...previous.sources };
+    if (refreshFrontend) {
+      try {
+        sources[WORKSPACE_REPOSITORIES.launcher] = await sourceIdentity(project);
+      } catch {
+        const provenance = JSON.parse(await readFile(resolve(project, "self-host-provenance.json"), "utf8"));
+        if (provenance.schema !== "eagler-touhou/self-host-bundle-provenance/1" ||
+            provenance.launcherRepository !== WORKSPACE_REPOSITORIES.launcher ||
+            !provenance.launcherSource || typeof provenance.launcherSource !== "object") {
+          throw new Error("cannot identify Launcher source for refreshed release provenance");
+        }
+        sources[WORKSPACE_REPOSITORIES.launcher] = provenance.launcherSource;
       }
-      launcherSource = provenance.launcherSource;
     }
     await writeReleaseManifest(appRoot, {
       profile: previous.profile,
-      sources: { ...previous.sources, [WORKSPACE_REPOSITORIES.launcher]: launcherSource },
-      parameters: previous.parameters || {},
+      sources,
+      parameters: { ...previous.parameters, ...(runtimeUpdate ? { runtimeUpdate } : {}) },
     });
   }
 
   if (reactTarget) {
     if (selectedFiles && !isDeepStrictEqual(selectedFiles, await artifactIdentities(selectedArtifact))) throw new Error("React frontend artifact changed during refresh");
-    await run(process.execPath, [resolve(project, "scripts/verify-server-build.mjs"), appRoot], {capture: true});
+    await run(process.execPath, [resolve(project, "scripts/verify-server-build.mjs"), appRoot,
+      ...(reuseRuntime ? [`--verified-runtime-base=${root}`] : [])], {capture: true});
     if (!isDeepStrictEqual(originalFiles, await inventoryTree(root, {sidecars: true}))) throw new Error("deployment changed while preparing refresh");
     await renamePublicationDirectory(root, backup);
     try {await renamePublicationDirectory(candidate, root);}
@@ -304,6 +436,7 @@ try {
   }
   console.log(JSON.stringify({
     refreshed: true,
+    reusedRuntime: reuseRuntime,
     frontend: refreshFrontend,
     artwork: Boolean(artworkRoot),
     buildId: result?.buildId ?? null,

@@ -71,6 +71,8 @@ export interface SiteLanguageOption {
 
 export interface SiteGameManifest {
   runtime: string;
+  /** Override the shared original-data policy for this game. Import mode remains authoritative. */
+  gameDataImportOnly?: boolean;
   multiplayerRuntime?: string;
   th075MultiplayerAssets?: {path: string; sha256: string};
   gameData: SiteGameData;
@@ -92,6 +94,8 @@ export interface SiteManifestShared {
   runtimeManifest?: typeof RUNTIME_MANIFEST_FILE;
   testBuild?: boolean;
   resourceMode: ResourceMode;
+  /** Require local original game data and music; fonts and translations may download. */
+  gameDataImportOnly?: boolean;
   vanillaFont?: string;
   unicodeFont?: string;
   netplayRelay?: string;
@@ -228,9 +232,9 @@ function validHostRuntimeFeatures(value: unknown): value is HostRuntimeFeatures 
   return Object.entries(value).every(([key, item]) => isHostRuntimeFeatureId(key) && typeof item === "boolean");
 }
 
-function validGame(gameId: string, value: unknown, resourceMode: ResourceMode,
-  th128LocalPreview: boolean): value is SiteGameManifest {
+function validGameFields(gameId: string, value: unknown, resourceMode: ResourceMode, th128LocalPreview: boolean): value is SiteGameManifest {
   if (!isGameId(gameId) || !isRecord(value) || typeof value.runtime !== "string" || !value.runtime) return false;
+  if (value.gameDataImportOnly !== undefined && typeof value.gameDataImportOnly !== 'boolean') return false;
   const music = value.music;
   const gameData = value.gameData;
   if (!isRecord(music) || !validMidiManifest(music.midi) || !isRecord(gameData)) return false;
@@ -252,6 +256,8 @@ function validGame(gameId: string, value: unknown, resourceMode: ResourceMode,
       !split.path.endsWith("/" + split.sha256 + ".json"))) return false;
   const expectedDataPath = product.package.dataTarget.slice(1);
   const packagePointer = value.package;
+  if (productRequiresImport(gameId) &&
+      (packagePointer != null || gameData.source != null || (isRecord(music.ogg) && music.ogg.base != null))) return false;
   const validExternalPackage = resourceMode !== RESOURCE_MODE_EXTERNAL || productRequiresImport(gameId) ||
     (isRecord(packagePointer) && typeof packagePointer.revision === "string" && /^[a-f0-9]{16}$/i.test(packagePointer.revision) &&
       typeof packagePointer.descriptor === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]*\.package\.json$/i.test(packagePointer.descriptor));
@@ -263,6 +269,16 @@ function validGame(gameId: string, value: unknown, resourceMode: ResourceMode,
     validExternalPackage && validHostRuntimeFeatures(value.features) && validOggManifest(music.ogg, gameId) &&
     validLanguageCatalogs(value, localBaseline) &&
     validOfflineCompatibility(value, resourceMode, gameId, localBaseline);
+}
+
+function validGame(gameId: string, value: unknown, resourceMode: ResourceMode, th128LocalPreview: boolean): value is SiteGameManifest {
+  // The TH128 publication names a package while still forbidding direct DATA and music URLs.
+  if (gameId !== "th128" || !isRecord(value) || value.package == null) return validGameFields(gameId, value, resourceMode, th128LocalPreview);
+  const pointer = value.package;
+  return resourceMode !== RESOURCE_MODE_IMPORT && isRecord(pointer) &&
+    typeof pointer.revision === "string" && /^[a-f0-9]{16}$/i.test(pointer.revision) &&
+    typeof pointer.descriptor === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]*\.package\.json$/i.test(pointer.descriptor) &&
+    validGameFields(gameId, {...value, package: undefined}, resourceMode, th128LocalPreview);
 }
 
 function validOptionalUrl(value: unknown, protocols: ReadonlySet<string>): value is string | null | undefined {
@@ -290,6 +306,9 @@ export function validateSiteManifest(value: unknown): SiteManifest {
   }
   const resourceMode = normalizeResourceMode(value.shared.resourceMode);
   if (!resourceMode) throw new Error("invalid Site Manifest resource mode");
+  if (value.shared.gameDataImportOnly !== undefined && typeof value.shared.gameDataImportOnly !== 'boolean') {
+    throw new Error('invalid Site Manifest gameDataImportOnly flag');
+  }
   if (resourceMode === RESOURCE_MODE_HOSTED &&
       (typeof value.shared.vanillaFont !== "string" || typeof value.shared.unicodeFont !== "string")) {
     throw new Error("hosted Site Manifest is missing shared fonts");

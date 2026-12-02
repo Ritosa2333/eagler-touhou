@@ -26,6 +26,7 @@ import {
   type MultiplayerPreferenceStore,
 } from '../../src/launcher/multiplayer-preferences.mts';
 import type { MultiplayerRoomSessionStore } from '../../src/launcher/multiplayer-room-session.mts';
+import {normalizeRoomName} from '../../../common/contracts/room-name.mjs';
 import {
   buildMultiplayerLobbyRelayUrl,
   buildMultiplayerGameplayRelayUrl,
@@ -68,6 +69,8 @@ export interface RoomPreparationProgress extends MultiplayerResourceProgress {
   title?: string;
 }
 export interface RoomOwnerSnapshot {
+  roomNames?: boolean;
+  roomNameStatus?: RoomNameStatus | null;
   product: MultiplayerProductId | null;
   room: Readonly<MultiplayerRoomState> | null;
   epoch: number;
@@ -97,6 +100,7 @@ export interface RoomOwnerSnapshot {
   canNudge?: boolean;
   localClientId: string;
 }
+type RoomNameStatus = 'reviewing' | 'saved' | 'approved' | 'rejected' | 'invalid' | 'unavailable' | 'rate-limited';
 export interface RoomOperationContext {
   product: MultiplayerProductId;
   roomCode: string;
@@ -247,6 +251,8 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     reportedResourceKey = '',
     lastActivity = 0;
   const state = {
+    roomNames: false,
+    roomNameStatus: null as RoomNameStatus | null,
     fromDirectory: false,
     connected: false,
     connectionDetail: undefined as string | undefined,
@@ -271,6 +277,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     preferTurn: ports.preferences.preferTurn(),
   };
   let snapshot: RoomOwnerSnapshot;
+  let initialRoomName: string | undefined;
   const policy = () => (product ? multiplayerConfigForProduct(product) : null);
   const productAuthorized = (value: MultiplayerProductId) => value !== 'th128mp' || ports.th128LocalRoomAvailable?.() === true;
   const ownerLocal = () => room?.synced === true && state.seat === 0;
@@ -278,6 +285,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
   function persist() {
     if (!product || !room) return;
     ports.sessions.save(product, {
+      ...(initialRoomName ? {initialRoomName} : {}),
       room: {
         code: room.code,
         playerCount: room.playerCount,
@@ -510,6 +518,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       state.rollbackEnabled = multiplayerInputTimingPolicy(config).rollback && normalized.adonisMode !== 1;
     }
     Object.assign(room, normalized, {
+      roomName: normalizeRoomName(record(value)?.roomName),
       synced: true,
       connection: 'connected',
       challengeMode: normalized.challengeMode ?? false,
@@ -719,6 +728,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         return;
       }
       if (message.type === 'state') {
+        if (typeof message.roomNames === 'boolean') state.roomNames = message.roomNames;
         if (!accountIdentityRequested && typeof message.accountChallenge === 'string') {
           accountIdentityRequested = true;
           requestAccountIdentity(message.accountChallenge);
@@ -738,7 +748,17 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
           void ports.network.receive({ type: 'room-probe-config', iceServers: probe.iceServers });
         state.startSerial = Math.max(state.startSerial, Number(record(message.room)?.startSerial) || 0);
         applySnapshot(message.room);
+        if (initialRoomName && ownerLocal() && room?.phase === 'lobby' && state.roomNames) {
+          const name = initialRoomName;
+          initialRoomName = undefined;
+          persist();
+          setRoomName(name);
+        }
         reportRoomReturn();
+        if (reconnecting && product === 'th075mp' && state.seat == null && state.spectatorRequested &&
+            !room?.spectators?.some(spectator => spectator.clientId === clientId)) {
+          send({type:'spectate',name:state.displayName});
+        }
         // Reconnecting players may have missed the one-shot start message.
         // A spectator still needs explicit admission before loading its stream.
         if (room?.phase === 'starting' && state.seat != null) void launch(state.startSerial);
@@ -750,13 +770,20 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
           // directory spectator rows already carry the observer intent.
           else if (state.seat == null && room && product !== 'th09mp') spectate();
         }
+      } else if (message.type === 'room-name-status') {
+        const status = message.status as RoomNameStatus;
+        if (!['reviewing','saved','approved','rejected','invalid','unavailable','rate-limited'].includes(status)) return;
+        state.roomNameStatus = status;
+        publish();
       } else if (message.type === 'start') {
         applySnapshot(message.room);
         const serial = Number(message.serial) || 0;
         if (Number.isInteger(serial) && serial > 0 && serial >= state.startSerial) {
           state.startSerial = serial;
           publish();
-          if (state.seat != null || state.spectatorRequested) void launch(serial);
+          // TH075 starts its confirmed input stream after calibration. Observers
+          // enter when the Relay publishes the stream and explicitly admits them.
+          if (state.seat != null || (state.spectatorRequested && product !== 'th075mp')) void launch(serial);
         }
       } else if (message.type === 'spectator-start') {
         cancelSpectatorRetry();
@@ -836,6 +863,9 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     next.addEventListener('error', () => {});
   }
   function resetRoom() {
+    initialRoomName = undefined;
+    state.roomNames = false;
+    state.roomNameStatus = null;
     clearRoomReturn();
     state.connectionDetail = undefined;
     settingsReloadPending = false;
@@ -896,6 +926,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     const spectatorEntry = intent === 'join' && invite.s === true;
     autoSeat = state.fromDirectory && intent === 'join' && !spectatorEntry;
     const created = state.fromDirectory && intent === 'create';
+    initialRoomName = created ? saved?.initialRoomName : undefined;
     const requestedCount = invite.p;
     room = {
       code,
@@ -1145,6 +1176,12 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       state.ready = ready;
       publish();
     }
+  }
+  function setRoomName(name: string | null) {
+    if (!ownerLocal() || room?.phase !== 'lobby' || !state.roomNames) return;
+    const normalized = normalizeRoomName(name);
+    if (name !== null && !normalized) return;
+    send({type:'set-room-name', roomName:normalized});
   }
   function setRoomSettings(
     patch: Partial<
@@ -1766,6 +1803,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
         send({type: 'switch-product', product: nextProduct});
     },
     setRoomSettings,
+    setRoomName,
     setStartupRoute(route: StartupRoute) {
       if (!room?.synced || !state.connected || room.phase !== 'lobby' || state.seat == null ||
           state.spectatorRequested || state.launchBusy || state.checkBusy || !room.startupRoutes?.includes(route)) return;
@@ -1813,7 +1851,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     acceptMeasuredTiming,
     acceptTh09Match(value: unknown) {
       if (
-        !['th03mp', 'th09mp', 'th19mp'].includes(product!) ||
+        !['th03mp', 'th075mp', 'th09mp', 'th19mp'].includes(product!) ||
         (state.seat !== 0 && state.seat !== 1) ||
         state.spectatorRequested ||
         !state.connected ||
@@ -1823,7 +1861,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       )
         return;
       const match = value as Record<string, unknown>;
-      if (product === 'th03mp' && state.seat !== 0) return;
+      if ((product === 'th03mp' || product === 'th075mp') && state.seat !== 0) return;
       if (product === 'th09mp' && state.seat === 1 && match.winner !== 0 && match.winner !== 1) return;
       const characters = product === 'th09mp' && Array.isArray(match.characters) && match.characters.length === 2 &&
         match.characters.every(id => !!th09CharacterLoadout(id)) ? match.characters : undefined;

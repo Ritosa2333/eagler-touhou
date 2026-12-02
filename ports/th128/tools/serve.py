@@ -12,7 +12,10 @@ SITE_FILES = {'index.html', 'app.mjs', 'inspector.mjs', 'style.css', 'play.html'
               'runtime/replay.mjs', 'runtime/build.json', 'runtime/sound.mjs', 'runtime/background.mjs',
               'runtime/last-name-field.mjs', 'runtime/status.json',
               'runtime/native-ending-browser-host-v4.mjs', 'runtime/native-ending-bridge-v6.mjs',
-              'runtime/native-ending-pixels.mjs', 'runtime/renderer-owned-ending-v2.mjs',
+              'runtime/shared-text.mjs', 'runtime/native-ending-pixels.mjs', 'runtime/renderer-owned-ending-v2.mjs',
+              'runtime/thprac-imgui.mjs', 'runtime/thprac-imgui-renderer.mjs', 'runtime/thprac-ui-core.mjs',
+              'runtime/thprac-ui-core.wasm', 'runtime/thprac128-imgui-panels.mjs', 'runtime/thprac128-menu.mjs',
+              'runtime/thprac128-tools.mjs',
               'runtime/native-normal-postrun.mjs', 'runtime/native-extra-run.mjs',
               'runtime/ex-qualification.mjs', 'runtime/original-bullet-type33.mjs',
               'runtime/original-bullet-type33-record.mjs', 'runtime/title-records.mjs',
@@ -32,10 +35,15 @@ def resolve_request(request, site, local):
         return site / 'index.html'
     if path.removeprefix('/') in SITE_FILES:
         return site / path[1:]
+    if path == '/licenses/thprac-mit.txt':
+        return PROJECT / 'licenses/THPRAC-MIT.txt'
     runtime_build = re.fullmatch(r'/runtime/builds/[a-f0-9]{64}/core\.(?:mjs|wasm)', path)
     if runtime_build:
         candidate = (site / path[1:]).resolve()
         return candidate if candidate.is_relative_to(site) else None
+    if path in ('/shared/msgothic.ttc', '/shared/unifont.otf'):
+        candidate = (local / path[1:]).resolve()
+        return candidate if candidate.is_relative_to(local) else None
     if path == '/assets/catalog.json':
         return local / 'catalog.json'
     if path in ('/assets/runtime/bullet-profile-8.bin','/assets/runtime/bullet-profile-18.bin','/assets/runtime/bullet-profile-20.bin','/assets/runtime/sound-bindings.json'):
@@ -51,8 +59,7 @@ def resolve_request(request, site, local):
         return candidate if candidate.is_relative_to(local) else None
     allowed = suffix in ('manifest.json', 'native-ending-resources.json') or bool(re.fullmatch(
         r'(?:textures/[A-Za-z0-9_-]+\.png|animations/[A-Za-z0-9_-]+\.json|'
-        r'ecl/[A-Za-z0-9_-]+\.(?:json|txt)|(?:sounds|music)/[A-Za-z0-9_-]+\.wav|'
-        r'native-ending-glyphs/e0[0-5]-line[0-9]{3}\.a4r4g4b4)', suffix))
+        r'ecl/[A-Za-z0-9_-]+\.(?:json|txt)|(?:sounds|music)/[A-Za-z0-9_-]+\.wav)', suffix))
     if not allowed:
         return None
     candidate = (local / match[1] / suffix).resolve()

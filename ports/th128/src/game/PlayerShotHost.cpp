@@ -38,6 +38,21 @@ anm::Runtime PlayerShotHost::runtime(Slot& slot){
     context.unsupported=[&slot](int,int,int opcode,const char* reason){if(slot.fault.empty())slot.fault="player shot ANM opcode="+std::to_string(opcode)+": "+reason;};
     return context;
 }
+void PlayerShotHost::registerVisual(Slot& slot){
+    if(primaryUpdates_)
+        slot.update=primaryUpdates_->add([this,&slot](std::string& error){
+            return tickVisual(slot,error);
+        },false);
+}
+bool PlayerShotHost::tickVisual(Slot& slot,std::string& error){
+    auto context=runtime(slot);
+    slot.visual.tick(context);
+    if(slot.visual.faulted()||!slot.fault.empty())
+        return fail(slot.fault.empty()?"player shot animation tick fault":slot.fault,error);
+    if(slot.visual.state().ended||slot.visual.state().deleteRequested)
+        slot.retireVisual();
+    return true;
+}
 bool PlayerShotHost::emitCycle(float cumulativeArea,int difficulty,int shotCount,ShotPosition position,std::string& error){
     error.clear();
     if(executing_||!bank_||!failure_.empty())return fail(failure_.empty()?"player shot host is unavailable or reentered":failure_,error);
@@ -67,7 +82,7 @@ bool PlayerShotHost::emitCycle(float cumulativeArea,int difficulty,int shotCount
         if(plan->continuation==ShotBirthContinuation::PoolFull)break;
         for(const auto& callback:plan->requiredCallbacks)if(callback.fileId!=0)return fail("unresolved nonzero shot callback file ID",error);
         const auto motion=computeShotMotion(plan->motion.angle,plan->motion.speed);
-        const auto completed=motion?completeFirstShotMotion(*bank_,*plan,*motion):std::nullopt;
+        const auto completed=motion?completeFirstShotMotion(*bank_,*plan,*motion,ShotBirthPrecision::Single):std::nullopt;
         if(!completed)return fail("unsupported actual player shot motion",error);
         if(nextId_==0||nextVisualHandle_==0)return fail("player shot identity budget",error);
         auto candidate=std::make_unique<Slot>();candidate->plan=*completed;candidate->id=nextId_;candidate->visualHandle=nextVisualHandle_++;
@@ -81,6 +96,7 @@ bool PlayerShotHost::emitCycle(float cumulativeArea,int difficulty,int shotCount
         }catch(...){return fail("player shot birth host callback threw",error);}
         store(candidate->plan.slotImage,0x4c,candidate->visualHandle);
         candidate->visual.control().engineX=320+actualPosition.x;candidate->visual.control().engineY=16+actualPosition.y;candidate->visual.control().engineZ=actualPosition.z;
+        registerVisual(*candidate);
         slots_[completed->slot]=std::move(candidate);++nextId_;
     }
     return true;
@@ -129,7 +145,7 @@ bool PlayerShotHost::tickUnit(std::string& error){
                 next=bounds&&error.empty()&&failure_.empty()?completeShotAnimationBounds(*next,*bounds):std::nullopt;
                 if(!next)return fail(error.empty()?"unimplemented actual player shot ANM bounds mode":error,error);
                 if(next->continuation==ShotTickContinuation::NeedsAnimationDelete){
-                    slot.primaryAlive=false;
+                    slot.retireVisual();
                     next=completeShotAnimationDelete(*next);
                 }else if(next->continuation==ShotTickContinuation::NeedsAnimationSync){
                     if(next->required.secondaryHandle)return fail("unimplemented secondary player shot ANM synchronization",error);
@@ -153,11 +169,7 @@ bool PlayerShotHost::tickAnimationsUnit(std::string& error){
     std::vector<Slot*> ordered;
     for(auto& owned:slots_)if(owned&&owned->primaryAlive)ordered.push_back(owned.get());
     std::sort(ordered.begin(),ordered.end(),[](const Slot* first,const Slot* second){return first->visualHandle<second->visualHandle;});
-    for(auto* slot:ordered){
-        auto context=runtime(*slot);slot->visual.tick(context);
-        if(slot->visual.faulted()||!slot->fault.empty())return fail(slot->fault.empty()?"player shot animation tick fault":slot->fault,error);
-        if(slot->visual.state().ended||slot->visual.state().deleteRequested)slot->primaryAlive=false;
-    }
+    for(auto* slot:ordered)if(!tickVisual(*slot,error))return false;
     return true;
 }
 std::optional<shotenemy::ShotEnemyQueryPlan> PlayerShotHost::queryEnemy(
@@ -187,7 +199,7 @@ std::optional<shotenemy::ShotEnemyQueryPlan> PlayerShotHost::queryEnemy(
         if(!contactAnimations_||plan.selectedContact.continuation!=shotenemy::ContactContinuation::NeedsAnimationCleanup)break;
         if(!slot.primaryAlive||word(slot.plan.slotImage,0x4c)!=slot.visualHandle){fail("shot hit primary ANM lookup failed",error);return std::nullopt;}
         const float rotation=slot.visual.state().rotation;
-        slot.primaryAlive=false;
+        slot.retireVisual();
         if(nextVisualHandle_==0){fail("shot hit animation identity budget",error);return std::nullopt;}
         slot.visualHandle=nextVisualHandle_++;
         const auto& raw=slot.plan.record.raw;
@@ -200,13 +212,14 @@ std::optional<shotenemy::ShotEnemyQueryPlan> PlayerShotHost::queryEnemy(
                 fail("required shot hit replacement ANM binding failed",error);return std::nullopt;
             }
         }catch(...){fail("shot hit ANM callback threw",error);return std::nullopt;}
-        slot.primaryAlive=true;
         const auto completed=shotenemy::completeOrdinaryShotContactAnimation(plan.selectedContact,slot.visualHandle);
         if(!completed){fail("unsupported shot contact animation tail",error);return std::nullopt;}
         slot.plan.slotImage=completed->next;slot.plan.animation.script=script;
         const auto position=positionAt(slot.plan.slotImage,0x14);
         auto& state=slot.visual.control();state.rotation=rotation;state.flags|=4u;
         state.engineX=float((double(position.x)+128.)+192.);state.engineY=float(double(position.y)+16.);state.engineZ=position.z;
+        slot.primaryAlive=true;
+        registerVisual(slot);
         accumulated+=std::uint32_t(completed->completedDamage);images[index]=slot.plan.slotImage;
         plan=shotenemy::planShotEnemyQuery({enemy,previousTime,currentTime,true,0,images,records,std::nullopt});
     }

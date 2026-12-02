@@ -50,10 +50,10 @@ return parentWindow.__eaglerPrepareManagedRuntimeDataV1({game,generation:"fixtur
 
 // Workspace Host integration may substitute real preload programs. Other
 // registered products remain synthetic and are never presented as game proof.
-export async function writeSyntheticRuntimeRelease(root, {preloadBuilds = {}, legacyTh09 = false} = {}) {
+export async function writeSyntheticRuntimeRelease(root, {preloadBuilds = {}, legacyTh09 = false, requiredGames} = {}) {
   const games = {};
   for (const [game, product] of Object.entries(PRODUCT_GAMES)) {
-    if (!PRODUCT_CONTENT[game]) continue;
+    if (!PRODUCT_CONTENT[game] || (requiredGames && !requiredGames.includes(game))) continue;
     const stem = runtimeStem(game);
     const preload = product.dataProvider === "emscripten-preload" ? preloadFixture(game) : null;
     const dataLayout = preloadBuilds[game]
@@ -117,7 +117,7 @@ export async function writeSyntheticRuntimeRelease(root, {preloadBuilds = {}, le
     schema: RUNTIME_RELEASE_SCHEMA,
     protocol: "eagler-touhou/1",
     games,
-  });
+  }, {requiredGames});
   await writeFile(resolve(root, "runtime-release.json"), `${JSON.stringify(manifest, null, 2)}\n`);
   return manifest;
 }

@@ -122,13 +122,14 @@ export async function buildAppShell({
     globIgnores: ["runtime/**", RUNTIME_MANIFEST_FILE],
     maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
     // Both Workbox passes must use the same SHA-256 byte identities.
-    manifestTransforms: [async entries => ({
-      manifest: await Promise.all(entries.map(async entry => ({
+    manifestTransforms: [async entries => {
+      const manifest = [];
+      for (const entry of entries) manifest.push({
         ...entry,
         revision: createHash("sha256").update(await readFile(resolve(resolvedGlobDirectory, entry.url))).digest("hex"),
-      }))),
-      warnings: [],
-    })],
+      });
+      return {manifest, warnings: []};
+    }],
   };
   const runtimeSource = await readFile(resolve(project, "src/runtime-cache-sw.js"), "utf8");
   const shellSource = await readFile(sourcePath, "utf8");
@@ -152,7 +153,9 @@ export async function buildAppShell({
   const normalizedDeferredPaths = [...new Set([
     ...deferredPaths.map(normalizePath),
     ...manifestEntries.map(entry => normalizePath(entry.url))
-      .filter(path => normalizedDeferredPrefixes.some(prefix => path.startsWith(prefix))),
+      // Game descriptors can require account access and load with the game.
+      .filter(path => path.endsWith('.package.json') || /^assets\/(?:noto-sans-(?:sc|jp)|ibm-plex-mono)-[^/]+\.woff2?$/.test(path) ||
+        normalizedDeferredPrefixes.some(prefix => path.startsWith(prefix))),
   ])];
   let runtimeManifest = null;
   let runtimeManifestBytes = null;

@@ -171,6 +171,31 @@ int main(int argc, char** argv) {
     };
 
     {
+        Manager manager;
+        auto emitter = resetEmitter();
+        emitter.type = 8;
+        emitter.color = 10;
+        emitter.positionX = -198.0f;
+        emitter.positionY = 176.0f;
+        emitter.speed = emitter.endSpeed = 1.5f;
+        emitter.extension0.type = 2;
+        emitter.extension0.control = 1;
+        emitter.extension0.parameterA = 1;
+        emitter.laterExtensions[0] = actual800000;
+        emitter.laterExtensions[1] = actual256;
+        emitter.laterExtensions[2] = actual16;
+        require(manager.setConstructor([](Birth& birth, std::string&) {
+            require(birth.state.motionState == 2 && birth.state.extensionIndex == 3
+                && (birth.state.activeExtensions & 0x100u) != 0
+                && birth.extension256.remaining == 120,
+                "appearance starts with ETEX256 protection after the position cache");
+            return true;
+        }), "install offscreen birth constructor");
+        require(manager.emit(emitter, profile, {0, 400, 0}, 0, error), error.c_str());
+        require(manager.activeCount() == 1, "emit the offscreen bullet");
+    }
+
+    {
         auto birth = makeBirth(actual800000, actual256, actual16);
         auto visual = makeVisual();
         bool removed = false;

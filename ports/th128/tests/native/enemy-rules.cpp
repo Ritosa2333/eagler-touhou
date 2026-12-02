@@ -46,7 +46,7 @@ void fixedVectors() {
     }
     expect(interpolation.duration == 0 && polar.angle == 0.3926991f && polar.speed == 1, "linear completion uses exact endpoint");
     const auto saved = interpolation;
-    expect(!rules::beginPolarInterpolation(polar, interpolation, 100, 1, 0, 0), "unverified easing mode explicitly rejected");
+    expect(!rules::beginPolarInterpolation(polar, interpolation, 100, 17, 0, 0), "unverified easing mode explicitly rejected");
     expect(interpolation.targetAngle == saved.targetAngle && interpolation.duration == saved.duration, "unsupported mode has no partial mutation");
     polar.modeFlags = 3;
     expect(rules::beginPolarInterpolation(polar, interpolation, 0, 123, 0, 0) && polar.modeFlags == 3, "nonpositive duration takes early native stop");
@@ -81,6 +81,27 @@ void fixedVectors() {
     expect(!rules::advancePolarPosition(position, velocity, {0, 1, 1}) && position.x == previousPosition.x,
            "circular mode is not silently approximated by linear motion");
     expect(!rules::combinePosition(position, velocity, {0, 0, 0}, {0, 0, 0}, 0x40000), "unimplemented native clamp path rejected");
+    // A2 Normal stage 3, frame 18082: native ECL301 mode 9 moves
+    // from absolute y=258.07 to y=260.27 before the combined-position floor.
+    rules::PositionInterpolation movement{{-128,32,0},{-128,448,0},360,9,187,188,188};
+    rules::Position absolutePosition{-128,258.07f,0}, absoluteVelocity{};
+    rules::Position combinedPosition=absolutePosition, combinedVelocity{};
+    expect(rules::advanceInterpolatedPosition(absolutePosition, absoluteVelocity, movement)
+        && absolutePosition.y == 260.27f, "mode 9 rounds easing operations in native single precision");
+    expect(rules::combinePosition(combinedPosition, combinedVelocity, absolutePosition, {})
+        && combinedPosition.y == 260.26f, "mode 9 combined position preserves the native hundredth floor");
+    // EX frame 22271: the Boss's deceleration crosses the next hundredth
+    // when the original mode 4 curve rounds each operation to float32.
+    rules::Polar bossMotion{-2.320828914642334f,4.f,0};
+    rules::PolarInterpolation deceleration;
+    expect(rules::beginPolarInterpolation(bossMotion,deceleration,40,4,rules::UnchangedPolar,0.f),
+        "start the native Boss deceleration");
+    for(int frame=0;frame<6;++frame)
+        expect(rules::stepPolarInterpolation(bossMotion,deceleration),"advance native Boss deceleration");
+    rules::Position bossPosition{69.62000274658203f,129.38999938964844f,0}, bossVelocity{};
+    expect(rules::advancePolarPosition(bossPosition,bossVelocity,bossMotion)
+        && bossVelocity.x == -1.9700050354003906f && bossPosition.x == 67.63999938964844f,
+        "mode 4 rounds the easing complement and square before subtracting from one");
     std::printf("enemy fixed vectors passed: %zu\n", checks);
 }
 }

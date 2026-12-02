@@ -15,6 +15,19 @@ static std::vector<std::uint32_t> spawnWords(const std::string& subroutine,float
 int main(){
     try{
     {
+        const auto data=program({{"main",join({instruction(257,spawnWords("child",-224,48,20),0,0,255,6),
+            instruction(0,{},100)})},{"child",join({instruction(258,{1}),instruction(262,{0,25}),
+            instruction(304,{floatBits(0),floatBits(2)}),instruction(0,{},100)})}});
+        th128::StageWorld world;std::string reason;std::vector<th128::AnimationBirth> births;
+        require(world.load("spawn.ecl",data.data(),data.size(),reason)&&world.start("spawn.ecl",1,1),reason);
+        require(world.setAnimationHost([&](const th128::AnimationBirth& birth,std::string&){births.push_back(birth);return true;},
+            [](std::uint32_t){},reason),reason);
+        require(world.enableLocalEnemyPasses(reason),reason);
+        require(world.entities()[1].x==-224,"first native enemy pass publishes the authored position");
+        require(births.size()==2&&births[0].request.script==25&&births[1].request.script==26&&births[1].appendPrimary,
+            "the first displacement from zero registers the left motion animation at the primary tail");
+    }
+    {
         const auto data=program({{"main",join({instruction(452,{2}),instruction(258,{1}),
             instruction(262,{0,99}),instruction(259,{1,100}),instruction(269,{2}),instruction(0,{},100)})}});
         th128::StageWorld world;std::string reason;
@@ -69,14 +82,14 @@ int main(){
         require(world.enableLocalEnemyPasses(reason),reason);
         require(world.spawnCount()==1,"529 resolves the reference-masked zero selector");
     }
-    for(const std::int32_t selector:{2,3,-1,1000}){
+    for(const std::int32_t selector:{3,-1,1000}){
         const auto data=program({{"main",join({instruction(529,{std::uint32_t(selector)}),
             instruction(257,spawnWords("child",0,100,20),0,0,255,6),instruction(0,{},100)})},
             {"child",join({instruction(0,{},100)})}});
         th128::StageWorld world;std::string reason;
         require(world.load("callback.ecl",data.data(),data.size(),reason)&&world.start("callback.ecl",1,0),reason);
         require(!world.enableLocalEnemyPasses(reason),"unported 529 callback selectors are rejected");
-        require(world.faulted()&&world.error().find("ECL529 native enemy-update callback selector is not ported")!=std::string::npos,
+        require(world.faulted()&&world.error().find("ECL529 unsupported native enemy-update callback selector")!=std::string::npos,
             world.error());
         require(world.spawnCount()==0,"a rejected 529 callback never executes the following spawn");
     }

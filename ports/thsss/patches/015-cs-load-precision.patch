@@ -1,0 +1,51 @@
+From: PrepareGameSources
+Subject: 015-cs-load-precision.patch
+---
+diff --git a/Shooting/StageDataPackage.cs b/Shooting/StageDataPackage.cs
+--- a/Shooting/StageDataPackage.cs
++++ b/Shooting/StageDataPackage.cs
+@@ -342,7 +342,23 @@ public class StageDataPackage
+ 		return false;
+ 	}
+ 
++	// The retail parses its script data before the x87 precision control drops to
++	// single, so the cached emitters keep full double precision.
+ 	public void PreLoadCS(string Path)
++	{
++		bool round24 = Thsss.Numerics.X87Math.Round24Enabled;
++		Thsss.Numerics.X87Math.Round24Enabled = false;
++		try
++		{
++			PreLoadCSUnrounded(Path);
++		}
++		finally
++		{
++			Thsss.Numerics.X87Math.Round24Enabled = round24;
++		}
++	}
++
++	private void PreLoadCSUnrounded(string Path)
+ 	{
+ 		string[] files = Directory.GetFiles(Path, "*.mbg");
+ 		foreach (string text in files)
+@@ -365,6 +381,20 @@ public class StageDataPackage
+ 	}
+ 
+ 	public CS_Data LoadCS(string FileName)
++	{
++		bool round24 = Thsss.Numerics.X87Math.Round24Enabled;
++		Thsss.Numerics.X87Math.Round24Enabled = false;
++		try
++		{
++			return LoadCSUnrounded(FileName);
++		}
++		finally
++		{
++			Thsss.Numerics.X87Math.Round24Enabled = round24;
++		}
++	}
++
++	private CS_Data LoadCSUnrounded(string FileName)
+ 	{
+ 		if (CS_Cathe.ContainsKey(FileName))
+ 		{

@@ -38,6 +38,7 @@
 /site/runtime/core.mjs
 /site/runtime/core.js
 *.wasm
+site/runtime/thprac-ui-core.mjs
 *.o
 *.obj
 *.pdb

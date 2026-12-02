@@ -3,6 +3,7 @@ import test from 'node:test';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
+import {NormalPostrunController} from '../../site/runtime/native-normal-postrun.mjs';
 const home=path.dirname(fileURLToPath(import.meta.url));
 const root=path.resolve(home,'../..');
 const source=fs.readFileSync(path.join(root,'site/play.mjs'),'utf8').replaceAll('\r\n','\n');
@@ -47,13 +48,36 @@ test('old runtimes without a small message export retain full validation',()=>{
 test('non-World and replay audio scopes do not inspect ordinary state',()=>{
   const h=audioHarness();h.state.worldMode=false;assert.equal(h.read(),null);h.state.worldMode=true;h.state.replayPlayback={};assert.equal(h.read(),null);assert.equal(h.calls.world,0);
 });
+test('native score menus present once per logic frame and redraw for a replacement renderer',()=>{
+  const canvas={dataset:{}};
+  let frame=1,decoded=0,drawn=0;
+  const module={_th128_frame:()=>frame,_th128_draw_count:()=>1,_th128_draw_ptr:()=>0,
+    _th128_draw_stride:()=>0,HEAPU8:new Uint8Array()};
+  const renderer={render(){drawn++;}};
+  const state={module,renderer};
+  const code=span('function draw(interpolation=1){','function stopAudio(');
+  const draw=new Function('state','find','decodeDrawBuffer','coreError','nativeMenuSnapshot',
+    'syncOriginalFPSPresentation',code+'return draw;')(state,()=>canvas,()=>{decoded++;return [{}];},
+    ()=>'',()=>({page:7}),()=>{});
+  draw();draw();draw();
+  assert.deepEqual([decoded,drawn],[1,1]);
+  frame++;draw();draw();
+  assert.deepEqual([decoded,drawn],[2,2]);
+  assert.equal(JSON.parse(canvas.dataset.nativeMenuPresentation).frame,frame);
+  state.renderer={...renderer};draw();
+  assert.deepEqual([decoded,drawn],[3,3]);
+  state.endingHost={redraw(){assert.fail('Ending step owns native rendering');}};
+  draw();
+  assert.deepEqual([decoded,drawn],[3,3]);
+});
 const hfrSource=span('// BEGIN HIGH_FRAMERATE_PRESENTATION','// END HIGH_FRAMERATE_PRESENTATION');
 const presentSource=span('async function present(timestamp){','\nrequestAnimationFrame(present);');
-function presentationHarness({endWithPostrun=false}={}){
+function presentationHarness({endWithPostrun=false,handoffAt=0}={}){
  const calls={states:0,draws:0,captures:0,samples:0,ticks:0,presentations:[],inputs:[]};
  const state={worldMode:true,shotMode:true,active:true,paused:false,handoff:false,endingHost:null,endingLoading:false,normalPostrun:null,
-  stageSelection:{stage:{id:1}},background:{tick(){},geometry:()=>[]},frame:0,autoFlow:false,extraPresentation:null};
+  stageSelection:{stage:{id:1}},background:{tick(){},geometry:()=>[]},frame:0,autoFlow:handoffAt>0,extraPresentation:null};
  state.module={UTF8ToString:v=>v,
+  _th128_world_stage_transition_requested:()=>Number(handoffAt>0&&state.frame>=handoffAt),
   _th128_world_state(){calls.states++;return JSON.stringify({frame:state.frame,playerState:1,flow:{currentId:1,worldGeneration:7}});},
   _th128_world_bullet_draws(){calls.draws++;return JSON.stringify([{id:4000000,drawPass:'player',x:state.frame*2,y:400,bank:1,entry:0,sprite:0}]);},
   _th128_world_bullet_draw_error:()=>''};
@@ -65,12 +89,12 @@ function presentationHarness({endWithPostrun=false}={}){
  const drawSource='function draw(alpha){if(state.normalPostrun){state.normalPostrun.redraw();return false;}const raw=worldPresentationForDraw(),view=highFramerateWorldView(raw.world,raw.records,alpha);calls.presentations.push({frame:raw.world.frame,x:view.records[0].x,interpolated:view.interpolated});return true;}return {present,setHighFramerateMode};';
  const construct=new Function('state','menu','document','WorldPresentationInterpolator','clock','originalMenuClock','originalPresentationFPS',
  'renderInterpolationPhase','stageIntroDrawFailure','advance','advanceNormalPostrun','advanceOriginalEnding','maybeAutoHandoff',
- 'syncGameplayFrameUI','requestAnimationFrame','performance','pause','status','error','calls','pollLocalBindings','practiceMenu','thpracToolsPanel','pollStageGamepad',
+ 'syncGameplayFrameUI','requestAnimationFrame','performance','pause','status','error','calls','pollLocalBindings','practiceMenu','thpracToolsPanel','pollStageGamepad','renderThpracUi',
  hfrSource+'\n'+presentSource+'\n'+drawSource);
  const tick=async()=>{calls.inputs.push(state.frame);calls.ticks++;state.frame++;};
  const ending=async()=>{state.endingHost=null;state.normalPostrun={redraw(){calls.presentations.push('postrun');}};
   state.module._th128_world_bullet_draw_error=()=> 'geometry526 requires a loaded, non-reentrant text host';};
- const h=construct(state,menu,{hidden:false},CountedHistory,clock,new FrameStepper(),fps,renderInterpolationPhase,()=>'',tick,tick,endWithPostrun?ending:tick,()=>{},()=>{},()=>{},performance,()=>{},()=>{},e=>{throw e;},calls,()=>{},null,null,()=>{});
+ const h=construct(state,menu,{hidden:false},CountedHistory,clock,new FrameStepper(),fps,renderInterpolationPhase,()=>'',tick,tick,endWithPostrun?ending:tick,()=>{},()=>{},()=>{},performance,()=>{},()=>{},e=>{throw e;},calls,()=>{},null,null,()=>{},()=>{});
  return {calls,state,...h};
 }
 test('four catch-up logic ticks export only the final display and keep all four inputs',async()=>{
@@ -80,6 +104,12 @@ test('four catch-up logic ticks export only the final display and keep all four 
  assert.equal(h.calls.ticks,4);assert.deepEqual(h.calls.inputs,[0,1,2,3]);
  assert.deepEqual(h.calls.presentations,[{frame:4,x:8,interpolated:false}]);
  assert.equal(h.calls.states,1);assert.equal(h.calls.draws,1);assert.equal(h.calls.captures,0);assert.equal(h.calls.samples,0);
+});
+test('a native stage handoff stops catch-up before ticking the old stage again',async()=>{
+ const h=presentationHarness({handoffAt:2});await h.present(0);
+ await h.present(1000/15);
+ assert.deepEqual(h.calls.inputs,[0,1]);
+ assert.equal(h.calls.presentations.at(-1).frame,2);
 });
 test('high-refresh interpolation resumes after catch-up without stale frame history',async()=>{
  const h=presentationHarness();h.setHighFramerateMode(true);await h.present(0);await h.present(1000/15);
@@ -107,4 +137,29 @@ test('high refresh never exports battle draws in the same tick that Ending retir
  assert.equal(h.calls.draws,previousDraws);assert.equal(h.calls.presentations.at(-1),'postrun');
  await h.present(2000/60);
  assert.equal(h.calls.draws,previousDraws);assert.equal(h.calls.presentations.at(-1),'postrun');
+});
+
+test('postrun catch-up submits the newest score frame once and restores it after resume',async()=>{
+ const generation=7,rendered=[],inputs=[];
+ const module={UTF8ToString:value=>value};
+ for(const name of ['asset','begin','media_ack','replay_observe','replay_size','replay_data','replay_ack','main_prepare','main_size','main_data','main_ack','main_commit'])
+  module['_th128_world_normal_postrun_'+name]=()=>1;
+ module._th128_world_normal_postrun_input=(_generation,serial)=>{inputs.push(serial);return 1;};
+ module._th128_world_normal_postrun_media=()=>JSON.stringify({epoch:generation,commands:[],serial:0});
+ module._th128_world_normal_postrun_state=()=>JSON.stringify({generation,provenance:'sealed-ordinary-ending16-return',current:4,pending:4,mode:3,normalClear:false,present:true,menu:{phase:14,nameGlyphRendererBound:true}});
+ module._th128_world_normal_postrun_present=()=>JSON.stringify({generation,serial:inputs.at(-1),draws:[{layer:2,id:inputs.at(-1)}]});
+ const controller=new NormalPostrunController({module,generation,renderer:{render:draws=>rendered.push(draws[0].id)},
+  assets:[0,24,25,11],readAsset(){},loadBank(){},music:{switchTo(){},context:{state:'suspended',async resume(){this.state='running';}}},
+  soundQueue:{consumeNativeRequest(){},flush(){}},receipts:{commit(){}},profileConsumer:{async commit(){}},
+  replayConsumer:{async bind(){},async commit(){}},isCurrent:()=>true});
+ controller.phase='active';
+ for(let tick=0;tick<4;tick++)await controller.step();
+ assert.deepEqual(inputs,[1,2,3,4]);
+ assert.deepEqual(rendered,[]);
+ assert.equal(controller.redraw(),true);
+ assert.equal(controller.redraw(),false);
+ assert.deepEqual(rendered,[4]);
+ await controller.pause();await controller.resume();
+ assert.equal(controller.redraw(),true);
+ assert.deepEqual(rendered,[4,4]);
 });

@@ -26,7 +26,7 @@ def bundle_launcher():
 
 def declared_source_targets():
     script = """import {targets} from './tools/ports/inputs.mjs';
-    process.stdout.write(JSON.stringify(targets().map(({game,variant})=>({game,variant}))));"""
+    process.stdout.write(JSON.stringify(targets().map(({game,variant,recipe})=>({game,variant,kind:recipe.kind}))));"""
     return json.loads(subprocess.run(["node", "--input-type=module", "-e", script], cwd=ROOT.parent,
                                      capture_output=True, text=True, encoding="utf-8", check=True).stdout)
 
@@ -41,7 +41,7 @@ def runtime_source(workspace, target):
         return "const launched=true,protocol='eagler-touhou/1',game='" + game + "',epoch=1;window.Module={eaglerControls:{},eaglerOptions:{}};" + source[start:end] + "\nwindow.clearRuntime=clearBrowserKeyboard;window.getKeys=()=>({bits:Module.eaglerControls.keyboardBits||0,pulse:Module.eaglerControls.keyboardPulseBits||0});"
     if game == "th12":
         return managed_runtime_fixture(repo)
-    receiver = (workspace / "common/browser/directory-keyboard.mjs" if game == "th05"
+    receiver = (workspace / "common/browser/directory-keyboard.mjs" if game == "th05" or target["kind"] == "managed-import"
                 else repo / "web/sdl-runtime/directory-keyboard.mjs")
     contents = """
       import {createBrowserKeyboard} from 'KEYBOARD';
@@ -51,6 +51,7 @@ def runtime_source(workspace, target):
         send(code,down){if(down)held.add(code);else held.delete(code);}});
       for(const type of ['keydown','keyup'])window.addEventListener(type,e=>{
         if(keyboard.mapNative(e,type==='keydown')){e.preventDefault();e.stopImmediatePropagation();return;}
+        if(keyboard.mapped())return;
         keyboard.event(e,type==='keydown');
       },true);
       window.clearRuntime=()=>keyboard.clear();window.getKeys=()=>({keys:[...held].sort()});
@@ -138,6 +139,26 @@ def run(browser, launcher, workspace, target, broken=False):
     assert frame.evaluate("samplePad()") == 0
     page.evaluate("pad.buttons[0]={pressed:false,value:0}")
     assert frame.evaluate("samplePad()") == 0
+
+    # Closing the editor restores focus to its launcher button. Gamepad
+    # input must resume from there after release, without a click in Runtime.
+    page.evaluate("""()=>{
+      const trigger=document.createElement('button'),dialog=document.createElement('dialog');
+      const field=document.createElement('input');
+      dialog.appendChild(field);document.body.append(trigger,dialog);
+      trigger.focus();dialog.showModal();field.focus();
+      window.hideFixtureEditor=()=>{dialog.close();trigger.focus();};
+      pad.buttons[0]={pressed:true,value:1};
+    }""")
+    assert frame.evaluate("samplePad()") == 0
+    page.evaluate("hideFixtureEditor()")
+    assert frame.evaluate("samplePad()") == 0, "held gamepad input must wait for neutral"
+    page.evaluate("pad.buttons[0]={pressed:false,value:0}")
+    assert frame.evaluate("samplePad()") == 0
+    page.evaluate("pad.buttons[0]={pressed:true,value:1}")
+    assert frame.evaluate("samplePad()") == 1, "launcher button focus kept gamepad mapping suspended"
+    page.evaluate("pad.buttons[0]={pressed:false,value:0}")
+    frame.locator("canvas").focus()
 
 
     def expect_held(code, bit, down=True):
@@ -241,8 +262,9 @@ def main():
     if args.game is not None:
         command.append("--game=" + args.game)
     catalog_targets = json.loads(subprocess.run(command, capture_output=True, text=True, encoding="utf-8", check=True).stdout)
-    declared = {(target["game"], target["variant"]) for target in declared_source_targets()}
-    targets = [target for target in catalog_targets if (target["game"], target["variant"]) in declared]
+    declared = {(target["game"], target["variant"]): target["kind"] for target in declared_source_targets()}
+    targets = [{**target, "kind": declared[target["game"], target["variant"]]}
+               for target in catalog_targets if (target["game"], target["variant"]) in declared]
     source_less = [target for target in catalog_targets if (target["game"], target["variant"]) not in declared]
     builds = json.loads((ROOT / "config/runtime-builds.json").read_text(encoding="utf-8"))["games"]
     for target in source_less:

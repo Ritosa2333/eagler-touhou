@@ -22,6 +22,7 @@ struct IceBitmapView {
 };
 
 enum class IceMaskOperation { Merge, Subtract };
+enum class IceMaskPrecision { Extended, Single };
 
 struct IceMaskUpdate {
     std::int32_t startRow = 0;
@@ -34,7 +35,8 @@ struct IceMaskUpdate {
 std::optional<std::uint32_t> countIceMask(std::span<const std::uint8_t> mask) noexcept;
 std::optional<IceMaskUpdate> updateIceMask(
     std::span<std::uint8_t> mask, const IceBitmapView& bitmap,
-    const IceMaskPosition& position, IceMaskOperation operation) noexcept;
+    const IceMaskPosition& position, IceMaskOperation operation,
+    IceMaskPrecision precision = IceMaskPrecision::Extended) noexcept;
 
 enum class IceMaskDisposition { Absent, Known, Unsupported };
 

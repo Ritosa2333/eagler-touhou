@@ -81,6 +81,11 @@ bool PerfectHud::rank(int value,std::string& error){
     if(!checked(error))return false;
     rank_=value;return true;
 }
+bool PerfectHud::restartStageRank(std::string& error){
+    const int current=rank_;
+    scene_.remove(3);scene_.collect();rank_=-1;
+    return rank(current,error);
+}
 bool PerfectHud::charge(int value,std::string& error){
     error.clear();if(value<0||value>30000){error="invalid bounded HUD charge";return false;}
     if(!booted_||executing_||!failure_.empty())return fail(failure_.empty()?"unavailable HUD charge operation":failure_,error);
@@ -95,6 +100,16 @@ bool PerfectHud::charge(int value,std::string& error){
     }
     if(found!=std::array<unsigned,3>{1,1,1})return fail("required native charge child12/13/14 is missing or ambiguous",error);
     return true;
+}
+bool PerfectHud::beginFreezeShade(float x,float y,std::string& error){
+    // 407ba5 creates front1 independently of the two icefield texture VMs.
+    scene_.remove(22);scene_.collect();
+    if(!scene_.bind(22,22,5,1,anm::Membership::Primary,x,y,{},false,nullptr,0,0,23))
+        return fail("original Perfect Freeze field shade bind failed",error);
+    return checked(error);
+}
+void PerfectHud::releaseFreezeShade(){
+    scene_.interrupt(22,1,false);
 }
 bool PerfectHud::notice(std::string& error){return replaceNotice(47,error);}
 bool PerfectHud::motivationNotice(std::string& error){return replaceNotice(49,error);}

@@ -878,6 +878,11 @@ export function runChecks({ root = PROJECT_ROOT, writeIndex: shouldWriteIndex = 
   }
 
   issues.push(...adaptationChecks(root, state.allPaths, checklist));
+  const progressRenderer = resolve(root, 'tools/docs/render-touhou-progress.mjs');
+  if (existsSync(progressRenderer) && existsSync(resolve(root, 'docs/TOUHOU_PROGRESS.md'))) {
+    const progress = spawnSync(process.execPath, [progressRenderer, '--check'], {cwd: root, encoding: 'utf8'});
+    if (progress.error || progress.status !== 0) issues.push(`进度图检查失败：${progress.error?.message ?? progress.stderr.trim()}`);
+  }
   const documents = collectDocuments(root, state.allPaths);
   issues.push(...addDocumentLinkChecks(root, state.allPaths, documents));
   const indexContent = readRepositoryFile(root, INDEX_PATH, state.allPaths);

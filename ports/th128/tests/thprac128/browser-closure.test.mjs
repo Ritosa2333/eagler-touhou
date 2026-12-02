@@ -1,10 +1,11 @@
 import test from'node:test';import assert from'node:assert/strict';import fs from'node:fs';
 const source=fs.readFileSync(new URL('../../site/play.mjs',import.meta.url),'utf8');
 function whole(name,next){const start=source.indexOf(name),end=source.indexOf(next,start);assert(start>=0&&end>start);return source.slice(start,end);}
-test('actual page Replay disclosure observes slots after recording owner exists',async()=>{
- const controls={open:false,listeners:{},addEventListener(type,fn){this.listeners[type]=fn;}},status={textContent:''};let observations=0;
- const env={find:s=>s==='#thprac-web-controls'?controls:s==='#thprac-replay-status'?status:{addEventListener(){}},refreshThpracReplaySlots:async()=>{++observations;},saveThpracReplayFromMenu:async()=>{},watchThpracReplayFromMenu:async()=>{}};
- const install=new Function(...Object.keys(env),whole('function refreshOpenPracticeReplay(', '\nfunction installPracticeMenu(')+';return installThpracReplayControls;')(...Object.values(env));install();assert.equal(typeof controls.listeners.toggle,'function');controls.open=true;controls.listeners.toggle();await Promise.resolve();assert.equal(observations,1);controls.open=false;controls.listeners.toggle();assert.equal(observations,1);
+test('production game entry renders the native ImGui canvas through the Runtime', () => {
+ const html=fs.readFileSync(new URL('../../site/play.html',import.meta.url),'utf8');
+ assert.match(html, /<canvas id="thprac-imgui"/);
+ assert.doesNotMatch(html, /data-thprac="|id="thprac-advanced"/);
+ assert.match(source, /renderThpracUi\(\);state\.webInput/);
 });
 function startHarness(cancelled=false){
  const state={module:{},stageCatalog:{},active:true,worldMode:false,paused:true},menu={launchId:0,launching:false};let live=true;

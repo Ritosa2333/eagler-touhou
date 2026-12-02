@@ -56,6 +56,7 @@ Runtime Scene::runtimeFor(Node& node) {
       list.push_front(child);
     else
       list.push_back(child);
+    registerPrimary(*child, (request.registrationFlags & 2) != 0);
     if (!request.detached) {
       // 4617f4..461810 only overwrites child.next when the old head exists.
       // Birth-time grandchildren can therefore remain on the same physical
@@ -69,6 +70,15 @@ Runtime Scene::runtimeFor(Node& node) {
     }
   };
   return result;
+}
+
+void Scene::registerPrimary(Node& node, bool head) {
+  if (primaryUpdates_ && node.membership == Membership::Primary) {
+    node.update = primaryUpdates_->add([this, &node](std::string&) {
+      tickNode(node);
+      return true;
+    }, head);
+  }
 }
 
 void Scene::tickNode(Node& node) {
@@ -223,6 +233,7 @@ Node* Scene::bind(uint64_t key, uint32_t owner, int bank, int script, Membership
     list.push_front(node);
   else
     list.push_back(node);
+  registerPrimary(*node, head);
   return node.get();
 }
 
@@ -317,7 +328,8 @@ bool Scene::rebind(uint64_t key, int bank, int script, bool withoutReset) {
 }
 
 void Scene::tickPrimary() {
-  traverse(primary_);
+  if (!primaryUpdates_)
+    traverse(primary_);
 }
 
 void Scene::tickSecondary() {

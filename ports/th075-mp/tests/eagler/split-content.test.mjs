@@ -1,3 +1,4 @@
+import {deflateSync} from 'node:zlib';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
@@ -7,7 +8,7 @@ import {join, basename} from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {createServer} from 'node:http';
-import {CONTENT_SCHEMA} from '../../portable/content-bundle.mjs';
+import {CONTENT_SCHEMA, gameplayIdentity} from '../../portable/content-bundle.mjs';
 import {openSplitContent} from '../../portable/split-content.mjs';
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -56,10 +57,17 @@ test('TH075 multiplayer downloads only resources requested by the Runtime', asyn
     const stage = '/resources/base/data/background/BG00a.dat.z';
     const story = '/resources/base/data/character/reimu/stage1.dat.z';
     const tracks = ['00a.ogg', '00b.ogg', 'sys99_ed.ogg'];
-    const blobs = [font, catalog, shared, reimu, marisa, unused, stage, story].map(path => Buffer.from(path));
+    const paths = [font, catalog, shared, reimu, marisa, unused, stage, story];
+    const contents = (path, level = 6) => {
+      const raw = Buffer.from(path);
+      if (!path.endsWith('.z')) return raw;
+      const size = Buffer.alloc(4); size.writeUInt32LE(raw.length);
+      return Buffer.concat([size, deflateSync(raw, {level})]);
+    };
+    const blobs = paths.map(path => contents(path));
     let offset = 0;
-    const files = blobs.map(bytes => {
-      const file = {path: bytes.toString(), offset, bytes: bytes.length, sha256: hash(bytes)};
+    const files = blobs.map((bytes, i) => {
+      const file = {path: paths[i], offset, bytes: bytes.length, sha256: hash(bytes)};
       offset += bytes.length;
       return file;
     });
@@ -80,16 +88,18 @@ test('TH075 multiplayer downloads only resources requested by the Runtime', asyn
       return new Response(await readFile(join(output, file)));
     };
     const content = await openSplitContent('https://example.test/assets/' + release.manifest, release.sha256, fetchAsset);
-    const assetName = path => hash(path) + '.bin';
+    assert.equal(content.gameplayIdentity, await gameplayIdentity(paths.slice().reverse(), path => contents(path, 0)));
+    assert.notEqual(content.gameplayIdentity, await gameplayIdentity(paths, path => contents(path === reimu ? marisa : path)));
+    const assetName = path => hash(contents(path)) + '.bin';
     assert(!content.paths.includes(story));
     assert(!content.paths.includes('/music/sys99_ed.ogg'));
     assert.deepEqual(requests, [release.manifest]);
 
-    for (const path of [font, catalog, shared]) assert.equal(Buffer.from(await content.read(path)).toString(), path);
+    for (const path of [font, catalog, shared]) assert.deepEqual(Buffer.from(await content.read(path)), contents(path));
     assert.deepEqual(requests, [release.manifest, ...[font, catalog, shared].map(assetName)]);
     const match = [reimu, marisa, stage, '/music/00a.ogg'];
     await Promise.all([...match, reimu].map(async path => {
-      assert.equal(Buffer.from(await content.read(path)).toString(), path);
+      assert.deepEqual(Buffer.from(await content.read(path)), contents(path));
     }));
     assert.deepEqual(requests.slice(4), match.map(assetName));
     assert(!requests.includes(assetName(unused)));
@@ -98,7 +108,7 @@ test('TH075 multiplayer downloads only resources requested by the Runtime', asyn
     corrupt = true;
     await assert.rejects(content.read(reimu), /Corrupt/);
     corrupt = false;
-    assert.equal(Buffer.from(await content.read(reimu)).toString(), reimu);
+    assert.deepEqual(Buffer.from(await content.read(reimu)), contents(reimu));
   } finally {
     await rm(root, {recursive: true, force: true});
   }

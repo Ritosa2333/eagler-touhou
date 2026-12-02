@@ -8,6 +8,26 @@
     }
   },
   "games": {
+    "th16": {
+      "builder": "prebuilt",
+      "sourceBuild": {
+        "kind": "node",
+        "build": [
+          "portable/build.mjs"
+        ],
+        "commonInputs": ["third_party/imgui/imgui.h", "include/eagler/thprac/PracticeNavigation.hpp"]
+      },
+      "workspaceRepository": "th16",
+      "variants": {
+        "normal": {
+          "features": {
+            "thcrap": true,
+            "thprac": true
+          },
+          "cache": {}
+        }
+      }
+    },
     "th05": {
       "builder": "prebuilt",
       "sourceBuild": {
@@ -662,6 +682,25 @@
           "scripts/build-eagler.mjs"
         ],
         "commonMarker": "browser/directory-keyboard.mjs"
+      }
+    },
+    "thsss": {
+      "builder": "prebuilt",
+      "workspaceRepository": "thsss",
+      "sourceBuild": {
+        "kind": "node",
+        "build": [
+          "scripts/build-eagler.mjs"
+        ]
+      },
+      "variants": {
+        "normal": {
+          "features": {
+            "thcrap": false,
+            "thprac": true
+          },
+          "cache": {}
+        }
       }
     }
   }

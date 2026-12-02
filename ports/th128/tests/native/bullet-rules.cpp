@@ -23,6 +23,14 @@ int main() {
     assert(emitter.speed == 2 && emitter.endSpeed == 0);
     assert(emitter.count == 1 && emitter.layers == 1);
     assert(emitter.flags == 35 && emitter.shotSound == 22 && emitter.transformSound == 40);
+    // EX type 21: layer 6 of 8, sampled at the birth of slot 1140.
+    auto layered = emitter;
+    layered.aimMode = 3;
+    layered.layers = 8;
+    layered.speed = 6.f;
+    layered.endSpeed = .4f;
+    const auto layer = emissionPrefix(layered, 0, 6, 0.f);
+    assert(layer && layer->speed == 1.200000286102295f);
     setTypeColor(emitter, 8, 10);
     setAimMode(emitter, 65536);
     setAngles(emitter, 0, 0.03926991f);
@@ -75,6 +83,26 @@ int main() {
     emitter.layers = 3;
     const auto middle = emissionPrefix(emitter, 1, 1, 1);
     assert(middle && middle->rawAngle == .75f && middle->angle == .75f && middle->speed == 2.5f);
+    auto ring = resetEmitter();
+    ring.aimMode = 3;
+    ring.count = 6;
+    ring.angle = 2.239525079727173f;
+    ring.speed = 4;
+    const auto last = emissionPrefix(ring, 5, 0, 0);
+    assert(last && last->angle == 1.1923279762268066f);
+    assert(last->velocityX == 1.477989912033081f && last->velocityY == 3.7169268131256104f);
+
+    // Aimed eight-way ring from the first Lunatic boss's last pattern.
+    auto aimedRing = resetEmitter();
+    aimedRing.aimMode = 2;
+    aimedRing.count = 8;
+    aimedRing.layers = 4;
+    aimedRing.speed = 5.5f;
+    aimedRing.endSpeed = 2.f;
+    const auto aimed = emissionPrefix(aimedRing, 5, 2, 2.0457775592803955f);
+    assert(aimed && aimed->angle == -0.31041669845581055f);
+    assert(aimed->velocityX == 3.015320301055908f && aimed->velocityY == -0.967275083065033f);
+
     assert(!emissionPrefix(emitter, -1, 0, 1));
     assert(!emissionPrefix(emitter, 3, 0, 1));
     assert(!emissionPrefix(emitter, 0, 3, 1));
@@ -82,7 +110,7 @@ int main() {
     emitter.aimMode = 4;
     assert(!emissionPrefix(emitter, 0, 0, 1));
     emitter = resetEmitter();
-    emitter.angle = 4096;
+    emitter.angle = 8193;
     assert(!emissionPrefix(emitter, 0, 0, 1));
     std::cout << "bullet scalar vectors passed\n";
     std::string operation;

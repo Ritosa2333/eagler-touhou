@@ -59,7 +59,7 @@ for (const locale of ['zh-CN', 'en']) test(`original import-window structure/cop
   assert.equal(element('transferImport').textContent, f.text('action.import')); assert.equal(element('transferDownload').textContent, f.text('action.openLink'));
   assert.equal(element('transferDownload').disabled, true); assert.equal(element('transferDownload').title, f.text('package.fallbackLinkUnavailableTitle'));
   assert.equal(element('gameDataFallbackUrl').hasAttribute('href'), false); assert.equal(element('gameDataFallbackHint').textContent, f.text('common.none'));
-  assert.equal(element('gameDataImportInput').accept, '.zip,.rar,.7z,.dat,.data,.wav,.ogg'); assert.equal(element('gameDataImportInput').hidden, true); assert.equal(element('gameDataImportInput').multiple, true);
+  assert.equal(element('gameDataImportInput').accept, '.zip,.rar,.7z,.dat,.data,.wav,.ogg,.ttc,.otf'); assert.equal(element('gameDataImportInput').hidden, true); assert.equal(element('gameDataImportInput').multiple, true);
   await click('transferImport'); assert.deepEqual(f.picked, [{accept: '.zip,.dat,application/zip'}]); assert.equal(element('gameDataImportWindow').hidden, false);
   await click('gameDataImportClose'); assert.equal(element('gameDataImportWindow').hidden, true); assert.equal(f.model.getSnapshot().attempt.dialogDismissed, true);
   assert.deepEqual(f.effects, []);
@@ -96,7 +96,8 @@ test('busy import disables original close/import/download actions and restores t
   let importing; await React.act(async () => {importing = f.model.importFile(new env.window.File(['fixture'], 'game.zip'));});
   assert.equal(element('gameDataImportWindow').getAttribute('aria-busy'), 'true'); assert.equal(element('gameDataImportBusy').hidden, false);
   assert.equal(element('gameDataImportBusy').getAttribute('role'), 'status'); assert.equal(element('gameDataImportBusy').getAttribute('aria-live'), 'polite');
-  assert.equal(element('gameDataImportBusyText').textContent, f.text('package.importing'));
+  assert.equal(element('gameDataImportBusyText').textContent, f.text('package.importing').replace(/…$/, '...'));
+  assert.equal(element('gameDataImportBusy').querySelectorAll('.loading-activity img').length, 4);
   for (const id of ['gameDataImportClose', 'transferImport', 'transferDownload']) assert.equal(element(id).disabled, true);
   await click('gameDataImportClose'); assert.equal(element('gameDataImportWindow').hidden, false);
   await React.act(async () => {pending.resolve(Promise.reject(new Error('fixture bad ZIP'))); await importing;});

@@ -114,7 +114,8 @@ bool PlayerMotion::update(const PlayerMotionInput& in){
     }
     // Platform touch targets enter at the original movement callback; keyboard
     // and original replay paths retain the unmodified integer movement above.
-    if(in.touch_mode&&s.warp<99&&std::isfinite(in.touch_x)&&std::isfinite(in.touch_y)){
+    const bool touch_target=in.touch_mode&&s.warp<99&&std::isfinite(in.touch_x)&&std::isfinite(in.touch_y);
+    if(touch_target){
         double x=double(in.touch_x)*128-s.x,y=double(in.touch_y)*128-s.y;
 #ifdef TH11_MULTIPLAYER
         if(in.touch_mode==3){const double speed=s.focused?s.focus_speed:s.normal_speed;x=std::clamp(double(in.touch_x),-1.,1.)*speed;y=std::clamp(double(in.touch_y),-1.,1.)*speed;const double length=std::sqrt(x*x+y*y);if(length>speed&&length>0){x*=speed/length;y*=speed/length;}}
@@ -128,8 +129,20 @@ bool PlayerMotion::update(const PlayerMotionInput& in){
     else if(!dx&&s.previous_dx<0){if(!change_body(base+2))return false;}
     else if(!dx&&s.previous_dx>0){if(!change_body(base+4))return false;}
     s.previous_dx=dx;s.previous_dy=dy;
-    if(combination==2){if(!(in.held&9)){s.fast_timer=wrapping_add(s.fast_timer,1);if(s.fast_timer>10){dx=wrapping_add(dx,dx);dy=wrapping_add(dy,dy);if(!afterimage())return false;}}else s.fast_timer=0;}
-    s.delta.x=float(double(dx)*animations.rate);s.delta.y=float(double(dy)*animations.rate);if(s.direction)s.last_delta=s.delta;
+    float movement_rate=animations.rate;
+    if(combination==2){
+        s.fast_timer=(in.held&9)?0:wrapping_add(s.fast_timer,1);
+        if(s.fast_timer>10){
+            if(touch_target&&in.touch_mode==2&&!in.legacy_touch_boost){
+                // An unlimited drag already spans the remaining distance to its target.
+                movement_rate=std::min(movement_rate,1.f);
+            }else{
+                dx=wrapping_add(dx,dx);dy=wrapping_add(dy,dy);
+            }
+            if(!afterimage())return false;
+        }
+    }
+    s.delta.x=float(double(dx)*movement_rate);s.delta.y=float(double(dy)*movement_rate);if(s.direction)s.last_delta=s.delta;
     s.dx=truncate_int(s.delta.x);s.dy=truncate_int(s.delta.y);s.x=wrapping_add(s.x,s.dx);s.y=wrapping_add(s.y,s.dy);
     if(combination==0&&!update_warp(in))return false;
     if(combination==1){if(!s.direction&&!(in.held&9)){s.standing_timer=wrapping_add(s.standing_timer,1);if(s.standing_timer>10&&!world.attract_items()){last_error=6;return false;}}else s.standing_timer=0;}

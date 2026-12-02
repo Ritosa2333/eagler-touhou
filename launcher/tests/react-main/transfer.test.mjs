@@ -16,7 +16,7 @@ before(async () => {
   await mkdir(resolve(project, '.cache'), {recursive: true}); work = await mkdtemp(resolve(project, '.cache/react-main-transfer-'));
   const outfile = resolve(work, 'actual-model.mjs');
   await build({absWorkingDir: project, stdin: {resolveDir: project, loader: 'ts', contents: `
-    export {createTransferModel, transferPresentation, transferClock} from './app/models/transfer.ts';
+    export {createTransferModel, transferPresentation, transferClock, isSlowDownload} from './app/models/transfer.ts';
     export {prepareLanguagePack} from './app/services/language-pack.ts';
     export {createPreparationNetwork, packageNetworkMetadata} from './app/services/preparation-network.ts';
     export {createNetworkActivityTracker} from './src/launcher/network-activity.mts';
@@ -57,6 +57,16 @@ test('main native transfer preserves MiB text, 72/28 speed smoothing, ceiling ET
   state = f.model.getSnapshot(); assert.equal(state.speedText, '1.6 MiB/s'); assert.equal(state.etaText, '00:01');
   f.model.runtimeTransfer({kind: 'language', mode: 'language', loaded: MiB, total: 3 * MiB, speed: 2048});
   assert.equal(f.model.getSnapshot().speedText, '2 KiB/s'); assert.equal(f.noted.length, 3);
+});
+
+test('original music conversion shows track counts instead of network byte units', () => {
+  const f = fixture(); f.state.launched = true;
+  f.model.preparationProgress({stage:'music', message:'', presentation:{kind:'music',mode:'ogg',phase:'converting',
+    label:'th08_03.ogg',loaded:2,total:21,statusText:'2 / 21'}});
+  const state = f.model.getSnapshot();
+  assert.equal(state.label, 'th08_03.ogg'); assert.equal(state.amount, '2 / 21'); assert.equal(state.barWidth, '9.5%');
+  assert.equal(state.speedText, t('transfer.preparingShort')); assert.equal(state.hidden, false);
+  assert.deepEqual(f.statuses, [], 'background conversion must not replace the game status');
 });
 
 test('main requesting/preparing unknown totals retain distinct copy and 34% indeterminate bar', () => {
@@ -231,7 +241,7 @@ test('main 1372: Package network copy retains every original file-kind label in 
   }
 });
 
-test('main Package foreground uses XHR metadata while background updates stay outside the visible tracker', async () => {
+test('package requests use the shared progress tracker with per-game labels', async () => {
   const foregroundCalls = [], rawCalls = [];
   const adapter = api.createPreparationNetwork({baseUrl: 'https://launcher.invalid/', translate: t, xhrFactory: null,
     foreground: {resourceFetch: async (...args) => {foregroundCalls.push(args); return new Response('foreground');},
@@ -241,8 +251,7 @@ test('main Package foreground uses XHR metadata while background updates stay ou
   assert.equal(await (await adapter.packageFetch('th06')('https://launcher.invalid/game.data', {signal})).text(), 'foreground');
   assert.equal(foregroundCalls[0][1].signal, signal);
   assert.deepEqual(foregroundCalls[0][2], {title: t('transfer.gameDownloading'), label: 'th06 game.data', kind: 'game'});
-  assert.equal(await (await adapter.backgroundFetch('https://launcher.invalid/update.package.json')).text(), 'background');
-  assert.equal(foregroundCalls.length, 1); assert.equal(rawCalls.length, 1);
+  assert.equal(foregroundCalls.length, 1); assert.equal(rawCalls.length, 0);
 });
 
 test('main language cancellation/task lifetime brackets only downloads, closes on every outcome, and leaves cached/local reads inert', async () => {
@@ -365,4 +374,20 @@ test('completed OGG mount yields to later downloads and preserves failures', () 
   const failed=fixture();failed.model.musicFailure(1);
   failed.model.runtimeTransfer({mode:'ogg',loaded:1,total:1,failed:true});failed.advance(5000);
   assert.equal(failed.model.getSnapshot().hidden,false);assert.equal(failed.model.getSnapshot().retryVisible,true);
+});
+
+test('slow download threshold is shared, strict and only actionable during optional loading', () => {
+  assert.equal(api.isSlowDownload(500 * 1024), false);
+  assert.equal(api.isSlowDownload(500 * 1024 - 1), true);
+  assert.equal(api.isSlowDownload(null), false);
+  const f = fixture();
+  f.model.setCancellation('cancel', false);
+  f.model.runtimeTransfer({mode:'runtime', phase:'receiving', speed:100, loaded:1, total:1000});
+  assert.equal(f.model.getSnapshot().slow, true);
+  assert.equal(f.model.getSnapshot().canSkip, false);
+  f.model.setCancellation('skip', true);
+  f.model.runtimeTransfer({mode:'language', phase:'receiving', speed:100, loaded:1, total:1000});
+  assert.equal(f.model.getSnapshot().canSkip, true);
+  f.model.runtimeTransfer({mode:'language', phase:'requesting'});
+  assert.equal(f.model.getSnapshot().slow, false);
 });

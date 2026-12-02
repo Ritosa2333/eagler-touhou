@@ -3,7 +3,7 @@
 import {readLocalPlayerSettings,writeLocalPlayerSettings} from './local-player-settings.mjs';
 import {touchOptions} from './touch-options.mjs';
 import {createReplayFileBridge} from './replay-file-bridge.mjs';
-import {OwnedReplayStore} from './sound.mjs';
+import {OwnedReplayStore,th128UserReplayName} from './sound.mjs';
 import {localInputActions,readInputBindings} from './local-input-bindings.mjs';
 
 export function mountLocalLaunchPanel({window,loader,file,start,retry,hint,meter,status,signal}){
@@ -39,13 +39,21 @@ export function mountLocalLaunchPanel({window,loader,file,start,retry,hint,meter
  recent.onchange=()=>{download.disabled=!recent.value;};
  download.onclick=run(async()=>{const {path,bytes}=await bridge().execute('read',{path:recent.value});save(bytes,path.split('/').pop());});
  score.onclick=run(async()=>{const {bytes}=await bridge().execute('read',{path:'scoreth128.dat'});save(bytes,'scoreth128.dat');});
- const replayImport=build('input',files);Object.assign(replayImport,{type:'file',accept:'.rpy'});replayImport.setAttribute('aria-label','导入原版录像到空槽');
- const replayImportLabel=build('small',files,'导入原版录像至第一个空槽。');replayImportLabel.className='launch-caption';
+ const replayImport=build('input',files);Object.assign(replayImport,{type:'file',accept:'.rpy'});replayImport.setAttribute('aria-label','导入原版录像');
  replayImport.onchange=run(async()=>{const selected=replayImport.files?.[0];if(!selected)return;
   if(selected.size>16*1024*1024)throw Error('录像文件超出大小限制。');
-  const store=new OwnedReplayStore();try{const rows=await store.observe(),slot=rows.findIndex(r=>r===null);if(slot<0)throw Error('25 个录像槽都已占用。');
-   const data=await selected.arrayBuffer();signal.throwIfAborted();
-   const receipt=await store.importAtSlot(slot,new Uint8Array(data),{fileName:selected.name,expectedDigest:null,signal,isCurrent:()=>!signal.aborted});
+  const store=new OwnedReplayStore();try{
+   const data=new Uint8Array(await selected.arrayBuffer());signal.throwIfAborted();
+   const options={fileName:selected.name,expectedDigest:null,signal,isCurrent:()=>!signal.aborted};
+   if(th128UserReplayName.test(selected.name)){
+    const existing=await store.readUserReplay(selected.name);
+    if(!existing)await store.importUserReplay(selected.name,data,options);
+    else if(existing.digest!==await store.hash(data))throw Error('已有同名用户录像。');
+    filesStatus.textContent='已加入用户录像：'+selected.name;
+    return;
+   }
+   const rows=await store.observe(),slot=rows.findIndex(r=>r===null);if(slot<0)throw Error('25 个录像槽都已占用。');
+   const receipt=await store.importAtSlot(slot,data,options);
    if(!receipt.strictFullReadback)throw Error('录像读回校验未通过。');filesStatus.textContent='已导入到 No.'+String(slot+1).padStart(2,'0');
   }finally{await store.close();replayImport.value='';}
  });

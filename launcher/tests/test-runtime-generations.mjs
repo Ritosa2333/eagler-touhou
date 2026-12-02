@@ -44,6 +44,16 @@ test("th09 normal and multiplayer publish the same Runtime generation", async ()
   }
 });
 
+test("portable Runtime checks revalidate changed code and dependency sets", () => {
+  const sources = new Map([["shell.mjs", Buffer.from('import "./worker.mjs";')], ["worker.mjs", Buffer.from("// worker")]]);
+  assertPortableRuntimeSources(sources);
+  assertPortableRuntimeSources(sources);
+  sources.delete("worker.mjs");
+  assert.throws(() => assertPortableRuntimeSources(sources), /not declared/);
+  sources.set("worker.mjs", Buffer.from('import "../mutable.mjs";'));
+  assert.throws(() => assertPortableRuntimeSources(sources), /escapes/);
+});
+
 test("runtime generations", async () => {
 /** Reproducible publication/format tests. Synthetic programs/data only; this is
  * not gameplay or real browser acceptance. Exercises the actual generators. */
@@ -94,6 +104,14 @@ try {
   const b = await writeRuntimeGeneration({site, source, root:"runtime/th08/", entry:"game.html", names});
   await publishRuntimeManifest(site,[{root:"runtime/th08/",current:b}]);
   assert.deepEqual((await readRuntimeManifest(site)).groups[0].previous.map(x=>x.generation),[a.generation]);
+  await writeFile(resolve(source,"shell.mjs"), 'import "./glue.mjs"; // third generation');
+  const c = await writeRuntimeGeneration({site, source, root:"runtime/th08/", entry:"game.html", names});
+  await publishRuntimeManifest(site,[{root:"runtime/th08/",current:c}]);
+  assert.deepEqual((await readRuntimeManifest(site)).groups[0].previous.map(x=>x.generation),[b.generation]);
+  assert.deepEqual((await readdir(resolve(site,"runtime/th08"))).filter(name=>/^[a-f0-9]{64}$/.test(name)).sort(),
+    [b.generation,c.generation].sort(), "only the current and preceding program remain on disk");
+  await publishRuntimeManifest(site,[{root:"runtime/th08/",current:b}]);
+  await writeFile(resolve(source,"shell.mjs"), 'import "./glue.mjs"; // next generation');
   const pointer = await readFile(resolve(site,RUNTIME_MANIFEST_FILE));
   await writeFile(resolve(site,"runtime/th08",b.generation,"game.wasm"),"corrupt");
   await assert.rejects(writeRuntimeGeneration({site, source, root:"runtime/th08/", entry:"game.html", names}), /mismatch/);
@@ -114,15 +132,15 @@ try {
   }
   await writeFile(resolve(legacy,"runtime-release.json"),JSON.stringify(old));
   await verifyRuntimeRelease(legacy);
-  const seed = createPublicationHostSeed("web-validation-generations");
+  const seed = createPublicationHostSeed("web-validation-generations", ["th06", "th07", "th08", "th09", "th10"]);
   seed.schema="eagler-touhou/site-manifest/1";
   seed.shared={resourceMode:"hosted",vanillaFont:"shared/msgothic.ttc?v=f",unicodeFont:"shared/unifont.otf?v=g"};
-  for(const [game,product] of Object.entries(PRODUCT_GAMES))Object.assign(seed.games[game],{
+  for(const game of Object.keys(seed.games)) {const product=PRODUCT_GAMES[game]; Object.assign(seed.games[game],{
     runtime:`runtime/${game}/${game}.html?hosted=1&v=old`,
     ...(product.multiplayerRuntime?{multiplayerRuntime:`runtime/${game}/multiplayer/${game}.html?hosted=1&v=old`}:{}),
     gameData:{path:product.package.dataTarget.slice(1),bytes:4,sha256:"a".repeat(64),version:`sha256-${"a".repeat(64)}`,layout:runtimeRelease.games[game].dataLayout},
     features:{thprac:false,focusHitbox:false}, music:{midi:{files:[],...(product.musicCapabilities.midi?{}:{supported:false})}},
-  });
+  });}
   const features={schema:"eagler-touhou/server-features/1",resourceMode:"import",games:Object.fromEntries(Object.entries(PRODUCT_GAMES).map(([game,product])=>[game,{
     ...(product.features.languages?{languages:["ja"]}:{}),...(product.features.thprac?{thprac:false}:{})}]))};
   await writeFile(resolve(temp,"seed.json"),JSON.stringify(seed));

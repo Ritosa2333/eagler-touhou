@@ -172,9 +172,16 @@ std::optional<EmissionPrefix> emissionPrefix(const Emitter& emitter, std::int32_
         const float halfStep=float(3.1415927410125732421875/emitter.count);
         const float ring=float(6.283185482025146484375*bulletIndex/emitter.count+halfStep);
         rawAngle=float(double(ring)+double(emitter.spacing)*layerIndex+emitter.angle);
-    }else if(emitter.aimMode>=2){
-        const float ring=float(6.283185482025146484375*bulletIndex/emitter.count+(emitter.aimMode==2?double(aimAngle):0.));
-        rawAngle=float(double(ring)+double(emitter.spacing)*layerIndex+emitter.angle);
+    }else if(emitter.aimMode==3){
+        const float ring=(6.283185482025146484375f*bulletIndex)/emitter.count;
+        const float layerAngle=emitter.spacing*layerIndex+emitter.angle;
+        rawAngle=layerAngle+ring;
+    }else if(emitter.aimMode==2){
+        // The aimed ring rounds the angular step before adding the aim and layer angles.
+        const float step = (6.283185482025146484375f * bulletIndex) / emitter.count;
+        const float ring = step + aimAngle;
+        const float layerAngle = emitter.spacing * layerIndex + emitter.angle;
+        rawAngle = ring + layerAngle;
     }else{
         const auto pair = (emitter.count & 1) != 0 ? (bulletIndex + 1) / 2 : bulletIndex / 2;
         const double halfOffset = (emitter.count & 1) != 0 ? 0.0 : static_cast<double>(emitter.spacing) * .5;
@@ -184,9 +191,13 @@ std::optional<EmissionPrefix> emissionPrefix(const Emitter& emitter, std::int32_
         rawAngle = static_cast<float>(static_cast<double>(emitter.angle) + offset);
     }
     if (!std::isfinite(rawAngle) || std::abs(rawAngle) > 8192) return std::nullopt;
-    const auto speed = emitter.layers <= 1 ? emitter.speed
-        : static_cast<float>(static_cast<double>(emitter.speed)
-            - (static_cast<double>(emitter.speed) - emitter.endSpeed) * layerIndex / (emitter.layers - 1));
+    float speed = emitter.speed;
+    if (emitter.layers > 1) {
+        // The original rounds the difference, multiplication and division separately.
+        const float speedRange = emitter.speed - emitter.endSpeed;
+        const float layerOffset = speedRange * float(layerIndex) / float(emitter.layers - 1);
+        speed -= layerOffset;
+    }
     return EmissionPrefix{rawAngle, normalizePrefixAngle(rawAngle), speed,
                           static_cast<float>(std::cos(static_cast<double>(rawAngle)) * speed),
                           static_cast<float>(std::sin(static_cast<double>(rawAngle)) * speed)};
@@ -209,7 +220,7 @@ std::optional<float> directionalDrawAngle(float bulletAngle,float animationAngle
 std::optional<SpawnTailPrefix> spawnTailPrefix(const Emitter& emitter, const SpawnPrefixProfile& profile,
                                               const Position& position, const Position& velocity,
                                               std::uint32_t postAnimationFlags) noexcept {
-    if ((emitter.type != 4&&emitter.type != 6&&emitter.type != 8&&emitter.type!=9&&emitter.type!=10&&emitter.type!=13&&emitter.type!=16&&emitter.type!=18&&emitter.type!=20&&emitter.type!=21&&emitter.type!=23&&emitter.type!=24&&emitter.type!=25&&emitter.type!=29&&emitter.type!=30&&emitter.type!=33) || profile.type != emitter.type || emitter.color < 0 || emitter.color > 15
+    if ((emitter.type != 0&&emitter.type != 4&&emitter.type != 6&&emitter.type != 8&&emitter.type!=9&&emitter.type!=10&&emitter.type!=12&&emitter.type!=13&&emitter.type!=16&&emitter.type!=18&&emitter.type!=20&&emitter.type!=21&&emitter.type!=23&&emitter.type!=24&&emitter.type!=25&&emitter.type!=29&&emitter.type!=30&&emitter.type!=33) || profile.type != emitter.type || emitter.color < 0 || emitter.color > 15
         || !bounded(position) || !bounded(velocity) || !bounded(profile.hitboxSize) || !bounded(profile.auxiliarySize)
         || !std::isfinite(emitter.extension0.parameterR) || !std::isfinite(emitter.extension0.parameterS)) {
         return std::nullopt;

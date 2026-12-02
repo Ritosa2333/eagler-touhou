@@ -39,7 +39,7 @@ public:
         friend class BulletVisuals;
     };
 
-    using InitialExtensionOwner = std::function<bool(const Visual&, std::string&)>;
+    using InitialExtensionOwner = std::function<bool(Visual&, std::string&)>;
 
     BulletVisuals() = default;
     BulletVisuals(const BulletVisuals&) = delete;
@@ -48,9 +48,8 @@ public:
     BulletVisuals& operator=(BulletVisuals&&) = delete;
 
     bool load(const void* bytes, size_t size, std::string& error);
-    std::optional<Visual> create(const CreateInfo& info, std::string& error);
-    std::optional<Visual> createInitialExtension1048576(const CreateInfo& info,
-        const InitialExtensionOwner& initialize, std::string& error);
+    std::optional<Visual> create(const CreateInfo& info, std::string& error,
+                                 const InitialExtensionOwner& initialize = {});
     bool convertType25(Visual& visual,int color,std::string& error);
     bool interrupt(Visual& visual, int code, std::string& error);
     bool advance(Visual& visual, uint32_t ticks, std::string& error);
@@ -64,8 +63,6 @@ private:
     std::shared_ptr<const uint8_t> generation_;
     std::function<uint32_t()> gameRandom32_, displayRandom32_;
 
-    std::optional<Visual> createInternal(const CreateInfo& info,
-        const InitialExtensionOwner& initialize, std::string& error);
     bool valid(const Visual& visual, std::string& error) const;
     anm::Runtime runtimeFor(Visual& visual, bool secondary);
     bool checked(const Visual& visual, std::string& error) const;

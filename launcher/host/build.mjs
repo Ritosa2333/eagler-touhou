@@ -44,6 +44,9 @@ if (args["no-download"] !== undefined && ![true, "0", "1"].includes(args["no-dow
   throw new Error("--no-download must be 0 or 1");
 }
 const noDownload = args["no-download"] === true || args["no-download"] === "1";
+if (args['game-data-import-only'] !== undefined && ![true,'0','1'].includes(args['game-data-import-only'])) throw Error('--game-data-import-only must be 0 or 1');
+const gameDataImportOnly = args['game-data-import-only'] === true || args['game-data-import-only'] === '1';
+if (gameDataImportOnly && noDownload) throw Error('Use either --no-download or --game-data-import-only');
 if (args.output !== undefined && (!noDownload || typeof args.output !== "string" || !args.output.trim())) {
   throw new Error("--output=PATH is available with --no-download");
 }
@@ -61,18 +64,19 @@ assertSupportedNode();
 const siteUrl = args["site-url"];
 assertReactFrontendEnvironment();
 console.log("[Build] Validating self-host inputs and configuration");
-if (!noDownload) await inspectHostWorkspace(hostRoot, { music });
+if (!noDownload) await inspectHostWorkspace(hostRoot, { music, games: args.games });
 await ensureNodeDependencies(projectRoot);
 const { resolveHostFrontend, buildHostedSite, buildNoDownloadSite } = await import("./lib/site-builder.mjs");
 await resolveHostFrontend({ projectRoot, siteUrl, serve: !buildOnly });
 const { layout, output } = noDownload
-  ? await buildNoDownloadSite({ projectRoot, hostRoot, siteUrl, output: args.output, testBuild: args["test-build"] === undefined ? undefined : args["test-build"] === "1" })
-  : await buildHostedSite({ projectRoot, hostRoot, music, python, siteUrl });
+  ? await buildNoDownloadSite({ projectRoot, hostRoot, siteUrl, games: args.games, output: args.output, testBuild: args["test-build"] === undefined ? undefined : args["test-build"] === "1" })
+  : await buildHostedSite({ projectRoot, hostRoot, music, python, siteUrl, gameDataImportOnly, games: args.games });
 const siteDirectory = output ?? layout.site;
 if (noDownload) console.log(`[Build] Verified no-download site: ${siteDirectory}`);
 else await run(process.execPath, [
   resolve(projectRoot, "scripts", "inspect-host.mjs"),
   `--root=${hostRoot}`, `--music=${music}`, "--post-build=1",
+  ...(args.games === undefined ? [] : [`--games=${args.games}`]),
 ], { cwd: projectRoot });
 
 if (buildOnly) process.exit(0);

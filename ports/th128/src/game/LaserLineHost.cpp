@@ -535,8 +535,7 @@ bool LineHost::cancelEntryRadius(bullet::Position center,float radius,bool honor
             const auto plan=cancel::planCircleCancellation(owned,center.x,center.y,center.z,radius,honorGuard,error);
             if(!plan)return recordFailure(error,"native42cd90 circle domain rejected");
             if(plan->requiresRemainder&&((!plan->remainder&&!plan->remainderBelowThreshold)
-                ||(plan->remainder&&(lines_.size()>=Capacity||lines_.capacity()<Capacity||serial_>=0x0fffffffu))
-                ||line.state.maximumLength!=line.state.length)){
+                ||(plan->remainder&&(lines_.size()>=Capacity||lines_.capacity()<Capacity||serial_>=0x0fffffffu)))){
                 error="entry partial circle requires original42cd90 clipping/remainder owner0x42d28f ->0x47296c; not whole cancellation";
                 return recordFailure(error,"entry partial circle owner unavailable");
             }

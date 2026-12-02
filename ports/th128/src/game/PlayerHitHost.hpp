@@ -32,7 +32,8 @@ public:
     bool assignPerfectProtection200(std::string& error);
     bool assignPerfectProtection10(std::string& error);
     bool stepProtection(float clock,std::string& error);
-    bool advanceWindowUnit(hit::WindowControl control,std::string& error);
+    using DeathbombHost=std::function<std::optional<bool>(std::string&)>;
+    bool advanceWindowUnit(hit::WindowControl control,std::string& error,const DeathbombHost& deathbomb={});
     bool advanceAnimationUnit(std::string& error);
     bool advanceNormalTimersUnit(std::string& error);
     int focusCounter() const;
@@ -48,9 +49,8 @@ public:
     std::optional<death::RespawnPositionPrefix> beginRespawn(death::Position position,int motivation,int mode04,RespawnCallHost calls,std::string& error);
     std::optional<RawPosition> entryUnit(EntryHost entry,std::string& error);
     bool advanceEntryTimersUnit(std::string& error);
-    std::optional<Movement> moveUnit(RawPosition position,Input input,FocusContext focus,std::string& error,TouchMotion touch={});
+    std::optional<Movement> moveUnit(RawPosition position,Input input,FocusContext focus,std::string& error,TouchMotion touch={},bool halfSpeed=false);
     void setPracticeInvulnerable(bool value) noexcept {practiceInvulnerable_=value;}
-    bool commitPracticeDeathbomb(std::string& error);
     HitHostSnapshot snapshot() const;
     const anm::State* animationState() const;
     const anm::SpriteInfo* spriteInfo() const;

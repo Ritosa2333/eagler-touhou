@@ -26,7 +26,15 @@ bool CancellationEffects::validatePrograms(const anm::Registry& registry, std::u
     size_t largeChildren=0;
     const bool ovalCancel=bank->scripts.size()>381&&std::any_of(bank->scripts[381].commands.begin(),bank->scripts[381].commands.end(),[](const auto& command){return command.op==88;});
     size_t ovalChildren=0;
-    const bool coloredPrograms=bank->scripts.size()>367&&std::any_of(bank->scripts[337].commands.begin(),bank->scripts[337].commands.end(),[](const auto& command){return command.op==88;});
+    const auto hasChildren=[&](std::size_t script){
+        return script<bank->scripts.size()&&std::any_of(bank->scripts[script].commands.begin(),
+            bank->scripts[script].commands.end(),[](const auto& command){return command.op==88;});
+    };
+    const bool coloredPrograms=bank->scripts.size()>367&&hasChildren(337);
+    const bool iceShardCancel=bank->scripts.size()>335&&hasChildren(329);
+    const auto isColorCancellation=[&](int script){
+        return (iceShardCancel&&script>=304&&script<=335)||(coloredPrograms&&script>=336&&script<=367);
+    };
     const bool type25Cancel=bank->scripts.size()>371&&std::any_of(bank->scripts[371].commands.begin(),bank->scripts[371].commands.end(),[](const auto& command){return command.op==88;});
     const bool rainbowCancel=bank->scripts.size()>377&&std::any_of(bank->scripts[377].commands.begin(),bank->scripts[377].commands.end(),[](const auto& command){return command.op==88;});
     const bool sibling369Cancel=bank->scripts.size()>369&&std::any_of(bank->scripts[369].commands.begin(),bank->scripts[369].commands.end(),[](const auto& command){return command.op==88;});
@@ -43,9 +51,12 @@ bool CancellationEffects::validatePrograms(const anm::Registry& registry, std::u
     std::unordered_map<int,size_t> deathChildren;
     auto reject = [&error](const std::string& reason) { error = "cancellation " + reason; return false; };
     std::vector<int> scripts{83,84,175,CancelScript,ChildScript};
+    const bool frozenPointEffect=bank->scripts[104].commands.size()>1;
+    if(frozenPointEffect)scripts.push_back(104);
     if(deathPrograms)for(int script=85;script<=97;++script)scripts.push_back(script);
     if(largeCancel){scripts.push_back(374);scripts.push_back(375);}
     if(ovalCancel){scripts.push_back(380);scripts.push_back(381);}
+    if(iceShardCancel)for(int script=304;script<=335;++script)scripts.push_back(script);
     if(coloredPrograms)for(int script=336;script<=367;++script)if(script!=CancelScript&&script!=ChildScript)scripts.push_back(script);
     if(type25Cancel){scripts.push_back(370);scripts.push_back(371);}
     if(rainbowCancel){scripts.push_back(376);scripts.push_back(377);}
@@ -124,7 +135,7 @@ bool CancellationEffects::validatePrograms(const anm::Registry& registry, std::u
                     if(command.mask||command.words[0]!=382||++sibling383Children>3)return reject("unproved sibling383 cancellation children");
                 }else if(script==370){
                     return reject("unproved type25 cancellation child-of-child");
-                }else if(coloredPrograms&&script>=337&&script<=367&&(script&1)){
+                }else if(isColorCancellation(script)&&(script&1)){
                     if(command.mask||command.words[0]!=std::uint32_t(script-1)||++coloredChildren[script]>2)return reject("unproved color cancellation children");
                 }else if(script!=CancelScript||command.mask||command.words[0]!=ChildScript||++childCount>2)
                     return reject("unproved child program or child-of-child creation");
@@ -132,7 +143,7 @@ bool CancellationEffects::validatePrograms(const anm::Registry& registry, std::u
             if(script>=85&&script<=97&&opcode==4)return reject("unproved death program loop");
             if((script==374||script==375||script==380||script==381)&&(opcode==4||opcode==5||(opcode>=28&&opcode<=39)))return reject("unproved large cancellation loop");
             if((script==368||script==369||script==372||script==373||script==378||script==379||script==382||script==383)&&(opcode==4||opcode==5||(opcode>=28&&opcode<=39)))return reject("unproved sibling cancellation loop");
-            if(coloredPrograms&&script>=336&&script<=367&&(opcode==4||opcode==5||(opcode>=28&&opcode<=39)))return reject("unproved color cancellation loop");
+            if(isColorCancellation(script)&&(opcode==4||opcode==5||(opcode>=28&&opcode<=39)))return reject("unproved color cancellation loop");
             if((script==370||script==371)&&(opcode==4||opcode==5||(opcode>=28&&opcode<=39)))return reject("unproved type25 cancellation loop");
             if (script == CancelScript && (opcode == 4 || opcode == 5 || (opcode >= 28 && opcode <= 39)))
                 rootBranches = true;
@@ -141,9 +152,11 @@ bool CancellationEffects::validatePrograms(const anm::Registry& registry, std::u
     if (childCount && rootBranches)
         return reject("repeating child creation is unproved");
     reservations = {{83, 1}, {84, 1}, {175, 1}, {CancelScript, 1 + childCount}};
+    if(frozenPointEffect)reservations[104]=1;
     if(deathPrograms)for(const int script:{85,88,91,94})reservations[script]=1+deathChildren[script];
     if(largeCancel)reservations[375]=1+largeChildren;
     if(ovalCancel)reservations[381]=1+ovalChildren;
+    if(iceShardCancel)for(int script=305;script<=335;script+=2)reservations[script]=1+coloredChildren[script];
     if(coloredPrograms)for(int script=337;script<=367;script+=2)reservations[script]=1+coloredChildren[script];
     if(coloredPrograms)reservations[CancelScript]=1+coloredChildren[CancelScript];
     if(type25Cancel)reservations[371]=1+type25Children;
@@ -501,7 +514,11 @@ bool CancellationEffects::phase(std::string& error) {
     }
     configureRuntime();
     ExecutionGuard guard(executing_);
-    scene_.tickPrimary();
+    if (primaryUpdates_) {
+        if (!primaryUpdates_->tick(error)) return false;
+    } else {
+        scene_.tickPrimary();
+    }
     return reconcile(error);
 }
 
@@ -529,7 +546,7 @@ bool CancellationEffects::initializeNativeDrift(Handle handle, const std::array<
         return false;
     auto* node = scene_.find(handle);
     const int script=node?node->vm.state().script:-1;
-    const bool colored=script>=337&&script<=367&&(script&1);
+    const bool colored=script>=305&&script<=367&&(script&1);
     if (!roots_.contains(handle) || !node || (!colored&&script!=CancelScript&&script!=375&&script!=381&&script!=371&&script!=377&&script!=369&&script!=373&&script!=379&&script!=383) ||
         clock != 1.f || node->vm.state().ticks != 1 ||
         anm::asWord(node->vm.state().x) || anm::asWord(node->vm.state().y) || anm::asWord(node->vm.state().z) ||

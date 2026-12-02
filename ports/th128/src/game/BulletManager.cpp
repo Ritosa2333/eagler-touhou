@@ -1,5 +1,6 @@
 #include "BulletManager.hpp"
 #include "Extension1048576.hpp"
+#include "animation/AnmTypes.hpp"
 
 #include <bit>
 #include <cmath>
@@ -8,9 +9,25 @@
 
 namespace th128::bullet {
 
-bool initializeBirthExtension1048576(Birth& birth, Position player,
+bool initializeBirthExtension1048576(Birth& birth, anm::State& primary, Position player,
     const std::function<bool(int, std::string&)>& sound, std::string& error) {
     error.clear();
+    // 4099df dispatches ETEX after binding the primary VM, even while its birth IRQ is showing.
+    if (birth.state.motionState == 2) {
+        while (!birth.extensionListEmpty) {
+            const auto index = birth.state.extensionIndex;
+            const auto& record = index == 0 ? birth.state.extension0 : birth.state.laterExtensions.at(index - 1);
+            if (record.type != 0x100000 || (record.control == 0 && (birth.state.activeExtensions & ~0x100u))) break;
+            const auto result = consumeExtension1048576(record, index, primary.flags, error);
+            if (!result) return false;
+            primary.flags = result->flags;
+            primary.blend = (primary.flags >> 5) & 7;
+            birth.state.extensionIndex = result->nextExtensionIndex;
+            birth.extensionListEmpty = nextExtensionEmpty(birth.state);
+        }
+        return true;
+    }
+    if (birth.state.extensionIndex != 0 || birth.state.extension0.type != 0x100000) return true;
     const auto& first = birth.state.extension0;
     const auto& following = birth.state.laterExtensions[0];
     if (birth.type != 20 || birth.script != 74 || birth.age != 0 || birth.lifeClock != 0
@@ -22,14 +39,15 @@ bool initializeBirthExtension1048576(Birth& birth, Position player,
         error = "initial1048576 requires fresh type20/74 and original following4 owner";
         return false;
     }
-    const auto consumed = consumeExtension1048576(first, 0, birth.state.flags, error);
+    const auto consumed = consumeExtension1048576(first, 0, primary.flags, error);
     if (!consumed) return false;
     const auto initialized = initializeExtension4(following, birth.angle, birth.state.position, player);
     if (!initialized) {
         error = "initial1048576 following4 initialization rejected";
         return false;
     }
-    birth.state.flags = consumed->flags;
+    primary.flags = consumed->flags;
+    primary.blend = (primary.flags >> 5) & 7;
     birth.state.extensionIndex = consumed->nextExtensionIndex;
     birth.extension4 = *initialized;
     birth.state.activeExtensions |= 4u;
@@ -49,6 +67,27 @@ bool initializeBirthExtension1048576(Birth& birth, Position player,
     ++birth.state.extensionIndex;
     birth.extensionListEmpty = nextExtensionEmpty(birth.state);
     return true;
+}
+
+const Profile& Profile::iceShard() noexcept {
+    static const Profile profile=[]{
+        Profile shard;
+        shard.type=0;
+        shard.script=35;
+        shard.tail={0,2.4f,10.f,5,2};
+        shard.cancellationMode_=6;
+        constexpr std::array<std::uint32_t,16> birthSprites{
+            323,324,324,325,325,326,326,327,327,328,328,328,329,329,329,330};
+        for(std::uint32_t color=0;color<birthSprites.size();++color){
+            const auto offset=1+color*4;
+            shard.words_[offset]=color;
+            shard.words_[offset+1]=birthSprites[color];
+            shard.words_[offset+2]=336+color;
+            shard.words_[offset+3]=305+2*color;
+        }
+        return shard;
+    }();
+    return profile;
 }
 
 bool Profile::load(const void* bytes, std::size_t size, std::string& error) {
@@ -291,10 +330,11 @@ bool Manager::cancelRadius(Position center,float radius,Cancellation cancellatio
     executing_=true;bool success=true;
     for(auto& slot:slots_){
         if(!slot||(slot->state.motionState!=1&&slot->state.motionState!=2))continue;
-        const float horizontal=float(double(slot->state.position.x)-center.x),vertical=float(double(slot->state.position.y)-center.y);
-        const float reach=float(double(slot->state.hitboxSize)*.5+radius);
-        const float squared=float(double(horizontal)*horizontal+double(vertical)*vertical);
-        if(double(squared)>double(reach)*reach)continue;
+        // The original cancellation circle compares both squares in float32.
+        const float horizontal=slot->state.position.x-center.x,vertical=slot->state.position.y-center.y;
+        const float reach=slot->state.hitboxSize*.5f+radius;
+        const float squared=horizontal*horizontal+vertical*vertical;
+        if(squared>reach*reach)continue;
         try{success=cancellation(*slot,error)&&error.empty();}
         catch(...){error="radius cancellation host threw";success=false;}
         if(!success){if(error.empty())error="required radius cancellation rejected";cancellationFailure_=error;break;}
@@ -393,7 +433,7 @@ bool Manager::emitInternal(const Emitter& emitter, const Profile& profile, const
         && (emitter.extension0.parameterA == 0 || emitter.extension0.parameterA == 1)
         && emitter.extension0.callback == 0 && emitter.laterExtensions[0].type == 4
         && emitter.laterExtensions[0].control == 0 && emitter.laterExtensions[0].callback == 0;
-    if (!std::isfinite(exclusionDistance)||exclusionDistance<0 || (emitter.type != 4&&emitter.type != 6&&emitter.type != 8&&emitter.type!=9&&emitter.type!=10&&emitter.type!=13&&emitter.type!=16&&emitter.type!=18&&emitter.type!=20&&emitter.type!=21&&emitter.type!=23&&emitter.type!=24&&emitter.type!=25&&emitter.type!=29&&emitter.type!=30&&emitter.type!=33) || profile.script < 0 || profile.type != emitter.type
+    if (!std::isfinite(exclusionDistance)||exclusionDistance<0 || (emitter.type != 0&&emitter.type != 4&&emitter.type != 6&&emitter.type != 8&&emitter.type!=9&&emitter.type!=10&&emitter.type!=12&&emitter.type!=13&&emitter.type!=16&&emitter.type!=18&&emitter.type!=20&&emitter.type!=21&&emitter.type!=23&&emitter.type!=24&&emitter.type!=25&&emitter.type!=29&&emitter.type!=30&&emitter.type!=33) || profile.script < 0 || profile.type != emitter.type
         || emitter.color < 0 || emitter.color > 15 || (emitter.aimMode > 3 && emitter.aimMode != 5)
         || (emitter.extension0.type != 0 && emitter.extension0.type != 2 && !initial1048576)) {
         error = "unsupported bullet type/color/aim/exclusion/extension lifecycle";
@@ -459,15 +499,19 @@ bool Manager::emitInternal(const Emitter& emitter, const Profile& profile, const
                 if(liveIndex<0||liveIndex>18){error="nested live extension index domain";success=false;break;}
                 birth.state.extensionIndex=liveIndex;
             }
+            // The original constructor dispatches pending records before the
+            // first appearance update. Cache the position before any movement.
+            auto record=extensionRecord(emitter,birth.state.extensionIndex);
+            while(record&&record->type==0x800000&&(record->control==0||record->control==1)){
+                birth.extension800000={birth.speed,birth.angle,birth.state.position};
+                record=extensionRecord(emitter,++birth.state.extensionIndex);
+            }
             birth.extensionListEmpty=nextExtensionEmpty(birth.state);
-            // The original constructor dispatches the pending ETEX before the
-            // first appearance update. A trailing256 keeps even a state-2
-            // projectile born outside the playfield alive through its entry.
-            const auto& appearanceTail=birth.state.laterExtensions[0];
-            if(!nested&&birth.state.motionState==2&&birth.state.extensionIndex==1
-                &&appearanceTail.type==256&&birth.state.laterExtensions[1].type==0){
-                const auto initial=initializeExtension256(appearanceTail);
-                if(!initial||(appearanceTail.control!=0&&appearanceTail.control!=1)){
+            // The birth dispatcher applies ETEX256 before the first appearance
+            // tick so offscreen bullets can enter while later effects are queued.
+            if (!nested && birth.state.motionState == 2 && record && record->type == 256) {
+                const auto initial = initializeExtension256(*record);
+                if (!initial || (record->control != 0 && record->control != 1)) {
                     error="unsupported initial appearance/256 extension";success=false;break;
                 }
                 birth.extension256=*initial;

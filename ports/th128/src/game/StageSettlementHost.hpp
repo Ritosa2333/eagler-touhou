@@ -90,6 +90,7 @@ public:
     bool interrupt(int code, std::string& error);
     bool tick(std::string& error);
     StageSettlementState state() const;
+    unsigned presentationTicks() const noexcept { return presentationTicks_; }
     std::vector<StageSettlementSnapshot> snapshots() const;
 
 private:

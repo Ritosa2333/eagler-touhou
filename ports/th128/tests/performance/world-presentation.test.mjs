@@ -49,6 +49,16 @@ test('packed ANM ring vertices preserve the original scalar values and do not al
    ({x,y:-12.543211,z:0,rhw:1,u:.125,v:.75,color:0xff8012ff}))});
  h.heap.fill(0);assert.equal(record.geometry.vertices[0].color,0xff8012ff);
 });
+test('renderer-only ring reuse verifies exact native vertices and never borrows WASM memory',()=>{
+ const h=encodedRing(),paint=()=>product.readWorldDrawRecords(h.module,{fastNumbers:true,reuseRings:true})[0].geometry;
+ const first=paint();assert.equal(paint(),first);
+ assert.ok(Object.isFrozen(first)&&Object.isFrozen(first.vertices)&&Object.isFrozen(first.vertices[0]));
+ assert.notEqual(read(h.module)[0].geometry,first,'ordinary consumers get their own geometry');
+ const vertices=new Float64Array(h.heap.buffer,160+39*8,28);
+ vertices[2]=-0;
+ const updated=paint();assert.notEqual(updated,first);assert.ok(Object.is(updated.vertices[0].z,-0));
+ vertices[0]=NaN;assert.throws(paint,/vertex value/);assert.equal(first.vertices[0].x,345.507812);
+});
 test('packed draw vertices reject bad bounds, ownership and non-finite input',()=>{
  const h=encodedRing(),extended=new Float64Array(h.heap.buffer,64,10);extended[9]=65537;
  assert.throws(()=>read(h.module),/vertices|vertex/);
@@ -70,9 +80,28 @@ test('trusted draw mode keeps exact native floats without per-scalar decimal for
  assert.equal(Math.fround(output[0].x),Math.fround(expected.x));
 });
 
-test('cached sprite mode preserves canonical general9 tie-even and unsigned fields',()=>{
+test('fast sprite mode preserves canonical general9 tie-even and unsigned fields',()=>{
  const h=encoded([{...row,x:345.5078125,rotation:.4814453125,id:0x80000007}]);const fast=product.readWorldDrawRecords(h.module,{fastNumbers:true}),legacy=read(h.module);
  assert.deepEqual(fast,legacy);assert.equal(fast[0].x,345.507812);assert.equal(fast[0].id,0x80000007);
+});
+
+test('packed coordinates avoid decimal string allocation on ordinary non-tie values',()=>{
+ const coordinates=[Math.fround(-273.14523),Math.fround(480.39173),Math.fround(.000093018371),Math.fround(15.721929)];
+ const h=encoded(coordinates.map(x=>({...row,x}))),expected=read(h.module);
+ let formatted=0;const toPrecision=Number.prototype.toPrecision;let actual;
+ try {
+  Number.prototype.toPrecision=function(...args){++formatted;return toPrecision.apply(this,args);};
+  actual=product.readWorldDrawRecords(h.module,{fastNumbers:true});
+ } finally {Number.prototype.toPrecision=toPrecision;}
+ assert.deepEqual(actual,expected);
+ assert.equal(formatted,0);
+});
+
+test('fast packet decoding exactly matches general9 at rounding ties, decade boundaries and extreme magnitudes',()=>{
+ const h=encoded([345.5078125,-345.5078125,.4814453125,-.4814453125,.9999999999999999,1.0000000000000002,
+  99.99999999999999,100.00000000000001,1e-14,9.999999999999998e-15,1e-40,1e-320,
+  1073741824.25,-900000000.1,0,-0].map(x=>({...row,x})));
+ assert.deepEqual(product.readWorldDrawRecords(h.module,{fastNumbers:true}),read(h.module));
 });
 
 const source=fs.readFileSync(R+'/site/play.mjs','utf8'),lo=source.indexOf('function maybeAutoHandoff(){'),hi=source.indexOf('\nfunction enterTitleMenu',lo);assert(lo>=0&&hi>lo);

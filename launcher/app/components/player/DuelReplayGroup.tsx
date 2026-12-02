@@ -30,30 +30,34 @@ const duelReplayFiles = z.object({
 type ReplayList = z.infer<typeof duelReplayFiles>;
 type ReplayFile = ReplayList['files'][number];
 
-export function DuelReplayGroup({username, duelId, count, watch, summary, className, currentRoundId, disabled}: {
+export function DuelReplayGroup({username, duelId, count, watch, summary, className, currentRoundId, disabled, open}: {
   username: string; duelId: string; count: number; watch?: WatchTh09Replay;
-  summary?: ReactNode; className: string; currentRoundId?: string; disabled?: boolean;
+  summary?: ReactNode; className: string; currentRoundId?: string; disabled?: boolean; open?: boolean;
 }) {
   const {t, locale} = useLocale();
   const {state: account} = useAccountSession();
   const accountLoading = account.status === 'loading';
   const viewer = account.status === 'member' ? account.user.username.toLowerCase() : undefined;
-  const [request, setRequest] = useState<{endpoint: string} | null>(null);
+  const [selfOpen, setSelfOpen] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState<{viewer?: string; value: ReplayList}>();
   const replays = !accountLoading && loaded?.viewer === viewer ? loaded?.value : undefined;
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState(false);
   const endpoint = `v1/th09/duels/${duelId}/replays`;
+  const expanded = open ?? selfOpen;
+  const inline = open !== undefined;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Retrying starts a fresh request for the same replay group.
   useEffect(() => {
-    if (!request || accountLoading || replays) return;
+    if (!expanded || accountLoading || replays) return;
     const controller = new AbortController();
     setFailed(false);
-    void accountRequest(request.endpoint, undefined, {signal: controller.signal}).then(data => {
+    void accountRequest(endpoint, undefined, {signal: controller.signal}).then(data => {
       if (!controller.signal.aborted) setLoaded({viewer, value: duelReplayFiles.parse(data)});
     }).catch(() => {if (!controller.signal.aborted) setFailed(true);});
     return () => controller.abort();
-  }, [request, replays, accountLoading, viewer]);
+  }, [endpoint, expanded, attempt, replays, accountLoading, viewer]);
   function access(file: ReplayFile, action: 'play' | 'download') {
     if (!watch || busy || disabled) return;
     setBusy(true);
@@ -75,30 +79,42 @@ export function DuelReplayGroup({username, duelId, count, watch, summary, classN
       </ParticipantAvatar>}
     </>;
   }
-  return <details className={className} onToggle={event => setRequest(event.currentTarget.open ? {endpoint} : null)}>
-    <summary>{summary ?? <>{t('replay.ui.heading')} | {t('replay.fileCount', {count})}</>}</summary>
-    {failed && <p role="alert">{t('account.requestFailed')} <Button type="button" variant="ghost" onClick={() => setRequest({endpoint})}>{t('action.retry')}</Button></p>}
+  const content = <>
+    {failed && <p role="alert">{t('account.requestFailed')} <Button type="button" variant="ghost" onClick={() => setAttempt(value => value + 1)}>{t('action.retry')}</Button></p>}
     {actionError && <p role="alert">{t('account.requestFailed')}</p>}
-    {request && !failed && !replays && <span role="status">{t('replay.ui.loading')}</span>}
-    {replays && <ol>
-      {replays.files.map(file => <li key={file.roundId}>
-        <div className="th09-replay-row">
-          <div className="th09-replay-matchup">
-            {renderSide(file, 0)}<span className="th09-replay-vs">vs</span>{renderSide(file, 1)}
+    {expanded && !failed && !replays && <p role="status">{t('replay.ui.loading')}</p>}
+    {replays && (inline && !replays.files.length ? <p>{t('profile.matchNoReplays')}</p> : <ol>
+      {replays.files.map((file,index) => {
+        const round = t('profile.matchRound',{round:index+1});
+        const play = t('replay.ui.play');
+        const download = t('action.download');
+        return <li key={file.roundId}>
+          <div className="th09-replay-row">
+            <div className="th09-replay-matchup">
+              {renderSide(file, 0)}<span className="th09-replay-vs">vs</span>{renderSide(file, 1)}
+            </div>
+            {file.frames != null && <span className="th09-replay-duration">{formatDuelDuration(file.frames, locale)}</span>}
+            <div className="th09-replay-actions">
+              {watch && <Button type="button" variant="ghost" disabled={busy || disabled} aria-current={currentRoundId === file.roundId || undefined}
+                aria-label={`${play} | ${round}`} onClick={() => access(file, 'play')}>{play}</Button>}
+              {watch ? <Button type="button" variant="ghost" disabled={busy || disabled}
+                aria-label={`${download} | ${round}`} onClick={() => access(file, 'download')}>{download}</Button>
+                : <a href={`/api/${endpoint}/${file.roundId.replace(':', '-')}`} download={file.name ?? ''}
+                  aria-label={`${download} | ${round}`}>{download}</a>}
+            </div>
           </div>
-          {file.frames != null && <span className="th09-replay-duration">{formatDuelDuration(file.frames, locale)}</span>}
-          <div className="th09-replay-actions">
-            {watch && <Button type="button" variant="ghost" disabled={busy || disabled} aria-current={currentRoundId === file.roundId || undefined} onClick={() => access(file, 'play')}>{t('replay.ui.play')}</Button>}
-            {watch ? <Button type="button" variant="ghost" disabled={busy || disabled} onClick={() => access(file, 'download')}>{t('action.download')}</Button>
-              : <a href={`/api/${endpoint}/${file.roundId.replace(':', '-')}`} download>{t('action.download')}</a>}
-          </div>
-        </div>
-      </li>)}
-    </ol>}
+        </li>;
+      })}
+    </ol>)}
+  </>;
+  if (inline) return <div className={className} aria-busy={expanded && !failed && !replays}>{content}</div>;
+  return <details className={className} onToggle={event => setSelfOpen(event.currentTarget.open)}>
+    <summary>{summary ?? <>{t('replay.ui.heading')} | {t('replay.fileCount', {count})}</>}</summary>
+    {content}
   </details>;
 }
 
-export function formatDuelDuration(frames: number, locale: string, emphasize = false) {
+function formatDuelDuration(frames: number, locale: string) {
   const seconds = Math.floor(frames / 60);
   const minutes = Math.floor(seconds / 60);
   const values: [number, string][] = minutes
@@ -107,10 +123,5 @@ export function formatDuelDuration(frames: number, locale: string, emphasize = f
   const numbers = new Intl.NumberFormat(locale);
   const parts = values.filter(([value]) => value > 0);
   const prefix = seconds ? '' : '<';
-  if (!emphasize) return prefix + parts.map(([value, unit]) => numbers.format(value) + unit).join(' ');
-  return <span className="profile-th09-duration-summary">{prefix}
-    {parts.map(([value, unit], index) => <span key={unit}>
-      {index > 0 && ' '}<strong>{numbers.format(value)}</strong>{unit}
-    </span>)}
-  </span>;
+  return prefix + parts.map(([value, unit]) => numbers.format(value) + unit).join(' ');
 }

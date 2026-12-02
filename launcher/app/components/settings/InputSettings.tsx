@@ -22,17 +22,19 @@ export function InputSettings({
   th09Local,
   th19=false,
   th075=false,
+  defaultOpen=false,
 }: {
   keyboard?: KeyboardPreferences;
   gamepad?: GamepadMappingModel;
   th09Local?: Th09LocalInput;
   th19?:boolean;
   th075?:boolean;
+  defaultOpen?:boolean;
 }) {
   const { t } = useLocale(),
     id = useId(),
     trigger = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(true),
+  const [open, setOpen] = useState(defaultOpen),
     [editing, setEditing] = useState(false);
   const [device, setDevice] = useState<'keyboard' | 'gamepad'>(keyboard ? 'keyboard' : 'gamepad');
   const [scope, setScope] = useState<'general' | 'local'>('general');
@@ -59,7 +61,7 @@ export function InputSettings({
     <Collapsible.Root open={open} onOpenChange={setOpen} asChild>
       <section className="options-group input-settings" data-open={open}>
         <Collapsible.Trigger asChild>
-          <OptionsGroupHeading className="input-settings-heading" aria-controls={id}>
+          <OptionsGroupHeading icon={Keyboard} className="input-settings-heading" aria-controls={id}>
             {title}
           </OptionsGroupHeading>
         </Collapsible.Trigger>
@@ -160,7 +162,7 @@ export function InputSettings({
                             {device === 'keyboard' && keyboard && (
                               <KeyboardSettings model={keyboard} active={editing} th19={th19} th075={th075} />
                             )}
-                            {device === 'gamepad' && gamepad && <GamepadSettings model={gamepad} active={editing} th19={th19} />}
+                            {device === 'gamepad' && gamepad && <GamepadSettings model={gamepad} active={editing} th19={th19} th075={th075} />}
                           </>
                         )}
                       </div>

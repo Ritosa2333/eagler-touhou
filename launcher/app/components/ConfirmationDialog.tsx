@@ -16,6 +16,7 @@ export function ConfirmationDialog({
   message,
   confirmText,
   cancelText,
+  cancelHref,
   tone = 'normal',
   secondaryText = '',
   variant = '',
@@ -34,6 +35,7 @@ export function ConfirmationDialog({
   message: string;
   confirmText: string;
   cancelText: string;
+  cancelHref?: string;
   tone?: 'normal' | 'danger';
   secondaryText?: string;
   variant?: string;
@@ -83,7 +85,7 @@ export function ConfirmationDialog({
     dialog.setAttribute('data-window-managed', '');
     dialog.showModal();
     animation.current = animateSurface(dialog, 'enter', { kind: 'dialog' });
-    (inputRef.current ?? (hideCancel ? confirmRef.current : cancelRef.current))?.focus({ preventScroll: true });
+    (inputRef.current ?? (hideCancel || cancelHref ? confirmRef.current : cancelRef.current))?.focus({ preventScroll: true });
     inputRef.current?.select();
     return () => {
       animation.current?.cancel();
@@ -94,7 +96,7 @@ export function ConfirmationDialog({
       if (dialog.open) dialog.close();
       if (!settled && focusReturn?.isConnected) focusReturn.focus({ preventScroll: true });
     };
-  }, [open, hideCancel]);
+  }, [open, hideCancel, cancelHref]);
   function close(choice: 'confirm' | 'cancel' | 'secondary') {
     const dialog = dialogRef.current;
     if (!dialog?.open || finishRef.current) return;
@@ -144,6 +146,7 @@ export function ConfirmationDialog({
           event.key !== 'Enter' ||
           event.defaultPrevented ||
           event.target instanceof HTMLButtonElement ||
+          event.target instanceof Element && !!event.target.closest('a[href]') ||
           (event.nativeEvent as KeyboardEvent).isComposing
         )
           return;
@@ -202,7 +205,7 @@ export function ConfirmationDialog({
           )}
         </div>
         <footer>
-          {!hideCancel && <UiButton
+          {!hideCancel && (cancelHref ? <UiButton asChild variant={variant === 'browser-warning' ? 'primary' : undefined} className={`decision-cancel ${decisionActionClass}`}><a href={cancelHref} target="_blank" rel="noopener noreferrer">{cancelText}</a></UiButton> : <UiButton
             type="submit"
             ref={cancelRef}
             className={`decision-cancel ${decisionActionClass}`}
@@ -210,7 +213,7 @@ export function ConfirmationDialog({
             value="cancel"
           >
             {cancelText}
-          </UiButton>}
+          </UiButton>)}
           {secondaryText && <UiButton
             variant={variant === 'browser-warning' ? 'primary' : 'action'}
             type="submit"

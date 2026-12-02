@@ -46,8 +46,9 @@ const exports=[
   'th128_world_stage_intro_draw','th128_world_stage_intro_draw_error','th128_world_enable_messages',
   'th128_world_message_state','th128_world_enable_message_front','th128_world_enable_route_choice',
   'th128_world_enable_stage_transition','th128_world_initialize_stage_control','th128_world_acknowledge_stage_transition',
+  'th128_world_stage_transition_requested',
   'th128_world_music_control_state','th128_world_route_choice_context','th128_world_flow_capabilities',
-  'th128_world_acknowledge_music_control','th128_world_capture_stage_carry','th128_world_bind_stage_carry_target',
+  'th128_world_acknowledge_music_control','th128_world_capture_stage_carry','th128_world_bind_stage_carry_target','th128_world_set_legacy_laser_ice',
   'th128_world_restore_stage_carry_random','th128_world_restore_stage_carry','th128_world_discard_stage_carry',
   'th128_world_enable_spells','th128_world_enable_bullets','th128_world_bullet_draws',
   'th128_world_add_bullet_profile','th128_world_load_enemy_anm','th128_world_enable_geometry526',
@@ -107,7 +108,7 @@ const exports=[
   'th128_world_restore_thprac_replay_initial','th128_world_finish_thprac_ending','th128_world_touch_motion',
   'th128_world_touch_playback'
 ];
-const flags=['-Isrc','-std=c++20','-O2','-fno-fast-math','-ffp-contract=off','-fexceptions','-sDISABLE_EXCEPTION_CATCHING=0','--no-entry','-sMODULARIZE=1','-sEXPORT_ES6=1','-sENVIRONMENT=web,node',
+const flags=['-Isrc','-std=c++20','-O3','-fno-fast-math','-ffp-contract=off','-fexceptions','-sDISABLE_EXCEPTION_CATCHING=0','--no-entry','-sMODULARIZE=1','-sEXPORT_ES6=1','-sENVIRONMENT=web,node',
   '-sALLOW_MEMORY_GROWTH=1','-sSTACK_SIZE=1048576','-sINITIAL_MEMORY=67108864','-sMAXIMUM_MEMORY=268435456','-sASSERTIONS=1',
   '--js-library','tools/sound-identity-library.js',
   '-sEXPORTED_FUNCTIONS='+JSON.stringify(exports.map(name=>'_'+name)),
@@ -116,7 +117,8 @@ const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 function captureSources(){
   const names=fs.readdirSync(path.join(root,'src'),{recursive:true,withFileTypes:true})
     .filter(entry=>entry.isFile()&&/\.(?:hpp|cpp|txt)$/.test(entry.name))
-    .map(entry=>path.relative(root,path.join(entry.parentPath,entry.name)).replaceAll('\\','/')).sort();
+    .map(entry=>path.relative(root,path.join(entry.parentPath,entry.name)).replaceAll('\\','/'))
+    .filter(name=>name!=='src/practice/PracticeUi.cpp').sort();
   return Object.fromEntries(names.map(name=>[name,hash(fs.readFileSync(path.join(root,name)))]));
 }
 export function describeCoreInputs() {

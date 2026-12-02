@@ -10,7 +10,9 @@ bool valid(Position position){return std::isfinite(position.x)&&std::isfinite(po
 std::optional<MotionResult> ordinaryMotion(const MotionInput& input) noexcept {
     if(!valid(input.position)||!valid(input.velocity)||!std::isfinite(input.playerY)||input.playerState<0||input.playerState>4)return std::nullopt;
     MotionResult result{MotionContinuation::Contact,input.position,input.velocity};
-    if(input.playerState!=2&&input.playerState!=4&&input.playerY<128){result.continuation=MotionContinuation::AutoAttraction;return result;}
+    if(input.dialogueActive||(input.playerState!=2&&input.playerState!=4&&input.playerY<128)){
+        result.continuation=MotionContinuation::AutoAttraction;return result;
+    }
     result.position={float(double(input.position.x)+input.velocity.x),float(double(input.position.y)+input.velocity.y),float(double(input.position.z)+input.velocity.z)};
     result.velocity.y=std::min(float(double(input.velocity.y)+0.029999999329447746),2.f);
     if(result.velocity.y>=0)result.velocity.x=0;

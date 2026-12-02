@@ -1,16 +1,30 @@
-import test from'node:test';import assert from'node:assert/strict';import{mountThprac128Menu}from'../../site/runtime/thprac128-menu.mjs';import{Element}from'../practice-menu/surface.mjs';import{functionSource}from'../web-input/play-harness.mjs';
-function fixture(){const root=new Element('section'),opener=new Element('button'),nodes={},calls=[],sectionLabel=new Element('span');for(const key of['mode','startPoint','path','stage','difficulty','warp','section','phase','locale','score','motivation','perfect_freeze','ice_power','ice_area','enabled','dlg','start','restart','cancel','status','replace','replaceRow'])nodes[key]=new Element(['mode','startPoint','path','stage','difficulty','warp','section','phase','locale'].includes(key)?'select':'input');root.querySelector=s=>s==='[data-thprac-section-label]'?sectionLabel:nodes[s.match(/data-thprac="([^"]+)"/)?.[1]]??null;root.querySelectorAll=s=>s==='[data-thprac-label]'?[sectionLabel]:[];const c=mountThprac128Menu({root,opener,getAvailability:()=>({ready:true,busy:false,inRun:false}),onOpen:x=>calls.push(['open',x]),onRouteKey:code=>calls.push(['nativeKey',code]),onRouteChange:n=>calls.push(['route',n]),launch:async()=>{throw Error('mustnotlaunchnormalpractice');}});return{root,opener,nodes,c,calls,sectionLabel};}
-test('default route practice panel is normal play and does not focus away from original game',async()=>{const h=fixture();assert.equal(h.nodes.mode.value,'0');await h.c.open({route:true});assert.equal(h.nodes.startPoint.focused,false);assert.deepEqual(h.calls,[['open',{route:true}]]);h.c.dispose();});
-test('native route selection feeds displayed start and difficulty while practice panel stays open',async()=>{const h=fixture();await h.c.open({route:true});assert.equal(typeof h.c.syncRoute,'function');h.c.syncRoute(2,1);assert.equal(h.nodes.startPoint.value,'2');h.c.syncRoute(1,1);assert.equal(h.nodes.startPoint.value,'1');assert(h.c.isOpen);h.c.dispose();});
-test('normal route Left and Enter use native menu owner and never fresh practice launcher',async()=>{const h=fixture();await h.c.open({route:true});h.root.emit('keydown',{code:'ArrowLeft'});assert.deepEqual(h.calls.at(-1),['nativeKey','ArrowLeft']);h.root.emit('keydown',{code:'Enter'});assert.deepEqual(h.calls.at(-1),['nativeKey','Enter']);assert.equal(h.c.isOpen,false);h.c.dispose();});
-test('warp category label is actual chapter midboss endboss nonspell or spell selection',()=>{const h=fixture();h.nodes.mode.value='1';for(const [value,key]of[['1','TH_STAGE_PORTION'],['2','TH_MID_STAGE'],['3','TH_END_STAGE'],['4','TH_NONSPELL'],['5','TH_SPELL']]){h.nodes.warp.value=value;h.c.refresh();assert.equal(h.sectionLabel.getAttribute('data-thprac-label'),key);}h.c.dispose();});
-test('production route sync opens the native-context form only when enabled and leaves the clock live',()=>{
- const make=new Function('state','menu','thpracSettings','practiceMenu','find','thprac128RuntimeSupported',
-  `let thpracRouteShown=false;${functionSource('syncThpracRouteMenu')};return syncThpracRouteMenu;`);
- for(const enabled of [false,true]){
-  const h=fixture(),state={active:true,paused:false,module:{},stageCatalog:{}};
-  make(state,{difficulty:2},{enabled},h.c,()=>({disabled:false}),()=>true)({page:2,ready:true,selection:2});
-  assert.equal(h.c.isOpen,enabled);assert.equal(state.paused,false);
-  if(enabled){assert.equal(h.nodes.startPoint.value,'2');assert.equal(h.nodes.difficulty.value,'2');}h.c.dispose();
- }
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {practiceFixture, key} from './imgui-fixture.mjs';
+import {thprac128Label} from '../../site/runtime/thprac128.mjs';
+
+const label = name => thprac128Label(name, 'en');
+test('the route opens in Normal Play, matches the native selection and delegates confirm', () => {
+  const h = practiceFixture();
+  h.menu.open({route: true});
+  assert.equal(h.render().get(label('TH_MODE')).value, 0);
+  assert.equal(h.render().has(label('TH128_PATH')), false);
+  h.menu.syncRoute(2, 3);
+  assert.equal(h.render().get(label('TH128_START')).value, 2);
+  const enter = key('Enter');
+  assert.equal(h.menu.keyDown(enter), true);
+  assert.equal(enter.defaultPrevented, true);
+  assert.deepEqual(h.keys, ['KeyZ']);
+  assert.equal(h.launches.length, 0);
+  assert.equal(h.menu.isOpen, false);
+});
+
+test('practice uses the native route difficulty and exact stage mapping', async () => {
+  const h = practiceFixture();
+  h.menu.open({route: true});
+  h.menu.syncRoute(0, 3);
+  h.render({[label('TH_MODE')]: 1, [label('TH128_PATH')]: 1, [label('TH_STAGE')]: 2});
+  h.menu.keyDown(key('KeyZ'));
+  assert.equal(h.launches[0].session.difficulty, 3);
+  assert.equal(h.launches[0].session.params.stage, 4);
 });

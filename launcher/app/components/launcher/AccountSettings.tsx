@@ -7,7 +7,7 @@ import {Button} from '../../ui/button';
 import {Toggle} from '../../ui/controls';
 import {Field, FieldContent, FieldGroup, FieldLabel} from '../../ui/field';
 import {animateSurface} from '../../ui/surface-motion';
-import {AccountRequestError,accountRequest,mailCaptchaError} from '../../services/account-client';
+import {AccountRequestError,accountRequest,mailCaptchaError,notifyPublicProfileChange} from '../../services/account-client';
 import {notifyRoomProfileChange} from '../../services/account-session';
 import {prepareCroppedProfileImage, prepareStoredAvatarThumbnail, validateProfileImage, ProfileImageError, type ProfileImageCrop, type ProfileImageKind} from '../../services/profile-image';
 import {useLocale, type UiMessageKey} from '../../i18n';
@@ -21,6 +21,9 @@ import {GameDataIcon} from './ProfileGameDataCard';
 import {ProfilePanelLoading} from './ProfileLoading';
 import type {Profile, ProfileReview} from './ProfilePreview';
 import {gameDataViews, gameDataViewLabels, normalizeProfileDisplay, type ProfileDisplay, type GameDataView} from '../../models/profile-display';
+import {AppLink} from './AppLink';
+import {launcherSectionHref} from './launcher-sections';
+import {localeHome} from '../../../src/launcher/i18n.mts';
 import './account-settings.css';
 
 type SaveProfile = (profile:Profile, display:ProfileDisplay, review?:ProfileReview) => void;
@@ -31,8 +34,10 @@ export function AccountSettings({initialProfile, initialDisplay, reviewPending, 
   reviewPending?:boolean; onSave:SaveProfile; username?: string;
   readLocalSaves?:LocalSaveReader;cloudSync?:CloudSaveSync|null;
 }) {
-  const {t} = useLocale();
+  const {locale, t} = useLocale();
+  const launcherHomeHref = launcherSectionHref(new URL(localeHome(locale), 'https://launcher.invalid/').pathname, 'home');
   const location = useLocation();
+  const fromHome = location.state?.settingsFromHome === true;
   const editing = panel === '#edit';
   const gameSettings = panel === '#game-settings';
   const detail = panel !== '#settings';
@@ -46,17 +51,20 @@ export function AccountSettings({initialProfile, initialDisplay, reviewPending, 
     return () => animation?.cancel();
   },[panel]);
   const address = (hash:string) => ({pathname:location.pathname,search:location.search,hash});
+  const panelLink = {state: location.state, replace: true};
   return <main className="account-settings" data-detail={detail} aria-label={t('profile.settings')}>
+    <AppLink className="account-settings-back" href={fromHome ? launcherHomeHref : location.pathname + location.search} replace returnToEntry>
+      <ChevronLeft aria-hidden="true"/>{t(fromHome ? 'launcher.home' : location.state?.launcherEntryHref ? 'action.back' : 'profile.pageTitle')}
+    </AppLink>
     <aside className="account-settings-nav">
       <h1>{t('profile.settings')}</h1>
       <nav aria-label={t('profile.settingsNavigation')}>
-        <Link to={address('#security')} aria-current={!editing&&!gameSettings?'page':undefined}><ShieldCheck aria-hidden="true"/><span>{t('profile.security')}</span><ChevronRight aria-hidden="true"/></Link>
-        <Link to={address('#edit')} aria-current={editing?'page':undefined}><UserRound aria-hidden="true"/><span>{t('profile.personalSettings')}</span><ChevronRight aria-hidden="true"/></Link>
-        <Link to={address('#game-settings')} aria-current={gameSettings?'page':undefined}><Gamepad2 aria-hidden="true"/><span>{t('room.gameSettingsGroup')}</span><ChevronRight aria-hidden="true"/></Link>
+        <Link {...panelLink} to={address('#security')} aria-current={!editing&&!gameSettings?'page':undefined}><ShieldCheck aria-hidden="true"/><span>{t('profile.security')}</span><ChevronRight aria-hidden="true"/></Link>
+        <Link {...panelLink} to={address('#edit')} aria-current={editing?'page':undefined}><UserRound aria-hidden="true"/><span>{t('profile.personalSettings')}</span><ChevronRight aria-hidden="true"/></Link>
+        <Link {...panelLink} to={address('#game-settings')} aria-current={gameSettings?'page':undefined}><Gamepad2 aria-hidden="true"/><span>{t('room.gameSettingsGroup')}</span><ChevronRight aria-hidden="true"/></Link>
       </nav>
     </aside>
     <div className="account-settings-content" ref={content}>
-      <Link className="account-settings-back" to={address('#settings')}><ChevronLeft aria-hidden="true"/>{t('profile.settings')}</Link>
       {editing ? reviewPending === undefined
         ? <ProfileSettings username={username} initialProfile={initialProfile} initialDisplay={initialDisplay} onSave={onSave}/>
         : <ProfileDraftSettings username={username} pending={reviewPending} onSave={onSave}/>
@@ -197,7 +205,7 @@ function ProfileSettings({initialProfile,initialDisplay,review,onSave,username}:
       setProfile(current => current === profile ? savedProfile : current);
       setRoomThumbnail(undefined);
       onSave(savedProfile,display,result?.review);setSaved(true);
-      window.dispatchEvent(new Event('account-profile-change'));
+      if (username) notifyPublicProfileChange(username);
       if (next.name !== initialProfile.name || next.avatar !== initialProfile.avatar || avatarThumbnail ||
           visible.records !== baseline.visible.records) notifyRoomProfileChange();
     } catch(error) {setError(error instanceof AccountRequestError && error.code==='CONTENT_REJECTED'?'profile.contentRejected':error instanceof AccountRequestError && error.code==='REVIEW_UNAVAILABLE'?'profile.reviewUnavailable':error instanceof AccountRequestError && error.code==='SAVE_QUOTA_EXCEEDED'?'cloudSave.quota':'account.requestFailed');}

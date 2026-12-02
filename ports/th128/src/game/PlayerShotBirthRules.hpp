@@ -136,7 +136,9 @@ std::optional<FirstShotBirthPlan> planRecycledShotBirth(
     const ShtBank& bank, std::uint32_t group, std::uint32_t record,
     std::span<const std::int32_t> occupancy, const ShotBirthInput& input,
     std::span<const std::uint8_t> actualInactiveSlot) noexcept;
+enum class ShotBirthPrecision { Extended, Single };
 std::optional<FirstShotBirthPlan> completeFirstShotMotion(
-    const ShtBank& bank, const FirstShotBirthPlan& pending, const ShotMotionResult& genuineMotion) noexcept;
+    const ShtBank& bank, const FirstShotBirthPlan& pending, const ShotMotionResult& genuineMotion,
+    ShotBirthPrecision precision = ShotBirthPrecision::Extended) noexcept;
 
 }
