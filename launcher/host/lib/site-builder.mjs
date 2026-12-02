@@ -11,6 +11,7 @@ import { normalizeSiteUrl, writeSiteMetadata } from "../../lib/site-metadata.mjs
 import { HOST_WORKSPACE_GAMES as GAMES, hostWorkspacePaths, inspectHostWorkspace } from "../../lib/host-workspace.mjs";
 import { readHostConfig } from "../../lib/host-config.mjs";
 import { PRODUCT_CONTENT } from "../../lib/content-definition.mjs";
+import { TH13_PREPARED_CONTENT_MARKERS } from "../../lib/th13-content-layout.mjs";
 import { PRODUCT_GAMES } from "../../lib/contracts/product-catalog.mjs";
 import { workspacePath } from "../../lib/workspace-layout.mjs";
 import { ensurePythonEnvironment } from "./python-environment.mjs";
@@ -311,7 +312,8 @@ async function prepareDeclaredContent(projectRoot, layout, python, thtk) {
     const output = resolve(layout.root, ".cache", "generated", game);
     await rm(output, { recursive: true, force: true });
     const supplied = resolve(layout.games[game], declaration.directory);
-    const markers = await Promise.all(declaration.markerFiles.map(name => fileExists(resolve(supplied, name))));
+    const markerFiles = game === "th13" ? TH13_PREPARED_CONTENT_MARKERS : declaration.markerFiles;
+    const markers = await Promise.all(markerFiles.map(name => fileExists(resolve(supplied, name))));
     if (markers.length > 0 && markers.every(Boolean)) {
       await cp(supplied, output, { recursive: true });
       prepared[game] = output;

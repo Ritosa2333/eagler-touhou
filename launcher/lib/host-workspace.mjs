@@ -3,6 +3,7 @@ import { stat } from "node:fs/promises";
 import { resolve } from "node:path";
 import { DEFAULT_BUILD_GAMES } from "./product-selection.mjs";
 import { PRODUCT_CONTENT } from "./content-definition.mjs";
+import { TH13_PREPARED_CONTENT_MARKERS } from "./th13-content-layout.mjs";
 import { hostConfigWarnings, readHostConfig } from "./host-config.mjs";
 import { verifyRuntimeRelease } from "./runtime-release.mjs";
 
@@ -34,10 +35,10 @@ async function requireDirectory(path, label) {
   return path;
 }
 
-async function preparedAlternativeReady(gameRoot, alternative) {
-  if (!alternative?.directory || !Array.isArray(alternative.markerFiles) || !alternative.markerFiles.length) return false;
+async function preparedAlternativeReady(gameRoot, alternative, markerFiles = alternative?.markerFiles) {
+  if (!alternative?.directory || !Array.isArray(markerFiles) || !markerFiles.length) return false;
   const root = resolve(gameRoot, alternative.directory);
-  for (const marker of alternative.markerFiles) {
+  for (const marker of markerFiles) {
     let info;
     try { info = await stat(resolve(root, marker)); } catch { return false; }
     if (!info.isFile() || info.size <= 0) return false;
@@ -80,8 +81,10 @@ export async function inspectHostWorkspace(root, { music = ["midi", "ogg"] } = {
     for (const name of declaration.files || []) {
       await requireFile(resolve(layout.games[game], name), `${game.toUpperCase()} ${name}`);
     }
-    if (modes.includes("ogg") &&
-        !(await preparedAlternativeReady(layout.games[game], declaration.preparedAlternative))) {
+    const markers = game === "th13" ? TH13_PREPARED_CONTENT_MARKERS : undefined;
+    const prepared = await preparedAlternativeReady(layout.games[game], declaration.preparedAlternative, markers) ||
+      (game === "th13" && await preparedAlternativeReady(layout.games[game], declaration.preparedAlternative));
+    if (modes.includes("ogg") && !prepared) {
       for (const name of declaration.oggSourceFiles || []) {
         await requireFile(resolve(layout.games[game], name), `${game.toUpperCase()} OGG source ${name}`);
       }

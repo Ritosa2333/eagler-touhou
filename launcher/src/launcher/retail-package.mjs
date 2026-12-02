@@ -3,7 +3,7 @@ import {PRODUCT_CONTENT} from '../../lib/content-definition.mjs';
 import {PACKAGE_DESCRIPTOR_SCHEMA} from '../../package/package-descriptor.mjs';
 import {sha256Hex} from '../../package/package-integrity.mjs';
 import {parseBgmTracks, readRetailArchive, readRetailBgmIndex, readRetailThaEntry} from './retail-archive.mjs';
-import {TH13_DATA_LAYOUT, TH13_DATA_MAGIC, TH13_DATA_SCHEMA} from '../../lib/th13-content-layout.mjs';
+import {TH13_DATA_LAYOUT, TH13_DATA_MAGIC, TH13_DATA_SCHEMA, TH13_MUSIC_FILES, th13MusicRanges} from '../../lib/th13-content-layout.mjs';
 
 const MiB = 1024 * 1024;
 const flatSlots = {
@@ -35,9 +35,11 @@ export function retailArchiveLimits(game) {
   } else {
     limits['thbgm.dat'] = 1024 * MiB;
   }
-  if (game === 'th13') limits['thbgmogg.dat'] = 128 * MiB;
+  if (game === 'th13') {
+    limits['thbgmogg.dat'] = limits['thbgm.ogg'] = 64 * MiB;
+  }
   for (const name of PRODUCT_CONTENT[game].music.ogg.files) {
-    limits[name] = 64 * MiB;
+    limits[name] = (game === 'th13' ? 8 : 64) * MiB;
     if (game === 'th06') limits[name.replace(/\.ogg$/, '.wav')] = 64 * MiB;
   }
   return limits;
@@ -50,7 +52,8 @@ function indexSources(files, game) {
     const path = (file.archivePath || file.webkitRelativePath || file.name).toLowerCase();
     const slash = path.lastIndexOf('/');
     const name = path.slice(slash + 1);
-    if (!/\.(?:dat|wav|ogg|ttc|otf)$/.test(name) && name !== 'eagler-hitbox.png') continue;
+    if (!/\.(?:dat|wav|ogg|ttc|otf)$/.test(name) && name !== 'eagler-hitbox.png' &&
+        !(game === 'th13' && TH13_MUSIC_FILES.includes(name))) continue;
     const th06Alias = game === 'th06' && /^th06_(cm|ed|in|md|st|tl)\.dat$/.exec(name);
     const key = th06Alias ? path.slice(0, slash + 1) + `紅魔郷${th06Alias[1]}.dat` : path;
     if (sources.has(key)) throw Error(`Duplicate input file: ${path}`);
@@ -100,6 +103,16 @@ async function prepareTh13Data(archive, directory, read, encodeOgg, onTrack, sig
     await read('bgm-ogg/thbgm.ogg', 64 * MiB) ?? await read('assets/thbgm.ogg', 64 * MiB) ??
     await read('thbgm.ogg', 64 * MiB);
   if (!music) {
+    const parts = await Promise.all(TH13_MUSIC_FILES.map(async name =>
+      await read('bgm-ogg/' + name, 8 * MiB) ?? await read(name, 8 * MiB)));
+    if (parts.some(Boolean)) {
+      if (parts.some(part => !part)) throw Error('Incomplete TH13 music shards');
+      music = new Blob(parts);
+      if (th13MusicRanges(music.size).some(({start, end}, index) => end - start !== parts[index].size))
+        throw Error('Invalid TH13 music shard lengths');
+    }
+  }
+  if (!music) {
     const pcm = await read('thbgm.dat', 1024 * MiB);
     if (!pcm || await pcm.slice(0, 4).text() !== 'ZWAV' || pcm.size % 4)
       throw Error('TH13 import needs thbgm.dat or the original Vorbis archive');
@@ -134,12 +147,14 @@ async function prepareTh13Data(archive, directory, read, encodeOgg, onTrack, sig
     if (offset + entry.length > 192 * MiB) throw Error('TH13 archive exceeds the supported size');
     await add(entry.name, new Blob([await readRetailThaEntry(archive, 'th13', entry, 32 * MiB)]));
   }
-  await add('thbgm.ogg', music);
+  const musicParts = th13MusicRanges(music.size).map(({name, start, end}) =>
+    ({name, ogg: music.slice(start, end)}));
+  for (const {name, ogg} of musicParts) await add(name, ogg);
   const header = new Uint8Array(12);
   header.set(encoder.encode(TH13_DATA_MAGIC));
   const manifest = encoder.encode(JSON.stringify({schema: TH13_DATA_SCHEMA, game: 'th13', layout: TH13_DATA_LAYOUT, files}));
   new DataView(header.buffer).setUint32(8, manifest.length, true);
-  return {data: new Blob([header, manifest, ...payloads]), music};
+  return {data: new Blob([header, manifest, ...payloads]), musicParts};
 }
 
 export async function createRetailPackage({game, expected, inputs, fontTargets = [], loadFont, encodeOgg, onTrack, signal}) {
@@ -212,12 +227,13 @@ export async function createRetailPackage({game, expected, inputs, fontTargets =
         new DataView(header).getUint32(4, true) !== 1) throw Error('Invalid thbgm.dat header');
     packedTracks = parseBgmTracks(await readRetailBgmIndex(archive, game, directory), bgm.size);
   }
-  const tracks = packedTracks.length ? packedTracks : PRODUCT_CONTENT[game].music.ogg.files.map(name => ({name}));
+  const tracks = th13?.musicParts ??
+    (packedTracks.length ? packedTracks : PRODUCT_CONTENT[game].music.ogg.files.map(name => ({name})));
   const mount = product.package.musicMounts.ogg;
   for (const [index, track] of tracks.entries()) {
     signal?.throwIfAborted();
     const name = track.name;
-    const ogg = th13?.music ?? await read(`bgm-ogg/${name}`, 64 * MiB) ?? await read(`music/${name}`, 64 * MiB) ?? await read(`bgm/${name}`, 64 * MiB) ?? await read(name, 64 * MiB);
+    const ogg = track.ogg ?? await read(`bgm-ogg/${name}`, 64 * MiB) ?? await read(`music/${name}`, 64 * MiB) ?? await read(`bgm/${name}`, 64 * MiB) ?? await read(name, 64 * MiB);
     const wavName = name.replace(/\.ogg$/, '.wav');
     const wav = !ogg && game === 'th06' ? await read('bgm/' + wavName, 64 * MiB) ?? await read(wavName, 64 * MiB) : null;
     let converted = ogg;
@@ -227,7 +243,7 @@ export async function createRetailPackage({game, expected, inputs, fontTargets =
       converted = await encodeOgg(input, {pcm: !wav, signal});
     }
     if (converted) {
-      if (await converted.slice(0, 4).text() !== 'OggS') throw Error(`Invalid OGG resource: ${name}`);
+      if (!th13 && await converted.slice(0, 4).text() !== 'OggS') throw Error(`Invalid OGG resource: ${name}`);
       await addFile(`${mount}/${name}`, converted, music);
     }
   }
