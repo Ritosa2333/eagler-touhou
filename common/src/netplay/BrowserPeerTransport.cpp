@@ -616,7 +616,8 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                 }
                 if (supported && time >= quietUntil && eligible()) {
                     if (offered && !offerReady()) offered = null;
-                    if (onDemandTurn() && previous && !proposal && time > previousUntil) {
+                    if (onDemandTurn() && previous && !proposal && time > previousUntil &&
+                        !(previous === primary && startupPrimaryUntil && !epoch)) {
                         const retired = previous;
                         closePath(retired);
                         if (retired === planned) planned = null;
@@ -1404,13 +1405,14 @@ EM_JS(int, eagler_peer_connect, (const char *relayUrlPtr, const char *tagPtr, in
                     };
                     return;
                 }
-                const controlDc = peer.pc.createDataChannel(this.controlLabel, { ordered: true });
-                const inputDc = peer.pc.createDataChannel(this.inputLabel, { ordered: false, maxRetransmits: 0 });
+                const controlDc = primaryPc.createDataChannel(this.controlLabel, { ordered: true });
+                const inputDc = primaryPc.createDataChannel(this.inputLabel, { ordered: false, maxRetransmits: 0 });
                 this.setupChannel(peerId, controlDc, 'control');
                 this.setupChannel(peerId, inputDc, 'input');
-                const offer = await peer.pc.createOffer();
-                await peer.pc.setLocalDescription(offer);
-                this.sendSignal({ type: 'signal', to: peerId, description: peer.pc.localDescription });
+                const offer = await primaryPc.createOffer();
+                if (this.closed || this.peers.get(peerId) !== peer || primaryPc.signalingState === 'closed') return;
+                await primaryPc.setLocalDescription(offer);
+                this.sendSignal({ type: 'signal', to: peerId, description: primaryPc.localDescription });
             },
             async handleSignal(message) {
                 if ((message.generation ?? 0) !== this.rtcGeneration) return;
