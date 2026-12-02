@@ -586,14 +586,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.6.3"
-  freezed_annotation:
-    dependency: transitive
-    description:
-      name: freezed_annotation
-      sha256: "7294967ff0a6d98638e7acb774aac3af2550777accd8149c90af5b014e6d44d8"
-      url: "https://pub.dev"
-    source: hosted
-    version: "3.1.0"
   fuchsia_remote_debug_protocol:
     dependency: transitive
     description: flutter
@@ -868,14 +860,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.9.1"
-  path_parsing:
-    dependency: transitive
-    description:
-      name: path_parsing
-      sha256: "883402936929eac138ee0a45da5b0f2c80f89913e6dc3bf77eb65b84b409c6ca"
-      url: "https://pub.dev"
-    source: hosted
-    version: "1.1.0"
   path_provider:
     dependency: "direct main"
     description:
@@ -956,15 +940,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "6.5.4"
-  prism_ui:
-    dependency: "direct main"
-    description:
-      path: "."
-      ref: cae9a43572bddb9b20b9350ef7fde3f434a758c7
-      resolved-ref: cae9a43572bddb9b20b9350ef7fde3f434a758c7
-      url: "https://github.com/chen08209/prism_ui.git"
-    source: git
-    version: "0.1.3"
   process:
     dependency: transitive
     description:

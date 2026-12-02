@@ -14,6 +14,7 @@ class RoomChatPane extends StatefulWidget {
     super.key,
     required this.session,
     required this.preferences,
+    required this.panelFill,
     required this.signedIn,
     required this.signIn,
     required this.avatar,
@@ -21,6 +22,7 @@ class RoomChatPane extends StatefulWidget {
 
   final RoomSession session;
   final LauncherPreferences preferences;
+  final Color panelFill;
   final bool signedIn;
   final VoidCallback signIn;
   final Widget Function(RoomMessage) avatar;
@@ -146,6 +148,7 @@ class _RoomChatPaneState extends State<RoomChatPane> {
     final canWrite = _joined && _chat.registered && !_chat.banned;
     final status = _chat.result?.label(strings);
     return LauncherPanel(
+      fill: widget.panelFill,
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(

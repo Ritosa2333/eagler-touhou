@@ -23,7 +23,6 @@ import 'package:touhouonline/features/site/presentation/site_documents.dart';
 import 'package:touhouonline/features/library/presentation/game_artwork.dart';
 import 'package:touhouonline/features/appearance/presentation/launcher_background.dart';
 import 'package:touhouonline/app/launcher_navigation.dart';
-import 'package:touhouonline/features/appearance/presentation/launcher_prism.dart';
 import 'package:touhouonline/features/lobby/presentation/lobby_directory.dart';
 import 'package:touhouonline/features/lobby/domain/lobby_models.dart';
 import 'package:touhouonline/shared/domain/room_common.dart';
@@ -31,6 +30,7 @@ import 'package:touhouonline/shared/ui/room_movement_label.dart';
 import 'package:touhouonline/features/account/presentation/profile_identity.dart';
 import 'package:touhouonline/features/room/presentation/room_chat_pane.dart';
 import 'package:touhouonline/features/room/presentation/room_options_fields.dart';
+import 'package:touhouonline/features/room/presentation/room_panel.dart';
 import 'package:touhouonline/features/room/presentation/room_session.dart';
 import 'package:touhouonline/features/room/domain/room_models.dart';
 import 'package:touhouonline/features/room/data/room_voice.dart';
@@ -564,28 +564,26 @@ class _RoomPageState extends State<RoomPage> {
                       children: [
                         _overview(context, game, snapshot, session),
                         if (session != null && snapshot != null)
-                          LauncherPrismPanel(
-                            child: Th09RatingFeed(
-                              session: widget.account,
-                              roster: game.id == 'th09'
-                                  ? [
-                                      for (final person in [
-                                        ...snapshot.seats,
-                                        ...snapshot.spectators,
-                                      ])
-                                        if (person?.account
-                                            case final String username)
-                                          username,
-                                    ]
-                                  : null,
-                              builder: (context, ratings, own) => _workspace(
-                                context,
-                                session,
-                                snapshot,
-                                constraints.maxWidth,
-                                game.id == 'th09' ? ratings : null,
-                                own,
-                              ),
+                          Th09RatingFeed(
+                            session: widget.account,
+                            roster: game.id == 'th09'
+                                ? [
+                                    for (final person in [
+                                      ...snapshot.seats,
+                                      ...snapshot.spectators,
+                                    ])
+                                      if (person?.account
+                                          case final String username)
+                                        username,
+                                  ]
+                                : null,
+                            builder: (context, ratings, own) => _workspace(
+                              context,
+                              session,
+                              snapshot,
+                              constraints.maxWidth,
+                              game.id == 'th09' ? ratings : null,
+                              own,
                             ),
                           ),
                       ],
@@ -611,11 +609,13 @@ class _RoomPageState extends State<RoomPage> {
     Th09LobbyRatings? ratings,
     Th09LobbyRating? ownRating,
   ) {
+    final panelFill = roomPanelFill(context);
     final seats = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 16,
       children: [
         LauncherPanel(
+          fill: panelFill,
           child: IntrinsicHeight(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -639,11 +639,12 @@ class _RoomPageState extends State<RoomPage> {
             ),
           ),
         ),
-        _spectators(context, room, snapshot, ratings),
+        _spectators(context, room, snapshot, ratings, panelFill),
       ],
     );
     final chat = RoomChatPane(
       preferences: widget.preferences,
+      panelFill: panelFill,
       session: room,
       signedIn: _username != null,
       signIn: () => openSiteLink(
@@ -983,7 +984,9 @@ class _RoomPageState extends State<RoomPage> {
     RoomSession room,
     RoomSnapshot snapshot,
     Th09LobbyRatings? ratings,
+    Color panelFill,
   ) => LauncherPanel(
+    fill: panelFill,
     child: ExpansionTile(
       key: const PageStorageKey('room spectators'),
       leading: const Icon(Icons.groups_outlined),
@@ -1017,21 +1020,6 @@ class _RoomPageState extends State<RoomPage> {
     ),
   );
 
-  double _roomButtonWidth(BuildContext context, String label, double insets) {
-    final painter = TextPainter(
-      text: TextSpan(
-        text: label,
-        style: LauncherTextStyle.subheadline.of(context, emphasized: true),
-      ),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-      maxLines: 1,
-    )..layout();
-    final width = math.max(64.0, painter.width.ceilToDouble() + insets);
-    painter.dispose();
-    return width;
-  }
-
   Widget _actions(
     BuildContext context,
     RoomSession room,
@@ -1062,20 +1050,18 @@ class _RoomPageState extends State<RoomPage> {
     const spacing = 8.0;
     const iconTarget = 48.0;
     final launchButtonWidth = narrow
-        ? _roomButtonWidth(context, launchLabel, compactPadding.horizontal + 26)
+        ? roomButtonWidth(context, launchLabel, compactPadding.horizontal + 26)
         : 0.0;
+    final leaveSeatWidth = roomButtonWidth(
+      context,
+      strings.roomLeaveSeat,
+      compactPadding.horizontal,
+    );
     final compactLeaveSeat =
         narrow &&
         seated &&
         snapshot.waiting &&
-        _roomButtonWidth(
-                  context,
-                  strings.roomLeaveSeat,
-                  compactPadding.horizontal,
-                ) +
-                launchButtonWidth +
-                iconTarget +
-                2 * spacing >
+        leaveSeatWidth + launchButtonWidth + iconTarget + 2 * spacing >
             available;
     final textOnlyLaunch =
         compactLeaveSeat &&

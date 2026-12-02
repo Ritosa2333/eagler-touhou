@@ -9,7 +9,6 @@ import 'package:touhouonline/core/platform/desktop_window.dart';
 import 'package:touhouonline/features/account/presentation/account_session.dart';
 import 'package:touhouonline/features/appearance/presentation/launcher_background.dart';
 import 'package:touhouonline/features/appearance/presentation/launcher_preferences.dart';
-import 'package:touhouonline/features/appearance/presentation/launcher_prism.dart';
 import 'package:touhouonline/features/appearance/presentation/launcher_wallpaper.dart';
 import 'package:touhouonline/features/inbox/presentation/message_highlights.dart';
 import 'package:touhouonline/features/library/presentation/book_state.dart';
@@ -140,29 +139,34 @@ class _LauncherAppState extends State<LauncherApp> {
       ],
       builder: (context, child) {
         final media = MediaQuery.of(context);
-        return MediaQuery(
-          data: media.copyWith(
-            disableAnimations:
-                media.disableAnimations || widget.preferences.lessMotion,
-          ),
-          child: LauncherPrismScope(
-            child: DesktopWindowFrame(
-              child: LayoutBuilder(
-                builder: (context, constraints) => LauncherBackdrop(
-                  background: widget.preferences.background,
-                  wallpaperKey: _wallpaperKey,
-                  wallpaperSize: constraints.biggest,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      LauncherWallpaper(key: _wallpaperKey),
-                      child!,
-                    ],
-                  ),
-                ),
+        final disableAnimations =
+            media.disableAnimations || widget.preferences.lessMotion;
+        Widget content = DesktopWindowFrame(
+          child: LayoutBuilder(
+            builder: (context, constraints) => LauncherBackdrop(
+              background: widget.preferences.background,
+              wallpaperKey: _wallpaperKey,
+              wallpaperSize: constraints.biggest,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  LauncherWallpaper(key: _wallpaperKey),
+                  child!,
+                ],
               ),
             ),
           ),
+        );
+        if (disableAnimations) {
+          content = ExpansionTileTheme(
+            data: ExpansionTileTheme.of(context)
+                .copyWith(expansionAnimationStyle: AnimationStyle.noAnimation),
+            child: content,
+          );
+        }
+        return MediaQuery(
+          data: media.copyWith(disableAnimations: disableAnimations),
+          child: content,
         );
       },
     ),

@@ -238,7 +238,6 @@ const _crossFeatureAllowlist = <String, Set<String>>{
     'features/account/presentation/profile_identity.dart',
     'features/appearance/presentation/launcher_background.dart',
     'features/appearance/presentation/launcher_preferences.dart',
-    'features/appearance/presentation/launcher_prism.dart',
     'features/game/data/game_preferences.dart',
     'features/game/data/touch_preferences.dart',
     'features/game/presentation/game_launcher.dart',
@@ -248,6 +247,9 @@ const _crossFeatureAllowlist = <String, Set<String>>{
     'features/site/presentation/site_documents.dart',
     'features/th09/presentation/th09_player_card.dart',
     'features/th09/presentation/th09_rating_feed.dart',
+  },
+  'features/room/presentation/room_panel.dart': {
+    'features/appearance/presentation/launcher_background.dart',
   },
   'features/room/presentation/room_quick_picker.dart': {
     'features/appearance/presentation/launcher_preferences.dart',
@@ -329,6 +331,16 @@ void main() {
     for (final shim in _removedShims) {
       expect(_sources.containsKey(shim), isFalse, reason: 'lib/$shim');
     }
+  });
+
+  test('prism_ui stays removed', () {
+    final offenders = [
+      for (final file in _sources.keys)
+        if (_imports(file)
+            .any((target) => target.startsWith('package:prism_ui/')))
+          file,
+    ];
+    expect(offenders, isEmpty);
   });
 
   test('no file only re-exports other files', () {

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:touhouonline/shared/ui/launcher_controls.dart';
+import 'package:touhouonline/shared/ui/launcher_motion.dart';
 import 'package:touhouonline/shared/ui/launcher_palette.dart';
 import 'package:touhouonline/shared/ui/launcher_tokens.dart';
 
@@ -28,5 +29,12 @@ ThemeData launcherTheme({
   ),
   textButtonTheme: const TextButtonThemeData(style: LauncherControl.geometry),
   dialogTheme: const DialogThemeData(shape: LauncherShape.md),
+  expansionTileTheme: ExpansionTileThemeData(
+    expansionAnimationStyle: AnimationStyle(
+      duration: LauncherMotion.unfoldDuration,
+      curve: LauncherMotion.unfoldCurve,
+      reverseCurve: FlippedCurve(LauncherMotion.unfoldCurve),
+    ),
+  ),
   navigationBarTheme: NavigationBarThemeData(height: navigationBarHeight),
 );

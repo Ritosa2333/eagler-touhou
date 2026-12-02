@@ -34,10 +34,6 @@ dependencies:
   lucide_icons_flutter: ^4.0.3
   material_ui: ^1.1.0
   path_provider: ^2.1.6
-  prism_ui:
-    git:
-      url: https://github.com/chen08209/prism_ui.git
-      ref: cae9a43572bddb9b20b9350ef7fde3f434a758c7
   shared_preferences: ^2.5.6
   super_sliver_list: ^0.4.1
   url_launcher: ^6.3.3
