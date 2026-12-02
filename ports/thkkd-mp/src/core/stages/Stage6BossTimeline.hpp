@@ -18,6 +18,7 @@
 #include "core/math/BinaryFloat32.hpp"
 #include "core/stages/Stage5BossTimelineSecondaryContact.hpp"
 #include "core/stages/Stage6Float3Rotation.hpp"
+#include "multiplayer/FrameHooks.hpp"
 namespace kaikeidou {
 inline void stage6_boss_segment(StageTimeline& timeline,EnemyPool& enemies,ProjectilePools& projectiles,EffectPool& effects,ItemPool& items,
  const ObjectRecord<240>& player,PatternParameters& p,BossPhaseContext& phase,BossAllocationContext& allocation,EnemyDamageContext& protection,
@@ -150,7 +151,8 @@ inline void stage6_boss_segment(StageTimeline& timeline,EnemyPool& enemies,Proje
 
  case 11:{
   auto& circle=projectiles.secondary[0];const auto shrink=[&](std::uint32_t amount){circle.quad(0x28,m.store(m.sub(m.q(circle.quad(0x28)),m.c(amount))));if(greater({},m.q(circle.quad(0x28))))circle.quad(0x28,0);};
-  if(player.word(0x2c)==0)circle.quad(0x28,m.store(m.sub(m.q(circle.quad(0x28)),m.c(0x6d1a08))));real_slot(1)=real({{c(0x6d1d50),c(0x6d2740),c(0x6d1ae8),c(0x6b25f8),0,0}});if(greater({},m.q(circle.quad(0x28))))circle.quad(0x28,0);
+  const auto bombing=multiplayer::any_bombing(player);
+  if(!bombing)circle.quad(0x28,m.store(m.sub(m.q(circle.quad(0x28)),m.c(0x6d1a08))));real_slot(1)=real({{c(0x6d1d50),c(0x6d2740),c(0x6d1ae8),c(0x6b25f8),0,0}});if(greater({},m.q(circle.quad(0x28))))circle.quad(0x28,0);
   if(timeline.frame==1){switch(p.difficulty){case 0:copy_name(context.spell_name,name_6c6260);break;case 1:copy_name(context.spell_name,name_6c6278);break;case 2:copy_name(context.spell_name,name_6c6290);break;case 3:copy_name(context.spell_name,name_6c62a0);break;}services.configure_phase(1,180,26000,118);enemy().quad(0xa8,c(0x6d1a60));enemy().quad(0xb0,c(0x6d18c0));enemy().quad(0xb8,c(0x6d1aa8));integer(0)=0;integer(1)=0;integer(2)=pick({{1,1,3,3,0,0}});integer(3)=pick({{1,2,3,5,0,0}});integer(4)=pick({{1,2,2,3,0,0}});integer(5)=pick({{1,1,3,3,0,0}});real_slot(0)=real({{c(0x6d2268),c(0x6d2b38),c(0x6d2fe8),c(0x6d2ff0),0,0}});}
   else if(timeline.frame==61)effect({{255,0,0}});
   else if(timeline.frame==101){enemy().quad(0x38,c(0x6d1a60));enemy().quad(0x40,c(0x6d18c0));
@@ -159,7 +161,7 @@ inline void stage6_boss_segment(StageTimeline& timeline,EnemyPool& enemies,Proje
    const auto index=static_cast<std::uint32_t>(find_free_item(items));if(index!=0xffffffffu){auto& item=item_begin(index,true);const auto cosine=math.cosine(0);item.quad(0x28,m.store(m.mul(cosine,{})));const auto sine=math.sine(0);item.quad(0x30,m.store(m.mul(sine,{})));item.quad(0x38,c(0x6d23b0));}
   }else if(timeline.frame==240)effect({{255,255,255}});
   if(frame()<280){shrink(0x6d1fa8);break;}
-  if(player.word(0x2c)!=0){protection.boss_state_a7ea60=1;allocation.field_a7ea58=0;}else{protection.boss_state_a7ea60=0;allocation.field_a7ea58=1;}
+  if(bombing){protection.boss_state_a7ea60=1;allocation.field_a7ea58=0;}else{protection.boss_state_a7ea60=0;allocation.field_a7ea58=1;}
   const auto create_enemy=[&](std::uint32_t color,std::uint32_t hp,std::uint32_t behavior,std::uint32_t x_address,std::uint32_t y_address)->std::uint32_t{const auto source_index=static_cast<std::uint32_t>(colored(color,hp,behavior,c(x_address),c(y_address)));const auto index=static_cast<std::uint32_t>(allocate_enemy(enemies));if(index==0xffffffffu)return index;auto& target=enemy_at(index);auto& source=effect_at(source_index);target.word(4,source.word(0x10)-100u);target.word(0x18,source.word(0x14));target.word(0x14,target.word(0x18));target.word(8,source.word(0x18));target.quad(0x38,source.quad(0x60));target.quad(0x40,source.quad(0x68));return index;};
   if(signed_word(p.difficulty)>=1){const auto dx=m.store(m.sub(m.q(enemy_at(phase.boss_index).quad(0x38)),m.q(player.quad(0x90)))),dy=m.store(m.sub(m.q(enemy_at(phase.boss_index).quad(0x40)),m.q(player.quad(0x98))));const auto squared=m.store(m.add(m.mul(m.q(dx),m.q(dx)),m.mul(m.q(dy),m.q(dy))));const auto distance=finite_square_root(squared,bits);if(!greater(distance,m.c(0x6d1d50))){if(remainder(timeline.frame,50)==0){const auto index=create_enemy(5,1,138,0x6d1ae8,0x6d1a40);if(index!=0xffffffffu)enemy_at(index).quad(0xa8,c(0x6d1948));}else if(remainder(timeline.frame,50)==25){const auto index=create_enemy(5,1,138,0x6d23e0,0x6d1a40);if(index!=0xffffffffu)enemy_at(index).quad(0xa8,c(0x6d1948));}}}
   const auto clear_enemies=[&](){for(std::uint32_t i=0;i<80;++i){auto& child=enemy_at(i);if(child.word(0)!=1)continue;const auto kind=signed_word(child.word(4));if(kind>9&&kind<100)continue;child.word(0x14,0);child.word(0x1c,0);services.resolve_enemy_death(i);}};
@@ -187,7 +189,13 @@ inline void stage6_boss_segment(StageTimeline& timeline,EnemyPool& enemies,Proje
 
  case 8:if(timeline.frame==1){enemy().word(8,14);enemy().quad(0xa8,c(0x6d1a60));enemy().quad(0xb0,m.store(m.i(who({{224,224,80}}))));timeline.subphase=9;timeline.frame=0;}break;
  case 10:{(void)random.real_number(0,precision);auto& circle=projectiles.secondary[0];if(timeline.frame==0)protection.boss_state_a7ea60=2;else if(timeline.frame==60){enemy().word(8,90);enemy().quad(0xa8,c(0x6d1a60));enemy().quad(0xb0,c(0x6d18c0));enemy().quad(0xb8,c(0x6d1ac8));}else if(timeline.frame==160){circle.word(0,1);projectiles.sound_triggers[18]=1;circle.quad(0x10,c(0x6d1a60));circle.quad(0x18,c(0x6d1c70));circle.quad(0x20,c(0x6d1e38));circle.quad(0x28,c(0x6d1d00));circle.quad(0x30,0x3ff0000000000000ull);circle.quad(0x38,0x3ff0000000000000ull);circle.quad(0x40,0x3ff0000000000000ull);circle.word(4,106);circle.word(12,0);circle.word(0x48,0);mark();}
-  if(greater(m.add(m.q(circle.quad(0x28)),m.c(0x6d1868)),m.q(circle.quad(0x20)))&&stage5_boss_secondary_contact(projectiles,player,bits)){++timeline.subphase;timeline.frame=0;circle.word(0x48,1);circle.quad(0x20,circle.quad(0x28));}break;}
+  const auto secondary_contact=[&](){
+   auto total=stage5_boss_secondary_contact(projectiles,player,bits);
+   std::array<ObjectRecord<240>,3> others{};unsigned seats=0;multiplayer::seat_players(others,seats);
+   for(unsigned i=0;i<seats;++i)if(others[i].word(0)!=1)total+=stage5_boss_secondary_contact(projectiles,others[i],bits);
+   return total;
+  };
+  if(greater(m.add(m.q(circle.quad(0x28)),m.c(0x6d1868)),m.q(circle.quad(0x20)))&&secondary_contact()){++timeline.subphase;timeline.frame=0;circle.word(0x48,1);circle.quad(0x20,circle.quad(0x28));}break;}
  case 12:if(timeline.frame==32)services.retire_boss(0);else if(timeline.frame==196){++timeline.subphase;timeline.frame=0;}break;
  case 13:if(timeline.frame==1)services.award_stage_clear();else if(timeline.frame==256)runtime.ending.word(0x20,1);else if(timeline.frame==511){services.pause_background();services.music(15,1);runtime.outer_scene=101;if(player.word(0x24)!=0){runtime.ending.word(8,character*2u+1u);runtime.ending.word(12,3);}else{runtime.ending.word(8,character*2u);runtime.ending.word(12,0);}runtime.ending.word(0x20,300);runtime.ending.word(0,0);runtime.ending.word(4,0);for(unsigned i=0;i<4;++i)runtime.ending.data[0x24+i*96]=0;}break;
  default:break;

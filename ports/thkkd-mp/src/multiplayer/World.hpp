@@ -79,6 +79,24 @@ public:
         count=state.config.count;
         for(unsigned i=0;i<count;++i)out[i]=state.seats[i].player;
     }
+    bool team_bombing()const override{
+        for(unsigned i=0;i<state.config.count;++i){
+            const auto& seat=state.seats[i];
+            if(!seat.operable())continue;
+            const auto bomb_timer=(in_player_&&i==active_)?game_.player.word(0x2c):seat.player.word(0x2c);
+            if(bomb_timer!=0)return true;
+        }
+        return false;
+    }
+    bool team_power_below_cap()const override{
+        for(unsigned i=0;i<state.config.count;++i){
+            const auto& seat=state.seats[i];
+            if(!seat.operable())continue;
+            const auto power=(in_player_&&i==active_)?game_.player.word(8):seat.player.word(8);
+            if(item_pickup_detail::signed_word(power)<static_cast<std::int64_t>(rules::PowerCap))return true;
+        }
+        return false;
+    }
 private:
     void move_player(){
         const auto old_x=memory_.quad(0xa8cdf8),old_y=memory_.quad(0xa8ce00);
@@ -193,6 +211,7 @@ public:
         return bytes;
     }
     CooperativeState state;
+    ~World()override{if(ambient_hooks()==this)ambient_hooks()=nullptr;}
     World(GameState& game,CombinedGameHost& host,SessionOptions config):game_(game),host_(host),context_(host.gameplay_context()),memory_(host.memory()),state(config){
         memory_.reconcile();state.team.capture(game_.player);last_stage_=game_.lifecycle.stage;
         for(unsigned i=0;i<config.count;++i){state.seats[i].player=game_.player;state.seats[i].options=game_.options;}
@@ -201,6 +220,7 @@ public:
         context_.platform.input_override=[this](unsigned binding){return binding<16?(in_player_?counters_[active_][binding]:combined_[binding]):0u;};
         context_.move_player=[this]{move_player();};
         context_.death_services.deathbomb_multiplier=rules::DeathbombMultiplier;
+        context_.death_services.multiplayer_bubble_grow_on_miss=true;
         context_.death_services.on_death=[this](ObjectRecord<240>& player){++state.seats[active_].misses;if(state.config.challenge)player.word(0x14,1);};
         context_.death_services.on_exhausted=[this](ObjectRecord<240>& player){auto& seat=state.seats[active_];seat.ghost=true;player.word(0,1);player.word(4,0);player.word(0x2c,0);game_.shots={};game_.bombs={};game_.options={};return true;};
         context_.enemy_services.scale_damage=[this](unsigned slot,unsigned amount){

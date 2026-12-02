@@ -128,11 +128,30 @@ struct CooperativeState {
         while(item_pickup_detail::signed_word(team.oxygen)>=rules::OxygenThreshold){team.oxygen-=rules::OxygenThreshold;reward(true);}
         team.score=std::min(team.score,999999999u);
     }
+    static bool in_pickup_range(const ObjectRecord<240>& player,const Item& item){
+        using namespace binary_float;
+        const auto working=rules::PrecisionBits;
+        auto ox=binary64(player.quad(0x90));ox.negative=!ox.negative;
+        const auto dx=binary64(to_binary64(add(binary64(item.quad(0x18)),ox,working)));
+        auto oy=binary64(player.quad(0x98));oy.negative=!oy.negative;
+        const auto dy=binary64(to_binary64(add(binary64(item.quad(0x20)),oy,working)));
+        const auto d2=add(multiply(dx,dx,working),multiply(dy,dy,working),working);
+        return !d2.mantissa||d2.exponent<8;
+    }
     unsigned collect(ItemPool& items,ItemPickupContext& shared_context,std::array<std::uint32_t,100>& sounds,ItemPickupServices& services){
         unsigned collected=0;ItemPool isolated;
         for(unsigned index=0;index<items.items.size();++index){auto& item=items.items[index];
             auto& routing=route(items,index);if(item.word(0)==0)continue;
-            auto owner=directed_recipient(items,index);if(owner<0)owner=recipient(item);if(owner<0)continue;
+            auto owner=directed_recipient(items,index);if(owner<0)owner=recipient(item);
+            if(routing.gift==Gift::None&&(owner<0||!in_pickup_range(seats[owner].player,item))&&(item.word(0xc)==0||item.word(0x10)!=0)){
+                const bool power=item.word(8)<=2&&(item.word(0x10)==0||item.word(0x10)==2);
+                const auto touching=eagler::cooperative::NearestPowerRecipient(config.count,
+                    [&](unsigned i){return seats[i].ready()&&in_pickup_range(seats[i].player,item);},
+                    [&](unsigned i){return power&&seats[i].player.word(8)<rules::PowerCap;},
+                    [&](unsigned i){return distance(seats[i].player,item.quad(0x18),item.quad(0x20));});
+                if(touching>=0)owner=touching;
+            }
+            if(owner<0)continue;
             if(routing.gift==Gift::Life){
                 if((seats[owner].ready()||seats[owner].ghost)&&distance(seats[owner].player,item.quad(0x18),item.quad(0x20))<256){
                     if(seats[owner].ghost)revive(unsigned(owner),true);else seats[owner].player.word(0x14,std::min(rules::LifeCap,seats[owner].player.word(0x14)+1));

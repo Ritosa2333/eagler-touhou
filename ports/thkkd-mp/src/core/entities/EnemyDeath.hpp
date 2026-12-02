@@ -5,6 +5,7 @@
 #include "core/player/ItemPool.hpp"
 #include "core/shared/EffectUpdate.hpp"
 #include "core/entities/ProjectileEmitter.hpp"
+#include "multiplayer/FrameHooks.hpp"
 
 namespace kaikeidou {
 namespace enemy_death_detail {
@@ -100,7 +101,7 @@ inline void drop_enemy_items(ItemPool& items, const EnemyPool& enemies, std::uin
     }
     std::uint32_t item_kind;
     switch (kind) {
-    case 0: item_kind = special_five(context) || signed_word(player.word(8)) < 400 ? 0u : 4u; break;
+    case 0: item_kind = special_five(context) || multiplayer::any_power_below_cap(player) ? 0u : 4u; break;
     case 1: item_kind = 3; break; case 2: item_kind = 4; break; case 3: item_kind = 5; break; case 4: item_kind = 7; break;
     default: return;
     }
@@ -136,7 +137,7 @@ inline void resolve_enemy_death(EnemyPool& enemies, std::uint32_t index, ItemPoo
                 emission.spacing = spacing[kind]; emission.speed = parameters.reals[0];
                 emit_projectiles(projectiles, emission, player.quad(0x90), player.quad(0x98), parameters, random, precision, math);
             }
-            if (!player.word(0x2c)) drop_enemy_items(items, enemies, index, player, parameters, context, random, math, precision);
+            if (!multiplayer::any_bombing(player)) drop_enemy_items(items, enemies, index, player, parameters, context, random, math, precision);
         } else drop_enemy_items(items, enemies, index, player, parameters, context, random, math, precision);
         return;
     }

@@ -14,9 +14,11 @@ public:
  GameStartEntryRefs game;GameplayFrameWorldView& state;StageTimeline& timeline;GameplayHostPlatform& platform;
  GameplayHostPresentation& drawing;GameMath& math;RandomPrecision precision;MenuSceneRuntimeContext& menu;
  unsigned deathbomb_multiplier=1;
+ bool multiplayer_bubble_grow_on_miss=false;
  std::function<void(ObjectRecord<240>&)> on_death;
  std::function<bool(ObjectRecord<240>&)> on_exhausted;
  unsigned deathbomb_scale()const override{return deathbomb_multiplier;}
+ bool grow_bubble_on_miss()const override{return multiplayer_bubble_grow_on_miss;}
  void died(ObjectRecord<240>& player)override{if(on_death)on_death(player);}
  bool exhausted(ObjectRecord<240>& player)override{return on_exhausted&&on_exhausted(player);}
  GameplayHostServices(GameStartEntryRefs r,GameplayFrameWorldView& world,StageTimeline& time,GameplayHostPlatform& api,GameplayHostPresentation& gfx,GameMath& functions,RandomPrecision bits,MenuSceneRuntimeContext& scene):game(r),state(world),timeline(time),platform(api),drawing(gfx),math(functions),precision(bits),menu(scene){}

@@ -18,6 +18,8 @@ struct FrameHooks {
     virtual void aim_leave(const AimScopeState& state)=0;
     // 关卡脚本需要按席位核对固定区域接触时，取各可操作席位的自机记录。
     virtual void seat_players(std::array<ObjectRecord<240>,3>& out,unsigned& count)const=0;
+    virtual bool team_bombing()const=0;
+    virtual bool team_power_below_cap()const=0;
 };
 class AimScope {
     FrameHooks* hooks_=nullptr;
@@ -69,4 +71,14 @@ public:
     AmbientAimScope& operator=(AmbientAimScope&&)=delete;
     ~AmbientAimScope(){if(hooks_)hooks_->aim_leave(state_);}
 };
+inline bool any_bombing(const ObjectRecord<240>& fallback){
+    if(auto* hooks=ambient_hooks())return hooks->team_bombing();
+    return fallback.word(0x2c)!=0;
+}
+inline bool any_power_below_cap(const ObjectRecord<240>& fallback){
+    if(auto* hooks=ambient_hooks())return hooks->team_power_below_cap();
+    const auto power=fallback.word(8);
+    const auto signed_power=power>>31?static_cast<std::int64_t>(power)-0x100000000ll:static_cast<std::int64_t>(power);
+    return signed_power<400;
+}
 }

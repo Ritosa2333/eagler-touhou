@@ -20,6 +20,7 @@ struct LifecycleServices {
     virtual void reset_speed(std::uint64_t scale) = 0;
     virtual void original_action(std::uint32_t action, std::uint32_t mode) = 0;
     virtual unsigned deathbomb_scale()const{return 1;}
+    virtual bool grow_bubble_on_miss()const{return false;}
     virtual void died(ObjectRecord<240>&){}
     virtual bool exhausted(ObjectRecord<240>&){return false;}
 };
@@ -40,6 +41,11 @@ inline void update_player_lifecycle(ObjectRecord<240>& player, LifecycleContext&
         const auto threshold = (native_threshold+1u)*services.deathbomb_scale()-1u;
         if (signed_value(player.word(4)) > threshold) {
             services.died(player);
+            if (services.grow_bubble_on_miss() && context.stage == 5 && context.part == 3 && context.subphase == 11 && context.boss_state == 2) {
+                const auto stored = to_binary64(add(binary64(context.secondary_first_field_28), binary64(0x4049000000000000ull), working));
+                double value = 0; std::memcpy(&value, &stored, 8);
+                context.secondary_first_field_28 = value > 140. ? 0x4061800000000000ull : stored;
+            }
             player.word(0, 2); player.word(4, 0); player.word(0x28, 310);
             context.hit_flag = 1; context.flash = 255;
             if (context.difficulty == 5) {
@@ -64,7 +70,7 @@ inline void update_player_lifecycle(ObjectRecord<240>& player, LifecycleContext&
                     if (signed_value(player.word(0x18)) < 2) player.word(0x18, 2);
                     player.quad(0x90, 0x4068000000000000ull);
                     player.quad(0x98, 0x407e000000000000ull);
-                    if (context.stage == 5 && context.part == 3 && context.subphase == 11 && context.boss_state == 2)
+                    if (!services.grow_bubble_on_miss() && context.stage == 5 && context.part == 3 && context.subphase == 11 && context.boss_state == 2)
                         context.secondary_first_field_28 = 0x4049000000000000ull;
                 }
             }
