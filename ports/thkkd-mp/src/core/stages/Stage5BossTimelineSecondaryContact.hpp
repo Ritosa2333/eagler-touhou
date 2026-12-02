@@ -3,6 +3,7 @@
 #include "core/entities/ProjectilePool.hpp"
 #include "core/math/FiniteSqrt.hpp"
 #include "core/math/CrtSse2Trig.hpp"
+#include "multiplayer/FrameHooks.hpp"
 namespace kaikeidou {
 inline std::uint32_t stage5_boss_secondary_contact(ProjectilePools& pools,const ObjectRecord<240>& player,unsigned precision){
  using namespace binary_float;std::uint32_t count=0;
@@ -14,5 +15,15 @@ inline std::uint32_t stage5_boss_secondary_contact(ProjectilePools& pools,const 
   if(crt_sse2::real(circle.quad(0x20))>crt_sse2::real(distance)){circle.word(0x0c,1);++count;}
  }
  return count;
+}
+inline std::uint32_t stage5_boss_secondary_contact_any(ProjectilePools& pools,const ObjectRecord<240>& fallback_player,unsigned precision){
+ std::array<ObjectRecord<240>,3> seats{};unsigned count=0;
+ if(auto* hooks=multiplayer::ambient_hooks()){
+  hooks->seat_players(seats,count);
+  std::uint32_t total=0;
+  for(unsigned i=0;i<count;++i)total+=stage5_boss_secondary_contact(pools,seats[i],precision);
+  return total;
+ }
+ return stage5_boss_secondary_contact(pools,fallback_player,precision);
 }
 }

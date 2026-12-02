@@ -189,13 +189,7 @@ inline void stage6_boss_segment(StageTimeline& timeline,EnemyPool& enemies,Proje
 
  case 8:if(timeline.frame==1){enemy().word(8,14);enemy().quad(0xa8,c(0x6d1a60));enemy().quad(0xb0,m.store(m.i(who({{224,224,80}}))));timeline.subphase=9;timeline.frame=0;}break;
  case 10:{(void)random.real_number(0,precision);auto& circle=projectiles.secondary[0];if(timeline.frame==0)protection.boss_state_a7ea60=2;else if(timeline.frame==60){enemy().word(8,90);enemy().quad(0xa8,c(0x6d1a60));enemy().quad(0xb0,c(0x6d18c0));enemy().quad(0xb8,c(0x6d1ac8));}else if(timeline.frame==160){circle.word(0,1);projectiles.sound_triggers[18]=1;circle.quad(0x10,c(0x6d1a60));circle.quad(0x18,c(0x6d1c70));circle.quad(0x20,c(0x6d1e38));circle.quad(0x28,c(0x6d1d00));circle.quad(0x30,0x3ff0000000000000ull);circle.quad(0x38,0x3ff0000000000000ull);circle.quad(0x40,0x3ff0000000000000ull);circle.word(4,106);circle.word(12,0);circle.word(0x48,0);mark();}
-  const auto secondary_contact=[&](){
-   auto total=stage5_boss_secondary_contact(projectiles,player,bits);
-   std::array<ObjectRecord<240>,3> others{};unsigned seats=0;multiplayer::seat_players(others,seats);
-   for(unsigned i=0;i<seats;++i)if(others[i].word(0)!=1)total+=stage5_boss_secondary_contact(projectiles,others[i],bits);
-   return total;
-  };
-  if(greater(m.add(m.q(circle.quad(0x28)),m.c(0x6d1868)),m.q(circle.quad(0x20)))&&secondary_contact()){++timeline.subphase;timeline.frame=0;circle.word(0x48,1);circle.quad(0x20,circle.quad(0x28));}break;}
+  if(greater(m.add(m.q(circle.quad(0x28)),m.c(0x6d1868)),m.q(circle.quad(0x20)))&&stage5_boss_secondary_contact_any(projectiles,player,bits)){++timeline.subphase;timeline.frame=0;circle.word(0x48,1);circle.quad(0x20,circle.quad(0x28));}break;}
  case 12:if(timeline.frame==32)services.retire_boss(0);else if(timeline.frame==196){++timeline.subphase;timeline.frame=0;}break;
  case 13:if(timeline.frame==1)services.award_stage_clear();else if(timeline.frame==256)runtime.ending.word(0x20,1);else if(timeline.frame==511){services.pause_background();services.music(15,1);runtime.outer_scene=101;if(player.word(0x24)!=0){runtime.ending.word(8,character*2u+1u);runtime.ending.word(12,3);}else{runtime.ending.word(8,character*2u);runtime.ending.word(12,0);}runtime.ending.word(0x20,300);runtime.ending.word(0,0);runtime.ending.word(4,0);for(unsigned i=0;i<4;++i)runtime.ending.data[0x24+i*96]=0;}break;
  default:break;

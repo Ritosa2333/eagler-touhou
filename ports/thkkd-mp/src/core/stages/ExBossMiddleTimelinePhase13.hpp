@@ -28,13 +28,7 @@ inline void Engine::phase13(){
         s.word(4,166);s.word(0xc,0);s.word(0x48,0);if(t.frame==60)costume(3);
     }
     auto& last=pool.secondary[who==0?1u:who==1?15u:23u];
-    const auto secondary_contact=[&](){
-        auto total=stage5_boss_secondary_contact(pool,player,m.precision);
-        std::array<ObjectRecord<240>,3> others{};unsigned seats=0;multiplayer::seat_players(others,seats);
-        for(unsigned i=0;i<seats;++i)if(others[i].word(0)!=1)total+=stage5_boss_secondary_contact(pool,others[i],m.precision);
-        return total;
-    };
-    if((who==0||frame()>=(who==1?210:198))&&compare(m.add(m.q(last.quad(0x28)),m.c(0x6d1868)),m.q(last.quad(0x20)))>0&&secondary_contact()){
+    if((who==0||frame()>=(who==1?210:198))&&compare(m.add(m.q(last.quad(0x28)),m.c(0x6d1868)),m.q(last.quad(0x20)))>0&&stage5_boss_secondary_contact_any(pool,player,m.precision)){
         ++t.subphase;reset();if(who==0)pool.secondary[0].quad(0x20,pool.secondary[0].quad(0x28));else for(unsigned i=0;i<(who==1?16u:24u);++i){auto& s=pool.secondary[i];s.word(0x48,1);s.quad(0x20,s.quad(0x28));}
     }
 }

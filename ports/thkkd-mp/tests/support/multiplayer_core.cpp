@@ -2,6 +2,8 @@
 #include "multiplayer/CollisionBatch.hpp"
 #include "core/player/PlayerCollision.hpp"
 #include "core/player/PlayerLifecycle.hpp"
+#include "core/stages/Stage5BossTimelineSecondaryContact.hpp"
+#include "core/stages/Stage5Dialogue.hpp"
 #include <iostream>
 #include <memory>
 #include <functional>
@@ -126,5 +128,65 @@ void deathbomb_window(){
         require(windows[1]==windows[0]*2,"multiplayer decision window is exactly twice native");
     }
 }
+void bubble_contact_and_stage5_dialogue(){
+    struct BubbleHooks:FrameHooks {
+        CooperativeState& state;
+        explicit BubbleHooks(CooperativeState& s):state(s){ambient_hooks()=this;}
+        ~BubbleHooks()override{ambient_hooks()=nullptr;}
+        void begin()override{}
+        void players(PlayerPhase,const std::function<void()>&)override{}
+        bool operable()const override{return true;}
+        void finish()override{}
+        AimScopeState aim_enter(std::uint64_t,std::uint64_t,AimPolicy)override{return {};}
+        void aim_leave(const AimScopeState&)override{}
+        void seat_players(std::array<ObjectRecord<240>,3>& out,unsigned& count)const override{
+            count=0;
+            for(unsigned i=0;i<state.config.count;++i)if(state.seats[i].operable())out[count++]=state.seats[i].player;
+        }
+        bool team_bombing()const override{return false;}
+        bool team_power_below_cap()const override{return false;}
+        unsigned player_count()const override{return state.config.count;}
+    };
+    auto setup_bubble=[](ProjectilePools& pool){
+        auto& circle=pool.secondary[0];
+        circle.word(0,1);circle.quad(0x10,options_detail::bits(192));circle.quad(0x18,options_detail::bits(224));
+        circle.quad(0x20,options_detail::bits(64));circle.word(0x0c,0);
+    };
+    {
+        auto s=world();for(auto& seat:s.seats){seat.player.quad(0x90,options_detail::bits(32));seat.player.quad(0x98,options_detail::bits(32));}
+        s.seats[0].ghost=true;s.seats[0].player.word(0,1);
+        s.seats[0].player.quad(0x90,options_detail::bits(192));s.seats[0].player.quad(0x98,options_detail::bits(224));
+        auto pools=std::make_unique<ProjectilePools>();setup_bubble(*pools);BubbleHooks hooks(s);
+        require(stage5_boss_secondary_contact_any(*pools,s.seats[0].player,24)==0,"drifting ghost host must not trigger bubble contact");
+        require(pools->secondary[0].word(0x0c)==0,"ghost host must not mark bubble hit");
+        s.seats[1].player.word(0,1); // 决死窗口中的可操作玩家
+        s.seats[1].player.quad(0x90,options_detail::bits(192));s.seats[1].player.quad(0x98,options_detail::bits(224));
+        require(stage5_boss_secondary_contact_any(*pools,s.seats[0].player,24)==1,"operable seat in deathbomb window triggers bubble contact");
+    }
+    {
+        auto s=world();for(auto& seat:s.seats){seat.player.quad(0x90,options_detail::bits(32));seat.player.quad(0x98,options_detail::bits(32));}
+        s.seats[0].ghost=true;s.seats[0].player.word(0,1);
+        s.seats[0].player.quad(0x90,options_detail::bits(192));s.seats[0].player.quad(0x98,options_detail::bits(224));
+        auto pools=std::make_unique<ProjectilePools>();setup_bubble(*pools);BubbleHooks hooks(s);
+        DialogueState dlg;initialize_dialogue(dlg,20);dlg.fields.word(8,3);
+        DialogueContext ctx;EnemyPool enemies;Enemy prefix;BossAllocationContext alloc;
+        struct NoopDlg:DialogueServices{
+            std::uint32_t color(std::uint32_t,std::uint32_t,std::uint32_t)override{return 0;}
+            void blend(std::uint32_t,std::uint32_t)override{}
+            void brightness(std::uint32_t,std::uint32_t,std::uint32_t)override{}
+            void sprite(std::uint64_t,std::uint64_t,std::uint64_t,std::uint64_t,std::uint32_t,std::uint32_t,std::uint32_t)override{}
+            void text(std::uint32_t,std::uint32_t,std::string_view,std::uint32_t,std::uint32_t,std::uint32_t,std::uint32_t)override{}
+            void music(std::uint32_t,std::uint32_t)override{}
+            std::uint32_t read_counter(std::uint32_t)override{return 0;}
+            std::int32_t allocate_boss(std::uint32_t)override{return -1;}
+        } svc;
+        stage5_dialogue_detail::script(dlg,ctx,enemies,prefix,alloc,*pools,s.seats[0].player,svc,24);
+        require(dlg.fields.word(8)==2,"stage5 interlude loops back to line 2 when only ghost touches bubble");
+        dlg.fields.word(8,3);
+        s.seats[2].player.quad(0x90,options_detail::bits(192));s.seats[2].player.quad(0x98,options_detail::bits(224));
+        stage5_dialogue_detail::script(dlg,ctx,enemies,prefix,alloc,*pools,s.seats[0].player,svc,24);
+        require(dlg.fields.word(8)==0&&dlg.fields.word(0x10)==3,"operable teammate closes stage5 dialogue even on phase 3 without wrap overwrite");
+    }
 }
-int main(){try{rewards();pickups();transfers();directed_gifts();damage_and_lifecycle();simultaneous_collision();deathbomb_window();std::cout<<"{\"result\":\"passed\",\"assertions\":"<<checks<<",\"rules\":\""<<rules::Identity<<"\"}\n";return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}
+}
+int main(){try{rewards();pickups();transfers();directed_gifts();damage_and_lifecycle();simultaneous_collision();deathbomb_window();bubble_contact_and_stage5_dialogue();std::cout<<"{\"result\":\"passed\",\"assertions\":"<<checks<<",\"rules\":\""<<rules::Identity<<"\"}\n";return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

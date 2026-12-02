@@ -76,8 +76,12 @@ public:
         if(game_.player.quad(0x98)==state.applied_y)game_.player.quad(0x98,state.saved_y);
     }
     void seat_players(std::array<ObjectRecord<240>,3>& out,unsigned& count)const override{
-        count=state.config.count;
-        for(unsigned i=0;i<count;++i)out[i]=state.seats[i].player;
+        count=0;
+        for(unsigned i=0;i<state.config.count;++i){
+            const auto& seat=state.seats[i];
+            if(!seat.operable())continue;
+            out[count++]=(in_player_&&i==active_)?game_.player:seat.player;
+        }
     }
     bool team_bombing()const override{
         for(unsigned i=0;i<state.config.count;++i){

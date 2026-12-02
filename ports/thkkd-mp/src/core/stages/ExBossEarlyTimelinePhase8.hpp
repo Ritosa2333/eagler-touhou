@@ -12,13 +12,7 @@ inline void Engine::phase8(){
         s.word(0,1);pool.sound_triggers[18]=1;s.quad(0x10,constant(who==2?0x6d23e0:0x6d1a60));s.quad(0x18,constant(0x6d1af0));s.quad(0x20,constant(0x6d1e38));s.quad(0x28,constant(0x6d1e48));
         s.quad(0x30,0x3ff0000000000000ull);s.quad(0x38,who==0?constant(0x6d18b0):0x3ff0000000000000ull);s.quad(0x40,0x3ff0000000000000ull);s.word(4,who==0?146u:who==1?149u:151u);s.word(0xc,0);s.word(0x48,0);costume(3);
     }
-    const auto secondary_contact=[&](){
-        auto total=stage5_boss_secondary_contact(pool,player,m.precision);
-        std::array<ObjectRecord<240>,3> others{};unsigned seats=0;multiplayer::seat_players(others,seats);
-        for(unsigned i=0;i<seats;++i)if(others[i].word(0)!=1)total+=stage5_boss_secondary_contact(pool,others[i],m.precision);
-        return total;
-    };
-    if(compare(m.add(m.q(s.quad(0x28)),m.c(0x6d1868)),m.q(s.quad(0x20)))>0&&secondary_contact()){
+    if(compare(m.add(m.q(s.quad(0x28)),m.c(0x6d1868)),m.q(s.quad(0x20)))>0&&stage5_boss_secondary_contact_any(pool,player,m.precision)){
         ++t.subphase;reset();s.word(0x48,1);s.quad(0x20,s.quad(0x28));
     }
 }

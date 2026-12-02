@@ -17,14 +17,8 @@ inline dialogue_detail::Lines script(DialogueState& state,DialogueContext& conte
         if(mode==20)choose(interlude20);else if(mode==21)choose(interlude21);else if(mode==22)choose(interlude22);else choose(interlude23);
         if(!selected)return text;
         fields.word(0x10,2);text.first=line(row.text1);text.second=line(row.text2);
-        const auto secondary_contact=[&](){
-            auto total=stage5_boss_secondary_contact(projectiles,player,precision);
-            std::array<ObjectRecord<240>,3> others{};unsigned seats=0;multiplayer::seat_players(others,seats);
-            for(unsigned i=0;i<seats;++i)if(others[i].word(0)!=1)total+=stage5_boss_secondary_contact(projectiles,others[i],precision);
-            return total;
-        };
-        if(secondary_contact()!=0){fields.word(0x10,3);fields.word(8,0);}
-        if(phase==3)fields.word(8,2);
+        if(stage5_boss_secondary_contact_any(projectiles,player,precision)!=0){fields.word(0x10,3);fields.word(8,0);}
+        else if(phase==3)fields.word(8,2);
         return text;
     }
     if(mode==9){if(context.character==0)choose(mid_reimu);else if(context.character==1)choose(mid_marisa);else if(context.character==2)choose(mid_third);}

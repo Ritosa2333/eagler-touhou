@@ -79,16 +79,10 @@ inline void stage5_boss_segment(StageTimeline& timeline,EnemyPool& enemies,Proje
    else if(timeline.frame==180){for(std::uint32_t i=0;i<=7;++i){auto& item=projectiles.secondary[i];item.word(0,1);item.quad(0x70,m.store(m.add(m.mul(m.i(i),m.c(0x6d22d8)),m.c(0x6d1de0))));auto cosine=math.cosine(item.quad(0x70));item.quad(0x10,m.store(m.add(m.mul(cosine,m.c(0x6d1cc0)),m.c(0x6d1a60))));auto sine=math.sine(item.quad(0x70));item.quad(0x18,m.store(m.add(m.mul(sine,m.c(0x6d1cc0)),m.c(0x6d1af0))));item.quad(0x20,c(0x6d1e38));item.quad(0x28,c(0x6d1d18));item.word(4,80);item.word(12,0);item.word(0x48,0);item.quad(0x30,0x3ff0000000000000ull);item.quad(0x38,0x3ff0000000000000ull);item.quad(0x40,0x3ff0000000000000ull);}projectiles.sound_triggers[18]=1;mark();}
   }
   const auto difference=m.sub(m.add(m.q(circle.quad(0x28)),m.c(0x6d1868)),m.q(circle.quad(0x20)));
-  // 圆区接触按席位逐个核对：任意可操作玩家进入泡泡即推进相位，
-  // 不能让固定跟随一个席位的判定决定全队能否结束这一相位。
-  const auto secondary_contact=[&](){
-   auto total=stage5_boss_secondary_contact(projectiles,player,bits);
-   std::array<ObjectRecord<240>,3> others{};unsigned seats=0;multiplayer::seat_players(others,seats);
-   for(unsigned i=0;i<seats;++i)total+=stage5_boss_secondary_contact(projectiles,others[i],bits);
-   return total;
-  };
+  // 圆区接触按席位逐个核对：任意可操作（非幽灵）玩家进入泡泡即推进相位，
+  // 不能让固定跟随一个席位或游荡幽灵的判定决定全队能否结束这一相位。
   if((route!=10||frame()>=180)&&!difference.negative&&difference.mantissa){
-   if(secondary_contact()){
+   if(stage5_boss_secondary_contact_any(projectiles,player,bits)){
     ++timeline.subphase;timeline.frame=0;
     if(route==2){bg[10]=0x3ff0000000000000ull;bg[11]=c(0x6d18e0);bg[12]=c(0x6d1900);}
     else if(route==5){if(p.difficulty==0){bg[10]=c(0x6d1900);bg[11]=c(0x6d1880);bg[12]=c(0x6d1900);}else if(p.difficulty==1){bg[10]=c(0x6d1920);bg[11]=c(0x6d1920);bg[12]=0;}else if(p.difficulty==2){bg[10]=0x3ff0000000000000ull;bg[11]=c(0x6d19c0);bg[12]=c(0x6d19c0);}else{bg[10]=c(0x6d18e0);bg[11]=c(0x6d18e0);bg[12]=c(0x6d1880);}}
