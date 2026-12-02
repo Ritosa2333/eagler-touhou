@@ -6,6 +6,9 @@
 namespace th11::sdl {
 class AudioDevice final:public SoundOutput {
     struct Impl;std::unique_ptr<Impl> impl;
+#ifndef __EMSCRIPTEN__
+    bool music(i32 track,bool restore_pending);
+#endif
 public:
     std::string error;SoundEffects effects{*this};i32 music_volume=100;bool music_enabled=true;
     AudioDevice();~AudioDevice();
