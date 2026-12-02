@@ -666,6 +666,8 @@ void AudioDevice::update() {
         }
     }
 }
+bool AudioDevice::music_requests_pending() const noexcept { return !impl->commands.empty(); }
+
 bool AudioDevice::finish_music_requests() {
     for (u32 n = 0; n < 256 && !impl->commands.empty() && error.empty(); ++n)
         update();

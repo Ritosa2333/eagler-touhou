@@ -49,6 +49,7 @@ public:
     void draw_startup_branding(u32 tint);
     void release_startup_branding();
     bool preload(AnmResource&, bool low_color = false);
+    bool preload_entries(AnmResource&, u32 count, bool low_color = false);
     bool upload_surface(TextureImage& image, u32& handle);
     bool capture_region_to_texture(const AnmResource& file, u32 texture_index, const i32 source[4],
                                    const i32 destination[4]);

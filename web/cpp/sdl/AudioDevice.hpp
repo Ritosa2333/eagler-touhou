@@ -48,6 +48,7 @@ public:
 #endif
     bool queue_music(i32 code, i32 value, const std::string& text = "");
     bool trance_music(bool active);
+    bool music_requests_pending() const noexcept;
     bool finish_music_requests();
     void pause_music(bool);
     void suspend(bool);
