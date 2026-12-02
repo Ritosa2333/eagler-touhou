@@ -148,6 +148,13 @@ test('TH09 new rooms use original charging, let the host enable local priority, 
   assert.equal(toggle.getAttribute('aria-label'),'回滚不吞蓄力条');
   assert.equal(n('#mpLocalChargeReplayHint').textContent,'默认使用原版蓄力逻辑。开启后优先采用本机蓄力进度，录像会额外保存蓄力数据。');
   assert.equal(f.service.runtimeOptions().netplayDisableLocalChargePriority,true);
+  assert.equal(n('#mpReworkPoFV').getAttribute('aria-checked'),'false');
+  assert.equal('netplayReworkPoFV' in f.service.runtimeOptions(),false);
+  await click('#mpReworkPoFV');
+  assert.equal(f.socket.sent.findLast(m=>m.type==='settings').reworkPoFV,true);
+  await f.receive({disableLocalChargePriority:true,reworkPoFV:true});
+  assert.equal(n('#mpReworkPoFV').getAttribute('aria-checked'),'true');
+  assert.equal(f.service.runtimeOptions().netplayReworkPoFV,true);
   await click('#mpLocalChargePriority');
   assert.equal(f.socket.sent.findLast(m=>m.type==='settings').disableLocalChargePriority,false);
   await f.receive({disableLocalChargePriority:false,phase:'running'});
@@ -156,6 +163,8 @@ test('TH09 new rooms use original charging, let the host enable local priority, 
   assert.equal(toggle.disabled,true);
   const sent=f.socket.sent.length;await act(()=>f.service.setRoomSettings({disableLocalChargePriority:true}));assert.equal(f.socket.sent.length,sent);
   const other=await fixture({product:'th07mp'}).live();const {m}=await mountRoom(other,{panel:{kind:'game'}});
+  assert.equal(all('#mpReworkPoFV',m.container).length,0);
+  assert.equal('netplayReworkPoFV' in other.service.runtimeOptions(),false);
   assert.equal(all('#mpLocalChargePriority',m.container).length,0);
   assert.equal('netplayDisableLocalChargePriority' in other.service.runtimeOptions(),false);
 });

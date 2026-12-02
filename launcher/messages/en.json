@@ -494,6 +494,7 @@
   "room_privateHint": "An unlisted room won’t show up in the lobby. Anyone with the room code can join, so share it only with people you trust.",
   "room_cheatMovement": "Cheat movement",
   "room_cheatHint": "Prevents touch controls from exceeding the game's original movement speed limit.",
+  "room_reworkPoFV": "Balance patch (ReworkPoFV)",
   "room_localChargePriority": "Preserve charge through rollback",
   "room_localChargeReplayHint": "The original charging rules are used by default. Turning this on prioritizes your local charge progress and saves extra charge data in replays.",
   "room_challengeMode": "Challenge mode",

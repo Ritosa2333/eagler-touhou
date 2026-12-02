@@ -73,6 +73,10 @@ export class SharedNetplay {
         !Number.isInteger(inputDelay) || inputDelay < 0 || inputDelay > 9 ||
         !Number.isInteger(adonisMode) || adonisMode < 0 || adonisMode > 2) throw Error('TH09 房间配置无效');
     this.inGameSelection = options.netplayInGameSelection === true;
+    const {netplayReworkPoFV: rework = false} = options;
+    if (typeof rework !== 'boolean') throw Error('Invalid ReworkPoFV room setting');
+    if (this.core._th09_rework_pofv ? !this.core._th09_rework_pofv(+rework) : rework)
+      throw Error('Runtime cannot apply the ReworkPoFV room setting');
     if(options.netplayDisableLocalChargePriority!==undefined&&typeof options.netplayDisableLocalChargePriority!=='boolean')
       throw Error('TH09 蓄力进度配置无效');
     if(!this.core._th09_local_charge_priority(+(options.netplayDisableLocalChargePriority!==true)))

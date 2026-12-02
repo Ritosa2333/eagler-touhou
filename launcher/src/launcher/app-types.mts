@@ -78,6 +78,7 @@ export interface MultiplayerRoomState {
   visibility?: 'public' | 'private';
   disableCheatMovement?: boolean;
   disableLocalChargePriority?: boolean;
+  reworkPoFV?: boolean;
   disableFocus?: boolean;
   showHitboxes?: boolean;
   ballCount?: number;

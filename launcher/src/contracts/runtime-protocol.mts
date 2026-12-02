@@ -125,6 +125,7 @@ export interface RuntimeConfigureOptions {
   netplayFreezeMotivationMultiplier?: number;
   netplayChallengeKeepBullets?: boolean;
   netplayDisableLocalChargePriority?: boolean;
+  netplayReworkPoFV?: boolean;
   netplayDisableFocus?: boolean;
   netplayShowHitboxes?: boolean;
   netplayBallCount?: number;
@@ -192,6 +193,7 @@ export const RUNTIME_CONFIGURE_OPTION_BEHAVIOR = Object.freeze({
   netplayRandomCirnoPalette: Object.freeze({requirement:"optional",capability:"multiplayer",when:"TH128 co-op; fixed before start and recorded in its agreed rules"}),
   netplayFreezeMotivationMultiplier: Object.freeze({requirement:"optional",capability:"multiplayer",when:"TH128 co-op; multiplier of original ice-damage motivation; fixed before start"}),
   netplayChallengeKeepBullets: Object.freeze({ requirement: "profile-required", capability: "multiplayer", when: "Supported cooperative challenge rooms with bullet clearing disabled" }),
+  netplayReworkPoFV: Object.freeze({requirement: "optional", capability: "multiplayer", when: "th09 ReworkPoFV room; fixed before HELLO"}),
   netplayDisableLocalChargePriority: Object.freeze({requirement: "profile-required", capability: "multiplayer", when: "TH09 multiplayer; true restores native charge progression and Replay; fixed before HELLO"}),
   netplayBallCount: Object.freeze({requirement:"profile-required",capability:"multiplayer",when:"TH01 multiplayer ball count"}),
   netplayShowHitboxes: Object.freeze({requirement:"profile-required",capability:"multiplayer",when:"TH03 multiplayer room display rule"}),

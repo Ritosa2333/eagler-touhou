@@ -56,7 +56,7 @@ void Player::update(const PlayerFrameContext& context,DamageRules& damage){
     if(frozen&&motion.character!=2){prioritized_charge(false);return;}
     if(!frozen){ItemContext item;item.state=control.player_state;item.side=i32(motion.player);item.rank=world.rank;item.difficulty=world.difficulty;item.pickup_size=resource.item_size;item.player=motion.position;item.pickup_bounds=motion.item_bounds;item.geometry[0]=frame.geometry[0];item.geometry[1]=frame.geometry[1];items.update(item);}
     if(control.player_state==5){prioritized_charge(false);return;}
-    if(control.player_state==4)life.recover(frame.limits);else if(control.player_state==1)life.enter();
+    if(control.player_state==4 || (world.rework_pofv && control.player_state==6))life.recover(frame.limits,world.rework_pofv);else if(control.player_state==1)life.enter();
     if(life.shield_active&&control.player_state==3)actions.shield_position(motion.position);life.update_timers(frame.timing);
     if(life.input_controller>0){
         auto c=frame.computer;c.player.state=control.player_state;c.player.invulnerability=control.shock;c.player.position=motion.position;c.player.half_extent=motion.hit_extent;c.player.hit_radius=resource.hit_size;c.player.hit_bounds=motion.hit_bounds;
@@ -65,7 +65,8 @@ void Player::update(const PlayerFrameContext& context,DamageRules& damage){
         c.item_target={items.attraction.x,items.attraction.y,0};c.attack_areas=shots.areas.count;
         CpuPlayer(cpu,world.random,hazards,actions).update(input,c,control,frame.timing);motion.hit_bounds=c.player.hit_bounds;if(!c.scene_locked&&!c.dialogue)damage.extra_damage=c.extra_damage;
     }
-    shots.areas.update();ShotControl shooting(control,shots.areas,*this);
+    if(!world.rework_pofv || !frozen)shots.areas.update();
+    ShotControl shooting(control,shots.areas,*this);
     if(!frame.dialogue)shooting.bomb(input,frame.scene_state!=0,resource,motion.position);
     if(control.player_state!=2&&control.player_state!=4&&control.player_state!=1){motion.flags=control.flags;motion.update(input.held,frame.automatic_focus,input.fire_frames,resource.movement,frame.limits,frame.timing.rate,*this);control.flags=motion.flags;}
     actions.advance_animation(body);synchronize_shots();shots.update(frame.timing,frame.field_flags);motion.base_scale=shots.player_scale;

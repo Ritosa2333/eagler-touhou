@@ -65,6 +65,7 @@ export interface NormalizedMultiplayerLobbySnapshot {
   disableCheatMovement: boolean;
   unrated?: boolean;
   disableLocalChargePriority?: boolean;
+  reworkPoFV?: boolean;
   disableFocus?: boolean;
   showHitboxes?: boolean;
   ballCount?: number;
@@ -257,6 +258,7 @@ export function normalizeMultiplayerLobbySnapshot(
     disableCheatMovement: source.disableCheatMovement === true,
     ...(typeof source.unrated === 'boolean' ? {unrated: source.unrated} : {}),
     ...(source.disableLocalChargePriority !== undefined ? {disableLocalChargePriority: source.disableLocalChargePriority === true} : {}),
+    ...(source.reworkPoFV !== undefined ? {reworkPoFV: source.reworkPoFV === true} : {}),
     ...(source.challengeMode !== undefined ? { challengeMode: source.challengeMode === true } : {}),
     ...(typeof source.randomCirnoPalette === 'boolean' ? {randomCirnoPalette:source.randomCirnoPalette} : {}),
     ...(validTh128FreezeMotivationMultiplier(source.freezeMotivationMultiplier)?{freezeMotivationMultiplier:source.freezeMotivationMultiplier}:{}),

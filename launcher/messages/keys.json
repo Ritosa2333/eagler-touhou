@@ -1695,6 +1695,10 @@
     "id": "room_cheatHint",
     "params": []
   },
+  "room.reworkPoFV": {
+    "id": "room_reworkPoFV",
+    "params": []
+  },
   "room.localChargePriority": {
     "id": "room_localChargePriority",
     "params": []

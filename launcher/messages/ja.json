@@ -494,6 +494,7 @@
   "room_privateHint": "部屋はロビーの一覧に表示されません。部屋番号を知っていれば参加できるので、信頼できる相手にだけ共有してください。",
   "room_cheatMovement": "移動補助",
   "room_cheatHint": "タッチ操作で原作の移動速度の上限を超えないようにします。",
+  "room_reworkPoFV": "バランス調整パッチ（ReworkPoFV）",
   "room_localChargePriority": "ロールバック時もチャージを維持",
   "room_localChargeReplayHint": "標準では原作のチャージ処理を使用します。オンにすると自分の端末でのチャージ進行を優先し、追加のチャージデータをリプレイに保存します。",
   "room_challengeMode": "チャレンジモード",

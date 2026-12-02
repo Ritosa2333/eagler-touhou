@@ -7,6 +7,7 @@
 namespace th09 {
 enum class AttackAnimationResource {shared_effects,character_shots};
 struct CharacterAttackServices:AttackServices {
+    bool rework_pofv=false;
     Rng& random;FrameTiming timing;PlayfieldGeometry geometry[2];Vec3 players[2];
     i32 rank=0,difficulty=0,attack_levels[2][2]{};
     explicit CharacterAttackServices(Rng& r):random(r){}
