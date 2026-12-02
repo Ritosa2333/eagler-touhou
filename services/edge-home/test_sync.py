@@ -123,6 +123,33 @@ class SyncTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'escapes release'):
                 sync.prepare_import_only_files(files,release)
 
+    def test_pc98_originals_remain_downloadable_while_later_games_stay_blocked(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source=pathlib.Path(folder)
+            manifest={'shared':{'vanillaFont':'shared/font.ttc','unicodeFont':'shared/font.otf'},'games':{}}
+            files={}
+            for game in ['th01','th02','th03','th04','th05','th06']:
+                root='games/'+game+'/'
+                descriptor={'runtimeRequirement':{'dataFile':'data'},'files':{
+                    'data':{'source':root+'game.data','target':'/game.data'},
+                    'music':{'source':root+'song.ogg'},'disk':{'source':root+'disk.gz'}},
+                    'components':{'ogg':{'type':'ogg','files':['music']},'disk':{'type':'pc98-disk','files':['disk']}}}
+                name=game+'.package.json';(source/name).write_text(json.dumps(descriptor))
+                manifest['games'][game]={'gameData':{'path':'game.data','source':root+'game.data'},
+                    'package':{'descriptor':name},'music':{'ogg':{'base':root,'files':['song.ogg']},'midi':{'supported':True}}}
+                for file in descriptor['files'].values():files['/'+file['source']]=b'fixture'
+            for name in ['/site-manifest.json','/host-manifest.json']:files[name]=json.dumps(manifest).encode()
+            blocked=sync.prepare_import_only_files(files,source)
+            self.assertEqual(blocked,{'/games/th06/game.data','/games/th06/song.ogg','/games/th06/disk.gz'})
+            for name in ['/site-manifest.json','/host-manifest.json']:
+                output=json.loads(files[name])
+                for game in ['th01','th02','th03','th04','th05']:
+                    self.assertFalse(output['games'][game]['gameDataImportOnly'])
+                    self.assertEqual(output['games'][game]['gameData'],manifest['games'][game]['gameData'])
+                    self.assertEqual(output['games'][game]['music'],manifest['games'][game]['music'])
+                    self.assertTrue(all('/games/'+game+'/'+path in files for path in ['game.data','song.ogg','disk.gz']))
+                self.assertTrue(output['games']['th06']['gameDataImportOnly'])
+
     def test_resource_route_rejects_domestic_sources_and_wrong_identity(self):
         path = '/games/th09/language/lang.zip?v=abc'
         asset = {'bytes': 123, 'sha256': 'abc'}

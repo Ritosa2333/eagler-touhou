@@ -75,7 +75,7 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
     const embedded = 'embeddedOgg' in product.musicRuntime && product.musicRuntime.embeddedOgg === true;
     return {required, dataReady, languages, music:{id:'music',title:t('installResources.music'),
       ready:embedded && dataReady || !!ogg.length && ogg.every(id=>!!current?.files[id]?.objectId),
-      downloadable:!originalResourcesRequireImport(host) && (!!published?.descriptor.components.ogg || !!hosted?.music.ogg),
+      downloadable:!originalResourcesRequireImport(host, game) && (!!published?.descriptor.components.ogg || !!hosted?.music.ogg),
       bytes:hosted?.music.ogg?.sizes.reduce((a,b)=>a+b,0)}};
   }
 
@@ -206,7 +206,7 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
     };
     if (job.music && !('embeddedOgg' in PRODUCT_GAMES[game].musicRuntime && PRODUCT_GAMES[game].musicRuntime.embeddedOgg)) {
       let ids=runtimeOggFileIds(generation.descriptor);
-      if (originalResourcesRequireImport(hostManifest) && (!ids.length || ids.some(id=>!generation.files[id]?.objectId)))
+      if (originalResourcesRequireImport(hostManifest, game) && (!ids.length || ids.some(id=>!generation.files[id]?.objectId)))
         throw Error(t('installResources.musicMissing'));
       if (ids.length && ids.some(id=>!generation.files[id]?.objectId) &&
         publication.catalog?.games[game]?.revision===generation.descriptor.revision) {

@@ -63,6 +63,8 @@ export interface SiteLanguageOption {
 
 export interface SiteGameManifest {
   runtime: string;
+  /** Override the shared original-data policy for this game. Import mode remains authoritative. */
+  gameDataImportOnly?: boolean;
   multiplayerRuntime?: string;
   th075MultiplayerAssets?: {path: string; sha256: string};
   gameData: SiteGameData;
@@ -220,6 +222,7 @@ function validHostRuntimeFeatures(value: unknown): value is HostRuntimeFeatures 
 
 function validGame(gameId: string, value: unknown, resourceMode: ResourceMode): value is SiteGameManifest {
   if (!isGameId(gameId) || !isRecord(value) || typeof value.runtime !== "string" || !value.runtime) return false;
+  if (value.gameDataImportOnly !== undefined && typeof value.gameDataImportOnly !== 'boolean') return false;
   const music = value.music;
   const gameData = value.gameData;
   if (!isRecord(music) || !validMidiManifest(music.midi) || !isRecord(gameData)) return false;

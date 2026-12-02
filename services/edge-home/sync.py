@@ -20,6 +20,7 @@ import urllib.request
 import uuid
 
 EXCLUDED = {'runtime', 'games', 'shared', 'packages', '_sync'}
+DOWNLOADABLE_ORIGINAL_GAMES = {'th01', 'th02', 'th03', 'th04', 'th05'}
 MAX_STATIC_BYTES = 25 * 1024**2
 HEADERS = ('/*\n  Strict-Transport-Security: max-age=31536000\n  Cache-Control: public, no-transform\n'
            '/\n  Cross-Origin-Embedder-Policy: require-corp\n  Cross-Origin-Opener-Policy: same-origin\n/index.html\n  Cross-Origin-Embedder-Policy: require-corp\n  Cross-Origin-Opener-Policy: same-origin\n/lobby\n  Cross-Origin-Embedder-Policy: require-corp\n  Cross-Origin-Opener-Policy: same-origin\n/lobby/\n  Cross-Origin-Embedder-Policy: require-corp\n  Cross-Origin-Opener-Policy: same-origin\n/lobby.html\n  Cross-Origin-Embedder-Policy: require-corp\n  Cross-Origin-Opener-Policy: same-origin\n'
@@ -328,6 +329,14 @@ def verify_public_contract(files, catalog, public_host='touhouonline.com', block
     samples = {next((path for path in sorted(blocked) if re.search(pattern, path)), None)
                for pattern in (r'\.(?:dat|data|hdi|fdi|img)$', r'\.(?:ogg|wav|mid)$')} - {None}
     checks.extend((path, None, False) for path in sorted(samples))
+    for game_id, game in site['games'].items():
+        if game.get('gameDataImportOnly') is not False:
+            continue
+        paths = sorted(path for path in catalog if path.startswith('/games/' + game_id + '/'))
+        for pattern in (r'\.(?:dat|data)$', r'\.gz$', r'\.(?:ogg|wav|mid)$'):
+            path = next((path for path in paths if re.search(pattern, path)), None)
+            if path:
+                checks.append((path, None, False))
 
     def check(item, attempt=0):
         path, source, isolated = item
@@ -343,6 +352,7 @@ def verify_public_contract(files, catalog, public_host='touhouonline.com', block
                     raise ValueError('missing cross-origin isolation headers')
                 if source is None:
                     if (response.status != 206 or response.headers.get('Cross-Origin-Resource-Policy') != 'cross-origin'
+                        or response.headers.get('Access-Control-Allow-Origin') != '*'
                         or response.headers.get('Timing-Allow-Origin') != '*'
                         or response.headers.get('Content-Range') != 'bytes 0-0/' + str(catalog[path]['bytes'])):
                         raise ValueError('invalid language range or resource headers')
@@ -442,7 +452,7 @@ def verify_edge(config, files, catalog=None):
 
 
 def prepare_import_only_files(files, source):
-    """Keep downloadable support files while original game assets require import."""
+    """Publish PC-98 originals and support files; other originals require import."""
     blocked = set()
     descriptors = {}
     for path in ('/site-manifest.json', '/host-manifest.json'):
@@ -452,23 +462,25 @@ def prepare_import_only_files(files, source):
         shared['gameDataImportOnly'] = True
         shared.pop('gameDataFallback', None)
         fonts = {}
-        for game in manifest['games'].values():
-            game['gameData'].pop('source', None)
-            extra = game.pop('th075MultiplayerAssets', None)
-            if extra:
-                blocked.add('/' + extra['path'].lstrip('/'))
-            music = game.get('music')
-            if music:
-                ogg = music.pop('ogg', {}) or {}
-                base = urllib.parse.urljoin('/', ogg.get('base') or './')
-                blocked.update(urllib.parse.urlsplit(urllib.parse.urljoin(base, name)).path for name in ogg.get('files', []))
-                music.pop('wav', None)
-                midi = music.get('midi')
-                if midi is not None:
-                    for field in ('files', 'sizes', 'sha256'):
-                        if field in midi:
-                            midi[field] = []
-                    midi['supported'] = False
+        for game_id, game in manifest['games'].items():
+            game['gameDataImportOnly'] = game_id not in DOWNLOADABLE_ORIGINAL_GAMES
+            if game['gameDataImportOnly']:
+                game['gameData'].pop('source', None)
+                extra = game.pop('th075MultiplayerAssets', None)
+                if extra:
+                    blocked.add('/' + extra['path'].lstrip('/'))
+                music = game.get('music')
+                if music:
+                    ogg = music.pop('ogg', {}) or {}
+                    base = urllib.parse.urljoin('/', ogg.get('base') or './')
+                    blocked.update(urllib.parse.urlsplit(urllib.parse.urljoin(base, name)).path for name in ogg.get('files', []))
+                    music.pop('wav', None)
+                    midi = music.get('midi')
+                    if midi is not None:
+                        for field in ('files', 'sizes', 'sha256'):
+                            if field in midi:
+                                midi[field] = []
+                        midi['supported'] = False
             if not game.get('package'):
                 continue
             name = game['package']['descriptor']
@@ -484,6 +496,8 @@ def prepare_import_only_files(files, source):
                     fonts.setdefault('vanillaFont', file['source'])
                 if target in ('/unifont.otf', '/fonts/unifont.otf'):
                     fonts.setdefault('unicodeFont', file['source'])
+            if not game['gameDataImportOnly']:
+                continue
             ids = {descriptor.get('runtimeRequirement', {}).get('dataFile', 'game-data')}
             data_target = '/' + game['gameData']['path'].lstrip('/')
             ids.update(id for id, file in descriptor['files'].items() if file.get('target') == data_target)

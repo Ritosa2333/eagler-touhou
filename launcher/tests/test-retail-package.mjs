@@ -9,6 +9,7 @@ import {IDBFactory, IDBKeyRange} from 'fake-indexeddb';
 import {PRODUCT_CONTENT} from '../lib/content-definition.mjs';
 import {createGameInstallation} from '../app/services/game-installation.ts';
 import {canInstallGameData, requiresLocalGameData} from '../app/services/metadata.ts';
+import {originalResourcesRequireImport} from '../src/contracts/resource-mode.mts';
 import {ensureOggStartup, declareHostedOgg, installHostedOgg, remoteMusicResources} from '../app/services/game-resources';
 import {createGameDownloads} from '../app/models/game-downloads';
 import {startPreparedGameBackground} from '../app/services/game-preparation-background';
@@ -168,13 +169,13 @@ test('retail imports follow declared font requirements and keep legacy fallback 
 
 // Real acquisition/Store, independent tiny PBG3 archives and synthetic font
 // headers. These cases check delivery and reuse, not native glyph rendering.
-async function withFontAcquisition(run, resourceMode='external') {
+async function withFontAcquisition(run, resourceMode='external', testBuild=false) {
   const previous = {indexedDB:globalThis.indexedDB, IDBKeyRange:globalThis.IDBKeyRange};
   globalThis.indexedDB = new IDBFactory(); globalThis.IDBKeyRange = IDBKeyRange;
   const files = PRODUCT_CONTENT.th06.original.files.map(name => new File(['PBG3', new Uint8Array(12)], name));
   const calls = []; let fail = false;
   const responses=new Map(), metadataSnapshot={siteManifest:{shared:{resourceMode},games:{}},releaseCatalog:null};
-  const acquisition = createPackageAcquisition({baseUrl:'https://launcher.invalid/',translate:key=>key,
+  const acquisition = createPackageAcquisition({baseUrl:'https://launcher.invalid/',translate:key=>key,testBuild,
     metadata:{getSnapshot:()=>metadataSnapshot,initialize:async()=>{}},
     fetchImpl:async (url, init) => {
       calls.push({url:String(url), cache:init?.cache});
@@ -294,6 +295,47 @@ test('a release catalog cannot advertise downloads before the site policy is kno
     getPublication:async()=>{publications++;throw Error('policy must be loaded first');}},baseUrl:'https://launcher.invalid/',translate:key=>key});
   await assert.rejects(service.plan('th06','original'),/installResources.availabilityUnknown/);
   assert.equal(publications,0);
+  const acquisition=createPackageAcquisition({baseUrl:'https://launcher.invalid/',translate:key=>key,
+    metadata:{getSnapshot:()=>metadata,initialize:async()=>{}},
+    dependencies:{readCurrent:async()=>({generation:null}),installPublished:async()=>{publications++;throw Error('unknown site policy');}}});
+  await assert.rejects(acquisition.acquire({productId:'th06',gameVersion:'original',music:'none',language:'ja'}),/package.releaseNotReadyNoLocal/);
+  assert.equal(publications,0);
+});
+
+test('per-game original downloads override the shared policy while full import mode stays authoritative',()=>{
+  const host={shared:{resourceMode:'hosted',gameDataImportOnly:true},games:{}};
+  const catalog={schema:'eagler-touhou/release-catalog/1',games:{}};
+  for(const game of ['th01','th02','th03','th04','th05','th06']){
+    host.games[game]={gameDataImportOnly:game==='th06'};
+    catalog.games[game]={revision:'test',descriptor:game+'.package.json'};
+    assert.equal(originalResourcesRequireImport(host,game),game==='th06');
+    assert.equal(canInstallGameData({siteManifest:host,releaseCatalog:catalog},game),game!=='th06');
+    assert.equal(requiresLocalGameData({siteManifest:host,releaseCatalog:catalog},game),game==='th06');
+  }
+  assert.equal(originalResourcesRequireImport(host,'th17'),true,'absent overrides inherit the shared restriction');
+  host.shared.resourceMode='import';
+  assert.equal(originalResourcesRequireImport(host,'th03'),true,'a per-game override cannot enable a fully offline import site');
+});
+
+test('an allowed th03 downloads through acquisition under a shared import-only default',async()=>{
+  await withFontAcquisition(async({acquisition,responses,metadataSnapshot,calls})=>{
+    const data=new Uint8Array([1,3,3,7]),digest=await sha256Hex(data);
+    const descriptor={schema:'eagler-touhou/package/1',game:'th03',revision:'allowed',
+      runtimeRequirement:{protocol:'eagler-touhou/1',target:'th03',dataFile:'original',dataLayout:PRODUCT_CONTENT.th03.dataLayout},
+      files:{original:{source:'games/th03/test.data',target:'/th03.data',bytes:data.length,sha256:digest,revision:'allowed'}},
+      base:{files:['original']},components:{}};
+    metadataSnapshot.siteManifest.shared.gameDataImportOnly=true;
+    metadataSnapshot.siteManifest.games.th03={gameDataImportOnly:false,
+      gameData:{path:'th03.data',bytes:data.length,sha256:digest,layout:PRODUCT_CONTENT.th03.dataLayout},music:{}};
+    metadataSnapshot.releaseCatalog={schema:'eagler-touhou/release-catalog/1',games:{th03:{revision:'allowed',descriptor:'th03.package.json'}}};
+    responses.set('https://launcher.invalid/th03.package.json',JSON.stringify(descriptor));
+    responses.set('https://launcher.invalid/games/th03/test.data',data);
+    const installation=createGameInstallation({acquisition,baseUrl:'https://launcher.invalid/',translate:key=>key});
+    assert.equal((await installation.plan('th03','original')).required[0].downloadable,true);
+    const result=await acquisition.acquire({productId:'th03',gameVersion:'original',music:'none',language:'ja'});
+    assert.equal(result.kind,'managed');assert.ok(result.generation.files.original.objectId);
+    assert.ok(calls.some(call=>call.url==='https://launcher.invalid/games/th03/test.data'));
+  },'hosted',true);
 });
 
 test('two downloaded songs survive launch handoff while the third download is blocked',async()=>{

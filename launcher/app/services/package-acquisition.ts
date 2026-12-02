@@ -235,7 +235,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
       // and never consult or install an original publication.
       const local = await deps.readCurrent(game, {gameVersion}); checkPreparationAbort(request.signal);
       if (local.generation) return installedResult(await repair(local, request), request);
-      if (metadataSnapshot.siteManifest?.shared.resourceMode === 'import' || metadataSnapshot.siteManifest?.shared.gameDataImportOnly) throw new GameDataAcquisitionError(t('package.importServerNoFiles'));
+      if (originalResourcesRequireImport(metadataSnapshot.siteManifest, game)) throw new GameDataAcquisitionError(t('package.importServerNoFiles'));
       try {
         request.onAcquisitionActivity?.(true);
         const publication = await getPublication(gameVersion, request.signal);
@@ -253,7 +253,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
     }
     // Development materializes the currently selected OGG before reusing current,
     // exactly as main does. Ordinary installed launches never await metadata.
-    if (metadataSnapshot.siteManifest?.profile === 'web-development' && !metadataSnapshot.siteManifest.shared.gameDataImportOnly) await installDevelopment(game, metadataSnapshot.siteManifest, request);
+    if (metadataSnapshot.siteManifest?.profile === 'web-development' && !originalResourcesRequireImport(metadataSnapshot.siteManifest, game)) await installDevelopment(game, metadataSnapshot.siteManifest, request);
     let installed = await deps.readCurrent(game, {gameVersion: request.gameVersion ?? "original"}); checkPreparationAbort(request.signal);
     if (installed.generation) {
       const legacyTh03 = game === 'th03' && isLegacyTh03(installed.generation.descriptor);
@@ -261,7 +261,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
         try {await metadata.initialize();} catch {checkPreparationAbort(request.signal);}
         metadataSnapshot = metadata.getSnapshot();
       }
-      const publishedRevision = metadataSnapshot.siteManifest?.shared.resourceMode === 'import' || metadataSnapshot.siteManifest?.shared.gameDataImportOnly
+      const publishedRevision = originalResourcesRequireImport(metadataSnapshot.siteManifest, game)
         ? undefined : metadataSnapshot.releaseCatalog?.games[game]?.revision;
       const pc98Update = isPC98(game) && !!publishedRevision && publishedRevision !== installed.generation.descriptor.revision;
       if (!legacyTh03 && !pc98Update) installed = await repair(installed, request);
@@ -278,7 +278,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
         const hostedLayout = metadataSnapshot.siteManifest?.games[game]?.gameData?.layout;
         const installedLayout = generation.descriptor.runtimeRequirement?.dataLayout;
         const incompatible = !!hostedLayout && !!installedLayout && hostedLayout !== installedLayout;
-        const published = metadataSnapshot.siteManifest?.shared.resourceMode === 'import' || metadataSnapshot.siteManifest?.shared.gameDataImportOnly
+        const published = originalResourcesRequireImport(metadataSnapshot.siteManifest, game)
           ? undefined : metadataSnapshot.releaseCatalog?.games[game];
         if (legacyTh03 || incompatible || pc98Update || (missingDisk && published && published.revision !== generation.descriptor.revision)) {
           if (!published) throw new GameDataAcquisitionError(t('package.incompatibleUpdateUnavailable'));
@@ -300,7 +300,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
         request.onAcquisitionActivity?.(true);
         try {
           progress(request, 'package.installingResources');
-          if (metadataSnapshot.siteManifest?.shared.gameDataImportOnly) throw new GameDataAcquisitionError(t('package.importServerNoFiles'));
+          if (originalResourcesRequireImport(metadataSnapshot.siteManifest, game)) throw new GameDataAcquisitionError(t('package.importServerNoFiles'));
           const publication = await getPublication(gameVersion, request.signal);
           if (!publication.catalog?.games[game]) throw new Error('游戏资源与当前版本不兼容，请更新游戏资源');
           const result = await installPublished(game, {...publication, gameVersion,
@@ -319,14 +319,14 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
       }
       }
       if (request.updateBeforePrepare) return installedResult(installed, request);
-      if (metadataSnapshot.siteManifest?.shared.gameDataImportOnly) return {kind:'managed',generation:installed.generation!,deferredUpdate:null};
+      if (originalResourcesRequireImport(metadataSnapshot.siteManifest, game)) return {kind:'managed',generation:installed.generation!,deferredUpdate:null};
       const published = metadataSnapshot.releaseCatalog?.games[game];
       return {kind:'managed', generation:installed.generation!,
         deferredUpdate: published?.revision === installed.generation!.descriptor.revision ? null : installed};
     }
     if (!metadataSnapshot.releaseCatalog) {try {await metadata.initialize();} catch {} checkPreparationAbort(request.signal); metadataSnapshot = metadata.getSnapshot();}
     const {siteManifest: host, releaseCatalog: catalog} = metadataSnapshot;
-    if (host?.shared.resourceMode !== 'import' && !host?.shared.gameDataImportOnly && catalog?.games[game]) {
+    if (host && !originalResourcesRequireImport(host, game) && catalog?.games[game]) {
       try {
         request.onAcquisitionActivity?.(true);
         progress(request, 'package.installingResources');
@@ -344,7 +344,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
     if (!host) throw new GameDataAcquisitionError(metadataSnapshot.releaseCatalogError
       ? t('package.remoteUnavailableNoLocal', {game: game, reason: preparationErrorText(metadataSnapshot.releaseCatalogError)})
       : t('package.releaseNotReadyNoLocal', {game: game}));
-    if (productRequiresImport(game) || host.shared.resourceMode === 'import' || host.shared.gameDataImportOnly) throw new GameDataAcquisitionError(t('package.importServerNoFiles'));
+    if (productRequiresImport(game) || originalResourcesRequireImport(host, game)) throw new GameDataAcquisitionError(t('package.importServerNoFiles'));
     if (host.shared.resourceMode === 'external') throw new GameDataAcquisitionError('外部游戏资源当前不可用，请检查网络 / CDN，或导入本地游戏包');
     if (PRODUCT_GAMES[game].dataProvider === 'retail-memory') {
       try {
@@ -365,7 +365,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
     let active = false;
     try {
       const generation = await deps.repairInstalled(installed, {
-        allowRemoteFile: id => !originalResourcesRequireImport(metadata.getSnapshot().siteManifest) || !originalResourceFileIds(installed.generation!.descriptor).includes(id),
+        allowRemoteFile: id => !originalResourcesRequireImport(metadata.getSnapshot().siteManifest, game) || !originalResourceFileIds(installed.generation!.descriptor).includes(id),
         getPublication: async () => {
           active = true;
           request.onAcquisitionActivity?.(true);
@@ -633,9 +633,9 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
   }
   async function installedResult(installed: CurrentPackageGeneration, request: AcquisitionRequest): Promise<PackageAcquisitionResult> {
     if (!installed.generation) throw new Error('Installed package is unavailable');
-    if (metadata.getSnapshot().siteManifest?.shared.gameDataImportOnly) return {kind:'managed',generation:installed.generation,deferredUpdate:null};
-    if (!request.updateBeforePrepare) return {kind: 'managed', generation: installed.generation, deferredUpdate: installed};
     const game = gameIdForProduct(request.productId);
+    if (originalResourcesRequireImport(metadata.getSnapshot().siteManifest, game)) return {kind:'managed',generation:installed.generation,deferredUpdate:null};
+    if (!request.updateBeforePrepare) return {kind: 'managed', generation: installed.generation, deferredUpdate: installed};
     if (!metadata.getSnapshot().releaseCatalog) {try {await metadata.initialize();} catch {}}
     checkPreparationAbort(request.signal);
     let publication: Awaited<ReturnType<typeof getPublication>>;
@@ -662,8 +662,8 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
     return {kind: 'managed', generation: installed.generation, deferredUpdate: null};
   }
   function startBackgroundUpdate(installed: CurrentPackageGeneration, request: AcquisitionRequest): Promise<void> {
-    if (metadata.getSnapshot().siteManifest?.shared.gameDataImportOnly) return Promise.resolve();
     const game = gameIdForProduct(request.productId);
+    if (originalResourcesRequireImport(metadata.getSnapshot().siteManifest, game)) return Promise.resolve();
     const existing = background.get(game); if (existing) return existing;
     if (!installed.generation) return Promise.resolve();
     const task = (async () => {
