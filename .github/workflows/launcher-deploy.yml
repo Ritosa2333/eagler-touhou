@@ -401,10 +401,31 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
           sparse-checkout-cone-mode: false
-          sparse-checkout: launcher/scripts/prepare-release-notes.mjs
+          sparse-checkout: |
+            launcher/scripts/prepare-release-notes.mjs
+            launcher/scripts/verify-published-runtime.mjs
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - uses: actions/download-artifact@v4
+        if: needs.plan.outputs.games != '[]'
+        with:
+          pattern: runtime-*
+          path: ${{ runner.temp }}/tested-games
+      - name: Check public game entries against the tested Runtime releases
+        if: needs.plan.outputs.games != '[]'
+        env:
+          GAMES: ${{ needs.plan.outputs.games }}
+        run: |
+          manifests=()
+          while IFS= read -r game; do
+            [[ $game =~ ^[a-z0-9]+$ ]]
+            root="$RUNNER_TEMP/tested-games/runtime-$game"
+            tar -xOzf "$root/runtime.tar.gz" release/runtime-release.json > "$root/runtime-release.json"
+            jq -e --arg game "$game" '.schema == "eagler-touhou/runtime-release/2" and (.games | keys == [$game])' "$root/runtime-release.json"
+            manifests+=("$root/runtime-release.json")
+          done < <(jq -r '.[]' <<< "$GAMES")
+          node launcher/scripts/verify-published-runtime.mjs https://touhouonline.com/ "${manifests[@]}"
       - name: Prepare notes for the verified release
         run: >-
           node launcher/scripts/prepare-release-notes.mjs
