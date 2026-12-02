@@ -61,7 +61,7 @@ th17 的旧宿主在游戏线程等待 250 ms 时停止补给。Windows 和 Linu
 
 玩家的 WebRTC DataChannel 需要兼容浏览器的 SCTP、DTLS 与 ICE 协议栈。libdatachannel 提供这一实现，其他兼容实现也可承载相同的应用消息。其 ICE 后端可选择 libjuice 或 libnice。libnice 本身负责 ICE，并引入 GLib 依赖，单独使用时还需接入 DTLS、SCTP 与 DataChannel 协商才能连接浏览器。后端选择按目标网络能力与交付成本验收，现有 libnice 混合平台结果见下表。[DataChannel 标准](https://www.rfc-editor.org/rfc/rfc8831.html) | [后端选项](https://github.com/paullouisageneau/libdatachannel/blob/master/BUILDING.md) | [libnice](https://libnice.freedesktop.org/)
 
-th14 的原生建连错误将信令连接关闭与等待超时合并到同一提示。一次本机双人测试在信令加入前返回标题，同一安装包的下一次测试完成结算与观战。归因需要同时核对两端和中继事件。[建连与退出记录](../../archive/native-platform-audit-20261130/README.md#th14-渲染接口与编译器)
+待开局记录由大厅中的原玩家席位持有，临时断网沿用已有重连宽限期。观战接入期限与玩家加载期限分别管理，玩家离房或双方返回后及时释放记录。[共用中继约定](../../services/relay/docs/protocol.md#等待室消息) | [Web 与原生慢启动验收](../../archive/native-platform-audit-20261130/README.md#th14-慢启动与中继清理)
 
 ### 运行包身份与兼容版本
 
