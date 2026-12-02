@@ -1649,6 +1649,7 @@ function finishRestartVote(room, run, status) {
   vote.status = status;
   vote.deadline = Date.now() + restartResultMs;
   vote.timer = setTimeout(() => {
+    if (run.restartVote !== vote) return;
     delete run.restartVote;
     if (room.runs.get(String(room.lobby.startSerial)) === run) broadcastLobby(room);
   }, restartResultMs).unref();
@@ -1664,7 +1665,9 @@ function handleRestartVote(room, clientId, seat, message) {
   if (seats?.[seat]?.clientId !== clientId) return;
 
   if (message.type === 'restart-request') {
-    if (run.restartVote) return;
+    const previous = run.restartVote;
+    if (previous?.status === 'voting' || previous?.status === 'countdown') return;
+    if (previous) clearTimeout(previous.timer);
     const vote = {
       id: randomUUID(),
       status: 'voting',

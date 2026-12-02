@@ -208,6 +208,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
   let resourceRetrySpectatorSerial = 0;
   let appliedStartSerial = 0;
   let pendingRestartSerial = 0;
+  let retryAfterResult: {id: string; serial: number; seat: number; socket: RoomSocket | null} | null = null;
   let spectatorRetryTimer: ReturnType<typeof setTimeout> | null = null;
   function cancelSpectatorRetry() {
     if (spectatorRetryTimer !== null) cancel(spectatorRetryTimer);
@@ -562,6 +563,15 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     }
     publish();
     if (state.preparation) reportProgress(state.preparation);
+    // Older Relays keep a terminal result for five seconds and discard requests during that interval.
+    const retry = retryAfterResult;
+    if (retry) {
+      const sameSeat = socket === retry.socket && state.startSerial === retry.serial && state.seat === retry.seat;
+      if (!sameSeat || !room.restartAvailable || normalized.restartVote?.id !== retry.id) {
+        retryAfterResult = null;
+        if (sameSeat && !normalized.restartVote) requestRestart(undefined, retry.serial);
+      }
+    }
     if (movementChanged && state.seat != null) void ensureMovementAllowed();
   }
   function connect(reconnecting = false) {
@@ -897,6 +907,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     state.roomSettingsOpen = false;
     state.startSerial = 0;
     pendingRestartSerial = 0;
+    retryAfterResult = null;
     restartVoteSupported = false;
     appliedStartSerial = 0;
     launchedSpectatorSerial = spectatorResumeSerial = resourceRetrySpectatorSerial = 0;
@@ -1477,12 +1488,15 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
     if (room?.restartFrom === serial - 1 && state.startSerial === serial &&
         (state.seat != null || state.spectatorRequested)) void launch(serial, true);
   }
-  function requestRestart(accept?: boolean, runtimeSerial = state.startSerial) {
+  function requestRestart(accept?: boolean, runtimeSerial = state.startSerial, voteId?: string) {
     if (!room?.restartAvailable || !state.connected || state.seat == null ||
         state.spectatorRequested || state.launchBusy || !ports.isLaunched() || runtimeSerial !== state.startSerial) return;
     const serial = state.startSerial, vote = room.restartVote;
-    if (accept === undefined && !vote) send({type: 'restart-request', serial});
-    else if (typeof accept === 'boolean' && vote?.status === 'voting' && !vote.accepted.includes(state.seat))
+    if (accept === undefined) {
+      if (vote?.status === 'voting' || vote?.status === 'countdown') return;
+      if (vote && retryAfterResult?.id === vote.id && retryAfterResult.socket === socket) return;
+      if (send({type: 'restart-request', serial}) && vote) retryAfterResult = {id: vote.id, serial, seat: state.seat, socket};
+    } else if (typeof accept === 'boolean' && vote?.status === 'voting' && (voteId === undefined || voteId === vote.id) && !vote.accepted.includes(state.seat))
       send({type: 'restart-vote', serial, id: vote.id, accept});
   }
   async function launch(startSerial?: number, restarting = false) {

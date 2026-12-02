@@ -700,10 +700,31 @@ test('the room opens a restart vote, submits consent, and launches the authorize
   const vote = {id: 'b5fb122b-6d20-4e6f-a43a-62d381ee52b5', status: 'voting', accepted: [], remainingMs: 20_000};
   await send({type: 'state', room: {...running, restartVote: vote}});
   const options = {vote, deadline: Date.now() + vote.remainingMs, playerCount: 2, localSeat: 0, canVote: true,
-    onVote: f.service.requestRestart};
+    onRequest: () => f.service.requestRestart(),
+    onVote: (accept, id) => f.service.requestRestart(accept, 1, id)};
   const overlay = await mount(owners.RoomRestartVote, options);
   await act(() => [...overlay.container.querySelectorAll('button')].find(button => button.textContent === 'Agree').click());
   assert.deepEqual(f.socket.sent.at(-1), {type: 'restart-vote', serial: 1, id: vote.id, accept: true});
+  const rejected = {...vote, status: 'rejected', remainingMs: 5000};
+  await send({type: 'state', room: {...running, restartVote: rejected}});
+  await overlay.update({vote: rejected});
+  await act(() => overlay.container.querySelector('button').click());
+  assert.deepEqual(f.socket.sent.at(-1), {type: 'restart-request', serial: 1});
+  const requests = () => f.socket.sent.filter(message => message.type === 'restart-request').length;
+  const sentDuringResult = requests();
+  await send({type: 'state', room: {...running, restartVote: rejected}});
+  assert.equal(requests(), sentDuringResult);
+  await send({type: 'state', room: running});
+  await send({type: 'state', room: running});
+  assert.equal(requests(), sentDuringResult + 1);
+  const next = {...vote, id: '02c84dfc-0deb-4a62-a100-3fa49931eb00'};
+  await send({type: 'state', room: {...running, restartVote: next}});
+  const count = f.socket.sent.length;
+  f.service.requestRestart(false, 1, vote.id);
+  assert.equal(f.socket.sent.length, count);
+  await overlay.update({vote: next});
+  await act(() => [...overlay.container.querySelectorAll('button')].find(button => button.textContent === 'Decline').click());
+  assert.deepEqual(f.socket.sent.at(-1), {type: 'restart-vote', serial: 1, id: next.id, accept: false});
   await overlay.update({localSeat: null});
   assert.equal(overlay.container.querySelectorAll('button').length, 0);
 

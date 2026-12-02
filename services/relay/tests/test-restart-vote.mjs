@@ -137,11 +137,16 @@ test('restart votes use the current roster, preserve settings, and start one new
   sendVote(players[1], initial.id, false);
   await spectator.wait(message => message.room?.restartVote?.status === 'rejected');
   for (const client of [...players, spectator]) client.messages.length = 0;
-  await players[0].wait(stateWithoutVote);
 
   players[1].send({type: 'restart-request', serial: 1});
   const next = (await players[0].wait(pendingVote)).room.restartVote;
   assert.notEqual(next.id, initial.id);
+  sendVote(players[1], initial.id, false);
+  connections[1].signal.send({type: 'restart-request'});
+  await connections[1].signal.barrier();
+  // A replacement stays open beyond the previous result's display timeout.
+  await delay(5100);
+  assert.equal(players[0].messages.some(stateWithoutVote), false);
   for (const client of players) sendVote(client, next.id, true);
   const countdown = await spectator.wait(message => message.room?.restartVote?.status === 'countdown');
   assert.equal(countdown.room.startSerial, 1);

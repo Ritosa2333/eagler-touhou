@@ -3,13 +3,14 @@ import type {MultiplayerRestartVote} from '../../../src/launcher/multiplayer-lob
 import {useLocale} from '../../i18n';
 import {Button} from '../../ui/controls';
 
-export function RoomRestartVote({vote, deadline, playerCount, localSeat, canVote, onVote}: {
+export function RoomRestartVote({vote, deadline, playerCount, localSeat, canVote, onRequest, onVote}: {
   vote: MultiplayerRestartVote;
   deadline: number;
   playerCount: number;
   localSeat: number | null;
   canVote: boolean;
-  onVote(accept: boolean): void;
+  onRequest(): void;
+  onVote(accept: boolean, id: string): void;
 }) {
   const {t} = useLocale();
   const timed = vote.status === 'voting' || vote.status === 'countdown';
@@ -31,10 +32,12 @@ export function RoomRestartVote({vote, deadline, playerCount, localSeat, canVote
     <span role="status">{status}</span>
     {vote.status === 'voting' && <div className="room-restart-vote-actions">
       {localSeat !== null && !voted && <>
-        <Button size="sm" type="button" disabled={!canVote || !seconds} onClick={()=>onVote(false)}>{t('room.restartReject')}</Button>
-        <Button variant="primary" size="sm" type="button" disabled={!canVote || !seconds} onClick={()=>onVote(true)}>{t('room.restartAccept')}</Button>
+        <Button size="sm" type="button" disabled={!canVote || !seconds} onClick={()=>onVote(false, vote.id)}>{t('room.restartReject')}</Button>
+        <Button variant="primary" size="sm" type="button" disabled={!canVote || !seconds} onClick={()=>onVote(true, vote.id)}>{t('room.restartAccept')}</Button>
       </>}
       <span aria-hidden="true">{seconds}s</span>
     </div>}
+    {!timed && localSeat !== null && canVote &&
+      <Button size="sm" type="button" onClick={onRequest}>{t('room.restartRequest')}</Button>}
   </section>;
 }

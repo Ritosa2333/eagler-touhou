@@ -100,6 +100,8 @@ body:has(#player.room-workspace) :is(.ui-kit-select-content,.ui-menu)[data-ui-su
 .room-restart-vote-actions{display:flex;align-items:center;gap:8px}
 .room-restart-vote-actions>span{margin-inline-start:auto;font-variant-numeric:tabular-nums}
 .room-restart-fullscreen{position:absolute;z-index:3;bottom:max(12px,env(safe-area-inset-bottom));left:max(12px,env(safe-area-inset-left));display:grid;place-items:center;width:44px;height:44px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--kit-card);color:var(--paper);pointer-events:auto}
+#player>.room-restart-vote,#player>.room-restart-fullscreen{z-index:41}
+@media(pointer:coarse){.room-restart-vote button{min-width:44px;min-height:44px;touch-action:manipulation}}
 .room-restart-fullscreen svg{width:22px;height:22px}
 /* Grouped form reuses MainSelect, RoomTiming, RoomChoiceGroup and OptionSwitch. */
 #mpRoomView.room-workspace-view .room-grouped-settings{display:block!important;position:static!important;padding:0!important;background:none!important;border:0!important}
