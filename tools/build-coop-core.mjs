@@ -14,7 +14,7 @@ const run=(exe,args,cwd,capture=false)=>new Promise((accept,reject)=>{const ch=s
 const version=await run(python,[emcc,'--version'],normal,true);if(!version.includes('4.0.22'))throw Error('requires Emscripten 4.0.22');
 const base=describeCoreInputs(),headers=Object.entries(base.sourceFiles).filter(([k])=>!k.endsWith('.cpp'));
 const shared=['-std=c++20','-O2','-fno-fast-math','-ffp-contract=off','-fexceptions','-I'+join(normal,'src')];
-const patchFiles=['world-coop.patch','replay-presentation.patch'].map(name=>join(mp,'native',name));
+const patchFiles=['world-coop.patch'].map(name=>join(mp,'native',name));
 const patches=await Promise.all(patchFiles.map(async file=>(await readFile(file,'utf8')).replaceAll('\r\n','\n')));
 const overlayText=patches.join('\n');
 // Every projected header can affect common translation units and their cache keys.
