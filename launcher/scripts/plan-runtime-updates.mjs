@@ -1,9 +1,10 @@
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 
-const [base, head] = process.argv.slice(2);
-if (process.argv.length !== 4 || ![base, head].every(value => /^[a-f0-9]{40}$/.test(value ?? ""))) {
-  throw new Error("Usage: node launcher/scripts/plan-runtime-updates.mjs BASE_COMMIT CANDIDATE_COMMIT");
+const [base, head, siteManifestFile, releaseManifestFile] = process.argv.slice(2);
+if (![4, 6].includes(process.argv.length) || ![base, head].every(value => /^[a-f0-9]{40}$/.test(value ?? ""))) {
+  throw new Error("Usage: node launcher/scripts/plan-runtime-updates.mjs BASE_COMMIT CANDIDATE_COMMIT [DEPLOYED_SITE_MANIFEST RELEASE_MANIFEST]");
 }
 
 const git = (...args) => execFileSync("git", args, { encoding: "utf8", cwd: new URL("../../", import.meta.url) });
@@ -46,12 +47,32 @@ const contentPackagingChanged = paths.some(path => [
 const removedGames = Object.keys(previousCatalog.PRODUCT_GAMES)
   .filter(game => !Object.hasOwn(nextCatalog.PRODUCT_GAMES, game));
 const updates = [];
+const publishedGames = siteManifestFile ? JSON.parse(readFileSync(siteManifestFile, "utf8")).games : {};
+const releasedFiles = new Set(releaseManifestFile
+  ? JSON.parse(readFileSync(releaseManifestFile, "utf8")).files.map(file => file.path)
+  : []);
+function isPublishedRuntime(entry) {
+  return typeof entry === "string" && releasedFiles.has(entry.split("?")[0].replace(/^\.\//, ""));
+}
+function resourcePolicy(product) {
+  if (!product) return null;
+  const {testOnly, buildOptIn, ...policy} = product;
+  return policy;
+}
 
 for (const [game, product] of Object.entries(nextCatalog.PRODUCT_GAMES)) {
   const previous = previousConfig.games[game], next = nextConfig.games[game];
   if (!next && !product.importOnly) throw new Error(`${game}: missing Runtime build definition`);
   const gameConfigChanged = !isDeepStrictEqual(previous, next);
-  const productChanged = !isDeepStrictEqual(previousCatalog.PRODUCT_GAMES[game], product);
+  const previousProduct = previousCatalog.PRODUCT_GAMES[game];
+  // Once both required variants are published, changing Launcher visibility
+  // or the default build selection only requires a frontend refresh.
+  const published = publishedGames[game];
+  const variantsPublished = isPublishedRuntime(published?.runtime) &&
+    (!product.multiplayerRuntime || isPublishedRuntime(published.multiplayerRuntime));
+  const productChanged = variantsPublished
+    ? !isDeepStrictEqual(resourcePolicy(previousProduct), resourcePolicy(product))
+    : !isDeepStrictEqual(previousProduct, product);
   const ownerChanged = Object.values(next?.variants ?? {}).some(variant => {
     const owner = variant.workspaceRepository ?? next.workspaceRepository;
     const path = nextWorkspace[owner];

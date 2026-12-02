@@ -718,8 +718,6 @@ export const PRODUCT_GAMES = Object.freeze({
         features: Object.freeze({ thprac: true, languages: true, focusHitbox: false }),
     }),
     th14: Object.freeze({
-        testOnly: true,
-        buildOptIn: true,
         number: "14",
         title: "東方輝針城",
         subtitle: "Double Dealing Character",
