@@ -37165,5 +37165,50 @@
       ]
     ],
     "actualDevice": "Windows WASAPI, ordinary th17, game music volume set to zero, five pause/resume/reopen cycles. Listening quality and device loss not measured."
+  },
+  "th14SharedSourceReceive": {
+    "date": "2026-12-03",
+    "evidence": "native-th14-source-receive-evidence.zip",
+    "sha256": "20fc24cf290ce40f89acb1e239735c9e643ef1c5b9f765684f33200c1c710426",
+    "archiveMembers": 235,
+    "sourceCommitsReviewed": 15,
+    "normalOnlyCommitsAfterMerge": 0,
+    "nativeCompiler": "g++.exe (Rev7, Built by MSYS2 project) 16.2.0",
+    "nativeEntrySha256": "28948d01c96d74585779511b7a0816b81c040854b45a633bf2d0784bd34b511f",
+    "webWasmSha256": "8f47a1ce3eac1b9118196293a16ec0a62cee5427af5c7ae6357a26c40e76ba18",
+    "nativeRetailReplayActiveRows": 82778,
+    "nativePaced": {
+      "activeDisplaySamples": 2408,
+      "p95Ms": 3.0153,
+      "p99Ms": 3.9381,
+      "maxMs": 13.3946,
+      "atLeast16_67Ms": 0,
+      "longestConsecutive": 0
+    },
+    "nativeRoomExitCodes": [
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0
+      ]
+    ],
+    "webConfirmedStates": [
+      1804,
+      1807,
+      2365
+    ],
+    "webWorkerCreations": 0,
+    "scopeGaps": [
+      "No current Linux full rebuild in this round",
+      "No mixed native/Web player room in this round",
+      "Practice UI operation, GPU preservation/download and key-monitor interactions need direct UI acceptance",
+      "Dummy audio is not a listening test",
+      "Natural native spectator completed cold loading after gameover; this case validates terminal catch-up",
+      "Paced sample covers the selected recording, not all gameplay or historical presentation outliers"
+    ]
   }
 }
