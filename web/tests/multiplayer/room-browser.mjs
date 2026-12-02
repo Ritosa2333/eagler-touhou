@@ -16,6 +16,14 @@ const verifySpectators=process.argv.includes('--spectator');
 assert.ok(!verifySpectators||throughStageTwo&&!throughStageThree,'Spectator fixture crosses the Stage 2 boundary');
 const fixtureStage=Number(process.env.TH17_ROOM_STORY_STAGE||0);
 assert.ok(Number.isInteger(fixtureStage)&&fixtureStage>=0&&fixtureStage<=6);
+const fixtureCancelFrame=Number(process.env.TH17_ROOM_CANCEL_FRAME||0);
+assert.ok(Number.isSafeInteger(fixtureCancelFrame)&&fixtureCancelFrame>=0&&fixtureCancelFrame<0xffffffff);
+const fixtureCancelEnd=Number(process.env.TH17_ROOM_CANCEL_END??fixtureCancelFrame);
+const fixtureCancelMinimum=Number(process.env.TH17_ROOM_CANCEL_MIN_ACTIVE??0);
+assert.ok(Number.isSafeInteger(fixtureCancelEnd)&&fixtureCancelEnd>=fixtureCancelFrame&&fixtureCancelEnd<0xffffffff);
+assert.ok(Number.isSafeInteger(fixtureCancelMinimum)&&fixtureCancelMinimum>=0&&fixtureCancelMinimum<=2000);
+if(fixtureCancelMinimum||fixtureCancelEnd!==fixtureCancelFrame)
+ assert.ok(fixtureCancelFrame>0&&fixtureCancelMinimum>0,'A cancellation window needs a starting frame and a minimum active bullet count');
 const storyBulletFloor=Number(process.env.TH17_ROOM_STORY_BULLET_FLOOR||0);
 const storyBulletFrames=Number(process.env.TH17_ROOM_STORY_BULLET_FRAMES||0);
 const storySpellFrames=Number(process.env.TH17_ROOM_STORY_SPELL_FRAMES||0);
@@ -36,10 +44,19 @@ const independent=process.argv.includes('--independent-pages');
 const cpuProfile=process.argv.includes('--cpu-profile');
 const traceGaps=process.argv.includes('--trace-gaps');
 const tracePhases=process.argv.includes('--trace-phases');
+const traceRefresh=process.argv.includes('--trace-refresh');
 assert.ok(!tracePhases||traceGaps,'Phase timing requires gap tracing');
 const touchComparison=process.argv.includes('--touch-comparison');
 const touchDrag=touchComparison||process.argv.includes('--touch-drag');
-const touchWindow=touchComparison?{keyboard:480,start:960,end:3500}:{keyboard:600,start:600,end:1800};
+const predictTouch=process.argv.includes('--predict-touch');
+const budgetTouch=process.argv.includes('--budget-touch');
+assert.ok(!(predictTouch&&budgetTouch),'Choose one touch prediction policy');
+assert.ok(!(predictTouch||budgetTouch)||touchDrag&&rollback,'Touch prediction requires a rollback drag run');
+assert.ok(!traceRefresh||touchDrag,'Refresh tracing requires a touch window');
+const dragStart=Number(process.env.TH17_ROOM_TOUCH_START??600);
+const dragEnd=Number(process.env.TH17_ROOM_TOUCH_END??1800);
+assert.ok(Number.isSafeInteger(dragStart)&&Number.isSafeInteger(dragEnd)&&dragStart>=121&&dragEnd-dragStart>500);
+const touchWindow=touchComparison?{keyboard:480,start:960,end:3500}:{keyboard:dragStart,start:dragStart,end:dragEnd};
 const symmetricDelay=process.argv.includes('--symmetric-delay');
 const touchSeat=Number(process.env.TH17_ROOM_TOUCH_SEAT??1);
 const touchSeats=process.env.TH17_ROOM_TOUCH_SEATS?.split(',').map(Number)??[touchSeat];
@@ -76,8 +93,13 @@ const minimumSamples=Number(process.env.TH17_ROOM_SAMPLES||(touchComparison?3850
 const extendedTarget=Number(process.env.TH17_ROOM_TICKS||(extraFinale?39000:extraBoss?15000:12000));
 const delayMs=Number(process.env.TH17_ROOM_DELAY_MS||110);
 const jitterMs=Number(process.env.TH17_ROOM_JITTER_MS||0);
+const injectDelay=rollback&&(delayMs>0||jitterMs>0);
 const cpuThrottle=Number(process.env.TH17_ROOM_CPU_THROTTLE||1);
 const manifest=JSON.parse(await readFile(resolve(runtime,'manifest.json'),'utf8'));
+if(predictTouch||budgetTouch)assert.ok(manifest.features.roomBenchmark,'Touch prediction requires the benchmark runtime');
+const liveExtra=touchDrag&&!denseExtra&&difficulty===4&&manifest.features.roomBenchmark;
+const recordDrawWork=touchDrag&&tracePhases&&manifest.features.roomBenchmark;
+if(fixtureCancelFrame)assert.ok(manifest.features.roomBenchmark,'Cancellation fixture requires the benchmark runtime');
 if(fixtureStage)assert.ok(manifest.features.roomBenchmark&&difficulty!==4&&!throughStageTwo,
  'Direct story entry requires the story benchmark build');
 const directInput=touchDrag&&!!JSON.parse(await readFile(resolve(runtime,'runtime-files.json'),'utf8')).files['direct-input-bridge.mjs'];
@@ -92,7 +114,10 @@ const baselineBoss=baseline?.reports[0]?.bossPatterns?.find(pattern=>pattern.spe
 const baselineBossStart=baseline?.reports[0]?.bossPatterns?.find(pattern=>pattern.boss===baselineBoss)?.first;
 const fourthSpell=baseline?.reports[0]?.bossPatterns?.find(pattern=>pattern.boss===baselineBoss&&pattern.spell===94);
 const lateStart=fourthSpell?fourthSpell.last+1:15000;
-const cpuWarmupThrough=extraFinale?9000:extraBoss&&baselineBossStart?Math.max(0,baselineBossStart-1500):0;
+const defaultWarmup=extraFinale?9000:extraBoss&&baselineBossStart?Math.max(0,baselineBossStart-1500):0;
+const cpuWarmupThrough=Number(process.env.TH17_ROOM_CPU_WARMUP_THROUGH??defaultWarmup);
+assert.ok(Number.isSafeInteger(cpuWarmupThrough)&&cpuWarmupThrough>=0);
+if(touchDrag)assert.ok(cpuWarmupThrough<touchWindow.start,'CPU throttling starts before the first measured drag');
 let finaleSamples;
 function compareMemory(previous,current,start=0){
  const key=row=>[row[0],row[1],row[2],row[4],row[5]].join('/');
@@ -117,7 +142,7 @@ const assets={
 };
 const musicResources=[];
 const storyMusic=Array.from({length:Math.max(throughStageThree?3:2,fixtureStage)*2},(_,i)=>'th17_'+String(i+3).padStart(2,'0'));
-if(musicDirectory)for(const name of ['th17_01',...storyMusic,'th128_08']){
+if(musicDirectory)for(const name of ['th17_01',...storyMusic,...(difficulty===4?['th17_17','th17_18']:[]),'th128_08']){
  const path='/music/'+name+'.ogg';
  assets[path]=await readFile(resolve(musicDirectory,name+'.ogg'));
  musicResources.push({path,url:path});
@@ -221,6 +246,30 @@ try{
    netplayUrl:endpoint+new URLSearchParams({room,run:String(start.serial),member:room+'-private-'+seat}),
   }));
   const contexts=await Promise.all(Array.from({length:independent?seats:1},()=>browser.newContext({viewport:{width:independent?640:seats*640,height:480}})));
+  if(traceRefresh)await Promise.all(contexts.map(context=>context.addInitScript(()=>{
+   const request=window.requestAnimationFrame.bind(window),wrapped=new WeakMap();
+   window.requestAnimationFrame=callback=>{
+    // Emscripten's animation-frame loop registers the same named callback
+    // on each refresh. Other callers keep their original callbacks.
+    if(callback.name!=='tick')return request(callback);
+    let measured=wrapped.get(callback);
+    if(!measured){
+     measured=stamp=>{
+      const trace=globalThis.th17Refresh;
+      if(!trace?.dragging)return callback(stamp);
+      const row=[stamp,performance.now(),0,0,0,0,0,0];
+      trace.current=row;
+      try{return callback(stamp);}finally{
+       row[2]=performance.now();
+       trace.current=null;
+       trace.rows.push(row);
+      }
+     };
+     wrapped.set(callback,measured);
+    }
+    return request(measured);
+   };
+  })));
   if(glTrace)await Promise.all(contexts.map(context=>context.addInitScript(()=>{
    globalThis.__th17GlCalls={};
    for(const name of ['enableVertexAttribArray','vertexAttribDivisor','vertexAttribPointer','drawArraysInstanced']){
@@ -276,15 +325,23 @@ try{
     await pageFor(seat).evaluate(seat=>addRuntime(seat),seat);
     await pageFor(seat).waitForFunction(epoch=>ready.has(epoch),seat+1,{timeout:45000});
    }
-   if(fixtureStage)for(const frame of pages.flatMap(current=>current.frames().filter(frame=>frame.url().includes('/runtime/'))))
-    await frame.evaluate(stage=>{
+   if(fixtureStage||liveExtra||fixtureCancelFrame||predictTouch||budgetTouch)for(const frame of pages.flatMap(current=>current.frames().filter(frame=>frame.url().includes('/runtime/'))))
+    await frame.evaluate(({stage,liveExtra,cancelFrame,cancelEnd,cancelMinimum,predictTouch,budgetTouch,touchWindow})=>{
      const open=Module._th17_room_open;
      Module._th17_room_open=(...args)=>{
       const ok=open(...args);
-      if(ok&&!Module._th17_room_fixture_story_stage(stage))throw Error('Could not select benchmark story stage');
+      if(ok&&stage&&!Module._th17_room_fixture_story_stage(stage))throw Error('Could not select benchmark story stage');
+      if(ok&&liveExtra&&!Module._th17_room_fixture_live_extra())throw Error('Could not enable Extra touch input');
+      if(ok&&(predictTouch||budgetTouch)&&!Module._th17_room_fixture_predict_touch(touchWindow.start,touchWindow.end,+budgetTouch))
+       throw Error('Could not schedule touch prediction');
+      if(ok&&cancelFrame){
+       const scheduled=cancelMinimum?Module._th17_room_fixture_cancel_between(cancelFrame,cancelEnd,cancelMinimum):
+        Module._th17_room_fixture_cancel_at(cancelFrame);
+       if(!scheduled)throw Error('Could not schedule bullet cancellation');
+      }
       return ok;
      };
-    },fixtureStage);
+    },{stage:fixtureStage,liveExtra,cancelFrame:fixtureCancelFrame,cancelEnd:fixtureCancelEnd,cancelMinimum:fixtureCancelMinimum,predictTouch,budgetTouch,touchWindow});
    if(independent)await Promise.all(pages.map((current,seat)=>current.evaluate(seat=>startRuntime(seat),seat)));
    else await page.evaluate(seats=>Promise.all(Array.from({length:seats},(_,seat)=>startRuntime(seat))),seats);
    if(musicDirectory)await Promise.all(Array.from({length:seats},async(_,seat)=>{
@@ -326,7 +383,7 @@ try{
     },1000/120);
    },{seat:touchSeat,touchWindow,touchComparison,stagger:touchSeats.length>1?1:0});
    for(const [seat,frame] of frames.entries()){
-    await frame.evaluate(({seat,rollback,extended,throughStageTwo,storyStage,fixtureStage,storyBulletFloor,denseExtra,extraBoss,extraFinale,storyTiming,traceGaps,tracePhases,verifyTransfer,verifyGhost,challenge,touchDrag,touchSeats,touchWindow,symmetricDelay,observeDisplay})=>{
+    await frame.evaluate(({seat,rollback,extended,throughStageTwo,storyStage,fixtureStage,storyBulletFloor,denseExtra,extraBoss,extraFinale,storyTiming,injectDelay,traceGaps,tracePhases,traceRefresh,verifyTransfer,verifyGhost,challenge,touchDrag,touchSeats,touchWindow,symmetricDelay,observeDisplay,recordDrawWork,fixtureCancelFrame})=>{
      const callback=Module.onGameFrame;
      if(traceGaps&&!Module._th17_room_wait_state)throw Error('Gap trace requires a runtime with room wait state');
      globalThis.stopRoomMeasurement=()=>{Module.onGameFrame=callback;};
@@ -371,7 +428,7 @@ try{
      }
      if(globalThis.__th17GlCalls)globalThis.__th17GlCalls={};
      const optimized=typeof Module._th17_room_trace==='function';
-     const storyStatusSize=fixtureStage?Module._th17_room_benchmark_story_status_size?.():0;
+     const storyStatusSize=fixtureStage||fixtureCancelFrame?Module._th17_room_benchmark_story_status_size?.():0;
      Module._th17_room_trace?.(1);
      if(tracePhases&&!Module._th17_room_phase_costs)throw Error('Phase timing requires a runtime with room phase costs');
      if(tracePhases){
@@ -405,6 +462,7 @@ try{
      globalThis.storyTimeline={};
      globalThis.touchPresentIntervals=new Map();
      globalThis.touchCosts={};
+     if(traceRefresh)globalThis.th17Refresh={dragging:false,current:null,rows:[]};
      globalThis.touchLayoutReads=0;
      if(touchDrag){
       const measure=Module.canvas.getBoundingClientRect.bind(Module.canvas);
@@ -417,7 +475,14 @@ try{
      let repairStreak=0,repairSegment;
      diagnostics.repairWaits={};
      let previousCosts=Array(10).fill(0);
-     Module.onGameFrame=(ok,time,ticks,presented)=>{
+     const renderCounters=()=>{
+      const draw=Module._th17_room_benchmark_draw()>>>2;
+      const stats=Module._th17_room_benchmark_renderer()>>>2;
+      return [Module.HEAPU32[draw+1],Module.HEAPU32[draw+3],Module.HEAPU32[stats],Module.HEAPU32[stats+1]];
+     };
+     let previousDraw=recordDrawWork?renderCounters():null;
+     globalThis.drawWork=recordDrawWork?[]:undefined;
+     Module.onGameFrame=(ok,time,ticks,presented,submitted)=>{
       const shellStart=tracePhases?performance.now():0;
       callback(ok,time,ticks,presented);
       const shellMs=tracePhases?performance.now()-shellStart:0;
@@ -436,6 +501,14 @@ try{
       const phasePointer=tracePhases?Module._th17_room_phase_costs(1)>>>2:0;
       const touchPhase=n<touchWindow.keyboard?'stationary':n<touchWindow.start?'keyboard':
        n<touchWindow.end?'dragging':'released';
+      if(traceRefresh){
+       const trace=globalThis.th17Refresh;
+       trace.dragging=touchPhase==='dragging';
+       const row=trace.current;
+       if(row){
+        row[3]=n;row[4]=ticks;row[5]=presented;row[6]=waitState;row[7]=submitted;
+       }
+      }
       const stage=storyState?.[3];
       if(n>120)displayPhase=touchDrag?touchPhase:stage?'stage'+stage:undefined;
       displaySegment=observeDisplay&&!touchDrag&&fixtureStage&&stage===fixtureStage&&n>120?displayPhase+'/'+segment:undefined;
@@ -500,9 +573,23 @@ try{
         if(pendingCallbacks.length<120)pendingCallbacks.push(timing);
         if(tracePhases&&time>1000/60)roomPhaseTrace.slow.push({...timing,end:now,stageClock:samples.get(recorded)?.[4]});
        }
+       if(recordDrawWork){
+        const draw=renderCounters();
+        const delta=draw.map((value,index)=>(value-previousDraw[index])>>>0);
+        if(touchPhase==='dragging'&&(presented||ticks||delta[0]||delta[1])){
+         const a=Module.HEAPU32;
+         drawWork.push([n,committed,submitted||now,presented,ticks,time,delta[0],delta[1],
+          a[phasePointer+4],a[phasePointer+7],a[phasePointer+1],a[phasePointer+2],bullets,
+          a[phasePointer+9],delta[2],delta[3]]);
+        }
+        previousDraw=draw;
+       }
        if(presented){
+        // Benchmark builds sample immediately after the actual canvas
+        // commit, before PCM pumping, cleanup and the host frame callback.
+        const submitTime=submitted||now;
         if(diagnostics.lastPresent){
-         const gap=now-diagnostics.lastPresent;
+         const gap=submitTime-diagnostics.lastPresent;
          presentIntervals.push(gap);
          if(traceGaps)presentFrames.push(n);
          if(touchDrag){
@@ -527,7 +614,7 @@ try{
          }
         }
         if(traceGaps){pendingCallbacks=[];pendingCallbackMs=0;maxCallbackStartGapMs=0;boundaryWaitCallbacks=0;}
-        diagnostics.lastPresent=now;
+        diagnostics.lastPresent=submitTime;
        }
       }
       if(n>120&&(ticks||resimulated>diagnostics.resimulated)&&(!denseExtra||phase===1)){
@@ -563,7 +650,7 @@ try{
       diagnostics.corrections=corrections;diagnostics.resimulated=resimulated;
       diagnostics.combatCorrections=combatCorrections;diagnostics.spellCorrections=spellCorrections;
       diagnostics.maxPrediction=Math.max(diagnostics.maxPrediction,n-committed);
-      globalThis.delayInput=rollback&&(symmetricDelay||seat===1)&&n>=115;
+      globalThis.delayInput=injectDelay&&(symmetricDelay||seat===1)&&n>=115;
       for(let number=Math.max(recorded+1,committed-15);number<=committed;number++){
        const p=Module._th17_room_confirmed(number)>>>2;
        const words=Array.from(Module.HEAPU32.subarray(p,p+(storyStatusSize||(challenge?54:verifyGhost?44:extraBoss?43:optimized?39:38))));
@@ -588,13 +675,13 @@ try{
       diagnostics.phase=phase;
       if(extraBoss)return;
       if(verifyTransfer)Module._th17_key(42,+(seat===0&&n>=75&&n<105&&(n-75)%6<3));
-      const centerGuest=extended&&seat===1&&n>=900&&n<952;
+      const centerGuest=extended&&seat===1&&n>=900&&n<952&&(!touchDrag||!touchSeats.includes(seat));
       const keyboardDodge=fixtureStage||storyStage===3&&stage===3;
       const reserve=(throughStageTwo||denseExtra)&&seat===1&&n>=1500&&!keyboardDodge;
       const touchControlled=touchDrag&&touchSeats.includes(seat);
       const moveGuest=seat===1&&n>=600&&!centerGuest&&!reserve&&!touchControlled||
        touchControlled&&touchPhase==='keyboard';
-      const move=moveGuest||keyboardDodge&&seat===0||fixtureStage&&seat===2;
+      const move=(moveGuest||keyboardDodge&&seat===0||fixtureStage&&seat===2)&&(!touchControlled||touchPhase!=='dragging');
       const dodgeOffset=seat===2?6:seat*16;
       const dodge=(n+(fixtureStage?dodgeOffset:0))%96;
       Module._th17_key(205,+(seat===1&&n>=120&&n<170||move&&dodge<12||extended&&seat===0&&n>=300&&n<350));
@@ -605,7 +692,7 @@ try{
       Module._th17_key(45,+(seat===1&&n>=185&&n<193||extended&&n>=1800&&(n+seat*420)%840<9||
        denseExtra&&n>=1500&&(n+seat*420)%720<9));
      };
-    },{seat,rollback,extended,throughStageTwo,storyStage,fixtureStage,storyBulletFloor,denseExtra,extraBoss,extraFinale,traceGaps,tracePhases,verifyTransfer,verifyGhost,challenge,touchDrag,touchSeats,touchWindow,symmetricDelay,observeDisplay,storyTiming:checkPresentation&&difficulty!==4});
+    },{seat,rollback,extended,throughStageTwo,storyStage,fixtureStage,storyBulletFloor,denseExtra,extraBoss,extraFinale,traceGaps,tracePhases,traceRefresh,verifyTransfer,verifyGhost,challenge,touchDrag,touchSeats,touchWindow,symmetricDelay,observeDisplay,recordDrawWork,fixtureCancelFrame,injectDelay,storyTiming:checkPresentation});
    }
    const viewers=[];
    let matchedOpening=false;
@@ -660,7 +747,8 @@ try{
    let frontier=0,progressAt=Date.now(),coverageFailure;
    let cutoff=extendedTarget;
    const sampleTimeout=fixtureStage?Math.max(300000,minimumSamples*80):
-    extraFinale?1500000:extraBoss||throughStageThree?900000:throughStageTwo?540000:extended||denseExtra?300000:90000*cpuThrottle;
+    extraFinale?1500000:extraBoss||throughStageThree?900000:throughStageTwo?540000:
+     touchDrag&&minimumSamples>3000?Math.max(360000,minimumSamples*50):extended||denseExtra?300000:90000*cpuThrottle;
    try{await wait(async()=>{
     assert.deepEqual(errors,[]);
     const failures=(await Promise.all(pages.map(current=>current.evaluate(()=>events.filter(e=>e.event==='error'))))).flat();
@@ -704,6 +792,7 @@ try{
     }else if(Date.now()-progressAt>20000)throw Error('Room stopped confirming input: '+JSON.stringify(status));
     if(throughStageTwo&&status.every(item=>item.diagnostics.phase===2))
      throw Error('The fixture reached the pause or game-over menu before the story sample was complete');
+    if(fixtureCancelFrame&&current<=fixtureCancelEnd)return false;
     if(throughStageTwo)return !verifySpectators&&status.every(item=>item.diagnostics.storyFrames>=storySamples);
     if(fixtureStage)return status.every(({samples,diagnostics})=>samples>=minimumSamples&&
      (diagnostics.storyBulletFrames||0)>=storyBulletFrames&&(diagnostics.storySpellFrames||0)>=storySpellFrames);
@@ -737,15 +826,21 @@ try{
     assert.deepEqual(initial.slice(24,24+seats),Array(seats).fill(difficulty===4?400:100),'all pilots start with the stage power');
    const initialLives=Array.from({length:seats},(_,seat)=>initial[14+seat*4]);
    if(verifyTransfer)assert.deepEqual(initialLives,seats===2?[1,3]:[1,3,2],'one life goes to P2 without changing P3');
-   const diagnostics=await Promise.all(frames.map(frame=>frame.evaluate(({extraBoss,traceGaps,storyBulletFloor})=>{
+   const diagnostics=await Promise.all(frames.map(frame=>frame.evaluate(({extraBoss,traceGaps,storyBulletFloor,budgetTouch})=>{
     const summarize=values=>{
      values.sort((a,b)=>a-b);
-     return {count:values.length,p50:values[Math.floor(values.length*.5)],p95:values[Math.floor(values.length*.95)],max:values.at(-1)};
+     return {count:values.length,p50:values[Math.floor(values.length*.5)],p95:values[Math.floor(values.length*.95)],p99:values[Math.floor(values.length*.99)],max:values.at(-1)};
     };
     const load=Module._th17_room_load?.()>>>2;
     const liveHeapBytes=load?Module.HEAPU32[load+1]:null;
     const pointer=Module._th17_room_performance?.()>>>2;
     const [captures,captureUs,replaySlices,logicalDraws,stageCorrections,bossCorrections,spellCorrections]=pointer?Module.HEAPU32.subarray(pointer,pointer+7):[];
+    let touchBudget;
+    if(budgetTouch){
+     const at=Module._th17_room_benchmark_touch_budget()>>>2;
+     const [predictions,deadlineDeferrals,creditDeferrals,repairOverruns]=Module.HEAPU32.subarray(at,at+4);
+     touchBudget={predictions,deadlineDeferrals,creditDeferrals,repairOverruns};
+    }
     const bossCosts=[];
     if(extraBoss)for(const boss of new Set(frameCosts.map(entry=>entry.boss).filter(Boolean))){
      const aggregate=rows=>{
@@ -788,7 +883,9 @@ try{
       overFrameBudget:gaps.filter(gap=>gap>1000/60).length,
       over25Ms:gaps.filter(gap=>gap>25).length,
      }])),
-     touchCosts,displayIntervals:globalThis.displayIntervals,
+     refreshTrace:globalThis.th17Refresh?.rows,
+     touchCosts,touchBudget,displayIntervals:globalThis.displayIntervals,
+     dragGapsMs:globalThis.drawWork?touchPresentIntervals.get('dragging'):undefined,drawWork:globalThis.drawWork,
      ...(traceGaps?{browserTimeOrigin:performance.timeOrigin}:{}),
      storyTimeline,
      glCalls:globalThis.__th17GlCalls,liveHeapBytes,captures,captureUs,replaySlices,logicalDraws,stageCorrections,bossCorrections,spellCorrections:spellCorrections??diagnostics.spellCorrections,bossCosts,
@@ -813,11 +910,17 @@ try{
      repairs:summarize(frameCosts.filter(entry=>entry.repair).map(entry=>entry.time)),
      denseUpdates:summarize(frameCosts.filter(entry=>!entry.repair&&entry.bullets>=(storyBulletFloor||256)).map(entry=>entry.time)),
      denseRepairs:summarize(frameCosts.filter(entry=>entry.repair&&entry.bullets>=(storyBulletFloor||256)).map(entry=>entry.time))};
-   },{extraBoss,traceGaps,storyBulletFloor})));
+   },{extraBoss,traceGaps,storyBulletFloor,budgetTouch})));
    if(seatRenderScales||checkPresentation){
     for(const [seat,lane] of diagnostics.entries()){
      const scale=seatRenderScales?.[seat]??renderScale;
      assert.deepEqual(lane.canvas,[640*scale,480*scale],`Seat ${seat+1} uses its requested output resolution`);
+    }
+   }
+   if(traceRefresh){
+    for(const lane of diagnostics){
+     assert.ok(lane.refreshTrace.filter(row=>row[5]&&row[7]).length>500,
+      'trace the Emscripten refreshes containing actual canvas commits');
     }
    }
    if(checkPresentation){
@@ -879,7 +982,7 @@ try{
    }
    const bossPatterns=[],settledPeaks=[];
    if(extraBoss){
-    assert.ok(diagnostics[1].delayedPackets>0,'guest used the delayed RTC channel');
+    if(injectDelay)assert.ok(diagnostics[1].delayedPackets>0,'guest used the delayed RTC channel');
     let active,settled;
     for(const [frame,state] of agreed){
      const boss=state[41],spell=state[30]&1?state[39]:-1,routine=state[42];
@@ -909,13 +1012,21 @@ try{
     frames[seat].evaluate(()=>Array.from(touchInputs.keys())))):[];
    const otherTouches=touchFrames.slice(1).map(frames=>new Set(frames));
    const simultaneousTouchFrames=touchFrames[0]?.filter(frame=>otherTouches.every(touches=>touches.has(frame))).length;
-   reports.push({room,seats,comparedFrames:agreed.length,maxEnemyBullets,maxLasers,activeSpellFrames,dialogueFrames,bossNonspellFrames,stageTwoFrames,stageThreeFrames,keyboardMovement,fightLoad,ghostRevival,denseWindows,
+   const cancellationSamples=fixtureCancelFrame?agreed.filter(([next,words])=>
+    next>fixtureCancelFrame&&next<=fixtureCancelEnd+1&&words[54]>0):[];
+   const cancelled=cancellationSamples[0];
+   const cancellation=cancelled?{frame:cancelled[0]-1,count:cancelled[1][54]}:undefined;
+   reports.push({room,seats,comparedFrames:agreed.length,maxEnemyBullets,maxLasers,activeSpellFrames,dialogueFrames,bossNonspellFrames,stageTwoFrames,stageThreeFrames,keyboardMovement,fightLoad,ghostRevival,denseWindows,cancellation,
     ...(movingSeats.length===1?{touchEvents:movingSeats[0].touchEvents,touchDelivery:movingSeats[0].touchDelivery}:{}),
     ...(movingSeats.length>1?{movingSeats,simultaneousTouchFrames}:{}),
     bossPatterns:bossPatterns.filter(pattern=>pattern.last-pattern.first>=30),
     ...(priorMemory?{matchedMemory:compareMemory(priorMemory.samples,finaleSamples),lateMatchedMemory:compareMemory(priorMemory.samples,finaleSamples,lateStart)}:{}),
     settledPeaks:settledPeaks.filter(peak=>peak.bullets||peak.lasers),diagnostics,initialPower:initial.slice(24,24+seats),initialLives,last,difference});
    if(coverageFailure)throw coverageFailure;
+   if(fixtureCancelFrame){
+    assert.equal(cancellationSamples.length,1,'Cancellation fixture must clear active projectiles once across confirmed frames');
+    assert.ok(cancellation.count>=Math.max(1,fixtureCancelMinimum),'Cancellation fixture must meet the active projectile threshold');
+   }
    if(verifySpectators){
     const spectatorReports=[];
     for(const {label,frame} of viewers){
@@ -942,10 +1053,11 @@ try{
    if(touchFrames.length)assert.ok(simultaneousTouchFrames>500,'the sliding seats supply input on the same frames');
    if(storySpellFrames)assert.ok(bossNonspellFrames>0&&activeSpellFrames>=storySpellFrames-15,'room covers boss nonspell and spell combat');
    if(difference)assert.deepEqual(difference.peer,difference.host,'world at frame '+difference.frame);
-   if(rollback){
+   if(rollback)assert.ok(diagnostics.every(item=>item.maxPrediction<=12));
+   if(!injectDelay)assert.ok(diagnostics.every(item=>!item.delayedPackets),'zero delay uses the original send path');
+   if(injectDelay){
     assert.ok(diagnostics.some(item=>item.corrections>0&&item.resimulated>0),'late input triggers correction and replay');
     if(!touchDrag)assert.ok(diagnostics.some(item=>item.combatCorrections>0),'at least one correction happens while enemy projectiles are present');
-    assert.ok(diagnostics.every(item=>item.maxPrediction<=12));
     if(diagnostics[0].captures!==undefined){
      assert.ok(diagnostics.some(item=>item.logicalDraws>0),'intermediate replay omits GPU draws');
      assert.ok(diagnostics.some(item=>item.stageCorrections>0),'regular stage play includes late corrections');
@@ -1039,9 +1151,13 @@ try{
  await writeFile(resolve(out,'room-report.json'),JSON.stringify({rollback,extended,difficulty,version:manifest.version,wasm:manifest.execution.sha256,
   throughStageTwo,throughStageThree,fixtureStage,denseExtra,extraBoss,extraFinale,independent,
   ...(fixtureStage?{storyBulletFloor,storyBulletFrames,storySpellFrames}:{}),
+  ...(fixtureCancelFrame?{cancellationWindow:{first:fixtureCancelFrame,last:fixtureCancelEnd,minimum:Math.max(1,fixtureCancelMinimum)}}:{}),
   ...(seatRenderScales?{seatRenderScales}:{renderScale}),music,cpuProfile,traceGaps,
   ...(tracePhases?{phaseOrder:['input','capture','restore','confirm','canvas','pcm','imageRelease','update','draw','flow']}:{}),
-  glTrace,touchDrag,touchComparison,touchSeat,touchSeats,observeDisplay,throttleSeat,symmetricDelay,
+  ...(traceRefresh?{refreshTraceFields:['rafTimestamp','enteredAt','exitedAt','frame','advancedTicks','presented','waitFlags','submittedAt']}:{}),
+  ...(recordDrawWork?{drawWorkFields:['frame','confirmed','timeMs','presented','ticks','callbackMs','physicalDrawUs',
+   'logicalDrawUs','canvasUs','updateUs','captureUs','restoreUs','bullets','flowUs','drawCalls','drawBatches']}:{}),
+  glTrace,touchDrag,touchComparison,predictTouch,budgetTouch,touchWindow,touchSeat,touchSeats,observeDisplay,throttleSeat,symmetricDelay,
   injectedDelayMs:rollback?delayMs:0,jitterMs:rollback?jitterMs:0,cpuThrottle,cpuWarmupThrough,reports},null,2)+'\n');
  if(finaleSamples)await writeFile(resolve(out,'heap-samples.json'),JSON.stringify({
   fields:['nextFrame','bullets','spell','heap','lasers','snapshots','unusedCapacity','bulletState','bulletVisual','itemVisual','idleItemVisual','animation'],
