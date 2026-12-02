@@ -1828,7 +1828,7 @@
     "th13": {
       "normal": "ports/th13",
       "multiplayer": "ports/th13-mp",
-      "base": "31509984da4dee92d5bc0b2e4e95cfaddec8b0a1",
+      "base": "6e28c016b6d6e920808fc19287f8002445d7057e",
       "history": [
         {
           "kind": "manual",
@@ -2003,6 +2003,14 @@
             "ports/th13-mp/web/cpp/game/StageBattle.cpp"
           ],
           "note": "consume_player_shot_geometry 注释成对更新"
+        },
+        {
+          "kind": "baseline-repair",
+          "base": "31509984da4dee92d5bc0b2e4e95cfaddec8b0a1",
+          "source": "6e28c016b6d6e920808fc19287f8002445d7057e",
+          "targetHead": "e9919e493370acf486f2e36e292cfccf7c2617f2",
+          "paths": [],
+          "note": "旧全目录基线不属于当前父链，且普通版目录树没有相同的当前祖先快照。回退到双方共同祖先以重新显示待核对范围，保留原接收记录。本次只修正监控元数据，原生音频的独立监控不变，未声明全目录来源已合并。"
         }
       ],
       "watches": {
