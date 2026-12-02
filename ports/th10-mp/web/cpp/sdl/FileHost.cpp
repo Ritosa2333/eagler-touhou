@@ -4,8 +4,10 @@
 #include <emscripten.h>
 #else
 #include "Host.hpp"
+#ifdef _WIN32
 #include <filesystem>
 #include <windows.h>
+#endif
 #endif
 #include <algorithm>
 #include <cstring>
@@ -96,11 +98,11 @@ u32 browser_replace(const char* raw,const u8* bytes,u32 size){
     const bool written=SDL_WriteIO(stream,bytes,size)==size;
     const bool closed=SDL_CloseIO(stream);
     if(written&&closed){
-#ifdef __EMSCRIPTEN__
-        const bool replaced=std::rename(temporary.c_str(),target.c_str())==0;
-#else
+#ifdef _WIN32
         const bool replaced=MoveFileExW(std::filesystem::u8path(temporary).c_str(),
             std::filesystem::u8path(target).c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)!=0;
+#else
+        const bool replaced=std::rename(temporary.c_str(),target.c_str())==0;
 #endif
         if(replaced){browser_save_changed();return 1;}
     }

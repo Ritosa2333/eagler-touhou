@@ -37020,5 +37020,111 @@
     "nativeDevicesRevalidated": false,
     "initialRoomFailure": "The real room and late spectator passed, then the list command could not see a saved recording because the browser used native paths. Fixed in RuntimePaths and revalidated through the public protocol.",
     "retiredWorkerSources": "Historical source snapshots for the archived worker experiments. Never executed in this validation."
+  },
+  "nativeTh10Linux64": {
+    "evidence": "native-th10-linux64-evidence.zip",
+    "sha256": "249be876dd88058b536306ac6c3d30d8df78ae92ba2bda013b5f059b99790e64",
+    "bytes": 1972858,
+    "members": 37,
+    "sourceBaseCommit": "bb147158e8cb530484f42d3c605d49a2c0ae16b8",
+    "scope": "Linux x64 full th10 Lunatic and multiplayer confirmed replay, Windows x64 multiplayer replay after the native file-boundary fix, real filesystem checks on both systems.",
+    "lunatic": {
+      "inputSha256": "67f1951dcb50d5c12eb218c2f7380b91657eabb72111ddef80f413f0b64ad4fe",
+      "selectedFrames": 84959,
+      "fields": [
+        "stage",
+        "stage_frame",
+        "score",
+        "rng",
+        "rng_calls"
+      ],
+      "allFieldsEqual": true,
+      "consumed": 85102,
+      "declared": 85222,
+      "score": 1288193400,
+      "performanceQualified": false
+    },
+    "multiplayer": {
+      "inputSha256": "517f7bd92c6a8b49e0ced779507461f0f4efe12b6ef10e89c6e158be4cf94b9c",
+      "selectedFrames": 2499,
+      "hash": "FNV-1a32 over existing 108 portable diagnostic words, little endian",
+      "allHashesEqual": true,
+      "fullWorldHash": false,
+      "platforms": [
+        "Windows x64",
+        "Linux x64"
+      ],
+      "transitiveWebReference": "nativeTh10Native64",
+      "performanceQualified": false
+    },
+    "linux": {
+      "exitCode": 0,
+      "rows": 2500,
+      "seconds": 88.03855427610688,
+      "inputSha256": "517f7bd92c6a8b49e0ced779507461f0f4efe12b6ef10e89c6e158be4cf94b9c",
+      "entrySha256": "d7eb4f596c95ebe5b4f8ce03dff76c2e347aac43a898623961c4395c7b473416",
+      "sourceFiles": 1722,
+      "allCurrentSourcesEqual": true,
+      "commands": [
+        {
+          "label": "resume-build",
+          "exitCode": 0,
+          "seconds": 161.44859053916298
+        },
+        {
+          "label": "ctest-final",
+          "exitCode": 0,
+          "seconds": 0.16797920200042427
+        },
+        {
+          "label": "install-final",
+          "exitCode": 0,
+          "seconds": 0.03498156787827611
+        }
+      ],
+      "terminalLog": "SDL GL swap interval: 0\nTH10_REPLAY_END cursor=2499 frames=2499\n",
+      "performanceQualified": false
+    },
+    "linuxCurrentTests": {
+      "sourceFiles": 1723,
+      "allCurrentSourcesEqual": true,
+      "gameBinaryUnchangedFromQualifiedReplay": true,
+      "entrySha256": "ce478704c887a0ea2f45274f861f00bdab492350043b27a77bd81c3bc88bbde3",
+      "commands": [
+        {
+          "name": "tests-build",
+          "exitCode": 0,
+          "seconds": 11.696799437981099
+        },
+        {
+          "name": "tests-ctest",
+          "exitCode": 0,
+          "seconds": 0.16440657409839332
+        }
+      ],
+      "ctests": 7
+    },
+    "windowsCurrentReplay": {
+      "inputSha256": "517f7bd92c6a8b49e0ced779507461f0f4efe12b6ef10e89c6e158be4cf94b9c",
+      "entrySha256": "a16026acc68ce2845fc7ec936c39859dcc258583953e6a0e177fda033495fefd",
+      "exitCode": 0,
+      "rows": 2500,
+      "columns": [
+        "screen",
+        "frame",
+        "work_ms",
+        "active_gameplay",
+        "gameplay_hash"
+      ],
+      "wallSeconds": 9.835214699967764,
+      "terminalLog": "EGL minimum swap interval: 0\nSDL GL swap interval: 0\nTH10_REPLAY_END cursor=2499 frames=2499\n",
+      "performanceQualified": false
+    },
+    "windowsCtests": 7,
+    "nativeFileChange": "Restrict the existing Windows include and MoveFileExW branch to _WIN32. Linux uses the existing std::rename branch.",
+    "filesystemTest": "Real FileHost and SDL filesystem operations: UTF-8 paths with spaces, first write, replacement, invalid path and empty input rejection, no pending file.",
+    "performanceQualifiedOnLinux": false,
+    "wholeWorldHash": false,
+    "actualDevicesRevalidated": false
   }
 }
