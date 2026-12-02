@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:prism_ui/prism_ui.dart' as prism;
+import 'package:touhouonline/shared/ui/launcher_pressable.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:touhouonline/features/appearance/presentation/launcher_locale.dart';
@@ -264,7 +264,7 @@ void main() {
         await _tap(tester, _preset(BackgroundMode.grid));
         expect(
           tester
-              .widget<prism.PressSurface>(_preset(BackgroundMode.grid))
+              .widget<LauncherPressable>(_preset(BackgroundMode.grid))
               .selected,
           isTrue,
         );
@@ -282,7 +282,7 @@ void main() {
         final layer = find.byKey(const ValueKey(BackgroundLayer.navigation));
         final slider = find.descendant(
           of: layer,
-          matching: find.byType(prism.Slider),
+          matching: find.byType(Slider),
         );
         await tester.ensureVisible(slider);
         await tester.pumpAndSettle();

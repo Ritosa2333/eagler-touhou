@@ -282,6 +282,7 @@ void main() {
 
     check(LauncherTextStyle.title2, 22, 28, FontWeight.w400);
     check(LauncherTextStyle.headline, 17, 22, FontWeight.w600);
+    check(LauncherTextStyle.body, 17, 22, FontWeight.w400);
     check(LauncherTextStyle.subheadline, 15, 20, FontWeight.w400);
     check(LauncherTextStyle.footnote, 13, 18, FontWeight.w400);
     expect(

@@ -22,6 +22,7 @@ import 'package:touhouonline/features/lobby/domain/lobby_models.dart';
 import 'package:touhouonline/shared/domain/room_common.dart';
 import 'package:touhouonline/features/lobby/presentation/lobby_page.dart';
 import 'package:touhouonline/features/room/presentation/room_page.dart';
+import 'package:touhouonline/shared/ui/launcher_panel.dart';
 import 'package:touhouonline/features/room/domain/room_phrases.dart';
 import 'package:touhouonline/features/room/presentation/room_quick_picker.dart';
 import 'package:touhouonline/features/th09/presentation/th09_rating_chart.dart';
@@ -1091,7 +1092,7 @@ void main() {
               tester.getCenter(launch).dy,
               closeTo(tester.getCenter(watch).dy, 3),
             );
-            final cards = find.byType(prism.Card);
+            final cards = find.byType(LauncherPanel);
             final cover = tester.getRect(find.byType(GameArtwork));
             final heading = tester.getRect(find.text(_game.title));
             final subtitle = tester.getRect(find.text(_game.subtitle));

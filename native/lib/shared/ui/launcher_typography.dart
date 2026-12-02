@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 enum LauncherTextStyle {
   title2(22, 28, emphasizedWeight: FontWeight.w700),
   headline(17, 22, weight: FontWeight.w600),
+  body(17, 22),
   subheadline(15, 20),
   footnote(13, 18);
 

@@ -1,6 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:prism_ui/prism_ui.dart' as prism;
-
 import 'package:touhouonline/features/appearance/presentation/launcher_preferences.dart';
 import 'package:touhouonline/features/room/presentation/room_session.dart';
 import 'package:touhouonline/l10n/strings.dart';
@@ -8,6 +6,7 @@ import 'package:touhouonline/features/room/presentation/room_chat.dart';
 import 'package:touhouonline/features/room/domain/room_phrases.dart';
 import 'package:touhouonline/features/room/presentation/room_quick_picker.dart';
 import 'package:touhouonline/shared/ui/launcher_controls.dart';
+import 'package:touhouonline/shared/ui/launcher_panel.dart';
 import 'package:touhouonline/shared/ui/launcher_typography.dart';
 
 class RoomChatPane extends StatefulWidget {
@@ -146,8 +145,7 @@ class _RoomChatPaneState extends State<RoomChatPane> {
     final rows = _chat.messages;
     final canWrite = _joined && _chat.registered && !_chat.banned;
     final status = _chat.result?.label(strings);
-    return prism.Card(
-      inert: true,
+    return LauncherPanel(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(

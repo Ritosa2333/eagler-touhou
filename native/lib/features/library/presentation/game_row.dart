@@ -1,6 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:prism_ui/prism_ui.dart' as prism;
-
 import 'package:touhouonline/features/appearance/presentation/launcher_background.dart';
 import 'package:touhouonline/features/library/presentation/book_motion.dart';
 import 'package:touhouonline/features/library/presentation/book_state.dart';
@@ -8,6 +6,8 @@ import 'package:touhouonline/features/library/presentation/favorite_button.dart'
 import 'package:touhouonline/features/library/presentation/game_artwork.dart';
 import 'package:touhouonline/l10n/strings.dart';
 import 'package:touhouonline/shared/domain/game.dart';
+import 'package:touhouonline/shared/ui/launcher_list_row.dart';
+import 'package:touhouonline/shared/ui/launcher_pressable.dart';
 import 'package:touhouonline/shared/ui/launcher_tokens.dart';
 import 'package:touhouonline/shared/ui/launcher_typography.dart';
 
@@ -81,7 +81,7 @@ class GameRow extends StatelessWidget {
         selected: selected,
         hovered: hovered,
         onPressed: open,
-        child: prism.ListRow(
+        child: LauncherListRow(
           minHeight: dense ? 0 : 60,
           minVerticalPadding: dense ? 4 : 8,
           horizontalTitleGap: 10,
@@ -166,7 +166,7 @@ class BookRowSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return prism.PressSurface(
+    return LauncherPressable(
       selected: selected,
       fill: LauncherBackdrop.tint(
         context,

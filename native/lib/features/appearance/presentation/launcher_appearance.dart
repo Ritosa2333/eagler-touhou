@@ -7,6 +7,7 @@ import 'package:touhouonline/l10n/strings.dart';
 import 'package:touhouonline/features/appearance/presentation/launcher_background.dart';
 import 'package:touhouonline/app/launcher_navigation.dart';
 import 'package:touhouonline/shared/ui/launcher_controls.dart';
+import 'package:touhouonline/shared/ui/launcher_pressable.dart';
 import 'package:touhouonline/features/appearance/presentation/launcher_wallpaper.dart';
 import 'package:touhouonline/shared/ui/launcher_tokens.dart';
 
@@ -134,10 +135,11 @@ class LauncherThemeBaseRow extends StatelessWidget {
                       if (mode != null) select(mode);
                     },
                   )
-                : prism.SegmentedControl<ThemeMode>(
+                : LauncherSegments<ThemeMode>(
                     key: const ValueKey('theme base segments'),
                     segments: [
-                      for (final mode in modes.entries) (mode.key, mode.value),
+                      for (final mode in modes.entries)
+                        ButtonSegment(value: mode.key, label: Text(mode.value)),
                     ],
                     value: preferences.theme,
                     onChanged: select,
@@ -320,7 +322,7 @@ class _BackgroundSettingsState extends State<_BackgroundSettings> {
                       ),
                       Semantics(
                         label: _layerLabel(strings, layer),
-                        child: prism.Slider(
+                        child: Slider(
                           value: wallpaper.opacity(layer).toDouble(),
                           max: 100,
                           onChanged: wallpaper.busy
@@ -355,7 +357,7 @@ class _Preset extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final selected = mode == wallpaper.mode;
-    return prism.PressSurface(
+    return LauncherPressable(
       key: ValueKey(('background preset', mode)),
       selected: selected,
       onPressed: onPress,

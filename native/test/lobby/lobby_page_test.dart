@@ -6,7 +6,7 @@ import 'dart:ui' show PointerDeviceKind;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:prism_ui/prism_ui.dart' as prism;
+import 'package:touhouonline/shared/ui/launcher_pressable.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:touhouonline/features/appearance/presentation/launcher_locale.dart';
@@ -1072,7 +1072,7 @@ void main() {
               ? find
                     .descendant(
                       of: find.byKey(const ValueKey('masthead navigation')),
-                      matching: find.byType(prism.PressSurface),
+                      matching: find.byType(LauncherPressable),
                     )
                     .at(1)
               : tab,
@@ -1184,7 +1184,7 @@ void main() {
               ? find
                     .descendant(
                       of: find.byKey(const ValueKey('masthead navigation')),
-                      matching: find.byType(prism.PressSurface),
+                      matching: find.byType(LauncherPressable),
                     )
                     .at(1)
               : tab,

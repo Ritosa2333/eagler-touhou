@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
-import 'package:prism_ui/prism_ui.dart' as prism;
+import 'package:touhouonline/shared/ui/launcher_pressable.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:touhouonline/features/library/presentation/game_play_history.dart';
@@ -51,7 +51,7 @@ void main() {
       Finder brand() => find
           .descendant(
             of: find.byKey(const ValueKey('masthead site')),
-            matching: find.byType(prism.PressSurface),
+            matching: find.byType(LauncherPressable),
           )
           .first;
       final node = tester.getSemantics(brand());
@@ -109,7 +109,7 @@ void main() {
         await tester.pumpAndSettle();
         Finder tabs() => find.descendant(
           of: find.byKey(const ValueKey('masthead navigation')),
-          matching: find.byType(prism.PressSurface),
+          matching: find.byType(LauncherPressable),
         );
         void checkTab(int index, String label, bool selected) {
           final data = tester.getSemantics(tabs().at(index)).getSemanticsData();
@@ -128,7 +128,7 @@ void main() {
         await tester.pumpAndSettle();
         final side = find.byKey(const PageStorageKey(('game sidebar', false)));
         final all = find
-            .descendant(of: side, matching: find.byType(prism.PressSurface))
+            .descendant(of: side, matching: find.byType(LauncherPressable))
             .first;
         expect(
           tester
@@ -144,7 +144,7 @@ void main() {
             .first;
         final rowButton = find.descendant(
           of: row,
-          matching: find.byType(prism.PressSurface),
+          matching: find.byType(LauncherPressable),
         );
         await tester.ensureVisible(rowButton);
         await tester.tap(rowButton);

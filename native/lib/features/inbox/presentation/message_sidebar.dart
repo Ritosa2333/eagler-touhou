@@ -1,9 +1,8 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:prism_ui/prism_ui.dart' as prism;
-
 import 'package:touhouonline/features/inbox/presentation/message_highlights.dart';
 import 'package:touhouonline/features/inbox/presentation/message_section.dart';
 import 'package:touhouonline/l10n/strings.dart';
+import 'package:touhouonline/shared/ui/launcher_pressable.dart';
 import 'package:touhouonline/shared/ui/launcher_tokens.dart';
 
 class MessageSidebar extends StatelessWidget {
@@ -110,7 +109,7 @@ class MessageSidebarRow extends StatelessWidget {
     return Tooltip(
       message: label,
       excludeFromSemantics: true,
-      child: prism.PressSurface(
+      child: LauncherPressable(
         selected: selected,
         key: ValueKey((section.path, 'sidebar')),
         onPressed: onPressed,

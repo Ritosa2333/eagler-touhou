@@ -15,6 +15,7 @@ import 'package:touhouonline/features/game/data/game_preferences.dart';
 import 'package:touhouonline/features/game/presentation/game_settings_page.dart';
 import 'package:touhouonline/l10n/strings.dart';
 import 'package:touhouonline/shared/ui/launcher_controls.dart';
+import 'package:touhouonline/shared/ui/launcher_panel.dart';
 import 'package:touhouonline/shared/ui/launcher_typography.dart';
 import 'package:touhouonline/features/site/presentation/site_documents.dart';
 import 'package:touhouonline/features/library/presentation/game_artwork.dart';
@@ -618,8 +619,7 @@ class _RoomPageState extends State<RoomPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 16,
       children: [
-        prism.Card(
-          inert: true,
+        LauncherPanel(
           child: IntrinsicHeight(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -987,8 +987,7 @@ class _RoomPageState extends State<RoomPage> {
     RoomSession room,
     RoomSnapshot snapshot,
     Th09LobbyRatings? ratings,
-  ) => prism.Card(
-    inert: true,
+  ) => LauncherPanel(
     child: ExpansionTile(
       key: const PageStorageKey('room spectators'),
       leading: const Icon(Icons.groups_outlined),

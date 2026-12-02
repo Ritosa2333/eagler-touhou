@@ -1,7 +1,5 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:prism_ui/prism_ui.dart' as prism;
-
 import 'package:touhouonline/l10n/strings.dart';
 import 'package:touhouonline/app/launcher_navigation.dart';
 import 'package:touhouonline/shared/domain/game.dart';
@@ -11,6 +9,7 @@ import 'package:touhouonline/features/library/presentation/book_motion.dart';
 import 'package:touhouonline/features/library/presentation/book_state.dart';
 import 'package:touhouonline/features/library/presentation/game_row.dart';
 import 'package:touhouonline/features/library/presentation/library_search.dart';
+import 'package:touhouonline/shared/ui/launcher_list_row.dart';
 import 'package:touhouonline/shared/ui/launcher_motion.dart';
 
 double bookSidebarWidth(BuildContext context) =>
@@ -101,7 +100,7 @@ class BookSidebar extends StatelessWidget {
                         context.go(root);
                       }
                     },
-                    child: prism.ListRow(
+                    child: LauncherListRow(
                       minHeight: 38,
                       minVerticalPadding: 0,
                       horizontalTitleGap: 8,
@@ -233,11 +232,7 @@ class _BookGroupState extends State<_BookGroup>
   void didUpdateWidget(_BookGroup oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.expanded == widget.expanded) return;
-    LauncherMotion.run(
-      _controller,
-      open: widget.expanded,
-      animate: !_reduced,
-    );
+    LauncherMotion.run(_controller, open: widget.expanded, animate: !_reduced);
   }
 
   @override

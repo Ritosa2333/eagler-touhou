@@ -1,6 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:prism_ui/prism_ui.dart' as prism;
-
 import 'package:touhouonline/features/account/presentation/desktop_account_button.dart';
 import 'package:touhouonline/features/appearance/presentation/launcher_preferences.dart';
 import 'package:touhouonline/core/platform/desktop_window.dart';
@@ -10,6 +8,7 @@ import 'package:touhouonline/features/inbox/presentation/message_highlights.dart
 import 'package:touhouonline/features/inbox/presentation/message_actions.dart';
 import 'package:touhouonline/features/inbox/presentation/message_section.dart';
 import 'package:touhouonline/features/site/presentation/site_navigation.dart';
+import 'package:touhouonline/shared/ui/launcher_pressable.dart';
 import 'package:touhouonline/shared/ui/launcher_tokens.dart';
 
 const _siteName = '東方 Online';
@@ -90,7 +89,7 @@ class DesktopMasthead extends StatelessWidget implements PreferredSizeWidget {
                                   child: Tooltip(
                                     message: _siteName,
                                     excludeFromSemantics: true,
-                                    child: prism.PressSurface(
+                                    child: LauncherPressable(
                                       onPressed: onLibrary,
                                       fill: Colors.transparent,
                                       shape: LauncherShape.sm,
@@ -241,7 +240,7 @@ class _MastheadTab extends StatelessWidget {
     return Tooltip(
       message: label,
       excludeFromSemantics: true,
-      child: prism.PressSurface(
+      child: LauncherPressable(
         selected: selected,
         onPressed: onPressed,
         shape: LauncherShape.sm,

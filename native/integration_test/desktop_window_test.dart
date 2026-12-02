@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:prism_ui/prism_ui.dart' as prism;
+import 'package:touhouonline/shared/ui/launcher_pressable.dart';
 import 'package:window_manager/window_manager.dart' as windows;
 import 'package:touhouonline/app/shell/desktop_masthead.dart';
 import 'package:touhouonline/features/appearance/presentation/launcher_locale.dart';
@@ -125,7 +125,7 @@ void main() {
         try {
           final tabs = find.descendant(
             of: find.byKey(const ValueKey('masthead navigation')),
-            matching: find.byType(prism.PressSurface),
+            matching: find.byType(LauncherPressable),
           );
           final strings = tester.element(find.byType(DesktopMasthead)).strings;
           for (final (index, label) in [
