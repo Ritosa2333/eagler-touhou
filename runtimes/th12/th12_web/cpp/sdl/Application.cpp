@@ -5,6 +5,7 @@
 #error "th14 Web runtime requires a single thread"
 #endif
 #include <eagler/input/BrowserGamepad.hpp>
+#include <eagler/wasm/Export.hpp>
 #include "GraphicsDevice.hpp"
 #include "RuntimePaths.hpp"
 #if PORT_TITLE == 14
@@ -3315,14 +3316,14 @@ EMSCRIPTEN_KEEPALIVE void th11_touch_stick(float x,float y){using namespace th11
 // Shared-host ABI (mirrors th10/th20 cpp/sdl/GameHost.cpp). The portable
 // eagler-host.mjs drives touch through these names; game entry points above
 // stay TH11-specific for the development harness.
-__attribute__((export_name("sdl_touch"))) void sdl_touch(unsigned type,int id,float x,float y){th11_touch(type,id,x,y);}
-__attribute__((export_name("sdl_touch_cancel"))) void sdl_touch_cancel(){th11_touch_cancel();}
-__attribute__((export_name("sdl_touch_options"))) void sdl_touch_options(unsigned on,unsigned free,float speed){using namespace th11::sdl;gestures.enabled=on!=0;gestures.unlimited=free!=0;gestures.sensitivity=std::isfinite(speed)?std::clamp(speed,1.f,3.f):1;if(!on)gestures.cancel();}
-__attribute__((export_name("sdl_touch_gestures"))) void sdl_touch_gestures(unsigned two,unsigned taps){using namespace th11::sdl;gestures.two_finger=two!=0;gestures.double_tap=taps!=0;}
-__attribute__((export_name("sdl_touch_mode"))) void sdl_touch_mode(unsigned mode){using namespace th11::sdl;if(gestures.set_mode(mode<=3?int(mode):0))if(app.session.battle)app.session.battle->player_input.movement.touch_mode=0;}
-__attribute__((export_name("sdl_touch_controls"))) void sdl_touch_controls(unsigned shoot,unsigned slow,unsigned bomb,unsigned escape,float x,float y){using namespace th11::sdl;gestures.controls(shoot!=0,slow!=0,bomb,escape,x,y);}
-__attribute__((export_name("sdl_loop_pause"))) void sdl_loop_pause(unsigned on){th11_loop_pause(on);}
-__attribute__((export_name("sdl_music_resource_changed"))) void sdl_music_resource_changed(){}
+EAGLER_WASM_EXPORT("sdl_touch") void sdl_touch(unsigned type,int id,float x,float y){th11_touch(type,id,x,y);}
+EAGLER_WASM_EXPORT("sdl_touch_cancel") void sdl_touch_cancel(){th11_touch_cancel();}
+EAGLER_WASM_EXPORT("sdl_touch_options") void sdl_touch_options(unsigned on,unsigned free,float speed){using namespace th11::sdl;gestures.enabled=on!=0;gestures.unlimited=free!=0;gestures.sensitivity=std::isfinite(speed)?std::clamp(speed,1.f,3.f):1;if(!on)gestures.cancel();}
+EAGLER_WASM_EXPORT("sdl_touch_gestures") void sdl_touch_gestures(unsigned two,unsigned taps){using namespace th11::sdl;gestures.two_finger=two!=0;gestures.double_tap=taps!=0;}
+EAGLER_WASM_EXPORT("sdl_touch_mode") void sdl_touch_mode(unsigned mode){using namespace th11::sdl;if(gestures.set_mode(mode<=3?int(mode):0))if(app.session.battle)app.session.battle->player_input.movement.touch_mode=0;}
+EAGLER_WASM_EXPORT("sdl_touch_controls") void sdl_touch_controls(unsigned shoot,unsigned slow,unsigned bomb,unsigned escape,float x,float y){using namespace th11::sdl;gestures.controls(shoot!=0,slow!=0,bomb,escape,x,y);}
+EAGLER_WASM_EXPORT("sdl_loop_pause") void sdl_loop_pause(unsigned on){th11_loop_pause(on);}
+EAGLER_WASM_EXPORT("sdl_music_resource_changed") void sdl_music_resource_changed(){}
 }
 
 #ifndef __EMSCRIPTEN__

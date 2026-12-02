@@ -68,7 +68,7 @@ def main():
     tracked = set(source for source in sources if source.is_relative_to(repo))
     common_files = [*sorted(imgui.glob('*.h')), *sorted(imgui.glob('*.inl')), *sorted(imgui.glob('*.cpp')),
                     *sorted((shared / 'eagler/thprac').glob('Practice*')),
-                    shared / 'eagler/input/DialogueGesture.hpp',
+                    shared / 'eagler/wasm/Export.hpp', shared / 'eagler/input/DialogueGesture.hpp',
                     shared / 'eagler/input/BrowserGamepad.hpp',
                     common / 'browser/browser-gamepad-input.hpp',
                     shared / 'eagler/input/LocalPlayerCue.hpp',
