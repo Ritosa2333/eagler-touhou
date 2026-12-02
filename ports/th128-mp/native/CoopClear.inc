@@ -9,6 +9,7 @@ struct CoopClearOwner {
 std::unique_ptr<CoopClearOwner> coopClear;
 bool hasCoopClear(){return coopActive()&&coopClear&&coopClear->generation==worldGeneration;}
 bool coopIsSettling(){return hasCoopClear()&&coopClear->begun;}
+bool coopReplayClearFrame(){return coopIsSettling()&&coopClear->counter==120;}
 bool coopClearDone(){return hasCoopClear()&&coopClear->done;}
 int coopClearStage(){return coopClearDone()?coopClear->stage:0;}
 bool beginCoopClear(const th128::message::Event& event,std::string& error){

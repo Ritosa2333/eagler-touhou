@@ -67,10 +67,12 @@ export async function openManagedTh128StageResources({window=globalThis.window,d
     }
     await Promise.all(reviewKeys.map(async key=>cache.set(key,await programBytes(key))));
     check();const catalog=JSON.parse(decoder.decode(await packageBytes('/assets/catalog.json')));
-    const manifestPath=catalog.variants?.zh?.manifest;
-    need(typeof manifestPath==='string'&&/^generations\/[a-f0-9]{32}\/zh\/manifest\.json$/.test(manifestPath),'Managed TH128 language scope is not supported');
+    const locale=descriptor.components.language.entries[0].id;
+    const variant={ja:'ja',lang_en:'en','lang_zh-hans':'zh'}[locale];
+    const manifestPath=catalog.variants?.[variant]?.manifest;
+    need(typeof manifestPath==='string'&&/^generations\/[a-f0-9]{32}\/(ja|en|zh)\/manifest\.json$/.exec(manifestPath)?.[1]===variant,'Managed TH128 language scope is not supported');
     const directory='/assets/'+manifestPath.slice(0,-'manifest.json'.length),manifest=JSON.parse(decoder.decode(await packageBytes('/assets/'+manifestPath)));
-    need(manifest.schema==='th128-prepared-assets/1'&&manifest.game==='th128'&&manifest.variant==='zh','Invalid managed TH128 prepared language assets');
+    need(manifest.schema==='th128-prepared-assets/1'&&manifest.game==='th128'&&manifest.variant===variant,'Invalid managed TH128 prepared language assets');
     const readAnimationFile=name=>packageBytes(directory+'animations/'+name);
     function raw(name){
       check();
@@ -127,7 +129,7 @@ export async function openManagedTh128StageResources({window=globalThis.window,d
       if(key==='baseBullet')return numericProfile(8);
       if(key==='bullet9')return cache.get('type9');
       if(key==='bullet32'){
-        const path=provider.targets.filter(value=>value.endsWith('/zh/animations/bullet-a1-type32-profile.json'));
+        const path=provider.targets.filter(value=>value.endsWith('/animations/bullet-a1-type32-profile.json'));
         need(path.length===1,'Managed A1 bullet table is unavailable');
         const bytes=await packageBytes(path[0]),row=JSON.parse(decoder.decode(bytes));
         need(row.schema==='th128-original-typed-bullet-profile/1'&&row.sourceExeSha256===gameExe&&row.type===32&&row.bytes===288,'Managed A1 bullet profile identity differs');

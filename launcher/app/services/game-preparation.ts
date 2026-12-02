@@ -19,6 +19,7 @@ import {ensureOggStartup, ensurePC98Disks, ensureRequiredSharedResources, musicT
 import {startPreparedGameBackground} from './game-preparation-background';
 import {runtimeOggFileIds} from './game-music-selection';
 import {TH128_INSTALLED_LANGUAGE, th128InstalledConfigure, th128InstalledMusic, th128LanguageAvailable} from '../../src/launcher/th128-installed-config.mts';
+import {prepareTh128CloudLanguage} from './th128-cloud-language';
 import {th128MountedLanguage} from '../../src/launcher/th128-managed-package.mts';
 import type {RuntimePlan, RuntimeService, RuntimeSnapshot} from './runtime';
 
@@ -106,11 +107,23 @@ function identityPlan(input: FilePreparationInput, acquired: PackageAcquisitionR
     ...(!host ? {localCatalogRuntime: true} : !publishedRuntime || input.productId === 'th128mp' ? {runtimeHost: host} : {}),
     configure: {music: 'none'}};
 }
+async function mountCloudLanguage(input: FilePreparationInput, plan: RuntimePlan) {
+  if (plan.game !== 'th128') return;
+  const packs = input.acquisition.getMetadata().siteManifest?.games.th128?.th128LanguagePacks;
+  if (!packs) return;
+  plan.th128CloudLanguage = await prepareTh128CloudLanguage({
+    packs, multiplayer: plan.runtimeVariant === 'multiplayer', language: input.settings.language,
+    baseUrl: input.baseUrl, fetchImpl: input.acquisition.getPackageFetch('th128'),
+    signal: input.signal, translate: input.translate, onProgress: input.onProgress,
+    onFallback: (input as GamePreparationInput).onWarning,
+  });
+}
 async function initialGamePlan(input: GamePreparationInput, acquired: PackageAcquisitionResult): Promise<RuntimePlan> {
   const plan = identityPlan(input, acquired);
   // Required base files belong to the DATA identity. Complete a legacy font
   // upgrade before the Runtime pins that descriptor; ready may only add optional files.
   plan.generation = await ensureRequiredSharedResources(plan.generation, input.acquisition, input.signal);
+  await mountCloudLanguage(input, plan);
   checkPreparationAbort(input.signal);
   return plan;
 }
@@ -174,12 +187,12 @@ async function finishPlan(input: GamePreparationInput, initial: RuntimePlan, gua
     thpracTouchControlsEnabled: settings.options.thpracTouchControlsEnabled, magnifierEnabled: settings.options.magnifierEnabled,
     touchControlOpacity: settings.options.touchControlOpacity, touchLayout: input.touchLayout ? structuredClone(input.touchLayout) : null});
   if (String(initial.game) === 'th128') {
-    const music = th128InstalledMusic(generation, settings.musicPreference, settings.context.musicAvailability.audio);
+    const music = th128InstalledMusic(generation, settings.musicPreference, settings.context.musicAvailability.audio, initial.th128CloudLanguage);
     const practiceLanguage = th128LanguageAvailable(language) ? TH128_INSTALLED_LANGUAGE : language;
-    const installedLanguage = th128MountedLanguage(generation);
+    const installedLanguage = initial.th128CloudLanguage?.id ?? th128MountedLanguage(generation);
     const mounted = th128InstalledConfigure(language, music, gameRuntimeOptions(input, practiceLanguage, music, host), installedLanguage);
     guard();
-    if (mounted.languageFallback) input.onWarning?.(t('language.launchFallback',
+    if (mounted.languageFallback && !initial.th128CloudLanguage) input.onWarning?.(t('language.launchFallback',
       {language, reason: mounted.language === 'lang_en' ? 'English' : mounted.language === 'ja' ? '日本語' : '简体中文'}));
     input.onStatus?.(t('runtime.preparingResources', {resource: musicModeLabel(mounted.music, t)}));
     return {plan: {...initial, configure: mounted.configure, launcherControls: launcherControls()},
@@ -242,6 +255,7 @@ async function finishPlan(input: GamePreparationInput, initial: RuntimePlan, gua
 export async function prepareFilePlan(input: FilePreparationInput): Promise<RuntimePlan> {
   const acquired = await input.acquisition.acquire(requestFor(input, false)); checkPreparationAbort(input.signal);
   const plan = {...identityPlan(input, acquired), fileOnly: true};
+  await mountCloudLanguage(input, plan);
   input.onRuntimePlan?.(structuredClone(plan)); checkPreparationAbort(input.signal); return plan;
 }
 /** In-game TH09 room entry keeps the paused title engine alive. Warm its next
@@ -251,7 +265,9 @@ export async function prepareRoomResourcePlan(input: GamePreparationInput): Prom
   const request = requestFor(input, true), split = th075RoomAssetPlan(input);
   const acquired = split ? null : await input.acquisition.acquire(request);
   const guard = () => checkPreparationAbort(input.signal);
-  guard(); return finishPlan(input, split ?? identityPlan(input, acquired!), guard);
+  const plan = split ?? identityPlan(input, acquired!);
+  await mountCloudLanguage(input, plan);
+  guard(); return finishPlan(input, plan, guard);
 }
 function applyNativeMusicResult(result: PreparedGamePlan, snapshot: RuntimeSnapshot, input: GamePreparationInput) {
   if (snapshot.musicWarning) {input.onTransferHide?.(); input.onWarning?.(snapshot.musicWarning);}

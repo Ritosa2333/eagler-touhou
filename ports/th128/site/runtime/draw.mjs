@@ -55,7 +55,7 @@ export function messageTextLayout(state,variant,{nativeRasters=false}={}){
 }
 
 const nativeLayerPriorities=[4,6,8,9,11,13,16,17,18,19,20,23,26,27,29,31,36,38,40,43,44,53,54,56,57,68,69,null,null,14,41,71,70];
-const nativePassPriorities={'hostile-bullets':32,'hostile-lasers':30,player:25,items:28,'frozen-bullets':24,'original-percent-hud':55,'original-freeze-reward-panel':47,'original-spell-bonus':47,'original-fps':67,'original-menu-font0':74,'original-pause-shade':52,'original-pause-backdrop':70,'original-pause-front':68};
+const nativePassPriorities={'stage-background-fade':10,'hostile-bullets':32,'hostile-lasers':30,player:25,items:28,'frozen-bullets':24,'original-percent-hud':55,'original-freeze-reward-panel':47,'original-spell-bonus':47,'original-fps':67,'original-menu-font0':74,'original-pause-shade':52,'original-pause-backdrop':70,'original-pause-front':68};
 export function nativeDrawPriority(layer) {
   if(!Number.isInteger(layer)||layer<0||layer>=nativeLayerPriorities.length||nativeLayerPriorities[layer]===null)throw new Error(`Unimplemented native ANM layer priority ${layer}`);
   return nativeLayerPriorities[layer];

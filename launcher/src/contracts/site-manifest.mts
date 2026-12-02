@@ -80,6 +80,7 @@ export interface SiteGameManifest {
     [key: string]: unknown;
   };
   features?: HostRuntimeFeatures;
+  th128LanguagePacks?: {normal: {ja: string; lang_en?: string; 'lang_zh-hans'?: string}; multiplayer?: string};
   languageOptions?: SiteLanguageOption[];
   languages?: SiteLanguageOption[];
   offlineCompatibility?: unknown;
@@ -336,6 +337,19 @@ export function validateSiteManifest(value: unknown): SiteManifest {
     }
   }
   const games = value.games;
+  for (const [game, entry] of Object.entries(games)) {
+    if (!isRecord(entry)) continue;
+    if (entry.th128LanguagePacks !== undefined) {
+      const packs = entry.th128LanguagePacks;
+      const validPack = (path: unknown) => typeof path === 'string' &&
+        /^games\/th128\/languages\/[a-f0-9]{16}\/language\.package\.json$/.test(path);
+      if (game !== 'th128' || !isRecord(packs) || !isRecord(packs.normal) || !validPack(packs.normal.ja) ||
+          Object.entries(packs.normal).some(([locale, path]) => !['ja', 'lang_zh-hans', 'lang_en'].includes(locale) || !validPack(path)) ||
+          (packs.multiplayer !== undefined && !validPack(packs.multiplayer))) {
+        throw new Error("invalid TH128 cloud language publication");
+      }
+    }
+  }
   const actualGames = Object.keys(games).sort();
   const th128LocalPreview = value.profile === TH128_MULTIPLAYER_PREVIEW_PROFILE && value.shared.testBuild === true &&
     resourceMode === RESOURCE_MODE_IMPORT && value.shared.runtimeManifest === RUNTIME_MANIFEST_FILE;

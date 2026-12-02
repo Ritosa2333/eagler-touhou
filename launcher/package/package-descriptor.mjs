@@ -100,6 +100,20 @@ export function resolvePackageRuntime(descriptor, requestedVariant = null) {
   return { variant: "normal", runtime: descriptor.runtime };
 }
 
+export function validatePackageFileDeclaration(file, id) {
+  if (!FILE_ID.test(id) || !isPlainObject(file) || typeof file.revision !== "string" || !REVISION.test(file.revision)) {
+    throw new Error(`invalid package file: ${id}`);
+  }
+  assertRelativeSource(file.source, `file ${id}`);
+  assertTarget(file.target, `file ${id}`);
+  if (file.bytes != null && (!Number.isInteger(file.bytes) || file.bytes < 0)) throw new Error(`file ${id}: invalid byte length`);
+  if (file.sha256 != null && (typeof file.sha256 !== "string" || !SHA256.test(file.sha256))) {
+    throw new Error(`file ${id}: invalid sha256`);
+  }
+  if (file.parts !== undefined) validateParts(file, id);
+  return file;
+}
+
 export function validatePackageDescriptor(descriptor, { supportedRuntimeTypes = ["html"] } = {}) {
   if (!isPlainObject(descriptor) || descriptor.schema !== PACKAGE_DESCRIPTOR_SCHEMA || !isGameId(descriptor.game) ||
       typeof descriptor.revision !== "string" || !REVISION.test(descriptor.revision)) {
@@ -113,18 +127,7 @@ export function validatePackageDescriptor(descriptor, { supportedRuntimeTypes = 
   if (!isPlainObject(descriptor.files) || Object.keys(descriptor.files).length === 0) {
     throw new Error("package descriptor has no files");
   }
-  for (const [id, file] of Object.entries(descriptor.files)) {
-    if (!FILE_ID.test(id) || !isPlainObject(file) || typeof file.revision !== "string" || !REVISION.test(file.revision)) {
-      throw new Error(`invalid package file: ${id}`);
-    }
-    assertRelativeSource(file.source, `file ${id}`);
-    assertTarget(file.target, `file ${id}`);
-    if (file.bytes != null && (!Number.isInteger(file.bytes) || file.bytes < 0)) throw new Error(`file ${id}: invalid byte length`);
-    if (file.sha256 != null && (typeof file.sha256 !== "string" || !SHA256.test(file.sha256))) {
-      throw new Error(`file ${id}: invalid sha256`);
-    }
-    if (file.parts !== undefined) validateParts(file, id);
-  }
+  for (const [id, file] of Object.entries(descriptor.files)) validatePackageFileDeclaration(file, id);
   if (descriptor.runtimeRequirement != null) validateRuntimeRequirement(descriptor.runtimeRequirement, descriptor.files);
   if (descriptor.runtimes != null) {
     if (!isPlainObject(descriptor.runtimes) || Object.keys(descriptor.runtimes).length === 0 ||

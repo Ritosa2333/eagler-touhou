@@ -1,7 +1,7 @@
 import type {RuntimeCommandPayloads, RuntimeConfigureOptions} from '../contracts/runtime-protocol.mts';
 import type {InstalledPackageGeneration} from '../contracts/package-read-models.mts';
 import type {MusicMode} from './game-preferences.mts';
-import {requireCompleteTh128Package} from './th128-managed-package.mjs';
+import {requireCompleteTh128Package, type Th128CloudLanguage} from './th128-managed-package.mjs';
 
 export const TH128_INSTALLED_LANGUAGE = 'lang_zh-hans';
 export function th128LanguageAvailable(language: string) {
@@ -12,10 +12,10 @@ export function th128RequestedMusic(requested: MusicMode, webAudio: boolean): 'o
   return webAudio && requested !== 'none' ? 'ogg-full' : 'none';
 }
 
-export function th128InstalledMusic(generation: InstalledPackageGeneration | null, requested: MusicMode, webAudio: boolean): 'ogg-full' | 'none' {
+export function th128InstalledMusic(generation: InstalledPackageGeneration | null, requested: MusicMode, webAudio: boolean, cloudLanguage?: Th128CloudLanguage): 'ogg-full' | 'none' {
   // TH128 mounts all tracks from one installed generation. The Launcher
   // availability hint is for the settings UI and can lag behind Package Store.
-  requireCompleteTh128Package(generation);
+  requireCompleteTh128Package(generation, cloudLanguage);
   return th128RequestedMusic(requested, webAudio);
 }
 

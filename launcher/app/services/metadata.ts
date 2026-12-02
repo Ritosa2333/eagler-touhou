@@ -1,3 +1,4 @@
+import {th128Languages} from './th128-cloud-language';
 import {loadGameVersion, descriptorGameVersion} from "../../package/game-version.mjs";
 import {loadRemoteMetadata} from '../../src/launcher/remote-metadata.mts';
 import {createLocalProductManifest, PRODUCT_IDS, PRODUCT_GAMES, gameIdForProduct,
@@ -156,7 +157,11 @@ export function createMetadataService(options: MetadataServiceOptions) {
       ? snapshot.releaseCatalog?.games.th128?.locales : undefined;
     const japanese = {id: 'ja', title: '日本語', pack: null};
     const english = {id: 'lang_en', title: 'English (thcrap)', pack: null};
-    const packagedLanguages = Array.isArray(publishedLocales) && publishedLocales.includes('lang_zh-hans') && publishedLocales.includes('ja')
+    const cloudLanguages = gameId === 'th128' ? hostGame?.th128LanguagePacks : undefined;
+    const packagedLanguages = cloudLanguages
+      ? (productId === 'th128mp' ? ['lang_zh-hans'] : Object.keys(th128Languages).filter(
+        id => Object.hasOwn(cloudLanguages.normal, id))).map(id => ({id, title: th128Languages[id as keyof typeof th128Languages], pack: null}))
+      : Array.isArray(publishedLocales) && publishedLocales.includes('lang_zh-hans') && publishedLocales.includes('ja')
       ? [japanese, {id: 'lang_zh-hans', title: '简体中文（thcrap）', pack: null},
         ...(publishedLocales.includes('lang_en') ? [english] : [])]
       : th128Language === 'lang_en' ? [english]

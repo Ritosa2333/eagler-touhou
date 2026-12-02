@@ -5,7 +5,8 @@ const restorable=['paused','playing','ended'],seekBatch=4;
 // The archive owns both seats. The visible seat is only a render choice; no live
 // inputs, prediction, netplay connection or changes to the tape are involved.
 export async function openTh128ReplayPlayback({tape,openWorld,render,signal}){
-  const {nextFrame:total,end}=tape.status();
+  const {nextFrame:archiveFrames,end}=tape.status();
+  let total=archiveFrames;
   if(!Number.isSafeInteger(total)||total<0||!end||typeof openWorld!=='function'||typeof render!=='function')
     throw new TypeError('A sealed multiplayer Replay and World owner are required');
   signal?.throwIfAborted();
@@ -17,7 +18,13 @@ export async function openTh128ReplayPlayback({tape,openWorld,render,signal}){
   function step(){
     const row=tape.read(frame);
     if(row?.frame!==frame)throw new Error('Replay timeline stopped before the declared end');
-    world.engine.step(row);frame++;
+    const effect=world.engine.step(row);frame++;
+    // A completed cooperative tape includes the live ending lead-in. The replay
+    // freezes on the native clear frame; a restart or abandoned tape retains its recorded end.
+    if(effect?.replayClear&&end==='completed'&&tape.header.rules.schema==='th128-coop/1'){
+      total=frame;
+      if(target!==null)target=Math.min(target,total);
+    }
   }
   const clock=createMatchClock({stepFrame(){
     if(frame===total)return {advanced:false,reason:'replay-ended'};
@@ -77,7 +84,7 @@ export async function openTh128ReplayPlayback({tape,openWorld,render,signal}){
       if(!Number.isFinite(time))throw new Error('Invalid multiplayer presentation timestamp');
       if(phase==='seeking'&&visible){
         const old=frame,through=Math.min(target,frame+seekBatch);
-        while(frame<through)step();
+        while(frame<through&&frame<total)step();
         if(frame===target){target=null;phase=frame===total?'ended':'paused';render(world,seat,frame);}
         return {advanced:frame-old,stalled:false,reason:null};
       }

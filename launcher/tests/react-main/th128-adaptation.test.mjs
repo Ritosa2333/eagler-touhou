@@ -10,7 +10,8 @@ import {SITE_MANIFEST_SCHEMA, validateSiteManifest} from '../../src/contracts/si
 import {createManagedRuntimeGenerationLease} from '../../src/launcher/runtime-generation-lease.mts';
 import {gamePreferenceStorageKey} from '../../src/launcher/game-preferences.mts';
 import {th128InstalledConfigure, th128InstalledMusic} from '../../src/launcher/th128-installed-config.mts';
-import {provideTh128ManagedPackage, th128MountedLanguage} from '../../src/launcher/th128-managed-package.mts';
+import {prepareTh128CloudLanguage} from '../../app/services/th128-cloud-language.ts';
+import {provideTh128ManagedPackage, th128BasePackage, th128MountedLanguage} from '../../src/launcher/th128-managed-package.mts';
 import {publishedLanguageSelection} from '../../package/package-launcher.mjs';
 
 // The DATA layout is a public format identifier. Bodies and installation
@@ -278,4 +279,44 @@ test('TH128 music consent and configuration require the whole installed soundtra
   assert.equal(th128InstalledMusic(generation, 'ogg-full', false), 'none');
   delete generation.files['music-11'];
   assert.throws(() => th128InstalledMusic(generation, 'ogg-full', true), /missing installed file: music-11/);
+});
+
+test('normal and co-op mount their server edition over the same DAT and OGG installation', async () => {
+  const {generation, ports} = packageFixture();
+  generation.descriptor = th128BasePackage(generation.descriptor);
+  const names = ['ja', 'lang_zh-hans', 'lang_en', 'mp'];
+  const normal = {}, resources = new Map(), paths = {};
+  const digest = bytes => createHash('sha256').update(bytes).digest('hex');
+  for (const [i, key] of names.entries()) {
+    const id = key === 'mp' ? 'lang_zh-hans' : key, fileName = (id === 'ja' ? 'lang_ja' : id) + '.zip';
+    const chunks = [Uint8Array.of(i, 1), Uint8Array.of(i, 2)];
+    const parts = chunks.map(bytes => {
+      const sha256 = digest(bytes);
+      return {bytes: bytes.length, sha256, source: 'objects/' + sha256.slice(0, 2) + '/' + sha256 + '.bin'};
+    });
+    const file = {bytes: 4, sha256: digest(Buffer.concat(chunks)), revision: 'fixture',
+      source: 'games/th128/language/' + fileName, target: '/__eagler/language/' + fileName, parts};
+    const revision = file.sha256.slice(0, 16), path = 'games/th128/languages/' + revision + '/language.package.json';
+    resources.set(new URL(path, hostOrigin).href, JSON.stringify({schema: 'eagler-touhou/th128-language/1', game: 'th128', locale: id, revision, file}));
+    parts.forEach((part, n) => resources.set(new URL(part.source, new URL(path, hostOrigin)).href, chunks[n]));
+    if (key !== 'mp') normal[id] = path;
+    paths[key] = path;
+  }
+  for (const key of names) {
+    const requested = [];
+    const language = await prepareTh128CloudLanguage({packs: {normal, multiplayer: paths.mp}, multiplayer: key === 'mp',
+      language: key, baseUrl: hostOrigin, translate: key => key, fetchImpl: async url => {
+        const href = String(url);
+        assert.ok(resources.has(href)); requested.push(href);
+        return new Response(resources.get(href));
+      }});
+    assert.equal(requested[0], new URL(paths[key], hostOrigin).href);
+    assert.equal(requested.length, 3);
+    const handed = await provideTh128ManagedPackage({...ports, cloudLanguage: language});
+    const id = 'language:' + language.id;
+    const receipt = await handed.managedPackage.readFile(id);
+    assert.equal(digest(new Uint8Array(receipt.buffer)), language.declaration.sha256);
+    assert.equal(Object.keys(generation.descriptor.files).length, 11);
+    assert.equal(generation.descriptor.components.language, undefined);
+  }
 });

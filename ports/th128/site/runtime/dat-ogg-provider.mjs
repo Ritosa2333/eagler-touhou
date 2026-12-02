@@ -134,14 +134,40 @@ async function createProvider(source,{origin=globalThis.location?.origin,signal,
   need(/^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(name)&&archive.names.includes(name),'unknown DAT resource');recordBytes(row);
   if(row.patch)need(variant!=='ja'&&row.patch==='raw/'+name&&inner.has(row.patch),'missing translated raw resource');
  }
+ // Server language packs retain their published receipts. For a retail import, bind
+ // just the ten encoded streams to their verified local OGG files and retain the
+ // authored track names, loop sample positions and all other prepared resources.
+ const retailMusic=d.runtimeRequirement.retailVorbis===1;
+ const localMusic=new Map();
  for(const[target,row]of Object.entries(index.resources)){
   need(target.startsWith('/assets/')&&safeName(target.slice(1))&&plain(row),'unsafe runtime target');recordBytes(row);
   if(row.kind==='entry')need(row.entry===target.slice(1)&&inner.has(row.entry),'missing derived resource');
   else if(row.kind==='raw'){
    const wanted=index.raw[row.name];need(wanted&&wanted.bytes===row.bytes&&wanted.sha256===row.sha256,'raw resource receipt mismatch');
   }else if(row.kind==='music'){
-   const wanted=d.files[row.fileId];need(wanted&&d.components.ogg.files.includes(row.fileId)&&wanted.bytes===row.bytes&&wanted.sha256===row.sha256,'music resource receipt mismatch');
+   const wanted=d.files[row.fileId];need(wanted&&d.components.ogg.files.includes(row.fileId),'undeclared music resource');
+   if(retailMusic){
+    const file=wanted.target.slice('/music/'.length);
+    need(row.fileId==='ogg:'+file&&target==='/assets/generations/'+index.generation+'/'+variant+'/music/ogg/'+file&&!localMusic.has(file),'invalid retail track binding');
+    localMusic.set(file,{published:{bytes:row.bytes,sha256:row.sha256},local:wanted});
+    row.bytes=wanted.bytes;row.sha256=wanted.sha256;
+   }else need(wanted.bytes===row.bytes&&wanted.sha256===row.sha256,'music resource receipt mismatch');
   }else need(false,'unsupported resource binding');
+ }
+ let retailManifest=null;
+ const manifestTarget='/assets/generations/'+index.generation+'/'+variant+'/manifest.json';
+ if(retailMusic){
+  need(localMusic.size===10,'incomplete retail music component');
+  const row=index.resources[manifestTarget];need(row?.kind==='entry','missing retail asset manifest');
+  const original=await checked(await read(inner.get(row.entry)),row);
+  const manifest=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(original)),seen=new Set();
+  need(manifest.game==='th128'&&manifest.variant===variant&&Array.isArray(manifest.music)&&manifest.music.length===10,'invalid retail asset manifest');
+  for(const track of manifest.music){
+   const file=track.name?.replace(/\.wav$/,'.ogg'),receipt=localMusic.get(file);
+   need(receipt&&track.file==='music/ogg/'+file&&!seen.has(file)&&track.bytes===receipt.published.bytes&&track.sha256===receipt.published.sha256,'retail track manifest mismatch');
+   seen.add(file);track.bytes=receipt.local.bytes;track.sha256=receipt.local.sha256;
+  }
+  retailManifest=new TextEncoder().encode(JSON.stringify(manifest)+'\n');
  }
  const eclTargets=new Map();
  const demoTargets=new Map();
@@ -166,6 +192,7 @@ async function createProvider(source,{origin=globalThis.location?.origin,signal,
   const body=await rawCache.get(name);current(localSignal);return body;
  }
  async function load(target,localSignal){
+  if(retailManifest&&target===manifestTarget)return retailManifest;
   if(demoTargets.has(target))return raw(demoTargets.get(target),localSignal);
   if(eclTargets.has(target)&&!index.resources[target]){
    if(!resourceCache.has(target)){

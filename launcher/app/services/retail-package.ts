@@ -13,6 +13,8 @@ export async function convertRetailPackage(options: {
   inputs: readonly RetailInput[];
   archivePassword?: string;
   fontTargets?: readonly string[];
+  languageAtLaunch?: boolean;
+  loadTh128Language?(dataHash: string): Promise<{id: string; title?: string; blob: Blob} | null>;
   loadFont?(target: string): Promise<Blob | null>;
   onTrack?(track: RetailTrack): void;
   signal?: AbortSignal;

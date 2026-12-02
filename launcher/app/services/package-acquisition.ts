@@ -5,8 +5,8 @@ import {validateReleaseCatalog} from "../../release-catalog.mjs";
 import type {GameVersion} from "../../src/contracts/package-read-models.mts";
 import {PACKAGE_DESCRIPTOR_SCHEMA} from '../../package/package-descriptor.mjs';
 import {pc98RequiredBlockFiles} from '../../package/pc98-block-selection.mjs';
-import {installPublishedPackage, repairInstalledPackage} from '../../package/package-launcher.mjs';
-import {installPackageFromAcquisition, installParsedPackageZip} from '../../package/package-installer.mjs';
+import {fetchPublishedPackage, installPublishedPackage, repairInstalledPackage} from '../../package/package-launcher.mjs';
+import {fetchPackageFile, installPackageFromAcquisition, installParsedPackageZip} from '../../package/package-installer.mjs';
 import {parsePackageZip} from '../../package/package-zip.mjs';
 import {readCurrentPackageGeneration, readPackageObject} from '../../package/package-store.mjs';
 import {adaptLegacyGamePackToPackage} from '../../compat/legacy-package-adapter.mjs';
@@ -17,10 +17,10 @@ import type {SiteManifest, SiteGameData} from '../../src/contracts/site-manifest
 import {RELEASE_CATALOG_FILE, type ReleaseCatalog} from '../../src/contracts/release-catalog.mts';
 import type {CurrentPackageGeneration, InstalledPackageGeneration, PackageDescriptor, InstalledPackageResult} from '../../src/contracts/package-read-models.mts';
 import type {MusicMode} from '../../src/launcher/game-preferences.mts';
-import {th128MountedLanguage} from '../../src/launcher/th128-managed-package.mts';
+import {th128BasePackage, th128MountedLanguage} from '../../src/launcher/th128-managed-package.mts';
 import type {TransferPresentation} from '../../src/launcher/app-types.mts';
 import {createRawDataImportPackageDescriptor, rawDataImportHashMatches, rawDataImportMatchesFileName, rawDataImportSizeMatches} from '../../src/launcher/raw-data-import.mts';
-import {retailRequiredFiles} from '../../src/launcher/retail-package.mjs';
+import {replaceTh128RetailLanguage, retailRequiredFiles} from '../../src/launcher/retail-package.mjs';
 import type {RetailInput} from './retail-package';
 import {sha256Hex} from '../../src/launcher/sha256.mts';
 import type {Translate} from '../i18n';
@@ -100,7 +100,8 @@ function requiredShared(game: GameId) {const product = PRODUCT_GAMES[game]; retu
  * installer remain sole mutation owners; this adapter does not invent a store,
  * a descriptor policy, or permission for an imported executable Runtime. */
 export function createPackageAcquisition({metadata, baseUrl, translate: t, fetchImpl = globalThis.fetch,
-  network, dependencies, getGameVersion = () => "original", indexedDBAvailable = () => !!globalThis.indexedDB?.open, requestPersistence, testBuild = new URL(baseUrl).searchParams.has('test')}: {
+  network, dependencies, getGameLanguage = () => 'ja', getGameVersion = () => "original", indexedDBAvailable = () => !!globalThis.indexedDB?.open, requestPersistence, testBuild = new URL(baseUrl).searchParams.has('test')}: {
+  getGameLanguage?: (game: GameId) => string;
   getGameVersion?: (game: GameId) => GameVersion;
   metadata: PreparationMetadata;
   baseUrl: string;
@@ -239,7 +240,24 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
     if (metadataSnapshot.siteManifest?.profile === 'web-development') await installDevelopment(game, metadataSnapshot.siteManifest, request);
     let installed = await deps.readCurrent(game, {gameVersion: request.gameVersion ?? "original"}); checkPreparationAbort(request.signal);
     if (installed.generation) {
-      const th128Publication = game === 'th128' && metadataSnapshot.siteManifest?.shared.resourceMode !== 'import'
+      const cloudLanguages = metadataSnapshot.siteManifest?.games.th128?.th128LanguagePacks;
+      const current = installed.generation;
+      if (game === 'th128' && !cloudLanguages && current.descriptor.runtimeRequirement?.retailVorbis === 1 &&
+          ['ja', 'lang_zh-hans', 'lang_en'].includes(request.language) && th128MountedLanguage(current) !== request.language) {
+        try {
+          request.onAcquisitionActivity?.(true);
+          progress(request, 'package.installingResources');
+          const edition = await loadTh128Language(current.descriptor.files['game-data'].sha256!, request.language, request.signal);
+          if (edition.id !== request.language) throw Error('Requested TH12.8 language is unavailable: ' + request.language);
+          const descriptor = await replaceTh128RetailLanguage(current.descriptor, edition);
+          const file = descriptor.components.language.entries![0].file;
+          const result = await deps.installAcquired({descriptor, desiredFileIds: Object.keys(descriptor.files), source: 'local',
+            reuseCurrent: true, expectedGenerationId: current.id, signal: request.signal, acquire: async id => id === file ? edition.blob : null});
+          await installedChanged(game);
+          return {kind: 'managed', generation: result.generation, deferredUpdate: null};
+        } finally {request.onAcquisitionActivity?.(false);}
+      }
+      const th128Publication = game === 'th128' && !cloudLanguages && current.descriptor.runtimeRequirement?.retailVorbis !== 1 && metadataSnapshot.siteManifest?.shared.resourceMode !== 'import'
         ? metadataSnapshot.releaseCatalog?.games.th128 : undefined;
       if (th128Publication && Array.isArray(th128Publication.locales) && th128Publication.locales.includes(request.language) &&
           th128MountedLanguage(installed.generation) !== request.language) {
@@ -390,11 +408,40 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
   function originalFileNames(game: GameId): readonly string[] {
     return getGameVersion(game) === 'original' ? retailRequiredFiles(game) : [];
   }
+  async function loadTh128Language(dataHash: string, preferred: string, signal?: AbortSignal) {
+    const {generation} = await readCurrent('th128');
+    checkPreparationAbort(signal);
+    const mounted = generation?.descriptor.components.language?.entries?.find(row => row.id === preferred && generation.files[row.file]?.objectId);
+    const objectId = mounted && generation?.files[mounted.file]?.objectId;
+    if (mounted && objectId && generation?.descriptor.files['game-data']?.sha256 === dataHash) {
+      const object = await readPackageObject(objectId);
+      const blob = object?.blob ?? (object?.data ? new Blob([object.data]) : null);
+      const row = generation.descriptor.files[mounted.file];
+      if (blob && blob.size === row.bytes && await deps.hash(await blob.arrayBuffer()) === row.sha256) return {...mounted, blob};
+    }
+    const fetchImpl = getPackageFetch('th128');
+    let catalog = metadata.getSnapshot().releaseCatalog;
+    if (!catalog?.games.th128) {
+      const response = await fetchImpl(catalogUrl, {cache: 'no-store', signal});
+      if (!response.ok) throw Error('TH12.8 language catalog: HTTP ' + response.status);
+      catalog = validateReleaseCatalog(await response.json()) as ReleaseCatalog;
+    }
+    const published = await fetchPublishedPackage('th128', {catalog, catalogUrl, fetchImpl, signal});
+    const entries = published?.descriptor.components.language?.entries;
+    const selected = entries?.find(row => row.id === preferred) ?? entries?.find(row => row.id === 'ja') ?? entries?.[0];
+    if (!published || !selected) throw Error('TH12.8 server language package is unavailable');
+    if (published.descriptor.files['game-data']?.sha256 !== dataHash) throw Error('TH12.8 game DAT does not match the server language package');
+    const row = published.descriptor.files[selected.file];
+    const bytes = await fetchPackageFile(row, published.descriptorUrl, {fetchImpl, signal});
+    const blob = bytes instanceof Blob ? bytes : bytes && new Blob([bytes]);
+    if (!blob || blob.size !== row.bytes || await deps.hash(await blob.arrayBuffer()) !== row.sha256) throw Error('TH12.8 language component checksum mismatch');
+    return {...selected, blob};
+  }
   async function convertOriginal(game: GameId, inputs: readonly RetailInput[], archivePassword: string | undefined, signal?: AbortSignal, onProgress?: AcquisitionRequest['onProgress']) {
     if (!originalFileNames(game).length) throw Error(t('package.originalUnavailable'));
     const host = metadata.getSnapshot().siteManifest;
     const expected = host?.games[game]?.gameData;
-    const fontTargets = [...new Set([...requiredShared(game), '/msgothic.ttc', '/unifont.otf'])];
+    const fontTargets = game === 'th128' ? [] : [...new Set([...requiredShared(game), '/msgothic.ttc', '/unifont.otf'])];
     async function loadFont(target: string) {
       checkPreparationAbort(signal);
       const shared = metadata.getSnapshot().siteManifest?.shared;
@@ -429,6 +476,8 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
     checkPreparationAbort(signal);
     const {convertRetailPackage} = await import('./retail-package');
     return convertRetailPackage({game, expected, inputs, archivePassword, fontTargets, loadFont, signal,
+      languageAtLaunch: game === 'th128' && !!host?.games.th128?.th128LanguagePacks,
+      loadTh128Language: hash => loadTh128Language(hash, getGameLanguage(game) || 'ja', signal),
       onTrack: ({name, completed, total}) => progress({onProgress}, 'package.originalEncoding', {name, completed: completed + 1, total})});
   }
   async function importOriginal(game: GameId, inputs: readonly RetailInput[], {signal, onProgress, archivePassword}: Pick<AcquisitionRequest, 'signal' | 'onProgress'> & {archivePassword?: string} = {}) {
@@ -490,6 +539,12 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
       const targets = new Set(parsed.descriptor.base.files.map(id => parsed.descriptor.files[id]?.target));
       const missing = requiredShared(game).find(path => !targets.has(path));
       if (missing) throw new Error(t('package.missingRequiredResource', {resource: missing.slice(1)}));
+      if (game === 'th128' && host?.games.th128?.th128LanguagePacks) {
+        parsed.descriptor = th128BasePackage(parsed.descriptor);
+        for (const id of parsed.files.keys()) {
+          if (!Object.hasOwn(parsed.descriptor.files, id)) parsed.files.delete(id);
+        }
+      }
       // Historical modern-format ZIPs can carry runtime/runtimes. Accept the
       // descriptor; App-managed execution and FS code exclusion are separate.
       progress(request, 'package.importingSimple');

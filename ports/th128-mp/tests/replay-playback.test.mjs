@@ -112,3 +112,24 @@ test('seek runs only confirmed rows in bounded visible batches; backward seek re
   assert.deepEqual(fixture.opened[1].ticks,Array.from({length:3},(_,i)=>tape.read(i)));
   await assert.rejects(owner.seek(13),/bounds/);owner.close();
 });
+
+test('a completed co-op recording freezes on native clear during playback and seek', async () => {
+  for (const [end, seek, expected] of [['completed', false, 7], ['completed', true, 7], ['restart', true, 20]]) {
+    const tape = {header: {rules: {schema: 'th128-coop/1', players: 2}}, status: () => ({end, nextFrame: 20}), read: frame => ({frame})};
+    const owner = await openTh128ReplayPlayback({tape, render() {}, openWorld: () => ({engine: {
+      step: row => ({replayClear: row.frame === 6}), close() {},
+    }})});
+    try {
+      if (seek) await owner.seek(20); else owner.play();
+      for (let i = 0; i < 30; i++) owner.advance(i * step);
+      assert.equal(owner.status().phase, 'ended');
+      assert.equal(owner.status().total, expected);
+      assert.equal(owner.status().frame, expected);
+      await owner.seek(3); owner.advance(1000);
+      assert.equal(owner.status().frame, 3);
+      await owner.seek(expected);
+      for (let i = 0; i < 5; i++) owner.advance(1010 + i * step);
+      assert.equal(owner.status().frame, expected);
+    } finally {owner.close();}
+  }
+});

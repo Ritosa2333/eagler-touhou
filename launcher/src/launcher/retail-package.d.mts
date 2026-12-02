@@ -14,8 +14,12 @@ export function createRetailPackage(options: {
   expected?: Pick<SiteGameData, 'bytes' | 'layout'>;
   inputs: readonly RetailInput[];
   fontTargets?: readonly string[];
+  languageAtLaunch?: boolean;
+  loadTh128Language?(dataHash: string): Promise<{id: string; title?: string; blob: Blob} | null>;
   loadFont?(target: string): Promise<Blob | null>;
   encodeOgg(input: Blob, options: {pcm: boolean; signal?: AbortSignal}): Promise<Blob>;
   onTrack?(track: RetailTrack): void;
   signal?: AbortSignal;
 }): Promise<RetailPackage>;
+
+export function replaceTh128RetailLanguage(current: PackageDescriptor, edition: {id: string; title?: string; blob: Blob}): Promise<PackageDescriptor>;

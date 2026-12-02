@@ -1,4 +1,4 @@
-import type {InstalledPackageGeneration} from '../contracts/package-read-models.mts';
+import type {InstalledPackageGeneration, PackageDescriptor, PackageFileDeclaration} from '../contracts/package-read-models.mts';
 import type {readManagedRuntimeData, readManagedRuntimeResource} from './runtime-preparation.mts';
 
 export const TH128_PACKAGE_VERSION = 'th128-dat-ogg/1';
@@ -9,8 +9,33 @@ export function th128MountedLanguage(generation: InstalledPackageGeneration | nu
   return generation?.descriptor.components.language?.entries?.find(entry => generation.files[entry.file]?.objectId)?.id;
 }
 
-export function requireCompleteTh128Package(generation: InstalledPackageGeneration | null) {
-  const descriptor = generation?.descriptor, requirement = descriptor?.runtimeRequirement;
+export type Th128CloudLanguage = Readonly<{
+  id: string;
+  declaration: PackageFileDeclaration;
+  archive: Blob;
+}>;
+
+export function th128BasePackage(descriptor: PackageDescriptor): PackageDescriptor {
+  const languageIds = new Set((descriptor.components.language?.entries ?? []).map(entry => entry.file));
+  for (const [id, row] of Object.entries(descriptor.files)) {
+    if (row.target.startsWith('/__eagler/language/')) languageIds.add(id);
+  }
+  const {language: _language, ...components} = descriptor.components;
+  return {...descriptor, components, base: {...descriptor.base, files: descriptor.base.files.filter(id => !languageIds.has(id))},
+    files: Object.fromEntries(Object.entries(descriptor.files).filter(([id]) => !languageIds.has(id)))};
+}
+
+export function requireCompleteTh128Package(generation: InstalledPackageGeneration | null, cloud?: Th128CloudLanguage) {
+  let descriptor = generation?.descriptor;
+  if (cloud && descriptor) {
+    const base = th128BasePackage(descriptor), id = `language:${cloud.id}`;
+    if (cloud.archive.size !== cloud.declaration.bytes || Object.hasOwn(base.files, id)) {
+      throw new Error('TH128 cloud language receipt mismatch');
+    }
+    descriptor = {...base, files: {...base.files, [id]: cloud.declaration},
+      components: {...base.components, language: {type: 'language', entries: [{id: cloud.id, file: id}]}}};
+  }
+  const requirement = descriptor?.runtimeRequirement;
   if (!generation?.id || String(generation.game) !== 'th128' || String(descriptor?.game) !== 'th128' ||
       descriptor?.schema !== 'eagler-touhou/package/1' || descriptor.runtime || descriptor.runtimes ||
       requirement?.target !== 'th128' || requirement.protocol !== 'eagler-touhou/1' || requirement.dataFile !== dataId ||
@@ -19,7 +44,7 @@ export function requireCompleteTh128Package(generation: InstalledPackageGenerati
   }
   const ogg = descriptor.components.ogg?.files;
   const language = descriptor.components.language?.entries;
-  const selected = language?.find(entry => generation.files[entry.file]?.objectId);
+  const selected = language?.find(entry => cloud || generation.files[entry.file]?.objectId);
   if (Object.keys(descriptor.files).length > 100 || descriptor.components.ogg?.type !== 'ogg' || !ogg || ogg.length !== 10 || new Set(ogg).size !== 10 ||
       ogg.some(id => !/^\/music\/th128_\d\d\.ogg$/.test(descriptor.files[id]?.target ?? '')) ||
       descriptor.components.language?.type !== 'language' || !language || !selected || language.length > 3 ||
@@ -33,7 +58,7 @@ export function requireCompleteTh128Package(generation: InstalledPackageGenerati
   let total = 0;
   for (const [id, declaration] of files) {
     const ref = Object.hasOwn(generation.files, id) ? generation.files[id] : undefined;
-    if (!ref?.objectId || ref.revision !== declaration.revision) throw new Error(`TH128 package is missing installed file: ${id}`);
+    if (!(cloud && id === selected.file) && (!ref?.objectId || ref.revision !== declaration.revision)) throw new Error(`TH128 package is missing installed file: ${id}`);
     const bytes = declaration.bytes;
     if (typeof bytes !== 'number' || !Number.isSafeInteger(bytes) || bytes < 1 || bytes > maxFile ||
         typeof declaration.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(declaration.sha256) || bytes > maxPackage - total) {
@@ -55,15 +80,16 @@ export type Th128ManagedPackage = Readonly<{
   readFile(fileId: string): Promise<{fileId: string; path: string; buffer: ArrayBuffer; bytes: number}>;
 }>;
 
-export async function provideTh128ManagedPackage({generation, epoch, checkCurrent, readData, readResource}: {
+export async function provideTh128ManagedPackage({generation, epoch, checkCurrent, readData, readResource, cloudLanguage}: {
   generation: InstalledPackageGeneration;
   epoch: number;
   checkCurrent(): void;
   readData: typeof readManagedRuntimeData;
   readResource: typeof readManagedRuntimeResource;
+  cloudLanguage?: Th128CloudLanguage;
 }) {
   checkCurrent();
-  const descriptor = requireCompleteTh128Package(generation);
+  const descriptor = requireCompleteTh128Package(generation, cloudLanguage);
   const descriptorBytes = new TextEncoder().encode(JSON.stringify(descriptor));
   if (descriptorBytes.byteLength > 1024 * 1024) throw new Error('TH128 package descriptor exceeds its size budget');
   const read = await readData(generation, {preferBlob: false}); checkCurrent();
@@ -80,7 +106,12 @@ export async function provideTh128ManagedPackage({generation, epoch, checkCurren
       }
       const row = descriptor.files[fileId];
       let receipt: Awaited<ReturnType<typeof readManagedRuntimeResource>>;
-      try {receipt = await readResource(generation, fileId);} finally {checkCurrent();}
+      try {
+        if (cloudLanguage && fileId === `language:${cloudLanguage.id}`) {
+          const buffer = await cloudLanguage.archive.arrayBuffer();
+          receipt = {fileId, path: row.target, bytes: buffer.byteLength, buffer};
+        } else receipt = await readResource(generation, fileId);
+      } finally {checkCurrent();}
       if (!receipt || receipt.fileId !== fileId || receipt.path !== row.target || receipt.bytes !== row.bytes ||
           !(receipt.buffer instanceof ArrayBuffer) || receipt.buffer.byteLength !== receipt.bytes) {
         throw new Error(`TH128 package resource receipt mismatch: ${fileId}`);

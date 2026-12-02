@@ -70,6 +70,7 @@ th128::player::PlayerHitHost& seatBody(unsigned);
 bool coopIsSettling();
 bool isGhost(unsigned seat);
 bool coopClearDone();
+bool coopReplayClearFrame();
 int coopClearStage();
 bool coopSound(int id,float x,std::string& error){
     if(grazeSounds.size()>=65536){error="Co-op sound journal is full";return false;}
@@ -427,9 +428,13 @@ extern "C" int th128_coop_bind(unsigned count,const void* shot,unsigned shotSize
         if(!s.ice.configure({static_cast<const std::uint8_t*>(iceArt),iceSize},{static_cast<const std::uint8_t*>(masks),maskSize},*bulletVisuals,std::move(services),operationError)||
            !s.fire.configure(-1,start.heldTimer,operationError))return 0;
         auto perfect=coopPerfectServices;
-        perfect.protect=[&s](int ticks,std::string& e){return s.body.extendCoopPerfectProtection(ticks,e);};
+        perfect.protect=[&s](int ticks,std::string& e){
+            const auto p=th128::player::toPixels(s.raw);
+            if(ticks!=th128::perfect::PhaseFreezeProtectionTicks&&!perfectHud->beginFreezeShade(320+p.horizontal,16+p.vertical,e))return false;
+            return s.body.extendCoopPerfectProtection(ticks,e);};
         perfect.freezeBullets=[&s](const th128::perfect::BulletRequest&,th128::perfect::BulletResult& out,std::string& e){th128::ice::PerfectFreezeResult result;
             if(!s.ice.freezePerfect(world->bullets().snapshots(),result,e)||!result.completed)return false;
+            perfectHud->releaseFreezeShade();
             out={result.frozen,0,result.skipped,true};if(!coopSound(47,th128::player::toPixels(s.raw).horizontal,e)||!coopSound(69,0,e))return false;
             if(grazeSounds.size()>=65536){e="Perfect co-op sound journal full";return false;}grazeSounds.push_back({51,0,1});return true;};
         perfect.shatterIce=[&s](std::string& e){return s.ice.shatterPerfect(e);};
@@ -476,14 +481,14 @@ extern "C" int th128_coop_tick(unsigned frame,unsigned count,unsigned p0,unsigne
         if(motivation>=MotivationCap)coop->starResidue[i]=0;
         if(seatCharge(i)>=th128::freeze::PerfectFreezeCapRaw)coop->chargeResidue[i]=0;
     }
-    if(result==1){coop->wipeFrames=livingSeats()?0:coop->wipeFrames+1;if(coopClearDone())return 3;if(coop->wipeFrames==180)return 2;}return result;
+    if(result==1){coop->wipeFrames=livingSeats()?0:coop->wipeFrames+1;if(coopClearDone())return 3;if(coop->wipeFrames==180)return 2;if(coopReplayClearFrame())return 4;}return result;
 }
 static_assert(sizeof(th128::bullet::SoundRequest)==12&&offsetof(th128::bullet::SoundRequest,positionX)==4&&offsetof(th128::bullet::SoundRequest,operation)==8);
 extern "C" unsigned th128_coop_sound_count(){return coopActive()?unsigned(coop->frameSounds.size()):0;}
 extern "C" const void* th128_coop_sound_data(){return coopActive()?coop->frameSounds.data():nullptr;}
 extern "C" const char* th128_coop_state(){
     static std::string value;if(!coopActive())return "null";
-    std::ostringstream s;s<<"{\"frame\":"<<world->frame()<<",\"challengeMode\":"<<(coop->challenge?"true":"false")<<",\"freezeMotivationMultiplier\":"<<double(coop->freezeMotivationMultiplierQuarters)/4<<",\"wipeFrames\":"<<coop->wipeFrames<<",\"lifeGifts\":"<<coop->gifts.size()<<",\"clearStage\":"<<coopClearStage()<<",\"ecl\":\""<<worldStartedName<<"\",\"rank\":"<<worldStartDifficulty<<",\"spawns\":"<<world->spawnCount()<<",\"rngCalls\":"<<world->randomCalls()<<",\"commonTarget\":"<<coop->commonTarget<<",\"teamPixels\":"<<coop->teamPixels<<",\"firepower\":"<<std::setprecision(9)<<cumulativeFrozenArea<<",\"seats\":[";
+    std::ostringstream s;s<<"{\"frame\":"<<world->frame()<<",\"challengeMode\":"<<(coop->challenge?"true":"false")<<",\"freezeMotivationMultiplier\":"<<double(coop->freezeMotivationMultiplierQuarters)/4<<",\"wipeFrames\":"<<coop->wipeFrames<<",\"lifeGifts\":"<<coop->gifts.size()<<",\"transitionTicks\":"<<(stageTransitionConfigured?stageTransition->elapsed():0)<<",\"carryTicks\":"<<(stageCarry.scalarRestoredGeneration==worldGeneration&&stageCarry.clearScreen?stageCarry.clearScreen->elapsed():0)<<",\"clearStage\":"<<coopClearStage()<<",\"ecl\":\""<<worldStartedName<<"\",\"rank\":"<<worldStartDifficulty<<",\"spawns\":"<<world->spawnCount()<<",\"rngCalls\":"<<world->randomCalls()<<",\"commonTarget\":"<<coop->commonTarget<<",\"teamPixels\":"<<coop->teamPixels<<",\"firepower\":"<<std::setprecision(9)<<cumulativeFrozenArea<<",\"seats\":[";
     for(unsigned i=0;i<coop->seats;i++){const auto raw=i?coop->extra[i-1]->raw:playerRaw;if(i)s<<',';
         s<<"{\"seat\":"<<i<<",\"rawX\":"<<raw.horizontal<<",\"rawY\":"<<raw.vertical<<",\"damage\":"<<coop->damage[i]<<",\"laserColumns\":"<<coop->laserColumns[i]<<",\"lastTarget\":"<<coop->lastTarget[i]
          <<",\"freezeCount\":"<<coop->freezeCount[i]<<",\"lastPixels\":"<<coop->lastPixels[i]<<",\"lastChargeReward\":"<<coop->lastChargeReward[i]

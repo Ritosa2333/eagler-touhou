@@ -24,6 +24,7 @@ export async function prepareCoopStage(options){
   const stages=new Map();for(const id of ids){signal?.throwIfAborted();stages.set(id,await prepareNativeStage(shared,id,rules));}
   const at=id=>{const stage=stages.get(id);if(!stage)throw Error('Native transition left the agreed campaign');return stage;};
   return Object.freeze({banks:at(first).banks,banksFor:id=>at(id).banks,
+    openTransition:ownerSignal=>at(first).openTransition(ownerSignal),
     openBackground:(id=first,ownerSignal)=>at(id).openBackground(ownerSignal),
     openCoopStage:(selection,ownerSignal)=>at(first).openCoopStage(selection,ownerSignal,at)});
 }
@@ -185,6 +186,13 @@ async function prepareNativeStage({resources,factory,backgroundFactory,original3
       close(){for(const p of players)p.close();players.length=0;},
     });
   }
+  async function openTransition(ownerSignal){
+    const m=await instantiate('background',ownerSignal);
+    withMemory(m,[font],([p,n])=>{
+      if(m._th128_load_anm(11,p,n)!==1)throw Error(m.UTF8ToString(m._th128_error())||'Native Loading ANM rejected');
+    });
+    return m;
+  }
   async function openBackground(ownerSignal){
     const m=await instantiate('background',ownerSignal);
     withMemory(m,[backgroundAnm],([pointer,length])=>{
@@ -196,5 +204,5 @@ async function prepareNativeStage({resources,factory,backgroundFactory,original3
     if(module._th128_world_track_caption(logo.tracks[role],role)!==1)
       throw Error(module.UTF8ToString(module._th128_world_error())||'Original stage track caption rejected');
   }
-  return boundRules?Object.freeze({banks,openCoopStage,openBackground,install,showCaption}):Object.freeze({banks,openPair,openCoopStage,openBackground});
+  return boundRules?Object.freeze({banks,openCoopStage,openBackground,openTransition,install,showCaption}):Object.freeze({banks,openPair,openCoopStage,openBackground});
 }

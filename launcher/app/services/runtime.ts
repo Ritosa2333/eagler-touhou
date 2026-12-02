@@ -28,7 +28,7 @@ import {runtimeOggFileIds} from './game-music-selection';
 import { createRuntimeSessionOwner, type RuntimeSessionToken } from '../../src/launcher/runtime-session.mts';
 import { createManagedRuntimeGenerationLease } from '../../src/launcher/runtime-generation-lease.mts';
 import { managedRuntimeUrl, readManagedRuntimeData, readManagedRuntimeResource } from '../../src/launcher/runtime-preparation.mts';
-import {TH128_PACKAGE_VERSION, provideTh128ManagedPackage, requireCompleteTh128Package, type Th128ManagedPackage} from '../../src/launcher/th128-managed-package.mts';
+import {TH128_PACKAGE_VERSION, provideTh128ManagedPackage, requireCompleteTh128Package, type Th128ManagedPackage, type Th128CloudLanguage} from '../../src/launcher/th128-managed-package.mts';
 import { prepareRuntimeLaunch } from '../../src/launcher/runtime-launch.mts';
 import type {RuntimeDownloadProgress} from '../../src/contracts/runtime-generations.mts';
 import {packageNetworkMetadata} from './preparation-network';
@@ -105,6 +105,7 @@ export interface RuntimePlan {
   /** Exact original hosted emscripten-preload fallback, with no Package DATA. */
   directPreloadHost?: SiteManifest;
   th075SplitAssets?: true;
+  th128CloudLanguage?: Th128CloudLanguage;
   /** Optional resources acquired after native ready; never replaces loaded DATA. */
   resourceGeneration?: InstalledPackageGeneration;
   entry: string;
@@ -548,6 +549,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
       } catch (error) { timers.clearTimeout(item.timer); pending.delete(request); reject(error); }
     });
   }
+  const th128Languages = new WeakMap<RuntimeSessionToken, Th128CloudLanguage>();
   const th128PreviewPrograms = new WeakMap<RuntimeSessionToken, string>();
   const provideData: NonNullable<RuntimeHost['__eaglerPrepareManagedRuntimeDataV1']> = async request => {
     const token = sessions.current();
@@ -568,7 +570,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     };
     try {
       if (packageRequested) return await provideTh128ManagedPackage({generation, epoch: token.id, checkCurrent: checkPackageOwner,
-        readData: deps.readData, readResource: deps.readResource});
+        readData: deps.readData, readResource: deps.readResource, cloudLanguage: th128Languages.get(token)});
       const result = await deps.readData(generation, {preferBlob: token.game === 'th14' && request.preferBlob === true});
       const after = runtimeIdentity(token);
       if (after.runtime !== before.runtime || after.document !== before.document) throw new RuntimeSessionSupersededError();
@@ -919,7 +921,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
         requireTh128PreviewRoomGeneration(plan.configure.options.netplayUrl, th128PreviewGeneration);
     }
     if (plan.generation && !plan.publishedRuntime && !liveRuntimeEntryAuthorized(plan, baseUrl)) throw new Error('Live Runtime requires canonical catalog or validated Host authority');
-    if (completeTh128Package) requireCompleteTh128Package(plan.generation);
+    if (completeTh128Package) requireCompleteTh128Package(plan.generation, plan.th128CloudLanguage);
     const ticket = ++operation;
     const assertOperation = () => { if (disposed || ticket !== operation) throw new RuntimeSessionSupersededError(); };
     const product = PRODUCT_GAMES[plan.game];
@@ -937,6 +939,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
         terminalLossEpoch = null;
         token = sessions.begin({ game: plan.game, runtimeVariant: plan.runtimeVariant,
           generationId: plan.generation?.id ?? null, revision: plan.generation?.descriptor.revision ?? null });
+        if (plan.th128CloudLanguage) th128Languages.set(token, plan.th128CloudLanguage);
         if (checkOwner) {checkOwner.epoch = token.id; preflightEpoch = token.id;}
         update({ ...initialSnapshot(), fileOperationBusy: fileSession !== null, fileOnly: plan.fileOnly === true, phase: 'loading', game: plan.game, epoch: token.id,
           runtimeVariant: plan.runtimeVariant, multiplayerPreflight: !!checkOwner,
