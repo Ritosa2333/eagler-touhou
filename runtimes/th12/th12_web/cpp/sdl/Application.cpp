@@ -1,5 +1,6 @@
 #include <eagler/input/BrowserGamepad.hpp>
 #include "GraphicsDevice.hpp"
+#include "RuntimePaths.hpp"
 #if PORT_TITLE == 14
 #include "PauseCaptureTh14.hpp"
 #include "ApplicationCaptureTh14.hpp"
@@ -35,6 +36,7 @@
 #endif
 #include "../game/AnmRenderer.hpp"
 #include <SDL3/SDL.h>
+#ifdef __EMSCRIPTEN__
 #include <emscripten.h>
 #ifdef TH14_WEBGPU_BACKEND
 #include "../../../portable/sdl/Th14WebGpuCallbacks.hpp"
@@ -45,6 +47,9 @@
 #include <emscripten/heap.h>
 #include <malloc.h>
 #include <emscripten/html5.h>
+#else
+#define EMSCRIPTEN_KEEPALIVE
+#endif
 #include "../../../portable/sdl/FrameCadence.hpp"
 #include "../../../portable/input/TouchController.hpp"
 #include <algorithm>
@@ -119,6 +124,7 @@ extern "C" void __wrap_free(void* p){
     __real_free(p);
 }
 #endif
+#ifdef __EMSCRIPTEN__
 EM_JS(int, th11_browser_keyboard, (), { return typeof Module["resetBrowserKeyboard"] === "function"; });
 #if PORT_TITLE == 14
 // Browser has no Windows boot-time clock. Preserve native integer wrapping
@@ -180,25 +186,33 @@ EM_ASYNC_JS(void,th14_stage_memory_cancel_join,(),{
 #endif
 EM_JS(void, th11_reset_browser_keyboard, (), { Module["resetBrowserKeyboard"]?.(); });
 EM_JS(void, th11_browser_frame, (int ok,double milliseconds,unsigned ticks), { Module["onGameFrame"]?.(ok,milliseconds,ticks); });
+#else
+static bool th11_browser_keyboard() { return false; }
+static unsigned th14_clock_ticks() { return unsigned(SDL_GetTicks()); }
+static void th11_reset_browser_keyboard() { SDL_ResetKeyboard(); }
+static void schedule_th14_work(void (*callback)(void*), void* data, int delay) {
+    th11::desktop::schedule(callback, data, delay);
+}
+#endif
 #include <vector>
 #include <string>
 #include <cstdlib>
 #include <ctime>
 #include <cstdio>
-#include <sys/stat.h>
-#include <dirent.h>
 
 namespace th11::sdl {
 namespace {
 #if PORT_TITLE == 14
-constexpr const char* score_path="/save/scoreth14.dat";
-constexpr const char* config_path="/save/th14.cfg";
+constexpr const char* score_file="scoreth14.dat";
+constexpr const char* config_file="th14.cfg";
 constexpr const char* replay_prefix="th14";
 #else
-constexpr const char* score_path="/save/scoreth11.dat";
-constexpr const char* config_path="/save/th11.cfg";
+constexpr const char* score_file="scoreth11.dat";
+constexpr const char* config_file="th11.cfg";
 constexpr const char* replay_prefix="th11";
 #endif
+std::string score_path(){return runtime::save_path(score_file);}
+std::string config_path(){return runtime::save_path(config_file);}
 struct Application:StageResourceEffects
 #if PORT_TITLE == 14
     ,DialogueEffects
@@ -379,8 +393,8 @@ struct Application:StageResourceEffects
 #else
     void reset_frame_window(){frame_statistics.window_start=double(SDL_GetTicks())*.001;frame_statistics.frames=0;}
 #endif
-    bool read_file(const char* path,std::vector<u8>& data,u32 limit){
-        SDL_IOStream* io=SDL_IOFromFile(path,"rb");if(!io)return false;const auto size=SDL_GetIOSize(io);
+    bool read_file(const std::string& path,std::vector<u8>& data,u32 limit){
+        SDL_IOStream* io=SDL_IOFromFile(path.c_str(),"rb");if(!io)return false;const auto size=SDL_GetIOSize(io);
         if(size<0||u64(size)>limit){SDL_CloseIO(io);return false;}data.resize(size_t(size));
         const bool ok=SDL_ReadIO(io,data.data(),data.size())==data.size();SDL_CloseIO(io);return ok;
     }
@@ -388,7 +402,12 @@ struct Application:StageResourceEffects
         const auto temporary=path+".tmp";SDL_IOStream* io=SDL_IOFromFile(temporary.c_str(),"wb");
         if(!io){error="Unable to create save file";return false;}
         const bool written=SDL_WriteIO(io,data.data(),data.size())==data.size();const bool closed=SDL_CloseIO(io);
-        if(!written||!closed||std::rename(temporary.c_str(),path.c_str())!=0){error="Unable to finish save file";return false;}return true;
+        #ifdef __EMSCRIPTEN__
+        const auto rename_file=[](const char* from,const char* to){return std::rename(from,to)==0;};
+#else
+        const auto rename_file=SDL_RenamePath;
+#endif
+        if(!written||!closed||!rename_file(temporary.c_str(),path.c_str())){error="Unable to finish save file";return false;}return true;
     }
 #if PORT_TITLE == 14
     bool initialize_boot_scores(){
@@ -400,7 +419,7 @@ struct Application:StageResourceEffects
 #else
         session.initialize_score_defaults();
 #endif
-        if(SDL_GetPathInfo(score_path,nullptr)){std::vector<u8> saved;if(!read_file(score_path,saved,4*1024*1024)||!session.load_scores(saved.data(),u32(saved.size()))){error=std::string("Invalid ")+score_path+": "+session.scores.error;return false;}}
+        if(SDL_GetPathInfo(score_path().c_str(),nullptr)){std::vector<u8> saved;if(!read_file(score_path(),saved,4*1024*1024)||!session.load_scores(saved.data(),u32(saved.size()))){error=std::string("Invalid ")+score_path()+": "+session.scores.error;return false;}}
         boot_scores_initialized=true;
         std::printf("[score14] score owner initialized after boot resources\n");
         return true;
@@ -417,9 +436,9 @@ struct Application:StageResourceEffects
         for(const auto& character:session.scores.characters)state.insert(state.end(),character.begin(),character.end());
         state.insert(state.end(),session.scores.settings.begin(),session.scores.settings.end());
         if(state!=saved_score_state){std::vector<u8> data;if(!session.scores.save(data)){error="Unable to encode scores";return false;}
-            if(!write_file(score_path,data))return false;saved_score_state=std::move(state);}
+            if(!write_file(score_path(),data))return false;saved_score_state=std::move(state);}
         const auto& cfg=session.persistent_config().bytes;std::vector<u8> config(cfg.begin(),cfg.end());
-        if(config!=saved_config_state){if(!write_file(config_path,config))return false;saved_config_state=std::move(config);}
+        if(config!=saved_config_state){if(!write_file(config_path(),config))return false;saved_config_state=std::move(config);}
         return true;
     }
 #if PORT_TITLE == 14
@@ -429,7 +448,7 @@ struct Application:StageResourceEffects
         // Invalidate the ordinary save cache even after a partial write.
         saved_score_state.clear();
         if(data.size()<24)return false;
-        SDL_IOStream* io=SDL_IOFromFile(score_path,"wb");
+        SDL_IOStream* io=SDL_IOFromFile(score_path().c_str(),"wb");
         if(!io)return false;
         const bool header=SDL_WriteIO(io,data.data(),24)==24;
         if(!header){SDL_CloseIO(io);return false;}
@@ -441,9 +460,9 @@ struct Application:StageResourceEffects
     bool save_replay(u32 slot,const char* name){
         if(slot>99||!name||std::strlen(name)>8)return false;std::vector<u8> data;
         if(!session.save_replay(name,data,true,frame_statistics.slowdown())){error="No active recording to save";return false;}
-        const bool touch=session.recording.uses_touch();char path[80];std::snprintf(path,sizeof(path),"/save/replay/%s_%.2u.%s",replay_prefix,slot,touch?"rpyx":"rpy");
-        if(!write_file(path,data))return false;
-        std::snprintf(path,sizeof(path),"/save/replay/%s_%.2u.%s",replay_prefix,slot,touch?"rpy":"rpyx");std::remove(path);return true;
+        const bool touch=session.recording.uses_touch();char path[80];std::snprintf(path,sizeof(path),"replay/%s_%.2u.%s",replay_prefix,slot,touch?"rpyx":"rpy");
+        if(!write_file(runtime::save_path(path),data))return false;
+        std::snprintf(path,sizeof(path),"replay/%s_%.2u.%s",replay_prefix,slot,touch?"rpy":"rpyx");SDL_RemovePath(runtime::save_path(path).c_str());return true;
     }
     bool stage_music_held()const{return kPortTitle!=14&&session.state.stage==6&&session.battle&&session.battle->frame<300&&!session.state.demo;}
     bool music_follows_pause()const{
@@ -1545,14 +1564,20 @@ struct Application:StageResourceEffects
 #if PORT_TITLE == 14
         if(managed_archive)return resources.open_archive(archive_bytes(),archive_length());
 #endif
-        SDL_IOStream* io=SDL_IOFromFile("/th11.dat","rb");
-        if(!io){error="Unable to open /th11.dat";return false;}
+#ifdef __EMSCRIPTEN__
+        const std::string path="/th11.dat";
+#else
+        auto path=runtime::asset_path("th14.dat");
+        if(!SDL_GetPathInfo(path.c_str(),nullptr))path=runtime::asset_path("th14.data");
+#endif
+        SDL_IOStream* io=SDL_IOFromFile(path.c_str(),"rb");
+        if(!io){error="Unable to open "+path;return false;}
         const Sint64 size=SDL_GetIOSize(io);
-        if(size<=0||size>256*1024*1024){SDL_CloseIO(io);error="Invalid th11.dat size";return false;}
+        if(size<=0||size>256*1024*1024){SDL_CloseIO(io);error="Invalid archive size: "+path;return false;}
         archive.resize(size_t(size));
         const size_t got=SDL_ReadIO(io,archive.data(),archive.size());
         SDL_CloseIO(io);
-        if(got!=archive.size()){error="Unable to read /th11.dat";return false;}
+        if(got!=archive.size()){error="Unable to read "+path;return false;}
         return resources.open_archive(archive_bytes(),archive_length());
     }
 
@@ -1575,21 +1600,26 @@ struct Application:StageResourceEffects
         {ScoreFile warm_scores;std::vector<u8> discarded;(void)warm_scores.save(discarded);}
 #endif
 #if PORT_TITLE == 14
-        mkdir("/save",0777);mkdir("/save/replay",0777);
-        if(SDL_GetPathInfo(config_path,nullptr)){
+        SDL_CreateDirectory(runtime::save_path().c_str());SDL_CreateDirectory(runtime::save_path("replay").c_str());
+        if(SDL_GetPathInfo(config_path().c_str(),nullptr)){
             std::vector<u8> saved;
-            if(!read_file(config_path,saved,u32(session.config.bytes.size()))||!session.config.open(saved.data(),u32(saved.size()))){
+            if(!read_file(config_path(),saved,u32(session.config.bytes.size()))||!session.config.open(saved.data(),u32(saved.size()))){
 #if PORT_TITLE == 14
                 // Retail44552d logs a rejected config, calls4376e0 to reset
                 // it, then joins the ordinary startup path at445549.
                 // Keep import validation strict; only cold startup recovers.
                 session.config.reset();
-                std::printf("[config14] Invalid %s; using defaults\n",config_path);
+                std::printf("[config14] Invalid %s; using defaults\n",config_path().c_str());
 #else
-                error=std::string("Invalid ")+config_path;return false;
+                error=std::string("Invalid ")+config_path();return false;
 #endif
             }else saved_config_state=std::move(saved);
         }
+#if defined(TH_NATIVE_PLATFORM)
+        // Use the original 640x480 mode for a new native configuration.
+        // Valid imported configurations already supplied a display mode.
+        if(saved_config_state.empty())session.config.use_native_640x480_mode();
+#endif
         // Retail40b530 selects ASCII before the boot worker starts loading it.
         session.resources.ascii_display_width=session.config.render_width();
         if(!graphics.initialize(session.config.render_width(),session.config.render_height())){error=graphics.error;return false;}
@@ -1624,21 +1654,21 @@ struct Application:StageResourceEffects
 #endif
         )){error=fonts.error;return false;}
 #if PORT_TITLE != 14
-        mkdir("/save",0777);mkdir("/save/replay",0777);
+        SDL_CreateDirectory(runtime::save_path().c_str());SDL_CreateDirectory(runtime::save_path("replay").c_str());
 #if PORT_TITLE != 14
-        if(SDL_GetPathInfo(score_path,nullptr)){std::vector<u8> saved;if(!read_file(score_path,saved,4*1024*1024)||!session.load_scores(saved.data(),u32(saved.size()))){error=std::string("Invalid ")+score_path+": "+session.scores.error;return false;}}
+        if(SDL_GetPathInfo(score_path().c_str(),nullptr)){std::vector<u8> saved;if(!read_file(score_path(),saved,4*1024*1024)||!session.load_scores(saved.data(),u32(saved.size()))){error=std::string("Invalid ")+score_path()+": "+session.scores.error;return false;}}
 #endif
-        if(SDL_GetPathInfo(config_path,nullptr)){
+        if(SDL_GetPathInfo(config_path().c_str(),nullptr)){
             std::vector<u8> saved;
-            if(!read_file(config_path,saved,u32(session.config.bytes.size()))||!session.config.open(saved.data(),u32(saved.size()))){
+            if(!read_file(config_path(),saved,u32(session.config.bytes.size()))||!session.config.open(saved.data(),u32(saved.size()))){
 #if PORT_TITLE == 14
                 // Retail44552d logs a rejected config, calls4376e0 to reset
                 // it, then joins the ordinary startup path at445549.
                 // Keep import validation strict; only cold startup recovers.
                 session.config.reset();
-                std::printf("[config14] Invalid %s; using defaults\n",config_path);
+                std::printf("[config14] Invalid %s; using defaults\n",config_path().c_str());
 #else
-                error=std::string("Invalid ")+config_path;return false;
+                error=std::string("Invalid ")+config_path();return false;
 #endif
             }else saved_config_state=std::move(saved);
         }
@@ -2250,9 +2280,20 @@ struct Application:StageResourceEffects
         auto load=[&](u32 slot,const std::string& path){std::vector<u8> bytes;if(!read_file(path.c_str(),bytes,64*1024*1024))return;
             auto entry=std::make_shared<TitleMenu::ReplayEntry>();if(!entry->replay.open(bytes.data(),u32(bytes.size())))return;
             entry->path=path;entry->replay.retain_metadata();if(session.title)session.title->replay_files[slot]=std::move(entry);else if(slot<25)session.pause_menu->replay_files[slot]=std::move(entry);};
-        for(u32 slot=0;slot<25;++slot){char path[80];std::snprintf(path,sizeof(path),"/save/replay/%s_%.2u.rpy",replay_prefix,slot+1);load(slot,path);load(slot,std::string(path)+"x");}
-        if(session.title&&session.title->screen==TitleScreen::Replays){std::vector<std::string> names;auto* dir=opendir("/save/replay");if(dir){while(auto* e=readdir(dir)){const std::string n=e->d_name;if(n.size()>=15&&n.rfind(std::string(replay_prefix)+"_ud",0)==0&&(n.substr(11)==".rpy"||n.substr(11)==".rpyx"))names.push_back(n);}closedir(dir);}
-            std::sort(names.begin(),names.end());for(u32 i=0;i<names.size()&&i<50;++i)load(25+i,"/save/replay/"+names[i]);}
+        for(u32 slot=0;slot<25;++slot){char path[80];std::snprintf(path,sizeof(path),"replay/%s_%.2u.rpy",replay_prefix,slot+1);load(slot,runtime::save_path(path));load(slot,runtime::save_path(std::string(path)+"x"));}
+        if(session.title&&session.title->screen==TitleScreen::Replays){
+            std::vector<std::string> names;
+            SDL_EnumerateDirectory(runtime::save_path("replay").c_str(),
+                [](void* context,const char*,const char* filename){
+                    const std::string name(filename);
+                    if(name.size()>=15&&name.rfind(std::string(replay_prefix)+"_ud",0)==0&&
+                       (name.substr(11)==".rpy"||name.substr(11)==".rpyx"))
+                        static_cast<std::vector<std::string>*>(context)->push_back(name);
+                    return SDL_ENUM_CONTINUE;
+                },&names);
+            std::sort(names.begin(),names.end());
+            for(u32 i=0;i<names.size()&&i<50;++i)load(25+i,runtime::save_path("replay/"+names[i]));
+        }
         if(session.title&&session.title->screen==TitleScreen::Replays)session.title->replay_scan_complete();
     }
 };
@@ -2348,6 +2389,11 @@ void pump_platform_events(){
     SDL_Event event;while(SDL_PollEvent(&event)){
 #if PORT_TITLE == 14
         if(event.type==SDL_EVENT_WINDOW_CLOSE_REQUESTED||event.type==SDL_EVENT_QUIT)app.session.request_host_close();
+#ifndef __EMSCRIPTEN__
+        if(event.type==SDL_EVENT_DROP_FILE&&event.drop.data)desktop::set_replay_file(event.drop.data);
+        if(event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat&&event.key.scancode==SDL_SCANCODE_F9&&app.hosted_replay)
+            app.return_to_title();
+#endif
 #endif
 #if PORT_TITLE == 14 && defined(TH14_ENABLE_THPRAC)
         if(app.session.practice_enabled){
@@ -2537,8 +2583,12 @@ EMSCRIPTEN_KEEPALIVE unsigned th11_input(unsigned kind){const auto& g=th11::sdl:
 // Diagnostics for the page's health readout. These report what the allocator actually holds, so a run that
 // ends in an out-of-bounds access can be told apart from one that merely grew: a footprint that climbs with
 // every stage change is a leak, while a flat footprint at the moment of failure is corruption.
+#ifdef __EMSCRIPTEN__
 EMSCRIPTEN_KEEPALIVE unsigned th11_heap_bytes(){return unsigned(emscripten_get_heap_size());}
+#endif
+#ifdef __EMSCRIPTEN__
 EMSCRIPTEN_KEEPALIVE unsigned th11_dynamic_allocs(){return unsigned(mallinfo().uordblks);}
+#endif
 EMSCRIPTEN_KEEPALIVE int th11_pause(){return th11::sdl::app.pause()?1:0;}
 EMSCRIPTEN_KEEPALIVE int th11_resume(){return th11::sdl::app.resume()?1:0;}
 #if PORT_TITLE == 14
@@ -2566,6 +2616,7 @@ EMSCRIPTEN_KEEPALIVE void th11_loop_start(){
 #if PORT_TITLE == 14
     app.resume_boot_worker();
 #endif
+#ifdef __EMSCRIPTEN__
 #ifdef TH14_WEBGPU_BACKEND
     auto request_frames=th14_webgpu_request_frames;
 #elif PORT_TITLE == 14
@@ -2630,6 +2681,7 @@ EMSCRIPTEN_KEEPALIVE void th11_loop_start(){
         if(ticks)th11_browser_frame(ok?1:0,emscripten_get_now()-begin,ticks);
         if(!ok)running=false;return running?EM_TRUE:EM_FALSE;
     },reinterpret_cast<void*>(uintptr_t(++loop_epoch)));
+#endif
 }
 EMSCRIPTEN_KEEPALIVE void th11_touch(unsigned type,int id,float x,float y){th11::sdl::touch_event(type,id,x,y);}
 EMSCRIPTEN_KEEPALIVE void th11_touch_cancel(){
@@ -2653,3 +2705,53 @@ __attribute__((export_name("sdl_touch_controls"))) void sdl_touch_controls(unsig
 __attribute__((export_name("sdl_loop_pause"))) void sdl_loop_pause(unsigned on){th11_loop_pause(on);}
 __attribute__((export_name("sdl_music_resource_changed"))) void sdl_music_resource_changed(){}
 }
+
+#ifndef __EMSCRIPTEN__
+namespace th11::desktop {
+bool open_replay(const std::string& path, unsigned stage) {
+    auto& app=sdl::app;
+    std::vector<u8> bytes;
+    if(!app.read_replay(path,bytes)||bytes.empty()){
+        app.error="Unable to read replay "+path;
+        return false;
+    }
+    return app.open_hosted_replay(bytes.data(),u32(bytes.size()),stage);
+}
+bool frame(bool single_tick, FrameTiming* timing) {
+    auto& app=sdl::app;
+    auto begin=timing?SDL_GetTicksNS():0;
+    const auto measure=[&](std::uint64_t FrameTiming::* section){
+        if(!timing)return;
+        const auto now=SDL_GetTicksNS();
+        timing->*section=now-begin;
+        begin=now;
+    };
+    app.graphics.backend.defer=true;
+    const bool ok=single_tick?sdl::sample_and_tick_once():sdl::sample_and_tick();
+    measure(&FrameTiming::update_draw);
+    app.graphics.backend.commit();
+    app.graphics.backend.defer=false;
+    measure(&FrameTiming::present);
+    if(const char* error=app.graphics.backend.error();*error){
+        app.error=error;
+        return false;
+    }
+    app.audio.pump();
+    measure(&FrameTiming::audio);
+    return ok;
+}
+ReplayFrame status() {
+    const auto& app=sdl::app;
+    const auto& session=app.session;
+    const auto* replay=app.hosted_replay_status();
+    const auto phase=session.state.phase;
+    const auto* battle=session.battle.get();
+    const bool active=phase==GameSessionPhase::stage&&battle&&battle->stage_active&&
+        !battle->transitioning&&!battle->dialogue_waiting()&&!battle->completion.state.ending_active;
+    return {replay[0],replay[1],session.playback.frame(),replay[2],u64(th14_hud_load(session.economy.score_units))*10u,
+        active,phase==GameSessionPhase::loading||!app.core_loading_done,replay[3]!=0,replay[5]!=0,
+        phase==GameSessionPhase::finished};
+}
+void request_close() { sdl::app.session.request_host_close(); }
+}  // namespace th11::desktop
+#endif

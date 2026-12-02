@@ -117,7 +117,7 @@ i32 BombController::start(){
     }else if(selection==1){if(!sound(49)||!create(state.animation,33,true)||!fail_spell())return fail(-4);}
     else if(selection==2){
         if(!sound(49)||!create(state.animation,37,true)||!create_distortion()||!fail_spell())return fail(-4);
-        auto* vm=animations.find(state.animation);vm->after_update=ring_noise;vm->reserved_418=u32(reinterpret_cast<uintptr_t>(this));
+        auto* vm=animations.find(state.animation);vm->after_update=ring_noise;vm->reserved_418=reinterpret_cast<std::uintptr_t>(this);
     }
     else if(selection==3){
         state.position.y=float(double(state.position.y)-32);

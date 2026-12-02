@@ -1,4 +1,10 @@
 #include "Renderer.hpp"
+#if defined(_WIN32) && defined(TH_NATIVE_PLATFORM)
+#include <eagler/presentation/SdlLinkedGles.hpp>
+#endif
+#if defined(TH_NATIVE_PLATFORM) && defined(PORT_TITLE) && PORT_TITLE == 14
+#include <eagler/presentation/Argb4444QuadCrop.hpp>
+#endif
 #if defined(PORT_TITLE) && PORT_TITLE == 14 && defined(TH14_ENABLE_THPRAC)
 #include "imgui.h"
 #endif
@@ -12,7 +18,12 @@
 #endif
 #include "WebGpuRenderer.hpp"
 #endif
+#ifdef __EMSCRIPTEN__
 #include <emscripten.h>
+#else
+#include <eagler/presentation/SdlGlesClipControl.hpp>
+#include <eagler/presentation/SdlSwapInterval.hpp>
+#endif
 #ifdef TH14_ASYNC_GLES_STARTUP
 #include <emscripten/html5_webgl.h>
 #endif
@@ -22,10 +33,14 @@
 #include <cstdio>
 #include <cstdlib>
 
+#ifdef __EMSCRIPTEN__
 EM_JS(int, touhou_clip_control, (), {
   const e=GL.currentContext.GLctx.getExtension('EXT_clip_control');
   if(e)e.clipControlEXT(e.LOWER_LEFT_EXT,e.ZERO_TO_ONE_EXT);return !!e;
 });
+#else
+static bool touhou_clip_control(){return eagler::presentation::UseZeroToOneClipDepth();}
+#endif
 namespace touhou::sdl {
 namespace {
 Renderer* active=nullptr;
@@ -70,6 +85,23 @@ bool startup_program_linked(GLuint program,bool parallel){
  GLint linked=0;glGetProgramiv(program,GL_LINK_STATUS,&linked);return linked!=0;
 }
 
+#if defined(TH_NATIVE_PLATFORM) && defined(PORT_TITLE) && PORT_TITLE == 14
+bool can_crop_transparent_quads(const PipelineState& pipeline)
+{
+    const auto keepsDestination=[](BlendFactor value){
+        return value==BlendFactor::One||value==BlendFactor::InverseSourceAlpha;
+    };
+    const auto& alpha=pipeline.alpha;
+    return alpha.operation==ColorOperation::Multiply&&alpha.first.source==ArgumentSource::Texture&&
+           alpha.second.source==ArgumentSource::Diffuse&&!alpha.first.complement&&!alpha.second.complement&&
+           pipeline.blend&&pipeline.blendEquation==BlendEquation::Add&&
+           pipeline.sourceBlend==BlendFactor::SourceAlpha&&keepsDestination(pipeline.destinationBlend)&&
+           (!pipeline.separateAlphaBlend||(pipeline.alphaBlendEquation==BlendEquation::Add&&
+                                          keepsDestination(pipeline.destinationAlphaBlend)))&&
+           (!pipeline.depthTest||!pipeline.depthWrite)&&!pipeline.textureTransform&&!pipeline.dither;
+}
+#endif
+
 bool equal(const State& a,const State& b,bool world=false){
  if(a.layout!=b.layout||a.stride!=b.stride||a.texture!=b.texture||a.target!=b.target||a.depth!=b.depth||std::memcmp(&a.viewport,&b.viewport,sizeof(Viewport)))return false;
  if(!a.pipeline.compatible(b.pipeline,world))return false;
@@ -78,10 +110,21 @@ bool equal(const State& a,const State& b,bool world=false){
  return true;
 }
 }
+#if defined(TH_NATIVE_PLATFORM) && defined(PORT_TITLE) && PORT_TITLE == 14
+struct Renderer::NativeQuadCrop {
+    std::map<u32,eagler::presentation::Argb4444QuadCrop> atlases;
+    std::vector<u8> vertices;
+    std::vector<std::uint16_t> meshIndices;
+};
+#endif
+
 Renderer* current(){return active;}void set_current(Renderer* r){active=r;}
 State::State(){for(auto& m:matrix)m=identity;}
 Renderer::Renderer(int v,Resolve r,void* p):version(v),resolve(r),owner(p){}
 bool Renderer::initialize(){
+#if defined(_WIN32) && defined(TH_NATIVE_PLATFORM)
+ if(!eagler::presentation::SelectLinkedGlesDriver()){failure=SDL_GetError();return false;}
+#endif
 #ifdef TH14_WEBGPU_BACKEND
  if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_EVENTS)){failure=SDL_GetError();return false;}
  window=SDL_CreateWindow("Touhou 14",640,480,0);if(!window){failure=SDL_GetError();return false;}
@@ -94,8 +137,13 @@ bool Renderer::initialize(){
  window=SDL_CreateWindow(version==8?"Touhou 08":"Touhou 10",640,480,SDL_WINDOW_OPENGL);if(!window){failure=SDL_GetError();return false;}
  SDL_SetWindowSize(window,640,480);
  context=SDL_GL_CreateContext(window);if(!context){failure=SDL_GetError();return false;}
-#if !defined(__EMSCRIPTEN__) || !defined(PORT_TITLE) || PORT_TITLE != 14
- SDL_GL_SetSwapInterval(1);
+#ifndef __EMSCRIPTEN__
+ if(!eagler::presentation::DisableSwapSynchronization()){
+     failure=SDL_GetError();
+     return false;
+ }
+#elif !defined(PORT_TITLE) || PORT_TITLE != 14
+ SDL_GL_SetSwapInterval(0);
 #endif
  // TH14's Asyncify-safe host owns requestAnimationFrame scheduling. SDL's
  // Emscripten swap interval instead configures emscripten_set_main_loop,
@@ -186,6 +234,91 @@ void Renderer::draw_batch(u32 count,const void* data,u32 stride){
  flush();++stats.calls;state.stride=stride;stats.directBytes+=count*3*stride;
  issue(state,Topology::Triangles,count,data,count*3*stride,nullptr,IndexType::UInt16,nullptr,0);
 }
+#if defined(TH_NATIVE_PLATFORM) && defined(PORT_TITLE) && PORT_TITLE == 14
+void Renderer::draw_quads(u32 count,const void* data,u32 stride){
+ if(!count)return;
+ constexpr u32 capacity=1024;
+ static const auto indexTable=[]{
+  std::array<std::uint16_t,capacity*6> result{};
+  constexpr std::uint16_t order[]={0,1,2,1,2,3};
+  for(u32 q=0;q<capacity;++q)
+   for(u32 i=0;i<6;++i)
+    result[q*6+i]=std::uint16_t(q*4)+order[i];
+  return result;
+ }();
+ flush();++stats.calls;state.stride=stride;
+ auto* source=static_cast<const u8*>(data);
+ using QuadCrop=eagler::presentation::Argb4444QuadCrop;
+ Surface atlas{};
+ if(stride==sizeof(QuadCrop::Vertex)&&state.layout==attributes(VertexLayout::ScreenColorUv)&&
+    state.texture!=state.target&&can_crop_transparent_quads(state.pipeline)&&resolve(owner,state.target).width>640){
+  if(const auto it=surfaces.find(state.texture);
+     it!=surfaces.end()&&!it->second.rendered&&!it->second.colorClear.pending){
+   const auto image=resolve(owner,state.texture);
+   if(image.data&&image.format==PixelFormat::Argb4444&&image.width&&image.height&&
+      image.width<=32768&&image.height<=32768&&image.pitch>=2*image.width&&
+      std::uint64_t(image.pitch)*image.height<=image.size&&it->second.version==image.version)
+    atlas=image;
+  }
+ }
+ while(count){
+  const u32 quads=std::min(count,capacity), size=quads*4*stride;
+  stats.directBytes+=size;
+  const u8* submitted=source;
+  u32 submitSize=size,indexCount=quads*6;
+  auto* submitIndices=indexTable.data();
+  if(atlas.data){
+   if(!nativeQuadCrop)nativeQuadCrop=std::make_unique<NativeQuadCrop>();
+   auto& output=nativeQuadCrop->vertices;
+   auto& crop=nativeQuadCrop->atlases[state.texture];
+   const eagler::presentation::Argb4444Image image{atlas.data,atlas.width,atlas.height,atlas.pitch,atlas.version};
+   output.clear();
+   auto& meshIndices=nativeQuadCrop->meshIndices;
+   meshIndices.clear();
+   bool mixed=false;
+   for(u32 q=0;q<quads;++q){
+    const auto* original=source+q*sizeof(QuadCrop::Quad);
+    QuadCrop::Quad clipped;
+    QuadCrop::Mesh mesh;
+    const bool reduced=crop.Crop(image,state.viewport.x,state.viewport.y,original,clipped,mesh);
+    if(reduced&&output.empty()){
+     output.reserve(size);
+     output.assign(source,original);
+    }
+    if(mesh.indexCount){
+     if(!mixed){
+      // Previous quads in this chunk still use the original index order.
+      mixed=true;
+      output.reserve(size*5/2);
+      meshIndices.reserve(quads*18);
+      meshIndices.assign(indexTable.begin(),indexTable.begin()+q*6);
+     }
+     const auto base=output.size()/sizeof(QuadCrop::Vertex);
+     const auto* bytes=reinterpret_cast<const u8*>(mesh.vertices.data());
+     output.insert(output.end(),bytes,bytes+mesh.vertexCount*sizeof(QuadCrop::Vertex));
+     for(u32 i=0;i<mesh.indexCount;++i)meshIndices.push_back(std::uint16_t(base+mesh.indices[i]));
+    }else if(reduced||!output.empty()){
+     if(mixed){
+      const auto base=output.size()/sizeof(QuadCrop::Vertex);
+      for(u32 i=0;i<6;++i)meshIndices.push_back(std::uint16_t(base+indexTable[i]));
+     }
+     const auto* bytes=reduced?reinterpret_cast<const u8*>(clipped.data()):original;
+     output.insert(output.end(),bytes,bytes+sizeof clipped);
+    }
+   }
+   if(!output.empty())submitted=output.data();
+   if(mixed){
+    submitSize=u32(output.size());
+    indexCount=u32(meshIndices.size());
+    submitIndices=meshIndices.data();
+   }
+  }
+  issue(state,Topology::Triangles,indexCount/3,submitted,submitSize,submitIndices,IndexType::UInt16,nullptr,0);
+  source+=size;
+  count-=quads;
+ }
+}
+#endif
 void Renderer::transform(MatrixKind kind,const void* p){auto& m=state.matrix[u32(kind)];if(std::memcmp(m.data(),p,64))std::memcpy(m.data(),p,64);}
 void Renderer::viewport(const Viewport& v){state.viewport=v;}
 void Renderer::select(const State& s){
@@ -696,6 +829,9 @@ bool Renderer::resample(u32 src,const i32* from,u32 dst,const i32* to,const floa
  drawState=DrawStateCache{};output.rendered=true;output.version=b.version+1;++stats.resamples;return true;
 }
 void Renderer::read(u32 id){flush();
+#if defined(TH_NATIVE_PLATFORM) && defined(PORT_TITLE) && PORT_TITLE == 14
+ if(nativeQuadCrop)nativeQuadCrop->atlases.erase(id);
+#endif
 #ifdef TH14_WEBGPU_BACKEND
  if(webGpu){webGpu->read(id);return;}
 #endif
@@ -709,6 +845,9 @@ stats.readBytes+=s.size;pixels.resize(s.width*s.height*4);bind_framebuffer(GL_FR
  }g.rendered=false;
 }
 void Renderer::release(u32 id){flush();
+#if defined(TH_NATIVE_PLATFORM) && defined(PORT_TITLE) && PORT_TITLE == 14
+ if(nativeQuadCrop)nativeQuadCrop->atlases.erase(id);
+#endif
 #ifdef TH14_WEBGPU_BACKEND
  if(webGpu){webGpu->release(id);return;}
 #endif
@@ -748,7 +887,10 @@ fence_browser_frame();
 finish_linking_program();
 #endif
 #else
-SDL_GL_SwapWindow(window);
+if(!SDL_GL_SwapWindow(window)){
+ failure=SDL_GetError();
+ return false;
+}
 #endif
 // SDL's browser GLES swap has no buffer swap: it sleeps through Asyncify.
 // TH14 uses an implicitly presented WebGL canvas, so returning to its RAF

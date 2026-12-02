@@ -13,7 +13,7 @@ bool ScreenDeformation::initialize(AnmResource& text,u32 width,u32 height,bool s
     auto* control=manager.create(text,59,0,34);if(!control)return false;control_animation=control->id;
     if(!manager.allocate_geometry(*control,0x70))return false;
     control->set_drawing_mode(0);control->th16_callbacks[1]=4;
-    control->reserved_418=u32(reinterpret_cast<uintptr_t>(this));
+    control->reserved_418=reinterpret_cast<std::uintptr_t>(this);
     control->draw_callback=draw_callback;
 #endif
     for(auto& id:animations){
@@ -22,7 +22,7 @@ bool ScreenDeformation::initialize(AnmResource& text,u32 width,u32 height,bool s
         vm->flags=(vm->flags&0xff3fffffu)|0x3000000;vm->integers[0]=rows;
         auto* strip=static_cast<AnmVertex*>(vm->geometry);
         for(u32 i=0;i<rows*2;++i){strip[i].position.z=0;strip[i].reciprocal_w=1;strip[i].color=0xffffffff;}
-        if constexpr(kPortTitle!=16){vm->draw_callback=draw_callback;vm->reserved_418=u32(reinterpret_cast<uintptr_t>(this));}vm->flags&=0xffffff8f;
+        if constexpr(kPortTitle!=16){vm->draw_callback=draw_callback;vm->reserved_418=reinterpret_cast<std::uintptr_t>(this);}vm->flags&=0xffffff8f;
 #if PORT_TITLE == 14 || PORT_TITLE == 16
         vm->th13_native_flags=(vm->th13_native_flags&0xd9ffffffu)|0x18000000;
         vm->flags2&=~(kPortTitle==16?0xc0000u:0x60000u);
