@@ -38,6 +38,8 @@ Web 游戏运行时采用单线程 Wasm 与非共享内存，构建和组装只�
 
 原生画面提交统一采用[禁用垂直同步与软件节拍的约定](../adaptation/presentation.md#windows-原生画面提交)。
 
+th14 的原生键盘入口将按下事件保留到下一次游戏采样，持续按下仍读取 SDL 键盘状态。一次事件处理中同时收到按下和松开时，现有短按缓冲提供一个输入采样，失焦时一起清除。普通版与多人版复用相同规则，Web 沿用已有缓冲。
+
 SDL 文件路径、设备回调及直接链接 GLES 的接入按 Emscripten 与原生宿主区分，具体系统 API 再限定到对应平台。当前 th09 发布入口生成单线程 Wasm，同源构建在正常与隐藏 SharedArrayBuffer 的浏览器环境均播完两份原版 demo，32,004 个游标及现有状态哈希与原生记录一致。该结果验收不依赖共享内存的单线程运行。[Web 构建参数](../../ports/th09/web/scripts/build-sdl.mjs) | [构建及逐帧比对](../../archive/native-platform-audit-20261130/README.md#th09-兼容版本分离)
 
 SDL、RtMidi、libdatachannel 与 ENet 按各自接口接入。th08、th10、th11、th14、th15、th17 的十二个音频宿主在第三方头文件边界保存并恢复内联宏，应用已移除 `mincore` 链接，th10、th11 也移除了多余的 `winmm` 链接。ENet 的 Windows 后端使用 WinMM 计时，进程内存预算等系统接口由对应平台实现接入。[系统库与运行验证](../../archive/native-platform-audit-20261130/README.md#原生系统库依赖)

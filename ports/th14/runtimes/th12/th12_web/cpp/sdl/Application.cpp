@@ -2402,6 +2402,11 @@ void pump_platform_events(){
             app.return_to_title();
 #endif
 #endif
+#if PORT_TITLE == 14 && !defined(__EMSCRIPTEN__)
+        // Preserve a tap whose release is already in this event batch.
+        if(event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat&&event.key.scancode!=SDL_SCANCODE_UNKNOWN)
+            for(auto& key:keyboard_map)if(key.native==event.key.scancode)key.pending_press=true;
+#endif
 #if PORT_TITLE == 14 && defined(TH14_ENABLE_THPRAC)
         if(app.session.practice_enabled){
             int w=0,h=0;SDL_GetWindowSize(app.graphics.backend.native_window(),&w,&h);
