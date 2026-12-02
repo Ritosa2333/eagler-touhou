@@ -10,13 +10,13 @@ bool valid_utf8(const std::string& text){
  }return true;
 }
 std::string pack_font_file(){
- size_t size=0;auto* raw=static_cast<char*>(SDL_LoadFile("/thcrap/th15/localization/options.json",&size));if(!raw)return {};
+ size_t size=0;auto* raw=static_cast<char*>(SDL_LoadFile(paths::asset("thcrap/th15/localization/options.json").c_str(),&size));if(!raw)return {};
  if(size>65536){SDL_free(raw);return {};}
  std::string options(raw,size);SDL_free(raw);const auto key=options.find("\"fontFile\"");if(key==std::string::npos)return {};
  const auto colon=options.find(':',key+10),open=colon==std::string::npos?colon:options.find('"',colon+1),close=open==std::string::npos?open:options.find('"',open+1);
  if(close==std::string::npos)return {};const auto name=options.substr(open+1,close-open-1);
  if(name.empty()||name.size()>128||name.find("..")!=std::string::npos||name.find_first_of("/\\:")!=std::string::npos)return {};
- return "/thcrap/th15/fonts/"+name;
+ return paths::asset("thcrap/th15/fonts/"+name);
 }
 u16 blend_pixel(u16 before,u32 color,u8 alpha){
  const u32 r=color&255,g=(color>>8)&255,b=(color>>16)&255;
@@ -28,7 +28,7 @@ u16 blend_pixel(u16 before,u32 color,u8 alpha){
 bool FontDevice::initialize_localized(){
  if(localization_checked)return true;const auto path=pack_font_file();
  if(!path.empty()){
-  size_t locale_size=0;auto* locale=static_cast<char*>(SDL_LoadFile("/thcrap/th15/runtime-language.txt",&locale_size));
+  size_t locale_size=0;auto* locale=static_cast<char*>(SDL_LoadFile(paths::asset("thcrap/th15/runtime-language.txt").c_str(),&locale_size));
   english_details=locale&&locale_size==7&&!std::memcmp(locale,"lang_en",7);SDL_free(locale);
   if(!TTF_Init()){error="Unable to initialize THCRAP fonts";return false;}
   // Match TextRaster::font_index and the original 46f6a0 CreateFontA slots.
