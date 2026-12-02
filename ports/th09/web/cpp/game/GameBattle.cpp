@@ -1,5 +1,6 @@
 #include "GameBattleServices.hpp"
 #include "HitboxDisplay.hpp"
+#include "ReworkPoFV.hpp"
 namespace th09 {
 GameBattle::GameBattle(EclWorldState& w,MatchRules& r,GameResources& res,AnmExecutor& a,BattlePresentation& out):
     world(w),rules(r),resources(res),animations(a),output(out),behaviors(character_attack_behaviors()){
@@ -12,15 +13,21 @@ bool GameBattle::initialize_field(i32 side,i32 controller,i32 health){
     if(side<0||side>1)return fail("Battle side");auto& f=fields[side];auto& a=*services->fields[side];
     if(f.player)return fail("Battle field already initialized");const auto* profile=character_resources(u32(f.script.character));const auto* opposing=character_resources(u32(fields[1-side].script.character));
     auto* bullets=resources.animation(AnimationFile::bullets);if(!profile||!opposing||!bullets)return fail("Battle resources");
-    std::vector<u8> data;if(!resources.read(profile->shots,data))return fail("Shot resource read");
+    std::vector<u8> data;
+    const auto read_character_resource = [&](const char* name) {
+        if(!world.rework_pofv)return resources.read(name,data);
+        return resources.read_original(name,data) && rework_pofv::apply(name,data);
+    };
+    if(!read_character_resource(profile->shots))return fail("Shot resource read");
     f.player=std::make_unique<Player>(world,a);if(!f.player->initialize(data.data(),data.size(),side,f.script.character,controller))return fail("Shot resource load");
+    f.player->resource.rework_pofv=world.rework_pofv;
     f.player->reset_round(health,world.difficulty,rules.progress.round);f.script.player=f.player->motion.position;
     for(u32 n=0;n<2;++n)f.script.attack_levels[n]=f.player->attack_levels[n];
     f.bullets=std::make_unique<BulletManager>();f.bullets->cancel_frames=5;f.bullet_visuals=std::make_unique<BulletVisuals>(*bullets,animations);if(!f.bullet_visuals->initialize())return fail("Bullet templates");
     f.lasers=std::make_unique<LaserManager>(*bullets,animations);f.effects=std::make_unique<EffectManager>(services->effects,side,256,7);
     f.enemies=std::make_unique<EnemyManager>(world,f.script,fields[1-side].script);auto& m=*f.enemies;
     if(!resources.read("enemy.ecl",data)||!m.common_program.load(data.data(),data.size()))return fail("Common enemy program");
-    if(!resources.read(opposing->enemies,data)||!m.character_program.load(data.data(),data.size()))return fail("Character enemy program");
+    if(!read_character_resource(opposing->enemies)||!m.character_program.load(data.data(),data.size()))return fail("Character enemy program");
     a.commands=std::make_unique<EclGameOperations>(m,a);m.bindings={&a.special,a.commands.get(),&a,&a,&a};m.player=&f.enemy_player;m.frame_actions=&a;
     m.timing=state.timing;m.frame_step=state.ecl_step;m.difficulty_mask=state.difficulty_mask;
     if(side==0)for(auto& pattern:patterns){pattern=u8(world.random.bounded32(m.common_program.timeline_count()));pattern|=u8(world.random.bounded32(2)<<7);}
@@ -125,13 +132,13 @@ void GameBattle::draw_bullets(i32 side){auto& f=fields[side];auto& a=*services->
 void GameBattle::draw_controller(i32 side){services->controllers[side]->pull();fields[side].attacks->draw();}
 
 void GameBattle::Services::Effects::sync(){
-    auto& g=root.g;timing=g.state.timing;rank=g.world.rank;rewards_blocked=g.state.rewards_blocked;
+    auto& g=root.g;rework_pofv=g.world.rework_pofv;timing=g.state.timing;rank=g.world.rank;rewards_blocked=g.state.rewards_blocked;
     for(i32 side=0;side<2;++side){geometry[side]=g.state.geometry[side];auto& f=g.fields[side];characters[side]=f.script.character;spirit_counts[side]=f.enemies?f.enemies->spirit_alive:0;
         if(f.player){players[side]=f.player->motion.position;player_angles[side]=f.player->motion.angle;player_steps[side]=f.player->motion.step.x;}}
 }
 void GameBattle::Services::Effects::fire_shots(i32 side,u32 set,i32 time){auto& p=*root.g.fields[side].player;p.shots.player_position=p.motion.position;p.shots.player_scale=p.motion.base_scale;p.shots.fire(p.resource,set,time);p.motion.base_scale=p.shots.player_scale;}
 void GameBattle::Services::Attacks::sync(){
-    auto& g=root.g;timing=g.state.timing;rank=g.world.rank;difficulty=g.world.difficulty;
+    auto& g=root.g;rework_pofv=g.world.rework_pofv;timing=g.state.timing;rank=g.world.rank;difficulty=g.world.difficulty;
     for(i32 side=0;side<2;++side){geometry[side]=g.state.geometry[side];auto& f=g.fields[side];if(f.player){players[side]=f.player->motion.position;std::copy_n(f.player->attack_levels,2,attack_levels[side]);}}
 }
 EffectActor* GameBattle::Services::effect(i32 side,i32 kind,const Vec3& p,i32 slot,u32 color){
@@ -159,7 +166,7 @@ void GameBattle::Services::Field::end_focus(){if(field().focus_aura&&field().foc
 void GameBattle::Services::Field::character_meter(ComboState& state,const Vec3& p){CharacterAttackMeter::consume(state,field().script.character,game().world.rank,side,p,*this);}
 i32 GameBattle::Services::Field::shot_damage(const Vec3& p,const Vec3& extent,i32& direct,i32& token,i32& special_damage){u32 id=u32(token);const i32 result=player().shots.hit(p,extent,player().control.protection,direct,&id,special_damage);token=i32(id);return result;}
 bool GameBattle::Services::Field::start_animation(EclVm& e,u32 slot,bool character,i32 script){return slot<3&&root.start(character?character_animation(1-side):AnimationFile::enemies,e.animation.layers[slot],script,false);}
-AreaCollisionContext GameBattle::Services::Field::area_context(){AreaCollisionContext c{game().world.random,*this};std::copy_n(game().state.geometry,2,c.geometry);c.side=side;c.difficulty=game().world.difficulty;c.combo_count=player().combo_state.kills;c.transfer_kind=side;return c;}
+AreaCollisionContext GameBattle::Services::Field::area_context(){AreaCollisionContext c{game().world.random,*this};std::copy_n(game().state.geometry,2,c.geometry);c.side=side;c.difficulty=game().world.difficulty;c.combo_count=player().combo_state.kills;c.transfer_kind=side;c.rework_pofv=game().world.rework_pofv;return c;}
 void GameBattle::Services::Field::set_sprite(Bullet& b,i32 sprite){
     // Eiki obtains a complete field span before visiting its bullets.
     if(!sprite_owner){game().fail("Bullet owner");return;}const auto index=u32(&b-sprite_owner->bullets->pool.data());

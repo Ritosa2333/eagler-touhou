@@ -389,8 +389,13 @@ function parseDialogueLine(line, format) {
   };
 }
 
-function replacementLine(command, lineNumber, text) {
-  const bytes = truncateUtf8(text);
+function replacementLine(command, lineNumber, text, version) {
+  // TH06/TH07 store the aligned payload size in one byte. At most 252
+  // bytes fit, including two 16-bit arguments and the string terminator.
+  // The portable renderer has no popup for thcrap's trailing translator note.
+  const bytes = version === 6 || version === 7
+    ? truncateUtf8(text.split("\x14", 1)[0], 247)
+    : truncateUtf8(text);
   if (command.auto) {
     return Buffer.concat([Buffer.from(`\t${command.opcode};`, "ascii"), bytes]);
   }
@@ -426,14 +431,14 @@ export function patchThmsgDump(source, diff, version = 6, { ending = false } = {
     if (patched) {
       for (const item of box.commands) {
         const text = patched[item.command.lineNumber];
-        replacements.set(item.index, text === undefined ? null : replacementLine(item.command, item.command.lineNumber, text));
+        replacements.set(item.index, text === undefined ? null : replacementLine(item.command, item.command.lineNumber, text, version));
       }
       const nextLine = box.commands.reduce((maximum, item) => Math.max(maximum, item.command.lineNumber), -1) + 1;
       if (patched.length > nextLine) {
         const last = box.commands.at(-1);
         const extra = [];
         for (let lineNumber = nextLine; lineNumber < patched.length; lineNumber++) {
-          extra.push(replacementLine(last.command, lineNumber, patched[lineNumber]));
+          extra.push(replacementLine(last.command, lineNumber, patched[lineNumber], version));
         }
         insertions.set(last.index, extra);
       }

@@ -196,18 +196,19 @@ async function pruneGenerations(site, manifest, directory = "runtime/") {
   await walk(directory);
 }
 
-export async function publishRuntimeManifest(site, inputs, { previousSite = site } = {}) {
+export async function publishRuntimeManifest(site, inputs, { previousSite = site, verifyGenerations = true } = {}) {
+  if (!verifyGenerations && resolve(previousSite) !== resolve(site)) throw new Error("Verified Runtime reuse requires the same preparation directory");
   const old = await readRuntimeManifest(previousSite, { optional: true });
   const groups = [];
   for (const { root, current, previous: suppliedPrevious = [] } of inputs) {
-    await verifyRuntimeGenerationDirectory(site, root, current);
+    if (verifyGenerations) await verifyRuntimeGenerationDirectory(site, root, current);
     const former = old?.groups.find(group => group.root === root);
     const seen = new Set([current.generation]);
     const previous = [];
     for (const candidate of [...suppliedPrevious, ...(former ? [former.current, ...former.previous] : [])]) {
       if (seen.has(candidate.generation)) continue;
       seen.add(candidate.generation);
-      await preserveGeneration(site, previousSite, root, candidate);
+      if (verifyGenerations) await preserveGeneration(site, previousSite, root, candidate);
       previous.push(candidate);
       if (previous.length === RUNTIME_CACHE_MAX_PREVIOUS) break;
     }
@@ -275,10 +276,13 @@ export async function freezeHostRuntimes(site, manifest, { previousSite = site, 
   return publishRuntimeManifest(site, groups, { previousSite });
 }
 
-export async function verifyRuntimePublication(site, host) {
+export async function verifyRuntimePublication(site, host, {verifyGenerations = true} = {}) {
   const manifest = await readRuntimeManifest(site);
   for (const group of manifest.groups) {
-    for (const generation of [group.current, ...group.previous]) await verifyRuntimeGenerationDirectory(site, group.root, generation);
+    for (const generation of [group.current, ...group.previous]) {
+      if (runtimeGenerationId(generation.entry, generation.files) !== generation.generation) throw new Error(`Runtime generation identity mismatch: ${group.root}`);
+      if (verifyGenerations) await verifyRuntimeGenerationDirectory(site, group.root, generation);
+    }
   }
   if (host) {
     if (host.shared.runtimeManifest !== RUNTIME_MANIFEST_FILE) throw new Error("Site Manifest is missing its Runtime Manifest pointer");

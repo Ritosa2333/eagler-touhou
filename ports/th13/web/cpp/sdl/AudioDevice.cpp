@@ -96,6 +96,7 @@ struct AudioDevice::Impl {
     std::array<std::string, 16> prepared;
     std::string base_music; //004e13c0 changes on play2, not variant9.
     MusicLayout layout;
+    bool soundtrack_absent = false;
     stb_vorbis* music = nullptr;
 #ifdef TH_NATIVE_PLATFORM
     std::FILE* pcm_music = nullptr;
@@ -313,7 +314,13 @@ bool AudioDevice::initialize(bool device) {
 #ifdef TH_NATIVE_PLATFORM
     if (!a.open_pcm(fmt, runtime_paths.asset("thbgm.dat"), error)) return false;
 #else
-    if (!a.open_music(fmt, runtime_paths.asset("thbgm.ogg"), error)) return false;
+    const auto ogg = runtime_paths.asset("thbgm.ogg");
+    if (auto* soundtrack = std::fopen(ogg.c_str(), "rb")) {
+        std::fclose(soundtrack);
+        if (!a.open_music(fmt, ogg, error)) return false;
+    } else {
+        a.soundtrack_absent = true;
+    }
 #endif
 #ifndef TH13_AUDIO_MIXER_ONLY
     if (device) {
@@ -478,6 +485,7 @@ bool AudioDevice::trance_music(bool active) {
         if (error.empty()) error = "Trance music requested before audio initialization";
         return false;
     }
+    if (impl->soundtrack_absent) return true;
     const auto& base = impl->base_music;
     const auto dot = base.find('.');
     if (dot == std::string::npos) { error = "Trance music has no current base track"; return false; }
@@ -491,7 +499,8 @@ bool AudioDevice::queue_music(i32 code, i32 value, const std::string& text) {
         if (error.empty()) error = "Invalid or full TH13 music command queue";
         return false;
     }
-    a.commands.push_back({code, value, 0, text}); return true;
+    if (!a.soundtrack_absent) a.commands.push_back({code, value, 0, text});
+    return true;
 }
 void AudioDevice::update() {
     auto& a = *impl;

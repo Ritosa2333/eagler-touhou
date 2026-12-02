@@ -75,7 +75,7 @@ export async function startPreparedGameBackground({input, prepared, epoch, defer
     } finally {unsubscribe();}
     return;
   }
-  if (originalResourcesRequireImport(acquisition.getMetadata().siteManifest)) {await local; return;}
+  if (originalResourcesRequireImport(acquisition.getMetadata().siteManifest, game)) {await local; return;}
   let slots = workers.get(acquisition); if (!slots) {slots = new Map(); workers.set(acquisition, slots);}
   const ownerSlots = slots;
   const progressive = (async () => {

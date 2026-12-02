@@ -25,7 +25,7 @@ before(async () => {
       export * from './app/components/directory/DirectoryRoomRows.tsx';
       export * from './app/i18n.tsx';
       export * from './src/contracts/product-catalog.mts';
-    `}, bundle:true, platform:'node', format:'esm', jsx:'automatic',loader:{'.webp':'dataurl'},
+    `}, bundle:true, platform:'node', format:'esm', jsx:'automatic',loader:{'.webp':'dataurl','.svg':'dataurl'},
     outfile:resolve(work,'components.mjs'), logLevel:'silent',
     plugins:[{name:'installed-dependencies',setup(ctx){
       ctx.onResolve({filter:/^[^./]/},args=>({path:args.path,external:true}));
@@ -60,7 +60,7 @@ for(const locale of ['zh-CN','en']) for(const product of ['th09mp','th06mp']) {
         h(owners.DirectoryRoomRows,{snapshot,service:directory}),
       ))));
       const q=selector=>{const node=container.querySelector(selector);assert.ok(node,selector);return node;};
-      assert.equal(container.querySelectorAll('#mpLoadoutPrevSeat, #mpLoadoutNextSeat, #mpLoadoutPrev, #mpLoadoutNext').length,native?0:4);
+      assert.equal(container.querySelectorAll('.mp-loadout-fields button').length,native?0:4);
       assert.equal(container.querySelectorAll('[data-mp-difficulty]').length,native?0:5);
       assert.equal(container.querySelector('#mpRoomDifficulty'),null);
       assert.deepEqual([...container.querySelectorAll('[data-mp-difficulty]')].map(node=>node.textContent),

@@ -1,8 +1,8 @@
-import {createContext, useContext, useEffect, useState, type Dispatch, type ReactNode, type SetStateAction} from 'react';
+import {createContext, useContext, useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction} from 'react';
 import {Link, useLocation, useNavigate} from 'react-router';
 import {ArrowLeft, Search, UserRound, UsersRound} from 'lucide-react';
 import {accountRequest} from '../../services/account-client';
-import {PublicAccountAvatar} from './AccountAvatar';
+import {AccountAvatar} from './AccountAvatar';
 import {BookButton} from './BookButton';
 import {ProfilePanelLoading} from './ProfileLoading';
 import {AppLink} from './AppLink';
@@ -10,6 +10,7 @@ import {useLocale} from '../../i18n';
 import {withUiLanguage} from '../../../src/launcher/i18n.mts';
 import {getProfileStatistics} from '../../services/cloud-saves';
 import {searchPlayers, type SearchPlayer} from '../../services/player-search';
+import {usePublicProfile} from '../../services/public-profile';
 import type {GameId} from '../../../src/contracts/product-catalog.mts';
 import {ChoiceGroup, ChoiceItem} from '../../ui/choice-group';
 import {Dialog, DialogContent, DialogTitle, DialogTrigger} from '../../ui/dialog';
@@ -82,7 +83,6 @@ type SocialTab = typeof socialTabs[number];
 const socialLabels = {friends:'profile.tab.friends', followers:'profile.followers', following:'profile.following'} as const;
 const socialEmpty = {friends:'profile.friends.empty', followers:'profile.followers.empty', following:'profile.following.empty'} as const;
 const playerSearchParam = 'playerSearch';
-const noFriends: SocialUser[] = [];
 
 export function profileSocialTab(search: string, hash: string): SocialTab | undefined {
   const tab = new URLSearchParams(search).get('social');
@@ -110,7 +110,7 @@ export function SocialSection({username, tab}: {username: string; tab: SocialTab
     </AppLink>
     <header className="profile-social-heading">
       <h1 id="profile-social-title">{t('profile.social.heading')}</h1>
-      {tab === 'friends' && <PlayerSearch friends={state.data?.visible ? state.data.friends : noFriends}/>}
+      {tab === 'friends' && <PlayerSearch/>}
     </header>
     <nav className="profile-section-nav profile-social-tabs" aria-label={t('profile.social.heading')}>
       {socialTabs.map(item => <Link key={item} to={{pathname:location.pathname, search:socialSearch(location.search,item)}}
@@ -126,18 +126,22 @@ export function SocialSection({username, tab}: {username: string; tab: SocialTab
 }
 
 function SocialUserRow({user, search, searchResult}: {user: SocialUser; search: string; searchResult?: boolean}) {
+  const avatarElement = useRef<HTMLSpanElement>(null);
+  const profile = usePublicProfile(user.username, avatarElement);
   const href = '/u/' + encodeURIComponent(user.username) + socialSearch(search);
-  const avatar = <PublicAccountAvatar className="profile-social-avatar" loading="lazy" fallback={<UserRound strokeWidth={1.5}/>} username={user.username}/>;
-  const metadata = <IdentityMetadata username={user.username} country={user.country}/>;
+  const avatar = <span ref={avatarElement} className="profile-social-avatar"><AccountAvatar key={user.username} loading="lazy"
+    src={profile?.media?.avatar || profile?.details?.avatar} fallback={<UserRound strokeWidth={1.5}/>}/></span>;
   if (searchResult) return <AppLink className="profile-social-user" href={href} rememberEntry>
     {avatar}<div><strong>{user.nickname}</strong><small>@{user.username}</small></div>
   </AppLink>;
   return <div className="profile-social-user">
-    {avatar}<div><AppLink href={href} rememberEntry><strong>{user.nickname}</strong></AppLink>{metadata}</div>
+    {avatar}<div><AppLink href={href} rememberEntry><strong>{user.nickname}</strong></AppLink>
+      <IdentityMetadata username={user.username} country={user.country || profile?.regionCode || profile?.countryCode}/>
+    </div>
   </div>;
 }
 
-function PlayerSearch({friends}: {friends: SocialUser[]}) {
+function PlayerSearch() {
   const {t} = useLocale(), location = useLocation(), navigate = useNavigate();
   const query = new URLSearchParams(location.search);
   const term = query.get(playerSearchParam);
@@ -154,27 +158,27 @@ function PlayerSearch({friends}: {friends: SocialUser[]}) {
     </BookButton></DialogTrigger>
     <DialogContent className="profile-player-search" aria-describedby={undefined}>
       <DialogTitle>{t('profile.playerSearch.title')}</DialogTitle>
-      {term !== null && <PlayerSearchForm term={term} friends={friends} search={location.search} onSearch={show}/>}
+      {term !== null && <PlayerSearchForm term={term} search={location.search} onSearch={show}/>}
     </DialogContent>
   </Dialog>;
 }
 
-function PlayerSearchForm({term, friends, search, onSearch}: {term: string; friends: SocialUser[]; search: string; onSearch(value: string): void}) {
+function PlayerSearchForm({term, search, onSearch}: {term: string; search: string; onSearch(value: string): void}) {
   const {t} = useLocale();
   const [draft, setDraft] = useState(term);
   const [attempt, setAttempt] = useState(0);
-  const [result, setResult] = useState<{term: string; friends: SocialUser[]; attempt: number; players: SocialUser[] | null}>();
+  const [result, setResult] = useState<{term: string; attempt: number; players: SocialUser[] | null}>();
   useEffect(() => {
     if (!term.trim()) return;
     const controller = new AbortController();
-    void searchPlayers(term, friends, controller.signal).then(players => {
-      if (!controller.signal.aborted) setResult({term, friends, attempt, players});
+    void searchPlayers(term, controller.signal).then(players => {
+      if (!controller.signal.aborted) setResult({term, attempt, players});
     }, () => {
-      if (!controller.signal.aborted) setResult({term, friends, attempt, players: null});
+      if (!controller.signal.aborted) setResult({term, attempt, players: null});
     });
     return () => controller.abort();
-  }, [term, friends, attempt]);
-  const current = result?.term === term && result.friends === friends && result.attempt === attempt ? result : undefined;
+  }, [term, attempt]);
+  const current = result?.term === term && result.attempt === attempt ? result : undefined;
   return <>
     <form className="profile-player-search-form" onSubmit={event => {
       event.preventDefault();

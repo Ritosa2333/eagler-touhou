@@ -155,7 +155,8 @@ struct GameBattle::Services {
         void effect(i32 side,i32 kind,const Vec3& p)override{root.effect(side,kind,p);}
         Bullet* emit_bullets(i32 side,bool secondary,const BulletEmission& b)override{return root.emit(side,secondary,b);}
         BulletManager& bullet_manager(i32 side)override{return *root.g.fields[side].bullets;}
-        void scale_player_effect(i32 side,float amount)override{auto& scale=root.g.fields[side].player->motion.effect_scale;scale.x*=amount;scale.y*=amount;}
+        void scale_player_effect(i32 side,float amount)override{auto& scale=root.g.fields[side].player->motion.effect_scale;scale.x*=amount;scale.y*=amount;
+            if(rework_pofv){scale.x=std::max(.2f,scale.x);scale.y=std::max(.2f,scale.y);}}
         void begin_attack_layer(i32 side)override{root.selected_field=side;root.g.output.begin_field(side);}
         void draw_animation(AnmVm& vm)override{root.g.output.animation(vm);}
         void draw_color_fan(const AnmVm& vm,const AttackColorVertex* p,u32 n)override{root.g.output.colored(&vm,p,n,BattleGeometry::fan);}

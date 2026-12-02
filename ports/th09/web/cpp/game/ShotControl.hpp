@@ -21,7 +21,7 @@ struct ShotControlActions {
 };
 class ShotControl {
     ShotControlState& state;AttackAreas& areas;ShotControlActions& actions;
-    void protect(i32 level,const Vec3&);
+    void protect(i32 level,const Vec3&,bool rework_pofv);
     void release(const ShotResource&,const Vec3&,const FrameTiming&);
     void update_firing(const ShotResource&,const FrameTiming&);
 public:

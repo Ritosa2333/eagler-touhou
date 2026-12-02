@@ -5,7 +5,7 @@ import {localeHome} from '../../../src/launcher/i18n.mts';
 import {useLocale} from '../../i18n';
 import {gameDownloadProgress, type GameDownload, type GameDownloads} from '../../models/game-downloads';
 import {errorText} from '../../services/error-text';
-import {transferClock} from '../../models/transfer';
+import {isSlowDownload, transferClock} from '../../models/transfer';
 import {shallowEqual, useStoreSelector} from '../../shared/react-store';
 import {Button} from '../../ui/button';
 import {LoadingActivity} from '../../ui/loading-activity';
@@ -44,7 +44,7 @@ export function GameInstallShortcut({downloads, assetUrl, onImport}: InstallProp
   if (!job || section === 'installs') return null;
   const progress = !active ? t('downloadTasks.failed') : percent === null ? t('transfer.preparingShort') : `${percent}%`;
   const rate = !active ? t('downloadTasks.title') : speed === null ? '—' : `${formatBytes(speed, numbers)}/s`;
-  const slow = active && speed !== null && speed < 500 * 1024;
+  const slow = active && isSlowDownload(speed);
   return <div className="game-install-dock">
     {slow && <p className="game-install-slow" role="status">{t('downloadTasks.slow')}{' '}
       <Button variant="link" className="inline h-auto p-0 align-baseline text-[13px] font-normal leading-[inherit] underline underline-offset-[3px]" onClick={() => onImport(active)}>{t('downloadTasks.importGame')}</Button>

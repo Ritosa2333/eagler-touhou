@@ -3,14 +3,14 @@ import {createNetworkActivityTracker, type NetworkActivitySnapshot} from '../../
 import type {RuntimeDownloadProgress} from '../../src/contracts/runtime-generations.mts';
 import {prepareRuntimeLaunch} from '../../src/launcher/runtime-launch.mts';
 import type {Translate} from '../i18n';
-import {GameDataAcquisitionError} from './game-data-acquisition';
-import {preparationErrorText, type PackageAcquisition} from './package-acquisition';
+import type {PackageAcquisition} from './package-acquisition';
 import {packageNetworkMetadata} from './preparation-network';
 import type {RoomOperationContext, RoomPreparationProgress} from './multiplayer-room';
 
 type RuntimeWorker = Exclude<NonNullable<Parameters<typeof prepareRuntimeLaunch>[1]>['worker'], PromiseLike<unknown> | null | undefined>;
 export interface RoomPreparationOptions {
   acquisition: PackageAcquisition;
+  requestInstallation(context: RoomOperationContext): Promise<void>;
   metadataReady(): Promise<unknown>;
   baseUrl: string;
   translate: Translate;
@@ -68,35 +68,17 @@ export function createRoomPreparation(options: RoomPreparationOptions) {
     context.signal.addEventListener('abort', finish, {once: true});
     try {
       const gameVersion = acquisition.getGameVersion(game);
-      if (context.product === 'th075mp' && !acquisition.getMetadata().siteManifest) {
-        try {await options.metadataReady();} catch {}
-      }
-      const split = context.product === 'th075mp' && !!acquisition.getMetadata().siteManifest?.games.th075?.th075MultiplayerAssets;
-      let installed = split ? null : await acquisition.readCurrent(game, {gameVersion});
+      let installed = await acquisition.readCurrent(game, {gameVersion});
       if (!context.isCurrent()) return;
-      if (!split && !installed?.generation) {
-        if (!acquisition.getMetadata().releaseCatalog) {try {await options.metadataReady();} catch {}}
+      if (!installed.generation) {
+        await options.requestInstallation(context);
         if (!context.isCurrent()) return;
-        try {
-          if (gameVersion === 'original' && acquisition.getMetadata().siteManifest?.profile === 'web-development') {
-            await acquisition.acquire({productId: context.product, gameVersion, music: 'none', language: 'ja', signal: context.signal});
-          } else {
-            const {catalog, catalogUrl} = await acquisition.getPublication(gameVersion, context.signal);
-            if (!catalog?.games[game]) throw new Error(t('package.releaseNotReadyNoLocal', {game: game}));
-            await acquisition.installPublished(game, {catalog, catalogUrl, gameVersion, addComponents: [],
-              fetchImpl: (input, init) => tracker.resourceFetch(input, init, packageNetworkMetadata(game, input, options.baseUrl, t)),
-              signal: context.signal});
-          }
-        } catch (error) {
-          if (context.signal.aborted || (error !== null && typeof error === 'object' && 'name' in error && error.name === 'AbortError') || /已取消下载/.test(preparationErrorText(error))) throw error;
-          throw new GameDataAcquisitionError(preparationErrorText(error), {cause: error});
-        }
         installed = await acquisition.readCurrent(game, {gameVersion});
-        if (!installed.generation) throw new Error(t('package.objectNotPersisted'));
+        if (!installed.generation) throw new DOMException(t('room.resourcesCancelled'), 'AbortError');
       }
       if (!context.isCurrent()) return;
       // Publication is a hint read; canonical committed generation stays authority.
-      if (!split) void acquisition.refreshInstalled(game).catch(() => {});
+      void acquisition.refreshInstalled(game).catch(() => {});
       stage = 'runtime';
       report({status: 'preparing', stage, percent: null, error: '', title: t('room.preparingRuntime')});
       if (!acquisition.getMetadata().siteManifest) {try {await options.metadataReady();} catch {}}

@@ -1,3 +1,4 @@
+import {th075Directory} from '../src/launcher/th075-retail.mjs';
 import {readFile, writeFile, mkdtemp, rm} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {tmpdir} from 'node:os';
@@ -72,9 +73,9 @@ export class Th075BaseResources {
         const n=bytes.readUInt32LE(8),table=JSON.parse(bytes.subarray(12,12+n));
         for(const file of table.files){const match=/^\/resources\/(base|patched)\/(.+)\.z$/.exec(file.path);if(match)this.editions.set(match[1]+'/'+match[2],()=>inflateSync(bytes.subarray(12+n+file.offset+4,12+n+file.offset+file.bytes)));}
       }else{
-        const count=bytes.readUInt16LE(0),end=2+count*108;if(end>bytes.length)throw Error('Invalid TH075 archive index');
-        const table=cryptTh075(bytes.subarray(2,end),0x64,0x64,0x4d),edition=/th075b\.dat$/i.test(path)?'patched':'base';
-        for(let i=0;i<count;i++){const at=i*108,nameBytes=table.subarray(at,at+100),zero=nameBytes.indexOf(0);if(zero<0)throw Error('Invalid TH075 archive name');const name=new TextDecoder('shift_jis',{fatal:true}).decode(nameBytes.subarray(0,zero)).replaceAll('\\','/'),size=table.readUInt32LE(at+100),offset=table.readUInt32LE(at+104);if(offset<end||offset+size>bytes.length)throw Error('Invalid TH075 archive range');this.editions.set(edition+'/'+name,()=>Buffer.from(bytes.subarray(offset,offset+size)));}
+        const edition=/th075b\.dat$/i.test(path)?'patched':'base';
+        for (const [name, {offset,size}] of th075Directory(bytes, bytes.length))
+          this.editions.set(edition+'/'+name,()=>Buffer.from(bytes.subarray(offset,offset+size)));
       }
     }})();
   }

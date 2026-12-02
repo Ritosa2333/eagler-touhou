@@ -12,6 +12,7 @@ enum class EffectKind:u8 {
 };
 struct EffectActor;
 struct EffectServices {
+    bool rework_pofv=false;
     Rng& random;FrameTiming timing;PlayfieldGeometry geometry[3];i32 coordinate_side=0,rank=0;
     Vec3 players[2];float player_angles[2]{},player_steps[2]{};i32 characters[2]{},spirit_counts[2]{};bool rewards_blocked=false;
     explicit EffectServices(Rng& r):random(r){}

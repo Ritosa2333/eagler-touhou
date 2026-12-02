@@ -1,0 +1,38 @@
+[
+  {
+    "locale": "en",
+    "width": 1280,
+    "failedInitially": false,
+    "recovered": true,
+    "rows": [
+      "Game data\n22.7 MiB\nImport only",
+      "msgothic.ttc\n4 MiB\nDownload or import",
+      "unifont.otf\n4.9 MiB\nDownload or import"
+    ],
+    "errors": []
+  },
+  {
+    "locale": "ja",
+    "width": 390,
+    "failedInitially": false,
+    "recovered": true,
+    "rows": [
+      "ゲームデータ\n22.7 MiB\nインポートのみ",
+      "msgothic.ttc\n4 MiB\nダウンロード / インポート",
+      "unifont.otf\n4.9 MiB\nダウンロード / インポート"
+    ],
+    "errors": []
+  },
+  {
+    "locale": "en",
+    "width": 1280,
+    "failedInitially": true,
+    "recovered": true,
+    "rows": [
+      "Game data\n22.7 MiB\nImport only",
+      "msgothic.ttc\n4 MiB\nDownload or import",
+      "unifont.otf\n4.9 MiB\nDownload or import"
+    ],
+    "errors": []
+  }
+]

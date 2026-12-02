@@ -11,7 +11,7 @@ bool oriented_edge(const Vec2& a,const Vec2& b,const Vec2& p){
 }
 bool triangle(const Vec2& a,const Vec2& b,const Vec2& c,const Vec2& p){return oriented_edge(a,b,p)&&oriented_edge(b,c,p)&&oriented_edge(c,a,p);}
 }
-bool CharacterCapture::contains(i32 character,const Vec3& player,const Vec3& target,const CaptureArea& area)noexcept{
+bool CharacterCapture::contains(i32 character,const Vec3& player,const Vec3& target,const CaptureArea& area,bool rework_pofv)noexcept{
     if(character<0||character>=16)return false;
     const float dx=player.x-target.x,dy=player.y-target.y,r=area.radius,rr=r*r;
     switch(character){
@@ -33,7 +33,7 @@ bool CharacterCapture::contains(i32 character,const Vec3& player,const Vec3& tar
     case 6:return dx*dx<rr;
     case 7:{const float y=dy-r*1.5f;return y*y+dx*dx<rr;}
     case 9:{
-        const float distance=dx*dx+dy*dy;if(distance<rr)return true;const float outer=r+24.f;if(distance>outer*outer)return false;
+        const float distance=dx*dx+dy*dy;if(distance<rr)return true;const float outer=r+24.f;if(!rework_pofv&&distance>outer*outer)return false;
         static constexpr float offsets[]={0,1.0471975803375244f,2.094395160675049f,3.1415927410125732f,4.188790321350098f,5.235987663269043f};
         for(u32 n=0;n<6;++n){const auto p=polar(n?float(add_angle(area.angle,offsets[n])):area.angle,outer);const Vec2 center{p.x+player.x,p.y+player.y};if(square_distance(center,{target.x,target.y})<576.f)return true;}return false;
     }

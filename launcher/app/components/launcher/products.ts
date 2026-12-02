@@ -16,7 +16,7 @@ export interface LibraryProduct {
   href: string;
   hidden?: boolean;
   presentation?: {positionPercent: number; artBrightness: number; artSaturation: number; glowBrightness: number; glowSaturation: number};
-  sourceRepository: string;
+  sourceRepository?: string;
 }
 
 export function isPc98Product(product: Pick<LibraryProduct, 'number'>): boolean {
@@ -76,9 +76,9 @@ export function createLibraryProducts(ids: readonly ProductId[], assetUrl: (path
       artwork: 'cardArtwork' in game && game.cardArtwork ? assetUrl(`assets/${game.cardArtwork}`) : null,
       href: hrefForProduct(id),
       presentation: 'cardPresentation' in game ? game.cardPresentation : undefined,
-      sourceRepository: support.sourceRepository,
+      sourceRepository: 'sourceRepository' in support ? support.sourceRepository : undefined,
     };
   });
 }
 
-Object.assign(shortTitles, {th16: '天'});
+Object.assign(shortTitles, {th16: '天', th128: '战'});

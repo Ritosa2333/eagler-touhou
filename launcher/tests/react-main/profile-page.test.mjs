@@ -43,12 +43,27 @@ beforeAll(async()=>{
       export class AccountRequestError extends Error {constructor(code,status){super(code);this.name='AccountRequestError';this.code=code;this.status=status;}}
       export function cancelAccountRequests() {}
       export function mailCaptchaError() {}
-      export async function accountRequest(path,body,options){const request=globalThis.__profileAccountRequest;if(!request)throw Error('profile API fixture is missing');return request(path,body,options);}
+      export const publicProfileChanged='account-profile-change';
+      const listeners=new Map();
+      export function cachedPublicProfile(name){return globalThis.__profileSnapshots.get(name);}
+      export function subscribePublicProfile(name,update){
+        if(!listeners.has(name)) listeners.set(name,new Set());
+        const entries=listeners.get(name);entries.add(update);return ()=>entries.delete(update);
+      }
+      export function notifyPublicProfileChange(name){window.dispatchEvent(new CustomEvent(publicProfileChanged,{detail:name}));}
+      export async function accountRequest(path,body,options){
+        const value=await globalThis.__profileAccountRequest(path,body,options);
+        const parts=path.split('/');
+        if(parts.length===3 && parts[1]==='profiles' && !options?.signal?.aborted){
+          globalThis.__profileSnapshots.set(parts[2],value);for(const update of listeners.get(parts[2])??[]) update();
+        }
+        return value;
+      }
     `}));
   }},authoredSourcesPlugin(project)],logLevel:'silent'});
   owners=await import(pathToFileURL(resolve(work,'owners.mjs')).href);
 });
-beforeEach(()=>{globalThis.__profileAccountRequest=async (path,body,options)=>{
+beforeEach(()=>{globalThis.__profileSnapshots=new Map();globalThis.__profileAccountRequest=async (path,body,options)=>{
   if(path==='auth/get-session')return {user:{username:'player'}};
   if(/^v1\/profiles\/[^/]+\/th09-duels$/.test(path))return {summary:{games:0,wins:0},duels:[]};
   const profile=path.match(/^v1\/profiles\/([^/]+)$/);
@@ -67,6 +82,19 @@ function HistoryProbe(){moveHistory=owners.useNavigate();return null;}
 async function mount(Component=owners.ProfilePage,props={},initialEntries=['/profile.html?lang=en']){const container=env.document.createElement('div');env.document.body.append(container);root=createRoot(container);await React.act(async()=>root.render(React.createElement(owners.MemoryRouter,{initialEntries},React.createElement(owners.LocaleProvider,{locale:'en'},React.createElement(Component,props),React.createElement(HistoryProbe)))));}
 async function mountCloudSync(initialEntries=['/u/player?lang=en']){const container=env.document.createElement('div');env.document.body.append(container);root=createRoot(container);await React.act(async()=>root.render(React.createElement(owners.MemoryRouter,{initialEntries},React.createElement(owners.LocaleProvider,{locale:'en'},React.createElement(React.Fragment,null,React.createElement(owners.ProfilePage),React.createElement(owners.CloudSaves)),React.createElement(HistoryProbe)))));}
 async function waitForProfile(predicate){await React.act(async()=>{for(let attempt=0;attempt<80&&!predicate();attempt++)await new Promise(resolve=>setTimeout(resolve,2));});assert.ok(predicate(),'profile requests did not settle');}
+
+test('a closed profile shows its reserved username and skips the private panels',async()=>{
+  const fixture=globalThis.__profileAccountRequest, calls=[];
+  globalThis.__profileAccountRequest=async(path,...rest)=>{
+    calls.push(path);
+    if(path==='v1/profiles/retired')return {username:'retired',closed:true,joinedAt:null,details:null};
+    return fixture(path,...rest);
+  };
+  await mount(owners.ProfilePage,{},['/u/retired?lang=en#security']);
+  await waitForProfile(()=>env.document.querySelector('h1')?.textContent==='@retired');
+  assert.ok(env.document.body.textContent.includes(owners.translate('en','account.closed')));
+  assert.ok(!calls.some(path=>/\/(statistics|th09-duels|social)$/.test(path)));
+});
 
 test('the editor keeps the saved draft while the public profile waits for approval',async()=>{
   const fixture=globalThis.__profileAccountRequest;
@@ -187,7 +215,7 @@ test('profile overview and game data are visible without section navigation',asy
   assert.equal(env.document.querySelectorAll('.player-profile .profile-bio').length,1);
   assert.equal(env.document.querySelector('.profile-country').textContent,'China');
   assert.equal(env.document.querySelector('.profile-country').getAttribute('lang'),'en');
-  const followers='.launcher-social-counts a[href*="social=followers"]';
+  const followers='.profile-social-counts a[href*="social=followers"]';
   await waitForProfile(()=>!!env.document.querySelector(followers));
   await React.act(async()=>env.document.querySelector(followers).click());
   await waitForProfile(()=>!!env.document.querySelector('.profile-social-users a'));
@@ -359,7 +387,7 @@ test('profile shows all-time TH09 results and keeps paginated duels in the same 
   globalThis.__profileAccountRequest=async (path,body,options)=>{
     if (path!==endpoint) return original(path,body,options);
     const cursor=options?.query?.get('cursor');
-    requests.push({path,cursor});
+    requests.push({path,cursor,anonymous:options?.anonymous});
     const playedAt=Date.UTC(2026,10,6);
     return !cursor ? {
       summary:{games:9,wins:5},nextCursor:'later',
@@ -418,5 +446,9 @@ test('profile shows all-time TH09 results and keeps paginated duels in the same 
   assert.equal(chart.querySelectorAll('polyline').length,1);
   assert.equal(chart.querySelector('polyline').getAttribute('points'),'0,100 1000,100 1000,0');
   assert.equal(panel.querySelector('.profile-th09-character[data-selected]'),null);
-  assert.deepEqual(requests,[{path:endpoint,cursor:undefined},{path:endpoint,cursor:'later'}]);
+  assert.deepEqual(requests,[
+    {path:endpoint,cursor:undefined,anonymous:true},
+    {path:endpoint,cursor:undefined,anonymous:false},
+    {path:endpoint,cursor:'later',anonymous:false},
+  ]);
 });

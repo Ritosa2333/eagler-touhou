@@ -60,7 +60,7 @@ bool update_effect(EffectActor& a,EffectServices& s){
         if(b.sprite==3)b.angle=float(s.random.signed_unit())*.13089969754219055f+half_pi;
         else if(s.random.bounded32(3)){b.color=5;b.pattern=0;b.angle=float(s.random.signed_unit())*.22439947724342346f;}
         else{b.color=3;b.angle=float(s.random.signed_unit())*.2617993950843811f+half_pi;}
-        b.speed=float(s.random.signed_unit())*.4f+a.transfer.speed;if(s.characters[side]==10)b.speed*=.93f;if(b.sprite==3)b.speed+=.3f;b.speed=std::min(float(s.rank)*.1f+3.f,std::max(b.speed,.8f));b.owner_flags=u8(a.transfer.owner_flags+1);b.flags=4;s.emit_bullets(side,b);return false;
+        b.speed=float(s.random.signed_unit())*.4f+a.transfer.speed;if(s.characters[side]==10)b.speed*=s.rework_pofv?.8f:.93f;if(b.sprite==3)b.speed+=.3f;b.speed=std::min(float(s.rank)*.1f+3.f,std::max(b.speed,.8f));b.owner_flags=u8(a.transfer.owner_flags+1);b.flags=4;s.emit_bullets(side,b);return false;
     }
     if(ring_kind(a.kind)){auto& v=*a.animation;a.segments=v.intVar0;a.cycle=float(v.intVar1);a.thickness=v.scale.x;a.radius=v.pos2.x;a.distortion=v.pos2.y;a.angle=v.rotation.z;a.rotation=v.rotation.y;a.dirty=1;return true;}
     if(a.kind==EffectKind::focus_aura){a.position=s.players[a.side];return true;}
@@ -73,19 +73,19 @@ bool update_effect(EffectActor& a,EffectServices& s){
     case EffectKind::reimu_field:grow(96,4);break;
     case EffectKind::marisa_field:if(a.time.current>=30&&a.spread<.08f)a.spread+=.001f;break;
     case EffectKind::sakuya_field:if(a.spread<half_pi)a.spread+=.05235987901687622f;turn_focus(a,s,.25f);break;
-    case EffectKind::youmu_field:grow(144,.7f);break;
+    case EffectKind::youmu_field:grow(144,s.rework_pofv?1.2f:.7f);break;
     case EffectKind::mystia_field:grow(48,8);break;
     case EffectKind::tewi_field:grow(56,4);break;
     case EffectKind::reisen_field:grow(112,8);turn_focus(a,s,.125f);break;
     case EffectKind::lyrica_field:grow(16,.5f);break;
-    case EffectKind::aya_field:grow(320,8);a.angle=0;break;
+    case EffectKind::aya_field:grow(s.rework_pofv?400.f:320.f,s.rework_pofv?16.f:8.f);a.angle=0;break;
     case EffectKind::medicine_field:grow(48,4);a.angle=float(add_angle(a.angle,.05235987901687622f));break;
-    case EffectKind::cirno_field:if(a.spread<half_pi)a.spread+=.03141592815518379f;a.angle=-half_pi;break;
+    case EffectKind::cirno_field:if(a.spread<half_pi)a.spread+=s.rework_pofv?.1f:.03141592815518379f;a.angle=-half_pi;break;
     case EffectKind::komachi_field:{grow(128,6);const float dx=s.player_steps[a.side];a.angle+=(dx<0?-2.094395160675049f-a.angle:dx>0?-1.0471975803375244f-a.angle:-half_pi-a.angle)*(dx==0?.05f:.02f);break;}
     case EffectKind::yuuka_field:if(a.radius<=0)a.dirty=0;else a.radius-=32;break;
     case EffectKind::eiki_field:grow(96,16);break;
-    case EffectKind::merlin_field:grow(24,.5f);break;
-    case EffectKind::lunasa_field:grow(8,.5f);break;
+    case EffectKind::merlin_field:grow(s.rework_pofv?48.f:24.f,s.rework_pofv?4.f:.5f);break;
+    case EffectKind::lunasa_field:grow(s.rework_pofv?16.f:8.f,s.rework_pofv?3.f:.5f);break;
     default:break;
     }
     a.position=s.players[a.side];if(a.kind==EffectKind::tewi_field)a.position.y-=a.radius*1.5f;return true;

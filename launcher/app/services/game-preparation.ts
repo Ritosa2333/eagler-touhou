@@ -12,6 +12,7 @@ import type {MultiplayerRuntimeOptions} from '../../src/launcher/multiplayer-run
 import type {TouchLayout} from '../../src/launcher/touch-layout-model.mts';
 import type {Translate} from '../i18n';
 import type {SettingsSnapshot} from '../models/game-settings';
+import {linkAbortSignals} from './abort-signals';
 import {prepareLanguagePack, type PreparedLanguagePack} from './language-pack';
 import {checkPreparationAbort, preparationErrorText, type AcquisitionRequest, type PackageAcquisition,
   type PackageAcquisitionResult, type PreparationProgress} from './package-acquisition';
@@ -19,6 +20,9 @@ import {declareHostedOgg, ensureOggStartup, ensurePC98Disks, ensureRequiredShare
   remoteRuntimeResources, sharedResources} from './game-resources';
 import {startPreparedGameBackground} from './game-preparation-background';
 import {runtimeOggFileIds} from './game-music-selection';
+import {TH128_INSTALLED_LANGUAGE, th128InstalledConfigure, th128InstalledMusic, th128LanguageAvailable} from '../../src/launcher/th128-installed-config.mts';
+import {prepareTh128CloudLanguage} from './th128-cloud-language';
+import {th128MountedLanguage} from '../../src/launcher/th128-managed-package.mts';
 import type {RuntimePlan, RuntimeService, RuntimeSnapshot} from './runtime';
 
 export type MultiplayerPreparation =
@@ -46,7 +50,7 @@ export interface GamePreparationInput extends FilePreparationInput {
   touchLayout: TouchLayout | null;
   updateSignal?: AbortSignal;
   onUpdateActivity?(active: boolean): void;
-  musicDownloadSignal?: AbortSignal;
+  optionalDownloadSignal?: AbortSignal;
   onMusicDownloadActivity?(active: boolean): void;
   onLanguageDownloadActivity?(active: boolean): void;
   decideUpdate?: AcquisitionRequest['decideUpdate'];
@@ -101,32 +105,52 @@ function identityPlan(input: FilePreparationInput, acquired: PackageAcquisitionR
   if (!entry) throw new Error(input.translate('runtime.multiplayerRuntimeMissing', {game: game}));
   const publishedRuntime = !!host?.shared.runtimeManifest;
   return {game, runtimeVariant, generation: acquired.generation, entry, publishedRuntime,
-    ...(!host ? {localCatalogRuntime: true} : !publishedRuntime ? {runtimeHost: host} : {}), configure: {music: 'none'}};
+    // A versioned TH128 MP entry still needs the Host that authorizes it.
+    ...(!host ? {localCatalogRuntime: true} : !publishedRuntime || input.productId === 'th128mp' ? {runtimeHost: host} : {}),
+    configure: {music: 'none'}};
+}
+async function mountCloudLanguage(input: FilePreparationInput, plan: RuntimePlan) {
+  if (plan.game !== 'th128') return;
+  const packs = input.acquisition.getMetadata().siteManifest?.games.th128?.th128LanguagePacks;
+  if (!packs) return;
+  plan.th128CloudLanguage = await prepareTh128CloudLanguage({
+    packs, multiplayer: plan.runtimeVariant === 'multiplayer', language: input.settings.language,
+    baseUrl: input.baseUrl, fetchImpl: input.acquisition.getPackageFetch('th128'),
+    signal: input.signal, translate: input.translate, onProgress: input.onProgress,
+    onFallback: (input as GamePreparationInput).onWarning,
+  });
 }
 async function initialGamePlan(input: GamePreparationInput, acquired: PackageAcquisitionResult): Promise<RuntimePlan> {
   const plan = identityPlan(input, acquired);
   // Required base files belong to the DATA identity. Complete a legacy font
   // upgrade before the Runtime pins that descriptor; ready may only add optional files.
   plan.generation = await ensureRequiredSharedResources(plan.generation, input.acquisition, input.signal);
+  await mountCloudLanguage(input, plan);
   // A DATA-only import has no soundtrack declaration yet. Pin the declaration
   // before loading Runtime so the startup pair and later tracks share one identity.
   if (plan.generation && input.acquisition.baseUrl && input.settings.context.musicAvailability.audio && oggMusic(input.settings.musicPreference)
       && !runtimeOggFileIds(plan.generation.descriptor, input.productId).length) {
     try {
-      plan.generation = await declareHostedOgg(plan.generation, input.acquisition, input.translate, input.signal,
-        input.acquisition.getPackageFetch(plan.game));
+      const linked = linkAbortSignals(input.signal, input.optionalDownloadSignal);
+      try {
+        input.onMusicDownloadActivity?.(true);
+        plan.generation = await declareHostedOgg(plan.generation, input.acquisition, input.translate, linked.signal,
+          input.acquisition.getPackageFetch(plan.game));
+      } finally {linked.dispose(); input.onMusicDownloadActivity?.(false);}
     } catch (error) {
       checkPreparationAbort(input.signal);
-      input.onWarning?.(input.translate('music.initialOggFailed', {reason: preparationErrorText(error)}));
+      if (!input.optionalDownloadSignal?.aborted) input.onWarning?.(input.translate('music.initialOggFailed', {reason: preparationErrorText(error)}));
     }
   }
   checkPreparationAbort(input.signal);
   return plan;
 }
-function th075RoomAssetPlan(input: GamePreparationInput): RuntimePlan | null {
+async function th075RoomAssetPlan(input: GamePreparationInput): Promise<RuntimePlan | null> {
   if (input.productId !== 'th075mp' || (input.multiplayer?.kind !== 'room' && input.multiplayer?.kind !== 'room-preload')) return null;
   const host = input.acquisition.getMetadata().siteManifest, game = host?.games.th075;
-  if (!host || !game?.multiplayerRuntime || !game.th075MultiplayerAssets) return null;
+  if (!host || originalResourcesRequireImport(host, 'th075') || !game?.multiplayerRuntime || !game.th075MultiplayerAssets) return null;
+  const local = await input.acquisition.readCurrent('th075', {gameVersion: input.settings.gameVersion});
+  if (local.generation && local.installation?.source === 'local') return null;
   return {game: 'th075', runtimeVariant: 'multiplayer', entry: game.multiplayerRuntime,
     generation: null, th075SplitAssets: true, runtimeHost: host, publishedRuntime: !!host.shared.runtimeManifest,
     configure: {music: 'none'}};
@@ -139,7 +163,7 @@ function effectiveMusic(input: GamePreparationInput, generation: InstalledPackag
     musicSources: 'sources' in policy ? policy.sources : [],
     embeddedOgg: settings.context.musicAvailability.embeddedOgg,
     midiAvailable: PRODUCT_GAMES[settings.gameId].musicCapabilities.midi && hosted?.music.midi.supported !== false,
-    importServer: originalResourcesRequireImport(host), remoteOggAdvertised: !!hosted?.music.ogg || splitAssets,
+    importServer: originalResourcesRequireImport(host, settings.gameId), remoteOggAdvertised: !!hosted?.music.ogg || splitAssets,
     remoteRevision: metadata.releaseCatalog?.games[settings.gameId]?.revision ?? null,
     installed: generation ? {revision: generation.descriptor.revision, oggFileIds: runtimeOggFileIds(generation.descriptor, input.productId), files: generation.files} : null,
     requested: settings.musicPreference, explicit: settings.musicPreferenceExplicit});
@@ -157,7 +181,8 @@ export function gameRuntimeOptions(input: GamePreparationInput, language: string
     ...(game === 'th03' ? {th03RapidFire: options.th03RapidFire} : {}),
     ...(game === 'th03' && !isMultiplayer ? {th03FocusEnabled: options.th03FocusEnabled} : {}),
     touchEnabled: options.touchEnabled, touchMovementMode: options.touchMovementMode, touchSensitivity: options.touchSensitivity,
-    touchFocusMode: options.touchFocusMode, doubleTapBombEnabled: options.doubleTapBombEnabled, alwaysHitbox: options.alwaysHitbox,
+    touchFocusMode: options.touchFocusMode, doubleTapBombEnabled: options.doubleTapBombEnabled,
+    ...(game !== 'th128' ? {alwaysHitbox: options.alwaysHitbox} : {}),
     oggDecodeMode: music === 'ogg-full' ? 'full' : 'stream',
     ...('sources' in product.musicRuntime ? {musicSource: (game === 'th03' ? settings.musicPreference === 'ogg-akyu' : music === 'ogg-akyu') ? 'akyu' as const : 'original' as const} : {}),
     ...(!isMultiplayer && productFeatureAvailable(game, 'thprac', features)
@@ -165,6 +190,8 @@ export function gameRuntimeOptions(input: GamePreparationInput, language: string
     ...(game === 'th03' ? {focusHitboxEnabled: options.th03FocusPointEnabled} : productFeatureAvailable(game, 'focusHitbox', features) ? {focusHitboxEnabled: options.focusHitboxEnabled} : {}),
     ...('display' in product && product.display.faithBar ? {faithBarEnabled: options.faithBarEnabled} : {}),
     ...(game === 'th05' && isMultiplayer ? {th05MultiplayerDisplay: options.th05MultiplayerDisplay} : {}),
+      ...(game === 'th128' && language !== 'lang_en' && !isMultiplayer && productFeatureAvailable(game, 'thprac', features)
+        ? {thpracLocale: settings.context.uiLocale} : {}),
     ...('renderScales' in product && options.renderScale != null ? {renderScale: options.renderScale} : {}),
     ...(input.productId === 'th075mp' && options.th075NativeResolution ? {renderScale: 1 as const} : {}),
     ...(isMultiplayer ? {multiplayerLocalPlayerVisibility: options.multiplayerLocalPlayerVisibility,
@@ -177,23 +204,40 @@ export function gameRuntimeOptions(input: GamePreparationInput, language: string
 }
 async function finishPlan(input: GamePreparationInput, initial: RuntimePlan, guard: () => void): Promise<PreparedGamePlan> {
   const {settings, acquisition, translate: t} = input, metadata = acquisition.getMetadata(), host = metadata.siteManifest;
-  let generation = initial.generation, music = effectiveMusic(input, generation, host, initial.th075SplitAssets), language = settings.language;
+  let generation = initial.generation, language = settings.language;
+  const launcherControls = () => ({restartButtonEnabled: settings.options.restartButtonEnabled,
+    thpracTouchControlsEnabled: settings.options.thpracTouchControlsEnabled, magnifierEnabled: settings.options.magnifierEnabled,
+    touchControlOpacity: settings.options.touchControlOpacity, touchLayout: input.touchLayout ? structuredClone(input.touchLayout) : null});
+  if (String(initial.game) === 'th128') {
+    const music = th128InstalledMusic(generation, settings.musicPreference, settings.context.musicAvailability.audio, initial.th128CloudLanguage);
+    const practiceLanguage = th128LanguageAvailable(language) ? TH128_INSTALLED_LANGUAGE : language;
+    const installedLanguage = initial.th128CloudLanguage?.id ?? th128MountedLanguage(generation);
+    const mounted = th128InstalledConfigure(language, music, gameRuntimeOptions(input, practiceLanguage, music, host), installedLanguage);
+    guard();
+    if (mounted.languageFallback && !initial.th128CloudLanguage) input.onWarning?.(t('language.launchFallback',
+      {language, reason: mounted.language === 'lang_en' ? 'English' : mounted.language === 'ja' ? '日本語' : '简体中文'}));
+    input.onStatus?.(t('runtime.preparingResources', {resource: musicModeLabel(mounted.music, t)}));
+    return {plan: {...initial, configure: mounted.configure, launcherControls: launcherControls()},
+      language: mounted.language, music: mounted.music};
+  }
+  let music = effectiveMusic(input, generation, host, initial.th075SplitAssets);
   const catalog = buildLanguageCatalog({languageOptions: host?.games[settings.gameId]?.languageOptions,
     legacyLanguages: host?.games[settings.gameId]?.languages, offlineEntries: settings.context.languages,
     generation, translate: t, priority: languagePriority});
   const entry = selectLanguageEntry(catalog, language);
   let runtimePack: PreparedLanguagePack = null;
+  const optional = linkAbortSignals(input.signal, input.optionalDownloadSignal);
   try {
     runtimePack = await prepareLanguagePack({game: settings.gameId, entry, baseUrl: input.baseUrl,
-      signal: input.signal, translate: t, fetchImpl: acquisition.fetchImpl, onProgress: input.onProgress,
+      signal: optional.signal, translate: t, fetchImpl: acquisition.fetchImpl, onProgress: input.onProgress,
       onLanguageDownloadActivity: input.onLanguageDownloadActivity, network: acquisition.languageNetwork, ...input.language});
   } catch (error) {
     guard();
-    if (error instanceof Error && error.name === 'AbortError') throw error;
+    if (!input.optionalDownloadSignal?.aborted && error instanceof Error && error.name === 'AbortError') throw error;
     language = 'ja';
     input.onTransferHide?.();
-    input.onWarning?.(t('language.launchFallback', {language: entry?.title || entry?.id || t('language.fallbackName'), reason: preparationErrorText(error)}));
-  }
+    if (!input.optionalDownloadSignal?.aborted) input.onWarning?.(t('language.launchFallback', {language: entry?.title || entry?.id || t('language.fallbackName'), reason: preparationErrorText(error)}));
+  } finally {optional.dispose();}
   guard();
   generation = await ensurePC98Disks(generation, acquisition, language, isMultiplayerProductId(input.productId), input.signal,
     input.replayWorkspace === true || input.replayPath !== undefined);
@@ -205,7 +249,7 @@ async function finishPlan(input: GamePreparationInput, initial: RuntimePlan, gua
       && runtimeOggFileIds(generation.descriptor, input.productId).length) {
     const original = acquisition.getOriginalMusicTask?.(generation.game)?.getSnapshot();
     const converting = original && !original.done && original.generation?.descriptor.revision === generation.descriptor.revision;
-    if (converting || acquisition.baseUrl && !originalResourcesRequireImport(host)
+    if (converting || acquisition.baseUrl && !originalResourcesRequireImport(host, settings.gameId)
         && (await acquisition.readCurrent(generation.game, {gameVersion: settings.gameVersion})).installation?.source === 'local')
       music = settings.musicPreference;
   }
@@ -216,11 +260,13 @@ async function finishPlan(input: GamePreparationInput, initial: RuntimePlan, gua
   const completeOgg = (music === 'ogg-akyu' && ['th01','th02','th03','th04'].includes(input.settings.gameId)) || input.multiplayer?.kind === 'room-preload' || th14Spectator ||
     ('requiresCompleteOgg' in musicPolicy && musicPolicy.requiresCompleteOgg) ||
     input.settings.gameId === 'th09' && (input.multiplayer?.kind === 'room' || input.replayPath !== undefined || input.replayWorkspace === true);
+  if (input.optionalDownloadSignal?.aborted) music = 'none';
   ({generation, music} = await ensureOggStartup({generation, productId: input.productId, music, acquisition, signal: input.signal,
     completeSet: completeOgg,
-    downloadSignal: input.musicDownloadSignal, onMusicDownloadActivity: input.onMusicDownloadActivity,
+    downloadSignal: input.optionalDownloadSignal, onMusicDownloadActivity: input.onMusicDownloadActivity,
     translate: t, onProgress: input.onProgress, onWarning: input.onWarning}));
   guard();
+  if (input.optionalDownloadSignal?.aborted) music = 'none';
   if (music !== 'none') await input.prepareMidi(music);
   guard();
   const useOptionalAlbum = !('embeddedOgg' in musicPolicy && musicPolicy.embeddedOgg === true) || music === 'ogg-akyu';
@@ -233,9 +279,7 @@ async function finishPlan(input: GamePreparationInput, initial: RuntimePlan, gua
       runtimeResources: initial.th075SplitAssets ? [] : remoteRuntimeResources(generation, host, metadata.releaseCatalog, acquisition.catalogUrl, t), runtimePack, sharedResources: shared, options},
     ...(generation ? {resourceFileIds: packageResourceIds(generation)} : {}),
     ...(ids.length ? {localOgg: {fileIds: completeOgg ? ids : ids.slice(0, 2), fallbackToMidi: PRODUCT_GAMES[settings.gameId].musicCapabilities?.midi === true}} : {}),
-    launcherControls: {restartButtonEnabled: settings.options.restartButtonEnabled,
-      thpracTouchControlsEnabled: settings.options.thpracTouchControlsEnabled, magnifierEnabled: settings.options.magnifierEnabled,
-      touchControlOpacity: settings.options.touchControlOpacity, touchLayout: input.touchLayout ? structuredClone(input.touchLayout) : null}};
+    launcherControls: launcherControls()};
   const resource = runtimePack ? `${entry?.title || entry?.id || t('language.fallbackName')} ${t('settings.language')}`
     : `${musicModeLabel(music, t)} ${t('settings.music')}`;
   input.onStatus?.(t('runtime.preparingResources', {resource}));
@@ -246,16 +290,19 @@ async function finishPlan(input: GamePreparationInput, initial: RuntimePlan, gua
 export async function prepareFilePlan(input: FilePreparationInput): Promise<RuntimePlan> {
   const acquired = await input.acquisition.acquire(requestFor(input, false)); checkPreparationAbort(input.signal);
   const plan = {...identityPlan(input, acquired), fileOnly: true};
+  await mountCloudLanguage(input, plan);
   input.onRuntimePlan?.(structuredClone(plan)); checkPreparationAbort(input.signal); return plan;
 }
 /** In-game TH09 room entry keeps the paused title engine alive. Warm its next
  * multiplayer resources without navigating or writing into that native epoch. */
 export async function prepareRoomResourcePlan(input: GamePreparationInput): Promise<PreparedGamePlan> {
   if (input.multiplayer?.kind !== 'room-preload') throw new Error('Room resource preparation requires a room-entry intent');
-  const request = requestFor(input, true), split = th075RoomAssetPlan(input);
+  const request = requestFor(input, true), split = await th075RoomAssetPlan(input);
   const acquired = split ? null : await input.acquisition.acquire(request);
   const guard = () => checkPreparationAbort(input.signal);
-  guard(); return finishPlan(input, split ?? identityPlan(input, acquired!), guard);
+  const plan = split ?? identityPlan(input, acquired!);
+  await mountCloudLanguage(input, plan);
+  guard(); return finishPlan(input, plan, guard);
 }
 function applyNativeMusicResult(result: PreparedGamePlan, snapshot: RuntimeSnapshot, input: GamePreparationInput) {
   if (snapshot.musicWarning) {input.onTransferHide?.(); input.onWarning?.(snapshot.musicWarning);}
@@ -301,7 +348,7 @@ export async function prepareGameCheck(input: GamePreparationInput & {
 export async function prepareGame(input: GamePreparationInput & {runtime: RuntimeService}): Promise<PreparedGame> {
   if (!input.runtime.prepareWithReady) throw new Error('Game preparation requires the native-ready Runtime continuation');
   if (input.multiplayer?.kind === 'preflight') throw new Error('Use the exclusive Runtime game-check owner for preflight');
-  const request = requestFor(input, true), split = th075RoomAssetPlan(input);
+  const request = requestFor(input, true), split = await th075RoomAssetPlan(input);
   const acquired = split ? null : await input.acquisition.acquire(request);
   checkPreparationAbort(input.signal);
   const initial = split ?? await initialGamePlan(input, acquired!);
@@ -324,6 +371,7 @@ export async function prepareGame(input: GamePreparationInput & {runtime: Runtim
     if (background) return background;
     const snapshot = input.runtime.getSnapshot();
     if (snapshot.epoch !== runtimeSnapshot.epoch || !snapshot.launched) return Promise.reject(new Error('Launch this prepared Runtime before starting background resources'));
+    if (String(result.plan.game) === 'th128') return Promise.resolve();
     const deferred = acquired?.kind === 'managed' && input.multiplayer?.kind !== 'room' && input.multiplayer?.kind !== 'room-preload' ? acquired.deferredUpdate : null;
     const deferredUpdate = deferred ? {...deferred, generation: result.plan.resourceGeneration ?? deferred.generation} : null;
     background = startPreparedGameBackground({input, prepared: result, epoch: runtimeSnapshot.epoch!, deferredUpdate});

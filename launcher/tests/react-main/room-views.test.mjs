@@ -40,7 +40,7 @@ before(async () => {
   `}, bundle: true, platform: 'node', format: 'esm', jsx: 'automatic', outfile: resolve(work, 'actual.mjs'), logLevel: 'silent',
   plugins: [{name: 'installed-deps-authored-mts', setup(ctx) {
     ctx.onResolve({filter: /^[^./]/}, args => ({path: args.path, external: true}));
-    ctx.onResolve({filter: /\.webp\?url$/}, args => ({path: args.path, namespace: 'artwork'}));
+    ctx.onResolve({filter: /\.(?:webp|svg)\?url$/}, args => ({path: args.path, namespace: 'artwork'}));
     ctx.onLoad({filter: /.*/, namespace: 'artwork'}, args => ({contents: `export default ${JSON.stringify(args.path)}`}));
     ctx.onResolve({filter: /^\.\.?\/.*\.mjs$/}, args => {const path = resolve(dirname(args.importer), args.path).replace(/\.mjs$/, '.mts'); if (existsSync(path)) return {path};});
   }}]}); owners = await import(pathToFileURL(resolve(work, 'actual.mjs')));
@@ -148,6 +148,13 @@ test('TH09 new rooms use original charging, let the host enable local priority, 
   assert.equal(toggle.getAttribute('aria-label'),'回滚不吞蓄力条');
   assert.equal(n('#mpLocalChargeReplayHint').textContent,'默认使用原版蓄力逻辑。开启后优先采用本机蓄力进度，录像会额外保存蓄力数据。');
   assert.equal(f.service.runtimeOptions().netplayDisableLocalChargePriority,true);
+  assert.equal(n('#mpReworkPoFV').getAttribute('aria-checked'),'false');
+  assert.equal('netplayReworkPoFV' in f.service.runtimeOptions(),false);
+  await click('#mpReworkPoFV');
+  assert.equal(f.socket.sent.findLast(m=>m.type==='settings').reworkPoFV,true);
+  await f.receive({disableLocalChargePriority:true,reworkPoFV:true});
+  assert.equal(n('#mpReworkPoFV').getAttribute('aria-checked'),'true');
+  assert.equal(f.service.runtimeOptions().netplayReworkPoFV,true);
   await click('#mpLocalChargePriority');
   assert.equal(f.socket.sent.findLast(m=>m.type==='settings').disableLocalChargePriority,false);
   await f.receive({disableLocalChargePriority:false,phase:'running'});
@@ -156,6 +163,8 @@ test('TH09 new rooms use original charging, let the host enable local priority, 
   assert.equal(toggle.disabled,true);
   const sent=f.socket.sent.length;await act(()=>f.service.setRoomSettings({disableLocalChargePriority:true}));assert.equal(f.socket.sent.length,sent);
   const other=await fixture({product:'th07mp'}).live();const {m}=await mountRoom(other,{panel:{kind:'game'}});
+  assert.equal(all('#mpReworkPoFV',m.container).length,0);
+  assert.equal('netplayReworkPoFV' in other.service.runtimeOptions(),false);
   assert.equal(all('#mpLocalChargePriority',m.container).length,0);
   assert.equal('netplayDisableLocalChargePriority' in other.service.runtimeOptions(),false);
 });
@@ -394,7 +403,7 @@ test('Room header and panel triggers reach required host edges with original cod
 });
 
 test('Real join, stand, spectator, loadout and become-host button ports retain relay authority', async () => {
-  const f = await fixture({created: false}).live({seats: [null, null]}), {m} = await mountRoom(f, {panel: {kind: 'personal'}});
+  const f = await fixture({product:'th02mp', created: false}).live({seats: [null, null]}), {m} = await mountRoom(f, {panel: {kind: 'personal'}});
   await click('[data-mp-seat="1"] .mp-seat-drop button'); assert.equal(f.socket.sent.at(-1).type, 'take-seat'); assert.equal(f.socket.sent.at(-1).seat, 1);
   assert.equal(f.service.getSnapshot().seat, null, 'Seating waits for relay snapshot');
   await f.receive({seats: [null, {clientId: f.id, name: 'A', loadout: 0}]});
@@ -409,33 +418,83 @@ test('Real join, stand, spectator, loadout and become-host button ports retain r
   await click('#mpLoadoutPrev'); assert.equal(f.service.getSnapshot().preferredLoadout, 0);
 });
 
-test('TH17 and TH075 use separate loadout fields with relay indices', async () => {
-  for (const product of ['th17mp', 'th075mp']) {
+test('TH11 and TH17 cycle separate loadout fields without changing their relay indices', async () => {
+  for (const [product, next, labels] of [['th11mp', 5, ['[A] 紫', '[C] 文', '[C] 荷取']], ['th17mp', 8, ['狼灵', '鹰灵', '鹰灵']]]) {
     const f = await fixture({product, locale: 'zh-CN'}).live(), {m} = await mountRoom(f, {panel: {kind: 'personal'}});
-    const config = owners.multiplayerConfigForProduct(product);
-    const change = (index, value) => act(() => {
-      const select = n('#mpLoadoutField'+index);
-      select.value = String(value);
-      select.dispatchEvent(new env.window.Event('change', {bubbles:true}));
-    });
-    assert.equal(all('.mp-loadout-fields select').length, product === 'th17mp' ? 2 : 3);
+    assert.equal(all('.mp-loadout-fields button').length, 4);
+    assert.equal(all('.mp-loadout-fields select').length, 0);
     assert.equal(all('#mpLoadoutPrevSeat, #mpLoadoutNextSeat').length, 0);
     const acknowledge = async loadout => {
       assert.deepEqual(f.socket.sent.at(-1), {type: 'set-loadout', loadout});
-      assert.equal(n('#mpLoadoutField0').disabled, true);
+      assert.equal(n('#mpLoadoutField0Prev').disabled, true);
       await f.receive({seats: [{clientId: f.id, name: 'A', loadout}, null]});
-      assert.equal(n('#mpLoadoutField0').disabled, false);
+      assert.equal(n('#mpLoadoutField0Prev').disabled, false);
     };
-    await change(1, 2);
+    assert.equal(n('#mpLoadoutField1').textContent, labels[0]);
+    await click('#mpLoadoutField1Prev');
     await acknowledge(2);
-    await change(0, 2);
-    const next = product === 'th17mp' ? 8 : 20;
+    assert.equal(n('#mpLoadoutField1').textContent, labels[1]);
+    await click('#mpLoadoutField0Prev');
     await acknowledge(next);
-    assert.equal(n('#mpLoadoutField1').value, '2');
-    const label = config.loadouts[next].selection[1].labelKey;
-    assert.equal(n('#mpLoadoutField1 option:checked').textContent, t('zh-CN', label));
+    assert.equal(n('#mpLoadoutField1').textContent, labels[2]);
+    if (product === 'th11mp') assert.match(n('[data-mp-seat="0"] .mp-seat-loadout').textContent, /^魔理沙 C(?: |$)/);
+    await click('#mpLoadoutField0Next');
+    await acknowledge(2);
     await m.unmount();
   }
+});
+
+const shotTypeGames = {
+  th04mp: [['诱导', '广范围'], ['贯通激光', '速射']],
+  th06mp: [['诱导', '前方集中'], ['魔法导弹', '激光']],
+  th07mp: [['诱导', '前方集中'], ['魔法导弹', '激光'], ['锁定飞刀', '广角飞刀']],
+  th10mp: [['诱导', '前方集中', '封印'], ['高威力', '贯通激光', '固定子机']],
+  th12mp: [['前方集中', '诱导'], ['贯通激光', '广范围'], ['诱导蛇弹', '炸裂蛙弹']],
+  th14mp: [['妖器御币', '封魔针'], ['妖器火焰', '魔法星弹'], ['炸裂飞刀', '直射飞刀']],
+};
+for (const [product, characters] of Object.entries(shotTypeGames)) {
+  test(`${product}: lettered room picker keeps the short roster labels and original relay indices`, async () => {
+    const f = await fixture({product, locale:'zh-CN'}).live();
+    await mountRoom(f, {panel:{kind:'personal'}});
+    const config = owners.multiplayerConfigForProduct(product);
+    const panelTitle = n('#mpLoadoutField1Label');
+    assert.equal(panelTitle.textContent, '机体类型');
+    const guides = new Set();
+    for (let index = 0; index < config.loadouts.length; index++) {
+      const {character, shot, labelKey} = config.loadouts[index];
+      await f.receive({seats: [{clientId:f.id, name:'Alice', loadout:index}, null]});
+      const letter = 'ABC'[shot];
+      assert.equal(n('#mpLoadoutField1').textContent, `[${letter}] ${characters[character][shot]}`);
+      assert.match(n('#mpLoadoutField0 img').getAttribute('src'), new RegExp(product.slice(0,4) + '-'));
+      assert.ok(n('[data-mp-seat="0"] .mp-seat-loadout').textContent.startsWith(t('zh-CN', labelKey)));
+      assert.match(n('[data-mp-seat="0"] .mp-seat-loadout').textContent, new RegExp(' ' + letter + '(?: |$)'));
+      guides.add(n('.mp-loadout-fields + .room-loadout-guide p').textContent);
+    }
+    assert.equal(guides.size, config.loadouts.length);
+    const last = config.loadouts.at(-1);
+    await click('#mpLoadoutField1Next');
+    assert.deepEqual(f.socket.sent.at(-1), {type:'set-loadout', loadout:config.loadouts.findIndex(item => item.character === last.character)});
+  });
+}
+
+test('TH17 character and spirit guides update independently', async () => {
+  const f = await fixture({product:'th17mp', locale:'zh-CN'}).live();
+  await mountRoom(f, {panel:{kind:'personal'}});
+  const notes = () => all('.room-loadout-guide-copy p').map(node => node.textContent);
+  const [reimu, wolf] = notes();
+  assert.match(reimu, /灵梦.*封魔针/);
+  assert.match(wolf, /狼灵.*低速/);
+  await click('#mpLoadoutField1Next');
+  await f.receive({seats:[{clientId:f.id, name:'Alice', loadout:1}, null]});
+  const [sameReimu, otter] = notes();
+  assert.equal(sameReimu, reimu);
+  assert.match(otter, /水獭灵.*消弹/);
+  await click('#mpLoadoutField0Prev');
+  await f.receive({seats:[{clientId:f.id, name:'Alice', loadout:7}, null]});
+  const [youmu, sameOtter] = notes();
+  assert.match(youmu, /妖梦.*斩击/);
+  assert.equal(sameOtter, otter);
+  assert.match(n('#mpLoadoutField0 img').getAttribute('src'), /th17-youmu/);
 });
 
 test('Room settings remain synchronized while owner and phase change', async () => {
@@ -478,7 +537,7 @@ test('Ready/start gates use synchronized occupied seats and check-game calls rea
   await f.receive(); await click('#mpCheckGame'); assert.equal(f.service.getSnapshot().checkBusy, true); assert.equal(n('#mpReady').disabled, true); assert.equal(n('#mpCheckGame').textContent, t('en', 'multiplayer.checkingGame'));
   await act(() => checked.resolve()); assert.equal(f.events.filter(([kind]) => kind === 'check').length, 1); assert.equal(f.service.getSnapshot().checkBusy, false);
   await m.update({context: {...defaultContext, th09NetworkOverlayOpen: true}}); assert.equal(n('#mpCheckGame').hidden, true);
-  await act(() => f.socket.close(1006)); assert.equal(n('#mpReady').disabled, true); assert.equal(n('#mpStandUp').disabled, false); assert.equal(n('#mpLoadoutNextSeat').disabled, false);
+  await act(() => f.socket.close(1006)); assert.equal(n('#mpReady').disabled, true); assert.equal(n('#mpStandUp').disabled, false); assert.equal(n('#mpLoadoutField1Next').disabled, true);
 });
 
 test('Seat/spectator removal calls real danger decisions and rejects a departed stale target', async () => {

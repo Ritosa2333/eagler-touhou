@@ -312,7 +312,11 @@ void updateDocument() {
         else if (field(current,"phase",std::string{}) == "lobby") {
             const bool ready = field(roster[side],"ready",false);
             rows = button("ready", ready ? "0" : "1", ready ? "取消准备" : "准备");
-            if (side == 0) rows += button("start", "", "开始");
+            if (side == 0) {
+                rows += button("start", "", "开始");
+                const bool enabled = field(current,"reworkPoFV",false);
+                rows += button("rework", enabled ? "0" : "1", enabled ? "平衡补丁：开" : "平衡补丁：关");
+            } else if (field(current,"reworkPoFV",false)) rows += " 平衡补丁（ReworkPoFV）";
             if (field(current,"swarmAvailable",false)) {
                 const bool swarm = field(roster[side],"preferSwarm",false);
                 rows += button("swarm", swarm ? "0" : "1", swarm ? "Swarm 已选" : "选择 Swarm");
@@ -359,6 +363,11 @@ class Actions final : public Rml::EventListener {
             } else if (action == "seat") {
                 send({{"type","take-seat"},{"seat",std::stoi(argument)},{"loadout",std::stoi(argument)},{"nativeRuntime",true}});
             } else if (action == "ready" && argument == "0") send({{"type","set-ready"},{"ready",false}});
+            else if (action == "rework") {
+                const auto current = room();
+                if (seatOf(current) == 0 && field(current,"phase",std::string{}) == "lobby")
+                    send({{"type","settings"},{"playerCount",2},{"difficulty",field(current,"difficulty",1)},{"reworkPoFV",argument == "1"}});
+            }
             else if (action == "ready") {
                 if (build.empty() || generation.empty()) issue = "请更新原生运行包后联机。";
                 else {
@@ -848,6 +857,7 @@ std::string TakeRoomStart() {
         {"netplayInputDelay",field(current,"inputDelay",0u)},{"netplayInputDelayAuto",field(current,"inputDelayAuto",false)},
         {"netplayPredictionReserve",field(current,"predictionReserve",2u)},
         {"netplayDisableLocalChargePriority",field(current,"disableLocalChargePriority",false)},
+        {"netplayReworkPoFV",field(current,"reworkPoFV",false)},
         {"netplayPreferTurn",false},
         {"netplaySpectator",spectator},{"netplaySpectatorTimeline",field(current,"spectatorTimeline",false)}}.dump();
 }

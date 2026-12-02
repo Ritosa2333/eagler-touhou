@@ -7,7 +7,6 @@ import { readFile, readdir, stat } from "node:fs/promises";
 import { basename, dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
-import { parse } from "acorn";
 import { parse as parseHtml } from "parse5";
 import { canonicalPackagePayload, validatePackageDescriptor } from "../package/package-descriptor.mjs";
 import { PRODUCT_GAMES, productRequiresImport } from "../lib/contracts/product-catalog.mjs";
@@ -29,7 +28,7 @@ import { BUILD_AUTHORITY_PUBLICATION, classifyBuildProfile } from "../lib/build-
 import { hostArtworkFiles } from "../lib/host-artwork.mjs";
 import { assertAppShellContract } from "../lib/app-shell-validation.mjs";
 import { APP_SHELL_RETIREMENT_WORKER } from "../lib/app-shell-retirement.mjs";
-import { assertReactFrontendGameCoverage, readReactFrontendArtifact } from "../lib/react-frontend-artifact.mjs";
+import { frontendReuseIdentities, assertReactFrontendSyntax, assertReactFrontendGameCoverage, readReactFrontendArtifact } from "../lib/react-frontend-artifact.mjs";
 import { STATIC_APP_SHELL_FILES } from "../lib/frontend-static-manifest.mjs";
 import { browserModuleClosure } from "../lib/browser-module-graph.mjs";
 import { normalizeSiteUrl } from "../lib/site-metadata.mjs";
@@ -38,6 +37,9 @@ import { isSiteOwnedSharedFont } from "../lib/external-resource-routing.mjs";
 
 const workspace = fileURLToPath(new URL("../..", import.meta.url));
 const root = resolve(process.argv[2] || workspace, process.argv[2] ? "" : "dist/eagler-touhou-server");
+const verifiedBaseOption = process.argv.slice(3).find(value => value.startsWith("--verified-runtime-base="));
+const verifiedBase = verifiedBaseOption ? resolve(verifiedBaseOption.slice("--verified-runtime-base=".length)) : null;
+const inheritedRelease = verifiedBase ? await verifyReleaseManifestDeclaration(verifiedBase) : null;
 async function omittedData(descriptor, id) {
   if (!games.shared.gameDataImportOnly || !originalResourceFileIds(descriptor).includes(id)) return false;
   const exists=await stat(resolve(root,descriptor.files[id].source)).then(()=>true,error=>{if(error.code==='ENOENT')return false;throw error;});
@@ -65,7 +67,9 @@ if (deployment.frontend?.kind !== "react") throw new Error("Current publications
 if (typeof deployment.frontend.mountPath !== "string" ||
     !deployment.frontend.validationMetadata) throw new Error("invalid deployment frontend identity");
 const reactFrontend = await readReactFrontendArtifact({directory: root,
+  verifyBrowserModules: !verifiedBase,
   metadata: deployment.frontend.validationMetadata, expectedMountPath: deployment.frontend.mountPath});
+const inheritedFiles = inheritedRelease ? frontendReuseIdentities(inheritedRelease, [reactFrontend], [root]) : new Map();
 const provenance = {kind: "react", mountPath: reactFrontend.mountPath};
 if (!isDeepStrictEqual(releaseIdentity?.parameters?.frontend, provenance)) {
   throw new Error("deployment frontend does not match Release Manifest provenance");
@@ -82,6 +86,12 @@ const declaredResourceMode = deployment.resourceMode || "hosted";
 const resourceMode = normalizeResourceMode(declaredResourceMode);
 if (!resourceMode) throw new Error("invalid deployment resourceMode");
 const games = validateSiteManifest(JSON.parse(await readFile(resolve(root, SITE_MANIFEST_FILE), "utf8")));
+if (verifiedBase) {
+  const previous = validateSiteManifest(JSON.parse(await readFile(resolve(verifiedBase, SITE_MANIFEST_FILE), "utf8")));
+  if (resourceMode !== RESOURCE_MODE_EXTERNAL || !isDeepStrictEqual(games.games, previous.games) || !games.shared.runtimeManifest) {
+    throw new Error("Verified Runtime reuse changed game metadata or resource mode");
+  }
+}
 await verifyLegacySiteManifestAlias(root, games);
 const gameIds = Object.keys(games.games);
 assertReactFrontendGameCoverage(reactFrontend, gameIds);
@@ -106,7 +116,7 @@ for (const font of ["yatra-one-latin.woff2", "chill-round-gothic-site-medium.wof
 }
 if (reactFrontend.appShell) assertAppShellContract(deployment.appShell, games, {shellFiles: reactFrontend.shellFiles});
 if (games.shared.runtimeManifest) {
-  await verifyRuntimePublication(root, games);
+  await verifyRuntimePublication(root, games, {verifyGenerations: !verifiedBase});
   const bytes = await readFile(resolve(root, RUNTIME_MANIFEST_FILE));
   if (deployment.appShell && deployment.appShell.runtimeManifest?.sha256 !== createHash("sha256").update(bytes).digest("hex")) {
     throw new Error("App Shell Runtime Manifest identity mismatch");
@@ -131,11 +141,15 @@ if (deployment.appShell) {
 const knownHostUiPaths = new Set(hostArtworkFiles(Object.keys(PRODUCT_GAMES)).map(name => `assets/${name}`));
 const selectedArtwork = hostArtworkFiles(gameIds);
 const inventoryPaths = new Set();
-const fileIdentity = createFileIdentityReader();
+const fileIdentity = createFileIdentityReader({verifiedIdentities: inheritedFiles});
 for (const item of deployment.files) {
   if (item.path.includes("..") || item.path.startsWith("/")) throw new Error(`unsafe inventory path: ${item.path}`);
   if (inventoryPaths.has(item.path)) throw new Error(`duplicate inventory path: ${item.path}`);
   inventoryPaths.add(item.path);
+  const inherited = inheritedFiles.get(resolve(root, item.path));
+  if (inherited && (inherited.bytes !== item.bytes || inherited.sha256 !== item.sha256)) {
+    throw new Error(`Verified publication identity changed: ${item.path}`);
+  }
   const path = resolve(root, item.path);
   const identity = await fileIdentity(path);
   if (identity.bytes !== item.bytes || identity.sha256 !== item.sha256) throw new Error(`inventory mismatch: ${item.path}`);
@@ -220,7 +234,7 @@ async function verifyHtmlReferences(relativeHtmlPath) {
   }
 }
 const htmlPaths = ["index.html", "migrate.html", "about.html", "faq.html", "en.html"];
-for (const game of gameIds) {
+for (const game of verifiedBase ? [] : gameIds) {
   const entry = games.games[game];
   for (const runtime of [entry.runtime, entry.multiplayerRuntime].filter(Boolean)) {
     const pathname = new URL(runtime, "https://eagler.invalid/").pathname.slice(1);
@@ -239,7 +253,7 @@ for (const game of gameIds.filter(productRequiresImport)) {
 if (games.profile !== deployment.profile) throw new Error("Site Manifest profile does not match deployment");
 if (games.protocol !== "eagler-touhou/1") throw new Error("invalid host protocol");
 if (normalizeResourceMode(games.shared?.resourceMode || "hosted") !== resourceMode) throw new Error("host/deployment resourceMode mismatch");
-for (const game of gameIds.filter(id => PRODUCT_GAMES[id].runtimeFileLayout === "directory")) {
+for (const game of gameIds.filter(id => !verifiedBase && PRODUCT_GAMES[id].runtimeFileLayout === "directory")) {
   const product = PRODUCT_GAMES[game];
   const entry = games.games[game], runtimeUrl = new URL(entry.runtime, "https://eagler.invalid/");
   if (!versionedRuntime(entry.runtime)) throw new Error(`unversioned directory Runtime: ${game}`);
@@ -337,41 +351,7 @@ const sharedFontMounts = resourceMode === RESOURCE_MODE_HOSTED
   ? [games.shared.vanillaFont, games.shared.unicodeFont]
     .map(value => `/${basename(new URL(value, "https://eagler.invalid/").pathname)}`)
   : [];
-if (reactFrontend) {
-  // React's document is hydrated, so its inert entry belongs to emitted JSX,
-  // not static index markup. Inspect syntax rather than executing UI code or
-  // accepting a copied legacy app.js as proof of the selected implementation.
-  const constants = new Set();
-  let inertMigrationEntry = false;
-  const constant = node => node?.type === "Literal" ? node.value
-    : node?.type === "TemplateLiteral" && node.expressions.length === 0 ? node.quasis[0].value.cooked : undefined;
-  const member = node => node?.type === "MemberExpression" && !node.computed && node.object?.type === "Identifier"
-    ? `${node.object.name}.${node.property.name}` : null;
-  function visit(node) {
-    if (!node || typeof node !== "object") return;
-    const value = constant(node);
-    if (typeof value === "string") constants.add(value);
-    if (node.type === "CallExpression" && constant(node.arguments[0]) === "a" && node.arguments[1]?.type === "ObjectExpression") {
-      const properties = new Map(node.arguments[1].properties.filter(item => item.type === "Property" && !item.computed)
-        .map(item => [item.key.name ?? constant(item.key), item.value]));
-      const href = properties.get("href"), hidden = properties.get("hidden"), policy = properties.get("data-policy");
-      if (constant(properties.get("id")) === "originMigrationOpen" && href?.type === "LogicalExpression" && href.operator === "??" &&
-          constant(href.right) === "migrate.html" && member(href.left) && hidden?.type === "UnaryExpression" && hidden.operator === "!" &&
-          member(hidden.argument) === member(href.left) && policy?.type === "ConditionalExpression" &&
-          constant(policy.consequent) === "host-manifest-origin-migration-policy/1" && member(policy.test) &&
-          policy.alternate?.type === "UnaryExpression" && policy.alternate.operator === "void") inertMigrationEntry = true;
-    }
-    for (const child of Object.values(node)) {
-      if (Array.isArray(child)) child.forEach(visit);
-      else if (child && typeof child === "object") visit(child);
-    }
-  }
-  for (const path of reactFrontend.browserModules.filter(path => !path.startsWith("legacy/"))) {
-    visit(parse(await readFile(resolve(root, path), "utf8"), {ecmaVersion: "latest", sourceType: "module"}));
-  }
-  if (!inertMigrationEntry) throw new Error("React UI is missing its inert Site Manifest governed origin migration entry");
-  for (const mount of sharedFontMounts) if (!constants.has(mount)) throw new Error(`host shared font target mismatch: ${mount}`);
-}
+if (!verifiedBase) await assertReactFrontendSyntax(reactFrontend, sharedFontMounts);
 for (const game of preloadGames) {
   const product = PRODUCT_GAMES[game];
   const dataFileId = product.package.dataFileId;

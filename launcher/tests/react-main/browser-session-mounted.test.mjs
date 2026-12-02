@@ -222,8 +222,11 @@ function createNativeEndpoint(frame) {
       native.envelope = {protocol: 'eagler-touhou/1', game, epoch: Number(parsed.searchParams.get(api.RUNTIME_EPOCH_QUERY_PARAMETER))};
       if (owner.autoReady) queueMicrotask(async () => {
         if (parsed.searchParams.get('managedData') === '1') {
-          const data = await env.window.__eaglerPrepareManagedRuntimeDataV1({game: native.envelope.game, generation: parsed.searchParams.get('gameGeneration'), epoch: native.envelope.epoch});
+          const managed = parsed.searchParams.get('managedPackage') === '1';
+          const data = await env.window.__eaglerPrepareManagedRuntimeDataV1({game: native.envelope.game, generation: parsed.searchParams.get('gameGeneration'), epoch: native.envelope.epoch,
+            ...(managed ? {packageVersion: 'th128-dat-ogg/1'} : {})});
           owner.dataReads.push([...new Uint8Array(data.buffer)]);
+          if (managed) owner.th128MusicRead = [...new Uint8Array((await data.managedPackage.readFile('music-00')).buffer)];
         }
         native.emit('ready');
       });
@@ -737,6 +740,96 @@ test('actual BrowserLauncher: Back waits for native sync; repeated Back does not
   await back(); assert.equal(f.pendingSync.length, 1, 'repeated navigation shares the current close');
   await React.act(async () => {f.native.respond(f.pendingSync[0]);});
   await until(() => !playerOpen() && currentUrl() === previous, 'successful native sync returns to its options');
+});
+
+function th128MusicPackage(host) {
+  const body = Uint8Array.of(1, 2, 3), sha256 = createHash('sha256').update(body).digest('hex');
+  const files = {}, archive = {};
+  function add(id, target) {
+    const source = `fixture/${id}`;
+    files[id] = {source, target, sha256, bytes: body.length, revision: `${id}-music-test`};
+    archive[source] = body;
+  }
+  add('game-data', '/th128.dat');add('language-zh', '/__eagler/language/lang_zh-hans.zip');
+  const tracks = ['00', '01', '02', '05', '06', '07', '08', '09', '10', '11'];
+  for (const id of tracks) add(`music-${id}`, `/music/th128_${id}.ogg`);
+  archive['package.json'] = strToU8(JSON.stringify({schema: 'eagler-touhou/package/1', game: 'th128', revision: 'th128-music-test',
+    runtimeRequirement: {protocol: host.protocol, target: 'th128', dataFile: 'game-data', dataLayout: host.games.th128.gameData.layout},
+    files, base: {files: ['game-data']}, components: {ogg: {type: 'ogg', files: tracks.map(id => `music-${id}`)},
+      language: {type: 'language', entries: [{id: 'lang_zh-hans', file: 'language-zh'}]}}}));
+  return new NativeFile([zipSync(archive, {level: 0})], 'th128-test.zip', {type: 'application/zip'});
+}
+function th128ImportHost() {
+  const layout = 'sha256-58cd45fe7cac9af281d9de993a527ccfbbe6f27b89bcd0ca98a7031333fce200';
+  const sha256 = createHash('sha256').update(Uint8Array.of(1, 2, 3)).digest('hex');
+  const languageOptions = [{id: 'lang_zh-hans', title: '简体中文', pack: null}];
+  return {schema: 'eagler-touhou/site-manifest/1', protocol: 'eagler-touhou/1', profile: 'web-development', shared: {resourceMode: 'import', testBuild: true}, games: {th128: {
+    runtime: 'runtime/th128/th128.html', gameData: {path: 'th128.dat', bytes: 3, sha256, version: 'sha256-'+sha256, layout},
+    languageOptions, languages: [], features: {thprac: true}, music: {midi: {files: [], supported: false}, ogg: null},
+    offlineCompatibility: {schema: 'eagler-touhou/offline-game-pack/1',
+      runtimeCompatibility: {protocol: 'eagler-touhou/1', dataLayout: layout, versionSource: 'offline-pack'},
+      requiredShared: [], languages: {source: 'offline-pack', baseline: ['lang_zh-hans']}},
+  }}};
+}
+
+test('TH128 changes the primary action to Start when the host and release catalog agree on available resources', async () => {
+  const host = th128ImportHost(), descriptor = 'th128.package.json';
+  Object.assign(host.shared, {resourceMode: 'hosted', vanillaFont: 'shared/msgothic.ttc', unicodeFont: 'shared/unifont.otf'});
+  host.games.th128.package = {revision: '0123456789abcdef', descriptor};
+  let revision = 'fedcba9876543210';
+  await mountBrowser({initial: '/en.html?game=th128&test', host, fetchBoundary(url) {
+    if (url.pathname.endsWith('/release-catalog.json')) return Response.json({
+      schema: 'eagler-touhou/release-catalog/1', games: {th128: {revision, descriptor}},
+    });
+  }});
+  await until(() => node('#launchText').textContent === 'Import game files', 'mismatched publication requires import');
+  revision = host.games.th128.package.revision;
+  await React.act(async () => {await api.getTestSession().metadata.initialize();});
+  assert.equal(node('#launchText').textContent, 'Start game');
+});
+
+test('TH128 Start waits for the pending publication before opening an import dialog', async () => {
+  const f = await mountBrowser({initial: '/en.html?game=th128&test', host: th128ImportHost(), holdHost: 'launcher'});
+  const session = api.getTestSession();
+  let publication;
+  await React.act(async () => {publication = session.metadata.initialize();});
+  try {
+    assert.equal(session.metadata.getSnapshot().phase, 'loading');
+    assert.equal(node('#launchText').textContent, 'Start game');
+    await click('#launch');
+    assert.equal(node('#gameDataImportWindow').hidden, true);
+    await React.act(async () => {f.releaseHost(); await publication;});
+    await until(() => !node('#gameDataImportWindow').hidden, 'import opens once the import-only host is known');
+    assert.equal(node('#launchText').textContent, 'Import game files');
+  } finally {
+    await React.act(async () => {f.releaseHost(); await publication;});
+  }
+});
+
+for (const choice of ['ogg-full', 'none']) test(`TH128 startup consults installed music when the settings hint is stale (${choice})`, async () => {
+  env.window.AudioContext = class {};
+  try {
+    const host = th128ImportHost();
+    const f = await mountBrowser({initial: '/?game=th128&test', host, seedStorage(storage) {
+      storage.values.set(api.gamePreferenceStorageKey('th128'), JSON.stringify({music: choice, musicPreferenceExplicit: true}));
+    }});
+    const settings = api.getTestSession().settings;
+    assert.equal(settings.getSnapshot().gameId, 'th128');
+    assert.equal(settings.getSnapshot().musicPreference, choice);
+    await React.act(async () => {await api.installParsedPackageZip(await api.parsePackageZip(th128MusicPackage(host)));});
+    assert.equal(settings.getSnapshot().music, 'none', 'the display hint has not seen the installed package');
+    await click('#launch');
+    if (choice === 'none') {
+      await until(() => node('#decisionDialog').open, 'the explicit no-music choice opens confirmation');
+      assert.equal(commands().includes('launch'), false);
+      await click('#decisionConfirm');
+    } else {
+      assert.equal(node('#decisionDialog').open, false, 'installed OGG must not show the no-music warning');
+    }
+    await until(() => commands().includes('launch'), 'TH128 starts with the chosen mode');
+    assert.equal(f.outbound.find(message => message.command === 'configure').music, choice === 'none' ? 'none' : 'ogg');
+    assert.deepEqual(f.th128MusicRead, [1, 2, 3]);
+  } finally {delete env.window.AudioContext;}
 });
 
 test('actual BrowserLauncher: in-game settings show volume and exit waits for a native save', async () => {
@@ -2333,54 +2426,32 @@ test('actual BrowserLauncher hydrates shared static cards into one live session 
   assert.equal(env.document.querySelectorAll('#mastheadMenuToggle').length, 1);
 });
 
-for (const locale of ['en', 'zh-CN']) test(`actual BrowserLauncher: room Cancel/Retry owns manual recovery and preserves ${locale} main copy`, async () => {
-  const releases = [];
-  api.setPackageReadGate(() => new Promise(resolve => {releases.push(resolve);}));
+for (const outcome of ['dismiss', 'install']) test(`actual BrowserLauncher: joining a room with no game opens installation and handles ${outcome}`, async () => {
   const host = siteManifest(); host.shared.netplayRelay = 'wss://relay.invalid/socket';
-  host.shared.gameDataFallback = {url: 'https://downloads.invalid/package.zip', hint: 'original hint'};
-  const f = await mountBrowser({initial: '/?game=th06mp&mpRoom=1234', host, socketBoundary: true,
-    seedStorage(storage) {storage.values.set('eagler-touhou-ui-locale-v1', locale);}});
+  const f = await mountBrowser({initial:'/?game=th06mp&mpRoom=1234', host, socketBoundary:true});
   const session = api.getTestSession();
-  await React.act(async () => {session.setLocale(locale);});
-  await until(() => releases.length === 1 && !node('#mpRoomResourceCancel').hidden, 'canonical room preparation waits on its first Package Store read');
-  assert.equal(session.room.service.getSnapshot().preparation.stage,'package','checking the Package Store must not claim DATA was acquired');
-  assert.equal(node('#mpRoomLoadingFill').style.width,'0%');
-  assert.notEqual(node('#mpRoomResourceTrack').getAttribute('aria-valuenow'),'100');
-  await click('#mpRoomResourceCancel');
-  // Pinned app6824 calls beginManualGamePackageImport's cancelled-download
-  // default (app3377 / i18n346–347), not the generic Import button's intro.
-  const reason = locale === 'en'
-    ? 'Game-data download from the server was cancelled.\nChoose a local game package to import. If the server provides a fallback download address, you can also use Open link to get the package.'
-    : '已取消从服务器下载游戏资源。\n请选择本地游戏包导入；如果服务器提供了备用下载地址，也可以点击「打开链接」取得游戏包。';
-  assert.equal(node('#gameDataImportReason').textContent, reason);
-  assert.equal(node('#mpRoomResourceProgress').dataset.status, 'cancelled');
-  assert.equal(session.gameData.getSnapshot().attempt.continuation.kind, 'install-only');
-  await click('#transferDownload'); assert.equal(node('#gameDataLinkWindow').hidden, false);
-  const retryStates = [], unsubscribe = session.room.service.subscribe(() => {
-    if (session.room.service.getSnapshot().preparation?.status === 'preparing') retryStates.push(session.gameData.getSnapshot().attempt);
-  });
-  await click('#mpRoomResourceRetry');
-  await until(() => releases.length === 2, 'accepted Retry starts a new canonical preparation');
-  unsubscribe(); assert.ok(retryStates.length); assert.ok(retryStates.every(attempt => attempt === null), 'main6830 clears recovery before publishing the replacement preparation');
-  assert.equal(session.gameData.getSnapshot().attempt, null);
-  assert.equal(node('#gameDataImportWindow').hidden, true); assert.equal(node('#gameDataLinkWindow').hidden, true);
-  await React.act(async () => {releases[0]();}); await tick();
-  assert.equal(node('#mpRoomResourceProgress').dataset.status, 'preparing', 'old cancelled read cannot settle the replacement');
-  assert.equal(session.gameData.getSnapshot().attempt, null);
-  await React.act(async () => {session.gameData.openManual();});
-  const manual = session.gameData.getSnapshot().attempt;
-  await React.act(async () => {session.room.service.retryPreparation();});
-  assert.deepEqual(session.gameData.getSnapshot().attempt, manual, 'ineligible Retry while preparing cannot clear a valid manual window');
-  assert.equal(node('#gameDataImportWindow').hidden, false); assert.equal(releases.length, 2);
-  await click('#mpRoomResourceCancel');
-  assert.equal(node('#gameDataImportReason').textContent, reason);
-  await React.act(async () => {session.gameData.beginManual({kind: 'launch'});});
-  const launchAttempt = session.gameData.getSnapshot().attempt;
-  await click('#mpRoomResourceRetry'); await until(() => releases.length === 3, 'second accepted Retry starts its own preparation');
-  assert.deepEqual(session.gameData.getSnapshot().attempt, launchAttempt, 'main6830 does not clear a launch continuation');
-  assert.equal(node('#gameDataImportWindow').hidden, false);
-  assert.deepEqual(f.navigations, [], 'resource preparation never launches or replaces Runtime');
-  await React.act(async () => {session.room.service.leave(); for (const release of releases) release();});
+  await until(() => env.document.querySelector('.game-install-dialog'), 'room opens the standard installer');
+  assert.equal(session.getSnapshot().installationJob.game, 'th06');
+  assert.equal(node('#gameDataImportWindow').hidden, true);
+  assert.equal(session.room.service.getSnapshot().preparation.stage, 'package');
+  if (outcome === 'install') {
+    const input = node('.game-install-dialog input[type=file]');
+    Object.defineProperty(input, 'files', {configurable:true, value:[importPackageFile()]});
+    await React.act(async () => {input.dispatchEvent(new env.window.Event('change', {bubbles:true}));});
+    await until(() => env.document.querySelector('.game-install-dialog .ui-kit-dialog-close'), 'import completes');
+    assert.equal(env.document.querySelector('.install-resource-error')?.textContent ?? '', '');
+  }
+  await click('.game-install-dialog .ui-kit-dialog-close');
+  const status = outcome === 'install' ? 'ready' : 'cancelled';
+  await until(() => session.room.service.getSnapshot().preparation?.status === status, 'room handles closed installation');
+  assert.equal(commands().includes('launch'), false);
+  if (outcome === 'dismiss') {
+    await click('#mpRoomResourceRetry');
+    await until(() => env.document.querySelector('.game-install-dialog'), 'Retry reopens installation');
+    await React.act(async () => {session.room.service.leave();});
+    await until(() => !session.getSnapshot().installationJob, 'leaving closes the owned installer');
+    assert.deepEqual(f.navigations, []);
+  }
 });
 
 let pinnedRoomImportSource;
@@ -2402,7 +2473,7 @@ for (const status of ['ready', 'preparing', 'cancelled', 'failed']) for (const o
     if (status === 'preparing' || status === 'cancelled') {
       const pending = new Promise(resolve => {releaseRead = resolve;});
       api.setPackageReadGate(() => ++reads === 1 ? pending : null);
-    }
+    } else if (status === 'failed') api.setPackageReadGate(() => {if (++reads === 1) throw Error('Package store unavailable');});
     const host = siteManifest(); host.shared.netplayRelay = 'wss://relay.invalid/socket';
     const f = await mountBrowser({initial: '/en.html?game=th06mp&mpRoom=1234', host, socketBoundary: true, seedPackages: status === 'ready' ? ['th06'] : []});
     const session = api.getTestSession();
@@ -2452,8 +2523,9 @@ for (const status of ['ready', 'preparing', 'cancelled', 'failed']) for (const o
 
 for (const kind of ['launch', undefined]) test(`actual BrowserLauncher: failed-room import rejects ${kind ?? 'absent'} continuation as a room resume handle`, async () => {
   const host = siteManifest(); host.shared.netplayRelay = 'wss://relay.invalid/socket';
+  let reads=0; api.setPackageReadGate(() => {if (++reads===1) throw Error('Package store unavailable');});
   await mountBrowser({initial: '/en.html?game=th06mp&mpRoom=1234', host, socketBoundary: true});
-  const session = api.getTestSession(); await until(() => session.room.service.getSnapshot().preparation?.status === 'failed', 'canonical room preparation fails without a local or published package');
+  const session = api.getTestSession(); await until(() => session.room.service.getSnapshot().preparation?.status === 'failed', 'canonical room preparation reports a store failure');
   assert.equal(pinnedRoomImportEligible('failed', kind), false);
   await React.act(async () => {if (kind) session.gameData.beginManual({kind}); else {session.gameData.beginDirectDownload(); session.gameData.unlock('slow');}});
   let importing;

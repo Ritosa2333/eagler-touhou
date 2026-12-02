@@ -10,3 +10,5 @@
 - [th12 来源历史重建 | 2026-10-25](th12-maintenance-20261025/th12-history-rebuild-20261025.md)
 
 - [TH15 多人：共享碎片与 Boss 入场输入 | 2026-10-27](th15-boss-transfer-20261027/README.md)
+
+- [1P、2P 与跨网建连 | 2026-12-02](netplay-seats-20261202/README.md)

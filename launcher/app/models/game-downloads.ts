@@ -7,6 +7,7 @@ export interface GameDownload {game: GameId; version: GameVersion; music?: boole
 export interface GameDownloadFailure extends GameDownload {error: unknown}
 interface DownloadSnapshot {
   active: GameDownload | null;
+  requiredReady: boolean;
   pending: readonly GameDownload[];
   failed: readonly GameDownloadFailure[];
   totals: PackageInstallTotals | null;
@@ -15,10 +16,11 @@ interface DownloadSnapshot {
 }
 export interface DownloadRun {
   signal: AbortSignal;
+  onRequiredReady?(): void;
   onTotals(value: PackageInstallTotals): void;
   onNetwork(value: NetworkActivitySnapshot): void;
 }
-const idle: DownloadSnapshot = {active: null, pending: [], failed: [], totals: null, task: null, received: 0};
+const idle: DownloadSnapshot = {active: null, requiredReady: false, pending: [], failed: [], totals: null, task: null, received: 0};
 
 /** Percent tracks all declared package bytes; readiness still belongs to the commit. */
 export function gameDownloadProgress({task, totals, received}: DownloadSnapshot) {
@@ -67,6 +69,7 @@ export function createGameDownloads({download, onFailure}: {
     try {
       await download(job, {
         signal: controller.signal,
+        onRequiredReady() {if (current === controller && !controller.signal.aborted) publish({...snapshot, requiredReady: true});},
         onTotals(totals) {
           if (current === controller && !controller.signal.aborted) publish({...snapshot, totals, received: 0});
         },
