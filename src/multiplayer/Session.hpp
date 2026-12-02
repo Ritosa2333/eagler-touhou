@@ -42,11 +42,13 @@ public:
   const std::vector<sound_system::Event>& audio() const {return audio_;}
   void clearAudio(){audio_.clear();}
   bool replayBytes(std::vector<uint8_t>&,const char* name);
+  bool loadReplay(ReplayArchive archive);
   bool loadReplay(const uint8_t*,size_t,const uint32_t* build);
   bool completeSpectator(const uint8_t*,size_t);
   bool seekReplay(uint32_t frame);
   bool restart();
   uint32_t replayFrames()const{return playback_.FrameCount();}
+  uint32_t replayScore()const{return playback_.Score();}
   uint32_t committed() const{return committed_;}
   uint32_t restores() const{return restores_;}
   uint32_t resimulated() const{return resimulated_;}

@@ -43,6 +43,9 @@ void locate_data(int argc,char** argv){
         const std::string arg=argv[i];
         if(arg=="--data-dir"&&i+1<argc)candidates.push_back(argv[++i]);
         else if(arg=="--save-dir"&&i+1<argc)save=argv[++i];
+#ifdef TH12_NATIVE_ROOM
+        else if((arg=="--room"||arg=="--replay"||arg=="--frame-times")&&i+1<argc)++i;
+#endif
         else if(!arg.empty()&&arg[0]!='-')candidates.push_back(arg);
     }
     if(const char* value=SDL_getenv("TH12_DATA_ROOT"))candidates.emplace_back(value);
@@ -58,7 +61,12 @@ void locate_data(int argc,char** argv){
 #ifdef __SWITCH__
     paths().save=save.empty()?paths().data:save;
 #else
-    paths().save=save.empty()?sdl_path(SDL_GetPrefPath("EaglerTouhou","th12")):save;
+#ifdef TH12_NATIVE_ROOM
+    constexpr char product[]="th12-mp";
+#else
+    constexpr char product[]="th12";
+#endif
+    paths().save=save.empty()?sdl_path(SDL_GetPrefPath("EaglerTouhou",product)):save;
     if(paths().save.empty())paths().save=".";
 #endif
     make_directory(paths().save);

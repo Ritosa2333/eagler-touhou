@@ -69,6 +69,7 @@ public:
 #ifdef TH12_MULTIPLAYER
     bool multiplayer_stage(int stage,int character,int shot,int difficulty,int story_character,int story_shot);
     bool multiplayer_ready()const{return menus&&phase==Phase::Menu&&jobs.empty();}
+    bool multiplayer_active()const{return mp_playing;}
     void multiplayer_start(bool playback,int local_seat,bool visible);
     void multiplayer_finish(bool save_only=false);
     void multiplayer_room();
@@ -137,6 +138,15 @@ private:
     PresentationCounter picture_counter;float game_fps=0;
     double fps_since=-1;float fps_value=0;u32 fps_frames=0;double last_frame=-1;
     double timing[3]{};u32 timed_frames=0; // CPU ms per frame: ticks, capture, draw
+    struct TimingReport {
+        std::array<double,3> cpu;
+        double present,fps,worst_present;
+        std::array<double,4> worst;
+        u32 late,late_after_work,catch_up;
+        i32 stage;
+    };
+    std::deque<TimingReport> timing_reports;
+    void flush_timing_reports();
     // The log's frame pacing: present + swap, frames shown late (a missed
     // vsync) and how many followed a frame of over 14 ms of CPU work, catch-up
     // ticks, and the slowest frame's CPU time.
