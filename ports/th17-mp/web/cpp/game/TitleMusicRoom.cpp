@@ -41,7 +41,7 @@ bool TitleMusicRoom::create_entries(){
   if(i<0){error="Music Room entered before its first frame";return false;}auto& handle=state.handles[307+i];handle=animations.create(title_bank,170+i,-1,0);auto* vm=animations.registry.find(handle);if(!vm)return check(false);
   std::string caption=catalog.entry(i)->title;if(!unlocked[i]){char number[16];std::snprintf(number,sizeof number,"No.%2d  ",i+1);caption=number;for(i32 j=0;j<11;j++){caption+=char(0x81);caption+=char(0x48);}}
   if(!text(handle,caption,0xffffff,unlocked[i]&&catalog.entry(i)->utf8_title)||!check(animations.pause(handle,i<scroll||i>=scroll+10)))return false;
-  const float x=state.menu.selected==i?float(double(128.f)-8.):128.f;const Vec3 target{x,y,0};vm->interpolators.invalidate();auto& p=vm->interpolators.position;p.control1={};p.control2={};p.begin(4,0,{vm->variables.position.x,vm->variables.position.y,vm->variables.position.z},{target.x,target.y,target.z});
+  const float x=state.menu.selected==i?float(double(128.f)-8.):128.f;const Vec3 target{x,y,0};auto& p=vm->interpolators.edit_position();p.control1={};p.control2={};p.begin(4,0,{vm->variables.position.x,vm->variables.position.y,vm->variables.position.z},{target.x,target.y,target.z});
   y=float(y+40.f);if(!interrupt(handle,state.menu.selected==i?2:3))return false;
  }
  return true;
@@ -52,7 +52,7 @@ bool TitleMusicRoom::position_entries(){
   auto& handle=state.handles[307+i];auto* vm=animations.registry.find(handle);if(!vm){handle=0;error="Music entry animation unavailable";return false;}
   if(!check(animations.pause(handle,i<scroll||i>=scroll+10)))return false;
   const Vec3 target{state.menu.selected==i?float(double(128.f)-8.):128.f,y,0};
-  if(float(std::abs(double(float(vm->variables.position.y-y))))<80.f){vm->interpolators.invalidate();auto& p=vm->interpolators.position;p.control1={};p.control2={};p.begin(4,0,{vm->variables.position.x,vm->variables.position.y,vm->variables.position.z},{target.x,target.y,target.z});}
+  if(float(std::abs(double(float(vm->variables.position.y-y))))<80.f){auto& p=vm->interpolators.edit_position();p.control1={};p.control2={};p.begin(4,0,{vm->variables.position.x,vm->variables.position.y,vm->variables.position.z},{target.x,target.y,target.z});}
   else vm->variables.position=target;
   y=float(y+40.f);if(!interrupt(handle,state.menu.selected==i?2:3))return false;
  }

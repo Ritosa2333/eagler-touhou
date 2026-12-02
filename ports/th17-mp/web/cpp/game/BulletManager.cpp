@@ -2,7 +2,8 @@
 namespace th17 {
 BulletManager::BulletManager(BulletManagerHost& h):slots(capacity),host(h){reset();}
 void BulletManager::reset(){
-    free_head=active_head=none;occupied.fill(0);error.clear();visible_count=0;minimum_distance_squared=0;cancellation_rewards.count=0;graze_history={};
+    free_head=active_head=none;free_image.reset();free_image_dirty=true;
+    occupied.fill(0);error.clear();visible_count=0;minimum_distance_squared=0;cancellation_rewards.count=0;graze_history={};
     // Native 0x414660 clears the ECL 560 reflection rectangle at +0x48/+0x4c.
     // Retaining a boss's rectangle changes bullets in the following stage.
     context.reflection_bounds={};
@@ -18,12 +19,13 @@ void BulletManager::reset(){
 }
 u32 BulletManager::acquire()noexcept{
     if(free_head==none)return none;const u32 index=free_head;auto& slot=slots[index];free_head=slot.free_next;slot.free_next=none;slot.active=true;occupied[index/32]|=u32(1)<<(index%32);slot.active_previous=none;slot.active_next=active_head;if(active_head!=none)slots[active_head].active_previous=index;active_head=index;
-    slot.inactive_image.reset();slot.pristine=false;
+    slot.inactive_image.reset();slot.pristine=false;free_image_dirty=true;
     return index;
 }
 void BulletManager::recycle(u32 index)noexcept{
     if(index>=capacity)return;auto& slot=slots[index];auto& state=slot.state;if(!state.phase)return;
     state.phase=0;state.spawn.set(0);state.lifetime.set(0);state.graze_flash.set(0);state.graze_duration.set(0);state.flags&=0xfffffcbeu;state.step_limit=0;
+    slot.inactive_image.reset();free_image_dirty=true;
     if(slot.active_previous==none)active_head=slot.active_next;else slots[slot.active_previous].active_next=slot.active_next;
     if(slot.active_next!=none)slots[slot.active_next].active_previous=slot.active_previous;
     slot.active_next=slot.active_previous=none;slot.active=false;occupied[index/32]&=~(u32(1)<<(index%32));slot.free_next=free_head;free_head=index;

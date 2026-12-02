@@ -77,7 +77,9 @@ private:
     struct QueuedDraw {State state;Topology topology;u32 count,offset,size,instanceOffset,instanceSize;bool quads=false;};
     std::vector<QueuedDraw> queuedDraws;std::vector<u8> vertexArena,instanceArena,compactVertices,compactInstances;
     struct MergeGroup {size_t first,last;};
+    struct MergeSlot {u32 fingerprint;size_t group;};
     std::vector<MergeGroup> mergeGroups;std::vector<size_t> mergeNext;
+    std::vector<MergeSlot> mergeSlots;
     std::vector<QueuedDraw> orderedDraws;
     bool draining=false;u32 vertexUploadBase=0,drawOffset=0,instanceOffset=0;
     void flush_batch();void drain();

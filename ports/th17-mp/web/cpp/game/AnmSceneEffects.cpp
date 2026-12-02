@@ -8,7 +8,7 @@ Vec3 minus(Vec3 a,Vec3 b){return {float(a.x-b.x),float(a.y-b.y),float(a.z-b.z)};
 Vec3 times(Vec3 a,float b){return {float(a.x*b),float(a.y*b),float(a.z*b)};}
 Vec3 normalize3(Vec3 a){const float sq=float(float(float(a.x*a.x)+float(a.y*a.y))+float(a.z*a.z));if(sq<0x1p-46f)return {};const float inv=float(1.f/float(std::sqrt(double(sq)))),fix=float(3.f-float(float(sq*inv)*inv)),scale=float(float(.5f*inv)*fix);return times(a,scale);}
 Vec3 radial(float angle,float radius){return {float(std::cos(double(angle))*double(radius)),float(std::sin(double(angle))*double(radius)),0};}
-void curve(AnmVm& vm,i32 frames,Vec3 a,Vec3 da,Vec3 b,Vec3 db){vm.interpolators.invalidate();auto& p=vm.interpolators.position;p.begin(frames,8,{a.x,a.y,a.z},{b.x,b.y,b.z});p.control1={da.x,da.y,da.z};p.control2={db.x,db.y,db.z};}
+void curve(AnmVm& vm,i32 frames,Vec3 a,Vec3 da,Vec3 b,Vec3 db){auto& p=vm.interpolators.edit_position();p.begin(frames,8,{a.x,a.y,a.z},{b.x,b.y,b.z});p.control1={da.x,da.y,da.z};p.control2={db.x,db.y,db.z};}
 }
 AnmSceneEffects::AnmSceneEffects(AnmManager& m,Rng& g,Rng& v,i32 bank):animations(m),game(g),visual(v),effect_bank(bank),previous_create(std::move(m.effect)),previous_update(std::move(m.effect_update)),previous_interrupt(std::move(m.effect_interrupt)){
  animations.effect=[this](AnmVm& vm,i32 kind){return configure(vm,kind);};animations.effect_update=[this](AnmVm& vm,float rate){return update(vm,rate);};animations.effect_interrupt=[this](AnmVm& vm,i32 label,float rate){return interrupt(vm,label,rate);};
@@ -20,7 +20,7 @@ bool AnmSceneEffects::configure(AnmVm& vm,i32 kind){
   vm.visual.layer=40;vm.visual.render_flags=(vm.visual.render_flags&~0x6c0000u)|0x100000;return true;}
  if(kind==1){vm.geometry.clear();vm.geometry.gather=std::make_unique<AnmGatherEffect>();vm.geometry.gather->age.set(0);vm.geometry.allocation_bytes=0x193c;return true;}
  if(kind==3){vm.geometry.clear();vm.geometry.trail=std::make_unique<AnmTrail>();vm.geometry.trail->initialize(visual);vm.geometry.allocation_bytes=0x318;vm.visual.flags&=~0x1e0u;vm.visual.layer=19;vm.visual.render_flags=(vm.visual.render_flags&~0x80000u)|0x40000;return true;}
- if(kind==2){vm.geometry.clear();vm.geometry.trail=std::make_unique<AnmTrail>();vm.geometry.trail->initialize_orange(vm.visual.translation,visual);vm.geometry.allocation_bytes=0x318;vm.visual.flags=(vm.visual.flags&~0x1c0u)|0x20;vm.visual.layer=15;vm.visual.render_flags=(vm.visual.render_flags&~0x80000u)|0x40000;vm.interpolators.invalidate();auto& alpha=vm.interpolators.alpha;alpha.control1={};alpha.control2={};alpha.begin(64,0,{255},{0});return true;}
+ if(kind==2){vm.geometry.clear();vm.geometry.trail=std::make_unique<AnmTrail>();vm.geometry.trail->initialize_orange(vm.visual.translation,visual);vm.geometry.allocation_bytes=0x318;vm.visual.flags=(vm.visual.flags&~0x1c0u)|0x20;vm.visual.layer=15;vm.visual.render_flags=(vm.visual.render_flags&~0x80000u)|0x40000;auto& alpha=vm.interpolators.edit_alpha();alpha.control1={};alpha.control2={};alpha.begin(64,0,{255},{0});return true;}
  animations.error="Unimplemented animation effect descriptor "+std::to_string(kind);return false;
 }
 bool AnmSceneEffects::interrupt(AnmVm& vm,i32 label,float rate){
