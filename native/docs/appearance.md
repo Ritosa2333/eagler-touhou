@@ -11,21 +11,21 @@
 | APPEAR-05 | 铺放与遮罩 | 自定义图片提供铺满和完整显示。预设和图片共用背景遮罩，设置时可以观察底层页面。 |
 | APPEAR-06 | 容器透明度 | 顶栏、作品分类、封面标题与内容面板使用独立比例。水平调节立即反映背景。四种表面默认 88%，背景遮罩默认 45%。空白预设采用主题的默认表面。 |
 | APPEAR-07 | 窄屏和动效 | 桌面居中，手机从底部打开，内容在面板内滚动。两端有固定标题及关闭入口，减少动画设置同时作用于两种弹层。 |
-| APPEAR-08 | 控件边界颜色 | Material 与 Prism 共用中性灰 `outline`，亮暗分别取固定版网页的 `--kit-ring` 值 `#8b8b9c` 与 `#a8a9b4`。较弱的面板边界继续使用 `outlineVariant`。聚焦沿用主色，校验错误沿用错误色，禁用状态由组件库提供。 |
+| APPEAR-08 | 控件边界颜色 | Material 控件与启动器组件共用中性灰 `outline`，亮暗分别取固定版网页的 `--kit-ring` 值 `#8b8b9c` 与 `#a8a9b4`。较弱的面板边界继续使用 `outlineVariant`。聚焦沿用主色，校验错误沿用错误色，禁用状态由 Material 主题提供。 |
 
-使用 Wolt Modal Sheet 处理对话框和底部面板。纹样预览和背景共用绘制方式，设置项沿用 Prism UI 的交互表面和滑条。 [Wolt Modal Sheet](https://pub.dev/packages/wolt_modal_sheet) | [Prism UI](https://pub.dev/packages/prism_ui) | [File Picker](https://pub.dev/packages/file_picker)
+使用 Wolt Modal Sheet 处理对话框和底部面板。纹样预览和背景共用绘制方式，设置项沿用启动器共享的 `LauncherPressable` 交互表面和 Material `Slider`。 [Wolt Modal Sheet](https://pub.dev/packages/wolt_modal_sheet) | [File Picker](https://pub.dev/packages/file_picker)
 
 ## 共用控件形状
 
-原配色只同步了较弱的边框色，普通输入框仍使用粉色种子生成的暖灰边线。公共配色入口现已同步两套组件的 `outline`。三种宽度、三语与亮暗主题从实际登录入口验证普通、聚焦、校验失败和提交中四种状态，输入框矩形以及主色、错误色与调整前一致。中性边线与页面底色的对比度均至少为 3:1。[Material 边界颜色角色](https://api.flutter.dev/flutter/material/ColorScheme/outline.html)
+原配色只同步了较弱的边框色，普通输入框仍使用粉色种子生成的暖灰边线。公共配色入口现已同步 Material 控件与启动器组件的 `outline`。三种宽度、三语与亮暗主题从实际登录入口验证普通、聚焦、校验失败和提交中四种状态，输入框矩形以及主色、错误色与调整前一致。中性边线与页面底色的对比度均至少为 3:1。[Material 边界颜色角色](https://api.flutter.dev/flutter/material/ColorScheme/outline.html)
 
 390 px 日语亮色输入：[调整前](evidence/flutter/mobile-light-form-outline-before.png) | [调整后](evidence/flutter/mobile-light-form-outline-after.png)。桌面截图先加载既有账户背景插画，未以空白背景代替实际页面。
 
 主页折叠组的内容使用 14 px 正文字号，组标题沿用原有标题样式。语言、减少动画、主题基底、背景及账户入口之间的分隔线从内容轴开始，与标签左侧一致。 [调整前](evidence/flutter/mobile-home-rows-before.png) | [当前调整](evidence/flutter/mobile-home-rows-after.png)
 
-Material 的实心、描边和文字按钮共用 `LauncherControl.geometry`：44 px 最小高度、16 px 图标、8 px Prism 圆角和 10 px 水平内边距。各操作的颜色和状态仍由对应按钮角色提供。普通对话框共用 Prism 的 16 px 圆角。输入编辑器采用稳定的 608 px 框架，受视口边距约束；键盘、手柄及配置切换不改变窗口矩形，长内容在内部滚动。
+Material 的实心、描边和文字按钮共用 `LauncherControl.geometry`：44 px 最小高度、16 px 图标、8 px `LauncherShape.sm` 圆角和 10 px 水平内边距。各操作的颜色和状态仍由对应按钮角色提供。普通对话框共用 `LauncherShape.md` 的 16 px 圆角。输入编辑器采用稳定的 608 px 框架，受视口边距约束；键盘、手柄及配置切换不改变窗口矩形，长内容在内部滚动。
 
-房间的席位、旁观和聊天面板使用 Prism Card 默认的 16 px 圆角，移除原来单独指定的 20 px 大圆角。三块面板沿用同一边线与 16 px 间距。[调整前](evidence/flutter/mobile-room-panels-before.png) | [调整后](evidence/flutter/mobile-room-panels-after.png)
+房间的席位、旁观和聊天面板使用 `LauncherPanel` 默认的 16 px 圆角，移除原来单独指定的 20 px 大圆角。三块面板沿用同一边线与 16 px 间距。[调整前](evidence/flutter/mobile-room-panels-before.png) | [调整后](evidence/flutter/mobile-room-panels-after.png)
 
 | 相同视口与状态 | 调整前 | 当前调整 |
 | --- | --- | --- |
@@ -38,13 +38,13 @@ Material 的实心、描边和文字按钮共用 `LauncherControl.geometry`：44
 
 ## 平台字体
 
-Material 与 Prism 共用 `launcherFonts`，通过 Prism 的 `systemFontOf` 和 `appFontFamilyFallback` 选择平台字体与当前语言的后备字形。Windows 使用 Segoe UI，简中文字形优先 Microsoft YaHei UI，日文按平台后备序列选择。取消原来全平台优先 Noto Sans SC 的设置。[Prism 字体实现](https://github.com/chen08209/prism_ui/blob/cae9a43572bddb9b20b9350ef7fde3f434a758c7/lib/font.dart)
+启动器主题通过 `launcherFonts` 的 `launcherSystemFontOf` 和 `launcherFontFamilyFallback` 选择平台字体与当前语言的后备字形。Windows 使用 Segoe UI，简中文字形优先 Microsoft YaHei UI，日文按平台后备序列选择。取消原来全平台优先 Noto Sans SC 的设置。[字体入口](../lib/shared/ui/launcher_fonts.dart)
 
-昵称和其他用户内容可以使用不同于界面的文字。共用入口先按当前语言排列后备字体，再通过同一 Prism 接口补入应用三语的系统字体，去重后供两套控件使用。日语界面中的简体昵称曾在控件渲染里缺字；三语、常规及粗体分别与系统微软雅黑参考逐像素核对。字形图左侧是应用，右侧是独立参考。 [修正前](evidence/flutter/glyphs-ja-400-before.png) | [修正后](evidence/flutter/glyphs-ja-400-after.png)
+昵称和其他用户内容可以使用不同于界面的文字。共用入口先按当前语言排列后备字体，再通过同一字体入口补入应用三语的系统字体，去重后供界面与昵称共用。日语界面中的简体昵称曾在控件渲染里缺字；三语、常规及粗体分别与系统微软雅黑参考逐像素核对。字形图左侧是应用，右侧是独立参考。 [修正前](evidence/flutter/glyphs-ja-400-before.png) | [修正后](evidence/flutter/glyphs-ja-400-after.png)
 
 控件测试引擎会把未注册的字体替成 Ahem 方块。校验在本机缺少 Meiryo 时，将测试中的该候选注册为已经优先使用的 Segoe UI，因而不增加可选字形，模拟跳过缺少字体。正式应用没有此别名。相同校验环境下，旧代码仍有两个日语字形失败，新代码六项通过。
 
-Windows 控件验证显式指定 Windows 平台，并加载对应系统字体。320、390、1024、1440 px 书架及 150%、200% 三语字号使用真实字形检查。macOS、iOS、Android 与 Linux 的字体选择继续由 Prism 的平台约定承接，设备显示另行验收。
+Windows 控件验证显式指定 Windows 平台，并加载对应系统字体。320、390、1024、1440 px 书架及 150%、200% 三语字号使用真实字形检查。macOS、iOS、Android 与 Linux 的字体选择继续由 `launcherFonts` 的平台约定承接，设备显示另行验收。
 
 ## 竖屏视觉验收
 

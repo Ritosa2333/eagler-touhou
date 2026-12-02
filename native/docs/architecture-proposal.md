@@ -1,6 +1,6 @@
 # 原生启动器架构提案
 
-状态：P0–P4 已完成；现行结构与规则见 [`architecture.md`](architecture.md)，本提案作为已完成的迁移记录保留。范围：`native/lib`。目标：让三万余行 Flutter 代码按功能可定位、按层可测试，人和 agent 共用同一套边界。
+状态：P0–P4 已完成；现行结构与规则见 [`architecture.md`](architecture.md)，本提案作为已完成的迁移记录保留。后续（2026-12-02）：启动器主题与控件已收进 `shared/ui`，`prism_ui` 依赖和 `launcher_prism` 已删除；文中 prism 路径只记录当时的迁移状态。范围：`native/lib`。目标：让三万余行 Flutter 代码按功能可定位、按层可测试，人和 agent 共用同一套边界。
 
 实施记录（2026-11-30）：P0 落地——`main.dart` 缩为启动入口，拆出 `app/bootstrap.dart`、`app/app.dart`、`app/providers.dart`，建 `core/network/dio_client.dart`，接入 `ProviderScope`。P1 落地——`AccountApi` 内部改用 Dio，公开方法与会话 cookie 行为不变。
 

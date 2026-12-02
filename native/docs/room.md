@@ -90,7 +90,7 @@ th06 双人房关闭不限速移动，测试账号入房前已保存不限速偏
 
 ## 视觉对齐
 
-房间使用 Prism UI 的标题栏、色阶表面、分组工具和底部按钮。房间设置与举报弹层继续使用现有表单控件。重点参考 FlClash 用表面深浅组织层级、把同用途的小工具收进一个组的做法。颜色采用东方 Online 已有的中性色和浅粉强调色。 [FlClash 表面与导航](https://github.com/chen08209/FlClash/blob/main/.agents/surfaces.md) | [Prism UI 组件](https://github.com/chen08209/prism_ui)
+房间使用启动器共享的 `LauncherAppBar` 标题栏、色阶表面、`LauncherTonalGroup` 分组工具和底部按钮。房间设置与举报弹层继续使用现有表单控件。重点参考 FlClash 用表面深浅组织层级、把同用途的小工具收进一个组的做法。颜色采用东方 Online 已有的中性色和浅粉强调色。 [FlClash 表面与导航](https://github.com/chen08209/FlClash/blob/main/.agents/surfaces.md)
 
 以下坐标取实际 Flutter 渲染，逻辑像素与截图像素为 1:1。表格中的坐标以画面左上角为原点。
 
@@ -105,7 +105,7 @@ th06 双人房关闭不限速移动，测试账号入房前已保存不限速偏
 
 把等待提示并入作品信息后，在英文窄屏样例的 x = 30 取色，玩家区内填色从 y = 242 提前到 y = 197。桌面取 x = 218，从 y = 226 提前到 y = 181。这 45 px 让玩家信息更靠近标题，同时给聊天留出更多可见空间。
 
-| 视口 | 改前 | Prism UI 深色 | Prism UI 亮色 | 坐标 |
+| 视口 | 改前 | 深色 | 亮色 | 坐标 |
 | --- | --- | --- | --- | --- |
 | 320 × 640 | [改前](evidence/flutter/mobile-narrow-room-before-prism.png) | [改后](evidence/flutter/mobile-narrow-room-waiting-en.png) | — | [测量](evidence/flutter/mobile-narrow-room-waiting-en.geometry.json) |
 | 390 × 844 | [改前](evidence/flutter/mobile-room-before-prism.png) | [改后](evidence/flutter/mobile-room-waiting-en.png) | [亮色](evidence/flutter/mobile-room-waiting-en-light.png) | [测量](evidence/flutter/mobile-room-waiting-en.geometry.json) |
