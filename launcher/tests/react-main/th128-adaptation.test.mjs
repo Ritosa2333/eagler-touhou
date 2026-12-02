@@ -12,6 +12,7 @@ import {gamePreferenceStorageKey} from '../../src/launcher/game-preferences.mts'
 import {th128InstalledConfigure, th128InstalledMusic} from '../../src/launcher/th128-installed-config.mts';
 import {prepareTh128CloudLanguage} from '../../app/services/th128-cloud-language.ts';
 import {provideTh128ManagedPackage, th128BasePackage, th128MountedLanguage} from '../../src/launcher/th128-managed-package.mts';
+import {createImportOnlyGameEntry} from '../../lib/publication-host-seed.mjs';
 import {publishedLanguageSelection} from '../../package/package-launcher.mjs';
 
 // The DATA layout is a public format identifier. Bodies and installation
@@ -96,6 +97,25 @@ function hostFixture() {
     }},
   };
 }
+
+test('the production Host publishes Fairy Wars only in the beta library', async () => {
+  const runtime = 'runtime/th128/' + 'a'.repeat(64) + '/th128.html';
+  const game = createImportOnlyGameEntry('th128', runtime, {thprac: true});
+  const host = validateSiteManifest({schema: SITE_MANIFEST_SCHEMA, protocol: HOST_PROTOCOL, profile: 'web-release',
+    shared: {resourceMode: 'external', testBuild: false}, games: {th128: game}});
+  for (const testBuild of [false, true]) {
+    const service = createMetadataService({baseUrl: hostOrigin, storage: null, testBuild, mobile: false,
+      webAudioAvailable: true, webMidiAvailable: false, translate: (_locale, key) => key,
+      fetchImpl: async url => Response.json(new URL(url).pathname === '/site-manifest.json'
+        ? host : {schema: RELEASE_CATALOG_SCHEMA, games: {}})});
+    try {
+      await service.initialize();
+      assert.equal(service.getSnapshot().siteManifestError, null);
+      assert.deepEqual(service.getSnapshot().products, testBuild ? ['th128'] : []);
+      assert.equal(service.getSnapshot().siteManifest.games.th128.runtime, runtime);
+    } finally {service.dispose();}
+  }
+});
 
 test('TH128 preview authorizes only the declared same-origin single-player entry', () => {
   const host = validateSiteManifest(hostFixture());

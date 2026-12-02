@@ -199,10 +199,12 @@ jobs:
       - run: bun run install:locked
         working-directory: launcher
       - name: Install the Runtime toolchain
+        env:
+          EMSDK_VERSION: ${{ matrix.game == 'th128' && '4.0.22' || '6.0.9' }}
         run: |
-          git clone --branch 6.0.9 --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
-          "$RUNNER_TEMP/emsdk/emsdk" install 6.0.9
-          "$RUNNER_TEMP/emsdk/emsdk" activate 6.0.9
+          git clone --branch "$EMSDK_VERSION" --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install "$EMSDK_VERSION"
+          "$RUNNER_TEMP/emsdk/emsdk" activate "$EMSDK_VERSION"
       - name: Build and verify the selected game Runtime
         env:
           GAME: ${{ matrix.game }}

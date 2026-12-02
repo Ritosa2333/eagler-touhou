@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 
-const supported = ['th075', 'th08', 'th11', 'th13', 'th14', 'th15', 'th16', 'th19'];
+const supported = ['th075', 'th08', 'th11', 'th128', 'th13', 'th14', 'th15', 'th16', 'th19'];
 if (process.argv.length === 3 && process.argv[2] === '--list') {
   console.log(JSON.stringify(supported));
   process.exit(0);
@@ -28,7 +28,7 @@ function run(command, args, extraEnvironment = {}) {
   if (result.status !== 0) throw new Error(`${command} exited with ${result.status ?? result.signal}`);
 }
 
-const variants = game === 'th16' ? ['normal'] : ['normal', 'multiplayer'];
+const variants = game === 'th16' || game === 'th128' ? ['normal'] : ['normal', 'multiplayer'];
 const builds = Object.fromEntries(variants.map(variant => [variant, resolve(output, variant)]));
 const production = new URL('https://touhouonline.com/');
 const download = path => execFileSync('curl', ['-fsSL', '--proto-redir', '=https', '--retry', '2',
@@ -73,7 +73,13 @@ async function copyTemplateFiles(variant, destination, select, requiredCount) {
   return files;
 }
 
-if (game === 'th14') {
+if (game === 'th128') {
+  const core = resolve(output, 'core');
+  const environment = {EMSDK: sdk, TH128_BROWSER_ONLY: '1', TH128_CORE_OUTPUT: core, TH128_EMXX: resolve(sdk, 'upstream/emscripten/em++')};
+  run(node, [source('normal', 'tools/build-runtime.mjs')], environment);
+  run(node, [source('normal', 'tools/package-launcher-runtime.mjs'), '--assets=' + core, '--output=' + builds.normal],
+    environment);
+} else if (game === 'th14') {
   for (const variant of variants) {
     const template = resolve(output, `${variant}-template`);
     const files = await copyTemplateFiles(variant, template, () => true);

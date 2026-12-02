@@ -26,7 +26,7 @@ import {
   productRequiresImport,
 } from "../lib/contracts/product-catalog.mjs";
 import { FORMAL_RELEASE_GAMES, assertProductEntriesRegistered, normalizeProductSelection, selectProductEntries } from "../lib/product-selection.mjs";
-import { createPublicationHostSeed } from "../lib/publication-host-seed.mjs";
+import { createImportOnlyGameEntry, createPublicationHostSeed } from "../lib/publication-host-seed.mjs";
 import { RESOURCE_MODE_EXTERNAL, RESOURCE_MODE_HOSTED, RESOURCE_MODE_IMPORT } from "../lib/contracts/resource-mode.mjs";
 import { BUILD_AUTHORITY_PUBLICATION, classifyBuildProfile } from "../lib/build-profile.mjs";
 import { extractGameDataLayout } from "../lib/runtime-data-layout.mjs";
@@ -731,7 +731,9 @@ for (const game of gameIds.filter(id => PRODUCT_GAMES[id].runtimeFileLayout === 
     midi: declaredMidi,
     ...(declaredOgg ? { ogg: declaredOgg } : {}),
   };
-  if (serverResourceMode === RESOURCE_MODE_IMPORT || productRequiresImport(game)) {
+  if (productRequiresImport(game) && product.localLanguageOptions) {
+    manifest.games[game] = createImportOnlyGameEntry(game, entry.runtime, entry.features);
+  } else if (serverResourceMode === RESOURCE_MODE_IMPORT || productRequiresImport(game)) {
     delete entry.package;
     delete entry.gameData.source;
     const ogg = entry.music?.ogg;

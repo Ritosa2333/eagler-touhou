@@ -644,7 +644,7 @@ export const PRODUCT_GAMES = Object.freeze({
         features: Object.freeze({thprac: true, languages: true, focusHitbox: false}),
     }),
     th128: Object.freeze({
-        testOnly: true, buildOptIn: true, importOnly: true,
+        testOnly: true, importOnly: true,
         number: "12.8", title: "妖精大戦争", subtitle: "東方三月精", cardArtwork: "th128.jpg",
         storage: Object.freeze({saveRoot: "/savesth128", scoreFile: "scoreth128.dat", scoreReadOnly: true, configFiles: Object.freeze([])}),
         runtime: "./runtime/th128/th128.html", runtimeFileLayout: "directory", runtimeFileTree: true,

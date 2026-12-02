@@ -40,3 +40,35 @@ export function createPublicationHostSeed(profile, games = Object.keys(PRODUCT_C
     })),
   };
 }
+
+/** The host supplies the program. Players import the edition matching this DATA identity. */
+export function createImportOnlyGameEntry(game, runtime, features) {
+  const product = PRODUCT_GAMES[game];
+  const content = PRODUCT_CONTENT[game];
+  if (!product?.importOnly || !content?.importIdentity || !product.localLanguageOptions?.length) {
+    throw new Error(`${game}: missing local import metadata`);
+  }
+  const languageOptions = product.localLanguageOptions;
+  return {
+    number: product.number,
+    title: product.title,
+    subtitle: product.subtitle,
+    runtime,
+    features,
+    gameData: {
+      path: product.package.dataTarget.slice(1),
+      ...content.importIdentity,
+      version: `sha256-${content.importIdentity.sha256}`,
+      layout: content.dataLayout,
+    },
+    music: {midi: {files: [], ...(product.musicCapabilities.midi ? {} : {supported: false})}},
+    languages: [],
+    languageOptions,
+    offlineCompatibility: {
+      schema: "eagler-touhou/offline-game-pack/1",
+      runtimeCompatibility: {protocol: HOST_PROTOCOL, dataLayout: content.dataLayout, versionSource: "offline-pack"},
+      requiredShared: [...product.requiredShared],
+      languages: {source: "offline-pack", baseline: languageOptions.map(option => option.id)},
+    },
+  };
+}
