@@ -116,6 +116,7 @@ struct CooperativeState {
         item_routes[slot]={pool.generations[slot],int(receiver),gift};return true;
     }
     void reward(bool life){
+        if(!life&&config.challenge)return;
         for(unsigned i=0;i<config.count;++i){auto& seat=seats[i];
             const unsigned cap=life?rules::LifeCap:rules::BombCap,offset=life?0x14:0x18;
             if(seat.ghost){auto& pending=life?seat.pending_lives:seat.pending_bombs;pending=std::min(cap,pending+1);}
@@ -154,7 +155,7 @@ struct CooperativeState {
         auto& seat=seats.at(i);if(!seat.ghost)return;
         seat.ghost=false;seat.ghost_clock=0;seat.player.word(0,0);seat.player.word(4,0);seat.player.word(0x28,rescue?rules::RescueInvulnerableFrames:rules::StageInvulnerableFrames);
         seat.player.word(0x14,std::min(rules::LifeCap,seat.pending_lives));
-        seat.player.word(0x18,std::min(rules::BombCap,2+seat.pending_bombs));
+        seat.player.word(0x18,config.challenge?0u:std::min(rules::BombCap,2+seat.pending_bombs));
         seat.player.word(8,rules::RevivePower);seat.player.word(0x2c,0);
         reset_player_options(seat.options,seat.player,{seat.character(),seat.weapon()},0,item_pickup_detail::power_level(rules::RevivePower,rules::PrecisionBits));
         seat.pending_lives=seat.pending_bombs=seat.life_taps=seat.power_taps=0;seat.life_latched=false;

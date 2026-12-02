@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
-import {createReadStream,mkdirSync,readFileSync,writeFileSync} from 'node:fs';
+import {createReadStream,existsSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {resolve,sep,extname} from 'node:path';
 import {createRequire} from 'node:module';
 import puppeteer from '../../../launcher/node_modules/puppeteer-core/lib/puppeteer/puppeteer-core.js';
@@ -15,7 +15,8 @@ const seed=await build({stdin:{contents:"export {thkkdPackage} from './src/launc
 const server=createServer((request,response)=>{
   const path=decodeURIComponent(new URL(request.url,'http://localhost').pathname);response.setHeader('Cross-Origin-Opener-Policy','same-origin');response.setHeader('Cross-Origin-Embedder-Policy','require-corp');
   if(path==='/__fixture/store.mjs'){response.setHeader('Content-Type','text/javascript');response.end(seed.outputFiles[0].text);return;}
-  const file=path==='/__fixture/data'?resolve('ports/thkkd/build/web-content/thkkd.data'):resolve(site,'.'+path+(path.endsWith('/')?'index.html':''));
+  const dataFixture=parameters.data?resolve(parameters.data):existsSync(resolve('ports/thkkd/build/web-content/thkkd.data'))?resolve('ports/thkkd/build/web-content/thkkd.data'):resolve('../thkkd-ffmpeg-singleplayer/ports/thkkd/build/web-content/thkkd.data');
+  const file=path==='/__fixture/data'?dataFixture:resolve(site,'.'+path+(path.endsWith('/')?'index.html':''));
   if(path!=='/__fixture/data'&&!file.startsWith(site+sep)){response.writeHead(404);response.end();return;}
   response.setHeader('Content-Type',({'.js':'text/javascript','.mjs':'text/javascript','.json':'application/json','.html':'text/html','.css':'text/css','.wasm':'application/wasm','.svg':'image/svg+xml','.woff2':'font/woff2','.png':'image/png','.jpg':'image/jpeg'})[extname(file)]||'application/octet-stream');const stream=createReadStream(file);stream.on('error',()=>{response.statusCode=404;response.end();});stream.pipe(response);
 });await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -84,7 +85,7 @@ try{
       if(submode===1){await press(page,'z');await waitGame([page],row=>row.submode===2,15000);}
       await press(page,'z');await press(page,'ArrowLeft');await press(page,'z');
     }
-    await Promise.all(pages.map(page=>page.waitForFunction(()=>__roomEvents.some(event=>event.event==='exit'&&event.status==='success')&&document.querySelector('#mpReady')&&!document.querySelector('#mpReady').disabled,{timeout:30000})));
+    await Promise.all(pages.map(page=>page.waitForFunction(()=>__roomEvents.some(event=>event.event==='room-menu'||event.event==='exit'&&event.status==='success')&&document.querySelector('#mpReady')&&!document.querySelector('#mpReady').disabled,{timeout:30000})));
     for(const page of pages)assert.equal(await page.$eval('#mpRoomCode',node=>node.textContent.trim()),roomCode);
   });
   if(viewer)await step('旁观尾帧与保存按钮',async()=>{

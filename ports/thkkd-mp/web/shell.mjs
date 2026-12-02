@@ -18,7 +18,7 @@ import { createSpectatorPlaybackBridge } from '../../../common/browser/spectator
 const game = 'thkkd', protocol = 'eagler-touhou/1', query = new URLSearchParams(location.search), epoch = Number(query.get('runtimeEpoch'));
 const canvas = document.querySelector('canvas'), loading = document.querySelector('#loading'), errorBox = document.querySelector('#error');
 const saveRoot = '/savesthkkd-multiplayer', identity = { protocol, game, epoch, origin: location.origin };
-let core, platform, configured = false, launched = false, stopping = false, first = false, options = {}, launchSerial, raf = 0, lastTime = null, accumulator = 0, lastDisplay = 0, healthTime = 0, logicFrames = 0, displayFrames = 0, queue = Promise.resolve(), savedQueue = Promise.resolve(), replayBridge, activeReplay, multiplayerPlayback, playbackState, replayHasStepped = false;
+let core, platform, configured = false, launched = false, roomOwned = false, roomPreview = false, stopping = false, first = false, options = {}, launchSerial, raf = 0, lastTime = null, accumulator = 0, lastDisplay = 0, healthTime = 0, logicFrames = 0, displayFrames = 0, queue = Promise.resolve(), savedQueue = Promise.resolve(), replayBridge, activeReplay, multiplayerPlayback, playbackState, replayHasStepped = false;
 let networkTimer = 0, networkLast = 0, spectatorBridge, spectatorSaveButton, localEffectFrame = 0, disconnecting = false, stopPromise;
 let liveDisconnect = false;
 const mpSampleKeys = new Uint8Array(256);
@@ -50,7 +50,7 @@ function publishNetplay() {
 }
 
 const display = installDisplay(canvas, () => platform?.fitFPS());
-const emit = (event, fields = {}) => parent.postMessage({ protocol, game, epoch, event, ...fields }, location.origin);
+const emit = (event, fields = {}) => parent.postMessage({ protocol, game, epoch, event, ...((event === 'first-frame' || event === 'room-menu') && launchSerial !== undefined ? { launchSerial } : {}), ...fields }, location.origin);
 const input = new Input(identity, () => launched && !document.hidden && !stopping);
 input.isGameplay = () => !!core && launched && core._thkkd_word(0xa8ce58) === 100 && core._thkkd_word(0xa78e2c) === 0 && core._thkkd_word(0xa73060) === 0;
 input.isDialogue = () => !!core && launched && core._thkkd_word(0xa8ce58) === 100 && core._thkkd_word(0xa78e2c) === 0 && core._thkkd_word(0xa73060) !== 0;
@@ -69,10 +69,37 @@ function path(value) {
   return name;
 }
 function listFiles() { const files = []; const visit = dir => { for (const name of core.FS.readdir(saveRoot + dir)) { if (name === '.' || name === '..') continue; const full = saveRoot + dir + '/' + name, stat = core.FS.stat(full); if (core.FS.isDir(stat.mode)) visit(dir + '/' + name); else { const relative = (dir + '/' + name).slice(1); try { path(relative); files.push({ path: relative, size: stat.size, mtime: stat.mtime.getTime() }); } catch {} } } }; visit(''); return files; }
-function stop(status = 'success', fields = {}) { if (stopPromise) return stopPromise; stopPromise = stopRuntime(status, fields).finally(() => { stopPromise = null; stopping = false; }); return stopPromise; }
+function stop(status = 'success', fields = {}) {
+  if (stopPromise) return stopPromise;
+  if (status === 'success' && roomOwned && !options.replayViewer) {
+    stopPromise = (async () => {
+      await command({ command: 'return-room' });
+      emit('room-menu');
+    })().finally(() => { stopPromise = null; stopping = false; });
+    return stopPromise;
+  }
+  stopPromise = stopRuntime(status, fields).finally(() => { stopPromise = null; stopping = false; });
+  return stopPromise;
+}
 async function stopRuntime(status, fields) {
-  stopping = true; launched = false; cancelAnimationFrame(raf); clearInterval(networkTimer); spectatorBridge?.stop(); spectatorSaveButton?.remove(); spectatorSaveButton = null; platform?.multiplayerReplay?.invalidate();
-  const n = globalThis.__thkkdRuntime?.network; await n?.drain(); n?.close(); replayBridge?.close(); replayBridge = null; activeReplay = null; multiplayerPlayback = null; input.replaying = false; input.replayMotion = null; input.clear(); core?._thkkd_stop(); await savedQueue; await sync(false); platform.effects.dispose(); await platform.suspend(); emit('exit', { code: status === 'success' ? 0 : 1, status, ...fields }); stopping = false; liveDisconnect = false; netplayState.active = false; publishNetplay();
+  stopping = true; launched = false; roomPreview = false; cancelAnimationFrame(raf); raf = 0; clearInterval(networkTimer); networkTimer = 0; spectatorBridge?.stop(); spectatorSaveButton?.remove(); spectatorSaveButton = null; platform?.multiplayerReplay?.invalidate();
+  const n = globalThis.__thkkdRuntime?.network; await n?.drain(); n?.close(); globalThis.__thkkdPeerTransport = null; globalThis.__eaglerPeerTransport = null; replayBridge?.close(); replayBridge = null; activeReplay = null; multiplayerPlayback = null; input.replaying = false; input.replayMotion = null; input.clear(); core?._thkkd_stop(); await savedQueue; await sync(false); platform.effects.dispose(); platform.stopAllMusic?.(); await platform.suspend(); emit('exit', { code: status === 'success' ? 0 : 1, status, ...fields }); stopping = false; liveDisconnect = false; netplayState.active = false; publishNetplay();
+}
+function previewFrame(time) {
+  if (!roomPreview || launched || stopping) return;
+  try {
+    display.check();
+    if (!document.hidden && core) {
+      input.syncToWasm();
+      const result = core._thkkd_step();
+      if (result < 0) throw Error(nativeError());
+      if (presentationClock.due(time, options.limitPresentationTo60, true)) {
+        platform.syncVideos();
+        platform.renderer.present(0);
+      }
+    }
+    raf = requestAnimationFrame(previewFrame);
+  } catch (error) { fatal(error); }
 }
 async function disconnected(error) {
   if (disconnecting || stopping || liveDisconnect) return;
@@ -303,7 +330,8 @@ async function command(m) {
   case 'launch':
     if (!configured) throw Error('请先配置游戏');
     if (launched) throw Error('游戏已经运行');
-    input.clear(); input.resetRecording(); presentationClock.reset(); liveDisconnect = false; netplayState.active = false; globalThis.__eaglerNetplayFailed = false; globalThis.__eaglerNetplayError = ''; globalThis.__eaglerNetplayChannelError = ''; globalThis.__eaglerNetplayLanResimulated = 0;
+    cancelAnimationFrame(raf); raf = 0; roomPreview = false;
+    input.clear(); input.resetRecording(); presentationClock.reset(); liveDisconnect = false; disconnecting = false; netplayState.active = false; globalThis.__thkkdPeerTransport = null; globalThis.__eaglerPeerTransport = null; globalThis.__eaglerNetplayFailed = false; globalThis.__eaglerNetplayError = ''; globalThis.__eaglerNetplayChannelError = ''; globalThis.__eaglerNetplayLanResimulated = 0;
     if (options.netplayMode === 'lan') { core.eaglerOptions = { ...options }; await __thkkdRuntime.network.connect(await roomOptions(options)); }
     else if (core._thkkd_start() < 0) throw Error(nativeError());
     core._thkkd_mp_set_local_results(0);
@@ -318,6 +346,18 @@ async function command(m) {
       document.body.append(spectatorSaveButton);
     }
     raf = requestAnimationFrame(frame); emit('runtime-info', { renderer: 'WebGL2 Instanced / C++ NativeDisplay', architecture: protocol, version: 'thkkd-multiplayer-1' }); return {};
+  case 'prepare-room':
+    roomOwned = true;
+    if (launched) throw Error('房间预览启动状态无效');
+    cancelAnimationFrame(raf); raf = 0; roomPreview = false;
+    if (core._thkkd_word(0xa8ce58) !== 10) {
+      if (core._thkkd_start() < 0) throw Error(nativeError());
+    }
+    input.clear(); presentationClock.reset();
+    await platform.suspend();
+    roomPreview = true;
+    raf = requestAnimationFrame(previewFrame);
+    return { presented: true };
   case 'list': return { files: listFiles() };
   case 'read': return { bytes: Array.from(core.FS.readFile(saveRoot + '/' + path(m.path))) };
   case 'write': { const name = path(m.path); if (!Array.isArray(m.bytes) && !(m.bytes instanceof Uint8Array)) throw Error('文件内容无效'); if (m.bytes.length > 64 * 1024 * 1024 || Array.from(m.bytes).some(n => !Number.isInteger(n) || n < 0 || n > 255)) throw Error('文件内容无效'); const full = saveRoot + '/' + name; core.FS.mkdirTree(full.slice(0, full.lastIndexOf('/'))); core.FS.writeFile(full, Uint8Array.from(m.bytes)); await sync(false); return {}; }
@@ -326,8 +366,29 @@ async function command(m) {
   case 'save-multiplayer-replay': { const n = __thkkdRuntime.network, recording = n.spectator || n.recording; if (!recording) throw Error('本次对局还没有录像'); const name = path(m.path); if (!name.endsWith('.thkkdmpr')) throw Error('多人录像使用 .thkkdmpr 扩展名'); const ending = m.ending || (n.spectator ? 'stopped' : n.saveEnding()); const result = m.result !== undefined ? m.result : n.spectator ? null : n.saveResult(); const bytes = await recording.encode(ending, result); core.FS.writeFile(saveRoot + '/' + name, bytes); await sync(false); return { path: name, frames: n.spectator ? n.spectator.status().received : recording.inputs.length }; }
   case 'spectator-playback': { const result = await spectatorBridge.command(m); __thkkdRuntime.network.spectator?.audio(); return result; }
   case 'playback': return getReplay().command({ ...m, ...(m.path !== undefined ? { path: path(m.path) } : {}), ...(m.target !== undefined ? { target: path(m.target) } : {}) });
-  case 'retry-music': await platform.resume(); return {};
-  case 'return-room': case 'network-cancel': await stop(); return {};
+  case 'retry-music': if (launched) await platform.resume(); return {};
+  case 'return-room':
+    roomOwned = true;
+    stopping = true; launched = false; roomPreview = false; cancelAnimationFrame(raf); raf = 0; clearInterval(networkTimer); networkTimer = 0;
+    try {
+      spectatorBridge?.stop(); spectatorSaveButton?.remove(); spectatorSaveButton = null; platform?.multiplayerReplay?.invalidate();
+      const n = globalThis.__thkkdRuntime?.network; await n?.drain(); n?.close();
+      globalThis.__thkkdPeerTransport = null; globalThis.__eaglerPeerTransport = null;
+      liveDisconnect = false; disconnecting = false; netplayState.active = false;
+      globalThis.__eaglerNetplayFailed = false; globalThis.__eaglerNetplayError = ''; globalThis.__eaglerNetplayChannelError = ''; globalThis.__eaglerNetplayLanResimulated = 0;
+      publishNetplay();
+      replayBridge?.close(); replayBridge = null; activeReplay = null; multiplayerPlayback = null; input.replaying = false; input.replayMotion = null; input.clear(); input.resetRecording();
+      core?._thkkd_mp_set_local_results?.(0);
+      core?._thkkd_stop(); await savedQueue; await sync(false); platform.effects.dispose(); platform.stopAllMusic?.(); await platform.suspend();
+      if (!options.replayViewer && core._thkkd_start() < 0) throw Error(nativeError());
+      first = false;
+      if (!options.replayViewer) { roomPreview = true; presentationClock.reset(); raf = requestAnimationFrame(previewFrame); }
+      return { presented: !options.replayViewer };
+    } finally { stopping = false; }
+  case 'network-cancel':
+    if (roomOwned && !options.replayViewer) return command({ command: 'return-room' });
+    await stop();
+    return {};
   default: throw Error('不支持的 Runtime 命令：' + m.command);
   }
 }
@@ -340,10 +401,10 @@ addEventListener('message', event => {
   queue = queue.then(run).catch(fatal);
 });
 function emitResponse(m, result) { parent.postMessage({ protocol, game, epoch, request: m.request, ...result }, location.origin); }
-for (const [name, down] of [['keydown', true], ['keyup', false]]) addEventListener(name, event => { if (input.keyboard.mapNative(event, down) || input.keyboard.event(event, down)) { event.preventDefault(); } if (down && (!replayBridge?.active || !playbackState?.paused)) void platform?.context.resume(); });
+for (const [name, down] of [['keydown', true], ['keyup', false]]) addEventListener(name, event => { if (input.keyboard.mapNative(event, down) || input.keyboard.event(event, down)) { event.preventDefault(); } if (down && launched && (!replayBridge?.active || !playbackState?.paused)) void platform?.context.resume(); });
 const clear = () => { input.clear(); lastTime = null; accumulator = 0; presentationClock.reset(); replayPresentationClock.reset(); };
 addEventListener('blur', clear);
-document.addEventListener('visibilitychange', () => { clear(); if (document.hidden) void platform?.suspend(); else if (!platform?.playbackPaused) void platform?.resume(); });
+document.addEventListener('visibilitychange', () => { clear(); if (document.hidden || !launched) void platform?.suspend(); else if (!platform?.playbackPaused) void platform?.resume(); });
 addEventListener('pagehide', () => { clear(); launched = false; cancelAnimationFrame(raf); display.dispose(); void sync(false); void platform?.destroy(); });
 
 const initialized = (async () => {
@@ -373,6 +434,6 @@ const initialized = (async () => {
   __thkkdRuntime.network.onComplete = completeMultiplayer;
   publishNetplay();
   spectatorBridge = createSpectatorPlaybackBridge({ active: () => launched && !stopping && !!__thkkdRuntime.network.spectator?.ready, memory: () => core.HEAPU8, state: () => core._thkkd_sv_state(), control: (_run, action, frame) => core._thkkd_sv_control(['pause', 'play', 'seek', 'live'].indexOf(core.UTF8ToString(action)), frame), allocate: size => size <= 256 ? core._thkkd_sv_text() : 0, deallocate: () => {}, emit });
-  emit('ready', { saveRoot });
+  emit('ready', query.get('standalone') === '1' ? { saveRoot } : { saveRoot, roomPreview: true, roomReturn: true });
   if (query.get('standalone') === '1') { await command({ command: 'configure', music: 'ogg', options: {} }); await command({ command: 'launch' }); }
 })().catch(fatal);

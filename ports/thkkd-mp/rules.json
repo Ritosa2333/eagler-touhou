@@ -1,6 +1,6 @@
 {
   "schema": "thkkd/multiplayer-rules/1",
-  "version": 1,
+  "version": 2,
   "logicHz": 60,
   "precisionBits": 24,
   "players": [2, 3],
@@ -12,6 +12,8 @@
   "powerCap": 400,
   "powerGift": 100,
   "oxygenThreshold": 64,
+  "grazeOxygenDenominator": 2,
+  "grazeOxygenNumerators": [2, 3, 4],
   "hydrogenThreshold": 384,
   "hydrogenRemainderByDifficulty": [160, 128, 96, 64, 96],
   "damageDenominator": 12,

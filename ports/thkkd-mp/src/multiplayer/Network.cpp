@@ -26,7 +26,7 @@ std::array<char,256> spectator_text{};
 std::array<unsigned,14> spectator_status{};
 std::string error;
 unsigned mode=0,delay=0,captured=0;
-bool connected=false,viewer=false,finishing=false;
+bool connected=false,viewer=false,finishing=false,spectators_finished=false,relay_released=false;
 unsigned terminal_frame=Netplay::INVALID_FRAME;
 std::uint64_t clock_us=0;
 template<class F>int checked(F action){
@@ -49,7 +49,7 @@ extern "C" {
 EMSCRIPTEN_KEEPALIVE const char* thkkd_net_error(){return error.c_str();}
 EMSCRIPTEN_KEEPALIVE char* thkkd_net_url(){return relay_url;}
 EMSCRIPTEN_KEEPALIVE std::uint32_t* thkkd_net_config(){return config.data();}
-EMSCRIPTEN_KEEPALIVE void thkkd_net_close(){transport.Close();channel.Clear();calibration.Clear();gate.Clear();inputs.Clear();spectators.Clear();connected=viewer=finishing=false;terminal_frame=Netplay::INVALID_FRAME;captured=0;error.clear();}
+EMSCRIPTEN_KEEPALIVE void thkkd_net_close(){transport.Close();channel.Clear();calibration.Clear();gate.Clear();inputs.Clear();spectators.Clear();connected=viewer=finishing=spectators_finished=relay_released=false;terminal_frame=Netplay::INVALID_FRAME;captured=0;error.clear();}
 EMSCRIPTEN_KEEPALIVE int thkkd_net_connect(double now){return checked([&]{
     thkkd_net_close();clock_us=std::uint64_t(now);session={};session.sessionId=std::uint64_t(config[0])|(std::uint64_t(config[1])<<32);session.seed=config[2];session.gameplayAbi=config[3];session.gameId=0x4b4b44;
     require(config[4]>=2&&config[4]<=3&&config[5]<config[4]&&config[6]<=1&&config[7]<=9,"联机会话参数无效");
@@ -65,6 +65,7 @@ EMSCRIPTEN_KEEPALIVE int thkkd_net_pump(double now){return checked([&]{
         if(!transport.Failed()&&!transport.Disconnected()){
             channel.Pump(gate,inputs,clock_us/1000,false);
             if(channel.Active()){channel.FlushRetirementFence(inputs,terminal_frame,clock_us/1000);if(channel.CanRetire(inputs,terminal_frame))channel.Retire(inputs,terminal_frame,clock_us/1000);}
+            if(!relay_released&&!channel.Active()&&(session.localPlayer!=0||spectators_finished)){transport.ReleaseRelayPresence();relay_released=true;}
         }return;
     }
     require(!transport.Failed(),transport.LastError().c_str());
@@ -110,7 +111,7 @@ EMSCRIPTEN_KEEPALIVE std::uint8_t* thkkd_sv_buffer(){return spectator_header.dat
 EMSCRIPTEN_KEEPALIVE char* thkkd_sv_text(){return spectator_text.data();}
 EMSCRIPTEN_KEEPALIVE int thkkd_sv_begin(unsigned size){return checked([&]{require(size<=spectator_header.size()&&gate.CanStart(),"旁观发布尚未就绪");spectators.BeginPublisher(gate.Config(),spectator_header.data(),size);});}
 EMSCRIPTEN_KEEPALIVE int thkkd_sv_record(unsigned frame,unsigned stage,unsigned boss){std::array<FrameInput,3> exact;if(inputs.HasRollbackRequest()||!inputs.ConfirmedInputs(frame,&exact))return -1;return spectators.Record(frame,stage,boss,exact)?1:0;}
-EMSCRIPTEN_KEEPALIVE int thkkd_sv_finish(unsigned frame){spectators.Publish(inputs.ConfirmedThroughAllRemotes(),inputs.LastSimulatedFrame());return spectators.Finish(frame)?1:0;}
+EMSCRIPTEN_KEEPALIVE int thkkd_sv_finish(unsigned frame){spectators.Publish(inputs.ConfirmedThroughAllRemotes(),inputs.LastSimulatedFrame());const bool done=spectators.Finish(frame);if(done)spectators_finished=true;return done?1:0;}
 EMSCRIPTEN_KEEPALIVE int thkkd_sv_connect(){return checked([&]{
     thkkd_net_close();session={};session.sessionId=std::uint64_t(config[0])|(std::uint64_t(config[1])<<32);session.seed=config[2];session.gameplayAbi=config[3];session.gameId=0x4b4b44;
     require(config[4]>=2&&config[4]<=3,"旁观人数无效");session.playerCount=std::uint8_t(config[4]);spectators.BeginViewer(relay_url,spectator_text.data(),session);connected=viewer=true;

@@ -2,8 +2,8 @@
 #include <array>
 // 由 rules.json 生成；修改规则后运行 scripts/generate-rules.mjs。
 namespace kaikeidou::multiplayer::rules {
-inline constexpr char Identity[]="dd3fd9eed547a1032b77216edbb0cbf7c8debeabc187b0cdee2e1d74a80d5fb3";
-inline constexpr unsigned Version=1;
+inline constexpr char Identity[]="3c56bbcc37c7ae664df56ac43352319f4c4bb080f42569d3b1d675f9cc19850f";
+inline constexpr unsigned Version=2;
 inline constexpr unsigned LogicHz=60;
 inline constexpr unsigned PrecisionBits=24;
 inline constexpr std::array<unsigned,2> Players{{2,3}};
@@ -15,6 +15,8 @@ inline constexpr unsigned BombCap=8;
 inline constexpr unsigned PowerCap=400;
 inline constexpr unsigned PowerGift=100;
 inline constexpr unsigned OxygenThreshold=64;
+inline constexpr unsigned GrazeOxygenDenominator=2;
+inline constexpr std::array<unsigned,3> GrazeOxygenNumerators{{2,3,4}};
 inline constexpr unsigned HydrogenThreshold=384;
 inline constexpr std::array<unsigned,5> HydrogenRemainderByDifficulty{{160,128,96,64,96}};
 inline constexpr unsigned DamageDenominator=12;

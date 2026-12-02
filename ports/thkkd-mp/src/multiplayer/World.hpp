@@ -98,12 +98,20 @@ private:
         memory_.quad(0xa8cdf8,nx);memory_.quad(0xa8ce00,ny);memory_.reconcile();
         if(touch.active)touch.Consume(float(real(nx)-ox),float(real(ny)-oy));
     }
+    static unsigned graze_oxygen_threshold(unsigned difficulty,unsigned count){
+        constexpr std::array<unsigned,6> base{{6,8,10,12,10,12}};
+        const unsigned denom=base[difficulty<base.size()?difficulty:3];
+        const unsigned idx=(count>=1&&count<=rules::GrazeOxygenNumerators.size())?count-1:0;
+        return (denom*rules::GrazeOxygenNumerators[idx])/rules::GrazeOxygenDenominator;
+    }
     void reset_character_player(unsigned index){
         auto& seat=state.seats[index];auto& player=seat.player;
         reset_player_bomb_speed(player,seat.character(),options_detail::bits(1),rules::PrecisionBits);
         player.quad(0xd0,options_detail::bits(seat.character()==1?96:48));
         player.quad(0xd8,game_start_entry_detail::constant(seat.character()==0?0x6d1960:0x6d1900));
         player.quad(0x90,options_detail::bits(192+40*(double(index)-double(state.config.count-1)/2)));
+        player.word(0xe0,graze_oxygen_threshold(state.config.difficulty,state.config.count));
+        if(state.config.challenge)player.word(0x18,0);
         reset_player_options(seat.options,player,{seat.character(),seat.weapon()},0,2);
         const auto name=game_start_entry_detail::name(seat.character()*10+seat.weapon());
         std::copy(name.begin(),name.end(),player.data.begin()+0x40);player.data.at(0x40+name.size())=0;

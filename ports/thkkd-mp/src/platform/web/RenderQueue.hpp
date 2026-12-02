@@ -137,6 +137,7 @@ public:
     std::uint32_t mp_label_font = 0xfffffffeu;
     std::uint32_t mp_title_font = 0xfffffffdu;
     bool mp_view_active = false;
+    bool mp_hud_drawing = false;
 
     RenderQueue() {
         instances.reserve(4096);
@@ -190,6 +191,7 @@ public:
         star_life_handle = 0;
         star_bomb_handle = 0;
         mp_view_active = false;
+        mp_hud_drawing = false;
     }
 
     void set_default_font_size(int sz) noexcept {
@@ -209,6 +211,7 @@ public:
         motion_dx = 0.0f;
         motion_dy = 0.0f;
         seat_alpha = 1.0f;
+        mp_hud_drawing = false;
         header.fps_shown = 0;
     }
 
@@ -287,6 +290,13 @@ public:
     }
 
     void push_instance(std::uint32_t tex_id, const RenderInstance& inst) {
+        if (mp_view_active && !mp_hud_drawing) {
+            const float half_w = std::abs(inst.w) * 0.5f;
+            const float half_h = std::abs(inst.h) * 0.5f;
+            if ((inst.x - half_w) >= 415.5f && (inst.y - half_h) >= 85.5f && (inst.y + half_h) <= 464.5f) {
+                return;
+            }
+        }
         const std::uint32_t idx = static_cast<std::uint32_t>(instances.size());
         instances.push_back(inst);
         const std::uint32_t bm = static_cast<std::uint32_t>(mode);
@@ -560,6 +570,9 @@ public:
         if (!str || len == 0) return;
         if (is_fps_text(x, y, str, len)) {
             header.fps_shown = 1;
+            return;
+        }
+        if (mp_view_active && !mp_hud_drawing && x >= 416 && y >= 86 && y < 464) {
             return;
         }
         const std::uint32_t off = static_cast<std::uint32_t>(text_arena.size());

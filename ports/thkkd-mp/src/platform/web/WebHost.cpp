@@ -345,6 +345,9 @@ void WebHost::draw_player_layer(unsigned entry) {
     };
 
     native_ctx_.seat_focus_binding = world_.savedata.bindings[6];
+    const bool has_local_seat = local_seat < state.config.count && !state.seats[local_seat].ghost;
+    const double local_px = has_local_seat ? MotionTracker::read_f64(state.seats[local_seat].player.data.data() + 0x90) : 0.0;
+    const double local_py = has_local_seat ? MotionTracker::read_f64(state.seats[local_seat].player.data.data() + 0x98) : 0.0;
     for (unsigned pass = 0; pass < state.config.count; ++pass) {
         const auto index = (state.config.host + 1u + pass) % state.config.count;
         const auto& seat = state.seats[index];
@@ -357,7 +360,20 @@ void WebHost::draw_player_layer(unsigned entry) {
         apply_seat(index);
         drawing_seat_ = index;
         native_ctx_.seat_focus_override = (seat.held & multiplayer::Focus) ? 1 : 0;
-        render_queue.seat_alpha = seat.ghost ? 0.22f : (index == local_seat ? 1.0f : 0.45f);
+        float seat_alpha = 1.0f;
+        if (seat.ghost) {
+            seat_alpha = 0.22f;
+        } else if (index != local_seat) {
+            seat_alpha = 0.50f;
+            if (has_local_seat) {
+                const double rpx = MotionTracker::read_f64(seat.player.data.data() + 0x90);
+                const double rpy = MotionTracker::read_f64(seat.player.data.data() + 0x98);
+                const double dist = std::hypot(rpx - local_px, rpy - local_py);
+                if (dist <= 50.0) seat_alpha = 0.20f;
+                else if (dist < 100.0) seat_alpha = static_cast<float>(0.20 + 0.30 * ((dist - 50.0) / 50.0));
+            }
+        }
+        render_queue.seat_alpha = seat_alpha;
         native_ctx_.push(0);
         switch (entry) {
         case 0x618c30u: native_display_618c30(native_ctx_); break;
@@ -463,6 +479,7 @@ MenuScenePlatformResult WebHost::invoke(const MenuSceneRequest& r, MenuReplayFor
             const auto saved = render_queue.save_state();
             if (multiplayer_state && !local_results) {
                 const auto& state = *multiplayer_state;
+                render_queue.mp_hud_drawing = true;
                 render_queue.set_blend(1, 255);
                 render_queue.set_bright(255, 255, 255);
                 render_queue.seat_alpha = 1.0f;
@@ -478,7 +495,6 @@ MenuScenePlatformResult WebHost::invoke(const MenuSceneRequest& r, MenuReplayFor
                 }
                 const int count = static_cast<int>(state.config.count);
                 const int spacing = (count == 3) ? 112 : 150;
-                static constexpr std::array<U, 3> kSeatColors{{0xffb6beu, 0xb6e4ffu, 0xbaf5beu}};
                 for (int i = 0; i < count; ++i) {
                     const auto& seat = state.seats[i];
                     const bool is_local = static_cast<unsigned>(i) == local_seat;
@@ -489,34 +505,32 @@ MenuScenePlatformResult WebHost::invoke(const MenuSceneRequest& r, MenuReplayFor
                     render_queue.draw_string(430, base + 14, "Player", 6, 0xf0f0f0u, render_queue.mp_title_font, 0u, 0u);
                     render_queue.draw_string(440, base + 46, "Spell", 5, 0xf0f0f0u, render_queue.mp_title_font, 0u, 0u);
                     render_queue.draw_string(440, base + 78, "Power", 5, 0xf0f0f0u, render_queue.mp_title_font, 0u, 0u);
-                    const int lives = static_cast<std::int32_t>(seat.player.word(0x14));
-                    const int bombs = static_cast<int>(seat.player.word(0x18));
+                    if (state.config.challenge) {
+                        char mbuf[16];
+                        const int mlen = std::snprintf(mbuf, sizeof(mbuf), "%u", seat.misses);
+                        render_queue.draw_string(520, base + 13, mbuf, static_cast<std::size_t>(mlen), 0xf0f0f0u, hud_font, 0u, 0u);
+                    } else {
+                        const int lives = static_cast<std::int32_t>(seat.player.word(0x14));
+                        const int bombs = static_cast<int>(seat.player.word(0x18));
+                        if (render_queue.star_life_handle) {
+                            for (int st = 0; st < lives; ++st) render_queue.draw_graph(520 + 12 * st, base + 18, render_queue.star_life_handle, 1);
+                        }
+                        if (render_queue.star_bomb_handle) {
+                            for (int st = 0; st < bombs; ++st) render_queue.draw_graph(520 + 12 * st, base + 50, render_queue.star_bomb_handle, 1);
+                        }
+                    }
                     const unsigned power = seat.player.word(8);
-                    if (render_queue.star_life_handle) {
-                        for (int st = 0; st < lives; ++st) render_queue.draw_graph(520 + 12 * st, base + 18, render_queue.star_life_handle, 1);
-                    }
-                    if (render_queue.star_bomb_handle) {
-                        for (int st = 0; st < bombs; ++st) render_queue.draw_graph(520 + 12 * st, base + 50, render_queue.star_bomb_handle, 1);
-                    }
                     char pw1[16], pw2[16];
                     const int n1 = std::snprintf(pw1, sizeof(pw1), "%u.", power / 100u);
                     const int n2 = std::snprintf(pw2, sizeof(pw2), "%02u", power % 100u);
                     render_queue.draw_string(520, base + 77, pw1, static_cast<std::size_t>(n1), 0xf0f0f0u, hud_font, 0u, 0u);
                     render_queue.draw_string(542, base + 80, pw2, static_cast<std::size_t>(n2), 0xf0f0f0u, small_font, 0u, 0u);
-
-                    const double spx = MotionTracker::read_f64(seat.player.data.data() + 0x90);
-                    const double spy = MotionTracker::read_f64(seat.player.data.data() + 0x98);
-                    render_queue.set_area(32, 16, 416, 464);
-                    if (is_local && !seat.ghost) {
-                        render_queue.draw_circle_rgba(static_cast<int>(std::lround(spx + 32.0)), static_cast<int>(std::lround(spy + 16.0)), 10, 0xe6ffffffu, 0);
-                    }
-                    render_queue.draw_string(static_cast<int>(spx + 25.0), static_cast<int>(spy - 5.0), pbuf, static_cast<std::size_t>(plen), kSeatColors[i], render_queue.mp_label_font, 0u, 0u);
-                    render_queue.set_area(416, 86, 640, 464);
                 }
                 char gbuf[24];
                 const int glen = std::snprintf(gbuf, sizeof(gbuf), "%u", state.team.graze);
                 render_queue.draw_string(440, 428, "Graze", 5, 0xf0f0f0u, render_queue.mp_title_font, 0u, 0u);
                 render_queue.draw_string(520, 428, gbuf, static_cast<std::size_t>(glen), 0xf0f0f0u, hud_font, 0u, 0u);
+                render_queue.mp_hud_drawing = false;
 
                 if (local_seat < state.config.count) {
                     const auto& seat = state.seats[local_seat];

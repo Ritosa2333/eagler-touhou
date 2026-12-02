@@ -27,6 +27,7 @@ struct NativeDisplayData {
 struct NativeMemRegion {
     std::uint32_t start;
     std::uint32_t end;
+    std::uint32_t max_end;
     std::uint8_t* ptr;
 };
 
@@ -76,12 +77,18 @@ struct NativeDisplayCtx {
         regions.clear();
         memory.for_each_binding([&](U addr, std::size_t size, std::uint8_t* ptr) {
             if (ptr && size) {
-                regions.push_back({addr, static_cast<U>(addr + size), ptr});
+                const U end = static_cast<U>(addr + size);
+                regions.push_back({addr, end, end, ptr});
             }
         });
         std::sort(regions.begin(), regions.end(), [](const NativeMemRegion& a, const NativeMemRegion& b) {
-            return a.start < b.start;
+            return a.start != b.start ? a.start < b.start : a.end > b.end;
         });
+        U running_max = 0;
+        for (auto& r : regions) {
+            if (r.end > running_max) running_max = r.end;
+            r.max_end = running_max;
+        }
         fast_ro.fill(nullptr);
         for (U pg = 0; pg < kNumPages; ++pg) {
             const U page_addr = kMemBase + (pg << 12);
@@ -117,8 +124,8 @@ struct NativeDisplayCtx {
         for (std::size_t i = lo; i > 0;) {
             --i;
             const auto& r = regions[i];
+            if (r.max_end < address + n) break;
             if (r.end >= address + n && r.start <= address) return r.ptr + (address - r.start);
-            if (r.end <= address) break;
         }
         return nullptr;
     }

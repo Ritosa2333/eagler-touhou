@@ -11,7 +11,7 @@ import zipfile
 
 PORT = Path(__file__).resolve().parents[1]
 ROOT = PORT.parents[1]
-REPLAY_VERSION = '0.4'
+REPLAY_VERSION = '0.5'
 spec = importlib.util.spec_from_file_location('thkkd_release_policy', PORT/'scripts/release-policy.py')
 policy = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(policy)
