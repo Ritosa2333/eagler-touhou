@@ -46,7 +46,7 @@ interpolate:
 // 0x403990. An object's animation-active bit clears only after all of its
 // primitive scripts have stopped, including primitives of unknown draw types.
 i32 Stage::update_objects(StageEnvironment& environment){
-    for(i32 index=0;index<file->object_count;++index){auto& object=*objects[index];if(!(object.flags&1))continue;i32 running=0;
+    for(i32 index=0;index<file->object_count;++index){auto& object=*this->object(index);if(!(object.flags&1))continue;i32 running=0;
         for(auto* primitive=object.primitives();primitive->type>=0;primitive=primitive->next()){auto& vm=object_animations[primitive->animation];environment.update_animation(vm);if(vm.instruction)++running;}
         if(!running)object.flags&=~1u;
     }return 0;
@@ -63,7 +63,7 @@ i32 Stage::update(StageEnvironment& environment){
 // 0x404450. Each primitive receives its stable animation-array index.
 void Stage::restart(StageEnvironment& environment){
     update_entry->flags|=2;draw_entry->flags|=2;foreground_entry->flags|=2;i32 animation=0;
-    for(i32 index=0;index<file->object_count;++index){auto& object=*objects[index];object.flags=1;for(auto* primitive=object.primitives();primitive->type>=0;primitive=primitive->next()){
+    for(i32 index=0;index<file->object_count;++index){auto& object=*this->object(index);object.flags=1;for(auto* primitive=object.primitives();primitive->type>=0;primitive=primitive->next()){
         environment.initialize_animation(*animation_file,object_animations[animation],primitive->script);primitive->animation=static_cast<std::int16_t>(animation++);
     }}instruction=script_begin;
 }

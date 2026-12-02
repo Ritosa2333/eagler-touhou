@@ -32,8 +32,8 @@ bool touch_stage(Netplay::RollbackJournal& journal,Stage* stage){
         const auto count=static_cast<std::size_t>(stage->file->primitive_count);
         if(!journal.Touch(stage->object_animations,count*sizeof(AnmVm)))return false;
     }
-    if(stage->objects&&stage->file)for(i32 i=0;i<stage->file->object_count;++i)
-        if(stage->objects[i]&&!touch(journal,stage->objects[i]->flags))return false;
+    if(stage->object_offsets&&stage->file)for(i32 i=0;i<stage->file->object_count;++i)
+        if(stage->object(i)&&!touch(journal,stage->object(i)->flags))return false;
     return true;
 }
 
