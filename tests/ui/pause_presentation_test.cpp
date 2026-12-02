@@ -362,6 +362,8 @@ TEST(focus_ring_script22_freeze_is_owned_by_stage_presentation_not_run_pause) {
     CHECK(focus_child != nullptr);
     if (!focus_child) return;
     CHECK_EQ(focus_child->source_script, 21);
+    CHECK_EQ(focus_root->visual.layer, 12);
+    CHECK_EQ(focus_child->visual.layer, 16);
     CHECK(focus_child->pre_tick != nullptr);
 
     const u32 bare = manager.create(8, 22, 12, 0, {40, 300, 0});

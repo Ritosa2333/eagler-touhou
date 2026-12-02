@@ -27,4 +27,19 @@ TEST(float_to_integer_stack_reads_and_store_truncate_toward_zero) {
         CHECK_EQ(popped, expected);
     }
 }
+TEST(circle_position_wraps_the_angle_before_projecting_the_radius) {
+    EclContext context;
+    std::vector<u8> code;
+    th13test::emit(code, 0, 81, 3, 255, 0, {0, float_to_bits(4.f), 0x4059ea86u, 0xc288d92bu});
+    th13test::emit(code, 100, 0, 0, 255, 0, {});
+    CHECK(context.bind_code(code.data(), u32(code.size()), 0));
+    context.stack_pointer = 32;
+    CHECK_EQ(context.step(1), 0);
+    u32 x = 0, y = 0;
+    std::memcpy(&x, context.stack.data(), sizeof x);
+    std::memcpy(&y, context.stack.data() + sizeof x, sizeof y);
+    CHECK_EQ(x, 0x42842160u);
+    CHECK_EQ(y, 0x418e7e5bu);
+}
+
 int main() { return th13test::run_all("ecl-float-integer"); }

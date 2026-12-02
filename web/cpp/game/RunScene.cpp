@@ -799,12 +799,13 @@ bool RunScene::prepare_transition(i32 bank, const std::string& name) {
     std::vector<u8> bytes;
     if (!host.read_asset(name, bytes) || !scenery->file.open(bytes.data(), u32(bytes.size())))
         return fail("Next stage STD load failed");
-    if (!host.preload_scenery_animation(bank, scenery->file.animation_name) || !scenery->initialize(animations, bank))
+    if (!host.preload_scenery_animation(bank, scenery->file.animation_name))
         return fail("Next stage scenery load failed");
     return true;
 }
 
 bool RunScene::start_transition() {
+    if (scenery && !scenery->ready() && !scenery->initialize(animations, scenery_bank)) return fail(scenery->error);
     if (progress.high_score < score_state.score) progress.high_score = score_state.score;
     if (!hud.finish_stage_clear()) return fail(hud.error);
     if (previous_scenery) previous_scenery->begin_exit();

@@ -1,4 +1,5 @@
 #include "EclContext.hpp"
+#include "StageMath.hpp"
 
 #include <cmath>
 #include <cstring>
@@ -410,9 +411,9 @@ int EclContext::step(float elapsed) {
                 break;
             }
             case Op::CirclePos: {
-                const float angle = float_arg(2), radius = float_arg(3);
-                const float x = float(std::cos(double(angle)) * double(radius));
-                const float y = float(std::sin(double(angle)) * double(radius));
+                const float angle = wrap_angle(float_arg(2)), radius = float_arg(3);
+                float x, y;
+                polar_xy(angle, radius, x, y);
                 store_float(0, x);
                 store_float(1, y);
                 adjust = true;
