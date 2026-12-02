@@ -624,6 +624,13 @@ function maybeDeleteRun(room, runId, run) {
     publishExpiredLobbySeats(room);
     return;
   }
+  // The Launcher still owns a run while its players load their runtimes.
+  // Expiring spectator admission must not retire that pending start.
+  if (!run.route && !run.ended && room.lobby.phase === 'starting' &&
+      String(room.lobby.startSerial) === String(runId) &&
+      run.lobbyClientIds?.every((id, player) => room.lobby.seats[player]?.clientId === id &&
+        (room.lobbyClients.has(id) || room.lobbyDisconnectTimers.has(id))) &&
+      !run.lobbyClientIds.every(id => run.returnedLobbyClients.has(id))) return;
   if (run.routeTimer) clearTimeout(run.routeTimer);
   if (run.spectatorGraceTimer) clearTimeout(run.spectatorGraceTimer);
   run.swarmSurvey?.close();
@@ -878,13 +885,13 @@ function acceptCooperativeSpectatorPayload(roomId, runId, room, run, payload) {
 }
 
 function maybeDeleteRoom(roomId, room) {
+  for (const [runId, run] of room.runs) maybeDeleteRun(room, runId, run);
   if (
     room.clients.size === 0 &&
     room.lobbyClients.size === 0 &&
     room.lobbyDisconnectTimers.size === 0 &&
     rooms.get(roomId) === room
   ) {
-    for (const [runId, run] of room.runs) maybeDeleteRun(room, runId, run);
     if (room.runs.size) return;
     lobbyBroadcaster.clear(room);
     listenTogether?.close(room);
@@ -2193,7 +2200,10 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       run.returnedLobbyClients.add(clientId);
       // Logical return is independent of the transports that still echo the
       // final input ACK and serve completed history to slower spectators.
-      if (run.lobbyClientIds.every(id => run.returnedLobbyClients.has(id))) resetLobbyAfterRun(room);
+      if (run.lobbyClientIds.every(id => run.returnedLobbyClients.has(id))) {
+        resetLobbyAfterRun(room);
+        maybeDeleteRun(room, String(message.serial), run);
+      }
       return;
     }
     if (message.type === 'switch-product') {

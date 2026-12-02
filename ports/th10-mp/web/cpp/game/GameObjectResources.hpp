@@ -9,7 +9,9 @@ struct GameEffects {
     AnmFile* animations;
     u32 reserved_014;
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(sizeof(GameEffects)==0x18 && sizeof(Bomb)==0x48 && sizeof(ItemManager)==0x21cec0);
+#endif
 enum class GameObjectKind { Items,Bomb,Effects };
 struct GameObjectResourceEnvironment {
     ItemManager** items;

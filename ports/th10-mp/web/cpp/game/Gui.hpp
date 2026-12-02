@@ -39,8 +39,10 @@ struct Gui {
     i32 update(GuiFrameEnvironment& environment);
     i32 draw(GuiDrawEnvironment& environment);
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(sizeof(Gui)==0x9ed0&&offsetof(Gui,enemy_marker)==0x9a48);
 static_assert(offsetof(Gui,bonus_digits)==0x9df4&&offsetof(Gui,dialogue)==0x9eb8);
+#endif
 struct GuiAnimationEnvironment {
     AnmRegistry* registry;
     virtual u32 create(AnmFile& file,i32 script)=0;

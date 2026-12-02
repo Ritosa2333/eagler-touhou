@@ -15,7 +15,9 @@ struct ScorePopup {
     Timer age{0,0,0,nullptr,0};u32 reserved30=0,reserved34=0;u8 active=0,length=0,reserved3a[6]{};
 #endif
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(sizeof(ScorePopup)==(kPortTitle==14?0x48:0x40));
+#endif
 struct ScoreGlyph {i32 sprite;float x,y;u32 color;};
 // Original score effects 438440/438020/4380d0. Ten rotating slots;
 // the native update and draw iterate all thirteen reserved slots.

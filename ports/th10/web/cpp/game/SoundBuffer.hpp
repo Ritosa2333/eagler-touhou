@@ -27,7 +27,9 @@ struct SoundBuffer {
     static void advance_fades(SoundBuffer** current,SoundBufferEnvironment& environment);
     i32 advance_fade(i32 mode,SoundBufferEnvironment& environment);
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(sizeof(SoundBuffer)==0x34&&offsetof(SoundBuffer,fade_mode)==0x1c);
+#endif
 struct SoundBufferEnvironment {
     const i32* music_volume;
     WaveEnvironment* waves;

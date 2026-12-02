@@ -105,6 +105,9 @@ bool NetplayRuntime::InitialInputsReady()const{
 }
 bool NetplayRuntime::Pump(bool ready,bool capture_follows){
     if(!network_)return error_.empty();now_ms_=clock_us()/1000;
+#ifdef TH11_NATIVE_ROOM
+    transport_.Pump();
+#endif
     if(spectator_&&!local_results_)return DrainSpectator();
     DrainPublicationTail();
     if(local_results_){
@@ -378,6 +381,13 @@ bool NetplayRuntime::Finish(bool restarting,bool local_results){
     PublishConfirmedSpectatorFrames();
     FreezePublicationTail(restarting);
     local_results_=local_results;retired_=true;return true;
+}
+void NetplayRuntime::ShareSpectatorReplay(const std::vector<std::uint8_t>& bytes){
+#ifdef TH11_NATIVE_ROOM
+    transport_.ShareSpectatorReplay(bytes.data(),bytes.size(),false);
+#else
+    Netplay::BrowserPeerTransport::ShareSpectatorReplay(bytes.data(),bytes.size());
+#endif
 }
 bool NetplayRuntime::BeginNextRun(std::uint32_t seed){
     if(!retired_||ReadOnly()||seed>65535||generation_==0xffffffffu)return Fail("Invalid TH11 next generation");

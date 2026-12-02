@@ -46,9 +46,11 @@ struct ApplicationState {
     i32 transition(ApplicationEnvironment& environment);
     static void shutdown_screens(ApplicationEnvironment& environment);
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(offsetof(ApplicationState,loading_animations)==0x3c8&&offsetof(ApplicationState,resource_loader)==0x62c);
 static_assert(offsetof(ApplicationState,world_camera)==0x154&&offsetof(ApplicationState,ui_camera)==0x26c&&offsetof(ApplicationState,active_camera)==0x384);
 static_assert(offsetof(ApplicationState,critical_sections)==0x64c&&offsetof(ApplicationState,loading_state)==0x6fc&&sizeof(ApplicationState)==0x784);
+#endif
 struct ApplicationEnvironment : BackgroundThreadEnvironment {
     GameEconomy* game;
     GameSession** current_game;

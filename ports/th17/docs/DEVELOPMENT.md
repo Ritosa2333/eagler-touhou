@@ -2,6 +2,10 @@
 
 [开发入口](../README.md) · [适配表](../ADAPTATION.md) · [Runtime 契约](../../../launcher/docs/GAME_ADAPTER_CONTRACT.md)
 
+## 原生多架构构建
+
+在作品源码目录运行 `cmake --preset native` 和 `cmake --build --preset native` 构建桌面宿主。使用 `cmake --list-presets` 查看当前系统的目标架构。工具链、多人依赖、录像布局测试与 CP932 字表生成见[原生目标与数据布局](../../../docs/adaptation/build.md#原生目标与数据布局)。
+
 ## 构建
 
 使用 Node.js 22.18 以上、Python 3、Emscripten 6.0.9。编译默认读取仓库 `common/` 的键盘与手柄边界，在每次原生模拟采样时消费 Host 映射。TH17 的渲染、原版帧节奏与触控运动轨迹保留本作实现。
@@ -33,6 +37,23 @@ node launcher/scripts/prepare-th17-content.mjs --original=/path/to/original --ou
 ```
 
 该入口生成原版 archive、18 首 OGG 及来源记录；编码与共用 Host 的固定 OGG 基线核对。已准备的内容可由 Host 的 `assets-ogg` 输入使用。单个 `th17.dat` 也可通过共用启动器的原版文件导入流程安装。
+
+<a id="windows-原生构建"></a>
+
+## 原生构建
+
+用 C++17 工具链和 CMake 3.27 及以上配置 `ports/th17`。SDL 3.2 及以上、SDL_ttf 与 GLES 通过 CMake 包接入。自备 GLES SDK 时，`TH17_GLES_ROOT` 指向包含 `include` 和目标架构库目录的根目录，共用组件从实际编译器识别架构。Windows 与 Linux x64 的构建和运行范围见[平台记录](../../../archive/native-platform-audit-20261130/README.md#th17-原生平台接入)。
+
+```powershell
+cmake -S ports/th17 -B build/th17 -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=SDL_SDK -DTH17_GLES_ROOT=GLES_SDK
+cmake --build build/th17
+cmake --install build/th17 --prefix PACKAGE --component NativeRuntime
+PACKAGE/bin/th17 --data-dir ASSETS --save-dir PROFILE --font FONT --font-map CP932 --unifont UNIFONT --replay FILE --uncapped --frame-times FRAMES.csv
+```
+
+Windows 程序名为 `th17.exe`，按[运行目录约定](../../../docs/adaptation/build.md#windows-运行目录)安装配套 DLL。Linux 安装可执行文件，依赖由目标系统提供。资源目录使用上文准备的 `th17.data` 和 `music/`，字体通过命令行提供，也可放在资源目录的 `fonts/msgothic.ttc`、`fonts/cp932.bin` 与 `unifont.otf`。Windows 默认另查系统字体目录。
+
+拖入录像可播放，F9 回标题。`--replay` 可与 `--stage N` 搭配。回放默认按 60 Hz 推进，`--uncapped` 取消帧间等待。桌面默认 1 倍渲染，`--render-scale 2` 启用 2 倍。thprac 界面使用 Web 发行构建。
 
 ## thcrap 语言包
 

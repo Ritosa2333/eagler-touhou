@@ -140,6 +140,6 @@ void AppStatistics::draw_rate(CommonResources& common,const Vec3& position,float
         common.color=rate<30?0xff5050ff:rate<40?0xffa0a0ff:0xffffffff;
     }
 #endif
-    char output[512];const double value=rate;u32 bits[2];std::memcpy(bits,&value,8);format_text(output,sizeof(output),"%2.1ffps",bits,2);Vec3 adjusted=position;const auto length=std::strlen(output);if(length>7)adjusted.x-=float((length-7)*7);common.queue(output,adjusted,false);common.mark_small();
+    char output[512];const double value=rate;u32 bits[2];std::memcpy(bits,&value,8);format_text_words(output,sizeof(output),"%2.1ffps",bits,2);Vec3 adjusted=position;const auto length=std::strlen(output);if(length>7)adjusted.x-=float((length-7)*7);common.queue(output,adjusted,false);common.mark_small();
 }
 }

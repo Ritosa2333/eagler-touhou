@@ -1,0 +1,3937 @@
+{
+  "recordedAt": "2026-11-30T21:00:33.286034+00:00",
+  "mainCommit": "27c75b9c47a24e720e5ab49b55bad70bf107b5bd",
+  "sourceIdentity": {
+    "algorithm": "SHA-256 after CRLF to LF normalization",
+    "files": {
+      "common/cmake/NativeRuntime.cmake": "eaee81bba5e89fc809eec6bbd6417fadb7d7700bcfcac8a5e47eabc29ea983a8",
+      "common/cmake/NativeRuntimeInstall.cmake.in": "67408694e938f82d29cab9e825bf0c0ff39c06f4af9fb672ef596fa1e13c89a6",
+      "common/include/eagler/presentation/SdlLinkedGles.hpp": "d47e0bab6e40e2657a772c83140725c509e03c7d3c53d305166f59846dfc66dc",
+      "ports/th08-mp/CMakeLists.txt": "885f982aecbab64ea69018597dfbbebdee9e9fb2fd8259f78d5a06d60c4a9f0a",
+      "ports/th08-mp/web/sdl-runtime/multiplayer-host.mjs": "f45f2fc3709f4c18caeefeab9d79f4e8e9bb92da0986e59bd8621c7b077db355",
+      "ports/th08/CMakeLists.txt": "6876e29640895f819facb09e7fc68afe405224b338e086e8f1dc516f8fe78d0b",
+      "ports/th09/CMakeLists.txt": "1ad674b621e8ba6dafab5371a33d50040798bacb952af06992e610c50ef15d0d",
+      "ports/th10-mp/CMakeLists.txt": "2f53db4186f8179fe23bed89c6aea8add6193f0d99255da23c014e5e23468e2e",
+      "ports/th10/CMakeLists.txt": "b6b1bb44c296a9160ab8199657729279f15c6cfabee35872c01e83c8a6caf86c",
+      "ports/th11-mp/CMakeLists.txt": "1ef5680752a67df4f02dc2af204f99af3bc76043533a57c92e565e4f19fd3e1b",
+      "ports/th11-mp/web/sdl-runtime/multiplayer.mjs": "a620df82e31cbbab5eca0f1d9bb5320c3fb050d9a93164879fe83d7c2f61ef03",
+      "ports/th11/CMakeLists.txt": "bedfaebdb3a22dca3f1764f5c74403e8dc26c7459091967aa2253311e6d34b4a",
+      "ports/th12-mp/CMakeLists.txt": "e8e6ba7ff9e84a66dd31793ba49f8cfbde23523744344b73cf481f9c45e30023",
+      "ports/th12-mp/portable/sdl/Host.cmake": "4ecfcf2fd3dc6ad5ac051e47163cbe29a77957b3b12a92e90807dbbcc636de4f",
+      "ports/th12/CMakeLists.txt": "67f3c0077c3f2b58b78c947aebea36ce89489097ce37f530479fa8035defe733",
+      "ports/th12/portable/sdl/Host.cmake": "4ecfcf2fd3dc6ad5ac051e47163cbe29a77957b3b12a92e90807dbbcc636de4f",
+      "ports/th13-mp/CMakeLists.txt": "b31ef6af01ef463e886589c21f0ee408377e382b558b1fd6c39cfa306ff58757",
+      "ports/th13/CMakeLists.txt": "954163ed3a6cb68d9e2256869936b08acf4c2ad7d08c79c9f319e3302c3594e5",
+      "ports/th14-mp/CMakeLists.txt": "4575b9f55d2bbac0b75da03e45f17d033cf183f5f166de3f68b4c88e50562c9d",
+      "ports/th14/CMakeLists.txt": "41b14d9ffac9c5a62a0517f2d33e4e75c10144305dcf94b17128e74daca91209",
+      "ports/th15-mp/CMakeLists.txt": "f68d9a0f8c40ed850c1d3c9d307df341d80c25a5847c2cb66fb777fbb6c687af",
+      "ports/th15/CMakeLists.txt": "322f334286e922f81b0255cb589205ce64095e63d8134a1a0f369ffcf1b3c25e",
+      "ports/th17-mp/CMakeLists.txt": "0b544f8f7facc4bf8d2f68e9ecde4a400b823b25c0edaf9b0e3b4353f7c366c7",
+      "ports/th17-mp/desktop/Host.hpp": "373397967da32738187c57fdbfd1ec91c63a77cea10c38e2bfde6811cdd50df5",
+      "ports/th17-mp/desktop/Main.cpp": "ede0cf1373bcd9db96f482274d53e90307412a7e38ae1fb942a1c50ba72237db",
+      "ports/th17-mp/web/cpp/sdl/BrowserRuntime.cpp": "4d7b51a77bc457d1a56846d5e07aff84fe02dd973d2d7ebb3b558941aee10a63",
+      "ports/th17-mp/web/sdl-runtime/shell.mjs": "a55f893d3cbf2d5160fb8dd6b8e7309cd43f5b1a177c082e598e5fb5617bad54",
+      "ports/th17/CMakeLists.txt": "b7b952df5f6b1add66ecf1c90ad1e48039f2668cd2d92b4b5c2d2043cca7d5a0",
+      "services/relay/src/netplay-relay.mjs": "c6300e823b014727dece890a72b918ef5bfcf7eda7a654162b297e727574f788"
+    }
+  },
+  "scope": "Runtime installation shared by all 17 current Windows candidates; native th17 multiplayer replay pacing and completion aligned with the existing th15 contract.",
+  "architectureCounts": {
+    "x86": 8,
+    "x64": 9
+  },
+  "packages": [
+    {
+      "game": "th08",
+      "architecture": "x64",
+      "executableSha256": "d1a295789e18111f102477648f8a8f84f769423cec9279c9c0d0dcd6aaf73018",
+      "beforeAfterExecutableEqual": true,
+      "executableName": "th08.exe",
+      "files": [
+        {
+          "name": "libEGL.dll",
+          "sha256": "9c1cc55f2023e724e863a040aaea718ebaf471157c77010aec0b8c49785ec710",
+          "bytes": 495104,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "libgcc_s_seh-1.dll",
+          "sha256": "c658c94c8d59c50e77a4b3b790d595daedc5422e87170dd2609bed3e733a4000",
+          "bytes": 151364,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "libGLESv2.dll",
+          "sha256": "7e98b68c93f8b12f4c38084abad532f3396367e9dddc13fa876e25ff17b8410c",
+          "bytes": 7885312,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "libstdc++-6.dll",
+          "sha256": "5d882e4aa81b640c169ac08c81eaaff7474d03667ab4fa0db7d618fa64f43200",
+          "bytes": 2463202,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "libwinpthread-1.dll",
+          "sha256": "3429b91560b1d528a03ee7952af24c77bcbe90b957c35b523b4a8e4ffd68e7ff",
+          "bytes": 63678,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "SDL3.dll",
+          "sha256": "203b60e3d21cd295f03247b13278dc7909f295444e6dc6c65aa8be4f1001b2b7",
+          "bytes": 5733956,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "SDL3_ttf.dll",
+          "sha256": "0f9f1221c2df15db16d5428ae13ff2e5d36b5e8e36ba81aa66115d7d51fbe5b2",
+          "bytes": 1148571,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "th08.exe",
+          "sha256": "d1a295789e18111f102477648f8a8f84f769423cec9279c9c0d0dcd6aaf73018",
+          "bytes": 5268225,
+          "peMachine": "0x8664"
+        }
+      ],
+      "customOpenSslRuntimeDirectory": false
+    },
+    {
+      "game": "th08-mp",
+      "architecture": "x64",
+      "executableSha256": "11c078baed154881285678d32feec2d0398e375767878fe7c01be797116cc59a",
+      "beforeAfterExecutableEqual": true,
+      "executableName": "th08-mp.exe",
+      "files": [
+        {
+          "name": "libcrypto-3-x64.dll",
+          "sha256": "aa1395636511f373c780da484f92ece868a4b0eaaa5f259d14301b397968b36d",
+          "bytes": 5817881,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "libEGL.dll",
+          "sha256": "9c1cc55f2023e724e863a040aaea718ebaf471157c77010aec0b8c49785ec710",
+          "bytes": 495104,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "libgcc_s_seh-1.dll",
+          "sha256": "c658c94c8d59c50e77a4b3b790d595daedc5422e87170dd2609bed3e733a4000",
+          "bytes": 151364,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "libGLESv2.dll",
+          "sha256": "7e98b68c93f8b12f4c38084abad532f3396367e9dddc13fa876e25ff17b8410c",
+          "bytes": 7885312,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "libssl-3-x64.dll",
+          "sha256": "2469f3ce9e9be7c244c59c6831234a64359b1c94c05793c7ac089154feeae03c",
+          "bytes": 1057922,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "libstdc++-6.dll",
+          "sha256": "5d882e4aa81b640c169ac08c81eaaff7474d03667ab4fa0db7d618fa64f43200",
+          "bytes": 2463202,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "libwinpthread-1.dll",
+          "sha256": "3429b91560b1d528a03ee7952af24c77bcbe90b957c35b523b4a8e4ffd68e7ff",
+          "bytes": 63678,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "SDL3.dll",
+          "sha256": "203b60e3d21cd295f03247b13278dc7909f295444e6dc6c65aa8be4f1001b2b7",
+          "bytes": 5733956,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "SDL3_ttf.dll",
+          "sha256": "0f9f1221c2df15db16d5428ae13ff2e5d36b5e8e36ba81aa66115d7d51fbe5b2",
+          "bytes": 1148571,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "th08-mp.exe",
+          "sha256": "11c078baed154881285678d32feec2d0398e375767878fe7c01be797116cc59a",
+          "bytes": 10499548,
+          "peMachine": "0x8664"
+        }
+      ],
+      "customOpenSslRuntimeDirectory": false
+    },
+    {
+      "game": "th09",
+      "architecture": "x64",
+      "executableSha256": "e456354c5e41924165f5369dff6a156ee813f3c331f5c0fe6a71f09ddcd50a1f",
+      "beforeAfterExecutableEqual": true,
+      "executableName": "th09.exe",
+      "files": [
+        {
+          "name": "libcrypto-3-x64.dll",
+          "sha256": "aa1395636511f373c780da484f92ece868a4b0eaaa5f259d14301b397968b36d",
+          "bytes": 5817881,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "libEGL.dll",
+          "sha256": "9c1cc55f2023e724e863a040aaea718ebaf471157c77010aec0b8c49785ec710",
+          "bytes": 495104,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "libgcc_s_seh-1.dll",
+          "sha256": "c658c94c8d59c50e77a4b3b790d595daedc5422e87170dd2609bed3e733a4000",
+          "bytes": 151364,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "libGLESv2.dll",
+          "sha256": "7e98b68c93f8b12f4c38084abad532f3396367e9dddc13fa876e25ff17b8410c",
+          "bytes": 7885312,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "libssl-3-x64.dll",
+          "sha256": "2469f3ce9e9be7c244c59c6831234a64359b1c94c05793c7ac089154feeae03c",
+          "bytes": 1057922,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "libstdc++-6.dll",
+          "sha256": "5d882e4aa81b640c169ac08c81eaaff7474d03667ab4fa0db7d618fa64f43200",
+          "bytes": 2463202,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "libwinpthread-1.dll",
+          "sha256": "3429b91560b1d528a03ee7952af24c77bcbe90b957c35b523b4a8e4ffd68e7ff",
+          "bytes": 63678,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "LICENSE-ENet.txt",
+          "sha256": "a29cd246638974da7c6edf423a0a69d4a6f7d759940b7cfa9a2bc3442ac3834c",
+          "bytes": 1060,
+          "peMachine": null
+        },
+        {
+          "name": "SDL3.dll",
+          "sha256": "203b60e3d21cd295f03247b13278dc7909f295444e6dc6c65aa8be4f1001b2b7",
+          "bytes": 5733956,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "SDL3_ttf.dll",
+          "sha256": "0f9f1221c2df15db16d5428ae13ff2e5d36b5e8e36ba81aa66115d7d51fbe5b2",
+          "bytes": 1148571,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "th09.exe",
+          "sha256": "e456354c5e41924165f5369dff6a156ee813f3c331f5c0fe6a71f09ddcd50a1f",
+          "bytes": 13141906,
+          "peMachine": "0x8664"
+        }
+      ],
+      "customOpenSslRuntimeDirectory": false
+    },
+    {
+      "game": "th10",
+      "architecture": "x86",
+      "executableSha256": "96bfb6512065749afbf348602b9c83f16932cdda2e0cff6d4900c2463bdf5675",
+      "beforeAfterExecutableEqual": true,
+      "executableName": "th10.exe",
+      "files": [
+        {
+          "name": "libEGL.dll",
+          "sha256": "7762eac42c44c00b05caa8ec1db621498ffe74dd454716f30e65153aa8b6ae53",
+          "bytes": 387072,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "libgcc_s_dw2-1.dll",
+          "sha256": "c641bcea4220a090850fb87c34a97cd50d6eeef61a4e3a88e1da265f568760ed",
+          "bytes": 203266,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "libGLESv2.dll",
+          "sha256": "4c7b6ccf7d3d3f9db1f5f303fa6764be4fce2b2a2cb7243af4e87e7f86648ab0",
+          "bytes": 7086592,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "libstdc++-6.dll",
+          "sha256": "a1fc0f8892581f71e40cccd028f455c3b536de53479f0305603167b01946f367",
+          "bytes": 2832877,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "libwinpthread-1.dll",
+          "sha256": "49683505d06e4874e84db5be17c4142a1c130eb6f5c7c2391645729c9c392861",
+          "bytes": 82352,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "SDL3.dll",
+          "sha256": "5dd1117a25f184eb3b264faf1d47eb7922e3c0df9e67e991223ed5ed7adfdd20",
+          "bytes": 5872354,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "SDL3_ttf.dll",
+          "sha256": "91efe4946bbb0182dc4c2c8e0b0f54e1f1ac3f8a4f3fe2201b087fc7600e6f53",
+          "bytes": 1208653,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "th10.exe",
+          "sha256": "96bfb6512065749afbf348602b9c83f16932cdda2e0cff6d4900c2463bdf5675",
+          "bytes": 5146805,
+          "peMachine": "0x14c"
+        }
+      ],
+      "customOpenSslRuntimeDirectory": true
+    },
+    {
+      "game": "th10-mp",
+      "architecture": "x86",
+      "executableSha256": "fdd66f422f9245c799eb95164485bde907f3369c92b12d693f4093390cfd7821",
+      "beforeAfterExecutableEqual": true,
+      "executableName": "th10-mp.exe",
+      "files": [
+        {
+          "name": "libcrypto-3.dll",
+          "sha256": "9c5089da5eac25b14a3aa1badfcad727c4dd1bbcd56546fe0a193a2424261bc0",
+          "bytes": 5133862,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "libEGL.dll",
+          "sha256": "7762eac42c44c00b05caa8ec1db621498ffe74dd454716f30e65153aa8b6ae53",
+          "bytes": 387072,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "libgcc_s_dw2-1.dll",
+          "sha256": "c641bcea4220a090850fb87c34a97cd50d6eeef61a4e3a88e1da265f568760ed",
+          "bytes": 203266,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "libGLESv2.dll",
+          "sha256": "4c7b6ccf7d3d3f9db1f5f303fa6764be4fce2b2a2cb7243af4e87e7f86648ab0",
+          "bytes": 7086592,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "libssl-3.dll",
+          "sha256": "b4d94c521a42b17840c9f13c75f0c7752ea85c3d70cb4f49d676e227eed52e27",
+          "bytes": 1159941,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "libstdc++-6.dll",
+          "sha256": "a1fc0f8892581f71e40cccd028f455c3b536de53479f0305603167b01946f367",
+          "bytes": 2832877,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "libwinpthread-1.dll",
+          "sha256": "49683505d06e4874e84db5be17c4142a1c130eb6f5c7c2391645729c9c392861",
+          "bytes": 82352,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "SDL3.dll",
+          "sha256": "5dd1117a25f184eb3b264faf1d47eb7922e3c0df9e67e991223ed5ed7adfdd20",
+          "bytes": 5872354,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "SDL3_ttf.dll",
+          "sha256": "91efe4946bbb0182dc4c2c8e0b0f54e1f1ac3f8a4f3fe2201b087fc7600e6f53",
+          "bytes": 1208653,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "th10-mp.exe",
+          "sha256": "fdd66f422f9245c799eb95164485bde907f3369c92b12d693f4093390cfd7821",
+          "bytes": 11040846,
+          "peMachine": "0x14c"
+        }
+      ],
+      "customOpenSslRuntimeDirectory": true
+    },
+    {
+      "game": "th11",
+      "architecture": "x86",
+      "executableSha256": "1eccfccfee8a27025f7aedfe19a1f9f1fe2cebb29d0e96f6bf6b550346854a4c",
+      "beforeAfterExecutableEqual": true,
+      "executableName": "th11.exe",
+      "files": [
+        {
+          "name": "libEGL.dll",
+          "sha256": "7762eac42c44c00b05caa8ec1db621498ffe74dd454716f30e65153aa8b6ae53",
+          "bytes": 387072,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "libgcc_s_dw2-1.dll",
+          "sha256": "c641bcea4220a090850fb87c34a97cd50d6eeef61a4e3a88e1da265f568760ed",
+          "bytes": 203266,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "libGLESv2.dll",
+          "sha256": "4c7b6ccf7d3d3f9db1f5f303fa6764be4fce2b2a2cb7243af4e87e7f86648ab0",
+          "bytes": 7086592,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "libstdc++-6.dll",
+          "sha256": "a1fc0f8892581f71e40cccd028f455c3b536de53479f0305603167b01946f367",
+          "bytes": 2832877,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "libwinpthread-1.dll",
+          "sha256": "49683505d06e4874e84db5be17c4142a1c130eb6f5c7c2391645729c9c392861",
+          "bytes": 82352,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "SDL3.dll",
+          "sha256": "5dd1117a25f184eb3b264faf1d47eb7922e3c0df9e67e991223ed5ed7adfdd20",
+          "bytes": 5872354,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "SDL3_ttf.dll",
+          "sha256": "91efe4946bbb0182dc4c2c8e0b0f54e1f1ac3f8a4f3fe2201b087fc7600e6f53",
+          "bytes": 1208653,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "th11.exe",
+          "sha256": "1eccfccfee8a27025f7aedfe19a1f9f1fe2cebb29d0e96f6bf6b550346854a4c",
+          "bytes": 4617546,
+          "peMachine": "0x14c"
+        }
+      ],
+      "customOpenSslRuntimeDirectory": true
+    },
+    {
+      "game": "th11-mp",
+      "architecture": "x86",
+      "executableSha256": "f23675f67f79f9ad46062b2d9631c1a494181194c7fc285c10b59c6e04f0f1fc",
+      "beforeAfterExecutableEqual": true,
+      "executableName": "th11-mp.exe",
+      "files": [
+        {
+          "name": "libcrypto-3.dll",
+          "sha256": "9c5089da5eac25b14a3aa1badfcad727c4dd1bbcd56546fe0a193a2424261bc0",
+          "bytes": 5133862,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "libEGL.dll",
+          "sha256": "7762eac42c44c00b05caa8ec1db621498ffe74dd454716f30e65153aa8b6ae53",
+          "bytes": 387072,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "libgcc_s_dw2-1.dll",
+          "sha256": "c641bcea4220a090850fb87c34a97cd50d6eeef61a4e3a88e1da265f568760ed",
+          "bytes": 203266,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "libGLESv2.dll",
+          "sha256": "4c7b6ccf7d3d3f9db1f5f303fa6764be4fce2b2a2cb7243af4e87e7f86648ab0",
+          "bytes": 7086592,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "libssl-3.dll",
+          "sha256": "b4d94c521a42b17840c9f13c75f0c7752ea85c3d70cb4f49d676e227eed52e27",
+          "bytes": 1159941,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "libstdc++-6.dll",
+          "sha256": "a1fc0f8892581f71e40cccd028f455c3b536de53479f0305603167b01946f367",
+          "bytes": 2832877,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "libwinpthread-1.dll",
+          "sha256": "49683505d06e4874e84db5be17c4142a1c130eb6f5c7c2391645729c9c392861",
+          "bytes": 82352,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "SDL3.dll",
+          "sha256": "5dd1117a25f184eb3b264faf1d47eb7922e3c0df9e67e991223ed5ed7adfdd20",
+          "bytes": 5872354,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "SDL3_ttf.dll",
+          "sha256": "91efe4946bbb0182dc4c2c8e0b0f54e1f1ac3f8a4f3fe2201b087fc7600e6f53",
+          "bytes": 1208653,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "th11-mp.exe",
+          "sha256": "f23675f67f79f9ad46062b2d9631c1a494181194c7fc285c10b59c6e04f0f1fc",
+          "bytes": 10404505,
+          "peMachine": "0x14c"
+        }
+      ],
+      "customOpenSslRuntimeDirectory": true
+    },
+    {
+      "game": "th12",
+      "architecture": "x64",
+      "executableSha256": "3f646de0994daeefc065881a2e7b3fafc96734c1007bc3a3d94f4018df72a79a",
+      "beforeExecutableSha256": "3f646de0994daeefc065881a2e7b3fafc96734c1007bc3a3d94f4018df72a79a",
+      "beforeAfterExecutableEqual": true,
+      "executableName": "touhou12.exe",
+      "files": [
+        {
+          "name": "libEGL.dll",
+          "sha256": "9c1cc55f2023e724e863a040aaea718ebaf471157c77010aec0b8c49785ec710",
+          "bytes": 495104,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "libgcc_s_seh-1.dll",
+          "sha256": "c658c94c8d59c50e77a4b3b790d595daedc5422e87170dd2609bed3e733a4000",
+          "bytes": 151364,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "libGLESv2.dll",
+          "sha256": "7e98b68c93f8b12f4c38084abad532f3396367e9dddc13fa876e25ff17b8410c",
+          "bytes": 7885312,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "libstdc++-6.dll",
+          "sha256": "5d882e4aa81b640c169ac08c81eaaff7474d03667ab4fa0db7d618fa64f43200",
+          "bytes": 2463202,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "libwinpthread-1.dll",
+          "sha256": "3429b91560b1d528a03ee7952af24c77bcbe90b957c35b523b4a8e4ffd68e7ff",
+          "bytes": 63678,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "SDL3.dll",
+          "sha256": "203b60e3d21cd295f03247b13278dc7909f295444e6dc6c65aa8be4f1001b2b7",
+          "bytes": 5733956,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "touhou12.exe",
+          "sha256": "3f646de0994daeefc065881a2e7b3fafc96734c1007bc3a3d94f4018df72a79a",
+          "bytes": 5199670,
+          "peMachine": "0x8664"
+        }
+      ],
+      "customOpenSslRuntimeDirectory": false
+    },
+    {
+      "game": "th12-mp",
+      "architecture": "x64",
+      "executableSha256": "d2139a65ca51223996c2dd6104452658b09e1ef8ba71924a72fda43658d12957",
+      "beforeExecutableSha256": "d2139a65ca51223996c2dd6104452658b09e1ef8ba71924a72fda43658d12957",
+      "beforeAfterExecutableEqual": true,
+      "executableName": "touhou12.exe",
+      "files": [
+        {
+          "name": "libcrypto-3-x64.dll",
+          "sha256": "aa1395636511f373c780da484f92ece868a4b0eaaa5f259d14301b397968b36d",
+          "bytes": 5817881,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "libEGL.dll",
+          "sha256": "9c1cc55f2023e724e863a040aaea718ebaf471157c77010aec0b8c49785ec710",
+          "bytes": 495104,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "libgcc_s_seh-1.dll",
+          "sha256": "c658c94c8d59c50e77a4b3b790d595daedc5422e87170dd2609bed3e733a4000",
+          "bytes": 151364,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "libGLESv2.dll",
+          "sha256": "7e98b68c93f8b12f4c38084abad532f3396367e9dddc13fa876e25ff17b8410c",
+          "bytes": 7885312,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "libssl-3-x64.dll",
+          "sha256": "2469f3ce9e9be7c244c59c6831234a64359b1c94c05793c7ac089154feeae03c",
+          "bytes": 1057922,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "libstdc++-6.dll",
+          "sha256": "5d882e4aa81b640c169ac08c81eaaff7474d03667ab4fa0db7d618fa64f43200",
+          "bytes": 2463202,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "libwinpthread-1.dll",
+          "sha256": "3429b91560b1d528a03ee7952af24c77bcbe90b957c35b523b4a8e4ffd68e7ff",
+          "bytes": 63678,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "SDL3.dll",
+          "sha256": "203b60e3d21cd295f03247b13278dc7909f295444e6dc6c65aa8be4f1001b2b7",
+          "bytes": 5733956,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "touhou12.exe",
+          "sha256": "d2139a65ca51223996c2dd6104452658b09e1ef8ba71924a72fda43658d12957",
+          "bytes": 10363041,
+          "peMachine": "0x8664"
+        }
+      ],
+      "customOpenSslRuntimeDirectory": false
+    },
+    {
+      "game": "th13",
+      "architecture": "x64",
+      "executableSha256": "a60f9522830aef64e741be75994d399846df7bd559e20ce571497b4a89706ad1",
+      "beforeExecutableSha256": "a60f9522830aef64e741be75994d399846df7bd559e20ce571497b4a89706ad1",
+      "beforeAfterExecutableEqual": true,
+      "executableName": "th13.exe",
+      "files": [
+        {
+          "name": "libEGL.dll",
+          "sha256": "9c1cc55f2023e724e863a040aaea718ebaf471157c77010aec0b8c49785ec710",
+          "bytes": 495104,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "libgcc_s_seh-1.dll",
+          "sha256": "c658c94c8d59c50e77a4b3b790d595daedc5422e87170dd2609bed3e733a4000",
+          "bytes": 151364,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "libGLESv2.dll",
+          "sha256": "7e98b68c93f8b12f4c38084abad532f3396367e9dddc13fa876e25ff17b8410c",
+          "bytes": 7885312,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "libstdc++-6.dll",
+          "sha256": "5d882e4aa81b640c169ac08c81eaaff7474d03667ab4fa0db7d618fa64f43200",
+          "bytes": 2463202,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "libwinpthread-1.dll",
+          "sha256": "3429b91560b1d528a03ee7952af24c77bcbe90b957c35b523b4a8e4ffd68e7ff",
+          "bytes": 63678,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "SDL3.dll",
+          "sha256": "203b60e3d21cd295f03247b13278dc7909f295444e6dc6c65aa8be4f1001b2b7",
+          "bytes": 5733956,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "SDL3_ttf.dll",
+          "sha256": "0f9f1221c2df15db16d5428ae13ff2e5d36b5e8e36ba81aa66115d7d51fbe5b2",
+          "bytes": 1148571,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "th13.exe",
+          "sha256": "a60f9522830aef64e741be75994d399846df7bd559e20ce571497b4a89706ad1",
+          "bytes": 3043155,
+          "peMachine": "0x8664"
+        }
+      ],
+      "customOpenSslRuntimeDirectory": false
+    },
+    {
+      "game": "th13-mp",
+      "architecture": "x64",
+      "executableSha256": "6e76d4845419d11bd8c0bb202324abd002128fd3c51841d8c0ae25cd1b271c5c",
+      "beforeExecutableSha256": "6e76d4845419d11bd8c0bb202324abd002128fd3c51841d8c0ae25cd1b271c5c",
+      "beforeAfterExecutableEqual": true,
+      "executableName": "th13-mp.exe",
+      "files": [
+        {
+          "name": "libcrypto-3-x64.dll",
+          "sha256": "aa1395636511f373c780da484f92ece868a4b0eaaa5f259d14301b397968b36d",
+          "bytes": 5817881,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "libEGL.dll",
+          "sha256": "9c1cc55f2023e724e863a040aaea718ebaf471157c77010aec0b8c49785ec710",
+          "bytes": 495104,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "libgcc_s_seh-1.dll",
+          "sha256": "c658c94c8d59c50e77a4b3b790d595daedc5422e87170dd2609bed3e733a4000",
+          "bytes": 151364,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "libGLESv2.dll",
+          "sha256": "7e98b68c93f8b12f4c38084abad532f3396367e9dddc13fa876e25ff17b8410c",
+          "bytes": 7885312,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "libssl-3-x64.dll",
+          "sha256": "2469f3ce9e9be7c244c59c6831234a64359b1c94c05793c7ac089154feeae03c",
+          "bytes": 1057922,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "libstdc++-6.dll",
+          "sha256": "5d882e4aa81b640c169ac08c81eaaff7474d03667ab4fa0db7d618fa64f43200",
+          "bytes": 2463202,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "libwinpthread-1.dll",
+          "sha256": "3429b91560b1d528a03ee7952af24c77bcbe90b957c35b523b4a8e4ffd68e7ff",
+          "bytes": 63678,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "SDL3.dll",
+          "sha256": "203b60e3d21cd295f03247b13278dc7909f295444e6dc6c65aa8be4f1001b2b7",
+          "bytes": 5733956,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "SDL3_ttf.dll",
+          "sha256": "0f9f1221c2df15db16d5428ae13ff2e5d36b5e8e36ba81aa66115d7d51fbe5b2",
+          "bytes": 1148571,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "th13-mp.exe",
+          "sha256": "6e76d4845419d11bd8c0bb202324abd002128fd3c51841d8c0ae25cd1b271c5c",
+          "bytes": 9008983,
+          "peMachine": "0x8664"
+        }
+      ],
+      "customOpenSslRuntimeDirectory": false
+    },
+    {
+      "game": "th14",
+      "architecture": "x64",
+      "executableSha256": "2bef9a2f1835de471545289c3fbd8addef0fa073b24b2c1af5137583428eaff3",
+      "beforeExecutableSha256": "2bef9a2f1835de471545289c3fbd8addef0fa073b24b2c1af5137583428eaff3",
+      "beforeAfterExecutableEqual": true,
+      "executableName": "th14.exe",
+      "files": [
+        {
+          "name": "libEGL.dll",
+          "sha256": "9c1cc55f2023e724e863a040aaea718ebaf471157c77010aec0b8c49785ec710",
+          "bytes": 495104,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "libgcc_s_seh-1.dll",
+          "sha256": "c658c94c8d59c50e77a4b3b790d595daedc5422e87170dd2609bed3e733a4000",
+          "bytes": 151364,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "libGLESv2.dll",
+          "sha256": "7e98b68c93f8b12f4c38084abad532f3396367e9dddc13fa876e25ff17b8410c",
+          "bytes": 7885312,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "libstdc++-6.dll",
+          "sha256": "5d882e4aa81b640c169ac08c81eaaff7474d03667ab4fa0db7d618fa64f43200",
+          "bytes": 2463202,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "libwinpthread-1.dll",
+          "sha256": "3429b91560b1d528a03ee7952af24c77bcbe90b957c35b523b4a8e4ffd68e7ff",
+          "bytes": 63678,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "SDL3.dll",
+          "sha256": "203b60e3d21cd295f03247b13278dc7909f295444e6dc6c65aa8be4f1001b2b7",
+          "bytes": 5733956,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "SDL3_ttf.dll",
+          "sha256": "0f9f1221c2df15db16d5428ae13ff2e5d36b5e8e36ba81aa66115d7d51fbe5b2",
+          "bytes": 1148571,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "th14.exe",
+          "sha256": "2bef9a2f1835de471545289c3fbd8addef0fa073b24b2c1af5137583428eaff3",
+          "bytes": 3584646,
+          "peMachine": "0x8664"
+        }
+      ],
+      "customOpenSslRuntimeDirectory": false
+    },
+    {
+      "game": "th14-mp",
+      "architecture": "x64",
+      "executableSha256": "a26522f865b2a2fa3185efccd95856f4e8418461abb2a15cffc55930639a3dd5",
+      "beforeExecutableSha256": "a26522f865b2a2fa3185efccd95856f4e8418461abb2a15cffc55930639a3dd5",
+      "beforeAfterExecutableEqual": true,
+      "executableName": "th14-mp.exe",
+      "files": [
+        {
+          "name": "libcrypto-3-x64.dll",
+          "sha256": "aa1395636511f373c780da484f92ece868a4b0eaaa5f259d14301b397968b36d",
+          "bytes": 5817881,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "libEGL.dll",
+          "sha256": "9c1cc55f2023e724e863a040aaea718ebaf471157c77010aec0b8c49785ec710",
+          "bytes": 495104,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "libgcc_s_seh-1.dll",
+          "sha256": "c658c94c8d59c50e77a4b3b790d595daedc5422e87170dd2609bed3e733a4000",
+          "bytes": 151364,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "libGLESv2.dll",
+          "sha256": "7e98b68c93f8b12f4c38084abad532f3396367e9dddc13fa876e25ff17b8410c",
+          "bytes": 7885312,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "libssl-3-x64.dll",
+          "sha256": "2469f3ce9e9be7c244c59c6831234a64359b1c94c05793c7ac089154feeae03c",
+          "bytes": 1057922,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "libstdc++-6.dll",
+          "sha256": "5d882e4aa81b640c169ac08c81eaaff7474d03667ab4fa0db7d618fa64f43200",
+          "bytes": 2463202,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "libwinpthread-1.dll",
+          "sha256": "3429b91560b1d528a03ee7952af24c77bcbe90b957c35b523b4a8e4ffd68e7ff",
+          "bytes": 63678,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "SDL3.dll",
+          "sha256": "203b60e3d21cd295f03247b13278dc7909f295444e6dc6c65aa8be4f1001b2b7",
+          "bytes": 5733956,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "SDL3_ttf.dll",
+          "sha256": "0f9f1221c2df15db16d5428ae13ff2e5d36b5e8e36ba81aa66115d7d51fbe5b2",
+          "bytes": 1148571,
+          "peMachine": "0x8664"
+        },
+        {
+          "name": "th14-mp.exe",
+          "sha256": "a26522f865b2a2fa3185efccd95856f4e8418461abb2a15cffc55930639a3dd5",
+          "bytes": 8873400,
+          "peMachine": "0x8664"
+        }
+      ],
+      "customOpenSslRuntimeDirectory": false
+    },
+    {
+      "game": "th15",
+      "architecture": "x86",
+      "executableSha256": "aa25f490bd1cf3f4e0da2628a295761c52b9e5155651196b9deeb385af1b9ea1",
+      "beforeExecutableSha256": "aa25f490bd1cf3f4e0da2628a295761c52b9e5155651196b9deeb385af1b9ea1",
+      "beforeAfterExecutableEqual": true,
+      "executableName": "th15.exe",
+      "files": [
+        {
+          "name": "libEGL.dll",
+          "sha256": "7762eac42c44c00b05caa8ec1db621498ffe74dd454716f30e65153aa8b6ae53",
+          "bytes": 387072,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "libgcc_s_dw2-1.dll",
+          "sha256": "c641bcea4220a090850fb87c34a97cd50d6eeef61a4e3a88e1da265f568760ed",
+          "bytes": 203266,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "libGLESv2.dll",
+          "sha256": "4c7b6ccf7d3d3f9db1f5f303fa6764be4fce2b2a2cb7243af4e87e7f86648ab0",
+          "bytes": 7086592,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "libstdc++-6.dll",
+          "sha256": "a1fc0f8892581f71e40cccd028f455c3b536de53479f0305603167b01946f367",
+          "bytes": 2832877,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "libwinpthread-1.dll",
+          "sha256": "49683505d06e4874e84db5be17c4142a1c130eb6f5c7c2391645729c9c392861",
+          "bytes": 82352,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "SDL3.dll",
+          "sha256": "5dd1117a25f184eb3b264faf1d47eb7922e3c0df9e67e991223ed5ed7adfdd20",
+          "bytes": 5872354,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "SDL3_ttf.dll",
+          "sha256": "91efe4946bbb0182dc4c2c8e0b0f54e1f1ac3f8a4f3fe2201b087fc7600e6f53",
+          "bytes": 1208653,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "th15.exe",
+          "sha256": "aa25f490bd1cf3f4e0da2628a295761c52b9e5155651196b9deeb385af1b9ea1",
+          "bytes": 4945695,
+          "peMachine": "0x14c"
+        }
+      ],
+      "customOpenSslRuntimeDirectory": true
+    },
+    {
+      "game": "th15-mp",
+      "architecture": "x86",
+      "executableSha256": "16acd62968a50553e24ae8de23b252739dc949653f2da7406372a8b4f0a4a7ae",
+      "beforeExecutableSha256": "16acd62968a50553e24ae8de23b252739dc949653f2da7406372a8b4f0a4a7ae",
+      "beforeAfterExecutableEqual": true,
+      "executableName": "th15-mp.exe",
+      "files": [
+        {
+          "name": "libcrypto-3.dll",
+          "sha256": "9c5089da5eac25b14a3aa1badfcad727c4dd1bbcd56546fe0a193a2424261bc0",
+          "bytes": 5133862,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "libEGL.dll",
+          "sha256": "7762eac42c44c00b05caa8ec1db621498ffe74dd454716f30e65153aa8b6ae53",
+          "bytes": 387072,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "libgcc_s_dw2-1.dll",
+          "sha256": "c641bcea4220a090850fb87c34a97cd50d6eeef61a4e3a88e1da265f568760ed",
+          "bytes": 203266,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "libGLESv2.dll",
+          "sha256": "4c7b6ccf7d3d3f9db1f5f303fa6764be4fce2b2a2cb7243af4e87e7f86648ab0",
+          "bytes": 7086592,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "libssl-3.dll",
+          "sha256": "b4d94c521a42b17840c9f13c75f0c7752ea85c3d70cb4f49d676e227eed52e27",
+          "bytes": 1159941,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "libstdc++-6.dll",
+          "sha256": "a1fc0f8892581f71e40cccd028f455c3b536de53479f0305603167b01946f367",
+          "bytes": 2832877,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "libwinpthread-1.dll",
+          "sha256": "49683505d06e4874e84db5be17c4142a1c130eb6f5c7c2391645729c9c392861",
+          "bytes": 82352,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "SDL3.dll",
+          "sha256": "5dd1117a25f184eb3b264faf1d47eb7922e3c0df9e67e991223ed5ed7adfdd20",
+          "bytes": 5872354,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "SDL3_ttf.dll",
+          "sha256": "91efe4946bbb0182dc4c2c8e0b0f54e1f1ac3f8a4f3fe2201b087fc7600e6f53",
+          "bytes": 1208653,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "th15-mp.exe",
+          "sha256": "16acd62968a50553e24ae8de23b252739dc949653f2da7406372a8b4f0a4a7ae",
+          "bytes": 11132858,
+          "peMachine": "0x14c"
+        }
+      ],
+      "customOpenSslRuntimeDirectory": true
+    },
+    {
+      "game": "th17",
+      "architecture": "x86",
+      "executableSha256": "e3383f0bd40e31d7a497aab89daff8c4ad12d8ca0cf5fba1ed472440b4f7613d",
+      "beforeExecutableSha256": "e3383f0bd40e31d7a497aab89daff8c4ad12d8ca0cf5fba1ed472440b4f7613d",
+      "beforeAfterExecutableEqual": true,
+      "executableName": "th17.exe",
+      "files": [
+        {
+          "name": "libEGL.dll",
+          "sha256": "7762eac42c44c00b05caa8ec1db621498ffe74dd454716f30e65153aa8b6ae53",
+          "bytes": 387072,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "libgcc_s_dw2-1.dll",
+          "sha256": "c641bcea4220a090850fb87c34a97cd50d6eeef61a4e3a88e1da265f568760ed",
+          "bytes": 203266,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "libGLESv2.dll",
+          "sha256": "4c7b6ccf7d3d3f9db1f5f303fa6764be4fce2b2a2cb7243af4e87e7f86648ab0",
+          "bytes": 7086592,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "libstdc++-6.dll",
+          "sha256": "a1fc0f8892581f71e40cccd028f455c3b536de53479f0305603167b01946f367",
+          "bytes": 2832877,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "libwinpthread-1.dll",
+          "sha256": "49683505d06e4874e84db5be17c4142a1c130eb6f5c7c2391645729c9c392861",
+          "bytes": 82352,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "SDL3.dll",
+          "sha256": "5dd1117a25f184eb3b264faf1d47eb7922e3c0df9e67e991223ed5ed7adfdd20",
+          "bytes": 5872354,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "SDL3_ttf.dll",
+          "sha256": "91efe4946bbb0182dc4c2c8e0b0f54e1f1ac3f8a4f3fe2201b087fc7600e6f53",
+          "bytes": 1208653,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "th17.exe",
+          "sha256": "e3383f0bd40e31d7a497aab89daff8c4ad12d8ca0cf5fba1ed472440b4f7613d",
+          "bytes": 4176370,
+          "peMachine": "0x14c"
+        }
+      ],
+      "customOpenSslRuntimeDirectory": true
+    },
+    {
+      "game": "th17-mp",
+      "architecture": "x86",
+      "executableSha256": "e9d13697c27793bb27e4eb78a9afb76d25a0f50f54dd199ab17407e39bb230d2",
+      "beforeExecutableSha256": "e66e90c6e6033843f6bbd7baf62724e2570d2ffc456ba571f45ec5336ff048d6",
+      "beforeAfterExecutableEqual": false,
+      "executableName": "th17-mp.exe",
+      "files": [
+        {
+          "name": "libcrypto-3.dll",
+          "sha256": "9c5089da5eac25b14a3aa1badfcad727c4dd1bbcd56546fe0a193a2424261bc0",
+          "bytes": 5133862,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "libEGL.dll",
+          "sha256": "7762eac42c44c00b05caa8ec1db621498ffe74dd454716f30e65153aa8b6ae53",
+          "bytes": 387072,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "libgcc_s_dw2-1.dll",
+          "sha256": "c641bcea4220a090850fb87c34a97cd50d6eeef61a4e3a88e1da265f568760ed",
+          "bytes": 203266,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "libGLESv2.dll",
+          "sha256": "4c7b6ccf7d3d3f9db1f5f303fa6764be4fce2b2a2cb7243af4e87e7f86648ab0",
+          "bytes": 7086592,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "libssl-3.dll",
+          "sha256": "b4d94c521a42b17840c9f13c75f0c7752ea85c3d70cb4f49d676e227eed52e27",
+          "bytes": 1159941,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "libstdc++-6.dll",
+          "sha256": "a1fc0f8892581f71e40cccd028f455c3b536de53479f0305603167b01946f367",
+          "bytes": 2832877,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "libwinpthread-1.dll",
+          "sha256": "49683505d06e4874e84db5be17c4142a1c130eb6f5c7c2391645729c9c392861",
+          "bytes": 82352,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "SDL3.dll",
+          "sha256": "5dd1117a25f184eb3b264faf1d47eb7922e3c0df9e67e991223ed5ed7adfdd20",
+          "bytes": 5872354,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "SDL3_ttf.dll",
+          "sha256": "91efe4946bbb0182dc4c2c8e0b0f54e1f1ac3f8a4f3fe2201b087fc7600e6f53",
+          "bytes": 1208653,
+          "peMachine": "0x14c"
+        },
+        {
+          "name": "th17-mp.exe",
+          "sha256": "e9d13697c27793bb27e4eb78a9afb76d25a0f50f54dd199ab17407e39bb230d2",
+          "bytes": 10179456,
+          "peMachine": "0x14c"
+        }
+      ],
+      "customOpenSslRuntimeDirectory": true
+    }
+  ],
+  "realReplayRuns": [
+    {
+      "game": "th12-mp",
+      "exitCode": 0,
+      "wallSeconds": 8.49897939999937,
+      "input": "recorded-room.rpy",
+      "inputSha256": "8f957359788042a2a4079693c950f93578a7dcf3a6f9a30963291b4fb8c472a4",
+      "inputUnchanged": true,
+      "executableSha256": "d2139a65ca51223996c2dd6104452658b09e1ef8ba71924a72fda43658d12957",
+      "noSdlGraphicsOverrides": true,
+      "loadedDllSha256": {
+        "libgcc_s_seh-1.dll": "c658c94c8d59c50e77a4b3b790d595daedc5422e87170dd2609bed3e733a4000",
+        "libwinpthread-1.dll": "3429b91560b1d528a03ee7952af24c77bcbe90b957c35b523b4a8e4ffd68e7ff",
+        "libstdc++-6.dll": "5d882e4aa81b640c169ac08c81eaaff7474d03667ab4fa0db7d618fa64f43200",
+        "libssl-3-x64.dll": "2469f3ce9e9be7c244c59c6831234a64359b1c94c05793c7ac089154feeae03c",
+        "sdl3.dll": "203b60e3d21cd295f03247b13278dc7909f295444e6dc6c65aa8be4f1001b2b7",
+        "libcrypto-3-x64.dll": "aa1395636511f373c780da484f92ece868a4b0eaaa5f259d14301b397968b36d"
+      },
+      "markers": [
+        "SDL GL swap interval: 0",
+        "TH12_REPLAY_FINISHED 2751 34120 34120"
+      ],
+      "gameplayRows": 2019,
+      "canonicalGameplaySha256": "ad31a94f854644f6efb8acbf7d5bcd3c60f67716b2fb995fb1f18bb1b5211f09",
+      "allRecordedStateColumnsMatchBaseline": true,
+      "loadedRuntimeNames": [
+        "libcrypto-3-x64.dll",
+        "libgcc_s_seh-1.dll",
+        "libssl-3-x64.dll",
+        "libstdc++-6.dll",
+        "libwinpthread-1.dll",
+        "sdl3.dll"
+      ],
+      "allObservedCollectedDllsLoadedFromPackage": true
+    },
+    {
+      "game": "th13",
+      "exitCode": 0,
+      "wallSeconds": 11.871071399989887,
+      "input": "demo2.rpy",
+      "inputSha256": "51a8e5e5cfcdf1f8a9aadc02ed6508397f892c05c11ef80edff2c756ba9f0bff",
+      "inputUnchanged": true,
+      "executableSha256": "a60f9522830aef64e741be75994d399846df7bd559e20ce571497b4a89706ad1",
+      "noSdlGraphicsOverrides": true,
+      "loadedDllSha256": {
+        "libgcc_s_seh-1.dll": "c658c94c8d59c50e77a4b3b790d595daedc5422e87170dd2609bed3e733a4000",
+        "libwinpthread-1.dll": "3429b91560b1d528a03ee7952af24c77bcbe90b957c35b523b4a8e4ffd68e7ff",
+        "sdl3_ttf.dll": "0f9f1221c2df15db16d5428ae13ff2e5d36b5e8e36ba81aa66115d7d51fbe5b2",
+        "libstdc++-6.dll": "5d882e4aa81b640c169ac08c81eaaff7474d03667ab4fa0db7d618fa64f43200",
+        "sdl3.dll": "203b60e3d21cd295f03247b13278dc7909f295444e6dc6c65aa8be4f1001b2b7",
+        "libglesv2.dll": "7e98b68c93f8b12f4c38084abad532f3396367e9dddc13fa876e25ff17b8410c",
+        "libegl.dll": "9c1cc55f2023e724e863a040aaea718ebaf471157c77010aec0b8c49785ec710"
+      },
+      "markers": [
+        "EGL minimum swap interval: 0",
+        "SDL GL swap interval: 0",
+        "replay complete score=2733300 recorded_score=2885380"
+      ],
+      "gameplayRows": 4044,
+      "canonicalGameplaySha256": "d32fba808c3d285342e520092d9682dbb3b6b0dc12ea52d3ff3c441c58afc871",
+      "allRecordedStateColumnsMatchBaseline": true,
+      "loadedRuntimeNames": [
+        "libegl.dll",
+        "libgcc_s_seh-1.dll",
+        "libglesv2.dll",
+        "libstdc++-6.dll",
+        "libwinpthread-1.dll",
+        "sdl3.dll",
+        "sdl3_ttf.dll"
+      ],
+      "allObservedCollectedDllsLoadedFromPackage": true
+    },
+    {
+      "game": "th13-mp",
+      "exitCode": 0,
+      "wallSeconds": 8.58203420000791,
+      "input": "spectator-early.rpy",
+      "inputSha256": "b8fdf990dbc409cec62ffcbea35c2edf43c9057a7616ef517cd815370c1001ae",
+      "inputUnchanged": true,
+      "executableSha256": "6e76d4845419d11bd8c0bb202324abd002128fd3c51841d8c0ae25cd1b271c5c",
+      "noSdlGraphicsOverrides": true,
+      "loadedDllSha256": {
+        "libwinpthread-1.dll": "3429b91560b1d528a03ee7952af24c77bcbe90b957c35b523b4a8e4ffd68e7ff",
+        "libgcc_s_seh-1.dll": "c658c94c8d59c50e77a4b3b790d595daedc5422e87170dd2609bed3e733a4000",
+        "libstdc++-6.dll": "5d882e4aa81b640c169ac08c81eaaff7474d03667ab4fa0db7d618fa64f43200",
+        "libssl-3-x64.dll": "2469f3ce9e9be7c244c59c6831234a64359b1c94c05793c7ac089154feeae03c",
+        "sdl3.dll": "203b60e3d21cd295f03247b13278dc7909f295444e6dc6c65aa8be4f1001b2b7",
+        "libcrypto-3-x64.dll": "aa1395636511f373c780da484f92ece868a4b0eaaa5f259d14301b397968b36d",
+        "libglesv2.dll": "7e98b68c93f8b12f4c38084abad532f3396367e9dddc13fa876e25ff17b8410c",
+        "sdl3_ttf.dll": "0f9f1221c2df15db16d5428ae13ff2e5d36b5e8e36ba81aa66115d7d51fbe5b2",
+        "libegl.dll": "9c1cc55f2023e724e863a040aaea718ebaf471157c77010aec0b8c49785ec710"
+      },
+      "markers": [
+        "EGL minimum swap interval: 0",
+        "SDL GL swap interval: 0",
+        "TH13_REPLAY_COMPLETE frames=2835 stage=1"
+      ],
+      "gameplayRows": 0,
+      "canonicalGameplaySha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "loadedRuntimeNames": [
+        "libcrypto-3-x64.dll",
+        "libegl.dll",
+        "libgcc_s_seh-1.dll",
+        "libglesv2.dll",
+        "libssl-3-x64.dll",
+        "libstdc++-6.dll",
+        "libwinpthread-1.dll",
+        "sdl3.dll",
+        "sdl3_ttf.dll"
+      ],
+      "allObservedCollectedDllsLoadedFromPackage": true
+    },
+    {
+      "game": "th14",
+      "exitCode": 0,
+      "wallSeconds": 34.652380400002585,
+      "input": "demo2.rpy",
+      "inputSha256": "2fc20b3a257762c21246126ede18736d7ec8c9980edb48f16af0a3b2b0778b8c",
+      "inputUnchanged": true,
+      "executableSha256": "2bef9a2f1835de471545289c3fbd8addef0fa073b24b2c1af5137583428eaff3",
+      "noSdlGraphicsOverrides": true,
+      "loadedDllSha256": {
+        "libgcc_s_seh-1.dll": "c658c94c8d59c50e77a4b3b790d595daedc5422e87170dd2609bed3e733a4000",
+        "libwinpthread-1.dll": "3429b91560b1d528a03ee7952af24c77bcbe90b957c35b523b4a8e4ffd68e7ff",
+        "sdl3_ttf.dll": "0f9f1221c2df15db16d5428ae13ff2e5d36b5e8e36ba81aa66115d7d51fbe5b2",
+        "libstdc++-6.dll": "5d882e4aa81b640c169ac08c81eaaff7474d03667ab4fa0db7d618fa64f43200",
+        "sdl3.dll": "203b60e3d21cd295f03247b13278dc7909f295444e6dc6c65aa8be4f1001b2b7",
+        "libglesv2.dll": "7e98b68c93f8b12f4c38084abad532f3396367e9dddc13fa876e25ff17b8410c",
+        "libegl.dll": "9c1cc55f2023e724e863a040aaea718ebaf471157c77010aec0b8c49785ec710"
+      },
+      "markers": [
+        "EGL minimum swap interval: 0",
+        "SDL GL swap interval: 0",
+        "TH14_REPLAY_END stage=1 frame=5773 expected=5773 consumed=5772 score=2347260 steps=5830 complete=1"
+      ],
+      "gameplayRows": 5582,
+      "canonicalGameplaySha256": "6a838144996d4879f02eb9d6e9518639c63a7360881b1442af952bfd113bdb49",
+      "allRecordedStateColumnsMatchBaseline": true,
+      "loadedRuntimeNames": [
+        "libegl.dll",
+        "libgcc_s_seh-1.dll",
+        "libglesv2.dll",
+        "libstdc++-6.dll",
+        "libwinpthread-1.dll",
+        "sdl3.dll",
+        "sdl3_ttf.dll"
+      ],
+      "allObservedCollectedDllsLoadedFromPackage": true
+    },
+    {
+      "game": "th14-mp",
+      "exitCode": 0,
+      "wallSeconds": 30.978033400009735,
+      "input": "th14mp_udf00f.rpyx",
+      "inputSha256": "d26cf7865f70195ed9fa04ae73051c4a2539ae2c477049a92fe6afa8023769bc",
+      "inputUnchanged": true,
+      "executableSha256": "a26522f865b2a2fa3185efccd95856f4e8418461abb2a15cffc55930639a3dd5",
+      "noSdlGraphicsOverrides": true,
+      "loadedDllSha256": {
+        "libgcc_s_seh-1.dll": "c658c94c8d59c50e77a4b3b790d595daedc5422e87170dd2609bed3e733a4000",
+        "libwinpthread-1.dll": "3429b91560b1d528a03ee7952af24c77bcbe90b957c35b523b4a8e4ffd68e7ff",
+        "libstdc++-6.dll": "5d882e4aa81b640c169ac08c81eaaff7474d03667ab4fa0db7d618fa64f43200",
+        "libssl-3-x64.dll": "2469f3ce9e9be7c244c59c6831234a64359b1c94c05793c7ac089154feeae03c",
+        "sdl3_ttf.dll": "0f9f1221c2df15db16d5428ae13ff2e5d36b5e8e36ba81aa66115d7d51fbe5b2",
+        "sdl3.dll": "203b60e3d21cd295f03247b13278dc7909f295444e6dc6c65aa8be4f1001b2b7",
+        "libcrypto-3-x64.dll": "aa1395636511f373c780da484f92ece868a4b0eaaa5f259d14301b397968b36d",
+        "libglesv2.dll": "7e98b68c93f8b12f4c38084abad532f3396367e9dddc13fa876e25ff17b8410c",
+        "libegl.dll": "9c1cc55f2023e724e863a040aaea718ebaf471157c77010aec0b8c49785ec710"
+      },
+      "markers": [
+        "EGL minimum swap interval: 0",
+        "SDL GL swap interval: 0",
+        "TH14_ROOM_REPLAY_END frames=2409 stage=1"
+      ],
+      "gameplayRows": 2408,
+      "canonicalGameplaySha256": "9b414789982169519b1cd1d18474b8860c3b44d9c9673c07d1376d11ca0ea3b8",
+      "allRecordedStateColumnsMatchBaseline": true,
+      "loadedRuntimeNames": [
+        "libcrypto-3-x64.dll",
+        "libegl.dll",
+        "libgcc_s_seh-1.dll",
+        "libglesv2.dll",
+        "libssl-3-x64.dll",
+        "libstdc++-6.dll",
+        "libwinpthread-1.dll",
+        "sdl3.dll",
+        "sdl3_ttf.dll"
+      ],
+      "allObservedCollectedDllsLoadedFromPackage": true
+    },
+    {
+      "game": "th08",
+      "exitCode": 0,
+      "wallSeconds": 37.8055325000023,
+      "input": "th8_ud2bf9.rpy",
+      "inputSha256": "3338efac5946ab42502e4ca80f17f9b0eb6811ba87b69a79b100489cde622eb5",
+      "inputUnchanged": true,
+      "executableSha256": "d1a295789e18111f102477648f8a8f84f769423cec9279c9c0d0dcd6aaf73018",
+      "noSdlGraphicsOverrides": true,
+      "loadedDllSha256": {
+        "libgcc_s_seh-1.dll": "c658c94c8d59c50e77a4b3b790d595daedc5422e87170dd2609bed3e733a4000",
+        "libstdc++-6.dll": "5d882e4aa81b640c169ac08c81eaaff7474d03667ab4fa0db7d618fa64f43200",
+        "sdl3.dll": "203b60e3d21cd295f03247b13278dc7909f295444e6dc6c65aa8be4f1001b2b7",
+        "sdl3_ttf.dll": "0f9f1221c2df15db16d5428ae13ff2e5d36b5e8e36ba81aa66115d7d51fbe5b2",
+        "libwinpthread-1.dll": "3429b91560b1d528a03ee7952af24c77bcbe90b957c35b523b4a8e4ffd68e7ff",
+        "libglesv2.dll": "7e98b68c93f8b12f4c38084abad532f3396367e9dddc13fa876e25ff17b8410c",
+        "libegl.dll": "9c1cc55f2023e724e863a040aaea718ebaf471157c77010aec0b8c49785ec710"
+      },
+      "markers": [
+        "EGL minimum swap interval: 0",
+        "SDL GL swap interval: 0",
+        "th08 swap interval: 0",
+        "complete frames=42917 stages=100 expected_stages=100 score=196287838 expected_score=196287838 seconds=35.129"
+      ],
+      "gameplayRows": 42834,
+      "canonicalGameplaySha256": "af5100ba02f5eb56e1fbcb30f57402856776c2123ffdf89a9d935cb1f68cafbe",
+      "allRecordedStateColumnsMatchBaseline": true,
+      "loadedRuntimeNames": [
+        "libegl.dll",
+        "libgcc_s_seh-1.dll",
+        "libglesv2.dll",
+        "libstdc++-6.dll",
+        "libwinpthread-1.dll",
+        "sdl3.dll",
+        "sdl3_ttf.dll"
+      ],
+      "allObservedCollectedDllsLoadedFromPackage": true
+    },
+    {
+      "game": "th10",
+      "exitCode": 0,
+      "wallSeconds": 46.81024729998899,
+      "input": "th10_ud1b2a.rpy",
+      "inputSha256": "f4878460427772d6245571484a15f22d1e9105fc9cee5aa74b4a17c892ace58b",
+      "inputUnchanged": true,
+      "executableSha256": "96bfb6512065749afbf348602b9c83f16932cdda2e0cff6d4900c2463bdf5675",
+      "noSdlGraphicsOverrides": true,
+      "loadedDllSha256": {
+        "libgcc_s_dw2-1.dll": "c641bcea4220a090850fb87c34a97cd50d6eeef61a4e3a88e1da265f568760ed",
+        "libstdc++-6.dll": "a1fc0f8892581f71e40cccd028f455c3b536de53479f0305603167b01946f367",
+        "sdl3.dll": "5dd1117a25f184eb3b264faf1d47eb7922e3c0df9e67e991223ed5ed7adfdd20",
+        "libglesv2.dll": "4c7b6ccf7d3d3f9db1f5f303fa6764be4fce2b2a2cb7243af4e87e7f86648ab0",
+        "sdl3_ttf.dll": "91efe4946bbb0182dc4c2c8e0b0f54e1f1ac3f8a4f3fe2201b087fc7600e6f53",
+        "libwinpthread-1.dll": "49683505d06e4874e84db5be17c4142a1c130eb6f5c7c2391645729c9c392861",
+        "libegl.dll": "7762eac42c44c00b05caa8ec1db621498ffe74dd454716f30e65153aa8b6ae53"
+      },
+      "markers": [
+        "EGL minimum swap interval: 0",
+        "SDL GL swap interval: 0",
+        "complete ticks=39114 recorded=39112 consumed=39112 stages=80 expected_stages=80 stage_frame=39112 score=864641590 expected_score=864641590 seconds=44.614"
+      ],
+      "gameplayRows": 39111,
+      "canonicalGameplaySha256": "37175b73074010bab5f7134ba6dc088d7cf67e1217ebc2a5c8dc68fcd0ecb1f8",
+      "allRecordedStateColumnsMatchBaseline": true,
+      "allRawCursorRowsMatchBaseline": true,
+      "comparedRawCursorRows": 39114,
+      "samplingMaskChanges": [
+        {
+          "row": 1,
+          "state": [
+            7,
+            1,
+            1
+          ],
+          "currentActive": 0,
+          "referenceActive": 1
+        }
+      ],
+      "samplingConvention": "Current native Main requires gameplay active both before and after the sample. The loading-to-gameplay sample is excluded.",
+      "loadedRuntimeNames": [
+        "libegl.dll",
+        "libgcc_s_dw2-1.dll",
+        "libglesv2.dll",
+        "libstdc++-6.dll",
+        "libwinpthread-1.dll",
+        "sdl3.dll",
+        "sdl3_ttf.dll"
+      ],
+      "allObservedCollectedDllsLoadedFromPackage": true
+    },
+    {
+      "game": "th10-mp",
+      "exitCode": 0,
+      "wallSeconds": 4.129459200004931,
+      "input": "confirmed.rpy",
+      "inputSha256": "517f7bd92c6a8b49e0ced779507461f0f4efe12b6ef10e89c6e158be4cf94b9c",
+      "inputUnchanged": true,
+      "executableSha256": "fdd66f422f9245c799eb95164485bde907f3369c92b12d693f4093390cfd7821",
+      "noSdlGraphicsOverrides": true,
+      "loadedDllSha256": {
+        "libgcc_s_dw2-1.dll": "c641bcea4220a090850fb87c34a97cd50d6eeef61a4e3a88e1da265f568760ed",
+        "libstdc++-6.dll": "a1fc0f8892581f71e40cccd028f455c3b536de53479f0305603167b01946f367",
+        "libwinpthread-1.dll": "49683505d06e4874e84db5be17c4142a1c130eb6f5c7c2391645729c9c392861",
+        "sdl3.dll": "5dd1117a25f184eb3b264faf1d47eb7922e3c0df9e67e991223ed5ed7adfdd20",
+        "libcrypto-3.dll": "9c5089da5eac25b14a3aa1badfcad727c4dd1bbcd56546fe0a193a2424261bc0",
+        "sdl3_ttf.dll": "91efe4946bbb0182dc4c2c8e0b0f54e1f1ac3f8a4f3fe2201b087fc7600e6f53",
+        "libssl-3.dll": "b4d94c521a42b17840c9f13c75f0c7752ea85c3d70cb4f49d676e227eed52e27",
+        "libglesv2.dll": "4c7b6ccf7d3d3f9db1f5f303fa6764be4fce2b2a2cb7243af4e87e7f86648ab0",
+        "libegl.dll": "7762eac42c44c00b05caa8ec1db621498ffe74dd454716f30e65153aa8b6ae53"
+      },
+      "markers": [
+        "EGL minimum swap interval: 0",
+        "SDL GL swap interval: 0",
+        "TH10_REPLAY_END cursor=2499 frames=2499"
+      ],
+      "gameplayRows": 2498,
+      "canonicalGameplaySha256": "2b4d1c9c3a0f4f697415cbaa3f333cc325712017d539a48ea511a9505ac01ed2",
+      "allRecordedStateColumnsMatchBaseline": true,
+      "loadedRuntimeNames": [
+        "libcrypto-3.dll",
+        "libegl.dll",
+        "libgcc_s_dw2-1.dll",
+        "libglesv2.dll",
+        "libssl-3.dll",
+        "libstdc++-6.dll",
+        "libwinpthread-1.dll",
+        "sdl3.dll",
+        "sdl3_ttf.dll"
+      ],
+      "allObservedCollectedDllsLoadedFromPackage": true
+    },
+    {
+      "game": "th11",
+      "exitCode": 0,
+      "wallSeconds": 8.123509500001092,
+      "input": "demo2.rpy",
+      "inputSha256": "7f1196f23b54ae01f7210eb3828aa1c333705358ee100be7f6b08d9252bc4c59",
+      "inputUnchanged": true,
+      "executableSha256": "1eccfccfee8a27025f7aedfe19a1f9f1fe2cebb29d0e96f6bf6b550346854a4c",
+      "noSdlGraphicsOverrides": true,
+      "loadedDllSha256": {
+        "libgcc_s_dw2-1.dll": "c641bcea4220a090850fb87c34a97cd50d6eeef61a4e3a88e1da265f568760ed",
+        "libglesv2.dll": "4c7b6ccf7d3d3f9db1f5f303fa6764be4fce2b2a2cb7243af4e87e7f86648ab0",
+        "sdl3_ttf.dll": "91efe4946bbb0182dc4c2c8e0b0f54e1f1ac3f8a4f3fe2201b087fc7600e6f53",
+        "libstdc++-6.dll": "a1fc0f8892581f71e40cccd028f455c3b536de53479f0305603167b01946f367",
+        "sdl3.dll": "5dd1117a25f184eb3b264faf1d47eb7922e3c0df9e67e991223ed5ed7adfdd20",
+        "libwinpthread-1.dll": "49683505d06e4874e84db5be17c4142a1c130eb6f5c7c2391645729c9c392861",
+        "libegl.dll": "7762eac42c44c00b05caa8ec1db621498ffe74dd454716f30e65153aa8b6ae53"
+      },
+      "markers": [
+        "EGL minimum swap interval: 0",
+        "SDL GL swap interval: 0",
+        "complete ticks=4964 stages=02 expected_stages=02 cursor=4964 score=851554 lives=8 seconds=5.624"
+      ],
+      "gameplayRows": 4962,
+      "canonicalGameplaySha256": "94fce01fa939362833eeb72b178ffff8a25c66400017d3da049a186bdb7eac65",
+      "allRecordedStateColumnsMatchBaseline": true,
+      "loadedRuntimeNames": [
+        "libegl.dll",
+        "libgcc_s_dw2-1.dll",
+        "libglesv2.dll",
+        "libstdc++-6.dll",
+        "libwinpthread-1.dll",
+        "sdl3.dll",
+        "sdl3_ttf.dll"
+      ],
+      "allObservedCollectedDllsLoadedFromPackage": true
+    },
+    {
+      "game": "th12",
+      "exitCode": 0,
+      "wallSeconds": 9.306847900006687,
+      "input": "demo2.rpy",
+      "inputSha256": "84928e5222fff1c6127cbc2245410fd3967cb0c9e1cd744a9f80a2ae963bd02b",
+      "inputUnchanged": true,
+      "executableSha256": "3f646de0994daeefc065881a2e7b3fafc96734c1007bc3a3d94f4018df72a79a",
+      "noSdlGraphicsOverrides": true,
+      "loadedDllSha256": {
+        "libgcc_s_seh-1.dll": "c658c94c8d59c50e77a4b3b790d595daedc5422e87170dd2609bed3e733a4000",
+        "libwinpthread-1.dll": "3429b91560b1d528a03ee7952af24c77bcbe90b957c35b523b4a8e4ffd68e7ff",
+        "libstdc++-6.dll": "5d882e4aa81b640c169ac08c81eaaff7474d03667ab4fa0db7d618fa64f43200",
+        "sdl3.dll": "203b60e3d21cd295f03247b13278dc7909f295444e6dc6c65aa8be4f1001b2b7"
+      },
+      "markers": [
+        "SDL GL swap interval: 0",
+        "replay complete score=3225190 recorded_score=3225190 seconds=7.633"
+      ],
+      "gameplayRows": 5476,
+      "canonicalGameplaySha256": "044c9bee7fa3862d0b3ea2f7030c7ddc24f5318c0d1429013c7cb1123296e66f",
+      "allRecordedStateColumnsMatchBaseline": true,
+      "loadedRuntimeNames": [
+        "libgcc_s_seh-1.dll",
+        "libstdc++-6.dll",
+        "libwinpthread-1.dll",
+        "sdl3.dll"
+      ],
+      "allObservedCollectedDllsLoadedFromPackage": true
+    },
+    {
+      "game": "th15",
+      "exitCode": 0,
+      "wallSeconds": 14.570943400001852,
+      "input": "demo2.rpy",
+      "inputSha256": "158045b68171cafa4ba63e6fc4edd6a8a8a2f9529cc21c0a1f17d216a399fb9e",
+      "inputUnchanged": true,
+      "executableSha256": "aa25f490bd1cf3f4e0da2628a295761c52b9e5155651196b9deeb385af1b9ea1",
+      "noSdlGraphicsOverrides": true,
+      "loadedDllSha256": {
+        "libgcc_s_dw2-1.dll": "c641bcea4220a090850fb87c34a97cd50d6eeef61a4e3a88e1da265f568760ed",
+        "libstdc++-6.dll": "a1fc0f8892581f71e40cccd028f455c3b536de53479f0305603167b01946f367",
+        "sdl3.dll": "5dd1117a25f184eb3b264faf1d47eb7922e3c0df9e67e991223ed5ed7adfdd20",
+        "libglesv2.dll": "4c7b6ccf7d3d3f9db1f5f303fa6764be4fce2b2a2cb7243af4e87e7f86648ab0",
+        "sdl3_ttf.dll": "91efe4946bbb0182dc4c2c8e0b0f54e1f1ac3f8a4f3fe2201b087fc7600e6f53",
+        "libwinpthread-1.dll": "49683505d06e4874e84db5be17c4142a1c130eb6f5c7c2391645729c9c392861",
+        "libegl.dll": "7762eac42c44c00b05caa8ec1db621498ffe74dd454716f30e65153aa8b6ae53"
+      },
+      "markers": [
+        "EGL minimum swap interval: 0",
+        "SDL GL swap interval: 0",
+        "TH15_REPLAY_END stage=1 frame=6268 score=7760130"
+      ],
+      "gameplayRows": 6268,
+      "canonicalGameplaySha256": "35a06853a656c6aacce70000952bd0e7fe671d338d1d0646e3c01e66d114a012",
+      "loadedRuntimeNames": [
+        "libegl.dll",
+        "libgcc_s_dw2-1.dll",
+        "libglesv2.dll",
+        "libstdc++-6.dll",
+        "libwinpthread-1.dll",
+        "sdl3.dll",
+        "sdl3_ttf.dll"
+      ],
+      "allObservedCollectedDllsLoadedFromPackage": true
+    },
+    {
+      "game": "th15-mp",
+      "exitCode": 0,
+      "wallSeconds": 8.061991599999601,
+      "input": "confirmed.rpy",
+      "inputSha256": "d148129e9c0704ebead5d3cf6853dc7c30a39706f663ed0b132351007366fd43",
+      "inputUnchanged": true,
+      "executableSha256": "16acd62968a50553e24ae8de23b252739dc949653f2da7406372a8b4f0a4a7ae",
+      "noSdlGraphicsOverrides": true,
+      "loadedDllSha256": {
+        "libgcc_s_dw2-1.dll": "c641bcea4220a090850fb87c34a97cd50d6eeef61a4e3a88e1da265f568760ed",
+        "libwinpthread-1.dll": "49683505d06e4874e84db5be17c4142a1c130eb6f5c7c2391645729c9c392861",
+        "libstdc++-6.dll": "a1fc0f8892581f71e40cccd028f455c3b536de53479f0305603167b01946f367",
+        "sdl3.dll": "5dd1117a25f184eb3b264faf1d47eb7922e3c0df9e67e991223ed5ed7adfdd20",
+        "libcrypto-3.dll": "9c5089da5eac25b14a3aa1badfcad727c4dd1bbcd56546fe0a193a2424261bc0",
+        "sdl3_ttf.dll": "91efe4946bbb0182dc4c2c8e0b0f54e1f1ac3f8a4f3fe2201b087fc7600e6f53",
+        "libssl-3.dll": "b4d94c521a42b17840c9f13c75f0c7752ea85c3d70cb4f49d676e227eed52e27",
+        "libglesv2.dll": "4c7b6ccf7d3d3f9db1f5f303fa6764be4fce2b2a2cb7243af4e87e7f86648ab0",
+        "libegl.dll": "7762eac42c44c00b05caa8ec1db621498ffe74dd454716f30e65153aa8b6ae53"
+      },
+      "markers": [
+        "EGL minimum swap interval: 0",
+        "SDL GL swap interval: 0",
+        "TH15_REPLAY_FINISHED 1905",
+        "TH15_REPLAY_FINISHED 1905"
+      ],
+      "gameplayRows": 1905,
+      "completionMarkerCorrected": true,
+      "loadedRuntimeNames": [
+        "libcrypto-3.dll",
+        "libegl.dll",
+        "libgcc_s_dw2-1.dll",
+        "libglesv2.dll",
+        "libssl-3.dll",
+        "libstdc++-6.dll",
+        "libwinpthread-1.dll",
+        "sdl3.dll",
+        "sdl3_ttf.dll"
+      ],
+      "allObservedCollectedDllsLoadedFromPackage": true
+    },
+    {
+      "game": "th17",
+      "exitCode": 0,
+      "wallSeconds": 15.69323119999899,
+      "input": "demo2.rpy",
+      "inputSha256": "efc1880b729f5c81e26d8eddab6d5eecdb824ac9f816f57d4c3dfb6264a22296",
+      "inputUnchanged": true,
+      "executableSha256": "e3383f0bd40e31d7a497aab89daff8c4ad12d8ca0cf5fba1ed472440b4f7613d",
+      "noSdlGraphicsOverrides": true,
+      "loadedDllSha256": {
+        "libgcc_s_dw2-1.dll": "c641bcea4220a090850fb87c34a97cd50d6eeef61a4e3a88e1da265f568760ed",
+        "sdl3_ttf.dll": "91efe4946bbb0182dc4c2c8e0b0f54e1f1ac3f8a4f3fe2201b087fc7600e6f53",
+        "libglesv2.dll": "4c7b6ccf7d3d3f9db1f5f303fa6764be4fce2b2a2cb7243af4e87e7f86648ab0",
+        "libstdc++-6.dll": "a1fc0f8892581f71e40cccd028f455c3b536de53479f0305603167b01946f367",
+        "libwinpthread-1.dll": "49683505d06e4874e84db5be17c4142a1c130eb6f5c7c2391645729c9c392861",
+        "sdl3.dll": "5dd1117a25f184eb3b264faf1d47eb7922e3c0df9e67e991223ed5ed7adfdd20",
+        "libegl.dll": "7762eac42c44c00b05caa8ec1db621498ffe74dd454716f30e65153aa8b6ae53"
+      },
+      "markers": [
+        "EGL minimum swap interval: 0",
+        "SDL GL swap interval: 0",
+        "TH17_REPLAY_END stage=4 frame=8408 score=2397440"
+      ],
+      "gameplayRows": 7912,
+      "canonicalGameplaySha256": "7f8a292b90fadbec3af416d5e6ef784ee29d14314cc25afe9a2daadc3bc1514c",
+      "loadedRuntimeNames": [
+        "libegl.dll",
+        "libgcc_s_dw2-1.dll",
+        "libglesv2.dll",
+        "libstdc++-6.dll",
+        "libwinpthread-1.dll",
+        "sdl3.dll",
+        "sdl3_ttf.dll"
+      ],
+      "allObservedCollectedDllsLoadedFromPackage": true
+    },
+    {
+      "game": "th11-mp",
+      "exitCode": 0,
+      "wallSeconds": 3.1901233999960823,
+      "input": "th11_01.rpy",
+      "inputSha256": "8dd68e34476711352874c08b619694e92df0cc87a25c74309eb7189d17fafbb4",
+      "inputUnchanged": true,
+      "executableSha256": "f23675f67f79f9ad46062b2d9631c1a494181194c7fc285c10b59c6e04f0f1fc",
+      "noSdlGraphicsOverrides": true,
+      "loadedDllSha256": {
+        "libgcc_s_dw2-1.dll": "c641bcea4220a090850fb87c34a97cd50d6eeef61a4e3a88e1da265f568760ed",
+        "libwinpthread-1.dll": "49683505d06e4874e84db5be17c4142a1c130eb6f5c7c2391645729c9c392861",
+        "libstdc++-6.dll": "a1fc0f8892581f71e40cccd028f455c3b536de53479f0305603167b01946f367",
+        "sdl3.dll": "5dd1117a25f184eb3b264faf1d47eb7922e3c0df9e67e991223ed5ed7adfdd20",
+        "libcrypto-3.dll": "9c5089da5eac25b14a3aa1badfcad727c4dd1bbcd56546fe0a193a2424261bc0",
+        "libssl-3.dll": "b4d94c521a42b17840c9f13c75f0c7752ea85c3d70cb4f49d676e227eed52e27",
+        "sdl3_ttf.dll": "91efe4946bbb0182dc4c2c8e0b0f54e1f1ac3f8a4f3fe2201b087fc7600e6f53",
+        "libglesv2.dll": "4c7b6ccf7d3d3f9db1f5f303fa6764be4fce2b2a2cb7243af4e87e7f86648ab0",
+        "libegl.dll": "7762eac42c44c00b05caa8ec1db621498ffe74dd454716f30e65153aa8b6ae53"
+      },
+      "markers": [
+        "EGL minimum swap interval: 0",
+        "SDL GL swap interval: 0",
+        "TH11_REPLAY_END cursor=1025 frames=1025 score=4141 seconds=1.476"
+      ],
+      "gameplayRows": 1025,
+      "canonicalGameplaySha256": "8668ed0e216e12cfd52bb240c01763f4fad4a8dfb5d19de4eec148acd88b8c6d",
+      "loadedRuntimeNames": [
+        "libcrypto-3.dll",
+        "libegl.dll",
+        "libgcc_s_dw2-1.dll",
+        "libglesv2.dll",
+        "libssl-3.dll",
+        "libstdc++-6.dll",
+        "libwinpthread-1.dll",
+        "sdl3.dll",
+        "sdl3_ttf.dll"
+      ],
+      "allObservedCollectedDllsLoadedFromPackage": true
+    },
+    {
+      "game": "th17-mp",
+      "exitCode": 0,
+      "wallSeconds": 5.186666499997955,
+      "input": "confirmed.rpy",
+      "inputSha256": "76323868bf94524f6c5be1ecb7ed0e79c60b1bf204f4ab31c89a0ae58a00bcbc",
+      "inputUnchanged": true,
+      "executableSha256": "e9d13697c27793bb27e4eb78a9afb76d25a0f50f54dd199ab17407e39bb230d2",
+      "noSdlGraphicsOverrides": true,
+      "loadedDllSha256": {
+        "libgcc_s_dw2-1.dll": "c641bcea4220a090850fb87c34a97cd50d6eeef61a4e3a88e1da265f568760ed",
+        "libwinpthread-1.dll": "49683505d06e4874e84db5be17c4142a1c130eb6f5c7c2391645729c9c392861",
+        "libstdc++-6.dll": "a1fc0f8892581f71e40cccd028f455c3b536de53479f0305603167b01946f367",
+        "sdl3.dll": "5dd1117a25f184eb3b264faf1d47eb7922e3c0df9e67e991223ed5ed7adfdd20",
+        "sdl3_ttf.dll": "91efe4946bbb0182dc4c2c8e0b0f54e1f1ac3f8a4f3fe2201b087fc7600e6f53",
+        "libcrypto-3.dll": "9c5089da5eac25b14a3aa1badfcad727c4dd1bbcd56546fe0a193a2424261bc0",
+        "libssl-3.dll": "b4d94c521a42b17840c9f13c75f0c7752ea85c3d70cb4f49d676e227eed52e27",
+        "libglesv2.dll": "4c7b6ccf7d3d3f9db1f5f303fa6764be4fce2b2a2cb7243af4e87e7f86648ab0",
+        "libegl.dll": "7762eac42c44c00b05caa8ec1db621498ffe74dd454716f30e65153aa8b6ae53"
+      },
+      "markers": [
+        "EGL minimum swap interval: 0",
+        "SDL GL swap interval: 0",
+        "TH17_REPLAY_FINISHED 1709"
+      ],
+      "gameplayRows": 1657,
+      "canonicalGameplaySha256": "f7ebca4bcb45959cad03aa12f4342aded00b4e8b45bcbb5cfd42b2254cd9ce0d",
+      "loadedRuntimeNames": [
+        "libcrypto-3.dll",
+        "libegl.dll",
+        "libgcc_s_dw2-1.dll",
+        "libglesv2.dll",
+        "libssl-3.dll",
+        "libstdc++-6.dll",
+        "libwinpthread-1.dll",
+        "sdl3.dll",
+        "sdl3_ttf.dll"
+      ],
+      "allObservedCollectedDllsLoadedFromPackage": true
+    }
+  ],
+  "negativeReplayFormatCheck": [
+    {
+      "game": "th08-mp",
+      "input": "th8_ud2bf9.rpy",
+      "inputSha256": "3338efac5946ab42502e4ca80f17f9b0eb6811ba87b69a79b100489cde622eb5",
+      "exitCode": 1,
+      "purpose": "A retail single-player recording is rejected by the multiplayer-only replay entry. Actual multiplayer room validation is recorded separately."
+    }
+  ],
+  "realPackagedRooms": [
+    {
+      "game": "th08-mp",
+      "noSdlGraphicsOverrides": true,
+      "noDeveloperPath": true,
+      "result": {
+        "candidateSha256": "11c078baed154881285678d32feec2d0398e375767878fe7c01be797116cc59a",
+        "session": 1,
+        "route": "Local room RTC",
+        "players": [
+          1560,
+          1560
+        ],
+        "viewer": 968,
+        "viewerPausedAt": 900,
+        "viewerReturned": true,
+        "playersAdvancedAfterViewerExit": [
+          180,
+          180
+        ],
+        "hostReturnedAfterGuestExit": true,
+        "exitCodes": [
+          0,
+          0,
+          0
+        ],
+        "frames": [
+          {
+            "activeFrames": 1581,
+            "atOrAbove16_67Ms": 1,
+            "longestConsecutive": 1,
+            "p95": 1.5925,
+            "p99": 2.0688,
+            "max": 21.6288
+          },
+          {
+            "activeFrames": 1582,
+            "atOrAbove16_67Ms": 1,
+            "longestConsecutive": 1,
+            "p95": 1.8594,
+            "p99": 2.2688,
+            "max": 21.7966
+          },
+          {
+            "activeFrames": 915,
+            "atOrAbove16_67Ms": 0,
+            "longestConsecutive": 0,
+            "p95": 1.1265,
+            "p99": 8.3819,
+            "max": 8.9392
+          }
+        ]
+      },
+      "swapIntervals": [
+        {
+          "client": 0,
+          "sdlSwapInterval": 0,
+          "eglMinimumSwapInterval": 0
+        },
+        {
+          "client": 1,
+          "sdlSwapInterval": 0,
+          "eglMinimumSwapInterval": 0
+        },
+        {
+          "client": 2,
+          "sdlSwapInterval": 0,
+          "eglMinimumSwapInterval": 0
+        }
+      ]
+    },
+    {
+      "game": "th11-mp",
+      "noSdlGraphicsOverrides": true,
+      "noDeveloperPath": true,
+      "result": {
+        "noSdlGraphicsOverrides": true,
+        "systemPathOnly": true,
+        "passed": true,
+        "mode": "rollback",
+        "players": 2,
+        "candidate": "f23675f67f79f9ad46062b2d9631c1a494181194c7fc285c10b59c6e04f0f1fc",
+        "finalFrontiers": [
+          960,
+          960,
+          600
+        ],
+        "exitCodes": [
+          0,
+          0,
+          0
+        ],
+        "afterObserverDeparture": [
+          720,
+          720
+        ],
+        "peerReturns": [
+          true
+        ],
+        "viewerControls": [
+          "TH11_VIEW pause position=144 target=0 paused=1\r",
+          "TH11_VIEW seek position=144 target=0 paused=1\r",
+          "TH11_VIEW live position=0 target=548 paused=0\r"
+        ]
+      },
+      "swapIntervals": [
+        {
+          "client": 0,
+          "sdlSwapInterval": 0,
+          "eglMinimumSwapInterval": 0
+        },
+        {
+          "client": 1,
+          "sdlSwapInterval": 0,
+          "eglMinimumSwapInterval": 0
+        },
+        {
+          "client": 2,
+          "sdlSwapInterval": 0,
+          "eglMinimumSwapInterval": 0
+        }
+      ]
+    },
+    {
+      "game": "th17-mp",
+      "noSdlGraphicsOverrides": true,
+      "noDeveloperPath": true,
+      "result": {
+        "candidateSha256": "e9d13697c27793bb27e4eb78a9afb76d25a0f50f54dd199ab17407e39bb230d2",
+        "session": 1,
+        "route": "Local room RTC",
+        "seed": 4848,
+        "mode": "Rollback",
+        "players": [
+          720,
+          720
+        ],
+        "viewerPausedAt": 365,
+        "viewerSeek": 65,
+        "viewerLiveAt": 553,
+        "playerArchiveBytes": 16266,
+        "playerArchiveFrames": 673,
+        "renderScale": 1,
+        "defaultScale": true,
+        "viewerReturned": true,
+        "playersAdvancedAfterViewerExit": [
+          120,
+          120
+        ],
+        "playerReturnAfterPeerExit": true,
+        "offline": {
+          "frames": 673,
+          "exitCode": 0
+        },
+        "rejoined": null,
+        "exitCodes": [
+          0,
+          0,
+          0
+        ]
+      },
+      "swapIntervals": [
+        {
+          "client": 0,
+          "sdlSwapInterval": 0,
+          "eglMinimumSwapInterval": 0
+        },
+        {
+          "client": 1,
+          "sdlSwapInterval": 0,
+          "eglMinimumSwapInterval": 0
+        },
+        {
+          "client": 2,
+          "sdlSwapInterval": 0,
+          "eglMinimumSwapInterval": 0
+        }
+      ]
+    }
+  ],
+  "th09Startup": {
+    "game": "th09",
+    "executableSha256": "e456354c5e41924165f5369dff6a156ee813f3c331f5c0fe6a71f09ddcd50a1f",
+    "exitCode": 0,
+    "inputDataSha256": "73a344a2cb7b1113831058010758f03d6d20e7710d889a95f249046fb8fa5ea0",
+    "noSdlGraphicsOverrides": true,
+    "noDeveloperPath": true,
+    "startupStayedAliveSeconds": 6,
+    "loadedDllSha256": {
+      "libgcc_s_seh-1.dll": "c658c94c8d59c50e77a4b3b790d595daedc5422e87170dd2609bed3e733a4000",
+      "libwinpthread-1.dll": "3429b91560b1d528a03ee7952af24c77bcbe90b957c35b523b4a8e4ffd68e7ff",
+      "libstdc++-6.dll": "5d882e4aa81b640c169ac08c81eaaff7474d03667ab4fa0db7d618fa64f43200",
+      "libssl-3-x64.dll": "2469f3ce9e9be7c244c59c6831234a64359b1c94c05793c7ac089154feeae03c",
+      "sdl3_ttf.dll": "0f9f1221c2df15db16d5428ae13ff2e5d36b5e8e36ba81aa66115d7d51fbe5b2",
+      "sdl3.dll": "203b60e3d21cd295f03247b13278dc7909f295444e6dc6c65aa8be4f1001b2b7",
+      "libcrypto-3-x64.dll": "aa1395636511f373c780da484f92ece868a4b0eaaa5f259d14301b397968b36d",
+      "libglesv2.dll": "7e98b68c93f8b12f4c38084abad532f3396367e9dddc13fa876e25ff17b8410c",
+      "libegl.dll": "9c1cc55f2023e724e863a040aaea718ebaf471157c77010aec0b8c49785ec710"
+    },
+    "sdlSwapInterval": 0,
+    "eglMinimumSwapInterval": 0,
+    "quitSeconds": 0.15814459999091923,
+    "quitTrigger": "CTRL_C_EVENT in process-owned hidden console, translated by SDL to quit",
+    "scope": "Native startup with real game archive and fonts, then normal quit; no replay or room interaction in this run",
+    "loadedRuntimeNames": [
+      "libcrypto-3-x64.dll",
+      "libegl.dll",
+      "libgcc_s_seh-1.dll",
+      "libglesv2.dll",
+      "libssl-3-x64.dll",
+      "libstdc++-6.dll",
+      "libwinpthread-1.dll",
+      "sdl3.dll",
+      "sdl3_ttf.dll"
+    ]
+  },
+  "th17ReplayPacing": {
+    "game": "th17-mp",
+    "executableSha256": "e9d13697c27793bb27e4eb78a9afb76d25a0f50f54dd199ab17407e39bb230d2",
+    "inputSha256": "76323868bf94524f6c5be1ecb7ed0e79c60b1bf204f4ab31c89a0ae58a00bcbc",
+    "inputUnchanged": true,
+    "exitCode": 0,
+    "beforeCappedExitCode": 0,
+    "beforeCappedExecutableSha256": "3034ac238c331f252d605a783280ec7b1d64a46e9ffd82b69e8d6cdc5fd96653",
+    "beforeCappedWallSeconds": 31.7161834,
+    "afterCappedWallSeconds": 31.67884399999457,
+    "uncappedWallSeconds": 5.186666499997955,
+    "consumedFrames": 1709,
+    "comparedActiveCursorRows": 1657,
+    "allStageFrameConfirmedRowsEqualAcrossThreeRuns": true,
+    "p95Ms": 2.5503,
+    "p99Ms": 3.1711,
+    "maximumMs": 6.3611,
+    "atOrAbove16_67ms": 0,
+    "longestConsecutiveSlowFrames": 0,
+    "sdlSwapInterval": 0,
+    "eglMinimumSwapInterval": 0,
+    "noSdlGraphicsOverrides": true,
+    "uncappedWithoutReplayExitCode": 2
+  },
+  "th17InterruptedReplay": {
+    "exitCode": 1,
+    "executableSha256": "e9d13697c27793bb27e4eb78a9afb76d25a0f50f54dd199ab17407e39bb230d2",
+    "inputSha256": "76323868bf94524f6c5be1ecb7ed0e79c60b1bf204f4ab31c89a0ae58a00bcbc",
+    "inputUnchanged": true,
+    "trigger": "Process-owned console quit after at least 120 replay frames",
+    "reportedCompleted": false,
+    "normalTeardownWithIncompleteReplayStatus": true
+  },
+  "th17ClockDiagnosis": {
+    "symptom": "Removing only the outer wait left the internal wall-clock cadence active. The native loop accumulated timing samples without advancing recorded inputs.",
+    "observedException": "std::bad_alloc",
+    "stack": [
+      "msvcrt!abort",
+      "libstdc++ exception termination",
+      "std::vector<Sample>::_M_realloc_append",
+      "app_main",
+      "SDL_RunApp_REAL",
+      "main"
+    ],
+    "fix": "The native adapter supplies one fixed simulation interval for each uncapped recorded step, while presentation and work measurements use the actual clock.",
+    "scope": "This diagnostic concerns the intermediate native replay change. Final executable identity and passing before/after traces are recorded above."
+  },
+  "webBoundary": [
+    {
+      "translationUnit": "ports/th17-mp/web/cpp/sdl/BrowserRuntime.cpp",
+      "mode": "single",
+      "beforeAfterPreprocessingEqual": true,
+      "nativeHostDeclarationExcluded": true,
+      "sha256": "9d5bdcf69e70c82121eb96eea04976c800f1761ccc3bd90d976aa2b3ef69321b",
+      "bytes": 3496057
+    },
+    {
+      "translationUnit": "ports/th17-mp/web/cpp/sdl/BrowserRuntime.cpp",
+      "mode": "pthread",
+      "beforeAfterPreprocessingEqual": true,
+      "nativeHostDeclarationExcluded": true,
+      "sha256": "9d5bdcf69e70c82121eb96eea04976c800f1761ccc3bd90d976aa2b3ef69321b",
+      "bytes": 3496057
+    }
+  ],
+  "th12SourceReuse": {
+    "comparedCodeFiles": 482,
+    "changedCodeFiles": []
+  },
+  "initialTh12Build": {
+    "game": "th12",
+    "beforeExecutableSha256": "afe69db0137c39f0115ad0273c0be511860de0e00726e8ac94c2a848712856c5",
+    "executableSha256": "3f646de0994daeefc065881a2e7b3fafc96734c1007bc3a3d94f4018df72a79a",
+    "beforeAfterExecutableEqual": false,
+    "recompiledTranslationUnits": 50,
+    "cause": "Pending inspection. Actual packaged executable requires replay validation."
+  },
+  "coverage": [
+    "All 17 PE programs and collected DLLs matched their selected x86 or x64 architecture. The install graph uses explicit SDK inputs and does not consult application PATH.",
+    "15 native targets completed real recordings from the installed program directories. Each reported exit 0 and preserved input hashes. Available cursor and score columns were compared with independent previous run artifacts.",
+    "th08 multiplayer, th11 multiplayer and th17 multiplayer completed actual local RTC, late spectator operation and three-client normal exit checks.",
+    "th17 multiplayer consumed the same 1709-frame recording in paced and uncapped modes; all 1657 active stage/frame/confirmed tuples matched both the previous program and the current paced program.",
+    "Current th17 multiplayer source preprocessing is byte-identical for Web single-thread and pthread configurations. The native Host declaration is excluded."
+  ],
+  "remainingValidation": [
+    "th08 multiplayer CLI full-speed playback needs a recording in its own multiplayer format; retail single-player input is intentionally rejected.",
+    "th09 validation here covers real archive/font startup and normal exit. Replay and room behavior keep their existing separate validation scope.",
+    "Multiplayer timing schemas expose different state fields. This phase does not establish a full cross-platform state-hash or mixed-platform-room comparison.",
+    "Hardware audio and ARM64 device behavior continue under the architecture validation plan. SDL dummy audio was used.",
+    "The archived th14 six-stage timing burst remains unclassified. The two isolated th08 player timing outliers in this room are recorded with their samples; their cause is not established.",
+    "Linux th12 installation retains its original branch. Linux th13/th14 keep the previous ELF and replay evidence. No Linux source behavior was changed or newly run in this Windows delivery phase."
+  ],
+  "references": [
+    "https://cmake.org/cmake/help/v3.31/command/file.html#get-runtime-dependencies",
+    "https://wiki.libsdl.org/SDL3/SDL_HINT_OPENGL_ES_DRIVER"
+  ],
+  "installIntegrityFinding": {
+    "date": "2026-12-01",
+    "status": "fixed, verified across all 17 Windows candidates",
+    "controlledReproduction": {
+      "sourceBytes": 5872354,
+      "destinationBytesAfterReinstall": 0,
+      "sourceAndDestinationMtimeEqual": true,
+      "installerExitCode": 0,
+      "claimedUpToDate": true,
+      "sourceSha256": "5dd1117a25f184eb3b264faf1d47eb7922e3c0df9e67e991223ed5ed7adfdd20",
+      "destinationSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "installTemplateSha256": "67408694e938f82d29cab9e825bf0c0ff39c06f4af9fb672ef596fa1e13c89a6",
+      "scope": "Controlled incomplete-runtime destination with the existing installer. Source SDK and validated clean runtime package are unchanged. The incomplete package is excluded from gameplay acceptance."
+    },
+    "actualDiskExhaustionObservation": {
+      "oldInstallerReportedUpToDate": true,
+      "observedExitCode": 3221225504,
+      "files": [
+        {
+          "name": "libGLESv2.dll",
+          "beforeBytes": 6541312,
+          "beforeSha256": "001d08ec1457c024ee7f1773d4fc0a0e91269fbf29ef7d2ec6d7f38219a7c679",
+          "afterBytes": 7086592,
+          "afterSha256": "4c7b6ccf7d3d3f9db1f5f303fa6764be4fce2b2a2cb7243af4e87e7f86648ab0"
+        },
+        {
+          "name": "SDL3.dll",
+          "beforeBytes": 0,
+          "beforeSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "afterBytes": 5872354,
+          "afterSha256": "5dd1117a25f184eb3b264faf1d47eb7922e3c0df9e67e991223ed5ed7adfdd20"
+        },
+        {
+          "name": "SDL3_ttf.dll",
+          "beforeBytes": 0,
+          "beforeSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "afterBytes": 1208653,
+          "afterSha256": "91efe4946bbb0182dc4c2c8e0b0f54e1f1ac3f8a4f3fe2201b087fc7600e6f53"
+        }
+      ]
+    },
+    "installerLogSha256": "bbd79548a9e1df058f398ff6cbb49ace19f28a6b502be44b0eb3c5f7a4f87864",
+    "reproductionDriverSha256": "cf46013b2efe2e050339743471ebc12471b6802ee98081273d4825e08aa3bf8c",
+    "scope": "The incomplete directory is an isolated negative fixture; all four clean room acceptance packages retain matching SDK DLL hashes.",
+    "validation": {
+      "date": "2026-12-01",
+      "mainCommit": "27c75b9c47a24e720e5ab49b55bad70bf107b5bd",
+      "sourceIdentity": {
+        "common/cmake/NativeRuntime.cmake": "474b6431026eddfd131876be4595fafc2b43d150b3422860b18bbd6a9e2b367f",
+        "common/cmake/NativeRuntimeInstall.cmake.in": "6b22fcd0581f4a80e26e92aa3a91552b80af88074ad8794006ccf336b4030f04"
+      },
+      "sourceIdentityAlgorithm": "SHA-256 of actual file bytes",
+      "implementation": "Existing CMake NativeRuntime component retains its dependency/architecture checks, standard target installation, manifest, strip behavior and metadata; final content-based copy and SHA-256 verification repair incomplete outputs. Generated SDK search directories preserve native Windows backslashes.",
+      "controlledRepair": {
+        "cases": [
+          {
+            "name": "SDL3.dll",
+            "kind": "empty",
+            "sourceBytes": 5872354,
+            "destinationBeforeBytes": 0,
+            "sourceSha256": "5dd1117a25f184eb3b264faf1d47eb7922e3c0df9e67e991223ed5ed7adfdd20",
+            "destinationBeforeSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "timestampMatched": true,
+            "destinationAfterBytes": 5872354,
+            "destinationAfterSha256": "5dd1117a25f184eb3b264faf1d47eb7922e3c0df9e67e991223ed5ed7adfdd20"
+          },
+          {
+            "name": "libGLESv2.dll",
+            "kind": "same-length-corrupt",
+            "sourceBytes": 7086592,
+            "destinationBeforeBytes": 7086592,
+            "sourceSha256": "4c7b6ccf7d3d3f9db1f5f303fa6764be4fce2b2a2cb7243af4e87e7f86648ab0",
+            "destinationBeforeSha256": "582c5b689b3d7426ec275fd904fc2236fb3c402121481cf00eec847afbccbeea",
+            "timestampMatched": true,
+            "destinationAfterBytes": 7086592,
+            "destinationAfterSha256": "4c7b6ccf7d3d3f9db1f5f303fa6764be4fce2b2a2cb7243af4e87e7f86648ab0"
+          },
+          {
+            "name": "th15-mp.exe",
+            "kind": "truncated",
+            "sourceBytes": 11134394,
+            "destinationBeforeBytes": 512,
+            "sourceSha256": "9413ed1f7a9cdf709cc6311ec8f7e2236173da424dbe5bfc48d41c412e138dd0",
+            "destinationBeforeSha256": "7963a0d9a7a751e84e26d4289d8d475ae20137e639125009b23995f3c7bf762a",
+            "timestampMatched": true,
+            "destinationAfterBytes": 11134394,
+            "destinationAfterSha256": "9413ed1f7a9cdf709cc6311ec8f7e2236173da424dbe5bfc48d41c412e138dd0"
+          }
+        ],
+        "repairedInstallMatchesCleanPackage": true,
+        "repeatInstallPreservesMtime": true,
+        "installManifestIncludesAllFiles": true,
+        "stripMatchesIndependentExecutableExceptPeTimestampAndChecksum": true,
+        "stripReferenceDifferentPeMetadataBytes": 2,
+        "unstrippedRestored": true,
+        "files": [
+          {
+            "name": "libcrypto-3.dll",
+            "bytes": 5133862,
+            "sha256": "9c5089da5eac25b14a3aa1badfcad727c4dd1bbcd56546fe0a193a2424261bc0"
+          },
+          {
+            "name": "libEGL.dll",
+            "bytes": 387072,
+            "sha256": "7762eac42c44c00b05caa8ec1db621498ffe74dd454716f30e65153aa8b6ae53"
+          },
+          {
+            "name": "libgcc_s_dw2-1.dll",
+            "bytes": 203266,
+            "sha256": "c641bcea4220a090850fb87c34a97cd50d6eeef61a4e3a88e1da265f568760ed"
+          },
+          {
+            "name": "libGLESv2.dll",
+            "bytes": 7086592,
+            "sha256": "4c7b6ccf7d3d3f9db1f5f303fa6764be4fce2b2a2cb7243af4e87e7f86648ab0"
+          },
+          {
+            "name": "libssl-3.dll",
+            "bytes": 1159941,
+            "sha256": "b4d94c521a42b17840c9f13c75f0c7752ea85c3d70cb4f49d676e227eed52e27"
+          },
+          {
+            "name": "libstdc++-6.dll",
+            "bytes": 2832877,
+            "sha256": "a1fc0f8892581f71e40cccd028f455c3b536de53479f0305603167b01946f367"
+          },
+          {
+            "name": "libwinpthread-1.dll",
+            "bytes": 82352,
+            "sha256": "49683505d06e4874e84db5be17c4142a1c130eb6f5c7c2391645729c9c392861"
+          },
+          {
+            "name": "SDL3.dll",
+            "bytes": 5872354,
+            "sha256": "5dd1117a25f184eb3b264faf1d47eb7922e3c0df9e67e991223ed5ed7adfdd20"
+          },
+          {
+            "name": "SDL3_ttf.dll",
+            "bytes": 1208653,
+            "sha256": "91efe4946bbb0182dc4c2c8e0b0f54e1f1ac3f8a4f3fe2201b087fc7600e6f53"
+          },
+          {
+            "name": "th15-mp.exe",
+            "bytes": 11134394,
+            "sha256": "9413ed1f7a9cdf709cc6311ec8f7e2236173da424dbe5bfc48d41c412e138dd0"
+          }
+        ]
+      },
+      "writeFailure": {
+        "exclusiveFileShareLock": true,
+        "incompleteFileBytes": 0,
+        "lockedInstallExitCode": 1,
+        "unlockedInstallExitCode": 0,
+        "restoredContentEqual": true
+      },
+      "windowsPackages": [
+        {
+          "game": "th08",
+          "architecture": "x64",
+          "buildAndInstallExitCodes": [
+            0,
+            0
+          ],
+          "executableSha256": "b50ee989813e7aa209a4133d897c7cb9aad3711193b4db39ba569fd026f5479a",
+          "beforeAfterRuntimeExecutableEqual": true,
+          "incompleteDestinations": [
+            {
+              "name": "SDL3.dll",
+              "kind": "empty-dll",
+              "sourceSha256": "203b60e3d21cd295f03247b13278dc7909f295444e6dc6c65aa8be4f1001b2b7",
+              "sourceBytes": 5733956,
+              "destinationBeforeBytes": 0,
+              "timestampMatched": true,
+              "destinationAfterSha256": "203b60e3d21cd295f03247b13278dc7909f295444e6dc6c65aa8be4f1001b2b7",
+              "destinationAfterBytes": 5733956
+            },
+            {
+              "name": "th08.exe",
+              "kind": "truncated-executable",
+              "sourceSha256": "b50ee989813e7aa209a4133d897c7cb9aad3711193b4db39ba569fd026f5479a",
+              "sourceBytes": 5268225,
+              "destinationBeforeBytes": 512,
+              "timestampMatched": true,
+              "destinationAfterSha256": "b50ee989813e7aa209a4133d897c7cb9aad3711193b4db39ba569fd026f5479a",
+              "destinationAfterBytes": 5268225
+            }
+          ],
+          "runtimeDllsMatchPriorValidatedPackages": true,
+          "installManifestIncludesAllFiles": true,
+          "files": [
+            {
+              "name": "libEGL.dll",
+              "bytes": 495104,
+              "sha256": "9c1cc55f2023e724e863a040aaea718ebaf471157c77010aec0b8c49785ec710",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "libgcc_s_seh-1.dll",
+              "bytes": 151364,
+              "sha256": "c658c94c8d59c50e77a4b3b790d595daedc5422e87170dd2609bed3e733a4000",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "libGLESv2.dll",
+              "bytes": 7885312,
+              "sha256": "7e98b68c93f8b12f4c38084abad532f3396367e9dddc13fa876e25ff17b8410c",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "libstdc++-6.dll",
+              "bytes": 2463202,
+              "sha256": "5d882e4aa81b640c169ac08c81eaaff7474d03667ab4fa0db7d618fa64f43200",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "libwinpthread-1.dll",
+              "bytes": 63678,
+              "sha256": "3429b91560b1d528a03ee7952af24c77bcbe90b957c35b523b4a8e4ffd68e7ff",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "SDL3.dll",
+              "bytes": 5733956,
+              "sha256": "203b60e3d21cd295f03247b13278dc7909f295444e6dc6c65aa8be4f1001b2b7",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "SDL3_ttf.dll",
+              "bytes": 1148571,
+              "sha256": "0f9f1221c2df15db16d5428ae13ff2e5d36b5e8e36ba81aa66115d7d51fbe5b2",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "th08.exe",
+              "bytes": 5268225,
+              "sha256": "b50ee989813e7aa209a4133d897c7cb9aad3711193b4db39ba569fd026f5479a",
+              "peMachine": "0x8664"
+            }
+          ],
+          "installLogSha256": "651f714a8d62443fb4494b98bcb3c4a2b05e3590cb0f54b5ae28c50744fa41bd"
+        },
+        {
+          "game": "th08-mp",
+          "architecture": "x64",
+          "buildAndInstallExitCodes": [
+            0,
+            0
+          ],
+          "executableSha256": "16b97624c7397cf80a3f909220b095e902c189f5d6df97627c0add1fcf5dcb52",
+          "beforeAfterRuntimeExecutableEqual": true,
+          "incompleteDestinations": [
+            {
+              "name": "SDL3.dll",
+              "kind": "empty-dll",
+              "sourceSha256": "203b60e3d21cd295f03247b13278dc7909f295444e6dc6c65aa8be4f1001b2b7",
+              "sourceBytes": 5733956,
+              "destinationBeforeBytes": 0,
+              "timestampMatched": true,
+              "destinationAfterSha256": "203b60e3d21cd295f03247b13278dc7909f295444e6dc6c65aa8be4f1001b2b7",
+              "destinationAfterBytes": 5733956
+            },
+            {
+              "name": "th08-mp.exe",
+              "kind": "truncated-executable",
+              "sourceSha256": "16b97624c7397cf80a3f909220b095e902c189f5d6df97627c0add1fcf5dcb52",
+              "sourceBytes": 10500572,
+              "destinationBeforeBytes": 512,
+              "timestampMatched": true,
+              "destinationAfterSha256": "16b97624c7397cf80a3f909220b095e902c189f5d6df97627c0add1fcf5dcb52",
+              "destinationAfterBytes": 10500572
+            }
+          ],
+          "runtimeDllsMatchPriorValidatedPackages": true,
+          "installManifestIncludesAllFiles": true,
+          "files": [
+            {
+              "name": "libcrypto-3-x64.dll",
+              "bytes": 5817881,
+              "sha256": "aa1395636511f373c780da484f92ece868a4b0eaaa5f259d14301b397968b36d",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "libEGL.dll",
+              "bytes": 495104,
+              "sha256": "9c1cc55f2023e724e863a040aaea718ebaf471157c77010aec0b8c49785ec710",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "libgcc_s_seh-1.dll",
+              "bytes": 151364,
+              "sha256": "c658c94c8d59c50e77a4b3b790d595daedc5422e87170dd2609bed3e733a4000",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "libGLESv2.dll",
+              "bytes": 7885312,
+              "sha256": "7e98b68c93f8b12f4c38084abad532f3396367e9dddc13fa876e25ff17b8410c",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "libssl-3-x64.dll",
+              "bytes": 1057922,
+              "sha256": "2469f3ce9e9be7c244c59c6831234a64359b1c94c05793c7ac089154feeae03c",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "libstdc++-6.dll",
+              "bytes": 2463202,
+              "sha256": "5d882e4aa81b640c169ac08c81eaaff7474d03667ab4fa0db7d618fa64f43200",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "libwinpthread-1.dll",
+              "bytes": 63678,
+              "sha256": "3429b91560b1d528a03ee7952af24c77bcbe90b957c35b523b4a8e4ffd68e7ff",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "SDL3.dll",
+              "bytes": 5733956,
+              "sha256": "203b60e3d21cd295f03247b13278dc7909f295444e6dc6c65aa8be4f1001b2b7",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "SDL3_ttf.dll",
+              "bytes": 1148571,
+              "sha256": "0f9f1221c2df15db16d5428ae13ff2e5d36b5e8e36ba81aa66115d7d51fbe5b2",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "th08-mp.exe",
+              "bytes": 10500572,
+              "sha256": "16b97624c7397cf80a3f909220b095e902c189f5d6df97627c0add1fcf5dcb52",
+              "peMachine": "0x8664"
+            }
+          ],
+          "installLogSha256": "d12aab7d68f846d9f691bf210193b26a00b01b526276ff656c8faa0d11dc55d4"
+        },
+        {
+          "game": "th09",
+          "architecture": "x64",
+          "buildAndInstallExitCodes": [
+            0,
+            0
+          ],
+          "executableSha256": "3139d880fe5fea08cef8d5ee1835cc4689facb52db1412c430db2cf502a58eb8",
+          "beforeAfterRuntimeExecutableEqual": true,
+          "incompleteDestinations": [
+            {
+              "name": "SDL3.dll",
+              "kind": "empty-dll",
+              "sourceSha256": "203b60e3d21cd295f03247b13278dc7909f295444e6dc6c65aa8be4f1001b2b7",
+              "sourceBytes": 5733956,
+              "destinationBeforeBytes": 0,
+              "timestampMatched": true,
+              "destinationAfterSha256": "203b60e3d21cd295f03247b13278dc7909f295444e6dc6c65aa8be4f1001b2b7",
+              "destinationAfterBytes": 5733956
+            },
+            {
+              "name": "th09.exe",
+              "kind": "truncated-executable",
+              "sourceSha256": "3139d880fe5fea08cef8d5ee1835cc4689facb52db1412c430db2cf502a58eb8",
+              "sourceBytes": 13141906,
+              "destinationBeforeBytes": 512,
+              "timestampMatched": true,
+              "destinationAfterSha256": "3139d880fe5fea08cef8d5ee1835cc4689facb52db1412c430db2cf502a58eb8",
+              "destinationAfterBytes": 13141906
+            }
+          ],
+          "runtimeDllsMatchPriorValidatedPackages": true,
+          "installManifestIncludesAllFiles": true,
+          "files": [
+            {
+              "name": "libcrypto-3-x64.dll",
+              "bytes": 5817881,
+              "sha256": "aa1395636511f373c780da484f92ece868a4b0eaaa5f259d14301b397968b36d",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "libEGL.dll",
+              "bytes": 495104,
+              "sha256": "9c1cc55f2023e724e863a040aaea718ebaf471157c77010aec0b8c49785ec710",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "libgcc_s_seh-1.dll",
+              "bytes": 151364,
+              "sha256": "c658c94c8d59c50e77a4b3b790d595daedc5422e87170dd2609bed3e733a4000",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "libGLESv2.dll",
+              "bytes": 7885312,
+              "sha256": "7e98b68c93f8b12f4c38084abad532f3396367e9dddc13fa876e25ff17b8410c",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "libssl-3-x64.dll",
+              "bytes": 1057922,
+              "sha256": "2469f3ce9e9be7c244c59c6831234a64359b1c94c05793c7ac089154feeae03c",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "libstdc++-6.dll",
+              "bytes": 2463202,
+              "sha256": "5d882e4aa81b640c169ac08c81eaaff7474d03667ab4fa0db7d618fa64f43200",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "libwinpthread-1.dll",
+              "bytes": 63678,
+              "sha256": "3429b91560b1d528a03ee7952af24c77bcbe90b957c35b523b4a8e4ffd68e7ff",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "LICENSE-ENet.txt",
+              "bytes": 1060,
+              "sha256": "a29cd246638974da7c6edf423a0a69d4a6f7d759940b7cfa9a2bc3442ac3834c",
+              "peMachine": null
+            },
+            {
+              "name": "SDL3.dll",
+              "bytes": 5733956,
+              "sha256": "203b60e3d21cd295f03247b13278dc7909f295444e6dc6c65aa8be4f1001b2b7",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "SDL3_ttf.dll",
+              "bytes": 1148571,
+              "sha256": "0f9f1221c2df15db16d5428ae13ff2e5d36b5e8e36ba81aa66115d7d51fbe5b2",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "th09.exe",
+              "bytes": 13141906,
+              "sha256": "3139d880fe5fea08cef8d5ee1835cc4689facb52db1412c430db2cf502a58eb8",
+              "peMachine": "0x8664"
+            }
+          ],
+          "installLogSha256": "93e2dac025fbb0b2264c8a5748d82f644d14f608a0b737e4261ae9936a20f442"
+        },
+        {
+          "game": "th10",
+          "architecture": "x86",
+          "buildAndInstallExitCodes": [
+            0,
+            0
+          ],
+          "executableSha256": "96bfb6512065749afbf348602b9c83f16932cdda2e0cff6d4900c2463bdf5675",
+          "beforeAfterRuntimeExecutableEqual": true,
+          "incompleteDestinations": [
+            {
+              "name": "SDL3.dll",
+              "kind": "empty-dll",
+              "sourceSha256": "5dd1117a25f184eb3b264faf1d47eb7922e3c0df9e67e991223ed5ed7adfdd20",
+              "sourceBytes": 5872354,
+              "destinationBeforeBytes": 0,
+              "timestampMatched": true,
+              "destinationAfterSha256": "5dd1117a25f184eb3b264faf1d47eb7922e3c0df9e67e991223ed5ed7adfdd20",
+              "destinationAfterBytes": 5872354
+            },
+            {
+              "name": "th10.exe",
+              "kind": "truncated-executable",
+              "sourceSha256": "96bfb6512065749afbf348602b9c83f16932cdda2e0cff6d4900c2463bdf5675",
+              "sourceBytes": 5146805,
+              "destinationBeforeBytes": 512,
+              "timestampMatched": true,
+              "destinationAfterSha256": "96bfb6512065749afbf348602b9c83f16932cdda2e0cff6d4900c2463bdf5675",
+              "destinationAfterBytes": 5146805
+            }
+          ],
+          "runtimeDllsMatchPriorValidatedPackages": true,
+          "installManifestIncludesAllFiles": true,
+          "files": [
+            {
+              "name": "libEGL.dll",
+              "bytes": 387072,
+              "sha256": "7762eac42c44c00b05caa8ec1db621498ffe74dd454716f30e65153aa8b6ae53",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "libgcc_s_dw2-1.dll",
+              "bytes": 203266,
+              "sha256": "c641bcea4220a090850fb87c34a97cd50d6eeef61a4e3a88e1da265f568760ed",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "libGLESv2.dll",
+              "bytes": 7086592,
+              "sha256": "4c7b6ccf7d3d3f9db1f5f303fa6764be4fce2b2a2cb7243af4e87e7f86648ab0",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "libstdc++-6.dll",
+              "bytes": 2832877,
+              "sha256": "a1fc0f8892581f71e40cccd028f455c3b536de53479f0305603167b01946f367",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "libwinpthread-1.dll",
+              "bytes": 82352,
+              "sha256": "49683505d06e4874e84db5be17c4142a1c130eb6f5c7c2391645729c9c392861",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "SDL3.dll",
+              "bytes": 5872354,
+              "sha256": "5dd1117a25f184eb3b264faf1d47eb7922e3c0df9e67e991223ed5ed7adfdd20",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "SDL3_ttf.dll",
+              "bytes": 1208653,
+              "sha256": "91efe4946bbb0182dc4c2c8e0b0f54e1f1ac3f8a4f3fe2201b087fc7600e6f53",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "th10.exe",
+              "bytes": 5146805,
+              "sha256": "96bfb6512065749afbf348602b9c83f16932cdda2e0cff6d4900c2463bdf5675",
+              "peMachine": "0x14c"
+            }
+          ],
+          "installLogSha256": "6bdbaaacceacca10c44103681f39f7bcd9b4a9340736d1ea722eecf72898de38"
+        },
+        {
+          "game": "th10-mp",
+          "architecture": "x86",
+          "buildAndInstallExitCodes": [
+            0,
+            0
+          ],
+          "executableSha256": "22e3876115b89f91e3e52009c35e2f4671a96e199f3db7df85604016e87833e7",
+          "beforeAfterRuntimeExecutableEqual": true,
+          "incompleteDestinations": [
+            {
+              "name": "SDL3.dll",
+              "kind": "empty-dll",
+              "sourceSha256": "5dd1117a25f184eb3b264faf1d47eb7922e3c0df9e67e991223ed5ed7adfdd20",
+              "sourceBytes": 5872354,
+              "destinationBeforeBytes": 0,
+              "timestampMatched": true,
+              "destinationAfterSha256": "5dd1117a25f184eb3b264faf1d47eb7922e3c0df9e67e991223ed5ed7adfdd20",
+              "destinationAfterBytes": 5872354
+            },
+            {
+              "name": "th10-mp.exe",
+              "kind": "truncated-executable",
+              "sourceSha256": "22e3876115b89f91e3e52009c35e2f4671a96e199f3db7df85604016e87833e7",
+              "sourceBytes": 11042382,
+              "destinationBeforeBytes": 512,
+              "timestampMatched": true,
+              "destinationAfterSha256": "22e3876115b89f91e3e52009c35e2f4671a96e199f3db7df85604016e87833e7",
+              "destinationAfterBytes": 11042382
+            }
+          ],
+          "runtimeDllsMatchPriorValidatedPackages": true,
+          "installManifestIncludesAllFiles": true,
+          "files": [
+            {
+              "name": "libcrypto-3.dll",
+              "bytes": 5133862,
+              "sha256": "9c5089da5eac25b14a3aa1badfcad727c4dd1bbcd56546fe0a193a2424261bc0",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "libEGL.dll",
+              "bytes": 387072,
+              "sha256": "7762eac42c44c00b05caa8ec1db621498ffe74dd454716f30e65153aa8b6ae53",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "libgcc_s_dw2-1.dll",
+              "bytes": 203266,
+              "sha256": "c641bcea4220a090850fb87c34a97cd50d6eeef61a4e3a88e1da265f568760ed",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "libGLESv2.dll",
+              "bytes": 7086592,
+              "sha256": "4c7b6ccf7d3d3f9db1f5f303fa6764be4fce2b2a2cb7243af4e87e7f86648ab0",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "libssl-3.dll",
+              "bytes": 1159941,
+              "sha256": "b4d94c521a42b17840c9f13c75f0c7752ea85c3d70cb4f49d676e227eed52e27",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "libstdc++-6.dll",
+              "bytes": 2832877,
+              "sha256": "a1fc0f8892581f71e40cccd028f455c3b536de53479f0305603167b01946f367",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "libwinpthread-1.dll",
+              "bytes": 82352,
+              "sha256": "49683505d06e4874e84db5be17c4142a1c130eb6f5c7c2391645729c9c392861",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "SDL3.dll",
+              "bytes": 5872354,
+              "sha256": "5dd1117a25f184eb3b264faf1d47eb7922e3c0df9e67e991223ed5ed7adfdd20",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "SDL3_ttf.dll",
+              "bytes": 1208653,
+              "sha256": "91efe4946bbb0182dc4c2c8e0b0f54e1f1ac3f8a4f3fe2201b087fc7600e6f53",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "th10-mp.exe",
+              "bytes": 11042382,
+              "sha256": "22e3876115b89f91e3e52009c35e2f4671a96e199f3db7df85604016e87833e7",
+              "peMachine": "0x14c"
+            }
+          ],
+          "installLogSha256": "d456e7e0666191e5d7958568665002c68c18a41df36b9b30fc1180d4dc4dc86a"
+        },
+        {
+          "game": "th11",
+          "architecture": "x86",
+          "buildAndInstallExitCodes": [
+            0,
+            0
+          ],
+          "executableSha256": "1eccfccfee8a27025f7aedfe19a1f9f1fe2cebb29d0e96f6bf6b550346854a4c",
+          "beforeAfterRuntimeExecutableEqual": true,
+          "incompleteDestinations": [
+            {
+              "name": "SDL3.dll",
+              "kind": "empty-dll",
+              "sourceSha256": "5dd1117a25f184eb3b264faf1d47eb7922e3c0df9e67e991223ed5ed7adfdd20",
+              "sourceBytes": 5872354,
+              "destinationBeforeBytes": 0,
+              "timestampMatched": true,
+              "destinationAfterSha256": "5dd1117a25f184eb3b264faf1d47eb7922e3c0df9e67e991223ed5ed7adfdd20",
+              "destinationAfterBytes": 5872354
+            },
+            {
+              "name": "th11.exe",
+              "kind": "truncated-executable",
+              "sourceSha256": "1eccfccfee8a27025f7aedfe19a1f9f1fe2cebb29d0e96f6bf6b550346854a4c",
+              "sourceBytes": 4617546,
+              "destinationBeforeBytes": 512,
+              "timestampMatched": true,
+              "destinationAfterSha256": "1eccfccfee8a27025f7aedfe19a1f9f1fe2cebb29d0e96f6bf6b550346854a4c",
+              "destinationAfterBytes": 4617546
+            }
+          ],
+          "runtimeDllsMatchPriorValidatedPackages": true,
+          "installManifestIncludesAllFiles": true,
+          "files": [
+            {
+              "name": "libEGL.dll",
+              "bytes": 387072,
+              "sha256": "7762eac42c44c00b05caa8ec1db621498ffe74dd454716f30e65153aa8b6ae53",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "libgcc_s_dw2-1.dll",
+              "bytes": 203266,
+              "sha256": "c641bcea4220a090850fb87c34a97cd50d6eeef61a4e3a88e1da265f568760ed",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "libGLESv2.dll",
+              "bytes": 7086592,
+              "sha256": "4c7b6ccf7d3d3f9db1f5f303fa6764be4fce2b2a2cb7243af4e87e7f86648ab0",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "libstdc++-6.dll",
+              "bytes": 2832877,
+              "sha256": "a1fc0f8892581f71e40cccd028f455c3b536de53479f0305603167b01946f367",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "libwinpthread-1.dll",
+              "bytes": 82352,
+              "sha256": "49683505d06e4874e84db5be17c4142a1c130eb6f5c7c2391645729c9c392861",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "SDL3.dll",
+              "bytes": 5872354,
+              "sha256": "5dd1117a25f184eb3b264faf1d47eb7922e3c0df9e67e991223ed5ed7adfdd20",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "SDL3_ttf.dll",
+              "bytes": 1208653,
+              "sha256": "91efe4946bbb0182dc4c2c8e0b0f54e1f1ac3f8a4f3fe2201b087fc7600e6f53",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "th11.exe",
+              "bytes": 4617546,
+              "sha256": "1eccfccfee8a27025f7aedfe19a1f9f1fe2cebb29d0e96f6bf6b550346854a4c",
+              "peMachine": "0x14c"
+            }
+          ],
+          "installLogSha256": "fe1c743c9ed5d25da363db680a8ad2619881962c3c956571e69d9dc18ff9508a"
+        },
+        {
+          "game": "th11-mp",
+          "architecture": "x86",
+          "buildAndInstallExitCodes": [
+            0,
+            0
+          ],
+          "executableSha256": "fda027aa2630a02fee5ffc18dfd8606d6ff94268b127a9cd2d280ac563523cbf",
+          "beforeAfterRuntimeExecutableEqual": true,
+          "incompleteDestinations": [
+            {
+              "name": "SDL3.dll",
+              "kind": "empty-dll",
+              "sourceSha256": "5dd1117a25f184eb3b264faf1d47eb7922e3c0df9e67e991223ed5ed7adfdd20",
+              "sourceBytes": 5872354,
+              "destinationBeforeBytes": 0,
+              "timestampMatched": true,
+              "destinationAfterSha256": "5dd1117a25f184eb3b264faf1d47eb7922e3c0df9e67e991223ed5ed7adfdd20",
+              "destinationAfterBytes": 5872354
+            },
+            {
+              "name": "th11-mp.exe",
+              "kind": "truncated-executable",
+              "sourceSha256": "fda027aa2630a02fee5ffc18dfd8606d6ff94268b127a9cd2d280ac563523cbf",
+              "sourceBytes": 10405529,
+              "destinationBeforeBytes": 512,
+              "timestampMatched": true,
+              "destinationAfterSha256": "fda027aa2630a02fee5ffc18dfd8606d6ff94268b127a9cd2d280ac563523cbf",
+              "destinationAfterBytes": 10405529
+            }
+          ],
+          "runtimeDllsMatchPriorValidatedPackages": true,
+          "installManifestIncludesAllFiles": true,
+          "files": [
+            {
+              "name": "libcrypto-3.dll",
+              "bytes": 5133862,
+              "sha256": "9c5089da5eac25b14a3aa1badfcad727c4dd1bbcd56546fe0a193a2424261bc0",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "libEGL.dll",
+              "bytes": 387072,
+              "sha256": "7762eac42c44c00b05caa8ec1db621498ffe74dd454716f30e65153aa8b6ae53",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "libgcc_s_dw2-1.dll",
+              "bytes": 203266,
+              "sha256": "c641bcea4220a090850fb87c34a97cd50d6eeef61a4e3a88e1da265f568760ed",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "libGLESv2.dll",
+              "bytes": 7086592,
+              "sha256": "4c7b6ccf7d3d3f9db1f5f303fa6764be4fce2b2a2cb7243af4e87e7f86648ab0",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "libssl-3.dll",
+              "bytes": 1159941,
+              "sha256": "b4d94c521a42b17840c9f13c75f0c7752ea85c3d70cb4f49d676e227eed52e27",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "libstdc++-6.dll",
+              "bytes": 2832877,
+              "sha256": "a1fc0f8892581f71e40cccd028f455c3b536de53479f0305603167b01946f367",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "libwinpthread-1.dll",
+              "bytes": 82352,
+              "sha256": "49683505d06e4874e84db5be17c4142a1c130eb6f5c7c2391645729c9c392861",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "SDL3.dll",
+              "bytes": 5872354,
+              "sha256": "5dd1117a25f184eb3b264faf1d47eb7922e3c0df9e67e991223ed5ed7adfdd20",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "SDL3_ttf.dll",
+              "bytes": 1208653,
+              "sha256": "91efe4946bbb0182dc4c2c8e0b0f54e1f1ac3f8a4f3fe2201b087fc7600e6f53",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "th11-mp.exe",
+              "bytes": 10405529,
+              "sha256": "fda027aa2630a02fee5ffc18dfd8606d6ff94268b127a9cd2d280ac563523cbf",
+              "peMachine": "0x14c"
+            }
+          ],
+          "installLogSha256": "a93642a03ba36816b213093e5f0476fdc01aa19dd105ddb71a1c9f034387203b"
+        },
+        {
+          "game": "th12",
+          "architecture": "x64",
+          "buildAndInstallExitCodes": [
+            0,
+            0
+          ],
+          "executableSha256": "3f646de0994daeefc065881a2e7b3fafc96734c1007bc3a3d94f4018df72a79a",
+          "beforeAfterRuntimeExecutableEqual": true,
+          "incompleteDestinations": [
+            {
+              "name": "SDL3.dll",
+              "kind": "empty-dll",
+              "sourceSha256": "203b60e3d21cd295f03247b13278dc7909f295444e6dc6c65aa8be4f1001b2b7",
+              "sourceBytes": 5733956,
+              "destinationBeforeBytes": 0,
+              "timestampMatched": true,
+              "destinationAfterSha256": "203b60e3d21cd295f03247b13278dc7909f295444e6dc6c65aa8be4f1001b2b7",
+              "destinationAfterBytes": 5733956
+            },
+            {
+              "name": "touhou12.exe",
+              "kind": "truncated-executable",
+              "sourceSha256": "3f646de0994daeefc065881a2e7b3fafc96734c1007bc3a3d94f4018df72a79a",
+              "sourceBytes": 5199670,
+              "destinationBeforeBytes": 512,
+              "timestampMatched": true,
+              "destinationAfterSha256": "3f646de0994daeefc065881a2e7b3fafc96734c1007bc3a3d94f4018df72a79a",
+              "destinationAfterBytes": 5199670
+            }
+          ],
+          "runtimeDllsMatchPriorValidatedPackages": true,
+          "installManifestIncludesAllFiles": true,
+          "files": [
+            {
+              "name": "libEGL.dll",
+              "bytes": 495104,
+              "sha256": "9c1cc55f2023e724e863a040aaea718ebaf471157c77010aec0b8c49785ec710",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "libgcc_s_seh-1.dll",
+              "bytes": 151364,
+              "sha256": "c658c94c8d59c50e77a4b3b790d595daedc5422e87170dd2609bed3e733a4000",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "libGLESv2.dll",
+              "bytes": 7885312,
+              "sha256": "7e98b68c93f8b12f4c38084abad532f3396367e9dddc13fa876e25ff17b8410c",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "libstdc++-6.dll",
+              "bytes": 2463202,
+              "sha256": "5d882e4aa81b640c169ac08c81eaaff7474d03667ab4fa0db7d618fa64f43200",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "libwinpthread-1.dll",
+              "bytes": 63678,
+              "sha256": "3429b91560b1d528a03ee7952af24c77bcbe90b957c35b523b4a8e4ffd68e7ff",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "SDL3.dll",
+              "bytes": 5733956,
+              "sha256": "203b60e3d21cd295f03247b13278dc7909f295444e6dc6c65aa8be4f1001b2b7",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "touhou12.exe",
+              "bytes": 5199670,
+              "sha256": "3f646de0994daeefc065881a2e7b3fafc96734c1007bc3a3d94f4018df72a79a",
+              "peMachine": "0x8664"
+            }
+          ],
+          "installLogSha256": "796b57ff6c9e966c1cdf2cf96457a72c028b0ca4fcab7364b419cb759f30dcb2"
+        },
+        {
+          "game": "th12-mp",
+          "architecture": "x64",
+          "buildAndInstallExitCodes": [
+            0,
+            0
+          ],
+          "executableSha256": "ef52769b27573664e0cefd58379a4629ed58189b0a64f7ac5a905823f082c7b6",
+          "beforeAfterRuntimeExecutableEqual": true,
+          "incompleteDestinations": [
+            {
+              "name": "SDL3.dll",
+              "kind": "empty-dll",
+              "sourceSha256": "203b60e3d21cd295f03247b13278dc7909f295444e6dc6c65aa8be4f1001b2b7",
+              "sourceBytes": 5733956,
+              "destinationBeforeBytes": 0,
+              "timestampMatched": true,
+              "destinationAfterSha256": "203b60e3d21cd295f03247b13278dc7909f295444e6dc6c65aa8be4f1001b2b7",
+              "destinationAfterBytes": 5733956
+            },
+            {
+              "name": "touhou12.exe",
+              "kind": "truncated-executable",
+              "sourceSha256": "ef52769b27573664e0cefd58379a4629ed58189b0a64f7ac5a905823f082c7b6",
+              "sourceBytes": 10366433,
+              "destinationBeforeBytes": 512,
+              "timestampMatched": true,
+              "destinationAfterSha256": "ef52769b27573664e0cefd58379a4629ed58189b0a64f7ac5a905823f082c7b6",
+              "destinationAfterBytes": 10366433
+            }
+          ],
+          "runtimeDllsMatchPriorValidatedPackages": true,
+          "installManifestIncludesAllFiles": true,
+          "files": [
+            {
+              "name": "libcrypto-3-x64.dll",
+              "bytes": 5817881,
+              "sha256": "aa1395636511f373c780da484f92ece868a4b0eaaa5f259d14301b397968b36d",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "libEGL.dll",
+              "bytes": 495104,
+              "sha256": "9c1cc55f2023e724e863a040aaea718ebaf471157c77010aec0b8c49785ec710",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "libgcc_s_seh-1.dll",
+              "bytes": 151364,
+              "sha256": "c658c94c8d59c50e77a4b3b790d595daedc5422e87170dd2609bed3e733a4000",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "libGLESv2.dll",
+              "bytes": 7885312,
+              "sha256": "7e98b68c93f8b12f4c38084abad532f3396367e9dddc13fa876e25ff17b8410c",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "libssl-3-x64.dll",
+              "bytes": 1057922,
+              "sha256": "2469f3ce9e9be7c244c59c6831234a64359b1c94c05793c7ac089154feeae03c",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "libstdc++-6.dll",
+              "bytes": 2463202,
+              "sha256": "5d882e4aa81b640c169ac08c81eaaff7474d03667ab4fa0db7d618fa64f43200",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "libwinpthread-1.dll",
+              "bytes": 63678,
+              "sha256": "3429b91560b1d528a03ee7952af24c77bcbe90b957c35b523b4a8e4ffd68e7ff",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "SDL3.dll",
+              "bytes": 5733956,
+              "sha256": "203b60e3d21cd295f03247b13278dc7909f295444e6dc6c65aa8be4f1001b2b7",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "touhou12.exe",
+              "bytes": 10366433,
+              "sha256": "ef52769b27573664e0cefd58379a4629ed58189b0a64f7ac5a905823f082c7b6",
+              "peMachine": "0x8664"
+            }
+          ],
+          "installLogSha256": "191daed06e0d46c2f5f0b9fd3e90aca3f3937fd3aa987a636d40a525bade57ff"
+        },
+        {
+          "game": "th13",
+          "architecture": "x64",
+          "buildAndInstallExitCodes": [
+            0,
+            0
+          ],
+          "executableSha256": "a60f9522830aef64e741be75994d399846df7bd559e20ce571497b4a89706ad1",
+          "beforeAfterRuntimeExecutableEqual": true,
+          "incompleteDestinations": [
+            {
+              "name": "SDL3.dll",
+              "kind": "empty-dll",
+              "sourceSha256": "203b60e3d21cd295f03247b13278dc7909f295444e6dc6c65aa8be4f1001b2b7",
+              "sourceBytes": 5733956,
+              "destinationBeforeBytes": 0,
+              "timestampMatched": true,
+              "destinationAfterSha256": "203b60e3d21cd295f03247b13278dc7909f295444e6dc6c65aa8be4f1001b2b7",
+              "destinationAfterBytes": 5733956
+            },
+            {
+              "name": "th13.exe",
+              "kind": "truncated-executable",
+              "sourceSha256": "a60f9522830aef64e741be75994d399846df7bd559e20ce571497b4a89706ad1",
+              "sourceBytes": 3043155,
+              "destinationBeforeBytes": 512,
+              "timestampMatched": true,
+              "destinationAfterSha256": "a60f9522830aef64e741be75994d399846df7bd559e20ce571497b4a89706ad1",
+              "destinationAfterBytes": 3043155
+            }
+          ],
+          "runtimeDllsMatchPriorValidatedPackages": true,
+          "installManifestIncludesAllFiles": true,
+          "files": [
+            {
+              "name": "libEGL.dll",
+              "bytes": 495104,
+              "sha256": "9c1cc55f2023e724e863a040aaea718ebaf471157c77010aec0b8c49785ec710",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "libgcc_s_seh-1.dll",
+              "bytes": 151364,
+              "sha256": "c658c94c8d59c50e77a4b3b790d595daedc5422e87170dd2609bed3e733a4000",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "libGLESv2.dll",
+              "bytes": 7885312,
+              "sha256": "7e98b68c93f8b12f4c38084abad532f3396367e9dddc13fa876e25ff17b8410c",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "libstdc++-6.dll",
+              "bytes": 2463202,
+              "sha256": "5d882e4aa81b640c169ac08c81eaaff7474d03667ab4fa0db7d618fa64f43200",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "libwinpthread-1.dll",
+              "bytes": 63678,
+              "sha256": "3429b91560b1d528a03ee7952af24c77bcbe90b957c35b523b4a8e4ffd68e7ff",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "SDL3.dll",
+              "bytes": 5733956,
+              "sha256": "203b60e3d21cd295f03247b13278dc7909f295444e6dc6c65aa8be4f1001b2b7",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "SDL3_ttf.dll",
+              "bytes": 1148571,
+              "sha256": "0f9f1221c2df15db16d5428ae13ff2e5d36b5e8e36ba81aa66115d7d51fbe5b2",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "th13.exe",
+              "bytes": 3043155,
+              "sha256": "a60f9522830aef64e741be75994d399846df7bd559e20ce571497b4a89706ad1",
+              "peMachine": "0x8664"
+            }
+          ],
+          "installLogSha256": "52df3ad3055e823868c71dfa791856d477ebe041c9d52d9832fa309789e24937"
+        },
+        {
+          "game": "th13-mp",
+          "architecture": "x64",
+          "buildAndInstallExitCodes": [
+            0,
+            0
+          ],
+          "executableSha256": "08f33e4d698732b39824feac07ac524ab9a8fcc6f87b0282fc1b84fccfda262e",
+          "beforeAfterRuntimeExecutableEqual": true,
+          "incompleteDestinations": [
+            {
+              "name": "SDL3.dll",
+              "kind": "empty-dll",
+              "sourceSha256": "203b60e3d21cd295f03247b13278dc7909f295444e6dc6c65aa8be4f1001b2b7",
+              "sourceBytes": 5733956,
+              "destinationBeforeBytes": 0,
+              "timestampMatched": true,
+              "destinationAfterSha256": "203b60e3d21cd295f03247b13278dc7909f295444e6dc6c65aa8be4f1001b2b7",
+              "destinationAfterBytes": 5733956
+            },
+            {
+              "name": "th13-mp.exe",
+              "kind": "truncated-executable",
+              "sourceSha256": "08f33e4d698732b39824feac07ac524ab9a8fcc6f87b0282fc1b84fccfda262e",
+              "sourceBytes": 9009495,
+              "destinationBeforeBytes": 512,
+              "timestampMatched": true,
+              "destinationAfterSha256": "08f33e4d698732b39824feac07ac524ab9a8fcc6f87b0282fc1b84fccfda262e",
+              "destinationAfterBytes": 9009495
+            }
+          ],
+          "runtimeDllsMatchPriorValidatedPackages": true,
+          "installManifestIncludesAllFiles": true,
+          "files": [
+            {
+              "name": "libcrypto-3-x64.dll",
+              "bytes": 5817881,
+              "sha256": "aa1395636511f373c780da484f92ece868a4b0eaaa5f259d14301b397968b36d",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "libEGL.dll",
+              "bytes": 495104,
+              "sha256": "9c1cc55f2023e724e863a040aaea718ebaf471157c77010aec0b8c49785ec710",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "libgcc_s_seh-1.dll",
+              "bytes": 151364,
+              "sha256": "c658c94c8d59c50e77a4b3b790d595daedc5422e87170dd2609bed3e733a4000",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "libGLESv2.dll",
+              "bytes": 7885312,
+              "sha256": "7e98b68c93f8b12f4c38084abad532f3396367e9dddc13fa876e25ff17b8410c",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "libssl-3-x64.dll",
+              "bytes": 1057922,
+              "sha256": "2469f3ce9e9be7c244c59c6831234a64359b1c94c05793c7ac089154feeae03c",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "libstdc++-6.dll",
+              "bytes": 2463202,
+              "sha256": "5d882e4aa81b640c169ac08c81eaaff7474d03667ab4fa0db7d618fa64f43200",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "libwinpthread-1.dll",
+              "bytes": 63678,
+              "sha256": "3429b91560b1d528a03ee7952af24c77bcbe90b957c35b523b4a8e4ffd68e7ff",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "SDL3.dll",
+              "bytes": 5733956,
+              "sha256": "203b60e3d21cd295f03247b13278dc7909f295444e6dc6c65aa8be4f1001b2b7",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "SDL3_ttf.dll",
+              "bytes": 1148571,
+              "sha256": "0f9f1221c2df15db16d5428ae13ff2e5d36b5e8e36ba81aa66115d7d51fbe5b2",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "th13-mp.exe",
+              "bytes": 9009495,
+              "sha256": "08f33e4d698732b39824feac07ac524ab9a8fcc6f87b0282fc1b84fccfda262e",
+              "peMachine": "0x8664"
+            }
+          ],
+          "installLogSha256": "478f9ae345361912008b64293cdeb966e18667e1134591db54e503117ba3190e"
+        },
+        {
+          "game": "th14",
+          "architecture": "x64",
+          "buildAndInstallExitCodes": [
+            0,
+            0
+          ],
+          "executableSha256": "2bef9a2f1835de471545289c3fbd8addef0fa073b24b2c1af5137583428eaff3",
+          "beforeAfterRuntimeExecutableEqual": true,
+          "incompleteDestinations": [
+            {
+              "name": "SDL3.dll",
+              "kind": "empty-dll",
+              "sourceSha256": "203b60e3d21cd295f03247b13278dc7909f295444e6dc6c65aa8be4f1001b2b7",
+              "sourceBytes": 5733956,
+              "destinationBeforeBytes": 0,
+              "timestampMatched": true,
+              "destinationAfterSha256": "203b60e3d21cd295f03247b13278dc7909f295444e6dc6c65aa8be4f1001b2b7",
+              "destinationAfterBytes": 5733956
+            },
+            {
+              "name": "th14.exe",
+              "kind": "truncated-executable",
+              "sourceSha256": "2bef9a2f1835de471545289c3fbd8addef0fa073b24b2c1af5137583428eaff3",
+              "sourceBytes": 3584646,
+              "destinationBeforeBytes": 512,
+              "timestampMatched": true,
+              "destinationAfterSha256": "2bef9a2f1835de471545289c3fbd8addef0fa073b24b2c1af5137583428eaff3",
+              "destinationAfterBytes": 3584646
+            }
+          ],
+          "runtimeDllsMatchPriorValidatedPackages": true,
+          "installManifestIncludesAllFiles": true,
+          "files": [
+            {
+              "name": "libEGL.dll",
+              "bytes": 495104,
+              "sha256": "9c1cc55f2023e724e863a040aaea718ebaf471157c77010aec0b8c49785ec710",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "libgcc_s_seh-1.dll",
+              "bytes": 151364,
+              "sha256": "c658c94c8d59c50e77a4b3b790d595daedc5422e87170dd2609bed3e733a4000",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "libGLESv2.dll",
+              "bytes": 7885312,
+              "sha256": "7e98b68c93f8b12f4c38084abad532f3396367e9dddc13fa876e25ff17b8410c",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "libstdc++-6.dll",
+              "bytes": 2463202,
+              "sha256": "5d882e4aa81b640c169ac08c81eaaff7474d03667ab4fa0db7d618fa64f43200",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "libwinpthread-1.dll",
+              "bytes": 63678,
+              "sha256": "3429b91560b1d528a03ee7952af24c77bcbe90b957c35b523b4a8e4ffd68e7ff",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "SDL3.dll",
+              "bytes": 5733956,
+              "sha256": "203b60e3d21cd295f03247b13278dc7909f295444e6dc6c65aa8be4f1001b2b7",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "SDL3_ttf.dll",
+              "bytes": 1148571,
+              "sha256": "0f9f1221c2df15db16d5428ae13ff2e5d36b5e8e36ba81aa66115d7d51fbe5b2",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "th14.exe",
+              "bytes": 3584646,
+              "sha256": "2bef9a2f1835de471545289c3fbd8addef0fa073b24b2c1af5137583428eaff3",
+              "peMachine": "0x8664"
+            }
+          ],
+          "installLogSha256": "90e38eebcf32d26aabbe9123e1c16609714021865602f75afa51159c8561009b"
+        },
+        {
+          "game": "th14-mp",
+          "architecture": "x64",
+          "buildAndInstallExitCodes": [
+            0,
+            0
+          ],
+          "executableSha256": "7ccf77d272af268b486faf1c1b566e51c025d03c53e15e99519bfea3c1afb75f",
+          "beforeAfterRuntimeExecutableEqual": true,
+          "incompleteDestinations": [
+            {
+              "name": "SDL3.dll",
+              "kind": "empty-dll",
+              "sourceSha256": "203b60e3d21cd295f03247b13278dc7909f295444e6dc6c65aa8be4f1001b2b7",
+              "sourceBytes": 5733956,
+              "destinationBeforeBytes": 0,
+              "timestampMatched": true,
+              "destinationAfterSha256": "203b60e3d21cd295f03247b13278dc7909f295444e6dc6c65aa8be4f1001b2b7",
+              "destinationAfterBytes": 5733956
+            },
+            {
+              "name": "th14-mp.exe",
+              "kind": "truncated-executable",
+              "sourceSha256": "7ccf77d272af268b486faf1c1b566e51c025d03c53e15e99519bfea3c1afb75f",
+              "sourceBytes": 8873912,
+              "destinationBeforeBytes": 512,
+              "timestampMatched": true,
+              "destinationAfterSha256": "7ccf77d272af268b486faf1c1b566e51c025d03c53e15e99519bfea3c1afb75f",
+              "destinationAfterBytes": 8873912
+            }
+          ],
+          "runtimeDllsMatchPriorValidatedPackages": true,
+          "installManifestIncludesAllFiles": true,
+          "files": [
+            {
+              "name": "libcrypto-3-x64.dll",
+              "bytes": 5817881,
+              "sha256": "aa1395636511f373c780da484f92ece868a4b0eaaa5f259d14301b397968b36d",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "libEGL.dll",
+              "bytes": 495104,
+              "sha256": "9c1cc55f2023e724e863a040aaea718ebaf471157c77010aec0b8c49785ec710",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "libgcc_s_seh-1.dll",
+              "bytes": 151364,
+              "sha256": "c658c94c8d59c50e77a4b3b790d595daedc5422e87170dd2609bed3e733a4000",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "libGLESv2.dll",
+              "bytes": 7885312,
+              "sha256": "7e98b68c93f8b12f4c38084abad532f3396367e9dddc13fa876e25ff17b8410c",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "libssl-3-x64.dll",
+              "bytes": 1057922,
+              "sha256": "2469f3ce9e9be7c244c59c6831234a64359b1c94c05793c7ac089154feeae03c",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "libstdc++-6.dll",
+              "bytes": 2463202,
+              "sha256": "5d882e4aa81b640c169ac08c81eaaff7474d03667ab4fa0db7d618fa64f43200",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "libwinpthread-1.dll",
+              "bytes": 63678,
+              "sha256": "3429b91560b1d528a03ee7952af24c77bcbe90b957c35b523b4a8e4ffd68e7ff",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "SDL3.dll",
+              "bytes": 5733956,
+              "sha256": "203b60e3d21cd295f03247b13278dc7909f295444e6dc6c65aa8be4f1001b2b7",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "SDL3_ttf.dll",
+              "bytes": 1148571,
+              "sha256": "0f9f1221c2df15db16d5428ae13ff2e5d36b5e8e36ba81aa66115d7d51fbe5b2",
+              "peMachine": "0x8664"
+            },
+            {
+              "name": "th14-mp.exe",
+              "bytes": 8873912,
+              "sha256": "7ccf77d272af268b486faf1c1b566e51c025d03c53e15e99519bfea3c1afb75f",
+              "peMachine": "0x8664"
+            }
+          ],
+          "installLogSha256": "e0f0833003830824fbaee1ca895a8486acd7be6581d8d2278b0ffcc2aa7965a2"
+        },
+        {
+          "game": "th15",
+          "architecture": "x86",
+          "buildAndInstallExitCodes": [
+            0,
+            0
+          ],
+          "executableSha256": "aa25f490bd1cf3f4e0da2628a295761c52b9e5155651196b9deeb385af1b9ea1",
+          "beforeAfterRuntimeExecutableEqual": true,
+          "incompleteDestinations": [
+            {
+              "name": "SDL3.dll",
+              "kind": "empty-dll",
+              "sourceSha256": "5dd1117a25f184eb3b264faf1d47eb7922e3c0df9e67e991223ed5ed7adfdd20",
+              "sourceBytes": 5872354,
+              "destinationBeforeBytes": 0,
+              "timestampMatched": true,
+              "destinationAfterSha256": "5dd1117a25f184eb3b264faf1d47eb7922e3c0df9e67e991223ed5ed7adfdd20",
+              "destinationAfterBytes": 5872354
+            },
+            {
+              "name": "th15.exe",
+              "kind": "truncated-executable",
+              "sourceSha256": "aa25f490bd1cf3f4e0da2628a295761c52b9e5155651196b9deeb385af1b9ea1",
+              "sourceBytes": 4945695,
+              "destinationBeforeBytes": 512,
+              "timestampMatched": true,
+              "destinationAfterSha256": "aa25f490bd1cf3f4e0da2628a295761c52b9e5155651196b9deeb385af1b9ea1",
+              "destinationAfterBytes": 4945695
+            }
+          ],
+          "runtimeDllsMatchPriorValidatedPackages": true,
+          "installManifestIncludesAllFiles": true,
+          "files": [
+            {
+              "name": "libEGL.dll",
+              "bytes": 387072,
+              "sha256": "7762eac42c44c00b05caa8ec1db621498ffe74dd454716f30e65153aa8b6ae53",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "libgcc_s_dw2-1.dll",
+              "bytes": 203266,
+              "sha256": "c641bcea4220a090850fb87c34a97cd50d6eeef61a4e3a88e1da265f568760ed",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "libGLESv2.dll",
+              "bytes": 7086592,
+              "sha256": "4c7b6ccf7d3d3f9db1f5f303fa6764be4fce2b2a2cb7243af4e87e7f86648ab0",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "libstdc++-6.dll",
+              "bytes": 2832877,
+              "sha256": "a1fc0f8892581f71e40cccd028f455c3b536de53479f0305603167b01946f367",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "libwinpthread-1.dll",
+              "bytes": 82352,
+              "sha256": "49683505d06e4874e84db5be17c4142a1c130eb6f5c7c2391645729c9c392861",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "SDL3.dll",
+              "bytes": 5872354,
+              "sha256": "5dd1117a25f184eb3b264faf1d47eb7922e3c0df9e67e991223ed5ed7adfdd20",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "SDL3_ttf.dll",
+              "bytes": 1208653,
+              "sha256": "91efe4946bbb0182dc4c2c8e0b0f54e1f1ac3f8a4f3fe2201b087fc7600e6f53",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "th15.exe",
+              "bytes": 4945695,
+              "sha256": "aa25f490bd1cf3f4e0da2628a295761c52b9e5155651196b9deeb385af1b9ea1",
+              "peMachine": "0x14c"
+            }
+          ],
+          "installLogSha256": "95350a10560529e022b66c7de87d4bd8e3a5745a1921e36e896f16d31e2b10f1"
+        },
+        {
+          "game": "th15-mp",
+          "architecture": "x86",
+          "buildAndInstallExitCodes": [
+            0,
+            0
+          ],
+          "executableSha256": "9413ed1f7a9cdf709cc6311ec8f7e2236173da424dbe5bfc48d41c412e138dd0",
+          "beforeAfterRuntimeExecutableEqual": true,
+          "incompleteDestinations": [
+            {
+              "name": "SDL3.dll",
+              "kind": "empty-dll",
+              "sourceSha256": "5dd1117a25f184eb3b264faf1d47eb7922e3c0df9e67e991223ed5ed7adfdd20",
+              "sourceBytes": 5872354,
+              "destinationBeforeBytes": 0,
+              "timestampMatched": true,
+              "destinationAfterSha256": "5dd1117a25f184eb3b264faf1d47eb7922e3c0df9e67e991223ed5ed7adfdd20",
+              "destinationAfterBytes": 5872354
+            },
+            {
+              "name": "th15-mp.exe",
+              "kind": "truncated-executable",
+              "sourceSha256": "9413ed1f7a9cdf709cc6311ec8f7e2236173da424dbe5bfc48d41c412e138dd0",
+              "sourceBytes": 11134394,
+              "destinationBeforeBytes": 512,
+              "timestampMatched": true,
+              "destinationAfterSha256": "9413ed1f7a9cdf709cc6311ec8f7e2236173da424dbe5bfc48d41c412e138dd0",
+              "destinationAfterBytes": 11134394
+            }
+          ],
+          "runtimeDllsMatchPriorValidatedPackages": true,
+          "installManifestIncludesAllFiles": true,
+          "files": [
+            {
+              "name": "libcrypto-3.dll",
+              "bytes": 5133862,
+              "sha256": "9c5089da5eac25b14a3aa1badfcad727c4dd1bbcd56546fe0a193a2424261bc0",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "libEGL.dll",
+              "bytes": 387072,
+              "sha256": "7762eac42c44c00b05caa8ec1db621498ffe74dd454716f30e65153aa8b6ae53",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "libgcc_s_dw2-1.dll",
+              "bytes": 203266,
+              "sha256": "c641bcea4220a090850fb87c34a97cd50d6eeef61a4e3a88e1da265f568760ed",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "libGLESv2.dll",
+              "bytes": 7086592,
+              "sha256": "4c7b6ccf7d3d3f9db1f5f303fa6764be4fce2b2a2cb7243af4e87e7f86648ab0",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "libssl-3.dll",
+              "bytes": 1159941,
+              "sha256": "b4d94c521a42b17840c9f13c75f0c7752ea85c3d70cb4f49d676e227eed52e27",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "libstdc++-6.dll",
+              "bytes": 2832877,
+              "sha256": "a1fc0f8892581f71e40cccd028f455c3b536de53479f0305603167b01946f367",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "libwinpthread-1.dll",
+              "bytes": 82352,
+              "sha256": "49683505d06e4874e84db5be17c4142a1c130eb6f5c7c2391645729c9c392861",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "SDL3.dll",
+              "bytes": 5872354,
+              "sha256": "5dd1117a25f184eb3b264faf1d47eb7922e3c0df9e67e991223ed5ed7adfdd20",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "SDL3_ttf.dll",
+              "bytes": 1208653,
+              "sha256": "91efe4946bbb0182dc4c2c8e0b0f54e1f1ac3f8a4f3fe2201b087fc7600e6f53",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "th15-mp.exe",
+              "bytes": 11134394,
+              "sha256": "9413ed1f7a9cdf709cc6311ec8f7e2236173da424dbe5bfc48d41c412e138dd0",
+              "peMachine": "0x14c"
+            }
+          ],
+          "installLogSha256": "b28e2d0b756aa8dc8f328f00df60744fa1324ab9dead3ebd2cd659b7ecb2a845"
+        },
+        {
+          "game": "th17",
+          "architecture": "x86",
+          "buildAndInstallExitCodes": [
+            0,
+            0
+          ],
+          "executableSha256": "e3383f0bd40e31d7a497aab89daff8c4ad12d8ca0cf5fba1ed472440b4f7613d",
+          "beforeAfterRuntimeExecutableEqual": true,
+          "incompleteDestinations": [
+            {
+              "name": "SDL3.dll",
+              "kind": "empty-dll",
+              "sourceSha256": "5dd1117a25f184eb3b264faf1d47eb7922e3c0df9e67e991223ed5ed7adfdd20",
+              "sourceBytes": 5872354,
+              "destinationBeforeBytes": 0,
+              "timestampMatched": true,
+              "destinationAfterSha256": "5dd1117a25f184eb3b264faf1d47eb7922e3c0df9e67e991223ed5ed7adfdd20",
+              "destinationAfterBytes": 5872354
+            },
+            {
+              "name": "th17.exe",
+              "kind": "truncated-executable",
+              "sourceSha256": "e3383f0bd40e31d7a497aab89daff8c4ad12d8ca0cf5fba1ed472440b4f7613d",
+              "sourceBytes": 4176370,
+              "destinationBeforeBytes": 512,
+              "timestampMatched": true,
+              "destinationAfterSha256": "e3383f0bd40e31d7a497aab89daff8c4ad12d8ca0cf5fba1ed472440b4f7613d",
+              "destinationAfterBytes": 4176370
+            }
+          ],
+          "runtimeDllsMatchPriorValidatedPackages": true,
+          "installManifestIncludesAllFiles": true,
+          "files": [
+            {
+              "name": "libEGL.dll",
+              "bytes": 387072,
+              "sha256": "7762eac42c44c00b05caa8ec1db621498ffe74dd454716f30e65153aa8b6ae53",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "libgcc_s_dw2-1.dll",
+              "bytes": 203266,
+              "sha256": "c641bcea4220a090850fb87c34a97cd50d6eeef61a4e3a88e1da265f568760ed",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "libGLESv2.dll",
+              "bytes": 7086592,
+              "sha256": "4c7b6ccf7d3d3f9db1f5f303fa6764be4fce2b2a2cb7243af4e87e7f86648ab0",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "libstdc++-6.dll",
+              "bytes": 2832877,
+              "sha256": "a1fc0f8892581f71e40cccd028f455c3b536de53479f0305603167b01946f367",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "libwinpthread-1.dll",
+              "bytes": 82352,
+              "sha256": "49683505d06e4874e84db5be17c4142a1c130eb6f5c7c2391645729c9c392861",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "SDL3.dll",
+              "bytes": 5872354,
+              "sha256": "5dd1117a25f184eb3b264faf1d47eb7922e3c0df9e67e991223ed5ed7adfdd20",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "SDL3_ttf.dll",
+              "bytes": 1208653,
+              "sha256": "91efe4946bbb0182dc4c2c8e0b0f54e1f1ac3f8a4f3fe2201b087fc7600e6f53",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "th17.exe",
+              "bytes": 4176370,
+              "sha256": "e3383f0bd40e31d7a497aab89daff8c4ad12d8ca0cf5fba1ed472440b4f7613d",
+              "peMachine": "0x14c"
+            }
+          ],
+          "installLogSha256": "6276a4f6faeaa37d811a1aba5db1e47dea78810aa03077469b763ad865de962b"
+        },
+        {
+          "game": "th17-mp",
+          "architecture": "x86",
+          "buildAndInstallExitCodes": [
+            0,
+            0
+          ],
+          "executableSha256": "1ba3a7f494d4a49ecad292b0ec6c28f5d04219b46a32ca30490dc7d65a3f5126",
+          "beforeAfterRuntimeExecutableEqual": true,
+          "incompleteDestinations": [
+            {
+              "name": "SDL3.dll",
+              "kind": "empty-dll",
+              "sourceSha256": "5dd1117a25f184eb3b264faf1d47eb7922e3c0df9e67e991223ed5ed7adfdd20",
+              "sourceBytes": 5872354,
+              "destinationBeforeBytes": 0,
+              "timestampMatched": true,
+              "destinationAfterSha256": "5dd1117a25f184eb3b264faf1d47eb7922e3c0df9e67e991223ed5ed7adfdd20",
+              "destinationAfterBytes": 5872354
+            },
+            {
+              "name": "th17-mp.exe",
+              "kind": "truncated-executable",
+              "sourceSha256": "1ba3a7f494d4a49ecad292b0ec6c28f5d04219b46a32ca30490dc7d65a3f5126",
+              "sourceBytes": 10179456,
+              "destinationBeforeBytes": 512,
+              "timestampMatched": true,
+              "destinationAfterSha256": "1ba3a7f494d4a49ecad292b0ec6c28f5d04219b46a32ca30490dc7d65a3f5126",
+              "destinationAfterBytes": 10179456
+            }
+          ],
+          "runtimeDllsMatchPriorValidatedPackages": true,
+          "installManifestIncludesAllFiles": true,
+          "files": [
+            {
+              "name": "libcrypto-3.dll",
+              "bytes": 5133862,
+              "sha256": "9c5089da5eac25b14a3aa1badfcad727c4dd1bbcd56546fe0a193a2424261bc0",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "libEGL.dll",
+              "bytes": 387072,
+              "sha256": "7762eac42c44c00b05caa8ec1db621498ffe74dd454716f30e65153aa8b6ae53",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "libgcc_s_dw2-1.dll",
+              "bytes": 203266,
+              "sha256": "c641bcea4220a090850fb87c34a97cd50d6eeef61a4e3a88e1da265f568760ed",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "libGLESv2.dll",
+              "bytes": 7086592,
+              "sha256": "4c7b6ccf7d3d3f9db1f5f303fa6764be4fce2b2a2cb7243af4e87e7f86648ab0",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "libssl-3.dll",
+              "bytes": 1159941,
+              "sha256": "b4d94c521a42b17840c9f13c75f0c7752ea85c3d70cb4f49d676e227eed52e27",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "libstdc++-6.dll",
+              "bytes": 2832877,
+              "sha256": "a1fc0f8892581f71e40cccd028f455c3b536de53479f0305603167b01946f367",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "libwinpthread-1.dll",
+              "bytes": 82352,
+              "sha256": "49683505d06e4874e84db5be17c4142a1c130eb6f5c7c2391645729c9c392861",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "SDL3.dll",
+              "bytes": 5872354,
+              "sha256": "5dd1117a25f184eb3b264faf1d47eb7922e3c0df9e67e991223ed5ed7adfdd20",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "SDL3_ttf.dll",
+              "bytes": 1208653,
+              "sha256": "91efe4946bbb0182dc4c2c8e0b0f54e1f1ac3f8a4f3fe2201b087fc7600e6f53",
+              "peMachine": "0x14c"
+            },
+            {
+              "name": "th17-mp.exe",
+              "bytes": 10179456,
+              "sha256": "1ba3a7f494d4a49ecad292b0ec6c28f5d04219b46a32ca30490dc7d65a3f5126",
+              "peMachine": "0x14c"
+            }
+          ],
+          "installLogSha256": "aa812e051c3bf5bc131016b6d5b2a0e1147328d444b7f164a1cb1f6992962bc3"
+        }
+      ],
+      "latestTemplateReinstall": [
+        {
+          "game": "th08",
+          "filesUnchanged": true,
+          "pathEscapeWarnings": false,
+          "logSha256": "43a73e3c3475a8498fa52ae41dd616d514a42395a8206b3904fcddb9b2a9bf7a"
+        },
+        {
+          "game": "th08-mp",
+          "filesUnchanged": true,
+          "pathEscapeWarnings": false,
+          "logSha256": "fc2a62bc195e4a3cdbd503c7af44fc0efc8c6958f715436b53881bf336b757ac"
+        },
+        {
+          "game": "th09",
+          "filesUnchanged": true,
+          "pathEscapeWarnings": false,
+          "logSha256": "1515266b7c85c404fe0ae112b9d38ca4d478a3e124e4cedf578442d03e6ea814"
+        },
+        {
+          "game": "th10",
+          "filesUnchanged": true,
+          "pathEscapeWarnings": false,
+          "logSha256": "691361cce8f25a4f5b4a32413bf14493dd298623dad2d3a45e2eeb6b3196ca7e"
+        },
+        {
+          "game": "th10-mp",
+          "filesUnchanged": true,
+          "pathEscapeWarnings": false,
+          "logSha256": "b4c177bc376d272ebec3b37473d9a946d55581b85663a447f109a667c0c95caa"
+        },
+        {
+          "game": "th11",
+          "filesUnchanged": true,
+          "pathEscapeWarnings": false,
+          "logSha256": "040d0ffd88ff286386a80a1c096f9001673b7d6f705e9324fd840f75eed12594"
+        },
+        {
+          "game": "th11-mp",
+          "filesUnchanged": true,
+          "pathEscapeWarnings": false,
+          "logSha256": "1f4ea8d72c6d1993da6e21446fe5481dab2d75f95d6fd8bd06db2b1b9ef4c23a"
+        },
+        {
+          "game": "th12",
+          "filesUnchanged": true,
+          "pathEscapeWarnings": false,
+          "logSha256": "3ae1d598cb0edea86555553d8053fce24f753229b84a58fbd3e4bb18ac8c3964"
+        },
+        {
+          "game": "th12-mp",
+          "filesUnchanged": true,
+          "pathEscapeWarnings": false,
+          "logSha256": "a03b3273663b8be9dc3e1b96c779ea7b456315fe7653f6be09ad11d7a23e2f17"
+        },
+        {
+          "game": "th13",
+          "filesUnchanged": true,
+          "pathEscapeWarnings": false,
+          "logSha256": "e47ee711cbb622820e4c322e1c373ac61c17dd08f6c82b3657244e7efe65e2c6"
+        },
+        {
+          "game": "th13-mp",
+          "filesUnchanged": true,
+          "pathEscapeWarnings": false,
+          "logSha256": "4af51114e9ee4e2f47afcc3abf03c69a5a81c2d8f515989be5713add9fdbe92f"
+        },
+        {
+          "game": "th14",
+          "filesUnchanged": true,
+          "pathEscapeWarnings": false,
+          "logSha256": "63b3cb0d51922c60c043e71bf06d074e2bcf5f9541679a497ed4fd8473f3d024"
+        },
+        {
+          "game": "th14-mp",
+          "filesUnchanged": true,
+          "pathEscapeWarnings": false,
+          "logSha256": "9941c98f01cda725cdd0ef2dbd017cf4c6f6f8ddf8d6332c208869709c42313a"
+        },
+        {
+          "game": "th15",
+          "filesUnchanged": true,
+          "pathEscapeWarnings": false,
+          "logSha256": "5910bdc4d24282192f380c8c9e28a8935764c637ac8af4ed23fbc8498f256b7b"
+        },
+        {
+          "game": "th15-mp",
+          "filesUnchanged": true,
+          "pathEscapeWarnings": false,
+          "logSha256": "b36bb3a5984c9eb464e9c900905e06c9fe5340f86daae2c44055b920b79ff53b"
+        },
+        {
+          "game": "th17",
+          "filesUnchanged": true,
+          "pathEscapeWarnings": false,
+          "logSha256": "e80aece8221f51e057b79975a441d48daad310ce4f253c6a636258209c039f6d"
+        },
+        {
+          "game": "th17-mp",
+          "filesUnchanged": true,
+          "pathEscapeWarnings": false,
+          "logSha256": "84fc6d0b1541e70cebddc17884983f239b817a5f4c794b1090bbdf8dc4cb271a"
+        }
+      ],
+      "architectureCounts": {
+        "x86": 8,
+        "x64": 9
+      },
+      "repairCases": 34,
+      "packageGuards": [
+        {
+          "case": "wrong-gles-architecture",
+          "exitCode": 1,
+          "expectedDiagnostic": "Native runtime architecture mismatch",
+          "failedBeforePackageCreation": true,
+          "identicalToObjdumpBundle": false,
+          "executableUnchanged": true
+        },
+        {
+          "case": "wrong-transitive-architecture",
+          "exitCode": 1,
+          "expectedDiagnostic": "Multiple conflicting paths found",
+          "failedBeforePackageCreation": true,
+          "identicalToObjdumpBundle": false,
+          "executableUnchanged": true
+        },
+        {
+          "case": "missing-gles",
+          "exitCode": 1,
+          "expectedDiagnostic": "Missing native runtime file",
+          "failedBeforePackageCreation": true,
+          "identicalToObjdumpBundle": false,
+          "executableUnchanged": true
+        },
+        {
+          "case": "dumpbin",
+          "exitCode": 0,
+          "expectedDiagnostic": null,
+          "failedBeforePackageCreation": false,
+          "identicalToObjdumpBundle": true,
+          "executableUnchanged": true
+        }
+      ],
+      "actualRepairedPackageReplay": {
+        "exitCode": 0,
+        "executableSha256": "9413ed1f7a9cdf709cc6311ec8f7e2236173da424dbe5bfc48d41c412e138dd0",
+        "wallSeconds": 10.042158800002653,
+        "inputSha256": "d148129e9c0704ebead5d3cf6853dc7c30a39706f663ed0b132351007366fd43",
+        "inputUnchanged": true,
+        "completedFrames": 1905,
+        "swapIntervalZero": true,
+        "comparedRows": 1906,
+        "comparedFields": [
+          "stage",
+          "frame"
+        ],
+        "allRowsEqual": true,
+        "scope": "Actual repaired DLL/executable directory, visible Windows SDL entry, system-only PATH, dummy audio, no SDL graphics overrides."
+      },
+      "stagingFixture": {
+        "exitCode": 0,
+        "destdirApplied": true,
+        "unstagedPrefixAbsent": true,
+        "repairedFiles": 2,
+        "executableMode": "0755",
+        "libraryMode": "0644",
+        "executableSha256": "51693073899071653b79007bc354ff08ead0cf25e0eaf9b5e9dcb7164f952f33",
+        "scope": "Linux-host post-install function fixture using the existing real Linux th12 executable and SDL library. Verifies staging, content repair and permissions; not a Windows cross-compile or another gameplay run."
+      },
+      "fullVolumeObservation": {
+        "installExitCode": 1,
+        "freeBytesObserved": 0,
+        "diagnostic": "Dependency scan rejected an incomplete temporary SDL library",
+        "logSha256": "5d881f932b68237724a1c04e7ca22ecc6cb58c4b9d96b175203894019c7c47c7",
+        "scope": "Observed interrupted installation during the matrix. Space was recovered and all targets were rerun. It is excluded from the successful package matrix."
+      },
+      "drivers": {
+        "repair.py": "b466fcd1cf59e38033ed5ae266e76d6d27eeb9be8064cf4c2a0bf52b10138d8d",
+        "locked.py": "52ab50b355f24e274e2dd3b11ef5a863f8d0ec1f847c035e6467e549c00a373e",
+        "matrix.py": "90488fbf49af7ffed074883ac94e7811d0aaedafa048c7306129e9b36afd1ae3",
+        "verify.py": "f377c515ecdeeeff60e7c875f22ba1c6958f5b57cec19c1d8fcf3a223dccd6a3",
+        "staging.py": "76332e52c4a2135f0675dbed2d96923ecf50e145fa523885d4bfd7874d8b52b1",
+        "guards.py": "6599ea79db9eed6254b28548274e85bf42197504a4bbe7f16c3054892e14a34e"
+      },
+      "scope": "Windows executable and collected runtime-library installation. No gameplay, renderer, audio or network implementation changed in this phase."
+    }
+  }
+}

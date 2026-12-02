@@ -37,8 +37,12 @@ node ports/th12-mp/scripts/build-eagler.mjs
 
 输出 `ports/th12-mp/build-eagler-multiplayer/`。普通版和多人版共用合法导入的 `th12.data`；代码包不包含原版素材。
 
+## 原生命令行诊断
+
+通过 `--room` 启动时，测量耗尽既有重试会输出原因并返回房间。`TH12_TEST_ROOM_TRACE=1` 记录测量进度、游戏会话包计数和游标，`TH12_TEST_ROOM_TRACE=hash` 另按实际观察到的逻辑游标输出已有 `canonicalHash()`、关卡及内部存储分数。比对哈希时按共同游标对齐，测帧时间时关闭该诊断。
+
 ## 维护
 
-初始分支 `feature/th12-multiplayer` 从当前 TH12 普通版独立派生。来源登记见 `docs/migration/th12mp-eagler-20261024.json`；同步基线见 `docs/adaptation/port-sync.json`。规则适配位于 `src/game/Multiplayer.*`，会话与回滚位于 `src/multiplayer/`，正式网页协议入口为 `site/game-sdl.mjs` 与 `src/multiplayer.mjs`；`site/game.mjs` 通过 `build-legacy-eagler.mjs` 单独构建。
+初始分支 `feature/th12-multiplayer` 从当前 th12 普通版独立派生。来源登记见 `docs/migration/th12mp-eagler-20261024.json`；同步基线见 `docs/adaptation/port-sync.json`。规则适配位于 `src/game/Multiplayer.*`，会话与回滚位于 `src/multiplayer/`，正式网页协议入口为 `site/game-sdl.mjs` 与 `src/multiplayer.mjs`；`site/game.mjs` 通过 `build-legacy-eagler.mjs` 单独构建。
 
 原版游戏、角色、贴图、文字及音乐版权属于上海爱丽丝幻乐团。手写移植代码及原版内容的许可范围见 [NOTICE](NOTICE.md)。

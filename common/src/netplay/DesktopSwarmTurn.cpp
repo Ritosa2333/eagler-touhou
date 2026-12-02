@@ -1,48 +1,23 @@
 #include "DesktopSwarmTurn.hpp"
 
-#ifdef _WIN32
 #include <nlohmann/json.hpp>
-#include <windows.h>
+#include <SDL3/SDL_filesystem.h>
+#include <SDL3/SDL_iostream.h>
+#include <SDL3/SDL_process.h>
 
 #include <algorithm>
 #include <charconv>
 #include <chrono>
-#include <filesystem>
-#include <iterator>
 #include <string_view>
 #include <thread>
 
 namespace Netplay
 {
-namespace
-{
-struct Handle
-{
-    HANDLE value = nullptr;
-    Handle() = default;
-    Handle(const Handle &) = delete;
-    Handle &operator=(const Handle &) = delete;
-    ~Handle() { Close(); }
-    void Close()
-    {
-        if (value) CloseHandle(value);
-        value = nullptr;
-    }
-};
-
-bool pipe(Handle &input, Handle &output, Handle &privateEnd)
-{
-    SECURITY_ATTRIBUTES attributes{sizeof(attributes), nullptr, TRUE};
-    return CreatePipe(&input.value, &output.value, &attributes, 4096)
-        && SetHandleInformation(privateEnd.value, HANDLE_FLAG_INHERIT, 0);
-}
-}
-
 struct DesktopSwarmTurn::Process
 {
-    Handle child;
-    Handle input;
-    Handle output;
+    SDL_Process *value = nullptr;
+    // Closing stdin releases the helper's allocation. SDL owns both streams.
+    ~Process() { SDL_DestroyProcess(value); }
 };
 
 DesktopSwarmTurn::DesktopSwarmTurn() = default;
@@ -50,33 +25,33 @@ DesktopSwarmTurn::~DesktopSwarmTurn() = default;
 
 std::string DesktopSwarmTurn::Start(const nlohmann::json &grant, const std::atomic_bool* cancelled)
 {
-    wchar_t module[32768];
-    const auto length = GetModuleFileNameW(nullptr, module, DWORD(std::size(module)));
-    if (!length || length >= std::size(module)) return {};
-    const auto helper = std::filesystem::path(module).replace_filename(L"eagler-swarm-turn.exe");
+    if (cancelled && cancelled->load(std::memory_order_relaxed)) return {};
+    const auto message = grant.dump() + '\n';
+    if (message.size() > 2048) return {};
+    const auto base = SDL_GetBasePath();
+    if (!base) return {};
+    std::string helper = std::string(base) + "eagler-swarm-turn";
+#ifdef SDL_PLATFORM_WINDOWS
+    helper += ".exe";
+#endif
 
     auto process = std::make_unique<Process>();
-    Handle childInput, childOutput;
-    if (!pipe(childInput, process->input, process->input) || !pipe(process->output, childOutput, process->output)) return {};
-    STARTUPINFOW startup{};
-    startup.cb = sizeof(startup);
-    startup.dwFlags = STARTF_USESTDHANDLES;
-    startup.hStdInput = childInput.value;
-    startup.hStdOutput = childOutput.value;
-    startup.hStdError = childOutput.value;
-    PROCESS_INFORMATION child{};
-    wchar_t command[] = L"eagler-swarm-turn.exe --desktop";
-    if (!CreateProcessW(helper.c_str(), command, nullptr, nullptr, TRUE, CREATE_NO_WINDOW,
-                        nullptr, nullptr, &startup, &child)) return {};
-    process->child.value = child.hProcess;
-    CloseHandle(child.hThread);
-    childInput.Close();
-    childOutput.Close();
-
-    const auto message = grant.dump() + '\n';
-    DWORD written = 0;
-    if (message.size() > 2048 || !WriteFile(process->input.value, message.data(), DWORD(message.size()), &written, nullptr)
-        || written != message.size()) return {};
+    const char *args[] = {helper.c_str(), "--desktop", nullptr};
+    const auto props = SDL_CreateProperties();
+    if (!props) return {};
+    const bool configured = SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, args)
+        && SDL_SetNumberProperty(props, SDL_PROP_PROCESS_CREATE_STDIN_NUMBER, SDL_PROCESS_STDIO_APP)
+        && SDL_SetNumberProperty(props, SDL_PROP_PROCESS_CREATE_STDOUT_NUMBER, SDL_PROCESS_STDIO_APP)
+        && SDL_SetBooleanProperty(props, SDL_PROP_PROCESS_CREATE_STDERR_TO_STDOUT_BOOLEAN, true)
+        // The helper exits on stdin EOF. Detached POSIX children are reaped by
+        // the OS after the room releases its pipes, without blocking shutdown.
+        && SDL_SetBooleanProperty(props, SDL_PROP_PROCESS_CREATE_BACKGROUND_BOOLEAN, true);
+    if (configured) process->value = SDL_CreateProcessWithProperties(props);
+    SDL_DestroyProperties(props);
+    if (!process->value) return {};
+    const auto input = SDL_GetProcessInput(process->value);
+    const auto output = SDL_GetProcessOutput(process->value);
+    if (!input || !output || SDL_WriteIO(input, message.data(), message.size()) != message.size()) return {};
 
     using Clock = std::chrono::steady_clock;
     const auto deadline = Clock::now() + std::chrono::seconds(2);
@@ -84,15 +59,13 @@ std::string DesktopSwarmTurn::Start(const nlohmann::json &grant, const std::atom
     constexpr std::string_view prefix = "Swarm TURN listening on 127.0.0.1:";
     while (Clock::now() < deadline && ready.size() < 256) {
         if (cancelled && cancelled->load(std::memory_order_relaxed)) return {};
-        DWORD available = 0;
-        if (!PeekNamedPipe(process->output.value, nullptr, 0, nullptr, &available, nullptr)) return {};
-        if (!available) {
+        char buffer[128];
+        const auto size = SDL_ReadIO(output, buffer, (std::min)(sizeof(buffer), 256 - ready.size()));
+        if (!size) {
+            if (SDL_GetIOStatus(output) != SDL_IO_STATUS_NOT_READY) return {};
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
             continue;
         }
-        char buffer[128];
-        DWORD size = 0;
-        if (!ReadFile(process->output.value, buffer, (std::min)(available, DWORD(sizeof(buffer))), &size, nullptr)) return {};
         ready.append(buffer, size);
         const auto end = ready.find_first_of("\r\n");
         if (end == std::string::npos) continue;
@@ -106,4 +79,3 @@ std::string DesktopSwarmTurn::Start(const nlohmann::json &grant, const std::atom
     return {};
 }
 }
-#endif

@@ -1,4 +1,5 @@
 #pragma once
+#include <eagler/wasm/Export.hpp>
 #include <SDL3/SDL.h>
 #include "GraphicsState.hpp"
 #include <GLES3/gl3.h>
@@ -7,6 +8,9 @@
 #include <map>
 #include <vector>
 #include <string>
+#if defined(TH_NATIVE_PLATFORM) && defined(PORT_TITLE) && PORT_TITLE == 14
+#include <memory>
+#endif
 #if defined(PORT_TITLE) && PORT_TITLE == 14 && defined(TH14_ENABLE_THPRAC)
 struct ImDrawData;
 #endif
@@ -42,6 +46,9 @@ public:
     void transform(MatrixKind,const void*);void viewport(const Viewport&);
     void draw(Topology primitive,u32 count,const void*,u32 stride,const void* indices=nullptr,IndexType indexFormat=IndexType::UInt16);
     void draw_batch(u32 count,const void*,u32 stride);
+#if defined(TH_NATIVE_PLATFORM) && defined(PORT_TITLE) && PORT_TITLE == 14
+    void draw_quads(u32 count,const void*,u32 stride);
+#endif
     void clear(u32 flags,u32 color,float depth,u32 stencil,const i32* rects=nullptr,u32 count=0);
     void copy(u32 source,const i32* rect,u32 target,const i32* point);
     bool resample(u32,const i32*,u32,const i32*,const float*,u32,u32);
@@ -51,6 +58,10 @@ public:
     SDL_Window* native_window()const{return window;}
     int version;Resolve resolve;void* owner;
 private:
+#if defined(TH_NATIVE_PLATFORM) && defined(PORT_TITLE) && PORT_TITLE == 14
+    struct NativeQuadCrop;
+    std::unique_ptr<NativeQuadCrop> nativeQuadCrop;
+#endif
 #ifdef TH14_WEBGPU_BACKEND
     WebGpuRenderer* webGpu=nullptr;
 #endif
@@ -118,10 +129,10 @@ Renderer* current();void set_current(Renderer*);
 }
 
 extern "C" {
-__attribute__((export_name("sdl_stats"))) const touhou::sdl::Statistics* sdl_stats();
-__attribute__((export_name("sdl_defer"))) void sdl_defer(int);
-__attribute__((export_name("sdl_commit"))) int sdl_commit();
-__attribute__((export_name("sdl_error"))) const char* sdl_error();
-__attribute__((export_name("sdl_version"))) int sdl_version();
-__attribute__((export_name("sdl_ticks"))) double sdl_ticks();
+EAGLER_WASM_EXPORT("sdl_stats") const touhou::sdl::Statistics* sdl_stats();
+EAGLER_WASM_EXPORT("sdl_defer") void sdl_defer(int);
+EAGLER_WASM_EXPORT("sdl_commit") int sdl_commit();
+EAGLER_WASM_EXPORT("sdl_error") const char* sdl_error();
+EAGLER_WASM_EXPORT("sdl_version") int sdl_version();
+EAGLER_WASM_EXPORT("sdl_ticks") double sdl_ticks();
 }

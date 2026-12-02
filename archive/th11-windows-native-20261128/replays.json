@@ -1,0 +1,326 @@
+{
+  "schema": "eagler-touhou/windows-native-replays/1",
+  "date": "2026-11-28",
+  "game": "th11",
+  "candidateSha256": "2d578e657228ce3ef015ac93e1c6414d9a9c8ba2ed0eadf9d8745a45f74176e0",
+  "renderer": "ANGLE D3D11 / Intel UHD Graphics",
+  "swapInterval": 0,
+  "thresholdNs": 16670000,
+  "archiveSha256": "3cb521c5d420d8cbad6494d53bcdb048bcc396abf95c18fac68e38fd2d19f8e2",
+  "originalExecutableSha256": "2978b17f6184d100d249d4311348dd30c5c32ec75c014b667a525b797d3d8813",
+  "baselineWasi": {
+    "commit": "8002fd7be486adfda2c14c744082bca06f676e59",
+    "coreSha256": "bd0b2f6a3c6dcd49be5f776255816309c36b46d8c2624884bea261e4d1b100ed"
+  },
+  "cases": [
+    {
+      "id": "demo3",
+      "recording": "demo3.rpy",
+      "sha256": "ad569b727d2e0ea06ecd4b901a6f186fcfcd7f5c736ba0262882569886fca6e4",
+      "exitCode": 0,
+      "ticks": 3879,
+      "stageMask": "08",
+      "cursor": 3879,
+      "scoreUnits": 1134824,
+      "lives": 9,
+      "seconds": 4.362,
+      "originalTicks": 3878,
+      "originalScoreUnits": 1134824,
+      "gameplay": {
+        "samples": 3676,
+        "slowFrames": 0,
+        "longestSlowStreak": 0,
+        "p95Ns": 1401500,
+        "p99Ns": 2116800,
+        "maxNs": 6271900,
+        "worst": []
+      },
+      "otherPhases": {
+        "samples": 203,
+        "slowFrames": 1,
+        "longestSlowStreak": 1,
+        "p95Ns": 1278400,
+        "p99Ns": 4693300,
+        "maxNs": 97783400,
+        "worst": [
+          {
+            "tick": 1,
+            "stage": 3,
+            "replay_frame": 1,
+            "work_ns": 97783400,
+            "active_gameplay": 0
+          }
+        ]
+      },
+      "wasi": {
+        "id": "demo3",
+        "stage": 3,
+        "ticks": 3879,
+        "score": 1134824,
+        "lives": 9,
+        "cursor": 3879
+      }
+    },
+    {
+      "id": "demo2",
+      "recording": "demo2.rpy",
+      "sha256": "7f1196f23b54ae01f7210eb3828aa1c333705358ee100be7f6b08d9252bc4c59",
+      "exitCode": 0,
+      "ticks": 4964,
+      "stageMask": "02",
+      "cursor": 4964,
+      "scoreUnits": 851554,
+      "lives": 8,
+      "seconds": 5.639,
+      "originalTicks": 4963,
+      "originalScoreUnits": 851557,
+      "gameplay": {
+        "samples": 4962,
+        "slowFrames": 0,
+        "longestSlowStreak": 0,
+        "p95Ns": 1311500,
+        "p99Ns": 1647100,
+        "maxNs": 9201000,
+        "worst": []
+      },
+      "otherPhases": {
+        "samples": 2,
+        "slowFrames": 1,
+        "longestSlowStreak": 1,
+        "p95Ns": 161811300,
+        "p99Ns": 161811300,
+        "maxNs": 161811300,
+        "worst": [
+          {
+            "tick": 1,
+            "stage": 1,
+            "replay_frame": 1,
+            "work_ns": 161811300,
+            "active_gameplay": 0
+          }
+        ]
+      },
+      "wasi": {
+        "id": "demo2",
+        "stage": 1,
+        "ticks": 4964,
+        "score": 851554,
+        "lives": 8,
+        "cursor": 4964
+      }
+    },
+    {
+      "id": "demo1",
+      "recording": "demo1.rpy",
+      "sha256": "74ddef8519d5a1e3b2b85aeb3f2ce926f2450a4b4f50595e0a42b31de39fc508",
+      "exitCode": 0,
+      "ticks": 4445,
+      "stageMask": "04",
+      "cursor": 4445,
+      "scoreUnits": 930228,
+      "lives": 8,
+      "seconds": 5.013,
+      "originalTicks": 4444,
+      "originalScoreUnits": 930228,
+      "gameplay": {
+        "samples": 4443,
+        "slowFrames": 0,
+        "longestSlowStreak": 0,
+        "p95Ns": 1268500,
+        "p99Ns": 1915400,
+        "maxNs": 8870500,
+        "worst": []
+      },
+      "otherPhases": {
+        "samples": 2,
+        "slowFrames": 1,
+        "longestSlowStreak": 1,
+        "p95Ns": 16801100,
+        "p99Ns": 16801100,
+        "maxNs": 16801100,
+        "worst": [
+          {
+            "tick": 1,
+            "stage": 2,
+            "replay_frame": 1,
+            "work_ns": 16801100,
+            "active_gameplay": 0
+          }
+        ]
+      },
+      "wasi": {
+        "id": "demo1",
+        "stage": 2,
+        "ticks": 4445,
+        "score": 930228,
+        "lives": 8,
+        "cursor": 4445
+      }
+    },
+    {
+      "id": "demo0",
+      "recording": "demo0.rpy",
+      "sha256": "923b2ad69e973f5781d055040e610424f90388ac8cfd4999250af4f1f7081ef0",
+      "exitCode": 0,
+      "ticks": 4765,
+      "stageMask": "10",
+      "cursor": 4765,
+      "scoreUnits": 3869812,
+      "lives": 9,
+      "seconds": 5.712,
+      "originalTicks": 4764,
+      "originalScoreUnits": 3869813,
+      "gameplay": {
+        "samples": 4763,
+        "slowFrames": 0,
+        "longestSlowStreak": 0,
+        "p95Ns": 1502900,
+        "p99Ns": 1941900,
+        "maxNs": 8938400,
+        "worst": []
+      },
+      "otherPhases": {
+        "samples": 2,
+        "slowFrames": 1,
+        "longestSlowStreak": 1,
+        "p95Ns": 437505700,
+        "p99Ns": 437505700,
+        "maxNs": 437505700,
+        "worst": [
+          {
+            "tick": 1,
+            "stage": 4,
+            "replay_frame": 1,
+            "work_ns": 437505700,
+            "active_gameplay": 0
+          }
+        ]
+      },
+      "wasi": {
+        "id": "demo0",
+        "stage": 4,
+        "ticks": 4765,
+        "score": 3869812,
+        "lives": 9,
+        "cursor": 4765
+      }
+    },
+    {
+      "id": "reimu-a-lunatic",
+      "recording": "th11_ud0189.rpy",
+      "sha256": "04bdd21390bebff68a68a0e6d7af9c008e797320a4269305ca23ffe471419e21",
+      "exitCode": 0,
+      "ticks": 100672,
+      "stageMask": "7e",
+      "cursor": 25451,
+      "scoreUnits": 66848265,
+      "lives": 0,
+      "seconds": 122.619,
+      "originalTicks": 100672,
+      "originalScoreUnits": 66848265,
+      "gameplay": {
+        "samples": 95573,
+        "slowFrames": 0,
+        "longestSlowStreak": 0,
+        "p95Ns": 1559300,
+        "p99Ns": 2006000,
+        "maxNs": 12753400,
+        "worst": []
+      },
+      "otherPhases": {
+        "samples": 5099,
+        "slowFrames": 5,
+        "longestSlowStreak": 1,
+        "p95Ns": 1584900,
+        "p99Ns": 6323000,
+        "maxNs": 47217200,
+        "worst": [
+          {
+            "tick": 75071,
+            "stage": 5,
+            "replay_frame": 22130,
+            "work_ns": 47217200,
+            "active_gameplay": 0
+          },
+          {
+            "tick": 52791,
+            "stage": 4,
+            "replay_frame": 17363,
+            "work_ns": 21200000,
+            "active_gameplay": 0
+          },
+          {
+            "tick": 19671,
+            "stage": 2,
+            "replay_frame": 10576,
+            "work_ns": 20394500,
+            "active_gameplay": 0
+          },
+          {
+            "tick": 35278,
+            "stage": 3,
+            "replay_frame": 15457,
+            "work_ns": 18666400,
+            "active_gameplay": 0
+          },
+          {
+            "tick": 52649,
+            "stage": 4,
+            "replay_frame": 17221,
+            "work_ns": 17966400,
+            "active_gameplay": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "reimu-a-extra",
+      "recording": "th11_ud0170.rpy",
+      "sha256": "8503598ded249b04352bdec6120a4dcb05ad5f3ee17a1a55bd52a6abd4fb5175",
+      "exitCode": 0,
+      "ticks": 43256,
+      "stageMask": "80",
+      "cursor": 43256,
+      "scoreUnits": 72824366,
+      "lives": 5,
+      "seconds": 49.924,
+      "originalTicks": 43256,
+      "originalScoreUnits": 72824366,
+      "gameplay": {
+        "samples": 41138,
+        "slowFrames": 0,
+        "longestSlowStreak": 0,
+        "p95Ns": 1337400,
+        "p99Ns": 1528500,
+        "maxNs": 16025900,
+        "worst": []
+      },
+      "otherPhases": {
+        "samples": 2118,
+        "slowFrames": 1,
+        "longestSlowStreak": 1,
+        "p95Ns": 1381100,
+        "p99Ns": 5625700,
+        "maxNs": 17834900,
+        "worst": [
+          {
+            "tick": 1,
+            "stage": 7,
+            "replay_frame": 1,
+            "work_ns": 17834900,
+            "active_gameplay": 0
+          }
+        ]
+      }
+    }
+  ],
+  "title": {
+    "launches": 2,
+    "exitCodes": [
+      0,
+      0
+    ],
+    "configBytes": 60,
+    "scoreBytes": 26512
+  }
+}

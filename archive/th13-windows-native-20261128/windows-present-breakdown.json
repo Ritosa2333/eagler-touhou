@@ -1,0 +1,564 @@
+{
+  "diagnosticSha256": "8ff9f68a9c9c87dd1543fae40b571eeed22effba9f6448ba2a10b412fd0b5661",
+  "replaySha256": "0145aaf8e1e479ad888a040be0c0d7a14a3df4938ee1429f0a3606addea81e63",
+  "budgetNs": 16670000,
+  "mode": "uncapped",
+  "windowSwap": {
+    "renderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x0000A78B) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.5445)",
+    "swapInterval": 0,
+    "framesConsumed": 23073,
+    "finishStage": 2,
+    "wallDisplayLoopNs": 82088915600,
+    "gameplay": {
+      "samples": 23073,
+      "atOrAboveBudget": 20,
+      "longestConsecutiveAtOrAboveBudget": 1,
+      "overBudgetMostlyBlit": 0,
+      "work": {
+        "p50Ns": 3445900,
+        "p95Ns": 4828400,
+        "p99Ns": 6727800,
+        "maxNs": 33500900
+      },
+      "blitAndSetup": {
+        "p50Ns": 16000,
+        "p95Ns": 23000,
+        "p99Ns": 30500,
+        "maxNs": 236000
+      },
+      "swapWindow": {
+        "p50Ns": 2555900,
+        "p95Ns": 3805300,
+        "p99Ns": 5259300,
+        "maxNs": 15638900
+      },
+      "worst": [
+        {
+          "frame": 16380,
+          "stage": 1,
+          "work_ns": 33500900,
+          "blit_ns": 23400,
+          "swap_ns": 553400,
+          "fresh": 1
+        },
+        {
+          "frame": 8156,
+          "stage": 1,
+          "work_ns": 31396200,
+          "blit_ns": 15700,
+          "swap_ns": 574900,
+          "fresh": 1
+        },
+        {
+          "frame": 7310,
+          "stage": 1,
+          "work_ns": 27334200,
+          "blit_ns": 17500,
+          "swap_ns": 812500,
+          "fresh": 1
+        },
+        {
+          "frame": 9179,
+          "stage": 1,
+          "work_ns": 26221500,
+          "blit_ns": 25000,
+          "swap_ns": 503900,
+          "fresh": 1
+        }
+      ],
+      "overBudgetMostlySwap": 1
+    },
+    "stages": {
+      "1": {
+        "samples": 18869,
+        "atOrAboveBudget": 18,
+        "longestConsecutiveAtOrAboveBudget": 1,
+        "overBudgetMostlyBlit": 0,
+        "work": {
+          "p50Ns": 3552400,
+          "p95Ns": 4930300,
+          "p99Ns": 6951200,
+          "maxNs": 33500900
+        },
+        "blitAndSetup": {
+          "p50Ns": 16100,
+          "p95Ns": 22900,
+          "p99Ns": 29800,
+          "maxNs": 236000
+        },
+        "swapWindow": {
+          "p50Ns": 2665500,
+          "p95Ns": 3904400,
+          "p99Ns": 5349000,
+          "maxNs": 15638900
+        },
+        "worst": [
+          {
+            "frame": 16380,
+            "stage": 1,
+            "work_ns": 33500900,
+            "blit_ns": 23400,
+            "swap_ns": 553400,
+            "fresh": 1
+          },
+          {
+            "frame": 8156,
+            "stage": 1,
+            "work_ns": 31396200,
+            "blit_ns": 15700,
+            "swap_ns": 574900,
+            "fresh": 1
+          },
+          {
+            "frame": 7310,
+            "stage": 1,
+            "work_ns": 27334200,
+            "blit_ns": 17500,
+            "swap_ns": 812500,
+            "fresh": 1
+          },
+          {
+            "frame": 9179,
+            "stage": 1,
+            "work_ns": 26221500,
+            "blit_ns": 25000,
+            "swap_ns": 503900,
+            "fresh": 1
+          }
+        ],
+        "overBudgetMostlySwap": 1
+      },
+      "2": {
+        "samples": 4204,
+        "atOrAboveBudget": 2,
+        "longestConsecutiveAtOrAboveBudget": 1,
+        "overBudgetMostlyBlit": 0,
+        "work": {
+          "p50Ns": 2710300,
+          "p95Ns": 4478600,
+          "p99Ns": 5995700,
+          "maxNs": 21043000
+        },
+        "blitAndSetup": {
+          "p50Ns": 15600,
+          "p95Ns": 23400,
+          "p99Ns": 32100,
+          "maxNs": 167000
+        },
+        "swapWindow": {
+          "p50Ns": 1833100,
+          "p95Ns": 3286400,
+          "p99Ns": 4448300,
+          "maxNs": 9258000
+        },
+        "worst": [
+          {
+            "frame": 21050,
+            "stage": 2,
+            "work_ns": 21043000,
+            "blit_ns": 23300,
+            "swap_ns": 669200,
+            "fresh": 1
+          },
+          {
+            "frame": 21058,
+            "stage": 2,
+            "work_ns": 19710100,
+            "blit_ns": 22200,
+            "swap_ns": 544900,
+            "fresh": 1
+          }
+        ],
+        "overBudgetMostlySwap": 0
+      }
+    }
+  },
+  "flushControl": {
+    "renderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x0000A78B) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.5445)",
+    "swapInterval": 0,
+    "framesConsumed": 23073,
+    "finishStage": 2,
+    "wallDisplayLoopNs": 105440436500,
+    "gameplay": {
+      "samples": 23073,
+      "atOrAboveBudget": 17,
+      "longestConsecutiveAtOrAboveBudget": 1,
+      "overBudgetMostlyBlit": 0,
+      "work": {
+        "p50Ns": 4262800,
+        "p95Ns": 6466600,
+        "p99Ns": 10800700,
+        "maxNs": 28105500
+      },
+      "blitAndSetup": {
+        "p50Ns": 17400,
+        "p95Ns": 24600,
+        "p99Ns": 34900,
+        "maxNs": 256100
+      },
+      "glFlush": {
+        "p50Ns": 3372500,
+        "p95Ns": 5381500,
+        "p99Ns": 9455500,
+        "maxNs": 23158100
+      },
+      "worst": [
+        {
+          "frame": 10391,
+          "stage": 1,
+          "work_ns": 28105500,
+          "blit_ns": 26400,
+          "fresh": 1,
+          "gl_flush_ns": 127900
+        },
+        {
+          "frame": 4931,
+          "stage": 1,
+          "work_ns": 26186300,
+          "blit_ns": 25100,
+          "fresh": 1,
+          "gl_flush_ns": 83800
+        },
+        {
+          "frame": 4927,
+          "stage": 1,
+          "work_ns": 25637000,
+          "blit_ns": 27200,
+          "fresh": 1,
+          "gl_flush_ns": 98000
+        },
+        {
+          "frame": 2526,
+          "stage": 1,
+          "work_ns": 24502800,
+          "blit_ns": 24900,
+          "fresh": 1,
+          "gl_flush_ns": 67400
+        }
+      ],
+      "overBudgetMostlyGlFlush": 7
+    },
+    "stages": {
+      "1": {
+        "samples": 18869,
+        "atOrAboveBudget": 14,
+        "longestConsecutiveAtOrAboveBudget": 1,
+        "overBudgetMostlyBlit": 0,
+        "work": {
+          "p50Ns": 4582500,
+          "p95Ns": 6569400,
+          "p99Ns": 10918400,
+          "maxNs": 28105500
+        },
+        "blitAndSetup": {
+          "p50Ns": 16900,
+          "p95Ns": 23800,
+          "p99Ns": 33400,
+          "maxNs": 256100
+        },
+        "glFlush": {
+          "p50Ns": 3613700,
+          "p95Ns": 5501000,
+          "p99Ns": 9738000,
+          "maxNs": 23158100
+        },
+        "worst": [
+          {
+            "frame": 10391,
+            "stage": 1,
+            "work_ns": 28105500,
+            "blit_ns": 26400,
+            "fresh": 1,
+            "gl_flush_ns": 127900
+          },
+          {
+            "frame": 4931,
+            "stage": 1,
+            "work_ns": 26186300,
+            "blit_ns": 25100,
+            "fresh": 1,
+            "gl_flush_ns": 83800
+          },
+          {
+            "frame": 4927,
+            "stage": 1,
+            "work_ns": 25637000,
+            "blit_ns": 27200,
+            "fresh": 1,
+            "gl_flush_ns": 98000
+          },
+          {
+            "frame": 2526,
+            "stage": 1,
+            "work_ns": 24502800,
+            "blit_ns": 24900,
+            "fresh": 1,
+            "gl_flush_ns": 67400
+          }
+        ],
+        "overBudgetMostlyGlFlush": 7
+      },
+      "2": {
+        "samples": 4204,
+        "atOrAboveBudget": 3,
+        "longestConsecutiveAtOrAboveBudget": 1,
+        "overBudgetMostlyBlit": 0,
+        "work": {
+          "p50Ns": 3428600,
+          "p95Ns": 5040900,
+          "p99Ns": 10227600,
+          "maxNs": 23140600
+        },
+        "blitAndSetup": {
+          "p50Ns": 19600,
+          "p95Ns": 27500,
+          "p99Ns": 36500,
+          "maxNs": 173900
+        },
+        "glFlush": {
+          "p50Ns": 2351400,
+          "p95Ns": 3681000,
+          "p99Ns": 8734700,
+          "maxNs": 14552900
+        },
+        "worst": [
+          {
+            "frame": 22651,
+            "stage": 2,
+            "work_ns": 23140600,
+            "blit_ns": 28900,
+            "fresh": 1,
+            "gl_flush_ns": 73700
+          },
+          {
+            "frame": 22908,
+            "stage": 2,
+            "work_ns": 22448800,
+            "blit_ns": 22700,
+            "fresh": 1,
+            "gl_flush_ns": 68900
+          },
+          {
+            "frame": 19687,
+            "stage": 2,
+            "work_ns": 19107600,
+            "blit_ns": 28600,
+            "fresh": 1,
+            "gl_flush_ns": 298900
+          }
+        ],
+        "overBudgetMostlyGlFlush": 0
+      }
+    }
+  },
+  "testedRuntime": {
+    "architecture": "x64",
+    "angleSource": "https://storage.googleapis.com/chrome-for-testing-public/134.0.6998.165/win64/chrome-win64.zip",
+    "loadedModuleSha256": {
+      "SDL3_ttf.dll": "0f9f1221c2df15db16d5428ae13ff2e5d36b5e8e36ba81aa66115d7d51fbe5b2",
+      "SDL3.dll": "203b60e3d21cd295f03247b13278dc7909f295444e6dc6c65aa8be4f1001b2b7",
+      "libGLESv2.dll": "7e98b68c93f8b12f4c38084abad532f3396367e9dddc13fa876e25ff17b8410c",
+      "libEGL.dll": "9c1cc55f2023e724e863a040aaea718ebaf471157c77010aec0b8c49785ec710"
+    },
+    "audioDriver": "dummy"
+  },
+  "production": {
+    "executableSha256": "673057557b36976c425e375d0dafd9869b48bc1b5e7b82d33bfaeb4b2c4045ec",
+    "uncapped": {
+      "reportedSwapInterval": 0,
+      "exitCode": 0,
+      "framesConsumed": 23073,
+      "finishStage": 2,
+      "wallDisplayLoopNs": 86380481600,
+      "gameplay": {
+        "samples": 23073,
+        "atOrAboveBudget": 11,
+        "longestConsecutiveAtOrAboveBudget": 1,
+        "overBudgetMostlyPresentation": 0,
+        "work": {
+          "p50Ns": 3635500,
+          "p95Ns": 5309700,
+          "p99Ns": 6984100,
+          "maxNs": 28789000
+        },
+        "present": {
+          "p50Ns": 2710600,
+          "p95Ns": 4383100,
+          "p99Ns": 5743700,
+          "maxNs": 11370400
+        }
+      },
+      "stages": {
+        "1": {
+          "samples": 18869,
+          "atOrAboveBudget": 6,
+          "longestConsecutiveAtOrAboveBudget": 1,
+          "overBudgetMostlyPresentation": 0,
+          "work": {
+            "p50Ns": 3782700,
+            "p95Ns": 5416300,
+            "p99Ns": 7138900,
+            "maxNs": 28789000
+          },
+          "present": {
+            "p50Ns": 2896700,
+            "p95Ns": 4496900,
+            "p99Ns": 5882000,
+            "maxNs": 11370400
+          }
+        },
+        "2": {
+          "samples": 4204,
+          "atOrAboveBudget": 5,
+          "longestConsecutiveAtOrAboveBudget": 1,
+          "overBudgetMostlyPresentation": 0,
+          "work": {
+            "p50Ns": 2753900,
+            "p95Ns": 4220300,
+            "p99Ns": 6228900,
+            "maxNs": 27825100
+          },
+          "present": {
+            "p50Ns": 1876300,
+            "p95Ns": 3149300,
+            "p99Ns": 4399100,
+            "maxNs": 9597300
+          }
+        }
+      }
+    },
+    "paced": {
+      "reportedSwapInterval": 0,
+      "exitCode": 0,
+      "framesConsumed": 23073,
+      "finishStage": 2,
+      "wallDisplayLoopNs": 387549985300,
+      "gameplay": {
+        "samples": 23073,
+        "atOrAboveBudget": 14,
+        "longestConsecutiveAtOrAboveBudget": 2,
+        "overBudgetMostlyPresentation": 0,
+        "work": {
+          "p50Ns": 1287500,
+          "p95Ns": 2459300,
+          "p99Ns": 4374900,
+          "maxNs": 32677600
+        },
+        "present": {
+          "p50Ns": 282500,
+          "p95Ns": 566600,
+          "p99Ns": 807900,
+          "maxNs": 3234500
+        }
+      },
+      "stages": {
+        "1": {
+          "samples": 18869,
+          "atOrAboveBudget": 14,
+          "longestConsecutiveAtOrAboveBudget": 2,
+          "overBudgetMostlyPresentation": 0,
+          "work": {
+            "p50Ns": 1293900,
+            "p95Ns": 2527700,
+            "p99Ns": 4469900,
+            "maxNs": 32677600
+          },
+          "present": {
+            "p50Ns": 285300,
+            "p95Ns": 578500,
+            "p99Ns": 813100,
+            "maxNs": 3234500
+          }
+        },
+        "2": {
+          "samples": 4204,
+          "atOrAboveBudget": 0,
+          "longestConsecutiveAtOrAboveBudget": 0,
+          "overBudgetMostlyPresentation": 0,
+          "work": {
+            "p50Ns": 1254000,
+            "p95Ns": 2242200,
+            "p99Ns": 3750100,
+            "maxNs": 13079500
+          },
+          "present": {
+            "p50Ns": 269500,
+            "p95Ns": 506700,
+            "p99Ns": 760400,
+            "maxNs": 2072000
+          }
+        }
+      }
+    },
+    "room": {
+      "transport": "rtc",
+      "seed": 3301,
+      "windowLayout": "overlap",
+      "seats": [
+        {
+          "role": "player",
+          "reportedSwapInterval": 0,
+          "measuredFrames": [
+            1440,
+            3240
+          ],
+          "gameplay": {
+            "samples": 1800,
+            "atOrAboveBudget": 4,
+            "longestConsecutiveAtOrAboveBudget": 1,
+            "overBudgetMostlyPresentation": 4,
+            "work": {
+              "p50Ns": 1603400,
+              "p95Ns": 5296200,
+              "p99Ns": 7669700,
+              "maxNs": 32909600
+            },
+            "present": {
+              "p50Ns": 325600,
+              "p95Ns": 1085300,
+              "p99Ns": 1863700,
+              "maxNs": 31831400
+            }
+          }
+        },
+        {
+          "role": "player",
+          "reportedSwapInterval": 0,
+          "measuredFrames": [
+            1440,
+            3240
+          ],
+          "gameplay": {
+            "samples": 1800,
+            "atOrAboveBudget": 1,
+            "longestConsecutiveAtOrAboveBudget": 1,
+            "overBudgetMostlyPresentation": 1,
+            "work": {
+              "p50Ns": 1884300,
+              "p95Ns": 5769100,
+              "p99Ns": 8156400,
+              "maxNs": 24189700
+            },
+            "present": {
+              "p50Ns": 349300,
+              "p95Ns": 1142900,
+              "p99Ns": 1780800,
+              "maxNs": 23073100
+            }
+          }
+        },
+        {
+          "role": "spectator",
+          "reportedSwapInterval": 0
+        }
+      ],
+      "exitCodes": [
+        0,
+        0,
+        0
+      ],
+      "playerReturnAfterPeerExit": true,
+      "playersContinuedAfterSpectatorExit": true
+    }
+  }
+}

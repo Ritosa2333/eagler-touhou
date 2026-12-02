@@ -21,7 +21,9 @@ struct EclOwner {
     void reset_threads(EclServices&);
     void select_subroutine(const char*)noexcept;
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(offsetof(EclOwner,program)==8+sizeof(EclContext));
 static_assert(offsetof(EclOwner,threads)==12+sizeof(EclContext));
+#endif
 i32 call_subroutine(EclContext& target,EclContext& source,u32 skipped,EclServices&);
 }

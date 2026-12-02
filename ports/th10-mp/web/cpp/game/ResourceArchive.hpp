@@ -4,7 +4,10 @@ namespace th10 {
 struct ArchiveLifecycleEnvironment;
 struct ArchiveEntry {char* name;u32 offset,size,reserved;};
 struct ArchiveCipher {u8 key,step;u16 reserved;i32 block,limit;};
-static_assert(sizeof(ArchiveEntry)==16&&sizeof(ArchiveCipher)==12);
+static_assert(sizeof(ArchiveCipher)==12);
+#if UINTPTR_MAX == UINT32_MAX
+static_assert(sizeof(ArchiveEntry)==16);
+#endif
 struct ArchiveEnvironment : CodecMemory {
     const ArchiveCipher* ciphers;
     virtual bool seek(void* stream,u32 offset)=0;
@@ -27,7 +30,9 @@ struct ResourceArchive {
     static void release_entry(ArchiveEntry& entry,CodecMemory& memory);
     static void release_entries(ArchiveEntry* entries,ArchiveLifecycleEnvironment& environment);
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(sizeof(ResourceArchive)==16);
+#endif
 struct ArchiveLifecycleEnvironment : ArchiveEnvironment {
     const char* const* open_mode;
     virtual void* allocate_object(u32 bytes)=0;

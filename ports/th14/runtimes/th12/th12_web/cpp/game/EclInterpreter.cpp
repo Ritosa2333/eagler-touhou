@@ -83,7 +83,7 @@ i32 EclContext::update(float elapsed,EclServices& services){
             switch(op){
             case Op::Nop:break;
             case Op::Delete:instruction=nullptr;return -1;
-            case Op::Return:{stack.leave_frame();if(!stack.top){instruction=nullptr;return -1;}u32 b;if(stack.pop_raw(b))instruction=reinterpret_cast<const EclInstruction*>(uintptr_t(b));if(stack.pop_raw(b))time=float_bits(b);if(!instruction)return -1;break;}
+            case Op::Return:{stack.leave_frame();if(!stack.top){instruction=nullptr;return -1;}u32 b;if(stack.pop_raw(b))instruction=reinterpret_cast<const EclInstruction*>(owner->program->resolve(b,sizeof(EclInstruction)));if(stack.pop_raw(b))time=float_bits(b);if(!instruction)return -1;break;}
             case Op::Call:if(call_subroutine(*this,*this,0,services))return -1;continue;
             case Op::Jump:case Op::JumpIfZero:case Op::JumpIfNonzero:{const bool jump=op==Op::Jump?true:(pop_integer(stack)==0)==(op==Op::JumpIfZero);if(jump){time=float(instruction->argument<i32>(1));instruction=advance(instruction,instruction->argument());continue;}break;}
             case Op::Spawn:owner->spawn_thread(-1,0,services);break;

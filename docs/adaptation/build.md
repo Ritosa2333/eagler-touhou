@@ -30,6 +30,117 @@ SDK 版本核对读取带引号或纯文本的版本文件，统一比较版本�
 
 并行编译前先准备 SDL 与字体依赖缓存。th11 普通版和 th15 两种模式每次启动编译均执行串行准备，已缓存的游戏对象可直接复用。th20 模块搜索目录按名称固定排序，跨平台保持相同的头文件搜索优先级。
 
+<a id="windows-原生构建"></a>
+
+## 原生构建
+
+从本作开发指南的 CMake 入口分别构建普通版和多人版，记录源码身份、编译器、目标架构与加载的运行库。SDL、EGL/GLES 和联网依赖须匹配目标架构。Windows 的 EGL 与 GLES DLL 使用同一发行版，验收记录从实际进程确认装载路径与 SHA-256。th13 的正式构建按此方式核验两份 DLL。[DLL 与回放实测](../../archive/th13-windows-native-20261128/README.md#同版-angle-dll-的正式构建复测)
+
+联网依赖同时登记 ICE 后端、TURN 传输与代理能力。libdatachannel 的 libjuice 与 libnice 后端具有不同的网络能力，构建成功后按目标网络验收。当前 th12 两端 SDK 的能力与实际连接记录见[身份及网络审查](../../archive/native-platform-audit-20261130/README.md#联机身份边界)。
+
+启用共用原生房间组件时需要 SDL 3.2 及以上，本地 Swarm TURN 辅助进程由 SDL 接入。Windows 与 Linux 分别使用程序目录内的 `eagler-swarm-turn.exe` 和 `eagler-swarm-turn`。目标平台提供对应辅助器并验收实际转发，宿主测试与制品覆盖见[原生辅助进程记录](../../archive/native-platform-audit-20261130/README.md#原生辅助进程依赖)。
+
+共用原生房间的 HTTP 依赖为 libcurl 8.12 及以上，需要 HTTPS 与 threadsafe 能力。SDK 通过 `CURL_DIR` 或 `CMAKE_PREFIX_PATH` 提供 CMake 包。录像上传和 th09 本机账户接口共用该传输，Windows 系统代理选择由平台接入负责。TLS 后端与根证书来源随 SDK 核对。[HTTP 接入与验收](../../archive/native-platform-audit-20261130/README.md#原生-http-依赖)
+
+文件记录和运行时对象分别核对位宽。ECL 指令头与操作数栈采用格式规定的宽度，返回位置使用带资源边界的偏移，运行时指针按宿主宽度保存。th10、th11、th14 已接入这一方式。th10 的 SHT 目录也使用固定宽度偏移，字符串格式化参数承载宿主指针，数值格式沿用 Windows 32 位参数语义。[整作接入及验证范围](../../archive/native-platform-audit-20261130/README.md#th10-整作原生位宽)
+
+原生 SDK 配套记录编译器、CRT、标准库及 C++ 依赖的构建版本。升级时重建 C++ 依赖，并复验工作线程退出。依赖的头文件目录应与选定工具链相容；从另一套工具链提供库时，独立导出该依赖的头文件，避免混入它的标准头文件。[旧 SDK 故障与新 x64 对照](../../archive/native-platform-audit-20261130/README.md#工具链线程局部对象)
+
+原生发布接入复用现有文件清单及哈希校验，在此基础上核对产品、目标平台、架构和启动入口，再向宿主提供准备结果。文件完整性、目标选择与游戏兼容版本的职责见[原生身份约定](../architecture/native-platforms.md#运行包身份与兼容版本)。th11、th15 多人入口已接入共用准备声明和本机文件复核，其余入口按该约定迁移。
+
+th12 普通版与多人版共用原游戏库和 SDL 宿主边界，已有 Windows 与 Linux 的实际构建和录像记录。多人版在非 Web、非 Switch 的 SDL 目标启用共用原生传输，依赖优先通过 CMake 包目标接入。参数与验证范围见[普通版](../../ports/th12/docs/DEVELOPMENT.md#构建与输出)和[多人版](../../ports/th12-mp/docs/DEVELOPMENT.md#原生桌面构建)。
+
+th08、th11、th13、th14、th15、th17 的普通版和多人版从各自的 CMake 入口支持 Windows 与 Linux，最低 CMake 版本为 3.27。十二个入口共用编译策略与 GLES 包接线，自备 SDK 的架构按实际编译器识别。th08 的 MIDI 设备输出使用 RtMidi 6.1 及以上。配置参数见 [th08 普通版](../../ports/th08/docs/DEVELOPMENT.md#linux-原生构建)、[th08 多人版](../../ports/th08-mp/docs/DEVELOPMENT.md#linux-原生联机)、[th13 普通版](../../ports/th13/docs/DEVELOPMENT.md#linux-原生构建)、[th13 多人版](../../ports/th13-mp/docs/DEVELOPMENT.md#linux-原生联机)、[th11 指南](../../ports/th11/docs/DEVELOPMENT.md#原生构建)、[th14 指南](th14.md#linux-原生构建)、[th15 指南](../../ports/th15/docs/DEVELOPMENT.md#原生构建)与 [th17 指南](../../ports/th17/docs/DEVELOPMENT.md#原生构建)。
+th09 的同一 CMake 入口也支持 Windows/Linux，复用公共编译策略、GLES 与原生安装组件，默认使用 RmlUi 面板。原生设备回调和内容目录按宿主接入，Web 编译继续使用原脚本。[构建参数与录像入口](../../ports/th09/docs/DEVELOPMENT.md#原生构建)
+
+### Windows 运行目录
+
+本轮 17 个 Windows 原生候选共用 `NativeRuntime` 安装组件，需要 CMake 3.27 及以上。配置时用 `EAGLER_NATIVE_GLES_RUNTIME_DIR` 指向同一发行版、同一目标架构的 `libEGL.dll`、`libGLESv2.dll` 所在目录。构建后安装到全新目录，例如：
+
+```powershell
+cmake -S ports/th13 -B C:/build/th13 -DEAGLER_NATIVE_GLES_RUNTIME_DIR=C:/sdk/angle/bin/x64
+cmake --build C:/build/th13
+cmake --install C:/build/th13 --prefix C:/packages/th13 --component NativeRuntime --config Release
+```
+
+程序及动态库安装到 `bin/`。收集复用 CMake 的运行依赖分析，检查主程序、显式 GLES 库及传递依赖的架构。已链接共享目标的 DLL 目录与编译器目录提供默认搜索范围，自备运行库通过 `EAGLER_NATIVE_RUNTIME_DIRS` 补充，例如 `-DEAGLER_NATIVE_RUNTIME_DIRS=C:/sdk/openssl/bin`。目录须对应构建时选择的 SDK。依赖缺失、路径冲突或架构不符会终止安装。MinGW 使用工具链的 objdump，也支持 CMake 的 dumpbin 扫描配置。[安装与真实运行证据](../../archive/native-platform-audit-20261130/README.md#windows-运行包)
+
+安装结束前按内容修复不完整的程序和所收集的动态库，并核对最终哈希。同时间戳的损坏文件也会修复，写入失败返回非零。安装清单、重复安装及 `--strip` 沿用 CMake 约定。[内容与故障对照](../../archive/native-platform-audit-20261130/README.md#安装目标完整性)
+
+直接链接 GLES 的入口在 SDL 初始化前选择对应驱动。完整 Windows 运行目录启动已覆盖清空开发 PATH 和混入 x86 PATH 的情况，用户启动无需设置 SDL 图形环境变量。th09 同时安装已有 ENet 许可文件，配置的 Swarm TURN 辅助程序也随组件安装。th08 同时安装 RtMidi 许可，HTTP 组件安装 curl 许可。th08、th11、th12、th13、th14、th15、th17 的 Linux 组件将可执行文件安装到 `bin/`，依赖由目标系统提供。th12 的 Web 与 Switch 沿用对应宿主的安装入口。
+
+原版资源、运行文件和存档使用独立目录。字体按[启动与资源](runtime.md)及本作指南准备，发布包按[发布流程](../../launcher/docs/RELEASE.md)记录资源来源和许可。原生入口按[画面提交](presentation.md#windows-原生画面提交)与[Windows 原生验收](validation.md#windows-原生验收)核验。
+
+### 原生运行包准备
+
+th09、th11、th15 的原生联机入口在 CMake 安装之后使用共用准备工具。th09 的离线与联机模式共用程序，联机包产品为 th09mp。Node.js 用于构建与交付阶段，游戏运行由 C++ 宿主复核文件。原版资源和可写存档沿各作原有目录管理。
+
+配方记录产品、构建来源和参与验收的目标安装包。以下以 th11mp 为例，路径相对配方文件解析；`sources` 填入对应构建输入回执。
+
+```json
+{
+  "product": "th11mp",
+  "sources": {"native": {"revision": "SOURCE_REVISION", "sha256": "SOURCE_INPUT_SHA256"}},
+  "packages": [
+    {"target": "windows-x64", "root": "INSTALL_WINDOWS", "entry": "bin/th11-mp.exe", "installManifest": "BUILD_WINDOWS/install_manifest_NativeRuntime.txt"},
+    {"target": "linux-x64", "root": "INSTALL_LINUX", "entry": "bin/th11-mp", "installManifest": "BUILD_LINUX/install_manifest_NativeRuntime.txt"}
+  ]
+}
+```
+
+`installManifest` 使用该安装目录对应的 CMake 清单。跨主机构建产物可提供相对安装根的 `files` 数组，替代原主机的绝对路径清单。安装组件生成 `native-build.json`，记录实际编译目标、产品、最终入口哈希和编译器。准备工具核对该回执与配方，将回执存入发布清单的 `parameters.nativeBuild`，交付目录中无需单独携带此安装回执。
+
+跨宿主搬运运行包时，归档与安装保留目标平台的文件属性。Unix 入口沿用 CMake 安装的执行权限，文件哈希与执行权限分别验收，最终从交付目录实际启动。[Linux 归档往返及运行记录](../../archive/native-platform-audit-20261130/README.md#th09-原生长帧分段)
+
+```sh
+node launcher/scripts/prepare-native-runtime.mjs package RECIPE.json PACKAGES
+node launcher/scripts/prepare-native-runtime.mjs verify PACKAGES/GENERATION/windows-x64 th11mp windows-x64
+```
+
+每个目标目录包含自身文件、共用的 `native-runtime.json`、发布清单和校验文件。准备命令返回 `entry`、`releaseId`、`generation`、`runtimeGeneration` 与四个 `buildWords`。
+
+| 输出 | 用途 |
+| --- | --- |
+| `releaseId` | 本机发布包身份，包含交付来源与参数。 |
+| `generation` | 声明中的精确原生制品集合，作为原生输出目录名。 |
+| `runtimeGeneration` | 经过本机准备确定的房间程序代号，用于现有 Ready、Start 与信令校验。 |
+| `buildWords` | 游戏握手与录像的既有构建字。th09 使用前三个，th11、th15 使用四个。 |
+
+兼容参照在配方中显式选择。原生参照使用已校验的同产品发布包，无需网页构建：
+
+```json
+{
+  "compatibility": {"kind":"native", "root":"PREVIOUS_WINDOWS_PACKAGE", "target":"windows-x64"}
+}
+```
+
+网页参照使用现有冻结程序及其真实 Wasm，产品路径从目录定义取得：
+
+```json
+{
+  "compatibility": {"kind":"web", "site":"WEB_SITE", "generation":"WEB_RUNTIME_GENERATION"}
+}
+```
+
+路径相对配方文件解析。新声明中的程序须支持兼容参照读取，CMake 安装回执以 `runtimeReader: 2` 记录该能力，准备工具在组包前核对。已有旧包可作为参照或按原包参与联机。工具复用相应发布校验，将参照声明写入发布参数，并将程序代号及游戏构建字绑定到本次原生集合。未选择参照时，两类身份均从精确集合产生。每个目标携带其他成员的哈希声明，文件本体按目标分别交付。
+
+成员入口或文件内容改变会产生新集合，已验证参照可提供共同的房间版本；既有输出目录按内容及来源校验并复用。候选集合通过实际联机与录像验收后交付。宿主核对产品、编译目标、实际模块和本机文件，也检查计时输出是否指向这些输入。旧录像按其录制构建准入。[游戏入口验收](../../archive/native-platform-audit-20261130/README.md#原生准备流程接入) | [兼容参照验收](../../archive/native-platform-audit-20261130/README.md#th09-兼容版本分离)
+
+## 原生目标与数据布局
+
+TH12、TH12-MP、TH17 和 TH17-MP 的源码目录共用[原生架构预设](../../common/cmake/NativePresets.json)。安装 CMake 3.27 或更新版本与目标平台的依赖后，在作品目录运行：
+
+```sh
+cmake --preset native
+cmake --build --preset native
+```
+
+`native` 使用当前工具链。Linux 预设为 `linux-x86`、`linux-x64`、`linux-armhf`、`linux-arm64`，使用对应的 GNU 编译器。Windows 预设为 `windows-x86`、`windows-x64`、`windows-arm64`，使用 Visual Studio 2022。每个作品与架构有独立的构建目录 `artifacts/native/<作品>/<预设>`。交叉编译时使用目标架构的依赖，可传入 `CMAKE_SYSROOT`、`CMAKE_PREFIX_PATH` 和 `CMAKE_CROSSCOMPILING_EMULATOR`。CTest 在构建目录运行，Visual Studio 构建使用 `-C Release`。
+
+TH17 和 TH17-MP 分别构建桌面程序 `th17`、`th17-mp`，使用 SDL3、SDL3_ttf 和 GLES3。TH12 系列启用已有 SDL3/FreeType 宿主。两个多人版均通过原生房间服务与 WebRTC 接入联机，支持已安装的 LibDataChannel 或通过 `TH12_LIBDATACHANNEL_SOURCE`、`TH17_LIBDATACHANNEL_SOURCE` 指定源码。原生安装、资源和设备接入见[原生多平台架构](../architecture/native-platforms.md)。TH17 两版可用 `-DEAGLER_BUILD_SDL_HOST=OFF` 独立构建核心及测试，TH12 两版使用 `-DTH12_BUILD_SDL_HOST=OFF`。
+
+两版 TH17 共用录像布局测试，写入标准舞台头并验证随机种子、关卡号和输入状态。原作文件、录像和网络包使用定宽字段与明确的字节偏移。运行时地址随宿主指针宽度变化。Web 继续使用各作 wasm32 构建入口。可用 `node common/tools/cp932.mjs <数据目录>/fonts/cp932.bin` 从与 Web 打包相同的生成器准备字表。
+
 ## 逐项检查
 
 | 编号 | 操作 | 通过时应看到 |

@@ -49,8 +49,10 @@ struct EnemyBullet {
     void process_commands(BulletBehaviorEnvironment& environment);
     i32 cancel(BulletEffectEnvironment& environment);
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(sizeof(EnemyBullet)==0x7f0);
 static_assert(offsetof(EnemyBullet,state)==0x446);
+#endif
 struct EnemyLaser {
     u32 original_virtual_table;
     EnemyLaser* previous;
@@ -109,7 +111,9 @@ struct EnemyLaser {
     void initialize(const float* default_rate) noexcept;
     i32 intersects(const Vec3& point,float margin) const noexcept;
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(sizeof(EnemyLaser)==0x424);
+#endif
 struct BulletCancellationEnvironment {
     virtual void cancel_bullet(EnemyBullet& bullet)=0;
     virtual void cancel_laser(EnemyLaser& laser,bool convert_items)=0;

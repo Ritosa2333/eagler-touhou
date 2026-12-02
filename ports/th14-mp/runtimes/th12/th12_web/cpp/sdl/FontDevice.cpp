@@ -1,4 +1,5 @@
 #include "FontDevice.hpp"
+#include "RuntimePaths.hpp"
 #include "../game/AnmManager.hpp"
 #include "../game/Localization.hpp"
 #include "../game/TextLayoutTh14.hpp"
@@ -69,7 +70,7 @@ bool FontDevice::initialize(const FontBitmapTh14* bitmap){
 #if PORT_TITLE == 14
     if(!bitmap||bitmap->format!=26){error="TH14 text texture format unavailable";return false;}
     size_t length=0;
-    void* codes=SDL_LoadFile("/fonts/cp932.bin",&length);
+    void* codes=SDL_LoadFile(runtime::asset_path("fonts/cp932.bin").c_str(),&length);
     if(!codes||length!=65536*2){SDL_free(codes);error="Missing TH14 CP932 decoding table";return false;}
     const auto* bytes=static_cast<const u8*>(codes);
     cp932.resize(65536);
@@ -79,11 +80,16 @@ bool FontDevice::initialize(const FontBitmapTh14* bitmap){
     const bool translation=Localization::Enabled();
     // Match TH15's localized spell-title font and measured Japanese size.
     const std::array<float,th14_font_count> heights={32,32,15,15,40,40,15,15,translation?26.f:28.f};
-    const char* primary=translation?"/unifont.otf":"/msgothic.ttc";
-    const char* secondary=translation?"/msgothic.ttc":"/unifont.otf";
+    auto gothic=runtime::asset_path("msgothic.ttc");
+#ifndef __EMSCRIPTEN__
+    if(!desktop::paths.font.empty())gothic=desktop::paths.font;
+#endif
+    const auto unifont=runtime::asset_path("unifont.otf");
+    const auto& primary=translation?unifont:gothic;
+    const auto& secondary=translation?gothic:unifont;
     for(size_t i=0;i<localized.size();++i){
-        localized[i]=TTF_OpenFont(primary,heights[i]);
-        fallback[i]=TTF_OpenFont(secondary,heights[i]);
+        localized[i]=TTF_OpenFont(primary.c_str(),heights[i]);
+        fallback[i]=TTF_OpenFont(secondary.c_str(),heights[i]);
         if(!localized[i]||!fallback[i]||!TTF_AddFallbackFont(localized[i],fallback[i])){
             error="Unable to load TH14 MS Gothic and Unifont";return false;
         }

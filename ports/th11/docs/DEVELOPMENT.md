@@ -1,8 +1,8 @@
-# TH11 开发指南
+# th11 开发指南
 
 构建先串行准备 SDK 中的 SDL 与字体依赖，再并行编译游戏源码；本地对象缓存与 SDK 缓存独立维护。
 
-当前适配记录见[TH11 适配表](../ADAPTATION.md)。以下命令从仓库根目录运行，示例使用 PowerShell。
+当前适配记录见[th11 适配表](../ADAPTATION.md)。以下命令从仓库根目录运行，示例使用 PowerShell。
 
 ## 构建并在 Launcher 启动
 
@@ -24,6 +24,23 @@ npm --prefix launcher run dev:workspace
 
 普通版启用 `thcrap`、`thprac`。内容在 `ports/th11/assets-ogg/`，含 `th11.data` 和 `music/`；SDL 编译产物在 `ports/th11/web/artifacts/sdl3/`，Runtime 包在 `ports/th11/build-eagler/`。Launcher 地址为 <http://127.0.0.1:8130/>。
 
+<a id="windows-原生构建"></a>
+
+## 原生构建
+
+使用 C++17、CMake 3.27 及以上、SDL 3.2 及以上、SDL_ttf、FreeType 和 GLES 3。SDL 与字体依赖通过目标 SDK 的 CMake 包接入；`TH11_GLES_ROOT` 可指定 GLES SDK，共用接线按实际编译器识别架构。Windows/Linux x64 的构建和运行范围见[平台验收](../../../archive/native-platform-audit-20261130/README.md#th11-原生平台接入)。
+
+```sh
+cmake -S ports/th11 -B build/th11 -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=SDL_SDK;FREETYPE_SDK" -DTH11_GLES_ROOT=GLES_SDK
+cmake --build build/th11
+cmake --install build/th11 --prefix PACKAGE --component NativeRuntime
+PACKAGE/bin/th11 --content ASSETS --save PROFILE
+```
+
+Windows 程序名为 `th11.exe`，配置时另以 `EAGLER_NATIVE_GLES_RUNTIME_DIR` 指定同一发行版的 EGL/GLES DLL，依赖随[运行目录](../../../docs/adaptation/build.md#windows-运行目录)安装。Linux 安装可执行文件，依赖由目标系统提供。资源目录放入 `th11.dat`、`music/`、`fonts/cp932.bin`、`fonts/msgothic.ttc` 和 `unifont.otf`。命令行录像路径按本机文件系统读取，资源和存档沿各自目录解析。
+
+`--demo 0..3` 运行原版数据内的示范录像。`--replay FILE` 接收外部录像，`--stage` 指定起始关卡。回放默认全速，附加 `--paced` 以 60 Hz 播放。`--frame-times FILE` 记录实战与过渡样本，初始化和转场单列。输出的 `score` 使用内部计分单位，显示分数为其十倍。[既有 Windows 记录](../../../archive/th11-windows-native-20261128/README.md) | [当前 x64 记录](../../../archive/native-platform-audit-20261130/README.md#th11-原生平台接入)
+
 ## 源码与验证
 
 游戏和 SDL 宿主位于 [`web/cpp/`](../web/cpp/)；共享渲染、输入和多人代码位于 [`portable/`](../portable/)。原版路径见 [`target.json`](../web/target.json)。
@@ -31,8 +48,8 @@ npm --prefix launcher run dev:workspace
 | 验证类别 | 先准备的输入 | 命令与产物 |
 | --- | --- | --- |
 | WASI 源码模块 | Node.js 22.18 以上；WASI SDK 34.0 安装目录 | 设置 `$env:WASI_SDK_ROOT='C:\tools\wasi-sdk-34.0-x86_64-windows'`，运行 [cpp/build.mjs](../web/scripts/cpp/build.mjs)：`node ports/th11/web/scripts/cpp/build.mjs`。产物：`ports/th11/web/artifacts/cpp/game-core-test.wasm`、`game-core-test-build.json`。 |
-| Ghidra 分析输入 | TH11 原版 EXE；Ghidra 12 与 JDK 21 安装目录 | 设置 `$env:TH11_DECOMP_TOOLS='C:\tools\decomp'`，运行 [analyze.mjs](../web/scripts/cpp/analyze.mjs)：`node ports/th11/web/scripts/cpp/analyze.mjs`。产物：`ports/th11/web/artifacts/cpp/analysis/jp/functions/004298c0.asm`。 |
-| 原版 C++ 对照 | 上述 WASI 模块与分析文件；`target.json` 指定的 TH11 EXE/DAT；`ports/th11/web/reference/native/unicorn-bounded.wasm`；Windows GDI；Node 依赖 `@alexaltea/unicorn-js@2.1.4`、`koffi@3.2.1` | 首次运行 `npm install --prefix ports/th11/web --no-save --package-lock=false @alexaltea/unicorn-js@2.1.4 koffi@3.2.1`；之后运行 `node --test ports/th11/web/tests/cpp/*.test.mjs`。 |
+| Ghidra 分析输入 | th11 原版 EXE；Ghidra 12 与 JDK 21 安装目录 | 设置 `$env:TH11_DECOMP_TOOLS='C:\tools\decomp'`，运行 [analyze.mjs](../web/scripts/cpp/analyze.mjs)：`node ports/th11/web/scripts/cpp/analyze.mjs`。产物：`ports/th11/web/artifacts/cpp/analysis/jp/functions/004298c0.asm`。 |
+| 原版 C++ 对照 | 上述 WASI 模块与分析文件；`target.json` 指定的 th11 EXE/DAT；`ports/th11/web/reference/native/unicorn-bounded.wasm`；Windows GDI；Node 依赖 `@alexaltea/unicorn-js@2.1.4`、`koffi@3.2.1` | 首次运行 `npm install --prefix ports/th11/web --no-save --package-lock=false @alexaltea/unicorn-js@2.1.4 koffi@3.2.1`；之后运行 `node --test ports/th11/web/tests/cpp/*.test.mjs`。 |
 
 原版文件放在 `ports/th11/[th11] 东方地灵殿 (汉化版+日文版)/`，文件名和版本须与 `target.json` 一致。源码或测试输入变更后，先重建 WASI 模块，再运行对照测试。
 

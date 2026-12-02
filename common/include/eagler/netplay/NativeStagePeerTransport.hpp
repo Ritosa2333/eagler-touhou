@@ -1,0 +1,77 @@
+#pragma once
+
+#include "NativeRoomTransport.hpp"
+
+#include <chrono>
+#include <deque>
+
+namespace Netplay {
+
+// Native room transport for games that publish the shared stage history.
+// ICE and route negotiation belong to NativeRoomTransport. The stage stream
+// is optional for players and has independent flow control.
+class NativeStagePeerTransport final : public PeerTransport {
+public:
+    explicit NativeStagePeerTransport(std::string tag);
+    ~NativeStagePeerTransport() override;
+
+    bool Connect(const char* relay,std::uint8_t seat,std::uint8_t count,bool stageHistory);
+    bool ConnectSpectator(const char* relay,const char* viewer,std::uint8_t count,bool stageHistory);
+    void Pump();
+    void Close();
+    void ReleaseRelayPresence();
+
+    bool IsOpen() const override;
+    bool Failed() const override;
+    bool Recovering() const override;
+    bool Disconnected() const override;
+    bool SendTo(std::uint8_t peer,const std::uint8_t* data,std::size_t size) override;
+    bool SendRepairTo(std::uint8_t peer,const std::uint8_t* data,std::size_t size) override;
+    bool SendControl(const std::uint8_t* data,std::size_t size) override;
+    bool Poll(std::vector<std::uint8_t>* packet) override;
+    std::size_t BufferedAmount() const override;
+    const std::string& LastError() const;
+    const char* Mode() const;
+
+    void BeginSpectatorSession(std::uint64_t session,std::uint32_t seed);
+    bool TakeSpectatorSession(std::uint64_t* session,std::uint32_t* seed);
+    bool SendSpectator(const std::uint8_t* data,std::size_t size);
+    void StopSpectators(bool graceful=false);
+    int SpectatorState() const;
+    void ShareSpectatorReplay(const std::uint8_t* bytes,std::size_t size,bool extended);
+    bool HasPendingSpectatorReplay() const;
+    bool TakeSpectatorReplay(std::vector<std::uint8_t>& bytes);
+
+private:
+    using Clock=std::chrono::steady_clock;
+    struct Session {std::uint64_t identity=0;std::uint32_t seed=0,generation=0;};
+    struct Replay {
+        std::vector<std::uint8_t> bytes;
+        std::size_t offset=0;
+        bool extended=false;
+        Clock::time_point deadline{};
+    };
+
+    NativeRoomTransport peer_;
+    std::string tag_,url_,error_;
+    std::unique_ptr<NativeRoomSocket> socket_;
+    std::unique_ptr<NativeSpectatorSender> sender_;
+    bool viewer_=false,history_=false,stopped_=false,pending_=false,sharedReplay_=false;
+    bool gracefulStop_=false;
+    Session session_{};
+    Replay replay_{};
+    std::deque<std::vector<std::uint8_t>> queue_;
+    std::size_t queued_=0;
+    Clock::time_point retryAt_{};
+    unsigned retries_=0;
+
+    void DrainSpectator();
+    bool OpenSocket();
+    bool FlushSession();
+    bool SendStageWire(std::vector<std::uint8_t> wire,bool terminal=false);
+    void FlushReplay();
+    void ReceiveSession(const std::string& message);
+    void ReceiveBinary(const std::uint8_t* data,std::size_t size);
+};
+
+}

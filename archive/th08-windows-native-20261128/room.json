@@ -1,0 +1,57 @@
+{
+  "schema": "eagler-touhou/windows-native-room/1",
+  "date": "2026-11-28",
+  "product": "th08mp",
+  "pacingHz": 60,
+  "graphics": "ANGLE D3D11",
+  "swapInterval": 0,
+  "sample": "submitted gameplay callback work in ms",
+  "result": {
+    "candidateSha256": "8534c21bd555103b10bed670ef9a11420afba4506d168435ee4e125144f3b836",
+    "session": 1,
+    "route": "Local room RTC",
+    "players": [
+      1680,
+      1680
+    ],
+    "viewer": 428,
+    "viewerPausedAt": 360,
+    "viewerReturned": true,
+    "playersAdvancedAfterViewerExit": [
+      180,
+      180
+    ],
+    "hostReturnedAfterGuestExit": true,
+    "exitCodes": [
+      0,
+      0,
+      0
+    ],
+    "frames": [
+      {
+        "activeFrames": 1766,
+        "atOrAbove16_67Ms": 0,
+        "longestConsecutive": 0,
+        "p95": 1.6263,
+        "p99": 4.8786,
+        "max": 8.9414
+      },
+      {
+        "activeFrames": 1766,
+        "atOrAbove16_67Ms": 0,
+        "longestConsecutive": 0,
+        "p95": 2.3965,
+        "p99": 5.469,
+        "max": 10.2361
+      },
+      {
+        "activeFrames": 391,
+        "atOrAbove16_67Ms": 0,
+        "longestConsecutive": 0,
+        "p95": 8.4221,
+        "p99": 8.6886,
+        "max": 9.5757
+      }
+    ]
+  }
+}

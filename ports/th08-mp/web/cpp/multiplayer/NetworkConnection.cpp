@@ -1,5 +1,5 @@
 #include "NetworkConnection.hpp"
-#include <emscripten/emscripten.h>
+#include "../platform/MonotonicClock.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -7,6 +7,9 @@
 #include <eagler/netplay/InputRepairBudget.hpp>
 namespace th08::multiplayer {
 namespace {
+std::uint64_t transport_now_us(){
+    return std::uint64_t(monotonic_ms()*1000);
+}
 const char* spectator_stage_label(std::uint32_t encoded){
     static constexpr const char* labels[]{"Stage 1","Stage 2","Stage 3","Stage 4A","Stage 4B",
         "Stage 5","Final A","Final B","Extra"};
@@ -24,7 +27,7 @@ Netplay::SessionChannelConfig channel_policy(Netplay::AdonisMode mode,unsigned p
     return policy;
 }
 }
-std::uint64_t NetworkConnection::Now(){return std::uint64_t(emscripten_get_now());}
+std::uint64_t NetworkConnection::Now(){return std::uint64_t(monotonic_ms());}
 const char* NetworkConnection::SpectatorState(){return spectator_view.State(spectator_playback,spectator_stage_label);}
 bool NetworkConnection::Connect(const char* relay){
     local_results=false;
@@ -55,9 +58,12 @@ bool NetworkConnection::Pump(bool expects_input,bool capture_follows){
     // PumpForCapture may consume it without another receive/send pass.
     if(capture_pump_pending&&!FlushDeferredInputs())return false;
     if(!enabled)return true;
+#ifdef TH08_NATIVE_ROOM
+    transport.Pump();
+#endif
     const auto tail=publication_tail.Drain(Now(),transport.SpectatorState()<0,
         [&](const auto& wire){return transport.SendSpectator(wire.data(),wire.size());},
-        [](){return std::uint64_t(emscripten_get_now()*1000);});
+        transport_now_us);
     if(tail==Netplay::SpectatorPublicationTail::Result::Complete)transport.StopSpectators(true);
     if(tail==Netplay::SpectatorPublicationTail::Result::Failed){spectator_publish_failed=true;transport.StopSpectators();}
     if(local_results){
@@ -111,7 +117,7 @@ bool NetworkConnection::Pump(bool expects_input,bool capture_follows){
         return !transport.Failed();
     }
     if(calibration.Waiting()&&channel.Retiring()&&!channel.Active()&&!channel.PumpRetirement(Now()))return false;
-    if(!calibration.Pump(std::uint64_t(emscripten_get_now()*1000),expects_input))return false;
+    if(!calibration.Pump(transport_now_us(),expects_input))return false;
     if(calibration.NeedsApply()){
         const auto choice=calibration.Startup().Selected();
         if(!net.ApplyMeasuredTiming(choice.delay,choice.prediction)||
@@ -135,6 +141,20 @@ bool NetworkConnection::Pump(bool expects_input,bool capture_follows){
         net.CanStart()&&!net.ReadOnly()&&net.Mode()==Netplay::AdonisMode::Rollback&&expects_input);
     capture_pump_pending=captureFollows;
     return true;
+}
+std::size_t NetworkConnection::BufferedInput()const{
+#ifdef TH08_NATIVE_ROOM
+    return 0;
+#else
+    return transport.BufferedInputAmount();
+#endif
+}
+std::size_t NetworkConnection::BufferedControl()const{
+#ifdef TH08_NATIVE_ROOM
+    return 0;
+#else
+    return transport.BufferedControlAmount();
+#endif
 }
 bool NetworkConnection::PumpForCapture(bool expects_input){
     if(capture_pump_pending){

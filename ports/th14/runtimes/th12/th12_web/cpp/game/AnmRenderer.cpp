@@ -22,7 +22,14 @@ void AnmRenderer::set_stage_depth_write(bool value){
 
 #endif
 
-void AnmRenderer::flush(){if(vertices.empty())return;auto& p=graphics.pipeline();p.textureTransform=false;p.color.second=p.alpha.second={ArgumentSource::Diffuse};graphics.set_layout(VertexLayout::ScreenColorUv);graphics.triangles(vertices.size()/3,vertices.data(),sizeof(AnmVertex));vertices.clear();}
+void AnmRenderer::flush(){
+    if(vertices.empty())return;
+    auto& p=graphics.pipeline();p.textureTransform=false;p.color.second=p.alpha.second={ArgumentSource::Diffuse};
+    graphics.set_layout(VertexLayout::ScreenColorUv);
+    if(indexed_quads)graphics.quads(vertices.size()/4,vertices.data(),sizeof(AnmVertex));
+    else graphics.triangles(vertices.size()/3,vertices.data(),sizeof(AnmVertex));
+    vertices.clear();
+}
 
 void AnmRenderer::invalidate(){flush();texture_handle=blend_mode=filter=~0u;uv_sprite=nullptr;}
 
@@ -247,7 +254,10 @@ int AnmRenderer::submit_quad(AnmVm& vm,Vec3 (&positions)[4],bool pixel,const u32
 
 #endif
 
-    for(u32 i:{0,1,2,1,2,3})vertices.push_back(quad[i]);if(vertices.size()>=6144)flush();return 0;
+    if(indexed_quads)vertices.insert(vertices.end(),quad,quad+4);
+    else for(u32 i:{0,1,2,1,2,3})vertices.push_back(quad[i]);
+    if(vertices.size()>=max_quads*quad_vertices())flush();
+    return 0;
 
 }
 

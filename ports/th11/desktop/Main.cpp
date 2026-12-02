@@ -1,0 +1,88 @@
+#include <eagler/io/OutputPath.hpp>
+#include "Host.hpp"
+#include "../web/cpp/sdl/HostPaths.hpp"
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_main.h>
+#include <charconv>
+#include <cstdio>
+#include <cstring>
+#include <string_view>
+
+namespace th11::desktop {
+namespace {
+namespace fs=std::filesystem;
+Options config;
+
+void usage(){
+    std::puts("th11 --content DIRECTORY [--save DIRECTORY] [--no-music]\n"
+              "     [(--replay FILE [--stage 1..7] | --demo 0..3) [--paced] [--frame-times FILE]]\n"
+              "     [--limit-presentation-to-60] [--no-thprac] [--thprac-locale chs|en|ja]");
+}
+
+bool parse(int argc,char** argv){
+    for(int i=1;i<argc;++i){
+        const std::string_view name=argv[i];
+        if(name=="--no-vsync")continue;
+        if(name=="--no-music"){config.music=false;continue;}
+        if(name=="--paced"){config.pace_replay=true;continue;}
+        if(name=="--no-thprac"){config.practice=false;continue;}
+        if(name=="--limit-presentation-to-60"){config.limit=true;continue;}
+        if(i+1>=argc)return false;
+        const std::string_view value=argv[++i];
+        if(name=="--content")config.content=fs::u8path(value);
+        else if(name=="--save")config.save=fs::u8path(value);
+        else if(name=="--replay")config.replay=fs::u8path(value);
+        else if(name=="--frame-times")config.frame_times=fs::u8path(value);
+        else if(name=="--demo"&&value.size()==1&&value[0]>='0'&&value[0]<='3')config.demo=value[0]-'0';
+        else if(name=="--stage"){
+            const auto end=value.data()+value.size();
+            const auto number=std::from_chars(value.data(),end,config.stage);
+            if(number.ec!=std::errc{}||number.ptr!=end||config.stage<1||config.stage>7)return false;
+        }else if(name=="--thprac-locale"&&(value=="chs"||value=="en"||value=="ja"))
+            config.locale=value=="ja"?2:value=="en"?1:0;
+        else return false;
+    }
+    if(eagler::io::OutputAliasesInput(config.frame_times,
+                                    {config.replay})){
+        std::fputs("Frame-time output refers to an input file\n",stderr);
+        return false;
+    }
+    return !config.content.empty()&&(config.demo<0||config.replay.empty())&&
+        (!config.stage||!config.replay.empty())&&(config.playback()||(!config.pace_replay&&config.frame_times.empty()));
+}
+}
+
+const Options& options(){return config;}
+void write_practice_csv(const char* data){
+    const auto path=(config.save/"APS.csv").u8string();
+    if(!SDL_SaveFile(path.c_str(),data,std::strlen(data)))SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"%s",SDL_GetError());
+}
+}
+
+std::string th11::sdl_host_path(const char* path){
+    const std::string_view name(path);
+    if(name.empty()||name.front()!='/')return path;
+    const auto& config=desktop::options();
+    if(name=="/save")return config.save.u8string();
+    constexpr std::string_view prefix="/save/";
+    if(name.substr(0,prefix.size())==prefix)
+        return (config.save/std::filesystem::u8path(name.substr(prefix.size()))).u8string();
+    return (config.content/std::filesystem::u8path(name.substr(1))).u8string();
+}
+
+int main(int argc,char** argv){
+    using namespace th11::desktop;
+    if(argc==2&&std::string_view(argv[1])=="--help"){usage();return 0;}
+    if(!parse(argc,argv)){usage();return 2;}
+    if(config.save.empty()){
+        char* path=SDL_GetPrefPath("Eagler","th11");
+        if(!path)return 1;
+        config.save=std::filesystem::u8path(path);
+        SDL_free(path);
+    }
+    if(!SDL_CreateDirectory((config.save/"replay").u8string().c_str())){
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot create a save directory: %s",SDL_GetError());
+        return 1;
+    }
+    return run();
+}

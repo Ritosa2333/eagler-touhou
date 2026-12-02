@@ -13,8 +13,8 @@ struct EffectPoolState {
     EffectState objects[654],sentinels[5];EffectState* tails[5];i32 frames;AnmLoaded* base_animation;AnmLoaded* stage_animation;
     EffectPoolState(){std::memset(this,0,sizeof(*this));}
 };
-static_assert(sizeof(EffectPoolState)==0x8b05c&&offsetof(EffectPoolState,objects)==0x1c);
-static_assert(offsetof(EffectPoolState,sentinels)==0x89f5c&&offsetof(EffectPoolState,frames)==0x8b050);
+static_assert(sizeof(void*)!=4||sizeof(EffectPoolState)==0x8b05c&&offsetof(EffectPoolState,objects)==0x1c);
+static_assert(sizeof(void*)!=4||offsetof(EffectPoolState,sentinels)==0x89f5c&&offsetof(EffectPoolState,frames)==0x8b050);
 struct EffectDefinition {i32 script;EffectUpdate update,initialize;};
 class EffectSystem {
     AnmExecutor& anm;AnmRenderer& renderer;GameValues& values;u16& replay_flags;

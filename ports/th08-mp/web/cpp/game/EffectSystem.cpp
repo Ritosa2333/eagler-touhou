@@ -280,7 +280,7 @@ JobResult EffectSystem::update(){
             if(familiar_view_form)familiar_effect_view.update(e,familiar_form,anm.timing);
 #endif
             if((e.update&&e.update(e,*this)!=1)||anm.execute(e)){e.active=0;continue;}e.age.tick(anm.timing);}
-        e.next=nullptr;if(e.kind==64)continue;
+        e.next=nullptr;if(e.kind==64||e.hide_from_draw)continue;
         const u32 list=(i8(e.layer)==1||i8(e.layer)>2)?1:e.layer==0?(e.alternative?3:e.blendMode==1?4:0):2;
         state.tails[list]->next=&e;state.tails[list]=&e;
     }

@@ -19,7 +19,7 @@ bool ScreenDeformation::initialize(AnmResource& text,u32 width,u32 height,bool s
         vm->flags=(vm->flags&0xff3fffffu)|0x3000000;vm->integers[0]=rows;
         auto* strip=static_cast<AnmVertex*>(vm->geometry);
         for(u32 i=0;i<rows*2;++i){strip[i].position.z=0;strip[i].reciprocal_w=1;strip[i].color=0xffffffff;}
-        vm->draw_callback=draw_callback;vm->reserved_418=u32(reinterpret_cast<uintptr_t>(this));vm->flags&=0xffffff8f;
+        vm->draw_callback=draw_callback;vm->reserved_418=reinterpret_cast<std::uintptr_t>(this);vm->flags&=0xffffff8f;
     }return true;
 }
 void ScreenDeformation::copy_strips(){

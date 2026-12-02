@@ -1,0 +1,114 @@
+{
+  "diagnosticSha256": "a96dd314e7b376aac4015a628838f6dd82e7a554245f149b841d3961b9594a3b",
+  "replaySha256": "0145aaf8e1e479ad888a040be0c0d7a14a3df4938ee1429f0a3606addea81e63",
+  "workBudgetNs": 16670000,
+  "cases": {
+    "opengl": {
+      "renderer": "ANGLE (Intel, Intel(R) RaptorLake-S Mobile Graphics Controller, OpenGL 4.5.0 - Build 31.0.101.5445)",
+      "exitCode": 0,
+      "framesConsumed": 23073,
+      "finishStage": 2,
+      "wallDisplayLoopNs": 388406827300,
+      "gameplay": {
+        "samples": 22682,
+        "atOrAboveBudget": 305,
+        "longestConsecutiveAtOrAboveBudget": 23,
+        "mostlyPresentation": 274,
+        "p95Ns": 8793500,
+        "p99Ns": 23554400,
+        "peak": {
+          "frame": 4539,
+          "stage": 1,
+          "work_ns": 217940000,
+          "present_ns": 200364100
+        }
+      },
+      "stages": {
+        "1": {
+          "samples": 18487,
+          "atOrAboveBudget": 297,
+          "longestConsecutiveAtOrAboveBudget": 23,
+          "mostlyPresentation": 267,
+          "p95Ns": 8699800,
+          "p99Ns": 29584500,
+          "peak": {
+            "frame": 4539,
+            "stage": 1,
+            "work_ns": 217940000,
+            "present_ns": 200364100
+          }
+        },
+        "2": {
+          "samples": 4195,
+          "atOrAboveBudget": 8,
+          "longestConsecutiveAtOrAboveBudget": 7,
+          "mostlyPresentation": 7,
+          "p95Ns": 9149500,
+          "p99Ns": 11254200,
+          "peak": {
+            "frame": 21989,
+            "stage": 2,
+            "work_ns": 90069300,
+            "present_ns": 80803700
+          }
+        }
+      }
+    },
+    "d3d11": {
+      "renderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x0000A78B) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.5445)",
+      "exitCode": 0,
+      "framesConsumed": 23073,
+      "finishStage": 2,
+      "wallDisplayLoopNs": 388683996300,
+      "gameplay": {
+        "samples": 22786,
+        "atOrAboveBudget": 318,
+        "longestConsecutiveAtOrAboveBudget": 13,
+        "mostlyPresentation": 291,
+        "p95Ns": 7204300,
+        "p99Ns": 22053700,
+        "peak": {
+          "frame": 17345,
+          "stage": 1,
+          "work_ns": 254672500,
+          "present_ns": 251551000
+        }
+      },
+      "stages": {
+        "1": {
+          "samples": 18709,
+          "atOrAboveBudget": 209,
+          "longestConsecutiveAtOrAboveBudget": 13,
+          "mostlyPresentation": 199,
+          "p95Ns": 6930300,
+          "p99Ns": 18492800,
+          "peak": {
+            "frame": 17345,
+            "stage": 1,
+            "work_ns": 254672500,
+            "present_ns": 251551000
+          }
+        },
+        "2": {
+          "samples": 4077,
+          "atOrAboveBudget": 109,
+          "longestConsecutiveAtOrAboveBudget": 12,
+          "mostlyPresentation": 92,
+          "p95Ns": 8396300,
+          "p99Ns": 38951200,
+          "peak": {
+            "frame": 19408,
+            "stage": 2,
+            "work_ns": 119869000,
+            "present_ns": 112758700
+          }
+        }
+      },
+      "backgroundMaintenanceLocalTime": {
+        "started": "2026-11-29T00:05:21.895+08:00",
+        "ended": "2026-11-29T00:05:29.167+08:00",
+        "operation": "NTFS compression of task-generated build intermediates on the system drive"
+      }
+    }
+  }
+}

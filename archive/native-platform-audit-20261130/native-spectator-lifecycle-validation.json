@@ -1,0 +1,355 @@
+{
+  "mainCommit": "20b8d4be26bf7c0233281de85083bb053170947d",
+  "scope": "Shared native stage transport; loopback real WebSocket receiver, native build integrity, and th14 Web artifact equivalence. Per-title native RTC and natural-ending acceptance is separate.",
+  "implementation": {
+    "spectatorSendMode": "One bounded sender thread for each native publisher; no direct-send branch",
+    "callers": [
+      "th08-mp",
+      "th10-mp",
+      "th11-mp",
+      "th12-mp",
+      "th13-mp",
+      "th14-mp",
+      "th15-mp",
+      "th17-mp"
+    ],
+    "gracefulClose": "Queue completion counts pending replay and sender queued/in-flight bytes. Close and release consume remaining SDK buffered bytes within the existing publication window before teardown.",
+    "teardownOrder": [
+      "join spectator sender",
+      "retire player transport",
+      "close stage socket"
+    ],
+    "gracefulPublicationWindowSeconds": 15,
+    "socketSendAndJoinWorstCaseBound": "Not yet verified under slow or interrupted connections",
+    "th13NativeCompletion": "SpectatorsSettled also checks HasPendingSpectatorReplay"
+  },
+  "sourceSha256": {
+    "common/include/eagler/netplay/NativeStagePeerTransport.hpp": "634139bedb5f15cb75d8f570c1b58864002f77a274e0836fb4dcf629496daf9b",
+    "common/src/netplay/NativeStagePeerTransport.cpp": "20dac78269b4370e4962f1e417dba29ac419891adb50c7bf4f7e915d7049ec08",
+    "ports/th08-mp/web/cpp/multiplayer/NetworkConnection.hpp": "b093cf602229c6a369e542ac1c9fdf8ffbc929eb815640c308f414fd0cc86025",
+    "ports/th10-mp/web/cpp/multiplayer/NetplayRuntime.hpp": "e3b02d193ed3477717ca42706852ef9a6ba3796459e0a3e097a73861760ac2a9",
+    "ports/th11-mp/web/cpp/multiplayer/NetplayRuntime.hpp": "349b90b2eea11e0c0b11836f787b6ca53294a33a4e7c5069913ad09abdc1bc79",
+    "ports/th12-mp/src/multiplayer/NetplayRuntime.hpp": "a1da21d8cced89dc2932972ca20810ef8ab912cf786be97aabe6596090d41752",
+    "ports/th13-mp/web/cpp/multiplayer/NetplayRuntime.hpp": "fe1326dcd840bdefb7c5033f1cb00cdad74a255823968ce1d498566acec3a954",
+    "ports/th14-mp/runtimes/th12/th12_web/cpp/multiplayer/RoomTh14.hpp": "96f64f184b5f9a5a60eea969887b97832be7efd15f9657952f6912e2d26b7d64",
+    "ports/th15-mp/web/cpp/multiplayer/NetplayRuntime.hpp": "f338bc7d886ea1506ffee83f965dbae06186c73df4ec4c436aa48cecd3f727d5",
+    "ports/th17-mp/web/cpp/sdl/BrowserRuntime.cpp": "0b3dba301f4f986189cad534026426219f91a49da5de67164c83f4288dd09733",
+    "common/tests/CMakeLists.txt": "0663d7737548c5ffe04420e950e524f11f004b1e2b44f2106ba8fa3225d7ff3c",
+    "common/tests/native-stage-transport-test.cpp": "234612e5bd9461005204f5e1f65a1d6f9f7e636d8dd4cf97b807d79738c7ddd3"
+  },
+  "beforeSourceSha256": {
+    "common/include/eagler/netplay/NativeStagePeerTransport.hpp": "9021ec71c8b5032aaeea213aa1532c433bc93e35093ef2a746ec5c9c5d47ddb2",
+    "common/src/netplay/NativeStagePeerTransport.cpp": "8f63b19365262e2843537ff8d9a4112d960f6170d50589b8f8f8144371049cb6",
+    "common/tests/CMakeLists.txt": "4ef21bcb40b5992463f6c26e29793de3f40c0817da5f769125bd14c79ee4f99f",
+    "ports/th14-mp/runtimes/th12/th12_web/cpp/multiplayer/RoomTh14.hpp": "16f10adb4f4f8b17c281effdc74eb4dda0cfdb956a0624713578861be8331449",
+    "ports/th13-mp/web/cpp/multiplayer/NetplayRuntime.hpp": "6c5238ef3081f756f1fe9c9bb49ad56246f5fb0d2e7852307fbabc7a03a984ab"
+  },
+  "input": {
+    "frames": 32,
+    "bytesPerFrame": 1024,
+    "framePattern": "uint8(frame + offset)",
+    "replayBytes": 2097169,
+    "replayPattern": "uint8(offset * 31)",
+    "replaySha256": "6e5798c703f93c7f65fcf35eceea247a2e0262a0e4382526b3d4e88b745c6fcb",
+    "session": "8877665544332211",
+    "seed": 1234,
+    "expectedMessagesPerGracefulCase": 99
+  },
+  "beforeRegression": {
+    "exitCode": 1,
+    "output": "expected 99 messages, received 34\r\nclosing discarded the final publication\r\n",
+    "fixture": "Current corrected collector against the exact original transport header and source"
+  },
+  "afterRegression": {
+    "fixtureSource": "common/tests/native-stage-transport-test.cpp",
+    "executableSha256": "d4e5ad9ce28bee503b93315860a464b5a1492c4b6d8e377cd18e70af5b395066",
+    "sdk": "libdatachannel 0.24.6",
+    "iterations": 30,
+    "casesPerIteration": [
+      "graceful Close",
+      "graceful ReleaseRelayPresence",
+      "non-graceful Close"
+    ],
+    "allExitCodesZero": true,
+    "allGracefulPayloadsIdentical": true,
+    "observedCloseMilliseconds": {
+      "close": {
+        "min": 992.28,
+        "max": 1069.76
+      },
+      "release": {
+        "min": 987.524,
+        "max": 1074.313
+      },
+      "cancel": {
+        "min": 0.167,
+        "max": 0.411
+      }
+    },
+    "runs": [
+      {
+        "run": 1,
+        "exitCode": 0,
+        "output": "close frames=32 replay_bytes=2097169 close_ms=1057.360\nrelease frames=32 replay_bytes=2097169 close_ms=991.409\ncancel close_ms=0.220\n"
+      },
+      {
+        "run": 2,
+        "exitCode": 0,
+        "output": "close frames=32 replay_bytes=2097169 close_ms=1009.305\nrelease frames=32 replay_bytes=2097169 close_ms=996.403\ncancel close_ms=0.334\n"
+      },
+      {
+        "run": 3,
+        "exitCode": 0,
+        "output": "close frames=32 replay_bytes=2097169 close_ms=993.327\nrelease frames=32 replay_bytes=2097169 close_ms=1038.534\ncancel close_ms=0.197\n"
+      },
+      {
+        "run": 4,
+        "exitCode": 0,
+        "output": "close frames=32 replay_bytes=2097169 close_ms=994.043\nrelease frames=32 replay_bytes=2097169 close_ms=993.736\ncancel close_ms=0.185\n"
+      },
+      {
+        "run": 5,
+        "exitCode": 0,
+        "output": "close frames=32 replay_bytes=2097169 close_ms=1035.673\nrelease frames=32 replay_bytes=2097169 close_ms=995.234\ncancel close_ms=0.193\n"
+      },
+      {
+        "run": 6,
+        "exitCode": 0,
+        "output": "close frames=32 replay_bytes=2097169 close_ms=997.524\nrelease frames=32 replay_bytes=2097169 close_ms=1074.313\ncancel close_ms=0.411\n"
+      },
+      {
+        "run": 7,
+        "exitCode": 0,
+        "output": "close frames=32 replay_bytes=2097169 close_ms=992.530\nrelease frames=32 replay_bytes=2097169 close_ms=993.836\ncancel close_ms=0.208\n"
+      },
+      {
+        "run": 8,
+        "exitCode": 0,
+        "output": "close frames=32 replay_bytes=2097169 close_ms=1001.001\nrelease frames=32 replay_bytes=2097169 close_ms=1004.071\ncancel close_ms=0.197\n"
+      },
+      {
+        "run": 9,
+        "exitCode": 0,
+        "output": "close frames=32 replay_bytes=2097169 close_ms=1004.046\nrelease frames=32 replay_bytes=2097169 close_ms=1003.422\ncancel close_ms=0.213\n"
+      },
+      {
+        "run": 10,
+        "exitCode": 0,
+        "output": "close frames=32 replay_bytes=2097169 close_ms=994.819\nrelease frames=32 replay_bytes=2097169 close_ms=995.340\ncancel close_ms=0.279\n"
+      },
+      {
+        "run": 11,
+        "exitCode": 0,
+        "output": "close frames=32 replay_bytes=2097169 close_ms=994.543\nrelease frames=32 replay_bytes=2097169 close_ms=1024.479\ncancel close_ms=0.207\n"
+      },
+      {
+        "run": 12,
+        "exitCode": 0,
+        "output": "close frames=32 replay_bytes=2097169 close_ms=992.280\nrelease frames=32 replay_bytes=2097169 close_ms=1018.558\ncancel close_ms=0.216\n"
+      },
+      {
+        "run": 13,
+        "exitCode": 0,
+        "output": "close frames=32 replay_bytes=2097169 close_ms=1006.875\nrelease frames=32 replay_bytes=2097169 close_ms=993.643\ncancel close_ms=0.303\n"
+      },
+      {
+        "run": 14,
+        "exitCode": 0,
+        "output": "close frames=32 replay_bytes=2097169 close_ms=1034.491\nrelease frames=32 replay_bytes=2097169 close_ms=987.524\ncancel close_ms=0.226\n"
+      },
+      {
+        "run": 15,
+        "exitCode": 0,
+        "output": "close frames=32 replay_bytes=2097169 close_ms=1069.760\nrelease frames=32 replay_bytes=2097169 close_ms=992.435\ncancel close_ms=0.218\n"
+      },
+      {
+        "run": 16,
+        "exitCode": 0,
+        "output": "close frames=32 replay_bytes=2097169 close_ms=1023.552\nrelease frames=32 replay_bytes=2097169 close_ms=992.846\ncancel close_ms=0.262\n"
+      },
+      {
+        "run": 17,
+        "exitCode": 0,
+        "output": "close frames=32 replay_bytes=2097169 close_ms=1014.336\nrelease frames=32 replay_bytes=2097169 close_ms=1022.390\ncancel close_ms=0.217\n"
+      },
+      {
+        "run": 18,
+        "exitCode": 0,
+        "output": "close frames=32 replay_bytes=2097169 close_ms=1007.235\nrelease frames=32 replay_bytes=2097169 close_ms=1037.562\ncancel close_ms=0.201\n"
+      },
+      {
+        "run": 19,
+        "exitCode": 0,
+        "output": "close frames=32 replay_bytes=2097169 close_ms=995.474\nrelease frames=32 replay_bytes=2097169 close_ms=1042.165\ncancel close_ms=0.199\n"
+      },
+      {
+        "run": 20,
+        "exitCode": 0,
+        "output": "close frames=32 replay_bytes=2097169 close_ms=1005.911\nrelease frames=32 replay_bytes=2097169 close_ms=1023.983\ncancel close_ms=0.235\n"
+      },
+      {
+        "run": 21,
+        "exitCode": 0,
+        "output": "close frames=32 replay_bytes=2097169 close_ms=1035.085\nrelease frames=32 replay_bytes=2097169 close_ms=994.723\ncancel close_ms=0.203\n"
+      },
+      {
+        "run": 22,
+        "exitCode": 0,
+        "output": "close frames=32 replay_bytes=2097169 close_ms=998.563\nrelease frames=32 replay_bytes=2097169 close_ms=992.651\ncancel close_ms=0.179\n"
+      },
+      {
+        "run": 23,
+        "exitCode": 0,
+        "output": "close frames=32 replay_bytes=2097169 close_ms=1022.850\nrelease frames=32 replay_bytes=2097169 close_ms=993.072\ncancel close_ms=0.167\n"
+      },
+      {
+        "run": 24,
+        "exitCode": 0,
+        "output": "close frames=32 replay_bytes=2097169 close_ms=1024.842\nrelease frames=32 replay_bytes=2097169 close_ms=994.955\ncancel close_ms=0.243\n"
+      },
+      {
+        "run": 25,
+        "exitCode": 0,
+        "output": "close frames=32 replay_bytes=2097169 close_ms=1006.273\nrelease frames=32 replay_bytes=2097169 close_ms=990.488\ncancel close_ms=0.343\n"
+      },
+      {
+        "run": 26,
+        "exitCode": 0,
+        "output": "close frames=32 replay_bytes=2097169 close_ms=1006.973\nrelease frames=32 replay_bytes=2097169 close_ms=991.896\ncancel close_ms=0.236\n"
+      },
+      {
+        "run": 27,
+        "exitCode": 0,
+        "output": "close frames=32 replay_bytes=2097169 close_ms=1007.597\nrelease frames=32 replay_bytes=2097169 close_ms=989.570\ncancel close_ms=0.169\n"
+      },
+      {
+        "run": 28,
+        "exitCode": 0,
+        "output": "close frames=32 replay_bytes=2097169 close_ms=1053.887\nrelease frames=32 replay_bytes=2097169 close_ms=992.511\ncancel close_ms=0.231\n"
+      },
+      {
+        "run": 29,
+        "exitCode": 0,
+        "output": "close frames=32 replay_bytes=2097169 close_ms=1059.039\nrelease frames=32 replay_bytes=2097169 close_ms=1045.650\ncancel close_ms=0.226\n"
+      },
+      {
+        "run": 30,
+        "exitCode": 0,
+        "output": "close frames=32 replay_bytes=2097169 close_ms=993.192\nrelease frames=32 replay_bytes=2097169 close_ms=994.938\ncancel close_ms=0.225\n"
+      }
+    ]
+  },
+  "teardownControl": {
+    "scope": "Control of the earlier successful revision before restricting SDK-buffer waiting to DrainSpectator. Only teardown order was reversed in that control.",
+    "executableSha256": "dbad52ca5b3eb9932f445b86258c829edf9171af73d8e8b5bf755044feaaa6fb",
+    "runs": [
+      {
+        "run": 1,
+        "exitCode": 3221226356,
+        "output": "close frames=32 replay_bytes=2097169 close_ms=998.796\n"
+      }
+    ],
+    "baseTransportSourceSha256": "80c6a57aae3ebd301788748e67d9df7ff24405d070e752af564f9875da70eba3"
+  },
+  "heapFailureDiagnosis": {
+    "exception": "0xc0000374",
+    "observedStack": "Windows heap free during MinGW run_dtor_list at sender-thread exit",
+    "rootCause": "Unconfirmed. The control changes only teardown order; the current order did not reproduce the failure in 30 full iterations."
+  },
+  "nativeBuilds": [
+    {
+      "game": "th08-mp",
+      "exitCode": 0,
+      "target": "th08-mp.exe",
+      "executableSha256": "c49b9cc05055fc7f025dd32168e7d7f0079165f5a7af6c05b73b7a6ca6a6c598",
+      "architecture": "x64"
+    },
+    {
+      "game": "th10-mp",
+      "exitCode": 0,
+      "target": "th10-mp.exe",
+      "executableSha256": "1f47f190114cedc792e2c442d5fb3f4b8a2304403bf42b35e280da7ec04d19f3",
+      "architecture": "x86"
+    },
+    {
+      "game": "th11-mp",
+      "exitCode": 0,
+      "target": "th11-mp.exe",
+      "executableSha256": "5fbb33631deed7d068688e7d2082422ba6e956cf22d634a82660bb0e8685dfe6",
+      "architecture": "x86"
+    },
+    {
+      "game": "th12-mp",
+      "exitCode": 0,
+      "target": "touhou12.exe",
+      "executableSha256": "4e5779e08d617e8773ab42329117d1d587ee13205ae4e000f873cd5a222211a0",
+      "architecture": "x64"
+    },
+    {
+      "game": "th13-mp",
+      "exitCode": 0,
+      "target": "th13-mp.exe",
+      "executableSha256": "653c393b2fa78271cec5a746cd8db9de7ea118fe5ff701b4054bfa8defb71653",
+      "architecture": "x64"
+    },
+    {
+      "game": "th14-mp",
+      "exitCode": 0,
+      "target": "th14-mp.exe",
+      "executableSha256": "a008473800026385c6a55e55feb8507e089874b2ffb8765309ad715b6dc504e3",
+      "architecture": "x64"
+    },
+    {
+      "game": "th15-mp",
+      "exitCode": 0,
+      "target": "th15-mp.exe",
+      "executableSha256": "bc6a2ceea8f1d4be2d04af7bac385c3587278f63d5d3b0869ed3e37f7a64a09f",
+      "architecture": "x86"
+    },
+    {
+      "game": "th17-mp",
+      "exitCode": 0,
+      "target": "th17-mp.exe",
+      "executableSha256": "ee3828d61b261eb79470d6fdc97b87260b4b371355e5532239a6086bab29c19b",
+      "architecture": "x86"
+    }
+  ],
+  "focusedChecks": {
+    "exitCode": 0,
+    "output": "Internal ctest changing into directory: D:/workspace/eagler/.codex-tmp/native-th14-64bit-20261130/th14-mp-x64\nTest project D:/workspace/eagler/.codex-tmp/native-th14-64bit-20261130/th14-mp-x64\n    Start  3: eagler-common.native-stage-transport\n1/4 Test  #3: eagler-common.native-stage-transport ...............   Passed    2.14 sec\n    Start 11: eagler-common.spectator-stage\n2/4 Test #11: eagler-common.spectator-stage ......................   Passed    0.03 sec\n    Start 12: eagler-common.spectator-stage-publisher-boundary\n3/4 Test #12: eagler-common.spectator-stage-publisher-boundary ...   Passed    0.01 sec\n    Start 74: eagler-common.node.tests.pc98-spectator-stage\n4/4 Test #74: eagler-common.node.tests.pc98-spectator-stage ......   Passed    0.68 sec\n\n100% tests passed, 0 tests failed out of 4\n\nTotal Test time (real) =   2.87 sec\n"
+  },
+  "testBuildEnvironment": {
+    "generator": "Ninja",
+    "compiler": "MinGW UCRT64 GCC 15.2",
+    "CMAKE_OBJECT_PATH_MAX": 200,
+    "initialBuildFailure": "Existing publisher-boundary fixture exceeded the Windows dependency-file pathname limit. CMake path hashing at 200 resolved the build without source changes."
+  },
+  "webRebuilds": [
+    {
+      "variant": "web-mp-single",
+      "wasmSha256": "651afbceac6c9abab1ae068b199b7b592fe8e8c218e60af2cbb8148cfd37df7a",
+      "loaderSha256": "8383a9c2b834f1b744cc69cfc8ddbeb439c64b8b3cdd0399a3642ff419702545",
+      "receiptSha256": "5c5a1e08b05d6c0eae96008d91aaac43fbae9732a3b9fa9165b9d80dac7eba8a",
+      "sourceBindings": 396,
+      "commonBindings": 78,
+      "sourceBindingsMatch": true,
+      "matchesPriorPlaybackWasmAndLoader": true
+    },
+    {
+      "variant": "web-mp-pthread",
+      "wasmSha256": "e270ccabeda2894d41dd1eb0c1f9ea5d9714412568c44e3ca0df5e7aca4f0096",
+      "loaderSha256": "4f555f3aded19324d5184f095713f3c06a4ded28b3a98a38564cf34592c6179c",
+      "receiptSha256": "f9e38fc19f152743a3989d2975cd3792966b2a72f15e132415ecd780828a2883",
+      "sourceBindings": 396,
+      "commonBindings": 78,
+      "sourceBindingsMatch": true,
+      "matchesPriorPlaybackWasmAndLoader": true
+    }
+  ],
+  "remaining": [
+    "Native per-title natural ending and final spectator playback through game entry",
+    "Native x64 RTC room and rollback acceptance",
+    "Slow connection and in-flight cancellation upper bound",
+    "Native active-frame timing with background spectator sends"
+  ]
+}

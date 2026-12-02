@@ -1,0 +1,552 @@
+{
+  "route": "rtc",
+  "candidateSha256": "cf59633f8a25182f65374f7e50fb4816402acb05869f95226537000c1a1e989e",
+  "seed": 3301,
+  "difficulty": "Easy",
+  "challengeMode": true,
+  "keepBullets": false,
+  "checkpointWaitSeconds": 230,
+  "lastPlayerFrontiers": [
+    15004,
+    15007
+  ],
+  "lastObserverPosition": 14177,
+  "lastObserverReceived": 14984,
+  "observedStageCheckpoints": [
+    1
+  ],
+  "normalExitVerified": false,
+  "result": "Harness stopped the clients after the observer did not report the stage-two checkpoint within its observation window.",
+  "standingFireRecheck": {
+    "playerFrontiers": [
+      15146,
+      15159
+    ],
+    "viewerState": {
+      "position": 13611,
+      "received": 15108,
+      "nodes": [
+        {
+          "id": 1,
+          "kind": "stage",
+          "frame": 0,
+          "stage": 1,
+          "bossSlots": 0
+        }
+      ]
+    },
+    "exitCodes": [
+      0,
+      0,
+      0
+    ],
+    "confirmedInputSample": {
+      "frames": 2835,
+      "chapters": 1,
+      "seats": [
+        {
+          "shooting": 2442,
+          "moving": 0,
+          "bombing": 0,
+          "firstShot": 393,
+          "lastShot": 2834
+        },
+        {
+          "shooting": 2441,
+          "moving": 0,
+          "bombing": 0,
+          "firstShot": 394,
+          "lastShot": 2834
+        }
+      ]
+    },
+    "budgetNs": 16670000,
+    "nativeActiveSamples": [
+      {
+        "role": "host",
+        "stages": [
+          1
+        ],
+        "samples": 13509,
+        "p99Ns": 58628500,
+        "atOrAboveBudget": 2802,
+        "atOrAboveBudgetMostlyPresent": 2769,
+        "peak": {
+          "frame": 11791,
+          "work_ns": 100403500,
+          "present_ns": 95797300
+        }
+      },
+      {
+        "role": "guest",
+        "stages": [
+          1
+        ],
+        "samples": 13526,
+        "p99Ns": 58299300,
+        "atOrAboveBudget": 2805,
+        "atOrAboveBudgetMostlyPresent": 2764,
+        "peak": {
+          "frame": 12308,
+          "work_ns": 101262700,
+          "present_ns": 93167300
+        }
+      },
+      {
+        "role": "spectator",
+        "stages": [
+          1
+        ],
+        "samples": 8142,
+        "p99Ns": 118531900,
+        "atOrAboveBudget": 2964,
+        "atOrAboveBudgetMostlyPresent": 2881,
+        "peak": {
+          "frame": 0,
+          "work_ns": 166615300,
+          "present_ns": 159747100
+        }
+      }
+    ]
+  },
+  "steeredRecheck": {
+    "playerFrontiers": [
+      15511,
+      15509
+    ],
+    "viewerState": {
+      "position": 13791,
+      "received": 15523,
+      "nodes": [
+        {
+          "id": 1,
+          "kind": "stage",
+          "frame": 0,
+          "stage": 1,
+          "bossSlots": 0
+        }
+      ]
+    },
+    "exitCodes": [
+      0,
+      0,
+      0
+    ],
+    "confirmedInputSample": {
+      "frames": 5535,
+      "chapters": 1,
+      "seats": [
+        {
+          "shooting": 5106,
+          "moving": 3769,
+          "bombing": 17,
+          "firstShot": 429,
+          "lastShot": 5534
+        },
+        {
+          "shooting": 5086,
+          "moving": 3768,
+          "bombing": 12,
+          "firstShot": 449,
+          "lastShot": 5534
+        }
+      ]
+    },
+    "budgetNs": 16670000,
+    "nativeActiveSamples": [
+      {
+        "role": "host",
+        "stages": [
+          1
+        ],
+        "samples": 13678,
+        "p99Ns": 77729400,
+        "atOrAboveBudget": 1108,
+        "atOrAboveBudgetMostlyPresent": 1069,
+        "peak": {
+          "frame": 3423,
+          "work_ns": 167554300,
+          "present_ns": 163816700
+        }
+      },
+      {
+        "role": "guest",
+        "stages": [
+          1
+        ],
+        "samples": 13702,
+        "p99Ns": 77080600,
+        "atOrAboveBudget": 1121,
+        "atOrAboveBudgetMostlyPresent": 1088,
+        "peak": {
+          "frame": 1300,
+          "work_ns": 181202300,
+          "present_ns": 174758200
+        }
+      },
+      {
+        "role": "spectator",
+        "stages": [
+          1
+        ],
+        "samples": 12721,
+        "p99Ns": 116969000,
+        "atOrAboveBudget": 514,
+        "atOrAboveBudgetMostlyPresent": 415,
+        "peak": {
+          "frame": 0,
+          "work_ns": 222755300,
+          "present_ns": 209812400
+        }
+      }
+    ]
+  },
+  "dialogueProbe": {
+    "probeSha256": "b640e17ca73d9bbfafdb5d60b84849c27f9efe7009794e866bf475cccf413a80",
+    "candidateChange": "Desktop main adds read-only checkpoints from the running world every 600 frames.",
+    "seed": 3301,
+    "mode": "Easy, two-seat Rollback, challenge mode",
+    "controlEvent": {
+      "key": "Left Ctrl",
+      "heldMilliseconds": 2100,
+      "seats": [
+        0,
+        1
+      ],
+      "betweenSamples": [
+        8403,
+        9003
+      ]
+    },
+    "worldSamples": [
+      {
+        "room_frame": 2403,
+        "stage": 1,
+        "stage_frame": 2403,
+        "ecl_frame": 2403,
+        "dialogue": false,
+        "clear_age": -1
+      },
+      {
+        "room_frame": 3603,
+        "stage": 1,
+        "stage_frame": 3603,
+        "ecl_frame": 3603,
+        "dialogue": false,
+        "clear_age": -1
+      },
+      {
+        "room_frame": 5403,
+        "stage": 1,
+        "stage_frame": 5403,
+        "ecl_frame": 5403,
+        "dialogue": false,
+        "clear_age": -1
+      },
+      {
+        "room_frame": 6003,
+        "stage": 1,
+        "stage_frame": 6003,
+        "ecl_frame": 6003,
+        "dialogue": true,
+        "clear_age": -1
+      },
+      {
+        "room_frame": 7803,
+        "stage": 1,
+        "stage_frame": 7803,
+        "ecl_frame": 7803,
+        "dialogue": true,
+        "clear_age": -1,
+        "boss": {
+          "routine": "Boss",
+          "life": 11300,
+          "ecl": [
+            [
+              "Boss",
+              0
+            ]
+          ]
+        }
+      },
+      {
+        "room_frame": 8403,
+        "stage": 1,
+        "stage_frame": 8403,
+        "ecl_frame": 8403,
+        "dialogue": true,
+        "clear_age": -1,
+        "boss": {
+          "routine": "Boss",
+          "life": 11300,
+          "ecl": [
+            [
+              "Boss",
+              0
+            ]
+          ]
+        }
+      },
+      {
+        "room_frame": 9003,
+        "stage": 1,
+        "stage_frame": 9003,
+        "ecl_frame": 9003,
+        "dialogue": false,
+        "clear_age": -1,
+        "boss": {
+          "routine": "Boss",
+          "life": 9763,
+          "ecl": [
+            [
+              "Boss1",
+              -14
+            ]
+          ]
+        }
+      },
+      {
+        "room_frame": 10804,
+        "stage": 1,
+        "stage_frame": 10804,
+        "ecl_frame": 10804,
+        "dialogue": false,
+        "clear_age": -1,
+        "boss": {
+          "routine": "Boss",
+          "life": 1428,
+          "ecl": [
+            [
+              "BossCard1",
+              104
+            ]
+          ]
+        }
+      },
+      {
+        "room_frame": 13205,
+        "stage": 1,
+        "stage_frame": 13205,
+        "ecl_frame": 13205,
+        "dialogue": false,
+        "clear_age": -1,
+        "boss": {
+          "routine": "Boss",
+          "life": 10404,
+          "ecl": [
+            [
+              "Boss2",
+              -20
+            ]
+          ]
+        }
+      },
+      {
+        "room_frame": 15606,
+        "stage": 1,
+        "stage_frame": 15606,
+        "ecl_frame": 15606,
+        "dialogue": false,
+        "clear_age": -1,
+        "boss": {
+          "routine": "Boss",
+          "life": 1209,
+          "ecl": [
+            [
+              "BossCard2",
+              -41
+            ]
+          ]
+        }
+      }
+    ],
+    "preClosePlayerFrontiers": [
+      15486,
+      15494
+    ],
+    "observedStageCheckpoints": [
+      1
+    ],
+    "exitCodes": [
+      0,
+      0,
+      0
+    ]
+  },
+  "releaseWithDialogueControls": {
+    "candidateSha256": "cf59633f8a25182f65374f7e50fb4816402acb05869f95226537000c1a1e989e",
+    "route": "rtc",
+    "mode": "Rollback",
+    "seed": 3301,
+    "difficulty": "Easy",
+    "challengeMode": true,
+    "keepBullets": false,
+    "input": "Steering, held Z, bomb taps, periodic left Ctrl presses after room frame 5500",
+    "progress": {
+      "verifiedStageTwoCheckpoint": 18877,
+      "preClosePlayerFrontiers": [
+        19324,
+        19321
+      ],
+      "observerPositionAtDeadline": 18635,
+      "observerReceivedAtDeadline": 19379,
+      "observerFramesRemainingToStageTwo": 242,
+      "exitCodes": [
+        0,
+        0,
+        0
+      ]
+    },
+    "workBudgetNs": 16670000,
+    "stageTiming": {
+      "host": {
+        "1": {
+          "activeSamples": 18756,
+          "firstRoomFrame": 1,
+          "lastRoomFrame": 18877,
+          "atOrAboveBudget": 312,
+          "atOrAboveBudgetMostlyPresent": 272,
+          "p99Ns": 23653000,
+          "maxNs": 99246400,
+          "longestConsecutiveAtOrAboveBudget": 7
+        },
+        "2": {
+          "activeSamples": 655,
+          "firstRoomFrame": 18877,
+          "lastRoomFrame": 19532,
+          "atOrAboveBudget": 2,
+          "atOrAboveBudgetMostlyPresent": 0,
+          "p99Ns": 12746200,
+          "maxNs": 34519000,
+          "longestConsecutiveAtOrAboveBudget": 1
+        }
+      },
+      "guest": {
+        "1": {
+          "activeSamples": 18751,
+          "firstRoomFrame": 1,
+          "lastRoomFrame": 18877,
+          "atOrAboveBudget": 259,
+          "atOrAboveBudgetMostlyPresent": 239,
+          "p99Ns": 22005800,
+          "maxNs": 98958800,
+          "longestConsecutiveAtOrAboveBudget": 8
+        },
+        "2": {
+          "activeSamples": 658,
+          "firstRoomFrame": 18878,
+          "lastRoomFrame": 19535,
+          "atOrAboveBudget": 2,
+          "atOrAboveBudgetMostlyPresent": 0,
+          "p99Ns": 10327000,
+          "maxNs": 22922600,
+          "longestConsecutiveAtOrAboveBudget": 2
+        }
+      },
+      "spectator": {
+        "1": {
+          "activeSamples": 18599,
+          "firstRoomFrame": 0,
+          "lastRoomFrame": 0,
+          "atOrAboveBudget": 242,
+          "atOrAboveBudgetMostlyPresent": 232,
+          "p99Ns": 21436400,
+          "maxNs": 171354900,
+          "longestConsecutiveAtOrAboveBudget": 18
+        }
+      }
+    }
+  },
+  "releaseObserverRebuild": {
+    "candidateSha256": "cf59633f8a25182f65374f7e50fb4816402acb05869f95226537000c1a1e989e",
+    "stageTwoCheckpoint": 18870,
+    "observerFirstSampleInStageTwo": 18882,
+    "observerPausedPosition": 18949,
+    "rewindTarget": 18649,
+    "rewindTimeoutSeconds": 120,
+    "observerRebuildingPositionAtDeadline": 13142,
+    "confirmedInputReceivedAtDeadline": 27041,
+    "exit": "The harness terminated its clients during the still-progressing rebuild."
+  },
+  "releaseSavedTwoChapters": {
+    "candidateSha256": "cf59633f8a25182f65374f7e50fb4816402acb05869f95226537000c1a1e989e",
+    "route": "rtc",
+    "seed": 3301,
+    "stageTwoCheckpoint": 18887,
+    "observerReachedStageTwo": 18904,
+    "replay": {
+      "frames": 19782,
+      "chapters": 2,
+      "playerCount": 2,
+      "difficulty": 0,
+      "challenge": true,
+      "keepBullets": false,
+      "mode": 2,
+      "delay": 0,
+      "sha256": "8f0781f3a8bb5dc858f8215c405b127bc330854997c1a8314452865849f2c023",
+      "bytes": 476445
+    },
+    "seek": {
+      "pausedPosition": 19044,
+      "target": 18744,
+      "lastRebuildingPosition": 10782,
+      "stoppedByHarnessTraceParser": true
+    },
+    "exits": [
+      0,
+      0,
+      0
+    ],
+    "workBudgetNs": 16670000,
+    "activeFrameTiming": {
+      "host": {
+        "1": {
+          "samples": 18502,
+          "atOrAboveBudget": 740,
+          "atOrAboveBudgetMostlyPresent": 707,
+          "p99Ns": 37015000,
+          "maxNs": 84894400
+        },
+        "2": {
+          "samples": 7606,
+          "atOrAboveBudget": 372,
+          "atOrAboveBudgetMostlyPresent": 336,
+          "p99Ns": 61943100,
+          "maxNs": 369323000
+        }
+      },
+      "guest": {
+        "1": {
+          "samples": 18499,
+          "atOrAboveBudget": 758,
+          "atOrAboveBudgetMostlyPresent": 722,
+          "p99Ns": 37349900,
+          "maxNs": 76247300
+        },
+        "2": {
+          "samples": 7615,
+          "atOrAboveBudget": 392,
+          "atOrAboveBudgetMostlyPresent": 363,
+          "p99Ns": 69192600,
+          "maxNs": 262929800
+        }
+      },
+      "spectator": {
+        "1": {
+          "samples": 17973,
+          "atOrAboveBudget": 817,
+          "atOrAboveBudgetMostlyPresent": 747,
+          "p99Ns": 47324800,
+          "maxNs": 169463900
+        },
+        "2": {
+          "samples": 131,
+          "atOrAboveBudget": 13,
+          "atOrAboveBudgetMostlyPresent": 10,
+          "p99Ns": 366663500,
+          "maxNs": 392565300
+        }
+      }
+    }
+  }
+}

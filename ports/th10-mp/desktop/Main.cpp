@@ -1,0 +1,365 @@
+#include <eagler/io/OutputPath.hpp>
+#define SDL_MAIN_HANDLED
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_main.h>
+#include <nlohmann/json.hpp>
+
+#include "Host.hpp"
+#include "../web/cpp/platform/Application.hpp"
+#include "../web/cpp/sdl/HostPaths.hpp"
+
+#include <charconv>
+#include <algorithm>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <string_view>
+#include <vector>
+
+using th10::u32;
+using th10::browser::Application;
+extern "C" {
+Application* sdl_game_open(u32 chinese,u32 seed);
+void sdl_game_close();
+void sdl_music_enabled(u32 enabled);
+void sdl_loop_start(Application* app);
+void sdl_loop_stop();
+int sdl_loop_tick(Application* app,double seconds,u32 milliseconds);
+bool sdl_desktop_frame();
+const char* sdl_error();
+u32 sdl_room_preview(Application* app);
+u32 sdl_room_preview_ready(Application* app);
+u32 sdl_room_return(Application* app);
+u32 multiplayer_configure(Application* app,const u32* words,u32 count);
+u32 multiplayer_connect(Application* app,const char* relay);
+u32 multiplayer_spectator_connect(Application* app,const char* relay,const char* viewer);
+u32 multiplayer_spectator_result(Application* app,const th10::u8* bytes,u32 size);
+const char* multiplayer_spectator_playback_state(Application* app);
+int multiplayer_spectator_playback_control(Application* app,const char* run,const char* action,u32 frame);
+const char* multiplayer_error_detail(Application* app);
+int eagler_replay_ready();
+int eagler_replay_open(const char* path,u32 stage);
+const u32* eagler_replay_state();
+int eagler_replay_step(u32 frame);
+void sdl_audio_pump();
+const char* eagler_replay_error();
+const u32* multiplayer_replay_gameplay_debug(Application* app);
+}
+
+namespace th10::desktop {
+namespace {
+namespace fs=std::filesystem;
+
+bool graphics_ok(){
+    if(const char* error=sdl_error();*error){
+        std::fprintf(stderr,"%s\n",error);
+        return false;
+    }
+    return true;
+}
+using Json=nlohmann::json;
+constexpr char replayName[]="replay/th10_native.rpy";
+struct Options {
+    fs::path content,save,room,replay,timing;
+    u32 stage=1;
+    bool music=true,chinese=false,uncapped=false;
+} options;
+struct Room {
+    std::vector<u32> words;
+    std::string relay,viewer;
+
+    bool connect(Application* app) const {
+        return multiplayer_configure(app,words.data(),u32(words.size()))&&
+            (viewer.empty()?multiplayer_connect(app,relay.c_str()):multiplayer_spectator_connect(app,relay.c_str(),viewer.c_str()));
+    }
+};
+struct Sample {
+    int screen;
+    u32 frame;
+    double work;
+    bool active;
+    u32 gameplay_hash=0;
+};
+std::vector<Sample> samples;
+Application* activeApp=nullptr;
+SDL_Scancode command=SDL_SCANCODE_UNKNOWN;
+bool closing=false,finished=false;
+int exitCode=0;
+
+bool parse(int argc,char** argv){
+    for(int i=1;i<argc;++i){
+        const std::string_view key(argv[i]);
+        if(key=="--no-music"){options.music=false;continue;}
+        if(key=="--uncapped"){options.uncapped=true;continue;}
+        if(i+1==argc)return false;
+        const std::string_view value(argv[++i]);
+        if(key=="--content")options.content=fs::u8path(value);
+        else if(key=="--save")options.save=fs::u8path(value);
+        else if(key=="--room")options.room=fs::u8path(value);
+        else if(key=="--replay")options.replay=fs::u8path(value);
+        else if(key=="--frame-times")options.timing=fs::u8path(value);
+        else if(key=="--save-language"&&(value=="jp"||value=="chs"))options.chinese=value=="chs";
+        else if(key=="--stage"){
+            const auto end=value.data()+value.size();
+            const auto parsed=std::from_chars(value.data(),end,options.stage);
+            if(parsed.ec!=std::errc{}||parsed.ptr!=end||options.stage<1||options.stage>7)return false;
+        }else return false;
+    }
+    if(eagler::io::OutputAliasesInput(options.timing,
+                                    {options.replay, options.room})){
+        std::fputs("Frame-time output refers to an input file\n",stderr);
+        return false;
+    }
+    return !options.content.empty()&&(options.room.empty()||options.replay.empty())&&
+        (!options.replay.empty()||(!options.uncapped&&options.stage==1));
+}
+
+Room load_room(){
+    std::ifstream file(options.room,std::ios::binary|std::ios::ate);
+    const auto size=file.tellg();
+    if(size<=0||size>std::streamoff(32*1024))throw std::runtime_error("Room setup is missing or too large");
+    file.seekg(0);
+    const auto data=Json::parse(file);
+    Room room;
+    const auto& words=data.at("setup");
+    if(!words.is_array()||words.size()>22)throw std::runtime_error("Invalid room setup");
+    for(const auto& word:words){
+        if(!word.is_number_unsigned()||word.get<std::uint64_t>()>UINT32_MAX)throw std::runtime_error("Invalid room setup word");
+        room.words.push_back(word.get<u32>());
+    }
+    multiplayer::SessionSetup setup;
+    if(!multiplayer::DecodeSessionSetup(setup,room.words.data(),room.words.size())||!setup.sessionId)
+        throw std::runtime_error("Invalid room gameplay settings");
+    room.relay=data.at("relay").get<std::string>();
+    room.viewer=data.value("spectator",std::string{});
+    if((room.relay.rfind("ws://",0)!=0&&room.relay.rfind("wss://",0)!=0)||
+       (!room.viewer.empty()&&(room.viewer.size()<8||room.viewer.size()>64||
+        room.viewer.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-")!=std::string::npos)))
+        throw std::runtime_error("Invalid room relay or viewer identity");
+    return room;
+}
+
+bool save_paths(){
+    if(options.save.empty()){
+        char* path=SDL_GetPrefPath("EaglerTouhou","th10-mp");
+        if(!path)return false;
+        options.save=fs::u8path(path);
+        SDL_free(path);
+    }
+    return SDL_CreateDirectory((options.save/(options.chinese?"chs":"jp")/"replay").u8string().c_str());
+}
+
+bool active_gameplay(const Application& app){
+    const auto* world=app.world;
+    return app.value.screen==7&&world&&!world->loading&&world->actors.session&&
+        !(world->actors.session->session_flags&0x74)&&!app.multiplayer_waiting;
+}
+
+u32 replay_gameplay_hash(Application* app){
+    const auto* words=multiplayer_replay_gameplay_debug(app);u32 hash=2166136261u;
+    // Hash the existing portable gameplay diagnostic words in Wasm byte order.
+    for(u32 i=0;i<108;++i)for(u32 shift=0;shift<32;shift+=8)
+        hash=(hash^((words[i]>>shift)&255u))*16777619u;
+    return hash;
+}
+
+bool write_samples(){
+    if(options.timing.empty())return true;
+    if(eagler::io::OutputAliasesInput(options.timing,{options.replay,options.room}))return false;
+    std::ofstream file(options.timing);
+    file<<"screen,frame,work_ms,active_gameplay,gameplay_hash\n";
+    for(const auto& row:samples)file<<row.screen<<','<<row.frame<<','<<row.work<<','<<row.active<<','<<row.gameplay_hash<<'\n';
+    file.close();
+    return bool(file);
+}
+
+void spectator_command(Application* app,SDL_Scancode key){
+    if(!app->state.netplay_runtime.Spectator()||
+       (key!=SDL_SCANCODE_SPACE&&key!=SDL_SCANCODE_END&&key!=SDL_SCANCODE_LEFT&&key!=SDL_SCANCODE_RIGHT))return;
+    const char* state=multiplayer_spectator_playback_state(app);
+    if(!state)return;
+    const auto row=Json::parse(state,nullptr,false);
+    if(!row.is_object()||!row.contains("run"))return;
+    const auto run=row["run"].get<std::string>();
+    const auto frame=row.value("position",0u);
+    const char* action="seek";
+    auto target=frame;
+    if(key==SDL_SCANCODE_SPACE)action=row.value("paused",false)?"play":"pause";
+    else if(key==SDL_SCANCODE_END)action="live";
+    else if(key==SDL_SCANCODE_LEFT)target=std::max(row.value("min",0u),frame>300?frame-300:0);
+    else target=std::min(row.value("edge",0u),frame+300);
+    if(multiplayer_spectator_playback_control(app,run.c_str(),action,target)&&!options.timing.empty()){
+        const auto& playback=app->state.netplay_runtime.StagePlaybackController();
+        std::printf("TH10_VIEW %s position=%u target=%u paused=%d following=%d\n",
+            action,playback.Position(),playback.Target(),playback.Paused(),playback.Following());
+    }
+}
+
+int run_live(Application* app,Room* room){
+    bool join=room!=nullptr;
+    if(join&&!sdl_room_preview(app))return 1;
+    constexpr Uint64 interval=SDL_NS_PER_SECOND/60;
+    auto next=SDL_GetTicksNS();
+    sdl_loop_start(app);
+    while(!closing){
+        const auto now=SDL_GetTicksNS();
+        if(now<next)SDL_DelayPrecise(next-now);
+        next=(now>next+interval?now:next)+interval;
+        const bool alive=sdl_desktop_frame();
+        if(!graphics_ok())return 1;
+        if(!alive)break;
+        if(closing)break;
+        if(room&&!app->room_preview&&!app->state.netplay_runtime.Spectator()&&
+           app->state.netplay_runtime.CalibrationStatus()[1]==unsigned(Netplay::AdonisStartup::Stage::Unavailable)+1){
+            std::fputs("Network timing measurement could not complete. Return to the lobby and retry.\n",stderr);
+            finished=true;
+        }
+        std::vector<th10::u8> replay;
+        if(app->state.netplay_runtime.TakeSpectatorReplay(replay)&&
+           !multiplayer_spectator_result(app,replay.data(),u32(replay.size())))
+            std::fputs("Cannot open the final spectator replay\n",stderr);
+        const auto action=command;
+        command=SDL_SCANCODE_UNKNOWN;
+        if(room&&app->error==-5&&app->state.netplay_runtime.Transport().Disconnected()){
+            app->error=0;
+            finished=true;
+            exitCode=0;
+            std::puts("TH10_PEER_LEFT");
+        }
+        if(app->error)break;
+        if(finished||action==SDL_SCANCODE_F9){
+            if(!room)break;
+            sdl_loop_stop();
+            if(!sdl_room_return(app))return 1;
+            finished=false;
+            join=false;
+            sdl_loop_start(app);
+            std::puts("TH10_ROOM_RETURN");
+        }else if(action==SDL_SCANCODE_F5&&room&&app->room_preview){
+            try{
+                *room=load_room();
+                join=true;
+            }catch(const std::exception& error){
+                std::fprintf(stderr,"Cannot reload the room: %s\n",error.what());
+            }
+        }else spectator_command(app,action);
+        if(join&&sdl_room_preview_ready(app)){
+            if(!room->connect(app)){
+                std::fprintf(stderr,"Cannot connect th10 room: %s\n",multiplayer_error_detail(app));
+                return 1;
+            }
+            join=false;
+            std::puts("TH10_ROOM_CONNECT");
+        }
+    }
+    if(app->error){
+        std::fprintf(stderr,"th10 runtime error %d: %s\n",app->error,multiplayer_error_detail(app));
+        return 1;
+    }
+    return exitCode;
+}
+
+int run_replay(Application* app){
+    for(unsigned i=0;i<3600&&!eagler_replay_ready();++i)
+        if(closing||sdl_loop_tick(app,1./60.,17)||!graphics_ok())return 1;
+    if(!eagler_replay_open("/replay/th10_native.rpy",options.stage)){
+        std::fprintf(stderr,"%s\n",eagler_replay_error());
+        return 1;
+    }
+    constexpr Uint64 interval=SDL_NS_PER_SECOND/60;
+    auto next=SDL_GetTicksNS();
+    for(unsigned i=0;i<400000&&!closing;++i){
+        if(!options.uncapped){
+            const auto now=SDL_GetTicksNS();
+            if(now<next)SDL_DelayPrecise(next-now);
+            next=(now>next+interval?now:next)+interval;
+        }
+        SDL_Event event;
+        while(SDL_PollEvent(&event))handle_event(event);
+        if(closing)break;
+        const auto began=SDL_GetTicksNS();
+        const bool stepped=eagler_replay_step(i);
+        sdl_audio_pump();
+        if(!graphics_ok())return 1;
+        const auto* state=eagler_replay_state();
+        if(!options.timing.empty())samples.push_back({app->value.screen,state[0],
+            double(SDL_GetTicksNS()-began)/SDL_NS_PER_MS,active_gameplay(*app),replay_gameplay_hash(app)});
+        if(state[2]&&state[0]==state[1]){
+            std::printf("TH10_REPLAY_END cursor=%u frames=%u\n",state[0],state[1]);
+            return 0;
+        }
+        if(!stepped)break;
+    }
+    std::fprintf(stderr,"%s\n",eagler_replay_error());
+    return 1;
+}
+}
+
+void handle_event(const SDL_Event& event){
+    if(event.type==SDL_EVENT_QUIT||event.type==SDL_EVENT_WINDOW_CLOSE_REQUESTED)closing=true;
+    if(event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat)command=event.key.scancode;
+}
+void frame_finished(int result,double milliseconds){
+    const auto& runtime=activeApp->state.netplay_runtime;
+    const auto& playback=runtime.StagePlaybackController();
+    const bool viewer=runtime.Spectator();
+    const auto frame=viewer?playback.Position():runtime.LastSimulatedFrame();
+    const bool gameplay=active_gameplay(*activeApp)&&(!viewer||(!playback.Paused()&&!playback.Seeking()));
+    if(!options.timing.empty()){
+        const auto previous=samples.empty()?Netplay::INVALID_FRAME:samples.back().frame;
+        const bool advanced=previous!=frame;
+        samples.push_back({activeApp->value.screen,frame,milliseconds,gameplay&&advanced});
+        if(frame!=Netplay::INVALID_FRAME&&frame/120!=previous/120&&
+           ((viewer&&playback.Initialized())||gameplay))
+            std::printf("TH10_ROOM_FRAME %u %u\n",frame,viewer?playback.Edge():runtime.ConfirmedThroughAllRemotes());
+    }
+    if(result){finished=true;if(result==2)exitCode=1;}
+}
+bool chinese_saves(){return options.chinese;}
+std::string replay_source(const std::string& name){return name==replayName?options.replay.u8string():std::string{};}
+}
+
+namespace th10 {
+std::string sdl_host_path(const char* path){
+    const std::string_view name(path);
+    if(name.empty()||name.front()!='/')return path;
+    constexpr std::string_view prefix="/savesth10-multiplayer/";
+    const bool save=name.substr(0,prefix.size())==prefix;
+    const auto& root=save?desktop::options.save:desktop::options.content;
+    return (root/std::filesystem::u8path(name.substr(save?prefix.size():1))).u8string();
+}
+}
+
+static int app_main(int argc,char** argv){
+    using namespace th10::desktop;
+    std::setvbuf(stdout,nullptr,_IONBF,0);
+    if(!parse(argc,argv)){
+        std::fputs("th10-mp --content DIR [--save DIR] [--no-music] [--frame-times CSV]\n"
+                   "        [--room JSON | --replay FILE [--stage 1..7] [--uncapped]]\n",stderr);
+        return 2;
+    }
+    try{
+        Room room;
+        if(!options.room.empty())room=load_room();
+        if(!save_paths())throw std::runtime_error(SDL_GetError());
+        SDL_SetHint(SDL_HINT_OPENGL_ES_DRIVER,"1");
+        sdl_music_enabled(options.music);
+        const u32 seed=room.words.empty()?u32(SDL_GetPerformanceCounter())&65535u:room.words[4];
+        activeApp=sdl_game_open(0,seed);
+        int result=1;
+        if(activeApp){
+            SDL_SetWindowTitle(SDL_GL_GetCurrentWindow(),"th10-mp | Eagler Touhou");
+            result=options.replay.empty()?run_live(activeApp,options.room.empty()?nullptr:&room):run_replay(activeApp);
+        }else std::fprintf(stderr,"Cannot open th10-mp: %s\n",SDL_GetError());
+        sdl_loop_stop();
+        sdl_game_close();
+        SDL_Quit();
+        if(!write_samples())throw std::runtime_error("Cannot save frame timings");
+        return result;
+    }catch(const std::exception& error){
+        std::fprintf(stderr,"%s\n",error.what());
+        return 1;
+    }
+}
+
+int main(int argc,char** argv){return SDL_RunApp(argc,argv,app_main,nullptr);}

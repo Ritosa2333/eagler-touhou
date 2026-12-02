@@ -2,6 +2,7 @@
 // OGG soundtrack. All voice IDs/gains and loop boundaries are TH13's own data.
 #include "../../../portable/sdl/third_party/stb_vorbis.h"
 #include "AudioDevice.hpp"
+#include "RuntimePaths.hpp"
 #include "../game/SoundEffects.hpp"
 #include "../game/MusicLayout.hpp"
 #include <eagler/audio/WebSfx.hpp>
@@ -36,7 +37,7 @@ namespace {
 u16 half(const u8* p) { u16 v; std::memcpy(&v, p, 2); return v; }
 u32 word(const u8* p) { u32 v; std::memcpy(&v, p, 4); return v; }
 bool read_file(const std::string& path, std::vector<u8>& out) {
-    auto* f = std::fopen(path.c_str(), "rb");
+    auto* f = open_runtime_file(path, "rb");
     if (!f) return false;
     if (std::fseek(f, 0, SEEK_END)) { std::fclose(f); return false; }
     const long size = std::ftell(f);
@@ -97,6 +98,9 @@ struct AudioDevice::Impl {
     MusicLayout layout;
     bool soundtrack_absent = false;
     stb_vorbis* music = nullptr;
+#ifdef TH_NATIVE_PLATFORM
+    std::FILE* pcm_music = nullptr;
+#endif
 #ifndef TH13_AUDIO_MIXER_ONLY
     SDL_AudioStream* stream = nullptr;
 #endif
@@ -159,6 +163,9 @@ struct AudioDevice::Impl {
         if (stream) SDL_DestroyAudioStream(stream);
 #endif
         if (music) stb_vorbis_close(music);
+#ifdef TH_NATIVE_PLATFORM
+        if (pcm_music) std::fclose(pcm_music);
+#endif
     }
     bool decode_wave(const std::vector<u8>& bytes, Sample& result) {
         if (bytes.size() < 12 || std::memcmp(bytes.data(), "RIFF", 4) ||
@@ -200,20 +207,50 @@ struct AudioDevice::Impl {
     }
     bool seek(u32 frame) {
         const auto* t = layout.track(track);
-        if (!music || !t || frame >= t->frames()) return false;
+        if (!t || frame >= t->frames()) return false;
         // The installed thbgm.dat is one OGG stream over the original virtual
         // PCM archive (including its 16-byte header). Offsets remain byte units.
-        if (!stb_vorbis_seek(music, t->offset / 4 + frame)) return false;
+#ifdef TH_NATIVE_PLATFORM
+        if (pcm_music) {
+            if (std::fseek(pcm_music, long(u64(t->offset) + u64(frame) * 4), SEEK_SET)) return false;
+        } else
+#endif
+        if (!music || !stb_vorbis_seek(music, t->offset / 4 + frame)) return false;
         music_cursor = frame; music_buffer_size = music_buffer_at = 0;
         music_fraction = 0; held_music = {}; return true;
     }
-    bool open_music(const std::string& fmt_path, const std::string& ogg_path,
-                    std::string& why) {
+    bool open_layout(const std::string& fmt_path, std::string& why) {
         std::vector<u8> bytes;
         if (!read_file(fmt_path, bytes) || !layout.open(bytes.data(), u32(bytes.size()))) {
             why = layout.error.empty() ? "Missing " + fmt_path : layout.error;
             return false;
         }
+        return true;
+    }
+    u64 archive_frames() const {
+        u64 expected = 0;
+        for (u32 n = 0; n < layout.count(); ++n) {
+            const auto& t = *layout.track(i32(n));
+            expected = std::max(expected, (u64(t.offset) + t.length) / 4);
+        }
+        return expected;
+    }
+#ifdef TH_NATIVE_PLATFORM
+    bool open_pcm(const std::string& fmt_path, const std::string& pcm_path, std::string& why) {
+        if (!open_layout(fmt_path, why)) return false;
+        pcm_music = open_runtime_file(pcm_path, "rb");
+        if (!pcm_music || std::fseek(pcm_music, 0, SEEK_END) ||
+            std::ftell(pcm_music) != static_cast<long long>(archive_frames() * 4)) {
+            why = "Unable to open the original TH13 PCM archive: " + pcm_path;
+            return false;
+        }
+        decoded_frames = u32(archive_frames());
+        return true;
+    }
+#endif
+    bool open_music(const std::string& fmt_path, const std::string& ogg_path,
+                    std::string& why) {
+        if (!open_layout(fmt_path, why)) return false;
         int decode_error = 0;
         music = stb_vorbis_open_filename(ogg_path.c_str(), &decode_error, nullptr);
         if (!music) {
@@ -223,13 +260,8 @@ struct AudioDevice::Impl {
         }
         const auto info = stb_vorbis_get_info(music);
         decoded_frames = stb_vorbis_stream_length_in_samples(music);
-        u64 expected = 0;
-        for (u32 n = 0; n < layout.count(); ++n) {
-            auto* t = layout.track(i32(n));
-            expected = std::max(expected, (u64(t->offset) + t->length) / 4);
-        }
         if (info.channels != 2 || info.sample_rate != 44100 ||
-            decoded_frames != expected) {
+            decoded_frames != archive_frames()) {
             why = "TH13 OGG archive does not match original PCM layout";
             return false;
         }
@@ -237,17 +269,24 @@ struct AudioDevice::Impl {
     }
     bool music_sample(float& l, float& r) {
         auto* t = layout.track(track);
-        if (!t || !music) return false;
+        if (!t) return false;
         if (music_cursor >= t->frames()) {
             if (!seek(t->loop_frame())) return false;
             ++stats.music_loops;
         }
         if (music_buffer_at == music_buffer_size) {
             const u32 want = std::min(2048u, t->frames() - music_cursor);
-            const int read = stb_vorbis_get_samples_float_interleaved(music, 2,
-                music_buffer.data(), int(want * 2));
-            if (read != int(want)) return false;
-            music_buffer_at = 0; music_buffer_size = u32(read);
+#ifdef TH_NATIVE_PLATFORM
+            if (pcm_music) {
+                std::array<i16, 4096> pcm;
+                const auto samples = want * 2;
+                if (std::fread(pcm.data(), sizeof(i16), samples, pcm_music) != samples) return false;
+                for (u32 i = 0; i < samples; ++i) music_buffer[i] = pcm[i] / 32768.f;
+            } else
+#endif
+            if (!music || stb_vorbis_get_samples_float_interleaved(music, 2,
+                music_buffer.data(), int(want * 2)) != int(want)) return false;
+            music_buffer_at = 0; music_buffer_size = want;
         }
         l = music_buffer[size_t(music_buffer_at) * 2];
         r = music_buffer[size_t(music_buffer_at) * 2 + 1];
@@ -266,17 +305,23 @@ bool AudioDevice::initialize(bool device) {
     for (const auto& row : sound_definitions) a.definitions[u32(row.id)] = &row;
     std::vector<u8> bytes;
     for (u32 n = 0; n < sound_samples.size(); ++n) {
-        const std::string path = std::string("/assets/") + sound_samples[n];
+        const std::string path = runtime_paths.asset(sound_samples[n]);
         if (!read_file(path, bytes) || !a.decode_wave(bytes, a.samples[n])) {
             error = "Missing or invalid original TH13 sound: " + path; return false;
         }
     }
-    if (auto* soundtrack = std::fopen("/assets/thbgm.ogg", "rb")) {
+    const auto fmt = runtime_paths.asset("thbgm.fmt");
+#ifdef TH_NATIVE_PLATFORM
+    if (!a.open_pcm(fmt, runtime_paths.asset("thbgm.dat"), error)) return false;
+#else
+    const auto ogg = runtime_paths.asset("thbgm.ogg");
+    if (auto* soundtrack = std::fopen(ogg.c_str(), "rb")) {
         std::fclose(soundtrack);
-        if (!a.open_music("/assets/thbgm.fmt", "/assets/thbgm.ogg", error)) return false;
+        if (!a.open_music(fmt, ogg, error)) return false;
     } else {
         a.soundtrack_absent = true;
     }
+#endif
 #ifndef TH13_AUDIO_MIXER_ONLY
     if (device) {
         if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) { error = SDL_GetError(); return false; }

@@ -11,10 +11,22 @@
 // File-backed Vorbis is the only canonical BGM source. Keeping stb_vorbis in
 // this translation unit gives miniaudio both seekable streaming and decode-
 // to-memory support without a JS-side audio path.
+#if defined(_WIN32) && !defined(__EMSCRIPTEN__)
+#include <cstdint>
+// stb_vorbis changes this macro internally; Windows headers need its original value.
+#pragma push_macro("__forceinline")
+#endif
 #include "../../../portable/sdl/third_party/stb_vorbis.h"
+#if defined(_WIN32) && !defined(__EMSCRIPTEN__)
+#pragma pop_macro("__forceinline")
+#endif
+#undef L
+#undef C
+#undef R
 #define MINIAUDIO_IMPLEMENTATION
 #include "../../../portable/sdl/third_party/miniaudio.h"
 #include <SDL3/SDL.h>
+#include "HostPaths.hpp"
 #include "../platform/Audio.hpp"
 #include <algorithm>
 #include <array>
@@ -30,9 +42,9 @@
 namespace web_sfx = eagler::audio::web_sfx;
 
 namespace {
-using th10::u32;using th10::i32;using th10::u8;
-template<class T=u32>T* ptr(u32 p){return reinterpret_cast<T*>(uintptr_t(p));}
-u32 address(const void* p){return reinterpret_cast<uintptr_t>(p);}
+using th10::u32;using th10::i32;using th10::u8;using th10::browser::AudioArgument;
+template<class T=u32>T* ptr(AudioArgument p){return reinterpret_cast<T*>(p);}
+void* handle(u32 value){return reinterpret_cast<void*>(static_cast<uintptr_t>(value));}
 u32 read32(const u8* p){u32 v;std::memcpy(&v,p,4);return v;}
 unsigned read16(const u8* p){return unsigned(p[0])|(unsigned(p[1])<<8);}
 struct Buffer {
@@ -177,21 +189,21 @@ struct Host {
 }
 extern "C" {
 u32 audio_host_create(){if(!host.initialize())return 0;auto b=std::make_unique<Buffer>();b->device=true;const auto id=host.next++;host.objects[id]=std::move(b);return id;}
-i32 audio_host_call(u32 id,u32 op,const u32* a){
+i32 audio_host_call(u32 id,u32 op,const AudioArgument* a){
     auto* p=host.get(id);if(!p)return i32(0x80070057);auto& b=*p;
     using O=th10::browser::AudioOperation;
     switch(static_cast<O>(op)){
     case O::AddRef:return ++b.refs;
     case O::Release:if(--b.refs)return b.refs;host.objects.erase(id);return 0;
-    case O::CreateBuffer:{auto* desc=ptr(a[0]);*ptr(a[1])=host.buffer(desc[1],desc[2],ptr<u8>(desc[4]));break;}
-    case O::Duplicate:{auto* src=host.get(a[0]);if(!src)return -1;const auto copy=host.buffer(src->flags,src->length,src->format.data(),src->pcm);auto& dest=*host.get(copy);dest.frequency=src->frequency;dest.volume=src->volume;dest.pan=src->pan;*ptr(a[1])=copy;break;}
+    case O::CreateBuffer:{const auto& desc=*ptr<th10::SoundBufferDescription>(a[0]);*ptr<void*>(a[1])=handle(host.buffer(desc.flags,desc.bytes,static_cast<const u8*>(desc.format)));break;}
+    case O::Duplicate:{auto* src=host.get(u32(a[0]));if(!src)return -1;const auto copy=host.buffer(src->flags,src->length,src->format.data(),src->pcm);auto& dest=*host.get(copy);dest.frequency=src->frequency;dest.volume=src->volume;dest.pan=src->pan;*ptr<void*>(a[1])=handle(copy);break;}
     case O::Cooperative:case O::Restore:break;
     case O::Unlock:if(web_sfx::contains(&b)){const bool active=web_sfx::playing(&b);const auto frame=web_sfx::cursor(&b);web_sfx::upload(&b,b.pcm->data(),b.length/std::max(1u,read16(b.format.data()+12)),read16(b.format.data()+2),read32(b.format.data()+4),read16(b.format.data()+14)==8?2:1);host.controls(b);web_sfx::seek(&b,frame,read32(b.format.data()+4));if(active)web_sfx::play(&b,b.loop);}break;
     case O::Format:web_sfx::erase(&b);if(b.sound_ready){ma_sound_uninit(&b.sound);b.sound_ready=false;}if(b.data_ready){ma_audio_buffer_uninit(&b.data);b.data_ready=false;}std::memcpy(b.format.data(),ptr(a[0]),18);b.frequency=read32(b.format.data()+4);break;
     case O::Status:host.position(b);*ptr(a[0])=b.playing?(b.loop?5:1):0;break;
     case O::Volume:b.volume=i32(a[0]);host.controls(b);break;
     case O::Pan:b.pan=i32(a[0]);host.controls(b);break;
-    case O::Frequency:b.cursor=host.position(b);b.started=host.millis;b.frequency=a[0]?a[0]:read32(b.format.data()+4);host.controls(b);break;
+    case O::Frequency:b.cursor=host.position(b);b.started=host.millis;b.frequency=a[0]?u32(a[0]):read32(b.format.data()+4);host.controls(b);break;
     case O::GetVolume:*ptr(a[0])=u32(b.volume);break;
     case O::GetPan:*ptr(a[0])=u32(b.pan);break;
     case O::GetFrequency:*ptr(a[0])=b.frequency;break;
@@ -206,13 +218,13 @@ i32 audio_host_call(u32 id,u32 op,const u32* a){
     case O::Stop:b.cursor=host.position(b);b.playing=false;web_sfx::stop(&b);if(b.sound_ready)ma_sound_stop(&b.sound);break;
     case O::Position:b.cursor=a[0]%b.length;b.started=host.millis;web_sfx::seek(&b,b.cursor/std::max(1u,read16(b.format.data()+12)),read32(b.format.data()+4));if(b.sound_ready)ma_sound_seek_to_pcm_frame(&b.sound,b.cursor/std::max(1u,read16(b.format.data()+12)));break;
     case O::CurrentPosition:{const auto pos=host.position(b);if(a[0])*ptr(a[0])=pos;if(a[1])*ptr(a[1])=(pos+2048)%b.length;break;}
-    case O::Lock:{const auto offset=a[0]%b.length,len=a[6]&2?b.length:a[1],first=std::min(len,b.length-offset);if(len>b.length)return -1;
-        *ptr(a[2])=address(b.pcm->data()+offset);*ptr(a[3])=first;if(a[4])*ptr(a[4])=len>first?address(b.pcm->data()):0;if(a[5])*ptr(a[5])=len-first;break;}
+    case O::Lock:{const u32 offset=u32(a[0])%b.length,len=a[6]&2?b.length:u32(a[1]),first=std::min(len,b.length-offset);if(len>b.length)return -1;
+        *ptr<u8*>(a[2])=b.pcm->data()+offset;*ptr(a[3])=first;if(a[4])*ptr<u8*>(a[4])=len>first?b.pcm->data():nullptr;if(a[5])*ptr(a[5])=len-first;break;}
     // One native buffer owns both interfaces. This preserves COM reference
     // ownership without building a second browser-side object graph.
-    case O::Query:++b.refs;*ptr(a[1])=id;break;
-    case O::Notifications:{auto* notes=ptr(a[1]);b.notifications.clear();for(u32 i=0;i<a[0];i++)b.notifications.emplace_back(notes[i*2],notes[i*2+1]);if(!b.notifications.empty())web_sfx::erase(&b);break;}
-    case O::GetFormat:if(a[2])*ptr(a[2])=18;if(a[0])std::memcpy(ptr(a[0]),b.format.data(),std::min(a[1],18u));break;
+    case O::Query:++b.refs;*ptr<void*>(a[1])=handle(id);break;
+    case O::Notifications:{const auto* notes=ptr<th10::SoundNotification>(a[1]);b.notifications.clear();for(u32 i=0;i<a[0];i++)b.notifications.emplace_back(notes[i].offset,notes[i].event);if(!b.notifications.empty())web_sfx::erase(&b);break;}
+    case O::GetFormat:if(a[2])*ptr(a[2])=18;if(a[0])std::memcpy(ptr(a[0]),b.format.data(),std::min(u32(a[1]),18u));break;
     case O::Caps:{u32 caps[]{20,b.flags,b.length,0,0};std::memcpy(ptr(a[0]),caps,sizeof(caps));break;}
     default:return -1;
     }return 0;
@@ -258,7 +270,7 @@ u32 sdl_audio_replay_seek_tick(){
 }
 #endif
 EXPORT("sdl_audio_shutdown") void sdl_audio_shutdown(){host.destroy();}
-EXPORT("sdl_audio_stats") u32 sdl_audio_stats(){static u32 values[12];values[0]=host.ready;values[1]=host.objects.size();values[2]=host.events.size();values[3]=host.pumps;values[4]=host.mixed_frames;values[5]=host.stream?std::max(0,SDL_GetAudioStreamQueued(host.stream))/8:0;values[6]=host.empty_checks;values[7]=host.min_queued;values[8]=host.error;values[9]=host.paused;std::memcpy(values+10,&host.rms,4);values[11]=u32(host.millis);return address(values);}
+EXPORT("sdl_audio_stats") const u32* sdl_audio_stats(){static u32 values[12];values[0]=host.ready;values[1]=host.objects.size();values[2]=host.events.size();values[3]=host.pumps;values[4]=host.mixed_frames;values[5]=host.stream?std::max(0,SDL_GetAudioStreamQueued(host.stream))/8:0;values[6]=host.empty_checks;values[7]=host.min_queued;values[8]=host.error;values[9]=host.paused;std::memcpy(values+10,&host.rms,4);values[11]=u32(host.millis);return values;}
 // Deterministic PCM/ownership probes exercise the same mixer used by SDL.
 EXPORT("sdl_audio_render") u32 sdl_audio_render(float* out,u32 frames){return host.ready?u32(host.render(out,frames)):0;}
 EXPORT("sdl_audio_event") u32 sdl_audio_event(u32 op,u32 id){return audio_host_event(op,id);}
@@ -285,7 +297,7 @@ struct MusicFile {
     bool select(int n,const MusicEntry& entry){
         if(n<0||n>=int(sizeof(music_names)/sizeof(music_names[0])))return false;
         if(track==n&&(valid||full_ready))return true;
-        reset();track=n;char name[64];std::snprintf(name,sizeof(name),"/bgm-ogg/th10_%s.ogg",music_names[n]);source=SDL_IOFromFile(name,"rb");if(!source){waiting=true;return false;}
+        reset();track=n;char name[64];std::snprintf(name,sizeof(name),"/bgm-ogg/th10_%s.ogg",music_names[n]);source=SDL_IOFromFile(th10::sdl_host_path(name).c_str(),"rb");if(!source){waiting=true;return false;}
         auto cfg=ma_decoder_config_init(ma_format_s16,2,44100);if(ma_decoder_init(read,seek,this,&cfg,&decoder)!=MA_SUCCESS){reset();return false;}valid=true;decoder_frame=0;
         if(!ogg_full)return true;
         const auto frames=entry.length/4;full_pcm.resize(size_t(entry.length));uint64_t decoded=0;

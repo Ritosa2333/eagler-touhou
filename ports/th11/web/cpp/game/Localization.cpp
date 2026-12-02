@@ -5,6 +5,7 @@
 #include <vector>
 #if defined(TH_NATIVE_PLATFORM) && defined(TH_ENABLE_THCRAP)
 #include <SDL3/SDL.h>
+#include "../sdl/HostPaths.hpp"
 #endif
 namespace th11::Localization {
 namespace {
@@ -13,7 +14,7 @@ u16 u16le(const u8* p){return u16(p[0])|u16(p[1])<<8;}
 u32 u32le(const u8* p){return u32(p[0])|u32(p[1])<<8|u32(p[2])<<16|u32(p[3])<<24;}
 std::vector<u8> load(const char* name){
     const std::string path=std::string("/thcrap/th11/localization/")+name;
-    size_t size=0;auto* p=static_cast<u8*>(SDL_LoadFile(path.c_str(),&size));
+    size_t size=0;auto* p=static_cast<u8*>(SDL_LoadFile(sdl_host_path(path.c_str()).c_str(),&size));
     if(!p)return {};
     std::vector<u8> bytes;if(size<=2u*1024u*1024u)bytes.assign(p,p+size);
     SDL_free(p);return bytes;

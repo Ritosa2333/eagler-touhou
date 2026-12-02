@@ -21,9 +21,11 @@ EMSCRIPTEN_KEEPALIVE __attribute__((export_name("eagler_replay_error"))) const c
 EMSCRIPTEN_KEEPALIVE __attribute__((export_name("eagler_replay_preparing"))) int eagler_replay_preparing(){return !local_started;}
 EMSCRIPTEN_KEEPALIVE __attribute__((export_name("eagler_replay_ready"))) int eagler_replay_ready(){
     if(!session||!session->app)return 0;const auto& a=*session->app;
-    // Attract playback has the same initialized resources as the title menu.
+    // The title loader retires the startup animation before enabling its menu.
+    // Opening a replay sooner cancels that loader and leaves sig.anm on screen.
     // Errors are terminal too: let open report them instead of waiting forever.
-    return a.error||a.stopped||(a.startup&&!a.startup->loading&&a.startup->shared&&a.startup->scores&&((a.value.screen==4&&a.title)||(a.value.screen==7&&a.world)));
+    return a.error||a.stopped||(a.startup&&!a.startup->loading&&a.startup->shared&&a.startup->scores&&
+        ((a.value.screen==4&&a.title&&!a.title->loading)||(a.value.screen==7&&a.world&&!a.world->loading)));
 }
 EMSCRIPTEN_KEEPALIVE __attribute__((export_name("eagler_replay_relocate"))) int eagler_replay_relocate(const char* source,const char* target){
     if(!session||!session->app||!source||!target)return 0;

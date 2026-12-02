@@ -15,7 +15,12 @@
 #include "imgui_freetype.h"
 #include <eagler/thprac/PracticeMobilePanels.hpp>
 namespace MobileThprac = eagler::thprac::mobile;
+#ifdef __EMSCRIPTEN__
 #include <emscripten.h>
+#else
+#include "Host.hpp"
+#include "PlatformHost.hpp"
+#endif
 #include <algorithm>
 #include <array>
 #include <cstdio>
@@ -69,14 +74,36 @@ void draw_advanced(BrowserRuntime& runtime){
   ImGui::Checkbox(label(practice_TH_ADV_DISABLE_C_KEY_SAMETIME),&input.disable_Ckey_at_same_time);ImGui::Checkbox(label(practice_TH_ADV_FORCE_SHIFT_KEY),&input.force_shiftkey);
   ImGui::Checkbox(label(practice_THPRAC_FAST_RETRY),&input.enable_fast_retry);help_marker(practice_THPRAC_FAST_RETRY_DESC2);
   ImGui::Checkbox(label(practice_THPRAC_KB_OPEN),&state.show_keyboard_monitor);
-  if(state.show_keyboard_monitor){auto& monitor=state.key_monitor;if(ImGui::Button(label(monitor.g_record_key_aps?practice_THPRAC_KB_RECORD_STOP:practice_THPRAC_KB_RECORD_START))){if(!monitor.g_record_key_aps)monitor.clear_record();monitor.g_record_key_aps=!monitor.g_record_key_aps;}ImGui::SameLine();if(ImGui::Button(label(practice_THPRAC_KB_OUTPUT))){const auto csv=monitor.csv();EM_ASM({const url=URL.createObjectURL(new Blob([UTF8ToString($0)],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='APS.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},csv.c_str());}}
+  if(state.show_keyboard_monitor){auto& monitor=state.key_monitor;if(ImGui::Button(label(monitor.g_record_key_aps?practice_THPRAC_KB_RECORD_STOP:practice_THPRAC_KB_RECORD_START))){if(!monitor.g_record_key_aps)monitor.clear_record();monitor.g_record_key_aps=!monitor.g_record_key_aps;}ImGui::SameLine();if(ImGui::Button(label(practice_THPRAC_KB_OUTPUT))){const auto csv=monitor.csv();
+#ifdef __EMSCRIPTEN__
+ EM_ASM({const url=URL.createObjectURL(new Blob([UTF8ToString($0)],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='APS.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},csv.c_str());
+#else
+ desktop::write_practice_file("APS.csv",csv.data(),csv.size());
+#endif
+}}
   ImGui::Checkbox(label(practice_THPRAC_INFLIVES_MAP),&state.map_inf_life_to_no_continue);
   if(ImGui::Button(label(practice_TH_ONE_KEY_DIE))&&runtime.app.in_game()&&!state.replay){auto& n=runtime.app.session.numbers;n.lives=n.bombs=0;runtime.app.game.player_state.life.state=2;runtime.app.game.player_state.life.predead_count=0;runtime.app.game.globals.player_state=2;runtime.app.session.values.refresh_integrity();state.assisted=true;}help_marker(practice_TH_ONE_KEY_DIE_DESC);
   ImGui::Checkbox(label(practice_THPRAC_FIX_RSQRT),&state.use_custom_rsqrt);help_marker(practice_THPRAC_FIX_RSQRT_DESC);
   if(state.use_custom_rsqrt){
    ImGui::SetNextItemWidth(200.f);ImGui::Combo(label(practice_THPRAC_SELECT_CPU),&state.rsqrt_cpu,label(practice_THPRAC_SELECT_CPU_COMBO));
-   if(ImGui::Button(label(practice_THPRAC_EXPORT_CUSTOM))){const auto& data=PracticeRsqrtTables::custom();EM_ASM({const url=URL.createObjectURL(new Blob([HEAPU8.slice($0,$0+$1)]));const a=document.createElement('a');a.href=url;a.download='custom_bin.bin';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},data.data(),data.size());}help_marker(practice_THPRAC_EXPORT_CUSTOM_DESC);
+   if(ImGui::Button(label(practice_THPRAC_EXPORT_CUSTOM))){const auto& data=PracticeRsqrtTables::custom();
+#ifdef __EMSCRIPTEN__
+ EM_ASM({const url=URL.createObjectURL(new Blob([HEAPU8.slice($0,$0+$1)]));const a=document.createElement('a');a.href=url;a.download='custom_bin.bin';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},data.data(),data.size());
+#else
+ desktop::write_practice_file("custom_bin.bin",data.data(),data.size());
+#endif
+}help_marker(practice_THPRAC_EXPORT_CUSTOM_DESC);
+#ifdef __EMSCRIPTEN__
    ImGui::SameLine();if(ImGui::Button(label(practice_THPRAC_IMPORT_CUSTOM)))EM_ASM({const input=document.createElement('input');input.type='file';input.onchange=async()=>{const f=input.files?.[0];if(!f)return;if(f.size<8388608){alert('RSQRT: 8 MiB table required');return;}try{FS.writeFile('/thprac-rsqrt-import.bin',new Uint8Array(await f.slice(0,8388608).arrayBuffer()));Module.eaglerRsqrtImportReady=true;}catch(e){alert(String(e));}};input.click();});help_marker(practice_THPRAC_IMPORT_CUSTOM_DESC);
+#else
+   ImGui::SameLine();
+   if(ImGui::Button(label(practice_THPRAC_IMPORT_CUSTOM))){
+       const auto data=desktop::read_practice_file("custom_bin.bin");
+       if(data.size()>=PracticeRsqrtTables::custom_size)
+           PracticeRsqrtTables::import_custom(data.data(),data.size());
+   }
+   help_marker(practice_THPRAC_IMPORT_CUSTOM_DESC);
+#endif
   }
   ImGui::Checkbox(label(practice_THPRAC_TH08_FORCE_LS),&state.force_last_spell);
   ImGui::Checkbox(label(practice_TH_ENABLE_LOCK_TIMER),&state.show_lock_timer);
@@ -90,7 +117,11 @@ void draw_advanced(BrowserRuntime& runtime){
  ImGui::EndChild();
 }
 bool pressed(int vk){return vk>=0&&vk<256&&key_pressed[vk];}
+#ifdef __EMSCRIPTEN__
 u32 bridge_keys(){return u32(EM_ASM_INT({return (Module.eaglerControls?.thpracKeyboardBits||0)|0;}));}
+#else
+u32 bridge_keys(){return 0;}
+#endif
 bool bridge_key_down(int vk,u32 bits){
  if(vk==VK_BACK)return bits&1u;
  if(vk>=VK_F1&&vk<=VK_F7)return bits&(1u<<(vk-VK_F1+1));
@@ -100,7 +131,9 @@ bool bridge_key_down(int vk,u32 bits){
  return false;
 }
 void publish_menu(bool open){
+#ifdef __EMSCRIPTEN__
  EM_ASM({const value=!!$0;if(Module.eaglerThpracMenuOpen===value)return;Module.eaglerThpracMenuOpen=value;window.dispatchEvent(new CustomEvent('eagler-thprac-menu',{detail:{open:value}}));},open?1:0);
+#endif
 }
 void toggle_cheat(BrowserRuntime& runtime,int bit){
  auto& p=runtime.app.session.practice;if(p.replay)return;p.cheats^=1u<<bit;if(p.cheats)p.assisted=true;
@@ -214,15 +247,36 @@ void draw_overlay(BrowserRuntime& runtime){
 }
 
 bool initialize(){
+#ifdef __EMSCRIPTEN__
  if(!EM_ASM_INT({return Module.eaglerOptions?.thpracEnabled?1:0;}))return true;
+#else
+ if(!desktop::practice_enabled())return true;
+#endif
  if(initialized)return true;IMGUI_CHECKVERSION();ImGui::CreateContext();auto& io=ImGui::GetIO();io.ConfigFlags|=ImGuiConfigFlags_NavEnableGamepad;io.BackendFlags|=ImGuiBackendFlags_HasGamepad;io.DisplaySize={640,480};io.DisplayFramebufferScale={1,1};io.IniFilename=nullptr;
  io.KeyMap[ImGuiKey_Tab]=VK_TAB;io.KeyMap[ImGuiKey_LeftArrow]=VK_LEFT;io.KeyMap[ImGuiKey_RightArrow]=VK_RIGHT;io.KeyMap[ImGuiKey_UpArrow]=VK_UP;io.KeyMap[ImGuiKey_DownArrow]=VK_DOWN;io.KeyMap[ImGuiKey_PageUp]=VK_PRIOR;io.KeyMap[ImGuiKey_PageDown]=VK_NEXT;io.KeyMap[ImGuiKey_Home]=VK_HOME;io.KeyMap[ImGuiKey_End]=VK_END;io.KeyMap[ImGuiKey_Insert]=VK_INSERT;io.KeyMap[ImGuiKey_Delete]=VK_DELETE;io.KeyMap[ImGuiKey_Backspace]=VK_BACK;io.KeyMap[ImGuiKey_Space]=VK_SPACE;io.KeyMap[ImGuiKey_Enter]=VK_RETURN;io.KeyMap[ImGuiKey_Escape]=VK_ESCAPE;io.KeyMap[ImGuiKey_KeyPadEnter]=VK_RETURN;io.KeyMap[ImGuiKey_A]='A';io.KeyMap[ImGuiKey_C]='C';io.KeyMap[ImGuiKey_V]='V';io.KeyMap[ImGuiKey_X]='X';io.KeyMap[ImGuiKey_Y]='Y';io.KeyMap[ImGuiKey_Z]='Z';
- ImGui::StyleColorsDark();locale=EM_ASM_INT({const v=String(Module.eaglerOptions?.thpracLocale||'');return v.startsWith('ja')?2:v.startsWith('en')?1:0;});ImFontConfig config{};config.FontNo=0;config.RasterizerMultiply=1.25f;config.OversampleH=5;config.OversampleV=5;ImFontGlyphRangesBuilder glyphs;glyphs.AddRanges(io.Fonts->GetGlyphRangesChineseFull());glyphs.AddText("↑←↓→ΔΣ");static ImVector<ImWchar> ranges;glyphs.BuildRanges(&ranges);const ImWchar* range=ranges.Data;
+ ImGui::StyleColorsDark();
+#ifdef __EMSCRIPTEN__
+ locale=EM_ASM_INT({const v=String(Module.eaglerOptions?.thpracLocale||'');return v.startsWith('ja')?2:v.startsWith('en')?1:0;});
+#else
+ locale=desktop::practice_locale();
+#endif
+ ImFontConfig config{};config.FontNo=0;config.RasterizerMultiply=1.25f;config.OversampleH=5;config.OversampleV=5;ImFontGlyphRangesBuilder glyphs;glyphs.AddRanges(io.Fonts->GetGlyphRangesChineseFull());glyphs.AddText("↑←↓→ΔΣ");static ImVector<ImWchar> ranges;glyphs.BuildRanges(&ranges);const ImWchar* range=ranges.Data;
  // Keep MS Gothic for the TH08 game renderer, but always render thprac with
  // Unifont. Some spell/option labels contain CJK glyphs missing from the
  // bundled MS Gothic even when the UI locale itself is Japanese or English.
  // The launcher mounts /unifont.otf whenever thprac is enabled.
+#ifdef __EMSCRIPTEN__
  io.FontDefault=io.Fonts->AddFontFromFileTTF("/unifont.otf",16,&config,range);
+#else
+ std::vector<u8> font;
+ if(sdl_read_file("/unifont.otf",font)&&!font.empty()){
+     auto* bytes=IM_ALLOC(font.size());
+     if(bytes){
+         std::memcpy(bytes,font.data(),font.size());
+         io.FontDefault=io.Fonts->AddFontFromMemoryTTF(bytes,int(font.size()),16,&config,range);
+     }
+ }
+#endif
  if(!io.FontDefault||!ImGuiFreeType::BuildFontAtlas(io.Fonts,0)){ImGui::DestroyContext();return false;}initialized=true;return true;
 }
 void shutdown(){
@@ -257,7 +311,9 @@ void update_input(BrowserRuntime& runtime){
 bool captures_game_input(){return MobileThprac::captures_advanced(advanced_open)||practice_was_open;}
 double simulation_interval(BrowserRuntime& runtime){auto& state=runtime.app.session.practice;return state.enabled?state.speed.interval(state.replay,key_down[VK_CONTROL],key_down[VK_SHIFT],key_down[VK_SPACE]):1./60.;}
 void render(BrowserRuntime& runtime,touhou::sdl::Renderer& renderer){if(!initialized)return;
+#ifdef __EMSCRIPTEN__
  if(EM_ASM_INT({const ready=!!Module.eaglerRsqrtImportReady;Module.eaglerRsqrtImportReady=false;return ready?1:0;})){if(auto* file=std::fopen("/thprac-rsqrt-import.bin","rb")){std::vector<char> data(PracticeRsqrtTables::custom_size);if(std::fread(data.data(),1,data.size(),file)==data.size())PracticeRsqrtTables::import_custom(data.data(),data.size());std::fclose(file);std::remove("/thprac-rsqrt-import.bin");}}
+#endif
  if(rendered_generation==input_generation){if(frame_drawn)renderer.render_imgui(ImGui::GetDrawData(),runtime.backbuffer());return;}
  rendered_generation=input_generation;auto& io=ImGui::GetIO();io.DeltaTime=1.f/60.f;io.DisplaySize={640,480};io.MousePos={mouse_x,mouse_y};if(!pointer_edges.empty()){const auto edge=pointer_edges.front();pointer_edges.pop_front();pointer_sample_down=edge.down;io.MousePos={edge.x,edge.y};}io.MouseDown[0]=pointer_sample_down;io.KeyCtrl=key_down[VK_CONTROL];io.KeyShift=key_down[VK_SHIFT];io.KeyAlt=key_down[VK_MENU];io.ConfigDragClickToInputText=desktop_pointer;for(int i=0;i<256;i++)io.KeysDown[i]=key_down[i];
  // Numeric editing also applies to advanced tools outside the practice menu.

@@ -8,7 +8,7 @@ struct BackgroundActions {
     virtual ~BackgroundActions()=default;
     virtual AnmVm* moon()=0;
     virtual void move_effects(const Vec3& offset)=0;
-    virtual void sparkle(const Vec3& position)=0;
+    virtual void sparkle(const Vec3& position,bool visible)=0;
     virtual bool integrity_failed()=0;
 };
 class BackgroundScript {

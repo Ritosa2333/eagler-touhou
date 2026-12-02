@@ -23,7 +23,9 @@ struct EndingScript {
     i32 tick(EndingEnvironment& environment);
     i32 load_animations(EndingEnvironment& environment);
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(sizeof(EndingScript)==0xec&&offsetof(EndingScript,instruction)==0x54&&offsetof(EndingScript,loader)==0xd0);
+#endif
 struct Ending {
     u32 flags,manager_state;
     UpdateChainEntry *update_entry,*draw_entry;
@@ -40,7 +42,9 @@ struct Ending {
     i32 update(EndingEnvironment& environment);
     static Ending* create(EndingEnvironment& environment);
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(sizeof(Ending)==0x28);
+#endif
 struct EndingEnvironment : BackgroundThreadEnvironment {
     Ending** current;
     GameEconomy* game;

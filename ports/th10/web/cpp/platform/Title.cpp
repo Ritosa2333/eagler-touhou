@@ -7,7 +7,7 @@
 namespace th10::browser {
 template<class Base> MenuMain<Base>::MenuMain(Title& title):owner(title){
     owner.bind_animation(*this);this->game=&owner.state.game;
-    this->extra_unlocked=reinterpret_cast<u8*>(owner.scores.data)+0x1d888;
+    this->extra_unlocked=owner.scores.data->settings.extra_unlocks();
     this->pressed=&owner.input.player_profiles[0].input.raw_pressed;
     this->repeated=&owner.input.player_profiles[0].input.raw_repeat;
 }
@@ -33,7 +33,7 @@ MenuScores::MenuScores(Title& o):MenuMain(o){
     unlock_cursor=&o.state.unlock_cursor;unlock_elapsed=&o.state.unlock_elapsed;keyboard=o.state.keyboard;previous_keyboard=o.state.previous_keyboard;pressed_keyboard=o.state.pressed_keyboard;
 }
 bool MenuScores::read_keyboard(){return InputDevices{owner.input}.read_keyboard(keyboard);}
-void MenuScores::text(AnmVm* vm,u32 color,const char* pattern,const u32* args,u32 count){owner.text(*vm,color,pattern,args,count,TextAlignment::Center);}
+void MenuScores::text(AnmVm* vm,u32 color,const char* pattern,const TextArgument* args,u32 count){owner.text(*vm,color,pattern,args,count,TextAlignment::Center);}
 MenuReplays::MenuReplays(Title& o):MenuSelection(o){remembered_replay=&o.state.remembered_replay;return_screen=&o.state.return_screen;replay_filename=o.state.replay_filename;}
 Replay* MenuReplays::preview(const char* file){return owner.preview(file);}
 void MenuReplays::delete_replay(Replay* replay){owner.delete_replay(replay);}
@@ -57,22 +57,22 @@ void MenuReplays::check_practice(const char* filename){
 void MenuReplays::activate_practice(){practice_replay_menu_activate(owner.state.practice);}
 #endif
 MenuMusic::MenuMusic(Title& o):owner(o){
-    o.bind_animation(*this);effects=&o.common.value->effects;comment_file=&o.engine.manager.files[0];unlocked=reinterpret_cast<u8*>(o.scores.data)+0x1d892;
+    o.bind_animation(*this);effects=&o.common.value->effects;comment_file=&o.engine.manager.files[0];unlocked=o.scores.data->settings.music_unlocks();
     display_flags=&o.state.configuration.display_flags;pressed=o.main.pressed;repeated=o.main.repeated;locked_title=o.data.locked_title;locked_comments=o.data.locked_comments;
 }
 u32 MenuMusic::create(AnmFile& file,i32 script){return owner.create(file,script);}
 char* MenuMusic::read_file(i32& length){return reinterpret_cast<char*>(ResourceFiles{owner.scores.files}.load("musiccmt.txt",reinterpret_cast<u32*>(&length),false));}
 void MenuMusic::free_file(char* bytes){std::free(bytes);}
 void MenuMusic::text(AnmVm& vm,u32 color,const char* text){owner.text(vm,color,text,nullptr,0,TextAlignment::Left);}
-void MenuMusic::numbered_text(AnmVm& vm,u32 color,i32 track_number,const char* title){const u32 arguments[2]={static_cast<u32>(track_number),reinterpret_cast<uintptr_t>(title)};owner.text(vm,color,"No.%d  %s",arguments,2,TextAlignment::Left);}
-void MenuMusic::locked_text(AnmVm& vm,u32 color,i32 track_number){const u32 argument=static_cast<u32>(track_number);owner.text(vm,color,locked_title,&argument,1,TextAlignment::Left);}
+void MenuMusic::numbered_text(AnmVm& vm,u32 color,i32 track_number,const char* title){const TextArgument arguments[2]={static_cast<u32>(track_number),reinterpret_cast<uintptr_t>(title)};owner.text(vm,color,"No.%d  %s",arguments,2,TextAlignment::Left);}
+void MenuMusic::locked_text(AnmVm& vm,u32 color,i32 track_number){const TextArgument argument=static_cast<u32>(track_number);owner.text(vm,color,locked_title,&argument,1,TextAlignment::Left);}
 void MenuMusic::sound(i32 id){owner.sound(id);}
 void MenuMusic::music_command(i32 command){owner.audio.manager.queue_music(command,0,"dummy");}
 void MenuMusic::load_music(const char* file){owner.music_control().prepare(0,file);}
 void MenuMusic::play_music(){owner.music_control().play(0,0);}
 MenuDraw::MenuDraw(Title& o):owner(o){game=&o.state.game;scores=&o.scores.data;replay=&o.state.replay;alphabet=o.data.alphabet;characters=o.data.characters;difficulties=o.data.difficulties;stage_names=o.data.stage_names;replay_stage_names=o.data.replay_stage_names;color=&o.common.value->color;text_mode=reinterpret_cast<u32*>(&o.common.value->shadow);}
 ReplayDate MenuDraw::local_date(i32 timestamp){return owner.calendar.local_date(timestamp);}
-void MenuDraw::text(const Vec3& position,const char* pattern,const u32* args,u32 count){char text[512];if(format_text(text,sizeof(text),pattern,args,count)<0)__builtin_trap();owner.common.value->queue(text,position,false);}
+void MenuDraw::text(const Vec3& position,const char* pattern,const TextArgument* args,u32 count){char text[512];if(format_text(text,sizeof(text),pattern,args,count)<0)__builtin_trap();owner.common.value->queue(text,position,false);}
 MenuClear::MenuClear(Title& o):MenuMain(o){scores=&o.scores.data;replay=&o.state.replay;effects=&o.common.value->effects;stages=o.data.stages;current_stage=&o.state.current_stage;alphabet=o.data.alphabet;ranking=o.results;}
 void MenuClear::play_music(bool result){owner.music_control().prepare(0,result?"bgm/th10_17.wav":"bgm/th10_02.wav");owner.music_control().play(0,result?17:0);}
 void MenuClear::timestamp(i32& result){result=owner.calendar.timestamp();}
@@ -139,7 +139,7 @@ bool Title::invoke(CallbackToken token,void* object,i32& result){if(token==callb
 #endif
 u32 Title::create(AnmFile& file,i32 script){return engine.manager.create(file,script,15,AnimationPlacement::WorldBack,engine,engine);}
 void Title::sound(i32 id){audio.manager.queue_effect(id,0,sound_definitions);}
-void Title::text(AnmVm& vm,u32 color,const char* pattern,const u32* args,u32 count,TextAlignment alignment){char text[128];if(format_text(text,sizeof(text),pattern,args,count)<0)__builtin_trap();AnmText::draw(vm,color,text,alignment,fonts);}
+void Title::text(AnmVm& vm,u32 color,const char* pattern,const TextArgument* args,u32 count,TextAlignment alignment){char text[128];if(format_text(text,sizeof(text),pattern,args,count)<0)__builtin_trap();AnmText::draw(vm,color,text,alignment,fonts);}
 Replay* Title::preview(const char* name){auto* bytes=std::malloc(sizeof(Preview));if(!bytes)return nullptr;auto* p=new(bytes)Preview(scores.files,state.game.flags,previews);if(p->document.load(name)){p->~Preview();std::free(p);return nullptr;}previews=p;return &p->document.value;}
 void Title::delete_replay(Replay* replay){if(!replay)return;for(auto** link=&previews;*link;link=&(*link)->next){auto* p=*link;if(&p->document.value==replay){*link=p->next;p->~Preview();std::free(p);return;}}if(results){results->delete_replay(replay);return;}__builtin_trap();}
 AudioGame Title::music_control(){AudioGame game{audio.manager,&scores.data,&state.configuration.display_flags,&engine.speed};

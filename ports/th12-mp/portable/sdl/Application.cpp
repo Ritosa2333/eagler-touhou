@@ -1,9 +1,14 @@
 // Shared SDL3 application lifecycle. Platform code supplies files and inputs;
 // Game owns menus, stages, playback and rendering on desktop and Web alike.
 #include "Game.hpp"
+#include "DesktopRoom.hpp"
 #include "FrameClock.hpp"
 #include "RuntimeOptions.hpp"
 #include <SDL3/SDL.h>
+#ifndef __EMSCRIPTEN__
+#include <eagler/presentation/SdlPresentationPacer.hpp>
+#include <eagler/presentation/SdlSwapInterval.hpp>
+#endif
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -42,8 +47,14 @@ struct Application {
     SDL_Window* window=nullptr;SDL_GLContext context=nullptr;
     std::unique_ptr<Game> game;std::vector<SDL_Gamepad*> pads;FrameClock clock;
     u32 virtual_held=0,controls=0,pulses=0;int motion=0,x=0,y=0;
-    bool focused=true,stop=false,vsync=false;
+    bool focused=true,stop=false;
+#ifdef TH12_NATIVE_ROOM
+    DesktopRoom room;
+#endif
     ~Application(){
+#ifdef TH12_NATIVE_ROOM
+        room.close();
+#endif
         game.reset();for(auto* pad:pads)SDL_CloseGamepad(pad);
         if(context)SDL_GL_DestroyContext(context);if(window)SDL_DestroyWindow(window);SDL_Quit();
     }
@@ -94,6 +105,9 @@ SDL_AppResult failure(const std::string& why){
 #ifdef __EMSCRIPTEN__
     EM_ASM({Module.th12Error?.(UTF8ToString($0));},why.c_str());
 #else
+#ifdef TH12_NATIVE_ROOM
+    if(!active||!active->room.enabled())
+#endif
     SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,"Touhou 12",why.c_str(),active?active->window:nullptr);
 #endif
     return SDL_APP_FAILURE;
@@ -118,6 +132,10 @@ extern "C" SDL_AppResult SDL_AppInit(void** state,int argc,char** argv){
     if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_EVENTS|SDL_INIT_GAMEPAD))return failure(SDL_GetError());
     host::locate_data(argc,argv);
     host::log("TH12 SDL3: data %s; saves %s",host::paths().data.c_str(),host::paths().save.c_str());
+#ifdef TH12_NATIVE_ROOM
+    std::string room_error;
+    if(!active->room.configure(argc,argv,room_error))return failure(room_error);
+#endif
     for(int backend=0;backend<2&&!active->context;++backend){
 #ifdef __EMSCRIPTEN__
         if(backend)break;
@@ -143,7 +161,11 @@ extern "C" SDL_AppResult SDL_AppInit(void** state,int argc,char** argv){
         if(!active->context&&active->window){SDL_DestroyWindow(active->window);active->window=nullptr;}
     }
     if(!active->context)return failure(std::string("GLES 3 / desktop OpenGL: ")+SDL_GetError());
-    active->vsync=SDL_GL_SetSwapInterval(1);
+#ifndef __EMSCRIPTEN__
+    if(!eagler::presentation::DisableSwapSynchronization())return failure(SDL_GetError());
+#else
+    SDL_GL_SetSwapInterval(1);
+#endif
     int count=0;if(auto* ids=SDL_GetGamepads(&count)){for(int i=0;i<count;++i)active->add(ids[i]);SDL_free(ids);}
     active->game=std::make_unique<Game>();if(!active->game->boot())return failure(active->game->error);
 #ifdef __EMSCRIPTEN__
@@ -153,6 +175,17 @@ extern "C" SDL_AppResult SDL_AppInit(void** state,int argc,char** argv){
 }
 extern "C" SDL_AppResult SDL_AppIterate(void* state){
     auto& app=*static_cast<Application*>(state);if(app.stop)return SDL_APP_SUCCESS;
+#ifdef TH12_NATIVE_ROOM
+    const bool replaying=app.room.replaying(),uncapped=app.room.uncapped();
+#else
+    constexpr bool replaying=false,uncapped=false;
+#endif
+#ifndef __EMSCRIPTEN__
+    if(!replaying&&!runtime_options.limit_presentation){
+        static eagler::presentation::SdlPresentationPacer pacer(app.window,false);
+        pacer.Wait();
+    }
+#endif
     const double now=host::seconds(),period=app.game->logical_interval();
     double (*pace)(double)=nullptr;
     bool spectator_cadence=false;
@@ -167,11 +200,11 @@ extern "C" SDL_AppResult SDL_AppIterate(void* state){
 #endif
     }
 #endif
-    const bool present=!spectator_cadence&&app.clock.present(now,runtime_options.limit_presentation);
+    const bool present=uncapped||(!spectator_cadence&&app.clock.present(now,replaying||runtime_options.limit_presentation));
     // A 60 Hz rollback room samples on its presentation callbacks. Keeping
     // separate phases on high refresh displays can show zero then two ticks.
-    const unsigned ticks=!smooth_rollback||present?
-        app.clock.advance(now,period,pace,smooth_rollback,spectator_cadence?0.002:0.):0;
+    const unsigned ticks=replaying?unsigned(present):(!smooth_rollback||present?
+        app.clock.advance(now,period,pace,smooth_rollback,spectator_cadence?0.002:0.):0);
     // In spectator playback, publish the same callback that advances the world.
     const bool draw_frame=spectator_cadence?ticks!=0:present;
     if(!ticks&&!draw_frame){
@@ -184,25 +217,56 @@ extern "C" SDL_AppResult SDL_AppIterate(void* state){
     if(ticks)EM_ASM({Module.th12BeforeFrame?.();});
 #endif
     app.game->set_motion(app.motion,app.x,app.y);
-    if(!app.game->frame(app.sample(),ticks,now*1000,app.clock.alpha(period),draw_frame)){
+#ifdef TH12_NATIVE_ROOM
+    const bool measure=app.room.recording_times();
+    const auto before=measure?app.room.replay_frame(*app.game):DesktopRoom::ReplayFrame{};
+    const u64 began=measure?SDL_GetTicksNS():0;
+    u64 submit_ns=0;
+#endif
+    const auto pad=replaying?PadSample{}:app.sample();
+    if(!app.game->frame(pad,ticks,now*1000,replaying?1.f:app.clock.alpha(period),draw_frame)){
         if(!app.game->error.empty())return failure(app.game->error);
         stop_source="menu-quit";return SDL_APP_SUCCESS;
     }
     int w=0,h=0;SDL_GetWindowSizeInPixels(app.window,&w,&h);
-    if(draw_frame&&w>0&&h>0){const double start=host::seconds();app.game->present(w,h);SDL_GL_SwapWindow(app.window);app.game->presented((host::seconds()-start)*1000);
+    if(draw_frame&&w>0&&h>0){
+        const double start=host::seconds();
+        app.game->present(w,h);
+        if(!SDL_GL_SwapWindow(app.window))return failure(SDL_GetError());
+        const double submitted=host::seconds()-start;
+        app.game->presented(submitted*1000);
+#ifdef TH12_NATIVE_ROOM
+        if(measure)submit_ns=u64(submitted*1e9);
+#endif
 #ifdef __EMSCRIPTEN__
         EM_ASM({Module.th12Frame?.();});
 #endif
     }
+#ifdef TH12_NATIVE_ROOM
+    if(measure)
+        app.room.record_frame(before,app.room.replay_frame(*app.game),began,SDL_GetTicksNS()-began,submit_ns);
+    app.room.advance(*app.game);
+    if(replaying){
+        if(!app.game->error.empty())return failure(app.game->error);
+        if(app.room.replay_finished()){
+            if(!app.room.write_times())return failure("Cannot write replay frame times");
+            stop_source="replay-complete";return SDL_APP_SUCCESS;
+        }
+    }
+#endif
 #ifndef __EMSCRIPTEN__
-    if(!app.vsync)SDL_Delay(1);
+    if(!uncapped)SDL_Delay(1);
 #endif
     return SDL_APP_CONTINUE;
 }
 extern "C" SDL_AppResult SDL_AppEvent(void* state,SDL_Event* event){
     auto& app=*static_cast<Application*>(state);
     switch(event->type){
-    case SDL_EVENT_QUIT:stop_source="sdl-quit";return SDL_APP_SUCCESS;
+    case SDL_EVENT_QUIT:
+#ifdef TH12_NATIVE_ROOM
+        if(app.room.replaying()&&!app.room.replay_finished())return failure("Replay interrupted");
+#endif
+        stop_source="sdl-quit";return SDL_APP_SUCCESS;
     case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
     case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
     case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
@@ -223,6 +287,9 @@ extern "C" SDL_AppResult SDL_AppEvent(void* state,SDL_Event* event){
 #endif
 #ifndef __EMSCRIPTEN__
     case SDL_EVENT_KEY_DOWN:case SDL_EVENT_KEY_UP:{
+#ifdef TH12_NATIVE_ROOM
+        if(app.room.key(*app.game,event->key))break;
+#endif
         const bool down=event->type==SDL_EVENT_KEY_DOWN;const int key=virtual_key(event->key.key);
         if(key)app.game->practice_key(key,down);
         if(down&&!event->key.repeat&&event->key.key==SDLK_RETURN&&(event->key.mod&SDL_KMOD_ALT))SDL_SetWindowFullscreen(app.window,!(SDL_GetWindowFlags(app.window)&SDL_WINDOW_FULLSCREEN));

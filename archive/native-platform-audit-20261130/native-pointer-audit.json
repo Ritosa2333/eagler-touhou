@@ -1,0 +1,85 @@
+{
+  "scope": "th14 native x86 source; 64-bit migration remains unimplemented",
+  "chains": [
+    {
+      "reference": "ECL return address",
+      "write": {
+        "path": "ports/th14/runtimes/th12/th12_web/cpp/game/EclOwner.cpp",
+        "line": 30,
+        "sha256": "d89a5b6c3ed78bec89e20264ed9d2549a89ab5183f12cf1d34cc502a5fc8542e",
+        "source": "target.stack.push(EclValueType::Untyped,u32(reinterpret_cast<uintptr_t>(source.instruction)));"
+      },
+      "read": {
+        "path": "ports/th14/runtimes/th12/th12_web/cpp/game/EclInterpreter.cpp",
+        "line": 86,
+        "sha256": "0875788c6fdbc55f20f9df412450c163b36e6fbbb87dc545235102b3f1fc88d2",
+        "source": "case Op::Return:{stack.leave_frame();if(!stack.top){instruction=nullptr;return -1;}u32 b;if(stack.pop_raw(b))instruction=reinterpret_cast<const EclInstruction*>(uintptr_t(b));if(stack.pop_raw(b))time=float_bits(b);if(!instruction)return -1;break;}"
+      }
+    },
+    {
+      "reference": "Bullet enemy script name",
+      "write": {
+        "path": "ports/th14/runtimes/th12/th12_web/cpp/game/EnemyTh14Emitter.cpp",
+        "line": 47,
+        "sha256": "c42d5428da9b41d0570243aa565e84c9b52a4c8db24e72d1cc7811a70ad417c2",
+        "source": "emitter.transforms[at].script=u32(reinterpret_cast<uintptr_t>(name));return 0;"
+      },
+      "read": {
+        "path": "ports/th14/runtimes/th12/th12_web/cpp/game/BulletTh14.cpp",
+        "line": 140,
+        "sha256": "f70f296d73f4510ba167ab1c73ed809e01c7c224cba09a637b5d7ba7ab331f4b",
+        "source": "if(!e.th14_spawn_enemy(reinterpret_cast<const char*>(uintptr_t(t.script)),value))return -2;break;"
+      }
+    },
+    {
+      "reference": "Bomb animation callback owner",
+      "write": {
+        "path": "ports/th14/runtimes/th12/th12_web/cpp/game/BombController.cpp",
+        "line": 120,
+        "sha256": "99263b2c66149762cd32ff1dc42497a5c21c683a1da941fccf5fd5ab9f7716d3",
+        "source": "auto* vm=animations.find(state.animation);vm->after_update=ring_noise;vm->reserved_418=u32(reinterpret_cast<uintptr_t>(this));"
+      },
+      "read": {
+        "path": "ports/th14/runtimes/th12/th12_web/cpp/game/BombController.cpp",
+        "line": 419,
+        "sha256": "99263b2c66149762cd32ff1dc42497a5c21c683a1da941fccf5fd5ab9f7716d3",
+        "source": "auto& owner=*reinterpret_cast<BombController*>(uintptr_t(vm.reserved_418));auto* vertices=static_cast<AnmVertex*>(vm.geometry);"
+      }
+    }
+  ],
+  "existingReference": {
+    "implementation": "th13 saves subroutine ID and instruction offset in the script stack and validates the resumed instruction",
+    "sources": {
+      "ports/th13/web/cpp/game/EclContext.cpp": "65eae7f17392735c5eb62fd4e2e8d36aeac4e99fa0b10ed8a0afc0030589240d",
+      "ports/th13/web/cpp/game/EclContext.hpp": "f3d818b8a4e587017d5910c56717465c824cd9510cf1c2845907d0656dc6299f",
+      "ports/th13-mp/web/cpp/game/EclContext.hpp": "f3d818b8a4e587017d5910c56717465c824cd9510cf1c2845907d0656dc6299f"
+    },
+    "runtimeBindings": "The complete context still contains native pointers",
+    "change": "Corrected inaccurate context comments in both variants; no gameplay statements changed"
+  },
+  "layoutProbe": {
+    "scope": "Selected gameplay headers compiled directly with PORT_TITLE=14 and TH_NATIVE_PLATFORM=1; CMake x86 requirement and production assertions were not changed",
+    "source": "#include \"game/EclOwner.hpp\"\n#include \"game/EnemyState.hpp\"\n#include \"game/BulletState.hpp\"\n#include \"game/Dialogue.hpp\"\n\nint main() { return 0; }\n",
+    "flags": [
+      "-std=c++17",
+      "-fsyntax-only",
+      "-DPORT_TITLE=14",
+      "-DTH_NATIVE_PLATFORM=1"
+    ],
+    "x86": {
+      "compiler": "MSYS2 MinGW GCC 16.1.0",
+      "exitCode": 0
+    },
+    "x64": {
+      "compiler": "MSYS2 UCRT GCC 15.2.0",
+      "exitCode": 1,
+      "failedLayoutAssertions": 16,
+      "diagnostics": "In file included from REPOSITORY/ports/th14/runtimes/th12/th12_web/cpp/game/EclOwner.hpp:2,\n                 from TASK/th14-layout-probe.cpp:1:\nREPOSITORY/ports/th14/runtimes/th12/th12_web/cpp/game/EclContext.hpp:63:41: error: static assertion failed\n   63 | static_assert(offsetof(EclContext,owner)==0x1014);\n      |                                         ^\nREPOSITORY/ports/th14/runtimes/th12/th12_web/cpp/game/EclContext.hpp:63:41: note: the comparison reduces to '(4128 == 4116)'\nREPOSITORY/ports/th14/runtimes/th12/th12_web/cpp/game/EclContext.hpp:67:33: error: static assertion failed\n   67 | static_assert(sizeof(EclContext)==0x1024);\n      |               ~~~~~~~~~~~~~~~~~~^~~~~~~~\nREPOSITORY/ports/th14/runtimes/th12/th12_web/cpp/game/EclContext.hpp:67:33: note: the comparison reduces to '(4152 == 4132)'\nREPOSITORY/ports/th14/runtimes/th12/th12_web/cpp/game/EclOwner.hpp:24:41: error: static assertion failed\n   24 | static_assert(offsetof(EclOwner,program)==8+sizeof(EclContext));\n      |                                         ^\nREPOSITORY/ports/th14/runtimes/th12/th12_web/cpp/game/EclOwner.hpp:24:41: note: the comparison reduces to '(4168 == 4160)'\nREPOSITORY/ports/th14/runtimes/th12/th12_web/cpp/game/EclOwner.hpp:25:41: error: static assertion failed\n   25 | static_assert(offsetof(EclOwner,threads)==12+sizeof(EclContext));\n      |                                         ^\nREPOSITORY/ports/th14/runtimes/th12/th12_web/cpp/game/EclOwner.hpp:25:41: note: the comparison reduces to '(4176 == 4164)'\nIn file included from TASK/th14-layout-probe.cpp:2:\nREPOSITORY/ports/th14/runtimes/th12/th12_web/cpp/game/EnemyState.hpp:204:44: error: static assertion failed\n  204 | static_assert(offsetof(EnemyState,lifetime)==0x154);\n      |                                            ^\nREPOSITORY/ports/th14/runtimes/th12/th12_web/cpp/game/EnemyState.hpp:204:44: note: the comparison reduces to '(344 == 340)'\nREPOSITORY/ports/th14/runtimes/th12/th12_web/cpp/game/EnemyState.hpp:205:53: error: static assertion failed\n  205 | static_assert(offsetof(EnemyState,absolute_position)==0x174);\n      |                                                     ^\nREPOSITORY/ports/th14/runtimes/th12/th12_web/cpp/game/EnemyState.hpp:205:53: note: the comparison reduces to '(400 == 372)'\nREPOSITORY/ports/th14/runtimes/th12/th12_web/cpp/game/EnemyState.hpp:206:50: error: static assertion failed\n  206 | static_assert(offsetof(EnemyState,absolute_angle)==0x20c);\n      |                                                  ^\nREPOSITORY/ports/th14/runtimes/th12/th12_web/cpp/game/EnemyState.hpp:206:50: note: the comparison reduces to '(576 == 524)'\nREPOSITORY/ports/th14/runtimes/th12/th12_web/cpp/game/EnemyState.hpp:207:44: error: static assertion failed\n  207 | static_assert(offsetof(EnemyState,emitters)==0x374);\n      |                                            ^\nREPOSITORY/ports/th14/runtimes/th12/th12_web/cpp/game/EnemyState.hpp:207:44: note: the comparison reduces to '(1008 == 884)'\nREPOSITORY/ports/th14/runtimes/th12/th12_web/cpp/game/EnemyState.hpp:208:50: error: static assertion failed\n  208 | static_assert(offsetof(EnemyState,emitter_offset)==0x1414);\n      |                                                  ^\nREPOSITORY/ports/th14/runtimes/th12/th12_web/cpp/game/EnemyState.hpp:208:50: note: the comparison reduces to '(5264 == 5140)'\nREPOSITORY/ports/th14/runtimes/th12/th12_web/cpp/game/EnemyState.hpp:209:50: error: static assertion failed\n  209 | static_assert(offsetof(EnemyState,emitter_origin)==0x1474);\n      |                                                  ^\nREPOSITORY/ports/th14/runtimes/th12/th12_web/cpp/game/EnemyState.hpp:209:50: note: the comparison reduces to '(5360 == 5236)'\nREPOSITORY/ports/th14/runtimes/th12/th12_web/cpp/game/EnemyState.hpp:210:47: error: static assertion failed\n  210 | static_assert(offsetof(EnemyState,visual_size)==0x14d4);\n      |                                               ^\nREPOSITORY/ports/th14/runtimes/th12/th12_web/cpp/game/EnemyState.hpp:210:47: note: the comparison reduces to '(5456 == 5332)'\nREPOSITORY/ports/th14/runtimes/th12/th12_web/cpp/game/EnemyState.hpp:211:42: error: static assertion failed\n  211 | static_assert(offsetof(EnemyState,health)==0x14f0);\n      |                                          ^\nREPOSITORY/ports/th14/runtimes/th12/th12_web/cpp/game/EnemyState.hpp:211:42: note: the comparison reduces to '(5484 == 5360)'\nREPOSITORY/ports/th14/runtimes/th12/th12_web/cpp/game/EnemyState.hpp:220:41: error: static assertion failed\n  220 | static_assert(offsetof(EnemyState,flags)==0x159c);\n      |                                         ^\nREPOSITORY/ports/th14/runtimes/th12/th12_web/cpp/game/EnemyState.hpp:220:41: note: the comparison reduces to '(5680 == 5532)'\nREPOSITORY/ports/th14/runtimes/th12/th12_web/cpp/game/EnemyState.hpp:221:48: error: static assertion failed\n  221 | static_assert(offsetof(EnemyState,script_owner)==0x1630);\n      |                                                ^\nREPOSITORY/ports/th14/runtimes/th12/th12_web/cpp/game/EnemyState.hpp:221:48: note: the comparison reduces to '(5896 == 5680)'\nREPOSITORY/ports/th14/runtimes/th12/th12_web/cpp/game/EnemyState.hpp:230:33: error: static assertion failed\n  230 | static_assert(sizeof(EnemyState)==0x16b8+0x140+4+0x9c+(kPortTitle==14?500+0x39c0+0x374+12+64:kPortTitle==16?148+4*sizeof(FloatInterpolator)+sizeof(Timer)+1024+0x39c0:0));\n      |               ~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\nREPOSITORY/ports/th14/runtimes/th12/th12_web/cpp/game/EnemyState.hpp:230:33: note: the comparison reduces to '(22848 == 22540)'\nREPOSITORY/ports/th14/runtimes/th12/th12_web/cpp/game/EnemyState.hpp:231:28: error: static assertion failed\n  231 | static_assert(sizeof(Enemy)==0x26f4+0x140+4+0x9c+sizeof(EclContext)-0x1024+(kPortTitle==14?500+0x39c0+0x374+12+64:kPortTitle==16?148+4*sizeof(FloatInterpolator)+sizeof(Timer)+1024+0x39c0:0));\n      |               ~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\nREPOSITORY/ports/th14/runtimes/th12/th12_web/cpp/game/EnemyState.hpp:231:28: note: the comparison reduces to '(27048 == 26716)'\n"
+    },
+    "layoutSources": {
+      "ports/th14/runtimes/th12/th12_web/cpp/game/EclContext.hpp": "4904ed0605d1a6b81d0af493989babed12bd8a4e30496d6ca688bb52b6f30b69",
+      "ports/th14/runtimes/th12/th12_web/cpp/game/EclOwner.hpp": "6a1ceb725de22fe6357e29c3a6328c1da3416bdd960040a4ba76224bcda0a2b8",
+      "ports/th14/runtimes/th12/th12_web/cpp/game/EnemyState.hpp": "f7f408c7b3dc30e0b29f9d5e1a8f0aaf497b5e8621dc8bd33cf961a528aea26c"
+    }
+  }
+}

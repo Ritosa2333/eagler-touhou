@@ -284,8 +284,8 @@ u32 hash_stage(const Stage* stage){
     if(!stage)return 0;u32 hash=hash_value(*stage);
     if(stage->object_animations&&stage->file&&stage->file->primitive_count>0)
         hash=hash_bytes(stage->object_animations,std::size_t(stage->file->primitive_count)*sizeof(AnmVm),hash);
-    if(stage->objects&&stage->file)for(i32 i=0;i<stage->file->object_count;++i)
-        if(stage->objects[i])hash=hash_value(stage->objects[i]->flags,hash);
+    if(stage->object_offsets&&stage->file)for(i32 i=0;i<stage->file->object_count;++i)
+        if(stage->object(i))hash=hash_value(stage->object(i)->flags,hash);
     return hash;
 }
 void normalize_timer(Timer& timer){timer.rate=nullptr;}
@@ -417,15 +417,15 @@ u32 hash_ecl_stack_portable(const EclContext& context,const EclProgram* program,
     const i32 top=std::clamp(context.stack.top,0,4096);
     const i32 frameBase=std::clamp(context.stack.frame_base,0,top);
     hash=hash_value(top,hash);hash=hash_value(frameBase,hash);
-    bool returnPointer[1024]{};
-    // A call saves [time, instruction] immediately before the callee's frame
+    bool returnReference[1024]{};
+    // A call saves [time, instruction reference] before the callee's frame
     // base. The previous frame base lives four bytes before that caller top.
-    // Mark only these structurally known pointer slots; local integer values
-    // which happen to resemble Wasm addresses stay ordinary data.
+    // Resolve only structurally identified return slots. Local integer values
+    // that happen to equal resource offsets stay ordinary data.
     i32 base=frameBase;
     for(u32 depth=0;depth<64&&base>=8&&base<=top;++depth){
-        const i32 pointerOffset=base-4;
-        if((pointerOffset&3)==0)returnPointer[pointerOffset/4]=true;
+        const i32 referenceOffset=base-4;
+        if((referenceOffset&3)==0)returnReference[referenceOffset/4]=true;
         if(base<12)break;
         i32 previous=0;std::memcpy(&previous,context.stack.data+base-12,4);
         if(previous<=0||previous>=base)break;
@@ -434,10 +434,10 @@ u32 hash_ecl_stack_portable(const EclContext& context,const EclProgram* program,
     i32 offset=0;
     for(;offset+4<=top;offset+=4){
         u32 word=0;std::memcpy(&word,context.stack.data+offset,4);
-        if(returnPointer[offset/4]){
+        if(returnReference[offset/4]){
             hash=hash_value(u32(0xec100001u),hash);
             hash=hash_ecl_instruction_portable(
-                program,reinterpret_cast<const EclInstruction*>(std::uintptr_t(word)),hash);
+                program,program?reinterpret_cast<const EclInstruction*>(program->resolve(word,sizeof(EclInstruction))):nullptr,hash);
         }else hash=hash_value(word,hash);
     }
     if(offset<top)hash=hash_bytes(context.stack.data+offset,std::size_t(top-offset),hash);
@@ -1023,7 +1023,7 @@ u32 hash_stage_scene(const Stage* s){
         h=hash_anm_vm_portable(vm,h);
     };
     if(s->file)for(i32 i=0;i<s->file->object_count;++i){
-        const auto* object=s->objects[i];h=hash_value(object->id,h);h=hash_value(object->layer,h);
+        const auto* object=s->object(i);h=hash_value(object->id,h);h=hash_value(object->layer,h);
         h=hash_value(object->flags,h);
         for(auto* p=const_cast<StageObject*>(object)->primitives();p->type>=0;p=p->next()){
             h=hash_value(p->animation,h);vmHash(s->object_animations[p->animation]);
@@ -1121,12 +1121,12 @@ bool write_stage_scene_fields(const Stage& s,u32* out){
     // StageResources allocates primitive VM storage before restart initializes it.
     // Its raw bytes are not readable until an instruction PC has been installed.
     if(!initialized)return true;
-    if(!s.file||!s.objects||(s.file->primitive_count>0&&!s.object_animations))return false;
+    if(!s.file||!s.object_offsets||(s.file->primitive_count>0&&!s.object_animations))return false;
     u32 objectFlags=2166136261u,primitiveDescriptors=2166136261u;
     u32 primitiveVms=2166136261u,scriptVms=2166136261u,effectVms=2166136261u;
     u32 primitiveCount=0;
     for(i32 object=0;object<s.file->object_count;++object){
-        const auto* owner=s.objects[object];if(!owner)return false;
+        const auto* owner=s.object(object);if(!owner)return false;
         objectFlags=hash_value(u32(object),objectFlags);objectFlags=hash_value(owner->id,objectFlags);
         objectFlags=hash_value(owner->layer,objectFlags);objectFlags=hash_value(owner->flags,objectFlags);
         for(auto* primitive=const_cast<StageObject*>(owner)->primitives();primitive->type>=0;

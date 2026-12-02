@@ -1,0 +1,289 @@
+{
+  "schema": "eagler-touhou/windows-native-replays/1",
+  "game": "th12",
+  "date": "2026-11-28",
+  "thresholdNs": 16670000,
+  "candidateSha256": "e7e10e2ce3e7116756a7ccb593189be59eb5172f2a43f8be9213cd11cdefc581",
+  "originalExeSha256": "d8d644d2e64957a3031b1a1399d0502e1ddaa5252d2c4e492770ad6717827628",
+  "originalDatSha256": "dca82df072ba51c4b74c3d41ea1cbdcb91f709ce7cfea23599ee52caa34f2d72",
+  "renderer": "ANGLE 2.1.27515 D3D11",
+  "swapInterval": 0,
+  "cases": [
+    {
+      "fixture": "demo2.rpy",
+      "sha256": "84928e5222fff1c6127cbc2245410fd3967cb0c9e1cd744a9f80a2ae963bd02b",
+      "mode": "uncapped",
+      "exitCode": 0,
+      "route": [
+        {
+          "stage": 1,
+          "consumed": 5477,
+          "expected": 5477
+        }
+      ],
+      "elapsedSeconds": 8.902,
+      "score": 3225190,
+      "recordedScore": 3225190,
+      "scoreMatches": true,
+      "gameplay": {
+        "samples": 5476,
+        "atOrAbove16_67ms": 0,
+        "longestSlowStreak": 0,
+        "p95Ns": 2212800,
+        "p99Ns": 2408200,
+        "maxNs": 9506100,
+        "slowest": []
+      },
+      "otherPhases": {
+        "samples": 183,
+        "atOrAbove16_67ms": 5,
+        "longestSlowStreak": 3,
+        "p95Ns": 1336300,
+        "p99Ns": 152234100,
+        "maxNs": 165948800,
+        "slowest": [
+          {
+            "tick": 5659,
+            "stage": 0,
+            "replay_frame": 0,
+            "work_ns": 165948800,
+            "present_ns": 253199,
+            "active_gameplay": 0,
+            "interval_ns": 1474700
+          },
+          {
+            "tick": 1,
+            "stage": 0,
+            "replay_frame": 0,
+            "work_ns": 152234100,
+            "present_ns": 4810700,
+            "active_gameplay": 0,
+            "interval_ns": 0
+          },
+          {
+            "tick": 182,
+            "stage": 1,
+            "replay_frame": 1,
+            "work_ns": 129479800,
+            "present_ns": 219899,
+            "active_gameplay": 0,
+            "interval_ns": 455400
+          },
+          {
+            "tick": 3,
+            "stage": 0,
+            "replay_frame": 0,
+            "work_ns": 41773500,
+            "present_ns": 258699,
+            "active_gameplay": 0,
+            "interval_ns": 17272300
+          },
+          {
+            "tick": 2,
+            "stage": 0,
+            "replay_frame": 0,
+            "work_ns": 17205100,
+            "present_ns": 275099,
+            "active_gameplay": 0,
+            "interval_ns": 152788000
+          }
+        ]
+      }
+    },
+    {
+      "fixture": "demo2.rpy",
+      "sha256": "84928e5222fff1c6127cbc2245410fd3967cb0c9e1cd744a9f80a2ae963bd02b",
+      "mode": "60 Hz",
+      "exitCode": 0,
+      "route": [
+        {
+          "stage": 1,
+          "consumed": 5477,
+          "expected": 5477
+        }
+      ],
+      "elapsedSeconds": 91.801,
+      "score": 3225190,
+      "recordedScore": 3225190,
+      "scoreMatches": true,
+      "gameplay": {
+        "samples": 5476,
+        "atOrAbove16_67ms": 1,
+        "longestSlowStreak": 1,
+        "p95Ns": 1656000,
+        "p99Ns": 2400700,
+        "maxNs": 400903100,
+        "slowest": [
+          {
+            "tick": 187,
+            "stage": 1,
+            "replay_frame": 6,
+            "work_ns": 400903100,
+            "present_ns": 400748500,
+            "active_gameplay": 1,
+            "interval_ns": 16699800
+          }
+        ]
+      },
+      "otherPhases": {
+        "samples": 183,
+        "atOrAbove16_67ms": 5,
+        "longestSlowStreak": 3,
+        "p95Ns": 545100,
+        "p99Ns": 124233500,
+        "maxNs": 216163200,
+        "slowest": [
+          {
+            "tick": 1,
+            "stage": 0,
+            "replay_frame": 0,
+            "work_ns": 216163200,
+            "present_ns": 2410299,
+            "active_gameplay": 0,
+            "interval_ns": 0
+          },
+          {
+            "tick": 5659,
+            "stage": 0,
+            "replay_frame": 0,
+            "work_ns": 124233500,
+            "present_ns": 267999,
+            "active_gameplay": 0,
+            "interval_ns": 16813900
+          },
+          {
+            "tick": 182,
+            "stage": 1,
+            "replay_frame": 1,
+            "work_ns": 115895200,
+            "present_ns": 200599,
+            "active_gameplay": 0,
+            "interval_ns": 16856000
+          },
+          {
+            "tick": 3,
+            "stage": 0,
+            "replay_frame": 0,
+            "work_ns": 42641100,
+            "present_ns": 287799,
+            "active_gameplay": 0,
+            "interval_ns": 18616800
+          },
+          {
+            "tick": 2,
+            "stage": 0,
+            "replay_frame": 0,
+            "work_ns": 18501600,
+            "present_ns": 318800,
+            "active_gameplay": 0,
+            "interval_ns": 216683800
+          }
+        ]
+      },
+      "frameInterval": {
+        "samples": 5476,
+        "atOrAbove16_67ms": 2800,
+        "longestSlowStreak": 8,
+        "p95Ns": 17747800,
+        "p99Ns": 18101000,
+        "maxNs": 400915500,
+        "slowest": [
+          {
+            "tick": 188,
+            "stage": 1,
+            "replay_frame": 7,
+            "work_ns": 2696900,
+            "present_ns": 2425500,
+            "active_gameplay": 1,
+            "interval_ns": 400915500
+          },
+          {
+            "tick": 183,
+            "stage": 1,
+            "replay_frame": 2,
+            "work_ns": 320700,
+            "present_ns": 140099,
+            "active_gameplay": 1,
+            "interval_ns": 115901800
+          },
+          {
+            "tick": 2859,
+            "stage": 1,
+            "replay_frame": 2678,
+            "work_ns": 5471600,
+            "present_ns": 4702300,
+            "active_gameplay": 1,
+            "interval_ns": 19093000
+          },
+          {
+            "tick": 3189,
+            "stage": 1,
+            "replay_frame": 3008,
+            "work_ns": 630600,
+            "present_ns": 332000,
+            "active_gameplay": 1,
+            "interval_ns": 18704700
+          },
+          {
+            "tick": 3558,
+            "stage": 1,
+            "replay_frame": 3377,
+            "work_ns": 1520100,
+            "present_ns": 800699,
+            "active_gameplay": 1,
+            "interval_ns": 18619400
+          },
+          {
+            "tick": 3847,
+            "stage": 1,
+            "replay_frame": 3666,
+            "work_ns": 678400,
+            "present_ns": 198400,
+            "active_gameplay": 1,
+            "interval_ns": 18493100
+          },
+          {
+            "tick": 2248,
+            "stage": 1,
+            "replay_frame": 2067,
+            "work_ns": 1317300,
+            "present_ns": 652900,
+            "active_gameplay": 1,
+            "interval_ns": 18450600
+          },
+          {
+            "tick": 2805,
+            "stage": 1,
+            "replay_frame": 2624,
+            "work_ns": 1034900,
+            "present_ns": 363600,
+            "active_gameplay": 1,
+            "interval_ns": 18388100
+          }
+        ]
+      }
+    }
+  ],
+  "recordedFrame3600": [
+    {
+      "run": "demo2",
+      "workNs": 431714500,
+      "presentNs": 214000
+    },
+    {
+      "run": "deferred-demo2",
+      "workNs": 1748800,
+      "presentNs": 1464999
+    },
+    {
+      "run": "demo2-paced",
+      "workNs": 187292800,
+      "presentNs": 372500
+    },
+    {
+      "run": "deferred-demo2-paced",
+      "workNs": 842100,
+      "presentNs": 280800
+    }
+  ]
+}

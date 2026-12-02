@@ -36,8 +36,10 @@ struct PlayerShot {
     i32 collided,first_collision;
     PlayerShotDefinition* definition;
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(sizeof(PlayerShot)==0x5c);
 static_assert(offsetof(PlayerShot,definition)==0x58);
+#endif
 struct PlayerOption {
     i32 active;
     u8 reserved_004[0x30];
@@ -61,8 +63,11 @@ struct DamageArea {
     i32 damage,total_damage,damage_limit,interval;
     u32 flags;
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(sizeof(DamageArea)==0x6c);
-struct PlayerShotPattern {PlayerShotDefinition* definitions;u32 reserved;};
+#endif
+struct PlayerShotPattern {u32 definitions_offset,reserved;};
+static_assert(sizeof(PlayerShotPattern)==8);
 struct PlayerCallbackTables {const u32* initialize;const u32* update;const u32* draw;const u32* hit;};
 struct PlayerProfile {
     u16 reserved_000,pattern_count;
@@ -70,13 +75,14 @@ struct PlayerProfile {
     float fast_speed,slow_speed,fast_diagonal,slow_diagonal;
     Vec3 fast_options[10],slow_options[10];
     PlayerShotPattern patterns[10];
+    PlayerShotDefinition* definitions(u32 pattern) noexcept {return reinterpret_cast<PlayerShotDefinition*>(reinterpret_cast<u8*>(this)+patterns[pattern].definitions_offset);}
     void resolve(const PlayerCallbackTables& callbacks);
 };
 struct PlayerProfileEnvironment {
     PlayerCallbackTables callbacks;
     virtual PlayerProfile* load(const char* name)=0;
 };
-static_assert(offsetof(PlayerProfile,patterns)==0x110);
+static_assert(offsetof(PlayerProfile,patterns)==0x110&&sizeof(PlayerProfile)==0x160);
 struct PlayerBounds {Vec3 minimum,maximum;};
 // Verified prefix of the original player object. Fields past the item regions
 // and the still-unidentified ranges are retained until their systems are recovered.
@@ -148,6 +154,7 @@ struct Player {
     i32 load_profile(const char* name,PlayerProfileEnvironment& environment);
     i32 draw(PlayerDrawEnvironment& environment);
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(offsetof(Player,position)==0x3c0);
 static_assert(offsetof(Player,state)==0x458);
 static_assert(offsetof(Player,shots)==0x49c);
@@ -156,6 +163,7 @@ static_assert(offsetof(Player,damage_areas)==0x350c);
 static_assert(offsetof(Player,invulnerability)==0x430c);
 static_assert(offsetof(Player,pickup_bounds)==0x4324);
 static_assert(offsetof(Player,focused)==0x4474);
+#endif
 struct PlayerCollisionEnvironment {
     bool dialogue_active;
 #ifdef TH_ENABLE_THPRAC

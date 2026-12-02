@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
-import {SharedNetplay} from '../../sdl-runtime/shared-netplay.mjs';
+import {SharedNetplay} from './netplay-runtime.mjs';
 import {SpectatorTape} from '../../sdl-runtime/spectator-tape.mjs';
 
 const source=await readFile(new URL('../../sdl-runtime/managed.mjs',import.meta.url),'utf8');

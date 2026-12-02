@@ -1,4 +1,7 @@
 #include "Localization.hpp"
+#if defined(_WIN32) && !defined(__EMSCRIPTEN__)
+#include "../sdl/RuntimePaths.hpp"
+#endif
 #include "PortTitle.hpp"
 #if PORT_TITLE == 14
 #include "SpellMenuTh14.hpp"
@@ -10,14 +13,21 @@
 #include <SDL3/SDL.h>
 #endif
 namespace th11::Localization {
-const char* Root() noexcept { return PORT_TITLE==14?"/thcrap/th14/":"/thcrap/th11/"; }
+const char* Root() noexcept {
+#if defined(_WIN32) && !defined(__EMSCRIPTEN__)
+    static const auto root=runtime::asset_path(PORT_TITLE==14?"thcrap/th14/":"thcrap/th11/");
+    return root.c_str();
+#else
+    return PORT_TITLE==14?"/thcrap/th14/":"/thcrap/th11/";
+#endif
+}
 namespace {
 // Published before boot/stage workers start; the mounted pack is immutable for this runtime.
 bool enabled=PORT_TITLE!=14;
 }
 void Initialize() noexcept {
 #if defined(TH_NATIVE_PLATFORM) && defined(TH_ENABLE_THCRAP) && PORT_TITLE == 14
-    enabled=SDL_GetPathInfo("/thcrap/th14/localization/options.json",nullptr);
+    enabled=SDL_GetPathInfo((std::string(Root())+"localization/options.json").c_str(),nullptr);
 #endif
 }
 bool Enabled() noexcept { return enabled; }

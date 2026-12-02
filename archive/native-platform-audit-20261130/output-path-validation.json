@@ -1,0 +1,720 @@
+{
+  "recordedAt": "2026-11-30T12:02:48.992090+00:00",
+  "baseCommit": "3651e5e3634fdf9d27b1b293094a7eeb8f1d567d",
+  "scope": [
+    "th08",
+    "th08-mp",
+    "th10",
+    "th10-mp",
+    "th11",
+    "th11-mp",
+    "th12",
+    "th12-mp",
+    "th13",
+    "th13-mp",
+    "th14",
+    "th14-mp",
+    "th15",
+    "th15-mp",
+    "th17",
+    "th17-mp"
+  ],
+  "sources": {
+    "ports/th08/desktop/Main.cpp": "5b99680937b6f7b90e50964fe2de0c6cacb6b8d1e124764070686e2f7fbe2f2e",
+    "ports/th10/desktop/Main.cpp": "17f720e6570caccb00ffb436e27b4f2fdc1aaadc69c9f3000b808a660493c585",
+    "ports/th10-mp/desktop/Main.cpp": "b70d6b09b947454a9d10b73480a9aa3b6d606eb40e4cfbe66cea3c7dac3676cb",
+    "ports/th11/desktop/Main.cpp": "22ba884d9a5ee7382d2146634b2184f353988909bd07b8b53e756a07de57e0c5",
+    "ports/th11-mp/desktop/Main.cpp": "c4e1f5d3cde55750a11db8bd68d49ff0c5dd81bc1448a100616a6dec223778a2",
+    "ports/th13/desktop/Main.cpp": "000ad6ba1944d4560441a2dc154a6f335682373f1f37409e0dbeaf55f99fad44",
+    "ports/th13-mp/desktop/Main.cpp": "fea741fcc5199d19bd28d2bd1b490972e4d2b343c7f5502e19a509804b1c7e33",
+    "ports/th14/desktop/Main.cpp": "58971e38966234293ee01c85d81bbece06abba08586ded2a96b262e39f60efa8",
+    "ports/th14-mp/desktop/Main.cpp": "66d657e1ab7960a04f51339033a9a0f3b1e31bc2b98e5ad50310f0d56b3962a0",
+    "ports/th15/desktop/Main.cpp": "1241a0d598c6a731a4578d986a4461458ce76070ed2e4ccce681a0ee283a3492",
+    "ports/th15-mp/desktop/Main.cpp": "121f6a346942ceae2a3cff95dbf7c16ecd7b3a19207efc75424769ce946cfb3b",
+    "ports/th17/desktop/Main.cpp": "7584d791b3e157a7379b987c989c3953c09ea70b99720d27c1a17e03ffa8920c",
+    "ports/th17-mp/desktop/Main.cpp": "17569088afd054aa8bba39435a455727dc83f43b8c5488a316de034d17df9ce7",
+    "ports/th12/portable/sdl/DesktopReplay.cpp": "6e8f3534e3e0acf5d88551937f972b83a874471679153108418336f76c084017",
+    "ports/th12-mp/portable/sdl/DesktopRoom.cpp": "f8f8a1d29af480ef2c30e4bf8f29b0f34b6d95ddfef21397b59bd01ccd9d18ec",
+    "ports/th12-mp/portable/sdl/Platform.cpp": "a36c1481ce0319c57e8eefa23e117de44e0dfd29aad0541be5b709445c49757e",
+    "ports/th12-mp/portable/sdl/Platform.hpp": "7cd52b5f43d2d5ef19c2432c091f92d2fe305c6d5deadd5176a29314c0454ead",
+    "ports/th11/web/cpp/sdl/Application.cpp": "558559f8ab0a76b1e3df3cf49b4589c3b2843464b01dfeaf946e5e5877929c4f",
+    "ports/th11-mp/web/cpp/sdl/Application.cpp": "fab73646cd458263dd36b56eeac4888e3fb77d35cfd6ef64158513abf1eeaf53",
+    "common/include/eagler/io/OutputPath.hpp": "3c2364264c9efa0573a49680dcd4b8974775c3152e8a265c8130a3be13a529f7",
+    "common/tests/output-path-test.cpp": "fd020eea799d948ce4082f2e30d37cfb387d9743d150a6f8b5c70a17f55f1c83",
+    "common/tests/CMakeLists.txt": "4ef21bcb40b5992463f6c26e29793de3f40c0817da5f769125bd14c79ee4f99f",
+    "ports/th13/CMakeLists.txt": "4804acd0832aad31ef90c7f082789f9fd2bbc6f966929c5e6d59a8f54a6d6d9e",
+    "ports/th13-mp/CMakeLists.txt": "9c3b039ccc9862693e931d2dab102a54175415dab89be2d0f2f69bff56fc8978"
+  },
+  "windowsCli": [
+    {
+      "game": "th14",
+      "case": "same",
+      "exitCode": 2,
+      "originalReplayUnchanged": true,
+      "inputCopyUnchanged": true,
+      "reportedInputConflict": true,
+      "executableSha256": "195b965ae3fd13e95c133ad416e56429c0b76097a8ad16f9c12cbbb6c0f9f4bd",
+      "inputSha256": "2fc20b3a257762c21246126ede18736d7ec8c9980edb48f16af0a3b2b0778b8c"
+    },
+    {
+      "game": "th14",
+      "case": "relative",
+      "exitCode": 2,
+      "originalReplayUnchanged": true,
+      "inputCopyUnchanged": true,
+      "reportedInputConflict": true,
+      "executableSha256": "195b965ae3fd13e95c133ad416e56429c0b76097a8ad16f9c12cbbb6c0f9f4bd",
+      "inputSha256": "2fc20b3a257762c21246126ede18736d7ec8c9980edb48f16af0a3b2b0778b8c"
+    },
+    {
+      "game": "th14",
+      "case": "hard-link",
+      "exitCode": 2,
+      "originalReplayUnchanged": true,
+      "inputCopyUnchanged": true,
+      "reportedInputConflict": true,
+      "executableSha256": "195b965ae3fd13e95c133ad416e56429c0b76097a8ad16f9c12cbbb6c0f9f4bd",
+      "inputSha256": "2fc20b3a257762c21246126ede18736d7ec8c9980edb48f16af0a3b2b0778b8c"
+    },
+    {
+      "game": "th14",
+      "case": "junction",
+      "exitCode": 2,
+      "originalReplayUnchanged": true,
+      "inputCopyUnchanged": true,
+      "reportedInputConflict": true,
+      "executableSha256": "195b965ae3fd13e95c133ad416e56429c0b76097a8ad16f9c12cbbb6c0f9f4bd",
+      "inputSha256": "2fc20b3a257762c21246126ede18736d7ec8c9980edb48f16af0a3b2b0778b8c"
+    },
+    {
+      "game": "th14",
+      "case": "case-fold",
+      "exitCode": 2,
+      "originalReplayUnchanged": true,
+      "inputCopyUnchanged": true,
+      "reportedInputConflict": true,
+      "executableSha256": "195b965ae3fd13e95c133ad416e56429c0b76097a8ad16f9c12cbbb6c0f9f4bd",
+      "inputSha256": "2fc20b3a257762c21246126ede18736d7ec8c9980edb48f16af0a3b2b0778b8c"
+    },
+    {
+      "game": "th14",
+      "case": "separate",
+      "exitCode": 0,
+      "originalReplayUnchanged": true,
+      "inputCopyUnchanged": true,
+      "reportedInputConflict": false,
+      "executableSha256": "195b965ae3fd13e95c133ad416e56429c0b76097a8ad16f9c12cbbb6c0f9f4bd",
+      "inputSha256": "2fc20b3a257762c21246126ede18736d7ec8c9980edb48f16af0a3b2b0778b8c"
+    },
+    {
+      "game": "th14",
+      "case": "write-error",
+      "exitCode": 1,
+      "originalReplayUnchanged": true,
+      "inputCopyUnchanged": true,
+      "reportedInputConflict": false,
+      "executableSha256": "195b965ae3fd13e95c133ad416e56429c0b76097a8ad16f9c12cbbb6c0f9f4bd",
+      "inputSha256": "2fc20b3a257762c21246126ede18736d7ec8c9980edb48f16af0a3b2b0778b8c"
+    },
+    {
+      "game": "th12",
+      "case": "same",
+      "exitCode": 1,
+      "originalReplayUnchanged": true,
+      "inputCopyUnchanged": true,
+      "reportedInputConflict": true,
+      "executableSha256": "afe69db0137c39f0115ad0273c0be511860de0e00726e8ac94c2a848712856c5",
+      "inputSha256": "84928e5222fff1c6127cbc2245410fd3967cb0c9e1cd744a9f80a2ae963bd02b"
+    },
+    {
+      "game": "th12",
+      "case": "relative",
+      "exitCode": 1,
+      "originalReplayUnchanged": true,
+      "inputCopyUnchanged": true,
+      "reportedInputConflict": true,
+      "executableSha256": "afe69db0137c39f0115ad0273c0be511860de0e00726e8ac94c2a848712856c5",
+      "inputSha256": "84928e5222fff1c6127cbc2245410fd3967cb0c9e1cd744a9f80a2ae963bd02b"
+    },
+    {
+      "game": "th12",
+      "case": "hard-link",
+      "exitCode": 1,
+      "originalReplayUnchanged": true,
+      "inputCopyUnchanged": true,
+      "reportedInputConflict": true,
+      "executableSha256": "afe69db0137c39f0115ad0273c0be511860de0e00726e8ac94c2a848712856c5",
+      "inputSha256": "84928e5222fff1c6127cbc2245410fd3967cb0c9e1cd744a9f80a2ae963bd02b"
+    },
+    {
+      "game": "th12",
+      "case": "junction",
+      "exitCode": 1,
+      "originalReplayUnchanged": true,
+      "inputCopyUnchanged": true,
+      "reportedInputConflict": true,
+      "executableSha256": "afe69db0137c39f0115ad0273c0be511860de0e00726e8ac94c2a848712856c5",
+      "inputSha256": "84928e5222fff1c6127cbc2245410fd3967cb0c9e1cd744a9f80a2ae963bd02b"
+    },
+    {
+      "game": "th12",
+      "case": "case-fold",
+      "exitCode": 1,
+      "originalReplayUnchanged": true,
+      "inputCopyUnchanged": true,
+      "reportedInputConflict": true,
+      "executableSha256": "afe69db0137c39f0115ad0273c0be511860de0e00726e8ac94c2a848712856c5",
+      "inputSha256": "84928e5222fff1c6127cbc2245410fd3967cb0c9e1cd744a9f80a2ae963bd02b"
+    },
+    {
+      "game": "th12",
+      "case": "separate",
+      "exitCode": 0,
+      "originalReplayUnchanged": true,
+      "inputCopyUnchanged": true,
+      "reportedInputConflict": false,
+      "executableSha256": "afe69db0137c39f0115ad0273c0be511860de0e00726e8ac94c2a848712856c5",
+      "inputSha256": "84928e5222fff1c6127cbc2245410fd3967cb0c9e1cd744a9f80a2ae963bd02b"
+    },
+    {
+      "game": "th12",
+      "case": "write-error",
+      "exitCode": 1,
+      "originalReplayUnchanged": true,
+      "inputCopyUnchanged": true,
+      "reportedInputConflict": false,
+      "executableSha256": "afe69db0137c39f0115ad0273c0be511860de0e00726e8ac94c2a848712856c5",
+      "inputSha256": "84928e5222fff1c6127cbc2245410fd3967cb0c9e1cd744a9f80a2ae963bd02b"
+    }
+  ],
+  "linuxCli": [
+    {
+      "platform": "linux",
+      "game": "th12",
+      "case": "same",
+      "exitCode": 1,
+      "inputSha256": "84928e5222fff1c6127cbc2245410fd3967cb0c9e1cd744a9f80a2ae963bd02b",
+      "inputCopyUnchanged": true,
+      "originalReplayUnchanged": true,
+      "reportedInputConflict": true,
+      "executableSha256": "3039bd677262047f3c2500c43337bc700c808095b08f18028b6086601e00f17a"
+    },
+    {
+      "platform": "linux",
+      "game": "th12",
+      "case": "relative",
+      "exitCode": 1,
+      "inputSha256": "84928e5222fff1c6127cbc2245410fd3967cb0c9e1cd744a9f80a2ae963bd02b",
+      "inputCopyUnchanged": true,
+      "originalReplayUnchanged": true,
+      "reportedInputConflict": true,
+      "executableSha256": "3039bd677262047f3c2500c43337bc700c808095b08f18028b6086601e00f17a"
+    },
+    {
+      "platform": "linux",
+      "game": "th12",
+      "case": "hard-link",
+      "exitCode": 1,
+      "inputSha256": "84928e5222fff1c6127cbc2245410fd3967cb0c9e1cd744a9f80a2ae963bd02b",
+      "inputCopyUnchanged": true,
+      "originalReplayUnchanged": true,
+      "reportedInputConflict": true,
+      "executableSha256": "3039bd677262047f3c2500c43337bc700c808095b08f18028b6086601e00f17a"
+    },
+    {
+      "platform": "linux",
+      "game": "th12",
+      "case": "symlink",
+      "exitCode": 1,
+      "inputSha256": "84928e5222fff1c6127cbc2245410fd3967cb0c9e1cd744a9f80a2ae963bd02b",
+      "inputCopyUnchanged": true,
+      "originalReplayUnchanged": true,
+      "reportedInputConflict": true,
+      "executableSha256": "3039bd677262047f3c2500c43337bc700c808095b08f18028b6086601e00f17a"
+    }
+  ],
+  "commonFileIdentityTests": {
+    "windowsX64": "passed; symbolic-link fixture unavailable",
+    "windowsX86": "passed; symbolic-link fixture unavailable",
+    "linuxX64": "passed including symbolic link"
+  },
+  "replayMarkers": {
+    "th12-separate": [
+      "replay stage=1 consumed=5477 expected=5477",
+      "replay complete score=3225190 recorded_score=3225190 seconds=14.607"
+    ],
+    "th12-csv": {
+      "rows": 5660,
+      "sha256": "fdff89298a274be65a6cae22ae291ec7d741d324fa4ff8263f4efb25f288969c",
+      "first": {
+        "tick": "1",
+        "stage": "0",
+        "replay_frame": "0",
+        "work_ns": "22124600",
+        "present_ns": "3958300",
+        "active_gameplay": "0",
+        "interval_ns": "0",
+        "score_stored": "0"
+      },
+      "last": {
+        "tick": "5660",
+        "stage": "0",
+        "replay_frame": "0",
+        "work_ns": "11675800",
+        "present_ns": "812900",
+        "active_gameplay": "0",
+        "interval_ns": "4142200",
+        "score_stored": "0"
+      }
+    },
+    "th12-write-error": [
+      "replay stage=1 consumed=5477 expected=5477",
+      "replay complete score=3225190 recorded_score=3225190 seconds=15.019",
+      "Cannot write replay frame times"
+    ],
+    "th14-separate": [
+      "TH14_REPLAY_END stage=1 frame=5773 expected=5773 consumed=5772 score=2347260 steps=5831 complete=1"
+    ],
+    "th14-csv": {
+      "rows": 5831,
+      "sha256": "4ebc12c0fbb6dec33792726269fc0a44a1c2dc9c3e19e6d9f73086438f6a4ac2",
+      "first": {
+        "stage": "1",
+        "cursor": "0",
+        "score": "0",
+        "elapsed_ns": "4431762900",
+        "work_ns": "7375400",
+        "active_gameplay": "0",
+        "update_draw_ns": "2787700",
+        "present_ns": "2137700",
+        "audio_ns": "2446800"
+      },
+      "last": {
+        "stage": "1",
+        "cursor": "5772",
+        "score": "2347260",
+        "elapsed_ns": "20822209400",
+        "work_ns": "4306200",
+        "active_gameplay": "0",
+        "update_draw_ns": "3820200",
+        "present_ns": "482200",
+        "audio_ns": "2000"
+      }
+    },
+    "th14-write-error": [
+      "TH14_REPLAY_END stage=1 frame=5773 expected=5773 consumed=5772 score=2347260 steps=5833 complete=1",
+      "Cannot write frame timing CSV"
+    ]
+  },
+  "limitations": [
+    "Linux th12 final output failure is verified with /dev/full. Platform-specific final-write failures on other targets remain in the architecture acceptance matrix.",
+    "Full gameplay/room regression for every target remains in the architecture acceptance matrix"
+  ],
+  "driverSha256": {
+    "check-cli-outputs.py": "ae18984dd27bef983570b8c14529f6ffcd5827d5e09734bd2335485f985cf393",
+    "check-linux-cli.py": "be88c8e9ce37930f11f5f432ad6615b15817431322b9849753c9b4e726045854",
+    "check-native-aliases.py": "ffcfb804bd6e5f676ae983ca08e00f6ff4abcb24e944c62e961c9509168798f5"
+  },
+  "mainAlignment": {
+    "previousCommit": "3651e5e3634fdf9d27b1b293094a7eeb8f1d567d",
+    "currentCommit": "20b8d4be26bf7c0233281de85083bb053170947d",
+    "upstreamChanges": [
+      "launcher/app/components/launcher/PrivateMessages.tsx",
+      "launcher/app/components/launcher/message-center.css"
+    ],
+    "validatedSourcesUnchanged": true
+  },
+  "allTargetArgumentValidation": {
+    "fixture": "A copy of th14 demo2.rpy; argument validation rejects the file alias before replay format or resources are loaded",
+    "results": [
+      {
+        "game": "th08",
+        "case": "same",
+        "exitCode": 2,
+        "reportedInputConflict": true,
+        "inputUnchanged": true,
+        "originalUnchanged": true,
+        "executableSha256": "0d7a4e9aed465d7773858069149bb7ca72f7811c60c713fe23716f9a2a8d9cd8"
+      },
+      {
+        "game": "th08",
+        "case": "hard-link",
+        "exitCode": 2,
+        "reportedInputConflict": true,
+        "inputUnchanged": true,
+        "originalUnchanged": true,
+        "executableSha256": "0d7a4e9aed465d7773858069149bb7ca72f7811c60c713fe23716f9a2a8d9cd8"
+      },
+      {
+        "game": "th08-mp",
+        "case": "same",
+        "exitCode": 2,
+        "reportedInputConflict": true,
+        "inputUnchanged": true,
+        "originalUnchanged": true,
+        "executableSha256": "fe884c7a0599b20ca00c218d49019bdb68593ff3f7549bbe3123948f61c18f33"
+      },
+      {
+        "game": "th08-mp",
+        "case": "hard-link",
+        "exitCode": 2,
+        "reportedInputConflict": true,
+        "inputUnchanged": true,
+        "originalUnchanged": true,
+        "executableSha256": "fe884c7a0599b20ca00c218d49019bdb68593ff3f7549bbe3123948f61c18f33"
+      },
+      {
+        "game": "th10",
+        "case": "same",
+        "exitCode": 2,
+        "reportedInputConflict": true,
+        "inputUnchanged": true,
+        "originalUnchanged": true,
+        "executableSha256": "01a87c4d8f223e22a7311bfce8546131197404efaf7f3c27c3c7f05841568075"
+      },
+      {
+        "game": "th10",
+        "case": "hard-link",
+        "exitCode": 2,
+        "reportedInputConflict": true,
+        "inputUnchanged": true,
+        "originalUnchanged": true,
+        "executableSha256": "01a87c4d8f223e22a7311bfce8546131197404efaf7f3c27c3c7f05841568075"
+      },
+      {
+        "game": "th10-mp",
+        "case": "same",
+        "exitCode": 2,
+        "reportedInputConflict": true,
+        "inputUnchanged": true,
+        "originalUnchanged": true,
+        "executableSha256": "c916fc28c8e5842606c46fd333a34c626391ed87d375c02e73fa60fb77bd87bd"
+      },
+      {
+        "game": "th10-mp",
+        "case": "hard-link",
+        "exitCode": 2,
+        "reportedInputConflict": true,
+        "inputUnchanged": true,
+        "originalUnchanged": true,
+        "executableSha256": "c916fc28c8e5842606c46fd333a34c626391ed87d375c02e73fa60fb77bd87bd"
+      },
+      {
+        "game": "th11",
+        "case": "same",
+        "exitCode": 2,
+        "reportedInputConflict": true,
+        "inputUnchanged": true,
+        "originalUnchanged": true,
+        "executableSha256": "bf6d95b3e91cdcd5f54efe6b37ce31105d414494b2b02bd57b09fc1bb5c5d584"
+      },
+      {
+        "game": "th11",
+        "case": "hard-link",
+        "exitCode": 2,
+        "reportedInputConflict": true,
+        "inputUnchanged": true,
+        "originalUnchanged": true,
+        "executableSha256": "bf6d95b3e91cdcd5f54efe6b37ce31105d414494b2b02bd57b09fc1bb5c5d584"
+      },
+      {
+        "game": "th11-mp",
+        "case": "same",
+        "exitCode": 2,
+        "reportedInputConflict": true,
+        "inputUnchanged": true,
+        "originalUnchanged": true,
+        "executableSha256": "e55a2754970f44eb3eafdb3cafe344f53122cd96d7f8791e6dd1fe2401c0ea14"
+      },
+      {
+        "game": "th11-mp",
+        "case": "hard-link",
+        "exitCode": 2,
+        "reportedInputConflict": true,
+        "inputUnchanged": true,
+        "originalUnchanged": true,
+        "executableSha256": "e55a2754970f44eb3eafdb3cafe344f53122cd96d7f8791e6dd1fe2401c0ea14"
+      },
+      {
+        "game": "th12",
+        "case": "same",
+        "exitCode": 1,
+        "reportedInputConflict": true,
+        "inputUnchanged": true,
+        "originalUnchanged": true,
+        "executableSha256": "afe69db0137c39f0115ad0273c0be511860de0e00726e8ac94c2a848712856c5"
+      },
+      {
+        "game": "th12",
+        "case": "hard-link",
+        "exitCode": 1,
+        "reportedInputConflict": true,
+        "inputUnchanged": true,
+        "originalUnchanged": true,
+        "executableSha256": "afe69db0137c39f0115ad0273c0be511860de0e00726e8ac94c2a848712856c5"
+      },
+      {
+        "game": "th12-mp",
+        "case": "same",
+        "exitCode": 1,
+        "reportedInputConflict": true,
+        "inputUnchanged": true,
+        "originalUnchanged": true,
+        "executableSha256": "d76d4bd29f71cf3c6c740e7c11cd1e57894e7d888566a9d9e8e60c35dcd90a35"
+      },
+      {
+        "game": "th12-mp",
+        "case": "hard-link",
+        "exitCode": 1,
+        "reportedInputConflict": true,
+        "inputUnchanged": true,
+        "originalUnchanged": true,
+        "executableSha256": "d76d4bd29f71cf3c6c740e7c11cd1e57894e7d888566a9d9e8e60c35dcd90a35"
+      },
+      {
+        "game": "th13",
+        "case": "same",
+        "exitCode": 1,
+        "reportedInputConflict": true,
+        "inputUnchanged": true,
+        "originalUnchanged": true,
+        "executableSha256": "377dca8c888dce573c5f121306840f36770ac2480851f3c0f3b2f3b1840edd9b"
+      },
+      {
+        "game": "th13",
+        "case": "hard-link",
+        "exitCode": 1,
+        "reportedInputConflict": true,
+        "inputUnchanged": true,
+        "originalUnchanged": true,
+        "executableSha256": "377dca8c888dce573c5f121306840f36770ac2480851f3c0f3b2f3b1840edd9b"
+      },
+      {
+        "game": "th13-mp",
+        "case": "same",
+        "exitCode": 2,
+        "reportedInputConflict": true,
+        "inputUnchanged": true,
+        "originalUnchanged": true,
+        "executableSha256": "8637b81944df9f27e2ba87198d2237c5522f0e16d1bdbb769cfab852b591fee8"
+      },
+      {
+        "game": "th13-mp",
+        "case": "hard-link",
+        "exitCode": 2,
+        "reportedInputConflict": true,
+        "inputUnchanged": true,
+        "originalUnchanged": true,
+        "executableSha256": "8637b81944df9f27e2ba87198d2237c5522f0e16d1bdbb769cfab852b591fee8"
+      },
+      {
+        "game": "th14",
+        "case": "same",
+        "exitCode": 2,
+        "reportedInputConflict": true,
+        "inputUnchanged": true,
+        "originalUnchanged": true,
+        "executableSha256": "195b965ae3fd13e95c133ad416e56429c0b76097a8ad16f9c12cbbb6c0f9f4bd"
+      },
+      {
+        "game": "th14",
+        "case": "hard-link",
+        "exitCode": 2,
+        "reportedInputConflict": true,
+        "inputUnchanged": true,
+        "originalUnchanged": true,
+        "executableSha256": "195b965ae3fd13e95c133ad416e56429c0b76097a8ad16f9c12cbbb6c0f9f4bd"
+      },
+      {
+        "game": "th14-mp",
+        "case": "same",
+        "exitCode": 2,
+        "reportedInputConflict": true,
+        "inputUnchanged": true,
+        "originalUnchanged": true,
+        "executableSha256": "23d814cc39da5a41fead40c087ca55bf55b4efc02d134ee1952cd1e848005cf4"
+      },
+      {
+        "game": "th14-mp",
+        "case": "hard-link",
+        "exitCode": 2,
+        "reportedInputConflict": true,
+        "inputUnchanged": true,
+        "originalUnchanged": true,
+        "executableSha256": "23d814cc39da5a41fead40c087ca55bf55b4efc02d134ee1952cd1e848005cf4"
+      },
+      {
+        "game": "th15",
+        "case": "same",
+        "exitCode": 2,
+        "reportedInputConflict": true,
+        "inputUnchanged": true,
+        "originalUnchanged": true,
+        "executableSha256": "fcd395e74cdbc95a643602fa8256e4437eb06560893b9f0e70c0f775dc594538"
+      },
+      {
+        "game": "th15",
+        "case": "hard-link",
+        "exitCode": 2,
+        "reportedInputConflict": true,
+        "inputUnchanged": true,
+        "originalUnchanged": true,
+        "executableSha256": "fcd395e74cdbc95a643602fa8256e4437eb06560893b9f0e70c0f775dc594538"
+      },
+      {
+        "game": "th15-mp",
+        "case": "same",
+        "exitCode": 2,
+        "reportedInputConflict": true,
+        "inputUnchanged": true,
+        "originalUnchanged": true,
+        "executableSha256": "af119753e8ac9efd3e0c08e23022ada4bf1689951d7855bab3ec5ed511341462"
+      },
+      {
+        "game": "th15-mp",
+        "case": "hard-link",
+        "exitCode": 2,
+        "reportedInputConflict": true,
+        "inputUnchanged": true,
+        "originalUnchanged": true,
+        "executableSha256": "af119753e8ac9efd3e0c08e23022ada4bf1689951d7855bab3ec5ed511341462"
+      },
+      {
+        "game": "th17",
+        "case": "same",
+        "exitCode": 2,
+        "reportedInputConflict": true,
+        "inputUnchanged": true,
+        "originalUnchanged": true,
+        "executableSha256": "4a96d5fe7b60c299b86ad78676c7a125a13389adbb343d71b9573af09b32358e"
+      },
+      {
+        "game": "th17",
+        "case": "hard-link",
+        "exitCode": 2,
+        "reportedInputConflict": true,
+        "inputUnchanged": true,
+        "originalUnchanged": true,
+        "executableSha256": "4a96d5fe7b60c299b86ad78676c7a125a13389adbb343d71b9573af09b32358e"
+      },
+      {
+        "game": "th17-mp",
+        "case": "same",
+        "exitCode": 2,
+        "reportedInputConflict": true,
+        "inputUnchanged": true,
+        "originalUnchanged": true,
+        "executableSha256": "11d4941abbd04771ec690c128284b9cf6fdce8442c75c54cfc14edff84108929"
+      },
+      {
+        "game": "th17-mp",
+        "case": "hard-link",
+        "exitCode": 2,
+        "reportedInputConflict": true,
+        "inputUnchanged": true,
+        "originalUnchanged": true,
+        "executableSha256": "11d4941abbd04771ec690c128284b9cf6fdce8442c75c54cfc14edff84108929"
+      }
+    ]
+  },
+  "nativeBuilds": [
+    {
+      "game": "th08",
+      "exitCode": 0,
+      "executableSha256": "0d7a4e9aed465d7773858069149bb7ca72f7811c60c713fe23716f9a2a8d9cd8"
+    },
+    {
+      "game": "th08-mp",
+      "exitCode": 0,
+      "executableSha256": "fe884c7a0599b20ca00c218d49019bdb68593ff3f7549bbe3123948f61c18f33"
+    },
+    {
+      "game": "th10",
+      "exitCode": 0,
+      "executableSha256": "01a87c4d8f223e22a7311bfce8546131197404efaf7f3c27c3c7f05841568075"
+    },
+    {
+      "game": "th10-mp",
+      "exitCode": 0,
+      "executableSha256": "c916fc28c8e5842606c46fd333a34c626391ed87d375c02e73fa60fb77bd87bd"
+    },
+    {
+      "game": "th11",
+      "exitCode": 0,
+      "executableSha256": "bf6d95b3e91cdcd5f54efe6b37ce31105d414494b2b02bd57b09fc1bb5c5d584"
+    },
+    {
+      "game": "th11-mp",
+      "exitCode": 0,
+      "executableSha256": "e55a2754970f44eb3eafdb3cafe344f53122cd96d7f8791e6dd1fe2401c0ea14"
+    },
+    {
+      "game": "th12",
+      "exitCode": 0,
+      "executableSha256": "afe69db0137c39f0115ad0273c0be511860de0e00726e8ac94c2a848712856c5"
+    },
+    {
+      "game": "th12-mp",
+      "exitCode": 0,
+      "executableSha256": "d76d4bd29f71cf3c6c740e7c11cd1e57894e7d888566a9d9e8e60c35dcd90a35"
+    },
+    {
+      "game": "th13",
+      "exitCode": 0,
+      "executableSha256": "377dca8c888dce573c5f121306840f36770ac2480851f3c0f3b2f3b1840edd9b"
+    },
+    {
+      "game": "th13-mp",
+      "exitCode": 0,
+      "executableSha256": "8637b81944df9f27e2ba87198d2237c5522f0e16d1bdbb769cfab852b591fee8"
+    },
+    {
+      "game": "th14",
+      "exitCode": 0,
+      "executableSha256": "195b965ae3fd13e95c133ad416e56429c0b76097a8ad16f9c12cbbb6c0f9f4bd"
+    },
+    {
+      "game": "th14-mp",
+      "exitCode": 0,
+      "executableSha256": "23d814cc39da5a41fead40c087ca55bf55b4efc02d134ee1952cd1e848005cf4"
+    },
+    {
+      "game": "th15",
+      "exitCode": 0,
+      "executableSha256": "fcd395e74cdbc95a643602fa8256e4437eb06560893b9f0e70c0f775dc594538"
+    },
+    {
+      "game": "th15-mp",
+      "exitCode": 0,
+      "executableSha256": "af119753e8ac9efd3e0c08e23022ada4bf1689951d7855bab3ec5ed511341462"
+    },
+    {
+      "game": "th17",
+      "exitCode": 0,
+      "executableSha256": "4a96d5fe7b60c299b86ad78676c7a125a13389adbb343d71b9573af09b32358e"
+    },
+    {
+      "game": "th17-mp",
+      "exitCode": 0,
+      "executableSha256": "11d4941abbd04771ec690c128284b9cf6fdce8442c75c54cfc14edff84108929"
+    }
+  ],
+  "linuxFinalWriteFailure": {
+    "platform": "linux",
+    "game": "th12",
+    "case": "final output write to /dev/full",
+    "exitCode": 1,
+    "executableSha256": "3039bd677262047f3c2500c43337bc700c808095b08f18028b6086601e00f17a",
+    "inputSha256": "84928e5222fff1c6127cbc2245410fd3967cb0c9e1cd744a9f80a2ae963bd02b",
+    "inputUnchanged": true,
+    "markers": [
+      "TH12 SDL3: data /var/tmp/eagler-native-platform-20261130/inputs/data; saves /var/tmp/eagler-native-platform-20261130/check-output/final-write-error/save",
+      "SDL GL swap interval: 0",
+      "replay stage=1 consumed=5477 expected=5477",
+      "replay complete score=3225190 recorded_score=3225190 seconds=688.645",
+      "Cannot write replay frame times"
+    ],
+    "driverSha256": "3aa2a5d8ad26d08e134e28439b79a2035ee5900f1fc2e2176dfc3b4a0c13a37c",
+    "environment": "SDL offscreen, Mesa llvmpipe with one worker, SDL dummy audio, uncapped actual replay entry"
+  }
+}

@@ -41,8 +41,8 @@ i32 Backgrounds::draw(Stage& stage,bool foreground){
     Stage copy=stage;copy.camera=presentation_camera(stage);
     for(u32 i=0;i<8;++i)engine.present(copy.script_animations[i],stage.script_animations[i]);
     std::vector<AnmVm> animations;const i32 count=stage.file?stage.file->primitive_count:0;if(stage.object_animations&&count>0){animations.assign(stage.object_animations,stage.object_animations+count);for(i32 i=0;i<count;++i)engine.present(animations[i],stage.object_animations[i]);copy.object_animations=animations.data();}
-    std::vector<u8> flags;if(stage.file&&stage.objects&&stage.file->object_count>0){flags.resize(stage.file->object_count);for(i32 i=0;i<stage.file->object_count;++i)flags[i]=stage.objects[i]->flags;}
-    StageRenderer renderer{copy,draw};const i32 result=foreground?renderer.draw_foreground():renderer.draw_background();for(i32 i=0;i<i32(flags.size());++i)stage.objects[i]->flags=flags[i];return result;
+    std::vector<u8> flags;if(stage.file&&stage.object_offsets&&stage.file->object_count>0){flags.resize(stage.file->object_count);for(i32 i=0;i<stage.file->object_count;++i)flags[i]=stage.object(i)->flags;}
+    StageRenderer renderer{copy,draw};const i32 result=foreground?renderer.draw_foreground():renderer.draw_background();for(i32 i=0;i<i32(flags.size());++i)stage.object(i)->flags=flags[i];return result;
 }
 #ifndef TH_NATIVE_PLATFORM
 bool Backgrounds::invoke(CallbackToken token,void* object,i32& result){auto& stage=*static_cast<Stage*>(object);if(token==update_callback){result=update(stage);return true;}if(token==background_callback||token==foreground_callback){result=draw(stage,token==foreground_callback);return true;}return false;}

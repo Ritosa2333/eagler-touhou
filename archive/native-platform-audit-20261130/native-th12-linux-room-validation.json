@@ -1,0 +1,223 @@
+{
+  "date": "2026-12-01",
+  "mainCommit": "01c44403ee81190cf7848e137d893a81dcf5cc05",
+  "change": "Generalize the existing native-room CMake branch from Windows to non-Web, non-Switch SDL hosts. Existing game, replay, native transport and spectator implementations are reused.",
+  "sourceSha256": {
+    "ports/th12-mp/CMakeLists.txt": "e8e6ba7ff9e84a66dd31793ba49f8cfbde23523744344b73cf481f9c45e30023",
+    "ports/th12-mp/portable/sdl/Host.cmake": "cf1eeed32de3c640d62e4522f0c195b1374c8930d187f2669711233c38a265b1",
+    "ports/th12-mp/portable/sdl/Application.cpp": "4cc22d020f428de35a142da83f075b870b9295dfa26f6697f7b1ccb7c85c9c66",
+    "ports/th12-mp/portable/sdl/DesktopRoom.cpp": "f8f8a1d29af480ef2c30e4bf8f29b0f34b6d95ddfef21397b59bd01ccd9d18ec",
+    "ports/th12-mp/src/multiplayer/SessionSetup.cpp": "fe46dc37f3331f9aae528ab0b8ec0e459f130e25e26a0f403f7384f68dd0d31e",
+    "ports/th12-mp/src/multiplayer/NetplayRuntime.cpp": "7d141ce207c30e7885c6ac593b6c6fc56ee62addb6f35145d37f533d92ba85ad",
+    "ports/th12-mp/src/multiplayer.mjs": "359ee0cdf71581721cebe792cdc8f34c08561a14b793d3f1af9932388350bbea",
+    "common/CMakeLists.txt": "a10fe67e553c6d9ba52d1f3b2db8844e0a47d4cb46a10d89b775d2ca6e193396",
+    "common/src/netplay/NativeRoomTransport.cpp": "84ae6b706fd8cbbeb6f5d6e518f5db427f5e757943272d9a96d011f0edd216e5",
+    "common/src/netplay/NativeStagePeerTransport.cpp": "20dac78269b4370e4962f1e417dba29ac419891adb50c7bf4f7e915d7049ec08"
+  },
+  "verifiedCurrentBuildSourceFiles": 940,
+  "linuxSourceBinding": {
+    "verifiedSourceFiles": 1465,
+    "sourceManifestSha256": "f7b0895b8448a918ac4d157d3eca524a38baa35f3576cb1d7faed5d331c81c0b",
+    "nativeRoomCompileDefinitions": {
+      "src/multiplayer/NetplayRuntime.cpp": true,
+      "portable/sdl/DesktopRoom.cpp": true,
+      "portable/sdl/Application.cpp": true
+    }
+  },
+  "linuxBuild": {
+    "exitCode": 0,
+    "sourceTarSha256": "f50e6c034fdbfae27e26b3d6137db6dac353013863542f83fd5da4a40dbc2b1f",
+    "configureCommand": [
+      "/var/tmp/eagler-native-platform-20261130/deps/usr/bin/cmake",
+      "-S",
+      "/var/tmp/eagler-native-platform-20261130/check-th12-room/src/ports/th12-mp",
+      "-B",
+      "/var/tmp/eagler-native-platform-20261130/check-th12-room/build",
+      "-G",
+      "Ninja",
+      "-DCMAKE_BUILD_TYPE=Release",
+      "-DCMAKE_MAKE_PROGRAM=/var/tmp/eagler-native-platform-20261130/deps/usr/bin/ninja",
+      "-DCMAKE_TOOLCHAIN_FILE=/var/tmp/eagler-native-platform-20261130/check-peer-close/toolchain.cmake",
+      "-DCMAKE_PREFIX_PATH=/var/tmp/eagler-native-platform-20261130/deps/usr;/var/tmp/eagler-native-platform-20261130/check-peer-close/deps/usr",
+      "-DSDL3_DIR=/var/tmp/eagler-native-platform-20261130/deps/usr/lib/x86_64-linux-gnu/cmake/SDL3",
+      "-DFREETYPE_INCLUDE_DIR_freetype2=/var/tmp/eagler-native-platform-20261130/deps/usr/include/freetype2",
+      "-DFREETYPE_INCLUDE_DIR_ft2build=/var/tmp/eagler-native-platform-20261130/deps/usr/include/freetype2",
+      "-DFREETYPE_LIBRARY_RELEASE=/var/tmp/eagler-native-platform-20261130/deps/usr/lib/x86_64-linux-gnu/libfreetype.so",
+      "-DTH12_BUILD_SDL_HOST=ON",
+      "-DTH12_ENABLE_THPRAC=OFF",
+      "-DBUILD_TESTING=ON",
+      "-DTH12_LIBDATACHANNEL_SOURCE=/var/tmp/eagler-native-platform-20261130/check-peer-close/src/libdatachannel",
+      "-DFETCHCONTENT_SOURCE_DIR_EAGLER_ENET=/var/tmp/eagler-native-platform-20261130/check-th12-room/src/enet",
+      "-DOPENSSL_INCLUDE_DIR=/var/tmp/eagler-native-platform-20261130/check-peer-close/deps/usr/include",
+      "-DOPENSSL_SSL_LIBRARY=/var/tmp/eagler-native-platform-20261130/check-peer-close/deps/usr/lib/x86_64-linux-gnu/libssl.so.3",
+      "-DOPENSSL_CRYPTO_LIBRARY=/var/tmp/eagler-native-platform-20261130/check-peer-close/deps/usr/lib/x86_64-linux-gnu/libcrypto.so.3",
+      "-DNO_WEBSOCKET=OFF",
+      "-DUSE_NETTLE=OFF",
+      "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON"
+    ],
+    "executableSha256": "cc8422aaabd739b73240d93b3c499ccff8b3c91619ae2e1be182612b0c95ea5b",
+    "ctestExitCode": 0
+  },
+  "linuxCTest": "Internal ctest changing into directory: /var/tmp/eagler-native-platform-20261130/check-th12-room/build\nTest project /var/tmp/eagler-native-platform-20261130/check-th12-room/build\n    Start 3: th12_native_smoke\n1/2 Test #3: th12_native_smoke ................   Passed    0.07 sec\n    Start 9: th12_multiplayer_menu_safety\n2/2 Test #9: th12_multiplayer_menu_safety .....   Passed    0.02 sec\n\n100% tests passed, 0 tests failed out of 2\n\nTotal Test time (real) =   0.10 sec\n",
+  "windowsReplay": {
+    "platform": "windows",
+    "exitCode": 0,
+    "wallSeconds": 10.187441199988825,
+    "executableSha256": "d2139a65ca51223996c2dd6104452658b09e1ef8ba71924a72fda43658d12957",
+    "inputSha256": "8f957359788042a2a4079693c950f93578a7dcf3a6f9a30963291b4fb8c472a4",
+    "inputUnchanged": true,
+    "markers": [
+      "EGL minimum swap interval: 0",
+      "SDL GL swap interval: 0",
+      "TH12_REPLAY_FINISHED 2751 34120 34120"
+    ],
+    "expectedFrames": 2751,
+    "expectedScore": 34120,
+    "csvSha256": "e06322055b31028b20c99b12864cdcbe6a2a10ee72134c0212263ab2c75c6fdf"
+  },
+  "linuxReplay": {
+    "platform": "linux",
+    "exitCode": 0,
+    "wallSeconds": 354.1560083401855,
+    "executableSha256": "cc8422aaabd739b73240d93b3c499ccff8b3c91619ae2e1be182612b0c95ea5b",
+    "inputSha256": "8f957359788042a2a4079693c950f93578a7dcf3a6f9a30963291b4fb8c472a4",
+    "inputUnchanged": true,
+    "markers": [
+      "SDL GL swap interval: 0",
+      "TH12_REPLAY_FINISHED 2751 34120 34120"
+    ],
+    "expectedFrames": 2751,
+    "expectedScore": 34120,
+    "csvSha256": "9d6106dd9cd2d39f416078498f4e701cab87734b1620b272d88bc8e4e9753932"
+  },
+  "replayComparison": {
+    "inputCursors": 2751,
+    "allStageAndScoreStatesEqual": true,
+    "finalScore": 34120,
+    "canonicalFormat": "cursor,stage,stored-score CSV lines with LF",
+    "canonicalSha256": "b2efdcdc6b7496d7417ffa2c6db86be788f24242715025ecbc3013a131084f56"
+  },
+  "linuxRoom": {
+    "platform": "Linux x64",
+    "executableSha256": "cc8422aaabd739b73240d93b3c499ccff8b3c91619ae2e1be182612b0c95ea5b",
+    "mode": "Pure delay, zero input delay",
+    "input": "Neutral physical input",
+    "playersBeforeViewerExit": [
+      607,
+      604
+    ],
+    "playersAfterViewerExit": [
+      729,
+      726
+    ],
+    "lateViewerFrame": 490,
+    "exitCodes": [
+      0,
+      0,
+      0
+    ],
+    "quitMilliseconds": {
+      "game-0": 140.9350790000026,
+      "game-1": 160.55146999999852,
+      "game-2": 177.63686999999481
+    },
+    "quitTrigger": "SIGINT converted by SDL to its quit event",
+    "noVsync": [
+      {
+        "name": "game-0",
+        "readback": "0"
+      },
+      {
+        "name": "game-1",
+        "readback": "0"
+      },
+      {
+        "name": "game-2",
+        "readback": "0"
+      }
+    ],
+    "scope": "Actual native executable, current production room converter and local RTC; SDL offscreen Mesa llvmpipe and dummy audio. No game input adapter."
+  },
+  "linuxRuntime": {
+    "pid": 2082062,
+    "executable": "/var/tmp/eagler-native-platform-20261130/check-th12-room/build/touhou12: ELF 64-bit LSB pie executable, x86-64, version 1 (GNU/Linux), dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2, BuildID[sha1]=ad8dcc49def91c110e3c3efd7dcf317737fc849f, for GNU/Linux 3.2.0, not stripped",
+    "loadedLibraries": {
+      "/var/tmp/eagler-native-platform-20261130/deps/usr/lib/x86_64-linux-gnu/libEGL_mesa.so.0.0.0": "af1229604d80d73422ff3767f572849dce074a0ecdba8254e93a06a88cfec2e6",
+      "/var/tmp/eagler-native-platform-20261130/deps/usr/lib/x86_64-linux-gnu/libEGL.so.1.1.0": "f4b60a4618fbf760f395f64dfd53320446ba1011151a80e411742b3232b194e6",
+      "/var/tmp/eagler-native-platform-20261130/deps/usr/lib/x86_64-linux-gnu/libGLESv2.so.2.1.0": "a705c66de30ca4e883120c70acae0f1011d7c3f97605eef331e03493beae3812",
+      "/var/tmp/eagler-native-platform-20261130/deps/usr/lib/x86_64-linux-gnu/libstdc++.so.6": "972bb2a18b71140dab0240f8a1f68ab3fb1d56bcd4c4f824a91b70888faf5a00",
+      "/var/tmp/eagler-native-platform-20261130/deps/usr/lib/x86_64-linux-gnu/libSDL3.so.0.2.10": "658e6844c46053bd176c92da8be21e5f36d07bc3be72a279e1c47ac6811b51c4",
+      "/var/tmp/eagler-native-platform-20261130/check-peer-close/deps/usr/lib/x86_64-linux-gnu/libcrypto.so.3": "a4e00ad0bb09d820ba5c41672567e965d4ca03153f7842751ef243355a569805",
+      "/usr/lib/x86_64-linux-gnu/libfreetype.so.6.20.2": "ed0d261ba36446b43a101662c177805035537404b6925fd097e7724c36da362a",
+      "/var/tmp/eagler-native-platform-20261130/check-peer-close/deps/usr/lib/x86_64-linux-gnu/libssl.so.3": "a890bcf10b78b752135a035809a10792330ff9b9c2ae3bb2239d7a08a5a6610b"
+    }
+  },
+  "relayNodeRuntime": {
+    "version": "v24.13.0",
+    "archiveSha256": "e798599612f4bb71333a3397ab0d095fd62214e115aea45aa858a145fc72d67e",
+    "source": "https://nodejs.org/dist/v24.13.0/node-v24.13.0-linux-x64.tar.xz"
+  },
+  "suite": {
+    "buildExitCode": 0,
+    "ctestExitCode": 0,
+    "replayExitCode": 0,
+    "roomExitCode": 0,
+    "isolatedNodeVersion": "v24.13.0"
+  },
+  "artifacts": [
+    {
+      "path": "D:\\workspace\\eagler\\.codex-tmp\\native-th12-linux-room-20261201\\source-manifest.json",
+      "sha256": "f7b0895b8448a918ac4d157d3eca524a38baa35f3576cb1d7faed5d331c81c0b"
+    },
+    {
+      "path": "D:\\workspace\\eagler\\.codex-tmp\\native-th12-linux-room-20261201\\source.tar.gz",
+      "sha256": "f50e6c034fdbfae27e26b3d6137db6dac353013863542f83fd5da4a40dbc2b1f"
+    },
+    {
+      "path": "D:\\workspace\\eagler\\.codex-tmp\\native-th12-linux-room-20261201\\relay-manifest.json",
+      "sha256": "10fd7938dd095329692e98d36e7a4abec8f4a894ad5fb128a882c698d3df15fe"
+    },
+    {
+      "path": "D:\\workspace\\eagler\\.codex-tmp\\native-th12-linux-room-20261201\\run-room.mjs",
+      "sha256": "dd329494a7ccfb325832bf2977b603d9680a457c04be3e951e9095bfad7b82cb"
+    },
+    {
+      "path": "D:\\workspace\\eagler\\.codex-tmp\\native-th12-linux-room-20261201\\run-replay.py",
+      "sha256": "f2ae5d88635deb1ba8712c6f11d3d328c4b1832e955b8ec15e90efcbf69d271a"
+    },
+    {
+      "path": "D:\\workspace\\eagler\\.codex-tmp\\native-th12-linux-room-20261201\\replay-comparison.json",
+      "sha256": "830ac53fa56e2268c247a949dbf6d0d0c5774990127697acab3cbcbb2290d8c3"
+    },
+    {
+      "path": "D:\\workspace\\eagler\\.codex-tmp\\native-th12-linux-room-20261201\\windows-build.log",
+      "sha256": "64c12c5b59556c96f5c0384cf471d20f3ee9e2d468bbb52a2f8894b5404eb743"
+    },
+    {
+      "path": "D:\\workspace\\eagler\\.codex-tmp\\native-th12-linux-room-20261201\\replay-windows\\frames.csv",
+      "sha256": "e06322055b31028b20c99b12864cdcbe6a2a10ee72134c0212263ab2c75c6fdf"
+    },
+    {
+      "path": "D:\\workspace\\eagler\\.codex-tmp\\native-th12-linux-room-20261201\\replay-windows\\run.log",
+      "sha256": "49077c2b0601d8e296ce60c0c4ecfaca43b362cfc26980518c7114f2aa5359cd"
+    },
+    {
+      "path": "D:\\workspace\\eagler\\.codex-tmp\\native-th12-linux-room-20261201\\validation-results.tar.gz",
+      "sha256": "caaceb110cb14d4f60df43b589dc28e9398298c3890e5daba507a17c69a0dcdd"
+    }
+  ],
+  "limits": [
+    "Linux graphics used SDL offscreen, Mesa llvmpipe and dummy audio; physical display and audio performance are separate.",
+    "Room used neutral input and pure-delay timing; this does not certify Linux prediction correction or spectator timeline controls.",
+    "Native host configuration is enabled outside Web and Switch; other operating systems and devices still require their own build and runtime validation.",
+    "Windows local Swarm TURN helper and WinHTTP match-replay upload remain platform-specific.",
+    "The system Node 20 could not load node:sqlite. An isolated official Node 24.13.0 archive, verified against its published checksum, ran the unchanged Relay."
+  ],
+  "finalMainAlignment": {
+    "commit": "1f1cd9773b56b7d29a7dde3d290911316f1a91a5",
+    "changedPaths": [
+      "launcher/docs/RELEASE.md"
+    ],
+    "nativeSourceAffected": false
+  }
+}

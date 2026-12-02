@@ -40,5 +40,8 @@ struct ArchiveMemoryStream {
     u32 read(u8* output,u32 count) noexcept;
     bool open_resource(const char* name,ArchiveStreamEnvironment& env);
 };
-static_assert(sizeof(ArchiveFileStream)==12&&sizeof(ArchiveMemoryStream)==16);
+static_assert(sizeof(ArchiveFileStream)==12);
+#if UINTPTR_MAX == UINT32_MAX
+static_assert(sizeof(ArchiveMemoryStream)==16);
+#endif
 }

@@ -71,7 +71,10 @@ class GameplayScene:private BackgroundResources,private EnemyResources,private G
     void message(i32 entry)override;
     AnmVm* moon()override;
     void move_effects(const Vec3& offset)override{effect_system.shift_glows(offset);}
-    void sparkle(const Vec3& position)override{effect_system.spawn(62,position,1,0x20ffffff);}
+    void sparkle(const Vec3& position,bool visible)override{
+        auto* effect=effect_system.spawn(62,position,1,0x20ffffff);
+        if(effect->active)effect->hide_from_draw=!visible;
+    }
     bool integrity_failed()override{return session.values.tampered();}
     bool stage_finished()override{return gui.finished();}
     void moon(AnmVm&)override;

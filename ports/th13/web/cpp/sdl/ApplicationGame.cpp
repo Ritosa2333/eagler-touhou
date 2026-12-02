@@ -1,6 +1,7 @@
 // 对局期平台服务（th15 ApplicationGame.cpp 裁剪：life_hud/bomb_hud/game_over
 // 保留，battle/敌机/符卡回调随分期接入）。
 #include "ApplicationState.hpp"
+#include "RuntimePaths.hpp"
 #include "../game/AnmText.hpp"
 #include "../game/RunScene.hpp"
 #include "../game/SpellPresentation.hpp"
@@ -460,7 +461,8 @@ bool ApplicationState::save_replay_slot(i32 slot, const std::string& name,
         return fail("Replay download failed");
 #else
     char filename[32]; std::snprintf(filename,sizeof filename,"th13_%02d.rpy",slot);
-    FILE* file = std::fopen(filename, "wbx");
+    FILE* file = open_runtime_file(runtime_paths.save(
+        runtime_paths.saves.empty() ? std::string(filename) : std::string("replay/") + filename), "wbx");
     if (!file) return fail("Replay file open failed");
     const bool written = std::fwrite(bytes.data(), 1, bytes.size(), file) == bytes.size();
     const bool closed = std::fclose(file) == 0;

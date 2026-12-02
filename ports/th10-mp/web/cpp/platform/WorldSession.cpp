@@ -101,7 +101,7 @@ struct SessionFrame final:GameSessionEnvironment {
         // this port loads the stage theme in slot 0 and the boss theme in slot
         // 1, so the section's BGM is the second entry of the stage's song pair.
         if(stage_start&&practice_boss_bgm(w.state.practice)){
-            slot=1;track=static_cast<i32>(reinterpret_cast<uintptr_t>(w.state.current_stage->music));
+            slot=1;track=w.state.current_stage->boss_track;
         }
 #endif
         w.music().play(slot,track,stage_start);

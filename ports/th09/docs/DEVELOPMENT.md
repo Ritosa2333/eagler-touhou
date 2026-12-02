@@ -27,41 +27,72 @@ npm --prefix launcher run dev:workspace
 
 资源准备入口为 [`prepare-retail-assets.mjs`](../web/scripts/prepare-retail-assets.mjs) 和 [`prepare-th09-content.mjs`](../../../launcher/scripts/prepare-th09-content.mjs)。准备的游戏内容在 `ports/th09/assets-ogg/`，包括 `th09.data` 和 19 首 `music/*.ogg`。Runtime 内容目录还需 `ports/th09/web/assets/sdl-native/cp932.bin`、`blend.bin`。编译产物在 `ports/th09/web/artifacts/sdl-release/`；普通和多人入口共用 `ports/th09/web/build-eagler/`。Launcher 通过 `runtimeVariant` 选择模式和存档目录。Launcher 地址为 <http://127.0.0.1:8130/>。房间联调另开终端：首次运行 `npm --prefix services/relay ci --ignore-scripts`，之后运行 `npm --prefix services/relay start`。
 
-## Windows 原生构建
+## 原生构建
 
-桌面实验目标支持 MSVC 和 MinGW-w64 UCRT64，需要 CMake 3.21 以上、SDL3、SDL3_ttf 和 Mesa 的 x64 EGL/GLES。SDL 安装目录须包含 CMake 包配置，Mesa 目录须包含 `mesa-devel` 和 `mesa-release`。以下使用 MinGW-w64，先把 UCRT64 的 `bin` 加入当前 PowerShell 的 `PATH`。
+CMake 入口共用编译策略、目标架构识别、GLES 接线和 `NativeRuntime` 安装组件，需要 CMake 3.27、C++17、SDL 3.2 及以上和 SDL3_ttf。GLES 通过 `OpenGL::GLES3` 接入；自备 SDK 使用 `TH09_GLES_ROOT`，旧的 Windows `TH_MESA_ROOT` 参数仍可选择 `mesa-devel`。
+
+资源目录由 `EAGLER_DESKTOP_GAME_HOME` 指定，需要原版 `th09.dat`、准备好的 `music/*.ogg` 和 `fonts/` 下的 `msgothic.ttc`、`cp932.bin`、`blend.bin`。程序从该目录读取配置、分数与录像。原生画面提交禁用垂直同步，正常游戏与录像使用软件节拍。
+
+### Windows 原生构建
+
+MinGW-w64 的编译器、CRT、C++ 标准库和 C++ 网络依赖须配套。当前运行验收使用 GCC 16.2、CRT 14；旧 GCC 15.2/CRT 13 的线程退出错误见[工具链记录](../../../archive/native-platform-audit-20261130/README.md#工具链线程局部对象)。MSVC 的构建接线继续按其完整 SDK 验收。
 
 ```powershell
-$sdl = 'C:\tools\sdl3-prefix'
-$mesa = 'C:\tools\mesa'
-$build = 'ports/th09/web/artifacts/windows'
-cmake -S ports/th09 -B $build -G 'MinGW Makefiles' -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=$sdl" "-DTH_MESA_ROOT=$mesa"
-cmake --build $build --parallel
-$exe = (Resolve-Path "$build/th09.exe").Path
-
-$gles = "$mesa\mesa-release\x64"
-$env:PATH = "$sdl\bin;$gles;$env:PATH"
-$env:SDL_OPENGL_ES_DRIVER = "$gles\libGLESv2.dll"
-$env:SDL_EGL_LIBRARY = "$gles\libEGL.dll"
-Push-Location 'C:\local-content\th09'
-try { & $exe } finally { Pop-Location }
+$nativeBuild = 'C:/build/th09'
+cmake -S ports/th09 -B $nativeBuild -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=C:/sdk/sdl3 -DTH09_GLES_ROOT=C:/sdk/gles -DEAGLER_NATIVE_GLES_RUNTIME_DIR=C:/sdk/gles/bin/x64
+cmake --build $nativeBuild --parallel 2
+cmake --install $nativeBuild --prefix C:/packages/th09 --component NativeRuntime
+$env:EAGLER_DESKTOP_GAME_HOME = 'C:/local-content/th09'
+C:/packages/th09/bin/th09.exe
 ```
 
-使用 Visual Studio 2022 时，配置参数改为 `-G "Visual Studio 17 2022" -A x64`，构建命令加上 `--config Release`，程序位于构建目录的 `Release/th09.exe`。
+运行库按[Windows 安装约定](../../../docs/adaptation/build.md#windows-运行目录)收集。Visual Studio 配置使用对应生成器和架构，构建、安装时指定 `--config Release`。
 
-启动目录需要原版 `th09.dat`、准备好的 `music/*.ogg` 和 `fonts/` 下的 `msgothic.ttc`、`cp932.bin`、`blend.bin`。程序从启动目录读取原版配置、分数与录像。
+已有发行包的 `Open-th09.cmd` 提供更新入口，显示模式等本机设置位于 `data/th09.settings.json` 的 `environment`。重装更新入口时解压到原目录，以迁移旧设置。原生发行版默认关闭高刷中点补帧。
 
-原生版启动前设置 `$env:EAGLER_DESKTOP_VSYNC='0'` 可关闭垂直同步。游戏逻辑仍按每秒 60 帧推进。
+### Linux 原生构建
 
-发行包由 `Open-th09.cmd` 启动。打开时检查更新，校验完成后启动新版。显示模式等本机环境设置可在安装目录下的 `data/th09.settings.json` 的 `environment` 中修改。重装更新入口时请解压到原目录，这样可迁移旧启动目录中已修改的设置。
+提供目标 SDK 的 SDL、SDL3_ttf 和 EGL/GLES。安装组件将程序放入 `bin/`，动态系统依赖由目标 SDK 或发行环境提供。
 
-原生发行版默认关闭高刷中点补帧。F2 面板可开放 UDP 端口或输入对方 IP 和端口直连，默认端口为 10800。
+```sh
+cmake -S ports/th09 -B /tmp/build/th09 -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=SDL_SDK
+cmake --build /tmp/build/th09 --parallel 1
+cmake --install /tmp/build/th09 --prefix /tmp/packages/th09 --component NativeRuntime
+EAGLER_DESKTOP_GAME_HOME=ASSETS /tmp/packages/th09/bin/th09
+```
 
-桌面联机可从启动器或游戏内 F2 面板发起。构建时设置 `TH09_LIBDATACHANNEL_SOURCE` 为包含子模块的 libdatachannel 源码目录，并提供与编译器匹配的 OpenSSL。使用动态 OpenSSL 时，将对应 DLL 放在运行包目录或加入运行时 `PATH`。
+### 原生房间与设备线程
 
-自动 NAT4 打洞需要应用[原生 WebRTC 的 STUN 观测补丁](../../../common/third_party/libdatachannel/README.md)。Swarm 构建可通过 `TH09_SWARM_TURN_HELPER` 指定辅助程序，构建时会复制到游戏程序目录。
+构建时增加 `-DTH09_LIBDATACHANNEL_SOURCE=LIBDATACHANNEL_SOURCE`，提供包含子模块的 libdatachannel 源码，以及配套的 OpenSSL 和 libcurl 8.12 以上 SDK。libcurl 需具备 HTTPS、threadsafe 能力，可由 `CURL_DIR` 或 `CMAKE_PREFIX_PATH` 接入。默认 RmlUi 面板使用 Node.js 生成共用快捷聊天数据，安装组件同时交付许可文件。大厅字体优先使用 `EAGLER_OVERLAY_FONT`，然后尝试 Windows 系统字体及内容目录中的游戏字体。
 
-启用桌面联机后，F2 面板默认用 RmlUi，构建时用 Node.js 生成共用的快捷聊天数据。分发时将游戏、字体、许可和运行时 DLL 放在同一目录。需要构建 ImGui 备选时，先执行 `npm ci --prefix launcher/examples/imgui-overlay`，再安装 Bun 与 ffmpeg，并设置 `-DTH09_RMLUI_OVERLAY=OFF`。
+F2 打开房间面板，可从桌面启动器或游戏内发起对局，也可开放 UDP 端口或输入对方地址直连，默认端口为 10800。联机包按产品 th09mp 使用[共用准备工具](../../../docs/adaptation/build.md#原生运行包准备)。大厅、观战与 UDP 直连从本机校验后的运行包取得版本，沿用 96 位游戏构建号。
+
+启用原生房间的构建支持 `th09 --runtime-info`，在读取游戏资源与初始化 SDL 前校验安装文件，输出 JSON 格式的游戏构建号 `build`、原生制品集合 `generation` 及房间程序代号 `runtimeGeneration`。配方可选择已验证原生包或冻结网页程序作为[兼容参照](../../../docs/adaptation/build.md#原生运行包准备)。外部 `EAGLER_DESKTOP_ROOM` 配置须提供匹配的 `build` 和完整 `runtimeGeneration`，游戏内 Start 同样要求房间显式提供程序代号。离线游戏和原版录像沿用原入口，包校验失败会在大厅提示更新运行包。版本及跨平台范围见[架构记录](../../../docs/architecture/native-platforms.md#运行包身份与兼容版本)。
+
+自动 NAT4 打洞需要[STUN 观测补丁](../../../common/third_party/libdatachannel/README.md)。Windows 可用 `TH09_SWARM_TURN_HELPER` 指定随包辅助程序。旧 ImGui 备选依赖 Windows 及其外部面板，配置为 `TH09_RMLUI_OVERLAY=OFF`；其他宿主使用 RmlUi。
+
+原生观战由游戏线程打包并安排计时包优先顺序，复用 common 的 `NativeSpectatorSender` 在工作线程发送。积压时保留待发包，溢出的终止包也由工作线程发送，关闭前先结束发送线程。[包顺序与实际房间验证](../../../archive/native-platform-audit-20261130/README.md#th09-共用观战发送)
+
+观战接收顺序与播放游标分别维护，初始化下一场景前先消费当前已确认的全部输入。同输入边界的暂停重试沿 Relay 约定结束当前播放片段，暂停和未播完的输入都会推迟切场。原生复用传输队列暂存后续消息，网页复用既有观战记录和有界输入队列，退房清除待应用数据。[续局前后对照](../../../archive/native-platform-audit-20261130/README.md#th09-续局末尾消费) | [两端重试接入](../../../archive/native-platform-audit-20261130/README.md#th09-两端重试接入)
+
+原生音频由 SDL 设备回调驱动，游戏线程修改混音状态时共用音频流锁。miniaudio 的 `MA_NO_THREADING` 关闭其内部线程管理，设备线程由 SDL 提供。Web 沿用游戏线程补充队列的路径，`pump()` 在原生宿主不再承担设备供给。
+
+### 原生录像回放
+
+`--replay FILE` 复用游戏文件管理器的录像解码、会话和逐步回放接口，默认按 60 Hz 播放。`--uncapped` 取消帧间等待。相对录像路径按程序启动时的工作目录解析，再进入内容目录。
+
+```powershell
+$env:EAGLER_DESKTOP_GAME_HOME = 'C:/local-content/th09'
+C:/packages/th09/bin/th09.exe --replay C:/replays/demo.rpy --uncapped --frame-times > frames.csv
+```
+
+`--frame-times` 将 CSV 写入标准输出，包含关卡、游标、双端分数、状态哈希、工作耗时和实战标记。哈希沿用现有网络检查字段，包含 RNG 和部分世界状态。该值的相等不能替代完整世界状态验证。工作耗时包含事件、逻辑、绘制和提交，计时范围排除节拍等待与状态采样。
+
+定位长帧时，在已有原生构建配置中增加 `-DTH09_PERFORMANCE_DIAGNOSTICS=ON`，重新构建、安装并准备运行包。该选项默认关闭。诊断包的 `--frame-times` 复用既有性能计数器，增加事件、状态采样、游戏更新、文字栅格化与缩放、绘制队列提交、画面拷贝、面板合成和窗口交换等列。计数器按线程隔离，设备音频回调不计入游戏线程数据。
+
+分段列记录墙钟耗时（wall-clock time），包括调用等待和线程被调度出去的时间。嵌套项互相包含，不能直接相加或视为 GPU 执行时间。事件和状态采样以纳秒记录，分段列以毫秒记录；`frame_start_ns` 使用 SDL 的启动时钟。分段诊断、调用栈采样与独立运行的帧时分别登记。[采样输入与符号范围](../../../archive/native-platform-audit-20261130/README.md#th09-用户态采样)
+
+完整消费录制帧并正常结束才返回 0。提前关闭、输入无效或计时输出写入失败返回非零。省略回放参数时进入原有标题与房间流程。
 
 ## 源码与验证
 
@@ -72,6 +103,7 @@ try { & $exe } finally { Pop-Location }
 | WASI 源码模块 | Node.js 22.18 以上；WASI SDK 34.0 安装目录 | `$env:WASI_SDK_ROOT='C:\tools\wasi-sdk-34.0-x86_64-windows'` 后运行 [cpp/build.mjs](../web/scripts/cpp/build.mjs)：`node ports/th09/web/scripts/cpp/build.mjs`。产物：`ports/th09/web/artifacts/cpp/game-core-test.wasm`、`game-core-test-build.json`。 |
 | 原版 C++ 对照 | 上表 WASI 模块；日文 1.50a `th09.exe`、`th09.dat`、`thbgm.dat`；`ports/th09/web/reference/native/unicorn-bounded.wasm`；Node 依赖 `@alexaltea/unicorn-js@2.1.4` | 首次运行 `npm --prefix ports/th09/web ci` 和 `npm install --prefix ports/th09/web --no-save --package-lock=false @alexaltea/unicorn-js@2.1.4`；之后运行 `npm --prefix ports/th09/web test`。 |
 | 对战回滚组件 | WASI SDK 34.0；仓库 `common/`；Node.js 22.18 以上 | 设置 `$env:WASI_SDK_BIN='C:\tools\wasi-sdk-34.0-x86_64-windows\bin'`、`$env:EAGLER_COMMON_ROOT=(Resolve-Path 'common').Path`，运行 `npm --prefix ports/th09/web run test:rollback`。报告写入 `ports/th09/web/artifacts/multiplayer-tests/`。 |
+| 原生观战传输 | 已配置原生房间及 SDK 的 CMake 构建目录，增加 `-DEAGLER_COMMON_BUILD_TESTS=ON` | 构建 `th09_spectator_stream_test`，用 `ctest --test-dir BUILD -R '^th09.spectator-stream$' --output-on-failure` 运行。真实 WebSocket 接收端核对计时优先、有序尾包、溢出终止和版本拒绝。 |
 | Ghidra 源码分析 | th09 原版 EXE；Ghidra 与 JDK 安装目录 | 设置 `$env:TH09_DECOMP_TOOLS='C:\tools\decomp'`，运行 `npm --prefix ports/th09/web run cpp:analyze`。分析产物写入 `ports/th09/web/artifacts/cpp/analysis/`。 |
 
 用 [external-replay.test.mjs](../web/tests/cpp/external-replay.test.mjs) 对照原版录像时，`TH09_REPLAY_FILE` 指定录像，双人对战用 `TH09_REPLAY_STAGE=9`。设置 `TH09_RNG_CHECK=1` 可逐帧核对 RNG 种子、调用次数、回放进度和回合结算。

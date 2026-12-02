@@ -23,9 +23,11 @@ using Vec2Interpolator = Interpolator<float, 2>;
 using Vec3Interpolator = Interpolator<float, 3>;
 using RgbInterpolator = Interpolator<i32, 3>;
 using AlphaInterpolator = Interpolator<i32, 1>;
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(sizeof(Vec3Interpolator) == 0x4c);
 static_assert(sizeof(Vec2Interpolator) == 0x3c);
 static_assert(sizeof(AlphaInterpolator) == 0x2c);
+#endif
 Vec2 sample(Vec2Interpolator& interpolation, const float* default_rate) noexcept;
 Vec3 sample(Vec3Interpolator& interpolation, const float* default_rate) noexcept;
 struct Rgb {i32 blue,green,red;};

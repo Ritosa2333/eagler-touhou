@@ -1,0 +1,133 @@
+{
+  "candidateSha256": "099cec44f27e6f02bd8c6e019e23f49490af0f517c10b1763b126c5637d666f8",
+  "archiveSha256": "73a344a2cb7b1113831058010758f03d6d20e7710d889a95f249046fb8fa5ea0",
+  "thresholdNs": 16670000,
+  "cases": [
+    {
+      "replay": "demorpy0.rpy",
+      "replaySha256": "1d946b2d55776a5c910b6fd9cdb96a456c02d41c5d2cbcb4bf12aff50740c2ce",
+      "exitCode": 0,
+      "completion": [
+        "SDL GL swap interval: 0",
+        "th09 replay: ticks 7996, consumed 7995, recorded 7996, elapsed 5.191 s"
+      ],
+      "samples": 7996,
+      "gameplaySamples": 7995,
+      "slowGameplaySamples": 6,
+      "gameplayP95ns": 834200,
+      "gameplayP99ns": 1136800,
+      "gameplayMaxNs": 65118700,
+      "worstGameplayFrames": [
+        {
+          "tick": "7602",
+          "stage": "9",
+          "replay_frame": "7602",
+          "work_ns": "65118700",
+          "active_gameplay": "1"
+        },
+        {
+          "tick": "1521",
+          "stage": "9",
+          "replay_frame": "1521",
+          "work_ns": "58263600",
+          "active_gameplay": "1"
+        }
+      ]
+    },
+    {
+      "replay": "demorpy1.rpy",
+      "replaySha256": "3972a6c98752245cd941f8f13a0fc24220dac9120104fe87df71fb4aba260002",
+      "exitCode": 0,
+      "completion": [
+        "SDL GL swap interval: 0",
+        "th09 replay: ticks 8006, consumed 8005, recorded 8006, elapsed 5.954 s"
+      ],
+      "samples": 8006,
+      "gameplaySamples": 8005,
+      "slowGameplaySamples": 2,
+      "gameplayP95ns": 965300,
+      "gameplayP99ns": 1138900,
+      "gameplayMaxNs": 67590400,
+      "worstGameplayFrames": [
+        {
+          "tick": "7842",
+          "stage": "9",
+          "replay_frame": "7842",
+          "work_ns": "67590400",
+          "active_gameplay": "1"
+        },
+        {
+          "tick": "2001",
+          "stage": "9",
+          "replay_frame": "2001",
+          "work_ns": "19261700",
+          "active_gameplay": "1"
+        }
+      ]
+    },
+    {
+      "replay": "demorpy2.rpy",
+      "replaySha256": "fbb3ad709ad038d652c381d71fb1d7b2ff03642a272dd6c4db88719623810c67",
+      "exitCode": 0,
+      "completion": [
+        "SDL GL swap interval: 0",
+        "th09 replay: ticks 7991, consumed 7990, recorded 7991, elapsed 6.133 s"
+      ],
+      "samples": 7991,
+      "gameplaySamples": 7990,
+      "slowGameplaySamples": 2,
+      "gameplayP95ns": 967200,
+      "gameplayP99ns": 1460300,
+      "gameplayMaxNs": 35396300,
+      "worstGameplayFrames": [
+        {
+          "tick": "3826",
+          "stage": "9",
+          "replay_frame": "3826",
+          "work_ns": "35396300",
+          "active_gameplay": "1"
+        },
+        {
+          "tick": "7960",
+          "stage": "9",
+          "replay_frame": "7960",
+          "work_ns": "23598700",
+          "active_gameplay": "1"
+        }
+      ]
+    }
+  ],
+  "legacySwapIntervalOverride": {
+    "platform": "Windows x64, SDL 3.4.12, Mesa EGL/GLES",
+    "candidateSha256": "6f1399f924afac51ac882132ed5704e0d98b5822541ff765d61416b1857cbc8d",
+    "eglSha256": "86dda9702c3aad173d8f7012f98283ccf9d1bfe8e96844b3c1efd4bfaeddd7a9",
+    "replay": "demorpy0.rpy",
+    "replaySha256": "1d946b2d55776a5c910b6fd9cdb96a456c02d41c5d2cbcb4bf12aff50740c2ce",
+    "environmentVariable": "EAGLER_DESKTOP_VSYNC",
+    "allTickStageCursorAndGameplayFlagsMatch": true,
+    "cases": [
+      {
+        "legacyEnvironmentValue": "1",
+        "eglMinimumSwapInterval": 0,
+        "sdlSwapInterval": 0,
+        "exitCode": 0,
+        "ticks": 7996,
+        "gameplaySamples": 7995,
+        "elapsedSeconds": 14.887,
+        "gameplayP99ns": 9000500,
+        "slowGameplaySamples": 19
+      },
+      {
+        "legacyEnvironmentValue": "-1",
+        "eglMinimumSwapInterval": 0,
+        "sdlSwapInterval": 0,
+        "exitCode": 0,
+        "ticks": 7996,
+        "gameplaySamples": 7995,
+        "elapsedSeconds": 13.921,
+        "gameplayP99ns": 6277300,
+        "slowGameplaySamples": 23
+      }
+    ]
+  }
+}

@@ -2,7 +2,7 @@
 
 构建先串行准备 SDK 中的 SDL 与字体依赖，再并行编译游戏源码；本地对象缓存与 SDK 缓存独立维护。
 
-触屏与桌面默认使用相同的 2 倍渲染倍率，不再按触屏类型自动降低画质。显式指定 `renderScale=1` 时使用 1 倍，`node --test tools/ports/mobile-render-scale.test.mjs` 验证默认值、参数优先级和原生启动接线。
+Web 触屏与桌面默认使用相同的 2 倍渲染倍率。显式指定 `renderScale=1` 时使用 1 倍，`node --test tools/ports/mobile-render-scale.test.mjs` 验证 Web 默认值、参数优先级和渲染设置的传递。
 
 当前适配记录见[TH15 适配表](../ADAPTATION.md)。以下命令从仓库根目录运行，示例使用 PowerShell。
 
@@ -27,6 +27,23 @@ npm --prefix launcher run dev:workspace
 ```
 
 普通版启用 `thcrap`、`thprac`。内容在 `ports/th15/assets-ogg/`，含 `th15.data` 和 18 首 `music/*.ogg`；SDL 编译产物在 `ports/th15/web/artifacts/sdl-release/`，Runtime 包在 `ports/th15/build-eagler/`。Launcher 地址为 <http://127.0.0.1:8130/>。
+
+<a id="windows-原生构建"></a>
+
+## 原生构建
+
+普通版使用 C++17、CMake 3.27 及以上、SDL 3.2 及以上、SDL_ttf 和 OpenGL ES 3。SDL 与 GLES 优先通过 CMake 包接入，以 `CMAKE_PREFIX_PATH` 指定 SDK。自备 GLES SDK 时，`TH15_GLES_ROOT` 指向含 `include` 和目标架构库目录的根目录，共用组件按实际编译器识别架构。原生目标已接入本作的 thcrap 资源查找，thprac 界面使用 Web 构建。
+
+```powershell
+cmake -S ports/th15 -B build/th15 -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=SDL_SDK -DTH15_GLES_ROOT=GLES_SDK
+cmake --build build/th15
+cmake --install build/th15 --prefix PACKAGE --component NativeRuntime
+PACKAGE/bin/th15 --data-dir ASSETS --save-dir PROFILE --font FONT --font-map CP932 --unifont UNIFONT
+```
+
+Windows 程序名为 `th15.exe`，配套 DLL 按[运行目录约定](../../../docs/adaptation/build.md#windows-运行目录)安装。Linux 安装可执行文件，依赖由目标系统提供。资源目录使用上面的内容准备器产物，包含 `th15.data` 和 `music/`。字体通过命令行指定，也可放在资源目录的 `fonts/msgothic.ttc`、`fonts/cp932.bin` 与 `unifont.otf`。Windows 默认另查系统字体目录。[构建与运行范围](../../../archive/native-platform-audit-20261130/README.md#th15-原生平台接入)
+
+拖入录像可播放，F9 回到标题。`--replay FILE --frame-times CSV` 记录录像帧耗时。`--uncapped` 在实战段跳过帧间等待，`--stage N` 从录像内指定关卡开始。默认使用 1 倍渲染，可用 `--render-scale 2` 提高渲染倍率。
 
 ## 源码与验证
 

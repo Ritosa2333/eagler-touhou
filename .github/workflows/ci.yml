@@ -72,6 +72,7 @@ jobs:
       with:
         bun-version-file: launcher/.bun-version
     - run: bun run install:locked
+    - run: node --test lib/native-runtime-release.test.mjs
     - run: bun run lint
     - run: bun run i18n:check
     - run: bun run typecheck

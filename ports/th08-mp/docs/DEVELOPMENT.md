@@ -24,6 +24,29 @@ npm --prefix launcher run dev:workspace
 
 根配方的多人版启用 `thcrap`、`thprac`。编译产物在 `ports/th08/web/artifacts/multiplayer/`；Runtime 在 `ports/th08-mp/build-eagler-multiplayer/`。Host 在 <http://127.0.0.1:8130/>。进入房间还需在第二终端启动 Relay：首次运行 `npm --prefix services/relay ci --ignore-scripts`，之后运行 `npm --prefix services/relay start`。
 
+## Windows 原生构建
+
+使用[普通版 Windows 构建](../../th08/docs/DEVELOPMENT.md#windows-原生构建)的 x64 工具链和资源布局。另需 libdatachannel、OpenSSL 与 nlohmann_json。可通过 `TH08_LIBDATACHANNEL_SOURCE` 指定含依赖子模块的 libdatachannel 源码目录。
+
+```powershell
+$build = Join-Path $env:TEMP 'eagler-th08-mp/build'
+$sdk = 'C:/tools/native-x64'
+$mesa = 'C:/tools/mesa'
+$package = 'C:/packages/th08-mp'
+cmake -S ports/th08-mp -B $build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=$sdk" "-DTH08_GLES_ROOT=$mesa/mesa-devel" "-DEAGLER_NATIVE_GLES_RUNTIME_DIR=$mesa/mesa-release/x64" "-DTH08_LIBDATACHANNEL_SOURCE=C:/tools/libdatachannel"
+cmake --build $build --parallel 2
+cmake --install $build --prefix $package --component NativeRuntime
+& "$package/bin/th08-mp.exe" --content 'C:/local-content/th08' --room 'C:/local-session/th08-room.json'
+```
+
+桌面入口接收已准备好的房间会话。JSON 的 `setup` 为 `configureMultiplayer` 生成的配置字，`relay` 为本局连接地址，观战时另传 `spectator` 客户端 ID。观战用 Space 暂停或继续，方向键左右跳转，End 回到直播，Esc 退出。`--frame-times` 输出实战和过渡帧的处理耗时。[双人房间与观战实测](../../../archive/th08-windows-native-20261128/README.md#双人房间与观战)
+
+## Linux 原生联机
+
+使用[普通版 Linux 依赖与资源布局](../../th08/docs/DEVELOPMENT.md#linux-原生构建)，将 CMake 源码目录改为 `ports/th08-mp`、目标程序改为 `th08-mp`。另准备 libdatachannel、OpenSSL 和 nlohmann_json，安装的 SDK 加入 `CMAKE_PREFIX_PATH`；也可用 `TH08_LIBDATACHANNEL_SOURCE` 接入源码及依赖子模块。网络 SDK 的构建与能力约定见[共用原生传输](../../../common/README.md)。
+
+通过 `NativeRuntime` 安装程序和 RtMidi 许可，系统提供对应的运行库。会话 JSON 与观战操作沿用 Windows 入口。[双人、迟加入观战与退出验证](../../../archive/native-platform-audit-20261130/README.md#th08-原生依赖与-linux-入口)
+
 ## 源码与验证
 
 `web/cpp/` 是游戏和 SDL 宿主；`portable/multiplayer/` 是合作玩法和网络接入；`portable/browser/`、`portable/input/`、`portable/sdl/` 提供浏览器端代码。源码检查从 `ports/th08-mp/` 运行：`node portable/check-multiplayer-cooperation.mjs` 和 `node portable/check-high-refresh-contract.mjs`。

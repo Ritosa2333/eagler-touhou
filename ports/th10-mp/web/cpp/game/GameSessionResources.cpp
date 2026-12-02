@@ -36,7 +36,7 @@ i32 GameSessionResources::load_step(Progress& progress){auto& env=environment;au
     }else if(game.score>game.high_score)game.high_score=game.score;
     game.enemy_activity=9;
     session.update_entry=(*env.chain)->add(env.update_callback,&session,10,false,false,*env.callbacks);session.draw_entry=(*env.chain)->add(env.draw_callback,&session,4,true,false,*env.callbacks);
-    std::memcpy(session.configuration,env.configuration,sizeof(session.configuration));session.stage_identifier=(*env.current_stage)->resources[0];
+    std::memcpy(session.configuration,env.configuration,sizeof(session.configuration));session.stage_identifier=(*env.current_stage)->resources.identifier;
         ++progress.phase;return 1;
     }
     const auto create=[&](SessionObject kind){return env.create_object(kind,session.replay_mode);};
@@ -56,7 +56,7 @@ i32 GameSessionResources::load_step(Progress& progress){auto& env=environment;au
     case 12:success=create(SessionObject::Effects);break;
     case 13:success=create(SessionObject::Bomb);break;
     case 14:success=create(SessionObject::Spell);break;
-    case 15:if(!(game.flags&0x20)){env.stop_music();env.load_music(0,reinterpret_cast<const char*>((*env.current_stage)->resources[4]));env.load_music(1,reinterpret_cast<const char*>((*env.current_stage)->resources[5]));}break;
+    case 15:if(!(game.flags&0x20)){env.stop_music();env.load_music(0,(*env.current_stage)->resources.stage_music);env.load_music(1,(*env.current_stage)->resources.boss_music);}break;
     case 16:*env.rendered_time=0;*env.recorded_time=0;session.reset_timer(env.rate);break;
     case 17:if(*env.pending_upload){env.sleep(16);return 1;}break;
     default:

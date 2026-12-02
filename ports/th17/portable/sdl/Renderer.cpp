@@ -1,10 +1,18 @@
 #include "Renderer.hpp"
+#if !defined(__EMSCRIPTEN__) && defined(TH_NATIVE_PLATFORM)
+#include <eagler/presentation/SdlLinkedGles.hpp>
+#endif
 #if TH_ENABLE_THPRAC
 #include <imgui.h>
 #endif
 #include "Shaders.hpp"
 #include "ResampleShader.hpp"
+#ifdef __EMSCRIPTEN__
 #include <emscripten.h>
+#else
+#include <eagler/presentation/SdlGlesClipControl.hpp>
+#include <eagler/presentation/SdlSwapInterval.hpp>
+#endif
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -12,10 +20,14 @@
 #include <cstdlib>
 #include <type_traits>
 
+#ifdef __EMSCRIPTEN__
 EM_JS(int, touhou_clip_control, (), {
   const e=GL.currentContext.GLctx.getExtension('EXT_clip_control');
   if(e)e.clipControlEXT(e.LOWER_LEFT_EXT,e.ZERO_TO_ONE_EXT);return !!e;
 });
+#else
+static bool touhou_clip_control(){return eagler::presentation::UseZeroToOneClipDepth();}
+#endif
 namespace touhou::sdl {
 namespace {
 Renderer* active=nullptr;
@@ -79,12 +91,24 @@ Renderer* current(){return active;}void set_current(Renderer* r){active=r;}
 State::State(){for(auto& m:matrix)m=identity;}
 Renderer::Renderer(int v,Resolve r,void* p):version(v),resolve(r),owner(p){}
 bool Renderer::initialize(){
+#if !defined(__EMSCRIPTEN__) && defined(TH_NATIVE_PLATFORM)
+ if(!eagler::presentation::SelectLinkedGlesDriver()){failure=SDL_GetError();return false;}
+#endif
  if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_EVENTS)){failure=SDL_GetError();return false;}
  SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_ES);SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3);SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,0);
  SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE,0);SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE,0);SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE,0);SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER,1);
  window=SDL_CreateWindow(version==8?"Touhou 08":"Touhou 10",640,480,SDL_WINDOW_OPENGL);if(!window){failure=SDL_GetError();return false;}
  SDL_SetWindowSize(window,640,480);
- context=SDL_GL_CreateContext(window);if(!context){failure=SDL_GetError();return false;}SDL_GL_SetSwapInterval(1);drawState=DrawStateCache{};
+ context=SDL_GL_CreateContext(window);if(!context){failure=SDL_GetError();return false;}
+#ifndef __EMSCRIPTEN__
+ if(!eagler::presentation::DisableSwapSynchronization()){
+     failure=SDL_GetError();
+     return false;
+ }
+#else
+ SDL_GL_SetSwapInterval(1);
+#endif
+ drawState=DrawStateCache{};
  std::string source=vertexSource;if(version==10&&touhou_clip_control()){replace(source,"position.z*2.0-1.0","position.z");replace(source,"gl_Position.z=gl_Position.z*2.0-gl_Position.w;","");}
  vertex=shader(GL_VERTEX_SHADER,source);glGenBuffers(1,&vertices.id);glGenBuffers(1,&indices.id);glGenBuffers(1,&instances.id);
  glActiveTexture(GL_TEXTURE0);buildingGeneric=true;select(State{});generic=*program;programs.clear();buildingGeneric=false;
@@ -351,15 +375,17 @@ void Renderer::drain(){
  }
  // Upload each contiguous drawing span once, then consume its original draw
  // order and state. Target changes, clears, copies and CPU edits end a span.
- // This retains full glBufferData replacement on WebGL (no bufferSubData).
- upload(vertices,GL_ARRAY_BUFFER,vertexArena.data(),u32(vertexArena.size()),1048576);
+ // Arena offsets are relative to the uploaded span, which may start inside
+ // a streaming buffer after the first upload of the frame.
+ vertexUploadBase=upload(vertices,GL_ARRAY_BUFFER,vertexArena.data(),u32(vertexArena.size()),1048576);
  const auto instanceBatches=std::count_if(queuedDraws.begin(),queuedDraws.end(),[](const QueuedDraw& q){return q.instanceSize!=0;});
  // Large cancellation bursts alternate world sparks and trails. For those
  // spans, replace the instance store once as well; small spans retain their
  // fixed attribute offsets, which avoid unnecessary pointer setup.
- const bool sharedInstances=instanceBatches>=16;if(sharedInstances)upload(instances,GL_ARRAY_BUFFER,instanceArena.data(),u32(instanceArena.size()),65536);
+ const bool sharedInstances=instanceBatches>=16;
+ const u32 instanceUploadBase=sharedInstances?upload(instances,GL_ARRAY_BUFFER,instanceArena.data(),u32(instanceArena.size()),65536):0;
  draining=true;
- for(const auto& q:queuedDraws){drawOffset=q.offset;instanceOffset=sharedInstances?q.instanceOffset:~0u;issue(q.state,q.topology,q.count,nullptr,q.size,nullptr,IndexType::UInt16,q.instanceSize?instanceArena.data()+q.instanceOffset:nullptr,q.instanceSize,q.quads);}
+ for(const auto& q:queuedDraws){drawOffset=q.offset;instanceOffset=sharedInstances?instanceUploadBase+q.instanceOffset:~0u;issue(q.state,q.topology,q.count,nullptr,q.size,nullptr,IndexType::UInt16,q.instanceSize?instanceArena.data()+q.instanceOffset:nullptr,q.instanceSize,q.quads);}
  draining=false;queuedDraws.clear();vertexArena.clear();instanceArena.clear();
 }
 void Renderer::discard(){batching=instancing=false;batchBytes.clear();worlds.clear();queuedDraws.clear();vertexArena.clear();instanceArena.clear();batchCount=0;}
@@ -443,13 +469,13 @@ void Renderer::issue(const State& d,Topology primitive,u32 count,const void* dat
  const std::array<u32,6> layoutKey{d.stride,u32(d.layout.screen),d.layout.diffuse,d.layout.specular,d.layout.uv,u32(!!instance)};
  auto& layout=layouts[layoutKey];auto& vao=layout.vao;const bool setup=!vao;
  if(setup)glGenVertexArrays(1,&vao);if(currentLayout!=vao){glBindVertexArray(vao);currentLayout=vao;}
- const u32 base=draining?0:upload(vertices,GL_ARRAY_BUFFER,data,size,1048576);
- if(draining&&setup)bind_array_buffer(vertices.id);
+ const u32 base=draining?vertexUploadBase:upload(vertices,GL_ARRAY_BUFFER,data,size,1048576);
 #ifdef __EMSCRIPTEN__
  if(setup){
 #else
  {
 #endif
+ if(draining)bind_array_buffer(vertices.id);
  ++stats.layoutSetups;
 glEnableVertexAttribArray(0);glVertexAttribPointer(0,transformed?4:3,GL_FLOAT,false,d.stride,reinterpret_cast<void*>(base));
  for(int j=0;j<2;j++){const int loc=j?3:1;const u32 offset=j?d.layout.specular:d.layout.diffuse;if(offset!=VertexAttributes::absent){glEnableVertexAttribArray(loc);glVertexAttribPointer(loc,4,GL_UNSIGNED_BYTE,true,d.stride,reinterpret_cast<void*>(base+offset));}else{glDisableVertexAttribArray(loc);glVertexAttrib4f(loc,1,1,1,1);}}
@@ -571,7 +597,25 @@ void Renderer::read(u32 id){flush();auto it=surfaces.find(id);if(it==surfaces.en
 }
 void Renderer::release(u32 id){flush();for(auto& [depth,value]:depths)if(depth!=id&&std::any_of(value.pending.begin(),value.pending.end(),[&](const auto& c){return c.target==id;}))flush_depth(depth);auto d=depths.find(id);if(d!=depths.end()){glDeleteRenderbuffers(1,&d->second.buffer);depths.erase(d);}auto it=surfaces.find(id);if(it==surfaces.end())return;glDeleteTextures(1,&it->second.texture);glDeleteFramebuffers(1,&it->second.framebuffer);surfaces.erase(it);boundTexture=readFramebuffer=drawFramebuffer=~0u;}
 void Renderer::present(u32 id){flush();pending=id;stats.frames++;if(!defer)commit();}
-bool Renderer::commit(){if(!pending)return false;auto s=resolve(owner,pending);auto& g=surface(pending);pending=0;bind_framebuffer(GL_READ_FRAMEBUFFER,g.framebuffer);bind_framebuffer(GL_DRAW_FRAMEBUFFER,0);glDisable(GL_SCISSOR_TEST);int width=640,height=480;SDL_GetWindowSizeInPixels(window,&width,&height);glBlitFramebuffer(0,0,s.width*s.renderScale,s.height*s.renderScale,0,height,width,0,GL_COLOR_BUFFER_BIT,GL_NEAREST);SDL_GL_SwapWindow(window);stats.presentations++;return true;}
+bool Renderer::commit(){
+ if(!pending)return false;
+ const auto source=resolve(owner,pending);
+ auto& target=surface(pending);
+ pending=0;
+ bind_framebuffer(GL_READ_FRAMEBUFFER,target.framebuffer);
+ bind_framebuffer(GL_DRAW_FRAMEBUFFER,0);
+ glDisable(GL_SCISSOR_TEST);
+ int width=640,height=480;
+ SDL_GetWindowSizeInPixels(window,&width,&height);
+ glBlitFramebuffer(0,0,source.width*source.renderScale,source.height*source.renderScale,
+                   0,height,width,0,GL_COLOR_BUFFER_BIT,GL_NEAREST);
+ if(!SDL_GL_SwapWindow(window)){
+  failure=SDL_GetError();
+  return false;
+ }
+ ++stats.presentations;
+ return true;
+}
 #include "ImguiRenderer.inc"
 }
 extern "C" {
@@ -581,6 +625,6 @@ int sdl_commit(){return touhou::sdl::current()&&touhou::sdl::current()->commit()
 const char* sdl_error(){return touhou::sdl::current()?touhou::sdl::current()->error():SDL_GetError();}
 int sdl_version(){return SDL_GetVersion();}
 double sdl_ticks(){return double(SDL_GetTicksNS())/1000000.0;}
-__attribute__((export_name("sdl_canvas"))) void sdl_canvas(const char* selector){SDL_SetHint(SDL_HINT_EMSCRIPTEN_CANVAS_SELECTOR,selector);}
-__attribute__((export_name("sdl_pump"))) void sdl_pump(){SDL_Event event;while(SDL_PollEvent(&event)){};}
+EAGLER_WASM_EXPORT("sdl_canvas") void sdl_canvas(const char* selector){SDL_SetHint(SDL_HINT_EMSCRIPTEN_CANVAS_SELECTOR,selector);}
+EAGLER_WASM_EXPORT("sdl_pump") void sdl_pump(){SDL_Event event;while(SDL_PollEvent(&event)){};}
 }

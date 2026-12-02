@@ -1,0 +1,21 @@
+cmake_minimum_required(VERSION 3.27)
+project(th13_desktop LANGUAGES CXX)
+
+if(EMSCRIPTEN)
+    message(FATAL_ERROR "Use portable/build.mjs for the Web runtime.")
+endif()
+
+find_package(SDL3 3.2 CONFIG REQUIRED)
+find_package(SDL3_ttf CONFIG REQUIRED)
+include("../../common/cmake/NativeGles.cmake")
+include("../../common/cmake/NativeRuntime.cmake")
+
+file(GLOB runtime_sources CONFIGURE_DEPENDS web/cpp/game/*.cpp web/cpp/sdl/*.cpp)
+list(FILTER runtime_sources EXCLUDE REGEX "/BrowserRuntime[.]cpp$")
+add_executable(th13 desktop/Main.cpp portable/sdl/Renderer.cpp ${runtime_sources})
+target_compile_definitions(th13 PRIVATE TH_NATIVE_PLATFORM=1 TH_SDL3=1 NOMINMAX WIN32_LEAN_AND_MEAN)
+target_include_directories(th13 PRIVATE web/cpp "../../common/include")
+target_link_libraries(th13 PRIVATE SDL3::SDL3 SDL3_ttf::SDL3_ttf)
+eagler_link_native_gles(th13 TH13_GLES)
+eagler_configure_native_compiler(th13)
+eagler_install_native_runtime(th13)

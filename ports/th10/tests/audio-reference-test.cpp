@@ -1,0 +1,163 @@
+#include "platform/Audio.hpp"
+#include "platform/AudioData.hpp"
+#include <SDL3/SDL.h>
+#include <algorithm>
+#include <array>
+#include <cassert>
+#include <cmath>
+#include <cstdio>
+#include <fstream>
+#include <map>
+#include <memory>
+#include <vector>
+
+using namespace th10;
+using th10::browser::Audio;
+extern "C" {
+Audio* audio_create(th10::browser::FileSystem*);
+void audio_destroy(Audio*);
+i32 audio_call(u32,u32,const std::uintptr_t*);
+u32 sdl_audio_render(float*,u32);
+u32 sdl_audio_event(u32,u32);
+void sdl_audio_shutdown();
+#ifdef AUDIO_BASELINE32
+u32 sdl_audio_stats();
+#else
+const u32* sdl_audio_stats();
+#endif
+}
+namespace th10 {std::string sdl_host_path(const char* path){return path;}}
+namespace {
+const u32* stats(){
+#ifdef AUDIO_BASELINE32
+    return reinterpret_cast<const u32*>(std::uintptr_t(sdl_audio_stats()));
+#else
+    return sdl_audio_stats();
+#endif
+}
+struct Files final:th10::browser::FileHost {
+    std::map<u32,std::FILE*> opened;u32 next=1;
+    ~Files(){assert(opened.empty());}
+    u32 open(const char* name,bool write)override{
+        assert(!write);auto* file=std::fopen(name,"rb");if(!file)return ~0u;
+        const auto id=next++;opened[id]=file;return id;
+    }
+    void close(u32 id)override{const auto it=opened.find(id);assert(it!=opened.end());std::fclose(it->second);opened.erase(it);}
+    u32 size(u32 id)override{auto* f=opened.at(id);const auto pos=std::ftell(f);std::fseek(f,0,SEEK_END);const auto n=std::ftell(f);std::fseek(f,pos,SEEK_SET);return u32(n);}
+    u32 seek(u32 id,i32 offset,u32 origin)override{auto* f=opened.at(id);return std::fseek(f,offset,origin==0?SEEK_SET:origin==1?SEEK_CUR:SEEK_END)?~0u:u32(std::ftell(f));}
+    u32 read(u32 id,u8* out,u32 n)override{return u32(std::fread(out,1,n,opened.at(id)));}
+    u32 write(u32,const u8*,u32)override{assert(false);return 0;}
+    u32 list(const char*,const char*,u32,char*,u32)override{return 0;}
+};
+struct Resources final:SoundResourceEnvironment {
+    struct Block {std::unique_ptr<u8[]> bytes;u32 size;};
+    Audio& owner;std::map<void*,Block> blocks;
+    explicit Resources(Audio& a):owner(a){audio=&a.buffers;buffer_vtable=1;stream_vtable=2;}
+    ~Resources(){check();assert(blocks.empty());}
+    void check()const{for(const auto& pair:blocks){const auto& b=pair.second;
+        assert(std::all_of(b.bytes.get(),b.bytes.get()+16,[](u8 v){return v==0xcd;}));
+        assert(std::all_of(b.bytes.get()+16+b.size,b.bytes.get()+32+b.size,[](u8 v){return v==0xcd;}));}}
+    void* allocate(u32 n)override{Block b{std::make_unique<u8[]>(std::size_t(n)+32),n};std::memset(b.bytes.get(),0xcd,n+32);auto* p=b.bytes.get()+16;std::memset(p,0,n);blocks.emplace(p,std::move(b));return p;}
+    void free(void* p)override{if(p){check();assert(blocks.erase(p)==1);}}
+    void release(void* p)override{owner.sounds.release(p);}
+    i32 create_buffer(void* device,const SoundBufferDescription& desc,void** out)override{return owner.sounds.create_buffer(device,desc,out);}
+    i32 query_notifications(void* buffer,void** out)override{return owner.sounds.query_notifications(buffer,out);}
+    i32 set_notifications(void* buffer,u32 count,const SoundNotification* positions)override{return owner.sounds.set_notifications(buffer,count,positions);}
+};
+struct Wave {std::vector<u8> bytes;MusicFormat format{};};
+Wave load(const char* path){
+    Wave wave;u32 rate=44100,channels=1,bits=16;
+    if(path&&std::strcmp(path,"-")){
+        SDL_AudioSpec spec{};u8* bytes=nullptr;u32 length=0;
+        assert(SDL_LoadWAV(path,&spec,&bytes,&length));
+        assert(spec.format==SDL_AUDIO_S16LE||spec.format==SDL_AUDIO_U8);
+        wave.bytes.assign(bytes,bytes+length);SDL_free(bytes);
+        rate=u32(spec.freq);channels=u32(spec.channels);bits=SDL_AUDIO_BITSIZE(spec.format);
+    }else{
+        wave.bytes.resize(4096);for(u32 i=0;i<2048;++i){const std::int16_t sample=i%32<16?16000:-16000;std::memcpy(wave.bytes.data()+2*i,&sample,2);}
+    }
+    auto& f=wave.format;f.encoding=1;f.channels=u16(channels);f.sample_rate=rate;
+    f.bits_per_sample=u16(bits);f.alignment=u16(channels*bits/8);f.bytes_per_second=rate*f.alignment;
+    f.data_bytes=i32(wave.bytes.size());f.loop_start=(f.data_bytes/3/f.alignment)*f.alignment;return wave;
+}
+struct Hash {
+    u32 value=2166136261u;
+    void add(u32 n){for(unsigned i=0;i<4;++i){value^=u8(n>>(8*i));value*=16777619u;}}
+};
+u32 pcm_hash(const std::vector<float>& pcm){Hash hash;for(auto f:pcm){assert(std::isfinite(f));hash.add(u32(i32(std::lround(std::clamp(f,-1.f,1.f)*32767.f))));}return hash.value;}
+u32 id(void* handle){const auto n=reinterpret_cast<std::uintptr_t>(handle);assert(n<=UINT32_MAX);return u32(n);}
+std::uintptr_t address(const void* p){return reinterpret_cast<std::uintptr_t>(p);}
+u32 query(void* handle,u32 operation){u32 value=~0u;const std::uintptr_t args[]={address(&value)};assert(audio_call(id(handle),operation,args)==0);return value;}
+void record(Audio& owner,void* buffer,std::ostream* trace,const char* phase,u32 step,u32 signal,i32 refill,const std::vector<float>& pcm){
+    u32 play=0,write=0,status=0;assert(owner.buffers.current_position(buffer,&play,&write)==0);assert(owner.buffers.status(buffer,&status)==0);
+    if(trace)*trace<<phase<<','<<step<<",256,"<<status<<','<<play<<','<<write<<','<<signal<<','<<refill<<','<<pcm_hash(pcm)<<'\n';
+}
+void exercise(Audio& owner,Wave& wave,std::ostream* trace){
+    Resources resources(owner);SoundResources sounds{resources};
+    void* device=owner.manager.device;const bool owns_device=!device;
+    if(owns_device)assert(owner.devices.create_device(&device)==0&&device);
+    const auto bytes=u32(wave.bytes.size());auto* format=&wave.format.encoding;
+    SoundBufferDescription desc{};desc.size=sizeof(desc);desc.flags=0x80c8;desc.bytes=bytes;desc.format=format;
+    void* buffers[3]{reinterpret_cast<void*>(~std::uintptr_t{}),nullptr,nullptr};
+    assert(resources.create_buffer(device,desc,buffers)==0&&id(buffers[0]));
+    struct GuardedLock {u64 before=0x13579bdf2468ace0;SoundLock value{};u64 after=0xfedcba9876543210;} area;
+    assert(owner.buffers.lock(buffers[0],0,bytes,area.value,true)==0);
+    assert(area.before==0x13579bdf2468ace0&&area.after==0xfedcba9876543210);
+    assert(area.value.first&&area.value.first_bytes==bytes&&!area.value.second_bytes);
+    if(sizeof(void*)>4)assert(address(area.value.first)>UINT32_MAX&&address(&desc)>UINT32_MAX);
+    std::memcpy(area.value.first,wave.bytes.data(),bytes);assert(owner.buffers.unlock(buffers[0],area.value)==0);
+    for(unsigned i=1;i<3;++i){owner.devices.duplicate_buffer(device,buffers[0],buffers+i);assert(buffers[i]&&buffers[i]!=buffers[0]);}
+    void* queried=reinterpret_cast<void*>(~std::uintptr_t{});assert(owner.buffers.query(buffers[0],&queried)==0&&queried==buffers[0]);resources.release(queried);
+    const u32 alignment=wave.format.alignment,offset=bytes-2*alignment;
+    assert(owner.buffers.lock(buffers[0],offset,4*alignment,area.value,true)==0);
+    assert(area.value.first_bytes==2*alignment&&area.value.second_bytes==2*alignment);
+    assert(!std::memcmp(area.value.first,wave.bytes.data()+offset,2*alignment));
+    assert(!std::memcmp(area.value.second,wave.bytes.data(),2*alignment));
+    assert(owner.buffers.unlock(buffers[0],area.value)==0);
+    auto* reader=static_cast<WaveReader*>(resources.allocate(sizeof(WaveReader)));reader->initialize();assert(reader->open_memory(wave.bytes.data(),bytes,&wave.format,1)==0);
+    SoundBuffer source{};sounds.initialize(source,buffers,3,bytes,reader);resources.check();
+    assert(source.buffer_count==3&&source.buffers[2]==buffers[2]);
+    assert(owner.buffers.volume(buffers[0],-600)==0);owner.controls.effect_pan(buffers[0],-1000);
+    assert(i32(query(buffers[0],19))==-600&&i32(query(buffers[0],20))==-1000);
+    assert(owner.buffers.play(buffers[0],0,1)==0);
+    std::vector<float> pcm(512);u32 nonzero=0;
+    for(u32 step=0;step<12;++step){assert(sdl_audio_render(pcm.data(),256)==256);
+        nonzero+=std::any_of(pcm.begin(),pcm.end(),[](float v){return v!=0;});
+        owner.advance(5);record(owner,buffers[0],trace,"source",step,0,0,pcm);
+    }
+    assert(nonzero);assert(owner.buffers.stop(buffers[0])==0);sounds.release(source);resources.check();
+    const auto event=sdl_audio_event(0,0);NotifiedSoundStream* stream=nullptr;void* driver=device;
+    assert(sounds.create_memory_stream(&stream,&driver,0x10100,wave.bytes.data(),bytes,&wave.format,browser::sound_algorithm,16,256*alignment,event)==0);
+    resources.check();assert(stream&&stream->buffer_count==1);assert(stream->play(0,1,owner.buffers)==0);
+    const auto render_stream=[&](const char* phase,u32 count){
+        for(u32 step=0;step<count;++step){assert(sdl_audio_render(pcm.data(),256)==256);const auto signal=sdl_audio_event(1,event);
+            assert(signal==0||signal==0x102);assert(stream->buffers&&stream->wave);
+            // Match the worker's notification-driven refill and unsafe-write guard.
+            const auto refill=signal==0?stream->update(true,owner.buffers):i32(0x102);
+            assert(refill==0||refill==0x102||u32(refill)==0x800401f0u);
+            record(owner,stream->buffer(0),trace,phase,step,signal,refill,pcm);resources.check();
+        }
+    };
+    render_stream("stream",20);
+    assert(stream->stop_all(owner.buffers)==0);assert(sounds.recreate_notifications(*stream)==0);resources.check();
+    assert(owner.buffers.refill(*stream,stream->buffer(0),false)==0);assert(stream->play(0,1,owner.buffers)==0);
+    render_stream("recreated",4);
+    assert(stream->stop_all(owner.buffers)==0);sounds.release(*stream);resources.free(stream);sdl_audio_event(2,event);
+    if(owns_device)resources.release(device);
+}
+}
+int main(int argc,char** argv){
+    arithmetic_mode(Precision::Single,Rounding::NearestEven);
+    assert(SDL_SetHint(SDL_HINT_AUDIO_DRIVER,"dummy"));auto wave=load(argc>1?argv[1]:nullptr);
+    std::ofstream trace;if(argc>2){trace.open(argv[2],std::ios::binary);assert(trace);trace<<"phase,step,frames,status,play,write,event,refill,pcm_hash\n";}
+    {
+        Files io;browser::FileSystem files(io);
+        if(argc>3){assert(files.attach_archive(argv[3]));assert(address(files.resources.entries)%alignof(ArchiveEntry)==0);if(sizeof(void*)>4)assert(address(files.resources.entries)>UINT32_MAX);}
+        Audio* audio=audio_create(&files);assert(audio);
+        if(argc>3)assert(audio->initialize(0)==0);
+        exercise(*audio,wave,trace?&trace:nullptr);audio_destroy(audio);
+        assert(stats()[1]==0&&stats()[2]==0&&stats()[8]==0);
+    }
+    sdl_audio_shutdown();SDL_Quit();if(trace){trace.close();assert(trace);}
+    std::printf("pointer_width=%u input_bytes=%u source_and_stream=passed objects=0 events=0 errors=0\n",unsigned(sizeof(void*)),unsigned(wave.bytes.size()));
+}

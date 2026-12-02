@@ -48,7 +48,13 @@ bool ApplicationState::stage_input_ready(StageGameplay& value){
  }
  return true;
 }
-bool ApplicationState::replay_finished(){return pause&&pause->open(PauseEntrance::RetryPause)||fail(pause?pause->error:"Replay completion menu unavailable");}
+bool ApplicationState::replay_finished(){
+ if(!pause||!pause->open(PauseEntrance::RetryPause))return fail(pause?pause->error:"Replay completion menu unavailable");
+#ifndef __EMSCRIPTEN__
+ desktop_replay_finished=true;
+#endif
+ return true;
+}
 bool ApplicationState::suspend_music(){audio_device.pause_music(true);return true;}
 bool ApplicationState::finish_audio_requests(){return flush_audio();}
 bool ApplicationState::capture_background(StageGameplay&,AnmManager&,u32& handle,bool field){return display&&display->capture(handle,!field)||fail(display?display->error:"Capture requested without a game display");}

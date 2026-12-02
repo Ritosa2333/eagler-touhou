@@ -156,12 +156,12 @@ struct Scripts final:EnemyScriptResourceEnvironment {
         w.practice_script_sizes.erase(p);
 #endif
         std::free(p);}
-    u8* read_file(const char* name) override{
+    u8* read_file(const char* name,u32& size) override{
+        auto* data=ResourceFiles{w.scores.files}.load(name,&size,false);
 #ifdef TH_ENABLE_THPRAC
-        u32 size=0;auto* data=ResourceFiles{w.scores.files}.load(name,&size,false);if(data)w.practice_script_sizes[data]=size;return data;
-#else
-        return static_cast<u8*>(w.read_file(name));
+        if(data)w.practice_script_sizes[data]=size;
 #endif
+        return data;
     }
     AnmFile* load_animation(u32 slot,const char* name) override{
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
@@ -213,7 +213,7 @@ struct Scene final:EnemySceneEnvironment {
     void delete_lasers() override{w.actors.lasers->schedule_deletion();}
 };
 }
-bool World::create_enemies(){Resources env(*this);return EnemyManager::create(reinterpret_cast<const char*>(state.current_stage->resources[3]),env)!=nullptr;}
+bool World::create_enemies(){Resources env(*this);return EnemyManager::create(state.current_stage->resources.enemy_script,env)!=nullptr;}
 void World::destroy_enemies(EnemyManager* p){Resources env(*this);p->shutdown(env);std::free(p);}
 void World::clear_enemies(bool all){if(all){Resources env(*this);actors.enemies->clear_all(env);}else{Enemies env(*this);actors.enemies->clear_enemies(env);}}
 i32 World::update_enemies(){Enemies env(*this);return actors.enemies->update(env);}

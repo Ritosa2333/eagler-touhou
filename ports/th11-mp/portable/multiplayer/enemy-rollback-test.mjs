@@ -17,7 +17,7 @@ const names=['EnemyManager','EnemyRollback','EnemyScript','EnemyFrame','EnemySta
  'EclContext','EclInterpreter','EclOwner','EclResource',
  'BulletManager','BulletAppearance','BulletLaunch','BulletMotion','BulletTransforms',
  'LaserManager','LaserState','LaserLine','LaserInfinite','LaserCut','LaserInfiniteCut',
- 'AnmVm','AnmInterpreter','AnmGeometry','AnmProjection','AnmRenderer','AnmManager','AnmRollback',
+ 'AnmVm','AnmPresentation','AnmInterpreter','AnmGeometry','AnmProjection','AnmRenderer','AnmManager','AnmRollback',
  'Movement','Interpolation','GraphicsMath','SceneCamera','SpellController','GameEconomy',
  'AsciiText','ScreenShake','StageScript','StageResource','FogInterpolation'];
 const sources=[...names.map(n=>resolve(game,n+'.cpp')),resolve(common,'src/netplay/RollbackJournal.cpp'),resolve(import.meta.dirname,'enemy-rollback-test.cpp')];

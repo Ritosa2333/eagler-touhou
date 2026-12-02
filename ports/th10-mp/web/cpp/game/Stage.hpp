@@ -27,7 +27,7 @@ struct Stage {
     UpdateChainEntry* update_entry;
     UpdateChainEntry* draw_entry;
     StageHeader* file;
-    StageObject** objects;
+    const u32* object_offsets;
     StageInstance* instances;
     StageInstruction* script_begin;
     u8 camera_effect;u8 reserved_021[3];
@@ -54,6 +54,7 @@ struct Stage {
     UpdateChainEntry* foreground_entry;
     u8* source;u32 source_size;
     Camera camera;
+    StageObject* object(i32 index) const noexcept {return reinterpret_cast<StageObject*>(reinterpret_cast<u8*>(file)+object_offsets[index]);}
     void initialize() noexcept;
     i32 update_script(StageEnvironment& environment);
     i32 update_objects(StageEnvironment& environment);
@@ -66,9 +67,11 @@ struct Stage {
     void fade_in(float* rate) noexcept;
 };
 static_assert(sizeof(StageHeader)==0x90&&sizeof(StageObject)==0x1c&&sizeof(StageInstance)==16);
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(sizeof(Stage)==0x2b64);
 static_assert(offsetof(Stage,script_animations)==0x180&&offsetof(Stage,effect_animations)==0x1f08);
 static_assert(offsetof(Stage,camera)==0x2a4c&&offsetof(Stage,instruction)==0x4c);
+#endif
 struct StageEnvironment {
     float* rate;
     u32* background_color;

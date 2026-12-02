@@ -1,0 +1,125 @@
+{
+  "schema": "eagler-touhou/windows-native-ecl-order/1",
+  "game": "th12",
+  "evidenceExeSha256": "d8d644d2e64957a3031b1a1399d0502e1ddaa5252d2c4e492770ad6717827628",
+  "originalHandler": "0x4185c4–0x418669",
+  "opcode": 509,
+  "firstDifferentLunaticHudFrame": {
+    "stage": 6,
+    "replayFrame": 18982,
+    "wasm": {
+      "graze": 9661,
+      "seed": 30535,
+      "calls": 99489
+    },
+    "windowsBefore": {
+      "graze": 9660,
+      "seed": 3240,
+      "calls": 99487
+    }
+  },
+  "wasmSha256": "347d534b672f195cbeecff684f96eac720767eee4b3f44666a0ed842c8a645a6",
+  "nativeWindowBeforeSha256": "28a6bb68c06ac2cd3f31a6c0a64f4b07b8dc10f2b08d657beda1d621c9101972",
+  "nativeWindowAfterSha256": "559ff9b35a25b069e10019ed0e06e025178cbff792a43339c7745d8ff0c7375b",
+  "nativeCoreAfterSha256": "7f2fa813c5d9294e76788376b75c41fa2ac0aa1f57e5f122b17d8cd3e9045873",
+  "coreFields": [
+    "stage",
+    "replay_frame",
+    "score_stored",
+    "x",
+    "y",
+    "state",
+    "graze",
+    "seed",
+    "calls",
+    "bullets",
+    "boss_life"
+  ],
+  "cases": [
+    {
+      "fixture": "th12_ud084c.rpy",
+      "replaySha256": "ac4ebe71bb83c94fe8dbeccfcc3e15b0d10695f5a53d52bdb68663e06235566d",
+      "stageScores": [
+        {
+          "stage": 7,
+          "inputs": 39863,
+          "score": 538045770,
+          "recordedNextScore": 601470080
+        }
+      ],
+      "nativeCoreComparison": {
+        "frames": 39863,
+        "differences": 0
+      },
+      "windowBefore": {
+        "scoreDifferences": 0,
+        "firstDifference": null
+      },
+      "windowAfter": {
+        "frames": 39863,
+        "scoreDifferences": 0
+      }
+    },
+    {
+      "fixture": "th12_ud0b3d.rpy",
+      "replaySha256": "cfedc0d1b59d0175048b37c96e387fc140f50e8acdc6b87ae85863340ccd782b",
+      "stageScores": [
+        {
+          "stage": 1,
+          "inputs": 11305,
+          "score": 22096580,
+          "recordedNextScore": 22096580
+        },
+        {
+          "stage": 2,
+          "inputs": 12895,
+          "score": 54734960,
+          "recordedNextScore": 54734960
+        },
+        {
+          "stage": 3,
+          "inputs": 16950,
+          "score": 94109900,
+          "recordedNextScore": 94109900
+        },
+        {
+          "stage": 4,
+          "inputs": 20272,
+          "score": 162215770,
+          "recordedNextScore": 162215770
+        },
+        {
+          "stage": 5,
+          "inputs": 22315,
+          "score": 222191300,
+          "recordedNextScore": 222191300
+        },
+        {
+          "stage": 6,
+          "inputs": 25697,
+          "score": 300229370,
+          "recordedNextScore": 300229370
+        }
+      ],
+      "nativeCoreComparison": {
+        "frames": 109434,
+        "differences": 0
+      },
+      "windowBefore": {
+        "scoreDifferences": 6686,
+        "firstDifference": [
+          [
+            6,
+            19012
+          ],
+          27921194,
+          27921193
+        ]
+      },
+      "windowAfter": {
+        "frames": 109434,
+        "scoreDifferences": 0
+      }
+    }
+  ]
+}

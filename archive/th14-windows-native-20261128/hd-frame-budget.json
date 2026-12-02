@@ -1,0 +1,1230 @@
+{
+  "sourceBase": "b4c4546bf0917a09c5f54e2f19ac48ea1ad7dc7b",
+  "replay": "th14_ud08ce.rpy",
+  "replaySha256": "d1bf61e0f4d88813218449b1c53578effa318ad532f210ff26e0b51664b0554b",
+  "pacedWindow": [
+    12240,
+    12419
+  ],
+  "pacedHz": 60,
+  "frameBudgetNs": 16670000,
+  "angleDllHashes": {
+    "libEGL.dll": "7762eac42c44c00b05caa8ec1db621498ffe74dd454716f30e65153aa8b6ae53",
+    "libGLESv2.dll": "4c7b6ccf7d3d3f9db1f5f303fa6764be4fce2b2a2cb7243af4e87e7f86648ab0"
+  },
+  "results": {
+    "intel640": {
+      "renderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x0000A78B) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.5445)",
+      "resolution": [
+        640,
+        480
+      ],
+      "reportedSwapInterval": 0,
+      "exitCode": 0,
+      "finalStage": 4,
+      "finalCursor": 12420,
+      "score": 256359370,
+      "liveFramesInWindow": 180,
+      "actualReplayFramesPerSecondInWindow": 60.0,
+      "atOrOverBudget": 0,
+      "longestConsecutiveAtOrOverBudget": 0,
+      "slowRuns": [],
+      "timingsNs": {
+        "work_ns": {
+          "p50": 2048100,
+          "p95": 6114900,
+          "p99": 6994000,
+          "max": 7244400
+        },
+        "update_draw_ns": {
+          "p50": 1726000,
+          "p95": 5698600,
+          "p99": 6581500,
+          "max": 6750800
+        },
+        "copy_ns": {
+          "p50": 18200,
+          "p95": 21900,
+          "p99": 49800,
+          "max": 99300
+        },
+        "swap_ns": {
+          "p50": 216900,
+          "p95": 389500,
+          "p99": 783000,
+          "max": 785200
+        }
+      },
+      "worstFrame": {
+        "cursor": 12356,
+        "work_ns": 7244400,
+        "update_draw_ns": 6018100,
+        "present_ns": 251000,
+        "copy_ns": 20900,
+        "swap_ns": 229500
+      },
+      "numberOfWindowSwaps": 180,
+      "genericShaderBatches": 0,
+      "coincidentActiveStageCursorAndScore": 12059,
+      "binarySha256": "d91cf9f34ae700c3ea2baeaf607825e0d80e9542abae9ea7d766465273fbec9d"
+    },
+    "intel1280": {
+      "renderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x0000A78B) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.5445)",
+      "resolution": [
+        1280,
+        960
+      ],
+      "reportedSwapInterval": 0,
+      "exitCode": 0,
+      "finalStage": 4,
+      "finalCursor": 12420,
+      "score": 256359370,
+      "liveFramesInWindow": 180,
+      "actualReplayFramesPerSecondInWindow": 56.935,
+      "atOrOverBudget": 19,
+      "longestConsecutiveAtOrOverBudget": 19,
+      "slowRuns": [
+        {
+          "firstCursor": 12365,
+          "lastCursor": 12383
+        }
+      ],
+      "timingsNs": {
+        "work_ns": {
+          "p50": 2001200,
+          "p95": 26466500,
+          "p99": 29900800,
+          "max": 32650400
+        },
+        "update_draw_ns": {
+          "p50": 1732700,
+          "p95": 5269100,
+          "p99": 6057300,
+          "max": 6109300
+        },
+        "copy_ns": {
+          "p50": 16100,
+          "p95": 21500,
+          "p99": 25200,
+          "max": 37200
+        },
+        "swap_ns": {
+          "p50": 246900,
+          "p95": 20791300,
+          "p99": 25431800,
+          "max": 25999600
+        }
+      },
+      "worstFrame": {
+        "cursor": 12373,
+        "work_ns": 32650400,
+        "update_draw_ns": 5593400,
+        "present_ns": 26021400,
+        "copy_ns": 20800,
+        "swap_ns": 25999600
+      },
+      "numberOfWindowSwaps": 180,
+      "genericShaderBatches": 0,
+      "coincidentActiveStageCursorAndScore": 12059,
+      "binarySha256": "d91cf9f34ae700c3ea2baeaf607825e0d80e9542abae9ea7d766465273fbec9d"
+    },
+    "intel1280Repeat": {
+      "renderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x0000A78B) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.5445)",
+      "resolution": [
+        1280,
+        960
+      ],
+      "reportedSwapInterval": 0,
+      "exitCode": 0,
+      "finalStage": 4,
+      "finalCursor": 12420,
+      "score": 256359370,
+      "liveFramesInWindow": 180,
+      "actualReplayFramesPerSecondInWindow": 56.168,
+      "atOrOverBudget": 20,
+      "longestConsecutiveAtOrOverBudget": 20,
+      "slowRuns": [
+        {
+          "firstCursor": 12365,
+          "lastCursor": 12384
+        }
+      ],
+      "timingsNs": {
+        "work_ns": {
+          "p50": 2140300,
+          "p95": 27489100,
+          "p99": 32798300,
+          "max": 36405500
+        },
+        "update_draw_ns": {
+          "p50": 1800300,
+          "p95": 6200400,
+          "p99": 6578600,
+          "max": 7816400
+        },
+        "copy_ns": {
+          "p50": 17000,
+          "p95": 23300,
+          "p99": 35300,
+          "max": 40000
+        },
+        "swap_ns": {
+          "p50": 243800,
+          "p95": 21170700,
+          "p99": 27179600,
+          "max": 31015100
+        }
+      },
+      "worstFrame": {
+        "cursor": 12376,
+        "work_ns": 36405500,
+        "update_draw_ns": 5349300,
+        "present_ns": 31051200,
+        "copy_ns": 35300,
+        "swap_ns": 31015100
+      },
+      "numberOfWindowSwaps": 180,
+      "genericShaderBatches": 0,
+      "coincidentActiveStageCursorAndScore": 12059,
+      "binarySha256": "d91cf9f34ae700c3ea2baeaf607825e0d80e9542abae9ea7d766465273fbec9d"
+    },
+    "screenShader1280": {
+      "renderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x0000A78B) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.5445)",
+      "resolution": [
+        1280,
+        960
+      ],
+      "reportedSwapInterval": 0,
+      "exitCode": 0,
+      "finalStage": 4,
+      "finalCursor": 12420,
+      "score": 256359370,
+      "liveFramesInWindow": 180,
+      "actualReplayFramesPerSecondInWindow": 56.419,
+      "atOrOverBudget": 19,
+      "longestConsecutiveAtOrOverBudget": 19,
+      "slowRuns": [
+        {
+          "firstCursor": 12365,
+          "lastCursor": 12383
+        }
+      ],
+      "timingsNs": {
+        "work_ns": {
+          "p50": 1948700,
+          "p95": 26845400,
+          "p99": 30987000,
+          "max": 31075600
+        },
+        "update_draw_ns": {
+          "p50": 1663400,
+          "p95": 4930000,
+          "p99": 5513200,
+          "max": 5692400
+        },
+        "copy_ns": {
+          "p50": 15000,
+          "p95": 20200,
+          "p99": 25200,
+          "max": 34600
+        },
+        "swap_ns": {
+          "p50": 220800,
+          "p95": 21897200,
+          "p99": 26103400,
+          "max": 26344300
+        }
+      },
+      "worstFrame": {
+        "cursor": 12377,
+        "work_ns": 31075600,
+        "update_draw_ns": 4378100,
+        "present_ns": 25477600,
+        "copy_ns": 15000,
+        "swap_ns": 25461800
+      },
+      "numberOfWindowSwaps": 180,
+      "genericShaderBatches": 0,
+      "coincidentActiveStageCursorAndScore": 12059,
+      "binarySha256": "782e3228d7bd34216a3c90d3ee6cbc71510c07aa3571651497f6b163387ea267"
+    },
+    "streamPerBatch1280": {
+      "renderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x0000A78B) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.5445)",
+      "resolution": [
+        1280,
+        960
+      ],
+      "reportedSwapInterval": 0,
+      "exitCode": 0,
+      "finalStage": 4,
+      "finalCursor": 12420,
+      "score": 256359370,
+      "liveFramesInWindow": 180,
+      "actualReplayFramesPerSecondInWindow": 57.053,
+      "atOrOverBudget": 17,
+      "longestConsecutiveAtOrOverBudget": 17,
+      "slowRuns": [
+        {
+          "firstCursor": 12367,
+          "lastCursor": 12383
+        }
+      ],
+      "timingsNs": {
+        "work_ns": {
+          "p50": 2193600,
+          "p95": 25624200,
+          "p99": 30372300,
+          "max": 31556700
+        },
+        "update_draw_ns": {
+          "p50": 1905500,
+          "p95": 4910700,
+          "p99": 5201700,
+          "max": 6391900
+        },
+        "copy_ns": {
+          "p50": 15600,
+          "p95": 22100,
+          "p99": 44700,
+          "max": 55200
+        },
+        "swap_ns": {
+          "p50": 239300,
+          "p95": 21099300,
+          "p99": 26017400,
+          "max": 26521800
+        }
+      },
+      "worstFrame": {
+        "cursor": 12378,
+        "work_ns": 31556700,
+        "update_draw_ns": 4140900,
+        "present_ns": 26539800,
+        "copy_ns": 17400,
+        "swap_ns": 26521800
+      },
+      "numberOfWindowSwaps": 180,
+      "genericShaderBatches": 0,
+      "coincidentActiveStageCursorAndScore": 12059,
+      "binarySha256": "fa1d6d73eb634ea8007304095ad256e390f5a3edc3935aeda3fc65f8d72089ed"
+    },
+    "zeroAlpha1280": {
+      "renderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x0000A78B) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.5445)",
+      "resolution": [
+        1280,
+        960
+      ],
+      "reportedSwapInterval": 0,
+      "exitCode": 0,
+      "finalStage": 4,
+      "finalCursor": 12420,
+      "score": 256359370,
+      "liveFramesInWindow": 180,
+      "actualReplayFramesPerSecondInWindow": 56.494,
+      "atOrOverBudget": 19,
+      "longestConsecutiveAtOrOverBudget": 19,
+      "slowRuns": [
+        {
+          "firstCursor": 12365,
+          "lastCursor": 12383
+        }
+      ],
+      "timingsNs": {
+        "work_ns": {
+          "p50": 2193300,
+          "p95": 26786300,
+          "p99": 32796300,
+          "max": 41200500
+        },
+        "update_draw_ns": {
+          "p50": 1902400,
+          "p95": 5574700,
+          "p99": 6761600,
+          "max": 6825600
+        },
+        "copy_ns": {
+          "p50": 15700,
+          "p95": 22300,
+          "p99": 28000,
+          "max": 33200
+        },
+        "swap_ns": {
+          "p50": 259900,
+          "p95": 21323200,
+          "p99": 27812900,
+          "max": 35061500
+        }
+      },
+      "worstFrame": {
+        "cursor": 12366,
+        "work_ns": 41200500,
+        "update_draw_ns": 4989700,
+        "present_ns": 35079500,
+        "copy_ns": 17100,
+        "swap_ns": 35061500
+      },
+      "numberOfWindowSwaps": 180,
+      "genericShaderBatches": 0,
+      "coincidentActiveStageCursorAndScore": 12059,
+      "binarySha256": "dfb2d789c1d379fdf7ea0b1ea9a73ac6d4efeba241625db8c9a5474ecaacbdf7"
+    },
+    "rtx1280": {
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Laptop GPU (0x000028A0) Direct3D11 vs_5_0 ps_5_0, D3D11-32.0.15.8129)",
+      "resolution": [
+        1280,
+        960
+      ],
+      "reportedSwapInterval": 0,
+      "exitCode": 0,
+      "finalStage": 4,
+      "finalCursor": 12420,
+      "score": 256359370,
+      "liveFramesInWindow": 180,
+      "actualReplayFramesPerSecondInWindow": 34.082,
+      "atOrOverBudget": 6,
+      "longestConsecutiveAtOrOverBudget": 1,
+      "slowRuns": [
+        {
+          "firstCursor": 12244,
+          "lastCursor": 12244
+        },
+        {
+          "firstCursor": 12280,
+          "lastCursor": 12280
+        },
+        {
+          "firstCursor": 12315,
+          "lastCursor": 12315
+        },
+        {
+          "firstCursor": 12349,
+          "lastCursor": 12349
+        },
+        {
+          "firstCursor": 12384,
+          "lastCursor": 12384
+        },
+        {
+          "firstCursor": 12419,
+          "lastCursor": 12419
+        }
+      ],
+      "timingsNs": {
+        "work_ns": {
+          "p50": 2418500,
+          "p95": 7576300,
+          "p99": 475257700,
+          "max": 483640600
+        },
+        "update_draw_ns": {
+          "p50": 1615600,
+          "p95": 4135100,
+          "p99": 4917400,
+          "max": 5175100
+        },
+        "copy_ns": {
+          "p50": 10200,
+          "p95": 15400,
+          "p99": 22100,
+          "max": 24200
+        },
+        "swap_ns": {
+          "p50": 657900,
+          "p95": 6022500,
+          "p99": 472656300,
+          "max": 479430900
+        }
+      },
+      "worstFrame": {
+        "cursor": 12349,
+        "work_ns": 483640600,
+        "update_draw_ns": 1261900,
+        "present_ns": 479439700,
+        "copy_ns": 7900,
+        "swap_ns": 479430900
+      },
+      "numberOfWindowSwaps": 180,
+      "genericShaderBatches": 0,
+      "coincidentActiveStageCursorAndScore": 12059,
+      "binarySha256": "37762af431d4f9d48243c4da465820c11db3e3347052267d5c0f176eeffbc6fe"
+    },
+    "rtx1280Repeat": {
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Laptop GPU (0x000028A0) Direct3D11 vs_5_0 ps_5_0, D3D11-32.0.15.8129)",
+      "resolution": [
+        1280,
+        960
+      ],
+      "reportedSwapInterval": 0,
+      "exitCode": 0,
+      "finalStage": 4,
+      "finalCursor": 12420,
+      "score": 256359370,
+      "liveFramesInWindow": 180,
+      "actualReplayFramesPerSecondInWindow": 60.0,
+      "atOrOverBudget": 0,
+      "longestConsecutiveAtOrOverBudget": 0,
+      "slowRuns": [],
+      "timingsNs": {
+        "work_ns": {
+          "p50": 2378500,
+          "p95": 6264400,
+          "p99": 7454300,
+          "max": 7917800
+        },
+        "update_draw_ns": {
+          "p50": 1600800,
+          "p95": 5450600,
+          "p99": 6577400,
+          "max": 7027000
+        },
+        "copy_ns": {
+          "p50": 12300,
+          "p95": 15400,
+          "p99": 20000,
+          "max": 24600
+        },
+        "swap_ns": {
+          "p50": 724600,
+          "p95": 999000,
+          "p99": 1447400,
+          "max": 1548100
+        }
+      },
+      "worstFrame": {
+        "cursor": 12368,
+        "work_ns": 7917800,
+        "update_draw_ns": 7027000,
+        "present_ns": 886300,
+        "copy_ns": 14900,
+        "swap_ns": 870800
+      },
+      "numberOfWindowSwaps": 180,
+      "genericShaderBatches": 0,
+      "coincidentActiveStageCursorAndScore": 12059,
+      "binarySha256": "37762af431d4f9d48243c4da465820c11db3e3347052267d5c0f176eeffbc6fe"
+    },
+    "intelGpuTimer1280": {
+      "renderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x0000A78B) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.5445)",
+      "resolution": [
+        1280,
+        960
+      ],
+      "reportedSwapInterval": 0,
+      "exitCode": 0,
+      "finalStage": 4,
+      "finalCursor": 12420,
+      "score": 256359370,
+      "liveFramesInWindow": 180,
+      "actualReplayFramesPerSecondInWindow": 56.659,
+      "atOrOverBudget": 15,
+      "longestConsecutiveAtOrOverBudget": 15,
+      "slowRuns": [
+        {
+          "firstCursor": 12365,
+          "lastCursor": 12379
+        }
+      ],
+      "timingsNs": {
+        "work_ns": {
+          "p50": 2116600,
+          "p95": 25082000,
+          "p99": 31279300,
+          "max": 57335700
+        },
+        "update_draw_ns": {
+          "p50": 1813900,
+          "p95": 5701500,
+          "p99": 6807200,
+          "max": 7019900
+        },
+        "copy_ns": {
+          "p50": 51900,
+          "p95": 153000,
+          "p99": 21067300,
+          "max": 23175400
+        },
+        "swap_ns": {
+          "p50": 207200,
+          "p95": 19195000,
+          "p99": 25410500,
+          "max": 28300000
+        }
+      },
+      "worstFrame": {
+        "cursor": 12370,
+        "work_ns": 57335700,
+        "update_draw_ns": 4717800,
+        "present_ns": 51476200,
+        "copy_ns": 23175400,
+        "swap_ns": 28300000
+      },
+      "numberOfWindowSwaps": 180,
+      "genericShaderBatches": 0,
+      "coincidentActiveStageCursorAndScore": 12059,
+      "binarySha256": "4f502acc5708449264ac7a491d66f65ba3e63ba3412c63d243ea15c65a0a261c",
+      "gpuTimeBeforeSwapNs": {
+        "p95": 25197656,
+        "p99": 30615885,
+        "max": 31393802,
+        "atOrAboveBudget": 23,
+        "slowCursors": [
+          12354,
+          12355,
+          12356,
+          12359,
+          12360,
+          12361,
+          12362,
+          12363,
+          12364,
+          12365,
+          12366,
+          12367,
+          12368,
+          12369,
+          12370,
+          12371,
+          12372,
+          12373,
+          12374,
+          12375,
+          12376,
+          12377,
+          12378
+        ],
+        "peakCursor": 12373,
+        "samples": {
+          "12240": 1746041,
+          "12241": 1799427,
+          "12242": 1791979,
+          "12243": 1796354,
+          "12244": 1804791,
+          "12245": 1804062,
+          "12246": 1788541,
+          "12247": 1787604,
+          "12248": 1809166,
+          "12249": 1780052,
+          "12250": 1788593,
+          "12251": 1823437,
+          "12252": 1792447,
+          "12253": 1808385,
+          "12254": 2190833,
+          "12255": 2191250,
+          "12256": 2186250,
+          "12257": 2142760,
+          "12258": 2144479,
+          "12259": 2162916,
+          "12260": 2156666,
+          "12261": 2133750,
+          "12262": 2151562,
+          "12263": 2162656,
+          "12264": 2158125,
+          "12265": 2149166,
+          "12266": 2159166,
+          "12267": 2111718,
+          "12268": 2171666,
+          "12269": 2639375,
+          "12270": 2650781,
+          "12271": 2605468,
+          "12272": 2655052,
+          "12273": 2692291,
+          "12274": 2669114,
+          "12275": 2652447,
+          "12276": 2706770,
+          "12277": 2629322,
+          "12278": 2683541,
+          "12279": 2679010,
+          "12280": 2714739,
+          "12281": 3286979,
+          "12282": 3245468,
+          "12283": 3232291,
+          "12284": 3229427,
+          "12285": 3283645,
+          "12286": 3289687,
+          "12287": 3299531,
+          "12288": 3296927,
+          "12289": 3305208,
+          "12290": 3338541,
+          "12291": 3324479,
+          "12292": 3332291,
+          "12293": 3461979,
+          "12294": 4066979,
+          "12295": 3986666,
+          "12296": 3956197,
+          "12297": 4007760,
+          "12298": 4002968,
+          "12299": 4062968,
+          "12300": 3990000,
+          "12301": 4000364,
+          "12302": 3997656,
+          "12303": 4016302,
+          "12304": 4005104,
+          "12305": 4023437,
+          "12306": 4077708,
+          "12307": 3988906,
+          "12308": 4015937,
+          "12309": 4034895,
+          "12310": 4035729,
+          "12311": 4123229,
+          "12312": 4050677,
+          "12313": 4097968,
+          "12314": 4111666,
+          "12315": 4129010,
+          "12316": 4160104,
+          "12317": 4164791,
+          "12318": 4165312,
+          "12319": 4179375,
+          "12320": 4159791,
+          "12321": 4153906,
+          "12322": 4194531,
+          "12323": 4193020,
+          "12324": 4143020,
+          "12325": 4211822,
+          "12326": 4196979,
+          "12327": 4222864,
+          "12328": 4223854,
+          "12329": 4247291,
+          "12330": 4213906,
+          "12331": 4258385,
+          "12332": 4242395,
+          "12333": 4246666,
+          "12334": 4266250,
+          "12335": 4249635,
+          "12336": 4257239,
+          "12337": 4240312,
+          "12338": 4252395,
+          "12339": 4275312,
+          "12340": 4265208,
+          "12341": 4310781,
+          "12342": 4329687,
+          "12343": 7515260,
+          "12344": 6955937,
+          "12345": 6404947,
+          "12346": 5887135,
+          "12347": 5626406,
+          "12348": 5303750,
+          "12349": 5127447,
+          "12350": 5218489,
+          "12351": 10559635,
+          "12352": 12273750,
+          "12353": 14858281,
+          "12354": 17916041,
+          "12355": 20967343,
+          "12356": 18852916,
+          "12357": 13319947,
+          "12358": 14538802,
+          "12359": 17271614,
+          "12360": 18700468,
+          "12361": 20309427,
+          "12362": 21742656,
+          "12363": 22811406,
+          "12364": 23715989,
+          "12365": 25159583,
+          "12366": 25197656,
+          "12367": 26457239,
+          "12368": 27655052,
+          "12369": 28421875,
+          "12370": 28640677,
+          "12371": 29911197,
+          "12372": 30615885,
+          "12373": 31393802,
+          "12374": 27188593,
+          "12375": 26020989,
+          "12376": 24433958,
+          "12377": 22277343,
+          "12378": 19512239,
+          "12379": 16032760,
+          "12380": 12698020,
+          "12381": 11232812,
+          "12382": 9589375,
+          "12383": 8491510,
+          "12384": 6534895,
+          "12385": 5049114,
+          "12386": 4103750,
+          "12387": 3357031,
+          "12388": 2886718,
+          "12389": 2617552,
+          "12390": 2392343,
+          "12391": 2222239,
+          "12392": 2135781,
+          "12393": 2088906,
+          "12394": 2053958,
+          "12395": 2327916,
+          "12396": 2320416,
+          "12397": 2310937,
+          "12398": 2308281,
+          "12399": 2302447,
+          "12400": 2272864,
+          "12401": 2262343,
+          "12402": 2259166,
+          "12403": 2247552,
+          "12404": 2237135,
+          "12405": 2230729,
+          "12406": 2217135,
+          "12407": 2203489,
+          "12408": 2192447,
+          "12409": 2527239,
+          "12410": 2533385,
+          "12411": 2499791,
+          "12412": 2508333,
+          "12413": 2507343,
+          "12414": 2515052,
+          "12415": 2511354,
+          "12416": 2514739,
+          "12417": 2510729,
+          "12418": 2543802,
+          "12419": 2514479
+        }
+      }
+    },
+    "intelGpuTimer640": {
+      "renderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x0000A78B) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.5445)",
+      "resolution": [
+        640,
+        480
+      ],
+      "reportedSwapInterval": 0,
+      "exitCode": 0,
+      "finalStage": 4,
+      "finalCursor": 12420,
+      "score": 256359370,
+      "liveFramesInWindow": 180,
+      "actualReplayFramesPerSecondInWindow": 60.0,
+      "atOrOverBudget": 0,
+      "longestConsecutiveAtOrOverBudget": 0,
+      "slowRuns": [],
+      "timingsNs": {
+        "work_ns": {
+          "p50": 1996800,
+          "p95": 5445500,
+          "p99": 7770600,
+          "max": 8177900
+        },
+        "update_draw_ns": {
+          "p50": 1608400,
+          "p95": 5124000,
+          "p99": 7350000,
+          "max": 7864900
+        },
+        "copy_ns": {
+          "p50": 52400,
+          "p95": 151600,
+          "p99": 234900,
+          "max": 665300
+        },
+        "swap_ns": {
+          "p50": 202900,
+          "p95": 333100,
+          "p99": 546100,
+          "max": 546200
+        }
+      },
+      "worstFrame": {
+        "cursor": 12361,
+        "work_ns": 8177900,
+        "update_draw_ns": 7864900,
+        "present_ns": 262900,
+        "copy_ns": 58100,
+        "swap_ns": 204600
+      },
+      "numberOfWindowSwaps": 180,
+      "genericShaderBatches": 0,
+      "coincidentActiveStageCursorAndScore": 12059,
+      "binarySha256": "4f502acc5708449264ac7a491d66f65ba3e63ba3412c63d243ea15c65a0a261c",
+      "gpuTimeBeforeSwapNs": {
+        "p95": 8691822,
+        "p99": 13589375,
+        "max": 14338489,
+        "atOrAboveBudget": 0,
+        "slowCursors": [],
+        "peakCursor": 12361,
+        "samples": {
+          "12240": 1061822,
+          "12241": 1116406,
+          "12242": 1112447,
+          "12243": 1109583,
+          "12244": 1109947,
+          "12245": 1113020,
+          "12246": 1120989,
+          "12247": 1111197,
+          "12248": 1110781,
+          "12249": 1119427,
+          "12250": 1100052,
+          "12251": 1123072,
+          "12252": 1385156,
+          "12253": 1388958,
+          "12254": 1397395,
+          "12255": 1419479,
+          "12256": 1400520,
+          "12257": 1392343,
+          "12258": 1408437,
+          "12259": 1393385,
+          "12260": 1363906,
+          "12261": 1364895,
+          "12262": 1367864,
+          "12263": 1360156,
+          "12264": 1352604,
+          "12265": 1348906,
+          "12266": 1350104,
+          "12267": 1675312,
+          "12268": 1667968,
+          "12269": 1663489,
+          "12270": 1674427,
+          "12271": 1658385,
+          "12272": 1670989,
+          "12273": 1744583,
+          "12274": 1716822,
+          "12275": 1735885,
+          "12276": 1698489,
+          "12277": 1695260,
+          "12278": 1703437,
+          "12279": 1728229,
+          "12280": 1702031,
+          "12281": 1706614,
+          "12282": 1691822,
+          "12283": 2089166,
+          "12284": 2107500,
+          "12285": 2110677,
+          "12286": 2130833,
+          "12287": 2126510,
+          "12288": 2131718,
+          "12289": 2145156,
+          "12290": 2154739,
+          "12291": 2155312,
+          "12292": 2160000,
+          "12293": 2177395,
+          "12294": 2170312,
+          "12295": 2199427,
+          "12296": 2164947,
+          "12297": 2155729,
+          "12298": 2465156,
+          "12299": 2516770,
+          "12300": 2472604,
+          "12301": 2493177,
+          "12302": 2510000,
+          "12303": 2509583,
+          "12304": 2558072,
+          "12305": 2524218,
+          "12306": 2574166,
+          "12307": 2531510,
+          "12308": 2507395,
+          "12309": 2587447,
+          "12310": 2574062,
+          "12311": 2581875,
+          "12312": 2574218,
+          "12313": 2556875,
+          "12314": 2604531,
+          "12315": 2634895,
+          "12316": 2583645,
+          "12317": 2598541,
+          "12318": 2630260,
+          "12319": 2647447,
+          "12320": 2621666,
+          "12321": 2652864,
+          "12322": 2670572,
+          "12323": 2696145,
+          "12324": 2668229,
+          "12325": 2678125,
+          "12326": 2708489,
+          "12327": 2720520,
+          "12328": 2723645,
+          "12329": 2705520,
+          "12330": 2770104,
+          "12331": 2782812,
+          "12332": 2795052,
+          "12333": 2734583,
+          "12334": 2785572,
+          "12335": 2749010,
+          "12336": 2797812,
+          "12337": 2779687,
+          "12338": 2777083,
+          "12339": 2860208,
+          "12340": 2746197,
+          "12341": 2857083,
+          "12342": 2869531,
+          "12343": 6050312,
+          "12344": 5484218,
+          "12345": 4919791,
+          "12346": 4435364,
+          "12347": 4137083,
+          "12348": 3803645,
+          "12349": 3614322,
+          "12350": 3741250,
+          "12351": 5429270,
+          "12352": 5795000,
+          "12353": 6586145,
+          "12354": 7490937,
+          "12355": 8703750,
+          "12356": 9873906,
+          "12357": 11239479,
+          "12358": 11986979,
+          "12359": 12877343,
+          "12360": 13589375,
+          "12361": 14338489,
+          "12362": 13153333,
+          "12363": 11872656,
+          "12364": 7076250,
+          "12365": 7310468,
+          "12366": 7490312,
+          "12367": 7663750,
+          "12368": 7863906,
+          "12369": 8045572,
+          "12370": 8212135,
+          "12371": 8366250,
+          "12372": 8524114,
+          "12373": 8691822,
+          "12374": 7749583,
+          "12375": 7352552,
+          "12376": 6943854,
+          "12377": 6419635,
+          "12378": 5725052,
+          "12379": 4950312,
+          "12380": 4122968,
+          "12381": 3751718,
+          "12382": 3352604,
+          "12383": 3006875,
+          "12384": 2628229,
+          "12385": 2325885,
+          "12386": 2083020,
+          "12387": 1875156,
+          "12388": 1727968,
+          "12389": 1637604,
+          "12390": 1573906,
+          "12391": 1506302,
+          "12392": 1484583,
+          "12393": 1456510,
+          "12394": 1447760,
+          "12395": 1432656,
+          "12396": 1431875,
+          "12397": 1431041,
+          "12398": 1432656,
+          "12399": 2728802,
+          "12400": 1408177,
+          "12401": 1713854,
+          "12402": 1723593,
+          "12403": 1709218,
+          "12404": 1699843,
+          "12405": 1668541,
+          "12406": 1653281,
+          "12407": 1644114,
+          "12408": 1626875,
+          "12409": 1625364,
+          "12410": 1636197,
+          "12411": 1595260,
+          "12412": 1614479,
+          "12413": 1599427,
+          "12414": 1598020,
+          "12415": 1582968,
+          "12416": 2115260,
+          "12417": 2142395,
+          "12418": 2128697,
+          "12419": 2120833
+        }
+      }
+    }
+  },
+  "windowClearControl": {
+    "intel": {
+      "renderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x0000A78B) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.5445)",
+      "resolution": [
+        1280,
+        960
+      ],
+      "exitCode": 0,
+      "reportedSwapInterval": 0,
+      "softwarePacingHz": 60,
+      "frames": 420,
+      "actualFramesPerSecond": 59.457,
+      "swapP99Ns": 1182000,
+      "maxSwapNs": 80343600,
+      "atOrAboveBudget": 1,
+      "slowFrames": [
+        {
+          "frame": 0,
+          "elapsed_ns": 6808400,
+          "draw_ns": 69900,
+          "swap_ns": 80343600
+        }
+      ]
+    },
+    "rtx": {
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Laptop GPU (0x000028A0) Direct3D11 vs_5_0 ps_5_0, D3D11-32.0.15.8129)",
+      "resolution": [
+        1280,
+        960
+      ],
+      "exitCode": 0,
+      "reportedSwapInterval": 0,
+      "softwarePacingHz": 60,
+      "frames": 420,
+      "actualFramesPerSecond": 34.828,
+      "swapP99Ns": 464420200,
+      "maxSwapNs": 484063600,
+      "atOrAboveBudget": 12,
+      "slowFrames": [
+        {
+          "frame": 0,
+          "elapsed_ns": 3047900,
+          "draw_ns": 86200,
+          "swap_ns": 126709200
+        },
+        {
+          "frame": 29,
+          "elapsed_ns": 596724500,
+          "draw_ns": 5500,
+          "swap_ns": 453560700
+        },
+        {
+          "frame": 64,
+          "elapsed_ns": 1617106000,
+          "draw_ns": 6100,
+          "swap_ns": 464420200
+        },
+        {
+          "frame": 101,
+          "elapsed_ns": 2681606600,
+          "draw_ns": 6300,
+          "swap_ns": 468650400
+        },
+        {
+          "frame": 137,
+          "elapsed_ns": 3733709600,
+          "draw_ns": 3700,
+          "swap_ns": 478819300
+        },
+        {
+          "frame": 206,
+          "elapsed_ns": 5345947000,
+          "draw_ns": 7400,
+          "swap_ns": 456232900
+        },
+        {
+          "frame": 240,
+          "elapsed_ns": 6353179100,
+          "draw_ns": 4000,
+          "swap_ns": 480885200
+        },
+        {
+          "frame": 276,
+          "elapsed_ns": 7417506200,
+          "draw_ns": 6900,
+          "swap_ns": 462922600
+        },
+        {
+          "frame": 312,
+          "elapsed_ns": 8463876200,
+          "draw_ns": 7900,
+          "swap_ns": 462580900
+        },
+        {
+          "frame": 346,
+          "elapsed_ns": 9476534900,
+          "draw_ns": 8300,
+          "swap_ns": 484063600
+        },
+        {
+          "frame": 381,
+          "elapsed_ns": 10527281200,
+          "draw_ns": 11100,
+          "swap_ns": 454995700
+        },
+        {
+          "frame": 417,
+          "elapsed_ns": 11565896700,
+          "draw_ns": 6900,
+          "swap_ns": 450927900
+        }
+      ]
+    },
+    "rtx-repeat": {
+      "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Laptop GPU (0x000028A0) Direct3D11 vs_5_0 ps_5_0, D3D11-32.0.15.8129)",
+      "resolution": [
+        1280,
+        960
+      ],
+      "exitCode": 0,
+      "reportedSwapInterval": 0,
+      "softwarePacingHz": 60,
+      "frames": 420,
+      "actualFramesPerSecond": 35.001,
+      "swapP99Ns": 468026900,
+      "maxSwapNs": 485614700,
+      "atOrAboveBudget": 12,
+      "slowFrames": [
+        {
+          "frame": 0,
+          "elapsed_ns": 1574100,
+          "draw_ns": 73600,
+          "swap_ns": 73353400
+        },
+        {
+          "frame": 24,
+          "elapsed_ns": 458440800,
+          "draw_ns": 6000,
+          "swap_ns": 450121300
+        },
+        {
+          "frame": 60,
+          "elapsed_ns": 1491988800,
+          "draw_ns": 10300,
+          "swap_ns": 447184100
+        },
+        {
+          "frame": 95,
+          "elapsed_ns": 2506354800,
+          "draw_ns": 5500,
+          "swap_ns": 452719100
+        },
+        {
+          "frame": 130,
+          "elapsed_ns": 3525830600,
+          "draw_ns": 5700,
+          "swap_ns": 478182200
+        },
+        {
+          "frame": 165,
+          "elapsed_ns": 4570813200,
+          "draw_ns": 8000,
+          "swap_ns": 468026900
+        },
+        {
+          "frame": 203,
+          "elapsed_ns": 5655650000,
+          "draw_ns": 9200,
+          "swap_ns": 447449700
+        },
+        {
+          "frame": 269,
+          "elapsed_ns": 7186586200,
+          "draw_ns": 9900,
+          "swap_ns": 473886300
+        },
+        {
+          "frame": 305,
+          "elapsed_ns": 8243946700,
+          "draw_ns": 12500,
+          "swap_ns": 463818100
+        },
+        {
+          "frame": 339,
+          "elapsed_ns": 9257858500,
+          "draw_ns": 9100,
+          "swap_ns": 483181500
+        },
+        {
+          "frame": 375,
+          "elapsed_ns": 10324562300,
+          "draw_ns": 16700,
+          "swap_ns": 462211000
+        },
+        {
+          "frame": 409,
+          "elapsed_ns": 11336873300,
+          "draw_ns": 8900,
+          "swap_ns": 485614700
+        }
+      ]
+    }
+  },
+  "windowClearBinarySha256": "fb24325b2383616195798045d7fe6ea11abe7beec238fa75e9f175dbd949efb5"
+}

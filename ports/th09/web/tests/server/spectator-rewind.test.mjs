@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {SharedNetplay} from '../../sdl-runtime/shared-netplay.mjs';
+import {SharedNetplay} from './netplay-runtime.mjs';
 import {SpectatorTape} from '../../sdl-runtime/spectator-tape.mjs';
 
 function packet(length,frame,character=0){
@@ -59,4 +59,24 @@ test('local charge records survive batching, local rewind and ordered live hando
   restored.forEach((row,i)=>assert.deepEqual(row,['charge',100+i,...new Array(80).fill(i)]));
   n.receive(packet(126,300));assert.equal(n.spectatorFrame,301);assert.equal(n.spectatorTape.matches[0].length,201);
   assert.equal(n.spectatorTape.bytes,0);assert.equal(n.connected,true);
+});
+
+test('Retry drains bounded old input and respects pause before replacing the world',()=>{
+  const {n,calls,play}=viewer();n.receive(packet(102,100));n.core.HEAPU32[21]=1;
+  for(let frame=100;frame<5100;++frame)n.receive(packet(46,frame));
+  n.receive(packet(102,5100));n.receive(packet(46,5100));
+  assert.equal(n.connected,true);assert.equal(n.spectatorFrame,4196);
+  assert.equal(n.spectatorTape.matches[0].ended,true);
+  assert.deepEqual(calls.filter(c=>c[0]==='end'),[],'unfed old input precedes its completion');
+  n.core.HEAPU32[21]=0;play(1100);
+  for(let i=0;i<20;++i)n.drainSpectatorHistory();
+  assert.equal(n.spectatorFrame,5100);assert.deepEqual(calls.filter(c=>c[0]==='end'),[['end',5100]]);
+  assert.deepEqual(calls.filter(c=>c[0]==='restart').map(c=>c[1]),[100],'unplayed tail keeps the old world');
+  n.core.HEAPU32[21]=1;play(5100);n.drainSpectatorHistory();
+  assert.deepEqual(calls.filter(c=>c[0]==='restart').map(c=>c[1]),[100],'pause also holds a completely played boundary');
+  n.core.HEAPU32[21]=0;n.drainSpectatorHistory();
+  assert.deepEqual(calls.filter(c=>c[0]==='restart').map(c=>c[1]),[100,5100]);
+  assert.deepEqual(calls.filter(c=>c[0]==='input').map(c=>c[1]),Array.from({length:5001},(_,i)=>100+i));
+  assert.equal(n.spectatorFrame,5101);assert.equal(n.spectatorTape.bytes,0);
+  assert.equal(n.spectatorTape.matches.length,1);assert.equal(n.connected,true);
 });

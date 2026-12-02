@@ -1,0 +1,249 @@
+{
+  "schema": "eagler-touhou/windows-native-replays/1",
+  "game": "th12",
+  "date": "2026-11-28",
+  "thresholdNs": 16670000,
+  "candidateSha256": "e7e10e2ce3e7116756a7ccb593189be59eb5172f2a43f8be9213cd11cdefc581",
+  "originalExeSha256": "d8d644d2e64957a3031b1a1399d0502e1ddaa5252d2c4e492770ad6717827628",
+  "originalDatSha256": "dca82df072ba51c4b74c3d41ea1cbdcb91f709ce7cfea23599ee52caa34f2d72",
+  "renderer": "ANGLE 2.1.27515 D3D11",
+  "swapInterval": 0,
+  "cases": [
+    {
+      "fixture": "th12_ud084c.rpy",
+      "sha256": "ac4ebe71bb83c94fe8dbeccfcc3e15b0d10695f5a53d52bdb68663e06235566d",
+      "mode": "uncapped",
+      "exitCode": 0,
+      "route": [
+        {
+          "stage": 7,
+          "consumed": 39863,
+          "expected": 39863
+        }
+      ],
+      "elapsedSeconds": 75.835,
+      "score": 538045770,
+      "recordedScore": 601470080,
+      "scoreMatches": false,
+      "gameplay": {
+        "samples": 34565,
+        "atOrAbove16_67ms": 1,
+        "longestSlowStreak": 1,
+        "p95Ns": 2427700,
+        "p99Ns": 2890200,
+        "maxNs": 16904200,
+        "slowest": [
+          {
+            "tick": 6273,
+            "stage": 7,
+            "replay_frame": 6091,
+            "work_ns": 16904200,
+            "present_ns": 16348400,
+            "active_gameplay": 1,
+            "interval_ns": 2480400
+          }
+        ]
+      },
+      "otherPhases": {
+        "samples": 5481,
+        "atOrAbove16_67ms": 4,
+        "longestSlowStreak": 1,
+        "p95Ns": 1944200,
+        "p99Ns": 2390100,
+        "maxNs": 617913800,
+        "slowest": [
+          {
+            "tick": 183,
+            "stage": 7,
+            "replay_frame": 1,
+            "work_ns": 617913800,
+            "present_ns": 416099,
+            "active_gameplay": 0,
+            "interval_ns": 14279000
+          },
+          {
+            "tick": 40046,
+            "stage": 0,
+            "replay_frame": 0,
+            "work_ns": 334373600,
+            "present_ns": 234699,
+            "active_gameplay": 0,
+            "interval_ns": 2054800
+          },
+          {
+            "tick": 3,
+            "stage": 0,
+            "replay_frame": 0,
+            "work_ns": 38155500,
+            "present_ns": 256999,
+            "active_gameplay": 0,
+            "interval_ns": 16007800
+          },
+          {
+            "tick": 1,
+            "stage": 0,
+            "replay_frame": 0,
+            "work_ns": 19635000,
+            "present_ns": 3658899,
+            "active_gameplay": 0,
+            "interval_ns": 0
+          }
+        ]
+      },
+      "source": "https://maribelhearn.com/replays/royalflare/th12/th12_ud084c.rpy"
+    },
+    {
+      "fixture": "th12_ud0b3d.rpy",
+      "sha256": "cfedc0d1b59d0175048b37c96e387fc140f50e8acdc6b87ae85863340ccd782b",
+      "mode": "uncapped",
+      "exitCode": 0,
+      "route": [
+        {
+          "stage": 1,
+          "consumed": 11305,
+          "expected": 11305
+        },
+        {
+          "stage": 2,
+          "consumed": 12895,
+          "expected": 12895
+        },
+        {
+          "stage": 3,
+          "consumed": 16950,
+          "expected": 16950
+        },
+        {
+          "stage": 4,
+          "consumed": 20272,
+          "expected": 20272
+        },
+        {
+          "stage": 5,
+          "consumed": 22315,
+          "expected": 22315
+        },
+        {
+          "stage": 6,
+          "consumed": 25697,
+          "expected": 25697
+        }
+      ],
+      "elapsedSeconds": 220.257,
+      "score": 279217120,
+      "recordedScore": 300229370,
+      "scoreMatches": false,
+      "gameplay": {
+        "samples": 97526,
+        "atOrAbove16_67ms": 2,
+        "longestSlowStreak": 1,
+        "p95Ns": 2744500,
+        "p99Ns": 4698400,
+        "maxNs": 17325000,
+        "slowest": [
+          {
+            "tick": 37875,
+            "stage": 3,
+            "replay_frame": 13492,
+            "work_ns": 17325000,
+            "present_ns": 16982799,
+            "active_gameplay": 1,
+            "interval_ns": 2681600
+          },
+          {
+            "tick": 58405,
+            "stage": 4,
+            "replay_frame": 17071,
+            "work_ns": 17219300,
+            "present_ns": 17021300,
+            "active_gameplay": 1,
+            "interval_ns": 1917200
+          }
+        ]
+      },
+      "otherPhases": {
+        "samples": 12095,
+        "atOrAbove16_67ms": 11,
+        "longestSlowStreak": 1,
+        "p95Ns": 2696000,
+        "p99Ns": 2950100,
+        "maxNs": 530388100,
+        "slowest": [
+          {
+            "tick": 109621,
+            "stage": 0,
+            "replay_frame": 0,
+            "work_ns": 530388100,
+            "present_ns": 1328099,
+            "active_gameplay": 0,
+            "interval_ns": 2588900
+          },
+          {
+            "tick": 61607,
+            "stage": 5,
+            "replay_frame": 0,
+            "work_ns": 134182200,
+            "present_ns": 486999,
+            "active_gameplay": 0,
+            "interval_ns": 1665000
+          },
+          {
+            "tick": 182,
+            "stage": 1,
+            "replay_frame": 1,
+            "work_ns": 130940400,
+            "present_ns": 215500,
+            "active_gameplay": 0,
+            "interval_ns": 1423000
+          },
+          {
+            "tick": 83923,
+            "stage": 6,
+            "replay_frame": 0,
+            "work_ns": 95247800,
+            "present_ns": 404500,
+            "active_gameplay": 0,
+            "interval_ns": 1845400
+          },
+          {
+            "tick": 24383,
+            "stage": 3,
+            "replay_frame": 0,
+            "work_ns": 71003700,
+            "present_ns": 284399,
+            "active_gameplay": 0,
+            "interval_ns": 1716100
+          },
+          {
+            "tick": 11487,
+            "stage": 2,
+            "replay_frame": 0,
+            "work_ns": 68145700,
+            "present_ns": 493699,
+            "active_gameplay": 0,
+            "interval_ns": 1537900
+          },
+          {
+            "tick": 41334,
+            "stage": 4,
+            "replay_frame": 0,
+            "work_ns": 50469900,
+            "present_ns": 378599,
+            "active_gameplay": 0,
+            "interval_ns": 1678700
+          },
+          {
+            "tick": 3,
+            "stage": 0,
+            "replay_frame": 0,
+            "work_ns": 37220700,
+            "present_ns": 265699,
+            "active_gameplay": 0,
+            "interval_ns": 17019200
+          }
+        ]
+      },
+      "source": "https://maribelhearn.com/replays/royalflare/th12/th12_ud0b3d.rpy"
+    }
+  ]
+}

@@ -60,6 +60,11 @@ add_custom_target(th09_overlay_assets
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${th09_webp_SOURCE_DIR}/PATENTS" "$<TARGET_FILE_DIR:th09>/PATENTS-libwebp.txt"
     DEPENDS "${overlay_bridge}" "${overlay_cover}" "${overlay_font}" ${overlay_licenses} VERBATIM)
 add_dependencies(th09 th09_overlay_assets)
+set_property(TARGET th09 APPEND PROPERTY EAGLER_NATIVE_RUNTIME_FILES
+    "${overlay_bridge}" "${overlay_cover}" "${overlay_font}" ${overlay_licenses}
+    "$<TARGET_FILE_DIR:th09>/LICENSE-node-datachannel.txt"
+    "$<TARGET_FILE_DIR:th09>/LICENSE-libwebp.txt"
+    "$<TARGET_FILE_DIR:th09>/PATENTS-libwebp.txt")
 add_library(th09_imgui STATIC
     "${imgui}/imgui.cpp" "${imgui}/imgui_draw.cpp" "${imgui}/imgui_tables.cpp" "${imgui}/imgui_widgets.cpp"
     "${overlay_support}/imgui_impl_opengl3.cpp")

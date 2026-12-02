@@ -50,9 +50,11 @@ struct TitleMenu {
     i32 update_main(TitleMainEnvironment& environment);
     u32& music_title_animation(i32 index) noexcept {return animation_ids[212+index];}
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(offsetof(TitleMenu,elapsed)==0x2b0 && offsetof(TitleMenu,animation_ids)==0x2c4);
 static_assert(offsetof(TitleMenu,music_comment_animations)==0x664 && offsetof(TitleMenu,music_files)==0x698);
 static_assert(offsetof(TitleMenu,music_titles)==0xe98 && offsetof(TitleMenu,music_comments)==0x16d8);
 static_assert(offsetof(TitleMenu,music_scroll)==0x58d8 && offsetof(TitleMenu,music_file)==0x5aac && sizeof(TitleMenu)==0x5acc);
+#endif
 void interpolate_menu_position(AnmVm& vm,const Vec3& end,const Vec3& start,i32 duration,u8 mode,const Vec3& tangent,const float* rate) noexcept;
 }

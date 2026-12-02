@@ -22,6 +22,25 @@ npm --prefix launcher run dev:workspace
 
 普通版配方启用 `thcrap`、`thprac`。准备目录会生成 `th10.data` 和 `bgm-ogg/`；编译产物在 `ports/th10/web/artifacts/sdl3/`，Launcher Runtime 在 `ports/th10/build-eagler/`。Host 在 <http://127.0.0.1:8130/>。
 
+普通版与多人版的直接 Web 编译均可用 `TH10_OUTPUT` 指定输出目录，默认目录沿用上述路径。原生 CMake 的 `BUILD_TESTING` 启用脚本引用回归目标 `th10-script-references`。
+
+## Windows 原生构建
+
+当前整作使用 i686 MinGW-w64 和 x86 版 SDL3、SDL_ttf、FreeType、EGL/GLES。ECL 返回位置已改为资源偏移，并通过 Windows 32/64 位与 Linux 64 位组件回归。ANM 运行时布局和音频宿主地址参数继续迁移，整作构建沿用 x86 约束。[架构与验证范围](../../../archive/native-platform-audit-20261130/README.md#th10-脚本引用)资源目录需含 `game/th10.dat`、`fonts/blend.bin`、`fonts/codepages.bin`、`fonts/msgothic.ttc`、`unifont.otf` 和 `bgm-ogg/`。
+
+```powershell
+$build = Join-Path $env:TEMP 'eagler-th10-desktop/build'
+$sdk = 'C:/tools/sdl-x86'
+$gles = 'C:/tools/mesa'
+cmake -S ports/th10 -B $build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=$sdk" "-DTH10_GLES_ROOT=$gles/mesa-devel"
+cmake --build $build --parallel 4
+$env:PATH = "$sdk/bin;$gles/mesa-release/x86;$env:PATH"
+$env:SDL_EGL_LIBRARY = "$gles/mesa-release/x86/libEGL.dll"
+& "$build/th10.exe" --content 'C:/local-content/th10' --save 'C:/local-saves/th10'
+```
+
+`--replay` 使用指定录像全速运行，`--paced` 以 60 Hz 回放。入口等待标题加载完成，再切换到录像，并逐帧补给 SDL 音频。`--stage 7` 从 Extra 开始，`--frame-times` 记录实战和过渡阶段的处理耗时及相邻帧间隔，包含音频补给。回放按到达的关卡和最终分数验收。[Windows 回放实测](../../../archive/th10-windows-native-20261128/README.md) | [启动退场与音频](../../../archive/native-platform-audit-20261130/README.md#th10-录像启动与音频供给)
+
 ## 源码与验证
 
 `web/cpp/` 含游戏、SDL 宿主和 Runtime 导出；`portable/` 含 GLES、数值、输入和浏览器接口；`portable/presentation-lab/` 是独立诊断工作台。源码检查从 `ports/th10/` 运行 `node portable/check-high-refresh-contract.mjs` 和 `node portable/check-presentation-purity.mjs`；纯度报告以 `unknown` 标记尚待归类的结果。

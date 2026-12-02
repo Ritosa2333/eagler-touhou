@@ -52,7 +52,7 @@ struct AnmVm {
     AnmFlagWordTh14 flags,flags2,th13_native_flags;
     void (*before_update)(AnmVm&);
     void (*draw_callback)(AnmVm&);
-    u32 reserved_418;
+    std::uintptr_t reserved_418;
     u8 rectangle_columns,rectangle_rows;u16 reserved_41e;
     // TH13's live parent transform (+570 in its native VM). Keep the shared
     // 32-bit comparison layout by using the former reserved words.

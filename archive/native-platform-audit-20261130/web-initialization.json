@@ -1,0 +1,82 @@
+[
+  {
+    "name": "normal",
+    "isolated": true,
+    "hasShared": true,
+    "heapIsShared": true,
+    "heapBytes": 134217728,
+    "workers": [
+      {
+        "url": "https://touhouonline.com/runtime/th14/aa8a96ac254f5b849b43b8b649228ac2c2c158d4e25e29badb225d55822155ad/th14-sdl.mjs"
+      },
+      {
+        "url": "https://touhouonline.com/runtime/th14/aa8a96ac254f5b849b43b8b649228ac2c2c158d4e25e29badb225d55822155ad/th14-sdl.mjs"
+      }
+    ],
+    "running": [
+      {
+        "url": "https://touhouonline.com/runtime/th14/aa8a96ac254f5b849b43b8b649228ac2c2c158d4e25e29badb225d55822155ad/th14-sdl.mjs",
+        "name": "em-pthread-1"
+      },
+      {
+        "url": "https://touhouonline.com/runtime/th14/aa8a96ac254f5b849b43b8b649228ac2c2c158d4e25e29badb225d55822155ad/th14-sdl.mjs",
+        "name": "em-pthread-2"
+      }
+    ],
+    "wasm": [
+      {
+        "url": "https://touhouonline.com/runtime/th14/aa8a96ac254f5b849b43b8b649228ac2c2c158d4e25e29badb225d55822155ad/th14-sdl.wasm",
+        "status": 200
+      }
+    ],
+    "errors": []
+  },
+  {
+    "name": "multiplayer",
+    "isolated": true,
+    "hasShared": true,
+    "heapIsShared": true,
+    "heapBytes": 268435456,
+    "workers": [
+      {
+        "url": "https://touhouonline.com/runtime/th14/multiplayer/61d12e725a505b6eb6af3f3274d1ca435e9ecf6dafed0ffcf7ddef010ab9f7f6/th14-sdl.mjs"
+      },
+      {
+        "url": "https://touhouonline.com/runtime/th14/multiplayer/61d12e725a505b6eb6af3f3274d1ca435e9ecf6dafed0ffcf7ddef010ab9f7f6/th14-sdl.mjs"
+      }
+    ],
+    "running": [
+      {
+        "url": "https://touhouonline.com/runtime/th14/multiplayer/61d12e725a505b6eb6af3f3274d1ca435e9ecf6dafed0ffcf7ddef010ab9f7f6/th14-sdl.mjs",
+        "name": "em-pthread-1"
+      },
+      {
+        "url": "https://touhouonline.com/runtime/th14/multiplayer/61d12e725a505b6eb6af3f3274d1ca435e9ecf6dafed0ffcf7ddef010ab9f7f6/th14-sdl.mjs",
+        "name": "em-pthread-2"
+      }
+    ],
+    "wasm": [
+      {
+        "url": "https://touhouonline.com/runtime/th14/multiplayer/61d12e725a505b6eb6af3f3274d1ca435e9ecf6dafed0ffcf7ddef010ab9f7f6/th14-sdl.wasm",
+        "status": 200
+      }
+    ],
+    "errors": []
+  },
+  {
+    "name": "normal-ios-policy",
+    "isolated": true,
+    "hasShared": true,
+    "heapIsShared": false,
+    "heapBytes": 134217728,
+    "workers": [],
+    "running": [],
+    "wasm": [
+      {
+        "url": "https://touhouonline.com/runtime/th14/aa8a96ac254f5b849b43b8b649228ac2c2c158d4e25e29badb225d55822155ad/th14-sdl-single.wasm",
+        "status": 200
+      }
+    ],
+    "errors": []
+  }
+]

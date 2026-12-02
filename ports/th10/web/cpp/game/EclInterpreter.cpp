@@ -32,7 +32,7 @@ Extended pop_float(EclStack& stack,bool round=true){
 void push_integer(EclStack& stack,i32 value){stack.push(EclValueType::Integer,&value,4);}
 void push_float(EclStack& stack,Extended value){const float result=value.to_float();stack.push(EclValueType::Float,&result,4);}
 template<class T> T& destination(T* pointer){if(!pointer)__builtin_trap();return *pointer;}
-EclInstruction* advance(EclInstruction* instruction,u32 bytes){
+EclInstruction* advance(EclInstruction* instruction,i32 bytes){
     return reinterpret_cast<EclInstruction*>(reinterpret_cast<u8*>(instruction)+bytes);
 }
 void diagnostic(EclContext& context,EclServices& services){
@@ -66,13 +66,15 @@ i32 EclContext::update(float elapsed,EclServices& services) {
             switch(op){
             case Op::Nop:break;
             case Op::Delete:instruction=nullptr;return -1;
-            case Op::Return:
+            case Op::Return:{
                 stack.leave_frame();
                 if(!stack.top){instruction=nullptr;return -1;}
-                stack.pop(EclValueType::Untyped,&instruction,4);
+                u32 caller=0;stack.pop(EclValueType::Untyped,&caller,4);
+                instruction=reinterpret_cast<EclInstruction*>(owner->program->resolve(caller,sizeof(EclInstruction)));
                 stack.pop(EclValueType::Untyped,&time,4);
                 if(!instruction)return -1;
                 break;
+            }
             case Op::Call:
                 if(call_subroutine(*this,*this,0,services))return -1;
                 continue;
@@ -80,7 +82,7 @@ i32 EclContext::update(float elapsed,EclServices& services) {
                 const bool jump=op==Op::Jump?true:(pop_integer(stack)==0)==(op==Op::JumpIfZero);
                 if(jump){
                     time=Extended::from_int(integer_bits(instruction->argument(1))).to_float();
-                    instruction=advance(instruction,instruction->argument(0));continue;
+                    instruction=advance(instruction,integer_bits(instruction->argument(0)));continue;
                 }
                 break;
             }

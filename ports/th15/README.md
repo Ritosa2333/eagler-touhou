@@ -2,13 +2,15 @@
 
 本目录包含 TH15 C++ / SDL3 Web 实现和普通版运行时。普通版发布配方开启 thprac 与 thcrap；多人变体位于 `ports/th15-mp/`。
 
-**适配明细：** [本游戏适配表](./ADAPTATION.md) · [全项目适配总览与分类](../../docs/adaptation/README.md)
+**适配明细：** [本游戏适配表](./ADAPTATION.md) | [全项目适配总览与分类](../../docs/adaptation/README.md)
 
 ## 构建
 
 `web/scripts/build-sdl-application.mjs --release --thprac`。
 
 快速步骤和源码布局见[开发指南](docs/DEVELOPMENT.md)。源码编译后，由仓库根目录发布流程组装启动器包。
+
+[原生构建](docs/DEVELOPMENT.md#原生构建) | [Windows 回放与实战计时](../../archive/th15-windows-native-20261128/README.md)
 
 ## 资源
 

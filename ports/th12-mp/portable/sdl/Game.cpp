@@ -39,6 +39,7 @@ Game::Game()=default;
 Game::~Game(){shutdown();}
 void Game::shutdown(){
     if(!scene)return;
+    flush_timing_reports();
     // Closing from the HOME menu mid-run keeps play time, unlocks and card history.
     if(menus)save_profile();
     prefetch.reset();practice_ui.shutdown(gpu);scene->drop_text_cache();
@@ -675,11 +676,24 @@ bool Game::frame(const PadSample& pad,u32 ticks,double now,float alpha,bool draw
         last_cpu=cpu;
     }
     if(timed_frame&&++timed_frames==3600){
-        host::log("timing (ms/frame): ticks %.2f, capture %.2f, draw %.2f, present %.2f, fps %.1f, stage %d",timing[0]*1000/timed_frames,timing[1]*1000/timed_frames,timing[2]*1000/timed_frames,present_ms/timed_frames,fps_value,th12::stageNumber);
-        host::log("  late frames %u (%u after over 14 ms of work), catch-up ticks %u; slowest frame %.1f ms (ticks %.1f, capture %.1f, draw %.1f), slowest present %.1f ms",
-            late_frames,late_after_work,catch_up,worst[0],worst[1],worst[2],worst[3],worst_present);
+        // File and stderr flushes can hold the game thread well past a tick.
+        // Keep recent summaries in memory until the game leaves play.
+        if(timing_reports.size()==120)timing_reports.pop_front();
+        timing_reports.push_back({{timing[0]*1000/timed_frames,timing[1]*1000/timed_frames,timing[2]*1000/timed_frames},
+            present_ms/timed_frames,fps_value,worst_present,{worst[0],worst[1],worst[2],worst[3]},
+            late_frames,late_after_work,catch_up,th12::stageNumber});
         timing[0]=timing[1]=timing[2]=0;timed_frames=0;present_ms=worst_present=0;for(double& w:worst)w=0;late_frames=late_after_work=catch_up=0;}
+    if(!timed_frame&&!session)flush_timing_reports();
     return true;
+}
+void Game::flush_timing_reports(){
+    for(const auto& report:timing_reports){
+        host::log("timing (ms/frame): ticks %.2f, capture %.2f, draw %.2f, present %.2f, fps %.1f, stage %d",
+            report.cpu[0],report.cpu[1],report.cpu[2],report.present,report.fps,report.stage);
+        host::log("  late frames %u (%u after over 14 ms of work), catch-up ticks %u; slowest frame %.1f ms (ticks %.1f, capture %.1f, draw %.1f), slowest present %.1f ms",
+            report.late,report.late_after_work,report.catch_up,report.worst[0],report.worst[1],report.worst[2],report.worst[3],report.worst_present);
+    }
+    timing_reports.clear();
 }
 void Game::presented(double ms){if(timed_frame){present_ms+=ms;worst_present=std::max(worst_present,ms);}}
 const char* Game::phase_name()const{

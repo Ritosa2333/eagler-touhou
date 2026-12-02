@@ -423,6 +423,7 @@ impl Library {
         options.insert("signalUrl".into(), url.as_str().into());
         options.insert("run".into(), run.into());
         options.insert("build".into(), build.build.as_str().into());
+        options.insert("runtimeGeneration".into(), build.generation.as_str().into());
         Ok(room)
     }
 
@@ -468,11 +469,6 @@ impl Library {
         {
             use std::os::windows::process::CommandExt;
             command.creation_flags(0x08000000); // CREATE_NO_WINDOW
-        }
-        if id == "th09" {
-            if let Some(version) = &game.room {
-                command.env("EAGLER_TH09_BUILD", &version.build).env("EAGLER_TH09_ROOM_GENERATION", &version.generation);
-            }
         }
         let connection = overlay_enabled.then(|| bridge.open(id, site, window)).transpose()?;
         if let Some(connection) = &connection {

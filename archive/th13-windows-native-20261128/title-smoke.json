@@ -1,0 +1,18 @@
+{
+  "launches": [
+    {
+      "title": "Touhou 13",
+      "run": 1,
+      "fileExists": true,
+      "exitCode": 0
+    },
+    {
+      "title": "Touhou 13",
+      "run": 2,
+      "fileExists": true,
+      "exitCode": 0
+    }
+  ],
+  "filePathUnicode": true,
+  "candidateSha256": "0a3906394a5689ff91dd420d227e5cee51067dc9253371a69024a4eb1efc0ae9"
+}

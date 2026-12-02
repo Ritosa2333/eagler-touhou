@@ -119,7 +119,7 @@ void EnemyDrawing::trail(EclVm& enemy,EnemyTrail& draw){
     if(!presentation::active||presentation::world_alpha==1)return;const auto found=previous.find(&enemy);if(found==previous.end()||!found->second.active)return;
     const auto& before=found->second;const auto& current=enemy.trail;
     if(enemy.lifetime.current<before.age||enemy.main_context.subroutine!=before.subroutine||before.trail_flags!=current.flags||before.trail_step!=current.step||before.trail_length!=u32(current.length))return;
-    for(u32 i=0;i<before.trail_length;++i){const auto& a=before.trail[i];const auto& b=current.points[i];if(a.position.x<-990||b.position.x<-990||!presentation::VisualSample::near(a.position,b.position))continue;
+    for(u32 i=0;i<before.trail_length;++i){const auto& a=before.trail[i];const auto& b=current.points[i];if(a.position.x<-990||b.position.x<-990||!presentation::VisualSample::close_position(a.position,b.position))continue;
         draw.points[i].position={presentation::lerp_world(a.position.x,b.position.x),presentation::lerp_world(a.position.y,b.position.y),presentation::lerp_world(a.position.z,b.position.z)};
         draw.points[i].angle=presentation::VisualSample::cyclic(a.angle,b.angle,presentation::world_alpha,6.2831854820251465f);
     }

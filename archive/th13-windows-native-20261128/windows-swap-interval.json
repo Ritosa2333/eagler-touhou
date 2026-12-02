@@ -1,0 +1,72 @@
+{
+  "executableSha256": "673057557b36976c425e375d0dafd9869b48bc1b5e7b82d33bfaeb4b2c4045ec",
+  "workBudgetNs": 16670000,
+  "uncappedReplay": {
+    "sourceSha256": "0145aaf8e1e479ad888a040be0c0d7a14a3df4938ee1429f0a3606addea81e63",
+    "reportedSwapInterval": 0,
+    "exitCode": 0,
+    "framesConsumed": 23073,
+    "finishStage": 2,
+    "wallDisplayLoopNs": 127305023100,
+    "gameplay": {
+      "samples": 23073,
+      "atOrAboveBudget": 350,
+      "p95Ns": 11545100,
+      "p99Ns": 19207200,
+      "maxNs": 87762100,
+      "longestConsecutiveAtOrAboveBudget": 14
+    },
+    "overBudgetMostlyPresentation": 333
+  },
+  "room": {
+    "transport": "rtc",
+    "seed": 3301,
+    "windowLayout": "overlap",
+    "firstMeasuredFrame": [
+      1560,
+      1560
+    ],
+    "lastMeasuredFrame": [
+      3361,
+      3363
+    ],
+    "seats": [
+      {
+        "role": "player",
+        "reportedSwapInterval": 0,
+        "gameplay": {
+          "samples": 1694,
+          "atOrAboveBudget": 122,
+          "p95Ns": 25051600,
+          "p99Ns": 55362000,
+          "maxNs": 136006300,
+          "longestConsecutiveAtOrAboveBudget": 5
+        }
+      },
+      {
+        "role": "player",
+        "reportedSwapInterval": 0,
+        "gameplay": {
+          "samples": 1709,
+          "atOrAboveBudget": 95,
+          "p95Ns": 19660000,
+          "p99Ns": 51826600,
+          "maxNs": 167593100,
+          "longestConsecutiveAtOrAboveBudget": 3
+        }
+      },
+      {
+        "role": "spectator",
+        "reportedSwapInterval": 0
+      }
+    ],
+    "spectatorReturned": true,
+    "playersContinuedAfterSpectatorExit": true,
+    "playerReturnedAfterPeerExit": true,
+    "exitCodes": [
+      0,
+      0,
+      0
+    ]
+  }
+}

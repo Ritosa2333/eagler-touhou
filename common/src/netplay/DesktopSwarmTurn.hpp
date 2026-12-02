@@ -1,6 +1,5 @@
 #pragma once
 
-#ifdef _WIN32
 #include <nlohmann/json_fwd.hpp>
 
 #include <atomic>
@@ -21,4 +20,3 @@ private:
     std::unique_ptr<Process> process_;
 };
 }
-#endif

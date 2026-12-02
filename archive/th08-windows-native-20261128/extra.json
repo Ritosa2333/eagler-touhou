@@ -1,0 +1,98 @@
+{
+  "replay": "extra",
+  "fixtureSha256": "3338efac5946ab42502e4ca80f17f9b0eb6811ba87b69a79b100489cde622eb5",
+  "resourceSha256": "9d7edf43b8ddd347cbb641836f6b5050745dd936f688daebbf9382ca557043bb",
+  "candidateSha256": "5ef37789002ed315b7182c2357cd7ebe6c2a8d7e0996e2e201e04d4f650b7fe5",
+  "completion": "stage=8 tick=1\r\ncomplete ticks=42917 stages=100 expected_stages=100 score=196287838 expected_score=196287838 seconds=156.035",
+  "audio": "th08: mixed 6897240 frames, audio error 0, BGM ready 1, BGM pending 0",
+  "comparison": {
+    "schema": "eagler/replay-result/v1",
+    "status": "PASS",
+    "reason": "traces-equal",
+    "comparedTicks": 41505,
+    "requiredCategories": [
+      "rng",
+      "player",
+      "world"
+    ],
+    "optionalDifferences": []
+  },
+  "timing": {
+    "thresholdNs": 16670000,
+    "samples": 42917,
+    "p50Ns": 1503900,
+    "p95Ns": 8817200,
+    "p99Ns": 25566400,
+    "slowFrames": 1589,
+    "slowShare": 0.03702495514597945,
+    "longestStreak": 1130,
+    "firstSlow": {
+      "tick": 1,
+      "stage": 8,
+      "replayFrame": 0,
+      "durationNs": 76739400
+    },
+    "worst": [
+      {
+        "tick": 11772,
+        "stage": 8,
+        "replayFrame": 11692,
+        "durationNs": 127660000
+      },
+      {
+        "tick": 11819,
+        "stage": 8,
+        "replayFrame": 11739,
+        "durationNs": 123225900
+      },
+      {
+        "tick": 12058,
+        "stage": 8,
+        "replayFrame": 11978,
+        "durationNs": 94465300
+      },
+      {
+        "tick": 12238,
+        "stage": 8,
+        "replayFrame": 12158,
+        "durationNs": 83922900
+      },
+      {
+        "tick": 12240,
+        "stage": 8,
+        "replayFrame": 12160,
+        "durationNs": 80419000
+      },
+      {
+        "tick": 11927,
+        "stage": 8,
+        "replayFrame": 11847,
+        "durationNs": 78052900
+      },
+      {
+        "tick": 11910,
+        "stage": 8,
+        "replayFrame": 11830,
+        "durationNs": 77362800
+      },
+      {
+        "tick": 1,
+        "stage": 8,
+        "replayFrame": 0,
+        "durationNs": 76739400
+      },
+      {
+        "tick": 12242,
+        "stage": 8,
+        "replayFrame": 12162,
+        "durationNs": 73650600
+      },
+      {
+        "tick": 11955,
+        "stage": 8,
+        "replayFrame": 11875,
+        "durationNs": 70794700
+      }
+    ]
+  }
+}

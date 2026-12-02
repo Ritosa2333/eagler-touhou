@@ -5,6 +5,7 @@
 #include <cstdio>
 #if defined(TH_NATIVE_PLATFORM) && defined(TH_ENABLE_THCRAP)
 #include <SDL3/SDL.h>
+#include "../sdl/HostPaths.hpp"
 #endif
 
 namespace th11 {
@@ -44,7 +45,7 @@ bool GameResources::read(const std::string& name, std::vector<u8>& data) {
         name.find('\\') == std::string::npos && name.find(':') == std::string::npos) {
         const std::string path = "/thcrap/th11/" + name;
         size_t length = 0;
-        void* bytes = SDL_LoadFile(path.c_str(), &length);
+        void* bytes = SDL_LoadFile(sdl_host_path(path.c_str()).c_str(), &length);
         if (bytes) {
             if (length > 64u * 1024u * 1024u) { SDL_free(bytes); return fail("oversized THCRAP override"); }
             const auto* begin = static_cast<const u8*>(bytes);

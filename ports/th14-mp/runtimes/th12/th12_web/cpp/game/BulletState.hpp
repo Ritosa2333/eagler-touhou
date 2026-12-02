@@ -66,7 +66,7 @@ struct BulletEnvironment {
     Vec2 th14_bounce_bounds{};
     Rng* th14_visual_rng=nullptr;
     virtual bool fire_th14(const Th14BulletEmitter&){return false;}
-    virtual bool th14_spawn_enemy(const char*,const EnemySpawn&){return false;}
+    virtual bool th14_spawn_enemy(u32,const EnemySpawn&){return false;}
 #endif
     virtual ~BulletEnvironment()=default;
     virtual bool sound(i32,float,bool){return false;}

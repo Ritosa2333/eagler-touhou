@@ -1,12 +1,25 @@
 #include "FontDevice.hpp"
+#include "RuntimePaths.hpp"
 #include "../game/Dialogue.hpp"
 #include <SDL3/SDL.h>
 #include <algorithm>
 namespace th17::sdl {
 bool FontDevice::initialize(){
  if(!original_ready){
-  size_t size=0;auto* mapping=static_cast<u8*>(SDL_LoadFile("/fonts/cp932.bin",&size));
-  const bool valid=original_font.initialize(mapping,size);SDL_free(mapping);
+  size_t size=0;auto* mapping=static_cast<u8*>(SDL_LoadFile(
+#ifdef __EMSCRIPTEN__
+      "/fonts/cp932.bin",
+#else
+      paths::mapping.c_str(),
+#endif
+      &size));
+#ifdef __EMSCRIPTEN__
+  const bool valid=original_font.initialize(mapping,size);
+#else
+  const auto shared=paths::asset("fonts/msgothic.ttc");
+  const bool valid=original_font.initialize(mapping,size,paths::gothic_font(),shared.c_str(),paths::unifont.c_str());
+#endif
+  SDL_free(mapping);
   if(!valid){error="Shared MS Gothic font or CP932 mapping unavailable";return false;}
   raster.glyphs.renderer(&original_font,[](void* owner,TextureImage& image,i32 x,i32 y,u32 font,u32 color,const std::string& text){
       return static_cast<eagler::text::RuntimeFontRaster*>(owner)->draw(image,x,y,font,color,text);

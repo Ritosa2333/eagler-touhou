@@ -44,7 +44,7 @@ bool AudioGame::wave_name(char* output,const char* name){
     // Only three bytes are replaced; longer extensions retain their suffix.
     const bool short_extension=std::strlen(extension)<4;std::memcpy(extension+1,"wav",3);if(short_extension)extension[4]=0;return true;
 }
-void AudioGame::unlock(i32 track){reinterpret_cast<u8*>(*scores)[0x1d892+track]=1;}
+void AudioGame::unlock(i32 track){(*scores)->settings.music_unlocks()[track]=1;}
 i32 AudioGame::prepare(i32 slot,const char* name){char filename[256];if(!wave_name(filename,name))return 0;manager.queue_music(1,slot,filename);return 1;}
 void AudioGame::play(i32 slot,i32 track,bool stage_start){
 #ifdef TH_ENABLE_THPRAC

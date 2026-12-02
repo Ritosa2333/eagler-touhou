@@ -78,9 +78,9 @@ observed(resolve(workspace,'portable/response-file.mjs'));
 const dialogueHeaders=[resolve(netplayRoot,'include/eagler/input/DialogueGesture.hpp'),resolve(netplayRoot,'include/eagler/audio/WebSfx.hpp')];
 const hash=createHash('sha256');for(const path of [...headers(resolve(root,'cpp')),...headers(imgui),...headers(shared),...headers(numeric),...headers(input),...netplayHeaders,...commonThpracHeaders,...headers(resolve(netplayRoot,'include/eagler/thprac')),...dialogueHeaders].sort())hash.update(path).update(observed(path));
 const prefix=JSON.stringify([flags,hash.digest('hex')]);
-// Same flags/native translation units; share the object cache, never the
-// linked binary, manifest or source inventory. Build variants sequentially.
-const objects=resolve(root,'artifacts',fixtures?'multiplayer':profile,'objects');if(!printingRuntimeInputs)mkdirSync(objects,{recursive:true});
+// Default fixture builds share the multiplayer cache and run sequentially.
+// An explicit output directory owns its object cache.
+const objects=resolve(process.env.TH10_OUTPUT?out:resolve(root,'artifacts',fixtures?'multiplayer':profile),'objects');if(!printingRuntimeInputs)mkdirSync(objects,{recursive:true});
 async function compile(source,c=false){const object=sourceObjectPath(objects,workspace,source),key=createHash('sha256').update(prefix).update(observed(source)).digest('hex');if(existsSync(object)&&existsSync(object+'.key')&&readFileSync(object+'.key','utf8')===key)return object;
  await run([...(c?[...common,'-std=c11','-DSOFTFLOAT_FAST_INT64','-DINLINE_LEVEL=5']:flags),'-c',source,'-o',object]);writeFileSync(object+'.key',key);return object;
 }

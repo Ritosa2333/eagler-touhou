@@ -14,6 +14,7 @@ test('TH11 ECL calls, recursive frames and thread order match original',async()=
  const code=resource({
   Main:[ins(40,[16]),call('WorkerA',[['i','f',123456789]],{op:16,id:11}),call('WorkerB',[],{op:16,id:22}),ins(20,[11,3]),ins(18,[11]),ins(19,[11]),ins(400),ins(17,[22],{time:1}),ins(21,[],{time:4}),ins(1,[],{time:6})],
   Nested:[ins(40,[12]),ins(42,[16777217]),call('Sub',[['i','f',0xffffffff]],{refs:2}),ins(400),ins(10)],
+  Scratch:[ins(0,Array(252).fill(0))],
   Sub:[ins(40,[4]),ins(400),ins(10)],
   WorkerA:[ins(40,[8]),ins(401),ins(401,[],{time:2}),ins(10,[],{time:5})],
   WorkerB:[ins(40,[0]),ins(402),ins(402,[],{time:1}),ins(10,[],{time:3})]
@@ -21,16 +22,18 @@ test('TH11 ECL calls, recursive frames and thread order match original',async()=
  const nf=m.allocate(code.length),data=c.allocate(code.length);m.write(nf,code);memory(c,data,code.length).set(code);assert.equal(m.call(0x45d900,{ecx:program,args:[nf]}),0);assert.equal(c.ecl_attach(cpp,data,code.length),0);c.release(data);const cf=c.ecl_file(cpp,0);
  const mappings=[[no,co,0x1040],[ni,ci,1024],[nt,ct,0x1024],[nf,cf,code.length]];
  const norm=(v,native)=>{if(!v)return 0;for(let j=0;j<mappings.length;++j){const [n,p,size]=mappings[j],base=native?n:p;if(v>=base&&v<base+size)return 0x10000000+j*0x100000+v-base;}return v;};
- const compare=(n,p,label)=>{for(let off=0;off<0x1024;off+=4)assert.equal(norm(get(p,off),false),norm(m.u32(n+off),true),`${label} +${off.toString(16)}`);};
+ // The original stores a caller address; the portable stack stores its resource offset.
+ const compare=(n,p,label)=>{for(let off=0;off<0x1024;off+=4){const actual=get(p,off),expected=m.u32(n+off);if(off>=8&&off<0x1008&&expected>=nf&&expected<nf+code.length&&actual===1+expected-nf)continue;assert.equal(norm(actual,false),norm(expected,true),`${label} +${off.toString(16)}`);}};
  const initialize=()=>{memory(c,co+8,0x1024).fill(0);m.write(no,Buffer.alloc(0x1040));m.u32(no,nv);m.u32(no+0x102c,program);c.ecl_owner_initialize(co);m.reg('EAX',no);m.call(0x40fed0);put(co+8,0x101c,255);m.u32(no+8+0x101c,255);};
  const find=(name)=>{const b=Buffer.from(name+'\0');m.write(ni,b);memory(c,ci,b.length).set(b);m.reg('EAX',program);return [m.call(0x45db10,{args:[ni]}),c.ecl_find(cpp,ci)];};
+ const [nScratch,cScratch]=find('Scratch');
  try{
   for(const separate of [false,true])for(const oldTop of [0,16,64,1024])for(const skipped of [0,1])for(const referenced of [false,true])for(const from of ['i','f','g'])for(const to of ['i','f']){
    initialize();const source=co+8,ns=no+8,target=separate?ct:source,nTarget=separate?nt:ns;memory(c,ct,0x1024).fill(0);m.write(nt,Buffer.alloc(0x1024));
    const state=Buffer.alloc(0x1008);for(let j=0;j<4096;++j)state[j]=(j*19+41)&255;state.writeUInt32LE(oldTop,4096);state.writeUInt32LE(128,4100);state.writeUInt32LE(from==='i'?16777217:bits(19.75),128);
    memory(c,source+8,state.length).set(state);m.write(ns+8,state);memory(c,target+8,state.length).set(state);m.write(nTarget+8,state);put(target,0x1014,co);m.u32(nTarget+0x1014,no);
    put(source,0,bits(7.25));m.f32(ns,7.25);const raw=referenced?(from==='i'?0:bits(0)):(from==='i'?16777217:bits(-27.875)),b=call('Sub',[[from,to,raw]],{id:skipped?22:null,refs:referenced?1<<(skipped+1):0});
-   memory(c,ci,b.length).set(b);m.write(ni,b);put(source,4,ci);m.u32(ns+4,ni);m.reg('EAX',nTarget);m.reg('EDI',ns);m.resetThreadFPU();assert.equal(c.ecl_call(target,source,skipped,g),m.call(0x45b610,{args:[skipped]})|0);compare(nTarget,target,'call target');compare(ns,source,'call source');assert.equal(norm(get(co,4),false),norm(m.u32(no+4),true));++callChecks;
+   memory(c,cScratch,b.length).set(b);m.write(nScratch,b);put(source,4,cScratch);m.u32(ns+4,nScratch);m.reg('EAX',nTarget);m.reg('EDI',ns);m.resetThreadFPU();assert.equal(c.ecl_call(target,source,skipped,g),m.call(0x45b610,{args:[skipped]})|0);compare(nTarget,target,'call target');compare(ns,source,'call source');assert.equal(norm(get(co,4),false),norm(m.u32(no+4),true));++callChecks;
   }
   // Nested call pops an argument from its own stack and restores the caller.
   initialize();let [nStart,cStart]=find('Nested');m.u32(no+12,nStart);put(co+8,4,cStart);m.reg('EDI',no);const nr=m.call(0x45d420,{args:[bits(1)]})|0,cr=c.ecl_owner_update(co,g,1);assert.equal(cr,nr);compare(no+8,co+8,'nested completion');++frameChecks;

@@ -51,7 +51,7 @@ struct AnmVm {
     u32 flags,flags2,reserved_40c;
     void (*before_update)(AnmVm&);
     void (*draw_callback)(AnmVm&);
-    u32 reserved_418;
+    std::uintptr_t reserved_418;
     u8 rectangle_columns,rectangle_rows;u16 reserved_41e;
     u32 reserved_420[2];
     int (*after_update)(AnmVm&);

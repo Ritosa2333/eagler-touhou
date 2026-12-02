@@ -19,7 +19,7 @@ std::map<std::pair<i32,i32>,TTF_Font*> fallback_faces;
 bool started=false;
 TTF_Font* open_face(std::map<std::pair<i32,i32>,TTF_Font*>& cache,i32 height,i32 weight,const char* path){
     auto& face=cache[{height,weight}];
-    if(!face){face=TTF_OpenFont(path,float(height));if(!face)return nullptr;
+    if(!face){face=TTF_OpenFont(sdl_host_path(path).c_str(),float(height));if(!face)return nullptr;
         TTF_SetFontKerning(face,false);TTF_SetFontHinting(face,TTF_HINTING_NORMAL);if(weight>=600)TTF_SetFontStyle(face,TTF_STYLE_BOLD);}
     return face;
 }

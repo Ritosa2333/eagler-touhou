@@ -2,6 +2,10 @@
 
 [开发入口](../README.md) · [适配表](../ADAPTATION.md) · [Runtime 契约](../../../launcher/docs/GAME_ADAPTER_CONTRACT.md)
 
+## 原生多架构构建
+
+在作品源码目录运行 `cmake --preset native` 和 `cmake --build --preset native` 构建桌面宿主。使用 `cmake --list-presets` 查看当前系统的目标架构。工具链、多人依赖、录像布局测试与 CP932 字表生成见[原生目标与数据布局](../../../docs/adaptation/build.md#原生目标与数据布局)。
+
 ## 构建
 
 使用 Node.js 22.18 以上、Python 3、Emscripten 6.0.9。编译默认读取仓库 `common/` 的键盘与手柄边界，在每次原生模拟采样时消费 Host 映射。TH17 的渲染、原版帧节奏与触控运动轨迹保留本作实现。

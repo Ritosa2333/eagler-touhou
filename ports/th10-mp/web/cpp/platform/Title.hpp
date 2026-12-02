@@ -47,7 +47,7 @@ struct MenuOptions final : MenuMain<TitleOptionsEnvironment> {
 struct MenuScores final : MenuMain<TitleScoreEnvironment> {
     explicit MenuScores(Title&);
     bool read_keyboard() override;
-    void text(AnmVm*,u32,const char*,const u32*,u32) override;
+    void text(AnmVm*,u32,const char*,const TextArgument*,u32) override;
 };
 struct MenuReplays final : MenuSelection<TitleReplayEnvironment> {
     u32 search_index=0;bool searching=false;char pattern[64]{};
@@ -83,7 +83,7 @@ struct MenuDraw final : ResultsDrawEnvironment {
     Title& owner;
     explicit MenuDraw(Title&);
     ReplayDate local_date(i32) override;
-    void text(const Vec3&,const char*,const u32*,u32) override;
+    void text(const Vec3&,const char*,const TextArgument*,u32) override;
 };
 struct MenuClear final : MenuMain<TitleClearEnvironment> {
     explicit MenuClear(Title&);
@@ -149,7 +149,7 @@ struct Title final : CallbackReceiver {
 #endif
     u32 create(AnmFile&,i32);
     void sound(i32);
-    void text(AnmVm&,u32,const char*,const u32*,u32,TextAlignment);
+    void text(AnmVm&,u32,const char*,const TextArgument*,u32,TextAlignment);
     Replay* preview(const char*);
     void delete_replay(Replay*);
     AudioGame music_control();

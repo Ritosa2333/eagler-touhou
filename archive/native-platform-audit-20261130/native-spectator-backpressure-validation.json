@@ -1,0 +1,112 @@
+{
+  "scope": "Native x64 shared spectator transport with a real ws receiver paused before gameplay data. Four single-run loopback scenarios; this is not a universal SDK shutdown bound.",
+  "transportSourceSha256": "20dac78269b4370e4962f1e417dba29ac419891adb50c7bf4f7e915d7049ec08",
+  "transportHeaderSha256": "634139bedb5f15cb75d8f570c1b58864002f77a274e0836fb4dcf629496daf9b",
+  "probeSourceSha256": "48b3731677bf4d9afe9968ac85688f26b56052fd87257eb822babf9d4f988809",
+  "probeExecutableSha256": "eb1704a89cf31f0abdc1535e29bba36427e2208415f19376c2757dbf7b0a9835",
+  "controllerSourceSha256": "085ea706bf6813eccfac22d9887599eddea4dfacd63f8af612de7ce1a2870ee8",
+  "dependencies": {
+    "libdatachannel": "0.24.6",
+    "ws": "8.21.3"
+  },
+  "method": {
+    "pause": "ws.pause() on the stage socket immediately after its real WebSocket handshake",
+    "backpressure": "Send 16384-byte ordered numbered frames until an open socket rejects publication continuously for at least 200 ms. The receiver is confirmed paused with zero emitted frames before the action.",
+    "resume": "Resume the receiver, validate every accepted frame in order, the terminal packet and every replay fragment, then compare all 2097169 replay bytes.",
+    "cancel": "Cancel while the receiver is paused, then close the native transport.",
+    "disconnect": "Terminate the receiver during backpressure, observe native disconnection, then close.",
+    "timeout": "Request graceful close while the receiver remains paused; observe the existing 15-second publication deadline."
+  },
+  "cases": [
+    {
+      "action": "cancel",
+      "exitCode": 0,
+      "signal": null,
+      "saturated": {
+        "event": "saturated",
+        "acceptedFrames": 66,
+        "rejectedAttempts": 34,
+        "maxEnqueueMs": 0.2482
+      },
+      "closed": {
+        "event": "closed",
+        "action": "cancel",
+        "acceptedFrames": 66,
+        "closeMs": 0.3131
+      },
+      "receiverFrames": 0,
+      "receiverClosed": false,
+      "receivedReplayBytes": 0,
+      "stderr": "backpressure diagnostic accepted=66 rejected=34 state=1 pending=0\r\n"
+    },
+    {
+      "action": "resume",
+      "exitCode": 0,
+      "signal": null,
+      "saturated": {
+        "event": "saturated",
+        "acceptedFrames": 70,
+        "rejectedAttempts": 33,
+        "maxEnqueueMs": 0.1182
+      },
+      "closed": {
+        "event": "closed",
+        "action": "resume",
+        "acceptedFrames": 70,
+        "closeMs": 1054.9972
+      },
+      "receiverFrames": 70,
+      "receiverClosed": true,
+      "receivedReplayBytes": 2097169,
+      "stderr": "backpressure diagnostic accepted=70 rejected=33 state=1 pending=1\r\n",
+      "replaySha256": "6e5798c703f93c7f65fcf35eceea247a2e0262a0e4382526b3d4e88b745c6fcb"
+    },
+    {
+      "action": "disconnect",
+      "exitCode": 0,
+      "signal": null,
+      "saturated": {
+        "event": "saturated",
+        "acceptedFrames": 66,
+        "rejectedAttempts": 34,
+        "maxEnqueueMs": 0.0492
+      },
+      "closed": {
+        "event": "closed",
+        "action": "disconnect",
+        "acceptedFrames": 66,
+        "closeMs": 0.1129
+      },
+      "receiverFrames": 1,
+      "receiverClosed": true,
+      "receivedReplayBytes": 0,
+      "stderr": "backpressure diagnostic accepted=66 rejected=34 state=1 pending=1\r\n"
+    },
+    {
+      "action": "timeout",
+      "exitCode": 0,
+      "signal": null,
+      "saturated": {
+        "event": "saturated",
+        "acceptedFrames": 64,
+        "rejectedAttempts": 33,
+        "maxEnqueueMs": 0.0739
+      },
+      "closed": {
+        "event": "closed",
+        "action": "timeout",
+        "acceptedFrames": 64,
+        "closeMs": 15001.052
+      },
+      "receiverFrames": 0,
+      "receiverClosed": false,
+      "receivedReplayBytes": 0,
+      "stderr": "backpressure diagnostic accepted=64 rejected=33 state=1 pending=0\r\n"
+    }
+  ],
+  "remaining": [
+    "TLS connection and interrupted-write combinations",
+    "Worst-case SDK send and thread-join bound across platforms",
+    "Per-title actual room and frame-budget acceptance"
+  ]
+}

@@ -40,6 +40,6 @@ assert.match(backgrounds,/Stage copy=stage;copy\.camera=presentation_camera\(sta
 assert.match(backgrounds,/animations\.assign\(stage\.object_animations/);
 assert.match(backgrounds,/engine\.present\(copy\.script_animations\[i\],stage\.script_animations\[i\]\)/);
 assert.match(backgrounds,/if\(!high_refresh::render_only\)ScreenEffect::create/);
-assert.match(backgrounds,/stage\.objects\[i\]->flags=flags\[i\]/);
+assert.match(backgrounds,/stage\.object\(i\)->flags=flags\[i\]/);
 
 console.log('TH10 presentation purity PASS: extra display frames restore shared state and draw embedded owners through copies');

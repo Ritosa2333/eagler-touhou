@@ -21,8 +21,9 @@ u32 AnmRegistry::find_child(u32& id,i32 script) const noexcept {auto* vm=find_an
 void AnmRegistry::interrupt(u32 id,std::int16_t label) const noexcept {with_children(find(id),[&](AnmVm& vm){vm.pending_interrupt=label;});}
 // 0x449250. Updating may change the parent's child list or a child's successor,
 // so these links are read after their respective updates.
-i32 AnmRegistry::interrupt_and_update(u32 id,std::int16_t label,AnmFrameEnvironment& env) const {
-    auto* vm=find(id);if(!vm)return 0;vm->pending_interrupt=label;env.update(*vm);i32 result=reinterpret_cast<uintptr_t>(vm->child_node.previous);if(!result)for(auto* node=vm->child_node.next;node;node=node->next){node->value->pending_interrupt=label;result=env.update(*node->value);}return result;
+void AnmRegistry::interrupt_and_update(u32 id,std::int16_t label,AnmFrameEnvironment& env) const {
+    auto* vm=find(id);if(!vm)return;vm->pending_interrupt=label;env.update(*vm);
+    if(!vm->child_node.previous)for(auto* node=vm->child_node.next;node;node=node->next){node->value->pending_interrupt=label;env.update(*node->value);}
 }
 void AnmRegistry::set_visibility(u32 id,bool visible) const noexcept {
     with_children(find(id),[&](AnmVm& vm){if(visible)vm.flags|=2;else vm.flags&=~2u;});

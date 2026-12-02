@@ -1,0 +1,14 @@
+set(_eagler_identity_root "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}")
+set(_eagler_identity_entry "@runtime_native_entry@")
+file(SIZE "${_eagler_identity_root}/${_eagler_identity_entry}" _eagler_identity_bytes)
+file(SHA256 "${_eagler_identity_root}/${_eagler_identity_entry}" _eagler_identity_sha256)
+file(WRITE "${_eagler_identity_root}/native-build.json"
+    "{\n  \"schema\": \"eagler-touhou/native-build/1\",\n"
+    "  \"product\": \"@runtime_native_product@\",\n"
+    "  \"target\": \"@runtime_native_target@\",\n"
+    "  \"runtimeReader\": @runtime_native_reader@,\n"
+    "  \"entry\": \"${_eagler_identity_entry}\",\n"
+    "  \"bytes\": ${_eagler_identity_bytes},\n"
+    "  \"sha256\": \"${_eagler_identity_sha256}\",\n"
+    "  \"compiler\": {\"id\": \"@CMAKE_CXX_COMPILER_ID@\", \"version\": \"@CMAKE_CXX_COMPILER_VERSION@\", \"standard\": @runtime_native_standard@}\n}\n")
+list(APPEND CMAKE_INSTALL_MANIFEST_FILES "${_eagler_identity_root}/native-build.json")

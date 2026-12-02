@@ -19,7 +19,7 @@ struct MusicRoomState {
     TrackDescriptor* tracks=nullptr;
     AnmVm main,names[31],descriptions[8];
 };
-static_assert(sizeof(MusicRoomState)==0x6a28);
+static_assert(sizeof(void*)!=4||sizeof(MusicRoomState)==0x6a28);
 struct MusicRoomContext {
     u16 keys=0,previous=0;
     bool scrolling=false,preload=false,software_texturing=false;

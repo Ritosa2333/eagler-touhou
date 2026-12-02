@@ -44,3 +44,11 @@ test('original0x200 countdown does not suppress hit and nonzero negative words a
   assert.deepEqual(result,[row.after.phase,...row.after.position,row.after.word4,row.after.interrupt,row.missCallbacks,row.grazeCallbacks,row.anmTailCalls],row.case);
  }
 });
+test('original4099e0 queries geometry when an Alive bullet cancels during its tick',async()=>{
+ const core=await createFixture();
+ const events=()=>[...new Int32Array(core.HEAPU8.buffer,core._collision_events(),core._collision_event_count())];
+ core._collision_run(1,11,0,10,1,0,2);
+ assert.deepEqual(events(),[11,1,3,4]);
+ core._collision_run(3,11,0,10,1,0,0);
+ assert.deepEqual(events(),[4]);
+});

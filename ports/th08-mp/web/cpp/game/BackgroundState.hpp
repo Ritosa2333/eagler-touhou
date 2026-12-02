@@ -21,7 +21,7 @@ struct BackgroundState {
     i32 effect_flags,effect_visible;Vec3 effect_positions[32];
     BackgroundState(){std::memset(this,0,sizeof(*this));camera=SceneCamera{};camera_final=camera_initial=camera;}
 };
-static_assert(sizeof(BackgroundState)==0x6600);
-static_assert(offsetof(BackgroundState,time)==0x80c&&offsetof(BackgroundState,fog)==0xaec);
-static_assert(offsetof(BackgroundState,camera)==0x6394&&offsetof(BackgroundState,effect_positions)==0x6480);
+static_assert(sizeof(void*)!=4||sizeof(BackgroundState)==0x6600);
+static_assert(sizeof(void*)!=4||offsetof(BackgroundState,time)==0x80c&&offsetof(BackgroundState,fog)==0xaec);
+static_assert(sizeof(void*)!=4||offsetof(BackgroundState,camera)==0x6394&&offsetof(BackgroundState,effect_positions)==0x6480);
 }

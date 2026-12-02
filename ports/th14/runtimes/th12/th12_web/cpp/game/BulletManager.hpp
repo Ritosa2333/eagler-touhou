@@ -13,7 +13,7 @@ struct BulletCancelContext {
 struct BulletWorld {
     virtual ~BulletWorld()=default;
 #if PORT_TITLE == 14
-    virtual bool th14_spawn_enemy(const char*,const EnemySpawn&){return false;}
+    virtual bool th14_spawn_enemy(u32,const EnemySpawn&){return false;}
     virtual bool th14_bullet_hit_effect(const Vec3&,i32,const Vec3&){return false;}
 #endif
     virtual bool sound(i32,float,bool){return false;}
@@ -59,7 +59,7 @@ public:
 #if PORT_TITLE == 14
     i32 spawn_th14(const Th14BulletEmitter&,i32 index,i32 layer,float aim)noexcept;
     bool fire_th14(const Th14BulletEmitter&)override;
-    bool th14_spawn_enemy(const char* name,const EnemySpawn& value)override{return world.th14_spawn_enemy(name,value);}
+    bool th14_spawn_enemy(u32 script,const EnemySpawn& value)override{return world.th14_spawn_enemy(script,value);}
     i32 update_th14(BulletState&)noexcept;
     bool cancel_th14(BulletState&,u32 rewards=0);
     bool cancel_circle_th14(Vec3,float,u32 rewards=0,bool skip_delayed=false);

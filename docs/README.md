@@ -17,6 +17,7 @@ flowchart LR
 
 - **修 Bug。** 用最短输入复现，修复后重跑原场景和受影响的适配项。[修复已知问题](adaptation/maintenance.md#修复已知问题)
 - **补功能。** 例如让游戏支持启动器改键，先查这一能力的接入和验收要求。[增加或补齐能力](adaptation/maintenance.md#增加或补齐能力)
+- **原生多平台。** 各作使用同一套宿主约定和验收标准。[原生适配入口](architecture/native-platforms.md)
 
 ## 部署站点
 

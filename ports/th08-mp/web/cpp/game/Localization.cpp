@@ -9,6 +9,7 @@
 #include "JapaneseFonts.hpp"
 #ifdef TH_NATIVE_PLATFORM
 #include <SDL3/SDL.h>
+#include "../sdl/PlatformHost.hpp"
 #define TH08_LOCALIZATION_LOG(...) SDL_Log(__VA_ARGS__)
 #else
 #define TH08_LOCALIZATION_LOG(...) ((void)0)
@@ -702,7 +703,7 @@ const char* Localization::Utf8(const char* text)
     {
         ready=true;
         std::size_t size=0;
-        if(void* bytes=SDL_LoadFile("/fonts/cp932.bin",&size))
+        if(void* bytes=SDL_LoadFile(sdl_host_path("/fonts/cp932.bin").c_str(),&size))
         {
             table.load(static_cast<const u8*>(bytes),u32(size));
             SDL_free(bytes);

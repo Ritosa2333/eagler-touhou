@@ -1,7 +1,7 @@
 #include "ResultsDraw.hpp"
 #include "HighRefresh.hpp"
 namespace th10 {
-static u32 text_address(const char* text){return reinterpret_cast<uintptr_t>(text);}
+static TextArgument text_address(const char* text){return reinterpret_cast<uintptr_t>(text);}
 static u32 selected_color(bool selected){return selected?0xffffff00:0xff808080;}
 static float displayed_elapsed(const Timer& timer){
     if(!high_refresh::active||timer.current<=0||timer.current-timer.previous>2)return timer.fractional;

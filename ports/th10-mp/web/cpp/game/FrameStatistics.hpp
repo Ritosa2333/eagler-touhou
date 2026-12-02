@@ -5,7 +5,9 @@
 #include "CommonResources.hpp"
 namespace th10 {
 struct FrameStatisticsEnvironment;
+#if UINTPTR_MAX == UINT32_MAX
 #pragma pack(push,4)
+#endif
 struct FrameStatistics {
     u32 flags,reserved_004,reserved_008;UpdateChainEntry* draw_entry;u32 reserved_010;
     double sampled_time;u32 consecutive_fast,frames;double actual_ticks,expected_ticks;float frames_per_second;
@@ -17,8 +19,12 @@ struct FrameStatistics {
     i32 sample(FrameStatisticsEnvironment& environment);
     i32 draw(FrameStatisticsEnvironment& environment);
 };
+#if UINTPTR_MAX == UINT32_MAX
 #pragma pack(pop)
+#endif
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(sizeof(FrameStatistics)==0x8c&&offsetof(FrameStatistics,sampled_time)==0x14&&offsetof(FrameStatistics,frames_per_second)==0x34);
+#endif
 struct FrameStatisticsEnvironment {
     FrameStatistics** current;UpdateChain** chain;UpdateChainEnvironment* callbacks;
     GameSession** game;CommonResources** text;

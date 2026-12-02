@@ -21,7 +21,7 @@ struct ScreenEffectState {
     i32 a=0,b=0,c=0,phase=0;
     Timer timer;
 };
-static_assert(sizeof(ScreenEffectState)==0x34);
+static_assert(sizeof(void*)!=4||sizeof(ScreenEffectState)==0x34);
 struct ScreenEffectContext {
     FrameTiming timing;
     bool paused=false,retry=false,frozen=false,shake_disabled=false,terminating=false;
