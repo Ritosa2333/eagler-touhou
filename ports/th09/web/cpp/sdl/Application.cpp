@@ -178,13 +178,16 @@ NetworkInput network;
 multiplayer::RollbackSession rollback(th09_shared_transport());
 bool rollback_active=false,network_selection=false;
 bool local_charge_priority=false;
+bool room_rework_pofv=false;
+u32 room_gameplay_abi(u32 abi){return room_rework_pofv ? abi^0x52504601u : abi;}
 Netplay::AdonisMode adonis_mode=Netplay::AdonisMode::Rollback;
 u32 adonis_snapshots=0,adonis_waits=0;
 u32 rollback_published=0,rollback_catchup=0;
 // A new selection can replace every match parameter. The initializer contains
 // only scalar values, never resource addresses or owning state.
+constexpr u8 spectator_fresh=1, spectator_rework_pofv=2;
 struct SpectatorMatchSettings {
-    u8 fresh=0,difficulty=1,characters[2]{0,1},health[2]{10,10},alternate[2]{},focus[2]{},selector=1,extra_lives=0;
+    u8 flags=0,difficulty=1,characters[2]{0,1},health[2]{10,10},alternate[2]{},focus[2]{},selector=1,extra_lives=0;
     std::array<u8,16> unlocked{};
 };
 static_assert(sizeof(SpectatorMatchSettings)==28);
@@ -307,7 +310,7 @@ struct Application final:GameMedia,InGameMenuServices,TitleServices,EndingServic
 #endif
     std::array<u8,2> local_focus{};i32 local_versus=1;
     void clear_charge(){local_charge.clear();charge_frames={};if(session)session->charge_frames={};}
-    void release_network(){network.end();clear_charge();network_selection=false;settings.auto_focus=local_focus;settings.versus=local_versus;sync_records();}
+    void release_network(){room_rework_pofv=false;network.end();clear_charge();network_selection=false;settings.auto_focus=local_focus;settings.versus=local_versus;sync_records();}
     PlayerRecords records;bool clock_running=true,host_music_enabled=true;TitleSettings settings;GameConfiguration saved_configuration;u32 storage_revision=0;std::vector<u8> import_bytes;std::unique_ptr<TitleMenus> title;bool in_title=false,launch_pending=false;std::map<std::string,u32> title_images;u32 background_image=0;
     std::unique_ptr<GameSession> session;GameWorld* world=nullptr;WorldConfiguration configuration;InputFrame device;
     ReplayFile pending_replay;u32 replay_stage=0;bool replay_pending=false,demo_pending=false;u32 ending_image=0,ending_width=640,ending_height=480;
@@ -318,7 +321,8 @@ struct Application final:GameMedia,InGameMenuServices,TitleServices,EndingServic
     }
     SpectatorBeginState match_initializer(bool fresh)const{
         SpectatorBeginState out{state.random,device};auto& m=out.match;const auto& c=configuration;
-        m.fresh=fresh;m.difficulty=u8(c.selection.difficulty);m.selector=u8(c.selection.selector+2);m.extra_lives=u8(c.starting_extra_lives);m.unlocked=c.selection.unlocked;
+        m.flags=(fresh ? spectator_fresh : 0) | (room_rework_pofv ? spectator_rework_pofv : 0);
+        m.difficulty=u8(c.selection.difficulty);m.selector=u8(c.selection.selector+2);m.extra_lives=u8(c.starting_extra_lives);m.unlocked=c.selection.unlocked;
         for(i32 s=0;s<2;++s){m.characters[s]=u8(c.selection.characters[s]);m.health[s]=u8(c.health[s]);m.alternate[s]=c.alternate[s];m.focus[s]=c.automatic_focus[s];}return out;
     }
     bool reselect_network_match(){
@@ -409,7 +413,9 @@ struct Application final:GameMedia,InGameMenuServices,TitleServices,EndingServic
         session=std::make_unique<GameSession>(state,resources,executor,presentation,*this,records);
         local_charge.clear();if(!network.active&&!spectator_mode)charge_frames={};session->charge_frames=charge_frames;
         bool ok=false;if(replay_pending){replay_pending=false;ok=session->play(pending_replay,replay_stage,demo_pending);}
-        else {ReplayMetadata meta;meta.configuration=saved_configuration.data();meta.mode=u8(configuration.selection.mode);meta.difficulty=u8(configuration.selection.difficulty);// Native replays describe the two controller types; web transport is not
+        else {
+            configuration.rework_pofv=room_rework_pofv && (network.active || spectator_mode);
+            ReplayMetadata meta;meta.configuration=saved_configuration.data();meta.mode=u8(configuration.selection.mode);meta.difficulty=u8(configuration.selection.difficulty);// Native replays describe the two controller types; web transport is not
             // part of the recorded simulation. Network play is human vs human.
             meta.versus=u8(settings.versus==4?0:settings.versus);for(i32 side=0;side<2;++side){meta.health[side]=u8(configuration.health[side]);meta.alternate[side]=configuration.alternate[side];meta.configuration[0xb4+side]=configuration.automatic_focus[side];}meta.configuration[0xac]=u8(configuration.starting_extra_lives);
             const auto now=std::time(nullptr);char date[10]="--/--/--";if(const auto* local=std::localtime(&now))std::strftime(date,sizeof(date),"%y/%m/%d",local);ok=session->begin(configuration,meta,date);}
@@ -826,6 +832,11 @@ void sample_keys(u16 (&out)[3]){
 }
 extern "C" {
 void queue_rollback_recovery();
+TH09_EXPORT("th09_rework_pofv") u32 th09_rework_pofv(u32 enabled){
+    if(enabled>1 || rollback_active || network.active || spectator_mode)return 0;
+    room_rework_pofv=enabled!=0;
+    return 1;
+}
 TH09_EXPORT("th09_local_charge_priority") u32 th09_local_charge_priority(u32 enabled){
     if(enabled>1||rollback_active)return 0;local_charge_priority=enabled!=0;
     if(probe)probe->clear_charge();return 1;
@@ -864,7 +875,7 @@ TH09_EXPORT("th09_room_preview") u32 th09_room_preview(u32 on){
     if(!probe||!probe->in_title||network.active||spectator_mode)return 0;
     clear_inputs();room_preview=on!=0;return 1;
 }
-TH09_EXPORT("th09_room_return") u32 th09_room_return(){if(!probe)return 0;clear_inputs();if(probe->session)probe->session->finish();if(!probe->return_title(false))return 0;spectator_mode=false;spectator_frames.clear();probe->requested_transition=-1;room_preview=true;return 1;}
+TH09_EXPORT("th09_room_return") u32 th09_room_return(){room_rework_pofv=false;if(!probe)return 0;clear_inputs();if(probe->session)probe->session->finish();if(!probe->return_title(false))return 0;spectator_mode=false;spectator_frames.clear();probe->requested_transition=-1;room_preview=true;return 1;}
 TH09_EXPORT("th09_prepare_loading") u32 th09_prepare_loading(){TH09_PERF_SCOPE(loading_cost,PrepareLoading);if(running)return 0;probe=std::make_unique<Application>();if(!probe->prepare_loading()){failure=probe->error;return 0;}return 1;}
 TH09_EXPORT("th09_game_metrics") const u32* th09_game_metrics(){static u32 data[10]{};if(probe){auto& s=probe->graphics.backend.stats;data[0]=s.batches;data[1]=s.uploadBytes;data[2]=s.readBytes;data[3]=s.vertexUploadBytes;data[4]=s.programCompiles;data[5]=s.bufferReplacements;data[6]=s.bufferSubUpdates;data[7]=s.frames;data[8]=s.resamples;data[9]=s.presentations;}return data;}
 TH09_EXPORT("th09_network_begin") u32 th09_network_begin(u32 seed,i32 side,u32 unlocked,u32 difficulty,u32 focus){
@@ -896,7 +907,7 @@ TH09_EXPORT("th09_network_pacing_info") const u32* th09_network_pacing_info(){
 TH09_EXPORT("th09_rollback_enable") u32 th09_rollback_enable(u32 seed,u32 side,u32 idLow,u32 idHigh,u32 abi,u32 inputDelay){
     if(rollback_active||!probe||!network.active||side>1||inputDelay>9)return 0;
     for(auto& frame:rollback_frames){frame.number=Netplay::INVALID_FRAME;frame.captured=false;frame.sounds.clear();}
-    Netplay::SessionConfig c;c.seed=seed;c.localPlayer=side;c.gameId=9;c.gameplayAbi=abi;c.sessionId=(std::uint64_t(idHigh)<<32)|idLow;
+    Netplay::SessionConfig c;c.seed=seed;c.localPlayer=side;c.gameId=9;c.gameplayAbi=room_gameplay_abi(abi);c.sessionId=(std::uint64_t(idHigh)<<32)|idLow;
     if(!rollback.SetLocalChargePriority(local_charge_priority))return 0;probe->local_charge.clear();
     rollback_published=rollback_catchup=adonis_snapshots=adonis_waits=0;rollback_active=rollback.Begin(c,std::uint64_t(now_ms()),u8(inputDelay),adonis_mode);
     if(rollback_active&&!network_selection)th09_network_replay_boundary(0,-1);return rollback_active;
@@ -913,7 +924,7 @@ TH09_EXPORT("th09_network_selection_begin") u32 th09_network_selection_begin(u32
     if(adonis_mode==Netplay::AdonisMode::Rollback)
         return th09_rollback_enable(seed,side,idLow,idHigh,abi,requestedDelay==Netplay::AdonisStartup::Automatic?0:requestedDelay);
     for(auto& frame:rollback_frames){frame.number=Netplay::INVALID_FRAME;frame.captured=false;frame.sounds.clear();}
-    Netplay::SessionConfig c;c.seed=seed;c.localPlayer=side;c.gameId=9;c.gameplayAbi=abi;c.sessionId=(std::uint64_t(idHigh)<<32)|idLow;
+    Netplay::SessionConfig c;c.seed=seed;c.localPlayer=side;c.gameId=9;c.gameplayAbi=room_gameplay_abi(abi);c.sessionId=(std::uint64_t(idHigh)<<32)|idLow;
     rollback_published=rollback_catchup=adonis_snapshots=adonis_waits=0;
     if(!rollback.SetLocalChargePriority(local_charge_priority))return 0;probe->local_charge.clear();
     rollback_active=rollback.BeginMeasured(c,std::uint64_t(now_ms()),requestedDelay,adonis_mode,reserve);return rollback_active;
@@ -942,7 +953,7 @@ TH09_EXPORT("th09_measured_begin") u32 th09_measured_begin(u32 seed,u32 side,u32
     // remains at frame zero; probes are not synthetic gameplay inputs.
     if(!probe->tick_title(0,0,0,false)||probe->in_title)return 0;
     for(auto& frame:rollback_frames){frame.number=Netplay::INVALID_FRAME;frame.captured=false;frame.sounds.clear();}
-    Netplay::SessionConfig c;c.seed=seed;c.localPlayer=side;c.gameId=9;c.gameplayAbi=abi;c.sessionId=(std::uint64_t(idHigh)<<32)|idLow;
+    Netplay::SessionConfig c;c.seed=seed;c.localPlayer=side;c.gameId=9;c.gameplayAbi=room_gameplay_abi(abi);c.sessionId=(std::uint64_t(idHigh)<<32)|idLow;
     rollback_published=rollback_catchup=adonis_snapshots=adonis_waits=0;
     if(!rollback.SetLocalChargePriority(local_charge_priority))return 0;probe->local_charge.clear();
     rollback_active=rollback.BeginMeasured(c,std::uint64_t(now_ms()),requestedDelay,adonis_mode,reserve);
@@ -1012,13 +1023,14 @@ TH09_EXPORT("th09_spectator_restart") u32 th09_spectator_restart(u32 frame,u32 s
     if(!spectator_mode||!probe||restore>1||(size!=spectator_begin_bytes&&size!=spectator_begin_legacy_bytes)||
        (restore?size!=spectator_begin_bytes:frame<spectator_next))return 0;
     probe->presentation.renderer.flush();probe->state.random=spectator_begin_buffer.random;
-    const auto& m=spectator_begin_buffer.match;const bool fresh=size==spectator_begin_bytes&&m.fresh;
-    if(size==spectator_begin_bytes&&(m.fresh>1||m.difficulty>3||m.characters[0]>15||m.characters[1]>15||m.selector>17||m.extra_lives>9))return 0;
+    const auto& m=spectator_begin_buffer.match;const bool fresh=size==spectator_begin_bytes&&(m.flags&spectator_fresh);
+    if(size==spectator_begin_bytes&&((m.flags&~(spectator_fresh|spectator_rework_pofv))||m.difficulty>3||m.characters[0]>15||m.characters[1]>15||m.selector>17||m.extra_lives>9))return 0;
     // Version 2 is self-contained even for Retry: a late viewer has no prior
     // session to retry. The kind only controls the first tick's menu edges.
     if(size==spectator_begin_bytes){
         WorldConfiguration c;c.selection.mode=GameMode::versus;c.selection.difficulty=m.difficulty;c.selection.selector=i32(m.selector)-2;c.selection.unlocked=m.unlocked;c.selection.lives=2;c.controllers[0]=c.controllers[1]=0;c.starting_extra_lives=m.extra_lives;
         for(i32 s=0;s<2;++s){if(m.health[s]<1||m.health[s]>10||m.alternate[s]>1||m.focus[s]>1)return 0;c.selection.characters[s]=m.characters[s];c.health[s]=m.health[s];c.alternate[s]=m.alternate[s];c.automatic_focus[s]=m.focus[s];}
+        room_rework_pofv=(m.flags&spectator_rework_pofv)!=0;
         probe->settings.versus=4;probe->configuration=c;probe->in_title=false;
         probe->music(-1);if(!probe->start())return 0;
     }else if(!probe->session||!probe->session->retry()){if(probe->session)probe->error=probe->session->error;return 0;}
@@ -1040,9 +1052,9 @@ TH09_EXPORT("th09_spectator_info") const u32* th09_spectator_info(){
     static u32 data[8];data[0]=1;data[1]=spectator_next;data[2]=spectator_simulated;data[3]=u32(spectator_frames.size());
     data[4]=spectator_last_ticks;data[5]=spectator_max_ticks;data[6]=spectator_yields;data[7]=spectator_max_work_us;return data;
 }
-TH09_EXPORT("th09_spectator_end") void th09_spectator_end(){spectator_mode=false;spectator_frames.clear();if(probe)probe->clear_charge();clear_inputs();}
+TH09_EXPORT("th09_spectator_end") void th09_spectator_end(){room_rework_pofv=false;spectator_mode=false;spectator_frames.clear();if(probe)probe->clear_charge();clear_inputs();}
 TH09_EXPORT("th09_network_receive") u32 th09_network_receive(u32 frame,u32 keys,u32 mode,float x,float y){return keys<=65535&&mode<=NetworkInput::MotionTargetUnlimited&&network.submit(1-network.side,frame,u16(keys),u8(mode),x,y);}
-TH09_EXPORT("th09_network_end") void th09_network_end(){rollback_active=false;rollback.Clear();rollback_published=rollback_catchup=0;if(!network.active)return;if(probe)probe->release_network();else network.end();clear_inputs();if(probe){probe->requested_transition=-1;probe->settings.game_flags=0;if(probe->session&&!probe->in_title){probe->session->finish();probe->return_title(false);}else if(probe->title){probe->return_title(false);}probe->sync_records();}}
+TH09_EXPORT("th09_network_end") void th09_network_end(){room_rework_pofv=false;rollback_active=false;rollback.Clear();rollback_published=rollback_catchup=0;if(!network.active)return;if(probe)probe->release_network();else network.end();clear_inputs();if(probe){probe->requested_transition=-1;probe->settings.game_flags=0;if(probe->session&&!probe->in_title){probe->session->finish();probe->return_title(false);}else if(probe->title){probe->return_title(false);}probe->sync_records();}}
 TH09_EXPORT("th09_network_hash") u32 th09_network_hash(){
     if(!probe)return 0;u32 hash=2166136261u;const auto word=[&](u32 value){for(u32 n=0;n<4;++n){hash^=u8(value>>(n*8));hash*=16777619u;}};const auto real=[&](float f){u32 value;std::memcpy(&value,&f,4);word(value);};
     word(probe->state.random.seed);word(probe->state.random.calls);word(probe->in_title);word(probe->paused);word(probe->over);word(probe->complete);
@@ -2152,7 +2164,7 @@ int run_desktop() {
             const auto build = start.at("build").get<std::string>();
             if (start.value("netplaySpectator", false)) {
                 if (!probe->in_title && !th09_room_return()) throw std::runtime_error("Could not return to the title");
-                if (!th09_spectator_prepare() || !stream::openSpectatorStream(start.at("signalUrl").get<std::string>(), build, true)) {
+                if (!th09_rework_pofv(start.value("netplayReworkPoFV",false)) || !th09_spectator_prepare() || !stream::openSpectatorStream(start.at("signalUrl").get<std::string>(), build, true)) {
                     th09_room_return();
                     throw std::runtime_error("Could not open the spectator stream");
                 }
@@ -2286,6 +2298,7 @@ int run_desktop() {
                     if (!probe->return_title(false)) throw std::runtime_error("Could not leave the single-player match");
                 }
                 if (!th09_adonis_configure(mode) ||
+                    !th09_rework_pofv(start.value("netplayReworkPoFV",false)) ||
                     !th09_local_charge_priority(!start.value("netplayDisableLocalChargePriority",false)))
                     throw std::runtime_error("Could not configure match timing");
                 if (!(selection ? th09_network_selection_begin(seed,side,low,high,abi,inputDelay,reserve)

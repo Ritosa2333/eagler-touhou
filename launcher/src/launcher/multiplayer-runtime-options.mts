@@ -48,6 +48,7 @@ export interface MultiplayerRuntimeOptionInput {
   challengeMode?: boolean;
   challengeKeepBullets?: boolean;
   disableLocalChargePriority?: boolean;
+  reworkPoFV?: boolean;
   disableFocus?: boolean;
   showHitboxes?: boolean;
   ballCount?: number;
@@ -83,6 +84,7 @@ export interface MultiplayerRuntimeOptions {
   netplayChallengeMode?: boolean;
   netplayChallengeKeepBullets?: boolean;
   netplayDisableLocalChargePriority?: boolean;
+  netplayReworkPoFV?: boolean;
   netplayDisableFocus?: boolean;
   netplayShowHitboxes?: boolean;
   netplayBallCount?: number;
@@ -121,6 +123,8 @@ export function buildMultiplayerRuntimeOptions(
     throw new TypeError("Invalid challenge bullet clearing setting");
   if (input.challengeMode !== undefined && typeof input.challengeMode !== 'boolean')
     throw new Error('挑战模式参数无效');
+  if(input.reworkPoFV !== undefined && (roomProduct !== 'th09mp' || typeof input.reworkPoFV !== 'boolean'))
+    throw new Error('花映塚平衡补丁参数无效');
   if(input.disableLocalChargePriority !== undefined && (roomProduct !== 'th09mp' || typeof input.disableLocalChargePriority !== 'boolean'))
     throw new Error('蓄力进度参数无效');
   if(input.ballCount!==undefined && (roomProduct!=='th01mp'||![1,2,3,4,6,8,9].includes(input.ballCount)))throw new Error('TH01 ball count is invalid');
@@ -232,6 +236,7 @@ export function buildMultiplayerRuntimeOptions(
         } : {}),
     ...(input.challengeMode !== undefined ? { netplayChallengeMode: input.challengeMode } : {}),
     ...(input.challengeKeepBullets ? { netplayChallengeKeepBullets: true } : {}),
+    ...(roomProduct === 'th09mp' && input.reworkPoFV === true ? {netplayReworkPoFV:true} : {}),
     ...(roomProduct === 'th09mp' ? {netplayDisableLocalChargePriority:input.disableLocalChargePriority===true} : {}),
     ...(roomProduct === 'th01mp' ? {netplayBallCount:input.ballCount ?? 2} : {}),
     ...(roomProduct === 'th03mp' ? {netplayDisableFocus:input.disableFocus!==false,netplayShowHitboxes:input.showHitboxes===true} : roomProduct === 'th02mp' ? {netplayDisableFocus:input.disableFocus===true} : {}),

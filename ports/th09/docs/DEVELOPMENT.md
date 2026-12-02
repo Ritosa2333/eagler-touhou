@@ -102,6 +102,12 @@ try { & $exe } finally { Pop-Location }
 
 ### 房间开关与启动参数
 
+th09 房间的「平衡补丁（ReworkPoFV）」默认关闭。房主在等待室开启后，双方重新准备。对局、观战、房间录像和本地 `.rpy` 使用同一套规则。关闭时沿用原版联机规则标识和录像格式。
+
+补丁对应 [Wensomt 的 ReworkPoFV](https://mirrors.thpatch.net/Wensomt/ReworkPoFV/)。`ReworkPoFV/1` 对应 `th09.v1.50a.js` 的 CRC32 `6dde6342`。开启时，运行时从日版 1.50a 的 DAT 读取角色数据，在本局的资源副本上应用 16 个 ECL 和 4 个 SHT 的差分，并按上游清单校验结果。更新差分时，从原版 DAT 提取上游清单所列文件，运行 `python web/scripts/prepare-rework-pofv.py <原版提取目录> <上游补丁目录> web/cpp/game/ReworkPoFVData.inc`。变更规则时须同步更新握手、观战和录像的版本约定。
+
+`web/tests/multiplayer/rework-pofv-browser.mjs` 用同一份日版 DAT 对照修改前后的构建，检查开关切换、16 名角色、录像回放、观战和双方规则不一致时的握手。`BASELINE_BUILD` 和 `PC_BUILD` 指向两个 SDL 调试构建，`TH09_REPLAY_FILE` 指向一份原版对战录像。
+
 回滚对局默认启用本地优先蓄力，房间选项「关闭本地优先的蓄力条进度」默认不勾选。P1 在等待室修改选项后，双方重新准备，开局后规则固定。
 
 房间说明统一展示：「默认启用本地优先蓄力。勾选该选项后，使用原版蓄力逻辑和即时显示。」

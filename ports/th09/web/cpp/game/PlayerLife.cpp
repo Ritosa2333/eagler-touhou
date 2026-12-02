@@ -3,7 +3,9 @@
 #include <cmath>
 namespace th09 {
 void PlayerLife::damage(DamageRules& rules,const ShotResource& resource){
-    if(rules.blocked)return;actions.play_positioned_sound(4,motion.position.x);const i32 amount=input_controller?wrapping_add(rules.damage,rules.extra_damage):rules.damage;
+    if(rules.blocked)return;actions.play_positioned_sound(4,motion.position.x);
+    const i32 original_damage=input_controller ? wrapping_add(rules.damage,rules.extra_damage) : rules.damage;
+    const i32 amount=resource.rework_pofv ? 2 : original_damage;
     if(motion.health<2){
         if(motion.character==8&&control.available>=200){ShotControl bomb(control,areas,actions);bomb.automatic_defence(resource,motion.position);return;}
         motion.health=0;actions.opponent_wins(1-i32(motion.player));actions.slotted_effect(19,motion.position,4,0xff4040ff);
@@ -23,8 +25,12 @@ bool PlayerLife::collide(PlayerHazards& hazards,float radius,DamageRules& rules,
     HazardPlayer p;p.state=control.player_state;p.invulnerability=control.shock;p.position=motion.position;p.half_extent=motion.hit_extent;p.hit_radius=radius;
     auto hit=hazards.first_hit(p);motion.hit_bounds=p.hit_bounds;if(!hit)return false;if(hit->bullet)hit->bullet->state=5;damage(rules,resource);return true;
 }
-void PlayerLife::recover(const PlayfieldLimits& limits){
-    if(control.protection.value()>=60){actions.charge(motion.health==1?400.f:130.f-float(motion.health)*10.f);control.player_state=3;control.protection.reset(60);
+void PlayerLife::recover(const PlayfieldLimits& limits,bool rework_pofv){
+    const bool spell_recovery=rework_pofv && control.player_state==6;
+    if(spell_recovery || control.protection.value()>=60){
+        actions.charge(motion.health==1?400.f:130.f-float(motion.health)*10.f);
+        if(!spell_recovery)control.protection.reset(60);
+        control.player_state=3;
         areas.circle(motion.position,16,20,0,8,0,AttackAreaKind::cancel);areas.circle(motion.position,16,20,10,8,0,AttackAreaKind::special_damage);return;
     }
     const float time=60.f-control.protection.value();motion.position.x=(time*motion.step.x)*.05f+motion.position.x;motion.position.y=(time*motion.step.y)*.05f+motion.position.y;motion.position.z=(time*knockback_z)*.05f+motion.position.z;

@@ -151,6 +151,13 @@ test('native Replay compatibility disables local charge before rejoining an eigh
     assert.deepEqual(pair.leftCore.calls.chargeModes,[1,0]);
     assert.equal(pair.leftCore.calls.begin.length,2);
     pair.left.close();await assert.rejects(pair.left.connect({...options,netplayDisableLocalChargePriority:1}),/蓄力进度配置无效/);
+    await assert.rejects(pair.left.connect({...options,netplayReworkPoFV:true}),/cannot apply.*ReworkPoFV/);
+    await assert.rejects(pair.left.connect({...options,netplayReworkPoFV:1}),/Invalid ReworkPoFV/);
+    const rules=[];
+    pair.leftCore._th09_rework_pofv = mode=>{rules.push(mode);return 1;};
+    await pair.left.connect({...options,netplayReworkPoFV:true});
+    pair.left.close();await pair.left.connect(options);
+    assert.deepEqual(rules,[1,0]);
   }finally{pair?.left.close();pair?.right.close();box.restore();}
 });
 
