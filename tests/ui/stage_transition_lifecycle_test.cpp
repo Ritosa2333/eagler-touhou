@@ -86,6 +86,7 @@ struct TransitionHost final : RunSceneServices {
     bool bomb_hud(i32, i32) override { return true; }
     bool request_pause() override { return true; }
     bool request_game_over() override { return true; }
+    bool open_game_fade(bool, i32, bool) override { return true; }
     bool camera(DrawCamera, bool) override { return true; }
     bool hud_text(const HudTextDraw&) override { return true; }
     bool read_asset(const std::string& name, std::vector<u8>& bytes, bool required = true) override {
@@ -257,9 +258,22 @@ TEST(transition_destroys_old_stage_managers_at_original_boundary) {
     CHECK_EQ(h.progress.stage, 2);
     CHECK_EQ(h.progress.stage_frame, old_frame);
     CHECK(h.scene->scenery != nullptr);
-    CHECK(h.scene->scenery->ready());
+    CHECK(!h.scene->scenery->ready());
     CHECK(h.scene->previous_scenery != nullptr);
     CHECK_EQ(h.scene->previous_scenery_bank, 7);
+}
+
+TEST(next_scenery_consumes_ribbon_rng_when_the_transition_starts) {
+    TransitionHarness h;
+    h.host.assets["st03.std"] = read_asset("st03.std");
+    h.host.assets["st03wl.anm"] = read_asset("st03wl.anm");
+    CHECK(!h.host.assets["st03.std"].empty());
+    CHECK(!h.host.assets["st03wl.anm"].empty());
+    const auto before = h.random.index();
+    CHECK(h.scene->prepare_transition(28, "st03.std"));
+    CHECK_EQ(h.random.index(), before);
+    CHECK(h.scene->start_transition());
+    CHECK_EQ(h.random.index(), before + 12);
 }
 
 TEST(transition_caption_contributes_original_912_visual_index) {

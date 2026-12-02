@@ -1,13 +1,12 @@
 #include "AnmOverlay.hpp"
+#include "AnmManager.hpp"
 namespace th13 {
 AnmOverlay::AnmOverlay(const AnmOverlay& source) : mode(source.mode), frames(source.frames) {
     for (u32 i = 0; i < panels.size(); i++)
         if (source.panels[i]) panels[i] = std::make_unique<AnmVm>(*source.panels[i]);
 }
-bool AnmOverlay::initialize(AnmResource& effect, AnmResource& astral, AnmVm& owner, GameRandom& random) {
-    return initialize(effect, &astral, owner, random);
-}
-bool AnmOverlay::initialize(AnmResource& effect, AnmResource* astral, AnmVm& owner, GameRandom& random) {
+bool AnmOverlay::initialize(AnmResource& effect, i32 astral_bank, AnmVm& owner, AnmManager& animations) {
+    auto& random = animations.random_source();
     for (u32 i = 0; i < 4; ++i) {
         panels[i] = std::make_unique<AnmVm>();
         auto& vm = *panels[i];
@@ -19,19 +18,15 @@ bool AnmOverlay::initialize(AnmResource& effect, AnmResource* astral, AnmVm& own
     panels[4] = std::make_unique<AnmVm>();
     panels[4]->environment = owner.environment;
     panels[4]->object_host = owner.object_host;
-    if (astral) {
+    if (astral_bank >= 0) {
         auto& vm = *panels[4];
-        if (!vm.bind(*astral, 0) || vm.tick(random, 1) < 0) return false;
+        if (!animations.bind_template_preserve_ip(vm, astral_bank, 0) || vm.tick(random, 1) < 0) return false;
     }
     return true;
 }
 i32 AnmOverlay::tick(GameRandom& random, float rate) {
     i32 finished = 0;
     for (u32 i = 0; i < 4; ++i) {
-        if (panels[i]->instruction_offset < 0) {
-            ++finished;
-            continue;
-        }
         const i32 result = panels[i]->tick(random, rate);
         if (result < 0) return -1;
         finished += result != 0;
