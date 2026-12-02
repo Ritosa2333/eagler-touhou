@@ -48,6 +48,9 @@ void NetplayRuntime::Clear(){
     stage_publisher_={};stage_playback_.Clear();stage_view_.Clear();stage_publication_=stage_received_=false;stage_recorded_=Netplay::INVALID_FRAME;
     next_capture_=0;capture_clock_.Reset();capture_now_us_=0;capture_ui_=false;
     transport_.Close();channel_.Clear();calibration_.Clear();gate_.Clear();core_.Clear();
+#ifdef TH15_NATIVE_ROOM
+    initial_spectators_=0;
+#endif
     configured_=network_=playback_=spectator_=retired_=local_results_=false;timing_ready_=timing_sent_=publish_failed_=false;
     setup_={};base_session_=now_ms_=initial_wait_=spectator_deadline_=publish_deadline_=0;generation_=publish_frame_=receive_frame_=0;
     phase_debt_ms_=0;error_.clear();spectator_frames_.clear();publish_tail_.clear();status_.fill(0);
@@ -84,6 +87,9 @@ bool NetplayRuntime::InitialInputsReady()const{
 }
 bool NetplayRuntime::Pump(bool ready){
     if(!network_)return error_.empty();now_ms_=clock_us()/1000;
+#ifdef TH15_NATIVE_ROOM
+    transport_.Pump();
+#endif
     if(spectator_&&!local_results_)return DrainSpectator();
     DrainPublicationTail();
     if(local_results_){
@@ -130,6 +136,16 @@ bool NetplayRuntime::Feed(std::uint32_t frame,const Netplay::FrameInput* inputs,
     return true;
 }
 bool NetplayRuntime::FeedPlayback(std::uint32_t f,const Netplay::FrameInput* inputs,unsigned count){return playback_&&Feed(f,inputs,count);}
+bool NetplayRuntime::HasLegacySpectators()const{
+#ifdef TH15_NATIVE_ROOM
+    return initial_spectators_!=0;
+#else
+    return transport_.HasSpectators();
+#endif
+}
+void NetplayRuntime::ShareSpectatorReplay(const std::uint8_t* bytes,std::size_t size){
+    transport_.ShareSpectatorReplay(bytes,size,false);
+}
 bool NetplayRuntime::DrainSpectator(){
     std::uint64_t session;std::uint32_t seed;
     if(transport_.TakeSpectatorSession(&session,&seed)){
@@ -219,7 +235,7 @@ void NetplayRuntime::Publish(){
         }
         return;
     }
-    if(!network_||ReadOnly()||generation_||setup_.local_player||publish_failed_||!transport_.HasSpectators())return;
+    if(!network_||ReadOnly()||generation_||setup_.local_player||publish_failed_||!HasLegacySpectators())return;
     const auto through=core_.LastSimulatedFrame();if(through==Netplay::INVALID_FRAME)return;
     if(transport_.SpectatorState()<0||(through>=publish_frame_&&through-publish_frame_>=Netplay::INPUT_HISTORY_SIZE)){publish_failed_=true;transport_.StopSpectators();return;}
     if(!timing_sent_){
@@ -246,7 +262,7 @@ void NetplayRuntime::FreezePublicationTail(bool restarting){
         if(!complete||(!restarting&&!stage_publisher_.Finish(last+1,retain))){publish_failed_=true;publish_tail_.clear();transport_.StopSpectators();return;}
         publish_deadline_=now_ms_+15'000;DrainPublicationTail();return;
     }
-    if(ReadOnly()||generation_||setup_.local_player||publish_failed_||!transport_.HasSpectators())return;
+    if(ReadOnly()||generation_||setup_.local_player||publish_failed_||!HasLegacySpectators())return;
     const auto through=core_.LastSimulatedFrame();if(through==Netplay::INVALID_FRAME)return;
     const auto fail=[&](){publish_failed_=true;publish_tail_.clear();publish_deadline_=0;transport_.StopSpectators();};
     if(through>=publish_frame_&&through-publish_frame_>=Netplay::INPUT_HISTORY_SIZE){fail();return;}

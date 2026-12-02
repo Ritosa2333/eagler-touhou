@@ -24,8 +24,13 @@
 #include "../../../portable/sdl/VisibleFrameRate.hpp"
 #include "../../../portable/input/TouchController.hpp"
 #include <SDL3/SDL.h>
+#ifdef __EMSCRIPTEN__
 #include <emscripten.h>
 #include <emscripten/html5.h>
+#else
+#include "../../../desktop/Host.hpp"
+#define EMSCRIPTEN_KEEPALIVE
+#endif
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -33,6 +38,7 @@
 #if TH15_MULTIPLAYER && TH15_DEVELOPMENT_HARNESS
 #include "../../../portable/rollback/battle-fingerprint.hpp"
 #endif
+#ifdef __EMSCRIPTEN__
 EM_JS(void, th15_browser_frame, (int ok,double milliseconds,unsigned ticks), { Module["onGameFrame"]?.(ok,milliseconds,ticks); });
 EM_JS(int, th15_host_has_focus, (), {
  try { return parent.document.hasFocus() && !parent.document.hidden ? 1 : 0; }
@@ -44,10 +50,25 @@ EM_JS(void, th15_browser_keyboard_reset, (), { Module.resetBrowserKeyboard?.(); 
 extern "C" int th15_mp_replay_save();
 EM_JS(int, th15_browser_read_only, (), {return Module.eaglerOptions?.netplaySpectator === true || Module.eaglerOptions?.replayViewer === true ? 1 : 0;});
 #endif
+#else
+void th15_browser_frame(int,double,unsigned) {}
+bool th15_host_has_focus(){return SDL_GetKeyboardFocus()!=nullptr;}
+bool th15_browser_keyboard_owned(){return false;}
+void th15_browser_keyboard_reset(){}
+bool th15_browser_read_only(){return false;}
+extern "C" int th15_mp_replay_save();
+#endif
 namespace th15::sdl {
 namespace {
 std::unique_ptr<ApplicationState> app;
 std::string last_error;
+double host_now_ms(){
+#ifdef __EMSCRIPTEN__
+ return emscripten_get_now();
+#else
+ return SDL_GetTicksNS()/1e6;
+#endif
+}
 void reset_presentation_clock();
 eagler::presentation::ExtrapolationClock extrapolation_clock;
 #if TH15_MULTIPLAYER
@@ -90,12 +111,31 @@ void mp_update_menu(const std::array<MultiplayerInput,3>& lanes){
 std::string mp_replay_path;std::string mp_saved_name="PLAYER";unsigned mp_stage=1;
 unsigned mp_spectator_stage=0;std::string mp_spectator_error;
 void clear_inputs(bool preserve_keyboard);
+bool mp_write_replay(const u8* bytes,std::size_t size){
+ if(mp_replay_path.empty()){
+  for(unsigned slot=1;slot<=99;++slot){
+   char filename[64];std::snprintf(filename,sizeof filename,"replay/th15mp_%02u.rpy",slot);
+   const auto path=paths::save(filename);
+   if(!SDL_GetPathInfo(path.c_str(),nullptr)){mp_replay_path=path;break;}
+  }
+  if(mp_replay_path.empty())mp_replay_path=paths::save("replay/th15mp_01.rpy");
+ }
+ auto* file=SDL_IOFromFile(mp_replay_path.c_str(),"wb");if(!file)return false;
+ const bool written=SDL_WriteIO(file,bytes,size)==size;
+ return SDL_CloseIO(file)&&written;
+}
+bool mp_finish_recording(){
+ if(mp_local_results)return true;
+ mp_local_results=true;mp_menu={};
+ if(th15_mp_replay_save())return true;
+ last_error="MP final Replay save failed";return false;
+}
 bool mp_finish_run(){
  const bool restarting=!network.ReadOnly()&&(app->pending_destination==10||app->pending_destination==11);
  if(!network.Finish(restarting,!restarting&&!network.ReadOnly())){
   if(*network.Error()){last_error=network.Error();return false;}return true;
  }
- if(!restarting)return true;
+ if(!restarting)return network.ReadOnly()||mp_finish_recording();
  if(!th15_mp_replay_save()){last_error="MP retry Replay save failed";return false;}
  const auto seed=(network.Setup().seed+1u)&65535u;
  if(!network.BeginNextRun(seed)){last_error=network.Error();return false;}
@@ -129,7 +169,7 @@ bool mp_tick(u32 held,bool physical=true,bool forward=true){
  }
  if(!network.Pump(true)){last_error=network.Error();return false;}
  if(network.StagePlaybackReady()){
-  const auto begin=emscripten_get_now();auto& playback=network.StagePlayback();
+  const auto begin=host_now_ms();auto& playback=network.StagePlayback();
   // Reconstruction and delayed live inputs share a bounded catch-up budget.
   // Historical Play consumes one native tick per presentation.
   const bool fast_forwarding=playback.FastForwarding();
@@ -138,7 +178,7 @@ bool mp_tick(u32 held,bool physical=true,bool forward=true){
     mp_menu_edges={};
     return cp.schema==multiplayer::SpectatorStageState::Schema&&multiplayer::SpectatorReplayStart::Restore(*app,network.Setup(),mp_menu,cp.frame,cp.state,last_error);
    },[&](const auto& input,bool historical){return mp_apply_confirmed(input,historical||fast_forwarding);},
-   [&]{return app->pending_load||emscripten_get_now()-begin>=4;},fast_forwarding?240:1);
+   [&]{return app->pending_load||host_now_ms()-begin>=4;},fast_forwarding?240:1);
   app->audio_device.spectator_silent(playback.Paused()||playback.Seeking());
   if(!ok&&last_error.empty())last_error="TH15 native spectator restoration failed";
   return ok;
@@ -154,11 +194,11 @@ bool mp_tick(u32 held,bool physical=true,bool forward=true){
   if(!image.valid||!image.captured||image.frame!=first){last_error="TH15 native correction snapshot expired";return false;}
   app->renderer.flush();app->graphics.backend.discard();
 #if TH15_DEVELOPMENT_HARNESS
-  const auto restore_begin=emscripten_get_now();
+  const auto restore_begin=host_now_ms();
 #endif
   if(!image.state.restore(*app)){last_error=image.state.error;return false;}
 #if TH15_DEVELOPMENT_HARNESS
-  mp_profile_restore_ms+=emscripten_get_now()-restore_begin;
+  mp_profile_restore_ms+=host_now_ms()-restore_begin;
 #endif
   mp_menu=image.menu;mp_menu_edges=image.menu_edges;mp_stage=image.stage_before;mp_spectator_stage=image.spectator_before;
   if(!network.Rewind(first)){last_error=network.Error();return false;}
@@ -183,11 +223,11 @@ bool mp_tick(u32 held,bool physical=true,bool forward=true){
   journal.frame=frame;journal.effects.clear();journal.captured=false;journal.menu=mp_menu;journal.menu_edges=mp_menu_edges;journal.stage_before=mp_stage;journal.spectator_before=mp_spectator_stage;
   if(tentative){
 #if TH15_DEVELOPMENT_HARNESS
-   const auto capture_begin=emscripten_get_now();
+   const auto capture_begin=host_now_ms();
 #endif
    if(!journal.state.capture(*app)){last_error=journal.state.error;return false;}journal.captured=true;
 #if TH15_DEVELOPMENT_HARNESS
-   mp_profile_capture_ms+=emscripten_get_now()-capture_begin;++mp_profile_captures;
+   mp_profile_capture_ms+=host_now_ms()-capture_begin;++mp_profile_captures;
 #endif
   }
   const auto spectator_menu_before=mp_menu;mp_update_menu(lanes);
@@ -232,9 +272,8 @@ bool mp_tick(u32 held,bool physical=true,bool forward=true){
  // Rankings and stored names belong to each browser, after the common ending fence.
  if(!network.ReadOnly()&&(app->title||app->ending||app->pending_destination==15||
     (app->pause&&(app->pause->state.screen==PauseScreen::GameOver||app->pause->state.screen==PauseScreen::Results)))){
-  mp_local_results=true;mp_menu={};
   if(!network.Finish(false,true)&&*network.Error()){last_error=network.Error();return false;}
-  if(!th15_mp_replay_save()){last_error="MP final Replay save failed";return false;}
+  if(!mp_finish_recording())return false;
  }
  if(app->exiting)return mp_finish_run();return true;
 }
@@ -315,7 +354,9 @@ void clear_inputs(bool preserve_keyboard=false){
   for(auto& key:keyboard_map)key.hosted=false;
   controls={};
  }else ThpracUi::cancel_pointer();
+#ifdef __EMSCRIPTEN__
  EM_ASM({if(Module.eaglerControls)Module.eaglerControls.thpracKeyboardBits=0;});
+#endif
  SDL_ResetKeyboard();
  if(app){
   if(!preserve_keyboard)app->practice.input.reset();
@@ -363,6 +404,17 @@ u32 sample_controller(u32& buttons){
  const auto hat=SDL_GetNumJoystickHats(controller)>0?SDL_GetJoystickHat(controller,0):0;
  if(hat&SDL_HAT_UP)keys|=0x10;if(hat&SDL_HAT_DOWN)keys|=0x20;if(hat&SDL_HAT_LEFT)keys|=0x40;if(hat&SDL_HAT_RIGHT)keys|=0x80;return keys;
 }
+void poll_events(){
+ SDL_Event event;while(SDL_PollEvent(&event)){
+#ifndef __EMSCRIPTEN__
+  if(desktop::event(event))continue;
+#endif
+  ThpracUi::process_event(event,float(render_scale));
+  if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST){clear_inputs();lost_focus=!th15_host_has_focus();}
+  else if(event.type==SDL_EVENT_JOYSTICK_ADDED)add_controller(event.jdevice.which);
+  else if(event.type==SDL_EVENT_JOYSTICK_REMOVED&&controller&&SDL_GetJoystickID(controller)==event.jdevice.which){SDL_CloseJoystick(controller);controller=nullptr;int count=0;auto* ids=SDL_GetJoysticks(&count);for(int i=0;i<count;i++)add_controller(ids[i]);SDL_free(ids);}
+ }
+}
 bool sample_and_tick(){
 #if TH15_MULTIPLAYER
  // Every confirmed-only phase needs a bounded physical-input pipeline. Stage
@@ -377,12 +429,10 @@ bool sample_and_tick(){
  if(app){auto* scene=app->scene();app->graphics.presentation.immediate_owner=mp_started&&network.RollbackEnabled()&&!network.ReadOnly()&&scene&&scene->battle.mp_enabled?
     uintptr_t(&scene->battle.pilots[network.Setup().local_player]->player->visuals.root):0;}
 #endif
- if(!app)return false;SDL_Event event;while(SDL_PollEvent(&event)){
-  ThpracUi::process_event(event,float(render_scale));
-  if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST){clear_inputs();lost_focus=!th15_host_has_focus();}
-  else if(event.type==SDL_EVENT_JOYSTICK_ADDED)add_controller(event.jdevice.which);
-  else if(event.type==SDL_EVENT_JOYSTICK_REMOVED&&controller&&SDL_GetJoystickID(controller)==event.jdevice.which){SDL_CloseJoystick(controller);controller=nullptr;int count=0;auto* ids=SDL_GetJoysticks(&count);for(int i=0;i<count;i++)add_controller(ids[i]);SDL_free(ids);}
- }
+ if(!app)return false;
+#ifdef __EMSCRIPTEN__
+ poll_events();
+#endif
  if(room_preview){
   if(!app->title||app->run)return false;
   app->title->state.room_preview=true;
@@ -424,6 +474,7 @@ bool sample_and_tick(){
  if(ok){window_ticks++;const double duration=now-window_start;if(duration>=1){measured_fps=float(window_ticks/duration);window_ticks=0;window_start=now;}}
  return ok;
 }
+#ifdef __EMSCRIPTEN__
 void commit_browser_frame(double begin,double time,unsigned completed,bool ok,bool interpolate){
 #if TH15_MULTIPLAYER
  if(ok)ok=draw_live_fps();
@@ -433,6 +484,7 @@ void commit_browser_frame(double begin,double time,unsigned completed,bool ok,bo
  if(completed||presented||app->exiting||!ok)th15_browser_frame(ok?1:0,emscripten_get_now()-begin,completed);
  if(!ok)running=false;
 }
+#endif
 #if TH15_MULTIPLAYER
 bool mp_live(){return mp_started&&!mp_local_results&&!network.ReadOnly();}
 bool mp_pause_active(){return app->pause&&app->pause->state.screen!=PauseScreen::Inactive;}
@@ -450,7 +502,7 @@ unsigned mp_run_due(double elapsed,double begin,bool& ok){
   const auto confirmed=network.Confirmed();
   const bool exact=confirmed!=Netplay::INVALID_FRAME&&confirmed>=network.NextFrame();
   if(completed&&(completed>=2||!exact||mp_corrections!=corrections||
-     !Netplay::FrameBudget::CanStartTick(completed,std::uint64_t(std::max(0.,emscripten_get_now()-begin)*1'000'000))))break;
+     !Netplay::FrameBudget::CanStartTick(completed,std::uint64_t(std::max(0.,host_now_ms()-begin)*1'000'000))))break;
   const auto before=std::max(network.NextFrame(),mp_replay_until),generation=network.Generation();
   ok=sample_and_tick();
   const bool advanced=generation==network.Generation()&&network.NextFrame()>before;
@@ -470,6 +522,7 @@ unsigned mp_run_due(double elapsed,double begin,bool& ok){
  return completed;
 }
 bool mp_has_work(){return cadence.retry_pending()||cadence.debt+1e-9>=cadence.period||network.HasCorrection()||network.NextFrame()<mp_replay_until;}
+#ifdef __EMSCRIPTEN__
 void mp_queue_work(bool received=false){
  if(!running||!app||!mp_live()||app->exiting||app->pending_load||app->loading_waiting()||
     mp_work_queued||!mp_has_work()||(!received&&!mp_tasks_remaining))return;
@@ -489,6 +542,7 @@ void mp_queue_work(bool received=false){
  },reinterpret_cast<void*>(uintptr_t(ticket)),0);
 }
 #endif
+#endif
 }
 }
 extern "C" {
@@ -497,12 +551,14 @@ EMSCRIPTEN_KEEPALIVE int th15_mp_configure(const unsigned* words,unsigned count)
 EMSCRIPTEN_KEEPALIVE int th15_mp_connect(const char* url){using namespace th15::sdl;return network.Connect(url);}
 EMSCRIPTEN_KEEPALIVE int th15_mp_spectator_connect(const char* url,const char* id){using namespace th15::sdl;return network.ConnectSpectator(url,id);}
 EMSCRIPTEN_KEEPALIVE int th15_mp_pump(){using namespace th15::sdl;return network.Pump(app&&app->scene());}
+ #ifdef __EMSCRIPTEN__
 EMSCRIPTEN_KEEPALIVE void th15_mp_wake(){
  using namespace th15::sdl;if(!running||!app||!mp_live())return;
  const double begin=emscripten_get_now();
  if(!network.Pump(app->scene()!=nullptr)){last_error=network.Error();running=false;th15_browser_frame(0,emscripten_get_now()-begin,0);return;}
  mp_queue_work(true);
 }
+#endif
 EMSCRIPTEN_KEEPALIVE const unsigned* th15_mp_status(){return th15::sdl::network.Status();}
 EMSCRIPTEN_KEEPALIVE const int* th15_mp_result_status(){
  using namespace th15::sdl;static std::array<int,7> value{};value.fill(-1);
@@ -519,6 +575,8 @@ EMSCRIPTEN_KEEPALIVE int th15_mp_spectator_result(const unsigned char* bytes,uns
  const bool completed=candidate.Completed();mp_replay=std::move(candidate);mp_recording=mp_local_results=true;mp_playback=false;mp_menu={};mp_replay_path.clear();clear_inputs(false);
  app->mp_options.spectator=false;app->completed_recording=completed;
  if(app->pending_destination==15){app->pending_destination=16;app->pending_load=1;}
+ // The recorded return can close the room before the viewer can save manually.
+ if(app->exiting&&!mp_write_replay(bytes,size)){last_error="MP spectator Replay save failed";return 0;}
  return 1;
 }
 EMSCRIPTEN_KEEPALIVE int th15_mp_spectator_control(const char* run,const char* action,unsigned frame){return th15::sdl::network.SpectatorControl(run,action,frame);}
@@ -534,8 +592,8 @@ EMSCRIPTEN_KEEPALIVE int th15_mp_start(){using namespace th15::sdl;if(running||!
  app->multiplayer_replay_save=[](th15::i32 slot,const std::array<char,9>& name){
   // A negative slot is an availability query from the native dialogs.
   if(slot<0)return mp_recording;if(!mp_recording||slot>=25)return false;std::vector<th15::u8> bytes;const auto score=app->scene()?app->scene()->battle.score.score:app->selection_score.score;
-  if(!mp_replay.Encode(bytes,name.data(),th15::u32(score),app->completed_recording))return false;char path[64];std::snprintf(path,sizeof path,"/save/replay/th15mp_%02d.rpy",slot+1);
-  auto* file=SDL_IOFromFile(path,"wb");if(!file)return false;const bool written=SDL_WriteIO(file,bytes.data(),bytes.size())==bytes.size();const bool closed=SDL_CloseIO(file);if(written&&closed){mp_replay_path=path;mp_saved_name=name.data();}return written&&closed;
+  if(!mp_replay.Encode(bytes,name.data(),th15::u32(score),app->completed_recording))return false;char name_path[64];std::snprintf(name_path,sizeof name_path,"replay/th15mp_%02d.rpy",slot+1);const auto path=paths::save(name_path);
+  auto* file=SDL_IOFromFile(path.c_str(),"wb");if(!file)return false;const bool written=SDL_WriteIO(file,bytes.data(),bytes.size())==bytes.size();const bool closed=SDL_CloseIO(file);if(written&&closed){mp_replay_path=path;mp_saved_name=name.data();}return written&&closed;
  };if(!app->begin_run()){last_error=app->failure;return 0;}mp_started=true;return 1;}
 EMSCRIPTEN_KEEPALIVE int th15_mp_replay_validate(const unsigned char* bytes,unsigned size){return th15::multiplayer::ReplayArchive::Validate(bytes,size);}
 EMSCRIPTEN_KEEPALIVE int th15_mp_replay_load(const unsigned char* bytes,unsigned size,const unsigned* build){using namespace th15::sdl;th15::multiplayer::ReplayArchive parsed;if(running||!app||!build||!parsed.Load(bytes,size))return 0;
@@ -547,11 +605,9 @@ EMSCRIPTEN_KEEPALIVE int th15_mp_replay_save(){using namespace th15::sdl;if(!mp_
  if(app&&!app->scene())score=th15::u32(app->selection_score.score);
  const bool completed=app&&(app->completed_recording||app->ending||app->pending_destination==15);
  if(!mp_replay.Encode(bytes,mp_saved_name.c_str(),score,completed))return 0;
- if(mp_replay_path.empty()){for(unsigned slot=1;slot<=99;++slot){char path[64];std::snprintf(path,sizeof path,"/save/replay/th15mp_%02u.rpy",slot);auto* existing=SDL_IOFromFile(path,"rb");if(!existing){mp_replay_path=path;break;}SDL_CloseIO(existing);}if(mp_replay_path.empty())mp_replay_path="/save/replay/th15mp_01.rpy";}
- auto* f=SDL_IOFromFile(mp_replay_path.c_str(),"wb");if(!f)return 0;
- const bool ok=SDL_WriteIO(f,bytes.data(),bytes.size())==bytes.size();const bool closed=SDL_CloseIO(f);
- if(ok&&closed&&mp_local_results)Netplay::BrowserPeerTransport::ShareSpectatorReplay(bytes.data(),bytes.size());
- return ok&&closed;}
+ if(!mp_write_replay(bytes.data(),bytes.size()))return 0;
+ if(mp_local_results&&!network.Spectator())network.ShareSpectatorReplay(bytes.data(),bytes.size());
+ return 1;}
 EMSCRIPTEN_KEEPALIVE void th15_mp_close(){using namespace th15::sdl;live_fps_text.reset();mp_clear_frames();network.Clear();mp_started=mp_recording=mp_playback=mp_local_results=false;mp_menu={};}
 #endif
 EMSCRIPTEN_KEEPALIVE int th15_draw_startup(unsigned frames){using namespace th15::sdl;return app&&!running&&app->render_loading(true,frames);}
@@ -635,6 +691,7 @@ EMSCRIPTEN_KEEPALIVE void th15_loop_start(){
  // initialization ran. Do not add another native loading hold after it.
  if(app->loading_frames>=120){app->loading_startup=false;app->loading_debt=0;}
  if(!ThpracUi::initialize(*app)){app->fail("THPrac shared font unavailable: /unifont.otf");th15_browser_frame(0,0,0);return;}app->graphics.release_startup_branding();running=true;suspended=false;loading_held=loading_preserve_keyboard=false;previous_frame=-1;cadence.reset();presentation.reset();if(app)app->graphics.presentation.reset();extrapolation_clock.reset();clear_inputs();window_start=0;window_ticks=0;reset_presentation_clock();app->audio_device.suspend(false);
+#ifdef __EMSCRIPTEN__
  emscripten_request_animation_frame_loop([](double time,void* epoch)->EM_BOOL{
   if(!running||uintptr_t(epoch)!=loop_epoch)return EM_FALSE;const double begin=emscripten_get_now(),delta=previous_frame<0?0:(time-previous_frame)/1000.;previous_frame=time;
   if(suspended
@@ -729,6 +786,9 @@ EMSCRIPTEN_KEEPALIVE void th15_loop_start(){
 #endif
   return running?EM_TRUE:EM_FALSE;
  },reinterpret_cast<void*>(uintptr_t(++loop_epoch)));
+#else
+ ++loop_epoch;
+#endif
 }
 EMSCRIPTEN_KEEPALIVE void th15_touch(unsigned type,int id,float x,float y){
  using namespace th15::sdl;if(type>2||!std::isfinite(x)||!std::isfinite(y))return;
@@ -807,3 +867,163 @@ EMSCRIPTEN_KEEPALIVE const int* th15_probe_pause_state(){using namespace th15::s
 }
 
 #include "LocalReplay.inc"
+
+#ifndef __EMSCRIPTEN__
+namespace th15::desktop {
+RoomFrame room_frame(){
+    using namespace sdl;
+    if(!app)return {};
+    const auto* scene=app->scene();
+    const bool loading=app->loading_waiting()||app->pending_destination>=0;
+    const bool paused=app->pause&&app->pause->state.screen!=PauseScreen::Inactive;
+    const auto& view=network.StagePlayback();
+    const auto frame=network.NextFrame();
+    unsigned score=unsigned(app->selection_score.score);
+    if(scene){
+        const auto& battle=scene->battle;
+        const auto seat=network.Setup().local_player;
+        score=unsigned(battle.mp_enabled&&seat<battle.mp_options.seat_count?
+            battle.pilots[seat]->score.score:battle.score.score);
+    }
+    const bool active=mp_started&&network.CanStart()&&frame>0&&scene&&!loading&&!paused&&!scene->messages.active()&&
+        !(app->progress.scene_flags&0x4000)&&!mp_local_results&&
+        !(network.Spectator()&&(view.Paused()||view.Seeking()));
+    return {frame,network.Confirmed(),unsigned(app->progress.stage),mp_corrections,
+        mp_replayed_frames,network.Setup().input_delay,mp_started,active,network.Spectator(),
+        bool(app->title)&&!loading&&!mp_started,app->exiting&&(!mp_started||network.Retired()),network.UploadPending(),
+        mp_playback&&frame==mp_replay.FrameCount(),mp_started&&!network.ReadOnly()&&
+        network.CalibrationStatus()[1]==unsigned(Netplay::AdonisStartup::Stage::Unavailable)+1,
+        score,mp_playback?mp_replay.Score():0,mp_local_results};
+}
+
+bool needs_service(){
+    using namespace sdl;
+    return running&&app&&mp_live()&&!app->exiting&&!app->loading_waiting()&&mp_has_work();
+}
+
+bool frame(double seconds,bool continuation,FrameTiming* timing){
+    using namespace sdl;
+    if(!app||!running)return false;
+    auto previous=timing?SDL_GetTicksNS():0;
+    const auto measure=[&](std::uint64_t FrameTiming::*field){
+        if(!timing)return;
+        const auto now=SDL_GetTicksNS();
+        timing->*field=now-previous;
+        previous=now;
+    };
+    poll_events();
+    if(mp_started&&!network.Pump(app->scene()!=nullptr)){
+        last_error=network.Error();
+        return false;
+    }
+    auto& backend=app->graphics.backend;
+    backend.defer=true;
+    app->graphics.frame_drawn=false;
+    bool ok=true;
+    const auto begin=host_now_ms();
+    if(app->loading_waiting()){
+        if(!loading_held){
+            loading_preserve_keyboard=app->pending_load==2;
+            clear_inputs(loading_preserve_keyboard);
+        }
+        loading_held=true;
+        cadence.reset();
+        app->graphics.presentation.reset();
+        ok=app->loading_startup?app->advance_loading(seconds):app->complete_loading();
+    }else if(loading_held){
+        loading_held=false;
+        clear_inputs(loading_preserve_keyboard);
+        loading_preserve_keyboard=false;
+        cadence.reset();
+        reset_presentation_clock();
+    }else if(mp_live()){
+        mp_run_due(cadence.retry_pending()&&!mp_pause_active()?0:network.PacedElapsed(seconds),begin,ok);
+    }else if(!continuation&&!app->exiting){
+        ok=sample_and_tick();
+    }
+    if(ok&&network.StagePlaybackReady()&&!mp_local_results){
+        const auto& view=network.StagePlayback();
+        if(view.History().Ended()&&!view.Paused()&&!view.Seeking()&&view.Position()>=view.History().Received()){
+            std::vector<u8> archive;
+            if(network.TakeSpectatorReplay(archive)&&!th15_mp_spectator_result(archive.data(),unsigned(archive.size()))){
+                if(last_error.empty())last_error="Invalid spectator replay";
+                ok=false;
+            }
+        }
+    }
+    if(ok)ok=draw_live_fps();
+    measure(&FrameTiming::update_draw);
+    const bool presented=backend.commit();
+    backend.defer=false;
+    measure(&FrameTiming::present);
+    if(const char* error=backend.error();*error){
+        last_error=error;
+        return app->fail(last_error);
+    }
+    app->audio_device.pump();
+    visible_fps.sample(host_now_ms(),loop_epoch,app->frames,0,ok&&presented,false);
+    presentation_fps=visible_fps.value();
+    measure(&FrameTiming::audio);
+    return ok;
+}
+
+bool leave_room(){
+    using namespace sdl;
+    th15_loop_stop();
+    if(!th15_room_return())return false;
+    th15_loop_start();
+    return running;
+}
+
+bool open_room(const unsigned* words,unsigned size,const char* relay,const char* spectator,unsigned viewers){
+    using namespace sdl;
+    th15_loop_stop();
+    bool ok=th15_mp_configure(words,size);
+    if(ok){
+        network.SetSpectatorCount(viewers);
+        const bool watch=spectator&&*spectator;
+        app->files.read_only=watch;
+        ok=(watch?th15_mp_spectator_connect(relay,spectator):th15_mp_connect(relay))&&th15_mp_start();
+    }
+    if(!ok){
+        const std::string reason=th15_mp_error();
+        if(!leave_room())return false;
+        last_error=reason.empty()?"Invalid room setup":reason;
+        return false;
+    }
+    th15_loop_start();
+    return running;
+}
+
+bool open_replay(const unsigned char* bytes,std::size_t size,const unsigned* build){
+    using namespace sdl;
+    th15_loop_stop();
+    app->files.read_only=true;
+    if(!th15_mp_replay_load(bytes,unsigned(size),build)||!th15_mp_start()){
+        const std::string reason=th15_mp_error();
+        if(!leave_room())return false;
+        last_error=reason.empty()?"Invalid or incompatible multiplayer replay":reason;
+        return false;
+    }
+    th15_loop_start();
+    return running;
+}
+
+bool save_replay(){
+    return sdl::mp_started&&sdl::mp_recording&&th15_mp_replay_save();
+}
+
+void shutdown(){
+    using namespace sdl;
+    th15_loop_stop();
+    th15_mp_close();
+    if(controller){
+        SDL_CloseJoystick(controller);
+        controller=nullptr;
+    }
+    ThpracUi::shutdown();
+    if(app)app->scheduler.remove(fps_drawing);
+    app.reset();
+}
+}
+#endif
