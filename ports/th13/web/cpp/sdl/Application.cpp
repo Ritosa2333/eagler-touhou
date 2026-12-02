@@ -459,6 +459,7 @@ ApplicationState::~ApplicationState() {
 void ApplicationState::release_run(bool preserve_hud, u32 preserve_prayer) {
     const bool transition_alive = run_transition.active();
     pending_transition_restore = false;
+    transition_music_pending = false;
     stage_assets.discard();
     audio_device.stop(-1);
     graphics.presentation.reset();
@@ -602,7 +603,7 @@ bool ApplicationState::begin_run() {
     if (continuing) {
         pause.reset();
         previous_run = std::move(run);
-        for (i32 bank : {kStageBank, kBulletBank, kSpiritBank, kStageLogoBank})
+        for (i32 bank : {kStageBank, kSpiritBank, kStageLogoBank})
             animations.unload(bank);
         animations.collect_resources();
     } else {
@@ -655,7 +656,7 @@ bool ApplicationState::begin_run() {
         if (!animations.adopt(kStageBank, std::move(stage)) || !graphics.preload(*animations.resource(kStageBank)))
             return fail("Stage ANM bank: " + animations.error + graphics.error);
     }
-    if (!adopt_staged_bank(kBulletBank, "bullet.anm") &&
+    if (!animations.resource(kBulletBank) &&
         (!read("bullet.anm", bytes) || !animations.load(kBulletBank, bytes.data(), u32(bytes.size())) ||
          !graphics.preload(*animations.resource(kBulletBank))))
         return fail("Bullet ANM bank: " + animations.error + graphics.error);
@@ -762,17 +763,8 @@ bool ApplicationState::begin_run() {
     if (display) display->playfield_active = true;
     pause = std::make_unique<RunPause>(progress, animations, environment, *this, scheduler, kFrontBank);
     if (!pause->prepare()) return fail(pause->error);
-    static constexpr const char* kStageMusic[7] = {"th13_01", "th13_04", "th13_07", "th13_10",
-                                                   "th13_12", "th13_16", "th13_20"};
-    static constexpr const char* kStageBossMusic[7] = {"th13_03", "th13_06", "th13_08", "th13_11",
-                                                       "th13_15", "th13_17", "th13_22"};
-    if (progress.stage >= 1 && progress.stage <= 7) {
-        if (!queue_music(1, 0, std::string(kStageMusic[progress.stage - 1]) + ".wav") ||
-            !queue_music(1, 1, std::string(kStageBossMusic[progress.stage - 1]) + ".wav") ||
-            !queue_music(2, -1, std::string(kStageMusic[progress.stage - 1]) + ".wav") ||
-            !record_music_unlocked(stage_music_room_index(progress.stage, 0)))
-            return false;
-    }
+    if (!continuing && !queue_stage_music_preloads()) return false;
+    if (!play_stage_music(0)) return false;
     if (records_practice_stage(progress, replay_session) &&
         !files.practice_stage_played(progress.character, progress.difficulty, progress.stage)) {
         const auto previous = files.practice_played;
@@ -810,6 +802,16 @@ bool ApplicationState::begin_record_stage() {
     return recorder.begin_stage(header) || fail("Replay stage recording failed");
 }
 
+bool ApplicationState::queue_stage_music_preloads() {
+    static constexpr const char* kStageMusic[] = {"th13_01.wav", "th13_04.wav", "th13_07.wav", "th13_10.wav",
+                                                  "th13_12.wav", "th13_16.wav", "th13_20.wav"};
+    static constexpr const char* kStageBossMusic[] = {"th13_03.wav", "th13_06.wav", "th13_08.wav", "th13_11.wav",
+                                                      "th13_15.wav", "th13_17.wav", "th13_22.wav"};
+    const i32 index = progress.stage - 1;
+    if (index < 0 || index >= 7) return fail("Stage music preload out of range");
+    return queue_music(1, 0, kStageMusic[index]) && queue_music(1, 1, kStageBossMusic[index]);
+}
+
 bool ApplicationState::prepare_next_stage() {
     if (!run) return fail("Stage transition has no run");
     if (progress.high_score < selection_score.score) progress.high_score = selection_score.score;
@@ -841,7 +843,7 @@ bool ApplicationState::prepare_next_stage() {
     transition_scenery_pending = true;
     transition_scenery_bank = bank;
     transition_scenery_std = name;
-    stage_assets.begin(progress.stage, &graphics,
+    stage_assets.begin(progress.stage, name, &graphics,
                        [this](const std::string& asset, std::vector<u8>& bytes) { return read(asset, bytes, false); });
     if (!run->presentation->options_hidden() && !run->presentation->hide_player_options())
         return fail(run->presentation->error());
@@ -1001,10 +1003,11 @@ bool ApplicationState::complete_loading() {
     return true;
 }
 
-bool ApplicationState::update_scene_pass(const GameInput& input) {
+bool ApplicationState::update_scene_pass(const GameInput& input, double now_ms) {
     bool loaded_transition = false;
     if (stage_transition_loading) {
         if (!prepare_next_stage()) return false;
+        if (pending_transition_restore) transition_restore_clock.start(now_ms);
         loaded_transition = true;
     }
     const bool gate_player_update = transition_gate_player_update_runs(environment.paused, progress.scene_flags);
@@ -1020,9 +1023,11 @@ bool ApplicationState::update_scene_pass(const GameInput& input) {
             if (transition_scenery_pending && assets_ready && !pending_transition_restore) {
                 if (!run->prepare_transition(transition_scenery_bank, transition_scenery_std)) return fail(run->error);
                 transition_scenery_pending = false;
-                progress.scene_flags = stage_loader_completed_scene_flags(progress.scene_flags);
+                transition_music_pending = true;
             }
-            if (!transition_scenery_pending && clear_finished) {
+            if (!transition_scenery_pending && !transition_music_pending && !audio_device.music_requests_pending())
+                progress.scene_flags = stage_loader_completed_scene_flags(progress.scene_flags);
+            if (!transition_scenery_pending && !(progress.scene_flags & kStageLoaderSceneFlag) && clear_finished) {
                 if (!run->start_transition()) return false;
                 progress.scene_flags |= kStageSceneryTransitionFlag;
                 stage_startup_age = 0;
@@ -1057,7 +1062,7 @@ bool ApplicationState::update_scene_pass(const GameInput& input) {
     } else {
         return fail("Application has no active scene");
     }
-    if (pending_transition_restore && stage_loader_restore_ready(transition_gate_frames)) {
+    if (pending_transition_restore && transition_restore_clock.restore_ready(transition_gate_frames, now_ms)) {
         pending_transition_restore = false;
         ReplayRestoreLog log;
         std::string error;
@@ -1069,7 +1074,7 @@ bool ApplicationState::update_scene_pass(const GameInput& input) {
     return true;
 }
 
-bool ApplicationState::step(const GameInput& input, float fps, bool lost_focus) {
+bool ApplicationState::step(const GameInput& input, float fps, bool lost_focus, double now_ms) {
     if (!initialized || exiting || !failure.empty()) return false;
     if (!complete_loading()) return false;
     if (run && pause) {
@@ -1082,7 +1087,7 @@ bool ApplicationState::step(const GameInput& input, float fps, bool lost_focus) 
     do {
         restart_update = false;
         replay_pass_start = replay_consumed;
-        if (!update_scene_pass(input)) {
+        if (!update_scene_pass(input, now_ms)) {
             physical_input = nullptr;
             return false;
         }
@@ -1091,10 +1096,14 @@ bool ApplicationState::step(const GameInput& input, float fps, bool lost_focus) 
     ending_fades.erase(std::remove_if(ending_fades.begin(), ending_fades.end(),
                                       [this](const auto& fade) { return !scheduler.contains(fade->update); }),
                        ending_fades.end());
-    if (stage_transition_active && !stage_assets.done()) stage_assets.step();
+    if (stage_transition_active && !stage_assets.done() && !pending_transition_restore) stage_assets.step();
     if (!files.advance_pending_writes()) return fail(files.error);
     audio_device.update();
     if (!audio_device.error.empty()) return fail(audio_device.error);
+    if (transition_music_pending) {
+        transition_music_pending = false;
+        if (!queue_music(3, 0, "") || !queue_stage_music_preloads()) return false;
+    }
     frames++;
     if (run) {
         last_fps_ = fps;

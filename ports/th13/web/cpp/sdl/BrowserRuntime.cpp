@@ -232,7 +232,8 @@ void clear_inputs() {
     controls = {};
 }
 
-bool sample_and_tick(float fps = 60.f, unsigned* simulated = nullptr) {
+bool sample_and_tick(float fps = 60.f, unsigned* simulated = nullptr,
+                     double now_ms = ReplayStageLoaderClock::kUnpaced) {
     if (!app) return false;
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
@@ -275,7 +276,7 @@ bool sample_and_tick(float fps = 60.f, unsigned* simulated = nullptr) {
     const bool focus = app->replay_active ? false : lost_focus;
     lost_focus = false;
     if (simulated) ++*simulated;
-    return app->step(controls, fps, focus);
+    return app->step(controls, fps, focus, now_ms);
 }
 
 bool drive_one_frame(double delta) {
@@ -325,7 +326,7 @@ bool drive_one_frame(double delta) {
     app->graphics.backend.defer = true;
     unsigned executed = 0;
     for (; executed < ticks && ok; executed++) {
-        ok = sample_and_tick(frame_meter.fps, &simulated);
+        ok = sample_and_tick(frame_meter.fps, &simulated, emscripten_get_now());
         if (app->exiting || app->pending_load) {
             ++executed;
             break;

@@ -105,6 +105,7 @@ inline bool transition_gate_should_interrupt(u32 frames, bool paused, u32 scene_
 #include "FontDevice.hpp"
 #include "SceneDisplay.hpp"
 #include "StageAssetStager.hpp"
+#include "StageTransitionClock.hpp"
 
 #include <chrono>
 #include <memory>
@@ -212,10 +213,12 @@ struct ApplicationState final : TitleScenePlatform, RunSceneServices, RunPausePl
     std::array<std::array<i32, 21>, 8> spell_time_pin_{};
     bool spell_time_pin_enabled_ = false;
     bool stage_transition_loading = false, stage_transition_active = false;
+    bool transition_music_pending = false;
     i32 stage_startup_age = -1;
     u32 transition_gate_frames = 0;
     bool transition_gate_active = false;
     i32 next_scenery_bank = 26;
+    bool queue_stage_music_preloads();
     bool prepare_next_stage();
     bool activate_next_stage();
     bool begin_record_stage();
@@ -233,6 +236,7 @@ struct ApplicationState final : TitleScenePlatform, RunSceneServices, RunPausePl
     const ReplayStage* pending_replay_stage = nullptr;
     u32 pending_replay_stage_index = 0;
     bool pending_transition_restore = false;
+    ReplayStageLoaderClock transition_restore_clock;
     bool initialized = false, exiting = false;
     std::array<i32, 16> projected{};
     std::string failure;
@@ -252,8 +256,8 @@ struct ApplicationState final : TitleScenePlatform, RunSceneServices, RunPausePl
     bool draw_loading(bool signature);
     bool initialize(bool);
     ~ApplicationState();
-    bool update_scene_pass(const GameInput& input);
-    bool step(const GameInput& input, float fps, bool lost_focus);
+    bool update_scene_pass(const GameInput& input, double now_ms);
+    bool step(const GameInput& input, float fps, bool lost_focus, double now_ms = ReplayStageLoaderClock::kUnpaced);
     bool apply_destination();
     bool quit();
     bool begin_title(i32 reason);

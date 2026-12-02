@@ -128,6 +128,31 @@ TEST(merged_detached_children_and_fallback_keep_file_identity) {
     CHECK(child->texture_sprite() == &fallback.sprites[301]);
     CHECK_EQ(child->visual.sprite, 301);
 }
+
+TEST(attached_child_keeps_cached_instruction_when_restarting_the_clock) {
+    std::vector<u8> parent;
+    th13test::push_insn(parent, 300, 0, 0, {0});
+    th13test::push_insn(parent, 3, 0);
+    th13test::push_terminator(parent);
+    std::vector<u8> child;
+    th13test::push_insn(child, 6, -1, 0, {20});
+    th13test::push_insn(child, 402, -1, 0, {0x3f000000, 0x3f000000});
+    th13test::push_insn(child, 3, 0);
+    th13test::push_terminator(child);
+    const auto bytes = th13test::build_simple_anm({parent, child});
+    GameRandom random;
+    AnmEnvironment environment;
+    AnmManager manager{random, environment};
+    CHECK(manager.load(1, bytes.data(), u32(bytes.size())));
+    auto* root = manager.registry.find(manager.create(1, 0));
+    CHECK(root);
+    if (!root) return;
+    auto* attached = manager.spawn_child(*root, 1, 0);
+    CHECK(attached);
+    if (!attached) return;
+    CHECK_EQ(attached->visual.scale.x, .5f);
+    CHECK_EQ(attached->visual.scale.y, .5f);
+}
 }
 
 int main() { return th13test::run_all("anm-merged-archive"); }

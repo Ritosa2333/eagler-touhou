@@ -75,6 +75,7 @@ private:
     };
     bool sync_item_spirits(StageBattle& battle);
     bool sync_trance_effect(const StageBattle&);
+    void release_trance_effects();
     bool sync_ecl_enemies(StageBattle& battle);
     bool sync_enemy_visuals(StageBattle& battle, AnmResource* stage_resource);
     bool sync_bullets(StageBattle& battle, AnmResource* bullet_resource);
