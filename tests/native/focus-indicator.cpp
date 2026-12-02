@@ -16,4 +16,18 @@ int main(int count,char** arguments){
     assert(marker.update(false,-100,200,.1f,error));assert(!marker.focused());
     for(int frame=0;frame<10;++frame)assert(marker.tick(error));assert(marker.draws().empty());
     assert(marker.update(true,10,100,0,error));assert(marker.draws().size()==2);assert(!marker.configure(registry,error));
+
+    th128::anm::PrimaryUpdateQueue primary;
+    th128::player::FocusIndicator queuedMarker(&primary);
+    assert(queuedMarker.configure(registry,error));
+    unsigned tailTicks=0;
+    th128::anm::PrimaryUpdateQueue::Registration newTail;
+    auto precedingAnimation=primary.add([&](std::string&){
+        newTail=primary.add([&](std::string&){++tailTicks;return true;},false);
+        return true;
+    },false);
+    assert(queuedMarker.update(true,0,400,0,error));
+    assert(primary.tick(error)&&tailTicks==1);
+    assert(queuedMarker.tick(error));
+    for(const auto& draw:queuedMarker.draws())assert(draw.state.ticks==2);
 }

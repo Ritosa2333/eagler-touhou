@@ -1,4 +1,5 @@
 #include "game/PlayerHitHost.hpp"
+#include <array>
 #include <cassert>
 #include <fstream>
 #include <iterator>
@@ -130,15 +131,39 @@ int main(int argc,char** argv){
     assert(movement.advanceNormalTimersUnit(error));
     assert(movement.snapshot().stateTimer.previous==0&&movement.snapshot().stateTimer.current==1);
     assert(movement.snapshot().heldTimer.current==0&&movement.focusCounter()==1);
+    const auto slowedDiagonal=movement.moveUnit({0,51200},{UpKey|LeftKey|FocusKey,0,0},
+        {true,true,5,0},error,{},true);
+    assert(slowedDiagonal&&slowedDiagonal->delta.horizontal==-90&&slowedDiagonal->delta.vertical==-90);
+    for(const auto& [mode,x,expected]:{std::array<int,3>{1,1024,288},{2,1024,1024},
+                                    {3,32767,288},{4,1024,1024}}){
+        const auto touch=movement.moveUnit({0,51200},{},{true,true,5,0},error,
+            {unsigned(mode),x,mode==3?0:51200},true);
+        assert(touch&&touch->delta.horizontal==expected&&touch->delta.vertical==0);
+    }
     PlayerHitHost charging;auto charged=snapshot;charged.heldTimer={44,45,45,0x4b6f58,1};
     assert(charging.configure(bytes.data(),bytes.size(),charged,[](int,hit::Position,int,std::string&){return true;},
         [](int,std::string&){return true;},error));
     unsigned stopped=0;assert(charging.setSoundOperationHost([&](int operation,int identifier,std::string&){
-        assert(operation==1&&identifier==31);++stopped;return true;},error));
+        assert(operation==1&&stopped<2&&identifier==(stopped==0?31:70));++stopped;return true;},error));
     assert(charging.confirmedOverlap({0,400,0},{false,0},error)==1);
-    assert(charging.advanceWindowUnit({true,0,0,0},error));assert(stopped==1);
+    assert(charging.advanceWindowUnit({true,0,0,0},error));assert(stopped==2);
     assert(charging.snapshot().heldTimer.current==0&&charging.snapshot().stateTimer.current==1);
-    assert(charging.advanceWindowUnit({true,0,0,0},error)&&stopped==1);
+    assert(charging.advanceWindowUnit({true,0,0,0},error)&&stopped==2);
+    PlayerHitHost deathbomb;
+    assert(deathbomb.configure(bytes.data(),bytes.size(),charged,[](int,hit::Position,int,std::string&){return true;},
+        [](int,std::string&){return true;},error));
+    std::vector<int> events;
+    assert(deathbomb.setSoundOperationHost([&](int operation,int identifier,std::string&){
+        assert(operation==1);events.push_back(identifier);return true;},error));
+    assert(deathbomb.confirmedOverlap({0,400,0},{false,0},error)==1);
+    assert(deathbomb.advanceWindowUnit({true,0,10000,2},error,[&](std::string& reason){
+        assert(deathbomb.snapshot().heldTimer.current==0);
+        events.push_back(200);
+        return deathbomb.assignPerfectProtection200(reason);
+    }));
+    assert((events==std::vector<int>{31,70,200}));
+    assert(deathbomb.snapshot().gate.stateF78==1&&deathbomb.snapshot().stateTimer.current==61);
+    assert(deathbomb.snapshot().protection.current==199);
     PlayerHitHost rejectedStop;assert(rejectedStop.configure(bytes.data(),bytes.size(),charged,[](int,hit::Position,int,std::string&){return true;},
         [](int,std::string&){return true;},error));
     assert(rejectedStop.setSoundOperationHost([](int,int,std::string& reason){reason="charge stop failed";return false;},error));

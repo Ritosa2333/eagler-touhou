@@ -82,10 +82,14 @@ bool Host::loadNativeEffect(std::span<const std::uint8_t> animation,std::string&
     effectResources_=true;return true;
 }
 
+bool Host::canActivate() const {
+    return configured_&&!executing_&&failure_.empty()&&(!active_||phase_>=NativeLaserPhase);
+}
+
 bool Host::setCharge(int charge,std::string& error){
     error.clear();
     if(!failure_.empty())return fail(failure_,error);
-    if(!configured_||executing_||active_||!validCharge(charge)){error="invalid perfect freeze charge update";return false;}
+    if(!canActivate()||!validCharge(charge)){error="invalid perfect freeze charge update";return false;}
     charge_=charge;context_.perfectCharge=charge;return true;
 }
 
@@ -108,18 +112,18 @@ bool Host::callEffect(const EffectRequest& request,std::string& error){
 }
 
 bool Host::activate(const Context& input,std::string& error,bool keepCharge){return activateOwned(input,error,keepCharge,false);}
-bool Host::activatePracticeDeathbomb(const Context& input,std::string& error,bool keepCharge){return activateOwned(input,error,keepCharge,true);}
+bool Host::activateDeathbomb(const Context& input,std::string& error,bool keepCharge){return activateOwned(input,error,keepCharge,true);}
 bool Host::activateOwned(const Context& input,std::string& error,bool keepCharge,bool deathbomb){
     error.clear();
     if(!failure_.empty())return fail(failure_,error);
-    if(!configured_||executing_||active_)return deny("perfect freeze host is not ready for a fresh activation",error);
+    if(!canActivate())return deny("perfect freeze host is not ready for a fresh activation",error);
     if(input.mode!=(deathbomb?Mode::DeathbombWindow:Mode::Normal))return deny("unsupported owned perfect freeze activation mode",error);
     if(!validCharge(input.perfectCharge)||input.perfectCharge!=charge_){
         return deny("perfect freeze charge context is stale",error);
     }
     if(!(input.keys&XKeyBit))return deny("perfect freeze requires the X key",error);
     if(!input.systemPresent||input.systemMode3c!=0||input.busy!=0||input.playerState!=(deathbomb?4:1)
-        ||!validPose(input)||!validLaser(input,!deathbomb&&bool(services_.freezeLasers))){
+        ||!validPose(input)||!validLaser(input,bool(services_.freezeLasers))){
         return deny("perfect freeze input gate is not satisfied",error);
     }
     if(input.perfectCharge<CostRaw)return deny("perfect freeze charge stock is insufficient",error);
@@ -131,7 +135,7 @@ bool Host::activateOwned(const Context& input,std::string& error,bool keepCharge
     int lasers=0;
     bulletRequest_={input.x,input.y,input.radius,ProtectionTicks,true,false};
     try{
-        if(!services_.protect(deathbomb?DeathbombProtectionTicks:ProtectionTicks,error)||!error.empty()){
+        if(!services_.protect(ProtectionTicks,error)||!error.empty()){
             return fail(error.empty()?"required perfect freeze protection rejected":error,error);
         }
         const EffectRequest effectRequest{input.x,input.y,
@@ -157,6 +161,23 @@ bool Host::activateOwned(const Context& input,std::string& error,bool keepCharge
     return true;
 }
 
+bool Host::freezePendingBullets(std::string& error){
+    error.clear();
+    if(!failure_.empty())return fail(failure_,error);
+    if(!configured_||executing_){error="perfect freeze host is not configured";return false;}
+    if(!active_||phase_!=NativeOverridePhase||freezeDone_)return true;
+    Guard guard(executing_);
+    BulletResult bullets;
+    try{
+        if(!services_.freezeBullets(bulletRequest_,bullets,error)||!error.empty()||!bullets.completed){
+            return fail(error.empty()?"required perfect freeze bullet owner rejected":error,error);
+        }
+    }catch(...){return fail("required perfect freeze bullet service threw",error);}
+    freezeDone_=true;
+    if(activation_)activation_->bullets=bullets;
+    return true;
+}
+
 bool Host::tick(bool paused,std::string& error){
     error.clear();
     if(!failure_.empty())return fail(failure_,error);
@@ -172,21 +193,17 @@ bool Host::tick(bool paused,std::string& error){
             }
         }catch(...){return fail("perfect freeze native protection10 service threw",error);}
     }
-    if(phase_==NativeOverridePhase&&!freezeDone_){
+    if(phase_==NativeOverridePhase){
         bulletRequest_.overrideImmune=true;
-        BulletResult bullets;
-        error.clear();
         try{
             if(services_.freezeLasers&&!services_.freezeLasers(context_.laserCount,error)){
                 return fail(error.empty()?"required perfect laser manager rejected":error,error);
             }
-            if(!services_.freezeBullets(bulletRequest_,bullets,error)||!error.empty()||!bullets.completed){
-                return fail(error.empty()?"required perfect freeze bullet owner rejected":error,error);
+            if(services_.beginBulletFreeze&&(!services_.beginBulletFreeze(error)||!error.empty())){
+                return fail(error.empty()?"required perfect freeze start rejected":error,error);
             }
-        }catch(...){return fail("perfect freeze bullet service threw",error);}
-        freezeDone_=true;
+        }catch(...){return fail("required perfect freeze start service threw",error);}
         removeEffect();
-        if(activation_)activation_->bullets=bullets;
     }
     if(phase_==NativeLaserPhase){
         try{

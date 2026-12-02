@@ -20,9 +20,33 @@ int main(int argc,char** argv){
     assert(host.snapshots()[0].slot==0);
     th128::item::ItemHost collected;assert(collected.load(bytes,error));
     unsigned rewards=0;collected.setCollectHost([&](int kind,th128::item::Position,int state,std::string&){assert(kind==2&&state==4);++rewards;return true;});
-    assert(collected.spawn(2,{0,360,.1f},-1.5707963705062866f,2.2f,error));
+    assert(collected.spawn(2,{0,375,.1f},-1.5707963705062866f,2.2f,error));
     for(unsigned pass=0;pass<100&&!collected.snapshots().empty();++pass)assert(collected.tick({0,400,0},1,false,error));
     assert(collected.snapshots().empty()&&rewards==1);
+    for(const bool focused:{false,true}){
+        assert(collected.spawn(2,{0,360,.1f},-1.5707963705062866f,2.2f,error));
+        assert(collected.tick({0,400,0},1,focused,error));
+        const float y=collected.snapshots().back().position.y;
+        assert(collected.tick({0,400,0},1,focused,error));
+        assert((collected.snapshots().back().position.y>y)==focused);
+    }
+    th128::item::ItemHost frozenPoint;
+    assert(frozenPoint.load(bytes,error));
+    unsigned frozenPointRewards=0,frozenPointBirths=0;
+    assert(frozenPoint.setFrozenPointBirthHost([&](th128::item::Position position,std::string&){
+        assert(position.y==200);
+        ++frozenPointBirths;
+        return true;
+    }));
+    frozenPoint.setCollectHost([&](int kind,th128::item::Position,int state,std::string&){
+        assert(kind==4&&state==3);
+        ++frozenPointRewards;
+        return true;
+    });
+    assert(frozenPoint.spawn(4,{0,200,.1f},-1.5707963705062866f,2.2f,error));
+    for(int pass=0;pass<60&&!frozenPoint.snapshots().empty();++pass)
+        assert(frozenPoint.tick({0,400,0},1,false,error));
+    assert(frozenPointBirths==1&&frozenPointRewards==1&&frozenPoint.snapshots().empty());
     th128::item::ItemHost ice;assert(ice.load(bytes,error));assert(ice.enableIceItems(6,error));
     unsigned iceRewards=0;ice.setCollectHost([&](int kind,th128::item::Position,int state,std::string&){assert(kind==9&&state==3);++iceRewards;return true;});
     ice.setMissHost([](std::string&){return true;});
@@ -31,4 +55,14 @@ int main(int argc,char** argv){
     assert(ice.spawn(9,{0,300,.1f},0,0,error));assert(ice.iceState().births==101&&ice.iceState().pending==100);
     for(int pass=0;pass<60;++pass)assert(ice.tick({0,400,0},1,false,error));
     assert(iceRewards==100&&ice.iceState().pending==0&&ice.snapshots().empty());
+    for(int batch=0;batch<2;++batch){
+        for(int index=0;index<100;++index)assert(ice.spawn(9,{0,300,.1f},0,0,error));
+        for(int pass=0;pass<60;++pass)assert(ice.tick({0,400,0},1,false,error));
+    }
+    assert(iceRewards==300&&ice.iceState().births==301&&ice.iceState().cursor==1);
+    assert(ice.spawn(9,{0,300,.1f},0,0,error));
+    assert(ice.tick({0,400,0},1,false,error));
+    assert(ice.iceState().pending==1&&ice.snapshots().empty());
+    assert(ice.tick({0,400,0},1,false,error));
+    assert(ice.iceState().pending==0&&ice.snapshots().size()==1);
 }

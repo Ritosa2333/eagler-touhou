@@ -73,7 +73,7 @@ bool isFocused(Input input, FocusContext context) noexcept;
 std::optional<RawDelta> rawDelta(Direction direction, bool focused) noexcept;
 RawPosition advancePosition(RawPosition position, RawDelta delta) noexcept;
 PixelPosition toPixels(RawPosition position) noexcept;
-Movement moveOneTick(RawPosition position, Input input, FocusContext context) noexcept;
+Movement moveOneTick(RawPosition position, Input input, FocusContext context, bool halfSpeed = false) noexcept;
 bool startsShotCycle(Input input, std::int32_t currentCount) noexcept;
 std::optional<ShotCycleCounts> advanceShotCycle(Input input, std::int32_t currentCount) noexcept;
 std::optional<bool> recordDue(std::int32_t period, std::int32_t phase, std::int32_t count) noexcept;

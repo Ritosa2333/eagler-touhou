@@ -80,6 +80,10 @@ int main(int argc, char** argv) {
     input.position.y = -1792;
     const auto tinyNegativeY = prepareIceBirth(occupancy, 0, input, prior, true);
     check(tinyPositiveY&&!tinyNegativeY,"original extended precision must retain the valid tiny-negative bucket and reject the actual negative bucket");
+    input.position = {std::bit_cast<float>(0xc2400001u), 343.655548f, .1f};
+    const auto battleBirth = prepareIceBirth(occupancy, 0, input, prior, true,IceCellPrecision::Single);
+    check(battleBirth&&battleBirth->requiredInsertions[0].managerHeadOffset==0x65a1cu+37u*12u,
+          "battle precision must insert the boundary shard into the native bucket 37");
     input = {};
     for (float horizontal : {-0x1p-46f, 0x1p-46f, -0x1p-149f, 0x1p-149f}) {
         input.position = {horizontal, 359.f, .1f};

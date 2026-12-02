@@ -48,7 +48,7 @@ public:
     std::unique_ptr<playershot::PlayerShotHost> playerShots=std::make_unique<playershot::PlayerShotHost>();
     std::unique_ptr<playershot::PlayerShotGroups> playerShotGroups;
     std::unique_ptr<item::ItemHost> itemHost=std::make_unique<item::ItemHost>();
-    std::unique_ptr<hud::PerfectHud> perfectHud=std::make_unique<hud::PerfectHud>();
+    std::shared_ptr<hud::PerfectHud> perfectHud=std::make_shared<hud::PerfectHud>();
     std::unique_ptr<hud::BossHud> bossHud=std::make_unique<hud::BossHud>();
     std::unique_ptr<geometry526::Host> geometryEffects=std::make_unique<geometry526::Host>();
     std::unique_ptr<damagefield::DamageFieldPool> damageFields=std::make_unique<damagefield::DamageFieldPool>();
@@ -59,7 +59,7 @@ public:
     std::unique_ptr<message::Host> messages=std::make_unique<message::Host>();
     std::unique_ptr<message::Visuals> messageVisuals=std::make_unique<message::Visuals>();
     std::unique_ptr<routechoice::Host> routeChoice=std::make_unique<routechoice::Host>();
-    std::unique_ptr<stage::StageTransitionHost> stageTransition=std::make_unique<stage::StageTransitionHost>();
+    std::shared_ptr<stage::StageTransitionHost> stageTransition=std::make_shared<stage::StageTransitionHost>();
     std::unique_ptr<ending::Runtime15> endingRuntime15=std::make_unique<ending::Runtime15>();
     std::unique_ptr<stage::StageSettlementHost> debugTerminalSettlement=std::make_unique<stage::StageSettlementHost>();
     std::unique_ptr<spell::Visuals> spellVisuals=std::make_unique<spell::Visuals>();

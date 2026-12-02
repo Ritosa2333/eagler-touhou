@@ -4,6 +4,7 @@
 #include "ShotEnemyCollisionRules.hpp"
 #include "DamageFieldPool.hpp"
 #include "animation/AnmLogic.hpp"
+#include "animation/PrimaryUpdateQueue.hpp"
 #include <functional>
 
 namespace th128::playershot {
@@ -19,6 +20,8 @@ struct ShotSnapshot {
 };
 class PlayerShotHost {
 public:
+    explicit PlayerShotHost(anm::PrimaryUpdateQueue* primaryUpdates = nullptr)
+        : primaryUpdates_(primaryUpdates) {}
     using SoundHost=std::function<bool(int,float,std::string&)>;
     using BoundsHost=std::function<std::optional<ShotAnimationBounds>(const anm::State&,const anm::SpriteInfo&,std::string&)>;
     using ImpactHost=std::function<bool(std::string&)>;
@@ -40,7 +43,20 @@ public:
         std::span<const std::uint32_t> actualDamageSourceFlags,std::string& error);
     std::vector<ShotSnapshot> snapshots() const;
 private:
-    struct Slot {FirstShotBirthPlan plan;anm::VM visual;std::uint32_t id=0,visualHandle=0;bool primaryAlive=true;std::string fault;};
+    struct Slot {
+        FirstShotBirthPlan plan;
+        anm::VM visual;
+        anm::PrimaryUpdateQueue::Registration update;
+        std::uint32_t id=0,visualHandle=0;
+        bool primaryAlive=true;
+        std::string fault;
+
+        void retireVisual() {
+            primaryAlive=false;
+            update.reset();
+        }
+    };
+    anm::PrimaryUpdateQueue* primaryUpdates_;
     std::unique_ptr<ShtBank> bank_;
     anm::Registry registry_;
     std::vector<std::unique_ptr<Slot>> slots_=std::vector<std::unique_ptr<Slot>>(ShotSlotCount);
@@ -56,5 +72,7 @@ private:
     bool executing_=false;
     bool fail(std::string message,std::string& error);
     anm::Runtime runtime(Slot& slot);
+    void registerVisual(Slot& slot);
+    bool tickVisual(Slot& slot,std::string& error);
 };
 }

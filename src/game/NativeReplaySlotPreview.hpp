@@ -13,15 +13,17 @@ struct NativeReplaySlotPreview {
     static unsigned word(std::span<const std::uint8_t> bytes,unsigned offset){
         return unsigned(bytes[offset])|(unsigned(bytes[offset+1])<<8)|(unsigned(bytes[offset+2])<<16)|(unsigned(bytes[offset+3])<<24);
     }
-    static std::array<NativeReplaySlotPreview,25> decode(std::span<const std::uint8_t> bytes){
-        std::array<NativeReplaySlotPreview,25> result{};
+    template<std::size_t Slots=25>
+    static std::array<NativeReplaySlotPreview,Slots> decode(std::span<const std::uint8_t> bytes){
+        std::array<NativeReplaySlotPreview,Slots> result{};
         if(bytes.size()==25){
             for(unsigned index=0;index<25;++index){if(bytes[index]>1)throw std::runtime_error("invalid original replay occupancy");result[index].occupied=bytes[index]!=0;}
             return result;
         }
-        if(bytes.size()!=3412||word(bytes,0)!=0x31565052u||word(bytes,4)!=25||word(bytes,8)!=136)
+        const auto count=bytes.size()>=12?word(bytes,4):0;
+        if(count<25||count>Slots||bytes.size()!=12+count*136||word(bytes,0)!=0x31565052u||word(bytes,8)!=136)
             throw std::runtime_error("original replay preview metadata packet identity rejected");
-        for(unsigned index=0;index<25;++index){
+        for(unsigned index=0;index<count;++index){
             const unsigned base=12+index*136,flag=word(bytes,base);
             if(flag>1)throw std::runtime_error("invalid original replay slot flag");
             auto& row=result[index];row.occupied=flag!=0;
@@ -44,15 +46,19 @@ struct NativeReplaySlotPreview {
         return result;
     }
     std::string line(unsigned slot)const{
-        if(slot>=25)throw std::runtime_error("original replay slot is outside25");
+        if(slot>=75)throw std::runtime_error("original replay slot is outside the title list");
         char buffer[160]{};
+        if(slot>=25&&!occupied)return {};
         if(!occupied){std::snprintf(buffer,sizeof(buffer),"%2d -------- --/--/-- --------- - ------",int(slot+1));return buffer;}
         if(!known)throw std::runtime_error("occupied original replay slot lacks actual metadata");
         constexpr std::array<const char*,5> ranks{"E","N","H","L","X"};
         constexpr std::array<const char*,24> stages{"test  ","A1-1  ","A1-2  ","A1-3  ","A2-2  ","A2-3  ","B1-1  ","B1-2  ","B1-3  ","B2-2  ","B2-3  ","C1-1  ","C1-2  ","C1-3  ","C2-2  ","C2-3  ","Extra ","A1 All","A2 All","B1 All","B2 All","C1 All","C2 All","Ex All"};
         char name[9]{};for(unsigned index=0;index<8;++index)name[index]=char(metadata[index]);
         const auto view=std::span<const std::uint8_t>(metadata);
-        std::snprintf(buffer,sizeof(buffer),"%2d %s %.2d/%.2d/%.2d %8d%d %s %s",int(slot+1),name,
+        char label[12]{};
+        if(slot<25)std::snprintf(label,sizeof(label),"%2u",slot+1);
+        else std::snprintf(label,sizeof(label),"UD %02u",slot-24);
+        std::snprintf(buffer,sizeof(buffer),"%s %s %.2d/%.2d/%.2d %8d%d %s %s",label,name,
                       int(calendar[0]%100),int(calendar[1]),int(calendar[2]),int(word(view,20)),int(word(view,108)),
                       ranks[word(view,100)],stages[word(view,104)]);
         return buffer;

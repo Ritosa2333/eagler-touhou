@@ -1,4 +1,5 @@
 #include "game/PlayerShotHost.hpp"
+#include <algorithm>
 #include <cassert>
 #include <fstream>
 #include <iterator>
@@ -9,6 +10,21 @@ int main(int argc,char** argv){
     assert(argc==3);
     using namespace th128::playershot;
     const auto shot=read(argv[1]),animation=read(argv[2]);
+    {
+        PlayerShotHost edge;
+        std::string error;
+        assert(edge.load(shot,animation,error)&&edge.setCallbackBindings({0,0,0,0}));
+        assert(edge.setSoundHost([](int,float,std::string&){return true;}));
+        assert(edge.emitCycle(1351.991943359375f,0,0,{-45.25f,400.5f,.1f},error));
+        for(int tick=0;tick<7;++tick){
+            assert(edge.tickUnit(error)&&edge.tickAnimationsUnit(error));
+        }
+        const auto shots=edge.snapshots();
+        const auto rightShot=std::find_if(shots.begin(),shots.end(),[](const auto& entry){
+            return entry.damage==5&&entry.position.x>-20.f;
+        });
+        assert(rightShot!=shots.end()&&rightShot->position.x==-7.32f&&rightShot->position.y==248.5f);
+    }
     for(const float horizontal:{-184.f,184.f,-141.34f,141.34f})for(const float vertical:{300.f,400.f,432.f}){
         PlayerShotHost moving;std::string reason;assert(moving.load(shot,animation,reason)&&moving.setCallbackBindings({0,0,0,0}));
         assert(moving.setSoundHost([](int,float,std::string&){return true;})&&moving.emitCycle(0,1,0,{horizontal,vertical,.1f},reason));
@@ -49,14 +65,15 @@ int main(int argc,char** argv){
     assert(query->selectedContact.required.callSite==0x43ec8a&&query->selectedContact.damagePrefix==13);
     assert(host.snapshots()[0].hitMarker==1);
     assert(!host.tickUnit(error)&&error.find("0x43ec8a")!=std::string::npos);
-    PlayerShotHost resolved;
+    th128::anm::PrimaryUpdateQueue primaryUpdates;
+    PlayerShotHost resolved(&primaryUpdates);
     assert(resolved.load(shot,animation,error));resolved.setCallbackBindings({0,0,0,0});
     resolved.setSoundHost([](int,float,std::string&){return true;});
     assert(resolved.enableContactAnimations());
     unsigned impactCalls=0;
     assert(resolved.setImpactHost([&](std::string&){++impactCalls;return true;}));
     assert(resolved.emitCycle(0,1,0,{0,400,.1f},error));
-    assert(resolved.tickUnit(error)&&resolved.tickAnimationsUnit(error));
+    assert(resolved.tickUnit(error)&&primaryUpdates.tick(error));
     const auto shotPosition=resolved.snapshots()[0].position;
     const auto oldHandle=resolved.snapshots()[0].animationHandle;
     const auto completed=resolved.queryEnemy({{0,shotPosition.y,0},{64,64}},0,1,emptySources,error);
@@ -65,9 +82,23 @@ int main(int argc,char** argv){
     assert(resolved.snapshots()[0].script==6&&resolved.snapshots()[0].active==2&&resolved.snapshots()[0].speed==3);
     assert(resolved.snapshots()[0].state.ticks==1&&resolved.snapshots()[0].state.sprite==29);
     assert(resolved.snapshots()[0].animationHandle!=oldHandle);
+    bool reachedChild=false;
+    th128::anm::PrimaryUpdateQueue::Registration child;
+    auto precedingEffect=primaryUpdates.add([&](std::string&){
+        assert(resolved.snapshots()[0].state.ticks==1);
+        child=primaryUpdates.add([&](std::string&){
+            reachedChild=true;
+            assert(resolved.snapshots()[0].state.ticks==2);
+            return true;
+        },false);
+        return true;
+    },true);
+    assert(primaryUpdates.tick(error)&&reachedChild);
+    child.reset();
+    precedingEffect.reset();
     const auto second=resolved.queryEnemy({{0,shotPosition.y,0},{64,64}},0,1,emptySources,error);
     assert(second&&second->completedDamage==0&&impactCalls==1);
-    for(unsigned tick=0;tick<33;++tick)assert(resolved.tickUnit(error)&&resolved.tickAnimationsUnit(error));
+    for(unsigned tick=0;tick<33;++tick)assert(resolved.tickUnit(error)&&primaryUpdates.tick(error));
     assert(resolved.snapshots().empty());
     PlayerShotHost impactFailure;
     assert(impactFailure.load(shot,animation,error));impactFailure.setCallbackBindings({0,0,0,0});

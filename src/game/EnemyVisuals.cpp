@@ -118,6 +118,7 @@ void EnemyVisuals::spawnChild(Node& parent,const anm::ChildRequest& request) {
     if(child.vm.state().ended||child.vm.state().deleteRequested){reject("enemy ANM immediate child retirement is unproved");return;}
     ++owners_[child.entity].nodes;
     nodes_.push_back(std::move(child));
+    registerPrimary(std::prev(nodes_.end()), false);
     request.createdState=&nodes_.back().vm.control();
 }
 
@@ -225,7 +226,7 @@ bool EnemyVisuals::checked(Node& node, std::string& error) {
 }
 
 bool EnemyVisuals::create(uint32_t entity, int slot, int bank, int script, int layer,
-                          VisibilityEffect effect, std::string& error) {
+                          VisibilityEffect effect, std::string& error, bool appendPrimary) {
     error.clear();
     if (executing_) {
         return rejectReentry(&error);
@@ -281,7 +282,9 @@ bool EnemyVisuals::create(uint32_t entity, int slot, int bank, int script, int l
     auto& owner = owners_[entity];
     owner.position = pose;
     ++owner.nodes;
-    nodes_.push_front(std::move(candidate));
+    const auto position = appendPrimary ? nodes_.end() : nodes_.begin();
+    const auto node = nodes_.insert(position, std::move(candidate));
+    registerPrimary(node, !appendPrimary);
     return true;
 }
 
@@ -341,7 +344,26 @@ std::optional<HitFeedbackPlan> EnemyVisuals::applyHitFeedback(uint32_t entity,co
     return next;
 }
 
-bool EnemyVisuals::tickAll(std::string& error) {
+void EnemyVisuals::registerPrimary(Nodes::iterator node, bool head) {
+    if (primaryUpdates_)
+        node->update = primaryUpdates_->add([this, node](std::string& error) { return tickNode(node, error); }, head);
+}
+
+bool EnemyVisuals::tickNode(Nodes::iterator node, std::string& error) {
+    if (node->vm.state().deleteRequested || (node->parent && !findNode(node->parent))) {
+        erase(node);
+        return true;
+    }
+    auto runtime = runtimeFor(*node);
+    node->vm.tick(runtime);
+    if (!checked(*node, error))
+        return false;
+    if (node->vm.state().ended || node->vm.state().deleteRequested)
+        erase(node);
+    return true;
+}
+
+bool EnemyVisuals::tickAll(std::string& error, const std::function<bool(std::string&)>& sharedTick) {
     error.clear();
     if (executing_) {
         return rejectReentry(&error);
@@ -351,17 +373,13 @@ bool EnemyVisuals::tickAll(std::string& error) {
         if (!node.vm.state().deleteRequested&&!checked(node, error))
             return false;
     ExecutionGuard guard(executing_);
+    if (sharedTick)
+        return sharedTick(error);
     for (auto node = nodes_.begin(); node != nodes_.end();) {
-        if(node->vm.state().deleteRequested){node=erase(node);continue;}
-        const auto successor=std::next(node);
-        if(node->parent&&!findNode(node->parent)){erase(node);node=successor;continue;}
-        auto runtime = runtimeFor(*node);
-        node->vm.tick(runtime);
-        if (!checked(*node, error))
+        const auto successor = std::next(node);
+        if (!tickNode(node, error))
             return false;
-        if (node->vm.state().ended || node->vm.state().deleteRequested)
-            erase(node);
-        node=successor;
+        node = successor;
     }
     return true;
 }

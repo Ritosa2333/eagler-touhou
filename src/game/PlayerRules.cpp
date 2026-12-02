@@ -59,10 +59,14 @@ PixelPosition toPixels(RawPosition position) noexcept {
             static_cast<float>(position.vertical) * (1.0f / RawUnitsPerPixel)};
 }
 
-Movement moveOneTick(RawPosition position, Input input, FocusContext context) noexcept {
+Movement moveOneTick(RawPosition position, Input input, FocusContext context, bool halfSpeed) noexcept {
     const auto resolvedDirection = direction(input);
     const bool focused = isFocused(input, context);
-    const auto delta = *rawDelta(resolvedDirection, focused);
+    auto delta = *rawDelta(resolvedDirection, focused);
+    if (halfSpeed) {
+        delta.horizontal /= 2;
+        delta.vertical /= 2;
+    }
     return {resolvedDirection, focused, delta, advancePosition(position, delta)};
 }
 

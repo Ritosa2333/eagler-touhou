@@ -9,7 +9,8 @@ public:
  bool start(std::array<float,3> position,std::string& error,std::array<bool,3> medals={},int stageId=1,int spellId=-1);
  bool finish(std::string& error);
  bool retireFollowEffect(std::string& error);
- bool initializeShotLevel(unsigned level,std::string& error);
+ bool initializeShotLevel(unsigned level,std::string& error,bool restoreNotice=false);
+ bool hasShotLevelNotice() {return scene_.find(100)!=nullptr;}
  bool levelUp(int level,std::array<float,3> player,std::string& error);
  bool tick(std::array<float,3> position,bool active,std::string& error);
  std::vector<Visual> snapshots() const;

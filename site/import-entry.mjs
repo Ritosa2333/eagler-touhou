@@ -15,7 +15,9 @@ loader.innerHTML='<h1>妖精大战争</h1><p data-hint>正在准备游戏…</p>
 document.body.prepend(loader);
 const file=loader.querySelector('input'),start=loader.querySelector('button'),status=loader.querySelector('[role="status"]'),
  retry=loader.querySelector('[data-retry]'),hint=loader.querySelector('[data-hint]'),meter=loader.querySelector('progress');
-const managedPackage=new URLSearchParams(location.search??'').has('managedPackage');
+const launchQuery=new URLSearchParams(location.search??'');
+const managedPackage=launchQuery.has('managedPackage');
+if(window.parent!==window&&(managedPackage||launchQuery.get('hosted')==='1'))loader.hidden=true;
 let store=null,storeError=null;
 if(!managedPackage&&typeof globalThis.indexedDB?.open==='function'){
  try{store=new DatPackageArchiveStore();}catch(error){storeError=error;}
@@ -54,7 +56,7 @@ async function launch(config=null){
  try{
   requireCurrent();installResourceFetchProvider(provider);
   if(config){pageLaunch=createPageLaunchContext({config,onPresented:actual=>launcher?.notePresented(actual),
-    onStartupPresented:actual=>launcher?.noteStartupPresented(actual),onExit:()=>launcher?.requestExit()});installPageLaunchContext(pageLaunch);}
+    onStartupPresented:actual=>launcher?.noteStartupPresented(actual),onRuntimeInfo:info=>launcher?.runtimeInfo(info),onHealth:(frame,audio)=>launcher?.health(frame,audio),onExit:()=>launcher?.requestExit()});installPageLaunchContext(pageLaunch);}
   else if(localLaunchPanel){const settings=localLaunchPanel.settings();configureLocalPlayerLaunch(settings);if(settings.openLayout)writeLocalPlayerSettings(window,{openLayout:false});}
   // The original startup ANM is drawn before the game reports Title ready.
   if(main){main.hidden=false;loader.hidden=true;}
@@ -135,7 +137,7 @@ async function discover(){
 function hostedReady(){
  if(!provider)return;
  file.hidden=true;start.hidden=true;hint.textContent='资源已准备好，等待启动器开始游戏。';
- launcher.runtimeInfo({version:'th128-hosted-bootstrap/1',partialAdapter:true,musicOutput:{modes:['ogg','none'],requiresCompletePackage:true,midi:false},dataMode:managedPackage?'launcher-package-store':managedOwner?'managed-original-DAT-with-verified-package':'validated-installed-DAT-OGG',fileBridge:false,managedResources:!!managedOwner,replayFiles:{root:'replay/',slots:25,commands:['list','read','write','remove','sync'],mutableBeforeLaunchOnly:true},nativeScoreExport:{path:'scoreth128.dat',readOnly:true}});
+ launcher.runtimeInfo({version:'th128-hosted-bootstrap/1',partialAdapter:true,musicOutput:{modes:['ogg','none'],requiresCompletePackage:true,midi:false},dataMode:managedPackage?'launcher-package-store':managedOwner?'managed-original-DAT-with-verified-package':'validated-installed-DAT-OGG',fileBridge:false,managedResources:!!managedOwner,replayFiles:{root:'replay/',slots:25,userReplays:true,commands:['list','read','write','remove','sync'],mutableBeforeLaunchOnly:true},nativeScoreExport:{path:'scoreth128.dat',readOnly:true}});
  launcher.markReady();
 }
 const parentWindow=typeof window==='undefined'?globalThis.window:window;

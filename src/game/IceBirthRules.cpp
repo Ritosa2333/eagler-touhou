@@ -10,8 +10,8 @@ bool bounded(float value) noexcept {
     return std::isfinite(value) && std::abs(value) <= 16777216.f;
 }
 
-std::optional<std::uint32_t> bucketFor(const Position& position) noexcept {
-    const auto cell=iceCell(position);if(!cell)return std::nullopt;
+std::optional<std::uint32_t> bucketFor(const Position& position,IceCellPrecision precision) noexcept {
+    const auto cell=iceCell(position,precision);if(!cell)return std::nullopt;
     const auto bucket=std::int64_t((*cell)[0])*10+(*cell)[1];
     if (bucket < 0 || bucket >= 80)
         return std::nullopt;
@@ -27,8 +27,12 @@ void initialize(Timer& timer) noexcept {
 
 }
 
-std::optional<std::array<std::int32_t,2>> iceCell(Position position) noexcept {
+std::optional<std::array<std::int32_t,2>> iceCell(Position position,IceCellPrecision precision) noexcept {
     if(!bounded(position.x)||!bounded(position.y)||!bounded(position.z))return std::nullopt;
+    if(precision==IceCellPrecision::Single){
+        const float horizontal=position.x+192.f;
+        return std::array<std::int32_t,2>{std::int32_t(horizontal/48.f),std::int32_t(position.y/44.8f)};
+    }
     double columnValue=(double(position.x)+192.)/-48.;
     if(std::abs(position.x)<0x1p-32f){
         const double scaled=double(position.x)*0x1p56,lower=std::floor(scaled),fraction=scaled-lower;
@@ -57,9 +61,9 @@ std::optional<SlotSelection> selectIceSlot(
 
 std::optional<IceBirthPlan> prepareIceBirth(
     std::span<const std::int32_t> occupancy, std::uint32_t cursor,
-    const IceBirthInput& input, const IceObjectState& prior, bool linksDetached) noexcept {
+    const IceBirthInput& input, const IceObjectState& prior, bool linksDetached,IceCellPrecision precision) noexcept {
     const auto selection = selectIceSlot(occupancy, cursor);
-    const auto bucket = bucketFor(input.position);
+    const auto bucket = bucketFor(input.position,precision);
     if (!selection || selection->overwritesOccupied || prior.occupied != 0 || !linksDetached ||
         !bucket || !bounded(input.value))
         return std::nullopt;
@@ -86,8 +90,8 @@ std::optional<IceBirthPlan> prepareIceBirth(
 }
 
 std::optional<ActivationIcePlan> planActivationIceBirth(
-    std::int32_t nativeFrozenPower, const Position& position) noexcept {
-    if (nativeFrozenPower < 0 || nativeFrozenPower > 10000 || !bucketFor(position))
+    std::int32_t nativeFrozenPower, const Position& position,IceCellPrecision precision) noexcept {
+    if (nativeFrozenPower < 0 || nativeFrozenPower > 10000 || !bucketFor(position,precision))
         return std::nullopt;
     ActivationIcePlan result;
     result.nativeFrozenPower = nativeFrozenPower;

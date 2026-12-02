@@ -125,7 +125,7 @@ int main(int argc,char** argv){
         worldState=state();
         require(has(worldState,"\"active\":false"),worldState);
         require(has(worldState,"\"stock\":20000"),worldState);
-        require(has(worldState,"\"lastDenied\":\"ordinary ice batch or live Perfect objects are nonempty\""),worldState);
+        require(has(worldState,"\"lastDenied\":\"live Perfect ice batch is nonempty\""),worldState);
         th128_world_reset();
         require(has(state(),"\"perfectFreeze\":{\"configured\":false"),state());
         std::cout<<"PASS perfect world tick: stock/protection/phase/restart, frozen="<<frozen<<"\n";

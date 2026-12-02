@@ -1,4 +1,15 @@
-import test from'node:test';import assert from'node:assert/strict';import{mountThprac128Menu}from'../../site/runtime/thprac128-menu.mjs';import{Element,flush}from'../practice-menu/surface.mjs';
-function fixture(){const root=new Element('section'),opener=new Element('button'),nodes={},backs=[];for(const key of['mode','startPoint','path','stage','difficulty','warp','section','phase','locale','score','motivation','perfect_freeze','ice_power','ice_area','enabled','dlg','start','restart','cancel','status','replace','replaceRow'])nodes[key]=new Element(['mode','startPoint','path','stage','difficulty','warp','section','phase','locale'].includes(key)?'select':'input');root.querySelector=s=>nodes[s.match(/data-thprac="([^"]+)"/)?.[1]]??null;root.querySelectorAll=()=>[];const c=mountThprac128Menu({root,opener,getAvailability:()=>({ready:true,busy:false,inRun:false}),onCancel:()=>backs.push('backNativePage'),launch:async()=>{throw Error('unwantedlaunch');}});return{root,nodes,c,backs};}
-test('physical X on focused practice row closes and returns to previous native page',async()=>{const h=fixture();await h.c.open();const e=h.root.emit('keydown',{code:'KeyX'});assert.equal(h.c.isOpen,false);assert.deepEqual(h.backs,['backNativePage']);assert.equal(e.defaultPrevented,true);h.c.dispose();});
-test('synthetic touch Escape reaches open practice menu through its page routing consumer',async()=>{const h=fixture();await h.c.open();assert.equal(typeof h.c.keyDown,'function');const e={code:'Escape',preventDefault(){this.prevented=true;},stopPropagation(){}};h.c.keyDown(e);assert.equal(h.c.isOpen,false);assert.deepEqual(h.backs,['backNativePage']);assert(e.prevented);h.c.dispose();});
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {practiceFixture, key} from './imgui-fixture.mjs';
+
+for (const code of ['KeyX', 'Escape']) {
+  test(`${code} closes practice and returns focus to the original route`, () => {
+    const fixture = practiceFixture();
+    fixture.menu.open({route: true});
+    const event = key(code);
+    assert.equal(fixture.menu.keyDown(event), true);
+    assert.equal(event.defaultPrevented, true);
+    assert.equal(fixture.menu.isOpen, false);
+    assert.deepEqual(fixture.events, [true, 'open', false, 'focus', 'cancel']);
+  });
+}

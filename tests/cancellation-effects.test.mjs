@@ -60,6 +60,11 @@ test('one shared primary tail preserves interleaved root and delayed-child RNG o
     assert.match(run(['--unified-synthetic']), /unified tail synthetic RNG ordering passed/);
   });
 
+test('a later primary animation from another owner makes a new tail child reachable',
+  {skip: !fs.existsSync(compiler)}, () => {
+    assert.match(run(['--shared-primary']), /shared primary saved-successor regression passed/);
+  });
+
 test('actual cancellation357 binds356, with a distinct real361/360 comparison and clean retirement',
   {skip: !fs.existsSync(compiler)}, () => {
     const catalog = JSON.parse(fs.readFileSync(path.join(root, 'local/catalog.json'), 'utf8'));

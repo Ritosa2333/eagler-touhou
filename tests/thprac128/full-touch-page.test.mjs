@@ -1,9 +1,10 @@
 import test from'node:test';import assert from'node:assert/strict';
 import{mountWebInput}from'../../site/runtime/web-input.mjs';import{environment}from'../web-input/surface.mjs';
-function fixture(options={},useDefaultMode=false,hostedControls=false){
+import {functionSource} from '../web-input/play-harness.mjs';
+function fixture(options={},useDefaultMode=false,hostedControls=false,onPracticePointer){
  const e=environment(),data=new Map(),storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)},commands=[],keys=new Set();
  let context={key:'game1',kind:'game',instance:1,gestureScope:1,ready:true,generation:7,x:0,y:51200,fast:576,slow:256};
- const input=mountWebInput({...e,getContext:()=>1,getGameContext:()=>context,onTouchMotion:motion=>commands.push(motion),storage,hostedControls,options:{touchEnabled:true,...(useDefaultMode?{}:{touchMovementMode:'touch-unlimited'}),touchSensitivity:100,...options}});
+ const input=mountWebInput({...e,getContext:()=>1,getGameContext:()=>context,onTouchMotion:motion=>commands.push(motion),onPracticePointer,storage,hostedControls,options:{touchEnabled:true,...(useDefaultMode?{}:{touchMovementMode:'touch-unlimited'}),touchSensitivity:100,...options}});
  assert.equal(typeof input.sampleTouch,'function','full upstream touch must have fixed-tick page consumer');
  e.window.addEventListener('keydown',event=>{if(input.acceptKeyDown(event))keys.add(event.code);});e.window.addEventListener('keyup',event=>{if(input.acceptKeyUp(event))keys.delete(event.code);});
  return{...e,input,commands,keys,storage,data,setContext:next=>context={...context,...next},node:name=>e.find(e.container,'id',name)};
@@ -29,6 +30,50 @@ test('hosted TH128 owns no on-canvas controls but still consumes parent direct m
   assert(e.keys.has('KeyZ'));assert(e.keys.has('KeyC'));
   e.input.clearKeySource(hosted);assert(!e.keys.has('KeyZ'));assert(e.keys.has('KeyC'));
   e.input.cancelTouch();assert.deepEqual(e.commands.at(-1),{mode:0,x:0,y:0,generation:7});
+ }finally{e.input.dispose();}
+});
+test('hosted direct touch has equal sensitivity across the visible portrait and landscape canvas',()=>{
+ const cases=[
+  {width:390,height:844,canvas:{left:0,top:275.75,width:390,height:292.5}},
+  {width:844,height:390,canvas:{left:162,top:0,width:520,height:390}},
+ ];
+ for(const {width,height,canvas} of cases){
+  const e=fixture({},false,true);
+  try{
+   Object.assign(e.window,{innerWidth:width,innerHeight:height});
+   e.canvas.rect=canvas;
+   e.input.directTouch({id:1,type:'down',x:.5,y:.5});
+   e.input.directTouch({id:1,type:'move',x:.5+26/width,y:.5-26/height});
+   e.input.sampleTouch();
+   const {mode,x,y}=e.commands.at(-1);
+   assert.equal(mode,2);
+   const expected=26*640/canvas.width*128;
+   assert.ok(Math.abs(x-expected)<=1,`horizontal: ${x}, expected ${expected}`);
+   assert.ok(Math.abs(51200-y-expected)<=1,`vertical: ${51200-y}, expected ${expected}`);
+  }finally{e.input.dispose();}
+ }
+});
+test('hosted TH128 lets practice controls receive touch and still confirms from the game canvas',()=>{
+ const captured=[];
+ const e=fixture({},true,true,(type,id,x)=>{
+  if(type==='down'&&x>=320)return false;
+  if(type!=='down'&&!captured.some(event=>event.id===id))return false;
+  captured.push({type,id,x});return true;
+ }),surface=e.document.documentElement;
+ e.setContext({key:'route',kind:'menu',ready:false});
+ const tap=(id,clientX)=>{
+  const down={type:'pointerdown',pointerType:'touch',pointerId:id,clientX,clientY:440,target:e.canvas,preventDefault(){this.defaultPrevented=true;}};
+  surface.dispatchEvent(down);
+  surface.dispatchEvent({...down,type:'pointerup'});
+  e.input.sampleTouch();
+  return down.defaultPrevented===true;
+ };
+ try{
+  assert.equal(tap(1,500),true);
+  assert.deepEqual(captured.map(({type})=>type),['down','up']);
+  assert.equal(e.keys.has('KeyZ'),false);
+  assert.equal(tap(2,700),true);
+  assert.equal(e.keys.has('KeyZ'),true);
  }finally{e.input.dispose();}
 });
 test('whole page direct touch samples native command only on fixed tick with TH128 rapid fire and focus ownership',()=>{
@@ -92,14 +137,15 @@ test('the launch master switch also blocks touch practice shortcuts without bloc
  assert.equal(e.node('touchThpracMenu').hidden,true);
  e.input.touchControls({thpracMobilePanelsEnabled:true,thpracMobilePanelsVisible:true});
  assert.equal(e.node('touchThpracMenu').hidden,true);
- for(const id of ['touchThpracBackspace','touchAdvanced'])e.emit(e.node(id),'pointerdown',3);
+ e.emit(e.node('touchThpracBackspace'),'pointerdown',3);
  assert(!e.keys.has('Backspace')&&!e.keys.has('F12'));
  assert.equal(e.node('touchRestart').hidden,false);e.emit(e.node('touchRestart'),'pointerdown',4);assert(e.keys.has('KeyR'));
  e.input.dispose();
 });
-test('menu gestures and mobile Backspace/F12/R controls use real shared keyboard owners, no gameplay modal freeze',()=>{
+test('menu gestures and mobile Backspace/R controls use real shared keyboard owners, no gameplay modal freeze',()=>{
  const e=fixture({thpracTouchControlsEnabled:true,restartButtonEnabled:true});e.setContext({key:'route',kind:'menu',ready:false});const surface=e.node('touchDirectSurface');e.emit(surface,'pointerdown',1,100,100);e.emit(surface,'pointermove',1,160,100);e.input.sampleTouch();assert(e.keys.has('ArrowRight'));e.input.sampleTouch();assert(!e.keys.has('ArrowRight'));
- for(const[id,code]of[['touchThpracBackspace','Backspace'],['touchAdvanced','F12'],['touchRestart','KeyR']]){const n=e.node(id);assert(n,id);e.emit(n,'pointerdown',2);assert(e.keys.has(code),code);e.emit(n,'pointerup',2);assert(!e.keys.has(code),code);}
+ assert.equal(e.node('touchAdvanced'),undefined);
+ for(const[id,code]of[['touchThpracBackspace','Backspace'],['touchRestart','KeyR']]){const n=e.node(id);assert(n,id);e.emit(n,'pointerdown',2);assert(e.keys.has(code),code);e.emit(n,'pointerup',2);assert(!e.keys.has(code),code);}
  e.input.dispose();
 });
 test('an open advanced panel owns the screen while mobile ESC remains available and direct motion resumes cleanly',()=>{
@@ -107,4 +153,28 @@ test('an open advanced panel owns the screen while mobile ESC remains available 
  e.input.setOverlayActive(true);e.emit(surface,'pointerdown',1,100,100);e.emit(surface,'pointermove',1,200,100);e.input.sampleTouch();assert.equal(e.commands.length,0);
  const escape=e.node('touchEscape');e.emit(escape,'pointerdown',2);assert(e.keys.has('Escape'));e.emit(escape,'pointerup',2);assert(!e.keys.has('Escape'));
  e.input.setOverlayActive(false);e.input.sampleTouch();assert.equal(e.commands.at(-1).mode,0);e.input.dispose();
+});
+
+test('an ImGui hit consumes its synthesized click without activating the standalone toolbar underneath', () => {
+  const events = new Map(), routed = [];
+  const surface = {addEventListener: (name, handler) => events.set(name, handler)};
+  const viewport = {closest: () => surface, contains: () => false, addEventListener() {}};
+  const env = {find: () => viewport, thpracUiInput: new AbortController(), thpracPoint: () => [560, 239],
+    thpracUi: {hit: () => true}, routeThpracPointer: type => (routed.push(type), true),
+    window: {addEventListener() {}}, document: {addEventListener() {}}};
+  new Function(...Object.keys(env), functionSource('bindThpracPointers') + '\nbindThpracPointers();')(...Object.values(env));
+
+  const emit = (name, {detail = 1, excluded = false} = {}) => {
+    let prevented = false;
+    events.get(name)({detail, button: 0, isPrimary: true, target: {closest: () => excluded},
+      preventDefault: () => { prevented = true; }, stopImmediatePropagation() {}});
+    return prevented;
+  };
+  assert.equal(emit('pointerdown'), true);
+  assert.equal(emit('pointerup'), true);
+  assert.equal(emit('click', {detail: 0}), false);
+  assert.equal(emit('click'), true);
+  assert.equal(emit('pointerdown', {excluded: true}), false);
+  assert.equal(emit('click'), false);
+  assert.deepEqual(routed, ['down', 'up']);
 });

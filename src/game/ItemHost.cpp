@@ -22,6 +22,11 @@ bool ItemHost::load(std::span<const std::uint8_t> animation,std::string& error){
 }
 bool ItemHost::setCollectHost(CollectHost host){if(executing_)return false;collect_=std::move(host);return true;}
 bool ItemHost::setMissHost(std::function<bool(std::string&)> host){if(executing_)return false;miss_=std::move(host);return true;}
+bool ItemHost::setFrozenPointBirthHost(std::function<bool(Position,std::string&)> host){
+    if(executing_)return false;
+    frozenPointBirth_=std::move(host);
+    return true;
+}
 bool ItemHost::enableIceItems(float attractionSpeed,std::string& error){
     error.clear();
     if(!loaded_||executing_||iceEnabled_||!failure_.empty()||!std::isfinite(attractionSpeed)||attractionSpeed<=0||attractionSpeed>128){
@@ -29,20 +34,29 @@ bool ItemHost::enableIceItems(float attractionSpeed,std::string& error){
     }
     nativeAttractionSpeed_=attractionSpeed;iceEnabled_=true;return true;
 }
+bool ItemHost::setLegacyAttractionSpeed(float attractionSpeed,std::string& error){
+    error.clear();
+    if(!iceEnabled_||executing_||!failure_.empty()||nextId_!=1
+        ||!std::isfinite(attractionSpeed)||attractionSpeed<=0||attractionSpeed>128){
+        error="legacy item attraction requires a fresh item pool and a valid shot profile speed";return false;
+    }
+    nativeAttractionSpeed_=attractionSpeed;return true;
+}
 IceState ItemHost::iceState() const {
     unsigned pending=0;for(std::size_t index=Capacity;index<slots_.size();++index)if(slots_[index]&&slots_[index]->state==5)++pending;
     return {iceCursor_,iceBirths_,pending};
 }
 bool ItemHost::spawn(int kind,Position position,float angle,float speed,std::string& error){
     error.clear();if(executing_||!loaded_||!failure_.empty())return fail(failure_.empty()?"item host unavailable or reentered":failure_,error);
-    if(kind<1||kind>9||kind==4||kind==5||kind==6||kind==7||!valid(position)
+    if(kind<1||kind>9||kind==5||kind==6||kind==7||!valid(position)
         ||(kind==9&&(!iceEnabled_||angle!=0||speed!=0)))return fail("unimplemented item birth kind/position",error);
     auto free=slots_.end();int delay=0;
     if(kind==9){
         if(iceBirths_>=1000000)return fail("ice item birth-counter budget",error);
         const unsigned cursor=iceCursor_;iceCursor_=(iceCursor_+1)%IceCapacity;++iceBirths_;
+        const unsigned births=++iceBirthsThisTick_;
         free=slots_.begin()+Capacity+cursor;if(*free)return true;
-        delay=int(iceBirths_>=1024?cursor%32+16:iceBirths_>=512?cursor%16+8:iceBirths_>=256?cursor%8+4:cursor%4);
+        delay=int(births>=1024?cursor%32+16:births>=512?cursor%16+8:births>=256?cursor%8+4:cursor%4);
     }else free=std::find_if(slots_.begin(),slots_.begin()+Capacity,[](const auto& slot){return !slot;});
     if((kind!=9&&free==slots_.begin()+Capacity)||free==slots_.end())return true;
     const auto motion=playershot::computeShotMotion(angle,speed);
@@ -52,16 +66,23 @@ bool ItemHost::spawn(int kind,Position position,float angle,float speed,std::str
     if(kind!=9)candidate->position.x=std::clamp(position.x,-192.f,192.f);
     candidate->velocity={motion->velocity.x,motion->velocity.y,0};
     if(kind==9){candidate->state=5;candidate->delay=delay;*free=std::move(candidate);return true;}
+    if(kind==4){
+        candidate->state=3;
+        if(!frozenPointBirth_||!frozenPointBirth_(candidate->position,error)||!error.empty())
+            return fail(error.empty()?"required frozen point item birth effect rejected":error,error);
+    }
     auto context=runtime(*candidate);
     if(!candidate->primary.bind(registry_,0,candidate->kind+232,context)||candidate->primary.faulted()||
        !candidate->secondary.bind(registry_,0,candidate->kind+252,context)||candidate->secondary.faulted()||!candidate->fault.empty())
         return fail(candidate->fault.empty()?"required item animation binding failed":candidate->fault,error);
     *free=std::move(candidate);return true;
 }
-bool ItemHost::tick(Position player,int playerState,bool focused,std::string& error){
+bool ItemHost::tick(Position player,int playerState,bool focused,std::string& error,bool dialogueActive){
     error.clear();if(executing_||!loaded_||!failure_.empty())return fail(failure_.empty()?"item tick unavailable or reentered":failure_,error);
     if(!valid(player)||playerState<0||playerState>4)return fail("unsupported item player context",error);
     Guard guard(executing_);
+    // The native item update resets the birth count before advancing the pool.
+    iceBirthsThisTick_=0;
     for(auto& owned:slots_){
         if(!owned)continue;auto& item=*owned;
         if(item.state==5){
@@ -80,7 +101,7 @@ bool ItemHost::tick(Position player,int playerState,bool focused,std::string& er
             }
         }
         if(item.state==1){
-            const auto motion=ordinaryMotion({item.position,item.velocity,playerState,player.y});
+            const auto motion=ordinaryMotion({item.position,item.velocity,playerState,player.y,dialogueActive});
             if(!motion)return fail("unsupported item movement domain",error);
             if(motion->continuation==MotionContinuation::AutoAttraction){item.state=3;item.attractionSpeed=nativeAttractionSpeed_;}
             else{
@@ -102,7 +123,8 @@ bool ItemHost::tick(Position player,int playerState,bool focused,std::string& er
             if(playerState==4){item.state=1;item.velocity={};}
         }
         if(playerState!=2){
-            const auto contact=contactDecision(item.position,player,30,50,focused);
+            const float attractionHalfSize=focused?50.f:30.f;
+            const auto contact=contactDecision(item.position,player,30,attractionHalfSize,focused);
             if(!contact)return fail("unsupported item contact domain",error);
             if(*contact==Contact::Collect){
                 if(!collect_||!collect_(item.kind,item.position,item.state,error)||!error.empty())return fail(error.empty()?"required item reward at 0x428b52":error,error);

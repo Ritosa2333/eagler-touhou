@@ -21,11 +21,11 @@ inline bool usedUnlimitedTouchMovement(RawPosition before,const Movement& moveme
     return unlimitedTouch(command.mode)&&!(input.holding&(UpKey|DownKey|LeftKey|RightKey))
         &&(movement.position.horizontal!=before.horizontal||movement.position.vertical!=before.vertical);
 }
-inline Movement moveTouch(Movement base,RawPosition position,TouchMotion command) noexcept {
+inline Movement moveTouch(Movement base,RawPosition position,TouchMotion command,bool halfSpeed=false) noexcept {
     if(!command.mode||!validTouch(command))return base;
     double dx=command.mode==3?command.x:command.x-position.horizontal;
     double dy=command.mode==3?command.y:command.y-position.vertical;
-    const double speed=base.focused?FocusedCardinalRaw:NormalCardinalRaw;
+    const double speed=(base.focused?FocusedCardinalRaw:NormalCardinalRaw)*(halfSpeed?0.5:1.0);
     if(command.mode==3){const auto scale=speed/std::max(32767.,std::hypot(dx,dy));dx*=scale;dy*=scale;}
     else if(command.mode==1){const auto length=std::hypot(dx,dy);if(length>speed){dx*=speed/length;dy*=speed/length;}}
     const RawDelta delta{std::int32_t(dx),std::int32_t(dy)};

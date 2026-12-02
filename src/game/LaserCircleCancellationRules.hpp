@@ -53,8 +53,9 @@ inline std::optional<CircleCancellationPlan> planCircleCancellation(const OwnedW
             for(std::uint32_t index=plan.remainingPrefix;index<plan.samples;++index)if(!covered[index])plan.requiresRemainder=true;
         }
     }
-    if(plan.requiresRemainder&&plan.removedPrefix==0&&plan.remainingPrefix>0
-        &&line.length==float(plan.samples*16u)){
+    // The original builds the trailing segment from its uncovered 16-pixel
+    // samples, even when the source laser has a fractional trailing length.
+    if(plan.requiresRemainder&&plan.removedPrefix==0&&plan.remainingPrefix>0){
         auto firstRemaining=plan.remainingPrefix;
         while(firstRemaining<plan.samples&&covered[firstRemaining])++firstRemaining;
         bool contiguous=firstRemaining<plan.samples;

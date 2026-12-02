@@ -588,6 +588,7 @@ function replayTransaction(transaction){
     transaction.onerror=()=>{};
   });
 }
+export const th128UserReplayName=/^th128_ud[0-9a-z_-]{4}\.rpy$/i;
 export class OwnedReplayStore{
   constructor(indexedDB=globalThis.indexedDB,crypto=globalThis.crypto){
     if(!indexedDB||!crypto?.subtle)throw new Error('Replay storage is unavailable');
@@ -628,6 +629,43 @@ export class OwnedReplayStore{
       decodeReplay(row.bytes);
     }
     return rows;
+  }
+  async readUserReplay(name){
+    if(!th128UserReplayName.test(name))throw new Error('Invalid TH128 user replay name');
+    const database=await this.open(),transaction=database.transaction('slots','readonly'),done=replayTransaction(transaction);
+    const row=await new Promise((resolve,reject)=>{
+      const request=transaction.objectStore('slots').get(name.toLowerCase());
+      request.onsuccess=()=>resolve(request.result??null);request.onerror=()=>reject(request.error);
+    });
+    await done;
+    if(row){
+      if(!(row.bytes instanceof Uint8Array)||await this.hash(row.bytes)!==row.digest)throw new Error('Stored user replay bytes differ');
+      decodeReplay(row.bytes);
+    }
+    return row;
+  }
+  async observeUserReplays(limit=Infinity){
+    const database=await this.open(),transaction=database.transaction('slots','readonly'),done=replayTransaction(transaction);
+    const names=await new Promise((resolve,reject)=>{
+      const request=transaction.objectStore('slots').getAllKeys();
+      request.onsuccess=()=>resolve(request.result.filter(key=>typeof key==='string'&&th128UserReplayName.test(key)).sort().slice(0,limit));
+      request.onerror=()=>reject(request.error);
+    });
+    await done;
+    return (await Promise.all(names.map(async name=>{
+      const row=await this.readUserReplay(name);
+      return row&&{...row,fileName:name};
+    }))).filter(Boolean);
+  }
+  async importUserReplay(name,input,{expectedDigest=null,isCurrent=()=>true,signal}={}){
+    if(!th128UserReplayName.test(name)||!(input instanceof Uint8Array)||input.length<36||input.length>16*1024*1024)
+      throw new Error('Invalid TH128 user replay file');
+    const file=input.slice(),decoded=decodeReplay(file);
+    new OwnedReplayPlayback(file,25);
+    const digest=await this.hash(file);
+    const record={bytes:file,digest,name:Array.from(decoded.metadata.nameRaw),timestamp:String(decoded.metadata.timestamp),
+      stageCount:decoded.stages.length,score:decoded.metadata.scoreRaw,source:'original-user-rpy',originalFileName:name.toLowerCase()};
+    return this.replaceFileSlot(name.toLowerCase(),expectedDigest,record,{isCurrent,signal});
   }
   async save(slot,native,{expectedDigest=null,isCurrent=()=>true}={}){
     if(typeof isCurrent!=='function')throw new Error('Replay save owner unavailable');
@@ -730,7 +768,8 @@ export class OwnedReplayStore{
       scoreProfileImported:false,strictFullReadback:true,strictDurability:true};
   }
   async removeSlot(slot,{expectedDigest,isCurrent=()=>true,signal}={}){
-    if(!Number.isInteger(slot)||slot<0||slot>=25)throw new Error('Replay target slot outside25entries');
+    if(typeof slot==='string'&&th128UserReplayName.test(slot))slot=slot.toLowerCase();
+    else if(!Number.isInteger(slot)||slot<0||slot>=25)throw new Error('Replay target slot outside25entries');
     if(typeof expectedDigest!=='string'||!/^[0-9a-f]{64}$/.test(expectedDigest))throw new Error('Replay removal requires the observed digest');
     await this.replaceFileSlot(slot,expectedDigest,null,{isCurrent,signal});
     return{slot,removed:true,strictFullReadback:true,strictDurability:true};
@@ -739,7 +778,8 @@ export class OwnedReplayStore{
     if(expectedDigest!==null&&(typeof expectedDigest!=='string'||!/^[0-9a-f]{64}$/.test(expectedDigest)))
       throw new Error('Replay expected digest rejected');
     const current=()=>{if(signal?.aborted||!isCurrent())throw new DOMException('Replay file owner cancelled','AbortError');};
-    current();const before=(await this.observe())[slot];current();
+    const read=async()=>typeof slot==='string'?this.readUserReplay(slot):(await this.observe())[slot];
+    current();const before=await read();current();
     if((before?.digest??null)!==expectedDigest)throw new Error('Replay slot digest conflict');
     const sameBytes=(a,b)=>a instanceof Uint8Array&&b instanceof Uint8Array&&a.length===b.length&&a.every((v,i)=>v===b[i]);
     const alreadyPresent=next!==null&&before?.digest===next.digest;
@@ -765,7 +805,7 @@ export class OwnedReplayStore{
       }
       try{await written;}catch(error){throw issue??error;}
     }finally{signal?.removeEventListener('abort',cancel);}
-    current();const actual=(await this.observe())[slot];current();
+    current();const actual=await read();current();
     if(next===null){if(actual!==null)throw new Error('Replay removal full absent readback differs');return{record:null,alreadyPresent:false};}
     const expected=alreadyPresent?before:next;
     if(!actual||!sameBytes(actual.bytes,expected.bytes)||actual.digest!==expected.digest
@@ -780,11 +820,11 @@ export class OwnedReplayStore{
   close(){this.openEpoch++;this.database?.close();this.database=null;this.opening=null;}
 }
 
-export function originalReplayPreviewPacket(rows){
-  if(!Array.isArray(rows)||rows.length!==25)throw new Error('Original replay preview requires25actualslots');
-  const output=new Uint8Array(3412),view=new DataView(output.buffer);
-  view.setUint32(0,0x31565052,true);view.setUint32(4,25,true);view.setUint32(8,136,true);
-  for(let index=0;index<25;++index){
+export function originalReplayPreviewPacket(rows,{title=false}={}){
+  if(!Array.isArray(rows)||rows.length<25||rows.length>(title?75:25))throw new Error('Original replay preview slot count differs');
+  const output=new Uint8Array(12+rows.length*136),view=new DataView(output.buffer);
+  view.setUint32(0,0x31565052,true);view.setUint32(4,rows.length,true);view.setUint32(8,136,true);
+  for(let index=0;index<rows.length;++index){
     const row=rows[index];if(row===null)continue;
     if(!row||!(row.bytes instanceof Uint8Array))throw new Error('Occupied replay slot lacks actual file bytes');
     const replay=decodeReplay(row.bytes),timestamp=replay.metadata.timestamp;
@@ -1074,14 +1114,21 @@ export class OwnedReplayPlayback{
   #closed=false;
   constructor(bytes,slot,demoToken){
     const demo=demoToken===demoPlaybackToken;
-    if(!(bytes instanceof Uint8Array)||(demo?slot!==null:!Number.isInteger(slot)||slot<0||slot>24))throw new Error('Owned replay file and slot identity rejected');
+    if(!(bytes instanceof Uint8Array)||(demo?slot!==null:!Number.isInteger(slot)||slot<0||slot>=75))throw new Error('Owned replay file and slot identity rejected');
     this.#file=bytes.slice();
     const decoded=decodeReplay(this.#file);this.#touch=readTouchReplay(decoded);
     if(demo&&(decoded.stages.length!==1||this.#touch))throw new Error('Original Demo must contain only its unassisted starting stage');
     this.#route=decoded.metadata.route;this.#metadata={scoreRaw:decoded.metadata.scoreRaw,slowdown:decoded.metadata.slowdown};
-    if(!Number.isInteger(decoded.metadata.rank)||decoded.metadata.rank<0||decoded.metadata.rank>3)
-      throw new Error('当前回放仅接受已保存的普通关卡录像；没有伪造其它回放分支。');
-    if(!decoded.stages.length||![1,6,11].includes(decoded.stages[0].stage))throw new Error('录像不是从原普通路线起点录制');
+    this.#rank=decoded.metadata.rank;
+    const extra=this.#route===6;
+    if(!Number.isInteger(this.#rank)||this.#rank<0||this.#rank>4||(this.#rank===4)!==extra)
+      throw new Error('原版录像的路线和难度不匹配');
+    if(extra){
+      if(demo||decoded.stages.length!==1||decoded.stages[0].stage!==16)
+        throw new Error('原版 EX 录像必须包含一段 EX 关卡');
+    }else if(!decoded.stages.length||![1,6,11].includes(decoded.stages[0].stage)){
+      throw new Error('录像不是从原普通路线起点录制');
+    }
     this.#stages=decoded.stages.map(stage=>{
       if(!Number.isInteger(stage.numFrames)||stage.numFrames<1||stage.numFrames>1000000||stage.inputRaw.length!==stage.numFrames*6)
         throw new Error('Owned replay input extent rejected');
@@ -1090,7 +1137,7 @@ export class OwnedReplayPlayback{
     const nextIds={1:[2,4],2:[3],4:[5],6:[7,9],7:[8],9:[10],11:[12,14],12:[13],14:[15]};
     for(let index=1;index<this.#stages.length;++index)if(!nextIds[this.#stages[index-1].stage]?.includes(this.#stages[index].stage))
       throw new Error('Owned replay natural stage order rejected');
-    this.#rank=decoded.metadata.rank;this.slot=slot;this.totalFrames=this.#stages.reduce((sum,stage)=>sum+stage.numFrames,0);
+    this.slot=slot;this.totalFrames=this.#stages.reduce((sum,stage)=>sum+stage.numFrames,0);
   }
   static fromOriginalDemo(bytes,{stage,frames}){
     const owner=new OwnedReplayPlayback(bytes,null,demoPlaybackToken);
@@ -1105,8 +1152,8 @@ export class OwnedReplayPlayback{
     return new OwnedReplayPlayback(record.bytes,slot);
   }
   stageChoices(){
-    const paths=[[1,2,3],[1,4,5],[6,7,8],[6,9,10],[11,12,13],[11,14,15]],path=paths[this.#route];
-    if(!path)throw new Error('Original three-stage replay route unavailable');
+    const paths=[[1,2,3],[1,4,5],[6,7,8],[6,9,10],[11,12,13],[11,14,15],[16]],path=paths[this.#route];
+    if(!path)throw new Error('Original replay route unavailable');
     return path.map(stage=>{
       const recordedIndex=this.#stages.findIndex(row=>row.stage===stage),record=this.#stages[recordedIndex];
       return{stage,available:Boolean(record),recordedIndex,frames:record?.numFrames??0,
@@ -1168,8 +1215,13 @@ export class OwnedReplayPlayback{
       ||!Number.isInteger(value.consumed)||value.consumed<0||value.consumed>value.frames||value.complete!==(value.consumed===value.frames)
       ||typeof value.auxiliaryKnown!=='boolean'||!Number.isInteger(value.generation)||value.generation<1)
       throw new Error('Owned replay native stage/read cursor identity differs');
-    return touchReplaySnapshot({...value,slot:this.slot,stageIndex:this.#index,totalStages:this.#stages.length,
+    const playback=touchReplaySnapshot({...value,slot:this.slot,stageIndex:this.#index,totalStages:this.#stages.length,
       totalFrames:this.totalFrames,consumedTotal:this.#stages.slice(0,this.#index).reduce((sum,row)=>sum+row.numFrames,0)+value.consumed},this.#touch?.[this.#index]);
+    if(value.endedByClear===true){
+      if(this.hasNext())throw new Error('Replay clear menu reached before its final stage');
+      return {...playback,complete:true};
+    }
+    return playback;
   }
   hasNext(){return this.#index+1<this.#stages.length;}
   prepareNaturalHandoff(transition){
@@ -1364,6 +1416,33 @@ export class OwnedNativeTitleRecordStore{
       ||observed.profile.length!==source.profile.length||observed.profile.some((b,i)=>b!==source.profile[i]))throw new Error('Owned native record full durable payload readback differs');
     return{...observed,strictFullReadback:true,strictDurability:true};
   }
+}
+
+/** Read the native ordinary score profile through its existing readonly owner. */
+export async function readNativeLauncherStatistics(indexedDB=globalThis.indexedDB){
+  const record=await new OwnedNativeTitleRecordStore(indexedDB).observe();
+  if(!record)return null;
+  const view=nativeProfileView(record.profile);
+  const difficulties=/** @type {const} */ (['easy','normal','hard','lunatic','extra']);
+  let playCount=0;
+  for(let route=0;route<7;++route)playCount+=view.getUint32(route*ROUTE_BYTES+0x650,true);
+  const progress=difficulties.map((difficulty,rank)=>{
+    let clearCount=0,bestScore=null,wonWithoutContinue=false;
+    for(let route=rank===4?6:0;route<(rank===4?7:6);++route){
+      const base=route*ROUTE_BYTES;
+      clearCount+=view.getUint32(base+0x658+rank*4,true);
+      for(let row=0;row<10;++row){
+        const offset=base+16+rank*320+row*32;
+        if(!view.getBigUint64(offset+16,true))continue;
+        const score=view.getUint32(offset,true)*10;
+        bestScore=Math.max(bestScore??0,score);
+        if(view.getUint8(offset+4)===17+route&&view.getUint8(offset+5)===0)wonWithoutContinue=true;
+      }
+    }
+    return {character:0,shot:null,difficulty,cleared:clearCount>0,
+      oneCreditClear:wonWithoutContinue?true:clearCount>0?null:false,clearCount,playCount:null,bestScore,playtimeSeconds:null};
+  });
+  return {playtimeSeconds:Number(view.getBigUint64(STATS_OFFSET+0x48,true))/100,playCount,progress};
 }
 
 const OriginalResultSpellRanks=Object.freeze([0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,4,4,4,4,4,4,4,4,4,4]);

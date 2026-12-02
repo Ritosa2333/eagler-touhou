@@ -1,15 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {bootPlay,functionSource} from './play-harness.mjs';
-import {mountThprac128Menu} from '../../site/runtime/thprac128-menu.mjs';
 import {installLauncherGamepadInput,mountStageGamepad} from '../../site/runtime/gamepad-input.mjs';
-import {Element,flush} from '../practice-menu/surface.mjs';
+import {thprac128Label} from '../../site/runtime/thprac128.mjs';
+import {practiceFixture,flush} from '../thprac128/imgui-fixture.mjs';
 
 function stageTick(e){
  const idle={advance:()=>({steps:0,stalled:false}),reset(){}};
  const globals={...e,localConfig:null,mountStageGamepad,practiceMenu:null,thpracToolsPanel:null,pollLocalBindings:null,requestAnimationFrame(){},clock:idle,
   originalMenuClock:idle,highFramerateCatchup:false,highFramerateEnabled:true,renderInterpolationPhase:()=>1,draw:()=>false,resetHighFrameratePresentation(){},
-  originalPresentationFPS:{reset(){}},syncGameplayFrameUI(){},error:problem=>{throw problem;}};
+  originalPresentationFPS:{reset(){}},syncGameplayFrameUI(){},renderThpracUi(){},error:problem=>{throw problem;}};
  const keys=Object.keys(globals);
  return new Function(...keys,['stageGamepadOwner','pollStageGamepad'].map(functionSource).join('\n')+'\nasync '+functionSource('present')+';return present;')(...keys.map(k=>globals[k]));
 }
@@ -49,23 +49,9 @@ test('a Launcher remap is authoritative and a held confirm from the old scene ca
  }finally{uninstall();e.input.dispose();}
 });
 
-function practiceFixture(mode){
- const root=new Element('section'),nodes=new Map();
- root.querySelectorAll=()=>[];
- root.querySelector=selector=>{
-  const key=selector.match(/^\[data-thprac="([A-Za-z0-9_]+)"\]$/)?.[1];
-  if(!key)return null;
-  if(!nodes.has(key))nodes.set(key,new Element(['mode','startPoint','path','stage','difficulty','section','phase','warp','locale'].includes(key)?'select':'div'));
-  return nodes.get(key);
- };
- const selected=[];
- const menu=mountThprac128Menu({root,getAvailability:()=>({ready:true,busy:false,inRun:false}),launch:async session=>{
-  selected.push(session);return{session,stageId:session.params.stage+1,difficulty:session.difficulty,nativeTainted:true,normalModeClear:false};
- }});
- return {root,nodes,menu,selected,async open(){await menu.open({route:true});nodes.get('mode').value=String(mode);menu.refresh();}};
-}
 for(const mode of [0,1])test(`native controller confirm leaves the route panel in a valid state (practice mode ${mode})`,async()=>{
- const fixture=practiceFixture(mode);await fixture.open();
+ const fixture=practiceFixture();fixture.menu.open({route:true});
+ fixture.render({[thprac128Label('TH_MODE','en')]:mode});
  assert.equal(fixture.menu.isOpen,true);
  const launched=[];
  const state={module:{_th128_title_sound_count:()=>0,_th128_title_main_action_ack:()=>1}};
@@ -74,6 +60,6 @@ for(const mode of [0,1])test(`native controller confirm leaves the route panel i
   await run({mainAction:1,selection:0,mainActionSerial:1});await flush();
   assert.equal(fixture.menu.isOpen,false);
   assert.deepEqual(launched,mode?[]:[{route:0,open:false}]);
-  assert.equal(fixture.selected.length,mode);
+  assert.equal(fixture.launches.length,mode);
  }finally{fixture.menu.dispose();}
 });

@@ -53,6 +53,7 @@ struct PhaseTransition {std::uint32_t frame=0,entity=0;std::string target;int li
 struct AnimationBirth {
     std::uint32_t entity=0,serial=0;
     enemy::AnimationRequest request;
+    bool appendPrimary=false;
 };
 
 struct EntityRetirementState {
@@ -99,6 +100,7 @@ public:
     bool setBulletType25Conversion(bullet::Manager::Constructor owner,std::string& error);
     bool cancelAllBullets(bullet::Manager::Cancellation cancellation,std::string& error);
     bool consumeFrozenBullet(std::uint32_t slot,std::uint32_t identifier,std::string& error);
+    bool spawnIceShard(bullet::Position position,std::string& error);
     bool enableLocalEnemyPasses(std::string& error);
     bool positionIntegrated() const;
     bool configurationOpen() const;
@@ -137,9 +139,12 @@ public:
     using SpellHost=std::function<bool(const SpellEvent&,std::string&)>;
     bool setSpellHost(SpellHost host,std::string& error);
     bool applySpellTail(std::uint32_t flags,std::uint32_t bonus,std::string& error);
+    void applyPerfectFreezeSpellPenalty() noexcept;
     const std::vector<std::uint8_t>& spellTitle() const;
     const std::vector<PhaseTransition>& phaseTransitions() const;
     std::array<float,2> screenShake() const;
+    bool startPerfectFreezeShake(std::string& error);
+    void advanceScreenShake();
     using EclEffectHost=std::function<bool(int,int,std::array<float,3>,int,bool,std::string&)>;
     bool setEclEffectHost(EclEffectHost host,std::string& error);
     std::array<int,2> sceneControl() const;
@@ -239,8 +244,10 @@ private:
     std::array<float,2> screenShake_{};
     struct ScreenShakeState {
         int duration=0,initial=0,final=0,elapsed=0;
+        bool perfectFreeze=false;
     };
     std::vector<ScreenShakeState> shakeStates_;
+    int screenShakeFrame_=-1;
     EclEffectHost eclEffectHost_;
     std::array<int,2> sceneControl_{};
     MessageStart messageStart_;
@@ -260,11 +267,13 @@ private:
     Entity* create(const enemy::SpawnRequest& request,bool root);
     bool install(Entity& entity);
     bool host(Entity& entity,ecl::HostCall& call);
+    bool clearForMessage();
     std::optional<ecl::Value> reference(Entity& entity,std::int32_t identifier,bool floating);
     bool run(Entity& entity,bool allowEnemyCallback=true);
+    bool runDeathSubroutine(Entity& entity);
     bool runEnemyCallback(Entity& entity);
     bool updateLocal(Entity& entity);
-    bool advancePhase(Entity& entity,bool immediate=false);
+    bool advancePhase(Entity& entity,bool immediate=false,bool iceDamage=false);
     bool synchronizeBoss(Entity& entity,const std::string& target);
     void appendLocal(Entity& entity);
     void retireLocal(Entity& entity);

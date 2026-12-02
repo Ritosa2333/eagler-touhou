@@ -58,7 +58,7 @@ std::optional<std::uint32_t> countIceMask(std::span<const std::uint8_t> mask) no
 
 std::optional<IceMaskUpdate> updateIceMask(
     std::span<std::uint8_t> mask, const IceBitmapView& bitmap,
-    const IceMaskPosition& position, IceMaskOperation operation) noexcept {
+    const IceMaskPosition& position, IceMaskOperation operation, IceMaskPrecision precision) noexcept {
     if (mask.size() != IceMaskBytes || bitmap.height > IceMaskHeight || bitmap.wordsPerRow > IceMaskWordsPerRow ||
         bitmap.height * bitmap.wordsPerRow > MaxIceBitmapWords ||
         bitmap.bytes.size() != std::size_t(bitmap.height) * bitmap.wordsPerRow * 4 ||
@@ -66,12 +66,21 @@ std::optional<IceMaskUpdate> updateIceMask(
         (operation != IceMaskOperation::Merge && operation != IceMaskOperation::Subtract))
         return std::nullopt;
     IceMaskUpdate result;
-    const double halfWidth = double(bitmap.wordsPerRow) * 16.;
-    const auto left = static_cast<std::int32_t>((384. - halfWidth) + extendedDelta(position.x, 384.));
-    result.signedRemainder = left % 32;
-    result.startWord = static_cast<std::int32_t>(((192. - halfWidth) + extendedDelta(position.x, 192.)) * .03125);
-    const auto halfHeight = double(bitmap.height) * .5;
-    result.startRow = static_cast<std::int32_t>(-halfHeight + extendedDelta(position.y, -halfHeight));
+    const float halfWidth = float(bitmap.wordsPerRow) * 16.f;
+    const float halfHeight = float(bitmap.height) * .5f;
+    if (precision == IceMaskPrecision::Single) {
+        // The original gameplay FPU rounds each x87 operation to float32.
+        const float left = (position.x + 384.f) - halfWidth;
+        const float word = ((position.x + 192.f) - halfWidth) * (1.f / 32.f);
+        result.signedRemainder = static_cast<std::int32_t>(left) % 32;
+        result.startWord = static_cast<std::int32_t>(word);
+        result.startRow = static_cast<std::int32_t>(position.y - halfHeight);
+    } else {
+        const auto left = static_cast<std::int32_t>((384. - halfWidth) + extendedDelta(position.x, 384.));
+        result.signedRemainder = left % 32;
+        result.startWord = static_cast<std::int32_t>(((192. - halfWidth) + extendedDelta(position.x, 192.)) * .03125);
+        result.startRow = static_cast<std::int32_t>(-halfHeight + extendedDelta(position.y, -halfHeight));
+    }
     const auto shift = std::uint32_t(result.signedRemainder) & 31u;
     auto write = [&](std::int32_t row, std::int32_t column, std::uint32_t source) {
         if (row < 0 || row >= std::int32_t(IceMaskHeight) || column < 0 || column >= std::int32_t(IceMaskWordsPerRow))

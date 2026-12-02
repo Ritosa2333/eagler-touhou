@@ -5,6 +5,7 @@
 #include "game/OriginalHelpHost.hpp"
 #include "game/OriginalMenuFont.hpp"
 #include "game/NativeReplaySlotPreview.hpp"
+#include "NativeReplayRoute.hpp"
 #include "game/OriginalMenuInputFilter.hpp"
 #include "runtime/Memory.hpp"
 #include <algorithm>
@@ -74,6 +75,7 @@ unsigned titleReplaySlot = 0;
 unsigned titleExtraClearMask = 0;
 struct TitleReplayStage {unsigned available=0,stage=0,score=0,frames=0;};
 std::array<TitleReplayStage,3> titleReplayStages;
+int titleReplayStageCount(){return titleReplayStages.front().stage==16?1:3;}
 std::string titleReplayDetailHeading;
 unsigned titleMusicBgmSerial = 0;
 struct TitleBgmRequest {unsigned epoch,serial;int operation,row;};
@@ -84,7 +86,8 @@ unsigned titleHelpSoundCursor = 0;
 int titleSimpleCloseFrame = 0;
 unsigned titleMainActionSerial = 0;
 int titleMainAction = 0;
-std::array<th128::record::NativeReplaySlotPreview,25> titleReplaySlots;
+// 0x44b3e0: 25 numbered slots followed by up to 50 user files.
+std::array<th128::record::NativeReplaySlotPreview,75> titleReplaySlots;
 bool titleReplayPrepared = false;
 std::vector<std::string> titleOwnedResultRows;
 struct TitleResultSpell {std::string text;unsigned colorRef=0x808080u;};
@@ -269,16 +272,16 @@ void capture() {
         std::vector<std::string> lines;
         if(titlePage==6&&titleReplayDetails){
             lines.push_back(titleReplayDetailHeading);
-            for(unsigned row=0;row<3;++row){
+            for(int row=0;row<titleReplayStageCount();++row){
                 const auto& stage=titleReplayStages[row];char buffer[112]{};
-                constexpr std::array<const char*,17> names{"","A1-1","A1-2","A1-3","A2-2","A2-3","B1-1","B1-2","B1-3","B2-2","B2-3","C1-1","C1-2","C1-3","C2-2","C2-3"};
+                constexpr std::array<const char*,17> names{"","A1-1","A1-2","A1-3","A2-2","A2-3","B1-1","B1-2","B1-3","B2-2","B2-3","C1-1","C1-2","C1-3","C2-2","C2-3","Extra"};
                 if(stage.available)std::snprintf(buffer,sizeof(buffer),"Stage %-5s   %9u",names[stage.stage],stage.score*10u);
                 else std::snprintf(buffer,sizeof(buffer),"Stage %-5s   ---------",names[stage.stage]);
                 lines.emplace_back(buffer);
             }
         } else if (titlePage == 6) {
-            for (unsigned index=0;index<25;++index) lines.push_back(titleReplaySlots[index].line(index));
-            lines.push_back("Z: WATCH REPLAY   D: EXPORT FILE   X: RETURN");
+            const auto first=unsigned(selection)/25*25;
+            for (unsigned index=first;index<first+25;++index) lines.push_back(titleReplaySlots[index].line(index));
         } else {
             lines = titleOwnedResultRows;
             if (lines.empty()) lines.push_back("NO RECORDED WEB RESULTS");
@@ -286,7 +289,7 @@ void capture() {
         }
         for (std::size_t index=0;index<lines.size();++index) {
             const bool detail=titlePage==6&&titleReplayDetails;
-            const auto color=titlePage==6&&int(index)==selection+(detail?1:0)?0xffffff00u:detail&&index&& !titleReplayStages[index-1].available?0xff606060u:0xffc0c0c0u;
+            const auto color=titlePage==6&&int(index)==(detail?selection+1:selection%25)?0xffffff00u:detail&&index&& !titleReplayStages[index-1].available?0xff606060u:0xffc0c0c0u;
             const float xpos=detail?(index?224.f:60.f):96.f,ypos=detail?(index?164.f+float(index-1)*18.f:86.f):64.f+float(index)*15.f;
             for (const auto& glyph:th128::pause::originalMenuGlyphs(lines[index],xpos,ypos,color)) {
                 if(glyph.sprite>=bank->sprites.size()) {fault("Original main ASCII sprite missing");return;}
@@ -413,7 +416,8 @@ void advanceOriginalResultInput(unsigned keys,unsigned pressed){
 }
 
 int titleChoiceCount(int page) {
-    return page == 0 ? 7 : page == 1 ? 4 : page == 2 ? 4 : page == 3 ? 5 : page == 4 ? 7 : page == 5 ? 10 : page == 6 ? (titleReplayDetails?3:25) : page == 7 ? 1 : page == 8 ? 9 : -1;
+    const int replayCount=titleReplayDetails?titleReplayStageCount():titleReplaySlots[50].occupied?75:titleReplaySlots[25].occupied?50:25;
+    return page == 0 ? 7 : page == 1 ? 4 : page == 2 ? 4 : page == 3 ? 5 : page == 4 ? 7 : page == 5 ? 10 : page == 6 ? replayCount : page == 7 ? 1 : page == 8 ? 9 : -1;
 }
 
 int selectDifficulty(int choice) {
@@ -755,6 +759,11 @@ std::string musicTextHex(const std::string& text) {
     return result;
 }
 
+const char* musicCatalogEncoding() {
+    constexpr std::array<const char*,3> encodings{"gbk","shift_jis","utf-8"};
+    return encodings[titleMusicCatalogVariant];
+}
+
 void queueMusicTitleText(int row) {
     const auto* node = titleNode(160 + row, 154 + row);
     if (!titleMusicCatalogLoaded || !node) {
@@ -766,13 +775,14 @@ void queueMusicTitleText(int row) {
         char unknown[66]{};
         std::snprintf(unknown, sizeof(unknown), titleMusicCatalogVariant == 0 ? "\x4e\x6f\x2e\x25\x32\x64\x20\xa3\xbf\xa3\xbf\xa3\xbf\xa3\xbf\xa3\xbf\xa3\xbf\xa3\xbf\xa3\xbf\xa3\xbf\xa3\xbf\xa3\xbf" : "\x4e\x6f\x2e\x25\x32\x64\x20\x81\x48\x81\x48\x81\x48\x81\x48\x81\x48\x81\x48\x81\x48\x81\x48\x81\x48\x81\x48\x81\x48", row + 1);
         label = unknown;
+        if(titleMusicCatalogVariant==2)label=label.substr(0,6)+"??????????";
     }
     std::ostringstream request;
     request << "{\"epoch\":" << titleMusicTextEpoch << ",\"serial\":" << row + 1
             << ",\"frame\":" << frameNumber << ",\"vm\":" << node->id
             << ",\"bank\":24,\"entry\":22,\"sprite\":" << 115 + row
             << ",\"texture\":[512,512],\"format\":5,\"rect\":[0," << row * 18
-            << ",512,18],\"encoding\":\"" << (titleMusicCatalogVariant == 0 ? "gbk" : "shift_jis")
+            << ",512,18],\"encoding\":\"" << musicCatalogEncoding()
             << "\",\"textHex\":\"" << musicTextHex(label)
             << "\",\"requestedFontSize\":17,\"fontSelector\":0,\"foreground\":16777215,\"shadow\":0"
             << ",\"rasterScale\":2,\"copyFilter\":4,\"deviceAccepted\":false}";
@@ -794,13 +804,13 @@ void queueMusicCommentText() {
     for(int line=0;line<8;++line) {
         const auto* node=titleNode(200+line,41+line);
         if(!node)continue;
-        const auto raw=titleMusicWarning?warnings[titleMusicCatalogVariant][line]:
+        const auto raw=titleMusicWarning?warnings[titleMusicCatalogVariant!=0][line]:
             ((titleMusicSeenMask&(1u<<selection))||titleMusicPreviewRow==selection)?titleMusicComments[selection][line]:std::string{};
         std::ostringstream request;
         request<<"{\"epoch\":"<<titleMusicTextEpoch<<",\"serial\":"<<titleMusicTextRequests.size()+1
             <<",\"frame\":"<<frameNumber<<",\"vm\":"<<node->id<<",\"bank\":6,\"entry\":0,\"sprite\":"<<28+line
             <<",\"texture\":[512,512],\"format\":5,\"rect\":[0,"<<18*line<<",512,17],\"encoding\":\""
-            <<(titleMusicCatalogVariant?"shift_jis":"gbk")<<"\",\"textHex\":\""<<musicTextHex(raw)
+            <<(titleMusicWarning&&titleMusicCatalogVariant!=0?"shift_jis":musicCatalogEncoding())<<"\",\"textHex\":\""<<musicTextHex(raw)
             <<"\",\"requestedFontSize\":17,\"fontSelector\":0,\"deviceAccepted\":false}";
         if(titleMusicTextRequests.size()<18)titleMusicTextRequests.resize(18);
         titleMusicTextRequests[10+line]=request.str();
@@ -924,6 +934,7 @@ bool adoptOrdinaryMain(std::unique_ptr<NativeNormalMainPermit>& permit,std::stri
     titleRemoveFrame=0;titleRemoveOwners.clear();titleHeaderRemoveFrame={0,0};titleHeaderRemoveOwner={0,0};
     titleOptionsInputFilter.reset();titleOptionsHeld=titleOptionsPressed=0;titleOptionsCloseFrame=titleOptionsNextAction=0;
     titleKeyCloseFrame=0;titleKeyButtons=0;titleMusicPrepared=false;titleMusicAge=titleMusicBornRows=titleMusicCloseFrame=0;
+    th128::runtime::selectedReplayRoute.reset();
     titleMusicWarning=false;titleMusicPreviewRow=-1;titleReplayPrepared=false;titleReplayDetails=false;titleReplaySlots={};titleReplayStages={};
     titleSimpleCloseFrame=0;titleMainAction=0;titleMainActionSerial=0;titleResultCloseFrame=0;
     ++titleSoundEpoch;titleSoundNextSerial=titleSoundWindowSerial=titleSoundWindowEpoch=titleSoundWindowCount=0;
@@ -991,6 +1002,7 @@ void th128_reset() {
     titleMusicWarning=false;titleMusicPreviewRow=-1;titleMusicBgmRequests.clear();titleMusicBgmSerial=0;
     titleReplayDetails=false;titleReplayStages={};titleReplayDetailHeading.clear();titleExtraClearMask=0;
     titleHelpSoundCursor=0;titleSimpleCloseFrame=0;titleMainAction=0;titleMainActionSerial=0;resetOriginalResultData();
+    th128::runtime::selectedReplayRoute.reset();
     titleReplayPrepared=false;titleReplaySlots={};titleOwnedResultRows.clear();titleRouteHighScores={};
     titleMusicAge = titleMusicBornRows = titleMusicCloseFrame = 0;
     titleMusicCatalogLoaded = false;
@@ -1331,7 +1343,7 @@ int th128_title_menu_select(int choice) {
 int th128_title_music_catalog(const std::uint8_t* data, unsigned length, unsigned variant) {
     titleError.clear();
     if (!titleActive || titlePage != 0 || !titleReady || titleTransitioning || !errorText.empty()
-        || variant > 1 || !length || length > 1048576 || !th128::runtime::inputRange(data, length)) {
+        || variant > 2 || !length || length > 1048576 || !th128::runtime::inputRange(data, length)) {
         titleError = "original Music catalog requires its ready main owner, actual bytes and known encoding";
         return 0;
     }
@@ -1386,6 +1398,15 @@ int th128_title_music_catalog(const std::uint8_t* data, unsigned length, unsigne
     if (current != 9 || titles[9].empty()) {
         titleError = "original Music catalog requires all ten original title rows";
         return 0;
+    }
+    if(variant==0)for(std::size_t row=0;row<titles.size();++row){
+        // The legacy Chinese catalogue leaves this line blank. Newer packs
+        // supply the heading themselves, so preserve any nonblank first line.
+        auto& heading=comments[row][0];
+        std::string blank=heading;
+        for(auto pos=blank.find("\xa1\xa1");pos!=std::string::npos;pos=blank.find("\xa1\xa1"))blank.erase(pos,2);
+        if(blank.find_first_not_of(" \t")==std::string::npos)
+            heading="\xa1\xf3"+titles[row].substr(titles[row].find(' ',titles[row].find_first_of("0123456789"))+1);
     }
     titleMusicRawTitles = std::move(titles);
     titleMusicComments=std::move(comments);
@@ -1615,7 +1636,7 @@ int th128_title_settings_restore(int bgm,int se,int rapid,const int* mapping,uns
 
 int th128_title_replay_prepare(const std::uint8_t* data,unsigned length) {
     if(!titleActive||titlePage!=0||!titleReady||!th128::runtime::inputRange(data,length))return 0;
-    try {auto candidate=th128::record::NativeReplaySlotPreview::decode({data,length});titleReplaySlots=candidate;titleReplayPrepared=true;return 1;}
+    try {titleReplaySlots=th128::record::NativeReplaySlotPreview::decode<75>({data,length});titleReplayPrepared=true;return 1;}
     catch(const std::exception& exception){titleError=exception.what();return 0;}
 }
 
@@ -1689,21 +1710,23 @@ int th128_title_replay_stage_prepare(const std::uint8_t* data,unsigned length){
     const auto bytes=std::span<const std::uint8_t>(data,length);
     const auto word=[&](unsigned offset){return th128::record::NativeReplaySlotPreview::word(bytes,offset);};
     const unsigned slot=word(4),route=word(8),rank=word(12);
-    if(word(0)!=0x31545352u||slot>=25||route>5||rank>3||!titleReplaySlots[slot].known)return 0;
-    constexpr std::array<std::array<unsigned,3>,6> paths{{{1,2,3},{1,4,5},{6,7,8},{6,9,10},{11,12,13},{11,14,15}}};
+    if(word(0)!=0x31545352u||slot>=titleReplaySlots.size()||route>6||rank>4||(route==6)!=(rank==4)||!titleReplaySlots[slot].known)return 0;
+    constexpr std::array<std::array<unsigned,3>,7> paths{{{1,2,3},{1,4,5},{6,7,8},{6,9,10},{11,12,13},{11,14,15},{16,0,0}}};
     const auto& saved=titleReplaySlots[slot];const auto metadata=std::span<const std::uint8_t>(saved.metadata);
-    if(th128::record::NativeReplaySlotPreview::word(metadata,100)!=rank)return 0;
+    if(th128::record::NativeReplaySlotPreview::word(metadata,92)!=route
+        ||th128::record::NativeReplaySlotPreview::word(metadata,100)!=rank)return 0;
     std::array<TitleReplayStage,3> candidate{};unsigned available=0;
     for(unsigned index=0;index<3;++index){
         const unsigned base=24+index*16;
         candidate[index]={word(base),word(base+4),word(base+8),word(base+12)};
         if(candidate[index].available>1||candidate[index].stage!=paths[route][index]||candidate[index].score>999999999
             ||candidate[index].frames>1000000||(!candidate[index].available&&candidate[index].frames))return 0;
+        if(route==6&&index!=0&&(candidate[index].available||candidate[index].score))return 0;
         available+=candidate[index].available;
     }
     if(!available||!candidate[0].available)return 0;
     char name[9]{};for(unsigned index=0;index<8;++index)name[index]=char(saved.metadata[index]);
-    constexpr std::array<const char*,4> ranks{"Easy","Normal","Hard","Lunatic"};
+    constexpr std::array<const char*,5> ranks{"Easy","Normal","Hard","Lunatic","Extra"};
     char heading[196]{};
     const auto slowdown=std::bit_cast<float>(th128::record::NativeReplaySlotPreview::word(metadata,84));
     std::snprintf(heading,sizeof(heading),"No.%02u %-8s %02u/%02u/%02u %02u:%02u  %u %s  %4.1f%%",slot+1,name,
@@ -1714,6 +1737,13 @@ int th128_title_replay_stage_prepare(const std::uint8_t* data,unsigned length){
 
 int th128_title_main_action_ack(unsigned serial,int action) {
     if(!titleMainAction||serial!=titleMainActionSerial||action!=titleMainAction)return 0;
+    if(action==4){
+        const auto metadata=std::span<const std::uint8_t>(titleReplaySlots[titleReplaySlot].metadata);
+        using Preview=th128::record::NativeReplaySlotPreview;
+        th128::runtime::selectedReplayRoute=th128::runtime::NativeReplayRoute{
+            Preview::word(metadata,92),Preview::word(metadata,100),
+            titleReplayStages.front().stage,titleReplayStages.front().frames};
+    }
     titleMainAction=0;return 1;
 }
 
@@ -1738,12 +1768,20 @@ void advanceMainInput() {
     const auto keys=repeated|pressed;
     if(titlePage==7){advanceOriginalResultInput(keys,pressed);return;}
     const int count=titleChoiceCount(titlePage);int choice=selection;
-    if(keys&0x50u)choice=(choice+count-1)%count;
-    if(keys&0xa0u)choice=(choice+1)%count;
+    if(titlePage==6&&!titleReplayDetails){
+        const int first=choice/25*25;
+        if(keys&0x10u)choice=first+(choice%25+24)%25;
+        if(keys&0x20u)choice=first+(choice%25+1)%25;
+        if(keys&0x40u)choice=(choice+count-25)%count;
+        if(keys&0x80u)choice=(choice+25)%count;
+    }else{
+        if(keys&0x50u)choice=(choice+count-1)%count;
+        if(keys&0xa0u)choice=(choice+1)%count;
+    }
     if(choice!=selection){
         if(titlePage==6&&titleReplayDetails){
             const int delta=(keys&0x50u)?-1:1;
-            for(int attempts=0;attempts<3&&!titleReplayStages[choice].available;++attempts)choice=(choice+delta+3)%3;
+            for(int attempts=0;attempts<count&&!titleReplayStages[choice].available;++attempts)choice=(choice+delta+count)%count;
         }
         if(th128_title_menu_select(choice))enqueueTitleSound(10);
     }

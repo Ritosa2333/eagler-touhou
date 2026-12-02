@@ -34,7 +34,7 @@ bool outside(const TickInput& state) noexcept {
 }
 
 bool validInput(const TickInput& input) noexcept {
-    return !((input.type != 4&&input.type != 6&&input.type != 8&&input.type!=9&&input.type!=10&&input.type!=13&&input.type!=16&&input.type!=18&&input.type!=20&&input.type!=21&&input.type!=23&&input.type!=24&&input.type!=25&&input.type!=29&&input.type!=30&&input.type!=32&&input.type!=33) || (input.motionState != 1 && input.motionState != 2 && input.motionState != 3 && input.motionState != 4) ||
+    return !((input.type != 0&&input.type != 4&&input.type != 6&&input.type != 8&&input.type!=9&&input.type!=10&&input.type!=12&&input.type!=13&&input.type!=16&&input.type!=18&&input.type!=20&&input.type!=21&&input.type!=23&&input.type!=24&&input.type!=25&&input.type!=29&&input.type!=30&&input.type!=32&&input.type!=33) || (input.motionState != 1 && input.motionState != 2 && input.motionState != 3 && input.motionState != 4) ||
         input.age < 0 || input.age > 4096 || input.lifeClock < 0 || input.lifeClock > 4096 ||
         input.clock != 1 || !bounded(input.lifeTime) || input.lifeTime < 0 ||
         !bounded(input.position) || !bounded(input.velocity) ||
@@ -156,15 +156,6 @@ std::optional<PreAnimationTick> resumeAfterResolvedExtension(const PreAnimationT
         ||pending.next.lifeClock!=pending.previousLifeClock+1||!bounded(velocity)||(activeExtensions&~0x8000115du)||(!nextRecordEmpty&&activeExtensions==0))return std::nullopt;
     auto result=pending;result.next.velocity=velocity;result.next.activeExtensions=activeExtensions;result.next.extensionListEmpty=nextRecordEmpty;
     result.extensionResolved=true;return normalMovement(result);
-}
-
-std::optional<PreAnimationTick> resumeAfterRestartedExtension(const PreAnimationTick& pending,std::uint32_t activeExtensions,bool nextRecordEmpty) noexcept {
-    if(pending.continuation!=Continuation::NeedsExtension||pending.boundary!=0x4088a6||pending.next.motionState!=1
-        ||pending.previousLifeClock<0||pending.previousLifeClock>4096||pending.next.lifeTime<1||!bounded(pending.next.lifeTime)
-        ||pending.next.flags&8u||pending.next.lifeClock!=pending.previousLifeClock+1
-        ||(activeExtensions&~0x8000115du)||(!nextRecordEmpty&&activeExtensions==0))return std::nullopt;
-    auto result=pending;result.next.motionState=3;result.next.activeExtensions=activeExtensions;
-    result.next.extensionListEmpty=nextRecordEmpty;result.extensionResolved=true;return tail(result);
 }
 
 std::optional<PreAnimationTick> resumeAfterExtension4096(const PreAnimationTick& pending,Position position,std::uint32_t activeExtensions) noexcept {

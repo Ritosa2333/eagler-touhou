@@ -14,13 +14,16 @@ const practiceReplayCoreHistory=[
  '1bd134af624d261fb8adeab60c9811cbdbdd8afc030a4b9e851ea60810cc7c33',
  '08d50846e7cf67a89076c56653cbf6676dc48956ddf61c94b877559054ee5e04',
  '0ac44b48f08ca6afac2ad9d7cbd52424ec4b04da6d402931137df11e41397621',
+ '54e8c73cabdadd627ffd90d0f7566fc8682caf5be0fd7c917d0bb459430f96d9',
+ 'ee582188cf319c996c17d4abc45bd1cb9efd6dea55fb151337b945e690b9dfce',
+ 'a6eeec124b0102d0d25c2b2088f17fef039fdc332626fc92822569911cf72e50',
 ];
-export function practiceReplayMatchesRuntime(recorded,current){
+export function practiceReplayMatchesRuntime(recorded,current,{legacyLaserIce=false}={}){
  const previous=identity(recorded),runtime=identity(current);
  if(previous.resourceSHA256!==runtime.resourceSHA256)return false;
  if(previous.coreSHA256===runtime.coreSHA256)return true;
  const old=practiceReplayCoreHistory.indexOf(previous.coreSHA256);
- return old>=0&&practiceReplayCoreHistory.indexOf(runtime.coreSHA256)>old;
+ return old>=0&&(legacyLaserIce||practiceReplayCoreHistory.indexOf(runtime.coreSHA256)>old);
 }
 export function validateThprac128ReplayInitial(value){
  if(value==null)return null;if(!value||typeof value!=='object'||Array.isArray(value)||typeof value.header!=='string'||!/^[0-9a-f]{288}$/.test(value.header)||Object.keys(value).some(k=>!['header','power','gameCalls','displaySeed','displayCalls'].includes(k)))throw new Error('Invalid practice carried Replay initial block');
@@ -58,7 +61,7 @@ export function readThprac128Replay(bytes,expectedIdentity){
 }
 export class Thprac128ReplayPlayback{
  #file;#stages;#metadata;#touch;#module=null;#preparedModule=null;#natural=false;#closed=false;#index=0;#pending=0;
- constructor(bytes,slot,expectedIdentity){if(!(bytes instanceof Uint8Array)||!Number.isInteger(slot)||slot<0||slot>24)throw new Error('practice replay file/slot identity rejected');this.#file=bytes.slice();this.#touch=readTouchReplay(decodeReplay(this.#file));this.#metadata=readThprac128Replay(this.#file,expectedIdentity);if(!this.#metadata)throw new Error('practice PRAC metadata missing');this.#stages=decodeReplay(this.#file).stages.map(s=>({...s,rawHeader:s.rawHeader.slice(),inputRaw:s.inputRaw.slice()}));for(let i=0;i<this.#stages.length;i++)if(this.#touch?.[i]?.auxiliary&&JSON.stringify(this.#touch[i].auxiliary)!==JSON.stringify(this.#metadata.stages[i].auxiliary))throw new Error('Practice auxiliary Replay owners differ');this.slot=slot;this.totalFrames=this.#metadata.frames;this.selectedChoice=0;}
+ constructor(bytes,slot,expectedIdentity){if(!(bytes instanceof Uint8Array)||!Number.isInteger(slot)||slot<0||slot>=75)throw new Error('practice replay file/slot identity rejected');this.#file=bytes.slice();this.#touch=readTouchReplay(decodeReplay(this.#file));this.#metadata=readThprac128Replay(this.#file,expectedIdentity);if(!this.#metadata)throw new Error('practice PRAC metadata missing');this.#stages=decodeReplay(this.#file).stages.map(s=>({...s,rawHeader:s.rawHeader.slice(),inputRaw:s.inputRaw.slice()}));for(let i=0;i<this.#stages.length;i++)if(this.#touch?.[i]?.auxiliary&&JSON.stringify(this.#touch[i].auxiliary)!==JSON.stringify(this.#metadata.stages[i].auxiliary))throw new Error('Practice auxiliary Replay owners differ');this.slot=slot;this.totalFrames=this.#metadata.frames;this.selectedChoice=0;}
  current(){if(this.#closed)throw new Error('practice replay owner closed');return this.#metadata.stages[this.#pending];}
  get playLock(){return !this.#closed;}
  get tools(){return this.current().tools;}

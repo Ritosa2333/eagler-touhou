@@ -60,14 +60,15 @@ std::optional<Extension64Step> stepExtension64(const Extension64& state, float s
         }
         if ((state.control & 8) && position.x >= 192.f) {
             result.position.x = 384.f - position.x;
-            const auto normalized = normalizeAngle(3.1415927410125732421875f - result.angle);
+            // Store the reflected angle before wrapping, as in the original.
+            const auto normalized = normalizeAngle(-3.1415927410125732421875f - result.angle);
             if (!normalized) return std::nullopt;
             result.angle = *normalized;
             result.mutated = true;
         }
         if ((state.control & 4) && position.x < -192.f) {
             result.position.x = -384.f - position.x;
-            const auto normalized = normalizeAngle(3.1415927410125732421875f - result.angle);
+            const auto normalized = normalizeAngle(-3.1415927410125732421875f - result.angle);
             if (!normalized) return std::nullopt;
             result.angle = *normalized;
             result.mutated = true;
