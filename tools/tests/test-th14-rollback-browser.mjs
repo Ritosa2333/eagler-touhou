@@ -7,9 +7,10 @@ import {extname,resolve,sep} from 'node:path';
 import {launchBrowser} from '../../../../tools/browser/launch.mjs';
 
 const option=(name,fallback)=>process.argv.find(value=>value.startsWith('--'+name+'='))?.slice(name.length+3)??fallback;
-assert.ok(option('runtime')&&option('data')&&option('output'),'Use --runtime=DIR --data=TH14.DAT --output=DIR [--players=2|3] [--frames=N] [--delay=MS] [--relay=URL] [--observe] [--manual-delay]');
+assert.ok(option('runtime')&&option('data')&&option('output'),'Use --runtime=DIR --data=th14.data --output=DIR [--font=FILE] [--unifont=FILE] [--players=2|3] [--frames=N] [--delay=MS] [--relay=URL] [--observe] [--manual-delay] [--no-isolation]');
 const runtime=resolve(option('runtime'));
 const data=resolve(option('data'));
+const sharedFonts=new Map([['/msgothic.ttc',option('font')],['/unifont.otf',option('unifont')]].filter(([,file])=>file).map(([path,file])=>[path,resolve(file)]));
 const output=resolve(option('output'));
 const count=Number(option('players',2));
 const maxFrame=Number(option('frames',count===2?1800:2350));
@@ -21,7 +22,7 @@ await mkdir(output,{recursive:true});
 const manifest=JSON.parse(await readFile(resolve(runtime,'manifest.json'),'utf8'));
 assert.equal(manifest.product,'th14mp');
 const relay=option('relay','ws://127.0.0.1:18350/');
-const cors={'Cross-Origin-Opener-Policy':'same-origin','Cross-Origin-Embedder-Policy':'require-corp','Cross-Origin-Resource-Policy':'same-origin'};
+const cors=process.argv.includes('--no-isolation')?{}:{'Cross-Origin-Opener-Policy':'same-origin','Cross-Origin-Embedder-Policy':'require-corp','Cross-Origin-Resource-Policy':'same-origin'};
 const mime={'.html':'text/html','.mjs':'text/javascript','.js':'text/javascript','.json':'application/json','.wasm':'application/wasm','.css':'text/css'};
 const hostPage=`<!doctype html><meta charset=utf-8><style>body{margin:0}iframe{width:640px;height:480px;border:0}</style>
 <iframe></iframe><script>
@@ -43,6 +44,10 @@ const server=createServer(async(req,res)=>{
  try{
   const pathname=new URL(req.url,'http://localhost').pathname;
   if(pathname==='/'){res.writeHead(200,{...cors,'Content-Type':'text/html'});res.end(hostPage);return;}
+  if(sharedFonts.has(pathname)){
+   const font=sharedFonts.get(pathname);res.writeHead(200,{...cors,'Content-Type':'application/octet-stream','Content-Length':(await stat(font)).size});
+   createReadStream(font).on('error',e=>res.destroy(e)).pipe(res);return;
+  }
   const file=pathname==='/retail.dat'?data:resolve(runtime,decodeURIComponent(pathname.slice('/runtime/'.length)));
   if(pathname!=='/retail.dat'&&(!pathname.startsWith('/runtime/')||!file.startsWith(runtime+sep)))throw Error('outside runtime directory');
   const size=(await stat(file)).size;
@@ -54,6 +59,7 @@ await new Promise((done,fail)=>server.listen(0,'127.0.0.1',done).once('error',fa
 const base='http://127.0.0.1:'+server.address().port+'/';
 const browser=await launchBrowser();
 const sockets=[];
+const allClients=[];
 function next(socket,match,send){
  return new Promise((resolve,reject)=>{
   const done=(fn,val)=>{clearTimeout(timer);socket.removeEventListener('message',receive);socket.removeEventListener('close',closed);fn(val);};
@@ -66,6 +72,10 @@ function next(socket,match,send){
 async function makeClient(seat){
  const context=await browser.newContext({viewport:{width:800,height:650}});
  await context.addInitScript(({seat,delay})=>{
+  globalThis.th14WorkerAttempts=0;
+  const forbiddenWorker=class{constructor(){++globalThis.th14WorkerAttempts;throw Error('Web runtime must use one thread');}};
+  globalThis.Worker=forbiddenWorker;
+  globalThis.SharedWorker=forbiddenWorker;
   const original=RTCDataChannel.prototype.send;
   globalThis.delayedPackets=0;
   globalThis.delayedAfter=60;
@@ -113,12 +123,16 @@ async function makeClient(seat){
   };
  },{seat,delay});
  const page=await context.newPage();
+ const workers=[];page.on('worker',worker=>workers.push(worker.url()));
  page.on('pageerror',err=>console.log('page',seat,err.message));
  page.on('console',m=>{if(m.type()==='error'&&!m.text().includes('status of 404'))console.log('console',seat,m.text());});
  await page.goto(base);
  await page.waitForFunction(()=>events.some(e=>e.event==='ready'),null,{timeout:45000});
  const frame=page.frames()[1];
- return {page,frame,cmd:(c,f={})=>page.evaluate(([c,f])=>command(c,f),[c,f])};
+ const heap=await frame.evaluate(()=>({plain:Module.HEAPU8.buffer instanceof ArrayBuffer,isolated:crossOriginIsolated}));
+ assert.equal(heap.plain,true,'Web runtime uses non-shared memory');
+ const client={page,frame,heap,workers,cmd:(c,f={})=>page.evaluate(([c,f])=>command(c,f),[c,{...(c==='configure'?{sharedResources:[...sharedFonts.keys()].map(path=>({path,url:path}))}:{}),...f}])};
+ allClients.push(client);return client;
 }
 const runId='th14mp-local-'+randomBytes(5).toString('hex');
 try{
@@ -197,7 +211,7 @@ try{
   console.log('spectator matched frame',target);
   await clients[0].cmd('sync');
   const files=(await clients[0].cmd('list')).files;
-  const path=files.find(f=>f.path.startsWith('replay/th14mp_'))?.path;assert.ok(path);
+  const path=files.find(f=>f.path.startsWith('replay/th14mp_'))?.path;assert.ok(path,'saved multiplayer recording: '+JSON.stringify(files));
   const recording=await clients[0].cmd('read',{path});
   const replay=await makeClient(-2);
   await replay.frame.evaluate(target=>{watchTarget=target;},target);
@@ -210,7 +224,8 @@ try{
   console.log('disk replay matched frame',target);
   viewers={spectatorFrame:target,replayFrame:target};
  }
- const report={version:manifest.version,wasm:manifest.execution.sha256,mode:mode?'manual-delay':'rollback',count,
+ for(const client of allClients){assert.deepEqual(client.workers,[]);assert.equal(await client.frame.evaluate(()=>th14WorkerAttempts),0);}
+ const report={threading:'single',memory:allClients.map(client=>client.heap),workerCreations:0,version:manifest.version,wasm:manifest.execution.sha256,mode:mode?'manual-delay':'rollback',count,
   delay,jitter:24,compared,peakBullets,viewers,peers:lastTraces.map(({frames,rollback,...peer})=>{
    const [head,confirmed,corrections,resimulated,combatCorrections,prediction]=rollback;
    return {head,confirmed,corrections,resimulated,combatCorrections,prediction,...peer};
