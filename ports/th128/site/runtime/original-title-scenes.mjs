@@ -38,7 +38,7 @@ function step(module){
   if(module._th128_tick()!==1)throw new Error(coreError(module)||'Original title animation tick rejected');
 }
 
-function bindOriginalLoadingScene(module,signature){
+function bindOriginalLoadingScene(module,signature,x=480,y=392){
   // Both 0x433510 (boot) and 0x413296 (scene change) bind ASCII S22 at (480,392).
   // Only boot registers signature S0, which spawns its right-hand tile.
   module._th128_reset();
@@ -47,11 +47,11 @@ function bindOriginalLoadingScene(module,signature){
   bind(module,asciiBank,22,0x684);
   return {
     step:()=>step(module),
-    draws:()=>drawRecords(module).map(record=>record.bank===asciiBank?{...record,x:record.x+480,y:record.y+392}:record),
+    draws:()=>drawRecords(module).map(record=>record.bank===asciiBank?{...record,x:record.x+x,y:record.y+y}:record),
   };
 }
 export const bindOriginalStartupScene=module=>bindOriginalLoadingScene(module,true);
-export const bindOriginalTransitionScene=module=>bindOriginalLoadingScene(module,false);
+export const bindOriginalTransitionScene=(module,x,y)=>bindOriginalLoadingScene(module,false,x,y);
 
 function showOriginalLoading({module,renderer,document,window,signal,onPresent},signature){
   signal.throwIfAborted();

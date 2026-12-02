@@ -75,6 +75,7 @@ public:
     bool interrupt(int code, std::string& error);
     bool tick(std::string& error);
     StageTransitionState state() const;
+    unsigned elapsed() const noexcept { return settlement_.presentationTicks(); }
     StageSettlementState settlementState() const;
     std::vector<StageSettlementSnapshot> snapshots() const;
 

@@ -215,12 +215,12 @@ struct NormalTerminalRuntime {
     th128::stage::OrdinaryTransition transition;
 };
 NormalTerminalRuntime normalTerminal;
+constexpr int replayClearMenuTicks = 120;
 struct ReplayTerminalRuntime {
     bool configured=false,begun=false,messageDone=false,requested=false;
     unsigned generation=0,seed=0,frames=0,carryToken=0,sourceGeneration=0,lastTickFrame=0,musicSerial=0;
     int stage=0,progress=0,rank=0,route=0,bonus=0,counter=0;
     std::unique_ptr<th128::stage::StageSettlementHost> settlement;
-    th128::ending::Kind5Fade fade;
 };
 ReplayTerminalRuntime replayTerminal;
 // Native fixed60 scheduler clock; global tasks retain this owner across BattleResources retirement.
@@ -336,6 +336,9 @@ struct StageCarryRecord {
     double practiceReplayOrigin=0,practiceReplayClock=0;
     bool practicePlayback=false,sourcePlaybackComplete=false,sourceOriginalReplay=false;
     th128::player::hit::Timer replayPlayerProtection{};
+    bool shotLevelNotice=false;
+    std::shared_ptr<th128::hud::PerfectHud> hud;
+    std::shared_ptr<th128::stage::StageTransitionHost> clearScreen;
     std::shared_ptr<th128::record::NativeRunReplay> normalReplay;
     std::shared_ptr<th128::record::NativeNormalRecord> normalRecord;
     int originalContinueCount=0;
@@ -722,6 +725,7 @@ void writeStageTransitionState(Writer& text) {
         <<",\"requested\":"<<((status.requested&&originalReplayHandoffReady(status))?"true":"false")
         <<",\"committed\":"<<(status.committed?"true":"false")
         <<",\"nextId\":"<<status.nextId<<",\"nextProgress\":"<<status.nextProgress
+        <<",\"elapsed\":"<<stageTransition->elapsed()
         <<",\"settlementDone\":"<<(status.settlementDone?"true":"false")
         <<",\"messageDone\":"<<(status.messageDone?"true":"false")<<",\"error\":";
     writeJsonString(text,status.error.empty()?stageTransitionError:status.error);
@@ -786,7 +790,7 @@ void writeReplayTerminalState(Writer& text){
         <<",\"seed\":"<<replayTerminal.seed<<",\"frames\":"<<replayTerminal.frames<<",\"carryToken\":"<<replayTerminal.carryToken
         <<",\"counter\":"<<replayTerminal.counter<<",\"messageDone\":"<<(replayTerminal.messageDone?"true":"false")
         <<",\"requested\":"<<(replayTerminal.requested?"true":"false")<<",\"musicSerial\":"<<replayTerminal.musicSerial
-        <<",\"score\":"<<scoreRaw<<",\"fadeAlpha\":"<<(replayTerminal.fade.state().active?replayTerminal.fade.state().alpha:0)
+        <<",\"score\":"<<scoreRaw<<",\"fadeAlpha\":0"
         <<",\"normalClear\":false,\"provenance\":\"actual-native-Replay-terminal\"}";
 }
 std::string retiredOrdinaryLifecycle(){
@@ -1221,7 +1225,7 @@ bool replayTerminalIdentityReady(std::string& error){
         ||ordinaryRecordOwner.configured||normalTerminal.resourcesConfigured||debugTerminal.configured||stageTransitionConfigured
         ||!replayTerminal.settlement||!playerHit||!playerConfigured||!playerShotGroupsConfigured||!messagesConfigured
         ||!stageControl.initialized()||!stageControl.sessionConstructed()||stageControl.current()!=7||stageControl.gateSet()
-        ||stageControl.pending()!=(replayTerminal.requested?15:7)||!replayTerminalCarryMatches()){
+        ||stageControl.pending()!=7||!replayTerminalCarryMatches()){
         error="Replay terminal differs from its bound native input and restored session";return false;
     }
     return true;
@@ -1231,8 +1235,7 @@ bool replayTerminalDrainReady(std::string& error){
     const auto settled=replayTerminal.settlement->state();
     if(!worldTickExecuting||!replayTerminal.begun||!replayTerminal.messageDone||!settled.begun||settled.failed
         ||!settled.scalarApplied||!settled.cleanupCalled||messages->state().active||messages->state().entry!=1
-        ||!messages->state().eclReleased||replayTerminal.counter>380
-        ||(replayTerminal.requested&&(replayTerminal.counter!=380||replayTerminal.lastTickFrame!=world->frame()+1))){
+        ||!messages->state().eclReleased||replayTerminal.counter>replayClearMenuTicks||replayTerminal.requested){
         error="Replay terminal drain requires its actual completed MSG and settlement";return false;
     }
     return true;
@@ -1261,39 +1264,20 @@ bool beginReplayTerminalMsg21(const th128::message::Event& event,const th128::st
     replayTerminal.bonus=std::bit_cast<std::int32_t>(bits);
     scoreRaw=std::bit_cast<std::int32_t>(std::uint32_t(committed.context.score)+std::uint32_t(replayTerminal.bonus/10));
     if(scoreRaw>=1000000000)scoreRaw=999999999;
-    stageManager=committed.context.manager;stageManager.flags5a04|=0x18u;
+    stageManager=committed.context.manager;stageManager.flags5a04|=0x10u;
     stageManager.baseScore5a38=std::bit_cast<std::int32_t>(std::uint32_t(stageManager.baseScore5a38)+bits);
     replayTerminal.begun=true;return true;
 }
 bool tickReplayTerminal(std::string& error){
     if(!replayTerminalIdentityReady(error))return false;
     const auto frame=unsigned(world->frame()+1);
-    if(!worldTickExecuting||frame<=replayTerminal.lastTickFrame||replayTerminal.counter>=380
+    if(!worldTickExecuting||frame<=replayTerminal.lastTickFrame||replayTerminal.counter>=replayClearMenuTicks
         ||!replayTerminal.settlement->tick(error)){
         if(error.empty())error="Replay terminal requires one actual manager callback per frame";return false;
     }
     replayTerminal.lastTickFrame=frame;
     stageManager.field5a08=stageManager.field5a0c;++stageManager.field5a0c;stageManager.field5a10=float(stageManager.field5a0c);
     ++replayTerminal.counter;
-    if(replayTerminal.counter==180&&!replayTerminal.fade.startTerminal(error))return false;
-    if(replayTerminal.counter>180&&replayTerminal.fade.state().active
-        &&!replayTerminal.fade.tick(ordinaryGlobalTaskControls(),error))return false;
-    if(replayTerminal.counter==380){
-        const bool allInput=replayPlayback.consumed()+(replayPlayback.pending()?1u:0u)==replayPlayback.frames()
-            &&(!ordinaryReplayAuxiliary.active||(ordinaryReplayAuxiliary.generation==worldGeneration
-                &&ordinaryReplayAuxiliary.cursor==ordinaryReplayAuxiliary.inputs.size()&&ordinaryReplayAuxiliary.worldFrames==frame))
-            &&(!nativeTouch.playback||(nativeTouch.generation==worldGeneration&&nativeTouch.worldFrames==frame
-                &&nativeTouch.cursor==nativeTouch.events.size()));
-        if(!replayTerminal.messageDone||!replayTerminal.musicSerial||!musicControl.active||!musicControl.acknowledged
-            ||musicControl.operation!=5||musicControl.serial!=replayTerminal.musicSerial||!allInput){
-            error="Replay terminal completion requires exact input exhaustion and original music ACK";return false;
-        }
-        const auto requested=stageControl.request(15);
-        if(requested.status!=th128::stage::RequestStatus::Written||requested.pending!=15){
-            error="Replay terminal actual controller15 request rejected";return false;
-        }
-        replayTerminal.requested=true;
-    }
     return true;
 }
 bool worldPacketCapturing=false;
@@ -1312,7 +1296,7 @@ unsigned appendWorldPacketVertices(const Vertices& vertices){
 std::optional<unsigned> appendWorldPacket(std::uint32_t identifier,int bank,const th128::anm::State& state,
  const th128::anm::SpriteInfo& sprite,float x,float y,float z,bool unified,const char* surface,const char* pass,bool primary=false){
  if(!worldPacketCapturing)return std::nullopt;
- static constexpr std::array<const char*,15> passes{nullptr,"hostile-bullets","hostile-lasers","player","items","frozen-bullets","original-percent-hud","original-freeze-reward-panel","original-fps","original-menu-font0","original-pause-shade","original-pause-backdrop","original-pause-front","playerShotGroup","original-spell-bonus"};
+ static constexpr std::array<const char*,16> passes{nullptr,"hostile-bullets","hostile-lasers","player","items","frozen-bullets","original-percent-hud","original-freeze-reward-panel","original-fps","original-menu-font0","original-pause-shade","original-pause-backdrop","original-pause-front","playerShotGroup","original-spell-bonus","stage-background-fade"};
  int passCode=0,surfaceCode=0;
  if(pass){for(int i=1;i<int(passes.size());++i)if(std::strcmp(pass,passes[std::size_t(i)])==0){passCode=i;break;}if(!passCode)return std::nullopt;}
  if(surface){surfaceCode=std::strcmp(surface,"stage")==0?1:std::strcmp(surface,"main")==0?2:0;if(!surfaceCode)return std::nullopt;}
@@ -2685,7 +2669,9 @@ int th128_world_enable_z_fire(const void* animation,unsigned animationSize,const
         th128::perfect::Services perfectServices;
         perfectServices.protect=[](int ticks,std::string& error){
             if(ticks==th128::perfect::ProtectionTicks){
-                if(!playerHit->assignPerfectProtection200(error)||!world->startPerfectFreezeShake(error))return false;
+                const auto center=world->playerAimPosition();
+                if(!playerHit->assignPerfectProtection200(error)||!world->startPerfectFreezeShake(error)
+                    ||!perfectHud->beginFreezeShade(320+center.x,16+center.y,error))return false;
                 world->applyPerfectFreezeSpellPenalty();
                 return true;
             }
@@ -2707,6 +2693,7 @@ int th128_world_enable_z_fire(const void* animation,unsigned animationSize,const
             // Native phase 120 marks ice busy before the enemy damage pass.
             // The ice manager freezes the bullets on its next update.
             if(!icePointer->beginPerfectFreeze(error))return false;
+            perfectHud->releaseFreezeShade();
             world->applyPerfectFreezeSpellPenalty();
             const float perfectSoundX=world->playerAimPosition().x;
             grazeSounds.push_back({47,perfectSoundX,0});
@@ -3089,14 +3076,13 @@ int th128_world_enable_bullets(const void* profile,std::uint32_t profileSize,con
                 if(!mapped){error="Unsupported original bullet color mapping";return false;}
                 info.spriteRemap[index]=*mapped;
             }
-            auto visual=birth.state.extensionIndex==0&&birth.state.extension0.type==0x100000
-                ?visualRuntime->createInitialExtension1048576(info,[&birth](const th128::bullet::BulletVisuals::Visual&,std::string& reason){
-                    return th128::bullet::initializeBirthExtension1048576(birth,world->playerAimPosition(),
+            auto visual=visualRuntime->create(info,error,[&birth](th128::bullet::BulletVisuals::Visual& visual,std::string& reason){
+                    return th128::bullet::initializeBirthExtension1048576(birth,visual.primary.control(),world->playerAimPosition(),
                         [](int identifier,std::string& failure){
                             if(grazeSounds.size()>=65536){failure="extension sound journal budget";return false;}
                             grazeSounds.push_back({identifier,0});return true;
                         },reason);
-                },error):visualRuntime->create(info,error);
+                });
             if(!visual)return false;
             if(!bulletAnimations.emplace(birth.id,std::move(*visual)).second) {
                 error="Duplicate bullet visual identity";return false;
@@ -3666,7 +3652,12 @@ unsigned th128_world_capture_stage_carry() {
         }
         candidate.sourcePlaybackComplete=true;
         candidate.sourceOriginalReplay=usesOriginalReplayRoute()&&!nativeTouch.playback;
-        if(candidate.sourceOriginalReplay)candidate.replayPlayerProtection=playerHit->snapshot().protection;
+        if(candidate.sourceOriginalReplay){
+            candidate.replayPlayerProtection=playerHit->snapshot().protection;
+            candidate.hud=perfectHud;
+            candidate.shotLevelNotice=spellsConfigured&&spellVisuals->hasShotLevelNotice();
+            candidate.clearScreen=stageTransition;
+        }
     }
     candidate.normalReplay=normalReplay;candidate.normalRecord=normalRecord;candidate.originalContinueCount=originalContinueCount;candidate.normalReplayOrigin=normalReplayOrigin;candidate.normalReplayClock=normalReplayClock;
     candidate.scoreRaw=scoreRaw;
@@ -3797,6 +3788,10 @@ int th128_world_restore_stage_carry(unsigned token) {
         }
     }else if(world->thpracChapter()){operationError="ordinary carry cannot install into a practice owner";return 0;}
     const auto playerPose=world->playerAimPosition();
+    if(stageCarry.hud){
+        perfectHud=std::move(stageCarry.hud);
+        if(!perfectHud->restartStageRank(operationError)){world->reportRuntimeFault(operationError);return 0;}
+    }
     if(!perfectHud->charge(stageCarry.perfectCharge,operationError)){
         world->reportRuntimeFault(operationError);return 0;
     }
@@ -3806,14 +3801,14 @@ int th128_world_restore_stage_carry(unsigned token) {
                                           {playerPose.x,playerPose.y,playerPose.z},operationError)){
         world->reportRuntimeFault(operationError);return 0;
     }
-    if(spellsConfigured&&!spellVisuals->initializeShotLevel(playerShotGroups->state().group,operationError)){
+    if(spellsConfigured&&!spellVisuals->initializeShotLevel(playerShotGroups->state().group,operationError,stageCarry.shotLevelNotice)){
         world->reportRuntimeFault(operationError);return 0;
     }
-    if(playerWindowControl.perfectCharge4b4d70/10000<stageCarry.perfectCharge/10000
+    if(!stageCarry.sourceOriginalReplay&&playerWindowControl.perfectCharge4b4d70/10000<stageCarry.perfectCharge/10000
         &&!perfectHud->notice(operationError)){
         world->reportRuntimeFault(operationError);return 0;
     }
-    scoreRaw=stageCarry.scoreRaw;
+    scoreRaw=stageCarry.scoreRaw;perfectHud->initializeScore(scoreRaw);
     practiceTracker=stageCarry.practiceTracker;
     pointValueRaw=stageCarry.pointValueRaw;
     motivationRaw=stageCarry.motivationRaw;
@@ -3991,12 +3986,14 @@ static int openOriginalWorldPause(int reason,bool settledGameOver){
     }
     if(reason==2){
         const auto frame=world->frame();
+        const bool sceneEnded=replayTerminal.requested&&replayTerminal.generation==worldGeneration
+            &&replayTerminal.lastTickFrame==frame&&replayTerminal.counter==replayClearMenuTicks;
         if(!playback||normalReplay||normalRecord||replayPlayback.generation()!=worldGeneration||replayPlayback.pending()
             ||replayPlayback.stage()!=unsigned(stageIdForEcl(worldStartedName))||replayPlayback.rank()!=unsigned(worldStartDifficulty)
-            ||replayPlayback.consumed()!=replayPlayback.frames()||frame<replayPlayback.frames()
+            ||(!sceneEnded&&(replayPlayback.consumed()!=replayPlayback.frames()||frame<replayPlayback.frames()
             ||(thpracReplay.playback&&(thpracReplay.generation!=worldGeneration||frame!=thpracReplay.playbackWorldFrames||thpracReplay.auxiliaryCursor!=thpracReplay.auxiliary.size()))
             ||(ordinaryReplayAuxiliary.active&&(ordinaryReplayAuxiliary.generation!=worldGeneration||frame!=ordinaryReplayAuxiliary.worldFrames||ordinaryReplayAuxiliary.cursor!=ordinaryReplayAuxiliary.inputs.size()))
-            ||(nativeTouch.playback&&(nativeTouch.generation!=worldGeneration||frame!=nativeTouch.worldFrames||nativeTouch.cursor!=nativeTouch.events.size()))){
+            ||(nativeTouch.playback&&(nativeTouch.generation!=worldGeneration||frame!=nativeTouch.worldFrames||nativeTouch.cursor!=nativeTouch.events.size()))))){
             operationError="Replay Complete requires the current final native input frame";return 0;
         }
     }
@@ -4381,7 +4378,7 @@ int th128_world_replay_playback_restore(const std::uint8_t* data,unsigned length
         operationError="recorded stage header resources or original initialized owners differ";return 0;
     }
     if(!perfectHud->charge(perfect,operationError))return 0;
-    scoreRaw=score;pointValueRaw=point;motivationRaw=motivation;motivationFlag=0;
+    scoreRaw=score;perfectHud->initializeScore(scoreRaw);pointValueRaw=point;motivationRaw=motivation;motivationFlag=0;
     grazeGlobals.grazeCount=graze;
     playerWindowControl.perfectCharge4b4d70=perfect;originalContinueCount=int(word(32));return 1;
 }
@@ -4428,6 +4425,7 @@ const char* th128_world_replay_playback_state(){
         <<",\"rank\":"<<replayPlayback.rank()<<",\"generation\":"<<replayPlayback.generation()
         <<",\"consumed\":"<<replayPlayback.consumed()<<",\"frames\":"<<replayPlayback.frames()
         <<",\"complete\":"<<(replayPlayback.active()&&replayPlayback.consumed()==replayPlayback.frames()?"true":"false")
+        <<",\"endedByClear\":"<<(replayTerminal.requested?"true":"false")
         <<",\"auxiliaryKnown\":"<<(auxiliary.has_value()?"true":"false")<<",\"auxiliaryLive\":";
     if(auxiliary)output<<(*auxiliary?"true":"false");else output<<"null";
     if(thpracReplay.playback)output<<",\"worldFrames\":"<<thpracReplay.playbackWorldFrames<<",\"worldConsumed\":"<<world->frame()<<",\"auxiliaryConsumed\":"<<thpracReplay.auxiliaryCursor<<",\"auxiliaryFrames\":"<<thpracReplay.auxiliary.size();
@@ -4521,6 +4519,7 @@ int th128_world_tick(){
     if(normalTerminal.requested){operationError="pending ordinary ending requires audio-first controller consumption before another World update";return 0;}
     if(world->faulted())return 0;
     if(th128_world_pause_active()){operationError="actual World tick is suspended by original pause/GameOver owner";return 0;}
+    const int hudScoreAtFrameStart=scoreRaw;
     const bool settleGameOver=playerDeathConfigured&&playerHit->snapshot().gate.stateF78==2
         &&playerHit->snapshot().stateTimer.current>=30&&motivationRaw<0&&!debugInfiniteRespawnRun;
     if(settleGameOver&&debugRecordDriver.bound){
@@ -4932,6 +4931,14 @@ int th128_world_tick(){
             debugTerminal.runtimeScene=runtimeScene;debugTerminal.requested=true;
         }
     }
+    if(stageTransitionConfigured&&stageTransition->state().begun&&usesOriginalReplayRoute()
+        &&stageTransition->elapsed()==120&&!stageTransition->interrupt(1,operationError)){
+        world->reportRuntimeFault(operationError);return 0;
+    }
+    if(stageCarry.scalarRestoredGeneration==worldGeneration&&stageCarry.clearScreen){
+        if(!stageCarry.clearScreen->tick(operationError)){world->reportRuntimeFault(operationError);return 0;}
+        if(stageCarry.clearScreen->settlementState().presentationComplete)stageCarry.clearScreen.reset();
+    }
     if(stageTransitionConfigured&&stageTransition->state().begun&&!stageTransition->tick(operationError)){
         stageTransitionError=operationError;world->reportRuntimeFault(operationError);return 0;
     }
@@ -5030,7 +5037,7 @@ int th128_world_tick(){
     if(success&&world->positionIntegrated()&&!laserLines->tickEffects(operationError)){world->reportRuntimeFault(operationError);return 0;}
     if(success&&playerConfigured&&!playerHit->tickLaserEffects(operationError)){world->reportRuntimeFault(operationError);return 0;}
     if(success&&perfectHudConfigured){
-        perfectHud->score(scoreRaw);
+        perfectHud->score(hudScoreAtFrameStart);
         if(!perfectHud->tick(operationError)){world->reportRuntimeFault(operationError);return 0;}
     }
     if(success&&geometryConfigured&&!geometryEffects->tickPrimary(operationError)){world->reportRuntimeFault(operationError);return 0;}
@@ -5080,6 +5087,10 @@ int th128_world_tick(){
                 &&ordinaryReplayAuxiliary.inputs[ordinaryReplayAuxiliary.cursor][0]+1==unsigned(world->frame()))++ordinaryReplayAuxiliary.cursor;}
         catch(const std::exception& failure){operationError=failure.what();return 0;}
     }
+    // MSG22 and the last input commit run after the clear manager in this tick.
+    // Replay freezes the completed battle at 120; the live ending runs to 380.
+    if(success&&replayTerminal.begun&&replayTerminal.counter==replayClearMenuTicks)
+        replayTerminal.requested=true;
     if(success&&normalReplay){
         try{const bool recorded=normalReplay->append(normalReplayInput,normalReplayAuxiliary,normalReplayFPS,normalReplayClock-normalReplayOrigin,nativeTouch.command);
             if(assistedTouchMovement){normalReplay->markAssistedMovement();if(normalRecord)normalRecord->markAssistedMovement();}
@@ -5463,13 +5474,6 @@ const char* th128_world_bullet_draws() {
             bulletDraws="[]";return bulletDraws.c_str();
         }
     }
-    if(perfectHudConfigured)for(const auto& node:perfectHud->snapshots()){
-        const auto& state=node.state;
-        if(!state.visible||!(state.flags&2u)||state.deleteRequested||!node.sprite)continue;
-        if(!writeVisualRecord(text,comma,7000000u+node.id,state.spriteBank,state,*node.sprite,node.x,node.y,node.z)){
-            bulletDraws="[]";return bulletDraws.c_str();
-        }
-    }
     if(perfectHudConfigured){
         for(const auto& node:bossHud->snapshots()){
             const auto& state=node.state;if(!state.visible||!(state.flags&2u)||state.deleteRequested)continue;
@@ -5598,26 +5602,66 @@ const char* th128_world_bullet_draws() {
             bulletDraws="[]";return bulletDraws.c_str();
         }
     }
-    if(stageTransitionConfigured)for(const auto& item:stageTransition->snapshots()){
-        const auto& state=item.state;
-        if(!item.sprite||!state.visible||state.deleteRequested)continue;
-        if(!writeVisualRecord(text,comma,21000000u+item.id,5,state,*item.sprite,item.x,item.y,item.z)){
+    if(perfectHudConfigured)for(const auto& node:perfectHud->snapshots()){
+        const auto& state=node.state;
+        if(!state.visible||!(state.flags&2u)||state.deleteRequested||!node.sprite)continue;
+        std::optional<std::vector<th128::geometry::ColorVertex>> fan;
+        if(state.mode==16){
+            fan=th128::geometry::circleFan(node.x,node.y,state.geometryRadius*state.sx,state.rotation,
+                state.geometryCount,state.primary,state.secondary);
+            if(!fan){presentationError="invalid original front field shade";bulletDraws="[]";return bulletDraws.c_str();}
+        }
+        if(!writeVisualRecord(text,comma,7000000u+node.id,state.spriteBank,state,*node.sprite,node.x,node.y,node.z,
+            false,nullptr,nullptr,fan?&*fan:nullptr)){
             bulletDraws="[]";return bulletDraws.c_str();
         }
     }
-    if(debugTerminal.configured)for(const auto& item:debugTerminalSettlement->snapshots()){
-        const auto& state=item.state;
-        if(!item.sprite||!state.visible||state.deleteRequested)continue;
-        if(!writeVisualRecord(text,comma,21500000u+item.id,5,state,*item.sprite,item.x,item.y,item.z)){
-            bulletDraws="[]";return bulletDraws.c_str();
+    if(scoreFontLoaded&&usesOriginalReplayRoute()){
+        // Global stage-only kind2/kind1 black fades draw at priority 10.
+        const int age=int(stageTransition->elapsed()),frame=int(world->frame());
+        int alpha=0;
+        if(stageTransitionConfigured&&age>120)
+            alpha=std::min(255,(age-121)*255/30);
+        else if(stageCarry.sourceOriginalReplay&&stageCarry.scalarRestoredGeneration==worldGeneration
+            &&frame>10&&frame<43)
+            alpha=255-std::max(0,frame-13)*255/30;
+        if(alpha>0){
+            const auto bank=scoreFont.bank(11);
+            if(!bank||bank->sprites.size()<=313){presentationError="missing original white field sprite";bulletDraws="[]";return bulletDraws.c_str();}
+            th128::anm::State mask;mask.sprite=313;mask.spriteWidth=384;mask.spriteHeight=448;mask.primary=std::uint32_t(alpha)<<24;
+            if(!writeVisualRecord(text,comma,21900000u,11,mask,bank->sprites[313],320,240,0,false,
+                nullptr,nullptr,nullptr,"stage-background-fade")){bulletDraws="[]";return bulletDraws.c_str();}
         }
     }
-    if(normalTerminal.resourcesConfigured&&normalTerminal.settlement)for(const auto& item:normalTerminal.settlement->snapshots()){
-        const auto& state=item.state;
-        if(!item.sprite||!state.visible||state.deleteRequested)continue;
-        if(!writeVisualRecord(text,comma,21600000u+item.id,5,state,*item.sprite,item.x,item.y,item.z)){
-            bulletDraws="[]";return bulletDraws.c_str();
+    // Front82 and the style-4 amount are drawn by separate original callbacks.
+    const auto drawSettlement=[&](const auto& snapshots,unsigned firstId,int amount){
+        for(const auto& item:snapshots){
+            const auto& state=item.state;
+            if(!item.sprite||!state.visible||state.deleteRequested)continue;
+            if(!writeVisualRecord(text,comma,firstId+item.id,5,state,*item.sprite,item.x,item.y,item.z))return false;
+            if(state.script!=th128::stage::kStageSettlementAnmId||item.parent||!scoreFontLoaded)continue;
+            const auto bank=scoreFont.bank(11);
+            if(!bank)return false;
+            const auto digits=th128::hud::groupedNumber(amount);
+            const auto glyphs=th128::hud::numberGlyphs(digits,320,200,0);
+            unsigned index=0;
+            for(const auto& glyph:glyphs){
+                if(std::size_t(glyph.sprite)>=bank->sprites.size())return false;
+                th128::anm::State font;font.sprite=glyph.sprite;font.anchorX=1;font.anchorY=0;
+                font.primary=(state.primary&0xff000000u)|0x00ffffffu;
+                if(!writeVisualRecord(text,comma,21800000u+index++,11,font,bank->sprites[glyph.sprite],
+                    glyph.x,glyph.y,0,false,nullptr,nullptr,nullptr,"original-percent-hud"))return false;
+            }
         }
+        return true;
+    };
+    if((stageTransitionConfigured&&!drawSettlement(stageTransition->snapshots(),21000000u,stageManager.baseScore5a38))
+        ||(stageCarry.scalarRestoredGeneration==worldGeneration&&stageCarry.clearScreen
+            &&!drawSettlement(stageCarry.clearScreen->snapshots(),21000000u,stageCarry.clearScreen->settlementState().context.manager.baseScore5a38))
+        ||(debugTerminal.configured&&!drawSettlement(debugTerminalSettlement->snapshots(),21500000u,stageManager.baseScore5a38))
+        ||(normalTerminal.settlement&&!drawSettlement(normalTerminal.settlement->snapshots(),21600000u,stageManager.baseScore5a38))
+        ||(replayTerminal.settlement&&!drawSettlement(replayTerminal.settlement->snapshots(),21700000u,stageManager.baseScore5a38))){
+        bulletDraws="[]";return bulletDraws.c_str();
     }
     if(routeChoiceConfigured)for(const auto& item:routeChoice->snapshots()){
         const auto& state=item.state;

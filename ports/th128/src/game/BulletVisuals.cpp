@@ -75,23 +75,8 @@ anm::Runtime BulletVisuals::runtimeFor(Visual& visual, bool secondary) {
     return runtime;
 }
 
-std::optional<BulletVisuals::Visual> BulletVisuals::create(const CreateInfo& info, std::string& error) {
-    return createInternal(info, {}, error);
-}
-
-std::optional<BulletVisuals::Visual> BulletVisuals::createInitialExtension1048576(const CreateInfo& info,
-    const InitialExtensionOwner& initialize, std::string& error) {
-    error.clear();
-    if (info.type != 20 || info.script != 74 || info.secondaryScript || info.birthInterrupt != 2
-        || info.deferPostBindAdvance || info.identitySpriteRemap || !initialize) {
-        error = "initial1048576 visual bridge requires original type20/74 primary and initialization owner";
-        return std::nullopt;
-    }
-    return createInternal(info, initialize, error);
-}
-
-std::optional<BulletVisuals::Visual> BulletVisuals::createInternal(const CreateInfo& info,
-    const InitialExtensionOwner& initialize, std::string& error) {
+std::optional<BulletVisuals::Visual> BulletVisuals::create(const CreateInfo& info,
+    std::string& error, const InitialExtensionOwner& initialize) {
     error.clear();
     const auto bank = registry_.bank(BankId);
     if (!generation_ || !bank) {

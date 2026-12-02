@@ -1,5 +1,6 @@
 #include "BulletManager.hpp"
 #include "Extension1048576.hpp"
+#include "animation/AnmTypes.hpp"
 
 #include <bit>
 #include <cmath>
@@ -8,9 +9,25 @@
 
 namespace th128::bullet {
 
-bool initializeBirthExtension1048576(Birth& birth, Position player,
+bool initializeBirthExtension1048576(Birth& birth, anm::State& primary, Position player,
     const std::function<bool(int, std::string&)>& sound, std::string& error) {
     error.clear();
+    // 4099df dispatches ETEX after binding the primary VM, even while its birth IRQ is showing.
+    if (birth.state.motionState == 2) {
+        while (!birth.extensionListEmpty) {
+            const auto index = birth.state.extensionIndex;
+            const auto& record = index == 0 ? birth.state.extension0 : birth.state.laterExtensions.at(index - 1);
+            if (record.type != 0x100000 || (record.control == 0 && (birth.state.activeExtensions & ~0x100u))) break;
+            const auto result = consumeExtension1048576(record, index, primary.flags, error);
+            if (!result) return false;
+            primary.flags = result->flags;
+            primary.blend = (primary.flags >> 5) & 7;
+            birth.state.extensionIndex = result->nextExtensionIndex;
+            birth.extensionListEmpty = nextExtensionEmpty(birth.state);
+        }
+        return true;
+    }
+    if (birth.state.extensionIndex != 0 || birth.state.extension0.type != 0x100000) return true;
     const auto& first = birth.state.extension0;
     const auto& following = birth.state.laterExtensions[0];
     if (birth.type != 20 || birth.script != 74 || birth.age != 0 || birth.lifeClock != 0
@@ -22,14 +39,15 @@ bool initializeBirthExtension1048576(Birth& birth, Position player,
         error = "initial1048576 requires fresh type20/74 and original following4 owner";
         return false;
     }
-    const auto consumed = consumeExtension1048576(first, 0, birth.state.flags, error);
+    const auto consumed = consumeExtension1048576(first, 0, primary.flags, error);
     if (!consumed) return false;
     const auto initialized = initializeExtension4(following, birth.angle, birth.state.position, player);
     if (!initialized) {
         error = "initial1048576 following4 initialization rejected";
         return false;
     }
-    birth.state.flags = consumed->flags;
+    primary.flags = consumed->flags;
+    primary.blend = (primary.flags >> 5) & 7;
     birth.state.extensionIndex = consumed->nextExtensionIndex;
     birth.extension4 = *initialized;
     birth.state.activeExtensions |= 4u;

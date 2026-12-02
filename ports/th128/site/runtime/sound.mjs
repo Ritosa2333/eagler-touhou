@@ -1215,8 +1215,13 @@ export class OwnedReplayPlayback{
       ||!Number.isInteger(value.consumed)||value.consumed<0||value.consumed>value.frames||value.complete!==(value.consumed===value.frames)
       ||typeof value.auxiliaryKnown!=='boolean'||!Number.isInteger(value.generation)||value.generation<1)
       throw new Error('Owned replay native stage/read cursor identity differs');
-    return touchReplaySnapshot({...value,slot:this.slot,stageIndex:this.#index,totalStages:this.#stages.length,
+    const playback=touchReplaySnapshot({...value,slot:this.slot,stageIndex:this.#index,totalStages:this.#stages.length,
       totalFrames:this.totalFrames,consumedTotal:this.#stages.slice(0,this.#index).reduce((sum,row)=>sum+row.numFrames,0)+value.consumed},this.#touch?.[this.#index]);
+    if(value.endedByClear===true){
+      if(this.hasNext())throw new Error('Replay clear menu reached before its final stage');
+      return {...playback,complete:true};
+    }
+    return playback;
   }
   hasNext(){return this.#index+1<this.#stages.length;}
   prepareNaturalHandoff(transition){

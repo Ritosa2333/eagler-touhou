@@ -58,11 +58,11 @@ bool Visuals::bindShotLevel(int level,std::string& error){
  if(level>=0&&!scene_.bind(100,100,7,26+level*3,anm::Membership::Primary,0,0,{},false,nullptr,0,0,23)){error="native persistent shot level notice rejected";return false;}
  return true;
 }
-bool Visuals::initializeShotLevel(unsigned level,std::string& error){
+bool Visuals::initializeShotLevel(unsigned level,std::string& error,bool restoreNotice){
  error.clear();if(executing_||!failure_.empty()||level>15){error="invalid initial shot level notice context";return false;}Guard guard(executing_);
  // A World can start with the final group already selected. Only bind the
  // authored persistent notice, without playing a level-up burst or sound.
- return bindShotLevel(level==15?15:-1,error)&&checked(error);
+ return bindShotLevel(restoreNotice||level==15?int(level):-1,error)&&checked(error);
 }
 bool Visuals::levelUp(int level,std::array<float,3> player,std::string& error){
  error.clear();if(executing_||!failure_.empty()||level<0||level>15){error="invalid original shot level-up context";return false;}Guard guard(executing_);

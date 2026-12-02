@@ -123,9 +123,11 @@ bool updateBulletWithKnownMisses(Birth& bullet,BulletVisuals& visuals,BulletVisu
                     continue;
                 }
                 if(std::uint32_t(record.type)==0x100000u){
-                    const auto consumed=consumeExtension1048576(record,index,bullet.state.flags,error);
+                    auto& primary=visual.primary.control();
+                    const auto consumed=consumeExtension1048576(record,index,primary.flags,error);
                     if(!consumed)return failExtension(error.empty()?"extension1048576 context rejected":error);
-                    bullet.state.flags=consumed->flags;
+                    primary.flags=consumed->flags;
+                    primary.blend=(primary.flags>>5)&7;
                     bullet.state.extensionIndex=consumed->nextExtensionIndex;
                     bullet.extensionListEmpty=nextExtensionEmpty(bullet.state);
                     continue;

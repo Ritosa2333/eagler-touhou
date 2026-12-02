@@ -4,7 +4,7 @@ import {readWorldDrawRecords} from './runtime/world-presentation.mjs';
 import {mountWebInput} from './runtime/web-input.mjs';
 import {mountStageGamepad,mappedGamepadCodes,rawGamepadDirections,readBrowserGamepad} from './runtime/gamepad-input.mjs';
 import {getPageLaunchContext} from './runtime/page-launch-context.mjs';
-import {OriginalTitleDemoClock,originalTitleDemoInputs,originalTitleDemoLimit,originalStartupSignatureBank,showOriginalStartup,showOriginalTransition,bindOriginalDemoPlay,duckOriginalDemoMusic} from './runtime/original-title-scenes.mjs';
+import {OriginalTitleDemoClock,originalTitleDemoInputs,originalTitleDemoLimit,originalStartupSignatureBank,showOriginalStartup,showOriginalTransition,bindOriginalTransitionScene,bindOriginalDemoPlay,duckOriginalDemoMusic} from './runtime/original-title-scenes.mjs';
 import {musicOutput,musicOutputEnabled} from './runtime/music-output.mjs';
 import {localPlayerLaunch,writeLocalPlayerSettings} from './runtime/local-player-settings.mjs';
 import {bindGameAudioMix,applyGameAudioMix} from './runtime/game-audio-mix.mjs';
@@ -1188,6 +1188,29 @@ function worldPresentationForDraw(){
   if(!highFramerateEligible())return readNativeWorldPresentation();
   if(!highFramerateOwnerMatches()||!highFramerateRaw)captureHighFramerateWorld();
   return highFramerateRaw;
+}
+// The old HUD and front82 survive the original STD swap. The loading ANM runs
+// on its own clock, so presenting an accelerated frame must catch up its children.
+function replayTransitionView(world,records,background){
+  const selection=state.stageSelection;
+  if(!selection?.transitionAnimation||!state.replayPlayback)return {records,background};
+  const elapsed=world.stageTransition?.elapsed??0,carry=selection.handoffPresentation;
+  let loading=null,age=0;
+  if(world.stageTransition?.settlementDone){
+    age=elapsed;
+    loading=selection.loadingAnimation??={scene:bindOriginalTransitionScene(selection.transitionAnimation,384,392),ticks:0};
+  }else if(carry){
+    if(world.frame<=10){
+      loading=carry.loading??={scene:bindOriginalTransitionScene(selection.transitionAnimation,384,392),ticks:0};
+      age=carry.elapsed+world.frame;
+      background={geometry:()=>[],clearRgb:carry.fog};
+    }else{delete selection.handoffPresentation;}
+  }
+  if(loading){
+    while(loading.ticks<age){loading.scene.step();++loading.ticks;}
+    records=records.concat(loading.scene.draws());
+  }
+  return {records,background};
 }
 function highFramerateWorldView(world,records,alpha=1){
   const current={records,background:state.background,interpolated:false};
@@ -2468,6 +2491,18 @@ function beginOriginalSceneLoading(){
   if(signal.aborted)return null;
   state.sceneLoading=owner;signal.addEventListener('abort',owner.close,{once:true});
   screen.dataset.sceneLoading='true';
+  const resource=transitionAnimationResource();
+  owner.ready=(async()=>{
+    const module=await resource.module;if(closed)return;
+    animation=showOriginalTransition({module,renderer,document,window,signal:cancel.signal});
+    await animation.ready;
+  })();
+  owner.ready.catch(()=>{});
+  return owner;
+}
+
+function transitionAnimationResource(){
+  const {controller,renderer,base}=state,signal=controller.signal;
   let resource=state.transitionSceneResource;
   if(resource?.controller!==controller||resource.renderer!==renderer){
     resource={controller,renderer,module:(async()=>{
@@ -2484,13 +2519,7 @@ function beginOriginalSceneLoading(){
     state.transitionSceneResource=resource;
     resource.module.catch(()=>{if(state.transitionSceneResource===resource)state.transitionSceneResource=null;});
   }
-  owner.ready=(async()=>{
-    const module=await resource.module;if(closed)return;
-    animation=showOriginalTransition({module,renderer,document,window,signal:cancel.signal});
-    await animation.ready;
-  })();
-  owner.ready.catch(()=>{});
-  return owner;
+  return resource;
 }
 
 async function loadVariant(variant){
@@ -3663,7 +3692,7 @@ async function checkWorld(emission=false,updates=false,shots=false,selection=sta
   const memory=bytes=>{const pointer=module._malloc(bytes.length);module.HEAPU8.set(bytes,pointer);return pointer;};
   try{
     if(!stage)throw new Error('关卡选择不可用');
-    if(shots)sceneLoading=beginOriginalSceneLoading();
+    if(shots&&!selection.handoffPresentation)sceneLoading=beginOriginalSceneLoading();
     const carryRoute=incomingCarryRoute(stage.id,carryToken,flowCapabilities());
     if(carryToken){
       if(carryToken!==state.pendingCarryToken)throw new Error('stage carry token is stale or does not belong to this handoff');
@@ -4137,6 +4166,8 @@ async function checkWorld(emission=false,updates=false,shots=false,selection=sta
         // The native profile and recorder must be installed before World frame 1.
         const observed=recordOrdinary&&!carryToken?await (state.nativeScoreStore??=new OwnedNativeTitleRecordStore()).observe():null;
         if(sceneLoading)await sceneLoading.ready;
+        if(state.replayPlayback&&!state.titleDemoRun&&!selection.thprac)
+          selection.transitionAnimation=await transitionAnimationResource().module;
         if(stale()||signal.aborted||module!==state.module)return;
         installPreparedStageAudio(pendingAudio);pendingAudio=null;
         state.stageSelection=selection;state.endingResources=preparedEnding;thpracLogicClock.reset();
@@ -4295,6 +4326,11 @@ function maybeAutoHandoff(){
   try{token=state.module._th128_world_capture_stage_carry();}catch(problem){handoffFailure(problem.message??String(problem));return;}
   if(!token){handoffFailure(state.module.UTF8ToString(state.module._th128_world_error())||'stage carry capture returned no token');return;}
   state.pendingCarryToken=token;selection.carryToken=token;
+  if(state.replayPlayback&&!state.titleDemoRun&&!selection.thprac&&state.background){
+    const [b,g,r]=state.background.camera.cameraView().fog;
+    selection.handoffPresentation={fog:[r,g,b],loading:state.stageSelection.loadingAnimation,
+      elapsed:transition.elapsed};
+  }
   state.active=false;state.paused=true;clock.reset();resetHighFrameratePresentation();state.pressed.clear();worldMovementInput(0,state.shotMode?761:240);
   if(state.audio?.state==='running')state.audio.suspend().catch(()=>{});
   find('#runtime-overlay').hidden=true;
@@ -5193,7 +5229,8 @@ window.th128Debug={
     const raw=worldPresentationForDraw();let records=raw.records;const world=raw.world;
     state.worldSnapshot=world;
     const nativePlayer=records.find(record=>record.id===4000000&&record.drawPass==='player');
-    const presentation=highFramerateWorldView(world,records,interpolation);records=presentation.records;
+    const presentation=highFramerateWorldView(world,records,interpolation);
+    const stageView=replayTransitionView(world,presentation.records,presentation.background);records=stageView.records;
     const displayedPlayer=records.find(record=>record.id===4000000&&record.drawPass==='player');
     const fpsRate=state.shotMode?originalPresentationFPS.value:null,fpsDraws=originalFPSDraws(fpsRate),canvas=find('#game');
     if(state.titleDemoRun?.overlay)records=records.concat(state.titleDemoRun.overlay.draws());
@@ -5202,7 +5239,7 @@ window.th128Debug={
     syncGameplayFrameUI(world);
     if(menu.pauseOpen&&!menu.fault&&state.nativePause){
       const layers=splitOriginalMenuDraws(records);
-      state.renderer.render(orderDrawLayers(layers.battle,{world:true}),{world:true,background:state.background,shake:world.screenShake??[0,0]});
+      state.renderer.render(orderDrawLayers(layers.battle,{world:true}),{world:true,background:stageView.background,shake:world.screenShake??[0,0]});
       if(state.nativePause.active){
         const paused=state.nativePause.snapshot();
         state.renderer.renderOriginalPauseFrame(orderDrawLayers(layers.menu,{world:true}),paused);
@@ -5212,7 +5249,7 @@ window.th128Debug={
       const dialogue=find('#dialogue-text');if(dialogue)dialogue.hidden=true;
       return records.length;
     }
-    state.renderer.render(orderDrawLayers(records,{world:true}),{world:true,background:presentation.background,shake:world.screenShake??[0,0]});
+    state.renderer.render(orderDrawLayers(records,{world:true}),{world:true,background:stageView.background,shake:world.screenShake??[0,0]});
     syncOriginalFPSPresentation(fpsRate,fpsDraws);
     if(!state.replayPlayback&&world.normalRecord?.bound&&!world.normalRecord?.tainted&&!world.normalRecord?.prepared&&state.replayNativeBound)
       if(state.module._th128_world_records_present(performance.now()/1000)!==1)throw new Error(state.module.UTF8ToString(state.module._th128_world_error())||'原生成绩显示时钟被拒绝');
