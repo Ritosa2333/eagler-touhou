@@ -4,11 +4,12 @@ import {Link, useLocation} from 'react-router';
 import {ChevronLeft, ChevronRight, Eye, EyeOff, Gamepad2, Star, ImagePlus, LoaderCircle, Plus, Save, ShieldCheck, Trash2, UserRound} from 'lucide-react';
 import {Input, Textarea} from '../../ui/input';
 import {Button} from '../../ui/button';
+import {Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger} from '../../ui/dialog';
 import {Toggle} from '../../ui/controls';
 import {Field, FieldContent, FieldGroup, FieldLabel} from '../../ui/field';
 import {animateSurface} from '../../ui/surface-motion';
 import {AccountRequestError,accountRequest,mailCaptchaError,notifyPublicProfileChange} from '../../services/account-client';
-import {notifyRoomProfileChange} from '../../services/account-session';
+import {notifyAccountChange,notifyRoomProfileChange} from '../../services/account-session';
 import {prepareCroppedProfileImage, prepareStoredAvatarThumbnail, validateProfileImage, ProfileImageError, type ProfileImageCrop, type ProfileImageKind} from '../../services/profile-image';
 import {useLocale, type UiMessageKey} from '../../i18n';
 import {useUnsavedChanges} from '../../navigation/unsaved-changes';
@@ -68,7 +69,7 @@ export function AccountSettings({initialProfile, initialDisplay, reviewPending, 
       {editing ? reviewPending === undefined
         ? <ProfileSettings username={username} initialProfile={initialProfile} initialDisplay={initialDisplay} onSave={onSave}/>
         : <ProfileDraftSettings username={username} pending={reviewPending} onSave={onSave}/>
-        : gameSettings ? <CloudSaves readLocalSaves={readLocalSaves} sync={cloudSync}/> : <SecuritySettings/>}
+        : gameSettings ? <CloudSaves readLocalSaves={readLocalSaves} sync={cloudSync}/> : <SecuritySettings username={username}/>}
     </div>
   </main>;
 }
@@ -301,7 +302,7 @@ function ProfileSettings({initialProfile,initialDisplay,review,onSave,username}:
   </section>;
 }
 
-function SecuritySettings() {
+function SecuritySettings({username}: {username?: string}) {
   const {t} = useLocale();
   const [email,setEmail] = useState(''), [otp,setOtp] = useState(''), [sentTo,setSentTo] = useState('');
   const [current,setCurrent] = useState(''), [password,setPassword] = useState(''), [confirmation,setConfirmation] = useState('');
@@ -369,5 +370,42 @@ function SecuritySettings() {
     </section>
     {failure && <p className="settings-feedback" role="alert">{t(failure)}</p>}
     {feedback && <p className="settings-feedback" role="status">{t(feedback)}</p>}
+    {username && <CloseAccount username={username}/>}
   </section>;
+}
+
+function CloseAccount({username}: {username: string}) {
+  const {t} = useLocale();
+  const [open,setOpen] = useSurfaceLayerState<boolean>('close-account',false);
+  const [password,setPassword] = useState('');
+  const [busy,setBusy] = useState(false);
+  const [error,setError] = useState<UiMessageKey>();
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);setError(undefined);
+    try {
+      await accountRequest('v1/me/close-account',{password});
+      notifyPublicProfileChange(username);notifyAccountChange();
+      window.location.replace(window.location.pathname+window.location.search);
+    } catch (cause) {
+      setError(cause instanceof AccountRequestError && cause.code==='INVALID_PASSWORD' ? 'account.credentialsInvalid' : 'account.requestFailed');
+    } finally { setBusy(false); }
+  }
+  return <section className="settings-section"><Dialog open={open} onOpenChange={next=>{
+    if (!busy) {setPassword('');setError(undefined);setOpen(next);}
+  }}>
+    <DialogTrigger asChild><Button variant="destructive">{t('account.closeAccount')}</Button></DialogTrigger>
+    <DialogContent>
+      <DialogTitle>{t('account.closeAccount')}</DialogTitle>
+      <DialogDescription>{t('account.closeConsequences')}</DialogDescription>
+      <form onSubmit={submit}>
+        <Field><FieldLabel htmlFor="close-account-password">{t('profile.security.currentPassword')}</FieldLabel>
+          <Input id="close-account-password" type="password" required autoComplete="current-password" value={password} onChange={event=>setPassword(event.target.value)}/>
+        </Field>
+        {error && <p role="alert">{t(error)}</p>}
+        <div className="settings-form-actions"><Button type="submit" variant="destructive" disabled={busy || !password}>{t('account.closeAccount')}</Button></div>
+      </form>
+    </DialogContent>
+  </Dialog></section>;
 }

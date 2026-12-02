@@ -1,4 +1,7 @@
 {
+  "account_closeAccount": "アカウントを削除",
+  "account_closeConsequences": "ログイン情報、プロフィール、クラウドセーブを削除し、ランキングから除外します。ユーザー名、対戦記録、リプレイは残り、公開済みの投稿とコメントは匿名になります。この操作は取り消せません。",
+  "account_closed": "このアカウントは削除されました。",
   "feedback_replies": "返信",
   "feedback_empty": "返信はまだありません。",
   "feedback_missing": "フィードバックが見つかりません。",
