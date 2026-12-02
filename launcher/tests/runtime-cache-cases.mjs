@@ -6,7 +6,7 @@ import { createHash, webcrypto } from "node:crypto";
 import vm from "node:vm";
 import {resolveRuntimeGenerationWorkerSource} from "../lib/contracts-build.mjs";
 import { runtimeGenerationId } from "../lib/runtime-generations.mjs";
-import { RUNTIME_MANIFEST_SCHEMA, RUNTIME_PROTOCOL, RUNTIME_GENERATION_SCHEMA,
+import { RUNTIME_MANIFEST_SCHEMA, RUNTIME_PROTOCOL, RUNTIME_GENERATION_SCHEMA, RUNTIME_CACHE_MAX_PREVIOUS,
   runtimeGenerationBase, runtimeGenerationEntry } from "../lib/contracts/runtime-generations.mjs";
 const source = (await Promise.all([
   readFile(await resolveRuntimeGenerationWorkerSource(), "utf8"),
@@ -53,7 +53,7 @@ function harness(groupRoot=root) {
     for(const [path,body]of Object.entries(files))state.files[base+path]=body;
     state.files[base+"runtime-generation.json"]=JSON.stringify({schema:RUNTIME_GENERATION_SCHEMA,protocol:RUNTIME_PROTOCOL,root,...descriptor});
     const old=state.catalog?.groups[0];
-    const previous=(old?[old.current,...old.previous]:[]).filter(item=>item.generation!==descriptor.generation).slice(0,2);
+    const previous=(old?[old.current,...old.previous]:[]).filter(item=>item.generation!==descriptor.generation).slice(0,RUNTIME_CACHE_MAX_PREVIOUS);
     state.catalog={schema:RUNTIME_MANIFEST_SCHEMA,protocol:RUNTIME_PROTOCOL,groups:[{root,current:descriptor,previous}]};
     return descriptor;
   }

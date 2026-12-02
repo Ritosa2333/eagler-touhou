@@ -13,10 +13,14 @@ export function captures(directory, id, identity, provenance) {
     new TraceCapture(resolve(directory, id + '.' + provider + '.jsonl'), {identity,
       categories, provider: provider === 'original' ? 'th11/retail-x86-world' : 'th11/current-wasi-core', provenance})]));
 }
-export function identity(root, raw) {
+export function identity(root, raw, original = null) {
   const target = JSON.parse(readFileSync(resolve(root, 'target.json')));
+  const resource = original?.resource ?? readFileSync(resolve(root, target.executable.replace(/\.exe$/, '.dat')));
+  if (original && sha(original.executable) !== target.sha256) {
+    throw Error('th11 original EXE SHA-256 does not match target.json');
+  }
   return {game:'th11',profile:'jp-1.00a/world-replay-v1',replaySha256:sha(raw),
-    executableSha256:target.sha256,resourceSha256:sha(readFileSync(resolve(root,target.executable.replace(/\.exe$/,'.dat')))),
+    executableSha256:target.sha256,resourceSha256:sha(resource),
     stateSchema:'th11/world-selected-state/v1',traceCodec:'jsonl/v1',digestAlgorithm:'sha256-truncated-128/canonical-json-v1'};
 }
 export function nativeRow(m, frame) {

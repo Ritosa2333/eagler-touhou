@@ -36,6 +36,7 @@ const th09ContentRoot = process.env.EAGLER_TH09_CONTENT_DIR?.trim()
 const th15ContentRoot = process.env.EAGLER_TH15_CONTENT_DIR?.trim()
   ? resolve(process.env.EAGLER_TH15_CONTENT_DIR.trim())
   : null;
+const th16ContentRoot = process.env.EAGLER_TH16_CONTENT_DIR?.trim() ? resolve(process.env.EAGLER_TH16_CONTENT_DIR.trim()) : null;
 const th17ContentRoot = process.env.EAGLER_TH17_CONTENT_DIR?.trim() || null;
 const th19ContentRoot = process.env.EAGLER_TH19_CONTENT_DIR?.trim() ? resolve(process.env.EAGLER_TH19_CONTENT_DIR.trim()) : null;
 const th20ContentRoot = process.env.EAGLER_TH20_CONTENT_DIR?.trim()
@@ -47,6 +48,9 @@ const th06ContentRoot = process.env.EAGLER_TH06_CONTENT_DIR?.trim()
 const th07ContentRoot = process.env.EAGLER_TH07_CONTENT_DIR?.trim()
   ? resolve(process.env.EAGLER_TH07_CONTENT_DIR.trim())
   : null;
+const thsssContentRoot = process.env.EAGLER_THSSS_CONTENT_DIR?.trim()
+  ? resolve(process.env.EAGLER_THSSS_CONTENT_DIR.trim())
+  : null;
 function availableMusic(declarations) {
   return Object.freeze(Object.fromEntries(Object.entries(declarations).filter(([, entry]) =>
     entry.files.every(name => existsSync(resolve(project, entry.base, name))))));
@@ -56,7 +60,7 @@ export const DEVELOPMENT_CONTENT = Object.freeze({
   shared: Object.freeze({
     vanillaFont: process.env.EAGLER_DEVELOPMENT_VANILLA_FONT
       ? projectRelativePath(process.env.EAGLER_DEVELOPMENT_VANILLA_FONT)
-      : ws("th06", "assets", "msgothic.ttc"),
+      : projectRelativePath(resolve(project, "../common/fonts/msgothic.ttc")),
     unicodeFont: process.env.EAGLER_DEVELOPMENT_UNICODE_FONT
       ? projectRelativePath(process.env.EAGLER_DEVELOPMENT_UNICODE_FONT)
       : ws("dependencies", "unifont-15.1.05", "unifont-15.1.05.otf"),
@@ -92,6 +96,21 @@ export const DEVELOPMENT_CONTENT = Object.freeze({
       ...(process.env.EAGLER_TH05_LANGUAGE_PACK_DIR?.trim() ? {languagePackDirectory: projectRelativePath(process.env.EAGLER_TH05_LANGUAGE_PACK_DIR.trim())} : {}),
       data: Object.freeze({source: th05ContentRoot ? projectRelativePath(resolve(th05ContentRoot,"th05.data")) : ws("th05","artifacts","content","th05.data"), layout: PRODUCT_CONTENT.th05.dataLayout}),
       music: availableMusic(th05ContentRoot ? {ogg: Object.freeze({base: `${projectRelativePath(resolve(th05ContentRoot,"music"))}/`, ...PRODUCT_CONTENT.th05.music.ogg})} : {}),
+    }),
+    thsss: Object.freeze({
+      runtime: `${ws("thsss", "build-eagler", "thsss.html")}?hosted=1`,
+      data: Object.freeze({
+        source: thsssContentRoot
+          ? projectRelativePath(resolve(thsssContentRoot, "thsss.dat"))
+          : ws("thsss", "content", "thsss.dat"),
+        layout: PRODUCT_CONTENT.thsss.dataLayout,
+      }),
+      music: availableMusic(thsssContentRoot ? {
+        ogg: Object.freeze({
+          base: `${projectRelativePath(resolve(thsssContentRoot, "BGM"))}/`,
+          ...PRODUCT_CONTENT.thsss.music.ogg,
+        }),
+      } : {}),
     }),
     th06: Object.freeze({
       runtime: `${ws("th06", "build", "web", "normal", "th06.html")}?hosted=1&v=audio-music-modes-1`,
@@ -264,6 +283,16 @@ export const DEVELOPMENT_CONTENT = Object.freeze({
           ...PRODUCT_CONTENT.th15.music.ogg,
         }),
       } : {}),
+    }),
+    th16: Object.freeze({
+      runtime: `${ws("th16", "build-eagler", "th16.html")}?hosted=1`,
+      data: Object.freeze(th16ContentRoot ? {
+        source: projectRelativePath(resolve(th16ContentRoot, "th16.data")),
+        layout: PRODUCT_CONTENT.th16.dataLayout,
+      } : {identity: Object.freeze({bytes: 77693268, sha256: "c84e04181c1c08c80fb0eaba641cec9eb27244ac372749314bd886e3e5a4b64f", layout: PRODUCT_CONTENT.th16.dataLayout})}),
+      music: availableMusic(th16ContentRoot ? {ogg: Object.freeze({
+        base: `${projectRelativePath(resolve(th16ContentRoot, "bgm-ogg"))}/`, ...PRODUCT_CONTENT.th16.music.ogg,
+      })} : {}),
     }),
     th17: Object.freeze({
       runtime: `${ws("th17", "build-eagler", "th17.html")}?hosted=1`,

@@ -10,7 +10,7 @@ struct EclLocals {
     float* real(i32 id) noexcept;
 };
 static_assert(sizeof(EclLocals)==120);
-struct EclWorldState {Rng random;i32 difficulty=0,rank=0;};
+struct EclWorldState {Rng random;i32 difficulty=0,rank=0;bool rework_pofv=false;};
 struct EclPlayfieldState {
     Vec3 player; i32 character=0,attack_levels[2]{};
     i32 integer_arguments[4]{};float float_arguments[4]{};

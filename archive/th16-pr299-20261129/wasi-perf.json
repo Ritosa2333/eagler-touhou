@@ -1,0 +1,123 @@
+{
+  "schema": "th16/wasi-performance-comparison/1",
+  "mode": "normal",
+  "environment": {
+    "os": "Linux x86_64",
+    "cpu": "AMD EPYC 9V74",
+    "processAffinity": [
+      4
+    ],
+    "cgroupCpuQuota": 4,
+    "node": "v24.22.3",
+    "wasiSdk": 34
+  },
+  "sourceCommits": {
+    "9c2bd10c": "9c2bd10c029f4ed7f468ebfc567563d8a4fbb920",
+    "3df361d5": "3df361d5499de530039066171d0ce4923951a4d6"
+  },
+  "parameters": {
+    "stage": 1,
+    "shot": 0,
+    "season": 0,
+    "difficulty": 0,
+    "frames": 3600,
+    "input": "0:1",
+    "lives": 8,
+    "refillLives": true
+  },
+  "assetSha256": "c84e04181c1c08c80fb0eaba641cec9eb27244ac372749314bd886e3e5a4b64f",
+  "results": [
+    {
+      "mode": "game-digest",
+      "version": "9c2bd10c",
+      "wasm_sha256": "4964c67f53c2cc85af0ef71fe8dba21af10cd682e26a56725ac72741d1c2485f",
+      "wall": 0.93221,
+      "cpu_user": 0.76155,
+      "cpu_sys": 0.16776,
+      "cgroup_throttled_usec": 0,
+      "stdout": "stage=1 shot=0 season=0 frames=3600 scene_exit=-1 exit_frame=0 digest=8e5f01cb18dda990 enemies=97c1ae2434ae7932 bullets=153f4f4be698c732 enemy_vms=70441f1ff6b1bad0 items=4e3d5bc8e1df5b10 spell=b62e51cf6dd5be4c lasers=4c83b9003d4334fb bombs=25e6365d518797a7 menu=8ff4049fa35b4e25 sound=da603210b6e43c12 bgm=th16_02.wav"
+    },
+    {
+      "mode": "game-digest",
+      "version": "3df361d5",
+      "wasm_sha256": "a7b1344b9e30dff07062642ac54029f6739d5b39c5278150c85b1cfc4f5c1b7b",
+      "wall": 1.03055,
+      "cpu_user": 0.80122,
+      "cpu_sys": 0.2143,
+      "cgroup_throttled_usec": 0,
+      "stdout": "stage=1 shot=0 season=0 frames=3600 scene_exit=-1 exit_frame=0 digest=8e5f01cb18dda990 enemies=97c1ae2434ae7932 bullets=153f4f4be698c732 enemy_vms=70441f1ff6b1bad0 items=4e3d5bc8e1df5b10 spell=b62e51cf6dd5be4c lasers=4c83b9003d4334fb bombs=25e6365d518797a7 menu=8ff4049fa35b4e25 sound=da603210b6e43c12 bgm=th16_02.wav"
+    },
+    {
+      "mode": "game-digest",
+      "version": "3df361d5",
+      "wasm_sha256": "a7b1344b9e30dff07062642ac54029f6739d5b39c5278150c85b1cfc4f5c1b7b",
+      "wall": 0.82279,
+      "cpu_user": 0.75424,
+      "cpu_sys": 0.06784,
+      "cgroup_throttled_usec": 0,
+      "stdout": "stage=1 shot=0 season=0 frames=3600 scene_exit=-1 exit_frame=0 digest=8e5f01cb18dda990 enemies=97c1ae2434ae7932 bullets=153f4f4be698c732 enemy_vms=70441f1ff6b1bad0 items=4e3d5bc8e1df5b10 spell=b62e51cf6dd5be4c lasers=4c83b9003d4334fb bombs=25e6365d518797a7 menu=8ff4049fa35b4e25 sound=da603210b6e43c12 bgm=th16_02.wav"
+    },
+    {
+      "mode": "game-digest",
+      "version": "9c2bd10c",
+      "wasm_sha256": "4964c67f53c2cc85af0ef71fe8dba21af10cd682e26a56725ac72741d1c2485f",
+      "wall": 0.9577,
+      "cpu_user": 0.8577,
+      "cpu_sys": 0.09408,
+      "cgroup_throttled_usec": 0,
+      "stdout": "stage=1 shot=0 season=0 frames=3600 scene_exit=-1 exit_frame=0 digest=8e5f01cb18dda990 enemies=97c1ae2434ae7932 bullets=153f4f4be698c732 enemy_vms=70441f1ff6b1bad0 items=4e3d5bc8e1df5b10 spell=b62e51cf6dd5be4c lasers=4c83b9003d4334fb bombs=25e6365d518797a7 menu=8ff4049fa35b4e25 sound=da603210b6e43c12 bgm=th16_02.wav"
+    },
+    {
+      "mode": "game-draw",
+      "version": "9c2bd10c",
+      "wasm_sha256": "4964c67f53c2cc85af0ef71fe8dba21af10cd682e26a56725ac72741d1c2485f",
+      "wall": 10.62021,
+      "cpu_user": 10.4394,
+      "cpu_sys": 0.11645,
+      "cgroup_throttled_usec": 0,
+      "stdout": "{\"stage\":1,\"shot\":0,\"season\":0,\"frames\":[],\"scene_exit\":-1,\"exit_frame\":0}",
+      "draw_sha256": "b094b4a7fbb454807d5662c6c560c9f1e836b2f702090295a6913f53338ee72d",
+      "frame_count": 3600,
+      "bytes": 763411
+    },
+    {
+      "mode": "game-draw",
+      "version": "3df361d5",
+      "wasm_sha256": "a7b1344b9e30dff07062642ac54029f6739d5b39c5278150c85b1cfc4f5c1b7b",
+      "wall": 10.97128,
+      "cpu_user": 10.7215,
+      "cpu_sys": 0.1206,
+      "cgroup_throttled_usec": 0,
+      "stdout": "{\"stage\":1,\"shot\":0,\"season\":0,\"frames\":[],\"scene_exit\":-1,\"exit_frame\":0}",
+      "draw_sha256": "b094b4a7fbb454807d5662c6c560c9f1e836b2f702090295a6913f53338ee72d",
+      "frame_count": 3600,
+      "bytes": 763411
+    },
+    {
+      "mode": "game-draw",
+      "version": "3df361d5",
+      "wasm_sha256": "a7b1344b9e30dff07062642ac54029f6739d5b39c5278150c85b1cfc4f5c1b7b",
+      "wall": 11.27656,
+      "cpu_user": 10.94106,
+      "cpu_sys": 0.18768,
+      "cgroup_throttled_usec": 0,
+      "stdout": "{\"stage\":1,\"shot\":0,\"season\":0,\"frames\":[],\"scene_exit\":-1,\"exit_frame\":0}",
+      "draw_sha256": "b094b4a7fbb454807d5662c6c560c9f1e836b2f702090295a6913f53338ee72d",
+      "frame_count": 3600,
+      "bytes": 763411
+    },
+    {
+      "mode": "game-draw",
+      "version": "9c2bd10c",
+      "wasm_sha256": "4964c67f53c2cc85af0ef71fe8dba21af10cd682e26a56725ac72741d1c2485f",
+      "wall": 10.49128,
+      "cpu_user": 10.2471,
+      "cpu_sys": 0.2012,
+      "cgroup_throttled_usec": 743,
+      "stdout": "{\"stage\":1,\"shot\":0,\"season\":0,\"frames\":[],\"scene_exit\":-1,\"exit_frame\":0}",
+      "draw_sha256": "b094b4a7fbb454807d5662c6c560c9f1e836b2f702090295a6913f53338ee72d",
+      "frame_count": 3600,
+      "bytes": 763411
+    }
+  ]
+}

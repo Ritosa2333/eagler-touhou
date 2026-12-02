@@ -443,6 +443,7 @@ function createPort(send: (state: Envelope) => void, relay?: string, endpoint?: 
         spectatorTimeline: info.spectatorTimeline === true, seed: Number.parseInt(code, 10) & 0xffff, difficulty: info.difficulty,
         loadouts: info.seats.slice(0, 2).map((entry: Envelope, index: number) => config.loadouts[entry?.loadout ?? index] ?? config.loadouts[0]),
         disableLocalChargePriority: info.disableLocalChargePriority === true,
+        reworkPoFV: info.reworkPoFV === true,
         inputDelay: info.inputDelay ?? 0, adonisMode: info.adonisMode ?? 0,
         inputDelayAuto: info.inputDelayAuto === true, predictionReserve: info.predictionReserve ?? 2,
         preferTurn: preferTurn && info.swarmSelected !== true,

@@ -13,6 +13,7 @@ struct ShotDefinition {
 };
 class ShotResource {
 public:
+    bool rework_pofv=false;
     float hit_size=0,graze_size=0,capture_size=0,item_size=0;MovementSpeeds movement;
     float charge_speed=0,charge_duration=0;std::array<std::string,3> spell_names;
     std::vector<std::vector<ShotDefinition>> sets;

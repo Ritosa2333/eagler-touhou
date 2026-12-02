@@ -1,7 +1,7 @@
 import {PRODUCT_GAMES} from '../../src/contracts/product-catalog.mts';
 import {DEFAULT_GAME_OPTIONS} from '../../src/launcher/game-preferences.mts';
 import {postHostedKey, postTouchControls, postTouchCancel, type HostedKeySpec, type TouchControlsSnapshot} from '../../src/launcher/touch-runtime-protocol.mts';
-import {createFunctionKeyOwner, functionKeySpec, th03ChargeKeySpec, th19ChargeKeySpec} from '../../src/launcher/touch-function-key.mts';
+import {createFunctionKeyOwner, functionKeySpec, th03ChargeKeySpec, th19ChargeKeySpec, th128FreezeKeySpec} from '../../src/launcher/touch-function-key.mts';
 import type {SettingsSnapshot} from '../models/game-settings';
 import type {RuntimeService, RuntimeMidiEventContext} from './runtime';
 import {bindPlayerDirectTouch, type TouchZoomPort} from './player-direct-touch';
@@ -84,7 +84,7 @@ export function createPlayerTouch(options: PlayerTouchOptions) {
   function syncControls() {
     const current = settings(); if (!current) return false;
     return postTouchControls(context(), {...controls,
-      fireEnabled: heldMode() ? false : controls.fireEnabled,
+      fireEnabled: current.options.touchEnabled && !heldMode() && controls.fireEnabled,
       thpracMobilePanelsEnabled: !runtime.getInputContext().spectator && current.options.touchEnabled && current.options.thpracTouchControlsEnabled,
       thpracMobilePanelsVisible: thpracMenuOpen && !options.editing(),
     }, current.options.touchSensitivity);
@@ -101,8 +101,16 @@ export function createPlayerTouch(options: PlayerTouchOptions) {
   const ordinaryFunctionOwner = createFunctionKeyOwner(down => {functionDown = down; publish(); key(functionKeySpec, down);});
   const th19ChargeOwner = createFunctionKeyOwner(down => {functionDown = down; publish(); key(th19ChargeKeySpec, down);}, 'hold');
   const th03ChargeOwner = createFunctionKeyOwner(down => {functionDown = down; publish(); key(th03ChargeKeySpec, down);}, 'hold');
-  const functionOwner = () => settings()?.gameId === 'th19' ? th19ChargeOwner : settings()?.gameId === 'th03' ? th03ChargeOwner : ordinaryFunctionOwner;
-  function cancelTouchFunction() {ordinaryFunctionOwner.cancel(); th19ChargeOwner.cancel(); th03ChargeOwner.cancel();}
+  const th128FreezeOwner = createFunctionKeyOwner(down => {functionDown = down; publish(); key(th128FreezeKeySpec, down);}, 'hold');
+  const functionOwner = () => {
+    switch (settings()?.gameId) {
+      case 'th19': return th19ChargeOwner;
+      case 'th03': return th03ChargeOwner;
+      case 'th128': return th128FreezeOwner;
+      default: return ordinaryFunctionOwner;
+    }
+  };
+  function cancelTouchFunction() {ordinaryFunctionOwner.cancel(); th19ChargeOwner.cancel(); th03ChargeOwner.cancel(); th128FreezeOwner.cancel();}
   function on<K extends keyof HTMLElementEventMap>(element: HTMLElement, type: K, listener: (event: HTMLElementEventMap[K]) => void, config?: AddEventListenerOptions) {
     element.addEventListener(type, listener, config); cleanup.push(() => element.removeEventListener(type, listener, config));
   }
@@ -119,11 +127,11 @@ export function createPlayerTouch(options: PlayerTouchOptions) {
       if(next===bits)return;controls.actionButtons=next;
       publish(true);syncControls();
     };
-    on(element,'pointerdown',event=>{if(ios||!customActions()||!allowed())return;event.preventDefault();event.stopImmediatePropagation();capture(element,event);change(event.pointerId,true);},{capture:true});
+    on(element,'pointerdown',event=>{if(ios||element.hidden||!customActions()||!allowed())return;event.preventDefault();event.stopImmediatePropagation();capture(element,event);change(event.pointerId,true);},{capture:true});
     for(const type of ['pointerup','pointercancel','lostpointercapture'] as const)on(element,type,event=>{if(ios||!customActions())return;event.preventDefault();event.stopImmediatePropagation();change(event.pointerId,false);},{capture:true});
-    on(element,'touchstart',event=>{if(!ios||!customActions()||!allowed())return;event.preventDefault();event.stopImmediatePropagation();for(const touch of Array.from(event.changedTouches))change(touch.identifier,true);},{capture:true,passive:false});
+    on(element,'touchstart',event=>{if(!ios||element.hidden||!customActions()||!allowed())return;event.preventDefault();event.stopImmediatePropagation();for(const touch of Array.from(event.changedTouches))change(touch.identifier,true);},{capture:true,passive:false});
     for(const type of ['touchend','touchcancel'] as const)on(element,type,event=>{if(!ios||!customActions())return;event.preventDefault();event.stopImmediatePropagation();for(const touch of Array.from(event.changedTouches))change(touch.identifier,false);},{capture:true,passive:false});
-    on(element,'click',event=>{if(!customActions())return;event.stopImmediatePropagation();if(event.detail===0&&allowed()){change(-1,true);const timer=win.setTimeout(()=>{timers.delete(timer);change(-1,false);},70);timers.add(timer);}},{capture:true});
+    on(element,'click',event=>{if(!customActions())return;event.stopImmediatePropagation();if(event.detail===0&&allowed()&&!element.hidden){change(-1,true);const timer=win.setTimeout(()=>{timers.delete(timer);change(-1,false);},70);timers.add(timer);}},{capture:true});
   }
   function capture(element: HTMLElement, event: PointerEvent) {try {element.setPointerCapture(event.pointerId);} catch {}}
   const focusMode = () => settings()?.gameId === 'th01' ? 'hold-button' : settings()?.options.touchFocusMode;
@@ -191,7 +199,17 @@ export function createPlayerTouch(options: PlayerTouchOptions) {
     pulse(thpracKeys[name]);
   }
   function toggleMobileThpracPanels() {
-    if (!allowed() || thpracPracticeOpen || !settings()?.options.thpracTouchControlsEnabled) return;
+    const current = settings();
+    if (!allowed() || thpracPracticeOpen || !current?.options.thpracTouchControlsEnabled) return;
+    if (current.gameId === 'th128' && !current.multiplayer) {
+      if (!current.options.thpracEnabled) return;
+      // TH128 toggles this panel on keydown. Release immediately so a second
+      // tap can close it even before an ordinary held-key pulse would expire.
+      key(thpracKeys.Backspace, true);
+      key(thpracKeys.Backspace, false);
+      refocus();
+      return;
+    }
     thpracMenuOpen = !thpracMenuOpen; publish(); syncControls(); refocus();
   }
   on(el.thpracBackspace, 'pointerdown', event => {if (!allowed()) return; event.preventDefault(); event.stopPropagation(); toggleMobileThpracPanels();});
@@ -208,8 +226,8 @@ export function createPlayerTouch(options: PlayerTouchOptions) {
     [el.restart, () => pulse(restartKey)],
   ];
   for (const [button, activate] of actions) {
-    on(button, 'pointerdown', event => {if (!allowed() || (button === el.fire && heldMode())) return; event.preventDefault(); capture(button, event); activate();});
-    on(button, 'click', event => {if (event.detail === 0 && allowed() && !(button === el.fire && heldMode())) activate();});
+    on(button, 'pointerdown', event => {if (!allowed() || button.hidden || (button === el.fire && heldMode())) return; event.preventDefault(); capture(button, event); activate();});
+    on(button, 'click', event => {if (event.detail === 0 && allowed() && !button.hidden && !(button === el.fire && heldMode())) activate();});
   }
   function cancelPointers() {
     clearCustomActions(); cancelTouchFunction(); direct.cancel(false); joystick.reset(false); controls.focusEnabled = false; publish();
@@ -234,7 +252,7 @@ export function createPlayerTouch(options: PlayerTouchOptions) {
       if (next) {
         const handler: EventListener = event => {
           const now = runtime.getMidiEventContext(); if (now?.epoch !== next.epoch || now.document !== next.document || now.target !== next.target) return;
-          if (now.game !== 'th14') return;
+          if (now.game !== 'th14' && now.game !== 'th16' && now.game !== 'th128') return;
           const detail = (event as CustomEvent<{open?: unknown; practice?: unknown; mobile?: unknown}>).detail;
           if (typeof detail?.open !== 'boolean') return;
           const {open} = detail;

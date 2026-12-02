@@ -5,6 +5,7 @@ import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { FORMAL_RELEASE_GAMES, formalReleaseSourceOwners, normalizeFormalReleaseInput } from "../lib/release-plan.mjs";
+import { FORMAL_PACKAGE_GAMES } from "../lib/product-selection.mjs";
 
 test("release entry", async () => {
 // L3/module + entry safety. Preconditions: temporary local paths only.
@@ -26,21 +27,7 @@ const validInput = {
   prepare: {
     RuntimeRelease: "runtime-release",
     FeatureConfig: "features.json",
-    GameDirectories: {
-      th05: "original/th05",
-      th06: "original/th06",
-      th07: "original/th07",
-      th075: "original/th075",
-      th08: "original/th08",
-      th09: "original/th09",
-      th10: "original/th10",
-      th11: "original/th11",
-      th12: "original/th12",
-      th15: "original/th15",
-      th17: "original/th17",
-      th19: "original/th19",
-      th20: "original/th20",
-    },
+    GameDirectories: Object.fromEntries(FORMAL_PACKAGE_GAMES.map(game => [game, `original/${game}`])),
     LanguagePackDirectories: {
       th06: "languages/th06",
       th07: "languages/th07",
@@ -53,7 +40,11 @@ assert.deepEqual(plan.games, FORMAL_RELEASE_GAMES);
 assert.equal(plan.prepare.Profile, "web-release-hosted");
 assert.deepEqual(plan.prepare.Games, FORMAL_RELEASE_GAMES);
 assert.equal(plan.prepare.RuntimeRelease, resolve(inputDirectory, "runtime-release"));
-for (const game of FORMAL_RELEASE_GAMES) {
+assert.equal(FORMAL_RELEASE_GAMES.length, 21);
+assert.equal(FORMAL_PACKAGE_GAMES.length, 20);
+assert.ok(FORMAL_RELEASE_GAMES.includes("hsob"));
+assert.equal(plan.prepare.GameDirectories.hsob, undefined);
+for (const game of FORMAL_PACKAGE_GAMES) {
   assert.equal(plan.prepare.GameDirectories[game], resolve(inputDirectory, "original", game));
 }
 assert.equal(plan.prepare.LanguagePackDirectories.th06, resolve(inputDirectory, "languages", "th06"));
@@ -65,7 +56,7 @@ const examplePlan = normalizeFormalReleaseInput(exampleInput, normalizationOptio
 assert.deepEqual(examplePlan.games, FORMAL_RELEASE_GAMES);
 assert.deepEqual(examplePlan.prepare.Music, ["midi", "ogg"]);
 assert.equal(examplePlan.prepare.RuntimeRelease, resolve(inputDirectory, "runtime-release"));
-for (const game of FORMAL_RELEASE_GAMES) assert.ok(examplePlan.prepare.GameDirectories[game]);
+for (const game of FORMAL_PACKAGE_GAMES) assert.ok(examplePlan.prepare.GameDirectories[game]);
 
 const legacyInput = {
   ...validInput,
@@ -79,7 +70,8 @@ const legacyInput = {
     Th10Directory: "original/th10",
     Th11Directory: "original/th11",
     Th20Directory: "original/th20",
-    GameDirectories: { th05: "original/th05", th075: "original/th075", th12: "original/th12", th15: "original/th15", th17: "original/th17", th19: "original/th19" },
+    GameDirectories: Object.fromEntries(Object.entries(validInput.prepare.GameDirectories)
+      .filter(([game]) => !["th06", "th07", "th08", "th09", "th10", "th11", "th20"].includes(game))),
     Th06LanguagePacks: "languages/th06",
     Th07LanguagePacks: "languages/th07",
     Music: ["midi"],
@@ -110,14 +102,26 @@ try {
 const input = join(root, "input.json");
 const output = join(root, "candidate");
 await writeFile(input, JSON.stringify({ schema: "eagler-touhou/release-input/1", prepare: {} }));
-const runRelease = () => spawnSync(process.execPath, [
+const runRelease = (...args) => spawnSync(process.execPath, [
   "scripts/release.mjs",
   `--input=${input}`,
   `--output=${output}`,
+  ...args,
 ], { encoding: "utf8" });
 let result = runRelease();
 assert.notEqual(result.status, 0);
 assert.deepEqual(await readdir(root), ["input.json"]);
+
+const production = join(root, "site-manifest.json");
+await writeFile(input, JSON.stringify(validInput));
+await writeFile(production, JSON.stringify({
+  schema: "eagler-touhou/site-manifest/1",
+  games: { th03: {}, th99: {} },
+}));
+result = runRelease(`--production-site=${production}`);
+assert.notEqual(result.status, 0);
+assert.match(result.stderr, /Candidate would drop production games: th99/);
+assert.deepEqual((await readdir(root)).sort(), ["input.json", "site-manifest.json"]);
 
 await mkdir(output);
 const marker = join(output, "owner.txt");

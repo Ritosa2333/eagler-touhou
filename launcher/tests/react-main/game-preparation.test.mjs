@@ -31,7 +31,7 @@ before(async () => {
   await build({absWorkingDir: project, stdin: {resolveDir: project, loader: 'ts', contents: `
     export {createPackageAcquisition} from './app/services/package-acquisition.ts';
     export {prepareGame, prepareGameCheck, prepareFilePlan, prepareRoomResourcePlan, gameRuntimeOptions} from './app/services/game-preparation.ts';
-    export {packageResourceIds, ensureOggStartup} from './app/services/game-resources.ts';
+    export {packageResourceIds, ensureOggStartup, ensureRequiredSharedResources, sharedResources} from './app/services/game-resources.ts';
     export {validatePackageDescriptor} from './package/package-descriptor.mjs';
     export {createRuntimeService} from './app/services/runtime.ts';
     export {createGameSettingsModel} from './app/models/game-settings.ts';
@@ -158,6 +158,27 @@ test('an older revision with the same layout still launches from cache without a
  const result=await f.acquisition.acquire({productId:'th06',music:'none',language:'ja'});
  assert.equal(result.generation,old);assert.ok(result.deferredUpdate);assert.deepEqual(f.calls,['current:th06']);
 });
+test('TH14 with a legacy hosted DATA package gets shared fonts without replacing DATA', async () => {
+  const current = generation();
+  current.game = current.descriptor.game = current.descriptor.runtimeRequirement.target = 'th14';
+  current.descriptor.files = {'game-data': {...current.descriptor.files['game-data'], source: 'th14.data', target: '/th14.dat'}};
+  current.descriptor.base.files = ['game-data'];
+  current.descriptor.components = {};
+  current.files = {'game-data': current.files['game-data']};
+  const site = host();
+  const catalogUrl = new URL('release-catalog.json', baseUrl).href;
+  const acquisition = {
+    getPublication: async () => ({catalogUrl, catalog: {...catalog(), games: {th14: {revision: current.descriptor.revision, descriptor: 'th14.package.json'}}}}),
+    getMetadata: () => ({siteManifest: site}),
+    fetchImpl: async () => Response.json(current.descriptor),
+  };
+  const reusable = await api.ensureRequiredSharedResources(current, acquisition);
+  assert.equal(reusable, current);
+  assert.deepEqual(api.sharedResources({game: 'th14', generation: reusable, host: site,
+    language: 'ja', thprac: false, baseUrl, translate: t}).map(resource => resource.path),
+    ['/msgothic.ttc', '/unifont.otf']);
+});
+
 function acquisitionFixture({current = generation(), hostValue = null, catalogValue = null, dependencies = {}, fetchImpl, network,
   initialize = async () => {}, testBuild = false, translate = t} = {}) {
   const calls = [], metadata = {siteManifest: hostValue, releaseCatalog: catalogValue};
@@ -242,6 +263,14 @@ test('TH05 album preference survives settings restore and maps to its configure 
   const ordinary = settingsFixture({productId: 'th06'});
   ordinary.model.setMusic('ogg-akyu');
   assert.notEqual(ordinary.model.getSnapshot().musicPreference, 'ogg-akyu');
+});
+
+test('thsss practice copy follows the Chinese built-in script', () => {
+  const state = settingsFixture({productId: 'thsss'});
+  state.model.setOption('thpracEnabled', true);
+  const options = api.gameRuntimeOptions({productId: 'thsss', settings: state.model.getSnapshot()}, 'ja', 'ogg', null);
+  assert.equal(options.thpracEnabled, true);
+  assert.equal(options.thpracLocale, 'zh-CN');
 });
 
 test('TH05 native thprac preference reaches configure without a Windows session payload', () => {
@@ -455,7 +484,7 @@ test('TH075 room uses the split index without installing DATA or preloading OGG'
   assert.equal(prepared.plan.configure.music, 'ogg');
   assert.deepEqual(prepared.plan.configure.resources, []);
   assert.deepEqual(r.retained, []);
-  assert.deepEqual(f.calls, []);
+  assert.deepEqual(f.calls, ['current:th075']);
 });
 
 test('TH075 native resolution is opt-in and scoped to multiplayer', () => {
@@ -700,7 +729,7 @@ test('main 5904: ordinary acquisition cancellation exists only during an actual 
   for (const mode of ['installed', 'direct', 'success', 'failure', 'cancel']) {
     const activity = [], controller = new AbortController();
     const f = acquisitionFixture({current: mode === 'installed' ? generation() : null,
-      hostValue: mode === 'direct' ? host() : null, catalogValue: mode === 'installed' || mode === 'direct' ? null : catalog(),
+      hostValue: host(), catalogValue: mode === 'installed' || mode === 'direct' ? null : catalog(),
       dependencies: {installPublished: async () => {
         activity.push('install');
         if (mode === 'failure') throw new Error('fixture failed acquisition');
@@ -745,17 +774,17 @@ test('main 3953: development resource acquisition has the same actual-operation 
   }
 });
 
-test('main 1392/5744: acquisition injects per-game foreground fetch and quiet background update fetch separately', async () => {
+test('main 1392/5744: acquisition reports game downloads and background updates to the same tracker', async () => {
   const called = [];
   const network = {packageFetch: game => async () => {called.push(`foreground:${game}`); return new Response('');},
     backgroundFetch: async () => {called.push('background'); return new Response('');}};
   const dependencies = {installPublished: async (_game, options) => {await options.fetchImpl('https://launcher.invalid/package'); return {generation:generation({revision:options.catalog.games.th06.revision})};}};
-  const first = acquisitionFixture({current: null, catalogValue: catalog(), network, dependencies});
+  const first = acquisitionFixture({current: null, hostValue: host(), catalogValue: catalog(), network, dependencies});
   await first.acquisition.acquire({productId: 'th06', music: 'none', language: 'ja'});
   const update = acquisitionFixture({catalogValue: catalog('newer'), network, dependencies});
   await update.acquisition.acquire({productId: 'th06', music: 'none', language: 'ja', decideUpdate: async () => 'confirm'});
   await update.acquisition.startBackgroundUpdate({generation: update.current, installation: {source: 'local'}}, {productId: 'th06', music: 'none', language: 'ja'});
-  assert.deepEqual(called, ['foreground:th06', 'background']);
+  assert.deepEqual(called, ['foreground:th06', 'foreground:th06']);
 });
 
 test('main 4126 and language-fallback original: native ready precedes optional language; failure uses Japanese for this launch only', async () => {
@@ -773,7 +802,7 @@ test('main 4126 and language-fallback original: native ready precedes optional l
   assert.deepEqual(languageActivity, [true, false]);
 });
 
-test('main 4126: cancelling language aborts launch rather than choosing optional Japanese fallback', async () => {
+test('main 4126: closing the launch during a language download aborts the session', async () => {
   const order = [], activity = [], warnings = [], controller = new AbortController();
   const languages = [{id: 'ja', pack: null}, {id: 'lang_en', title: 'English', pack: {url: 'language/en.zip', bytes: 3, sha256: hash}}];
   const f = acquisitionFixture({fetchImpl: async () => {order.push('language'); controller.abort(); throw new DOMException('Cancelled', 'AbortError');}});
@@ -781,6 +810,18 @@ test('main 4126: cancelling language aborts launch rather than choosing optional
   await assert.rejects(api.prepareGame(gameInput(f, state, {runtime: r.service, signal: controller.signal,
     onLanguageDownloadActivity: value => activity.push(value), onWarning: value => warnings.push(value)})), {name: 'AbortError'});
   assert.ok(order.indexOf('native-ready') < order.indexOf('language')); assert.equal(order.includes('configure'), false);
+  assert.deepEqual(activity, [true, false]); assert.deepEqual(warnings, []); assert.equal(JSON.stringify([...state.storage]), before);
+});
+
+test('skipping a language download starts in Japanese and preserves preferences', async () => {
+  const order = [], activity = [], warnings = [], controller = new AbortController();
+  const languages = [{id: 'ja', pack: null}, {id: 'lang_en', title: 'English', pack: {url: 'language/en.zip', bytes: 3, sha256: hash}}];
+  const f = acquisitionFixture({fetchImpl: async () => {order.push('language'); controller.abort(); throw new DOMException('Cancelled', 'AbortError');}});
+  const state = settingsFixture({language: 'lang_en', languages}), r = runtimeFixture(order), before = JSON.stringify([...state.storage]);
+  const result = await api.prepareGame(gameInput(f, state, {runtime: r.service, optionalDownloadSignal: controller.signal,
+    onLanguageDownloadActivity: value => activity.push(value), onWarning: value => warnings.push(value)}));
+  assert.equal(result.language, 'ja'); assert.equal(result.music, 'none');
+  assert.ok(order.indexOf('native-ready') < order.indexOf('language')); assert.equal(order.includes('configure'), true);
   assert.deepEqual(activity, [true, false]); assert.deepEqual(warnings, []); assert.equal(JSON.stringify([...state.storage]), before);
 });
 
@@ -868,6 +909,26 @@ test('room native preload mounts the complete OGG set before reporting prepared'
   assert.equal(r.writes.length,writes,'Start cannot repeat music/FS loading');
   assert.equal(installs.length,downloads,'Start cannot download missing music in the background');
 });
+
+test('import-only launch waits for two locally converted tracks instead of falling back to silence',async()=>{
+  const initial=generation(),site=host(),gate=deferred(),requests=[];
+  initial.descriptor.runtimeRequirement.dataLayout=site.games.th06.gameData.layout;
+  site.shared={resourceMode:'import'};
+  site.games.th06.offlineCompatibility={schema:'eagler-touhou/offline-game-pack/1',
+    runtimeCompatibility:{protocol:'eagler-touhou/1',dataLayout:site.games.th06.gameData.layout,versionSource:'offline-pack'},
+    requiredShared:['/msgothic.ttc','/unifont.otf'],languages:{source:'offline-pack',baseline:['ja']}};
+  const f=acquisitionFixture({current:initial,hostValue:site}),r=runtimeFixture();
+  const task={getSnapshot:()=>({generation:f.current,done:false,completed:0,total:4}),
+    waitFor:async ids=>{requests.push(ids);await gate.promise;const next=added(initial,ids);f.setCurrent(next);return next;}};
+  const acquisition={...f.acquisition,getOriginalMusicTask:()=>task};
+  let settled=false;
+  const pending=api.prepareGame(gameInput(f,settingsFixture({music:'ogg-stream'}),{acquisition,runtime:r.service})).then(value=>{settled=true;return value;});
+  for(let n=0;n<100&&!requests.length;n++)await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(requests,[['track-1','track-2']]);assert.equal(settled,false);
+  gate.resolve();const result=await pending;
+  assert.equal(result.music,'ogg-stream');assert.deepEqual(result.plan.localOgg.fileIds,['track-1','track-2']);
+  assert.equal(result.plan.generation.files['track-3'],undefined);
+});
 test('main 5768 and music availability original: exactly two OGG tracks gate startup, DATA stays pinned, remaining tracks start after launch', async () => {
   const initial = generation(), order = [], installs = [], progress = [], third = deferred(), state = settingsFixture({music: 'ogg-full'});
   let f;
@@ -899,6 +960,64 @@ test('main 5768 and music availability original: exactly two OGG tracks gate sta
     'main 5858 remote progressive FS attachment never emits local-OGG ready/progress');
 });
 
+for (const closeEarly of [false, true]) test(`original conversion attaches committed music to its own running instance (close early: ${closeEarly})`, async () => {
+  const initial = generation({ogg:['track-1', 'track-2']}), final = added(initial, ['track-3', 'track-4']);
+  const gate = deferred(), listeners = new Set(), progress = [], state = settingsFixture({music:'ogg-stream'});
+  let status = {generation:initial, completed:2, total:4, name:'track-3.ogg', done:false, error:null};
+  const original = {done:gate.promise, getSnapshot:() => status,
+    subscribe(listener) {listeners.add(listener); return () => listeners.delete(listener);},
+    waitFor:async () => {await gate.promise; return final;}};
+  const f = acquisitionFixture({current:initial, catalogValue:catalog('new-remote-revision')});
+  const acquisition = {...f.acquisition, getOriginalMusicTask:() => original};
+  const r = runtimeFixture([]);
+  const prepared = await api.prepareGame(gameInput(f, state, {acquisition, runtime:r.service, onProgress:value => progress.push(value)}));
+  await r.service.launch(); const background = prepared.startBackground(); await flush();
+  assert.equal(r.writes.filter(path => path.endsWith('.ogg')).length, 2);
+  assert.ok(progress.some(value => value.presentation?.phase === 'converting'));
+  if (closeEarly) await r.service.close();
+  status = {...status, generation:final, completed:4, done:true}; for (const listener of listeners) listener(); gate.resolve();
+  await background;
+  assert.equal(r.writes.filter(path => path.endsWith('.ogg')).length, closeEarly ? 2 : 4);
+  assert.equal(listeners.size, 0);
+  assert.equal(f.calls.includes('background'), false, 'a remote package update must not replace an active original import');
+});
+
+test('startup reuses required shared fonts before consulting a remote publication',async()=>{
+  const initial=generation();initial.game='th10';initial.descriptor={...initial.descriptor,game:'th10'};
+  const required=api.PRODUCT_GAMES.th10.requiredShared;assert.ok(required.length);
+  for(const id of initial.descriptor.base.files)if(required.includes(initial.descriptor.files[id].target))delete initial.files[id];
+  const ready=structuredClone(initial);
+  required.forEach(target=>{const id=Object.keys(ready.descriptor.files).find(id=>ready.descriptor.files[id].target===target);ready.files[id]=ref(id);});
+  const acquisition={reuseSharedFonts:async(value,targets)=>{assert.equal(value,initial);assert.deepEqual(targets,required);return ready;},getPublication:async()=>assert.fail('cached fonts must work offline')};
+  assert.equal(await api.ensureRequiredSharedResources(initial,acquisition),ready);
+});
+
+test('zero-track local import enters preparation and waits only for the startup pair',async()=>{
+  const initial=generation(), pair=added(initial,['track-1','track-2']), gate=deferred();
+  let requested,finished=false;
+  const progress=[];
+  const acquisition={getOriginalMusicTask:()=>({getSnapshot:()=>({generation:initial,completed:0,total:4,done:false}),
+    waitFor:async ids=>{requested=ids;await gate.promise;return pair;}})};
+  const pending=api.ensureOggStartup({generation:initial,productId:'th06',music:'ogg-stream',acquisition,translate:t,onProgress:value=>progress.push(value)})
+    .then(value=>{finished=true;return value;});
+  await flush();assert.equal(finished,false);assert.deepEqual(requested,['track-1','track-2']);
+  assert.ok(progress.some(value=>value.presentation?.phase==='converting' && value.presentation.loaded===0));
+  gate.resolve();const result=await pending;assert.equal(result.generation,pair);assert.equal(result.music,'ogg-stream');
+  assert.equal(pair.files['track-3'],undefined);
+});
+
+test('complete-soundtrack preparation waits for the local converter instead of downloading another package', async () => {
+  const initial = generation({ogg:['track-1','track-2']}), final = added(initial, ['track-3','track-4']), gate = deferred();
+  let requested, finished = false;
+  const acquisition = {getOriginalMusicTask:() => ({getSnapshot:() => ({generation:initial}),
+    waitFor:async ids => {requested = ids; await gate.promise; return final;}})};
+  const pending = api.ensureOggStartup({generation:initial, productId:'th06',music:'ogg-stream',acquisition,completeSet:true,translate:t})
+    .then(result => {finished = true; return result;});
+  await flush(); assert.equal(finished, false);
+  assert.deepEqual(requested, ['track-1','track-2','track-3','track-4']);
+  gate.resolve(); const result = await pending; assert.equal(result.generation, final); assert.equal(result.music, 'ogg-stream');
+});
+
 test('main concurrent OGG startup waits for both tracks even when the second finishes first', async () => {
   const order = [], first = deferred(), secondWritten = deferred();
   const f = acquisitionFixture({current: generation({ogg: ['track-1', 'track-2']}), catalogValue: catalog()});
@@ -923,13 +1042,13 @@ test('main concurrent OGG startup waits for both tracks even when the second fin
   assert.equal(order.includes('configure'), true);
 });
 
-test('main 5807: cancelling optional OGG selects launch-only MIDI without rewriting explicit OGG preference', async () => {
+test('main 5807: skipping optional downloads starts without waiting for MIDI without rewriting explicit OGG preference', async () => {
   const optional = new AbortController(), warnings = [], state = settingsFixture({music: 'ogg-full'});
   const f = acquisitionFixture({catalogValue: catalog(), dependencies: {installPublished: async () => {optional.abort(); throw new DOMException('Cancelled', 'AbortError');}}});
   const before = JSON.stringify([...state.storage]), modes = [], r = runtimeFixture();
-  const result = await api.prepareGame(gameInput(f, state, {runtime: r.service, musicDownloadSignal: optional.signal,
+  const result = await api.prepareGame(gameInput(f, state, {runtime: r.service, optionalDownloadSignal: optional.signal,
     prepareMidi: async mode => modes.push(mode), onWarning: message => warnings.push(message)}));
-  assert.equal(result.music, 'midi'); assert.equal(result.plan.localOgg, undefined); assert.deepEqual(modes, ['midi']);
+  assert.equal(result.music, 'none'); assert.equal(result.plan.localOgg, undefined); assert.deepEqual(modes, []);
   assert.deepEqual(warnings, []); assert.equal(state.model.getSnapshot().musicPreference, 'ogg-full'); assert.equal(JSON.stringify([...state.storage]), before);
 });
 
@@ -945,9 +1064,9 @@ test('main optional startup music operation has a distinct bounded cancellation 
         const next = added(f.current, ['track-1', 'track-2']); f.setCurrent(next); return {generation: next};
       }}});
     const r = runtimeFixture(), pending = api.prepareGame(gameInput(f, settingsFixture({music: 'ogg-full'}), {runtime: r.service,
-      signal: launch.signal, musicDownloadSignal: optional.signal, onMusicDownloadActivity: value => activity.push(value)}));
+      signal: launch.signal, optionalDownloadSignal: optional.signal, onMusicDownloadActivity: value => activity.push(value)}));
     if (mode === 'launch-abort') await assert.rejects(pending, {name: 'AbortError'});
-    else assert.equal((await pending).music, mode === 'failure' || mode === 'optional-cancel' ? 'midi' : 'ogg-full');
+    else assert.equal((await pending).music, mode === 'failure' ? 'midi' : mode === 'optional-cancel' ? 'none' : 'ogg-full');
     assert.deepEqual(activity, mode === 'installed' ? [] : [true, 'install', false], mode);
   }
 });

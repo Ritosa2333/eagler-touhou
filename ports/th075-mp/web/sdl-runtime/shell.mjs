@@ -2,7 +2,7 @@ import createModule from './th075.mjs';
 import {createBrowserKeyboard} from './directory-keyboard.mjs';
 import {scanCodes} from './keyboard.mjs';
 import {attachDisplay} from './display.mjs';
-import {parseContentBundle} from './content-bundle.mjs';
+import {gameplayIdentity,parseContentBundle} from './content-bundle.mjs';
 import {createSaveSync} from './save-sync.mjs';
 
 const game='th075',protocol='eagler-touhou/1',query=new URLSearchParams(location.search);
@@ -240,7 +240,9 @@ const initialized=(async()=>{
     const url=new URL(splitIndex,location.href);
     if(!build.multiplayer||url.origin!==location.origin)throw Error('Invalid TH075 multiplayer asset origin');
     const {openSplitContent}=await import('./split-content.mjs');
-    bundle=await openSplitContent(url,splitHash);
+    bundle=await openSplitContent(url,splitHash,fetch,progress=>emit('transfer',{
+      ...progress,kind:'game',mode:'runtime',completed:progress.phase==='complete',
+    }));
   }else{
     if(query.get('managedData')!=='1'||typeof parent.__eaglerPrepareManagedRuntimeDataV1!=='function')throw Error('Launch TH075 through eagler-touhou');
     const {buffer}=await parent.__eaglerPrepareManagedRuntimeDataV1({game,generation:query.get('gameGeneration'),epoch});
@@ -261,7 +263,9 @@ const initialized=(async()=>{
     },
     printErr:console.error,onAssetLoading(path,on){$('#loading').textContent=on?'正在准备场景…':'';},
     onAssetError(path,message){if(splitIndex)console.error('TH075 asset read failed',path,message);}});
-  core.th075ContentIdentity=bundle.identity;
+  let identity;
+  core.th075ContentIdentity = () => bundle.gameplayIdentity ?? (identity ??= gameplayIdentity(bundle.paths, bundle.read)
+    .catch(error => {identity = undefined; throw error;}));
   core.SDL3=core.SDL3||{};if(parent.__touhouAudioContext)core.SDL3.audioContext=parent.__touhouAudioContext;
   window.Module=core;window.FS=core.FS;core.resetBrowserKeyboard=()=>keyboard.clear();
   const saveRoot=build.multiplayer?'/savesth075mp':'/savesth075';

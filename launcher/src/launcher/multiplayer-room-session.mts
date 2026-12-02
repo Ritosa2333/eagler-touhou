@@ -1,4 +1,5 @@
 import {isPc98StockProduct} from './pc98-initial-stock.mjs';
+import {normalizeRoomName} from './room-name.mjs';
 import {validTh19VersusRules} from './th19-versus-rules.mjs';
 import {validTh15ChapterThreshold} from "./th15-chapter-reward.mjs";
 import {validTh05InitialSpares,validTh05InitialBombs} from './th05-initial-stock.mjs';
@@ -12,11 +13,13 @@ export interface MultiplayerRoomSessionStorage {
 }
 
 export interface MultiplayerRoomSessionSnapshot {
+  initialRoomName?: string;
   room: {
     visibility?: "public" | "private";
     disableCheatMovement?: boolean;
     unrated?: boolean;
     disableLocalChargePriority?: boolean;
+    reworkPoFV?: boolean;
     disableFocus?: boolean;
     showHitboxes?: boolean;
   ballCount?: number;
@@ -70,12 +73,14 @@ export function createMultiplayerRoomSessionStore({
     try {
       storage?.setItem(multiplayerRoomSessionStorageKey(product), JSON.stringify({
         product,
+        initialRoomName: snapshot.initialRoomName,
         room: {
           code: snapshot.room.code,
           visibility: snapshot.room.visibility,
           disableCheatMovement: snapshot.room.disableCheatMovement,
           unrated: snapshot.room.unrated,
           disableLocalChargePriority: snapshot.room.disableLocalChargePriority,
+          reworkPoFV: snapshot.room.reworkPoFV,
           disableFocus: snapshot.room.disableFocus,
           showHitboxes: snapshot.room.showHitboxes,
           ballCount: snapshot.room.ballCount,
@@ -120,14 +125,16 @@ export function createMultiplayerRoomSessionStore({
       savedSeat >= 0 && savedSeat < playerCount
       ? savedSeat
       : null;
+    const initialRoomName = normalizeRoomName(saved.initialRoomName);
     return {
       product,
+      ...(initialRoomName ? {initialRoomName} : {}),
       room: {
         code: roomCode,
         visibility: room.visibility === "private" ? "private" : "public",
         disableCheatMovement: room.disableCheatMovement === true,
         ...(product === 'th09mp' && typeof room.unrated === 'boolean' ? {unrated: room.unrated} : {}),
-        ...(product === 'th09mp' ? {disableLocalChargePriority: room.disableLocalChargePriority === true} : {}),
+        ...(product === 'th09mp' ? {disableLocalChargePriority: room.disableLocalChargePriority === true, reworkPoFV: room.reworkPoFV === true} : {}),
         ...(product === 'th01mp' ? {ballCount:[1,2,3,4,6,8,9].includes(room.ballCount as number) ? room.ballCount as number : 2} : {}),
         ...(product === 'th03mp' ? {disableFocus:room.disableFocus!==false,showHitboxes:room.showHitboxes===true} : product === 'th02mp' ? {disableFocus:room.disableFocus===true} : {}),
         ...(validTh15ChapterThreshold(room.chapterThreshold)?{chapterThreshold:room.chapterThreshold}:{}),

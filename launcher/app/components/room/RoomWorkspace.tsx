@@ -6,6 +6,7 @@ import {ChevronDown} from 'lucide-react';
 import {useLayoutEffect, useRef, useState, useSyncExternalStore} from 'react';
 import {createPortal} from 'react-dom';
 import {useLocale} from '../../i18n';
+import {LoadingActivity} from '../../ui/loading-activity';
 import {Th09RatingCardsContext, useTh09Ratings} from '../../services/th09-ratings';
 import type {RoomViewProps, RoomPanelKind} from './types';
 import {roomPresentation, roomConnectionMessage} from './presentation';
@@ -20,6 +21,7 @@ import {RoomPanel} from './RoomPanel';
 import {RoomPersonal} from './RoomPersonal';
 import {RoomNetwork} from './RoomNetwork';
 import {FullscreenIcons} from '../player/utility-icons';
+import {useWorkspaceLayout} from '../player/workspace-layout';
 import {readTh075RoomScore} from '../../../src/launcher/th09-room-stats.mts';
 import './room-workspace.css';
 
@@ -41,7 +43,7 @@ export function RoomWorkspace(props: RoomViewProps) {
   const musicJoined = useSyncExternalStore(
     props.music?.subscribe ?? noMusicSubscription, () => props.music?.getSnapshot().joined === true, () => false,
   );
-  const [narrow, setNarrow] = useState(false);
+  const {compact: narrow} = useWorkspaceLayout(props.visible === false ? undefined : 'room');
   const [loungeHost, setLoungeHost] = useState<HTMLDivElement | null>(null);
   const [playbackHost, setPlaybackHost] = useState<HTMLDivElement | null>(null);
   const trigger = useRef<HTMLElement | null>(null);
@@ -54,12 +56,6 @@ export function RoomWorkspace(props: RoomViewProps) {
   useLayoutEffect(()=>{setTab('chat');setMusicOpen(false);setMusicTab('search');}, [state.product,code]);
   useLayoutEffect(()=>{if(musicJoined)setMusicOpen(true);}, [musicJoined]);
   useLayoutEffect(()=>{service.setRoomSettingsOpen(props.visible !== false && tab === 'game');return ()=>service.setRoomSettingsOpen(false);}, [service,tab,props.visible]);
-  useLayoutEffect(()=>{
-    const media = window.matchMedia('(max-width: 760px), (max-width: 1000px) and (pointer: coarse)');
-    const update = ()=>setNarrow(media.matches);
-    update(); media.addEventListener('change',update);
-    return ()=>media.removeEventListener('change',update);
-  },[]);
   const view = roomPresentation(state,t);
   if (!view || !props.workspaceHost || !props.workspaceStage || props.visible === false) return null;
   const {room,game,config,ready,owner} = view;
@@ -76,8 +72,18 @@ export function RoomWorkspace(props: RoomViewProps) {
   const canChangeProduct = owner && state.globalRoomCodes && !!state.product && props.products.length > 1;
   const selecting = state.seat != null && !state.spectatorRequested;
   const preparation = state.preparation;
-  const loading = !!context.launchStage || preparation?.status === 'preparing' || preparation?.status === 'importing';
-  const loadingText = t(context.launchStage ? 'room.preparingRuntime' : loading ? 'room.workspaceLoading' : preparation?.status === 'ready' ? selecting ? 'room.workspaceReady' : state.spectatorRequested ? 'room.workspaceSpectating' : 'multiplayer.chooseSeatOrSpectate' : preparation?.status === 'cancelled' ? 'room.resourcesCancelled' : 'room.resourcesUnavailable');
+  const checking = context.checking && preparation?.status !== 'failed' && preparation?.status !== 'cancelled';
+  const startingSpectator = state.spectatorRequested && state.launchBusy && preparation?.status === 'ready' && !context.launched;
+  const launching = !!context.launchStage || startingSpectator || checking;
+  const preparing = preparation?.status === 'preparing' || preparation?.status === 'importing';
+  const awaitingRoom = !room.synced && preparation?.status !== 'failed' && preparation?.status !== 'cancelled';
+  const connecting = awaitingRoom && !launching && !preparing;
+  const loading = launching || preparing || awaitingRoom;
+  const showPreparation = !props.reloadPending && (launching || awaitingRoom || !(context.previewReady || context.launched));
+  const connectionText = !ready ? roomConnectionMessage(state,t) : '';
+  const loadingText = t(context.launchStage === 'path' ? 'multiplayer.connection' : checking ? 'multiplayer.checkingGame' :
+    startingSpectator || context.launchStage && state.spectatorRequested ? 'room.loadingSpectator' : context.launchStage ? 'room.preparingRuntime' :
+    loading ? 'room.workspaceLoading' : preparation?.status === 'ready' ? selecting ? 'room.workspaceReady' : state.spectatorRequested ? 'room.workspaceSpectating' : 'multiplayer.chooseSeatOrSpectate' : preparation?.status === 'cancelled' ? 'room.resourcesCancelled' : 'room.resourcesUnavailable');
   const icon = (name:string)=><img className="room-icon" src={assetUrl(`assets/${name}.svg`)} alt=""/>;
   const lounge = <RoomSpectatorPreview state={state} service={service} assetUrl={assetUrl} open={props.panel?.kind==='spectators'} onOpen={element=>openPanel('spectators',element)}/>;
   const roster = <div className="room-workspace-roster" data-side-lounge={sideLounge} data-player-count={room.playerCount}><RoomSeats state={state} service={service} network={network} context={context} openPanel={openPanel} ratings={players} myRating={mine}/><div className="room-workspace-lounge-host" ref={setLoungeHost}/></div>;
@@ -95,7 +101,7 @@ export function RoomWorkspace(props: RoomViewProps) {
                 <ChevronDown aria-hidden="true"/>
               </UiButton>}/>}
           </div>
-          <div className="room-workspace-meta"><span id="mpRoomMode">{t(config.gameplay === 'versus' ? 'room.versus' : 'room.coop',{count:room.playerCount})}</span><span id="mpRoomDifficultyBadge">{config.difficulties[room.difficulty] || 'Normal'}</span>{room.challengeMode && <span className="room-challenge-on">{t(state.product==='th02mp'||state.product==='th04mp'?'room.pc98ChallengeEnabled':'room.challengeEnabled')}</span>}{state.product==='th01mp'&&(room.ballCount??2)!==2&&<span className="room-challenge-on">{t('room.th01SpecialBalls',{count:room.ballCount??2})}</span>}{state.product==='th02mp'&&room.disableFocus===true&&<span className="room-challenge-on">{t('room.th02SpecialFocus')}</span>}{state.product==='th03mp'&&room.disableFocus===false&&<span className="room-challenge-on">{t('room.th03SpecialFocus')}</span>}</div>
+          <div className="room-workspace-meta"><span id="mpRoomMode">{t(config.gameplay === 'versus' ? 'room.versus' : config.gameplay === 'parallel' ? 'room.parallel' : 'room.coop',{count:room.playerCount})}</span><span id="mpRoomDifficultyBadge">{config.difficulties[room.difficulty] || 'Normal'}</span>{room.challengeMode && <span className="room-challenge-on">{t(state.product==='th02mp'||state.product==='th04mp'?'room.pc98ChallengeEnabled':'room.challengeEnabled')}</span>}{state.product==='th01mp'&&(room.ballCount??2)!==2&&<span className="room-challenge-on">{t('room.th01SpecialBalls',{count:room.ballCount??2})}</span>}{state.product==='th02mp'&&room.disableFocus===true&&<span className="room-challenge-on">{t('room.th02SpecialFocus')}</span>}{state.product==='th03mp'&&room.disableFocus===false&&<span className="room-challenge-on">{t('room.th03SpecialFocus')}</span>}</div>
         </div>
         <div className="room-workspace-top-actions">
           {th075Score && <strong className="room-workspace-score" role="img" aria-label={`${t('th09.score')} ${th075Score.wins.join(' : ')}`}>
@@ -151,8 +157,16 @@ export function RoomWorkspace(props: RoomViewProps) {
         <p role="status">{t('room.reloadSettingsPrompt')}</p>
         <div><UiButton variant="primary" type="button" className="room-resource-reload-confirm" onClick={props.onReloadResources}>{t('room.reloadResources')}</UiButton><UiButton type="button" onClick={props.onRestoreSettings}>{t('room.restoreSettings')}</UiButton></div>
       </section>}
-      <div className="room-workspace-preparation" role="status" data-preview-ready={context.previewReady || context.launched || undefined} hidden={props.reloadPending || !context.launchStage && (context.previewReady || context.launched)}><div className="room-preparation-caption">{loading && <i className="room-preparation-spinner" aria-hidden="true"/>}<strong>{loadingText}</strong><span id="mpRoomConnection">{!ready && roomConnectionMessage(state,t)}</span><RoomProgress state={state} service={service} transfer={context.transfer} showLabel={preparation?.status !== 'failed' && preparation?.status !== 'cancelled'}/>{preparation?.error && preparation.error !== loadingText && <p>{preparation.error}</p>}</div></div>
-      <div className="room-workspace-viewport-tools">
+      <div className="room-workspace-preparation" role="status" data-preview-ready={context.previewReady || context.launched || undefined} hidden={!showPreparation}>
+        <div className="room-preparation-caption">
+          {loading && showPreparation ? <LoadingActivity assetUrl={assetUrl} status={connecting ? connectionText : loadingText}
+            context="multiplayer" statusId={connecting ? 'mpRoomConnection' : undefined}/> : <strong>{loadingText}</strong>}
+          {!connecting && <span id="mpRoomConnection">{connectionText}</span>}
+          <RoomProgress state={state} service={service} transfer={context.transfer} showLabel={preparation?.status !== 'failed' && preparation?.status !== 'cancelled'}/>
+          {preparation?.error && preparation.error !== loadingText && <p>{preparation.error}</p>}
+        </div>
+      </div>
+      <div className="room-workspace-viewport-tools" data-th128-coop={state.product === 'th128mp' || undefined}>
         <UiButton variant="unstyled" className="room-workspace-fullscreen" type="button" aria-label={t('player.enterFullscreen')} onClick={props.onFullscreen}><FullscreenIcons/></UiButton>
         {props.playerSettings}
       </div>

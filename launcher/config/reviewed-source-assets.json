@@ -2,6 +2,19 @@
   "schema": "eagler-touhou/reviewed-source-assets/1",
   "entries": [
     {
+      "path": "common/fonts/msgothic.ttc",
+      "hashMode": "bytes",
+      "sha256": "46b4748d44e9038801c6d116ad7cc59271ef3c275785b385d541543e5db0f781",
+      "classification": "redistributable-runtime-font",
+      "evidence": [
+        {
+          "path": "common/fonts/Umefont.LICENSE.html",
+          "hashMode": "bytes",
+          "sha256": "88d5d5a1bf928ff316e3f80d2e665b1a3ab0f46af80ae7d1ec0046b16ea64cdb"
+        }
+      ]
+    },
+    {
       "path": "ports/th08-mp/web/assets/native/vendor/SpessaSynth.LICENSE",
       "hashMode": "lf-text",
       "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",

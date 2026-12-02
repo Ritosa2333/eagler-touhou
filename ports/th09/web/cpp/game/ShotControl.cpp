@@ -2,16 +2,16 @@
 #include "LocalCharge.hpp"
 #include <algorithm>
 namespace th09 {
-void ShotControl::protect(i32 level,const Vec3& p){
+void ShotControl::protect(i32 level,const Vec3& p,bool rework_pofv){
     const i32 duration=level==0?48:level==1?64:128;const float speed=level==2?3.5f:4.f;
     areas.circle(p,0,speed,0,duration,0,AttackAreaKind::cancel);areas.circle(p,0,speed,2,duration,0,AttackAreaKind::special_damage);
-    state.player_state=3;state.protection.reset(duration);actions.effect(13+level,p);
+    state.player_state=(rework_pofv && state.player_state==4)?6:3;state.protection.reset(duration);actions.effect(13+level,p);
 }
 void ShotControl::release(const ShotResource& resource,const Vec3& p,const FrameTiming& timing){
     if(state.charge>=100){state.flags|=4;state.charged_fire.reset();state.shock.reset(8);
         i32 level=state.charge>=300?1:state.charge>=200?0:-1;
         if(state.charge>=400&&actions.opponent_boss_available())level=2;
-        if(level>=0){actions.attack(level,resource.spell_names[level]);state.available=std::max(state.available-float((level+1)*100),1.f);state.shock.reset(8);protect(level,p);}
+        if(level>=0){actions.attack(level,resource.spell_names[level]);state.available=std::max(state.available-float(resource.rework_pofv && level==2 ? 200 : (level+1)*100),1.f);state.shock.reset(8);protect(level,p,resource.rework_pofv);}
     }
     actions.end_charge();state.charging_time.reset(-1);state.charge=0;if(state.cooldown.current>0)state.cooldown.decrement(1,timing);
 }
@@ -87,6 +87,6 @@ bool ShotControl::automatic_defence(const ShotResource& resource,const Vec3& p){
     if(state.available<200)return false;
     i32 level=state.available>=300?1:0;float remaining=0;
     if(state.available>=400){if(actions.opponent_boss_available())level=2;else remaining=100;}
-    actions.attack(level,resource.spell_names[level]);state.charge=state.available=remaining;protect(level,p);return true;
+    actions.attack(level,resource.spell_names[level]);state.charge=state.available=remaining;protect(level,p,resource.rework_pofv);return true;
 }
 }

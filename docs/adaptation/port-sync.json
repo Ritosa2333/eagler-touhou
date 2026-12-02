@@ -1,6 +1,12 @@
 {
   "schema": "eagler-touhou/port-sync/1",
   "pairs": {
+    "th128": {
+      "normal": "ports/th128",
+      "multiplayer": "ports/th128-mp",
+      "base": "5fd2c9187e33ec758aa3870e938d7e450e3a16f3",
+      "history": []
+    },
     "th05": {
       "normal": "ports/th05",
       "multiplayer": "ports/th05-mp",
@@ -868,6 +874,34 @@
           ],
           "base": "13c8bd9faad1f622bb2fcf9afd43ffbad91db6ec",
           "history": []
+        },
+        "player-motion-replay": {
+          "paths": [
+            "web/cpp/game/PlayerMotion.cpp",
+            "web/cpp/game/PlayerMotion.hpp",
+            "web/cpp/game/GameSession.cpp",
+            "web/cpp/game/Replay.cpp",
+            "web/cpp/game/Replay.hpp",
+            "web/cpp/game/ReplayRecorder.cpp"
+          ],
+          "base": "aa2531168804cc114dc9f6ae1f07583aa8bc144b",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "771abaaf146e3fc1f38d869be36d0c041ef66e8d",
+              "source": "aa2531168804cc114dc9f6ae1f07583aa8bc144b",
+              "targetHead": "82d667820606e25218964b09556738794a400386",
+              "paths": [
+                "ports/th11-mp/web/cpp/game/GameSession.cpp",
+                "ports/th11-mp/web/cpp/game/PlayerMotion.cpp",
+                "ports/th11-mp/web/cpp/game/PlayerMotion.hpp",
+                "ports/th11-mp/web/cpp/game/Replay.cpp",
+                "ports/th11-mp/web/cpp/game/Replay.hpp",
+                "ports/th11-mp/web/cpp/game/ReplayRecorder.cpp"
+              ],
+              "note": "同步灵梦 C 不限速触控位移与单人触控录像兼容处理。多人席位输入沿用既有协议。"
+            }
+          ]
         }
       }
     },

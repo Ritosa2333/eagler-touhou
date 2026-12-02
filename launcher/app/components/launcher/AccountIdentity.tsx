@@ -1,8 +1,7 @@
-import {useEffect, useState} from 'react';
 import {ChevronRight, UserRound} from 'lucide-react';
 import {useLocation} from 'react-router';
 import {useLocale} from '../../i18n';
-import {accountRequest} from '../../services/account-client';
+import {usePublicProfile} from '../../services/public-profile';
 import {useAccountSession} from '../../services/account-session';
 import {withUiLanguage} from '../../../src/launcher/i18n.mts';
 import {AccountAvatar} from './AccountAvatar';
@@ -13,27 +12,9 @@ import {Button} from '../../ui/button';
 export function useLauncherIdentity(interactive = true) {
   const {state, retry} = useAccountSession(interactive);
   const user = state.status === 'member' ? state.user : null;
-  const username = user?.username;
-  const [profile, setProfile] = useState<{username: string; nickname: string; avatar?: string; country?: string}>();
-  useEffect(() => {
-    if (!username) return;
-    let controller: AbortController;
-    function refresh() {
-      controller?.abort();
-      const current = new AbortController();
-      controller = current;
-      void accountRequest<{nickname: string; details?: {avatar?: string}; media?: {avatar?: string}; countryCode?: string; regionCode?: string}>(
-        `v1/profiles/${encodeURIComponent(username!)}`, undefined, {query: new URLSearchParams({media: 'urls'}), signal: current.signal},
-      ).then(result => {
-        if (!current.signal.aborted) setProfile({username: username!, nickname: result.nickname, avatar: result.media?.avatar || result.details?.avatar, country: result.regionCode || result.countryCode});
-      }).catch(() => {});
-    }
-    refresh();
-    window.addEventListener('account-profile-change', refresh);
-    return () => {controller.abort(); window.removeEventListener('account-profile-change', refresh);};
-  }, [username]);
-  const current = profile?.username === username ? profile : undefined;
-  return {state, retry, user, nickname: current?.nickname || user?.name, avatar: current?.avatar, country: current?.country};
+  const profile = usePublicProfile(user?.username);
+  return {state, retry, user, nickname: profile?.nickname || user?.name,
+    avatar: profile?.media?.avatar || profile?.details?.avatar, country: profile?.regionCode || profile?.countryCode || undefined};
 }
 
 export function IdentityMetadata({username, country}: {username: string; country?: string | null}) {
@@ -70,9 +51,9 @@ export function LauncherAccountRow({identity, assetUrl, compact = false, onNavig
   if (!user) return <div className="launcher-account-row">
     <span className="launcher-account-placeholder"><UserRound aria-hidden="true"/></span>
     <span className="launcher-account-sign-in">
-      <AppLink href={loginHref} replace={compact} rememberEntry viewTransition={false} onClick={onNavigate}>{t('account.login')}</AppLink>
+      <AppLink href={loginHref} replace={compact} rememberEntry onClick={onNavigate}>{t('account.login')}</AppLink>
       <span aria-hidden="true">/</span>
-      <AppLink href={registerHref} replace={compact} rememberEntry viewTransition={false} onClick={onNavigate}>{t('account.register')}</AppLink>
+      <AppLink href={registerHref} replace={compact} rememberEntry onClick={onNavigate}>{t('account.register')}</AppLink>
     </span>
   </div>;
   return <AppLink className="launcher-account-row launcher-account-link" href={withUiLanguage('/u/' + encodeURIComponent(user.username), locale)}

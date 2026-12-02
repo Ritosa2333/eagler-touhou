@@ -287,7 +287,7 @@
   font: 500 12px / 1.4 var(--kit-font);
 }
 @media (max-width: 780px) {
-  .book-masthead .masthead-links > :is(.book-top-faq, .book-top-donation, .book-theme-toggle) {
+  .book-masthead .masthead-links > :is(.book-top-faq, .book-top-feedback, .book-top-donation, .book-theme-toggle) {
     display: none;
   }
   .book-masthead .masthead-menu-toggle svg { transform: none; }
@@ -349,8 +349,8 @@
 .book-masthead .masthead-account-entry[aria-expanded="true"] {
   background: var(--kit-accent);
 }
-.account-avatar{display:inline-grid;place-items:center;width:var(--account-avatar-size,28px);height:var(--account-avatar-size,28px);flex:none;overflow:hidden;border-radius:var(--account-avatar-radius,50%);background:var(--kit-secondary)}
-.account-avatar>img{display:block;width:100%;height:100%;object-fit:cover}
+.account-avatar{position:relative;display:inline-grid;place-items:center;width:var(--account-avatar-size,28px);height:var(--account-avatar-size,28px);flex:none;overflow:hidden;border-radius:var(--account-avatar-radius,50%);background:var(--kit-secondary)}
+.account-avatar>img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover}
 .account-avatar>.site-brand{display:block;width:100%;height:100%;max-width:none;aspect-ratio:1;overflow:hidden}
 .account-avatar>.site-brand img{display:block;width:312.5%;max-width:none;height:100%;object-fit:fill}
 .account-menu-panel{min-width:196px;max-width:calc(100vw - 20px)}

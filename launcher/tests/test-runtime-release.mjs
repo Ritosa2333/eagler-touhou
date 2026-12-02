@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { validateRuntimeReleaseManifest, verifyRuntimeRelease } from "../lib/runtime-release.mjs";
+import { runtimeFileNames, validateRuntimeReleaseManifest, verifyRuntimeRelease } from "../lib/runtime-release.mjs";
+import { PRODUCT_GAMES } from "../lib/contracts/product-catalog.mjs";
 import { writeSyntheticRuntimeRelease } from "../tests/support/runtime-release-fixture.mjs";
 import {assertRuntimeProtocolSources} from '../lib/runtime-protocol-shell.mjs';
 
@@ -16,6 +17,15 @@ return {fields:{epoch},accepts(message){return message.epoch===epoch}};}`;
   assert.doesNotThrow(() => assertRuntimeProtocolSources([shell, helper], 'th14', 'normal'));
   assert.throws(() => assertRuntimeProtocolSources([shell], 'th14', 'normal'), /navigation epoch protocol contract is missing/);
   assert.throws(() => assertRuntimeProtocolSources([helper], 'th14', 'normal'), /navigation epoch protocol contract is missing/);
+});
+
+test('th12 platform tables are publishable while unrelated binary files stay forbidden', () => {
+  const files = Object.fromEntries(PRODUCT_GAMES.th12.runtimeAssets.map(name => [name, {}]));
+  assert.ok(runtimeFileNames('th12', {...files, 'native-tables.bin': {}}).includes('native-tables.bin'));
+  assert.throws(() => runtimeFileNames('th12', {...files, 'other.bin': {}}), /forbidden directory Runtime file/);
+  assert.throws(() => runtimeFileNames('th12', {...files, 'th12.dat': {}}), /forbidden directory Runtime file/);
+  const th17 = Object.fromEntries(PRODUCT_GAMES.th17.runtimeAssets.map(name => [name, {}]));
+  assert.throws(() => runtimeFileNames('th17', {...th17, 'native-tables.bin': {}}), /forbidden directory Runtime file/);
 });
 
 test("runtime release", async () => {

@@ -1,0 +1,49 @@
+--- eagler-publication-mirror-hk.before
++++ eagler-publication-mirror-hk
+@@ -7,6 +7,7 @@
+ from pathlib import Path, PurePosixPath
+ import re
+ import shlex
++import shutil
+ import subprocess
+ import sys
+ import tempfile
+@@ -63,6 +64,21 @@
+     return {'status': 'exported', 'identity': stamp, 'release': root.name, 'files': len(files)}
+ 
+ 
++def prune_mirror_releases(base, publication):
++    releases = (base / 'releases').resolve(strict=True)
++    keep = {Path(publication[key]).resolve(strict=True) for key in ('current', 'previous')}
++    if release(base) not in keep or any(path.parent != releases for path in keep):
++        raise ValueError('Retention targets outside managed releases')
++    for candidate in releases.iterdir():
++        if not candidate.name.startswith('hk-') or candidate.is_symlink() or not candidate.is_dir():
++            continue
++        target = candidate.resolve(strict=True)
++        if target.parent != releases:
++            raise ValueError('Retention target outside managed releases')
++        if target not in keep:
++            shutil.rmtree(target)
++
++
+ def pull(config):
+     base = Path(config['base']).resolve(strict=True)
+     state = Path(config['state'])
+@@ -88,6 +104,7 @@
+     record = state / 'published.json'
+     if record.exists() and json.loads(record.read_text()).get('identity') == stamp:
+         if previous == target:
++            prune_mirror_releases(base, json.loads(record.read_text()))
+             return {'status': 'unchanged', 'identity': stamp}
+         return {'status': 'retained-newer-local-publication', 'identity': stamp, 'current': str(previous)}
+     if previous == target or target.is_symlink():
+@@ -122,6 +139,7 @@
+     os.replace(link, base / 'current')
+     value = {'status': 'published', 'identity': stamp, 'previous': str(previous), 'current': str(target), 'files': len(files)}
+     atomic(record, json.dumps(value).encode())
++    prune_mirror_releases(base, value)
+     return value
+ 
+ 
+

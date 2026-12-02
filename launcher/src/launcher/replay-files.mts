@@ -133,13 +133,20 @@ export function isValidReplayName(prefix: string, name: unknown): name is string
   if (typeof name !== "string" || !prefix) return false;
   if (prefix === hsobReplayPrefix) return hsobReplayName.test(name);
   const product=Object.values(PRODUCT_GAMES).find(game=>game.replay.prefix===prefix);
-  if (product && 'slotPrefix' in product.replay) return new RegExp(`^${escapeRegExp(product.replay.slotPrefix)}[0-9]{2}\\.rpy$`, 'i').test(name);
+  if (product && 'slotPrefix' in product.replay) {
+    if(prefix==='th128'&&/^th128_ud[0-9a-z_-]{4}\.rpy$/i.test(name))return true;
+    const slot = new RegExp(`^${escapeRegExp(product.replay.slotPrefix)}([0-9]{2})\\.rpy$`, 'i').exec(name);
+    return slot !== null && Number(slot[1]) < product.replay.slots;
+  }
   if(product && 'naming' in product.replay && product.replay.naming==='filename') {
     const extension = replayExtension(name);
     const extensions = 'extensions' in product.replay ? product.replay.extensions as readonly string[] : [];
     return extension !== null && extensions.includes(extension.slice(1)) && /^[a-zA-Z0-9_(). -]+$/.test(name) && !name.includes('..') && name.length <= 200;
   }
-  return new RegExp(`^${escapeRegExp(prefix)}_(?:\\d{2}|ud[0-9a-f]{4})\\.rpyx?$`, "i").test(name);
+  const extensions = product && 'extensions' in product.replay
+    ? [...product.replay.extensions]
+    : ['rpy', 'rpyx'];
+  return new RegExp(`^${escapeRegExp(prefix)}_(?:\\d{2}|ud[0-9a-f]{4})\\.(?:${extensions.map(escapeRegExp).join('|')})$`, "i").test(name);
 }
 
 export function sanitizeReplayImportName(name: string): string {
@@ -179,7 +186,7 @@ export function allocateReplayName(
       const name = `${product.replay.slotPrefix}${String(index).padStart(2, '0')}.rpy`;
       if (!occupied.has(replayStoragePathKey(`${directory}/${name}`, sharedExtensionSlot))) return name;
     }
-    return null;
+    if(prefix!=='th128')return null;
   }
   for (let index = 0; index <= 0xffff; index++) {
     const separator = prefix === hsobReplayPrefix ? "" : "_";

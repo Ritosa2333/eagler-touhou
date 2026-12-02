@@ -37,6 +37,7 @@ struct WorldConfiguration {
     StageSelectionState selection;
     i32 controllers[2]{0,1},health[2]{10,10},starting_extra_lives=0;
     bool automatic_focus[2]{},alternate[2]{};
+    bool rework_pofv=false;
     u32 game_flags=4;
 };
 class GameWorld {

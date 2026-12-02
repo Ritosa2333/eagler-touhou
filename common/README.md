@@ -22,12 +22,14 @@ ctest --test-dir build/common -C Release --output-on-failure
 
 | 目录 | 用途 |
 | --- | --- |
-| [`include/`](include/) 与 [`src/netplay/`](src/netplay/) | C++ 共享接口和实现；由各游戏 Runtime 按需接入 |
+| [`include/eagler/`](include/eagler/) 与 [`src/netplay/`](src/netplay/) | C++ 运行时接口和联机实现，各游戏按需接入 |
 | [`browser/`](browser/README.md) | 浏览器输入、回放、旁观时间轴和启动画面模块 |
 | [`contracts/`](contracts/README.md) | Launcher、Relay 与客户端共用的产品和协议规则 |
+| [`pc98/`](pc98/) | PC-98 作品共用的回滚、音频和练习功能 |
 | [`testkit/presentation-lab/`](testkit/presentation-lab/README.md) | 固定步模拟与绘制纯度检查 |
 | [`testkit/replay-verifier/`](testkit/replay-verifier/README.md) | 标准化 Replay 轨迹采集与比较 |
 | [`tests/`](tests/) 与 [`tools/`](tools/) | C++/浏览器行为测试和生成工具 |
+| [`third_party/imgui/`](third_party/imgui/) 与 [`third_party/libdatachannel/`](third_party/libdatachannel/README.md) | 练习界面所用的 ImGui 源码，以及原生 WebRTC 使用的依赖补丁 |
 
 ## CMake 组件
 

@@ -48,6 +48,34 @@ function fixture({game = 'th06', ios = false, movement = 'touch', focus = 'hold-
   }; active.push(f); return f;
 }
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+test('TH128 Z owns charge while author auto-fire remains on', async () => {
+  const f=fixture({game:'th128'}), keys=()=>f.sent.filter(message=>message.command==='keyboard').map(message=>[message.code,message.down]);
+  f.touch.syncControls(); assert.equal(f.sent.at(-1).fireEnabled,true);
+  f.pointer('functionKey','pointerdown');
+  await wait(75);
+  assert.deepEqual(keys(),[['KeyZ',true]]);
+  f.pointer('functionKey','pointerup'); await wait(75);
+  assert.deepEqual(keys(),[['KeyZ',true],['KeyZ',false]]);
+  f.pointer('functionKey','pointerdown',{pointerId:2});
+  f.pointer('functionKey','pointercancel',{pointerId:2});
+  assert.deepEqual(keys().slice(2),[['KeyZ',true],['KeyZ',false]]);
+  assert.equal(f.touch.getSnapshot().fireEnabled,true);
+});
+test('TH128 mobile practice opens the Backspace panel and follows its visibility', () => {
+  const f = fixture({game: 'th128'});
+  f.settings.options.thpracEnabled = true;
+  const keys = () => f.sent.filter(message => message.command === 'keyboard').map(({code, down}) => [code, down]);
+  const announce = detail => f.native.target.dispatchEvent(new env.window.CustomEvent('eagler-thprac-menu', {detail}));
+  f.pointer('thpracBackspace', 'pointerdown');
+  assert.deepEqual(keys(), [['Backspace', true], ['Backspace', false]]);
+  assert.equal(f.touch.getSnapshot().thpracMenuOpen, false, 'wait for the runtime to open the panel');
+  announce({open: false, mobile: true});
+  assert.equal(f.touch.getSnapshot().thpracMenuOpen, true);
+  f.click('thpracBackspace');
+  assert.deepEqual(keys(), [['Backspace', true], ['Backspace', false], ['Backspace', true], ['Backspace', false]]);
+  announce({open: false, mobile: false});
+  assert.equal(f.touch.getSnapshot().thpracMenuOpen, false);
+});
 test('TH01 slide holds and releases even with an old focus preference', () => {
   for (const focus of ['two-finger', 'toggle-button']) {
     const f = fixture({game: 'th01', focus});
@@ -67,6 +95,16 @@ test('TH03 fire is a persistent toggle like TH02 and TH04', () => {
   f.pointer('fire','pointerdown'); f.pointer('fire','pointerup');
   assert.equal(f.touch.getSnapshot().fireEnabled,true);
   assert.equal(f.sent.at(-1).fireEnabled,true);
+});
+test('TH16 desktop startup does not send the saved touch auto-fire as held Z', () => {
+  const f = fixture({game: 'th16'});
+  f.settings.options.touchEnabled = false;
+  f.touch.syncControls();
+  assert.equal(f.sent.at(-1).fireEnabled, false);
+  assert.equal(f.touch.getSnapshot().fireEnabled, true);
+  f.settings.options.touchEnabled = true;
+  f.touch.syncControls();
+  assert.equal(f.sent.at(-1).fireEnabled, true);
 });
 test('declared native actions hold A/B/C/D together without keyboard or auto-fire ownership', () => {
   const f=fixture({game:'th075'});
@@ -135,10 +173,40 @@ test('single mobile practice entry changes native panel visibility without a Bac
   assert.equal(f.sent.filter(message => message.command === 'keyboard').length, 0);
 });
 
+test('TH16 practice panel cancels the previous touch, owns Escape, and releases the launcher UI on close', () => {
+  const f = fixture({game: 'th16'});
+  f.pointer('directSurface', 'pointerdown');
+  const emit = (open, practice) => f.native.target.dispatchEvent(new env.window.CustomEvent(
+    'eagler-thprac-menu', {detail: {open, practice, mobile: false}},
+  ));
+  emit(true, true);
+  assert.equal(f.sent.at(-1).command, 'touch-cancel');
+  assert.equal(f.touch.getSnapshot().thpracPracticeOpen, true);
+  f.pointer('escape', 'pointerdown');
+  assert.deepEqual([f.sent.at(-1).code, f.sent.at(-1).down], ['Escape', true]);
+  emit(false, false);
+  assert.equal(f.touch.getSnapshot().thpracPanelOpen, false);
+  f.pointer('directSurface', 'pointerdown', {pointerId: 2});
+  f.pointer('directSurface', 'pointercancel', {pointerId: 2});
+  assert.equal(f.sent.at(-1).command, 'touch-cancel');
+});
+
 test('toggle fire ignores compatibility click; intentional detail-zero keyboard activation works', () => {
   const f = fixture(); f.pointer('fire', 'pointerdown'); f.click('fire', 1); assert.equal(f.touch.getSnapshot().fireEnabled, false);
   f.click('fire'); assert.equal(f.touch.getSnapshot().fireEnabled, true);
 });
+test('a hidden challenge Bomb cannot send input, while Fire still toggles in both directions', () => {
+  const f = fixture({game: 'th06'});
+  f.elements.bomb.hidden = true;
+  f.pointer('bomb', 'pointerdown');
+  f.click('bomb');
+  assert.deepEqual(f.sent, []);
+  f.pointer('fire', 'pointerdown');
+  f.pointer('fire', 'pointerdown');
+  assert.deepEqual(f.sent.map(message => [message.command, message.fireEnabled, message.bombSerial]),
+    [['touch-controls', false, 0], ['touch-controls', true, 0]]);
+});
+
 test('hold focus releases on lost capture and toggle focus persists until next explicit activation', () => {
   const f = fixture(); f.pointer('focus', 'pointerdown'); assert.equal(f.touch.getSnapshot().focusEnabled, true);
   f.pointer('focus', 'lostpointercapture'); assert.equal(f.touch.getSnapshot().focusEnabled, false);

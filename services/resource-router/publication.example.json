@@ -1,0 +1,32 @@
+{
+  "authority": {
+    "source": "/srv/launcher/current",
+    "output": "/srv/launcher/.publication-export/resource-catalog.json",
+    "lock": "/run/lock/resource-catalog.lock"
+  },
+  "node": {
+    "catalog": "/var/lib/resource-node/catalog.json",
+    "catalogUrl": "https://play.example.org/_eagler/resource-catalog.json",
+    "origin": "https://assets.example.org",
+    "origins": ["https://play.example.org"],
+    "httpChecksPerRun": 2,
+    "roots": [{"prefix": "/", "directory": "/srv/resources"}],
+    "serverConfig": ["/etc/nginx/sites-enabled/resources.conf", "/etc/nginx/snippets/resources-cors.conf"],
+    "receipt": "/var/lib/resource-node/receipt.json",
+    "report": "/var/lib/resource-node/report.json",
+    "output": "/var/lib/resource-node/inventory.json",
+    "lock": "/run/lock/resource-node.lock"
+  },
+  "routes": {
+    "catalog": "/srv/launcher/.publication-export/resource-catalog.json",
+    "origins": ["https://play.example.org"],
+    "nodes": [{
+      "origin": "https://assets.example.org",
+      "inventoryUrl": "https://assets.example.org/resource-publication.json",
+      "state": "/var/lib/resource-routes/assets.json",
+      "output": "/etc/resource-routes/assets-inventory.json"
+    }],
+    "report": "/var/lib/resource-routes/report.json",
+    "lock": "/run/lock/resource-routes.lock"
+  }
+}

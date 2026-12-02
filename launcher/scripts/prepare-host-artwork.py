@@ -30,14 +30,11 @@ ARTWORK_BY_GAME = {
     "th03": ("th03-card.webp",),
     "th04": ("th04-card.webp",),
     "th05": ("th05-card.webp",),
-    "th06": (
-        "th06-card.webp",
-        "favicon.ico",
-        "pwa/icon-192.png",
-        "pwa/icon-512.png",
-        "pwa/icon-maskable-512.png",
-        "pwa/apple-touch-icon.png",
-    ),
+    "hsob": ("hsob-card.webp",),
+    # Pre-converted WebP from THSSS-WASM README/thsss-card.webp, staged under
+    # assets/artwork and passed through --prepared-artwork-dir.
+    "thsss": ("thsss-card.webp",),
+    "th06": ("th06-card.webp",),
     "th07": ("th07-card.webp",),
     "th075": ("th075-card.webp",),
     "th08": ("th08-card.webp",),
@@ -58,6 +55,7 @@ ARTWORK_BY_GAME = {
     "th14": ("th14-card.jpg",),
     "th17": ("th17-card.webp",),
     "th19": (),
+    "th16": (),
 }
 # Launcher cards are presentation derivatives, not archival copies of the
 # original title artwork.  The UI darkens/crops them heavily and Lighthouse's
@@ -73,6 +71,7 @@ SITE_ICON_SPECS = {
     "pwa/icon-maskable-512.png": (512, 0.70, (16, 16, 15, 255)),
     "pwa/apple-touch-icon.png": (180, 0.80, (16, 16, 15, 255)),
 }
+SITE_ARTWORK = ("favicon.ico", *SITE_ICON_SPECS)
 
 
 def _validate_artwork(name: str, data: bytes) -> None:
@@ -377,6 +376,8 @@ def _extract_th17_title(root: Path, thdat: str, thanm: str) -> bytes:
 def _default_artwork(game: str, name: str, roots: dict[str, Path], thdat: str = "thdat", thanm: str = "thanm") -> bytes:
     if name == "favicon.ico":
         return (Path(__file__).resolve().parent.parent / "favicon.ico").read_bytes()
+    if game == "hsob" and name == "hsob-card.webp":
+        return (Path(__file__).resolve().parent.parent / "app/components/launcher/book-covers/hsob.webp").read_bytes()
     if game == "th14" and name == "th14-card.jpg":
         return (Path(__file__).resolve().parent.parent / "docs/assets/game-covers/thumbnails/th14.jpg").read_bytes()
     root = roots.get(game)
@@ -412,6 +413,13 @@ def _default_artwork(game: str, name: str, roots: dict[str, Path], thdat: str = 
         return _extract_th17_title(root, thdat, thanm)
     if name in ("th11-card.webp", "th20-card.webp"):
         raise FileNotFoundError(f"{game}: supply {name} through --override-dir; no retail artwork reader is available")
+    if name == "thsss-card.webp":
+        for candidate in (root / "artwork" / name, root / "assets/artwork" / name):
+            if candidate.is_file():
+                return candidate.read_bytes()
+        raise FileNotFoundError(
+            f"{game}: supply {name} through prepared content (assets/artwork) or --override-dir"
+        )
     raise AssertionError(name)
 
 
@@ -442,8 +450,10 @@ def prepare_host_artwork(
         shutil.rmtree(output)
     output.mkdir(parents=True)
     entries: list[dict[str, object]] = []
-    for game in games:
-        for name in ARTWORK_BY_GAME[game]:
+    artwork_groups = [(game, ARTWORK_BY_GAME[game]) for game in games]
+    artwork_groups.append(("site", SITE_ARTWORK))
+    for game, names in artwork_groups:
+        for name in names:
             derived_site_icon = name in SITE_ICON_SPECS
             if name.endswith(".webp"):
                 override, direct_webp = _card_override(override_dir, game)
@@ -501,7 +511,7 @@ def prepare_host_artwork(
                     else:
                         data = raw
                         _validate_artwork(name, data)
-                    source = "prepared-content" if prepared_root is not None else "site-brand" if name == "favicon.ico" else "bundled-card" if game == "th14" and name == "th14-card.jpg" else "original-extraction"
+                    source = "prepared-content" if prepared_root is not None else "site-brand" if name == "favicon.ico" else "bundled-card" if game in ("hsob", "th14") else "original-extraction"
                     source_bytes = len(raw)
                 except (FileNotFoundError, ValueError, EOFError, OSError) as error:
                     entries.append({
@@ -552,6 +562,7 @@ def _main() -> None:
         print(json.dumps({
             "games": list(ARTWORK_BY_GAME),
             "files": {game: list(files) for game, files in ARTWORK_BY_GAME.items()},
+            "siteFiles": list(SITE_ARTWORK),
         }, ensure_ascii=False))
         return
     if args.output is None or not args.games:

@@ -201,8 +201,10 @@ function normalizeMusicMode(value: unknown): MusicMode {
 
 export interface NormalizeGamePreferencesContext {
   uiLocale?: string;
+  touchEnabledByDefault?: boolean;
   thpracAvailable: boolean;
   webAudioAvailable: boolean;
+  defaultTouchMovementMode?: TouchMovementMode;
   // The remembered external MIDI output is only meaningful where the product
   // owns a MIDI music path and the browsing context exposes Web MIDI; a stored
   // device id must never survive into a place it cannot be used.
@@ -260,7 +262,7 @@ export function normalizeStoredGamePreferences(
     TOUCH_MOVEMENT_MODES.has(movementCandidate as TouchMovementMode)
     ? movementCandidate as TouchMovementMode
     : rawOptions?.unlimitedTouch === true ? "touch-unlimited"
-    : rawOptions?.unlimitedTouch === false ? "touch" : DEFAULT_GAME_OPTIONS.touchMovementMode;
+    : rawOptions?.unlimitedTouch === false ? "touch" : context.defaultTouchMovementMode ?? DEFAULT_GAME_OPTIONS.touchMovementMode;
 
   const focusCandidate = rawOptions?.touchFocusMode;
   let focusMode: TouchFocusMode = typeof focusCandidate === "string" &&
@@ -291,7 +293,7 @@ export function normalizeStoredGamePreferences(
     pixelPerfectEnabled: booleanOption(rawOptions, "pixelPerfectEnabled", DEFAULT_GAME_OPTIONS.pixelPerfectEnabled),
     bgmVolume: normalizeGameVolume(rawOptions?.bgmVolume),
     sfxVolume: normalizeGameVolume(rawOptions?.sfxVolume),
-    touchEnabled: booleanOption(rawOptions, "touchEnabled", DEFAULT_GAME_OPTIONS.touchEnabled),
+    touchEnabled: booleanOption(rawOptions, "touchEnabled", context.touchEnabledByDefault ?? DEFAULT_GAME_OPTIONS.touchEnabled),
     touchMovementMode: migratedMovement,
     touchSensitivity,
     touchControlOpacity: typeof rawOptions?.touchControlOpacity === "number" && Number.isFinite(rawOptions.touchControlOpacity)

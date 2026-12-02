@@ -22,6 +22,7 @@
   .clear-matrix-legend > span {display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
   .clear-loadout-label {--clear-branch-width:15px;display:grid;grid-template-columns:minmax(0,1fr) var(--clear-branch-width) 21px;align-items:center;min-height:var(--clear-row-height);gap:3px}
   .clear-loadout-label[data-grouped="false"] {grid-template-columns:minmax(0,1fr)}
+  .clear-loadout-label[data-named-branches="true"] {grid-template-columns:minmax(0,1fr) var(--clear-branch-width) 3.5em}
   .clear-loadout-label > span {text-align:end;font-size:14px;font-weight:400}
   .clear-loadout-text {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .clear-loadout-label > small {text-align:center;color:var(--kit-muted-foreground);font-size:11px;font-weight:550}

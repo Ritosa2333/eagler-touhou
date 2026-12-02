@@ -1,7 +1,8 @@
 import {readFileSync,writeFileSync,mkdirSync,existsSync,readdirSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {createHash} from 'node:crypto';
-const root=resolve(import.meta.dirname,'..'),out=resolve(root,'build-eagler'),runtime=resolve(root,'web/sdl-runtime'),built=resolve(root,'web/artifacts/sdl3');
+const root=resolve(import.meta.dirname,'..'),runtime=resolve(root,'web/sdl-runtime'),built=resolve(root,'web/artifacts/sdl3');
+const out=process.env.EAGLER_RUNTIME_OUTPUT?resolve(process.env.EAGLER_RUNTIME_OUTPUT):resolve(root,'build-eagler');
 const hash=b=>createHash('sha256').update(b).digest('hex'),build=JSON.parse(readFileSync(resolve(built,'build.json'),'utf8'));
 if(!build.completeGame||!build.eagler||!Number.isFinite(Date.parse(build.builtAt)))throw Error('Build --release --eagler first');
 for(const [path,h] of Object.entries({...build.sources,...build.headers}))if(hash(readFileSync(resolve(root,path)))!==h)throw Error('Stale Runtime source: '+path);

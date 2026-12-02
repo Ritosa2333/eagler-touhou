@@ -49,8 +49,9 @@ export class Multiplayer {
     const prepareArgs=inGameSelection?[o.netplaySeed,o.netplayDifficulty]:[o.netplaySeed,a.character,b.character,a.shot,b.shot,o.netplayDifficulty];
     const prepared=await core.ccall(inGameSelection?'th075_mp_prepare_selection':'th075_mp_prepare','number',prepareArgs.map(()=>'number'),prepareArgs,{async:true});
     if(!prepared)throw Error(core.UTF8ToString(core._th075_error())||'TH075 multiplayer preparation failed');
-    if(typeof core.th075ContentIdentity!=='string'||!core.th075ContentIdentity)throw Error('Missing TH075 content identity');
-    const identity=JSON.stringify({content:core.th075ContentIdentity,build:this.build.version,seed:o.netplaySeed,difficulty:o.netplayDifficulty,
+    const content=typeof core.th075ContentIdentity==='function'?await core.th075ContentIdentity():core.th075ContentIdentity;
+    if(typeof content!=='string'||!content)throw Error('Missing TH075 content identity');
+    const identity=JSON.stringify({content,build:this.build.version,seed:o.netplaySeed,difficulty:o.netplayDifficulty,
       selection:inGameSelection?'in-game-synchronized-load':o.netplayLoadouts,timingMode:o.netplayAdonisMode,predictionLimit:o.netplayPredictionLimit??0});
     const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(identity)),abi=new DataView(hash).getUint32(0,true)||1;
     const run=(BigInt(url.searchParams.get('run'))<<16n|BigInt(o.netplaySeed))+1n;

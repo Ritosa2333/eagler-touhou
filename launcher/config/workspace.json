@@ -1,6 +1,7 @@
 {
   "schema": "eagler-touhou/workspace-layout/1",
   "repositories": {
+    "th16": "ports/th16",
     "launcher": "launcher",
     "th06": "ports/th06",
     "th07": "ports/th07",
@@ -26,6 +27,8 @@
     "resources": "services/resource-router",
     "th12": "ports/th12",
     "th12mp": "ports/th12-mp",
+    "th128": "ports/th128",
+    "th128mp": "ports/th128-mp",
     "th13": "ports/th13",
     "th13mp": "ports/th13-mp",
     "th17": "ports/th17",
@@ -38,6 +41,7 @@
     "th01": "ports/th01",
     "th02": "ports/th02",
     "th04": "ports/th04",
-    "th03": "ports/th03"
+    "th03": "ports/th03",
+    "thsss": "ports/thsss"
   }
 }

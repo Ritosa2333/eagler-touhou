@@ -46,6 +46,39 @@ test('keyboard-like Gamepad fallback remains outside physical gamepad mapping',(
 test('disabled frontend mapping explicitly returns the original native owner',()=>{
   const f=fixture();f.owner.setEnabled(false);f.press(0);assert.equal(f.owner.sample(0,true),-1);
 });
+test('TH075 samples its own fighting defaults and saved bindings instead of the STG profile',()=>{
+  const f=fixture();
+  f.owner.bind(f.key,'focus',[{kind:'button',index:7}]);
+  const options={storage:f.storage,scope:'th075',getGamepads:()=>[f.pad]};
+  const fighting=createGamepadMappingModel(options);
+  fighting.refresh();
+  fighting.select(0,f.key);
+  fighting.setEnabled(true);
+
+  const window=new EventTarget(),document=Object.assign(new EventTarget(),{visibilityState:'visible',hasFocus:()=>true});
+  const identity={protocol:'eagler-touhou/1',game:'th075',epoch:1,targetOrigin:'https://example.test',launched:true,spectator:false};
+  const target={__eaglerGamepadInputBridge:{schema:'eagler-touhou/gamepad-input/1',...identity,origin:identity.targetOrigin}};
+  const runtime={getInputContext:()=>({...identity,target}),subscribe:()=>()=>{}};
+  const service=createPlayerGamepad({runtime,model:f.owner,th075Model:fighting,window,document,playerOpen:()=>true});
+  try {
+    const sample=()=>target.__eaglerGamepadMapping.sample(0);
+    assert.equal(sample(),0);
+    f.press(3);
+    assert.equal(sample(),4,'north face button is D');
+    f.press(3,false);
+    f.press(7);
+    assert.equal(sample(),0,'STG focus binding cannot act as D');
+    f.press(7,false);
+    fighting.bind(f.key,'focus',[{kind:'button',index:6}]);
+    assert.equal(sample(),0);
+    f.press(6);
+    assert.equal(sample(),4);
+    assert.deepEqual(createGamepadMappingModel(options).getSnapshot().profiles[f.key].bindings.focus,[{kind:'button',index:6}]);
+    assert.equal(f.owner.getSnapshot().profiles[f.key].bindings.focus[0].index,7);
+  } finally {
+    service.dispose();
+  }
+});
 test('service validates Runtime identity and retires its old port on epoch replacement',()=>{
   const f=fixture(),window=new EventTarget(),document=Object.assign(new EventTarget(),{visibilityState:'visible',hasFocus:()=>true});
   const identity={protocol:'eagler-touhou/1',game:'th09',epoch:1,targetOrigin:'https://example.test',launched:true,spectator:false};

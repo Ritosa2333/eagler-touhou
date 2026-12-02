@@ -533,7 +533,7 @@ function newRoom(id, chatScope = 'room-' + randomUUID()) {
       disableCheatMovement: false,
       ...(id.startsWith('th05mp-') ? { initialSpares: TH05_INITIAL_STOCK.spares, initialBombs: TH05_INITIAL_STOCK.bombs } : {}),
       unrated: false,
-      ...(id.startsWith('th09mp-') ? {disableLocalChargePriority:false} : {}),
+      ...(id.startsWith('th09mp-') ? {disableLocalChargePriority:false,reworkPoFV:false} : {}),
       ...(id.startsWith("th15mp-")
         ? {
             chapterThreshold: defaultTh15ChapterThreshold(
@@ -620,8 +620,10 @@ function maybeDeleteRun(room, runId, run) {
     run.ended = true;
     resetLobbyAfterRun(room);
   }
-  if (run.clients.size !== 0 || run.signalClients.size !== 0 || run.spectatorClients.size !== 0)
+  if (run.clients.size !== 0 || run.signalClients.size !== 0 || run.spectatorClients.size !== 0) {
+    publishExpiredLobbySeats(room);
     return;
+  }
   if (run.routeTimer) clearTimeout(run.routeTimer);
   if (run.spectatorGraceTimer) clearTimeout(run.spectatorGraceTimer);
   run.swarmSurvey?.close();
@@ -1418,6 +1420,7 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
       if (!run.disconnectedPlayers.has(player)) {
         run.disconnectedPlayers.add(player);
         broadcastSignal(run, { type: 'peer-disconnected', from: player });
+        publishExpiredLobbySeats(room);
       }
       return;
     }
@@ -1547,7 +1550,7 @@ function lobbySnapshot(room) {
     ...(room.id.startsWith('th05mp-')?{initialSpares:room.lobby.initialSpares,initialBombs:room.lobby.initialBombs}:{}),
     ...(room.id.startsWith('th03mp-') ? {disableFocus:room.lobby.disableFocus,showHitboxes:room.lobby.showHitboxes===true} : {}),
     ...(room.id.startsWith('th09mp-') ? {unrated: room.lobby.unrated} : {}),
-    ...(room.id.startsWith('th09mp-') ? {disableLocalChargePriority:room.lobby.disableLocalChargePriority} : {}),
+    ...(room.id.startsWith('th09mp-') ? {disableLocalChargePriority:room.lobby.disableLocalChargePriority,reworkPoFV:room.lobby.reworkPoFV} : {}),
     ...(room.id.startsWith('th02mp-') ? {disableFocus:room.lobby.disableFocus} : {}),
     ...(room.id.startsWith('th01mp-') ? {ballCount:room.lobby.ballCount} : {}),
     ...(pc98StockRoom(room.id)?{initialSpares:room.lobby.initialSpares,initialBombs:room.lobby.initialBombs}:{}),
@@ -1672,6 +1675,7 @@ function invalidateLobbyReady(room) {
 function resetLobbyAfterRun(room) {
   if (room.lobby.phase === 'lobby') return;
   room.lobby.phase = 'lobby';
+  clearExpiredLobbySeats(room);
   roomDirectory.activity(room);
   invalidateLobbyReady(room);
   broadcastLobby(room);
@@ -1682,16 +1686,37 @@ function sendRoomProduct(socket, roomId, code, spectator = false) {
   socket.close(4007, 'room product changed');
 }
 
+function clearExpiredLobbySeats(room) {
+  const run = room.lobby.phase === 'lobby' ? undefined : room.runs.get(String(room.lobby.startSerial));
+  let changed = false;
+  for (const [player, seat] of room.lobby.seats.entries()) {
+    if (!seat || room.lobbyClients.has(seat.clientId) || room.lobbyDisconnectTimers.has(seat.clientId)) continue;
+    // Losing the lobby socket does not end the independently connected run.
+    if (run && !run.ended && run.lobbyClientIds?.[player] === seat.clientId &&
+        !run.releasedPlayers?.has(player) && !run.disconnectedPlayers?.has(player) &&
+        !run.returnedLobbyClients.has(seat.clientId) &&
+        (run.clients.get(player)?.readyState === WebSocket.OPEN ||
+         run.signalClients.get(player)?.readyState === WebSocket.OPEN)) continue;
+    room.lobby.seats[player] = null;
+    changed = true;
+  }
+  return changed;
+}
+
+function publishExpiredLobbySeats(room) {
+  if (!clearExpiredLobbySeats(room)) return;
+  invalidateLobbyReady(room);
+  broadcastLobby(room);
+}
+
 function reserveRoomRole(room, clientId) {
   const timer = setTimeout(() => {
     if (room.lobbyDisconnectTimers.get(clientId) !== timer) return;
     room.lobbyDisconnectTimers.delete(clientId);
-    if (!room.lobbyClients.has(clientId)) {
-      const seatChanged = clearLobbySeat(room, clientId);
-      const spectatorChanged = room.lobby.spectators.delete(clientId);
-      if (seatChanged) invalidateLobbyReady(room);
-      if (seatChanged || spectatorChanged) broadcastLobby(room);
-    }
+    const seatChanged = clearExpiredLobbySeats(room);
+    const spectatorChanged = !room.lobbyClients.has(clientId) && room.lobby.spectators.delete(clientId);
+    if (seatChanged) invalidateLobbyReady(room);
+    if (seatChanged || spectatorChanged) broadcastLobby(room);
     maybeDeleteRoom(room.id, room);
   }, lobbyReconnectGraceMs);
   room.lobbyDisconnectTimers.set(clientId, timer);
@@ -1810,6 +1835,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
     room.lobby.disableCheatMovement = initialPolicy?.disableCheatMovement === true;
     room.lobby.unrated = room.id.startsWith('th09mp-') && initialPolicy?.unrated === true;
     if(room.id.startsWith('th09mp-'))room.lobby.disableLocalChargePriority=initialPolicy?.disableLocalChargePriority===true;
+    if(room.id.startsWith('th09mp-'))room.lobby.reworkPoFV=initialPolicy?.reworkPoFV===true;
     if(room.id.startsWith('th03mp-')){room.lobby.disableFocus=initialPolicy?.disableFocus!==false;room.lobby.showHitboxes=initialPolicy?.showHitboxes===true;}
     if(room.id.startsWith('th02mp-'))room.lobby.disableFocus=initialPolicy?.disableFocus===true;
     if(room.id.startsWith('th01mp-') && [1,2,3,4,6,8,9].includes(initialPolicy?.ballCount))room.lobby.ballCount=initialPolicy.ballCount;
@@ -1834,6 +1860,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
     room.lobbyDisconnectTimers.delete(clientId);
   }
   const previous = room.lobbyClients.get(clientId);
+  const resumingSeat = !previous && lobbySeatOf(room, clientId) >= 0;
   if (previous && previous !== socket && previous.readyState === WebSocket.OPEN)
     previous.close(1000, 'lobby reconnected');
   room.lobbyClients.set(clientId, socket);
@@ -1865,7 +1892,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
     sendLobby(socket,{type:'chat-history',...history,room:room.id,entries});
   }).catch(()=>{});
   listenTogether?.sync(room, clientId);
-  if (pendingDisconnect) broadcastLobby(room);
+  if (pendingDisconnect || resumingSeat) broadcastLobby(room);
   let probeBudget = 0,
     probeWindow = Date.now();
   const acceptLobby = createRelayMessageGate({
@@ -2525,6 +2552,10 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
         typeof message.disableCheatMovement === 'boolean'
           ? message.disableCheatMovement
           : room.lobby.disableCheatMovement;
+      if(message.reworkPoFV !== undefined && (!room.id.startsWith('th09mp-') || typeof message.reworkPoFV !== 'boolean')){
+        sendLobby(socket,{type:'error',error:'invalid ReworkPoFV setting'});return;
+      }
+      const reworkPoFV=message.reworkPoFV ?? room.lobby.reworkPoFV;
       if(message.disableLocalChargePriority !== undefined &&
          (!room.id.startsWith('th09mp-') || typeof message.disableLocalChargePriority !== 'boolean')){
         sendLobby(socket,{type:'error',error:'invalid local charge priority setting'});return;
@@ -2560,6 +2591,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
         room.lobby.difficulty !== difficulty ||
         room.lobby.disableCheatMovement !== disableCheatMovement ||
         room.lobby.unrated !== unrated ||
+        room.lobby.reworkPoFV !== reworkPoFV ||
         room.lobby.disableLocalChargePriority !== disableLocalChargePriority ||
         room.lobby.disableFocus !== disableFocus ||
         room.lobby.showHitboxes !== showHitboxes ||
@@ -2576,6 +2608,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
         if(room.id.startsWith('th03mp-')){room.lobby.disableFocus=disableFocus;room.lobby.showHitboxes=showHitboxes;}
         room.lobby.unrated = unrated;
         if(room.id.startsWith('th09mp-'))room.lobby.disableLocalChargePriority=disableLocalChargePriority;
+        if(room.id.startsWith('th09mp-'))room.lobby.reworkPoFV=reworkPoFV;
         if(room.id.startsWith('th02mp-'))room.lobby.disableFocus=disableFocus;
         if(room.id.startsWith('th01mp-'))room.lobby.ballCount=ballCount;
         if(pc98StockRoom(room.id)){room.lobby.initialSpares=initialSpares;room.lobby.initialBombs=initialBombs;}
@@ -3026,6 +3059,7 @@ server.on('connection', (socket, request) => {
       disableCheatMovement: url.searchParams.get('disableCheatMovement') === '1',
       unrated: url.searchParams.get('unrated') === '1',
       disableLocalChargePriority: url.searchParams.get('disableLocalChargePriority') === '1',
+      reworkPoFV: url.searchParams.get('reworkPoFV') === '1',
       disableFocus: url.searchParams.has('disableFocus') ? url.searchParams.get('disableFocus') === '1' : undefined,
       showHitboxes: url.searchParams.get('showHitboxes') === '1',
       ballCount: url.searchParams.has('ballCount') ? Number(url.searchParams.get('ballCount')) : undefined,

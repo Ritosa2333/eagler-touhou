@@ -38,7 +38,7 @@ def main():
     parser.add_argument('--common', type=Path, default=os.environ.get('EAGLER_COMMON', repo.parents[1] / 'common'))
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--jobs', type=int, choices=range(1, 17), default=3)
-    parser.add_argument('--single-threaded', action='store_true', help='Build the fallback for browsers without cross-origin isolation')
+    parser.add_argument('--single-threaded', action='store_true', help='Build the single-threaded core used by the browser')
     args = parser.parse_args()
     sdk = args.emsdk.resolve()
     compiler = sdk / 'upstream/emscripten/emcc.py'
@@ -74,7 +74,8 @@ def main():
     tracked = set(source for source in sources if source.is_relative_to(repo))
     common_files = [*sorted(imgui.glob('*.h')), *sorted(imgui.glob('*.inl')), *sorted(imgui.glob('*.cpp')),
                     *sorted((shared / 'eagler/thprac').glob('Practice*')),
-                    shared / 'eagler/input/DialogueGesture.hpp']
+                    shared / 'eagler/input/DialogueGesture.hpp', shared / 'eagler/input/BrowserGamepad.hpp',
+                    common / 'browser/browser-gamepad-input.hpp']
     common_bindings = {p.relative_to(common).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in common_files}
     for directory in (cpp, runtime / 'portable'):
         tracked.update(p for p in directory.rglob('*')

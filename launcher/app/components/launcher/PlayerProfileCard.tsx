@@ -6,6 +6,7 @@ import {useLocale} from '../../i18n';
 import {normalizeProfileDisplay} from '../../models/profile-display';
 import {th09CharacterName, th09CharacterRating, th09RatingPoint} from '../../models/th09-character-ratings';
 import {accountRequest} from '../../services/account-client';
+import {usePublicProfile} from '../../services/public-profile';
 import type {Th09RatingCard} from '../../services/th09-ratings';
 import {Button} from '../../ui/button';
 import {PlayerCardPopover, type PlayerCardTrigger} from './PlayerCardPopover';
@@ -15,9 +16,6 @@ import {Th09CharacterPortrait} from './Th09CharacterPortrait';
 import cover from './book-covers/th09.webp?url';
 import './player-profile-card.css';
 
-const publicProfile = z.object({nickname:z.string(), media:z.object({avatar:z.string().optional(), cover:z.string().optional()}).optional(), details:z.object({
-  avatar:z.string().optional(), cover:z.string().optional(), display:z.unknown(),
-}).nullish()});
 const characterGames = z.object({character:z.number().int().min(0).max(15),games:z.number().int().positive()});
 const versusScores = z.object({
   ratingHistory:z.array(th09RatingPoint).optional(),
@@ -116,16 +114,11 @@ export function PlayerProfileCard({username,name,avatar,highResolutionAvatar,cov
 function PlayerCardDetails({username,name,avatar,boardRating,ratingCard}: {
   username:string;name:string;avatar?:string;boardRating?:BoardRating;ratingCard?:Th09RatingCard | null;
 }) {
-  const [profile, setProfile] = useState<z.infer<typeof publicProfile>>();
-  useEffect(() => {
-    const controller = new AbortController();
-    void accountRequest('v1/profiles/'+encodeURIComponent(username),undefined,{query:new URLSearchParams({media:'urls'}),signal:controller.signal,anonymous:true})
-      .then(value=>{if (!controller.signal.aborted) setProfile(publicProfile.parse(value));}).catch(()=>{});
-    return () => controller.abort();
-  }, [username]);
+  const profile = usePublicProfile(username);
   const visibility = profile && normalizeProfileDisplay(profile.details?.display).visible;
   return <PlayerProfileCard username={username} name={profile?.nickname || name} cover={profile?.media?.cover ?? profile?.details?.cover}
-    avatar={avatar} highResolutionAvatar={profile?.media?.avatar ?? profile?.details?.avatar} boardRating={boardRating} ratingCard={ratingCard}
+    avatar={avatar || profile?.media?.avatar || profile?.details?.avatar}
+    highResolutionAvatar={profile?.media?.avatar || profile?.details?.avatar} boardRating={boardRating} ratingCard={ratingCard}
     showRating={visibility?.versus ?? true} showTotal={visibility?.records ?? !!(boardRating || ratingCard)}/>;
 }
 

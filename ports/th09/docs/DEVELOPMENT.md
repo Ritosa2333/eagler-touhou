@@ -6,7 +6,7 @@
 
 ## 构建并在 Launcher 启动
 
-需要 Bun 1.4.4、Node.js 22.18 以上、Python 3、Emscripten SDK 6.0.9、`ffmpeg` 和 `ffprobe`。原版目录需含日文 th09 1.50a 的 `th09.exe`、`th09.dat`、`thbgm.dat`。准备独立字体目录，包含 `blend.bin`（131072 字节）、`msgothic.ttc`，以及 `cp932.bin`（131072 字节）或 `codepages.bin`（262144 字节）。`msgothic.ttc` 可从 Windows 字体目录复制，其余私有字体资源来自已有字体资源包。
+需要 Bun 1.4.4、Node.js 22.18 以上、Python 3、Emscripten SDK 6.0.9、`ffmpeg` 和 `ffprobe`。原版目录需含日文 th09 1.50a 的 `th09.exe`、`th09.dat`、`thbgm.dat`。准备转码表目录，包含 `blend.bin`（131072 字节），以及 `cp932.bin`（131072 字节）或 `codepages.bin`（262144 字节）。资源准备工具自动使用仓库 `common/fonts/msgothic.ttc` 中的 Ume Gothic，无需从 Windows 复制字体。
 
 ```powershell
 bun --bun run --cwd launcher install:locked # 仅首次安装
@@ -14,7 +14,7 @@ node ports/th09/web/scripts/prepare-retail-assets.mjs --help
 node ports/th09/web/scripts/prepare-retail-assets.mjs 'C:\Games\TH09' --font-root 'C:\local-content\th09-fonts'
 node launcher/scripts/prepare-th09-content.mjs --original='C:\Games\TH09' --output='ports/th09/assets-ogg'
 $env:EAGLER_TH09_CONTENT_DIR=(Resolve-Path 'ports/th09/assets-ogg').Path
-$env:EAGLER_DEVELOPMENT_VANILLA_FONT='C:\local-content\th09-fonts\msgothic.ttc'
+$env:EAGLER_DEVELOPMENT_VANILLA_FONT='common\fonts\msgothic.ttc'
 $env:EAGLER_DEVELOPMENT_UNICODE_FONT='C:\local-content\fonts\unifont-15.1.05.otf'
 $env:EAGLER_DEVELOPMENT_GAMES='th09'
 $env:EAGLER_COMMON_ROOT=(Resolve-Path 'common').Path
@@ -101,6 +101,12 @@ try { & $exe } finally { Pop-Location }
 触控在宣言、场地时停和死亡期间丢弃拖动位移，恢复时以人物当前位置重新建立目标。手指可持续按住，也可在死亡期间按下；`touch-controller` 组件测试覆盖恢复后的连续拖动。`web/tests/multiplayer/touch-stop-browser.mjs` 使用真实游戏和原生输入采样，检查连续三次宣言恢复时没有积压位移。
 
 ### 房间开关与启动参数
+
+th09 房间的「平衡补丁（ReworkPoFV）」默认关闭。房主在等待室开启后，双方重新准备。对局、观战、房间录像和本地 `.rpy` 使用同一套规则。关闭时沿用原版联机规则标识和录像格式。
+
+补丁对应 [Wensomt 的 ReworkPoFV](https://mirrors.thpatch.net/Wensomt/ReworkPoFV/)。`ReworkPoFV/1` 对应 `th09.v1.50a.js` 的 CRC32 `6dde6342`。开启时，运行时从日版 1.50a 的 DAT 读取角色数据，在本局的资源副本上应用 16 个 ECL 和 4 个 SHT 的差分，并按上游清单校验结果。更新差分时，从原版 DAT 提取上游清单所列文件，运行 `python web/scripts/prepare-rework-pofv.py <原版提取目录> <上游补丁目录> web/cpp/game/ReworkPoFVData.inc`。变更规则时须同步更新握手、观战和录像的版本约定。
+
+`web/tests/multiplayer/rework-pofv-browser.mjs` 用同一份日版 DAT 对照修改前后的构建，检查开关切换、16 名角色、录像回放、观战和双方规则不一致时的握手。`BASELINE_BUILD` 和 `PC_BUILD` 指向两个 SDL 调试构建，`TH09_REPLAY_FILE` 指向一份原版对战录像。
 
 回滚对局默认启用本地优先蓄力，房间选项「关闭本地优先的蓄力条进度」默认不勾选。P1 在等待室修改选项后，双方重新准备，开局后规则固定。
 

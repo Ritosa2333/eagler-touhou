@@ -36,8 +36,8 @@ for (const [game, product] of Object.entries(PRODUCT_GAMES)) {
   }
 }
 setUiLocale("en", { persist: false, notify: false });
-assert.equal(t("site.documentTitle"), "Touhou Project Original STGs ~ EAGLER TOUHOU");
-assert.match(t("site.description"), /near-pixel-perfect accuracy/);
+assert.equal(t("site.documentTitle"), "Single-player - TouhouOnline");
+assert.match(t("site.description"), /in your browser, with multiplayer mods/);
 assert.equal(t("nav.lessMotion"), "Less motion");
 assert.equal(t("touch.functionKeyHint"), "Function key");
 assert.equal(t("status.roomCreated", { code: "123456" }), "Room 123456 created");
@@ -64,7 +64,7 @@ assert.equal(translatedMeta.content, t("site.description"),
   "metadata content must follow the active UI locale");
 
 // These are integration selectors consumed by the i18n owner, not styling locks.
-assert.match(index, /id="uiLanguageSelect"/);
+assert.match(index, /data-ui-app/);
 assert.match(index, /<title[^>]*>东方Project 原作 STG ~ EAGLER TOUHOU<\/title>/);
 assert.match(index, /<meta name="description"/);
 assert.ok(FRONTEND_PACKAGE_FILES.some(path=>path.startsWith('assets/')&&path.endsWith('.js')));

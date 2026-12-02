@@ -361,5 +361,16 @@
     "height": 989,
     "bytes": 1523520,
     "sha256": "5855b288646056cbbbf424cbc9cae4053e6d024e34f061a0831a63be337bc9e7"
+  },
+  {
+    "game": "thsss",
+    "name": "东方夏夜祭",
+    "file": "thsss.jpg",
+    "source_page": "https://github.com/sblzdddd/THSSS-WASM",
+    "source_image": "ports/thsss/README/card-artwork.png",
+    "width": 1024,
+    "height": 768,
+    "bytes": 365865,
+    "sha256": "9fbc226724c692228b85ee035bcd7305b18833f685f67ec14d9e650997574b9f"
   }
 ]

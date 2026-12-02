@@ -62,6 +62,7 @@ jobs:
           launcher
           common
           ports/th09/web/sdl-runtime
+          ports/th128/site/runtime
           tools/browser
           tools/testing
     - uses: actions/setup-node@v7
@@ -82,6 +83,11 @@ jobs:
         tests/react-main/quick-chat-model.test.mjs
         tests/react-main/shell-links.test.mjs
         tests/react-main/static-entrypoints.test.mjs
+    - name: Verify installation policy and metadata revalidation
+      run: >-
+        bun --bun run vitest run --project repository --maxWorkers=1
+        tests/test-app-shell-worker-update-status.mjs
+        tests/test-retail-package.mjs
     defaults:
       run:
         working-directory: launcher
@@ -95,7 +101,10 @@ jobs:
       with:
         node-version: 24
     - run: npm run docs:check
+    - run: node --test tools/docs/check.test.mjs tools/docs/render-touhou-progress.test.mjs services/edge-home/test-worker.mjs services/edge-home/test-resource-gateway.mjs launcher/tests/test-release-notes-input.mjs
+    - run: python3 -m unittest discover -s services/edge-home -p 'test_sync.py'
     - run: node launcher/scripts/audit-publication.mjs --workspace
+    - run: node launcher/scripts/audit-publication.mjs --directory=services/edge-home
   source-contracts:
     needs: scope
     if: ${{ needs.scope.outputs.affected != '["launcher"]' }}
@@ -260,3 +269,5 @@ jobs:
         node-version: 24
     - run: npm test
       working-directory: services/resource-router
+    - run: python3 -m pip install -r services/resource-router/requirements.txt
+    - run: python3 -m unittest discover -s services/resource-router -p 'test_publication.py'

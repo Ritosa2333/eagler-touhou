@@ -148,6 +148,7 @@ for(const locale of ['zh-CN','en'])for(const [name,id,extra] of [['FirstUseNotic
     reference.querySelector('#donationClose').setAttribute('aria-label',owners.translate(locale,'donation.close'));
     reference.querySelector('.donation-scan-hint').textContent=owners.translate(locale,'donation.scan');
     reference.querySelector('#donationImage').setAttribute('alt',owners.translate(locale,'donation.image'));
+    reference.querySelector('#donationImage').setAttribute('loading','lazy');
   }
 
   if(name==='AppleRefreshDialog'){
