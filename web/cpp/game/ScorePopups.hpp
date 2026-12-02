@@ -7,7 +7,9 @@ struct ScorePopup {
     u8 digits[12]{};Vec3 position;u32 color=0;
     Timer age{0,0,0,nullptr,0};u32 reserved30=0,reserved34=0;u8 active=0,length=0,reserved3a[6]{};
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(sizeof(ScorePopup)==0x40);
+#endif
 struct ScoreGlyph {i32 sprite;float x,y;u32 color;};
 // Original score effects 438440/438020/4380d0. Ten rotating slots;
 // the native update and draw iterate all thirteen reserved slots.
