@@ -48,6 +48,8 @@ th05 使用已有的普通版与多人 Runtime Release，以及 `games/th05/asse
 
 镜像同步应保留该开关语义。转换为 `hosted` 时，两份站点清单都须声明 `vanillaFont` 与 `unicodeFont`，并通过项目的 Site Manifest 校验器。`resourceMode: import` 会同时禁止字体、语言包等资源下载，适用于完全导入站点。不同公开入口的限制范围在发布验收中分别记录。
 
+`games.<作品>.gameDataImportOnly` 可覆盖共享设置，`false` 允许该作下载原版数据与音乐，省略时继承共享值。完全导入的 `resourceMode: import` 优先于逐作设置。设置允许下载时，资源发布端也须保留相应文件并完成 CORS、Range 与内容校验。
+
 安装窗口按作品声明列出必选资源和可选音乐、语言包。取消 OGG 音乐按该作原有的无 OGG 策略处理，取消语言包使用日文。导入支持完整游戏包、已支持作品的原版 DAT、共享字体和标准静态语言包 ZIP；已有曲目声明时也可补入对应 OGG 文件。`import` 模式不发起这些资源的下载。特殊作品的原版 DAT 支持范围沿用各作导入器。
 
 `bun --bun run host:build` 生成 Hosted 站点 `dist/site/`。`npm run package:external-site` 从其构建配套 External 站点。`bun --bun run import` 生成 `dist/import-site/`，并把各作 Package ZIP 放入 `dist/import/`。输入变化后重新构建对应输出目录。

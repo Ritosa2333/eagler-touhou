@@ -484,7 +484,7 @@ test('TH075 room uses the split index without installing DATA or preloading OGG'
   assert.equal(prepared.plan.configure.music, 'ogg');
   assert.deepEqual(prepared.plan.configure.resources, []);
   assert.deepEqual(r.retained, []);
-  assert.deepEqual(f.calls, []);
+  assert.deepEqual(f.calls, ['current:th075']);
 });
 
 test('TH075 native resolution is opt-in and scoped to multiplayer', () => {
@@ -729,7 +729,7 @@ test('main 5904: ordinary acquisition cancellation exists only during an actual 
   for (const mode of ['installed', 'direct', 'success', 'failure', 'cancel']) {
     const activity = [], controller = new AbortController();
     const f = acquisitionFixture({current: mode === 'installed' ? generation() : null,
-      hostValue: mode === 'direct' ? host() : null, catalogValue: mode === 'installed' || mode === 'direct' ? null : catalog(),
+      hostValue: host(), catalogValue: mode === 'installed' || mode === 'direct' ? null : catalog(),
       dependencies: {installPublished: async () => {
         activity.push('install');
         if (mode === 'failure') throw new Error('fixture failed acquisition');
@@ -774,17 +774,17 @@ test('main 3953: development resource acquisition has the same actual-operation 
   }
 });
 
-test('main 1392/5744: acquisition injects per-game foreground fetch and quiet background update fetch separately', async () => {
+test('main 1392/5744: acquisition reports game downloads and background updates to the same tracker', async () => {
   const called = [];
   const network = {packageFetch: game => async () => {called.push(`foreground:${game}`); return new Response('');},
     backgroundFetch: async () => {called.push('background'); return new Response('');}};
   const dependencies = {installPublished: async (_game, options) => {await options.fetchImpl('https://launcher.invalid/package'); return {generation:generation({revision:options.catalog.games.th06.revision})};}};
-  const first = acquisitionFixture({current: null, catalogValue: catalog(), network, dependencies});
+  const first = acquisitionFixture({current: null, hostValue: host(), catalogValue: catalog(), network, dependencies});
   await first.acquisition.acquire({productId: 'th06', music: 'none', language: 'ja'});
   const update = acquisitionFixture({catalogValue: catalog('newer'), network, dependencies});
   await update.acquisition.acquire({productId: 'th06', music: 'none', language: 'ja', decideUpdate: async () => 'confirm'});
   await update.acquisition.startBackgroundUpdate({generation: update.current, installation: {source: 'local'}}, {productId: 'th06', music: 'none', language: 'ja'});
-  assert.deepEqual(called, ['foreground:th06', 'background']);
+  assert.deepEqual(called, ['foreground:th06', 'foreground:th06']);
 });
 
 test('main 4126 and language-fallback original: native ready precedes optional language; failure uses Japanese for this launch only', async () => {
@@ -802,7 +802,7 @@ test('main 4126 and language-fallback original: native ready precedes optional l
   assert.deepEqual(languageActivity, [true, false]);
 });
 
-test('main 4126: cancelling language aborts launch rather than choosing optional Japanese fallback', async () => {
+test('main 4126: closing the launch during a language download aborts the session', async () => {
   const order = [], activity = [], warnings = [], controller = new AbortController();
   const languages = [{id: 'ja', pack: null}, {id: 'lang_en', title: 'English', pack: {url: 'language/en.zip', bytes: 3, sha256: hash}}];
   const f = acquisitionFixture({fetchImpl: async () => {order.push('language'); controller.abort(); throw new DOMException('Cancelled', 'AbortError');}});
@@ -810,6 +810,18 @@ test('main 4126: cancelling language aborts launch rather than choosing optional
   await assert.rejects(api.prepareGame(gameInput(f, state, {runtime: r.service, signal: controller.signal,
     onLanguageDownloadActivity: value => activity.push(value), onWarning: value => warnings.push(value)})), {name: 'AbortError'});
   assert.ok(order.indexOf('native-ready') < order.indexOf('language')); assert.equal(order.includes('configure'), false);
+  assert.deepEqual(activity, [true, false]); assert.deepEqual(warnings, []); assert.equal(JSON.stringify([...state.storage]), before);
+});
+
+test('skipping a language download starts in Japanese and preserves preferences', async () => {
+  const order = [], activity = [], warnings = [], controller = new AbortController();
+  const languages = [{id: 'ja', pack: null}, {id: 'lang_en', title: 'English', pack: {url: 'language/en.zip', bytes: 3, sha256: hash}}];
+  const f = acquisitionFixture({fetchImpl: async () => {order.push('language'); controller.abort(); throw new DOMException('Cancelled', 'AbortError');}});
+  const state = settingsFixture({language: 'lang_en', languages}), r = runtimeFixture(order), before = JSON.stringify([...state.storage]);
+  const result = await api.prepareGame(gameInput(f, state, {runtime: r.service, optionalDownloadSignal: controller.signal,
+    onLanguageDownloadActivity: value => activity.push(value), onWarning: value => warnings.push(value)}));
+  assert.equal(result.language, 'ja'); assert.equal(result.music, 'none');
+  assert.ok(order.indexOf('native-ready') < order.indexOf('language')); assert.equal(order.includes('configure'), true);
   assert.deepEqual(activity, [true, false]); assert.deepEqual(warnings, []); assert.equal(JSON.stringify([...state.storage]), before);
 });
 
@@ -1030,13 +1042,13 @@ test('main concurrent OGG startup waits for both tracks even when the second fin
   assert.equal(order.includes('configure'), true);
 });
 
-test('main 5807: cancelling optional OGG selects launch-only MIDI without rewriting explicit OGG preference', async () => {
+test('main 5807: skipping optional downloads starts without waiting for MIDI without rewriting explicit OGG preference', async () => {
   const optional = new AbortController(), warnings = [], state = settingsFixture({music: 'ogg-full'});
   const f = acquisitionFixture({catalogValue: catalog(), dependencies: {installPublished: async () => {optional.abort(); throw new DOMException('Cancelled', 'AbortError');}}});
   const before = JSON.stringify([...state.storage]), modes = [], r = runtimeFixture();
-  const result = await api.prepareGame(gameInput(f, state, {runtime: r.service, musicDownloadSignal: optional.signal,
+  const result = await api.prepareGame(gameInput(f, state, {runtime: r.service, optionalDownloadSignal: optional.signal,
     prepareMidi: async mode => modes.push(mode), onWarning: message => warnings.push(message)}));
-  assert.equal(result.music, 'midi'); assert.equal(result.plan.localOgg, undefined); assert.deepEqual(modes, ['midi']);
+  assert.equal(result.music, 'none'); assert.equal(result.plan.localOgg, undefined); assert.deepEqual(modes, []);
   assert.deepEqual(warnings, []); assert.equal(state.model.getSnapshot().musicPreference, 'ogg-full'); assert.equal(JSON.stringify([...state.storage]), before);
 });
 
@@ -1052,9 +1064,9 @@ test('main optional startup music operation has a distinct bounded cancellation 
         const next = added(f.current, ['track-1', 'track-2']); f.setCurrent(next); return {generation: next};
       }}});
     const r = runtimeFixture(), pending = api.prepareGame(gameInput(f, settingsFixture({music: 'ogg-full'}), {runtime: r.service,
-      signal: launch.signal, musicDownloadSignal: optional.signal, onMusicDownloadActivity: value => activity.push(value)}));
+      signal: launch.signal, optionalDownloadSignal: optional.signal, onMusicDownloadActivity: value => activity.push(value)}));
     if (mode === 'launch-abort') await assert.rejects(pending, {name: 'AbortError'});
-    else assert.equal((await pending).music, mode === 'failure' || mode === 'optional-cancel' ? 'midi' : 'ogg-full');
+    else assert.equal((await pending).music, mode === 'failure' ? 'midi' : mode === 'optional-cancel' ? 'none' : 'ogg-full');
     assert.deepEqual(activity, mode === 'installed' ? [] : [true, 'install', false], mode);
   }
 });

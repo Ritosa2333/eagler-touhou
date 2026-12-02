@@ -82,6 +82,11 @@ jobs:
         tests/react-main/quick-chat-model.test.mjs
         tests/react-main/shell-links.test.mjs
         tests/react-main/static-entrypoints.test.mjs
+    - name: Verify installation policy and metadata revalidation
+      run: >-
+        bun --bun run vitest run --project repository --maxWorkers=1
+        tests/test-app-shell-worker-update-status.mjs
+        tests/test-retail-package.mjs
     defaults:
       run:
         working-directory: launcher

@@ -2426,54 +2426,32 @@ test('actual BrowserLauncher hydrates shared static cards into one live session 
   assert.equal(env.document.querySelectorAll('#mastheadMenuToggle').length, 1);
 });
 
-for (const locale of ['en', 'zh-CN']) test(`actual BrowserLauncher: room Cancel/Retry owns manual recovery and preserves ${locale} main copy`, async () => {
-  const releases = [];
-  api.setPackageReadGate(() => new Promise(resolve => {releases.push(resolve);}));
+for (const outcome of ['dismiss', 'install']) test(`actual BrowserLauncher: joining a room with no game opens installation and handles ${outcome}`, async () => {
   const host = siteManifest(); host.shared.netplayRelay = 'wss://relay.invalid/socket';
-  host.shared.gameDataFallback = {url: 'https://downloads.invalid/package.zip', hint: 'original hint'};
-  const f = await mountBrowser({initial: '/?game=th06mp&mpRoom=1234', host, socketBoundary: true,
-    seedStorage(storage) {storage.values.set('eagler-touhou-ui-locale-v1', locale);}});
+  const f = await mountBrowser({initial:'/?game=th06mp&mpRoom=1234', host, socketBoundary:true});
   const session = api.getTestSession();
-  await React.act(async () => {session.setLocale(locale);});
-  await until(() => releases.length === 1 && !node('#mpRoomResourceCancel').hidden, 'canonical room preparation waits on its first Package Store read');
-  assert.equal(session.room.service.getSnapshot().preparation.stage,'package','checking the Package Store must not claim DATA was acquired');
-  assert.equal(node('#mpRoomLoadingFill').style.width,'0%');
-  assert.notEqual(node('#mpRoomResourceTrack').getAttribute('aria-valuenow'),'100');
-  await click('#mpRoomResourceCancel');
-  // Pinned app6824 calls beginManualGamePackageImport's cancelled-download
-  // default (app3377 / i18n346–347), not the generic Import button's intro.
-  const reason = locale === 'en'
-    ? 'Game-data download from the server was cancelled.\nChoose a local game package to import. If the server provides a fallback download address, you can also use Open link to get the package.'
-    : '已取消从服务器下载游戏资源。\n请选择本地游戏包导入；如果服务器提供了备用下载地址，也可以点击「打开链接」取得游戏包。';
-  assert.equal(node('#gameDataImportReason').textContent, reason);
-  assert.equal(node('#mpRoomResourceProgress').dataset.status, 'cancelled');
-  assert.equal(session.gameData.getSnapshot().attempt.continuation.kind, 'install-only');
-  await click('#transferDownload'); assert.equal(node('#gameDataLinkWindow').hidden, false);
-  const retryStates = [], unsubscribe = session.room.service.subscribe(() => {
-    if (session.room.service.getSnapshot().preparation?.status === 'preparing') retryStates.push(session.gameData.getSnapshot().attempt);
-  });
-  await click('#mpRoomResourceRetry');
-  await until(() => releases.length === 2, 'accepted Retry starts a new canonical preparation');
-  unsubscribe(); assert.ok(retryStates.length); assert.ok(retryStates.every(attempt => attempt === null), 'main6830 clears recovery before publishing the replacement preparation');
-  assert.equal(session.gameData.getSnapshot().attempt, null);
-  assert.equal(node('#gameDataImportWindow').hidden, true); assert.equal(node('#gameDataLinkWindow').hidden, true);
-  await React.act(async () => {releases[0]();}); await tick();
-  assert.equal(node('#mpRoomResourceProgress').dataset.status, 'preparing', 'old cancelled read cannot settle the replacement');
-  assert.equal(session.gameData.getSnapshot().attempt, null);
-  await React.act(async () => {session.gameData.openManual();});
-  const manual = session.gameData.getSnapshot().attempt;
-  await React.act(async () => {session.room.service.retryPreparation();});
-  assert.deepEqual(session.gameData.getSnapshot().attempt, manual, 'ineligible Retry while preparing cannot clear a valid manual window');
-  assert.equal(node('#gameDataImportWindow').hidden, false); assert.equal(releases.length, 2);
-  await click('#mpRoomResourceCancel');
-  assert.equal(node('#gameDataImportReason').textContent, reason);
-  await React.act(async () => {session.gameData.beginManual({kind: 'launch'});});
-  const launchAttempt = session.gameData.getSnapshot().attempt;
-  await click('#mpRoomResourceRetry'); await until(() => releases.length === 3, 'second accepted Retry starts its own preparation');
-  assert.deepEqual(session.gameData.getSnapshot().attempt, launchAttempt, 'main6830 does not clear a launch continuation');
-  assert.equal(node('#gameDataImportWindow').hidden, false);
-  assert.deepEqual(f.navigations, [], 'resource preparation never launches or replaces Runtime');
-  await React.act(async () => {session.room.service.leave(); for (const release of releases) release();});
+  await until(() => env.document.querySelector('.game-install-dialog'), 'room opens the standard installer');
+  assert.equal(session.getSnapshot().installationJob.game, 'th06');
+  assert.equal(node('#gameDataImportWindow').hidden, true);
+  assert.equal(session.room.service.getSnapshot().preparation.stage, 'package');
+  if (outcome === 'install') {
+    const input = node('.game-install-dialog input[type=file]');
+    Object.defineProperty(input, 'files', {configurable:true, value:[importPackageFile()]});
+    await React.act(async () => {input.dispatchEvent(new env.window.Event('change', {bubbles:true}));});
+    await until(() => env.document.querySelector('.game-install-dialog .ui-kit-dialog-close'), 'import completes');
+    assert.equal(env.document.querySelector('.install-resource-error')?.textContent ?? '', '');
+  }
+  await click('.game-install-dialog .ui-kit-dialog-close');
+  const status = outcome === 'install' ? 'ready' : 'cancelled';
+  await until(() => session.room.service.getSnapshot().preparation?.status === status, 'room handles closed installation');
+  assert.equal(commands().includes('launch'), false);
+  if (outcome === 'dismiss') {
+    await click('#mpRoomResourceRetry');
+    await until(() => env.document.querySelector('.game-install-dialog'), 'Retry reopens installation');
+    await React.act(async () => {session.room.service.leave();});
+    await until(() => !session.getSnapshot().installationJob, 'leaving closes the owned installer');
+    assert.deepEqual(f.navigations, []);
+  }
 });
 
 let pinnedRoomImportSource;
@@ -2495,7 +2473,7 @@ for (const status of ['ready', 'preparing', 'cancelled', 'failed']) for (const o
     if (status === 'preparing' || status === 'cancelled') {
       const pending = new Promise(resolve => {releaseRead = resolve;});
       api.setPackageReadGate(() => ++reads === 1 ? pending : null);
-    }
+    } else if (status === 'failed') api.setPackageReadGate(() => {if (++reads === 1) throw Error('Package store unavailable');});
     const host = siteManifest(); host.shared.netplayRelay = 'wss://relay.invalid/socket';
     const f = await mountBrowser({initial: '/en.html?game=th06mp&mpRoom=1234', host, socketBoundary: true, seedPackages: status === 'ready' ? ['th06'] : []});
     const session = api.getTestSession();
@@ -2545,8 +2523,9 @@ for (const status of ['ready', 'preparing', 'cancelled', 'failed']) for (const o
 
 for (const kind of ['launch', undefined]) test(`actual BrowserLauncher: failed-room import rejects ${kind ?? 'absent'} continuation as a room resume handle`, async () => {
   const host = siteManifest(); host.shared.netplayRelay = 'wss://relay.invalid/socket';
+  let reads=0; api.setPackageReadGate(() => {if (++reads===1) throw Error('Package store unavailable');});
   await mountBrowser({initial: '/en.html?game=th06mp&mpRoom=1234', host, socketBoundary: true});
-  const session = api.getTestSession(); await until(() => session.room.service.getSnapshot().preparation?.status === 'failed', 'canonical room preparation fails without a local or published package');
+  const session = api.getTestSession(); await until(() => session.room.service.getSnapshot().preparation?.status === 'failed', 'canonical room preparation reports a store failure');
   assert.equal(pinnedRoomImportEligible('failed', kind), false);
   await React.act(async () => {if (kind) session.gameData.beginManual({kind}); else {session.gameData.beginDirectDownload(); session.gameData.unlock('slow');}});
   let importing;

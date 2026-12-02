@@ -120,7 +120,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         musicCapabilities: Readonly<{midi: false}>; musicRuntime: Readonly<{localOggConfigureMode: "runtime-selection"}>;
         touchFire: Readonly<{mode: "toggle"; labelKey: "touch.tapToggle"}>;
         support: Readonly<{highRefreshRate: true; sourceRepository: "https://github.com/sblzdddd/THSSS-WASM"}>;
-        package: Readonly<{dataFileId: "game-data"; dataTarget: "/thsss.dat"; musicSourceDirectories: Readonly<{ogg: "BGM"}>; musicMounts: Readonly<{ogg: "/BGM"}>}>;
+        package: Readonly<{dataFileId: "game-data"; dataTarget: "/thsss.dat"; rawDataImport: Readonly<{fileNames: readonly string[]}>; musicSourceDirectories: Readonly<{ogg: "BGM"}>; musicMounts: Readonly<{ogg: "/BGM"}>}>;
         replay: Readonly<{prefix: "thSSS"; extensions: readonly ["rpy", "trpy"]}>;
         thpracRuntime: Readonly<{session: "native"}>;
         features: Readonly<{thprac: true; languages: false; focusHitbox: false}>;

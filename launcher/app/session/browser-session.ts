@@ -176,7 +176,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
   let roomMusicConsentEpoch: number | null = null;
   let launchAbort: AbortController | null = null, launchPending: Promise<void> | null = null;
   let singleLaunch: {product: ProductId; controller: AbortController} | null = null;
-  let updateAbort: AbortController | null = null, musicAbort: AbortController | null = null, updating = false, downloadingMusic = false, downloadingPackage = false, downloadingLanguage = false;
+  let updateAbort: AbortController | null = null, optionalAbort: AbortController | null = null, updating = false, downloadingMusic = false, downloadingPackage = false, downloadingLanguage = false;
   let fileDownload: {controller: AbortController; ownsPresentation(): boolean} | null = null;
   let fileRuntimePresentation: (() => boolean) | null = null;
   let appShell: ReturnType<typeof createAppShellService> | null = null;
@@ -289,7 +289,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     context: () => ({epoch: runtime?.getSnapshot().epoch ?? null, launched: runtime?.getSnapshot().launched === true, iosWebKitTouch}),
     frames: {request: callback => window.requestAnimationFrame(callback), cancel: id => window.cancelAnimationFrame(id)},
     ports: {retryMusic: timeout => requiredRuntime().send('retry-music', {}, timeout),
-      cancelDownload: async () => {if (fileDownload?.ownsPresentation()) fileDownload.controller.abort(new DOMException('已取消下载', 'AbortError')); else if (updating) updateAbort?.abort(); else if (downloadingMusic) musicAbort?.abort(); else if (downloadingPackage || downloadingLanguage) launchAbort?.abort(new DOMException('已取消下载', 'AbortError')); else if (blockingDownload) await blockingDownload.cancel(); else launchAbort?.abort(new DOMException('已取消下载', 'AbortError'));},
+      cancelDownload: async () => {if (fileDownload?.ownsPresentation()) fileDownload.controller.abort(new DOMException('已取消下载', 'AbortError')); else if (updating) updateAbort?.abort(); else if (downloadingMusic || downloadingLanguage) optionalAbort?.abort(); else if (downloadingPackage) launchAbort?.abort(new DOMException('已取消下载', 'AbortError')); else if (blockingDownload) await blockingDownload.cancel(); else launchAbort?.abort(new DOMException('已取消下载', 'AbortError'));},
       playerStatus: feedback.playerStatus, toast: feedback.toast, noteGameDataTransfer: message => gameData.noteTransfer(message)},
   });
   const fetchResource = window.fetch.bind(window);
@@ -356,7 +356,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     scheduler: {requestFrame: callback => window.requestAnimationFrame(callback), cancelFrame: id => window.cancelAnimationFrame(id),
       setTimer: callback => window.setTimeout(callback, 0), clearTimer: id => window.clearTimeout(id)},
   });
-  const preparationNetwork = createPreparationNetwork({foreground: network, baseUrl, translate: t, fetchImpl: fetchResource});
+  const preparationNetwork = createPreparationNetwork({foreground: network, baseUrl, translate: t});
   const acquisition = createPackageAcquisition({metadata, baseUrl, getGameVersion: selectedVersion, translate: t, fetchImpl: fetchResource, network: preparationNetwork,
     testBuild,
     onOriginalMusicFailure: (game, reason) => feedback.toast(`${game} | ${t('transfer.localOggPartialFailed', {reason})}`),
@@ -366,7 +366,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
   const downloads = createGameDownloads({
     download: installPreview?.download ?? (async (job, options) => {
       const {game}=job, {onNetwork}=options;
-      const tracker = createNetworkActivityTracker({fetchImpl: fetchResource, onChange: onNetwork});
+      const tracker = createNetworkActivityTracker({fetchImpl: fetchResource, onChange: value => {onNetwork(value); transfer.networkSnapshot(value, 'installation');}});
       await installation.download(job,options,(input,init)=>tracker.resourceFetch(input,init,packageNetworkMetadata(game,input,baseUrl,t)));
       if (job.music!==undefined || job.languages!==undefined) {
         const target=settings.getSnapshot()?.gameId===game?settings:createGameSettingsModel({storage});
@@ -895,11 +895,11 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     const owner = requiredRuntime(), clickSettings = capturedSettings(product), controller = new AbortController();
     const linked = linkAbortSignals(controller.signal, externalSignal), signal = linked.signal;
     let directAttemptId: number | null = null;
-    launchAbort = controller; activeSettings = clickSettings; updateAbort = new AbortController(); musicAbort = new AbortController();
+    launchAbort = controller; activeSettings = clickSettings; updateAbort = new AbortController(); optionalAbort = new AbortController();
     startupError.close();
-    const cancellation = () => {if (launchAbort === controller) {transfer.setCancellation(updating ? t('package.cancelUpdate') : downloadingMusic ? t('music.cancelDownload') : downloadingPackage || downloadingLanguage ? t('package.cancelDownload') : blockingDownload?.label ?? null); publish({});}};
+    const cancellation = () => {if (launchAbort === controller) {transfer.setCancellation(updating ? t('package.cancelUpdate') : downloadingMusic ? t('music.cancelDownload') : downloadingPackage || downloadingLanguage ? t('package.cancelDownload') : blockingDownload?.label ?? null, (downloadingLanguage || downloadingMusic) && !updating); publish({});}};
     const input: GamePreparationInput & {runtime: RuntimeService; signal: AbortSignal} = {productId: product, settings: clickSettings, acquisition, baseUrl, translate: t,
-      signal, multiplayer, replayPath, updateSignal: updateAbort.signal, musicDownloadSignal: musicAbort.signal,
+      signal, multiplayer, replayPath, updateSignal: updateAbort.signal, optionalDownloadSignal: optionalAbort.signal,
       onUpdateActivity: value => {if (launchAbort === controller) {updating = value; cancellation();}},
       onMusicDownloadActivity: value => {if (launchAbort === controller) {downloadingMusic = value; cancellation();}},
       onAcquisitionActivity: value => {if (launchAbort === controller) {downloadingPackage = value; cancellation();}},
@@ -919,10 +919,14 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
             gameData.getSnapshot().attempt?.id === directAttemptId && error instanceof RuntimeWaitTimeoutError &&
             error.waitKind === 'ready') gameData.unlock(t('runtime.loadTimedOutImport'));
       },
-      finish({hideTransfer = false}: {hideTransfer?: boolean} = {}) {linked.dispose(); if (launchAbort === controller) {if (hideTransfer) transfer.hide(); launchAbort = null; updateAbort = null; musicAbort = null; updating = false; downloadingMusic = false; downloadingPackage = false; downloadingLanguage = false; transfer.setCancellation(null); publish({});}}};
+      finish({hideTransfer = false}: {hideTransfer?: boolean} = {}) {linked.dispose(); if (launchAbort === controller) {if (hideTransfer) transfer.hide(); launchAbort = null; updateAbort = null; optionalAbort = null; updating = false; downloadingMusic = false; downloadingPackage = false; downloadingLanguage = false; transfer.setCancellation(null); publish({});}}};
   }
-  async function configuredLaunch(product: ProductId, intent: {multiplayer?: MultiplayerPreparation; replayPath?: string; replayWorkspace?: boolean; signal?: AbortSignal; awaitFirstFrame?: boolean; throwErrors?: boolean; beforeStart?():Promise<'continue'|'reload'|'cancel'>; onStarted?(epoch: number): void} = {}) {
+  async function configuredLaunch(product: ProductId, intent: {skipOptional?: boolean; multiplayer?: MultiplayerPreparation; replayPath?: string; replayWorkspace?: boolean; signal?: AbortSignal; awaitFirstFrame?: boolean; throwErrors?: boolean; beforeStart?():Promise<'continue'|'reload'|'cancel'>; onStarted?(epoch: number): void} = {}) {
     const operation = preparationIntent(product, intent.multiplayer, intent.signal, intent.replayPath), {owner, clickSettings, controller} = operation;
+    if (intent.skipOptional) {
+      operation.input.settings = {...clickSettings, language: 'ja', music: 'none', musicPreference: 'none'};
+      optionalAbort?.abort();
+    }
     try {
       if (owner.getSnapshot().epoch !== null && !await owner.close({decide: closeDecision})) return;
       let prepared = await prepareGame({...operation.input, replayWorkspace: intent.replayWorkspace});
@@ -1064,7 +1068,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     const reason = errorText(error), owner = requiredRuntime();
     if (kind === 'check') {
       await finishFailedRoomOperation();
-      if (isGameDataAcquisitionFailure(error)) gameData.beginManual({reason, kind: 'install-only'});
+      if (isGameDataAcquisitionFailure(error)) recoverRoomInstallation(context);
       else startupError.show(error, t('multiplayer.checkGame'), true);
       feedback.status(t('multiplayer.checkGameFailed', {reason})); return; // Room owner emits the original 4000 ms check toast once.
     }
@@ -1072,7 +1076,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     if (!owner.getSnapshot().launched && cancelled) {await closeRoomPlayerWithoutSync(); feedback.status(t('runtime.downloadCancelled')); return;}
     if (!owner.getSnapshot().launched && isGameDataAcquisitionFailure(error)) {
       publish({roomLaunchStage: null}); feedback.playerStatus(t('runtime.missingResourcesPlayer'));
-      gameData.beginManual({reason, kind: 'launch'}); feedback.status(t('runtime.missingResourcesLauncher')); feedback.toast(reason); return;
+      await finishFailedRoomOperation(); showRoomInstallation(context); feedback.status(t('runtime.missingResourcesLauncher')); feedback.toast(reason); return;
     }
     if (snapshot.roomLaunchStage && snapshot.playerOpen) await finishFailedRoomOperation(); else publish({roomLaunchStage: null});
     feedback.status(reason); feedback.playerStatus(reason); feedback.toast(reason);
@@ -1175,7 +1179,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     return music !== 'none' || decisions.askConfirmation({message: t('music.noneLaunchWarning'), confirmText: t('music.startAnyway')});
   }
 
-  function launch(product: ProductId): Promise<void> {
+  function launch(product: ProductId, skipOptional = false): Promise<void> {
     if (launchPending) return launchPending;
     product = navigation?.syncSelectionFromRoute() ?? settings.getSnapshot()?.context.productId ?? product;
     let openedRevision: number | undefined;
@@ -1197,7 +1201,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
       if (missing) {
         publish({startupError: null}); feedback.status(t('package.needImport')); gameData.beginImportRequired(); return;
       }
-      if (!await confirmTouchInput('singleplayer') || !await confirmLaunchMusic()) return;
+      if (!await confirmTouchInput('singleplayer') || !skipOptional && !await confirmLaunchMusic()) return;
       // Main9560–9569 reads business selection again after each awaited UI
       // boundary. A first Host may have replaced the provisional game while
       // its warning/fullscreen request was pending; the raw URL stays intact.
@@ -1267,7 +1271,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
       let timeout: ReturnType<typeof setTimeout> | undefined;
       try {
         await configuredLaunch(launchedProduct, {
-          signal: intent.controller.signal,
+          skipOptional, signal: intent.controller.signal,
           async beforeStart() {
             ready();
             timeout = setTimeout(offerLocalLaunch, Math.max(0, deadline - performance.now()));
@@ -1363,7 +1367,48 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     markBoot: phase => (window as Window & {__eaglerBoot?: {mark(value: string): void}}).__eaglerBoot?.mark(phase),
     onSettled: () => {if (!runtime?.getSnapshot().launched && navigation && !navigation.hasSelection) navigation.syncSelectionFromRoute(); publish({metadataRevision: snapshot.metadataRevision + 1});},
   });
-  const roomPreparation = createRoomPreparation({acquisition, metadataReady: metadata.initialize, baseUrl, translate: t,
+  function showRoomInstallation(context: RoomOperationContext) {
+    const game = gameIdForProduct(context.product);
+    const job = {game, version: selectedVersion(game)};
+    publish({installationJob: job});
+    return job;
+  }
+  // The install sheet can import in place or queue a download before closing.
+  // Resume this room only after both owners release the selected installation.
+  function waitForRoomInstallation(context: RoomOperationContext) {
+    const job = showRoomInstallation(context);
+    return new Promise<void>((resolve, reject) => {
+      const finish = () => {
+        listeners.delete(check);
+        unsubscribe();
+        context.signal.removeEventListener('abort', check);
+        if (context.signal.aborted) {
+          if (snapshot.installationJob === job) publish({installationJob: null});
+          reject(context.signal.reason);
+        } else resolve();
+      };
+      const check = () => {
+        if (context.signal.aborted) return finish();
+        if (snapshot.installationJob === job) return;
+        const queue = downloads.getSnapshot();
+        if ([queue.active, ...queue.pending].some(item => item?.game === job.game && item.version === job.version)) return;
+        finish();
+      };
+      const unsubscribe = downloads.subscribe(check);
+      listeners.add(check);
+      context.signal.addEventListener('abort', check, {once: true});
+      check();
+    });
+  }
+  function recoverRoomInstallation(context: RoomOperationContext) {
+    const game = gameIdForProduct(context.product);
+    void waitForRoomInstallation(context).then(async () => {
+      if (!context.isCurrent()) return;
+      const installed = await acquisition.readCurrent(game, {gameVersion: selectedVersion(game)});
+      if (context.isCurrent() && installed.generation) roomSession?.service.retryPreparation();
+    }).catch(error => {if (context.isCurrent()) reportError(error);});
+  }
+  const roomPreparation = createRoomPreparation({acquisition, requestInstallation: waitForRoomInstallation, metadataReady: metadata.initialize, baseUrl, translate: t,
     activeWorker: () => appShellOwner.activeWorker(), network});
   roomSession = createRoomSession({document, window, storage, identity, sessions, memberId: multiplayerMemberId,
     publicRelayUrl: () => metadata.getSnapshot().siteManifest?.shared.netplayRelay ?? '',
@@ -1464,8 +1509,8 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
       if (preloaded && runtime?.getSnapshot().epoch === preloaded.epoch && !runtime.getSnapshot().launched && !runtime.getSnapshot().fileOperationBusy)
         runtime.cancel();
     },
-    preparationFailed(error) {if (isGameDataAcquisitionFailure(error)) gameData.beginManual({reason: errorText(error), kind: 'install-only'}); else feedback.toast(errorText(error), 4000);},
-    beginManualImport: () => gameData.beginManual(),
+    preparationFailed(error, context) {if (isGameDataAcquisitionFailure(error)) recoverRoomInstallation(context); else feedback.toast(errorText(error), 4000);},
+    beginManualImport: recoverRoomInstallation,
     beforePreparationRetry() {const attempt = gameData.getSnapshot().attempt; if (attempt?.manual && attempt.continuation?.kind === 'install-only') gameData.clear();},
     launch: launchRoom, checkGame: checkRoom, beforeRoleChange: prepareRoomRoleChange,
     canReuseRuntime: () => !roomLeaveTask && (titleNetwork.getSnapshot().open || runtime?.getSnapshot().roomReturnSupported === true && runtime.getSnapshot().runtimeVariant === 'multiplayer'), operationFailed: roomOperationFailed, isLaunched: () => !!roomLeaveTask || runtime?.getSnapshot().launched === true,

@@ -18,9 +18,13 @@ Cloudflare API 直连不稳定时，可在私有配置设置 `apiProxy` 为 HTTP
 
 默认验证从发布机串行直连解析到的 Cloudflare 地址，核对文件摘要并拒绝源站地址。需要独立出口时，可配置 `probeCommand` 程序及参数数组，通过标准输入接收 `paths`（路径到摘要的映射）和 `originAddresses`，验证后输出含 `verifiedFiles`、`edgeAddress` 的 JSON。验证出口与发布节点分别配置。`edgeProbeHost` 是用于资源路由探测的独立预览域名，`publicHost` 是玩家使用的主站域名。Worker 当前服务 `touhouonline.com`、`ritosa.cyou` 和 `online-preview.ritosa.cyou`，更换域名时同步维护 Worker 的入口校验。
 
-## 原版资源仅导入
+## 游戏资源下载策略
 
-同步器沿用 [`gameDataImportOnly` 契约](../../launcher/docs/SELF_HOSTING_REFERENCE.md#生成模式)。两份站点清单转为 `hosted`，字体字段从现有清单或 Package 的字体声明取得。游戏数据、PC-98 磁盘和音乐路径交给 Worker 拒绝，字体、语言包和程序文件继续提供。数据路径按当前描述文件计算，检查不依赖固定作品。
+同步器沿用 [`gameDataImportOnly` 契约](../../launcher/docs/SELF_HOSTING_REFERENCE.md#生成模式)。两份站点清单转为 `hosted`，默认原版资源仅导入，th01–th05 以逐作覆盖开放游戏数据、磁盘块和音乐下载。其余作品的原版路径由 Worker 拒绝，字体、语言包和程序文件继续提供。文件范围从当前描述文件计算。
+
+边缘发布按转换后的实际文件重算离线预缓存摘要，并生成独立的缓存代号。离线与在线安装使用同一份资源提供策略。
+
+浏览器刷新时向当前入口条件校验站点清单与下载目录，未变化返回 304，变化才读取正文。联网校验不跨镜像回退，离线时复用缓存。新正文单独缓存，不修改预缓存文件的摘要证明。
 
 站内 `assets/fonts/` 字体不进入外置库存，语言包从当前 Site Manifest 发现。资源长度或摘要不符时，候选源不参与发布。Ume Gothic 的实际文件名可带内容哈希，游戏内目标路径仍由 Package 决定。
 
@@ -28,7 +32,7 @@ Cloudflare API 直连不稳定时，可在私有配置设置 `apiProxy` 为 HTTP
 
 ## 发布与回退
 
-同步通过文件锁串行执行。文件以有界分块方式准备和上传；主站发布代在准备期间改变时中止并重试。发布后核对前端、程序、资源路由、语言包和原版资源阻断，失败时恢复上一活动版本。`published.json` 记录已验证的版本、内容身份和上一版本；公网 `/edge-release.json` 提供对应来源身份。
+同步通过文件锁串行执行。文件以有界分块方式准备和上传；主站发布代在准备期间改变时中止并重试。发布后核对前端、程序、资源路由、语言包、旧作数据与音乐的 CORS/Range，以及其余原版资源阻断，失败时恢复上一活动版本。`published.json` 记录已验证的版本、内容身份和上一版本；公网 `/edge-release.json` 提供对应来源身份。
 
 同版本同步核对活动 Worker 版本与 R2 对象库存，按发布时保存的 `r2Catalog` 补齐缺失或长度不符的对象。完整对象继续复用；修复文件核对 SHA-256 和上传摘要。Worker 版本发生偏移时重新发布，回退目标使用上次验证成功的版本。资源缓存故障回退到 R2，存储故障通过带 CORS 的 503 响应提供给浏览器。
 

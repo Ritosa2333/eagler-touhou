@@ -1368,6 +1368,10 @@ function preparationFixture({
   };
   const service = owner.createRoomPreparation({
     acquisition,
+    requestInstallation: async context => {
+      events.push(['sheet']);
+      if (!noCatalog) await acquisition.installPublished('th06', {addComponents: [], signal: context.signal});
+    },
     metadataReady: async () => {
       events.push(['metadata']);
     },
@@ -1486,6 +1490,7 @@ test('fresh development room installs declared DATA through canonical acquisitio
   });
   const service = owner.createRoomPreparation({
     acquisition,
+    requestInstallation: context => acquisition.acquire({productId: context.product, gameVersion: 'original', music: 'none', language: 'ja', signal: context.signal}),
     metadataReady: async () => {},
     baseUrl: 'https://launcher.invalid/',
     translate: (key) => key,
@@ -1569,15 +1574,15 @@ test('room preparation classifies install errors while preserving original cance
   const fixture = preparationFixture({ installed: false, installError: failure });
   await assert.rejects(
     fixture.service.prepare(fixture.context, fixture.report),
-    (error) => error.gameDataAcquisition === true && error.cause === failure,
+    (error) => error === failure,
   );
   const cancelled = { name: 'AbortError', message: 'cancel' };
   const aborted = preparationFixture({ installed: false, installError: cancelled });
   await assert.rejects(aborted.service.prepare(aborted.context, aborted.report), (error) => error === cancelled);
   const missing = preparationFixture({ installed: false, noCatalog: true });
-  await assert.rejects(missing.service.prepare(missing.context, missing.report), /package.releaseNotReadyNoLocal/);
+  await assert.rejects(missing.service.prepare(missing.context, missing.report), {name: 'AbortError'});
   assert.equal(
-    missing.events.some(([kind]) => kind === 'metadata'),
+    missing.events.some(([kind]) => kind === 'sheet'),
     true,
   );
   assert.equal(

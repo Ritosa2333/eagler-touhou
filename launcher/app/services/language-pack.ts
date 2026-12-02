@@ -108,6 +108,7 @@ export async function prepareLanguagePack({game, entry, baseUrl, signal, transla
   async function downloadArchive(remote: RemoteLanguagePackSource, mode: RequestCache) {
     try {return await download(remote, mode);}
     catch (error) {
+      checkPreparationAbort(signal);
       onProgress?.({stage: 'language', message: '', failure: {kind: 'language', label, reason: error instanceof Error ? error.message : String(error)}});
       throw error;
     }

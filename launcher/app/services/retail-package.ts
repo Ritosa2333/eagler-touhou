@@ -15,6 +15,7 @@ export async function convertRetailPackage(options: {
   fontTargets?: readonly string[];
   optionalFontTargets?: readonly string[];
   loadFont?(target: string): Promise<Blob | null>;
+  onDataProgress?(progress: {completed: number; total: number}): void;
   onTrack?(track: RetailTrack): void;
   onPackage?(value: RetailPackage, track: RetailTrack): Promise<void>;
   signal?: AbortSignal;

@@ -5,6 +5,36 @@ const safePath = path => typeof path === 'string' && path.length <= 240 &&
   /^\/(?:fonts\/(?:original-glyphs\.bin)|music\/catalog\.bin|resources\/(?:base|patched)\/[a-zA-Z0-9_./ -]+\.z)$/.test(path) &&
   path.split('/').slice(1).every(part => part && part !== '.' && part !== '..');
 
+export const storyResource = path => /^\/resources\/(?:base|patched)\/data\/(?:character\/[a-z]+\/stage\d+|system\/staffroll)\.dat\.z$/i.test(path);
+const hash = async bytes => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)),
+  byte => byte.toString(16).padStart(2, '0')).join('');
+
+// Compare the original game bytes. The user's font and the compressor used
+// to store a resource can differ between a retail import and a download node.
+export async function gameplayIdentity(paths, read) {
+  const entries = [];
+  for (const path of paths.filter(path => path.startsWith('/resources/') && !storyResource(path)).sort()) {
+    const packed = await read(path);
+    if (packed.byteLength < 5) throw Error('Invalid TH075 compressed resource: ' + path);
+    const size = new DataView(packed.buffer, packed.byteOffset, 4).getUint32(0, true);
+    if (!size || size > 128 * 1024 * 1024) throw Error('Invalid TH075 resource length: ' + path);
+    const raw = new Uint8Array(size);
+    const reader = new Blob([packed.subarray(4)]).stream().pipeThrough(new DecompressionStream('deflate')).getReader();
+    let offset = 0;
+    try {
+      for (;;) {
+        const {done, value} = await reader.read();
+        if (done) break;
+        if (offset + value.length > size) throw Error('Oversized TH075 resource: ' + path);
+        raw.set(value, offset); offset += value.length;
+      }
+    } finally {await reader.cancel().catch(() => {}); reader.releaseLock();}
+    if (offset !== size) throw Error('Truncated TH075 resource: ' + path);
+    entries.push([path, await hash(raw)]);
+  }
+  return 'eagler-touhou/th075-netplay/1:' + await hash(new TextEncoder().encode(JSON.stringify(entries)));
+}
+
 export function parseContentBundle(buffer) {
   // The Launcher supplies this object from its own Window realm.
   if (Object.prototype.toString.call(buffer) !== '[object ArrayBuffer]' || buffer.byteLength < 12 || buffer.byteLength > 512*1024*1024) throw Error('Invalid TH075 DATA size');
