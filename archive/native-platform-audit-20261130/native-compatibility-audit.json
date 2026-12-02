@@ -36553,16 +36553,41 @@
     }
   },
   "nativeTh10AnmWidth": {
-    "scope": "ANM resource loading, script execution, allocation and teardown components using the independent two-chunk fixture. Metadata-only texture adapter. Not a complete x64 game build or a pixel-rendering qualification. Real ANM resource, Linux and full affected game regressions remain pending.",
+    "scope": "th10 and th10-mp ANM host-width migration. Windows 32/64 and Linux 64 ANM components, complete Windows 32 normal replay entry and rebuilt Web normal/multiplayer paths. Full native 64-bit games and current Windows native multiplayer entry remain unqualified.",
     "evidence": "native-th10-anm-width-evidence.zip",
-    "sha256": "4be74acf9c0ff984cde867d0177aad1a60d57d45ae6bece1490a0c11dc91e7b1",
-    "bytes": 65400,
-    "members": 25,
-    "normalAndMultiplayer": true,
-    "windows32BaselineAndCurrent64ComponentsPassed": true,
-    "canonicalTraceRowsPerVariant": 720,
-    "realResourcesPassed": false,
-    "linuxPassed": false,
-    "fullGamePassed": false
+    "sha256": "12ae7295bff1bc9b6505a791eeda9f0db0135764c3ba3cdc22283ba12601c9c6",
+    "bytes": 8568611,
+    "members": 148,
+    "componentPlatforms": [
+      "Windows x86 baseline",
+      "Windows x86 current",
+      "Windows x64 current",
+      "Linux x64 current"
+    ],
+    "normalAndMultiplayerComponents": true,
+    "realResourceScripts": 206,
+    "framesPerScript": 120,
+    "realResourceFramesPerModeAndVariant": 24720,
+    "fixtureFramesPerModeAndVariant": 720,
+    "nativeWindowsNormalReplayRows": {
+      "extra": 39114,
+      "lunatic": 84960,
+      "demo2": 7057
+    },
+    "nativeWindowsNormalExtraComplete": true,
+    "nativeWindowsNormalLunaticBaselineEqual": true,
+    "nativeWindowsNormalDemo2ExistingScoreGap": 30,
+    "webNormalSelectedFramesPerEnvironment": 39112,
+    "originalGoldenFramesPerEnvironment": 39111,
+    "webMultiplayerReplayFramesPerVariantAndEnvironment": 2499,
+    "fullGameNative64Passed": false,
+    "fullGameNativeMultiplayerCurrentPassed": false,
+    "remainingRuntimeHeaderAssertionFailures": 99,
+    "remainingRuntimeHeaderFiles": 38,
+    "buildCache": {
+      "externalObjectCount": 277,
+      "sourceObjectDirectoryExists": false
+    },
+    "pixelEquivalenceAllSamplesPassed": false
   }
 }
