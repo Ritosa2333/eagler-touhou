@@ -17,7 +17,7 @@ float pop_float(EclStack& s){u32 b;EclValueType t;if(!s.pop(b,t))__builtin_trap(
 void push_integer(EclStack& s,i32 v){s.push(EclValueType::Integer,u32(v));}
 void push_float(EclStack& s,float v){s.push(EclValueType::Float,float_bits(v));}
 template<class T>T& destination(T* p){if(!p)__builtin_trap();return *p;}
-const EclInstruction* advance(const EclInstruction* p,u32 n){return reinterpret_cast<const EclInstruction*>(reinterpret_cast<const u8*>(p)+n);}
+const EclInstruction* advance(const EclInstruction* p,u32 n){return reinterpret_cast<const EclInstruction*>(reinterpret_cast<const u8*>(p)+signed_bits(n));}
 float normalize(float value){constexpr double pi=3.1415927410125732421875,tau=6.283185482025146484375;u32 loops=0;while(value>pi){value=float(double(value)-tau);if(loops++>32)break;}while(value<-pi){value=float(double(value)+tau);if(loops++>32)break;}return value;}
 void diagnostic(EclContext& context,EclServices& services){
     const char* cursor=reinterpret_cast<const char*>(context.instruction)+20;u32 index=1,descriptor=0;
@@ -44,7 +44,7 @@ i32 EclContext::update(float elapsed,EclServices& services){
             switch(op){
             case Op::Nop:break;
             case Op::Delete:instruction=nullptr;return -1;
-            case Op::Return:{stack.leave_frame();if(!stack.top){instruction=nullptr;return -1;}u32 b;if(stack.pop_raw(b))instruction=reinterpret_cast<const EclInstruction*>(uintptr_t(b));if(stack.pop_raw(b))time=float_bits(b);if(!instruction)return -1;break;}
+            case Op::Return:{stack.leave_frame();if(!stack.top){instruction=nullptr;return -1;}u32 b;if(stack.pop_raw(b))instruction=b?reinterpret_cast<const EclInstruction*>(owner->program->resolve(b,sizeof(EclInstruction))):nullptr;if(stack.pop_raw(b))time=float_bits(b);if(!instruction)return -1;break;}
             case Op::Call:if(call_subroutine(*this,*this,0,services))return -1;continue;
             case Op::Jump:case Op::JumpIfZero:case Op::JumpIfNonzero:{const bool jump=op==Op::Jump?true:(pop_integer(stack)==0)==(op==Op::JumpIfZero);if(jump){time=float(instruction->argument<i32>(1));instruction=advance(instruction,instruction->argument());continue;}break;}
             case Op::Spawn:owner->spawn_thread(-1,0,services);break;
