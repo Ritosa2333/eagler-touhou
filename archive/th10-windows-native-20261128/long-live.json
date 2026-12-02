@@ -1,0 +1,107 @@
+{
+  "workBudgetMs": 16.67,
+  "measurement": "Native display-loop active work after the observer returns to the room",
+  "runs": [
+    {
+      "mode": "rollback",
+      "candidateSha256": "89ba9806c41a7ed8a3c141b3156e1884f8bf1251e45624e9e0dc2efa052fabbe",
+      "exitCodes": [
+        0,
+        0,
+        0
+      ],
+      "settings": {
+        "difficulty": 0,
+        "adonisMode": 0,
+        "inputDelay": 0,
+        "inputDelayAuto": false,
+        "challengeMode": false,
+        "challengeKeepBullets": false
+      },
+      "route": "rtc",
+      "playerProfiles": [
+        {
+          "confirmedFrontierAtViewerExit": 1320,
+          "confirmedFrontierAfterRun": 2760,
+          "firstMeasuredCursor": 1321,
+          "lastMeasuredCursor": 2760,
+          "activeDisplaySamples": 1439,
+          "p95Ms": 7.0068,
+          "p99Ms": 8.1665,
+          "maxMs": 16.1564,
+          "atOrAboveBudget": 0,
+          "longestOverBudgetRun": 0
+        },
+        {
+          "confirmedFrontierAtViewerExit": 1320,
+          "confirmedFrontierAfterRun": 2760,
+          "firstMeasuredCursor": 1321,
+          "lastMeasuredCursor": 2760,
+          "activeDisplaySamples": 1440,
+          "p95Ms": 6.5762,
+          "p99Ms": 8.1535,
+          "maxMs": 14.5975,
+          "atOrAboveBudget": 0,
+          "longestOverBudgetRun": 0
+        }
+      ]
+    },
+    {
+      "mode": "delay",
+      "candidateSha256": "89ba9806c41a7ed8a3c141b3156e1884f8bf1251e45624e9e0dc2efa052fabbe",
+      "exitCodes": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "settings": {
+        "difficulty": 2,
+        "adonisMode": 1,
+        "inputDelay": 2,
+        "inputDelayAuto": false,
+        "challengeMode": true,
+        "challengeKeepBullets": true
+      },
+      "route": "rtc",
+      "playerProfiles": [
+        {
+          "confirmedFrontierAtViewerExit": 1440,
+          "confirmedFrontierAfterRun": 2880,
+          "firstMeasuredCursor": 1441,
+          "lastMeasuredCursor": 2880,
+          "activeDisplaySamples": 1440,
+          "p95Ms": 5.6898,
+          "p99Ms": 8.4336,
+          "maxMs": 10.7528,
+          "atOrAboveBudget": 0,
+          "longestOverBudgetRun": 0
+        },
+        {
+          "confirmedFrontierAtViewerExit": 1440,
+          "confirmedFrontierAfterRun": 2880,
+          "firstMeasuredCursor": 1441,
+          "lastMeasuredCursor": 2880,
+          "activeDisplaySamples": 1440,
+          "p95Ms": 6.988,
+          "p99Ms": 8.3682,
+          "maxMs": 11.2038,
+          "atOrAboveBudget": 0,
+          "longestOverBudgetRun": 0
+        },
+        {
+          "confirmedFrontierAtViewerExit": 1440,
+          "confirmedFrontierAfterRun": 2880,
+          "firstMeasuredCursor": 1441,
+          "lastMeasuredCursor": 2880,
+          "activeDisplaySamples": 1440,
+          "p95Ms": 7.2923,
+          "p99Ms": 9.0975,
+          "maxMs": 11.2979,
+          "atOrAboveBudget": 0,
+          "longestOverBudgetRun": 0
+        }
+      ]
+    }
+  ]
+}

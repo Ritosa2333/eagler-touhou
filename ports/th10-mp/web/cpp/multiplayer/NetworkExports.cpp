@@ -104,6 +104,8 @@ const u32* multiplayer_spectator_status(browser::Application* app){
     const auto& runtime=app->state.netplay_runtime;
     words[1]=runtime.Spectator();words[2]=runtime.SpectatorRetired();
     words[3]=u32(runtime.SpectatorBacklog());
+#ifndef TH10_NATIVE_ROOM
     words[4]=runtime.Transport().HasSpectators();
+#endif
     words[5]=runtime.NetworkEnabled();words[6]=runtime.Generation();return words;
 }

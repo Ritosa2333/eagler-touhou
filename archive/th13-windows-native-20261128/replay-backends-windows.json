@@ -1,0 +1,172 @@
+{
+  "candidateSha256": "a96dd314e7b376aac4015a628838f6dd82e7a554245f149b841d3961b9594a3b",
+  "budgetNs": 16670000,
+  "pacedAuditWindows": [
+    {
+      "stage": 1,
+      "first": 13055,
+      "last": 13444
+    },
+    {
+      "stage": 2,
+      "first": 20055,
+      "last": 20594
+    }
+  ],
+  "cases": {
+    "opengl": {
+      "exitCode": 0,
+      "renderer": "ANGLE (Intel, Intel(R) RaptorLake-S Mobile Graphics Controller, OpenGL 4.5.0 - Build 31.0.101.5445)",
+      "observedBackend": "OpenGL",
+      "requestedBackend": "OpenGL",
+      "framesConsumed": 23073,
+      "windows": [
+        {
+          "stage": 1,
+          "firstFrame": 13055,
+          "lastFrame": 13444,
+          "samples": 390,
+          "framesPerSecond": 60.00017244265499,
+          "atOrAboveBudget": 0,
+          "longestConsecutiveAtOrAboveBudget": 0,
+          "p99Ns": 8476500,
+          "maxNs": 9279800,
+          "presentP99Ns": 2781700,
+          "presentMaxNs": 3233000
+        },
+        {
+          "stage": 2,
+          "firstFrame": 20055,
+          "lastFrame": 20594,
+          "samples": 540,
+          "framesPerSecond": 59.999997551020506,
+          "atOrAboveBudget": 0,
+          "longestConsecutiveAtOrAboveBudget": 0,
+          "p99Ns": 8745700,
+          "maxNs": 8972500,
+          "presentP99Ns": 2666200,
+          "presentMaxNs": 3385100
+        }
+      ]
+    },
+    "d3d11": {
+      "exitCode": 0,
+      "renderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x0000A78B) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.5445)",
+      "observedBackend": "Direct3D11",
+      "requestedBackend": "Direct3D11",
+      "framesConsumed": 23073,
+      "windows": [
+        {
+          "stage": 1,
+          "firstFrame": 13055,
+          "lastFrame": 13444,
+          "samples": 390,
+          "framesPerSecond": 59.99999383033482,
+          "atOrAboveBudget": 0,
+          "longestConsecutiveAtOrAboveBudget": 0,
+          "p99Ns": 6304300,
+          "maxNs": 6531100,
+          "presentP99Ns": 1491400,
+          "presentMaxNs": 2278000
+        },
+        {
+          "stage": 2,
+          "firstFrame": 20055,
+          "lastFrame": 20594,
+          "samples": 540,
+          "framesPerSecond": 60.000001558441596,
+          "atOrAboveBudget": 0,
+          "longestConsecutiveAtOrAboveBudget": 0,
+          "p99Ns": 7084100,
+          "maxNs": 7407700,
+          "presentP99Ns": 1557700,
+          "presentMaxNs": 2379700
+        }
+      ]
+    },
+    "opengl-repeat": {
+      "exitCode": 0,
+      "renderer": "ANGLE (Intel, Intel(R) RaptorLake-S Mobile Graphics Controller, OpenGL 4.5.0 - Build 31.0.101.5445)",
+      "observedBackend": "OpenGL",
+      "requestedBackend": "OpenGL",
+      "framesConsumed": 23073,
+      "windows": [
+        {
+          "stage": 1,
+          "firstFrame": 13055,
+          "lastFrame": 13444,
+          "samples": 359,
+          "framesPerSecond": 59.96271028490889,
+          "atOrAboveBudget": 31,
+          "longestConsecutiveAtOrAboveBudget": 6,
+          "p99Ns": 51615700,
+          "maxNs": 96561600,
+          "presentP99Ns": 43579100,
+          "presentMaxNs": 91134800
+        },
+        {
+          "stage": 2,
+          "firstFrame": 20055,
+          "lastFrame": 20594,
+          "samples": 540,
+          "framesPerSecond": 59.999986864566885,
+          "atOrAboveBudget": 1,
+          "longestConsecutiveAtOrAboveBudget": 1,
+          "p99Ns": 8201100,
+          "maxNs": 18228300,
+          "presentP99Ns": 6149100,
+          "presentMaxNs": 13856100
+        }
+      ]
+    },
+    "d3d11-repeat": {
+      "exitCode": 0,
+      "renderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x0000A78B) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.5445)",
+      "observedBackend": "Direct3D11",
+      "requestedBackend": "Direct3D11",
+      "framesConsumed": 23073,
+      "windows": [
+        {
+          "stage": 1,
+          "firstFrame": 13055,
+          "lastFrame": 13444,
+          "samples": 390,
+          "framesPerSecond": 60.00000123393319,
+          "atOrAboveBudget": 0,
+          "longestConsecutiveAtOrAboveBudget": 0,
+          "p99Ns": 6434400,
+          "maxNs": 7458900,
+          "presentP99Ns": 1764100,
+          "presentMaxNs": 1782900
+        },
+        {
+          "stage": 2,
+          "firstFrame": 20055,
+          "lastFrame": 20594,
+          "samples": 540,
+          "framesPerSecond": 60.00000222634517,
+          "atOrAboveBudget": 3,
+          "longestConsecutiveAtOrAboveBudget": 1,
+          "p99Ns": 13349700,
+          "maxNs": 22477900,
+          "presentP99Ns": 9667100,
+          "presentMaxNs": 18495400
+        }
+      ]
+    }
+  },
+  "byBackend": {
+    "Direct3D11": {
+      "samples": 1860,
+      "atOrAboveBudget": 3,
+      "highestWindowP99Ns": 13349700,
+      "longestConsecutiveAtOrAboveBudget": 1
+    },
+    "OpenGL": {
+      "samples": 1829,
+      "atOrAboveBudget": 32,
+      "highestWindowP99Ns": 51615700,
+      "longestConsecutiveAtOrAboveBudget": 6
+    }
+  }
+}

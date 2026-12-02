@@ -1,0 +1,26 @@
+[
+  {
+    "name": "normal",
+    "hasSAB": false,
+    "heapKind": "ArrayBuffer",
+    "requests": [
+      {
+        "file": "th14-sdl-single.wasm",
+        "status": 200
+      }
+    ],
+    "workers": []
+  },
+  {
+    "name": "multiplayer",
+    "hasSAB": false,
+    "heapKind": "ArrayBuffer",
+    "requests": [
+      {
+        "file": "th14-sdl-single.wasm",
+        "status": 200
+      }
+    ],
+    "workers": []
+  }
+]

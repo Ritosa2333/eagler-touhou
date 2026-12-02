@@ -78,7 +78,9 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 /*----------------------------------------------------------------------------
 *----------------------------------------------------------------------------*/
-#ifdef __GNUC_STDC_INLINE__
+#if defined(_WIN32) && !defined(__SIZEOF_INT128__)
+#define INLINE static inline
+#elif defined(__GNUC_STDC_INLINE__)
 #define INLINE inline
 #else
 #define INLINE extern inline
@@ -87,7 +89,9 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 /*----------------------------------------------------------------------------
 *----------------------------------------------------------------------------*/
 #define SOFTFLOAT_BUILTIN_CLZ 1
+#ifdef __SIZEOF_INT128__
 #define SOFTFLOAT_INTRINSIC_INT128 1
+#endif
 /**** start inlining opts-GCC.h ****/
 
 /*============================================================================
@@ -1790,7 +1794,6 @@ struct uint128
 #endif
 
 #ifndef softfloat_shiftRightJam128Extra
-#define softfloat_shiftRightJam128Extra softfloat_shiftRightJam128Extra
 /*----------------------------------------------------------------------------
 | Shifts the 192 bits formed by concatenating 'a64', 'a0', and 'extra' right
 | by 64 _plus_ the number of bits given in 'dist', which must not be zero.
@@ -1814,7 +1817,6 @@ struct uint128_extra
 #endif
 
 #ifndef softfloat_shiftRightJam256M
-#define softfloat_shiftRightJam256M softfloat_shiftRightJam256M
 /*----------------------------------------------------------------------------
 | Shifts the 256-bit unsigned integer pointed to by 'aPtr' right by the number
 | of bits given in 'dist', which must not be zero.  If any nonzero bits are
@@ -1911,6 +1913,7 @@ void
 | Returns the 128-bit product of 'a', 'b', and 2^32.
 *----------------------------------------------------------------------------*/
 #if defined INLINE_LEVEL && (3 <= INLINE_LEVEL)
+#define softfloat_mul64ByShifted32To128 softfloat_mul64ByShifted32To128
 INLINE struct uint128 softfloat_mul64ByShifted32To128( uint64_t a, uint32_t b )
 {
     uint_fast64_t mid;
@@ -1939,6 +1942,7 @@ struct uint128 softfloat_mul64To128( uint64_t a, uint64_t b );
 | bits are discarded.
 *----------------------------------------------------------------------------*/
 #if defined INLINE_LEVEL && (4 <= INLINE_LEVEL)
+#define softfloat_mul128By32 softfloat_mul128By32
 INLINE
 struct uint128 softfloat_mul128By32( uint64_t a64, uint64_t a0, uint32_t b )
 {

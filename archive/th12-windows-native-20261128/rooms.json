@@ -1,0 +1,123 @@
+{
+  "schema": "eagler-touhou/windows-native-room/1",
+  "date": "2026-11-28",
+  "product": "th12mp",
+  "graphics": "ANGLE D3D11",
+  "cases": [
+    {
+      "candidateSha256": "8e5f653aded51163148c444bb6de70e152320fcdd7b5c1f8e54b4cb0cf9a8ba8",
+      "session": 1,
+      "route": "Local room RTC",
+      "mode": "Rollback",
+      "players": [
+        1680,
+        1680
+      ],
+      "viewer": 1238,
+      "viewerPausedAt": 240,
+      "viewerReturned": true,
+      "playersAdvancedAfterViewerExit": [
+        180,
+        180
+      ],
+      "hostReturnedAfterGuestExit": true,
+      "exitCodes": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "candidateSha256": "8e5f653aded51163148c444bb6de70e152320fcdd7b5c1f8e54b4cb0cf9a8ba8",
+      "session": 1,
+      "route": "Local room RTC",
+      "mode": "Hybrid",
+      "players": [
+        1620,
+        1620
+      ],
+      "viewer": 1352,
+      "viewerPausedAt": 780,
+      "viewerReturned": true,
+      "playersAdvancedAfterViewerExit": [
+        180,
+        180
+      ],
+      "hostReturnedAfterGuestExit": true,
+      "exitCodes": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "candidateSha256": "4d9e2a28cd8c2c57ee0061f2d9317dbbdf635c576bdd1a1e080471c7e99f353d",
+      "session": 1,
+      "route": "Local room RTC",
+      "mode": "Hybrid",
+      "players": [
+        1680,
+        1680
+      ],
+      "viewer": 1430,
+      "viewerPausedAt": 420,
+      "viewerReturned": true,
+      "playersAdvancedAfterViewerExit": [
+        180,
+        180
+      ],
+      "hostReturnedAfterGuestExit": true,
+      "exitCodes": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "candidateSha256": "5c49961c92fece48fcf8f73649d27de0df88f8ccee6cef9f03600751715f1e41",
+      "session": 1,
+      "route": "Local room RTC",
+      "mode": "Rollback",
+      "players": [
+        1680,
+        1680
+      ],
+      "viewer": 1294,
+      "viewerPausedAt": 240,
+      "viewerReturned": true,
+      "playersAdvancedAfterViewerExit": [
+        180,
+        180
+      ],
+      "hostReturnedAfterGuestExit": true,
+      "exitCodes": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "candidateSha256": "5c49961c92fece48fcf8f73649d27de0df88f8ccee6cef9f03600751715f1e41",
+      "session": 1,
+      "route": "Local room RTC",
+      "mode": "Hybrid",
+      "players": [
+        1680,
+        1680
+      ],
+      "viewer": 1433,
+      "viewerPausedAt": 780,
+      "viewerReturned": true,
+      "playersAdvancedAfterViewerExit": [
+        180,
+        180
+      ],
+      "hostReturnedAfterGuestExit": true,
+      "exitCodes": [
+        0,
+        0,
+        0
+      ]
+    }
+  ]
+}

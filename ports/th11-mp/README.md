@@ -1,14 +1,14 @@
-# 東方地霊殿 TH11 多人版
+# 東方地霊殿 th11 多人版
 
-本目录包含 TH11 多人构建与多人浏览器 Runtime 代码。该变体关闭 thprac、开启 thcrap，并与普通版分开输出。
+本目录包含 th11 多人构建与多人浏览器 Runtime 代码。该变体关闭 thprac、开启 thcrap，并与普通版分开输出。
 
-**适配明细：** [本游戏适配表](./ADAPTATION.md) · [全项目适配总览与分类](../../docs/adaptation/README.md)
+**适配明细：** [本游戏适配表](./ADAPTATION.md) | [全项目适配总览与分类](../../docs/adaptation/README.md)
 
 ## 构建
 
 `portable/build.mjs --multiplayer`。
 
-快速步骤和源码布局见[开发指南](docs/DEVELOPMENT.md)。源码编译后，由仓库根目录发布流程组装启动器包。
+快速步骤、源码布局和[原生构建](docs/DEVELOPMENT.md#原生构建)见开发指南。源码编译后，由仓库根目录发布流程组装启动器包。
 
 ## 资源
 

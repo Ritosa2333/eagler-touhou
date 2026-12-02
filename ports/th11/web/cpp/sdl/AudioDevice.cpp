@@ -4,10 +4,22 @@
 #define MA_NO_FLAC
 #define MA_NO_ENCODING
 #define MA_NO_THREADING
+#if defined(_WIN32) && !defined(__EMSCRIPTEN__)
+#include <cstdint>
+// stb_vorbis changes this macro internally; Windows headers need its original value.
+#pragma push_macro("__forceinline")
+#endif
 #include "../../../portable/sdl/third_party/stb_vorbis.h"
+#if defined(_WIN32) && !defined(__EMSCRIPTEN__)
+#pragma pop_macro("__forceinline")
+#endif
+#undef L
+#undef C
+#undef R
 #define MINIAUDIO_IMPLEMENTATION
 #include "../../../portable/sdl/third_party/miniaudio.h"
 #include "AudioDevice.hpp"
+#include "HostPaths.hpp"
 #include "../game/MusicCatalog.hpp"
 #include <cmath>
 #include <algorithm>
@@ -22,7 +34,14 @@ u16 short_word(const u8* p){u16 v;std::memcpy(&v,p,2);return v;}
 float volume(i32 db){return std::pow(10.f,float(db)/2000.f);}
 }
 struct AudioDevice::Impl {
-    struct Voice {ma_decoder decoder{};ma_sound sound{};bool decoded=false,attached=false;~Voice(){web_sfx::erase(&sound);if(attached)ma_sound_uninit(&sound);if(decoded)ma_decoder_uninit(&decoder);}};
+    struct Voice {
+        ma_decoder decoder{};ma_sound sound{};
+#ifndef __EMSCRIPTEN__
+        std::unique_ptr<void,decltype(&SDL_free)> encoded{nullptr,SDL_free};
+#endif
+        bool decoded=false,attached=false;
+        ~Voice(){web_sfx::erase(&sound);if(attached)ma_sound_uninit(&sound);if(decoded)ma_decoder_uninit(&decoder);}
+    };
     ma_engine engine{};SDL_AudioStream* stream=nullptr;bool engine_ready=false,ready=false,suspended=false,refill=true,music_paused=false;
     std::array<std::unique_ptr<Voice>,56> sounds;std::array<std::vector<u8>,46> samples;std::unique_ptr<Voice> music;
     std::vector<u8> formats;i32 track=-1,pending_track=-1,fade=0,fade_total=0;ma_uint64 pending_frames=0;bool music_retry=false;mutable u32 stats[9]{};
@@ -62,17 +81,33 @@ bool AudioDevice::music(i32 track){
     for(u32 n=0;n+52<=a.formats.size();n+=52)if(std::strncmp(reinterpret_cast<const char*>(a.formats.data()+n),filename.c_str(),16)==0){format=a.formats.data()+n;break;}
     if(!format){error="Music layout entry not found";return false;}
     if(a.track==track&&a.music){a.fade=0;a.music_paused=false;ma_sound_seek_to_pcm_frame(&a.music->sound,0);ma_sound_set_volume(&a.music->sound,music_enabled?volume(SoundEffects::adjusted_volume(0,music_volume,true)):0.f);ma_sound_start(&a.music->sound);return true;}
-    auto next=std::make_unique<Impl::Voice>();const auto path=std::string("/music/")+stem+".ogg";const u32 rate=word(format+36),align=short_word(format+44),channels=short_word(format+34),total=word(format+28),intro=word(format+24);
+    auto next=std::make_unique<Impl::Voice>();const auto path=sdl_host_path((std::string("/music/")+stem+".ogg").c_str());const u32 rate=word(format+36),align=short_word(format+44),channels=short_word(format+34),total=word(format+28),intro=word(format+24);
     if(!align||!rate||!channels||intro>=total){error="Invalid music loop";return false;}
     // Match TH08/TH10's progressive OGG contract: missing music is silence,
     // not a fatal game error. Only the resource-write notification retries it.
-    if(auto* file=std::fopen(path.c_str(),"rb"))std::fclose(file);
-    else if(errno==ENOENT){
+#ifdef __EMSCRIPTEN__
+    auto* file=std::fopen(path.c_str(),"rb");
+    const bool missing=!file&&errno==ENOENT;
+    if(file)std::fclose(file);
+#else
+    const bool missing=!SDL_GetPathInfo(path.c_str(),nullptr);
+#endif
+    if(missing){
         a.music.reset();a.track=track;a.pending_track=track;a.pending_frames=0;
         a.music_retry=false;a.fade=0;a.music_paused=false;error.clear();return true;
     }
     auto config=ma_decoder_config_init(ma_format_f32,channels,rate);
-    if(ma_decoder_init_file(path.c_str(),&config,&next->decoder)!=MA_SUCCESS){error="Unable to decode "+path;return false;}next->decoded=true;
+#ifdef __EMSCRIPTEN__
+    const auto decoded=ma_decoder_init_file(path.c_str(),&config,&next->decoder);
+#else
+    // The wide VFS fallback uses Vorbis push mode, which has no length or
+    // looping support. SDL opens the UTF-8 path and the memory backend can seek.
+    size_t bytes=0;
+    next->encoded.reset(SDL_LoadFile(path.c_str(),&bytes));
+    const auto decoded=next->encoded&&bytes<=32u*1024u*1024u?
+        ma_decoder_init_memory(next->encoded.get(),bytes,&config,&next->decoder):MA_INVALID_FILE;
+#endif
+    if(decoded!=MA_SUCCESS){error="Unable to decode "+path;return false;}next->decoded=true;
     ma_uint64 length=0;if(ma_decoder_get_length_in_pcm_frames(&next->decoder,&length)!=MA_SUCCESS||length!=total/align){error="Music PCM frame count differs from original: "+path;return false;}
     ma_data_source_set_loop_point_in_pcm_frames(&next->decoder,intro/align,total/align);
     if(!a.attach(*next)){error="Unable to attach music voice";return false;}ma_sound_set_looping(&next->sound,MA_TRUE);ma_sound_set_volume(&next->sound,music_enabled?volume(SoundEffects::adjusted_volume(0,music_volume,true)):0.f);

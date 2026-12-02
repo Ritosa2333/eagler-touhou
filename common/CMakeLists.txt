@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.20)
 project(eagler-common VERSION 0.16.0 LANGUAGES CXX)
 
 # Purple THPrac tools are source-level and opt-in. No ImGui/SDL dependency is
-# introduced into netplay or standalone non-UI users.
+# introduced by this header-only target.
 add_library(eagler_common_thprac INTERFACE)
 add_library(eagler::thprac ALIAS eagler_common_thprac)
 target_include_directories(eagler_common_thprac INTERFACE
@@ -63,6 +63,46 @@ target_link_libraries(eagler_common_browser_peer_transport INTERFACE
 option(EAGLER_COMMON_NATIVE_WEBRTC "Build the native WebRTC peer transport" OFF)
 option(EAGLER_COMMON_NATIVE_ROOM "Build native signaling for the shared room service" OFF)
 option(EAGLER_COMMON_NATIVE_UDP "Build the native UDP peer transport independently" OFF)
+option(EAGLER_COMMON_NATIVE_HTTP "Build the native HTTP adapter independently" OFF)
+option(EAGLER_COMMON_NATIVE_RUNTIME "Build installed native Runtime identity checks" OFF)
+
+if(EAGLER_COMMON_NATIVE_RUNTIME)
+    if(NOT TARGET SDL3::SDL3)
+        find_package(SDL3 3.2 CONFIG REQUIRED)
+    endif()
+    if(NOT TARGET nlohmann_json::nlohmann_json)
+        find_package(nlohmann_json CONFIG REQUIRED)
+    endif()
+    if(NOT TARGET OpenSSL::Crypto)
+        find_package(OpenSSL REQUIRED COMPONENTS Crypto)
+    endif()
+    add_library(eagler_common_native_runtime STATIC src/io/NativeRuntime.cpp)
+    add_library(eagler::native_runtime ALIAS eagler_common_native_runtime)
+    target_include_directories(eagler_common_native_runtime PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/include")
+    include(cmake/NativeCompiler.cmake)
+    eagler_configure_native_compiler(eagler_common_native_runtime)
+    target_link_libraries(eagler_common_native_runtime PRIVATE SDL3::SDL3 nlohmann_json::nlohmann_json OpenSSL::Crypto)
+endif()
+
+if(EAGLER_COMMON_NATIVE_ROOM AND NOT EAGLER_COMMON_NATIVE_WEBRTC)
+    message(FATAL_ERROR "EAGLER_COMMON_NATIVE_ROOM requires EAGLER_COMMON_NATIVE_WEBRTC")
+endif()
+
+if(EAGLER_COMMON_NATIVE_HTTP OR (EAGLER_COMMON_NATIVE_WEBRTC AND EAGLER_COMMON_NATIVE_ROOM))
+    find_package(CURL 8.12 REQUIRED COMPONENTS HTTPS threadsafe)
+    add_library(eagler_common_native_http STATIC src/netplay/NativeHttp.cpp)
+    add_library(eagler::native_http ALIAS eagler_common_native_http)
+    target_compile_features(eagler_common_native_http PUBLIC cxx_std_17)
+    target_include_directories(eagler_common_native_http PUBLIC "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>")
+    target_link_libraries(eagler_common_native_http PRIVATE CURL::libcurl)
+    if(WIN32)
+        target_link_libraries(eagler_common_native_http PRIVATE winhttp)
+    endif()
+    configure_file(third_party/curl/COPYING "licenses/LICENSE-curl.txt" COPYONLY)
+    set_property(TARGET eagler_common_native_http PROPERTY EAGLER_NATIVE_RUNTIME_FILES
+        "${CMAKE_CURRENT_BINARY_DIR}/licenses/LICENSE-curl.txt")
+endif()
+
 if(EAGLER_COMMON_NATIVE_UDP OR (EAGLER_COMMON_NATIVE_WEBRTC AND EAGLER_COMMON_NATIVE_ROOM))
     include(FetchContent)
     FetchContent_Declare(eagler_enet
@@ -82,23 +122,35 @@ if(EAGLER_COMMON_NATIVE_UDP OR (EAGLER_COMMON_NATIVE_WEBRTC AND EAGLER_COMMON_NA
 endif()
 
 if(EAGLER_COMMON_NATIVE_WEBRTC)
+    find_package(Threads REQUIRED)
     if(NOT TARGET LibDataChannel::LibDataChannel)
         find_package(LibDataChannel CONFIG REQUIRED)
+    endif()
+    get_target_property(_eagler_datachannel_links LibDataChannel::LibDataChannel INTERFACE_LINK_LIBRARIES)
+    if(_eagler_datachannel_links MATCHES "OpenSSL::" AND NOT TARGET OpenSSL::SSL)
+        find_package(OpenSSL REQUIRED)
     endif()
     add_library(eagler_common_native_peer_transport STATIC src/netplay/NativePeerTransport.cpp)
     add_library(eagler::native_peer_transport ALIAS eagler_common_native_peer_transport)
     target_link_libraries(eagler_common_native_peer_transport
-        PUBLIC eagler::netplay_headers LibDataChannel::LibDataChannel)
+        PUBLIC eagler::netplay_headers
+        PRIVATE LibDataChannel::LibDataChannel Threads::Threads)
     if(EAGLER_COMMON_NATIVE_ROOM)
+        if(NOT TARGET SDL3::SDL3)
+            find_package(SDL3 3.2 CONFIG REQUIRED)
+        endif()
         if(NOT TARGET nlohmann_json::nlohmann_json)
             find_package(nlohmann_json CONFIG REQUIRED)
         endif()
         target_sources(eagler_common_native_peer_transport PRIVATE
-            src/netplay/NativeRoomTransport.cpp src/netplay/NativeAdaptiveRoute.cpp)
-        target_link_libraries(eagler_common_native_peer_transport PRIVATE nlohmann_json::nlohmann_json eagler::native_udp_transport)
+            src/netplay/NativeRoomTransport.cpp src/netplay/NativeAdaptiveRoute.cpp
+            src/netplay/NativeStagePeerTransport.cpp src/netplay/DesktopSwarmTurn.cpp
+            src/netplay/NativeLobby.cpp)
+        target_link_libraries(eagler_common_native_peer_transport
+            PUBLIC nlohmann_json::nlohmann_json
+            PRIVATE eagler::native_udp_transport SDL3::SDL3 eagler::native_http)
         if(WIN32)
-            target_sources(eagler_common_native_peer_transport PRIVATE src/netplay/DesktopSwarmTurn.cpp)
-            target_link_libraries(eagler_common_native_peer_transport PRIVATE crypt32 winhttp)
+            target_link_libraries(eagler_common_native_peer_transport PRIVATE crypt32)
         endif()
     endif()
 endif()

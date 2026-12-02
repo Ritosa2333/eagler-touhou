@@ -1,0 +1,20 @@
+{
+  "sample": "th14 demo2",
+  "buildScope": "existing Windows x86 validation executable, not rebuilt after main alignment",
+  "executableSha256": "f0eff565971f0b2d0def4cc7388ed762cfa4280fd6b6866bce289bd843c1decd",
+  "replaySourceSha256Before": "2fc20b3a257762c21246126ede18736d7ec8c9980edb48f16af0a3b2b0778b8c",
+  "replaySourceSha256After": "2fc20b3a257762c21246126ede18736d7ec8c9980edb48f16af0a3b2b0778b8c",
+  "copySha256After": "9626c8b0605bb5c7bd181e16b28250d4eb5b3817d9a28d944d2329c1f8318fa2",
+  "samePathOptions": [
+    "--replay",
+    "--frame-times"
+  ],
+  "copiedOutputPrefix": "stage,cursor,score,elapsed_ns,work_ns,ac",
+  "exitCode": 0,
+  "audioDriver": "dummy",
+  "completionLines": [
+    "EGL minimum swap interval: 0",
+    "SDL GL swap interval: 0",
+    "TH14_REPLAY_END stage=1 frame=5773 expected=5773 consumed=5772 score=2347260 steps=5831 complete=1"
+  ]
+}

@@ -14,6 +14,24 @@ EclInstruction* EclProgram::find(const char* name) const noexcept {
     }
     return nullptr;
 }
+u32 EclProgram::reference(const void* address) const noexcept {
+    const auto value=reinterpret_cast<std::uintptr_t>(address);u32 base=1;
+    for(i32 i=0;i<file_count;++i){
+        const auto start=reinterpret_cast<std::uintptr_t>(loaded_files[i]);
+        if(value>=start&&value-start<loaded_sizes[i])return base+u32(value-start);
+        base+=loaded_sizes[i];
+    }
+    return 0;
+}
+u8* EclProgram::resolve(u32 reference,u32 size) const noexcept {
+    if(!reference)return nullptr;
+    u32 offset=reference-1;
+    for(i32 i=0;i<file_count;++i){
+        if(offset<loaded_sizes[i])return size<=loaded_sizes[i]-offset?loaded_files[i]+offset:nullptr;
+        offset-=loaded_sizes[i];
+    }
+    return nullptr;
+}
 // 0x44df70. Copy arguments before saving the caller: argument reads may pop
 // the source stack, including when source and target are the same context.
 i32 call_subroutine(EclContext& target,EclContext& source,u32 skipped,EclServices& services) {
@@ -41,10 +59,12 @@ i32 call_subroutine(EclContext& target,EclContext& source,u32 skipped,EclService
         target.stack.push(EclValueType::Untyped,&zero,4);
         target.stack.push(EclValueType::Untyped,&zero,4);
     }else{
+        const u32 caller=source.owner->program->reference(source.instruction);
+        if(!caller)return -1;
         u32 saved_frame=0;target.stack.pop(EclValueType::Untyped,&saved_frame,4);
         target.stack.top=old_top;std::memcpy(target.stack.data+old_top-4,&saved_frame,4);
         target.stack.push(EclValueType::Untyped,&source.time,4);
-        target.stack.push(EclValueType::Untyped,&source.instruction,4);
+        target.stack.push(EclValueType::Untyped,&caller,4);
     }
     auto* owner=source.owner;
     auto* previous=owner->active;owner->active=&target;

@@ -1,17 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {registerHooks} from 'node:module';
 import {SpectatorTape} from '../../sdl-runtime/spectator-tape.mjs';
-
-// The runtime package places the shared uploader next to shared-netplay.mjs.
-const runtime = new URL('../../sdl-runtime/shared-netplay.mjs', import.meta.url);
-const uploader = new URL('../../../../../common/browser/th09-replay-upload.mjs', import.meta.url);
-const runtimeImports = registerHooks({resolve(specifier, context, nextResolve) {
-  return nextResolve(context.parentURL === runtime.href && specifier === './th09-replay-upload.mjs'
-    ? uploader.href : specifier, context);
-}});
-const {SharedNetplay} = await import(runtime.href);
-runtimeImports.deregister();
+import {SharedNetplay} from './netplay-runtime.mjs';
 
 // The two entries (Launcher card and the in-game title dialog) share one room
 // and one gameplay transport; these tests cover the transport contract itself.

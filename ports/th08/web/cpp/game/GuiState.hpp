@@ -10,7 +10,7 @@ struct DialogueState {
     u32 colors[4]{},outline_colors[4]{},font_size=0,ignore_wait=0;
     bool skippable=false;u8 color=0;bool reset_lines=false;u8 next_line=0,portrait=0;bool textbox_visible=false;u8 selected=0,padding=0;
 };
-static_assert(sizeof(DialogueState)==0x1570);
+static_assert(sizeof(void*)!=4||sizeof(DialogueState)==0x1570);
 struct GuiFormattedText {Vec3 position;i32 argument=0,display=0;Timer timer;};
 struct GuiDisplayFlags {u32 lives:2,bombs:2,power:2,graze:2,points:2,time:2,reserved:20;};
 struct GuiState {
@@ -28,5 +28,5 @@ struct GuiImplState {
     i32 clear_stage=0,clear_power=0,clear_points=0,clear_graze=0,clear_time=0,clock_increment=0,clear_clock_old=0,clear_clock=0,clear_clock_display=0,clear_clock_delay=0;
     AnmVm difficulty;
 };
-static_assert(sizeof(GuiState)==0x9c&&sizeof(GuiImplState)==0x230b8);
+static_assert(sizeof(void*)!=4||sizeof(GuiState)==0x9c&&sizeof(GuiImplState)==0x230b8);
 }

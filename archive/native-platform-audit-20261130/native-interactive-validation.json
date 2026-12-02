@@ -1,0 +1,1293 @@
+{
+  "date": "2026-12-01",
+  "mainCommit": "01c44403ee81190cf7848e137d893a81dcf5cc05",
+  "scope": "Windows x64 native SDL input, RTC prediction correction, spectator controls, disconnect and unchanged-production replay playback. Validation uses original production objects relinked with a test adapter; no product source or network protocol changes.",
+  "build": {
+    "productionExecutableSha256": "9cc5b2cf460ad21972f74216267ccc8510e77ea1621ce4ae4f76d811ee7a6a03",
+    "validationExecutableSha256": "eb25e82d12c2c1b5ec4f9475b3df4efd1006e3d47eaccaab49fc9b3ac474834e",
+    "adapterSha256": "0879505dc2f84e6f7bc9a92e9dbb0183421e194ae6d3b113633ff6c2be769b19",
+    "scope": "Original production objects relinked with an SDL_PollEvent wrapper. Virtual SDL joystick and F10/F11/F12 events drive existing native input handlers. One player blocks 90 ms periodically to induce prediction corrections. No product source or network protocol changes."
+  },
+  "sourceSha256": {
+    "ports/th14-mp/desktop/Main.cpp": "66d657e1ab7960a04f51339033a9a0f3b1e31bc2b98e5ad50310f0d56b3962a0",
+    "ports/th14-mp/desktop/Host.hpp": "23cba960df31077ccf917b214eef2499e8bdc546b9f9de01832f9fe872a8bf5b",
+    "ports/th14-mp/runtimes/th12/th12_web/cpp/sdl/Application.cpp": "edadcdd86cc4fe2e5dcd67239c6eb3a35fae6720af97ba571a5095e6bc66fbee",
+    "ports/th14-mp/runtimes/th12/th12_web/cpp/game/GameInput.cpp": "7c6bd87bde99c9a7dbc7e4f176d76fd16d76284d76810e26f628fc026d04472b",
+    "ports/th14-mp/runtimes/th12/th12_web/cpp/game/GameConfig.cpp": "4bd2d4c225c2cb270e4edf5af7ce347776daaaee2d09fada74c54d378ca9c613",
+    "ports/th14-mp/runtimes/th12/th12_web/cpp/multiplayer/RoomTh14.cpp": "66f5d2463840dad94f05298cee39640732cc1f6e4e03cbebe8d30a57ca5acc11",
+    "common/src/netplay/NativePeerTransport.cpp": "75eb1d4bf44b341e2049394c8f74e747e1bd6a347b57e7163a30d5ca6817028c",
+    "common/src/netplay/NativeRoomTransport.cpp": "84ae6b706fd8cbbeb6f5d6e518f5db427f5e757943272d9a96d011f0edd216e5",
+    "common/src/netplay/NativeStagePeerTransport.cpp": "20dac78269b4370e4962f1e417dba29ac419891adb50c7bf4f7e915d7049ec08"
+  },
+  "input": {
+    "comparedInputFrames": 2409,
+    "inputPrefixesEqual": true,
+    "inputs": [
+      {
+        "seat": 0,
+        "frames": 2409,
+        "buttonMasks": [
+          [
+            0,
+            1,
+            8,
+            9,
+            64,
+            65,
+            72,
+            73,
+            128,
+            129,
+            136,
+            137
+          ],
+          [
+            0,
+            1,
+            8,
+            9,
+            64,
+            65,
+            72,
+            73,
+            128,
+            129,
+            136,
+            137
+          ]
+        ],
+        "nonNeutralFrames": [
+          2201,
+          2235
+        ],
+        "seatSequencesDiffer": true,
+        "inputOffset": 80,
+        "inputBytesSha256": "92acfe29546fee5c2197bdbb76043b1647515f094b31467910eede986f5a513d"
+      },
+      {
+        "seat": 1,
+        "frames": 2410,
+        "buttonMasks": [
+          [
+            0,
+            1,
+            8,
+            9,
+            64,
+            65,
+            72,
+            73,
+            128,
+            129,
+            136,
+            137
+          ],
+          [
+            0,
+            1,
+            8,
+            9,
+            64,
+            65,
+            72,
+            73,
+            128,
+            129,
+            136,
+            137
+          ]
+        ],
+        "nonNeutralFrames": [
+          2202,
+          2236
+        ],
+        "seatSequencesDiffer": true,
+        "inputOffset": 80,
+        "inputBytesSha256": "17cf0211ba9f43abf2dcbe860669cdbf0841dca05047ef35688397c294bde97d"
+      }
+    ]
+  },
+  "room": {
+    "mode": "interactive",
+    "exeSha256": "eb25e82d12c2c1b5ec4f9475b3df4efd1006e3d47eaccaab49fc9b3ac474834e",
+    "session": 1,
+    "seed": 3301,
+    "route": "Local native WebRTC",
+    "input": "SDL virtual joystick with independent shot/slow/direction patterns; periodic 90 ms slow-client stalls on seat 1",
+    "viewer": {
+      "paused": {
+        "version": 1,
+        "run": "sc962b54f8541f00f_20766257",
+        "revision": 76,
+        "min": 0,
+        "position": 448,
+        "received": 2228,
+        "edge": 2138,
+        "target": 448,
+        "paused": true,
+        "seeking": false,
+        "following": false,
+        "ended": false,
+        "nodes": [
+          {
+            "id": 1,
+            "kind": "stage",
+            "frame": 0,
+            "stage": 1,
+            "bossSlots": 0
+          }
+        ]
+      },
+      "seek": {
+        "version": 1,
+        "run": "sc962b54f8541f00f_20766257",
+        "revision": 130,
+        "min": 0,
+        "position": 148,
+        "received": 2284,
+        "edge": 2194,
+        "target": 148,
+        "paused": true,
+        "seeking": false,
+        "following": false,
+        "ended": false,
+        "nodes": [
+          {
+            "id": 1,
+            "kind": "stage",
+            "frame": 0,
+            "stage": 1,
+            "bossSlots": 0
+          }
+        ]
+      },
+      "play": {
+        "version": 1,
+        "run": "sc962b54f8541f00f_20766257",
+        "revision": 168,
+        "min": 0,
+        "position": 183,
+        "received": 2320,
+        "edge": 2230,
+        "target": 148,
+        "paused": false,
+        "seeking": false,
+        "following": false,
+        "ended": false,
+        "nodes": [
+          {
+            "id": 1,
+            "kind": "stage",
+            "frame": 0,
+            "stage": 1,
+            "bossSlots": 0
+          }
+        ]
+      },
+      "live": {
+        "version": 1,
+        "run": "sc962b54f8541f00f_20766257",
+        "revision": 236,
+        "min": 0,
+        "position": 2231,
+        "received": 2380,
+        "edge": 2290,
+        "target": 2231,
+        "paused": false,
+        "seeking": false,
+        "following": true,
+        "ended": false,
+        "nodes": [
+          {
+            "id": 1,
+            "kind": "stage",
+            "frame": 0,
+            "stage": 1,
+            "bossSlots": 0
+          }
+        ]
+      },
+      "seekState": [
+        148,
+        1,
+        1,
+        53927430,
+        4123207198,
+        0,
+        0,
+        4
+      ]
+    },
+    "confirmedComparison": {
+      "rows": 2381,
+      "allEightWordsEqual": true,
+      "sha256": "8eb87b073d3adc3a659f14f56e790a27d6580ee853cfb09ccbf9a80a63ddf13b"
+    },
+    "rollback": [
+      [
+        [
+          120,
+          120,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          121,
+          121,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          122,
+          121,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          240,
+          230,
+          10,
+          75,
+          0,
+          12
+        ],
+        [
+          241,
+          231,
+          10,
+          75,
+          0,
+          12
+        ],
+        [
+          242,
+          232,
+          10,
+          75,
+          0,
+          12
+        ],
+        [
+          360,
+          349,
+          20,
+          182,
+          0,
+          12
+        ],
+        [
+          361,
+          350,
+          20,
+          182,
+          0,
+          12
+        ],
+        [
+          362,
+          351,
+          20,
+          182,
+          0,
+          12
+        ],
+        [
+          480,
+          469,
+          29,
+          282,
+          6,
+          12
+        ],
+        [
+          481,
+          470,
+          29,
+          282,
+          6,
+          12
+        ],
+        [
+          482,
+          471,
+          29,
+          282,
+          6,
+          12
+        ],
+        [
+          600,
+          589,
+          39,
+          397,
+          16,
+          12
+        ],
+        [
+          601,
+          590,
+          39,
+          397,
+          16,
+          12
+        ],
+        [
+          602,
+          591,
+          39,
+          397,
+          16,
+          12
+        ],
+        [
+          720,
+          709,
+          50,
+          518,
+          27,
+          12
+        ],
+        [
+          721,
+          710,
+          50,
+          518,
+          27,
+          12
+        ],
+        [
+          722,
+          711,
+          50,
+          518,
+          27,
+          12
+        ],
+        [
+          840,
+          829,
+          60,
+          628,
+          27,
+          12
+        ],
+        [
+          841,
+          830,
+          60,
+          628,
+          27,
+          12
+        ],
+        [
+          842,
+          831,
+          60,
+          628,
+          27,
+          12
+        ],
+        [
+          960,
+          949,
+          70,
+          738,
+          27,
+          12
+        ],
+        [
+          961,
+          950,
+          70,
+          738,
+          27,
+          12
+        ],
+        [
+          962,
+          951,
+          71,
+          749,
+          27,
+          12
+        ],
+        [
+          1080,
+          1069,
+          80,
+          848,
+          33,
+          12
+        ],
+        [
+          1081,
+          1070,
+          80,
+          848,
+          33,
+          12
+        ],
+        [
+          1082,
+          1071,
+          80,
+          848,
+          33,
+          12
+        ],
+        [
+          1200,
+          1189,
+          91,
+          969,
+          44,
+          12
+        ],
+        [
+          1201,
+          1190,
+          91,
+          969,
+          44,
+          12
+        ],
+        [
+          1202,
+          1191,
+          91,
+          969,
+          44,
+          12
+        ],
+        [
+          1320,
+          1309,
+          101,
+          1079,
+          54,
+          12
+        ],
+        [
+          1321,
+          1310,
+          101,
+          1079,
+          54,
+          12
+        ],
+        [
+          1322,
+          1311,
+          101,
+          1079,
+          54,
+          12
+        ],
+        [
+          1440,
+          1429,
+          111,
+          1189,
+          64,
+          12
+        ],
+        [
+          1441,
+          1430,
+          111,
+          1189,
+          64,
+          12
+        ],
+        [
+          1442,
+          1431,
+          111,
+          1189,
+          64,
+          12
+        ],
+        [
+          1560,
+          1549,
+          121,
+          1299,
+          66,
+          12
+        ],
+        [
+          1561,
+          1550,
+          121,
+          1299,
+          66,
+          12
+        ],
+        [
+          1562,
+          1551,
+          121,
+          1299,
+          66,
+          12
+        ],
+        [
+          1680,
+          1668,
+          129,
+          1391,
+          72,
+          12
+        ],
+        [
+          1681,
+          1669,
+          129,
+          1391,
+          72,
+          12
+        ],
+        [
+          1682,
+          1670,
+          129,
+          1391,
+          72,
+          12
+        ],
+        [
+          1800,
+          1789,
+          139,
+          1505,
+          82,
+          12
+        ],
+        [
+          1801,
+          1790,
+          139,
+          1505,
+          82,
+          12
+        ],
+        [
+          1802,
+          1791,
+          139,
+          1505,
+          82,
+          12
+        ],
+        [
+          1920,
+          1909,
+          149,
+          1615,
+          92,
+          12
+        ],
+        [
+          1921,
+          1910,
+          149,
+          1615,
+          92,
+          12
+        ],
+        [
+          1922,
+          1911,
+          149,
+          1615,
+          92,
+          12
+        ],
+        [
+          2040,
+          2029,
+          159,
+          1725,
+          102,
+          12
+        ],
+        [
+          2041,
+          2030,
+          159,
+          1725,
+          102,
+          12
+        ],
+        [
+          2042,
+          2031,
+          159,
+          1725,
+          102,
+          12
+        ],
+        [
+          2160,
+          2149,
+          169,
+          1835,
+          112,
+          12
+        ],
+        [
+          2161,
+          2150,
+          169,
+          1835,
+          112,
+          12
+        ],
+        [
+          2162,
+          2151,
+          170,
+          1846,
+          113,
+          12
+        ],
+        [
+          2280,
+          2269,
+          179,
+          1945,
+          122,
+          12
+        ],
+        [
+          2281,
+          2270,
+          179,
+          1945,
+          122,
+          12
+        ],
+        [
+          2282,
+          2271,
+          179,
+          1945,
+          122,
+          12
+        ]
+      ],
+      [
+        [
+          120,
+          120,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          121,
+          121,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          122,
+          122,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          240,
+          240,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          241,
+          241,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          242,
+          242,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          360,
+          360,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          361,
+          361,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          362,
+          362,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          480,
+          480,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          481,
+          481,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          482,
+          482,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          600,
+          600,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          601,
+          601,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          602,
+          602,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          720,
+          720,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          721,
+          721,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          722,
+          722,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          840,
+          840,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          841,
+          841,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          842,
+          842,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          960,
+          960,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          961,
+          961,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          962,
+          962,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          1080,
+          1080,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          1081,
+          1081,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          1082,
+          1082,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          1200,
+          1200,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          1201,
+          1201,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          1202,
+          1202,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          1320,
+          1320,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          1321,
+          1321,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          1322,
+          1322,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          1440,
+          1440,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          1441,
+          1441,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          1442,
+          1442,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          1560,
+          1560,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          1561,
+          1561,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          1562,
+          1562,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          1680,
+          1680,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          1681,
+          1681,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          1682,
+          1682,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          1800,
+          1800,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          1801,
+          1801,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          1802,
+          1802,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          1920,
+          1920,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          1921,
+          1921,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          1922,
+          1922,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          2040,
+          2040,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          2041,
+          2041,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          2042,
+          2042,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          2160,
+          2160,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          2161,
+          2161,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          2162,
+          2162,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          2280,
+          2280,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          2281,
+          2281,
+          0,
+          0,
+          0,
+          12
+        ],
+        [
+          2282,
+          2282,
+          0,
+          0,
+          0,
+          12
+        ]
+      ]
+    ],
+    "playersBeforeViewerLeave": [
+      2280,
+      2280
+    ],
+    "playersAfterViewerLeave": [
+      2400,
+      2400
+    ],
+    "exitCodes": [
+      0,
+      0,
+      0
+    ],
+    "recordings": [
+      {
+        "seat": 0,
+        "path": "D:\\workspace\\eagler\\.codex-tmp\\native-th14-cli-room-20261130\\interactive\\run\\save-0\\replay\\th14mp_udf00f.rpyx",
+        "bytes": 57896,
+        "frames": 2409,
+        "sha256": "d26cf7865f70195ed9fa04ae73051c4a2539ae2c477049a92fe6afa8023769bc"
+      },
+      {
+        "seat": 1,
+        "path": "D:\\workspace\\eagler\\.codex-tmp\\native-th14-cli-room-20261130\\interactive\\run\\save-1\\replay\\th14mp_udf00f.rpyx",
+        "bytes": 57920,
+        "frames": 2410,
+        "sha256": "e328b071681ebb5afb2eef4cca41d0a2feeb8b8cfe0929f1493abd937e8ba0ff"
+      }
+    ],
+    "quitTrigger": "CTRL_C_EVENT in each process-owned hidden console, translated by SDL to SDL_EVENT_QUIT",
+    "noVsync": [
+      {
+        "name": "game-0",
+        "egl": "0",
+        "sdl": "0"
+      },
+      {
+        "name": "game-1",
+        "egl": "0",
+        "sdl": "0"
+      },
+      {
+        "name": "game-2",
+        "egl": "0",
+        "sdl": "0"
+      }
+    ],
+    "quitMilliseconds": {
+      "game-0": 393.0937999999878,
+      "game-1": 352.2953000000125,
+      "game-2": 373.5263999999879
+    }
+  },
+  "savedReplayRuns": [
+    {
+      "seat": 0,
+      "exitCode": 0,
+      "executableSha256": "9cc5b2cf460ad21972f74216267ccc8510e77ea1621ce4ae4f76d811ee7a6a03",
+      "inputSha256": "d26cf7865f70195ed9fa04ae73051c4a2539ae2c477049a92fe6afa8023769bc",
+      "inputUnchanged": true,
+      "expectedFrames": 2409,
+      "markers": [
+        "EGL minimum swap interval: 0",
+        "SDL GL swap interval: 0",
+        "TH14_ROOM_REPLAY_END frames=2409 stage=1"
+      ]
+    },
+    {
+      "seat": 1,
+      "exitCode": 0,
+      "executableSha256": "9cc5b2cf460ad21972f74216267ccc8510e77ea1621ce4ae4f76d811ee7a6a03",
+      "inputSha256": "e328b071681ebb5afb2eef4cca41d0a2feeb8b8cfe0929f1493abd937e8ba0ff",
+      "inputUnchanged": true,
+      "expectedFrames": 2410,
+      "markers": [
+        "EGL minimum swap interval: 0",
+        "SDL GL swap interval: 0",
+        "TH14_ROOM_REPLAY_END frames=2410 stage=1"
+      ]
+    }
+  ],
+  "savedReplayScoreComparison": {
+    "activeCommonFrames": 2408,
+    "allScoresEqual": true,
+    "traceSha256": "f700819ee16962f7085a2aaacf72846f992128a0d4bd8075f868ae5c8f026e17",
+    "lastCommonFrame": 2409,
+    "lastCommonScore": 70770
+  },
+  "artifacts": [
+    {
+      "path": "D:\\workspace\\eagler\\.codex-tmp\\native-th14-cli-room-20261130\\interactive\\adapter.cpp",
+      "sha256": "0879505dc2f84e6f7bc9a92e9dbb0183421e194ae6d3b113633ff6c2be769b19"
+    },
+    {
+      "path": "D:\\workspace\\eagler\\.codex-tmp\\native-th14-cli-room-20261130\\interactive-room.mjs",
+      "sha256": "848ce91ea7943e3b0227575a4babf868d477dbb7f0021e3f4f962715a21839f7"
+    },
+    {
+      "path": "D:\\workspace\\eagler\\.codex-tmp\\native-th14-cli-room-20261130\\replay-interactive.py",
+      "sha256": "36782090a93d30e254efd9783b8a5a049654c28dbe64dcc523f3e06dd8d40a14"
+    },
+    {
+      "path": "D:\\workspace\\eagler\\.codex-tmp\\native-th14-cli-room-20261130\\interactive\\run\\result.json",
+      "sha256": "4021aa92e7dc8fc3051668dbf332585380fce9e429a8e52899793e19ae471ae6"
+    },
+    {
+      "path": "D:\\workspace\\eagler\\.codex-tmp\\native-th14-cli-room-20261130\\interactive\\replay-results.json",
+      "sha256": "f467e366e61d3f5ab6f129e66c7800568e85f895198c8440e9a0b56971fc27a5"
+    },
+    {
+      "path": "D:\\workspace\\eagler\\.codex-tmp\\native-th14-cli-room-20261130\\interactive\\run\\game-0.log",
+      "sha256": "600af71464c1f057a7bc84c3ff11bcfbea234c15dbf1285ecaa5d12c3962ce00"
+    },
+    {
+      "path": "D:\\workspace\\eagler\\.codex-tmp\\native-th14-cli-room-20261130\\interactive\\run\\game-1.log",
+      "sha256": "0793820cbef0c256602f8247cc537a47f9cf168f1ec227c6f6bdbde329b7a78b"
+    },
+    {
+      "path": "D:\\workspace\\eagler\\.codex-tmp\\native-th14-cli-room-20261130\\interactive\\run\\game-2.log",
+      "sha256": "b02d8afd39b5930fd482812c15915f2d83bb7b0d7a3d3324466c20d20957accf"
+    },
+    {
+      "path": "D:\\workspace\\eagler\\.codex-tmp\\native-th14-cli-room-20261130\\interactive\\run\\relay.log",
+      "sha256": "153af6cb59ede060d31a9bd155c66467fdd126447666c6dc2c6dad7f9c109c62"
+    },
+    {
+      "path": "D:\\workspace\\eagler\\.codex-tmp\\native-th14-cli-room-20261130\\interactive\\replay-0\\frames.csv",
+      "sha256": "d337fe13f5b35f54d454b3f3d57fe80f776fcf2cc3f1fa7c70690af70b0b2ef4"
+    },
+    {
+      "path": "D:\\workspace\\eagler\\.codex-tmp\\native-th14-cli-room-20261130\\interactive\\replay-0\\run.log",
+      "sha256": "ccdc0cf2266ed16e626c2e06364c66307e381353fa0f79782f6c28deb1e8e419"
+    },
+    {
+      "path": "D:\\workspace\\eagler\\.codex-tmp\\native-th14-cli-room-20261130\\interactive\\replay-1\\frames.csv",
+      "sha256": "c99c58d217aaa5d8ad60d1be033a1b81a025da4dd524dd148e3a1d58c4017a16"
+    },
+    {
+      "path": "D:\\workspace\\eagler\\.codex-tmp\\native-th14-cli-room-20261130\\interactive\\replay-1\\run.log",
+      "sha256": "0a912fce82e9e32e60ad881a6a93170e09cb198f39de1f53a5789ae6cd12781a"
+    }
+  ],
+  "limits": [
+    "Virtual SDL joystick, not physical controller hardware.",
+    "One slow client blocks for 90 ms periodically. Its fast peer corrects predictions; the slow peer has no prediction corrections.",
+    "Injected stalls and diagnostic output exclude this fixture from frame-performance certification.",
+    "Hidden-console launch; game-window visibility was not separately recorded. SDL dummy audio.",
+    "Room was ended by spectator and guest departure rather than natural game completion; natural completion is covered by the separate RTC-close receipt."
+  ]
+}

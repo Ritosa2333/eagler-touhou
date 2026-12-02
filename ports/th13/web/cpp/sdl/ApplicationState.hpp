@@ -432,6 +432,7 @@ struct ApplicationState final : TitleScenePlatform, RunSceneServices, RunPausePl
     };
     std::array<ReplayCatalogSlot, 75> replay_slots{};
     std::string replay_import_error_;
+    std::function<bool()> native_replay_dialog;
     i32 pending_replay_file = -1, pending_replay_stage_slot = -1;  // start_replay 排队
     bool import_replay_bytes(const u8* data, size_t size, const std::string& name);
     // TitleReplayPlatform

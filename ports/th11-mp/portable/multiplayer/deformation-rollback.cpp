@@ -78,7 +78,7 @@ void strips(ScreenDeformation& value,i32 script,u32 layer){
     for(u32 x=0;x<value.columns-1;++x){
         auto* vm=value.manager.find(value.animations[x]);check(vm!=nullptr,"strip VM exists");
         check(vm->script_index==script&&vm->layer==layer,"real target script and layer");
-        check(vm->draw_callback==ScreenDeformation::draw_callback&&vm->reserved_418==u32(reinterpret_cast<uintptr_t>(&value)),"callback owns stable deformation address");
+        check(vm->draw_callback==ScreenDeformation::draw_callback&&vm->reserved_418==reinterpret_cast<std::uintptr_t>(&value),"callback owns stable deformation address");
         check(vm->integers[0]==i32(value.rows)&&vm->geometry,"strip geometry and row count");
         const auto* data=static_cast<const AnmVertex*>(vm->geometry);
         for(u32 y=0;y<value.rows;++y){
@@ -251,7 +251,7 @@ void release_reuse(){
     check(reused->vertices.size()==42,"different grid replaces former typed payload");f.tick();f.draw();end(f,journal);
     undo(f,journal,*b);same(f,retired,"inactive old vector contents restored, not only occupied");b.reset();
     undo(f,journal,*a);same(f,initial,"original active deformation and original geometry restored");a.reset();
-    check(f.manager.find(old_ids[0])->reserved_418==u32(reinterpret_cast<uintptr_t>(first)),"original callback backreference restored");
+    check(f.manager.find(old_ids[0])->reserved_418==reinterpret_cast<std::uintptr_t>(first),"original callback backreference restored");
 }
 void future_slots(){
     group("future physical slots remain stable across undo to empty logical frontier");
@@ -337,7 +337,6 @@ void failure_and_leases(){
 }
 #endif
 int main(){
-    static_assert(sizeof(void*)==4,"component is WASI32, matching game pointer fields");
     ordinary();
 #ifdef TH11_MULTIPLAYER
     payload_history();release_reuse();future_slots();partial_initialization();admission();failure_and_leases();

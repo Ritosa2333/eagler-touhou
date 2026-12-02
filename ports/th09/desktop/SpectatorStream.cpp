@@ -1,8 +1,8 @@
 #include "SpectatorStream.hpp"
 #include <eagler/netplay/NativeRoomTransport.hpp>
-#include <rtc/websocket.hpp>
 #include <array>
 #include <algorithm>
+#include <chrono>
 #include <cstring>
 #include <deque>
 #include <exception>
@@ -12,13 +12,17 @@
 
 namespace th09::desktop {
 namespace {
-std::unique_ptr<rtc::WebSocket> socket;
+std::unique_ptr<Netplay::NativeRoomSocket> socket;
+std::unique_ptr<Netplay::NativeSpectatorSender> sender;
 std::deque<std::vector<std::uint8_t>> packets;
 std::size_t queuedBytes = 0;
 std::array<std::uint8_t, 12> buildBytes;
 bool viewing = false;
 bool failed = false;
 bool matchActive = false;
+bool stopping = false;
+using Clock = std::chrono::steady_clock;
+Clock::time_point stopDeadline{};
 constexpr std::size_t maxQueued = 8192;
 
 void word(std::vector<std::uint8_t>& packet, std::size_t at, std::uint32_t value) {
@@ -51,7 +55,8 @@ bool openSpectatorStream(const std::string& url, const std::string& build, bool 
     try {
         for (std::size_t i = 0; i < buildBytes.size(); ++i)
             buildBytes[i] = static_cast<std::uint8_t>(std::stoul(build.substr(i * 2, 2), nullptr, 16));
-        socket = Netplay::OpenRoomWebSocket(url);
+        socket = std::make_unique<Netplay::NativeRoomSocket>(url);
+        if (!viewing) sender = std::make_unique<Netplay::NativeSpectatorSender>(*socket);
         return true;
     } catch (const std::exception&) {
         closeSpectatorStream();
@@ -60,31 +65,47 @@ bool openSpectatorStream(const std::string& url, const std::string& build, bool 
 }
 
 void closeSpectatorStream() {
-    if (socket) socket->forceClose();
+    sender.reset();
     socket.reset();
     packets.clear();
     queuedBytes = 0;
     matchActive = false;
     failed = false;
+    stopping = false;
+    stopDeadline = {};
 }
 
-bool spectatorStreamFailed() { return failed || (socket && socket->isClosed()); }
+bool spectatorStreamFailed() { return failed || (sender && sender->Failed()) || (socket && socket->IsClosed()); }
 
 void pumpSpectatorStream() {
-    if (!socket || !socket->isOpen()) return;
-    if (failed && !viewing) {
-        const std::uint8_t stop[] = {0xe8, 'S', 'T', 'O', 'P', 1};
-        try { socket->send(reinterpret_cast<const rtc::byte*>(stop), sizeof(stop)); }
-        catch (const std::exception&) {}
+    if (!socket || !socket->IsOpen()) return;
+    if (sender && sender->Failed()) {
         closeSpectatorStream();
+        return;
+    }
+    if (failed && !viewing) {
+        if (!stopping) {
+            packets.clear();
+            queuedBytes = 0;
+            try {
+                if (!sender->Enqueue({0xe8, 'S', 'T', 'O', 'P', 1}, true)) {
+                    closeSpectatorStream();
+                    return;
+                }
+            } catch (const std::exception&) { closeSpectatorStream(); return; }
+            stopping = true;
+            stopDeadline = Clock::now() + std::chrono::seconds(15);
+        }
+        if ((!sender->Pending() && socket->BufferedAmount() == 0) || Clock::now() >= stopDeadline)
+            closeSpectatorStream();
         return;
     }
     try {
         for (unsigned i = 0; i < 32; ++i) {
             if (viewing) {
-                auto next = socket->receive();
+                auto next = socket->Receive();
                 if (!next) break;
-                if (auto* binary = std::get_if<rtc::binary>(&*next)) {
+                if (auto* binary = std::get_if<Netplay::NativeRoomSocket::Binary>(&*next)) {
                     const auto* bytes = reinterpret_cast<const std::uint8_t*>(binary->data());
                     if (binary->size() < 24 || std::memcmp(bytes + 12, buildBytes.data(), buildBytes.size())) {
                         failed = true;
@@ -93,10 +114,10 @@ void pumpSpectatorStream() {
                     enqueue(std::vector<std::uint8_t>(bytes, bytes + binary->size()));
                 }
             } else {
-                if (packets.empty() || socket->bufferedAmount() > 64 * 1024) break;
-                const auto& next = packets.front();
-                socket->send(reinterpret_cast<const rtc::byte*>(next.data()), next.size());
-                queuedBytes -= next.size();
+                if (packets.empty()) break;
+                const auto size = packets.front().size();
+                if (!sender->Enqueue(std::move(packets.front()))) break;
+                queuedBytes -= size;
                 packets.pop_front();
             }
         }

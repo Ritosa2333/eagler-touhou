@@ -15,7 +15,11 @@ bool GameApplication::TitleIo::before_spells_write(){return !a.world_journal||a.
 #endif
 namespace {
 u32 flag_bits(const TitleGameFlags& flags){u32 value;std::memcpy(&value,&flags,4);return value;}
-void set_flags(TitleGameFlags& flags,u32 value){std::memcpy(&flags,&value,4);}
+constexpr u32 title_unlock_mask=0x38000;
+void set_game_flags(TitleGameFlags& flags,u32 value){
+    const auto combined=(flag_bits(flags)&title_unlock_mask)|(value&~title_unlock_mask);
+    std::memcpy(&flags,&combined,4);
+}
 std::string replay_path(i32 slot){char path[64];
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     std::snprintf(path,sizeof(path),"replay/th8_%02d.rpyx",slot);
@@ -72,7 +76,7 @@ bool GameApplication::enter_game(){
     const auto target=Scene(supervisor.state.target);const bool from_title=supervisor.state.previous==i32(Scene::Title);
     const bool initial=target!=Scene::Reinitialize&&target!=Scene::SpellRestart&&target!=Scene::NextStage;
     auto& g=game.globals;
-    if(from_title){const auto& c=title.context;g.stage=c.currentStage;g.difficulty=c.difficulty;g.shot=c.character;g.current_spell=c.currentSpellCardNumber;g.game_flags=flag_bits(c.flags);
+    if(from_title){const auto& c=title.context;g.stage=c.currentStage;g.difficulty=c.difficulty;g.shot=c.character;g.current_spell=c.currentSpellCardNumber;g.game_flags=flag_bits(c.flags)&~title_unlock_mask;
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
         if(session.multiplayer_session.configured){const auto& setup=session.multiplayer_session;
             // Extra uses its own stage, exactly as the native Extra title route does.
@@ -195,7 +199,7 @@ void GameApplication::publish_scene(){
     case Scene::Title:s.target=title.context.supervisor_state;break;
     case Scene::Game:
         s.target=game.menus.context.supervisor_state;s.stage=game.globals.stage;s.difficulty=game.globals.difficulty;s.practice=game.globals.game_flags&1;s.sticky_input=game.control.state.sticky_input;
-        set_flags(title.context.flags,game.globals.game_flags);title.context.character=game.globals.shot;title.context.difficulty=game.globals.difficulty;title.context.currentStage=game.globals.stage;break;
+        set_game_flags(title.context.flags,game.globals.game_flags);title.context.character=game.globals.shot;title.context.difficulty=game.globals.difficulty;title.context.currentStage=game.globals.stage;break;
     case Scene::Results:case Scene::GameResults:s.target=results.controls.context.supervisor_state;break;
     case Scene::Music:s.target=music.context.supervisor_state;break;
     default:break;

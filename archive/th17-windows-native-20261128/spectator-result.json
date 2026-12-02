@@ -1,0 +1,203 @@
+{
+  "platform": "Windows x86",
+  "graphics": "ANGLE Direct3D 11",
+  "audio": "SDL dummy",
+  "relay": "Project Relay on loopback",
+  "workBudgetNs": 16670000,
+  "beforeFix": {
+    "candidateSha256": "98ce277b0667b731f69557e15b990b8520eded24511e779acc550a05531a83b4",
+    "seed": 417,
+    "archivedFrames": 2357,
+    "relayTimelineEnded": true,
+    "viewerErrors": [
+      "Practice result menu unavailable",
+      "TH17_ROOM_RETURN"
+    ]
+  },
+  "afterFix": {
+    "candidateSha256": "6cc71621b59619f443e4cc4470a86618568b3c1d3aba2a15fd71db078a64a1cb",
+    "session": 1,
+    "route": "Local WebRTC room",
+    "seed": 417,
+    "mode": "Rollback",
+    "settings": {
+      "difficulty": 1,
+      "seats": 2,
+      "challenge": false
+    },
+    "menuActions": [
+      "Escape",
+      "Down",
+      "Z",
+      "Up",
+      "Z"
+    ],
+    "finalFrame": 2368,
+    "viewerEnded": {
+      "version": 1,
+      "run": "sda07c53c5b4222b7_be1cd8ff",
+      "revision": 151,
+      "min": 46,
+      "position": 2368,
+      "received": 2368,
+      "edge": 2368,
+      "target": 46,
+      "paused": false,
+      "seeking": false,
+      "following": false,
+      "ended": true,
+      "nodes": [
+        {
+          "id": 1,
+          "kind": "stage",
+          "frame": 46,
+          "stage": 1,
+          "bossSlots": 0
+        }
+      ]
+    },
+    "archiveBytes": 56946,
+    "archiveSha256": "7d689a3a26f903ed248d71286cd2e5db0ee2a5d41af49e59f89bbeec885e4c22",
+    "viewerArchiveEqualsHost": true,
+    "exitCodes": {
+      "viewer": 0,
+      "players": [
+        0,
+        0
+      ],
+      "offline": 0
+    },
+    "offlineFrames": 2368,
+    "defaultScale": true,
+    "renderScale": 1,
+    "setup": [
+      3,
+      2,
+      0,
+      1,
+      417,
+      1531060919,
+      3657942332,
+      0,
+      0,
+      2,
+      1,
+      0,
+      0,
+      0,
+      1824986657,
+      3046513140,
+      1139067972,
+      1890084376,
+      1,
+      0
+    ],
+    "relayTimelineEnded": true,
+    "activeGameplay": [
+      {
+        "role": "host",
+        "samples": 1578,
+        "atOrAboveBudget": 0,
+        "longestSlowStreak": 0,
+        "p95Ms": 5.5382,
+        "p99Ms": 7.2527,
+        "maxMs": 10.2732,
+        "simulationFps": 60.039,
+        "maxCorrections": 2,
+        "maxResimulatedFrames": 2,
+        "peakSample": {
+          "stage": 1,
+          "frame": 926,
+          "confirmed": 925,
+          "elapsed_ns": 17720927700,
+          "work_ns": 10273200,
+          "active_gameplay": 1,
+          "update_draw_ns": 8185100,
+          "present_ns": 1752300,
+          "audio_ns": 279700,
+          "corrections": 0,
+          "resimulated": 0,
+          "calls": 1
+        }
+      },
+      {
+        "role": "guest",
+        "samples": 1577,
+        "atOrAboveBudget": 0,
+        "longestSlowStreak": 0,
+        "p95Ms": 5.7609,
+        "p99Ms": 6.7184,
+        "maxMs": 7.3416,
+        "simulationFps": 60.076,
+        "maxCorrections": 0,
+        "maxResimulatedFrames": 0,
+        "peakSample": {
+          "stage": 1,
+          "frame": 934,
+          "confirmed": 934,
+          "elapsed_ns": 17745393900,
+          "work_ns": 7341600,
+          "active_gameplay": 1,
+          "update_draw_ns": 5901800,
+          "present_ns": 1270100,
+          "audio_ns": 168500,
+          "corrections": 0,
+          "resimulated": 0,
+          "calls": 1
+        }
+      },
+      {
+        "role": "spectator",
+        "samples": 1577,
+        "atOrAboveBudget": 0,
+        "longestSlowStreak": 0,
+        "p95Ms": 5.0532,
+        "p99Ms": 6.1349,
+        "maxMs": 9.6973,
+        "simulationFps": 60.092,
+        "maxCorrections": 0,
+        "maxResimulatedFrames": 0,
+        "peakSample": {
+          "stage": 1,
+          "frame": 51,
+          "confirmed": 0,
+          "elapsed_ns": 15730419600,
+          "work_ns": 9697300,
+          "active_gameplay": 1,
+          "update_draw_ns": 7457300,
+          "present_ns": 2232700,
+          "audio_ns": 3500,
+          "corrections": 0,
+          "resimulated": 0,
+          "calls": 1
+        }
+      },
+      {
+        "role": "offline replay",
+        "samples": 1577,
+        "atOrAboveBudget": 0,
+        "longestSlowStreak": 0,
+        "p95Ms": 5.5464,
+        "p99Ms": 6.667,
+        "maxMs": 8.02,
+        "simulationFps": 60.076,
+        "maxCorrections": 0,
+        "maxResimulatedFrames": 0,
+        "peakSample": {
+          "stage": 1,
+          "frame": 517,
+          "confirmed": 0,
+          "elapsed_ns": 8785204900,
+          "work_ns": 8020000,
+          "active_gameplay": 1,
+          "update_draw_ns": 7353400,
+          "present_ns": 461300,
+          "audio_ns": 203800,
+          "corrections": 0,
+          "resimulated": 0,
+          "calls": 1
+        }
+      }
+    ]
+  }
+}

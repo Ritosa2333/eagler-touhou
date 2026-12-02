@@ -55,6 +55,24 @@
 
 在本作 `ADAPTATION.md` 的“运行验收记录”按对应编号填写操作和结果。通过时链接[验证记录](record-template.md)，并写明本次构建模式。
 
+## Windows 原生验收
+
+平台接入的当前问题、处理顺序和验证范围见[原生多平台架构](../architecture/native-platforms.md)。每轮验收更新对应问题与带构建身份的证据。
+
+启动实际 CMake 产物，确认[交换间隔](presentation.md#windows-原生画面提交)、游戏画面和音频。用含非 ASCII 字符的资源、录像与存档路径启动并重开，检查按键与手柄，失焦后核对按下的输入已释放。需要分发时按 [BUILD-03／04](build.md#build-03) 核对实际装载的依赖。
+
+更换原生 SDK 时核对编译器、CRT 与标准库，并重建 C++ 依赖。线程局部对象在工作线程退出时应完成正确析构；实际房间重复开局、关闭后，结合调试堆检查生命周期错误。已有旧 SDK 在普通运行返回 0、调试堆下暴露堆损坏的对照，记录见[工具链验收](../../archive/native-platform-audit-20261130/README.md#工具链线程局部对象)。
+
+真实录像先全速播到结算，用 VERIFY-02／03／06 的记录核对游标、分数、退出码和输入哈希，同时检查实战画面及音频供给。再用正常游玩节拍测量实战工作耗时，包含该入口的绘制、提交和音频工作，目标为每帧低于 16.67 ms。记录 P95、P99、达到或超过门槛的帧数和最长连续段。加载、对话、暂停、正常转场与结算单独记录。多人实战以显示帧为单位累计收包、续跑和绘制耗时，并走[实际房间验收](multiplayer.md#记录)。
+
+回放成功以实际消费到记录末帧为准。主动关闭、中断或提交失败返回失败；全速模式只影响离线录制输入的推进。完整消费与中断的实际场景见[原生回放对照](../../archive/native-platform-audit-20261130/README.md#windows-运行包矩阵与回放节拍)。
+
+原生命令行接入同时处理开局测量的终态。耗尽重试后提供本平台的重测交互，或结束本次开局并返回房间，输出失败原因。状态哈希按相同逻辑游标对照，画面呈现可能一次推进多个逻辑步。哈希诊断与帧时间测量分别运行。[五作原生故障与正常房间对照](../../archive/native-platform-audit-20261130/README.md#原生开局终态与网络实验)
+
+计时和诊断输出使用独立文件。用录像副本检查同路径、相对路径、硬链接及平台支持的链接别名，确认程序拒绝冲突且输入哈希相同。独立输出须实际可读，写入或最终关闭失败须返回非零退出码。入口复用[共用文件标识校验](../../common/include/eagler/io/OutputPath.hpp)，实际场景见[输出路径复测](../../archive/native-platform-audit-20261130/README.md#录像输出路径)。
+
+各作已有实测记录见 [th08](../../archive/th08-windows-native-20261128/README.md) | [th09](../../archive/th09-windows-native-20261128/README.md) | [th10](../../archive/th10-windows-native-20261128/README.md) | [th11](../../archive/th11-windows-native-20261128/README.md) | [th12](../../archive/th12-windows-native-20261128/README.md) | [th13](../../archive/th13-windows-native-20261128/README.md) | [th14](../../archive/th14-windows-native-20261128/README.md) | [th15](../../archive/th15-windows-native-20261128/README.md) | [th17](../../archive/th17-windows-native-20261128/README.md)。
+
 ## 源码入口
 
 [工具契约](../../common/testkit/presentation-lab/CONTRACT.md) · [启动器测试](../../launcher/tests/README.md)

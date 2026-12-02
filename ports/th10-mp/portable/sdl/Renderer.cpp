@@ -1,7 +1,15 @@
 #include "Renderer.hpp"
+#if defined(_WIN32) && defined(TH_NATIVE_PLATFORM)
+#include <eagler/presentation/SdlLinkedGles.hpp>
+#endif
 #include "Shaders.hpp"
 #include "ResampleShader.hpp"
+#ifdef __EMSCRIPTEN__
 #include <emscripten.h>
+#else
+#include <eagler/presentation/SdlGlesClipControl.hpp>
+#include <eagler/presentation/SdlSwapInterval.hpp>
+#endif
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -10,10 +18,12 @@
 #include <cstddef>
 #include "imgui.h"
 
+#ifdef __EMSCRIPTEN__
 EM_JS(int, touhou_clip_control, (), {
   const e=GL.currentContext.GLctx.getExtension('EXT_clip_control');
   if(e)e.clipControlEXT(e.LOWER_LEFT_EXT,e.ZERO_TO_ONE_EXT);return !!e;
 });
+#endif
 namespace touhou::sdl {
 namespace {
 Renderer* active=nullptr;
@@ -58,13 +68,33 @@ Renderer* current(){return active;}void set_current(Renderer* r){active=r;}
 State::State(){for(auto& m:matrix)m=identity;}
 Renderer::Renderer(int v,Resolve r,void* p):version(v),resolve(r),owner(p){}
 bool Renderer::initialize(){
+#if defined(_WIN32) && defined(TH_NATIVE_PLATFORM)
+ if(!eagler::presentation::SelectLinkedGlesDriver()){failure=SDL_GetError();return false;}
+#endif
  if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_EVENTS)){failure=SDL_GetError();return false;}
  SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_ES);SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3);SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,0);
  SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE,0);SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE,0);SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE,0);SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER,1);
  window=SDL_CreateWindow(version==8?"Touhou 08":"Touhou 10",640,480,SDL_WINDOW_OPENGL);if(!window){failure=SDL_GetError();return false;}
  SDL_SetWindowSize(window,640,480);
- context=SDL_GL_CreateContext(window);if(!context){failure=SDL_GetError();return false;}SDL_GL_SetSwapInterval(1);drawState=DrawStateCache{};
- std::string source=vertexSource;if(version==10&&touhou_clip_control()){replace(source,"position.z*2.0-1.0","position.z");replace(source,"gl_Position.z=gl_Position.z*2.0-gl_Position.w;","");}
+ context=SDL_GL_CreateContext(window);if(!context){failure=SDL_GetError();return false;}
+#ifndef __EMSCRIPTEN__
+ if(!eagler::presentation::DisableSwapSynchronization()){
+     failure=SDL_GetError();
+     return false;
+ }
+#else
+ SDL_GL_SetSwapInterval(1);
+#endif
+ drawState=DrawStateCache{};
+ bool zeroToOneClipDepth=false;
+ if(version==10){
+#ifdef __EMSCRIPTEN__
+  zeroToOneClipDepth=touhou_clip_control();
+#else
+  zeroToOneClipDepth=eagler::presentation::UseZeroToOneClipDepth();
+#endif
+ }
+ std::string source=vertexSource;if(zeroToOneClipDepth){replace(source,"position.z*2.0-1.0","position.z");replace(source,"gl_Position.z=gl_Position.z*2.0-gl_Position.w;","");}
  vertex=shader(GL_VERTEX_SHADER,source);glGenBuffers(1,&vertices.id);glGenBuffers(1,&indices.id);glGenBuffers(1,&instances.id);
  glActiveTexture(GL_TEXTURE0);buildingGeneric=true;select(State{});generic=*program;programs.clear();buildingGeneric=false;
  State warm;for(int i=0;i<4;i++){warm.texture=i!=2;auto& p=warm.pipeline;p.alphaTest=true;p.fog=i==3;p.alphaCompare=Compare::GreaterEqual;p.color.operation=p.alpha.operation=(i==0||i==3)?ColorOperation::Multiply:ColorOperation::First;p.color.first=p.alpha.first={(i==0||i==3)?ArgumentSource::Texture:ArgumentSource::Diffuse};p.color.second=p.alpha.second={i==3?ArgumentSource::Factor:ArgumentSource::Diffuse};select(warm);}
@@ -331,7 +361,16 @@ u32 Renderer::create_imgui_texture(int width,int height,const u8* rgba){
  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);glPixelStorei(GL_UNPACK_ALIGNMENT,1);glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,width,height,0,GL_RGBA,GL_UNSIGNED_BYTE,rgba);boundTexture=~0u;return texture;
 }
 void Renderer::release_imgui_texture(u32 texture){flush();GLuint id=texture;if(id)glDeleteTextures(1,&id);boundTexture=~0u;}
-bool Renderer::commit(){if(!pending)return false;auto s=resolve(owner,pending);auto& g=surface(pending);pending=0;bind_framebuffer(GL_READ_FRAMEBUFFER,g.framebuffer);bind_framebuffer(GL_DRAW_FRAMEBUFFER,0);glDisable(GL_SCISSOR_TEST);glBlitFramebuffer(0,0,s.width,s.height,0,flip_present_y?0:480,640,flip_present_y?480:0,GL_COLOR_BUFFER_BIT,GL_NEAREST);SDL_GL_SwapWindow(window);stats.presentations++;return true;}
+bool Renderer::commit(){if(!pending)return false;auto s=resolve(owner,pending);auto& g=surface(pending);pending=0;bind_framebuffer(GL_READ_FRAMEBUFFER,g.framebuffer);bind_framebuffer(GL_DRAW_FRAMEBUFFER,0);glDisable(GL_SCISSOR_TEST);glBlitFramebuffer(0,0,s.width,s.height,0,flip_present_y?0:480,640,flip_present_y?480:0,GL_COLOR_BUFFER_BIT,GL_NEAREST);
+#ifdef __EMSCRIPTEN__
+ SDL_GL_SwapWindow(window);
+#else
+ if(!SDL_GL_SwapWindow(window)){
+  failure=SDL_GetError();
+  return false;
+ }
+#endif
+stats.presentations++;return true;}
 }
 extern "C" {
 const touhou::sdl::Statistics* sdl_stats(){static touhou::sdl::Statistics zero{};return touhou::sdl::current()?&touhou::sdl::current()->stats:&zero;}

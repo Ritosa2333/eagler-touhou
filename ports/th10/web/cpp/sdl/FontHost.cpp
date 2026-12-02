@@ -1,4 +1,5 @@
 #include "../platform/Fonts.hpp"
+#include "HostPaths.hpp"
 #ifdef TH_ENABLE_THCRAP
 #include "../game/Localization.hpp"
 #include "ThcrapLayout.hpp"
@@ -32,7 +33,7 @@ TTF_FontStyleFlags layout_style(const std::string& commands){
 #endif
 Object& get(u32 id){auto it=objects.find(id);if(it==objects.end())std::abort();return *it->second;}
 u32 add(Object::Kind kind){const auto id=next++;auto value=std::make_unique<Object>();value->kind=kind;objects[id]=std::move(value);return id;}
-bool load(const char* name,std::vector<u8>& output){size_t size=0;void* bytes=SDL_LoadFile(name,&size);if(!bytes)return false;output.assign(static_cast<u8*>(bytes),static_cast<u8*>(bytes)+size);SDL_free(bytes);return true;}
+bool load(const char* name,std::vector<u8>& output){size_t size=0;void* bytes=SDL_LoadFile(sdl_host_path(name).c_str(),&size);if(!bytes)return false;output.assign(static_cast<u8*>(bytes),static_cast<u8*>(bytes)+size);SDL_free(bytes);return true;}
 void initialize(){if(initialized)return;if(!TTF_Init()||!load("/fonts/blend.bin",blend)||!load("/fonts/codepages.bin",codepages)||codepages.size()!=262144)std::abort();initialized=true;}
 void utf8(std::string& out,u32 c){if(c<128)out+=char(c);else if(c<2048){out+=char(0xc0|(c>>6));out+=char(0x80|(c&63));}else{out+=char(0xe0|(c>>12));out+=char(0x80|((c>>6)&63));out+=char(0x80|(c&63));}}
 bool utf8_valid(const u8* text,u32 size){
@@ -79,7 +80,7 @@ TTF_Font* fallback_face(const char* path,int height){
     const auto key=std::make_pair(std::string(path),height);
     const auto found=fallback_faces.find(key);
     if(found!=fallback_faces.end())return found->second;
-    TTF_Font* face=TTF_OpenFont(path,float(height));
+    TTF_Font* face=TTF_OpenFont(sdl_host_path(path).c_str(),float(height));
     if(face){TTF_SetFontKerning(face,false);TTF_SetFontHinting(face,TTF_HINTING_NORMAL);}
     fallback_faces[key]=face;
     return face;
@@ -98,9 +99,9 @@ u32 fonts_font(i32 height,const char*,u32 charset){initialize();const auto id=ad
 #ifdef TH_ENABLE_THCRAP
  // A language pack ships its own subset face under /thcrap/th10/fonts/; prefer
  // it so translated text has full coverage before the original faces are used.
- if(const char* pack=Localization::FontFile()){const std::string path=std::string("/thcrap/th10/fonts/")+pack;f.face=TTF_OpenFont(path.c_str(),float(height));f.packed=f.face!=nullptr;}
+ if(const char* pack=Localization::FontFile()){const std::string path=std::string("/thcrap/th10/fonts/")+pack;f.face=TTF_OpenFont(sdl_host_path(path.c_str()).c_str(),float(height));f.packed=f.face!=nullptr;}
 #endif
- if(!f.face)f.face=TTF_OpenFont(charset==134?"/fonts/simhei.ttf":"/fonts/msgothic.ttc",float(height));
+ if(!f.face)f.face=TTF_OpenFont(sdl_host_path(charset==134?"/fonts/simhei.ttf":"/fonts/msgothic.ttc").c_str(),float(height));
  if(!f.face){std::fprintf(stderr,"SDL_ttf: %s\n",SDL_GetError());std::abort();}TTF_SetFontKerning(f.face,false);TTF_SetFontHinting(f.face,TTF_HINTING_NORMAL);return id;}
 void fonts_background(u32 id,u32 mode){get(id).mode=mode;}
 void fonts_color(u32 id,u32 color){get(id).color=color;}

@@ -49,15 +49,15 @@ struct VisualSample {
         return a+std::remainder(b-a,period)*t;
     }
     static Vec3 vector(const Vec3& a,const Vec3& b,float t){return {mix(a.x,b.x,t),mix(a.y,b.y,t),mix(a.z,b.z,t)};}
-    static bool near(const Vec3& a,const Vec3& b){const float x=b.x-a.x,y=b.y-a.y,z=b.z-a.z;return x*x+y*y+z*z<16384.f;}
+    static bool close_position(const Vec3& a,const Vec3& b){const float x=b.x-a.x,y=b.y-a.y,z=b.z-a.z;return x*x+y*y+z*z<16384.f;}
     void apply(const AnmVm& current,AnmVm& draw,float t,u32 fields=Attributes,u32 owner_continuous=0)const{
         if(!render_only||!active||t==1||!matches(current))return;
 #if defined(TH_PRESENTATION_AUDIT)
         if(audit_hold_interpolation)return;
 #endif
         const u32 mask=fields&(continuous|continuous_fields(current)|owner_continuous);
-        if((mask&Position)&&near(pos,current.pos))draw.pos=vector(pos,current.pos,t);
-        if((mask&Offset)&&near(pos2,current.pos2))draw.pos2=vector(pos2,current.pos2,t);
+        if((mask&Position)&&close_position(pos,current.pos))draw.pos=vector(pos,current.pos,t);
+        if((mask&Offset)&&close_position(pos2,current.pos2))draw.pos2=vector(pos2,current.pos2,t);
         // Reflections are authored discrete changes, not shrink-through-zero.
         if((mask&Scale)&&scale.x*current.scale.x>=0&&scale.y*current.scale.y>=0){draw.scale={mix(scale.x,current.scale.x,t),mix(scale.y,current.scale.y,t)};draw.updateScale=true;}
         if(mask&Rotation){constexpr float tau=6.2831854820251465f;draw.rotation={cyclic(rotation.x,current.rotation.x,t,tau),cyclic(rotation.y,current.rotation.y,t,tau),cyclic(rotation.z,current.rotation.z,t,tau)};draw.updateRotation=true;}

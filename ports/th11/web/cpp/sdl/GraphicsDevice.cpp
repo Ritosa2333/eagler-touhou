@@ -1,4 +1,5 @@
 #include "GraphicsDevice.hpp"
+#include "HostPaths.hpp"
 #include "../../../portable/sdl/StartupBranding.hpp"
 #if defined(TH_ENABLE_THCRAP)
 #include <SDL3/SDL.h>
@@ -25,7 +26,7 @@ bool patched_texture(const AnmResource& file,const AnmTexture& source,u32 index,
     // its PNG directly would invalidate those indices.
     if(name=="ascii/ascii.png")return false;
     const std::string path="/thcrap/th11/"+name;
-    size_t bytes=0;auto* input=static_cast<u8*>(SDL_LoadFile(path.c_str(),&bytes));
+    size_t bytes=0;auto* input=static_cast<u8*>(SDL_LoadFile(sdl_host_path(path.c_str()).c_str(),&bytes));
     if(!input)return false;
     int width=0,height=0,channels=0;
     auto* image=bytes<=32u*1024u*1024u?stbi_load_from_memory(input,int(bytes),&width,&height,&channels,4):nullptr;

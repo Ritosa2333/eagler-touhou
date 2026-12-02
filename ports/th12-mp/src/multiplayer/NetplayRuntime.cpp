@@ -103,6 +103,9 @@ bool NetplayRuntime::InitialInputsReady()const{
 }
 bool NetplayRuntime::Pump(bool ready,bool capture_follows){
     if(!network_)return error_.empty();now_ms_=clock_us()/1000;
+#ifdef TH12_NATIVE_ROOM
+    transport_.Pump();
+#endif
     if(spectator_)return retired_||DrainSpectator();
     DrainPublicationTail();
     if(retired_&&(transport_.Failed()||transport_.Disconnected()))return true;

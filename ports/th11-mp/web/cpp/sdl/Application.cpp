@@ -1,8 +1,11 @@
+#include <eagler/io/SdlReadFile.hpp>
+#include <eagler/wasm/Export.hpp>
 #include <eagler/presentation/Extrapolation.hpp>
 #include <eagler/input/BrowserGamepad.hpp>
 #include "GraphicsDevice.hpp"
 #include "AudioDevice.hpp"
 #include "FontDevice.hpp"
+#include "HostPaths.hpp"
 #ifdef TH_ENABLE_THPRAC
 #include "ThpracUi.hpp"
 #include "../game/PracticeSections.hpp"
@@ -31,8 +34,15 @@
 #include "../game/AnmRenderer.hpp"
 #include "../game/RuntimeCost.hpp"
 #include <SDL3/SDL.h>
+#ifdef __EMSCRIPTEN__
 #include <emscripten.h>
 #include <emscripten/html5.h>
+#else
+#include <eagler/io/OutputPath.hpp>
+#include "Host.hpp"
+#include <fstream>
+#define EMSCRIPTEN_KEEPALIVE
+#endif
 #include "../../../portable/sdl/FrameCadence.hpp"
 #include "../../../portable/sdl/PresentationCadence.hpp"
 #include "../game/HighRefresh.hpp"
@@ -40,6 +50,7 @@
 #include "../../../portable/input/TouchController.hpp"
 #include <eagler/thprac/PracticePointer.hpp>
 #include <algorithm>
+#ifdef __EMSCRIPTEN__
 EM_JS(int, th11_browser_keyboard, (), { return typeof Module["resetBrowserKeyboard"] === "function"; });
 EM_JS(void, th11_reset_browser_keyboard, (), { Module["resetBrowserKeyboard"]?.(); });
 EM_JS(void, th11_browser_frame, (int ok,double milliseconds,unsigned ticks), { Module["onGameFrame"]?.(ok,milliseconds,ticks); });
@@ -61,13 +72,23 @@ EM_JS(void, th11_request_recovery_task, (unsigned epoch), {
 });
 #endif
 EM_JS(int, th11_limit_presentation_to_60, (), { return Module["eaglerOptions"]?.limitPresentationTo60 ? 1 : 0; });
+namespace { double platform_now_ms(){return emscripten_get_now();} }
+#else
+namespace {
+double platform_now_ms(){return double(SDL_GetTicksNS())/1.e6;}
+int th11_browser_keyboard(){return 0;}
+void th11_reset_browser_keyboard(){}
+void th11_browser_frame(int,double,unsigned){}
+int th11_limit_presentation_to_60(){return th11::desktop::options().limit;}
+}
+#endif
 #include <vector>
 #include <string>
+#include <string_view>
 #include <cstdlib>
 #include <ctime>
 #include <cstdio>
-#include <sys/stat.h>
-#include <dirent.h>
+
 
 namespace th11::sdl {
 namespace {
@@ -329,7 +350,7 @@ struct Application:StageResourceEffects {
         const bool automatic_slot=!slot;
         std::string path=automatic_slot?multiplayer_auto_path:std::string{};
         if(automatic_slot&&path.empty()){
-            path=multiplayer::AutomaticReplayPath([](const char* file){SDL_PathInfo info{};return SDL_GetPathInfo(file,&info);});
+            path=multiplayer::AutomaticReplayPath([](const char* file){SDL_PathInfo info{};return SDL_GetPathInfo(sdl_host_path(file).c_str(),&info);});
             if(path.empty()){error="TH11 multiplayer Replay filenames are exhausted";return false;}
         }else if(!automatic_slot){
             char file[80];std::snprintf(file,sizeof(file),"/save/replay/th11_%.2u.rpy",slot);path=file;
@@ -339,7 +360,7 @@ struct Application:StageResourceEffects {
         // its displayed ten-billion-point score needs an i64.
         if(!multiplayer_replay.Encode(bytes,name,multiplayer_recorded_score(),multiplayer_recorded_completed())){error="Unable to encode TH11 multiplayer Replay";return false;}
         if(!write_file(path,bytes))return false;
-        if(multiplayer_finish_pending&&!multiplayer_restart_pending)Netplay::BrowserPeerTransport::ShareSpectatorReplay(bytes.data(),bytes.size());
+        if(multiplayer_finish_pending&&!multiplayer_restart_pending)netplay.ShareSpectatorReplay(bytes);
         if(automatic_slot)multiplayer_auto_path=path;
         else if(path==multiplayer_auto_path){
             // A named native save now owns that slot. Later periodic/exit
@@ -425,15 +446,14 @@ struct Application:StageResourceEffects {
     Application():renderer(graphics) {session.resources.effects=this;}
     void reset_frame_window(){frame_statistics.window_start=double(SDL_GetTicks())*.001;frame_statistics.frames=0;}
     bool read_file(const char* path,std::vector<u8>& data,u32 limit){
-        SDL_IOStream* io=SDL_IOFromFile(path,"rb");if(!io)return false;const auto size=SDL_GetIOSize(io);
-        if(size<0||u64(size)>limit){SDL_CloseIO(io);return false;}data.resize(size_t(size));
-        const bool ok=SDL_ReadIO(io,data.data(),data.size())==data.size();SDL_CloseIO(io);return ok;
+        return eagler::io::ReadSdlFile(sdl_host_path(path).c_str(),data,limit);
     }
-    bool write_file(const std::string& path,const std::vector<u8>& data){
+    bool write_file(const std::string& name,const std::vector<u8>& data){
+        const auto path=sdl_host_path(name.c_str());
         const auto temporary=path+".tmp";SDL_IOStream* io=SDL_IOFromFile(temporary.c_str(),"wb");
         if(!io){error="Unable to create save file";return false;}
         const bool written=SDL_WriteIO(io,data.data(),data.size())==data.size();const bool closed=SDL_CloseIO(io);
-        if(!written||!closed||std::rename(temporary.c_str(),path.c_str())!=0){error="Unable to finish save file";return false;}return true;
+        if(!written||!closed||!SDL_RenamePath(temporary.c_str(),path.c_str())){error="Unable to finish save file";return false;}return true;
     }
     bool save_scores(){
 #ifdef TH11_MULTIPLAYER
@@ -562,7 +582,7 @@ struct Application:StageResourceEffects {
     bool read_replay(const std::string& path,std::vector<u8>& bytes)override{return read_file(path.c_str(),bytes,64*1024*1024);}
 
     bool read_archive() {
-        SDL_IOStream* io=SDL_IOFromFile("/th11.dat","rb");
+        SDL_IOStream* io=SDL_IOFromFile(sdl_host_path("/th11.dat").c_str(),"rb");
         if(!io){error="Unable to open /th11.dat";return false;}
         const Sint64 size=SDL_GetIOSize(io);
         if(size<=0||size>256*1024*1024){SDL_CloseIO(io);error="Invalid th11.dat size";return false;}
@@ -613,10 +633,10 @@ struct Application:StageResourceEffects {
         session.practice.enabled=EM_ASM_INT({return Module.eaglerOptions?.thpracEnabled?1:0;})!=0;
         if(!browser::ThpracUi::initialize()){error="Unable to initialize TH11 thprac font/UI";return false;}
 #endif
-        mkdir("/save",0777);mkdir("/save/replay",0777);
+        if(!SDL_CreateDirectory(sdl_host_path("/save/replay").c_str())){error=SDL_GetError();return false;}
 #ifndef TH11_MULTIPLAYER
-        if(SDL_GetPathInfo("/save/scoreth11.dat",nullptr)){std::vector<u8> saved;if(!read_file("/save/scoreth11.dat",saved,4*1024*1024)||!session.load_scores(saved.data(),u32(saved.size()))){error="Invalid scoreth11.dat: "+session.scores.error;return false;}}
-        if(SDL_GetPathInfo("/save/th11.cfg",nullptr)){std::vector<u8> saved;if(!read_file("/save/th11.cfg",saved,60)||!session.config.open(saved.data(),u32(saved.size()))){error="Invalid th11.cfg";return false;}saved_config_state=saved;}
+        if(SDL_GetPathInfo(sdl_host_path("/save/scoreth11.dat").c_str(),nullptr)){std::vector<u8> saved;if(!read_file("/save/scoreth11.dat",saved,4*1024*1024)||!session.load_scores(saved.data(),u32(saved.size()))){error="Invalid scoreth11.dat: "+session.scores.error;return false;}}
+        if(SDL_GetPathInfo(sdl_host_path("/save/th11.cfg").c_str(),nullptr)){std::vector<u8> saved;if(!read_file("/save/th11.cfg",saved,60)||!session.config.open(saved.data(),u32(saved.size()))){error="Invalid th11.cfg";return false;}saved_config_state=saved;}
 #endif
         audio.music_volume=session.config.music_volume();audio.effects.master_volume=session.config.sound_volume();audio.refresh_volume();
         session.recording_timestamp=u64(std::time(nullptr));
@@ -750,12 +770,14 @@ struct Application:StageResourceEffects {
         };
         const bool catalog=session.title&&session.title->screen==TitleScreen::Replays;
         if(catalog){
-            std::vector<std::string> names;auto* dir=opendir("/save/replay");
-            if(dir){while(auto* entry=readdir(dir)){
-                const std::string name=entry->d_name;
-                if(name.size()!=15||name.compare(0,7,"th11_ud")||name.compare(11,4,".rpy"))continue;
-                if(std::all_of(name.begin()+7,name.begin()+11,[](char c){return (c>='0'&&c<='9')||(c>='a'&&c<='z');}))names.push_back(name);
-            }closedir(dir);}
+            std::vector<std::string> names;
+            SDL_EnumerateDirectory(sdl_host_path("/save/replay").c_str(),[](void* context,const char*,const char* basename){
+                const std::string_view name=basename;
+                if(name.size()==15&&!name.compare(0,7,"th11_ud")&&!name.compare(11,4,".rpy")&&
+                   std::all_of(name.begin()+7,name.begin()+11,[](char c){return (c>='0'&&c<='9')||(c>='a'&&c<='z');}))
+                    static_cast<std::vector<std::string>*>(context)->emplace_back(name);
+                return SDL_ENUM_CONTINUE;
+            },&names);
             std::sort(names.begin(),names.end());
             session.title->replay_files.resize(100+((names.size()+24)/25)*25);
             for(u32 i=0;i<names.size();++i)load(100+i,"/save/replay/"+names[i]);
@@ -767,7 +789,13 @@ struct Application:StageResourceEffects {
             auto entry=std::make_shared<TitleMenu::ReplayEntry>();if(!entry->replay.open(bytes.data(),u32(bytes.size())))return;
             entry->path=path;entry->replay.retain_metadata();if(session.title)session.title->replay_files[slot]=std::move(entry);else if(slot<25)session.pause_menu->replay_files[slot]=std::move(entry);};
         for(u32 slot=0;slot<25;++slot){char path[80];std::snprintf(path,sizeof(path),"/save/replay/th11_%.2u.rpy",slot+1);load(slot,path);load(slot,std::string(path)+"x");}
-        if(session.title&&session.title->screen==TitleScreen::Replays){std::vector<std::string> names;auto* dir=opendir("/save/replay");if(dir){while(auto* e=readdir(dir)){const std::string n=e->d_name;if(n.size()>=15&&n.rfind("th11_ud",0)==0&&(n.substr(11)==".rpy"||n.substr(11)==".rpyx"))names.push_back(n);}closedir(dir);}
+        if(session.title&&session.title->screen==TitleScreen::Replays){std::vector<std::string> names;
+            SDL_EnumerateDirectory(sdl_host_path("/save/replay").c_str(),[](void* context,const char*,const char* basename){
+                const std::string_view name=basename;
+                if(name.size()>=15&&name.rfind("th11_ud",0)==0&&(name.substr(11)==".rpy"||name.substr(11)==".rpyx"))
+                    static_cast<std::vector<std::string>*>(context)->emplace_back(name);
+                return SDL_ENUM_CONTINUE;
+            },&names);
             std::sort(names.begin(),names.end());for(u32 i=0;i<names.size()&&i<50;++i)load(25+i,"/save/replay/"+names[i]);}
         if(session.title&&session.title->screen==TitleScreen::Replays)session.title->replay_scan_complete();
 #endif
@@ -785,12 +813,18 @@ th11::PracticeCadence practice_cadence;
 #ifdef TH11_MULTIPLAYER
 multiplayer::FrameSchedule rollback_cadence,exact_cadence;
 multiplayer::PresentationSchedule multiplayer_presentation;
+#ifdef __EMSCRIPTEN__
 unsigned recovery_tasks_remaining=0;
 constexpr bool recovery_tasks_enabled=false; // r37/r38 did not improve cadence
+#endif
 #endif
 touhou::sdl::PresentationCadence presentation;
 touhou::sdl::PresentationGate presentation_gate;
 unsigned presentation_draws=0;
+#ifndef __EMSCRIPTEN__
+bool closing=false;
+SDL_Scancode desktop_command=SDL_SCANCODE_UNKNOWN;
+#endif
 bool running=false,suspended=false;u32 loop_epoch=0;double previous_frame=-1;
 void reset_cadences(){
     cadence.reset();
@@ -871,8 +905,12 @@ void cancel_touch(){
 #endif
     gestures.cancel_transient();neutralize_live_touch();
 }
-bool sample_and_tick(bool advance=true){
+void poll_input_events(){
     SDL_Event event;while(SDL_PollEvent(&event)){
+#ifndef __EMSCRIPTEN__
+        if(event.type==SDL_EVENT_QUIT||event.type==SDL_EVENT_WINDOW_CLOSE_REQUESTED)closing=true;
+        if(event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat)desktop_command=event.key.scancode;
+#endif
 #ifdef TH_ENABLE_THPRAC
         browser::ThpracUi::process_event(event);
 #endif
@@ -886,6 +924,11 @@ bool sample_and_tick(bool advance=true){
         else if(event.type==SDL_EVENT_JOYSTICK_ADDED)add_controller(event.jdevice.which);
         else if(event.type==SDL_EVENT_JOYSTICK_REMOVED&&controller&&SDL_GetJoystickID(controller)==event.jdevice.which){SDL_CloseJoystick(controller);controller=nullptr;int count=0;auto* ids=SDL_GetJoysticks(&count);for(int i=0;i<count;++i)add_controller(ids[i]);SDL_free(ids);}
     }
+}
+bool sample_and_tick(bool advance=true){
+#ifdef __EMSCRIPTEN__
+    poll_input_events();
+#endif
 #ifdef TH11_MULTIPLAYER
     // SDL events keep pumping during a remote wait. Gesture pulses belong to
     // the next unscheduled frame and are never consumed by a retry.
@@ -995,7 +1038,9 @@ EMSCRIPTEN_KEEPALIVE int th11_mp_start(){using namespace th11::sdl;clear_inputs(
 EMSCRIPTEN_KEEPALIVE int th11_mp_pump(){return th11::sdl::app.multiplayer_pump();}
 EMSCRIPTEN_KEEPALIVE const unsigned* th11_mp_status(){return th11::sdl::app.netplay.Status();}
 EMSCRIPTEN_KEEPALIVE const double* th11_mp_pacing_statistics(){return th11::sdl::app.netplay.PacingStatistics();}
+#ifdef __EMSCRIPTEN__
 EMSCRIPTEN_KEEPALIVE const double* th11_mp_runtime_cost(int enabled){if(enabled>=0)th11::runtime_cost::enabled=enabled!=0;return th11::runtime_cost::bins.data();}
+#endif
 EMSCRIPTEN_KEEPALIVE const unsigned* th11_mp_rollback_status(){
     auto& a=th11::sdl::app;auto& out=a.rollback_status;out.fill(0);
     out[0]=1;out[1]=a.netplay.AllowsRollback();out[2]=a.rollback_world&&a.rollback_world->CanCapture();
@@ -1201,7 +1246,7 @@ EMSCRIPTEN_KEEPALIVE int th11_resume(){return th11::sdl::app.resume()?1:0;}
 EMSCRIPTEN_KEEPALIVE void th11_key(unsigned scan,unsigned down){for(auto& k:th11::sdl::keyboard_map)if(k.scan==scan)k.hosted=down!=0;}
 EMSCRIPTEN_KEEPALIVE void th11_keys_clear(){th11::sdl::clear_inputs();}
 #ifdef TH_ENABLE_THPRAC
-__attribute__((export_name("sdl_thprac_mouse"))) void sdl_thprac_mouse(int type,float x,float y){th11::browser::ThpracUi::mouse(type,x,y);}
+EAGLER_WASM_EXPORT("sdl_thprac_mouse") void sdl_thprac_mouse(int type,float x,float y){th11::browser::ThpracUi::mouse(type,x,y);}
 EMSCRIPTEN_KEEPALIVE int th11_practice_configure(const double* words,unsigned count){th11::PracticeConfig p;if(!p.decode(words,count))return 0;auto& s=th11::sdl::app.session;s.practice.configured=p;s.practice.warp=p.section>=10000?1:p.section?(th11::practice_sections[p.section].spell?5:4):0;if(p.section>0&&p.section<10000)s.practice.spell_category=th11::practice_sections[p.section].appearance>7?th11::practice_sections[p.section].appearance-7:0;return 1;}
 #endif
 EMSCRIPTEN_KEEPALIVE void th11_music_enabled(unsigned on){using namespace th11::sdl;app.audio.music_enabled=on!=0;app.audio.refresh_volume();}
@@ -1283,7 +1328,7 @@ EMSCRIPTEN_KEEPALIVE int presentation_lab_start_stage(unsigned stage,int charact
 }
 // Recompute the authoritative digests for every read so a draw-only pass is
 // compared against the current state, not a cached post-update snapshot.
-extern "C" __attribute__((export_name("audit_state"))) const th11::u32* audit_state_live(){
+extern "C" EAGLER_WASM_EXPORT("audit_state") const th11::u32* audit_state_live(){
     th11::presentation_audit::sample_state(th11::sdl::app.session);
     return th11::presentation_audit::state();
 }
@@ -1329,7 +1374,7 @@ EMSCRIPTEN_KEEPALIVE void th11_loop_pause(unsigned on){
 }
 EMSCRIPTEN_KEEPALIVE void th11_loop_stop(){using namespace th11::sdl;running=false;++loop_epoch;previous_frame=-1;reset_cadences();clear_inputs();app.audio.suspend(true);app.reset_frame_window();}
 EMSCRIPTEN_KEEPALIVE void th11_audio_close(){th11::sdl::app.audio.close();}
-#ifdef TH11_MULTIPLAYER
+#if defined(TH11_MULTIPLAYER) && defined(__EMSCRIPTEN__)
 EMSCRIPTEN_KEEPALIVE void th11_mp_continue_recovery(unsigned epoch){
     using namespace th11::sdl;
     if(!recovery_tasks_enabled||epoch!=loop_epoch||!running||suspended||!recovery_tasks_remaining||
@@ -1337,7 +1382,7 @@ EMSCRIPTEN_KEEPALIVE void th11_mp_continue_recovery(unsigned epoch){
     const bool correcting=app.netplay.Correcting()||app.netplay.RollbackFrame()!=Netplay::INVALID_FRAME;
     if(!correcting&&(rollback_cadence.retry_pending()||rollback_cadence.phase()<th11::multiplayer::FrameSchedule::interval))return;
     --recovery_tasks_remaining;
-    const double begin=emscripten_get_now();
+    const double begin=platform_now_ms();
     app.audio.begin_pump_profile_frame();
     if(app.rollback_profile_enabled){app.rollback_profile.fill(0);app.rollback_profile[0]=app.rollback_profile[1]=1;}
     app.rollback_callback_ms=begin;app.graphics.backend.defer=true;
@@ -1351,7 +1396,7 @@ EMSCRIPTEN_KEEPALIVE void th11_mp_continue_recovery(unsigned epoch){
     for(unsigned n=0;n<ticks&&ok;++n){
         const auto actual=app.netplay.Confirmed();
         const bool exact_pair=history==app.rollback_history_ticks&&app.rollback_frames.empty()&&actual!=Netplay::INVALID_FRAME&&actual>=app.netplay.NextFrame();
-        if(!th11::multiplayer::FrameSchedule::can_start(advanced,th11::u64(std::max(0.,emscripten_get_now()-begin)*1000000.),exact_pair))break;
+        if(!th11::multiplayer::FrameSchedule::can_start(advanced,th11::u64(std::max(0.,platform_now_ms()-begin)*1000000.),exact_pair))break;
         ok=sample_and_tick();
         if(app.netplay.Generation()!=generation){rollback_cadence.reset();break;}
         if(app.multiplayer_advanced){++advanced;if(!rollback_cadence.complete()){app.error="TH11 continued forward clock consumed twice";ok=false;}}
@@ -1363,13 +1408,150 @@ EMSCRIPTEN_KEEPALIVE void th11_mp_continue_recovery(unsigned epoch){
     {auto timed=app.rollback_timer(11);app.graphics.backend.commit();}
     app.graphics.backend.defer=false;app.rollback_callback_ms=-1;
     {auto timed=app.rollback_timer(12);app.audio.pump();}
-    if(app.rollback_profile_enabled){app.rollback_profile[2]=emscripten_get_now()-begin;app.rollback_profile[15]=advanced;}
-    th11_browser_frame(ok?1:0,emscripten_get_now()-begin,advanced);
+    if(app.rollback_profile_enabled){app.rollback_profile[2]=platform_now_ms()-begin;app.rollback_profile[15]=advanced;}
+    th11_browser_frame(ok?1:0,platform_now_ms()-begin,advanced);
     if(!ok)running=false;
     const bool pending=(app.rollback_cpu_wait&&app.netplay.Correcting())||(!rollback_cadence.retry_pending()&&rollback_cadence.phase()>=th11::multiplayer::FrameSchedule::interval);
     if(running&&recovery_tasks_remaining&&pending)th11_request_recovery_task(epoch);
 }
 #endif
+static bool display_frame(double time){
+    using namespace th11::sdl;
+    const double begin=platform_now_ms(),delta=previous_frame<0?0:(time-previous_frame)/1000.;previous_frame=time;
+    // Reset before any exact/rollback tick: every internal pump contributes.
+    app.audio.begin_pump_profile_frame();
+#ifdef TH11_MULTIPLAYER
+    if(app.room_preview){
+        if(suspended){cadence.reset();presentation.reset();presentation_gate.reset();return true;}
+        const auto ticks=cadence.advance(delta);bool ok=true;app.graphics.backend.defer=true;
+        for(unsigned n=0;n<ticks&&ok;++n)ok=sample_and_tick();
+        app.graphics.backend.commit();app.graphics.backend.defer=false;app.audio.pump();
+        if(ticks)th11_browser_frame(ok?1:0,platform_now_ms()-begin,ticks);
+        if(!ok)running=false;return running;
+    }
+#ifdef __EMSCRIPTEN__
+    recovery_tasks_remaining=2; // hard cap between real rAF callbacks
+#endif
+    const bool display_ready=!suspended&&app.multiplayer_world&&!app.multiplayer_finish_pending&&
+        interpolation_ready()&&!th11_limit_presentation_to_60();
+    if(display_ready)presentation.advance(delta);
+    else{presentation.reset();app.reset_presentation_frames();}
+    th11::high_refresh::smooth_submission=display_ready&&presentation.high_refresh;
+#ifdef __EMSCRIPTEN__
+    th11::runtime_cost::begin();
+#endif
+    if(app.rollback_profile_enabled){app.rollback_profile.fill(0);app.rollback_profile[0]=1;app.rollback_profile[1]=1;}
+    const bool capture_follows=!suspended&&app.netplay.AllowsRollback()&&
+        (rollback_cadence.retry_pending()||rollback_cadence.phase()+std::max(0.,delta)>=th11::multiplayer::FrameSchedule::interval);
+    bool ok;{auto measured=app.rollback_timer(13);ok=app.multiplayer_pump(capture_follows);}unsigned advanced=0;
+    app.rollback_callback_ms=begin;
+    if(!suspended&&ok){
+        app.graphics.backend.defer=true;
+        if(app.netplay.AllowsRollback()&&!app.netplay.ReadOnly()){
+            const auto generation=app.netplay.Generation();
+            const auto history_at_entry=app.rollback_history_ticks;
+            const auto ticks=rollback_cadence.advance(app.netplay.PacedElapsed(delta));
+            if(!ticks&&(app.netplay.Correcting()||app.netplay.RollbackFrame()!=Netplay::INVALID_FRAME)){
+                // Freeze and send the old complete frontier before the
+                // first Restore, even on a high-refresh history-only turn.
+                ok=sample_and_tick(false);if(ok)ok=app.multiplayer_tick(false);
+            }
+            for(unsigned n=0;n<ticks&&ok;++n){
+                // Pair only fully confirmed forward transactions. Building
+                // more predicted history to amortize Draw instead raises
+                // correction depth and stalled-presentation tails.
+                const auto actual=app.netplay.Confirmed();
+                const bool exact_pair=history_at_entry==app.rollback_history_ticks&&app.rollback_frames.empty()&&
+                    actual!=Netplay::INVALID_FRAME&&actual>=app.netplay.NextFrame();
+                if(!th11::multiplayer::FrameSchedule::can_start(advanced,th11::u64(std::max(0.,platform_now_ms()-begin)*1000000.),exact_pair))break;
+                ok=sample_and_tick();
+                if(app.netplay.Generation()!=generation){rollback_cadence.reset();break;}
+                if(app.multiplayer_advanced){++advanced;if(!rollback_cadence.complete()){app.error="TH11 forward clock consumed twice";ok=false;}}
+                else{if(app.rollback_cpu_wait)rollback_cadence.cpu_yield();else rollback_cadence.network_wait();break;}
+            }
+            rollback_cadence.cpu_yield(); // exactly once; no-op after a settled network wait
+        }else{
+            // Offering work is not completing it. The old FrameCadence
+            // subtracted every due tick before the CPU gate could stop
+            // the loop, silently losing two/three-tick catch-up offers.
+            const auto ticks=exact_cadence.advance(app.netplay.PacedElapsed(delta));
+            const bool stage_seeking=app.netplay.StagePlaybackReady()&&app.netplay.StagePlayback().FastForwarding();
+            const bool seeking=stage_seeking||app.multiplayer_replay_seeking();
+            const auto seek_target=stage_seeking?app.netplay.StagePlayback().Target():app.multiplayer_seek_target;
+            const unsigned budget=seeking?120:ticks;
+            for(unsigned n=0;n<budget&&ok;++n){
+                if(n&&platform_now_ms()-begin>=8)break;
+                const auto beforeFrame=app.netplay.NextFrame(),beforeGeneration=app.netplay.Generation();
+                ok=sample_and_tick();advanced+=unsigned(app.multiplayer_advanced);
+                if(app.netplay.Generation()!=beforeGeneration||app.netplay.NextFrame()<beforeFrame||!app.multiplayer_world){exact_cadence.reset();break;}
+                if(!app.multiplayer_advanced){if(!seeking)exact_cadence.network_wait();break;}
+                if(!seeking&&ok&&!exact_cadence.complete()){app.error="TH11 exact frame clock consumed twice";ok=false;break;}
+                if(seeking&&(stage_seeking?app.netplay.NextFrame()>=seek_target:!app.multiplayer_replay_seeking()))break;
+            }
+            if(seeking)exact_cadence.reset();else exact_cadence.cpu_yield();
+        }
+        if(!app.netplay.FlushDeferredInputs()){if(app.error.empty())app.error=app.netplay.Error();ok=false;}
+        const bool seeking=app.netplay.StagePlaybackReady()&&
+            (app.netplay.StagePlayback().Paused()||app.netplay.StagePlayback().Seeking()||app.netplay.StagePlayback().FastForwarding());
+        const bool display_eligible=ok&&presentation.high_refresh&&interpolation_ready()&&
+            app.multiplayer_world&&!app.multiplayer_finish_pending&&!app.netplay.Correcting()&&
+            app.netplay.RollbackFrame()==Netplay::INVALID_FRAME&&!seeking&&
+            !app.multiplayer_replay_seeking()&&
+            !th11_limit_presentation_to_60();
+        const auto phase=app.netplay.AllowsRollback()&&!app.netplay.ReadOnly()?rollback_cadence.phase():exact_cadence.phase();
+        const bool draw=multiplayer_presentation.observe(delta,display_eligible,app.netplay.Generation(),
+            app.rollback_revisions,app.session.state.stage,app.netplay.NextFrame(),phase);
+        if(draw){++presentation_draws;ok=app.presentation_draw(eagler::presentation::ExtrapolationWeight(multiplayer_presentation.alpha()),true,true);}
+        if(!ok||app.netplay.Correcting())app.graphics.backend.cancel_present();
+        {auto measured=app.rollback_timer(11);app.graphics.backend.commit();}app.graphics.backend.defer=false;
+    }else{cadence.reset();rollback_cadence.reset();exact_cadence.reset();}
+    if(!app.netplay.FlushDeferredInputs()){if(app.error.empty())app.error=app.netplay.Error();ok=false;}
+    app.rollback_callback_ms=-1;
+    // A missing input never blocks WebRTC callbacks, confirmation repair
+    // or audio pumping, and never calls a simulation-bearing Draw twice.
+    {auto measured=app.rollback_timer(12);app.audio.pump();}
+    if(app.rollback_profile_enabled){app.rollback_profile[2]=platform_now_ms()-begin;app.rollback_profile[15]=advanced;}
+    th11_browser_frame(ok?1:0,platform_now_ms()-begin,advanced);
+#ifdef __EMSCRIPTEN__
+    const bool pending=(app.rollback_cpu_wait&&app.netplay.Correcting())||(!rollback_cadence.retry_pending()&&rollback_cadence.phase()>=th11::multiplayer::FrameSchedule::interval);
+    if(recovery_tasks_enabled&&ok&&!suspended&&app.netplay.AllowsRollback()&&!app.netplay.ReadOnly()&&pending)th11_request_recovery_task(loop_epoch);
+#endif
+    if(!ok)running=false;return running;
+#else
+    if(suspended){cadence.reset();
+#ifdef TH_ENABLE_THPRAC
+        practice_cadence.reset();
+#endif
+        presentation.reset();presentation_gate.reset();return true;}
+    bool custom_speed=false;
+#ifdef TH_ENABLE_THPRAC
+    const auto period=th11::browser::ThpracUi::simulation_interval(app.session);
+    custom_speed=std::abs(period-1./60.)>1e-12;
+    if(period!=practice_cadence.period){practice_cadence.period=period;practice_cadence.reset();cadence.reset();presentation.reset();presentation_gate.reset();}
+#endif
+    // Display cadence is independent of the fixed 60 Hz simulation. The
+    // kill switch restores retail one-tick-per-picture presentation.
+    const bool limit60=th11_limit_presentation_to_60()!=0;
+    const bool ready=interpolation_ready()&&!limit60&&!custom_speed;
+    if(ready)presentation.advance(delta);else{app.reset_presentation_frames();presentation.reset();}
+#ifdef TH_ENABLE_THPRAC
+    const auto ticks=custom_speed?practice_cadence.advance(delta):cadence.advance(delta);
+#else
+    const auto ticks=cadence.advance(delta);
+#endif
+    bool ok=true;app.graphics.backend.defer=true;
+    const bool high=presentation.high_refresh&&ready;
+    th11::high_refresh::smooth_submission=high;
+    const bool interpolate=presentation_gate.advance(high,ticks!=0);
+    for(unsigned n=0;n<ticks&&ok;++n)ok=sample_and_tick();
+    // Extra draw-only frames never consume input, RNG, audio or Replay.
+    if(ok&&high){++presentation_draws;ok=app.presentation_draw(eagler::presentation::ExtrapolationWeight(cadence.interpolation_alpha()),interpolate,true);}
+    app.graphics.backend.commit();app.graphics.backend.defer=false;
+    app.audio.pump();
+    if(ticks)th11_browser_frame(ok?1:0,platform_now_ms()-begin,ticks);
+    if(!ok)running=false;return running;
+#endif
+}
 EMSCRIPTEN_KEEPALIVE void th11_loop_start(){
     using namespace th11::sdl;
 #ifdef TH_PRESENTATION_AUDIT
@@ -1377,137 +1559,12 @@ EMSCRIPTEN_KEEPALIVE void th11_loop_start(){
 #endif
     presentation.reset();presentation_gate.reset();app.reset_presentation_frames();if(running||!app.initialized)return;app.release_loading();
     running=true;suspended=false;previous_frame=-1;reset_cadences();clear_inputs();app.audio.suspend(false);app.reset_frame_window();
+#ifdef __EMSCRIPTEN__
     emscripten_request_animation_frame_loop([](double time,void* epoch)->EM_BOOL{
         if(!running||uintptr_t(epoch)!=loop_epoch)return EM_FALSE;
-        const double begin=emscripten_get_now(),delta=previous_frame<0?0:(time-previous_frame)/1000.;previous_frame=time;
-        // Reset before any exact/rollback tick: every internal pump contributes.
-        app.audio.begin_pump_profile_frame();
-#ifdef TH11_MULTIPLAYER
-        if(app.room_preview){
-            if(suspended){cadence.reset();presentation.reset();presentation_gate.reset();return EM_TRUE;}
-            const auto ticks=cadence.advance(delta);bool ok=true;app.graphics.backend.defer=true;
-            for(unsigned n=0;n<ticks&&ok;++n)ok=sample_and_tick();
-            app.graphics.backend.commit();app.graphics.backend.defer=false;app.audio.pump();
-            if(ticks)th11_browser_frame(ok?1:0,emscripten_get_now()-begin,ticks);
-            if(!ok)running=false;return running?EM_TRUE:EM_FALSE;
-        }
-        recovery_tasks_remaining=2; // hard cap between real rAF callbacks
-        const bool display_ready=!suspended&&app.multiplayer_world&&!app.multiplayer_finish_pending&&
-            interpolation_ready()&&!th11_limit_presentation_to_60();
-        if(display_ready)presentation.advance(delta);
-        else{presentation.reset();app.reset_presentation_frames();}
-        th11::high_refresh::smooth_submission=display_ready&&presentation.high_refresh;
-        th11::runtime_cost::begin();
-        if(app.rollback_profile_enabled){app.rollback_profile.fill(0);app.rollback_profile[0]=1;app.rollback_profile[1]=1;}
-        const bool capture_follows=!suspended&&app.netplay.AllowsRollback()&&
-            (rollback_cadence.retry_pending()||rollback_cadence.phase()+std::max(0.,delta)>=th11::multiplayer::FrameSchedule::interval);
-        bool ok;{auto measured=app.rollback_timer(13);ok=app.multiplayer_pump(capture_follows);}unsigned advanced=0;
-        app.rollback_callback_ms=begin;
-        if(!suspended&&ok){
-            app.graphics.backend.defer=true;
-            if(app.netplay.AllowsRollback()&&!app.netplay.ReadOnly()){
-                const auto generation=app.netplay.Generation();
-                const auto history_at_entry=app.rollback_history_ticks;
-                const auto ticks=rollback_cadence.advance(app.netplay.PacedElapsed(delta));
-                if(!ticks&&(app.netplay.Correcting()||app.netplay.RollbackFrame()!=Netplay::INVALID_FRAME)){
-                    // Freeze and send the old complete frontier before the
-                    // first Restore, even on a high-refresh history-only turn.
-                    ok=sample_and_tick(false);if(ok)ok=app.multiplayer_tick(false);
-                }
-                for(unsigned n=0;n<ticks&&ok;++n){
-                    // Pair only fully confirmed forward transactions. Building
-                    // more predicted history to amortize Draw instead raises
-                    // correction depth and stalled-presentation tails.
-                    const auto actual=app.netplay.Confirmed();
-                    const bool exact_pair=history_at_entry==app.rollback_history_ticks&&app.rollback_frames.empty()&&
-                        actual!=Netplay::INVALID_FRAME&&actual>=app.netplay.NextFrame();
-                    if(!th11::multiplayer::FrameSchedule::can_start(advanced,th11::u64(std::max(0.,emscripten_get_now()-begin)*1000000.),exact_pair))break;
-                    ok=sample_and_tick();
-                    if(app.netplay.Generation()!=generation){rollback_cadence.reset();break;}
-                    if(app.multiplayer_advanced){++advanced;if(!rollback_cadence.complete()){app.error="TH11 forward clock consumed twice";ok=false;}}
-                    else{if(app.rollback_cpu_wait)rollback_cadence.cpu_yield();else rollback_cadence.network_wait();break;}
-                }
-                rollback_cadence.cpu_yield(); // exactly once; no-op after a settled network wait
-            }else{
-                // Offering work is not completing it. The old FrameCadence
-                // subtracted every due tick before the CPU gate could stop
-                // the loop, silently losing two/three-tick catch-up offers.
-                const auto ticks=exact_cadence.advance(app.netplay.PacedElapsed(delta));
-                const bool stage_seeking=app.netplay.StagePlaybackReady()&&app.netplay.StagePlayback().FastForwarding();
-                const bool seeking=stage_seeking||app.multiplayer_replay_seeking();
-                const auto seek_target=stage_seeking?app.netplay.StagePlayback().Target():app.multiplayer_seek_target;
-                const unsigned budget=seeking?120:ticks;
-                for(unsigned n=0;n<budget&&ok;++n){
-                    if(n&&emscripten_get_now()-begin>=8)break;
-                    const auto beforeFrame=app.netplay.NextFrame(),beforeGeneration=app.netplay.Generation();
-                    ok=sample_and_tick();advanced+=unsigned(app.multiplayer_advanced);
-                    if(app.netplay.Generation()!=beforeGeneration||app.netplay.NextFrame()<beforeFrame||!app.multiplayer_world){exact_cadence.reset();break;}
-                    if(!app.multiplayer_advanced){if(!seeking)exact_cadence.network_wait();break;}
-                    if(!seeking&&ok&&!exact_cadence.complete()){app.error="TH11 exact frame clock consumed twice";ok=false;break;}
-                    if(seeking&&(stage_seeking?app.netplay.NextFrame()>=seek_target:!app.multiplayer_replay_seeking()))break;
-                }
-                if(seeking)exact_cadence.reset();else exact_cadence.cpu_yield();
-            }
-            if(!app.netplay.FlushDeferredInputs()){if(app.error.empty())app.error=app.netplay.Error();ok=false;}
-            const bool seeking=app.netplay.StagePlaybackReady()&&
-                (app.netplay.StagePlayback().Paused()||app.netplay.StagePlayback().Seeking()||app.netplay.StagePlayback().FastForwarding());
-            const bool display_eligible=ok&&presentation.high_refresh&&interpolation_ready()&&
-                app.multiplayer_world&&!app.multiplayer_finish_pending&&!app.netplay.Correcting()&&
-                app.netplay.RollbackFrame()==Netplay::INVALID_FRAME&&!seeking&&
-                !app.multiplayer_replay_seeking()&&
-                !th11_limit_presentation_to_60();
-            const auto phase=app.netplay.AllowsRollback()&&!app.netplay.ReadOnly()?rollback_cadence.phase():exact_cadence.phase();
-            const bool draw=multiplayer_presentation.observe(delta,display_eligible,app.netplay.Generation(),
-                app.rollback_revisions,app.session.state.stage,app.netplay.NextFrame(),phase);
-            if(draw){++presentation_draws;ok=app.presentation_draw(eagler::presentation::ExtrapolationWeight(multiplayer_presentation.alpha()),true,true);}
-            if(!ok||app.netplay.Correcting())app.graphics.backend.cancel_present();
-            {auto measured=app.rollback_timer(11);app.graphics.backend.commit();}app.graphics.backend.defer=false;
-        }else{cadence.reset();rollback_cadence.reset();exact_cadence.reset();}
-        if(!app.netplay.FlushDeferredInputs()){if(app.error.empty())app.error=app.netplay.Error();ok=false;}
-        app.rollback_callback_ms=-1;
-        // A missing input never blocks WebRTC callbacks, confirmation repair
-        // or audio pumping, and never calls a simulation-bearing Draw twice.
-        {auto measured=app.rollback_timer(12);app.audio.pump();}
-        if(app.rollback_profile_enabled){app.rollback_profile[2]=emscripten_get_now()-begin;app.rollback_profile[15]=advanced;}
-        th11_browser_frame(ok?1:0,emscripten_get_now()-begin,advanced);
-        const bool pending=(app.rollback_cpu_wait&&app.netplay.Correcting())||(!rollback_cadence.retry_pending()&&rollback_cadence.phase()>=th11::multiplayer::FrameSchedule::interval);
-        if(recovery_tasks_enabled&&ok&&!suspended&&app.netplay.AllowsRollback()&&!app.netplay.ReadOnly()&&pending)th11_request_recovery_task(loop_epoch);
-        if(!ok)running=false;return running?EM_TRUE:EM_FALSE;
-#else
-        if(suspended){cadence.reset();
-#ifdef TH_ENABLE_THPRAC
-            practice_cadence.reset();
-#endif
-            presentation.reset();presentation_gate.reset();return EM_TRUE;}
-        bool custom_speed=false;
-#ifdef TH_ENABLE_THPRAC
-        const auto period=th11::browser::ThpracUi::simulation_interval(app.session);
-        custom_speed=std::abs(period-1./60.)>1e-12;
-        if(period!=practice_cadence.period){practice_cadence.period=period;practice_cadence.reset();cadence.reset();presentation.reset();presentation_gate.reset();}
-#endif
-        // Display cadence is independent of the fixed 60 Hz simulation. The
-        // kill switch restores retail one-tick-per-picture presentation.
-        const bool limit60=th11_limit_presentation_to_60()!=0;
-        const bool ready=interpolation_ready()&&!limit60&&!custom_speed;
-        if(ready)presentation.advance(delta);else{app.reset_presentation_frames();presentation.reset();}
-#ifdef TH_ENABLE_THPRAC
-        const auto ticks=custom_speed?practice_cadence.advance(delta):cadence.advance(delta);
-#else
-        const auto ticks=cadence.advance(delta);
-#endif
-        bool ok=true;app.graphics.backend.defer=true;
-        const bool high=presentation.high_refresh&&ready;
-        th11::high_refresh::smooth_submission=high;
-        const bool interpolate=presentation_gate.advance(high,ticks!=0);
-        for(unsigned n=0;n<ticks&&ok;++n)ok=sample_and_tick();
-        // Extra draw-only frames never consume input, RNG, audio or Replay.
-        if(ok&&high){++presentation_draws;ok=app.presentation_draw(eagler::presentation::ExtrapolationWeight(cadence.interpolation_alpha()),interpolate,true);}
-        app.graphics.backend.commit();app.graphics.backend.defer=false;
-        app.audio.pump();
-        if(ticks)th11_browser_frame(ok?1:0,emscripten_get_now()-begin,ticks);
-        if(!ok)running=false;return running?EM_TRUE:EM_FALSE;
-#endif
+        return display_frame(time)?EM_TRUE:EM_FALSE;
     },reinterpret_cast<void*>(uintptr_t(++loop_epoch)));
+#endif
 }
 EMSCRIPTEN_KEEPALIVE void th11_touch(unsigned type,int id,float x,float y){th11::sdl::touch_event(type,id,x,y);}
 EMSCRIPTEN_KEEPALIVE void th11_touch_cancel(){th11::sdl::cancel_touch();}
@@ -1518,14 +1575,235 @@ EMSCRIPTEN_KEEPALIVE void th11_touch_stick(float x,float y){using namespace th11
 // Shared-host ABI (mirrors th10/th20 cpp/sdl/GameHost.cpp). The portable
 // eagler-host.mjs drives touch through these names; game entry points above
 // stay TH11-specific for the development harness.
-__attribute__((export_name("sdl_touch"))) void sdl_touch(unsigned type,int id,float x,float y){th11_touch(type,id,x,y);}
-__attribute__((export_name("sdl_touch_cancel"))) void sdl_touch_cancel(){th11_touch_cancel();}
-__attribute__((export_name("sdl_touch_options"))) void sdl_touch_options(unsigned on,unsigned free,float speed){using namespace th11::sdl;gestures.enabled=on!=0;gestures.unlimited=free!=0;gestures.sensitivity=std::isfinite(speed)?std::clamp(speed,1.f,3.f):1;if(!on)gestures.cancel();}
-__attribute__((export_name("sdl_touch_gestures"))) void sdl_touch_gestures(unsigned two,unsigned taps){using namespace th11::sdl;gestures.two_finger=two!=0;gestures.double_tap=taps!=0;}
-__attribute__((export_name("sdl_touch_mode"))) void sdl_touch_mode(unsigned mode){using namespace th11::sdl;if(gestures.set_mode(mode<=3?int(mode):0))neutralize_live_touch();}
-__attribute__((export_name("sdl_touch_controls"))) void sdl_touch_controls(unsigned shoot,unsigned slow,unsigned bomb,unsigned escape,float x,float y){using namespace th11::sdl;gestures.controls(shoot!=0,slow!=0,bomb,escape,x,y);}
-__attribute__((export_name("sdl_loop_pause"))) void sdl_loop_pause(unsigned on){th11_loop_pause(on);}
-__attribute__((export_name("sdl_music_resource_changed"))) void sdl_music_resource_changed(){th11::sdl::app.audio.resource_changed();}
+EAGLER_WASM_EXPORT("sdl_touch") void sdl_touch(unsigned type,int id,float x,float y){th11_touch(type,id,x,y);}
+EAGLER_WASM_EXPORT("sdl_touch_cancel") void sdl_touch_cancel(){th11_touch_cancel();}
+EAGLER_WASM_EXPORT("sdl_touch_options") void sdl_touch_options(unsigned on,unsigned free,float speed){using namespace th11::sdl;gestures.enabled=on!=0;gestures.unlimited=free!=0;gestures.sensitivity=std::isfinite(speed)?std::clamp(speed,1.f,3.f):1;if(!on)gestures.cancel();}
+EAGLER_WASM_EXPORT("sdl_touch_gestures") void sdl_touch_gestures(unsigned two,unsigned taps){using namespace th11::sdl;gestures.two_finger=two!=0;gestures.double_tap=taps!=0;}
+EAGLER_WASM_EXPORT("sdl_touch_mode") void sdl_touch_mode(unsigned mode){using namespace th11::sdl;if(gestures.set_mode(mode<=3?int(mode):0))neutralize_live_touch();}
+EAGLER_WASM_EXPORT("sdl_touch_controls") void sdl_touch_controls(unsigned shoot,unsigned slow,unsigned bomb,unsigned escape,float x,float y){using namespace th11::sdl;gestures.controls(shoot!=0,slow!=0,bomb,escape,x,y);}
+EAGLER_WASM_EXPORT("sdl_loop_pause") void sdl_loop_pause(unsigned on){th11_loop_pause(on);}
+EAGLER_WASM_EXPORT("sdl_music_resource_changed") void sdl_music_resource_changed(){th11::sdl::app.audio.resource_changed();}
 }
 
 #include "LocalReplay.inc"
+
+#ifndef __EMSCRIPTEN__
+namespace th11::desktop {
+namespace {
+using namespace th11::sdl;
+
+bool graphics_ok(){
+    if(const char* error=app.graphics.backend.error();*error){
+        app.error=error;
+        return false;
+    }
+    return true;
+}
+
+struct FrameSample {
+    u32 stage,frame;
+    double work_ms;
+    bool active;
+};
+
+bool active_gameplay(){
+    const auto& session=app.session;
+    return session.state.phase==GameSessionPhase::stage&&session.battle&&session.battle->stage_active&&
+        !(session.battle->dialogue&&session.battle->dialogue->active);
+}
+
+void pace(Uint64& next,Uint64 interval){
+    const auto now=SDL_GetTicksNS();
+    if(now<next)SDL_DelayPrecise(next-now);
+    next=(now>next+interval?now:next)+interval;
+}
+
+bool start_room(const Room& room){
+    th11_loop_stop();
+    if(!th11_mp_configure(room.setup.data(),unsigned(room.setup.size())))return false;
+    const bool connected=room.spectator.empty()?th11_mp_connect(room.relay.c_str()):
+        th11_mp_spectator_connect(room.relay.c_str(),room.spectator.c_str());
+    if(!connected||!th11_mp_start())return false;
+    th11_loop_start();
+    std::puts("TH11_ROOM_CONNECT");
+    return true;
+}
+
+bool save_room_replay(){
+    return !app.netplay.NetworkEnabled()||app.netplay.ReadOnly()||th11_mp_replay_save(0,"PLAYER");
+}
+
+bool return_room(){
+    th11_loop_stop();
+    if(!save_room_replay())return false;
+    th11_mp_stop();
+    app.error.clear();
+    if(!th11_return_title()||!th11_room_preview())return false;
+    th11_loop_start();
+    std::puts("TH11_ROOM_RETURN");
+    return true;
+}
+
+void spectator_command(SDL_Scancode key){
+    if(!app.netplay.StagePlaybackReady())return;
+    auto& playback=app.netplay.StagePlayback();
+    const char* action=nullptr;
+    const auto position=playback.Position();
+    auto target=position;
+    switch(key){
+    case SDL_SCANCODE_SPACE:action=playback.Paused()?"play":"pause";break;
+    case SDL_SCANCODE_END:action="live";break;
+    case SDL_SCANCODE_LEFT:
+        action="seek";
+        target=std::max(playback.History().Segments().front().checkpoint.frame,position>300?position-300:0);
+        break;
+    case SDL_SCANCODE_RIGHT:action="seek";target=std::min(playback.Edge(),position+300);break;
+    default:return;
+    }
+    const auto run=Netplay::SpectatorStageView::Run(playback);
+    if(th11_mp_spectator_control(run.c_str(),action,target)&&!options().frame_times.empty())
+        std::printf("TH11_VIEW %s position=%u target=%u paused=%d\n",action,position,playback.Target(),playback.Paused());
+}
+
+bool run_live(std::vector<FrameSample>& samples){
+    const auto& config=options();
+    const bool room_mode=!config.room.empty();
+    bool results_reported=false;
+    if(room_mode){
+        if(!start_room(load_room()))return false;
+    }else{
+        if(!th11_mp_replay_menu(config.build.data(),unsigned(config.build.size())))return false;
+        th11_loop_start();
+    }
+    const auto* display=SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(SDL_GL_GetCurrentWindow()));
+    const float rate=config.limit||!display?60.f:std::clamp(display->refresh_rate,60.f,240.f);
+    const auto interval=Uint64(SDL_NS_PER_SECOND/rate);
+    auto next=SDL_GetTicksNS();
+    while(!closing){
+        pace(next,interval);
+        poll_input_events();
+        if(closing)break;
+        const auto key=desktop_command;
+        desktop_command=SDL_SCANCODE_UNKNOWN;
+        if(room_mode&&key==SDL_SCANCODE_F5&&app.room_preview){
+            Room room;
+            try{room=load_room();}
+            catch(const std::exception& error){std::fprintf(stderr,"%s\n",error.what());continue;}
+            if(!start_room(room))return false;
+            results_reported=false;
+        }
+        if(room_mode&&!app.room_preview&&(key==SDL_SCANCODE_F9||
+           (key==SDL_SCANCODE_ESCAPE&&app.netplay.Spectator()&&!app.multiplayer_local_results))){
+            if(!return_room())return false;
+            continue;
+        }
+        spectator_command(key);
+
+        const auto before=app.netplay.NextFrame(),history=app.rollback_history_ticks;
+        const auto stage=app.session.state.stage;
+        const bool already_playing=before>0&&active_gameplay();
+        const auto began=SDL_GetTicksNS();
+        const bool ok=display_frame(double(began)/1.e6);
+        if(!graphics_ok())return false;
+        const auto work_ms=double(SDL_GetTicksNS()-began)/1.e6;
+        const auto frame=app.netplay.NextFrame();
+        if(!config.frame_times.empty()){
+            const bool active=already_playing&&active_gameplay()&&stage==app.session.state.stage&&
+                (frame!=before||app.rollback_history_ticks!=history);
+            samples.push_back({app.session.state.stage,frame,work_ms,active});
+            if(frame>before&&frame/120!=before/120)
+                std::printf("TH11_ROOM_FRAME %u %u\n",frame,app.netplay.Confirmed());
+        }
+        if(!ok){
+            if(!room_mode||app.room_preview||!app.netplay.Transport().Disconnected())return false;
+            std::puts("TH11_PEER_LEFT");
+            if(!return_room())return false;
+            continue;
+        }
+        if(room_mode&&!app.room_preview&&!app.netplay.ReadOnly()&&
+           app.netplay.CalibrationStatus()[1]==unsigned(Netplay::AdonisStartup::Stage::Unavailable)+1){
+            std::fputs("Network timing measurement could not complete. Return to the lobby and retry.\n",stderr);
+            if(!return_room())return false;
+            continue;
+        }
+        std::vector<u8> replay;
+        if(app.netplay.TakeSpectatorReplay(replay)&&!th11_mp_spectator_result(replay.data(),unsigned(replay.size())))
+            return false;
+        if(!config.frame_times.empty()&&app.multiplayer_local_results&&!results_reported){
+            std::printf("TH11_ROOM_RESULTS %u score=%d\n",app.netplay.NextFrame(),app.session.economy.score_units);
+            results_reported=true;
+        }
+        if(app.session.state.phase==GameSessionPhase::finished){
+            if(!room_mode)break;
+            if(app.netplay.Retired()&&!return_room())return false;
+        }
+    }
+    return save_room_replay();
+}
+
+bool run_replay(std::vector<FrameSample>& samples){
+    const auto& config=options();
+    std::vector<u8> bytes;
+    if(!eagler::io::ReadSdlFile(config.replay.u8string().c_str(),bytes,16*1024*1024)){
+        app.error="Cannot read the th11 replay";
+        return false;
+    }
+    app.multiplayer_build=config.build;
+    if(!th11_mp_replay_load(bytes.data(),unsigned(bytes.size())))return false;
+    const auto length=app.multiplayer_replay.FrameCount();
+    const auto started=SDL_GetTicksNS();
+    auto next=started;
+    unsigned stalled=0;
+    while(!closing){
+        if(!config.uncapped)pace(next,SDL_NS_PER_SECOND/60);
+        poll_input_events();
+        if(closing)break;
+        const auto before=app.netplay.NextFrame();
+        const auto stage=app.session.state.stage;
+        const bool already_playing=before>0&&active_gameplay();
+        const auto began=SDL_GetTicksNS();
+        if(!app.multiplayer_tick()||!graphics_ok())return false;
+        if(!config.uncapped)app.audio.pump();
+        const auto frame=app.netplay.NextFrame();
+        if(!config.frame_times.empty())
+            samples.push_back({app.session.state.stage,frame,double(SDL_GetTicksNS()-began)/1.e6,
+                already_playing&&active_gameplay()&&stage==app.session.state.stage&&frame>before});
+        if(frame==length){
+            std::printf("TH11_REPLAY_END cursor=%u frames=%u score=%d seconds=%.3f\n",
+                frame,length,app.session.economy.score_units,double(SDL_GetTicksNS()-started)/1.e9);
+            return true;
+        }
+        stalled=before==frame?stalled+1:0;
+        if(frame<before||stalled>=600)break;
+    }
+    app.error="th11 replay ended before the recorded input frontier";
+    return false;
+}
+}
+
+int run(){
+    const auto& config=options();
+    th11_music_enabled(config.music);
+    if(!th11_initialize()){
+        std::fprintf(stderr,"%s\n",th11_error());
+        return 1;
+    }
+    std::vector<FrameSample> samples;
+    const bool ok=config.replay.empty()?run_live(samples):run_replay(samples);
+    if(!ok)std::fprintf(stderr,"%s\n",th11_mp_error());
+    th11_loop_stop();
+    th11_mp_stop();
+    if(controller){SDL_CloseJoystick(controller);controller=nullptr;}
+    th11_audio_close();
+    if(!config.frame_times.empty()){
+        if(eagler::io::OutputAliasesInput(config.frame_times,{config.replay,config.room}))return 1;
+        std::ofstream file(config.frame_times);
+        file<<"stage,frame,work_ms,active_gameplay\n";
+        for(const auto& row:samples)file<<row.stage<<','<<row.frame<<','<<row.work_ms<<','<<row.active<<'\n';
+        file.close();
+        if(!file){std::fputs("Cannot write th11 frame timings\n",stderr);return 1;}
+    }
+    return ok?0:1;
+}
+}
+#endif

@@ -1,7 +1,8 @@
 #include <eagler/netplay/NativeRoomTransport.hpp>
-#include <eagler/netplay/NativePeerTransport.hpp>
+#include "NativePeerTransport.hpp"
 #include "DesktopSwarmTurn.hpp"
 #include "NativeAdaptiveRoute.hpp"
+#include <eagler/netplay/NativeHttp.hpp>
 #include <eagler/netplay/NativeUdpTransport.hpp>
 #include <nlohmann/json.hpp>
 #include <rtc/websocket.hpp>
@@ -17,11 +18,11 @@
 #include <stdexcept>
 #include <thread>
 #include <utility>
+#include <variant>
 
 #ifdef _WIN32
 #include <windows.h>
 #include <wincrypt.h>
-#include <winhttp.h>
 #endif
 
 namespace Netplay
@@ -37,58 +38,25 @@ std::int64_t unixMillis()
         std::chrono::system_clock::now().time_since_epoch()).count();
 }
 
-#ifdef _WIN32
 struct ReplayReceipts {
     std::mutex mutex;
     std::deque<std::string> pending;
 };
 
-DWORD postReplay(const std::string &origin, const std::string &token, std::vector<std::uint8_t> &file, std::string &receipt)
+long postReplay(const std::string &origin, const std::string &token, const std::vector<std::uint8_t> &file, std::string &receipt)
 {
-    using Handle = std::unique_ptr<void, decltype(&WinHttpCloseHandle)>;
-    const std::wstring url(origin.begin(), origin.end());
-    URL_COMPONENTS endpoint{};
-    endpoint.dwStructSize = sizeof(endpoint);
-    endpoint.dwHostNameLength = endpoint.dwUserNameLength = endpoint.dwPasswordLength = DWORD(-1);
-    if (!WinHttpCrackUrl(url.c_str(), 0, 0, &endpoint) || endpoint.dwUserNameLength ||
-        endpoint.dwPasswordLength || !endpoint.dwHostNameLength) return 400;
-    const std::wstring host(endpoint.lpszHostName, endpoint.dwHostNameLength);
-    const bool secure = endpoint.nScheme == INTERNET_SCHEME_HTTPS;
-    if (!secure && (endpoint.nScheme != INTERNET_SCHEME_HTTP || host != L"127.0.0.1")) return 400;
-    Handle session(WinHttpOpen(L"Eagler Touhou", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
-        WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0), WinHttpCloseHandle);
-    if (!session || !WinHttpSetTimeouts(session.get(), 2000, 4000, 4000, 4000)) return 0;
-    Handle connection(WinHttpConnect(session.get(), host.c_str(), endpoint.nPort, 0), WinHttpCloseHandle);
-    if (!connection) return 0;
-    Handle request(WinHttpOpenRequest(connection.get(), L"POST", L"/api/v1/th09/replays",
-        nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, secure ? WINHTTP_FLAG_SECURE : 0),
-        WinHttpCloseHandle);
-    if (!request) return 0;
-    DWORD redirects = WINHTTP_OPTION_REDIRECT_POLICY_NEVER;
-    DWORD autoLogon = WINHTTP_AUTOLOGON_SECURITY_LEVEL_HIGH;
-    if (!WinHttpSetOption(request.get(), WINHTTP_OPTION_REDIRECT_POLICY, &redirects, sizeof(redirects)) ||
-        !WinHttpSetOption(request.get(), WINHTTP_OPTION_AUTOLOGON_POLICY, &autoLogon, sizeof(autoLogon))) return 0;
-    const std::wstring headers = L"Content-Type: application/octet-stream\r\nAuthorization: Bearer " +
-        std::wstring(token.begin(), token.end()) + L"\r\n";
-    const auto size = static_cast<DWORD>(file.size());
-    if (!WinHttpSendRequest(request.get(), headers.c_str(), DWORD(-1), file.data(), size, size, 0) ||
-        !WinHttpReceiveResponse(request.get(), nullptr)) return 0;
-    DWORD status = 0, statusSize = sizeof(status);
-    if (!WinHttpQueryHeaders(request.get(), WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
-        WINHTTP_HEADER_NAME_BY_INDEX, &status, &statusSize, WINHTTP_NO_HEADER_INDEX)) return 0;
-    if (status == 200) {
-        std::string body;
-        char buffer[512];
-        DWORD read = 0;
-        while (WinHttpReadData(request.get(), buffer, sizeof(buffer), &read) && read) {
-            if (body.size() + read > 1024) return status;
-            body.append(buffer, read);
-        }
-        const auto result = Json::parse(body, nullptr, false);
+    NativeHttpRequest request;
+    request.url = origin;
+    request.fixedPath = "/api/v1/th09/replays";
+    request.body = {reinterpret_cast<const char *>(file.data()), file.size()};
+    request.headers = {"Content-Type: application/octet-stream", "Authorization: Bearer " + token};
+    const auto response = PostNativeHttp(request);
+    if (response.complete && response.status == 200) {
+        const auto result = Json::parse(response.body, nullptr, false);
         if (result.is_object() && result.contains("receipt") && result["receipt"].is_string())
             receipt = result["receipt"].get<std::string>();
     }
-    return status;
+    return response.status;
 }
 
 void queueReplay(std::string origin, std::string token, std::int64_t expiresAt, std::vector<std::uint8_t> file,
@@ -106,7 +74,7 @@ void queueReplay(std::string origin, std::string token, std::int64_t expiresAt, 
             try {
                 for (int delay = 250; unixMillis() < expiresAt; delay = (std::min)(delay * 2, 5000)) {
                     std::string receipt;
-                    const DWORD status = postReplay(origin, token, file, receipt);
+                    const auto status = postReplay(origin, token, file, receipt);
                     if (notify && !receipt.empty() && receipt.size() <= 160) {
                         std::lock_guard<std::mutex> lock(receipts->mutex);
                         if (receipts->pending.size() < 16) receipts->pending.push_back(std::move(receipt));
@@ -122,7 +90,6 @@ void queueReplay(std::string origin, std::string token, std::int64_t expiresAt, 
         active.fetch_sub(1, std::memory_order_relaxed);
     }
 }
-#endif
 
 rtc::WebSocket::Configuration signalConfiguration(const std::string &url)
 {
@@ -168,16 +135,136 @@ rtc::Configuration iceConfiguration(const Json &servers, bool preferTurn)
     }
     return config;
 }
+void closeWebSocket(rtc::WebSocket &socket)
+{
+    // onMessage drains pending messages and consumes further arrivals. Otherwise
+    // forceClose can wait for a receive callback blocked on its full SDK queue.
+    socket.onMessage([](rtc::message_variant) {});
+    socket.forceClose();
+}
 }
 
-std::unique_ptr<rtc::WebSocket> OpenRoomWebSocket(const std::string &url)
-{
-    auto config = signalConfiguration(url);
-    config.connectionTimeout = std::chrono::seconds(10);
-    auto socket = std::make_unique<rtc::WebSocket>(std::move(config));
-    socket->open(url);
-    return socket;
+struct NativeRoomSocket::Impl {
+    explicit Impl(const std::string &url): socket([&] {
+        auto config = signalConfiguration(url);
+        config.connectionTimeout = std::chrono::seconds(10);
+        return config;
+    }()) { socket.open(url); }
+
+    rtc::WebSocket socket;
+};
+
+NativeRoomSocket::NativeRoomSocket(const std::string &url): impl_(std::make_unique<Impl>(url)) {}
+NativeRoomSocket::~NativeRoomSocket() { closeWebSocket(impl_->socket); }
+bool NativeRoomSocket::IsOpen() const { return impl_->socket.isOpen(); }
+bool NativeRoomSocket::IsClosed() const { return impl_->socket.isClosed(); }
+void NativeRoomSocket::Close() { impl_->socket.close(); }
+void NativeRoomSocket::Send(std::string message) { impl_->socket.send(std::move(message)); }
+void NativeRoomSocket::Send(const std::uint8_t *data, std::size_t size) {
+    impl_->socket.send(reinterpret_cast<const rtc::byte *>(data), size);
 }
+std::optional<NativeRoomSocket::Message> NativeRoomSocket::Receive() { return impl_->socket.receive(); }
+std::size_t NativeRoomSocket::BufferedAmount() const { return impl_->socket.bufferedAmount(); }
+std::size_t NativeRoomSocket::AvailableAmount() const { return impl_->socket.availableAmount(); }
+
+struct NativeSpectatorSender::Impl {
+    using Bytes = std::vector<std::uint8_t>;
+    using Packet = std::variant<Bytes, std::string>;
+    static constexpr std::size_t maxBuffered = 65536, terminalReserve = 6;
+
+    explicit Impl(NativeRoomSocket &socket): socket_(socket), thread_([this] { Run(); }) {}
+    ~Impl() {
+        {
+            std::lock_guard lock(mutex_);
+            closing_ = true;
+        }
+        wake_.notify_one();
+        thread_.join();
+    }
+
+    template<class Payload> bool Enqueue(Payload &&payload, bool terminal) {
+        const auto size = payload.size();
+        {
+            std::lock_guard lock(mutex_);
+            const auto limit = maxBuffered + (terminal ? terminalReserve : 0);
+            if (failed_ || queued_ > limit || size > limit - queued_) return false;
+            queue_.emplace_back(std::forward<Payload>(payload));
+            queued_ += size;
+        }
+        wake_.notify_one();
+        return true;
+    }
+
+    bool Failed() const {
+        std::lock_guard lock(mutex_);
+        return failed_;
+    }
+    bool Pending() const {
+        std::lock_guard lock(mutex_);
+        return queued_ != 0;
+    }
+
+private:
+    static std::size_t Size(const Packet &packet) {
+        return std::visit([](const auto &data) { return data.size(); }, packet);
+    }
+    void Run() {
+        std::unique_lock lock(mutex_);
+        Clock::time_point blockedSince{};
+        for (;;) {
+            wake_.wait(lock, [this] { return closing_ || !queue_.empty(); });
+            if (closing_) return;
+            const auto size = Size(queue_.front());
+            const auto buffered = socket_.BufferedAmount();
+            if (!socket_.IsOpen() || (blockedSince != Clock::time_point{} && Clock::now() - blockedSince >= std::chrono::seconds(15))) {
+                Fail();
+                return;
+            }
+            if (buffered && size + buffered > maxBuffered) {
+                if (blockedSince == Clock::time_point{}) blockedSince = Clock::now();
+                wake_.wait_for(lock, std::chrono::milliseconds(2), [this] { return closing_; });
+                continue;
+            }
+            blockedSince = {};
+            auto packet = std::move(queue_.front());
+            queue_.pop_front();
+            lock.unlock();
+            try {
+                if (auto *text = std::get_if<std::string>(&packet)) socket_.Send(std::move(*text));
+                else {
+                    const auto &data = std::get<Bytes>(packet);
+                    socket_.Send(data.data(), size);
+                }
+            } catch (const std::exception &) {
+                lock.lock();
+                Fail();
+                return;
+            }
+            lock.lock();
+            queued_ -= size;
+        }
+    }
+    void Fail() {
+        failed_ = true;
+        queued_ = 0;
+        queue_.clear();
+    }
+
+    NativeRoomSocket &socket_;
+    mutable std::mutex mutex_;
+    std::condition_variable wake_;
+    std::deque<Packet> queue_;
+    std::size_t queued_ = 0;
+    bool closing_ = false, failed_ = false;
+    std::thread thread_;
+};
+
+NativeSpectatorSender::NativeSpectatorSender(NativeRoomSocket &socket): impl_(std::make_unique<Impl>(socket)) {}
+NativeSpectatorSender::~NativeSpectatorSender() = default;
+bool NativeSpectatorSender::Enqueue(std::vector<std::uint8_t> &&packet, bool terminal) { return impl_->Enqueue(std::move(packet), terminal); }
+bool NativeSpectatorSender::Enqueue(std::string &&message) { return impl_->Enqueue(std::move(message), false); }
+bool NativeSpectatorSender::Failed() const { return impl_->Failed(); }
+bool NativeSpectatorSender::Pending() const { return impl_->Pending(); }
 
 struct NativeRoomTransport::Impl
 {
@@ -209,10 +296,9 @@ struct NativeRoomTransport::Impl
     std::string signalUrl;
     rtc::WebSocket::Configuration signalConfig;
     std::unique_ptr<rtc::WebSocket> socket;
-#ifdef _WIN32
+    bool relayReleased = false;
     DesktopSwarmTurn swarm;
     std::shared_ptr<ReplayReceipts> replayReceipts = std::make_shared<ReplayReceipts>();
-#endif
     std::unique_ptr<NativePeerTransport> transport;
     std::unique_ptr<NativeAdaptiveRoute> adaptive;
     Json iceServers = Json::array();
@@ -266,13 +352,11 @@ struct NativeRoomTransport::Impl
 
     void uploadReplay()
     {
-#ifdef _WIN32
         if (!replayUpload || replayUpload->token.empty() || replayUpload->file.empty()) return;
         auto upload = std::move(*replayUpload);
         replayCompleted = upload.start;
         replayUpload.reset();
         queueReplay(std::move(upload.origin), std::move(upload.token), upload.expiresAt, std::move(upload.file), replayReceipts, upload.notify);
-#endif
     }
 
     void openSignal(bool reconnect = false)
@@ -330,7 +414,6 @@ struct NativeRoomTransport::Impl
         adaptive.reset();
         auto servers = iceServers;
         localSwarm = false;
-#ifdef _WIN32
         const auto grant = message.find("swarmGrant");
         if (grant != message.end() && grant->is_object()) {
             auto url = swarm.Start(*grant, cancelled);
@@ -341,7 +424,6 @@ struct NativeRoomTransport::Impl
                 localSwarm = true;
             } else std::fputs("Swarm local TURN failed to start\n", stderr);
         }
-#endif
         auto config = iceConfiguration(servers, preferTurn || initialIceRelayOnly);
 #ifdef RTC_HAS_STUN_OBSERVATIONS
         config.enableStunObservations = observeStun && !preferTurn;
@@ -412,9 +494,7 @@ struct NativeRoomTransport::Impl
             nextSignalAttempt = {};
             signalRetry = std::chrono::milliseconds(500);
             reportMatch = message.value("th09MatchReport", false);
-#ifdef _WIN32
             replayUploadEnabled = message.value("th09ReplayUpload", false);
-#endif
             replaceCapable = replaceCapable || message.value("rtcReplace", false);
             if (!transport) {
                 iceServers = message.value("iceServers", Json::array());
@@ -537,11 +617,11 @@ struct NativeRoomTransport::Impl
 void NativeRoomTransport::Impl::close()
 {
     if (!socket) return;
-    if (route && !disconnected && socket->isOpen()) {
+    if (route && !relayReleased && !disconnected && socket->isOpen()) {
         try { socket->send(Json{{"type", "peer-disconnected"}}.dump()); }
         catch (const std::exception &) {}
     }
-    try { socket->forceClose(); }
+    try { closeWebSocket(*socket); }
     catch (const std::exception &) {}
 }
 
@@ -675,7 +755,7 @@ private:
 };
 
 NativeRoomTransport::NativeRoomTransport() = default;
-NativeRoomTransport::~NativeRoomTransport() { Close(); }
+NativeRoomTransport::~NativeRoomTransport() { Shutdown(); }
 
 void NativeRoomTransport::Connect(const std::string &signalUrl, std::string tag,
                                   std::uint8_t localPlayer, std::uint8_t playerCount, bool preferTurn)
@@ -736,6 +816,20 @@ void NativeRoomTransport::Close()
     if (worker_) worker_->retire(std::move(impl_));
 }
 
+void NativeRoomTransport::Shutdown()
+{
+    Close();
+    worker_.reset();
+}
+
+void NativeRoomTransport::ReleaseRelayPresence()
+{
+    if (!impl_ || !impl_->route || impl_->relayReleased) return;
+    impl_->relayReleased = true;
+    impl_->replacing = false;
+    if (impl_->socket) impl_->socket->close();
+}
+
 bool NativeRoomTransport::ReportMatch(std::uint32_t start, std::uint32_t frames, unsigned winner, unsigned first, unsigned second)
 {
     if (!impl_ || !impl_->reportMatch || !impl_->socket->isOpen()) return false;
@@ -775,8 +869,12 @@ void NativeRoomTransport::Impl::pump(const std::atomic_bool* cancelled)
 {
     if (!error.empty()) return;
     auto &state = *this;
+    if (relayReleased) {
+        const auto *active = Active();
+        disconnected = !active || active->Failed() || active->Disconnected();
+        return;
+    }
     try {
-#ifdef _WIN32
         if (state.socket->isOpen()) {
             std::deque<std::string> receipts;
             {
@@ -785,7 +883,6 @@ void NativeRoomTransport::Impl::pump(const std::atomic_bool* cancelled)
             }
             for (const auto &receipt : receipts) state.send({{"type", "th09-replay-saved"}, {"receipt", receipt}});
         }
-#endif
         for (unsigned i = 0; i < 64; ++i) {
             const auto message = state.socket->receive();
             if (!message) break;

@@ -22,13 +22,19 @@ ctest --test-dir build/common -C Release --output-on-failure
 
 | 目录 | 用途 |
 | --- | --- |
-| [`include/eagler/`](include/eagler/) 与 [`src/netplay/`](src/netplay/) | C++ 运行时接口和联机实现，各游戏按需接入 |
+| [`include/eagler/`](include/eagler/) 与 [`src/`](src/) | C++ 运行时接口和联机实现，各游戏按需接入 |
 | [`browser/`](browser/README.md) | 浏览器输入、回放、旁观时间轴和启动画面模块 |
 | [`contracts/`](contracts/README.md) | Launcher、Relay 与客户端共用的产品和协议规则 |
 | [`pc98/`](pc98/) | PC-98 作品共用的回滚、音频和练习功能 |
 | [`testkit/presentation-lab/`](testkit/presentation-lab/README.md) | 固定步模拟与绘制纯度检查 |
 | [`testkit/replay-verifier/`](testkit/replay-verifier/README.md) | 标准化 Replay 轨迹采集与比较 |
 | [`tests/`](tests/) 与 [`tools/`](tools/) | C++/浏览器行为测试和生成工具 |
+| [`cmake/NativeCompiler.cmake`](cmake/NativeCompiler.cmake) 与 [`NativeGles.cmake`](cmake/NativeGles.cmake) | th08、th11、th13、th14、th15、th17 普通版与联机版共用的编译策略、架构识别和 GLES 包接线 |
+| [`cmake/NativeRuntime.cmake`](cmake/NativeRuntime.cmake) | 17 个 Windows 候选共用的安装入口，收集依赖并核对架构及交付内容；th08、th11、th12、th13、th14、th15、th17 的 Linux 入口安装可执行文件 |
+| [`io/SdlReadFile.hpp`](include/eagler/io/SdlReadFile.hpp) | th11 两版、th15 多人入口及原生准备的限额 SDL 文件读取，分配前检查大小，独立关闭每个流；调用方先解析资源别名或传入本机文件路径 |
+| [`io/NativeRuntime.hpp`](include/eagler/io/NativeRuntime.hpp) 与 [`src/io/`](src/io/) | th11、th15 多人版共用的准备声明、文件哈希、运行模块绑定与输出路径检查 |
+| [`wasm/Export.hpp`](include/eagler/wasm/Export.hpp) | th11、th15、th17 平台接口的 Wasm 导出声明，原生编译沿用普通 C++ 声明 |
+| [`presentation/SdlLinkedGles.hpp`](include/eagler/presentation/SdlLinkedGles.hpp) | 直接链接 GLES 的入口在 SDL 初始化前选择对应驱动，th08 两版同时用于 Windows 与 Linux |
 | [`third_party/imgui/`](third_party/imgui/) 与 [`third_party/libdatachannel/`](third_party/libdatachannel/README.md) | 练习界面所用的 ImGui 源码，以及原生 WebRTC 使用的依赖补丁 |
 
 ## CMake 组件
@@ -40,10 +46,31 @@ ctest --test-dir build/common -C Release --output-on-failure
 | `eagler::session_channel` | 基于 `PeerTransport` 的会话通道 |
 | `eagler::rollback` | 通用回滚存储 |
 | `eagler::browser_peer_transport` | 浏览器 Peer transport |
+| `eagler::native_peer_transport` | 启用 `EAGLER_COMMON_NATIVE_WEBRTC` 时提供原生 WebRTC |
+| `eagler::native_runtime` | 启用 `EAGLER_COMMON_NATIVE_RUNTIME` 时核对原生准备包，依赖 SDL、nlohmann-json 和 OpenSSL Crypto |
+| `eagler::native_http` | libcurl 原生 POST，供录像上传与本机账户接口使用 |
 | `eagler::netplay_input`、`eagler::input_replay` | 逻辑输入与 Replay 文件编解码 |
 | `eagler::thprac` | 可选 THPrac 输入、HUD 和练习工具 |
 
 共享实现放在这里；游戏专属的对象布局、状态覆盖、原生 Replay 语义和生命周期由对应游戏适配层维护。改动适配边界时，按 [开发指南](../docs/README.md) 找到对应组件的检查项。
+
+原生 WebRTC 在实现目标内链接 libdatachannel 与 `Threads::Threads`，支持已安装的 SDK 包和调用方提供的源码目标。游戏通过原生房间接口访问传输，公开头文件使用标准 C++ 类型；描述、候选和连接配置留在实现目录。SDK 导出 OpenSSL 链接依赖时，共用构建负责发现对应包，调用方提供目标平台的依赖搜索路径。直接使用 SDK 服务端的测试单独声明其依赖。
+
+`EAGLER_COMMON_NATIVE_HTTP` 可独立启用 HTTP 组件，房间组件自动启用它。依赖 libcurl 8.12 及以上的 HTTPS、threadsafe 能力，通过 `CURL_DIR` 或 `CMAKE_PREFIX_PATH` 接入。调用方在已有工作线程同步发送并持有请求数据，组件负责 URL、代理、TLS 和有界响应。HTTPS 校验证书与主机名，明文 HTTP 限于 `127.0.0.1`。Windows 使用系统代理选择，显式代理环境变量交给 libcurl；本机账户请求关闭代理。[接口](include/eagler/netplay/NativeHttp.hpp) | [验证范围](../archive/native-platform-audit-20261130/README.md#原生-http-依赖)
+
+原生安装在应用链接完成后登记。动态库目录由 CMake 的传递依赖提供；组件通过目标属性 `EAGLER_NATIVE_RUNTIME_FILES` 声明随应用交付的文件，安装入口按实际链接关系收集。HTTP 组件声明 curl 许可，th09 的界面接入声明各自资源与许可。
+
+`EAGLER_COMMON_NATIVE_ROOM` 额外依赖 SDL 3.2 及以上，用 SDL 进程和管道接口启动本地 Swarm TURN 辅助器。连接工作线程发送授权消息并等待就绪，支持取消和两秒超时。房间释放管道后，辅助器通过标准输入 EOF 退出。Windows 在程序目录查找 `eagler-swarm-turn.exe`，Linux 查找 `eagler-swarm-turn`；辅助器缺失或启动失败时沿用现有 TURN 回退。实际辅助器制品及转发链路按目标平台分别验收。[宿主与回归范围](../archive/native-platform-audit-20261130/README.md#原生辅助进程依赖)
+
+运行期 `Close()` 将连接交给工作线程回收。宿主退出时调用 `Shutdown()` 等待该线程，再销毁 SDL；th09 的游戏关闭入口已按此顺序接入。
+
+`NativeSpectatorSender` 共用原生观战的有界发送队列，供 Stage 传输与 th09 流接入。工作线程调用 WebSocket SDK，拒绝入队时保留调用方的数据，便于按原顺序重试。调用方负责协议打包和结算消费，并在关闭套接字前销毁发送器、等待线程退出。[接口与生命周期](include/eagler/netplay/NativeRoomTransport.hpp)
+
+大厅与观战通过 `NativeRoomSocket` 交换文本和二进制消息，SDK 套接字由其私有实现持有。析构先将轮询接收切换为丢弃回调，释放满队列中的接收线程，再强制关闭连接；`Close()` 用于请求正常关闭握手。房间内部信令复用同一关闭实现。`NativeLobby` 属于启用原生房间时的共用原生传输目标，公开 JSON 依赖随目标导出；销毁时先结束轮询线程，再释放目录与房间连接。
+
+连接摘要同时记录选中 ICE 候选的类型与 UDP／TCP 传输方式。SDK、构建选项和网络条件的验收范围见[原生网络记录](../archive/native-platform-audit-20261130/README.md#原生开局终态与网络实验)。
+
+源码接入可通过 SDK 的 `USE_NICE=ON` 选择 libnice，并提供其 GLib、GnuTLS 依赖。Windows 安装通过 `EAGLER_NATIVE_RUNTIME_DIRS` 收集对应 DLL。后端选择分别核对 NAT4、TURN 与代理能力；th12 的 Windows/Linux 混合房间已有实际 UDP、状态对照及退出记录。
 
 ## 下一步
 
@@ -60,3 +87,5 @@ C++ 共享库使用 [MIT License](LICENSE)。`contracts/` 沿用其 [`GPL-3.0-or
 `PracticeKeyboard.hpp` 为练习菜单、暂停页和高级工具提供统一的数值与编辑键输入，SDL 接入使用 `PracticeSdlKeyboard.hpp`。作品按既有规则提供反应测试输入：th07 在键盘更新后写入游戏逻辑按键，保留手柄与触屏操作。可选 thprac 的 SDL／ImGui 引用位于功能条件编译块内，普通构建沿用自身依赖。
 
 跨作键盘契约覆盖各作品的原生菜单源码。CI 稀疏检出 common 时，检查从当前 Git 提交读取未展开的作品文件，保持与完整工作区相同的覆盖范围。
+
+原生准备工具复用现有发布文件校验，将精确制品集合与房间兼容参照分别确定，支持已准备的原生包及冻结的网页程序。C++ 宿主复核本机文件和实际模块，运行时无需 Node.js。th11、th15 多人版已通过安装包观战、自然结算和录像回放，th09 已通过两类参照的实际房间。Ready、Start、观战及 UDP 沿用各作游戏 ABI。[准备流程](../docs/adaptation/build.md#原生运行包准备) | [游戏入口验收](../archive/native-platform-audit-20261130/README.md#原生准备流程接入) | [大厅与兼容参照](../archive/native-platform-audit-20261130/README.md#th09-兼容版本分离)

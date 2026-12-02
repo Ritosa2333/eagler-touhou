@@ -1,7 +1,10 @@
 #include <SDL3/SDL.h>
+#include "HostPaths.hpp"
+#ifdef __EMSCRIPTEN__
 #include <emscripten.h>
-#include <dirent.h>
-#include <sys/stat.h>
+#else
+#include "Host.hpp"
+#endif
 #include <algorithm>
 #include <cstring>
 #include <map>
@@ -14,7 +17,11 @@
 #include "../game/Types.hpp"
 using th10::u32;using th10::i32;using th10::u8;
 extern "C" SDL_IOStream* th10_music_stream();
+#ifdef __EMSCRIPTEN__
 EM_JS(void, browser_save_changed, (), { Module['runtimeFileChanged']?.(); });
+#else
+void browser_save_changed(){}
+#endif
 namespace {
 std::string save_root="/savesth10/jp";u32 next=1;
 std::map<u32,SDL_IOStream*> handles;
@@ -25,7 +32,10 @@ std::string normalize(const char* value){
     for(const auto* p=value;*p;p++){char c=*p;if(c==':')return {};if(c=='/'||c=='\\'){if(!flush())return {};}else part+=c>='A'&&c<='Z'?char(c+32):c;}
     if(!flush())return {};return out;
 }
-void parents(const std::string& path){for(size_t i=1;i<path.size();i++)if(path[i]=='/')mkdir(path.substr(0,i).c_str(),0777);}
+void parents(const std::string& path){
+    const auto end=path.rfind('/');
+    if(end!=std::string::npos&&end>0)SDL_CreateDirectory(th10::sdl_host_path(path.substr(0,end).c_str()).c_str());
+}
 bool match(const char* pat,const char* s){
     if(std::strcmp(pat,"*.*")==0)pat="*";
     const char* star=nullptr;const char* retry=nullptr;
@@ -35,9 +45,19 @@ bool match(const char* pat,const char* s){
 }
 extern "C" {
 __attribute__((export_name("sdl_file_open"))) u32 browser_open(const char* raw,u32 write){const auto name=normalize(raw);if(name.empty())return ~0u;SDL_IOStream* f=nullptr;
-    if(write){const auto path=save_root+"/"+name;parents(path);f=SDL_IOFromFile(path.c_str(),"wb");}
+    if(write){const auto path=save_root+"/"+name;parents(path);f=SDL_IOFromFile(th10::sdl_host_path(path.c_str()).c_str(),"wb");}
     else if(name=="thbgm.dat")f=th10_music_stream();
-    else {f=SDL_IOFromFile((save_root+"/"+name).c_str(),"rb");if(!f)f=SDL_IOFromFile(("/game/"+name).c_str(),"rb");}
+    else {
+#ifndef __EMSCRIPTEN__
+        const auto replay=th10::desktop::replay_source(name);
+        if(!replay.empty())f=SDL_IOFromFile(replay.c_str(),"rb");
+        else
+#endif
+        {
+            f=SDL_IOFromFile(th10::sdl_host_path((save_root+"/"+name).c_str()).c_str(),"rb");
+            if(!f)f=SDL_IOFromFile(th10::sdl_host_path(("/game/"+name).c_str()).c_str(),"rb");
+        }
+    }
     if(!f)return ~0u;const auto id=next++;handles[id]=f;if(write)writers.insert(id);return id;
 }
 __attribute__((export_name("sdl_file_close"))) void browser_close(u32 id){auto it=handles.find(id);if(it!=handles.end()){SDL_CloseIO(it->second);handles.erase(it);if(writers.erase(id))browser_save_changed();}}
@@ -47,10 +67,17 @@ __attribute__((export_name("sdl_file_read"))) u32 browser_read(u32 id,u8* out,u3
 u32 browser_write(u32 id,const u8* in,u32 size){auto it=handles.find(id);return it==handles.end()?0:SDL_WriteIO(it->second,in,size);}
 u32 browser_list(const char* directory,const char* pattern,u32 index,char* out,u32 capacity){
     const auto dir=normalize(directory);std::vector<std::string> names;
-    for(const auto& root:{std::string("/game"),save_root})if(auto* d=opendir((root+"/"+dir).c_str())){
-        while(auto* e=readdir(d)){const std::string name=e->d_name;if(name=="."||name==".."||!match(pattern,name.c_str()))continue;
-            struct stat st{};if(!stat((root+"/"+dir+"/"+name).c_str(),&st)&&S_ISREG(st.st_mode))names.push_back(name);
-        }closedir(d);
+    struct Scan {const char* pattern;std::vector<std::string>& names;};
+    Scan scan{pattern,names};
+    for(const auto& root:{std::string("/game"),save_root}){
+        const auto path=th10::sdl_host_path((root+"/"+dir).c_str());
+        SDL_EnumerateDirectory(path.c_str(),[](void* data,const char* parent,const char* name){
+            auto& scan=*static_cast<Scan*>(data);
+            SDL_PathInfo info{};
+            if(match(scan.pattern,name)&&SDL_GetPathInfo((std::string(parent)+name).c_str(),&info)&&info.type==SDL_PATHTYPE_FILE)
+                scan.names.emplace_back(name);
+            return SDL_ENUM_CONTINUE;
+        },&scan);
     }
     std::sort(names.begin(),names.end());names.erase(std::unique(names.begin(),names.end()),names.end());
     if(index>=names.size()||names[index].size()+1>capacity)return 0;std::memcpy(out,names[index].c_str(),names[index].size()+1);return 1;
@@ -63,7 +90,7 @@ namespace th10 {
 // pack entries without going through the archive writer/reader bookkeeping.
 bool sdl_read_file(const char* path,std::vector<u8>& out){
     if(!path||!*path)return false;
-    std::size_t size=0;void* bytes=SDL_LoadFile(path,&size);
+    std::size_t size=0;void* bytes=SDL_LoadFile(sdl_host_path(path).c_str(),&size);
     if(!bytes)return false;
     out.assign(static_cast<u8*>(bytes),static_cast<u8*>(bytes)+size);
     SDL_free(bytes);return true;

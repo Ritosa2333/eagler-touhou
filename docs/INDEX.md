@@ -1,6 +1,6 @@
 # 文档总表
 
-共 706 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
+共 720 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
 
 项目说明按当前目录重写；许可证保留原文，生成报告由各自工具更新。原有 498 份 Markdown 的逐篇去向见[旧文档去向](history/INDEX.md)。
 
@@ -52,17 +52,17 @@
 | 作品入口 | [ports/th09/README.md](../ports/th09/README.md) | 東方花映塚 th09 |
 | 作品入口 | [ports/th10-mp/README.md](../ports/th10-mp/README.md) | 東方風神録 TH10 多人版 |
 | 作品入口 | [ports/th10/README.md](../ports/th10/README.md) | 東方風神録 TH10 |
-| 作品入口 | [ports/th11-mp/README.md](../ports/th11-mp/README.md) | 東方地霊殿 TH11 多人版 |
+| 作品入口 | [ports/th11-mp/README.md](../ports/th11-mp/README.md) | 東方地霊殿 th11 多人版 |
 | 作品入口 | [ports/th11/README.md](../ports/th11/README.md) | 東方地霊殿 TH11 |
 | 作品入口 | [ports/th12-mp/README.md](../ports/th12-mp/README.md) | 东方星莲船多人合作版 |
 | 作品入口 | [ports/th12/README.md](../ports/th12/README.md) | 东方星莲船网页版与行为还原 |
 | 作品入口 | [ports/th13-mp/README.md](../ports/th13-mp/README.md) | 东方神灵庙（th13）多人版移植（th13-mp） |
 | 作品入口 | [ports/th13/README.md](../ports/th13/README.md) | 东方神灵庙（th13）移植 |
-| 作品入口 | [ports/th14-mp/README.md](../ports/th14-mp/README.md) | TH14 多人版 |
-| 作品入口 | [ports/th15-mp/README.md](../ports/th15-mp/README.md) | 東方紺珠伝 TH15 多人版 |
+| 作品入口 | [ports/th14-mp/README.md](../ports/th14-mp/README.md) | th14 多人版 |
+| 作品入口 | [ports/th15-mp/README.md](../ports/th15-mp/README.md) | 東方紺珠伝 th15 多人版 |
 | 作品入口 | [ports/th15/README.md](../ports/th15/README.md) | 東方紺珠伝 TH15 |
 | 作品入口 | [ports/th16/README.md](../ports/th16/README.md) | 東方天空璋 TH16 |
-| 作品入口 | [ports/th17-mp/README.md](../ports/th17-mp/README.md) | TH17 MP · 东方鬼形兽联机版 |
+| 作品入口 | [ports/th17-mp/README.md](../ports/th17-mp/README.md) | th17 MP ｜ 东方鬼形兽联机版 |
 | 作品入口 | [ports/th17/README.md](../ports/th17/README.md) | TH17 · 东方鬼形兽 |
 | 作品入口 | [ports/th19/README.md](../ports/th19/README.md) | 东方兽王园 TH19 |
 | 作品入口 | [ports/th20/README.md](../ports/th20/README.md) | TH20 · 东方锦上京 |
@@ -140,7 +140,7 @@
 | 作品源码文档 | [ports/th11-mp/docs/records/2026-11-23-hud-panel-static-composition.md](../ports/th11-mp/docs/records/2026-11-23-hud-panel-static-composition.md) | th11 多人版右侧 HUD 面板静止合成 ｜ 2026-11-23 |
 | 作品源码文档 | [ports/th11-mp/portable/presentation-lab/CAMPAIGN.md](../ports/th11-mp/portable/presentation-lab/CAMPAIGN.md) | th11 帧间位移巡检 |
 | 作品源码文档 | [ports/th11-mp/portable/presentation-lab/README.md](../ports/th11-mp/portable/presentation-lab/README.md) | th11 Presentation Lab |
-| 作品源码文档 | [ports/th11/docs/DEVELOPMENT.md](../ports/th11/docs/DEVELOPMENT.md) | TH11 开发指南 |
+| 作品源码文档 | [ports/th11/docs/DEVELOPMENT.md](../ports/th11/docs/DEVELOPMENT.md) | th11 开发指南 |
 | 作品源码文档 | [ports/th11/docs/records/2026-10-24-display-high-refresh.md](../ports/th11/docs/records/2026-10-24-display-high-refresh.md) | th11 高刷新呈现 ｜ 2026-10-24 |
 | 作品源码文档 | [ports/th11/portable/presentation-lab/CAMPAIGN.md](../ports/th11/portable/presentation-lab/CAMPAIGN.md) | th11 帧间位移巡检 |
 | 作品源码文档 | [ports/th11/portable/presentation-lab/README.md](../ports/th11/portable/presentation-lab/README.md) | th11 Presentation Lab |
@@ -250,7 +250,7 @@
 | 作品源码文档 | [ports/th14/docs/porting/TH14_BROWSER_PERFORMANCE.md](../ports/th14/docs/porting/TH14_BROWSER_PERFORMANCE.md) | TH14 browser frame pacing |
 | 作品源码文档 | [ports/th14/docs/porting/TH14_TEXTURE_DISPLAY_ORACLE.md](../ports/th14/docs/porting/TH14_TEXTURE_DISPLAY_ORACLE.md) | TH14 texture sizes |
 | 作品源码文档 | [ports/th14/docs/porting/TH14_UI_ORACLE.md](../ports/th14/docs/porting/TH14_UI_ORACLE.md) | TH14 界面 Oracle |
-| 作品源码文档 | [ports/th15-mp/docs/DEVELOPMENT.md](../ports/th15-mp/docs/DEVELOPMENT.md) | TH15 多人版开发指南 |
+| 作品源码文档 | [ports/th15-mp/docs/DEVELOPMENT.md](../ports/th15-mp/docs/DEVELOPMENT.md) | th15 多人版开发指南 |
 | 作品源码文档 | [ports/th15/docs/DEVELOPMENT.md](../ports/th15/docs/DEVELOPMENT.md) | TH15 开发指南 |
 | 作品源码文档 | [ports/th15/web/docs/mobile-gpu-diagnostics.md](../ports/th15/web/docs/mobile-gpu-diagnostics.md) | TH15 移动端 GPU 诊断 |
 | 作品源码文档 | [ports/th16/docs/ASSETS.md](../ports/th16/docs/ASSETS.md) | th16 资源与格式 |
@@ -342,6 +342,7 @@
 | 开发工具 | [tools/browser/README.md](../tools/browser/README.md) | 浏览器测试工具 |
 | 开发工具 | [tools/ci/README.md](../tools/ci/README.md) | CI 来源资产清单 |
 | 开发工具 | [tools/ports/README.md](../tools/ports/README.md) | 各作源码检查 |
+| 架构说明 | [docs/architecture/native-platforms.md](architecture/native-platforms.md) | 原生多平台架构 |
 | 架构说明 | [docs/architecture/netplay-routing.md](architecture/netplay-routing.md) | 联机自适应选路 |
 | 架构说明 | [docs/architecture/netplay.md](architecture/netplay.md) | 联机输入时序与 Adonis |
 | 架构说明 | [docs/architecture/rollback.md](architecture/rollback.md) | 回滚运行参考 |
@@ -369,6 +370,7 @@
 | 历史记录 | [archive/motion-extrapolation-153-20261028/README.md](../archive/motion-extrapolation-153-20261028/README.md) | #153 高刷外推与 Presentation Lab |
 | 历史记录 | [archive/motion-extrapolation-integration-20261031/README.md](../archive/motion-extrapolation-integration-20261031/README.md) | 高刷当前帧外推 |
 | 历史记录 | [archive/multiplayer-replay-background-clock-20261030/README.md](../archive/multiplayer-replay-background-clock-20261030/README.md) | 多人章节回放背景时钟 |
+| 历史记录 | [archive/native-platform-audit-20261130/README.md](../archive/native-platform-audit-20261130/README.md) | 原生多平台架构审查 |
 | 历史记录 | [archive/relay-entry-20261027/deployment.md](../archive/relay-entry-20261027/deployment.md) | Relay 入口自动切换发布 |
 | 历史记录 | [archive/relay-session-identity-20261028/README.md](../archive/relay-session-identity-20261028/README.md) | 多入口会话匹配 |
 | 历史记录 | [archive/rollback-zero-delay-th12-performance-20261028/README.md](../archive/rollback-zero-delay-th12-performance-20261028/README.md) | 回滚零输入延迟与 TH12 采集开销 |
@@ -399,6 +401,10 @@
 | 历史记录 | [archive/th08-keyboard-ownership-20261031/README.md](../archive/th08-keyboard-ownership-20261031/README.md) | TH08 键盘输入所有权 |
 | 历史记录 | [archive/th08-mp-extra-performance-20261030/README.md](../archive/th08-mp-extra-performance-20261030/README.md) | TH08 多人消弹性能与 ECL 目标选择 |
 | 历史记录 | [archive/th08-mp-steady-performance-20261030/README.md](../archive/th08-mp-steady-performance-20261030/README.md) | TH08 多人常态弹幕性能 |
+| 历史记录 | [archive/th08-windows-native-20261128/README.md](../archive/th08-windows-native-20261128/README.md) | th08 Windows x64 ｜ 回放与联机 |
+| 历史记录 | [archive/th09-windows-native-20261128/README.md](../archive/th09-windows-native-20261128/README.md) | th09 Windows x64 ｜ 回放与联机 |
+| 历史记录 | [archive/th10-windows-native-20261128/README.md](../archive/th10-windows-native-20261128/README.md) | th10 Windows x86 ｜ 原版回放 |
+| 历史记录 | [archive/th11-windows-native-20261128/README.md](../archive/th11-windows-native-20261128/README.md) | th11 Windows x86 ｜ 原版回放 |
 | 历史记录 | [archive/th12-autosave-host-state-20261030/README.md](../archive/th12-autosave-host-state-20261030/README.md) | 星莲船录像保存与逐帧状态读取 |
 | 历史记录 | [archive/th12-combined-optimizations-20261030/README.md](../archive/th12-combined-optimizations-20261030/README.md) | TH12 综合性能优化 |
 | 历史记录 | [archive/th12-complete-sdl-20261029/README.md](../archive/th12-complete-sdl-20261029/README.md) | TH12 普通版与多人版完整 SDL 入口 |
@@ -434,11 +440,14 @@
 | 历史记录 | [archive/th12-text-outline-20261028/README.md](../archive/th12-text-outline-20261028/README.md) | TH12 结局与对话文字描边 |
 | 历史记录 | [archive/th12-web-acceptance-20261022/README.md](../archive/th12-web-acceptance-20261022/README.md) | 星莲船原 Web 前端验收记录 |
 | 历史记录 | [archive/th12-web-adaptation-20261020/README.md](../archive/th12-web-adaptation-20261020/README.md) | th12 旧网页前端接入记录 |
+| 历史记录 | [archive/th12-windows-native-20261128/README.md](../archive/th12-windows-native-20261128/README.md) | th12 Windows x64 ｜ 回放与联机 |
 | 历史记录 | [archive/th12mp-public-20261028/README.md](../archive/th12mp-public-20261028/README.md) | 星莲船正式发布 |
 | 历史记录 | [archive/th12mp-public-20261028/cn129.md](../archive/th12mp-public-20261028/cn129.md) | 原主站入口同步 |
 | 历史记录 | [archive/th13-mp-sync-20261112/README.md](../archive/th13-mp-sync-20261112/README.md) | TH13 MP 同步修复与提交交接（2026-11-12） |
 | 历史记录 | [archive/th13-scoredat-youmu-20261123/README.md](../archive/th13-scoredat-youmu-20261123/README.md) | TH13 scoreth13.dat 四角色 + 合计列原版直调验证 |
+| 历史记录 | [archive/th13-windows-native-20261128/README.md](../archive/th13-windows-native-20261128/README.md) | th13 Windows x64 ｜ 回放与实战帧 |
 | 历史记录 | [archive/th14-rollback-20261114/README.md](../archive/th14-rollback-20261114/README.md) | TH14 多人延迟输入验证 |
+| 历史记录 | [archive/th14-windows-native-20261128/README.md](../archive/th14-windows-native-20261128/README.md) | th14 Windows x86 ｜ 回放与实战帧 |
 | 历史记录 | [archive/th15-bomb-snapshot-memory-20261028/README.md](../archive/th15-bomb-snapshot-memory-20261028/README.md) | TH15 多人放雷快照内存峰值 |
 | 历史记录 | [archive/th15-boss-transfer-20261027/README.md](../archive/th15-boss-transfer-20261027/README.md) | TH15 多人：共享碎片与 Boss 入场输入 |
 | 历史记录 | [archive/th15-input-latency-20261105/README.md](../archive/th15-input-latency-20261105/README.md) | th15 MP 输入时序 |
@@ -455,6 +464,7 @@
 | 历史记录 | [archive/th15-rollback-latency-performance-20261031/README.md](../archive/th15-rollback-latency-performance-20261031/README.md) | TH15 多人回滚快照与本机呈现 |
 | 历史记录 | [archive/th15-rollback-performance-20261105/README.md](../archive/th15-rollback-performance-20261105/README.md) | th15 MP 回滚性能 |
 | 历史记录 | [archive/th15-stage-transition-rollback-20261028/README.md](../archive/th15-stage-transition-rollback-20261028/README.md) | TH15 多人回滚换面输入节奏 |
+| 历史记录 | [archive/th15-windows-native-20261128/README.md](../archive/th15-windows-native-20261128/README.md) | th15 Windows x86 ｜ 回放与联机 |
 | 历史记录 | [archive/th16-delivery-20261123/README.md](../archive/th16-delivery-20261123/README.md) | TH16 构建、性能与逐帧验收 |
 | 历史记录 | [archive/th16-delivery-20261123/build-outputs.txt](../archive/th16-delivery-20261123/build-outputs.txt) | 3f9502c4d00588ecb2bda3bae43bbb888c77164f10467ba9be247f3f05072367 2827674 web/artifacts/sdl3/th16-sdl.wasm |
 | 历史记录 | [archive/th16-development-20261123/README.md](../archive/th16-development-20261123/README.md) | TH16 源码交付来源 |
@@ -517,6 +527,7 @@
 | 历史记录 | [archive/th17-touch-input-20261107/README.md](../archive/th17-touch-input-20261107/README.md) | TH17 多人滑动输入 · 2026-11-07 |
 | 历史记录 | [archive/th17-touch-repair-20261107/README.md](../archive/th17-touch-repair-20261107/README.md) | TH17 三人滑动补算 · 2026-11-07 |
 | 历史记录 | [archive/th17-touch-rollback-20261107/README.md](../archive/th17-touch-rollback-20261107/README.md) | TH17 滑动联机与魂魄复活 · 2026-11-07 |
+| 历史记录 | [archive/th17-windows-native-20261128/README.md](../archive/th17-windows-native-20261128/README.md) | th17 Windows x86 ｜ 回放与实战计时 |
 | 历史记录 | [archive/th17mp-main-beta-20261106/README.md](../archive/th17mp-main-beta-20261106/README.md) | TH17 多人主站测试版 · 2026-11-06 |
 | 历史记录 | [archive/th19-all-shots-20261106/README.md](../archive/th19-all-shots-20261106/README.md) | 19 名角色普通射击检查 |
 | 历史记录 | [archive/th19-audio-20261105/README.md](../archive/th19-audio-20261105/README.md) | TH19 重复音效验收 |
@@ -543,6 +554,7 @@
 | 历史记录 | [archive/th19-versus-settings-20261105/README.md](../archive/th19-versus-settings-20261105/README.md) | TH19 专属输入与对局设置验收 |
 | 历史记录 | [archive/thprac-information-touch-20261027/README.md](../archive/thprac-information-touch-20261027/README.md) | THPrac 信息窗触控归属 |
 | 历史记录 | [archive/turn-fallback-20261028/README.md](../archive/turn-fallback-20261028/README.md) | TURN 选择同步 |
+| 历史记录 | [archive/windows-native-main-alignment-20261129/README.md](../archive/windows-native-main-alignment-20261129/README.md) | Windows 原生 ｜ 主线对齐复测 |
 | 历史记录 | [docs/history/INDEX.md](history/INDEX.md) | 旧文档去向 |
 | 历史记录 | [docs/history/README.md](history/README.md) | 历史与迁移 |
 | 历史记录 | [docs/history/port-sync-20261023.md](history/port-sync-20261023.md) | 普通版到 MP 全量同步 ｜ 2026-10-23 |
@@ -557,6 +569,8 @@
 | 许可证与声明 | [common/include/eagler/thprac/THPRAC-LICENSE.txt](../common/include/eagler/thprac/THPRAC-LICENSE.txt) | MIT License |
 | 许可证与声明 | [common/pc98/pmd-player/LICENSE](../common/pc98/pmd-player/LICENSE) | LICENSE |
 | 许可证与声明 | [common/pc98/pmd-player/NOTICE](../common/pc98/pmd-player/NOTICE) | NOTICE |
+| 许可证与声明 | [common/third_party/curl/COPYING](../common/third_party/curl/COPYING) | COPYING |
+| 许可证与声明 | [common/third_party/rtmidi/LICENSE](../common/third_party/rtmidi/LICENSE) | LICENSE |
 | 许可证与声明 | [launcher/LICENSE](../launcher/LICENSE) | LICENSE |
 | 许可证与声明 | [launcher/content/FIRST_USE_NOTICE.md](../launcher/content/FIRST_USE_NOTICE.md) | 首次使用须知 |
 | 许可证与声明 | [launcher/public/assets/LICENSE-Phosphor.txt](../launcher/public/assets/LICENSE-Phosphor.txt) | MIT License |
@@ -704,8 +718,8 @@
 | 协作约定 | [AGENTS.md](../AGENTS.md) | 主仓库合并：房间选项与观战 |
 | 协作约定 | [launcher/tools/maintainer/operator-delivery/payload/AGENTS.md](../launcher/tools/maintainer/operator-delivery/payload/AGENTS.md) | 部署代理约定 |
 | 协作约定 | [ports/th13-mp/AGENTS.md](../ports/th13-mp/AGENTS.md) | th13-mp 端口局部入口 |
-| 协作约定 | [ports/th16/AGENTS.md](../ports/th16/AGENTS.md) | th16 端口局部入口 |
 | 协作约定 | [ports/th13/AGENTS.md](../ports/th13/AGENTS.md) | th13 端口局部入口 |
+| 协作约定 | [ports/th16/AGENTS.md](../ports/th16/AGENTS.md) | th16 端口局部入口 |
 | 协作约定 | [ports/thsss/AGENTS.md](../ports/thsss/AGENTS.md) | Agent rules |
 | CI 与协作模板 | [.github/PULL_REQUEST_TEMPLATE.md](../.github/PULL_REQUEST_TEMPLATE.md) | 改动 |
 | 项目文档 | [docs/README.md](README.md) | 开发与验收 |

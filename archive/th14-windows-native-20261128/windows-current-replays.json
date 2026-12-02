@@ -1,0 +1,590 @@
+{
+  "architecture": "x86",
+  "workBudgetNs": 16670000,
+  "audioDriver": "dummy",
+  "loadedModuleSha256": {
+    "SDL3_ttf.dll": "91efe4946bbb0182dc4c2c8e0b0f54e1f1ac3f8a4f3fe2201b087fc7600e6f53",
+    "SDL3.dll": "5dd1117a25f184eb3b264faf1d47eb7922e3c0df9e67e991223ed5ed7adfdd20",
+    "libGLESv2.dll": "4c7b6ccf7d3d3f9db1f5f303fa6764be4fce2b2a2cb7243af4e87e7f86648ab0",
+    "libEGL.dll": "7762eac42c44c00b05caa8ec1db621498ffe74dd454716f30e65153aa8b6ae53"
+  },
+  "builds": {
+    "th14": "7a4bc7e88b101e37f05d31b060411347e9b0dc409233ae7766d9860b4ff09578",
+    "th14-mp": "86bac120c8c93a2b87e047286907df4089a05cde585e667914f0305bf5df7776"
+  },
+  "originalReplays": {
+    "demo2Paced": {
+      "file": "demo2.rpy",
+      "sha256": "2fc20b3a257762c21246126ede18736d7ec8c9980edb48f16af0a3b2b0778b8c",
+      "reportedSwapInterval": 0,
+      "exitCode": 0,
+      "finalStage": 1,
+      "endFrame": 5773,
+      "inputCursor": 5772,
+      "score": 2347260,
+      "steps": 5830,
+      "wallDisplayLoopNs": 97150334900,
+      "active": {
+        "samples": 5582,
+        "atOrAboveBudget": 0,
+        "longestConsecutiveAtOrAboveBudget": 0,
+        "mostlyPresentation": 0,
+        "work": {
+          "p50Ns": 1221700,
+          "p95Ns": 2228100,
+          "p99Ns": 3334900,
+          "maxNs": 14728900
+        },
+        "present": {
+          "p50Ns": 289400,
+          "p95Ns": 491600,
+          "p99Ns": 758900,
+          "maxNs": 1503700
+        }
+      }
+    },
+    "lunaticUncapped": {
+      "file": "th14_ud08ce.rpy",
+      "sha256": "d1bf61e0f4d88813218449b1c53578effa318ad532f210ff26e0b51664b0554b",
+      "reportedSwapInterval": 0,
+      "exitCode": 0,
+      "finalStage": 6,
+      "endFrame": 20592,
+      "inputCursor": 20212,
+      "score": 753840220,
+      "steps": 85609,
+      "wallDisplayLoopNs": 218449884000,
+      "active": {
+        "samples": 82778,
+        "atOrAboveBudget": 58,
+        "longestConsecutiveAtOrAboveBudget": 1,
+        "mostlyPresentation": 1,
+        "work": {
+          "p50Ns": 1639000,
+          "p95Ns": 7309300,
+          "p99Ns": 11623500,
+          "maxNs": 31251300
+        },
+        "present": {
+          "p50Ns": 512100,
+          "p95Ns": 1390600,
+          "p99Ns": 1993500,
+          "maxNs": 11079100
+        }
+      },
+      "nativeStage4Window": {
+        "all180Frames": {
+          "samples": 180,
+          "atOrAboveBudget": 0,
+          "longestConsecutiveAtOrAboveBudget": 0,
+          "mostlyPresentation": 0,
+          "work": {
+            "p50Ns": 1438900,
+            "p95Ns": 9612100,
+            "p99Ns": 15071300,
+            "maxNs": 16374900
+          },
+          "present": {
+            "p50Ns": 274800,
+            "p95Ns": 2657200,
+            "p99Ns": 5145000,
+            "maxNs": 5205500
+          }
+        },
+        "historicalSlowSequence": {
+          "samples": 18,
+          "atOrAboveBudget": 0,
+          "longestConsecutiveAtOrAboveBudget": 0,
+          "mostlyPresentation": 0,
+          "work": {
+            "p50Ns": 9093900,
+            "p95Ns": 15071300,
+            "p99Ns": 15071300,
+            "maxNs": 15071300
+          },
+          "present": {
+            "p50Ns": 2657200,
+            "p95Ns": 5205500,
+            "p99Ns": 5205500,
+            "maxNs": 5205500
+          }
+        }
+      }
+    },
+    "extraUncapped": {
+      "file": "th14_ud092e.rpy",
+      "sha256": "c1d9a346d5388e7cbc9ed84242f85ce45f4731e88161482e6645088265735652",
+      "reportedSwapInterval": 0,
+      "exitCode": 0,
+      "finalStage": 7,
+      "endFrame": 41000,
+      "inputCursor": 41000,
+      "score": 772433890,
+      "steps": 41138,
+      "wallDisplayLoopNs": 69961611700,
+      "active": {
+        "samples": 40075,
+        "atOrAboveBudget": 2,
+        "longestConsecutiveAtOrAboveBudget": 1,
+        "mostlyPresentation": 0,
+        "work": {
+          "p50Ns": 1532500,
+          "p95Ns": 2799000,
+          "p99Ns": 3991300,
+          "maxNs": 30651500
+        },
+        "present": {
+          "p50Ns": 275700,
+          "p95Ns": 697700,
+          "p99Ns": 1195100,
+          "maxNs": 9576300
+        }
+      }
+    },
+    "multiplayerProgramRetailDemo2": {
+      "file": "demo2.rpy",
+      "sha256": "2fc20b3a257762c21246126ede18736d7ec8c9980edb48f16af0a3b2b0778b8c",
+      "reportedSwapInterval": 0,
+      "exitCode": 0,
+      "finalStage": 1,
+      "endFrame": 5773,
+      "inputCursor": 5772,
+      "score": 2347260,
+      "steps": 5830,
+      "wallDisplayLoopNs": 13138858700,
+      "active": {
+        "samples": 5582,
+        "atOrAboveBudget": 1,
+        "longestConsecutiveAtOrAboveBudget": 1,
+        "mostlyPresentation": 1,
+        "work": {
+          "p50Ns": 2110300,
+          "p95Ns": 2844600,
+          "p99Ns": 3969800,
+          "maxNs": 29171300
+        },
+        "present": {
+          "p50Ns": 1427300,
+          "p95Ns": 1992400,
+          "p99Ns": 3143700,
+          "maxNs": 22469200
+        }
+      }
+    }
+  },
+  "stage4SoftwarePacing": {
+    "diagnosticSha256": "81eecf7369094480f5eb27280622177c5e246544b9b4bbd2030788ce795c6e74",
+    "rangeInclusive": [
+      12240,
+      12419
+    ],
+    "viewport640x480": {
+      "viewport": [
+        640,
+        480
+      ],
+      "reportedSwapInterval": 0,
+      "exitCode": 0,
+      "matchingActiveScoreSamples": 12059,
+      "all180Frames": {
+        "samples": 180,
+        "atOrAboveBudget": 0,
+        "longestConsecutiveAtOrAboveBudget": 0,
+        "mostlyPresentation": 0,
+        "work": {
+          "p50Ns": 2053600,
+          "p95Ns": 5551800,
+          "p99Ns": 6430300,
+          "maxNs": 7340200
+        },
+        "present": {
+          "p50Ns": 299500,
+          "p95Ns": 519200,
+          "p99Ns": 805900,
+          "maxNs": 849000
+        }
+      },
+      "historicalSlowSequence": {
+        "samples": 18,
+        "atOrAboveBudget": 0,
+        "longestConsecutiveAtOrAboveBudget": 0,
+        "mostlyPresentation": 0,
+        "work": {
+          "p50Ns": 5146700,
+          "p95Ns": 6070700,
+          "p99Ns": 6070700,
+          "maxNs": 6070700
+        },
+        "present": {
+          "p50Ns": 327800,
+          "p95Ns": 572500,
+          "p99Ns": 572500,
+          "maxNs": 572500
+        }
+      }
+    },
+    "viewport1280x960": {
+      "viewport": [
+        1280,
+        960
+      ],
+      "reportedSwapInterval": 0,
+      "exitCode": 0,
+      "matchingActiveScoreSamples": 12059,
+      "all180Frames": {
+        "samples": 180,
+        "atOrAboveBudget": 16,
+        "longestConsecutiveAtOrAboveBudget": 16,
+        "mostlyPresentation": 16,
+        "work": {
+          "p50Ns": 1931600,
+          "p95Ns": 28670100,
+          "p99Ns": 34925500,
+          "maxNs": 35692300
+        },
+        "present": {
+          "p50Ns": 296900,
+          "p95Ns": 23888800,
+          "p99Ns": 30226400,
+          "maxNs": 30485800
+        }
+      },
+      "historicalSlowSequence": {
+        "samples": 18,
+        "atOrAboveBudget": 16,
+        "longestConsecutiveAtOrAboveBudget": 16,
+        "mostlyPresentation": 16,
+        "work": {
+          "p50Ns": 28670100,
+          "p95Ns": 35692300,
+          "p99Ns": 35692300,
+          "maxNs": 35692300
+        },
+        "present": {
+          "p50Ns": 23888800,
+          "p95Ns": 30485800,
+          "p99Ns": 30485800,
+          "maxNs": 30485800
+        }
+      }
+    }
+  },
+  "rooms": {
+    "rollback": {
+      "candidateSha256": "86bac120c8c93a2b87e047286907df4089a05cde585e667914f0305bf5df7776",
+      "session": 1,
+      "route": "Local room RTC",
+      "seed": 9772,
+      "mode": "Rollback",
+      "settings": {
+        "challenge": false,
+        "keepBullets": false,
+        "automaticDelay": false,
+        "difficulty": 1
+      },
+      "players": [
+        1200,
+        1200
+      ],
+      "viewerPausedAt": 573,
+      "viewerSeek": 273,
+      "viewerLiveAt": 927,
+      "playerArchiveBytes": 26768,
+      "viewerReturned": true,
+      "playersAdvancedAfterViewerExit": [
+        120,
+        120
+      ],
+      "playerReturnAfterPeerExit": true,
+      "exitCodes": [
+        0,
+        0,
+        0
+      ],
+      "roles": {
+        "host": {
+          "reportedSwapInterval": 0,
+          "gameplay": {
+            "samples": 1363,
+            "atOrAboveBudget": 0,
+            "longestConsecutiveAtOrAboveBudget": 0,
+            "mostlyPresentation": 0,
+            "work": {
+              "p50Ns": 1568000,
+              "p95Ns": 3595100,
+              "p99Ns": 6587900,
+              "maxNs": 8332000
+            },
+            "present": {
+              "p50Ns": 311500,
+              "p95Ns": 1097000,
+              "p99Ns": 1541300,
+              "maxNs": 2177500
+            }
+          },
+          "fps": 59.95594291059433,
+          "maxCorrections": 0
+        },
+        "guest": {
+          "reportedSwapInterval": 0,
+          "gameplay": {
+            "samples": 1362,
+            "atOrAboveBudget": 1,
+            "longestConsecutiveAtOrAboveBudget": 1,
+            "mostlyPresentation": 0,
+            "work": {
+              "p50Ns": 1527100,
+              "p95Ns": 4988200,
+              "p99Ns": 8021500,
+              "maxNs": 28748400
+            },
+            "present": {
+              "p50Ns": 317400,
+              "p95Ns": 1239700,
+              "p99Ns": 1784400,
+              "maxNs": 2694900
+            }
+          },
+          "fps": 59.99999744305669,
+          "maxCorrections": 0
+        },
+        "spectator": {
+          "reportedSwapInterval": 0,
+          "gameplay": {
+            "samples": 307,
+            "atOrAboveBudget": 2,
+            "longestConsecutiveAtOrAboveBudget": 1,
+            "mostlyPresentation": 0,
+            "work": {
+              "p50Ns": 1421900,
+              "p95Ns": 2853300,
+              "p99Ns": 6384700,
+              "maxNs": 27938300
+            },
+            "present": {
+              "p50Ns": 270900,
+              "p95Ns": 614900,
+              "p99Ns": 977200,
+              "maxNs": 1193300
+            }
+          },
+          "fps": 60.272935098579836,
+          "maxCorrections": 0
+        }
+      }
+    },
+    "delay": {
+      "candidateSha256": "86bac120c8c93a2b87e047286907df4089a05cde585e667914f0305bf5df7776",
+      "session": 1,
+      "route": "Local room RTC",
+      "seed": 7574,
+      "mode": "Delay",
+      "settings": {
+        "challenge": true,
+        "keepBullets": true,
+        "automaticDelay": false,
+        "difficulty": 2
+      },
+      "players": [
+        1080,
+        1080,
+        1080
+      ],
+      "viewerPausedAt": 447,
+      "viewerSeek": 147,
+      "viewerLiveAt": 781,
+      "playerArchiveBytes": 34712,
+      "viewerReturned": true,
+      "playersAdvancedAfterViewerExit": [
+        120,
+        120,
+        120
+      ],
+      "playerReturnAfterPeerExit": true,
+      "exitCodes": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "roles": {
+        "host": {
+          "reportedSwapInterval": 0,
+          "gameplay": {
+            "samples": 1247,
+            "atOrAboveBudget": 9,
+            "longestConsecutiveAtOrAboveBudget": 2,
+            "mostlyPresentation": 9,
+            "work": {
+              "p50Ns": 1961700,
+              "p95Ns": 4798900,
+              "p99Ns": 9555200,
+              "maxNs": 46835300
+            },
+            "present": {
+              "p50Ns": 411800,
+              "p95Ns": 1416600,
+              "p99Ns": 3751100,
+              "maxNs": 43064300
+            }
+          },
+          "fps": 59.759616008611374,
+          "maxCorrections": 0
+        },
+        "guest": {
+          "reportedSwapInterval": 0,
+          "gameplay": {
+            "samples": 1252,
+            "atOrAboveBudget": 3,
+            "longestConsecutiveAtOrAboveBudget": 1,
+            "mostlyPresentation": 3,
+            "work": {
+              "p50Ns": 1953800,
+              "p95Ns": 6529000,
+              "p99Ns": 10439500,
+              "maxNs": 21773800
+            },
+            "present": {
+              "p50Ns": 502600,
+              "p95Ns": 1603600,
+              "p99Ns": 2161500,
+              "maxNs": 20610200
+            }
+          },
+          "fps": 59.76019012680508,
+          "maxCorrections": 0
+        },
+        "third": {
+          "reportedSwapInterval": 0,
+          "gameplay": {
+            "samples": 1251,
+            "atOrAboveBudget": 1,
+            "longestConsecutiveAtOrAboveBudget": 1,
+            "mostlyPresentation": 0,
+            "work": {
+              "p50Ns": 1767600,
+              "p95Ns": 3314100,
+              "p99Ns": 5332000,
+              "maxNs": 23606700
+            },
+            "present": {
+              "p50Ns": 302800,
+              "p95Ns": 784900,
+              "p99Ns": 1116600,
+              "maxNs": 4617400
+            }
+          },
+          "fps": 59.807998373222446,
+          "maxCorrections": 0
+        },
+        "spectator": {
+          "reportedSwapInterval": 0,
+          "gameplay": {
+            "samples": 406,
+            "atOrAboveBudget": 0,
+            "longestConsecutiveAtOrAboveBudget": 0,
+            "mostlyPresentation": 0,
+            "work": {
+              "p50Ns": 1600800,
+              "p95Ns": 4288700,
+              "p99Ns": 5770000,
+              "maxNs": 12575000
+            },
+            "present": {
+              "p50Ns": 380600,
+              "p95Ns": 1519600,
+              "p99Ns": 2118200,
+              "maxNs": 5901700
+            }
+          },
+          "fps": 59.54886881317092,
+          "maxCorrections": 0
+        }
+      }
+    }
+  },
+  "roomReplay": {
+    "rollbackUncapped": {
+      "replaySha256": "5deff4912d97305900baf6dd46bef96e4673ef10e4ef24c3146af475a3fb4e96",
+      "framesConsumed": 1363,
+      "reportedSwapInterval": 0,
+      "exitCode": 0,
+      "wallDisplayLoopNs": 2673021500,
+      "active": {
+        "samples": 1362,
+        "atOrAboveBudget": 0,
+        "longestConsecutiveAtOrAboveBudget": 0,
+        "mostlyPresentation": 0,
+        "work": {
+          "p50Ns": 1979400,
+          "p95Ns": 2633000,
+          "p99Ns": 3709700,
+          "maxNs": 7848200
+        },
+        "present": {
+          "p50Ns": 1226700,
+          "p95Ns": 1790100,
+          "p99Ns": 2720900,
+          "maxNs": 6636200
+        }
+      }
+    },
+    "rollbackPaced": {
+      "replaySha256": "5deff4912d97305900baf6dd46bef96e4673ef10e4ef24c3146af475a3fb4e96",
+      "framesConsumed": 1363,
+      "reportedSwapInterval": 0,
+      "exitCode": 0,
+      "wallDisplayLoopNs": 22849529700,
+      "active": {
+        "samples": 1362,
+        "atOrAboveBudget": 1,
+        "longestConsecutiveAtOrAboveBudget": 1,
+        "mostlyPresentation": 0,
+        "work": {
+          "p50Ns": 1189600,
+          "p95Ns": 2152800,
+          "p99Ns": 3118700,
+          "maxNs": 27714000
+        },
+        "present": {
+          "p50Ns": 282900,
+          "p95Ns": 463300,
+          "p99Ns": 689500,
+          "maxNs": 2242400
+        }
+      }
+    },
+    "delayUncapped": {
+      "replaySha256": "1510388617e1b0c8640be98c816a8c00b385da22084388d3e4bfc3da91c5e20e",
+      "framesConsumed": 1247,
+      "reportedSwapInterval": 0,
+      "exitCode": 0,
+      "wallDisplayLoopNs": 2573957100,
+      "active": {
+        "samples": 1246,
+        "atOrAboveBudget": 0,
+        "longestConsecutiveAtOrAboveBudget": 0,
+        "mostlyPresentation": 0,
+        "work": {
+          "p50Ns": 2014000,
+          "p95Ns": 2738000,
+          "p99Ns": 3865200,
+          "maxNs": 9120700
+        },
+        "present": {
+          "p50Ns": 1060200,
+          "p95Ns": 1753300,
+          "p99Ns": 2353600,
+          "maxNs": 6622500
+        }
+      }
+    },
+    "negativeIdentity": {
+      "exitCode": 1,
+      "reportedSwapInterval": 0
+    },
+    "settingsInOfflineFixture": [
+      "setup"
+    ]
+  }
+}

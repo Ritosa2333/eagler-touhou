@@ -1,8 +1,16 @@
 #include "Renderer.hpp"
+#if !defined(__EMSCRIPTEN__) && defined(TH_NATIVE_PLATFORM)
+#include <eagler/presentation/SdlLinkedGles.hpp>
+#endif
 #include "RasterLiveness.hpp"
 #include "Shaders.hpp"
 #include "ResampleShader.hpp"
+#ifdef __EMSCRIPTEN__
 #include <emscripten.h>
+#else
+#include <eagler/presentation/SdlGlesClipControl.hpp>
+#include <eagler/presentation/SdlSwapInterval.hpp>
+#endif
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -11,10 +19,14 @@
 #include <cstddef>
 #include "imgui.h"
 
+#ifdef __EMSCRIPTEN__
 EM_JS(int, touhou_clip_control, (), {
   const e=GL.currentContext.GLctx.getExtension('EXT_clip_control');
   if(e)e.clipControlEXT(e.LOWER_LEFT_EXT,e.ZERO_TO_ONE_EXT);return !!e;
 });
+#else
+static bool touhou_clip_control(){return eagler::presentation::UseZeroToOneClipDepth();}
+#endif
 namespace touhou::sdl {
 namespace {
 Renderer* active=nullptr;
@@ -62,15 +74,27 @@ Renderer* current(){return active;}void set_current(Renderer* r){active=r;}
 State::State(){for(auto& m:matrix)m=identity;}
 Renderer::Renderer(int v,Resolve r,void* p):version(v),resolve(r),owner(p){}
 bool Renderer::initialize(){
+#if !defined(__EMSCRIPTEN__) && defined(TH_NATIVE_PLATFORM)
+ if(!eagler::presentation::SelectLinkedGlesDriver()){failure=SDL_GetError();return false;}
+#endif
 #ifdef __EMSCRIPTEN__
  vertexQuadValid=false;
 #endif
  if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_EVENTS)){failure=SDL_GetError();return false;}
  SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK,SDL_GL_CONTEXT_PROFILE_ES);SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION,3);SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION,0);
  SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE,0);SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE,0);SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE,0);SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER,1);
- window=SDL_CreateWindow(version==8?"Touhou 08":"Touhou 10",640,480,SDL_WINDOW_OPENGL);if(!window){failure=SDL_GetError();return false;}
+ window=SDL_CreateWindow("Touhou 11",640,480,SDL_WINDOW_OPENGL);if(!window){failure=SDL_GetError();return false;}
  SDL_SetWindowSize(window,640,480);
- context=SDL_GL_CreateContext(window);if(!context){failure=SDL_GetError();return false;}SDL_GL_SetSwapInterval(1);drawState=DrawStateCache{};
+ context=SDL_GL_CreateContext(window);if(!context){failure=SDL_GetError();return false;}
+#ifndef __EMSCRIPTEN__
+ if(!eagler::presentation::DisableSwapSynchronization()){
+     failure=SDL_GetError();
+     return false;
+ }
+#else
+ SDL_GL_SetSwapInterval(1);
+#endif
+ drawState=DrawStateCache{};
  std::string source=vertexSource;if(version==10&&touhou_clip_control()){replace(source,"position.z*2.0-1.0","position.z");replace(source,"gl_Position.z=gl_Position.z*2.0-gl_Position.w;","");}
  vertex=shader(GL_VERTEX_SHADER,source);glGenBuffers(1,&vertices.id);glGenBuffers(1,&indices.id);glGenBuffers(1,&instances.id);
  glActiveTexture(GL_TEXTURE0);buildingGeneric=true;select(State{});generic=*program;programs.clear();buildingGeneric=false;
@@ -458,7 +482,16 @@ void Renderer::render_imgui(const ImDrawData* data,u32 targetHandle){
  output.rendered=true;drawState=DrawStateCache{};currentProgram=0;currentLayout=0;boundTexture=readFramebuffer=drawFramebuffer=~0u;glDepthMask(GL_TRUE);
 }
 void Renderer::present(u32 id){flush();pending=id;stats.frames++;if(!defer)commit();}
-bool Renderer::commit(){if(!pending)return false;flush_raster();auto s=resolve(owner,pending);auto& g=surface(pending);pending=0;bind_framebuffer(GL_READ_FRAMEBUFFER,g.framebuffer);bind_framebuffer(GL_DRAW_FRAMEBUFFER,0);glDisable(GL_SCISSOR_TEST);glBlitFramebuffer(0,0,s.width,s.height,0,480,640,0,GL_COLOR_BUFFER_BIT,GL_NEAREST);SDL_GL_SwapWindow(window);stats.presentations++;return true;}
+bool Renderer::commit(){if(!pending)return false;flush_raster();auto s=resolve(owner,pending);auto& g=surface(pending);pending=0;bind_framebuffer(GL_READ_FRAMEBUFFER,g.framebuffer);bind_framebuffer(GL_DRAW_FRAMEBUFFER,0);glDisable(GL_SCISSOR_TEST);glBlitFramebuffer(0,0,s.width,s.height,0,480,640,0,GL_COLOR_BUFFER_BIT,GL_NEAREST);
+#ifdef __EMSCRIPTEN__
+ SDL_GL_SwapWindow(window);
+#else
+ if(!SDL_GL_SwapWindow(window)){
+  failure=SDL_GetError();
+  return false;
+ }
+#endif
+stats.presentations++;return true;}
 }
 extern "C" {
 const touhou::sdl::Statistics* sdl_stats(){static touhou::sdl::Statistics zero{};return touhou::sdl::current()?&touhou::sdl::current()->stats:&zero;}
@@ -468,6 +501,6 @@ int sdl_commit(){return touhou::sdl::current()&&touhou::sdl::current()->commit()
 const char* sdl_error(){return touhou::sdl::current()?touhou::sdl::current()->error():SDL_GetError();}
 int sdl_version(){return SDL_GetVersion();}
 double sdl_ticks(){return double(SDL_GetTicksNS())/1000000.0;}
-__attribute__((export_name("sdl_canvas"))) void sdl_canvas(const char* selector){SDL_SetHint(SDL_HINT_EMSCRIPTEN_CANVAS_SELECTOR,selector);}
-__attribute__((export_name("sdl_pump"))) void sdl_pump(){SDL_Event event;while(SDL_PollEvent(&event)){};}
+EAGLER_WASM_EXPORT("sdl_canvas") void sdl_canvas(const char* selector){SDL_SetHint(SDL_HINT_EMSCRIPTEN_CANVAS_SELECTOR,selector);}
+EAGLER_WASM_EXPORT("sdl_pump") void sdl_pump(){SDL_Event event;while(SDL_PollEvent(&event)){};}
 }

@@ -1,0 +1,865 @@
+{
+  "toolchain": "Windows x86, MinGW-w64, SDL 3.4.2 runtime, SDL_ttf 3.2.2, ANGLE D3D11",
+  "graphics": "Intel UHD Graphics",
+  "audio": "Original PCM-derived Ogg, SDL dummy output",
+  "workBudgetNs": 16670000,
+  "dataArchiveSha256": "f3802e71db30f99b86d61b6e98b8325716c5cbae892547c563dded7837862ae7",
+  "gameplaySamples": "Both sides of a tick must be an active scene in the same stage. Scene transitions, loading, dialogue, pause and results are excluded.",
+  "departingScores": "Last available stage snapshot before transition completion. The incoming stage score reflects any stage-clear bonus.",
+  "runs": [
+    {
+      "case": "th15_ud03e2-2",
+      "replayInput": {
+        "nameBytes": [
+          85,
+          69,
+          79,
+          32,
+          32,
+          32,
+          32,
+          32
+        ],
+        "character": 0.0,
+        "difficulty": 4.0,
+        "score": 551563640.0,
+        "lastStage": 8.0,
+        "slowdown": 0.0,
+        "timestamp": 1539165809.0,
+        "mode": "Pointdevice",
+        "stages": [
+          {
+            "id": 7,
+            "score": 551563640.0,
+            "frames": 59118,
+            "label": "EXTRA"
+          }
+        ]
+      },
+      "exitCode": 1,
+      "final": null,
+      "leaves": [],
+      "elapsedSeconds": 466.3148276,
+      "totals": {
+        "samples": 56972,
+        "p95Ms": 13.392,
+        "p99Ms": 19.3124,
+        "maximumMs": 310.8419,
+        "atOrAboveBudget": 987,
+        "longestSlowStreak": 28,
+        "longestSlowCursorRange": [
+          25210,
+          25237
+        ],
+        "worstCursor": 3
+      },
+      "stages": {
+        "7": {
+          "samples": 56972,
+          "p95Ms": 13.392,
+          "p99Ms": 19.3124,
+          "maximumMs": 310.8419,
+          "atOrAboveBudget": 987,
+          "longestSlowStreak": 28,
+          "longestSlowCursorRange": [
+            25210,
+            25237
+          ],
+          "worstCursor": 3
+        }
+      },
+      "renderScale": 2,
+      "clockHz": null,
+      "binarySha256": "81328e04ea8a482c89cbd29f2b644a3c8d0e411d140ba40e4de7f0a3e7dac45d",
+      "replaySha256": "f8479634a1112f2a842adb7aab65135ea5a21f8c76f775e744df056728e4714e",
+      "replaySource": "https://maribelhearn.com/replays/royalflare/th15/th15_ud03e2.rpy",
+      "peakSample": {
+        "stage": 7,
+        "cursor": 3,
+        "score": 0,
+        "elapsed_ns": 3608250300,
+        "work_ns": 310841900,
+        "active_gameplay": 1
+      },
+      "firstActiveElapsedNs": 3528161900,
+      "stageEntryScores": {
+        "7": 0
+      },
+      "lastActiveElapsedNs": 438588891000,
+      "observedTerminal": {
+        "screen": "Replay completion menu",
+        "score": 551563640,
+        "cursor": 58738,
+        "close": "OS window close"
+      }
+    },
+    {
+      "case": "demo2-1-paced-native-default",
+      "replayInput": {
+        "nameBytes": [
+          90,
+          85,
+          78,
+          32,
+          32,
+          32,
+          32,
+          32
+        ],
+        "character": 2.0,
+        "difficulty": 1.0,
+        "score": 7760130.0,
+        "lastStage": 1.0,
+        "slowdown": 0.2705,
+        "timestamp": 1438559877.0,
+        "mode": "Pointdevice",
+        "stages": [
+          {
+            "id": 1,
+            "score": 7760130.0,
+            "frames": 6269,
+            "label": "STAGE 1"
+          }
+        ]
+      },
+      "exitCode": 0,
+      "final": {
+        "stage": 1,
+        "cursor": 6268,
+        "score": 7760130
+      },
+      "leaves": [],
+      "elapsedSeconds": 120.2441741,
+      "totals": {
+        "samples": 6268,
+        "p95Ms": 25.7871,
+        "p99Ms": 31.6689,
+        "maximumMs": 61.4099,
+        "atOrAboveBudget": 1475,
+        "longestSlowStreak": 1457,
+        "longestSlowCursorRange": [
+          4811,
+          6267
+        ],
+        "worstCursor": 4949
+      },
+      "stages": {
+        "1": {
+          "samples": 6268,
+          "p95Ms": 25.7871,
+          "p99Ms": 31.6689,
+          "maximumMs": 61.4099,
+          "atOrAboveBudget": 1475,
+          "longestSlowStreak": 1457,
+          "longestSlowCursorRange": [
+            4811,
+            6267
+          ],
+          "worstCursor": 4949
+        }
+      },
+      "renderScale": 1,
+      "clockHz": 60,
+      "binarySha256": "5cb14b85be9785707f30ebe2eddcceb0632b7c7976a94253af55eb1adcd94fc8",
+      "replaySha256": "158045b68171cafa4ba63e6fc4edd6a8a8a2f9529cc21c0a1f17d216a399fb9e",
+      "replaySource": "Original archive entry demo2.rpy",
+      "peakSample": {
+        "stage": 1,
+        "cursor": 4949,
+        "score": 6783600,
+        "elapsed_ns": 86997007400,
+        "work_ns": 61409900,
+        "active_gameplay": 1,
+        "update_draw_ns": 537500,
+        "present_ns": 59952600,
+        "audio_ns": 916900
+      },
+      "firstActiveElapsedNs": 3151349000,
+      "stageEntryScores": {
+        "1": 0
+      },
+      "lastActiveElapsedNs": 120221459200,
+      "defaultRenderScale": true,
+      "activeProgressHz": 53.532,
+      "slowFramesDominatedByPresent": 1475,
+      "componentP99Ms": {
+        "update_draw_ns": 4.5301,
+        "present_ns": 30.3648,
+        "audio_ns": 1.0614
+      },
+      "scoreMatchesInput": true
+    },
+    {
+      "case": "demo2-1-paced-nvidia",
+      "replayInput": {
+        "nameBytes": [
+          90,
+          85,
+          78,
+          32,
+          32,
+          32,
+          32,
+          32
+        ],
+        "character": 2.0,
+        "difficulty": 1.0,
+        "score": 7760130.0,
+        "lastStage": 1.0,
+        "slowdown": 0.2705,
+        "timestamp": 1438559877.0,
+        "mode": "Pointdevice",
+        "stages": [
+          {
+            "id": 1,
+            "score": 7760130.0,
+            "frames": 6269,
+            "label": "STAGE 1"
+          }
+        ]
+      },
+      "exitCode": 0,
+      "final": {
+        "stage": 1,
+        "cursor": 6268,
+        "score": 7760130
+      },
+      "leaves": [],
+      "elapsedSeconds": 107.8403861,
+      "totals": {
+        "samples": 6268,
+        "p95Ms": 8.0297,
+        "p99Ms": 18.5591,
+        "maximumMs": 42.7774,
+        "atOrAboveBudget": 75,
+        "longestSlowStreak": 7,
+        "longestSlowCursorRange": [
+          1362,
+          1368
+        ],
+        "worstCursor": 1614
+      },
+      "stages": {
+        "1": {
+          "samples": 6268,
+          "p95Ms": 8.0297,
+          "p99Ms": 18.5591,
+          "maximumMs": 42.7774,
+          "atOrAboveBudget": 75,
+          "longestSlowStreak": 7,
+          "longestSlowCursorRange": [
+            1362,
+            1368
+          ],
+          "worstCursor": 1614
+        }
+      },
+      "renderScale": 1,
+      "clockHz": 60,
+      "binarySha256": "2df38d5dc0325d82ca086aef39cc99657537f7ef8f081abba072184fcdf24a0f",
+      "replaySha256": "158045b68171cafa4ba63e6fc4edd6a8a8a2f9529cc21c0a1f17d216a399fb9e",
+      "replaySource": "Original archive entry demo2.rpy",
+      "peakSample": {
+        "stage": 1,
+        "cursor": 1614,
+        "score": 677900,
+        "elapsed_ns": 30247609600,
+        "work_ns": 42777400,
+        "active_gameplay": 1,
+        "update_draw_ns": 2000600,
+        "present_ns": 40326400,
+        "audio_ns": 447500
+      },
+      "firstActiveElapsedNs": 3268065300,
+      "stageEntryScores": {
+        "1": 0
+      },
+      "lastActiveElapsedNs": 107823719400,
+      "graphicsAdapter": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Laptop GPU (0x000028A0) Direct3D11 vs_5_0 ps_5_0, D3D11-32.0.15.8129)",
+      "diagnosticBuild": true,
+      "defaultRenderScale": true,
+      "activeProgressHz": 59.939,
+      "slowFramesDominatedByPresent": 70,
+      "componentP99Ms": {
+        "update_draw_ns": 5.6012,
+        "present_ns": 16.7026,
+        "audio_ns": 1.0355
+      },
+      "scoreMatchesInput": true
+    },
+    {
+      "case": "demo2-2-paced",
+      "replayInput": {
+        "nameBytes": [
+          90,
+          85,
+          78,
+          32,
+          32,
+          32,
+          32,
+          32
+        ],
+        "character": 2.0,
+        "difficulty": 1.0,
+        "score": 7760130.0,
+        "lastStage": 1.0,
+        "slowdown": 0.2705,
+        "timestamp": 1438559877.0,
+        "mode": "Pointdevice",
+        "stages": [
+          {
+            "id": 1,
+            "score": 7760130.0,
+            "frames": 6269,
+            "label": "STAGE 1"
+          }
+        ]
+      },
+      "exitCode": 0,
+      "final": {
+        "stage": 1,
+        "cursor": 6268,
+        "score": 7760130
+      },
+      "leaves": [],
+      "elapsedSeconds": 107.6000074,
+      "totals": {
+        "samples": 6268,
+        "p95Ms": 2.7675,
+        "p99Ms": 5.0462,
+        "maximumMs": 12.6627,
+        "atOrAboveBudget": 0,
+        "longestSlowStreak": 0,
+        "longestSlowCursorRange": [],
+        "worstCursor": 2
+      },
+      "stages": {
+        "1": {
+          "samples": 6268,
+          "p95Ms": 2.7675,
+          "p99Ms": 5.0462,
+          "maximumMs": 12.6627,
+          "atOrAboveBudget": 0,
+          "longestSlowStreak": 0,
+          "longestSlowCursorRange": [],
+          "worstCursor": 2
+        }
+      },
+      "renderScale": 2,
+      "clockHz": 60,
+      "binarySha256": "05162ce7e080012203cbd7b068b47c721c28e179c93be1e9e40311fae79732ca",
+      "replaySha256": "158045b68171cafa4ba63e6fc4edd6a8a8a2f9529cc21c0a1f17d216a399fb9e",
+      "replaySource": "Original archive entry demo2.rpy",
+      "peakSample": {
+        "stage": 1,
+        "cursor": 2,
+        "score": 0,
+        "elapsed_ns": 3166678600,
+        "work_ns": 12662700,
+        "active_gameplay": 1,
+        "update_draw_ns": 12561100,
+        "present_ns": 99800,
+        "audio_ns": 500
+      },
+      "firstActiveElapsedNs": 3133343300,
+      "stageEntryScores": {
+        "1": 0
+      },
+      "lastActiveElapsedNs": 107583340600,
+      "scoreMatchesInput": true
+    },
+    {
+      "case": "th15_ud03e2-1-native-default",
+      "replayInput": {
+        "nameBytes": [
+          85,
+          69,
+          79,
+          32,
+          32,
+          32,
+          32,
+          32
+        ],
+        "character": 0.0,
+        "difficulty": 4.0,
+        "score": 551563640.0,
+        "lastStage": 8.0,
+        "slowdown": 0.0,
+        "timestamp": 1539165809.0,
+        "mode": "Pointdevice",
+        "stages": [
+          {
+            "id": 7,
+            "score": 551563640.0,
+            "frames": 59118,
+            "label": "EXTRA"
+          }
+        ]
+      },
+      "exitCode": 0,
+      "final": {
+        "stage": 7,
+        "cursor": 58738,
+        "score": 551563640
+      },
+      "leaves": [],
+      "elapsedSeconds": 519.0286248,
+      "totals": {
+        "samples": 56972,
+        "p95Ms": 14.3845,
+        "p99Ms": 25.7935,
+        "maximumMs": 811.8745,
+        "atOrAboveBudget": 1602,
+        "longestSlowStreak": 8,
+        "longestSlowCursorRange": [
+          38923,
+          38930
+        ],
+        "worstCursor": 3657
+      },
+      "stages": {
+        "7": {
+          "samples": 56972,
+          "p95Ms": 14.3845,
+          "p99Ms": 25.7935,
+          "maximumMs": 811.8745,
+          "atOrAboveBudget": 1602,
+          "longestSlowStreak": 8,
+          "longestSlowCursorRange": [
+            38923,
+            38930
+          ],
+          "worstCursor": 3657
+        }
+      },
+      "renderScale": 1,
+      "clockHz": null,
+      "binarySha256": "5cb14b85be9785707f30ebe2eddcceb0632b7c7976a94253af55eb1adcd94fc8",
+      "replaySha256": "f8479634a1112f2a842adb7aab65135ea5a21f8c76f775e744df056728e4714e",
+      "replaySource": "https://maribelhearn.com/replays/royalflare/th15/th15_ud03e2.rpy",
+      "peakSample": {
+        "stage": 7,
+        "cursor": 3657,
+        "score": 8982870,
+        "elapsed_ns": 13643870700,
+        "work_ns": 811874500,
+        "active_gameplay": 1,
+        "update_draw_ns": 878700,
+        "present_ns": 810761600,
+        "audio_ns": 233000
+      },
+      "firstActiveElapsedNs": 3212700200,
+      "stageEntryScores": {
+        "7": 0
+      },
+      "lastActiveElapsedNs": 512965686800,
+      "defaultRenderScale": true,
+      "activeProgressHz": 113.939,
+      "slowFramesDominatedByPresent": 1590,
+      "componentP99Ms": {
+        "update_draw_ns": 5.2861,
+        "present_ns": 24.3992,
+        "audio_ns": 0.4608
+      },
+      "scoreMatchesInput": true
+    },
+    {
+      "case": "th15_ud03e2-1",
+      "replayInput": {
+        "nameBytes": [
+          85,
+          69,
+          79,
+          32,
+          32,
+          32,
+          32,
+          32
+        ],
+        "character": 0.0,
+        "difficulty": 4.0,
+        "score": 551563640.0,
+        "lastStage": 8.0,
+        "slowdown": 0.0,
+        "timestamp": 1539165809.0,
+        "mode": "Pointdevice",
+        "stages": [
+          {
+            "id": 7,
+            "score": 551563640.0,
+            "frames": 59118,
+            "label": "EXTRA"
+          }
+        ]
+      },
+      "exitCode": 0,
+      "final": {
+        "stage": 7,
+        "cursor": 58738,
+        "score": 551563640
+      },
+      "leaves": [],
+      "elapsedSeconds": 100.540574,
+      "totals": {
+        "samples": 56972,
+        "p95Ms": 3.1383,
+        "p99Ms": 5.8183,
+        "maximumMs": 24.8147,
+        "atOrAboveBudget": 6,
+        "longestSlowStreak": 2,
+        "longestSlowCursorRange": [
+          43118,
+          43119
+        ],
+        "worstCursor": 0
+      },
+      "stages": {
+        "7": {
+          "samples": 56972,
+          "p95Ms": 3.1383,
+          "p99Ms": 5.8183,
+          "maximumMs": 24.8147,
+          "atOrAboveBudget": 6,
+          "longestSlowStreak": 2,
+          "longestSlowCursorRange": [
+            43118,
+            43119
+          ],
+          "worstCursor": 0
+        }
+      },
+      "renderScale": 1,
+      "clockHz": null,
+      "binarySha256": "05162ce7e080012203cbd7b068b47c721c28e179c93be1e9e40311fae79732ca",
+      "replaySha256": "f8479634a1112f2a842adb7aab65135ea5a21f8c76f775e744df056728e4714e",
+      "replaySource": "https://maribelhearn.com/replays/royalflare/th15/th15_ud03e2.rpy",
+      "peakSample": {
+        "stage": 7,
+        "cursor": 0,
+        "score": 0,
+        "elapsed_ns": 3323604700,
+        "work_ns": 24814700,
+        "active_gameplay": 1,
+        "update_draw_ns": 24414900,
+        "present_ns": 394400,
+        "audio_ns": 2500
+      },
+      "firstActiveElapsedNs": 3323604700,
+      "stageEntryScores": {
+        "7": 0
+      },
+      "lastActiveElapsedNs": 99525262500,
+      "scoreMatchesInput": true
+    },
+    {
+      "case": "th15_ud010c-1",
+      "replayInput": {
+        "nameBytes": [
+          103,
+          111,
+          98,
+          78,
+          78,
+          32,
+          32,
+          32
+        ],
+        "character": 0.0,
+        "difficulty": 3.0,
+        "score": 631308080.0,
+        "lastStage": 8.0,
+        "slowdown": 0.0,
+        "timestamp": 1444254803.0,
+        "mode": "Pointdevice",
+        "stages": [
+          {
+            "id": 1,
+            "score": 35344810.0,
+            "frames": 12717,
+            "label": "STAGE 1"
+          },
+          {
+            "id": 2,
+            "score": 88133140.0,
+            "frames": 15181,
+            "label": "STAGE 2"
+          },
+          {
+            "id": 3,
+            "score": 158847330.0,
+            "frames": 18972,
+            "label": "STAGE 3"
+          },
+          {
+            "id": 4,
+            "score": 246826860.0,
+            "frames": 17307,
+            "label": "STAGE 4"
+          },
+          {
+            "id": 5,
+            "score": 390747950.0,
+            "frames": 27339,
+            "label": "STAGE 5"
+          },
+          {
+            "id": 6,
+            "score": 631308080.0,
+            "frames": 26580,
+            "label": "STAGE 6"
+          }
+        ]
+      },
+      "exitCode": 0,
+      "final": {
+        "stage": 6,
+        "cursor": 26200,
+        "score": 631308080
+      },
+      "leaves": [
+        {
+          "stage": 1,
+          "cursor": 12626,
+          "score": 30344810
+        },
+        {
+          "stage": 2,
+          "cursor": 15090,
+          "score": 78133140
+        },
+        {
+          "stage": 3,
+          "cursor": 18821,
+          "score": 143847330
+        },
+        {
+          "stage": 4,
+          "cursor": 17156,
+          "score": 226826860
+        },
+        {
+          "stage": 5,
+          "cursor": 27188,
+          "score": 365747950
+        }
+      ],
+      "elapsedSeconds": 198.9303893,
+      "totals": {
+        "samples": 113935,
+        "p95Ms": 3.9188,
+        "p99Ms": 6.1696,
+        "maximumMs": 126.7519,
+        "atOrAboveBudget": 46,
+        "longestSlowStreak": 4,
+        "longestSlowCursorRange": [
+          19700,
+          19703
+        ],
+        "worstCursor": 24168
+      },
+      "stages": {
+        "1": {
+          "samples": 12398,
+          "p95Ms": 3.5682,
+          "p99Ms": 5.09,
+          "maximumMs": 12.2325,
+          "atOrAboveBudget": 0,
+          "longestSlowStreak": 0,
+          "longestSlowCursorRange": [],
+          "worstCursor": 1649
+        },
+        "2": {
+          "samples": 14931,
+          "p95Ms": 3.3907,
+          "p99Ms": 5.7165,
+          "maximumMs": 54.067,
+          "atOrAboveBudget": 6,
+          "longestSlowStreak": 2,
+          "longestSlowCursorRange": [
+            12942,
+            12943
+          ],
+          "worstCursor": 12940
+        },
+        "3": {
+          "samples": 18640,
+          "p95Ms": 3.0244,
+          "p99Ms": 5.7558,
+          "maximumMs": 49.5152,
+          "atOrAboveBudget": 6,
+          "longestSlowStreak": 2,
+          "longestSlowCursorRange": [
+            15072,
+            15073
+          ],
+          "worstCursor": 15068
+        },
+        "4": {
+          "samples": 16980,
+          "p95Ms": 3.8493,
+          "p99Ms": 7.4497,
+          "maximumMs": 22.6337,
+          "atOrAboveBudget": 2,
+          "longestSlowStreak": 1,
+          "longestSlowCursorRange": [
+            10835,
+            10835
+          ],
+          "worstCursor": 13676
+        },
+        "5": {
+          "samples": 25830,
+          "p95Ms": 3.868,
+          "p99Ms": 5.4988,
+          "maximumMs": 126.7519,
+          "atOrAboveBudget": 2,
+          "longestSlowStreak": 1,
+          "longestSlowCursorRange": [
+            17194,
+            17194
+          ],
+          "worstCursor": 24168
+        },
+        "6": {
+          "samples": 25156,
+          "p95Ms": 4.5553,
+          "p99Ms": 7.4244,
+          "maximumMs": 30.7247,
+          "atOrAboveBudget": 30,
+          "longestSlowStreak": 4,
+          "longestSlowCursorRange": [
+            19700,
+            19703
+          ],
+          "worstCursor": 19728
+        }
+      },
+      "renderScale": 1,
+      "clockHz": null,
+      "binarySha256": "05162ce7e080012203cbd7b068b47c721c28e179c93be1e9e40311fae79732ca",
+      "replaySha256": "a705933a7ec382b281b2264306c2628794b42f7a6809c8f42daca210fc8618ee",
+      "replaySource": "https://maribelhearn.com/replays/royalflare/th15/th15_ud010c.rpy",
+      "peakSample": {
+        "stage": 5,
+        "cursor": 24168,
+        "score": 357222900,
+        "elapsed_ns": 144985524000,
+        "work_ns": 126751900,
+        "active_gameplay": 1,
+        "update_draw_ns": 126633100,
+        "present_ns": 117300,
+        "audio_ns": 400
+      },
+      "firstActiveElapsedNs": 3123964600,
+      "stageEntryScores": {
+        "1": 0,
+        "2": 35344810,
+        "3": 88133140,
+        "4": 158847330,
+        "5": 246826860,
+        "6": 390747950
+      },
+      "lastActiveElapsedNs": 198679875000,
+      "scoreMatchesInput": true
+    }
+  ],
+  "titleRestart": {
+    "files": {
+      "scoreth15.dat": {
+        "bytes": 30151,
+        "sha256": "8ce259b60b9c6034ec2070d32aaf347c54075eef460373b573be6fc06872d230"
+      },
+      "th15.cfg": {
+        "bytes": 108,
+        "sha256": "f8811e02d6c1ad4103fed406734c481d6f3a77ddb637fa07bf00ea259edb1a20"
+      }
+    },
+    "utf8AssetPath": true,
+    "exitCodes": [
+      0,
+      0
+    ],
+    "utf8Profile": true
+  },
+  "extraRenderingComparison": {
+    "stage": 7,
+    "cursorRange": [
+      25210,
+      25237
+    ],
+    "cases": [
+      {
+        "case": "th15_ud03e2-2",
+        "samples": 28,
+        "atOrAboveBudget": 28,
+        "maxWorkNs": 38254400,
+        "scoreAtFirstCursor": 92790820,
+        "scoreAtLastCursor": 92791030
+      },
+      {
+        "case": "th15_ud03e2-1",
+        "samples": 28,
+        "atOrAboveBudget": 0,
+        "maxWorkNs": 10505400,
+        "scoreAtFirstCursor": 92790820,
+        "scoreAtLastCursor": 92791030
+      }
+    ]
+  },
+  "lunaticStage5Diagnosis": {
+    "candidateSha256": "e48f756e683221074b0f8a8f76de468c394f30298c4183bd5bb59d5edd8c7eb4",
+    "replaySha256": "a705933a7ec382b281b2264306c2628794b42f7a6809c8f42daca210fc8618ee",
+    "startStage": 5,
+    "diagnosticBuild": true,
+    "exitCode": 0,
+    "final": {
+      "stage": 6,
+      "cursor": 26200,
+      "score": 631308080
+    },
+    "sameCursor": {
+      "stage": 5,
+      "cursor": 24168,
+      "score": 357222900,
+      "elapsed_ns": 45449294300,
+      "work_ns": 1662400,
+      "active_gameplay": 1,
+      "update_draw_ns": 1449300,
+      "present_ns": 212200,
+      "audio_ns": 600
+    },
+    "longestDraw": {
+      "stage": 5,
+      "cursorAfterTick": 12801,
+      "gameNs": 1525800,
+      "audioNs": 3100,
+      "drawNs": 23974100,
+      "postNs": 315000,
+      "newShaderPrograms": 0
+    },
+    "longestGameUpdate": {
+      "stage": 5,
+      "cursorAfterTick": 27175,
+      "gameNs": 11347800,
+      "audioNs": 4600,
+      "drawNs": 4538600,
+      "postNs": 2600,
+      "newShaderPrograms": 0
+    },
+    "stage5Gameplay": {
+      "samples": 25680,
+      "p95Ms": 3.9308,
+      "p99Ms": 6.1532,
+      "maximumMs": 40.9083,
+      "atOrAboveBudget": 3,
+      "longestSlowStreak": 1,
+      "longestSlowCursorRange": [
+        588,
+        588
+      ],
+      "worstCursor": 588
+    }
+  }
+}

@@ -1,0 +1,126 @@
+# 原生多平台架构
+
+[维护已有作品](../adaptation/maintenance.md) | [源码目录](source-layout.md) | [验证与交付](../adaptation/validation.md)
+
+目标是在多个平台复用各作品已经验证的游戏逻辑、录像和联机规则。平台接入负责构建、应用生命周期、输入、图形、音频、文件和网络设备。Windows 原生候选提供第一批实际回放和房间数据，后续平台沿这些边界接入。
+
+## 审查范围
+
+本轮审查覆盖 th08、th09、th10、th11、th12、th13、th14、th15、th17 的 Windows 原生候选，共 17 个构建目标，th09 在同一程序中提供单机和联机。候选已对齐审查时的远端 main。源码审查与已有产物的运行记录分别登记，源码合并后的产物需要重新构建验收。[审查基线与证据](../../archive/native-platform-audit-20261130/README.md)
+
+th19、th20 及未合入的作品不在本轮范围。仓库内 th06、th07 的 Android、Apple 平台工程和 SDL 入口作为已有实现参照。CMake 中的目标分支表示源码接线，设备验收以实际运行记录为准。[th06 构建](../../ports/th06/CMakeLists.txt) | [th07 构建](../../ports/th07/CMakeLists.txt)
+
+## 工程依据
+
+ReallyPortable th07 的参考版本固定为已登记提交。它在同一组游戏源码上选择 Android 共享库、桌面程序和 Apple 应用资源，通过 SDL 接入设备。固定逻辑步进与画面呈现分别调度，音频由设备回调消费。后续接入优先复用仓库中的 SDL、miniaudio、libdatachannel 和已有平台工程。[构建](https://github.com/some100/th07/blob/7f16bd47c81abb3d10865022dcb722cd3e2cfb08/CMakeLists.txt) | [游戏步进](https://github.com/some100/th07/blob/7f16bd47c81abb3d10865022dcb722cd3e2cfb08/src/GameWindow.cpp#L55) | [音频回调](https://github.com/some100/th07/blob/7f16bd47c81abb3d10865022dcb722cd3e2cfb08/src/SoundPlayer.cpp#L365)
+
+本地 th09 的 Windows 构建补充工具链、运行库、输入及房间退出方面的经验。复用这些约定时核对目标架构、依赖版本及实际行为。[th09 开发指南](../../ports/th09/docs/DEVELOPMENT.md#windows-原生构建) | [回放与房间记录](../../archive/th09-windows-native-20261128/README.md)
+
+### 共享边界与线程
+
+| 职责 | 当前接入依据 | 实现要求 |
+| --- | --- | --- |
+| 游戏步进、RNG、录像输入、回滚 | 各作游戏核心与 common 联机逻辑 | 同输入检查逻辑帧、关卡、分数和状态。平台变化沿用同一行为契约。 |
+| 窗口、事件、GL 上下文与画面提交 | SDL3 | 遵守接口的主线程约定。提交失败进入错误路径，成功提交才计数。 |
+| 文件读取、解码、音频准备 | 现有资源与音频模块 | 独立任务可在工作线程准备数据，由所属模块按生命周期接入结果。 |
+| 观战发送 | common 原生传输 | 有界队列按确认顺序发送，覆盖积压、终止、断线和销毁。 |
+| 实时音频供给 | SDL 音频流、miniaudio | 核对独立设备节拍、命令所有权、暂停恢复与退出，测实际设备输出。 |
+
+录像入口在标题加载任务完成后开放，再沿现有屏幕切换进入回放。th10 的标题加载负责退出启动签名图，普通版与多人版共用这一就绪判断。原生命令行每次录像步进后执行现有 SDL 音频补给，帧耗时覆盖该工作。[入口与画面验证](../../archive/native-platform-audit-20261130/README.md#th10-录像启动与音频供给)
+
+SDL3 的 `SDL_GL_SwapWindow` 返回成功与否，并要求在主线程调用。原生观战发送已有移出游戏线程的实测依据。音频、解码等任务按各自数据所有权评估，GL 线程安排遵守 SDL 的接口约定。[SDL 提交接口](https://wiki.libsdl.org/SDL3/SDL_GL_SwapWindow) | [th14 观战发送计时](../../archive/th14-windows-native-20261128/README.md#windows-房主观战发送计时)
+
+Web 的线程能力由运行环境和构建策略共同决定。当前 th14 组装入口统一采用单线程启动壳，同时保留 pthread 产物。普通版重建后，在隐藏 SharedArrayBuffer 的环境与显式选择 pthread 的测试入口中均播完真实 demo2，结束游标和分数一致。pthread 测试确认共享堆及两个工作线程，生产入口策略沿用组装脚本。联机版两条路径分别通过 1,800 帧以上的双人 RTC 确认状态对照，延迟输入触发实战回滚，观战回看及保存录像均复现第 500 帧状态。[当前组装入口](../../launcher/scripts/assemble-th14-runtime.mjs) | [构建与实播证据](../../archive/native-platform-audit-20261130/README.md#web-线程能力)
+
+原生画面提交统一采用[禁用垂直同步与软件节拍的约定](../adaptation/presentation.md#windows-原生画面提交)。
+
+th09 的 Web 编译同样定义 `TH_NATIVE_PLATFORM=1`，该宏不能作为原生宿主的判断依据。SDL 文件路径、设备回调及直接链接 GLES 的接入按 Emscripten 与原生宿主区分，具体系统 API 再限定到对应平台。当前 th09 发布入口生成单线程 Wasm，同源构建在正常与隐藏 SharedArrayBuffer 的浏览器环境均播完两份原版 demo，32,004 个游标及现有状态哈希与原生记录一致。该结果验收单线程运行及回退环境。[Web 构建参数](../../ports/th09/web/scripts/build-sdl.mjs) | [构建及逐帧比对](../../archive/native-platform-audit-20261130/README.md#th09-兼容版本分离)
+
+SDL、RtMidi、libdatachannel 与 ENet 按各自接口接入。th08、th10、th11、th14、th15、th17 的十二个音频宿主在第三方头文件边界保存并恢复内联宏，应用已移除 `mincore` 链接，th10、th11 也移除了多余的 `winmm` 链接。ENet 的 Windows 后端使用 WinMM 计时，进程内存预算等系统接口由对应平台实现接入。[系统库与运行验证](../../archive/native-platform-audit-20261130/README.md#原生系统库依赖)
+
+本地 TURN 辅助进程使用 SDL 3.2，录像上传与 th09 本机账户接口共用 libcurl。HTTP 组件可独立构建，Windows 系统代理选择留在平台接入中。应用在依赖组装完成后登记安装，运行库目录沿 CMake 的链接关系收集。辅助器制品、实际转发及各平台 SDK 继续分别验收。[辅助进程](../../archive/native-platform-audit-20261130/README.md#原生辅助进程依赖) | [HTTP 与依赖交付](../../archive/native-platform-audit-20261130/README.md#原生-http-依赖)
+
+### 网络协议与实现
+
+原生房间的公开接口使用标准 C++ 类型。大厅与观战通过 `NativeRoomSocket` 收发文本和二进制消息，套接字析构负责释放未读队列。SDK 的连接配置、候选和描述留在原生实现目录，libdatachannel 作为共用传输目标的私有依赖；直接使用 SDK 的测试单独链接它。游戏编译与协议打包由各自模块负责。[共用组件约定](../../common/README.md) | [两平台回归与运行包范围](../../archive/native-platform-audit-20261130/README.md#原生网络-sdk-边界)
+
+观战输入、游标和检查点的格式由游戏与共用协议负责。当前原生观战流和房间信令使用 libdatachannel 的 WebSocket，浏览器使用 WebSocket 接口，两端交付相同的应用消息，传输经过 TCP、可选 TLS 与 WebSocket，未使用 ICE。libdatachannel 不定义观战消息格式，替换原生 WebSocket 实现时沿用这些消息及顺序、反压、取消和关闭约定。[th09 观战流](../../ports/th09/desktop/SpectatorStream.cpp) | [共用观战传输](../../common/src/netplay/NativeStagePeerTransport.cpp) | [浏览器观战传输](../../common/src/netplay/BrowserPeerTransport.cpp)
+
+玩家的 WebRTC DataChannel 需要兼容浏览器的 SCTP、DTLS 与 ICE 协议栈。libdatachannel 提供这一实现，其他兼容实现也可承载相同的应用消息。其 ICE 后端可选择 libjuice 或 libnice。libnice 本身负责 ICE，并引入 GLib 依赖，单独使用时还需接入 DTLS、SCTP 与 DataChannel 协商才能连接浏览器。后端选择按目标网络能力与交付成本验收，现有 libnice 混合平台结果见下表。[DataChannel 标准](https://www.rfc-editor.org/rfc/rfc8831.html) | [后端选项](https://github.com/paullouisageneau/libdatachannel/blob/master/BUILDING.md) | [libnice](https://libnice.freedesktop.org/)
+
+### 运行包身份与兼容版本
+
+原生准备沿用发布文件校验，并在启动前确定下列结果。现有 Web Runtime generation 继续按 HTML 入口及其文件集合工作，原生入口按自己的目标平台选择。
+
+| 责任 | 接入依据 | 原生准备要求 |
+| --- | --- | --- |
+| 安装文件完整性 | `release-manifest`、`deployment.json`、文件大小与 SHA-256 | 校验实际安装文件，记录程序、随包运行库及外部系统依赖的范围。复用现有流式读取与发布清单。 |
+| 产品、目标及启动入口 | 产品目录、CMake 目标和安装结果 | 核对产品模式、目标平台与架构，入口须属于已验证文件集合。安装器保留目标平台的入口执行权限。通用发布校验器将这些字段视为来源元数据，原生适配负责选择及约束。 |
+| 同房和录像兼容版本 | 各作游戏 ABI、构建字及实际行为验收 | 兼容声明绑定已经验证的制品。文件集合哈希用于标识集合，源码指纹用于发现输入变化；两者都不能独立证明跨平台游戏行为一致。 |
+
+原生准备结果先确定本机产品、制品身份和兼容版本，再进入现有 Ready、Start 与信令校验。原生宿主用同一准备结果核对房间与录像，游戏层继续执行已有 ABI 和回放检查。宿主采用的本机版本应来自已准备制品，不能由收到的房间或录像反向决定。
+
+原生准备核对 CMake 安装回执中的编译目标和最终入口，C++ 宿主再核对 Windows/Linux 文件及实际模块。每个目标有各自 `releaseId`，原生制品集合使用 `generation`。发布配方可显式选择已准备的原生包或冻结的网页程序作为兼容参照，房间使用另行确定的 `runtimeGeneration` 与游戏构建字。工具复用现有文件校验，并将参照绑定到新制品集合；未选择参照的包按精确集合准入。原生参照的准备与运行均可独立于网页构建。[准备流程](../adaptation/build.md#原生运行包准备) | [参照与实际房间](../../archive/native-platform-audit-20261130/README.md#th09-兼容版本分离)
+
+th09 的 `RmlOverlay` 通过共用 `NativeLobby` 入房，本机 `Host` 校验产品 th09mp、安装文件与实际模块后取得房间程序代号及 96 位游戏构建号。Ready、Start、观战及 UDP 直连共用该结果，Start 要求房间显式提供匹配的程序代号。大厅不再读取目录注入的版本。共用大厅后端归属已有原生传输构建目标，JSON 依赖随公开接口导出。[本机准备](../../ports/th09/desktop/Host.cpp) | [大厅入口](../../ports/th09/desktop/RmlOverlay.cpp) | [实际验收](../../archive/native-platform-audit-20261130/README.md#原生大厅准备)
+
+Relay 的 `runtimeGeneration` 原本用于精确冻结程序准入，th09 的游戏握手另使用 96 位构建字，th11、th15 使用四个 32 位字。网页参照同时绑定冻结程序代号与实际 Wasm 的构建字，原生参照从已校验包取得这两个值，沿用 Ready、Start、信令及游戏协议。各新增制品按实际行为验收登记兼容范围。
+
+th11、th15 当前接入原生游戏入口及房间配置文件，其余宿主与桌面外层目录准备继续迁移。外层房间配置携带完整程序代号，旧目录准备仍按目录字段选包，桌面壳集成按独立构建验收。同架构不同 ABI、外部系统依赖和其他应用布局继续按目标 SDK 接入。
+
+## 当前问题与进度
+
+表中“源码确认”表示已追到实际构建或运行入口，“旧产物实测”表示证据来自记录内的既有程序。“待验证”表示影响还需要相应平台、故障条件或设备验证。处理完成时在本表更新结果及证据链接。
+
+| 优先级 | 问题 | 当前状态 | 下一步与完成条件 |
+| --- | --- | --- | --- |
+| 先处理 | 工具链的线程局部对象析构错误 | 旧 UCRT64 SDK 已独立复现，新 x64 SDK 通过实际回归 | GCC 15.2 与 CRT 13 的组合在线程退出时读到已释放对象。GCC 16.2、CRT 14 及配套标准库重建 th14 与 C++ 网络依赖后，通过调试堆下的 RTC 上传、40 项 HTTP 回归、录像和三端退出。旧 SDK 产物及其他架构继续迁移，头文件搜索目录也按选定 SDK 隔离。[对照与覆盖范围](../../archive/native-platform-audit-20261130/README.md#工具链线程局部对象) |
+| 先处理 | 原生平台的交换间隔与启动校验 | 已接入 17 个候选入口，th11、th12 两端已验证 | 原生入口共用 SDL 交换间隔检查，已将调用约定适配到非 Windows 平台。th11、th12 的 Windows 与 Linux 离屏运行读回 0，Windows EGL 窗口最小间隔为 0。其余作品及真实显示器后端按各自构建复验。[共用检查](../../common/include/eagler/presentation/SdlSwapInterval.hpp) \| [复测记录](../../archive/native-platform-audit-20261130/README.md#原生-sdl-复测) |
+| 先处理 | 提交失败的错误传递 | 17 个候选已接入检查，13 个 Windows 候选通过故障对照 | th08、th09、th10、th11、th13、th14、th15 的 13 个候选在第 300 次提交失败时均报告原因、返回 1，成功提交数为 299。宿主同时覆盖实时循环与独立录像入口，干净包另通过真实录像和房间回归。th12 已有 Linux 故障证据，th12、th17 的 Windows 窗口故障继续验收。[提交约定](../adaptation/presentation.md#windows-原生画面提交) \| [前后对照](../../archive/native-platform-audit-20261130/README.md#呈现错误与长帧复核) \| [th14 故障复验](../../archive/native-platform-audit-20261130/README.md#原生系统库依赖) |
+| 先处理 | 计时输出能够覆盖输入录像 | 16 个目标重建及别名入口检查通过 | 复用 th12 联机版的标准库文件标识比较，解析参数和写入前均检查，写入检查包含最终关闭结果。16 个目标的同路径、硬链接共 32 项入口检查通过。Windows th12、th14 各 7 项场景及 Linux th12 的 4 项别名场景通过，录像哈希未变。Linux th12 写入 `/dev/full` 在录像播完后返回 1 并报告失败。其他目标的最终写入故障继续验收。[共用校验](../../common/include/eagler/io/OutputPath.hpp) \| [复测证据](../../archive/native-platform-audit-20261130/README.md#录像输出路径) |
+| 持续验证 | 观战后台发送与末尾消费 | 共用发送器与 th09 两端续局、积压重试已有回归 | `NativeSpectatorSender` 统一有界队列与线程销毁，各作负责打包与终局消费。Stage 结算覆盖有序状态包、2 MiB 录像及关闭、释放、取消，Windows x64 th14、th09 已有自然结算和退房证据。th09 的计时优先、输入及尾包在 Windows/Linux 逐字节一致，单局自然结算时两种观战均完整消费第 11,122 帧末尾并正常退房。实时续局和同帧暂停重试中，原生与网页均播完旧输入才切场，暂停、积压和续局迟加入已有实际房间证据。各作按平台与实际场景验收。[末尾交付](../../archive/native-platform-audit-20261130/README.md#原生房间复测) \| [th09 自然结算](../../archive/native-platform-audit-20261130/README.md#th09-自然结算与末尾观战) \| [续局边界](../../archive/native-platform-audit-20261130/README.md#th09-续局末尾消费) \| [两端重试](../../archive/native-platform-audit-20261130/README.md#th09-两端重试接入) |
+| 先处理 | RTC 未读队列阻塞连接销毁 | 共用原生层已修复，Windows 与 Linux 回归通过 | 结果菜单停止消费后，SDK 收包线程可能阻塞在满队列上，销毁线程继续等待回调锁。关闭时先停止数据通道并消费遗留消息，再释放连接。独立双端测试在修复前超时，修复后通过 Windows 30 轮及 Linux 5 轮。实际 x64 房间停留结果菜单 110 秒后，三端约 0.4 秒正常退出。[源码与复验](../../archive/native-platform-audit-20261130/native-peer-close-validation.json) |
+| 先处理 | WebSocket 未读队列阻塞关闭 | 房间、观战与大厅共用关闭入口，两端满队列检查通过 | 关闭前切换为消费回调。`NativeLobby` 先结束轮询线程，再关闭目录与房间连接。实际大厅公开入口的旧实现超时，新实现连续三轮正常销毁，Windows/Linux 的共用 CMake 回归均通过。[传输对照](../../archive/native-platform-audit-20261130/README.md#th09-原生平台接入) \| [大厅验收](../../archive/native-platform-audit-20261130/README.md#原生大厅准备) |
+| 先处理 | 原生命令行未处理开局测量终态 | th08、th10、th11、th12、th15 宿主已修复 | 共用测量耗尽重试后，由原生入口输出原因并返回已有房间。th08、th10、th11、th15 的实际双人丢包对照均复现旧版停于第 0 帧，新版约 16–20 秒回房；干净包另通过双人开局、迟加入观战及三端退出。th11、th15 的 Web 单线程与 pthread 预处理结果一致，th08 普通版代码与数据未变。th12 另有 537 个共同游标状态哈希对照。[源码及前后对照](../../archive/native-platform-audit-20261130/README.md#原生开局终态与网络实验) |
+| 先处理 | Windows 重复安装跳过不完整运行库 | 共用安装组件已修复，17 个候选复验通过 | 安装完成前按来源内容修复程序与所收集的动态库，并核对最终哈希。17 个目标的同时间戳空 SDL 库及截断程序共 34 项恢复正确内容，程序哈希未变。独占锁定时返回失败，解锁后恢复安装；清单、重复安装、strip 及原有拒绝条件通过检查。修复包从实际入口播完真实录像。[安装完整性证据](../../archive/native-platform-audit-20261130/README.md#安装目标完整性) |
+| 先处理 | 长录像中的连续实战长帧 | th14 六关正常节拍超限已登记，原因待定位 | 82,778 个正常节拍实战采样中有 11 个达到 16.67 ms，集中于第五关，最长连续 8 帧、最长 86.80 ms。短录像通过后继续使用该长输入核对更新、提交和音频耗时。[六关证据](../../archive/native-platform-audit-20261130/README.md#六关正常节拍) |
+| 先处理 | 原生回放节拍与完成契约 | th17 联机版已对齐已有回放约定，其他入口继续核对 | 全速实战按固定时间步消费录制输入，呈现与耗时使用实际时钟。th17 同一份 1,709 帧多人录像由 31.7 秒缩短至 5.19 秒，修改前后正常节拍及新全速的 1,657 个实战游标一致。正常节拍 P99 为 3.17 ms，最大 6.36 ms，均低于 16.67 ms。完整消费才返回成功，提前关闭返回失败。Web 两种线程配置的预处理结果一致。[源码与前后对照](../../archive/native-platform-audit-20261130/native-runtime-matrix-validation.json) |
+| 接入下一平台时 | 命令行依赖 Windows 参数重建 | th17 两版与 th11 多人版已修复并从实际入口验证 | `main` 将收到的 `argc/argv` 传给 SDL。th11 另分开资源虚拟路径与命令行文件路径，Windows/Linux 均从真实入口播完录像。th10 多人入口随平台迁移复验。[调用约定](https://wiki.libsdl.org/SDL3/SDL_RunApp) \| [th11 证据](../../archive/native-platform-audit-20261130/README.md#th11-原生平台接入) \| [th17 证据](../../archive/native-platform-audit-20261130/README.md#th17-原生平台接入) |
+| 接入下一工具链时 | 平台属性与编译器内建混入通用声明 | th11、th15、th17 Wasm 导出已收敛，完整 MSVC 构建待验 | 三作平台接口使用共用 Wasm 导出宏，原生编译沿用普通声明。th11 的 GNU trap 内建，以及 th17 游戏源码的 `__builtin_ctz` 与 GNU `noinline` 属性继续按工具链核对；当前完整运行证据使用 GCC。单个声明的 MSVC 语法检查不代表整作已支持。[导出边界](../../common/include/eagler/wasm/Export.hpp) \| [验证范围](../../archive/native-platform-audit-20261130/README.md#th17-原生平台接入) |
+| 接入下一平台时 | 工具链、依赖和架构判断耦合 | th08、th11、th12、th13、th14、th15、th17 两版 Linux 已运行 | th08、th11、th13、th14、th15、th17 的十二个入口共用编译策略、架构识别和 GLES 包接线。th11 经运行时引用迁移后通过 Windows/Linux x64 回放及各自 RTC 房间。其余 2 个构建限制位于 th10 两版，继续从实际依赖及布局迁移。[th11](../../archive/native-platform-audit-20261130/README.md#th11-原生平台接入) \| [th13](../../archive/native-platform-audit-20261130/README.md#th13-原生平台接入) \| [th14](../../archive/native-platform-audit-20261130/README.md#th14-linux-原生入口) \| [th15](../../archive/native-platform-audit-20261130/README.md#th15-原生平台接入) \| [th17](../../archive/native-platform-audit-20261130/README.md#th17-原生平台接入) |
+| 接入下一平台时 | 运行制品依赖环境中的 DLL 搜索顺序 | 17 个 Windows 候选统一安装，真实入口已分组复验 | 共用 CMake 收集程序与运行库。初次安装矩阵核对 9 个 x64、8 个 x86 目标的 DLL 架构，随后 th11、th15、th17 两版均已迁移并实测 x64 包，当前 th10 两版仍使用 x86。15 个目标从含中文与空格的安装路径播完真实录像，观察到的收集依赖均从包内加载。th08、th11、th17 的实际 RTC、观战操作与三端退出通过，th09 以真实数据和字体启动后正常退出。各平台按实际依赖交付方式验收。[运行包矩阵](../../archive/native-platform-audit-20261130/native-runtime-matrix-validation.json) |
+| 接入下一平台时 | 运行时指针参与固定的 32 位布局 | th11、th14 引用迁移已验证，th10 ECL 组件已通过三类原生构建 | ECL 用资源偏移保存返回位置，四字节槽位与运行时指针分别处理。th10 已接入资源长度检查、有符号跳转和多人状态哈希解析，Windows 32/64 位与 Linux 64 位组件回归通过。ANM 已改用指针元素大小和成员访问，独立样本在两版的迁移前 Windows 32 位、当前 Windows 32/64 位各通过 720 帧一致性检查与分配边界检查。真实 ANM、Linux、整作重建与 Web 路径继续验收，音频宿主参数仍需迁移。多人版的额外资源槽与回滚接口沿用本模式实现。[th10 脚本引用](../../archive/native-platform-audit-20261130/README.md#th10-脚本引用) \| [ANM 位宽](../../archive/native-platform-audit-20261130/README.md#th10-anm-运行时位宽) \| [th11](../../archive/native-platform-audit-20261130/README.md#th11-原生平台接入) \| [th14](../../archive/native-platform-audit-20261130/README.md#64-位引用链路) |
+| 接入下一平台时 | 原生能力按平台接入 | Linux 回放覆盖八作，专有联网能力继续按平台验收 | th08 通过 RtMidi 接入 MIDI，th12、th13、th14 已有普通与多人录像和房间证据。th11 两版分别通过实际回放，Linux 双人 RTC 正常退出，普通版的 4,962 条实战游标及末分与 Windows、旧 x86 一致。th17 两版的 7,912、1,657 个共同实战游标及分数一致，多人录像另有 1,671 个共同帧的 RNG 与世界哈希对照。th09 的两份原版 demo 在两端完整回放，16,002 条顺序记录的游标、双端分数和已有状态哈希一致。th15 两版另对照 6,268、1,756 个实战采样，新房间的 2,211 帧录像在两端完整消费，2,209 个实战游标与分数一致。Linux 双人 RTC 与 Windows 迟加入观战通过，跨主机玩家 RTC 继续验收。各作实际能力、输入和构建范围随证据登记。SDL 辅助进程宿主与 libcurl HTTP 已接入 Windows/Linux，辅助器制品及实际转发继续验收。[th11](../../archive/native-platform-audit-20261130/README.md#th11-原生平台接入) \| [th12](../../archive/native-platform-audit-20261130/README.md#th12-linux-联机入口) \| [th13](../../archive/native-platform-audit-20261130/README.md#th13-原生平台接入) \| [th14](../../archive/native-platform-audit-20261130/README.md#th14-linux-原生入口) \| [th17](../../archive/native-platform-audit-20261130/README.md#th17-原生平台接入) |
+| 接入下一平台时 | 回滚内存预算依赖宿主统计口径 | Windows 与 GNU Linux 已分别接线，设备预算待校准 | th14 原生沿用 1,280 MiB 保护线与 144 MiB 检查点预算。Windows 读取进程私有提交量，GNU Linux 读取分配器统计，两者覆盖范围不同。按实际设备与检查点峰值核对预算，验证内存不足时的回收和等待。Linux 离线录像未覆盖预测检查点。[实现与范围](../../archive/native-platform-audit-20261130/native-th14-linux-validation.json) |
+| 接入下一平台时 | 图形后端选择分散 | 15 个 Windows 入口统一选择已链接 GLES，th08、th09 复用到 Linux | 直接链接 GLES 函数的入口曾在 SDL 默认 WGL ES 上下文中启动失败。现于 SDL 初始化前选择对应驱动，15 个目标重建通过，th13、th14 四个运行包已实播。th08 两版已移除手工查找 EGL.dll 的接线，在 SDL 初始化前使用相同的共用驱动选择。th12 通过 SDL 动态解析函数，沿用已有 GLES 与桌面 GL 尝试。继续核对目标驱动的着色器、扩展与批次上传，回读实际画面并测提交时间。[驱动选择与复验](../../archive/native-platform-audit-20261130/README.md#windows-运行包) \| [th12 后端选择](../../ports/th12/portable/sdl/Application.cpp) \| [th17 批次回归](../../archive/th17-windows-native-20261128/README.md#windows-贴图) |
+| 接入下一平台时 | 应用生命周期缺少共同接入约定 | 源码确认接线差异，待设备验证 | Windows 候选主要处理窗口失焦，所查 th12、th14、th17 入口未接完整的移动端前后台、低内存及设备重建流程。参考仓库 th07 的 SDL 应用事件，覆盖清输入、暂停音频、停止提交、恢复节拍和资源恢复。[th07 事件](../../ports/th07/src/main.cpp) \| [SDL Android 生命周期](https://wiki.libsdl.org/SDL3/README-android) |
+| 持续整理 | 相同平台实现沿普通版与联机版复制 | 源码统计确认，待收敛 | 所查同路径文件中，th08 有 15/21、th12 有 39/52、th14 有 35/43、th17 有 21/35 内容相同。优先收敛依赖配置、输入、呈现和音频边界中已有多个调用方的实现，迁移后移除旧接线。作品与模式的来源历史沿用现有投影流程。[统计范围](../../archive/native-platform-audit-20261130/README.md#构建与源码重复) \| [目录同步](../adaptation/port-sync.md) |
+| 持续整理 | 原生资源入口和功能选择分散 | th11 文件读取边界已修复，其余按入口核对 | th11 两版共用限额 SDL 读取，资源调用先解析虚拟路径，命令行直接使用本机路径。其他入口继续核对存档产品名、字体来源和功能开关；th17 原生构建关闭练习适配。按目标平台登记资源、可写位置和导入入口。[共用读取](../../common/include/eagler/io/SdlReadFile.hpp) \| [th11 运行](../../archive/native-platform-audit-20261130/README.md#th11-原生平台接入) \| [th17 构建](../../ports/th17/CMakeLists.txt) |
+| 待验证 | 发送线程取消与销毁的时间上界 | 关闭顺序与暂停接收端回归通过，组合故障继续验证 | 先结束观战发送线程，再退役玩家传输与关闭观战连接。反向顺序的对照程序复现堆损坏，当前顺序 30 轮未出现。暂停接收端后的取消、断线、恢复发送与 15 秒期限退出均通过。TLS、组合故障及 SDK 内部等待的最坏耗时继续验证。[传输生命周期证据](../../archive/native-platform-audit-20261130/README.md#原生房间复测) |
+| 待验证 | th09 游戏内偶发长帧 | 已有跨平台分段诊断，间歇长帧继续归因 | 历史游戏内长帧的 427.30 ms 落在提交阶段，具体阻塞来源继续定位。当前关闭分段诊断的 Windows 包，两份 demo 的正常节拍 P99 为 2.74、1.95 ms，16,000 个实战采样有三个超限，两个为首帧，另一个是游标 1,034 的 19.62 ms。首帧继续计入实战数据。独立全速回放与同源 Web 发布字节校对通过。[分段](../../archive/native-platform-audit-20261130/README.md#th09-原生长帧分段)、[用户态采样](../../archive/native-platform-audit-20261130/README.md#th09-用户态采样)、[当前构建与原始计时](../../archive/native-platform-audit-20261130/README.md#th09-共用观战发送) |
+| 持续验收 | th10 完整宿主帧时 | Extra 独立诊断完成，符卡结算峰值单列 | 完整入口的 39,111 个实战采样 P99 为 4.59 ms，两帧分别为 26.46、17.19 ms，均对应符卡结算与消弹、道具生成，原始统计全部保留。窗口交换最长 12.61 ms；本轮未复现旧长时间交换等待。实际 WASAPI 流静音输出，SDL 与 EGL 交换间隔为 0。Windows 与 Web 完整消费同一份 Extra，39,112 个游标的既有状态字段及末分一致。其他长输入与默认设备输出继续验收。[完整帧、事件与范围](../../archive/native-platform-audit-20261130/README.md#th10-完整帧与设备流) |
+| 待验证 | 音频供给依赖游戏帧 | th10 已测 WASAPI 设备流，独立供给继续收敛 | th08 使用设备回调，th09 的 Windows/Linux SDL 设备线程已通过供给及暂停恢复检查，th10、th17 在游戏路径补音频队列。th10 完整 Extra 向实际 WASAPI 流供给 652.02 秒 PCM，错误为 0，静音前混音信号非零；最终流增益设为 0，可听音质另验。th17 应用层队列约 139 ms。继续测首声音延迟、长帧连续性和暂停恢复，再确定设备供给方式。[th08](../../ports/th08/web/cpp/sdl/AudioHost.cpp) \| [th10 设备流](../../archive/native-platform-audit-20261130/README.md#th10-完整帧与设备流) \| [th17](../../ports/th17/web/cpp/sdl/AudioDevice.cpp) |
+| 接入下一平台时 | ICE 后端能力未纳入原生交付约定 | libnice 两端已通过 th12 混合平台房间，能力矩阵继续验收 | SDK 的 libnice 后端在 Windows/Linux 默认配置下选中 UDP，完成开局、射击、迟加入观战与三端退出。玩家 147 个共同状态及观战 135 个共同状态一致。Windows 包含 31 个文件、约 48.1 MiB，基线 libjuice 包为 9 个文件、约 32.5 MiB。目标平台继续验收 TURN、代理与 NAT4，生产默认后端沿用基线。[SDK 与实验范围](../../archive/native-platform-audit-20261130/README.md#原生开局终态与网络实验) |
+| 先处理 | 制品集合与游戏兼容版本耦合 | 公共准备已分离参照身份，th09 两类参照均通过实际房间 | 制品集合更新与兼容声明分别核验。网页参照通过 Windows 原生／网页 RTC 玩家及原生迟加入观战，原生参照通过新旧 Windows 程序的实际 Ready、Start 和 RTC。th11、th15 的具体参照发布、其余宿主迁移及跨 ABI 行为继续验收。[声明及边界](../../archive/native-platform-audit-20261130/README.md#th09-兼容版本分离) |
+| 先处理 | 原生准备缺少产品、目标与入口约束 | th09、th11、th15 两平台已接入 | 发布准备复用文件校验和安装回执，C++ 宿主复核本机文件与实际入口。th11、th15 的 26 项拒绝、th09 的 9 项拒绝及环境版本伪造检查通过。th09 大厅已接入，桌面外层准备、其余作品、其他 SDK 与应用布局继续验收。[准备工具](../../launcher/lib/native-runtime-release.mjs) \| [游戏入口](../../archive/native-platform-audit-20261130/README.md#原生准备流程接入) \| [大厅验收](../../archive/native-platform-audit-20261130/README.md#原生大厅准备) |
+| 持续验收 | 原生交付和回归覆盖不完整 | th11、th12、th13 两端与 th14 房间已复测，其余覆盖继续扩展 | 当前 CI 未编译这批 Windows 原生候选，各作依赖准备和计时字段也不同。th12 三份真实录像在两端合计 154,774 个游标及分数一致，正常节拍存在偶发提交长帧。th13 Windows demo2 的 4,044 个实战采样全部低于 16.67 ms，P99 为 2.45 ms，最长 3.69 ms，多人版另播完 2,835 帧保存录像。th14 独立运行包的 demo2 正常节拍 5,582 个实战采样均低于 16.67 ms，P99 为 3.56 ms，最长 5.83 ms。继续核对其余功能、动态库与设备行为。[th12 复测](../../archive/native-platform-audit-20261130/README.md#原生-sdl-复测) \| [th13 复测](../../archive/native-platform-audit-20261130/README.md#th13-原生平台接入) \| [运行包复测](../../archive/native-platform-audit-20261130/README.md#windows-运行包) \| [CI](../../.github/workflows/ci.yml) |
+
+## 推进与验收
+
+优先完成表中的直接正确性问题。后续平台沿 th12 已在 Windows 与 Linux 运行的游戏库和 SDL 宿主边界接入。平台选择以可获得的工具链与设备为依据，同时参考 th06、th07 的现有工程。th14 用来验证 64 位布局、后台发送和长帧，公共化以实际调用方的运行结果检查效果。[th12 SDL 宿主](../../ports/th12/portable/sdl/Host.cmake)
+
+架构参照采用 ReallyPortable 的平台组织方式，行为回归使用同一作品的迁移前程序和真实录像。当前 Windows 接入以 x64 推进，旧 x86 产物提供迁移前基准。
+
+验收复用现有流程。真实录像全速播完，核对输入哈希、逻辑帧、分数和退出码。正常节拍下统计实战工作耗时，目标基本稳定低于 16.67 ms，并记录超限帧数、最长连续段、P95 和 P99。软件等待、更新、绘制、提交及音频分别解释，正常加载、对话、暂停、转场和结算按已有口径记录。[原生验收](../adaptation/validation.md#windows-原生验收)
+
+th09 的 Windows 原生双端、原生与网页 Runtime 混合双端，在同机连续射击的 30 秒样本中，默认回滚及无回滚自动延迟均约为每秒 60 个确认帧。各组共同游标的现有状态哈希一致，原生进程正常退出。确认推进率与单帧工作耗时分别验收，手动延迟设置的对照与测量范围见[房间节拍记录](../../archive/native-platform-audit-20261130/README.md#th09-房间确认节拍)。
+
+已有记录中，th14 在 1280×960 的自然结算房间有 25 个窗口提交长帧，th17 的 Intel UHD 房间样本有一次 120.80 ms 窗口交换，两轮都核对交换间隔为 0。这些数据用于继续定位提交路径。DXGI 与未证实的后端实验从相应归档查询。[th14 记录](../../archive/th14-windows-native-20261128/README.md) | [th17 记录](../../archive/th17-windows-native-20261128/README.md)
+
+th10 的内置 demo 按标题轮播与原版逐帧轨迹验收。demo2 在 Windows 与 Web 的普通录像入口均消费 7,032 帧，末分为 5,827,130，比文件记录少 30；该入口差异与用户录像的运行结果分别登记。[输入、游标及原版参考](../../archive/native-platform-audit-20261130/README.md#th10-脚本引用)
+
+联机通过实际入口覆盖开局、持续实战、自然结算、主动退出、客人断开及关窗，同时检查观战加入、回看、追帧和末尾消费。核对各端游戏状态、录像与进程退出。受影响的普通版、多人版和 Web 执行路径按构建身份复验。[房间验收](../adaptation/multiplayer.md#记录)
+
+## 维护本页
+
+每次架构验证或实现完成后，直接更新对应问题的状态、受影响平台和完成条件，并链接带构建身份的运行证据。新发现的问题补到同一张表。已证实的共用约定更新各专项适配指南，日期化实验和原始数据放入 `archive/`。源码变化后复核原结论，旧产物的验证范围随证据保留。

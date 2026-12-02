@@ -32,6 +32,10 @@ EclProgram program(){
     std::map<std::string,std::vector<u8>> scripts;
     const auto idle=instruction(0,1000000);
     scripts["child"]=scripts["idle"]=idle;
+    auto backward=instruction(0,1);concat(backward,instruction(12,1,{u32(-16),0}));scripts["backward"]=backward;
+    auto caller=instruction(40,0,{0});concat(caller,named(11,"returner"));concat(caller,instruction(42,0,{0x12345}));concat(caller,idle);scripts["caller"]=caller;
+    auto returner=instruction(40,0,{0});concat(returner,named(11,"return_leaf"));concat(returner,instruction(10));scripts["returner"]=returner;
+    auto leaf=instruction(40,0,{0});concat(leaf,instruction(10,3));scripts["return_leaf"]=leaf;
     auto diagnostic=named(30,"fixture");concat(diagnostic,idle);scripts["diagnostic"]=diagnostic;
     auto nested=named(0x101,"child",{float_bits(20.f),float_bits(80.f),100,0,0},6);
     auto failure=nested;concat(failure,instruction(0xffff));concat(failure,idle);scripts["parent_fail"]=failure;
@@ -84,6 +88,41 @@ void ordinary_semantics(){
     check(f.manager.reset(f.scripts),"reset diagnostic");
     check(!f.spawn("parent_fail")&&f.manager.last_error==-2&&f.manager.count==1,"failed parent preserves already spawned child semantics");
     check(f.manager.script_error.opcode==0xffff,"script diagnostic retained");
+    ++cases;
+}
+void resource_references(){
+    auto p=program();const auto* caller=p.find("threads");
+    const u32 saved=p.reference(caller);
+    check(saved&&p.resolve(saved,sizeof(EclInstruction))==reinterpret_cast<const u8*>(caller),"instruction reference round trip");
+    check(!p.reference(nullptr)&&!p.resolve(0),"null resource reference");
+    const u8 foreign=0;check(!p.reference(&foreign),"foreign storage has no ECL reference");
+    const auto first_size=p.files.front()->bytes.size();
+    check(!p.resolve(u32(first_size),2),"resource reference cannot cross file boundary");
+    auto included=std::make_unique<EclResource>();included->bytes=instruction(0,1000);
+    check(p.attach_decoded(std::move(included))==1,"append decoded include");
+    check(p.reference(caller)==saved&&p.resolve(saved,sizeof(EclInstruction))==reinterpret_cast<const u8*>(caller),"include preserves saved caller reference");
+    const auto* added=p.files.back()->bytes.data();const auto added_ref=p.reference(added);
+    check(added_ref==first_size+1&&p.resolve(added_ref,16)==added,"include reference uses ordered resource bytes");
+    check(!p.resolve(added_ref,17)&&!p.resolve(UINT32_MAX),"invalid resource span rejected");
+    ++cases;
+}
+void caller_references(){
+    Fixture f;auto* enemy=f.spawn("caller");check(enemy,"nested ECL caller spawned");
+    auto& context=enemy->script.root;
+    check(context.stack.frame_base>=20,"nested caller frames remain pending");
+    const auto saved=context;
+    for(unsigned repeat=0;repeat<2;++repeat){
+        if(repeat)context=saved;
+        for(unsigned tick=0;tick<8;++tick)check(f.manager.update(),"nested return advances real ECL interpreter");
+        u32 value=0;std::memcpy(&value,context.stack.data+8,4);
+        check(context.stack.top==12&&value==0x12345,"nested resource callers return to exact following instruction");
+    }
+    ++cases;
+}
+void backward_jumps(){
+    Fixture f;auto* enemy=f.spawn("backward");check(enemy,"backward-jump script spawned");
+    for(unsigned tick=0;tick<8;++tick)check(f.manager.update(),"signed backward jump advances real ECL interpreter");
+    check(enemy->script.root.instruction==f.scripts.find("backward"),"backward displacement resolves to preceding instruction");
     ++cases;
 }
 }
@@ -262,6 +301,9 @@ void journal_failure(){
 }
 #endif
 int main(){
+    resource_references();
+    caller_references();
+    backward_jumps();
     ordinary_semantics();
 #ifdef TH11_MULTIPLAYER
     nested_replay();entry_reuse_and_failure();threads_and_scratch();history_and_guards();journal_failure();

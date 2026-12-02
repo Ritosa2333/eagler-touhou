@@ -417,15 +417,15 @@ u32 hash_ecl_stack_portable(const EclContext& context,const EclProgram* program,
     const i32 top=std::clamp(context.stack.top,0,4096);
     const i32 frameBase=std::clamp(context.stack.frame_base,0,top);
     hash=hash_value(top,hash);hash=hash_value(frameBase,hash);
-    bool returnPointer[1024]{};
-    // A call saves [time, instruction] immediately before the callee's frame
+    bool returnReference[1024]{};
+    // A call saves [time, instruction reference] before the callee's frame
     // base. The previous frame base lives four bytes before that caller top.
-    // Mark only these structurally known pointer slots; local integer values
-    // which happen to resemble Wasm addresses stay ordinary data.
+    // Resolve only structurally identified return slots. Local integer values
+    // that happen to equal resource offsets stay ordinary data.
     i32 base=frameBase;
     for(u32 depth=0;depth<64&&base>=8&&base<=top;++depth){
-        const i32 pointerOffset=base-4;
-        if((pointerOffset&3)==0)returnPointer[pointerOffset/4]=true;
+        const i32 referenceOffset=base-4;
+        if((referenceOffset&3)==0)returnReference[referenceOffset/4]=true;
         if(base<12)break;
         i32 previous=0;std::memcpy(&previous,context.stack.data+base-12,4);
         if(previous<=0||previous>=base)break;
@@ -434,10 +434,10 @@ u32 hash_ecl_stack_portable(const EclContext& context,const EclProgram* program,
     i32 offset=0;
     for(;offset+4<=top;offset+=4){
         u32 word=0;std::memcpy(&word,context.stack.data+offset,4);
-        if(returnPointer[offset/4]){
+        if(returnReference[offset/4]){
             hash=hash_value(u32(0xec100001u),hash);
             hash=hash_ecl_instruction_portable(
-                program,reinterpret_cast<const EclInstruction*>(std::uintptr_t(word)),hash);
+                program,program?reinterpret_cast<const EclInstruction*>(program->resolve(word,sizeof(EclInstruction))):nullptr,hash);
         }else hash=hash_value(word,hash);
     }
     if(offset<top)hash=hash_bytes(context.stack.data+offset,std::size_t(top-offset),hash);

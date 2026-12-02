@@ -1,6 +1,6 @@
 #pragma once
 
-#include <eagler/netplay/NativePeerTransport.hpp>
+#include "NativePeerTransport.hpp"
 #include <nlohmann/json_fwd.hpp>
 #include <functional>
 

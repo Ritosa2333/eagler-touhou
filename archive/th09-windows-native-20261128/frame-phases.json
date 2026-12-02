@@ -1,0 +1,591 @@
+{
+  "diagnosticSha256": "6bdd59ef5b5622161e28ccf2467fdf00f041577471fe82faf9ed8f079d21e7dd",
+  "workBudgetNs": 16670000,
+  "sceneClassification": "First replay tick, MatchScene phase after a winner is decided, or active dialogue. Remaining samples are combat.",
+  "timingMethod": "Main-thread inclusive scopes. Update includes nested music selection; GPU scopes can occur within draw and present. SDL device callback remains active with its own disabled counters.",
+  "allTickStageCursorAndGameplayFlagsMatch": true,
+  "replays": {
+    "demorpy0": {
+      "matchedTicks": 7996,
+      "combatBudgetMisses": 1,
+      "slowFrames": [
+        {
+          "cursor": 1,
+          "pacedBaselineWorkMs": 29.237,
+          "scene": "opening",
+          "before": {
+            "round": 0,
+            "phase": 0,
+            "dialogue": 200,
+            "track": -1,
+            "transition": -1
+          },
+          "after": {
+            "round": 0,
+            "phase": 0,
+            "dialogue": 200,
+            "track": 4,
+            "transition": -1
+          },
+          "uncappedDiagnostic": {
+            "workMs": 11.9714,
+            "timings": {
+              "update_ms": 1.8348,
+              "draw_ms": 8.5235,
+              "present_ms": 0.9472,
+              "warm_ms": 0.0087,
+              "audio_update_ms": 0.002,
+              "audio_pump_ms": 0.0,
+              "music_select_ms": 1.7469,
+              "gpu_submit_ms": 0.0,
+              "gpu_direct_ms": 0.0118,
+              "gpu_commit_ms": 0.9398,
+              "texture_upload_ms": 7.7821
+            },
+            "counts": {
+              "program_compiles": 0,
+              "texture_uploads": 1,
+              "music_decoder_opens": 1
+            }
+          },
+          "pacedDiagnostic": {
+            "workMs": 15.5264,
+            "timings": {
+              "update_ms": 1.8905,
+              "draw_ms": 11.2559,
+              "present_ms": 1.7561,
+              "warm_ms": 0.0064,
+              "audio_update_ms": 0.0031,
+              "audio_pump_ms": 0.0,
+              "music_select_ms": 1.8172,
+              "gpu_submit_ms": 0.0,
+              "gpu_direct_ms": 0.0135,
+              "gpu_commit_ms": 1.7464,
+              "texture_upload_ms": 10.4852
+            },
+            "counts": {
+              "program_compiles": 0,
+              "texture_uploads": 1,
+              "music_decoder_opens": 1
+            }
+          }
+        },
+        {
+          "cursor": 1521,
+          "pacedBaselineWorkMs": 29.8299,
+          "scene": "combat",
+          "before": {
+            "round": 0,
+            "phase": 0,
+            "dialogue": -1,
+            "track": 4,
+            "transition": -1
+          },
+          "after": {
+            "round": 0,
+            "phase": 0,
+            "dialogue": -1,
+            "track": 4,
+            "transition": -1
+          },
+          "uncappedDiagnostic": {
+            "workMs": 8.732,
+            "timings": {
+              "update_ms": 7.2758,
+              "draw_ms": 1.0221,
+              "present_ms": 0.4239,
+              "warm_ms": 0.0003,
+              "audio_update_ms": 0.0039,
+              "audio_pump_ms": 0.0,
+              "music_select_ms": 0.0,
+              "gpu_submit_ms": 0.0,
+              "gpu_direct_ms": 0.0125,
+              "gpu_commit_ms": 0.4204,
+              "texture_upload_ms": 0.7417
+            },
+            "counts": {
+              "program_compiles": 0,
+              "texture_uploads": 1,
+              "music_decoder_opens": 0
+            }
+          },
+          "pacedDiagnostic": {
+            "workMs": 30.7865,
+            "timings": {
+              "update_ms": 26.148,
+              "draw_ms": 3.2959,
+              "present_ms": 1.3084,
+              "warm_ms": 0.0003,
+              "audio_update_ms": 0.0051,
+              "audio_pump_ms": 0.0,
+              "music_select_ms": 0.0,
+              "gpu_submit_ms": 0.0,
+              "gpu_direct_ms": 0.0644,
+              "gpu_commit_ms": 1.2945,
+              "texture_upload_ms": 2.8097
+            },
+            "counts": {
+              "program_compiles": 0,
+              "texture_uploads": 1,
+              "music_decoder_opens": 0
+            }
+          }
+        },
+        {
+          "cursor": 7602,
+          "pacedBaselineWorkMs": 21.2009,
+          "scene": "post-round",
+          "before": {
+            "round": 2,
+            "phase": 1,
+            "dialogue": 0,
+            "track": 4,
+            "transition": -1
+          },
+          "after": {
+            "round": 2,
+            "phase": 1,
+            "dialogue": 0,
+            "track": 4,
+            "transition": -1
+          },
+          "uncappedDiagnostic": {
+            "workMs": 14.1818,
+            "timings": {
+              "update_ms": 13.1956,
+              "draw_ms": 0.6302,
+              "present_ms": 0.3398,
+              "warm_ms": 0.0003,
+              "audio_update_ms": 0.0019,
+              "audio_pump_ms": 0.0,
+              "music_select_ms": 0.0,
+              "gpu_submit_ms": 0.0,
+              "gpu_direct_ms": 0.0071,
+              "gpu_commit_ms": 0.3365,
+              "texture_upload_ms": 0.4653
+            },
+            "counts": {
+              "program_compiles": 0,
+              "texture_uploads": 1,
+              "music_decoder_opens": 0
+            }
+          },
+          "pacedDiagnostic": {
+            "workMs": 13.8116,
+            "timings": {
+              "update_ms": 12.6808,
+              "draw_ms": 0.7274,
+              "present_ms": 0.3645,
+              "warm_ms": 0.0006,
+              "audio_update_ms": 0.003,
+              "audio_pump_ms": 0.0,
+              "music_select_ms": 0.0,
+              "gpu_submit_ms": 0.0,
+              "gpu_direct_ms": 0.0076,
+              "gpu_commit_ms": 0.3606,
+              "texture_upload_ms": 0.5261
+            },
+            "counts": {
+              "program_compiles": 0,
+              "texture_uploads": 1,
+              "music_decoder_opens": 0
+            }
+          }
+        },
+        {
+          "cursor": 7814,
+          "pacedBaselineWorkMs": 20.9511,
+          "scene": "post-round",
+          "before": {
+            "round": 2,
+            "phase": 1,
+            "dialogue": 0,
+            "track": 4,
+            "transition": -1
+          },
+          "after": {
+            "round": 2,
+            "phase": 1,
+            "dialogue": 0,
+            "track": 4,
+            "transition": -1
+          },
+          "uncappedDiagnostic": {
+            "workMs": 3.6075,
+            "timings": {
+              "update_ms": 2.9781,
+              "draw_ms": 0.424,
+              "present_ms": 0.2005,
+              "warm_ms": 0.0002,
+              "audio_update_ms": 0.001,
+              "audio_pump_ms": 0.0,
+              "music_select_ms": 0.0,
+              "gpu_submit_ms": 0.0,
+              "gpu_direct_ms": 0.0049,
+              "gpu_commit_ms": 0.1982,
+              "texture_upload_ms": 0.3249
+            },
+            "counts": {
+              "program_compiles": 0,
+              "texture_uploads": 1,
+              "music_decoder_opens": 0
+            }
+          },
+          "pacedDiagnostic": {
+            "workMs": 13.3206,
+            "timings": {
+              "update_ms": 11.6046,
+              "draw_ms": 1.278,
+              "present_ms": 0.405,
+              "warm_ms": 0.0003,
+              "audio_update_ms": 0.0033,
+              "audio_pump_ms": 0.0,
+              "music_select_ms": 0.0,
+              "gpu_submit_ms": 0.0,
+              "gpu_direct_ms": 0.0124,
+              "gpu_commit_ms": 0.4005,
+              "texture_upload_ms": 0.9761
+            },
+            "counts": {
+              "program_compiles": 0,
+              "texture_uploads": 1,
+              "music_decoder_opens": 0
+            }
+          }
+        }
+      ]
+    },
+    "demorpy1": {
+      "matchedTicks": 8006,
+      "combatBudgetMisses": 3,
+      "slowFrames": [
+        {
+          "cursor": 1,
+          "pacedBaselineWorkMs": 65.2451,
+          "scene": "opening",
+          "before": {
+            "round": 0,
+            "phase": 0,
+            "dialogue": 200,
+            "track": -1,
+            "transition": -1
+          },
+          "after": {
+            "round": 0,
+            "phase": 0,
+            "dialogue": 200,
+            "track": 1,
+            "transition": -1
+          },
+          "uncappedDiagnostic": {
+            "workMs": 29.0608,
+            "timings": {
+              "update_ms": 1.9589,
+              "draw_ms": 12.9958,
+              "present_ms": 0.9225,
+              "warm_ms": 0.0055,
+              "audio_update_ms": 0.0027,
+              "audio_pump_ms": 0.0,
+              "music_select_ms": 1.8854,
+              "gpu_submit_ms": 0.0,
+              "gpu_direct_ms": 0.0119,
+              "gpu_commit_ms": 0.914,
+              "texture_upload_ms": 12.2992
+            },
+            "counts": {
+              "program_compiles": 0,
+              "texture_uploads": 1,
+              "music_decoder_opens": 1
+            }
+          }
+        },
+        {
+          "cursor": 14,
+          "pacedBaselineWorkMs": 25.3032,
+          "scene": "dialogue",
+          "before": {
+            "round": 0,
+            "phase": 0,
+            "dialogue": 200,
+            "track": 1,
+            "transition": -1
+          },
+          "after": {
+            "round": 0,
+            "phase": 0,
+            "dialogue": 200,
+            "track": 1,
+            "transition": -1
+          },
+          "uncappedDiagnostic": {
+            "workMs": 0.633,
+            "timings": {
+              "update_ms": 0.0231,
+              "draw_ms": 0.1139,
+              "present_ms": 0.4903,
+              "warm_ms": 0.0001,
+              "audio_update_ms": 0.001,
+              "audio_pump_ms": 0.0,
+              "music_select_ms": 0.0,
+              "gpu_submit_ms": 0.0,
+              "gpu_direct_ms": 0.0056,
+              "gpu_commit_ms": 0.4882,
+              "texture_upload_ms": 0.0
+            },
+            "counts": {
+              "program_compiles": 0,
+              "texture_uploads": 0,
+              "music_decoder_opens": 0
+            }
+          }
+        },
+        {
+          "cursor": 70,
+          "pacedBaselineWorkMs": 16.8303,
+          "scene": "combat",
+          "before": {
+            "round": 0,
+            "phase": 0,
+            "dialogue": -1,
+            "track": 1,
+            "transition": -1
+          },
+          "after": {
+            "round": 0,
+            "phase": 0,
+            "dialogue": -1,
+            "track": 1,
+            "transition": -1
+          },
+          "uncappedDiagnostic": {
+            "workMs": 0.782,
+            "timings": {
+              "update_ms": 0.0175,
+              "draw_ms": 0.1079,
+              "present_ms": 0.6521,
+              "warm_ms": 0.0001,
+              "audio_update_ms": 0.0008,
+              "audio_pump_ms": 0.0,
+              "music_select_ms": 0.0,
+              "gpu_submit_ms": 0.0,
+              "gpu_direct_ms": 0.004,
+              "gpu_commit_ms": 0.6504,
+              "texture_upload_ms": 0.0
+            },
+            "counts": {
+              "program_compiles": 0,
+              "texture_uploads": 0,
+              "music_decoder_opens": 0
+            }
+          }
+        },
+        {
+          "cursor": 2001,
+          "pacedBaselineWorkMs": 39.8981,
+          "scene": "combat",
+          "before": {
+            "round": 0,
+            "phase": 0,
+            "dialogue": -1,
+            "track": 1,
+            "transition": -1
+          },
+          "after": {
+            "round": 0,
+            "phase": 0,
+            "dialogue": -1,
+            "track": 1,
+            "transition": -1
+          },
+          "uncappedDiagnostic": {
+            "workMs": 22.3865,
+            "timings": {
+              "update_ms": 16.7264,
+              "draw_ms": 4.1999,
+              "present_ms": 1.4314,
+              "warm_ms": 0.0007,
+              "audio_update_ms": 0.0083,
+              "audio_pump_ms": 0.0,
+              "music_select_ms": 0.0,
+              "gpu_submit_ms": 0.0,
+              "gpu_direct_ms": 0.0564,
+              "gpu_commit_ms": 1.4149,
+              "texture_upload_ms": 3.0935
+            },
+            "counts": {
+              "program_compiles": 0,
+              "texture_uploads": 1,
+              "music_decoder_opens": 0
+            }
+          }
+        },
+        {
+          "cursor": 6395,
+          "pacedBaselineWorkMs": 55.2923,
+          "scene": "combat",
+          "before": {
+            "round": 0,
+            "phase": 0,
+            "dialogue": -1,
+            "track": 1,
+            "transition": -1
+          },
+          "after": {
+            "round": 0,
+            "phase": 0,
+            "dialogue": -1,
+            "track": 1,
+            "transition": -1
+          },
+          "uncappedDiagnostic": {
+            "workMs": 0.8579,
+            "timings": {
+              "update_ms": 0.0873,
+              "draw_ms": 0.2284,
+              "present_ms": 0.5341,
+              "warm_ms": 0.0002,
+              "audio_update_ms": 0.0016,
+              "audio_pump_ms": 0.0,
+              "music_select_ms": 0.0,
+              "gpu_submit_ms": 0.0,
+              "gpu_direct_ms": 0.0086,
+              "gpu_commit_ms": 0.5308,
+              "texture_upload_ms": 0.0
+            },
+            "counts": {
+              "program_compiles": 0,
+              "texture_uploads": 0,
+              "music_decoder_opens": 0
+            }
+          }
+        },
+        {
+          "cursor": 7842,
+          "pacedBaselineWorkMs": 27.3991,
+          "scene": "post-round",
+          "before": {
+            "round": 2,
+            "phase": 1,
+            "dialogue": 0,
+            "track": 1,
+            "transition": -1
+          },
+          "after": {
+            "round": 2,
+            "phase": 1,
+            "dialogue": 0,
+            "track": 1,
+            "transition": -1
+          },
+          "uncappedDiagnostic": {
+            "workMs": 13.4298,
+            "timings": {
+              "update_ms": 11.9907,
+              "draw_ms": 1.0921,
+              "present_ms": 0.3388,
+              "warm_ms": 0.0002,
+              "audio_update_ms": 0.0019,
+              "audio_pump_ms": 0.0,
+              "music_select_ms": 0.0,
+              "gpu_submit_ms": 0.0,
+              "gpu_direct_ms": 0.0082,
+              "gpu_commit_ms": 0.3354,
+              "texture_upload_ms": 0.5068
+            },
+            "counts": {
+              "program_compiles": 0,
+              "texture_uploads": 1,
+              "music_decoder_opens": 0
+            }
+          }
+        }
+      ]
+    },
+    "demorpy2": {
+      "matchedTicks": 7991,
+      "combatBudgetMisses": 0,
+      "slowFrames": [
+        {
+          "cursor": 1,
+          "pacedBaselineWorkMs": 41.5538,
+          "scene": "opening",
+          "before": {
+            "round": 0,
+            "phase": 0,
+            "dialogue": 200,
+            "track": -1,
+            "transition": -1
+          },
+          "after": {
+            "round": 0,
+            "phase": 0,
+            "dialogue": 200,
+            "track": 3,
+            "transition": -1
+          },
+          "uncappedDiagnostic": {
+            "workMs": 17.1001,
+            "timings": {
+              "update_ms": 2.436,
+              "draw_ms": 10.6668,
+              "present_ms": 2.0307,
+              "warm_ms": 0.0066,
+              "audio_update_ms": 0.0032,
+              "audio_pump_ms": 0.0,
+              "music_select_ms": 2.3495,
+              "gpu_submit_ms": 0.0,
+              "gpu_direct_ms": 0.0145,
+              "gpu_commit_ms": 2.0212,
+              "texture_upload_ms": 9.7784
+            },
+            "counts": {
+              "program_compiles": 0,
+              "texture_uploads": 1,
+              "music_decoder_opens": 1
+            }
+          }
+        },
+        {
+          "cursor": 7909,
+          "pacedBaselineWorkMs": 20.0357,
+          "scene": "post-round",
+          "before": {
+            "round": 2,
+            "phase": 1,
+            "dialogue": -1,
+            "track": 3,
+            "transition": -1
+          },
+          "after": {
+            "round": 2,
+            "phase": 1,
+            "dialogue": 0,
+            "track": 3,
+            "transition": -1
+          },
+          "uncappedDiagnostic": {
+            "workMs": 10.459,
+            "timings": {
+              "update_ms": 6.0577,
+              "draw_ms": 2.9274,
+              "present_ms": 1.4468,
+              "warm_ms": 0.0007,
+              "audio_update_ms": 0.0052,
+              "audio_pump_ms": 0.0,
+              "music_select_ms": 0.0,
+              "gpu_submit_ms": 0.0,
+              "gpu_direct_ms": 0.0118,
+              "gpu_commit_ms": 1.4288,
+              "texture_upload_ms": 2.5505
+            },
+            "counts": {
+              "program_compiles": 0,
+              "texture_uploads": 1,
+              "music_decoder_opens": 0
+            }
+          }
+        }
+      ]
+    }
+  }
+}

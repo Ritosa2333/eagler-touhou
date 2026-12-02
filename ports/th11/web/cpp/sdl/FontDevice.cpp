@@ -1,4 +1,5 @@
 #include "FontDevice.hpp"
+#include "HostPaths.hpp"
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <cstring>
@@ -16,7 +17,7 @@ bool valid_utf8(const std::string& text){
     return true;
 }
 std::string pack_font_file(){
-    size_t size=0;auto* raw=static_cast<char*>(SDL_LoadFile("/thcrap/th11/localization/options.json",&size));
+    size_t size=0;auto* raw=static_cast<char*>(SDL_LoadFile(sdl_host_path("/thcrap/th11/localization/options.json").c_str(),&size));
     if(!raw)return {};
     std::string options(raw,size);SDL_free(raw);
     const auto key=options.find("\"fontFile\"");if(key==std::string::npos)return {};
@@ -27,7 +28,7 @@ std::string pack_font_file(){
     if(name.empty()||name.size()>128||name.find("..")!=std::string::npos||
        name.find('/')!=std::string::npos||name.find('\\')!=std::string::npos||
        name.find(':')!=std::string::npos)return {};
-    return "/thcrap/th11/fonts/"+name;
+    return sdl_host_path(("/thcrap/th11/fonts/"+name).c_str());
 }
 u16 blend_pixel(u16 before,u32 color,u8 alpha){
     const u32 r=color&255,g=(color>>8)&255,b=(color>>16)&255;
@@ -49,8 +50,10 @@ FontDevice::~FontDevice(){
 }
 bool FontDevice::initialize(){
     if(ready)return true;
-    size_t size=0;auto* data=static_cast<u8*>(SDL_LoadFile("/fonts/cp932.bin",&size));
-    const bool valid=data&&runtimeFonts.initialize(data,size);SDL_free(data);
+    size_t size=0;auto* data=static_cast<u8*>(SDL_LoadFile(sdl_host_path("/fonts/cp932.bin").c_str(),&size));
+    const bool valid=data&&runtimeFonts.initialize(data,size,sdl_host_path("/msgothic.ttc").c_str(),
+        sdl_host_path("/fonts/msgothic.ttc").c_str(),sdl_host_path("/unifont.otf").c_str());
+    SDL_free(data);
     if(!valid){error="Shared Gothic font or CP932 mapping unavailable";return false;}
     raster.glyphs.renderer(&runtimeFonts,[](void* owner,TextureImage& image,i32 x,i32 y,u32 font,u32 color,const std::string& text){return static_cast<eagler::text::RuntimeFontRaster*>(owner)->draw(image,x,y,font,color,text);});
     ready=raster.glyphs.ready();

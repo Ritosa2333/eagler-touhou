@@ -25,8 +25,8 @@ bool rollback_profile_enabled=false;
 std::array<double,16> rollback_profile{};
 struct RollbackTimer {
     double* value;double begin;
-    explicit RollbackTimer(double* target):value(target),begin(target?emscripten_get_now():0){}
-    ~RollbackTimer(){if(value)*value+=emscripten_get_now()-begin;}
+    explicit RollbackTimer(double* target):value(target),begin(target?platform_now_ms():0){}
+    ~RollbackTimer(){if(value)*value+=platform_now_ms()-begin;}
 };
 RollbackTimer rollback_timer(unsigned bin){return RollbackTimer(rollback_profile_enabled?&rollback_profile[bin]:nullptr);}
 bool rollback_fail(const char* message){
@@ -233,7 +233,7 @@ bool multiplayer_tick(bool forward_due=true){
         session.recording_timestamp=multiplayer_replay.Timestamp();
     }
     bool corrected=false;unsigned replayed=0;
-    const double started=rollback_callback_ms>=0?rollback_callback_ms:emscripten_get_now();
+    const double started=rollback_callback_ms>=0?rollback_callback_ms:platform_now_ms();
     for(;;){
         const auto request=netplay.RollbackFrame();
         if(request!=Netplay::INVALID_FRAME){
@@ -252,7 +252,7 @@ bool multiplayer_tick(bool forward_due=true){
         if(netplay.NextFrame()==netplay.PredictionFrontier()){
             if(!netplay.EndCorrection())return rollback_fail("TH11 correction completion rejected");break;
         }
-        if(!multiplayer::FrameSchedule::can_replay_next(replayed,netplay.PredictionFrontier()-netplay.NextFrame(),emscripten_get_now()-started)){rollback_cpu_wait=true;return true;}
+        if(!multiplayer::FrameSchedule::can_replay_next(replayed,netplay.PredictionFrontier()-netplay.NextFrame(),platform_now_ms()-started)){rollback_cpu_wait=true;return true;}
         if(netplay.CanReplayConfirmed()){
             // Actual prefix, not just an exact current slot: no unknown input
             // before this frame may still invalidate the reconstructed world.

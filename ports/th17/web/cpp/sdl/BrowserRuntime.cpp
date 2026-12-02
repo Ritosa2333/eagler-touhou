@@ -6,8 +6,13 @@
 #include "../../../portable/sdl/FrameCadence.hpp"
 #include "../../../portable/input/TouchController.hpp"
 #include <SDL3/SDL.h>
+#ifdef __EMSCRIPTEN__
 #include <emscripten.h>
 #include <emscripten/html5.h>
+#else
+#define EMSCRIPTEN_KEEPALIVE
+#include "../../../desktop/Host.hpp"
+#endif
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -24,6 +29,7 @@
 #include <eagler/netplay/SpectatorStageView.hpp>
 #include <eagler/replay/Workspace.hpp>
 #endif
+#ifdef __EMSCRIPTEN__
 EM_JS(void, th17_browser_frame, (int ok,double milliseconds,unsigned ticks,int presented), { Module["onGameFrame"]?.(ok,milliseconds,ticks,presented); });
 EM_JS(void, th17_browser_frame_begin, (), { Module["onGameFrameStart"]?.(); });
 EM_JS(int, th17_host_has_focus, (), {
@@ -32,11 +38,23 @@ EM_JS(int, th17_host_has_focus, (), {
 });
 EM_JS(int, th17_browser_keyboard_owned, (), { return typeof Module.resetBrowserKeyboard === "function"; });
 EM_JS(void, th17_browser_keyboard_reset, (), { Module.resetBrowserKeyboard?.(); });
+#else
+static bool th17_host_has_focus(){return SDL_GetKeyboardFocus()!=nullptr;}
+static bool th17_browser_keyboard_owned(){return false;}
+static void th17_browser_keyboard_reset(){}
+#endif
 namespace th17::sdl {
 #if TH17_ROOM_BENCHMARK
 extern std::array<u32,4> room_benchmark_draw;
 #endif
 namespace {
+double runtime_milliseconds(){
+#ifdef __EMSCRIPTEN__
+ return emscripten_get_now();
+#else
+ return double(SDL_GetTicksNS())/1e6;
+#endif
+}
 std::unique_ptr<ApplicationState> app;
 std::string last_error;
 #if TH17_MULTIPLAYER
@@ -86,9 +104,9 @@ struct RoomRuntime final : multiplayer::World {
  void clear_image(Frame& frame){
 #if TH17_ROOM_BENCHMARK
   if(trace&&!frame.image.empty()){
-   const auto begin=emscripten_get_now();
+   const auto begin=runtime_milliseconds();
    frame.image.clear();
-   ++benchmark_history[2];benchmark_history[3]+=u32((emscripten_get_now()-begin)*1000);
+   ++benchmark_history[2];benchmark_history[3]+=u32((runtime_milliseconds()-begin)*1000);
    return;
   }
 #endif
@@ -99,14 +117,14 @@ struct RoomRuntime final : multiplayer::World {
  void speculating(bool active) override{app->room_speculative=active;}
  void replaying(bool intermediate) override{app->graphics.logical_drawing=intermediate;}
  bool replay_budget(unsigned replayed) const override{
-  return replayed<4&&emscripten_get_now()<replay_deadline;
+  return replayed<4&&runtime_milliseconds()<replay_deadline;
  }
  bool blocked() const override{return app->room_barrier;}
  bool capture(u32 frame) override{
   auto& saved=state(frame);clear_image(saved);saved.number=frame;saved.image.save(main_input);
-  const double begin=trace?emscripten_get_now():0;
+  const double begin=trace?runtime_milliseconds():0;
   const bool ok=app->save_rollback(saved.image);
-  if(trace){++capture_count;capture_us+=u32((emscripten_get_now()-begin)*1000);}
+  if(trace){++capture_count;capture_us+=u32((runtime_milliseconds()-begin)*1000);}
   return ok;
  }
  bool restore(u32 frame) override{
@@ -125,11 +143,11 @@ struct RoomRuntime final : multiplayer::World {
    }else if(battle.spell.flags&1)++spell_corrections;
   }
 #if TH17_ROOM_BENCHMARK
-  const auto begin=trace?emscripten_get_now():0;
+  const auto begin=trace?runtime_milliseconds():0;
 #endif
   if(!saved.image.restore())return false;
 #if TH17_ROOM_BENCHMARK
-  if(trace){++benchmark_history[0];benchmark_history[1]+=u32((emscripten_get_now()-begin)*1000);}
+  if(trace){++benchmark_history[0];benchmark_history[1]+=u32((runtime_milliseconds()-begin)*1000);}
 #endif
   // A repair can span several refreshes. Invalidate the whole abandoned
   // timeline now, but release each image when replay replaces its slot.
@@ -228,7 +246,7 @@ struct RoomRuntime final : multiplayer::World {
   return true;
  }
  bool poll(){
-  const double now=emscripten_get_now();
+  const double now=runtime_milliseconds();
   now_ms=std::uint64_t(now);
   session.capture_phase(entered&&!can_predict(),std::uint64_t(now*1000));
   replay_deadline=now+8;
@@ -372,6 +390,24 @@ double presentation_start=-1;u32 presentation_frames=0;float presentation_fps=60
 void reset_presentation_clock(){presentation_start=-1;presentation_frames=0;presentation_fps=60;}
 void add_controller(SDL_JoystickID id){if(!controller)controller=SDL_OpenJoystick(id);}
 void clear_inputs(){th17_browser_keyboard_reset();for(auto& key:keyboard_map)key.hosted=false;SDL_ResetKeyboard();gestures.reset();practice_pointers.reset();imgui_touch.reset();ThpracUi::reset_input();practice_fast=practice_slow=practice_debug=false;controls={};if(app){app->keyboard_state={};app->touch={};if(app->scene())app->scene()->battle.player->motion.touch={};}}
+bool queue_replay(std::shared_ptr<Replay> replay,int stage){
+ if(stage==0){
+  for(int i=1;i<=7;++i)if(replay->stage(i)){stage=i;break;}
+ }
+ ReplayStageState entry;
+ if(!replay->initial_state(stage,entry))return false;
+ app->selected_replay=std::move(replay);
+ auto& p=app->progress;
+ p.stage=p.initial_stage=stage;
+ p.character=entry.run.character;
+ p.animal=entry.run.animal;
+ p.difficulty=entry.run.difficulty;
+ p.spell_id=entry.run.spell_id;
+ p.scoring.mode_flags=app->selected_replay->mode_flags()&2?0x20u:app->selected_replay->practice()?0x10u:0;
+ p.demo_slot=-1;
+ app->flow.pending=AppScene::ReplayStart;
+ return true;
+}
 void initialize_controller(){if(controller){SDL_CloseJoystick(controller);controller=nullptr;}SDL_InitSubSystem(SDL_INIT_JOYSTICK);int count=0;auto* ids=SDL_GetJoysticks(&count);for(int i=0;i<count;i++)add_controller(ids[i]);SDL_free(ids);}
 touhou::input::TouchState touch_state(){
  touhou::input::TouchState value;
@@ -399,12 +435,19 @@ u32 sample_controller(u32& buttons){
  const auto hat=SDL_GetNumJoystickHats(controller)>0?SDL_GetJoystickHat(controller,0):0;
  if(hat&SDL_HAT_UP)keys|=0x10;if(hat&SDL_HAT_DOWN)keys|=0x20;if(hat&SDL_HAT_LEFT)keys|=0x40;if(hat&SDL_HAT_RIGHT)keys|=0x80;return keys;
 }
-bool sample_and_tick(){
+bool sample_and_tick(bool replay_measurement=false){
  if(!app)return false;SDL_Event event;while(SDL_PollEvent(&event)){
+#ifndef __EMSCRIPTEN__
+  if(desktop::event(event))continue;
+#endif
   ThpracUi::process_event(event,float(render_scale));
   if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST){clear_inputs();lost_focus=!th17_host_has_focus();}
   else if(event.type==SDL_EVENT_JOYSTICK_ADDED)add_controller(event.jdevice.which);
   else if(event.type==SDL_EVENT_JOYSTICK_REMOVED&&controller&&SDL_GetJoystickID(controller)==event.jdevice.which){SDL_CloseJoystick(controller);controller=nullptr;int count=0;auto* ids=SDL_GetJoysticks(&count);for(int i=0;i<count;i++)add_controller(ids[i]);SDL_free(ids);}
+ }
+ if(replay_measurement){
+  lost_focus=false;
+  return app->step(0,0,0,60,false);
  }
 #if TH17_MULTIPLAYER
  if(room){
@@ -493,10 +536,10 @@ EMSCRIPTEN_KEEPALIVE int th17_room_open(const unsigned* words,unsigned count,con
  if(!setup.valid())return 0;
  if(candidate->spectator){
   if(!candidate->transport.ConnectSpectator(url,spectator_id,setup.seats,true))return 0;
-  candidate->spectator_deadline=std::uint64_t(emscripten_get_now())+90000;
+  candidate->spectator_deadline=std::uint64_t(runtime_milliseconds())+90000;
  }else{
   if(!candidate->transport.Connect(url,setup.local,setup.seats,true)||
-     !candidate->session.begin(setup,std::uint64_t(emscripten_get_now()))||
+     !candidate->session.begin(setup,std::uint64_t(runtime_milliseconds()))||
      !candidate->replay.begin(setup,std::uint64_t(std::time(nullptr))))return 0;
   candidate->transport.BeginSpectatorSession(setup.room,setup.seed);
  }
@@ -638,8 +681,9 @@ EMSCRIPTEN_KEEPALIVE void th17_loop_stop(){using namespace th17::sdl;running=fal
 EMSCRIPTEN_KEEPALIVE void th17_loop_pause(unsigned enabled){using namespace th17::sdl;suspended=enabled!=0;previous_frame=-1;cadence.reset();clear_inputs();window_start=0;window_ticks=0;reset_presentation_clock();if(app){app->performance.rebase(double(SDL_GetTicksNS())/1e9);app->audio_device.suspend(suspended);}}
 EMSCRIPTEN_KEEPALIVE void th17_loop_start(){
  using namespace th17::sdl;if(running||!app||!app->initialized)return;running=true;suspended=false;previous_frame=-1;cadence.reset();clear_inputs();window_start=0;window_ticks=0;reset_presentation_clock();app->audio_device.suspend(false);
+#ifdef __EMSCRIPTEN__
  emscripten_request_animation_frame_loop([](double time,void* epoch)->EM_BOOL{
-  if(!running||uintptr_t(epoch)!=loop_epoch)return EM_FALSE;const double begin=emscripten_get_now(),delta=previous_frame<0?0:(time-previous_frame)/1000.;previous_frame=time;
+  if(!running||uintptr_t(epoch)!=loop_epoch)return EM_FALSE;const double begin=runtime_milliseconds(),delta=previous_frame<0?0:(time-previous_frame)/1000.;previous_frame=time;
   if(suspended){cadence.reset();return EM_TRUE;}if(presentation_start<0)presentation_start=time;const double period=app->practice.enabled&&app->scene()?app->practice.speed.interval(app->progress.practice_record,practice_fast,practice_slow,practice_debug):touhou::sdl::FrameCadence::interval;
   if(period!=previous_period){cadence.reset();previous_period=period;}
   if(app->display)app->display->presentation_fps=presentation_fps;
@@ -653,7 +697,7 @@ EMSCRIPTEN_KEEPALIVE void th17_loop_start(){
   // already done before this callback has consumed part of this refresh.
   const double deadline=begin+std::max(0.,1000./60.-std::max(0.,begin-time));
   for(unsigned i=0;i<ticks&&ok;i++){
-   const double tick_begin=emscripten_get_now();
+   const double tick_begin=runtime_milliseconds();
 #if TH17_MULTIPLAYER
    const auto previous_input_frame=room?room->session.next_frame():0;
 #endif
@@ -668,7 +712,7 @@ EMSCRIPTEN_KEEPALIVE void th17_loop_start(){
 #else
    ++completed;
 #endif
-   const double tick_end=emscripten_get_now();predicted_tick=std::max(predicted_tick,tick_end-tick_begin);if(app->exiting)break;
+   const double tick_end=runtime_milliseconds();predicted_tick=std::max(predicted_tick,tick_end-tick_begin);if(app->exiting)break;
    // Check whether the NEXT complete update/draw fits, rather than noticing
    // an overrun only after it happened. Keep unexecuted ticks as short debt.
    if(i+1<ticks&&tick_end+predicted_tick>=deadline){cadence.debt=std::min(.1,cadence.debt+(ticks-i-1)*period);break;}
@@ -679,9 +723,10 @@ EMSCRIPTEN_KEEPALIVE void th17_loop_start(){
   if(ok&&completed)ok=ThpracUi::render(*app);
   const bool presented=app->graphics.backend.commit();app->graphics.backend.defer=false;app->audio_device.pump();
   if(ok&&presented)++presentation_frames;const double elapsed=time-presentation_start;if(elapsed>=1000){presentation_fps=float(presentation_frames*1000./elapsed);presentation_start=time;presentation_frames=0;}
-  if(work||presented||elapsed>=1000)th17_browser_frame(ok?1:0,emscripten_get_now()-begin,completed,presented);
+  if(work||presented||elapsed>=1000)th17_browser_frame(ok?1:0,runtime_milliseconds()-begin,completed,presented);
   if(!ok||app->exiting)running=false;return running?EM_TRUE:EM_FALSE;
  },reinterpret_cast<void*>(uintptr_t(++loop_epoch)));
+#endif
 }
 EMSCRIPTEN_KEEPALIVE void th17_touch(unsigned type,int id,float x,float y){
  using namespace th17::sdl;
@@ -713,7 +758,11 @@ EMSCRIPTEN_KEEPALIVE void th17_touch_cancel(){using namespace th17::sdl;practice
 EMSCRIPTEN_KEEPALIVE void th17_touch_options(unsigned enabled,unsigned mode,float sensitivity,unsigned two_finger,unsigned double_tap){using namespace th17::sdl;gestures.enabled=enabled!=0;gestures.mode=mode<=3?int(mode):0;gestures.unlimited=mode==1;gestures.sensitivity=std::isfinite(sensitivity)?std::clamp(sensitivity,.25f,4.f):1;gestures.two_finger=two_finger!=0;gestures.double_tap=double_tap!=0;gestures.cancel();}
 EMSCRIPTEN_KEEPALIVE void th17_touch_controls(unsigned enabled,unsigned fire,unsigned focus,unsigned bomb,unsigned escape){using namespace th17::sdl;gestures.enabled=enabled!=0;gestures.controls(fire!=0,focus!=0,bomb,escape,0,0);}
 EMSCRIPTEN_KEEPALIVE void th17_touch_stick(float x,float y){using namespace th17::sdl;gestures.stick_x=std::isfinite(x)?std::clamp(x/32767.f,-1.f,1.f):0;gestures.stick_y=std::isfinite(y)?std::clamp(y/32767.f,-1.f,1.f):0;}
-EMSCRIPTEN_KEEPALIVE int th17_open_replay(const char* name,int stage){using namespace th17::sdl;if(running||!app||!app->title||!name||!app->files.replay(name,app->selected_replay)||!app->selected_replay)return 0;if(stage==0){for(int i=1;i<=7;i++)if(app->selected_replay->stage(i)){stage=i;break;}}th17::ReplayStageState entry;if(!app->selected_replay->initial_state(stage,entry))return 0;auto& p=app->progress;p.stage=p.initial_stage=stage;p.character=entry.run.character;p.animal=entry.run.animal;p.difficulty=entry.run.difficulty;p.spell_id=entry.run.spell_id;p.scoring.mode_flags=app->selected_replay->mode_flags()&2?0x20u:app->selected_replay->practice()?0x10u:0;p.demo_slot=-1;app->flow.pending=th17::AppScene::ReplayStart;return 1;}
+EMSCRIPTEN_KEEPALIVE int th17_open_replay(const char* name,int stage){
+ using namespace th17::sdl;
+ std::shared_ptr<th17::Replay> replay;
+ return !running&&app&&app->title&&name&&app->files.replay(name,replay)&&replay&&queue_replay(std::move(replay),stage);
+}
 #if TH17_DEVELOPMENT_HARNESS
 // Browser regression observations; absent from release builds.
 EMSCRIPTEN_KEEPALIVE const int* th17_probe_practice_state(){using namespace th17::sdl;static std::array<int,8> v{};v.fill(0);if(app)v={app->practice.enabled,app->practice.advanced,app->practice.information,app->practice.menu,int(app->keyboard_state.keys[8]),int(app->keyboard_state.keys[9]),int(app->keyboard_state.keys[123]),int(app->keyboard_state.keys[82])};return v.data();}
@@ -741,4 +790,81 @@ EMSCRIPTEN_KEEPALIVE const int* th17_probe_pause_state(){using namespace th17::s
 }
 #if TH17_MULTIPLAYER
 #include "RoomReplayWorkspace.inc"
+#endif
+
+#ifndef __EMSCRIPTEN__
+namespace th17::desktop {
+State state(){
+    using namespace sdl;
+    if(!app)return {};
+    State result;
+    const auto* scene=app->scene();
+    result.stage=unsigned(app->progress.stage);
+    result.loading=app->loading_destination!=AppScene::Uninitialized||app->loading_handle;
+    result.exiting=app->exiting;
+    result.completed=app->desktop_replay_finished;
+    result.score=std::uint64_t(std::uint32_t(scene?scene->battle.score.score:app->selection_score.score))*10;
+    if(app->selected_replay&&app->progress.practice_record&&
+        (result.completed||app->selected_replay->selected_stage()==result.stage)){
+        result.cursor=app->selected_replay->frame();
+        if(const auto* stage=app->selected_replay->stage(result.stage))result.expected=stage->frames;
+    }
+    const bool paused=app->pause&&app->pause->state.screen!=PauseScreen::Inactive;
+    result.active=scene&&scene->active()&&!result.loading&&!paused&&!result.completed&&
+        !scene->battle.dialogue_present()&&!(app->progress.scene_flags&0x4000);
+    return result;
+}
+
+bool open_replay(const char* path,unsigned stage){
+    using namespace sdl;
+    if(!app||!app->title||!path)return false;
+    std::unique_ptr<SDL_IOStream,decltype(&SDL_CloseIO)> file(SDL_IOFromFile(path,"rb"),SDL_CloseIO);
+    if(!file)return false;
+    const auto size=SDL_GetIOSize(file.get());
+    if(size<=0||size>64*1024*1024)return false;
+    std::vector<u8> bytes(static_cast<std::size_t>(size));
+    if(SDL_ReadIO(file.get(),bytes.data(),bytes.size())!=bytes.size())return false;
+    auto replay=std::make_shared<Replay>();
+    if(!replay->open(bytes.data(),static_cast<u32>(bytes.size())))return false;
+    if(!queue_replay(std::move(replay),int(stage)))return false;
+    app->desktop_replay_finished=false;
+    return true;
+}
+
+bool frame(bool replay_measurement,FrameTiming* timing){
+    using namespace sdl;
+    if(!app)return false;
+    const auto began=timing?SDL_GetTicksNS():0;
+    const bool ok=sample_and_tick(replay_measurement);
+    if(timing)timing->update_draw=SDL_GetTicksNS()-began;
+    const auto before_present=timing?SDL_GetTicksNS():0;
+    app->graphics.backend.commit();
+    if(timing)timing->present=SDL_GetTicksNS()-before_present;
+    if(const char* error=app->graphics.backend.error();*error){
+        app->failure=error;
+        return false;
+    }
+    const auto before_audio=timing?SDL_GetTicksNS():0;
+    app->audio_device.pump();
+    if(timing)timing->audio=SDL_GetTicksNS()-before_audio;
+    return ok;
+}
+
+bool return_to_title(){
+    using namespace sdl;
+    if(!app)return false;
+    clear_inputs();
+    app->desktop_replay_finished=false;
+    if(!app->title)app->flow.pending=AppScene::Title;
+    return true;
+}
+
+void shutdown(){
+    using namespace sdl;
+    th17_loop_stop();
+    if(controller){SDL_CloseJoystick(controller);controller=nullptr;}
+    ThpracUi::shutdown();
+    app.reset();
+}
+}
 #endif

@@ -5,12 +5,15 @@
 #include "RmlUi_Platform_SDL.h"
 
 #include <eagler/netplay/NativeLobby.hpp>
+#include "../web/cpp/sdl/RuntimePath.hpp"
+#include "Host.hpp"
 #include <RmlUi/Core.h>
 #include <RmlUi/Core/Elements/ElementFormControlInput.h>
 #include <RmlUi/Core/StringUtilities.h>
 
 #include <algorithm>
 #include <array>
+#include <vector>
 #include <chrono>
 #include <cstdio>
 #include <filesystem>
@@ -285,7 +288,7 @@ void updateDocument() {
         const auto ratings = field(assets,"ratings",Json{});
         const auto avatars = field(assets,"avatars",Json{});
         renderer->SetAvatars(avatars);
-        for (size_t i = 0; i < roster.size(); ++i) {
+        for (size_t i = 0; i < std::min<size_t>(roster.size(),2); ++i) {
             const auto& entry = roster[i];
             const auto name = field(entry,"name",std::string{});
             rows += "<div class='seat'>";
@@ -357,7 +360,7 @@ class Actions final : public Rml::EventListener {
                 send({{"type","take-seat"},{"seat",std::stoi(argument)},{"loadout",std::stoi(argument)},{"nativeRuntime",true}});
             } else if (action == "ready" && argument == "0") send({{"type","set-ready"},{"ready",false}});
             else if (action == "ready") {
-                if (build.empty() || generation.empty()) issue = "缺少与联机服务器匹配的游戏版本";
+                if (build.empty() || generation.empty()) issue = "请更新原生运行包后联机。";
                 else {
                     send({{"type","resource-progress"},{"status","ready"},{"stage","runtime"},{"percent",100},{"nativeRuntime",true}});
                     send({{"type","set-ready"},{"ready",true},{"runtimeGeneration",generation},{"nativeRuntime",true},
@@ -371,10 +374,24 @@ class Actions final : public Rml::EventListener {
                 input->SetValue("");
             } else if (action == "swarm") send({{"type","relay-preference"},{"swarm",argument == "1"}});
             else if (action == "phrase") sendPhrase(argument);
-            else if (action == "create" || action == "leave" || action == "directory" || action == "spectate" || action == "start") {
+            else if (action == "start") {
                 issue.clear();
-                if (action == "leave" || action == "create") lastRoomRun = {};
-                send({{"type",action}});
+                if (build.empty() || generation.empty()) issue = "请更新原生运行包后联机。";
+                else {
+                    const auto current = room();
+                    send({{"type","start"},{"adonisMode",field(current,"adonisMode",0u)},
+                        {"inputDelay",field(current,"inputDelay",0u)},
+                        {"inputDelayAuto",field(current,"inputDelayAuto",false)},
+                        {"predictionReserve",field(current,"predictionReserve",2u)}});
+                }
+            }
+            else if (action == "create" || action == "leave" || action == "directory" || action == "spectate") {
+                issue.clear();
+                if (action == "spectate" && (build.empty() || generation.empty())) issue = "请更新原生运行包后联机。";
+                else {
+                    if (action == "leave" || action == "create") lastRoomRun = {};
+                    send({{"type",action}});
+                }
             }
             changed = true;
             event.StopPropagation();
@@ -402,9 +419,13 @@ bool ensureDocument() {
         Rml::SetSystemInterface(systemInterface.get());
         if (!Rml::Initialise()) return false;
         running = true;
+        std::vector<std::string> fonts{environment("EAGLER_OVERLAY_FONT")};
+#ifdef _WIN32
         const auto path = std::filesystem::path(environment("SystemRoot")) / "Fonts";
-        const std::array fonts{environment("EAGLER_OVERLAY_FONT"), (path / "msyh.ttc").string(),
-            (path / "Deng.ttf").string(), (path / "meiryo.ttc").string(), (path / "segoeui.ttf").string()};
+        for (const char* name : {"msyh.ttc", "Deng.ttf", "meiryo.ttc", "segoeui.ttf"})
+            fonts.push_back((path / name).string());
+#endif
+        fonts.emplace_back(th09::runtime_path("/fonts/msgothic.ttc"));
         for (const auto& font : fonts) {
             if (font.empty() || !std::filesystem::exists(font)) continue;
             if (Rml::LoadFontFace(font, "Room", Rml::Style::FontStyle::Normal, Rml::Style::FontWeight::Normal)) break;
@@ -423,10 +444,16 @@ bool ensureDocument() {
 
 bool Open(SDL_Window* window) {
     owner = window;
-    build = environment("EAGLER_TH09_BUILD");
-    generation = environment("EAGLER_TH09_ROOM_GENERATION");
-    if (!validId(build,"0123456789abcdef",24,24)) build.clear();
-    if (!validId(generation,"0123456789abcdef",64,64)) generation.clear();
+    try {
+        const auto& runtime = th09::desktop::room_runtime();
+        build = runtime.build;
+        generation = runtime.runtimeGeneration;
+    } catch (const std::exception& error) {
+        build.clear();
+        generation.clear();
+        issue = "请更新原生运行包后联机。";
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "%s", error.what());
+    }
     return true;
 }
 
@@ -566,6 +593,12 @@ void Composite(int x, int y, int width, int height) {
             const auto kind = field(command,"type",std::string{});
             if (kind == "show") ShowLobby();
             else if (kind == "hide") hide();
+            else if (kind == "return-room") element("return-room")->Click();
+            else if (kind == "click" && ShowLobby()) {
+                const auto selector = field(command,"selector",std::string{});
+                if (auto* target = document->QuerySelector(selector)) target->Click();
+                else SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"TH09_TEST_CLICK missing %s",selector.c_str());
+            }
             else if (kind == "resize") SDL_SetWindowSize(owner,320,240);
             else if ((kind == "udp-listen" || kind == "udp-join") && ShowLobby()) {
                 const bool host = kind == "udp-listen";
@@ -768,6 +801,14 @@ std::string TakeRoomStart() {
     auto next = lobby->TakeSnapshot();
     if (!next.is_object()) return {};
     snapshot = std::move(next);
+#if TH09_RMLUI_TEST
+    if (SDL_getenv("TH09_RMLUI_AUTOMATION")) {
+        const auto state = Json{{"code",field(snapshot,"code",std::string{})},
+            {"room",field(snapshot,"room",Json{})},{"start",field(snapshot,"start",Json{})},
+            {"build",build},{"generation",generation},{"issue",issue}}.dump();
+        SDL_Log("TH09_TEST_LOBBY %s",state.c_str());
+    }
+#endif
     updateGameChat();
     changed = true;
     if (phase != RoomPhase::idle) return {};
@@ -781,7 +822,7 @@ std::string TakeRoomStart() {
     if (!serial || roomRun == lastRoomRun || side < 0 || side > 1 || build.empty() || generation.empty() ||
         !validId(code,"0123456789",4,8)) return {};
     const auto& config = lobby->Settings();
-    const auto roomGeneration = field(current,"runtimeGeneration",generation);
+    const auto roomGeneration = field(current,"runtimeGeneration",std::string{});
     if (roomGeneration != generation) {
         issue = "房间与本机联机版本不一致";
         return {};
@@ -800,7 +841,7 @@ std::string TakeRoomStart() {
         loadouts.push_back({{"character",loadout}});
     }
     issue.clear();
-    return Json{{"build",build},{"netplayUrl",gameplay},{"signalUrl",signal},{"run",serial},
+    return Json{{"build",build},{"runtimeGeneration",generation},{"netplayUrl",gameplay},{"signalUrl",signal},{"run",serial},
         {"lobbyClientId",config.client},{"netplayPlayer",side},{"netplayPlayerCount",2},
         {"netplaySeed",std::stoul(code) & 0xffffu},{"netplayInGameSelection",true},{"netplayLoadouts",loadouts},
         {"netplayDifficulty",field(current,"difficulty",1u)},{"netplayAdonisMode",field(current,"adonisMode",0u)},

@@ -32,11 +32,34 @@ i32 EclProgram::attach(const u8* data,u32 size,EclResourceProvider* provider){
 }
 i32 EclProgram::attach_decoded(std::unique_ptr<EclResource> file,EclResourceProvider* provider){
     if(files.size()>=32){error="ECL include limit exceeded";return -1;}
+    if(!file){error="Invalid parsed ECL resource";return -1;}
+    u64 total=file->bytes.size();for(const auto& loaded:files)total+=loaded->bytes.size();
+    if(total>UINT32_MAX){error="ECL program exceeds the 32-bit resource reference range";return -1;}
     const i32 result=files.size();const auto* current=file.get();const bool first=files.empty();files.push_back(std::move(file));
     for(u32 i=0;i<current->subroutines.size();++i){Definition def{current,i};if(first)definitions.push_back(def);else{const auto& key=current->subroutines[i].name;auto at=definitions.begin();while(at!=definitions.end()&&std::strcmp(key.c_str(),at->file->subroutines[at->index].name.c_str())>0)++at;definitions.insert(at,def);}}
     if(provider){for(u32 i=0;i<current->animations.size();++i){if(!provider->animation(i+8,current->animations[i])){error="Missing animation: "+current->animations[i];return result;}}for(const auto& name:current->includes)load(name,*provider);}
     return result;
 }
 bool EclProgram::load(const std::string& name,EclResourceProvider& provider){auto file=std::make_unique<EclResource>();if(!provider.read_ecl(name,*file)){error="Invalid or missing ECL: "+name;return false;}return attach_decoded(std::move(file),&provider)>=0&&error.empty();}
+// References are byte offsets across files in load order, with zero reserved for null.
+// Appending an include preserves existing references and the script's four-byte slots.
+u32 EclProgram::reference(const void* address)const noexcept{
+    const auto value=reinterpret_cast<std::uintptr_t>(address);u32 base=1;
+    for(const auto& file:files){
+        const auto start=reinterpret_cast<std::uintptr_t>(file->bytes.data());
+        if(value>=start&&value-start<file->bytes.size())return base+u32(value-start);
+        base+=u32(file->bytes.size());
+    }
+    return 0;
+}
+const u8* EclProgram::resolve(u32 reference,u32 size)const noexcept{
+    if(!reference)return nullptr;
+    u32 offset=reference-1;
+    for(const auto& file:files){
+        if(offset<file->bytes.size())return size<=file->bytes.size()-offset?file->bytes.data()+offset:nullptr;
+        offset-=u32(file->bytes.size());
+    }
+    return nullptr;
+}
 const EclInstruction* EclProgram::find(const char* name)const noexcept{if(!name)return nullptr;i32 low=0,high=i32(definitions.size())-1;while(low<=high){const i32 mid=low+(high-low)/2;const auto& def=definitions[mid];const auto& sub=def.file->subroutines[def.index];const int order=std::strcmp(name,sub.name.c_str());if(!order)return reinterpret_cast<const EclInstruction*>(def.file->bytes.data()+sub.offset+16);if(order<0)high=mid-1;else low=mid+1;}return nullptr;}
 }

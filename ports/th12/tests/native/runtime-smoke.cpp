@@ -1,6 +1,7 @@
 #include "game/Laser.hpp"
 #include "game/GameState.hpp"
 #include "game/BulletCancellation.hpp"
+#include "game/EclInterpreter.hpp"
 #include "wasm/Api.hpp"
 #include <array>
 #include <cstdio>
@@ -131,6 +132,29 @@ int main() {
     if (!check(th12_rng16(s.seed) == s.next16 && th12_rng32(s.seed) == s.next32,
                "Native RNG ABI differs from original samples"))
       return 1;
+
+  {
+    // Retail 41863a and 418657 read the two RNG references in script order.
+    std::array<uint8_t, 48> instruction{};
+    instruction[8] = 0xc0; // Operands 6 and 7 are references.
+    const std::array<uint32_t, 8> operands{
+        0, 3, 1, 0x20, 1, 1, th12::asbits(-9999.f), th12::asbits(-9999.f)};
+    std::memcpy(instruction.data() + 16, operands.data(), sizeof operands);
+    th12::Context context(instruction.data());
+    th12::Enemy enemy{};
+    const auto savedRandom = th12::random;
+    th12::Random expected{1234};
+    th12::random = expected;
+    const float first = expected.unit();
+    const float second = expected.unit();
+    th12::command(enemy, context, 509);
+    const auto& record = enemy.shooters[0].extensions.records[3];
+    const bool ordered = record.a == first && record.b == second &&
+                         th12::random.seed == expected.seed && th12::random.calls == expected.calls;
+    th12::random = savedRandom;
+    if (!check(ordered, "ECL 509 resolved RNG operands out of order"))
+      return 1;
+  }
 
   // Resource ownership and the same actual game core are exercised without DATs.
   std::vector<uint8_t> ecl(100);

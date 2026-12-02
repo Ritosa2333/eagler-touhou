@@ -1,5 +1,6 @@
 #include "../multiplayer/FrameFence.hpp"
 #include "ApplicationState.hpp"
+#include "RuntimePaths.hpp"
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <cstring>
@@ -31,19 +32,20 @@ bool ApplicationState::read(const std::string& name,std::vector<u8>& bytes){if(!
  const bool help=base.rfind("help_",0)==0&&base.size()>4&&base.substr(base.size()-4)==".png";
  // This Runtime reconstructs JP 1.00b. Never mount the 1.00a text bank on it.
  const bool text_bank=base=="text.anm";
- if(message||help||text_bank){size_t size=0;auto* patched=static_cast<u8*>(SDL_LoadFile(("/thcrap/th15/"+(text_bank?std::string("text.v1.00b.anm"):base)).c_str(),&size));
+ if(message||help||text_bank){size_t size=0;auto* patched=static_cast<u8*>(SDL_LoadFile(paths::asset("thcrap/th15/"+(text_bank?std::string("text.v1.00b.anm"):base)).c_str(),&size));
   if(patched){if(size>16u*1024u*1024u){SDL_free(patched);return fail("THCRAP resource outside allowed size");}bytes.assign(patched,patched+size);SDL_free(patched);resource_cache.emplace(base,bytes);return true;}}
 #endif
  if(!archive_bytes.empty()){const auto entry=archive_names.find(base);if(entry==archive_names.end()||!archive.read(entry->second,bytes))return fail("Missing or invalid archive entry: "+base);if(bytes.size()<=1024*1024&&base.size()>=4&&base.substr(base.size()-4)!=".wav"&&base.substr(base.size()-4)!=".anm")resource_cache.emplace(base,bytes);return true;}
- size_t size=0;auto* data=static_cast<u8*>(SDL_LoadFile(("/assets/"+base).c_str(),&size));if(!data)return fail("Missing game asset: "+base);
+ size_t size=0;auto* data=static_cast<u8*>(SDL_LoadFile(paths::asset("assets/"+base).c_str(),&size));if(!data)return fail("Missing game asset: "+base);
  bytes.assign(data,data+size);SDL_free(data);if(bytes.size()<=1024*1024&&base.size()>=4&&base.substr(base.size()-4)!=".wav"&&base.substr(base.size()-4)!=".anm")resource_cache.emplace(base,bytes);return true;
 }
 bool ApplicationState::prepare_platform(){
  if(platform_prepared)return true;
- if(SDL_GetPathInfo("/th15.dat",nullptr)){
+ const auto data_path=paths::archive();
+ if(SDL_GetPathInfo(data_path.c_str(),nullptr)){
  // Read directly into the archive owner: SDL_LoadFile plus assign kept two
  // full temporary archive buffers alive and forced an unnecessary heap growth.
- auto* file=SDL_IOFromFile("/th15.dat","rb");if(!file)return fail("Unable to open original th15.dat");const auto size=SDL_GetIOSize(file);
+ auto* file=SDL_IOFromFile(data_path.c_str(),"rb");if(!file)return fail("Unable to open original th15.dat");const auto size=SDL_GetIOSize(file);
  if(size<16||size>128*1024*1024){SDL_CloseIO(file);return fail("Invalid original th15.dat size");}
  archive_bytes.resize(size_t(size));const bool complete=SDL_ReadIO(file,archive_bytes.data(),archive_bytes.size())==archive_bytes.size();const bool closed=SDL_CloseIO(file);
  if(!complete||!closed)return fail("Unable to read original th15.dat");if(!archive.open(archive_bytes.data(),archive_bytes.size()))return fail("Invalid original th15.dat archive");for(u32 i=0;i<archive.entries.size();i++){const auto& name=archive.entries[i].name;const auto slash=name.find_last_of("/\\");const auto base=name.substr(slash==std::string::npos?0:slash+1);const auto inserted=archive_names.emplace(base,i);if(!inserted.second){const auto first=inserted.first->second;std::vector<u8> left,right;
@@ -104,6 +106,7 @@ bool ApplicationState::advance_loading(double delta){
 }
 bool ApplicationState::initialize(bool device){
  if(initialized)return fail("Application already initialized");if(!prepare_platform())return false;if(!loading_animations.resource(2)&&!prepare_loading())return false;
+ audio_device.music_directory=paths::asset("music");
  if(!fonts.initialize()||!audio_device.initialize(*this,device))return fail(fonts.error.empty()?audio_device.error:fonts.error);
  audio_device.initial_music_byte_offset=[this](){return practice.enabled&&scene()?scene()->practice_music_start_offset():0u;};
  // Restart overlays draw their patterned fifth panel when the screen has alpha.

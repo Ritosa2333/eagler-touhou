@@ -3,8 +3,7 @@
 #include <GLES3/gl3.h>
 #include <RmlUi/Core/RenderInterface.h>
 #include <nlohmann/json.hpp>
-#include <windows.h>
-#include <wincrypt.h>
+#include <openssl/evp.h>
 #include "src/webp/decode.h"
 #include "../portable/sdl/third_party/stb_image.h"
 
@@ -190,11 +189,13 @@ void main() { rgba = tint * texture(page, coordinate); }
         const auto entry = avatars_.find(name.substr(prefix.size()));
         if (entry == avatars_.end() || !entry->is_object()) return 0;
         const auto data = entry->value("data",std::string{});
-        if (data.empty() || data.size() > 10924) return 0;
-        std::array<unsigned char,8192> bytes;
-        DWORD count = static_cast<DWORD>(bytes.size());
-        if (!CryptStringToBinaryA(data.data(),static_cast<DWORD>(data.size()),CRYPT_STRING_BASE64,
-            bytes.data(), &count,nullptr,nullptr)) return 0;
+        if (data.empty() || data.size() > 10924 || data.size() % 4) return 0;
+        // DecodeBlock includes up to two padding bytes in its output length.
+        std::array<unsigned char,8193> bytes;
+        const int padded = EVP_DecodeBlock(bytes.data(),reinterpret_cast<const unsigned char*>(data.data()),static_cast<int>(data.size()));
+        const int padding = (data.back() == '=') + (data[data.size() - 2] == '=');
+        if (padded <= padding || padded - padding > 8192) return 0;
+        const int count = padded - padding;
         std::array<unsigned char,64 * 64 * 4> rgba;
         const auto format = entry->value("type",std::string{});
         int w = 0, h = 0;

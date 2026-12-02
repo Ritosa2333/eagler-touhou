@@ -1,0 +1,1310 @@
+{
+  "platform": "Windows x64, MinGW-w64 UCRT64, SDL 3.4.12, SDL_ttf 3.2.2, ANGLE D3D11",
+  "input": "th13 v1.00c game assets and original PCM; actual production relay on localhost; audio mix with SDL dummy output",
+  "timingScope": "60 Hz desktop loop work including SDL events, network, simulation and correction, display submission and audio. Sleep time is excluded. Menu, loading and spectator history controls are counted separately.",
+  "budgetMsExclusive": 16.67,
+  "instrumentedRunSummary": {
+    "activePlayerSamples": 27303,
+    "activePlayerOverBudget": 5,
+    "activePlayerLongestOverBudget": 1,
+    "activePlayerMaxMs": 41.032,
+    "maxSeatP99Ms": 6.984,
+    "simulationFramesPerSecondRange": [
+      59.97,
+      60.03
+    ]
+  },
+  "runs": {
+    "first-three-seat": {
+      "candidateSha256": "93c0ebc72f9e088c7641f42e1266c079f96dd6b870506f6709ed5ca25c179835",
+      "session": 1,
+      "route": "Local room RTC",
+      "mode": "Delay",
+      "settings": {
+        "challenge": true,
+        "keepBullets": true,
+        "automaticDelay": false,
+        "difficulty": 2
+      },
+      "players": [
+        2282,
+        2282,
+        2282
+      ],
+      "viewerPausedAt": 619,
+      "viewerSeek": 319,
+      "viewerLiveAt": 1561,
+      "spectatorArchiveBytes": 75917,
+      "viewerReturned": true,
+      "playersAdvancedAfterViewerExit": [
+        240,
+        240,
+        240
+      ],
+      "playerReturnAfterPeerExit": true,
+      "exitCodes": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "timing": [
+        {
+          "role": "seat1",
+          "stages": [
+            1
+          ],
+          "samplesByPhase": {
+            "active": 2293,
+            "menu": 62,
+            "loading": 180,
+            "suspended": 0,
+            "pauseHistory": 0
+          },
+          "activeAtOrAboveBudget": 10,
+          "activeLongestConsecutiveOverBudget": 1,
+          "activeP99Ms": 9.243,
+          "activeMaxMs": 6068.8,
+          "activeCorrectionTicks": 0,
+          "activeOverBudget": [
+            {
+              "frame": 159,
+              "workMs": 6068.8,
+              "ticks": 1
+            },
+            {
+              "frame": 191,
+              "workMs": 39.849,
+              "ticks": 3
+            },
+            {
+              "frame": 304,
+              "workMs": 86.199,
+              "ticks": 5
+            },
+            {
+              "frame": 340,
+              "workMs": 36.275,
+              "ticks": 5
+            },
+            {
+              "frame": 346,
+              "workMs": 43.909,
+              "ticks": 4
+            },
+            {
+              "frame": 962,
+              "workMs": 116.116,
+              "ticks": 1
+            },
+            {
+              "frame": 1478,
+              "workMs": 22.809,
+              "ticks": 1
+            },
+            {
+              "frame": 1481,
+              "workMs": 22.27,
+              "ticks": 1
+            },
+            {
+              "frame": 1483,
+              "workMs": 30.422,
+              "ticks": 0
+            },
+            {
+              "frame": 1486,
+              "workMs": 26.728,
+              "ticks": 1
+            }
+          ]
+        },
+        {
+          "role": "seat2",
+          "stages": [
+            1
+          ],
+          "samplesByPhase": {
+            "active": 2293,
+            "menu": 119,
+            "loading": 180,
+            "suspended": 0,
+            "pauseHistory": 0
+          },
+          "activeAtOrAboveBudget": 11,
+          "activeLongestConsecutiveOverBudget": 1,
+          "activeP99Ms": 6.971,
+          "activeMaxMs": 6074.405,
+          "activeCorrectionTicks": 0,
+          "activeOverBudget": [
+            {
+              "frame": 158,
+              "workMs": 6074.405,
+              "ticks": 1
+            },
+            {
+              "frame": 191,
+              "workMs": 39.896,
+              "ticks": 3
+            },
+            {
+              "frame": 338,
+              "workMs": 39.465,
+              "ticks": 3
+            },
+            {
+              "frame": 344,
+              "workMs": 69.829,
+              "ticks": 3
+            },
+            {
+              "frame": 356,
+              "workMs": 16.765,
+              "ticks": 1
+            },
+            {
+              "frame": 962,
+              "workMs": 103.727,
+              "ticks": 1
+            },
+            {
+              "frame": 1476,
+              "workMs": 17.863,
+              "ticks": 1
+            },
+            {
+              "frame": 1478,
+              "workMs": 31.748,
+              "ticks": 1
+            },
+            {
+              "frame": 1481,
+              "workMs": 29.654,
+              "ticks": 1
+            },
+            {
+              "frame": 1483,
+              "workMs": 40.074,
+              "ticks": 1
+            },
+            {
+              "frame": 1486,
+              "workMs": 35.856,
+              "ticks": 1
+            }
+          ]
+        },
+        {
+          "role": "seat3",
+          "stages": [
+            1
+          ],
+          "samplesByPhase": {
+            "active": 2655,
+            "menu": 1,
+            "loading": 180,
+            "suspended": 0,
+            "pauseHistory": 0
+          },
+          "activeAtOrAboveBudget": 9,
+          "activeLongestConsecutiveOverBudget": 3,
+          "activeP99Ms": 7.607,
+          "activeMaxMs": 109.308,
+          "activeCorrectionTicks": 0,
+          "activeOverBudget": [
+            {
+              "frame": 191,
+              "workMs": 39.224,
+              "ticks": 3
+            },
+            {
+              "frame": 338,
+              "workMs": 38.787,
+              "ticks": 3
+            },
+            {
+              "frame": 888,
+              "workMs": 76.358,
+              "ticks": 1
+            },
+            {
+              "frame": 963,
+              "workMs": 109.308,
+              "ticks": 1
+            },
+            {
+              "frame": 1479,
+              "workMs": 23.142,
+              "ticks": 1
+            },
+            {
+              "frame": 1482,
+              "workMs": 21.48,
+              "ticks": 1
+            },
+            {
+              "frame": 1484,
+              "workMs": 17.431,
+              "ticks": 2
+            },
+            {
+              "frame": 1485,
+              "workMs": 26.89,
+              "ticks": 1
+            },
+            {
+              "frame": 1487,
+              "workMs": 37.219,
+              "ticks": 1
+            }
+          ]
+        },
+        {
+          "role": "spectator",
+          "stages": [
+            1
+          ],
+          "samplesByPhase": {
+            "active": 763,
+            "menu": 215,
+            "loading": 180,
+            "suspended": 0,
+            "pauseHistory": 319
+          },
+          "activeAtOrAboveBudget": 7,
+          "activeLongestConsecutiveOverBudget": 3,
+          "activeP99Ms": 14.897,
+          "activeMaxMs": 176.941,
+          "activeCorrectionTicks": 0,
+          "activeOverBudget": [
+            {
+              "frame": 0,
+              "workMs": 22.593,
+              "ticks": 1
+            },
+            {
+              "frame": 0,
+              "workMs": 109.477,
+              "ticks": 1
+            },
+            {
+              "frame": 0,
+              "workMs": 132.339,
+              "ticks": 4
+            },
+            {
+              "frame": 0,
+              "workMs": 176.941,
+              "ticks": 4
+            },
+            {
+              "frame": 0,
+              "workMs": 47.636,
+              "ticks": 4
+            },
+            {
+              "frame": 0,
+              "workMs": 25.25,
+              "ticks": 1
+            },
+            {
+              "frame": 0,
+              "workMs": 19.021,
+              "ticks": 2
+            }
+          ]
+        }
+      ],
+      "spectatorArchive": {
+        "frames": 2074,
+        "chapters": 1,
+        "playerCount": 3,
+        "difficulty": 2,
+        "challenge": true,
+        "keepBullets": true,
+        "mode": 1,
+        "delay": 2
+      }
+    },
+    "rollback-1": {
+      "candidateSha256": "a42db8524d8f354695ac006d63f99c4287039acf963161c8465aadc0a86569b5",
+      "session": 1,
+      "route": "Local room RTC",
+      "mode": "Rollback",
+      "settings": {
+        "challenge": false,
+        "keepBullets": false,
+        "automaticDelay": false,
+        "difficulty": 1
+      },
+      "players": [
+        2160,
+        2160
+      ],
+      "viewerPausedAt": 467,
+      "viewerSeek": 167,
+      "viewerLiveAt": 1506,
+      "spectatorArchiveBytes": 47821,
+      "viewerReturned": true,
+      "playersAdvancedAfterViewerExit": [
+        240,
+        240
+      ],
+      "playerReturnAfterPeerExit": true,
+      "exitCodes": [
+        0,
+        0,
+        0
+      ],
+      "timing": [
+        {
+          "role": "seat1",
+          "stages": [
+            1
+          ],
+          "samplesByPhase": {
+            "active": 2290,
+            "menu": 58,
+            "loading": 175,
+            "suspended": 0,
+            "pauseHistory": 0
+          },
+          "activeAtOrAboveBudget": 0,
+          "activeLongestConsecutiveOverBudget": 0,
+          "activeP99Ms": 5.521,
+          "activeMaxMs": 8.716,
+          "activeCorrectionTicks": 0,
+          "simulationFramesPerSecond": 59.97,
+          "activeOverBudget": []
+        },
+        {
+          "role": "seat2",
+          "stages": [
+            1
+          ],
+          "samplesByPhase": {
+            "active": 2288,
+            "menu": 1,
+            "loading": 175,
+            "suspended": 0,
+            "pauseHistory": 0
+          },
+          "activeAtOrAboveBudget": 0,
+          "activeLongestConsecutiveOverBudget": 0,
+          "activeP99Ms": 4.093,
+          "activeMaxMs": 9.8,
+          "activeCorrectionTicks": 0,
+          "simulationFramesPerSecond": 60.0,
+          "activeOverBudget": []
+        },
+        {
+          "role": "spectator",
+          "stages": [
+            1
+          ],
+          "samplesByPhase": {
+            "active": 571,
+            "menu": 204,
+            "loading": 180,
+            "suspended": 0,
+            "pauseHistory": 254
+          },
+          "activeAtOrAboveBudget": 4,
+          "activeLongestConsecutiveOverBudget": 4,
+          "activeP99Ms": 5.632,
+          "activeMaxMs": 319.439,
+          "activeCorrectionTicks": 0,
+          "activeOverBudget": [
+            {
+              "frame": 0,
+              "workMs": 76.369,
+              "ticks": 4,
+              "eventsMs": 0.016,
+              "networkMs": 0.008,
+              "presentMs": 74.229,
+              "audioMs": 0.346,
+              "unaccountedMs": 1.769
+            },
+            {
+              "frame": 0,
+              "workMs": 319.439,
+              "ticks": 4,
+              "eventsMs": 0.005,
+              "networkMs": 0.006,
+              "presentMs": 317.892,
+              "audioMs": 0.09,
+              "unaccountedMs": 1.445
+            },
+            {
+              "frame": 0,
+              "workMs": 190.006,
+              "ticks": 4,
+              "eventsMs": 0.007,
+              "networkMs": 0.01,
+              "presentMs": 188.099,
+              "audioMs": 0.365,
+              "unaccountedMs": 1.525
+            },
+            {
+              "frame": 0,
+              "workMs": 24.579,
+              "ticks": 4,
+              "eventsMs": 0.014,
+              "networkMs": 0.043,
+              "presentMs": 11.12,
+              "audioMs": 0.213,
+              "unaccountedMs": 13.189
+            }
+          ]
+        }
+      ],
+      "spectatorArchive": {
+        "frames": 1954,
+        "chapters": 1,
+        "playerCount": 2,
+        "difficulty": 1,
+        "challenge": false,
+        "keepBullets": false,
+        "mode": 2,
+        "delay": 0
+      }
+    },
+    "rollback-2": {
+      "candidateSha256": "a42db8524d8f354695ac006d63f99c4287039acf963161c8465aadc0a86569b5",
+      "session": 1,
+      "route": "Local room RTC",
+      "mode": "Rollback",
+      "settings": {
+        "challenge": false,
+        "keepBullets": false,
+        "automaticDelay": false,
+        "difficulty": 1
+      },
+      "players": [
+        2040,
+        2040
+      ],
+      "viewerPausedAt": 672,
+      "viewerSeek": 372,
+      "viewerLiveAt": 1472,
+      "spectatorArchiveBytes": 45853,
+      "viewerReturned": true,
+      "playersAdvancedAfterViewerExit": [
+        240,
+        240
+      ],
+      "playerReturnAfterPeerExit": true,
+      "exitCodes": [
+        0,
+        0,
+        0
+      ],
+      "timing": [
+        {
+          "role": "seat1",
+          "stages": [
+            1
+          ],
+          "samplesByPhase": {
+            "active": 2157,
+            "menu": 75,
+            "loading": 180,
+            "suspended": 0,
+            "pauseHistory": 0
+          },
+          "activeAtOrAboveBudget": 0,
+          "activeLongestConsecutiveOverBudget": 0,
+          "activeP99Ms": 4.083,
+          "activeMaxMs": 9.959,
+          "activeCorrectionTicks": 0,
+          "simulationFramesPerSecond": 59.97,
+          "activeOverBudget": []
+        },
+        {
+          "role": "seat2",
+          "stages": [
+            1
+          ],
+          "samplesByPhase": {
+            "active": 2156,
+            "menu": 1,
+            "loading": 180,
+            "suspended": 0,
+            "pauseHistory": 0
+          },
+          "activeAtOrAboveBudget": 0,
+          "activeLongestConsecutiveOverBudget": 0,
+          "activeP99Ms": 4.332,
+          "activeMaxMs": 10.444,
+          "activeCorrectionTicks": 2,
+          "simulationFramesPerSecond": 59.97,
+          "activeOverBudget": []
+        },
+        {
+          "role": "spectator",
+          "stages": [
+            1
+          ],
+          "samplesByPhase": {
+            "active": 802,
+            "menu": 156,
+            "loading": 180,
+            "suspended": 0,
+            "pauseHistory": 235
+          },
+          "activeAtOrAboveBudget": 5,
+          "activeLongestConsecutiveOverBudget": 5,
+          "activeP99Ms": 5.078,
+          "activeMaxMs": 179.992,
+          "activeCorrectionTicks": 0,
+          "activeOverBudget": [
+            {
+              "frame": 0,
+              "workMs": 90.716,
+              "ticks": 4,
+              "eventsMs": 0.005,
+              "networkMs": 0.013,
+              "presentMs": 86.104,
+              "audioMs": 0.095,
+              "unaccountedMs": 4.499
+            },
+            {
+              "frame": 0,
+              "workMs": 179.992,
+              "ticks": 4,
+              "eventsMs": 0.007,
+              "networkMs": 0.007,
+              "presentMs": 178.015,
+              "audioMs": 0.09,
+              "unaccountedMs": 1.873
+            },
+            {
+              "frame": 0,
+              "workMs": 133.934,
+              "ticks": 4,
+              "eventsMs": 0.005,
+              "networkMs": 0.008,
+              "presentMs": 132.141,
+              "audioMs": 0.076,
+              "unaccountedMs": 1.704
+            },
+            {
+              "frame": 0,
+              "workMs": 28.549,
+              "ticks": 4,
+              "eventsMs": 0.016,
+              "networkMs": 0.006,
+              "presentMs": 26.48,
+              "audioMs": 0.046,
+              "unaccountedMs": 2.001
+            },
+            {
+              "frame": 0,
+              "workMs": 18.816,
+              "ticks": 3,
+              "eventsMs": 0.005,
+              "networkMs": 0.007,
+              "presentMs": 17.119,
+              "audioMs": 0.107,
+              "unaccountedMs": 1.578
+            }
+          ]
+        }
+      ],
+      "spectatorArchive": {
+        "frames": 1872,
+        "chapters": 1,
+        "playerCount": 2,
+        "difficulty": 1,
+        "challenge": false,
+        "keepBullets": false,
+        "mode": 2,
+        "delay": 0
+      }
+    },
+    "rollback-3": {
+      "candidateSha256": "a42db8524d8f354695ac006d63f99c4287039acf963161c8465aadc0a86569b5",
+      "session": 1,
+      "route": "Local room RTC",
+      "mode": "Rollback",
+      "settings": {
+        "challenge": false,
+        "keepBullets": false,
+        "automaticDelay": false,
+        "difficulty": 1
+      },
+      "players": [
+        2040,
+        2040
+      ],
+      "viewerPausedAt": 728,
+      "viewerSeek": 428,
+      "viewerLiveAt": 1505,
+      "spectatorArchiveBytes": 46501,
+      "viewerReturned": true,
+      "playersAdvancedAfterViewerExit": [
+        240,
+        240
+      ],
+      "playerReturnAfterPeerExit": true,
+      "exitCodes": [
+        0,
+        0,
+        0
+      ],
+      "timing": [
+        {
+          "role": "seat1",
+          "stages": [
+            1
+          ],
+          "samplesByPhase": {
+            "active": 2166,
+            "menu": 60,
+            "loading": 180,
+            "suspended": 0,
+            "pauseHistory": 0
+          },
+          "activeAtOrAboveBudget": 0,
+          "activeLongestConsecutiveOverBudget": 0,
+          "activeP99Ms": 5.05,
+          "activeMaxMs": 6.885,
+          "activeCorrectionTicks": 0,
+          "simulationFramesPerSecond": 59.97,
+          "activeOverBudget": []
+        },
+        {
+          "role": "seat2",
+          "stages": [
+            1
+          ],
+          "samplesByPhase": {
+            "active": 2164,
+            "menu": 1,
+            "loading": 180,
+            "suspended": 0,
+            "pauseHistory": 0
+          },
+          "activeAtOrAboveBudget": 0,
+          "activeLongestConsecutiveOverBudget": 0,
+          "activeP99Ms": 4.886,
+          "activeMaxMs": 12.3,
+          "activeCorrectionTicks": 0,
+          "simulationFramesPerSecond": 60.0,
+          "activeOverBudget": []
+        },
+        {
+          "role": "spectator",
+          "stages": [
+            1
+          ],
+          "samplesByPhase": {
+            "active": 842,
+            "menu": 149,
+            "loading": 180,
+            "suspended": 0,
+            "pauseHistory": 252
+          },
+          "activeAtOrAboveBudget": 4,
+          "activeLongestConsecutiveOverBudget": 4,
+          "activeP99Ms": 4.755,
+          "activeMaxMs": 229.047,
+          "activeCorrectionTicks": 0,
+          "activeOverBudget": [
+            {
+              "frame": 0,
+              "workMs": 44.021,
+              "ticks": 4,
+              "eventsMs": 0.005,
+              "networkMs": 0.006,
+              "presentMs": 42.454,
+              "audioMs": 0.07,
+              "unaccountedMs": 1.486
+            },
+            {
+              "frame": 0,
+              "workMs": 229.047,
+              "ticks": 4,
+              "eventsMs": 0.007,
+              "networkMs": 0.006,
+              "presentMs": 227.226,
+              "audioMs": 0.101,
+              "unaccountedMs": 1.706
+            },
+            {
+              "frame": 0,
+              "workMs": 178.008,
+              "ticks": 4,
+              "eventsMs": 0.007,
+              "networkMs": 0.009,
+              "presentMs": 175.922,
+              "audioMs": 0.565,
+              "unaccountedMs": 1.506
+            },
+            {
+              "frame": 0,
+              "workMs": 30.369,
+              "ticks": 4,
+              "eventsMs": 0.013,
+              "networkMs": 0.028,
+              "presentMs": 22.762,
+              "audioMs": 0.054,
+              "unaccountedMs": 7.512
+            }
+          ]
+        }
+      ],
+      "spectatorArchive": {
+        "frames": 1899,
+        "chapters": 1,
+        "playerCount": 2,
+        "difficulty": 1,
+        "challenge": false,
+        "keepBullets": false,
+        "mode": 2,
+        "delay": 0
+      }
+    },
+    "three-seat-1": {
+      "candidateSha256": "a42db8524d8f354695ac006d63f99c4287039acf963161c8465aadc0a86569b5",
+      "session": 1,
+      "route": "Local room RTC",
+      "mode": "Delay",
+      "settings": {
+        "challenge": true,
+        "keepBullets": true,
+        "automaticDelay": false,
+        "difficulty": 2
+      },
+      "players": [
+        2160,
+        2160,
+        2160
+      ],
+      "viewerPausedAt": 697,
+      "viewerSeek": 397,
+      "viewerLiveAt": 1520,
+      "spectatorArchiveBytes": 72605,
+      "viewerReturned": true,
+      "playersAdvancedAfterViewerExit": [
+        240,
+        240,
+        240
+      ],
+      "playerReturnAfterPeerExit": true,
+      "exitCodes": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "timing": [
+        {
+          "role": "seat1",
+          "stages": [
+            1
+          ],
+          "samplesByPhase": {
+            "active": 2294,
+            "menu": 74,
+            "loading": 180,
+            "suspended": 0,
+            "pauseHistory": 0
+          },
+          "activeAtOrAboveBudget": 0,
+          "activeLongestConsecutiveOverBudget": 0,
+          "activeP99Ms": 6.984,
+          "activeMaxMs": 12.57,
+          "activeCorrectionTicks": 0,
+          "simulationFramesPerSecond": 60.0,
+          "activeOverBudget": []
+        },
+        {
+          "role": "seat2",
+          "stages": [
+            1
+          ],
+          "samplesByPhase": {
+            "active": 2295,
+            "menu": 152,
+            "loading": 180,
+            "suspended": 0,
+            "pauseHistory": 0
+          },
+          "activeAtOrAboveBudget": 1,
+          "activeLongestConsecutiveOverBudget": 1,
+          "activeP99Ms": 5.582,
+          "activeMaxMs": 25.525,
+          "activeCorrectionTicks": 0,
+          "simulationFramesPerSecond": 60.0,
+          "activeOverBudget": [
+            {
+              "frame": 14,
+              "workMs": 25.525,
+              "ticks": 1,
+              "eventsMs": 0.006,
+              "networkMs": 0.135,
+              "presentMs": 24.638,
+              "audioMs": 0.006,
+              "unaccountedMs": 0.741
+            }
+          ]
+        },
+        {
+          "role": "seat3",
+          "stages": [
+            1
+          ],
+          "samplesByPhase": {
+            "active": 2292,
+            "menu": 1,
+            "loading": 180,
+            "suspended": 0,
+            "pauseHistory": 0
+          },
+          "activeAtOrAboveBudget": 0,
+          "activeLongestConsecutiveOverBudget": 0,
+          "activeP99Ms": 6.289,
+          "activeMaxMs": 13.478,
+          "activeCorrectionTicks": 0,
+          "simulationFramesPerSecond": 60.0,
+          "activeOverBudget": []
+        },
+        {
+          "role": "spectator",
+          "stages": [
+            1
+          ],
+          "samplesByPhase": {
+            "active": 787,
+            "menu": 188,
+            "loading": 180,
+            "suspended": 0,
+            "pauseHistory": 281
+          },
+          "activeAtOrAboveBudget": 6,
+          "activeLongestConsecutiveOverBudget": 6,
+          "activeP99Ms": 6.085,
+          "activeMaxMs": 171.135,
+          "activeCorrectionTicks": 0,
+          "activeOverBudget": [
+            {
+              "frame": 0,
+              "workMs": 102.743,
+              "ticks": 4,
+              "eventsMs": 0.005,
+              "networkMs": 0.008,
+              "presentMs": 97.838,
+              "audioMs": 0.146,
+              "unaccountedMs": 4.746
+            },
+            {
+              "frame": 0,
+              "workMs": 171.135,
+              "ticks": 4,
+              "eventsMs": 0.008,
+              "networkMs": 0.01,
+              "presentMs": 166.256,
+              "audioMs": 0.111,
+              "unaccountedMs": 4.749
+            },
+            {
+              "frame": 0,
+              "workMs": 113.962,
+              "ticks": 4,
+              "eventsMs": 0.005,
+              "networkMs": 0.008,
+              "presentMs": 109.906,
+              "audioMs": 0.089,
+              "unaccountedMs": 3.954
+            },
+            {
+              "frame": 0,
+              "workMs": 51.719,
+              "ticks": 4,
+              "eventsMs": 0.006,
+              "networkMs": 0.009,
+              "presentMs": 47.192,
+              "audioMs": 0.067,
+              "unaccountedMs": 4.444
+            },
+            {
+              "frame": 0,
+              "workMs": 19.976,
+              "ticks": 4,
+              "eventsMs": 0.005,
+              "networkMs": 0.011,
+              "presentMs": 16.74,
+              "audioMs": 0.027,
+              "unaccountedMs": 3.193
+            },
+            {
+              "frame": 0,
+              "workMs": 19.258,
+              "ticks": 2,
+              "eventsMs": 0.004,
+              "networkMs": 0.004,
+              "presentMs": 17.34,
+              "audioMs": 0.036,
+              "unaccountedMs": 1.874
+            }
+          ]
+        }
+      ],
+      "spectatorArchive": {
+        "frames": 1982,
+        "chapters": 1,
+        "playerCount": 3,
+        "difficulty": 2,
+        "challenge": true,
+        "keepBullets": true,
+        "mode": 1,
+        "delay": 2
+      }
+    },
+    "three-seat-2": {
+      "candidateSha256": "a42db8524d8f354695ac006d63f99c4287039acf963161c8465aadc0a86569b5",
+      "session": 1,
+      "route": "Local room RTC",
+      "mode": "Delay",
+      "settings": {
+        "challenge": true,
+        "keepBullets": true,
+        "automaticDelay": false,
+        "difficulty": 2
+      },
+      "players": [
+        2280,
+        2280,
+        2280
+      ],
+      "viewerPausedAt": 711,
+      "viewerSeek": 411,
+      "viewerLiveAt": 1561,
+      "spectatorArchiveBytes": 74549,
+      "viewerReturned": true,
+      "playersAdvancedAfterViewerExit": [
+        240,
+        240,
+        240
+      ],
+      "playerReturnAfterPeerExit": true,
+      "exitCodes": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "timing": [
+        {
+          "role": "seat1",
+          "stages": [
+            1
+          ],
+          "samplesByPhase": {
+            "active": 2401,
+            "menu": 58,
+            "loading": 175,
+            "suspended": 0,
+            "pauseHistory": 0
+          },
+          "activeAtOrAboveBudget": 2,
+          "activeLongestConsecutiveOverBudget": 1,
+          "activeP99Ms": 4.427,
+          "activeMaxMs": 22.089,
+          "activeCorrectionTicks": 0,
+          "simulationFramesPerSecond": 60.0,
+          "activeOverBudget": [
+            {
+              "frame": 1493,
+              "workMs": 18.582,
+              "ticks": 1,
+              "eventsMs": 0.038,
+              "networkMs": 0.154,
+              "presentMs": 16.745,
+              "audioMs": 0.027,
+              "unaccountedMs": 1.618
+            },
+            {
+              "frame": 1498,
+              "workMs": 22.089,
+              "ticks": 1,
+              "eventsMs": 0.014,
+              "networkMs": 0.515,
+              "presentMs": 19.283,
+              "audioMs": 0.117,
+              "unaccountedMs": 2.159
+            }
+          ]
+        },
+        {
+          "role": "seat2",
+          "stages": [
+            1
+          ],
+          "samplesByPhase": {
+            "active": 2401,
+            "menu": 130,
+            "loading": 175,
+            "suspended": 0,
+            "pauseHistory": 0
+          },
+          "activeAtOrAboveBudget": 1,
+          "activeLongestConsecutiveOverBudget": 1,
+          "activeP99Ms": 4.524,
+          "activeMaxMs": 20.486,
+          "activeCorrectionTicks": 0,
+          "simulationFramesPerSecond": 59.98,
+          "activeOverBudget": [
+            {
+              "frame": 1501,
+              "workMs": 20.486,
+              "ticks": 1,
+              "eventsMs": 0.006,
+              "networkMs": 0.1,
+              "presentMs": 17.494,
+              "audioMs": 0.242,
+              "unaccountedMs": 2.644
+            }
+          ]
+        },
+        {
+          "role": "seat3",
+          "stages": [
+            1
+          ],
+          "samplesByPhase": {
+            "active": 2399,
+            "menu": 1,
+            "loading": 175,
+            "suspended": 0,
+            "pauseHistory": 0
+          },
+          "activeAtOrAboveBudget": 1,
+          "activeLongestConsecutiveOverBudget": 1,
+          "activeP99Ms": 3.661,
+          "activeMaxMs": 41.032,
+          "activeCorrectionTicks": 0,
+          "simulationFramesPerSecond": 60.03,
+          "activeOverBudget": [
+            {
+              "frame": 1501,
+              "workMs": 41.032,
+              "ticks": 1,
+              "eventsMs": 0.005,
+              "networkMs": 0.103,
+              "presentMs": 36.562,
+              "audioMs": 0.268,
+              "unaccountedMs": 4.095
+            }
+          ]
+        },
+        {
+          "role": "spectator",
+          "stages": [
+            1
+          ],
+          "samplesByPhase": {
+            "active": 813,
+            "menu": 228,
+            "loading": 180,
+            "suspended": 0,
+            "pauseHistory": 311
+          },
+          "activeAtOrAboveBudget": 5,
+          "activeLongestConsecutiveOverBudget": 5,
+          "activeP99Ms": 6.778,
+          "activeMaxMs": 188.83,
+          "activeCorrectionTicks": 0,
+          "activeOverBudget": [
+            {
+              "frame": 0,
+              "workMs": 148.631,
+              "ticks": 4,
+              "eventsMs": 0.004,
+              "networkMs": 0.006,
+              "presentMs": 145.858,
+              "audioMs": 0.123,
+              "unaccountedMs": 2.64
+            },
+            {
+              "frame": 0,
+              "workMs": 188.83,
+              "ticks": 4,
+              "eventsMs": 0.005,
+              "networkMs": 0.014,
+              "presentMs": 185.673,
+              "audioMs": 0.116,
+              "unaccountedMs": 3.022
+            },
+            {
+              "frame": 0,
+              "workMs": 51.361,
+              "ticks": 4,
+              "eventsMs": 0.006,
+              "networkMs": 0.009,
+              "presentMs": 48.357,
+              "audioMs": 0.081,
+              "unaccountedMs": 2.909
+            },
+            {
+              "frame": 0,
+              "workMs": 19.143,
+              "ticks": 4,
+              "eventsMs": 0.008,
+              "networkMs": 0.009,
+              "presentMs": 16.108,
+              "audioMs": 0.038,
+              "unaccountedMs": 2.98
+            },
+            {
+              "frame": 0,
+              "workMs": 20.993,
+              "ticks": 2,
+              "eventsMs": 0.006,
+              "networkMs": 0.005,
+              "presentMs": 19.5,
+              "audioMs": 0.036,
+              "unaccountedMs": 1.444
+            }
+          ]
+        }
+      ],
+      "spectatorArchive": {
+        "frames": 2036,
+        "chapters": 1,
+        "playerCount": 3,
+        "difficulty": 2,
+        "challenge": true,
+        "keepBullets": true,
+        "mode": 1,
+        "delay": 2
+      }
+    }
+  },
+  "firstThreeSeatStallChecks": {
+    "frameRange": [
+      1,
+      240
+    ],
+    "seedMatchesFirstRun": true,
+    "runs": [
+      {
+        "mode": "Delay",
+        "seed": 3301,
+        "exitCodes": [
+          0,
+          0,
+          0
+        ],
+        "seats": [
+          {
+            "activeSamples": 239,
+            "activeAtOrAboveBudget": 0,
+            "peakFrame": 149,
+            "peakMs": 5.12
+          },
+          {
+            "activeSamples": 240,
+            "activeAtOrAboveBudget": 0,
+            "peakFrame": 43,
+            "peakMs": 4.57
+          },
+          {
+            "activeSamples": 239,
+            "activeAtOrAboveBudget": 0,
+            "peakFrame": 164,
+            "peakMs": 4.719
+          }
+        ]
+      },
+      {
+        "mode": "Delay",
+        "seed": 3301,
+        "exitCodes": [
+          0,
+          0,
+          0
+        ],
+        "seats": [
+          {
+            "activeSamples": 239,
+            "activeAtOrAboveBudget": 0,
+            "peakFrame": 3,
+            "peakMs": 5.464
+          },
+          {
+            "activeSamples": 240,
+            "activeAtOrAboveBudget": 0,
+            "peakFrame": 12,
+            "peakMs": 7.987
+          },
+          {
+            "activeSamples": 239,
+            "activeAtOrAboveBudget": 0,
+            "peakFrame": 108,
+            "peakMs": 5.84
+          }
+        ]
+      },
+      {
+        "mode": "Delay",
+        "seed": 3301,
+        "exitCodes": [
+          0,
+          0,
+          0
+        ],
+        "seats": [
+          {
+            "activeSamples": 239,
+            "activeAtOrAboveBudget": 0,
+            "peakFrame": 146,
+            "peakMs": 5.173
+          },
+          {
+            "activeSamples": 239,
+            "activeAtOrAboveBudget": 0,
+            "peakFrame": 15,
+            "peakMs": 7.848
+          },
+          {
+            "activeSamples": 239,
+            "activeAtOrAboveBudget": 0,
+            "peakFrame": 118,
+            "peakMs": 5.144
+          }
+        ]
+      },
+      {
+        "mode": "Delay",
+        "seed": 3301,
+        "exitCodes": [
+          0,
+          0,
+          0
+        ],
+        "seats": [
+          {
+            "activeSamples": 239,
+            "activeAtOrAboveBudget": 2,
+            "peakFrame": 11,
+            "peakMs": 23.866
+          },
+          {
+            "activeSamples": 240,
+            "activeAtOrAboveBudget": 1,
+            "peakFrame": 16,
+            "peakMs": 20.072
+          },
+          {
+            "activeSamples": 239,
+            "activeAtOrAboveBudget": 0,
+            "peakFrame": 216,
+            "peakMs": 9.768
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -34,7 +34,9 @@ struct ItemState {
 #if PORT_TITLE != 14 && PORT_TITLE != 16
 static_assert(sizeof(ItemState)==0x478+kAnmVmExtensionBytes);
 #endif
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(offsetof(ItemState,state)==0x464+kAnmVmExtensionBytes);
+#endif
 struct ItemBounds {float left=1,top=1,right=-1,bottom=-1;bool contains(Vec3 p)const noexcept{return left<=p.x&&top<=p.y&&p.x<=right&&p.y<=bottom;}};
 struct ItemPlayer {
     Vec3 position{0,400,0};i32 state=1;float attraction_speed=8;

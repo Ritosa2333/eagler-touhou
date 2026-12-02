@@ -28,7 +28,7 @@ void PlayerShots::draw(bool impact,const Vec2& offset){
         TH08_AUDIT_SCOPE(PlayerShot,&source,source.timer.current,u32(source.state));
         if(presentation::active){const auto& before=presentation_previous[i];const float dx=source.position.x-before.position.x,dy=source.position.y-before.position.y;if(before.active&&before.state==source.state&&before.kind==source.kind&&source.timer.current>=before.age&&dx*dx+dy*dy<16384.0f){shot->position=lerp_position(before.position,source.position);shot->angle=lerp_angle(before.angle,source.angle);before.visual.apply(shot->animation,shot->animation,presentation::world_alpha);
             if(presentation::render_only&&source.draw==ShotDraw::Laser)for(u32 n=0;n<32;++n)
-                if(before.history[n].x>=-900&&source.history[n].x>=-900&&presentation::VisualSample::near(before.history[n],source.history[n]))shot->history[n]=lerp_position(before.history[n],source.history[n]);
+                if(before.history[n].x>=-900&&source.history[n].x>=-900&&presentation::VisualSample::close_position(before.history[n],source.history[n]))shot->history[n]=lerp_position(before.history[n],source.history[n]);
         }}
         if(shot->animation.type){shot->animation.rotation.z=shot->angle;shot->animation.updateRotation=true;}
         shot->animation.pos={Scalar::add(offset.x,shot->position.x),Scalar::add(offset.y,shot->position.y),impact?.2f:.4f};

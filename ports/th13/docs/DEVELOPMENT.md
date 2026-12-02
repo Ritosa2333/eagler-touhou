@@ -3,15 +3,50 @@
 ## 总体架构
 
 - **行为还原**：原版 th13.exe（v1.00c）经 Ghidra headless 反编译导出函数候选与调用图；还原后的 C++ 落在 `web/cpp/game/`，按子系统推进（RNG → 帧循环 → ANM VM → ECL VM → 敌/弹/道具 → 自机 → 神灵/灵界系统）。
-- **双目标同源**：同一份 C++ 编译两次——
+- **同源构建**覆盖三个运行入口。
   1. 网页运行时：Emscripten + SDL3（`portable/build.mjs` → `web/artifacts/sdl3/`）；
   2. WASI 无头 harness：wasi-sdk（`portable/build-harness.mjs` → `web/artifacts/wasi/`），供 oracle 对照与 CI。
+  3. Windows 与 Linux 普通版通过 CMake 构建原生 SDL3 入口，使用相同的 C++ 游戏层、资源装载与 GLES 渲染。
 - **Oracle 对照**：Unicorn 无头模拟原版 EXE（桩掉 Win32/D3D），以录像驱动逐帧导出状态池，与 harness 输出逐字段比对，首个分歧即回归定位点。原版二进制与 oracle 轨迹只在开发期使用，不进网页构建。
 - **地址锚点**：`web/cpp/rebuild/AddressMap.hpp` 登记每个子系统的原版入口，供 oracle 与回归脚本引用。
 
+## Windows 原生构建
+
+需要 CMake 3.27 及以上、SDL3 3.2 及以上、SDL3_ttf 和同架构 GLES 3 SDK。Windows x64 已用 MinGW-w64 UCRT64、SDL 3.4.12、SDL_ttf 3.2.2 和 ANGLE D3D11 验证。GLES 复用 CMake 的 `OpenGL::GLES3` 包目标。`TH13_GLES_ROOT` 可继续指定含 `include/` 和 `lib/<architecture>/` 的 SDK，架构由实际编译器识别。
+
+```powershell
+cmake -S ports/th13 -B C:/build/th13 -G Ninja -DCMAKE_BUILD_TYPE=Release `
+  -DCMAKE_PREFIX_PATH=C:/sdk/sdl3 -DTH13_GLES_ROOT=C:/sdk/gles
+cmake --build C:/build/th13
+```
+
+按[Windows 运行目录](../../../docs/adaptation/build.md#windows-运行目录)配置 `EAGLER_NATIVE_GLES_RUNTIME_DIR` 并安装 `NativeRuntime` 组件，得到带匹配动态库的程序目录。入口在 SDL 初始化前选择已链接的 GLES 驱动。
+
+在数据目录中用 `thdat -x13` 解包自有日版 v1.00c 的 `th13.dat`，并放入原版 `thbgm.dat`。普通游玩默认每秒推进 60 次。存档目录里的 `replay/` 在标题装入，亦可从游戏中选择或拖入录像。
+
+```powershell
+& C:/build/th13/th13.exe --data-dir C:/games/th13/assets --save-dir C:/saves/th13
+& C:/build/th13/th13.exe --data-dir C:/games/th13/assets --save-dir C:/saves/th13 `
+  --replay C:/replays/th13_01.rpy --uncapped --frame-times C:/reports/th13.csv
+```
+
+可用 `--font` 指定 MS Gothic 字体。全速回放沿用标题的录像启动入口，逐关检查输入数，记录结算分数与帧耗时。[Windows 实测](../../../archive/th13-windows-native-20261128/README.md)
+
+## Linux 原生构建
+
+安装 SDL3、SDL3_ttf 与 GLES 3 开发包后，从同一 CMake 入口构建。原生两端读取原版 PCM `thbgm.dat`，Web 和 WASI 沿用既有 OGG 路径。
+
+```sh
+cmake -S ports/th13 -B /tmp/th13-build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build /tmp/th13-build
+/tmp/th13-build/th13 --data-dir /games/th13/assets --save-dir /games/th13/save --font /fonts/msgothic.ttc
+```
+
+Linux x64 已用 GCC 14、SDL 3.2.10、SDL_ttf 3.2.2 和 Mesa llvmpipe 播完真实 demo2，逐帧关卡、游标和分数与 Windows 移植版一致。离屏软件渲染用于行为对照，硬件显示和音频另行验收。[跨平台记录](../../../archive/native-platform-audit-20261130/README.md#th13-原生平台接入)
+
 ## 统一容器环境
 
-全工作流在标准容器内进行（本地 podman 与 GitHub Actions 共用本目录 `container/Dockerfile`，多阶段：base → tools → dev → ci / shot）。Emscripten 端口缓存经 `EM_CACHE` 落工作区卷（`.cache/emscripten`），跨容器运行复用。
+网页和 WASI 的工作流在标准容器内进行（本地 podman 与 GitHub Actions 共用本目录 `container/Dockerfile`，多阶段：base → tools → dev → ci / shot）。Emscripten 端口缓存经 `EM_CACHE` 落工作区卷（`.cache/emscripten`），跨容器运行复用。
 
 仓库内自带 Dockerfile，克隆 monorepo 后即可直接使用（无需外部包装）：
 

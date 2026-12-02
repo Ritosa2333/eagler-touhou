@@ -49,6 +49,7 @@ struct EnemyState {
     const char* check_interrupts(EnemyPhaseState&)noexcept;
 };
 struct Enemy {EclOwner script;EnemyState state;};
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(offsetof(Enemy,state)==0x103c);
 static_assert(offsetof(EnemyState,integers)==0x124);
 static_assert(offsetof(EnemyState,lifetime)==0x154);
@@ -63,6 +64,7 @@ static_assert(offsetof(EnemyState,flags)==0x1580);
 static_assert(offsetof(EnemyState,script_owner)==0x1614);
 static_assert(sizeof(EnemyState)==0x163c);
 static_assert(sizeof(Enemy)==0x2678);
+#endif
 struct EnemyEnvironment {
     Rng random;float rate=1;Vec3 player_position,camera_delta;
     i32 rank=0,difficulty=0,character=0,subtype=0,shared_integers[3]{},enemy_count=0;

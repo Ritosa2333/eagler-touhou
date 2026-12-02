@@ -230,7 +230,7 @@ void deformation_history(){
     // Keep BOTH frames and their geometry leases until the entire Undo completes.
     undo(f,j,*frame20);same(f,before,"one UndoTo crosses both frames exactly");
     check(f.stage.mesh==original,"original deformation raw pointer recovered");
-    check(f.manager.find(first_ids[0])->reserved_418==u32(reinterpret_cast<uintptr_t>(original)),"restored callback points at original physical owner");
+    check(f.manager.find(first_ids[0])->reserved_418==reinterpret_cast<std::uintptr_t>(original),"restored callback points at original physical owner");
     frame21.reset();frame20.reset();
     auto replay=begin(f,j,20);check(f.stage.stage_deformation(1),"replay deformation creation");
     check(f.stage.mesh==second,"new logical Stage deformation reuses same physical owner");

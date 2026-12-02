@@ -1,6 +1,6 @@
 #pragma once
 
-#include "PeerTransport.hpp"
+#include <eagler/netplay/PeerTransport.hpp>
 
 #include <rtc/peerconnection.hpp>
 
@@ -10,8 +10,8 @@
 
 namespace Netplay
 {
-// Each game supplies its channel tag and uses its room signaling to exchange
-// descriptions and candidates. The transport owns ICE and both data lanes.
+// SDK transport used by native room signaling and adaptive routes. Games use
+// NativeRoomTransport or NativeStagePeerTransport through PeerTransport.
 class NativePeerTransport final : public PeerTransport
 {
 public:

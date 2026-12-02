@@ -7,7 +7,7 @@ namespace th08 {
 struct MidiChannel {u8 keys[16]{},instrument=0,bank=0,pan=0,reverb=0,chorus=0,volume=0,modified_volume=0;};
 static_assert(sizeof(MidiChannel)==23);
 struct MidiTrackState {i32 playing=0,next=0;u32 length=0;u8 opcode=0,padding[3]{};u8* data=nullptr;u8* cursor=nullptr;u8* loop=nullptr;u32 loop_tick=0;};
-static_assert(sizeof(MidiTrackState)==32);
+static_assert(sizeof(void*)!=4||sizeof(MidiTrackState)==32);
 struct MidiDeviceSink {
     virtual ~MidiDeviceSink()=default;
     virtual void open()=0;virtual void close()=0;

@@ -28,7 +28,7 @@ u16 short_word(const u8* p){u16 v;std::memcpy(&v,p,2);return v;}
 float volume(i32 db){return std::pow(10.f,float(db)/2000.f);}
 class MixerLock {
 public:
-#ifdef _WIN32
+#ifndef __EMSCRIPTEN__
     explicit MixerLock(SDL_AudioStream* stream):stream_(stream&&SDL_LockAudioStream(stream)?stream:nullptr){}
     ~MixerLock(){if(stream_)SDL_UnlockAudioStream(stream_);}
 #else
@@ -37,11 +37,11 @@ public:
     MixerLock(const MixerLock&)=delete;
     MixerLock& operator=(const MixerLock&)=delete;
 private:
-#ifdef _WIN32
+#ifndef __EMSCRIPTEN__
     SDL_AudioStream* stream_;
 #endif
 };
-#ifdef _WIN32
+#ifndef __EMSCRIPTEN__
 bool read_packed_music(const u8* format, std::vector<u8>& wave){
     const auto start=word(format+16), length=word(format+28);
     if(start<8||!length||length>128*1024*1024||short_word(format+32)!=1)return false;
@@ -67,7 +67,7 @@ bool read_packed_music(const u8* format, std::vector<u8>& wave){
 struct AudioDevice::Impl {
     struct Voice {
         ma_decoder decoder{};ma_sound sound{};bool decoded=false,attached=false;
-#ifdef _WIN32
+#ifndef __EMSCRIPTEN__
         std::vector<u8> music_bytes;
 #endif
         void detach(){if(attached){ma_sound_uninit(&sound);attached=false;}}
@@ -75,13 +75,13 @@ struct AudioDevice::Impl {
     };
     static constexpr i32 MixFrames=512,FrameBytes=2*sizeof(float);
     ma_engine engine{};SDL_AudioStream* stream=nullptr;bool engine_ready=false,ready=false,suspended=false,music_paused=false;
-#ifndef _WIN32
+#ifdef __EMSCRIPTEN__
     bool refill=true;
 #endif
     std::array<std::unique_ptr<Voice>,54> sounds;std::array<std::vector<u8>,39> samples;std::unique_ptr<Voice> music;
     std::vector<u8> formats;i32 track=-1,fade=0,fade_total=0;mutable u32 stats[8]{};
     u32 pcmChunks=0,pcmFrames=0,pcmError=0;
-#ifdef _WIN32
+#ifndef __EMSCRIPTEN__
     bool room_music_audible = false;
     static void SDLCALL fill(void* userdata,SDL_AudioStream*,int additionalBytes,int){
         // SDL holds the stream lock and calls this on the device thread.
@@ -151,7 +151,7 @@ bool AudioDevice::initialize(ResourceReader& resources){
         effects.buffers[n]=n+1;a.sounds[n]=std::move(voice);
     }
     if(!resources.read("thbgm.fmt",a.formats)){error="Missing TH09 music layout";return false;}
-#ifdef _WIN32
+#ifndef __EMSCRIPTEN__
     if(!SDL_SetAudioStreamGetCallback(a.stream,Impl::fill,&a)){error=SDL_GetError();return false;}
 #endif
     a.ready=true;
@@ -201,7 +201,7 @@ bool AudioDevice::music(i32 track){
     if(!align||!rate||!channels||intro>=total){error="Invalid music loop";return false;}
     auto config=ma_decoder_config_init(ma_format_f32,channels,rate);
     auto decoded=MA_ERROR;
-#ifdef _WIN32
+#ifndef __EMSCRIPTEN__
     const auto loose=std::string("music/")+filename;
     if(read_file(path.c_str(),next->music_bytes))
         decoded=ma_decoder_init_memory(next->music_bytes.data(),next->music_bytes.size(),&config,&next->decoder);
@@ -237,12 +237,12 @@ void AudioDevice::refresh_volume(){
     auto& a=*impl;
     const MixerLock lock(a.stream);
     bool audible=music_enabled;
-#ifdef _WIN32
+#ifndef __EMSCRIPTEN__
     audible=audible&&!a.room_music_audible;
 #endif
     if(a.music)ma_sound_set_volume(&a.music->sound,audible?volume(SoundEffects::adjusted_volume(a.fade?a.fade*5000/a.fade_total-5000:0,music_volume,true)):0.f);
 }
-#ifdef _WIN32
+#ifndef __EMSCRIPTEN__
 void AudioDevice::set_room_music_audible(bool audible){
     if(impl->room_music_audible==audible)return;
     impl->room_music_audible=audible;
@@ -251,7 +251,7 @@ void AudioDevice::set_room_music_audible(bool audible){
 #endif
 void AudioDevice::update(){TH09_PERF_SCOPE(update_cost,AudioUpdate);auto& a=*impl;const MixerLock lock(a.stream);effects.process();if(a.music&&a.fade&&!a.music_paused){--a.fade;if(!a.fade)ma_sound_stop(&a.music->sound);}refresh_volume();}
 void AudioDevice::pump(){
-#ifndef _WIN32
+#ifdef __EMSCRIPTEN__
     TH09_PERF_SCOPE(pump_cost,AudioPump);
     TH09_PERF_GAUGE(QueueFramesBefore,-1);TH09_PERF_GAUGE(QueueFramesAfterEstimate,-1);TH09_PERF_GAUGE(LastPumpChunks,0);
     auto& a=*impl;if(!a.ready||!a.stream||a.suspended)return;i32 queued=std::max(0,SDL_GetAudioStreamQueued(a.stream))/8;

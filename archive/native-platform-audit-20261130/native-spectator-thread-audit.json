@@ -1,0 +1,36 @@
+{
+  "scope": "Current source audit before enabling background spectator sends on additional native callers",
+  "default": "Direct",
+  "explicitBackgroundCallers": [
+    "th14-mp"
+  ],
+  "defaultCallers": [
+    "th08-mp",
+    "th10-mp",
+    "th11-mp",
+    "th12-mp",
+    "th13-mp",
+    "th15-mp",
+    "th17-mp"
+  ],
+  "nativeQueueCompletionQuery": "NativeStagePeerTransport::HasPendingSpectatorReplay includes sender queue occupancy",
+  "existingCompletionUsers": [
+    "th12-mp SpectatorUploadPending",
+    "th14-mp room_status uploading",
+    "th15-mp UploadPending",
+    "th17-mp room status and exiting frame"
+  ],
+  "migrationCondition": "Caller completion checks must include the sender queue before close or relay release. th13 SpectatorsSettled currently checks publication flags and is used before ReleaseRelayPresence.",
+  "sourceSha256": {
+    "common/include/eagler/netplay/NativeStagePeerTransport.hpp": "9021ec71c8b5032aaeea213aa1532c433bc93e35093ef2a746ec5c9c5d47ddb2",
+    "common/src/netplay/NativeStagePeerTransport.cpp": "8f63b19365262e2843537ff8d9a4112d960f6170d50589b8f8f8144371049cb6",
+    "ports/th08-mp/web/cpp/multiplayer/NetworkConnection.hpp": "b093cf602229c6a369e542ac1c9fdf8ffbc929eb815640c308f414fd0cc86025",
+    "ports/th10-mp/web/cpp/multiplayer/NetplayRuntime.hpp": "e3b02d193ed3477717ca42706852ef9a6ba3796459e0a3e097a73861760ac2a9",
+    "ports/th11-mp/web/cpp/multiplayer/NetplayRuntime.hpp": "349b90b2eea11e0c0b11836f787b6ca53294a33a4e7c5069913ad09abdc1bc79",
+    "ports/th12-mp/src/multiplayer/NetplayRuntime.hpp": "a1da21d8cced89dc2932972ca20810ef8ab912cf786be97aabe6596090d41752",
+    "ports/th13-mp/web/cpp/multiplayer/NetplayRuntime.hpp": "6c5238ef3081f756f1fe9c9bb49ad56246f5fb0d2e7852307fbabc7a03a984ab",
+    "ports/th14-mp/runtimes/th12/th12_web/cpp/multiplayer/RoomTh14.hpp": "16f10adb4f4f8b17c281effdc74eb4dda0cfdb956a0624713578861be8331449",
+    "ports/th15-mp/web/cpp/multiplayer/NetplayRuntime.hpp": "f338bc7d886ea1506ffee83f965dbae06186c73df4ec4c436aa48cecd3f727d5",
+    "ports/th17-mp/web/cpp/sdl/BrowserRuntime.cpp": "0b3dba301f4f986189cad534026426219f91a49da5de67164c83f4288dd09733"
+  }
+}

@@ -6,7 +6,18 @@
 #endif
 #define MA_NO_ENCODING
 #define MA_NO_THREADING
+#if defined(_WIN32) && !defined(__EMSCRIPTEN__)
+#include <cstdint>
+// stb_vorbis changes this macro internally; Windows headers need its original value.
+#pragma push_macro("__forceinline")
+#endif
 #include "../../../portable/sdl/third_party/stb_vorbis.h"
+#if defined(_WIN32) && !defined(__EMSCRIPTEN__)
+#pragma pop_macro("__forceinline")
+#endif
+#undef L
+#undef C
+#undef R
 #define MINIAUDIO_IMPLEMENTATION
 #include "../../../portable/sdl/third_party/miniaudio.h"
 #include "AudioDevice.hpp"
@@ -92,6 +103,7 @@ struct AudioDevice::Impl {
         MusicTime time;
         Balance balance;bool use_balance=false;
         std::shared_ptr<MusicPcm> cached_pcm;
+        Th14MusicFile music_file;
         std::unique_ptr<Th14MusicStream> music_stream;
 #endif
         ma_decoder decoder{};ma_sound sound{};bool decoded=false,attached=false;~Voice(){if(attached)ma_sound_uninit(&sound);
@@ -248,9 +260,10 @@ bool AudioDevice::consume_initial_music_request(bool native_direct_sound){
         const u32 bytes=word(format+20),total=word(format+28);
         if(!align||!rate||!channels||bits!=16||bytes%align||bytes!=total){error="Unsupported initial music PCM layout";return Result::Failed;}
         std::string stem=request.file;const auto dot=stem.find_last_of('.');if(dot!=std::string::npos)stem.erase(dot);
-        auto path=std::string("/music/")+stem+".ogg";
+        auto path=runtime::asset_path(std::string("music/")+stem+".ogg");
         ma_decoder decoder{};const auto config=ma_decoder_config_init(ma_format_s16,channels,rate);
-        if(open_th14_music(path,config,decoder)!=MA_SUCCESS){error="Unable to preload "+path;return Result::Failed;}
+        Th14MusicFile music_file;
+        if(music_file.open_track(path,config,decoder)!=MA_SUCCESS){error="Unable to preload "+path;return Result::Failed;}
         auto pcm=std::make_shared<Impl::MusicPcm>();pcm->filename=request.file;pcm->format=format;pcm->wave.resize(44+bytes);
         ma_uint64 length=0,read=0;const bool ok=ma_decoder_get_length_in_pcm_frames(&decoder,&length)==MA_SUCCESS&&length==total/align&&
             ma_decoder_read_pcm_frames(&decoder,pcm->wave.data()+44,bytes/align,&read)==MA_SUCCESS&&read==bytes/align;
@@ -299,13 +312,13 @@ bool AudioDevice::music(i32 track){
 #endif
         ma_sound_set_volume(&a.music->sound,music_enabled?volume(SoundEffects::adjusted_volume(0,music_volume,true)):0.f);ma_sound_start(&a.music->sound);return true;}
     auto next=std::make_unique<Impl::Voice>();
-    auto path=std::string("/music/")+stem+".ogg";
+    auto path=runtime::asset_path(std::string("music/")+stem+".ogg");
     const u32 rate=word(format+36),align=short_word(format+44),channels=short_word(format+34),total=word(format+28),intro=word(format+24);
     if(!align||!rate||!channels||intro>=total){error="Invalid music loop";return false;}
     auto config=ma_decoder_config_init(ma_format_f32,channels,rate);
 #if PORT_TITLE == 14
     next->cached_pcm=std::move(cached_music);
-    const auto decoded=next->cached_pcm?ma_decoder_init_memory(next->cached_pcm->wave.data(),next->cached_pcm->wave.size(),&config,&next->decoder):open_th14_music(path,config,next->decoder);
+    const auto decoded=next->cached_pcm?ma_decoder_init_memory(next->cached_pcm->wave.data(),next->cached_pcm->wave.size(),&config,&next->decoder):next->music_file.open_track(path,config,next->decoder);
     if(decoded!=MA_SUCCESS){error="Unable to decode "+path;return false;}next->decoded=true;
     if(next->cached_pcm)++a.preload_cache_hits;
 #else

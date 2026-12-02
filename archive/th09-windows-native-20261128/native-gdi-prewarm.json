@@ -1,0 +1,200 @@
+{
+  "workBudgetNs": 16670000,
+  "platform": "Windows x64 UCRT, SDL 3 and the original Japanese GDI font path",
+  "win32PrewarmDiagnosticSha256": "628f513fdfb87208e49a7e11fc7bd55ad1e5f6595fe03facbcb99d3261f0943f",
+  "pacedProductionObjectsSha256": "a6850cf524f2826a96b50b67ae990da0d0630da6701563fd6ed82dec609b06ad",
+  "pairedReplays": {
+    "demorpy0": {
+      "firstActiveGdiCursor": 1521,
+      "matchingRasterDigests": 25,
+      "matchedReplayTicks": 7996,
+      "diagnostic": {
+        "loadingGdiMs": 2.1786,
+        "coldFirstGdiMs": 31.9376,
+        "warmFirstGdiMs": 6.4697,
+        "coldFirstGdiFrameMs": 37.5496,
+        "warmFirstGdiFrameMs": 9.0779
+      },
+      "pacedProduction": {
+        "coldFirstGdiFrameMs": 29.8299,
+        "warmFirstGdiFrameMs": 12.9553,
+        "cold": {
+          "activeFrames": 7995,
+          "workP99Ms": 4.2866,
+          "overBudget": 4
+        },
+        "warm": {
+          "activeFrames": 7995,
+          "workP99Ms": 3.6683,
+          "overBudget": 0
+        }
+      }
+    },
+    "demorpy1": {
+      "firstActiveGdiCursor": 2001,
+      "matchingRasterDigests": 24,
+      "matchedReplayTicks": 8006,
+      "diagnostic": {
+        "loadingGdiMs": 1.8671,
+        "coldFirstGdiMs": 21.0062,
+        "warmFirstGdiMs": 5.963,
+        "coldFirstGdiFrameMs": 32.5653,
+        "warmFirstGdiFrameMs": 8.4454
+      },
+      "pacedProduction": {
+        "coldFirstGdiFrameMs": 39.8981,
+        "warmFirstGdiFrameMs": 6.2988,
+        "cold": {
+          "activeFrames": 8005,
+          "workP99Ms": 4.565,
+          "overBudget": 6
+        },
+        "warm": {
+          "activeFrames": 8005,
+          "workP99Ms": 6.4282,
+          "overBudget": 1
+        }
+      }
+    }
+  },
+  "productionWebRtcRoom": {
+    "candidateSha256": "e1aabc73a3891741f0611a4b9bd792e816d79d8a605d2311bfc6a48fd315f7d9",
+    "run": 1,
+    "viewed": 180,
+    "lastViewed": 180,
+    "shared": [
+      [
+        0,
+        "1496908015"
+      ],
+      [
+        60,
+        "1050949083"
+      ],
+      [
+        120,
+        "1050949083"
+      ],
+      [
+        180,
+        "2224232969"
+      ],
+      [
+        240,
+        "2224232969"
+      ],
+      [
+        300,
+        "2224232969"
+      ],
+      [
+        360,
+        "2224232969"
+      ],
+      [
+        420,
+        "2224232969"
+      ],
+      [
+        480,
+        "3108395062"
+      ],
+      [
+        540,
+        "3171436092"
+      ],
+      [
+        600,
+        "3467245651"
+      ],
+      [
+        660,
+        "3122008707"
+      ],
+      [
+        720,
+        "3122008707"
+      ],
+      [
+        780,
+        "209645617"
+      ],
+      [
+        840,
+        "2192882551"
+      ],
+      [
+        900,
+        "2185541579"
+      ],
+      [
+        960,
+        "1068702028"
+      ],
+      [
+        1020,
+        "1068702028"
+      ],
+      [
+        1080,
+        "1068702028"
+      ],
+      [
+        1140,
+        "1068702028"
+      ],
+      [
+        1200,
+        "1068702028"
+      ],
+      [
+        1260,
+        "801985752"
+      ],
+      [
+        1320,
+        "1253452292"
+      ],
+      [
+        1380,
+        "3420025706"
+      ],
+      [
+        1440,
+        "3419665784"
+      ],
+      [
+        1500,
+        "551547221"
+      ],
+      [
+        1560,
+        "551547221"
+      ],
+      [
+        1620,
+        "1972578478"
+      ],
+      [
+        1680,
+        "4193551930"
+      ],
+      [
+        1740,
+        "4108850802"
+      ],
+      [
+        1800,
+        "1314931675"
+      ]
+    ],
+    "continuedAfterViewerExit": true,
+    "hostSurvivedGuestExit": true,
+    "exitCodes": {
+      "host": 0,
+      "guest": 0,
+      "viewer": 0
+    },
+    "route": "rtc"
+  }
+}

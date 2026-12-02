@@ -64,6 +64,9 @@ bool RoomTh14::begin(const char* url,const char* spectator_id,u64 now){
     return true;
 }
 bool RoomTh14::poll(u64 now){
+#ifdef TH14_NATIVE_ROOM
+    transport.Pump();
+#endif
     if(finished&&channel.Retiring())return channel.PumpRetirement(now);
     return channel.Pump(gate,inputs,now,captured!=0&&!finished);
 }
@@ -197,6 +200,9 @@ bool RoomTh14::finish_publication(u64 now){
         (!channel.CanRetire(inputs,confirmed-1)||channel.Retire(inputs,confirmed-1,now));
 }
 bool RoomTh14::receive(){
+#ifdef TH14_NATIVE_ROOM
+    transport.Pump();
+#endif
     if(transport.Failed()||transport.Disconnected())return false;
     u64 session;u32 seed;
     if(transport.TakeSpectatorSession(&session,&seed)){

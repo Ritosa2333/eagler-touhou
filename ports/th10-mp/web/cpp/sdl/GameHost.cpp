@@ -4,7 +4,12 @@
 #include "ThpracUi.hpp"
 #include "../game/PracticeConfig.hpp"
 #include <SDL3/SDL.h>
+#ifdef __EMSCRIPTEN__
 #include <emscripten.h>
+#else
+#include "Host.hpp"
+#define EMSCRIPTEN_KEEPALIVE
+#endif
 #include "../../../portable/input/TouchController.hpp"
 #include <algorithm>
 #include <cstdlib>
@@ -15,6 +20,7 @@
 #include <vector>
 using namespace th10;using namespace th10::browser;
 // New browser shells own all DOM keys; old shells keep the SDL fallback.
+#ifdef __EMSCRIPTEN__
 EM_JS(int, th10_browser_keyboard, (), {return typeof Module['resetBrowserKeyboard']==='function';});
 // Localization still uses the Japanese game resources, while the shell keeps
 // the original JP/CHS user-file stores separate.
@@ -33,6 +39,12 @@ EM_JS(int, th10_keyboard_gamepad_dpad, (), {
     }
     return bits;
 });
+#else
+static int th10_browser_keyboard(){return 0;}
+static int th10_save_language_chinese(){return desktop::chinese_saves();}
+static void th10_reset_browser_keyboard(){}
+static int th10_keyboard_gamepad_dpad(){return 0;}
+#endif
 extern "C" {
 FileSystem* files_create();void files_destroy(FileSystem*);u32 files_attach(FileSystem*,const char*);
 Input* input_create();void input_destroy(Input*);GameState* game_state_create(Input*,u32);void game_state_destroy(GameState*);
@@ -67,7 +79,12 @@ void poll_controllers(InputSnapshot& input){for(u32 i=0;i<2;i++){auto* p=control
     if(x){d.axes[0]=x*1000;l.x=x>0?65535:0;}if(y){d.axes[1]=y*1000;l.y=y>0?65535:0;}
     l.pov=(x||y)?u32((int(std::round(std::atan2(double(x),double(-y))*180/3.141592653589793))+360)%360)*100:~0u;d.pov[0]=l.pov;for(int n=1;n<4;n++)d.pov[n]=~0u;if(l.buttons)l.button_number=__builtin_ctz(l.buttons)+1;
 }}
-struct Key {const char* code;const char* sdl;u32 scan,vk;bool hosted=false;SDL_Scancode native=SDL_SCANCODE_UNKNOWN;};
+struct Key {
+    const char* code;const char* sdl;u32 scan,vk;bool hosted=false;SDL_Scancode native=SDL_SCANCODE_UNKNOWN;
+#ifndef __EMSCRIPTEN__
+    bool pressed=false;
+#endif
+};
 #include "../../../portable/input/KeyboardMap.inc"
 touhou::input::TouchController gestures;
 #ifdef TH_ENABLE_THPRAC
@@ -113,6 +130,15 @@ extern "C" {
 __attribute__((export_name("sdl_native_input"))) void sdl_native_input(Application* app){
     if(!session||session->app!=app)return;
     SDL_Event event;while(SDL_PollEvent(&event)){
+#ifndef __EMSCRIPTEN__
+        desktop::handle_event(event);
+        if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST){
+            SDL_ResetKeyboard();
+            for(auto& key:keyboard_map)key.pressed=false;
+        }
+        if(event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat)
+            for(auto& key:keyboard_map)if(key.native==event.key.scancode)key.pressed=true;
+#endif
 #ifdef TH_ENABLE_THPRAC
         ThpracUi::process_event(event);
 #endif
@@ -127,7 +153,14 @@ __attribute__((export_name("sdl_native_input"))) void sdl_native_input(Applicati
     if(app->title)app->title->room_preview=app->room_preview;
 #endif
     const bool* physical=th10_browser_keyboard()?nullptr:SDL_GetKeyboardState(nullptr);
-    for(const auto& k:keyboard_map)if(k.hosted||(physical&&k.native!=SDL_SCANCODE_UNKNOWN&&physical[k.native]))key(snapshot,k.scan,k.vk);
+    for(auto& k:keyboard_map){
+        bool down=k.hosted||(physical&&k.native!=SDL_SCANCODE_UNKNOWN&&physical[k.native]);
+#ifndef __EMSCRIPTEN__
+        down=down||k.pressed;
+        k.pressed=false;
+#endif
+        if(down)key(snapshot,k.scan,k.vk);
+    }
     const int keyboardDpad=th10_keyboard_gamepad_dpad();if(keyboardDpad&1)key(snapshot,0xc8,38);if(keyboardDpad&2)key(snapshot,0xd0,40);if(keyboardDpad&4)key(snapshot,0xcb,37);if(keyboardDpad&8)key(snapshot,0xcd,39);
     const int mappedPad=eagler::input::BrowserGamepadState();
     if(mappedPad<0)poll_controllers(snapshot);else {

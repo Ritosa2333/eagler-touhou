@@ -1,0 +1,1722 @@
+{
+  "budgetNs": 16670000,
+  "resolution": [
+    1280,
+    960
+  ],
+  "graphics": "Intel UHD via ANGLE D3D11",
+  "eglInterval": 0,
+  "dxgiSyncInterval": 0,
+  "dxgiPresentFlags": "0x208",
+  "binaries": {
+    "angle-dxgi-fence": "e4667578812ccb6bd42fe91ad7836a1ebb239f158a12bab4ad284fd8e5706813",
+    "th14-mp-dxgi-fence": "4220b85df0eac2241ba97924054a2954ea77feeb6c508f071e72dab5c8034666",
+    "th14-mp-fence-stage4": "a163765c3e0c4710a14be79e1050f46700617ab29825fc43b48dda0d82bf6f9b"
+  },
+  "clearBlitControls": {
+    "gles-flush-triple-1": {
+      "mainThread": {
+        "work_ns": {
+          "samples": 1800,
+          "atOrAboveBudget": 2,
+          "p99Ns": 784600,
+          "maximumNs": 70316300
+        },
+        "transfer_ns": {
+          "samples": 1800,
+          "atOrAboveBudget": 2,
+          "p99Ns": 705000,
+          "maximumNs": 70231700
+        }
+      },
+      "presenter": {
+        "copy_ns": {
+          "samples": 1796,
+          "atOrAboveBudget": 16,
+          "p99Ns": 15591900,
+          "maximumNs": 103477300
+        },
+        "swap_ns": {
+          "samples": 1796,
+          "atOrAboveBudget": 0,
+          "p99Ns": 278400,
+          "maximumNs": 488400
+        },
+        "statusCounts": {
+          "0x0": 1796
+        },
+        "maxGapBetweenAcceptedSubmissionsNs": 109915000
+      },
+      "framesNotQueued": 4,
+      "matchedPixels": 1228800
+    },
+    "gles-flush-triple-2": {
+      "mainThread": {
+        "work_ns": {
+          "samples": 1800,
+          "atOrAboveBudget": 1,
+          "p99Ns": 791700,
+          "maximumNs": 23783300
+        },
+        "transfer_ns": {
+          "samples": 1800,
+          "atOrAboveBudget": 1,
+          "p99Ns": 723400,
+          "maximumNs": 23657700
+        }
+      },
+      "presenter": {
+        "copy_ns": {
+          "samples": 1793,
+          "atOrAboveBudget": 18,
+          "p99Ns": 16992200,
+          "maximumNs": 68033600
+        },
+        "swap_ns": {
+          "samples": 1793,
+          "atOrAboveBudget": 0,
+          "p99Ns": 290400,
+          "maximumNs": 912600
+        },
+        "statusCounts": {
+          "0x0": 1793
+        },
+        "maxGapBetweenAcceptedSubmissionsNs": 70846100
+      },
+      "framesNotQueued": 7,
+      "matchedPixels": 1228800
+    },
+    "gles-flush-triple-3": {
+      "mainThread": {
+        "work_ns": {
+          "samples": 1800,
+          "atOrAboveBudget": 1,
+          "p99Ns": 808100,
+          "maximumNs": 33825700
+        },
+        "transfer_ns": {
+          "samples": 1800,
+          "atOrAboveBudget": 1,
+          "p99Ns": 710300,
+          "maximumNs": 33746000
+        }
+      },
+      "presenter": {
+        "copy_ns": {
+          "samples": 1790,
+          "atOrAboveBudget": 19,
+          "p99Ns": 17738900,
+          "maximumNs": 105563400
+        },
+        "swap_ns": {
+          "samples": 1790,
+          "atOrAboveBudget": 0,
+          "p99Ns": 247600,
+          "maximumNs": 700200
+        },
+        "statusCounts": {
+          "0x0": 1790
+        },
+        "maxGapBetweenAcceptedSubmissionsNs": 105969900
+      },
+      "framesNotQueued": 10,
+      "matchedPixels": 1228800
+    },
+    "native-flush-triple-1": {
+      "mainThread": {
+        "work_ns": {
+          "samples": 1800,
+          "atOrAboveBudget": 1,
+          "p99Ns": 802600,
+          "maximumNs": 19866600
+        },
+        "transfer_ns": {
+          "samples": 1800,
+          "atOrAboveBudget": 1,
+          "p99Ns": 710700,
+          "maximumNs": 19774400
+        }
+      },
+      "presenter": {
+        "copy_ns": {
+          "samples": 1798,
+          "atOrAboveBudget": 14,
+          "p99Ns": 12927600,
+          "maximumNs": 52933800
+        },
+        "swap_ns": {
+          "samples": 1798,
+          "atOrAboveBudget": 0,
+          "p99Ns": 272700,
+          "maximumNs": 417900
+        },
+        "statusCounts": {
+          "0x0": 1798
+        },
+        "maxGapBetweenAcceptedSubmissionsNs": 66254800
+      },
+      "framesNotQueued": 2,
+      "matchedPixels": 1228800
+    },
+    "native-flush-triple-2": {
+      "mainThread": {
+        "work_ns": {
+          "samples": 1800,
+          "atOrAboveBudget": 0,
+          "p99Ns": 750200,
+          "maximumNs": 15402300
+        },
+        "transfer_ns": {
+          "samples": 1800,
+          "atOrAboveBudget": 0,
+          "p99Ns": 665600,
+          "maximumNs": 15383800
+        }
+      },
+      "presenter": {
+        "copy_ns": {
+          "samples": 1799,
+          "atOrAboveBudget": 9,
+          "p99Ns": 10240600,
+          "maximumNs": 48840500
+        },
+        "swap_ns": {
+          "samples": 1799,
+          "atOrAboveBudget": 0,
+          "p99Ns": 272600,
+          "maximumNs": 443100
+        },
+        "statusCounts": {
+          "0x0": 1799
+        },
+        "maxGapBetweenAcceptedSubmissionsNs": 64686100
+      },
+      "framesNotQueued": 1,
+      "matchedPixels": 1228800
+    },
+    "native-flush-triple-3": {
+      "mainThread": {
+        "work_ns": {
+          "samples": 1800,
+          "atOrAboveBudget": 0,
+          "p99Ns": 775300,
+          "maximumNs": 11696900
+        },
+        "transfer_ns": {
+          "samples": 1800,
+          "atOrAboveBudget": 0,
+          "p99Ns": 692600,
+          "maximumNs": 11667100
+        }
+      },
+      "presenter": {
+        "copy_ns": {
+          "samples": 1798,
+          "atOrAboveBudget": 13,
+          "p99Ns": 11050900,
+          "maximumNs": 33829000
+        },
+        "swap_ns": {
+          "samples": 1798,
+          "atOrAboveBudget": 0,
+          "p99Ns": 220400,
+          "maximumNs": 354700
+        },
+        "statusCounts": {
+          "0x0": 1798
+        },
+        "maxGapBetweenAcceptedSubmissionsNs": 49857800
+      },
+      "framesNotQueued": 2,
+      "matchedPixels": 1228800
+    },
+    "signal-one-1": {
+      "mainThread": {
+        "work_ns": {
+          "samples": 1800,
+          "atOrAboveBudget": 0,
+          "p99Ns": 326500,
+          "maximumNs": 822400
+        },
+        "transfer_ns": {
+          "samples": 1800,
+          "atOrAboveBudget": 0,
+          "p99Ns": 295000,
+          "maximumNs": 753800
+        }
+      },
+      "presenter": {
+        "copy_ns": {
+          "samples": 1796,
+          "atOrAboveBudget": 11,
+          "p99Ns": 11018200,
+          "maximumNs": 61659000
+        },
+        "swap_ns": {
+          "samples": 1796,
+          "atOrAboveBudget": 0,
+          "p99Ns": 125200,
+          "maximumNs": 226900
+        },
+        "statusCounts": {
+          "0x0": 1796
+        },
+        "maxGapBetweenAcceptedSubmissionsNs": 155220100
+      },
+      "framesNotQueued": 4,
+      "matchedPixels": 1228800
+    },
+    "signal-triple-1": {
+      "mainThread": {
+        "work_ns": {
+          "samples": 1800,
+          "atOrAboveBudget": 0,
+          "p99Ns": 565800,
+          "maximumNs": 1081400
+        },
+        "transfer_ns": {
+          "samples": 1800,
+          "atOrAboveBudget": 0,
+          "p99Ns": 486100,
+          "maximumNs": 745000
+        }
+      },
+      "presenter": {
+        "copy_ns": {
+          "samples": 1794,
+          "atOrAboveBudget": 10,
+          "p99Ns": 10565200,
+          "maximumNs": 81352000
+        },
+        "swap_ns": {
+          "samples": 1794,
+          "atOrAboveBudget": 0,
+          "p99Ns": 276700,
+          "maximumNs": 447600
+        },
+        "statusCounts": {
+          "0x0": 1794
+        },
+        "maxGapBetweenAcceptedSubmissionsNs": 95561800
+      },
+      "framesNotQueued": 6,
+      "matchedPixels": 1228800
+    },
+    "signal-triple-2": {
+      "mainThread": {
+        "work_ns": {
+          "samples": 1800,
+          "atOrAboveBudget": 0,
+          "p99Ns": 500200,
+          "maximumNs": 691700
+        },
+        "transfer_ns": {
+          "samples": 1800,
+          "atOrAboveBudget": 0,
+          "p99Ns": 423600,
+          "maximumNs": 597600
+        }
+      },
+      "presenter": {
+        "copy_ns": {
+          "samples": 1792,
+          "atOrAboveBudget": 10,
+          "p99Ns": 10552400,
+          "maximumNs": 72003200
+        },
+        "swap_ns": {
+          "samples": 1792,
+          "atOrAboveBudget": 0,
+          "p99Ns": 267500,
+          "maximumNs": 643300
+        },
+        "statusCounts": {
+          "0x0": 1792
+        },
+        "maxGapBetweenAcceptedSubmissionsNs": 95112700
+      },
+      "framesNotQueued": 8,
+      "matchedPixels": 1228800
+    },
+    "signal-triple-3": {
+      "mainThread": {
+        "work_ns": {
+          "samples": 1800,
+          "atOrAboveBudget": 1,
+          "p99Ns": 296500,
+          "maximumNs": 18119000
+        },
+        "transfer_ns": {
+          "samples": 1800,
+          "atOrAboveBudget": 1,
+          "p99Ns": 266800,
+          "maximumNs": 18094000
+        }
+      },
+      "presenter": {
+        "copy_ns": {
+          "samples": 1797,
+          "atOrAboveBudget": 13,
+          "p99Ns": 12741200,
+          "maximumNs": 68478900
+        },
+        "swap_ns": {
+          "samples": 1797,
+          "atOrAboveBudget": 0,
+          "p99Ns": 171600,
+          "maximumNs": 230100
+        },
+        "statusCounts": {
+          "0x0": 1797
+        },
+        "maxGapBetweenAcceptedSubmissionsNs": 104504400
+      },
+      "framesNotQueued": 3,
+      "matchedPixels": 1228800
+    }
+  },
+  "roomReplay": {
+    "game-fence-60": {
+      "proof": {
+        "frames": 2877,
+        "swapInterval": 0,
+        "minimumEglSwapInterval": 0,
+        "uncapped": false,
+        "fileSha256": "0db5f133c2de414a99e90cc65c6db5548d2cab7ba5ba4e38f691a00e54bca278",
+        "stage": 1
+      },
+      "mainThread": {
+        "work_ns": {
+          "samples": 2872,
+          "atOrAboveBudget": 7,
+          "p99Ns": 9883800,
+          "maximumNs": 112165600
+        },
+        "update_draw_ns": {
+          "samples": 2872,
+          "atOrAboveBudget": 6,
+          "p99Ns": 6781200,
+          "maximumNs": 50503600
+        },
+        "copy_ns": {
+          "samples": 2872,
+          "atOrAboveBudget": 2,
+          "p99Ns": 992700,
+          "maximumNs": 56549900
+        },
+        "swap_ns": {
+          "samples": 2872,
+          "atOrAboveBudget": 0,
+          "p99Ns": 0,
+          "maximumNs": 0
+        },
+        "reuse_check_ns": {
+          "samples": 2872,
+          "atOrAboveBudget": 0,
+          "p99Ns": 1900,
+          "maximumNs": 8900
+        },
+        "blit_ns": {
+          "samples": 2872,
+          "atOrAboveBudget": 0,
+          "p99Ns": 79300,
+          "maximumNs": 209800
+        },
+        "flush_ns": {
+          "samples": 2872,
+          "atOrAboveBudget": 0,
+          "p99Ns": 700,
+          "maximumNs": 900
+        },
+        "signal_ns": {
+          "samples": 2872,
+          "atOrAboveBudget": 2,
+          "p99Ns": 974800,
+          "maximumNs": 56509100
+        }
+      },
+      "presenter": {
+        "copy_ns": {
+          "samples": 2871,
+          "atOrAboveBudget": 15,
+          "p99Ns": 12805100,
+          "maximumNs": 180166800
+        },
+        "swap_ns": {
+          "samples": 2871,
+          "atOrAboveBudget": 0,
+          "p99Ns": 257600,
+          "maximumNs": 445900
+        },
+        "statusCounts": {
+          "0x0": 2871
+        },
+        "maxGapBetweenAcceptedSubmissionsNs": 181858200
+      },
+      "framesNotQueued": 1,
+      "identicalStageCursorScoreSamples": 2875,
+      "gameClockHz": 59.45203788967325
+    },
+    "game-fence-fast": {
+      "proof": {
+        "frames": 2877,
+        "swapInterval": 0,
+        "minimumEglSwapInterval": 0,
+        "uncapped": true,
+        "fileSha256": "0db5f133c2de414a99e90cc65c6db5548d2cab7ba5ba4e38f691a00e54bca278",
+        "stage": 1
+      },
+      "mainThread": {
+        "work_ns": {
+          "samples": 2875,
+          "atOrAboveBudget": 14,
+          "p99Ns": 6914200,
+          "maximumNs": 498256000
+        },
+        "update_draw_ns": {
+          "samples": 2875,
+          "atOrAboveBudget": 10,
+          "p99Ns": 5737800,
+          "maximumNs": 477473600
+        },
+        "copy_ns": {
+          "samples": 2875,
+          "atOrAboveBudget": 5,
+          "p99Ns": 121500,
+          "maximumNs": 496262000
+        },
+        "swap_ns": {
+          "samples": 2875,
+          "atOrAboveBudget": 0,
+          "p99Ns": 0,
+          "maximumNs": 0
+        },
+        "reuse_check_ns": {
+          "samples": 2875,
+          "atOrAboveBudget": 0,
+          "p99Ns": 800,
+          "maximumNs": 1600
+        },
+        "blit_ns": {
+          "samples": 2875,
+          "atOrAboveBudget": 0,
+          "p99Ns": 11600,
+          "maximumNs": 175500
+        },
+        "flush_ns": {
+          "samples": 2875,
+          "atOrAboveBudget": 0,
+          "p99Ns": 0,
+          "maximumNs": 900
+        },
+        "signal_ns": {
+          "samples": 2875,
+          "atOrAboveBudget": 5,
+          "p99Ns": 103900,
+          "maximumNs": 496242000
+        }
+      },
+      "presenter": {
+        "copy_ns": {
+          "samples": 29,
+          "atOrAboveBudget": 17,
+          "p99Ns": 1748520400,
+          "maximumNs": 1748520400
+        },
+        "swap_ns": {
+          "samples": 29,
+          "atOrAboveBudget": 0,
+          "p99Ns": 325200,
+          "maximumNs": 325200
+        },
+        "statusCounts": {
+          "0x0": 29
+        },
+        "maxGapBetweenAcceptedSubmissionsNs": 1748731400
+      },
+      "framesNotQueued": 2846,
+      "identicalStageCursorScoreSamples": 2875,
+      "gameClockHz": 429.53015961558935
+    },
+    "game-fence-native-fast": {
+      "proof": {
+        "fileSha256": "0db5f133c2de414a99e90cc65c6db5548d2cab7ba5ba4e38f691a00e54bca278",
+        "minimumEglSwapInterval": 0,
+        "frames": 2877,
+        "swapInterval": 0,
+        "stage": 1,
+        "uncapped": true
+      },
+      "mainThread": {
+        "work_ns": {
+          "samples": 2875,
+          "atOrAboveBudget": 91,
+          "p99Ns": 40090400,
+          "maximumNs": 86623700
+        },
+        "update_draw_ns": {
+          "samples": 2875,
+          "atOrAboveBudget": 1,
+          "p99Ns": 5398600,
+          "maximumNs": 16805200
+        },
+        "copy_ns": {
+          "samples": 2875,
+          "atOrAboveBudget": 81,
+          "p99Ns": 38030100,
+          "maximumNs": 78200500
+        },
+        "swap_ns": {
+          "samples": 2875,
+          "atOrAboveBudget": 0,
+          "p99Ns": 0,
+          "maximumNs": 0
+        },
+        "reuse_check_ns": {
+          "samples": 2875,
+          "atOrAboveBudget": 0,
+          "p99Ns": 1500,
+          "maximumNs": 3800
+        },
+        "blit_ns": {
+          "samples": 2875,
+          "atOrAboveBudget": 0,
+          "p99Ns": 54500,
+          "maximumNs": 146700
+        },
+        "flush_ns": {
+          "samples": 2875,
+          "atOrAboveBudget": 77,
+          "p99Ns": 36395500,
+          "maximumNs": 77197900
+        },
+        "signal_ns": {
+          "samples": 2875,
+          "atOrAboveBudget": 0,
+          "p99Ns": 3278000,
+          "maximumNs": 14083100
+        }
+      },
+      "presenter": {
+        "copy_ns": {
+          "samples": 698,
+          "atOrAboveBudget": 123,
+          "p99Ns": 65770700,
+          "maximumNs": 92387500
+        },
+        "swap_ns": {
+          "samples": 698,
+          "atOrAboveBudget": 0,
+          "p99Ns": 310100,
+          "maximumNs": 508700
+        },
+        "statusCounts": {
+          "0x0": 698
+        },
+        "maxGapBetweenAcceptedSubmissionsNs": 92447400
+      },
+      "framesNotQueued": 2177,
+      "identicalStageCursorScoreSamples": 2875,
+      "gameClockHz": 380.5688635849584
+    }
+  },
+  "framesMatched": {
+    "321": {
+      "pixelCount": 1228800,
+      "eglSha256": "fe197b4508ab66cc64480faa9c99a2bed45fb3c012ab3f597bb68cb6fc56ade1",
+      "fenceSha256": "6aaf4cd4f81c301bdc8a1821f974cc4db16f490960d2da0072640f62999c56d9"
+    },
+    "1440": {
+      "pixelCount": 1228800,
+      "eglSha256": "911049a1fae1af109c15001ff28eafe0e981e2ff97bcf4666a4dce950a7dba92",
+      "fenceSha256": "a95eb299bc6bd8fcc17d5d0454d78948430c71500d258c4ee7d83fd54fb9b253"
+    },
+    "2421": {
+      "pixelCount": 1228800,
+      "eglSha256": "3160f844a0531a5957370cb7bd887dd878df4d3c48e79eb284b262bb8fbe717f",
+      "fenceSha256": "b0fb9bd412495028e416b08f429bd5a61914ed99ab5d3c5d5030e7005a2df5f0"
+    }
+  },
+  "liveRooms": {
+    "signal": {
+      "candidateSha256": "4220b85df0eac2241ba97924054a2954ea77feeb6c508f071e72dab5c8034666",
+      "session": 1,
+      "route": "Local room RTC",
+      "seed": 9772,
+      "mode": "Rollback",
+      "viewerPausedAt": 383,
+      "viewerSeek": 83,
+      "viewerLiveAt": 574,
+      "viewerEndedAt": 2877,
+      "stopAtRelay": true,
+      "exitCodes": [
+        0,
+        0,
+        0
+      ],
+      "roles": {
+        "host": {
+          "mainThread": {
+            "work_ns": {
+              "samples": 2875,
+              "atOrAboveBudget": 0,
+              "p99Ns": 9577200,
+              "maximumNs": 16238800
+            },
+            "update_draw_ns": {
+              "samples": 2875,
+              "atOrAboveBudget": 0,
+              "p99Ns": 7273400,
+              "maximumNs": 15864400
+            },
+            "copy_ns": {
+              "samples": 2875,
+              "atOrAboveBudget": 0,
+              "p99Ns": 1109800,
+              "maximumNs": 8414500
+            },
+            "swap_ns": {
+              "samples": 2875,
+              "atOrAboveBudget": 0,
+              "p99Ns": 0,
+              "maximumNs": 0
+            },
+            "reuse_check_ns": {
+              "samples": 2875,
+              "atOrAboveBudget": 0,
+              "p99Ns": 1900,
+              "maximumNs": 76700
+            },
+            "blit_ns": {
+              "samples": 2875,
+              "atOrAboveBudget": 0,
+              "p99Ns": 72800,
+              "maximumNs": 203200
+            },
+            "flush_ns": {
+              "samples": 2875,
+              "atOrAboveBudget": 0,
+              "p99Ns": 600,
+              "maximumNs": 37900
+            },
+            "signal_ns": {
+              "samples": 2875,
+              "atOrAboveBudget": 0,
+              "p99Ns": 1089400,
+              "maximumNs": 8394500
+            }
+          },
+          "cursor1Through1200": {
+            "work_ns": {
+              "samples": 1199,
+              "atOrAboveBudget": 0,
+              "p99Ns": 9788500,
+              "maximumNs": 16238800
+            },
+            "copy_ns": {
+              "samples": 1199,
+              "atOrAboveBudget": 0,
+              "p99Ns": 1077700,
+              "maximumNs": 2854300
+            },
+            "signal_ns": {
+              "samples": 1199,
+              "atOrAboveBudget": 0,
+              "p99Ns": 1062300,
+              "maximumNs": 2793000
+            },
+            "flush_ns": {
+              "samples": 1199,
+              "atOrAboveBudget": 0,
+              "p99Ns": 700,
+              "maximumNs": 800
+            }
+          },
+          "framesNotQueued": 9,
+          "presenter": {
+            "copy_ns": {
+              "samples": 2866,
+              "atOrAboveBudget": 56,
+              "p99Ns": 22587100,
+              "maximumNs": 59289000
+            },
+            "swap_ns": {
+              "samples": 2866,
+              "atOrAboveBudget": 0,
+              "p99Ns": 261400,
+              "maximumNs": 404400
+            },
+            "statusCounts": {
+              "0x0": 2866
+            },
+            "maxGapBetweenAcceptedSubmissionsNs": 73711500
+          }
+        },
+        "guest": {
+          "mainThread": {
+            "work_ns": {
+              "samples": 2875,
+              "atOrAboveBudget": 6,
+              "p99Ns": 10742500,
+              "maximumNs": 29051700
+            },
+            "update_draw_ns": {
+              "samples": 2875,
+              "atOrAboveBudget": 6,
+              "p99Ns": 7650400,
+              "maximumNs": 26045200
+            },
+            "copy_ns": {
+              "samples": 2875,
+              "atOrAboveBudget": 0,
+              "p99Ns": 1061300,
+              "maximumNs": 13675400
+            },
+            "swap_ns": {
+              "samples": 2875,
+              "atOrAboveBudget": 0,
+              "p99Ns": 0,
+              "maximumNs": 0
+            },
+            "reuse_check_ns": {
+              "samples": 2875,
+              "atOrAboveBudget": 0,
+              "p99Ns": 2000,
+              "maximumNs": 26000
+            },
+            "blit_ns": {
+              "samples": 2875,
+              "atOrAboveBudget": 0,
+              "p99Ns": 87400,
+              "maximumNs": 186200
+            },
+            "flush_ns": {
+              "samples": 2875,
+              "atOrAboveBudget": 0,
+              "p99Ns": 700,
+              "maximumNs": 1100
+            },
+            "signal_ns": {
+              "samples": 2875,
+              "atOrAboveBudget": 0,
+              "p99Ns": 1041000,
+              "maximumNs": 13642900
+            }
+          },
+          "cursor1Through1200": {
+            "work_ns": {
+              "samples": 1199,
+              "atOrAboveBudget": 1,
+              "p99Ns": 10511200,
+              "maximumNs": 17085700
+            },
+            "copy_ns": {
+              "samples": 1199,
+              "atOrAboveBudget": 0,
+              "p99Ns": 1085800,
+              "maximumNs": 13675400
+            },
+            "signal_ns": {
+              "samples": 1199,
+              "atOrAboveBudget": 0,
+              "p99Ns": 1055900,
+              "maximumNs": 13642900
+            },
+            "flush_ns": {
+              "samples": 1199,
+              "atOrAboveBudget": 0,
+              "p99Ns": 700,
+              "maximumNs": 1100
+            }
+          },
+          "framesNotQueued": 8,
+          "presenter": {
+            "copy_ns": {
+              "samples": 2867,
+              "atOrAboveBudget": 46,
+              "p99Ns": 20573400,
+              "maximumNs": 54899300
+            },
+            "swap_ns": {
+              "samples": 2867,
+              "atOrAboveBudget": 0,
+              "p99Ns": 274800,
+              "maximumNs": 464000
+            },
+            "statusCounts": {
+              "0x0": 2867
+            },
+            "maxGapBetweenAcceptedSubmissionsNs": 62977500
+          }
+        },
+        "spectator": {
+          "mainThread": {
+            "work_ns": {
+              "samples": 2663,
+              "atOrAboveBudget": 2,
+              "p99Ns": 9352500,
+              "maximumNs": 27645300
+            },
+            "update_draw_ns": {
+              "samples": 2663,
+              "atOrAboveBudget": 2,
+              "p99Ns": 6805300,
+              "maximumNs": 27319500
+            },
+            "copy_ns": {
+              "samples": 2663,
+              "atOrAboveBudget": 0,
+              "p99Ns": 1102800,
+              "maximumNs": 8961600
+            },
+            "swap_ns": {
+              "samples": 2663,
+              "atOrAboveBudget": 0,
+              "p99Ns": 0,
+              "maximumNs": 0
+            },
+            "reuse_check_ns": {
+              "samples": 2663,
+              "atOrAboveBudget": 0,
+              "p99Ns": 2200,
+              "maximumNs": 123800
+            },
+            "blit_ns": {
+              "samples": 2663,
+              "atOrAboveBudget": 0,
+              "p99Ns": 75900,
+              "maximumNs": 244100
+            },
+            "flush_ns": {
+              "samples": 2663,
+              "atOrAboveBudget": 0,
+              "p99Ns": 700,
+              "maximumNs": 2100
+            },
+            "signal_ns": {
+              "samples": 2663,
+              "atOrAboveBudget": 0,
+              "p99Ns": 1078100,
+              "maximumNs": 8926700
+            }
+          },
+          "cursor1Through1200": {
+            "work_ns": {
+              "samples": 987,
+              "atOrAboveBudget": 0,
+              "p99Ns": 8792600,
+              "maximumNs": 13409800
+            },
+            "copy_ns": {
+              "samples": 987,
+              "atOrAboveBudget": 0,
+              "p99Ns": 1173600,
+              "maximumNs": 8961600
+            },
+            "signal_ns": {
+              "samples": 987,
+              "atOrAboveBudget": 0,
+              "p99Ns": 1160600,
+              "maximumNs": 8926700
+            },
+            "flush_ns": {
+              "samples": 987,
+              "atOrAboveBudget": 0,
+              "p99Ns": 700,
+              "maximumNs": 900
+            }
+          },
+          "framesNotQueued": 7,
+          "presenter": {
+            "copy_ns": {
+              "samples": 2656,
+              "atOrAboveBudget": 57,
+              "p99Ns": 23964000,
+              "maximumNs": 72675900
+            },
+            "swap_ns": {
+              "samples": 2656,
+              "atOrAboveBudget": 0,
+              "p99Ns": 291000,
+              "maximumNs": 496300
+            },
+            "statusCounts": {
+              "0x0": 2656
+            },
+            "maxGapBetweenAcceptedSubmissionsNs": 2970090100
+          }
+        }
+      }
+    },
+    "gles-flush": {
+      "candidateSha256": "4220b85df0eac2241ba97924054a2954ea77feeb6c508f071e72dab5c8034666",
+      "session": 1,
+      "route": "Local room RTC",
+      "seed": 9772,
+      "mode": "Rollback",
+      "viewerPausedAt": 385,
+      "viewerSeek": 85,
+      "viewerLiveAt": 573,
+      "viewerEndedAt": 2877,
+      "stopAtRelay": true,
+      "exitCodes": [
+        0,
+        0,
+        0
+      ],
+      "roles": {
+        "host": {
+          "mainThread": {
+            "work_ns": {
+              "samples": 2877,
+              "atOrAboveBudget": 236,
+              "p99Ns": 73284600,
+              "maximumNs": 195906300
+            },
+            "update_draw_ns": {
+              "samples": 2877,
+              "atOrAboveBudget": 5,
+              "p99Ns": 7857300,
+              "maximumNs": 32524800
+            },
+            "copy_ns": {
+              "samples": 2877,
+              "atOrAboveBudget": 193,
+              "p99Ns": 65246800,
+              "maximumNs": 186117700
+            },
+            "swap_ns": {
+              "samples": 2877,
+              "atOrAboveBudget": 0,
+              "p99Ns": 0,
+              "maximumNs": 0
+            },
+            "reuse_check_ns": {
+              "samples": 2877,
+              "atOrAboveBudget": 0,
+              "p99Ns": 2200,
+              "maximumNs": 28800
+            },
+            "blit_ns": {
+              "samples": 2877,
+              "atOrAboveBudget": 0,
+              "p99Ns": 79800,
+              "maximumNs": 529900
+            },
+            "flush_ns": {
+              "samples": 2877,
+              "atOrAboveBudget": 186,
+              "p99Ns": 64828600,
+              "maximumNs": 185881900
+            },
+            "signal_ns": {
+              "samples": 2877,
+              "atOrAboveBudget": 3,
+              "p99Ns": 995500,
+              "maximumNs": 47284600
+            }
+          },
+          "cursor1Through1200": {
+            "work_ns": {
+              "samples": 1199,
+              "atOrAboveBudget": 31,
+              "p99Ns": 38659800,
+              "maximumNs": 150250100
+            },
+            "copy_ns": {
+              "samples": 1199,
+              "atOrAboveBudget": 24,
+              "p99Ns": 30643500,
+              "maximumNs": 147261300
+            },
+            "signal_ns": {
+              "samples": 1199,
+              "atOrAboveBudget": 2,
+              "p99Ns": 1049100,
+              "maximumNs": 38899400
+            },
+            "flush_ns": {
+              "samples": 1199,
+              "atOrAboveBudget": 22,
+              "p99Ns": 29578100,
+              "maximumNs": 146877900
+            }
+          },
+          "framesNotQueued": 373,
+          "presenter": {
+            "copy_ns": {
+              "samples": 2502,
+              "atOrAboveBudget": 540,
+              "p99Ns": 97285800,
+              "maximumNs": 283341900
+            },
+            "swap_ns": {
+              "samples": 2502,
+              "atOrAboveBudget": 0,
+              "p99Ns": 318000,
+              "maximumNs": 704400
+            },
+            "statusCounts": {
+              "0x0": 2502
+            },
+            "maxGapBetweenAcceptedSubmissionsNs": 333992000
+          }
+        },
+        "guest": {
+          "mainThread": {
+            "work_ns": {
+              "samples": 2923,
+              "atOrAboveBudget": 190,
+              "p99Ns": 68607600,
+              "maximumNs": 214370000
+            },
+            "update_draw_ns": {
+              "samples": 2923,
+              "atOrAboveBudget": 6,
+              "p99Ns": 8766400,
+              "maximumNs": 208271000
+            },
+            "copy_ns": {
+              "samples": 2923,
+              "atOrAboveBudget": 157,
+              "p99Ns": 58914000,
+              "maximumNs": 211092800
+            },
+            "swap_ns": {
+              "samples": 2923,
+              "atOrAboveBudget": 0,
+              "p99Ns": 0,
+              "maximumNs": 0
+            },
+            "reuse_check_ns": {
+              "samples": 2923,
+              "atOrAboveBudget": 0,
+              "p99Ns": 2300,
+              "maximumNs": 148600
+            },
+            "blit_ns": {
+              "samples": 2923,
+              "atOrAboveBudget": 0,
+              "p99Ns": 84700,
+              "maximumNs": 779300
+            },
+            "flush_ns": {
+              "samples": 2923,
+              "atOrAboveBudget": 154,
+              "p99Ns": 56593000,
+              "maximumNs": 203864300
+            },
+            "signal_ns": {
+              "samples": 2923,
+              "atOrAboveBudget": 1,
+              "p99Ns": 1067600,
+              "maximumNs": 211033200
+            }
+          },
+          "cursor1Through1200": {
+            "work_ns": {
+              "samples": 1200,
+              "atOrAboveBudget": 25,
+              "p99Ns": 30778400,
+              "maximumNs": 214370000
+            },
+            "copy_ns": {
+              "samples": 1200,
+              "atOrAboveBudget": 19,
+              "p99Ns": 25515700,
+              "maximumNs": 211092800
+            },
+            "signal_ns": {
+              "samples": 1200,
+              "atOrAboveBudget": 1,
+              "p99Ns": 1088400,
+              "maximumNs": 211033200
+            },
+            "flush_ns": {
+              "samples": 1200,
+              "atOrAboveBudget": 18,
+              "p99Ns": 24600700,
+              "maximumNs": 160883700
+            }
+          },
+          "framesNotQueued": 325,
+          "presenter": {
+            "copy_ns": {
+              "samples": 2550,
+              "atOrAboveBudget": 531,
+              "p99Ns": 90030900,
+              "maximumNs": 300672000
+            },
+            "swap_ns": {
+              "samples": 2550,
+              "atOrAboveBudget": 0,
+              "p99Ns": 335100,
+              "maximumNs": 2208600
+            },
+            "statusCounts": {
+              "0x0": 2550
+            },
+            "maxGapBetweenAcceptedSubmissionsNs": 300875700
+          }
+        },
+        "spectator": {
+          "mainThread": {
+            "work_ns": {
+              "samples": 2556,
+              "atOrAboveBudget": 205,
+              "p99Ns": 69444000,
+              "maximumNs": 251491500
+            },
+            "update_draw_ns": {
+              "samples": 2556,
+              "atOrAboveBudget": 4,
+              "p99Ns": 6458200,
+              "maximumNs": 25727500
+            },
+            "copy_ns": {
+              "samples": 2556,
+              "atOrAboveBudget": 169,
+              "p99Ns": 65815900,
+              "maximumNs": 244498200
+            },
+            "swap_ns": {
+              "samples": 2556,
+              "atOrAboveBudget": 0,
+              "p99Ns": 0,
+              "maximumNs": 0
+            },
+            "reuse_check_ns": {
+              "samples": 2556,
+              "atOrAboveBudget": 0,
+              "p99Ns": 2300,
+              "maximumNs": 42500
+            },
+            "blit_ns": {
+              "samples": 2556,
+              "atOrAboveBudget": 0,
+              "p99Ns": 84600,
+              "maximumNs": 371800
+            },
+            "flush_ns": {
+              "samples": 2556,
+              "atOrAboveBudget": 167,
+              "p99Ns": 65664700,
+              "maximumNs": 244046100
+            },
+            "signal_ns": {
+              "samples": 2556,
+              "atOrAboveBudget": 1,
+              "p99Ns": 998900,
+              "maximumNs": 24004300
+            }
+          },
+          "cursor1Through1200": {
+            "work_ns": {
+              "samples": 968,
+              "atOrAboveBudget": 17,
+              "p99Ns": 27057900,
+              "maximumNs": 141788100
+            },
+            "copy_ns": {
+              "samples": 968,
+              "atOrAboveBudget": 14,
+              "p99Ns": 24765700,
+              "maximumNs": 136986700
+            },
+            "signal_ns": {
+              "samples": 968,
+              "atOrAboveBudget": 1,
+              "p99Ns": 1031100,
+              "maximumNs": 24004300
+            },
+            "flush_ns": {
+              "samples": 968,
+              "atOrAboveBudget": 13,
+              "p99Ns": 24621000,
+              "maximumNs": 136876300
+            }
+          },
+          "framesNotQueued": 384,
+          "presenter": {
+            "copy_ns": {
+              "samples": 2172,
+              "atOrAboveBudget": 523,
+              "p99Ns": 111398700,
+              "maximumNs": 311481400
+            },
+            "swap_ns": {
+              "samples": 2172,
+              "atOrAboveBudget": 0,
+              "p99Ns": 322900,
+              "maximumNs": 1981500
+            },
+            "statusCounts": {
+              "0x0": 2172
+            },
+            "maxGapBetweenAcceptedSubmissionsNs": 3256038000
+          }
+        }
+      }
+    },
+    "egl": {
+      "candidateSha256": "4220b85df0eac2241ba97924054a2954ea77feeb6c508f071e72dab5c8034666",
+      "session": 1,
+      "route": "Local room RTC",
+      "seed": 9772,
+      "mode": "Rollback",
+      "viewerPausedAt": 382,
+      "viewerSeek": 82,
+      "viewerLiveAt": 593,
+      "viewerEndedAt": 2161,
+      "stopAtRelay": true,
+      "exitCodes": [
+        0,
+        0,
+        0
+      ],
+      "roles": {
+        "host": {
+          "mainThread": {
+            "work_ns": {
+              "samples": 2159,
+              "atOrAboveBudget": 6,
+              "p99Ns": 11057900,
+              "maximumNs": 35621500
+            },
+            "update_draw_ns": {
+              "samples": 2159,
+              "atOrAboveBudget": 1,
+              "p99Ns": 6857800,
+              "maximumNs": 19371400
+            },
+            "copy_ns": {
+              "samples": 2159,
+              "atOrAboveBudget": 0,
+              "p99Ns": 101200,
+              "maximumNs": 196100
+            },
+            "swap_ns": {
+              "samples": 2159,
+              "atOrAboveBudget": 3,
+              "p99Ns": 2867400,
+              "maximumNs": 34302900
+            },
+            "reuse_check_ns": {
+              "samples": 2159,
+              "atOrAboveBudget": 0,
+              "p99Ns": 0,
+              "maximumNs": 0
+            },
+            "blit_ns": {
+              "samples": 2159,
+              "atOrAboveBudget": 0,
+              "p99Ns": 0,
+              "maximumNs": 0
+            },
+            "flush_ns": {
+              "samples": 2159,
+              "atOrAboveBudget": 0,
+              "p99Ns": 0,
+              "maximumNs": 0
+            },
+            "signal_ns": {
+              "samples": 2159,
+              "atOrAboveBudget": 0,
+              "p99Ns": 0,
+              "maximumNs": 0
+            }
+          },
+          "cursor1Through1200": {
+            "work_ns": {
+              "samples": 1199,
+              "atOrAboveBudget": 5,
+              "p99Ns": 11649400,
+              "maximumNs": 35621500
+            },
+            "copy_ns": {
+              "samples": 1199,
+              "atOrAboveBudget": 0,
+              "p99Ns": 106600,
+              "maximumNs": 196100
+            },
+            "signal_ns": {
+              "samples": 1199,
+              "atOrAboveBudget": 0,
+              "p99Ns": 0,
+              "maximumNs": 0
+            },
+            "flush_ns": {
+              "samples": 1199,
+              "atOrAboveBudget": 0,
+              "p99Ns": 0,
+              "maximumNs": 0
+            }
+          },
+          "framesNotQueued": 0
+        },
+        "guest": {
+          "mainThread": {
+            "work_ns": {
+              "samples": 2160,
+              "atOrAboveBudget": 6,
+              "p99Ns": 11765100,
+              "maximumNs": 48212600
+            },
+            "update_draw_ns": {
+              "samples": 2160,
+              "atOrAboveBudget": 1,
+              "p99Ns": 7796900,
+              "maximumNs": 25824300
+            },
+            "copy_ns": {
+              "samples": 2160,
+              "atOrAboveBudget": 0,
+              "p99Ns": 103100,
+              "maximumNs": 266400
+            },
+            "swap_ns": {
+              "samples": 2160,
+              "atOrAboveBudget": 3,
+              "p99Ns": 2983400,
+              "maximumNs": 41355500
+            },
+            "reuse_check_ns": {
+              "samples": 2160,
+              "atOrAboveBudget": 0,
+              "p99Ns": 0,
+              "maximumNs": 0
+            },
+            "blit_ns": {
+              "samples": 2160,
+              "atOrAboveBudget": 0,
+              "p99Ns": 0,
+              "maximumNs": 0
+            },
+            "flush_ns": {
+              "samples": 2160,
+              "atOrAboveBudget": 0,
+              "p99Ns": 0,
+              "maximumNs": 0
+            },
+            "signal_ns": {
+              "samples": 2160,
+              "atOrAboveBudget": 0,
+              "p99Ns": 0,
+              "maximumNs": 0
+            }
+          },
+          "cursor1Through1200": {
+            "work_ns": {
+              "samples": 1199,
+              "atOrAboveBudget": 6,
+              "p99Ns": 13042300,
+              "maximumNs": 48212600
+            },
+            "copy_ns": {
+              "samples": 1199,
+              "atOrAboveBudget": 0,
+              "p99Ns": 107100,
+              "maximumNs": 188900
+            },
+            "signal_ns": {
+              "samples": 1199,
+              "atOrAboveBudget": 0,
+              "p99Ns": 0,
+              "maximumNs": 0
+            },
+            "flush_ns": {
+              "samples": 1199,
+              "atOrAboveBudget": 0,
+              "p99Ns": 0,
+              "maximumNs": 0
+            }
+          },
+          "framesNotQueued": 0
+        },
+        "spectator": {
+          "mainThread": {
+            "work_ns": {
+              "samples": 1880,
+              "atOrAboveBudget": 9,
+              "p99Ns": 9964800,
+              "maximumNs": 35572700
+            },
+            "update_draw_ns": {
+              "samples": 1880,
+              "atOrAboveBudget": 0,
+              "p99Ns": 5384300,
+              "maximumNs": 14053200
+            },
+            "copy_ns": {
+              "samples": 1880,
+              "atOrAboveBudget": 0,
+              "p99Ns": 96400,
+              "maximumNs": 184900
+            },
+            "swap_ns": {
+              "samples": 1880,
+              "atOrAboveBudget": 3,
+              "p99Ns": 3712800,
+              "maximumNs": 31444300
+            },
+            "reuse_check_ns": {
+              "samples": 1880,
+              "atOrAboveBudget": 0,
+              "p99Ns": 0,
+              "maximumNs": 0
+            },
+            "blit_ns": {
+              "samples": 1880,
+              "atOrAboveBudget": 0,
+              "p99Ns": 0,
+              "maximumNs": 0
+            },
+            "flush_ns": {
+              "samples": 1880,
+              "atOrAboveBudget": 0,
+              "p99Ns": 0,
+              "maximumNs": 0
+            },
+            "signal_ns": {
+              "samples": 1880,
+              "atOrAboveBudget": 0,
+              "p99Ns": 0,
+              "maximumNs": 0
+            }
+          },
+          "cursor1Through1200": {
+            "work_ns": {
+              "samples": 965,
+              "atOrAboveBudget": 9,
+              "p99Ns": 16251400,
+              "maximumNs": 35572700
+            },
+            "copy_ns": {
+              "samples": 965,
+              "atOrAboveBudget": 0,
+              "p99Ns": 95700,
+              "maximumNs": 142100
+            },
+            "signal_ns": {
+              "samples": 965,
+              "atOrAboveBudget": 0,
+              "p99Ns": 0,
+              "maximumNs": 0
+            },
+            "flush_ns": {
+              "samples": 965,
+              "atOrAboveBudget": 0,
+              "p99Ns": 0,
+              "maximumNs": 0
+            }
+          },
+          "framesNotQueued": 0
+        }
+      }
+    }
+  },
+  "stage4": {
+    "stage4-egl": {
+      "finalScore": 256359370,
+      "observedRealStageFrames": 12059,
+      "pacedWindow": {
+        "work_ns": {
+          "samples": 180,
+          "atOrAboveBudget": 14,
+          "p99Ns": 27780300,
+          "maximumNs": 29568000
+        },
+        "update_draw_ns": {
+          "samples": 180,
+          "atOrAboveBudget": 12,
+          "p99Ns": 27275300,
+          "maximumNs": 27763800
+        },
+        "copy_ns": {
+          "samples": 180,
+          "atOrAboveBudget": 0,
+          "p99Ns": 106800,
+          "maximumNs": 110200
+        },
+        "swap_ns": {
+          "samples": 180,
+          "atOrAboveBudget": 1,
+          "p99Ns": 10439000,
+          "maximumNs": 17541500
+        },
+        "reuse_check_ns": {
+          "samples": 180,
+          "atOrAboveBudget": 0,
+          "p99Ns": 0,
+          "maximumNs": 0
+        },
+        "blit_ns": {
+          "samples": 180,
+          "atOrAboveBudget": 0,
+          "p99Ns": 0,
+          "maximumNs": 0
+        },
+        "flush_ns": {
+          "samples": 180,
+          "atOrAboveBudget": 0,
+          "p99Ns": 0,
+          "maximumNs": 0
+        },
+        "signal_ns": {
+          "samples": 180,
+          "atOrAboveBudget": 0,
+          "p99Ns": 0,
+          "maximumNs": 0
+        }
+      },
+      "framesNotQueued": 0
+    },
+    "stage4-signal": {
+      "finalScore": 256359370,
+      "observedRealStageFrames": 12059,
+      "pacedWindow": {
+        "work_ns": {
+          "samples": 180,
+          "atOrAboveBudget": 11,
+          "p99Ns": 26948700,
+          "maximumNs": 29329500
+        },
+        "update_draw_ns": {
+          "samples": 180,
+          "atOrAboveBudget": 10,
+          "p99Ns": 26562600,
+          "maximumNs": 28967900
+        },
+        "copy_ns": {
+          "samples": 180,
+          "atOrAboveBudget": 0,
+          "p99Ns": 665000,
+          "maximumNs": 702300
+        },
+        "swap_ns": {
+          "samples": 180,
+          "atOrAboveBudget": 0,
+          "p99Ns": 0,
+          "maximumNs": 0
+        },
+        "reuse_check_ns": {
+          "samples": 180,
+          "atOrAboveBudget": 0,
+          "p99Ns": 1700,
+          "maximumNs": 104600
+        },
+        "blit_ns": {
+          "samples": 180,
+          "atOrAboveBudget": 0,
+          "p99Ns": 63000,
+          "maximumNs": 71700
+        },
+        "flush_ns": {
+          "samples": 180,
+          "atOrAboveBudget": 0,
+          "p99Ns": 600,
+          "maximumNs": 600
+        },
+        "signal_ns": {
+          "samples": 180,
+          "atOrAboveBudget": 0,
+          "p99Ns": 646900,
+          "maximumNs": 668000
+        }
+      },
+      "framesNotQueued": 22,
+      "presenter": {
+        "copy_ns": {
+          "samples": 158,
+          "atOrAboveBudget": 16,
+          "p99Ns": 48111900,
+          "maximumNs": 66170800
+        },
+        "swap_ns": {
+          "samples": 158,
+          "atOrAboveBudget": 0,
+          "p99Ns": 216000,
+          "maximumNs": 303900
+        },
+        "statusCounts": {
+          "0x0": 158
+        },
+        "maxGapBetweenAcceptedSubmissionsNs": 63913300
+      }
+    },
+    "stage4-native-flush": {
+      "finalScore": 256359370,
+      "observedRealStageFrames": 12059,
+      "pacedWindow": {
+        "work_ns": {
+          "samples": 180,
+          "atOrAboveBudget": 13,
+          "p99Ns": 36764700,
+          "maximumNs": 39804800
+        },
+        "update_draw_ns": {
+          "samples": 180,
+          "atOrAboveBudget": 12,
+          "p99Ns": 34181400,
+          "maximumNs": 36153300
+        },
+        "copy_ns": {
+          "samples": 180,
+          "atOrAboveBudget": 0,
+          "p99Ns": 8640800,
+          "maximumNs": 11904300
+        },
+        "swap_ns": {
+          "samples": 180,
+          "atOrAboveBudget": 0,
+          "p99Ns": 0,
+          "maximumNs": 0
+        },
+        "reuse_check_ns": {
+          "samples": 180,
+          "atOrAboveBudget": 0,
+          "p99Ns": 2100,
+          "maximumNs": 2200
+        },
+        "blit_ns": {
+          "samples": 180,
+          "atOrAboveBudget": 0,
+          "p99Ns": 103100,
+          "maximumNs": 131100
+        },
+        "flush_ns": {
+          "samples": 180,
+          "atOrAboveBudget": 0,
+          "p99Ns": 8486100,
+          "maximumNs": 11598100
+        },
+        "signal_ns": {
+          "samples": 180,
+          "atOrAboveBudget": 0,
+          "p99Ns": 712300,
+          "maximumNs": 1418700
+        }
+      },
+      "framesNotQueued": 3,
+      "presenter": {
+        "copy_ns": {
+          "samples": 177,
+          "atOrAboveBudget": 10,
+          "p99Ns": 30555300,
+          "maximumNs": 42987700
+        },
+        "swap_ns": {
+          "samples": 177,
+          "atOrAboveBudget": 0,
+          "p99Ns": 241900,
+          "maximumNs": 426400
+        },
+        "statusCounts": {
+          "0x0": 177
+        },
+        "maxGapBetweenAcceptedSubmissionsNs": 44177300
+      }
+    },
+    "identicalStageCursorScoreSamples": 12059
+  }
+}

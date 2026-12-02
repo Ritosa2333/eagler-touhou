@@ -39,6 +39,8 @@ public:
     i32 attach(const u8*,u32,EclResourceProvider* provider=nullptr);
     bool load(const std::string&,EclResourceProvider&);
     const EclInstruction* find(const char*)const noexcept;
+    u32 reference(const void*)const noexcept;
+    const u8* resolve(u32 reference,u32 size=1)const noexcept;
     const EclSubroutine& subroutine(u32 index)const noexcept{return definitions[index].file->subroutines[definitions[index].index];}
 private:
     i32 attach_resource(std::unique_ptr<EclResource>,EclResourceProvider*);

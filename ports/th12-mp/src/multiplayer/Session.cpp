@@ -98,13 +98,18 @@ bool Session::step(uint32_t held,bool pause,int motion,float x,float y,double no
     if(network.Finish(restartRequested)&&!restartRequested){
       std::vector<uint8_t> bytes;
       if(!replayBytes(bytes,"PLAYER"))return fail("TH12 final Replay encoding failed");
-      Netplay::BrowserPeerTransport::ShareSpectatorReplay(bytes.data(),bytes.size());
+      network.ShareSpectatorReplay(bytes);
     }
   }
   return *error()==0;
 }
 unsigned Session::nextStage()const{return pendingStage_?pendingStage_:unsigned(fullGameFlow.nextStage);}
-bool Session::stageNeeded() const {return started_&&!loading_&&(pendingStage_||(fullGameFlow.status==FullGameStatus::NextStage&&settled()));}
+bool Session::stageNeeded() const {
+  if(!started_||loading_)return false;
+  // A spectator installs the next checkpoint after its stage resources are ready.
+  if(network.Spectator())return pendingStage_!=0;
+  return fullGameFlow.status==FullGameStatus::NextStage&&settled();
+}
 bool Session::beginStageLoad(){
   if(!stageNeeded()||!records_.empty())return fail("TH12 stage boundary has unconfirmed input");
   if(!network.ReadOnly()&&network.WorldReady()&&!network.SetWorldReady(false))return fail("TH12 stage barrier rejected");
@@ -161,6 +166,10 @@ bool Session::spectatorStep(){
 bool Session::loadReplay(const uint8_t* bytes,size_t count,const uint32_t* build){
   ReplayArchive archive;
   if(!archive.Load(bytes,count)||!build||!std::equal(archive.Setup().build.begin(),archive.Setup().build.end(),build))return fail("TH12 Replay build mismatch");
+  return loadReplay(std::move(archive));
+}
+bool Session::loadReplay(ReplayArchive archive){
+  if(!archive.Loaded())return fail("TH12 Replay was not validated");
   stop();playback_=std::move(archive);
   if(!network.BeginPlayback(playback_.Setup())||!start())return false;
   return true;

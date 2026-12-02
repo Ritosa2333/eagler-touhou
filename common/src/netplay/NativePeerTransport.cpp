@@ -1,4 +1,4 @@
-#include <eagler/netplay/NativePeerTransport.hpp>
+#include "NativePeerTransport.hpp"
 #include <rtc/datachannel.hpp>
 
 #include <cstring>
@@ -101,6 +101,14 @@ void NativePeerTransport::Close()
     for (const auto &peer : impl_->peers) {
         if (!peer) continue;
         peer->connection->resetCallbacks();
+        const auto [input, control] = peer->channels();
+        for (const auto& channel : {input, control}) {
+            if (!channel) continue;
+            // Stop new arrivals, then release an SDK receive callback waiting
+            // on a full unread queue before destroying the connection.
+            channel->close();
+            while (channel->receive()) {}
+        }
         peer->connection->close();
     }
 }
@@ -269,7 +277,8 @@ std::string NativePeerTransport::ConnectionSummary() const
             << " input=" << bool(input && input->isOpen()) << " control=" << bool(control && control->isOpen());
         rtc::Candidate local, remote;
         if (peer->connection->getSelectedCandidatePair(&local, &remote))
-            summary << " pair=" << local.type() << '/' << remote.type();
+            summary << " pair=" << local.type() << '/' << remote.type()
+                    << " transport=" << local.transportType() << '/' << remote.transportType();
     }
     return summary.str();
 }

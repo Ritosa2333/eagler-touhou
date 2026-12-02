@@ -6,8 +6,13 @@
 #include "../../../portable/sdl/FrameCadence.hpp"
 #include "../../../portable/input/TouchController.hpp"
 #include <SDL3/SDL.h>
+#ifdef __EMSCRIPTEN__
 #include <emscripten.h>
 #include <emscripten/html5.h>
+#else
+#define EMSCRIPTEN_KEEPALIVE
+#include "../../../desktop/Host.hpp"
+#endif
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -19,12 +24,17 @@
 #include "../multiplayer/FrameImage.hpp"
 #include "../multiplayer/ReplayArchive.hpp"
 #include "../multiplayer/StageEntry.hpp"
+#ifdef __EMSCRIPTEN__
 #include <eagler/netplay/BrowserPeerTransport.hpp>
+#else
+#include <eagler/netplay/NativeStagePeerTransport.hpp>
+#endif
 #include <eagler/input/LocalPlayerCue.hpp>
 #include <eagler/netplay/SpectatorStagePublisher.hpp>
 #include <eagler/netplay/SpectatorStageView.hpp>
 #include <eagler/replay/Workspace.hpp>
 #endif
+#ifdef __EMSCRIPTEN__
 EM_JS(void, th17_browser_frame, (int ok,double milliseconds,unsigned ticks,int presented), { Module["onGameFrame"]?.(ok,milliseconds,ticks,presented); });
 EM_JS(void, th17_browser_frame_begin, (), { Module["onGameFrameStart"]?.(); });
 EM_JS(int, th17_host_has_focus, (), {
@@ -36,6 +46,11 @@ EM_JS(void, th17_browser_keyboard_reset, (), { Module.resetBrowserKeyboard?.(); 
 #if TH17_ROOM_BENCHMARK
 namespace th17 {extern u32 room_benchmark_route_defeats;}
 #endif
+#else
+static bool th17_host_has_focus(){return SDL_GetKeyboardFocus()!=nullptr;}
+static bool th17_browser_keyboard_owned(){return false;}
+static void th17_browser_keyboard_reset(){}
+#endif
 namespace th17::sdl {
 #if TH17_MULTIPLAYER
 extern bool room_phase_trace;
@@ -45,6 +60,13 @@ extern std::array<u32,3> room_application_us;
 extern std::array<u32,4> room_benchmark_draw;
 #endif
 namespace {
+double runtime_milliseconds(){
+#ifdef __EMSCRIPTEN__
+ return emscripten_get_now();
+#else
+ return double(SDL_GetTicksNS())/1e6;
+#endif
+}
 std::unique_ptr<ApplicationState> app;
 std::string last_error;
 #if TH17_MULTIPLAYER
@@ -52,8 +74,8 @@ enum RoomPhase { Input, Capture, Restore, Confirm, Canvas, Pcm, ImageRelease, Ro
 std::array<u32,RoomPhaseCount> room_phase_us{};
 struct RoomPhaseTimer {
  RoomPhase phase;
- double begin=room_phase_trace?emscripten_get_now():0;
- ~RoomPhaseTimer(){if(begin)room_phase_us[phase]+=u32((emscripten_get_now()-begin)*1000);}
+ double begin=room_phase_trace?runtime_milliseconds():0;
+ ~RoomPhaseTimer(){if(begin)room_phase_us[phase]+=u32((runtime_milliseconds()-begin)*1000);}
 };
 struct RoomRuntime final : multiplayer::World {
 #if TH17_ROOM_BENCHMARK
@@ -73,7 +95,11 @@ struct RoomRuntime final : multiplayer::World {
  multiplayer::FrameImage::BufferPool snapshot_buffers;
  std::array<Frame,multiplayer::Session::rollback_frames+1> history;
  std::array<Status,16> confirmed{};
+#ifdef __EMSCRIPTEN__
  Netplay::BrowserPeerTransport transport;
+#else
+ Netplay::NativeStagePeerTransport transport{"th17mp"};
+#endif
  multiplayer::Session session{transport};
  multiplayer::SessionSetup setup;
  multiplayer::ReplayArchive replay;
@@ -122,9 +148,9 @@ struct RoomRuntime final : multiplayer::World {
   if(frame.release_pending){frame.release_pending=false;--pending_releases;}
 #if TH17_ROOM_BENCHMARK
   if(trace&&!frame.image.empty()){
-   const auto begin=emscripten_get_now();
+   const auto begin=runtime_milliseconds();
    frame.image.clear();
-   ++benchmark_history[2];benchmark_history[3]+=u32((emscripten_get_now()-begin)*1000);
+   ++benchmark_history[2];benchmark_history[3]+=u32((runtime_milliseconds()-begin)*1000);
    return;
   }
 #endif
@@ -133,7 +159,7 @@ struct RoomRuntime final : multiplayer::World {
  void release_retired(double deadline){
   if(!pending_releases)return;
   const bool boundary=!app->can_rollback();
-  if(!boundary&&(released_confirmed||emscripten_get_now()+2>=deadline))return;
+  if(!boundary&&(released_confirmed||runtime_milliseconds()+2>=deadline))return;
   for(auto& saved:history)if(saved.release_pending){
    clear_image(saved);
    if(!boundary)break;
@@ -144,11 +170,11 @@ struct RoomRuntime final : multiplayer::World {
  void speculating(bool active) override{app->room_speculative=active;}
  void replaying(bool intermediate) override{
   app->graphics.logical_drawing=intermediate;
-  if(intermediate)replay_step_start=emscripten_get_now();
+  if(intermediate)replay_step_start=runtime_milliseconds();
  }
  bool replay_budget(unsigned replayed,unsigned remaining) const override{
   if(replayed>=multiplayer::Session::rollback_frames)return false;
-  const double now=emscripten_get_now();
+  const double now=runtime_milliseconds();
   // Preserve the short repair slice even when the browser delivered RAF late.
   // Estimating the cost before every step can otherwise leave only one step
   // per callback in a dense fight.
@@ -164,16 +190,16 @@ struct RoomRuntime final : multiplayer::World {
  bool capture(u32 frame) override{
   const RoomPhaseTimer timing{Capture};
   if(!app->graphics.logical_drawing&&!app->graphics.backend.presentation_pending())
-   capture_start=emscripten_get_now();
+   capture_start=runtime_milliseconds();
   auto& saved=state(frame);
   saved.number=frame;
   // Rewinding to a speculative frame restores exactly its existing image.
   // Keep it until the corrected simulation consumes that frame.
   if(restored_checkpoint==frame)return true;
   clear_image(saved);saved.has_image=true;saved.image.save(main_input);
-  const double begin=trace?emscripten_get_now():0;
+  const double begin=trace?runtime_milliseconds():0;
   const bool ok=app->save_rollback(saved.image);
-  if(trace){++capture_count;capture_us+=u32((emscripten_get_now()-begin)*1000);}
+  if(trace){++capture_count;capture_us+=u32((runtime_milliseconds()-begin)*1000);}
   return ok;
  }
  bool restore(u32 frame) override{
@@ -193,12 +219,12 @@ struct RoomRuntime final : multiplayer::World {
    }else if(battle.spell.flags&1)++spell_corrections;
   }
 #if TH17_ROOM_BENCHMARK
-  const auto begin=trace?emscripten_get_now():0;
+  const auto begin=trace?runtime_milliseconds():0;
 #endif
   if(!saved.image.restore())return false;
   restored_checkpoint=rewinding?frame:Netplay::INVALID_FRAME;
 #if TH17_ROOM_BENCHMARK
-  if(trace){++benchmark_history[0];benchmark_history[1]+=u32((emscripten_get_now()-begin)*1000);}
+  if(trace){++benchmark_history[0];benchmark_history[1]+=u32((runtime_milliseconds()-begin)*1000);}
 #endif
   // A repair can span several refreshes. Invalidate the whole abandoned
   // timeline now, but release each image when replay replaces its slot.
@@ -245,7 +271,7 @@ struct RoomRuntime final : multiplayer::World {
  bool step(u32 number,const Netplay::FrameDecision& frame) override{
   const bool measure_draw=!spectator&&!playing_replay&&!app->graphics.logical_drawing&&
                           !app->graphics.backend.presentation_pending();
-  const double tick_start=measure_draw?(app->room_speculative?capture_start:emscripten_get_now()):0;
+  const double tick_start=measure_draw?(app->room_speculative?capture_start:runtime_milliseconds()):0;
   restored_checkpoint=Netplay::INVALID_FRAME;
   app->room_barrier=false;
   if(!entered){
@@ -331,19 +357,22 @@ struct RoomRuntime final : multiplayer::World {
    if(logical)++logical_draws;
   }
   if(previous_draw_mode&&logical){
-   const double cost=std::clamp(emscripten_get_now()-replay_step_start,.25,16.);
+   const double cost=std::clamp(runtime_milliseconds()-replay_step_start,.25,16.);
    logical_step_ms+=(cost-logical_step_ms)*.25;
   }
   if(measure_draw&&app->graphics.backend.presentation_pending()){
-   const double cost=std::clamp(emscripten_get_now()-tick_start,.5,16.);
+   const double cost=std::clamp(runtime_milliseconds()-tick_start,.5,16.);
    tick_cost_ms+=(cost-tick_cost_ms)*.25;
   }
   return true;
  }
  bool poll(bool capture_follows=false,double input_time=-1){
   const RoomPhaseTimer timing{Input};
-  const double now=emscripten_get_now();
+  const double now=runtime_milliseconds();
   now_ms=std::uint64_t(now);
+#ifndef __EMSCRIPTEN__
+  transport.Pump();
+#endif
   // Input cadence follows the refresh clock. Use the live clock for the
   // transport so callback jitter does not change packet and retry timings.
   session.capture_phase(entered&&!can_predict(),std::uint64_t((input_time>=0?input_time:now)*1000),app->touch.mode==2);
@@ -504,6 +533,24 @@ double presentation_start=-1;u32 presentation_frames=0;float presentation_fps=60
 void reset_presentation_clock(){presentation_start=-1;presentation_frames=0;presentation_fps=60;}
 void add_controller(SDL_JoystickID id){if(!controller)controller=SDL_OpenJoystick(id);}
 void clear_inputs(){th17_browser_keyboard_reset();for(auto& key:keyboard_map)key.hosted=false;SDL_ResetKeyboard();gestures.reset();practice_pointers.reset();imgui_touch.reset();ThpracUi::reset_input();practice_fast=practice_slow=practice_debug=false;controls={};if(app){app->keyboard_state={};app->touch={};if(app->scene())app->scene()->battle.player->motion.touch={};}}
+bool queue_replay(std::shared_ptr<Replay> replay,int stage){
+ if(stage==0){
+  for(int i=1;i<=7;++i)if(replay->stage(i)){stage=i;break;}
+ }
+ ReplayStageState entry;
+ if(!replay->initial_state(stage,entry))return false;
+ app->selected_replay=std::move(replay);
+ auto& p=app->progress;
+ p.stage=p.initial_stage=stage;
+ p.character=entry.run.character;
+ p.animal=entry.run.animal;
+ p.difficulty=entry.run.difficulty;
+ p.spell_id=entry.run.spell_id;
+ p.scoring.mode_flags=app->selected_replay->mode_flags()&2?0x20u:app->selected_replay->practice()?0x10u:0;
+ p.demo_slot=-1;
+ app->flow.pending=AppScene::ReplayStart;
+ return true;
+}
 void initialize_controller(){if(controller){SDL_CloseJoystick(controller);controller=nullptr;}SDL_InitSubSystem(SDL_INIT_JOYSTICK);int count=0;auto* ids=SDL_GetJoysticks(&count);for(int i=0;i<count;i++)add_controller(ids[i]);SDL_free(ids);}
 touhou::input::TouchState touch_state(){
  touhou::input::TouchState value;
@@ -534,6 +581,9 @@ u32 sample_controller(u32& buttons){
 }
 bool sample_and_tick(double input_time=-1,bool capture_only=false){
  if(!app)return false;SDL_Event event;while(SDL_PollEvent(&event)){
+#ifndef __EMSCRIPTEN__
+  if(desktop::event(event))continue;
+#endif
   ThpracUi::process_event(event,float(render_scale));
   if(event.type==SDL_EVENT_WINDOW_FOCUS_LOST){clear_inputs();lost_focus=!th17_host_has_focus();}
   else if(event.type==SDL_EVENT_JOYSTICK_ADDED)add_controller(event.jdevice.which);
@@ -592,20 +642,20 @@ bool sample_and_tick(double input_time=-1,bool capture_only=false){
  if(ok){window_ticks++;const double duration=now-window_start;if(duration>=1){measured_fps=float(window_ticks/duration);window_ticks=0;window_start=now;}}
  return ok;
 }
-#if TH17_MULTIPLAYER
+#if TH17_MULTIPLAYER && defined(__EMSCRIPTEN__)
 // A slow lane still samples only one real input for each immutable slot.
 // Use a timer because a 60 Hz page has no intervening rAF to send that slot.
 void queue_early_room_capture(double next_tick){
  if(!room||room->spectator||room->playing_replay||room->local_results||room->terminal||
     app->touch.mode!=2||!room->can_predict()||!room->session.can_capture_early())return;
- const double now=emscripten_get_now();
+ const double now=runtime_milliseconds();
  if(next_tick-now<4)return;
  static uintptr_t token=0;
  room->early_capture_token=++token;
  room->early_capture_head=room->session.prediction_head();
  room->early_capture_until=next_tick-1;
  emscripten_async_call([](void* cookie){
-  const double capture_time=emscripten_get_now();
+  const double capture_time=runtime_milliseconds();
   if(!running||suspended||!room||room->early_capture_token!=uintptr_t(cookie)||
      capture_time>room->early_capture_until||room->session.prediction_head()!=room->early_capture_head||
      room->terminal||room->local_results||!room->can_predict()||
@@ -617,6 +667,106 @@ void queue_early_room_capture(double next_tick){
  },reinterpret_cast<void*>(token),int(std::max(1.,next_tick-now-8.)));
 }
 #endif
+struct FrameWork {
+ std::uint64_t began,update_draw=0,present=0,audio=0;
+};
+bool run_paced_frame(double time,FrameWork* metrics=nullptr){
+  const double begin=runtime_milliseconds(),delta=previous_frame<0?0:(time-previous_frame)/1000.;previous_frame=time;
+  if(suspended){cadence.reset();return true;}if(presentation_start<0)presentation_start=time;const double period=app->practice.enabled&&app->scene()?app->practice.speed.interval(app->progress.practice_record,practice_fast,practice_slow,practice_debug):touhou::sdl::FrameCadence::interval;
+#if TH17_MULTIPLAYER
+  if(room_phase_trace){room_phase_us.fill(0);room_application_us.fill(0);}
+#endif
+  if(period!=previous_period){cadence.reset();previous_period=period;}
+  if(app->display)app->display->presentation_fps=presentation_fps;
+  const auto ticks=cadence.advance(delta,period);bool ok=true;app->graphics.backend.defer=true;
+  bool work=ticks!=0;
+#if TH17_MULTIPLAYER
+  work=work||(room&&room->session.repair_pending());
+#endif
+#ifdef __EMSCRIPTEN__
+  if(work)th17_browser_frame_begin();
+#endif
+  unsigned completed=0;double predicted_tick=0;
+  // RAF's timestamp and emscripten_get_now share the performance clock. Work
+  // already done before this callback has consumed part of this refresh.
+  const double deadline=begin+std::max(0.,1000./60.-std::max(0.,begin-time));
+#if TH17_MULTIPLAYER
+  if(room){room->refresh_start=begin;room->refresh_deadline=deadline;room->released_confirmed=false;}
+#endif
+  for(unsigned i=0;i<ticks&&ok;i++){
+   const double tick_begin=runtime_milliseconds();
+#if TH17_MULTIPLAYER
+   const bool live=room&&!room->spectator&&!room->playing_replay&&!room->local_results;
+   const auto previous_head=live?room->session.prediction_head():0;
+#endif
+   ok=sample_and_tick(time);
+   const double tick_end=runtime_milliseconds();
+#if TH17_MULTIPLAYER
+   const bool advanced=live&&room&&room->session.prediction_head()>previous_head;
+   if(!live||advanced)++completed;
+   if(live&&room&&!room->terminal&&(room->session.repair_pending()||room->session.forward_deferred())){
+    room->retry_forward|=room->session.forward_deferred();
+    cadence.debt=std::min(.1,cadence.debt+(ticks-i-1)*period);
+    break;
+   }
+#else
+   ++completed;
+#endif
+   predicted_tick=std::max(predicted_tick,tick_end-tick_begin);if(app->exiting)break;
+   // Check whether the NEXT complete update/draw fits, rather than noticing
+   // an overrun only after it happened. Keep unexecuted ticks as short debt.
+   if(i+1<ticks&&tick_end+predicted_tick>=deadline){cadence.debt=std::min(.1,cadence.debt+(ticks-i-1)*period);break;}
+  }
+#if TH17_MULTIPLAYER
+  if(!ticks&&work)ok=room->poll(false,time)&&room->update(false);
+  // Spend the single saved tick only on an already confirmed input. A
+  // speculative catch-up would push the head forward and multiply repairs.
+  if(ok&&ticks==1&&completed==1&&room&&room->retry_forward&&!room->terminal&&!room->session.repair_pending()&&
+      room->session.has_confirmed_forward_input()&&runtime_milliseconds()+room->tick_cost_ms+1<deadline){
+   const auto head=room->session.prediction_head();
+   room->retry_forward=false;
+   ok=sample_and_tick(time);
+   if(room){
+    completed+=unsigned(room->session.prediction_head()>head);
+    room->retry_forward=room->session.forward_deferred();
+   }
+  }
+#endif
+  if(ok&&completed)ok=ThpracUi::render(*app);
+  bool presented;
+  const auto before_present=metrics?SDL_GetTicksNS():0;
+  if(metrics)metrics->update_draw=before_present-metrics->began;
+  {
+#if TH17_MULTIPLAYER
+   const RoomPhaseTimer timing{Canvas};
+#endif
+   presented=app->graphics.backend.commit();app->graphics.backend.defer=false;
+  }
+  const auto before_audio=metrics?SDL_GetTicksNS():0;
+  if(metrics)metrics->present=before_audio-before_present;
+  if(const char* error=app->graphics.backend.error();*error){
+   app->failure=error;
+   return false;
+  }
+  {
+#if TH17_MULTIPLAYER
+   const RoomPhaseTimer timing{Pcm};
+#endif
+   app->audio_device.pump();
+  }
+  if(metrics)metrics->audio=SDL_GetTicksNS()-before_audio;
+#if TH17_MULTIPLAYER
+  if(room)room->release_retired(deadline);
+#ifdef __EMSCRIPTEN__
+  if(ok&&completed)queue_early_room_capture(time+(period-cadence.debt)*1000);
+#endif
+#endif
+  if(ok&&presented)++presentation_frames;const double elapsed=time-presentation_start;if(elapsed>=1000){presentation_fps=float(presentation_frames*1000./elapsed);presentation_start=time;presentation_frames=0;}
+#ifdef __EMSCRIPTEN__
+  if(work||presented||elapsed>=1000)th17_browser_frame(ok?1:0,runtime_milliseconds()-begin,completed,presented);
+#endif
+  return ok;
+}
 }
 }
 extern "C" {
@@ -659,10 +809,10 @@ EMSCRIPTEN_KEEPALIVE int th17_room_open(const unsigned* words,unsigned count,con
  if(!setup.valid())return 0;
  if(candidate->spectator){
   if(!candidate->transport.ConnectSpectator(url,spectator_id,setup.seats,true))return 0;
-  candidate->spectator_deadline=std::uint64_t(emscripten_get_now())+90000;
+  candidate->spectator_deadline=std::uint64_t(runtime_milliseconds())+90000;
  }else{
   if(!candidate->transport.Connect(url,setup.local,setup.seats,true)||
-     !candidate->session.begin(setup,std::uint64_t(emscripten_get_now()))||
+     !candidate->session.begin(setup,std::uint64_t(runtime_milliseconds()))||
      !candidate->replay.begin(setup,std::uint64_t(std::time(nullptr))))return 0;
   candidate->transport.BeginSpectatorSession(setup.room,setup.seed);
  }
@@ -677,6 +827,7 @@ EMSCRIPTEN_KEEPALIVE int th17_room_open(const unsigned* words,unsigned count,con
 EMSCRIPTEN_KEEPALIVE int th17_room_return(){
  using namespace th17::sdl;
  if(running||!app)return 0;
+ app->failure.clear();
  room.reset();app->room_replay_save={};app->room_seats=0;app->room_challenge=false;app->room_keep_bullets_on_miss=false;app->room_partners={};
  app->flow.pending=th17::AppScene::Title;
  if(!app->release_ending()||!app->release_game()||!app->release_title())return 0;
@@ -710,7 +861,9 @@ EMSCRIPTEN_KEEPALIVE int th17_mp_spectator_result(const unsigned char* bytes,uns
   return room&&room->save_replay(slot,name.data(),completed);
  };
  app->completed_recording=room->replay.completed();
- return app->prepare_live_replay(app->completed_recording)&&app->finish_practice();
+ if(!app->prepare_live_replay(app->completed_recording))return 0;
+ // The final recorded frame can already have released the stage and its pause menu.
+ return !app->scene()||app->finish_practice();
 }
 EMSCRIPTEN_KEEPALIVE void th17_room_close(){th17::sdl::room.reset();}
 EMSCRIPTEN_KEEPALIVE const unsigned* th17_room_status(){
@@ -774,6 +927,7 @@ EMSCRIPTEN_KEEPALIVE const unsigned* th17_room_performance(){
   room->phase_corrections[0],room->phase_corrections[1],room->phase_corrections[2]}:std::array<unsigned,7>{};
  return value.data();
 }
+#ifdef __EMSCRIPTEN__
 EMSCRIPTEN_KEEPALIVE const unsigned* th17_room_load(){
  using namespace th17::sdl;
  static std::array<unsigned,2> value{};
@@ -782,6 +936,7 @@ EMSCRIPTEN_KEEPALIVE const unsigned* th17_room_load(){
   scene->battle.bullet_scene->manager.visible_count,unsigned(mallinfo().uordblks)}:std::array<unsigned,2>{};
  return value.data();
 }
+#endif
 #if TH17_ROOM_BENCHMARK
 EMSCRIPTEN_KEEPALIVE unsigned th17_room_benchmark_story_status_size(){return th17::sdl::RoomRuntime::Status{}.size();}
 EMSCRIPTEN_KEEPALIVE const unsigned* th17_room_benchmark_draw(){return th17::sdl::room_benchmark_draw.data();}
@@ -842,87 +997,13 @@ EMSCRIPTEN_KEEPALIVE void th17_loop_stop(){using namespace th17::sdl;running=fal
 EMSCRIPTEN_KEEPALIVE void th17_loop_pause(unsigned enabled){using namespace th17::sdl;suspended=enabled!=0;previous_frame=-1;cadence.reset();clear_inputs();window_start=0;window_ticks=0;reset_presentation_clock();if(app){app->performance.rebase(double(SDL_GetTicksNS())/1e9);app->audio_device.suspend(suspended);}}
 EMSCRIPTEN_KEEPALIVE void th17_loop_start(){
  using namespace th17::sdl;if(running||!app||!app->initialized)return;running=true;suspended=false;previous_frame=-1;cadence.reset();clear_inputs();window_start=0;window_ticks=0;reset_presentation_clock();app->audio_device.suspend(false);
+#ifdef __EMSCRIPTEN__
  emscripten_request_animation_frame_loop([](double time,void* epoch)->EM_BOOL{
-  if(!running||uintptr_t(epoch)!=loop_epoch)return EM_FALSE;const double begin=emscripten_get_now(),delta=previous_frame<0?0:(time-previous_frame)/1000.;previous_frame=time;
-  if(suspended){cadence.reset();return EM_TRUE;}if(presentation_start<0)presentation_start=time;const double period=app->practice.enabled&&app->scene()?app->practice.speed.interval(app->progress.practice_record,practice_fast,practice_slow,practice_debug):touhou::sdl::FrameCadence::interval;
-#if TH17_MULTIPLAYER
-  if(room_phase_trace){room_phase_us.fill(0);room_application_us.fill(0);}
-#endif
-  if(period!=previous_period){cadence.reset();previous_period=period;}
-  if(app->display)app->display->presentation_fps=presentation_fps;
-  const auto ticks=cadence.advance(delta,period);bool ok=true;app->graphics.backend.defer=true;
-  bool work=ticks!=0;
-#if TH17_MULTIPLAYER
-  work=work||(room&&room->session.repair_pending());
-#endif
-  if(work)th17_browser_frame_begin();unsigned completed=0;double predicted_tick=0;
-  // RAF's timestamp and emscripten_get_now share the performance clock. Work
-  // already done before this callback has consumed part of this refresh.
-  const double deadline=begin+std::max(0.,1000./60.-std::max(0.,begin-time));
-#if TH17_MULTIPLAYER
-  if(room){room->refresh_start=begin;room->refresh_deadline=deadline;room->released_confirmed=false;}
-#endif
-  for(unsigned i=0;i<ticks&&ok;i++){
-   const double tick_begin=emscripten_get_now();
-#if TH17_MULTIPLAYER
-   const bool live=room&&!room->spectator&&!room->playing_replay&&!room->local_results;
-   const auto previous_head=live?room->session.prediction_head():0;
-#endif
-   ok=sample_and_tick(time);
-   const double tick_end=emscripten_get_now();
-#if TH17_MULTIPLAYER
-   const bool advanced=live&&room&&room->session.prediction_head()>previous_head;
-   if(!live||advanced)++completed;
-   if(live&&room&&!room->terminal&&(room->session.repair_pending()||room->session.forward_deferred())){
-    room->retry_forward|=room->session.forward_deferred();
-    cadence.debt=std::min(.1,cadence.debt+(ticks-i-1)*period);
-    break;
-   }
-#else
-   ++completed;
-#endif
-   predicted_tick=std::max(predicted_tick,tick_end-tick_begin);if(app->exiting)break;
-   // Check whether the NEXT complete update/draw fits, rather than noticing
-   // an overrun only after it happened. Keep unexecuted ticks as short debt.
-   if(i+1<ticks&&tick_end+predicted_tick>=deadline){cadence.debt=std::min(.1,cadence.debt+(ticks-i-1)*period);break;}
-  }
-#if TH17_MULTIPLAYER
-  if(!ticks&&work)ok=room->poll(false,time)&&room->update(false);
-  // Spend the single saved tick only on an already confirmed input. A
-  // speculative catch-up would push the head forward and multiply repairs.
-  if(ok&&ticks==1&&completed==1&&room&&room->retry_forward&&!room->terminal&&!room->session.repair_pending()&&
-      room->session.has_confirmed_forward_input()&&emscripten_get_now()+room->tick_cost_ms+1<deadline){
-   const auto head=room->session.prediction_head();
-   room->retry_forward=false;
-   ok=sample_and_tick(time);
-   if(room){
-    completed+=unsigned(room->session.prediction_head()>head);
-    room->retry_forward=room->session.forward_deferred();
-   }
-  }
-#endif
-  if(ok&&completed)ok=ThpracUi::render(*app);
-  bool presented;
-  {
-#if TH17_MULTIPLAYER
-   const RoomPhaseTimer timing{Canvas};
-#endif
-   presented=app->graphics.backend.commit();app->graphics.backend.defer=false;
-  }
-  {
-#if TH17_MULTIPLAYER
-   const RoomPhaseTimer timing{Pcm};
-#endif
-   app->audio_device.pump();
-  }
-#if TH17_MULTIPLAYER
-  if(room)room->release_retired(deadline);
-  if(ok&&completed)queue_early_room_capture(time+(period-cadence.debt)*1000);
-#endif
-  if(ok&&presented)++presentation_frames;const double elapsed=time-presentation_start;if(elapsed>=1000){presentation_fps=float(presentation_frames*1000./elapsed);presentation_start=time;presentation_frames=0;}
-  if(work||presented||elapsed>=1000)th17_browser_frame(ok?1:0,emscripten_get_now()-begin,completed,presented);
-  if(!ok||app->exiting)running=false;return running?EM_TRUE:EM_FALSE;
+  if(!running||uintptr_t(epoch)!=loop_epoch)return EM_FALSE;
+  if(!run_paced_frame(time)||app->exiting)running=false;
+  return running?EM_TRUE:EM_FALSE;
  },reinterpret_cast<void*>(uintptr_t(++loop_epoch)));
+#endif
 }
 EMSCRIPTEN_KEEPALIVE void th17_touch(unsigned type,int id,float x,float y){
  using namespace th17::sdl;
@@ -954,7 +1035,11 @@ EMSCRIPTEN_KEEPALIVE void th17_touch_cancel(){using namespace th17::sdl;practice
 EMSCRIPTEN_KEEPALIVE void th17_touch_options(unsigned enabled,unsigned mode,float sensitivity,unsigned two_finger,unsigned double_tap){using namespace th17::sdl;gestures.enabled=enabled!=0;gestures.mode=mode<=3?int(mode):0;gestures.unlimited=mode==1;gestures.sensitivity=std::isfinite(sensitivity)?std::clamp(sensitivity,.25f,4.f):1;gestures.two_finger=two_finger!=0;gestures.double_tap=double_tap!=0;gestures.cancel();}
 EMSCRIPTEN_KEEPALIVE void th17_touch_controls(unsigned enabled,unsigned fire,unsigned focus,unsigned bomb,unsigned escape){using namespace th17::sdl;gestures.enabled=enabled!=0;gestures.controls(fire!=0,focus!=0,bomb,escape,0,0);}
 EMSCRIPTEN_KEEPALIVE void th17_touch_stick(float x,float y){using namespace th17::sdl;gestures.stick_x=std::isfinite(x)?std::clamp(x/32767.f,-1.f,1.f):0;gestures.stick_y=std::isfinite(y)?std::clamp(y/32767.f,-1.f,1.f):0;}
-EMSCRIPTEN_KEEPALIVE int th17_open_replay(const char* name,int stage){using namespace th17::sdl;if(running||!app||!app->title||!name||!app->files.replay(name,app->selected_replay)||!app->selected_replay)return 0;if(stage==0){for(int i=1;i<=7;i++)if(app->selected_replay->stage(i)){stage=i;break;}}th17::ReplayStageState entry;if(!app->selected_replay->initial_state(stage,entry))return 0;auto& p=app->progress;p.stage=p.initial_stage=stage;p.character=entry.run.character;p.animal=entry.run.animal;p.difficulty=entry.run.difficulty;p.spell_id=entry.run.spell_id;p.scoring.mode_flags=app->selected_replay->mode_flags()&2?0x20u:app->selected_replay->practice()?0x10u:0;p.demo_slot=-1;app->flow.pending=th17::AppScene::ReplayStart;return 1;}
+EMSCRIPTEN_KEEPALIVE int th17_open_replay(const char* name,int stage){
+ using namespace th17::sdl;
+ std::shared_ptr<th17::Replay> replay;
+ return !running&&app&&app->title&&name&&app->files.replay(name,replay)&&replay&&queue_replay(std::move(replay),stage);
+}
 #if TH17_DEVELOPMENT_HARNESS
 // Browser regression observations; absent from release builds.
 EMSCRIPTEN_KEEPALIVE const int* th17_probe_practice_state(){using namespace th17::sdl;static std::array<int,8> v{};v.fill(0);if(app)v={app->practice.enabled,app->practice.advanced,app->practice.information,app->practice.menu,int(app->keyboard_state.keys[8]),int(app->keyboard_state.keys[9]),int(app->keyboard_state.keys[123]),int(app->keyboard_state.keys[82])};return v.data();}
@@ -982,4 +1067,115 @@ EMSCRIPTEN_KEEPALIVE const int* th17_probe_pause_state(){using namespace th17::s
 }
 #if TH17_MULTIPLAYER
 #include "RoomReplayWorkspace.inc"
+#endif
+
+#ifndef __EMSCRIPTEN__
+namespace th17::desktop {
+RoomFrame room_frame(){
+    using namespace sdl;
+    RoomFrame state;
+    if(!app)return state;
+    state.ready=app->title&&app->loading_destination==AppScene::Uninitialized;
+    state.exiting=app->exiting;
+    if(!room)return state;
+    const auto* scene=app->scene();
+    state.open=true;
+    state.spectator=room->spectator;
+    state.stage=unsigned(app->progress.stage);
+    state.frame=room->spectator?room->playback.Position():
+        room->playing_replay?room->playback_frame:room->session.next_frame();
+    state.confirmed=room->session.confirmed_frames();
+    state.score=state.frame?room->state(state.frame-1).score:0;
+    state.recorded_score=room->playing_replay?room->replay.score():0;
+    state.corrections=room->session.corrections();
+    state.resimulated=room->session.resimulated_frames();
+    state.delay=room->setup.delay;
+    state.uploading=room->transport.HasPendingSpectatorReplay();
+    state.replay_complete=room->playing_replay&&room->playback_frame==room->replay.frames();
+    if(room->playing_replay&&room->playback_frame>=room->replay.frames())state.exiting=true;
+    const bool paused=app->pause&&app->pause->state.screen!=PauseScreen::Inactive;
+    state.active=room->entered&&scene&&scene->active()&&!paused&&!room->local_results&&
+        app->loading_destination==AppScene::Uninitialized&&!app->loading_handle&&
+        !scene->battle.dialogue_present()&&!(app->progress.scene_flags&0x4000)&&
+        !(room->spectator&&(room->playback.Seeking()||room->playback.Paused()));
+    return state;
+}
+
+RoomState room_state(unsigned confirmed){
+    RoomState result{};
+    if(!sdl::room||!sdl::app)return result;
+    if(confirmed)std::copy_n(th17_room_confirmed(confirmed),result.size(),result.begin());
+    else {
+        const auto value=sdl::room->status(room_frame().frame);
+        std::copy_n(value.begin(),result.size(),result.begin());
+    }
+    return result;
+}
+
+bool needs_service(){
+    using namespace sdl;
+    return room&&!room->spectator&&!room->playing_replay&&!room->local_results&&room->session.repair_pending();
+}
+
+bool frame(bool continuation,FrameTiming* timing,bool uncapped){
+    using namespace sdl;
+    if(!app)return false;
+    if(app->exiting&&room&&room->transport.HasPendingSpectatorReplay()){
+        room->transport.Pump();
+        return true;
+    }
+    FrameWork marks{timing?SDL_GetTicksNS():0};
+    const auto now=runtime_milliseconds();
+    if(continuation){
+        const bool ok=!room||(room->poll(false,now)&&room->update(false));
+        if(timing)timing->update_draw=SDL_GetTicksNS()-marks.began;
+        return ok;
+    }
+    // Advance one recorded step per uncapped native host frame.
+    if(uncapped&&room&&room->playing_replay)previous_frame=now-touhou::sdl::FrameCadence::interval*1000.;
+    const bool ok=run_paced_frame(now,timing?&marks:nullptr);
+    if(timing)*timing={marks.update_draw,marks.present,marks.audio};
+    if(!ok||!room||!room->spectator||room->local_results)return ok;
+    const auto& view=room->playback;
+    if(!view.History().Ended()||view.Paused()||view.Seeking()||view.Position()<view.History().Received())return true;
+    std::vector<u8> archive;
+    if(!room->transport.TakeSpectatorReplay(archive))return true;
+    if(th17_mp_spectator_result(archive.data(),unsigned(archive.size())))return true;
+    return app->fail("Invalid th17 spectator replay");
+}
+
+bool open_room(const unsigned* words,unsigned size,const char* relay,const char* spectator){
+    th17_loop_stop();
+    const bool ok=th17_room_open(words,size,relay,spectator)!=0;
+    th17_loop_start();
+    return ok;
+}
+
+bool open_replay(const unsigned char* bytes,std::size_t size,const unsigned* build){
+    multiplayer::ReplayArchive replay;
+    if(!bytes||!replay.load(bytes,size)||!replay.info().chapterCount)return false;
+    th17_loop_stop();
+    const bool ok=th17_mp_replay_load(bytes,unsigned(size),build,replay.info().chapters[0].label)!=0;
+    th17_loop_start();
+    return ok;
+}
+
+bool save_replay(){return th17_mp_replay_save()!=0;}
+
+bool leave_room(){
+    th17_loop_stop();
+    const bool ok=th17_room_return()!=0;
+    th17_loop_start();
+    return ok;
+}
+
+void shutdown(){
+    using namespace sdl;
+    th17_loop_stop();
+    room.reset();
+    if(controller){SDL_CloseJoystick(controller);controller=nullptr;}
+    ThpracUi::shutdown();
+    app.reset();
+}
+}
 #endif

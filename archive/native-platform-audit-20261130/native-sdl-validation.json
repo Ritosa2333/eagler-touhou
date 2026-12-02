@@ -1,0 +1,358 @@
+{
+  "date": "2026-11-30",
+  "mainCommit": "3651e5e3634fdf9d27b1b293094a7eeb8f1d567d",
+  "sourceSha256NormalizedLf": {
+    "common/include/eagler/presentation/SdlSwapInterval.hpp": "44c0c26a1d6f67acb3dd6ed21a8d2a1b47c4f3a0a65842dc0169e41be3002a71",
+    "ports/th08/portable/sdl/Renderer.cpp": "a58d03f83e0660f24a5d9d1f62fdcc58c2996d075bd2d23f20fb4e86c647b857",
+    "ports/th08-mp/portable/sdl/Renderer.cpp": "582dc4aceab1a6b0973210bc43bce00000374e8cddc3d103d571db9dc0f861a3",
+    "ports/th09/portable/sdl/Renderer.cpp": "4c7274e1b575c0ed28c03740ae7d21122f7bd474cb210889409d9811131fe270",
+    "ports/th10/portable/sdl/Renderer.cpp": "a4b1b2892dbbe7085f5dc8a873fffcced7e8ba54675a61e0c1cb5e4acb6285f8",
+    "ports/th10-mp/portable/sdl/Renderer.cpp": "2ece0b0332846a12daed27049fdcef8d70d8290a8805384ca87dd109b47bee34",
+    "ports/th11/portable/sdl/Renderer.cpp": "0743236091a4ee1003264f2b05ab77303c1e0be4d5eaaef966a2f045a85b7835",
+    "ports/th11-mp/portable/sdl/Renderer.cpp": "33f21f537ca7fd107c02f96ec867b47a01806913c990551812b3db06d37504f5",
+    "ports/th12/portable/sdl/Application.cpp": "6feb4c5d3d43bb49b611b3ad23acb53024fbd61a53d28b8dd6fb2cd768bf53d6",
+    "ports/th12-mp/portable/sdl/Application.cpp": "4cc22d020f428de35a142da83f075b870b9295dfa26f6697f7b1ccb7c85c9c66",
+    "ports/th13/portable/sdl/Renderer.cpp": "5d066e02f0f7e2cf2c9a3c27080a0df7caf51aa35275187d97e92357193c7ca7",
+    "ports/th13-mp/portable/sdl/Renderer.cpp": "2f025c8bccb92735c1dd6491303c977519e1ae16a2d0db350e5277c39f21e13d",
+    "ports/th14/runtimes/th12/portable/sdl/Renderer.cpp": "677adde7ec6bd0254af154f5657225b75ef5829d04ae0dc4ebcb91f889c009a1",
+    "ports/th14-mp/runtimes/th12/portable/sdl/Renderer.cpp": "677adde7ec6bd0254af154f5657225b75ef5829d04ae0dc4ebcb91f889c009a1",
+    "ports/th15/portable/sdl/Renderer.cpp": "edd1f1681bc40560541fbf26a96d431f45aab6c162cfc798149554e01110dafe",
+    "ports/th15-mp/portable/sdl/Renderer.cpp": "cb0735301825d9d087742f50a9092b1b171016720d15a1921a12fbbb6d34cbc0",
+    "ports/th17/portable/sdl/Renderer.cpp": "a06a0d954e9c50827a5e9c33e869c57307bda3bc45b557a3bc6db10264a4bdbe",
+    "ports/th17-mp/portable/sdl/Renderer.cpp": "a06a0d954e9c50827a5e9c33e869c57307bda3bc45b557a3bc6db10264a4bdbe",
+    "ports/th12/portable/sdl/Host.cmake": "cf1eeed32de3c640d62e4522f0c195b1374c8930d187f2669711233c38a265b1",
+    "ports/th12/portable/sdl/DesktopReplay.cpp": "b1d7f4547c67e0939977ee9019432213b478182180f103663c5cdd76af68c4c5",
+    "ports/th12/portable/sdl/DesktopReplay.hpp": "d2e223d232c71f47f4c21a6d50fd196216e20a418627854cdb09ad442ec17deb",
+    "ports/th12/portable/sdl/Game.hpp": "e47552429c5b85f9825af47c10d3e6cb4b1de991b76a0cac954d718b88d53c4d",
+    "ports/th12/portable/sdl/Game.cpp": "61d2341bc62359b03cae36edd44d856053d51fb70e0448c4f7a0322d2b758f07",
+    "ports/th12/portable/sdl/GameHost.cpp": "ced00d875ac03b0282cbae6553b66e663ea997c44b1cbc3caa4e1ea55520a4d2",
+    "ports/th12-mp/portable/sdl/Host.cmake": "cf1eeed32de3c640d62e4522f0c195b1374c8930d187f2669711233c38a265b1",
+    "ports/th14/runtimes/th12/th12_web/cpp/sdl/Application.cpp": "cce0b005bcc6354051aa0f6acbdd2900743a2e5296d9177a55b654b3dfe43967",
+    "ports/th14-mp/runtimes/th12/th12_web/cpp/sdl/Application.cpp": "57e3d1ddf8b02d1b8cad3fc33e6884d34b6485b62b0719360f1f828fbcebccdd",
+    "ports/th17/web/cpp/sdl/BrowserRuntime.cpp": "5a86a6163bbc614d9160c049e4d02d7b9ceaedac2a6b92ab247b6ea8c2f5682c",
+    "ports/th17-mp/web/cpp/sdl/BrowserRuntime.cpp": "8b91b7d1ab6a7aed3344f62a12c0e8f0dbc0634bc09bd80da5dbdec3047d9480"
+  },
+  "inputSha256": {
+    "th12.dat": "dca82df072ba51c4b74c3d41ea1cbdcb91f709ce7cfea23599ee52caa34f2d72",
+    "unifont.otf": "7b62b50acbb186689dc30c446ce4367b87d79489e9907b83255f9fbe0dcfb9e1",
+    "demo2.rpy": "84928e5222fff1c6127cbc2245410fd3967cb0c9e1cd744a9f80a2ae963bd02b",
+    "th12_ud084c.rpy": "ac4ebe71bb83c94fe8dbeccfcc3e15b0d10695f5a53d52bdb68663e06235566d",
+    "th12_ud0b3d.rpy": "cfedc0d1b59d0175048b37c96e387fc140f50e8acdc6b87ae85863340ccd782b"
+  },
+  "windows": {
+    "nativeTests": {
+      "passed": 5,
+      "failed": 0
+    },
+    "uncappedReplays": [
+      {
+        "sample": "demo2",
+        "exitCode": 0,
+        "inputSha256": "84928e5222fff1c6127cbc2245410fd3967cb0c9e1cd744a9f80a2ae963bd02b",
+        "executableSha256": "1532daedca7fcf8f43ea9cde5074de938fe8d7d53cd967a80b53ceda306eaf3c",
+        "markers": [
+          "EGL minimum swap interval: 0",
+          "SDL GL swap interval: 0",
+          "replay stage=1 consumed=5477 expected=5477",
+          "replay complete score=3225190 recorded_score=3225190 seconds=10.941"
+        ],
+        "mode": "uncapped"
+      },
+      {
+        "sample": "th12_ud084c",
+        "exitCode": 0,
+        "inputSha256": "ac4ebe71bb83c94fe8dbeccfcc3e15b0d10695f5a53d52bdb68663e06235566d",
+        "executableSha256": "1532daedca7fcf8f43ea9cde5074de938fe8d7d53cd967a80b53ceda306eaf3c",
+        "markers": [
+          "EGL minimum swap interval: 0",
+          "SDL GL swap interval: 0",
+          "replay stage=7 consumed=39863 expected=39863",
+          "replay complete score=601470080 recorded_score=601470080 seconds=103.595"
+        ],
+        "mode": "uncapped"
+      },
+      {
+        "sample": "th12_ud0b3d",
+        "exitCode": 0,
+        "inputSha256": "cfedc0d1b59d0175048b37c96e387fc140f50e8acdc6b87ae85863340ccd782b",
+        "executableSha256": "1532daedca7fcf8f43ea9cde5074de938fe8d7d53cd967a80b53ceda306eaf3c",
+        "markers": [
+          "EGL minimum swap interval: 0",
+          "SDL GL swap interval: 0",
+          "replay stage=1 consumed=11305 expected=11305",
+          "replay stage=2 consumed=12895 expected=12895",
+          "replay stage=3 consumed=16950 expected=16950",
+          "replay stage=4 consumed=20272 expected=20272",
+          "replay stage=5 consumed=22315 expected=22315",
+          "replay stage=6 consumed=25697 expected=25697",
+          "replay complete score=300229370 recorded_score=300229370 seconds=320.447"
+        ],
+        "mode": "uncapped"
+      }
+    ],
+    "pacedReplays": [
+      [
+        {
+          "sample": "demo2",
+          "exitCode": 0,
+          "inputSha256": "84928e5222fff1c6127cbc2245410fd3967cb0c9e1cd744a9f80a2ae963bd02b",
+          "executableSha256": "1532daedca7fcf8f43ea9cde5074de938fe8d7d53cd967a80b53ceda306eaf3c",
+          "markers": [
+            "EGL minimum swap interval: 0",
+            "SDL GL swap interval: 0",
+            "replay stage=1 consumed=5477 expected=5477",
+            "replay complete score=3225190 recorded_score=3225190 seconds=93.420"
+          ],
+          "mode": "paced"
+        }
+      ],
+      [
+        {
+          "sample": "demo2",
+          "exitCode": 0,
+          "inputSha256": "84928e5222fff1c6127cbc2245410fd3967cb0c9e1cd744a9f80a2ae963bd02b",
+          "executableSha256": "1532daedca7fcf8f43ea9cde5074de938fe8d7d53cd967a80b53ceda306eaf3c",
+          "markers": [
+            "EGL minimum swap interval: 0",
+            "SDL GL swap interval: 0",
+            "replay stage=1 consumed=5477 expected=5477",
+            "replay complete score=3225190 recorded_score=3225190 seconds=91.396"
+          ],
+          "mode": "paced"
+        }
+      ]
+    ],
+    "pacedStatistics": [
+      {
+        "label": "windows-paced",
+        "activeFrames": 5476,
+        "atOrAboveBudget": 5,
+        "longestRunAtOrAboveBudget": 2,
+        "p95Ns": 3400000,
+        "p99Ns": 4601300,
+        "peakNs": 1189246100,
+        "slowFrames": [
+          {
+            "tick": "3656",
+            "stage": "1",
+            "replay_frame": "3475",
+            "work_ns": "1189246100",
+            "present_ns": "1188813300",
+            "active_gameplay": "1",
+            "interval_ns": "15423700",
+            "score_stored": "273437"
+          },
+          {
+            "tick": "4064",
+            "stage": "1",
+            "replay_frame": "3883",
+            "work_ns": "17390100",
+            "present_ns": "12965100",
+            "active_gameplay": "1",
+            "interval_ns": "15987300",
+            "score_stored": "273594"
+          },
+          {
+            "tick": "4065",
+            "stage": "1",
+            "replay_frame": "3884",
+            "work_ns": "25688900",
+            "present_ns": "22983800",
+            "active_gameplay": "1",
+            "interval_ns": "17409100",
+            "score_stored": "273594"
+          },
+          {
+            "tick": "4067",
+            "stage": "1",
+            "replay_frame": "3886",
+            "work_ns": "32434200",
+            "present_ns": "29596199",
+            "active_gameplay": "1",
+            "interval_ns": "14456900",
+            "score_stored": "273594"
+          },
+          {
+            "tick": "4068",
+            "stage": "1",
+            "replay_frame": "3887",
+            "work_ns": "30350700",
+            "present_ns": "25666800",
+            "active_gameplay": "1",
+            "interval_ns": "32455400",
+            "score_stored": "273594"
+          }
+        ]
+      },
+      {
+        "label": "windows-paced-repeat",
+        "activeFrames": 5476,
+        "atOrAboveBudget": 0,
+        "longestRunAtOrAboveBudget": 0,
+        "p95Ns": 4244100,
+        "p99Ns": 5277300,
+        "peakNs": 7748100,
+        "slowFrames": []
+      }
+    ],
+    "audioDriver": "dummy",
+    "backgroundMusic": "Per-track files were not supplied."
+  },
+  "linux": {
+    "os": "Debian 13 x86_64",
+    "compiler": "GCC 14.2.0",
+    "sdl": "3.2.10",
+    "graphicsProbe": {
+      "vendor": "Mesa",
+      "renderer": "llvmpipe (LLVM 19.1.7, 256 bits)",
+      "version": "OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1",
+      "eglDisplay": "1",
+      "eglConfig": "1",
+      "eglWindowSurface": "0",
+      "eglMinimumSwapInterval": "1",
+      "disabled": "1"
+    },
+    "uncappedReplays": [
+      {
+        "sample": "demo2",
+        "exitCode": 0,
+        "inputSha256": "84928e5222fff1c6127cbc2245410fd3967cb0c9e1cd744a9f80a2ae963bd02b",
+        "executableSha256": "ac02d4b99b9247ef882f57dbcecf49c1455978852ab23858a62ba3fe9078b4be",
+        "markers": [
+          "SDL GL swap interval: 0",
+          "replay stage=1 consumed=5477 expected=5477",
+          "replay complete score=3225190 recorded_score=3225190 seconds=613.480"
+        ],
+        "mode": "uncapped"
+      },
+      {
+        "sample": "th12_ud084c",
+        "exitCode": 0,
+        "inputSha256": "ac4ebe71bb83c94fe8dbeccfcc3e15b0d10695f5a53d52bdb68663e06235566d",
+        "executableSha256": "ac02d4b99b9247ef882f57dbcecf49c1455978852ab23858a62ba3fe9078b4be",
+        "markers": [
+          "SDL GL swap interval: 0",
+          "replay stage=7 consumed=39863 expected=39863",
+          "replay complete score=601470080 recorded_score=601470080 seconds=3209.600"
+        ],
+        "mode": "uncapped"
+      },
+      {
+        "sample": "th12_ud0b3d",
+        "exitCode": 0,
+        "inputSha256": "cfedc0d1b59d0175048b37c96e387fc140f50e8acdc6b87ae85863340ccd782b",
+        "executableSha256": "ac02d4b99b9247ef882f57dbcecf49c1455978852ab23858a62ba3fe9078b4be",
+        "markers": [
+          "SDL GL swap interval: 0",
+          "replay stage=1 consumed=11305 expected=11305",
+          "replay stage=2 consumed=12895 expected=12895",
+          "replay stage=3 consumed=16950 expected=16950",
+          "replay stage=4 consumed=20272 expected=20272",
+          "replay stage=5 consumed=22315 expected=22315",
+          "replay stage=6 consumed=25697 expected=25697",
+          "replay complete score=300229370 recorded_score=300229370 seconds=9675.727"
+        ],
+        "mode": "uncapped",
+        "sourceAndSavedReplayUnchanged": true
+      }
+    ],
+    "swapFailureTests": [
+      {
+        "case": "readback",
+        "exitCode": 1,
+        "expectedError": "Expected GL swap interval 0, got 1",
+        "observedExpectedError": true,
+        "reportedReplayComplete": false,
+        "sourceReplayUnchanged": true
+      },
+      {
+        "case": "present",
+        "exitCode": 1,
+        "expectedError": "Injected window swap failure",
+        "observedExpectedError": true,
+        "reportedReplayComplete": false,
+        "sourceReplayUnchanged": true
+      }
+    ],
+    "longReplays": {
+      "status": "completed",
+      "samples": [
+        "th12_ud084c",
+        "th12_ud0b3d"
+      ],
+      "videoDriver": "offscreen",
+      "priority": "nice 19",
+      "rasterThreads": 2,
+      "completedSamples": [
+        "th12_ud084c",
+        "th12_ud0b3d"
+      ],
+      "pendingSamples": [],
+      "runnerExitCode": 0
+    },
+    "audioDriver": "dummy",
+    "scope": "Software-rendered offscreen execution. Physical display, hardware acceleration, audio device and room behavior require separate validation."
+  },
+  "crossPlatform": {
+    "comparison": {
+      "sample": "demo2",
+      "windowsStates": 5477,
+      "linuxStates": 5477,
+      "identical": true,
+      "firstDifference": null
+    },
+    "traces": {
+      "windows-demo2": {
+        "states": 5477,
+        "stateSha256": "b591394ecf96f4f303b22ff5d43abbbf8910502f64af613f05d856f584b3d6cc",
+        "csvSha256": "f036d089cd35b2c7a1ca738dd4bb6d20c76f3f95da8bb790809d52c5780f0294"
+      },
+      "linux-demo2": {
+        "states": 5477,
+        "stateSha256": "b591394ecf96f4f303b22ff5d43abbbf8910502f64af613f05d856f584b3d6cc",
+        "csvSha256": "7aaec3eb58614cdfde2a46500902eb8be010554dce24473d54c23ce25257bd43"
+      }
+    },
+    "extra": {
+      "sample": "th12_ud084c",
+      "equal": true,
+      "comparedCursors": 39863,
+      "canonicalSha256": "679e1c4536e32b04b3bc6537bced92d56897fc8a4332d3fb20af9715d667f0a7",
+      "canonicalFormat": "compact JSON sorted array of [stage, replay_frame, score_stored]",
+      "lastScoreStored": 60147008,
+      "csvSha256": {
+        "windows-th12_ud084c.csv": "a96ba6c7b7f31b7cd729270e6a98e57a1aa57f21fd2aad11d81dce63e13054af",
+        "linux-long-th12_ud084c.csv": "7ae93a4bb90a186a97682f7c2d8607b4bb31c2d12c6e57a06c631840c551b3a5"
+      }
+    },
+    "lunatic": {
+      "sample": "th12_ud0b3d",
+      "equal": true,
+      "comparedCursors": 109434,
+      "firstDifference": null,
+      "canonicalSha256": "cce12fe124f8c81350570bfdb24db229449f67aad30c53086f0276fa93e14da3",
+      "canonicalFormat": "compact JSON sorted array of [stage, replay_frame, score_stored], final observation per cursor",
+      "lastScoreStored": 30022937,
+      "perStageCursors": {
+        "1": 11305,
+        "2": 12895,
+        "3": 16950,
+        "4": 20272,
+        "5": 22315,
+        "6": 25697
+      },
+      "csvSha256": {
+        "windows-th12_ud0b3d.csv": "1bde8b835fb2b7b72c50958b886a028293622ab85dc7c1e5cd661fa0cc5c8f4c",
+        "linux-long-th12_ud0b3d.csv": "d9f6e0a4531e6521a9a079062fa4f6c083531888cf2fe0aaa2d61b9d6623532f"
+      }
+    },
+    "comparedCursorsAcrossThreeSamples": 154774
+  },
+  "remainingValidation": [
+    "Other native targets after shared SDL integration",
+    "th14 and th17 runtime failure paths in both modes",
+    "Windows first-round presentation spikes",
+    "Linux physical display, hardware acceleration, audio device and room behavior",
+    "Affected Web targets beyond the recorded th14 regressions"
+  ]
+}

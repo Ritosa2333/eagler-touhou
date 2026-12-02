@@ -3,7 +3,11 @@
 #include <eagler/netplay/NetplayCore.hpp>
 #include <eagler/netplay/ConfirmedInputClock.hpp>
 #include <eagler/netplay/NetplaySession.hpp>
+#ifdef TH15_NATIVE_ROOM
+#include <eagler/netplay/NativeStagePeerTransport.hpp>
+#else
 #include <eagler/netplay/BrowserPeerTransport.hpp>
+#endif
 #include <eagler/netplay/AdonisConnection.hpp>
 #include <eagler/netplay/AdonisSpectatorTiming.hpp>
 #include <eagler/netplay/SessionChannel.hpp>
@@ -65,7 +69,12 @@ public:
     const char* Error()const;
     const std::uint32_t* Status();
     const std::uint32_t* CalibrationStatus(){return calibration_.Status();}
-    Netplay::BrowserPeerTransport& Transport(){return transport_;}
+    void ShareSpectatorReplay(const std::uint8_t*,std::size_t);
+#ifdef TH15_NATIVE_ROOM
+    void SetSpectatorCount(unsigned count){initial_spectators_=count;}
+    bool TakeSpectatorReplay(std::vector<std::uint8_t>& bytes){return transport_.TakeSpectatorReplay(bytes);}
+    bool UploadPending()const{return !publish_tail_.empty()||transport_.HasPendingSpectatorReplay();}
+#endif
     // Transport-free deterministic test lane; still uses the real gate/core.
     Netplay::SessionPacket Hello()const{return gate_.BuildPacket(Netplay::SessionPhase::Hello);}
     Netplay::SessionPacket Ready()const{return gate_.BuildPacket(Netplay::SessionPhase::Ready);}
@@ -80,6 +89,7 @@ private:
     void Publish();
     void FreezePublicationTail(bool restarting);
     void DrainPublicationTail();
+    bool HasLegacySpectators()const;
     bool Fail(const char*);
     SessionSetup setup_;
     Netplay::SessionGate gate_;
@@ -88,7 +98,12 @@ private:
     std::uint64_t capture_now_us_=0;
     std::uint32_t next_capture_=0;
     bool capture_ui_=false;
+#ifdef TH15_NATIVE_ROOM
+    Netplay::NativeStagePeerTransport transport_{"th15mp"};
+    unsigned initial_spectators_=0;
+#else
     Netplay::BrowserPeerTransport transport_;
+#endif
     Netplay::AdonisConnection calibration_{transport_};
     Netplay::SessionChannel channel_{calibration_};
     std::uint64_t base_session_=0,now_ms_=0,initial_wait_=0,spectator_deadline_=0,publish_deadline_=0;

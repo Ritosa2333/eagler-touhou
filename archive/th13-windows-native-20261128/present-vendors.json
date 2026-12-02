@@ -1,0 +1,548 @@
+{
+  "dependencies": {
+    "source": "Chrome for Testing 134.0.6998.165 win64",
+    "angleVersion": "2.1.24801 (914c97c116e0)",
+    "sha256": {
+      "libEGL.dll": "9c1cc55f2023e724e863a040aaea718ebaf471157c77010aec0b8c49785ec710",
+      "libGLESv2.dll": "7e98b68c93f8b12f4c38084abad532f3396367e9dddc13fa876e25ff17b8410c"
+    }
+  },
+  "cases": [
+    {
+      "candidateSha256": "a2d7882725a7ec108cdccd9d8e8353829d840249a5f2b850006fe25b4c6b5b8f",
+      "session": 1,
+      "seed": 3301,
+      "layout": "overlap",
+      "positions": [
+        {
+          "x": 0,
+          "y": 0,
+          "width": 431,
+          "height": 343
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "width": 431,
+          "height": 343
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "width": 431,
+          "height": 343
+        }
+      ],
+      "measurementStart": [
+        2040,
+        2040
+      ],
+      "measurementEnd": [
+        6840,
+        6848
+      ],
+      "route": "rtc",
+      "playerReturnAfterPeerExit": true,
+      "exitCodes": [
+        0,
+        0,
+        0
+      ],
+      "sampleMode": "intel",
+      "workBudgetNs": 16670000,
+      "allActiveIncludingFirstFrame": [
+        {
+          "seat": 0,
+          "renderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x0000A78B) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.5445)",
+          "swapInterval": 0,
+          "classified": 7064,
+          "totalActive": 7064,
+          "metrics": {
+            "fresh-stage-1": {
+              "samples": 7026,
+              "missed": 127,
+              "work_ns": {
+                "p99": 30720700,
+                "max": 165833700
+              },
+              "present_ns": {
+                "p99": 27414400,
+                "max": 164151200
+              },
+              "blit_ns": {
+                "p99": 104900,
+                "max": 5987600
+              },
+              "swap_ns": {
+                "p99": 27396200,
+                "max": 164126500
+              },
+              "missMostlyBlit": 0,
+              "missMostlySwap": 123
+            },
+            "repeated-stage-1": {
+              "samples": 38,
+              "missed": 14,
+              "work_ns": {
+                "p99": 42725700,
+                "max": 42725700
+              },
+              "present_ns": {
+                "p99": 42417400,
+                "max": 42417400
+              },
+              "blit_ns": {
+                "p99": 94200,
+                "max": 94200
+              },
+              "swap_ns": {
+                "p99": 42340100,
+                "max": 42340100
+              },
+              "missMostlyBlit": 0,
+              "missMostlySwap": 14
+            }
+          }
+        },
+        {
+          "seat": 1,
+          "renderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x0000A78B) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.5445)",
+          "swapInterval": 0,
+          "classified": 7025,
+          "totalActive": 7025,
+          "metrics": {
+            "fresh-stage-1": {
+              "samples": 7006,
+              "missed": 136,
+              "work_ns": {
+                "p99": 37983900,
+                "max": 201832500
+              },
+              "present_ns": {
+                "p99": 32157000,
+                "max": 198589500
+              },
+              "blit_ns": {
+                "p99": 95700,
+                "max": 1224100
+              },
+              "swap_ns": {
+                "p99": 32133900,
+                "max": 198569600
+              },
+              "missMostlyBlit": 0,
+              "missMostlySwap": 134
+            },
+            "repeated-stage-1": {
+              "samples": 19,
+              "missed": 7,
+              "work_ns": {
+                "p99": 66237000,
+                "max": 66237000
+              },
+              "present_ns": {
+                "p99": 65819300,
+                "max": 65819300
+              },
+              "blit_ns": {
+                "p99": 158100,
+                "max": 158100
+              },
+              "swap_ns": {
+                "p99": 65793500,
+                "max": 65793500
+              },
+              "missMostlyBlit": 0,
+              "missMostlySwap": 7
+            }
+          }
+        },
+        {
+          "seat": 2,
+          "renderer": "ANGLE (Intel, Intel(R) UHD Graphics (0x0000A78B) Direct3D11 vs_5_0 ps_5_0, D3D11-31.0.101.5445)",
+          "swapInterval": 0,
+          "classified": 5508,
+          "totalActive": 5508,
+          "metrics": {
+            "fresh-stage-1": {
+              "samples": 5493,
+              "missed": 102,
+              "work_ns": {
+                "p99": 36400600,
+                "max": 452269400
+              },
+              "present_ns": {
+                "p99": 31036400,
+                "max": 443101100
+              },
+              "blit_ns": {
+                "p99": 94500,
+                "max": 414600
+              },
+              "swap_ns": {
+                "p99": 31022000,
+                "max": 443072700
+              },
+              "missMostlyBlit": 0,
+              "missMostlySwap": 98
+            },
+            "repeated-stage-1": {
+              "samples": 15,
+              "missed": 10,
+              "work_ns": {
+                "p99": 56939700,
+                "max": 56939700
+              },
+              "present_ns": {
+                "p99": 56838500,
+                "max": 56838500
+              },
+              "blit_ns": {
+                "p99": 80000,
+                "max": 80000
+              },
+              "swap_ns": {
+                "p99": 56826500,
+                "max": 56826500
+              },
+              "missMostlyBlit": 0,
+              "missMostlySwap": 10
+            }
+          }
+        }
+      ],
+      "uninterruptedPlayerWindows": [
+        {
+          "seat": 0,
+          "work": {
+            "samples": 4293,
+            "p99Ns": 19721600,
+            "maxNs": 73608400,
+            "atOrAboveBudget": 47
+          },
+          "blit": {
+            "samples": 4293,
+            "p99Ns": 103800,
+            "maxNs": 5987600,
+            "atOrAboveBudget": 0
+          },
+          "swap": {
+            "samples": 4293,
+            "p99Ns": 15905600,
+            "maxNs": 69025000,
+            "atOrAboveBudget": 42
+          },
+          "firstLogicFrame": {
+            "frame": 1,
+            "work_ns": 26637700,
+            "present_ns": 567900,
+            "network_ns": 126700,
+            "events_ns": 5000,
+            "audio_ns": 7800
+          }
+        },
+        {
+          "seat": 1,
+          "work": {
+            "samples": 4272,
+            "p99Ns": 22847800,
+            "maxNs": 66237000,
+            "atOrAboveBudget": 52
+          },
+          "blit": {
+            "samples": 4272,
+            "p99Ns": 103300,
+            "maxNs": 1224100,
+            "atOrAboveBudget": 0
+          },
+          "swap": {
+            "samples": 4272,
+            "p99Ns": 18693800,
+            "maxNs": 65793500,
+            "atOrAboveBudget": 46
+          },
+          "firstLogicFrame": {
+            "frame": 1,
+            "work_ns": 6310800,
+            "present_ns": 254100,
+            "network_ns": 240100,
+            "events_ns": 8000,
+            "audio_ns": 5200
+          }
+        }
+      ],
+      "matchedRoomFrameRange": [
+        2040,
+        6361
+      ]
+    },
+    {
+      "candidateSha256": "a2d7882725a7ec108cdccd9d8e8353829d840249a5f2b850006fe25b4c6b5b8f",
+      "session": 1,
+      "seed": 3301,
+      "layout": "overlap",
+      "positions": [
+        {
+          "x": 0,
+          "y": 0,
+          "width": 431,
+          "height": 343
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "width": 431,
+          "height": 343
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "width": 431,
+          "height": 343
+        }
+      ],
+      "measurementStart": [
+        1560,
+        1560
+      ],
+      "measurementEnd": [
+        6361,
+        6361
+      ],
+      "route": "rtc",
+      "playerReturnAfterPeerExit": true,
+      "exitCodes": [
+        0,
+        0,
+        0
+      ],
+      "sampleMode": "nvidia",
+      "workBudgetNs": 16670000,
+      "allActiveIncludingFirstFrame": [
+        {
+          "seat": 0,
+          "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Laptop GPU (0x000028A0) Direct3D11 vs_5_0 ps_5_0, D3D11-32.0.15.8129)",
+          "swapInterval": 0,
+          "classified": 6742,
+          "totalActive": 6742,
+          "metrics": {
+            "fresh-stage-1": {
+              "samples": 6700,
+              "missed": 146,
+              "work_ns": {
+                "p99": 24241200,
+                "max": 82009600
+              },
+              "present_ns": {
+                "p99": 21137600,
+                "max": 79710600
+              },
+              "blit_ns": {
+                "p99": 110600,
+                "max": 1673100
+              },
+              "swap_ns": {
+                "p99": 21105800,
+                "max": 79680400
+              },
+              "missMostlyBlit": 0,
+              "missMostlySwap": 146
+            },
+            "repeated-stage-1": {
+              "samples": 42,
+              "missed": 25,
+              "work_ns": {
+                "p99": 56914000,
+                "max": 56914000
+              },
+              "present_ns": {
+                "p99": 56476200,
+                "max": 56476200
+              },
+              "blit_ns": {
+                "p99": 176200,
+                "max": 176200
+              },
+              "swap_ns": {
+                "p99": 56333000,
+                "max": 56333000
+              },
+              "missMostlyBlit": 0,
+              "missMostlySwap": 25
+            }
+          }
+        },
+        {
+          "seat": 1,
+          "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Laptop GPU (0x000028A0) Direct3D11 vs_5_0 ps_5_0, D3D11-32.0.15.8129)",
+          "swapInterval": 0,
+          "classified": 6739,
+          "totalActive": 6739,
+          "metrics": {
+            "fresh-stage-1": {
+              "samples": 6704,
+              "missed": 139,
+              "work_ns": {
+                "p99": 25334900,
+                "max": 102347400
+              },
+              "present_ns": {
+                "p99": 20998300,
+                "max": 100620700
+              },
+              "blit_ns": {
+                "p99": 88800,
+                "max": 327300
+              },
+              "swap_ns": {
+                "p99": 20981600,
+                "max": 100605100
+              },
+              "missMostlyBlit": 0,
+              "missMostlySwap": 137
+            },
+            "repeated-stage-1": {
+              "samples": 35,
+              "missed": 19,
+              "work_ns": {
+                "p99": 54939300,
+                "max": 54939300
+              },
+              "present_ns": {
+                "p99": 54217200,
+                "max": 54217200
+              },
+              "blit_ns": {
+                "p99": 168300,
+                "max": 168300
+              },
+              "swap_ns": {
+                "p99": 54109500,
+                "max": 54109500
+              },
+              "missMostlyBlit": 0,
+              "missMostlySwap": 19
+            }
+          }
+        },
+        {
+          "seat": 2,
+          "renderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 Laptop GPU (0x000028A0) Direct3D11 vs_5_0 ps_5_0, D3D11-32.0.15.8129)",
+          "swapInterval": 0,
+          "classified": 5641,
+          "totalActive": 5641,
+          "metrics": {
+            "fresh-stage-1": {
+              "samples": 5614,
+              "missed": 151,
+              "work_ns": {
+                "p99": 26494000,
+                "max": 109245600
+              },
+              "present_ns": {
+                "p99": 23349800,
+                "max": 105848800
+              },
+              "blit_ns": {
+                "p99": 92600,
+                "max": 327100
+              },
+              "swap_ns": {
+                "p99": 23322800,
+                "max": 105819300
+              },
+              "missMostlyBlit": 0,
+              "missMostlySwap": 149
+            },
+            "repeated-stage-1": {
+              "samples": 27,
+              "missed": 19,
+              "work_ns": {
+                "p99": 55617800,
+                "max": 55617800
+              },
+              "present_ns": {
+                "p99": 55493500,
+                "max": 55493500
+              },
+              "blit_ns": {
+                "p99": 172200,
+                "max": 172200
+              },
+              "swap_ns": {
+                "p99": 55445500,
+                "max": 55445500
+              },
+              "missMostlyBlit": 0,
+              "missMostlySwap": 19
+            }
+          }
+        }
+      ],
+      "uninterruptedPlayerWindows": [
+        {
+          "seat": 0,
+          "work": {
+            "samples": 4257,
+            "p99Ns": 29820200,
+            "maxNs": 82009600,
+            "atOrAboveBudget": 170
+          },
+          "blit": {
+            "samples": 4257,
+            "p99Ns": 110200,
+            "maxNs": 1673100,
+            "atOrAboveBudget": 0
+          },
+          "swap": {
+            "samples": 4257,
+            "p99Ns": 26968300,
+            "maxNs": 79680400,
+            "atOrAboveBudget": 121
+          },
+          "firstLogicFrame": {
+            "frame": 1,
+            "work_ns": 31995500,
+            "present_ns": 28084600,
+            "network_ns": 192200,
+            "events_ns": 8400,
+            "audio_ns": 9600
+          }
+        },
+        {
+          "seat": 1,
+          "work": {
+            "samples": 4256,
+            "p99Ns": 29336500,
+            "maxNs": 102347400,
+            "atOrAboveBudget": 157
+          },
+          "blit": {
+            "samples": 4256,
+            "p99Ns": 91600,
+            "maxNs": 327300,
+            "atOrAboveBudget": 0
+          },
+          "swap": {
+            "samples": 4256,
+            "p99Ns": 26289000,
+            "maxNs": 100605100,
+            "atOrAboveBudget": 107
+          },
+          "firstLogicFrame": {
+            "frame": 1,
+            "work_ns": 49410400,
+            "present_ns": 46123800,
+            "network_ns": 529500,
+            "events_ns": 5300,
+            "audio_ns": 12800
+          }
+        }
+      ],
+      "matchedRoomFrameRange": [
+        2040,
+        6361
+      ]
+    }
+  ]
+}

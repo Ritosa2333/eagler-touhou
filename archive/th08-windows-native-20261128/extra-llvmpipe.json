@@ -1,0 +1,538 @@
+{
+  "thresholdNs": 16670000,
+  "candidateSha256": "6ceabdfd91e0a58d271960c800ed219706e130b5021b1371a40f8d5a52a5bf52",
+  "completion": [
+    "stage=8 tick=1",
+    "complete frames=42917 stages=100 expected_stages=100 score=196287838 expected_score=196287838 seconds=325.382"
+  ],
+  "runtime": [
+    "th08 graphics: llvmpipe (LLVM 22.1.8, 256 bits) | OpenGL ES 3.2 Mesa 26.1.6 (git-ceb3c4efcb)"
+  ],
+  "all": {
+    "samples": 42917,
+    "slowFrames": 210,
+    "longestSlowStreak": 14,
+    "longestSlowStreakBounds": [
+      {
+        "tick": 14670,
+        "stage": 8,
+        "replay_frame": 14792,
+        "work_ns": 17189600,
+        "logic_ns": 9854500,
+        "draw_ns": 2655700,
+        "present_ns": 4678000,
+        "audio_ns": 300,
+        "active_gameplay": 1
+      },
+      {
+        "tick": 14683,
+        "stage": 8,
+        "replay_frame": 14831,
+        "work_ns": 21574200,
+        "logic_ns": 14569300,
+        "draw_ns": 2136200,
+        "present_ns": 4867200,
+        "audio_ns": 300,
+        "active_gameplay": 1
+      }
+    ],
+    "phases": {
+      "work_ns": {
+        "p50Ns": 7217000,
+        "p95Ns": 11325000,
+        "p99Ns": 14900800,
+        "maxNs": 318525700
+      },
+      "logic_ns": {
+        "p50Ns": 575200,
+        "p95Ns": 1337200,
+        "p99Ns": 1821300,
+        "maxNs": 57374800
+      },
+      "draw_ns": {
+        "p50Ns": 1904300,
+        "p95Ns": 3501900,
+        "p99Ns": 5366000,
+        "maxNs": 315219400
+      },
+      "present_ns": {
+        "p50Ns": 4544400,
+        "p95Ns": 7526700,
+        "p99Ns": 9690700,
+        "maxNs": 35780900
+      },
+      "audio_ns": {
+        "p50Ns": 200,
+        "p95Ns": 500,
+        "p99Ns": 600,
+        "maxNs": 65000
+      }
+    },
+    "worst": [
+      {
+        "tick": 81,
+        "stage": 8,
+        "replay_frame": 1,
+        "work_ns": 318525700,
+        "logic_ns": 494700,
+        "draw_ns": 315219400,
+        "present_ns": 2810500,
+        "audio_ns": 100,
+        "active_gameplay": 1
+      },
+      {
+        "tick": 1,
+        "stage": 8,
+        "replay_frame": 0,
+        "work_ns": 228717300,
+        "logic_ns": 57374800,
+        "draw_ns": 137925700,
+        "present_ns": 33415800,
+        "audio_ns": 300,
+        "active_gameplay": 0
+      },
+      {
+        "tick": 2,
+        "stage": 8,
+        "replay_frame": 0,
+        "work_ns": 57104300,
+        "logic_ns": 1078800,
+        "draw_ns": 53868600,
+        "present_ns": 2155800,
+        "audio_ns": 200,
+        "active_gameplay": 0
+      },
+      {
+        "tick": 82,
+        "stage": 8,
+        "replay_frame": 2,
+        "work_ns": 53628300,
+        "logic_ns": 308700,
+        "draw_ns": 50251400,
+        "present_ns": 3067200,
+        "audio_ns": 100,
+        "active_gameplay": 1
+      },
+      {
+        "tick": 5687,
+        "stage": 8,
+        "replay_frame": 5607,
+        "work_ns": 53544100,
+        "logic_ns": 3325500,
+        "draw_ns": 44173400,
+        "present_ns": 6043400,
+        "audio_ns": 300,
+        "active_gameplay": 1
+      },
+      {
+        "tick": 36660,
+        "stage": 8,
+        "replay_frame": 36808,
+        "work_ns": 38095100,
+        "logic_ns": 527600,
+        "draw_ns": 1785600,
+        "present_ns": 35780900,
+        "audio_ns": 200,
+        "active_gameplay": 1
+      },
+      {
+        "tick": 481,
+        "stage": 8,
+        "replay_frame": 401,
+        "work_ns": 37729700,
+        "logic_ns": 321600,
+        "draw_ns": 34418400,
+        "present_ns": 2988500,
+        "audio_ns": 300,
+        "active_gameplay": 1
+      },
+      {
+        "tick": 283,
+        "stage": 8,
+        "replay_frame": 203,
+        "work_ns": 35262800,
+        "logic_ns": 243800,
+        "draw_ns": 31871100,
+        "present_ns": 3146700,
+        "audio_ns": 100,
+        "active_gameplay": 1
+      },
+      {
+        "tick": 10196,
+        "stage": 8,
+        "replay_frame": 10116,
+        "work_ns": 26592700,
+        "logic_ns": 1209700,
+        "draw_ns": 8488700,
+        "present_ns": 16893000,
+        "audio_ns": 300,
+        "active_gameplay": 1
+      },
+      {
+        "tick": 40242,
+        "stage": 8,
+        "replay_frame": 40390,
+        "work_ns": 26495300,
+        "logic_ns": 1038800,
+        "draw_ns": 3826000,
+        "present_ns": 21628000,
+        "audio_ns": 700,
+        "active_gameplay": 1
+      }
+    ]
+  },
+  "replayGameplay": {
+    "samples": 42834,
+    "slowFrames": 208,
+    "longestSlowStreak": 14,
+    "longestSlowStreakBounds": [
+      {
+        "tick": 14670,
+        "stage": 8,
+        "replay_frame": 14792,
+        "work_ns": 17189600,
+        "logic_ns": 9854500,
+        "draw_ns": 2655700,
+        "present_ns": 4678000,
+        "audio_ns": 300,
+        "active_gameplay": 1
+      },
+      {
+        "tick": 14683,
+        "stage": 8,
+        "replay_frame": 14831,
+        "work_ns": 21574200,
+        "logic_ns": 14569300,
+        "draw_ns": 2136200,
+        "present_ns": 4867200,
+        "audio_ns": 300,
+        "active_gameplay": 1
+      }
+    ],
+    "phases": {
+      "work_ns": {
+        "p50Ns": 7221600,
+        "p95Ns": 11325200,
+        "p99Ns": 14889200,
+        "maxNs": 318525700
+      },
+      "logic_ns": {
+        "p50Ns": 575800,
+        "p95Ns": 1337000,
+        "p99Ns": 1815800,
+        "maxNs": 15396400
+      },
+      "draw_ns": {
+        "p50Ns": 1905500,
+        "p95Ns": 3503600,
+        "p99Ns": 5365400,
+        "maxNs": 315219400
+      },
+      "present_ns": {
+        "p50Ns": 4546400,
+        "p95Ns": 7527600,
+        "p99Ns": 9690700,
+        "maxNs": 35780900
+      },
+      "audio_ns": {
+        "p50Ns": 200,
+        "p95Ns": 500,
+        "p99Ns": 600,
+        "maxNs": 65000
+      }
+    },
+    "worst": [
+      {
+        "tick": 81,
+        "stage": 8,
+        "replay_frame": 1,
+        "work_ns": 318525700,
+        "logic_ns": 494700,
+        "draw_ns": 315219400,
+        "present_ns": 2810500,
+        "audio_ns": 100,
+        "active_gameplay": 1
+      },
+      {
+        "tick": 82,
+        "stage": 8,
+        "replay_frame": 2,
+        "work_ns": 53628300,
+        "logic_ns": 308700,
+        "draw_ns": 50251400,
+        "present_ns": 3067200,
+        "audio_ns": 100,
+        "active_gameplay": 1
+      },
+      {
+        "tick": 5687,
+        "stage": 8,
+        "replay_frame": 5607,
+        "work_ns": 53544100,
+        "logic_ns": 3325500,
+        "draw_ns": 44173400,
+        "present_ns": 6043400,
+        "audio_ns": 300,
+        "active_gameplay": 1
+      },
+      {
+        "tick": 36660,
+        "stage": 8,
+        "replay_frame": 36808,
+        "work_ns": 38095100,
+        "logic_ns": 527600,
+        "draw_ns": 1785600,
+        "present_ns": 35780900,
+        "audio_ns": 200,
+        "active_gameplay": 1
+      },
+      {
+        "tick": 481,
+        "stage": 8,
+        "replay_frame": 401,
+        "work_ns": 37729700,
+        "logic_ns": 321600,
+        "draw_ns": 34418400,
+        "present_ns": 2988500,
+        "audio_ns": 300,
+        "active_gameplay": 1
+      },
+      {
+        "tick": 283,
+        "stage": 8,
+        "replay_frame": 203,
+        "work_ns": 35262800,
+        "logic_ns": 243800,
+        "draw_ns": 31871100,
+        "present_ns": 3146700,
+        "audio_ns": 100,
+        "active_gameplay": 1
+      },
+      {
+        "tick": 10196,
+        "stage": 8,
+        "replay_frame": 10116,
+        "work_ns": 26592700,
+        "logic_ns": 1209700,
+        "draw_ns": 8488700,
+        "present_ns": 16893000,
+        "audio_ns": 300,
+        "active_gameplay": 1
+      },
+      {
+        "tick": 40242,
+        "stage": 8,
+        "replay_frame": 40390,
+        "work_ns": 26495300,
+        "logic_ns": 1038800,
+        "draw_ns": 3826000,
+        "present_ns": 21628000,
+        "audio_ns": 700,
+        "active_gameplay": 1
+      },
+      {
+        "tick": 35113,
+        "stage": 8,
+        "replay_frame": 35261,
+        "work_ns": 26450600,
+        "logic_ns": 5726800,
+        "draw_ns": 9649400,
+        "present_ns": 11072900,
+        "audio_ns": 300,
+        "active_gameplay": 1
+      },
+      {
+        "tick": 10197,
+        "stage": 8,
+        "replay_frame": 10117,
+        "work_ns": 24690200,
+        "logic_ns": 1201600,
+        "draw_ns": 7666800,
+        "present_ns": 15820400,
+        "audio_ns": 400,
+        "active_gameplay": 1
+      }
+    ]
+  },
+  "otherPhases": {
+    "samples": 83,
+    "slowFrames": 2,
+    "longestSlowStreak": 2,
+    "longestSlowStreakBounds": [
+      {
+        "tick": 1,
+        "stage": 8,
+        "replay_frame": 0,
+        "work_ns": 228717300,
+        "logic_ns": 57374800,
+        "draw_ns": 137925700,
+        "present_ns": 33415800,
+        "audio_ns": 300,
+        "active_gameplay": 0
+      },
+      {
+        "tick": 2,
+        "stage": 8,
+        "replay_frame": 0,
+        "work_ns": 57104300,
+        "logic_ns": 1078800,
+        "draw_ns": 53868600,
+        "present_ns": 2155800,
+        "audio_ns": 200,
+        "active_gameplay": 0
+      }
+    ],
+    "phases": {
+      "work_ns": {
+        "p50Ns": 2264000,
+        "p95Ns": 5902300,
+        "p99Ns": 228717300,
+        "maxNs": 228717300
+      },
+      "logic_ns": {
+        "p50Ns": 92200,
+        "p95Ns": 2216500,
+        "p99Ns": 57374800,
+        "maxNs": 57374800
+      },
+      "draw_ns": {
+        "p50Ns": 592000,
+        "p95Ns": 1003000,
+        "p99Ns": 137925700,
+        "maxNs": 137925700
+      },
+      "present_ns": {
+        "p50Ns": 1428600,
+        "p95Ns": 3734800,
+        "p99Ns": 33415800,
+        "maxNs": 33415800
+      },
+      "audio_ns": {
+        "p50Ns": 200,
+        "p95Ns": 300,
+        "p99Ns": 500,
+        "maxNs": 500
+      }
+    },
+    "worst": [
+      {
+        "tick": 1,
+        "stage": 8,
+        "replay_frame": 0,
+        "work_ns": 228717300,
+        "logic_ns": 57374800,
+        "draw_ns": 137925700,
+        "present_ns": 33415800,
+        "audio_ns": 300,
+        "active_gameplay": 0
+      },
+      {
+        "tick": 2,
+        "stage": 8,
+        "replay_frame": 0,
+        "work_ns": 57104300,
+        "logic_ns": 1078800,
+        "draw_ns": 53868600,
+        "present_ns": 2155800,
+        "audio_ns": 200,
+        "active_gameplay": 0
+      }
+    ]
+  },
+  "previousSlowWindow": {
+    "samples": 1551,
+    "slowFrames": 3,
+    "longestSlowStreak": 1,
+    "longestSlowStreakBounds": [
+      {
+        "tick": 12659,
+        "stage": 8,
+        "replay_frame": 12579,
+        "work_ns": 16757900,
+        "logic_ns": 912900,
+        "draw_ns": 2434200,
+        "present_ns": 13409500,
+        "audio_ns": 400,
+        "active_gameplay": 1
+      },
+      {
+        "tick": 12659,
+        "stage": 8,
+        "replay_frame": 12579,
+        "work_ns": 16757900,
+        "logic_ns": 912900,
+        "draw_ns": 2434200,
+        "present_ns": 13409500,
+        "audio_ns": 400,
+        "active_gameplay": 1
+      }
+    ],
+    "phases": {
+      "work_ns": {
+        "p50Ns": 8106400,
+        "p95Ns": 12570400,
+        "p99Ns": 14683200,
+        "maxNs": 21043100
+      },
+      "logic_ns": {
+        "p50Ns": 690200,
+        "p95Ns": 1519000,
+        "p99Ns": 1828500,
+        "maxNs": 2861000
+      },
+      "draw_ns": {
+        "p50Ns": 1976700,
+        "p95Ns": 2592200,
+        "p99Ns": 3137100,
+        "maxNs": 4660300
+      },
+      "present_ns": {
+        "p50Ns": 5276800,
+        "p95Ns": 9137900,
+        "p99Ns": 11239500,
+        "maxNs": 17337900
+      },
+      "audio_ns": {
+        "p50Ns": 200,
+        "p95Ns": 500,
+        "p99Ns": 600,
+        "maxNs": 700
+      }
+    },
+    "worst": [
+      {
+        "tick": 12726,
+        "stage": 8,
+        "replay_frame": 12646,
+        "work_ns": 21043100,
+        "logic_ns": 965100,
+        "draw_ns": 2738000,
+        "present_ns": 17337900,
+        "audio_ns": 600,
+        "active_gameplay": 1
+      },
+      {
+        "tick": 12678,
+        "stage": 8,
+        "replay_frame": 12598,
+        "work_ns": 17842100,
+        "logic_ns": 982200,
+        "draw_ns": 2490900,
+        "present_ns": 14368000,
+        "audio_ns": 200,
+        "active_gameplay": 1
+      },
+      {
+        "tick": 12659,
+        "stage": 8,
+        "replay_frame": 12579,
+        "work_ns": 16757900,
+        "logic_ns": 912900,
+        "draw_ns": 2434200,
+        "present_ns": 13409500,
+        "audio_ns": 400,
+        "active_gameplay": 1
+      }
+    ]
+  }
+}

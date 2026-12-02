@@ -1,8 +1,7 @@
 #include <eagler/netplay/NativeLobby.hpp>
 #include <eagler/netplay/NativeRoomTransport.hpp>
 
-#include <rtc/websocket.hpp>
-#include <httplib.h>
+#include <eagler/netplay/NativeHttp.hpp>
 #include <charconv>
 
 #include <atomic>
@@ -42,13 +41,18 @@ Json accountRequest(const std::string& endpoint, const char* command, Json args)
     int port = 0;
     const auto result = std::from_chars(endpoint.data() + local.size(), endpoint.data() + separator, port);
     if (result.ec != std::errc() || result.ptr != endpoint.data() + separator || port <= 0 || port > 65535) return {};
-    httplib::Client client("127.0.0.1", port);
-    client.set_connection_timeout(0, 400000);
-    client.set_max_timeout(6500);
-    const auto response = client.Post(endpoint.substr(separator), {{"Origin", "eagler-overlay://panel"}},
-        Json{{"command", command}, {"args", std::move(args)}}.dump(), "application/json");
-    if (!response || response->status != 200 || response->body.size() > 40 * 1024) return {};
-    return Json::parse(response->body, nullptr, false);
+    const auto body = Json{{"command", command}, {"args", std::move(args)}}.dump();
+    NativeHttpRequest request;
+    request.url = endpoint;
+    request.body = body;
+    request.headers = {"Content-Type: application/json", "Origin: eagler-overlay://panel"};
+    request.responseLimit = 40 * 1024;
+    request.useProxy = false;
+    request.connectTimeoutMs = 400;
+    request.timeoutMs = 6500;
+    const auto response = PostNativeHttp(request);
+    if (!response.complete || response.status != 200) return {};
+    return Json::parse(response.body, nullptr, false);
 }
 
 bool validCode(const std::string& code) {
@@ -58,7 +62,7 @@ bool validCode(const std::string& code) {
 } // namespace
 
 struct NativeLobby::State {
-    using Socket = std::unique_ptr<rtc::WebSocket>;
+    using Socket = std::unique_ptr<NativeRoomSocket>;
 
     explicit State(const Config& settings) : config(settings), thread([this] { run(); }) {}
     ~State() {
@@ -68,6 +72,8 @@ struct NativeLobby::State {
         }
         wake.notify_one();
         thread.join();
+        close(room);
+        close(directory);
     }
 
     void publish() {
@@ -76,9 +82,12 @@ struct NativeLobby::State {
         updated.store(true, std::memory_order_release);
     }
 
+    static void close(Socket& socket) {
+        socket.reset();
+    }
+
     void clearRoom() {
-        if (room) room->close();
-        room.reset();
+        close(room);
         ++roomRevision;
         code.clear();
         view["code"] = "";
@@ -109,11 +118,11 @@ struct NativeLobby::State {
         auto query = "room=" + config.product + "-" + code + "&lobby=" + config.client +
             "&member=" + config.member + "&intent=" + (create ? "create" : "join");
         if (create) query += "&visibility=public&players=" + std::to_string(config.players);
-        room = OpenRoomWebSocket(withQuery(config.relay, query));
+        room = std::make_unique<NativeRoomSocket>(withQuery(config.relay, query));
     }
 
     static void send(const Socket& socket, const Json& message) {
-        if (socket && socket->isOpen()) socket->send(message.dump());
+        if (socket && socket->IsOpen()) socket->Send(message.dump());
     }
 
     void apply(Json action) {
@@ -122,10 +131,6 @@ struct NativeLobby::State {
             if (config.relay.empty()) throw std::runtime_error("尚未配置联机服务器");
             enter(action, type);
         } else if (type == "leave") {
-            if (room && room->isOpen()) {
-                // libdatachannel supplies the WebSocket close handshake.
-                room->close();
-            }
             clearRoom();
             view["status"] = "";
         } else if (type == "directory") {
@@ -138,7 +143,7 @@ struct NativeLobby::State {
             nextIdentityCheck = {};
         } else if (type == "ack-start") {
             view.erase("start");
-        } else if (room && room->isOpen()) {
+        } else if (room && room->IsOpen()) {
             send(room, action);
         } else throw std::runtime_error("房间尚未连接");
         publish();
@@ -146,7 +151,7 @@ struct NativeLobby::State {
 
     void read(const Socket& socket, bool lobby) {
         for (unsigned i = 0; i < 32; ++i) {
-            auto packet = socket->receive();
+            auto packet = socket->Receive();
             if (!packet) return;
             const auto* text = std::get_if<std::string>(&*packet);
             if (!text || text->size() > 256 * 1024) continue;
@@ -257,8 +262,8 @@ struct NativeLobby::State {
         if (config.relay.empty()) return;
         profiles();
         const auto now = Clock::now();
-        if (directory && directory->isClosed()) {
-            directory.reset();
+        if (directory && directory->IsClosed()) {
+            close(directory);
             directoryOpen = false;
             view["directoryStatus"] = "大厅正在重连…";
             directoryRetry = now + 1s;
@@ -266,10 +271,10 @@ struct NativeLobby::State {
         }
         if (!directory && now >= directoryRetry) {
             directoryRetry = now + 2s;
-            directory = OpenRoomWebSocket(withQuery(config.relay, "directory=1&member=" + config.member));
+            directory = std::make_unique<NativeRoomSocket>(withQuery(config.relay, "directory=1&member=" + config.member));
         }
         if (directory) {
-            if (!directoryOpen && directory->isOpen()) {
+            if (!directoryOpen && directory->IsOpen()) {
                 directoryOpen = true;
                 send(directory, {{"type", "refresh"}, {"product", config.product}});
             }
@@ -277,11 +282,11 @@ struct NativeLobby::State {
         }
         if (room) {
             read(room, true);
-            if (room->isClosed()) {
+            if (room->IsClosed()) {
                 clearRoom();
                 if (view["status"].get<std::string>().empty()) view["status"] = "已离开房间";
                 publish();
-            } else if (room->isOpen()) pollRoomIdentity(now);
+            } else if (room->IsOpen()) pollRoomIdentity(now);
         }
     }
 

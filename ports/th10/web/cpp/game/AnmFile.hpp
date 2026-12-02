@@ -12,7 +12,6 @@ struct AnmTexture {
     i32 create_embedded(const u8* data,i32 width,i32 height,i32 format,TexturePlatform& platform);
     void repair_edges(TexturePlatform& platform);
 };
-static_assert(sizeof(AnmTexture)==16);
 struct AnmSprite {
     u32 file_index;
     void* texture;
@@ -23,7 +22,6 @@ struct AnmSprite {
     float scale_x,scale_y;
     u32 reserved_40;
 };
-static_assert(sizeof(AnmSprite)==0x44);
 struct AnmFile {
     i32 file_index;
     char name[260];
@@ -46,9 +44,13 @@ struct AnmFile {
     void bind_script(AnmVm& vm,i32 index,AnmEnvironment& environment,u32& started_scripts);
     void prepare_script(AnmVm& vm,i32 index,AnmEnvironment& environment,u32& started_scripts);
 };
+#if UINTPTR_MAX == UINT32_MAX
+static_assert(sizeof(AnmTexture)==16);
+static_assert(sizeof(AnmSprite)==0x44);
 static_assert(offsetof(AnmFile,sprites)==0x118);
 static_assert(offsetof(AnmFile,unavailable)==0x124);
 static_assert(sizeof(AnmFile)==0x130);
+#endif
 void initialize_embedded_animation(AnmFile& file,AnmVm& vm,i32 script,AnmEnvironment& environment,u32& started);
 struct AnmVertex {Vec3 position;float reciprocal_w;u32 color;Vec2 uv;};
 static_assert(sizeof(AnmVertex)==28);

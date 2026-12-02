@@ -83,12 +83,12 @@ struct Scripts final:EnemyScriptResourceEnvironment {
         w.practice_script_sizes.erase(p);
 #endif
         std::free(p);}
-    u8* read_file(const char* name) override{
+    u8* read_file(const char* name,u32& size) override{
+        auto* data=ResourceFiles{w.scores.files}.load(name,&size,false);
 #ifdef TH_ENABLE_THPRAC
-        u32 size=0;auto* data=ResourceFiles{w.scores.files}.load(name,&size,false);if(data)w.practice_script_sizes[data]=size;return data;
-#else
-        return static_cast<u8*>(w.read_file(name));
+        if(data)w.practice_script_sizes[data]=size;
 #endif
+        return data;
     }
     AnmFile* load_animation(u32 slot,const char* name) override{return w.engine.manager.load(slot,name,w.engine.resources);}
     void missing_animation() override{w.fail();}

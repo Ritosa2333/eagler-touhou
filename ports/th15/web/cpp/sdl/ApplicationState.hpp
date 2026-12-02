@@ -1,4 +1,5 @@
 #pragma once
+#include "RuntimePaths.hpp"
 #include "Application.hpp"
 #include "SceneDisplay.hpp"
 #include "FontDevice.hpp"
@@ -15,7 +16,7 @@
 #include "../game/ScreenMotionFrame.hpp"
 namespace th15::sdl {
 struct ApplicationState final:TitleScenePlatform,EndingScenePlatform,StageGameplayServices,SessionGameplayServices,SessionEntryServices,RunConstructionServices,RunCompletionServices,RunStageExitServices,RunPausePlatform,StageDrawServices,AssetSource {
- GraphicsDevice graphics;FontDevice fonts{graphics};AudioDevice audio_device;FileStore files;
+ GraphicsDevice graphics;FontDevice fonts{graphics};AudioDevice audio_device;FileStore files{paths::save()};
  Rng visual;AnmEnvironment environment;AnmManager animations{visual,environment};AnmRenderer renderer{graphics};ScreenViews views{renderer,environment};AsciiText captions{animations,environment};FrameScheduler scheduler;
  Rng loading_random;AnmEnvironment loading_environment;AnmManager loading_animations{loading_random,loading_environment};bool platform_prepared=false;u32 loading_signature=0,loading_prayer=0;unsigned pending_load=0,loading_frames=0;bool loading_startup=false;double loading_debt=0;
  bool loading_waiting()const;bool complete_loading();bool render_loading();bool advance_loading(double);
@@ -46,7 +47,7 @@ struct ApplicationState final:TitleScenePlatform,EndingScenePlatform,StageGamepl
  bool sound(i32)override;bool text(AnmVm&,const DialogueText&)override;bool hud_text(const HudTextDraw&)override;bool keyboard(TitleKeyboard&)override;bool calendar(i64,ReplayCalendar&)override;bool capture_score_details(PauseScoreDetails&)override;
  bool music(const std::string&)override;bool music(const std::string&,i32)override;bool music_command(i32)override;bool start_title_music()override;bool volume(i32,i32,i32)override;bool save(const TitleControllerSettings&)override;
  bool checkpoint_available(i32,i32,bool&)override;bool checkpoint_stage(i32,i32,i32&)override;bool reset_resume_selection()override;bool prepare_game_music()override;bool begin_transition(u32&)override;bool start_game(i32)override;bool fade_music(float)override;bool transition_size(float,float)override;
- bool request_catalog()override;bool release_catalog()override;bool start_replay(const ReplayStartRequest&)override;bool clear_page()override;bool request_page(i32)override;bool upload_page(i32)override;
+ bool request_catalog()override;bool release_catalog()override;bool start_replay(const ReplayStartRequest&)override;bool start_replay_data(const ReplayStartRequest&,std::vector<u8>);bool clear_page()override;bool request_page(i32)override;bool upload_page(i32)override;
  // Purple's th15_rep_save appends PRAC metadata; assistance is not a save ban.
  // Original pause/result menu conditions still own replay availability.
  bool replay_save_available()const override{return true;}

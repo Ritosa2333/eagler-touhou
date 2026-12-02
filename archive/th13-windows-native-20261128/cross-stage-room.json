@@ -1,0 +1,167 @@
+{
+  "candidateSha256": "cf59633f8a25182f65374f7e50fb4816402acb05869f95226537000c1a1e989e",
+  "session": 1,
+  "route": "Local room RTC",
+  "mode": "Rollback",
+  "settings": {
+    "challenge": true,
+    "keepBullets": false,
+    "automaticDelay": false,
+    "difficulty": 0
+  },
+  "players": [
+    34466,
+    34461
+  ],
+  "viewerPausedAt": 19082,
+  "viewerSeek": 18782,
+  "viewerLiveAt": 30586,
+  "spectatorArchiveBytes": 475965,
+  "stageTwoFrame": 18842,
+  "seed": 3301,
+  "viewerReturned": true,
+  "playersAdvancedAfterViewerExit": [
+    240,
+    240
+  ],
+  "playerReturnAfterPeerExit": true,
+  "exitCodes": [
+    0,
+    0,
+    0
+  ],
+  "archive": {
+    "frames": 19762,
+    "chapters": 2,
+    "playerCount": 2,
+    "difficulty": 0,
+    "challenge": true,
+    "keepBullets": false,
+    "mode": 2,
+    "delay": 0,
+    "sha256": "24dd35f417e01277b779b64829a19fede16156da5ff4eac13bfe339b012888e1"
+  },
+  "workBudgetNs": 16670000,
+  "stages": {
+    "host": {
+      "1": {
+        "activeSamples": 18380,
+        "atOrAboveBudget": 602,
+        "atOrAboveBudgetMostlyPresent": 559,
+        "p95Ns": 12569800,
+        "p99Ns": 36756400,
+        "worstFrame": {
+          "frame": 1694,
+          "work_ns": 186229900,
+          "present_ns": 180132300,
+          "network_ns": 364800,
+          "events_ns": 15500,
+          "audio_ns": 295200
+        }
+      },
+      "2": {
+        "activeSamples": 15536,
+        "atOrAboveBudget": 151,
+        "atOrAboveBudgetMostlyPresent": 121,
+        "p95Ns": 10834300,
+        "p99Ns": 16422400,
+        "worstFrame": {
+          "frame": 26750,
+          "work_ns": 4513152900,
+          "present_ns": 4496328400,
+          "network_ns": 322700,
+          "events_ns": 15300,
+          "audio_ns": 374500
+        }
+      }
+    },
+    "guest": {
+      "1": {
+        "activeSamples": 18383,
+        "atOrAboveBudget": 574,
+        "atOrAboveBudgetMostlyPresent": 543,
+        "p95Ns": 11670200,
+        "p99Ns": 36460300,
+        "worstFrame": {
+          "frame": 16425,
+          "work_ns": 198557100,
+          "present_ns": 191526700,
+          "network_ns": 375000,
+          "events_ns": 16500,
+          "audio_ns": 95300
+        }
+      },
+      "2": {
+        "activeSamples": 15540,
+        "atOrAboveBudget": 177,
+        "atOrAboveBudgetMostlyPresent": 131,
+        "p95Ns": 10769500,
+        "p99Ns": 17933100,
+        "worstFrame": {
+          "frame": 26750,
+          "work_ns": 4518118400,
+          "present_ns": 4498786200,
+          "network_ns": 1348500,
+          "events_ns": 17000,
+          "audio_ns": 459100
+        }
+      }
+    },
+    "spectator": {
+      "1": {
+        "activeSamples": 18255,
+        "atOrAboveBudget": 580,
+        "atOrAboveBudgetMostlyPresent": 542,
+        "p95Ns": 10120500,
+        "p99Ns": 40795800,
+        "worstFrame": {
+          "frame": 0,
+          "work_ns": 342392000,
+          "present_ns": 321395700,
+          "network_ns": 29500,
+          "events_ns": 16600,
+          "audio_ns": 350500
+        }
+      },
+      "2": {
+        "activeSamples": 329,
+        "atOrAboveBudget": 9,
+        "atOrAboveBudgetMostlyPresent": 6,
+        "p95Ns": 7254300,
+        "p99Ns": 26729200,
+        "worstFrame": {
+          "frame": 0,
+          "work_ns": 170518400,
+          "present_ns": 166471200,
+          "network_ns": 20500,
+          "events_ns": 13900,
+          "audio_ns": 206100
+        }
+      }
+    }
+  },
+  "firstSpectatorPlaybackPastBoundary": 18900,
+  "oneSecondSeekTraceIntervals": 159,
+  "sharedSlowLogicFrame": {
+    "frame": 26750,
+    "stage": 2,
+    "seats": {
+      "host": {
+        "time_ns": 449013528700,
+        "work_ns": 4513152900,
+        "present_ns": 4496328400,
+        "network_ns": 322700,
+        "events_ns": 15300,
+        "audio_ns": 374500
+      },
+      "guest": {
+        "time_ns": 449012854900,
+        "work_ns": 4518118400,
+        "present_ns": 4498786200,
+        "network_ns": 1348500,
+        "events_ns": 17000,
+        "audio_ns": 459100
+      }
+    }
+  }
+}

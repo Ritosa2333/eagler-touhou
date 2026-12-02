@@ -3,7 +3,11 @@
 #include <eagler/netplay/NetplayCore.hpp>
 #include <eagler/netplay/ConfirmedInputClock.hpp>
 #include <eagler/netplay/NetplaySession.hpp>
+#ifdef TH11_NATIVE_ROOM
+#include <eagler/netplay/NativeStagePeerTransport.hpp>
+#else
 #include <eagler/netplay/BrowserPeerTransport.hpp>
+#endif
 #include <eagler/netplay/AdonisConnection.hpp>
 #include <eagler/netplay/AdonisSpectatorTiming.hpp>
 #include <eagler/netplay/SessionChannel.hpp>
@@ -44,8 +48,13 @@ public:
     // Read-only timeout diagnostics: publisher frontier, transport admission,
     // receiver frontier, and native playback/restore state are distinct.
     std::array<std::uint32_t,21> SpectatorDiagnostics()const{
+#ifdef TH11_NATIVE_ROOM
+        const std::uint32_t lobbySpectators=0; // The desktop descriptor is a snapshot of one run.
+#else
+        const auto lobbySpectators=std::uint32_t(transport_.HasSpectators());
+#endif
         return {{1u,std::uint32_t(SpectatorPublisherOwner()),spectator_stage_publisher_.Published(),publish_frame_,
-            std::uint32_t(publish_failed_),std::uint32_t(transport_.HasSpectators()),std::uint32_t(transport_.SpectatorState()+1),
+            std::uint32_t(publish_failed_),lobbySpectators,std::uint32_t(transport_.SpectatorState()+1),
             std::uint32_t(transport_.Failed()),std::uint32_t(transport_.Disconnected()),std::uint32_t(timing_sent_),
             std::uint32_t(timing_ready_),receive_frame_,std::uint32_t(spectator_frames_.size()),
             std::uint32_t(spectator_stage_playback_.Ready()),spectator_stage_playback_.History().Received(),
@@ -100,7 +109,16 @@ public:
     bool CanReplayConfirmed()const;
     std::uint32_t CommittedThrough()const{return commit_limit_;}
     bool Finish(bool restarting = false, bool local_results = false);
-    bool EnterSpectatorResults(){const auto& p=spectator_stage_playback_;if(!spectator_||!p.History().Ended()||p.Paused()||p.Seeking()||p.Position()<p.History().Received())return false;retired_=local_results_=true;return true;}
+    bool SpectatorResultsReady()const {
+        const auto& playback=spectator_stage_playback_;
+        return spectator_&&playback.History().Ended()&&!playback.Paused()&&!playback.Seeking()&&
+            playback.Position()>=playback.History().Received();
+    }
+    bool EnterSpectatorResults(){
+        if(!SpectatorResultsReady())return false;
+        retired_=local_results_=true;
+        return true;
+    }
     bool BeginNextRun(std::uint32_t seed);
     double PacedElapsed(double);
     const SessionSetup& Setup()const{return setup_;}
@@ -118,7 +136,13 @@ public:
     const std::uint32_t* Status();
     const double* PacingStatistics()const{return pacing_statistics_.data();}
     const std::uint32_t* CalibrationStatus(){return calibration_.Status();}
-    Netplay::BrowserPeerTransport& Transport(){return transport_;}
+    auto& Transport(){return transport_;}
+    void ShareSpectatorReplay(const std::vector<std::uint8_t>& bytes);
+#ifdef TH11_NATIVE_ROOM
+    bool TakeSpectatorReplay(std::vector<std::uint8_t>& bytes){
+        return !local_results_&&SpectatorResultsReady()&&transport_.TakeSpectatorReplay(bytes);
+    }
+#endif
     // Transport-free deterministic test lane; still uses the real gate/core.
     Netplay::SessionPacket Hello()const{return gate_.BuildPacket(Netplay::SessionPhase::Hello);}
     Netplay::SessionPacket Ready()const{return gate_.BuildPacket(Netplay::SessionPhase::Ready);}
@@ -143,7 +167,11 @@ private:
     Netplay::ConfirmedInputClock capture_clock_;
     std::uint64_t capture_now_us_=0;
     bool capture_ui_=false;
+#ifdef TH11_NATIVE_ROOM
+    Netplay::NativeStagePeerTransport transport_{"th11"};
+#else
     Netplay::BrowserPeerTransport transport_;
+#endif
     Netplay::AdonisConnection calibration_{transport_};
     Netplay::SessionChannel channel_{calibration_};
     std::uint64_t base_session_=0,now_ms_=0,initial_wait_=0,spectator_deadline_=0;

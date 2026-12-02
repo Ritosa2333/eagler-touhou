@@ -7,6 +7,9 @@
 #include <map>
 #include <vector>
 #include <string>
+#if defined(TH_NATIVE_PLATFORM) && defined(PORT_TITLE) && PORT_TITLE == 14
+#include <memory>
+#endif
 #if defined(PORT_TITLE) && PORT_TITLE == 14 && defined(TH14_ENABLE_THPRAC)
 struct ImDrawData;
 #endif
@@ -42,6 +45,9 @@ public:
     void transform(MatrixKind,const void*);void viewport(const Viewport&);
     void draw(Topology primitive,u32 count,const void*,u32 stride,const void* indices=nullptr,IndexType indexFormat=IndexType::UInt16);
     void draw_batch(u32 count,const void*,u32 stride);
+#if defined(TH_NATIVE_PLATFORM) && defined(PORT_TITLE) && PORT_TITLE == 14
+    void draw_quads(u32 count,const void*,u32 stride);
+#endif
     void clear(u32 flags,u32 color,float depth,u32 stencil,const i32* rects=nullptr,u32 count=0);
     void copy(u32 source,const i32* rect,u32 target,const i32* point);
     bool resample(u32,const i32*,u32,const i32*,const float*,u32,u32);
@@ -51,6 +57,10 @@ public:
     SDL_Window* native_window()const{return window;}
     int version;Resolve resolve;void* owner;
 private:
+#if defined(TH_NATIVE_PLATFORM) && defined(PORT_TITLE) && PORT_TITLE == 14
+    struct NativeQuadCrop;
+    std::unique_ptr<NativeQuadCrop> nativeQuadCrop;
+#endif
 #ifdef TH14_WEBGPU_BACKEND
     WebGpuRenderer* webGpu=nullptr;
 #endif

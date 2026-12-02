@@ -492,8 +492,12 @@ export class SharedNetplay {
     for(let count=0;this.connected&&tape.peek()&&count<64;++count) {
       const packet=tape.peek();
       if(packet.length===74||packet.length===102) {
+        // Relay Retry closes the old span at its received frontier without SE.
+        // All earlier tape entries must reach the native queue before finish.
+        if(this.spectatorFrame!==0&&!this.spectatorEnded)
+          this.finishSpectatorMatch(new DataView(packet.buffer,packet.byteOffset).getUint32(8,true));
         if(this.spectatorPaused() || (this.spectatorFrame!==0 &&
-          (!this.spectatorEnded||this.core._th09_spectator_frame()<this.spectatorFrame)))break;
+          this.core._th09_spectator_frame()<this.spectatorFrame))break;
         const at=this.core._th09_spectator_playback_info()/4,following=!!this.core.HEAPU32[at+7];
         this.restartSpectatorMatch(packet,following);
       } else if(packet.length===28){
