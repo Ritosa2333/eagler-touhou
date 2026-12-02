@@ -2004,7 +2004,29 @@
           ],
           "note": "consume_player_shot_geometry 注释成对更新"
         }
-      ]
+      ],
+      "watches": {
+        "native-device-audio": {
+          "paths": [
+            "web/cpp/sdl/AudioDevice.cpp",
+            "web/cpp/sdl/AudioDevice.hpp"
+          ],
+          "base": "d646c6a5fc6ff6a1691c9f3993c979b0ed46018f",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "6f8a740e544053b223bd10d7de09ebd6447a7f42",
+              "source": "d646c6a5fc6ff6a1691c9f3993c979b0ed46018f",
+              "targetHead": "d646c6a5fc6ff6a1691c9f3993c979b0ed46018f",
+              "paths": [
+                "ports/th13-mp/web/cpp/sdl/AudioDevice.cpp",
+                "ports/th13-mp/web/cpp/sdl/AudioDevice.hpp"
+              ],
+              "note": "接入同一原生设备回调与曲目配对缓存，锁放在多人确认后应用入口，Web 目标文件逐字节相同；既有整作同步基线继续独立维护"
+            }
+          ]
+        }
+      }
     },
     "th17": {
       "normal": "ports/th17",
