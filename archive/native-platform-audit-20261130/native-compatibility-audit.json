@@ -37378,5 +37378,147 @@
       "Mixed-platform players and hardware Linux rendering",
       "Complete th13 ordinary-to-MP source-history merge"
     ]
+  },
+  "th15NativeDeviceAudio": {
+    "date": "2026-12-03",
+    "evidence": "native-th15-device-audio-evidence.zip",
+    "sha256": "22519d48a5f709b789da77cafcdd559c8a56d617ed965a12c91e72cfc72a708f",
+    "archiveMembers": 207,
+    "sourceHead": "1ec3349d05acea74fb342d81d0d60a186731d734",
+    "baselineHead": "c77b3329842c1b0ad834f29eb355a2144748b08e",
+    "pcm": {
+      "th15": {
+        "cases": 269,
+        "frames": 123208444,
+        "beforeAfterEqualOnEachPlatform": true,
+        "preExistingCrossPlatformHashDifferences": 144
+      },
+      "th15-mp": {
+        "cases": 272,
+        "frames": 123220732,
+        "beforeAfterEqualOnEachPlatform": true,
+        "preExistingCrossPlatformHashDifferences": 144
+      }
+    },
+    "replays": {
+      "th15": {
+        "activeSamples": 6268,
+        "fields": [
+          "stage",
+          "cursor",
+          "score"
+        ],
+        "platformsEqual": true
+      },
+      "th15-mp": {
+        "activeSamples": 2209,
+        "fields": [
+          "stage",
+          "frame",
+          "confirmed",
+          "score"
+        ],
+        "platformsEqual": true
+      }
+    },
+    "windowsPaced": {
+      "th15": {
+        "activeSamples": 6268,
+        "p95": 1.9149,
+        "p99": 3.159,
+        "maximum": 10.2805,
+        "overBudget": 0,
+        "longestConsecutive": 0
+      },
+      "th15-mp": {
+        "activeSamples": 2209,
+        "p95": 1.9588,
+        "p99": 3.1293,
+        "maximum": 8.0185,
+        "overBudget": 0,
+        "longestConsecutive": 0
+      }
+    },
+    "device": {
+      "dummyCyclesEach": 5,
+      "wasapiMutedCyclesEach": 5,
+      "gameThreadPauseMs": 250,
+      "callbackSdlFileLoads": 0,
+      "errorPublicationAndReopen": true
+    },
+    "windowsRoomExitCodes": [
+      0,
+      0,
+      0
+    ],
+    "mixedRoom": {
+      "platforms": "Two Linux x64 players and Windows x64 late spectator",
+      "runtimeGeneration": "abd632258235331cee86a169535382536698eeb7cef96314a101d0b4154b148d",
+      "natural": true,
+      "terminal": {
+        "players": [
+          {
+            "frame": 2211,
+            "score": 9982
+          },
+          {
+            "frame": 2211,
+            "score": 9982
+          }
+        ],
+        "spectator": {
+          "frame": 2211,
+          "score": 9982
+        }
+      },
+      "exitCodes": [
+        0,
+        0,
+        0
+      ],
+      "noVsync": [
+        {
+          "name": "game-0",
+          "zero": true
+        },
+        {
+          "name": "game-1",
+          "zero": true
+        },
+        {
+          "name": "game-2",
+          "zero": true
+        }
+      ],
+      "scope": "Actual installed native executables, production relay and room converter. Linux local RTC, cross-host stage WebSocket stream through an owned SSH reverse forward. Both native hosts consume prepared package identity. Cross-host player RTC remains separate."
+    },
+    "savedRecording": {
+      "exitCode": 0,
+      "framesConsumed": 2211,
+      "storedScore": 9982,
+      "inputSha256": "dc678dde128e27ff4cd865257435b6187a249784424953190680a51b8bf85fb0",
+      "seconds": 13.89153309998801,
+      "source": "Actual F7 native spectator save after F10 pause/play, F11 rewind and F12 live."
+    },
+    "web": {
+      "audioObjectsByteIdentical": true,
+      "variants": 2,
+      "practiceConfigurations": 2,
+      "threads": false,
+      "fullBrowserRun": false
+    },
+    "sourceSync": {
+      "nativeWatchReceived": "d3a1c855db8fc14371091500e26763f3a3fbbcea",
+      "fullDirectoryMergeAccepted": false,
+      "normalUniqueHistoryCommits": 19,
+      "mergeConflicts": 15
+    },
+    "scopeGaps": [
+      "Initial mixed-room close timeout root cause unconfirmed",
+      "Full browser page and RTC",
+      "Audible quality, first sound latency and device loss",
+      "Mixed-platform players and hardware Linux rendering",
+      "Complete th15 ordinary-to-MP source-history merge"
+    ]
   }
 }
