@@ -556,6 +556,10 @@ export class WebGlRenderer {
     if(meshes.length>4096||meshes.some(mesh=>mesh.vertices.length!==66||!mesh.vertices.every(Number.isFinite)))throw new Error('Invalid original STD geometry');
     graphics.useProgram(this.stageProgram);graphics.bindVertexArray(this.stageArray);graphics.bindBuffer(graphics.ARRAY_BUFFER,this.stageBuffer);
     const viewport=this.stageViewport();graphics.viewport(218,0,844,960);graphics.enable(graphics.SCISSOR_TEST);graphics.scissor(...viewport);
+    if(background.clearRgb){
+      const [r,g,b]=background.clearRgb;
+      graphics.clearColor(r/255,g/255,b/255,1);graphics.clear(graphics.COLOR_BUFFER_BIT);
+    }
     graphics.depthMask(true);graphics.clearDepth(1);graphics.clear(graphics.DEPTH_BUFFER_BIT);graphics.enable(graphics.DEPTH_TEST);graphics.depthFunc(graphics.LEQUAL);
     const needed=meshes.length*66;
     if(!this.stageVertices||this.stageVertices.length<needed)this.stageVertices=new Float32Array(needed);
@@ -909,7 +913,7 @@ export class WebGlRenderer {
             throw new Error('Original526 rows require the actual preceding Main82 stage compositor');
           meshes.set(record,indexed?triangleStripCorners(record,{flipY:true}):triangleStripVertices(record,{flipY:true}));
         }else if(record.geometry.kind==='circle-fan'){
-          if(!world||record.mode!==16||![6,16].includes(record.layer)||record.width<=0||record.height<=0)throw new Error('Invalid original mode16 geometry context');
+          if(!world||record.mode!==16||![4,6,16].includes(record.layer)||record.width<=0||record.height<=0)throw new Error('Invalid original mode16 geometry context');
           fans.set(record,circleFanVertices(record));
         }else if(record.geometry.kind==='circle-line'){
           if(!world||record.mode!==17||record.layer!==6)throw new Error('Invalid original level-up circle-line context');lines.set(record,circleLineVertices(record));
