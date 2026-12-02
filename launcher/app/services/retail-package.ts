@@ -1,5 +1,5 @@
 import {createRetailPackage, retailArchiveLimits, type RetailInput, type RetailPackage, type RetailTrack} from '../../src/launcher/retail-package.mjs';
-import {expandRetailInputs} from './retail-input-archive';
+import {expandRetailInputs, releaseRetailInputs} from './retail-input-archive';
 import wasmUrl from 'wasm-media-encoders/wasm/ogg.wasm?url';
 import encoderWorkerUrl from './retail-ogg.worker?worker&url';
 import type {GameId} from '../../src/contracts/product-catalog.mts';
@@ -19,6 +19,7 @@ export async function convertRetailPackage(options: {
   onPackage?(value: RetailPackage, track: RetailTrack): Promise<void>;
   signal?: AbortSignal;
 }): Promise<RetailPackage> {
+  let inputs: RetailInput[] | undefined;
   let worker: Worker | undefined;
   let workerUrl: string | undefined;
   async function encodeOgg(input: Blob, {pcm, signal}: {pcm: boolean; signal?: AbortSignal}): Promise<Blob> {
@@ -54,11 +55,12 @@ export async function convertRetailPackage(options: {
     });
   }
   try {
-    const inputs = await expandRetailInputs(options.inputs, retailArchiveLimits(options.game), options.archivePassword ?? '', options.signal);
+    inputs = await expandRetailInputs(options.inputs, retailArchiveLimits(options.game), options.archivePassword ?? '', options.signal);
     return await createRetailPackage({...options, inputs, encodeOgg});
   }
   finally {
     worker?.terminate();
     if (workerUrl) URL.revokeObjectURL(workerUrl);
+    if (inputs) await releaseRetailInputs(inputs);
   }
 }

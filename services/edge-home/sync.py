@@ -20,6 +20,7 @@ import urllib.request
 import uuid
 
 EXCLUDED = {'runtime', 'games', 'shared', 'packages', '_sync'}
+DOWNLOADABLE_ORIGINAL_GAMES = {'th01', 'th02', 'th03', 'th04', 'th05'}
 MAX_STATIC_BYTES = 25 * 1024**2
 HEADERS = ('/*\n  Strict-Transport-Security: max-age=31536000\n  Cache-Control: public, no-transform\n'
            '/\n  Cross-Origin-Embedder-Policy: require-corp\n  Cross-Origin-Opener-Policy: same-origin\n/index.html\n  Cross-Origin-Embedder-Policy: require-corp\n  Cross-Origin-Opener-Policy: same-origin\n/lobby\n  Cross-Origin-Embedder-Policy: require-corp\n  Cross-Origin-Opener-Policy: same-origin\n/lobby/\n  Cross-Origin-Embedder-Policy: require-corp\n  Cross-Origin-Opener-Policy: same-origin\n/lobby.html\n  Cross-Origin-Embedder-Policy: require-corp\n  Cross-Origin-Opener-Policy: same-origin\n'
@@ -102,6 +103,8 @@ class Cloudflare:
     def __init__(self, config):
         self.account = config['account']
         self.token = config['apiToken']
+        proxy = config.get('apiProxy')
+        self.opener = urllib.request.build_opener(urllib.request.ProxyHandler({'https': proxy})) if proxy else OPENER
 
     def call(self, suffix, method='GET', data=None, content_type='application/json', token=None, *, content_length=None):
         if content_length is None and data is not None and not isinstance(data, bytes) and not hasattr(data, 'read'):
@@ -114,7 +117,7 @@ class Cloudflare:
         elif hasattr(data, 'read'):
             request.add_header('Content-Length', str(os.fstat(data.fileno()).st_size))
         try:
-            with OPENER.open(request, timeout=120) as response:
+            with self.opener.open(request, timeout=120) as response:
                 value = json.load(response)
         except urllib.error.HTTPError as error:
             # Error responses can contain request details; log bounded API codes only.
@@ -305,7 +308,7 @@ def verify_resource_route(payload, path, asset, host='online-preview.ritosa.cyou
         raise RuntimeError('Edge resource route mismatch: ' + path)
 
 
-def verify_public_contract(files, catalog, public_host='touhouonline.com'):
+def verify_public_contract(files, catalog, public_host='touhouonline.com', blocked=()):
     from concurrent.futures import ThreadPoolExecutor
     site = json.loads(b''.join(asset_chunks(files['/site-manifest.json'])))
     manifest = json.loads(b''.join(asset_chunks(files['/runtime-manifest.json'])))
@@ -323,24 +326,46 @@ def verify_public_contract(files, catalog, public_host='touhouonline.com'):
                 path = '/' + language['pack']['url']
                 checks.append((path, None, False))
 
-    def check(item):
+    samples = {next((path for path in sorted(blocked) if re.search(pattern, path)), None)
+               for pattern in (r'\.(?:dat|data|hdi|fdi|img)$', r'\.(?:ogg|wav|mid)$')} - {None}
+    checks.extend((path, None, False) for path in sorted(samples))
+    for game_id, game in site['games'].items():
+        if game.get('gameDataImportOnly') is not False:
+            continue
+        paths = sorted(path for path in catalog if path.startswith('/games/' + game_id + '/'))
+        for pattern in (r'\.(?:dat|data)$', r'\.gz$', r'\.(?:ogg|wav|mid)$'):
+            path = next((path for path in paths if re.search(pattern, path)), None)
+            if path:
+                checks.append((path, None, False))
+
+    def check(item, attempt=0):
         path, source, isolated = item
         headers = {'User-Agent': 'curl/8.14.1'}
         if source is None:
             headers['Range'] = 'bytes=0-0'
         try:
             with OPENER.open(urllib.request.Request('https://' + public_host + path, headers=headers), timeout=18) as response:
+                if path in samples:
+                    raise ValueError('Original resource still accessible: ' + path)
                 if isolated and (response.headers.get('Cross-Origin-Opener-Policy') != 'same-origin'
                                  or response.headers.get('Cross-Origin-Embedder-Policy') != 'require-corp'):
                     raise ValueError('missing cross-origin isolation headers')
                 if source is None:
                     if (response.status != 206 or response.headers.get('Cross-Origin-Resource-Policy') != 'cross-origin'
+                        or response.headers.get('Access-Control-Allow-Origin') != '*'
                         or response.headers.get('Timing-Allow-Origin') != '*'
                         or response.headers.get('Content-Range') != 'bytes 0-0/' + str(catalog[path]['bytes'])):
                         raise ValueError('invalid language range or resource headers')
                 elif response.read() != b''.join(asset_chunks(files[source])):
                     raise ValueError('published file differs from release')
         except Exception as error:
+            if path in samples and isinstance(error, urllib.error.HTTPError) and error.code == 404:
+                error.close()
+                return
+            if (isinstance(error, (urllib.error.URLError, ConnectionError, TimeoutError))
+                    and not isinstance(error, urllib.error.HTTPError) and attempt < 2):
+                time.sleep(1)
+                return check(item, attempt + 1)
             return f'{path}: {error}'
     with ThreadPoolExecutor(max_workers=8) as executor:
         errors = [error for error in executor.map(check, checks) if error]
@@ -427,7 +452,7 @@ def verify_edge(config, files, catalog=None):
 
 
 def prepare_import_only_files(files, source):
-    """Keep downloadable support files while original game assets require import."""
+    """Publish PC-98 originals and support files; other originals require import."""
     blocked = set()
     descriptors = {}
     for path in ('/site-manifest.json', '/host-manifest.json'):
@@ -437,23 +462,25 @@ def prepare_import_only_files(files, source):
         shared['gameDataImportOnly'] = True
         shared.pop('gameDataFallback', None)
         fonts = {}
-        for game in manifest['games'].values():
-            game['gameData'].pop('source', None)
-            extra = game.pop('th075MultiplayerAssets', None)
-            if extra:
-                blocked.add('/' + extra['path'].lstrip('/'))
-            music = game.get('music')
-            if music:
-                ogg = music.pop('ogg', {}) or {}
-                base = urllib.parse.urljoin('/', ogg.get('base') or './')
-                blocked.update(urllib.parse.urlsplit(urllib.parse.urljoin(base, name)).path for name in ogg.get('files', []))
-                music.pop('wav', None)
-                midi = music.get('midi')
-                if midi is not None:
-                    for field in ('files', 'sizes', 'sha256'):
-                        if field in midi:
-                            midi[field] = []
-                    midi['supported'] = False
+        for game_id, game in manifest['games'].items():
+            game['gameDataImportOnly'] = game_id not in DOWNLOADABLE_ORIGINAL_GAMES
+            if game['gameDataImportOnly']:
+                game['gameData'].pop('source', None)
+                extra = game.pop('th075MultiplayerAssets', None)
+                if extra:
+                    blocked.add('/' + extra['path'].lstrip('/'))
+                music = game.get('music')
+                if music:
+                    ogg = music.pop('ogg', {}) or {}
+                    base = urllib.parse.urljoin('/', ogg.get('base') or './')
+                    blocked.update(urllib.parse.urlsplit(urllib.parse.urljoin(base, name)).path for name in ogg.get('files', []))
+                    music.pop('wav', None)
+                    midi = music.get('midi')
+                    if midi is not None:
+                        for field in ('files', 'sizes', 'sha256'):
+                            if field in midi:
+                                midi[field] = []
+                        midi['supported'] = False
             if not game.get('package'):
                 continue
             name = game['package']['descriptor']
@@ -469,6 +496,8 @@ def prepare_import_only_files(files, source):
                     fonts.setdefault('vanillaFont', file['source'])
                 if target in ('/unifont.otf', '/fonts/unifont.otf'):
                     fonts.setdefault('unicodeFont', file['source'])
+            if not game['gameDataImportOnly']:
+                continue
             ids = {descriptor.get('runtimeRequirement', {}).get('dataFile', 'game-data')}
             data_target = '/' + game['gameData']['path'].lstrip('/')
             ids.update(id for id, file in descriptor['files'].items() if file.get('target') == data_target)
@@ -488,22 +517,60 @@ def prepare_import_only_files(files, source):
     return blocked
 
 
+def prepare_app_shell(files):
+    """Bind the copied offline shell to this publication's transformed bytes."""
+    if '/app-shell-sw.js' not in files:
+        return
+    worker = b''.join(asset_chunks(files['/app-shell-sw.js'])).decode()
+    declaration = re.search(r'\bconst PRECACHE_MANIFEST\s*=\s*', worker)
+    build = re.search(r'\bbuild:\s*"([a-f0-9]{20})"', worker)
+    if not declaration or not build:
+        raise ValueError('Cannot identify the published App Shell manifest and build')
+    entries, length = json.JSONDecoder().raw_decode(worker[declaration.end():])
+    if not isinstance(entries, list) or not entries:
+        raise ValueError('Invalid published App Shell manifest')
+    for entry in entries:
+        relative = entry['url']
+        path = '/index.html' if relative == './' else '/' + relative.removeprefix('./')
+        if path not in files:
+            raise ValueError('Missing App Shell publication file: ' + path)
+        hasher = hashlib.sha256()
+        for chunk in asset_chunks(files[path]):
+            hasher.update(chunk)
+        entry['revision'] = hasher.hexdigest()
+    manifest = json.dumps(entries, separators=(',', ':'))
+    worker = worker[:declaration.end()] + manifest + worker[declaration.end() + length:]
+    build_id = digest(worker.encode())[:20]
+    worker = worker.replace(build[1], build_id)
+    files['/app-shell-sw.js'] = worker.encode()
+
+
 def sync(config):
     tools = pathlib.Path(__file__).resolve().parent
     state_dir = pathlib.Path(config['stateDirectory'])
     source = pathlib.Path(config['source']).resolve(strict=True)
     identity = fingerprint(source, tools)
     state_path = state_dir / 'published.json'
-    if state_path.exists() and json.loads(state_path.read_text()).get('fingerprint') == identity:
-        print('Edge release unchanged')
+    previous = json.loads(state_path.read_text()) if state_path.exists() else {}
+    unchanged = previous.get('fingerprint') == identity
+    cf = Cloudflare(config)
+    prefix = 'accounts/' + config['account'] + '/workers/scripts/' + config['worker']
+    active = cf.call(prefix + '/deployments')['deployments'][0]['versions']
+    if unchanged and 'r2Catalog' in previous and active == previous.get('versions'):
+        with tempfile.TemporaryDirectory(prefix='repair-', dir=state_dir) as temporary:
+            objects = sync_objects(config, source, previous['r2Catalog'], pathlib.Path(temporary))
+        if pathlib.Path(config['source']).resolve() != source or fingerprint(source, tools) != identity:
+            raise RuntimeError('Authoritative release changed during edge repair; retry latest')
+        atomic_json(state_path, {**previous, 'reconciledAt': time.time(), 'repairedObjects': objects['uploadedObjects'],
+                                'storageBytes': objects['storageBytes']})
+        print(json.dumps({'unchanged': True, 'repairedObjects': objects['uploadedObjects'],
+                          'uploadedBytes': objects['uploadedBytes']}), flush=True)
         return
     probe_command(config)
     files = static_files(source, file_backed=True)
     blocked = prepare_import_only_files(files, source)
-    cf = Cloudflare(config)
     check_free_plan(cf, config)
-    prefix = 'accounts/' + config['account'] + '/workers/scripts/' + config['worker']
-    before = cf.call(prefix + '/deployments')['deployments'][0]['versions']
+    before = previous['versions'] if unchanged and previous.get('versions') else active
     if len(before) != 1 or before[0]['percentage'] != 100:
         raise RuntimeError('A single active edge version is required')
     with tempfile.TemporaryDirectory(prefix='candidate-', dir=state_dir) as temporary:
@@ -527,6 +594,7 @@ def sync(config):
             raise ValueError('Static publication exceeds free-plan asset count')
         # This marker provides the published source identity without changing the launcher.
         files['/edge-release.json'] = json.dumps({'fingerprint': identity, 'release': source.name}).encode()
+        prepare_app_shell(files)
         completion = upload_assets(cf, prefix, files)
         if pathlib.Path(config['source']).resolve() != source or fingerprint(source, tools) != identity:
             raise RuntimeError('Authoritative release changed during edge preparation; retry latest')
@@ -554,17 +622,8 @@ def sync(config):
                 if json.load(response).get('fingerprint') != identity:
                     raise RuntimeError('Cloudflare activation could not be confirmed')
         try:
-            samples = {next((path for path in sorted(blocked) if re.search(pattern, path)), None)
-                       for pattern in (r'\.(?:dat|data|hdi|fdi|img)$', r'\.(?:ogg|wav|mid)$')}
-            for path in sorted(samples - {None}):
-                try:
-                    with OPENER.open(urllib.request.Request('https://' + config.get('publicHost', 'touhouonline.com') + path, headers={'Range': 'bytes=0-0', 'User-Agent': 'curl/8.14.1'}), timeout=18) as response:
-                        raise RuntimeError('Original resource still accessible: ' + path)
-                except urllib.error.HTTPError as error:
-                    if error.code != 404:
-                        raise
             verification = verify_edge(config, files, catalog)
-            verification["publicContractChecks"] = verify_public_contract(files, catalog, config.get('publicHost', 'touhouonline.com'))
+            verification["publicContractChecks"] = verify_public_contract(files, catalog, config.get('publicHost', 'touhouonline.com'), blocked)
         except Exception:
             cf.call(prefix + '/deployments', 'POST', {'strategy': 'percentage', 'versions': before})
             raise
@@ -572,7 +631,7 @@ def sync(config):
         atomic_json(state_path, {'fingerprint': identity, 'source': str(source), 'publishedAt': time.time(),
             'versions': deployed['versions'], 'previousVersions': before, 'staticFiles': len(files),
             'resourcePaths': len(catalog), 'staticRuntimeFiles': len(runtime_files),
-            'r2ResourcePaths': len(r2_catalog), **objects, **verification})
+            'r2ResourcePaths': len(r2_catalog), 'r2Catalog': r2_catalog, **objects, **verification})
         print(json.dumps({'published': source.name, 'fingerprint': identity,
                           'versions': deployed['versions'], **verification}), flush=True)
 

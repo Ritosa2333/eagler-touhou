@@ -1,13 +1,14 @@
-import {useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore} from 'react';
+import {lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore} from 'react';
 import {useLocale, type UiMessageKey} from '../../i18n';
-import {announcementKey, type PublishedAnnouncement} from '../../services/launcher-messages';
+import {announcementKey, type AnnouncementEntry} from '../../services/launcher-messages';
 import {Button} from '../../ui/button';
 import {PublicAccountAvatar} from './AccountAvatar';
 import {BOOK_PREFERENCES_EVENT, readBookPreference, stringArray, writeBookPreference} from './book-preferences';
 
 const seenKey = 'announcements-read';
-const noPublished: readonly PublishedAnnouncement[] = [];
-const unread = (published: readonly PublishedAnnouncement[]) => {
+const FeedbackMarkdown = lazy(() => import('./FeedbackMarkdown').then(module => ({default: module.FeedbackMarkdown})));
+const noPublished: readonly AnnouncementEntry[] = [];
+const unread = (published: readonly AnnouncementEntry[]) => {
   const seen = new Set(readBookPreference(seenKey, [], stringArray));
   return published.filter(item => !seen.has(announcementKey(item.id))).length;
 };
@@ -36,7 +37,7 @@ function RelativeTime({published}: {published: string}) {
     age >= 60000 ? format.format(-Math.floor(age / 60000), 'minute') : t('announcements.justNow')}</time>;
 }
 
-function AnnouncementCopy({body, lines}: {body: string; lines: 6 | 10}) {
+function AnnouncementCopy({body, lines, rich}: {body: string; lines: 6 | 10; rich: boolean}) {
   const {t} = useLocale();
   const content = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState(false);
@@ -61,7 +62,7 @@ function AnnouncementCopy({body, lines}: {body: string; lines: 6 | 10}) {
   return <div className="announcement-copy" data-collapsed={collapsed}>
     <div className="announcement-clip" style={{height: height.full ? (collapsed ? height.limit : height.full) : undefined}}>
       <div ref={content} className="announcement-copy-content">
-        <p className="announcement-body">{body}</p>
+        {rich ? <Suspense fallback={<p className="announcement-body">{body}</p>}><FeedbackMarkdown body={body}/></Suspense> : <p className="announcement-body">{body}</p>}
       </div>
     </div>
     {overflow && action(collapsed ? 'announcements.more' : 'announcements.less')}
@@ -72,7 +73,7 @@ const timestamp = (value: string) => new Date(Date.parse(value) + 8 * 3600_000)
   .toISOString().slice(0, 19).replaceAll('-', '.').replace('T', ' ') + ' (UTC+8)';
 
 export function AnnouncementTimeline({recent = false, published = noPublished, assetUrl}: {
-  recent?: boolean; published?: readonly PublishedAnnouncement[]; assetUrl: (path: string) => string;
+  recent?: boolean; published?: readonly AnnouncementEntry[]; assetUrl: (path: string) => string;
 }) {
   const {t} = useLocale();
   const entries = useMemo(() => {
@@ -84,15 +85,16 @@ export function AnnouncementTimeline({recent = false, published = noPublished, a
   useEffect(() => {
     const seen = new Set(readBookPreference(seenKey, [], stringArray));
     const readCount = seen.size;
-    for (const item of entries) seen.add(item.id);
+    for (const item of published) seen.add(announcementKey(item.id));
     if (seen.size !== readCount) writeBookPreference(seenKey, [...seen]);
-  }, [entries]);
+  }, [published]);
   return <ol className="announcement-timeline" data-density={recent ? 'recent' : 'full'}>
     {entries.map(entry => <li key={entry.id} className="announcement-entry">
       <PublicAccountAvatar username={entry.authorUsername} assetUrl={assetUrl} loading="lazy"/>
       <article>
         <RelativeTime published={entry.published}/>
-        <AnnouncementCopy body={entry.body} lines={recent ? 6 : 10}/>
+        {'title' in entry && <h2>{entry.title}</h2>}
+        <AnnouncementCopy body={entry.body} lines={recent ? 6 : 10} rich={'title' in entry}/>
         <footer>{t('announcements.byline', {author: entry.author, time: timestamp(entry.published)})}</footer>
       </article>
     </li>)}

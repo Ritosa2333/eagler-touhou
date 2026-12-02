@@ -44,7 +44,7 @@ const isPasswordError = (message: string) => /wrong password|password is incorre
 self.onmessageerror = () => self.postMessage({error: 'Unable to read the local archive request'});
 
 self.onmessage = async ({data}: MessageEvent<{
-  input: Blob; kind: 'zip' | '7z'; limits: Record<string, number>; password: string; wasmUrl: string;
+  input: Blob; outputDirectory?: string; kind: 'rar' | 'zip' | '7z'; limits: Record<string, number>; password: string; wasmUrl: string;
 }>) => {
   try {
     let out = '', errors = '';
@@ -85,20 +85,83 @@ self.onmessage = async ({data}: MessageEvent<{
     if (candidates.some(({entry}) => entry.link || /[\x00-\x1f\x7f]/.test(entry.path))) throw Error('Unsafe game archive entry');
     if (!data.password && candidates.some(({entry}) => entry.encrypted)) throw Error('Password required');
     const files: {path: string; blob: Blob}[] = [];
-    if (candidates.length) {
-      if (new Set(candidates.map(({path: entryPath}) => entryPath)).size !== candidates.length) throw Error('Duplicate game archive entry');
-      zip.FS.writeFile('/entries.txt', candidates.map(({entry}) => entry.path).join('\n') + '\n');
-      const result = run(['x', '-y', '-bd', '-spd', '-sccUTF-8', '-scsUTF-8', password, '-o/output', '-i@/entries.txt', path]);
-      if (result.status || result.errors) throw Error(result.errors.trim() || 'Unable to extract the game archive');
-      for (const candidate of candidates) {
-        const target = '/output/' + candidate.path;
-        const stat = zip.FS.lstat(target);
-        if (!zip.FS.isFile(stat.mode) || stat.size !== candidate.size) throw Error('Game archive entry size mismatch');
-        files.push({path: candidate.path, blob: new Blob([zip.FS.readFile(target) as Uint8Array<ArrayBuffer>])});
-        zip.FS.unlink(target);
+    let musicOutput: {handle: FileSystemFileHandle; access: {
+      write(buffer: Uint8Array, options: {at: number}): number;
+      truncate(size: number): void;
+      flush(): void;
+      close(): void;
+    }} | undefined;
+    try {
+      if (data.outputDirectory) {
+        const music = candidates.find(candidate => candidate.path.split('/').at(-1)?.toLowerCase() === 'thbgm.dat');
+        if (music) {
+          const directory = await (await navigator.storage.getDirectory()).getDirectoryHandle(data.outputDirectory);
+          const handle = await directory.getFileHandle('music', {create: true});
+          const access = await (handle as FileSystemFileHandle & {
+            createSyncAccessHandle(): Promise<NonNullable<typeof musicOutput>['access']>;
+          }).createSyncAccessHandle();
+          musicOutput = {handle, access};
+          const target = '/output/' + music.path;
+          let parent = '/output';
+          for (const part of music.path.split('/').slice(0, -1)) {
+            parent += '/' + part;
+            try {zip.FS.mkdir(parent);} catch {if (!zip.FS.isDir(zip.FS.stat(parent).mode)) throw Error('Invalid archive directory');}
+          }
+          zip.FS.writeFile(target, new Uint8Array());
+          type OutputNode = {
+            usedBytes: number;
+            stream_ops: Record<string, unknown>;
+            node_ops: {setattr(node: unknown, attributes: {size?: number}): void};
+          };
+          type OutputStream = {node: OutputNode; stream_ops: Record<string, unknown>};
+          const fs = zip.FS as unknown as {open(...args: unknown[]): OutputStream};
+          const originalOpen = fs.open.bind(fs);
+          fs.open = (...args) => {
+            const stream = originalOpen(...args);
+            if (args[0] !== target) return stream;
+            const node = stream.node;
+            const originalSetattr = node.node_ops.setattr;
+            node.node_ops = {...node.node_ops, setattr(targetNode, attributes) {
+              if (attributes.size !== undefined) {
+                access.truncate(attributes.size);
+                node.usedBytes = attributes.size;
+              }
+              const {size: _, ...metadata} = attributes;
+              originalSetattr(targetNode, metadata);
+            }};
+            node.stream_ops = {...node.stream_ops, write(_stream: unknown, buffer: Uint8Array, offset: number, length: number, position: number) {
+              const written = access.write(buffer.subarray(offset, offset + length), {at: position});
+              node.usedBytes = Math.max(node.usedBytes, position + written);
+              return written;
+            }};
+            stream.stream_ops = node.stream_ops;
+            return stream;
+          };
+        }
       }
-    }
-    self.postMessage({files});
+      if (candidates.length) {
+        if (new Set(candidates.map(({path: entryPath}) => entryPath)).size !== candidates.length) throw Error('Duplicate game archive entry');
+        zip.FS.writeFile('/entries.txt', candidates.map(({entry}) => entry.path).join('\n') + '\n');
+        const result = run(['x', '-y', '-bd', '-spd', '-sccUTF-8', '-scsUTF-8', password, '-o/output', '-i@/entries.txt', path]);
+        if (result.status || result.errors) throw Error(result.errors.trim() || 'Unable to extract the game archive');
+        for (const candidate of candidates) {
+          const target = '/output/' + candidate.path;
+          const stat = zip.FS.lstat(target);
+          if (!zip.FS.isFile(stat.mode) || stat.size !== candidate.size) throw Error('Game archive entry size mismatch');
+          if (musicOutput && candidate.path.split('/').at(-1)?.toLowerCase() === 'thbgm.dat') {
+            musicOutput.access.flush();
+            musicOutput.access.close();
+            const handle = musicOutput.handle;
+            musicOutput = undefined;
+            const file = await handle.getFile();
+            if (file.size !== candidate.size) throw Error('Music archive entry size mismatch: ' + file.size + ' / ' + candidate.size);
+            files.push({path: candidate.path, blob: file.slice()});
+          } else files.push({path: candidate.path, blob: new Blob([zip.FS.readFile(target) as Uint8Array<ArrayBuffer>])});
+          zip.FS.unlink(target);
+        }
+      }
+      self.postMessage({files});
+    } finally { musicOutput?.access.close(); }
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unable to open the game archive';
     const passwordRequired = isPasswordError(message) ||

@@ -3,6 +3,7 @@ import {useHref, useLocation, useNavigate} from 'react-router';
 import {LauncherMasthead} from './components/launcher/LauncherMasthead';
 import {MainSelect} from './components/launcher/MainSelect';
 import {DonationDialog} from './components/notices/DonationDialog';
+import {LoadingActivity} from './ui/loading-activity';
 import {FirstUseNotice, type FirstUseNoticeHandle} from './components/notices/FirstUseNotice';
 import {LocaleProvider, translate, useLocale, type UiMessageKey} from './i18n';
 import {sitePageTitle, useDocumentUiLocale} from './navigation/document-locale';
@@ -21,6 +22,15 @@ function localStorageOrNull() {try {return window.localStorage;} catch {return n
 /** Read-only site pages share controls and preferences, without creating a game session. */
 export function StandalonePageShell({children, titleKey = 'nav.serviceStatus', mainClassName = 'uptime-page'}: {children: ReactNode; titleKey?: UiMessageKey; mainClassName?: string}) {
   return <LocaleProvider locale={useDocumentUiLocale()}><StandaloneShell titleKey={titleKey} mainClassName={mainClassName}>{children}</StandaloneShell></LocaleProvider>;
+}
+
+export function StandalonePageLoading({titleKey}: {titleKey: UiMessageKey}) {
+  return <StandalonePageShell titleKey={titleKey} mainClassName="standalone-page-loading"><StandaloneLoadingStatus/></StandalonePageShell>;
+}
+
+function StandaloneLoadingStatus() {
+  const {t} = useLocale(), base = useHref('/');
+  return <LoadingActivity assetUrl={path => base + path} status={t('player.loading')} context="solo" wordmarkOnly/>;
 }
 
 function StandaloneShell({children, titleKey, mainClassName}: {children: ReactNode; titleKey: UiMessageKey; mainClassName: string}) {

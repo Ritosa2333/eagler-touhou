@@ -9,7 +9,7 @@ export const RUNTIME_CAPABILITIES = "GET_RUNTIME_GENERATION_CAPABILITIES";
 export const RUNTIME_PROGRESS = "RUNTIME_GENERATION_PROGRESS";
 export const RUNTIME_IMPORT = "IMPORT_RUNTIME_GENERATION";
 export const RUNTIME_CACHE_PROTOCOL = "eagler-touhou/runtime-cache/2";
-export const RUNTIME_CACHE_MAX_PREVIOUS = 2;
+export const RUNTIME_CACHE_MAX_PREVIOUS = 1;
 export interface RuntimeFile { path: string; bytes: number; sha256: string; }
 export interface RuntimeGeneration { generation: string; entry: string; files: RuntimeFile[]; }
 export interface RuntimeGroup { root: string; current: RuntimeGeneration; previous: RuntimeGeneration[]; }
@@ -64,7 +64,7 @@ export function validateRuntimeManifest(value: unknown): RuntimeManifest {
   const roots = new Set<string>();
   const groups = value.groups.map(raw => {
     if (!record(raw) || !isRuntimeRoot(raw.root) || roots.has(raw.root) || !Array.isArray(raw.previous) ||
-        raw.previous.length > RUNTIME_CACHE_MAX_PREVIOUS) throw new Error("Invalid Runtime group");
+        raw.previous.length > 2) throw new Error("Invalid Runtime group");
     roots.add(raw.root);
     const current = validateRuntimeGeneration(raw.current);
     const previous = raw.previous.map(validateRuntimeGeneration);
@@ -73,7 +73,8 @@ export function validateRuntimeManifest(value: unknown): RuntimeManifest {
       if (ids.has(item.generation) || item.entry !== current.entry) throw new Error("Invalid Runtime rollback set");
       ids.add(item.generation);
     }
-    return { root: raw.root, current, previous };
+    // Read the former two-history format during upgrades, publish/cache one.
+    return { root: raw.root, current, previous: previous.slice(0, RUNTIME_CACHE_MAX_PREVIOUS) };
   });
   return { schema: RUNTIME_MANIFEST_SCHEMA, protocol: RUNTIME_PROTOCOL, groups };
 }

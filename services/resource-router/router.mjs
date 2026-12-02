@@ -84,9 +84,11 @@ export async function start(config) {
   async function refreshSite(host, state) {
     try {
       const names = (await readdir(state.pool.root)).filter(name => /^th\d+\.package\.json$/.test(name));
-      const manifest = state.pool.packageGames?.length || state.pool.languageGames?.length
-        ? JSON.parse(await readFile(`${state.pool.root}/site-manifest.json`, 'utf8')) : null;
-      for (const game of state.pool.packageGames ?? []) {
+      const manifest = await readFile(`${state.pool.root}/site-manifest.json`, 'utf8')
+        .then(JSON.parse).catch(error => { if (error.code === 'ENOENT') return null; throw error; });
+      const packageGames = new Set([...(state.pool.packageGames ?? []),
+        ...Object.keys(manifest?.games ?? {}).filter(game => manifest.games[game].package)]);
+      for (const game of packageGames) {
         const descriptor = manifest.games[game]?.package?.descriptor;
         if (!/^th\d+(?:-[A-Za-z0-9-]+)?\.package\.json$/.test(descriptor ?? '')) {
           throw new Error(`Invalid active package descriptor for ${game}`);
@@ -105,8 +107,8 @@ export async function start(config) {
         if (previous && previous.sha256 !== file.sha256) throw new Error(`Conflicting resource: ${path}`);
         inventory.set(path, file);
       }
-      if (state.pool.languageGames?.length) {
-        for (const game of state.pool.languageGames) {
+      if (manifest) {
+        for (const game of new Set([...(state.pool.languageGames ?? []), ...Object.keys(manifest.games)])) {
           for (const { pack } of manifest.games[game]?.languages ?? []) {
             if (!pack) continue;
             const path = '/' + pack.url.replace(/^\/+/, '');

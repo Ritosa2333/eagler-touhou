@@ -34,4 +34,4 @@
 .install-import-hint svg{flex:none}
 .install-resource-actions{display:flex;flex:none;gap:12px}
 .game-install-dialog>footer svg{width:16px;height:16px}
-@media(max-width:480px){.game-install-dialog{padding:20px}.install-resource-status{max-width:112px;font-size:11px;line-height:1.5}.install-resource-icon{width:20px;height:20px}.install-resource-music p{margin-left:30px}.game-install-dialog footer{gap:10px}.install-resource-actions{gap:8px}.install-resource-actions>button{padding-inline:10px}}
+@media(max-width:480px){.game-install-dialog{padding:20px}.install-resource-status{max-width:112px;font-size:11px;line-height:1.5}.install-resource-icon{width:20px;height:20px}.install-resource-music p{margin-left:30px}.game-install-dialog footer{flex-wrap:wrap;gap:10px}.install-import-hint{flex-basis:100%}.install-resource-actions{gap:8px}.install-resource-actions>button{padding-inline:10px}}

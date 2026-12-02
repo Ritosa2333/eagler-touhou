@@ -29,9 +29,10 @@ EM_JS(int, th08_frame_ready, (), {return Module['runtimePrepare']?Module['runtim
 EM_JS(void, th08_frame_finished, (int result,double ms), {if(Module['runtimeFinish'])Module['runtimeFinish'](result,ms);});
 EM_JS(int, th08_limit_presentation_to_60, (), {return Module['eaglerOptions']?.limitPresentationTo60?1:0;});
 EM_JS(int, th08_keyboard_gamepad_dpad, (), {
-    if (!navigator.getGamepads) return 0;
+    let pads;
+    try { pads = navigator.getGamepads?.() ?? []; } catch { return 0; }
     let bits = 0;
-    for (const pad of navigator.getGamepads()) {
+    for (const pad of pads) {
         if (!pad || !pad.buttons || pad.buttons.length < 16) continue;
         if (!/keyboard|\bkb\b/i.test(String(pad.id || 0))) continue;
         if (pad.buttons[12]?.pressed) bits |= 1;

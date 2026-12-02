@@ -390,9 +390,16 @@ function parseDialogueLine(line, format) {
 }
 
 function replacementLine(command, lineNumber, text, version) {
-  const bytes = version === 13
-    ? Buffer.concat([Buffer.from("\ufeff"), truncateUtf8(text, 247)])
-    : truncateUtf8(text);
+  let bytes;
+  if (version === 6 || version === 7) {
+    // The aligned payload fits in one byte, including two arguments and the terminator.
+    // The portable renderer has no popup for thcrap's trailing translator note.
+    bytes = truncateUtf8(text.split("\x14", 1)[0], 247);
+  } else if (version === 13) {
+    bytes = Buffer.concat([Buffer.from("\ufeff"), truncateUtf8(text, 247)]);
+  } else {
+    bytes = truncateUtf8(text);
+  }
   if (command.auto) {
     return Buffer.concat([Buffer.from(`\t${command.opcode};`, "ascii"), bytes]);
   }

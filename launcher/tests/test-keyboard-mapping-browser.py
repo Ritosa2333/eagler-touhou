@@ -51,6 +51,7 @@ def runtime_source(workspace, target):
         send(code,down){if(down)held.add(code);else held.delete(code);}});
       for(const type of ['keydown','keyup'])window.addEventListener(type,e=>{
         if(keyboard.mapNative(e,type==='keydown')){e.preventDefault();e.stopImmediatePropagation();return;}
+        if(keyboard.mapped())return;
         keyboard.event(e,type==='keydown');
       },true);
       window.clearRuntime=()=>keyboard.clear();window.getKeys=()=>({keys:[...held].sort()});
@@ -138,6 +139,26 @@ def run(browser, launcher, workspace, target, broken=False):
     assert frame.evaluate("samplePad()") == 0
     page.evaluate("pad.buttons[0]={pressed:false,value:0}")
     assert frame.evaluate("samplePad()") == 0
+
+    # Closing the editor restores focus to its launcher button. Gamepad
+    # input must resume from there after release, without a click in Runtime.
+    page.evaluate("""()=>{
+      const trigger=document.createElement('button'),dialog=document.createElement('dialog');
+      const field=document.createElement('input');
+      dialog.appendChild(field);document.body.append(trigger,dialog);
+      trigger.focus();dialog.showModal();field.focus();
+      window.hideFixtureEditor=()=>{dialog.close();trigger.focus();};
+      pad.buttons[0]={pressed:true,value:1};
+    }""")
+    assert frame.evaluate("samplePad()") == 0
+    page.evaluate("hideFixtureEditor()")
+    assert frame.evaluate("samplePad()") == 0, "held gamepad input must wait for neutral"
+    page.evaluate("pad.buttons[0]={pressed:false,value:0}")
+    assert frame.evaluate("samplePad()") == 0
+    page.evaluate("pad.buttons[0]={pressed:true,value:1}")
+    assert frame.evaluate("samplePad()") == 1, "launcher button focus kept gamepad mapping suspended"
+    page.evaluate("pad.buttons[0]={pressed:false,value:0}")
+    frame.locator("canvas").focus()
 
 
     def expect_held(code, bit, down=True):

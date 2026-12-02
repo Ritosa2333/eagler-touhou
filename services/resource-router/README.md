@@ -2,6 +2,8 @@
 
 资源分流服务按站点当前 Package 清单核对节点库存，同一路径、字节数和 SHA-256 一致的节点才参与下载。Launcher 在节点间自动接续文件下载，成功节点优先服务本次会话的后续资源。服务使用 Node.js 22.18+，无第三方运行依赖。
 
+路由器自动读取当前 Site Manifest 中的全部 Package Descriptor 和语言包，包含带版本名的描述文件。旧站点缺少 Site Manifest 时继续发现普通 `thxx.package.json`；现有 `packageGames`、`languageGames` 配置作为补充。
+
 ## 运行
 
 ```sh
@@ -47,6 +49,34 @@ Launcher 首次下载时并行比较两个节点，各请求最多 64 KiB 的 Ra
 Package 中的 `assets/fonts/<文件>.ttc`、`.ttf` 和 `.otf` 属于站内静态字体，跳过分流登记并继续刷新其他资源。其余未允许的路径仍报错。字体发布名可以包含内容哈希，游戏内目标名由 Package 的 `target` 声明决定。
 
 ## 发布库存与验证
+
+资源发布沿用一个权威站点。`publication.py catalog` 从其活动 Site Manifest、Package Descriptor、语言包和 Deployment 中的程序字体生成元数据清单；同一批资源的 `catalogId` 不随纯前端发布变化。清单包含路径、长度、SHA-256 和原版资源分类，生成时只读元数据。
+
+`publication.py node` 由资源节点消费清单。首次核对本地文件摘要及公开 HTTPS 行为；后续复用文件路径、设备、inode、大小、修改时间、元数据变更时间和内容身份一致的摘要记录。变化的文件重新验证，nginx 配置或验证器变化时重新验证协议。已验证文件每轮轮转检查两个公开地址，只读取一字节正文；通过 `httpChecksPerRun` 可设为 1～16。`upstream` 可指定已验证的资源节点，缺失或变化的文件流式接收、核对完整 SHA-256 后原子替换。原有内容寻址对象通过替换链接入口更新，避免改写旧对象。
+
+协议检查带实际玩家站 Origin 和版本查询参数，覆盖一字节 Range 的内容与范围、HEAD 长度和 ETag、OPTIONS 预检、416 不可满足范围及 404。CORS、CORP 和暴露的响应头同时核对。错误响应应允许浏览器读取真实状态。配置中的 `serverConfig` 包含实际生效的资源 location 和公共响应头配置，配置更新会使旧验证记录失效。
+
+NGINX 静态资源使用 `add_header ... always` 时，416 的错误处理可能再次追加响应头。浏览器会拒绝重复的 `Access-Control-Allow-Origin`。资源 server 可包含 [`nginx-range-errors.conf`](nginx-range-errors.conf)，通过独立错误 location 返回 416，并使用首轮已有的 CORS 和 Content-Range。验收检查合并后的实际响应头，重复的单值头也判为失败。
+
+`publication.py routes` 在权威站消费各节点通过 HTTPS 提供的验证回执，按当前内容身份匹配并输出兼容现有 `inventoryFile` 的库存。独立边缘源可设置 `supportOnly`，只核验和登记字体、语言包。权威站把生成的库存随现有发布同步流程送到路由实例。节点回执提供来源发布、配置身份、验证时间、缺失和失败路径；任一声明资源失败时，命令返回非零并保留上次成功库存。定时服务的失败状态用于告警。
+
+没有节点回执的独立边缘源同样轮转检查公开协议，摘要缓存与协议健康分别记录。CORS、Range 或文件可用性变化会撤回可选节点，恢复后自动纳入候选；故障期间复用已经验证的摘要。默认每轮检查两个已知资源，25 个资源在 13 轮内覆盖。
+
+三个命令均使用配置中的文件锁串行执行，来源在验证期间变化时中止。先在测试环境完成首次全量验证，再启用定时器。无变化时读取元数据、文件属性和有限的协议样本。原版数据、音乐和程序字体可用 `excludePrefixes` 分配到实际负责的节点；`availableOnlyPrefixes` 为部分历史程序字体记录未托管路径，普通游戏资源缺失仍报错。配置样例见 [`publication.example.json`](publication.example.json)。
+
+部分镜像可设置 `availableOnly: true`，登记已有文件并报告尚未托管的路径。`routes` 中的可选节点设置 `required: false`，其回执或协议校验失败时撤回该节点候选，并在报告中记录错误。最终所有普通包资源都必须至少有一个已验证节点，缺少候选时整个发布失败。
+
+```sh
+python3 -m pip install -r requirements.txt
+python3 publication.py catalog authority.json
+python3 publication.py node node.json
+python3 publication.py routes routes.json
+python3 -m unittest discover -p test_publication.py
+```
+
+Linux 部署复用本目录的 `eagler-resource-inventory.service`、`eagler-resource-inventory.timer` 和 `eagler-resource-routes.service`、`eagler-resource-routes.timer`，分别安装在资源节点和权威站。安装 `requirements.txt` 的 Requests 依赖，通过各工作线程的 Session 复用 HTTPS 连接。权威发布导出成功后执行 `catalog`，公开清单与节点的 `report` JSON 供已有 HTTPS 入口读取。`receipt` 含本地文件属性，存于私有状态目录。配置样例中的三个对象各自保存为对应命令的配置文件。配置和文件锁放在发布目录之外。
+
+迁移完成后停止原来按作品补资源和单独刷新库存的定时器，避免多个程序改写同一份库存。镜像拉取程序同步权威站导出的全部节点库存，各路由器使用相同结果；资源节点自己的验证输出和路由器输入使用独立文件。首次全量验收后，再运行一次无变化同步，核对轮转检查数量和摘要复用。发布验收仍需从玩家网络验证至少一份完整文件及中途换源。
 
 `inventoryFile` 是以资源路径为键、以 `{bytes, sha256}` 为值的 JSON。先将资源传入节点并核对文件摘要，再发布库存。未配置发布库存时，服务从节点 Package 清单和 Range/CORS 探测生成库存；并发上限四，三个站点共享同轮探测。
 

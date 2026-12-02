@@ -16,8 +16,9 @@ const sources=[...files(resolve(root,'cpp')).filter(p=>p.endsWith('.cpp')),resol
 if(multiplayer)sources.push(...['NetplayProtocol.cpp','NetplayCore.cpp','NetplaySession.cpp','SessionChannel.cpp','BrowserPeerTransport.cpp'].map(n=>resolve(common,'src/netplay',n)));
 const sha=b=>createHash('sha256').update(b).digest('hex');
 if(release)for(const [p,h]of Object.entries({...acceptance.sourceHashes,...acceptance.headerHashes}))if((!eagler||!p.startsWith('th075_web/cpp/sdl/'))&&sha(readFileSync(resolve(workspace,p.replace(/^th075_web\//,'web/'))))!==h)throw Error("Source changed after acceptance: "+p);
+headers.push(resolve(common,'browser/browser-gamepad-input.hpp'));
 if(multiplayer)headers.push(...headerInputs(resolve(common,'include')),resolve(common,'browser/adonis-calibration.mjs'));
-else headers.push(resolve(common,'include/eagler/audio/WebSfx.hpp'));
+else headers.push(...['include/eagler/audio/WebSfx.hpp','include/eagler/input/BrowserGamepad.hpp'].map(path=>resolve(common,path)));
 await printRuntimeInputs({workspace,root:workspace,sources,headers,flags});
 await run([...flags,'-x','c++','-fsyntax-only','-']);
 const headerHash=sha(headers.map(p=>p+sha(readFileSync(p))).join('\n')),settings=JSON.stringify([flags,headerHash]);

@@ -139,7 +139,7 @@ function effectiveMusic(input: GamePreparationInput, generation: InstalledPackag
     musicSources: 'sources' in policy ? policy.sources : [],
     embeddedOgg: settings.context.musicAvailability.embeddedOgg,
     midiAvailable: PRODUCT_GAMES[settings.gameId].musicCapabilities.midi && hosted?.music.midi.supported !== false,
-    importServer: originalResourcesRequireImport(host), remoteOggAdvertised: !!hosted?.music.ogg || splitAssets,
+    importServer: originalResourcesRequireImport(host, settings.gameId), remoteOggAdvertised: !!hosted?.music.ogg || splitAssets,
     remoteRevision: metadata.releaseCatalog?.games[settings.gameId]?.revision ?? null,
     installed: generation ? {revision: generation.descriptor.revision, oggFileIds: runtimeOggFileIds(generation.descriptor, input.productId), files: generation.files} : null,
     requested: settings.musicPreference, explicit: settings.musicPreferenceExplicit});
@@ -205,7 +205,7 @@ async function finishPlan(input: GamePreparationInput, initial: RuntimePlan, gua
       && runtimeOggFileIds(generation.descriptor, input.productId).length) {
     const original = acquisition.getOriginalMusicTask?.(generation.game)?.getSnapshot();
     const converting = original && !original.done && original.generation?.descriptor.revision === generation.descriptor.revision;
-    if (converting || acquisition.baseUrl && !originalResourcesRequireImport(host)
+    if (converting || acquisition.baseUrl && !originalResourcesRequireImport(host, settings.gameId)
         && (await acquisition.readCurrent(generation.game, {gameVersion: settings.gameVersion})).installation?.source === 'local')
       music = settings.musicPreference;
   }

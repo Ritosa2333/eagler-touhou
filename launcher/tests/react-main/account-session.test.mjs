@@ -9,13 +9,22 @@ import {installMountedDom} from './mounted-dom-environment.mjs';
 import {authoredSourcesPlugin} from './authored-sources.mjs';
 
 const project=fileURLToPath(new URL('../../',import.meta.url));
-let env,work,React,createRoot,owners,root,originalLocation,originalLocalStorage,originalCrypto;
+let env,work,React,createRoot,owners,root,originalLocation,originalLocalStorage,originalCrypto,originalFetch;
 
 beforeAll(async()=>{
   env=installMountedDom();React=await import('react');({createRoot}=await import('react-dom/client'));
   originalLocation=Object.getOwnPropertyDescriptor(globalThis,'location');
   originalLocalStorage=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
   originalCrypto=Object.getOwnPropertyDescriptor(globalThis,'crypto');
+  originalFetch=globalThis.fetch;
+  globalThis.fetch=async(input,options)=>{
+    const url=new URL(input,env.window.location.origin);
+    if(url.pathname==='/api/ready')return Response.json({ready:true});
+    const request=globalThis.__accountRequest;
+    if(!request)throw Error('account request fixture is missing');
+    const body=options?.body?JSON.parse(options.body):undefined;
+    return Response.json(await request(url.pathname.slice('/api/'.length)+url.search,body,options));
+  };
   Object.defineProperty(globalThis,'location',{configurable:true,value:{origin:env.window.location.origin,href:env.window.location.href,pathname:'/',search:'',replace(){}}});
   Object.defineProperty(globalThis,'localStorage',{configurable:true,value:env.window.localStorage});
   Object.defineProperty(globalThis,'crypto',{configurable:true,value:{randomUUID:()=>`session-${Math.random()}`}});
@@ -29,18 +38,7 @@ beforeAll(async()=>{
     export {Tooltip} from 'radix-ui';
   `},bundle:true,platform:'node',format:'esm',jsx:'automatic',packages:'external',
     define:{'import.meta.env':JSON.stringify({VITE_ACCOUNTS_ENABLED:'true'})},
-    outfile:resolve(work,'owners.mjs'),plugins:[{name:'account-request-fixture',setup(context){
-      context.onResolve({filter:/account-client/},()=>({path:'account-request-fixture',namespace:'fixture'}));
-      context.onLoad({filter:/.*/,namespace:'fixture'},()=>({loader:'js',contents:`
-        export class AccountRequestError extends Error {constructor(code,status){super(code);this.name='AccountRequestError';this.code=code;this.status=status;}}
-        export function cancelAccountRequests() {}
-        export async function accountRequest(path,body,options){
-          const request=globalThis.__accountRequest;
-          if(!request)throw Error('account request fixture is missing');
-          return request(path+(options?.query?.size?'?'+options.query:''),body,options);
-        }
-      `}));
-    }},authoredSourcesPlugin(project)],logLevel:'silent'});
+    outfile:resolve(work,'owners.mjs'),plugins:[authoredSourcesPlugin(project)],logLevel:'silent'});
   owners=await import(pathToFileURL(resolve(work,'owners.mjs')).href);
 });
 
@@ -52,6 +50,7 @@ afterEach(async()=>{
 });
 
 afterAll(async()=>{
+  globalThis.fetch=originalFetch;
   env?.close();
   if(originalLocation)Object.defineProperty(globalThis,'location',originalLocation);else delete globalThis.location;
   if(originalLocalStorage)Object.defineProperty(globalThis,'localStorage',originalLocalStorage);else delete globalThis.localStorage;

@@ -30,6 +30,7 @@ import { BackgroundController } from './components/launcher/CustomBackground';
 import { UiScrollbars } from './ui/scrollbars';
 import { isLauncherHomePath } from './navigation/addresses';
 import UptimeRoute from './routes/uptime';
+import {StandalonePageLoading} from './standalone-pages';
 import { helpDocumentAtPath, isStandalonePage, isTh09RatingPage } from './components/documents/catalog';
 import { isPreviewOnlyPage } from './release-features';
 import { SITE_BRAND_PREPAINT_SCRIPT } from '../lib/site-brand.mjs';
@@ -109,9 +110,10 @@ export function Layout({ children }: { children: ReactNode }) {
 /** Framework's index.html SPA fallback renders this rather than App. */
 export function HydrateFallback() {
   const pathname = useLocation().pathname;
-  if (isTh09RatingPage(pathname) && !isPreviewOnlyPage(pathname)) return <Suspense><Th09RatingsRoute /></Suspense>;
-  return helpDocumentAtPath(pathname) ? (
-    <Suspense>
+  if (isTh09RatingPage(pathname) && !isPreviewOnlyPage(pathname)) return <Suspense fallback={<StandalonePageLoading titleKey="th09.ratingBoard"/>}><Th09RatingsRoute /></Suspense>;
+  const help = helpDocumentAtPath(pathname);
+  return help ? (
+    <Suspense fallback={<StandalonePageLoading titleKey={help.title}/>}>
       <HelpRoute />
     </Suspense>
   ) : isStandalonePage(pathname) && !isPreviewOnlyPage(pathname) ? (

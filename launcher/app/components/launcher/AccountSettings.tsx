@@ -7,7 +7,7 @@ import {Button} from '../../ui/button';
 import {Toggle} from '../../ui/controls';
 import {Field, FieldContent, FieldGroup, FieldLabel} from '../../ui/field';
 import {animateSurface} from '../../ui/surface-motion';
-import {AccountRequestError,accountRequest,mailCaptchaError} from '../../services/account-client';
+import {AccountRequestError,accountRequest,mailCaptchaError,notifyPublicProfileChange} from '../../services/account-client';
 import {notifyRoomProfileChange} from '../../services/account-session';
 import {prepareCroppedProfileImage, prepareStoredAvatarThumbnail, validateProfileImage, ProfileImageError, type ProfileImageCrop, type ProfileImageKind} from '../../services/profile-image';
 import {useLocale, type UiMessageKey} from '../../i18n';
@@ -205,7 +205,7 @@ function ProfileSettings({initialProfile,initialDisplay,review,onSave,username}:
       setProfile(current => current === profile ? savedProfile : current);
       setRoomThumbnail(undefined);
       onSave(savedProfile,display,result?.review);setSaved(true);
-      window.dispatchEvent(new Event('account-profile-change'));
+      if (username) notifyPublicProfileChange(username);
       if (next.name !== initialProfile.name || next.avatar !== initialProfile.avatar || avatarThumbnail ||
           visible.records !== baseline.visible.records) notifyRoomProfileChange();
     } catch(error) {setError(error instanceof AccountRequestError && error.code==='CONTENT_REJECTED'?'profile.contentRejected':error instanceof AccountRequestError && error.code==='REVIEW_UNAVAILABLE'?'profile.reviewUnavailable':error instanceof AccountRequestError && error.code==='SAVE_QUOTA_EXCEEDED'?'cloudSave.quota':'account.requestFailed');}

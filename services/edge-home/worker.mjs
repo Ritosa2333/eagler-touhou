@@ -1,4 +1,4 @@
-import { serveResources } from './resource-gateway.mjs';
+import { serveResources, resourceError, RESOURCE_HEADERS } from './resource-gateway.mjs';
 
 /** Static Assets owns the shell; the published catalog owns overseas resources. */
 export function createEdgeHandler(catalog = {}, originalResources = []) {
@@ -13,21 +13,24 @@ export function createEdgeHandler(catalog = {}, originalResources = []) {
       const targetPath = url.pathname === '/_eagler/resource-routes'
         ? new URL(url.searchParams.get('path') || '/', url.origin).pathname : url.pathname;
       decoded = decodeURIComponent(targetPath);
-    } catch { return new Response('Not found', { status: 404 }); }
-    if (url.hostname !== 'online-preview.ritosa.cyou' && blocked.has(decoded))
-      return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
+    } catch { return resourceError(request, 404, 'Not found'); }
+    if (url.hostname !== 'online-preview.ritosa.cyou' && blocked.has(decoded)) {
+      if (request.method === 'OPTIONS') return new Response(null, {status: 204, headers: RESOURCE_HEADERS});
+      return resourceError(request, 404, 'Not found');
+    }
     if (env.RESOURCE_ENABLED !== undefined && url.pathname === '/_eagler/resource-routes') {
-      if (!['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } });
+      if (request.method === 'OPTIONS') return new Response(null, {status: 204, headers: RESOURCE_HEADERS});
+      if (!['GET', 'HEAD'].includes(request.method)) return resourceError(request, 405, null, {Allow: 'GET, HEAD, OPTIONS'});
       const path = url.searchParams.get('path');
       // Accept only catalog-owned same-origin paths, including existing version queries.
-      if (!path?.startsWith('/') || path.startsWith('//')) return new Response('Not found', { status: 404 });
+      if (!path?.startsWith('/') || path.startsWith('//')) return resourceError(request, 404, 'Not found');
       const target = new URL(path, url.origin);
       const asset = target.origin === url.origin && Object.hasOwn(catalog, target.pathname) ? catalog[target.pathname] : null;
-      if (!asset) return new Response('Not found', { status: 404 });
+      if (!asset) return resourceError(request, 404, 'Not found');
       const body = JSON.stringify({ schema: 'eagler-touhou/resource-routes/1', path: target.pathname,
         bytes: asset.bytes, sha256: asset.sha256, sources: [target.href] });
       return new Response(request.method === 'HEAD' ? null : body, { headers: {
-        'Content-Type': 'application/json', 'Cache-Control': 'no-store',
+        ...RESOURCE_HEADERS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store',
       } });
     }
     if (env.RESOURCE_ENABLED !== undefined && ['/runtime/', '/games/', '/shared/'].some(prefix => url.pathname.startsWith(prefix))) {
