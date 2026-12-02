@@ -902,6 +902,28 @@
               "note": "同步灵梦 C 不限速触控位移与单人触控录像兼容处理。多人席位输入沿用既有协议。"
             }
           ]
+        },
+        "native-device-audio": {
+          "paths": [
+            "web/cpp/sdl/AudioDevice.cpp",
+            "web/cpp/sdl/AudioDevice.hpp",
+            "portable/build.mjs"
+          ],
+          "base": "7eed9a0e65f5b17719cd137789a6e7db5afbe8e6",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "5dcb739567669dbc3644aa229938180b641f0d47",
+              "source": "7eed9a0e65f5b17719cd137789a6e7db5afbe8e6",
+              "targetHead": "7eed9a0e65f5b17719cd137789a6e7db5afbe8e6",
+              "paths": [
+                "ports/th11-mp/portable/build.mjs",
+                "ports/th11-mp/web/cpp/sdl/AudioDevice.cpp",
+                "ports/th11-mp/web/cpp/sdl/AudioDevice.hpp"
+              ],
+              "note": "成对接入 SDL 设备回调与共用流锁，音乐文件在锁外准备，补齐时恢复最新游标、暂停和淡出。多人无变调混音、观战静音及诊断保持各自职责，设备错误由主线程交回更新失败路径。Windows 两版 216/219 组 PCM 与旧版相同，独立供给、补齐交接及错误重开通过，五种正式 Web 配置的音频目标文件逐字节相同。"
+            }
+          ]
         }
       }
     },
