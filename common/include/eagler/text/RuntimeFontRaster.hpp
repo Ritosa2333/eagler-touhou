@@ -59,6 +59,22 @@ private:
         return std::uint16_t(channel((before>>8)&15,color&255)<<8|
             channel((before>>4)&15,(color>>8)&255)<<4|channel(before&15,(color>>16)&255));
     }
+    static std::uint32_t readUtf8(const std::uint8_t*& cursor, const std::uint8_t* end) {
+        const std::uint8_t lead = *cursor++;
+        if (lead < 0x80) return lead;
+        if (lead < 0xc2 || lead > 0xf4) return 0xfffd;
+        const int trailing = lead < 0xe0 ? 1 : lead < 0xf0 ? 2 : 3;
+        if (end - cursor < trailing) return 0xfffd;
+        std::uint32_t code = lead & (0x7f >> (trailing + 1));
+        for (int i = 0; i < trailing; ++i) {
+            if ((cursor[i] & 0xc0) != 0x80) return 0xfffd;
+            code = (code << 6) | (cursor[i] & 0x3f);
+        }
+        constexpr std::uint32_t minimum[] = {0, 0x80, 0x800, 0x10000};
+        if (code < minimum[trailing] || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) return 0xfffd;
+        cursor += trailing;
+        return code;
+    }
 public:
     explicit RuntimeFontRaster(std::initializer_list<Profile> profiles){for(auto profile:profiles){Face face;face.profile=profile;faces.push_back(std::move(face));}}
     RuntimeFontRaster(const RuntimeFontRaster&)=delete;
@@ -73,12 +89,21 @@ public:
         encoding.resize(65536);for(std::size_t i=0;i<encoding.size();++i)encoding[i]=std::uint16_t(mapping[i*2])|(std::uint16_t(mapping[i*2+1])<<8);
         initialized=true;return true;
     }
-    template<class Image> bool draw(Image& image,int x,int y,std::uint32_t profile,std::uint32_t color,const std::string& text) {
+    template<class Image> bool draw(Image& image,int x,int y,std::uint32_t profile,std::uint32_t color,const std::string& text, bool utf8 = false) {
         if(!initialized||profile>=faces.size()||image.pitch<image.width*2||image.pixels.size()<std::uint64_t(image.pitch)*image.height)return false;
         auto& face=faces[profile];const auto* cursor=reinterpret_cast<const std::uint8_t*>(text.data());const auto* end=cursor+text.size();
-        while(cursor<end&&*cursor){std::uint32_t bytes=*cursor++;
-            if((bytes>=0x81&&bytes<=0x9f)||(bytes>=0xe0&&bytes<=0xfc))if(cursor<end&&*cursor)bytes=(bytes<<8)|*cursor++;
-            const auto* raster=glyph(face,encoding[bytes]);if(!raster)return false;
+        while (cursor < end && *cursor) {
+            std::uint32_t code;
+            if (utf8) {
+                code = readUtf8(cursor, end);
+            } else {
+                std::uint32_t bytes = *cursor++;
+                if ((bytes >= 0x81 && bytes <= 0x9f) || (bytes >= 0xe0 && bytes <= 0xfc))
+                    if (cursor < end && *cursor) bytes = (bytes << 8) | *cursor++;
+                code = encoding[bytes];
+            }
+            const auto* raster = glyph(face, code);
+            if (!raster) return false;
             for(int gy=0;gy<raster->height;++gy){const int dy=y+gy;if(dy<0||dy>=int(image.height))continue;
                 for(int gx=0;gx<raster->width;++gx){const int dx=x+gx;if(dx<0||dx>=int(image.width))continue;
                     const auto alpha=raster->alpha[gy*raster->width+gx];if(!alpha)continue;

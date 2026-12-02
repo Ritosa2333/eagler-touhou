@@ -5,6 +5,7 @@
 #include <vector>
 namespace th13::sdl {
 bool language_asset_allowed(std::string_view base);
+bool language_message_allowed(std::string_view name);
 bool language_texture_allowed(std::string_view name);
 std::string language_asset_path(std::string_view base);
 std::string language_texture_path(std::string_view name);

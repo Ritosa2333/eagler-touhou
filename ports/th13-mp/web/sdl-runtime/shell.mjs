@@ -571,7 +571,7 @@ async function command(m) {
       options = m.options || {};
       music = m.music === 'ogg';
       for (const r of [...(m.sharedResources || []), ...(m.runtimeResources || []), ...(m.resources || [])]) await resource(r);
-      if (m.runtimePack) await installLanguagePack(core, m.runtimePack, game);
+      await installLanguagePack(core, m.runtimePack, game);
       apply();
       return {};
     case 'resources':

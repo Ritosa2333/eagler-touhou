@@ -11,6 +11,11 @@ struct GameInput {
         held = current;
         calculate();
     }
+    void replay_update(u16 state, u16 pressed_edges, u16 released_edges) noexcept {
+        update(state);
+        pressed = pressed_edges;
+        released = released_edges;
+    }
     void recording_update(u16 current, bool auto_focus) noexcept {
         update(current);
         if (auto_focus && (held & 1) && duration[0] >= 10) held |= 8;

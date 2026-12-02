@@ -53,8 +53,10 @@ bool FontDevice::draw_text(TextureImage& target, i32 x, i32 y, i32 profile, u32 
         error = "TH13 dialogue font profile out of range";
         return false;
     }
-    if (!raster.draw(target, x, y, u32(profile), 0xffffffu, cp932_text)) {
-        error = "Failed to rasterize dialogue CP932 text";
+    const bool utf8 = msg_has_utf8_marker(cp932_text);
+    const auto text = utf8 ? cp932_text.substr(kMsgUtf8Marker.size()) : cp932_text;
+    if (!raster.draw(target, x, y, u32(profile), 0xffffffu, text, utf8)) {
+        error = "Failed to rasterize text";
         return false;
     }
     recolor_argb4444(target, color);

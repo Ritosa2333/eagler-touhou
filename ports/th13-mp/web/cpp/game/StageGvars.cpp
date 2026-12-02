@@ -16,10 +16,22 @@ StageEnemy* primary_boss(StageSim& sim) {
     return nullptr;
 }
 
+struct PlayerTarget {
+    float x, y;
+};
+
+PlayerTarget pick_player(const StageSim& sim, const float* origin) {
+    PlayerTarget target{sim.player_x, sim.player_y};
+    if (sim.seat_count >= 2 && !sim.mp_legacy_ecl_targeting)
+        sim.nearest_player(origin ? origin[0] : 0.0f, origin ? origin[1] : 0.0f, target.x, target.y);
+    return target;
+}
+
 float aim(const StageSim& sim, const StageEnemy* enemy, const float* source) {
     if (!enemy) return 0.0f;
-    const float dy = sim.player_y - source[1];
-    const float dx = sim.player_x - source[0];
+    const auto target = pick_player(sim, source);
+    const float dy = target.y - source[1];
+    const float dx = target.x - source[0];
     if (dy == 0.0f && dx == 0.0f) return 1.5707964f;
     return float(std::atan2(double(dy), double(dx)));
 }
@@ -30,8 +42,9 @@ float motion_angle(const StageEnemy* enemy) {
 }
 
 float distance_to_enemy(const StageSim& sim, const StageEnemy* enemy) {
-    const double dx = double(sim.player_x) - double(enemy ? enemy->position[0] : 0.0f);
-    const double dy = double(sim.player_y) - double(enemy ? enemy->position[1] : 0.0f);
+    const auto target = pick_player(sim, enemy ? enemy->position : nullptr);
+    const double dx = double(target.x) - double(enemy ? enemy->position[0] : 0.0f);
+    const double dy = double(target.y) - double(enemy ? enemy->position[1] : 0.0f);
     const float squared = float(dx * dx + dy * dy);
     return float(std::sqrt(double(squared)));
 }
@@ -98,11 +111,11 @@ bool StageGvars::integer(i32 id, i32& value) {
         return true;
     case -9991:
     case -9965:
-        value = truncate_int(sim.player_x);
+        value = truncate_int(pick_player(sim, e ? e->position : nullptr).x);
         return true;
     case -9990:
     case -9964:
-        value = truncate_int(sim.player_y);
+        value = truncate_int(pick_player(sim, e ? e->position : nullptr).y);
         return true;
     case -9989:
         value = 0;
@@ -309,11 +322,11 @@ bool StageGvars::floating(i32 id, float& value) {
         return true;
     case -9991:
     case -9965:
-        value = sim.player_x;
+        value = pick_player(sim, e ? e->position : nullptr).x;
         return true;
     case -9990:
     case -9964:
-        value = sim.player_y;
+        value = pick_player(sim, e ? e->position : nullptr).y;
         return true;
     case -9989:
         value = aim(sim, e, e ? e->position : nullptr);

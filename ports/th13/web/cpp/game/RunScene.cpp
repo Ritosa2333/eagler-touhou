@@ -301,7 +301,7 @@ bool RunScene::initialize(const HudEntryContext& hud_context) {
     const u8 rank_mask = ecl_difficulty_mask(progress.difficulty);
     if (!rank_mask) return fail("Invalid ECL difficulty");
     if (!battle.load(provider, stage_ecl, rank_mask, host, progress, player_state, score_state, nullptr,
-                     battle_sht.empty() ? nullptr : battle_sht.c_str()))
+                     battle_sht.empty() ? nullptr : battle_sht.c_str(), practice_target))
         return fail(battle.error().empty() ? "Stage battle load failed" : battle.error());
     if (!restore_after_player_prepare && !presentation->initialize_player_effects(battle))
         return fail(presentation->error());

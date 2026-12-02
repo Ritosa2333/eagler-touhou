@@ -62,12 +62,6 @@ EM_JS(void, th13_browser_work_frame,
 });
 // clang-format on
 
-// clang-format off
-EM_JS(void, th13_browser_replay_request, (), {
-    Module["onReplayImportRequest"]?.();
-});
-// clang-format on
-
 namespace th13::sdl {
 namespace {
 std::unique_ptr<ApplicationState> app;
@@ -413,7 +407,8 @@ bool mp_network_wait = false;
 void queue_mp_work(bool received = false);
 
 bool mp_restore_history_root(const multiplayer::SessionSetup& setup, unsigned stage,
-                             const multiplayer::StageEntry* entry, bool legacy_pickup_rewards = false) {
+                             const multiplayer::StageEntry* entry, bool legacy_pickup_rewards = false,
+                             bool legacy_ecl_targeting = false) {
     const std::array<th13::i32, 3> characters = {th13::i32(setup.selections[0]), th13::i32(setup.selections[1]),
                                                  th13::i32(setup.selections[2])};
     if (!app->begin_title(0) || !app->configure_multiplayer(th13::i32(setup.player_count), characters, 0)) {
@@ -424,6 +419,7 @@ bool mp_restore_history_root(const multiplayer::SessionSetup& setup, unsigned st
     app->mp_challenge = setup.challenge;
     app->mp_keep_bullets_on_miss = setup.keep_bullets_on_miss;
     app->mp_legacy_pickup_rewards = legacy_pickup_rewards;
+    app->mp_legacy_ecl_targeting = legacy_ecl_targeting;
     app->progress = th13::SessionState{};
     app->pending_load = 0;
     app->transition_gate_active = false;
@@ -1958,7 +1954,8 @@ bool mp_start_playback() {
         last_error = "TH13 multiplayer replay stage entry is invalid";
         return false;
     }
-    if (!mp_restore_history_root(setup, stage, bytes ? &entry : nullptr, archive->UsesLegacyPickupRewards()))
+    if (!mp_restore_history_root(setup, stage, bytes ? &entry : nullptr, archive->UsesLegacyPickupRewards(),
+                                 archive->UsesLegacyEclTargeting()))
         return false;
     app->mp_legacy_stage_positions = archive->UsesLegacyStagePositions();
     app->mp_legacy_boss_mitigation = archive->UsesLegacyBossMitigation();

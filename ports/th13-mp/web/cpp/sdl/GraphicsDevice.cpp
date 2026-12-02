@@ -247,8 +247,19 @@ bool GraphicsDevice::trace_resource(void* owner, u32 id, SubmissionTrace::Resour
 }
 
 void GraphicsDevice::submit(const RenderSubmission& c) {
-    if (!c.dispatch(backend, submission_trace, trace_resource, this)) error = submission_trace.error();
     using K = RenderSubmission::Kind;
+    using touhou::graphics::Compare;
+    if (!submission_trace.consume(c, trace_resource, this)) error = submission_trace.error();
+    if (c.kind == K::Draw && c.state.pipeline.alphaCompare == Compare::Always) {
+        auto draw = c;
+        draw.state.pipeline.alphaCompare = Compare::GreaterEqual;
+        draw.state.pipeline.alphaTest = false;
+        draw.consume(backend);
+        backend.state.pipeline.alphaCompare = c.state.pipeline.alphaCompare;
+        backend.state.pipeline.alphaTest = c.state.pipeline.alphaTest;
+    } else {
+        c.consume(backend);
+    }
     auto written = [&](u32 id) {
         auto it = textures.find(id);
         if (it != textures.end()) {
