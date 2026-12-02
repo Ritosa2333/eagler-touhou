@@ -99,6 +99,7 @@ export async function start(config) {
       const inventory = new Map();
       for (const [, descriptor] of descriptors) for (const file of Object.values(descriptor.files)) {
         const path = '/' + file.source.replace(/^\/+/, '');
+        if (/^\/assets\/fonts\/[A-Za-z0-9._-]+\.(?:ttc|ttf|otf)$/.test(path)) continue;
         if (!safePath(path)) throw new Error(`Unsafe package source: ${path}`);
         const previous = inventory.get(path);
         if (previous && previous.sha256 !== file.sha256) throw new Error(`Conflicting resource: ${path}`);

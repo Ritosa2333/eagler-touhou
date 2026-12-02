@@ -112,6 +112,19 @@ export declare const PRODUCT_GAMES: Readonly<{
         replay: Readonly<{prefix: "Main_replay"; extensions: readonly ["dat"]}>;
         features: Readonly<{thprac: false; languages: false; focusHitbox: false}>;
     }>;
+    thsss: Readonly<{
+        testOnly: true; number: "SSS"; title: "東方夏夜祭"; subtitle: "Shining Shooting Star"; cardArtwork: "thsss-card.webp";
+        storage: Readonly<{saveRoot: "/savesthsss"; scoreFile: "Score.dat"; configFiles: readonly string[]}>;
+        runtime: "./runtime/thsss/thsss.html"; runtimeFileLayout: "directory"; dataProvider: "retail-memory"; runtimeResourceTransport: "resources";
+        requiredShared: readonly string[]; runtimeAssets: readonly string[];
+        musicCapabilities: Readonly<{midi: false}>; musicRuntime: Readonly<{localOggConfigureMode: "runtime-selection"}>;
+        touchFire: Readonly<{mode: "toggle"; labelKey: "touch.tapToggle"}>;
+        support: Readonly<{highRefreshRate: true; sourceRepository: "https://github.com/sblzdddd/THSSS-WASM"}>;
+        package: Readonly<{dataFileId: "game-data"; dataTarget: "/thsss.dat"; musicSourceDirectories: Readonly<{ogg: "BGM"}>; musicMounts: Readonly<{ogg: "/BGM"}>}>;
+        replay: Readonly<{prefix: "thSSS"; extensions: readonly ["rpy", "trpy"]}>;
+        thpracRuntime: Readonly<{session: "native"}>;
+        features: Readonly<{thprac: true; languages: false; focusHitbox: false}>;
+    }>;
     th06: Readonly<{
         cardArtwork: "th06-card.webp";
         number: "06";
@@ -953,6 +966,19 @@ export declare const PRODUCT_GAMES: Readonly<{
             languages: true;
             focusHitbox: false;
         }>;
+    }>;
+    th16: Readonly<{
+        testOnly: true; buildOptIn: true;
+        number: "16"; title: "東方天空璋"; subtitle: "Hidden Star in Four Seasons";
+        storage: Readonly<{saveRoot:"/savesth16";scoreFile:"scoreth16.dat";configFiles:readonly string[]}>;
+        runtime:"./runtime/th16/th16.html";runtimeFileLayout:"directory";dataProvider:"retail-memory";
+        requiredShared:readonly string[];runtimeAssets:readonly string[];
+        musicCapabilities:Readonly<{midi:false}>;musicRuntime:Readonly<{localOggConfigureMode:"runtime-selection"}>;
+        touchFire:Readonly<{mode:"toggle";labelKey:"touch.tapToggle"}>;
+        support:Readonly<{highRefreshRate:false;sourceRepository:string;adaptationNotice:"early-test"}>;
+        package:Readonly<{dataFileId:"game-data";dataTarget:"/th16.dat";musicSourceDirectories:Readonly<{ogg:"bgm-ogg"}>;musicMounts:Readonly<{ogg:"/bgm-ogg"}>;rawDataImport:Readonly<{fileNames:readonly string[]}>}>;
+        replay:Readonly<{prefix:"th16"}>;
+        features:Readonly<{thprac:false;languages:false;focusHitbox:false}>;
     }>;
     th17: Readonly<{
         number: "17";

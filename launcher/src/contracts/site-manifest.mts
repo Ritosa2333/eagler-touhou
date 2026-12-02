@@ -83,6 +83,8 @@ export interface SiteManifestShared {
   runtimeManifest?: typeof RUNTIME_MANIFEST_FILE;
   testBuild?: boolean;
   resourceMode: ResourceMode;
+  /** Require local original game data and music; fonts and translations may download. */
+  gameDataImportOnly?: boolean;
   vanillaFont?: string;
   unicodeFont?: string;
   netplayRelay?: string;
@@ -235,6 +237,8 @@ function validGame(gameId: string, value: unknown, resourceMode: ResourceMode): 
       !split.path.endsWith("/" + split.sha256 + ".json"))) return false;
   const expectedDataPath = product.package.dataTarget.slice(1);
   const packagePointer = value.package;
+  if (productRequiresImport(gameId) &&
+      (packagePointer != null || gameData.source != null || (isRecord(music.ogg) && music.ogg.base != null))) return false;
   const validExternalPackage = resourceMode !== RESOURCE_MODE_EXTERNAL || productRequiresImport(gameId) ||
     (isRecord(packagePointer) && typeof packagePointer.revision === "string" && /^[a-f0-9]{16}$/i.test(packagePointer.revision) &&
       typeof packagePointer.descriptor === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]*\.package\.json$/i.test(packagePointer.descriptor));
@@ -273,6 +277,9 @@ export function validateSiteManifest(value: unknown): SiteManifest {
   }
   const resourceMode = normalizeResourceMode(value.shared.resourceMode);
   if (!resourceMode) throw new Error("invalid Site Manifest resource mode");
+  if (value.shared.gameDataImportOnly !== undefined && typeof value.shared.gameDataImportOnly !== 'boolean') {
+    throw new Error('invalid Site Manifest gameDataImportOnly flag');
+  }
   if (resourceMode === RESOURCE_MODE_HOSTED &&
       (typeof value.shared.vanillaFont !== "string" || typeof value.shared.unicodeFont !== "string")) {
     throw new Error("hosted Site Manifest is missing shared fonts");

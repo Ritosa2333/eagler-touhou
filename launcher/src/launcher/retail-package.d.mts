@@ -7,6 +7,7 @@ export type RetailTrack = {name: string; completed: number; total: number};
 export type RetailPackage = {descriptor: PackageDescriptor; payloads: Map<string, Blob>};
 
 export function supportsRetailImport(game: GameId): boolean;
+export function retailFontTargets(game: GameId): {fontTargets: string[]; optionalFontTargets: string[]};
 export function retailRequiredFiles(game: GameId): readonly string[];
 export function retailArchiveLimits(game: GameId): Record<string, number>;
 export function createRetailPackage(options: {
@@ -14,8 +15,10 @@ export function createRetailPackage(options: {
   expected?: Pick<SiteGameData, 'bytes' | 'layout'>;
   inputs: readonly RetailInput[];
   fontTargets?: readonly string[];
+  optionalFontTargets?: readonly string[];
   loadFont?(target: string): Promise<Blob | null>;
   encodeOgg(input: Blob, options: {pcm: boolean; signal?: AbortSignal}): Promise<Blob>;
   onTrack?(track: RetailTrack): void;
+  onPackage?(value: RetailPackage, track: RetailTrack): Promise<void>;
   signal?: AbortSignal;
 }): Promise<RetailPackage>;

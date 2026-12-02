@@ -9,7 +9,7 @@ import { createThcrapClient, downloadThcrapPack, crc32 } from "../integrations/t
 import { parseThcrapJson, ThcrapRuntimeCompiler } from "../server/thcrap-compiler.mjs";
 import { ThtkRunner } from "../server/thtk-runner.mjs";
 import { createStaticThcrapPack } from "../server/thcrap-static-pack.mjs";
-import { PRODUCT_CONTENT } from "../lib/content-definition.mjs";
+import { languagePackPreparation } from "../lib/language-pack-preparation.mjs";
 import {chineseStoryInputs,chineseStaticResources} from '../server/th075-chinese-static.mjs';
 import {Th075BaseResources} from '../server/th075-thcrap-compiler.mjs';
 
@@ -31,7 +31,7 @@ const project = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const workspace = resolve(project, "..");
 const game = String(args.get("game") || "").toLowerCase();
 if (!game) throw new Error("missing --game=GAME");
-if (PRODUCT_CONTENT[game]?.hostPreparation?.languagePack?.kind !== "thcrap-runtime-compiler") {
+if (languagePackPreparation(game)?.kind !== "thcrap-runtime-compiler") {
   throw new Error(`unsupported thcrap Runtime language adapter: ${game}`);
 }
 const language = args.get("language") || "lang_zh-hans";
@@ -190,13 +190,14 @@ function collectStrings(value, output) {
 async function applyFontOverride(input) {
   if (!fontFile) return input;
   const characters = new Set(Array.from({ length: 95 }, (_, index) => String.fromCodePoint(0x20 + index)));
-  if (game === "th17") characters.add("♪");
+  const lateFont = game === "th16" || game === "th17";
+  if (lateFont) characters.add("♪");
   for (const resource of downloaded.resources) {
     if (resource.kind !== "jdiff" && resource.kind !== "table") continue;
-    if (game === "th17") {
+    if (lateFont) {
       const parsed = parseThcrapJson(resource);
       if (resource.path === "themes.js") {
-        collectStrings(Object.entries(parsed).filter(([key]) => key.startsWith("th17_")).map(([, value]) => value), characters);
+        collectStrings(Object.entries(parsed).filter(([key]) => key.startsWith(game + "_")).map(([, value]) => value), characters);
       } else if (resource.sourceRole === "stringdefs") {
         collectStrings(Object.entries(parsed).filter(([key]) => key.startsWith("th10 Music Room spoiler ")).map(([, value]) => value), characters);
       } else {

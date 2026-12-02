@@ -4,7 +4,7 @@ import {Th12ThcrapCompiler} from "./th12-thcrap-compiler.mjs";
 import { legacyAsciiPrintfSignature, validateAsciiContract } from "./thcrap-ascii-contract.mjs";
 import { validateStringContract } from "./thcrap-string-contract.mjs";
 
-const GAME_VERSION = Object.freeze({ th06: 6, th07: 7, th08: 8, th09: 9, th10: 10, th11: 11, th12: 12, th13: 13, th14: 14, th15: 15, th17: 17 });
+const GAME_VERSION = Object.freeze({ th06: 6, th07: 7, th08: 8, th09: 9, th10: 10, th11: 11, th12: 12, th13: 13, th14: 14, th15: 15, th16: 16, th17: 17 });
 export const THCRAP_RUNTIME_COMPILER_GAMES = Object.freeze([...Object.keys(GAME_VERSION), "th075"]);
 const GAME_PATTERN = `(?:${THCRAP_RUNTIME_COMPILER_GAMES.join("|")})`;
 const MESSAGE_DIFF = new RegExp(`^${GAME_PATTERN}\\/(msg[1-8][a-z]{0,2}\\.dat)\\.jdiff$`, "i");
@@ -16,8 +16,8 @@ const TH10_ENDING_DIFF = /^th10\/(e\d+\.msg)\.jdiff$/i;
 const TH11_DIALOGUE_DIFF = /^th11\/(st\d{2}_\d{2}[a-c]\.msg)\.jdiff$/i;
 const TH11_ENDING_DIFF = /^th11\/(e\d{2}\.msg)\.jdiff$/i;
 // These releases use thcrap's MSG_TH14 and END_TH10 formats.
-const LATE_DIALOGUE_DIFF = /^(th13|th14|th15|th17)\/(st\d{2}([a-i])\.msg)\.jdiff$/i;
-const LATE_ENDING_DIFF = /^(th13|th14|th15|th17)\/(e\d{2}\.msg)\.jdiff$/i;
+const LATE_DIALOGUE_DIFF = /^(th13|th14|th15|th16|th17)\/(st\d{2}([a-i])\.msg)\.jdiff$/i;
+const LATE_ENDING_DIFF = /^(th13|th14|th15|th16|th17)\/(e\d{2}\.msg)\.jdiff$/i;
 // TH09 uses the same encrypted MSG_TH09 command format for both story and
 // versus scripts. Ending scripts are the older .end format handled below.
 const TH09_DIALOGUE_DIFF = /^th09\/(pl\d{2}(?:_match)?\.msg)\.jdiff$/i;
@@ -390,12 +390,13 @@ function parseDialogueLine(line, format) {
 }
 
 function replacementLine(command, lineNumber, text) {
+  const bytes = truncateUtf8(text);
   if (command.auto) {
-    return Buffer.concat([Buffer.from(`\t${command.opcode};`, "ascii"), truncateUtf8(text)]);
+    return Buffer.concat([Buffer.from(`\t${command.opcode};`, "ascii"), bytes]);
   }
   return Buffer.concat([
     Buffer.from(`\t${command.opcode};${command.side};${lineNumber};`, "ascii"),
-    truncateUtf8(text)
+    bytes
   ]);
 }
 
@@ -517,6 +518,81 @@ export function patchThmsgDump(source, diff, version = 6, { ending = false } = {
     index === output.length - 1 && !trailingNewline ? [line] : [line, Buffer.from("\n")]
   )) : Buffer.alloc(0));
   return joined;
+}
+
+
+function th16TextCommand(command, text) {
+  // Leave untranslated lines in CP932. The UTF-8 marker lets the runtime
+  // distinguish the encodings even when they occur in the same dialogue box.
+  const line = Buffer.concat([Buffer.from("\ufeff"), truncateUtf8(text, 247)]);
+  const size = (line.length + 4) & ~3;
+  const bytes = Buffer.alloc(4 + size);
+  command.copy(bytes, 0, 0, 3);
+  bytes[3] = size;
+  line.copy(bytes, 4);
+  for (let index = 0, key = 0x77, step = 7; index < size; index++, key += step, step += 16) {
+    bytes[4 + index] ^= key & 0xff;
+  }
+  return bytes;
+}
+
+export function patchTh16Message(source, diff, { ending = false } = {}) {
+  assertJsonTree(diff);
+  const bytes = Buffer.from(source);
+  if (bytes.length < 4) throw new Error("Truncated TH16 MSG header");
+  const count = bytes.readUInt32LE(0);
+  const headerSize = 4 + count * 8;
+  if (headerSize > bytes.length) throw new Error("Invalid TH16 MSG entry count");
+  const header = Buffer.from(bytes.subarray(0, headerSize));
+  const offsets = Array.from({ length: count }, (_, entry) => header.readUInt32LE(4 + entry * 8));
+  if (offsets.some(offset => offset < headerSize || offset >= bytes.length)) throw new Error("Invalid TH16 MSG entry offset");
+  const ends = new Map([...new Set(offsets)].sort((a, b) => a - b).map((offset, index, sorted) =>
+    [offset, sorted[index + 1] ?? bytes.length]));
+  const format = ending ? ENDING_LINE_FORMAT[15] : MSG_LINE_FORMAT[15];
+  const body = [];
+  let outputOffset = headerSize;
+  for (let entry = 0; entry < count; entry++) {
+    const commands = [];
+    let previousTime = -1, boxIndex = -1;
+    let box = [];
+    let patchedLines;
+    const finish = () => {
+      if (patchedLines) {
+        for (let i = 0; i < box.length; i++) {
+          const index = box[i];
+          commands[index] = i < patchedLines.length ? [th16TextCommand(commands[index][0], patchedLines[i])] : [];
+        }
+        const last = box.at(-1);
+        for (const text of patchedLines.slice(box.length)) commands[last].push(th16TextCommand(commands[last][0], text));
+      }
+      box = [];
+      patchedLines = null;
+    };
+    const end = ends.get(offsets[entry]);
+    for (let offset = offsets[entry]; offset < end;) {
+      if (end - offset < 4) throw new Error("Truncated TH16 MSG command");
+      const time = bytes.readUInt16LE(offset), opcode = bytes[offset + 2], size = bytes[offset + 3];
+      const next = offset + 4 + size;
+      if (next > end) throw new Error("Truncated TH16 MSG payload");
+      const command = bytes.subarray(offset, next);
+      offset = next;
+      if (time !== previousTime) boxIndex = -1;
+      previousTime = time;
+      if (format.autoEnd.includes(opcode)) finish();
+      if (format.auto.includes(opcode)) {
+        if (!box.length) patchedLines = getPatchedLines(diff, entry, String(time) + "_" + ++boxIndex);
+        box.push(commands.length);
+      }
+      // Thcrap deletes the retail text-position override for patched scripts.
+      if (ending || opcode !== 25) commands.push([command]);
+    }
+    finish();
+    header.writeUInt32LE(outputOffset, 4 + entry * 8);
+    const translated = Buffer.concat(commands.flat());
+    body.push(translated);
+    outputOffset += translated.length;
+  }
+  return Buffer.concat([header, ...body]);
 }
 
 function isAtSign(bytes, index) {
@@ -712,25 +788,27 @@ export class ThcrapRuntimeCompiler {
     if (resource.path === "th14/text.v1.00b.anm") {
       return {bytes: Buffer.from(resource.bytes), extension: ".anm", format: "binary", targetPath: "/thcrap/th14/text.anm"};
     }
-    if (resource.path === "th14/front.anm.jdiff") {
+    const spriteDiff = /^(th14\/front\.anm|th16\/(?:front|text)\.anm)\.jdiff$/.exec(resource.path);
+    if (spriteDiff) {
+      const [game, entry] = spriteDiff[1].split("/");
       const diff = parseThcrapJson(resource);
-      const bytes = Buffer.from(await this.readBaseFile("th14", "front.anm"));
+      const bytes = Buffer.from(await this.readBaseFile(game, entry));
       const sprites = new Map(Object.entries(diff.sprites ?? {}));
       for (let chunk = 0; chunk < bytes.length;) {
-        if (bytes.length - chunk < 64 || bytes.readUInt32LE(chunk) !== 8) throw new Error('Invalid TH14 ANM header');
+        if (bytes.length - chunk < 64 || bytes.readUInt32LE(chunk) !== 8) throw new Error('Invalid ANM header');
         const next = bytes.readUInt32LE(chunk + 36);
         const end = next ? chunk + next : bytes.length;
         const count = bytes.readUInt16LE(chunk + 4);
         const first = chunk + 64 + 4 * count + 8 * bytes.readUInt16LE(chunk + 6);
-        if (end > bytes.length || end < first) throw new Error('Invalid TH14 ANM tables');
+        if (end > bytes.length || end < first) throw new Error('Invalid ANM tables');
         for (let i = 0; i < count; i++) {
           const start = chunk + bytes.readUInt32LE(chunk + 64 + 4 * i);
-          if (start < first || start + 20 > end) throw new Error('Invalid TH14 ANM sprite offset');
+          if (start < first || start + 20 > end) throw new Error('Invalid ANM sprite offset');
           const id = String(bytes.readUInt32LE(start));
           if (!sprites.has(id)) continue;
           const rect = sprites.get(id);
           if (!Array.isArray(rect) || rect.length !== 4 || !rect.every(value => Number.isFinite(value) && value >= 0 && value <= 16384)) {
-            throw new TypeError(`Invalid TH14 sprite ${id}`);
+            throw new TypeError(`Invalid sprite ${id}`);
           }
           rect.forEach((value, index) => bytes.writeFloatLE(value, start + 4 + 4 * index));
           sprites.delete(id);
@@ -738,8 +816,8 @@ export class ThcrapRuntimeCompiler {
         if (!next) break;
         chunk += next;
       }
-      if (sprites.size) throw new Error(`TH14 front.anm is missing sprites: ${[...sprites.keys()]}`);
-      return {bytes, extension: ".anm", format: "binary", targetPath: "/thcrap/th14/front.anm"};
+      if (sprites.size) throw new Error(`${entry} is missing sprites: ${[...sprites.keys()]}`);
+      return {bytes, extension: ".anm", format: "binary", targetPath: resource.mountPath.replace(/\.jdiff$/, "")};
     }
     if (resource.kind !== "jdiff" && resource.kind !== "table") {
       return {
@@ -825,8 +903,8 @@ export class ThcrapRuntimeCompiler {
       const [, gameId, entry] = lateDialogue;
       const game = gameId.toLowerCase(), version = GAME_VERSION[game];
       const base = await this.readBaseFile(game, entry);
-      const dumped = await this.runner.dumpMessage(base, version);
-      const bytes = await this.runner.compileMessage(patchThmsgDump(dumped, parsed, version), version);
+      const bytes = game === "th16" ? patchTh16Message(base, parsed)
+        : await this.runner.compileMessage(patchThmsgDump(await this.runner.dumpMessage(base, version), parsed, version), version);
       return { bytes, extension: ".msg", format: "touhou-message/1", targetPath: resource.mountPath.replace(/\.jdiff$/i, "") };
     }
     const th11Dialogue = TH11_DIALOGUE_DIFF.exec(resource.path);
@@ -872,8 +950,8 @@ export class ThcrapRuntimeCompiler {
       const [, gameId, entry] = lateEnding;
       const game = gameId.toLowerCase(), version = GAME_VERSION[game];
       const base = await this.readBaseFile(game, entry);
-      const dumped = await this.runner.dumpEnding(base, version);
-      const bytes = await this.runner.compileEnding(patchThmsgDump(dumped, parsed, version, { ending: true }), version);
+      const bytes = game === "th16" ? patchTh16Message(base, parsed, { ending: true })
+        : await this.runner.compileEnding(patchThmsgDump(await this.runner.dumpEnding(base, version), parsed, version, { ending: true }), version);
       return { bytes, extension: ".msg", format: "touhou-ending/1", targetPath: resource.mountPath.replace(/\.jdiff$/i, "") };
     }
     const th11Ending = TH11_ENDING_DIFF.exec(resource.path);
@@ -946,7 +1024,7 @@ export class ThcrapRuntimeCompiler {
       if (games.size !== 1) throw new TypeError("stringdefs merge sources must belong to one game");
       const game = [...games][0];
       const merged = mergeStringdefsResources(stringdefsSources);
-      if (game === "th17") {
+      if (game === "th16" || game === "th17") {
         const lines = [1, 3, 4, 6, 7];
         const warning = lines.flatMap((row, index) => {
           const value = merged['th10 Music Room spoiler ' + (index + 1)];
@@ -954,7 +1032,7 @@ export class ThcrapRuntimeCompiler {
         });
         const records = [];
         for (const [row, value] of warning) pushLocalizationRecord(records, 0, row, value, "music warning");
-        const targetPath = "/thcrap/th17/localization/music-warning.etl";
+        const targetPath = `/thcrap/${game}/localization/music-warning.etl`;
         processed.push({
           game, path: "stringdefs.js", mountPath: targetPath, targetPath,
           kind: "table", format: "eagler-localization-table/1", extension: ".etl",

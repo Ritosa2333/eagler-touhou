@@ -6,6 +6,34 @@ const origin = process.argv[2] || process.env.LAUNCHER_URL || 'http://127.0.0.1:
 const pc98Cards = '#bookGameGrid :is([data-book-product="th01"],[data-book-product="th05"])';
 const browser = await puppeteer.launch({headless: true, executablePath: await findChromiumExecutable()});
 try {
+  const masthead = await browser.newPage();
+  await masthead.evaluateOnNewDocument(() => localStorage.setItem('eagler-touhou-first-use-notice-seen-v1', '1'));
+  for (const locale of ['zh-CN', 'en', 'ja']) {
+    const url = new URL(origin); url.searchParams.set('lang', locale);
+    await masthead.setViewport({width: 1440, height: 900});
+    await masthead.goto(url, {waitUntil: 'domcontentloaded'});
+    await masthead.waitForFunction(() => window.__eaglerBoot?.done);
+    for (const theme of ['dark', 'light']) {
+      await masthead.evaluate(theme => document.documentElement.dataset.bookTheme = theme, theme);
+      for (const width of [1440, 1001, 1000, 900, 800, 781]) {
+        await masthead.setViewport({width, height: 900});
+        const bounds = await masthead.evaluate(() => {
+          const box = selector => {const r = document.querySelector(selector).getBoundingClientRect();return {left:r.left,right:r.right,width:r.width};};
+          const links = [...document.querySelectorAll('.masthead-links > .masthead-text-action')].map(el=>el.getBoundingClientRect()).filter(r=>r.width&&r.height);
+          const nav = [...document.querySelectorAll('.book-main-nav > *')].map(el=>el.getBoundingClientRect()).filter(r=>r.width&&r.height);
+          return {brand:box('.book-brand'),first:links[0].left,last:links.at(-1).right,navLeft:nav[0].left,navRight:nav.at(-1).right,trailing:box('.masthead-trailing')};
+        });
+        const state = `${locale} ${theme} ${width}px`;
+        assert.ok(bounds.brand.width > 0, `Wordmark remains visible | ${state}`);
+        assert.ok(bounds.brand.left >= 0 && bounds.brand.right <= bounds.first, `Wordmark and actions do not overlap | ${state}`);
+        assert.ok(bounds.last <= bounds.navLeft && bounds.navRight <= bounds.trailing.left, `Header groups do not overlap | ${state}`);
+        assert.ok(bounds.trailing.right <= width, `Header fits the viewport | ${state}`);
+      }
+    }
+  }
+  await masthead.close();
+  console.log('PASS: masthead resize | three languages, two themes, six desktop widths');
+  if (!process.argv.includes('--masthead-only')) {
   const lobby = await browser.newPage();
   await lobby.setViewport({width: 1440, height: 900});
   await lobby.goto(new URL('lobby.html', origin), {waitUntil: 'domcontentloaded'});
@@ -210,9 +238,10 @@ try {
   await handbook.goto(new URL('ui-review.html#page-room-settings', origin), {waitUntil: 'domcontentloaded'});
   const sample = '#page-room-settings #mpRoomSettings';
   await handbook.waitForSelector(`${sample} #mpRoomVisibility-trigger`, {visible: true});
-  assert.equal(await handbook.$eval(sample, el => !!el.querySelector('#mpRoomName')), false);
+  assert.equal(await handbook.$eval(sample, el => !!el.querySelector('#mpRoomName')), true);
   await handbook.close();
   console.log('PASS: room action alignment, shared disclosure, desktop/mobile detail handoff, and room settings specimen');
+  }
 } finally {
   await browser.close();
 }

@@ -4,7 +4,7 @@ import {
   encodeAsciiLocalizationTable, encodeLocalizationTable, encodeSpellCommentsTable,
   encodeStringLocalizationTable,
   mergeStringdefsResources, mergeThcrapJsonObjects,
-  parseThcrapJson, patchEnding, patchThmsgDump, ThcrapRuntimeCompiler
+  parseThcrapJson, patchEnding, patchTh16Message, patchThmsgDump, ThcrapRuntimeCompiler
 } from "../server/thcrap-compiler.mjs";
 import { legacyAsciiPrintfSignature, validateAsciiContract } from "../server/thcrap-ascii-contract.mjs";
 import { validateStringContract } from "../server/thcrap-string-contract.mjs";
@@ -567,4 +567,73 @@ test("TH17 compiles original-archive dialogue, Music Room tables and localized a
   assert.equal(art.targetPath, "/thcrap/th17/title/selecttitle/sl_music.png");
   assert.deepEqual(art.bytes, Buffer.from([137, 80, 78, 71]));
   assert.deepEqual(decodeEtlTable(warning.bytes), [{key: 0, line: 1, text: "尚未播放"}]);
+});
+
+test("TH16 compiles mixed-encoding MSG without rewriting opaque game commands", async () => {
+  const command = (time, opcode, payload = Buffer.alloc(0)) =>
+    Buffer.concat([Buffer.from([time & 255, time >> 8, opcode, payload.length]), payload]);
+  const originalText = Buffer.from([0xf8, 0xf5, 0x17, 0x1e, 0x71, 0xd7, 0x13, 0x33, 0xed, 0x53, 0x8d, 0x34]);
+  const decode = payload => {
+    const bytes = Buffer.from(payload);
+    for (let index = 0, key = 0x77, step = 7; index < bytes.length; index++, key += step, step += 16)
+      bytes[index] ^= key & 255;
+    return bytes.subarray(0, bytes.indexOf(0));
+  };
+  function entry(bytes, index) {
+    const count = bytes.readUInt32LE(0);
+    assert.ok(index < count);
+    let offset = bytes.readUInt32LE(4 + index * 8);
+    const limit = index + 1 < count ? bytes.readUInt32LE(12 + index * 8) : bytes.length;
+    const result = [];
+    while (offset < limit) {
+      const size = bytes[offset + 3];
+      result.push(bytes.subarray(offset, offset + size + 4));
+      offset += size + 4;
+    }
+    assert.equal(offset, limit);
+    return result;
+  }
+  const unsupported = command(36, 35, Buffer.from([13, 0, 0, 0]));
+  const originalLine = command(34, 17, originalText);
+  const first = Buffer.concat([originalLine, command(35, 11), unsupported, command(36, 25), command(0, 0)]);
+  const second = Buffer.concat([originalLine, command(0, 0)]);
+  const header = Buffer.alloc(20);
+  [2, 20, 256, 20 + first.length, 256].forEach((value, index) => header.writeUInt32LE(value, index * 4));
+  const original = Buffer.concat([header, first, second]);
+  const compiler = new ThcrapRuntimeCompiler({
+    archives: { th16: ["th16.dat"] },
+    runner: {
+      async extractArchiveEntry(_, name, version) {
+        assert.equal(version, 16);
+        assert.equal(name, "st01a.msg");
+        return original;
+      },
+      async dumpMessage() { assert.fail("TH16 must preserve opcodes unknown to thmsg"); },
+      async compileMessage() { assert.fail("TH16 must preserve opcodes unknown to thmsg"); }
+    }
+  });
+  const limit = "字".repeat(120);
+  const dialogue = await compiler.process({
+    game: "th16", path: "th16/st01a.msg.jdiff", kind: "jdiff", mountPath: "/thcrap/th16/st01a.msg.jdiff",
+    bytes: Buffer.from(JSON.stringify({"0": {"34_0": {lines: ["第一行", limit]}}}))
+  });
+  assert.equal(dialogue.targetPath, "/thcrap/th16/st01a.msg");
+  assert.equal(dialogue.bytes.readUInt32LE(8), 256);
+  assert.equal(dialogue.bytes.readUInt32LE(16), 256);
+  const [line, extra, wait, unknown, terminator] = entry(dialogue.bytes, 0);
+  assert.equal(decode(line.subarray(4)).toString(), "\ufeff第一行");
+  assert.equal(decode(extra.subarray(4)).toString(), "\ufeff" + "字".repeat(82));
+  assert.deepEqual(extra.subarray(0, 3), line.subarray(0, 3));
+  assert.deepEqual(wait, command(35, 11));
+  assert.deepEqual(unknown, unsupported);
+  assert.deepEqual(terminator, command(0, 0));
+  assert.deepEqual(entry(dialogue.bytes, 1), [originalLine, command(0, 0)]);
+
+  const ending = Buffer.concat([header.subarray(0, 12), command(34, 3, originalText), command(35, 5), command(0, 0)]);
+  ending.writeUInt32LE(1);
+  ending.writeUInt32LE(12, 4);
+  const endingResult = patchTh16Message(ending, {"0": {"34_0": {lines: ["结局"]}}}, {ending: true});
+  assert.equal(decode(entry(endingResult, 0)[0].subarray(4)).toString(), "\ufeff结局");
+  assert.deepEqual(entry(endingResult, 0)[1], command(35, 5));
+  assert.throws(() => patchTh16Message(original.subarray(0, original.length - 1), {}), /Truncated TH16 MSG command/);
 });

@@ -2,7 +2,8 @@ import { Button as UiButton } from '../../ui/controls';
 import { useContext, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { touchMovementUsesJoystick } from '../../../src/launcher/game-preferences.mts';
-import { PRODUCT_GAMES } from '../../../src/contracts/product-catalog.mts';
+import { readTh075RoomScore } from '../../../src/launcher/th09-room-stats.mts';
+import { multiplayerConfigForProduct, PRODUCT_GAMES } from '../../../src/contracts/product-catalog.mts';
 import type { BrowserSession } from '../../session/browser-session';
 import {
   bindPlayerInput,
@@ -22,7 +23,9 @@ import { TransferPanel } from './TransferPanel';
 import { TouchControlPreview } from '../settings/TouchControlPreview';
 import { GameSettingsPopover } from '../settings/GameAudioControls';
 import { useSurfaceNavigation } from '../../navigation/surface-navigation';
+import { useCompactNavigation } from '../../navigation/navigation-motion';
 import { useLocale } from '../../i18n';
+import {LoadingCover} from '../../ui/loading-activity';
 import { FullscreenIcons, PlayerExitIcon, TouchHelpIcon, OrientationIcon } from './utility-icons';
 import { SpectatorMatchScore } from './SpectatorMatchScore';
 import { Th09MatchStats } from './Th09MatchStats';
@@ -81,11 +84,33 @@ export function PlayerControls({
     session.room.service.getSnapshot,
     session.room.service.getSnapshot,
   );
+  const roomConfig = room.product ? multiplayerConfigForProduct(room.product) : null;
+  // TH07 uses Bomb to manually break an active Border in challenge mode.
+  const hideBomb = settings?.multiplayer === true && settings.gameId !== 'th07' &&
+    room.product === settings.context.productId && room.room?.challengeMode === true &&
+    roomConfig?.gameplay === 'cooperative' && roomConfig.challengeMode !== false;
   const spectatorTimeline = state.runtime?.launched && room.spectatorRequested && room.room?.spectatorTimeline === true;
   const mode = session.getPlayerMode(),
     spectating = mode === 'spectator';
+  const narrow = useCompactNavigation();
+  const compactSpectator = state.playerOpen && spectating && !roomWorkspace && !replayWorkspace &&
+    (state.roomPlayerExpanded === true || session.isPlayerFullscreen()) && (session.mobile || narrow);
+  useLayoutEffect(() => {
+    if (!compactSpectator) return;
+    const player = document.getElementById('player')!;
+    player.setAttribute('data-mobile-spectator-fullscreen', '');
+    return () => player.removeAttribute('data-mobile-spectator-fullscreen');
+  }, [compactSpectator]);
+  const {t} = useLocale();
+  const runtime = state.runtime;
+  const needsLoadingCover = state.playerOpen && !roomWorkspace && !replayWorkspace &&
+    navigation.surface !== 'touch' && !state.bootTouchPreview && !state.startupError && !runtime?.error &&
+    (!!state.roomLaunchStage || (!runtime?.firstFrame && !runtime?.firstFrameTimedOut &&
+      (state.activity > 0 || room.launchBusy || (runtime?.launched && runtime.runtimeVariant !== 'multiplayer'))));
+  const loadingStatus = state.roomLaunchStage === 'path' ? 'multiplayer.connection'
+    : room.checkBusy ? 'multiplayer.checkingGame' : room.spectatorRequested ? 'room.loadingSpectator' : 'player.loading';
   const netplay = network?.diagnostics as NetplayDiagnosticLines | undefined;
-  const th09Information = state.runtime?.launched === true && (room.product === 'th09mp' || room.product === 'th19mp') && !state.replayViewer;
+  const th09Information = state.runtime?.launched === true && (room.product === 'th075mp' || room.product === 'th09mp' || room.product === 'th19mp') && !state.replayViewer;
   const cooperativeSpectator =
     state.runtime?.launched === true &&
     state.runtime.spectator === true &&
@@ -124,6 +149,9 @@ export function PlayerControls({
   }, [state.playerOpen, state.runtime?.game, state.replayViewer, roomWorkspace, replayWorkspace,
       navigation.surface, session, settings?.options.touchEnabled]);
   const wins = [room.room?.seats?.[0]?.stats?.wins ?? 0, room.room?.seats?.[1]?.stats?.wins ?? 0] as const;
+  const th075Score = room.product === 'th075mp' ? readTh075RoomScore(room.room?.seats) : undefined;
+  const names = [room.room?.seats?.[0]?.name ?? '', room.room?.seats?.[1]?.name ?? ''] as const;
+  const minutes = Math.max(...(room.room?.seats ?? []).map((seat) => seat?.stats?.minutes ?? 0), 0);
   return (
     <>
       <TitleNetworkOverlay model={session.titleNetwork} />
@@ -150,19 +178,21 @@ export function PlayerControls({
         enabled={informationColumn}
         className={th09Information ? 'th09-player-information' : undefined}
       >
-        {cooperativeSpectator && !roomWorkspace && <SpectatorPlayback session={session} />}
+        {cooperativeSpectator && !roomWorkspace && <SpectatorPlayback session={session} score={th075Score?.wins}
+          minutes={th075Score?.minutes} names={names} compact={compactSpectator}/>}
         {th09Information &&
           !roomWorkspace &&
-          (spectatorTimeline ? (
+          (spectatorTimeline && room.product !== 'th075mp' ? (
             <SpectatorMatchScore
               wins={wins}
-              minutes={Math.max(...(room.room?.seats ?? []).map((seat) => seat?.stats?.minutes ?? 0), 0)}
-              names={[room.room?.seats?.[0]?.name ?? '', room.room?.seats?.[1]?.name ?? '']}
+              minutes={minutes}
+              names={names}
+              compact={compactSpectator}
             />
-          ) : !room.spectatorRequested && room.seat != null ? (
+          ) : !room.spectatorRequested && room.seat != null && (room.product !== 'th075mp' || th075Score) ? (
             <Th09MatchStats
-              wins={wins}
-              minutes={Math.max(...(room.room?.seats ?? []).map((seat) => seat?.stats?.minutes ?? 0), 0)}
+              wins={th075Score?.wins ?? wins}
+              minutes={th075Score?.minutes ?? minutes}
               spectators={Math.max(room.room?.spectatorCount ?? 0, room.room?.spectators?.length ?? 0)}
             />
           ) : null)}
@@ -176,6 +206,8 @@ export function PlayerControls({
         )}
         <NetplayPlayerStatus visible={network?.playerStatusVisible === true} rows={network?.playerStatus ?? []} />
       </PlayerInformationColumn>
+      {needsLoadingCover && <LoadingCover assetUrl={path => new URL(path, session.baseUrl).href}
+        status={t(loadingStatus)} context={settings?.multiplayer || state.roomLaunchStage ? 'multiplayer' : 'solo'}/>}
       {transferHost ? createPortal(transferPanel, transferHost) : transferPanel}
       <span id="playerStatus" className="visually-hidden" role="status">
         {feedback.playerStatus}
@@ -199,7 +231,7 @@ export function PlayerControls({
         playerUsesGameInput(mode) &&
         !replayWorkspace &&
         navigation.surface !== 'touch' &&
-        state.playerOpen && <GameplayControls session={session} roomWorkspace={roomWorkspace} />}
+        state.playerOpen && <GameplayControls session={session} roomWorkspace={roomWorkspace} hideBomb={hideBomb} />}
     </>
   );
 }
@@ -220,18 +252,6 @@ function PlayerInformationColumn({
 }
 /** Boot preview is original static presentation; it creates no native input owner. */
 function BootTouchControls({ session, settings }: { session: BrowserSession; settings: SettingsSnapshot }) {
-  const enabled = settings.options.touchEnabled,
-    wheel = touchMovementUsesJoystick(settings.options.touchMovementMode);
-  useLayoutEffect(() => {
-    const player = document.getElementById('player')!;
-    player.classList.toggle('touch-enabled', enabled);
-    player.classList.toggle('touch-joystick-enabled', enabled && wheel);
-    player.style.setProperty('--touch-control-opacity', String(settings.options.touchControlOpacity / 100));
-    return () => {
-      player.classList.remove('touch-enabled', 'touch-joystick-enabled');
-      player.style.removeProperty('--touch-control-opacity');
-    };
-  }, [enabled, wheel, settings.options.touchControlOpacity]);
   useLayoutEffect(() => {
     const player = document.getElementById('player')!,
       safe = document.getElementById('touchLayoutSafeZone')!;
@@ -268,7 +288,7 @@ function SpectatorChatKeyboard({ session }: { session: BrowserSession }) {
   }, [session]);
   return null;
 }
-function GameplayControls({ session, roomWorkspace }: { session: BrowserSession; roomWorkspace: boolean }) {
+function GameplayControls({ session, roomWorkspace, hideBomb }: { session: BrowserSession; roomWorkspace: boolean; hideBomb: boolean }) {
   const { t } = useLocale(),
     state = useSyncExternalStore(session.subscribe, session.getSnapshot, session.getSnapshot);
   const settings = session.getActiveSettings()!,
@@ -284,28 +304,31 @@ function GameplayControls({ session, roomWorkspace }: { session: BrowserSession;
     enabled = settings.options.touchEnabled && playerUsesGameInput(session.getPlayerMode());
   const wheel = touchMovementUsesJoystick(settings.options.touchMovementMode);
   const product = PRODUCT_GAMES[settings.gameId];
+  const pc98Direct = ['th01', 'th02', 'th03', 'th04'].includes(settings.gameId);
+  const inlineTouchGame = roomWorkspace && enabled && state.runtime?.launched === true &&
+    (pc98Direct || settings.gameId === 'th09' && !state.th09NetworkOverlayOpen) ? settings.gameId : null;
   useLayoutEffect(() => {
     const player = document.getElementById('player'), frame = document.getElementById('gameFrame');
-    const active = !!player && roomWorkspace && ['th01','th02','th03','th04'].includes(settings.gameId) && enabled && state.runtime?.launched === true;
-    player?.classList.toggle('pc98-room-touch-active', active);
-    if (!active || !player || !frame) return () => player?.classList.remove('pc98-room-touch-active');
+    if (!inlineTouchGame || !player || !frame) return;
+    player.dataset.roomTouch = inlineTouchGame;
     const update = () => {
       const rect = frame.getBoundingClientRect();
-      for (const [name, value] of Object.entries({left:rect.left, top:rect.top, width:rect.width, height:rect.height})) player.style.setProperty(`--pc98-touch-${name}`, `${value}px`);
-      window.dispatchEvent(new Event('pc98-touch-surface-change'));
+      for (const [name, value] of Object.entries({left:rect.left, top:rect.top, width:rect.width, height:rect.height})) player.style.setProperty(`--room-touch-${name}`, `${value}px`);
+      window.dispatchEvent(new Event('room-touch-surface-change'));
     };
     const observer = new ResizeObserver(update); observer.observe(frame);
-    const classes = new MutationObserver(() => {if (!player.classList.contains('touch-enabled')) player.classList.add('touch-enabled');});
-    classes.observe(player, {attributes:true,attributeFilter:['class']});
     window.addEventListener('resize', update); window.addEventListener('scroll', update, true); update();
-    return () => {observer.disconnect(); classes.disconnect(); window.removeEventListener('resize', update); window.removeEventListener('scroll', update, true);
-      player.classList.remove('pc98-room-touch-active'); for (const name of ['left','top','width','height']) player.style.removeProperty(`--pc98-touch-${name}`);};
-  }, [roomWorkspace, settings.gameId, enabled, state.runtime?.launched]);
+    return () => {
+      observer.disconnect(); window.removeEventListener('resize', update); window.removeEventListener('scroll', update, true);
+      delete player.dataset.roomTouch;
+      for (const name of ['left','top','width','height']) player.style.removeProperty(`--room-touch-${name}`);
+      window.dispatchEvent(new Event('room-touch-surface-change'));
+    };
+  }, [inlineTouchGame]);
   useLayoutEffect(() => {if (roomWorkspace) input?.cancelPointers(); else input?.syncControls();}, [input, roomWorkspace]);
   const browserPractice = !settings.multiplayer && 'practiceUI' in product && product.practiceUI === 'browser';
   const hostDirect = navigator.maxTouchPoints > 0 || window.matchMedia('(pointer: coarse)').matches ||
     /\bAndroid\b|iPhone|iPad|iPod/i.test(navigator.userAgent);
-  const pc98Direct = ['th01', 'th02', 'th03', 'th04'].includes(settings.gameId);
   useLayoutEffect(() => {
     if (!browserPractice) return;
     const runtime = session.getRuntime(), player = document.getElementById('player');
@@ -331,6 +354,7 @@ function GameplayControls({ session, roomWorkspace }: { session: BrowserSession;
     return () => {unsubscribe();observer?.disconnect();player.classList.remove('browser-practice-open');};
   },[session,browserPractice,input]);
   useLayoutEffect(() => {
+    const player = document.getElementById('player');
     const binding = bindPlayerInput({
       session,
       document,
@@ -342,18 +366,9 @@ function GameplayControls({ session, roomWorkspace }: { session: BrowserSession;
     return () => {
       unbindRelayout();
       binding.dispose();
+      player?.classList.remove('touch-layout-custom');
     };
   }, [session]);
-  useLayoutEffect(() => {
-    const player = document.getElementById('player')!;
-    player.classList.toggle('touch-enabled', enabled);
-    player.classList.toggle('touch-joystick-enabled', enabled && wheel);
-    player.style.setProperty('--touch-control-opacity', String(settings.options.touchControlOpacity / 100));
-    return () => {
-      player.classList.remove('touch-enabled', 'touch-joystick-enabled', 'touch-layout-custom');
-      player.style.removeProperty('--touch-control-opacity');
-    };
-  }, [settings, enabled, wheel]);
   return (
     <>
       <div className="touch-layout-safe-zone" id="touchLayoutSafeZone" aria-hidden="true" />
@@ -363,7 +378,7 @@ function GameplayControls({ session, roomWorkspace }: { session: BrowserSession;
         aria-hidden="true"
         hidden={!(state.runtime?.launched && enabled && (hostDirect || pc98Direct) && !wheel)}
       />
-      <TouchControlPreview settings={settings} live={touch} spectator={spectator} />
+      <TouchControlPreview settings={settings} live={touch} spectator={spectator} hideBomb={hideBomb} />
     </>
   );
 }

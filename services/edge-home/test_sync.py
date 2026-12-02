@@ -1,0 +1,294 @@
+import json
+import pathlib
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+import sys
+import types
+
+if sys.platform == 'win32':
+    sys.modules.setdefault('fcntl', types.ModuleType('fcntl'))
+
+import sync
+
+
+class SyncTests(unittest.TestCase):
+    def test_default_probe_checks_edge_bytes_without_a_fixed_ssh_host(self):
+        files={path:path.encode() for path in ('/index.html','/site-manifest.json','/runtime-manifest.json','/app-shell-sw.js','/edge-release.json')}
+        config={'edgeProbeHost':'preview.example','publicHost':'play.example','originAddresses':['192.0.2.1']}
+        def curl(command,**kwargs):
+            self.assertIn('play.example:443:203.0.113.10',command)
+            path=sync.urllib.parse.urlsplit(command[-1]).path
+            return types.SimpleNamespace(returncode=0,stdout=files[path])
+        with patch.object(sync.socket,'gethostbyname',return_value='203.0.113.10'),patch.object(sync.subprocess,'run',side_effect=curl):
+            result=sync.verify_edge(config,files,{})
+        self.assertEqual(result,{'verifiedFiles':5,'edgeAddress':'203.0.113.10','verifiedResourceRoutes':0})
+
+    def test_import_only_preserves_support_downloads_and_blocks_declared_originals(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source = pathlib.Path(folder)
+            descriptor = {'runtimeRequirement':{'dataFile':'original'}, 'files':{
+                'original':{'source':'games/example/game.dat','target':'/game.dat'},
+                'song':{'source':'games/example/music/opening.ogg'},
+                'disk':{'source':'games/example/disk.img'},
+                'font':{'source':'assets/fonts/ume-current.ttc','target':'/msgothic.ttc'},
+                'unicode':{'source':'shared/unifont.otf','target':'/unifont.otf'},
+            }, 'components':{'ogg':{'type':'ogg','files':['song']},'disks':{'type':'pc98-disk','entries':[{'file':'disk'}]}}}
+            (source/'example.package.json').write_text(json.dumps(descriptor))
+            manifest = {'shared':{'resourceMode':'external','gameDataFallback':{'url':'https://example.org'}},'games':{
+                'example':{'gameData':{'path':'game.dat','source':'private.dat'},'package':{'descriptor':'example.package.json'},
+                'music':{'ogg':{'base':'games/example/music/','files':['opening.ogg']},'midi':{'files':['opening.mid'],'sizes':[4]}},
+                'languages':[{'pack':{'url':'games/example/lang.zip'}}]}}}
+            files = {'/site-manifest.json':json.dumps(manifest).encode(),'/host-manifest.json':json.dumps(manifest).encode(),
+                     '/games/example/game.dat':b'data','/games/example/music/opening.ogg':b'music',
+                     '/games/example/disk.img':b'disk','/assets/fonts/ume-current.ttc':b'font','/games/example/lang.zip':b'language'}
+            blocked = sync.prepare_import_only_files(files,source)
+            self.assertEqual(blocked,{'/games/example/game.dat','/games/example/music/opening.ogg','/games/example/disk.img'})
+            self.assertTrue(blocked.isdisjoint(files))
+            for path in ('/site-manifest.json','/host-manifest.json'):
+                output = json.loads(files[path])
+                self.assertEqual(output['shared'],{'resourceMode':'hosted','gameDataImportOnly':True,
+                    'vanillaFont':'assets/fonts/ume-current.ttc','unicodeFont':'shared/unifont.otf'})
+                game = output['games']['example']
+                self.assertNotIn('source',game['gameData']);self.assertNotIn('ogg',game['music'])
+                self.assertEqual(game['music']['midi'],{'files':[],'sizes':[],'supported':False})
+                self.assertEqual(game['languages'],manifest['games']['example']['languages'])
+            self.assertEqual(files['/assets/fonts/ume-current.ttc'],b'font')
+            self.assertEqual(files['/games/example/lang.zip'],b'language')
+
+    def test_import_only_requires_fonts_and_confines_descriptor_reads(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source=pathlib.Path(folder)
+            manifest={'shared':{},'games':{}}
+            files={path:json.dumps(manifest).encode() for path in ('/site-manifest.json','/host-manifest.json')}
+            with self.assertRaisesRegex(ValueError,'shared font'):
+                sync.prepare_import_only_files(files,source)
+            outside=source/'outside.json';outside.write_text('{}')
+            release=source/'release';release.mkdir()
+            manifest['games']={'example':{'gameData':{'path':'game.dat'},'package':{'descriptor':'../outside.json'}}}
+            files={path:json.dumps(manifest).encode() for path in files}
+            with self.assertRaisesRegex(ValueError,'escapes release'):
+                sync.prepare_import_only_files(files,release)
+
+    def test_resource_route_rejects_domestic_sources_and_wrong_identity(self):
+        path = '/games/th09/language/lang.zip?v=abc'
+        asset = {'bytes': 123, 'sha256': 'abc'}
+        payload = dict(schema='eagler-touhou/resource-routes/1',
+                       path='/games/th09/language/lang.zip', **asset,
+                       sources=['https://online-preview.ritosa.cyou' + path])
+        sync.verify_resource_route(payload, path, asset)
+        for change in ({'sources': ['https://game.touhou.best' + path]},
+                       {'sources': ['https://touhou.vip/games/th09/language/lang.zip']},
+                       {'sha256': 'wrong'}, {'bytes': 1}):
+            with self.assertRaisesRegex(RuntimeError, 'route mismatch'):
+                sync.verify_resource_route(payload | change, path, asset)
+
+    def release(self, root):
+        source = root / 'release'
+        source.mkdir()
+        for name in ('index.html', 'site-manifest.json', 'host-manifest.json', 'runtime-manifest.json',
+                     'release-catalog.json', 'deployment.json', 'release-manifest.json'):
+            (source / name).write_text('{}')
+        for name in ('site-manifest.json', 'host-manifest.json'):
+            (source / name).write_text(json.dumps({'shared':{'resourceMode':'hosted',
+                'vanillaFont':'shared/msgothic.ttc','unicodeFont':'shared/unifont.otf'},'games':{}}))
+        (source/'runtime-manifest.json').write_text(json.dumps({'groups':[],'protocol':'fixture'}))
+        (source / 'assets').mkdir()
+        (source / 'assets/app.js').write_text('export default 1')
+        tools = root / 'tools'
+        tools.mkdir()
+        (tools / 'worker.mjs').write_text('export default {}')
+        return source, tools
+
+    def test_authority_identity_tracks_manifest_and_package_changes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source, tools = self.release(pathlib.Path(folder))
+            first = sync.fingerprint(source, tools)
+            (source / 'th09.package.json').write_text('{"revision":"new"}')
+            self.assertNotEqual(first, sync.fingerprint(source, tools))
+            second = sync.fingerprint(source, tools)
+            (source / 'site-manifest.json').write_text('{"game":"new"}')
+            self.assertNotEqual(second, sync.fingerprint(source, tools))
+
+    def test_shell_excludes_game_payloads_and_credentials(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source, _ = self.release(pathlib.Path(folder))
+            for directory in ['games', 'shared', 'runtime', 'packages', '_sync', '.private']:
+                (source / directory).mkdir()
+                (source / directory / 'data.bin').write_bytes(b'private')
+            (source / '.env').write_text('secret')
+            files = sync.static_files(source)
+            self.assertIn('/assets/app.js', files)
+            self.assertFalse(any(p.endswith('data.bin') or p.endswith('.env') for p in files))
+
+    @unittest.skipIf(sys.platform == 'win32', 'Symlink creation requires a Windows privilege; exercised on Linux')
+    def test_shell_rejects_file_symlink_outside_release(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            source, _ = self.release(root)
+            (root / 'secret').write_text('secret')
+            (source / 'leak').symlink_to(root / 'secret')
+            with self.assertRaisesRegex(ValueError, 'escapes'):
+                sync.static_files(source)
+
+    def test_resource_rejects_same_size_wrong_hash(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            file = root / 'data'
+            file.write_bytes(b'bad')
+            self.assertFalse(sync.verify_file(file, {'bytes': 3, 'sha256': sync.digest(b'yes')}))
+
+    def test_declared_local_resource_is_verified_before_use(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            (root / 'retained').mkdir()
+            file = root / 'retained/game.data'
+            file.write_bytes(b'game')
+            entry = dict(bytes=4, sha256=sync.digest(b'game'))
+            source = root / 'source'
+            source.mkdir()
+            actual = sync.download_resource(source, 'games/th075/game.data', entry, [], root / 'tmp',
+                        [dict(prefix='games/th075/', directory=str(file.parent))])
+            self.assertEqual(actual, file)
+            entry['sha256'] = sync.digest(b'nope')
+            with self.assertRaisesRegex(RuntimeError, 'No verified source'):
+                sync.download_resource(source, 'games/th075/game.data', entry, [], root / 'tmp',
+                        [dict(prefix='games/th075/', directory=str(file.parent))])
+
+    def test_unchanged_release_does_not_contact_cloudflare(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            source, _ = self.release(root)
+            identity = sync.fingerprint(source, pathlib.Path(sync.__file__).resolve().parent)
+            (root / 'published.json').write_text(json.dumps(dict(fingerprint=identity)))
+            with patch.object(sync, 'Cloudflare') as api, patch('builtins.print'):
+                sync.sync(dict(source=str(source), stateDirectory=str(root)))
+            api.assert_not_called()
+
+    def test_runtime_stylesheet_catalog_uses_css_mime(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            current = dict(generation='a' * 64, files=[dict(path='managed.css', bytes=3, sha256='b' * 64)])
+            (root / 'runtime-manifest.json').write_text(json.dumps(dict(groups=[
+                dict(root='runtime/th09/', current=current, previous=[])])))
+            (root / 'site-manifest.json').write_text(json.dumps({'games':{}}))
+            output = root / 'catalog.json'
+            subprocess.run(['node', str(pathlib.Path(sync.__file__).with_name('build-resource-catalog.mjs')),
+                            '--site=' + str(root), '--output=' + str(output)], check=True, capture_output=True)
+            entry = next(iter(json.loads(output.read_text()).values()))
+            self.assertEqual(entry['contentType'], 'text/css; charset=utf-8')
+
+    def test_small_runtime_moves_to_static_and_large_data_stays_in_r2(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            runtime = root / 'runtime/th09/gen'
+            runtime.mkdir(parents=True)
+            (runtime / 'game.wasm').write_bytes(b'wasm')
+            entry = dict(bytes=4, sha256=sync.digest(b'wasm'))
+            catalog = {'/runtime/th09/gen/game.wasm': entry,
+                       '/games/th09/th09.data': dict(bytes=100),
+                       '/runtime/th09/large.bin': dict(bytes=sync.MAX_STATIC_BYTES + 1)}
+            files, remaining = sync.runtime_static_files(dict(resourceOrigins=[]), root, catalog, root)
+            self.assertEqual(files, {'/runtime/th09/gen/game.wasm': b'wasm'})
+            self.assertEqual(set(remaining), {'/games/th09/th09.data', '/runtime/th09/large.bin'})
+
+    def test_missing_or_corrupt_runtime_blocks_static_publication(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            runtime = root / 'runtime/th09/gen'
+            runtime.mkdir(parents=True)
+            entry = dict(bytes=4, sha256=sync.digest(b'good'))
+            catalog = {'/runtime/th09/gen/game.wasm': entry}
+            for data in [None, b'nope']:
+                if data is not None:
+                    (runtime / 'game.wasm').write_bytes(data)
+                with self.assertRaisesRegex(RuntimeError, 'No verified source'):
+                    sync.runtime_static_files(dict(resourceOrigins=[]), root, catalog, root)
+
+    def test_failed_public_verification_rolls_back_edge_version(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            source, _ = self.release(root)
+            config = dict(source=str(source), stateDirectory=str(root), worker='worker',
+                          account='account', bucket='bucket', probeCommand=['test-verifier'])
+            calls = []
+            old = [{'version_id': 'old', 'percentage': 100}]
+            class Fake:
+                def __init__(self, config): pass
+                def call(self, path, method='GET', data=None, *args):
+                    calls.append((path, method, data))
+                    return {'deployments': [{'versions': old}]}
+            def catalog(args, **kwargs):
+                pathlib.Path(next(a[9:] for a in args if a.startswith('--output='))).write_text('{}')
+            with patch.object(sync, 'Cloudflare', Fake), patch.object(sync, 'check_free_plan'), \
+                 patch.object(sync.subprocess, 'run', side_effect=catalog), \
+                 patch.object(sync, 'sync_objects', return_value={}), \
+                 patch.object(sync, 'upload_assets', return_value='jwt'), \
+                 patch.object(sync, 'verify_edge', side_effect=RuntimeError('verification failed')):
+                with self.assertRaisesRegex(RuntimeError, 'verification failed'):
+                    sync.sync(config)
+            self.assertEqual(calls[-1][1:], ('POST', {'strategy': 'percentage', 'versions': old}))
+            self.assertFalse((root / 'published.json').exists())
+
+    def test_file_backed_bucket_stream_preserves_hash_and_content(self):
+        import base64, hashlib
+        from email.parser import BytesParser
+        from email.policy import default
+        with tempfile.TemporaryDirectory() as folder:
+            root=pathlib.Path(folder)
+            payloads={('/asset'+str(n)+'.wasm'):bytes(range(251))*(n+1000)+b'x'*n for n in range(3)}
+            files={}
+            for path,data in payloads.items():
+                local=root/path.lstrip('/');local.write_bytes(data);files[path]=local
+            class Fake:
+                account='account'
+                def call(self,path,method,data,content_type=None,token=None,content_length=None):
+                    if path.endswith('/assets-upload-session'):
+                        expected={p:{'hash':hashlib.sha256(base64.b64encode(b)+b'.wasm').hexdigest()[:32],'size':len(b)} for p,b in payloads.items()}
+                        self.expected={v['hash']:payloads[p] for p,v in expected.items()}
+                        assert data['manifest']==expected
+                        return {'jwt':'session','buckets':[list(self.expected)]}
+                    assert token=='session'
+                    body=b''.join(data)
+                    assert len(body)==content_length
+                    message=BytesParser(policy=default).parsebytes(('Content-Type: '+content_type+'\r\n\r\n').encode()+body)
+                    actual={part.get_param('name',header='content-disposition'):base64.b64decode(part.get_payload(decode=True)) for part in message.iter_parts()}
+                    assert actual==self.expected
+                    return {'jwt':'complete'}
+            self.assertEqual(sync.upload_assets(Fake(),'worker',files),'complete')
+
+    def test_unchanged_assets_use_completion_without_upload(self):
+        class Fake:
+            account = 'account'
+            def call(self, path, method, data):
+                self.path = path
+                return {'jwt': 'complete', 'buckets': []}
+        cf = Fake()
+        self.assertEqual(sync.upload_assets(cf, 'worker', {'/index.html': b'html'}), 'complete')
+        self.assertEqual(cf.path, 'worker/assets-upload-session')
+
+    def test_missing_resource_prevents_worker_publication(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder)
+            source, _ = self.release(root)
+            config = dict(source=str(source), stateDirectory=str(root), worker='worker', account='account',probeCommand=['test-verifier'])
+            calls = []
+            class Fake:
+                def __init__(self, config): pass
+                def call(self, path, method='GET', *args):
+                    calls.append(method)
+                    return {'deployments': [{'versions': [{'version_id': 'old', 'percentage': 100}]}]}
+            def catalog(args, **kwargs):
+                pathlib.Path(next(a[9:] for a in args if a.startswith('--output='))).write_text('{}')
+            with patch.object(sync, 'Cloudflare', Fake), patch.object(sync, 'check_free_plan'), \
+                 patch.object(sync.subprocess, 'run', side_effect=catalog), \
+                 patch.object(sync, 'sync_objects', side_effect=RuntimeError('missing source')):
+                with self.assertRaisesRegex(RuntimeError, 'missing source'):
+                    sync.sync(config)
+            self.assertNotIn('PUT', calls)
+            self.assertFalse((root / 'published.json').exists())
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -55,7 +55,7 @@ if (unifontSha256 !== "7b62b50acbb186689dc30c446ce4367b87d79489e9907b83255f9fbe0
 requireText(cmake, "TH_UNIFONT_FILE", "TH07 pinned Unifont build input");
 requireText(cmake, "unifont-15.1.05.otf", "TH07 pinned Unifont version");
 requireText(cmake, "/unifont.otf", "TH07 runtime Unifont staging name");
-requireText(cmake, "msgothic.ttc", "TH07 vanilla MS Gothic resource");
+requireText(cmake, "msgothic.ttc", "TH07 vanilla Ume Gothic resource");
 requireText(helper, 'Localization::Active() ? "unifont.otf" : "msgothic.ttc"', "TH07 vanilla/localized font split");
 if (helper.includes("NotoSans")) {
   throw new Error("TH07 must not introduce a Noto Sans game-text fallback");

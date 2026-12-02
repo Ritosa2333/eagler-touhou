@@ -9,6 +9,7 @@ import { PRODUCT_FEATURE_IDS, PRODUCT_GAMES } from "./contracts/product-catalog.
 import { extractGameDataLayout } from "./runtime-data-layout.mjs";
 import { assertRuntimeDataShell } from "./runtime-data-provider.mjs";
 import { assertRuntimeProtocolSources } from "./runtime-protocol-shell.mjs";
+import { normalizeProductSelection } from "./product-selection.mjs";
 
 export const LEGACY_RUNTIME_RELEASE_SCHEMA = "eagler-touhou/runtime-release/1";
 export const RUNTIME_RELEASE_SCHEMA = "eagler-touhou/runtime-release/2";
@@ -76,6 +77,7 @@ export function runtimeFileNames(game, files) {
       /^[a-z0-9._-]+\.css$/i.test(name) ||
       /^[a-z0-9._-]+\.wasm$/i.test(name) ||
       /^[a-z0-9._-]+\.json$/i.test(name) ||
+      (game === "th12" && name === "native-tables.bin") ||
       /^fonts\/[a-z0-9._-]+\.(?:bin|woff2?)$/i.test(name) ||
       (game === "th14" && (/^fonts\/font[0-7]\.bin\.gz$/.test(name) || name === "fonts/unifont.otf" || name === "fonts/msgothic.ttc"))
     )) throw new Error(`${game}: forbidden directory Runtime file: ${name}`);
@@ -83,13 +85,16 @@ export function runtimeFileNames(game, files) {
   return names;
 }
 
-export function validateRuntimeReleaseManifest(manifest) {
+export function validateRuntimeReleaseManifest(manifest, { requiredGames } = {}) {
   if (!manifest || ![RUNTIME_RELEASE_SCHEMA, LEGACY_RUNTIME_RELEASE_SCHEMA].includes(manifest.schema) || manifest.protocol !== "eagler-touhou/1") {
     throw new Error("invalid Runtime Release manifest");
   }
-  const registered = Object.keys(PRODUCT_GAMES).filter(game => !PRODUCT_GAMES[game].buildOptIn || Object.hasOwn(manifest.games ?? {}, game));
+  const required = new Set(normalizeProductSelection(requiredGames));
+  const registered = Object.keys(PRODUCT_GAMES).filter(game => required.has(game) || Object.hasOwn(manifest.games ?? {}, game));
   if (!manifest.games || JSON.stringify(Object.keys(manifest.games)) !== JSON.stringify(registered)) {
-    throw new Error("Runtime Release must contain every default game and selected opt-in games in canonical order");
+    throw new Error(requiredGames === undefined
+      ? "Runtime Release must contain every default game and selected opt-in games in canonical order"
+      : "Runtime Release must contain the requested games in canonical order");
   }
   for (const game of registered) {
     const product = PRODUCT_GAMES[game];
@@ -141,9 +146,9 @@ export function validateRuntimeReleaseManifest(manifest) {
   return manifest;
 }
 
-export async function verifyRuntimeRelease(root) {
+export async function verifyRuntimeRelease(root, options) {
   const base = resolve(root);
-  const manifest = validateRuntimeReleaseManifest(JSON.parse(await readFile(resolve(base, "runtime-release.json"), "utf8")));
+  const manifest = validateRuntimeReleaseManifest(JSON.parse(await readFile(resolve(base, "runtime-release.json"), "utf8")), options);
   const expectedFiles = new Set(["runtime-release.json"]);
   for (const [game, entry] of Object.entries(manifest.games)) {
     const product = PRODUCT_GAMES[game];

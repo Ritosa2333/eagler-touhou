@@ -233,11 +233,6 @@
   .game-data-import-busy[hidden] {
     display: none;
   }
-  .game-data-import-busy .eagler-preload-spinner {
-    width: 20px;
-    height: 20px;
-    flex: none;
-  }
   .game-data-import-actions {
     display: flex;
     justify-content: flex-end;
@@ -899,6 +894,14 @@
   max-width: calc(100vw - 24px);
   max-height: calc(100dvh - 24px);
   overflow: auto;
+}
+.decision-dialog[data-variant="music-recommendation"] .decision-secondary {
+  background: var(--kit-success);
+  color: var(--kit-background);
+  border-color: transparent;
+}
+.decision-dialog[data-variant="music-recommendation"] .decision-secondary:hover {
+  background: color-mix(in srgb, var(--kit-success) 88%, var(--kit-foreground));
 }
 .decision-dialog[data-variant="save-comparison"] .decision-body > header strong { font-size: 17px; }
 .decision-body > .decision-comparison { margin-top: 12px; }

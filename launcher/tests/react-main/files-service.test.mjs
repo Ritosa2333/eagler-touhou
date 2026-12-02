@@ -26,7 +26,7 @@ before(async () => {
   ({createFileActions, createReplayMutationQueue, RuntimeSessionSupersededError} = await import(pathToFileURL(outfile).href));
 });
 after(async () => {if (work) await rm(work, {recursive: true, force: true});});
-function fixture({ready = true, launched = false, confirm = true, corrupt = false, keepHint = false, prepareReady = Promise.resolve(), assertImportOwnership = () => {}, capturePresentation = false} = {}) {
+function fixture({ready = true, launched = false, confirm = true, corrupt = false, keepHint = false, prepareReady = Promise.resolve(), assertImportOwnership = () => {}, capturePresentation = false, readLocalFiles} = {}) {
   const events = [], stored = new Map(), storedMatches = new Map(), downloads = [], feedback = [], decisions = [];
   const state = {ready, launched};
   let picked = null, locked = false, managerOpen = false, retired = false;
@@ -50,6 +50,7 @@ function fixture({ready = true, launched = false, confirm = true, corrupt = fals
     };
   }
   const actions = createFileActions({
+    readLocalFiles,
     runtime: {
       getSnapshot: () => state,
       async withFileSession(game, operation, options) {
@@ -85,6 +86,36 @@ function fixture({ready = true, launched = false, confirm = true, corrupt = fals
   return {actions, events, stored, storedMatches, downloads, feedback, decisions, state, mutations, capturedContexts, completedContexts, presentationGuards, setImportContext(value) {importContext = value;}, pick(file) {picked = file;}, managerOpen() {managerOpen = true;}};
 }
 const save = () => new File([new Uint8Array([3, 7, 9])], 'any.dat');
+
+test('browsing and downloading committed files does not prepare or acquire a Runtime',async()=>{
+  const f=fixture({ready:false,readLocalFiles:async(_product,path)=>[{path:'th07.cfg',size:2,...(path?{bytes:Uint8Array.of(1,2)}:{})}]});
+  assert.deepEqual(await f.actions.manage('th07','list'),[{path:'th07.cfg',size:2}]);
+  await f.actions.manage('th07','download','th07.cfg');
+  assert.equal(f.downloads[0].name,'th07.cfg');
+  assert.deepEqual(f.events,['download']);
+});
+
+test('an active matching Runtime supplies synchronized files instead of an older disk snapshot',async()=>{
+  const f=fixture({ready:true,launched:true,readLocalFiles:async()=>assert.fail('live native state must be synchronized')});
+  Object.assign(f.state,{game:'th07',runtimeVariant:'normal'});f.stored.set('th07.cfg',[4,5,6]);
+  const files=await f.actions.manage('th07','list');assert.deepEqual(files,[{path:'th07.cfg',size:3}]);
+  assert.ok(f.events.includes('sync'));assert.equal(f.events.includes('live-retire'),false);
+});
+
+test('local file manager lists saves/config, exports config and deletes only the chosen file',async()=>{
+  const f=fixture();f.stored.set('score.dat',[1,2]);f.stored.set('config.dat',[3]);f.stored.set('replay/th06_01.rpy',[9]);
+  assert.deepEqual((await f.actions.manage('th06','list')).map(entry=>entry.path),['score.dat','config.dat']);
+  await f.actions.manage('th06','download','config.dat');assert.equal(f.downloads[0].name,'config.dat');
+  await f.actions.manage('th06','delete','config.dat');
+  assert.equal(f.stored.has('config.dat'),false);assert.ok(f.stored.has('score.dat'));assert.ok(f.stored.has('replay/th06_01.rpy'));
+  await assert.rejects(f.actions.manage('th06','delete','../score.dat'),/runtime.invalidFileEntry/);
+});
+
+test('local file manager imports a config through the exclusive Runtime writer',async()=>{
+  const f=fixture();f.pick(new File([Uint8Array.of(7,8)],'config.dat'));
+  await f.actions.manage('th06','import');assert.deepEqual(f.stored.get('config.dat'),[7,8]);
+  assert.ok(f.events.includes('restart:sync=false'));
+});
 
 for (const product of ['th15','th15mp']) test(`${product} save archive round-trips score and every Pointdevice slot`,async()=>{
  const f=fixture({launched:true});f.stored.set('scoreth15.dat',[1,2,3]);

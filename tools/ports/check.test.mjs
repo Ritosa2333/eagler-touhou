@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {selectedPortGames} from '../../launcher/tests/support/port-selection.mjs';
 import {STATUS_SCHEMA,checkStates,retainedVerification,validateStatusReport} from './status.mjs';
-import {targets,dependencyRevision,sourceIdentity,inspectInputs} from './inputs.mjs';
+import {builds,targets,dependencyRevision,sourceIdentity,inspectInputs} from './inputs.mjs';
 import {mkdtempSync,writeFileSync,rmSync,readFileSync} from 'node:fs';
+import {runtimeTestTargets, runtimeTargetKey} from './runtime-targets.mjs';
 import {tmpdir} from 'node:os';
 import {resolve,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -37,14 +38,16 @@ test('shared port checks use their declared Vitest project or native Node runner
   }
 });
 
-test('TH05 declares source checks for both Runtime variants',()=>{
+test('every published source recipe is selected for checks',async()=>{
   const all=targets();
-  assert.equal(all.length,26,'all existing native source targets remain in --all');
-  assert.deepEqual(all.filter(target=>target.game==='th17').map(target=>target.variant).sort(),['multiplayer','normal']);
-  assert.deepEqual(all.filter(target=>target.game==='th13').map(target=>target.variant),['normal']);
-  assert.deepEqual(all.filter(target=>target.game==='th19').map(target=>target.variant).sort(),['multiplayer','normal']);
-  assert.ok(all.some(target=>target.game==='th06'&&target.variant==='normal'));
-  assert.ok(all.some(target=>target.game==='th20'&&target.variant==='normal'));
+  const expected=(await runtimeTestTargets()).filter(({game,variant})=>{
+    const entry=builds.games[game];
+    return entry.builder!=='prebuilt'||entry.sourceBuild!=null||entry.variants[variant].sourceBuild!=null;
+  });
+  assert.deepEqual(all.map(runtimeTargetKey).sort(),expected.map(runtimeTargetKey).sort());
+});
+
+test('th05 declares source checks for both Runtime variants',()=>{
   for(const [variant,directory] of [['normal','ports/th05'],['multiplayer','ports/th05-mp']]){
     const [target]=targets({game:'th05',variant});
     assert.equal(target.directory,directory);

@@ -10,7 +10,7 @@
 bun --bun run --cwd launcher install:locked # 仅首次安装
 $env:EAGLER_FONT_ROOT='C:\local-content\th08-fonts'
 $env:EAGLER_TH08_DATA_FILE='C:\Games\TH08\th08.dat'
-$env:EAGLER_DEVELOPMENT_VANILLA_FONT='C:\Windows\Fonts\msgothic.ttc'
+$env:EAGLER_DEVELOPMENT_VANILLA_FONT='common\fonts\msgothic.ttc'
 $env:EAGLER_DEVELOPMENT_UNICODE_FONT='C:\local-content\fonts\unifont-15.1.05.otf'
 $env:EAGLER_DEVELOPMENT_GAMES='th08'
 node launcher/scripts/build-runtime.mjs --game=th08 --variant=normal --emsdk='/path/to/emsdk'
