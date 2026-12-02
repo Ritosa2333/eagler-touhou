@@ -1297,7 +1297,17 @@ void WorldState::digest_scene_sink(DigestSink& d, bool full) const {
     d.tag("scene");
     digest_value(d, has_scene_);
     if (!has_scene_) return;
-    digest_value(d, shakes_); digest_value(d, dialog_);
+    digest_value(d, shakes_);
+    if (full) {
+        digest_value(d, dialog_);
+    } else {
+        const auto& msg = dialog_.state;
+        digest_value(d, std::tie(dialog_.cursor_index, dialog_.clock, dialog_.line_index, dialog_.block_open,
+            dialog_.wait_timeout, dialog_.command_delay, dialog_.pending_ruby, dialog_.pending_ruby_x,
+            dialog_.pending_ruby_spacing, msg.active, msg.done, msg.entry, msg.side, msg.box_x, msg.box_y,
+            msg.auto_advance, msg.text_attr, msg.skip_request, msg.block));
+        d.u64(msg.lines_meta.size());
+    }
     digest_value(d, dialog_advance_); digest_value(d, dialog_ready_);
     digest_value(d, has_scenery_);
     if (has_scenery_) digest_value(d, scenery_script_);

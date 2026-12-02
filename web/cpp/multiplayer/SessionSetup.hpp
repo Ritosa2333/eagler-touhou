@@ -8,7 +8,7 @@ namespace th13::multiplayer {
 
 struct SessionSetup {
     static constexpr std::uint32_t Version = 2, LegacyVersion = 1, Words = 22,
-                                  GameplayVersion = 5, MaxRollbackFrames = 12,
+                                  GameplayVersion = 6, MaxRollbackFrames = 12,
                                   RulesVersion = 3;
     static constexpr std::uint32_t MaxCharacters = 4;
     std::uint32_t version = LegacyVersion, mode = 1;

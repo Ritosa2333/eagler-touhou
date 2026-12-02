@@ -466,6 +466,7 @@ public:
     std::function<void(StageEnemy&)> enemy_body_collision;
     std::function<i32()> operable_seats;
     bool mp_boss_mitigation_legacy = false;
+    bool mp_legacy_ecl_targeting = false;
     float absorb(StageEnemy& enemy, float amount);
     bool emit_spell(const SpellEvent& event, const StageEnemy& enemy);
     i32 diff = 3;

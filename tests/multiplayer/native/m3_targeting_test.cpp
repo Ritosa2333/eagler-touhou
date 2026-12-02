@@ -152,6 +152,9 @@ TEST(target_all_consumers_ties) {
         sim.gvars.floating(-9990, py);
         CHECK_EQ(px, 120.0f);
         CHECK_EQ(py, 400.0f);
+        sim.mp_legacy_ecl_targeting = true;
+        sim.gvars.floating(-9991, px);
+        CHECK_EQ(px, sim.player_x);
         sim.current = nullptr;
     }
     {

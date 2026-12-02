@@ -26,7 +26,7 @@ inline auto state_fields(const AnmGeometry& v) { return std::tie(v.screen_vertic
 inline auto state_fields(const SpellSnapshot& v) { return std::tie(v.id, v.name, v.flags, v.current_bonus, v.initial_bonus, v.duration_frames, v.age, v.active_frames); }
 inline auto state_fields(const MsgLine& v) { return std::tie(v.text_cp932, v.text_utf8, v.has_ruby, v.ruby_x, v.ruby_spacing, v.ruby_cp932, v.ruby_utf8, v.bubble_width, v.block, v.side, v.text_attr); }
 inline auto state_fields(const MsgDialogState& v) { return std::tie(v.active, v.done, v.entry, v.side, v.box_x, v.box_y, v.auto_advance, v.text_attr, v.skip_request, v.bubble_width, v.block, v.lines, v.lines_meta); }
-inline auto state_fields(const MsgPlayer::Snapshot& v) { return std::tie(v.cursor_offset, v.state, v.clock, v.line_index, v.block_open, v.wait_timeout, v.command_delay, v.pending_ruby, v.pending_ruby_x, v.pending_ruby_spacing, v.pending_ruby_cp932, v.pending_ruby_utf8); }
+inline auto state_fields(const MsgPlayer::Snapshot& v) { return std::tie(v.cursor_offset, v.cursor_index, v.state, v.clock, v.line_index, v.block_open, v.wait_timeout, v.command_delay, v.pending_ruby, v.pending_ruby_x, v.pending_ruby_spacing, v.pending_ruby_cp932, v.pending_ruby_utf8); }
 inline auto state_fields(const MsgAdvance& v) { return std::tie(v.z_pressed, v.held, v.z_frames, v.ctrl_frames, v.pressed); }
 inline auto state_fields(const ScreenShake& v) { return std::tie(v.duration, v.start, v.end, v.envelope, v.amplitude, v.rise, v.hold, v.fall, v.age); }
 inline auto state_fields(const StageFog& v) { return std::tie(v.near_distance, v.far_distance, v.channels, v.color); }
