@@ -55,8 +55,8 @@ export function BookGameRail<Id extends string>({label, className, groups, searc
               <Button variant="ghost" type="button" className="book-category-choice"
                 data-book-category={group.id}
                 aria-pressed={group.onSelect ? group.selected === true : undefined}
-                disabled={!interactive}
-                {...(group.onSelect ? {onClick:group.onSelect} : trigger)}>
+                disabled={!interactive || (!group.onSelect && !expandable)}
+                {...(expandable && !group.onSelect ? trigger : {onClick:group.onSelect})}>
                 <Icon aria-hidden="true"/><span>{group.label}</span><small className="book-category-count">{group.count}</small>
               </Button>
               {separateDisclosure

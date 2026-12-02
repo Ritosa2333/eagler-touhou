@@ -61,7 +61,7 @@ th05 的启动器单机与联机现使用 Goan114 的 uth05win 系原生运行�
 | <img src="../launcher/docs/assets/game-covers/thumbnails/th02.jpg" width="32" alt="东方封魔录"> | **[th02] 東方封魔録** | - | - | [IxinorTyan](../ports/th02/ADAPTATION.md)<br>![In Progress][in-progress] | [AgentMystia、IxinorTyan](../ports/th02/ADAPTATION.md)<br>![In Progress][in-progress] |
 | <img src="../launcher/docs/assets/game-covers/thumbnails/th03.jpg" width="28" alt="东方梦时空"> | **[th03] 東方夢時空** | - | - | [Goan114、IxinorTyan](../ports/th03/ADAPTATION.md)<br>![In Progress][in-progress] | [AgentMystia、IxinorTyan](../ports/th03/ADAPTATION.md)<br>![In Progress][in-progress] |
 | <img src="../launcher/docs/assets/game-covers/thumbnails/th04.jpg" width="60" alt="东方幻想乡"> | **[th04] 東方幻想郷** | - | - | [IxinorTyan](../ports/th04/ADAPTATION.md)<br>![In Progress][in-progress] | [AgentMystia、IxinorTyan](../ports/th04/ADAPTATION.md)<br>![In Progress][in-progress] |
-| <img src="../launcher/docs/assets/game-covers/thumbnails/th05.jpg" width="55" alt="东方怪绮谈"> | **[th05] 東方怪綺談** | - | [Goan114](https://github.com/Goan114/uth05win-vibe)<br>![Done][done] | [Goan114、Saekaze](../ports/th05/ADAPTATION.md)<br>![Done][done] | [Goan114、IxinorTyan](../ports/th05-mp/ADAPTATION.md)<br>![Done][done] |
+| <img src="../launcher/docs/assets/game-covers/thumbnails/th05.jpg" width="55" alt="东方怪绮谈"> | **[th05] 東方怪綺談** | [KyoriAsh、Goan114、nmlgc/rec98](https://github.com/KyoriAsh/uth05win)<br>![Done][done] | [Goan114](https://github.com/Goan114/uth05win-vibe)<br>![Done][done] | [Goan114、Saekaze](../ports/th05/ADAPTATION.md)<br>![Done][done] | [Goan114、IxinorTyan](../ports/th05-mp/ADAPTATION.md)<br>![Done][done] |
 
 ## Fangames
 
