@@ -64,6 +64,19 @@ if(BUILD_TESTING)
     endif()
     add_test(NAME th14.script-references COMMAND th14-script-references)
 
+    add_executable(th14-room-description tests/native/room-description-test.cpp "${cpp}/multiplayer/RoomSetupTh14.cpp")
+    target_include_directories(th14-room-description PRIVATE "${cpp}" "../../common/include")
+    target_compile_definitions(th14-room-description PRIVATE PORT_TITLE=14)
+    eagler_configure_native_compiler(th14-room-description)
+    add_test(NAME th14.room-description COMMAND th14-room-description)
+
+    add_executable(th14-beam-rules tests/native/beam-rules-test.cpp
+        "${cpp}/game/ShotCallbacksTh14.cpp" "${cpp}/game/Movement.cpp")
+    target_include_directories(th14-beam-rules PRIVATE "${cpp}")
+    target_compile_definitions(th14-beam-rules PRIVATE PORT_TITLE=14 TH14_MULTIPLAYER=1)
+    eagler_configure_native_compiler(th14-beam-rules)
+    add_test(NAME th14.beam-rules COMMAND th14-beam-rules)
+
     add_executable(th14-music-prepare ../th14/tests/native/music-prepare-test.cpp)
     target_include_directories(th14-music-prepare PRIVATE "${cpp}" "${runtime}/portable/sdl")
     target_compile_definitions(th14-music-prepare PRIVATE PORT_TITLE=14 TH_NATIVE_PLATFORM=1)

@@ -182,6 +182,7 @@ async function closeAudio(){
 async function stop(){
  if(stopping)return;
  stopping=true;core?.th14_practice_state?.(10,0);clearKeyboard();
+ suspendRuntimeAudio(Module,core);
  try{
   if(roomOwned&&!options.replayViewer){await returnToRoom();emit('room-menu');return;}
   core.th11_loop_stop();if(replayViewer)await replayViewer.close();await save();
@@ -192,6 +193,8 @@ async function stop(){
 function path(value){const name=String(value).replaceAll('\\','/').toLowerCase().replace(/^\/savesth11\//,'').replace(/^\//,'');if(roomRuntime){const path=name.replace(/^savesth11mp\//,'');if(!/^replay\/th11mp_(?:\d{2}|ud[0-9a-f]{4})\.rpyx$/.test(path))throw Error('存档路径无效');return path;}if(!/^(?:scoreth11\.dat|th11\.cfg|replay\/th11_(?:\d{2}|ud[a-z0-9]{4})\.rpyx?)$/.test(name))throw Error('存档路径无效');return name;}
 async function initializeGame(){
  if(!await callCore('th11_initialize'))throw Error(coreError());
+ // The native archive owns its bytes for the lifetime of this Runtime.
+ if(game==='th14'&&Module.FS.analyzePath('/th14.dat').exists)Module.FS.unlink('/th14.dat');
  const runtime=Module.th14AsyncRuntime??Module.th14WebGpuRuntime;
  if(runtime){core=runtime.bindCore(core);window.core=core;}
  if(core.th11_phase()===4&&!await callCore('th11_return_title'))throw Error(coreError());
@@ -262,8 +265,10 @@ function replayPlayback(){
   rate:async value=>{if(!await callCore('th14_replay_rate',value))throw Error('录像倍率无效');},
   pause:async on=>{
    if(!launched)return;
-   if(!on&&!document.hidden)await resumeRuntimeAudio(Module,core,()=>launched&&!document.hidden);
-   await callCore('th11_loop_pause',on||document.hidden?1:0);
+   if(on||document.hidden){suspendRuntimeAudio(Module,core);await callCore('th11_loop_pause',1);return;}
+   const owner=core;
+   if(await resumeRuntimeAudio(Module,owner,()=>launched&&!stopping&&core===owner&&!document.hidden))
+    await callCore('th11_loop_pause',0);
   },
   close:async()=>{if(core)await callCore('th14_replay_close');},
   visible:()=>!document.hidden&&!th14PageLeaving,
