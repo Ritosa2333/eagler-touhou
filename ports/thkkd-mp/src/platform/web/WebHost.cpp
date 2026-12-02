@@ -392,13 +392,12 @@ void WebHost::draw_scene(U entry) {
 
     if (multiplayer_state) {
         struct SeatBridge {
-            WebHost* host;
             static void call(void* user, std::uint32_t sub_entry) {
-                static_cast<SeatBridge*>(user)->host->draw_player_layer(sub_entry);
+                static_cast<WebHost*>(user)->draw_player_layer(sub_entry);
             }
-        } sb{this};
+        };
         native_ctx_.seat_layer_cb = &SeatBridge::call;
-        native_ctx_.seat_layer_user = &sb;
+        native_ctx_.seat_layer_user = this;
     } else {
         native_ctx_.seat_layer_cb = nullptr;
         native_ctx_.seat_layer_user = nullptr;
