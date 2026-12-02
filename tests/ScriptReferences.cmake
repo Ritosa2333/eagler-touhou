@@ -11,7 +11,7 @@ function(th10_configure_reference_test target cpp numeric)
     else()
         target_compile_options(${target} PRIVATE -UNDEBUG -fno-strict-aliasing -ffp-contract=off)
     endif()
-    add_test(NAME ${target} COMMAND ${target})
+    add_test(NAME ${target} COMMAND ${target} ${ARGN})
     set_tests_properties(${target} PROPERTIES TIMEOUT 30)
 endfunction()
 
