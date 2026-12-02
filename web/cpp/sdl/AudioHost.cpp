@@ -11,10 +11,22 @@
 // File-backed Vorbis is the only canonical BGM source. Keeping stb_vorbis in
 // this translation unit gives miniaudio both seekable streaming and decode-
 // to-memory support without a JS-side audio path.
+#if defined(_WIN32) && !defined(__EMSCRIPTEN__)
+#include <cstdint>
+// stb_vorbis changes this macro internally; Windows headers need its original value.
+#pragma push_macro("__forceinline")
+#endif
 #include "../../../portable/sdl/third_party/stb_vorbis.h"
+#if defined(_WIN32) && !defined(__EMSCRIPTEN__)
+#pragma pop_macro("__forceinline")
+#endif
+#undef L
+#undef C
+#undef R
 #define MINIAUDIO_IMPLEMENTATION
 #include "../../../portable/sdl/third_party/miniaudio.h"
 #include <SDL3/SDL.h>
+#include "HostPaths.hpp"
 #include "../platform/Audio.hpp"
 #include <algorithm>
 #include <array>
@@ -238,7 +250,7 @@ struct MusicFile {
     bool select(int n,const MusicEntry& entry){
         if(n<0||n>=int(sizeof(music_names)/sizeof(music_names[0])))return false;
         if(track==n&&(valid||full_ready))return true;
-        reset();track=n;char name[64];std::snprintf(name,sizeof(name),"/bgm-ogg/th10_%s.ogg",music_names[n]);source=SDL_IOFromFile(name,"rb");if(!source){waiting=true;return false;}
+        reset();track=n;char name[64];std::snprintf(name,sizeof(name),"/bgm-ogg/th10_%s.ogg",music_names[n]);source=SDL_IOFromFile(th10::sdl_host_path(name).c_str(),"rb");if(!source){waiting=true;return false;}
         auto cfg=ma_decoder_config_init(ma_format_s16,2,44100);if(ma_decoder_init(read,seek,this,&cfg,&decoder)!=MA_SUCCESS){reset();return false;}valid=true;decoder_frame=0;
         if(!ogg_full)return true;
         const auto frames=entry.length/4;full_pcm.resize(size_t(entry.length));uint64_t decoded=0;

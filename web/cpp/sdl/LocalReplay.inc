@@ -9,26 +9,28 @@ const char* local_filename(const char* path){const char* p=std::strstr(path,"/re
 }
 extern "C" {
 i32 world_error(th10::browser::World*);
-EMSCRIPTEN_KEEPALIVE __attribute__((export_name("eagler_replay_error"))) const char* eagler_replay_error(){
+REPLAY_EXPORT("eagler_replay_error") const char* eagler_replay_error(){
     if(!session||!session->app)return "Native replay session unavailable";
     const auto& a=*session->app;static char message[192];
     std::snprintf(message,sizeof(message),"Native replay failed (result %d | application %d | world %d | screen %d | pending %d | flags %u)",local_result,a.error,a.world?world_error(a.world):0,a.value.screen,a.state.pending_screen,a.state.game.flags);
     return message;
 }
-EMSCRIPTEN_KEEPALIVE __attribute__((export_name("eagler_replay_preparing"))) int eagler_replay_preparing(){return !local_started;}
-EMSCRIPTEN_KEEPALIVE __attribute__((export_name("eagler_replay_ready"))) int eagler_replay_ready(){
+REPLAY_EXPORT("eagler_replay_preparing") int eagler_replay_preparing(){return !local_started;}
+REPLAY_EXPORT("eagler_replay_ready") int eagler_replay_ready(){
     if(!session||!session->app)return 0;const auto& a=*session->app;
-    // Attract playback has the same initialized resources as the title menu.
+    // The title loader retires the startup animation before enabling its menu.
+    // Opening a replay sooner cancels that loader and leaves sig.anm on screen.
     // Errors are terminal too: let open report them instead of waiting forever.
-    return a.error||a.stopped||(a.startup&&!a.startup->loading&&a.startup->shared&&a.startup->scores&&((a.value.screen==4&&a.title)||(a.value.screen==7&&a.world)));
+    return a.error||a.stopped||(a.startup&&!a.startup->loading&&a.startup->shared&&a.startup->scores&&
+        ((a.value.screen==4&&a.title&&!a.title->loading)||(a.value.screen==7&&a.world&&!a.world->loading)));
 }
-EMSCRIPTEN_KEEPALIVE __attribute__((export_name("eagler_replay_relocate"))) int eagler_replay_relocate(const char* source,const char* target){
+REPLAY_EXPORT("eagler_replay_relocate") int eagler_replay_relocate(const char* source,const char* target){
     if(!session||!session->app||!source||!target)return 0;
     const auto* from=local_filename(source);const auto* to=local_filename(target);auto& s=session->app->state;
     if(!from||!to||std::strcmp(s.replay_filename,from)||std::strlen(to)>=sizeof(s.replay_filename))return 0;
     std::strcpy(s.replay_filename,to);return 1;
 }
-EMSCRIPTEN_KEEPALIVE __attribute__((export_name("eagler_replay_inspect"))) const char* eagler_replay_inspect(const u8*,u32,const char* path){
+REPLAY_EXPORT("eagler_replay_inspect") const char* eagler_replay_inspect(const u8*,u32,const char* path){
     if(!session||!session->files||!path)return nullptr;const auto* name=local_filename(path);if(!name)return nullptr;
     ReplayDocument doc(*session->files,0);if(doc.load(name)||!doc.value.info)return nullptr;
     const auto& r=doc.value;const auto& h=*r.info;eagler::replay::Description d;d.encoded_name(h.name,12);
@@ -46,7 +48,7 @@ EMSCRIPTEN_KEEPALIVE __attribute__((export_name("eagler_replay_inspect"))) const
     }
     local_description=d.finish();return local_description.c_str();
 }
-EMSCRIPTEN_KEEPALIVE __attribute__((export_name("eagler_replay_open"))) int eagler_replay_open(const char* path,u32 stage){
+REPLAY_EXPORT("eagler_replay_open") int eagler_replay_open(const char* path,u32 stage){
     local_result=0;
     if(!eagler_replay_ready()||!path||stage<1||stage>7)return 0;auto& a=*session->app;if(a.error||a.stopped)return 0;auto& s=a.state;const auto* name=local_filename(path);if(!name)return 0;
     ReplayDocument doc(a.files,0);if(doc.load(name)||!doc.value.readers[stage].stage||std::strlen(name)>=sizeof(s.replay_filename))return 0;
@@ -67,7 +69,7 @@ EMSCRIPTEN_KEEPALIVE __attribute__((export_name("eagler_replay_open"))) int eagl
     s.current_stage=menu_data(s.chinese).stages+stage;std::strcpy(s.replay_filename,name);s.return_screen=2;s.pending_screen=12;
     local_start=stage;local_started=false;return 1;
 }
-EMSCRIPTEN_KEEPALIVE __attribute__((export_name("eagler_replay_state"))) const u32* eagler_replay_state(){
+REPLAY_EXPORT("eagler_replay_state") const u32* eagler_replay_state(){
     static u32 v[5];std::fill(v,v+5,0);if(!session||!session->app)return v;const auto& a=*session->app;const auto& s=a.state;
     v[3]=s.game.stage;v[4]=local_start;
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
@@ -87,7 +89,7 @@ EMSCRIPTEN_KEEPALIVE __attribute__((export_name("eagler_replay_state"))) const u
 #endif
     return v;
 }
-EMSCRIPTEN_KEEPALIVE __attribute__((export_name("eagler_replay_step"))) int eagler_replay_step(u32){
+REPLAY_EXPORT("eagler_replay_step") int eagler_replay_step(u32){
     if(!session||!session->app)return 0;auto& a=*session->app;a.audio.advance(17);local_result=a.step(true);if(a.value.screen==7)local_started=true;a.audio.pump();return local_result==0;
 }
 }

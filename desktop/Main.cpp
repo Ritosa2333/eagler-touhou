@@ -1,0 +1,274 @@
+#include <eagler/io/OutputPath.hpp>
+#include "Host.hpp"
+#include "../web/cpp/sdl/HostPaths.hpp"
+#include "../web/cpp/platform/Application.hpp"
+#include "../web/cpp/platform/ReplayFiles.hpp"
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_main.h>
+#include <eagler/presentation/SdlPresentationPacer.hpp>
+#include <GLES3/gl3.h>
+#include <algorithm>
+#include <charconv>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <string_view>
+#include <vector>
+
+using th10::u32;
+using th10::browser::Application;
+
+extern "C" {
+Application* sdl_game_open(u32 chinese,u32 seed);
+void sdl_game_close();
+void sdl_loop_start(Application*);
+bool sdl_desktop_frame();
+const char* sdl_error();
+int sdl_loop_tick(Application*,double,u32);
+void sdl_music_enabled(u32);
+void practice_enable(Application*,bool);
+int eagler_replay_ready();
+int eagler_replay_open(const char*,u32);
+const u32* eagler_replay_state();
+int eagler_replay_step(u32);
+void sdl_audio_pump();
+const char* eagler_replay_error();
+}
+
+namespace th10::desktop {
+namespace {
+namespace fs=std::filesystem;
+
+bool graphics_ok(){
+    if(const char* error=sdl_error();*error){
+        std::fprintf(stderr,"%s\n",error);
+        return false;
+    }
+    return true;
+}
+constexpr std::string_view replay_name="replay/th10_udeagler.rpy";
+struct Options {
+    fs::path content,save,replay,frame_times;
+    u32 stage=1;
+    bool limit=false,music=true,practice=true,chinese=false,pace_replay=false;
+    int locale=0;
+} options;
+bool stopping=false;
+int exit_code=0;
+
+void usage(){
+    std::puts("th10 --content DIRECTORY [--save DIRECTORY] [--no-music]\n"
+              "     [--replay FILE [--stage 1..7] [--paced] [--frame-times FILE]]\n"
+              "     [--limit-presentation-to-60] [--save-language jp|chs] [--no-thprac] [--thprac-locale chs|en|ja]");
+}
+
+bool parse(int argc,char** argv){
+    for(int i=1;i<argc;++i){
+        const std::string_view name=argv[i];
+        if(name=="--no-vsync")continue;
+        if(name=="--no-music"){options.music=false;continue;}
+        if(name=="--paced"){options.pace_replay=true;continue;}
+        if(name=="--no-thprac"){options.practice=false;continue;}
+        if(name=="--limit-presentation-to-60"){options.limit=true;continue;}
+        if(i+1>=argc)return false;
+        const std::string_view value=argv[++i];
+        if(name=="--content")options.content=fs::u8path(value);
+        else if(name=="--save")options.save=fs::u8path(value);
+        else if(name=="--replay")options.replay=fs::u8path(value);
+        else if(name=="--frame-times")options.frame_times=fs::u8path(value);
+        else if(name=="--save-language"&&(value=="jp"||value=="chs"))options.chinese=value=="chs";
+        else if(name=="--stage"){
+            const auto end=value.data()+value.size();
+            const auto number=std::from_chars(value.data(),end,options.stage);
+            if(number.ec!=std::errc{}||number.ptr!=end||options.stage<1||options.stage>7)return false;
+        }else if(name=="--thprac-locale"&&(value=="chs"||value=="en"||value=="ja"))
+            options.locale=value=="ja"?2:value=="en"?1:0;
+        else return false;
+    }
+    if(eagler::io::OutputAliasesInput(options.frame_times,
+                                    {options.replay})){
+        std::fputs("Frame-time output refers to an input file\n",stderr);
+        return false;
+    }
+    return !options.content.empty()&&(!options.replay.empty()||(!options.pace_replay&&options.frame_times.empty()));
+}
+
+bool initialize_paths(){
+    if(options.save.empty()){
+        char* path=SDL_GetPrefPath("Eagler","th10");
+        if(!path)return false;
+        options.save=fs::u8path(path);
+        SDL_free(path);
+    }
+    return SDL_CreateDirectory((options.save/(options.chinese?"chs":"jp")/"replay").u8string().c_str());
+}
+
+void configure_egl(){
+    SDL_SetHint(SDL_HINT_OPENGL_ES_DRIVER,"1");
+    const char* base=SDL_GetBasePath();
+    if(!base||SDL_GetHint(SDL_HINT_EGL_LIBRARY))return;
+    const auto library=(fs::u8path(base)/"libEGL.dll").u8string();
+    SDL_PathInfo info{};
+    if(SDL_GetPathInfo(library.c_str(),&info)&&info.type==SDL_PATHTYPE_FILE)
+        SDL_SetHint(SDL_HINT_EGL_LIBRARY,library.c_str());
+}
+
+bool closed(){
+    SDL_Event event{};
+    while(SDL_PollEvent(&event))
+        if(event.type==SDL_EVENT_QUIT||event.type==SDL_EVENT_WINDOW_CLOSE_REQUESTED)return true;
+    return false;
+}
+
+struct FrameSample {u32 stage,frame,stage_frame;Uint64 work,interval;bool gameplay;};
+
+bool active_gameplay(const Application& app){
+    const auto* world=app.world;
+    return app.value.screen==7&&world&&!world->loading&&world->actors.session
+        &&!(world->actors.session->session_flags&0x74);
+}
+
+int run_replay(Application& app){
+    for(unsigned ticks=0;ticks<6000&&!eagler_replay_ready();++ticks)
+        if(closed()||sdl_loop_tick(&app,1./60.,17)||!graphics_ok())return 1;
+    const std::string path="/"+std::string(replay_name);
+    if(!eagler_replay_open(path.c_str(),options.stage)){
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"%s",eagler_replay_error());
+        return 1;
+    }
+    th10::browser::ReplayDocument document(app.files,0);
+    constexpr std::string_view replay_directory="replay/";
+    if(document.load(replay_name.substr(replay_directory.size()).data())||!document.value.info)return 1;
+    unsigned expected_stages=0;
+    for(u32 stage=options.stage;stage<8;++stage)
+        if(document.value.readers[stage].stage)expected_stages|=1u<<stage;
+    const auto& recorded=*document.value.info;
+    const auto expected_score=std::int64_t(recorded.score)*10+recorded.score_units;
+    const auto* gpu=glGetString(GL_RENDERER);
+    SDL_Log("th10 graphics: %s",gpu?reinterpret_cast<const char*>(gpu):"unknown");
+    std::vector<FrameSample> times;
+    if(!options.frame_times.empty())times.reserve(160000);
+    const auto start=SDL_GetTicksNS();
+    constexpr Uint64 period=SDL_NS_PER_SECOND/60;
+    Uint64 next=start,previous=0;
+    unsigned ticks=0,stages=0,consumed=0,final_stage_frame=0;
+    std::int64_t score=0;
+    while(ticks<1000000&&!closed()){
+        if(options.pace_replay){
+            const auto now=SDL_GetTicksNS();
+            if(now<next)SDL_DelayPrecise(next-now);
+            if(now>next+period)next=now;
+            next+=period;
+        }
+        const auto previous_stage=app.state.game.stage;
+        const bool already_playing=active_gameplay(app);
+        const auto before=SDL_GetTicksNS();
+        const bool ok=eagler_replay_step(0);
+        sdl_audio_pump();
+        if(!graphics_ok())return 1;
+        const auto work=SDL_GetTicksNS()-before;
+        ++ticks;
+        const auto* state=eagler_replay_state();
+        consumed=std::max(consumed,state[0]);
+        if(app.value.screen==7&&app.world&&app.world->actors.session){
+            if(state[3]<8)stages|=1u<<state[3];
+            score=std::int64_t(app.state.game.score)*10+app.state.game.score_units;
+            final_stage_frame=app.state.game.stage_frames;
+        }
+        if(!options.frame_times.empty()){
+            const bool active=already_playing&&active_gameplay(app)&&app.state.game.stage==previous_stage;
+            times.push_back({state[3],state[0],app.state.game.stage_frames,work,previous?before-previous:0,active});
+            previous=before;
+        }
+        if(!ok){
+            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"%s",eagler_replay_error());
+            return 1;
+        }
+        if(state[2]){
+            if(!options.frame_times.empty()){
+                if(eagler::io::OutputAliasesInput(options.frame_times,{options.replay}))return 1;
+                std::ofstream file(options.frame_times,std::ios::binary|std::ios::trunc);
+                file<<"tick,stage,replay_frame,stage_frame,work_ns,active_gameplay,interval_ns\n";
+                for(std::size_t i=0;i<times.size();++i){
+                    const auto& sample=times[i];
+                    file<<i+1<<','<<sample.stage<<','<<sample.frame<<','<<sample.stage_frame<<','<<sample.work<<','<<sample.gameplay<<','<<sample.interval<<'\n';
+                }
+                file.close();
+                if(!file)return 1;
+            }
+            // The original title retires a cleared scene before trailing replay input.
+            const bool complete=consumed&&stages==expected_stages&&score==expected_score;
+            std::printf("%s ticks=%u recorded=%u consumed=%u stages=%02x expected_stages=%02x stage_frame=%u score=%lld expected_score=%lld seconds=%.3f\n",
+                complete?"complete":"diverged",ticks,state[1],consumed,stages,expected_stages,
+                final_stage_frame,static_cast<long long>(score),static_cast<long long>(expected_score),double(SDL_GetTicksNS()-start)/1e9);
+            return complete?0:1;
+        }
+    }
+    SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Replay interrupted at tick %u",ticks);
+    return 1;
+}
+}
+
+void request_stop(){stopping=true;}
+void frame_finished(int result){if(result){exit_code=result==2?1:0;request_stop();}}
+bool limit_presentation(){return options.limit;}
+bool chinese_saves(){return options.chinese;}
+bool practice_enabled(){return options.practice;}
+int practice_locale(){return options.locale;}
+void write_practice_csv(const char* data){
+    const auto path=(options.save/"APS.csv").u8string();
+    if(!SDL_SaveFile(path.c_str(),data,std::strlen(data)))SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"%s",SDL_GetError());
+}
+std::string replay_source(const std::string& name){return name==replay_name?options.replay.u8string():std::string{};}
+}
+
+namespace th10 {
+std::string sdl_host_path(const char* path){
+    const std::string_view name(path);
+    if(name.empty()||name.front()!='/')return path;
+    constexpr std::string_view prefix="/savesth10/";
+    const bool save=name.substr(0,prefix.size())==prefix;
+    const auto& root=save?desktop::options.save:desktop::options.content;
+    return (root/std::filesystem::u8path(name.substr(save?prefix.size():1))).u8string();
+}
+}
+
+int main(int argc,char** argv){
+    using namespace th10::desktop;
+    if(argc==2&&std::string_view(argv[1])=="--help"){usage();return 0;}
+    if(!parse(argc,argv)){usage();return 2;}
+    if(!initialize_paths()){
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot create the save directory: %s",SDL_GetError());
+        return 1;
+    }
+    configure_egl();
+    sdl_music_enabled(options.music);
+    SDL_Time now=0;
+    SDL_GetCurrentTime(&now);
+    const auto seed=options.replay.empty()?u32(SDL_NS_TO_MS(now)):100000u;
+    auto* app=sdl_game_open(0,seed);
+    if(!app){
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot open th10 content or video: %s",SDL_GetError());
+        sdl_game_close();
+        return 1;
+    }
+#ifdef TH_ENABLE_THPRAC
+    practice_enable(app,options.practice);
+#endif
+    if(!options.replay.empty())exit_code=run_replay(*app);
+    else{
+        sdl_loop_start(app);
+        eagler::presentation::SdlPresentationPacer pacer(SDL_GL_GetCurrentWindow(),options.limit);
+        while(!stopping){
+            pacer.Wait();
+            const bool alive=sdl_desktop_frame();
+            if(!graphics_ok()){exit_code=1;break;}
+            if(!alive)break;
+        }
+    }
+    sdl_game_close();
+    SDL_Quit();
+    return exit_code;
+}

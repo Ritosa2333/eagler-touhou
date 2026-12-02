@@ -1,10 +1,5 @@
 #include "AnmVm.hpp"
 namespace th10 {
-namespace {
-template<class T> void field(AnmVm& vm, std::size_t offset, T value) noexcept {
-    std::memcpy(reinterpret_cast<u8*>(&vm) + offset, &value, sizeof(value));
-}
-}
 // 0x402050. Clearing interpolation flags is subsumed by clearing the VM.
 void AnmVm::clear() noexcept { std::memset(this, 0, sizeof(*this)); sprite_index = -1; }
 // 0x401de0. Preserve the owner tag and position when restarting an animation.
@@ -17,7 +12,7 @@ void AnmVm::initialize() noexcept {
     color = 0xffffffff;
     scale = {1.0f, 1.0f};
     sprite_matrix.identity();
-    field(*this, 0x35c, u16{7});
+    flags = 7;
     script_timer.reset();
     registry_node.initialize(this);
     child_node.initialize(this);

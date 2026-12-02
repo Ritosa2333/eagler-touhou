@@ -1,8 +1,12 @@
 #include <eagler/presentation/Extrapolation.hpp>
 #include "../platform/Application.hpp"
 #include <SDL3/SDL.h>
+#ifdef __EMSCRIPTEN__
 #include <emscripten.h>
 #include <emscripten/html5.h>
+#else
+#include "Host.hpp"
+#endif
 #include <cmath>
 #include "FrameCadence.hpp"
 #include "PresentationCadence.hpp"
@@ -20,11 +24,25 @@
 extern "C" void sdl_audio_pump();
 extern "C" void sdl_audio_pause(th10::u32);
 extern "C" void sdl_native_input(th10::browser::Application*);
+#ifdef __EMSCRIPTEN__
 EM_JS(int, browser_prepare_frame, (), { return Module['runtimePrepare'] ? Module['runtimePrepare']() : 0; });
 EM_JS(int, th10_limit_presentation_to_60, (), { return Module['eaglerOptions']?.limitPresentationTo60 ? 1 : 0; });
 EM_JS(void, browser_finish_frame, (int result,double milliseconds), { Module['runtimeFinish'](result,milliseconds); });
 EM_JS(void, browser_loop_stopped, (), { if(Module['runtimeStopped'])Module['runtimeStopped'](); });
+#else
+static int browser_prepare_frame(){return 1;}
+static int th10_limit_presentation_to_60(){return th10::desktop::limit_presentation();}
+static void browser_finish_frame(int result,double){th10::desktop::frame_finished(result);}
+static void browser_loop_stopped(){}
+#endif
 namespace {
+double host_clock_ms(){
+#ifdef __EMSCRIPTEN__
+    return emscripten_get_now();
+#else
+    return double(SDL_GetTicksNS())/1e6;
+#endif
+}
 th10::browser::Application* application=nullptr;
 #ifdef TH_ENABLE_THPRAC
 th10::PracticeCadence practice_cadence;
@@ -65,14 +83,14 @@ th10::u32 hash_replay_cursor(const th10::Replay* replay){
 }
 #endif
 bool interpolation_ready(){if(!application||application->stopped||!application->initialized||application->world&&application->world->loading)return false;const th10::i32 screen=application->value.screen;return screen==1||screen==4||screen==7||screen==14;}
-EM_BOOL frame(double timestamp,void* epoch){
-    if(!running||uintptr_t(epoch)!=loop_epoch)return EM_FALSE;
-    const double now=timestamp/1000.,delta=last<0?0:std::max(0.,now-last);last=now;callback_begin=emscripten_get_now();
+bool frame(double timestamp,void* epoch){
+    if(!running||uintptr_t(epoch)!=loop_epoch)return false;
+    const double now=timestamp/1000.,delta=last<0?0:std::max(0.,now-last);last=now;callback_begin=host_clock_ms();
     // Browser responsibilities end at resource readiness and input snapshots.
     // The C++ ApplicationLoop owns deadlines, logic, draw and the original
     // 60Hz cadence, independent of display callback frequency.
-    const int ready=browser_prepare_frame();if(!running)return EM_FALSE;
-    if(ready<=0||suspended){reset_practice_cadence();sdl_audio_pause(1);cadence.reset();presentation.reset();presentation_primed=false;return EM_TRUE;}
+    const int ready=browser_prepare_frame();if(!running)return false;
+    if(ready<=0||suspended){reset_practice_cadence();sdl_audio_pause(1);cadence.reset();presentation.reset();presentation_primed=false;return true;}
     sdl_audio_pause(0);elapsed+=delta;audio_remainder+=delta*1000;
     const auto milliseconds=th10::u32(std::floor(audio_remainder));audio_remainder-=milliseconds;
     application->audio.advance(milliseconds);
@@ -81,10 +99,10 @@ EM_BOOL frame(double timestamp,void* epoch){
         // Share the exact object creation sequence with the synchronous test
         // entry point, but yield between owners on the browser thread. Keep
         // gameplay/RNG/recording frozen until the original loading barrier.
-        const double deadline=emscripten_get_now()+2.;
-        do{application->world->advance_loading_step();}while(application->world->loading&&emscripten_get_now()<deadline);
+        const double deadline=host_clock_ms()+2.;
+        do{application->world->advance_loading_step();}while(application->world->loading&&host_clock_ms()<deadline);
         application->sync_views();
-        if(application->world->loading){application->engine.device.present_frame();sdl_audio_pump();browser_finish_frame(0,emscripten_get_now()-callback_begin);cadence.reset();presentation.reset();presentation_primed=false;return EM_TRUE;}
+        if(application->world->loading){application->engine.device.present_frame();sdl_audio_pump();browser_finish_frame(0,host_clock_ms()-callback_begin);cadence.reset();presentation.reset();presentation_primed=false;return true;}
     }
     // Some Emscripten SDL builds fall back to millisecond gettimeofday for
     // performance counters. Use the display's timestamp for cadence, avoiding
@@ -109,12 +127,12 @@ EM_BOOL frame(double timestamp,void* epoch){
 #ifdef TH_PRESENTATION_AUDIT
     record_presentation_timing(timestamp,delta,frame_alpha,(ready>0?1u:0u)|(fast?2u:0u)|(high?4u:0u)|(tick_due?8u:0u)|(interpolate?16u:0u)|(presented?32u:0u));
 #endif
-    sdl_audio_pump();browser_finish_frame(result,emscripten_get_now()-callback_begin);
-    return running?EM_TRUE:EM_FALSE;
+    sdl_audio_pump();browser_finish_frame(result,host_clock_ms()-callback_begin);
+    return running;
 }
 }
 extern "C" {
-__attribute__((export_name("sdl_loop_time"))) double sdl_loop_time(){return elapsed+(running&&!suspended?std::max(0.,emscripten_get_now()-callback_begin)/1000.:0.);}
+__attribute__((export_name("sdl_loop_time"))) double sdl_loop_time(){return elapsed+(running&&!suspended?std::max(0.,host_clock_ms()-callback_begin)/1000.:0.);}
 // A deterministic, stopped-loop entry point for replay/regression runners.
 // It shares native input, audio progression and the same Application tick.
 __attribute__((export_name("sdl_loop_tick"))) int sdl_loop_tick(th10::browser::Application* app,double seconds,th10::u32 milliseconds){
@@ -122,9 +140,14 @@ __attribute__((export_name("sdl_loop_tick"))) int sdl_loop_tick(th10::browser::A
 }
 __attribute__((export_name("sdl_loop_pause"))) void sdl_loop_pause(th10::u32 pause){reset_practice_cadence();suspended=pause!=0;last=-1;cadence.reset();presentation.reset();presentation_primed=false;sdl_audio_pause(pause);}
 __attribute__((export_name("sdl_loop_start"))) void sdl_loop_start(th10::browser::Application* app){
-    reset_practice_cadence();application=app;elapsed=audio_remainder=0;cadence.reset();presentation.reset();presentation_primed=false;last=-1;callback_begin=emscripten_get_now();running=true;
-    emscripten_request_animation_frame_loop(frame,reinterpret_cast<void*>(uintptr_t(++loop_epoch)));
+    reset_practice_cadence();application=app;elapsed=audio_remainder=0;cadence.reset();presentation.reset();presentation_primed=false;last=-1;callback_begin=host_clock_ms();running=true;++loop_epoch;
+#ifdef __EMSCRIPTEN__
+    emscripten_request_animation_frame_loop(frame,reinterpret_cast<void*>(uintptr_t(loop_epoch)));
+#endif
 }
+#ifndef __EMSCRIPTEN__
+bool sdl_desktop_frame(){return frame(host_clock_ms(),reinterpret_cast<void*>(uintptr_t(loop_epoch)));}
+#endif
 __attribute__((export_name("sdl_loop_stop"))) void sdl_loop_stop(){
     reset_practice_cadence();if(!running&&!application)return;running=false;++loop_epoch;sdl_audio_pause(1);browser_loop_stopped();application=nullptr;
 }
@@ -139,8 +162,11 @@ __attribute__((export_name("presentation_lab_freeze"))) int presentation_lab_fre
 }
 __attribute__((export_name("presentation_lab_resume"))) int presentation_lab_resume(th10::browser::Application* app){
     if(!app||application!=app)return -1;if(running)return 0;
-    last=-1;callback_begin=emscripten_get_now();running=true;sdl_audio_pause(suspended?1:0);
-    emscripten_request_animation_frame_loop(frame,reinterpret_cast<void*>(uintptr_t(++loop_epoch)));return 0;
+    last=-1;callback_begin=host_clock_ms();running=true;sdl_audio_pause(suspended?1:0);++loop_epoch;
+#ifdef __EMSCRIPTEN__
+    emscripten_request_animation_frame_loop(frame,reinterpret_cast<void*>(uintptr_t(loop_epoch)));
+#endif
+    return 0;
 }
 __attribute__((export_name("presentation_lab_tick"))) int presentation_lab_tick(th10::browser::Application* app){
     if(running||!app||application!=app)return -1;
