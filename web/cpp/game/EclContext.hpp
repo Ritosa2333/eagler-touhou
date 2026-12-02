@@ -48,7 +48,7 @@ public:
     virtual float* float_destination(i32 id) = 0;
 };
 
-// 单线程上下文。纯脚本状态（栈/时钟/游标），不含进程地址，可整体拷贝存档。
+// 单线程上下文。脚本栈的返回位置使用子程序编号和偏移，变量与资源绑定含运行期指针。
 class EclContext {
     friend class EclThreads;
     bool referenced(u32 argument) const noexcept;

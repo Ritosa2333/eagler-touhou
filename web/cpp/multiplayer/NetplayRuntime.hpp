@@ -8,7 +8,11 @@
 #include "DigestWireFilter.hpp"
 #include "SessionSetup.hpp"
 
+#ifdef TH13_NATIVE_ROOM
+#include <eagler/netplay/NativeStagePeerTransport.hpp>
+#else
 #include <eagler/netplay/BrowserPeerTransport.hpp>
+#endif
 #include <eagler/netplay/NetplayCore.hpp>
 #include <eagler/netplay/NetplaySession.hpp>
 #include <eagler/netplay/SessionChannel.hpp>
@@ -70,6 +74,14 @@ public:
     bool StagePlaybackReady() const {
         return spectator_ && stage_received_ && stage_playback_.Ready();
     }
+#ifdef TH13_NATIVE_ROOM
+    bool TakeSpectatorReplay(std::vector<std::uint8_t>& bytes) {
+        return transport_.TakeSpectatorReplay(bytes);
+    }
+    void ShareSpectatorReplay(const std::vector<std::uint8_t>& bytes) {
+        transport_.ShareSpectatorReplay(bytes.data(), bytes.size(), true);
+    }
+#endif
     Netplay::SpectatorStagePlayback& StagePlayback() { return stage_playback_; }
     const char* SpectatorState() {
         return StagePlaybackReady() ? stage_view_.State(stage_playback_) : nullptr;
@@ -271,7 +283,12 @@ private:
     bool InputHistoryComplete() const;
     // 观战磁带已收尾（End 已发/发布线退役/本席不发布）。
     bool SpectatorsSettled() const {
-        return publish_finished_ || publish_failed_ || !publish_started_ || setup_.local_player != 0;
+        const bool published=publish_finished_||publish_failed_||!publish_started_||setup_.local_player!=0;
+#ifdef TH13_NATIVE_ROOM
+        return published&&!transport_.HasPendingSpectatorReplay();
+#else
+        return published;
+#endif
     }
     // Retire 后给终局 ACK 重发留出的窗口；对端始终不应答时的释放上限。
     static constexpr std::uint64_t kTerminalLingerMs = 1000;
@@ -285,7 +302,11 @@ private:
     std::uint32_t next_frame_ = 0;          // 下一个待模拟帧
     std::uint32_t correction_end_ = Netplay::INVALID_FRAME;
     Netplay::SessionGate gate_;
+#ifdef TH13_NATIVE_ROOM
+    Netplay::NativeStagePeerTransport transport_{"th13mp"};
+#else
     Netplay::BrowserPeerTransport transport_;
+#endif
     // P3.4：digest 过滤代理必须先于 channel_ 声明（channel_ 持有其引用）。
     DigestWireFilter digest_filter_{transport_};
     Netplay::SessionChannel channel_{digest_filter_};

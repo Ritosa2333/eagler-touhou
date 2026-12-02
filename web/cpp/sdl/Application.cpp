@@ -2,6 +2,7 @@
 // 帧序固定「装载完成 → 场景 controls+scheduler → 显示绘制 → 装载挡板 →
 // apply_destination」，docs/plans/ui-base.md §四）。
 #include "ApplicationState.hpp"
+#include "RuntimePaths.hpp"
 #include "LanguagePack.hpp"
 #include "StageTransitionClock.hpp"
 #include "game/TitleFrame.hpp"
@@ -97,7 +98,7 @@ bool ApplicationState::read(const std::string& name, std::vector<u8>& bytes, boo
             return true;
         }
     }
-    data = static_cast<u8*>(SDL_LoadFile(("/assets/" + base).c_str(), &size));
+    data = static_cast<u8*>(SDL_LoadFile(runtime_paths.asset(base).c_str(), &size));
     if (!data) return required ? fail("Missing game asset: " + base) : false;
     bytes.assign(data, data + size);
     SDL_free(data);
@@ -154,7 +155,11 @@ bool ApplicationState::request_replay_file() {
     th13_browser_replay_request();
     return true;
 #else
-    replay_import_error_ = "Replay import needs the browser runtime";
+    if (native_replay_dialog && native_replay_dialog()) {
+        replay_import_error_.clear();
+        return true;
+    }
+    replay_import_error_ = "Replay file selection is unavailable";
     return false;
 #endif
 }

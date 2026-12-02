@@ -21,13 +21,20 @@
 #include "../../../portable/sdl/FrameRateMeter.hpp"
 #include "../../../portable/input/TouchController.hpp"
 #include <eagler/input/BrowserGamepad.hpp>
+#include <eagler/input/SdlJoystick.hpp>
 #include <eagler/replay/Workspace.hpp>  // M9/P6：回放 inspect 描述面
 
 #include <SDL3/SDL.h>
 #include <GLES3/gl3.h>
+#include "RuntimePaths.hpp"
+#ifdef __EMSCRIPTEN__
 #include <emscripten.h>
-#include <deque>
 #include <emscripten/html5.h>
+#else
+#include "../../../desktop/Host.hpp"
+#define EMSCRIPTEN_KEEPALIVE
+#endif
+#include <deque>
 
 #include <algorithm>
 #include <array>
@@ -46,6 +53,7 @@ extern const AnmVm* anm_tick_current_vm;
 extern void (*anm_tick_observer)(const AnmVm&, float);
 }
 
+#ifdef __EMSCRIPTEN__
 EM_JS(void, th13_browser_frame, (int ok, double milliseconds, unsigned ticks), {
     Module["onGameFrame"]?.(ok, milliseconds, ticks);
 });
@@ -68,6 +76,27 @@ EM_JS(void, th13_browser_work_frame,
 EM_JS(void, th13_browser_replay_request, (), {
     Module["onReplayImportRequest"]?.();
 });
+#else
+static void th13_browser_frame(int, double, unsigned) {}
+#endif
+
+namespace {
+double host_now() {
+#ifdef __EMSCRIPTEN__
+    return emscripten_get_now();
+#else
+    return SDL_GetTicksNS() / 1e6;
+#endif
+}
+double host_date_now() {
+#ifdef __EMSCRIPTEN__
+    return emscripten_date_now();
+#else
+    return std::chrono::duration<double, std::milli>(
+        std::chrono::system_clock::now().time_since_epoch()).count();
+#endif
+}
+}  // namespace
 
 namespace th13::sdl {
 namespace {
@@ -76,7 +105,7 @@ std::unique_ptr<ApplicationState> app;
 // Capture the entire exported call, including initialization and presentation.
 double work_sequence = 0;
 struct LoadingWork {
-    double begin = emscripten_get_now(), sequence = ++work_sequence;
+    double begin = host_now(), sequence = ++work_sequence;
     ApplicationState* before = app.get();
     int stage = app ? app->progress.stage : 0;
     unsigned presentations = app ? app->graphics.backend.stats.presentations : 0;
@@ -95,7 +124,7 @@ struct LoadingWork {
         const unsigned after = app ? app->graphics.backend.stats.presentations : 0;
         const unsigned submitted = retired_presentations +
             (app && app.get() == before && after >= presentations ? after - presentations : after);
-        const double end = emscripten_get_now();
+        const double end = host_now();
         th13_browser_work_frame(sequence, begin, end, stage, end_stage, 2, source,
                                 0, 0, 0, submitted, -1, ok);
         return result;
@@ -266,39 +295,7 @@ void initialize_controller() {
 
 u32 sample_controller(u32& raw_buttons) {
     raw_buttons = 0;
-    if (!controller || !app) return 0;
-    const int num_buttons = std::min(32, SDL_GetNumJoystickButtons(controller));
-    for (int i = 0; i < num_buttons; ++i) {
-        if (SDL_GetJoystickButton(controller, i)) raw_buttons |= 1u << i;
-    }
-    u32 keys = 0;
-    // 0044fcc0 行 0..4 动作对应位：0=Shot(0x1), 1=Special(0x2),
-    // 2=Trance(0x800), 3=Slow(0x8), 4=Pause(0x100)。
-    constexpr u32 actions[5] = {0x1, 0x2, 0x800, 0x8, 0x100};
-    const auto& bindings = app->pad_bindings();
-    for (size_t i = 0; i < 5; ++i) {
-        const i16 btn = bindings[i];
-        if (btn >= 0 && btn < 32 && (raw_buttons & (1u << btn))) keys |= actions[i];
-    }
-    // 方向轴/Hat采样
-    if (SDL_GetNumJoystickAxes(controller) > 0) {
-        const float x = float(SDL_GetJoystickAxis(controller, 0)) / 32768.f;
-        if (x < -0.5f) keys |= 0x40;       // ←
-        else if (x > 0.5f) keys |= 0x80;  // →
-    }
-    if (SDL_GetNumJoystickAxes(controller) > 1) {
-        const float y = float(SDL_GetJoystickAxis(controller, 1)) / 32768.f;
-        if (y < -0.5f) keys |= 0x10;       // ↑
-        else if (y > 0.5f) keys |= 0x20;  // ↓
-    }
-    if (SDL_GetNumJoystickHats(controller) > 0) {
-        const auto hat = SDL_GetJoystickHat(controller, 0);
-        if (hat & SDL_HAT_UP) keys |= 0x10;
-        if (hat & SDL_HAT_DOWN) keys |= 0x20;
-        if (hat & SDL_HAT_LEFT) keys |= 0x40;
-        if (hat & SDL_HAT_RIGHT) keys |= 0x80;
-    }
-    return keys;
+    return app ? eagler::input::SampleJoystick(controller, app->pad_bindings(), raw_buttons) : 0;
 }
 
 void clear_inputs() {
@@ -324,10 +321,19 @@ struct SampledFrame {
     bool skip = false;  // app->exiting：本 tick 不推进（原 sample_and_tick 语义）
 };
 
-SampledFrame sample_input() {
-    SampledFrame sampled;
+void poll_input_events() {
     SDL_Event event;
     while (SDL_PollEvent(&event)) {
+#ifndef __EMSCRIPTEN__
+        if (th13_desktop_event(event)) continue;
+        if (event.type == SDL_EVENT_KEY_DOWN || event.type == SDL_EVENT_KEY_UP) {
+            for (const auto& key : keyboard_map)
+                if (key.native == event.key.scancode) {
+                    th13_key(key.scan, event.type == SDL_EVENT_KEY_DOWN);
+                    break;
+                }
+        }
+#endif
         if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
             clear_inputs();
             lost_focus = true;
@@ -342,6 +348,13 @@ SampledFrame sample_input() {
             initialize_controller();
         }
     }
+}
+
+SampledFrame sample_input() {
+    SampledFrame sampled;
+#ifdef __EMSCRIPTEN__
+    poll_input_events();
+#endif
     // A successful SDL quit has already saved and ended the application.
     // step() returns false once exiting, which is not a runtime failure.
     if (app->exiting) {
@@ -421,7 +434,7 @@ SampledFrame sample_input() {
 bool sample_and_tick(float fps = 60.f, unsigned* simulated = nullptr) {
     if (!app) return false;
     if (mp_room_preview && !multiplayer::session.PumpTerminal(
-            static_cast<std::uint64_t>(emscripten_get_now()))) return false;
+            static_cast<std::uint64_t>(host_now()))) return false;
     const SampledFrame sampled = sample_input();
     if (sampled.skip) return true;
     if (simulated) ++*simulated;
@@ -640,8 +653,13 @@ bool mp_tick(float fps, unsigned& simulated, unsigned& attempted, unsigned& roll
     const auto can_logical_draw = [&]() {
         return !(app->pause && app->pause->active()) && !app->graphics.capture_active();
     };
-    const std::uint64_t now_ms = static_cast<std::uint64_t>(emscripten_get_now());
-    if (!multiplayer::session.Pump(now_ms)) return false;
+    const std::uint64_t now_ms = static_cast<std::uint64_t>(host_now());
+    {
+#ifndef __EMSCRIPTEN__
+        const FrameSectionTimer timer(FrameSection::Network);
+#endif
+        if (!multiplayer::session.Pump(now_ms)) return false;
+    }
     // M9/P6：观众模式——收流在 Pump 内完成；世界由 StagePlayback 推进
     //（restore = StageEntry 重建；tick = 全席输入 update+commit）。
     if (multiplayer::session.Spectator()) return mp_tick_spectator(fps, simulated, attempted);
@@ -684,7 +702,7 @@ bool mp_tick(float fps, unsigned& simulated, unsigned& attempted, unsigned& roll
         const auto sampled = sample_input();
         if (sampled.skip) return true;
         if (!multiplayer::session.CaptureLocal(sampled.held,
-                static_cast<std::uint64_t>(emscripten_get_now()), sampled.touch)) {
+                static_cast<std::uint64_t>(host_now()), sampled.touch)) {
             last_error = "MP input capture rejected controls " + std::to_string(sampled.held);
             return false;
         }
@@ -805,11 +823,13 @@ bool mp_tick(float fps, unsigned& simulated, unsigned& attempted, unsigned& roll
 // 装载挡板 → 帧钟 → 每 tick 分发（MP 会话 Active 走 mp_tick（同 tick
 // 重模拟 + 时间同步），否则原 sample_and_tick 路径）。
 bool drive_one_frame(double delta, unsigned source = 0) {
-    const double begin = emscripten_get_now();
+    const double begin = host_now();
     const double current_sequence = ++work_sequence;
     const int stage = app->progress.stage;
+    const auto& spectator = multiplayer::session.Runtime().StagePlayback();
+    const bool history_navigation = mp_spectator_mode && (spectator.Paused() || spectator.Seeking());
     const int phase = suspended ? 3 : app->loading_waiting() ? 2 :
-        app->pause && app->pause->active() ? 4 : app->run ? 0 : 1;
+        history_navigation || (app->pause && app->pause->active()) ? 4 : app->run ? 0 : 1;
     const auto before_presentations = app->graphics.backend.stats.presentations;
     const auto before_restores = multiplayer::session.Restores();
     unsigned simulated = 0, attempted = 0, rollback = 0;
@@ -820,7 +840,7 @@ bool drive_one_frame(double delta, unsigned source = 0) {
         const unsigned restores = after_restores >= before_restores
             ? after_restores - before_restores : after_restores;
         const int end_stage = app->progress.stage;
-        const double end = emscripten_get_now();
+        const double end = host_now();
         th13_browser_work_frame(current_sequence, begin, end, stage, end_stage,
                                 phase, source, attempted, rollback, restores, presentations, presentation_at, ok);
         return result;
@@ -834,7 +854,7 @@ bool drive_one_frame(double delta, unsigned source = 0) {
         reset_presentation_window();
         if (!(app->loading_startup ? app->advance_loading(delta) : app->complete_loading())) {
             running = false;
-            th13_browser_frame(0, emscripten_get_now() - begin, 0);
+            th13_browser_frame(0, host_now() - begin, 0);
             return finish(false, false);
         }
         app->audio_device.pump();
@@ -897,17 +917,28 @@ bool drive_one_frame(double delta, unsigned source = 0) {
     // The readout counts fresh frames reaching the display: a repeated
     // presentation keeps the refresh cadence but is not a new frame.
     const bool fresh = app->graphics.backend.pending_presentation();
-    if (presents && app->graphics.backend.commit(display_callback)) {
-        presentation_at = emscripten_get_now();
+    const bool submitted = [&] {
+#ifndef __EMSCRIPTEN__
+        const FrameSectionTimer timer(FrameSection::Present);
+#endif
+        return presents && app->graphics.backend.commit(display_callback);
+    }();
+    if (submitted) {
+        presentation_at = host_now();
         if (fresh) ++presentation_count;
         if (live_mp && multiplayer::session.SimFrame())
             multiplayer::session.TraceTiming("present", multiplayer::session.SimFrame() - 1);
     }
     app->graphics.backend.defer = false;
-    app->audio_device.pump();
+    {
+#ifndef __EMSCRIPTEN__
+        const FrameSectionTimer timer(FrameSection::Audio);
+#endif
+        app->audio_device.pump();
+    }
     // MP：ticks 参数 = 本帧实际模拟帧数（追帧 + 新进度）；非 MP 保持原值
     //（cadence 逻辑 tick 数）。
-    th13_browser_frame(ok ? 1 : 0, emscripten_get_now() - begin,
+    th13_browser_frame(ok ? 1 : 0, host_now() - begin,
                        mp_active ? simulated : ticks);
     if (live_mp)
         multiplayer::session.TraceTiming("callback-end", multiplayer::session.SimFrame(),
@@ -918,6 +949,10 @@ bool drive_one_frame(double delta, unsigned source = 0) {
 }
 
 namespace {
+#ifndef __EMSCRIPTEN__
+void (*native_work)(void*) = nullptr;
+void* native_ticket = nullptr;
+#endif
 void queue_mp_work(bool received) {
     if (!running || suspended || !app || app->exiting || app->pending_load ||
         app->loading_waiting() || !multiplayer::session.Simulating() ||
@@ -930,7 +965,7 @@ void queue_mp_work(bool received) {
     const auto ticket = ++mp_work_ticket;
     multiplayer::session.TraceTiming("wake-queued", multiplayer::session.SimFrame(),
                                     ticket, received ? 1u : 0u);
-    emscripten_async_call([](void* value) {
+    const auto work = [](void* value) {
         if (u32(uintptr_t(value)) != mp_work_ticket) return;
         mp_work_queued = false;
         if (!running || suspended || !app || app->exiting || app->pending_load ||
@@ -944,7 +979,14 @@ void queue_mp_work(bool received) {
         // corrections, confirmations), so steady-state forward frames and
         // their input samples stay vsync-aligned.
         drive_one_frame(0, 2);
-    }, reinterpret_cast<void*>(uintptr_t(ticket)), 0);
+    };
+    auto* value = reinterpret_cast<void*>(uintptr_t(ticket));
+#ifdef __EMSCRIPTEN__
+    emscripten_async_call(work, value, 0);
+#else
+    native_work = work;
+    native_ticket = value;
+#endif
 }
 }
 
@@ -953,7 +995,7 @@ void queue_mp_work(bool received) {
 int mp_run_frame(double delta_ms) {
     if (!running || !app) return 0;
     if (!std::isfinite(delta_ms) || delta_ms < 0.0) return 0;
-    mp_clock.elapsed(emscripten_get_now()); // Explicit delta owns elapsed time up to now.
+    mp_clock.elapsed(host_now()); // Explicit delta owns elapsed time up to now.
     return drive_one_frame(delta_ms / 1000.0, 3) ? 1 : 0;
 }
 
@@ -976,7 +1018,7 @@ int input_kick(double now_ms) {
     if (!running || !app) return 0;
     if (suspended || app->loading_waiting() || (app->pause && app->pause->active())) return 0;
     if (!input_kick_edge) return 0;
-    const double now = std::isfinite(now_ms) && now_ms > 0. ? now_ms : emscripten_get_now();
+    const double now = std::isfinite(now_ms) && now_ms > 0. ? now_ms : host_now();
     constexpr double refresh_ms = 1000. * touhou::sdl::FrameCadence::interval;
     if (last_input_kick_ms >= 0 && now - last_input_kick_ms < refresh_ms) return 0;
     double delta;
@@ -1115,6 +1157,9 @@ EMSCRIPTEN_KEEPALIVE int th13_initialize() {
         return 0;
     }
     app->graphics.release_startup_branding();
+#ifndef __EMSCRIPTEN__
+    app->native_replay_dialog = [] { th13_desktop_request_replay(); return true; };
+#endif
     for (auto& key : keyboard_map) key.native = SDL_GetScancodeFromName(key.sdl);
     previous_frame = -1;
     reset_cadence();
@@ -2144,7 +2189,7 @@ EMSCRIPTEN_KEEPALIVE int th13_mp_start() {
         mp_started = true;
         return 1;
     }
-    if (!session.Pump(std::uint64_t(emscripten_get_now()))) {
+    if (!session.Pump(std::uint64_t(host_now()))) {
         last_error = session.Error();
         return 0;
     }
@@ -2217,7 +2262,7 @@ EMSCRIPTEN_KEEPALIVE int th13_mp_start() {
     // P5 MP Replay 录制：frame0 前冻结会话身份；Commit 退役确认帧时追加。
     if (!mp_replay_archive) mp_replay_archive = std::make_unique<th13::multiplayer::ReplayArchive>();
     mp_replay_archive->Clear();
-    if (!mp_replay_archive->Begin(setup, std::uint64_t(emscripten_date_now()))) {
+    if (!mp_replay_archive->Begin(setup, std::uint64_t(host_date_now()))) {
         last_error = "TH13 multiplayer replay begin failed";
         return 0;
     }
@@ -2473,7 +2518,6 @@ EMSCRIPTEN_KEEPALIVE int th13_mp_spectator_control(const char* run,
 EMSCRIPTEN_KEEPALIVE int th13_mp_spectator_result(const unsigned char* bytes,
                                                   unsigned size) {
     using namespace th13::sdl;
-    auto& runtime = th13::multiplayer::session.Runtime();
     if (!mp_spectator_mode || !bytes || !size) return 0;
     auto parsed = std::make_unique<th13::multiplayer::ReplayArchive>();
     if (!parsed->Load(bytes, size)) return 0;
@@ -2485,6 +2529,37 @@ EMSCRIPTEN_KEEPALIVE int th13_mp_spectator_result(const unsigned char* bytes,
     mp_replay_loaded = std::move(parsed);
     return 1;
 }
+
+namespace {
+unsigned store_mp_replay(const std::vector<std::uint8_t>& bytes, unsigned slot, char (&name)[32]) {
+#ifdef __EMSCRIPTEN__
+    const std::string root = "/save";
+#else
+    const auto& root = th13::sdl::runtime_paths.saves;
+#endif
+    const std::string directory = root + "/replay";
+    SDL_CreateDirectory(root.c_str());
+    SDL_CreateDirectory(directory.c_str());
+    auto path_for = [&](unsigned index) {
+        std::snprintf(name, sizeof name, "th13mp_%02u.rpy", index);
+        return directory + "/" + name;
+    };
+    if (slot > 99) return 0;
+    if (!slot) {
+        for (slot = 1; slot <= 99; ++slot) {
+            SDL_IOStream* existing = SDL_IOFromFile(path_for(slot).c_str(), "rb");
+            if (!existing) break;
+            SDL_CloseIO(existing);
+        }
+        if (slot > 99) slot = 1;
+    }
+    SDL_IOStream* file = SDL_IOFromFile(path_for(slot).c_str(), "wb");
+    if (!file) return 0;
+    const bool written = SDL_WriteIO(file, bytes.data(), bytes.size()) == bytes.size();
+    const bool closed = SDL_CloseIO(file);
+    return written && closed ? slot : 0;
+}
+}  // namespace
 
 // 观众端把已收完整历史编码为本地录像（ArchiveFromHistory——晚入观众从
 // Bootstrap 起的完整段）。launcher 经此把观战流存为 th13mp_XX.rpy。
@@ -2499,7 +2574,7 @@ EMSCRIPTEN_KEEPALIVE int th13_mp_spectator_save_replay() {
     const auto& segments = playback.History().Segments();
     if (segments.empty()) return 0;
     const auto& setup = th13::multiplayer::session.Setup();
-    if (!archive->Begin(setup, std::uint64_t(emscripten_date_now()))) return 0;
+    if (!archive->Begin(setup, std::uint64_t(host_date_now()))) return 0;
     for (const auto& segment : segments) {
         const std::vector<std::uint8_t>* initializer = nullptr;
         if (!segment.checkpoint.state.empty()) initializer = &segment.checkpoint.state;
@@ -2519,26 +2594,8 @@ EMSCRIPTEN_KEEPALIVE int th13_mp_spectator_save_replay() {
     if (!archive->Encode(wire, name.c_str(), score,
                          playback.History().Ended()))
         return 0;
-    SDL_CreateDirectory("/save");
-    SDL_CreateDirectory("/save/replay");
-    char path[64]{}, file_name[32]{};
-    for (unsigned slot = 1; slot <= 99; ++slot) {
-        std::snprintf(file_name, sizeof file_name, "th13mp_%02u.rpy", slot);
-        std::snprintf(path, sizeof path, "/save/replay/%s", file_name);
-        SDL_IOStream* existing = SDL_IOFromFile(path, "rb");
-        if (!existing) break;
-        SDL_CloseIO(existing);
-        path[0] = 0;
-    }
-    if (!path[0]) {
-        std::snprintf(file_name, sizeof file_name, "th13mp_01.rpy");
-        std::snprintf(path, sizeof path, "/save/replay/%s", file_name);
-    }
-    SDL_IOStream* file = SDL_IOFromFile(path, "wb");
-    if (!file) return 0;
-    const bool written = SDL_WriteIO(file, wire.data(), wire.size()) == wire.size();
-    const bool closed = SDL_CloseIO(file);
-    if (!written || !closed) return 0;
+    char file_name[32]{};
+    if (!store_mp_replay(wire, 0, file_name)) return 0;
 #ifdef __EMSCRIPTEN__
     const bool persisted = th13_mp_persist_replay(wire.data(),
                                                   int(wire.size()), file_name);
@@ -2679,29 +2736,10 @@ int save_mp_replay(unsigned requested_slot, const char* requested_name) {
     const std::string name = requested_name ? requested_name : !mp_saved_name.empty() ? mp_saved_name :
         mp_replay_archive->Name().empty() ? "PLAYER" : mp_replay_archive->Name();
     if (!mp_replay_archive->Encode(bytes, name.c_str(), score, completed)) return 0;
-    SDL_CreateDirectory("/save");
-    SDL_CreateDirectory("/save/replay");
-    char path[64]{}, file_name[32]{};
-    const unsigned saved_slot = requested_slot ? requested_slot : mp_saved_slot;
-    for (unsigned slot = saved_slot ? saved_slot : 1; slot <= 99; ++slot) {
-        std::snprintf(file_name, sizeof file_name, "th13mp_%02u.rpy", slot);
-        std::snprintf(path, sizeof path, "/save/replay/%s", file_name);
-        if (saved_slot) break;
-        SDL_IOStream* existing = SDL_IOFromFile(path, "rb");
-        if (!existing) break;
-        SDL_CloseIO(existing);
-        path[0] = 0;
-    }
-    if (!path[0]) {
-        std::snprintf(file_name, sizeof file_name, "th13mp_01.rpy");
-        std::snprintf(path, sizeof path, "/save/replay/%s", file_name);
-    }
-    SDL_IOStream* file = SDL_IOFromFile(path, "wb");
-    if (!file) return 0;
-    const bool written = SDL_WriteIO(file, bytes.data(), bytes.size()) == bytes.size();
-    const bool closed = SDL_CloseIO(file);
-    if (!written || !closed) return 0;
-    mp_saved_slot = unsigned(std::strtoul(file_name + 7, nullptr, 10));
+    char file_name[32]{};
+    const unsigned saved = store_mp_replay(bytes, requested_slot ? requested_slot : mp_saved_slot, file_name);
+    if (!saved) return 0;
+    mp_saved_slot = saved;
     mp_saved_name = name;
 #ifdef __EMSCRIPTEN__
     const bool persisted = th13_mp_persist_replay(
@@ -2714,6 +2752,9 @@ int save_mp_replay(unsigned requested_slot, const char* requested_name) {
                                                             bytes.size(), true);
     return persisted ? 1 : 0;
 #else
+    if (mp_started && !th13::multiplayer::session.Spectator() &&
+        th13::multiplayer::session.LocalSeat() == 0)
+        th13::multiplayer::session.Runtime().ShareSpectatorReplay(bytes);
     return 1;
 #endif
 }
@@ -2857,24 +2898,77 @@ EMSCRIPTEN_KEEPALIVE void th13_loop_start() {
     clear_inputs();
     initialize_controller();
     app->audio_device.suspend(false);
+#ifdef __EMSCRIPTEN__
     emscripten_request_animation_frame_loop(
         [](double time, void* epoch) -> EM_BOOL {
             if (!running || uintptr_t(epoch) != loop_epoch) return EM_FALSE;
             const double delta = previous_frame < 0 ? 0 : (time - previous_frame) / 1000.;
             previous_frame = time;
             mp_tasks_remaining = 2;
-            const double elapsed = mp_clock.elapsed(emscripten_get_now());
+            const double elapsed = mp_clock.elapsed(host_now());
             return drive_one_frame(th13::multiplayer::session.Active() || mp_room_preview ? elapsed : delta, 1) ? EM_TRUE : EM_FALSE;
         },
         reinterpret_cast<void*>(uintptr_t(++loop_epoch)));
+#endif
 }
+
+#ifndef __EMSCRIPTEN__
+int th13_desktop_poll() {
+    using namespace th13::sdl;
+    if (!app || app->exiting) return 0;
+    const FrameSectionTimer timer(FrameSection::Events);
+    poll_input_events();
+    return !app->exiting;
+}
+
+int th13_desktop_frame(double delta_ms) {
+    using namespace th13::sdl;
+    if (!running || !th13_desktop_poll()) return 0;
+    mp_tasks_remaining = 2;
+    mp_clock.elapsed(host_now());
+    const bool ok = drive_one_frame(delta_ms / 1000., 1);
+    if(const char* error=app->graphics.backend.error();*error)return app->fail(error);
+    for (unsigned i = 0; ok && native_work && i < 2; ++i) {
+        const auto job = native_work;
+        native_work = nullptr;
+        job(native_ticket);
+    }
+    if (mp_room_preview && th13::multiplayer::session.RunReleased()) mp_room_preview = false;
+    if (ok && mp_spectator_mode) {
+        std::vector<std::uint8_t> replay;
+        if (th13::multiplayer::session.Runtime().TakeSpectatorReplay(replay))
+            th13_mp_spectator_result(replay.data(), unsigned(replay.size()));
+    }
+    return running && ok;
+}
+
+void th13_desktop_shutdown() {
+    th13_loop_stop();
+    if (th13::sdl::app && !th13::sdl::app->exiting) th13::sdl::app->quit();
+    th13_mp_close();
+    th13::sdl::app.reset();
+}
+
+int th13_desktop_title() {
+    th13_loop_stop();
+    auto& app = th13::sdl::app;
+    if (!app || app->exiting) return 0;
+    th13::multiplayer::session.Stop();
+    app->failure.clear();
+    th13::sdl::mp_room_preview = false;
+    if (!app->begin_title(1)) return 0;
+    th13_mp_close();
+    th13_loop_start();
+    return 1;
+}
+#endif
 
 // 手动帧泵：宿主页面在 requestAnimationFrame 停摆的环境（如嵌入式 webview 的
 // 后台页）经 th13_frame_tick 以 setTimeout 节奏驱动同一帧体（html 内看门狗）。
 EMSCRIPTEN_KEEPALIVE int th13_frame_tick(double delta_milliseconds) {
     using namespace th13::sdl;
     if (!running) return -1;  // 循环未开/已停：不泵
-    mp_clock.elapsed(emscripten_get_now()); // Do not charge manual time again on the next wake.
+    mp_clock.elapsed(host_now()); // Do not charge manual time again on the next wake.
     return drive_one_frame(delta_milliseconds < 0 ? 0 : delta_milliseconds / 1000., 3) ? 1 : 0;
 }
 
@@ -3128,13 +3222,18 @@ EMSCRIPTEN_KEEPALIVE int th13_debug_frame_present(unsigned present) {
             return 0;
         return 1;
     }
-    const double begin = emscripten_get_now();
+    const double begin = host_now();
     app->graphics.backend.defer = true;
     const bool ok = sample_and_tick();
     if (present) app->graphics.backend.commit();
     app->graphics.backend.defer = false;
-    app->audio_device.pump();
-    th13_browser_frame(ok ? 1 : 0, emscripten_get_now() - begin, 1);
+    {
+#ifndef __EMSCRIPTEN__
+        const FrameSectionTimer timer(FrameSection::Audio);
+#endif
+        app->audio_device.pump();
+    }
+    th13_browser_frame(ok ? 1 : 0, host_now() - begin, 1);
     return ok ? 1 : 0;
 }
 
