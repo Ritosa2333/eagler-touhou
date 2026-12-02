@@ -149,8 +149,8 @@ AudioGame World::music(){AudioGame game{audio.manager,&scores.data,&state.config
 u32 World::animation(AnmFile& file,i32 script,u32 tag){return engine.manager.create(file,script,tag,AnimationPlacement::WorldBack,engine,engine);}
 void World::effect(AnmFile& file,i32 script,const Vec3& point){engine.manager.create_at(file,script,point,true,AnimationPlacement::WorldBack,engine,engine);}
 void World::rectangle(const ScreenRect& rect,u32 color){auto renderer=engine.renderer();auto* manager=&engine.manager;const u32 colors[]={color,color,color,color};draw_screen_rectangle(rect,colors,&manager,renderer);}
-void World::text(AnmVm& vm,u32 color,const char* pattern,TextAlignment alignment,const u32* words,u32 count){char output[128];if(format_text(output,sizeof(output),pattern,words,count)<0)__builtin_trap();AnmText::draw(vm,color,output,alignment,fonts);}
-void World::queue_text(const Vec3& point,const char* pattern,const u32* words,u32 count){char output[512];if(format_text(output,sizeof(output),pattern,words,count)<0)__builtin_trap();common.value->queue(output,point,false);}
+void World::text(AnmVm& vm,u32 color,const char* pattern,TextAlignment alignment,const TextArgument* words,u32 count){char output[128];if(format_text(output,sizeof(output),pattern,words,count)<0)__builtin_trap();AnmText::draw(vm,color,output,alignment,fonts);}
+void World::queue_text(const Vec3& point,const char* pattern,const TextArgument* words,u32 count){char output[512];if(format_text(output,sizeof(output),pattern,words,count)<0)__builtin_trap();common.value->queue(output,point,false);}
 void* World::read_file(const char* name){return ResourceFiles{scores.files}.load(name,nullptr,false);}
 void World::fail(){error=-1;}
 void World::clear_for_dialogue(){cancel_bullets(false);cancel_lasers(0);clear_enemies(false);}

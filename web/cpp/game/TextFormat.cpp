@@ -55,10 +55,10 @@ Digits floating(double value,char type,i32 precision,bool alternate,const char* 
     return result;
 }
 bool digit(char c){return c>='0'&&c<='9';}
-}
-i32 format_text(char* output,u32 capacity,const char* format,const u32* arguments,u32 available) noexcept {
+template<class Word>
+i32 format_text_impl(char* output,u32 capacity,const char* format,const Word* arguments,u32 available) noexcept {
     Output out{output,capacity};u32 used=0;bool valid=true;
-    const auto argument=[&](){if(!arguments||used>=available){valid=false;return 0u;}return arguments[used++];};
+    const auto argument=[&]() -> TextArgument {if(!arguments||used>=available){valid=false;return 0;}return arguments[used++];};
     while(*format&&valid){
         if(*format!='%'){out.put(*format++);continue;}++format;
         bool left=false,plus=false,space=false,zero=false,alternate=false;
@@ -77,7 +77,7 @@ i32 format_text(char* output,u32 capacity,const char* format,const u32* argument
         else if(type=='c'){value.append(static_cast<char>(argument()));}
         else if(type=='s'){const auto* str=reinterpret_cast<const char*>(static_cast<uintptr_t>(argument()));text=str?str:"(null)";length=std::strlen(text);if(precision>=0)length=std::min(length,precision);}
         else if(type=='d'||type=='i'||type=='u'||type=='o'||type=='x'||type=='X'||type=='p'){
-            numeric=true;u64 bits=argument();if(size==64)bits|=static_cast<u64>(argument())<<32;else if(size==16)bits&=65535;else if(size==8)bits&=255;
+            numeric=true;const auto first=argument();u64 bits=type=='p'?first:static_cast<u32>(first);if(size==64)bits|=static_cast<u64>(static_cast<u32>(argument()))<<32;else if(size==16)bits&=65535;else if(size==8)bits&=255;
             const bool signed_value=type=='d'||type=='i',negative=signed_value&&(bits&(u64{1}<<(size-1)));if(negative){bits=0-bits;if(size<64)bits&=(u64{1}<<size)-1;prefix[prefix_size++]='-';}else if(signed_value&&(plus||space))prefix[prefix_size++]=plus?'+':' ';
             const u32 base=type=='o'?8:type=='x'||type=='X'||type=='p'?16:10;const bool upper=type=='X'||type=='p';
             if(bits||precision!=0||type=='p')value=decimal(bits,base,upper);
@@ -86,7 +86,7 @@ i32 format_text(char* output,u32 capacity,const char* format,const u32* argument
             if(alternate&&base==8&&(!value.size||value.text[0]!='0'))precision=std::max(precision,value.size+1);
             if(precision>=0){zero=false;const i32 pad=precision-value.size;if(pad>0){std::memmove(value.text+pad,value.text,value.size);std::memset(value.text,'0',pad);value.size+=pad;}}
         }else if(type=='f'||type=='e'||type=='E'||type=='g'||type=='G'){
-            numeric=true;u64 bits=argument();bits|=static_cast<u64>(argument())<<32;double number;std::memcpy(&number,&bits,8);
+            numeric=true;u64 bits=static_cast<u32>(argument());bits|=static_cast<u64>(static_cast<u32>(argument()))<<32;double number;std::memcpy(&number,&bits,8);
             const u64 magnitude=bits&0x7fffffffffffffffULL;const bool negative=(bits>>63)&&magnitude;
             if(negative)prefix[prefix_size++]='-';else if(plus||space)prefix[prefix_size++]=plus?'+':' ';
             const char* special=nullptr;
@@ -100,4 +100,7 @@ i32 format_text(char* output,u32 capacity,const char* format,const u32* argument
     }
     out.finish();return valid?static_cast<i32>(out.size):-1;
 }
+}
+i32 format_text(char* output,u32 capacity,const char* format,const TextArgument* arguments,u32 count) noexcept {return format_text_impl(output,capacity,format,arguments,count);}
+i32 format_text_words(char* output,u32 capacity,const char* format,const u32* words,u32 count) noexcept {return format_text_impl(output,capacity,format,words,count);}
 }

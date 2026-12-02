@@ -5,11 +5,11 @@
 #endif
 namespace th10 {
 namespace {
-u32 address(const void* value){return static_cast<u32>(reinterpret_cast<uintptr_t>(value));}
+TextArgument address(const void* value){return reinterpret_cast<uintptr_t>(value);}
 void write(ReplaySaveEnvironment& env,const void* bytes,u32 length){if(env.is_open()&&env.write(bytes,length)!=length)env.close_and_unlock();}
 struct ReplayText {
     char* cursor;ReplaySaveEnvironment& environment;
-    void append(const char* format,std::initializer_list<u32> arguments={}){cursor+=environment.format(cursor,format,arguments.begin(),arguments.size());}
+    void append(const char* format,std::initializer_list<TextArgument> arguments={}){cursor+=environment.format(cursor,format,arguments.begin(),arguments.size());}
 };
 void finish_user_chunk(u8* bytes,char* end,ReplaySaveEnvironment& env){const u32 length=(static_cast<u32>(end-reinterpret_cast<char*>(bytes))+1+3)&~3u;std::memcpy(bytes+4,&length,4);write(env,bytes,length);}
 }

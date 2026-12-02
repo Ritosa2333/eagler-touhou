@@ -66,5 +66,8 @@ struct ApplicationDriver {
     // supplied on the next advance, without keeping a native call stack alive.
     DriverAction advance(ApplicationDriverEnvironment& environment,i32 callback_result=0);
 };
-static_assert(sizeof(StartupAllocationPool)==0xa004&&sizeof(WindowMessage)==28);
+static_assert(sizeof(WindowMessage)==28);
+#if UINTPTR_MAX == UINT32_MAX
+static_assert(sizeof(StartupAllocationPool)==0xa004);
+#endif
 }

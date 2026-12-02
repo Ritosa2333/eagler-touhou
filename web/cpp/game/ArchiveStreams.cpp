@@ -29,16 +29,16 @@ u8* ArchiveFileStream::read_all(u32 limit,ArchiveStreamEnvironment& env){
 }
 void ArchiveMemoryStream::close(CodecMemory& env){if(bytes)env.release_bytes(bytes);bytes=nullptr;length=0;cursor=nullptr;}
 bool ArchiveMemoryStream::seek(i32 offset,u32 origin) noexcept {
-    const u32 delta=static_cast<u32>(offset),begin=reinterpret_cast<uintptr_t>(bytes),current=reinterpret_cast<uintptr_t>(cursor);
-    u32 next;if(origin==0){if(offset<0||delta>=length)return false;next=begin+delta;}
-    else if(origin==1){if(static_cast<i32>(begin+length-current)<=offset)return false;next=current+delta;}
-    else if(origin==2){if(offset>0||(offset<0?0u-delta:delta)>=length)return false;next=begin+length+delta;}
+    const u32 delta=static_cast<u32>(offset);const auto begin=reinterpret_cast<uintptr_t>(bytes),current=reinterpret_cast<uintptr_t>(cursor);
+    uintptr_t next;if(origin==0){if(offset<0||delta>=length)return false;next=begin+delta;}
+    else if(origin==1){if(static_cast<i32>(begin+length-current)<=offset)return false;next=current+static_cast<uintptr_t>(static_cast<intptr_t>(offset));}
+    else if(origin==2){if(offset>0||(offset<0?0u-delta:delta)>=length)return false;next=begin+length+static_cast<uintptr_t>(static_cast<intptr_t>(offset));}
     else return false;cursor=reinterpret_cast<u8*>(next);return true;
 }
 u32 ArchiveMemoryStream::read(u8* output,u32 count) noexcept {
-    const u32 remaining=static_cast<u32>(reinterpret_cast<uintptr_t>(bytes))+length-static_cast<u32>(reinterpret_cast<uintptr_t>(cursor));
+    const u32 remaining=length-static_cast<u32>(cursor-bytes);
     if(count>remaining)count=remaining;if(!count)return 0;copy_forward(output,cursor,count);
-    cursor=reinterpret_cast<u8*>(reinterpret_cast<uintptr_t>(cursor)+count);return count;
+    cursor+=count;return count;
 }
 bool ArchiveMemoryStream::open_resource(const char* name,ArchiveStreamEnvironment& env){
     close(env);const u32 resource=env.find_resource(name);if(!resource){close(env);return true;}

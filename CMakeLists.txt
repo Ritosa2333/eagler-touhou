@@ -1,18 +1,16 @@
 cmake_minimum_required(VERSION 3.27)
 project(th10_mp_desktop LANGUAGES C CXX)
 include("../../common/cmake/NativeRuntime.cmake")
+include("../../common/cmake/NativeGles.cmake")
 
-if(NOT MINGW OR NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
-    message(FATAL_ERROR "Use the x86 MinGW-w64 toolchain for th10-mp.")
+if(EMSCRIPTEN)
+    message(FATAL_ERROR "Use portable/build.mjs for the Web runtime.")
 endif()
 
-find_package(SDL3 3.4 CONFIG REQUIRED)
+find_package(SDL3 3.2 CONFIG REQUIRED)
 find_package(SDL3_ttf CONFIG REQUIRED)
 find_package(Threads REQUIRED)
 find_package(Freetype REQUIRED)
-set(TH10_GLES_ROOT "" CACHE PATH "OpenGL ES SDK with include/ and lib/x86/")
-find_path(TH10_GLES_INCLUDE GLES3/gl3.h HINTS "${TH10_GLES_ROOT}/include" REQUIRED)
-find_library(TH10_GLES_LIBRARY NAMES GLESv2 HINTS "${TH10_GLES_ROOT}/lib/x86" REQUIRED)
 
 set(TH10_LIBDATACHANNEL_SOURCE "" CACHE PATH "Optional libdatachannel source with dependencies")
 if(TH10_LIBDATACHANNEL_SOURCE)
@@ -48,11 +46,13 @@ set_property(SOURCE "${softfloat}" APPEND PROPERTY COMPILE_DEFINITIONS SOFTFLOAT
 target_compile_definitions(th10-mp PRIVATE TH_SDL3=1 TH_NATIVE_PLATFORM=1 TH_ENABLE_THCRAP=1
     TH_ENABLE_MULTIPLAYER_GAMEPLAY=1 TH_ENABLE_NETPLAY=1 TH10_NATIVE_ROOM=1
     IMGUI_DISABLE_WIN32_FUNCTIONS NOMINMAX WIN32_LEAN_AND_MEAN)
-target_compile_options(th10-mp PRIVATE -Wno-attributes -fno-strict-aliasing -ffp-contract=off -msse2 -mfpmath=sse)
-target_include_directories(th10-mp PRIVATE desktop portable/sdl web/cpp/multiplayer "${TH10_GLES_INCLUDE}" "${imgui}")
-target_link_libraries(th10-mp PRIVATE SDL3::SDL3 SDL3_ttf::SDL3_ttf Threads::Threads "${TH10_GLES_LIBRARY}"
+eagler_configure_native_compiler(th10-mp)
+target_include_directories(th10-mp PRIVATE desktop portable/sdl web/cpp/multiplayer "${imgui}")
+target_link_libraries(th10-mp PRIVATE SDL3::SDL3 SDL3_ttf::SDL3_ttf Threads::Threads
     eagler::native_peer_transport eagler::session_channel eagler::input_replay eagler::rollback
     Freetype::Freetype nlohmann_json::nlohmann_json)
+
+eagler_link_native_gles(th10-mp TH10_GLES)
 
 eagler_install_native_runtime(th10-mp)
 
@@ -64,4 +64,5 @@ if(BUILD_TESTING)
     th10_add_audio_reference_test(th10-mp-audio-references "${CMAKE_CURRENT_SOURCE_DIR}/web/cpp" TH_ENABLE_MULTIPLAYER_GAMEPLAY=1)
     th10_add_stage_reference_test(th10-mp-stage-references "${CMAKE_CURRENT_SOURCE_DIR}/web/cpp" TH_ENABLE_MULTIPLAYER_GAMEPLAY=1)
     th10_add_menu_reference_test(th10-mp-menu-references "${CMAKE_CURRENT_SOURCE_DIR}/web/cpp" TH_ENABLE_MULTIPLAYER_GAMEPLAY=1)
+    th10_add_runtime_reference_test(th10-mp-runtime-references "${CMAKE_CURRENT_SOURCE_DIR}/web/cpp" TH_ENABLE_MULTIPLAYER_GAMEPLAY=1)
 endif()

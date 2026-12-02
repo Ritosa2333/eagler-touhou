@@ -43,6 +43,7 @@ const u32* eagler_replay_state();
 int eagler_replay_step(u32 frame);
 void sdl_audio_pump();
 const char* eagler_replay_error();
+const u32* multiplayer_replay_gameplay_debug(Application* app);
 }
 
 namespace th10::desktop {
@@ -77,6 +78,7 @@ struct Sample {
     u32 frame;
     double work;
     bool active;
+    u32 gameplay_hash=0;
 };
 std::vector<Sample> samples;
 Application* activeApp=nullptr;
@@ -153,12 +155,20 @@ bool active_gameplay(const Application& app){
         !(world->actors.session->session_flags&0x74)&&!app.multiplayer_waiting;
 }
 
+u32 replay_gameplay_hash(Application* app){
+    const auto* words=multiplayer_replay_gameplay_debug(app);u32 hash=2166136261u;
+    // Hash the existing portable gameplay diagnostic words in Wasm byte order.
+    for(u32 i=0;i<108;++i)for(u32 shift=0;shift<32;shift+=8)
+        hash=(hash^((words[i]>>shift)&255u))*16777619u;
+    return hash;
+}
+
 bool write_samples(){
     if(options.timing.empty())return true;
     if(eagler::io::OutputAliasesInput(options.timing,{options.replay,options.room}))return false;
     std::ofstream file(options.timing);
-    file<<"screen,frame,work_ms,active_gameplay\n";
-    for(const auto& row:samples)file<<row.screen<<','<<row.frame<<','<<row.work<<','<<row.active<<'\n';
+    file<<"screen,frame,work_ms,active_gameplay,gameplay_hash\n";
+    for(const auto& row:samples)file<<row.screen<<','<<row.frame<<','<<row.work<<','<<row.active<<','<<row.gameplay_hash<<'\n';
     file.close();
     return bool(file);
 }
@@ -273,7 +283,7 @@ int run_replay(Application* app){
         if(!graphics_ok())return 1;
         const auto* state=eagler_replay_state();
         if(!options.timing.empty())samples.push_back({app->value.screen,state[0],
-            double(SDL_GetTicksNS()-began)/SDL_NS_PER_MS,active_gameplay(*app)});
+            double(SDL_GetTicksNS()-began)/SDL_NS_PER_MS,active_gameplay(*app),replay_gameplay_hash(app)});
         if(state[2]&&state[0]==state[1]){
             std::printf("TH10_REPLAY_END cursor=%u frames=%u\n",state[0],state[1]);
             return 0;
@@ -352,4 +362,4 @@ static int app_main(int argc,char** argv){
     }
 }
 
-int main(){return SDL_RunApp(0,nullptr,app_main,nullptr);}
+int main(int argc,char** argv){return SDL_RunApp(argc,argv,app_main,nullptr);}

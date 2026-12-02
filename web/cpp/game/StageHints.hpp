@@ -17,7 +17,9 @@ struct StageHint {
     u32 color;
     void initialize() noexcept;
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(sizeof(StageHint)==0x88&&offsetof(StageHint,delay)==0x60);
+#endif
 struct StageHints {
     u32 flags,manager_state;
     UpdateChainEntry *update_entry,*draw_entry;
@@ -41,7 +43,9 @@ struct StageHints {
     i32 save(const char* name,StageHintsEnvironment& environment);
     static StageHints* create(StageHintsEnvironment& environment);
 };
+#if UINTPTR_MAX == UINT32_MAX
 static_assert(sizeof(StageHints)==0x1a8&&offsetof(StageHints,animations)==0xdc&&offsetof(StageHints,cursor)==0x1a4);
+#endif
 struct HintText {
     static char* trim(char* text) noexcept;
     static const char* read_line(const char* input,char* output,u32& remaining,u32 capacity) noexcept;
