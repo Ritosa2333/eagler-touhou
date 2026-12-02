@@ -37210,5 +37210,62 @@
       "Natural native spectator completed cold loading after gameover; this case validates terminal catch-up",
       "Paced sample covers the selected recording, not all gameplay or historical presentation outliers"
     ]
+  },
+  "th14NativeInputLinuxAudio": {
+    "date": "2026-12-03",
+    "evidence": "native-th14-input-and-linux-audio-evidence.zip",
+    "sha256": "31cf69bce331ff4def718b1af0556454d5bb208b87dc04170fced1a74992b373",
+    "archiveMembers": 178,
+    "nativeInput": "Native SDL keydown preserves the existing one-sample press latch; the browser branch is unchanged.",
+    "webObjectsByteIdentical": true,
+    "windowsContinue": "Both executables, offline single-player flow, Credit 8 to 7, exit0, dummy audio.",
+    "linuxPcm": {
+      "variants": 2,
+      "tracksEach": 18,
+      "framesEach": 188245318,
+      "cyclesEach": 5,
+      "beforeAfterEqual": true
+    },
+    "linuxReplays": {
+      "demo2Variants": 2,
+      "activeSamplesEach": 5582,
+      "multiplayerRecordingFrames": 2409,
+      "multiplayerActiveSamples": 2408
+    },
+    "linuxRoom": {
+      "playersAtSpectatorJoin": [
+        360,
+        360
+      ],
+      "terminal": 2079,
+      "playerSamples": 2077,
+      "spectatorSamples": 1745,
+      "comparedFields": [
+        "stage",
+        "score"
+      ],
+      "exitCodes": [
+        0,
+        0,
+        0
+      ],
+      "descriptionSchema": 2,
+      "predictionWindow": 0
+    },
+    "windowsPaced": {
+      "activeRows": 2408,
+      "p95Ms": 2.6984,
+      "p99Ms": 4.1656,
+      "maxMs": 6.7334,
+      "overBudget": 0,
+      "longestConsecutive": 0
+    },
+    "scopeGaps": [
+      "Physical listening and device loss",
+      "Linux GUI controls and mixed-platform player rooms",
+      "Linux prediction checkpoint memory budget",
+      "Linux six-stage replay was interrupted after 11,795 active samples matching Windows; it is not a completed replay",
+      "Practice overlay operations remain separate"
+    ]
   }
 }
