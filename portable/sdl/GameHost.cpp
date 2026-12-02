@@ -5,6 +5,9 @@
 #include "wasm/Api.hpp"
 #include <sstream>
 #include <cstdint>
+#if !defined(__EMSCRIPTEN__) && !defined(TH12_MULTIPLAYER)
+#include "game/StageFlow.hpp"
+#endif
 #ifdef TH12_MULTIPLAYER
 #include "game/Multiplayer.hpp"
 #endif
@@ -93,6 +96,14 @@ bool Game::playback(int action,const char* path,int value){
     if(action==4&&value>=0&&value<=8000){external_rate=value?value/1000.:64;return true;}
     return false;
 }
+#if !defined(__EMSCRIPTEN__) && !defined(TH12_MULTIPLAYER)
+ReplayProgress Game::replay_progress() const{
+    if(!session||!session->replay)return {};
+    const bool active=phase==Phase::Menu&&menus->state.scene==MenuScene::Playing&&!external_paused&&
+        th12::fullGameFlow.status==th12::FullGameStatus::Playing&&!th12::messageVM.active;
+    return {session->stage,th12_score_stored(),session->cursor,active};
+}
+#endif
 void Game::practice_key(int code,bool down){practice_ui.key(code,down);}
 int Game::practice_pointer(int type,int id,float x,float y,bool desktop){return practice_ui.pointer(type,id,x,y,desktop);}
 void Game::practice_wheel(float x,float y,float horizontal,float vertical){practice_ui.wheel(x,y,horizontal,vertical);}
