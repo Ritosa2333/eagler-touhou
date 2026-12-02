@@ -4,7 +4,7 @@ import {createBrowserKeyboard} from './directory-keyboard.mjs';
 import {installContextAttributes} from './context-attributes.mjs';
 import {installLanguagePack} from './language-pack.mjs';
 import {scanCodes} from './keyboard.mjs';
-import {runtimeAssets} from './runtime-assets.mjs';
+import {assembleInstalledMusic, isManagedMusicShard, runtimeAssets, writeManagedMusic} from './runtime-assets.mjs';
 
 const runtimeBuild = {version: 'development-incomplete', completeGame: false};
 const game = 'th13', protocol = 'eagler-touhou/1', query = new URLSearchParams(location.search), canvas = document.querySelector('canvas'), $ = s => document.querySelector(s);
@@ -504,7 +504,7 @@ function apply() {
 
 async function resource(r) {
   if (!r || typeof r.path !== 'string' ||
-      (!['/msgothic.ttc', '/unifont.otf', '/fonts/cp932.bin'].includes(r.path) &&
+      (!['/msgothic.ttc', '/unifont.otf', '/fonts/cp932.bin'].includes(r.path) && !isManagedMusicShard(r.path) &&
        !/^\/assets\/[a-zA-Z0-9_-]+\.(?:anm|ecl|std|sht|msg|wav|fmt|txt|ver|ogg|png)$/.test(r.path))) {
     throw Error('资源路径无效');
   }
@@ -521,6 +521,7 @@ async function resource(r) {
 }
 
 async function initializeTitle() {
+  assembleInstalledMusic(core.FS);
   let builtAt = new Date().toISOString();
   try {
     const resp = await fetch('./manifest.json');
@@ -908,7 +909,8 @@ const initialized = (async () => {
     let offset = 0;
     const verified = [];
     for (const f of manifest.files) {
-      if (!f || typeof f.path !== 'string' || !/^assets\/[a-zA-Z0-9_-]+\.(?:png|anm|ecl|std|sht|msg|wav|rpy|fmt|txt|ver|ogg)$/.test(f.path) ||
+      if (!f || typeof f.path !== 'string' || (!isManagedMusicShard('/' + f.path) &&
+          !/^assets\/[a-zA-Z0-9_-]+\.(?:png|anm|ecl|std|sht|msg|wav|rpy|fmt|txt|ver|ogg)$/.test(f.path)) ||
           names.has(f.path) || !Number.isSafeInteger(f.offset) || f.offset !== offset ||
           !Number.isSafeInteger(f.bytes) || f.bytes <= 0 || f.bytes > buffer.byteLength - baseOffset - offset ||
           typeof f.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(f.sha256)) throw Error('资源条目无效');
@@ -921,10 +923,18 @@ const initialized = (async () => {
       offset += f.bytes;
     }
     if (baseOffset + offset !== buffer.byteLength) throw Error('资源包尾部长度无效');
-    for (const name of [...runtimeAssets, 'thbgm.fmt', 'thbgm.ogg'])
+    for (const name of [...runtimeAssets, 'thbgm.fmt'])
       if (!names.has('assets/' + name)) throw Error('资源包缺少：' + name);
+    const musicParts = [];
     core.FS.mkdirTree('/assets');
-    for (const [path, bytes] of verified) core.FS.writeFile('/' + path, bytes, {canOwn: true});
+    for (const [path, bytes] of verified) {
+      if (isManagedMusicShard('/' + path)) musicParts.push(['/' + path, bytes]);
+      else core.FS.writeFile('/' + path, bytes, {canOwn: true});
+    }
+    if (musicParts.length) {
+      if (names.has('assets/thbgm.ogg')) throw Error('资源包含两份音乐');
+      writeManagedMusic(core.FS, musicParts);
+    } else if (!names.has('assets/thbgm.ogg')) throw Error('资源包缺少音乐');
 
     const response = await fetch('./resources.json').catch(() => null);
     if (response && response.ok) {
