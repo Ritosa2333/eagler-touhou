@@ -45,3 +45,7 @@ eagler_link_native_gles(th17-mp TH17_GLES)
 eagler_configure_native_compiler(th17-mp)
 
 eagler_install_native_runtime(th17-mp)
+
+include(CTest)
+include("../th17/tests/native/AudioDeviceTest.cmake")
+th17_add_audio_device_test(th17-mp)

@@ -20,27 +20,14 @@
 #include <algorithm>
 #include <utility>
 #include <eagler/audio/WebSfx.hpp>
+#include <eagler/audio/SdlStreamLock.hpp>
 namespace web_sfx = eagler::audio::web_sfx;
 namespace th09::sdl {
 namespace {
 u32 word(const u8* p){u32 v;std::memcpy(&v,p,4);return v;}
 u16 short_word(const u8* p){u16 v;std::memcpy(&v,p,2);return v;}
 float volume(i32 db){return std::pow(10.f,float(db)/2000.f);}
-class MixerLock {
-public:
-#ifndef __EMSCRIPTEN__
-    explicit MixerLock(SDL_AudioStream* stream):stream_(stream&&SDL_LockAudioStream(stream)?stream:nullptr){}
-    ~MixerLock(){if(stream_)SDL_UnlockAudioStream(stream_);}
-#else
-    explicit MixerLock(SDL_AudioStream*){}
-#endif
-    MixerLock(const MixerLock&)=delete;
-    MixerLock& operator=(const MixerLock&)=delete;
-private:
-#ifndef __EMSCRIPTEN__
-    SDL_AudioStream* stream_;
-#endif
-};
+using MixerLock=eagler::audio::SdlStreamLock;
 #ifndef __EMSCRIPTEN__
 bool read_packed_music(const u8* format, std::vector<u8>& wave){
     const auto start=word(format+16), length=word(format+28);

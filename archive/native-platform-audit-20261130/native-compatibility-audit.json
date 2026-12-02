@@ -37126,5 +37126,44 @@
     "performanceQualifiedOnLinux": false,
     "wholeWorldHash": false,
     "actualDevicesRevalidated": false
+  },
+  "th17NativeDeviceAudio": {
+    "evidence": "native-th17-device-audio-evidence.zip",
+    "sha256": "41f4ef2d994904c421d90dea0348abaddeeb5cd6b1a7153bf981d935a66373c9",
+    "archiveMembers": 60,
+    "platforms": [
+      "Windows x64",
+      "Linux x64"
+    ],
+    "web": "Single-thread audio fixture, 80 effects and 18 music tracks for each variant.",
+    "windowsPacedWorkMs": [
+      {
+        "game": "th17",
+        "samples": 7912,
+        "p99": 2.0057,
+        "maximum": 8.965,
+        "overBudget": 0
+      },
+      {
+        "game": "th17-mp",
+        "samples": 1658,
+        "p99": 3.2534,
+        "maximum": 4.9958,
+        "overBudget": 0
+      }
+    ],
+    "windowsAndLinuxRoomsExitCodes": [
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0
+      ]
+    ],
+    "actualDevice": "Windows WASAPI, ordinary th17, game music volume set to zero, five pause/resume/reopen cycles. Listening quality and device loss not measured."
   }
 }
