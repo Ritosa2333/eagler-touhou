@@ -275,7 +275,7 @@ public:
         if(phase==PlayerPhase::Pickup){
             ItemPickupContext pickup{0,0,game_.patterns.integers[1],game_.patterns.integers[3],game_.projectiles.secondary[0].quad(0x28)};
             state.collect(game_.items,pickup,game_.projectiles.sound_triggers,context_.pickup_services);
-            game_.patterns.integers[1]=pickup.pattern_integer_1;game_.patterns.integers[3]=pickup.pattern_integer_3;game_.projectiles.secondary[0].quad(0x28,pickup.secondary_first_field_28);restore_host();return;
+            game_.patterns.integers[1]=pickup.pattern_integer_1;game_.patterns.integers[3]=pickup.pattern_integer_3;memory_.quad(0xa8ce88,pickup.secondary_first_field_28);restore_host();return;
         }
         if(phase==PlayerPhase::ItemMotion){
             ItemPool isolated;
