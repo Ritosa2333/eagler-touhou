@@ -4,13 +4,28 @@
 #define MA_NO_FLAC
 #define MA_NO_ENCODING
 #define MA_NO_THREADING
+#if defined(_WIN32) && !defined(__EMSCRIPTEN__)
+#include <cstdint>
+// stb_vorbis changes this macro internally; Windows headers need its original value.
+#pragma push_macro("__forceinline")
+#endif
 #include "../../../portable/sdl/third_party/stb_vorbis.h"
+#if defined(_WIN32) && !defined(__EMSCRIPTEN__)
+#pragma pop_macro("__forceinline")
+#endif
+#undef L
+#undef C
+#undef R
 #define MINIAUDIO_IMPLEMENTATION
 #include "../../../portable/sdl/third_party/miniaudio.h"
 #include "AudioDevice.hpp"
 #include <cmath>
+#ifdef __EMSCRIPTEN__
 #include <cerrno>
 #include <cstdio>
+#else
+#include <filesystem>
+#endif
 #include <eagler/audio/WebSfx.hpp>
 namespace web_sfx = eagler::audio::web_sfx;
 #include <algorithm>
@@ -22,7 +37,11 @@ std::string wave_name(const std::string& value){return value.size()>=4&&value.co
 }
 struct AudioDevice::Impl final:MusicCommandOutput {
  AudioDevice& owner;explicit Impl(AudioDevice& o):owner(o),commands(layout,*this){}
- struct Voice {ma_decoder decoder{};ma_sound sound{};bool decoded=false,attached=false;~Voice(){web_sfx::erase(&sound);if(attached)ma_sound_uninit(&sound);if(decoded)ma_decoder_uninit(&decoder);}};
+ struct Voice {
+#ifndef __EMSCRIPTEN__
+  std::unique_ptr<void,decltype(&SDL_free)> ogg{nullptr,SDL_free};
+#endif
+  ma_decoder decoder{};ma_sound sound{};bool decoded=false,attached=false;~Voice(){web_sfx::erase(&sound);if(attached)ma_sound_uninit(&sound);if(decoded)ma_decoder_uninit(&decoder);}};
  ma_engine engine{};SDL_AudioStream* stream=nullptr;bool engine_ready=false,ready=false,suspended=false,music_paused=false;
  std::array<std::unique_ptr<Voice>,80> sounds;std::array<std::vector<u8>,69> samples;std::vector<std::unique_ptr<Voice>> music_cache;MusicLayout layout;MusicCommands commands;i32 selected_track=0,track=-1,fade=0,fade_total=0;bool command_ready=true;mutable u32 stats[11]{};
  ~Impl(){music_cache.clear();for(auto& voice:sounds)voice.reset();if(stream)SDL_DestroyAudioStream(stream);if(engine_ready)ma_engine_uninit(&engine);}
@@ -60,13 +79,24 @@ bool AudioDevice::initialize(AssetSource& resources,bool device){
 bool AudioDevice::prepare_music(const std::string& value){
  if(!music_enabled)return true;
  auto& a=*impl;if(!a.ready){error="Audio device not initialized";return false;}const i32 index=a.layout.original_index(wave_name(value));if(a.music_cache[index])return true;const auto& track=*a.layout.track(index);auto next=std::make_unique<Impl::Voice>();std::string filename=track.filename;filename.resize(filename.size()-4);const auto path=music_directory+"/"+filename+".ogg";auto config=ma_decoder_config_init(ma_format_f32,track.channels,track.rate);
- // Optional tracks arrive individually. Absence is silence, while an existing
- // invalid file must still fail decoding. Do not cache absence: a later cue
- // can open the file after the launcher mounts it.
+#ifdef __EMSCRIPTEN__
+ // The launcher can mount individual tracks after a cue first requests them.
  if(auto* file=std::fopen(path.c_str(),"rb"))std::fclose(file);
  else if(errno==ENOENT)return true;
  else {error="Unable to open "+path;return false;}
- if(ma_decoder_init_file(path.c_str(),&config,&next->decoder)!=MA_SUCCESS){error="Unable to decode "+path;return false;}next->decoded=true;ma_uint64 length=0;if(ma_decoder_get_length_in_pcm_frames(&next->decoder,&length)!=MA_SUCCESS||length!=track.frames()){error="Music PCM frame count differs from original: "+path;return false;}ma_data_source_set_loop_point_in_pcm_frames(&next->decoder,track.loop_frame(),track.frames());if(!a.attach(*next)){error="Unable to attach music voice";return false;}ma_sound_set_looping(&next->sound,MA_TRUE);a.music_cache[index]=std::move(next);return true;
+ const auto decoded=ma_decoder_init_file(path.c_str(),&config,&next->decoder);
+#else
+ size_t bytes=0;
+ next->ogg.reset(SDL_LoadFile(path.c_str(),&bytes));
+ if(!next->ogg){
+  std::error_code status_error;
+  if(std::filesystem::status(std::filesystem::u8path(path),status_error).type()==std::filesystem::file_type::not_found)return true;
+  error="Unable to open "+path;
+  return false;
+ }
+ const auto decoded=ma_decoder_init_memory(next->ogg.get(),bytes,&config,&next->decoder);
+#endif
+ if(decoded!=MA_SUCCESS){error="Unable to decode "+path;return false;}next->decoded=true;ma_uint64 length=0;if(ma_decoder_get_length_in_pcm_frames(&next->decoder,&length)!=MA_SUCCESS||length!=track.frames()){error="Music PCM frame count differs from original: "+path;return false;}ma_data_source_set_loop_point_in_pcm_frames(&next->decoder,track.loop_frame(),track.frames());if(!a.attach(*next)){error="Unable to attach music voice";return false;}ma_sound_set_looping(&next->sound,MA_TRUE);a.music_cache[index]=std::move(next);return true;
 }
 bool AudioDevice::music_file(const std::string& value){if(!prepare_music(value))return false;return music(impl->layout.original_index(wave_name(value)));}
 bool AudioDevice::music(i32 index){

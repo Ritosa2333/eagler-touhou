@@ -6,6 +6,7 @@
 #include "FontDevice.hpp"
 #include "AudioDevice.hpp"
 #include "FileStore.hpp"
+#include "RuntimePaths.hpp"
 #include "TrophyNotice.hpp"
 #include "../game/Archive.hpp"
 #include "../game/TitleScene.hpp"
@@ -21,7 +22,7 @@ namespace th17::sdl {
 // Each game scene owns its callback schedule. Title/ending share the global
 // ANM draw schedule; stage gameplay owns the complete battle/compositor schedule.
 struct ApplicationState final:TitleScenePlatform,EndingScenePlatform,StageGameplayServices,RunPausePlatform,StageDrawServices,AssetSource,ApplicationFlowServices,RunInputServices {
- GraphicsDevice graphics;FontDevice fonts{graphics};AudioDevice audio_device;FileStore files;
+ GraphicsDevice graphics;FontDevice fonts{graphics};AudioDevice audio_device;FileStore files{paths::save()};
  Rng visual;AnmEnvironment environment;AnmManager animations{visual,environment};AnmRenderer renderer{graphics};ScreenViews views{renderer,environment};AsciiText captions{animations,environment};FrameScheduler scheduler;
  GameConfig config;GameRun progress;GameSelection selection;PlayerLifeSession selection_player;ItemScoreState selection_score;RecordStore records;TitleSelectionSettings choices;TitleAudioSettings volumes;TitleControllerSettings controller;LocalizationTable spell_names;MusicComments comments;TrophyCatalog trophy_catalog;TitleSpellMemory spell_memory;TitleKeyboard keyboard_state;
  TrophyNotice trophy_notice{graphics,fonts,audio_device,trophy_catalog,*this};
@@ -80,6 +81,9 @@ struct ApplicationState final:TitleScenePlatform,EndingScenePlatform,StageGamepl
  bool rollback_boundary() override;
 #else
  bool rollback_boundary() override{return true;}
+#endif
+#if !defined(__EMSCRIPTEN__) && !TH17_MULTIPLAYER
+ bool desktop_replay_finished=false;
 #endif
  AppScene loading_destination=AppScene::Uninitialized;u32 loading_frames=0,loading_duration=0;Rng loading_visual,loading_game;
  void remember_title()noexcept;bool fail(const std::string&);bool initialize(bool);~ApplicationState();bool step(u32,u32,u32,float,bool);const i32* projection();

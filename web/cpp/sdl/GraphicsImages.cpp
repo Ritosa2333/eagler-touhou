@@ -1,4 +1,5 @@
 #include "GraphicsDevice.hpp"
+#include "RuntimePaths.hpp"
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_ONLY_PNG
 #define STBI_NO_STDIO
@@ -49,7 +50,7 @@ bool GraphicsDevice::patch_texture(const AnmResource& file,const AnmTexture& sou
        source.name.find(':')!=std::string::npos)return false;
     std::string name=source.name;
     for(char& c:name)if(c=='\\')c='/';
-    const std::string path="/thcrap/th17/"+name;
+    const auto path=paths::asset("thcrap/th17/"+name);
     size_t bytes=0;auto* input=static_cast<u8*>(SDL_LoadFile(path.c_str(),&bytes));
     if(!input)return false;
     int width=0,height=0,channels=0;
