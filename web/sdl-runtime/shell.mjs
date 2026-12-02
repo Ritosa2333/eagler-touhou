@@ -1001,7 +1001,7 @@ const initialized = (async () => {
       offset += f.bytes;
     }
     if (baseOffset + offset !== buffer.byteLength) throw Error('资源包尾部长度无效');
-    for (const name of [...runtimeAssets, 'thbgm.fmt', 'thbgm.ogg'])
+    for (const name of [...runtimeAssets, 'thbgm.fmt'])
       if (!names.has('assets/' + name)) throw Error('资源包缺少：' + name);
     core.FS.mkdirTree('/assets');
     for (const [path, bytes] of verified) core.FS.writeFile('/' + path, bytes, {canOwn: true});
