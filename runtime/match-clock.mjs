@@ -34,5 +34,7 @@ export function createMatchClock({stepFrame,predictWhenDue=false}){
     if(elapsed<0||elapsed>discontinuityMs){credit=0;return idle(true);}
     credit=Math.min(maxDebt,credit+elapsed);return pump(true);
   }
-  return Object.freeze({advance,input:()=>last===null?idle():pump(false),reset});
+  // Read-only presentation phase; input prediction and the 60 Hz debt are unchanged.
+  const presentationPhase=()=>last===null?1:Math.min(1,Math.max(0,credit/step));
+  return Object.freeze({advance,input:()=>last===null?idle():pump(false),reset,presentationPhase});
 }

@@ -23,7 +23,7 @@ const salt=sha(JSON.stringify([version,shared,headers,headerPatch]));await mkdir
 const stage=await mkdtemp(join(out,'compile-')),patchedUnits=projections.filter(file=>file.endsWith('.cpp'));const exists=async p=>!!(await stat(p).catch(()=>null))?.isFile();
 let overlay='',native='';
 {
- overlay=overlayText;native=(await Promise.all(['CoopSeats.inc','CoopClear.inc','CoopLife.inc','CoopReplaySave.inc','CoopItemHooks.hpp','CoopPhysics.hpp'].map(n=>readFile(join(mp,'native',n),'utf8')))).join('\n');
+ overlay=overlayText;native=(await Promise.all(['CoopSeats.inc','CoopClear.inc','CoopLife.inc','CoopReplaySave.inc','CoopItemHooks.hpp','CoopPhysics.hpp','CoopBossHealth.hpp'].map(n=>readFile(join(mp,'native',n),'utf8')))).join('\n');
  for(const name of Object.keys(base.sourceFiles).filter(p=>p.startsWith('src/')&&!p.endsWith('.cpp'))){await mkdir(dirname(join(stage,name)),{recursive:true});await copyFile(join(normal,name),join(stage,name));}
  for(const u of patchedUnits){await mkdir(dirname(join(stage,u)),{recursive:true});await copyFile(join(normal,u),join(stage,u));}
  await run('git',['-c','core.autocrlf=false','apply','--ignore-space-change','--whitespace=nowarn',join(mp,'native/world-coop.patch')],stage,true);

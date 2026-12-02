@@ -6,6 +6,7 @@ namespace th128::coopphysics {
 bool columnContact(laser::selector3::Position,float,float&,std::array<unsigned,3>&);
 bool dispatchColumns(const std::array<unsigned,3>&,std::string&);
 bool terminalDrain(const StageWorld*);
+unsigned bossHealthSeats(const StageWorld*) noexcept;
 bullet::Position aim(bullet::Position origin,bullet::Position fallback);
 void contact(bullet::collision::Vec2 center,float bulletRadius,float playerRadius,std::optional<bullet::collision::Geometry>& geometry);
 }

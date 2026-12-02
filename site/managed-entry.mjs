@@ -151,6 +151,7 @@ try{
           onSaved(){if(shelfShown)void refreshShelf();},
           onError(error){show('录像保存失败：'+String(error.message??error));}}),
         openPauseArt:owner=>openManagedPauseArt({resources,factory,signal:owner}),build:resources.build,signal,soundResources:resources,audioEventTargets:gestureTargets,musicEnabled:config.music==='ogg',
+        limitPresentationTo60:config.options?.limitPresentationTo60!==false,
         present(actual,path){const acknowledged=present(actual,path);if(acknowledged){show('');canvas.focus({preventScroll:true});}return acknowledged;},
         onError:report,onStatus:value=>{if(value.replaySaveError)show('录像保存菜单无法打开：'+value.replaySaveError);else bridge.runtimeInfo(value);},
         async openPeer(selection,onMessage,ownerSignal){
