@@ -1,16 +1,32 @@
 const fields=['id','parent','bank','sprite','entry','layer','mode','anchorX','anchorY','blend','flags','flags2','color','secondary','script','clock','visualTicks','width','height','x','y','z','rotation','sx','sy','u','v','uvScaleX','uvScaleY','u0','v0','u1','v1','rx','ry'];
 const passes=[null,'hostile-bullets','hostile-lasers','player','items','frozen-bullets','original-percent-hud','original-freeze-reward-panel','original-fps','original-menu-font0','original-pause-shade','original-pause-backdrop','original-pause-front','playerShotGroup','original-spell-bonus'];
-const surfaces=[null,'stage','main'],utf8=new TextDecoder('utf-8',{fatal:true}),canonicalValues=new Map();
-const pendingOwnedDraws=new WeakMap();
+const surfaces=[null,'stage','main'],utf8=new TextDecoder('utf-8',{fatal:true});
+const pendingOwnedDraws=new WeakMap(),ringCache=new WeakMap(),sharedRings=new WeakSet();
+export const isSharedWorldRing=geometry=>sharedRings.has(geometry);
 // One-use handoff for the fresh packet consumer. Legacy JSON sidecars still
 // go through the complete display validation with the packed vertex count.
 export function takeOwnedDrawValidation(records){
  const validation=pendingOwnedDraws.get(records);pendingOwnedDraws.delete(records);return validation;
 }
+// Each listed power of ten is an exactly representable binary64 integer.
+const general9Powers=[1,10,100,1000,10000,100000,1000000,10000000,100000000,1000000000,1e10,1e11,1e12,1e13,1e14,1e15,1e16,1e17,1e18,1e19,1e20,1e21,1e22];
 function canonicalNumber(value){
  if(Number.isInteger(value))return value;
- const cached=canonicalValues.get(value);if(cached!==undefined)return cached;
- const result=general9(value);canonicalValues.set(value,result);return result;
+ const abs=Math.abs(value),scale=general9Powers[8-Math.floor(Math.log10(abs))];
+ if(scale!==undefined){
+  const scaled=abs*scale;
+  // Stay inside the nine-digit decade. If the binary multiply lands on
+  // a half, use the text path: it distinguishes exact ties from nearby
+  // values rounded onto the midpoint by the multiplication itself.
+  if(scaled>100000001&&scaled<999999999){
+   const lower=Math.floor(scaled),fraction=scaled-lower;
+   if(fraction!==.5){
+    const result=(fraction<.5?lower:lower+1)/scale;
+    return value<0?-result:result;
+   }
+  }
+ }
+ return general9(value);
 }
 const rawNumber=value=>value;
 function general9(value){
@@ -24,11 +40,18 @@ function general9(value){
 }
 function bounds(pointer,bytes,heap){return Number.isSafeInteger(pointer)&&Number.isSafeInteger(bytes)&&pointer>=0&&bytes>=0&&pointer+bytes<=heap.byteLength;}
 function fault(module){const value=module.UTF8ToString(module._th128_world_bullet_draw_error());if(value)throw new Error(value);}
-function unpackDrawGeometry(ref,rows,seen,number){
+function unpackDrawGeometry(ref,rows,seen,number,previousRings,nextRings){
  const [,kind,start,count,owner,column]=ref;
  if(ref.length!==6||!Number.isSafeInteger(start)||start!==seen||!Number.isSafeInteger(count)||start+count>rows.length/7
   ||!(kind===1&&count===34&&Number.isSafeInteger(owner)&&owner>0&&owner<=0xffffffff&&Number.isInteger(column)&&column>=0&&column<16
    ||kind===2&&count>=4&&count<=8192&&count%2===0&&owner===0&&column===0))throw new Error('Invalid World draw packet vertex reference');
+ const offset=start*7,length=count*7;
+ const cached=kind===2?previousRings?.get(start):null;
+ if(cached?.row.length===length){
+  let index=0;
+  while(index<length&&Object.is(cached.row[index],rows[offset+index]))++index;
+  if(index===length){nextRings.set(start,cached);return cached.geometry;}
+ }
  const vertices=new Array(count);
  for(let i=0;i<count;++i){
   const base=(start+i)*7,x=rows[base],y=rows[base+1],z=rows[base+2],rhw=rows[base+3],u=rows[base+4],v=rows[base+5],color=rows[base+6];
@@ -36,10 +59,17 @@ function unpackDrawGeometry(ref,rows,seen,number){
    ||!Number.isInteger(color)||color<0||color>0xffffffff)throw new Error('Invalid World draw packet vertex value');
   vertices[i]={x:number(x),y:number(y),z:number(z),rhw:number(rhw),color,u:number(u),v:number(v)};
  }
- return kind===1?{kind:'triangle-strip',owner,column,vertices}:{kind:'anm-ring',vertices};
+ if(kind===1)return {kind:'triangle-strip',owner,column,vertices};
+ const geometry={kind:'anm-ring',vertices};
+ if(nextRings){
+  // Identical rings can be shared, but only with the synchronous renderer.
+  for(const vertex of vertices)Object.freeze(vertex);
+  Object.freeze(vertices);Object.freeze(geometry);sharedRings.add(geometry);
+  nextRings.set(start,{row:rows.slice(offset,offset+length),geometry});
+ }
+ return geometry;
 }
-export function readWorldDrawRecords(module,{rawNumbers=false,fastNumbers=false}={}){
- if(canonicalValues.size>65536)canonicalValues.clear();
+export function readWorldDrawRecords(module,{rawNumbers=false,fastNumbers=false,reuseRings=false}={}){
  const number=rawNumbers?rawNumber:canonicalNumber;
  if(typeof module?._th128_world_draw_packet!=='function'){
   const value=module.UTF8ToString(module._th128_world_bullet_draws());fault(module);return JSON.parse(value);
@@ -58,13 +88,15 @@ export function readWorldDrawRecords(module,{rawNumbers=false,fastNumbers=false}
   if(!Number.isSafeInteger(size)||size<0||size>65536||start%8||!bounds(start,size*7*8,heap))throw new Error('Invalid World draw packet vertex bounds');
   vertexRows=new Float64Array(heap.buffer,heap.byteOffset+start,size*7);
  }
+ const previousRings=vertexRows&&reuseRings&&!rawNumbers?ringCache.get(module):null;
+ const nextRings=vertexRows&&reuseRings&&!rawNumbers?new Map():null;
  const refs=JSON.parse(utf8.decode(heap.subarray(textPointer,textPointer+textBytes)));
  if(!Array.isArray(refs)||refs.length>65536)throw new Error('Invalid World draw packet record budget');
  const rows=new Float64Array(heap.buffer,heap.byteOffset+rowsPointer,count*stride),used=new Uint8Array(count),output=new Array(refs.length),unchecked=[];let seen=0;
  for(let index=0;index<refs.length;++index){
   let reference=refs[index],geometry=null;
   if(vertexRows&&Array.isArray(reference)){
-   geometry=unpackDrawGeometry(reference,vertexRows,seenVertices,number);seenVertices+=geometry.vertices.length;
+   geometry=unpackDrawGeometry(reference,vertexRows,seenVertices,number,previousRings,nextRings);seenVertices+=geometry.vertices.length;
    reference=reference[0];
    if(typeof reference!=='number')throw new Error('Invalid World draw packet geometry row reference');
   }
@@ -97,6 +129,7 @@ export function readWorldDrawRecords(module,{rawNumbers=false,fastNumbers=false}
  }
  if(seen!==count)throw new Error('Unreferenced World draw packet row');
  if(vertexRows&&seenVertices*7!==vertexRows.length)throw new Error('Unreferenced World draw packet vertices');
+ if(nextRings)ringCache.set(module,nextRings);
  if(fastNumbers)pendingOwnedDraws.set(output,{unchecked,vertices:seenVertices});
  return output;
 }

@@ -1172,7 +1172,7 @@ function captureHighFramerateWorld(){
   highFramerateRaw=raw;return captured;
 }
 function readNativeWorldPresentation(){
-  const module=state.module,records=state.extraPresentation?.draws??(typeof readWorldDrawRecords==='function'?readWorldDrawRecords(module,{fastNumbers:true}):JSON.parse(module.UTF8ToString(module._th128_world_bullet_draws())));
+  const module=state.module,records=state.extraPresentation?.draws??(typeof readWorldDrawRecords==='function'?readWorldDrawRecords(module,{fastNumbers:true,reuseRings:true}):JSON.parse(module.UTF8ToString(module._th128_world_bullet_draws())));
   const drawError=module.UTF8ToString(module._th128_world_bullet_draw_error());if(drawError)throw new Error(drawError);
   const stageError=stageIntroDrawFailure(module);if(stageError)throw new Error(stageError);
   const world=JSON.parse(module.UTF8ToString((module._th128_world_presentation_state??module._th128_world_state)()));

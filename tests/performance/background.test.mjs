@@ -49,6 +49,29 @@ test('camera fog changes fall back coherently and frame gaps never interpolate',
  const h=new WorldPresentationInterpolator();h.capture({generation:1,stage:1,frame:1,records:[],background:before});
  h.capture({generation:1,stage:1,frame:9,records:[],background:current});assert.deepEqual(h.sample(.5).background,current);
 });
+test('borrowed high-refresh background reuses per-pair buffers without changing submitted vertices',()=>{
+ const before=tiles(5),current=tiles(),h=history(before,current);
+ const nearHalf=h.sampleForDraw(.5),background=nearHalf.background,vertices=background[0].vertices;
+ assert.deepEqual(nearHalf,h.sample(.5));
+ const quarter=h.sampleForDraw(.25);
+ assert.equal(quarter.background,background);assert.equal(quarter.background[0].vertices,vertices);
+ assert.deepEqual(quarter,h.sample(.25));
+ assert.deepEqual(h.sampleForDraw(0),h.sample(0));
+ assert.deepEqual(h.sampleForDraw(1),h.sample(1));
+ const detached=h.sample(.75);detached.background[0].vertices[0]=101;
+ assert.equal(h.sampleForDraw(.75).background[0].vertices[0],-20);
+ assert.deepEqual(before,tiles(5));assert.deepEqual(current,tiles());
+ h.capture({generation:1,stage:1,frame:3,records:[],background:tiles(-10)});
+ assert.notEqual(h.sampleForDraw(.25).background,background);
+ assert.deepEqual(h.sampleForDraw(.25),h.sample(.25));
+});
+test('borrowed high-refresh background falls back coherently on mismatched tiles or fog',()=>{
+ const current=tiles(),before=tiles(5);before[0].fog[0]=9;
+ for(const old of [before,[before[1]],[...before,before[1]]]){
+  const h=history(old,current);assert.deepEqual(h.sampleForDraw(.25).background,current);
+  assert.deepEqual(h.sampleForDraw(.75).background,h.sample(.75).background);
+ }
+});
 function glHarness(){
  const calls={uploads:[],draws:[],depth:[],fog:[],bindings:[]};let bound;
  const gl=new Proxy({
