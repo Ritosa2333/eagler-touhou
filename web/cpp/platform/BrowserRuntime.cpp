@@ -19,7 +19,6 @@
 #endif
 namespace th08 {
 namespace {
-u32 ptr(const void* p){return reinterpret_cast<uintptr_t>(p);}
 PixelSurface surface(TextureRecord& r){auto& i=r.image;return {i.format,i.width,i.height,i.width*TexturePixels::describe(i.format).bytes,i.pixels.data()};}
 bool spectator_silent(BrowserRuntime& runtime){
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
@@ -193,7 +192,7 @@ void BrowserRuntime::Graphics::draw(Primitive p,VertexFormat f,const void* v,u32
 void BrowserRuntime::Graphics::clear_target(u32 flags,u32 color,float depth,u32 stencil){graphics_device().clear(flags,color,depth,stencil);}
 void BrowserRuntime::flush(){app.renderer.flush();graphics_device().flush();}
 void BrowserRuntime::readback(u32 h){flush();graphics_device().read(h);}
-const BrowserTexture* BrowserRuntime::texture(u32 h){const auto* r=app.textures.get(h);if(!r)return nullptr;const auto& i=r->image;texture_result={h,i.width,i.height,i.format,i.width*TexturePixels::describe(i.format).bytes,ptr(i.pixels.data()),u32(i.pixels.size()),r->revision};return &texture_result;}
+const BrowserTexture* BrowserRuntime::texture(u32 h){const auto* r=app.textures.get(h);if(!r)return nullptr;const auto& i=r->image;texture_result={h,i.width,i.height,i.format,i.width*TexturePixels::describe(i.format).bytes,reinterpret_cast<uintptr_t>(i.pixels.data()),u32(i.pixels.size()),r->revision};return &texture_result;}
 void BrowserRuntime::begin_frame(){}
 bool BrowserRuntime::present(){
     flush();

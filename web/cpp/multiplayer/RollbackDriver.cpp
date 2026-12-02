@@ -7,7 +7,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <new>
-#include <emscripten/emscripten.h>
+#include "../platform/MonotonicClock.hpp"
 
 namespace th08::multiplayer {
 #ifdef TH_MULTIPLAYER_FIXTURES
@@ -155,7 +155,7 @@ bool RollbackDriver::Admit(){
         if(!net.CanRetire()){a.session.network_waiting=true;return true;}
         if(!Commit()||!network.Retire(true))return FailNetwork("terminal retirement failed");
         std::vector<u8> replay;
-        if(runtime.replay_archive.Encode(replay))Netplay::BrowserPeerTransport::ShareSpectatorReplay(replay.data(),replay.size(),true);
+        if(runtime.replay_archive.Encode(replay))network.ShareSpectatorReplay(replay);
         runtime.bind_audio_events(nullptr);audio.Reset();files.Reset();
         return true;
     }
@@ -255,7 +255,7 @@ bool RollbackDriver::RunFrame(bool render){
     checkpoint_open=bound&&(confirmed==Netplay::INVALID_FRAME||frame>confirmed);
 #ifdef TH_MULTIPLAYER_FIXTURES
     checkpoint_open=checkpoint_open||(bound&&diagnostic_always_snapshot);
-    const auto capture_start=emscripten_get_now();
+    const auto capture_start=monotonic_ms();
 #endif
     // No future correction can target an exact, contiguous confirmed prefix.
     // Release its older records before running without an open checkpoint, so
@@ -270,15 +270,15 @@ bool RollbackDriver::RunFrame(bool render){
     if(checkpoint_open){
         if(!world->BeginFrame(frame,extend))return Fail("begin world frame failed");
 #ifdef TH_MULTIPLAYER_FIXTURES
-        const auto texture_started=emscripten_get_now();
+        const auto texture_started=monotonic_ms();
 #endif
         if(!textures->BeginFrame(frame,extend))return Fail("begin world frame failed");
 #ifdef TH_MULTIPLAYER_FIXTURES
-        diagnostic_texture_begin_ms+=emscripten_get_now()-texture_started;
+        diagnostic_texture_begin_ms+=monotonic_ms()-texture_started;
 #endif
     }
 #ifdef TH_MULTIPLAYER_FIXTURES
-    diagnostic_capture_ms+=emscripten_get_now()-capture_start;
+    diagnostic_capture_ms+=monotonic_ms()-capture_start;
     if(checkpoint_open&&!extend)++diagnostic_snapshots;else if(bound)++diagnostic_skipped;
 #endif
     if(!audio.BeginFrame(frame)||!files.BeginFrame(frame))return Fail("begin output frame failed");
@@ -292,12 +292,12 @@ bool RollbackDriver::RunFrame(bool render){
     }
     if(decision.predictedMask)++predicted;
 #ifdef TH_MULTIPLAYER_FIXTURES
-    const auto update_start=emscripten_get_now();
+    const auto update_start=monotonic_ms();
 #endif
     const bool updated=a.update();
     if(!updated||runtime.capture_failed)return FailNativeUpdate(frame,updated);
 #ifdef TH_MULTIPLAYER_FIXTURES
-    diagnostic_update_ms+=emscripten_get_now()-update_start;
+    diagnostic_update_ms+=monotonic_ms()-update_start;
 #endif
 #if defined(TH_MULTIPLAYER_FIXTURES) || defined(TH_MULTIPLAYER_RESOURCE_TRACE)
     diagnostic::Event("frame.after_update");
@@ -305,11 +305,11 @@ bool RollbackDriver::RunFrame(bool render){
     if(generation_transition_pending&&a.supervisor.state.target==i32(th08::Scene::Game))generation_transition_pending=false;
     if(!render)return true;
 #ifdef TH_MULTIPLAYER_FIXTURES
-    const auto draw_start=emscripten_get_now();
+    const auto draw_start=monotonic_ms();
 #endif
     const bool drawn=a.draw();
 #ifdef TH_MULTIPLAYER_FIXTURES
-    diagnostic_draw_ms+=emscripten_get_now()-draw_start;
+    diagnostic_draw_ms+=monotonic_ms()-draw_start;
 #endif
     return drawn&&FinishFrame();
 }
@@ -351,14 +351,14 @@ bool RollbackDriver::Correct(double callback_start_ms){
     if(requested==Netplay::INVALID_FRAME&&!net.Correcting())return true;
     if(!bound||!world||!textures)return Fail("correction requested without rollback storage");
 #ifdef TH_MULTIPLAYER_FIXTURES
-    const auto slice_start=emscripten_get_now();
-    const auto record_cost=[&](){const auto ms=emscripten_get_now()-slice_start;
+    const auto slice_start=monotonic_ms();
+    const auto record_cost=[&](){const auto ms=monotonic_ms()-slice_start;
         diagnostic_correction_ms+=ms;diagnostic_correction_max_ms=std::max(diagnostic_correction_max_ms,ms);};
 #endif
     if(requested!=Netplay::INVALID_FRAME){
         const auto first=world->CheckpointStart(requested);
 #ifdef TH_MULTIPLAYER_FIXTURES
-        const auto restore_start=emscripten_get_now();
+        const auto restore_start=monotonic_ms();
 #endif
         // Packets arriving between slices can invalidate an already replayed
         // prefix. Rewind it again while retaining the original live frontier.
@@ -367,7 +367,7 @@ bool RollbackDriver::Correct(double callback_start_ms){
            !world->UndoTo(first)||!textures->UndoTo(first)||!audio.DiscardFrom(first)||!files.DiscardFrom(first))
             return Fail("rollback restore failed");
 #ifdef TH_MULTIPLAYER_FIXTURES
-        diagnostic_restore_ms+=emscripten_get_now()-restore_start;
+        diagnostic_restore_ms+=monotonic_ms()-restore_start;
 #endif
         correction_last_visual_suppressed=false;corrected_present_pending=false;
         runtime.correction_present_suppressed=true;correcting=true;++corrections;
@@ -390,7 +390,7 @@ bool RollbackDriver::Correct(double callback_start_ms){
         // are closed before yielding. Native rAF supplies the timestamp taken
         // before its network Pump; synchronous reconciliation remains atomic.
         if(callback_start_ms>=0&&net.NextFrame()<end&&world->CanAdvance()&&
-           emscripten_get_now()-callback_start_ms>=8.){
+           monotonic_ms()-callback_start_ms>=8.){
             callback_yielded=true;++correction_yields;
 #ifdef TH_MULTIPLAYER_FIXTURES
             record_cost();
@@ -487,7 +487,7 @@ bool RollbackDriver::RunSpectatorPlayback(double callback_start_ms){
 #endif
         rendered_input=true;return true;
     };
-    const auto should_yield=[&](){return callback_start_ms>=0&&emscripten_get_now()-callback_start_ms>=8.;};
+    const auto should_yield=[&](){return callback_start_ms>=0&&monotonic_ms()-callback_start_ms>=8.;};
     const bool catching_up=playback.FastForwarding();
     const auto step_budget=catching_up?32u:1u;
     if(!playback.Step(restore,tick,should_yield,step_budget)||playback.Failed()){
@@ -512,7 +512,7 @@ bool RollbackDriver::Step(bool render,double callback_start_ms){
     // Resource transitions remain confirmed. Once outside the combat graph,
     // do not let waiting for one UI frame stop the next physical input slot.
     net.SetCapturePhase(initialized&&!generation_transition_pending&&
-        (!Stable()||!net.AllowsRollback()),u64(emscripten_get_now()*1000.));
+        (!Stable()||!net.AllowsRollback()),u64(monotonic_ms()*1000.));
     if(!network.PumpForCapture(Stable())){FailNetwork("network channel failed");FlushInputs();return false;}
     // Only the already initialized live frontier may keep Pump's ordinary
     // tail until the once-only capture below. Every startup/readiness/loading

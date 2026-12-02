@@ -1,7 +1,7 @@
 // Generated from purple shared tools (MIT), following TH15.
-static_assert(offsetof(BulletState,position)==0xd44 && offsetof(BulletState,sprites)+offsetof(BulletTemplate,hitbox)==0xd34);
-static_assert(offsetof(BulletState,since_fired)+offsetof(Timer,current)==0xd88);
-static_assert(offsetof(LaserState,position)==0x548 && offsetof(LaserState,in_use)==0x584 && offsetof(LaserState,timer)+offsetof(Timer,current)==0x590 && offsetof(LaserState,state)==0x598);
+static_assert(sizeof(void*)!=4||offsetof(BulletState,position)==0xd44 && offsetof(BulletState,sprites)+offsetof(BulletTemplate,hitbox)==0xd34);
+static_assert(sizeof(void*)!=4||offsetof(BulletState,since_fired)+offsetof(Timer,current)==0xd88);
+static_assert(sizeof(void*)!=4||offsetof(LaserState,position)==0x548 && offsetof(LaserState,in_use)==0x584 && offsetof(LaserState,timer)+offsetof(Timer,current)==0x590 && offsetof(LaserState,state)==0x598);
     void RenderBtHitbox(ImDrawList* p, BrowserRuntime& runtime)
     {
         // show bullet hitbox

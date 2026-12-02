@@ -2,7 +2,11 @@
 #include "NetplayRuntime.hpp"
 #include "InputGapPacing.hpp"
 #include "../game/Types.hpp"
+#ifdef TH08_NATIVE_ROOM
+#include <eagler/netplay/NativeStagePeerTransport.hpp>
+#else
 #include <eagler/netplay/BrowserPeerTransport.hpp>
+#endif
 #include <eagler/netplay/SessionChannel.hpp>
 #include <eagler/netplay/AdonisConnection.hpp>
 #include <eagler/netplay/AdonisSpectatorTiming.hpp>
@@ -57,11 +61,19 @@ public:
     // Wall-clock pacing only; consume only when no already-due tick is pending.
     double PacedElapsedSeconds(double);
     std::size_t Buffered()const{return transport.BufferedAmount();}
-    std::size_t BufferedInput()const{return transport.BufferedInputAmount();}
-    std::size_t BufferedControl()const{return transport.BufferedControlAmount();}
+    std::size_t BufferedInput()const;
+    std::size_t BufferedControl()const;
+    void ShareSpectatorReplay(const std::vector<u8>& bytes){transport.ShareSpectatorReplay(bytes.data(),bytes.size(),true);}
+#ifdef TH08_NATIVE_ROOM
+    bool TakeSpectatorReplay(std::vector<u8>& bytes){return transport.TakeSpectatorReplay(bytes);}
+#endif
 private:
     NetplayRuntime& net;
+#ifdef TH08_NATIVE_ROOM
+    Netplay::NativeStagePeerTransport transport{"th08"};
+#else
     Netplay::BrowserPeerTransport transport;
+#endif
     Netplay::AdonisConnection calibration{transport};
     Netplay::SessionChannel channel;
     Netplay::SessionConfig retired_config{};
