@@ -15377,7 +15377,19 @@ void NativeDisplayCtx::external(U entry) {
         store<4>(0xa74c08, random.cursor()); break;
     }
     case 0x656c70: {
-        if (seat_focus_override >= 0) reg[0] = (a(0) == seat_focus_binding && seat_focus_override > 0) ? 1u : 0u;
+        if (seat_held_override >= 0) {
+            static constexpr std::array<U, 9> kSeatMasks{1u, 2u, 4u, 8u, 16u, 32u, 64u, 256u, 512u};
+            const U key = a(0);
+            const U held = static_cast<U>(seat_held_override);
+            U pressed = 0;
+            for (std::size_t i = 0; i < kSeatMasks.size(); ++i) {
+                if (seat_bindings[i] == key && (held & kSeatMasks[i]) != 0u) {
+                    pressed = 1u;
+                    break;
+                }
+            }
+            reg[0] = pressed;
+        }
         else if (host_platform) reg[0] = host_platform->invoke({static_cast<MenuSceneApi>(0x656c70), {a(0)}, {}, {}}).eax;
         else reg[0] = 0;
         break;

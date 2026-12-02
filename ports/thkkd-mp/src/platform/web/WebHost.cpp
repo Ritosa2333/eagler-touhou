@@ -344,7 +344,7 @@ void WebHost::draw_player_layer(unsigned entry) {
         }
     };
 
-    native_ctx_.seat_focus_binding = world_.savedata.bindings[6];
+    native_ctx_.seat_bindings = world_.savedata.bindings;
     const bool has_local_seat = local_seat < state.config.count && !state.seats[local_seat].ghost;
     const double local_px = has_local_seat ? MotionTracker::read_f64(state.seats[local_seat].player.data.data() + 0x90) : 0.0;
     const double local_py = has_local_seat ? MotionTracker::read_f64(state.seats[local_seat].player.data.data() + 0x98) : 0.0;
@@ -359,7 +359,7 @@ void WebHost::draw_player_layer(unsigned entry) {
         native_ctx_.z = z; native_ctx_.s = s; native_ctx_.o = o; native_ctx_.c = c; native_ctx_.p = p;
         apply_seat(index);
         drawing_seat_ = index;
-        native_ctx_.seat_focus_override = (seat.held & multiplayer::Focus) ? 1 : 0;
+        native_ctx_.seat_held_override = seat.ghost ? 0 : static_cast<int>(seat.held);
         float seat_alpha = 1.0f;
         if (seat.ghost) {
             seat_alpha = 0.22f;
@@ -390,7 +390,7 @@ void WebHost::draw_player_layer(unsigned entry) {
     native_ctx_.control = saved_ctrl;
     native_ctx_.fstatus = saved_fst;
     native_ctx_.z = z; native_ctx_.s = s; native_ctx_.o = o; native_ctx_.c = c; native_ctx_.p = p;
-    native_ctx_.seat_focus_override = -1;
+    native_ctx_.seat_held_override = -1;
     drawing_seat_ = 0xffffffffu;
     render_queue.seat_alpha = old_seat_alpha;
 }
@@ -427,16 +427,16 @@ void WebHost::draw_scene(U entry) {
         switch (entry) {
         case 0x611db0u: native_display_611db0(native_ctx_); break;
         case 0x6128f0u: native_display_6128f0(native_ctx_); break;
-        case 0x618c30u: native_display_618c30(native_ctx_); break;
+        case 0x618c30u: if (multiplayer_state) draw_player_layer(entry); else native_display_618c30(native_ctx_); break;
         case 0x61d0f0u: native_draw_items(native_ctx_, world_, render_queue, motion_, false); break;
         case 0x619b80u: native_display_619b80(native_ctx_); break;
-        case 0x65cd00u: native_display_65cd00(native_ctx_); break;
-        case 0x619a80u: native_display_619a80(native_ctx_); break;
+        case 0x65cd00u: if (multiplayer_state) draw_player_layer(entry); else native_display_65cd00(native_ctx_); break;
+        case 0x619a80u: if (multiplayer_state) draw_player_layer(entry); else native_display_619a80(native_ctx_); break;
         case 0x61d450u: native_draw_bullets_smooth(native_ctx_, world_, render_queue, motion_, false); break;
         case 0x612480u: native_display_612480(native_ctx_); break;
         case 0x644bb0u: if (world_.fire.fire_lock != 0u) native_display_644bb0(native_ctx_); break;
         case 0x613560u: native_display_613560(native_ctx_); break;
-        case 0x65cc50u: native_display_65cc50(native_ctx_); break;
+        case 0x65cc50u: if (multiplayer_state) draw_player_layer(entry); else native_display_65cc50(native_ctx_); break;
         case 0x613250u: native_display_613250(native_ctx_); break;
         case 0x61d180u: native_display_61d180(native_ctx_); break;
         case 0x611ff0u: native_display_611ff0(native_ctx_); break;
@@ -725,6 +725,7 @@ MenuScenePlatformResult WebHost::invoke(const MenuSceneRequest& r, MenuReplayFor
         break;
     }
     case 0x438f70: break;
+    case 0x656c70: out.eax = U(input_count(arg(0))); break;
     default:
         if (api >= 0x600000 && api < 0x690000) draw_scene(api);
         else out.eax = browser(r);

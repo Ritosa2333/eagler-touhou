@@ -61,8 +61,8 @@ struct NativeDisplayCtx {
     void* enemy_motion_user = nullptr;
     void (*seat_layer_cb)(void*, std::uint32_t) = nullptr;
     void* seat_layer_user = nullptr;
-    int seat_focus_override = -1;
-    U seat_focus_binding = 0;
+    int seat_held_override = -1;
+    std::array<U, 9> seat_bindings{};
 
     static constexpr std::uint8_t kProjectileStyles[33]{
         0,1,14,14,14,14,14,14,14,14,14,14,14,2,14,14,14,

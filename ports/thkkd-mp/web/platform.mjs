@@ -283,7 +283,7 @@ export class Platform {
       if (media.audio) {
         media.failure = { state: error.name === 'NotAllowedError' ? 'blocked' : 'error', error: String(error) };
         this.emit('audio-health', this.audioHealth());
-      } else {
+      } else if (error?.name !== 'AbortError' && error?.name !== 'NotAllowedError' && media.video?.getAttribute('src')) {
         this.emit('error', { error: '视频播放失败：' + error.message });
       }
     });
