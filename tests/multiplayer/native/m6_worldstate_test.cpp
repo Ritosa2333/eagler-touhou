@@ -767,6 +767,19 @@ TEST(scene_digest_mutation_controls) {
         ++app.run->scenery->script.state.instruction_offset;
         CHECK(capture().digest_core()!=initial.digest_core());
     }
+
+    app.run->open_dialog(0);
+    CHECK(app.run->dialog_active());
+    auto dialogue = app.run->capture_dialog();
+    const auto original = capture();
+    dialogue.player.state.bubble_width = 84.f;
+    dialogue.player.cursor_offset += 4;
+    app.run->restore_dialog(dialogue);
+    CHECK_EQ(capture().digest_core(), original.digest_core());
+    CHECK(capture().digest() != original.digest());
+    ++dialogue.player.cursor_index;
+    app.run->restore_dialog(dialogue);
+    CHECK(capture().digest_core() != original.digest_core());
 }
 
 TEST(anm_draw_layers_restore_and_digest) {
@@ -1316,6 +1329,22 @@ TEST(history_remote_menu_edges) {
         CHECK(app.update(menu,false));CHECK(app.commit(60));
     }
     CHECK(!app.pause->active());
+    const auto advance = [&](u32 buttons) {
+        inputs[2].buttons = buttons;
+        menu = InputLanes::AdvanceHistory(app.run->battle, inputs.data(), inputs.size());
+        return app.update(menu, false) && app.commit(60) && app.present();
+    };
+    app.run->battle.seat_huds[0].bombs = 0;
+    CHECK(advance(InputLanes::Pause));
+    for (int i = 0; i < 12; ++i) CHECK(advance(0));
+    CHECK_EQ(app.pause->state.phase, 6);
+    CHECK(advance(InputLanes::Restart));
+    for (int i = 0; i < 35 && app.run; ++i) CHECK(advance(0));
+    CHECK(app.run != nullptr);
+    if (app.run) {
+        CHECK_EQ(app.run->battle.seat_huds[0].bombs, 2);
+        CHECK(!app.pause->active());
+    }
     session.Stop();
 }
 
@@ -1338,13 +1367,16 @@ TEST(network_pause_restart_and_terminal_save) {
         CHECK(app.update(session.MenuInput(),false));CHECK(app.commit(60.f));
         session.OnFrameSimulated();CHECK(app.present());++frame;
     };
+    for (int i = 0; i < 240; ++i) tick(1);
     tick(InputLanes::Pause);
     CHECK(app.pause->active());
     for(int i=0;i<12;++i)tick(0);
     CHECK_EQ(app.pause->state.phase,6);
     app.run->battle.seat_huds[0].bombs=0;
+    session.SetAudit(true);
     tick(InputLanes::Restart);
     for(int i=0;i<35;++i)tick(0);
+    CHECK(session.TakeAuditJson().find("\"frame\":" + std::to_string(frame - 1) + ",") != std::string::npos);
     CHECK_EQ(app.progress.stage,1);CHECK(!app.pause->active());
     CHECK_EQ(app.run->battle.seat_huds[0].bombs,2);
     CHECK_EQ(app.run->battle.seat_huds[1].bombs,2);

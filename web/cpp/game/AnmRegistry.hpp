@@ -77,6 +77,10 @@ public:
         static const std::vector<AnmVm*> empty;
         return index < layers.size() ? layers[index] : empty;
     }
+    void clear_draw_layers() noexcept {
+        for (auto& layer : layers)
+            layer.clear();
+    }
     u32 count() const noexcept { return active_count; }
     u32 handle(const AnmVm&) const noexcept;
     u32 slot(const AnmVm&) const noexcept;

@@ -14,7 +14,7 @@ namespace th13::multiplayer {
 class ReplayArchive {
 public:
     static constexpr std::uint32_t Magic = 0x4d333154u;
-    static constexpr std::uint32_t Version = 4, LegacyVersion = 1;
+    static constexpr std::uint32_t Version = 5, LegacyVersion = 1;
     static constexpr std::uint32_t MaxFrames = Netplay::InputReplay::MaxFrames;
     static constexpr std::uint32_t MaxChapters = 64;
 
@@ -40,6 +40,7 @@ public:
     bool UsesLegacyStagePositions() const { return version_ == LegacyVersion; }
     bool UsesLegacyBossMitigation() const { return version_ <= 2; }
     bool UsesLegacyPickupRewards() const { return version_ <= 3; }
+    bool UsesLegacyEclTargeting() const { return version_ <= 4; }
 
     const Netplay::InputReplay::Frame* FrameAt(std::uint32_t frame) const;
     std::uint32_t ChapterCount() const { return info_.chapterCount; }
