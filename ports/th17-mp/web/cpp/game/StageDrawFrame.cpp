@@ -2,7 +2,15 @@
 namespace th17 {
 using namespace touhou::graphics;
 StageDrawFrame::StageDrawFrame(FrameScheduler& f,StageScene& s,StageDrawState& st,AnmManager& a,AnmRenderer& r,ZunGraphics& g,ScreenViews& v,StageDrawServices& h):scheduler(f),scene(s),state(st),animations(a),renderer(r),graphics(g),views(v),services(h),viewport(v.view(DrawCamera::Playfield).viewport){
-    for(u32 i=0;i<callbacks.size();i++){auto& c=callbacks[i];c.owner=this;c.enabled=true;c.run=i?[](void* p)->i32{return static_cast<StageDrawFrame*>(p)->draw(1)?1:5;}:[](void* p)->i32{return static_cast<StageDrawFrame*>(p)->draw(0)?1:5;};if(scheduler.add(c,FramePass::Draw,i?6:3)<0)fail("Background draw registration failed");}
+    callbacks[0].run = [](void* owner) -> i32 { return static_cast<StageDrawFrame*>(owner)->draw(0) ? 1 : 5; };
+    callbacks[1].run = [](void* owner) -> i32 { return static_cast<StageDrawFrame*>(owner)->draw(1) ? 1 : 5; };
+    for (u32 i = 0; i < callbacks.size(); ++i) {
+        auto& callback = callbacks[i];
+        callback.owner = this;
+        callback.enabled = true;
+        if (scheduler.add(callback, FramePass::Draw, i == 0 ? 3 : 6) < 0)
+            fail("Background draw registration failed");
+    }
 }
 StageDrawFrame::~StageDrawFrame(){for(auto& c:callbacks)scheduler.remove(c);}
 bool StageDrawFrame::fail(const std::string& message){if(error.empty())error=message;return false;}

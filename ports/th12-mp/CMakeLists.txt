@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 project(th12_multiplayer_runtime LANGUAGES CXX)
 
-option(TH12_BUILD_SDL_HOST "Build the shared SDL3 / GLES 3 platform library" OFF)
+option(TH12_BUILD_SDL_HOST "Build the shared SDL3 / GLES 3 platform library" ${EAGLER_BUILD_SDL_HOST})
 set(TH12_MULTIPLAYER ON)
 if(TH12_BUILD_SDL_HOST)
   enable_language(C)

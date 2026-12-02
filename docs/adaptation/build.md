@@ -126,6 +126,21 @@ node launcher/scripts/prepare-native-runtime.mjs verify PACKAGES/GENERATION/wind
 
 成员入口或文件内容改变会产生新集合，已验证参照可提供共同的房间版本；既有输出目录按内容及来源校验并复用。候选集合通过实际联机与录像验收后交付。宿主核对产品、编译目标、实际模块和本机文件，也检查计时输出是否指向这些输入。旧录像按其录制构建准入。[游戏入口验收](../../archive/native-platform-audit-20261130/README.md#原生准备流程接入) | [兼容参照验收](../../archive/native-platform-audit-20261130/README.md#th09-兼容版本分离)
 
+## 原生目标与数据布局
+
+TH12、TH12-MP、TH17 和 TH17-MP 的源码目录共用[原生架构预设](../../common/cmake/NativePresets.json)。安装 CMake 3.27 或更新版本与目标平台的依赖后，在作品目录运行：
+
+```sh
+cmake --preset native
+cmake --build --preset native
+```
+
+`native` 使用当前工具链。Linux 预设为 `linux-x86`、`linux-x64`、`linux-armhf`、`linux-arm64`，使用对应的 GNU 编译器。Windows 预设为 `windows-x86`、`windows-x64`、`windows-arm64`，使用 Visual Studio 2022。每个作品与架构有独立的构建目录 `artifacts/native/<作品>/<预设>`。交叉编译时使用目标架构的依赖，可传入 `CMAKE_SYSROOT`、`CMAKE_PREFIX_PATH` 和 `CMAKE_CROSSCOMPILING_EMULATOR`。CTest 在构建目录运行，Visual Studio 构建使用 `-C Release`。
+
+TH17 和 TH17-MP 分别构建桌面程序 `th17`、`th17-mp`，使用 SDL3、SDL3_ttf 和 GLES3。TH12 系列启用已有 SDL3/FreeType 宿主。两个多人版均通过原生房间服务与 WebRTC 接入联机，支持已安装的 LibDataChannel 或通过 `TH12_LIBDATACHANNEL_SOURCE`、`TH17_LIBDATACHANNEL_SOURCE` 指定源码。原生安装、资源和设备接入见[原生多平台架构](../architecture/native-platforms.md)。TH17 两版可用 `-DEAGLER_BUILD_SDL_HOST=OFF` 独立构建核心及测试，TH12 两版使用 `-DTH12_BUILD_SDL_HOST=OFF`。
+
+两版 TH17 共用录像布局测试，写入标准舞台头并验证随机种子、关卡号和输入状态。原作文件、录像和网络包使用定宽字段与明确的字节偏移。运行时地址随宿主指针宽度变化。Web 继续使用各作 wasm32 构建入口。可用 `node common/tools/cp932.mjs <数据目录>/fonts/cp932.bin` 从与 Web 打包相同的生成器准备字表。
+
 ## 逐项检查
 
 | 编号 | 操作 | 通过时应看到 |

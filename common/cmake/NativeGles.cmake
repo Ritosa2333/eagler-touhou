@@ -8,7 +8,7 @@ function(eagler_link_native_gles target prefix)
         eagler_native_architecture(architecture)
         find_path(${prefix}_INCLUDE GLES3/gl3.h
             HINTS "${${prefix}_ROOT}/include" NO_DEFAULT_PATH REQUIRED)
-        find_library(${prefix}_LIBRARY NAMES GLESv3 GLESv2
+        find_library(${prefix}_LIBRARY NAMES GLESv3 GLESv2 libGLESv2
             HINTS "${${prefix}_ROOT}/lib/${architecture}" "${${prefix}_ROOT}/lib"
             NO_DEFAULT_PATH REQUIRED)
     endif()
