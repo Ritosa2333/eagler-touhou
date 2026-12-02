@@ -25,11 +25,13 @@
 #include "../game/Th14MusicFade.hpp"
 #include <cmath>
 #include <algorithm>
+#include <eagler/audio/SdlStreamLock.hpp>
 #if PORT_TITLE == 14
 #include "Th14MusicStream.hpp"
 #endif
 namespace th11::sdl {
 namespace {
+using MixerLock=eagler::audio::SdlStreamLock;
 u32 word(const u8* p){u32 v;std::memcpy(&v,p,4);return v;}
 u16 short_word(const u8* p){u16 v;std::memcpy(&v,p,2);return v;}
 float volume(i32 db){return std::pow(10.f,float(db)/2000.f);}
@@ -121,7 +123,36 @@ struct AudioDevice::Impl {
     Th14MusicFade music_fade;
     std::array<bool,sound_voice_count> paused_sounds{};bool sounds_paused=false;
 #endif
-    ~Impl(){music.reset();saved_music.reset();for(auto& sound:sounds)sound.reset();if(stream)SDL_DestroyAudioStream(stream);if(engine_ready)ma_engine_uninit(&engine);}
+#ifndef __EMSCRIPTEN__
+    u32 pcm_chunks=0,pcm_frames=0,pcm_error=0;
+    bool mix(float* pcm,u32 frames){
+        ma_uint64 read=0;
+        if(!ready||!pcm||ma_engine_read_pcm_frames(&engine,pcm,frames,&read)!=MA_SUCCESS||read!=frames)return false;
+        for(u32 n=0;n<frames*2;++n)pcm[n]=std::clamp(pcm[n],-1.f,1.f);
+        return true;
+    }
+    static void SDLCALL fill(void* userdata,SDL_AudioStream* stream,int additional,int){
+        auto& mixer=*static_cast<Impl*>(userdata);
+        if(mixer.suspended)return;
+        i32 remaining=additional/8+(additional%8!=0);
+        while(remaining>0){
+            const i32 frames=std::min(remaining,1024);float pcm[2048]{};
+            if(!mixer.mix(pcm,frames)){mixer.pcm_error=1;return;}
+            if(!SDL_PutAudioStreamData(stream,pcm,frames*8)){mixer.pcm_error=2;return;}
+            ++mixer.pcm_chunks;mixer.pcm_frames+=frames;remaining-=frames;
+        }
+    }
+#endif
+    ~Impl(){
+#ifndef __EMSCRIPTEN__
+        if(stream)SDL_DestroyAudioStream(stream);
+#endif
+        music.reset();saved_music.reset();for(auto& sound:sounds)sound.reset();
+#ifdef __EMSCRIPTEN__
+        if(stream)SDL_DestroyAudioStream(stream);
+#endif
+        if(engine_ready)ma_engine_uninit(&engine);
+    }
     bool attach(Voice& v){
         ma_uint32 flags=MA_SOUND_FLAG_NO_SPATIALIZATION;
 #if PORT_TITLE == 14
@@ -145,7 +176,6 @@ struct AudioDevice::Impl {
         // Retail481ee0 recreates its streaming buffer. Recreate the mixer node
         // as well: ma_sound_seek alone retains already decoded cache frames.
 #ifndef __EMSCRIPTEN__
-        if(subframe&&v.music_stream->prepare_subframe()!=MA_SUCCESS)return false;
         if(v.attached){ma_sound_stop(&v.sound);ma_sound_uninit(&v.sound);v.attached=false;}
         if(!subframe&&ma_data_source_seek_to_pcm_frame(&v.music_stream->base,frame)!=MA_SUCCESS)return false;
 #else
@@ -189,7 +219,14 @@ bool AudioDevice::initialize(GameResources& resources){
 #if PORT_TITLE == 14
     for(auto& voice:a.sounds)if(voice)voice->balance.output_gain=&launcher_effect_gain;
 #endif
-    if(!resources.read("thbgm.fmt",a.formats)){error="Missing TH11 music layout";return false;}SDL_ResumeAudioStreamDevice(a.stream);a.ready=true;error.clear();return true;
+    if(!resources.read("thbgm.fmt",a.formats)){error="Missing TH11 music layout";return false;}
+#ifndef __EMSCRIPTEN__
+    if(!SDL_SetAudioStreamGetCallback(a.stream,Impl::fill,&a)){error=SDL_GetError();return false;}
+    a.ready=true;SDL_ResumeAudioStreamDevice(a.stream);
+#else
+    SDL_ResumeAudioStreamDevice(a.stream);a.ready=true;
+#endif
+    error.clear();return true;
 }
 #if PORT_TITLE == 14
 bool AudioDevice::initialize_device(){
@@ -234,13 +271,25 @@ bool AudioDevice::adopt_prepared(AudioDevice& prepared){
     if(!initialize_device())return false;
     // The heap-resident engine and its voice nodes keep their addresses.
     // Only Main's stream crosses into the completed private owner.
-    auto& next=*prepared.impl;next.stream=impl->stream;impl->stream=nullptr;
+    auto& next=*prepared.impl;
+#ifndef __EMSCRIPTEN__
+    // Pause outside the stream lock before rebinding its stable mixer owner.
+    if(!SDL_PauseAudioStreamDevice(impl->stream)||
+       !SDL_SetAudioStreamGetCallback(impl->stream,Impl::fill,&next)){error=SDL_GetError();return false;}
+#endif
+    next.stream=impl->stream;impl->stream=nullptr;
     next.suspended=impl->suspended;next.suspend_started=impl->suspend_started;next.suspended_time=impl->suspended_time;
     impl.swap(prepared.impl);
     for(auto& voice:impl->sounds)if(voice)voice->balance.output_gain=&launcher_effect_gain;
     std::copy(std::begin(prepared.effects.buffers),std::end(prepared.effects.buffers),std::begin(effects.buffers));
+#ifndef __EMSCRIPTEN__
+    impl->ready=true;
     if(!impl->suspended)SDL_ResumeAudioStreamDevice(impl->stream);
-    impl->ready=true;error.clear();return true;
+#else
+    if(!impl->suspended)SDL_ResumeAudioStreamDevice(impl->stream);
+    impl->ready=true;
+#endif
+    error.clear();return true;
 }
 #endif
 #if PORT_TITLE == 14
@@ -252,16 +301,16 @@ bool AudioDevice::consume_initial_music_request(bool native_direct_sound){
         ++a.initial_request_calls;
         if(request.command==3||request.command==4){
             if(!a.music)return Result::Done;
-            if(!request.progress){ma_sound_stop(&a.music->sound);return Result::Advance;}
+            if(!request.progress){const MixerLock lock(a.stream);ma_sound_stop(&a.music->sound);return Result::Advance;}
             // This backend has no Win32 music-thread handle. Preserve the
-            // original no-handle stop phase; device streaming stays on Main.
+            // original no-handle stop phase; the device remains open.
             return Result::Done;
         }
         if(request.command!=1||request.argument>=2||request.progress){error="Unsupported initial music request";return Result::Failed;}
         const u32 slot=request.argument;
         // 46de40 retains an existing identical slot. With bit10 clear the
         // original stores its filename but does not read the PCM file.
-        if(native_direct_sound){a.music.reset();a.track=-1;a.music_paused=false;a.music_fade={};}
+        if(native_direct_sound){const MixerLock lock(a.stream);a.music.reset();a.track=-1;a.music_paused=false;a.music_fade={};}
         if(a.preloaded_music[slot]&&a.preloaded_names[slot]==request.file)return Result::Done;
         a.preloaded_names[slot]=request.file;++a.preload_calls;
         if(!native_direct_sound||!music_enabled)return Result::Done;
@@ -293,7 +342,7 @@ bool AudioDevice::consume_initial_music_request(bool native_direct_sound){
 }
 #endif
 bool AudioDevice::music(i32 track){
-    auto& a=*impl;if(!a.ready)return false;if(track<0){if(a.music)ma_sound_stop(&a.music->sound);a.track=-1;return true;}
+    auto& a=*impl;if(!a.ready)return false;if(track<0){const MixerLock lock(a.stream);if(a.music)ma_sound_stop(&a.music->sound);a.track=-1;return true;}
     const char* stem=nullptr;for(const auto& t:music_tracks)if(t.cue==track){stem=t.file;break;}if(!stem){error="Unknown TH11 music cue";return false;}
     const auto filename=std::string(stem)+".wav";const u8* format=nullptr;
     for(u32 n=0;n+52<=a.formats.size();n+=52)if(std::strncmp(reinterpret_cast<const char*>(a.formats.data()+n),filename.c_str(),16)==0){format=a.formats.data()+n;break;}
@@ -311,7 +360,7 @@ bool AudioDevice::music(i32 track){
         return true;
     }
 #endif
-    if(a.track==track&&a.music){a.fade=0;a.music_paused=false;
+    if(a.track==track&&a.music){const MixerLock lock(a.stream);a.fade=0;a.music_paused=false;
 #if PORT_TITLE == 14
         a.music_fade={};
 #endif
@@ -345,6 +394,7 @@ bool AudioDevice::music(i32 track){
     next->time.rate=rate;next->time.total=total;next->time.intro=intro;
     next->time.channels=channels;next->time.bits=short_word(format+46);
 #endif
+    const MixerLock lock(a.stream);
     if(!a.attach(*next)){error="Unable to attach music voice";return false;}ma_sound_set_looping(&next->sound,MA_TRUE);
     a.music=std::move(next);a.track=track;a.fade=0;a.music_paused=false;
 #if PORT_TITLE == 14
@@ -358,7 +408,7 @@ bool AudioDevice::music(i32 track){
 }
 i32 AudioDevice::current_music()const noexcept{return impl->track;}
 bool AudioDevice::music_file(const char* name){std::string file=name?name:"";const auto slash=file.find_last_of("/\\");if(slash!=std::string::npos)file.erase(0,slash+1);const auto dot=file.find_last_of('.');if(dot!=std::string::npos)file.erase(dot);for(const auto& track:music_tracks)if(file==track.file)return music(track.cue);error="Unknown music filename: "+file;return false;}
-void AudioDevice::fade_music(i32 frames){auto& a=*impl;
+void AudioDevice::fade_music(i32 frames){auto& a=*impl;const MixerLock lock(a.stream);
 #if PORT_TITLE == 14
     a.music_fade.begin(std::max(0,frames));
 #else
@@ -366,7 +416,7 @@ void AudioDevice::fade_music(i32 frames){auto& a=*impl;
 #endif
 }
 #if PORT_TITLE == 14
-void AudioDevice::pause_sounds(bool paused){auto& a=*impl;if(a.sounds_paused==paused)return;a.sounds_paused=paused;
+void AudioDevice::pause_sounds(bool paused){auto& a=*impl;const MixerLock lock(a.stream);if(a.sounds_paused==paused)return;a.sounds_paused=paused;
     if(paused){
         // Retail4373b0 clears only the queue sentinel, preserving its metadata.
         effects.state.indices[0]=-1;
@@ -383,14 +433,14 @@ void AudioDevice::pause_sounds(bool paused){auto& a=*impl;if(a.sounds_paused==pa
 }
 void AudioDevice::discard_paused_sounds(){impl->paused_sounds.fill(false);impl->sounds_paused=false;}
 #endif
-void AudioDevice::pause_music(bool paused){auto& a=*impl;if(!a.music||a.music_paused==paused)return;a.music_paused=paused;
+void AudioDevice::pause_music(bool paused){auto& a=*impl;const MixerLock lock(a.stream);if(!a.music||a.music_paused==paused)return;a.music_paused=paused;
 #if PORT_TITLE == 14
     if(paused)a.music->time.pause_started=a.clock();
     else a.music->time.paused+=a.clock()-a.music->time.pause_started;
 #endif
     if(paused)ma_sound_stop(&a.music->sound);else ma_sound_start(&a.music->sound);}
 bool AudioDevice::save_music(){
-    auto& a=*impl;discard_saved_music();
+    auto& a=*impl;const MixerLock lock(a.stream);discard_saved_music();
 #if PORT_TITLE == 14
     if(!music_enabled&&!a.music){a.saved_track=a.track;a.track=-1;return a.saved_track>=0;}
 #endif
@@ -408,6 +458,19 @@ bool AudioDevice::save_music(){
 }
 bool AudioDevice::restore_music(){
     auto& a=*impl;
+#if PORT_TITLE == 14 && !defined(__EMSCRIPTEN__)
+    if(a.saved_music){
+        const double sample_time=a.saved_position*double(a.saved_music->time.rate);
+        if(sample_time>=0&&sample_time<1&&a.saved_music->music_stream->restore_supported()){
+            // The stopped saved voice leaves the graph before disk/decoder
+            // preparation. The current music can continue on the device.
+            {const MixerLock lock(a.stream);
+                if(a.saved_music->attached){ma_sound_uninit(&a.saved_music->sound);a.saved_music->attached=false;}}
+            if(a.saved_music->music_stream->prepare_subframe()!=MA_SUCCESS){error="Unable to prepare TH14 subframe music";return false;}
+        }
+    }
+#endif
+    const MixerLock lock(a.stream);
 #if PORT_TITLE == 14
     if(!music_enabled&&!a.saved_music&&a.saved_track>=0){
         a.track=a.saved_track;a.saved_track=-1;a.music_paused=false;return true;
@@ -437,8 +500,8 @@ bool AudioDevice::restore_music(){
     refresh_volume();
     return ma_sound_start(&a.music->sound)==MA_SUCCESS;
 }
-void AudioDevice::discard_saved_music(){impl->saved_music.reset();impl->saved_track=-1;}
-void AudioDevice::refresh_volume(){auto& a=*impl;
+void AudioDevice::discard_saved_music(){const MixerLock lock(impl->stream);impl->saved_music.reset();impl->saved_track=-1;}
+void AudioDevice::refresh_volume(){auto& a=*impl;const MixerLock lock(a.stream);
 #if PORT_TITLE == 14
     const i32 base=a.music_fade.volume;
 #else
@@ -453,12 +516,13 @@ void AudioDevice::refresh_volume(){auto& a=*impl;
 }
 #if PORT_TITLE == 14
 void AudioDevice::set_launcher_levels(float music,float effects){
+    const MixerLock lock(impl->stream);
     launcher_music_gain=std::clamp(music,0.f,1.f);
     launcher_effect_gain=std::clamp(effects,0.f,1.f);
     refresh_volume();
 }
 #endif
-void AudioDevice::update(){auto& a=*impl;effects.process();
+void AudioDevice::update(){auto& a=*impl;const MixerLock lock(a.stream);effects.process();
 #if PORT_TITLE == 14
     if(a.music&&!a.music_paused){const u32 action=a.music_fade.tick();if(action==2)ma_sound_stop(&a.music->sound);else if(action==1)refresh_volume();}
 #else
@@ -466,10 +530,15 @@ void AudioDevice::update(){auto& a=*impl;effects.process();
 #endif
 }
 bool AudioDevice::mix(float* pcm,u32 frames){
+#ifndef __EMSCRIPTEN__
+    const MixerLock lock(impl->stream);return impl->mix(pcm,frames);
+#else
     ma_uint64 read=0;if(!impl->ready||!pcm||ma_engine_read_pcm_frames(&impl->engine,pcm,frames,&read)!=MA_SUCCESS||read!=frames)return false;
     for(u32 n=0;n<frames*2;++n)pcm[n]=std::clamp(pcm[n],-1.f,1.f);return true;
+#endif
 }
 void AudioDevice::pump(){
+#ifdef __EMSCRIPTEN__
     auto& a=*impl;if(!a.ready||!a.stream||a.suspended)return;i32 queued=std::max(0,SDL_GetAudioStreamQueued(a.stream))/8;
 #if defined(__EMSCRIPTEN__) && PORT_TITLE == 14
     // Refill every browser frame. Two mixer blocks bridge the SDL callback
@@ -487,29 +556,36 @@ void AudioDevice::pump(){
         ++a.stats[1];a.stats[2]+=1024;
     }
     a.refill=false;
+#endif
 }
 void AudioDevice::suspend(bool paused){auto& a=*impl;
+    {const MixerLock lock(a.stream);
 #if PORT_TITLE == 14
     if(a.suspended!=paused){const double now=double(SDL_GetTicksNS())/1000000000.;if(paused)a.suspend_started=now;else a.suspended_time+=now-a.suspend_started;}
 #endif
-    a.suspended=paused;if(a.stream){if(paused)SDL_PauseAudioStreamDevice(a.stream);else SDL_ResumeAudioStreamDevice(a.stream);}}
-void AudioDevice::sound_stop(u32 n){if(auto* v=impl->voice(n))ma_sound_stop(&v->sound);}
-void AudioDevice::sound_position(u32 n,u32 frame){if(auto* v=impl->voice(n))ma_sound_seek_to_pcm_frame(&v->sound,frame);}
-void AudioDevice::sound_pan(u32 n,i32 value){if(auto* v=impl->voice(n)){
+    a.suspended=paused;}
+    if(a.stream){if(paused)SDL_PauseAudioStreamDevice(a.stream);else SDL_ResumeAudioStreamDevice(a.stream);}}
+void AudioDevice::sound_stop(u32 n){const MixerLock lock(impl->stream);if(auto* v=impl->voice(n))ma_sound_stop(&v->sound);}
+void AudioDevice::sound_position(u32 n,u32 frame){const MixerLock lock(impl->stream);if(auto* v=impl->voice(n))ma_sound_seek_to_pcm_frame(&v->sound,frame);}
+void AudioDevice::sound_pan(u32 n,i32 value){const MixerLock lock(impl->stream);if(auto* v=impl->voice(n)){
 #if PORT_TITLE == 14
     v->balance.pan(value);
 #else
     ma_sound_set_pan_mode(&v->sound,ma_pan_mode_balance);ma_sound_set_pan(&v->sound,value>=0?1.f-std::pow(10.f,-float(value)/2000.f):std::pow(10.f,float(value)/2000.f)-1.f);
 #endif
 }}
-void AudioDevice::sound_volume(u32 n,i32 value){
+void AudioDevice::sound_volume(u32 n,i32 value){const MixerLock lock(impl->stream);
 #if PORT_TITLE == 14
     if(value<-10000||value>0)return;
 #endif
     if(auto* v=impl->voice(n))ma_sound_set_volume(&v->sound,volume(value));
 }
-void AudioDevice::sound_play(u32 n){if(auto* v=impl->voice(n))ma_sound_start(&v->sound);}
-const u32* AudioDevice::statistics()const{auto& a=*impl;a.stats[0]=a.ready;a.stats[4]=a.stream?std::max(0,SDL_GetAudioStreamQueued(a.stream))/8:0;a.stats[5]=u32(a.track);a.stats[6]=
+void AudioDevice::sound_play(u32 n){const MixerLock lock(impl->stream);if(auto* v=impl->voice(n))ma_sound_start(&v->sound);}
+const u32* AudioDevice::statistics()const{auto& a=*impl;const MixerLock lock(a.stream);
+#ifndef __EMSCRIPTEN__
+    a.stats[1]=a.pcm_chunks;a.stats[2]=a.pcm_frames;a.stats[3]=a.pcm_error;
+#endif
+    a.stats[0]=a.ready;a.stats[4]=a.stream?std::max(0,SDL_GetAudioStreamQueued(a.stream))/8:0;a.stats[5]=u32(a.track);a.stats[6]=
 #if PORT_TITLE == 14
     u32(std::max(0,a.music_fade.remaining));
 #else
