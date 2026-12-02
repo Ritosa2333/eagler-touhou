@@ -237,7 +237,7 @@ void Renderer::draw_batch(u32 count,const void* data,u32 stride){
 #if defined(TH_NATIVE_PLATFORM) && defined(PORT_TITLE) && PORT_TITLE == 14
 void Renderer::draw_quads(u32 count,const void* data,u32 stride){
  if(!count)return;
- constexpr u32 capacity=1024;
+ static constexpr u32 capacity=1024;
  static const auto indexTable=[]{
   std::array<std::uint16_t,capacity*6> result{};
   constexpr std::uint16_t order[]={0,1,2,1,2,3};
@@ -907,6 +907,6 @@ int sdl_commit(){return touhou::sdl::current()&&touhou::sdl::current()->commit()
 const char* sdl_error(){return touhou::sdl::current()?touhou::sdl::current()->error():SDL_GetError();}
 int sdl_version(){return SDL_GetVersion();}
 double sdl_ticks(){return double(SDL_GetTicksNS())/1000000.0;}
-__attribute__((export_name("sdl_canvas"))) void sdl_canvas(const char* selector){SDL_SetHint(SDL_HINT_EMSCRIPTEN_CANVAS_SELECTOR,selector);}
-__attribute__((export_name("sdl_pump"))) void sdl_pump(){SDL_Event event;while(SDL_PollEvent(&event)){};}
+EAGLER_WASM_EXPORT("sdl_canvas") void sdl_canvas(const char* selector){SDL_SetHint(SDL_HINT_EMSCRIPTEN_CANVAS_SELECTOR,selector);}
+EAGLER_WASM_EXPORT("sdl_pump") void sdl_pump(){SDL_Event event;while(SDL_PollEvent(&event)){};}
 }
