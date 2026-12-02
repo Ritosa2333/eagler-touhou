@@ -388,14 +388,15 @@ SampledFrame sample_input() {
     return sampled;
 }
 
-bool sample_and_tick(float fps = 60.f, unsigned* simulated = nullptr) {
+bool sample_and_tick(float fps = 60.f, unsigned* simulated = nullptr,
+                     double now_ms = ReplayStageLoaderClock::kUnpaced) {
     if (!app) return false;
     if (mp_room_preview && !multiplayer::session.PumpTerminal(static_cast<std::uint64_t>(emscripten_get_now())))
         return false;
     const SampledFrame sampled = sample_input();
     if (sampled.skip) return true;
     if (simulated) ++*simulated;
-    return app->update(mp_room_preview ? GameInput{} : controls, mp_room_preview ? false : sampled.focus) &&
+    return app->update(mp_room_preview ? GameInput{} : controls, mp_room_preview ? false : sampled.focus, now_ms) &&
            app->commit(fps) && app->present();
 }
 
@@ -777,7 +778,7 @@ bool drive_one_frame(double delta, unsigned source = 0) {
     unsigned executed = 0;
     for (; executed < ticks && ok; executed++) {
         ok = mp_active ? mp_tick(frame_meter.fps, simulated, attempted, rollback)
-                       : sample_and_tick(frame_meter.fps, &attempted);
+                       : sample_and_tick(frame_meter.fps, &attempted, emscripten_get_now());
         if (app->exiting || app->pending_load) {
             ++executed;
             break;
