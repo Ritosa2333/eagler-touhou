@@ -77,6 +77,11 @@ TEST(trance_uses_original_embedded_panels_and_exit_scripts) {
         CHECK_EQ(vm.visual.translation.x, i < 4 ? 320.f : 0.f);
         CHECK_EQ(vm.visual.translation.y, i < 4 ? 240.f : 0.f);
     }
+    const auto* astral_template = animations.script_template(25, 0);
+    CHECK(astral_template);
+    if (!astral_template) return;
+    CHECK_NEAR(overlay.panels[4]->variables.rotation.z,
+               astral_template->variables.rotation.z + astral_template->visual.angular_velocity.z, 1e-6);
     for (int frame = 0; frame < 80; ++frame) {
         CHECK(animations.update());
         CHECK(presentation.sync(battle, 0));
@@ -85,7 +90,7 @@ TEST(trance_uses_original_embedded_panels_and_exit_scripts) {
     CHECK(renderer.draw(*root) != -2);
     renderer.flush();
     CHECK_EQ(graphics.masks, 1u);
-    CHECK(graphics.masked_geometry > 0);
+    CHECK_EQ(graphics.masked_geometry, 0u);
     CHECK(graphics.unmasked_geometry > 0);
     CHECK(!graphics.state.separateAlphaBlend);
     trance_end(session, false);
@@ -94,12 +99,27 @@ TEST(trance_uses_original_embedded_panels_and_exit_scripts) {
         CHECK_EQ(overlay.panels[i]->source_script, i32(i + 7));
     for (int frame = 0; frame < 180; ++frame)
         CHECK(animations.update());
-    bool remains = false;
+    CHECK_EQ(overlay.panels[0]->instruction_offset, -1);
+    CHECK(!overlay.panels[0]->visible);
+    trance_begin(session);
+    CHECK(presentation.sync(battle, 0));
+    graphics.masks = 0;
+    u32 overlays = 0;
     for (u32 i = 0; i < animations.registry.ordered_count(false); ++i) {
         auto* vm = animations.registry.find(animations.registry.ordered_handle(false, i));
-        remains |= vm && bool(vm->geometry.overlay);
+        if (!vm || !vm->geometry.overlay) continue;
+        ++overlays;
+        CHECK(renderer.draw(*vm) != -2);
     }
-    CHECK(!remains);
+    renderer.flush();
+    CHECK_EQ(overlays, 2u);
+    CHECK_EQ(graphics.masks, 2u);
+    presentation.release_stage();
+    CHECK(animations.update());
+    for (u32 i = 0; i < animations.registry.ordered_count(false); ++i) {
+        auto* vm = animations.registry.find(animations.registry.ordered_handle(false, i));
+        CHECK(!vm || !vm->geometry.overlay);
+    }
 }
 }
 int main() { return th13test::run_all("trance overlay"); }
