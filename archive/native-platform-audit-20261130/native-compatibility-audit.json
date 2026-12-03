@@ -37652,5 +37652,81 @@
       "Mixed-platform players",
       "Complete th11 ordinary-to-MP source-history merge"
     ]
+  },
+  "th11SourceJoin": {
+    "sourceHead": "09e237a3357fd410312ec7010781ee863f3b6a83",
+    "ordinaryProjection": "3059c8a47be18bfe106828223874c45b2b71e6df",
+    "multiplayerProjection": "96e763433d2def4d15dc12c247a09478332c3f18",
+    "mergedProjection": "4d5d7d7fcda9555ccbeb280162f6228f4703d9ec",
+    "writeback": "9405dbb42beb79ea31cd554c1ea8a3f8d6fd010c",
+    "reviewedPaths": 31,
+    "conflicts": 10,
+    "normalUniqueCommitsBefore": 3,
+    "normalUniqueCommitsAfter": 0,
+    "changed": [
+      "ports/th11-mp/docs/DEVELOPMENT.md",
+      "ports/th11-mp/portable/check-high-refresh-contract.mjs"
+    ],
+    "runtimeSourceAndBuildFilesUnchanged": true,
+    "qualifiedRuntimeSource": "1464045c30c5a6880277532d2a038fbb0d176b8a",
+    "standardSubtree": {
+      "command": [
+        "git",
+        "subtree",
+        "split",
+        "--prefix=ports/th11-mp",
+        "--quiet",
+        "9405dbb42beb79ea31cd554c1ea8a3f8d6fd010c"
+      ],
+      "split": "4d5d7d7fcda9555ccbeb280162f6228f4703d9ec",
+      "tree": "f748ca71ee877b9b4c1c1af9f29a7c281436fa1e",
+      "treeMatches": true,
+      "mergedAndOriginalSourcesAreAncestors": true
+    },
+    "sourceHistoryCheck": {
+      "deliverySnapshots": [
+        "ports/th16",
+        "ports/th17",
+        "ports/th19"
+      ],
+      "sourceAnchors": 13,
+      "subtrees": {
+        "ports/th01": null,
+        "ports/th02": null,
+        "ports/th03": null,
+        "ports/th04": null,
+        "ports/th05": null,
+        "ports/th05-mp": null,
+        "ports/th12": null,
+        "ports/th12-mp": null,
+        "ports/th128": null,
+        "ports/th128-mp": null,
+        "ports/th13": null,
+        "ports/th13-mp": null,
+        "ports/th14": null,
+        "ports/th14-mp": null,
+        "ports/th15-mp": null,
+        "ports/th17": null,
+        "ports/th17-mp": null,
+        "ports/thsss": null
+      }
+    },
+    "decisions": [
+      "Preserve MP renderer, room options, rollback, spectator, replay and audio diagnostics.",
+      "Native MP excludes practice UI; Web ordinary practice remains separately selectable.",
+      "Move the high-refresh source check to display_frame, preserving MP transaction assertions."
+    ],
+    "validation": [
+      "Old MP high-refresh check reproduced its stale-loop assertion failure.",
+      "Ordinary and MP high-refresh checks pass after receiving the ordinary fix.",
+      "All runtime source and build files match the qualified Windows/Linux replay, device and RTC evidence.",
+      "No new runtime execution in this source-history-only acceptance."
+    ],
+    "evidence": {
+      "path": "native-th11-source-join-evidence.zip",
+      "members": 55,
+      "bytes": 79226,
+      "sha256": "7aa889d54c310ba7b85c7e2964738f984d4fce4c20e814a7798c49425f0d2cd1"
+    }
   }
 }
