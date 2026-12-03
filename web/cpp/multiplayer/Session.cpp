@@ -181,7 +181,7 @@ void Session::Stop(bool keep_terminal_transport) {
     active_ = false;
 }
 
-bool Session::Pump(std::uint64_t now_ms) {
+bool Session::Pump(std::uint64_t now_ms, bool expects_input) {
     if (world_finished_) {
         if (!runtime_.PumpTerminal(now_ms)) return false;
         if (!spectator_finished_) {
@@ -209,7 +209,7 @@ bool Session::Pump(std::uint64_t now_ms) {
         pending_audio_frame_ = 0;
         frame_granted_ = false;
     }
-    if (!runtime_.Pump(simulating_, now_ms)) return false;
+    if (!runtime_.Pump(simulating_, now_ms, expects_input)) return false;
     if (!rollback_pending_ && runtime_.HasRollbackRequest()) rollback_pending_ = true;
     if (rollback_pending_ && simulating_ && !ExecuteRollback()) return false;
     if (simulating_) Commit();
