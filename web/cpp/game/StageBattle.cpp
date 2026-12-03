@@ -2317,7 +2317,7 @@ void StageBattle::on_bomb_key() {
         if (!ok) error_ = "Bomb screen shake registration failed";
     }
     bomb_orbs = {};
-    if (character_ == 3) youmu_bomb_.reset();
+    if (character_ == 3) youmu_bomb_.begin();
     youmu_slash_spawns_.clear();
     bomb_angle_ = -1.5707964f;
     bomb_visual_angle_ = bomb_angle_;
@@ -2411,7 +2411,7 @@ bool StageBattle::retire_final_death_combat() {
     player_state_.respawn_damage.active = false;
     bomb_timer = 0;
     bomb_orbs = {};
-    youmu_bomb_.reset();
+    youmu_bomb_ = {};
     youmu_slash_spawns_.clear();
     fire_clock_.set(-1);
     player_state_.charge_clock.set(0);
@@ -2731,7 +2731,7 @@ bool StageBattle::enable_seats(EclResourceProvider& provider, i32 count, const s
             state.bomb_rotation_speed = 0;
             state.bomb_center_x = 0;
             state.bomb_center_y = 0;
-            state.youmu_bomb.reset();
+            state.youmu_bomb = {};
             state.death_option_rebuild = false;
             state.respawn_damage = {};
             state.respawn_origin = {};
