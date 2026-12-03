@@ -43,6 +43,7 @@ std::vector<u8> ReplayRecorder::stage_snapshot(const SessionState& p, const HudP
     put32(v, 0x24, u32(p.continues));
     put32(v, 0x2c, u32(p.graze));
     put32(v, 0x30, u32(p.selected_spell_id));
+    put32(v, 0x34, u32(p.point_items));
     put32(v, 0x38, u32(p.max_point));
     static constexpr i32 base[] = {5000, 10000, 15000, 20000, 20000, 100000};
     if (p.difficulty >= 0 && p.difficulty < 6) put32(v, 0x3c, u32(base[p.difficulty] * 100));
