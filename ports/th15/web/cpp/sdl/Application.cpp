@@ -1,5 +1,7 @@
 #include "ApplicationState.hpp"
 #include "RuntimePaths.hpp"
+#include "../game/Localization.hpp"
+#include <eagler/io/SdlReadFile.hpp>
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <cstring>
@@ -40,6 +42,14 @@ bool ApplicationState::read(const std::string& name,std::vector<u8>& bytes){
 }
 bool ApplicationState::prepare_platform(){
  if(platform_prepared)return true;
+#if defined(TH_ENABLE_THCRAP)
+ Localization::SetTableReader([](const char* name) {
+  const auto path = paths::asset(std::string("thcrap/th15/localization/") + name);
+  std::vector<u8> bytes;
+  if (!eagler::io::ReadSdlFile(path.c_str(), bytes, 2u * 1024u * 1024u)) bytes.clear();
+  return bytes;
+ });
+#endif
  const auto data_path=paths::archive();
  if(SDL_GetPathInfo(data_path.c_str(),nullptr)){
  // Read directly into the archive owner: SDL_LoadFile plus assign kept two
@@ -128,7 +138,7 @@ bool ApplicationState::initialize(bool device){
  if(!read("musiccmt.txt",bytes)||!comments.open(bytes.data(),bytes.size()))return fail(comments.error);
  scene_effects=std::make_unique<AnmSceneEffects>(animations,environment.game_rng,visual,8);
  display=std::make_unique<SceneDisplay>(scheduler,animations,environment,graphics,renderer,views,captions,0,2);if(!display->initialize())return fail(display->error);
- for(u32 index=0;index<animation_updates.size();index++){auto& callback=animation_updates[index];callback.owner=this;callback.enabled=true;callback.run=index==0?[](void* p)->i32{return static_cast<ApplicationState*>(p)->animations.update(true)?1:5;}:[](void* p)->i32{return static_cast<ApplicationState*>(p)->animations.update(false)?1:5;};if(scheduler.add(callback,FramePass::Update,index==0?9:34)<0)return fail("Application animation callback registration failed");}
+ for(u32 index=0;index<animation_updates.size();index++){auto& callback=animation_updates[index];callback.owner=this;callback.enabled=true;callback.run=index==0?+[](void* p)->i32{return static_cast<ApplicationState*>(p)->animations.update(true)?1:5;}:+[](void* p)->i32{return static_cast<ApplicationState*>(p)->animations.update(false)?1:5;};if(scheduler.add(callback,FramePass::Update,index==0?9:34)<0)return fail("Application animation callback registration failed");}
  camera.direction={0,0,1};camera.up={0,1,0};camera.fov=0.785398185f;
  initialized=true;return begin_title(0);
 }
