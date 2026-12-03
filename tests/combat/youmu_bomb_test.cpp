@@ -49,7 +49,6 @@ int main() {
           "lane table");
 
     YoumuBomb bomb;
-    bomb.reset();
     GameRandom rng(1);
 
     const float exp_y[4] = {194.32656860351562f, 217.71697998046875f, 321.91763305664062f, 224.24783325195312f};
@@ -98,7 +97,7 @@ int main() {
     CHECK(near4(r1.cx, -228.1490936279297f) && near4(r1.cy, 333.83758544921875f), "奇槽 python 字面量");
 
     CHECK(bomb.cover_count(r0.cx, r0.cy, 0.0f) >= 1, "中心被自身覆盖");
-    bomb.reset();
+    bomb = {};
     GameRandom rng2(1);
     int age2 = 0;
     (void)next_spawn(bomb, rng2, &age2);
@@ -121,7 +120,7 @@ int main() {
     CHECK(!bomb.clears_bullet(0.0f, -200.0f, 0.0f), "矩形覆盖但场外 → 不清");
     CHECK(!bomb.clears_bullet(300.0f, 60.0f, 0.0f), "场内未覆盖 → 不清（非全屏）");
 
-    bomb.reset();
+    bomb = {};
     GameRandom rng3(1);
     std::vector<int> spawn_ages;
     for (int a = 0; a <= 260; ++a) {
@@ -142,7 +141,7 @@ int main() {
     CHECK(!bomb.step(300, rng3).has_value(), "age 300 无生成");
     CHECK(rng3.index() == idx_end, "终止后不抽随机");
 
-    bomb.reset();
+    bomb = {};
     GameRandom mixed_rate_rng(1);
     float elapsed = 0.0f;
     int previous_age = -1;
@@ -156,7 +155,7 @@ int main() {
     }
     CHECK(mixed_rate_rng.index() == 4, "混合速度两次生成各抽取一次随机值");
 
-    bomb.reset();
+    bomb = {};
     GameRandom rng4(1);
     std::vector<int> born;
     for (int a = 0; a <= 300; ++a) {
@@ -179,12 +178,31 @@ int main() {
     }
     CHECK(bomb.cover_count(0.0f, 0.0f, 8.0f) == 0, "终态无覆盖");
 
-    bomb.reset();
+    bomb = {};
     (void)bomb.step(0, rng4);
     bomb.set_vm(0, true, 0, .5f);
     CHECK(bomb.rect_scale(0) == 0 && bomb.scale(0) == .5f, "half-rate first tick");
     bomb.set_vm(0, true, 0, .5f);
     CHECK(bomb.rect_scale(0) == .5f && bomb.scale(0) == 1.f, "half-rate second tick");
+
+    YoumuBomb repeated;
+    GameRandom repeat_rng(1);
+    int repeat_age = 0;
+    (void)next_spawn(repeated, repeat_rng, &repeat_age);
+    (void)next_spawn(repeated, repeat_rng, &repeat_age);
+    repeated.set_vm(0, true, 0.0f);
+    repeated.set_vm(1, true, 1.0f);
+    repeated.set_vm(1, true, 1.0f);
+    const auto old_slash = repeated.rect(1);
+    repeated.begin();
+    const auto first_slash = repeated.step(0, repeat_rng);
+    CHECK(first_slash && first_slash->slot == 0, "下一轮从首个斩击槽开始");
+    CHECK(repeated.has_anm(0) && !repeated.active(0) && repeated.scale(0) == 0.0f, "首槽由新斩击接管");
+    CHECK(repeated.has_anm(1) && repeated.active(1) && repeated.rect(1).h == old_slash.h, "上一轮斩击保留宽度");
+    repeated.set_vm(1, true, 1.0f);
+    CHECK(repeated.rect(1).h == 2.0f * YoumuBomb::kRectGrowUnit, "上一轮仍活动的斩击继续计时");
+    repeated.set_vm(1, false, 0.0f);
+    CHECK(!repeated.has_anm(1) && !repeated.active(1), "上一轮斩击在动画结束后退出");
 
     if (failures == 0) std::printf("youmu_bomb_test: ALL PASS\n");
     return failures == 0 ? 0 : 1;

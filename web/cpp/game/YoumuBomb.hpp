@@ -32,7 +32,7 @@ public:
         float angle;
     };
 
-    void reset();
+    void begin();
 
     std::optional<Spawn> step(int age, GameRandom& rng, float rate = 1.0f, bool age_advanced = true);
 
