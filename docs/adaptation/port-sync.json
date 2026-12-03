@@ -3689,6 +3689,29 @@
               "note": "同步生产提交路径的验收断言，沿用多人版相同的渲染跟踪顺序。"
             }
           ]
+        },
+        "youmu-bomb-clock": {
+          "paths": [
+            "web/cpp/game/StageBattle.cpp",
+            "web/cpp/game/YoumuBomb.cpp",
+            "web/cpp/game/YoumuBomb.hpp",
+            "tests/combat/youmu_bomb_test.cpp"
+          ],
+          "base": "35fcd0d7f84521fb4aa8495457d514a2cd296941",
+          "history": [
+            {
+              "base": "92d185aab07104b35223ab8492ff35f4302e39c9",
+              "source": "35fcd0d7f84521fb4aa8495457d514a2cd296941",
+              "targetHead": "35fcd0d7f84521fb4aa8495457d514a2cd296941",
+              "paths": [
+                "ports/th13-mp/tests/combat/youmu_bomb_test.cpp",
+                "ports/th13-mp/web/cpp/game/StageBattle.cpp",
+                "ports/th13-mp/web/cpp/game/YoumuBomb.cpp",
+                "ports/th13-mp/web/cpp/game/YoumuBomb.hpp"
+              ],
+              "note": "接收独立斩击倒计时、位于回调末尾的炸弹年龄推进及混合帧速回归。多人快照沿用 YoumuBomb 的既有可遍历状态。"
+            }
+          ]
         }
       }
     },

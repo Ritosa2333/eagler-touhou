@@ -34,7 +34,7 @@ public:
 
     void reset();
 
-    std::optional<Spawn> step(int age, GameRandom& rng);
+    std::optional<Spawn> step(int age, GameRandom& rng, float rate = 1.0f, bool age_advanced = true);
 
     void set_vm(int slot, bool alive, float rotation_z, float rate = 1.0f);
 
@@ -75,7 +75,7 @@ private:
     };
     std::array<Slot, kSlots> slots_{};
     int cursor_ = 0;
-    int cooldown_ = 0;
+    float cooldown_ = 0;
     int slots_left_ = 25;
 };
 
