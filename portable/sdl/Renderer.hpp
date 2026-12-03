@@ -1,4 +1,5 @@
 #pragma once
+#include <eagler/wasm/Export.hpp>
 #include <SDL3/SDL.h>
 #include "GraphicsState.hpp"
 #include <GLES3/gl3.h>
@@ -85,12 +86,12 @@ Renderer* current();void set_current(Renderer*);
 }
 
 extern "C" {
-__attribute__((export_name("sdl_stats"))) const touhou::sdl::Statistics* sdl_stats();
-__attribute__((export_name("sdl_model_quad_residency"))) int sdl_model_quad_residency(int);
-__attribute__((export_name("sdl_model_quad_stats"))) const touhou::sdl::ModelQuadStatistics* sdl_model_quad_stats();
-__attribute__((export_name("sdl_defer"))) void sdl_defer(int);
-__attribute__((export_name("sdl_commit"))) int sdl_commit();
-__attribute__((export_name("sdl_error"))) const char* sdl_error();
-__attribute__((export_name("sdl_version"))) int sdl_version();
-__attribute__((export_name("sdl_ticks"))) double sdl_ticks();
+EAGLER_WASM_EXPORT("sdl_stats") const touhou::sdl::Statistics* sdl_stats();
+EAGLER_WASM_EXPORT("sdl_model_quad_residency") int sdl_model_quad_residency(int);
+EAGLER_WASM_EXPORT("sdl_model_quad_stats") const touhou::sdl::ModelQuadStatistics* sdl_model_quad_stats();
+EAGLER_WASM_EXPORT("sdl_defer") void sdl_defer(int);
+EAGLER_WASM_EXPORT("sdl_commit") int sdl_commit();
+EAGLER_WASM_EXPORT("sdl_error") const char* sdl_error();
+EAGLER_WASM_EXPORT("sdl_version") int sdl_version();
+EAGLER_WASM_EXPORT("sdl_ticks") double sdl_ticks();
 }

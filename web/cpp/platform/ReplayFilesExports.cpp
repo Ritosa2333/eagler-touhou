@@ -1,3 +1,4 @@
+#include <eagler/wasm/Export.hpp>
 #include "ReplayFiles.hpp"
 #include <cstdlib>
 #include <new>
@@ -11,7 +12,7 @@ extern "C" __attribute__((import_module("th10_time"),import_name("timestamp"))) 
 #endif
 namespace {struct Calendar final : browser::ReplayCalendar {ReplayDate local_date(i32 timestamp) override {ReplayDate result{};::local_date(timestamp,&result);return result;}i32 timestamp() override{return current_timestamp();}} calendar;}
 namespace th10::browser {ReplayCalendar& default_calendar(){return calendar;}}
-#define REPLAY_EXPORT(name) extern "C" __attribute__((export_name(name)))
+#define REPLAY_EXPORT(name) extern "C" EAGLER_WASM_EXPORT(name)
 REPLAY_EXPORT("replay_document_create") browser::ReplayDocument* replay_document_create(browser::FileSystem* files,u32 flags){auto* bytes=std::malloc(sizeof(browser::ReplayDocument));return bytes?new(bytes)browser::ReplayDocument(*files,flags):nullptr;}
 REPLAY_EXPORT("replay_document_destroy") void replay_document_destroy(browser::ReplayDocument* document){if(document){document->~ReplayDocument();std::free(document);}}
 REPLAY_EXPORT("replay_document_load") i32 replay_document_load(browser::ReplayDocument* document,const char* name){return document->load(name);}

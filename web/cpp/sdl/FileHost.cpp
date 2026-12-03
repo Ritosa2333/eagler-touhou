@@ -1,3 +1,4 @@
+#include <eagler/wasm/Export.hpp>
 #include <SDL3/SDL.h>
 #include "HostPaths.hpp"
 #include "../game/RuntimeHost.hpp"
@@ -62,13 +63,13 @@ bool match(const char* pat,const char* s){
 }
 }
 extern "C" {
-__attribute__((export_name("sdl_files_variant"))) u32 sdl_files_variant(u32 multiplayer){
+EAGLER_WASM_EXPORT("sdl_files_variant") u32 sdl_files_variant(u32 multiplayer){
     if(multiplayer>1||(multiplayer!=0)!=multiplayer_storage_build)return 0;
     multiplayer_storage_runtime=multiplayer!=0;
     save_root=multiplayer_storage_runtime?"/savesth10-multiplayer/jp":"/savesth10/jp";
     return 1;
 }
-__attribute__((export_name("sdl_file_open"))) u32 browser_open(const char* raw,u32 write){const auto name=normalize(raw);if(name.empty())return ~0u;SDL_IOStream* f=nullptr;
+EAGLER_WASM_EXPORT("sdl_file_open") u32 browser_open(const char* raw,u32 write){const auto name=normalize(raw);if(name.empty())return ~0u;SDL_IOStream* f=nullptr;
     if(write){const auto path=save_root+"/"+name;parents(path);f=SDL_IOFromFile(th10::sdl_host_path(path.c_str()).c_str(),"wb");}
     else if(name=="thbgm.dat")f=th10_music_stream();
     else {
@@ -84,10 +85,10 @@ __attribute__((export_name("sdl_file_open"))) u32 browser_open(const char* raw,u
     }
     if(!f)return ~0u;const auto id=next++;handles[id]=f;if(write)writers.insert(id);return id;
 }
-__attribute__((export_name("sdl_file_close"))) void browser_close(u32 id){auto it=handles.find(id);if(it!=handles.end()){SDL_CloseIO(it->second);handles.erase(it);if(writers.erase(id))browser_save_changed();}}
+EAGLER_WASM_EXPORT("sdl_file_close") void browser_close(u32 id){auto it=handles.find(id);if(it!=handles.end()){SDL_CloseIO(it->second);handles.erase(it);if(writers.erase(id))browser_save_changed();}}
 u32 browser_size(u32 id){auto it=handles.find(id);return it==handles.end()?~0u:u32(SDL_GetIOSize(it->second));}
-__attribute__((export_name("sdl_file_seek"))) u32 browser_seek(u32 id,i32 offset,u32 origin){auto it=handles.find(id);return it==handles.end()||origin>2?~0u:u32(SDL_SeekIO(it->second,offset,static_cast<SDL_IOWhence>(origin)));}
-__attribute__((export_name("sdl_file_read"))) u32 browser_read(u32 id,u8* out,u32 size){auto it=handles.find(id);return it==handles.end()?0:SDL_ReadIO(it->second,out,size);}
+EAGLER_WASM_EXPORT("sdl_file_seek") u32 browser_seek(u32 id,i32 offset,u32 origin){auto it=handles.find(id);return it==handles.end()||origin>2?~0u:u32(SDL_SeekIO(it->second,offset,static_cast<SDL_IOWhence>(origin)));}
+EAGLER_WASM_EXPORT("sdl_file_read") u32 browser_read(u32 id,u8* out,u32 size){auto it=handles.find(id);return it==handles.end()?0:SDL_ReadIO(it->second,out,size);}
 u32 browser_write(u32 id,const u8* in,u32 size){auto it=handles.find(id);return it==handles.end()?0:SDL_WriteIO(it->second,in,size);}
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
 u32 browser_replace(const char* raw,const u8* bytes,u32 size){
@@ -129,11 +130,11 @@ u32 browser_list(const char* directory,const char* pattern,u32 index,char* out,u
     std::sort(names.begin(),names.end());names.erase(std::unique(names.begin(),names.end()),names.end());
     if(index>=names.size()||names[index].size()+1>capacity)return 0;std::memcpy(out,names[index].c_str(),names[index].size()+1);return 1;
 }
-__attribute__((export_name("sdl_files_root"))) void sdl_files_root(u32 chinese){
+EAGLER_WASM_EXPORT("sdl_files_root") void sdl_files_root(u32 chinese){
     const auto base=multiplayer_storage_runtime?"/savesth10-multiplayer":"/savesth10";
     save_root=std::string(base)+(chinese?"/chs":"/jp");parents(save_root+"/replay/");
 }
-__attribute__((export_name("sdl_file_handles"))) u32 sdl_file_handles(){return handles.size();}
+EAGLER_WASM_EXPORT("sdl_file_handles") u32 sdl_file_handles(){return handles.size();}
 }
 namespace th10 {
 // Raw virtual files bypass archive bookkeeping and keep host path mapping.

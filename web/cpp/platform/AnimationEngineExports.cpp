@@ -1,8 +1,9 @@
+#include <eagler/wasm/Export.hpp>
 #include "AnimationEngine.hpp"
 #include <cstdlib>
 #include <new>
 using namespace th10;
-#define ANIMATION_EXPORT(name) extern "C" __attribute__((export_name(name)))
+#define ANIMATION_EXPORT(name) extern "C" EAGLER_WASM_EXPORT(name)
 ANIMATION_EXPORT("animation_engine_create") browser::AnimationEngine* animation_engine_create(browser::FileSystem* files,browser::GraphicsDevice* device,Rng* script,Rng* visual,float* rate){auto* bytes=std::malloc(sizeof(browser::AnimationEngine));return bytes?new(bytes)browser::AnimationEngine(*files,*device,*script,*visual,*rate):nullptr;}
 ANIMATION_EXPORT("animation_engine_destroy") void animation_engine_destroy(browser::AnimationEngine* engine){if(engine){engine->~AnimationEngine();std::free(engine);}}
 ANIMATION_EXPORT("animation_engine_manager") AnmManager* animation_engine_manager(browser::AnimationEngine* engine){return &engine->manager;}

@@ -1,9 +1,10 @@
+#include <eagler/wasm/Export.hpp>
 #include "ReplayArchive.hpp"
 #include "../platform/Application.hpp"
 #include <algorithm>
 
 using namespace th10;
-extern "C" __attribute__((export_name("multiplayer_spectator_result")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_spectator_result")
 u32 multiplayer_spectator_result(browser::Application* app,const u8* bytes,u32 size){
     multiplayer::ReplayArchive candidate;
     if(!app||!candidate.Load(bytes,size)||!app->state.netplay_runtime.EnterSpectatorResults())return 0;
@@ -17,12 +18,12 @@ u32 multiplayer_spectator_result(browser::Application* app,const u8* bytes,u32 s
     }
     return 1;
 }
-extern "C" __attribute__((export_name("multiplayer_replay_validate")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_replay_validate")
 u32 multiplayer_replay_validate(const u8* bytes,u32 size){
     Netplay::InputReplayInfo info;multiplayer::ReplayDescription description;
     return multiplayer::ReplayArchive::Inspect(bytes,size,info,description)?1:0;
 }
-extern "C" __attribute__((export_name("multiplayer_replay_status")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_replay_status")
 const u32* multiplayer_replay_status(browser::Application* app){
     static u32 words[13]{};std::fill(words,words+13,0);if(!app)return words;
     const auto& tape=app->state.multiplayer_replay;

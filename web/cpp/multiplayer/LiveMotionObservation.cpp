@@ -1,3 +1,4 @@
+#include <eagler/wasm/Export.hpp>
 #include "LiveMotionObservation.hpp"
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
 #include "../platform/Application.hpp"
@@ -464,19 +465,19 @@ void CaptureQuad(const AnmVm& vm,const AnmVertex* quad,const RenderViewport& vie
 }
 }
 extern "C" {
-__attribute__((export_name("multiplayer_motion_observation_set_enabled")))
+EAGLER_WASM_EXPORT("multiplayer_motion_observation_set_enabled")
 th10::u32 multiplayer_motion_observation_set_enabled(th10::browser::Application* app,th10::u32 value){
     return value>1?0:th10::multiplayer::live_motion::SetEnabled(app,value!=0);
 }
-__attribute__((export_name("multiplayer_motion_observation")))
+EAGLER_WASM_EXPORT("multiplayer_motion_observation")
 const th10::multiplayer::live_motion::Frame* multiplayer_motion_observation(const th10::browser::Application* app,th10::u32 phase){
     return th10::multiplayer::live_motion::Read(app,phase);
 }
-__attribute__((export_name("multiplayer_motion_texture_set_enabled")))
+EAGLER_WASM_EXPORT("multiplayer_motion_texture_set_enabled")
 th10::u32 multiplayer_motion_texture_set_enabled(th10::browser::Application* app,th10::u32 value){
     return value>1?0:th10::multiplayer::live_motion::SetTextureEnabled(app,value!=0);
 }
-__attribute__((export_name("multiplayer_motion_texture_capture")))
+EAGLER_WASM_EXPORT("multiplayer_motion_texture_capture")
 const th10::multiplayer::live_motion::TexturePacket* multiplayer_motion_texture_capture(
     const th10::browser::Application* app,th10::u32 observer_epoch,th10::u32 identity_epoch,
     th10::u32 callback_serial,th10::u32 draw_serial,th10::u32 slot,
@@ -484,7 +485,7 @@ const th10::multiplayer::live_motion::TexturePacket* multiplayer_motion_texture_
     return th10::multiplayer::live_motion::ReadTexture(app,observer_epoch,identity_epoch,
         callback_serial,draw_serial,slot,texture_surface,texture_owner);
 }
-__attribute__((export_name("multiplayer_motion_observation_status")))
+EAGLER_WASM_EXPORT("multiplayer_motion_observation_status")
 const th10::u32* multiplayer_motion_observation_status(){return th10::multiplayer::live_motion::Status();}
 }
 #endif
