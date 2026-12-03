@@ -1,3 +1,4 @@
+#include <eagler/compiler/Intrinsics.hpp>
 #include "../game/CallbackNames.hpp"
 #include "Backgrounds.hpp"
 #include "../game/HighRefresh.hpp"
@@ -43,7 +44,7 @@ Backgrounds::~Backgrounds(){
 #endif
     destroy(current);destroy(previous);engine.unregister_receiver(*this);
 }
-Stage* Backgrounds::create(const char* name,i32 offset){if(offset?previous:current)__builtin_trap();return StageResources::create(name,offset,*this);}
+Stage* Backgrounds::create(const char* name,i32 offset){if(offset?previous:current)eagler::compiler::Trap();return StageResources::create(name,offset,*this);}
 void Backgrounds::destroy(Stage* stage){
     if(!stage)return;
     for(auto& entry:presentation)if(entry.owner==stage)entry={};

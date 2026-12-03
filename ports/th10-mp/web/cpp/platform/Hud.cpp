@@ -1,3 +1,4 @@
+#include <eagler/compiler/Intrinsics.hpp>
 #include "../game/CallbackNames.hpp"
 #include "Hud.hpp"
 #include "../game/TextFormat.hpp"
@@ -15,7 +16,7 @@
 #include <cstring>
 namespace th10::browser {
 HudMessages::HudMessages(Hud& h):owner(h){gui=h.actors.gui;game=&h.state.game;registry=&h.engine.manager.registry;keys=reinterpret_cast<const u32*>(&h.input.player_profiles[0].input.current);pressed=&h.input.player_profiles[0].input.pressed;rate=&h.engine.speed;decoded_text=text;}
-AnmFile& HudMessages::file(DialogueAnimationFile kind){switch(kind){case DialogueAnimationFile::Player:return *owner.actors.player->animation_file;case DialogueAnimationFile::Boss:return *owner.actors.enemies->animation_files[2];case DialogueAnimationFile::Interface:return *gui->animations;case DialogueAnimationFile::Text:return *owner.common.value->text_animations;case DialogueAnimationFile::MusicCaption:return *gui->stage_animations;}__builtin_trap();}
+AnmFile& HudMessages::file(DialogueAnimationFile kind){switch(kind){case DialogueAnimationFile::Player:return *owner.actors.player->animation_file;case DialogueAnimationFile::Boss:return *owner.actors.enemies->animation_files[2];case DialogueAnimationFile::Interface:return *gui->animations;case DialogueAnimationFile::Text:return *owner.common.value->text_animations;case DialogueAnimationFile::MusicCaption:return *gui->stage_animations;}eagler::compiler::Trap();}
 Dialogue* HudMessages::allocate(){
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     auto* dialogue=static_cast<Dialogue*>(owner.rollback_dialogues.allocate(sizeof(Dialogue)));
@@ -31,7 +32,7 @@ Dialogue* HudMessages::allocate(){
 }
 u32 HudMessages::create_animation(DialogueAnimationFile kind,i32 script){return owner.animation(file(kind),script);}
 void HudMessages::bind_sprite(AnmVm& vm,DialogueAnimationFile kind,i32 sprite,bool explicit_file){(explicit_file?file(kind):*vm.animation_file).bind_sprite(vm,sprite);}
-void HudMessages::draw_text(AnmVm* vm,u32 color,const char* pattern){char output[128];if(format_text(output,sizeof(output),pattern,nullptr,0)<0)__builtin_trap();AnmText::draw(*vm,color,output,TextAlignment::Left,owner.fonts);}
+void HudMessages::draw_text(AnmVm* vm,u32 color,const char* pattern){char output[128];if(format_text(output,sizeof(output),pattern,nullptr,0)<0)eagler::compiler::Trap();AnmText::draw(*vm,color,output,TextAlignment::Left,owner.fonts);}
 void HudMessages::clear_projectiles_and_enemies(){owner.actions.clear_for_dialogue();}
 void HudMessages::play_sound(i32 id){owner.sound(id);}
 void HudMessages::start_music(){owner.music().play(1,owner.state.current_stage->boss_track);}
@@ -171,7 +172,7 @@ void Hud::release_animations(AnmFile& file){file.release(engine.resources);}
 void Hud::delete_object(void* object){
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     if(object&&rollback_dialogues.owns(object)){
-        if(!rollback_dialogues.release(object))__builtin_trap();return;
+        if(!rollback_dialogues.release(object))eagler::compiler::Trap();return;
     }
 #endif
     std::free(object);

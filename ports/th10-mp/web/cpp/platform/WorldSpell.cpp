@@ -1,3 +1,4 @@
+#include <eagler/compiler/Intrinsics.hpp>
 #include "../game/CallbackNames.hpp"
 #include "World.hpp"
 #ifdef TH_ENABLE_THPRAC
@@ -15,7 +16,7 @@ struct Spell final:SpellEnvironment {
     void release_memory(void* bytes) override{std::free(bytes);}
     const Vec3& boss_position() override{return w.actors.enemies->bosses[0]->state.current.position;}
     SpellRecord& record(i32 id,bool combined) override{return w.scores.data->characters[combined?6:game->character*3+game->shot_type].spells[id];}
-    AnmFile& file(SpellAnimationFile kind){switch(kind){case SpellAnimationFile::Interface:return *w.actors.gui->animations;case SpellAnimationFile::Effects:return *w.common.value->effects;case SpellAnimationFile::Text:return *w.common.value->text_animations;case SpellAnimationFile::Bullets:return *w.actors.bullets->animation_file;case SpellAnimationFile::Boss:return *w.actors.enemies->animation_files[2];}__builtin_trap();}
+    AnmFile& file(SpellAnimationFile kind){switch(kind){case SpellAnimationFile::Interface:return *w.actors.gui->animations;case SpellAnimationFile::Effects:return *w.common.value->effects;case SpellAnimationFile::Text:return *w.common.value->text_animations;case SpellAnimationFile::Bullets:return *w.actors.bullets->animation_file;case SpellAnimationFile::Boss:return *w.actors.enemies->animation_files[2];}eagler::compiler::Trap();}
     i32 update_animation(AnmVm& vm) override{return vm.update(w.engine);}
     void draw_animation(AnmVm& vm) override{w.engine.draw(vm);}
     void initialize_animation(AnmVm& vm,SpellAnimationFile kind,i32 script,bool embedded) override{if(embedded)initialize_embedded_animation(file(kind),vm,script,w.engine,w.engine.manager.started_scripts);else file(kind).initialize_script(vm,script,w.engine,w.engine.manager.started_scripts);}

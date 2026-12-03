@@ -1,3 +1,4 @@
+#include <eagler/compiler/Intrinsics.hpp>
 #include "LaserBehavior.hpp"
 #include "GameMath.hpp"
 #include <cstdlib>
@@ -14,7 +15,7 @@ struct Samples {
     ~Samples(){std::free(overflow);}
     void add(bool hit){
         if(count<256)fixed[count]=hit;
-        else{const auto index=static_cast<u32>(count-256);if(index==capacity){capacity=capacity?capacity*2:256;auto* resized=static_cast<u8*>(std::realloc(overflow,capacity));if(!resized)__builtin_trap();overflow=resized;}overflow[index]=hit;}
+        else{const auto index=static_cast<u32>(count-256);if(index==capacity){capacity=capacity?capacity*2:256;auto* resized=static_cast<u8*>(std::realloc(overflow,capacity));if(!resized)eagler::compiler::Trap();overflow=resized;}overflow[index]=hit;}
         ++count;if(hit)++hits;
     }
     bool operator[](i32 index) const {return index<256?fixed[index]:overflow[index-256];}

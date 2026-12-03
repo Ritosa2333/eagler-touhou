@@ -88,7 +88,9 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 /*----------------------------------------------------------------------------
 *----------------------------------------------------------------------------*/
+#if defined(__GNUC__) || defined(__clang__)
 #define SOFTFLOAT_BUILTIN_CLZ 1
+#endif
 #ifdef __SIZEOF_INT128__
 #define SOFTFLOAT_INTRINSIC_INT128 1
 #endif
@@ -1501,7 +1503,6 @@ uint_fast8_t softfloat_countLeadingZeros32( uint32_t a );
 #endif
 
 #ifndef softfloat_countLeadingZeros64
-#define softfloat_countLeadingZeros64 softfloat_countLeadingZeros64
 /*----------------------------------------------------------------------------
 | Returns the number of leading 0 bits before the most-significant 1 bit of
 | 'a'.  If 'a' is zero, 64 is returned.

@@ -1,3 +1,4 @@
+#include <eagler/compiler/Intrinsics.hpp>
 #include "SoundBuffer.hpp"
 #include <initializer_list>
 namespace th10 {
@@ -6,7 +7,7 @@ constexpr i32 uninitialized=static_cast<i32>(0x800401f0u),failed=static_cast<i32
 i32 add(i32 a,i32 b){return static_cast<i32>(static_cast<u32>(a)+static_cast<u32>(b));}
 i32 fade_gain(i32 remaining,i32 scale,i32 duration){
     const i32 product=static_cast<i32>(static_cast<u32>(remaining)*static_cast<u32>(scale));
-    if(!duration||(product==INT32_MIN&&duration==-1))__builtin_trap();
+    if(!duration||(product==INT32_MIN&&duration==-1))eagler::compiler::Trap();
     return product/duration;
 }
 }
@@ -14,7 +15,7 @@ void* SoundBuffer::buffer(u32 index) const noexcept {return buffers&&index<buffe
 void* SoundBuffer::available(SoundBufferEnvironment& env){
     if(!buffers)return nullptr;u32 index=0;
     for(;index<buffer_count;++index)if(buffers[index]){u32 flags=0;env.status(buffers[index],&flags);if(!(flags&1))break;}
-    if(index==buffer_count){if(!buffer_count)__builtin_trap();index=env.random_buffer()%buffer_count;}
+    if(index==buffer_count){if(!buffer_count)eagler::compiler::Trap();index=env.random_buffer()%buffer_count;}
     return buffers[index];
 }
 u32 SoundBuffer::playing(SoundBufferEnvironment& env){

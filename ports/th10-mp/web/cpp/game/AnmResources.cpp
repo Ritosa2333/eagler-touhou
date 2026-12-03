@@ -1,14 +1,15 @@
+#include <cstring>
 #include "AnmResources.hpp"
 namespace th10 {
 // 0x4470c0. Keep the allocated slot on read/validation failure, as the original
 // resource owner later releases it. Texture bytes are separate allocations.
 AnmFile* AnmManager::open(i32 slot,const char* filename,AnmResourceEnvironment& env){
     if(slot<0||slot>=file_slot_count){env.report(AnmResourceError::InvalidSlot);return nullptr;}
-    auto* data=env.read_file(filename,false,nullptr);auto* file=env.allocate_file();__builtin_memset(file,0,sizeof(*file));files[slot]=file;if(!data)return nullptr;
-    file->file_index=slot;file->loaded=data;__builtin_memcpy(file->name,filename,std::strlen(filename)+1);
+    auto* data=env.read_file(filename,false,nullptr);auto* file=env.allocate_file();std::memset(file,0,sizeof(*file));files[slot]=file;if(!data)return nullptr;
+    file->file_index=slot;file->loaded=data;std::memcpy(file->name,filename,std::strlen(filename)+1);
     const auto* chunk=reinterpret_cast<const AnmChunk*>(data);i32 sprites=chunk->sprite_count,scripts=chunk->script_count;u32 textures=1;
     while(chunk->next_offset){chunk=chunk->next();sprites=wrapping_add(sprites,chunk->sprite_count);scripts=wrapping_add(scripts,chunk->script_count);++textures;}
-    file->texture_count=textures;file->textures=static_cast<AnmTexture*>(env.allocate_bytes(textures*sizeof(AnmTexture)));__builtin_memset(file->textures,0,textures*sizeof(AnmTexture));
+    file->texture_count=textures;file->textures=static_cast<AnmTexture*>(env.allocate_bytes(textures*sizeof(AnmTexture)));std::memset(file->textures,0,textures*sizeof(AnmTexture));
     file->sprites=static_cast<AnmSprite*>(env.allocate_bytes(static_cast<u32>(sprites)*sizeof(AnmSprite)));file->scripts=static_cast<AnmInstruction**>(env.allocate_bytes(static_cast<u32>(scripts)*sizeof(*file->scripts)));file->script_count=scripts;file->sprite_count=sprites;
     chunk=reinterpret_cast<const AnmChunk*>(data);i32 index=0;for(;;){if(file->prepare_chunk(index,chunk,env)<0)return nullptr;if(!chunk->next_offset)return file;chunk=chunk->next();++index;}
 }

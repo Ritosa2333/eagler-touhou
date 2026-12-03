@@ -1,9 +1,10 @@
+#include <cstring>
 #include "RasterImage.hpp"
 namespace th10 {
 // 0x436ca0 always writes the atlas as A4R4G4B4, including its padding.
 void RasterImage::fill_text_background(u32 color) noexcept {
     const u16 pixel=((color>>12)&0xf00)|((color>>8)&0xf0)|((color>>4)&0xf);
-    for(i32 offset=0;offset<byte_size;offset+=2)__builtin_memcpy(pixels+offset,&pixel,2);
+    for(i32 offset=0;offset<byte_size;offset+=2)std::memcpy(pixels+offset,&pixel,2);
 }
 // 0x437160. Alpha inversion is used while loading animation textures, including
 // the transparent-color convention that clears RGB when A1 becomes zero.
@@ -11,7 +12,7 @@ bool RasterImage::invert_alpha(i32 rows) noexcept {
     const i32 bytes=static_cast<i32>(static_cast<u32>(pitch)*static_cast<u32>(rows));
     switch(format){
     case 21:for(i32 index=3;index<bytes;index+=4)pixels[index]=~pixels[index];return true;
-    case 25:for(i32 index=0;index<bytes;index+=2){u16 pixel;__builtin_memcpy(&pixel,pixels+index,2);pixel^=0x8000;if(!(pixel&0x8000))pixel=0;__builtin_memcpy(pixels+index,&pixel,2);}return true;
+    case 25:for(i32 index=0;index<bytes;index+=2){u16 pixel;std::memcpy(&pixel,pixels+index,2);pixel^=0x8000;if(!(pixel&0x8000))pixel=0;std::memcpy(pixels+index,&pixel,2);}return true;
     case 26:for(i32 index=1;index<bytes;index+=2)pixels[index]^=0xf0;return true;
     default:return false;
     }

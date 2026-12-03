@@ -7,6 +7,7 @@ if(EMSCRIPTEN)
 endif()
 
 option(EAGLER_BUILD_SDL_HOST "Build the native SDL desktop application" ON)
+set(EAGLER_COMMON_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../common" CACHE PATH "Shared Eagler source directory")
 if(EAGLER_BUILD_SDL_HOST)
     find_package(SDL3 3.2 CONFIG REQUIRED)
     find_package(SDL3_ttf CONFIG REQUIRED)
@@ -31,7 +32,7 @@ if(EAGLER_BUILD_SDL_HOST)
     set(EAGLER_COMMON_NATIVE_WEBRTC ON)
     set(EAGLER_COMMON_NATIVE_ROOM ON)
 endif()
-add_subdirectory("../../common" eagler-common EXCLUDE_FROM_ALL)
+add_subdirectory("${EAGLER_COMMON_ROOT}" eagler-common EXCLUDE_FROM_ALL)
 
 file(GLOB game_sources CONFIGURE_DEPENDS web/cpp/game/*.cpp)
 list(FILTER game_sources EXCLUDE REGEX "/(LegacyBridge|LegacyCallbacks|Exports|Freestanding|LocalizationStub|WorldPlayer)[.]cpp$")
@@ -53,7 +54,7 @@ target_link_libraries(th10_runtime PUBLIC eagler::netplay_headers
 eagler_configure_native_compiler(th10_runtime)
 
 if(EAGLER_BUILD_SDL_HOST)
-    set(imgui "../../common/third_party/imgui")
+    set(imgui "${EAGLER_COMMON_ROOT}/third_party/imgui")
     file(GLOB host_sources CONFIGURE_DEPENDS web/cpp/platform/*.cpp web/cpp/sdl/*.cpp)
     list(FILTER host_sources EXCLUDE REGEX "/(ThpracUi|WorldPlayer)[.]cpp$")
     add_executable(th10-mp desktop/Main.cpp portable/sdl/Renderer.cpp ${host_sources} ${host_multiplayer_sources}
