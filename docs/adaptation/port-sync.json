@@ -3553,6 +3553,25 @@
               "note": "同步魔理沙确认受击后的激光注销与决死窗口回归，不改动多人席位管理。"
             }
           ]
+        },
+        "marisa-beam-slot-reuse": {
+          "paths": [
+            "web/cpp/game/StageBattle.cpp",
+            "tests/combat/player_shot_birth_order_test.cpp"
+          ],
+          "base": "64343ec03ab290e24ab24021d6d63eec4076567c",
+          "history": [
+            {
+              "base": "b254c8894f9877761ff676c76bd4915062d460ba",
+              "source": "64343ec03ab290e24ab24021d6d63eec4076567c",
+              "targetHead": "64343ec03ab290e24ab24021d6d63eec4076567c",
+              "paths": [
+                "ports/th13-mp/tests/combat/player_shot_birth_order_test.cpp",
+                "ports/th13-mp/web/cpp/game/StageBattle.cpp"
+              ],
+              "note": "同步魔理沙激光在伤害槽复用时写入命中中心的行为和回归用例。"
+            }
+          ]
         }
       }
     },

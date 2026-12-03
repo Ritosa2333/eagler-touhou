@@ -530,6 +530,19 @@ void StageBattle::sync_damage_registrations() {
             registration.damage = owner->damage;
         }
     }
+    for (const auto& beam : shots) {
+        const auto slot = size_t(beam.registration_slot);
+        if (!beam.alive || beam.state != 1 || beam.behavior != 2 || beam.anchor <= 0 ||
+            slot >= damage_registrations.size())
+            continue;
+        auto& registration = damage_registrations[slot];
+        if (registration.active &&
+            (registration.owner != DamageRegistration::Owner::Shot || registration.generation != beam.generation)) {
+            registration.center_x = beam.damage_x;
+            registration.center_y = beam.damage_y;
+            registration.center_z = 0;
+        }
+    }
 }
 
 void StageBattle::move_player(u32 held, bool bomb_slow) {
