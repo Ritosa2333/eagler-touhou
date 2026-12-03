@@ -14,16 +14,18 @@ void YoumuBomb::reset() {
     slots_left_ = 25;
 }
 
-std::optional<YoumuBomb::Spawn> YoumuBomb::step(int age, GameRandom& rng) {
+std::optional<YoumuBomb::Spawn> YoumuBomb::step(int age, GameRandom& rng, float rate, bool age_advanced) {
     if (age >= kActiveFrames) return std::nullopt;
-    if (cooldown_ > 0) --cooldown_;
-    if (cooldown_ > 0) return std::nullopt;
+    if (!age_advanced || truncate_int(cooldown_) > 0) {
+        cooldown_ -= rate;
+        return std::nullopt;
+    }
     const int c = cursor_++;
     const float jitter = static_cast<float>(static_cast<double>(rng.signed_unit()) * 48.0);
     const float y = static_cast<float>(static_cast<double>(kLanes[c % 11]) + static_cast<double>(jitter));
     const int script = (c & 1) ? 20 : 19;
     if (slots_left_ > 8) slots_left_ -= 2;
-    cooldown_ = slots_left_;
+    cooldown_ = float(slots_left_) - rate;
     if (c < kSlots) {
         Slot& s = slots_[c];
         s.has_anm = true;
