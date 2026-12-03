@@ -225,7 +225,13 @@ __attribute__((export_name("sdl_native_input"))) void sdl_native_input(Applicati
     }
 #endif
 }
+#ifdef __EMSCRIPTEN__
 #define EXPORT(name) __attribute__((export_name(name)))
+#define REPLAY_EXPORT(name) EMSCRIPTEN_KEEPALIVE EXPORT(name)
+#else
+#define EXPORT(name)
+#define REPLAY_EXPORT(name)
+#endif
 void sdl_keys_clear();
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
 EXPORT("sdl_room_preview") u32 sdl_room_preview(Application* app){

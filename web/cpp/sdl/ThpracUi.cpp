@@ -23,7 +23,12 @@ namespace PracticeNav = eagler::thprac::navigation;
 #include <eagler/thprac/PracticeMobilePanels.hpp>
 namespace MobileThprac = eagler::thprac::mobile;
 #include "../../../portable/sdl/third_party/stb_image.h"
+#include "HostPaths.hpp"
+#ifdef __EMSCRIPTEN__
 #include <emscripten.h>
+#else
+#include "Host.hpp"
+#endif
 #include <algorithm>
 #include <array>
 #include <cstdio>
@@ -53,8 +58,20 @@ const char* label(const char* const* values){return values[locale];}
 void help_marker(const char* const* description){ImGui::SameLine();ImGui::TextDisabled("(?)");if(ImGui::IsItemHovered())ImGui::SetTooltip("%s",label(description));}
 eagler::thprac::PracticeKeyMonitor key_monitor;
 std::string clipboard_text;
-const char* clipboard_get(void*){return clipboard_text.c_str();}
-void clipboard_set(void*,const char* text){clipboard_text=text?text:"";EM_ASM({navigator.clipboard?.writeText(UTF8ToString($0)).catch(()=>{});},clipboard_text.c_str());}
+const char* clipboard_get(void*){
+#ifndef __EMSCRIPTEN__
+    if(auto* text=SDL_GetClipboardText()){clipboard_text=text;SDL_free(text);}
+#endif
+    return clipboard_text.c_str();
+}
+void clipboard_set(void*,const char* text){
+    clipboard_text=text?text:"";
+#ifdef __EMSCRIPTEN__
+    EM_ASM({navigator.clipboard?.writeText(UTF8ToString($0)).catch(()=>{});},clipboard_text.c_str());
+#else
+    SDL_SetClipboardText(clipboard_text.c_str());
+#endif
+}
 #include <eagler/thprac/PracticeKeyHud.inc>
 struct PracticeCounter {int64_t QuadPart=0;};
 void practice_counter_frequency(PracticeCounter* c){c->QuadPart=1000000000;}
@@ -65,7 +82,7 @@ THGuiTestReactionTest reaction_test;
 #include "PracticeHints.inc"
 #include <eagler/thprac/PracticeSpeed.inc>
 ImTextureID practice_blind_image(Application&,const unsigned char* fallback,size_t length){
- size_t bytes=0;auto* custom=static_cast<unsigned char*>(SDL_LoadFile("/blind.png",&bytes));int w=0,h=0,channels=0;
+ size_t bytes=0;auto* custom=static_cast<unsigned char*>(SDL_LoadFile(sdl_host_path("/blind.png").c_str(),&bytes));int w=0,h=0,channels=0;
  auto* image=custom&&bytes<=64*1024*1024?stbi_load_from_memory(custom,int(bytes),&w,&h,&channels,4):nullptr;SDL_free(custom);
  if(!image)image=stbi_load_from_memory(fallback,int(length),&w,&h,&channels,4);
  if(!image)return nullptr;auto* renderer=touhou::sdl::current();const auto texture=renderer?renderer->create_imgui_texture(w,h,image):0;stbi_image_free(image);return reinterpret_cast<ImTextureID>(uintptr_t(texture));
@@ -83,7 +100,14 @@ void key_monitor_options(Application& runtime){
  ImGui::Checkbox(label(practice_THPRAC_KB_OPEN),&runtime.state.practice.show_keyboard_monitor);if(!runtime.state.practice.show_keyboard_monitor)return;
  if(!key_monitor.g_record_key_aps){if(ImGui::Button(label(practice_THPRAC_KB_RECORD_START))){key_monitor.clear_record();key_monitor.g_record_key_aps=true;}}
  else if(ImGui::Button(label(practice_THPRAC_KB_RECORD_STOP)))key_monitor.g_record_key_aps=false;
- ImGui::SameLine();if(ImGui::Button(label(practice_THPRAC_KB_OUTPUT))){const auto csv=key_monitor.csv();EM_ASM({const url=URL.createObjectURL(new Blob([UTF8ToString($0)],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='APS.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},csv.c_str());}
+ ImGui::SameLine();if(ImGui::Button(label(practice_THPRAC_KB_OUTPUT))){
+    const auto csv=key_monitor.csv();
+#ifdef __EMSCRIPTEN__
+    EM_ASM({const url=URL.createObjectURL(new Blob([UTF8ToString($0)],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='APS.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},csv.c_str());
+#else
+    desktop::write_practice_csv(csv.c_str());
+#endif
+ }
  const auto& aps=key_monitor.g_recorded_aps;if(aps.size()>=2)ImGui::PlotLines("##APS",[](void* data,int idx){const auto& a=*static_cast<const std::vector<int>*>(data);return float(a[(a.size()>600?a.size()-600:0)+idx]);},const_cast<std::vector<int>*>(&aps),int(std::min<size_t>(600,aps.size())),0,nullptr,FLT_MAX,FLT_MAX,{0,ImGui::GetFrameHeight()*3});
 }
 void input_options(Application& runtime){
@@ -108,7 +132,13 @@ void gameplay_options(Application& runtime){
  if(ImGui::Checkbox(label(practice_THPRAC_INGAMEINFO_TH10_SHOW_POINT),&p.show_point_items))p.tracker_white=p.tracker_yellow=0;
 }
 bool pressed(int vk){return vk>=0&&vk<256&&key_pressed[vk];}
-u32 bridge_keys(){return u32(EM_ASM_INT({return (Module.eaglerControls?.thpracKeyboardBits||0)|0;}));}
+u32 bridge_keys(){
+#ifdef __EMSCRIPTEN__
+    return u32(EM_ASM_INT({return (Module.eaglerControls?.thpracKeyboardBits||0)|0;}));
+#else
+    return 0;
+#endif
+}
 bool bridge_key_down(int vk,u32 bits){
  if(vk==VK_BACK)return bits&1u;
  if(vk>=VK_F1&&vk<=VK_F7)return bits&(1u<<(vk-VK_F1+1));
@@ -118,7 +148,9 @@ bool bridge_key_down(int vk,u32 bits){
  return false;
 }
 void publish_menu(bool open){
+#ifdef __EMSCRIPTEN__
  EM_ASM({const value=!!$0;if(Module.eaglerThpracMenuOpen===value)return;Module.eaglerThpracMenuOpen=value;window.dispatchEvent(new CustomEvent('eagler-thprac-menu',{detail:{open:value}}));},open?1:0);
+#endif
 }
 // In-game test: the gameplay session object exists for the whole run.
 bool in_game(Application& runtime){return runtime.world&&runtime.world->actors.session;}
@@ -276,17 +308,39 @@ void draw_overlay(Application& runtime){
 }
 
 bool initialize(){
+#ifdef __EMSCRIPTEN__
  if(!EM_ASM_INT({return Module.eaglerOptions?.thpracEnabled?1:0;}))return true;
+#else
+ if(!desktop::practice_enabled())return true;
+#endif
  if(!initialized){menu_open=tracker_open=advanced_open=practice_was_open=practice_keys_armed=text_editing=desktop_pointer=false;std::fill(std::begin(key_down),std::end(key_down),false);std::fill(std::begin(key_pressed),std::end(key_pressed),false);cancel_pointer();input_generation=0;rendered_generation=~0u;frame_drawn=false;key_monitor.clear_record();key_monitor.g_record_key_aps=false;}
  if(initialized)return true;IMGUI_CHECKVERSION();ImGui::CreateContext();auto& io=ImGui::GetIO();io.ConfigFlags|=ImGuiConfigFlags_NavEnableGamepad;io.BackendFlags|=ImGuiBackendFlags_HasGamepad;io.DisplaySize={640,480};io.DisplayFramebufferScale={1,1};io.IniFilename=nullptr;io.GetClipboardTextFn=clipboard_get;io.SetClipboardTextFn=clipboard_set;
  io.KeyMap[ImGuiKey_Tab]=VK_TAB;io.KeyMap[ImGuiKey_LeftArrow]=VK_LEFT;io.KeyMap[ImGuiKey_RightArrow]=VK_RIGHT;io.KeyMap[ImGuiKey_UpArrow]=VK_UP;io.KeyMap[ImGuiKey_DownArrow]=VK_DOWN;io.KeyMap[ImGuiKey_PageUp]=VK_PRIOR;io.KeyMap[ImGuiKey_PageDown]=VK_NEXT;io.KeyMap[ImGuiKey_Home]=VK_HOME;io.KeyMap[ImGuiKey_End]=VK_END;io.KeyMap[ImGuiKey_Insert]=VK_INSERT;io.KeyMap[ImGuiKey_Delete]=VK_DELETE;io.KeyMap[ImGuiKey_Backspace]=VK_BACK;io.KeyMap[ImGuiKey_Space]=VK_SPACE;io.KeyMap[ImGuiKey_Enter]=VK_RETURN;io.KeyMap[ImGuiKey_Escape]=VK_ESCAPE;io.KeyMap[ImGuiKey_KeyPadEnter]=VK_RETURN;io.KeyMap[ImGuiKey_A]='A';io.KeyMap[ImGuiKey_C]='C';io.KeyMap[ImGuiKey_V]='V';io.KeyMap[ImGuiKey_X]='X';io.KeyMap[ImGuiKey_Y]='Y';io.KeyMap[ImGuiKey_Z]='Z';
- ImGui::StyleColorsDark();locale=EM_ASM_INT({const v=String(Module.eaglerOptions?.thpracLocale||'');return v.startsWith('ja')?2:v.startsWith('en')?1:0;});ImFontConfig config{};config.FontNo=0;config.RasterizerMultiply=1.25f;config.OversampleH=5;config.OversampleV=5;
+ ImGui::StyleColorsDark();
+#ifdef __EMSCRIPTEN__
+ locale=EM_ASM_INT({const v=String(Module.eaglerOptions?.thpracLocale||'');return v.startsWith('ja')?2:v.startsWith('en')?1:0;});
+#else
+ locale=desktop::practice_locale();
+#endif
+ ImFontConfig config{};config.FontNo=0;config.RasterizerMultiply=1.25f;config.OversampleH=5;config.OversampleV=5;
  ImFontGlyphRangesBuilder glyphs;glyphs.AddRanges(io.Fonts->GetGlyphRangesChineseFull());glyphs.AddText("↑←↓→ΔΣ");static ImVector<ImWchar> ranges;glyphs.BuildRanges(&ranges);
  // Keep the game's own font for the TH10 game renderer, but always render
  // thprac with Unifont. Some spell/option labels contain CJK glyphs missing
  // from the bundled font even when the UI locale itself is Japanese or English.
  // The launcher mounts /unifont.otf whenever thprac is enabled.
+#ifdef __EMSCRIPTEN__
  io.FontDefault=io.Fonts->AddFontFromFileTTF("/unifont.otf",16,&config,ranges.Data);
+#else
+ const auto path=sdl_host_path("/unifont.otf");
+ size_t size=0;
+ if(auto* data=SDL_LoadFile(path.c_str(),&size)){
+    if(size>0&&size<=32*1024*1024){
+        auto* font=ImGui::MemAlloc(size);
+        if(font){std::memcpy(font,data,size);io.FontDefault=io.Fonts->AddFontFromMemoryTTF(font,int(size),16,&config,ranges.Data);}
+    }
+    SDL_free(data);
+ }
+#endif
  if(!io.FontDefault||!ImGuiFreeType::BuildFontAtlas(io.Fonts,0)){ImGui::DestroyContext();return false;}initialized=true;return true;
 }
 void shutdown(){if(!initialized)return;if(frame_open){ImGui::EndFrame();frame_open=false;}release_blind_image();g_blind_view_opt={};if(auto* r=touhou::sdl::current())r->flip_present_y=false;move_hints=false;cancel_pointer();publish_menu(false);ImGui::DestroyContext();initialized=false;}
