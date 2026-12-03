@@ -59,6 +59,13 @@ StageEnemy* nearest_target(StageSim& sim, float x, float y, float range) {
     return result;
 }
 
+bool shot_hits_enemy_circle(const DamageRegistration& registration, float x, float y) {
+    const double dx = double(x) - registration.center_x;
+    const double dy = double(y) - registration.center_y;
+    const float distance_squared = float(dx * dx + dy * dy);
+    return !(distance_squared > double(registration.radius) * registration.radius);
+}
+
 bool shot_hits_enemy_box(float sx, float sy, float sw, float sh, float ex, float ey, float ew, float eh, float theta) {
     if (theta == 0.0f) {
         return ex - ew * 0.5f <= sx + sw * 0.5f && sx - sw * 0.5f <= ex + ew * 0.5f &&
@@ -915,9 +922,7 @@ float StageBattle::query_enemy_damage(StageEnemy& state, float width, float heig
         if (registration.interval <= 0 || registration.clock.current % registration.interval != 0) continue;
         if (registration.owner == DamageRegistration::Owner::Area) {
             if (registration.flags & 2u) {
-                const double dx = double(ex) - registration.center_x;
-                const double dy = double(ey) - registration.center_y;
-                if (dx * dx + dy * dy > double(registration.radius) * registration.radius) continue;
+                if (!shot_hits_enemy_circle(registration, ex, ey)) continue;
             } else if (!shot_hits_enemy_box(registration.center_x, registration.center_y, registration.width,
                                             registration.height, ex, ey, width, height, registration.angle))
                 continue;
@@ -1097,9 +1102,7 @@ bool StageBattle::query_enemy_bomb_hit(const StageEnemy& enemy) const {
             continue;
         bool hit;
         if (registration.flags & 2u) {
-            const double dx = double(enemy.position[0]) - registration.center_x;
-            const double dy = double(enemy.position[1]) - registration.center_y;
-            hit = dx * dx + dy * dy <= double(registration.radius) * registration.radius;
+            hit = shot_hits_enemy_circle(registration, enemy.position[0], enemy.position[1]);
         } else {
             hit = shot_hits_enemy_box(registration.center_x, registration.center_y, registration.width,
                                       registration.height, enemy.position[0], enemy.position[1], enemy.hurtbox[0],
