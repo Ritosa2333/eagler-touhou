@@ -33,7 +33,7 @@ ctest --test-dir build/common -C Release --output-on-failure
 | [`cmake/NativeRuntime.cmake`](cmake/NativeRuntime.cmake) | 17 个 Windows 候选共用的安装入口，收集依赖并核对架构及交付内容；th08、th11、th12、th13、th14、th15、th17 的 Linux 入口安装可执行文件 |
 | [`io/SdlReadFile.hpp`](include/eagler/io/SdlReadFile.hpp) | th11 两版、th15 多人入口及原生准备的限额 SDL 文件读取，分配前检查大小，独立关闭每个流；调用方先解析资源别名或传入本机文件路径 |
 | [`io/NativeRuntime.hpp`](include/eagler/io/NativeRuntime.hpp) 与 [`src/io/`](src/io/) | th11、th15 多人版共用的准备声明、文件哈希、运行模块绑定与输出路径检查 |
-| [`wasm/Export.hpp`](include/eagler/wasm/Export.hpp) | th11、th15、th17 平台接口的 Wasm 导出声明，原生编译沿用普通 C++ 声明 |
+| [`wasm/Export.hpp`](include/eagler/wasm/Export.hpp) | 平台接口的 Wasm 导出声明，支持 Emscripten、WASI，原生编译使用普通 C++ 声明 |
 | [`presentation/SdlLinkedGles.hpp`](include/eagler/presentation/SdlLinkedGles.hpp) | 直接链接 GLES 的入口在 SDL 初始化前选择对应驱动，th08 两版同时用于 Windows 与 Linux |
 | [`third_party/imgui/`](third_party/imgui/) 与 [`third_party/libdatachannel/`](third_party/libdatachannel/README.md) | 练习界面所用的 ImGui 源码，以及原生 WebRTC 使用的依赖补丁 |
 

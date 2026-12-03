@@ -39063,12 +39063,28 @@
         "bytes": 7348152
       },
       {
+        "game": "th09",
+        "entrySha256": "2a2d45fea56a2249fec8c3502acd6d53227ef9fdc9434225a0f4d17e1e3788f6",
+        "machine": "AArch64 ELF64",
+        "sdlHostEnabled": true,
+        "sourceHead": "32479dbca96a23eb627775b26f2fe360952b3bc0",
+        "bytes": 9677888
+      },
+      {
         "game": "th10",
         "entrySha256": "b515589b753323dfb1305a5feea85e1fcb32318868b22f530bea8d15538a3fa6",
         "machine": "AArch64 ELF64",
         "sdlHostEnabled": true,
         "sourceHead": "32479dbca96a23eb627775b26f2fe360952b3bc0",
         "bytes": 2985904
+      },
+      {
+        "game": "th10-mp",
+        "entrySha256": "2969f2ca0c79f7f36964e67aef5278011ecb5f048bfb97aa9bce9b10d87ca7e2",
+        "machine": "AArch64 ELF64",
+        "sdlHostEnabled": true,
+        "sourceHead": "32479dbca96a23eb627775b26f2fe360952b3bc0",
+        "bytes": 6756832
       }
     ],
     "sdkPackages": 338,
@@ -39138,10 +39154,91 @@
         ]
       }
     ],
-    "th10ReplayGraphics": "Actual arm64 llvmpipe, swap interval 0; complete replay results pending.",
+    "th10ReplayGraphics": "Actual arm64 llvmpipe, swap interval 0; same demo2 process live, no frame CSV yet; complete replay unqualified.",
     "x64ReferenceSourceFilesCompared": 1871,
     "x64ReferenceSourceBytesEqual": true,
-    "msvcRendererHeaderChecks": [
+    "processSnapshot": [
+      {
+        "name": "build",
+        "handle": {
+          "pid": 3673334,
+          "pidStart": "166707326",
+          "started": 1796326077.889449
+        },
+        "live": false,
+        "exit": {
+          "started": 1796326077.9412024,
+          "ended": 1796327585.5467339,
+          "exitCode": 0
+        }
+      },
+      {
+        "name": "replay",
+        "handle": {
+          "pid": 3662668,
+          "pidStart": "166563806",
+          "started": 1796324642.6875792
+        },
+        "live": true,
+        "state": "S",
+        "cpuTicks": [
+          "4",
+          "0"
+        ],
+        "exit": null
+      },
+      {
+        "name": "replay-child",
+        "handle": {
+          "label": "th10-arm64-demo2",
+          "pid": 3662706,
+          "pidStart": "166564007",
+          "started": 1796324644.693816,
+          "command": [
+            "/var/tmp/eagler-native-platform-20261130/check-arm64-sdl-hosts-20261204/tools/usr/bin/qemu-aarch64",
+            "-L",
+            "/var/tmp/eagler-native-platform-20261130/check-arm64-sdl-hosts-20261204/sysroot",
+            "-E",
+            "LD_LIBRARY_PATH=/var/tmp/eagler-native-platform-20261130/check-arm64-sdl-hosts-20261204/sysroot/usr/lib/aarch64-linux-gnu",
+            "/var/tmp/eagler-native-platform-20261130/check-arm64-sdl-hosts-20261204/install/th10/bin/th10",
+            "--content",
+            "/var/tmp/eagler-native-platform-20261130/check-th10-x64-integration/inputs/content",
+            "--save",
+            "/var/tmp/eagler-native-platform-20261130/check-arm64-sdl-hosts-20261204/replays/th10/demo2/save",
+            "--replay",
+            "/var/tmp/eagler-native-platform-20261130/check-th10-x64-integration/inputs/demo2.rpy",
+            "--stage",
+            "3",
+            "--frame-times",
+            "/var/tmp/eagler-native-platform-20261130/check-arm64-sdl-hosts-20261204/replays/th10/demo2/frames.csv"
+          ]
+        },
+        "live": true,
+        "state": "S",
+        "cpuTicks": [
+          "731529",
+          "1845"
+        ],
+        "exit": null
+      }
+    ],
+    "snapshotCapturedAt": 1796328092.0421498,
+    "fullReplayQualified": false,
+    "physicalArm64Device": false,
+    "performanceQualified": false,
+    "nextAcceptance": [
+      "Finish real th10 demo2 and Extra replay comparisons against existing x64 traces; demo2 has a recorded 30 point discrepancy",
+      "Run th08 and th09 arm64 replay and actual room lifecycle cases",
+      "Unify remaining compiler builtins and verify complete MSVC hosts",
+      "Windows arm64 SDKs, physical devices and native gameplay frame timing"
+    ],
+    "evidence": "native-host-exports-evidence.zip",
+    "sha256": "20e5008e892baf89220ec75b068b594c8205d83400ef1da729f72832e652b55b",
+    "initialSnapshotCapturedAt": 1796326269.2515597,
+    "initialEvidence": "native-arm64-sdl-hosts-evidence.zip",
+    "initialEvidenceSha256": "667e4fab90a23021411c9171e0f6699bcbed9449fb28ef90464bdf07e2943d44",
+    "processSnapshotCapturedAt": 1796331072.363711,
+    "initialMsvcRendererHeaderChecks": [
       {
         "game": "th08",
         "header": "ports\\th08\\portable\\sdl\\Renderer.hpp",
@@ -39278,41 +39375,204 @@
         ],
         "fullProgramChecked": false
       }
-    ],
-    "processSnapshot": [
+    ]
+  },
+  "nativeHostExports": {
+    "date": "2026-12-04",
+    "sourceHead": "5032217d9588bb93ac653ce89803b094f073e57d",
+    "changedFiles": 91,
+    "cppFiles": 86,
+    "attributeSites": 338,
+    "mechanicalExpansionEqual": true,
+    "sharedHeaderFingerprinted": true,
+    "web": [
       {
-        "name": "build",
-        "handle": {
-          "pid": 3673334,
-          "pidStart": "166707326",
-          "started": 1796326077.889449
-        },
-        "live": true,
-        "exit": null
+        "case": "th08",
+        "currentWasmSha256": "f292233029e1d0cb0260c840d7023c5fd1c1c5aee481ec94ede67893241c55f9",
+        "wasmByteEqual": true,
+        "exportsEqual": true,
+        "importsEqual": true,
+        "sharedExportHeaderTracked": true,
+        "features": {
+          "thprac": true,
+          "languages": true,
+          "focusHitbox": false
+        }
       },
       {
-        "name": "replay",
-        "handle": {
-          "pid": 3662668,
-          "pidStart": "166563806",
-          "started": 1796324642.6875792
-        },
-        "live": true,
-        "exit": null
+        "case": "th08-mp",
+        "currentWasmSha256": "cbb960f1ebfde974b0838611f86cfd64b642aba007b02f27fd66df71b02627ba",
+        "wasmByteEqual": true,
+        "exportsEqual": true,
+        "importsEqual": true,
+        "sharedExportHeaderTracked": true,
+        "features": {
+          "thprac": true,
+          "languages": true,
+          "focusHitbox": false
+        }
+      },
+      {
+        "case": "th10",
+        "currentWasmSha256": "ced4499dbd058108c7c6c25706030b3dd12363707dc6a93ed08c3ae12e83d460",
+        "wasmByteEqual": true,
+        "exportsEqual": true,
+        "importsEqual": true,
+        "sharedExportHeaderTracked": true,
+        "features": {
+          "thprac": true,
+          "languages": true,
+          "focusHitbox": false
+        }
+      },
+      {
+        "case": "th10-mp",
+        "currentWasmSha256": "c8773e812dc7d3bac7a5e10d239fc9578aa455b25116f81e9de4a325ff92c298",
+        "wasmByteEqual": true,
+        "exportsEqual": true,
+        "importsEqual": true,
+        "sharedExportHeaderTracked": true,
+        "features": {
+          "thprac": false,
+          "languages": true,
+          "focusHitbox": false
+        }
+      },
+      {
+        "case": "th08-mp-fixtures",
+        "currentWasmSha256": "86043672142554ed459b0d2fbff326cb201e48c69dee9031a88aee1b57327044",
+        "wasmByteEqual": true,
+        "exportsEqual": true,
+        "importsEqual": true,
+        "sharedExportHeaderTracked": true,
+        "features": {
+          "thprac": true,
+          "languages": true,
+          "focusHitbox": false
+        }
       }
     ],
-    "snapshotCapturedAt": 1796326269.2515597,
-    "fullReplayQualified": false,
+    "wasi": {
+      "compiler": "WASI SDK 34.0 Clang",
+      "moduleBytesEqual": true,
+      "runtime": {
+        "exports": [
+          {
+            "name": "memory",
+            "kind": "memory"
+          },
+          {
+            "name": "host_frame",
+            "kind": "function"
+          }
+        ],
+        "result": 42,
+        "memory": "ArrayBuffer"
+      }
+    },
+    "windows": [
+      {
+        "game": "th08",
+        "beforeSha256": "25c87823b6957eadffa6989094eed32ae843d2a2f0b305fa9c19ccc8e1e184d1",
+        "afterSha256": "e85c7ae65384022da2eb5653806e3b18649fbcbb2f4f6f1f9aa875715258c3db",
+        "normalizedPeEqual": true,
+        "sectionHashesEqual": true
+      },
+      {
+        "game": "th08-mp",
+        "beforeSha256": "3ae31fdb21f9cade2d029b95c163317e76dc33eb6bd2f2f7404ee0101fa88d82",
+        "afterSha256": "fac769a25db5e78e4366105c1b1f317fb189dd81380dad3f5aa20a98037bf1f6",
+        "normalizedPeEqual": true,
+        "sectionHashesEqual": true
+      },
+      {
+        "game": "th10",
+        "beforeSha256": "d4babddb71d79b89e9e15bcc490302801dd11a84bd37723087819252c90611bf",
+        "afterSha256": "f950f6f84fc93df40f5b7a50eb373dead5faca7a636a90b632176f4060ee67ac",
+        "normalizedPeEqual": true,
+        "sectionHashesEqual": true
+      },
+      {
+        "game": "th10-mp",
+        "beforeSha256": "f5184d5d75da5a5cbcfee7ea7f604af46e52df14cae3894a6d5b1c1c53d0da59",
+        "afterSha256": "4be3135bf55027bcd3f244581800a654e9d79e304ee11f1f713f38fd545c642a",
+        "normalizedPeEqual": true,
+        "sectionHashesEqual": true
+      }
+    ],
+    "linuxArm64": [
+      {
+        "game": "th08",
+        "beforeEntrySha256": "e46b7dce9b369002afd4f561c54c1a2adc456abe9ac3666142d391edb6b8b2bf",
+        "entrySha256": "e46b7dce9b369002afd4f561c54c1a2adc456abe9ac3666142d391edb6b8b2bf",
+        "entryBytesEqual": true,
+        "nativeObjects": 196,
+        "changedObjectBytes": [],
+        "installDoesNotOverwriteLiveReference": true
+      },
+      {
+        "game": "th08-mp",
+        "beforeEntrySha256": "7278b6d22e2066dff50b9f98d6a802d1cd11f9d18d65efdc8eee5fe8156251b5",
+        "entrySha256": "7278b6d22e2066dff50b9f98d6a802d1cd11f9d18d65efdc8eee5fe8156251b5",
+        "entryBytesEqual": true,
+        "nativeObjects": 225,
+        "changedObjectBytes": [],
+        "installDoesNotOverwriteLiveReference": true
+      },
+      {
+        "game": "th09",
+        "beforeEntrySha256": "2a2d45fea56a2249fec8c3502acd6d53227ef9fdc9434225a0f4d17e1e3788f6",
+        "entrySha256": "2a2d45fea56a2249fec8c3502acd6d53227ef9fdc9434225a0f4d17e1e3788f6",
+        "entryBytesEqual": true,
+        "nativeObjects": 124,
+        "changedObjectBytes": [],
+        "installDoesNotOverwriteLiveReference": true
+      },
+      {
+        "game": "th10",
+        "beforeEntrySha256": "b515589b753323dfb1305a5feea85e1fcb32318868b22f530bea8d15538a3fa6",
+        "entrySha256": "b515589b753323dfb1305a5feea85e1fcb32318868b22f530bea8d15538a3fa6",
+        "entryBytesEqual": true,
+        "nativeObjects": 250,
+        "changedObjectBytes": [],
+        "installDoesNotOverwriteLiveReference": true
+      },
+      {
+        "game": "th10-mp",
+        "beforeEntrySha256": "2969f2ca0c79f7f36964e67aef5278011ecb5f048bfb97aa9bce9b10d87ca7e2",
+        "entrySha256": "2969f2ca0c79f7f36964e67aef5278011ecb5f048bfb97aa9bce9b10d87ca7e2",
+        "entryBytesEqual": true,
+        "nativeObjects": 276,
+        "changedObjectBytes": [],
+        "installDoesNotOverwriteLiveReference": true
+      }
+    ],
+    "msvc": {
+      "compiler": "MSVC 14.44 x64",
+      "rendererHeaders": 5,
+      "rendererHeadersPassed": 5,
+      "sourceUnits": 82,
+      "sourceUnitsPassed": 46,
+      "sourceUnitsFailed": 36,
+      "wasmAttributeErrors": 0,
+      "remainingErrors": [
+        "__builtin_trap",
+        "__builtin_ctz"
+      ],
+      "fullProgramQualified": false
+    },
+    "history": {
+      "sourceAnchors": 13,
+      "aheadBehind": {
+        "th08": "0\t155",
+        "th10": "0\t147"
+      },
+      "standardSubtreeChecks": 2
+    },
+    "fullArm64ReplayQualified": false,
     "physicalArm64Device": false,
     "performanceQualified": false,
-    "nextAcceptance": [
-      "Complete th09 and th10-mp arm64 SDL builds and installations",
-      "Finish real th10 demo2 and Extra replay comparisons against existing x64 traces; demo2 has a recorded 30 point discrepancy",
-      "Run th08 and th09 arm64 replay and actual room lifecycle cases",
-      "Move remaining th08/th10 native host exports to the existing shared Wasm export boundary and regress Web",
-      "Windows arm64 SDKs, physical devices and native gameplay frame timing"
-    ],
-    "evidence": "native-arm64-sdl-hosts-evidence.zip",
-    "sha256": "667e4fab90a23021411c9171e0f6699bcbed9449fb28ef90464bdf07e2943d44"
+    "evidence": "native-host-exports-evidence.zip",
+    "sha256": "20e5008e892baf89220ec75b068b594c8205d83400ef1da729f72832e652b55b"
   }
 }
