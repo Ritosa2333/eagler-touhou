@@ -139,6 +139,20 @@ TEST(bomb_cancel_rotated_rect_registration_kills_enemy) {
     CHECK_EQ(r.death_effects, 1);
     CHECK_EQ(r.score.score, 0);
 }
+TEST(bomb_cancel_circle_rounds_squared_distance_before_comparing) {
+    for (float offset : {0.001f, 0.1f}) {
+        Rig r;
+        CHECK(r.init());
+        r.ship.flags |= 0x800u;
+        r.ship.position[0] = 24.f;
+        r.ship.position[1] = offset;
+        auto& reg = r.registration(30, 0x1u | 0x2u | 0x4u);
+        reg.center_y = 0.f;
+        reg.radius = 24.f;
+        r.battle.sim.enemy_hit(r.ship);
+        CHECK_EQ(r.ship.dead, offset == 0.001f);
+    }
+}
 TEST(bomb_cancel_precedes_0x21_damage_gate) {
     Rig r;
     CHECK(r.init());
