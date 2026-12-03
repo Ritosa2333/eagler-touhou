@@ -37958,5 +37958,75 @@
     "evidence": "native-th10-device-audio-evidence.zip",
     "sha256": "d7d78cb04ff6ed68607489af3b132b1c568df917184b6a4ab3385ca7f6d148ac",
     "archiveMembers": 325
+  },
+  "th10SeekAudio": {
+    "date": "2026-12-03",
+    "sourceHead": "88519ea66d6fbdd549234b4fd61a4837541d0224",
+    "nativeInputsMatchDelivery": true,
+    "sourceHistory": {
+      "normal": "a1b232c1dfad438c501d3edf4ea7500142a1ab07",
+      "multiplayer": "6f661b91b0b2388d4e71c700d9a36cf2fb436a9a",
+      "aheadBehind": "0\t141",
+      "standardSubtreeExport": true
+    },
+    "realWavCases": 3,
+    "seekExistingEffectsSilent": true,
+    "seekSkippedEffectsSilent": true,
+    "normalPlaybackRestored": true,
+    "notificationBackedMusicPreserved": true,
+    "webAudioObjectBytesEqual": true,
+    "nonSeekTracesBytesEqual": true,
+    "linuxExtra": {
+      "selectedFrames": 39112,
+      "fields": [
+        "stage",
+        "stage_frame",
+        "score",
+        "rng",
+        "rng_calls"
+      ],
+      "allFieldsEqual": true,
+      "platforms": [
+        "Accepted Windows x64 reference",
+        "Current Linux x64"
+      ],
+      "sourceHead": "88519ea66d6fbdd549234b4fd61a4837541d0224",
+      "performanceQualified": false
+    },
+    "windowsRoom": {
+      "status": "incomplete",
+      "driverResult": "Timed out waiting for all viewer controls; the driver finally terminated its owned clients.",
+      "computerUse": "Physical Escape stopped the rewind attempt.",
+      "observed": [
+        "Two native players connected and advancing",
+        "Late native viewer connected and advancing",
+        "Viewer pause accepted and logged"
+      ],
+      "unverified": [
+        "Rewind completion",
+        "Play and live controls",
+        "Room return and natural settlement",
+        "Normal window closes"
+      ],
+      "completeRoomAcceptance": false
+    },
+    "graphicsFailure": {
+      "existingAndCurrentExitCodes": [
+        3221226505,
+        3221226505
+      ],
+      "initialDeviceFailureNotPropagated": true,
+      "fixed": false
+    },
+    "scopeGaps": [
+      "Linux long replay and multiplayer stages continue in the recorded detached process",
+      "Windows complete viewer controls, settlement and normal closes await UI acceptance",
+      "Current Windows visible-window frame timing not rerun; historical isolated first-frame outlier remains unclassified",
+      "Graphics device failure propagation is the next native fix",
+      "Audible quality, device loss and arm64 devices pending"
+    ],
+    "evidence": "native-th10-seek-audio-evidence.zip",
+    "sha256": "69c03ce2396d36e8f5da5422a1a97106a645a03d96adc0c19c454d8adab1bb3a",
+    "archiveMembers": 141
   }
 }
