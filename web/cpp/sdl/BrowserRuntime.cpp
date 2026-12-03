@@ -400,11 +400,20 @@ multiplayer::SlowdownGovernor mp_governor;
 bool mp_slowdown_enabled = true;
 double mp_step_cost_ms = 0;
 double mp_display_interval_ms = 0, mp_display_last_ms = -1;
+double last_mp_input_poll_ms = -1;
 bool mp_work_queued = false;
 u32 mp_work_ticket = 0;
 unsigned mp_tasks_remaining = 0;
 bool mp_network_wait = false;
 void queue_mp_work(bool received = false);
+
+bool poll_mp_session(double now_ms, bool expects_input = true) {
+    constexpr auto interrupted_poll_ms = Netplay::ConfirmedInputWatchdog::DefaultTimeoutMs / 2;
+    const bool uninterrupted =
+        last_mp_input_poll_ms < 0 || now_ms - last_mp_input_poll_ms < double(interrupted_poll_ms);
+    last_mp_input_poll_ms = now_ms;
+    return multiplayer::session.Pump(static_cast<std::uint64_t>(now_ms), expects_input && uninterrupted);
+}
 
 bool mp_restore_history_root(const multiplayer::SessionSetup& setup, unsigned stage,
                              const multiplayer::StageEntry* entry, bool legacy_pickup_rewards = false,
@@ -569,8 +578,7 @@ bool mp_tick(float fps, unsigned& simulated, unsigned& attempted, unsigned& roll
     const auto can_logical_draw = [&]() {
         return !(app->pause && app->pause->active()) && !app->graphics.capture_active();
     };
-    const std::uint64_t now_ms = static_cast<std::uint64_t>(emscripten_get_now());
-    if (!multiplayer::session.Pump(now_ms)) return false;
+    if (!poll_mp_session(emscripten_get_now())) return false;
     if (multiplayer::session.Spectator()) return mp_tick_spectator(fps, simulated, attempted);
     if (mp_playback_pending && mp_started) return mp_tick_playback(fps, simulated, attempted);
     const auto terminal = multiplayer::complete_terminal_handoff(*app, multiplayer::session);
@@ -728,7 +736,7 @@ bool drive_one_frame(double delta, unsigned source = 0) {
         reset_presentation_window();
         auto& session = multiplayer::session;
         const bool loading_confirmed_run = app->pending_load && session.Simulating();
-        const bool network_ready = !loading_confirmed_run || session.Pump(static_cast<std::uint64_t>(begin), false);
+        const bool network_ready = !loading_confirmed_run || poll_mp_session(begin, false);
         if (!network_ready || !(app->loading_startup ? app->advance_loading(delta) : app->complete_loading())) {
             running = false;
             th13_browser_frame(0, emscripten_get_now() - begin, 0);
@@ -855,6 +863,7 @@ void reset_mp_accumulator() {
     mp_step_cost_ms = 0;
     mp_display_interval_ms = 0;
     mp_display_last_ms = -1;
+    last_mp_input_poll_ms = -1;
     mp_clock.reset();
     ++mp_work_ticket;
     mp_work_queued = false;
@@ -1805,7 +1814,7 @@ EMSCRIPTEN_KEEPALIVE int th13_mp_spectator_connect(const char* relay_url, const 
 
 EMSCRIPTEN_KEEPALIVE int th13_mp_pump(double now_ms) {
     if (!std::isfinite(now_ms) || now_ms < 0) return 0;
-    return th13::multiplayer::session.Pump(std::uint64_t(now_ms)) ? 1 : 0;
+    return th13::sdl::poll_mp_session(now_ms) ? 1 : 0;
 }
 
 EMSCRIPTEN_KEEPALIVE int th13_mp_start() {
