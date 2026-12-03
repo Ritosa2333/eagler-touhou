@@ -1,3 +1,4 @@
+#include <eagler/wasm/Export.hpp>
 // Native sound ownership, following the TH07 web runtime's miniaudio -> SDL3
 // stream split. Original PCM, DirectSound gain units and notification offsets
 // remain part of TH10's recovered audio logic; no PCM crosses a JS message port.
@@ -334,7 +335,7 @@ void audio_host_attach(th10::browser::Audio* owner,bool attach){
     if(attach)host.owners.push_back(owner);
     else host.owners.erase(std::remove(host.owners.begin(),host.owners.end(),owner),host.owners.end());
 }
-#define EXPORT(name) __attribute__((export_name(name)))
+#define EXPORT(name) EAGLER_WASM_EXPORT(name)
 EXPORT("sdl_audio_pump") void sdl_audio_pump(){host.pump();}
 EXPORT("sdl_audio_pause") void sdl_audio_pause(u32 paused){
 #ifndef __EMSCRIPTEN__
@@ -418,7 +419,7 @@ size_t musicRead(void* user,void* out,size_t size,SDL_IOStatus* status){auto& f=
 bool musicClose(void* user){delete static_cast<MusicFile*>(user);return true;}
 }
 extern "C" SDL_IOStream* th10_music_stream(){SDL_IOStreamInterface iface{};SDL_INIT_INTERFACE(&iface);iface.size=musicSize;iface.seek=musicSeek;iface.read=musicRead;iface.close=musicClose;auto* f=new MusicFile();music_streams.push_back(f);auto* io=SDL_OpenIO(&iface,f);if(!io){music_streams.pop_back();delete f;}return io;}
-extern "C" __attribute__((export_name("sdl_music_enabled"))) void sdl_music_enabled(u32 enabled){music_enabled=enabled!=0;}
-extern "C" __attribute__((export_name("sdl_ogg_decode_mode"))) void sdl_ogg_decode_mode(u32 full){ogg_full=full!=0;}
-extern "C" __attribute__((export_name("sdl_music_resource_changed"))) void sdl_music_resource_changed(){for(auto* stream:music_streams)stream->resource_changed();}
-extern "C" __attribute__((export_name("sdl_music_stats"))) const u32* sdl_music_stats(){static u32 out[6]{};out[0]=music_enabled;out[1]=ogg_full;out[2]=music_streams.size();out[3]=out[4]=out[5]=0;for(auto* stream:music_streams){out[3]+=stream->waiting;out[4]+=stream->valid;out[5]+=stream->full_ready;}return out;}
+extern "C" EAGLER_WASM_EXPORT("sdl_music_enabled") void sdl_music_enabled(u32 enabled){music_enabled=enabled!=0;}
+extern "C" EAGLER_WASM_EXPORT("sdl_ogg_decode_mode") void sdl_ogg_decode_mode(u32 full){ogg_full=full!=0;}
+extern "C" EAGLER_WASM_EXPORT("sdl_music_resource_changed") void sdl_music_resource_changed(){for(auto* stream:music_streams)stream->resource_changed();}
+extern "C" EAGLER_WASM_EXPORT("sdl_music_stats") const u32* sdl_music_stats(){static u32 out[6]{};out[0]=music_enabled;out[1]=ogg_full;out[2]=music_streams.size();out[3]=out[4]=out[5]=0;for(auto* stream:music_streams){out[3]+=stream->waiting;out[4]+=stream->valid;out[5]+=stream->full_ready;}return out;}

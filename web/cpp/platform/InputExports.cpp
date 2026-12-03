@@ -1,8 +1,9 @@
+#include <eagler/wasm/Export.hpp>
 #include "Input.hpp"
 #include <new>
 #include <cstdlib>
 using namespace th10;
-#define INPUT_EXPORT(name) extern "C" __attribute__((export_name(name)))
+#define INPUT_EXPORT(name) extern "C" EAGLER_WASM_EXPORT(name)
 INPUT_EXPORT("input_create") browser::Input* input_create(){auto* bytes=std::malloc(sizeof(browser::Input));return bytes?new(bytes)browser::Input:nullptr;}
 INPUT_EXPORT("input_destroy") void input_destroy(browser::Input* input){if(input){input->~Input();std::free(input);}}
 INPUT_EXPORT("input_snapshot") browser::InputSnapshot* input_snapshot(browser::Input* input){return &input->snapshot;}

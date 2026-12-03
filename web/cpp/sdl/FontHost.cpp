@@ -1,3 +1,4 @@
+#include <eagler/wasm/Export.hpp>
 #include "../platform/Fonts.hpp"
 #include "HostPaths.hpp"
 #ifdef TH_ENABLE_THCRAP
@@ -151,8 +152,8 @@ void fonts_text(u32 id,i32 x,i32 y,const char* bytes,u32 length){auto& dc=get(id
     }
 #endif
 }
-__attribute__((export_name("sdl_fonts_errors"))) u32 sdl_fonts_errors(){return failures;}
-__attribute__((export_name("sdl_fonts_shutdown"))) void sdl_fonts_shutdown(){objects.clear();blend.clear();codepages.clear();
+EAGLER_WASM_EXPORT("sdl_fonts_errors") u32 sdl_fonts_errors(){return failures;}
+EAGLER_WASM_EXPORT("sdl_fonts_shutdown") void sdl_fonts_shutdown(){objects.clear();blend.clear();codepages.clear();
 #ifdef TH_ENABLE_THCRAP
     layout_tabs.clear();
     for(auto& face:fallback_faces)if(face.second)TTF_CloseFont(face.second);fallback_faces.clear();

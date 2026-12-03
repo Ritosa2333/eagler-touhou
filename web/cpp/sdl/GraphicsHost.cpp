@@ -1,3 +1,4 @@
+#include <eagler/wasm/Export.hpp>
 #include "../platform/Graphics.hpp"
 #include "Renderer.hpp"
 #include "StartupBranding.hpp"
@@ -182,6 +183,6 @@ i32 graphics_host_resource(u32 id,u32 op,const u32* a){auto& h=host;if(op==0)ret
  }return 0;
 }
 #endif
-__attribute__((export_name("sdl_read_back"))) u32 sdl_read_back(){host.gpu->read(host.back);return addr(host.get(host.back).s.data);}
-__attribute__((export_name("sdl_shutdown"))) void sdl_shutdown(){host.gpu.reset();host.resources.clear();host.next=1;host.startup_credit=0;host.device=host.back=host.depth=host.target=host.depthTarget=host.bound=host.stream=host.index=0;}
+EAGLER_WASM_EXPORT("sdl_read_back") u32 sdl_read_back(){host.gpu->read(host.back);return addr(host.get(host.back).s.data);}
+EAGLER_WASM_EXPORT("sdl_shutdown") void sdl_shutdown(){host.gpu.reset();host.resources.clear();host.next=1;host.startup_credit=0;host.device=host.back=host.depth=host.target=host.depthTarget=host.bound=host.stream=host.index=0;}
 }
