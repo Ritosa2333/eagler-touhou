@@ -333,7 +333,7 @@ void NetplayRuntime::NoteInputStarved() {
     error_ = transport_.Failed() ? "TH13 gameplay transport failed" : "TH13 gameplay transport disconnected";
 }
 
-bool NetplayRuntime::Pump(bool world_ready, std::uint64_t now_ms) {
+bool NetplayRuntime::Pump(bool world_ready, std::uint64_t now_ms, bool expects_input) {
     if (!configured_) return true;
     if (digest_mismatch_ || transport_lost_) return false;
     if (spectator_) return DrainSpectator(now_ms);
@@ -352,7 +352,7 @@ bool NetplayRuntime::Pump(bool world_ready, std::uint64_t now_ms) {
         }
     }
     if (channel_.Active() &&
-        !channel_.Pump(gate_, core_, now_ms, world_ready)) {
+        !channel_.Pump(gate_, core_, now_ms, world_ready && expects_input)) {
         error_ = channel_.ErrorText();
         return false;
     }
