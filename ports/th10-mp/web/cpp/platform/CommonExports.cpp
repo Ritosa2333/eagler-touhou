@@ -1,8 +1,9 @@
+#include <eagler/wasm/Export.hpp>
 #include "Common.hpp"
 #include <cstdlib>
 #include <new>
 using namespace th10;
-#define COMMON_EXPORT(name) extern "C" __attribute__((export_name(name)))
+#define COMMON_EXPORT(name) extern "C" EAGLER_WASM_EXPORT(name)
 COMMON_EXPORT("common_create") browser::Common* common_create(browser::AnimationEngine* engine){
     auto* bytes=std::malloc(sizeof(browser::Common));if(!bytes)return nullptr;auto* common=new(bytes)browser::Common(*engine);
     if(!common->initialize()){common->~Common();std::free(common);return nullptr;}return common;

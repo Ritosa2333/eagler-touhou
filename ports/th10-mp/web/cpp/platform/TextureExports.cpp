@@ -1,10 +1,11 @@
+#include <eagler/wasm/Export.hpp>
 #include "AnimationResources.hpp"
 #include "../game/TriangleCoefficients.hpp"
 #include "TextureResample.hpp"
 #include <new>
 #include <cstdlib>
 using namespace th10;
-#define TEXTURE_EXPORT(name) extern "C" __attribute__((export_name(name)))
+#define TEXTURE_EXPORT(name) extern "C" EAGLER_WASM_EXPORT(name)
 TEXTURE_EXPORT("textures_filter_table") u8* textures_filter_table(u32 source,u32 destination,u32 wrap){return TriangleCoefficients::create(source,destination,wrap!=0);}
 TEXTURE_EXPORT("textures_resample") i32 textures_resample(PixelSurface* output,const TextureRect* destination,const PixelSurface* input,const TextureRect* source,u32 wrap){return browser::TextureResample::triangle(*output,*destination,*input,*source,wrap&1,wrap&2);}
 TEXTURE_EXPORT("textures_copy_pixels") i32 textures_copy_pixels(PixelSurface* destination,const TextureRect* target,const u8* source,u32 format,i32 pitch,const TextureRect* region){return browser::PixelCopy::copy(*destination,*target,source,format,pitch,*region);}

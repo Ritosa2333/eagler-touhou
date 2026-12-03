@@ -1,8 +1,9 @@
+#include <eagler/wasm/Export.hpp>
 #include "GameState.hpp"
 #include <cstdlib>
 #include <new>
 using namespace th10;
-#define STATE_EXPORT(name) extern "C" __attribute__((export_name(name)))
+#define STATE_EXPORT(name) extern "C" EAGLER_WASM_EXPORT(name)
 STATE_EXPORT("game_state_create") browser::GameState* game_state_create(browser::Input* input,u32 chinese){auto* bytes=std::malloc(sizeof(browser::GameState));return bytes?new(bytes)browser::GameState(*input,chinese!=0):nullptr;}
 STATE_EXPORT("game_state_destroy") void game_state_destroy(browser::GameState* state){if(state){state->~GameState();std::free(state);}}
 #ifndef TH_ENABLE_MULTIPLAYER_GAMEPLAY

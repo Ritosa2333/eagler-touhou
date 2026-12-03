@@ -1,3 +1,4 @@
+#include <eagler/wasm/Export.hpp>
 #include "../game/CallbackNames.hpp"
 #include "World.hpp"
 #include "../game/ReplayResources.hpp"
@@ -241,7 +242,7 @@ void World::save_replay(const char* file,const char* name){
 }
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
 namespace {u32 spectator_prepare_phase=0;}
-extern "C" __attribute__((export_name("multiplayer_spectator_prepare_phase")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_spectator_prepare_phase")
 u32 multiplayer_spectator_prepare_phase(){return spectator_prepare_phase;}
 void World::begin_replay_checkpoint(){
     replay_checkpoint_pending_valid=false;
