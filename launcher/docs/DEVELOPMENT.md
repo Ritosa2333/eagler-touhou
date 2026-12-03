@@ -69,7 +69,7 @@ PowerShell 中先用 `$env:EAGLER_FONT_ROOT='C:\path\to\fonts'` 或 `$env:EAGLER
 
 安装窗口和游戏内导入最终交给 [`package-acquisition.ts`](../app/services/package-acquisition.ts)，共用已安装代际、共享字体和后台音乐任务。原版格式转换由 `src/launcher/retail-package.mjs` 分派，作品差异放在转换器与产品声明中。
 
-[`game-preparation.ts`](../app/services/game-preparation.ts) 负责启动编排和语言回退。音乐启动门槛统一由 `services/game-music-selection.ts` 的 `oggStartup` 判定，安装提示、启动下载及运行时挂载使用同一组曲目。默认等待排序后的前两首（只有一首则等待该首），产品可声明优先曲目与完整 OGG 要求；支持多人渐进音乐的声明仅豁免其多人入口。DATA-only 可无 BGM 启动。房间标题呈现后，既有后台任务继续转换、下载并挂载余下曲目，开局复用该任务；后台进度只更新下载浮窗，房间保持就绪。主 `signal` 取消整次启动，`optionalDownloadSignal` 只跳过本次音乐与语言下载，随后按无 BGM、日文继续。必需资源仍须就绪；本次回退不改用户保存的偏好。慢速提示共用 `models/transfer.ts` 的 `isSlowDownload`，阈值为 500 KiB/s。
+[`game-preparation.ts`](../app/services/game-preparation.ts) 负责启动编排和语言回退。音乐启动门槛统一由 `services/game-music-selection.ts` 的 `oggStartup` 判定，安装提示、启动下载及运行时挂载使用同一组曲目。默认等待排序后的前两首（只有一首则等待该首），产品可声明优先曲目与完整 OGG 要求；支持多人渐进音乐的声明仅豁免其多人入口。th09、th14 多人预载沿用完整曲目要求，在角色绑定前依据产品身份判定。DATA-only 可无 BGM 启动。房间标题呈现后，既有后台任务继续转换、下载并挂载余下曲目，开局复用该任务；后台进度只更新下载浮窗，房间保持就绪。主 `signal` 取消整次启动，`optionalDownloadSignal` 只跳过本次音乐与语言下载，随后按无 BGM、日文继续。必需资源仍须就绪；本次回退不改用户保存的偏好。慢速提示共用 `models/transfer.ts` 的 `isSlowDownload`，阈值为 500 KiB/s。
 
 房间缺少游戏时，`room-preparation.ts` 请求同一个安装窗口，等待安装结果后重新读取已提交代际，再准备多人程序。关闭安装窗口后留在房间，离房使本次等待失效。房间准备不另建资源库，也不自行启动游戏。对应检查与待覆盖项见[资源导入与启动验收](../tests/README.md#资源导入与启动验收)。
 

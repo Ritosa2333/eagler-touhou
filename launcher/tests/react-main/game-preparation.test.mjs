@@ -928,11 +928,29 @@ test('room title starts after two OGG tracks and keeps downloading across match 
 });
 
 test('room titles share the ordinary OGG startup pair across progressive multiplayer products',()=>{
-  for(const game of ['th05','th06','th07','th08','th09','th10','th11','th12','th128','th13','th14','th15','th17','th19']){
+  for(const game of ['th05','th06','th07','th08','th10','th11','th12','th128','th13','th15','th17','th19']){
     const local=generation({ogg:['track-1','track-2']});local.game=local.descriptor.game=game;
     const startup=api.oggStartup(local,{productId:game+'mp',music:'ogg-stream'});
     assert.deepEqual(startup.fileIds,['track-1','track-2'],game);assert.equal(startup.ready,true,game);
   }
+});
+
+for(const game of ['th09','th14'])test(`${game} room preload keeps the full music barrier before role binding`,async()=>{
+  const initial=generation(),requests=[];
+  initial.game=initial.descriptor.game=initial.descriptor.runtimeRequirement.target=game;
+  initial.descriptor.files['game-data'].source=game+'.data';
+  initial.descriptor.files['game-data'].target=game==='th14'?'/th14.dat':'/'+game+'.data';
+  const publication={schema:'eagler-touhou/release-catalog/1',games:{[game]:{revision:'package-r1',descriptor:`games/${game}/package.json`}}};
+  let f;
+  f=acquisitionFixture({current:initial,catalogValue:publication,dependencies:{installPublished:async(_,options)=>{
+    requests.push([...options.addFileIds]);const next=added(f.current,options.addFileIds);f.setCurrent(next);return {generation:next};
+  }}});
+  const r=runtimeFixture(),productId=game+'mp';
+  const prepared=await api.prepareGame(gameInput(f,settingsFixture({productId,music:'ogg-stream'}),{
+    productId,runtime:r.service,multiplayer:{kind:'room-preload'},
+  }));
+  assert.deepEqual(requests,[['track-1','track-2','track-3','track-4']]);
+  assert.equal(prepared.plan.localOgg.fileIds.length,4);
 });
 
 test('import-only launch waits for two locally converted tracks instead of falling back to silence',async()=>{

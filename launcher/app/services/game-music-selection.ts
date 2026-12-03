@@ -17,8 +17,8 @@ export function requiresCompleteOgg(game: GameId, options: OggStartupOptions = {
     ('requiresCompleteOgg' in policy && policy.requiresCompleteOgg === true &&
       !('progressiveMultiplayer' in policy && policy.progressiveMultiplayer === true && options.productId && isMultiplayerProductId(options.productId))) ||
     options.music === 'ogg-akyu' && ['th01', 'th02', 'th03', 'th04'].includes(game) ||
-    game === 'th14' && options.room === true && options.spectator === true ||
-    game === 'th09' && (options.room === true || options.replay === true);
+    game === 'th14' && (options.productId === 'th14mp' || options.room === true && options.spectator === true) ||
+    game === 'th09' && (options.productId === 'th09mp' || options.room === true || options.replay === true);
 }
 
 export function oggStartup(generation: InstalledPackageGeneration, options: OggStartupOptions = {}) {
