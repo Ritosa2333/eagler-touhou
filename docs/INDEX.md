@@ -1,6 +1,6 @@
 # 文档总表
 
-共 854 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
+共 855 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
 
 项目说明按当前目录重写；许可证保留原文，生成报告由各自工具更新。原有 498 份 Markdown 的逐篇去向见[旧文档去向](history/INDEX.md)。
 
@@ -56,6 +56,7 @@
 | 作品入口 | [ports/th11/README.md](../ports/th11/README.md) | 東方地霊殿 TH11 |
 | 作品入口 | [ports/th12-mp/README.md](../ports/th12-mp/README.md) | 东方星莲船多人合作版 |
 | 作品入口 | [ports/th12/README.md](../ports/th12/README.md) | 东方星莲船网页版与行为还原 |
+| 作品入口 | [ports/th128-mp/README.md](../ports/th128-mp/README.md) | 妖精大战争 · Web 多人联机 |
 | 作品入口 | [ports/th128/README.md](../ports/th128/README.md) | TH128 — 妖精大战争单机 Web 版 |
 | 作品入口 | [ports/th13-mp/README.md](../ports/th13-mp/README.md) | 东方神灵庙（th13）多人版移植（th13-mp） |
 | 作品入口 | [ports/th13/README.md](../ports/th13/README.md) | 东方神灵庙（th13）移植 |
@@ -88,7 +89,7 @@
 | 作品适配表 | [ports/th11/ADAPTATION.md](../ports/th11/ADAPTATION.md) | th11 适配检查 |
 | 作品适配表 | [ports/th12-mp/ADAPTATION.md](../ports/th12-mp/ADAPTATION.md) | th12 MP 适配检查 |
 | 作品适配表 | [ports/th12/ADAPTATION.md](../ports/th12/ADAPTATION.md) | th12 适配检查 |
-| 作品适配表 | [ports/th128-mp/ADAPTATION.md](../ports/th128-mp/ADAPTATION.md) | 妖精大战争 · Web 多人联机 |
+| 作品适配表 | [ports/th128-mp/ADAPTATION.md](../ports/th128-mp/ADAPTATION.md) | th128 MP 适配检查 |
 | 作品适配表 | [ports/th128/ADAPTATION.md](../ports/th128/ADAPTATION.md) | th128 适配检查 |
 | 作品适配表 | [ports/th13-mp/ADAPTATION.md](../ports/th13-mp/ADAPTATION.md) | th13 MP 适配检查 |
 | 作品适配表 | [ports/th13/ADAPTATION.md](../ports/th13/ADAPTATION.md) | th13 适配检查 |

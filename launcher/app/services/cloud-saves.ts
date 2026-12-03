@@ -49,8 +49,7 @@ export type SpellCardCapture=z.infer<typeof spellCard>;
 export type SpellArchive=z.infer<typeof spellArchive>;
 export type ProfileStatistics=z.infer<typeof profile>;
 export function supportsCloudSaveSync(product: string) {
-  // TH17 writes version 2 records, which the cloud parser rejects.
-  return isProductId(product) && product !== 'th17' && !isMultiplayerProductId(product);
+  return isProductId(product) && !isMultiplayerProductId(product);
 }
 export function cloudSaveFileName(allowed:readonly string[],name:string) {
   const normalized=name.normalize('NFC').toLowerCase();

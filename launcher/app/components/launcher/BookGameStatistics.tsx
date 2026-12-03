@@ -5,46 +5,23 @@ import {withUiLanguage} from '../../../src/launcher/i18n.mts';
 import {useLocale} from '../../i18n';
 import {accountsEnabled} from '../../release-features';
 import {useAccountSession} from '../../services/account-session';
-import {formatPlaytime, listCloudSaves, type CloudSaveList, type CloudSaveSnapshot} from '../../services/cloud-saves';
+import {listCloudSaves, type CloudSaveList, type CloudSaveSnapshot, type SaveStatistics} from '../../services/cloud-saves';
+import {useLocalScoreStatistics} from '../../services/local-score-statistics';
 import {Button} from '../../ui/button';
 import {AppLink} from './AppLink';
 import {ClearMatrix} from './ClearMatrix';
 import {SpellCardArchive} from './SpellCardArchive';
 
-type LocalStatistics = NonNullable<Awaited<ReturnType<typeof import('../../../../ports/th128/site/runtime/sound.mjs').readNativeLauncherStatistics>>>;
-type LocalResult = {status: 'loading'} | {status: 'ready'; data: LocalStatistics | null} | {status: 'error'};
-
 type Result = {owner: string; data: CloudSaveList} | {owner: string; failed: true};
-type StatisticsView = {owner?: string; local?: LocalResult; retryLocal?(): void} & (
+type StatisticsView = {owner?: string} & (
   | {status: 'loading'}
   | {status: 'guest'}
   | {status: 'error'; retry(): void}
-  | {status: 'ready'; save?: CloudSaveSnapshot});
+  | {status: 'ready'; save?: CloudSaveSnapshot; statistics?: Pick<SaveStatistics, 'progress' | 'playtimeSeconds'> & Partial<Pick<SaveStatistics, 'spellCards' | 'spellArchive'>>});
 
 /** One read for the open detail, shared across games and both presentations. */
-export function useBookGameStatistics(game: GameId | undefined, runtimeLaunched = false): StatisticsView | undefined {
-  const [local, setLocal] = useState<LocalResult>({status: 'loading'});
-  const refreshLocal = useRef<(() => void) | undefined>(undefined);
-  const retryLocal = useCallback(() => refreshLocal.current?.(), []);
-  useEffect(() => {
-    if (game !== 'th128' || runtimeLaunched) return;
-    let request = 0;
-    function load() {
-      const current = ++request;
-      setLocal({status: 'loading'});
-      void import('../../../../ports/th128/site/runtime/sound.mjs').then(module => module.readNativeLauncherStatistics()).then(
-        data => { if (current === request) setLocal({status: 'ready', data}); },
-        () => { if (current === request) setLocal({status: 'error'}); },
-      );
-    }
-    refreshLocal.current = load;
-    load();
-    return () => {
-      refreshLocal.current = undefined;
-      ++request;
-    };
-  }, [game, runtimeLaunched]);
-  const localView = game === 'th128' ? {local, retryLocal} : {};
+export function useBookGameStatistics(game: GameId | undefined, runtimeLaunched = false, gameLanguage = 'ja'): StatisticsView | undefined {
+  const local = useLocalScoreStatistics(game, runtimeLaunched, gameLanguage);
   const enabled = accountsEnabled && !!game;
   const {state: account, retry: retryAccount} = useAccountSession(enabled);
   const owner = account.status === 'member' ? account.user.username : undefined;
@@ -78,31 +55,29 @@ export function useBookGameStatistics(game: GameId | undefined, runtimeLaunched 
     };
   }, [owner]);
 
-  if (!enabled) return game === 'th128' ? {status: 'ready', ...localView} : undefined;
-  if (account.status === 'guest') return {status: 'guest', ...localView};
-  if (account.status === 'error') return {status: 'error', retry: retryAccount, ...localView};
-  if (!owner || result?.owner !== owner) return {status: 'loading', owner, ...localView};
-  if ('failed' in result) return {status: 'error', retry, owner, ...localView};
-  const current = result.data.products.find(product => product.id === game && product.game === game && !product.multiplayer);
-  const save = current && result.data.saves.find(entry =>
-    entry.product === game && entry.statistics.game === game && entry.revision === current.revision);
-  return {status: 'ready', save, owner, ...localView};
+  if (owner && result?.owner === owner && 'data' in result) {
+    const current = result.data.products.find(product => product.id === game && product.game === game && !product.multiplayer);
+    const save = current && result.data.saves.find(entry =>
+      entry.product === game && entry.statistics.game === game && entry.revision === current.revision);
+    if (save) return {status: 'ready', owner, save, statistics: save.statistics};
+  }
+  if (local?.result.status === 'ready' && local.result.data) return {status: 'ready', owner, statistics: local.result.data};
+  if (local?.result.status === 'loading') return {status: 'loading', owner};
+  if (local?.result.status === 'error') return {status: 'error', owner, retry: local.retry};
+  if (!enabled) return undefined;
+  if (account.status === 'guest') return {status: 'guest'};
+  if (account.status === 'error') return {status: 'error', retry: retryAccount};
+  if (!owner || result?.owner !== owner) return {status: 'loading', owner};
+  if ('failed' in result) return {status: 'error', retry, owner};
+  return {status: 'ready', owner};
 }
 
 export function BookGameStatistics({game, view}: {game: GameId; view?: StatisticsView}) {
   const {locale, t} = useLocale();
   const {pathname, search, hash} = useLocation();
   const save = view?.status === 'ready' ? view.save : undefined;
-  const statistics = save?.statistics;
-  const local = view?.local;
-  const localStatistics = local?.status === 'ready' ? local.data : null;
-  const progress = localStatistics?.progress ?? statistics?.progress ?? [];
-  const missing = t('cloudSave.unknownValue');
-  const number = (value: number | null | undefined) => value == null ? missing : value.toLocaleString(locale);
-  const bestScores = progress.flatMap(item => item.bestScore == null ? [] : [item.bestScore]);
-  const bestScore = bestScores.length ? Math.max(...bestScores) : null;
-  const clearedDifficulties = new Set(progress.filter(item => item.cleared).map(item => item.difficulty)).size;
-  const playtime = localStatistics?.playtimeSeconds ?? statistics?.playtimeSeconds;
+  const statistics = view?.status === 'ready' ? view.statistics : undefined;
+  const progress = statistics?.progress ?? [];
   let status: ReactNode;
   if (view?.status === 'loading') status = <p className="book-game-stats-message" role="status">{t('status.loading')}</p>;
   if (view?.status === 'guest') {
@@ -116,13 +91,7 @@ export function BookGameStatistics({game, view}: {game: GameId; view?: Statistic
     <p role="status">{t('cloudSave.statisticsFailed')}</p>
     <Button variant="outline" size="sm" onClick={view.retry}>{t('action.retry')}</Button>
   </div>;
-  if (view?.status === 'ready' && !save) status = <p className="book-game-stats-message">{t('cloudSave.noSave')}</p>;
-  if (local?.status === 'ready') status = undefined;
-  if (local?.status === 'loading' && !statistics) status = <p className="book-game-stats-message" role="status">{t('status.loading')}</p>;
-  if (local?.status === 'error' && !statistics) status = <div className="book-game-stats-message">
-    <p role="status">{t('cloudSave.statisticsFailed')}</p>
-    <Button variant="outline" size="sm" onClick={view?.retryLocal}>{t('action.retry')}</Button>
-  </div>;
+  if (view?.status === 'ready' && !statistics) status = <p className="book-game-stats-message">{t('cloudSave.noSave')}</p>;
   return <section className="book-game-detail-statistics book-game-stats" data-statistics-game={game} data-cloud-record={!!save} aria-labelledby="bookGameStatistics">
     <div className="game-detail-section-heading">
       <h2 id="bookGameStatistics">{t('game.clearProgress')}</h2>
@@ -130,12 +99,6 @@ export function BookGameStatistics({game, view}: {game: GameId; view?: Statistic
         {t('cloudSave.cloudUploaded')}
       </span>}
     </div>
-    {game === 'th128' && <dl className="book-game-native-totals">
-      <div><dt>{t('game.playtime')}</dt><dd>{playtime == null ? missing : formatPlaytime(playtime, locale)}</dd></div>
-      <div><dt>{t('cloudSave.playCount')}</dt><dd>{number(localStatistics?.playCount ?? statistics?.playCount)}</dd></div>
-      <div><dt>{t('game.bestScore')}</dt><dd>{number(bestScore)}</dd></div>
-      <div><dt>{t('game.clearProgress')}</dt><dd>{number(progress.length ? clearedDifficulties : null)}</dd></div>
-    </dl>}
     <ClearMatrix key={game} work={{game, progress}} renderDetails={game === 'th06' || game === 'th07' ? (selection, label) =>
       <SpellCardArchive game={game} cards={statistics?.spellCards} archive={statistics?.spellArchive}
         selection={selection} label={label}/> : undefined}/>

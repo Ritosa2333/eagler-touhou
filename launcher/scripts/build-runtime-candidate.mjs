@@ -28,7 +28,7 @@ function run(command, args, extraEnvironment = {}) {
   if (result.status !== 0) throw new Error(`${command} exited with ${result.status ?? result.signal}`);
 }
 
-const variants = game === 'th16' || game === 'th128' ? ['normal'] : ['normal', 'multiplayer'];
+const variants = game === 'th16' ? ['normal'] : ['normal', 'multiplayer'];
 const builds = Object.fromEntries(variants.map(variant => [variant, resolve(output, variant)]));
 const production = new URL('https://touhouonline.com/');
 const download = path => execFileSync('curl', ['-fsSL', '--proto-redir', '=https', '--retry', '2',
@@ -78,6 +78,8 @@ if (game === 'th128') {
   const environment = {EMSDK: sdk, TH128_BROWSER_ONLY: '1', TH128_CORE_OUTPUT: core, TH128_EMXX: resolve(sdk, 'upstream/emscripten/em++')};
   run(node, [source('normal', 'tools/build-runtime.mjs')], environment);
   run(node, [source('normal', 'tools/package-launcher-runtime.mjs'), '--assets=' + core, '--output=' + builds.normal],
+    environment);
+  run(node, [source('multiplayer', 'tools/package-launcher-runtime.mjs'), '--assets=' + builds.normal, '--output=' + builds.multiplayer],
     environment);
 } else if (game === 'th14') {
   for (const variant of variants) {

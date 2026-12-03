@@ -131,24 +131,13 @@ test('one background flush shares its listing across unchanged journals for diff
   assert.equal(f.requests.filter(item=>item.path==='v1/me/cloud-saves').length,1);
   assert.equal(f.uploaded.length,0);
 });
-test('TH17 keeps its local journal without making cloud requests or showing sync prompts', async () => {
-  const f = environment(), key = 'eagler-cloud-sync-v1:save:th17';
-  const stored = JSON.stringify({owner:'alice',product:'th17',revision:0,fingerprint:'',
-    runId:'550e8400-e29b-41d4-a716-446655440009'});
-  f.storage.setItem(key, stored);
-  const sync = f.makeSync({decide:async () => assert.fail('TH17 must not request a save decision'),
-    decideStart:async () => assert.fail('TH17 must not request a cloud handoff')});
-  assert.equal(await sync.beforeStart('th17', signal()), 'continue');
-  sync.started('th17');
-  sync.deferLaunch('th17');
-  sync.finished();
-  await sync.resolve('th17', signal());
-  await sync.flush();
-  assert.equal(sync.hasLocalPending('th17'), false);
-  assert.equal(sync.getSnapshot(), null);
-  assert.equal(f.storage.getItem(key), stored);
-  assert.deepEqual(f.requests, []);
-  assert.deepEqual(f.reads, []);
+for (const game of ['th16','th17']) test(game+' discovers save support through the shared cloud listing', async () => {
+  const f=environment(), score='score'+game+'.dat';
+  f.current={...f.current,products:[{id:game,game,multiplayer:false,revision:0,files:[score],requiredFiles:[score]}]};
+  const sync=f.makeSync();
+  assert.equal(await sync.beforeStart(game,signal()), 'continue');
+  assert.ok(f.requests.some(request=>request.path==='v1/me/cloud-saves'));
+  assert.ok(f.reads.some(names=>names.includes(score)));
 });
 
 test('pending saves stay idle while a multiplayer room owns preparation', async () => {

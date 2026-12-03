@@ -796,6 +796,9 @@ export declare const PRODUCT_GAMES: Readonly<{
         number: "12.8"; title: "妖精大戦争"; subtitle: "東方三月精"; cardArtwork: "th128.jpg";
         storage: Readonly<{saveRoot: "/savesth128"; scoreFile: "scoreth128.dat"; scoreReadOnly: true; configFiles: readonly string[]}>;
         runtime: "./runtime/th128/th128.html"; runtimeFileLayout: "directory"; runtimeFileTree: true; runtimeAssets: readonly string[];
+        multiplayerRuntime: "./runtime/th128/multiplayer/th128.html";
+        multiplayerRuntimeAssets: readonly string[];
+        multiplayer: Readonly<MultiplayerProductConfig & {gameplay: "cooperative"; titleRoomEntry: false; spectator: true; challengeMode: true}>;
         requiredShared: readonly string[]; dataProvider: "retail-memory"; runtimeResourceTransport: "resources";
         package: Readonly<{dataFileId: "game-data"; dataTarget: "/th128.dat"; musicSourceDirectories: Readonly<{ogg: "music/ogg"}>; musicMounts: Readonly<{ogg: "/music"}>}>;
         musicCapabilities: Readonly<{midi: false}>;
@@ -983,6 +986,7 @@ export declare const PRODUCT_GAMES: Readonly<{
     th16: Readonly<{
         testOnly: true; buildOptIn: true;
         number: "16"; title: "東方天空璋"; subtitle: "Hidden Star in Four Seasons";
+        scoreLoadouts: readonly Readonly<Pick<MultiplayerLoadoutConfig, 'character' | 'shot' | 'labelKey'>>[];
         storage: Readonly<{saveRoot:"/savesth16";scoreFile:"scoreth16.dat";configFiles:readonly string[]}>;
         runtime:"./runtime/th16/th16.html";runtimeFileLayout:"directory";dataProvider:"retail-memory";
         requiredShared:readonly string[];runtimeAssets:readonly string[];
@@ -1127,7 +1131,7 @@ export type MultiplayerGameId = {
         readonly multiplayerRuntime: string;
     } ? K : never;
 }[GameId];
-export type MultiplayerProductId = `${MultiplayerGameId}mp` | 'th128mp';
+export type MultiplayerProductId = `${MultiplayerGameId}mp`;
 export type ProductId = GameId | MultiplayerProductId;
 export interface MultiplayerLoadoutConfig {
     labelKey: string;

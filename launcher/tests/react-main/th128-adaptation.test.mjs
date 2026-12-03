@@ -100,9 +100,10 @@ function hostFixture() {
 
 test('the production Host publishes Fairy Wars only in the beta library', async () => {
   const runtime = 'runtime/th128/' + 'a'.repeat(64) + '/th128.html';
-  const game = createImportOnlyGameEntry('th128', runtime, {thprac: true});
+  const multiplayer = 'runtime/th128/multiplayer/' + 'c'.repeat(64) + '/th128.html?hosted=1';
+  const game = createImportOnlyGameEntry('th128', runtime, {thprac: true}, multiplayer);
   const host = validateSiteManifest({schema: SITE_MANIFEST_SCHEMA, protocol: HOST_PROTOCOL, profile: 'web-release',
-    shared: {resourceMode: 'external', testBuild: false}, games: {th128: game}});
+    shared: {resourceMode: 'external', testBuild: false, runtimeManifest: 'runtime-manifest.json', netplayRelay: 'wss://relay.example.org/play/'}, games: {th128: game}});
   for (const testBuild of [false, true]) {
     const service = createMetadataService({baseUrl: hostOrigin, storage: null, testBuild, mobile: false,
       webAudioAvailable: true, webMidiAvailable: false, translate: (_locale, key) => key,
@@ -111,7 +112,7 @@ test('the production Host publishes Fairy Wars only in the beta library', async 
     try {
       await service.initialize();
       assert.equal(service.getSnapshot().siteManifestError, null);
-      assert.deepEqual(service.getSnapshot().products, testBuild ? ['th128'] : []);
+      assert.deepEqual(service.getSnapshot().products, testBuild ? ['th128','th128mp'] : []);
       assert.equal(service.getSnapshot().siteManifest.games.th128.runtime, runtime);
     } finally {service.dispose();}
   }
@@ -261,7 +262,7 @@ test('TH128 can choose full OGG before the local installation hint is ready', ()
   settings.hydrate(context);
   assert.equal(settings.getSnapshot().music, 'none');
   settings.setMusic('none');
-  settings.setMusic('ogg-full');
+  settings.setMusic('ogg-stream'); // Shared install dialog requests OGG playback.
   assert.equal(settings.getSnapshot().musicPreference, 'ogg-full');
   assert.equal(settings.getSnapshot().musicPreferenceExplicit, true);
   assert.equal(settings.getSnapshot().music, 'none');
