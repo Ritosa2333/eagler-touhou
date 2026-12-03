@@ -100,7 +100,7 @@ function hostFixture() {
 
 test('the production Host publishes Fairy Wars only in the beta library', async () => {
   const runtime = 'runtime/th128/' + 'a'.repeat(64) + '/th128.html';
-  const multiplayer = 'runtime/th128/multiplayer/' + 'c'.repeat(64) + '/th128.html';
+  const multiplayer = 'runtime/th128/multiplayer/' + 'c'.repeat(64) + '/th128.html?hosted=1';
   const game = createImportOnlyGameEntry('th128', runtime, {thprac: true}, multiplayer);
   const host = validateSiteManifest({schema: SITE_MANIFEST_SCHEMA, protocol: HOST_PROTOCOL, profile: 'web-release',
     shared: {resourceMode: 'external', testBuild: false, runtimeManifest: 'runtime-manifest.json', netplayRelay: 'wss://relay.example.org/play/'}, games: {th128: game}});

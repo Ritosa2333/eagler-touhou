@@ -23,7 +23,7 @@ export const TH128_MULTIPLAYER_PREVIEW_PROFILE = "th128-multiplayer-local-previe
 /** The cooperative program is pinned separately from the single-player Runtime. */
 export function th128MultiplayerPreviewGeneration(entry: unknown): string | null {
   if (typeof entry !== "string") return null;
-  const path = parseRuntimeGenerationPath(entry);
+  const path = parseRuntimeGenerationPath(entry.replace(/\?hosted=1$/, ""));
   return path?.root === "runtime/th128/multiplayer/" && path.file === "th128.html" ? path.generation : null;
 }
 
