@@ -10,7 +10,7 @@
     "webMaintainer": "清酒 (Tidew)",
     "eagler": "eagler 开发者"
   },
-  "note": "BadApple 明文 file1..7 改 BA1 稀疏增量编码（21.7MB→5.18MB），Web 端 boot 前解码写入 MEMFS；wasm 由 25.7MiB 降至 4.94MiB；修复 chapter_content_p1.lua 的 Lua 5.1 table.pack/unpack 兼容问题（AEX/BadApple 直接进关黑屏）。；观战断线重连（对齐 eagler BrowserPeerTransport 3 次指数退避重连+1008 不重连，复用 spectator URL 继承 session/seed/history）+ 清理 fullReplayMaxFrames 死配置（纯 JS，WASM build_id 仍 c5f78f57）；rematch 会话状态重置（startRematch 复用 DC 时清 NetPeer/NetMesh 的 remoteAck/_lastSentFrame/_outInputs/repair 水位，避免 BRO_net_reset 回帧 1 后新局帧被冗余尾跳过）+ DataChannel 发送背压（bufferedAmount>2MiB 丢高频帧但保留冗余尾账本，控制帧不饿死，drain 后补发；对齐 eagler NativePeerTransport BufferLimit）——纯 JS，WASM build_id 仍 c5f78f57；畸形帧防御：G1 未来帧上界+G2 逐帧连续性+G3 SEED 长度校验+ICE candidate 早到缓存（纯 .mjs，WASM build_id 仍 c5f78f57）；掉线信号对齐：DC onclose 发 peer-disconnected+onstate 上报（换路陈旧 DC 抑制）、relay facade 翻译 peer-disconnected、mesh roster 兼容 relay peers/peer-join/peer-disconnected。纯 .mjs，WASM build_id 仍 c5f78f57；信令 WS 健壮性：出站队列(非OPEN入队/open按序flush/满64丢最旧)+指数退避重连(500→cap)+连接超时重建+notifyRtcReady非OPEN入队幂等（对齐 eagler BrowserPeerTransport sendSignal/scheduleSignalReconnect，纯 .mjs，WASM build_id 仍 c5f78f57）；G1 RTC替换+G2 ICE重启+G3静默停滞恢复（纯.mjs，WASM build_id仍c5f78f57）",
+  "note": "BadApple 明文 file1..7 改 BA1 稀疏增量编码（21.7MB→5.18MB），Web 端 boot 前解码写入 MEMFS；wasm 由 25.7MiB 降至 4.94MiB；修复 chapter_content_p1.lua 的 Lua 5.1 table.pack/unpack 兼容问题（AEX/BadApple 直接进关黑屏）。；观战断线重连（对齐 eagler BrowserPeerTransport 3 次指数退避重连+1008 不重连，复用 spectator URL 继承 session/seed/history）+ 清理 fullReplayMaxFrames 死配置（纯 JS，WASM build_id 仍 c5f78f57）；rematch 会话状态重置（startRematch 复用 DC 时清 NetPeer/NetMesh 的 remoteAck/_lastSentFrame/_outInputs/repair 水位，避免 BRO_net_reset 回帧 1 后新局帧被冗余尾跳过）+ DataChannel 发送背压（bufferedAmount>2MiB 丢高频帧但保留冗余尾账本，控制帧不饿死，drain 后补发；对齐 eagler NativePeerTransport BufferLimit）——纯 JS，WASM build_id 仍 c5f78f57；畸形帧防御：G1 未来帧上界+G2 逐帧连续性+G3 SEED 长度校验+ICE candidate 早到缓存（纯 .mjs，WASM build_id 仍 c5f78f57）；掉线信号对齐：DC onclose 发 peer-disconnected+onstate 上报（换路陈旧 DC 抑制）、relay facade 翻译 peer-disconnected、mesh roster 兼容 relay peers/peer-join/peer-disconnected。纯 .mjs，WASM build_id 仍 c5f78f57；信令 WS 健壮性：出站队列(非OPEN入队/open按序flush/满64丢最旧)+指数退避重连(500→cap)+连接超时重建+notifyRtcReady非OPEN入队幂等（对齐 eagler BrowserPeerTransport sendSignal/scheduleSignalReconnect，纯 .mjs，WASM build_id 仍 c5f78f57）；G1 RTC替换+G2 ICE重启+G3静默停滞恢复（纯.mjs，WASM build_id仍c5f78f57）；换路可靠性：交接7s超时复位(对齐eagler commit确认期限)+丢包窗口化(历史丢包不污染评分)+route-failed/route-revoked真实上报（纯.mjs，WASM build_id仍c5f78f57）",
   "inputs": [
     {
       "path": "bro.html",
@@ -30,7 +30,7 @@
     {
       "path": "dist/app-shell.json",
       "bytes": 11789,
-      "sha256": "48dea21413e5a0ceed2ffc1548ee334096d76d390b0475403920ad5443233c99"
+      "sha256": "7cbc73200a132a921ea9dc0b6b63551b351f9b3b661b228cdb2592955e8a7fd8"
     },
     {
       "path": "dist/package-manifest.json",
@@ -64,8 +64,8 @@
     },
     {
       "path": "src/eagler_adapter.mjs",
-      "bytes": 100887,
-      "sha256": "4c30b4f3b04869b79050270b65b6cb2a4a94578825b751ab77bc8d8c9e8b6062"
+      "bytes": 101613,
+      "sha256": "d9e0c17ae9caf10d8b2ee7e9fd0e830d0b71dffbd2325f7b6edb33690f827e19"
     },
     {
       "path": "src/input_buffer.mjs",
@@ -84,13 +84,13 @@
     },
     {
       "path": "src/multiplayer.mjs",
-      "bytes": 90910,
-      "sha256": "f343f7cfa921378a8419415c8d5ce292b9889fb6fd23bc8151b0958e0c5ec1e9"
+      "bytes": 91137,
+      "sha256": "7ebbebe2fe8dcec7a9ddaaf1f1af36671251348c77c19ba26fd758a96a6b752f"
     },
     {
       "path": "src/netcode.mjs",
-      "bytes": 85003,
-      "sha256": "28ab31cbaa635d338ee8b4943c6cfdbf93c1e0d6e13ad463283bd543e6d43f5a"
+      "bytes": 85396,
+      "sha256": "15ca2ae29799544dcf8c65ddaa9b8e9445e28390981fdd9ad7336ec634d395aa"
     },
     {
       "path": "src/netmesh.mjs",
@@ -134,13 +134,13 @@
     },
     {
       "path": "src/route_handoff.mjs",
-      "bytes": 5560,
-      "sha256": "d9c88dd3e816ecb6fd91fc0009cd1998f154ab3a32f760476b0217761b3c574e"
+      "bytes": 6485,
+      "sha256": "348ab0670076c1f8dedbfd22c099f1d4e2e8412604984c1c61a5f831b1a6773b"
     },
     {
       "path": "src/route_monitor.mjs",
-      "bytes": 7946,
-      "sha256": "b1cd0a9ff6efb63c0f210a42826b11810752ad37727f365a31c6626aaf767844"
+      "bytes": 9193,
+      "sha256": "f83362e60eed98048461f520437f7b18b2f0e99a7953e5ca27f234f77bc9aca1"
     },
     {
       "path": "src/route_selector.mjs",

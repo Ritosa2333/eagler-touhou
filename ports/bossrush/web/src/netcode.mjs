@@ -1268,6 +1268,12 @@ export class NetPeer {
 
   /** 评估一次质量；必要时发建议。autoSwitch 时 host 自动发起换路交接。 */
   _evaluateQuality() {
+    // 换路交接超时守护（对齐 eagler 7s commit 确认期限）：对端丢 accept/commit
+    // 时 phase 会永久停在 switch/accept，卡死后续所有换路提议。超时则复位并上报。
+    if (this.handoff && this.handoff.active && this.handoff.tick(nowMs(), 7000)) {
+      this.onstate('route-handoff-timeout');
+      this.emitHandoff(this.handoff.snapshot());
+    }
     const m = this.routeMonitor;
     if (!m || !m.enabled) return null;
     // 先扫超时心跳：超过 pingTimeoutMs 未回 PONG → 记一次丢包。

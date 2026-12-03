@@ -30,16 +30,33 @@ export class RouteHandoff {
     this._seq = 0;
     this.accepted = false;
     this.committed = false;
+    this.startedAt = null;    // 本次交接起始时刻（超时判定锚点）
     this.history = [];
   }
 
   get active() { return this.phase !== HANDOFF_PHASE.IDLE; }
 
   /**
+   * 交接超时判定（对齐 eagler BrowserPeerTransport 的 7s commit 确认期限）。
+   * 对端丢 accept/commit 时 phase 会永久停在 switch/accept，导致后续换路被
+   * active 门禁拒绝。调用方在超时后 reset + 上报，允许后续换路重试。
+   * 返回 true 表示已超时并复位。
+   */
+  tick(now, timeoutMs = 7000) {
+    if (!this.active || this.startedAt == null) return false;
+    const t = now == null ? Date.now() : now;
+    if (t - this.startedAt < timeoutMs) return false;
+    const token = this.token;
+    this.reset();
+    this.history.push({ phase: 'timeout', token, at: t });
+    return true;
+  }
+
+  /**
    * host 发起换路提议。返回要广播的 switch 帧数据。
    * switchFrame 必须给两端留出缓冲时间（调用方保证 > 当前帧）。
    */
-  propose(targetPath, switchFrame) {
+  propose(targetPath, switchFrame, now) {
     if (this.active) return null;
     this.phase = HANDOFF_PHASE.SWITCH;
     this.token = (this.token + 1) & 0xffff;
@@ -48,7 +65,8 @@ export class RouteHandoff {
     this.buffer.length = 0;
     this.accepted = false;
     this.committed = false;
-    this.history.push({ phase: 'switch', token: this.token, at: Date.now() });
+    this.startedAt = now == null ? Date.now() : now;
+    this.history.push({ phase: 'switch', token: this.token, at: this.startedAt });
     return this.switchMessage();
   }
 
@@ -64,7 +82,8 @@ export class RouteHandoff {
     if (!msg || typeof msg !== 'object') return null;
     if (msg.phase === 'switch') {
       // 只接受 host 的新提议；重复/过期 token 忽略。
-      if (this.role !== 'client' || (this.active && this.token === msg.token)) return null;
+      // 交接进行中不接受不同 token 的新 switch（无重入保护会让旧交接账本丢失）。
+      if (this.role !== 'client' || this.active) return null;
       this.phase = HANDOFF_PHASE.ACCEPT;
       this.token = msg.token | 0;
       this.targetPath = msg.targetPath === 'turn' ? 'turn' : 'direct';
@@ -72,7 +91,8 @@ export class RouteHandoff {
       this.buffer.length = 0;
       this.accepted = true;
       this.committed = false;
-      this.history.push({ phase: 'switch-recv', token: this.token, at: Date.now() });
+      this.startedAt = Date.now();
+      this.history.push({ phase: 'switch-recv', token: this.token, at: this.startedAt });
       return { phase: 'accept', token: this.token };
     }
     if (msg.phase === 'accept') {

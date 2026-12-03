@@ -1,6 +1,6 @@
 {
   "schema": "bro/app-shell/1",
-  "version": "sha256-998e795999385fc5446cfac2d2652229a41f853f2148527506e8409388207ca3",
+  "version": "sha256-5a7ab0115e180755cda135dcab65ed1c5df13daec41e68964ef0ff40f9fae875",
   "files": [
     {
       "p": "bro.html",
@@ -29,8 +29,8 @@
     },
     {
       "p": "src/eagler_adapter.mjs",
-      "n": 100887,
-      "h": "4c30b4f3b04869b79050270b65b6cb2a4a94578825b751ab77bc8d8c9e8b6062"
+      "n": 101613,
+      "h": "d9e0c17ae9caf10d8b2ee7e9fd0e830d0b71dffbd2325f7b6edb33690f827e19"
     },
     {
       "p": "src/input.mjs",
@@ -49,13 +49,13 @@
     },
     {
       "p": "src/multiplayer.mjs",
-      "n": 90910,
-      "h": "f343f7cfa921378a8419415c8d5ce292b9889fb6fd23bc8151b0958e0c5ec1e9"
+      "n": 91137,
+      "h": "7ebbebe2fe8dcec7a9ddaaf1f1af36671251348c77c19ba26fd758a96a6b752f"
     },
     {
       "p": "src/netcode.mjs",
-      "n": 85003,
-      "h": "28ab31cbaa635d338ee8b4943c6cfdbf93c1e0d6e13ad463283bd543e6d43f5a"
+      "n": 85396,
+      "h": "15ca2ae29799544dcf8c65ddaa9b8e9445e28390981fdd9ad7336ec634d395aa"
     },
     {
       "p": "src/netmesh.mjs",
@@ -99,13 +99,13 @@
     },
     {
       "p": "src/route_handoff.mjs",
-      "n": 5560,
-      "h": "d9c88dd3e816ecb6fd91fc0009cd1998f154ab3a32f760476b0217761b3c574e"
+      "n": 6485,
+      "h": "348ab0670076c1f8dedbfd22c099f1d4e2e8412604984c1c61a5f831b1a6773b"
     },
     {
       "p": "src/route_monitor.mjs",
-      "n": 7946,
-      "h": "b1cd0a9ff6efb63c0f210a42826b11810752ad37727f365a31c6626aaf767844"
+      "n": 9193,
+      "h": "f83362e60eed98048461f520437f7b18b2f0e99a7953e5ca27f234f77bc9aca1"
     },
     {
       "p": "src/route_selector.mjs",

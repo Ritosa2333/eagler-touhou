@@ -1330,9 +1330,17 @@ export class EaglerRuntimeAdapter {
       return;
     }
     if (type === 'route') {
+      const prevRoute = this.netplayRoute;
       this.netplayRoute = message.mode === 'rtc' ? 'rtc' : (message.mode || null);
       if (message.mode === 'failed') {
         this.netplayWiring = { ...(this.netplayWiring || {}), routeFailed: true, reason: message.reason || 'route-failed' };
+        // 之前只写状态字段、无行为（routeFailed 全仓仅测试读取）：relay 判路失败时
+        // 转真实 error，让网页层快速判负/退回，而不是静默继续用可能已失效的链路。
+        this._emit('error', { message: 'route-failed', reason: message.reason || 'route-failed' });
+      } else if (prevRoute === 'rtc' && message.mode && message.mode !== 'rtc') {
+        // 对齐 eagler「The room no longer owns this WebRTC connection」：房间把
+        // 路权从 rtc 收回（切到 relay/direct）时，本地不能再继续用旧 RTC 发输入。
+        this._emit('error', { message: 'route-revoked', from: message.mode });
       }
     }
   }

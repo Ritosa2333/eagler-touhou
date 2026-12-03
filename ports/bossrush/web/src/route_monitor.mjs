@@ -33,6 +33,12 @@ export class RouteMonitor {
   reset(path) {
     if (path) this.path = path === 'turn' ? 'turn' : 'direct';
     this.samples = [];        // { rtt, at }
+    // 窗口化丢包计数：每次发/丢都打时间戳，evaluate/snapshot 只取窗口内的。
+    // 旧实现用累计 sent/lost 灌入每周期的全新 RouteSelector，导致历史丢包
+    // 长期污染当前窗口评分，turn 下回切直连被永久推迟（状态泄漏）。
+    this.sentEvents = [];     // [at, ...]
+    this.lostEvents = [];     // [at, ...]
+    // sent/lost 保留为累计总量（HUD/诊断用），评分只用窗口内的事件。
     this.sent = 0;
     this.lost = 0;
     this.enabled = false;
@@ -66,15 +72,31 @@ export class RouteMonitor {
     return true;
   }
 
-  /** 记一次发出 / 一次超时丢包。 */
-  noteSent() { this.sent++; }
-  noteLost() { this.lost++; }
+  /** 记一次发出 / 一次超时丢包（带时间戳，供窗口化评分）。 */
+  noteSent(now) {
+    const at = now == null ? Date.now() : now;
+    this.sent++;
+    this.sentEvents.push(at);
+  }
+  noteLost(now) {
+    const at = now == null ? Date.now() : now;
+    this.lost++;
+    this.lostEvents.push(at);
+  }
 
   /** 淘汰时间窗外的样本，返回窗口内快照。 */
   _window(now) {
     const cutoff = now - this.windowMs;
     while (this.samples.length && this.samples[0].at < cutoff) this.samples.shift();
     return this.samples;
+  }
+
+  /** 淘汰窗口外的发/丢事件，返回 {sent, lost} 窗口内计数。 */
+  _lossWindow(now) {
+    const cutoff = now - this.windowMs;
+    while (this.sentEvents.length && this.sentEvents[0] < cutoff) this.sentEvents.shift();
+    while (this.lostEvents.length && this.lostEvents[0] < cutoff) this.lostEvents.shift();
+    return { sent: this.sentEvents.length, lost: this.lostEvents.length };
   }
 
   /**
@@ -97,10 +119,11 @@ export class RouteMonitor {
     });
     // 用窗口样本重建评分（RouteSelector 是单次窗口语义，这里每周期重算）。
     for (const s of samples) { sel.noteSent(); sel.addSample(s.rtt, null, s.at); }
-    // 把累计的丢包折算进当前窗口（sent 至少覆盖窗口样本数 + 丢包）。
-    const missingSent = Math.max(0, this.sent - sel.sent);
+    // 只用当前时间窗内的发/丢计数（对齐 eagler 6s 滑窗），历史丢包不再污染评分。
+    const loss = this._lossWindow(t);
+    const missingSent = Math.max(0, loss.sent - sel.sent);
     for (let i = 0; i < missingSent; i++) sel.noteSent();
-    for (let i = 0; i < this.lost; i++) sel.noteLost();
+    for (let i = 0; i < loss.lost; i++) sel.noteLost();
 
     const metrics = sel.metrics();
     const score = sel.score();
@@ -146,6 +169,8 @@ export class RouteMonitor {
   onSwitched(path, now) {
     this.path = path === 'turn' ? 'turn' : 'direct';
     this.samples.length = 0;
+    this.sentEvents.length = 0;
+    this.lostEvents.length = 0;
     this.sent = 0;
     this.lost = 0;
     this.startedAt = now == null ? Date.now() : now;
@@ -160,9 +185,10 @@ export class RouteMonitor {
     const samples = this._window(t);
     const sel = new RouteSelector({ minSamples: this.minSamples });
     for (const s of samples) { sel.noteSent(); sel.addSample(s.rtt, null, s.at); }
-    const missingSent = Math.max(0, this.sent - sel.sent);
+    const loss = this._lossWindow(t);
+    const missingSent = Math.max(0, loss.sent - sel.sent);
     for (let i = 0; i < missingSent; i++) sel.noteSent();
-    for (let i = 0; i < this.lost; i++) sel.noteLost();
+    for (let i = 0; i < loss.lost; i++) sel.noteLost();
     return {
       enabled: this.enabled,
       path: this.path,

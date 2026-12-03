@@ -1781,6 +1781,9 @@ export class BROMultiplayer {
     this.net.onstate = (state, remote) => {
       if (state === 'peer-disconnected') {
         this.emit('error', { message: 'peer-disconnected', player: remote });
+      } else if (state === 'route-handoff-timeout') {
+        // 换路交接 7s 未收到对端 commit：复位后允许后续换路重试，上报网页层。
+        this.emit('error', { message: 'route-handoff-timeout' });
       }
     };
     this.net.onOpen(() => {
