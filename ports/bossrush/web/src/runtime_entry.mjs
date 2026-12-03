@@ -324,7 +324,10 @@ export async function startBRO(options = {}) {
    */
   const framed = typeof window !== 'undefined' && !!window.parent && window.parent !== window;
   let quitting = false;
-  function requestQuit() {
+  // restart=true 用于「设置菜单切 legacy 弹幕模式」这类需要重新 boot 的场景：
+  // 退出事件带上 restart 标志，让启动器关掉本局后按同一 product 重新 launch，
+  // 而不是退回标题；单页形态（无 parent）仍走整页重载。
+  function requestQuit(restart = false) {
     if (quitting) return;
     quitting = true;
     stopped = true;                 // 先停逻辑/渲染循环：QuitGame 之后不等同于「继续跑」
@@ -332,7 +335,7 @@ export async function startBRO(options = {}) {
     try { audio.stopAll?.(); } catch { /* 音频层可能已停 */ }
     const finish = () => {
       if (framed && adapter && typeof adapter._emit === 'function') {
-        try { adapter._emit('exit', { status: 'success', code: 0 }); } catch { /* 宿主已关 */ }
+        try { adapter._emit('exit', { status: 'success', code: 0, ...(restart ? { restart: true } : {}) }); } catch { /* 宿主已关 */ }
         return;
       }
       try { location.reload(); } catch { /* ignore */ }
@@ -485,13 +488,12 @@ export async function startBRO(options = {}) {
           }
         } catch { /* 老 WASM 无此字段 */ }
         // 设置菜单切「4.0弹幕(legacy)」后 Lua 置位；legacy 是加载期分支，
-        // 必须整页重载才会重新按新模式加载符卡脚本。flush 存档后重载。
-        // 已知遗留：这条重载在 eagler iframe 里同样会被判「document 被替换」
-        // （需要启动器提供 restart/relaunch 命令才能真正修好），不在 #39 范围。
+        // 必须重新 boot 才会按新模式加载符卡脚本（运行期翻转标志不会重新 Include）。
+        // #46：iframe 内走 requestQuit(true)——flush 存档后发 exit{restart:true}，
+        // 让启动器关掉本局并按同一 product 重新 launch；单页形态才整页重载。
         try {
           if (ev('return tostring(__bro_reload_requested or false)') === 'true') {
-            void storage.flush();
-            location.reload();
+            requestQuit(true);
             return;
           }
         } catch { /* 老 WASM 无此字段 */ }

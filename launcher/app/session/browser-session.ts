@@ -680,12 +680,24 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
         if(!exitedNormally){
           feedback.toast(nativeFailure?.epoch===context.epoch?nativeFailure.reason:errorText(message.error||t('runtime.gameExitedAbnormally')),8000);
         }
+        // #46: the runtime asks to relaunch in place after a load-time setting change
+        // (e.g. switching to the legacy danmaku mode, which needs a fresh boot to
+        // re-Include the spell scripts). Capture the running product before close()
+        // clears activeSettings, and only restart single-player games: multiplayer
+        // legacy is driven by the host's room difficulty, not the in-game menu.
+        const productAtExit = activeSettings?.context.productId ?? null;
+        const restartSingle = message.restart === true && exitedNormally && !context.fileOnly
+          && !!productAtExit && !isMultiplayerProductId(productAtExit) && !snapshot.replayViewer;
         const titleOverlayWasOpen = titleNetwork.getSnapshot().open;
         const roomAtExit = roomSession?.service.getSnapshot();
         const leaveRoom = !context.fileOnly && message.returnToMenu === true && roomAtExit?.product && isMultiplayerProductId(roomAtExit.product);
         void requestRuntimeClose({nativeExit: true}).then(closed => {
           if (!closed) return;
           requiredNavigation().completeRuntimeClose({titleOverlayWasOpen});
+          if (restartSingle && productAtExit) {
+            void configuredLaunch(productAtExit, {awaitFirstFrame: true, throwErrors: true}).catch(reportError);
+            return;
+          }
           // Main's explicit native Return to Menu retires membership after the
           // Player closes. An unrelated/newer room must never inherit that exit.
           const currentRoom = roomSession?.service.getSnapshot();
