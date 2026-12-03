@@ -1,0 +1,180 @@
+{
+  "date": "2026-12-03",
+  "sourceBase": "2397574be0a6d0072a4883f42852704471af628e",
+  "scope": "CI target selection and actual CMake preset lookup. Complete CI builds, SDK cross-compilation and device execution require separate results.",
+  "before": {
+    "phase": "before",
+    "workflowSha256": "74f42696bbf3128bdfbb364ee3d19798d0ef82a6a226b8d53a9a7ecbb7e65a12",
+    "linux": [
+      {
+        "port": "th17",
+        "preset": "linux-x86"
+      },
+      {
+        "port": "th12-mp",
+        "preset": "linux-x64"
+      },
+      {
+        "port": "th17-mp",
+        "preset": "linux-armhf"
+      },
+      {
+        "port": "th12",
+        "preset": "linux-arm64"
+      }
+    ],
+    "windows": [
+      {
+        "port": "th17",
+        "preset": "windows-x86"
+      },
+      {
+        "port": "th17",
+        "preset": "windows-x64"
+      },
+      {
+        "port": "th17",
+        "preset": "windows-arm64"
+      }
+    ],
+    "missingPresets": [
+      "linux-armhf",
+      "linux-x86",
+      "windows-x86"
+    ],
+    "windowsMissingPreset": {
+      "exitCode": 1,
+      "log": "Available configure presets:\n\n  \"native\"        - Native host toolchain\n  \"windows-x64\"\n  \"windows-arm64\"\nCMake Error: No such preset in C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/ports/th17: \"windows-x86\"\n"
+    },
+    "inputs": {
+      "common/cmake/NativePresets.json": "3d7191137aeebcd7deb60b75839fe547874a32c744f87dee9a281fdbdb0867cc",
+      "ports/th12/CMakeLists.txt": "c3398f97fd59c8614839d511066620bc13516f79f3c92219b661d860cb18df4a",
+      "ports/th12/CMakePresets.json": "6db45c03a0ff2c3e700aa2d041250c16f6a7781937d6859a8feef8eab47d5919",
+      "ports/th12-mp/CMakeLists.txt": "1721e9723be592aced1201ee6b085f301fcea2ddd6f813f9064300cb4af8752f",
+      "ports/th12-mp/CMakePresets.json": "6db45c03a0ff2c3e700aa2d041250c16f6a7781937d6859a8feef8eab47d5919",
+      "ports/th17/CMakeLists.txt": "f493d6a14f1e27a300a8eb4cd5820c3a4923ab9ec739b890ff833e447d8295c9",
+      "ports/th17/CMakePresets.json": "9e8774f67debdcdebc93af500a1a2e27789a3676f1d375075271388cd1d6854f",
+      "ports/th17-mp/CMakeLists.txt": "72c71ba86462a22546364e7bf5096ad9b5cf943c5d4a02a53e7310cd1132f00b",
+      "ports/th17-mp/CMakePresets.json": "9e8774f67debdcdebc93af500a1a2e27789a3676f1d375075271388cd1d6854f"
+    }
+  },
+  "current": {
+    "phase": "current",
+    "workflowSha256": "d7de4b2fad8bdacbf24c3eb9275463ae0677a3cbb321a8377caf5f0a6a15fb7f",
+    "linux": [
+      {
+        "port": "th17",
+        "preset": "linux-x64"
+      },
+      {
+        "port": "th12-mp",
+        "preset": "linux-x64"
+      },
+      {
+        "port": "th17-mp",
+        "preset": "linux-arm64"
+      },
+      {
+        "port": "th12",
+        "preset": "linux-arm64"
+      }
+    ],
+    "windows": [
+      {
+        "port": "th17",
+        "preset": "windows-x64"
+      },
+      {
+        "port": "th17",
+        "preset": "windows-arm64"
+      }
+    ],
+    "missingPresets": [],
+    "windowsAvailablePresets": {
+      "exitCode": 0,
+      "log": "Available configure presets:\n\n  \"native\"        - Native host toolchain\n  \"windows-x64\"\n  \"windows-arm64\"\n\nAvailable build presets:\n\n  \"native\"\n  \"linux-x64\"\n  \"linux-arm64\"\n  \"windows-x64\"\n  \"windows-arm64\"\n"
+    },
+    "inputs": {
+      "common/cmake/NativePresets.json": "3d7191137aeebcd7deb60b75839fe547874a32c744f87dee9a281fdbdb0867cc",
+      "ports/th12/CMakeLists.txt": "c3398f97fd59c8614839d511066620bc13516f79f3c92219b661d860cb18df4a",
+      "ports/th12/CMakePresets.json": "6db45c03a0ff2c3e700aa2d041250c16f6a7781937d6859a8feef8eab47d5919",
+      "ports/th12-mp/CMakeLists.txt": "1721e9723be592aced1201ee6b085f301fcea2ddd6f813f9064300cb4af8752f",
+      "ports/th12-mp/CMakePresets.json": "6db45c03a0ff2c3e700aa2d041250c16f6a7781937d6859a8feef8eab47d5919",
+      "ports/th17/CMakeLists.txt": "f493d6a14f1e27a300a8eb4cd5820c3a4923ab9ec739b890ff833e447d8295c9",
+      "ports/th17/CMakePresets.json": "9e8774f67debdcdebc93af500a1a2e27789a3676f1d375075271388cd1d6854f",
+      "ports/th17-mp/CMakeLists.txt": "72c71ba86462a22546364e7bf5096ad9b5cf943c5d4a02a53e7310cd1132f00b",
+      "ports/th17-mp/CMakePresets.json": "9e8774f67debdcdebc93af500a1a2e27789a3676f1d375075271388cd1d6854f"
+    }
+  },
+  "linux": {
+    "scope": "Actual CMake preset lookup; no SDK configuration, compilation, emulation or device execution claimed.",
+    "commands": [
+      {
+        "phase": "before",
+        "command": [
+          "/var/tmp/eagler-native-platform-20261130/deps/usr/bin/cmake",
+          "--preset",
+          "linux-x86",
+          "-B",
+          "/var/tmp/eagler-native-platform-20261130/check-ci-presets-20261203/missing-linux-x86"
+        ],
+        "exitCode": 1,
+        "log": "Available configure presets:\n\n  \"native\"      - Native host toolchain\n  \"linux-x64\"\n  \"linux-arm64\"\nCMake Error: No such preset in /var/tmp/eagler-native-platform-20261130/check-ci-presets-20261203/ports/th17: \"linux-x86\"\n"
+      },
+      {
+        "phase": "before",
+        "command": [
+          "/var/tmp/eagler-native-platform-20261130/deps/usr/bin/cmake",
+          "--preset",
+          "linux-armhf",
+          "-B",
+          "/var/tmp/eagler-native-platform-20261130/check-ci-presets-20261203/missing-linux-armhf"
+        ],
+        "exitCode": 1,
+        "log": "Available configure presets:\n\n  \"native\"      - Native host toolchain\n  \"linux-x64\"\n  \"linux-arm64\"\nCMake Error: No such preset in /var/tmp/eagler-native-platform-20261130/check-ci-presets-20261203/ports/th17: \"linux-armhf\"\n"
+      },
+      {
+        "phase": "current",
+        "port": "th12",
+        "command": [
+          "/var/tmp/eagler-native-platform-20261130/deps/usr/bin/cmake",
+          "--list-presets=all"
+        ],
+        "exitCode": 0,
+        "log": "Available configure presets:\n\n  \"native\"      - Native host toolchain\n  \"linux-x64\"\n  \"linux-arm64\"\n\nAvailable build presets:\n\n  \"native\"\n  \"linux-x64\"\n  \"linux-arm64\"\n  \"windows-x64\"\n  \"windows-arm64\"\n"
+      },
+      {
+        "phase": "current",
+        "port": "th12-mp",
+        "command": [
+          "/var/tmp/eagler-native-platform-20261130/deps/usr/bin/cmake",
+          "--list-presets=all"
+        ],
+        "exitCode": 0,
+        "log": "Available configure presets:\n\n  \"native\"      - Native host toolchain\n  \"linux-x64\"\n  \"linux-arm64\"\n\nAvailable build presets:\n\n  \"native\"\n  \"linux-x64\"\n  \"linux-arm64\"\n  \"windows-x64\"\n  \"windows-arm64\"\n"
+      },
+      {
+        "phase": "current",
+        "port": "th17",
+        "command": [
+          "/var/tmp/eagler-native-platform-20261130/deps/usr/bin/cmake",
+          "--list-presets=all"
+        ],
+        "exitCode": 0,
+        "log": "Available configure presets:\n\n  \"native\"      - Native host toolchain\n  \"linux-x64\"\n  \"linux-arm64\"\n\nAvailable build presets:\n\n  \"native\"\n  \"linux-x64\"\n  \"linux-arm64\"\n  \"windows-x64\"\n  \"windows-arm64\"\n"
+      },
+      {
+        "phase": "current",
+        "port": "th17-mp",
+        "command": [
+          "/var/tmp/eagler-native-platform-20261130/deps/usr/bin/cmake",
+          "--list-presets=all"
+        ],
+        "exitCode": 0,
+        "log": "Available configure presets:\n\n  \"native\"      - Native host toolchain\n  \"linux-x64\"\n  \"linux-arm64\"\n\nAvailable build presets:\n\n  \"native\"\n  \"linux-x64\"\n  \"linux-arm64\"\n  \"windows-x64\"\n  \"windows-arm64\"\n"
+      }
+    ],
+    "toolVersion": "cmake version 3.31.6\n\nCMake suite maintained and supported by Kitware (kitware.com/cmake)."
+  },
+  "cmakeReference": "https://cmake.org/cmake/help/latest/manual/cmake-presets.7.html"
+}

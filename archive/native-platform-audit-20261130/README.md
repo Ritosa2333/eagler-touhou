@@ -978,6 +978,8 @@ Windows 实际双人 UDP RTC 自然结束于 2,600 帧，迟加入观众完成 F
 
 当前目标为 Web wasm32、原生 x64 与 arm64。共享预设收敛为 Linux 和 Windows 的 x64、arm64 入口，已有 x86 程序用于历史行为对照。th12、th17 两版的真实 CMake 入口在 Windows/Linux 各读取一次，共八次预设解析通过。该项检查入口与目标选择，arm64 的整作、依赖包和设备运行另验。[源码与命令回执](native-architecture-boundary-20261203.json)
 
+原生 CI 矩阵同步使用 x64、arm64。Windows、Linux 的实际命令复现了三个已移除预设的失败，修正后六个任务的预设名称均存在。Linux 四个作品入口与 Windows 入口的预设解析通过，完整 CI 构建和设备运行分别验收。[矩阵与命令对照](native-ci-preset-validation-20261203.json)
+
 本次沿实际构建与公开接口核对分层。th12、th17 已有核心库，多作仍合并编译游戏与宿主；th10 的本地化日志引用 SDL，th13 的绘制接口引用宿主目录类型。大厅和观战的接口与 SDK 已隔离，构建目标仍绑定 WebRTC。当前结构、线程所有权、工程取舍和接入路径见[完整架构](../../docs/architecture/native-platforms-details.md#结构与依赖)。
 
 ### th10 音频设备回调

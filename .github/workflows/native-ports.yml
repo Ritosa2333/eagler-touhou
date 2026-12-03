@@ -23,9 +23,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { port: th17, preset: linux-x86, arch: i386, compiler: g++-i686-linux-gnu, emulator: qemu-i386 }
+          - { port: th17, preset: linux-x64, arch: amd64, compiler: g++, emulator: qemu-x86_64 }
           - { port: th12-mp, preset: linux-x64, arch: amd64, compiler: g++, emulator: qemu-x86_64 }
-          - { port: th17-mp, preset: linux-armhf, arch: armhf, compiler: g++-arm-linux-gnueabihf, emulator: qemu-arm }
+          - { port: th17-mp, preset: linux-arm64, arch: arm64, compiler: g++-aarch64-linux-gnu, emulator: qemu-aarch64 }
           - { port: th12, preset: linux-arm64, arch: arm64, compiler: g++-aarch64-linux-gnu, emulator: qemu-aarch64 }
     steps:
       - name: Install target toolchain and SDL development files
@@ -77,7 +77,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        preset: [windows-x86, windows-x64, windows-arm64]
+        preset: [windows-x64, windows-arm64]
     defaults:
       run:
         working-directory: ports/th17
