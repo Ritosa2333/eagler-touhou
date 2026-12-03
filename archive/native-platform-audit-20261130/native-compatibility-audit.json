@@ -37728,5 +37728,191 @@
       "bytes": 79226,
       "sha256": "7aa889d54c310ba7b85c7e2964738f984d4fce4c20e814a7798c49425f0d2cd1"
     }
+  },
+  "th13SourceJoin": {
+    "date": "2026-12-03",
+    "sourceHead": "0669d2626cc4a9ac86100c9d54accac81e401e50",
+    "nativeBuildSourceHead": "530e3de8b582239848dc758c6834dacebeb8f713",
+    "sourceHistory": {
+      "normal": "2931790fc45245c5956c25f5af13084a19365229",
+      "multiplayer": "bb809e87efd1f6a1f553d1e7ce2f30a457b19bd5",
+      "aheadBehind": "0\t138",
+      "reviewedSourcePaths": 412,
+      "conflictedFiles": 58,
+      "standardSubtreeExport": true
+    },
+    "nativeInputs": {
+      "files": 1273,
+      "unchangedSinceBuild": true
+    },
+    "replays": [
+      {
+        "input": "demo2",
+        "samples": 4044,
+        "existingFields": [
+          "stage",
+          "replay_frame",
+          "score_stored"
+        ],
+        "equal": true
+      },
+      {
+        "input": "demo0",
+        "samples": 4046,
+        "existingFields": [
+          "stage",
+          "replay_frame",
+          "score_stored"
+        ],
+        "equal": true
+      },
+      {
+        "input": "old-real-room",
+        "samples": 2835,
+        "existingFields": [
+          "frame",
+          "stage",
+          "phase"
+        ],
+        "equal": true
+      }
+    ],
+    "windowsPaced": {
+      "activeSamples": 4044,
+      "p95": 3.1814,
+      "p99": 3.9131,
+      "maximum": 18.3707,
+      "overBudget": 1,
+      "longestConsecutive": 1
+    },
+    "windowsRoom": {
+      "exitCodes": [
+        0,
+        0,
+        0
+      ],
+      "savedReplayFrames": 2600,
+      "controls": [
+        "pause",
+        "rewind 300",
+        "play",
+        "live",
+        "save",
+        "return",
+        "window close"
+      ],
+      "nativeQuitLatencyMeasured": false
+    },
+    "linuxRoom": {
+      "platform": "Linux x64",
+      "executableSha256": "e20146db6e7c15b6d34dc54842ee98547f848c5288eee158c392a116a5346867",
+      "mode": "Pure delay, zero input delay",
+      "input": "Neutral physical input",
+      "playersBeforeViewerExit": [
+        603,
+        604
+      ],
+      "playersAfterViewerExit": [
+        724,
+        725
+      ],
+      "lateViewerFrame": 496,
+      "exitCodes": [
+        0,
+        0,
+        0
+      ],
+      "quitMilliseconds": {
+        "game-0": 133.99374700000044,
+        "game-1": 236.37636300000304,
+        "game-2": 157.8750149999978
+      },
+      "quitTrigger": "SIGINT converted by SDL to its quit event",
+      "noVsync": [
+        {
+          "name": "game-0",
+          "readback": "0"
+        },
+        {
+          "name": "game-1",
+          "readback": "0"
+        },
+        {
+          "name": "game-2",
+          "readback": "0"
+        }
+      ],
+      "scope": "Actual native executable, current production room converter and local RTC; SDL offscreen Mesa llvmpipe and dummy audio. No game input adapter."
+    },
+    "web": {
+      "productionNormal": true,
+      "rtcPlayers": [
+        2,
+        3
+      ],
+      "threads": [
+        {
+          "case": "normal",
+          "gameFrames": 2,
+          "workerCreations": 0,
+          "heap": "ArrayBuffer",
+          "isolated": false
+        },
+        {
+          "case": "2p",
+          "gameFrames": 4,
+          "workerCreations": 0,
+          "heap": "ArrayBuffer",
+          "isolated": false
+        },
+        {
+          "case": "3p-isolated",
+          "gameFrames": 5,
+          "workerCreations": 0,
+          "heap": "ArrayBuffer",
+          "isolated": true
+        }
+      ],
+      "firstTwoPlayerRtcFailureUnresolved": true,
+      "realPcmDerivedVorbis": true
+    },
+    "scopeGaps": [
+      "Mixed-platform players",
+      "Audible quality, first sound and device loss",
+      "Independent original final-canvas comparison",
+      "Isolated 18.37 ms native frame at cursor 11 and initial browser RTC failure: causes unconfirmed",
+      "Existing container fixture paths and tracked test executables"
+    ],
+    "evidence": "native-th13-source-join-evidence.zip",
+    "sha256": "701800beb85fb8341f6f28ff57e48d1634e33e2f40bce8691d65470655a66f22",
+    "archiveMembers": 375
+  },
+  "nativeArchitectureBoundary": {
+    "date": "2026-12-03",
+    "evidence": "native-architecture-boundary-20261203.json",
+    "sha256": "d229e267eb53620c292eb874e57333535097adaa3f4c328b00b68e387ed1df62",
+    "targetArchitectures": {
+      "web": [
+        "wasm32"
+      ],
+      "native": [
+        "x64",
+        "arm64"
+      ],
+      "x86": "Historical executable reference only",
+      "arm32": "Outside the target set"
+    },
+    "presetRuns": 8,
+    "presetExitCodes": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "scope": "Source architecture and actual preset resolution. This is not an arm64 full-program, mobile-device, or graphics-backend qualification."
   }
 }

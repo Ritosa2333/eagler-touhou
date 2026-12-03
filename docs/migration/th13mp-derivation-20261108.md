@@ -18,8 +18,8 @@
 
 ## 同步与维护
 
-- 同步对登记：`docs/adaptation/port-sync.json` 的 `th13` 条目
-  （base = 上述派生基线）。SP→MP 接收流程与命令见
+- 同步对登记：`docs/adaptation/port-sync.json` 的 `th13` 条目。
+  当前基线与专项接收记录随来源合并推进。SP→MP 接收流程与命令见
   [port-sync.md](../adaptation/port-sync.md)；MP 专属实现沿自身历史保留。
 - 通用修复先落 SP 再 sync 进 MP；`portable/sdl` 共享后端与 th15 的漂移红线
   同样适用于本目录。
@@ -28,8 +28,7 @@
 - 2026-10-28 登记中「本次不建立 MP 目录」的边界自此由本登记更新：MP 目录为
   仓内派生，SP 目录继续独立维护。
 
-## 产品身份（M10 落地时补全）
+## 产品身份
 
-- 产品目录条目、多人 Runtime 入口、存储根 `/savesth13mp`、Replay 前缀
-  `th13mp_XX.rpy` 见 RULES/MP-DEVELOPMENT 的接口约定节；未注册前 Launcher
-  不可见（th13 本体 `testOnly`，MP 同样不进默认产品集）。
+- th13 保持 `testOnly` 与 `buildOptIn`，普通版和多人版入口已在[产品目录](../../common/contracts/product-catalog.mjs)与[构建配置](../../launcher/config/runtime-builds.json)登记。
+- 存储根 `/savesth13mp` 和录像前缀 `th13mp_XX.rpy` 沿 RULES/MP-DEVELOPMENT 维护。

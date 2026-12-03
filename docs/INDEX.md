@@ -324,7 +324,7 @@
 | 作品源码文档 | [ports/th13-mp/docs/DECOMP.md](../ports/th13-mp/docs/DECOMP.md) | th13 反编译函数地图 |
 | 作品源码文档 | [ports/th13-mp/docs/DEVELOPMENT.md](../ports/th13-mp/docs/DEVELOPMENT.md) | th13 开发指南 |
 | 作品源码文档 | [ports/th13-mp/docs/M9-CANDIDATE.md](../ports/th13-mp/docs/M9-CANDIDATE.md) | TH13 MP M9 候选交接（M9-CANDIDATE） |
-| 作品源码文档 | [ports/th13-mp/docs/MP-DEVELOPMENT.md](../ports/th13-mp/docs/MP-DEVELOPMENT.md) | TH13 MP 开发指南（M0 骨架 → M10 交付） |
+| 作品源码文档 | [ports/th13-mp/docs/MP-DEVELOPMENT.md](../ports/th13-mp/docs/MP-DEVELOPMENT.md) | th13 MP 开发指南（M0 骨架 → M10 交付） |
 | 作品源码文档 | [ports/th13-mp/docs/RULES.md](../ports/th13-mp/docs/RULES.md) | TH13 MP 规则契约（v3，2026-11-13） |
 | 作品源码文档 | [ports/th13-mp/docs/feedback-fast-forward-20261107.md](../ports/th13-mp/docs/feedback-fast-forward-20261107.md) | 2026-11-07 Replay / result / staff feedback fixes |
 | 作品源码文档 | [ports/th13-mp/docs/plans/anm-pipeline.md](../ports/th13-mp/docs/plans/anm-pipeline.md) | TH13 ANM（v8）管线行为规格与移植方案 |

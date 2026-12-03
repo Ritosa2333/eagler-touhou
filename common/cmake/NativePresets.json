@@ -16,30 +16,12 @@
       "cacheVariables": { "CMAKE_SYSTEM_NAME": "Linux" }
     },
     {
-      "name": "linux-x86",
-      "inherits": "linux-gnu",
-      "cacheVariables": {
-        "CMAKE_SYSTEM_PROCESSOR": "i686",
-        "CMAKE_C_COMPILER": "i686-linux-gnu-gcc",
-        "CMAKE_CXX_COMPILER": "i686-linux-gnu-g++"
-      }
-    },
-    {
       "name": "linux-x64",
       "inherits": "linux-gnu",
       "cacheVariables": {
         "CMAKE_SYSTEM_PROCESSOR": "x86_64",
         "CMAKE_C_COMPILER": "x86_64-linux-gnu-gcc",
         "CMAKE_CXX_COMPILER": "x86_64-linux-gnu-g++"
-      }
-    },
-    {
-      "name": "linux-armhf",
-      "inherits": "linux-gnu",
-      "cacheVariables": {
-        "CMAKE_SYSTEM_PROCESSOR": "armv7",
-        "CMAKE_C_COMPILER": "arm-linux-gnueabihf-gcc",
-        "CMAKE_CXX_COMPILER": "arm-linux-gnueabihf-g++"
       }
     },
     {
@@ -59,17 +41,13 @@
       "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Windows" },
       "cacheVariables": { "CMAKE_BUILD_TYPE": null }
     },
-    { "name": "windows-x86", "inherits": "windows-vs", "architecture": "Win32" },
     { "name": "windows-x64", "inherits": "windows-vs", "architecture": "x64" },
     { "name": "windows-arm64", "inherits": "windows-vs", "architecture": "ARM64" }
   ],
   "buildPresets": [
     { "name": "native", "configurePreset": "native" },
-    { "name": "linux-x86", "configurePreset": "linux-x86" },
     { "name": "linux-x64", "configurePreset": "linux-x64" },
-    { "name": "linux-armhf", "configurePreset": "linux-armhf" },
     { "name": "linux-arm64", "configurePreset": "linux-arm64" },
-    { "name": "windows-x86", "configurePreset": "windows-x86", "configuration": "Release" },
     { "name": "windows-x64", "configurePreset": "windows-x64", "configuration": "Release" },
     { "name": "windows-arm64", "configurePreset": "windows-arm64", "configuration": "Release" }
   ]
