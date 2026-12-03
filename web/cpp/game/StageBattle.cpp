@@ -782,8 +782,8 @@ void StageBattle::step_shots() {
                 polar_xy(shot.angle, shot.width * .5f, dx, dy);
                 shot.damage_x = shot.x + dx;
                 shot.damage_y = shot.y + dy;
-                const bool invalid = fire_clock_.current < 0 || shot.anchor > option_count ||
-                                     shot.anchor_power != power_level() || focus ||
+                const bool invalid = player_phase == PlayerPhase::Dying || fire_clock_.current < 0 ||
+                                     shot.anchor > option_count || shot.anchor_power != power_level() || focus ||
                                      (progress_ && trance_active(*progress_)) ||
                                      (sim.dialog_host && sim.dialog_host->dialog_active());
                 if (invalid) {
