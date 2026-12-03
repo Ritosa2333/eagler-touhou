@@ -42,7 +42,7 @@ function download(path) {
   if (production.protocol !== 'https:' || production.href !== `${production.origin}/`) {
     throw new Error('LAUNCHER_PRODUCTION_ORIGIN must be an HTTPS origin');
   }
-  return execFileSync('curl', ['-fsSL', '--proto-redir', '=https', '--retry', '2',
+  return execFileSync('curl', ['-fsSL', '--compressed', '--proto-redir', '=https', '--retry', '2',
     '--retry-all-errors', '--connect-timeout', '10', '--max-time', '45', new URL(path, production).href], {
     maxBuffer: 64 * 1024 * 1024,
   });
@@ -78,7 +78,14 @@ if (recipe || game === 'th14' || templateFonts.length > 0) {
         !update.rebuild || update.resources || update.newGame) {
       throw new Error(`${game}: the Runtime reuse plan does not match the checked-out candidate and production base`);
     }
-    baselineGame = publishedManifest(release, 'site-manifest.json').games[game];
+    if (recipe === 'shell') {
+      // The site view can include region-specific resource policy. Only read
+      // feature metadata after matching its entries to the verified Runtime.
+      baselineGame = JSON.parse(download('site-manifest.json')).games?.[game];
+      if (!baselineGame?.features || !Array.isArray(baselineGame.languageOptions)) {
+        throw new Error(`${game}: missing published Runtime features`);
+      }
+    }
   }
 }
 
