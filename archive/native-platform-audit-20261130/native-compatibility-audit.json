@@ -38693,5 +38693,350 @@
     ],
     "evidence": "native-th08-core-boundary-evidence.zip",
     "sha256": "33724b812d21b54e7942e124b8538ed0ff6d61607dc12a8bb2759b501d71e255"
+  },
+  "th09CoreBoundary": {
+    "date": "2026-12-04",
+    "sourceHead": "fe9c9cbcf8ccb660f953f9417b78096bdbd66213",
+    "baselineHead": "3af145a81afaa502ac319781dfc3938940425dc0",
+    "sourceFiles": 1309,
+    "sdlHostDefault": "ON",
+    "coreOnlyOption": "EAGLER_BUILD_SDL_HOST=OFF",
+    "coreOnlyScope": "Compiler and dependency boundary. Installed games use the full SDL host.",
+    "cores": [
+      {
+        "arch": "x64",
+        "mode": "default",
+        "objectCount": 106,
+        "objectMachine": "0x8664",
+        "archiveSha256": "4844e65a357401168b2853d4b61785af019375f58e4fc5be450e7d10f2f850c4",
+        "motionMacroCompilationUnits": 0,
+        "sdkIncludesAbsent": true,
+        "sdlHostDisabled": true,
+        "motionVariantChangedMembers": [
+          "GamePresentation.cpp.obj"
+        ]
+      },
+      {
+        "arch": "x64",
+        "mode": "motion",
+        "objectCount": 106,
+        "objectMachine": "0x8664",
+        "archiveSha256": "88b2dd74c668713e5d22311bd57d7d73e2069711cc624f72c25577c90ce826cb",
+        "motionMacroCompilationUnits": 1,
+        "sdkIncludesAbsent": true,
+        "sdlHostDisabled": true,
+        "motionVariantChangedMembers": [
+          "GamePresentation.cpp.obj"
+        ]
+      },
+      {
+        "arch": "arm64",
+        "mode": "default",
+        "objectCount": 106,
+        "objectMachine": "0xb7",
+        "archiveSha256": "51cf56f805cff0767dd099c8d2acccae3cfdf61191b64b8ea7e8431bff2d880e",
+        "motionMacroCompilationUnits": 0,
+        "sdkIncludesAbsent": true,
+        "sdlHostDisabled": true,
+        "motionVariantChangedMembers": [
+          "GamePresentation.cpp.o"
+        ]
+      },
+      {
+        "arch": "arm64",
+        "mode": "motion",
+        "objectCount": 106,
+        "objectMachine": "0xb7",
+        "archiveSha256": "59fef06e45b4ac9a0090757782c471fbcf2341bc40cc591e31c6de78aead6586",
+        "motionMacroCompilationUnits": 1,
+        "sdkIncludesAbsent": true,
+        "sdlHostDisabled": true,
+        "motionVariantChangedMembers": [
+          "GamePresentation.cpp.o"
+        ]
+      }
+    ],
+    "windowsHostSources": {
+      "beforeSources": 124,
+      "currentCoreAndHostSources": 124,
+      "sourceSetsEqual": true,
+      "coreArchiveEqualsSdkFreeDefault": true,
+      "dllSetsAndBytesEqual": true,
+      "dlls": {
+        "bin/libcrypto-3-x64.dll": "aa1395636511f373c780da484f92ece868a4b0eaaa5f259d14301b397968b36d",
+        "bin/libcurl.dll": "63c5d2db4ae00e89f8a7a28c780fab3e37d0ab88585c56438a7b2ce388a1952d",
+        "bin/libEGL.dll": "9c1cc55f2023e724e863a040aaea718ebaf471157c77010aec0b8c49785ec710",
+        "bin/libgcc_s_seh-1.dll": "44f6318f96eb2aaf6e90400bb1178ab6d55b01ae2cf24846d6b30d96e87e89dd",
+        "bin/libGLESv2.dll": "7e98b68c93f8b12f4c38084abad532f3396367e9dddc13fa876e25ff17b8410c",
+        "bin/libssl-3-x64.dll": "2469f3ce9e9be7c244c59c6831234a64359b1c94c05793c7ac089154feeae03c",
+        "bin/libstdc++-6.dll": "098e4964e3c8179847f7a1c313d2e8020ca12df3f1d18878a417a8f54d41505a",
+        "bin/libwinpthread-1.dll": "4a5bd1edbfdf771bec443575f06ac91e6ae72bcd7c1975db01053493610871ca",
+        "bin/SDL3.dll": "203b60e3d21cd295f03247b13278dc7909f295444e6dc6c65aa8be4f1001b2b7",
+        "bin/SDL3_ttf.dll": "0f9f1221c2df15db16d5428ae13ff2e5d36b5e8e36ba81aa66115d7d51fbe5b2"
+      }
+    },
+    "linuxHostSources": {
+      "beforeSources": 124,
+      "currentCoreAndHostSources": 124,
+      "coreSources": 106,
+      "hostSources": 18,
+      "sourceSetsEqual": true
+    },
+    "windowsFailureInputsPerPhase": 3,
+    "localization": {
+      "samples": 3,
+      "actualSdlProvider": true,
+      "beforeCurrentBytesEqual": true,
+      "tableSha256": "30def450df87f3f0765907e7e9d6873f42b891b394ac7b143952b30a5d514919"
+    },
+    "linuxReplays": [
+      {
+        "input": "demorpy0",
+        "rows": 7996,
+        "fields": [
+          "tick",
+          "stage",
+          "replay_frame",
+          "score0",
+          "score1",
+          "state_hash",
+          "active_gameplay"
+        ],
+        "allSelectedFieldsEqual": true,
+        "finalScores": [
+          184075,
+          892651
+        ],
+        "lastActiveCursor": 7995
+      },
+      {
+        "input": "demorpy1",
+        "rows": 8006,
+        "fields": [
+          "tick",
+          "stage",
+          "replay_frame",
+          "score0",
+          "score1",
+          "state_hash",
+          "active_gameplay"
+        ],
+        "allSelectedFieldsEqual": true,
+        "finalScores": [
+          205053,
+          651267
+        ],
+        "lastActiveCursor": 8005
+      }
+    ],
+    "webReplays": [
+      {
+        "replay": "demorpy0",
+        "mode": "complete",
+        "selectedStates": 7996,
+        "allSelectedStateBytesEqual": true,
+        "images": [
+          {
+            "checkpoint": 100,
+            "cursor": 100,
+            "sha256": "c65849a01f04a821cf251bc704214494296dbd62861a5e01af8b3bc1d6b1aab7"
+          },
+          {
+            "checkpoint": 1000,
+            "cursor": 1000,
+            "sha256": "c5a3468c99a08ec71365d73601982739da24ddc8baba0b8e3b839175ab05a961"
+          },
+          {
+            "checkpoint": 5000,
+            "cursor": 5000,
+            "sha256": "4c305065b625b3a183e9b8405682b70b26a9d56f11f04ffdeb052dd84b5891e2"
+          }
+        ],
+        "extraPresentations": 0,
+        "memory": "ArrayBuffer",
+        "workers": 0
+      },
+      {
+        "replay": "demorpy1",
+        "mode": "complete",
+        "selectedStates": 8006,
+        "allSelectedStateBytesEqual": true,
+        "images": [
+          {
+            "checkpoint": 100,
+            "cursor": 100,
+            "sha256": "4dca1cf02c184862b8dc8649f9d9ab86291e95b81d583fa3883c6fd98777fb05"
+          },
+          {
+            "checkpoint": 1000,
+            "cursor": 1000,
+            "sha256": "5cc106fa0908196e9f4bfe0aa37ec614a0b24f897d787b6bf45cf3a722c00c1d"
+          },
+          {
+            "checkpoint": 5000,
+            "cursor": 5000,
+            "sha256": "94765cc5dea1cc0f8f458405f18e60db41e3dac1df065ae4f1a60f97f1f46b98"
+          }
+        ],
+        "extraPresentations": 0,
+        "memory": "ArrayBuffer",
+        "workers": 0
+      },
+      {
+        "replay": "demorpy0",
+        "mode": "motion",
+        "selectedStates": 13973,
+        "allSelectedStateBytesEqual": true,
+        "images": [
+          {
+            "checkpoint": 1000,
+            "cursor": 512,
+            "sha256": "cfe373f919ccbc2d2af0bfb198e54e7f394ea36f2773a9166e845128972ddbc4"
+          },
+          {
+            "checkpoint": 4000,
+            "cursor": 2012,
+            "sha256": "4fdc619fd63fd6947a81ffb0e02ac69ca2d486ca4508a212ab053dffa1312600"
+          },
+          {
+            "checkpoint": 8000,
+            "cursor": 4012,
+            "sha256": "f4e0109caf84e6eba2bb26bcea50b92a4569d7f3b4561d646bb129d8ba14d353"
+          }
+        ],
+        "extraPresentations": 5705,
+        "memory": "ArrayBuffer",
+        "workers": 0
+      },
+      {
+        "replay": "demorpy0",
+        "mode": "localized",
+        "selectedStates": 7996,
+        "allSelectedStateBytesEqual": true,
+        "images": [
+          {
+            "checkpoint": 100,
+            "cursor": 100,
+            "sha256": "c65849a01f04a821cf251bc704214494296dbd62861a5e01af8b3bc1d6b1aab7"
+          },
+          {
+            "checkpoint": 1000,
+            "cursor": 1000,
+            "sha256": "c5a3468c99a08ec71365d73601982739da24ddc8baba0b8e3b839175ab05a961"
+          },
+          {
+            "checkpoint": 5000,
+            "cursor": 5000,
+            "sha256": "4c305065b625b3a183e9b8405682b70b26a9d56f11f04ffdeb052dd84b5891e2"
+          }
+        ],
+        "extraPresentations": 0,
+        "memory": "ArrayBuffer",
+        "workers": 0
+      }
+    ],
+    "nativeRoom": {
+      "generation": "d0937ebd8c563e85991ae72c89522c36ce87c814d0fea524deb794a16c6af819",
+      "build": "d0937ebd8c563e85991ae72c",
+      "requestedMode": 1,
+      "actualStartMode": 1,
+      "readyFromActualRmlButtons": true,
+      "catalogEnvironmentSpoofIgnored": true,
+      "serverRuntimeGeneration": "d0937ebd8c563e85991ae72c89522c36ce87c814d0fea524deb794a16c6af819",
+      "confirmedStateSamples": [
+        [
+          120,
+          841997091
+        ],
+        [
+          180,
+          1685727055
+        ],
+        [
+          240,
+          1685727055
+        ],
+        [
+          300,
+          1685727055
+        ],
+        [
+          360,
+          1685727055
+        ],
+        [
+          420,
+          1685727055
+        ],
+        [
+          480,
+          1685727055
+        ],
+        [
+          540,
+          1685727055
+        ],
+        [
+          600,
+          1685727055
+        ]
+      ],
+      "lateSpectatorFrame": 180,
+      "playersBeforeViewerDeparture": [
+        660,
+        660
+      ],
+      "playersAfterViewerDeparture": [
+        840,
+        840
+      ],
+      "exitCodes": [
+        0,
+        0,
+        0
+      ],
+      "scope": "Prepared Linux players and Linux late spectator, production NativeLobby and real Rml Ready/Start buttons. Native processes receive no external EAGLER_DESKTOP_ROOM options. Local Linux RTC and spectator through the owned loopback SSH forward. Full spectator world comparison and cross-host players are separate."
+    },
+    "currentWebInputs": {
+      "sourceHead": "fe9c9cbcf8ccb660f953f9417b78096bdbd66213",
+      "validatedFiles": 1309,
+      "deliveryFiles": 1309,
+      "runtimeInputsMatchDelivery": true,
+      "postValidationDocumentation": [
+        "ports/th09/docs/DEVELOPMENT.md"
+      ],
+      "currentWebInputFiles": 351,
+      "currentWebInputsMatchDelivery": true,
+      "webWasmSha256": "ad5aa9f3e0b41ca2a0b9fca65dfe573a0e2d4965c19bff4b9f2a7a01fbbba43d"
+    },
+    "sourceHistory": {
+      "sourceHead": "fe9c9cbcf8ccb660f953f9417b78096bdbd66213",
+      "sourceAnchors": 13,
+      "exported": "63624ebf3aaf688bad75a1241ff0e2a5acaf4544",
+      "importSource": "8d5d8b099404c77131b0c208ce2c2d943aa95fd9",
+      "moveSource": "9d3cc8b03ad7eba97db4f46f92d1933b704c7fd8",
+      "treeEqual": true,
+      "importAncestor": true,
+      "moveAncestor": true,
+      "command": [
+        "git",
+        "subtree",
+        "split",
+        "--prefix=ports/th09",
+        "--quiet",
+        "--ignore-joins",
+        "--onto=9d3cc8b03ad7eba97db4f46f92d1933b704c7fd8",
+        "fe9c9cbcf8ccb660f953f9417b78096bdbd66213"
+      ]
+    },
+    "performanceQualified": false,
+    "scopeGaps": [
+      "Full arm64 SDL applications and physical devices",
+      "Fresh Windows visible-window replay and gameplay frame timing below 16.67 ms",
+      "Cross-host native players, full spectator controls and natural settlement on the current package",
+      "Actual audio quality, device loss and platform suspend/resume"
+    ],
+    "evidence": "native-th09-core-boundary-evidence.zip",
+    "sha256": "a1891b65614c77ae2d84ee7b6af8b3287d1a397b59d803d58a1a212894d1aed2"
   }
 }

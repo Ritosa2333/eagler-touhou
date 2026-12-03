@@ -38,13 +38,15 @@ flowchart TD
 | 原生服务 | [NativeRoomTransport](../../common/include/eagler/netplay/NativeRoomTransport.hpp)、[NativeLobby](../../common/include/eagler/netplay/NativeLobby.hpp)、[NativeRuntime](../../common/include/eagler/io/NativeRuntime.hpp) | 封装 SDK、工作线程、房间和制品读取。大厅接口仍公开依赖 JSON，传输接口使用标准 C++ 类型。 |
 | 构建与安装 | [common CMake](../../common/CMakeLists.txt)、[编译策略](../../common/cmake/NativeCompiler.cmake)、[安装](../../common/cmake/NativeRuntime.cmake) | 按目标工具链组装依赖、程序与许可文件，记录实际入口及目标架构。 |
 
-th08、th10、th12、th15、th17 两版已有独立游戏库目标，th12 另有 `th12_sdl_host`。th08、th10、th15 的本地化读取通过宿主接口接入。SDL 宿主默认开启，关闭选项用于独立编译核心、检查目标工具链和依赖边界。[核心编译](../adaptation/build.md#独立核心检查) | [th08 目标](../../ports/th08/CMakeLists.txt) | [th10 目标](../../ports/th10/CMakeLists.txt) | [th15 目标](../../ports/th15/CMakeLists.txt)
+th08、th10、th12、th15、th17 两版及 th09 已有独立游戏库目标，th12 另有 `th12_sdl_host`。th08、th09、th10、th15 的本地化读取通过宿主接口接入。SDL 宿主默认开启，关闭选项用于独立编译核心、检查目标工具链和依赖边界。[核心编译](../adaptation/build.md#独立核心检查) | [th08 目标](../../ports/th08/CMakeLists.txt) | [th09 目标](../../ports/th09/CMakeLists.txt) | [th10 目标](../../ports/th10/CMakeLists.txt) | [th15 目标](../../ports/th15/CMakeLists.txt)
 
 th10 的 `RuntimeHost` 复用现有虚拟路径读取和 SDL 日志，码表随内容根目录解析。核心目标公开传递模式与数据布局宏，SDL 宏和设备依赖归宿主。宿主链接完整核心对象集，共用源码组件在最终调用方编译。提示文件的小数读取使用固定版本 fast_float，许可随原生包安装。x64 与 Android arm64 核心已通过编译，完整 arm64 程序与设备另验。[编译与回放证据](../../archive/native-platform-audit-20261130/README.md#th10-核心与宿主)
 
 th08 的 `RuntimeHost` 接入现有文件与日志服务，纹理回滚引用无 SDK 的状态数据，GPU 日志实现在宿主编译。x64 与 Android arm64 核心已通过编译，渲染状态布局与拆分前一致。原生与 Web 回放按各自实际入口验收。[构建、布局与回放](../../archive/native-platform-audit-20261130/README.md#th08-核心与宿主)
 
-th09、th11、th13、th14 的入口主要将游戏与宿主源码编入同一程序。th09 的本地化码表和日志直接调用 SDL，游戏代码还引用宿主的路径声明；th13 的游戏绘制接口引用 `portable/sdl` 下的状态类型。继续沿实际调用方收拢依赖。
+th09 的 `RuntimeHost` 复用 SDL 文件与日志，虚拟路径由宿主解析，原生仍按内容工作目录运行。画面采集沿现有 `ZunGraphics` 实例交接，替代全局采集指针。可选原生补帧宏限于呈现实现。x64 与 Android arm64 核心、Windows/Linux 完整程序、Web 回放及原生房间分别验收。部分无 SDK 的绘制与节拍契约仍位于 `portable/sdl`，目录归属继续随全作约定收拢。[边界与回归证据](../../archive/native-platform-audit-20261130/README.md#th09-核心与宿主)
+
+th11、th13、th14 的入口主要将游戏与宿主源码编入同一程序。th13 的游戏绘制接口引用 `portable/sdl` 下的状态类型。继续沿实际调用方收拢依赖。
 
 ## 运行链路与所有权
 
@@ -82,7 +84,7 @@ th09、th11、th13、th14 的入口主要将游戏与宿主源码编入同一程
 
 | 结构问题 | 当前证据 | 下一步边界 |
 | --- | --- | --- |
-| 核心与宿主的构建隔离不一致 | th08、th10、th12、th15、th17 已拆库，其余多作仍为混合源码目标，部分游戏目录直接引用宿主头文件 | 沿现有绘制、日志、文件和音频入口收拢依赖，再独立构建核心；逐作以回放证明行为。 |
+| 核心与宿主的构建隔离不一致 | th08、th09、th10、th12、th15、th17 已拆库，其余多作仍为混合源码目标，部分游戏目录直接引用宿主头文件 | 沿现有绘制、日志、文件和音频入口收拢依赖，再独立构建核心；逐作以回放证明行为。 |
 | 大厅与观战在构建上仍绑定 WebRTC | `EAGLER_COMMON_NATIVE_ROOM` 要求启用 WebRTC，相关实现并入同一传输目标 | 接入需要独立大厅或观战的宿主时，复用现有接口拆目标，依据真实调用方验收。[当前组装](../../common/CMakeLists.txt) |
 | 原生准备覆盖与安装布局尚未统一 | th09、th11、th15 已绑定本机制品，桌面辅助入口假定 `bin/program` | 接入其余六作，再按目标系统处理依赖与应用布局；移动平台沿现有 `ReadNativeRuntime` 入口提供根目录和模块。 |
 | 桌面事件与图形路径尚未覆盖完整设备生命周期 | 已有失焦和退出接线，移动端前后台、低内存及 GPU 重建需实际设备 | 参考 th06、th07 的现有入口，逐项接入已有设备模块。 |
