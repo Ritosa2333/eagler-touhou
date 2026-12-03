@@ -490,7 +490,7 @@
     "th08": {
       "normal": "ports/th08",
       "multiplayer": "ports/th08-mp",
-      "base": "331a31b0a8b4cb9209827003724718e8b1a34ad4",
+      "base": "024b598c24ecc734b65a49d29f8d919868a8db05",
       "history": [
         {
           "kind": "manual",
@@ -670,6 +670,26 @@
           "note": "接收核心与宿主边界及原生修复，保留多人玩法、GPU 回滚和节拍。阶段计时后续接入。",
           "normalHistory": "131a3dbb054801fb1214dce23fbaf32aacb84217",
           "multiplayerHistory": "c26b8914b12fa61c7d8a5b55c2557f71e2a67f25"
+        },
+        {
+          "kind": "git-merge",
+          "base": "331a31b0a8b4cb9209827003724718e8b1a34ad4",
+          "source": "024b598c24ecc734b65a49d29f8d919868a8db05",
+          "targetHead": "bcc008324d01be51cfbf512ea749861e80bbc62e",
+          "paths": [
+            "ports/th08-mp/portable/build.mjs",
+            "ports/th08-mp/portable/sdl/Renderer.cpp",
+            "ports/th08-mp/portable/sdl/Renderer.hpp",
+            "ports/th08-mp/web/cpp/game/PresentationAudit.cpp",
+            "ports/th08-mp/web/cpp/platform/BrowserExports.cpp",
+            "ports/th08-mp/web/cpp/sdl/AudioHost.cpp",
+            "ports/th08-mp/web/cpp/sdl/FileHost.cpp",
+            "ports/th08-mp/web/cpp/sdl/GameHost.cpp",
+            "ports/th08-mp/web/cpp/sdl/GraphicsHost.cpp"
+          ],
+          "note": "接收共用 Wasm 导出边界和构建指纹，保留多人存档与构建选择，运行源码不变。",
+          "normalHistory": "81175edaea4a328ab45a6e12b2aa0e7c67291c19",
+          "multiplayerHistory": "975f81b8574ec21a09c40e6422a409a62e074c2a"
         }
       ],
       "origin": {
@@ -683,7 +703,7 @@
     "th10": {
       "normal": "ports/th10",
       "multiplayer": "ports/th10-mp",
-      "base": "543d0d5b63cb3272e19ec8d423055f150e2cf551",
+      "base": "024b598c24ecc734b65a49d29f8d919868a8db05",
       "history": [
         {
           "kind": "manual",
@@ -928,6 +948,47 @@
           "note": "接收核心与宿主拆分及跨工具链修复，保留多人模式；本地化检查引用普通版唯一测试源。",
           "normalHistory": "bb26acdf8ef37e470ac89989d8502b93a71dd25a",
           "multiplayerHistory": "2bb060258665bbe3a49d19f696fb1a7443ea7d61"
+        },
+        {
+          "kind": "git-merge",
+          "base": "543d0d5b63cb3272e19ec8d423055f150e2cf551",
+          "source": "024b598c24ecc734b65a49d29f8d919868a8db05",
+          "targetHead": "024b598c24ecc734b65a49d29f8d919868a8db05",
+          "paths": [
+            "ports/th10-mp/portable/build.mjs",
+            "ports/th10-mp/portable/sdl/Renderer.cpp",
+            "ports/th10-mp/portable/sdl/Renderer.hpp",
+            "ports/th10-mp/web/cpp/game/PresentationAudit.cpp",
+            "ports/th10-mp/web/cpp/platform/AnimationEngineExports.cpp",
+            "ports/th10-mp/web/cpp/platform/ApplicationExports.cpp",
+            "ports/th10-mp/web/cpp/platform/AudioExports.cpp",
+            "ports/th10-mp/web/cpp/platform/BackgroundsExports.cpp",
+            "ports/th10-mp/web/cpp/platform/CaptureExports.cpp",
+            "ports/th10-mp/web/cpp/platform/CommonExports.cpp",
+            "ports/th10-mp/web/cpp/platform/CreditsExports.cpp",
+            "ports/th10-mp/web/cpp/platform/FileExports.cpp",
+            "ports/th10-mp/web/cpp/platform/FontExports.cpp",
+            "ports/th10-mp/web/cpp/platform/GameStateExports.cpp",
+            "ports/th10-mp/web/cpp/platform/GraphicsExports.cpp",
+            "ports/th10-mp/web/cpp/platform/InputExports.cpp",
+            "ports/th10-mp/web/cpp/platform/ReplayFilesExports.cpp",
+            "ports/th10-mp/web/cpp/platform/ScoresExports.cpp",
+            "ports/th10-mp/web/cpp/platform/ScreenEffectsExports.cpp",
+            "ports/th10-mp/web/cpp/platform/StartupExports.cpp",
+            "ports/th10-mp/web/cpp/platform/TextFormatExports.cpp",
+            "ports/th10-mp/web/cpp/platform/TextureExports.cpp",
+            "ports/th10-mp/web/cpp/platform/TitleExports.cpp",
+            "ports/th10-mp/web/cpp/platform/WorldExports.cpp",
+            "ports/th10-mp/web/cpp/sdl/ApplicationHost.cpp",
+            "ports/th10-mp/web/cpp/sdl/AudioHost.cpp",
+            "ports/th10-mp/web/cpp/sdl/FileHost.cpp",
+            "ports/th10-mp/web/cpp/sdl/FontHost.cpp",
+            "ports/th10-mp/web/cpp/sdl/GameHost.cpp",
+            "ports/th10-mp/web/cpp/sdl/GraphicsHost.cpp"
+          ],
+          "note": "接收共用 Wasm 导出边界和构建指纹，保留多人节拍、音频观测、存档与纹理生命周期，运行源码不变。",
+          "normalHistory": "2d258cf0e89514018a0a96a47f01d608f4bf3c0c",
+          "multiplayerHistory": "4648becf14bbf0d7dd324b3bd49e882e58f00937"
         }
       ],
       "origin": {
