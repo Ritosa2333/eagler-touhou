@@ -7,6 +7,8 @@
 // replaced, so float and integer arithmetic stay exactly as written. Each operation
 // becomes X87Math.Add24/Sub24/Mul24/Div24 or Sqrt24, which round the exact
 // significand once. Wrapping the IEEE double result in a float cast would round twice.
+// A pi-ratio the decompiler spelled out of one literal (Math.PI * 2.0, Math.PI / 2.0,
+// Math.PI / 18.0) stays as source, so the compiler emits that same literal.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -166,6 +168,14 @@ internal static class Program
 			{
 				return base.VisitBinaryExpression(node);
 			}
+			// ILSpy prints a pi-ratio literal (2π, π/2, 2π/3, π/18) as Math.PI * n / m.
+			// The retail IL is one IEEE double, not a 24-bit multiply. Leave the
+			// expression so the compiler emits that literal. A real multiply, such as
+			// 120.0 * Math.PI / 180.0 or x * Math.PI * 2.0, is not this shape.
+			if (IsPiRatioLiteral(node))
+			{
+				return node;
+			}
 			var left = (ExpressionSyntax)Visit(node.Left);
 			var right = (ExpressionSyntax)Visit(node.Right);
 			Count++;
@@ -258,6 +268,41 @@ internal static class Program
 		{
 			var type = model.GetTypeInfo(node).Type;
 			return type != null && type.SpecialType == SpecialType.System_Double;
+		}
+
+		// True when every leaf is Math.PI or an integer factor of at most 18.
+		// 24 and 180 stay outside this set: those factors are real x87 operations.
+		private static bool IsPiRatioLiteral(ExpressionSyntax node)
+		{
+			switch (node.Kind())
+			{
+				case SyntaxKind.MultiplyExpression:
+				case SyntaxKind.DivideExpression:
+					var binary = (BinaryExpressionSyntax)node;
+					return IsPiRatioLiteral(binary.Left) && IsPiRatioLiteral(binary.Right);
+				case SyntaxKind.UnaryMinusExpression:
+				case SyntaxKind.UnaryPlusExpression:
+					return IsPiRatioLiteral(((PrefixUnaryExpressionSyntax)node).Operand);
+				case SyntaxKind.ParenthesizedExpression:
+					return IsPiRatioLiteral(((ParenthesizedExpressionSyntax)node).Expression);
+				case SyntaxKind.SimpleMemberAccessExpression:
+					return ((MemberAccessExpressionSyntax)node).Name.Identifier.Text == "PI";
+				case SyntaxKind.NumericLiteralExpression:
+					return IsSmallInteger(((LiteralExpressionSyntax)node).Token.Value);
+				default:
+					return false;
+			}
+		}
+
+		private static bool IsSmallInteger(object value)
+		{
+			double number;
+			if (value is int integer) number = integer;
+			else if (value is long longer) number = longer;
+			else if (value is double real) number = real;
+			else if (value is float single) number = single;
+			else return false;
+			return number != 0.0 && Math.Abs(number) <= 18.0 && number == Math.Truncate(number);
 		}
 
 		private static string OpName(SyntaxKind kind)
