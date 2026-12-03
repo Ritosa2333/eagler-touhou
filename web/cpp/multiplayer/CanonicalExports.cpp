@@ -1,3 +1,4 @@
+#include <eagler/wasm/Export.hpp>
 #include "../platform/BrowserRuntime.hpp"
 #include "CanonicalContext.hpp"
 #include <array>
@@ -187,7 +188,7 @@ void cooperation(Hash& h,const CooperativeState& c){
 }
 namespace th08 {
 #ifdef TH_MULTIPLAYER_FIXTURES
-extern "C" __attribute__((export_name("mp_fixture_enemy_canonical")))
+extern "C" EAGLER_WASM_EXPORT("mp_fixture_enemy_canonical")
 const u32* mp_fixture_enemy_canonical(BrowserRuntime* runtime,u32 index){
     using namespace multiplayer;
     static std::vector<u32> out;out.assign(16,0);
@@ -209,7 +210,7 @@ const u32* mp_fixture_enemy_canonical(BrowserRuntime* runtime,u32 index){
     out.resize(16+(bytes.size()+3)/4);std::memcpy(out.data()+16,bytes.data(),bytes.size());return out.data();
 }
 #endif
-extern "C" __attribute__((export_name("multiplayer_canonical_state")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_canonical_state")
 const u32* multiplayer_canonical_state(BrowserRuntime* runtime){
     using namespace multiplayer;
     static u32 result[13]{};std::fill(result,result+13,0);result[0]=1;
@@ -382,7 +383,7 @@ u32 CanonicalResourceTraceLocation(u32 trace_offset,u32* out){
 #endif
 // A native Replay reconstructs presentation and integrity scratch values.
 // This independent oracle visits live gameplay owners after each replayed input.
-extern "C" __attribute__((export_name("multiplayer_replay_gameplay_state")))
+extern "C" EAGLER_WASM_EXPORT("multiplayer_replay_gameplay_state")
 const u32* multiplayer_replay_gameplay_state(BrowserRuntime* runtime){
     using namespace multiplayer;
     static u32 out[13]{};std::fill(out,out+13,0);out[0]=1;
@@ -421,7 +422,7 @@ const u32* multiplayer_replay_gameplay_state(BrowserRuntime* runtime){
     Hash total;for(u32 i=0;i<11;++i){out[i+2]=h[i].value;total.add(h[i].value);}out[1]=total.value;return out;
 }
 #ifdef TH_MULTIPLAYER_FIXTURES
-extern "C" __attribute__((export_name("mp_fixture_canonical_group_bytes")))
+extern "C" EAGLER_WASM_EXPORT("mp_fixture_canonical_group_bytes")
 const u32* mp_fixture_canonical_group_bytes(BrowserRuntime* runtime,u32 group){
     using namespace multiplayer;
     static std::vector<u32> words;words.clear();
@@ -430,7 +431,7 @@ const u32* mp_fixture_canonical_group_bytes(BrowserRuntime* runtime,u32 group){
     const auto& bytes=*CanonicalTrace(group);words.resize(1+(bytes.size()+3)/4);words[0]=u32(bytes.size());
     if(!bytes.empty())std::memcpy(words.data()+1,bytes.data(),bytes.size());return words.data();
 }
-extern "C" __attribute__((export_name("mp_fixture_canonical_field_info")))
+extern "C" EAGLER_WASM_EXPORT("mp_fixture_canonical_field_info")
 const u32* mp_fixture_canonical_field_info(BrowserRuntime* runtime,u32 group,u32 offset){
     using namespace multiplayer;
     static u32 words[4]{};std::fill(words,words+4,~u32(0));

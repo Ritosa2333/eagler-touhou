@@ -1,3 +1,4 @@
+#include <eagler/wasm/Export.hpp>
 #include "PresentationAudit.hpp"
 #if defined(TH_PRESENTATION_AUDIT)
 #include "AnmRenderer.hpp"
@@ -117,19 +118,19 @@ void capture_world(const AnmVm& vm,AnmRenderer& renderer,const Matrix4& world){
     }
 }
 extern "C" {
-__attribute__((export_name("audit_fault"))) void audit_fault(uint32_t hold){th08::presentation::audit_hold_interpolation=hold!=0;}
-__attribute__((export_name("audit_enable"))) void audit_enable(uint32_t on){enable(on!=0);}
-__attribute__((export_name("audit_records"))) const Record* audit_records(){return records.data();}
-__attribute__((export_name("audit_count"))) uint32_t audit_count(){return records.size();}
-__attribute__((export_name("audit_stride"))) uint32_t audit_stride(){return sizeof(Record);}
-__attribute__((export_name("audit_dropped"))) uint32_t audit_dropped(){return dropped;}
-__attribute__((export_name("audit_tick_id"))) uint32_t audit_tick_id(){return tick;}
-__attribute__((export_name("audit_pass"))) uint32_t audit_pass(){return pass;}
-__attribute__((export_name("audit_alpha"))) float audit_alpha(){return alpha;}
-__attribute__((export_name("audit_reference"))) const Record* audit_reference(uint32_t which){return references[which?1:0].data();}
-__attribute__((export_name("audit_reference_count"))) uint32_t audit_reference_count(uint32_t which){return references[which?1:0].size();}
-__attribute__((export_name("audit_reference_tick"))) uint32_t audit_reference_tick(uint32_t which){return reference_ticks[which?1:0];}
-__attribute__((export_name("audit_reference_dropped"))) uint32_t audit_reference_dropped(uint32_t which){return reference_dropped[which?1:0];}
+EAGLER_WASM_EXPORT("audit_fault") void audit_fault(uint32_t hold){th08::presentation::audit_hold_interpolation=hold!=0;}
+EAGLER_WASM_EXPORT("audit_enable") void audit_enable(uint32_t on){enable(on!=0);}
+EAGLER_WASM_EXPORT("audit_records") const Record* audit_records(){return records.data();}
+EAGLER_WASM_EXPORT("audit_count") uint32_t audit_count(){return records.size();}
+EAGLER_WASM_EXPORT("audit_stride") uint32_t audit_stride(){return sizeof(Record);}
+EAGLER_WASM_EXPORT("audit_dropped") uint32_t audit_dropped(){return dropped;}
+EAGLER_WASM_EXPORT("audit_tick_id") uint32_t audit_tick_id(){return tick;}
+EAGLER_WASM_EXPORT("audit_pass") uint32_t audit_pass(){return pass;}
+EAGLER_WASM_EXPORT("audit_alpha") float audit_alpha(){return alpha;}
+EAGLER_WASM_EXPORT("audit_reference") const Record* audit_reference(uint32_t which){return references[which?1:0].data();}
+EAGLER_WASM_EXPORT("audit_reference_count") uint32_t audit_reference_count(uint32_t which){return references[which?1:0].size();}
+EAGLER_WASM_EXPORT("audit_reference_tick") uint32_t audit_reference_tick(uint32_t which){return reference_ticks[which?1:0];}
+EAGLER_WASM_EXPORT("audit_reference_dropped") uint32_t audit_reference_dropped(uint32_t which){return reference_dropped[which?1:0];}
 }
 }
 #endif
