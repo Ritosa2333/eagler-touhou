@@ -8,6 +8,8 @@ import 'package:touhouonline/features/account/presentation/account_session.dart'
 import 'package:touhouonline/features/library/presentation/book_state.dart';
 import 'package:touhouonline/shared/domain/game.dart';
 import 'package:touhouonline/features/game/presentation/game_launcher.dart';
+import 'package:touhouonline/app/launcher_navigation.dart';
+import 'package:touhouonline/features/library/presentation/book_section_title.dart';
 import 'package:touhouonline/features/library/presentation/book_sidebar.dart';
 import 'package:touhouonline/features/library/presentation/game_artwork.dart';
 import 'package:touhouonline/features/appearance/presentation/launcher_background.dart';
@@ -82,7 +84,7 @@ class _LobbyPageState extends State<LobbyPage> with WidgetsBindingObserver {
           .firstOrNull;
       if (game != null) return game.title;
     }
-    return _book.category.label(strings, multiplayer: true);
+    return _book.category.label(strings);
   }
 
   @override
@@ -453,8 +455,9 @@ class _LobbyPageState extends State<LobbyPage> with WidgetsBindingObserver {
     return LayoutBuilder(
       builder: (context, box) {
         final compact = mobile || box.maxWidth < 720;
+        final inset = launcherContentInset(context);
         return Padding(
-          padding: const EdgeInsets.all(16),
+          padding: EdgeInsets.fromLTRB(inset, 16, inset, 16),
           child: Column(
             key: const ValueKey('lobby-body'),
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -490,11 +493,7 @@ class _LobbyPageState extends State<LobbyPage> with WidgetsBindingObserver {
                                 key: const ValueKey('lobby filter title'),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.titleMedium
-                                    ?.copyWith(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w600,
-                                    ),
+                                style: BookSectionTitle.styleOf(context),
                               ),
                             ),
                             _Link(
@@ -514,7 +513,7 @@ class _LobbyPageState extends State<LobbyPage> with WidgetsBindingObserver {
                       _toolRow(
                         compact: compact,
                         mobile: mobile,
-                        width: box.maxWidth - 32,
+                        width: box.maxWidth - inset * 2,
                         canEnter: canEnter,
                         candidates: candidates,
                       ),

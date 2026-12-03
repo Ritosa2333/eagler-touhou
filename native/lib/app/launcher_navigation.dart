@@ -11,6 +11,12 @@ import 'package:touhouonline/shared/ui/launcher_motion.dart';
 
 const launcherCompactWidth = 780.0;
 
+double launcherContentInset(BuildContext context) {
+  final width = MediaQuery.sizeOf(context).width;
+  if (width <= launcherCompactWidth) return 16;
+  return (width * .039).clamp(20.0, 56.0);
+}
+
 /// Connects each mounted form to GoRouter's per-page exit callback.
 class LauncherExitGuards {
   final _checks = <LocalKey, Future<bool> Function()>{};

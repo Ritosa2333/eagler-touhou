@@ -20,19 +20,16 @@ enum BookCategory {
 
   static const multiplayerGroups = [all, versus, windows, fighting, pc98];
 
-  String label(LauncherStrings strings, {bool multiplayer = false}) =>
-      switch (this) {
-        all => multiplayer ? strings.multiplayerAll : strings.allGames,
-        favorites => strings.favorites,
-        windows =>
-          multiplayer ? strings.multiplayerOriginal : strings.mainlineGames,
-        versus => multiplayer ? strings.multiplayerVersus : strings.versusGames,
-        fighting =>
-          multiplayer ? strings.multiplayerFighting : strings.fightingGames,
-        spinOff => strings.spinOffs,
-        pc98 => strings.classicGames,
-        doujin => strings.fanGames,
-      };
+  String label(LauncherStrings strings) => switch (this) {
+    all => strings.allGames,
+    favorites => strings.favorites,
+    windows => strings.mainlineGames,
+    versus => strings.versusGames,
+    fighting => strings.fightingGames,
+    spinOff => strings.spinOffs,
+    pc98 => strings.classicGames,
+    doujin => strings.fanGames,
+  };
 }
 
 typedef GameData = ({String name, int bytes, String sha256});

@@ -675,12 +675,8 @@ void main() {
           'side': tester.getRect(side),
           'search': tester.getRect(_descend(side, find.byType(SearchBar))),
           'all': tester.getRect(all),
-          'allText': tester.getRect(
-            _descend(all, find.text(multiplayer ? '全部联机' : '全部游戏')),
-          ),
-          'groupText': tester.getRect(
-            _descend(group, find.text(multiplayer ? '原作' : '正作')),
-          ),
+          'allText': tester.getRect(_descend(all, find.text('全部游戏'))),
+          'groupText': tester.getRect(_descend(group, find.text('正作'))),
           'allCount': tester.getRect(_descend(all, count)),
           'groupCount': tester.getRect(_descend(group, count)),
           'work': tester.getRect(work),
@@ -775,7 +771,7 @@ void main() {
         tester
             .widget<Text>(find.byKey(const ValueKey('lobby filter title')))
             .data,
-        '原作',
+        '正作',
       );
       final versus = _descend(
         _side(true),
@@ -800,7 +796,7 @@ void main() {
         tester
             .widget<Text>(find.byKey(const ValueKey('lobby filter title')))
             .data,
-        '对战',
+        '对战作',
       );
       await _tap(tester, versus);
       expect(

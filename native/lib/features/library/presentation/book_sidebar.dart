@@ -116,7 +116,7 @@ class BookSidebar extends StatelessWidget {
                       ),
                       leading: Icon(group.icon, size: 16),
                       title: Text(
-                        group.label(strings, multiplayer: multiplayer),
+                        group.label(strings),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontSize: 13),

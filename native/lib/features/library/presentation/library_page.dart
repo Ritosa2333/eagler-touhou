@@ -24,9 +24,7 @@ class LibraryPage extends StatelessWidget {
         final items = book.filter(book.category, applySearch: true);
         final recent = book.recentGames;
         final padding = EdgeInsets.symmetric(
-          horizontal: compact
-              ? 16
-              : (MediaQuery.sizeOf(context).width * .039).clamp(20.0, 56.0),
+          horizontal: launcherContentInset(context),
         );
         final columnGap = compact ? 10.0 : 16.0;
         final rowGap = compact ? 16.0 : 20.0;

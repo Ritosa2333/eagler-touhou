@@ -6,16 +6,16 @@ class BookSectionTitle extends StatelessWidget {
   const BookSectionTitle(this.label, {super.key});
   final String label;
 
+  static TextStyle styleOf(BuildContext context) =>
+      (Theme.of(context).textTheme.titleMedium ?? const TextStyle()).copyWith(
+        fontSize: MediaQuery.sizeOf(context).width <= launcherCompactWidth
+            ? 17
+            : 20,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0,
+        height: 1.3,
+      );
+
   @override
-  Widget build(BuildContext context) => Text(
-    label,
-    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-      fontSize: MediaQuery.sizeOf(context).width <= launcherCompactWidth
-          ? 17
-          : 20,
-      fontWeight: FontWeight.w600,
-      letterSpacing: 0,
-      height: 1.3,
-    ),
-  );
+  Widget build(BuildContext context) => Text(label, style: styleOf(context));
 }
