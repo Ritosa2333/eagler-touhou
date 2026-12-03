@@ -454,6 +454,19 @@
         }
       }
     },
+    "th128": {
+      "builder": "prebuilt",
+      "workspaceRepository": "th128",
+      "sourceBuild": {
+        "kind": "managed-import",
+        "build": ["tools/package-launcher-runtime.mjs"],
+        "commonMarker": "contracts/product-catalog.mjs"
+      },
+      "variants": {
+        "normal": {"features": {"thcrap": false, "thprac": true}, "cache": {}},
+        "multiplayer": {"workspaceRepository": "th128mp", "features": {"thcrap": false, "thprac": false}, "cache": {}}
+      }
+    },
     "th13": {
       "builder": "prebuilt",
       "sourceBuild": {

@@ -6,6 +6,19 @@ on:
     types: [completed]
     branches: [main]
   workflow_dispatch:
+    inputs:
+      import_game:
+        description: 'Maintenance: add an import-only beta or its multiplayer Runtime'
+        required: false
+        type: string
+      candidate_commit:
+        description: 'Reviewed main commit for an import-only addition'
+        required: false
+        type: string
+      base_release:
+        description: 'Verified production release ID for an import-only addition'
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -45,13 +58,16 @@ jobs:
           revision=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
           [[ $revision =~ ^[a-f0-9]{40}$ ]]
           if [[ $GITHUB_EVENT_NAME == workflow_dispatch ]]; then
-            CI_RUN=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch main \
-              --event push --commit "$revision" --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+            CI_RUN=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?per_page=100" \
+              --jq "[.workflow_runs[] | select(.event == \"push\" and .head_branch == \"main\" and .head_sha == \"$revision\" and .conclusion == \"success\" and .head_repository.full_name == \"$GITHUB_REPOSITORY\")] | .[0].id // empty")
           elif [[ $revision != "$CI_REVISION" ]]; then
             echo 'Main has advanced. Its own CI run will trigger the release.'
             exit 0
           fi
-          [[ $CI_RUN =~ ^[0-9]+$ ]]
+          if [[ ! $CI_RUN =~ ^[0-9]+$ ]]; then
+            echo '::error::No successful main push CI run was found for the current revision.'
+            exit 1
+          fi
           printf 'revision=%s\nci_run=%s\n' "$revision" "$CI_RUN" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         if: steps.source.outputs.revision != ''
@@ -71,6 +87,9 @@ jobs:
         if: steps.source.outputs.revision != ''
         env:
           REVISION: ${{ steps.source.outputs.revision }}
+          IMPORT_GAME: ${{ inputs.import_game }}
+          REVIEWED_COMMIT: ${{ inputs.candidate_commit }}
+          REVIEWED_BASE: ${{ inputs.base_release }}
         run: |
           set -o pipefail
           base=$(curl -fsS --compressed --retry 2 --connect-timeout 10 --max-time 45 https://touhouonline.com/release-manifest.json)
@@ -81,7 +100,16 @@ jobs:
             echo 'The validated source is already in production.'
             exit 0
           fi
-          node launcher/scripts/plan-runtime-updates.mjs "$revision" "$REVISION" |
+          site="$RUNNER_TEMP/production-site-manifest.json"
+          curl -fsS --compressed --retry 2 --max-time 45 https://touhouonline.com/site-manifest.json -o "$site"
+          printf '%s' "$base" > "$RUNNER_TEMP/base-release.json"
+          selection=()
+          if [[ -n "$IMPORT_GAME$REVIEWED_COMMIT$REVIEWED_BASE" ]]; then
+            [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$IMPORT_GAME" =~ ^[a-z0-9]+$ ]]
+            [[ "$REVISION" == "$REVIEWED_COMMIT" && "$release" == "$REVIEWED_BASE" ]]
+            selection+=("$IMPORT_GAME")
+          fi
+          node launcher/scripts/plan-runtime-updates.mjs "$revision" "$REVISION" "$site" "$RUNNER_TEMP/base-release.json" "${selection[@]}" |
             jq --arg release "$release" '. + {baseReleaseId:$release}' > "$RUNNER_TEMP/release-plan.json"
           games=$(jq -c '[.updates[] | select(.rebuild) | .game]' "$RUNNER_TEMP/release-plan.json")
           if [[ $(jq '.updates | length' "$RUNNER_TEMP/release-plan.json") == 0 ]] &&
@@ -131,6 +159,7 @@ jobs:
             docs
             tools
             ports/th09/web/sdl-runtime
+            ports/th128/site/runtime
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -192,10 +221,12 @@ jobs:
       - run: bun run install:locked
         working-directory: launcher
       - name: Install the Runtime toolchain
+        env:
+          EMSDK_VERSION: ${{ matrix.game == 'th128' && '4.0.22' || '6.0.9' }}
         run: |
-          git clone --branch 6.0.9 --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
-          "$RUNNER_TEMP/emsdk/emsdk" install 6.0.9
-          "$RUNNER_TEMP/emsdk/emsdk" activate 6.0.9
+          git clone --branch "$EMSDK_VERSION" --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install "$EMSDK_VERSION"
+          "$RUNNER_TEMP/emsdk/emsdk" activate "$EMSDK_VERSION"
       - name: Build and verify the selected game Runtime
         env:
           GAME: ${{ matrix.game }}
@@ -370,10 +401,31 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
           sparse-checkout-cone-mode: false
-          sparse-checkout: launcher/scripts/prepare-release-notes.mjs
+          sparse-checkout: |
+            launcher/scripts/prepare-release-notes.mjs
+            launcher/scripts/verify-published-runtime.mjs
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - uses: actions/download-artifact@v4
+        if: needs.plan.outputs.games != '[]'
+        with:
+          pattern: runtime-*
+          path: ${{ runner.temp }}/tested-games
+      - name: Check public game entries against the tested Runtime releases
+        if: needs.plan.outputs.games != '[]'
+        env:
+          GAMES: ${{ needs.plan.outputs.games }}
+        run: |
+          manifests=()
+          while IFS= read -r game; do
+            [[ $game =~ ^[a-z0-9]+$ ]]
+            root="$RUNNER_TEMP/tested-games/runtime-$game"
+            tar -xOzf "$root/runtime.tar.gz" release/runtime-release.json > "$root/runtime-release.json"
+            jq -e --arg game "$game" '.schema == "eagler-touhou/runtime-release/2" and (.games | keys == [$game])' "$root/runtime-release.json"
+            manifests+=("$root/runtime-release.json")
+          done < <(jq -r '.[]' <<< "$GAMES")
+          node launcher/scripts/verify-published-runtime.mjs https://touhouonline.com/ "${manifests[@]}"
       - name: Prepare notes for the verified release
         run: >-
           node launcher/scripts/prepare-release-notes.mjs

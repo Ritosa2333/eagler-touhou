@@ -271,6 +271,7 @@ export const PRODUCT_GAMES = Object.freeze({
         package: Object.freeze({
             dataFileId: "game-data",
             dataTarget: "/thsss.dat",
+            rawDataImport: Object.freeze({fileNames: Object.freeze(["thsss.dat"])}),
             musicSourceDirectories: Object.freeze({ ogg: "BGM" }),
             musicMounts: Object.freeze({ ogg: "/BGM" }),
         }),
@@ -642,6 +643,33 @@ export const PRODUCT_GAMES = Object.freeze({
         }),
         features: Object.freeze({thprac: true, languages: true, focusHitbox: false}),
     }),
+    th128: Object.freeze({
+        testOnly: true, importOnly: true,
+        number: "12.8", title: "妖精大戦争", subtitle: "東方三月精", cardArtwork: "th128.jpg",
+        storage: Object.freeze({saveRoot: "/savesth128", scoreFile: "scoreth128.dat", scoreReadOnly: true, configFiles: Object.freeze([])}),
+        runtime: "./runtime/th128/th128.html", runtimeFileLayout: "directory", runtimeFileTree: true,
+        runtimeAssets: Object.freeze(["th128.html", "manifest.json", "import-entry.mjs", "play.mjs", "play.css",
+            "runtime/build.json", "runtime/launcher-session.mjs", "runtime/managed-dat-owner.mjs", "runtime/dat-ogg-provider.mjs"]),
+        multiplayerRuntime: "./runtime/th128/multiplayer/th128.html",
+        multiplayerRuntimeAssets: Object.freeze(["th128.html", "manifest.json", "runtime/program.json", "ports/th128-mp/runtime/managed-room.mjs",
+            "ports/th128/site/runtime/launcher-session.mjs", "ports/th128/site/runtime/managed-dat-owner.mjs"]),
+        multiplayer: Object.freeze({
+            titleKey: 'game.title.th128mp', gameplay: 'cooperative',
+            playerCounts: Object.freeze([2, 3]), difficulties: STANDARD_MULTIPLAYER_DIFFICULTIES,
+            loadouts: Object.freeze([Object.freeze({labelKey: 'multiplayer.loadout.cirno', glyph: '⑨', character: 0, shot: 0})]),
+            peerTransportGlobal: '__th128PeerTransport', relaySourceEnvelope: true, spectator: true, titleRoomEntry: false,
+            challengeMode: true, inputTiming: Object.freeze({rollbackLimit: 2, sendPredictionLimit: 2, manualDelayLimit: 8}),
+        }),
+        requiredShared: Object.freeze(["/msgothic.ttc", "/unifont.otf"]), dataProvider: "retail-memory", runtimeResourceTransport: "resources",
+        package: Object.freeze({dataFileId: "game-data", dataTarget: "/th128.dat",
+            musicSourceDirectories: Object.freeze({ogg: "music/ogg"}), musicMounts: Object.freeze({ogg: "/music"})}),
+        musicCapabilities: Object.freeze({midi: false}),
+        musicRuntime: Object.freeze({localOggConfigureMode: "runtime-selection", requiresCompleteOgg: true}),
+        localLanguageOptions: Object.freeze([Object.freeze({id: "lang_zh-hans", title: "简体中文", pack: null})]),
+        touchFire: TOGGLE_TOUCH_FIRE, support: Object.freeze({highRefreshRate: true}),
+        replay: Object.freeze({prefix: "th128", slotPrefix: "th128_", slots: 25, extensions: Object.freeze(["rpy"])}),
+        features: Object.freeze({thprac: true, languages: false, focusHitbox: false}),
+    }),
     th13: Object.freeze({
         practiceUI: 'browser',
         testOnly: true,
@@ -701,8 +729,6 @@ export const PRODUCT_GAMES = Object.freeze({
         features: Object.freeze({ thprac: true, languages: true, focusHitbox: false }),
     }),
     th14: Object.freeze({
-        testOnly: true,
-        buildOptIn: true,
         number: "14",
         title: "東方輝針城",
         subtitle: "Double Dealing Character",
@@ -812,6 +838,9 @@ export const PRODUCT_GAMES = Object.freeze({
         number: "16",
         title: "東方天空璋",
         subtitle: "Hidden Star in Four Seasons",
+        scoreLoadouts: Object.freeze(['multiplayer.character.reimu', 'multiplayer.loadout.cirno',
+            'multiplayer.support.th11_aya', 'multiplayer.character.marisa'].map((labelKey, character) =>
+            Object.freeze({character, shot: 0, labelKey}))),
         storage: Object.freeze({
             saveRoot: "/savesth16",
             scoreFile: "scoreth16.dat",
@@ -982,7 +1011,7 @@ export function productRequiresImport(gameId) {
 }
 
 export function productEnabledForBuild(productId, testBuild = false) {
-    if (!isProductId(productId))
+    if (!PRODUCT_IDS.includes(productId))
         return false;
     const game = PRODUCT_GAMES[gameIdForProduct(productId)];
     if ("hidden" in game && game.hidden)
@@ -1000,7 +1029,7 @@ export function gameIdForProduct(productId) {
 }
 export function multiplayerProductIdForGame(gameId) {
     const productId = `${gameId}mp`;
-    return isMultiplayerProductId(productId) ? productId : null;
+    return Object.hasOwn(multiplayerProductGames, productId) ? productId : null;
 }
 export function multiplayerConfigForProduct(productId) {
     const gameId = gameIdForProduct(productId);
@@ -1031,7 +1060,8 @@ export function createLocalProductManifest() {
         games: Object.fromEntries(productGameEntries.map(([game, product]) => [game, {
                 ...product,
                 music: { midi: product.musicCapabilities.midi ? { files: [] } : { files: [], supported: false } },
-                languageOptions: [{ id: "ja", title: "日本語(原版)", pack: null }],
+                languageOptions: 'localLanguageOptions' in product ? product.localLanguageOptions.map(option => ({...option}))
+                    : [{ id: "ja", title: "日本語(原版)", pack: null }],
             }])),
     };
 }

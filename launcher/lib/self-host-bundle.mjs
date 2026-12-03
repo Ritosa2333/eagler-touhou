@@ -85,6 +85,7 @@ const hostRuntimeRoots = [
   "scripts/package-server.mjs",
   "scripts/prepare-host-artwork.py",
   "docs/assets/game-covers/thumbnails/th14.jpg",
+  ...Object.values(PRODUCT_CONTENT).map(content => content.hostPreparation?.artwork?.bundledSource).filter(Boolean),
   ...preparedContentScripts,
   ...Object.values(PRODUCT_CONTENT).map(content => content.hostPreparation?.preparedContent?.baseline).filter(Boolean),
   ...languagePreparationScripts,

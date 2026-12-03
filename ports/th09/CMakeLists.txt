@@ -79,7 +79,7 @@ if(TH09_LIBDATACHANNEL_SOURCE)
     # The standalone UDP handshake checks gameplay compatibility independently of
     # the web runtime's build ID, which the launcher supplies for lobby games.
     file(GLOB th09_udp_headers CONFIGURE_DEPENDS
-        web/cpp/game/*.hpp web/cpp/multiplayer/*.hpp web/cpp/sdl/*.hpp
+        web/cpp/game/*.hpp web/cpp/game/ReworkPoFVData.inc web/cpp/multiplayer/*.hpp web/cpp/sdl/*.hpp
         "${EAGLER_COMMON_ROOT}/include/eagler/netplay/*.hpp")
     set(th09_udp_sources ${TH09_SOURCES_ALL} ${th09_udp_headers} "${NETPLAY_ROOT}/NativeUdpTransport.cpp")
     list(SORT th09_udp_sources)

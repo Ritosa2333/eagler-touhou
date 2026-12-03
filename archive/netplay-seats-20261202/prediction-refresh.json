@@ -1,0 +1,2109 @@
+{
+  "sourceBlob": "fb10e0b82db6c7c61074c0e9139402bbee06765d",
+  "versions": [
+    "HeadlessChrome/145.0.7632.6",
+    "HeadlessChrome/145.0.7632.6"
+  ],
+  "probes": {
+    "predicted-reused-mapping": [
+      {
+        "sameMapping": true,
+        "acceptedUncontactedSource": false,
+        "acceptedNewPortOnContactedAddress": false
+      },
+      {
+        "sameMapping": false,
+        "acceptedUncontactedSource": false,
+        "acceptedNewPortOnContactedAddress": false
+      }
+    ],
+    "predicted-delayed-mapping": [
+      {
+        "sameMapping": true,
+        "acceptedUncontactedSource": false,
+        "acceptedNewPortOnContactedAddress": false
+      },
+      {
+        "sameMapping": false,
+        "acceptedUncontactedSource": false,
+        "acceptedNewPortOnContactedAddress": false
+      }
+    ]
+  },
+  "runs": [
+    {
+      "scenario": "predicted-reused-mapping",
+      "first": "A",
+      "attempt": 0,
+      "fixture": "netns-http",
+      "ok": true,
+      "route": "direct",
+      "ms": 1943,
+      "sides": [
+        {
+          "ice": "connected",
+          "pair": [
+            {
+              "type": "srflx",
+              "protocol": "udp"
+            },
+            {
+              "type": "srflx",
+              "protocol": "udp"
+            }
+          ],
+          "control": true,
+          "inputs": 20,
+          "connections": [
+            {
+              "state": "connected",
+              "candidates": [
+                "srflx",
+                "srflx"
+              ]
+            }
+          ]
+        },
+        {
+          "ice": "connected",
+          "pair": [
+            {
+              "type": "prflx",
+              "protocol": "udp"
+            },
+            {
+              "type": "srflx",
+              "protocol": "udp"
+            }
+          ],
+          "control": true,
+          "inputs": 20,
+          "connections": [
+            {
+              "state": "connected",
+              "candidates": [
+                "prflx",
+                "srflx"
+              ]
+            }
+          ]
+        }
+      ],
+      "sends": [
+        {
+          "controlAttempts": 1,
+          "inputAttempts": 20
+        },
+        {
+          "controlAttempts": 1,
+          "inputAttempts": 20
+        }
+      ],
+      "natBefore": [
+        {
+          "counts": {},
+          "mappings": 0
+        },
+        {
+          "counts": {},
+          "mappings": 0
+        }
+      ],
+      "natAfter": [
+        {
+          "mode": "nat3",
+          "epoch": 1,
+          "counts": {
+            "allocations": 1,
+            "out": 76,
+            "in": 61,
+            "blocked": 12,
+            "existingMappingPackets": 75
+          },
+          "mappings": 1,
+          "reusedMappings": [],
+          "allocations": [
+            {
+              "localPort": 40017,
+              "destination": [
+                "198.18.0.1",
+                3478
+              ],
+              "publicPort": 40017
+            }
+          ]
+        },
+        {
+          "mode": "seq",
+          "epoch": 1,
+          "counts": {
+            "allocations": 2,
+            "out": 73,
+            "in": 63,
+            "existingMappingPackets": 71,
+            "blocked": 13
+          },
+          "mappings": 2,
+          "reusedMappings": [],
+          "allocations": [
+            {
+              "localPort": 40025,
+              "destination": [
+                "198.18.0.1",
+                3478
+              ],
+              "publicPort": 40025
+            },
+            {
+              "localPort": 40025,
+              "destination": [
+                "198.18.0.11",
+                40017
+              ],
+              "publicPort": 40026
+            }
+          ]
+        }
+      ],
+      "events": [
+        {
+          "kind": "sdp",
+          "ms": 171,
+          "index": 0,
+          "type": "offer"
+        },
+        {
+          "kind": "sdp",
+          "ms": 365,
+          "index": 1,
+          "type": "answer"
+        }
+      ]
+    },
+    {
+      "scenario": "predicted-reused-mapping",
+      "first": "A",
+      "attempt": 1,
+      "fixture": "netns-http",
+      "ok": true,
+      "route": "direct",
+      "ms": 2028,
+      "sides": [
+        {
+          "ice": "connected",
+          "pair": [
+            {
+              "type": "srflx",
+              "protocol": "udp"
+            },
+            {
+              "type": "srflx",
+              "protocol": "udp"
+            }
+          ],
+          "control": true,
+          "inputs": 20,
+          "connections": [
+            {
+              "state": "connected",
+              "candidates": [
+                "srflx",
+                "srflx"
+              ]
+            }
+          ]
+        },
+        {
+          "ice": "connected",
+          "pair": [
+            {
+              "type": "prflx",
+              "protocol": "udp"
+            },
+            {
+              "type": "srflx",
+              "protocol": "udp"
+            }
+          ],
+          "control": true,
+          "inputs": 20,
+          "connections": [
+            {
+              "state": "connected",
+              "candidates": [
+                "prflx",
+                "srflx"
+              ]
+            }
+          ]
+        }
+      ],
+      "sends": [
+        {
+          "controlAttempts": 1,
+          "inputAttempts": 20
+        },
+        {
+          "controlAttempts": 1,
+          "inputAttempts": 20
+        }
+      ],
+      "natBefore": [
+        {
+          "counts": {},
+          "mappings": 1
+        },
+        {
+          "counts": {},
+          "mappings": 2
+        }
+      ],
+      "natAfter": [
+        {
+          "mode": "nat3",
+          "epoch": 2,
+          "counts": {
+            "allocations": 1,
+            "out": 71,
+            "in": 60,
+            "blocked": 12,
+            "existingMappingPackets": 70
+          },
+          "mappings": 2,
+          "reusedMappings": [],
+          "allocations": [
+            {
+              "localPort": 40017,
+              "destination": [
+                "198.18.0.1",
+                3478
+              ],
+              "publicPort": 40017
+            },
+            {
+              "localPort": 40009,
+              "destination": [
+                "198.18.0.1",
+                3478
+              ],
+              "publicPort": 40009
+            }
+          ]
+        },
+        {
+          "mode": "seq",
+          "epoch": 2,
+          "counts": {
+            "allocations": 2,
+            "out": 72,
+            "in": 60,
+            "existingMappingPackets": 70,
+            "blocked": 11
+          },
+          "mappings": 4,
+          "reusedMappings": [],
+          "allocations": [
+            {
+              "localPort": 40025,
+              "destination": [
+                "198.18.0.1",
+                3478
+              ],
+              "publicPort": 40025
+            },
+            {
+              "localPort": 40025,
+              "destination": [
+                "198.18.0.11",
+                40017
+              ],
+              "publicPort": 40026
+            },
+            {
+              "localPort": 40014,
+              "destination": [
+                "198.18.0.1",
+                3478
+              ],
+              "publicPort": 40014
+            },
+            {
+              "localPort": 40014,
+              "destination": [
+                "198.18.0.11",
+                40009
+              ],
+              "publicPort": 40015
+            }
+          ]
+        }
+      ],
+      "events": [
+        {
+          "kind": "sdp",
+          "ms": 229,
+          "index": 0,
+          "type": "offer"
+        },
+        {
+          "kind": "sdp",
+          "ms": 388,
+          "index": 1,
+          "type": "answer"
+        }
+      ]
+    },
+    {
+      "scenario": "predicted-reused-mapping",
+      "first": "B",
+      "attempt": 2,
+      "fixture": "netns-http",
+      "ok": true,
+      "route": "direct",
+      "ms": 1812,
+      "sides": [
+        {
+          "ice": "connected",
+          "pair": [
+            {
+              "type": "srflx",
+              "protocol": "udp"
+            },
+            {
+              "type": "srflx",
+              "protocol": "udp"
+            }
+          ],
+          "control": true,
+          "inputs": 20,
+          "connections": [
+            {
+              "state": "connected",
+              "candidates": [
+                "srflx",
+                "srflx"
+              ]
+            }
+          ]
+        },
+        {
+          "ice": "connected",
+          "pair": [
+            {
+              "type": "prflx",
+              "protocol": "udp"
+            },
+            {
+              "type": "srflx",
+              "protocol": "udp"
+            }
+          ],
+          "control": true,
+          "inputs": 20,
+          "connections": [
+            {
+              "state": "connected",
+              "candidates": [
+                "prflx",
+                "srflx"
+              ]
+            }
+          ]
+        }
+      ],
+      "sends": [
+        {
+          "controlAttempts": 1,
+          "inputAttempts": 20
+        },
+        {
+          "controlAttempts": 1,
+          "inputAttempts": 20
+        }
+      ],
+      "natBefore": [
+        {
+          "counts": {},
+          "mappings": 2
+        },
+        {
+          "counts": {},
+          "mappings": 4
+        }
+      ],
+      "natAfter": [
+        {
+          "mode": "nat3",
+          "epoch": 3,
+          "counts": {
+            "existingMappingPackets": 80,
+            "out": 80,
+            "in": 60,
+            "blocked": 3
+          },
+          "mappings": 2,
+          "reusedMappings": [
+            [
+              40009,
+              "198.18.0.1",
+              3478,
+              40009
+            ],
+            [
+              40009,
+              "198.18.0.12",
+              40008,
+              40009
+            ],
+            [
+              40009,
+              "198.18.0.12",
+              40009,
+              40009
+            ],
+            [
+              40009,
+              "198.18.0.12",
+              40010,
+              40009
+            ],
+            [
+              40009,
+              "198.18.0.12",
+              40011,
+              40009
+            ]
+          ],
+          "allocations": [
+            {
+              "localPort": 40017,
+              "destination": [
+                "198.18.0.1",
+                3478
+              ],
+              "publicPort": 40017
+            },
+            {
+              "localPort": 40009,
+              "destination": [
+                "198.18.0.1",
+                3478
+              ],
+              "publicPort": 40009
+            }
+          ]
+        },
+        {
+          "mode": "seq",
+          "epoch": 3,
+          "counts": {
+            "allocations": 2,
+            "out": 63,
+            "in": 60,
+            "blocked": 20,
+            "existingMappingPackets": 61
+          },
+          "mappings": 6,
+          "reusedMappings": [],
+          "allocations": [
+            {
+              "localPort": 40025,
+              "destination": [
+                "198.18.0.1",
+                3478
+              ],
+              "publicPort": 40025
+            },
+            {
+              "localPort": 40025,
+              "destination": [
+                "198.18.0.11",
+                40017
+              ],
+              "publicPort": 40026
+            },
+            {
+              "localPort": 40014,
+              "destination": [
+                "198.18.0.1",
+                3478
+              ],
+              "publicPort": 40014
+            },
+            {
+              "localPort": 40014,
+              "destination": [
+                "198.18.0.11",
+                40009
+              ],
+              "publicPort": 40015
+            },
+            {
+              "localPort": 40008,
+              "destination": [
+                "198.18.0.1",
+                3478
+              ],
+              "publicPort": 40008
+            },
+            {
+              "localPort": 40008,
+              "destination": [
+                "198.18.0.11",
+                40009
+              ],
+              "publicPort": 40009
+            }
+          ]
+        }
+      ],
+      "events": [
+        {
+          "kind": "sdp",
+          "ms": 161,
+          "index": 1,
+          "type": "offer"
+        },
+        {
+          "kind": "sdp",
+          "ms": 386,
+          "index": 0,
+          "type": "answer"
+        }
+      ]
+    },
+    {
+      "scenario": "predicted-reused-mapping",
+      "first": "B",
+      "attempt": 3,
+      "fixture": "netns-http",
+      "ok": true,
+      "route": "direct",
+      "ms": 1863,
+      "sides": [
+        {
+          "ice": "connected",
+          "pair": [
+            {
+              "type": "srflx",
+              "protocol": "udp"
+            },
+            {
+              "type": "srflx",
+              "protocol": "udp"
+            }
+          ],
+          "control": true,
+          "inputs": 20,
+          "connections": [
+            {
+              "state": "connected",
+              "candidates": [
+                "srflx",
+                "srflx"
+              ]
+            }
+          ]
+        },
+        {
+          "ice": "connected",
+          "pair": [
+            {
+              "type": "prflx",
+              "protocol": "udp"
+            },
+            {
+              "type": "srflx",
+              "protocol": "udp"
+            }
+          ],
+          "control": true,
+          "inputs": 20,
+          "connections": [
+            {
+              "state": "connected",
+              "candidates": [
+                "prflx",
+                "srflx"
+              ]
+            }
+          ]
+        }
+      ],
+      "sends": [
+        {
+          "controlAttempts": 1,
+          "inputAttempts": 20
+        },
+        {
+          "controlAttempts": 1,
+          "inputAttempts": 20
+        }
+      ],
+      "natBefore": [
+        {
+          "counts": {},
+          "mappings": 2
+        },
+        {
+          "counts": {},
+          "mappings": 6
+        }
+      ],
+      "natAfter": [
+        {
+          "mode": "nat3",
+          "epoch": 4,
+          "counts": {
+            "allocations": 1,
+            "out": 83,
+            "in": 62,
+            "existingMappingPackets": 82,
+            "blocked": 6
+          },
+          "mappings": 3,
+          "reusedMappings": [],
+          "allocations": [
+            {
+              "localPort": 40017,
+              "destination": [
+                "198.18.0.1",
+                3478
+              ],
+              "publicPort": 40017
+            },
+            {
+              "localPort": 40009,
+              "destination": [
+                "198.18.0.1",
+                3478
+              ],
+              "publicPort": 40009
+            },
+            {
+              "localPort": 40025,
+              "destination": [
+                "198.18.0.1",
+                3478
+              ],
+              "publicPort": 40025
+            }
+          ]
+        },
+        {
+          "mode": "seq",
+          "epoch": 4,
+          "counts": {
+            "existingMappingPackets": 67,
+            "out": 68,
+            "in": 62,
+            "blocked": 21,
+            "allocations": 1
+          },
+          "mappings": 7,
+          "reusedMappings": [
+            [
+              40008,
+              "198.18.0.1",
+              3478,
+              40008
+            ]
+          ],
+          "allocations": [
+            {
+              "localPort": 40025,
+              "destination": [
+                "198.18.0.1",
+                3478
+              ],
+              "publicPort": 40025
+            },
+            {
+              "localPort": 40025,
+              "destination": [
+                "198.18.0.11",
+                40017
+              ],
+              "publicPort": 40026
+            },
+            {
+              "localPort": 40014,
+              "destination": [
+                "198.18.0.1",
+                3478
+              ],
+              "publicPort": 40014
+            },
+            {
+              "localPort": 40014,
+              "destination": [
+                "198.18.0.11",
+                40009
+              ],
+              "publicPort": 40015
+            },
+            {
+              "localPort": 40008,
+              "destination": [
+                "198.18.0.1",
+                3478
+              ],
+              "publicPort": 40008
+            },
+            {
+              "localPort": 40008,
+              "destination": [
+                "198.18.0.11",
+                40009
+              ],
+              "publicPort": 40009
+            },
+            {
+              "localPort": 40008,
+              "destination": [
+                "198.18.0.11",
+                40025
+              ],
+              "publicPort": 40010
+            }
+          ]
+        }
+      ],
+      "events": [
+        {
+          "kind": "sdp",
+          "ms": 162,
+          "index": 1,
+          "type": "offer"
+        },
+        {
+          "kind": "sdp",
+          "ms": 313,
+          "index": 0,
+          "type": "answer"
+        }
+      ]
+    },
+    {
+      "scenario": "predicted-delayed-mapping",
+      "first": "A",
+      "attempt": 0,
+      "fixture": "netns-http",
+      "ok": true,
+      "route": "turn",
+      "selected": 1,
+      "ms": 2506,
+      "sides": [
+        {
+          "ice": "connected",
+          "pair": [
+            {
+              "type": "relay",
+              "protocol": "udp"
+            },
+            {
+              "type": "relay",
+              "protocol": "udp"
+            }
+          ],
+          "control": true,
+          "inputs": 20,
+          "connections": [
+            {
+              "state": "new",
+              "candidates": null
+            },
+            {
+              "state": "connected",
+              "candidates": [
+                "relay",
+                "relay"
+              ]
+            }
+          ]
+        },
+        {
+          "ice": "connected",
+          "pair": [
+            {
+              "type": "relay",
+              "protocol": "udp"
+            },
+            {
+              "type": "relay",
+              "protocol": "udp"
+            }
+          ],
+          "control": true,
+          "inputs": 20,
+          "connections": [
+            {
+              "state": "new",
+              "candidates": null
+            },
+            {
+              "state": "connected",
+              "candidates": [
+                "relay",
+                "relay"
+              ]
+            }
+          ]
+        }
+      ],
+      "sends": [
+        {
+          "controlAttempts": 1,
+          "inputAttempts": 20
+        },
+        {
+          "controlAttempts": 1,
+          "inputAttempts": 20
+        }
+      ],
+      "late": [
+        {
+          "failed": false,
+          "error": "",
+          "candidates": [
+            "relay",
+            "relay"
+          ],
+          "primary": "connected",
+          "selection": {
+            "selected": "turn",
+            "epoch": 0,
+            "generation": 0,
+            "supported": true,
+            "pendingControl": 0,
+            "pendingBytes": 0,
+            "receivedBytes": 0,
+            "standbyReady": false,
+            "primary": {
+              "count": 79,
+              "received": 79,
+              "lost": 0,
+              "loss": 0,
+              "p95": 3.200000047683716,
+              "score": 3.200000047683716
+            },
+            "turn": null
+          },
+          "control": true,
+          "inputs": 20
+        },
+        {
+          "failed": false,
+          "error": "",
+          "candidates": [
+            "relay",
+            "relay"
+          ],
+          "primary": "connected",
+          "selection": {
+            "selected": "turn",
+            "epoch": 0,
+            "generation": 0,
+            "supported": true,
+            "pendingControl": 0,
+            "pendingBytes": 0,
+            "receivedBytes": 0,
+            "standbyReady": false,
+            "primary": {
+              "count": 79,
+              "received": 79,
+              "lost": 0,
+              "loss": 0,
+              "p95": 3.200000047683716,
+              "score": 3.200000047683716
+            },
+            "turn": null
+          },
+          "control": true,
+          "inputs": 20
+        }
+      ],
+      "natBefore": [
+        {
+          "counts": {},
+          "mappings": 0
+        },
+        {
+          "counts": {},
+          "mappings": 0
+        }
+      ],
+      "natAfter": [
+        {
+          "mode": "nat3",
+          "epoch": 5,
+          "counts": {
+            "allocations": 2,
+            "out": 1543,
+            "in": 1501,
+            "existingMappingPackets": 1541,
+            "blocked": 11
+          },
+          "mappings": 2,
+          "reusedMappings": [],
+          "allocations": [
+            {
+              "localPort": 40015,
+              "destination": [
+                "198.18.0.1",
+                3479
+              ],
+              "publicPort": 40015
+            },
+            {
+              "localPort": 40029,
+              "destination": [
+                "198.18.0.1",
+                3478
+              ],
+              "publicPort": 40029
+            }
+          ]
+        },
+        {
+          "mode": "seq",
+          "epoch": 5,
+          "counts": {
+            "allocations": 3,
+            "out": 1518,
+            "in": 1522,
+            "existingMappingPackets": 1515,
+            "blocked": 21
+          },
+          "mappings": 3,
+          "reusedMappings": [],
+          "allocations": [
+            {
+              "localPort": 40021,
+              "destination": [
+                "198.18.0.1",
+                3479
+              ],
+              "publicPort": 40021
+            },
+            {
+              "localPort": 40018,
+              "destination": [
+                "198.18.0.1",
+                3478
+              ],
+              "publicPort": 40018
+            },
+            {
+              "localPort": 40018,
+              "destination": [
+                "198.18.0.11",
+                40029
+              ],
+              "publicPort": 40019
+            }
+          ]
+        }
+      ],
+      "events": [
+        {
+          "kind": "open-turn",
+          "ms": 500
+        },
+        {
+          "kind": "quality",
+          "ms": 1744,
+          "index": 1,
+          "serial": 1,
+          "direct": false,
+          "quality": {
+            "sent": 6,
+            "received": 6,
+            "p95": 5
+          }
+        },
+        {
+          "kind": "quality",
+          "ms": 1782,
+          "index": 0,
+          "serial": 1,
+          "direct": false,
+          "quality": {
+            "sent": 6,
+            "received": 6,
+            "p95": 4
+          }
+        },
+        {
+          "kind": "selected",
+          "ms": 2146,
+          "serial": 1
+        },
+        {
+          "kind": "complete",
+          "ms": 2300,
+          "serial": 1
+        },
+        {
+          "kind": "sdp",
+          "ms": 5672,
+          "index": 0,
+          "type": "offer"
+        },
+        {
+          "kind": "sdp",
+          "ms": 5831,
+          "index": 1,
+          "type": "answer"
+        }
+      ]
+    },
+    {
+      "scenario": "predicted-delayed-mapping",
+      "first": "A",
+      "attempt": 1,
+      "fixture": "netns-http",
+      "ok": true,
+      "route": "turn",
+      "selected": 1,
+      "ms": 2490,
+      "sides": [
+        {
+          "ice": "connected",
+          "pair": [
+            {
+              "type": "relay",
+              "protocol": "udp"
+            },
+            {
+              "type": "relay",
+              "protocol": "udp"
+            }
+          ],
+          "control": true,
+          "inputs": 20,
+          "connections": [
+            {
+              "state": "new",
+              "candidates": null
+            },
+            {
+              "state": "connected",
+              "candidates": [
+                "relay",
+                "relay"
+              ]
+            }
+          ]
+        },
+        {
+          "ice": "connected",
+          "pair": [
+            {
+              "type": "relay",
+              "protocol": "udp"
+            },
+            {
+              "type": "relay",
+              "protocol": "udp"
+            }
+          ],
+          "control": true,
+          "inputs": 20,
+          "connections": [
+            {
+              "state": "new",
+              "candidates": null
+            },
+            {
+              "state": "connected",
+              "candidates": [
+                "relay",
+                "relay"
+              ]
+            }
+          ]
+        }
+      ],
+      "sends": [
+        {
+          "controlAttempts": 1,
+          "inputAttempts": 20
+        },
+        {
+          "controlAttempts": 1,
+          "inputAttempts": 20
+        }
+      ],
+      "late": [
+        {
+          "failed": false,
+          "error": "",
+          "candidates": [
+            "relay",
+            "relay"
+          ],
+          "primary": "connected",
+          "selection": {
+            "selected": "turn",
+            "epoch": 0,
+            "generation": 0,
+            "supported": true,
+            "pendingControl": 0,
+            "pendingBytes": 0,
+            "receivedBytes": 0,
+            "standbyReady": false,
+            "primary": {
+              "count": 75,
+              "received": 75,
+              "lost": 0,
+              "loss": 0,
+              "p95": 3.5,
+              "score": 3.5
+            },
+            "turn": null
+          },
+          "control": true,
+          "inputs": 20
+        },
+        {
+          "failed": false,
+          "error": "",
+          "candidates": [
+            "relay",
+            "relay"
+          ],
+          "primary": "connected",
+          "selection": {
+            "selected": "turn",
+            "epoch": 0,
+            "generation": 0,
+            "supported": true,
+            "pendingControl": 0,
+            "pendingBytes": 0,
+            "receivedBytes": 0,
+            "standbyReady": false,
+            "primary": {
+              "count": 75,
+              "received": 75,
+              "lost": 0,
+              "loss": 0,
+              "p95": 3.9000000953674316,
+              "score": 3.9000000953674316
+            },
+            "turn": null
+          },
+          "control": true,
+          "inputs": 20
+        }
+      ],
+      "natBefore": [
+        {
+          "counts": {},
+          "mappings": 2
+        },
+        {
+          "counts": {},
+          "mappings": 3
+        }
+      ],
+      "natAfter": [
+        {
+          "mode": "nat3",
+          "epoch": 6,
+          "counts": {
+            "allocations": 2,
+            "out": 1565,
+            "in": 1503,
+            "existingMappingPackets": 1563,
+            "blocked": 14
+          },
+          "mappings": 4,
+          "reusedMappings": [],
+          "allocations": [
+            {
+              "localPort": 40015,
+              "destination": [
+                "198.18.0.1",
+                3479
+              ],
+              "publicPort": 40015
+            },
+            {
+              "localPort": 40029,
+              "destination": [
+                "198.18.0.1",
+                3478
+              ],
+              "publicPort": 40029
+            },
+            {
+              "localPort": 40011,
+              "destination": [
+                "198.18.0.1",
+                3479
+              ],
+              "publicPort": 40011
+            },
+            {
+              "localPort": 40020,
+              "destination": [
+                "198.18.0.1",
+                3478
+              ],
+              "publicPort": 40020
+            }
+          ]
+        },
+        {
+          "mode": "seq",
+          "epoch": 6,
+          "counts": {
+            "allocations": 3,
+            "out": 1524,
+            "in": 1544,
+            "existingMappingPackets": 1521,
+            "blocked": 21
+          },
+          "mappings": 6,
+          "reusedMappings": [],
+          "allocations": [
+            {
+              "localPort": 40021,
+              "destination": [
+                "198.18.0.1",
+                3479
+              ],
+              "publicPort": 40021
+            },
+            {
+              "localPort": 40018,
+              "destination": [
+                "198.18.0.1",
+                3478
+              ],
+              "publicPort": 40018
+            },
+            {
+              "localPort": 40018,
+              "destination": [
+                "198.18.0.11",
+                40029
+              ],
+              "publicPort": 40019
+            },
+            {
+              "localPort": 40001,
+              "destination": [
+                "198.18.0.1",
+                3479
+              ],
+              "publicPort": 40001
+            },
+            {
+              "localPort": 40025,
+              "destination": [
+                "198.18.0.1",
+                3478
+              ],
+              "publicPort": 40025
+            },
+            {
+              "localPort": 40025,
+              "destination": [
+                "198.18.0.11",
+                40020
+              ],
+              "publicPort": 40026
+            }
+          ]
+        }
+      ],
+      "events": [
+        {
+          "kind": "open-turn",
+          "ms": 509
+        },
+        {
+          "kind": "quality",
+          "ms": 1730,
+          "index": 0,
+          "serial": 1,
+          "direct": false,
+          "quality": {
+            "sent": 6,
+            "received": 6,
+            "p95": 4
+          }
+        },
+        {
+          "kind": "quality",
+          "ms": 1733,
+          "index": 1,
+          "serial": 1,
+          "direct": false,
+          "quality": {
+            "sent": 6,
+            "received": 6,
+            "p95": 3
+          }
+        },
+        {
+          "kind": "selected",
+          "ms": 2098,
+          "serial": 1
+        },
+        {
+          "kind": "complete",
+          "ms": 2254,
+          "serial": 1
+        },
+        {
+          "kind": "sdp",
+          "ms": 5675,
+          "index": 0,
+          "type": "offer"
+        },
+        {
+          "kind": "sdp",
+          "ms": 5851,
+          "index": 1,
+          "type": "answer"
+        }
+      ]
+    },
+    {
+      "scenario": "predicted-delayed-mapping",
+      "first": "B",
+      "attempt": 2,
+      "fixture": "netns-http",
+      "ok": true,
+      "route": "direct",
+      "selected": 0,
+      "ms": 2496,
+      "sides": [
+        {
+          "ice": "connected",
+          "pair": [
+            {
+              "type": "srflx",
+              "protocol": "udp"
+            },
+            {
+              "type": "srflx",
+              "protocol": "udp"
+            }
+          ],
+          "control": true,
+          "inputs": 20,
+          "connections": [
+            {
+              "state": "connected",
+              "candidates": [
+                "srflx",
+                "srflx"
+              ]
+            },
+            {
+              "state": "closed",
+              "candidates": null
+            }
+          ]
+        },
+        {
+          "ice": "connected",
+          "pair": [
+            {
+              "type": "prflx",
+              "protocol": "udp"
+            },
+            {
+              "type": "srflx",
+              "protocol": "udp"
+            }
+          ],
+          "control": true,
+          "inputs": 20,
+          "connections": [
+            {
+              "state": "connected",
+              "candidates": [
+                "prflx",
+                "srflx"
+              ]
+            },
+            {
+              "state": "closed",
+              "candidates": null
+            }
+          ]
+        }
+      ],
+      "sends": [
+        {
+          "controlAttempts": 1,
+          "inputAttempts": 20
+        },
+        {
+          "controlAttempts": 1,
+          "inputAttempts": 20
+        }
+      ],
+      "late": [
+        {
+          "failed": false,
+          "error": "",
+          "candidates": [
+            "srflx",
+            "srflx"
+          ],
+          "primary": "connected",
+          "selection": {
+            "selected": "primary",
+            "epoch": 0,
+            "generation": 0,
+            "supported": true,
+            "pendingControl": 0,
+            "pendingBytes": 0,
+            "receivedBytes": 0,
+            "standbyReady": false,
+            "primary": {
+              "count": 20,
+              "received": 20,
+              "lost": 0,
+              "loss": 0,
+              "p95": 2.799999952316284,
+              "score": 2.799999952316284
+            },
+            "turn": null
+          },
+          "control": true,
+          "inputs": 20
+        },
+        {
+          "failed": false,
+          "error": "",
+          "candidates": [
+            "prflx",
+            "srflx"
+          ],
+          "primary": "connected",
+          "selection": {
+            "selected": "primary",
+            "epoch": 0,
+            "generation": 0,
+            "supported": true,
+            "pendingControl": 0,
+            "pendingBytes": 0,
+            "receivedBytes": 0,
+            "standbyReady": false,
+            "primary": {
+              "count": 19,
+              "received": 19,
+              "lost": 0,
+              "loss": 0,
+              "p95": 3.4000000953674316,
+              "score": 3.4000000953674316
+            },
+            "turn": null
+          },
+          "control": true,
+          "inputs": 20
+        }
+      ],
+      "natBefore": [
+        {
+          "counts": {},
+          "mappings": 4
+        },
+        {
+          "counts": {},
+          "mappings": 6
+        }
+      ],
+      "natAfter": [
+        {
+          "mode": "nat3",
+          "epoch": 7,
+          "counts": {
+            "allocations": 1,
+            "out": 1062,
+            "in": 1024,
+            "existingMappingPackets": 1061,
+            "blocked": 3
+          },
+          "mappings": 5,
+          "reusedMappings": [],
+          "allocations": [
+            {
+              "localPort": 40015,
+              "destination": [
+                "198.18.0.1",
+                3479
+              ],
+              "publicPort": 40015
+            },
+            {
+              "localPort": 40029,
+              "destination": [
+                "198.18.0.1",
+                3478
+              ],
+              "publicPort": 40029
+            },
+            {
+              "localPort": 40011,
+              "destination": [
+                "198.18.0.1",
+                3479
+              ],
+              "publicPort": 40011
+            },
+            {
+              "localPort": 40020,
+              "destination": [
+                "198.18.0.1",
+                3478
+              ],
+              "publicPort": 40020
+            },
+            {
+              "localPort": 40021,
+              "destination": [
+                "198.18.0.1",
+                3478
+              ],
+              "publicPort": 40021
+            }
+          ]
+        },
+        {
+          "mode": "seq",
+          "epoch": 7,
+          "counts": {
+            "allocations": 3,
+            "out": 1031,
+            "in": 1029,
+            "blocked": 37,
+            "existingMappingPackets": 1028
+          },
+          "mappings": 9,
+          "reusedMappings": [],
+          "allocations": [
+            {
+              "localPort": 40021,
+              "destination": [
+                "198.18.0.1",
+                3479
+              ],
+              "publicPort": 40021
+            },
+            {
+              "localPort": 40018,
+              "destination": [
+                "198.18.0.1",
+                3478
+              ],
+              "publicPort": 40018
+            },
+            {
+              "localPort": 40018,
+              "destination": [
+                "198.18.0.11",
+                40029
+              ],
+              "publicPort": 40019
+            },
+            {
+              "localPort": 40001,
+              "destination": [
+                "198.18.0.1",
+                3479
+              ],
+              "publicPort": 40001
+            },
+            {
+              "localPort": 40025,
+              "destination": [
+                "198.18.0.1",
+                3478
+              ],
+              "publicPort": 40025
+            },
+            {
+              "localPort": 40025,
+              "destination": [
+                "198.18.0.11",
+                40020
+              ],
+              "publicPort": 40026
+            },
+            {
+              "localPort": 40028,
+              "destination": [
+                "198.18.0.1",
+                3478
+              ],
+              "publicPort": 40028
+            },
+            {
+              "localPort": 40028,
+              "destination": [
+                "198.18.0.11",
+                40021
+              ],
+              "publicPort": 40029
+            },
+            {
+              "localPort": 40027,
+              "destination": [
+                "198.18.0.1",
+                3479
+              ],
+              "publicPort": 40027
+            }
+          ]
+        }
+      ],
+      "events": [
+        {
+          "kind": "sdp",
+          "ms": 168,
+          "index": 1,
+          "type": "offer"
+        },
+        {
+          "kind": "sdp",
+          "ms": 339,
+          "index": 0,
+          "type": "answer"
+        },
+        {
+          "kind": "open-turn",
+          "ms": 505
+        },
+        {
+          "kind": "quality",
+          "ms": 1682,
+          "index": 1,
+          "serial": 0,
+          "direct": true,
+          "quality": {
+            "sent": 6,
+            "received": 6,
+            "p95": 3
+          }
+        },
+        {
+          "kind": "quality",
+          "ms": 1694,
+          "index": 0,
+          "serial": 0,
+          "direct": true,
+          "quality": {
+            "sent": 6,
+            "received": 6,
+            "p95": 4
+          }
+        },
+        {
+          "kind": "selected",
+          "ms": 1694,
+          "serial": 0
+        },
+        {
+          "kind": "complete",
+          "ms": 1980,
+          "serial": 0
+        }
+      ]
+    },
+    {
+      "scenario": "predicted-delayed-mapping",
+      "first": "B",
+      "attempt": 3,
+      "fixture": "netns-http",
+      "ok": true,
+      "route": "direct",
+      "selected": 0,
+      "ms": 2889,
+      "sides": [
+        {
+          "ice": "connected",
+          "pair": [
+            {
+              "type": "srflx",
+              "protocol": "udp"
+            },
+            {
+              "type": "srflx",
+              "protocol": "udp"
+            }
+          ],
+          "control": true,
+          "inputs": 20,
+          "connections": [
+            {
+              "state": "connected",
+              "candidates": [
+                "srflx",
+                "srflx"
+              ]
+            },
+            {
+              "state": "closed",
+              "candidates": null
+            }
+          ]
+        },
+        {
+          "ice": "connected",
+          "pair": [
+            {
+              "type": "prflx",
+              "protocol": "udp"
+            },
+            {
+              "type": "srflx",
+              "protocol": "udp"
+            }
+          ],
+          "control": true,
+          "inputs": 20,
+          "connections": [
+            {
+              "state": "connected",
+              "candidates": [
+                "prflx",
+                "srflx"
+              ]
+            },
+            {
+              "state": "closed",
+              "candidates": null
+            }
+          ]
+        }
+      ],
+      "sends": [
+        {
+          "controlAttempts": 1,
+          "inputAttempts": 20
+        },
+        {
+          "controlAttempts": 1,
+          "inputAttempts": 20
+        }
+      ],
+      "late": [
+        {
+          "failed": false,
+          "error": "",
+          "candidates": [
+            "srflx",
+            "srflx"
+          ],
+          "primary": "connected",
+          "selection": {
+            "selected": "primary",
+            "epoch": 0,
+            "generation": 0,
+            "supported": true,
+            "pendingControl": 0,
+            "pendingBytes": 0,
+            "receivedBytes": 0,
+            "standbyReady": false,
+            "primary": {
+              "count": 19,
+              "received": 19,
+              "lost": 0,
+              "loss": 0,
+              "p95": 3.799999952316284,
+              "score": 3.799999952316284
+            },
+            "turn": null
+          },
+          "control": true,
+          "inputs": 20
+        },
+        {
+          "failed": false,
+          "error": "",
+          "candidates": [
+            "prflx",
+            "srflx"
+          ],
+          "primary": "connected",
+          "selection": {
+            "selected": "primary",
+            "epoch": 0,
+            "generation": 0,
+            "supported": true,
+            "pendingControl": 0,
+            "pendingBytes": 0,
+            "receivedBytes": 0,
+            "standbyReady": false,
+            "primary": {
+              "count": 19,
+              "received": 19,
+              "lost": 0,
+              "loss": 0,
+              "p95": 3.3000001907348633,
+              "score": 3.3000001907348633
+            },
+            "turn": null
+          },
+          "control": true,
+          "inputs": 20
+        }
+      ],
+      "natBefore": [
+        {
+          "counts": {},
+          "mappings": 5
+        },
+        {
+          "counts": {},
+          "mappings": 9
+        }
+      ],
+      "natAfter": [
+        {
+          "mode": "nat3",
+          "epoch": 8,
+          "counts": {
+            "allocations": 2,
+            "out": 1051,
+            "in": 1138,
+            "existingMappingPackets": 1049,
+            "blocked": 6
+          },
+          "mappings": 7,
+          "reusedMappings": [],
+          "allocations": [
+            {
+              "localPort": 40015,
+              "destination": [
+                "198.18.0.1",
+                3479
+              ],
+              "publicPort": 40015
+            },
+            {
+              "localPort": 40029,
+              "destination": [
+                "198.18.0.1",
+                3478
+              ],
+              "publicPort": 40029
+            },
+            {
+              "localPort": 40011,
+              "destination": [
+                "198.18.0.1",
+                3479
+              ],
+              "publicPort": 40011
+            },
+            {
+              "localPort": 40020,
+              "destination": [
+                "198.18.0.1",
+                3478
+              ],
+              "publicPort": 40020
+            },
+            {
+              "localPort": 40021,
+              "destination": [
+                "198.18.0.1",
+                3478
+              ],
+              "publicPort": 40021
+            },
+            {
+              "localPort": 40012,
+              "destination": [
+                "198.18.0.1",
+                3478
+              ],
+              "publicPort": 40012
+            },
+            {
+              "localPort": 40018,
+              "destination": [
+                "198.18.0.1",
+                3479
+              ],
+              "publicPort": 40018
+            }
+          ]
+        },
+        {
+          "mode": "seq",
+          "epoch": 8,
+          "counts": {
+            "allocations": 3,
+            "out": 1144,
+            "in": 1013,
+            "blocked": 38,
+            "existingMappingPackets": 1141
+          },
+          "mappings": 12,
+          "reusedMappings": [],
+          "allocations": [
+            {
+              "localPort": 40021,
+              "destination": [
+                "198.18.0.1",
+                3479
+              ],
+              "publicPort": 40021
+            },
+            {
+              "localPort": 40018,
+              "destination": [
+                "198.18.0.1",
+                3478
+              ],
+              "publicPort": 40018
+            },
+            {
+              "localPort": 40018,
+              "destination": [
+                "198.18.0.11",
+                40029
+              ],
+              "publicPort": 40019
+            },
+            {
+              "localPort": 40001,
+              "destination": [
+                "198.18.0.1",
+                3479
+              ],
+              "publicPort": 40001
+            },
+            {
+              "localPort": 40025,
+              "destination": [
+                "198.18.0.1",
+                3478
+              ],
+              "publicPort": 40025
+            },
+            {
+              "localPort": 40025,
+              "destination": [
+                "198.18.0.11",
+                40020
+              ],
+              "publicPort": 40026
+            },
+            {
+              "localPort": 40028,
+              "destination": [
+                "198.18.0.1",
+                3478
+              ],
+              "publicPort": 40028
+            },
+            {
+              "localPort": 40028,
+              "destination": [
+                "198.18.0.11",
+                40021
+              ],
+              "publicPort": 40029
+            },
+            {
+              "localPort": 40027,
+              "destination": [
+                "198.18.0.1",
+                3479
+              ],
+              "publicPort": 40027
+            },
+            {
+              "localPort": 40020,
+              "destination": [
+                "198.18.0.1",
+                3478
+              ],
+              "publicPort": 40020
+            },
+            {
+              "localPort": 40020,
+              "destination": [
+                "198.18.0.11",
+                40012
+              ],
+              "publicPort": 40022
+            },
+            {
+              "localPort": 40003,
+              "destination": [
+                "198.18.0.1",
+                3479
+              ],
+              "publicPort": 40003
+            }
+          ]
+        }
+      ],
+      "events": [
+        {
+          "kind": "sdp",
+          "ms": 177,
+          "index": 1,
+          "type": "offer"
+        },
+        {
+          "kind": "sdp",
+          "ms": 415,
+          "index": 0,
+          "type": "answer"
+        },
+        {
+          "kind": "open-turn",
+          "ms": 503
+        },
+        {
+          "kind": "quality",
+          "ms": 1871,
+          "index": 0,
+          "serial": 0,
+          "direct": true,
+          "quality": {
+            "sent": 6,
+            "received": 6,
+            "p95": 4
+          }
+        },
+        {
+          "kind": "quality",
+          "ms": 1874,
+          "index": 1,
+          "serial": 0,
+          "direct": true,
+          "quality": {
+            "sent": 6,
+            "received": 6,
+            "p95": 3
+          }
+        },
+        {
+          "kind": "selected",
+          "ms": 1874,
+          "serial": 0
+        },
+        {
+          "kind": "complete",
+          "ms": 2200,
+          "serial": 0
+        }
+      ]
+    }
+  ],
+  "predictorBlob": "3c28d4b8c397e7f9740576487321696702f5be08"
+}

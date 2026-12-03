@@ -49,7 +49,7 @@ export function useTh09Ratings(enabled: boolean, usernames: (string | undefined)
       finally {pending = undefined;}
     }
     void refresh();
-    const interval = window.setInterval(refresh, 12_000);
+    const interval = window.setInterval(refresh, 30_000);
     window.addEventListener(th09RatingSettled, refresh);
     document.addEventListener('visibilitychange', refresh);
     return () => {

@@ -11,7 +11,7 @@ import {multiplayerGuidePath} from '../lib/multiplayer-guide.mjs';
 import {buildMultiplayerDiagnosticRelayUrl} from '../src/launcher/multiplayer-relay-url.mts';
 import {generateMultiplayerRoomCode} from '../src/launcher/multiplayer-identity.mts';
 import {readReactAppShellDeployment} from './services/app-shell-deployment';
-import {hasBundledGameData} from './services/metadata';
+import {hasBundledGameData, installedGamePlayable} from './services/metadata';
 import {siteOriginMigrationAvailable} from '../src/contracts/site-manifest.mts';
 import {LauncherApplication, type LauncherHost} from './LauncherApplication';
 import {createBrowserSession, type BrowserSession, type BrowserSessionSnapshot} from './session/browser-session';
@@ -94,7 +94,8 @@ function BrowserWorkspace({session}: {session: BrowserSession}) {
   const [librarySearchTarget, setLibrarySearchTarget] = useState<HTMLDivElement | null>(null);
   const assetUrl = useMemo(() => (path: string) => new URL(path, session.baseUrl).href, [session]);
   const products = useMemo(() => createLibraryProducts(metadataProducts, assetUrl, id => `?game=${id}`), [metadataProducts, assetUrl]);
-  const catalogProducts = useMemo(() => createLibraryProducts(PRODUCT_IDS, assetUrl, id => `?game=${id}`), [assetUrl]);
+  const catalogProducts = useMemo(() => createLibraryProducts(PRODUCT_IDS,
+    assetUrl, id => `?game=${id}`), [assetUrl]);
   const masthead = <Header session={session} firstUse={firstUse} donationAvailable={donationAvailable}
     librarySearchRef={setLibrarySearchTarget}/>;
   const host: LauncherHost = {
@@ -132,7 +133,7 @@ function BrowserWorkspace({session}: {session: BrowserSession}) {
     // The real directory renderer derives these slots from the live service;
     // this structural value is never rendered by BrowserWorkspace.
     lobby: {masthead, guideHref: null, onNetwork: null, roomTools: null, roomList: null, hasRooms: false, loading: true, emptyState: null, roomCount: ''},
-    renderLobby: props => <Directory session={session} {...props} network={network} networkRunning={networkRunning}/>,
+    renderLobby: props => <Directory session={session} {...props} active={!replayWorkspace && props.interactive !== false} network={network} networkRunning={networkRunning}/>,
     overlays: <SessionOverlays session={session} firstUse={firstUse} assetUrl={assetUrl} onDonationUnavailable={() => setDonationAvailable(false)} network={network} onNetworkRunning={setNetworkRunning}/>,
   };
   return <><RecentLaunchRecorder session={session} replayWorkspace={replayWorkspace}/><LauncherApplication host={host}/></>;
@@ -240,7 +241,7 @@ function ServerStatusNote({session}: {session: BrowserSession}) {
   }, [session, status.kind, status.text]);
   return <div className="visually-hidden" id="serverStatusNote" role={status.kind === 'offline' ? undefined : 'status'} data-kind={status.kind || undefined}>{status.text}</div>;
 }
-function Directory({session, network, ...props}: LobbySurfaceProps & {session: BrowserSession; network: React.RefObject<NetworkDiagnosticsHandle | null>}) {
+function Directory({session, network, active, ...props}: LobbySurfaceProps & {session: BrowserSession; active: boolean; network: React.RefObject<NetworkDiagnosticsHandle | null>}) {
   const navigation = useSurfaceNavigation();
   const {locale} = useLocale();
   const location = useLocation();
@@ -261,19 +262,20 @@ function Directory({session, network, ...props}: LobbySurfaceProps & {session: B
   }, [location.search, directory.initialized, directory.products]);
   const viewingProduct = productFilters.length ? '' : routeViewingProduct;
   useEffect(() => {
-    let active = true;
-    queueMicrotask(() => {if (active) session.directory.resumeView();});
+    if (!active) return;
+    let attached = true;
+    queueMicrotask(() => {if (attached) session.directory.resumeView();});
     const pageHide = () => session.directory.pageHide(), pageShow = (event: PageTransitionEvent) => session.directory.pageShow(event.persisted);
     const visible = () => session.directory.visibilityChanged(!document.hidden);
     window.addEventListener('pagehide', pageHide); window.addEventListener('pageshow', pageShow);
     window.addEventListener('online', session.directory.online); window.addEventListener('offline', session.directory.offline); document.addEventListener('visibilitychange', visible);
     const connection = (navigator as Navigator & {connection?: EventTarget}).connection;
     connection?.addEventListener('change', session.directory.networkChanged);
-    return () => {active = false; session.directory.pageHide(); window.removeEventListener('pagehide', pageHide); window.removeEventListener('pageshow', pageShow);
+    return () => {attached = false; session.directory.pageHide(); window.removeEventListener('pagehide', pageHide); window.removeEventListener('pageshow', pageShow);
       window.removeEventListener('online', session.directory.online); window.removeEventListener('offline', session.directory.offline); document.removeEventListener('visibilitychange', visible); connection?.removeEventListener('change', session.directory.networkChanged);};
-  }, [session]);
+  }, [session, active]);
   useEffect(() => {session.directory.selectProduct(productFilters.length === 1 ? productFilters[0] : viewingProduct);}, [session, productFilters, viewingProduct]);
-  return <LobbyDirectoryView {...props} initialRows={document.documentElement.hasAttribute('data-lobby-boot')} service={session.directory} products={products}
+  return <LobbyDirectoryView {...props} interactive={active} initialRows={document.documentElement.hasAttribute('data-lobby-boot')} service={session.directory} products={products}
     viewingProduct={viewingProduct} onSelect={id => {
       const next = new URL(window.location.href); next.searchParams.delete('games');
       next.searchParams.delete('game'); if (id) next.searchParams.set('game', id);
@@ -318,7 +320,7 @@ function SessionLaunchActions({session}: {session: BrowserSession}) {
   if (!job || settings.multiplayer || navigation.context === 'lobby') return null;
   const installed = metadata.installed.get(settings.gameId);
   const ready = preview ? task.simulated : settings.gameVersion === 'beauty' ? metadata.beautyInstalled.has(settings.gameId)
-    : (!!installed && descriptorGameVersion(installed.descriptor) === 'original') || hasBundledGameData(metadata, settings.gameId);
+    : (!!installed && descriptorGameVersion(installed.descriptor) === 'original' && installedGamePlayable(installed, metadata.siteManifest)) || hasBundledGameData(metadata, settings.gameId);
   const labels = {
     active: t('downloadTasks.downloading'), queued: t('downloadTasks.queued'),
     start: t('action.start'), install: t('downloadTasks.acquire'),

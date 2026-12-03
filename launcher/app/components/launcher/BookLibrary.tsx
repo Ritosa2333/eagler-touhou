@@ -255,7 +255,7 @@ export function BookLibrary({ products, openedProduct, onSelect, onActivate, int
             reserveResultsSpace();
             setQuery(value);
           }}/>, mobileSearchTarget)}
-          {history.length > 0 && (
+          {history.length > 0 && !query.trim() && (
             <section className="book-recent" aria-labelledby="bookRecentTitle">
               <h2 className="book-section-heading" id="bookRecentTitle">{t('library.recent')}</h2>
               <div className="book-recent-games">

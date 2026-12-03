@@ -76,20 +76,54 @@ bool AnmRegistry::attach(AnmVm& child,AnmVm& parent){
 }
 void AnmRegistry::collect(Node& entry){
     for(auto* child:entry.children)collect(*child);
-    if((entry.vm.visual.render_flags&0x60)!=0x40)pending_deletion.push_back(&entry);
+    const auto position=entry.deletion_position;
+    if((entry.vm.visual.render_flags&0x60)!=0x40&&
+       (position>=pending_deletion.size()||pending_deletion[position]!=&entry)){
+        entry.deletion_position=u32(pending_deletion.size());
+        pending_deletion.push_back(&entry);
+    }
     entry.vm.rotation_parent=entry.vm.creation_parent=nullptr;entry.vm.visual.render_flags=(entry.vm.visual.render_flags&~32u)|64;
 }
 void AnmRegistry::erase(Node& entry){
     if(entry.borrowed){external.erase(entry.borrowed);return;}
+    // Both queues can be drained out of order by an immediate tree deletion.
+    // Leave holes so removing an entry never shifts the remaining order.
+    const auto deletion=entry.deletion_position;
+    if(deletion<pending_deletion.size()&&pending_deletion[deletion]==&entry)pending_deletion[deletion]=nullptr;
+    auto& layer=layers[entry.draw_layer];
+    const auto position=entry.draw_position;
+    if(position<layer.entries.size()&&layer.entries[position]==&entry.vm){
+        layer.entries[position]=nullptr;
+        layer.first_removed=std::min(layer.first_removed,position);
+    }
     if(entry.vm.geometry.gather)for(auto& h:entry.vm.geometry.gather->handles){auto* child=find(h);if(!child){h=0;continue;}child->visual.flags&=~1u;child->visible=false;child->instruction_offset=-1;}
-    if(entry.registered){groups[entry.alternate].erase(entry.position);if(entry.slot==slot_mask){const auto range=overflow_handles.equal_range(entry.handle);for(auto it=range.first;it!=range.second;++it)if(it->second==&entry){overflow_handles.erase(it);break;}}}
-    if(entry.parent)entry.parent->children.erase(entry.child_position);
+    if(entry.registered){
+        if(update_next==entry.position)++update_next;
+        groups[entry.alternate].erase(entry.position);
+        if(entry.slot==slot_mask){const auto range=overflow_handles.equal_range(entry.handle);for(auto it=range.first;it!=range.second;++it)if(it->second==&entry){overflow_handles.erase(it);break;}}
+    }
+    if(auto* parent=entry.parent){
+        parent->children.erase(entry.child_position);
+        if(parent->frozen_root&&parent->children.empty())external.erase(parent->borrowed);
+        entry.parent=nullptr;
+    }
     for(auto* child:entry.children){child->parent=nullptr;child->vm.rotation_parent=child->vm.creation_parent=nullptr;}entry.children.clear();
     entry.vm.rotation_parent=entry.vm.creation_parent=nullptr;entry.vm.instruction_offset=-1;entry.active=entry.registered=false;entry.handle=0;active_count--;
     if(entry.slot<slot_mask)free_slots.push_back(u16(entry.slot));else free_overflow.push_back(&entry);
 }
-bool AnmRegistry::discard(AnmVm& vm){auto* entry=node(vm);if(!entry||!entry->active)return true;if(!entry->children.empty()){error="Animation with children needs recursive deletion";return false;}pending_deletion.erase(std::remove(pending_deletion.begin(),pending_deletion.end(),entry),pending_deletion.end());erase(*entry);return true;}
-bool AnmRegistry::destroy_tree(AnmVm& vm){auto* entry=node(vm);if(!entry||!entry->active)return true;while(!entry->children.empty())if(!destroy_tree(entry->children.front()->vm))return false;pending_deletion.erase(std::remove(pending_deletion.begin(),pending_deletion.end(),entry),pending_deletion.end());erase(*entry);return true;}
+bool AnmRegistry::discard(AnmVm& vm){auto* entry=node(vm);if(!entry||!entry->active)return true;if(!entry->children.empty()){error="Animation with children needs recursive deletion";return false;}erase(*entry);return true;}
+void AnmRegistry::destroy_subtree(Node& entry){
+    while(!entry.children.empty())destroy_subtree(*entry.children.front());
+    erase(entry);
+}
+bool AnmRegistry::destroy_tree(AnmVm& vm){
+    auto* entry=node(vm);
+    if(!entry||!entry->active)return true;
+    // Keep a frozen root alive until its explicit tree deletion finishes.
+    entry->frozen_root=false;
+    destroy_subtree(*entry);
+    return true;
+}
 bool AnmRegistry::preserve_embedded_children(AnmVm& vm){
     auto it=external.find(&vm);if(it==external.end())return true;auto owner=std::move(it->second);external.erase(it);
     if(owner->children.empty())return true;owner->vm=vm;owner->vm.sprite_source=nullptr;owner->borrowed=&owner->vm;owner->frozen_root=true;
@@ -98,20 +132,65 @@ bool AnmRegistry::preserve_embedded_children(AnmVm& vm){
 }
 void AnmRegistry::retire(Node& entry){if(entry.vm.visual.render_flags&0x4000000)return;entry.vm.visual.render_flags=(entry.vm.visual.render_flags&~64u)|32;for(auto* child:entry.children)retire(*child);}
 bool AnmRegistry::retire_children(AnmVm& vm){auto* entry=node(vm);if(!entry||!entry->active)return true;for(auto* child:entry->children)retire(*child);return true;}
-bool AnmRegistry::update(bool alternate,Rng& random,float rate){
-    if(alternate)for(u32 i=36;i<layers.size();i++)layers[i].clear();else for(u32 i=0;i<36;i++)layers[i].clear();pending_deletion.clear();
-    auto next=groups[alternate].begin();while(next!=groups[alternate].end()){
-        auto* entry=*next++;const u32 mode=entry->vm.visual.render_flags>>5&3;
-        if(mode==1)collect(*entry);
-        else if(!mode){const int result=entry->vm.tick(random,rate);if(result<0){error=entry->vm.error;return false;}if(result)collect(*entry);else{
-            i32 layer=entry->vm.visual.layer;if(alternate){if(layer>=24&&layer<=31)layer+=12;else if(layer<36||layer>42)layer=38;}else if(layer>=36&&layer<=42)layer-=12;
-            // Rendering chooses a layer without rewriting the script's value.
-            if(layer>=0&&layer<i32(layers.size()))layers[layer].push_back(&entry->vm);
-        }}
+void AnmRegistry::queue_draw(Node& entry){
+    i32 index=entry.vm.visual.layer;
+    if(entry.alternate){
+        if(index>=24&&index<=31)index+=12;
+        else if(index<36||index>42)index=38;
+    }else if(index>=36&&index<=42)index-=12;
+    // Rendering chooses a layer without rewriting the script's value.
+    const i32 limit=entry.alternate?i32(layers.size()):36;
+    if(index<0||index>=limit)return;
+    auto& entries=layers[index].entries;
+    entry.draw_layer=u32(index);
+    entry.draw_position=u32(entries.size());
+    entries.push_back(&entry.vm);
+}
+const std::vector<AnmVm*>& AnmRegistry::layer(u32 index)const noexcept{
+    auto& layer=layers[index];
+    if(layer.first_removed!=UINT32_MAX){
+        auto& entries=layer.entries;
+        u32 write=layer.first_removed;
+        for(u32 read=write+1;read<entries.size();++read){
+            auto* vm=entries[read];
+            if(!vm)continue;
+            node(*vm)->draw_position=write;
+            entries[write++]=vm;
+        }
+        entries.resize(write);
+        layer.first_removed=UINT32_MAX;
     }
+    return layer.entries;
+}
+bool AnmRegistry::update(bool alternate,Rng& random,float rate){
+    const u32 first=alternate?36:0,last=alternate?u32(layers.size()):36;
+    for(u32 i=first;i<last;++i){
+        layers[i].entries.clear();
+        layers[i].first_removed=UINT32_MAX;
+    }
+    update_next=groups[alternate].begin();
+    const auto end=groups[alternate].end();
+    while(update_next!=end){
+        auto* entry=*update_next++;
+        const u32 mode=entry->vm.visual.render_flags>>5&3;
+        if(mode==1){collect(*entry);continue;}
+        if(mode)continue;
+        const auto handle=entry->handle;
+        const int result=entry->vm.tick(random,rate);
+        if(result<0){error=entry->vm.error;update_next={};return false;}
+        if(!entry->registered||entry->handle!=handle)continue;
+        if(result)collect(*entry);
+        else queue_draw(*entry);
+    }
+    update_next={};
     // The source queues children first and prepends each entry, so release is
     // parent first. Freed pool slots are placed at the front of the free list.
-    for(auto it=pending_deletion.rbegin();it!=pending_deletion.rend();++it)erase(**it);pending_deletion.clear();for(auto it=external.begin();it!=external.end();){if(it->second->frozen_root&&it->second->children.empty())it=external.erase(it);else ++it;}return true;
+    while(!pending_deletion.empty()){
+        auto* entry=pending_deletion.back();
+        pending_deletion.pop_back();
+        if(entry)erase(*entry);
+    }
+    return true;
 }
 bool AnmRegistry::pause_tree(AnmVm& vm,bool paused){auto* entry=node(vm);if(!entry||!entry->active)return true;if(paused)vm.visual.flags&=~2u;else vm.visual.flags|=2;for(auto* child:entry->children)if(!pause_tree(child->vm,paused))return false;return true;}
 bool AnmRegistry::interrupt(AnmVm& vm,i32 label,Rng& random,float rate,bool immediate){

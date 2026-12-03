@@ -52,3 +52,8 @@ export function installPackageFromRemote(descriptor: PackageDescriptor, options:
   onTotals?: PackageInstallTotalsListener;
   signal?: AbortSignal | null;
 }): Promise<InstalledPackageResult>;
+
+export function fetchPackageFile(declaration: PackageFileDeclaration, descriptorUrl: string, options: {
+  fetchImpl: typeof fetch;
+  signal?: AbortSignal | null;
+}): Promise<Blob | ArrayBuffer | null>;

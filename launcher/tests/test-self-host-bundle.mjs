@@ -86,6 +86,7 @@ for (const required of [
   "scripts/verify-server-build.mjs",
   "scripts/prepare-th06-language-pack.mjs",
   "docs/assets/game-covers/thumbnails/th14.jpg",
+  "docs/assets/game-covers/thumbnails/th128.jpg",
   "SELF-HOSTING.md",
   "SELF-HOSTING-REFERENCE.md",
   "EXTERNAL_RESOURCE_MODE.md",

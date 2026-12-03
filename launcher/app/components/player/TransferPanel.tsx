@@ -8,9 +8,10 @@ import type { TransferModel } from '../../models/transfer';
 
 /** Original index.html822–837. The existing transfer owner arbitrates network,
  * package/runtime/language/music progress and owns cancellation/retry timers. */
-export function TransferPanel({ model }: { model: TransferModel }) {
+export function TransferPanel({ model, onSkipInstall, preparingRoom }: { model: TransferModel; onSkipInstall?(): Promise<void>; preparingRoom?: boolean }) {
   const { t } = useLocale(),
     state = useSyncExternalStore(model.subscribe, model.getSnapshot, model.getSnapshot);
+  const skip = state.installationOwned ? onSkipInstall : state.canSkip && state.cancelVisible ? model.cancel : undefined;
   const notice = useRef<HTMLDivElement>(null);
   const [noticePresent, setNoticePresent] = useState(state.midiNoticeVisible);
   useLayoutEffect(() => {
@@ -52,7 +53,7 @@ export function TransferPanel({ model }: { model: TransferModel }) {
             className="transfer-cancel"
             id="transferCancel"
             type="button"
-            hidden={!state.cancelVisible}
+            hidden={!state.cancelVisible || state.installationOwned}
             aria-label={state.cancelLabel}
             title={state.cancelLabel}
             onClick={() => {
@@ -80,6 +81,9 @@ export function TransferPanel({ model }: { model: TransferModel }) {
         </Progress>
         <div className="transfer-meta">
           <span id="transferSpeed">{state.speedText}</span>
+          {state.slow && skip && <UiButton variant="link" className="h-auto p-0 text-xs" onClick={() => void skip()}>
+            {t(state.installationOwned && preparingRoom ? 'transfer.skipRoomDownload' : 'transfer.skipSlowDownload')}
+          </UiButton>}
           <span id="transferEta">{state.etaText}</span>
         </div>
         <pre className="player-debug" id="playerDebug" hidden={!state.debugVisible}>

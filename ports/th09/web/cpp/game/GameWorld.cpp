@@ -98,7 +98,7 @@ GameWorld::GameWorld(EclWorldState& w,GameResources& r,AnmExecutor& a,WorldPrese
 GameWorld::~GameWorld()=default;
 bool GameWorld::fail(const char* message){if(error.empty())error=message;return false;}
 bool GameWorld::initialize(const WorldConfiguration& config,bool choose_stage,const std::array<ScoreCounter,2>* scores){
-    if(ready)return fail("World already initialized");configuration=config;auto& selection=configuration.selection;
+    if(ready)return fail("World already initialized");configuration=config;world.rework_pofv=config.rework_pofv && config.selection.mode==GameMode::versus;auto& selection=configuration.selection;
     if(choose_stage&&!StageSelection::select(selection,world.random,*services))return fail("Stage selection");
     if(!resources.load_common()||!resources.load_match(selection.background,selection.characters,configuration.alternate,selection.stage==8&&selection.characters[0]==6))return fail("World resources");
     std::vector<u8> data;for(i32 s=0;s<2;++s){const auto* profile=character_resources(selection.characters[s]);if(!profile)return fail("Character selection");const char* file=selection.mode==GameMode::versus?profile->versus_messages:profile->story_messages;if(!resources.read(file,data)||!messages[s].load(data.data(),data.size()))return fail("Message resource");services->messages.characters[s]={profile->attack_portrait,profile->dialogue_portrait,profile->dialogue_sprite};}

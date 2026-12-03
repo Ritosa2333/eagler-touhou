@@ -101,7 +101,7 @@ export function RoomWorkspace(props: RoomViewProps) {
                 <ChevronDown aria-hidden="true"/>
               </UiButton>}/>}
           </div>
-          <div className="room-workspace-meta"><span id="mpRoomMode">{t(config.gameplay === 'versus' ? 'room.versus' : 'room.coop',{count:room.playerCount})}</span><span id="mpRoomDifficultyBadge">{config.difficulties[room.difficulty] || 'Normal'}</span>{room.challengeMode && <span className="room-challenge-on">{t(state.product==='th02mp'||state.product==='th04mp'?'room.pc98ChallengeEnabled':'room.challengeEnabled')}</span>}{state.product==='th01mp'&&(room.ballCount??2)!==2&&<span className="room-challenge-on">{t('room.th01SpecialBalls',{count:room.ballCount??2})}</span>}{state.product==='th02mp'&&room.disableFocus===true&&<span className="room-challenge-on">{t('room.th02SpecialFocus')}</span>}{state.product==='th03mp'&&room.disableFocus===false&&<span className="room-challenge-on">{t('room.th03SpecialFocus')}</span>}</div>
+          <div className="room-workspace-meta"><span id="mpRoomMode">{t(config.gameplay === 'versus' ? 'room.versus' : config.gameplay === 'parallel' ? 'room.parallel' : 'room.coop',{count:room.playerCount})}</span><span id="mpRoomDifficultyBadge">{config.difficulties[room.difficulty] || 'Normal'}</span>{room.challengeMode && <span className="room-challenge-on">{t(state.product==='th02mp'||state.product==='th04mp'?'room.pc98ChallengeEnabled':'room.challengeEnabled')}</span>}{state.product==='th01mp'&&(room.ballCount??2)!==2&&<span className="room-challenge-on">{t('room.th01SpecialBalls',{count:room.ballCount??2})}</span>}{state.product==='th02mp'&&room.disableFocus===true&&<span className="room-challenge-on">{t('room.th02SpecialFocus')}</span>}{state.product==='th03mp'&&room.disableFocus===false&&<span className="room-challenge-on">{t('room.th03SpecialFocus')}</span>}</div>
         </div>
         <div className="room-workspace-top-actions">
           {th075Score && <strong className="room-workspace-score" role="img" aria-label={`${t('th09.score')} ${th075Score.wins.join(' : ')}`}>
@@ -166,7 +166,7 @@ export function RoomWorkspace(props: RoomViewProps) {
           {preparation?.error && preparation.error !== loadingText && <p>{preparation.error}</p>}
         </div>
       </div>
-      <div className="room-workspace-viewport-tools">
+      <div className="room-workspace-viewport-tools" data-th128-coop={state.product === 'th128mp' || undefined}>
         <UiButton variant="unstyled" className="room-workspace-fullscreen" type="button" aria-label={t('player.enterFullscreen')} onClick={props.onFullscreen}><FullscreenIcons/></UiButton>
         {props.playerSettings}
       </div>

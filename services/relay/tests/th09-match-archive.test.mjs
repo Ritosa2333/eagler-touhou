@@ -39,3 +39,14 @@ test('compacts repeated headers and restores the exact spectated inputs for eith
   right.writeFloatLE(Number.NaN, 46);
   assert.throws(() => decodeTh09MatchArchive(encodeTh09MatchArchive(history, match)), /Invalid th09/);
 });
+
+test('records ReworkPoFV for fresh starts and retries', () => {
+  const {begin, left, right, ...match} = fixture();
+  for (const flags of [0, 1, 2, 3]) {
+    begin[74] = flags;
+    const replay = decodeTh09MatchArchive(encodeTh09MatchArchive([begin, left, right], match));
+    assert.deepEqual(Buffer.from(replay.begin), begin);
+  }
+  begin[74] = 4;
+  assert.equal(encodeTh09MatchArchive([begin, left, right], match), null);
+});
