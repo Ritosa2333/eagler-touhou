@@ -336,7 +336,6 @@ struct StageCarryRecord {
     double practiceReplayOrigin=0,practiceReplayClock=0;
     bool practicePlayback=false,sourcePlaybackComplete=false,sourceOriginalReplay=false;
     th128::player::hit::Timer replayPlayerProtection{};
-    bool shotLevelNotice=false;
     std::shared_ptr<th128::hud::PerfectHud> hud;
     std::shared_ptr<th128::stage::StageTransitionHost> clearScreen;
     std::shared_ptr<th128::record::NativeRunReplay> normalReplay;
@@ -3655,7 +3654,6 @@ unsigned th128_world_capture_stage_carry() {
         if(candidate.sourceOriginalReplay){
             candidate.replayPlayerProtection=playerHit->snapshot().protection;
             candidate.hud=perfectHud;
-            candidate.shotLevelNotice=spellsConfigured&&spellVisuals->hasShotLevelNotice();
             candidate.clearScreen=stageTransition;
         }
     }
@@ -3801,7 +3799,7 @@ int th128_world_restore_stage_carry(unsigned token) {
                                           {playerPose.x,playerPose.y,playerPose.z},operationError)){
         world->reportRuntimeFault(operationError);return 0;
     }
-    if(spellsConfigured&&!spellVisuals->initializeShotLevel(playerShotGroups->state().group,operationError,stageCarry.shotLevelNotice)){
+    if(spellsConfigured&&!spellVisuals->initializeShotLevel(playerShotGroups->state().group,operationError)){
         world->reportRuntimeFault(operationError);return 0;
     }
     if(!stageCarry.sourceOriginalReplay&&playerWindowControl.perfectCharge4b4d70/10000<stageCarry.perfectCharge/10000
