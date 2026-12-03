@@ -337,6 +337,20 @@ TEST(marisa_active_beam_moves_the_center_of_a_reused_damage_slot) {
     CHECK_EQ(registration.height, 18.f);
     CHECK_NEAR(registration.center_x, active_beam.damage_x, 1e-5f);
     CHECK_NEAR(registration.center_y, active_beam.damage_y, 1e-5f);
+    CHECK_EQ(active_beam.pool_slot, 255);
+    CHECK_EQ(shot.pool_slot, 254);
+
+    fixture.battle.shots.front().width = 300.f;
+    CHECK(fixture.battle.step(fire));
+    CHECK_EQ(registration.width, 318.f);
+
+    std::swap(fixture.battle.shots.front().pool_slot, fixture.battle.shots.back().pool_slot);
+    CHECK(fixture.battle.step(fire));
+    CHECK_EQ(fixture.battle.shots.size(), size_t(2));
+    if (fixture.battle.shots.size() != 2) return;
+    CHECK_EQ(registration.center_x, fixture.battle.shots.back().x);
+    CHECK_EQ(registration.center_y, fixture.battle.shots.back().y);
+    CHECK_EQ(registration.width, 48.f);
 }
 
 TEST(fired_shots_allocate_independent_registration_slots) {
