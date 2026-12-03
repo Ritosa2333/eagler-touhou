@@ -75,7 +75,13 @@ function removeReplayLayers(state: Record<string, unknown>) {
   else delete state[LOCAL_LAYERS_KEY];
 }
 function localLayerTransition(current: Location, next: Location) {
-  if (href(current) !== href(next)) return false;
+  if (href(current) !== href(next)) {
+    // A room acknowledgement removes the create/join parameters while its
+    // open child still points back to the original invite entry.
+    const a = resolveRoomInvite(new URL(href(current), 'https://launcher.invalid'));
+    const b = resolveRoomInvite(new URL(href(next), 'https://launcher.invalid'));
+    if (!a?.r || a.r !== b?.r || a.g !== b.g || current.pathname !== next.pathname) return false;
+  }
   const before = plainState(current.state), after = plainState(next.state);
   if (JSON.stringify(before[LOCAL_LAYERS_KEY]) === JSON.stringify(after[LOCAL_LAYERS_KEY])) return false;
   for (const state of [before, after]) {delete state[LOCAL_LAYERS_KEY]; delete state[PAGE_HISTORY_KEY];}
@@ -905,7 +911,7 @@ export function SurfaceNavigationProvider({dirty, isEditing, onDiscard, decision
     } else for (const key of ['lobbyAction', 'lobbyPlayers', 'lobbyDifficulty', 'lobbyVisibility', 'lobbyDisableCheatMovement']) url.searchParams.delete(key);
     if (url.href === before) return;
     const state = plainState(location.state);
-    for (const key of [entryKey, touchEntryKey, infoEntryKey, directoryFormKey, roomPanelKey, roomSettingsKey]) {
+    for (const key of [entryKey, touchEntryKey, infoEntryKey, directoryFormKey, roomPanelKey, roomSettingsKey, LOCAL_LAYERS_KEY]) {
       const entry = plainState(state[key]);
       if (entry.href === href(location)) state[key] = {...entry, href: url.pathname + url.search + url.hash};
     }

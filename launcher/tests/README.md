@@ -53,9 +53,9 @@ Host 工作区检查覆盖 th12 的原始音轨输入与 `assets-eagler` 成品�
 
 ## 资源导入与启动验收
 
-`react-main/game-preparation.test.mjs` 等准备服务测试验证启动曲目就绪后继续后台处理；安装弹窗的提示和计数还须通过组件入口核对。曲目顺序与产品过滤沿用 `app/services/game-music-selection.ts`，完整 OGG 模式也要参与启动条件判断。
+安装弹窗和启动准备共用 `app/services/game-music-selection.ts` 的曲目规则，按作品、模式和完整 OGG 偏好判断何时可以开始。`react-main/game-preparation.test.mjs` 验证启动曲目齐备后可继续后台处理。挂载测试从房间安装入口检查导入返回、下载进度、取消和重试。
 
-安装弹窗与游戏内文件导入都要从正常按钮打开文件选择器。iPhone 上分别选择 DAT、ZIP、RAR，检查文件可选、多选及实际导入。当前安装弹窗会在 iOS 移除 `accept`，游戏内导入仍经 `browser-ports.ts` 设置过滤，第二条入口尚缺同等真机证据。
+安装弹窗与游戏内导入共用 `browser-ports.ts` 的游戏文件过滤策略。挂载回归从两个导入按钮检查模拟 iPhone 的多选与取消；系统文件是否可选和实际导入结果，须在 iPhone 上分别选择 DAT、ZIP、RAR 验证。
 
 大包验收分别选择小 ZIP、大条目 ZIP 和 RAR，覆盖完成、取消及临时文件清理。ZIP 先读条目表，RAR 进入解压 Worker，两种格式不能互相代替。真机测试使用刷新后的候选页面，记录输入哈希、构建与转换结果；临时注入候选的结果只适用于该候选。
 

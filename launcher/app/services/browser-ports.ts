@@ -1,5 +1,15 @@
 import type {MidiSynthConstructor} from '../../src/launcher/app-types.mts';
 import type imageCompression from 'browser-image-compression';
+
+export const originalGameFileAccept = '.dat,.data,.zip,.rar,.7z,.wav,.ogg,.ttc,.otf,.ttf,application/zip';
+
+export function gameDataFileAccept(navigator: Pick<Navigator, 'userAgent' | 'maxTouchPoints'>, desktopAccept = originalGameFileAccept): string | undefined {
+  // iOS Files can grey out game archives and DAT files when given extension filters.
+  const ios = /iPad|iPhone|iPod/i.test(navigator.userAgent) ||
+    (/Macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  return ios ? undefined : desktopAccept;
+}
+
 /** Native browser edges, deliberately separate from file/package/session policy. */
 export function createBrowserPorts({document, window, baseUrl}: {document: Document; window: Window; baseUrl: string}) {
   const vendorLoads = new Map<string, Promise<void>>();
@@ -23,10 +33,11 @@ export function createBrowserPorts({document, window, baseUrl}: {document: Docum
     }).catch(error => {vendorLoads.delete(path); throw error;});
     vendorLoads.set(path, task); return task;
   }
-  function pickFiles(accept: string, multiple: boolean): Promise<File[]> {
+  function pickFiles(accept: string | undefined, multiple: boolean): Promise<File[]> {
     const input = document.querySelector<HTMLInputElement>('#fileInput');
     if (!input) return Promise.reject(new Error('Launcher file input is not mounted'));
-    input.accept = accept;
+    if (accept === undefined) input.removeAttribute('accept');
+    else input.accept = accept;
     input.multiple = multiple;
     input.value = '';
     return new Promise(resolve => {
@@ -60,7 +71,12 @@ export function createBrowserPorts({document, window, baseUrl}: {document: Docum
     async pickFile(accept: string): Promise<File | null> {
       return (await pickFiles(accept, false))[0] ?? null;
     },
-    pickFiles: (accept: string) => pickFiles(accept, true),
+    gameDataPicker: {
+      async pickFile({accept}: {accept: string}) {
+        return (await pickFiles(gameDataFileAccept(window.navigator, accept), false))[0] ?? null;
+      },
+      pickFiles: ({accept}: {accept: string}) => pickFiles(gameDataFileAccept(window.navigator, accept), true),
+    },
     download(name: string, bytes: ArrayBuffer, mime: string) {
       const url = URL.createObjectURL(new Blob([bytes], {type: mime})), link = document.createElement('a');
       link.href = url; link.download = name; link.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1000);

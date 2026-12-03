@@ -160,6 +160,7 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
     // archives continue through the established package/archive validators.
     const extras: File[]=[], data:File[]=[];
     for (const file of files) {
+      checkPreparationAbort(signal);
       let language=game==='th128' && /^lang_(ja|zh-hans|en)\.zip$/i.test(file.name);
       if (!language && /\.zip$/i.test(file.name) && file.size<=64*1024*1024) {
         const {parseOriginalZip}=await import('./retail-input-archive');
@@ -173,6 +174,7 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
     if (data.length) {
       const original = version === 'original' && acquisition.originalFileNames(game).length > 0 &&
         await (await import('./retail-input-archive')).isOriginalGameSelection(data);
+      checkPreparationAbort(signal);
       if (original) {
         const resources = extras.filter(file => /\.(ttc|otf|ttf|ogg)$/i.test(file.name));
         await acquisition.importFiles(game, [...data, ...resources], {signal, archivePassword, onProgress});
@@ -181,7 +183,7 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
     }
     if (extras.length) {
       const task=acquisition.getOriginalMusicTask(game);
-      if (task && !task.getSnapshot().done) await task.done;
+      if (task && !task.getSnapshot().done) await (signal ? waitWithAbort(task.done, signal) : task.done);
       await supplement(game,version,extras,signal);
     }
     return acquisition.readCurrent(game,{gameVersion:version});

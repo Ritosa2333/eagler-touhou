@@ -26,6 +26,7 @@
     backdrop-filter: blur(16px);
   }
   body > .transfer {position: fixed; z-index: var(--ui-layer-floating);}
+  .transfer[data-room] {top: calc(max(8px, env(safe-area-inset-top)) + 48px);}
   .transfer-meta:has(button) {flex-wrap: wrap; align-items: baseline; gap: 2px 8px;}
   .transfer-meta button {white-space: normal;}
   .transfer[hidden],

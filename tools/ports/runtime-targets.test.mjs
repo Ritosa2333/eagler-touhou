@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {runtimeTestTargets, buildRuntimeTestTargets, selectRuntimeInputs, resultCoverage, runtimeTargetKey, identifyRuntimeInputs} from './runtime-targets.mjs';
+import {runtimeTestTargets, roomRuntimeTargets, buildRuntimeTestTargets, selectRuntimeInputs, resultCoverage, runtimeTargetKey, identifyRuntimeInputs} from './runtime-targets.mjs';
 import {createHash} from 'node:crypto';
 import {mkdtemp, writeFile, readFile, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -24,6 +24,13 @@ test('a new product joins the matrix through build and workspace declarations', 
   assert.deepEqual(buildRuntimeTestTargets({newGame: {}}, {games: {newGame: {workspaceRepository: 'newOwner', variants: {normal: {}}}}},
     {repositories: {newOwner: 'ports/newGame'}}).map(runtimeTargetKey), ['newGame/normal']);
   assert.throws(() => buildRuntimeTestTargets({newGame: {}}, {games: {}}, {repositories: {}}), /catalog/);
+});
+
+test('room targets reject unsupported explicit selections and empty coverage', async () => {
+  assert.deepEqual((await roomRuntimeTargets({game:'th09',players:2})).map(runtimeTargetKey),['th09/multiplayer']);
+  assert.ok((await roomRuntimeTargets({players:3})).every(target => target.game !== 'th09'));
+  await assert.rejects(roomRuntimeTargets({game:'th06,th09',players:3}), /th09: 3-player rooms are not supported/);
+  await assert.rejects(roomRuntimeTargets({players:1}), /No applicable/);
 });
 
 test('opt-in products join coverage when configured and cannot replace required products', () => {
@@ -70,7 +77,7 @@ test('browser evidence identifies the installed generation and its private DATA'
   } finally {await rm(runtime, {recursive: true, force: true});}
 });
 
-test('both browser drivers fail before launch on bad switches or missing targets and replace stale success', async () => {
+test('browser drivers fail before launch on invalid selections and replace stale success', async () => {
   const output = await mkdtemp(join(tmpdir(), 'eagler-driver-selection-'));
   try {
     const manifest = join(output, 'inputs.json'), file = join(output, 'report.json');
@@ -85,6 +92,20 @@ test('both browser drivers fail before launch on bad switches or missing targets
         assert.equal(report.status, 'failed'); assert.equal(report.passed, false);
         assert.match(report.failure, extra.length ? /Unknown option/ : /Missing required Runtime inputs/);
       }
+    }
+    for (const [args, error] of [
+      [['--game=th09', '--players=3'], /3-player rooms are not supported/],
+      [['--game=th20'], /no applicable/i],
+      [['--game=th09', '--game=th09'], /Duplicate option/i],
+    ]) {
+      await writeFile(file, JSON.stringify({status: 'passed', passed: true}));
+      const child = spawnSync(process.execPath, [resolve(import.meta.dirname, 'room-browser.mjs'), `--output=${output}`,
+        '--url=http://127.0.0.1:1/', ...args], {encoding: 'utf8', timeout: 15000, windowsHide: true});
+      assert.equal(child.error, undefined); assert.notEqual(child.status, 0);
+      const report = JSON.parse(await readFile(file, 'utf8'));
+      assert.equal(report.status, 'failed'); assert.equal(report.passed, false);
+      assert.deepEqual(report.targets, []);
+      assert.match(report.failure, error);
     }
   } finally {await rm(output, {recursive: true, force: true});}
 });

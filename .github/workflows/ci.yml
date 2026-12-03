@@ -84,6 +84,11 @@ jobs:
         tests/react-main/quick-chat-model.test.mjs
         tests/react-main/shell-links.test.mjs
         tests/react-main/static-entrypoints.test.mjs
+        tests/react-main/game-data-picker.test.mjs
+    - name: Verify room installation lifecycle
+      run: >-
+        bun --bun run vitest run --project unit tests/react-main/browser-session-mounted.test.mjs
+        -t 'first room acknowledgement|room installation keeps visible|joining a room with no game|room settings reload overlay|iPhone game import'
     - name: Verify installation policy and metadata revalidation
       run: >-
         bun --bun run vitest run --project repository --maxWorkers=1
@@ -103,6 +108,7 @@ jobs:
         node-version: 24
     - run: npm run docs:check
     - run: node --test tools/docs/check.test.mjs tools/docs/render-touhou-progress.test.mjs services/edge-home/test-worker.mjs services/edge-home/test-resource-gateway.mjs launcher/tests/test-release-notes-input.mjs
+    - run: node --test tools/ports/runtime-targets.test.mjs
     - run: python3 -m unittest discover -s services/edge-home -p 'test_sync.py'
     - run: node launcher/scripts/audit-publication.mjs --workspace
     - run: node launcher/scripts/audit-publication.mjs --directory=services/edge-home
