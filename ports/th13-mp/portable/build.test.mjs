@@ -17,11 +17,15 @@ function fixture(t) {
   for (const name of ['game', 'platform', 'sdl']) put('ports/th13/web/cpp/' + name + '/a.cpp', '// synthetic');
   put('ports/th13/web/cpp/multiplayer/session.cpp', '// multiplayer translation unit');
   put('ports/th13/web/cpp/multiplayer/session.hpp', '// multiplayer header');
-  put('common/src/netplay/session.cpp', '// shared netplay translation unit');
+  for (const name of ['BrowserPeerTransport', 'InputReplay', 'NetplayCore', 'NetplayInput', 'NetplayProtocol',
+    'NetplaySession', 'RollbackJournal', 'SessionChannel', 'WebSocketTransport'])
+    put('common/src/netplay/' + name + '.cpp', '// browser/shared translation unit');
+  for (const name of ['DesktopSwarmTurn', 'NativeRoomTransport', 'session'])
+    put('common/src/netplay/' + name + '.cpp', '// outside the browser target');
   put('common/include/eagler/netplay/session.hpp', '// shared netplay header');
   put('ports/th13/web/cpp/game/a.hpp', '// header');
   for (const file of ['ports/th13/portable/input/TouchController.hpp', 'common/include/eagler/input/BrowserGamepad.hpp',
-    'common/include/eagler/text/RuntimeFontRaster.hpp', 'common/include/eagler/audio/WebSfx.hpp'])
+    'common/include/eagler/text/RuntimeFontRaster.hpp', 'common/include/eagler/audio/WebSfx.hpp', 'common/include/eagler/wasm/Export.hpp'])
     put(file, '// synthetic dependency');
   put('ports/th13/portable/sdl/Renderer.cpp', '// renderer');
   put('ports/th13/portable/sdl/backend.hpp', '// backend 1');
@@ -84,7 +88,9 @@ test('web cache invalidates on portable headers and compiler identity', t => {
   const inputs = JSON.parse(printed.stdout).inputs;
   assert.ok(inputs['web/cpp/multiplayer/session.cpp']);
   assert.ok(inputs['web/cpp/multiplayer/session.hpp']);
-  assert.ok(Object.keys(inputs).some(p => p.endsWith('common/src/netplay/session.cpp')));
+  assert.ok(Object.keys(inputs).some(p => p.endsWith('common/src/netplay/BrowserPeerTransport.cpp')));
+  for (const name of ['DesktopSwarmTurn', 'NativeRoomTransport', 'session'])
+    assert.equal(Object.keys(inputs).some(p => p.endsWith('common/src/netplay/' + name + '.cpp')), false);
   assert.ok(Object.keys(inputs).some(p => p.endsWith('common/include/eagler/netplay/session.hpp')));
   assert.ok(c.flags.includes('-DTH13_MULTIPLAYER=1'));
   assert.ok(c.linkFlags.includes('-sMODULARIZE=1'));
