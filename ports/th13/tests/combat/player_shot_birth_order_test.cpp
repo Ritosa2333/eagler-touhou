@@ -353,6 +353,56 @@ TEST(marisa_active_beam_moves_the_center_of_a_reused_damage_slot) {
     CHECK_EQ(registration.width, 48.f);
 }
 
+TEST(older_straight_shot_updates_reused_registration_in_pool_order) {
+    Fixture fixture;
+    fixture.progress.character = 1;
+    CHECK(fixture.init());
+    ShtShotRecord first;
+    first.interval = 255;
+    first.angle = -1.5707964f;
+    first.speed = 24.f;
+    first.damage = 14.f;
+    first.width = 48.f;
+    first.height = 18.f;
+    auto second = first;
+    second.phase = 1;
+    second.x = 20.f;
+    second.angle = -1.f;
+    second.damage = 7.f;
+    second.width = 32.f;
+    second.height = 10.f;
+    fixture.battle.sht_shots_loaded = true;
+    fixture.battle.sht_shots[0] = {first, second};
+    fixture.reach_first_launch();
+    CHECK_EQ(fixture.battle.shots.size(), size_t(1));
+    if (fixture.battle.shots.size() != 1) return;
+    const i32 slot = fixture.battle.shots.front().registration_slot;
+    CHECK(slot >= 0);
+    if (slot < 0) return;
+    auto& registration = fixture.battle.damage_registrations[size_t(slot)];
+    registration.active = false;
+    registration.flags &= ~1u;
+    fixture.battle.damage_registration_cursor = slot;
+
+    GameInput fire;
+    fire.update(1);
+    CHECK(fixture.battle.step(fire));
+    CHECK_EQ(fixture.battle.shots.size(), size_t(2));
+    if (fixture.battle.shots.size() != 2) return;
+    const auto& older = fixture.battle.shots.front();
+    const auto& newer = fixture.battle.shots.back();
+    CHECK(older.pool_slot > newer.pool_slot);
+    CHECK_EQ(older.registration_slot, slot);
+    CHECK_EQ(newer.registration_slot, slot);
+    CHECK_EQ(registration.generation, newer.generation);
+    CHECK_EQ(registration.center_x, older.x);
+    CHECK_EQ(registration.center_y, older.y);
+    CHECK_EQ(registration.angle, first.angle);
+    CHECK_EQ(registration.damage, first.damage);
+    CHECK_EQ(registration.width, first.width);
+    CHECK_EQ(registration.height, first.height);
+}
+
 TEST(fired_shots_allocate_independent_registration_slots) {
     Fixture fixture;
     CHECK(fixture.init());
