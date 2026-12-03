@@ -230,6 +230,8 @@ public:
     bool room_title_preview=false;
     bool room_restart_requested=false;
     bool can_predict_room()const;
+    const auto& room_menu_buttons()const noexcept{return room_menu.previous;}
+    void restore_room_menu_buttons(const std::array<u32,3>& buttons)noexcept{room_menu.previous=buttons;}
     bool open_room_ending();
     bool open_room_results(bool cleared);
 #endif
