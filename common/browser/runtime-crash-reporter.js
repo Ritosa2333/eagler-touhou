@@ -107,10 +107,25 @@
     } catch (e) { value.sampleError = errorValue(e); }
     append(samples, value, 30);
   }
+  function feedbackReport(value) {
+    const draft = {...value, logs:value.logs.slice(), events:value.events.slice(), samples:value.samples.slice()};
+    const encoder = new TextEncoder();
+    const limit = 256 * 1024;
+    for (const key of ['logs', 'events', 'samples']) {
+      while (encoder.encode(JSON.stringify(draft)).length > limit && draft[key].length) {
+        draft[key].splice(0, Math.ceil(draft[key].length / 2));
+        draft.feedbackReportTruncated = true;
+      }
+    }
+    const data = JSON.stringify(draft);
+    if (encoder.encode(data).length > limit) throw new Error('反馈附件超过 256 KiB，请下载完整报告后联系维护者。');
+    return data;
+  }
   function hostUI(target) {
     if (target.__eaglerCrashReportHostV1) return target.__eaglerCrashReportHostV1;
     const doc = target.document;
-    let panel, latest, detail, heading, description, summary, comment, download, status;
+    let panel, latest, detail, heading, description, summary, comment, download, feedback, status;
+    const feedbackLink = () => doc.querySelector('a.book-top-feedback[href]');
     const node = (tag, text, parent) => { const e=doc.createElement(tag); if (text) e.textContent=text; parent?.append(e); return e; };
     function show(value) {
       latest = value;
@@ -141,6 +156,20 @@
           try { latest.userComment=comment.value.slice(0,4000); await target.navigator.clipboard.writeText(JSON.stringify(latest,null,2)); status.textContent='已复制完整报告。'; }
           catch { status.textContent='复制失败，请使用“下载错误报告”。'; }
         });
+        feedback=button('附上报告并反馈', () => {
+          try {
+            const href=feedbackLink()?.href;
+            if (!href) return;
+            const endpoint=new URL('api/touhou/feedback-report',href);
+            if (!['https:','http:'].includes(endpoint.protocol)) return;
+            const data=feedbackReport({...latest,userComment:comment.value.slice(0,4000)});
+            const form=doc.createElement('form');
+            form.method='post';form.action=endpoint.href;form.target='_blank';form.rel='noopener';form.enctype='multipart/form-data';form.hidden=true;
+            const report=node('input','',form);report.type='hidden';report.name='report';report.value=data;
+            doc.body.append(form);
+            try { form.submit(); } finally { form.remove(); }
+          } catch (e) { status.textContent=String(e.message||e); }
+        });
         const collapse=()=>{panel.close?.();panel.style.display='none';reopen.style.display='block';};
         button('收起提示', collapse);panel.addEventListener('cancel',event=>{event.preventDefault();collapse();});
         status=node('p','',box); status.setAttribute('role','status');
@@ -155,6 +184,7 @@
         }).observe(doc.body,{attributes:true,subtree:true,attributeFilter:['open']});
       }
       description.textContent=`${(value.game||'游戏').toUpperCase()} · ${value.multiplayer?'多人':'单人'} · ${value.createdAt} · 报告 ${value.id}`;
+      feedback.hidden=!feedbackLink();
       const last=value.samples.at(-1),stage=last?.stage??last?.gameState?.session?.stage;
       const frame=last?.rollback?.frame??last?.frame;
       summary.textContent=[value.runtime.build?.version,stage===7&&value.game==='th14'?'Extra':stage?`第 ${stage} 面`:null,frame!==undefined&&`帧 ${frame}`,value.wasmMemoryBytes&&`WASM 内存 ${(value.wasmMemoryBytes/1048576).toFixed(1)} MiB`].filter(v=>v!==false&&v!==undefined&&v!==null&&v!=='').join(' · ');
