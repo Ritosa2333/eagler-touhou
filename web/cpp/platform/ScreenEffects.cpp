@@ -1,3 +1,4 @@
+#include <eagler/compiler/Intrinsics.hpp>
 #include "../game/CallbackNames.hpp"
 #include "../game/HighRefresh.hpp"
 #include "ScreenEffects.hpp"
@@ -44,7 +45,7 @@ ScreenEffect* ScreenEffects::allocate(){
 }
 void ScreenEffects::destroy(ScreenEffect* effect){previous_alpha.erase(effect);
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
-    if(effect&&!rollback_effects.release(effect))__builtin_trap();
+    if(effect&&!rollback_effects.release(effect))eagler::compiler::Trap();
 #else
     memory.release(effect);
 #endif

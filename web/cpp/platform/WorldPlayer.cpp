@@ -1,3 +1,4 @@
+#include <eagler/compiler/Intrinsics.hpp>
 #include "../game/CallbackNames.hpp"
 #include "World.hpp"
 #include "../game/PlayerResources.hpp"
@@ -31,7 +32,7 @@ struct Movement final:PlayerMovementEnvironment {
     void practice_velocity(i32& x,i32& y) override{const auto& p=w.state.practice;if(p.enabled&&p.keep_player_speed){x=i32(x*60.f/p.speed.fps);y=i32(y*60.f/p.speed.fps);}}
 #endif
     World& w;explicit Movement(World& world):w(world){economy=&w.state.game;manager=&w.engine.manager;effect_file=w.actors.bullets->animation_file;animations=&w.engine;allocation=&w.engine;default_rate=&w.engine.speed;always_hitbox=&w.always_hitbox;input_keys=reinterpret_cast<const u32*>(&w.input.player_profiles[0].input.current);enemy_count=w.actors.enemies?&w.actors.enemies->count:nullptr;}
-    void update_option(PlayerOption& option) override{if(option.on_update==callback_id::PlayerOptionInitialize)w.actors.player->update_trailing_option(option);else if(option.on_update==callback_id::PlayerOptionUpdate)w.actors.player->update_anchored_option(option,manager->registry);else __builtin_trap();}
+    void update_option(PlayerOption& option) override{if(option.on_update==callback_id::PlayerOptionInitialize)w.actors.player->update_trailing_option(option);else if(option.on_update==callback_id::PlayerOptionUpdate)w.actors.player->update_anchored_option(option,manager->registry);else eagler::compiler::Trap();}
     bool movement(const Player& p,i32 speed,i32& x,i32& y)override{
         if(!w.state.replay||w.state.replay->active_stage<0)return false;
         float dx=x,dy=y;bool enabled;
@@ -47,8 +48,8 @@ struct Movement final:PlayerMovementEnvironment {
 };
 struct Shooting final:PlayerShootingEnvironment {
     World& w;explicit Shooting(World& world):w(world){economy=&w.state.game;manager=&w.engine.manager;animations=&w.engine;allocation=&w.engine;default_rate=&w.engine.speed;input_keys=reinterpret_cast<const u32*>(&w.input.player_profiles[0].input.current);dialogue_active=w.actors.gui&&w.actors.gui->dialogue;enemy_manager_present=w.actors.enemies!=nullptr;}
-    void initialize_shot(Player& player,PlayerShot& shot,i32) override{if(shot.definition->on_initialize==callback_id::HomingShotInitialize)player.initialize_homing_shot(shot);else __builtin_trap();}
-    void update_shot(Player& player,PlayerShot& shot) override{if(shot.definition->on_update==callback_id::HomingShotUpdate)player.update_homing_shot(shot);else if(shot.definition->on_update==callback_id::LaserShotUpdate)player.update_option_laser(shot);else __builtin_trap();}
+    void initialize_shot(Player& player,PlayerShot& shot,i32) override{if(shot.definition->on_initialize==callback_id::HomingShotInitialize)player.initialize_homing_shot(shot);else eagler::compiler::Trap();}
+    void update_shot(Player& player,PlayerShot& shot) override{if(shot.definition->on_update==callback_id::HomingShotUpdate)player.update_homing_shot(shot);else if(shot.definition->on_update==callback_id::LaserShotUpdate)player.update_option_laser(shot);else eagler::compiler::Trap();}
     void play_shot_sound(i32 sound,float x) override{w.sound(sound,x);}
 };
 struct Damage final:PlayerDamageEnvironment,PlayerCollisionEnvironment {
@@ -59,7 +60,7 @@ struct Damage final:PlayerDamageEnvironment,PlayerCollisionEnvironment {
     }
     void hit(Player& player) override{Lifecycle env(w);player.hit(env);}
     // The shipped profiles have no hit callbacks; their sole table entry is 0.
-    i32 shot_hit(Player&,PlayerShot&,const Vec3&) override{__builtin_trap();}
+    i32 shot_hit(Player&,PlayerShot&,const Vec3&) override{eagler::compiler::Trap();}
     u32 create_animation(AnmFile& file,i32 script,u32 tag) override{return w.animation(file,script,tag);}
     i32 bomb_damage(const Vec3& target) override{return w.bomb_damage(target);}
 };
@@ -107,7 +108,7 @@ struct Resources final:PlayerResourceEnvironment {
 struct Draw final:PlayerDrawEnvironment {
     World& w;explicit Draw(World& world):w(world){game=&w.state.game;enemies=&w.actors.enemies;gui=&w.actors.gui;controller_flags=w.actors.session?reinterpret_cast<const std::int8_t*>(&w.actors.session->configuration[48]):nullptr;results_state=&w.actors.results->state;}
     void draw_animation(AnmVm& vm) override{w.engine.draw(vm);}
-    void draw_option(PlayerOption&) override{__builtin_trap();} // Original option draw slots remain null.
+    void draw_option(PlayerOption&) override{eagler::compiler::Trap();} // Original option draw slots remain null.
     void rectangle(const ScreenRect& rect,u32 color) override{w.rectangle(rect,color);}
 };
 struct BombServices final:BombEnvironment {

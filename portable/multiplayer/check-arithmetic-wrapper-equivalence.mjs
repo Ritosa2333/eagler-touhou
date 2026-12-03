@@ -1,3 +1,4 @@
+import {commonInclude} from '../common-root.mjs';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {createHash} from 'node:crypto';
@@ -118,7 +119,7 @@ function compilerPlan() {
     const numeric=['-O2','-g0','-fno-strict-aliasing','-ffp-contract=off',
       '-DTH_SDL3=1','-DTH_NATIVE_PLATFORM=1',
       '-DTH_ENABLE_MULTIPLAYER_GAMEPLAY=1','-DTH_ENABLE_NETPLAY=1'];
-    const cpp=[...numeric,'-std=c++17','-fno-exceptions','-fno-rtti',
+    const cpp=[...numeric,'-std=c++17','-I'+commonInclude,'-fno-exceptions','-fno-rtti',
       '-Werror=unknown-attributes','-Werror=ignored-attributes'];
     const c=[...numeric,'-x','c','-std=c11','-DSOFTFLOAT_FAST_INT64','-DINLINE_LEVEL=5'];
     const link=[...cpp,'-sDEFAULT_TO_CXX=1','--no-entry','-sMODULARIZE=1','-sEXPORT_ES6=1',

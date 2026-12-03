@@ -1,3 +1,4 @@
+#include <eagler/compiler/Intrinsics.hpp>
 #include "../game/CallbackNames.hpp"
 #include "World.hpp"
 #include "../game/EnemyCommands.hpp"
@@ -64,11 +65,11 @@ struct Frame final:EnemyFrameEnvironment,EnemyDropEnvironment {
 };
 struct Script final:EclServices {
     World& w;Enemy* owner;Script(World& world,Enemy* enemy):w(world),owner(enemy){}
-    i32 integer(i32 id) override{if(!owner)__builtin_trap();Frame env(w,&owner->state.current.position);return EnemyVariables(owner->state,env).integer(id);}
-    Extended floating(i32 id) override{if(!owner)__builtin_trap();Frame env(w,&owner->state.current.position);return EnemyVariables(owner->state,env).floating(id);}
-    i32* integer_reference(i32 id) override{if(!owner)__builtin_trap();Frame env(w,&owner->state.current.position);return EnemyVariables(owner->state,env).integer_reference(id);}
-    float* float_reference(i32 id) override{if(!owner)__builtin_trap();Frame env(w,&owner->state.current.position);return EnemyVariables(owner->state,env).float_reference(id);}
-    i32 command(EclContext& context) override{if(!owner)__builtin_trap();return w.enemy_command(owner->state,context,*this);}
+    i32 integer(i32 id) override{if(!owner)eagler::compiler::Trap();Frame env(w,&owner->state.current.position);return EnemyVariables(owner->state,env).integer(id);}
+    Extended floating(i32 id) override{if(!owner)eagler::compiler::Trap();Frame env(w,&owner->state.current.position);return EnemyVariables(owner->state,env).floating(id);}
+    i32* integer_reference(i32 id) override{if(!owner)eagler::compiler::Trap();Frame env(w,&owner->state.current.position);return EnemyVariables(owner->state,env).integer_reference(id);}
+    float* float_reference(i32 id) override{if(!owner)eagler::compiler::Trap();Frame env(w,&owner->state.current.position);return EnemyVariables(owner->state,env).float_reference(id);}
+    i32 command(EclContext& context) override{if(!owner)eagler::compiler::Trap();return w.enemy_command(owner->state,context,*this);}
     void* allocate(u32 size) override{
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
         if(auto* p=w.rollback_ecl.allocate(size)){
@@ -84,7 +85,7 @@ struct Script final:EclServices {
     }
     void release(void* p) override{
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
-        if(p&&!w.rollback_ecl.release(p))__builtin_trap();
+        if(p&&!w.rollback_ecl.release(p))eagler::compiler::Trap();
 #else
         std::free(p);
 #endif
@@ -127,7 +128,7 @@ struct Enemies final:EnemyManagerEnvironment {
     }
     void release_enemy(Enemy* enemy) override{
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
-        if(enemy&&!w.rollback_enemies.release(enemy))__builtin_trap();
+        if(enemy&&!w.rollback_enemies.release(enemy))eagler::compiler::Trap();
 #else
         std::free(enemy);
 #endif
@@ -142,7 +143,7 @@ struct Enemies final:EnemyManagerEnvironment {
 #endif
         enemy.shutdown(*w.actors.enemies,*this);
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
-        if(!w.rollback_enemies.release(&enemy))__builtin_trap();
+        if(!w.rollback_enemies.release(&enemy))eagler::compiler::Trap();
 #else
         std::free(&enemy);
 #endif

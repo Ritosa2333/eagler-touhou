@@ -1,3 +1,4 @@
+#include <eagler/compiler/Intrinsics.hpp>
 #include "../game/CallbackNames.hpp"
 #include "World.hpp"
 #ifdef TH_ENABLE_THPRAC
@@ -26,7 +27,7 @@ struct SessionResources final:GameSessionResourceEnvironment {
         if(!result){w.fail();return nullptr;}
         // The native factory clears the payload immediately after allocation.
         if(w.engine.rollback_state&&!w.engine.rollback_state->Touch(result,sizeof(multiplayer::SessionOwnerPool::Storage))){
-            if(!w.rollback_session_owners.release(result))__builtin_trap();
+            if(!w.rollback_session_owners.release(result))eagler::compiler::Trap();
             w.fail();return nullptr;
         }
         return static_cast<GameSession*>(result);
@@ -37,14 +38,14 @@ struct SessionResources final:GameSessionResourceEnvironment {
     void release_session(GameSession* p) override{
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
         if(w.rollback_session_owners.owns(p)){
-            if(!w.rollback_session_owners.release(p))__builtin_trap();return;
+            if(!w.rollback_session_owners.release(p))eagler::compiler::Trap();return;
         }
 #endif
         std::free(p);
     }
     void evict_graphics_resources() override{} // Resources are resident native browser textures.
-    void begin_loading(CallbackToken token) override{if(token!=loader_callback)__builtin_trap();w.loading=true;w.loading_progress={};w.loader_stop=0;w.loader_running=0;}
-    void sleep(u32 milliseconds) override{if(milliseconds!=16)__builtin_trap();w.audio.update();w.audio.pump();} // Complete the original music-command barrier before gameplay starts.
+    void begin_loading(CallbackToken token) override{if(token!=loader_callback)eagler::compiler::Trap();w.loading=true;w.loading_progress={};w.loader_stop=0;w.loader_running=0;}
+    void sleep(u32 milliseconds) override{if(milliseconds!=16)eagler::compiler::Trap();w.audio.update();w.audio.pump();} // Complete the original music-command barrier before gameplay starts.
     bool create_object(SessionObject kind,i32 mode) override{return w.create_object(kind,mode);}
     void destroy_object(SessionObject kind,GameSystemCallbacks* p) override{w.destroy_object(kind,p);}
     void prepare_replay() override{w.prepare_replay();}
@@ -111,7 +112,7 @@ struct SessionFrame final:GameSessionEnvironment {
     void update_score_display() override{w.hud->update_score();}
 };
 }
-bool World::start(i32 mode){if(actors.session)__builtin_trap();
+bool World::start(i32 mode){if(actors.session)eagler::compiler::Trap();
 #ifdef TH_ENABLE_THPRAC
     // A non-zero replay mode is playback; cheats are unavailable while one runs.
     state.practice.replay=mode!=0;

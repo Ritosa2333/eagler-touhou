@@ -1,3 +1,4 @@
+#include <cstring>
 #include "EnemyProjectileEnvironment.hpp"
 #include "GameMath.hpp"
 namespace th10 {
@@ -29,17 +30,17 @@ bool EnemyState::projectile_command(EclContext& context,EclGlobals& globals,Enem
     case 0x198:{auto& e=emitters[integer(0)];e.shoot_sound=integer(1);e.turn_sound=integer(2);break;}
     case 0x199:{
         const auto emitter=integer(0),index=integer(1);auto& command=emitters[emitter].commands[index];command.concurrent=integer(2);command.type=integer(3);command.arguments[2]=integer(4);command.arguments[3]=integer(5);
-        const float first=floating(6).to_float();__builtin_memcpy(command.arguments,&first,4);const float second=floating(7).to_float();__builtin_memcpy(command.arguments+1,&second,4);break;
+        const float first=floating(6).to_float();std::memcpy(command.arguments,&first,4);const float second=floating(7).to_float();std::memcpy(command.arguments+1,&second,4);break;
     }
     case 0x19a:env.cancel_rectangle(true);break;
-    case 0x19b:{const auto source=integer(1),destination=integer(0);if(source!=destination)__builtin_memcpy(&emitters[destination],&emitters[source],sizeof(BulletEmitter));break;}
+    case 0x19b:{const auto source=integer(1),destination=integer(0);if(source!=destination)std::memcpy(&emitters[destination],&emitters[source],sizeof(BulletEmitter));break;}
     case 0x19c:case 0x1ac:case 0x1af:case 0x1b1:{
-        StraightLaserParameters parameters{};if(opcode==0x1af||opcode==0x1b1)__builtin_memcpy(parameters.commands,emitters[0].commands,sizeof(parameters.commands));parameters.position=position(*this,0);
+        StraightLaserParameters parameters{};if(opcode==0x1af||opcode==0x1b1)std::memcpy(parameters.commands,emitters[0].commands,sizeof(parameters.commands));parameters.position=position(*this,0);
         parameters.sprite_type=static_cast<std::int16_t>(integer(0));parameters.color=static_cast<std::int16_t>(integer(1));parameters.angle=floating(2).to_float();parameters.speed=floating(3).to_float();
         parameters.initial_length=floating(4).to_float();parameters.target_length=floating(5).to_float();parameters.maximum_distance=floating(6).to_float();parameters.width=floating(7).to_float();parameters.flags=opcode==0x19c||opcode==0x1af?1:0;env.spawn_straight(parameters);break;
     }
     case 0x19d:case 0x1ad:case 0x1b0:case 0x1b2:{
-        TimedLaserParameters parameters{};parameters.growth_speed=8;auto* output=context.integer_reference(0,globals);if(opcode==0x1b0||opcode==0x1b2)__builtin_memcpy(parameters.commands,emitters[0].commands,sizeof(parameters.commands));parameters.position=position(*this,0);
+        TimedLaserParameters parameters{};parameters.growth_speed=8;auto* output=context.integer_reference(0,globals);if(opcode==0x1b0||opcode==0x1b2)std::memcpy(parameters.commands,emitters[0].commands,sizeof(parameters.commands));parameters.position=position(*this,0);
         parameters.sprite_type=static_cast<std::int16_t>(integer(1));parameters.color=static_cast<std::int16_t>(integer(2));parameters.angle=floating(3).to_float();parameters.initial_length=floating(4).to_float();parameters.target_length=floating(5).to_float();
         parameters.warning_frames=integer(6);parameters.grow_frames=integer(7);parameters.active_frames=integer(8);parameters.shrink_frames=integer(9);parameters.width=floating(10).to_float();const u32 flags=integer(11);parameters.flags=opcode==0x19d||opcode==0x1b0?flags|2:flags&~2u;
         const auto id=env.spawn_timed(parameters);if(output)*output=static_cast<i32>(id);break;

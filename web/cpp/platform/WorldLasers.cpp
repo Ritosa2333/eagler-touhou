@@ -1,3 +1,4 @@
+#include <eagler/compiler/Intrinsics.hpp>
 #include "World.hpp"
 #include "GameplayData.hpp"
 #include "../game/LaserBehavior.hpp"
@@ -25,7 +26,7 @@ struct Behavior final:LaserBehaviorEnvironment {
     }
     void update_feature(StraightLaser& laser,LaserFeature feature) override{if(feature==LaserFeature::VectorAcceleration)laser.accelerate(*this);else if(feature==LaserFeature::Turn)laser.turn(*this);else if(feature==LaserFeature::Reflect)laser.reflect(*this);}
     i32 collide_player(const Vec3& p,float angle,float width,float length) override{return w.collide_player_laser(p,angle,width,length);}
-    void cancel_rectangle(EnemyLaser& laser,const Vec3& p,const Vec3& size,i32 convert) override{if(laser.original_virtual_table==straight_kind)reinterpret_cast<StraightLaser&>(laser).cancel_rectangle(p,size,convert,*this);else if(laser.original_virtual_table==timed_kind)reinterpret_cast<TimedLaser&>(laser).cancel_rectangle(p,size,convert,*this);else __builtin_trap();}
+    void cancel_rectangle(EnemyLaser& laser,const Vec3& p,const Vec3& size,i32 convert) override{if(laser.original_virtual_table==straight_kind)reinterpret_cast<StraightLaser&>(laser).cancel_rectangle(p,size,convert,*this);else if(laser.original_virtual_table==timed_kind)reinterpret_cast<TimedLaser&>(laser).cancel_rectangle(p,size,convert,*this);else eagler::compiler::Trap();}
     void graze_effect(const Vec3& p) override{w.effect(*bullet_file,0x1b2,p);}
     void play_sound(i32 id,float x) override{w.sound(id,x);}
     void play_turn_sound(i32 id) override{w.sound(id);}
@@ -61,18 +62,18 @@ struct Lasers final:LaserEnvironment {
     }
     void release(void* p) override{
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
-        if(p&&!w.rollback_lasers.release(p))__builtin_trap();
+        if(p&&!w.rollback_lasers.release(p))eagler::compiler::Trap();
 #else
         std::free(p);
 #endif
     }
-    void initialize_laser(EnemyLaser& laser,const void* p) override{Behavior env(w,static_cast<const Vec3*>(p));if(laser.original_virtual_table==straight_kind)reinterpret_cast<StraightLaser&>(laser).start(*static_cast<const StraightLaserParameters*>(p),env);else if(laser.original_virtual_table==timed_kind)reinterpret_cast<TimedLaser&>(laser).start(*static_cast<const TimedLaserParameters*>(p),env);else __builtin_trap();}
-    i32 update_laser(EnemyLaser& laser) override{Behavior env(w,&laser.position);if(laser.original_virtual_table==straight_kind)return reinterpret_cast<StraightLaser&>(laser).update(env);if(laser.original_virtual_table==timed_kind)return reinterpret_cast<TimedLaser&>(laser).update(env);__builtin_trap();}
-    void draw_laser(EnemyLaser& laser) override{Behavior env(w);if(laser.original_virtual_table==straight_kind)reinterpret_cast<StraightLaser&>(laser).draw(env);else if(laser.original_virtual_table==timed_kind)reinterpret_cast<TimedLaser&>(laser).draw(env);else __builtin_trap();}
-    void destroy_laser(EnemyLaser& laser) override{if(laser.original_virtual_table!=straight_kind&&laser.original_virtual_table!=timed_kind)__builtin_trap();}
-    void cancel_laser(EnemyLaser& laser,i32 convert) override{Behavior env(w);if(laser.original_virtual_table==straight_kind)reinterpret_cast<StraightLaser&>(laser).cancel_all(convert,env);else if(laser.original_virtual_table==timed_kind)reinterpret_cast<TimedLaser&>(laser).cancel_all(convert,env);else __builtin_trap();}
-    i32 cancel_rectangle(EnemyLaser& laser,const Vec3& p,const Vec3& size,i32 convert) override{Behavior env(w);if(laser.original_virtual_table==straight_kind)return reinterpret_cast<StraightLaser&>(laser).cancel_rectangle(p,size,convert,env);if(laser.original_virtual_table==timed_kind)return reinterpret_cast<TimedLaser&>(laser).cancel_rectangle(p,size,convert,env);__builtin_trap();}
-    i32 cancel_circle(EnemyLaser& laser,const Vec3& p,float radius,i32 convert) override{Behavior env(w);if(laser.original_virtual_table==straight_kind)return reinterpret_cast<StraightLaser&>(laser).cancel_circle(p,radius,convert,env);if(laser.original_virtual_table==timed_kind)return reinterpret_cast<TimedLaser&>(laser).cancel_circle(p,radius,convert,env);__builtin_trap();}
+    void initialize_laser(EnemyLaser& laser,const void* p) override{Behavior env(w,static_cast<const Vec3*>(p));if(laser.original_virtual_table==straight_kind)reinterpret_cast<StraightLaser&>(laser).start(*static_cast<const StraightLaserParameters*>(p),env);else if(laser.original_virtual_table==timed_kind)reinterpret_cast<TimedLaser&>(laser).start(*static_cast<const TimedLaserParameters*>(p),env);else eagler::compiler::Trap();}
+    i32 update_laser(EnemyLaser& laser) override{Behavior env(w,&laser.position);if(laser.original_virtual_table==straight_kind)return reinterpret_cast<StraightLaser&>(laser).update(env);if(laser.original_virtual_table==timed_kind)return reinterpret_cast<TimedLaser&>(laser).update(env);eagler::compiler::Trap();}
+    void draw_laser(EnemyLaser& laser) override{Behavior env(w);if(laser.original_virtual_table==straight_kind)reinterpret_cast<StraightLaser&>(laser).draw(env);else if(laser.original_virtual_table==timed_kind)reinterpret_cast<TimedLaser&>(laser).draw(env);else eagler::compiler::Trap();}
+    void destroy_laser(EnemyLaser& laser) override{if(laser.original_virtual_table!=straight_kind&&laser.original_virtual_table!=timed_kind)eagler::compiler::Trap();}
+    void cancel_laser(EnemyLaser& laser,i32 convert) override{Behavior env(w);if(laser.original_virtual_table==straight_kind)reinterpret_cast<StraightLaser&>(laser).cancel_all(convert,env);else if(laser.original_virtual_table==timed_kind)reinterpret_cast<TimedLaser&>(laser).cancel_all(convert,env);else eagler::compiler::Trap();}
+    i32 cancel_rectangle(EnemyLaser& laser,const Vec3& p,const Vec3& size,i32 convert) override{Behavior env(w);if(laser.original_virtual_table==straight_kind)return reinterpret_cast<StraightLaser&>(laser).cancel_rectangle(p,size,convert,env);if(laser.original_virtual_table==timed_kind)return reinterpret_cast<TimedLaser&>(laser).cancel_rectangle(p,size,convert,env);eagler::compiler::Trap();}
+    i32 cancel_circle(EnemyLaser& laser,const Vec3& p,float radius,i32 convert) override{Behavior env(w);if(laser.original_virtual_table==straight_kind)return reinterpret_cast<StraightLaser&>(laser).cancel_circle(p,radius,convert,env);if(laser.original_virtual_table==timed_kind)return reinterpret_cast<TimedLaser&>(laser).cancel_circle(p,radius,convert,env);eagler::compiler::Trap();}
 };
 }
 void World::destroy_laser(EnemyLaser& laser){Lasers env(*this);env.destroy_laser(laser);}

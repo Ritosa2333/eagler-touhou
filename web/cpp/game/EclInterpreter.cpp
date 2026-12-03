@@ -1,3 +1,4 @@
+#include <eagler/compiler/Intrinsics.hpp>
 #include "EclProgram.hpp"
 #include "GameMath.hpp"
 namespace th10 {
@@ -21,24 +22,24 @@ u32 bits(float value){u32 result;std::memcpy(&result,&value,4);return result;}
 i32 pop_integer(EclStack& stack){
     u32 value=0;EclValueType type;
     // Invalid bytecode otherwise reads uninitialized native stack memory.
-    if(!stack.pop_value(value,type))__builtin_trap();
+    if(!stack.pop_value(value,type))eagler::compiler::Trap();
     return type==EclValueType::Float?number(float_bits(value)).truncate_int():integer_bits(value);
 }
 Extended pop_float(EclStack& stack,bool round=true){
-    u32 value=0;EclValueType type;if(!stack.pop_value(value,type))__builtin_trap();
+    u32 value=0;EclValueType type;if(!stack.pop_value(value,type))eagler::compiler::Trap();
     auto result=type==EclValueType::Integer?Extended::from_int(integer_bits(value)):number(float_bits(value));
     return round?number(result.to_float()):result;
 }
 void push_integer(EclStack& stack,i32 value){stack.push(EclValueType::Integer,&value,4);}
 void push_float(EclStack& stack,Extended value){const float result=value.to_float();stack.push(EclValueType::Float,&result,4);}
-template<class T> T& destination(T* pointer){if(!pointer)__builtin_trap();return *pointer;}
+template<class T> T& destination(T* pointer){if(!pointer)eagler::compiler::Trap();return *pointer;}
 EclInstruction* advance(EclInstruction* instruction,i32 bytes){
     return reinterpret_cast<EclInstruction*>(reinterpret_cast<u8*>(instruction)+bytes);
 }
 void diagnostic(EclContext& context,EclServices& services){
     // Retail code consumes formatting arguments but produces no visible text.
     const char* cursor=reinterpret_cast<const char*>(context.instruction)+20;
-    auto* scratch=static_cast<char*>(services.allocate(1024));if(!scratch)__builtin_trap();scratch[0]=0;
+    auto* scratch=static_cast<char*>(services.allocate(1024));if(!scratch)eagler::compiler::Trap();scratch[0]=0;
     u32 index=1,descriptor=0;
     while(const char* marker=std::strchr(cursor,'%')){
         if(marker[1]=='d'||marker[1]=='f'){
@@ -120,14 +121,14 @@ i32 EclContext::update(float elapsed,EclServices& services) {
                 case Op::SubtractInt:value=integer_bits(static_cast<u32>(left)-static_cast<u32>(right));break;
                 case Op::MultiplyInt:value=integer_bits(static_cast<u32>(left)*static_cast<u32>(right));break;
                 case Op::DivideInt:case Op::Remainder:
-                    if(!right||(left==INT32_MIN&&right==-1))__builtin_trap();
+                    if(!right||(left==INT32_MIN&&right==-1))eagler::compiler::Trap();
                     value=op==Op::DivideInt?left/right:left%right;break;
                 case Op::EqualInt:value=left==right;break;case Op::NotEqualInt:value=left!=right;break;
                 case Op::LessInt:value=left<right;break;case Op::LessEqualInt:value=left<=right;break;
                 case Op::GreaterInt:value=left>right;break;case Op::GreaterEqualInt:value=left>=right;break;
                 case Op::LogicalOr:value=left||right;break;case Op::LogicalAnd:value=left&&right;break;
                 case Op::Xor:value=left^right;break;case Op::Or:value=left|right;break;case Op::And:value=left&right;break;
-                default:__builtin_unreachable();
+                default:eagler::compiler::Unreachable();
                 }
                 push_integer(stack,value);break;
             }

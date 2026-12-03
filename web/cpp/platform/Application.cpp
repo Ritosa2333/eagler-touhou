@@ -1,3 +1,4 @@
+#include <eagler/compiler/Intrinsics.hpp>
 #include "../game/CallbackNames.hpp"
 #include "../game/HighRefresh.hpp"
 #include "../game/PresentationAudit.hpp"
@@ -935,11 +936,11 @@ void AppScreens::destroy_startup(StartupScreen*){
     owner.invalidate_remote_player_presentation();
 #endif
     dispose(owner.credits);dispose(owner.world);dispose(owner.startup);owner.sync_views();}
-void AppScreens::destroy_replay(Replay* replay){if(owner.world)owner.world->release_replay(replay);else __builtin_trap();owner.sync_views();}
+void AppScreens::destroy_replay(Replay* replay){if(owner.world)owner.world->release_replay(replay);else eagler::compiler::Trap();owner.sync_views();}
 u32 AppScreens::create_loading_animation(AnmFile& file,i32 script){auto& e=owner.engine;return e.manager.create(file,script,15,AnimationPlacement::WorldBack,e,e);}
 // Screen resource owners use typed cooperative loading tasks; no raw callback
 // address or opaque worker argument is executed by this adapter.
-u32 AppScreens::begin_thread(CallbackToken,void*,u32,u32&){__builtin_trap();}
+u32 AppScreens::begin_thread(CallbackToken,void*,u32,u32&){eagler::compiler::Trap();}
 u32 AppScreens::wait_thread(u32,u32){return 0;}void AppScreens::close_thread(u32){}void AppScreens::sleep(u32){owner.audio.pump();}
 }
 

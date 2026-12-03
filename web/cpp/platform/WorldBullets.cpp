@@ -1,3 +1,4 @@
+#include <eagler/compiler/Intrinsics.hpp>
 #include "../game/CallbackNames.hpp"
 #include "World.hpp"
 #include "GameplayData.hpp"
@@ -19,7 +20,7 @@ struct Resources final:ProjectileSystemsEnvironment {
             // allocate does not clear retired payload; save its complete
             // aligned storage before the native initializer overwrites it.
             if(w.engine.rollback_state&&!w.engine.rollback_state->Touch(result,sizeof(multiplayer::LaserOwnerPool::Storage))){
-                if(!w.rollback_laser_owners.release(result))__builtin_trap();
+                if(!w.rollback_laser_owners.release(result))eagler::compiler::Trap();
                 w.fail();return nullptr;
             }
             return result;
@@ -30,12 +31,12 @@ struct Resources final:ProjectileSystemsEnvironment {
     void release_manager(void* p) override{
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
         if(w.rollback_laser_owners.owns(p)){
-            if(!w.rollback_laser_owners.release(p))__builtin_trap();return;
+            if(!w.rollback_laser_owners.release(p))eagler::compiler::Trap();return;
         }
         // LaserManager::shutdown releases concrete beams through this resource
         // adapter, not the ordinary LaserEnvironment::release callback.
         if(p&&w.rollback_lasers.owns(p)){
-            if(!w.rollback_lasers.release(p))__builtin_trap();return;
+            if(!w.rollback_lasers.release(p))eagler::compiler::Trap();return;
         }
 #endif
         std::free(p);

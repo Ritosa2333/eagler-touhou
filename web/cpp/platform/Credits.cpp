@@ -1,3 +1,4 @@
+#include <eagler/compiler/Intrinsics.hpp>
 #include "../game/CallbackNames.hpp"
 #include "Credits.hpp"
 namespace th10::browser {
@@ -26,10 +27,10 @@ AnmFile* Credits::load_animations(i32 slot,const char* name){return owner.engine
 void Credits::unload_animations(i32 slot){owner.engine.manager.unload(slot,owner.engine.resources);}
 void Credits::release_animations(AnmFile& file){file.release(owner.engine.resources);}
 void Credits::release_capture(){captures.release_slot(0);}
-u32 Credits::begin_thread(CallbackToken token,void* argument,u32 flags,u32& id){if(token!=loader_callback||flags||pending_loader)__builtin_trap();pending_loader=static_cast<EndingScript*>(argument);id=1;return 1;}
+u32 Credits::begin_thread(CallbackToken token,void* argument,u32 flags,u32& id){if(token!=loader_callback||flags||pending_loader)eagler::compiler::Trap();pending_loader=static_cast<EndingScript*>(argument);id=1;return 1;}
 u32 Credits::wait_thread(u32,u32){pending_loader=nullptr;return 0;}
 void Credits::close_thread(u32){pending_loader=nullptr;}
-void Credits::sleep(u32){__builtin_trap();}
+void Credits::sleep(u32){eagler::compiler::Trap();}
 }
 
 namespace th10::browser {

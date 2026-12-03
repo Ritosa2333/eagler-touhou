@@ -1,3 +1,4 @@
+#include <eagler/compiler/Intrinsics.hpp>
 #include "../game/CallbackNames.hpp"
 #include "../game/HighRefresh.hpp"
 #include "AnimationEngine.hpp"
@@ -61,7 +62,7 @@ bool AnimationEngine::invoke(CallbackToken token,void* object,i32& result){
 #endif
 void AnimationEngine::register_receiver(CallbackReceiver& receiver){receiver.bind_callbacks(callback_environment);
 #ifndef TH_NATIVE_PLATFORM
-resolved_callbacks.clear();for(auto*& slot:receivers)if(!slot){slot=&receiver;return;}__builtin_trap();
+resolved_callbacks.clear();for(auto*& slot:receivers)if(!slot){slot=&receiver;return;}eagler::compiler::Trap();
 #endif
 }
 void AnimationEngine::unregister_receiver(CallbackReceiver& receiver){callback_environment.unbind(receiver.callback_context);
@@ -190,11 +191,11 @@ void AnimationEngine::preserve_callback_entry(UpdateChainEntry* entry){
 void AnimationEngine::release_memory(void* p){
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     if(p&&rollback_animation_overflow.owns(p)){
-        if(!rollback_animation_overflow.release(p))__builtin_trap();
+        if(!rollback_animation_overflow.release(p))eagler::compiler::Trap();
         return;
     }
     if(p&&rollback_geometry.owns(p)){
-        if(!rollback_geometry.release(p))__builtin_trap();
+        if(!rollback_geometry.release(p))eagler::compiler::Trap();
         return;
     }
 #endif
@@ -218,7 +219,7 @@ void* AnimationEngine::allocate(u32 bytes){
 void AnimationEngine::release(void* p){
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
     if(p&&rollback_geometry.owns(p)){
-        if(!rollback_geometry.release(p))__builtin_trap();
+        if(!rollback_geometry.release(p))eagler::compiler::Trap();
         return;
     }
 #endif

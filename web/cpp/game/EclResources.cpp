@@ -1,14 +1,16 @@
+#include <eagler/compiler/Intrinsics.hpp>
+#include <cstring>
 #include "EclResources.hpp"
 namespace th10 {
-namespace {template<class T>T read(const u8* at){T value;__builtin_memcpy(&value,at,sizeof(value));return value;}}
+namespace {template<class T>T read(const u8* at){T value;std::memcpy(&value,at,sizeof(value));return value;}}
 // Constructor in 0x40d280 and table teardown in 0x40d680.
-void EclProgram::initialize(void* type_table) noexcept {__builtin_memset(this,0,sizeof(*this));original_virtual_table=type_table;}
+void EclProgram::initialize(void* type_table) noexcept {std::memset(this,0,sizeof(*this));original_virtual_table=type_table;}
 void EclProgram::release_lookup(EclResourceEnvironment& env,void* type_table){original_virtual_table=type_table;if(sorted_subroutines){env.release(sorted_subroutines);sorted_subroutines=nullptr;}}
 void EclProgram::release_files(EclResourceEnvironment& env){for(i32 i=0;i<file_count;++i){env.release(loaded_files[i]);loaded_files[i]=nullptr;loaded_sizes[i]=0;}file_count=0;}
 // 0x450220. The first file already supplies sorted names. Later files merge
 // into that table, placing a new definition before existing equal names.
 i32 EclProgram::attach_file(u8* data,u32 size,EclResourceEnvironment& env){
-    if(file_count<0||file_count>=32||!data)__builtin_trap();
+    if(file_count<0||file_count>=32||!data)eagler::compiler::Trap();
     if(size<0x24||read<u32>(data)!=0x54504353||read<u16>(data+4)!=1)return -1;
     u64 total=size;for(i32 i=0;i<file_count;++i)total+=loaded_sizes[i];
     if(total>UINT32_MAX)return -1;
@@ -18,7 +20,7 @@ i32 EclProgram::attach_file(u8* data,u32 size,EclResourceEnvironment& env){
     if(!previous){
         for(i32 index=0;index<subroutine_count;++index){sorted_subroutines[index]={names,loaded_files[file_count]+read<u32>(offsets)};names+=std::strlen(names)+1;offsets+=4;}
     }else{
-        i32 populated=wrapping_add(subroutine_count,-static_cast<i32>(count));__builtin_memcpy(sorted_subroutines,previous,static_cast<u32>(populated)*sizeof(EclSubroutine));env.release(previous);
+        i32 populated=wrapping_add(subroutine_count,-static_cast<i32>(count));std::memcpy(sorted_subroutines,previous,static_cast<u32>(populated)*sizeof(EclSubroutine));env.release(previous);
         for(u32 item=0;item<count;++item){
             i32 index=0;while(index<populated&&std::strcmp(names,sorted_subroutines[index].name)>0)++index;
             for(i32 move=subroutine_count-1;move>index;--move)sorted_subroutines[move]=sorted_subroutines[move-1];

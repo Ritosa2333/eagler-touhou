@@ -1,3 +1,4 @@
+#include <eagler/compiler/Intrinsics.hpp>
 #include "../game/CallbackNames.hpp"
 #include "World.hpp"
 #include "../game/GameObjectResources.hpp"
@@ -16,7 +17,7 @@ struct Resources final:GameObjectResourceEnvironment {
             auto* result=w.rollback_game_effect_owners.allocate(size);
             if(!result){w.fail();return nullptr;}
             if(w.engine.rollback_state&&!w.engine.rollback_state->Touch(result,sizeof(multiplayer::GameEffectOwnerPool::Storage))){
-                if(!w.rollback_game_effect_owners.release(result))__builtin_trap();
+                if(!w.rollback_game_effect_owners.release(result))eagler::compiler::Trap();
                 w.fail();return nullptr;
             }
             return result;
@@ -27,7 +28,7 @@ struct Resources final:GameObjectResourceEnvironment {
     void delete_object(void* p) override{
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
         if(w.rollback_game_effect_owners.owns(p)){
-            if(!w.rollback_game_effect_owners.release(p))__builtin_trap();return;
+            if(!w.rollback_game_effect_owners.release(p))eagler::compiler::Trap();return;
         }
 #endif
         std::free(p);

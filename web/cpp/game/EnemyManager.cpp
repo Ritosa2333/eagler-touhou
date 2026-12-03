@@ -1,14 +1,16 @@
+#include <eagler/compiler/Intrinsics.hpp>
+#include <cstring>
 #include "EnemyManager.hpp"
 namespace th10 {
 // Constructor in 0x40d6b0. The active-system pointer is owned by the host.
-void EnemyManager::initialize() noexcept {__builtin_memset(this,0,sizeof(*this));flags=2;}
+void EnemyManager::initialize() noexcept {std::memset(this,0,sizeof(*this));flags=2;}
 // 0x40cfb0. Initial ECL execution precedes list insertion and can spawn more
 // enemies. Read the manager tail and spawn counter after that execution.
 Enemy* EnemyManager::spawn(const char* subroutine,const EnemySpawnParameters& parameters,EnemyManagerEnvironment& env){
-    auto* enemy=env.allocate_enemy();if(!enemy)__builtin_trap();enemy->initialize(*program,subroutine,env.rate,env.enemy_type_table);auto& e=enemy->state;
+    auto* enemy=env.allocate_enemy();if(!enemy)eagler::compiler::Trap();enemy->initialize(*program,subroutine,env.rate,env.enemy_type_table);auto& e=enemy->state;
     e.absolute.position=parameters.position;e.score=parameters.score;e.health=parameters.health;e.drops.kind=parameters.drop_kind;
     e.flags=(e.flags&~0x800u)|((static_cast<u32>(parameters.mirror)<<11)&0x800);reinterpret_cast<u8*>(&enemy->script.root.difficulty)[0]=static_cast<u8>(1u<<(static_cast<u32>(*env.difficulty)&31));
-    __builtin_memcpy(e.integer_variables,parameters.integer_variables,sizeof(e.integer_variables));__builtin_memcpy(e.float_variables,parameters.float_variables,sizeof(e.float_variables));
+    std::memcpy(e.integer_variables,parameters.integer_variables,sizeof(e.integer_variables));std::memcpy(e.float_variables,parameters.float_variables,sizeof(e.float_variables));
     if(!(e.damage_immunity_flags&1)){e.damage_immunity.rate=env.rate;e.damage_immunity_flags|=1;}
     e.damage_immunity.previous=1;e.damage_immunity.current=2;e.damage_immunity.fractional=2;
     e.flags=(e.flags&~0x40000u)|((parameters.flags<<18)&0x40000);env.update_enemy(*enemy);

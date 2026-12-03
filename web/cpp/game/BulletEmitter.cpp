@@ -1,3 +1,4 @@
+#include <cstring>
 #include "BulletEmitter.hpp"
 #include "LaserBehavior.hpp"
 #include "GameMath.hpp"
@@ -6,7 +7,7 @@ namespace {
 void reset_timer(Timer& timer,u32& flags,const float* rate){if(!(flags&1)){flags|=1;timer.rate=rate;}timer.initialize(-1);}
 }
 // 0x405c80. The emitter is reused by ECL and by nested bullet programs.
-void BulletEmitter::initialize() noexcept {__builtin_memset(this,0,sizeof(*this));turn_sound=-1;}
+void BulletEmitter::initialize() noexcept {std::memset(this,0,sizeof(*this));turn_sound=-1;}
 // 0x4073e0. A full pool ends both loops; the shooting sound still plays.
 i32 BulletEmitter::fire(EnemyBulletManager& manager,BulletBehaviorEnvironment& env) const {
     const auto x=number(env.player_position->x)-number(position.x),y=number(env.player_position->y)-number(position.y);
@@ -67,7 +68,7 @@ i32 EnemyBulletManager::spawn(const BulletEmitter& e,i32 index,i32 layer,float a
         const auto x=number(bullet->motion.velocity.x)*number(4.f),y=number(bullet->motion.velocity.y)*number(4.f);const float z=Scalar::mul(bullet->motion.velocity.z,4.f);
         bullet->motion.position.x=(number(bullet->motion.position.x)-x).to_float();bullet->motion.position.y=(number(bullet->motion.position.y)-y).to_float();bullet->motion.position.z=Scalar::sub(bullet->motion.position.z,z);
     }else bullet->animation.pending_interrupt=2;
-    __builtin_memcpy(bullet->commands,e.commands,sizeof(e.commands));bullet->spawn_flags=e.flags;bullet->active_features=0;bullet->command_index=e.command_start;
+    std::memcpy(bullet->commands,e.commands,sizeof(e.commands));bullet->spawn_flags=e.flags;bullet->active_features=0;bullet->command_index=e.command_start;
     env.run_commands(*bullet);bullet->animation.update(*env.animations);
     cursor=bullet+1;if(cursor->state==5)cursor=pool;
     return 0;
