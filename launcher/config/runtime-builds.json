@@ -228,7 +228,7 @@
       "workspaceRepository": "th075",
       "sourceBuild": {
         "kind": "node",
-        "commonInputs": ["formats/th075-content.mjs"],
+        "commonInputs": ["formats/th075-content.mjs", "formats/th075-content.d.mts"],
         "build": [
           "web/scripts/build-sdl.mjs",
           "--release",

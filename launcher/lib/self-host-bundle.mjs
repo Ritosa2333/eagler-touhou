@@ -115,6 +115,7 @@ const hostRuntimeRoots = [
   "assets/contracts/site-manifest.mjs",
   "assets/contracts/compat/host-manifest.mjs",
   "assets/contracts/product-catalog.mjs",
+  "assets/contracts/th075-content.mjs",
   "assets/contracts/release-catalog.mjs",
   "assets/contracts/resource-mode.mjs",
   "assets/contracts/runtime-protocol.mjs",

@@ -267,6 +267,7 @@ describe('React refresh stages and verifies a coherent artifact before replacing
       await cp(resolve(project, path), resolve(maintenance, path), { recursive: true });
     }
     await cp(resolve(project, '../common/contracts'), resolve(temporary, 'common/contracts'), { recursive: true });
+    await cp(resolve(project, '../common/formats'), resolve(temporary, 'common/formats'), { recursive: true });
     await symlink(
       resolve(project, 'node_modules'),
       resolve(maintenance, 'node_modules'),

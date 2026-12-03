@@ -48,7 +48,7 @@ EAGLER_FONT_ROOT=/absolute/path/to/th10-fonts node ports/th10/portable/package-e
 
 查看配方时，在构建命令末尾加 `--dry-run`；构建记录位于 `artifacts/validation/source-builds/`。
 
-作品共用的 `common/formats/` 模块须在构建配方的 `sourceBuild.commonInputs` 登记。发布计划只重编声明使用该格式的作品；安装方式与音乐起播门槛属于启动器策略，不改变既有资源包。
+作品共用的 `common/formats/` 模块须在构建配方的 `sourceBuild.commonInputs` 登记。发布计划只重编声明使用该格式的作品；安装方式与音乐起播门槛属于启动器策略，不改变既有资源包。Host 与浏览器共同引用的格式通过 `src/contracts/` 纯导出和既有契约编译入口打包，不将越出前端目录的源码路径带入分发包。
 
 ## 4. 启动集成服务器
 

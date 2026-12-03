@@ -1,6 +1,6 @@
 import {sha256Hex} from '../../package/package-integrity.mjs';
-import {gameplayIdentityFromEntries, storyResource} from '../../../common/formats/th075-content.mjs';
-export const TH075_CONTENT_SCHEMA = 'eagler-touhou/th075-content/1';
+import {CONTENT_SCHEMA as TH075_CONTENT_SCHEMA, gameplayIdentityFromEntries, storyResource} from '../../lib/contracts/th075-content.mjs';
+export {TH075_CONTENT_SCHEMA};
 
 export function th075Directory(bytes, archiveSize) {
   const header = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
