@@ -312,6 +312,7 @@ export async function prepareRoomResourcePlan(input: GamePreparationInput): Prom
   const acquired = split ? null : await input.acquisition.acquire(request);
   const guard = () => checkPreparationAbort(input.signal);
   const plan = split ?? identityPlan(input, acquired!);
+  if (plan.game === 'th128') plan.generation = await ensureRequiredSharedResources(plan.generation, input.acquisition, input.signal);
   await mountCloudLanguage(input, plan);
   guard(); return finishPlan(input, plan, guard);
 }

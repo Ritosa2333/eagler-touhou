@@ -486,11 +486,24 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
     }
     checkPreparationAbort(signal);return null;
   }
-  async function reuseSharedFonts(generation:InstalledPackageGeneration,targets:readonly string[],signal?:AbortSignal) {
+  async function fetchSharedFont(game:GameId,target:string,signal?:AbortSignal) {
+    checkPreparationAbort(signal);
+    const shared = metadata.getSnapshot().siteManifest?.shared;
+    if (shared?.resourceMode === 'import') return null;
+    const path = target === '/msgothic.ttc' ? shared?.vanillaFont : shared?.unicodeFont;
+    const response = await getPackageFetch(game)(new URL(path ?? 'shared' + target, baseUrl), {signal, cache: 'reload'});
+    if (!response.ok) throw Error(`HTTP ${response.status}`);
+    const font = await response.blob();
+    if (!await validSharedFont(font)) throw Error('Invalid font response');
+    return font;
+  }
+  async function reuseSharedFonts(generation:InstalledPackageGeneration,targets:readonly string[],signal?:AbortSignal,download=false) {
     const descriptor=structuredClone(generation.descriptor),payloads=new Map<string,Blob>();
     for(const target of targets) {
       if(descriptor.base.files.some(id=>descriptor.files[id].target===target && generation.files[id]?.objectId))continue;
-      const font=await readSharedFont(target,signal,generation.game);if(!font)continue;
+      const font=await readSharedFont(target,signal,generation.game) ?? (download
+        ? await fetchSharedFont(generation.game,target,signal).catch(() => {checkPreparationAbort(signal);return null;}) : null);
+      if(!font)continue;
       const hash=await sha256Hex(new Uint8Array(await font.arrayBuffer()));checkPreparationAbort(signal);
       const id=Object.keys(descriptor.files).find(id=>descriptor.files[id].target===target)??`shared-font-${target.slice(1).replace(/[^a-z0-9]/gi,'-')}-${hash.slice(0,16)}`;
       descriptor.files[id]={target,source:target.slice(1),revision:hash,sha256:hash,bytes:font.size};
@@ -507,21 +520,15 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
     if (!originalFileNames(game).length) throw Error(t('package.originalUnavailable'));
     const host = metadata.getSnapshot().siteManifest;
     const expected = host?.games[game]?.gameData;
-    const {fontTargets, optionalFontTargets} = retailFontTargets(game);
+    const fontPolicy = retailFontTargets(game);
+    const deferFonts = game === 'th128' && host?.shared.resourceMode === 'import';
+    const fontTargets = deferFonts ? [] : fontPolicy.fontTargets;
+    const optionalFontTargets = deferFonts ? fontPolicy.fontTargets : fontPolicy.optionalFontTargets;
     async function loadFont(target: string) {
       checkPreparationAbort(signal);
       const cached=await readSharedFont(target,signal,game);if(cached)return cached;
-      const shared = metadata.getSnapshot().siteManifest?.shared;
-      if (shared?.resourceMode === 'import') return null;
-      const path = target === '/msgothic.ttc' ? shared?.vanillaFont : shared?.unicodeFont;
       try {
-        // Download-capable Hosts may provide conventional same-origin paths.
-        // Never reuse a stale failed redirect.
-        const response = await getPackageFetch(game)(new URL(path ?? 'shared' + target, baseUrl), {signal, cache: 'reload'});
-        if (!response.ok) throw Error(`HTTP ${response.status}`);
-        const font = await response.blob();
-        if (!await validSharedFont(font)) throw Error('Invalid font response');
-        return font;
+        return await fetchSharedFont(game,target,signal);
       } catch (error) {
         checkPreparationAbort(signal);
         if (fontTargets.includes(target)) throw Error(`${target.slice(1)}: ${preparationErrorText(error)}`, {cause: error});
@@ -684,7 +691,8 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
       if (normalizeGameVersion(importedVersion) === "beauty") parsed.descriptor = {...parsed.descriptor, gameVersion: "beauty"};
       const targets = new Set(parsed.descriptor.base.files.map(id => parsed.descriptor.files[id]?.target));
       const missing = requiredShared(game).find(path => !targets.has(path));
-      if (missing) throw new Error(t('package.missingRequiredResource', {resource: missing.slice(1)}));
+      // Older TH12.8 ZIPs contain DATA and sound, with shared fonts installed separately.
+      if (missing && game !== 'th128') throw new Error(t('package.missingRequiredResource', {resource: missing.slice(1)}));
       // Historical modern-format ZIPs can carry runtime/runtimes. Accept the
       // descriptor; App-managed execution and FS code exclusion are separate.
       progress(request, 'package.importingSimple');

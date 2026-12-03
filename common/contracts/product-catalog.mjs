@@ -660,7 +660,7 @@ export const PRODUCT_GAMES = Object.freeze({
             peerTransportGlobal: '__th128PeerTransport', relaySourceEnvelope: true, spectator: true, titleRoomEntry: false,
             challengeMode: true, inputTiming: Object.freeze({rollbackLimit: 2, sendPredictionLimit: 2, manualDelayLimit: 8}),
         }),
-        requiredShared: Object.freeze([]), dataProvider: "retail-memory", runtimeResourceTransport: "resources",
+        requiredShared: Object.freeze(["/msgothic.ttc", "/unifont.otf"]), dataProvider: "retail-memory", runtimeResourceTransport: "resources",
         package: Object.freeze({dataFileId: "game-data", dataTarget: "/th128.dat",
             musicSourceDirectories: Object.freeze({ogg: "music/ogg"}), musicMounts: Object.freeze({ogg: "/music"})}),
         musicCapabilities: Object.freeze({midi: false}),

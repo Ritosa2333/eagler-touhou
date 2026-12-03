@@ -3,6 +3,7 @@ import {createHash} from 'node:crypto';
 import {test} from 'vitest';
 import {createGameSettingsModel} from '../../app/models/game-settings.ts';
 import {createMetadataService} from '../../app/services/metadata.ts';
+import {createGameInstallation} from '../../app/services/game-installation.ts';
 import {liveRuntimeEntryAuthorized} from '../../app/services/runtime-entry-authority.ts';
 import {HOST_PROTOCOL, productEnabledForBuild, productRequiresImport} from '../../src/contracts/product-catalog.mts';
 import {RELEASE_CATALOG_SCHEMA} from '../../src/contracts/release-catalog.mts';
@@ -97,6 +98,31 @@ function hostFixture() {
     }},
   };
 }
+
+test('TH128 lists shared fonts for old installations and declares them in new manifests', async () => {
+  const fonts = ['/msgothic.ttc', '/unifont.otf'];
+  const host = hostFixture();
+  host.shared.resourceMode = 'external';
+  const legacy = validateSiteManifest(host);
+  const fresh = createImportOnlyGameEntry('th128', entry, {thprac: true});
+  assert.deepEqual(fresh.offlineCompatibility.requiredShared, fonts);
+  const {generation} = packageFixture();
+  const service = createGameInstallation({
+    baseUrl: hostOrigin,
+    translate: key => key,
+    acquisition: {
+      readCurrent: async () => ({generation}),
+      getMetadata: () => ({siteManifest: legacy}),
+      getPublication: async () => ({catalog: null}),
+      readSharedFont: async target => target === fonts[0] ? new Blob(['ttcf']) : null,
+    },
+  });
+  const plan = await service.plan('th128', 'original');
+  assert.deepEqual(plan.required.slice(1).map(({id, ready, downloadable}) => ({id, ready, downloadable})), [
+    {id: fonts[0], ready: true, downloadable: true},
+    {id: fonts[1], ready: false, downloadable: true},
+  ]);
+});
 
 test('the production Host publishes Fairy Wars only in the beta library', async () => {
   const runtime = 'runtime/th128/' + 'a'.repeat(64) + '/th128.html';
