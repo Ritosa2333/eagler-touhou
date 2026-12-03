@@ -37961,7 +37961,7 @@
   },
   "th10SeekAudio": {
     "date": "2026-12-03",
-    "sourceHead": "88519ea66d6fbdd549234b4fd61a4837541d0224",
+    "sourceHead": "1784e5a548dc331f1db4202153ee2706ee335c85",
     "nativeInputsMatchDelivery": true,
     "sourceHistory": {
       "normal": "a1b232c1dfad438c501d3edf4ea7500142a1ab07",
@@ -37993,6 +37993,168 @@
       "sourceHead": "88519ea66d6fbdd549234b4fd61a4837541d0224",
       "performanceQualified": false
     },
+    "linuxFullAcceptance": {
+      "allSourceBytesEqual": true,
+      "sourceFiles": 1862,
+      "terminalExitCode": 0,
+      "commands": [
+        {
+          "label": "th10-configure",
+          "exitCode": 0,
+          "seconds": 0.27905114204622805,
+          "reusedCompletedProcess": true
+        },
+        {
+          "label": "th10-build",
+          "exitCode": 0,
+          "seconds": 2.3574627628549933,
+          "reusedCompletedProcess": true
+        },
+        {
+          "label": "th10-ctest",
+          "exitCode": 0,
+          "seconds": 2.3911288320086896,
+          "reusedCompletedProcess": true
+        },
+        {
+          "label": "th10-install",
+          "exitCode": 0,
+          "seconds": 0.021669897018000484,
+          "reusedCompletedProcess": true
+        },
+        {
+          "label": "th10-se_graze-audio",
+          "exitCode": 0,
+          "seconds": 2.355356277897954,
+          "reusedCompletedProcess": true
+        },
+        {
+          "label": "th10-se_ok00-audio",
+          "exitCode": 0,
+          "seconds": 2.3568515579681844,
+          "reusedCompletedProcess": true
+        },
+        {
+          "label": "th10-se_tan00-audio",
+          "exitCode": 0,
+          "seconds": 2.3580792869906873,
+          "reusedCompletedProcess": true
+        },
+        {
+          "label": "th10-references",
+          "exitCode": 0,
+          "seconds": 0.005151660880073905,
+          "reusedCompletedProcess": true
+        },
+        {
+          "label": "th10-extra",
+          "exitCode": 0,
+          "seconds": 1159.4845174779184,
+          "reusedCompletedProcess": true
+        },
+        {
+          "label": "th10-lunatic",
+          "exitCode": 0,
+          "seconds": 1811.9117313341703
+        },
+        {
+          "label": "th10-mp-configure",
+          "exitCode": 0,
+          "seconds": 6.101707762805745
+        },
+        {
+          "label": "th10-mp-build",
+          "exitCode": 0,
+          "seconds": 649.6951259309426
+        },
+        {
+          "label": "th10-mp-ctest",
+          "exitCode": 0,
+          "seconds": 2.8260942611377686
+        },
+        {
+          "label": "th10-mp-install",
+          "exitCode": 0,
+          "seconds": 0.03781751589849591
+        },
+        {
+          "label": "th10-mp-se_graze-audio",
+          "exitCode": 0,
+          "seconds": 2.7479345279280096
+        },
+        {
+          "label": "th10-mp-se_ok00-audio",
+          "exitCode": 0,
+          "seconds": 2.747371447039768
+        },
+        {
+          "label": "th10-mp-se_tan00-audio",
+          "exitCode": 0,
+          "seconds": 2.7465768267866224
+        },
+        {
+          "label": "th10-mp-references",
+          "exitCode": 0,
+          "seconds": 0.004363893065601587
+        },
+        {
+          "label": "th10-mp-mp-confirmed",
+          "exitCode": 0,
+          "seconds": 45.70957301277667
+        }
+      ],
+      "performanceQualified": false,
+      "cases": {
+        "extra": {
+          "selectedFrames": 39112,
+          "fields": [
+            "stage",
+            "replay_frame",
+            "stage_frame",
+            "score",
+            "rng",
+            "rng_calls"
+          ],
+          "allFieldsEqual": true,
+          "inputSha256": "f4878460427772d6245571484a15f22d1e9105fc9cee5aa74b4a17c892ace58b",
+          "linuxEntrySha256": "3160709635ce56d771f6d6dd559093251821f727814d24b173fb2518e0f5823f",
+          "terminalLog": "SDL GL swap interval: 0\nth10 graphics: llvmpipe (LLVM 19.1.7, 256 bits)\ncomplete ticks=39114 recorded=39112 consumed=39112 stages=80 expected_stages=80 stage_frame=39112 score=864641590 expected_score=864641590 seconds=1155.920\n",
+          "windowsRows": 39114,
+          "linuxRows": 39114
+        },
+        "lunatic": {
+          "selectedFrames": 84959,
+          "fields": [
+            "stage",
+            "replay_frame",
+            "stage_frame",
+            "score",
+            "rng",
+            "rng_calls"
+          ],
+          "allFieldsEqual": true,
+          "inputSha256": "67f1951dcb50d5c12eb218c2f7380b91657eabb72111ddef80f413f0b64ad4fe",
+          "linuxEntrySha256": "3160709635ce56d771f6d6dd559093251821f727814d24b173fb2518e0f5823f",
+          "terminalLog": "SDL GL swap interval: 0\nth10 graphics: llvmpipe (LLVM 19.1.7, 256 bits)\ncomplete ticks=84960 recorded=85222 consumed=85102 stages=7e expected_stages=7e stage_frame=20234 score=1288193400 expected_score=1288193400 seconds=1808.375\n",
+          "windowsRows": 84960,
+          "linuxRows": 84960
+        },
+        "mp-confirmed": {
+          "selectedFrames": 2499,
+          "fields": [
+            "screen",
+            "frame",
+            "gameplay_hash"
+          ],
+          "allFieldsEqual": true,
+          "inputSha256": "517f7bd92c6a8b49e0ced779507461f0f4efe12b6ef10e89c6e158be4cf94b9c",
+          "linuxEntrySha256": "c5151eebd172c5a35f7a75188fba580ceccb1b031ce58c9b001b1f2b5dcc830a",
+          "terminalLog": "SDL GL swap interval: 0\nTH10_REPLAY_END cursor=2499 frames=2499\n",
+          "windowsRows": 2500,
+          "linuxRows": 2500
+        }
+      }
+    },
     "windowsRoom": {
       "status": "incomplete",
       "driverResult": "Timed out waiting for all viewer controls; the driver finally terminated its owned clients.",
@@ -38019,14 +38181,13 @@
       "fixed": false
     },
     "scopeGaps": [
-      "Linux long replay and multiplayer stages continue in the recorded detached process",
       "Windows complete viewer controls, settlement and normal closes await UI acceptance",
       "Current Windows visible-window frame timing not rerun; historical isolated first-frame outlier remains unclassified",
       "Graphics device failure propagation is the next native fix",
       "Audible quality, device loss and arm64 devices pending"
     ],
     "evidence": "native-th10-seek-audio-evidence.zip",
-    "sha256": "69c03ce2396d36e8f5da5422a1a97106a645a03d96adc0c19c454d8adab1bb3a",
-    "archiveMembers": 141
+    "sha256": "f62bb1c85981401b0c4c5187c62c9d78eac703b9987f65196f761e93a31fd6b4",
+    "archiveMembers": 181
   }
 }
