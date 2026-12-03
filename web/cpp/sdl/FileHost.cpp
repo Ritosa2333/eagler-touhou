@@ -2,6 +2,7 @@
 #include "PlatformHost.hpp"
 #include "../platform/PlatformDevices.hpp"
 #include <SDL3/SDL.h>
+#include <cstdarg>
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
 #endif
@@ -35,7 +36,12 @@ bool save_name(const std::string& name){
     for(char c:id)if(!std::isalnum(static_cast<unsigned char>(c)))return false;return true;
 }
 }
-bool sdl_read_file(const char* name,std::vector<u8>& result){size_t size=0;auto* p=SDL_LoadFile(sdl_host_path(name).c_str(),&size);if(!p)return false;result.assign(static_cast<u8*>(p),static_cast<u8*>(p)+size);SDL_free(p);return true;}
+bool RuntimeHost::ReadFile(const char* name,std::vector<u8>& result){size_t size=0;auto* p=SDL_LoadFile(sdl_host_path(name).c_str(),&size);if(!p)return false;result.assign(static_cast<u8*>(p),static_cast<u8*>(p)+size);SDL_free(p);return true;}
+void RuntimeHost::Log(const char* format,...){
+    va_list args;va_start(args,format);
+    SDL_LogMessageV(SDL_LOG_CATEGORY_APPLICATION,SDL_LOG_PRIORITY_INFO,format,args);
+    va_end(args);
+}
 bool sdl_load_assets(BrowserRuntime& r){
     if(!r.mount_archive(std::make_unique<ArchiveFile>())||!r.native_fonts())return false;
     // OGG replaces the PCM archive, but the original configuration reader

@@ -12,7 +12,7 @@ constexpr i32 clear_bonuses[]={1000000,1500000,2000000,2500000,2500000,3000000,4
 bool Dialogue::load(const u8* bytes,u32 size){release();if(!program.load(bytes,size))return false;state.file=program.bytes();state.message=-1;state.instruction=nullptr;return true;}
 void Dialogue::release(){program.clear();state.file=nullptr;presentation_valid=false;}
 void Dialogue::snapshot_presentation(){
-    const auto sample=[](const AnmVm& vm){return PresentationVm{vm.pos,vm.pos2,vm.scriptIndex,vm.visible};};
+    const auto sample=[](const AnmVm& vm){return PresentationVm{vm.pos,vm.pos2,vm.scriptIndex,vm.visible!=0};};
     for(u32 i=0;i<4;++i)presentation_portraits[i]=sample(state.portraits[i]);for(u32 i=0;i<2;++i){presentation_lines[i]=sample(state.lines[i]);presentation_intro[i]=sample(state.intro[i]);}
     presentation_timer=state.timer.value().to_float();presentation_message=state.message;presentation_valid=true;
 }
