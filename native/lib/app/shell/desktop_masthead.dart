@@ -132,7 +132,6 @@ class DesktopMasthead extends StatelessWidget implements PreferredSizeWidget {
                                     fit: BoxFit.scaleDown,
                                     alignment: AlignmentDirectional.centerStart,
                                     child: DesktopSiteActions(
-                                      preferences: preferences,
                                       onSettings: () => showLauncherSettings(
                                         context,
                                         preferences: preferences,

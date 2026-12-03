@@ -27,6 +27,7 @@ dependencies:
   flutter_midi_command: 1.4.0
   flutter_riverpod: ^3.5.0
   flutter_secure_storage: ^11.2.0
+  flutter_svg: ^2.2.3
   flutter_webrtc: ^1.6.3
   go_router: ^18.1.4
   intl: ^0.20.3
@@ -64,3 +65,4 @@ flutter:
     - assets/quick-chat/
     - assets/launcher-wordmark-dark.png
     - assets/launcher-wordmark-light.png
+    - assets/loading/

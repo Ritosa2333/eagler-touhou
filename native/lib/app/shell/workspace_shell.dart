@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:touhouonline/app/shell/launcher_settings_card.dart';
 import 'package:touhouonline/features/appearance/presentation/launcher_preferences.dart';
 import 'package:touhouonline/features/appearance/presentation/launcher_background.dart';
 import 'package:touhouonline/app/launcher_navigation.dart';
@@ -74,7 +75,14 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
       key: scaffoldKey,
       backgroundColor: LauncherBackdrop.page(context),
       drawer: compact
-          ? SiteDrawer(session: highlights.session, preferences: preferences)
+          ? SiteDrawer(
+              session: highlights.session,
+              onSettings: () => showLauncherSettings(
+                context,
+                preferences: preferences,
+                session: highlights.session,
+              ),
+            )
           : null,
       drawerEnableOpenDragGesture: compact && address.path == '/',
       body: SafeArea(

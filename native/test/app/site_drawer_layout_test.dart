@@ -137,19 +137,43 @@ void main() {
                 }),
               );
             }
-            final languageRow = find.descendant(
-              of: drawer,
-              matching: find.text(strings.language),
+            for (final label in [
+              strings.multiplayerGuide,
+              strings.firstUse,
+              strings.siteInformation,
+              strings.feedback,
+              strings.donate,
+            ]) {
+              expect(
+                find.descendant(of: drawer, matching: find.text(label)),
+                findsOneWidget,
+              );
+            }
+            expect(
+              find.descendant(of: drawer, matching: find.text(strings.help)),
+              findsNothing,
             );
+            expect(
+              find.descendant(of: drawer, matching: find.text(strings.site)),
+              findsNothing,
+            );
+            expect(
+              find.descendant(
+                of: drawer,
+                matching: find.text(strings.settings),
+              ),
+              findsOneWidget,
+            );
+            final settings = find.byKey(const ValueKey('drawer settings'));
             await tester.scrollUntilVisible(
-              languageRow,
-              150,
+              settings,
+              80,
               scrollable: find
                   .descendant(of: drawer, matching: find.byType(Scrollable))
                   .first,
             );
             await tester.pumpAndSettle();
-            await tester.tap(languageRow);
+            await tester.tap(settings);
             await tester.pumpAndSettle();
             expect(find.byType(LauncherLanguageRow), findsOneWidget);
             if (capture != null) {
@@ -163,31 +187,12 @@ void main() {
             await tester.binding.handlePopRoute();
             await tester.pumpAndSettle();
             expect(find.byType(LauncherLanguageRow), findsNothing);
-            final about = find.descendant(
-              of: drawer,
-              matching: find.text(strings.about),
-            );
-            await tester.scrollUntilVisible(
-              about,
-              150,
-              scrollable: find
-                  .descendant(of: drawer, matching: find.byType(Scrollable))
-                  .first,
-            );
-            await tester.tap(about);
-            await tester.pumpAndSettle();
-            final terms = find.descendant(
-              of: drawer,
-              matching: find.text(strings.terms),
-            );
-            expect(terms, findsOneWidget);
-            if (capture != null) {
-              await save(tester, boundary, Directory(capture), '$name-about');
-            }
             if (scale == 1) {
+              await tester.tap(find.byKey(const ValueKey('catalog menu')));
+              await tester.pumpAndSettle();
               await tester.tap(
                 find.descendant(
-                  of: drawer,
+                  of: find.byType(SiteDrawer),
                   matching: find.text(strings.siteInformation),
                 ),
               );
@@ -205,13 +210,16 @@ void main() {
               expect(tester.widget<SearchBar>(search).controller!.text, 'th06');
               await tester.tap(find.byKey(const ValueKey('catalog menu')));
               await tester.pumpAndSettle();
-            } else {
-              await tester.binding.handlePopRoute();
+              expect(
+                find.descendant(
+                  of: find.byType(SiteDrawer),
+                  matching: find.text(strings.terms),
+                ),
+                findsNothing,
+              );
+              await tester.tap(find.byTooltip(strings.closeMenu));
               await tester.pumpAndSettle();
             }
-            expect(terms, findsNothing);
-            await tester.tap(find.byTooltip(strings.closeMenu));
-            await tester.pumpAndSettle();
             expect(tester.widget<SearchBar>(search).controller!.text, 'th06');
             expect(tester.takeException(), isNull);
             expect(box.width, math.min(292, size.width - 32));

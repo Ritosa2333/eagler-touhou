@@ -10,8 +10,8 @@ import 'package:touhouonline/features/appearance/presentation/launcher_preferenc
 import 'package:touhouonline/features/library/presentation/library_page.dart';
 import 'package:touhouonline/l10n/strings.dart';
 import 'package:touhouonline/shared/domain/game.dart';
-import 'package:touhouonline/shared/ui/launcher_controls.dart';
 import 'package:touhouonline/features/site/presentation/site_navigation.dart';
+import 'package:touhouonline/shared/ui/launcher_controls.dart';
 
 import '../test/app/widget_test.dart' as fixtures;
 import 'capture_native_baseline_test.dart' show loadFonts, save;
@@ -72,7 +72,6 @@ void main() {
       await tester.pumpAndSettle();
 
       Future<void> openLanguages() async {
-        final strings = library.strings;
         final desktop = name == 'desktop';
         await tester.tap(
           desktop
@@ -80,19 +79,26 @@ void main() {
               : find.byKey(const ValueKey('catalog menu')),
         );
         await tester.pumpAndSettle();
-        final entry = desktop
-            ? find.byType(LauncherSelect<LauncherLanguage>)
-            : find.descendant(
-                of: find.byType(SiteDrawer),
-                matching: find.text(strings.language),
-              );
+        if (!desktop) {
+          final settings = find.byKey(const ValueKey('drawer settings'));
+          await tester.scrollUntilVisible(
+            settings,
+            120,
+            scrollable: find
+                .descendant(
+                  of: find.byType(SiteDrawer),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(settings);
+          await tester.pumpAndSettle();
+        }
+        final entry = find.byType(LauncherSelect<LauncherLanguage>);
         await tester.ensureVisible(entry);
         await tester.pumpAndSettle();
         expect(entry.hitTestable(), findsOneWidget);
-        if (!desktop) {
-          await tester.tap(entry);
-          await tester.pumpAndSettle();
-        }
       }
 
       Future<void> choose(LauncherLanguage language) async {
@@ -100,11 +106,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text(language.label).last);
         await tester.pumpAndSettle();
-        if (name == 'desktop') {
-          await tester.tap(find.byTooltip(library.strings.close));
-        } else {
-          await tester.tap(find.byTooltip(library.strings.closeMenu));
-        }
+        await tester.tap(find.byTooltip(library.strings.close));
         await tester.pumpAndSettle();
         expect(preferences.language, language);
         expect(tester.takeException(), isNull);

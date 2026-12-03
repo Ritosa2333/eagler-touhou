@@ -81,26 +81,37 @@ void main() {
       final app = fixtures.fixture(preferences: prefs);
       await tester.pumpWidget(app);
       await tester.pumpAndSettle();
-      final search = find.byType(SearchBar);
+      final search = find.descendant(
+        of: find.byKey(const ValueKey('mobile library toolbar')),
+        matching: find.byType(SearchBar),
+      );
       await tester.enterText(search, 'th06');
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
 
-      await _tap(tester, find.byKey(const ValueKey('catalog menu')));
-      final drawer = find.byType(SiteDrawer);
-      await _tap(
-        tester,
-        find.descendant(of: drawer, matching: find.text('界面语言')),
+      await tester.tap(find.byKey(const ValueKey('catalog menu')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      final settings = find.byKey(const ValueKey('drawer settings'));
+      await tester.scrollUntilVisible(
+        settings,
+        120,
+        scrollable: find
+            .descendant(
+              of: find.byType(SiteDrawer),
+              matching: find.byType(Scrollable),
+            )
+            .first,
       );
+      await tester.tap(settings);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 800));
       expect(find.byType(LauncherLanguageRow), findsOneWidget);
       await _language(tester, LauncherLanguage.english);
-      expect(find.text('Interface language'), findsNWidgets(2));
+      expect(find.text('Interface language'), findsOneWidget);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.byType(LauncherLanguageRow), findsNothing);
-      expect(find.byTooltip('Close menu').hitTestable(), findsOneWidget);
-
-      await _tap(tester, find.byTooltip('Close menu'));
       expect(tester.widget<SearchBar>(search).controller!.text, 'th06');
       expect(tester.widget<SearchBar>(search).hintText, 'Search');
       await _tap(tester, _tab('Home'));

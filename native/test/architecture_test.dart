@@ -257,9 +257,6 @@ const _crossFeatureAllowlist = <String, Set<String>>{
   'features/site/presentation/site_navigation.dart': {
     'features/account/presentation/account_session.dart',
     'features/account/presentation/account_summary.dart',
-    'features/appearance/presentation/launcher_appearance.dart',
-    'features/appearance/presentation/launcher_language.dart',
-    'features/appearance/presentation/launcher_preferences.dart',
   },
   'features/th09/presentation/th09_duel_replay_list.dart': {
     'features/account/data/account_api.dart',
@@ -319,7 +316,6 @@ const _sizeCeilings = <String, int>{
   'features/lobby/presentation/lobby_page.dart': 1109,
   'features/room/presentation/room_controller.dart': 611,
   'features/room/presentation/room_page.dart': 1162,
-  'features/site/presentation/site_navigation.dart': 417,
 };
 
 void main() {

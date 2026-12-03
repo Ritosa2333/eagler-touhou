@@ -4,10 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:touhouonline/features/account/presentation/account_session.dart';
 import 'package:touhouonline/features/account/presentation/account_summary.dart';
-import 'package:touhouonline/features/appearance/presentation/launcher_preferences.dart';
 import 'package:touhouonline/l10n/strings.dart';
-import 'package:touhouonline/features/appearance/presentation/launcher_appearance.dart';
-import 'package:touhouonline/features/appearance/presentation/launcher_language.dart';
+import 'package:touhouonline/features/site/presentation/drawer_preload.dart';
 import 'package:touhouonline/features/site/presentation/site_documents.dart';
 
 const feedbackUrl =
@@ -17,14 +15,9 @@ enum _SiteAction {
   firstUse(Icons.tips_and_updates_outlined, firstUsePath),
   faq(Icons.help_outline, faqPath),
   multiplayer(Icons.menu_book_outlined, multiplayerGuidePath),
-  support(Icons.favorite_border),
-  status(Icons.monitor_heart_outlined, uptimePath),
-  theme(Icons.contrast_outlined),
-  language(Icons.language),
   about(Icons.info_outline, aboutPath),
-  github(Icons.code),
-  terms(Icons.description_outlined, termsPath),
-  privacy(Icons.verified_user_outlined, privacyPath);
+  feedback(Icons.rate_review_outlined),
+  support(Icons.favorite_border);
 
   const _SiteAction(this.icon, [this.path]);
 
@@ -32,43 +25,26 @@ enum _SiteAction {
     firstUse => strings.firstUse,
     faq => strings.faq,
     multiplayer => strings.multiplayerGuide,
-    support => strings.supportUs,
-    status => strings.serviceStatus,
-    theme => strings.themeSettings,
-    language => strings.language,
-    about => strings.about,
-    github => 'GitHub',
-    terms => strings.terms,
-    privacy => strings.privacy,
+    about => strings.siteInformation,
+    feedback => strings.feedback,
+    support => strings.donate,
   };
   final IconData icon;
   final String? path;
 }
 
-List<({String title, List<_SiteAction> entries})> _groups(
-  LauncherStrings strings,
-) => [
-  (
-    title: strings.help,
-    entries: [_SiteAction.faq, _SiteAction.multiplayer, _SiteAction.firstUse],
-  ),
-  (title: strings.site, entries: [_SiteAction.support, _SiteAction.status]),
-  (
-    title: strings.settings,
-    entries: [
-      _SiteAction.theme,
-      _SiteAction.language,
-      _SiteAction.about,
-      _SiteAction.terms,
-      _SiteAction.privacy,
-    ],
-  ),
+const _drawerActions = <_SiteAction>[
+  _SiteAction.faq,
+  _SiteAction.multiplayer,
+  _SiteAction.firstUse,
+  _SiteAction.about,
+  _SiteAction.feedback,
+  _SiteAction.support,
 ];
 
 void _activate(
   BuildContext context,
-  _SiteAction action,
-  LauncherPreferences preferences, {
+  _SiteAction action, {
   VoidCallback? close,
 }) {
   if (close != null) {
@@ -78,117 +54,54 @@ void _activate(
   switch (action) {
     case _SiteAction.support:
       openSiteLink(context, '/assets/donation.webp');
-    case _SiteAction.theme:
-      showBackgroundSettings(context, preferences);
-    case _SiteAction.language:
-      showLauncherLanguage(context, preferences);
-    case _SiteAction.github:
-      openSiteLink(context, 'https://github.com/YomotsuHisami/eagler-touhou');
+    case _SiteAction.feedback:
+      openSiteLink(context, feedbackUrl);
     default:
       openSiteLink(context, action.path!);
   }
 }
 
-class SiteDrawer extends StatefulWidget {
+class SiteDrawer extends StatelessWidget {
   const SiteDrawer({
     super.key,
     required this.session,
-    required this.preferences,
+    required this.onSettings,
   });
 
   final AccountSession session;
-  final LauncherPreferences preferences;
-
-  @override
-  State<SiteDrawer> createState() => _SiteDrawerState();
-}
-
-class _SiteDrawerState extends State<SiteDrawer> {
-  LocalHistoryEntry? _panelEntry;
-  _SiteAction? _panel;
-
-  void _openPanel(_SiteAction panel) {
-    if (_panelEntry != null) return;
-    final route = ModalRoute.of(context)!;
-    final entry = LocalHistoryEntry(
-      onRemove: () {
-        if (!mounted || _panelEntry == null) return;
-        setState(() {
-          _panelEntry = null;
-          _panel = null;
-        });
-      },
-    );
-    route.addLocalHistoryEntry(entry);
-    setState(() {
-      _panelEntry = entry;
-      _panel = panel;
-    });
-  }
-
-  @override
-  void dispose() {
-    final entry = _panelEntry;
-    _panelEntry = null;
-    entry?.remove();
-    super.dispose();
-  }
+  final VoidCallback onSettings;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final strings = context.strings;
+    final background = theme.colorScheme.surfaceContainer;
     void close() {
-      _panelEntry?.remove();
+      FocusManager.instance.primaryFocus?.unfocus();
       Scaffold.of(context).closeDrawer();
     }
 
-    final panel = _panel;
-    final background = theme.colorScheme.surfaceContainer;
-    Widget groupFrame(Widget child) => Card.outlined(
-      margin: EdgeInsets.zero,
-      color: background,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
-        side: BorderSide(color: theme.colorScheme.outlineVariant),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: child,
-    );
-    Widget entry(_SiteAction action, {String? label}) => ListTile(
+    Widget entry({
+      required IconData icon,
+      required String label,
+      required VoidCallback onTap,
+      Key? key,
+    }) => ListTile(
+      key: key,
       minTileHeight: 53,
       minLeadingWidth: 16,
       horizontalTitleGap: 16,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-      leading: Icon(action.icon, size: 16),
+      leading: Icon(icon, size: 16),
       title: Text(
-        label ?? action.label(strings),
+        label,
         style: theme.textTheme.bodyMedium?.copyWith(
           fontSize: 15,
           fontWeight: FontWeight.w500,
         ),
       ),
       trailing: const Icon(Icons.chevron_right, size: 14),
-      onTap:
-          panel == null &&
-              (action == _SiteAction.language || action == _SiteAction.about)
-          ? () => _openPanel(action)
-          : () => _activate(context, action, widget.preferences, close: close),
-    );
-    Widget groupEntries(List<_SiteAction> actions) => groupFrame(
-      Column(
-        children: [
-          for (final (index, action) in actions.indexed) ...[
-            if (index > 0) const Divider(height: 1),
-            entry(
-              action,
-              label: panel == _SiteAction.about && action == _SiteAction.about
-                  ? strings.siteInformation
-                  : null,
-            ),
-          ],
-        ],
-      ),
+      onTap: onTap,
     );
 
     return Drawer(
@@ -201,37 +114,24 @@ class _SiteDrawerState extends State<SiteDrawer> {
         child: Column(
           children: [
             Padding(
-              padding: EdgeInsetsDirectional.only(
-                start: panel == null ? 16 : 8,
-                end: 10,
-              ),
+              padding: const EdgeInsetsDirectional.only(start: 16, end: 10),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 68),
                 child: Row(
                   children: [
-                    if (panel != null)
-                      BackButton(onPressed: _panelEntry!.remove),
                     Expanded(
-                      child: panel != null
-                          ? Text(
-                              panel.label(strings),
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            )
-                          : Align(
-                              alignment: AlignmentDirectional.centerStart,
-                              child: Image.asset(
-                                theme.brightness == Brightness.dark
-                                    ? 'assets/launcher-wordmark-dark.png'
-                                    : 'assets/launcher-wordmark-light.png',
-                                width: 112,
-                                height: 32,
-                                fit: BoxFit.contain,
-                                semanticLabel: 'TouhouOnline',
-                              ),
-                            ),
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Image.asset(
+                          theme.brightness == Brightness.dark
+                              ? 'assets/launcher-wordmark-dark.png'
+                              : 'assets/launcher-wordmark-light.png',
+                          width: 112,
+                          height: 32,
+                          fit: BoxFit.contain,
+                          semanticLabel: 'TouhouOnline',
+                        ),
+                      ),
                     ),
                     IconButton(
                       tooltip: strings.closeMenu,
@@ -243,85 +143,98 @@ class _SiteDrawerState extends State<SiteDrawer> {
               ),
             ),
             Expanded(
-              child: ListView(
-                key: PageStorageKey(panel?.name ?? 'site drawer'),
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                children: [
-                  if (panel == _SiteAction.language)
-                    groupFrame(
-                      LauncherLanguageRow(preferences: widget.preferences),
-                    )
-                  else if (panel == _SiteAction.about)
-                    groupEntries([
-                      _SiteAction.about,
-                      _SiteAction.github,
-                      _SiteAction.terms,
-                      _SiteAction.privacy,
-                      _SiteAction.firstUse,
-                    ])
-                  else ...[
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 3),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: 70),
-                        child: Theme(
-                          data: theme.copyWith(
-                            listTileTheme: theme.listTileTheme.copyWith(
-                              horizontalTitleGap: 10,
-                              titleTextStyle: theme.textTheme.titleLarge
-                                  ?.copyWith(
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.w400,
+              child: LayoutBuilder(
+                builder: (context, constraints) => SingleChildScrollView(
+                  key: const PageStorageKey('site drawer'),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: constraints.maxHeight,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 3),
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(minHeight: 70),
+                              child: Theme(
+                                data: theme.copyWith(
+                                  listTileTheme: theme.listTileTheme.copyWith(
+                                    horizontalTitleGap: 10,
+                                    titleTextStyle: theme.textTheme.titleLarge
+                                        ?.copyWith(
+                                          fontSize: 20,
+                                          fontWeight: FontWeight.w400,
+                                        ),
                                   ),
-                            ),
-                            textButtonTheme: TextButtonThemeData(
-                              style: theme.textButtonTheme.style?.copyWith(
-                                padding: const WidgetStatePropertyAll(
-                                  EdgeInsets.symmetric(horizontal: 4),
-                                ),
-                                minimumSize: const WidgetStatePropertyAll(
-                                  Size(0, 44),
-                                ),
-                                textStyle: WidgetStatePropertyAll(
-                                  theme.textTheme.bodyMedium?.copyWith(
-                                    fontSize: 14,
+                                  textButtonTheme: TextButtonThemeData(
+                                    style: theme.textButtonTheme.style
+                                        ?.copyWith(
+                                          padding: const WidgetStatePropertyAll(
+                                            EdgeInsets.symmetric(horizontal: 4),
+                                          ),
+                                          minimumSize:
+                                              const WidgetStatePropertyAll(
+                                                Size(0, 44),
+                                              ),
+                                          textStyle: WidgetStatePropertyAll(
+                                            theme.textTheme.bodyMedium
+                                                ?.copyWith(fontSize: 14),
+                                          ),
+                                        ),
                                   ),
                                 ),
+                                child: AccountSummary(session: session),
                               ),
                             ),
                           ),
-                          child: AccountSummary(
-                            session: widget.session,
-                            beforeOpen: close,
+                          const DrawerPreload(),
+                          Card.outlined(
+                            margin: EdgeInsets.zero,
+                            color: background,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              side: BorderSide(
+                                color: theme.colorScheme.outlineVariant,
+                              ),
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: Column(
+                              children: [
+                                for (final (index, action)
+                                    in _drawerActions.indexed) ...[
+                                  if (index > 0) const Divider(height: 1),
+                                  entry(
+                                    icon: action.icon,
+                                    label: action.label(strings),
+                                    onTap: () => _activate(
+                                      context,
+                                      action,
+                                      close: close,
+                                    ),
+                                  ),
+                                ],
+                                const Divider(height: 1),
+                                entry(
+                                  key: const ValueKey('drawer settings'),
+                                  icon: Icons.settings_outlined,
+                                  label: strings.settings,
+                                  onTap: () {
+                                    final open = onSettings;
+                                    close();
+                                    open();
+                                  },
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
+                        ],
                       ),
                     ),
-                    for (final group in _groups(strings)) ...[
-                      Padding(
-                        padding: const EdgeInsets.only(top: 18, bottom: 6),
-                        child: Text(
-                          group.title,
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                      groupEntries(
-                        group.entries
-                            .where(
-                              (action) =>
-                                  action != _SiteAction.firstUse &&
-                                  action != _SiteAction.terms &&
-                                  action != _SiteAction.privacy,
-                            )
-                            .toList(),
-                      ),
-                    ],
-                  ],
-                ],
+                  ),
+                ),
               ),
             ),
           ],
@@ -332,13 +245,8 @@ class _SiteDrawerState extends State<SiteDrawer> {
 }
 
 class DesktopSiteActions extends StatelessWidget {
-  const DesktopSiteActions({
-    super.key,
-    required this.preferences,
-    required this.onSettings,
-  });
+  const DesktopSiteActions({super.key, required this.onSettings});
 
-  final LauncherPreferences preferences;
   final VoidCallback onSettings;
 
   @override
@@ -402,7 +310,7 @@ class DesktopSiteActions extends StatelessWidget {
                     EdgeInsets.symmetric(horizontal: 12),
                   ),
                 ),
-                onPressed: () => _activate(context, action, preferences),
+                onPressed: () => _activate(context, action),
                 child: Text(action.label(strings)),
               ),
           ],
@@ -415,10 +323,7 @@ class DesktopSiteActions extends StatelessWidget {
           }),
         ),
         link(strings.feedback, () => openSiteLink(context, feedbackUrl)),
-        link(
-          strings.donate,
-          () => _activate(context, _SiteAction.support, preferences),
-        ),
+        link(strings.donate, () => _activate(context, _SiteAction.support)),
         link(
           strings.settings,
           onSettings,

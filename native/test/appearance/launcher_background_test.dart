@@ -16,6 +16,7 @@ import 'package:touhouonline/shared/domain/game.dart';
 import 'package:touhouonline/l10n/strings.dart';
 import 'package:touhouonline/features/appearance/presentation/launcher_background.dart';
 import 'package:touhouonline/features/library/presentation/library_page.dart';
+import 'package:touhouonline/features/site/presentation/site_navigation.dart';
 
 import '../../tools/capture_native_baseline_test.dart' show loadFonts, save;
 import '../app/widget_test.dart' as launcher;
@@ -203,16 +204,31 @@ void main() {
           await _tap(tester, find.byKey(const ValueKey('masthead settings')));
         } else {
           await _tap(tester, find.byKey(const ValueKey('catalog menu')));
-          final theme = find.widgetWithText(ListTile, strings.themeSettings);
-          await tester.ensureVisible(theme);
-          await _tap(tester, theme);
+          final settings = find.byKey(const ValueKey('drawer settings'));
+          await tester.scrollUntilVisible(
+            settings,
+            120,
+            scrollable: find
+                .descendant(
+                  of: find.byType(SiteDrawer),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          );
+          await tester.pumpAndSettle();
+          await _tap(tester, settings);
         }
         final baseLabel = find.byKey(const ValueKey('theme base label'));
+        await tester.ensureVisible(baseLabel);
+        await tester.pumpAndSettle();
         final options = find.byKey(const ValueKey('theme base segments'));
-        expect(
-          tester.getCenter(baseLabel).dy,
-          closeTo(tester.getCenter(options).dy, 1),
-        );
+        final labelBox = tester.getRect(baseLabel);
+        final optionBox = tester.getRect(options);
+        if (labelBox.center.dy < optionBox.top) {
+          expect(labelBox.left, closeTo(optionBox.left, 1));
+        } else {
+          expect(labelBox.center.dy, closeTo(optionBox.center.dy, 1));
+        }
         expect(
           tester.getTopLeft(baseLabel).dx,
           tester.getTopLeft(find.text(strings.backgroundPresets)).dx,
@@ -230,16 +246,9 @@ void main() {
           expect(preferences.theme, mode);
           final theme = Theme.of(tester.element(baseLabel));
           expect(theme.brightness, brightness);
-          final title = device == 'desktop'
-              ? find.byKey(const ValueKey('launcher settings title'))
-              : find.text(strings.themeSettings).hitTestable().last;
+          final title = find.byKey(const ValueKey('launcher settings title'));
           final sheet = tester.widget<Material>(
-            find
-                .ancestor(
-                  of: device == 'desktop' ? title : baseLabel,
-                  matching: find.byType(Material),
-                )
-                .first,
+            find.ancestor(of: title, matching: find.byType(Material)).first,
           );
           final titleInk = tester
               .renderObject<RenderParagraph>(title)
@@ -267,6 +276,8 @@ void main() {
           }
         }
         expect(find.byKey(const ValueKey(BackgroundLayer.shade)), findsNothing);
+        await tester.ensureVisible(_preset(BackgroundMode.grid));
+        await tester.pumpAndSettle();
         await _tap(tester, _preset(BackgroundMode.grid));
         expect(
           tester
