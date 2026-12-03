@@ -42,7 +42,7 @@ TEST(player_presentation_draw_restores_renderer_scratch_and_repeats_geometry) {
     StageBattle battle;
     StagePresentation presentation(animations, renderer, {4, 5, 6}, 0);
     const auto empty = synthetic_anm(1, trivial_scripts(1));
-    std::ifstream file("/work/artifacts/reference/raw/pl00.anm", std::ios::binary);
+    std::ifstream file("artifacts/reference/raw/pl00.anm", std::ios::binary);
     const std::vector<u8> player{std::istreambuf_iterator<char>(file), {}};
     CHECK(!player.empty());
     CHECK(load_bank(animations, 4, empty));
