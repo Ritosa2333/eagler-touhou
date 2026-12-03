@@ -50,8 +50,9 @@ StageEnemy* nearest_target(StageSim& sim, float x, float y, float range) {
     float best = range * range;
     for (auto& enemy : sim.enemies) {
         if (enemy->dead || (enemy->flags & 0x18000021u)) continue;
-        const float dx = enemy->position[0] - x, dy = enemy->position[1] - y;
-        const float distance = dx * dx + dy * dy;
+        const double dx = double(enemy->position[0]) - x;
+        const double dy = double(enemy->position[1]) - y;
+        const float distance = float(dx * dx + dy * dy);
         if (distance < best) {
             result = enemy.get();
             best = distance;
