@@ -1985,10 +1985,12 @@ bool SendLocalSample(std::uint32_t captureFrame, const FrameInput &input);
 FrameInput ContinuePhysicalInput(const FrameInput &input)
 {
     FrameInput continued = input;
-    // Only state that is safe to hold across an input slot we could not sample
-    // individually. One-shot/menu/debug edges must never be manufactured.
+    // Preserve the last Menu level in unsampled slots. Clearing it between
+    // two samples of the same Escape hold would create a second press and
+    // immediately close the shared pause menu. Holding a touch Menu pulse
+    // until the next real sample still produces just one press.
     continued.buttons &= static_cast<std::uint16_t>(
-        TH_BUTTON_DIRECTION | TH_BUTTON_FOCUS | TH_BUTTON_SHOOT | TH_BUTTON_SKIP);
+        TH_BUTTON_DIRECTION | TH_BUTTON_FOCUS | TH_BUTTON_SHOOT | TH_BUTTON_SKIP | TH_BUTTON_MENU);
     continued.touchBomb = false;
     if (continued.analogMode == AnalogMode::DirectTouchBegin ||
         continued.analogMode == AnalogMode::DirectTouchDelta)
@@ -2041,7 +2043,7 @@ bool PumpBufferedLockstepInput()
         // arrives late. Missed historical slots receive only the previous
         // holdable state; the newest slot samples hardware exactly once and is
         // the only slot allowed to consume accumulated DirectTouch movement or
-        // one-shot Bomb/Menu edges.
+        // new Bomb/Menu presses.
         constexpr unsigned maxCatchupCaptures = 8;
         const std::uint64_t overdue = now - g_NextInputCaptureNs;
         const std::uint32_t delay = g_Core.LocalFrameForCapture(0);
