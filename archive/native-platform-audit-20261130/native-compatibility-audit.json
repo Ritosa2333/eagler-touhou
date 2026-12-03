@@ -38250,5 +38250,227 @@
     ],
     "evidence": "native-th10-graphics-init-evidence.zip",
     "sha256": "bab6975702ec7222c0918bbc03fb3d68f8c988eb8eb8e1659f6aacfe31e01d12"
+  },
+  "th10RuntimeBoundary": {
+    "date": "2026-12-03",
+    "sourceHead": "92f18c3088ad21d53bcf47fe08accfa7a26eb99d",
+    "sourceFiles": 1871,
+    "runtimeInputsMatchDelivery": true,
+    "postValidationDocumentation": [
+      "ports/th10-mp/docs/DEVELOPMENT.md",
+      "ports/th10/docs/DEVELOPMENT.md"
+    ],
+    "sdlHostDefault": "ON",
+    "coreOnlyBuildOption": "EAGLER_BUILD_SDL_HOST=OFF",
+    "coreOnlyScope": "Compiler and dependency isolation; the installed game uses SDL.",
+    "cores": [
+      {
+        "architecture": "x64",
+        "game": "th10",
+        "archiveSha256": "708b5795a67dee662f14bce2ee0cc3932a41cddd541d8e811c7cfad801c01709",
+        "coreCompilationUnits": 175,
+        "archiveMembers": 175,
+        "firstMember": "AnmCapture.cpp.obj",
+        "machine": "AMD64 COFF",
+        "noSdlCompileDefinition": true,
+        "sdkHostDisabled": true,
+        "localizationConsumerRun": true
+      },
+      {
+        "architecture": "x64",
+        "game": "th10-mp",
+        "archiveSha256": "89d9fdd57a82e1463eb794669879010c4a6d9c349887b7c57c4dc7a145e37e62",
+        "coreCompilationUnits": 195,
+        "archiveMembers": 195,
+        "firstMember": "AnmCapture.cpp.obj",
+        "machine": "AMD64 COFF",
+        "noSdlCompileDefinition": true,
+        "sdkHostDisabled": true,
+        "localizationConsumerRun": true
+      },
+      {
+        "architecture": "arm64",
+        "game": "th10",
+        "archiveSha256": "dd976763a90039df0a7655a7cee384bef5589123709d715525e9f3ecfb4d40c9",
+        "coreCompilationUnits": 175,
+        "archiveMembers": 175,
+        "firstMember": "AnmCapture.cpp.o",
+        "machine": "AArch64 ELF64",
+        "noSdlCompileDefinition": true,
+        "sdkHostDisabled": true,
+        "localizationConsumerRun": false
+      },
+      {
+        "architecture": "arm64",
+        "game": "th10-mp",
+        "archiveSha256": "b7f92ddd55b977bc3f9e8572c08197b8fd2654d5988d21466d3466d5801d9e07",
+        "coreCompilationUnits": 195,
+        "archiveMembers": 195,
+        "firstMember": "AnmCapture.cpp.o",
+        "machine": "AArch64 ELF64",
+        "noSdlCompileDefinition": true,
+        "sdkHostDisabled": true,
+        "localizationConsumerRun": false
+      }
+    ],
+    "windowsFullHostBuilds": 2,
+    "linuxFullHostBuilds": 2,
+    "hostSourceSetsUnchanged": true,
+    "cp932": {
+      "realCodepageSha256": "37bac4b17c210cc62858f8d88b6b94a7adc217d23d3bec9d8e54ced0ccba45c5",
+      "samplesPerMode": 3,
+      "oldMismatchesPerMode": 3,
+      "currentMismatchesPerMode": 0
+    },
+    "parsers": {
+      "decimal": {
+        "rows": 4200,
+        "bytesEqual": true
+      },
+      "th10-practice": {
+        "rows": 12,
+        "bytesEqual": true
+      },
+      "th10-mp-practice": {
+        "rows": 12,
+        "bytesEqual": true
+      }
+    },
+    "windowsFailureInputsPerMode": 3,
+    "linuxReplays": {
+      "extra": {
+        "selectedStates": 39112,
+        "fields": [
+          "stage",
+          "replay_frame",
+          "stage_frame",
+          "score",
+          "rng",
+          "rng_calls"
+        ],
+        "allFieldsEqual": true,
+        "inputSha256": "f4878460427772d6245571484a15f22d1e9105fc9cee5aa74b4a17c892ace58b",
+        "entrySha256": "5426c74e6865bb8ed1b1b2c928095e7dac9dd1840d7f3d71d73189e4aa6099c5"
+      },
+      "demo2": {
+        "selectedStates": 7055,
+        "fields": [
+          "stage",
+          "replay_frame",
+          "stage_frame",
+          "score",
+          "rng",
+          "rng_calls"
+        ],
+        "allFieldsEqual": true,
+        "inputSha256": "af2b40a672a4ec85e268c29ee3003d891851ce16554b2d62ad6ba85330b50bb7",
+        "entrySha256": "5426c74e6865bb8ed1b1b2c928095e7dac9dd1840d7f3d71d73189e4aa6099c5"
+      },
+      "mp-confirmed": {
+        "selectedStates": 2499,
+        "fields": [
+          "screen",
+          "frame",
+          "gameplay_hash"
+        ],
+        "allFieldsEqual": true,
+        "inputSha256": "517f7bd92c6a8b49e0ced779507461f0f4efe12b6ef10e89c6e158be4cf94b9c",
+        "entrySha256": "5479f7e9c42c514a06d7d9379748d00431123dfd791b62bbffb2e600a4209771"
+      }
+    },
+    "webReplays": {
+      "ordinary": {
+        "complete": true,
+        "cursor": 39112,
+        "score": 864641590,
+        "selectedStates": 39114,
+        "allFieldsEqual": true,
+        "memory": "ArrayBuffer",
+        "workers": {
+          "Worker": 0,
+          "SharedWorker": 0
+        }
+      },
+      "multiplayer": [
+        {
+          "cursor": 2499,
+          "frames": 2499,
+          "complete": true,
+          "memory": "ArrayBuffer",
+          "workers": {
+            "Worker": 0,
+            "SharedWorker": 0
+          },
+          "sharedArrayBuffer": "function",
+          "variant": "baseline",
+          "hidden": false,
+          "errors": [],
+          "sampleCount": 2499,
+          "equalToBaseline": true
+        },
+        {
+          "cursor": 2499,
+          "frames": 2499,
+          "complete": true,
+          "memory": "ArrayBuffer",
+          "workers": {
+            "Worker": 0,
+            "SharedWorker": 0
+          },
+          "sharedArrayBuffer": "undefined",
+          "variant": "baseline",
+          "hidden": true,
+          "errors": [],
+          "sampleCount": 2499,
+          "equalToBaseline": true
+        },
+        {
+          "cursor": 2499,
+          "frames": 2499,
+          "complete": true,
+          "memory": "ArrayBuffer",
+          "workers": {
+            "Worker": 0,
+            "SharedWorker": 0
+          },
+          "sharedArrayBuffer": "function",
+          "variant": "current",
+          "hidden": false,
+          "errors": [],
+          "sampleCount": 2499,
+          "equalToBaseline": true
+        },
+        {
+          "cursor": 2499,
+          "frames": 2499,
+          "complete": true,
+          "memory": "ArrayBuffer",
+          "workers": {
+            "Worker": 0,
+            "SharedWorker": 0
+          },
+          "sharedArrayBuffer": "undefined",
+          "variant": "current",
+          "hidden": true,
+          "errors": [],
+          "sampleCount": 2499,
+          "equalToBaseline": true
+        }
+      ]
+    },
+    "webMemory": "ArrayBuffer",
+    "webWorkers": 0,
+    "demo2KnownScoreDifference": 30,
+    "normalUniqueCommits": 0,
+    "sourceAnchors": 13,
+    "performanceQualified": false,
+    "scopeGaps": [
+      "Full arm64 SDL applications and physical devices",
+      "New Windows visible-window replay and frame timing",
+      "Complete native spectator controls, settlement and normal closes",
+      "Audible quality and device loss"
+    ],
+    "evidence": "native-th10-runtime-boundary-evidence.zip",
+    "sha256": "d37f01c47318264ea82daf345250955f11f72616dec88957a1778e01057546c3"
   }
 }

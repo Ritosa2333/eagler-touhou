@@ -62,7 +62,7 @@ cmake -S ports/th10 -B /tmp/th10-core -DEAGLER_BUILD_SDL_HOST=OFF -DBUILD_TESTIN
 cmake --build /tmp/th10-core --target th10_runtime
 ```
 
-MP 换用对应目录；目标工具链通过 CMake 参数提供。此配置不查找 SDL、字体、图形和联网 SDK，产物为核心静态库，设备运行按完整程序验收。
+MP 换用对应目录，目标工具链通过 CMake 参数提供。此配置不查找 SDL、字体、图形和联网 SDK，产物为核心静态库，设备运行按完整程序验收。
 
 ### Windows 运行目录
 

@@ -1,6 +1,6 @@
 # 文档总表
 
-共 870 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
+共 872 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
 
 项目说明按当前目录重写；许可证保留原文，生成报告由各自工具更新。原有 498 份 Markdown 的逐篇去向见[旧文档去向](history/INDEX.md)。
 
@@ -791,12 +791,14 @@
 | 许可证与声明 | [ports/th10-mp/portable/sdl/third_party/miniaudio.LICENSE](../ports/th10-mp/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
 | 许可证与声明 | [ports/th10-mp/web/assets/vendor/th10-rebuilt.LICENSE](../ports/th10-mp/web/assets/vendor/th10-rebuilt.LICENSE) | th10 rebuilt |
 | 许可证与声明 | [ports/th10-mp/web/cpp/game/THPRAC-LICENSE.txt](../ports/th10-mp/web/cpp/game/THPRAC-LICENSE.txt) | MIT License |
+| 许可证与声明 | [ports/th10-mp/web/cpp/rebuild/third_party/fast_float.LICENSE](../ports/th10-mp/web/cpp/rebuild/third_party/fast_float.LICENSE) | fast_float |
 | 许可证与声明 | [ports/th10-mp/web/cpp/sdl/third_party/miniaudio.LICENSE](../ports/th10-mp/web/cpp/sdl/third_party/miniaudio.LICENSE) | miniaudio |
 | 许可证与声明 | [ports/th10-mp/web/reference/eagler-th07/LICENSE](../ports/th10-mp/web/reference/eagler-th07/LICENSE) | LICENSE |
 | 许可证与声明 | [ports/th10-mp/web/tools/Node.LICENSE](../ports/th10-mp/web/tools/Node.LICENSE) | Node |
 | 许可证与声明 | [ports/th10/portable/sdl/third_party/miniaudio.LICENSE](../ports/th10/portable/sdl/third_party/miniaudio.LICENSE) | miniaudio |
 | 许可证与声明 | [ports/th10/web/assets/vendor/th10-rebuilt.LICENSE](../ports/th10/web/assets/vendor/th10-rebuilt.LICENSE) | th10 rebuilt |
 | 许可证与声明 | [ports/th10/web/cpp/game/THPRAC-LICENSE.txt](../ports/th10/web/cpp/game/THPRAC-LICENSE.txt) | MIT License |
+| 许可证与声明 | [ports/th10/web/cpp/rebuild/third_party/fast_float.LICENSE](../ports/th10/web/cpp/rebuild/third_party/fast_float.LICENSE) | fast_float |
 | 许可证与声明 | [ports/th10/web/cpp/sdl/third_party/miniaudio.LICENSE](../ports/th10/web/cpp/sdl/third_party/miniaudio.LICENSE) | miniaudio |
 | 许可证与声明 | [ports/th10/web/reference/eagler-th07/LICENSE](../ports/th10/web/reference/eagler-th07/LICENSE) | LICENSE |
 | 许可证与声明 | [ports/th10/web/tools/Node.LICENSE](../ports/th10/web/tools/Node.LICENSE) | Node |
