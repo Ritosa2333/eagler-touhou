@@ -39810,6 +39810,98 @@
       "Standalone diagnostic root and legacy cross-game path cleanup"
     ],
     "evidence": "native-compiler-boundary-evidence.zip",
-    "sha256": "ec6a864a359485654717de70ad4f3e6049727c6e3cbdf7087425e8c507054c96"
+    "sha256": "56978ed95249ff6250237848371747f24ada2d3399944d6d5e8515a1f1d35b66",
+    "linuxArm64References": {
+      "sourceHead": "3aec549d51863a3bc126b455720f9398f5700bc7",
+      "platform": "Linux arm64",
+      "execution": "QEMU user mode",
+      "cases": 12,
+      "passed": 12,
+      "runtimeLibrariesUnchanged": true,
+      "physicalArm64Device": false,
+      "fullReplayQualified": false,
+      "results": [
+        {
+          "game": "th10",
+          "tests": 6,
+          "exitCode": 0,
+          "executables": [
+            {
+              "target": "th10-script-references",
+              "entrySha256": "40e431569f88ff52c01a7426adbcb584c4b3c3e64634b23c20b59bba1c505eb8",
+              "machine": "AArch64 ELF64"
+            },
+            {
+              "target": "th10-animation-references",
+              "entrySha256": "2acbad813356b7c1856695d7892ca63ff228a69583e64c054d624198ba356bf9",
+              "machine": "AArch64 ELF64"
+            },
+            {
+              "target": "th10-stage-references",
+              "entrySha256": "e93a1150e7c7bc0793ea245856b5b16436dcdfda7cd1d8eb0663f3cfe77778aa",
+              "machine": "AArch64 ELF64"
+            },
+            {
+              "target": "th10-menu-references",
+              "entrySha256": "18ac86f0547464246edbb9d5d2031a65f46ef30d0a97789b638f332af4609ae9",
+              "machine": "AArch64 ELF64"
+            },
+            {
+              "target": "th10-runtime-references",
+              "entrySha256": "8acd97fbda2c2367dd72a0756587c5bacce7834df83ffe92d6a3ba4bc86263dd",
+              "machine": "AArch64 ELF64"
+            },
+            {
+              "target": "th10-localization-host",
+              "entrySha256": "81720f3fe62e21fc5f116d2a311ec7f8a1d6e2fa06415b060fd7417aeda8ae61",
+              "machine": "AArch64 ELF64"
+            }
+          ],
+          "runtimeLibrarySha256": "27a739eed7f67ca5aebded34bfd34bda0da65fdb9e10278b1017f48f1f3b65ae",
+          "runtimeLibraryBytesUnchanged": true,
+          "physicalArm64Device": false
+        },
+        {
+          "game": "th10-mp",
+          "tests": 6,
+          "exitCode": 0,
+          "executables": [
+            {
+              "target": "th10-mp-script-references",
+              "entrySha256": "40e431569f88ff52c01a7426adbcb584c4b3c3e64634b23c20b59bba1c505eb8",
+              "machine": "AArch64 ELF64"
+            },
+            {
+              "target": "th10-mp-animation-references",
+              "entrySha256": "131fc3afa4e6780e916f61e92483cf20cbef716d08ae2b03eb9a8cf73b1d9b51",
+              "machine": "AArch64 ELF64"
+            },
+            {
+              "target": "th10-mp-stage-references",
+              "entrySha256": "24c37762ec06bda438c7730ceb185cf67bda37a19ccf1c4444a188614b9366d8",
+              "machine": "AArch64 ELF64"
+            },
+            {
+              "target": "th10-mp-menu-references",
+              "entrySha256": "18ac86f0547464246edbb9d5d2031a65f46ef30d0a97789b638f332af4609ae9",
+              "machine": "AArch64 ELF64"
+            },
+            {
+              "target": "th10-mp-runtime-references",
+              "entrySha256": "8acd97fbda2c2367dd72a0756587c5bacce7834df83ffe92d6a3ba4bc86263dd",
+              "machine": "AArch64 ELF64"
+            },
+            {
+              "target": "th10-mp-localization-host",
+              "entrySha256": "900c43e41011d16252ecae312fd58dfc3fdbb9ff80abf26ae6af9f4f61802d01",
+              "machine": "AArch64 ELF64"
+            }
+          ],
+          "runtimeLibrarySha256": "60ba1b4dcbe826ec01601cde9a9f91ddcb7a2b7c73e367c0ed05eecd983c2890",
+          "runtimeLibraryBytesUnchanged": true,
+          "physicalArm64Device": false
+        }
+      ]
+    }
   }
 }
