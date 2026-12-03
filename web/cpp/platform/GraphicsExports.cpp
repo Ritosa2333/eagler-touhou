@@ -103,7 +103,11 @@ GRAPHICS_EXPORT("graphics_configure_arithmetic") void graphics_configure_arithme
 GRAPHICS_EXPORT("graphics_arithmetic_mode") void graphics_arithmetic_mode(u32 precision,u32 rounding){arithmetic_mode(static_cast<Precision>(precision),static_cast<Rounding>(rounding));}
 GRAPHICS_EXPORT("graphics_create") browser::GraphicsDevice* graphics_create(const browser::GraphicsPresentation* params,u32 flags){
     auto* bytes=std::malloc(sizeof(browser::GraphicsDevice));if(!bytes)return nullptr;
-    auto* device=new(bytes)browser::GraphicsDevice(host);device->initialize(*params,flags);return device;
+    auto* device=new(bytes)browser::GraphicsDevice(host);device->initialize(*params,flags);
+#ifndef __EMSCRIPTEN__
+    if(!device->handle){device->~GraphicsDevice();std::free(device);return nullptr;}
+#endif
+    return device;
 }
 GRAPHICS_EXPORT("graphics_destroy") void graphics_destroy(browser::GraphicsDevice* device){if(device){device->release();device->~GraphicsDevice();std::free(device);}}
 #ifndef TH_NATIVE_PLATFORM
