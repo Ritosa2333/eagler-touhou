@@ -263,6 +263,28 @@ TEST(transition_destroys_old_stage_managers_at_original_boundary) {
     CHECK_EQ(h.scene->previous_scenery_bank, 7);
 }
 
+TEST(stage_transition_removes_active_screen_shakes) {
+    TransitionHarness h;
+    auto& sim = h.scene->battle.sim;
+    h.progress.scene_flags = 0;
+    const auto visual_at_start = h.random.index();
+    const auto game_at_start = sim.random.index();
+    CHECK(sim.screen_shake(90, 8, 4));
+    CHECK(h.scene->battle.bomb_screen_shake(12, 5, 60, 5));
+    CHECK(h.scheduler.update() >= 0);
+    CHECK(h.random.index() > visual_at_start);
+    CHECK(sim.random.index() > game_at_start);
+
+    h.progress.stage = 2;
+    CHECK(h.scene->prepare_transition(26, "st02.std"));
+    const auto visual_before = h.random.index();
+    const auto game_before = sim.random.index();
+    CHECK(h.scheduler.update() >= 0);
+    CHECK(h.scheduler.update() >= 0);
+    CHECK_EQ(h.random.index(), visual_before);
+    CHECK_EQ(sim.random.index(), game_before);
+}
+
 TEST(next_scenery_consumes_ribbon_rng_when_the_transition_starts) {
     TransitionHarness h;
     h.host.assets["st03.std"] = read_asset("st03.std");
