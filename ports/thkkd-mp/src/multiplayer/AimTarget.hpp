@@ -3,6 +3,7 @@
 #include <cstdint>
 namespace kaikeidou::multiplayer {
 enum class AimPolicy { Nearest, Average, MinY, Furthest };
+enum class AimLockPhase { Acquire, Track, Consume };
 struct AimPoint {
     std::uint64_t x = 0, y = 0;
     bool valid = false;

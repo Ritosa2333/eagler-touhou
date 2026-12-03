@@ -95,16 +95,11 @@ public:
         if(game_.player.quad(0x90)==state.applied_x)game_.player.quad(0x90,state.saved_x);
         if(game_.player.quad(0x98)==state.applied_y)game_.player.quad(0x98,state.saved_y);
     }
-    AimScopeState aim_lock_acquire(std::uint64_t origin_x,std::uint64_t origin_y,AimPolicy policy)override{
-        const int seat=select_seat(origin_x,origin_y,policy);
-        state.locked_aim_seat=seat;
-        if(seat<0)return {};
-        return aim_enter_point(state.seats[unsigned(seat)].player.quad(0x90),state.seats[unsigned(seat)].player.quad(0x98));
-    }
-    AimScopeState aim_lock_consume(std::uint64_t fallback_x,std::uint64_t fallback_y,AimPolicy fallback_policy)override{
-        int seat=state.locked_aim_seat;
-        state.locked_aim_seat=-1;
-        if(!usable_seat(seat))seat=select_seat(fallback_x,fallback_y,fallback_policy);
+    AimScopeState aim_lock(AimLockPhase phase,std::uint64_t origin_x,std::uint64_t origin_y,AimPolicy policy)override{
+        int seat=(phase==AimLockPhase::Acquire||!usable_seat(state.locked_aim_seat))
+            ?select_seat(origin_x,origin_y,policy)
+            :state.locked_aim_seat;
+        state.locked_aim_seat=(phase==AimLockPhase::Consume)?-1:seat;
         if(seat<0)return {};
         return aim_enter_point(state.seats[unsigned(seat)].player.quad(0x90),state.seats[unsigned(seat)].player.quad(0x98));
     }

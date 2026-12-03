@@ -38,21 +38,41 @@ EMSCRIPTEN_KEEPALIVE const unsigned* thkkd_test_mp_aim_scope(unsigned policy,dou
     store(4,crt_sse2::real(memory.quad(0xa8cdf8)));store(5,crt_sse2::real(memory.quad(0xa8ce00)));
     return out.data();
 }
-// 跨帧共目标锁夹具：mode=0 获取并锁定，mode=1 消费锁定目标（失效时退回），mode=2 清除锁。
+// 跨帧共目标锁夹具：mode=0 获取并锁定，mode=1 消费锁定目标（失效时退回），mode=2 清除锁，mode=3 追踪更新。
 EMSCRIPTEN_KEEPALIVE const unsigned* thkkd_test_mp_aim_lock_scope(unsigned mode,unsigned policy,double x,double y){
     static std::array<unsigned,12> out{};
     const auto store=[&](std::size_t index,double value){std::uint64_t bits;std::memcpy(&bits,&value,8);out[index*2]=unsigned(bits);out[index*2+1]=unsigned(bits>>32);};
-    if(!multiplayer_world||policy>3||mode>2){for(auto& value:out)value=0xffffffffu;return out.data();}
+    if(!multiplayer_world||policy>3||mode>3){for(auto& value:out)value=0xffffffffu;return out.data();}
     if(mode==2){multiplayer_world->aim_lock_clear();for(auto& value:out)value=0;return out.data();}
     const auto& memory=game->memory();
     store(0,crt_sse2::real(memory.quad(0xa8cdf8)));store(1,crt_sse2::real(memory.quad(0xa8ce00)));
     constexpr std::array<multiplayer::AimPolicy,4> policies{{multiplayer::AimPolicy::Nearest,multiplayer::AimPolicy::Average,multiplayer::AimPolicy::MinY,multiplayer::AimPolicy::Furthest}};
-    const auto scope=mode==0
-        ?multiplayer_world->aim_lock_acquire(crt_sse2::bits(x),crt_sse2::bits(y),policies[policy])
-        :multiplayer_world->aim_lock_consume(crt_sse2::bits(x),crt_sse2::bits(y),policies[policy]);
+    const auto lock_phase=mode==0?multiplayer::AimLockPhase::Acquire:mode==3?multiplayer::AimLockPhase::Track:multiplayer::AimLockPhase::Consume;
+    const auto scope=multiplayer_world->aim_lock(lock_phase,crt_sse2::bits(x),crt_sse2::bits(y),policies[policy]);
     store(2,crt_sse2::real(memory.quad(0xa8cdf8)));store(3,crt_sse2::real(memory.quad(0xa8ce00)));
     multiplayer_world->aim_leave(scope);
     store(4,crt_sse2::real(memory.quad(0xa8cdf8)));store(5,crt_sse2::real(memory.quad(0xa8ce00)));
+    return out.data();
+}
+// 特效 kind=13 多人渲染位置检查：写入第 0 槽 kind=13 坐标后调用原生效果绘制入口 0x612480，
+// 返回渲染队列首个圆形实例坐标 (x, y) 以核对是否按效果坐标而非 1P 房主绘制。
+EMSCRIPTEN_KEEPALIVE const float* thkkd_test_mp_effect13_draw_xy(double x,double y){
+    static std::array<float,3> out{};
+    out={-1.f,-1.f,0.f};
+    if(!multiplayer_world||!world||!game||!platform)return out.data();
+    const bool old_no_render=platform->no_render;
+    platform->no_render=false;
+    for(auto& eff:world->effects.effects)eff={};
+    auto& eff=world->effects.effects[0];
+    eff.word(0,1);eff.word(4,2);eff.word(8,0x123456u);eff.word(0xc,13);
+    eff.quad(0x60,crt_sse2::bits(x));eff.quad(0x68,crt_sse2::bits(y));
+    game->memory().reconcile();
+    shared_render_queue().begin_frame();
+    platform->invoke({static_cast<MenuSceneApi>(0x612480u),{},{},{}});
+    platform->no_render=old_no_render;
+    for(const auto& inst:shared_render_queue().instances){
+        if(((inst.meta>>1)&7u)==2u){out={inst.x,inst.y,1.f};break;}
+    }
     return out.data();
 }
 }

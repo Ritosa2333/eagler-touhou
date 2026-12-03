@@ -2957,11 +2957,11 @@ L61269a:r.push(0x61269f);r.external(0x6968c0);
 L61269f:r.reg[1]=U(0x100u);
 L6126a4:r.reg[1]=U(r.alu(NativeAlu::sub,U(r.reg[1]),U(r.reg[0]),32));
 L6126a6:r.push(r.reg[1]);
-L6126a7:r.fpush(r.floating<8>((0xa8ce00u)));
+L6126a7:if(r.seat_layer_cb){const auto idx=U(r.load<4>((0xfffffffcu+r.reg[5])))*0x70u;r.fpush(r.floating<8>((0xa73628u+idx)));}else{r.fpush(r.floating<8>((0xa8ce00u)));}
 L6126ad:r.push(0x6126b2);r.external(0x6968c0);
 L6126b2:r.reg[0]=U(r.alu(NativeAlu::add,U(r.reg[0]),U(0x10u),32));
 L6126b5:r.push(r.reg[0]);
-L6126b6:r.fpush(r.floating<8>((0xa8cdf8u)));
+L6126b6:if(r.seat_layer_cb){const auto idx=U(r.load<4>((0xfffffffcu+r.reg[5])))*0x70u;r.fpush(r.floating<8>((0xa73620u+idx)));}else{r.fpush(r.floating<8>((0xa8cdf8u)));}
 L6126bc:r.push(0x6126c1);r.external(0x6968c0);
 L6126c1:r.reg[0]=U(r.alu(NativeAlu::add,U(r.reg[0]),U(0x20u),32));
 L6126c4:r.push(r.reg[0]);

@@ -44,12 +44,18 @@ try{
     c._thkkd_test_mp_player(2,2,3,100,0,0,350,410);
     const lockWarn=aimLock(0,3,192,224);
     c._thkkd_test_mp_player(1,2,3,100,0,0,50,50);
+    c._thkkd_test_mp_player(2,2,3,100,0,0,340,400);
+    const lockTrack=aimLock(3,3,192,224);
     c._thkkd_test_mp_player(2,2,3,100,0,0,230,230);
     const lockFireKept=aimLock(1,3,192,224);
     const lockWarn2=aimLock(0,3,192,224);
     c._thkkd_test_mp_ghost(1);
+    const lockTrackFallback=aimLock(3,3,192,224);
     const lockFireFallback=aimLock(1,3,192,224);
-    return {near,average,far,ghost,ghostAverage,three,threeNearestCenter,threeMinY,threeFurthestCenter,ghostMinY,lockWarn,lockFireKept,lockWarn2,lockFireFallback};
+    const effPtr=c._thkkd_test_mp_effect13_draw_xy(340,400);
+    const effIdx=effPtr>>>2;
+    const effect13Draw={x:c.HEAPF32[effIdx],y:c.HEAPF32[effIdx+1],ok:c.HEAPF32[effIdx+2]};
+    return {near,average,far,ghost,ghostAverage,three,threeNearestCenter,threeMinY,threeFurthestCenter,ghostMinY,lockWarn,lockTrack,lockFireKept,lockWarn2,lockTrackFallback,lockFireFallback,effect13Draw};
   });
   const close=(a,b,label)=>{assert.ok(Math.abs(a-b)<1e-6,`${label}: ${a} != ${b}`);};
   close(result.near.inside[0],300,'最近目标X');close(result.near.inside[1],100,'最近目标Y');
@@ -63,10 +69,15 @@ try{
   close(result.threeFurthestCenter.inside[0],350,'离中心最远目标X');close(result.threeFurthestCenter.inside[1],410,'离中心最远目标Y');
   close(result.ghostMinY.inside[0],192,'幽灵排除后最靠上X');close(result.ghostMinY.inside[1],240,'幽灵排除后最靠上Y');
   close(result.lockWarn.inside[0],350,'预告锁定最远目标X');close(result.lockWarn.inside[1],410,'预告锁定最远目标Y');
+  close(result.lockTrack.inside[0],340,'预告期间持续跟随锁定席位X');close(result.lockTrack.inside[1],400,'预告期间持续跟随锁定席位Y');
   close(result.lockFireKept.inside[0],230,'发弹保留同一锁定玩家X');close(result.lockFireKept.inside[1],230,'发弹保留同一锁定玩家Y');
   close(result.lockWarn2.inside[0],50,'二次预告锁定最远玩家X');close(result.lockWarn2.inside[1],50,'二次预告锁定最远玩家Y');
-  close(result.lockFireFallback.inside[0],230,'锁定位成幽灵后回退最远玩家X');close(result.lockFireFallback.inside[1],230,'锁定位成幽灵后回退最远玩家Y');
-  for(const key of ['near','average','far','ghost','ghostAverage','three','threeNearestCenter','threeMinY','threeFurthestCenter','ghostMinY','lockWarn','lockFireKept','lockWarn2','lockFireFallback']){
+  close(result.lockTrackFallback.inside[0],230,'预告期间锁定位成幽灵即切至新最远X');close(result.lockTrackFallback.inside[1],230,'预告期间锁定位成幽灵即切至新最远Y');
+  close(result.lockFireFallback.inside[0],230,'发弹保留回退席位X');close(result.lockFireFallback.inside[1],230,'发弹保留回退席位Y');
+  assert.equal(result.effect13Draw.ok,1,'特效13成功产生绘制圆');
+  close(result.effect13Draw.x,372,'特效13多人渲染中心X(非房主192)');
+  close(result.effect13Draw.y,416,'特效13多人渲染中心Y(非房主240)');
+  for(const key of ['near','average','far','ghost','ghostAverage','three','threeNearestCenter','threeMinY','threeFurthestCenter','ghostMinY','lockWarn','lockTrack','lockFireKept','lockWarn2','lockTrackFallback','lockFireFallback']){
     close(result[key].after[0],result[key].before[0],`${key} 复位X`);
     close(result[key].after[1],result[key].before[1],`${key} 复位Y`);
     report.rows.push({check:key,before:result[key].before,inside:result[key].inside,after:result[key].after});

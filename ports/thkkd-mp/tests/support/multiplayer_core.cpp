@@ -139,8 +139,7 @@ void bubble_contact_and_stage5_dialogue(){
         void finish()override{}
         AimScopeState aim_enter(std::uint64_t,std::uint64_t,AimPolicy)override{return {};}
         void aim_leave(const AimScopeState&)override{}
-        AimScopeState aim_lock_acquire(std::uint64_t,std::uint64_t,AimPolicy)override{return {};}
-        AimScopeState aim_lock_consume(std::uint64_t,std::uint64_t,AimPolicy)override{return {};}
+        AimScopeState aim_lock(AimLockPhase,std::uint64_t,std::uint64_t,AimPolicy)override{return {};}
         void aim_lock_clear()override{}
         void seat_players(std::array<ObjectRecord<240>,3>& out,unsigned& count)const override{
             count=0;
