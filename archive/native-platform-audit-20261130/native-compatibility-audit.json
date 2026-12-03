@@ -38189,5 +38189,66 @@
     "evidence": "native-th10-seek-audio-evidence.zip",
     "sha256": "f62bb1c85981401b0c4c5187c62c9d78eac703b9987f65196f761e93a31fd6b4",
     "archiveMembers": 181
+  },
+  "th10GraphicsInitialization": {
+    "date": "2026-12-03",
+    "sourceHead": "ec1b2819d1c0e8fc0afe69289fc85021db20df7c",
+    "nativeInputsMatchDelivery": true,
+    "windowsFailureInputsPerMode": 3,
+    "windowsOldExitCode": 3221226505,
+    "windowsCurrentExitCode": 1,
+    "linuxFailureInputsPerMode": 2,
+    "linuxSuccessfulReopensPerMode": 3,
+    "webTranslationUnitsUnchanged": 6,
+    "replays": {
+      "demo2": {
+        "selectedStates": 7055,
+        "fields": [
+          "stage",
+          "replay_frame",
+          "stage_frame"
+        ],
+        "allFieldsEqual": true,
+        "inputSha256": "af2b40a672a4ec85e268c29ee3003d891851ce16554b2d62ad6ba85330b50bb7",
+        "linuxEntrySha256": "3a91cbc8e55dd745934d3f7b3c478e860cf5ae3b384d9a7cb3c0bb427da34a64"
+      },
+      "mp-confirmed": {
+        "selectedStates": 2499,
+        "fields": [
+          "screen",
+          "frame",
+          "gameplay_hash"
+        ],
+        "allFieldsEqual": true,
+        "inputSha256": "517f7bd92c6a8b49e0ced779507461f0f4efe12b6ef10e89c6e158be4cf94b9c",
+        "linuxEntrySha256": "c44f10a28ec375adcd23781140978fae4c4aa76f230f841d543c34119c86d04b"
+      },
+      "extra": {
+        "selectedStates": 39112,
+        "fields": [
+          "stage",
+          "replay_frame",
+          "stage_frame",
+          "score",
+          "rng",
+          "rng_calls"
+        ],
+        "allFieldsEqual": true,
+        "inputSha256": "f4878460427772d6245571484a15f22d1e9105fc9cee5aa74b4a17c892ace58b",
+        "linuxEntrySha256": "3a91cbc8e55dd745934d3f7b3c478e860cf5ae3b384d9a7cb3c0bb427da34a64"
+      }
+    },
+    "demo2KnownScoreDifference": 30,
+    "linuxRuntimeExitCode": 0,
+    "sourceAnchors": 13,
+    "normalUniqueCommits": 0,
+    "performanceQualified": false,
+    "scopeGaps": [
+      "New Windows visible-window replay and frame timing",
+      "Complete native spectator controls, settlement and normal closes",
+      "Audible quality, device loss and arm64 devices"
+    ],
+    "evidence": "native-th10-graphics-init-evidence.zip",
+    "sha256": "bab6975702ec7222c0918bbc03fb3d68f8c988eb8eb8e1659f6aacfe31e01d12"
   }
 }

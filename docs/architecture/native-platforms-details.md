@@ -116,6 +116,8 @@ ReallyPortable th07 的参考版本固定为已登记提交。它在同一组游
 
 SDL3 的 `SDL_GL_SwapWindow` 返回成功与否，并要求在主线程调用。原生观战发送已有移出游戏线程的实测依据。音频、解码等任务按各自数据所有权评估，GL 线程安排遵守 SDL 的接口约定。[SDL 提交接口](https://wiki.libsdl.org/SDL3/SDL_GL_SwapWindow) | [th14 观战发送计时](../../archive/th14-windows-native-20261128/README.md#windows-房主观战发送计时)
 
+图形工厂将宿主创建失败传回入口。th10 两版核对有效句柄并释放失败的包装对象，未建成 GL 上下文时只清理窗口与 SDL，原始原因沿现有入口报告。[工厂](../../ports/th10/web/cpp/platform/GraphicsExports.cpp) | [失败与重开验收](../../archive/native-platform-audit-20261130/README.md#th10-图形初始化)
+
 th09、th13 的 Web 构建也定义了 `TH_NATIVE_PLATFORM`。线程、文件和设备接线按实际宿主选择。th13 原生读取原版 PCM，Web 使用既有 OGG 资源契约。[宿主对照](../../archive/native-platform-audit-20261130/README.md#th13-音频设备回调)
 
 Web 构建明确选择浏览器可用的共用网络单元，桌面辅助器由原生目标接入。[th13 构建边界](../../archive/native-platform-audit-20261130/README.md#th13-来源历史)
@@ -217,7 +219,6 @@ th11、th15 当前接入原生游戏入口及房间配置文件，其余宿主�
 | 持续整理 | 原生资源入口和功能选择分散 | th11 文件读取边界已修复，其余按入口核对 | th11 两版共用限额 SDL 读取，资源调用先解析虚拟路径，命令行直接使用本机路径。th11 原生多人构建关闭练习，网页普通构建可单独启用；th17 原生构建关闭练习适配。来源合并按实际构建选择功能，平台资源、存档产品名、字体与导入入口逐项核对。[共用读取](../../common/include/eagler/io/SdlReadFile.hpp) \| [th11 构建选择](../../ports/th11-mp/docs/DEVELOPMENT.md#普通版修改同步) \| [th17 构建](../../ports/th17/CMakeLists.txt) |
 | 待验证 | 发送线程取消与销毁的时间上界 | 关闭顺序与暂停接收端回归通过，组合故障继续验证 | 先结束观战发送线程，再退役玩家传输与关闭观战连接。反向顺序的对照程序复现堆损坏，当前顺序 30 轮未出现。暂停接收端后的取消、断线、恢复发送与 15 秒期限退出均通过。TLS、组合故障及 SDK 内部等待的最坏耗时继续验证。[传输生命周期证据](../../archive/native-platform-audit-20261130/README.md#原生房间复测) |
 | 待验证 | th09 游戏内偶发长帧 | 已有跨平台分段诊断，间歇长帧继续归因 | 历史游戏内长帧的 427.30 ms 落在提交阶段，具体阻塞来源继续定位。当前关闭分段诊断的 Windows 包，两份 demo 的正常节拍 P99 为 2.74、1.95 ms，16,000 个实战采样有三个超限，两个为首帧，另一个是游标 1,034 的 19.62 ms。首帧继续计入实战数据。独立全速回放与同源 Web 发布字节校对通过。[分段](../../archive/native-platform-audit-20261130/README.md#th09-原生长帧分段)、[用户态采样](../../archive/native-platform-audit-20261130/README.md#th09-用户态采样)、[当前构建与原始计时](../../archive/native-platform-audit-20261130/README.md#th09-共用观战发送) |
-| 先处理 | th10 图形设备创建失败传播 | 旧、新 Windows 包的离屏入口均以零句柄中止 | SDL 设备创建失败返回 0，图形工厂仍交出非空包装对象，现有会话的空指针检查未覆盖此情况。沿工厂传回失败并核对部分初始化的清理，原始 SDL 失败原因继续定位。[复现与源码边界](../../archive/native-platform-audit-20261130/README.md#th10-原生定位音效) |
 | 持续验收 | th10 完整宿主帧时 | Windows x64 MP 正常节拍已有记录 | 设备迁移后的 2,498 个 MP 实战采样 P95 为 2.15 ms、P99 为 2.80 ms，一帧达到 61.10 ms，最长超限段为 1，首帧计入，原因未确认。Extra 的 39,111 个实战采样 P95 3.44 ms、P99 4.96 ms 为迁移前记录。定位音效修复后的窗口帧时待补。Linux 当前两份普通录像与多人录像的有序状态和 Windows 相同，使用软件渲染验证行为。交换间隔为 0。[定位与 Linux 记录](../../archive/native-platform-audit-20261130/README.md#th10-原生定位音效) \| [既有 Extra 记录](../../archive/native-platform-audit-20261130/README.md#th10-整作原生位宽) |
 | 持续验收 | 音频供给依赖游戏帧 | th12 两版待迁移 | th08 已有 SDL 回调，th09、th10、th11、th13、th14、th15、th17 已验证独立供给。th10 两版的 Windows/Linux PCM、暂停恢复与重开通过，实际 WASAPI 验证 250、600 ms 游戏线程停顿时继续供给。th10 房间完整交互、音质与设备丢失继续验收。[设备所有权](#音频设备的线程与生命周期) \| [th10 范围与证据](../../archive/native-platform-audit-20261130/README.md#th10-音频设备回调) |
 | 接入下一平台时 | ICE 后端能力未纳入原生交付约定 | libnice 两端已通过 th12 混合平台房间，能力矩阵继续验收 | SDK 的 libnice 后端在 Windows/Linux 默认配置下选中 UDP，完成开局、射击、迟加入观战与三端退出。玩家 147 个共同状态及观战 135 个共同状态一致。Windows 包含 31 个文件、约 48.1 MiB，基线 libjuice 包为 9 个文件、约 32.5 MiB。目标平台继续验收 TURN、代理与 NAT4，生产默认后端沿用基线。[SDK 与实验范围](../../archive/native-platform-audit-20261130/README.md#原生开局终态与网络实验) |
