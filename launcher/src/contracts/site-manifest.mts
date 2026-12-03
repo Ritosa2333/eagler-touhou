@@ -219,7 +219,7 @@ function validOfflineCompatibility(item: UnknownRecord, resourceMode: ResourceMo
     runtimeCompatibility.dataLayout === gameData.layout &&
     runtimeCompatibility.versionSource === "offline-pack" &&
     Array.isArray(requiredShared) &&
-    expectedShared.every(target => requiredShared.includes(target)) &&
+    (expectedShared.every(target => requiredShared.includes(target)) || (gameId === "th128" && requiredShared.length === 0)) &&
     languages.source === "offline-pack" &&
     Array.isArray(languages.baseline) && (localBaseline
       ? languages.baseline.length === localBaseline.length && localBaseline.every(id => (languages.baseline as unknown[]).includes(id))
