@@ -1,6 +1,8 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { dirname, resolve } from 'node:path';
 
 const supported = ['th06', 'th07', 'th075', 'th08', 'th11', 'th12', 'th128', 'th13', 'th14', 'th15', 'th16', 'th19'];
@@ -42,10 +44,18 @@ function download(path) {
   if (production.protocol !== 'https:' || production.href !== `${production.origin}/`) {
     throw new Error('LAUNCHER_PRODUCTION_ORIGIN must be an HTTPS origin');
   }
-  return execFileSync('curl', ['-fsSL', '--proto-redir', '=https', '--retry', '2',
-    '--retry-all-errors', '--connect-timeout', '10', '--max-time', '45', new URL(path, production).href], {
-    maxBuffer: 64 * 1024 * 1024,
-  });
+  const temporary = mkdtempSync(resolve(tmpdir(), 'runtime-template-'));
+  const destination = resolve(temporary, 'content');
+  try {
+    // curl can discard a partial output file before retrying; stdout cannot rewind.
+    execFileSync('curl', ['-fsSL', '--compressed', '--proto-redir', '=https', '--retry', '2',
+      '--retry-all-errors', '--connect-timeout', '10', '--max-time', '120', '--output', destination,
+      new URL(path, production).href]);
+    if (statSync(destination).size > 64 * 1024 * 1024) throw new Error('Runtime template exceeds 64 MiB');
+    return readFileSync(destination);
+  } finally {
+    rmSync(temporary, {recursive: true, force: true});
+  }
 }
 function verifyBase() {
   const release = JSON.parse(download('release-manifest.json'));
