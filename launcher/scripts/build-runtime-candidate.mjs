@@ -1,6 +1,8 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { dirname, resolve } from 'node:path';
 
 const supported = ['th06', 'th07', 'th075', 'th08', 'th10', 'th11', 'th12', 'th128', 'th13', 'th14', 'th15', 'th16', 'th19'];
@@ -42,10 +44,17 @@ function download(path) {
   if (production.protocol !== 'https:' || production.href !== `${production.origin}/`) {
     throw new Error('LAUNCHER_PRODUCTION_ORIGIN must be an HTTPS origin');
   }
-  return execFileSync('curl', ['-fsSL', '--compressed', '--proto-redir', '=https', '--retry', '2',
-    '--retry-all-errors', '--connect-timeout', '10', '--max-time', '45', new URL(path, production).href], {
-    maxBuffer: 64 * 1024 * 1024,
-  });
+  const temporary = mkdtempSync(resolve(tmpdir(), 'launcher-runtime-fetch-'));
+  const received = resolve(temporary, 'payload');
+  try {
+    // A seekable output lets curl discard the bytes from a failed attempt.
+    execFileSync('curl', ['-fsSL', '--compressed', '--proto-redir', '=https', '--retry', '3',
+      '--retry-all-errors', '--connect-timeout', '10', '--max-time', '150', '--max-filesize', `${64 * 1024 * 1024}`,
+      '--output', received, new URL(path, production).href]);
+    return readFileSync(received);
+  } finally {
+    rmSync(temporary, { recursive: true, force: true });
+  }
 }
 function verifyBase() {
   const release = JSON.parse(download('release-manifest.json'));
