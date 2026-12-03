@@ -1,6 +1,6 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, resolve } from 'node:path';
@@ -44,17 +44,16 @@ function download(path) {
   if (production.protocol !== 'https:' || production.href !== `${production.origin}/`) {
     throw new Error('LAUNCHER_PRODUCTION_ORIGIN must be an HTTPS origin');
   }
-  const temporary = mkdtempSync(resolve(tmpdir(), 'runtime-template-'));
-  const destination = resolve(temporary, 'content');
+  const temporary = mkdtempSync(resolve(tmpdir(), 'launcher-runtime-fetch-'));
+  const received = resolve(temporary, 'payload');
   try {
-    // curl can discard a partial output file before retrying; stdout cannot rewind.
-    execFileSync('curl', ['-fsSL', '--compressed', '--proto-redir', '=https', '--retry', '2',
-      '--retry-all-errors', '--connect-timeout', '10', '--max-time', '120', '--output', destination,
-      new URL(path, production).href]);
-    if (statSync(destination).size > 64 * 1024 * 1024) throw new Error('Runtime template exceeds 64 MiB');
-    return readFileSync(destination);
+    // A seekable output lets curl discard the bytes from a failed attempt.
+    execFileSync('curl', ['-fsSL', '--compressed', '--proto-redir', '=https', '--retry', '3',
+      '--retry-all-errors', '--connect-timeout', '10', '--max-time', '150', '--max-filesize', `${64 * 1024 * 1024}`,
+      '--output', received, new URL(path, production).href]);
+    return readFileSync(received);
   } finally {
-    rmSync(temporary, {recursive: true, force: true});
+    rmSync(temporary, { recursive: true, force: true });
   }
 }
 function verifyBase() {
