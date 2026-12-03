@@ -499,6 +499,8 @@ const shared = {
 };
 
 const native = {
+  feedback: ["反馈","Feedback","フィードバック"],
+  donate: ["捐赠","Donate","寄付"],
   th09BoardWinRateColumn: ["胜率","Win rate","勝率"],
   th09BoardCharacterScore: ["机体分","Rating","キャラ別レート"],
   profileRefresh: ["刷新资料","Refresh profile","プロフィールを更新"],

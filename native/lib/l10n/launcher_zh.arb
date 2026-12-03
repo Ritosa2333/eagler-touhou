@@ -491,6 +491,8 @@
   "changePassword": "修改密码",
   "currentPassword": "当前密码",
   "confirmNewPassword": "确认新密码",
+  "feedback": "反馈",
+  "donate": "捐赠",
   "th09BoardWinRateColumn": "胜率",
   "th09BoardCharacterScore": "机体分",
   "profileRefresh": "刷新资料",

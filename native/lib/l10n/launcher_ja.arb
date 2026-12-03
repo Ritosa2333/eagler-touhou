@@ -491,6 +491,8 @@
   "changePassword": "パスワードの変更",
   "currentPassword": "現在のパスワード",
   "confirmNewPassword": "新しいパスワードを確認",
+  "feedback": "フィードバック",
+  "donate": "寄付",
   "th09BoardWinRateColumn": "勝率",
   "th09BoardCharacterScore": "キャラ別レート",
   "profileRefresh": "プロフィールを更新",

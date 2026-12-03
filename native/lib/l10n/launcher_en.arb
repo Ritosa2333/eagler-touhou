@@ -491,6 +491,8 @@
   "changePassword": "Change password",
   "currentPassword": "Current password",
   "confirmNewPassword": "Confirm new password",
+  "feedback": "Feedback",
+  "donate": "Donate",
   "th09BoardWinRateColumn": "Win rate",
   "th09BoardCharacterScore": "Rating",
   "profileRefresh": "Refresh profile",
