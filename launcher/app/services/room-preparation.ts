@@ -11,7 +11,7 @@ import type {RoomOperationContext, RoomPreparationProgress} from './multiplayer-
 type RuntimeWorker = Exclude<NonNullable<Parameters<typeof prepareRuntimeLaunch>[1]>['worker'], PromiseLike<unknown> | null | undefined>;
 export interface RoomPreparationOptions {
   acquisition: PackageAcquisition;
-  requestInstallation(context: RoomOperationContext): Promise<void>;
+  requestInstallation(context: RoomOperationContext, report: (value: RoomPreparationProgress) => void): Promise<void>;
   metadataReady(): Promise<unknown>;
   baseUrl: string;
   translate: Translate;
@@ -72,7 +72,7 @@ export function createRoomPreparation(options: RoomPreparationOptions) {
       let installed = await acquisition.readCurrent(game, {gameVersion});
       if (!context.isCurrent()) return;
       if (!installedGamePlayable(installed.generation, acquisition.getMetadata().siteManifest)) {
-        await options.requestInstallation(context);
+        await options.requestInstallation(context, report);
         if (!context.isCurrent()) return;
         installed = await acquisition.readCurrent(game, {gameVersion});
         if (!installedGamePlayable(installed.generation, acquisition.getMetadata().siteManifest)) throw new DOMException(t('room.resourcesCancelled'), 'AbortError');

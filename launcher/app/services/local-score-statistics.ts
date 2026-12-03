@@ -6,7 +6,7 @@ type LocalStatistics = {progress: SaveProgress[]; playtimeSeconds: number | null
 type LocalResult = {status: 'loading'} | {status: 'ready'; data: LocalStatistics | null} | {status: 'error'};
 type LocalGame = 'th128' | 'th16' | 'th17';
 function readLocalStatistics(game: LocalGame, language: string) {
-  if (game === 'th128') return import('../../../ports/th128/site/runtime/sound.mjs').then(module => module.readNativeLauncherStatistics());
+  if (game === 'th128') return import('../../../ports/th128/site/runtime/title-records.mjs').then(module => module.readNativeLauncherStatistics());
   return import('./windows-clear-records').then(module => module.readWindowsClearRecords(game, language));
 }
 

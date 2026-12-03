@@ -4,19 +4,19 @@ import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 const source=await readFile(new URL('../browser/runtime-crash-reporter.js',import.meta.url),'utf8');
 function fixture(game='th15',multiplayer=true) {
-  const listeners=new Map(),shown=[],timers=[];
+  const listeners=new Map(),shown=[],timers=[],requests=[];
   const url=new URL(`https://test.example/runtime/${game}/${multiplayer?'multiplayer/':''}${'a'.repeat(64)}/${game}.html?room=private`);
   const world={console:{warn(){},error(){}},location:url,navigator:{userAgent:'test-browser',language:'zh-CN',languages:['zh-CN'],onLine:true},
     document:{currentScript:{src:new URL('runtime-crash-reporter.js',url).href},readyState:'loading',addEventListener(){},visibilityState:'visible'},
     performance:{memory:{usedJSHeapSize:100,totalJSHeapSize:200,jsHeapSizeLimit:1000}},
     innerWidth:400,innerHeight:800,devicePixelRatio:2,URL,URLSearchParams,TextDecoder,Uint8Array,Uint32Array,Int32Array,Float32Array,ArrayBuffer,Error,
-    fetch:async()=>({ok:false}),setInterval:f=>timers.push(f),
+    fetch:async url=>{requests.push(url.pathname);return {ok:false};},setInterval:f=>timers.push(f),
     addEventListener:(event,callback)=>listeners.set(event,callback),
     __eaglerCrashReportHostV1:{show:value=>shown.push(value)}};
   world.window=world;world.parent=world;
   const context=vm.createContext(world);
   vm.runInContext(source,context);
-  return {world,api:world.__eaglerCrashReporterV1,listeners,shown,timers,dispatch:data=>
+  return {world,api:world.__eaglerCrashReporterV1,listeners,shown,timers,requests,dispatch:data=>
     vm.runInContext('addEventFixture(window)',Object.assign(context,{addEventFixture:source=>
       listeners.get('message')({origin:url.origin,source,data})}))};
 }
@@ -113,4 +113,45 @@ test('TH14 records Extra and rollback state before abort, and omits Relay config
   assert.equal(report.lastFrame.frame,15639);
   assert.equal(report.events[0].options.netplayPlayerCount,3);
   assert(!JSON.stringify(report).includes('private'));
+});
+
+test('TH075 captures spectator state on failure without scheduling normal-play diagnostics',()=>{
+  const {api,timers,requests,listeners}=fixture('th075',true),heap=new Uint8Array(512);
+  const status=new Uint32Array(heap.buffer,16,56);
+  status.set([1,7,130,128,1,0,2,123,0]);
+  status.set([3,12,0,8,1],48);
+  new Uint32Array(heap.buffer,256,9).set([4,126,128,128,0,1,0,0,0]);
+  let reads=0;
+  api.bindCore({HEAPU8:heap,_th075_scene:()=>{++reads;return 0;},_th075_mp_status:()=>16,_th075_mp_playback_state:()=>256},
+    {hookAbort:false,context:()=>({role:'spectator',netplayUrl:'wss://relay.example.invalid/?room=private'})});
+  assert.equal(reads,0);
+  assert.equal(timers.length,0);
+  assert.equal(requests.length,0);
+  assert(!listeners.has('message'));
+
+  api.fatal(new Error('Invalid TH075 spectator frame'));
+  api.fatal(new Error('Second notification'));
+  const report=api.report(), state=report.samples[0];
+  assert.equal(reads,1);
+  assert.equal(requests.length,2);
+  assert.equal(report.game,'th075');
+  assert.equal(report.gameState.role,'spectator');
+  assert.equal(state.scene,0);
+  assert.equal(state.netplayStatus.confirmedFrame,128);
+  assert.equal(state.rollback.corrections,3);
+  assert.equal(state.spectatorPlayback.position,126);
+  assert.equal(state.spectatorPlayback.seeking,true);
+  assert(!JSON.stringify(report).includes('private'));
+});
+
+test('TH075 keeps the Wasm abort and configuration without reentering the core',()=>{
+  const {api}=fixture('th075',false);
+  let reads=0;
+  const core={HEAPU8:new Uint8Array(256),_th075_frame:()=>++reads};
+  api.bindCore(core,{context:()=>({music:'none'})});
+  core.onAbort('Wasm aborted');
+  assert.equal(reads,0);
+  assert.equal(api.report().errors[0].source,'wasm-abort');
+  assert.equal(api.report().gameState.music,'none');
+  assert.equal(api.report().wasmMemoryBytes,256);
 });

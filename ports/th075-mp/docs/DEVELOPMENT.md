@@ -24,6 +24,8 @@ node ports/th075-mp/portable/prepare-split-content.mjs --prepared=/private/th075
 
 房间先下载索引、字体和音乐目录。初始化和开战沿原生文件读取顺序各自取用所需资源，音乐关闭时不会读取 OGG。角色脚本中共用的胜利对白随文件加载。剧情专用画面和片尾曲从联机索引排除。普通版、录像浏览和没有该清单字段的部署使用原有数据包入口。
 
+下载文件的 SHA-256 校验容器完整性；联机内容兼容使用 `portable/content-bundle.mjs` 的 `gameplayIdentity`。后者按排序后的资源路径计算解压内容哈希，排除字体、音乐及已定义的剧情专用资源。因此压缩方式、字体来源不同的导入包与下载包仍可兼容，玩法资源变化则产生不同身份。拆分工具和 Runtime 共用该计算。`tests/eagler/split-content.test.mjs` 已覆盖压缩差异与玩法内容变化，实际导入端与下载端的双人开局另行验收。
+
 `portable/input/KeyboardMap.inc` 与原生源码、渲染器和 common 头文件共同参与构建输入身份核对，按键映射更新会使对应编译缓存失效。
 
 原生协议检查需要 WASI SDK，通过 `EAGLER_WASI_CXX` 指定 `clang++`，然后运行 `node ports/th075-mp/web/scripts/test-multiplayer.mjs`。检查覆盖 D=0/1/2/9、丢包重排、回滚修正和冲突状态中止。

@@ -24,6 +24,9 @@ permissions:
   contents: read
   actions: read
 
+env:
+  LAUNCHER_PRODUCTION_ORIGIN: ${{ vars.LAUNCHER_PRODUCTION_ORIGIN }}
+
 concurrency:
   group: >-
     ${{ (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success') &&
@@ -90,9 +93,14 @@ jobs:
           IMPORT_GAME: ${{ inputs.import_game }}
           REVIEWED_COMMIT: ${{ inputs.candidate_commit }}
           REVIEWED_BASE: ${{ inputs.base_release }}
+          TEST_ORIGIN: ${{ vars.LAUNCHER_TEST_ORIGIN }}
+          TEST_REVISION: ${{ vars.LAUNCHER_TEST_DEPLOY_REVISION }}
+          ALIGNMENT_GAME: ${{ vars.LAUNCHER_TEST_ALIGNMENT_GAME }}
         run: |
           set -o pipefail
-          base=$(curl -fsS --compressed --retry 2 --connect-timeout 10 --max-time 45 https://touhouonline.com/release-manifest.json)
+          : "${LAUNCHER_PRODUCTION_ORIGIN:?Configure the production Launcher origin}"
+          base=$(curl -fsS --proto '=https' --compressed --retry 2 --connect-timeout 10 --max-time 45 \
+            "${LAUNCHER_PRODUCTION_ORIGIN%/}/release-manifest.json")
           revision=$(jq -er '(.sources.launcher // .sources["eagler-touhou"]).revision' <<< "$base")
           release=$(jq -er '.releaseId' <<< "$base")
           [[ $release =~ ^sha256-[a-f0-9]{64}$ ]]
@@ -101,13 +109,26 @@ jobs:
             exit 0
           fi
           site="$RUNNER_TEMP/production-site-manifest.json"
-          curl -fsS --compressed --retry 2 --max-time 45 https://touhouonline.com/site-manifest.json -o "$site"
+          curl -fsS --proto '=https' --compressed --retry 2 --max-time 45 \
+            "${LAUNCHER_PRODUCTION_ORIGIN%/}/site-manifest.json" -o "$site"
           printf '%s' "$base" > "$RUNNER_TEMP/base-release.json"
           selection=()
           if [[ -n "$IMPORT_GAME$REVIEWED_COMMIT$REVIEWED_BASE" ]]; then
             [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$IMPORT_GAME" =~ ^[a-z0-9]+$ ]]
             [[ "$REVISION" == "$REVIEWED_COMMIT" && "$release" == "$REVIEWED_BASE" ]]
             selection+=("$IMPORT_GAME")
+          fi
+          if [[ "$TEST_REVISION" == "$REVISION" && -n "$ALIGNMENT_GAME" ]]; then
+            [[ "$ALIGNMENT_GAME" == th10 && -z "$IMPORT_GAME" && "$TEST_ORIGIN" == https://* ]]
+            curl -fsS --proto '=https' --compressed --max-time 45 \
+              "${LAUNCHER_PRODUCTION_ORIGIN%/}/runtime-manifest.json" -o "$RUNNER_TEMP/production-runtime.json"
+            curl -fsS --proto '=https' --compressed --max-time 45 \
+              "${TEST_ORIGIN%/}/runtime-manifest.json" -o "$RUNNER_TEMP/test-runtime.json"
+            jq -en --slurpfile production "$RUNNER_TEMP/production-runtime.json" --slurpfile test "$RUNNER_TEMP/test-runtime.json" '
+              def th10: [.groups[] | select(.root == "runtime/th10/" or .root == "runtime/th10/multiplayer/") | {root,current}] | sort_by(.root);
+              ($production[0] | th10) as $p | ($test[0] | th10) as $t |
+              ($p | length) == 2 and ($t | length) == 2 and $p != $t' >/dev/null
+            export LAUNCHER_RUNTIME_ALIGNMENT="$ALIGNMENT_GAME"
           fi
           node launcher/scripts/plan-runtime-updates.mjs "$revision" "$REVISION" "$site" "$RUNNER_TEMP/base-release.json" "${selection[@]}" |
             jq --arg release "$release" '. + {baseReleaseId:$release}' > "$RUNNER_TEMP/release-plan.json"
@@ -125,8 +146,7 @@ jobs:
             echo '::error::The release changes game resources, available titles, or Runtime assembly. Prepare and verify the candidate through the maintenance release procedure.'
             exit 1
           fi
-          supported=$(node launcher/scripts/build-runtime-candidate.mjs --list)
-          missing=$(jq -nc --argjson requested "$games" --argjson supported "$supported" '$requested - $supported')
+          missing=$(node launcher/scripts/build-runtime-candidate.mjs --missing "$RUNNER_TEMP/release-plan.json")
           if [[ $missing != '[]' ]]; then
             echo "::error::These games require a verified CI packaging recipe: $missing"
             exit 1
@@ -147,8 +167,8 @@ jobs:
       VITE_ACCOUNTS_ENABLED: 'true'
       REVISION: ${{ needs.plan.outputs.revision }}
       VITE_FEEDBACK_INBOX_ENABLED: ${{ vars.FEEDBACK_INBOX_ENABLED }}
-      VITE_ACCOUNT_EDGE_ORIGIN: https://api.touhouonline.com
-      VITE_ACCOUNT_DIRECT_ORIGIN: https://direct-api.touhouonline.com
+      VITE_ACCOUNT_EDGE_ORIGIN: ${{ vars.LAUNCHER_ACCOUNT_EDGE_ORIGIN }}
+      VITE_ACCOUNT_DIRECT_ORIGIN: ${{ vars.LAUNCHER_ACCOUNT_DIRECT_ORIGIN }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -159,7 +179,7 @@ jobs:
             docs
             tools
             ports/th09/web/sdl-runtime
-            ports/th128/site/runtime
+            ports/th128/site
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -170,6 +190,8 @@ jobs:
       - name: Build and pack the frontend once
         working-directory: launcher
         run: |
+          : "${VITE_ACCOUNT_EDGE_ORIGIN:?Configure the public account edge origin}"
+          : "${VITE_ACCOUNT_DIRECT_ORIGIN:?Configure the public account direct origin}"
           export EAGLER_REACT_BUILD_DIRECTORY="$RUNNER_TEMP/launcher-frontend"
           bun run install:locked
           node scripts/write-self-host-provenance.mjs --output="$RUNNER_TEMP/launcher-source-provenance.json"
@@ -220,10 +242,19 @@ jobs:
           bun-version-file: launcher/.bun-version
       - run: bun run install:locked
         working-directory: launcher
+      - uses: actions/download-artifact@v4
+        with:
+          name: launcher-candidate-plan
+          path: ${{ runner.temp }}/runtime-plan
       - name: Install the Runtime toolchain
         env:
+          GAME: ${{ matrix.game }}
           EMSDK_VERSION: ${{ matrix.game == 'th128' && '4.0.22' || '6.0.9' }}
         run: |
+          plan="$RUNNER_TEMP/runtime-plan/release-plan.json"
+          if jq -e --arg game "$GAME" 'any(.updates[]; .game == $game and .recipe != null)' "$plan" >/dev/null; then
+            exit 0
+          fi
           git clone --branch "$EMSDK_VERSION" --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
           "$RUNNER_TEMP/emsdk/emsdk" install "$EMSDK_VERSION"
           "$RUNNER_TEMP/emsdk/emsdk" activate "$EMSDK_VERSION"
@@ -233,7 +264,8 @@ jobs:
           PRODUCTION_BASE_RELEASE_ID: ${{ needs.plan.outputs.base_release }}
         run: |
           output="$RUNNER_TEMP/game"
-          node launcher/scripts/build-runtime-candidate.mjs . "$GAME" "$output" "$RUNNER_TEMP/emsdk"
+          node launcher/scripts/build-runtime-candidate.mjs . "$GAME" "$output" "$RUNNER_TEMP/emsdk" \
+            "$RUNNER_TEMP/runtime-plan/release-plan.json"
           git rev-parse HEAD > "$output/source-revision"
           tar -czf "$RUNNER_TEMP/runtime.tar.gz" -C "$output" release source-revision
       - uses: actions/upload-artifact@v4
@@ -254,7 +286,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: ${{ runner.temp }}/parts
-      - name: Seal the exact frontend and Runtime archives together
+      - name: Seal the separately uploaded frontend and Runtime archives
         run: |
           set -o pipefail
           parts="$RUNNER_TEMP/parts"
@@ -270,14 +302,13 @@ jobs:
             cp "$parts/runtime-$game/runtime.tar.gz" "$output/runtime-$game.tar.gz"
             test "$(tar -xOzf "$output/runtime-$game.tar.gz" source-revision)" = "$REVISION"
           done < <(jq -r '.[]' <<< "$GAMES")
-          cd "$output"
-          sha256sum release-plan.json ./*.tar.gz > SHA256SUMS
+          mkdir -p "$RUNNER_TEMP/seal"
+          (cd "$output" && sha256sum release-plan.json ./*.tar.gz) > "$RUNNER_TEMP/seal/SHA256SUMS"
+          (cd "$parts/launcher-source" && sha256sum launcher-source.tar.gz) > "$RUNNER_TEMP/seal/publisher.sha256"
       - uses: actions/upload-artifact@v4
         with:
           name: launcher-candidate
-          path: ${{ runner.temp }}/candidate
-          compression-level: 0
-          include-hidden-files: true
+          path: ${{ runner.temp }}/seal
           if-no-files-found: error
 
   test-site:
@@ -287,36 +318,75 @@ jobs:
     timeout-minutes: 40
     environment:
       name: launcher-test
-      url: https://test.touhouonline.com
+      url: ${{ vars.LAUNCHER_TEST_ORIGIN }}
     env:
       REVISION: ${{ needs.plan.outputs.revision }}
       CI_RUN: ${{ needs.plan.outputs.ci_run }}
+      GAMES: ${{ needs.plan.outputs.games }}
     outputs:
       release_id: ${{ steps.stage.outputs.release_id }}
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: launcher-candidate
-          path: ${{ runner.temp }}/test-candidate
-      - name: Pack the sealed publisher and frontend
+          path: ${{ runner.temp }}/test-artifacts
+      - name: Verify each release archive against the sealed candidate
         run: |
           set -o pipefail
           [[ $REVISION =~ ^[a-f0-9]{40}$ ]]
+          artifacts="$RUNNER_TEMP/test-artifacts"
           transfer="$RUNNER_TEMP/test-candidate"
-          mkdir -p "$transfer/bundle/common" "$transfer/bundle/tools"
+          mkdir -p "$transfer/parts"
+          (cd "$artifacts/launcher-source" && sha256sum -c "$artifacts/launcher-candidate/publisher.sha256")
+          tar -xzf "$artifacts/launcher-source/launcher-source.tar.gz" -C "$transfer"
+          cp "$artifacts/launcher-candidate/SHA256SUMS" "$transfer/parts/"
+          cp "$artifacts/launcher-candidate-plan/release-plan.json" "$transfer/parts/"
+          cp "$artifacts/launcher-frontend/launcher-frontend.tar.gz" "$transfer/parts/"
+          while IFS= read -r game; do
+            [[ $game =~ ^[a-z0-9]+$ ]]
+            cp "$artifacts/runtime-$game/runtime.tar.gz" "$transfer/parts/runtime-$game.tar.gz"
+          done < <(jq -r '.[]' <<< "$GAMES")
           jq -e --arg revision "$REVISION" '.launcherSource | .revision == $revision and .dirty == false' \
             "$transfer/bundle/launcher/self-host-provenance.json"
           (cd "$transfer/parts" && sha256sum -c SHA256SUMS)
-          tar -czf "$RUNNER_TEMP/launcher-transfer.tar.gz" -C "$transfer" bundle parts
+          python3 - "$transfer" "$artifacts/launcher-source/launcher-source.tar.gz" <<'PY'
+          import sys
+          import tarfile
+          from pathlib import Path
+
+          limit = 15 * 1024 * 1024
+          transfer, publisher = map(Path, sys.argv[1:])
+          frontend = transfer / 'parts' / 'launcher-frontend.tar.gz'
+          for path in [publisher, *transfer.rglob('*')]:
+              if path.is_file() and path != frontend and path.stat().st_size > limit:
+                  raise SystemExit(f'{path.name} is larger than 15 MiB')
+          for path in [publisher, *sorted((transfer / 'parts').glob('*.tar.gz'))]:
+              with tarfile.open(path) as archive:
+                  for member in archive:
+                      if member.isfile() and member.size > limit:
+                          raise SystemExit(f'{path.name}: {member.name} is larger than 15 MiB')
+          PY
       - name: Verify the candidate on the test site
         id: stage
         env:
           DEPLOY_HOST: ${{ secrets.LAUNCHER_DEPLOY_HOST }}
           DEPLOY_KEY: ${{ secrets.LAUNCHER_DEPLOY_KEY }}
           DEPLOY_KNOWN_HOSTS: ${{ secrets.LAUNCHER_DEPLOY_KNOWN_HOSTS }}
+          TEST_DEPLOY_HOST: ${{ vars.LAUNCHER_TEST_DEPLOY_HOST }}
+          TEST_ORIGIN: ${{ vars.LAUNCHER_TEST_ORIGIN }}
+          TEST_REVISION: ${{ vars.LAUNCHER_TEST_DEPLOY_REVISION }}
         run: |
           set -o pipefail
           umask 077
+          : "${TEST_ORIGIN:?Configure the approved Launcher test origin}"
+          : "${TEST_DEPLOY_HOST:?Configure the authorized CI host for the test origin}"
+          if [[ -n "$TEST_REVISION" && "$TEST_REVISION" != "$REVISION" ]]; then
+            echo '::error::The test destination was approved for a different revision.'
+            exit 1
+          fi
+          if [[ "$DEPLOY_HOST" != "$TEST_DEPLOY_HOST" ]]; then
+            echo '::error::The test deployment key is configured for a different host.'
+            exit 1
+          fi
           test -n "$DEPLOY_HOST" && test -n "$DEPLOY_KEY" && test -n "$DEPLOY_KNOWN_HOSTS"
           key="$RUNNER_TEMP/launcher-key"
           known_hosts="$RUNNER_TEMP/launcher-known-hosts"
@@ -324,11 +394,12 @@ jobs:
           printf '%s\n' "$DEPLOY_KEY" > "$key"
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$known_hosts"
           for attempt in 1 2 3; do
-            if ssh -T -i "$key" -o IdentitiesOnly=yes -o BatchMode=yes \
+            if tar -czf - -C "$RUNNER_TEMP/test-candidate" bundle parts | \
+              ssh -T -i "$key" -o IdentitiesOnly=yes -o BatchMode=yes \
               -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 \
               -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$known_hosts" \
               "root@$DEPLOY_HOST" "stage-combined $REVISION $CI_RUN" \
-              < "$RUNNER_TEMP/launcher-transfer.tar.gz" | tee "$RUNNER_TEMP/launcher-stage.log"; then
+              | tee "$RUNNER_TEMP/launcher-stage.log"; then
               break
             else
               result=$?
@@ -352,12 +423,14 @@ jobs:
 
   production:
     needs: [plan, test-site]
-    if: ${{ !cancelled() && needs.test-site.result == 'success' }}
+    if: >-
+      ${{ !cancelled() && needs.test-site.result == 'success' &&
+          vars.LAUNCHER_TEST_DEPLOY_REVISION != needs.plan.outputs.revision }}
     runs-on: ubuntu-latest
     timeout-minutes: 75
     environment:
       name: launcher-production
-      url: https://touhouonline.com
+      url: ${{ vars.LAUNCHER_PRODUCTION_ORIGIN }}
     env:
       REVISION: ${{ needs.plan.outputs.revision }}
       CI_RUN: ${{ needs.plan.outputs.ci_run }}
@@ -425,7 +498,7 @@ jobs:
             jq -e --arg game "$game" '.schema == "eagler-touhou/runtime-release/2" and (.games | keys == [$game])' "$root/runtime-release.json"
             manifests+=("$root/runtime-release.json")
           done < <(jq -r '.[]' <<< "$GAMES")
-          node launcher/scripts/verify-published-runtime.mjs https://touhouonline.com/ "${manifests[@]}"
+          node launcher/scripts/verify-published-runtime.mjs "$LAUNCHER_PRODUCTION_ORIGIN" "${manifests[@]}"
       - name: Prepare notes for the verified release
         run: >-
           node launcher/scripts/prepare-release-notes.mjs
