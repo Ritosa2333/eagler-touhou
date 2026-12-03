@@ -1397,17 +1397,18 @@ void StageBattle::step_bomb() {
     }
     if (bomb_timer <= 0) return;
     const i32 age_before = bomb_age;
-    if (bomb_age < 0) {
+    const float rate = sim.time_rate();
+    const bool full_speed = rate > 0.99f && rate < 1.01f;
+    if (character_ == 0) {
+        bomb_age = i32(bomb_age_accumulator_);
+    } else if (bomb_age < 0) {
         bomb_age = 0;
+    } else if (full_speed) {
+        bomb_age += 1;
+        bomb_age_accumulator_ += 1.0f;
     } else {
-        const float rate = sim.time_rate();
-        if (rate > 0.99f && rate < 1.01f) {
-            bomb_age += 1;
-            bomb_age_accumulator_ += 1.0f;
-        } else {
-            bomb_age_accumulator_ += rate;
-            bomb_age = i32(bomb_age_accumulator_);
-        }
+        bomb_age_accumulator_ += rate;
+        bomb_age = i32(bomb_age_accumulator_);
     }
     const bool age_advanced = bomb_age != age_before;
     bomb_timer = std::max(0, bomb_duration_ - bomb_age);
@@ -1461,6 +1462,7 @@ void StageBattle::step_bomb() {
         }
         if (bomb_age >= 200 && reimu_explosion_shake && !reimu_explosion_shake())
             error_ = "Reimu end screen shake registration failed";
+        if (bomb_timer > 0) bomb_age_accumulator_ += full_speed ? 1.0f : rate;
     } else if (character_ == 1) {
         bomb_visual_angle_ = bomb_angle_;
         bomb_center_x_ = player_x;

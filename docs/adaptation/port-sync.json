@@ -3593,6 +3593,26 @@
               "note": "按席位同步原版子弹池顺序，子弹池顺序进入多人确认帧摘要和回滚快照。"
             }
           ]
+        },
+        "reimu-bomb-clock": {
+          "paths": [
+            "web/cpp/game/StageBattle.cpp",
+            "tests/combat/reimu_bomb_cancel_test.cpp"
+          ],
+          "base": "beedd7d8027a20995eeaa9adf0b12a3e4256be5a",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "c25e042edcb98256955f63ffc61730a1884bd59e",
+              "source": "beedd7d8027a20995eeaa9adf0b12a3e4256be5a",
+              "targetHead": "beedd7d8027a20995eeaa9adf0b12a3e4256be5a",
+              "paths": [
+                "ports/th13-mp/tests/combat/reimu_bomb_cancel_test.cpp",
+                "ports/th13-mp/web/cpp/game/StageBattle.cpp"
+              ],
+              "note": "逐席同步灵梦炸弹在回调末尾推进计时，保留现有回滚计时字段。半速回归及第六关原版结算通过。"
+            }
+          ]
         }
       }
     },
