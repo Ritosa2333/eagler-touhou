@@ -120,9 +120,14 @@ TEST(reimu_damage_explosions_and_end_register_separate_shakes) {
     CHECK_EQ(shakes, 2);
     CHECK(!battle.bomb_orbs[0].active);
     CHECK(!battle.bomb_orbs[1].active);
-    battle.bomb_age = 199;
-    battle.bomb_timer = 1;
+    for (int age = 2; age <= 199; ++age)
+        CHECK(battle.step(input));
+    CHECK_EQ(battle.bomb_age, 199);
+    CHECK_EQ(battle.bomb_timer, 1);
+    battle.sim.set_time_rate(0.5f);
     CHECK(battle.step(input));
+    CHECK_EQ(battle.bomb_age, 200);
+    CHECK_EQ(battle.bomb_timer, 0);
     CHECK_EQ(shakes, 3);
     CHECK(battle.step(input));
     CHECK_EQ(shakes, 3);
