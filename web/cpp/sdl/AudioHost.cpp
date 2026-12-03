@@ -161,7 +161,7 @@ if(!PcmWave::valid(format)||size%format.align)return -1;
 #else
         // SDL opens the path as UTF-8. The decoder reads the compressed data
         // incrementally from memory, so it can seek to the original PCM loop.
-        if(!sdl_read_file(filename.c_str(),b.encoded)){
+        if(!RuntimeHost::ReadFile(filename.c_str(),b.encoded)){
             SDL_LogDebug(SDL_LOG_CATEGORY_AUDIO,"Cannot read %s: %s",b.name.c_str(),SDL_GetError());
             return false;
         }

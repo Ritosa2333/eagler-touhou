@@ -269,7 +269,7 @@ bool initialize(){
  io.FontDefault=io.Fonts->AddFontFromFileTTF("/unifont.otf",16,&config,range);
 #else
  std::vector<u8> font;
- if(sdl_read_file("/unifont.otf",font)&&!font.empty()){
+ if(RuntimeHost::ReadFile("/unifont.otf",font)&&!font.empty()){
      auto* bytes=IM_ALLOC(font.size());
      if(bytes){
          std::memcpy(bytes,font.data(),font.size());

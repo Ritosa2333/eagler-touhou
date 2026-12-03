@@ -74,7 +74,7 @@ std::string practice_replay_json(const PracticeConfig& p){
     if(p.section&&!append(",\"section\":%d",p.section))return {};
     if(p.phase&&!append(",\"phase\":%d",p.phase))return {};
     if(p.frame&&!append(",\"frame\":%d",p.frame))return {};
-    if(p.dlg&&!append(",\"dlg\":true"))return {};
+    if(p.dlg&&!append("%s",",\"dlg\":true"))return {};
     if(p.sp1_pts&&!append(",\"sp1_pts\":true,\"bsX\":%d,\"bsY\":%d",p.bsX,p.bsY))return {};
     if(!append(",\"life\":%d,\"bomb\":%d,\"power\":%d,\"gauge\":%d,\"score\":%lld,\"graze\":%d,"
                "\"point_total\":%d,\"point_stage\":%d,\"time\":%d,\"value\":%d,\"night\":%d,"
