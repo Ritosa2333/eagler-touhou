@@ -615,7 +615,7 @@
     "th10": {
       "normal": "ports/th10",
       "multiplayer": "ports/th10-mp",
-      "base": "798663eb83e3ab2abb4a60e611c3557311ec02c6",
+      "base": "d91440f49057663feec67ac2ce9a633583441ab7",
       "history": [
         {
           "kind": "manual",
@@ -811,6 +811,18 @@
           "note": "原生音频回调、可写PCM交接和空音轨修复对应接入多人版，完整目录以双父合并写回。多人规则、录像字段与关闭练习的模式边界沿原实现，practice与passive-touch继续按原基线监控。",
           "normalHistory": "d1ae057623b425cc237b6b5b7ecfbf3481d73ce9",
           "multiplayerHistory": "ce080dbdf249ec9b66be2b04b8bcf2f943afec4e"
+        },
+        {
+          "kind": "git-merge",
+          "base": "798663eb83e3ab2abb4a60e611c3557311ec02c6",
+          "source": "d91440f49057663feec67ac2ce9a633583441ab7",
+          "targetHead": "1e4c3c094dae3fcf1307a5327499a6f0a4fd992c",
+          "paths": [
+            "ports/th10-mp/tests/audio-reference-test.cpp"
+          ],
+          "note": "共用定位回归沿普通版唯一测试源供MP引用，原生音效按缓冲语义抑制并停止实际混音节点，Web目标文件相同。全目录完成双父合并，专项监控基线继续沿原记录。",
+          "normalHistory": "a1b232c1dfad438c501d3edf4ea7500142a1ab07",
+          "multiplayerHistory": "6f661b91b0b2388d4e71c700d9a36cf2fb436a9a"
         }
       ],
       "origin": {
