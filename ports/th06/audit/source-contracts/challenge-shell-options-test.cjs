@@ -18,8 +18,12 @@ const run = options => runInNewContext(configure, {
   for (const enabled of [true, false]) {
     const options = await run({ netplayChallengeMode: enabled });
     assert.equal(options.netplayChallengeMode, enabled);
+    assert.equal(options.netplayChallengeKeepBullets, false);
+    const noClear = await run({ netplayChallengeMode: enabled, netplayChallengeKeepBullets: true });
+    assert.equal(noClear.netplayChallengeKeepBullets, enabled);
   }
   assert.equal((await run({})).netplayChallengeMode, false);
   await assert.rejects(run({ netplayChallengeMode: 'true' }), /invalid eagler-touhou option/);
+  await assert.rejects(run({ netplayChallengeMode: true, netplayChallengeKeepBullets: 'true' }), /invalid eagler-touhou option/);
   console.log('Challenge configure -> Module options: PASS');
 })().catch(error => { console.error(error); process.exitCode = 1; });

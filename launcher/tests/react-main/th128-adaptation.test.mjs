@@ -3,13 +3,16 @@ import {createHash} from 'node:crypto';
 import {test} from 'vitest';
 import {createGameSettingsModel} from '../../app/models/game-settings.ts';
 import {createMetadataService} from '../../app/services/metadata.ts';
+import {createGameInstallation} from '../../app/services/game-installation.ts';
 import {liveRuntimeEntryAuthorized} from '../../app/services/runtime-entry-authority.ts';
 import {HOST_PROTOCOL, productEnabledForBuild, productRequiresImport} from '../../src/contracts/product-catalog.mts';
 import {RELEASE_CATALOG_SCHEMA} from '../../src/contracts/release-catalog.mts';
 import {SITE_MANIFEST_SCHEMA, validateSiteManifest} from '../../src/contracts/site-manifest.mts';
 import {createManagedRuntimeGenerationLease} from '../../src/launcher/runtime-generation-lease.mts';
 import {gamePreferenceStorageKey} from '../../src/launcher/game-preferences.mts';
-import {th128InstalledConfigure, th128InstalledMusic} from '../../src/launcher/th128-installed-config.mts';
+import {th128InstalledConfigure} from '../../src/launcher/th128-installed-config.mts';
+import {ensureOggStartup} from '../../app/services/game-resources';
+import {installedGamePlayable} from '../../app/services/metadata';
 import {prepareTh128CloudLanguage} from '../../app/services/th128-cloud-language.ts';
 import {provideTh128ManagedPackage, th128BasePackage, th128MountedLanguage} from '../../src/launcher/th128-managed-package.mts';
 import {createImportOnlyGameEntry} from '../../lib/publication-host-seed.mjs';
@@ -98,6 +101,31 @@ function hostFixture() {
   };
 }
 
+test('TH128 lists shared fonts for old installations and declares them in new manifests', async () => {
+  const fonts = ['/msgothic.ttc', '/unifont.otf'];
+  const host = hostFixture();
+  host.shared.resourceMode = 'external';
+  const legacy = validateSiteManifest(host);
+  const fresh = createImportOnlyGameEntry('th128', entry, {thprac: true});
+  assert.deepEqual(fresh.offlineCompatibility.requiredShared, fonts);
+  const {generation} = packageFixture();
+  const service = createGameInstallation({
+    baseUrl: hostOrigin,
+    translate: key => key,
+    acquisition: {
+      readCurrent: async () => ({generation}),
+      getMetadata: () => ({siteManifest: legacy}),
+      getPublication: async () => ({catalog: null}),
+      readSharedFont: async target => target === fonts[0] ? new Blob(['ttcf']) : null,
+    },
+  });
+  const plan = await service.plan('th128', 'original');
+  assert.deepEqual(plan.required.slice(1).map(({id, ready, downloadable}) => ({id, ready, downloadable})), [
+    {id: fonts[0], ready: true, downloadable: true},
+    {id: fonts[1], ready: false, downloadable: true},
+  ]);
+});
+
 test('the production Host publishes Fairy Wars only in the beta library', async () => {
   const runtime = 'runtime/th128/' + 'a'.repeat(64) + '/th128.html';
   const multiplayer = 'runtime/th128/multiplayer/' + 'c'.repeat(64) + '/th128.html?hosted=1';
@@ -172,6 +200,7 @@ test('the real Launcher offers only the installed game language even in its Japa
     assert.deepEqual(metadata.getSnapshot().products, ['th128']);
     metadata.acceptInstalledHint('th128', installed);
     const options = metadata.settingsContext('th128', 'ja');
+    assert.deepEqual(options.musicAvailability.installed.oggFileIds.slice(0,2), ['music-07','music-00']);
     assert.deepEqual(options.languages.map(({id}) => id), [language.id]);
     const model = createGameSettingsModel({storage: null});
     model.hydrate(options);
@@ -183,11 +212,13 @@ test('the real Launcher offers only the installed game language even in its Japa
   } finally {metadata.dispose();}
 });
 
-test('the parent requires the whole installation before exposing any resource', async () => {
+test('the parent requires the base while optional tracks may arrive after native ready', async () => {
   const missing = packageFixture();
   delete missing.generation.files['music-11'];
-  await assert.rejects(provideTh128ManagedPackage(missing.ports), /missing installed file: music-11/);
-  assert.deepEqual(missing.reads, []);
+  await provideTh128ManagedPackage(missing.ports);
+  assert.deepEqual(missing.reads, ['game-data']);
+  delete missing.generation.files['language-zh'];
+  await assert.rejects(provideTh128ManagedPackage(missing.ports), /prepared language index/);
 
   const complete = packageFixture();
   const {buffer, managedPackage} = await provideTh128ManagedPackage(complete.ports);
@@ -293,13 +324,32 @@ test('an implicit no-resource fallback does not persist TH128 with music off', (
   assert.equal(settings.getSnapshot().musicPreferenceExplicit, true);
 });
 
-test('TH128 music consent and configuration require the whole installed soundtrack', () => {
+test('TH128 uses the common silent and first-two-track startup policies', async () => {
   const {generation} = packageFixture();
-  assert.equal(th128InstalledMusic(generation, 'ogg-full', true), 'ogg-full');
-  assert.equal(th128InstalledMusic(generation, 'none', true), 'none');
-  assert.equal(th128InstalledMusic(generation, 'ogg-full', false), 'none');
-  delete generation.files['music-11'];
-  assert.throws(() => th128InstalledMusic(generation, 'ogg-full', true), /missing installed file: music-11/);
+  for (const id of generation.descriptor.components.ogg.files) if (!['music-07','music-00'].includes(id)) delete generation.files[id];
+  const input = {generation, productId:'th128', acquisition:{}, translate:key=>key};
+  assert.equal(installedGamePlayable(generation, null), true);
+  assert.equal((await ensureOggStartup({...input,music:'ogg-full'})).music, 'ogg-full');
+  assert.equal((await ensureOggStartup({...input,music:'none'})).music, 'none');
+  for (const id of generation.descriptor.components.ogg.files) delete generation.files[id];
+  assert.equal((await ensureOggStartup({...input,music:'none'})).music, 'none');
+  assert.equal(installedGamePlayable(generation, null), true);
+});
+
+test('TH128 installation honors unchecked music just like other games', async () => {
+  const {generation}=packageFixture();
+  for(const id of generation.descriptor.components.ogg.files)delete generation.files[id];
+  for(const name of ['msgothic.ttc','unifont.otf']){
+    generation.descriptor.files[name]={...generation.descriptor.files['game-data'],target:'/'+name};
+    generation.descriptor.base.files.push(name);generation.files[name]={...generation.files['game-data']};
+  }
+  const acquisition={getOriginalMusicTask:()=>undefined,readCurrent:async()=>({generation}),
+    reuseSharedFonts:async()=>generation,acquire:async()=>({kind:'managed',generation}),refreshInstalled:async()=>{},
+    getMetadata:()=>({siteManifest:hostFixture()}),getPublication:async()=>({catalog:null,catalogUrl:hostOrigin+'release-catalog.json'})};
+  const installation=createGameInstallation({acquisition,baseUrl:hostOrigin,translate:key=>key});
+  const options={signal:new AbortController().signal},fetch=()=>{throw Error('No optional music request expected');};
+  await installation.download({game:'th128',version:'original',music:false},options,fetch);
+  await assert.rejects(installation.download({game:'th128',version:'original',music:true},options,fetch),/installResources.musicMissing/);
 });
 
 test('normal and co-op mount their server edition over the same DAT and OGG installation', async () => {

@@ -1,4 +1,5 @@
 import {downloadFailureDetail} from '../services/network-failure';
+import {originalGameFileAccept} from '../services/browser-ports';
 import {gameIdForProduct, type ProductId} from '../../src/contracts/product-catalog.mts';
 import {createGameDataContinuation, gameDataContinuationMatches, type GameDataContinuation} from '../../src/launcher/launcher-lifecycle.mts';
 import type {Translate} from '../i18n';
@@ -295,7 +296,7 @@ export function createGameDataImportModel({acquisition, translate: t, getContext
       }
       const id = attempt!.id;
       const files = originalFiles().length && ports.pickFiles
-        ? await ports.pickFiles({accept: '.dat,.data,.zip,.rar,.7z,.wav,.ogg,.ttc,.otf,application/zip'})
+        ? await ports.pickFiles({accept: originalGameFileAccept})
         : [await ports.pickFile({accept: '.zip,.dat,application/zip'})].filter((file): file is ImportFile => file !== null);
       if (!disposed && attempt?.id === id) await importSelection(files);
     },

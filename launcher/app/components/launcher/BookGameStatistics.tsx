@@ -34,24 +34,25 @@ export function useBookGameStatistics(game: GameId | undefined, runtimeLaunched 
       return;
     }
     let pending: AbortController | undefined;
-    const load = () => {
+    const load = (fresh = false) => {
       pending?.abort();
       const controller = new AbortController();
       pending = controller;
       setResult(previous => previous?.owner === owner && 'data' in previous ? previous : undefined);
-      void listCloudSaves(controller.signal).then(data => {
+      void listCloudSaves(controller.signal, {fresh, owner}).then(data => {
         if (!controller.signal.aborted) setResult({owner, data});
       }, () => {
         if (!controller.signal.aborted) setResult({owner, failed: true});
       });
     };
-    refresh.current = load;
+    const changed = () => load(true);
+    refresh.current = changed;
     load();
-    window.addEventListener('cloud-save-change', load);
+    window.addEventListener('cloud-save-change', changed);
     return () => {
       refresh.current = undefined;
       pending?.abort();
-      window.removeEventListener('cloud-save-change', load);
+      window.removeEventListener('cloud-save-change', changed);
     };
   }, [owner]);
 

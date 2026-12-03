@@ -65,6 +65,52 @@ it('does not reuse a listing started before a cloud-save write', async () => {
   reads[1](Response.json({revision: 2}));
   await expect(old).resolves.toEqual({revision: 1});
   await expect(next).resolves.toEqual({revision: 2});
+  await expect(accountRequest('v1/me/cloud-saves', undefined, {fresh: false})).resolves.toEqual({revision: 2});
+  expect(reads).toHaveLength(2);
+});
+
+it('reuses recent cloud statistics for navigation while fresh reads and expiry reach the server', async () => {
+  let reads = 0;
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+  try {
+    const {accountRequest, cancelAccountRequests} = await loadAccountClient(vi.fn(async url =>
+      url === '/api/ready' ? Response.json({ready: true}) : Response.json({revision: ++reads})));
+    const hint = (cacheOwner = 'alice') => accountRequest('v1/me/cloud-saves', undefined, {fresh: false, cacheOwner});
+    await expect(hint()).resolves.toEqual({revision: 1});
+    await expect(hint()).resolves.toEqual({revision: 1});
+    const cancelled = new AbortController();
+    cancelled.abort();
+    await expect(accountRequest('v1/me/cloud-saves', undefined, {fresh: false, signal: cancelled.signal}))
+      .rejects.toMatchObject({name: 'AbortError'});
+    await expect(accountRequest('v1/me/cloud-saves', undefined, {fresh: true})).resolves.toEqual({revision: 2});
+    await expect(hint()).resolves.toEqual({revision: 2});
+    clock.mockReturnValue(1_030_001);
+    await expect(hint()).resolves.toEqual({revision: 3});
+    await expect(hint('bob')).resolves.toEqual({revision: 4});
+    cancelAccountRequests();
+    await expect(hint()).resolves.toEqual({revision: 5});
+    expect(reads).toBe(5);
+  } finally {clock.mockRestore();}
+});
+
+it('invalidates statistics read while an upload was still pending', async () => {
+  let revision = 1, finishWrite;
+  const {accountRequest} = await loadAccountClient(vi.fn(async (url, init) => {
+    if (url === '/api/ready') return Response.json({ready: true});
+    if (init.method === 'POST') return new Promise(resolve => {finishWrite = () => {
+      revision = 2;
+      resolve(Response.json({revision}));
+    };});
+    return Response.json({revision});
+  }));
+  const hint = () => accountRequest('v1/me/cloud-saves', undefined, {fresh: false});
+  await expect(hint()).resolves.toEqual({revision: 1});
+  const writing = accountRequest('v1/me/cloud-saves/th06', {baseRevision: 1});
+  await vi.waitFor(() => expect(finishWrite).toBeTypeOf('function'));
+  await expect(hint()).resolves.toEqual({revision: 1});
+  finishWrite();
+  await writing;
+  await expect(hint()).resolves.toEqual({revision: 2});
 });
 
 it('keeps writes on the account origin when readiness fails', async () => {

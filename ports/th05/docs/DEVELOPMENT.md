@@ -23,6 +23,8 @@ node launcher/scripts/prepare-th05-language-pack.mjs --original=/path/to/uth05wi
 
 资源制备核对原版 `kaiki1.dat`、`kaiki2.dat`、`zun.com` 的 MD5，也通过文件内容识别日文名称的 DAT。`--resources` 提供 `anex86.bmp`、练习／Replay 图片和额外 Music Room 数据；原版 `SE/s01.wav`～`s15.wav` 可通过 `--se=DIR` 单独指定。汉化使用 uth05win 的 `chs.dat`，以静态语言包交给启动器安装。
 
+接受的文件身份由 `scripts/prepare-content.mjs` 中的摘要确定。合辑磁盘里含有本作、版本文字相同或 EXE 匹配，都不能代替 DAT 校验。摘要不符时先核对原始介质与资源版本，文件名相同不表示内容兼容。
+
 制备脚本自动下载 [PR #143](https://github.com/Ritosa2333/eagler-touhou/pull/143) 对应源码 `th05-coop-lab@6eb46ed1d4f581f109ffa494ea0d21d54c8b38df` 的音频；缓存目录可由 `--pr-audio=DIR` 指定。首次下载核对 Git blob SHA-1，制备及播放核对 SHA-256。`provenance.json` 保留原始文件名与全部身份。
 
 `th05.data` 内置 uth05win 原版 15 个 SE WAV。相同音效按原来的 Stop／Reset／Play 语义重播，其他正在播放的音效继续运行；BGM 放在 `music/` 组件。原版采用 PR 的 M86 曲目和循环点；“幺乐团专辑版”采用 PR 的 Akyu 音轨和整曲循环。Opus 的 Ogg 容器以扁平 `.ogg` 包文件名接入现有音乐清单，文件内容不转码。`resources/audio/` 保留原始元数据，`node scripts/generate-audio-layout.mjs --check` 核对生成模块。

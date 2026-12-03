@@ -2,6 +2,8 @@
 .game-install-dialog>h2{font-size:21px}
 .game-install-dialog:has(>.ui-kit-dialog-heading)>.ui-kit-dialog-close{top:16px}
 .game-install-dialog>p{margin-top:14px}
+.install-import-progress{display:grid;gap:6px;margin-top:12px}
+.install-import-progress>div{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .game-install-dialog section{margin-top:16px}
 .game-install-dialog h3{margin:0 0 8px;font-size:14px;font-weight:650}
 .install-resource-list{list-style:none;margin:0;padding:0}

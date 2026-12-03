@@ -9,6 +9,11 @@ export interface LocalManagedFile {path:string;size:number;bytes?:Uint8Array}
 /** Browse committed user files without starting a native instance. */
 export async function readLocalManagedFiles(product:ProductId,language:string,factory:IDBFactory,path?:string):Promise<LocalManagedFile[]> {
   if(path)validLocalSaveNames([path]);
+  if(product==='th128') {
+    if(path && path!=='scoreth128.dat')return [];
+    const file=await (await import('../../../ports/th128/site/runtime/native-score-file.mjs')).readNativeScoreFile(factory);
+    return file?[{path:'scoreth128.dat',size:file.bytes.length,...(path?{bytes:file.bytes}:{})}]:[];
+  }
   const {database:name,root}=replayStorageLocation(product,language),database=await openIdbfsDatabase(factory,name);
   if(!database)return [];
   try {
@@ -50,6 +55,10 @@ export function localSaveFiles(files:{name:string;bytes:Uint8Array;modifiedAt?:n
 /** Reads one committed transaction. Runtime remains the only IDBFS writer. */
 export async function readLocalSaveFiles(product:ProductId,names:readonly string[],language:string,factory:IDBFactory) {
   validLocalSaveNames(names);
+  if(product==='th128') {
+    const files=names.includes('scoreth128.dat')?await readLocalManagedFiles(product,language,factory,'scoreth128.dat'):[];
+    return files.map(file=>new File([new Uint8Array(file.bytes!)],file.path,{type:'application/octet-stream',lastModified:0}));
+  }
   const {database:databaseName,root}=replayStorageLocation(product,language),database=await openIdbfsDatabase(factory,databaseName);
   if(!database)return [];
   try {

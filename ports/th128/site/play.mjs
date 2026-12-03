@@ -5,7 +5,7 @@ import {mountWebInput} from './runtime/web-input.mjs';
 import {mountStageGamepad,mappedGamepadCodes,rawGamepadDirections,readBrowserGamepad} from './runtime/gamepad-input.mjs';
 import {getPageLaunchContext} from './runtime/page-launch-context.mjs';
 import {OriginalTitleDemoClock,originalTitleDemoInputs,originalTitleDemoLimit,originalStartupSignatureBank,showOriginalStartup,showOriginalTransition,bindOriginalTransitionScene,bindOriginalDemoPlay,duckOriginalDemoMusic} from './runtime/original-title-scenes.mjs';
-import {musicOutput,musicOutputEnabled} from './runtime/music-output.mjs';
+import {musicOutput,musicOutputEnabled,silentMusicBuffer} from './runtime/music-output.mjs';
 import {localPlayerLaunch,writeLocalPlayerSettings} from './runtime/local-player-settings.mjs';
 import {bindGameAudioMix,applyGameAudioMix} from './runtime/game-audio-mix.mjs';
 import {mountLocalPlayerTools} from './runtime/local-player-tools.mjs';
@@ -2593,9 +2593,12 @@ async function loadVariant(variant){
     loadingStep='解码原版标题音乐…';
     const track=manifest.music.find(track=>track.name==='th128_07.wav');
     if(track&&typeof globalThis.AudioContext==='function'&&typeof globalThis.OfflineAudioContext==='function'){
-      const response=await checkpointFetch(safeAssetUrl(base,track.file),{signal});if(!response.ok)throw new Error('标题音乐读取失败');
       const audio=new OfflineAudioContext(track.channels,1,track.sampleRate);
-      const buffer=await audio.decodeAudioData(await response.arrayBuffer());
+      let buffer=silentMusicBuffer(audio);
+      if(musicOutputEnabled()){
+        const response=await checkpointFetch(safeAssetUrl(base,track.file),{signal});if(!response.ok&&response.status!==404)throw new Error('标题音乐读取失败');
+        if(response.ok)buffer=await audio.decodeAudioData(await response.arrayBuffer());
+      }
       if(ticket!==state.loading)return;
       state.buffer=buffer;state.track=track;
     }
@@ -2638,8 +2641,8 @@ function helpPageRecord(page){
 async function prepareOriginalEndingResources(stage,base,signal){
   if(!terminalStageIds.has(stage.id))return null;
   const expected=state.manifest?.nativeEndingAssets;
-  const variant=find('#variant').value,schema=variant==='ja'||thcrapLocalization()
-    ?'th128-original-rendered-native-ending-resources/1':'th128-original-recorded-native-ending-resources/1';
+  const variant=find('#variant').value,rendered=variant==='ja'||!!thcrapLocalization();
+  const schema=rendered?'th128-original-rendered-native-ending-resources/1':'th128-original-recorded-native-ending-resources/1';
   if(!expected||expected.variant!==variant||expected.schema!==schema
       ||!Number.isSafeInteger(expected.bytes)||expected.bytes<1||expected.bytes>1024*1024||!/^[0-9a-f]{64}$/.test(expected.sha256))
     throw new Error('Original ending resource manifest pin is unavailable; no fake ending fallback');
@@ -2653,13 +2656,15 @@ async function prepareOriginalEndingResources(stage,base,signal){
   const textContexts=variant==='en'?expected.textContexts:variant==='ja'?119:118;
   if(pack.schema!==expected.schema||pack.variant!==expected.variant||pack.sourceExecutableSHA256!==type25SourceExeSha256
       ||pack.routeCount!==6||!Number.isSafeInteger(textContexts)||textContexts<1||textContexts>256
-      ||pack.textContexts!==textContexts||!resources||!Array.isArray(resources.glyphs)
+      ||pack.textContexts!==textContexts||!resources?.message||(!rendered&&!Array.isArray(resources.glyphs))
       ||resources.index!==[3,5,8,10,13,15].indexOf(stage.id))
     throw new Error('Original ending route resource identity rejected');
   const module=await import('./runtime/native-ending-browser-host-v4.mjs');
   if(typeof module.createEndingBrowserHost!=='function'||typeof module.originalEndingRequest!=='function'
       ||typeof module.ordinaryWorldAudioIdentity!=='function'||typeof module.createOrdinaryWorldAudioConsumer!=='function')throw new Error('Original ending browser consumer module is unavailable');
-  return{resources,createHost:module.createEndingBrowserHost,readRequest:module.originalEndingRequest,
+  const textVariant=rendered&&!Array.isArray(resources.glyphs)?variant:undefined;
+  if(textVariant)await loadSharedFonts({signal});
+  return{resources:{...resources,textVariant},createHost:module.createEndingBrowserHost,readRequest:module.originalEndingRequest,
     readAudioIdentity:module.ordinaryWorldAudioIdentity,createAudio:module.createOrdinaryWorldAudioConsumer,base,signal};
 }
 function pendingOriginalEndingRequest(){

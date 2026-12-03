@@ -25,6 +25,18 @@ test('real StageMusic is muted downstream while the actual SFX queue still emits
  assert.equal(sounds.consumeNativeRequest(7,0,0),true);assert.equal(sounds.flush(),1);assert(g.level(g.sources.at(-1))>0,'SFX was muted with BGM');assert.equal(g.master.gain.value,.95);
  sounds.dispose();g.music.dispose();
 });
+
+test('no music bytes are fetched or decoded in none mode and source handoff remains available',async()=>{
+ const g=graph(),music=new StageMusic(g.context,g.master),saved=globalThis.fetch;
+ g.context.createBuffer=(channels,length,sampleRate)=>({numberOfChannels:channels,length,sampleRate,duration:length/sampleRate});
+ g.context.decodeAudioData=()=>assert.fail('none mode must not decode music');
+ globalThis.fetch=()=>assert.fail('none mode must not read music');
+ try{
+  await music.load([{...track,codec:'vorbis',bytes:1,sha256:'a'.repeat(64)}],'/',(_base,file)=>file,{tracks:[track.name]});music.start();
+  assert.equal(music.buffer.length,1);assert.equal(g.level(music.source),0);
+  const source=music.source,audio=title(g);assert.equal(audio.adoptOrdinaryTitleMusic(music).source,source);audio.dispose();
+ }finally{globalThis.fetch=saved;music.dispose();}
+});
 test('actual fade, stop, switch and disposal preserve the zero downstream gate',()=>{
  const g=stage();g.music.start();const first=g.music.source;g.music.fadeOutFrames(180);assert.equal(first.stopAt,3);assert.equal(g.level(first),0);
  g.music.switchTo(track.name);assert.equal(g.level(g.music.source),0);g.music.cancelFade();assert.equal(g.level(g.music.source),0);g.music.dispose();assert.equal(g.music.source,null);assert.equal(g.level(first),0);

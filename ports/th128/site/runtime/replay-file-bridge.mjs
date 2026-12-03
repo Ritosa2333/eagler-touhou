@@ -1,5 +1,5 @@
-import {OwnedReplayStore,OwnedNativeTitleRecordStore,th128UserReplayName} from './sound.mjs';
-import {encodeNativeScoreFile} from './native-score-file.mjs';
+import {OwnedReplayStore,th128UserReplayName} from './sound.mjs';
+import {readNativeScoreFile} from './native-score-file.mjs';
 const ROOT='replay/',DB='th128-owned-replays-v1',MAX=16*1024*1024;
 function fail(message,errno='invalid-field'){return Object.assign(new Error(message),{errno});}
 function pathFor(slot){return ROOT+'th128_'+String(slot).padStart(2,'0')+'.rpy';}
@@ -22,9 +22,7 @@ export function createReplayFileBridge({indexedDB=globalThis.indexedDB,crypto=gl
   const store=actualStore(),[rows,users]=await Promise.all([store.observe(),store.observeUserReplays()]);current();return {rows,users};
  }
  async function nativeExport(){
-  current();const record=await new OwnedNativeTitleRecordStore(indexedDB).observe();current();if(!record)return null;
-  const bytes=encodeNativeScoreFile(record.profile),digest=await crypto.subtle.digest('SHA-256',bytes);current();
-  return{bytes,sha256:[...new Uint8Array(digest)].map(value=>value.toString(16).padStart(2,'0')).join(''),profileSHA256:record.sha256};
+  current();const file=await readNativeScoreFile(indexedDB);current();return file;
  }
  return Object.freeze({
   capabilities:Object.freeze({commands:['list','read','write','remove','sync'],root:ROOT,slots:25,userReplays:true,mutableBeforeLaunchOnly:true,completeFileBridge:false}),

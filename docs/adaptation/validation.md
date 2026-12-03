@@ -67,7 +67,9 @@
 
 真实多人房间可运行 `npm run ports:rooms -- --url=http://127.0.0.1:8130/ --game=th11 --players=2 --route=rtc --output=/absolute/results`。驱动通过产品卡片、建房、入座、准备和开局控件进入本作 Runtime，记录实际通道、席位、原生帧推进与截图。`--route=relay` 验证 Relay 路径，`--players=3` 选择本作支持的三人场景。失败记录保留当前界面、房间状态和资源请求，便于区分前端准备与原生运行阶段。
 
-导入模式通过 `--packages=/absolute/packages.json` 提供作品到本地 ZIP 的映射，驱动使用房间设置中的导入按钮和文件选择器安装。ZIP 由 `package-server.mjs` 和 `package-offline-game.mjs` 生成，测试配置与私有游戏内容放在本地证据目录。
+`report.json` 为每个席位记录实际加载的程序和 DATA。程序使用不可变代际的文件清单，开发目录使用浏览器收到的文件哈希。普通 DATA 记录启动时供给游戏的字节数和 SHA-256，th075 的分片 DATA 记录实际加载的索引 SHA-256。显式指定作品与不支持的人数（如 `--game=th09 --players=3`）或找不到可执行场景时，命令失败并写入失败报告。
+
+导入模式通过 `--packages=/absolute/packages.json` 提供作品到本地 ZIP 的映射。驱动从首次入房的安装弹窗打开文件选择器。ZIP 由 `package-server.mjs` 和 `package-offline-game.mjs` 生成，测试配置与私有游戏内容放在本地证据目录。
 
 多人命令加 `--disconnect` 后关闭一个实际客户端，检查另一端收到离开通知并停止推进。截图同时保存启动器界面与原生画布，驱动源码和哈希随结果保存。
 
