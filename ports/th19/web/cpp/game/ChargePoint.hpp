@@ -20,7 +20,7 @@ struct ChargePoint {
     static Vec curve(Vec a,Vec b,Vec ta,Vec tb,float t){
         return a*((1-t)*(1-t)*(2*t+1))+b*((3-2*t)*t*t)+ta*((1-t)*(1-t)*t)+tb*((t-1)*t*t);
     }
-    void tick(float angle,float bend,int life,bool native=false,const std::unordered_map<i32,AnmScriptLoc>* scripts=nullptr){
+    void tick(float angle,float bend,int life,bool native=false,const std::unordered_map<i32,AnmScriptLoc>* scripts=nullptr,u32 native_color=0xffffffffu){
         duration=std::max(1,life);
         for(auto& p:particles){
             ++p.age;
@@ -40,6 +40,13 @@ struct ChargePoint {
                 if(script!=scripts->end()){
                     particle.vm.bind_entry(script->second.stream,script->second.len,scripts);
                     particle.vm.clock_after_execution=true;particle.vm.tick();
+                    // 0x4d9c4e..0x4d9d29 copies the emitter lifetime and RGB
+                    // after each constructor. The glow uses byte-wise 44-RGB.
+                    particle.vm.ivar[0]=duration;
+                    const u8 r=u8(native_color>>16),g=u8(native_color>>8),b=u8(native_color);
+                    particle.vm.r=particle.light?u8(44-r):r;
+                    particle.vm.g=particle.light?u8(44-g):g;
+                    particle.vm.b=particle.light?u8(44-b):b;
                 }
             }
         }

@@ -1,0 +1,3290 @@
+{
+  "root": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou",
+  "scope": "Completed web bullet trace only; candidate size groups, not yet content verified; preserve all paths and bytes with hardlinks only",
+  "groups": [
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-2evJxT\\web-bullet-positions.jsonl",
+        "size": 222699216,
+        "links": 1,
+        "inode": 2533274790622274
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r561-20261201\\th19-web-Y2GoLC\\web-bullet-positions.jsonl",
+        "size": 222699216,
+        "links": 1,
+        "inode": 562949954700123
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-8aATMT\\web-bullet-positions.jsonl",
+        "size": 207049649,
+        "links": 1,
+        "inode": 562949954795355
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r423-20261202-b4\\th19-web-CTINyz\\web-bullet-positions.jsonl",
+        "size": 207049649,
+        "links": 1,
+        "inode": 562949954551691
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentyone-r475-regression-20261202\\th19-web-9wQIMc\\web-bullet-positions.jsonl",
+        "size": 207049649,
+        "links": 1,
+        "inode": 562949954618638
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentyone-r507-regression-20261202\\th19-web-9uNNl1\\web-bullet-positions.jsonl",
+        "size": 207049649,
+        "links": 1,
+        "inode": 562949954661875
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentysix-r562-regression-20261202\\th19-web-IMnFd4\\web-bullet-positions.jsonl",
+        "size": 207049649,
+        "links": 1,
+        "inode": 562949954725813
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-bmYk9v\\web-bullet-positions.jsonl",
+        "size": 221174358,
+        "links": 1,
+        "inode": 1125899907513743
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r511-20261202-b5\\th19-web-x4UrmW\\web-bullet-positions.jsonl",
+        "size": 221174358,
+        "links": 1,
+        "inode": 562949954672361
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentysix-r562-regression-20261202\\th19-web-8rgBH4\\web-bullet-positions.jsonl",
+        "size": 221174358,
+        "links": 1,
+        "inode": 844424931439421
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-EVihuL\\web-bullet-positions.jsonl",
+        "size": 260594139,
+        "links": 1,
+        "inode": 562949954776587
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-eleven-r337-regression-20261202\\th19-web-akA24H\\web-bullet-positions.jsonl",
+        "size": 260594139,
+        "links": 1,
+        "inode": 562949954470181
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-six-r301-regression-20261202\\th19-web-1rDShW\\web-bullet-positions.jsonl",
+        "size": 260594139,
+        "links": 1,
+        "inode": 562949954418121
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-six-r307-regression-20261202\\th19-web-NYtzIk\\web-bullet-positions.jsonl",
+        "size": 260594139,
+        "links": 1,
+        "inode": 562949954430931
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-six-r319-regression-20261202\\th19-web-GxIKuO\\web-bullet-positions.jsonl",
+        "size": 260594139,
+        "links": 1,
+        "inode": 562949954450051
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-sixteen-r389-regression-20261202\\th19-web-hOxOuV\\web-bullet-positions.jsonl",
+        "size": 260594139,
+        "links": 1,
+        "inode": 562949954503761
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-sixteen-r420-regression-20261202\\th19-web-7Zlksf\\web-bullet-positions.jsonl",
+        "size": 260594139,
+        "links": 1,
+        "inode": 562949954534263
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentyone-r475-regression-20261202\\th19-web-2Ma2cr\\web-bullet-positions.jsonl",
+        "size": 260594139,
+        "links": 1,
+        "inode": 562949954577764
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentyone-r507-regression-20261202\\th19-web-DouKz2\\web-bullet-positions.jsonl",
+        "size": 260594139,
+        "links": 1,
+        "inode": 562949954646402
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentysix-r562-regression-20261202\\th19-web-cI3LU7\\web-bullet-positions.jsonl",
+        "size": 260594139,
+        "links": 1,
+        "inode": 562949954706263
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-Fa3rO3\\web-bullet-positions.jsonl",
+        "size": 234295743,
+        "links": 1,
+        "inode": 562949954777754
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-eleven-r337-regression-20261202\\th19-web-QLQj4T\\web-bullet-positions.jsonl",
+        "size": 234295743,
+        "links": 1,
+        "inode": 562949954471377
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-six-r307-regression-20261202\\th19-web-A4eQ7w\\web-bullet-positions.jsonl",
+        "size": 234295743,
+        "links": 1,
+        "inode": 1125899907853492
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-six-r319-regression-20261202\\th19-web-iQXUnp\\web-bullet-positions.jsonl",
+        "size": 234295743,
+        "links": 1,
+        "inode": 562949954446366
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-sixteen-r389-regression-20261202\\th19-web-w715BE\\web-bullet-positions.jsonl",
+        "size": 234295743,
+        "links": 1,
+        "inode": 562949954504812
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-sixteen-r420-regression-20261202\\th19-web-vnkbXd\\web-bullet-positions.jsonl",
+        "size": 234295743,
+        "links": 1,
+        "inode": 562949954536403
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentyone-r475-regression-20261202\\th19-web-459sue\\web-bullet-positions.jsonl",
+        "size": 234295743,
+        "links": 1,
+        "inode": 562949954600610
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentyone-r507-regression-20261202\\th19-web-08xNbl\\web-bullet-positions.jsonl",
+        "size": 234295743,
+        "links": 1,
+        "inode": 562949954647609
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentysix-r562-regression-20261202\\th19-web-TaiAnl\\web-bullet-positions.jsonl",
+        "size": 234295743,
+        "links": 1,
+        "inode": 562949954708962
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-hqGkJ5\\web-bullet-positions.jsonl",
+        "size": 230644460,
+        "links": 1,
+        "inode": 562949954774149
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r749-regression-20261203\\th19-web-J65zb5\\web-bullet-positions.jsonl",
+        "size": 230644460,
+        "links": 1,
+        "inode": 844424931261406
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentyone-r475-regression-20261202\\th19-web-5QA5FK\\web-bullet-positions.jsonl",
+        "size": 230644460,
+        "links": 1,
+        "inode": 562949954573001
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentyone-r507-regression-20261202\\th19-web-ukZg8u\\web-bullet-positions.jsonl",
+        "size": 230644460,
+        "links": 1,
+        "inode": 1125899908066475
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentysix-r562-regression-20261202\\th19-web-nfX20g\\web-bullet-positions.jsonl",
+        "size": 230644460,
+        "links": 1,
+        "inode": 562949954702675
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-I15FyP\\web-bullet-positions.jsonl",
+        "size": 199446807,
+        "links": 1,
+        "inode": 2533274790731843
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r511-20261202-b5\\th19-web-B8WxPf\\web-bullet-positions.jsonl",
+        "size": 199446807,
+        "links": 1,
+        "inode": 562949954668459
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentysix-r562-regression-20261202\\th19-web-2rST27\\web-bullet-positions.jsonl",
+        "size": 199446807,
+        "links": 1,
+        "inode": 562949954728731
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-IRhX3Z\\web-bullet-positions.jsonl",
+        "size": 207890028,
+        "links": 1,
+        "inode": 562949954794166
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-sixteen-r389-regression-20261202\\th19-web-PFY8U7\\web-bullet-positions.jsonl",
+        "size": 207890028,
+        "links": 1,
+        "inode": 562949954521708
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-sixteen-r420-regression-20261202\\th19-web-stABE4\\web-bullet-positions.jsonl",
+        "size": 207890028,
+        "links": 1,
+        "inode": 562949954548166
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentyone-r475-regression-20261202\\th19-web-yOyxhw\\web-bullet-positions.jsonl",
+        "size": 207890028,
+        "links": 1,
+        "inode": 562949954617455
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentyone-r507-regression-20261202\\th19-web-BRYSua\\web-bullet-positions.jsonl",
+        "size": 207890028,
+        "links": 1,
+        "inode": 562949954660673
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentysix-r562-regression-20261202\\th19-web-YyoW4H\\web-bullet-positions.jsonl",
+        "size": 207890028,
+        "links": 1,
+        "inode": 844424931435336
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-jl2Rth\\web-bullet-positions.jsonl",
+        "size": 219181854,
+        "links": 1,
+        "inode": 1688849860962901
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r564-20261202-b6\\th19-web-O02HTK\\web-bullet-positions.jsonl",
+        "size": 219181854,
+        "links": 1,
+        "inode": 562949954730715
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-K3Ka1L\\web-bullet-positions.jsonl",
+        "size": 219146660,
+        "links": 1,
+        "inode": 562949954772533
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r749-regression-20261203\\th19-web-Bja89G\\web-bullet-positions.jsonl",
+        "size": 219146660,
+        "links": 1,
+        "inode": 844424931232487
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-eleven-r337-regression-20261202\\th19-web-r1LZMj\\web-bullet-positions.jsonl",
+        "size": 219146660,
+        "links": 1,
+        "inode": 562949954467704
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-six-r269-regression-20261202\\th19-web-Cskn3V\\web-bullet-positions.jsonl",
+        "size": 219146660,
+        "links": 1,
+        "inode": 562949954389893
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-six-r293-regression-20261202\\th19-web-35lbeO\\web-bullet-positions.jsonl",
+        "size": 219146660,
+        "links": 1,
+        "inode": 562949954402974
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-six-r301-regression-20261202\\th19-web-MnNYiE\\web-bullet-positions.jsonl",
+        "size": 219146660,
+        "links": 1,
+        "inode": 562949954415580
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-six-r307-regression-20261202\\th19-web-XJ1i8M\\web-bullet-positions.jsonl",
+        "size": 219146660,
+        "links": 1,
+        "inode": 562949954429672
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-six-r319-regression-20261202\\th19-web-AkhYST\\web-bullet-positions.jsonl",
+        "size": 219146660,
+        "links": 1,
+        "inode": 562949954443696
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-sixteen-r389-regression-20261202\\th19-web-SCTcgc\\web-bullet-positions.jsonl",
+        "size": 219146660,
+        "links": 1,
+        "inode": 562949954501449
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-sixteen-r420-regression-20261202\\th19-web-xXTmMh\\web-bullet-positions.jsonl",
+        "size": 219146660,
+        "links": 1,
+        "inode": 562949954533114
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentyone-r507-regression-20261202\\th19-web-UTdOVn\\web-bullet-positions.jsonl",
+        "size": 219146660,
+        "links": 1,
+        "inode": 562949954640112
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentysix-r562-regression-20261202\\th19-web-8sSQNH\\web-bullet-positions.jsonl",
+        "size": 219146660,
+        "links": 1,
+        "inode": 562949954701400
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-KQnPk9\\web-bullet-positions.jsonl",
+        "size": 227340136,
+        "links": 1,
+        "inode": 562949954782834
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-eleven-r337-regression-20261202\\th19-web-W1NQSa\\web-bullet-positions.jsonl",
+        "size": 227340136,
+        "links": 1,
+        "inode": 844424931184445
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-six-r319-regression-20261202\\th19-web-NBup2n\\web-bullet-positions.jsonl",
+        "size": 227340136,
+        "links": 1,
+        "inode": 562949954453669
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-sixteen-r389-regression-20261202\\th19-web-L7NUka\\web-bullet-positions.jsonl",
+        "size": 227340136,
+        "links": 1,
+        "inode": 562949954507100
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-sixteen-r420-regression-20261202\\th19-web-HZFdnA\\web-bullet-positions.jsonl",
+        "size": 227340136,
+        "links": 1,
+        "inode": 562949954537468
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentyone-r475-regression-20261202\\th19-web-RcNKBG\\web-bullet-positions.jsonl",
+        "size": 227340136,
+        "links": 1,
+        "inode": 562949954604211
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentyone-r507-regression-20261202\\th19-web-LEbnp8\\web-bullet-positions.jsonl",
+        "size": 227340136,
+        "links": 1,
+        "inode": 562949954648921
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentysix-r562-regression-20261202\\th19-web-VA7rMf\\web-bullet-positions.jsonl",
+        "size": 227340136,
+        "links": 1,
+        "inode": 562949954712724
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-mMx8Ca\\web-bullet-positions.jsonl",
+        "size": 213183509,
+        "links": 1,
+        "inode": 562949954790414
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r379-20261201\\th19-web-rQ8kFl\\web-bullet-positions.jsonl",
+        "size": 213183509,
+        "links": 1,
+        "inode": 562949954496517
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-sixteen-r389-regression-20261202\\th19-web-2cWuuf\\web-bullet-positions.jsonl",
+        "size": 213183509,
+        "links": 1,
+        "inode": 562949954517307
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-sixteen-r420-regression-20261202\\th19-web-qeHFXd\\web-bullet-positions.jsonl",
+        "size": 213183509,
+        "links": 1,
+        "inode": 562949954543929
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentyone-r475-regression-20261202\\th19-web-uyOAVs\\web-bullet-positions.jsonl",
+        "size": 213183509,
+        "links": 1,
+        "inode": 562949954612614
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentyone-r507-regression-20261202\\th19-web-1IwsDp\\web-bullet-positions.jsonl",
+        "size": 213183509,
+        "links": 1,
+        "inode": 562949954659458
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentysix-r562-regression-20261202\\th19-web-2cpoQu\\web-bullet-positions.jsonl",
+        "size": 213183509,
+        "links": 1,
+        "inode": 562949954719748
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-nC8Mfl\\web-bullet-positions.jsonl",
+        "size": 217698188,
+        "links": 1,
+        "inode": 562949954786522
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r321-20261202-b2\\th19-web-IbCwtn\\web-bullet-positions.jsonl",
+        "size": 217698188,
+        "links": 1,
+        "inode": 562949954458923
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-eleven-r337-regression-20261202\\th19-web-oGlr0r\\web-bullet-positions.jsonl",
+        "size": 217698188,
+        "links": 1,
+        "inode": 562949954478720
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-sixteen-r389-regression-20261202\\th19-web-yEhWPs\\web-bullet-positions.jsonl",
+        "size": 217698188,
+        "links": 1,
+        "inode": 562949954512879
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-sixteen-r420-regression-20261202\\th19-web-kLKl69\\web-bullet-positions.jsonl",
+        "size": 217698188,
+        "links": 1,
+        "inode": 562949954541750
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentyone-r475-regression-20261202\\th19-web-lQP2sr\\web-bullet-positions.jsonl",
+        "size": 217698188,
+        "links": 1,
+        "inode": 1407374884743352
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentyone-r507-regression-20261202\\th19-web-tdH78V\\web-bullet-positions.jsonl",
+        "size": 217698188,
+        "links": 1,
+        "inode": 562949954653710
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentysix-r562-regression-20261202\\th19-web-CPjL5E\\web-bullet-positions.jsonl",
+        "size": 217698188,
+        "links": 1,
+        "inode": 562949954717363
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-nHm6Ut\\web-bullet-positions.jsonl",
+        "size": 238150175,
+        "links": 1,
+        "inode": 844424931503526
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-sixteen-r420-regression-20261202\\th19-web-TXNPZi\\web-bullet-positions.jsonl",
+        "size": 238150175,
+        "links": 1,
+        "inode": 562949954546051
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentyone-r475-regression-20261202\\th19-web-anNoXg\\web-bullet-positions.jsonl",
+        "size": 238150175,
+        "links": 1,
+        "inode": 562949954615078
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentyone-r507-regression-20261202\\th19-web-zhvNZh\\web-bullet-positions.jsonl",
+        "size": 238150175,
+        "links": 1,
+        "inode": 562949954658243
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentysix-r562-regression-20261202\\th19-web-8jsMAI\\web-bullet-positions.jsonl",
+        "size": 238150175,
+        "links": 1,
+        "inode": 562949954722254
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-oaBheh\\web-bullet-positions.jsonl",
+        "size": 224299401,
+        "links": 1,
+        "inode": 562949954789049
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-eleven-r337-regression-20261202\\th19-web-DY0xCy\\web-bullet-positions.jsonl",
+        "size": 224299401,
+        "links": 1,
+        "inode": 562949954479932
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-sixteen-r389-regression-20261202\\th19-web-H7UQ1U\\web-bullet-positions.jsonl",
+        "size": 224299401,
+        "links": 1,
+        "inode": 562949954516214
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-sixteen-r420-regression-20261202\\th19-web-43GDvC\\web-bullet-positions.jsonl",
+        "size": 224299401,
+        "links": 1,
+        "inode": 562949954542867
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentyone-r475-regression-20261202\\th19-web-ByQPhl\\web-bullet-positions.jsonl",
+        "size": 224299401,
+        "links": 1,
+        "inode": 562949954608970
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentyone-r507-regression-20261202\\th19-web-56LStn\\web-bullet-positions.jsonl",
+        "size": 224299401,
+        "links": 1,
+        "inode": 562949954654760
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentysix-r562-regression-20261202\\th19-web-xdtbAh\\web-bullet-positions.jsonl",
+        "size": 224299401,
+        "links": 1,
+        "inode": 562949954716293
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-OG2dCO\\web-bullet-positions.jsonl",
+        "size": 205201374,
+        "links": 1,
+        "inode": 12947848929262251
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r559-20261201\\th19-web-Bqot4k\\web-bullet-positions.jsonl",
+        "size": 205201374,
+        "links": 1,
+        "inode": 1407374884829515
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-oiISNd\\web-bullet-positions.jsonl",
+        "size": 191347638,
+        "links": 1,
+        "inode": 562949954797859
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r423-20261202-b4\\th19-web-y9j5ZY\\web-bullet-positions.jsonl",
+        "size": 191347638,
+        "links": 1,
+        "inode": 562949954555288
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentyone-r475-regression-20261202\\th19-web-u3h3hH\\web-bullet-positions.jsonl",
+        "size": 191347638,
+        "links": 1,
+        "inode": 562949954621085
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentyone-r507-regression-20261202\\th19-web-gpGOdP\\web-bullet-positions.jsonl",
+        "size": 191347638,
+        "links": 1,
+        "inode": 562949954664234
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentysix-r562-regression-20261202\\th19-web-26jmWR\\web-bullet-positions.jsonl",
+        "size": 191347638,
+        "links": 1,
+        "inode": 562949954727360
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-pRNAeF\\web-bullet-positions.jsonl",
+        "size": 173759361,
+        "links": 1,
+        "inode": 562949954775246
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r440-20261201\\th19-web-POm00r\\web-bullet-positions.jsonl",
+        "size": 173759361,
+        "links": 1,
+        "inode": 562949954561947
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentyone-r475-regression-20261202\\th19-web-7Xnao4\\web-bullet-positions.jsonl",
+        "size": 173759361,
+        "links": 1,
+        "inode": 562949954571824
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentyone-r490-regression-20261202\\th19-web-G3NNep\\web-bullet-positions.jsonl",
+        "size": 173759361,
+        "links": 1,
+        "inode": 562949954632681
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentyone-r507-regression-20261202\\th19-web-VEOjGq\\web-bullet-positions.jsonl",
+        "size": 173759361,
+        "links": 1,
+        "inode": 562949954641385
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentysix-r562-regression-20261202\\th19-web-NFv9bq\\web-bullet-positions.jsonl",
+        "size": 173759361,
+        "links": 1,
+        "inode": 562949954703840
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-PWSOFj\\web-bullet-positions.jsonl",
+        "size": 228785501,
+        "links": 1,
+        "inode": 1125899907575997
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r564-20261202-b6\\th19-web-dpBvWP\\web-bullet-positions.jsonl",
+        "size": 228785501,
+        "links": 1,
+        "inode": 562949954732613
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-sLgKXT\\web-bullet-positions.jsonl",
+        "size": 226374142,
+        "links": 1,
+        "inode": 562949954784069
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-sixteen-r389-regression-20261202\\th19-web-8QAw2U\\web-bullet-positions.jsonl",
+        "size": 226374142,
+        "links": 1,
+        "inode": 562949954508156
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-sixteen-r420-regression-20261202\\th19-web-hwtei4\\web-bullet-positions.jsonl",
+        "size": 226374142,
+        "links": 1,
+        "inode": 562949954538530
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentyone-r475-regression-20261202\\th19-web-4MGNeN\\web-bullet-positions.jsonl",
+        "size": 226374142,
+        "links": 1,
+        "inode": 562949954605437
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentyone-r507-regression-20261202\\th19-web-PoyGLl\\web-bullet-positions.jsonl",
+        "size": 226374142,
+        "links": 1,
+        "inode": 562949954650109
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentysix-r562-regression-20261202\\th19-web-DpL9ej\\web-bullet-positions.jsonl",
+        "size": 226374142,
+        "links": 1,
+        "inode": 562949954711457
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-UQy9f7\\web-bullet-positions.jsonl",
+        "size": 224083979,
+        "links": 1,
+        "inode": 562949954787793
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r321-20261202-b2\\th19-web-APrIaV\\web-bullet-positions.jsonl",
+        "size": 224083979,
+        "links": 1,
+        "inode": 562949954457604
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-eleven-r337-regression-20261202\\th19-web-enpEwy\\web-bullet-positions.jsonl",
+        "size": 224083979,
+        "links": 1,
+        "inode": 844424931188167
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-sixteen-r389-regression-20261202\\th19-web-NznB3B\\web-bullet-positions.jsonl",
+        "size": 224083979,
+        "links": 1,
+        "inode": 562949954514001
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-sixteen-r420-regression-20261202\\th19-web-jKmGjb\\web-bullet-positions.jsonl",
+        "size": 224083979,
+        "links": 1,
+        "inode": 562949954540661
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentyone-r475-regression-20261202\\th19-web-T0N4SU\\web-bullet-positions.jsonl",
+        "size": 224083979,
+        "links": 1,
+        "inode": 562949954607779
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentyone-r507-regression-20261202\\th19-web-iejhKs\\web-bullet-positions.jsonl",
+        "size": 224083979,
+        "links": 1,
+        "inode": 562949954652538
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentysix-r562-regression-20261202\\th19-web-Op67e4\\web-bullet-positions.jsonl",
+        "size": 224083979,
+        "links": 1,
+        "inode": 562949954713913
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-VgQrrs\\web-bullet-positions.jsonl",
+        "size": 203146552,
+        "links": 1,
+        "inode": 562949954785279
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r321-20261202-b2\\th19-web-K64biG\\web-bullet-positions.jsonl",
+        "size": 203146552,
+        "links": 1,
+        "inode": 562949954456346
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-eleven-r337-regression-20261202\\th19-web-TBgKqN\\web-bullet-positions.jsonl",
+        "size": 203146552,
+        "links": 1,
+        "inode": 562949954476274
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-sixteen-r389-regression-20261202\\th19-web-aMroap\\web-bullet-positions.jsonl",
+        "size": 203146552,
+        "links": 1,
+        "inode": 562949954510565
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-sixteen-r420-regression-20261202\\th19-web-JXLLwp\\web-bullet-positions.jsonl",
+        "size": 203146552,
+        "links": 1,
+        "inode": 562949954539592
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentyone-r475-regression-20261202\\th19-web-IyBxkI\\web-bullet-positions.jsonl",
+        "size": 203146552,
+        "links": 1,
+        "inode": 562949954606591
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentyone-r507-regression-20261202\\th19-web-NrqpqG\\web-bullet-positions.jsonl",
+        "size": 203146552,
+        "links": 1,
+        "inode": 562949954655827
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentysix-r562-regression-20261202\\th19-web-6DHLs4\\web-bullet-positions.jsonl",
+        "size": 203146552,
+        "links": 1,
+        "inode": 562949954715073
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-wCdmFA\\web-bullet-positions.jsonl",
+        "size": 232734461,
+        "links": 1,
+        "inode": 562949954799042
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r423-20261202-b4\\th19-web-pvBEZr\\web-bullet-positions.jsonl",
+        "size": 232734461,
+        "links": 1,
+        "inode": 562949954552901
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentyone-r475-regression-20261202\\th19-web-E44aDc\\web-bullet-positions.jsonl",
+        "size": 232734461,
+        "links": 1,
+        "inode": 562949954619819
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentyone-r507-regression-20261202\\th19-web-G1rUgP\\web-bullet-positions.jsonl",
+        "size": 232734461,
+        "links": 1,
+        "inode": 562949954665500
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentysix-r562-regression-20261202\\th19-web-zPUrqq\\web-bullet-positions.jsonl",
+        "size": 232734461,
+        "links": 1,
+        "inode": 562949954726944
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-WxQcoG\\web-bullet-positions.jsonl",
+        "size": 213882222,
+        "links": 1,
+        "inode": 562949954796766
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r340-20261202-b3\\th19-web-fv5wDI\\web-bullet-positions.jsonl",
+        "size": 213882222,
+        "links": 1,
+        "inode": 562949954487164
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-sixteen-r389-regression-20261202\\th19-web-B8nPIi\\web-bullet-positions.jsonl",
+        "size": 213882222,
+        "links": 1,
+        "inode": 562949954520559
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-sixteen-r420-regression-20261202\\th19-web-4lPq2p\\web-bullet-positions.jsonl",
+        "size": 213882222,
+        "links": 1,
+        "inode": 562949954547107
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentyone-r475-regression-20261202\\th19-web-avlw0E\\web-bullet-positions.jsonl",
+        "size": 213882222,
+        "links": 1,
+        "inode": 562949954616293
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentyone-r507-regression-20261202\\th19-web-utfT3d\\web-bullet-positions.jsonl",
+        "size": 213882222,
+        "links": 1,
+        "inode": 562949954663029
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentysix-r562-regression-20261202\\th19-web-W6J0V8\\web-bullet-positions.jsonl",
+        "size": 213882222,
+        "links": 1,
+        "inode": 562949954723556
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-xMBXwU\\web-bullet-positions.jsonl",
+        "size": 225679424,
+        "links": 1,
+        "inode": 562949954780180
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-eleven-r337-regression-20261202\\th19-web-5UQqsU\\web-bullet-positions.jsonl",
+        "size": 225679424,
+        "links": 1,
+        "inode": 562949954472591
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-six-r319-regression-20261202\\th19-web-0jUip1\\web-bullet-positions.jsonl",
+        "size": 225679424,
+        "links": 1,
+        "inode": 562949954448791
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-sixteen-r389-regression-20261202\\th19-web-hsmdPF\\web-bullet-positions.jsonl",
+        "size": 225679424,
+        "links": 1,
+        "inode": 844424931216577
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-sixteen-r420-regression-20261202\\th19-web-Am6Kc1\\web-bullet-positions.jsonl",
+        "size": 225679424,
+        "links": 1,
+        "inode": 562949954535347
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentyone-r475-regression-20261202\\th19-web-pt9TVY\\web-bullet-positions.jsonl",
+        "size": 225679424,
+        "links": 1,
+        "inode": 562949954601875
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentyone-r507-regression-20261202\\th19-web-vNWNfa\\web-bullet-positions.jsonl",
+        "size": 225679424,
+        "links": 1,
+        "inode": 562949954651318
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentysix-r562-regression-20261202\\th19-web-lBEWeS\\web-bullet-positions.jsonl",
+        "size": 225679424,
+        "links": 1,
+        "inode": 562949954710270
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-yMJeuw\\web-bullet-positions.jsonl",
+        "size": 206008654,
+        "links": 1,
+        "inode": 562949954779004
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-sixteen-r389-regression-20261202\\th19-web-9X7RSd\\web-bullet-positions.jsonl",
+        "size": 206008654,
+        "links": 1,
+        "inode": 562949954502688
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-sixteen-r420-regression-20261202\\th19-web-bjNZj0\\web-bullet-positions.jsonl",
+        "size": 206008654,
+        "links": 1,
+        "inode": 562949954530800
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentyone-r475-regression-20261202\\th19-web-DrHRic\\web-bullet-positions.jsonl",
+        "size": 206008654,
+        "links": 1,
+        "inode": 562949954574263
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentyone-r507-regression-20261202\\th19-web-NIwt7S\\web-bullet-positions.jsonl",
+        "size": 206008654,
+        "links": 1,
+        "inode": 562949954642715
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentysix-r562-regression-20261202\\th19-web-qrMeVv\\web-bullet-positions.jsonl",
+        "size": 206008654,
+        "links": 1,
+        "inode": 562949954707518
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-ZKQGlG\\web-bullet-positions.jsonl",
+        "size": 221178137,
+        "links": 1,
+        "inode": 844424931502313
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r340-20261202-b3\\th19-web-3U5Gp3\\web-bullet-positions.jsonl",
+        "size": 221178137,
+        "links": 1,
+        "inode": 562949954482335
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-sixteen-r389-regression-20261202\\th19-web-vu81FT\\web-bullet-positions.jsonl",
+        "size": 221178137,
+        "links": 1,
+        "inode": 562949954518436
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-sixteen-r420-regression-20261202\\th19-web-JU9mR8\\web-bullet-positions.jsonl",
+        "size": 221178137,
+        "links": 1,
+        "inode": 562949954544987
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentyone-r475-regression-20261202\\th19-web-xEs2oM\\web-bullet-positions.jsonl",
+        "size": 221178137,
+        "links": 1,
+        "inode": 562949954613842
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentyone-r507-regression-20261202\\th19-web-MOnF41\\web-bullet-positions.jsonl",
+        "size": 221178137,
+        "links": 1,
+        "inode": 562949954656976
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentysix-r562-regression-20261202\\th19-web-xXZxqs\\web-bullet-positions.jsonl",
+        "size": 221178137,
+        "links": 1,
+        "inode": 562949954718585
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-zvE3mL\\web-bullet-positions.jsonl",
+        "size": 224098710,
+        "links": 1,
+        "inode": 1125899907485483
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r560-20261201\\th19-web-G9cgUg\\web-bullet-positions.jsonl",
+        "size": 224098710,
+        "links": 1,
+        "inode": 562949954698850
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-b1-first1770-r189-20261202\\th19-web-f0ZliR\\web-bullet-positions.jsonl",
+        "size": 1057862,
+        "links": 1,
+        "inode": 562949954298427
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r192-20261201\\th19-web-zCAQL1\\web-bullet-positions.jsonl",
+        "size": 1057862,
+        "links": 1,
+        "inode": 844424931013265
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r194-20261201\\th19-web-SuYFfC\\web-bullet-positions.jsonl",
+        "size": 1057862,
+        "links": 1,
+        "inode": 1125899907725174
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r196-20261201\\th19-web-XiQPdU\\web-bullet-positions.jsonl",
+        "size": 1057862,
+        "links": 1,
+        "inode": 562949954305126
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-b1-first6047-r193-20261202\\th19-web-rH6PQG\\web-bullet-positions.jsonl",
+        "size": 30973018,
+        "links": 1,
+        "inode": 844424931012876
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r197-20261201\\th19-web-UuB0Y8\\web-bullet-positions.jsonl",
+        "size": 30973018,
+        "links": 1,
+        "inode": 844424931016834
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-b1-first8719-r203-20261202\\th19-web-eTBC1I\\web-bullet-positions.jsonl",
+        "size": 34205744,
+        "links": 1,
+        "inode": 562949954317099
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r204-20261201\\th19-web-5BQQ7D\\web-bullet-positions.jsonl",
+        "size": 34205744,
+        "links": 1,
+        "inode": 1407374884452971
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-b4-before-r771-20261203\\th19-web-y8D8oz\\web-bullet-positions.jsonl",
+        "size": 22047862,
+        "links": 1,
+        "inode": 844424931438046
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r431-20261201\\th19-web-mbarmt\\web-bullet-positions.jsonl",
+        "size": 22047862,
+        "links": 1,
+        "inode": 562949954554127
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r434-20261201\\th19-web-YglwH5\\web-bullet-positions.jsonl",
+        "size": 22047862,
+        "links": 1,
+        "inode": 562949954557877
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r489-20261201\\th19-web-LbnAZ3\\web-bullet-positions.jsonl",
+        "size": 22047862,
+        "links": 1,
+        "inode": 562949954626474
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-b6-fifth-before-r646-20261203\\th19-web-NOiq8C\\web-bullet-positions.jsonl",
+        "size": 215557682,
+        "links": 1,
+        "inode": 562949954750139
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r609-20261201\\th19-web-DYlaUn\\web-bullet-positions.jsonl",
+        "size": 215557682,
+        "links": 1,
+        "inode": 562949954739367
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r626-20261201\\th19-web-HjTSFU\\web-bullet-positions.jsonl",
+        "size": 215557682,
+        "links": 1,
+        "inode": 562949954744980
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r654-20261201\\th19-web-5Pl56G\\web-bullet-positions.jsonl",
+        "size": 215557682,
+        "links": 1,
+        "inode": 562949954751456
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r694-20261201\\th19-web-wKaxFC\\web-bullet-positions.jsonl",
+        "size": 215557682,
+        "links": 1,
+        "inode": 562949954766038
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fifth-after-r712-20261203\\th19-web-bnMFcv\\web-bullet-positions.jsonl",
+        "size": 215557682,
+        "links": 1,
+        "inode": 562949954781406
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-b6-second-before-r588-20261203\\th19-web-GwJhC3\\web-bullet-positions.jsonl",
+        "size": 104777149,
+        "links": 1,
+        "inode": 844424931448106
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-b6-second-prefix-r586-20261203\\th19-web-7fWGYL\\web-bullet-positions.jsonl",
+        "size": 104777149,
+        "links": 1,
+        "inode": 562949954734910
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-b6-third-before-r607-20261203\\th19-web-IKPCnS\\web-bullet-positions.jsonl",
+        "size": 216452256,
+        "links": 1,
+        "inode": 562949954740514
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-b6-third-prefix-r591-20261203\\th19-web-vJyZ8G\\web-bullet-positions.jsonl",
+        "size": 216452256,
+        "links": 1,
+        "inode": 562949954736353
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r623-20261201\\th19-web-9dh8gI\\web-bullet-positions.jsonl",
+        "size": 216452256,
+        "links": 1,
+        "inode": 562949954743345
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r634-20261201\\th19-web-at1tsT\\web-bullet-positions.jsonl",
+        "size": 216452256,
+        "links": 1,
+        "inode": 562949954746767
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-b7-fifth-before-r733-20261203\\th19-web-GzBr0N\\web-bullet-positions.jsonl",
+        "size": 137088453,
+        "links": 1,
+        "inode": 844424931076404
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r730-20261201\\th19-web-Zylf8y\\web-bullet-positions.jsonl",
+        "size": 137088453,
+        "links": 1,
+        "inode": 844424931047532
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r100-20261201\\th19-web-jGHd4S\\web-bullet-positions.jsonl",
+        "size": 59808484,
+        "links": 1,
+        "inode": 844424930883380
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-focus-r96-10999-20261201\\th19-web-1EgMBd\\web-bullet-positions.jsonl",
+        "size": 59808484,
+        "links": 1,
+        "inode": 844424930875157
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r102-20261201\\th19-web-X8Koe1\\web-bullet-positions.jsonl",
+        "size": 883669,
+        "links": 1,
+        "inode": 844424930887035
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r103-20261201\\th19-web-3SSB7e\\web-bullet-positions.jsonl",
+        "size": 883669,
+        "links": 1,
+        "inode": 844424930888295
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r104-20261201\\th19-web-K3N2Ew\\web-bullet-positions.jsonl",
+        "size": 883669,
+        "links": 1,
+        "inode": 844424930889596
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r37-20261201\\th19-web-HC1T8C\\web-bullet-positions.jsonl",
+        "size": 883669,
+        "links": 1,
+        "inode": 12103423999171555
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r39-20261201\\th19-web-ScBP9C\\web-bullet-positions.jsonl",
+        "size": 883669,
+        "links": 1,
+        "inode": 2533274791019804
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r97-20261201\\th19-web-J9fnlR\\web-bullet-positions.jsonl",
+        "size": 883669,
+        "links": 1,
+        "inode": 844424930876639
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r106-20261201\\th19-web-Cjmwzw\\web-bullet-positions.jsonl",
+        "size": 74366852,
+        "links": 1,
+        "inode": 844424930894011
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r107-20261201\\th19-web-fw0oMW\\web-bullet-positions.jsonl",
+        "size": 74366852,
+        "links": 1,
+        "inode": 844424930897791
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r108-20261201\\th19-web-WDjG51\\web-bullet-positions.jsonl",
+        "size": 74366852,
+        "links": 1,
+        "inode": 844424930899269
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r110-20261201\\th19-web-Vhlii6\\web-bullet-positions.jsonl",
+        "size": 74366852,
+        "links": 1,
+        "inode": 844424930901763
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r109-20261201\\th19-web-uVFD7m\\web-bullet-positions.jsonl",
+        "size": 946722,
+        "links": 1,
+        "inode": 844424930900583
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r111-20261201\\th19-web-LceC0g\\web-bullet-positions.jsonl",
+        "size": 946722,
+        "links": 1,
+        "inode": 844424930902932
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-focus-r105-1827-20261201\\th19-web-zuyrlN\\web-bullet-positions.jsonl",
+        "size": 946722,
+        "links": 1,
+        "inode": 844424930895559
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r113-20261201\\th19-web-bwqSZN\\web-bullet-positions.jsonl",
+        "size": 23214321,
+        "links": 1,
+        "inode": 844424930906010
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r115-20261201\\th19-web-sk2cSY\\web-bullet-positions.jsonl",
+        "size": 23214321,
+        "links": 1,
+        "inode": 844424930913396
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r119-20261201\\th19-web-oJ7Slr\\web-bullet-positions.jsonl",
+        "size": 23214321,
+        "links": 1,
+        "inode": 844424930919006
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r123-20261201\\th19-web-6flbx5\\web-bullet-positions.jsonl",
+        "size": 23214321,
+        "links": 1,
+        "inode": 844424930926566
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r124-20261201\\th19-web-1eXZe2\\web-bullet-positions.jsonl",
+        "size": 23214321,
+        "links": 1,
+        "inode": 1125899907638707
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r125-20261201\\th19-web-KphcVB\\web-bullet-positions.jsonl",
+        "size": 23214321,
+        "links": 1,
+        "inode": 844424930930967
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r126-20261201\\th19-web-ffjW11\\web-bullet-positions.jsonl",
+        "size": 23214321,
+        "links": 1,
+        "inode": 844424930932387
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-focus-r68-6008-20261201\\th19-web-ZzBvDi\\web-bullet-positions.jsonl",
+        "size": 23214321,
+        "links": 1,
+        "inode": 844424930814634
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r116-20261201\\th19-web-1Xu3FE\\web-bullet-positions.jsonl",
+        "size": 96844462,
+        "links": 1,
+        "inode": 844424930914854
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-focus-r112-15054-20261201\\th19-web-ydh0SO\\web-bullet-positions.jsonl",
+        "size": 96844462,
+        "links": 1,
+        "inode": 844424930909035
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r12-20261201\\th19-web-uXkQKA\\web-bullet-positions.jsonl",
+        "size": 118273,
+        "links": 1,
+        "inode": 2251799814026434
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-first-difference-690-r11-20261201\\th19-web-RWjN96\\web-bullet-positions.jsonl",
+        "size": 118273,
+        "links": 1,
+        "inode": 2251799814024947
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r120-20261201\\th19-web-U5kbYp\\web-bullet-positions.jsonl",
+        "size": 112128468,
+        "links": 1,
+        "inode": 844424930921970
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r121-20261201\\th19-web-NxjsQ4\\web-bullet-positions.jsonl",
+        "size": 112128468,
+        "links": 1,
+        "inode": 844424930923358
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-focus-r118-16311-20261201\\th19-web-aQMQYu\\web-bullet-positions.jsonl",
+        "size": 112128468,
+        "links": 1,
+        "inode": 844424930920387
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r122-20261201\\th19-web-ZMEaw8\\web-bullet-positions.jsonl",
+        "size": 226685282,
+        "links": 1,
+        "inode": 844424930925075
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r127-20261201\\th19-web-ry0tqk\\web-bullet-positions.jsonl",
+        "size": 226685282,
+        "links": 1,
+        "inode": 1125899907645477
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r128-20261201\\th19-web-h0TPg7\\web-bullet-positions.jsonl",
+        "size": 23472075,
+        "links": 1,
+        "inode": 844424930937182
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-focus-r122-6037-20261201\\th19-web-szw4Rp\\web-bullet-positions.jsonl",
+        "size": 23472075,
+        "links": 1,
+        "inode": 1125899907646607
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r129-20261201\\th19-web-fDOBeT\\web-bullet-positions.jsonl",
+        "size": 28301483,
+        "links": 1,
+        "inode": 562949954228877
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-focus-r127-6979-20261201\\th19-web-nzeUsJ\\web-bullet-positions.jsonl",
+        "size": 28301483,
+        "links": 1,
+        "inode": 562949954227683
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r131-20261201\\th19-web-hXhIcI\\web-bullet-positions.jsonl",
+        "size": 8692,
+        "links": 1,
+        "inode": 562949954231395
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r131-20261201\\th19-web-zfYA7l\\web-bullet-positions.jsonl",
+        "size": 8692,
+        "links": 1,
+        "inode": 2251799814134922
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r211-20261201\\th19-web-OYx8s9\\web-bullet-positions.jsonl",
+        "size": 8692,
+        "links": 1,
+        "inode": 1125899907379620
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r218-20261201\\th19-web-m8lDT2\\web-bullet-positions.jsonl",
+        "size": 8692,
+        "links": 1,
+        "inode": 1407374884468985
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r219-20261201\\th19-web-QibexI\\web-bullet-positions.jsonl",
+        "size": 8692,
+        "links": 1,
+        "inode": 1125899907759357
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-first-difference-146-20261201\\th19-web-lljQU0\\web-bullet-positions.jsonl",
+        "size": 8692,
+        "links": 1,
+        "inode": 2251799813874450
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-order-prefix-r11-20261201\\th19-web-Z9CRUV\\web-bullet-positions.jsonl",
+        "size": 8692,
+        "links": 1,
+        "inode": 1970324837310488
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-order-prefix-r2-20261201\\th19-web-WQlRoK\\web-bullet-positions.jsonl",
+        "size": 8692,
+        "links": 1,
+        "inode": 3659174697472834
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-order-prefix-r4-20261201\\th19-web-yY5HyD\\web-bullet-positions.jsonl",
+        "size": 8692,
+        "links": 1,
+        "inode": 2251799813929508
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-order-prefix-r5-20261201\\th19-web-tadWEi\\web-bullet-positions.jsonl",
+        "size": 8692,
+        "links": 1,
+        "inode": 2251799813944183
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-order-prefix-r6-20261201\\th19-web-UEw5ha\\web-bullet-positions.jsonl",
+        "size": 8692,
+        "links": 1,
+        "inode": 1970324837249732
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-order-prefix-r7-20261201\\th19-web-IYlKS6\\web-bullet-positions.jsonl",
+        "size": 8692,
+        "links": 1,
+        "inode": 1970324837251019
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-order-prefix-r8-20261201\\th19-web-fjkjLq\\web-bullet-positions.jsonl",
+        "size": 8692,
+        "links": 1,
+        "inode": 2251799813971736
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-order-prefix-r9-20261201\\th19-web-Wt1SAG\\web-bullet-positions.jsonl",
+        "size": 8692,
+        "links": 1,
+        "inode": 2251799813975467
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-visual-prefix-r1-20261201\\th19-web-VXr9Hc\\web-bullet-positions.jsonl",
+        "size": 8692,
+        "links": 1,
+        "inode": 3377699720749008
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r132-20261201\\th19-web-bgo07y\\web-bullet-positions.jsonl",
+        "size": 28629438,
+        "links": 1,
+        "inode": 562949954233770
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r77-20261201\\th19-web-bYtgAf\\web-bullet-positions.jsonl",
+        "size": 28629438,
+        "links": 1,
+        "inode": 844424930833383
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r78-20261201\\th19-web-noaToW\\web-bullet-positions.jsonl",
+        "size": 28629438,
+        "links": 1,
+        "inode": 844424930835893
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-focus-r76-7083-20261201\\th19-web-5vXxQA\\web-bullet-positions.jsonl",
+        "size": 28629438,
+        "links": 1,
+        "inode": 844424930832051
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r133-20261201\\th19-web-SA8lyH\\web-bullet-positions.jsonl",
+        "size": 28495480,
+        "links": 1,
+        "inode": 562949954234908
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-focus-r130-7043-20261201\\th19-web-O0ryzR\\web-bullet-positions.jsonl",
+        "size": 28495480,
+        "links": 1,
+        "inode": 562949954232597
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r134-20261201\\th19-web-jzMcsT\\web-bullet-positions.jsonl",
+        "size": 242275716,
+        "links": 1,
+        "inode": 562949954236255
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r136-20261201\\th19-web-3RvVgN\\web-bullet-positions.jsonl",
+        "size": 242275716,
+        "links": 1,
+        "inode": 562949954239969
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r135-20261201\\th19-web-3esYEi\\web-bullet-positions.jsonl",
+        "size": 33005776,
+        "links": 1,
+        "inode": 562949954238621
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-focus-r134-7771-20261201\\th19-web-Ppg9Xx\\web-bullet-positions.jsonl",
+        "size": 33005776,
+        "links": 1,
+        "inode": 562949954237466
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r137-20261201\\th19-web-kjEe4F\\web-bullet-positions.jsonl",
+        "size": 36371179,
+        "links": 1,
+        "inode": 562949954242411
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r138-20261201\\th19-web-nsURNi\\web-bullet-positions.jsonl",
+        "size": 36371179,
+        "links": 1,
+        "inode": 562949954243555
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-focus-r136-8230-20261201\\th19-web-FEikyG\\web-bullet-positions.jsonl",
+        "size": 36371179,
+        "links": 1,
+        "inode": 562949954241270
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r139-20261201\\th19-web-VFKFPW\\web-bullet-positions.jsonl",
+        "size": 235672064,
+        "links": 1,
+        "inode": 562949954244900
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r150-20261201\\th19-web-CIJ1eU\\web-bullet-positions.jsonl",
+        "size": 235672064,
+        "links": 1,
+        "inode": 562949954259355
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r14-20261201\\th19-web-kViP11\\web-bullet-positions.jsonl",
+        "size": 227403,
+        "links": 1,
+        "inode": 1688849860764598
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-focus-r13-833-20261201\\th19-web-oVpYqe\\web-bullet-positions.jsonl",
+        "size": 227403,
+        "links": 1,
+        "inode": 1688849860762938
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r140-20261201\\th19-web-FIu5Z8\\web-bullet-positions.jsonl",
+        "size": 39072375,
+        "links": 1,
+        "inode": 562949954247395
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r141-20261201\\th19-web-bY1Dnt\\web-bullet-positions.jsonl",
+        "size": 39072375,
+        "links": 1,
+        "inode": 562949954248555
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r142-20261201\\th19-web-l1vDRI\\web-bullet-positions.jsonl",
+        "size": 39072375,
+        "links": 1,
+        "inode": 562949954249734
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r143-20261201\\th19-web-jxgII0\\web-bullet-positions.jsonl",
+        "size": 39072375,
+        "links": 1,
+        "inode": 562949954250927
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r144-20261201\\th19-web-QEPjgp\\web-bullet-positions.jsonl",
+        "size": 39072375,
+        "links": 1,
+        "inode": 562949954252108
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r145-20261201\\th19-web-ec2Fnu\\web-bullet-positions.jsonl",
+        "size": 39072375,
+        "links": 1,
+        "inode": 562949954253324
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r146-20261201\\th19-web-qmzRth\\web-bullet-positions.jsonl",
+        "size": 39072375,
+        "links": 1,
+        "inode": 562949954254604
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r147-20261201\\th19-web-QrI71R\\web-bullet-positions.jsonl",
+        "size": 39072375,
+        "links": 1,
+        "inode": 562949954255765
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r148-20261201\\th19-web-F6Zxzp\\web-bullet-positions.jsonl",
+        "size": 39072375,
+        "links": 1,
+        "inode": 562949954256897
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r149-20261201\\th19-web-nKfeX4\\web-bullet-positions.jsonl",
+        "size": 39072375,
+        "links": 1,
+        "inode": 562949954258038
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-focus-r139-8562-20261201\\th19-web-FtiikC\\web-bullet-positions.jsonl",
+        "size": 39072375,
+        "links": 1,
+        "inode": 562949954246202
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r15-20261201\\th19-web-zwIgfq\\web-bullet-positions.jsonl",
+        "size": 227460,
+        "links": 1,
+        "inode": 18858823440119056
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r16-20261201\\th19-web-R3jNJC\\web-bullet-positions.jsonl",
+        "size": 227460,
+        "links": 1,
+        "inode": 12384898975777472
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r17-20261201\\th19-web-VLFcdJ\\web-bullet-positions.jsonl",
+        "size": 227460,
+        "links": 1,
+        "inode": 6473924464855822
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r151-20261201\\th19-web-KrEbm7\\web-bullet-positions.jsonl",
+        "size": 113532874,
+        "links": 1,
+        "inode": 562949954262898
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-focus-r150-18954-20261201\\th19-web-MdBwRK\\web-bullet-positions.jsonl",
+        "size": 113532874,
+        "links": 1,
+        "inode": 562949954261739
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r154-20261201\\th19-web-5vtorV\\web-bullet-positions.jsonl",
+        "size": 171569196,
+        "links": 1,
+        "inode": 562949954267985
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r156-20261201\\th19-web-k8Cl2j\\web-bullet-positions.jsonl",
+        "size": 171569196,
+        "links": 1,
+        "inode": 562949954270620
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-focus-r153-28535-20261201\\th19-web-FTtBr9\\web-bullet-positions.jsonl",
+        "size": 171569196,
+        "links": 1,
+        "inode": 562949954266701
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r157-20261201\\th19-web-t3KIkr\\web-bullet-positions.jsonl",
+        "size": 171570750,
+        "links": 1,
+        "inode": 562949954273203
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r159-20261201\\th19-web-qrobvd\\web-bullet-positions.jsonl",
+        "size": 171570750,
+        "links": 1,
+        "inode": 562949954275786
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r188-20261201\\th19-web-Y2bVRX\\web-bullet-positions.jsonl",
+        "size": 171570750,
+        "links": 1,
+        "inode": 562949954294669
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-focus-r155-28572-20261201\\th19-web-f7BPee\\web-bullet-positions.jsonl",
+        "size": 171570750,
+        "links": 1,
+        "inode": 562949954271929
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r158-20261201\\th19-web-FeWmKZ\\web-bullet-positions.jsonl",
+        "size": 206008655,
+        "links": 1,
+        "inode": 562949954274528
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r166-20261201\\th19-web-iMUIW9\\web-bullet-positions.jsonl",
+        "size": 206008655,
+        "links": 1,
+        "inode": 562949954280685
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r184-20261201\\th19-web-QZ8yDe\\web-bullet-positions.jsonl",
+        "size": 206008655,
+        "links": 1,
+        "inode": 562949954291087
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r187-20261201\\th19-web-b5XaN8\\web-bullet-positions.jsonl",
+        "size": 206008655,
+        "links": 1,
+        "inode": 562949954294293
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r219-full-regression-20261202\\th19-web-SGHbBl\\web-bullet-positions.jsonl",
+        "size": 206008655,
+        "links": 1,
+        "inode": 562949954342864
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-eleven-r337-regression-20261202\\th19-web-eYFA9R\\web-bullet-positions.jsonl",
+        "size": 206008655,
+        "links": 1,
+        "inode": 562949954466479
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-six-r227-regression-20261202\\th19-web-HdJBmR\\web-bullet-positions.jsonl",
+        "size": 206008655,
+        "links": 1,
+        "inode": 1125899907772133
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-six-r244-regression-20261202\\th19-web-dEuO3Y\\web-bullet-positions.jsonl",
+        "size": 206008655,
+        "links": 1,
+        "inode": 562949954366898
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-six-r269-regression-20261202\\th19-web-FKyVKP\\web-bullet-positions.jsonl",
+        "size": 206008655,
+        "links": 1,
+        "inode": 562949954388680
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-six-r293-regression-20261202\\th19-web-xiQsjS\\web-bullet-positions.jsonl",
+        "size": 206008655,
+        "links": 1,
+        "inode": 1125899907825561
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-six-r301-regression-20261202\\th19-web-ZOkiOx\\web-bullet-positions.jsonl",
+        "size": 206008655,
+        "links": 1,
+        "inode": 562949954416849
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-six-r307-regression-20261202\\th19-web-lh9qsD\\web-bullet-positions.jsonl",
+        "size": 206008655,
+        "links": 1,
+        "inode": 562949954428428
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-six-r319-regression-20261202\\th19-web-4xJE5n\\web-bullet-positions.jsonl",
+        "size": 206008655,
+        "links": 1,
+        "inode": 844424931155680
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-three-r202-regression-20261202\\th19-web-v5Uw1Z\\web-bullet-positions.jsonl",
+        "size": 206008655,
+        "links": 1,
+        "inode": 562949954313647
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-two-r196-regression-20261202\\th19-web-4FuKQG\\web-bullet-positions.jsonl",
+        "size": 206008655,
+        "links": 1,
+        "inode": 562949954307661
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r163-20261201\\th19-web-il3NTc\\web-bullet-positions.jsonl",
+        "size": 38753727,
+        "links": 1,
+        "inode": 562949954277088
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r164-20261201\\th19-web-LXSMzh\\web-bullet-positions.jsonl",
+        "size": 38753727,
+        "links": 1,
+        "inode": 562949954278314
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r165-20261201\\th19-web-hHb2pa\\web-bullet-positions.jsonl",
+        "size": 38753727,
+        "links": 1,
+        "inode": 562949954279443
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r168-20261201\\th19-web-NKWRoG\\web-bullet-positions.jsonl",
+        "size": 38753727,
+        "links": 1,
+        "inode": 562949954281866
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r169-20261201\\th19-web-uEyr5n\\web-bullet-positions.jsonl",
+        "size": 38753727,
+        "links": 1,
+        "inode": 562949954283058
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r171-20261201\\th19-web-Y4ZHwa\\web-bullet-positions.jsonl",
+        "size": 38753727,
+        "links": 1,
+        "inode": 844424930994806
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r172-20261201\\th19-web-tKxnPP\\web-bullet-positions.jsonl",
+        "size": 38753727,
+        "links": 1,
+        "inode": 562949954285292
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r173-20261201\\th19-web-AbYdj8\\web-bullet-positions.jsonl",
+        "size": 38753727,
+        "links": 1,
+        "inode": 562949954286422
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r174-20261201\\th19-web-2i0b5Z\\web-bullet-positions.jsonl",
+        "size": 38753727,
+        "links": 1,
+        "inode": 562949954287520
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r175-20261201\\th19-web-bkuQCt\\web-bullet-positions.jsonl",
+        "size": 38753727,
+        "links": 1,
+        "inode": 562949954287875
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r176-20261201\\th19-web-FkhrJM\\web-bullet-positions.jsonl",
+        "size": 38753727,
+        "links": 1,
+        "inode": 562949954288363
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r180-20261201\\th19-web-NVTx7M\\web-bullet-positions.jsonl",
+        "size": 38753727,
+        "links": 1,
+        "inode": 562949954289161
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r181-20261201\\th19-web-kHe8JD\\web-bullet-positions.jsonl",
+        "size": 38753727,
+        "links": 1,
+        "inode": 562949954289486
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r183-20261201\\th19-web-WvdSB4\\web-bullet-positions.jsonl",
+        "size": 38753727,
+        "links": 1,
+        "inode": 562949954289839
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r185-20261201\\th19-web-IM97ER\\web-bullet-positions.jsonl",
+        "size": 38753727,
+        "links": 1,
+        "inode": 562949954292629
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r186-20261201\\th19-web-OrUAGz\\web-bullet-positions.jsonl",
+        "size": 38753727,
+        "links": 1,
+        "inode": 562949954293064
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r325-20261201\\th19-web-XFsPbz\\web-bullet-positions.jsonl",
+        "size": 38753727,
+        "links": 1,
+        "inode": 562949954452424
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r338-20261201\\th19-web-Ihxsxg\\web-bullet-positions.jsonl",
+        "size": 38753727,
+        "links": 1,
+        "inode": 562949954468929
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r390-20261201\\th19-web-cLG8en\\web-bullet-positions.jsonl",
+        "size": 38753727,
+        "links": 1,
+        "inode": 562949954515112
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r421-20261201\\th19-web-Fx316w\\web-bullet-positions.jsonl",
+        "size": 38753727,
+        "links": 1,
+        "inode": 562949954531988
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r480-20261201\\th19-web-5ECqnq\\web-bullet-positions.jsonl",
+        "size": 38753727,
+        "links": 1,
+        "inode": 844424931286020
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r491-20261201\\th19-web-K7sBzd\\web-bullet-positions.jsonl",
+        "size": 38753727,
+        "links": 1,
+        "inode": 562949954631508
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r508-20261201\\th19-web-ykYNHT\\web-bullet-positions.jsonl",
+        "size": 38753727,
+        "links": 1,
+        "inode": 562949954643880
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r563-20261201\\th19-web-Ilp98V\\web-bullet-positions.jsonl",
+        "size": 38753727,
+        "links": 1,
+        "inode": 562949954705028
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r701-20261201\\th19-web-f5obGG\\web-bullet-positions.jsonl",
+        "size": 38753727,
+        "links": 1,
+        "inode": 562949954771252
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r752-20261201\\th19-web-SZesna\\web-bullet-positions.jsonl",
+        "size": 38753727,
+        "links": 1,
+        "inode": 844424931276121
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r20-20261201\\th19-web-9RFRtm\\web-bullet-positions.jsonl",
+        "size": 239295,
+        "links": 1,
+        "inode": 8162774325135514
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r21-20261201\\th19-web-8zA3R9\\web-bullet-positions.jsonl",
+        "size": 239295,
+        "links": 1,
+        "inode": 1125899907374026
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r201-20261201\\th19-web-Y2fsM0\\web-bullet-positions.jsonl",
+        "size": 48543836,
+        "links": 1,
+        "inode": 1125899907732456
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r202-20261201\\th19-web-99WEdI\\web-bullet-positions.jsonl",
+        "size": 48543836,
+        "links": 1,
+        "inode": 562949954312366
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r208-20261201\\th19-web-joTkmw\\web-bullet-positions.jsonl",
+        "size": 90052148,
+        "links": 1,
+        "inode": 562949954335002
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r221-20261201\\th19-web-VjxuU9\\web-bullet-positions.jsonl",
+        "size": 90052148,
+        "links": 1,
+        "inode": 1970324837894740
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r216-20261201\\th19-web-Cu4BWA\\web-bullet-positions.jsonl",
+        "size": 50045589,
+        "links": 1,
+        "inode": 562949954336628
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r220-20261201\\th19-web-Wm8JKf\\web-bullet-positions.jsonl",
+        "size": 50045589,
+        "links": 1,
+        "inode": 562949954340305
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r226-20261201\\th19-web-yGMZxR\\web-bullet-positions.jsonl",
+        "size": 85084356,
+        "links": 1,
+        "inode": 1125899907768545
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r227-20261201\\th19-web-lVD1OC\\web-bullet-positions.jsonl",
+        "size": 85084356,
+        "links": 1,
+        "inode": 844424931059047
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r234-20261201\\th19-web-xYZ7yQ\\web-bullet-positions.jsonl",
+        "size": 152832521,
+        "links": 1,
+        "inode": 562949954359511
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r250-20261201\\th19-web-bxjbKT\\web-bullet-positions.jsonl",
+        "size": 152832521,
+        "links": 1,
+        "inode": 1688849861217040
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r252-20261201\\th19-web-JVdIfk\\web-bullet-positions.jsonl",
+        "size": 152832521,
+        "links": 1,
+        "inode": 562949954375744
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r268-20261201\\th19-web-PkkiPx\\web-bullet-positions.jsonl",
+        "size": 152832521,
+        "links": 1,
+        "inode": 562949954387299
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r279-20261201\\th19-web-uhYXhE\\web-bullet-positions.jsonl",
+        "size": 152832521,
+        "links": 1,
+        "inode": 562949954396544
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r281-20261201\\th19-web-VU1hbY\\web-bullet-positions.jsonl",
+        "size": 152832521,
+        "links": 1,
+        "inode": 562949954397855
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r287-20261201\\th19-web-bbLSFg\\web-bullet-positions.jsonl",
+        "size": 152832521,
+        "links": 1,
+        "inode": 562949954399165
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r291-20261201\\th19-web-l8jcRR\\web-bullet-positions.jsonl",
+        "size": 152832521,
+        "links": 1,
+        "inode": 562949954400478
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r300-20261201\\th19-web-nrdAuA\\web-bullet-positions.jsonl",
+        "size": 152832521,
+        "links": 1,
+        "inode": 562949954414335
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r238-20261201\\th19-web-UyKNwV\\web-bullet-positions.jsonl",
+        "size": 81196806,
+        "links": 1,
+        "inode": 562949954361945
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r240-20261201\\th19-web-fsivZP\\web-bullet-positions.jsonl",
+        "size": 81196806,
+        "links": 1,
+        "inode": 562949954363183
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r254-20261201\\th19-web-wHMQVt\\web-bullet-positions.jsonl",
+        "size": 152832463,
+        "links": 1,
+        "inode": 562949954377076
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r256-20261201\\th19-web-5suFXi\\web-bullet-positions.jsonl",
+        "size": 152832463,
+        "links": 1,
+        "inode": 562949954378389
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r259-20261201\\th19-web-4c50ew\\web-bullet-positions.jsonl",
+        "size": 94326692,
+        "links": 1,
+        "inode": 562949954382144
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r264-20261201\\th19-web-jLksPI\\web-bullet-positions.jsonl",
+        "size": 94326692,
+        "links": 1,
+        "inode": 562949954383472
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r266-20261201\\th19-web-HWYTiL\\web-bullet-positions.jsonl",
+        "size": 94326692,
+        "links": 1,
+        "inode": 562949954384795
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r267-20261201\\th19-web-aoniLU\\web-bullet-positions.jsonl",
+        "size": 94326536,
+        "links": 1,
+        "inode": 844424931096624
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r292-20261201\\th19-web-HbVs37\\web-bullet-positions.jsonl",
+        "size": 94326536,
+        "links": 1,
+        "inode": 562949954401669
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r299-20261201\\th19-web-yH4LlH\\web-bullet-positions.jsonl",
+        "size": 94326536,
+        "links": 1,
+        "inode": 562949954413049
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r27-20261201\\th19-web-aEMPAE\\web-bullet-positions.jsonl",
+        "size": 837333,
+        "links": 1,
+        "inode": 15481123719643774
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r32-20261201\\th19-web-iZH7Fk\\web-bullet-positions.jsonl",
+        "size": 837333,
+        "links": 1,
+        "inode": 12103423999130152
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r28-20261201\\th19-web-JuPVcZ\\web-bullet-positions.jsonl",
+        "size": 100869,
+        "links": 1,
+        "inode": 6755399441618397
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-focus-r27-596-20261201\\th19-web-fA7EPH\\web-bullet-positions.jsonl",
+        "size": 100869,
+        "links": 1,
+        "inode": 1688849860823922
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r303-20261201\\th19-web-5MGiLe\\web-bullet-positions.jsonl",
+        "size": 168344237,
+        "links": 1,
+        "inode": 562949954423037
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r304-20261201\\th19-web-Vq84yc\\web-bullet-positions.jsonl",
+        "size": 168344237,
+        "links": 1,
+        "inode": 1125899907845747
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r306-20261201\\th19-web-GKqSTY\\web-bullet-positions.jsonl",
+        "size": 221049790,
+        "links": 1,
+        "inode": 562949954427100
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r309-20261201\\th19-web-J7FIeR\\web-bullet-positions.jsonl",
+        "size": 221049790,
+        "links": 1,
+        "inode": 562949954433482
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r315-20261201\\th19-web-Mzfh3c\\web-bullet-positions.jsonl",
+        "size": 221049790,
+        "links": 1,
+        "inode": 562949954438601
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r318-20261201\\th19-web-BZkvEA\\web-bullet-positions.jsonl",
+        "size": 221049790,
+        "links": 1,
+        "inode": 562949954441152
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r323-20261201\\th19-web-nf77Vq\\web-bullet-positions.jsonl",
+        "size": 191099137,
+        "links": 1,
+        "inode": 562949954451318
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r324-20261201\\th19-web-oiu4HA\\web-bullet-positions.jsonl",
+        "size": 191099137,
+        "links": 1,
+        "inode": 562949954447668
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r327-20261201\\th19-web-uq8kux\\web-bullet-positions.jsonl",
+        "size": 212261223,
+        "links": 1,
+        "inode": 562949954461688
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r335-20261201\\th19-web-vjhb2n\\web-bullet-positions.jsonl",
+        "size": 212261223,
+        "links": 1,
+        "inode": 562949954463683
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r33-20261201\\th19-web-zV62mZ\\web-bullet-positions.jsonl",
+        "size": 883640,
+        "links": 1,
+        "inode": 4503599627944257
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r35-20261201\\th19-web-3XUmH4\\web-bullet-positions.jsonl",
+        "size": 883640,
+        "links": 1,
+        "inode": 2533274790982567
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-focus-r27-1749-20261201\\th19-web-jZ7vDe\\web-bullet-positions.jsonl",
+        "size": 883640,
+        "links": 1,
+        "inode": 1125899907403886
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r34-20261201\\th19-web-iXIA7u\\web-bullet-positions.jsonl",
+        "size": 841043,
+        "links": 1,
+        "inode": 10977524092291880
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r36-20261201\\th19-web-XLUDst\\web-bullet-positions.jsonl",
+        "size": 841043,
+        "links": 1,
+        "inode": 5348024558104877
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r349-20261201\\th19-web-6tkdbl\\web-bullet-positions.jsonl",
+        "size": 93433943,
+        "links": 1,
+        "inode": 562949954484758
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r351-20261201\\th19-web-GKYSkA\\web-bullet-positions.jsonl",
+        "size": 93433943,
+        "links": 1,
+        "inode": 562949954488337
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r361-20261201\\th19-web-1cy3Tw\\web-bullet-positions.jsonl",
+        "size": 93433943,
+        "links": 1,
+        "inode": 562949954491010
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r372-20261201\\th19-web-gO1Gnd\\web-bullet-positions.jsonl",
+        "size": 93433943,
+        "links": 1,
+        "inode": 562949954493593
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r359-20261201\\th19-web-adJEva\\web-bullet-positions.jsonl",
+        "size": 27514784,
+        "links": 1,
+        "inode": 562949954489738
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r373-20261201\\th19-web-NoPW1z\\web-bullet-positions.jsonl",
+        "size": 27514784,
+        "links": 1,
+        "inode": 562949954495288
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r384-20261201\\th19-web-ZBX1t2\\web-bullet-positions.jsonl",
+        "size": 27514784,
+        "links": 1,
+        "inode": 562949954497778
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r387-20261201\\th19-web-4CVtP2\\web-bullet-positions.jsonl",
+        "size": 27514784,
+        "links": 1,
+        "inode": 562949954500273
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r385-20261201\\th19-web-6APSVP\\web-bullet-positions.jsonl",
+        "size": 100711157,
+        "links": 1,
+        "inode": 562949954499024
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r391-20261201\\th19-web-dFmJ9U\\web-bullet-positions.jsonl",
+        "size": 100711157,
+        "links": 1,
+        "inode": 844424931220092
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r392-20261201\\th19-web-OjPZVp\\web-bullet-positions.jsonl",
+        "size": 100711157,
+        "links": 1,
+        "inode": 562949954511750
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r399-20261201\\th19-web-ZIMrQD\\web-bullet-positions.jsonl",
+        "size": 202744273,
+        "links": 1,
+        "inode": 844424931233638
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r429-20261201\\th19-web-nRMBDr\\web-bullet-positions.jsonl",
+        "size": 202744273,
+        "links": 1,
+        "inode": 562949954549382
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r478-20261201\\th19-web-iardaM\\web-bullet-positions.jsonl",
+        "size": 202744273,
+        "links": 1,
+        "inode": 562949954625346
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r494-20261201\\th19-web-IvPxkG\\web-bullet-positions.jsonl",
+        "size": 202744273,
+        "links": 1,
+        "inode": 562949954666901
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r566-20261201\\th19-web-nrBag6\\web-bullet-positions.jsonl",
+        "size": 202744273,
+        "links": 1,
+        "inode": 562949954721008
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r401-20261201\\th19-web-gV71Ql\\web-bullet-positions.jsonl",
+        "size": 199171745,
+        "links": 1,
+        "inode": 844424931234938
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r409-20261201\\th19-web-dOfvLn\\web-bullet-positions.jsonl",
+        "size": 199171745,
+        "links": 1,
+        "inode": 562949954525672
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r413-20261201\\th19-web-kkFH2O\\web-bullet-positions.jsonl",
+        "size": 199171745,
+        "links": 1,
+        "inode": 562949954527149
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r418-20261201\\th19-web-iA3T3Z\\web-bullet-positions.jsonl",
+        "size": 199171745,
+        "links": 1,
+        "inode": 562949954528363
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r419-20261201\\th19-web-mz4yNR\\web-bullet-positions.jsonl",
+        "size": 199171745,
+        "links": 1,
+        "inode": 562949954529595
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r41-20261201\\th19-web-iA54kt\\web-bullet-positions.jsonl",
+        "size": 2080298,
+        "links": 1,
+        "inode": 844424930759801
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r45-20261201\\th19-web-oRCzvH\\web-bullet-positions.jsonl",
+        "size": 2080298,
+        "links": 1,
+        "inode": 844424930768477
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r438-20261201\\th19-web-fyQ6Zt\\web-bullet-positions.jsonl",
+        "size": 22048148,
+        "links": 1,
+        "inode": 562949954559177
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r499-20261201\\th19-web-Bu5WQK\\web-bullet-positions.jsonl",
+        "size": 22048148,
+        "links": 1,
+        "inode": 562949954629129
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r506-20261201\\th19-web-ADZQbC\\web-bullet-positions.jsonl",
+        "size": 22048148,
+        "links": 1,
+        "inode": 562949954638869
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r768-20261201\\th19-web-7hl4th\\web-bullet-positions.jsonl",
+        "size": 22048148,
+        "links": 1,
+        "inode": 844424931412119
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r439-20261201\\th19-web-Hql6ZF\\web-bullet-positions.jsonl",
+        "size": 134477588,
+        "links": 1,
+        "inode": 562949954560660
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r444-20261201\\th19-web-Cd0mmn\\web-bullet-positions.jsonl",
+        "size": 134477588,
+        "links": 1,
+        "inode": 562949954564007
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r458-20261201\\th19-web-MO00yk\\web-bullet-positions.jsonl",
+        "size": 129137793,
+        "links": 1,
+        "inode": 562949954566625
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r466-20261201\\th19-web-RRM7yY\\web-bullet-positions.jsonl",
+        "size": 129137793,
+        "links": 1,
+        "inode": 562949954568258
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r472-20261201\\th19-web-MOQQs2\\web-bullet-positions.jsonl",
+        "size": 129137793,
+        "links": 1,
+        "inode": 562949954569459
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r46-20261201\\th19-web-WIsaXh\\web-bullet-positions.jsonl",
+        "size": 1274003,
+        "links": 1,
+        "inode": 844424930770975
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-focus-r41-2299-20261201\\th19-web-A5RImj\\web-bullet-positions.jsonl",
+        "size": 1274003,
+        "links": 1,
+        "inode": 1125899907471811
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r48-20261201\\th19-web-2i78xq\\web-bullet-positions.jsonl",
+        "size": 265896,
+        "links": 1,
+        "inode": 844424930774565
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r49-20261201\\th19-web-7JFJSt\\web-bullet-positions.jsonl",
+        "size": 265896,
+        "links": 1,
+        "inode": 844424930775802
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r54-20261201\\th19-web-4mJzoC\\web-bullet-positions.jsonl",
+        "size": 265896,
+        "links": 1,
+        "inode": 844424930787055
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r55-20261201\\th19-web-zNwccn\\web-bullet-positions.jsonl",
+        "size": 265896,
+        "links": 1,
+        "inode": 844424930788190
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r56-20261201\\th19-web-TPOHXy\\web-bullet-positions.jsonl",
+        "size": 265896,
+        "links": 1,
+        "inode": 844424930789558
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r60-20261201\\th19-web-F6mMPO\\web-bullet-positions.jsonl",
+        "size": 265896,
+        "links": 1,
+        "inode": 844424930799054
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r61-20261201\\th19-web-ldhYsV\\web-bullet-positions.jsonl",
+        "size": 265896,
+        "links": 1,
+        "inode": 844424930800195
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r63-20261201\\th19-web-TZwKeN\\web-bullet-positions.jsonl",
+        "size": 265896,
+        "links": 1,
+        "inode": 844424930802898
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r71-20261201\\th19-web-UQxWoi\\web-bullet-positions.jsonl",
+        "size": 265896,
+        "links": 1,
+        "inode": 844424930819952
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r85-20261201\\th19-web-acrnRK\\web-bullet-positions.jsonl",
+        "size": 265896,
+        "links": 1,
+        "inode": 844424930849919
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r484-20261201\\th19-web-Hom0ux\\web-bullet-positions.jsonl",
+        "size": 1173705,
+        "links": 1,
+        "inode": 1688849861445591
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r485-20261201\\th19-web-Pl79Fm\\web-bullet-positions.jsonl",
+        "size": 1173705,
+        "links": 1,
+        "inode": 562949954610149
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r488-20261201\\th19-web-Za3IIP\\web-bullet-positions.jsonl",
+        "size": 1173009,
+        "links": 1,
+        "inode": 562949954622376
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r498-20261201\\th19-web-UKyks7\\web-bullet-positions.jsonl",
+        "size": 1173009,
+        "links": 1,
+        "inode": 562949954627764
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r502-20261201\\th19-web-CymPsx\\web-bullet-positions.jsonl",
+        "size": 93657963,
+        "links": 1,
+        "inode": 562949954635160
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r503-20261201\\th19-web-JTo3a5\\web-bullet-positions.jsonl",
+        "size": 93657963,
+        "links": 1,
+        "inode": 2251799814899453
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r51-20261201\\th19-web-zlRtOC\\web-bullet-positions.jsonl",
+        "size": 17950777,
+        "links": 1,
+        "inode": 844424930778206
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-focus-r51-5440-20261201\\th19-web-kWNgZq\\web-bullet-positions.jsonl",
+        "size": 17950777,
+        "links": 1,
+        "inode": 844424930782115
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r520-20261201\\th19-web-yeYYF1\\web-bullet-positions.jsonl",
+        "size": 25122247,
+        "links": 1,
+        "inode": 562949954675201
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r523-20261201\\th19-web-8hncDr\\web-bullet-positions.jsonl",
+        "size": 25122247,
+        "links": 1,
+        "inode": 562949954677715
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r522-20261201\\th19-web-sMS6pP\\web-bullet-positions.jsonl",
+        "size": 104397447,
+        "links": 1,
+        "inode": 562949954676430
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r528-20261201\\th19-web-8PzVJd\\web-bullet-positions.jsonl",
+        "size": 104397447,
+        "links": 1,
+        "inode": 562949954681615
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r535-20261201\\th19-web-JKF1AA\\web-bullet-positions.jsonl",
+        "size": 104397447,
+        "links": 1,
+        "inode": 562949954685676
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r543-20261201\\th19-web-LxBNy7\\web-bullet-positions.jsonl",
+        "size": 104397447,
+        "links": 1,
+        "inode": 562949954689628
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r525-20261201\\th19-web-s8OX5C\\web-bullet-positions.jsonl",
+        "size": 25121522,
+        "links": 1,
+        "inode": 562949954678988
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r529-20261201\\th19-web-xgv7Ue\\web-bullet-positions.jsonl",
+        "size": 25121522,
+        "links": 1,
+        "inode": 562949954682844
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r534-20261201\\th19-web-6DsHqo\\web-bullet-positions.jsonl",
+        "size": 25121522,
+        "links": 1,
+        "inode": 844424931394823
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r540-20261201\\th19-web-RgiGbn\\web-bullet-positions.jsonl",
+        "size": 62108359,
+        "links": 1,
+        "inode": 562949954686919
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r541-20261201\\th19-web-4rY9pO\\web-bullet-positions.jsonl",
+        "size": 62108359,
+        "links": 1,
+        "inode": 562949954688253
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r544-20261201\\th19-web-5LF2HH\\web-bullet-positions.jsonl",
+        "size": 62108359,
+        "links": 1,
+        "inode": 562949954691064
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r545-20261201\\th19-web-4wnCf0\\web-bullet-positions.jsonl",
+        "size": 62108359,
+        "links": 1,
+        "inode": 562949954692257
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r551-20261201\\th19-web-nUY9ln\\web-bullet-positions.jsonl",
+        "size": 62108359,
+        "links": 1,
+        "inode": 562949954694849
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r558-20261201\\th19-web-70PrK8\\web-bullet-positions.jsonl",
+        "size": 62108359,
+        "links": 1,
+        "inode": 562949954696249
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r57-20261201\\th19-web-cHXWxP\\web-bullet-positions.jsonl",
+        "size": 20398629,
+        "links": 1,
+        "inode": 844424930792081
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-focus-r53-5715-20261201\\th19-web-KOy2Ps\\web-bullet-positions.jsonl",
+        "size": 20398629,
+        "links": 1,
+        "inode": 844424930785815
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r602-20261201\\th19-web-Ol1LF7\\web-bullet-positions.jsonl",
+        "size": 104775973,
+        "links": 1,
+        "inode": 562949954738829
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r635-20261201\\th19-web-2BRy0R\\web-bullet-positions.jsonl",
+        "size": 104775973,
+        "links": 1,
+        "inode": 562949954748691
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r658-20261201\\th19-web-wW645l\\web-bullet-positions.jsonl",
+        "size": 104775973,
+        "links": 1,
+        "inode": 562949954752984
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r676-20261201\\th19-web-JTOVN4\\web-bullet-positions.jsonl",
+        "size": 104775973,
+        "links": 1,
+        "inode": 562949954755900
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r610-20261201\\th19-web-XIX22f\\web-bullet-positions.jsonl",
+        "size": 197043195,
+        "links": 1,
+        "inode": 562949954741805
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r691-20261201\\th19-web-9k6jvS\\web-bullet-positions.jsonl",
+        "size": 197043195,
+        "links": 1,
+        "inode": 562949954762002
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r698-20261201\\th19-web-iXNmeC\\web-bullet-positions.jsonl",
+        "size": 197043195,
+        "links": 1,
+        "inode": 562949954768822
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r62-20261201\\th19-web-zYBs14\\web-bullet-positions.jsonl",
+        "size": 22454012,
+        "links": 1,
+        "inode": 844424930801705
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r64-20261201\\th19-web-0OrvGf\\web-bullet-positions.jsonl",
+        "size": 22454012,
+        "links": 1,
+        "inode": 844424930804091
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r657-20261201\\th19-web-3pourW\\web-bullet-positions.jsonl",
+        "size": 216452343,
+        "links": 1,
+        "inode": 562949954754314
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r675-20261201\\th19-web-pyo86H\\web-bullet-positions.jsonl",
+        "size": 216452343,
+        "links": 1,
+        "inode": 562949954757803
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-third-after-r692-20261203\\th19-web-lFRvQb\\web-bullet-positions.jsonl",
+        "size": 216452343,
+        "links": 1,
+        "inode": 562949954763317
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r67-20261201\\th19-web-2C6G7q\\web-bullet-positions.jsonl",
+        "size": 24936253,
+        "links": 1,
+        "inode": 844424930811959
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r68-20261201\\th19-web-j6IJSn\\web-bullet-positions.jsonl",
+        "size": 24936253,
+        "links": 1,
+        "inode": 844424930813292
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r69-20261201\\th19-web-AgcxQo\\web-bullet-positions.jsonl",
+        "size": 24936253,
+        "links": 1,
+        "inode": 844424930816138
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r690-20261201\\th19-web-quYcTX\\web-bullet-positions.jsonl",
+        "size": 229290208,
+        "links": 1,
+        "inode": 562949954764603
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r697-20261201\\th19-web-MkILJA\\web-bullet-positions.jsonl",
+        "size": 229290208,
+        "links": 1,
+        "inode": 562949954770101
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r740-20261201\\th19-web-p02BgK\\web-bullet-positions.jsonl",
+        "size": 137087132,
+        "links": 1,
+        "inode": 844424931112596
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r745-20261201\\th19-web-jkqOid\\web-bullet-positions.jsonl",
+        "size": 137087132,
+        "links": 1,
+        "inode": 844424931174501
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r769-20261201\\th19-web-syvJjO\\web-bullet-positions.jsonl",
+        "size": 137087132,
+        "links": 1,
+        "inode": 1125899908093815
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r80-20261201\\th19-web-Tl83yt\\web-bullet-positions.jsonl",
+        "size": 33744767,
+        "links": 1,
+        "inode": 844424930839622
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-focus-r79-7914-20261201\\th19-web-lWG4ga\\web-bullet-positions.jsonl",
+        "size": 33744767,
+        "links": 1,
+        "inode": 844424930838405
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r83-20261201\\th19-web-KXPVK8\\web-bullet-positions.jsonl",
+        "size": 39841504,
+        "links": 1,
+        "inode": 1125899907557152
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-focus-r82-8652-20261201\\th19-web-XH4Pf8\\web-bullet-positions.jsonl",
+        "size": 39841504,
+        "links": 1,
+        "inode": 844424930845165
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r86-20261201\\th19-web-eq1W4q\\web-bullet-positions.jsonl",
+        "size": 39841728,
+        "links": 1,
+        "inode": 844424930851311
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r87-20261201\\th19-web-b2TsXP\\web-bullet-positions.jsonl",
+        "size": 39841728,
+        "links": 1,
+        "inode": 844424930854046
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r89-20261201\\th19-web-RuJMF3\\web-bullet-positions.jsonl",
+        "size": 39841728,
+        "links": 1,
+        "inode": 1125899907568938
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r91-20261201\\th19-web-0KvkyW\\web-bullet-positions.jsonl",
+        "size": 656975,
+        "links": 1,
+        "inode": 844424930862330
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r92-20261201\\th19-web-kOyjxC\\web-bullet-positions.jsonl",
+        "size": 656975,
+        "links": 1,
+        "inode": 844424930865297
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r95-20261201\\th19-web-Uh79Mx\\web-bullet-positions.jsonl",
+        "size": 656975,
+        "links": 1,
+        "inode": 844424930870674
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-focus-r86-1274-20261201\\th19-web-ojHeqf\\web-bullet-positions.jsonl",
+        "size": 656975,
+        "links": 1,
+        "inode": 844424930852703
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r93-20261201\\th19-web-GifgXA\\web-bullet-positions.jsonl",
+        "size": 59493651,
+        "links": 1,
+        "inode": 844424930866762
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r94-20261201\\th19-web-gvt2XZ\\web-bullet-positions.jsonl",
+        "size": 59493651,
+        "links": 1,
+        "inode": 844424930869371
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-focus-r90-10801-20261201\\th19-web-l0vooK\\web-bullet-positions.jsonl",
+        "size": 59493651,
+        "links": 1,
+        "inode": 844424930863824
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-focus-r19-905-20261201\\th19-web-xW6qXT\\web-bullet-positions.jsonl",
+        "size": 274203,
+        "links": 1,
+        "inode": 12666373952504402
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-r20-focus-908-20261201\\th19-web-ptEBZa\\web-bullet-positions.jsonl",
+        "size": 274203,
+        "links": 1,
+        "inode": 7881299348428065
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-focus-r62-5940-20261201\\th19-web-Xc1GdQ\\web-bullet-positions.jsonl",
+        "size": 22483279,
+        "links": 1,
+        "inode": 844424930805336
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-focus-r64-5940-20261201\\th19-web-aWIr2D\\web-bullet-positions.jsonl",
+        "size": 22483279,
+        "links": 1,
+        "inode": 844424930809189
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r321-20261202-b2\\th19-web-SJlI5z\\web-bullet-positions.jsonl",
+        "size": 226374114,
+        "links": 1,
+        "inode": 562949954455091
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-eleven-r337-regression-20261202\\th19-web-H0aM9w\\web-bullet-positions.jsonl",
+        "size": 226374114,
+        "links": 1,
+        "inode": 562949954475062
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-native-20261202-b1\\th19-web-CplqMp\\web-bullet-positions.jsonl",
+        "size": 244189320,
+        "links": 1,
+        "inode": 562949954300852
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-remaining-three-r202-regression-20261202\\th19-web-jYlrSU\\web-bullet-positions.jsonl",
+        "size": 244189320,
+        "links": 1,
+        "inode": 562949954320638
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-native-20261202-b1\\th19-web-e9y52J\\web-bullet-positions.jsonl",
+        "size": 177292714,
+        "links": 1,
+        "inode": 562949954299578
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-remaining-three-r202-regression-20261202\\th19-web-PLkSYi\\web-bullet-positions.jsonl",
+        "size": 177292714,
+        "links": 1,
+        "inode": 562949954319459
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-native-20261202-b1\\th19-web-kXKj5F\\web-bullet-positions.jsonl",
+        "size": 194677525,
+        "links": 1,
+        "inode": 844424931008790
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-remaining-three-r202-regression-20261202\\th19-web-TO1mT1\\web-bullet-positions.jsonl",
+        "size": 194677525,
+        "links": 1,
+        "inode": 562949954315967
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-six-r227-regression-20261202\\th19-web-2vWhPz\\web-bullet-positions.jsonl",
+        "size": 222601853,
+        "links": 1,
+        "inode": 1125899907773320
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-six-r244-regression-20261202\\th19-web-7dQDr7\\web-bullet-positions.jsonl",
+        "size": 222601853,
+        "links": 1,
+        "inode": 562949954368157
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-six-r227-regression-20261202\\th19-web-iragxI\\web-bullet-positions.jsonl",
+        "size": 301838361,
+        "links": 1,
+        "inode": 1125899907774439
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-six-r244-regression-20261202\\th19-web-YRJatB\\web-bullet-positions.jsonl",
+        "size": 301838361,
+        "links": 1,
+        "inode": 562949954369367
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-six-r269-regression-20261202\\th19-web-NPG9e3\\web-bullet-positions.jsonl",
+        "size": 301838361,
+        "links": 1,
+        "inode": 562949954391138
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-six-r293-regression-20261202\\th19-web-G7jDlt\\web-bullet-positions.jsonl",
+        "size": 301838361,
+        "links": 1,
+        "inode": 562949954405559
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-six-r227-regression-20261202\\th19-web-J1iXHv\\web-bullet-positions.jsonl",
+        "size": 237034778,
+        "links": 1,
+        "inode": 562949954360724
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-six-r244-regression-20261202\\th19-web-dw4ZVI\\web-bullet-positions.jsonl",
+        "size": 237034778,
+        "links": 1,
+        "inode": 562949954373070
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-six-r269-regression-20261202\\th19-web-mmoYPM\\web-bullet-positions.jsonl",
+        "size": 237034778,
+        "links": 1,
+        "inode": 562949954394736
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-six-r293-regression-20261202\\th19-web-M4XasZ\\web-bullet-positions.jsonl",
+        "size": 237034778,
+        "links": 1,
+        "inode": 562949954409127
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-six-r227-regression-20261202\\th19-web-OHCgnA\\web-bullet-positions.jsonl",
+        "size": 225826926,
+        "links": 1,
+        "inode": 562949954358128
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-six-r244-regression-20261202\\th19-web-iZMhJN\\web-bullet-positions.jsonl",
+        "size": 225826926,
+        "links": 1,
+        "inode": 562949954371807
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-six-r269-regression-20261202\\th19-web-bLlRoM\\web-bullet-positions.jsonl",
+        "size": 225826926,
+        "links": 1,
+        "inode": 562949954393511
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-six-r293-regression-20261202\\th19-web-xTkEcP\\web-bullet-positions.jsonl",
+        "size": 225826926,
+        "links": 1,
+        "inode": 562949954407862
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-six-r301-regression-20261202\\th19-web-J2DRYL\\web-bullet-positions.jsonl",
+        "size": 225826926,
+        "links": 1,
+        "inode": 562949954420530
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-six-r307-regression-20261202\\th19-web-SLXC5O\\web-bullet-positions.jsonl",
+        "size": 225826926,
+        "links": 1,
+        "inode": 562949954435864
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-six-r244-regression-20261202\\th19-web-TeU9kU\\web-bullet-positions.jsonl",
+        "size": 221506782,
+        "links": 1,
+        "inode": 562949954370625
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-six-r269-regression-20261202\\th19-web-99SnyA\\web-bullet-positions.jsonl",
+        "size": 221506782,
+        "links": 1,
+        "inode": 562949954392310
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-six-r293-regression-20261202\\th19-web-uY9fhD\\web-bullet-positions.jsonl",
+        "size": 221506782,
+        "links": 1,
+        "inode": 562949954406726
+      }
+    ],
+    [
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-three-r202-regression-20261202\\th19-web-IuQCdE\\web-bullet-positions.jsonl",
+        "size": 225348965,
+        "links": 1,
+        "inode": 562949954314855
+      },
+      {
+        "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-two-r196-regression-20261202\\th19-web-THZJZx\\web-bullet-positions.jsonl",
+        "size": 225348965,
+        "links": 1,
+        "inode": 562949954308908
+      }
+    ]
+  ]
+}

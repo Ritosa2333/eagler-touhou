@@ -1,0 +1,26 @@
+{
+  "wasmSha256": "f61efdacc4e50dab0438fcc2c52e981491aeb9fb82be417ba338d670325445cf",
+  "accepted": true,
+  "checks": {
+    "coverage": true,
+    "primary": true,
+    "secondary": true,
+    "cpu": true,
+    "position": true,
+    "enemyBulletCount": true,
+    "enemyBulletPosition": true,
+    "realRollback": true,
+    "browser": true
+  },
+  "rollback": {
+    "frames": [
+      20618,
+      20620
+    ],
+    "differences": [],
+    "image": true
+  },
+  "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r856-20261201\\th19-web-OtEpsA",
+  "reportSha256": "8fb17855e47a5181329c703ab8a2eafe853dbd18494457e567a7efecd40b5dd6",
+  "scope": "Real state/full-image rollback crosses the constructor contact and cooldown restoration at20619. No state synchronization with native."
+}

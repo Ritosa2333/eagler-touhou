@@ -1,0 +1,167 @@
+{
+  "readOnly": true,
+  "accessMask": "0x10 PROCESS_VM_READ",
+  "sourceSampleSha256": "6d003973efddea5ccd545bed3f1cf62eb7efd747450309eb8fb52a3cb19de12b",
+  "nativeBaselineProof": "r737-sampled-native-baseline-proof.json",
+  "sampledCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-b7-fifth-native-r735-20261203\\attempt-1\\native\\present-zlm5e396",
+  "captureWrapperFailure": "No original RNG calls: trace-window0..0 omitted call-level recording; full native state trace nevertheless independently exact through20080. Not used to replace canonical reference.",
+  "stableSamples": [
+    {
+      "frameBefore": 20061,
+      "frameAfter": 20061,
+      "enemy": 380724648,
+      "id": 68588,
+      "position": [
+        -95.05000305175781,
+        11.550000190734863
+      ],
+      "hitbox": [
+        28.0,
+        28.0
+      ],
+      "status": 621805569,
+      "field": 10689180,
+      "player": 109326096,
+      "aura": 269027848,
+      "auraRectangle": [
+        5.619999885559082,
+        105.30999755859375
+      ],
+      "auraWidth": [
+        50.0
+      ],
+      "skillActive": 51,
+      "skillRadiusXY": [
+        139.4724884033203,
+        11.1953125,
+        137.1015625
+      ]
+    },
+    {
+      "frameBefore": 20062,
+      "frameAfter": 20062,
+      "enemy": 380724648,
+      "id": 68588,
+      "position": [
+        -95.05000305175781,
+        11.529999732971191
+      ],
+      "hitbox": [
+        24.0,
+        24.0
+      ],
+      "status": 555220993,
+      "field": 10689180,
+      "player": 109326096,
+      "aura": 269027848,
+      "auraRectangle": [
+        5.619999885559082,
+        105.30999755859375
+      ],
+      "auraWidth": [
+        50.0
+      ],
+      "skillActive": 49,
+      "skillRadiusXY": [
+        167.19471740722656,
+        11.1953125,
+        137.1015625
+      ]
+    },
+    {
+      "frameBefore": 20063,
+      "frameAfter": 20063,
+      "enemy": 380724648,
+      "id": 68588,
+      "position": [
+        -95.05000305175781,
+        11.5
+      ],
+      "hitbox": [
+        24.0,
+        24.0
+      ],
+      "status": 555220993,
+      "field": 10689180,
+      "player": 109326096,
+      "aura": 269027848,
+      "auraRectangle": [
+        5.619999885559082,
+        105.30999755859375
+      ],
+      "auraWidth": [
+        50.0
+      ],
+      "skillActive": 48,
+      "skillRadiusXY": [
+        180.63998413085938,
+        11.1953125,
+        137.1015625
+      ]
+    },
+    {
+      "frameBefore": 20064,
+      "frameAfter": 20064,
+      "enemy": 380724648,
+      "id": 68588,
+      "position": [
+        -95.05000305175781,
+        11.479999542236328
+      ],
+      "hitbox": [
+        24.0,
+        24.0
+      ],
+      "status": 555220993,
+      "field": 10689180,
+      "player": 109326096,
+      "aura": 269027848,
+      "auraRectangle": [
+        5.619999885559082,
+        105.30999755859375
+      ],
+      "auraWidth": [
+        50.0
+      ],
+      "skillActive": 47,
+      "skillRadiusXY": [
+        193.80809020996094,
+        11.1953125,
+        137.1015625
+      ]
+    },
+    {
+      "frameBefore": 20065,
+      "frameAfter": 20065,
+      "enemy": 380724648,
+      "id": 68588,
+      "position": [
+        -95.05000305175781,
+        11.449999809265137
+      ],
+      "hitbox": [
+        24.0,
+        24.0
+      ],
+      "status": 555220993,
+      "field": 10689180,
+      "player": 109326096,
+      "aura": 269027848,
+      "auraRectangle": [
+        5.619999885559082,
+        105.30999755859375
+      ],
+      "auraWidth": [
+        50.0
+      ],
+      "skillActive": 46,
+      "skillRadiusXY": [
+        206.69891357421875,
+        11.1953125,
+        137.1015625
+      ]
+    }
+  ],
+  "candidate": "r738 uses published world.charge_region during guarded pre-CPU visit; does not substitute next g_attacks charge_area clock",
+  "status": "candidate pending real prefix and all36 reference regression"
+}

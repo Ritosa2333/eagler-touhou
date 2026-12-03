@@ -1,0 +1,54 @@
+{
+  "wasmSha256": "d8338da66c134364865b862bd95648f931ec802f1df301cbdb053b74e72679bb",
+  "firstDifference": {
+    "secondary": 33457,
+    "primary": 33462,
+    "cpu": 33637,
+    "position": 33637,
+    "bullets": 33558
+  },
+  "fullResult": {
+    "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261203-b8\\native-1575977288\\present-4p_482w1",
+    "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r816-20261201\\th19-web-aa42EL",
+    "primary": {
+      "frame": 33462,
+      "web": 1754807594,
+      "original": 225064058
+    },
+    "secondary": {
+      "frame": 33457,
+      "web": 1045323722,
+      "original": 1566652468
+    },
+    "cpu": {
+      "frame": 33637,
+      "web": [
+        1,
+        147
+      ],
+      "original": [
+        1,
+        99
+      ]
+    },
+    "position": {
+      "frame": 33637,
+      "web": [
+        -20.9453125,
+        402,
+        53.9921875,
+        338.7890625
+      ],
+      "original": [
+        -20.9453125,
+        402,
+        46.2265625,
+        346.5546875
+      ]
+    },
+    "through": 36000
+  },
+  "old41Started": false,
+  "freshB9WebStarted": false,
+  "prefixRepairedThrough20750": true
+}

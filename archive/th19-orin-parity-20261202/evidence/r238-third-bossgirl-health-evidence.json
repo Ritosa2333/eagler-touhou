@@ -1,0 +1,27 @@
+{
+  "seed": 1003612404,
+  "secondary": 143086921,
+  "wasmSha256": "a5cfe1c3761f77333141b42c7f2b0557199eb75d6d808d1ebaf1cb9b264e9211",
+  "nativeId": 2013,
+  "webId": 15828,
+  "enemyScript": "BossGirlFunc",
+  "nativeDeathFrame": 12558,
+  "hp12545": {
+    "native": 28,
+    "webBefore": 53
+  },
+  "hp12557": {
+    "nativeBefore": 18,
+    "webBefore": 43
+  },
+  "hp12558": {
+    "nativeBefore": 8,
+    "webBefore": 33
+  },
+  "healthDifferenceObserved": 25,
+  "primaryDifferenceFrame": 12558,
+  "cpuDifferenceFrame": 12582,
+  "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-b1-seed1003612404-first12558-r237-20261202\\native\\present-zmajg8o3",
+  "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r238-20261201\\th19-web-UyKNwV",
+  "status": "Root damage timing under investigation; no gameplay patch yet"
+}

@@ -1,0 +1,663 @@
+{
+  "wasmSha256": "b546d925e22bfa02bf0f50754722907f466547f65cdfb81ec3915d2b2fedaccf",
+  "passed": 36,
+  "total": 36,
+  "regressionOnly": true,
+  "freshFiveFirstAttempt": false,
+  "files": [
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\1003612404-live.json",
+      "archive": "r775-1003612404-live.json",
+      "sha256": "b9e03b6f68a026ba1ef22bab7295039e52849e8120a9d59fd8395d2b9210740b"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\1012100533-live.json",
+      "archive": "r775-1012100533-live.json",
+      "sha256": "31029ba534bf2b400f8f83a29c08a4bbf4e987fa34651b92e5c77cf97ffe25c4"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\105246467-live.json",
+      "archive": "r775-105246467-live.json",
+      "sha256": "33c199bde46f5a62773839873148d766c4d8f4950e2a318269794a9c2847404f"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\1119676548-live.json",
+      "archive": "r775-1119676548-live.json",
+      "sha256": "24454b1725c7c993c61d0947a0952449fbc9ab282cb4b751b2df95b1c0fbf7c5"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\112646822-live.json",
+      "archive": "r775-112646822-live.json",
+      "sha256": "b5cc7b1cbcc971737551137a576c9783a9cf8fa64f1e513d1afd1cd0881db98c"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\1126684886-live.json",
+      "archive": "r775-1126684886-live.json",
+      "sha256": "8ec22de0e17fae19783b69fc48a1bb648f17063d88e08b9f83f85d59fe775b9a"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\1132435227-live.json",
+      "archive": "r775-1132435227-live.json",
+      "sha256": "cf089da2912a35d1025211e51dde34bc89263335b8277996744c38b646095481"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\114202390-live.json",
+      "archive": "r775-114202390-live.json",
+      "sha256": "cd0de47819424799d4fb2304c2495bd0f9bbc5e144f478434466c5c887823055"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\1190668910-live.json",
+      "archive": "r775-1190668910-live.json",
+      "sha256": "1a1d17eb18d8414f046044d46eadf20fd138d61491ff5465303a301cba020fd7"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\1210072085-live.json",
+      "archive": "r775-1210072085-live.json",
+      "sha256": "eb39139b8e0bfef5554ef1ee57dde5404ff2a08fcae70ec011a47c31a0304dc5"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\1215339069-live.json",
+      "archive": "r775-1215339069-live.json",
+      "sha256": "e4703cc209aa1412327efb6513194d05ee7b88960b9d5de9ffb53cf5455db6a6"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\127366721-live.json",
+      "archive": "r775-127366721-live.json",
+      "sha256": "5f55bdc2cdbc2a1a35e01b869982dda29ef0d1f38f9cb3cf6f9ecb5358cc58b8"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\1495312194-live.json",
+      "archive": "r775-1495312194-live.json",
+      "sha256": "06edacca5c58e5d069fbc161fdc24bebfc25ea901d2f16e33ebd99066f6c9a54"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\180259427-live.json",
+      "archive": "r775-180259427-live.json",
+      "sha256": "4ee846b76b238991d28352d9356f1635171231253fd2421e1718368abc446bdd"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\1806285576-live.json",
+      "archive": "r775-1806285576-live.json",
+      "sha256": "da681e898642c316246a5f6c657b673cfc6c30b46fd3582d30440685820f620c"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\1839499344-live.json",
+      "archive": "r775-1839499344-live.json",
+      "sha256": "d229d317785d0925a157bb17f45d68e890ca90e1110de2d6ea6c3bbf15f08068"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\1851361863-live.json",
+      "archive": "r775-1851361863-live.json",
+      "sha256": "946409c826dfe39e3c056df8c15bc0074199ad0c2d947c792b7c9d66af873bb1"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\1907814783-live.json",
+      "archive": "r775-1907814783-live.json",
+      "sha256": "216207fd20a6627c714ceea5a260681957f986e158ad532407f14fde9ba62fe8"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\2005309001-live.json",
+      "archive": "r775-2005309001-live.json",
+      "sha256": "320b2a6a5c8a5b06a819e4b1fdeb2b9995d2508f3595f3b5337d55dcfc8024b8"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\2047386543-live.json",
+      "archive": "r775-2047386543-live.json",
+      "sha256": "0486767aeec1c45898bd9aaa736061d57c7030b1615f2427796f5d6bf13a0e7d"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\210554101-live.json",
+      "archive": "r775-210554101-live.json",
+      "sha256": "936e25bea68b8b0d900b73bf82965e0841835a743cbcd72669f498cbdae0a796"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\3058262-live.json",
+      "archive": "r775-3058262-live.json",
+      "sha256": "e443428c847203c44bfdf9dde12cffc5684cd21b58358d13bceb2924735c993a"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\37136280-live.json",
+      "archive": "r775-37136280-live.json",
+      "sha256": "bd0bd5d6f0b7ad7836afb64f04cd6f76b7ca07608a059145d05bee5073bc159b"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\413005818-live.json",
+      "archive": "r775-413005818-live.json",
+      "sha256": "cedee78214455f819ff8cd1520bb498c2bba20dbd705eab2e774439e17aeedb3"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\446505013-live.json",
+      "archive": "r775-446505013-live.json",
+      "sha256": "0141afa21943f15d3a1c4798bafcbde1c76e6fe2c2e77f2fcad922b4d571bb6b"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\598859749-live.json",
+      "archive": "r775-598859749-live.json",
+      "sha256": "60b8d3186fc79d7d43ba33fc9f79bfcd7605ddd0410e30049880af0b6b0aa6f9"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\610912247-live.json",
+      "archive": "r775-610912247-live.json",
+      "sha256": "3f340e804ead2361f03217239cd54c341d078df076ffa2b87696b3400e24c40e"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\611970998-live.json",
+      "archive": "r775-611970998-live.json",
+      "sha256": "41e3fa97127a0d73098c7ebe88ea6b5d4b67da14c226328ac4bd8f3977def864"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\688424899-live.json",
+      "archive": "r775-688424899-live.json",
+      "sha256": "626ebf06718ab9bd1636892a81a01bcf57e8a410106ad923323445b645e00b26"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\755574112-live.json",
+      "archive": "r775-755574112-live.json",
+      "sha256": "7e44447a67cad428fbfc0c7b4aa044d4b3883ccc4a7a0d69d22578d0b493b417"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\910417162-live.json",
+      "archive": "r775-910417162-live.json",
+      "sha256": "3ee5c88dfe0a288167e76c29f0afc4c0d1ceab12c0dec4111ebc12d69361bd01"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\919452275-live.json",
+      "archive": "r775-919452275-live.json",
+      "sha256": "959c4fcbe5d5b2491f0afacc3b7857c428e193f2b3f87ae0cc976f5176945d27"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\971111434-live.json",
+      "archive": "r775-971111434-live.json",
+      "sha256": "be8d9b46f955da0edc63be8bcc2385b84491b0f4d4e539ffa61975afb7c07638"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\992532586-live.json",
+      "archive": "r775-992532586-live.json",
+      "sha256": "05fcead01f6aefe62b42fcc5795edfccda5fa786b3b9ae3503aeb056b65a83ff"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\offfield-bullet-micro-r342-1215339069.json",
+      "archive": "r775-offfield-bullet-micro-r342-1215339069.json",
+      "sha256": "ddfb666ed6187c6a30beadff19f2ef03cd96925bbf3db0326a3932b864dc1486"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\offfield-bullet-micro-r342-127366721.json",
+      "archive": "r775-offfield-bullet-micro-r342-127366721.json",
+      "sha256": "6260d809b6d00a40c548dd40fa8e9fa9ae9083b333c34d8db34d160623234d59"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\offfield-bullet-micro-r342-1907814783.json",
+      "archive": "r775-offfield-bullet-micro-r342-1907814783.json",
+      "sha256": "5b98491750677b9598e3426ad4095c500d5049ee6b0bae3fc21acc7182bc2c17"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\offfield-bullet-micro-r342-919452275.json",
+      "archive": "r775-offfield-bullet-micro-r342-919452275.json",
+      "sha256": "d89a9378eb08a56ce0bf576fbad28b926568da4dada8676c80e4e587ef07bd24"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\offfield-bullet-micro-r342-971111434.json",
+      "archive": "r775-offfield-bullet-micro-r342-971111434.json",
+      "sha256": "fef8d8fb66eb1572248087fdf116762384b0e379db544b5f40421ccf411fe2e4"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\plan.json",
+      "archive": "r775-plan.json",
+      "sha256": "973a01796e14e20fd85b60113cb17027d6ca2f5e50cef759bf1f6d1c26c7f5c7"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\pre-offfield-r342-policy-results.json",
+      "archive": "r775-pre-offfield-r342-policy-results.json",
+      "sha256": "5bfda706775523187a7c23c5d2293690a0b07a90c7130511bf1efb4663922254"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\pre-offfield-r342-policy-status.json",
+      "archive": "r775-pre-offfield-r342-policy-status.json",
+      "sha256": "8a5ddee1699bdb202fe9111a101a1c65f25226c305d763cd4e92b8733d0bea97"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\pre-repel-r704-results.json",
+      "archive": "r775-pre-repel-r704-results.json",
+      "sha256": "b30d732d69cc995f8965b6bb9297faa681d83e19307c04ee0426ce425245bc2d"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\pre-repel-r704-status.json",
+      "archive": "r775-pre-repel-r704-status.json",
+      "sha256": "66519f5af622d570154de3877b0bfcb48f404e1f5705000ede6721c2118b8c75"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\repair.json",
+      "archive": "r775-repair.json",
+      "sha256": "ad69f2cfa85d52f7a9551b1a5a359609f66230238405db761584506abfe632dd"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\results.json",
+      "archive": "r775-results.json",
+      "sha256": "6e9c1adb10a4f6c369b983570cf766233f390aed6c38197b288e125b213cd950"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\screenshots.json",
+      "archive": "r775-screenshots.json",
+      "sha256": "cc3358af27eca2efa2ce76970532a3fa729554e09ff6f75b52fd6c9618e15224"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\status.json",
+      "archive": "r775-status.json",
+      "sha256": "66519f5af622d570154de3877b0bfcb48f404e1f5705000ede6721c2118b8c75"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\strict-results.json",
+      "archive": "r775-strict-results.json",
+      "sha256": "4973197d217b88f7764203f99c1c337bbc717945c519945ed78bd9821d45d579"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\strict-status.json",
+      "archive": "r775-strict-status.json",
+      "sha256": "ae105a570f43270fe771507acf9eadbe2021e3e305c03a244133cf924b2fa211"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\transient-secondary-1003612404.json",
+      "archive": "r775-transient-secondary-1003612404.json",
+      "sha256": "454ba180803f89dbf9511e4fc5170a65e9a3aa595d400153877325e7e5a2c11a"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\transient-secondary-1012100533.json",
+      "archive": "r775-transient-secondary-1012100533.json",
+      "sha256": "dd0855f4d7aa80f836fdc5aebb1533b2667c622bcda36c6a70a9dc282de1273e"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\transient-secondary-105246467.json",
+      "archive": "r775-transient-secondary-105246467.json",
+      "sha256": "ac76de9a6eabcdb2dacf5806490f687055b611527c0b7d4fe6dc62607e617bba"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\transient-secondary-112646822.json",
+      "archive": "r775-transient-secondary-112646822.json",
+      "sha256": "44abf174b1c3346e4e0ad05884b89e3ddb42ec329f2c01e00a6d8b607bc2fba5"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\transient-secondary-1126684886.json",
+      "archive": "r775-transient-secondary-1126684886.json",
+      "sha256": "9a936ba4c20ae0cbcd99c23f03d4c394afcc5e578a82241125fc059575ba4a19"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\transient-secondary-1132435227.json",
+      "archive": "r775-transient-secondary-1132435227.json",
+      "sha256": "8a85e6ca06efcf764b45e160e5f542a9f2ad6ff9ddf8b6d91c7c42bd9f0b0c09"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\transient-secondary-1190668910.json",
+      "archive": "r775-transient-secondary-1190668910.json",
+      "sha256": "478d77a587431b66ee058f663d7c256ab5dee0b5f3452bf423f3a7bf948094d0"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\transient-secondary-1210072085.json",
+      "archive": "r775-transient-secondary-1210072085.json",
+      "sha256": "6d23e3c423f744b3c150eb548da5d753009e4a7d637f08d4405e415a77267b57"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\transient-secondary-1215339069.json",
+      "archive": "r775-transient-secondary-1215339069.json",
+      "sha256": "0f781145898eecfbcf15588beda882a8f52129720d7137452e8123e21b3f392f"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\transient-secondary-127366721.json",
+      "archive": "r775-transient-secondary-127366721.json",
+      "sha256": "f32fe185a0f70458886811582f07baed98ff1e1159ff9dc20ef3619f5dd6b123"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\transient-secondary-1495312194.json",
+      "archive": "r775-transient-secondary-1495312194.json",
+      "sha256": "d91cee5a624290231bed996385ed2ebe14725d91ef8d039fcdf1228572dfef09"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\transient-secondary-180259427.json",
+      "archive": "r775-transient-secondary-180259427.json",
+      "sha256": "0ac68cdd8ddbe45f212f8f351c3c783204e2237b94c6986557321b454ff967f1"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\transient-secondary-1806285576.json",
+      "archive": "r775-transient-secondary-1806285576.json",
+      "sha256": "de4c007718307c1386bad4c0ec0166cbfea3179824ebf27485ee4ca076ec7a8a"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\transient-secondary-1810621166.json",
+      "archive": "r775-transient-secondary-1810621166.json",
+      "sha256": "5da08f85171145cafacee52b5ae462965601cb2a6e68d115d8a94245cb1ac23d"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\transient-secondary-1839499344.json",
+      "archive": "r775-transient-secondary-1839499344.json",
+      "sha256": "ba88b98cd78d7bee21239f594d313bfe592e3f40f7e34d97ce843cbdc0711389"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\transient-secondary-1851361863.json",
+      "archive": "r775-transient-secondary-1851361863.json",
+      "sha256": "c2be8689800139539ec857f1eb6baef2f357634a173f78a4c76ce55e217060b9"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\transient-secondary-1872381912.json",
+      "archive": "r775-transient-secondary-1872381912.json",
+      "sha256": "514be0e69e1bae70e70620498ee8ebd1f9cc3cefff323840acf985db47dfb50e"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\transient-secondary-210554101.json",
+      "archive": "r775-transient-secondary-210554101.json",
+      "sha256": "9de2c3a1c7fa722d6afec1cf01f7144d685bd70c1b5963a34bcec0c11673fbca"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\transient-secondary-37136280.json",
+      "archive": "r775-transient-secondary-37136280.json",
+      "sha256": "b982eec82b63a91748d4dc642569b2f3b2d276bfef319630f621e5e2455183bb"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\transient-secondary-413005818.json",
+      "archive": "r775-transient-secondary-413005818.json",
+      "sha256": "628d18e6d2543b1ee02b2534d5fbc0b35e58efe7610ede5175346eaaeca7f888"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\transient-secondary-446505013.json",
+      "archive": "r775-transient-secondary-446505013.json",
+      "sha256": "51df3e09df576a931fc123579cf41245bc107194e9cb9b4968d0b79de15e9a16"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\transient-secondary-598859749.json",
+      "archive": "r775-transient-secondary-598859749.json",
+      "sha256": "16202209bb727ef8181a08b46f545f114b0c0750e9fef45729f774df052ea486"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\transient-secondary-610912247.json",
+      "archive": "r775-transient-secondary-610912247.json",
+      "sha256": "9cc62c22dfb7e872ed490e3e0e434a72279ee385afe431b7096909b5f94039bf"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\transient-secondary-611970998.json",
+      "archive": "r775-transient-secondary-611970998.json",
+      "sha256": "2744f373212c12af6bd78bff0ed9863dfb754c2b2f8a62bc08671d8aa4396ffd"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\transient-secondary-688424899.json",
+      "archive": "r775-transient-secondary-688424899.json",
+      "sha256": "1977f1d4cf8349e3b6c2813346d0614f368afca62b7f0554e10242f154477a04"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\transient-secondary-755574112.json",
+      "archive": "r775-transient-secondary-755574112.json",
+      "sha256": "b42cd121d7b35d7bd482b89a1f73d324c30b3e1338dde15c9ed4d65a970c8ca4"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\transient-secondary-910417162.json",
+      "archive": "r775-transient-secondary-910417162.json",
+      "sha256": "75f628033af4327542ff45c6e696860718649bf4f960ba49cced17163d91b228"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\transient-secondary-919452275.json",
+      "archive": "r775-transient-secondary-919452275.json",
+      "sha256": "3f7d48740c5f807bbd1c9756b18a220a9439c072df26126f6760792603af9ecf"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\transient-secondary-971111434.json",
+      "archive": "r775-transient-secondary-971111434.json",
+      "sha256": "eba5a265af2629a68e39531198e14086820bc41600775cc286d5c41c2d395cdf"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-all-thirtysix-r775-regression-20261203\\transient-secondary-992532586.json",
+      "archive": "r775-transient-secondary-992532586.json",
+      "sha256": "bf9147cdf25da47621a4eff56ad7f65394fb2ae872acd89501d364270cf30ad1"
+    }
+  ],
+  "reports": [
+    {
+      "seed": 1210072085,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r775-regression-20261203\\th19-web-WwKzCF\\report.json",
+      "sha256": "6f09f01b69f15cc78d58454088d92ad8cc9869bd384a8f3902dfd1ab4da4c474",
+      "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261202-b1\\native-1210072085\\present-wauw5ytn",
+      "reusedSameFrozenBuildCapture": null
+    },
+    {
+      "seed": 1810621166,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r772-20261201\\th19-web-4UGrbH\\report.json",
+      "sha256": "f90425f54498f3c377a4272dabd326c4df5bf298b79dbb293994d57a79e68779",
+      "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261202-b4\\native-1810621166\\present-rsc1s1ac",
+      "reusedSameFrozenBuildCapture": "r772"
+    },
+    {
+      "seed": 919452275,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r775-regression-20261203\\th19-web-0mAoKH\\report.json",
+      "sha256": "08d2a501d302e9dac9670d98e8adf266a47c1aba960cac332ab5274b46b2a853",
+      "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261202-b4\\native-919452275\\present-bred4wy0",
+      "reusedSameFrozenBuildCapture": null
+    },
+    {
+      "seed": 3058262,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r775-regression-20261203\\th19-web-5HHdzO\\report.json",
+      "sha256": "03c59b7b1fbf8c4b42e63635afce8b6d2ba933872adc461fd1bb569f3904275a",
+      "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-default-20261201\\native\\present-zpsniact",
+      "reusedSameFrozenBuildCapture": null
+    },
+    {
+      "seed": 2047386543,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r775-regression-20261203\\th19-web-p2QWsP\\report.json",
+      "sha256": "aa9d35277a892436bc8be22ac916397c51ab71109f28f926b2e83b87ba6d2c52",
+      "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261202-b1\\native-2047386543\\present-cjs6vyy2",
+      "reusedSameFrozenBuildCapture": null
+    },
+    {
+      "seed": 1003612404,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r775-regression-20261203\\th19-web-urhlnU\\report.json",
+      "sha256": "47f88deb9c39859b7fe76e270101483a03692f78d7d460b416df68999a6cfbe1",
+      "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261202-b1\\native-1003612404\\present-0im9qv1w",
+      "reusedSameFrozenBuildCapture": null
+    },
+    {
+      "seed": 598859749,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r775-regression-20261203\\th19-web-VZjUaS\\report.json",
+      "sha256": "55bb12084dbfd4af06bd2a18eb8de444a43e34e51532543b4ee8f929376a4880",
+      "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261202-b1\\native-598859749\\present-wxrd3a_p",
+      "reusedSameFrozenBuildCapture": null
+    },
+    {
+      "seed": 1126684886,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r775-regression-20261203\\th19-web-rm5S9J\\report.json",
+      "sha256": "e8c19be02947585bcdac2b08e7b733fe6d3e74f77e16317c7c3c1c1ac5f31d2f",
+      "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261202-b1\\native-1126684886\\present-67et5bxc",
+      "reusedSameFrozenBuildCapture": null
+    },
+    {
+      "seed": 105246467,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r775-regression-20261203\\th19-web-IQemMU\\report.json",
+      "sha256": "55518cf8ab58a65050efac4b339ed5081779a34d9aae2bdb8f180a36e8b5bc30",
+      "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261202-b2\\native-105246467\\present-rqxdf_ub",
+      "reusedSameFrozenBuildCapture": null
+    },
+    {
+      "seed": 1190668910,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r775-regression-20261203\\th19-web-D95Mh4\\report.json",
+      "sha256": "a5b078c2cfaf255d878ad37be1917fb0060b26894abd4cc27a69cda1b62c633b",
+      "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261202-b2\\native-1190668910\\present-d0m4rwrw",
+      "reusedSameFrozenBuildCapture": null
+    },
+    {
+      "seed": 910417162,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r775-regression-20261203\\th19-web-G8oMGY\\report.json",
+      "sha256": "1731cc2924d0743caf74906072d9224aecdcc8b6f27fe21dd6112c2cee82b775",
+      "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261202-b2\\native-910417162\\present-ow3nysyn",
+      "reusedSameFrozenBuildCapture": null
+    },
+    {
+      "seed": 180259427,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r775-regression-20261203\\th19-web-CnhAKz\\report.json",
+      "sha256": "db80515a23a5e7e06fbc21f61ff4c164ca37cd725fc330ad1155b6af5a9b2a88",
+      "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261202-b2\\native-180259427\\present-n4vlxmce",
+      "reusedSameFrozenBuildCapture": null
+    },
+    {
+      "seed": 971111434,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r775-regression-20261203\\th19-web-ixraPv\\report.json",
+      "sha256": "9027e017f07298684296beb697f889d17a67688d654a2dcf6cb1d06dcb753276",
+      "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261202-b2\\native-971111434\\present-ee0xsfm_",
+      "reusedSameFrozenBuildCapture": null
+    },
+    {
+      "seed": 1012100533,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r775-regression-20261203\\th19-web-W15Cdh\\report.json",
+      "sha256": "2e3cbfb450128555e7089b6c153eed8884f8fcb87f1b8da8a01f176a3be92734",
+      "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261202-b3\\native-1012100533\\present-8sg49lip",
+      "reusedSameFrozenBuildCapture": null
+    },
+    {
+      "seed": 2005309001,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r775-regression-20261203\\th19-web-V4iYSx\\report.json",
+      "sha256": "820a2ada7f8654008c3c8be26360c7539fb48fb75198b2f0277bc17b6f8b36ce",
+      "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261202-b3\\native-2005309001\\present-u0jlmmhv",
+      "reusedSameFrozenBuildCapture": null
+    },
+    {
+      "seed": 210554101,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r775-regression-20261203\\th19-web-gVTqyr\\report.json",
+      "sha256": "3864aa9a25a4b071b3f32f65e6fc62dfca68d5764426d8245b7752cb1e27688c",
+      "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261202-b3\\native-210554101\\present-jnxnbjy3",
+      "reusedSameFrozenBuildCapture": null
+    },
+    {
+      "seed": 610912247,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r775-regression-20261203\\th19-web-8ylrC5\\report.json",
+      "sha256": "cc561ad72f1351cde10696bfeaa890dbc0edf438dcedd4105618cb27d5fd89f8",
+      "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261202-b3\\native-610912247\\present-jzaw2x2y",
+      "reusedSameFrozenBuildCapture": null
+    },
+    {
+      "seed": 1119676548,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r775-regression-20261203\\th19-web-K4oLv9\\report.json",
+      "sha256": "21c2e4cbfa63c9326cd71c8f0790b1866a893b704530fe45cfab6cf46145fc2e",
+      "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261202-b3\\native-1119676548\\present-32z22m6j",
+      "reusedSameFrozenBuildCapture": null
+    },
+    {
+      "seed": 127366721,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r775-regression-20261203\\th19-web-DHw6fv\\report.json",
+      "sha256": "bf7ec2f6fd0705d235acebb319ff22773427c70ac6cbfb2110d8da152a0c546a",
+      "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261202-b4\\native-127366721\\present-lmtf7m0e",
+      "reusedSameFrozenBuildCapture": null
+    },
+    {
+      "seed": 688424899,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r775-regression-20261203\\th19-web-KxxFxt\\report.json",
+      "sha256": "efa0e8a4a02719c9c1b538710dd0fa3cd9f29bf1dec06468326b9a9cbd914edb",
+      "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261202-b4\\native-688424899\\present-4x3fxij_",
+      "reusedSameFrozenBuildCapture": null
+    },
+    {
+      "seed": 1806285576,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r775-regression-20261203\\th19-web-iQ6feG\\report.json",
+      "sha256": "69b42a4faad9851edb273ecaa72b4c41e638b18c64cbf9f824cd37287398c11b",
+      "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261202-b4\\native-1806285576\\present-0abdjtqm",
+      "reusedSameFrozenBuildCapture": null
+    },
+    {
+      "seed": 1851361863,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r775-regression-20261203\\th19-web-kvrsoA\\report.json",
+      "sha256": "35616cf758489e5989de47c81bad57d3cf0c23dcb5d22c363bfbbe0fa2eaea98",
+      "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261202-b5\\native-1851361863\\present-ajigo86n",
+      "reusedSameFrozenBuildCapture": null
+    },
+    {
+      "seed": 1907814783,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r775-regression-20261203\\th19-web-LShKDB\\report.json",
+      "sha256": "d8c6ee6ccf1938e5fe5317526dc6d3de8b6d2481717633c3ab361129c1e34a1d",
+      "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261202-b5\\native-1907814783\\present-njigkeg3",
+      "reusedSameFrozenBuildCapture": null
+    },
+    {
+      "seed": 114202390,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r775-regression-20261203\\th19-web-ZVQOt5\\report.json",
+      "sha256": "57d9ed62669029e9b1fb4b47ba9836fdcda8929d639c069972be97f222c1cc85",
+      "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261202-b5\\native-114202390\\present-lg5qbq1z",
+      "reusedSameFrozenBuildCapture": null
+    },
+    {
+      "seed": 1132435227,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r775-regression-20261203\\th19-web-bUJPmH\\report.json",
+      "sha256": "d55cb7d40c321ee7249fe0fbeca51e0be90fc2b5fe230d4e7376d809e1dffb28",
+      "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261202-b5\\native-1132435227\\present-qkulvwer",
+      "reusedSameFrozenBuildCapture": null
+    },
+    {
+      "seed": 611970998,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r775-regression-20261203\\th19-web-abKvae\\report.json",
+      "sha256": "ae7ccea39edc0b7fcf49d55ce62d5fe81724653154b04c2f1e2a6e7a9d82ef44",
+      "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261202-b5\\native-611970998\\present-topp2xr6",
+      "reusedSameFrozenBuildCapture": null
+    },
+    {
+      "seed": 1215339069,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r775-regression-20261203\\th19-web-DCNlrZ\\report.json",
+      "sha256": "a9b3d24c9fa7bc92e558454d887057ff03ee683e2de8b84a68f462878d84df71",
+      "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261202-b6\\native-1215339069\\present-_ixq_qx6",
+      "reusedSameFrozenBuildCapture": null
+    },
+    {
+      "seed": 37136280,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r775-regression-20261203\\th19-web-azb8vY\\report.json",
+      "sha256": "cf63b740b1f9846c42f60695b8f287ff20b743dfc769c359d29ada62e0391507",
+      "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261202-b6\\native-37136280\\present-bgat4ulm",
+      "reusedSameFrozenBuildCapture": null
+    },
+    {
+      "seed": 413005818,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r775-regression-20261203\\th19-web-2KH1Fe\\report.json",
+      "sha256": "57dc579f08576f266c02ce6d6a71974b2071561968560c8acda3ed94c7853639",
+      "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261202-b6\\native-413005818\\present-hbebrbx6",
+      "reusedSameFrozenBuildCapture": null
+    },
+    {
+      "seed": 446505013,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r775-regression-20261203\\th19-web-aZKgPU\\report.json",
+      "sha256": "4b9bb500987cadaff39e02dce1d32b7485c50fa76f5b5c3c1203e77c9ca67ee7",
+      "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261202-b6\\native-446505013\\present-56updgq9",
+      "reusedSameFrozenBuildCapture": null
+    },
+    {
+      "seed": 1839499344,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r775-regression-20261203\\th19-web-cXij2I\\report.json",
+      "sha256": "3dce786ca32f042b8398615823552d750fb0445c67b42c9f0d697a733bd5faa4",
+      "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261202-b6\\native-1839499344\\present-sc_bazkc",
+      "reusedSameFrozenBuildCapture": null
+    },
+    {
+      "seed": 992532586,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r775-regression-20261203\\th19-web-YzjzdJ\\report.json",
+      "sha256": "cf54165c1778ce68311d5d9da7fb951d352b9947f206224d0b0f1205c9b7a8bd",
+      "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261203-b7\\native-992532586\\present-vupzv8lt",
+      "reusedSameFrozenBuildCapture": null
+    },
+    {
+      "seed": 755574112,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r775-regression-20261203\\th19-web-7PaItQ\\report.json",
+      "sha256": "01b168b77174b6ce3e0f3ed31a504f81e8b8f54c01ace58a4149ddf60cced788",
+      "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261203-b7\\native-755574112\\present-vxgu40o7",
+      "reusedSameFrozenBuildCapture": null
+    },
+    {
+      "seed": 1495312194,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r775-regression-20261203\\th19-web-729DBh\\report.json",
+      "sha256": "220554fc31ac6434f7ccbc274d81c08d70815109878dea17b315f332dca4fcef",
+      "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261203-b7\\native-1495312194\\present-lrm6vsm5",
+      "reusedSameFrozenBuildCapture": null
+    },
+    {
+      "seed": 112646822,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r775-regression-20261203\\th19-web-dQDgET\\report.json",
+      "sha256": "5cf171319745d5ee9f9bb7d6d411ecd818082ee4b7eb60ebd031f4bd7ede4827",
+      "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261203-b7\\native-112646822\\present-qz9v61od",
+      "reusedSameFrozenBuildCapture": null
+    },
+    {
+      "seed": 1872381912,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r773-20261201\\th19-web-DdOdkd\\report.json",
+      "sha256": "6126857f76841efd7d357d7b3b10099980d7038b5cf78824276f2d88eab16f22",
+      "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261203-b7\\native-1872381912\\present-ugb_pb95",
+      "reusedSameFrozenBuildCapture": "r773"
+    }
+  ]
+}

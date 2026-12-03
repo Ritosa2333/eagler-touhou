@@ -1,0 +1,25 @@
+--- before/active_batch.py
++++ after/active_batch.py
+@@ -22,6 +22,13 @@
+         if not extra_folder.is_relative_to(WORK.resolve()):
+             raise ValueError('Supplemental batch outside work directory')
+         statuses += json.loads((extra_folder / 'status.json').read_text(encoding='utf-8'))
++    # These fields belong to the active batch, not the legacy status template.
++    result_path = folder / 'results.json'
++    batch_result = json.loads(result_path.read_text(encoding='utf-8')) if result_path.exists() else {}
++    state['oneShotFreshBatch'] = bool(batch_result.get('freshFiveFirstAttempt', plan.get('freshFiveFirstAttempt', False)))
++    changes = [batch_result[key] for key in ('sourceChangeDuringBatch', 'harnessSourceChangeDuringBatch')
++               if isinstance(batch_result.get(key), bool)]
++    state['sourceChangeDuringBatch'] = any(changes) if changes else None
+     natural_mode = plan.get("comparisonMode", "").startswith("natural")
+     total = len(statuses)
+     labels = {'restoring-native': '解压历史原版轨迹', 'pending': '等待采集', 'native': '原版采集中', 'web-queued': '原版采满，等待网页', 'web': '网页逐帧比对中', 'validation': '核验敌弹坐标中', 'native-incomplete': '原版采集待重试', 'web-error': '网页采集待重试', 'waiting-space': '等待D盘可用空间', 'environment-error': '磁盘写入中断，等待重新验证'}
+@@ -115,6 +122,8 @@
+     state['completedSeeds'] = completed
+     state['totalSeeds'] = total
+     state['passedSeeds'] = passed
++    state['strictPassCount'] = strict_passed
++    state['reviewedMinorCount'] = sum(row['mainMechanismPass'] and not row['strictPass'] for row in seeds)
+     state['wasmSha256'] = plan.get('wasmSha256')
+     state['stage'] = f'{config["label"]}：{passed}/{total} 通过' + ('，发现差异继续修复' if failed else '，采集与比对进行中' if completed < total else '，全组全程玩法一致')
+     state['detail'] = f'历史已完成 {config["historicalPassed"]} 组，各 36000 帧，记录按各自构建保留；本轮验证为 {passed}/{total}。当前数字不覆盖历史成绩。每组跨轮累计 36000 帧，检查主 RNG、CPU 输入、自机位置及敌弹；副 RNG 严格结果单独列出；差异处保留左右截图。'

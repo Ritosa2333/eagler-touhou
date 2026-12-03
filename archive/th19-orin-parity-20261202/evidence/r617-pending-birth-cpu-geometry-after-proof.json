@@ -1,0 +1,20 @@
+{
+  "wasmSha256": "16a8f3d304d709e62aeeb489dbc5762fc445e34440636421ab46a4485a77190a",
+  "frame": 17579,
+  "objectCount": 29,
+  "oldRelevantDifferentObjects": 2,
+  "remainingRelevantDifferentObjectIndices": [],
+  "beforeBlocked": 261021,
+  "nativeBlocked": 262077,
+  "afterBlocked": 262077,
+  "nativeBits": 147,
+  "afterBits": 147,
+  "afterChoice": 6,
+  "checks": {
+    "all29RelevantShapesNowMatch": true,
+    "blockedMaskExact": true,
+    "controlsExact": true,
+    "targetPrefix17700Accepted": true
+  },
+  "scope": "Causal confirmation at first CPU divergence plus independent17700 prefix; full36000 and other B6 material cases remain required."
+}

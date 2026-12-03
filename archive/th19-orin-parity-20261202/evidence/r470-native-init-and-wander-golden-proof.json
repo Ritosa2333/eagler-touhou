@@ -1,0 +1,62 @@
+{
+  "initialNativeFormulaAngle": -1.4911727905273438,
+  "rates": [
+    [
+      -0.014344584196805954,
+      -0.17158561944961548
+    ],
+    [
+      -0.0126239825040102,
+      0.14753229916095734
+    ]
+  ],
+  "age30Seeds": [
+    264054819,
+    874723004
+  ],
+  "results": [
+    {
+      "doubleTrigProduct": false,
+      "compared": 56,
+      "positionDifferentFrames": [],
+      "angleDifferentFrames": [],
+      "speedDifferentFrames": [],
+      "firstGridFrame": {
+        "frame": 20024,
+        "xy": [
+          -46.4900016784668,
+          265.7900085449219
+        ],
+        "native": [
+          -46.4900016784668,
+          265.7900085449219
+        ],
+        "positionExact": true,
+        "angleExact": true,
+        "speedExact": true
+      }
+    },
+    {
+      "doubleTrigProduct": true,
+      "compared": 56,
+      "positionDifferentFrames": [],
+      "angleDifferentFrames": [],
+      "speedDifferentFrames": [],
+      "firstGridFrame": {
+        "frame": 20024,
+        "xy": [
+          -46.4900016784668,
+          265.7900085449219
+        ],
+        "native": [
+          -46.4900016784668,
+          265.7900085449219
+        ],
+        "positionExact": true,
+        "angleExact": true,
+        "speedExact": true
+      }
+    }
+  ],
+  "scope": "Golden direct native projectile state at56 frames; original SSE signed divisor and predivided angle scale, existing position grid."
+}

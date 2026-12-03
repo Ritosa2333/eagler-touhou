@@ -1,0 +1,56 @@
+{
+  "result": {
+    "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-b3-seed1119676548-first18847-r386-20261202\\native\\present-ivj0fcm7",
+    "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r392-20261201\\th19-web-OjPZVp",
+    "primary": null,
+    "secondary": null,
+    "cpu": null,
+    "position": null,
+    "through": 18890
+  },
+  "wasmSha256": "65794b7dc2ef03f9cb565e3d2065027af8ae30ed8e6256a30539a9be8995b7ef",
+  "rollback": {
+    "frames": [
+      18846,
+      18847
+    ],
+    "differences": [],
+    "image": true
+  },
+  "bulletAudit": {
+    "framesCompared": 18890,
+    "strictDifferentFrames": 0,
+    "overToleranceFrames": 0,
+    "firstOverTolerance": null,
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 0.0,
+    "overToleranceFrameNumbers": []
+  },
+  "visualInspectionPending": false,
+  "scope": "Fifth seed18890-frame prefix; full sixteen regression still required",
+  "inspectedBeforeAndAfterFrames": [
+    18847
+  ],
+  "imageHashes": {
+    "r392": {
+      "frame-18844.png": "56b6ec614f6bd3133a9f3e2141801e328cc35d9ac65628c2caa885ca5eb06089",
+      "frame-18845.png": "2abdcc6d0933f3576e48af5da5d9190bfc393120996825653893c028e8042ded",
+      "frame-18846.png": "6b76a13daff9e212425204e891f73b335fc7c2a6cdaeee8f2163ce70f7b329b4",
+      "frame-18847.png": "b2f99e907eb6c2f18024efef386272aa9fda02b86ec01aff6333d37df933ddb9",
+      "frame-18848.png": "40fb2cf749eb626d7fd3f03b0eb49c85f93091ccdbe68b114e8a4356fa7dc424",
+      "frame-18849.png": "a0641a257345852c378d0bce5e4c38d079ff4908d20e0d34d737a3f7dda7ae6c",
+      "frame-18850.png": "6e827980ca131f74dcc4b5168f4281163867b779f04ef6ca1aa05d67ecc9e2b7",
+      "frame-18870.png": "94bb1ff2520301e92894e5c0692b67f7e4280268cc78a654e1d43480c0b7b1f7"
+    },
+    "r391": {
+      "frame-18844.png": "888f83cab0647fcd84f1398068d0970340e7268f03786afb362c98caefb683e1",
+      "frame-18845.png": "fdf1ede3f42e9b7571762b30715bfffaae584af55db439d999f29963ff800b19",
+      "frame-18846.png": "0e74bf91663b54f20fa0b68d1a2f34dae3ed712d295e23a4674eade597d429e1",
+      "frame-18847.png": "6e5e36b91e91bc23aab79b862f0c405cb98c9335be63ba91cbc24eb5b0e27897",
+      "frame-18848.png": "7b2bf9b0b87786408d5437ac203f2abff91b8001c2fa34a2ab3197324a198e10",
+      "frame-18849.png": "12f2ac83a6debd1bd5e934e9155b867c8164ebbd747b9f7083f2847576a9ae96",
+      "frame-18850.png": "35ddc0be2cd7ac916b3600749669c0064d4c9c9e083dfbb878506f8de38402f5",
+      "frame-18870.png": "b5dd0566f5ef09b3f62f826f4163de26b407f34cea560f129414a1025043554f"
+    }
+  }
+}

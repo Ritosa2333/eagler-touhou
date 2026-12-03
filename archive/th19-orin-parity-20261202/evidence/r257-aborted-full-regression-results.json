@@ -1,0 +1,145 @@
+{
+  "aborted": true,
+  "passed": 0,
+  "total": 6,
+  "wasmSha256": "7cada97bbf8e6282ada7af9864bb1036ddae9509510a40080acae4206ecf58b4",
+  "sourceChangeDuringBatch": false,
+  "results": [
+    {
+      "seed": 3058262,
+      "secondary": 424182232,
+      "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-default-20261201\\native\\present-zpsniact",
+      "phase": "FAIL",
+      "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-six-r257-regression-20261202\\th19-web-BiRNJT",
+      "webPass": false,
+      "validation": {
+        "capturedThrough": 36000,
+        "coverageOk": true,
+        "browserErrors": [],
+        "primaryRngDifference": {
+          "frame": 14373,
+          "web": 401004081,
+          "original": 266210041
+        },
+        "secondaryRngDifference": {
+          "frame": 14373,
+          "web": 1437928161,
+          "original": 2108838931
+        },
+        "cpuDifference": {
+          "frame": 14439,
+          "web": [
+            91,
+            163
+          ],
+          "original": [
+            11,
+            163
+          ]
+        },
+        "playerDifference": {
+          "frame": 14439,
+          "web": [
+            137.8828125,
+            429.8828125,
+            -35.9140625,
+            432
+          ],
+          "original": [
+            140,
+            432,
+            -35.9140625,
+            432
+          ]
+        },
+        "roundClockDifference": {
+          "frame": 16218,
+          "web": [
+            2,
+            0
+          ],
+          "original": [
+            1,
+            16218
+          ]
+        },
+        "bulletAudit": {
+          "framesCompared": 35998,
+          "strictDifferentFrames": 22009,
+          "overToleranceFrames": 21426,
+          "firstOverTolerance": {
+            "frame": 14374,
+            "side": 1,
+            "native": [
+              12,
+              6,
+              71.89330291748047,
+              291.2130432128906
+            ],
+            "web": [
+              12,
+              6,
+              71.1587905883789,
+              290.478515625
+            ],
+            "delta": 0.734527587890625
+          },
+          "tolerance": 0.021,
+          "maxCoordinateDelta": 1498.307861328125
+        },
+        "substantiveBulletDifferenceFrames": [
+          14374
+        ],
+        "isolatedSecondaryFrames": [],
+        "persistentSecondaryDifference": {
+          "frame": 14373,
+          "web": 1437928161,
+          "original": 2108838931
+        },
+        "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-six-r257-regression-20261202\\th19-web-BiRNJT\\report.json",
+        "regressionOnly": true,
+        "firstAttemptGameplayPass": false
+      }
+    },
+    {
+      "seed": 1210072085,
+      "secondary": 789372905,
+      "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261202-b1\\native-1210072085\\present-wauw5ytn",
+      "phase": "ABORTED_DEFAULT_REGRESSION"
+    },
+    {
+      "seed": 2047386543,
+      "secondary": 328060284,
+      "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261202-b1\\native-2047386543\\present-cjs6vyy2",
+      "phase": "ABORTED_DEFAULT_REGRESSION"
+    },
+    {
+      "seed": 1003612404,
+      "secondary": 143086921,
+      "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261202-b1\\native-1003612404\\present-0im9qv1w",
+      "phase": "ABORTED_DEFAULT_REGRESSION"
+    },
+    {
+      "seed": 598859749,
+      "secondary": 1933112210,
+      "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261202-b1\\native-598859749\\present-wxrd3a_p",
+      "phase": "ABORTED_DEFAULT_REGRESSION"
+    },
+    {
+      "seed": 1126684886,
+      "secondary": 780159939,
+      "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261202-b1\\native-1126684886\\present-67et5bxc",
+      "phase": "ABORTED_DEFAULT_REGRESSION"
+    }
+  ],
+  "stopReason": {
+    "reason": "Default 36000 regression first primary mismatch14373; new first-seed bullet mismatch24063. Stop remaining captures to correct contact/aura callback timing. Existing captures and raw reports preserved.",
+    "wasmSha256": "7cada97bbf8e6282ada7af9864bb1036ddae9509510a40080acae4206ecf58b4",
+    "sourceChangeDuringBatch": false,
+    "terminatedProcessIds": [
+      14628,
+      1956
+    ],
+    "abortedAt": "2026-12-01T23:34:12.961672+00:00"
+  }
+}

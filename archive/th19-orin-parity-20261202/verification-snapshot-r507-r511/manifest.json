@@ -1,0 +1,62 @@
+[
+  {
+    "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-tools-20261201\\run-orin-old-twentyone-r507-regression.py",
+    "snapshot": "run-orin-old-twentyone-r507-regression.py",
+    "sha256": "1899dde1bce822a3b05817e5c75529c00708c7e92f9051385ca7854b62272d58"
+  },
+  {
+    "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\ports\\th19\\tools\\parity\\check-web.mjs",
+    "snapshot": "check-web.mjs",
+    "sha256": "268d69ccc6654ac3e6432ab94be8ee92038290080f5ead73d2409566eda84629"
+  },
+  {
+    "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\ports\\th19\\tools\\parity\\native-trace.mjs",
+    "snapshot": "native-trace.mjs",
+    "sha256": "2bd220575af90de1f23caf3279e06aeb1bc2a76e29a4c6c669b2a0bd0f288def"
+  },
+  {
+    "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\ports\\th19\\tools\\parity\\capture-memory.mjs",
+    "snapshot": "capture-memory.mjs",
+    "sha256": "d4f5bd498f9d756fef71fbbcdfd8a6836c085277e3b912e5d97ad764e44fddf5"
+  },
+  {
+    "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-tools-20261201\\audit-bullet-bounded-frames-r336.py",
+    "snapshot": "audit-bullet-bounded-frames-r336.py",
+    "sha256": "900727a9cf919837d972ecfd2dc041cfd21e965a9d84593daaa8a0f13d68d857"
+  },
+  {
+    "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-tools-20261201\\audit-transient-secondary-batch.py",
+    "snapshot": "audit-transient-secondary-batch.py",
+    "sha256": "390e478196f311f6ad05629ce5eec9facd74910982e162efd89d8ef05fe334ba"
+  },
+  {
+    "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-tools-20261201\\audit-offfield-bullet-micro-r342.py",
+    "snapshot": "audit-offfield-bullet-micro-r342.py",
+    "sha256": "f78a5881de99effdd361c0082a7dba3ea5f57d021f1417d7f3fb86c928707ab2"
+  },
+  {
+    "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-tools-20261201\\audit-repel-input-micro-r493.py",
+    "snapshot": "audit-repel-input-micro-r493.py",
+    "sha256": "01e622d69eac4f41f59c29a9a2ff4702764fde2dfd6a38d4d9129126bdaafb22"
+  },
+  {
+    "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-tools-20261201\\verify-current-repel-r494.py",
+    "snapshot": "verify-current-repel-r494.py",
+    "sha256": "69a671f72051c1cfa12050800b64781519ec3b985005bef6db9cd159c8cc5433"
+  },
+  {
+    "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-tools-20261201\\run-orin-fresh-five-r511-b5.py",
+    "snapshot": "run-orin-fresh-five-r511-b5.py",
+    "sha256": "fdd340ef180f675769b2585b16894e0c89a1fb21e66955425d12e078c2fea73d"
+  },
+  {
+    "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-tools-20261201\\verify-r510-final-old21-gate.py",
+    "snapshot": "verify-r510-final-old21-gate.py",
+    "sha256": "f4fd10058e9bc307fe08f431a237f0ea78042a8abbf026ac132401fd1467c25d"
+  },
+  {
+    "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-tools-20261201\\verify-r512-fresh-b5-final-gate.py",
+    "snapshot": "verify-r512-fresh-b5-final-gate.py",
+    "sha256": "675ad50ff8a308e92ac5a8742849438e08df150046e927493fe6abfa0804fef5"
+  }
+]

@@ -1,0 +1,20 @@
+{
+  "wasmSha256": "259d8dd22aa6902940973766b6cd3dbf34d472a9514f1787a31f1878092e6c08",
+  "capturedThrough": 14550,
+  "firstDifferentRngByStream": {
+    "primary": null,
+    "animation": null
+  },
+  "cpu": null,
+  "position": null,
+  "bulletAudit": {
+    "framesCompared": 14550,
+    "strictDifferentFrames": 583,
+    "overToleranceFrames": 0,
+    "firstOverTolerance": null,
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 0.02001953125
+  },
+  "browserErrors": [],
+  "scope": "Default prefix14550; full36000 not yet validated on this build"
+}

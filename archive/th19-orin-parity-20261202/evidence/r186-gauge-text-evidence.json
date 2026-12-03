@@ -1,0 +1,30 @@
+{
+  "nativeRankSnapshot": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-gauge-r185-ranks-20261202\\native-gauge-memory.json",
+  "nativeSnapshotFrame": 8566,
+  "nativeRightRanks": [
+    6,
+    6
+  ],
+  "webRanks": [
+    6,
+    6
+  ],
+  "webReadOnlyRankCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r185-20261201\\th19-web-IM97ER\\report.json",
+  "rankMismatchRuledOut": true,
+  "changes": [
+    "Native 4e90e1 and 4e9257 suppress lower boss/ex rank labels when charge reaches the respective threshold",
+    "Native 4e8f7c restores font color ffffffff before Skill; preserve native Boss and Ex text colors"
+  ],
+  "gameplayChange": false,
+  "beforeSha256": "fb32ffbedcfd31332e56e179c90c3a458537c8900b116183eacac4ee0127e80b",
+  "afterSha256": "4f440ff86aa3814b301e651832429b0943ae6cd49284ca282e8aeb0fed609b62",
+  "visualVerificationPending": false,
+  "afterVerified": true,
+  "pairedFrames": [
+    3444,
+    5853,
+    8562,
+    8568
+  ],
+  "wasmSha256": "dc67887a63413616d05ae482a53f2c75711e83ae565988dfb7a7c46c169af670"
+}

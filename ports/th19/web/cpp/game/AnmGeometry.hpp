@@ -90,6 +90,19 @@ inline std::vector<AnmGeometryVertex> anmGeometry(const AnmVm&v,float sx=1,float
    auto point=[&](float px,float py,u32 col){if(!pass)col=(col&0xffffff)|((col>>1)&0x7f000000);return AnmGeometryVertex{px*std::cos(v.rot_z)-py*std::sin(v.rot_z),px*std::sin(v.rot_z)+py*std::cos(v.rot_z),col};};
    auto p=point(x,y,c),q=point(x+w,y,d),r=point(x,y+h,c),t=point(x+w,y+h,d);tri(p,q,r);tri(q,t,r);
   }
+ }else if(v.geometry==612){
+  // aura.anm2: unfilled rectangle. Preserve the one-pixel line separately
+  // from the following gradient fill, rather than painting a white backdrop.
+  const float w=v.geometry_width*sx,h=v.geometry_height*sy;
+  const float x=v.anchor_x==1?0:v.anchor_x==2?-w:-w*.5f,y=v.anchor_y==1?0:v.anchor_y==2?-h:-h*.5f;
+  auto point=[&](float px,float py){return AnmGeometryVertex{px*std::cos(v.rot_z)-py*std::sin(v.rot_z),px*std::sin(v.rot_z)+py*std::cos(v.rot_z),c};};
+  const float p[5][2]={{x,y},{x+w,y},{x+w,y+h},{x,y+h},{x,y}};
+  for(int i=0;i<4;++i){
+   const float dx=p[i+1][0]-p[i][0],dy=p[i+1][1]-p[i][1],len=std::sqrt(dx*dx+dy*dy);if(len<=0)continue;
+   const float nx=-dy*.5f/len,ny=dx*.5f/len;
+   const auto a=point(p[i][0]+nx,p[i][1]+ny),b=point(p[i][0]-nx,p[i][1]-ny);
+   const auto c=point(p[i+1][0]+nx,p[i+1][1]+ny),d=point(p[i+1][0]-nx,p[i+1][1]-ny);tri(a,b,c);tri(b,d,c);
+  }
  }else if(v.geometry==603||v.geometry==606){
   const float w=v.geometry_width*sx,h=v.geometry_height*sy;
   const float x=v.anchor_x==1?0:v.anchor_x==2?-w:-w*.5f,y=v.anchor_y==1?0:v.anchor_y==2?-h:-h*.5f;

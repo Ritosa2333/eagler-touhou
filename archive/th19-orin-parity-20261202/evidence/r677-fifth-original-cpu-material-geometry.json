@@ -1,0 +1,51 @@
+{
+  "totalFrame": 31367,
+  "round": 2,
+  "roundFrame": 1742,
+  "nativeBaselineProof": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-tools-20261201\\r672-angle-native-baseline-proof.json",
+  "samplingProof": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-tools-20261201\\r670-readonly-player-angle-proof.json",
+  "originalCpuPosition": [
+    -80.703125,
+    401.640625
+  ],
+  "webCpuPosition": [
+    -80.703125,
+    401.640625
+  ],
+  "nativeCount": 8,
+  "webCount": 8,
+  "nativeBlocked": 131348,
+  "webBlocked": 141588,
+  "geometryDifferences": [
+    {
+      "index": 7,
+      "native": [
+        -55.810001373291016,
+        426.4800109863281,
+        0.0,
+        0.0,
+        0.0,
+        14.0,
+        1.5707963705062866,
+        0.779998779296875,
+        true,
+        false
+      ],
+      "web": [
+        -55.8100014,
+        426.459991,
+        42,
+        42,
+        0,
+        14,
+        1.57079637,
+        0.779998779,
+        1,
+        0
+      ]
+    }
+  ],
+  "nativeTargetEnemyId": 4975,
+  "webTargetEnemyId": 119,
+  "scope": "Direct same-clock CPU snapshot; 0.02-pixel enemy Y difference changes blocked bits and produces material movement divergence. Root birth/quantization timing still requires earlier original snapshots; no coordinate epsilon correction."
+}

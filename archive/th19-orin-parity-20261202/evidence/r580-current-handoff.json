@@ -1,0 +1,23 @@
+{
+  "updatedAt": "2026-12-02T17:07:46.846917+00:00",
+  "wasmSha256": "d7d9c04f71daca4b5734c3e4fc8b5c366b95e822c3735a2e4027d8685b31ae8e",
+  "old26GameplayAudited": "26/26 each36000",
+  "old26FinalIdentityGate": "running r568; not yet accepted",
+  "freshB6": "waiting current old26 final identity gate; five native captures ready",
+  "runnerRecovery": "r577-old26-runner-summary-recovery.json; original session55267 WinError5 status atomic replace failure; no capture rerun or game change",
+  "progressServerPid": 8188,
+  "progressUrl": "http://38.22.95.250:18480/",
+  "public26PassVerified": true,
+  "publicCurrentVisualImageGet": 200,
+  "supplementalAfter18321Task": "r576 watcher live; waits B6 accepted then captures current18321 paired images; must inspect five images and clear visualInspectionPending before final completion",
+  "archivedOld26Manifest": "r578-old26-batch-evidence-manifest.json",
+  "remaining": [
+    "old26 final identity r568",
+    "B6 same frozen build five first-attempt gameplay passes and r569",
+    "r576 current18321 after pairs actual inspection",
+    "final docs rewrite preserving history and SHA evidence manifest",
+    "docs:index docs:check",
+    "completion audit and complete goal"
+  ],
+  "noOrinPushAuthorized": true
+}

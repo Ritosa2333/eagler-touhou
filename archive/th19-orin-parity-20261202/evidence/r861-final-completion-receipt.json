@@ -1,0 +1,93 @@
+{
+  "completedAt": "2026-12-03T09:00:47.263621+00:00",
+  "characters": [
+    7,
+    7
+  ],
+  "difficulty": 3,
+  "cards": [
+    0,
+    0
+  ],
+  "framesPerSeed": 36000,
+  "oldRegressionPassed": 41,
+  "freshFiveFirstAttemptPassed": 5,
+  "freshBatchProductOrHarnessChanges": false,
+  "wasmSha256": "f61efdacc4e50dab0438fcc2c52e981491aeb9fb82be417ba338d670325445cf",
+  "currentIdentityChecks": {
+    "sourceHashes": true,
+    "harnessHashes": true,
+    "runtime": true
+  },
+  "sourceSnapshotFiles": 106,
+  "normalAndMpSharedTranslationUnits": 14,
+  "visualComponentsValidated": true,
+  "realRollbackValidated": true,
+  "allRequestedPairWindowsActuallyViewed": true,
+  "strictRawAndMicroAuditRecordsRetained": true,
+  "documentsCheckExitCode": 0,
+  "documentsCheckLogSha256": "be8e9494f78375c92318b89ee8cc2b57fd44ae60aa9f87ce323765c332038996",
+  "documentHashes": {
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-orin-parity-20261202\\README.md": "a6878497dc3d1e80e18ca85166975f39cc52d1d873c7f930d80ea8f07ec97039",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\ports\\th19\\docs\\PARITY_HANDOFF.md": "80b487b28b764d40da45862983f9590662b4ee0bb34b2453097898db737b23db"
+  },
+  "proofHashes": {
+    "r842-birth-contact-full36000-and-late-prefix-proof.json": "54bab865f463a786381fcf423513578cb3d190b0ccd8539fef951e249f97f684",
+    "r843-f61e-full-sources/manifest.json": "a2b8bb1f0910eece21ad35d43ac1f9ccc3221bf555873e088cc0e3bd97119165",
+    "r844-f61e-normal-mp-shared-inputs.json": "704a031fd99aeaf5f06de28f4c16990f12f61bd33aee644fbe8d97b6d7ee6cac",
+    "r845-late-after-inspection.json": "28387437e533fc076f27a01a65c0b6f8c6d982dd96601f2277fe250264be2ede",
+    "r848-current-visual-prefix-proof.json": "a15cedc9eab5110e8c126d0b893a264dd66d1e6754d544dbb4e9d6cfe1e8a142",
+    "r849-all41-current-build-final-gate.json": "11f8cc21f06f9f5de35b7feb595780ecf42bb789ff069fe3579aac8f13bdc3d1",
+    "r852-b9-first-attempt-readiness.json": "1fa4b00525e7104c9b645c95f895b26ea07b6d5233a0578f174bb20ddb6094d4",
+    "r853-fresh-b9-final-gate.json": "fcb511f33ce2f299def06f9c7a61878d10bd0345129a8eae91cc0e779934eda5",
+    "r855-current18321-paired-proof.json": "f40c760cb4525b2796de6a199264a05c2469f073654bdfa7cf08aaa9ebfe3d38",
+    "r857-birth-contact-real-rollback-proof.json": "93eeacfc2bfa08506b4d98f481573168d25b5105181dbe5bdf925c4aa74b10d1",
+    "r858-all41-final-evidence-manifest.json": "673d8354f0bd6d17a2847aa0a5cc0ae921ac2c7615d7cfbf9308e3ce391555f5",
+    "r859-b9-first-attempt-evidence-manifest.json": "231b41e1784a016fbd3fed4a7901d7450a8ffb103ba31cd6b702a82a8f253a24",
+    "r860-b9-five-accepted-seed-pairs.json": "95667b1e96b46f646ce8b24480e9bfe744aa20a6834e69454d8193a83092ddae",
+    "r863-progress-schema-local-proof.json": "f93ca318a22bb42fbf58613351f8b2b3595ba9421fe27846f83b7cd392607cda",
+    "r864-public-final-verification.json": "91feb55007f0852983441d13e0f8f195b4f6862f3e020a6ef66cadbaf4ac1eaa"
+  },
+  "publicChecks": [
+    {
+      "url": "http://38.22.95.250:18480/",
+      "status": 200,
+      "bytes": 6355
+    },
+    {
+      "url": "http://38.22.95.250:18480/api/status",
+      "status": 200,
+      "oneShotFreshBatch": true,
+      "sourceChangeDuringBatch": false,
+      "passed": 5
+    },
+    {
+      "url": "http://38.22.95.250:18480/images/orin-r860-b9-234544318-20261203/frame-32751.png",
+      "status": 200,
+      "sha256": "220a88f46f908b20cc769c61850ee4cd350b21d2bdcb918396b5c382c7124c78"
+    },
+    {
+      "url": "http://38.22.95.250:18480/images/orin-r860-b9-702984545-20261203/frame-32985.png",
+      "status": 200,
+      "sha256": "2e68c4774e5ba966994424eeebb2e4fb22687476eeff55e66e6ea84c5581e11a"
+    },
+    {
+      "url": "http://38.22.95.250:18480/images/orin-r860-b9-1985447360-20261203/frame-32924.png",
+      "status": 200,
+      "sha256": "145f95ba8c01c46d9f31ccaae5f25336f8b64a23103feca7e23d0fd1078b9e0a"
+    },
+    {
+      "url": "http://38.22.95.250:18480/images/orin-r860-b9-36263265-20261203/frame-34358.png",
+      "status": 200,
+      "sha256": "26c569a12a855f15285b9cc07902d910d7f9de1ed502429a7250fa42ac213bb9"
+    },
+    {
+      "url": "http://38.22.95.250:18480/images/orin-r860-b9-1050003504-20261203/frame-35849.png",
+      "status": 200,
+      "sha256": "cef779ce9d9618046f1fd8d1220aed21cf195d787ddb6a17026ec435520bbbc7"
+    }
+  ],
+  "allTaskDataOnD": true,
+  "computerUseUsed": false,
+  "catChangesPushedToGitHub": false
+}

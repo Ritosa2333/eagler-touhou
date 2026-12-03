@@ -1,0 +1,69 @@
+{
+  "seed": 1003612404,
+  "wasmSha256": "e30b097d888d39fe42e2e12c77a642a840879f9ac92e95419f6e52a0aca59067",
+  "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-eleven-r337-regression-20261202\\th19-web-QLQj4T\\report.json",
+  "checks": {
+    "completeCoverage": true,
+    "primaryExact": true,
+    "controlsExact": true,
+    "positionsExact": true,
+    "roundClockExact": true,
+    "bulletsWithinToleranceThroughout": true,
+    "eachWindowRecoversWithinSameRound": true,
+    "roundBoundaryAndPreviousRngExact": true,
+    "finalRngExact": true,
+    "noBrowserErrors": true,
+    "buildIdentity": true
+  },
+  "windows": [
+    [
+      9998,
+      9998
+    ],
+    [
+      11758,
+      11758
+    ],
+    [
+      14557,
+      14557
+    ],
+    [
+      14559,
+      14564
+    ],
+    [
+      14569,
+      14569
+    ],
+    [
+      18798,
+      18807
+    ],
+    [
+      23395,
+      23395
+    ],
+    [
+      23397,
+      23397
+    ],
+    [
+      23399,
+      23400
+    ],
+    [
+      33523,
+      33525
+    ],
+    [
+      33527,
+      33535
+    ]
+  ],
+  "roundChanges": [
+    23709
+  ],
+  "acceptedAsNonSubstantive": true,
+  "scope": "Only transient secondary-animation RNG differences; full gameplay and boundary random state verified; strict results retained. No state or wave replacement."
+}

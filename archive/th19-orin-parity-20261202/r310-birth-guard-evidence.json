@@ -1,0 +1,38 @@
+{
+  "candidate": "r310-pending",
+  "nativeFocus": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-b1-seed598859749-first33893-r308-20261202\\native\\present-b0e0mg_z",
+  "nativeBaselineAudit": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-b1-seed598859749-first33893-r308-20261202\\baseline-state-and-bullets-audit.json",
+  "cpuFrame": 33893,
+  "nativeObstacleIndex": 45,
+  "nativeObstaclePointer": 385709944,
+  "nativeAt33893": [
+    20.270000457763672,
+    161.61000061035156,
+    14,
+    1.5707963705062866,
+    1.5
+  ],
+  "nativeAt33894": [
+    20.270000457763672,
+    161.61000061035156,
+    14,
+    1.5707963705062866,
+    1.5
+  ],
+  "nativeAt33895": [
+    20.270000457763672,
+    161.58999633789062,
+    8,
+    -1.5707963705062866,
+    0.0200042724609375
+  ],
+  "webAt33893": [
+    20.2700005,
+    161.589996,
+    8,
+    -1.57079637,
+    0.0200042725
+  ],
+  "candidateChange": "Keep early guarded C2-circle conversion; defer ordinary charge rectangle conversion to ordinary enemy visit.",
+  "state": "Candidate file only; source unchanged during r307 frozen full regression. Prefix/regression validation pending."
+}

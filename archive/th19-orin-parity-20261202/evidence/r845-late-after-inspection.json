@@ -1,0 +1,25 @@
+{
+  "wasmSha256": "f61efdacc4e50dab0438fcc2c52e981491aeb9fb82be417ba338d670325445cf",
+  "frames": [
+    33453,
+    33454,
+    33456,
+    33457,
+    33458,
+    33462,
+    33558,
+    33637
+  ],
+  "allEightActuallyViewed": true,
+  "strictLatePrefixProof": "r842-birth-contact-full36000-and-late-prefix-proof.json",
+  "imageHashes": {
+    "frame-33453.png": "7a4d8a061115236bf0f5ac65488b2a8808233dca5b2a2ef8b355d85364a9150e",
+    "frame-33454.png": "cc68581edbbcabf72f513ceef2489ba7fac9e35e8b6d584bff627dd7a8b83790",
+    "frame-33456.png": "3ee66bc33db86c5c828bb42ff5413f1fb46b5c9b8f2178bd10593c2878f2f2be",
+    "frame-33457.png": "7c3588a99ac848f30e99354a39a9ba45a6ff77696063e994f1a734452ef159b1",
+    "frame-33458.png": "f155f1fd86286b0804d70ffb64bcd8e1e555d3d5f4e9e2da3f59437f3202bb27",
+    "frame-33462.png": "fb05069e9e608e56f0202515df48ccd2950c01d7d59240c2f6350115e69ecade",
+    "frame-33558.png": "e4b113f7b34aebc538829bee665b11398a98f3c9887b85b657ab07a29d932917",
+    "frame-33637.png": "8a28a6db4338f54e44e24caed4398ffdb862cc8989b89356281fc55bbf150f2f"
+  }
+}

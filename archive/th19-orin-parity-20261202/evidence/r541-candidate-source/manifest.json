@@ -1,0 +1,10 @@
+{
+  "wasmSha256": "8f988e806cc33fb0a2c0b62dbad3d20cf4aaea60cb7c9419f6ed1ca91dcc9099",
+  "acceptance": "PENDING; diagnostic candidate, not full26 or fresh5 accepted",
+  "files": {
+    "Application.cpp": "22f30358b8a0f64b6b22d3a35fca8f22ed5a594538667010e2b32092c27e52bd",
+    "candidate-vs-seiran.patch": "e6f3440aa23c7868611821c20dfdec31e77cc1fbf91a2acb1e2a176421f43a42",
+    "GameObject.cpp": "1deadeb9d13ef06bab016946f1ebe218d5ce568317e64e4e90ec72177104e7d1",
+    "GameWorld.hpp": "0d180a18f661a73447c9500f94d538b381ab40748d52705430a9b1e1df46e9b1"
+  }
+}

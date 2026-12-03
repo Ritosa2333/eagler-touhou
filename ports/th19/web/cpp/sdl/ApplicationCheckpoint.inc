@@ -84,6 +84,8 @@ struct ApplicationCheckpoint {
  decltype(g_spirit_flights) saved_g_spirit_flights;
  decltype(g_spirit_rng) saved_g_spirit_rng;
  decltype(g_spirit_clock) saved_g_spirit_clock;
+ decltype(g_spirit_capacity) saved_g_spirit_capacity;
+ decltype(g_spirit_capacity_draw_frame) saved_g_spirit_capacity_draw_frame;
  decltype(g_spirit_arrivals) saved_g_spirit_arrivals;
  decltype(g_spirit_overflow) saved_g_spirit_overflow;
  decltype(g_spirit_enhanced) saved_g_spirit_enhanced;
@@ -123,6 +125,7 @@ struct ApplicationCheckpoint {
  decltype(g_charge_pattern) saved_g_charge_pattern;
  decltype(g_region_vm) saved_g_region_vm;
  decltype(g_gauge_markers) saved_g_gauge_markers;
+ decltype(g_gauge_markers_frame) saved_g_gauge_markers_frame;
  decltype(g_gauge_particles) saved_g_gauge_particles;
  decltype(g_gauge_particles_frame) saved_g_gauge_particles_frame;
  decltype(g_gauge_contact_frame) saved_g_gauge_contact_frame;
@@ -130,6 +133,7 @@ struct ApplicationCheckpoint {
  decltype(rb_draw_field_hud_hearts) saved_rb_draw_field_hud_hearts;
  decltype(g_gauge_warning_active) saved_g_gauge_warning_active;
  decltype(g_gauge_warning) saved_g_gauge_warning;
+ decltype(g_gauge_background) saved_g_gauge_background;
  decltype(g_gauge_marker_state) saved_g_gauge_marker_state;
  decltype(g_barrier) saved_g_barrier;
  decltype(g_bombs) saved_g_bombs;
@@ -278,6 +282,8 @@ struct ApplicationCheckpoint {
   rb_assign(saved_g_spirit_flights,g_spirit_flights);
   rb_assign(saved_g_spirit_rng,g_spirit_rng);
   rb_assign(saved_g_spirit_clock,g_spirit_clock);
+  rb_assign(saved_g_spirit_capacity,g_spirit_capacity);
+  rb_assign(saved_g_spirit_capacity_draw_frame,g_spirit_capacity_draw_frame);
   rb_assign(saved_g_spirit_arrivals,g_spirit_arrivals);
   rb_assign(saved_g_spirit_overflow,g_spirit_overflow);
   rb_assign(saved_g_spirit_enhanced,g_spirit_enhanced);
@@ -317,6 +323,7 @@ struct ApplicationCheckpoint {
   rb_assign(saved_g_charge_pattern,g_charge_pattern);
   rb_assign(saved_g_region_vm,g_region_vm);
   rb_assign(saved_g_gauge_markers,g_gauge_markers);
+  rb_assign(saved_g_gauge_markers_frame,g_gauge_markers_frame);
   rb_assign(saved_g_gauge_particles,g_gauge_particles);
   rb_assign(saved_g_gauge_particles_frame,g_gauge_particles_frame);
   rb_assign(saved_g_gauge_contact_frame,g_gauge_contact_frame);
@@ -324,6 +331,7 @@ struct ApplicationCheckpoint {
   rb_assign(saved_rb_draw_field_hud_hearts,rb_draw_field_hud_hearts);
   rb_assign(saved_g_gauge_warning_active,g_gauge_warning_active);
   rb_assign(saved_g_gauge_warning,g_gauge_warning);
+  rb_assign(saved_g_gauge_background,g_gauge_background);
   rb_assign(saved_g_gauge_marker_state,g_gauge_marker_state);
   rb_assign(saved_g_barrier,g_barrier);
   rb_assign(saved_g_bombs,g_bombs);
@@ -472,6 +480,8 @@ struct ApplicationCheckpoint {
   rb_assign(g_spirit_flights,saved_g_spirit_flights);
   rb_assign(g_spirit_rng,saved_g_spirit_rng);
   rb_assign(g_spirit_clock,saved_g_spirit_clock);
+  rb_assign(g_spirit_capacity,saved_g_spirit_capacity);
+  rb_assign(g_spirit_capacity_draw_frame,saved_g_spirit_capacity_draw_frame);
   rb_assign(g_spirit_arrivals,saved_g_spirit_arrivals);
   rb_assign(g_spirit_overflow,saved_g_spirit_overflow);
   rb_assign(g_spirit_enhanced,saved_g_spirit_enhanced);
@@ -511,6 +521,7 @@ struct ApplicationCheckpoint {
   rb_assign(g_charge_pattern,saved_g_charge_pattern);
   rb_assign(g_region_vm,saved_g_region_vm);
   rb_assign(g_gauge_markers,saved_g_gauge_markers);
+  rb_assign(g_gauge_markers_frame,saved_g_gauge_markers_frame);
   rb_assign(g_gauge_particles,saved_g_gauge_particles);
   rb_assign(g_gauge_particles_frame,saved_g_gauge_particles_frame);
   rb_assign(g_gauge_contact_frame,saved_g_gauge_contact_frame);
@@ -518,6 +529,7 @@ struct ApplicationCheckpoint {
   rb_assign(rb_draw_field_hud_hearts,saved_rb_draw_field_hud_hearts);
   rb_assign(g_gauge_warning_active,saved_g_gauge_warning_active);
   rb_assign(g_gauge_warning,saved_g_gauge_warning);
+  rb_assign(g_gauge_background,saved_g_gauge_background);
   rb_assign(g_gauge_marker_state,saved_g_gauge_marker_state);
   rb_assign(g_barrier,saved_g_barrier);
   rb_assign(g_bombs,saved_g_bombs);

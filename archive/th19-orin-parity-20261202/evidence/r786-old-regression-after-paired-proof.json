@@ -1,0 +1,16 @@
+{
+  "frames": [
+    7817,
+    7818,
+    7819,
+    7820,
+    7821,
+    7822
+  ],
+  "pairs": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\orin-b4-regression-r786-after-20261203\\pairs.json",
+  "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r768-20261201\\th19-web-7hl4th",
+  "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-b4-seed1810621166-first7820-r430-20261202\\native\\present-lu6t9pns",
+  "visualInspectionPending": true,
+  "prefixProof": "r768-dual-prefix-proof.json",
+  "full36000Proof": "r774-followup-proof.json"
+}

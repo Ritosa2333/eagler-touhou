@@ -1,0 +1,21 @@
+{
+  "wasmSha256": "dc67887a63413616d05ae482a53f2c75711e83ae565988dfb7a7c46c169af670",
+  "through": 8578,
+  "primary": null,
+  "secondary": null,
+  "cpu": null,
+  "position": null,
+  "roundClock": null,
+  "rollback": {
+    "frames": [
+      8557,
+      8558
+    ],
+    "differences": [],
+    "image": true
+  },
+  "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r186-20261201\\th19-web-OrUAGz",
+  "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-gauge-text-r186-20261202\\native\\present-sg_qy0lh",
+  "screenshots": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\orin-r186-gauge-final-20261202",
+  "visualInspectionPending": true
+}

@@ -1,0 +1,40 @@
+{
+  "seed": 37136280,
+  "wasmSha256": "f48f1502d9c2637286c49889fe7c81db8107f8171503ddb30154a5e0fca0e962",
+  "through": 17700,
+  "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r635-20261201\\th19-web-2BRy0R",
+  "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261202-b6\\native-37136280\\present-bgat4ulm",
+  "checks": {
+    "coverage": true,
+    "primary": true,
+    "cpu": true,
+    "position": true,
+    "roundClock": true,
+    "bullets": true,
+    "build": true,
+    "sourceUnchanged": true,
+    "noBrowserFailure": true,
+    "naturalRounds": true,
+    "rollbackState": true,
+    "rollbackImage": true
+  },
+  "targetAccepted": true,
+  "primary": null,
+  "secondary": {
+    "frame": 16557,
+    "web": 512400277,
+    "original": 165352936
+  },
+  "cpu": null,
+  "position": null,
+  "bulletAudit": {
+    "framesCompared": 17700,
+    "strictDifferentFrames": 0,
+    "overToleranceFrames": 0,
+    "firstOverTolerance": null,
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 0.0,
+    "overToleranceFrameNumbers": []
+  },
+  "scope": "Targeted regression only; remaining third/fifth B6 failures, current-build31 regression/visuals and entirely fresh five first-attempt passes still required."
+}

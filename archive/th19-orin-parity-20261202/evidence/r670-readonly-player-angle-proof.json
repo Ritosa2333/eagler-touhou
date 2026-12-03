@@ -1,0 +1,16 @@
+{
+  "readOnly": true,
+  "processAccessMask": "0x10 PROCESS_VM_READ only",
+  "pid": 4872,
+  "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fifth-cpu-r671-20261203\\angle-attempt-1\\native\\present-e33qifn6",
+  "file": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fifth-cpu-r671-20261203\\readonly-angle-r670-pid4872.jsonl",
+  "fileSha256": "6e34ca5869c8f0ba7ff611d9dc68b5a96f586b258889943323a846d5fead4dc0",
+  "targetSegment": 1,
+  "targetLocalFrames": [
+    1695,
+    1775
+  ],
+  "samples": 46,
+  "atomicFrameSnapshot": false,
+  "acceptance": "Diagnostic samples only; require matching r606 native baseline proof, stable angle across frames and frameBefore==frameAfter before using for a product correction."
+}

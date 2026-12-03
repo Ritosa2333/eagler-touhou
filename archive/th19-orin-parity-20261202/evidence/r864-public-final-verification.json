@@ -1,0 +1,16 @@
+{
+  "serverPid": 13996,
+  "httpStatus": 200,
+  "flags": {
+    "stage": "猫燐验收通过：旧41/41；全新B9首跑玩法5/5 · 5/5通过",
+    "wasmSha256": "f61efdacc4e50dab0438fcc2c52e981491aeb9fb82be417ba338d670325445cf",
+    "oneShotFreshBatch": true,
+    "sourceChangeDuringBatch": false,
+    "strictPassCount": 0,
+    "reviewedMinorCount": 5,
+    "completedSeeds": 5,
+    "totalSeeds": 5,
+    "passedSeeds": 5
+  },
+  "source": "Live public endpoint; current batch fields, not legacy template"
+}

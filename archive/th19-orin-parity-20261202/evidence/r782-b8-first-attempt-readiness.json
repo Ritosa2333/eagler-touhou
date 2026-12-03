@@ -1,0 +1,87 @@
+{
+  "checks": {
+    "fivePairs": true,
+    "uniqueAllTenSeeds": true,
+    "excludedPriorPlanSeeds": true,
+    "fiveNativeCovered": true,
+    "neverWebCaptured": true,
+    "nativeOnlyPlan": true,
+    "allOriginalIdentitiesExact": true
+  },
+  "newSeeds": [
+    [
+      1395610527,
+      1201002092
+    ],
+    [
+      410735409,
+      431281356
+    ],
+    [
+      2010847072,
+      206816789
+    ],
+    [
+      167420307,
+      416150984
+    ],
+    [
+      1575977288,
+      2000361282
+    ]
+  ],
+  "nativePlanSha256": "1e4047903e3c013dc238817684c33f40f529fa135380ccd2a6cb19cffd6d4dd9",
+  "originalIdentityChecks": [
+    {
+      "seed": 1395610527,
+      "checks": {
+        "observer": true,
+        "exe": true,
+        "driver": true,
+        "fixture": true,
+        "covered": true
+      }
+    },
+    {
+      "seed": 410735409,
+      "checks": {
+        "observer": true,
+        "exe": true,
+        "driver": true,
+        "fixture": true,
+        "covered": true
+      }
+    },
+    {
+      "seed": 2010847072,
+      "checks": {
+        "observer": true,
+        "exe": true,
+        "driver": true,
+        "fixture": true,
+        "covered": true
+      }
+    },
+    {
+      "seed": 167420307,
+      "checks": {
+        "observer": true,
+        "exe": true,
+        "driver": true,
+        "fixture": true,
+        "covered": true
+      }
+    },
+    {
+      "seed": 1575977288,
+      "checks": {
+        "observer": true,
+        "exe": true,
+        "driver": true,
+        "fixture": true,
+        "covered": true
+      }
+    }
+  ],
+  "scope": "Native-only prepared freshB8. All36 current-build original-reference gate passed; no web seed has run before this frozen first attempt."
+}

@@ -1,0 +1,38 @@
+--- b546/sdl/Application.cpp
++++ f61e/sdl/Application.cpp
+@@ -7195,7 +7195,9 @@
+ bool held=g_charge[side].held;int level=g_charge[side].level();g_charge[side].charge_speed_percent=th19::ownsCard(player_cards(side),9)?125:100;// Nazrin and Orin can charge again while the released C2 field expands.
+ const auto& releasedArea=g_attacks[side].charge_area;
+ const bool areaBlocksCharge=releasedArea.frame>=0&&!(g_vs_mode&&(releasedArea.character==5||releasedArea.character==7));
++const int previousCooldown=g_charge[side].cooldown;
+ g_charge[side].tick(down,g_attacks[side].charge_attack.busy_for_charge(g_vs_mode)||areaBlocksCharge,g_vs_mode);
++if(g_charge[side].cooldown<previousCooldown)g_charge[side].cooldown_advanced_frame=g_frame;
+                 if(g_charge[side].held&&!held)play_sfx(84);
+                 if(g_charge[side].level()>level)play_sfx(g_charge[side].level()==4?88:86);
+                 if(!g_charge[side].held&&held){stop_sfx(84);stop_sfx(88);if(g_charge[side].last_release>=1){
+@@ -8060,6 +8062,15 @@
+                 std::abs(enemy.previous_x-sx)<.001f&&std::abs(enemy.previous_y-sy)<.001f;
+         });
+         if(birthContact){
++            // Native constructor contact precedes ChargeInf's Playing gate
++            // (4e7a1a). Our deferred contact can follow the meter pass; restore
++            // only a negative cooldown already advanced on this exact tick.
++            auto& gauge=g_charge[side];
++            if(gauge.cooldown_advanced_frame==g_frame){
++                ++gauge.cooldown;
++                gauge.cooldown_advanced_frame=-1;
++                if(th19::traceOpeningRng)std::printf("ENEMYDBG {\"event\":\"birth-contact-cooldown-restore\",\"side\":%d,\"cooldown\":%d}\n",side,gauge.cooldown);
++            }
+             g_gauge_particles[side]={};
+             g_gauge_repel_frame[side]=g_frame;
+             // The synchronous EX contact finishes AuraInf before the next CPU
+--- b546/game/ChargeGauge.hpp
++++ f61e/game/ChargeGauge.hpp
+@@ -11,6 +11,7 @@
+     i32 energy=500, charge=0, ex_level=0, boss_level=0, last_release=0;
+     bool held=false,cooling_this_tick=false,input_primed=false;
+     int cooldown=0,charge_speed_percent=100,held_frames=0;
++    int cooldown_advanced_frame=-1;
+     float move_speed=4.5f, slow_speed=2.f;
+     float diagonal_speed=3.1819805f, slow_diagonal_speed=1.4142136f;
+     // 0x42fce0 adds movement in fixed-point units of 1/128 pixel.

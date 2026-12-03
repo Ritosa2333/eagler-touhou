@@ -1,0 +1,7 @@
+{
+  "retiredAt": "2026-12-02T17:41:31.012456+00:00",
+  "pid": 10924,
+  "task": "finish-current18321-pairs-r576.py",
+  "reason": "Waited for B6 acceptance; B6 has three substantive failures, so that prerequisite cannot become true. Replaced by current failure diagnostics. Final-build18321 after pairs remain required after repair and fresh batch success.",
+  "rawCaptureDeleted": false
+}

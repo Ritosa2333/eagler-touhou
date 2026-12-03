@@ -1,0 +1,8 @@
+{
+  "nativeBaselineAllChecks": true,
+  "sameNativeCapture": true,
+  "readOnlyAccess": true,
+  "samplerProof": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-tools-20261201\\r648-readonly-player-angle-proof.json",
+  "nativeBaselineProof": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-tools-20261201\\r650-angle-native-baseline-proof.json",
+  "scope": "Binding only; filter stable same-frame snapshots and compare actual angle/geometry before product math correction."
+}

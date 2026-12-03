@@ -1,0 +1,22 @@
+{
+  "wasmSha256": "eb92aaf1e908b66b8f89815b14f3bd56ea89d56607178bdf8db940f024028718",
+  "frameRollback": {
+    "frames": [
+      12270,
+      12273
+    ],
+    "differences": [],
+    "image": true
+  },
+  "primary": null,
+  "cpu": null,
+  "position": null,
+  "capturedThrough": 12610,
+  "nativeHP12272": 475,
+  "webHP12272": 475,
+  "nativeHP12558BeforeContact": 8,
+  "webHP12558BeforeContact": 8,
+  "firstPrimaryDifferenceBeforeRepair": 12558,
+  "browserErrors": [],
+  "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r243-20261201\\th19-web-S6AIpL\\report.json"
+}

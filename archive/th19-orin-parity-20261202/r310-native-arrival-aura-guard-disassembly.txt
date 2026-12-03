@@ -1,0 +1,85 @@
+509030 push ebp
+509031 mov ebp, esp
+509033 push ecx
+509034 push ebx
+509035 push esi
+509036 mov esi, ecx
+509038 push edi
+509039 mov ecx, dword ptr [esi + 0x5170]
+50903f test ecx, 0x4000000
+509045 jne 0x50928b
+50904b mov eax, ecx
+50904d or eax, 0x4000000
+509052 mov dword ptr [esi + 0x5170], eax
+509058 test ecx, 0x700000
+50905e je 0x509108
+509064 test ecx, 0x80000
+50906a jne 0x50923d
+509070 movss xmm0, dword ptr [esi + 0x120]
+509078 lea ebx, [esi + 0x48]
+50907b divss xmm0, dword ptr [0x5aa280]
+509083 mov eax, dword ptr [esi + 0x563c]
+509089 mov eax, dword ptr [eax + 0x18]
+50908c cmp dword ptr [eax + 0x18], 0
+509090 lea edi, [eax + 0x8c]
+509096 movss dword ptr [ebp - 4], xmm0
+50909b jg 0x5090bb
+50909d mov ecx, dword ptr [edi]
+50909f test ecx, ecx
+5090a1 je 0x50923d
+5090a7 mov eax, dword ptr [ecx]
+5090a9 mov eax, dword ptr [eax + 0x24]
+5090ac call eax
+5090ae test al, al
+5090b0 je 0x50923d
+5090b6 movss xmm0, dword ptr [ebp - 4]
+5090bb mov ecx, dword ptr [edi]
+5090bd push ecx
+5090be movss dword ptr [esp], xmm0
+5090c3 push ebx
+5090c4 mov eax, dword ptr [ecx]
+5090c6 call dword ptr [eax + 0x1c]
+5090c9 test eax, eax
+5090cb je 0x50923d
+5090d1 lea edi, [esi + 0x51d0]
+5090d7 test edi, edi
+5090d9 je 0x50923d
+5090df push 0
+5090e1 lea ecx, [esi + 0x2cc]
+5090e7 call 0x402650
+5090ec mov ecx, dword ptr [esi + 0x55c8]
+5090f2 call 0x40f2f0
+5090f7 mov ecx, dword ptr [esi + 0x55c8]
+5090fd call 0x40f220
+509102 push edi
+509103 jmp 0x5091e8
+509108 test byte ptr [esi + 0x516c], 0x20
+50910f jne 0x50921f
+509115 movss xmm0, dword ptr [esi + 0x120]
+50911d lea ebx, [esi + 0x48]
+509120 divss xmm0, dword ptr [0x5aa280]
+509128 mov eax, dword ptr [esi + 0x563c]
+50912e mov eax, dword ptr [eax + 0x18]
+509131 cmp dword ptr [eax + 0x18], 0
+509135 lea edi, [eax + 0x8c]
+50913b movss dword ptr [ebp - 4], xmm0
+509140 jg 0x50915c
+509142 mov ecx, dword ptr [edi]
+509144 test ecx, ecx
+509146 je 0x509153
+509148 mov eax, dword ptr [ecx]
+50914a mov eax, dword ptr [eax + 0x24]
+50914d call eax
+50914f test al, al
+509151 jne 0x509157
+509153 xor eax, eax
+509155 jmp 0x50916a
+509157 movss xmm0, dword ptr [ebp - 4]
+50915c mov ecx, dword ptr [edi]
+50915e push ecx
+50915f movss dword ptr [esp], xmm0
+509164 push ebx
+509165 mov eax, dword ptr [ecx]
+509167 call dword ptr [eax + 0x1c]
+50916a test eax, eax
+50916c jle 0x509193

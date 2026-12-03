@@ -1,0 +1,22 @@
+{
+  "nativeNextCpuGauge": [
+    2500,
+    0,
+    500,
+    1000,
+    1700,
+    2500
+  ],
+  "oldWebNextCpuGauge": [
+    2500,
+    2500,
+    500,
+    1000,
+    1700,
+    2500
+  ],
+  "nativeExtraPrimaryCaller": "0x4fa716",
+  "cause": "Synchronous Orin EX birth contact must publish birth origin and finish logical charge reset before next CPU visit.",
+  "change": "Publish existing birth marker before contact; reset logical charge in recognized synchronous birth contact, preserve charged-contact marker.",
+  "validationPending": true
+}

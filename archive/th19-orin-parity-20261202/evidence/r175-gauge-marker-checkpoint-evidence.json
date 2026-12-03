@@ -1,0 +1,37 @@
+{
+  "beforeRevision": "r174",
+  "rollbackWindow": [
+    8562,
+    8568
+  ],
+  "rawRollback": {
+    "differences": [],
+    "image": false
+  },
+  "pixelDifferenceBBox": [
+    786,
+    871,
+    951,
+    954
+  ],
+  "differentPixels": 4649,
+  "cause": "Gauge marker once-per-g_frame guard omitted from ApplicationCheckpoint. Early player callback uses preceding g_frame; restored first early visit runs spuriously, then frame() increments g_frame and visits markers again. Original baseline first early visit is suppressed by saved guard.",
+  "traceExample": {
+    "registration": 71,
+    "baselineFrame8568PreTime": 4,
+    "replayedFrame8568PreTime": 5
+  },
+  "fix": "Save and restore g_gauge_markers_frame alongside g_gauge_markers; common ApplicationCheckpoint serves ordinary/MP native-adapter.",
+  "afterVerified": true,
+  "afterRevision": "r175",
+  "wasmSha256": "ad477f52b9adabe96c334a5792998c9d43693e28be3e11baadd308e034c81efc",
+  "afterRollback": {
+    "frames": [
+      8562,
+      8568
+    ],
+    "differences": [],
+    "image": true
+  },
+  "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r175-20261201\\th19-web-bkuQCt\\report.json"
+}

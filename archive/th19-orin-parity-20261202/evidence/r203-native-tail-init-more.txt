@@ -1,0 +1,105 @@
+54af60 mulss xmm2, dword ptr [0x5aa280]
+54af68 xor ecx, ecx
+54af6a nop word ptr [eax + eax]
+54af70 mov eax, ecx
+54af72 movaps xmm0, xmm2
+54af75 inc ecx
+54af76 addss xmm1, xmm0
+54af7a cmp eax, 0x20
+54af7d jg 0x54af84
+54af7f comiss xmm3, xmm1
+54af82 ja 0x54af70
+54af84 movss xmm0, dword ptr [esp + 0xc]
+54af8a movss dword ptr [edi + 0x24], xmm1
+54af8f movss dword ptr [edi + 0x2c], xmm0
+54af94 mov dword ptr [edi + 0x30], 0x41e00000
+54af9b mov eax, dword ptr [esi + 0xac]
+54afa1 mov dword ptr [edi + 0x98], eax
+54afa7 xor eax, eax
+54afa9 cmp dword ptr [esi + 0x1c], 0x82
+54afb0 pop edi
+54afb1 setge al
+54afb4 pop esi
+54afb5 mov esp, ebp
+54afb7 pop ebp
+54afb8 ret 
+54afb9 int3 
+54afba int3 
+54afbb int3 
+54afbc int3 
+54afbd int3 
+54afbe int3 
+54afbf int3 
+54afc0 movss xmm0, dword ptr [0x5aa4c8]
+54afc8 mov edx, ecx
+54afca movss xmm2, dword ptr [0x5aa2bc]
+54afd2 movss xmm3, dword ptr [0x5aa280]
+54afda mov eax, dword ptr [edx + 0x124]
+54afe0 and dword ptr [edx + 0x40], 0xfffffffe
+54afe4 mov byte ptr [edx + 0x114], 1
+54afeb mov eax, dword ptr [eax + 4]
+54afee comiss xmm0, dword ptr [eax + 0x20f4]
+54aff5 jbe 0x54b01c
+54aff7 movss xmm1, dword ptr [0x5aa4d4]
+54afff movaps xmm0, xmm2
+54b002 divss xmm0, dword ptr [0x5aa3d4]
+54b00a divss xmm1, xmm3
+54b00e mulss xmm0, dword ptr [0x5aa2e8]
+54b016 subss xmm1, xmm0
+54b01a jmp 0x54b059
+54b01c movss xmm0, dword ptr [eax + 0x20f4]
+54b024 comiss xmm0, dword ptr [0x5aa1ec]
+54b02b jbe 0x54b04d
+54b02d movaps xmm1, xmm2
+54b030 movaps xmm0, xmm2
+54b033 divss xmm1, dword ptr [0x5aa3d4]
+54b03b divss xmm0, xmm3
+54b03f mulss xmm1, dword ptr [0x5aa2e8]
+54b047 subss xmm1, xmm0
+54b04b jmp 0x54b059
+54b04d movss xmm1, dword ptr [0x5aa4d4]
+54b055 divss xmm1, xmm3
+54b059 comiss xmm1, xmm2
+54b05c jbe 0x54b082
+54b05e movaps xmm0, xmm2
+54b061 xor ecx, ecx
+54b063 mulss xmm0, xmm3
+54b067 mov eax, ecx
+54b069 subss xmm1, xmm0
+54b06d inc ecx
+54b06e cmp eax, 0x20
+54b071 jg 0x54b0a9
+54b073 comiss xmm1, xmm2
+54b076 ja 0x54b067
+54b078 movss dword ptr [edx + 0x70], xmm1
+54b07d xor eax, eax
+54b07f ret 4
+54b082 movss xmm4, dword ptr [0x5aa4d4]
+54b08a comiss xmm4, xmm1
+54b08d jbe 0x54b0a9
+54b08f xor ecx, ecx
+54b091 mulss xmm2, xmm3
+54b095 mov eax, ecx
+54b097 movaps xmm0, xmm2
+54b09a inc ecx
+54b09b addss xmm1, xmm0
+54b09f cmp eax, 0x20
+54b0a2 jg 0x54b0a9
+54b0a4 comiss xmm4, xmm1
+54b0a7 ja 0x54b095
+54b0a9 movss dword ptr [edx + 0x70], xmm1
+54b0ae xor eax, eax
+54b0b0 ret 4
+54b0b3 int3 
+54b0b4 int3 
+54b0b5 int3 
+54b0b6 int3 
+54b0b7 int3 
+54b0b8 int3 
+54b0b9 int3 
+54b0ba int3 
+54b0bb int3 
+54b0bc int3 
+54b0bd int3 
+54b0be int3 
+54b0bf int3 

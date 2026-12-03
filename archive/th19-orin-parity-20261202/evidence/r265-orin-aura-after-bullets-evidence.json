@@ -1,0 +1,22 @@
+{
+  "nativeOrder": "Bullet update at0x4f55d8 precedes enemy/CPU Aura query at0x4f9d96 ->0x509030. Keep previous registered Aura for bullet movement, clear late Repelled contact query after projectile pass.",
+  "defaultRegressionEvidence": {
+    "cpuFirst": 14446,
+    "enemyHazards": "positions, radii and speeds match through14446",
+    "differentBulletObjects": 10,
+    "exampleNative": [
+      -25.061607360839844,
+      194.25807189941406
+    ],
+    "exampleWeb": [
+      -25.7961178,
+      193.523544
+    ],
+    "velocity": 2.0774998664855957,
+    "difference": "half of diagonal speed; one missing Aura slow step"
+  },
+  "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-default-first14446-r263-20261202\\native\\present-7seumprb",
+  "webBefore": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r264-20261201\\th19-web-jLksPI",
+  "historicalSnapshot": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-default-r266-20261201\\source-snapshot",
+  "status": "Moved stop after bullet updates and before enemy/CPU callbacks; validation pending"
+}

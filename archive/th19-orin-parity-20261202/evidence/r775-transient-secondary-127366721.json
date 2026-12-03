@@ -1,0 +1,89 @@
+{
+  "seed": 127366721,
+  "wasmSha256": "b546d925e22bfa02bf0f50754722907f466547f65cdfb81ec3915d2b2fedaccf",
+  "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r775-regression-20261203\\th19-web-DHw6fv\\report.json",
+  "checks": {
+    "completeCoverage": true,
+    "primaryExact": true,
+    "controlsExact": true,
+    "positionsExact": true,
+    "roundClockExact": true,
+    "bulletsWithinToleranceThroughout": false,
+    "eachWindowRecoversWithinSameRound": true,
+    "roundBoundaryAndPreviousRngExact": true,
+    "finalRngExact": true,
+    "noBrowserErrors": true,
+    "buildIdentity": true
+  },
+  "windows": [
+    [
+      3987,
+      3987
+    ],
+    [
+      20041,
+      20078
+    ],
+    [
+      20080,
+      20093
+    ],
+    [
+      20095,
+      20095
+    ],
+    [
+      20097,
+      20131
+    ],
+    [
+      20134,
+      20146
+    ],
+    [
+      20153,
+      20153
+    ],
+    [
+      20544,
+      20550
+    ],
+    [
+      24300,
+      24302
+    ],
+    [
+      24304,
+      24314
+    ],
+    [
+      24320,
+      24327
+    ],
+    [
+      24329,
+      24329
+    ],
+    [
+      24337,
+      24337
+    ],
+    [
+      24444,
+      24446
+    ],
+    [
+      24453,
+      24468
+    ],
+    [
+      24470,
+      24473
+    ]
+  ],
+  "roundChanges": [
+    20859
+  ],
+  "acceptedAsNonSubstantive": false,
+  "scope": "Only transient secondary-animation RNG differences; full gameplay and boundary random state verified; strict results retained. No state or wave replacement."
+}

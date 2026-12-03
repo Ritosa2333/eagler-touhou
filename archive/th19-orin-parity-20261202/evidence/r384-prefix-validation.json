@@ -1,0 +1,49 @@
+{
+  "result": {
+    "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-b3-seed210554101-first6871-r362-20261202\\native\\present-j7x55bbo",
+    "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r384-20261201\\th19-web-ZBX1t2",
+    "primary": null,
+    "secondary": {
+      "frame": 6198,
+      "web": 327537338,
+      "original": 457580061
+    },
+    "cpu": null,
+    "position": null,
+    "through": 6885
+  },
+  "wasmSha256": "65794b7dc2ef03f9cb565e3d2065027af8ae30ed8e6256a30539a9be8995b7ef",
+  "rollback": {
+    "frames": [
+      6870,
+      6871
+    ],
+    "differences": [],
+    "image": true
+  },
+  "bulletAudit": {
+    "framesCompared": 6885,
+    "strictDifferentFrames": 0,
+    "overToleranceFrames": 0,
+    "firstOverTolerance": null,
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 0.0,
+    "overToleranceFrameNumbers": []
+  },
+  "pairedImages": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\orin-b3-third6871-r384-after-20261202",
+  "visualInspectionPending": false,
+  "scope": "6885-frame prefix only; full old16 regression and fresh five remain required",
+  "inspectedFrames": [
+    6871
+  ],
+  "imageHashes": {
+    "frame-6868.png": "119da40e125d2702042e40eb47457c011a56c3744f919fad2bec3df562f8bf75",
+    "frame-6869.png": "685629e1343890615ad3051c9e1f32083da65c398ed69b47644366f68776ccfe",
+    "frame-6870.png": "41556a6f37e0013b81ddcac3821dfc553c08c80a0b134df1331b8058491b75e8",
+    "frame-6871.png": "e55c9430204aea14b839d2297e66a64ef500fcddad42d17398d3a3ab3b0224d3",
+    "frame-6872.png": "8101e6b7490fcf36c33c5587ae68f382d72ca22d04670b49af340b0cb7985fc2",
+    "frame-6873.png": "d7697e896ed2d99e6a65869fea66d87b554c40fcbdbdde8360ae207d5bb847cc",
+    "frame-6875.png": "6149b6c55e711d2d55bc1ac0ccdfed94d60d6d012c748cd70a9de7918f8d3351",
+    "frame-6876.png": "ddf8189ae7a9d0622d32cf4149129d94d7afcbe55b23ad092601ec4d18326f00"
+  }
+}

@@ -1,0 +1,394 @@
+{
+  "atomicSnapshotCount": 2,
+  "comparisons": [
+    {
+      "frame": 8558,
+      "side": 0,
+      "script": 12,
+      "nativeCharge": 0.0,
+      "webCharge": 0,
+      "primaryScaleDelta": 0.0,
+      "colorEqual": true,
+      "positionDelta": 0.0,
+      "webSecondary": [
+        1,
+        1
+      ],
+      "nativePublishedSecondary": [
+        1.0,
+        1.0
+      ],
+      "nativeStagedSecondary": [
+        1.0,
+        1.0
+      ],
+      "publishedDelta": 0.0,
+      "stagedDelta": 0.0
+    },
+    {
+      "frame": 8558,
+      "side": 0,
+      "script": 10,
+      "nativeCharge": 0.0,
+      "webCharge": 0,
+      "primaryScaleDelta": 0.0,
+      "colorEqual": true,
+      "positionDelta": 0.0,
+      "webSecondary": [
+        1.39999998,
+        1.39999998
+      ],
+      "nativePublishedSecondary": [
+        1.399999976158142,
+        1.399999976158142
+      ],
+      "nativeStagedSecondary": [
+        1.399999976158142,
+        1.399999976158142
+      ],
+      "publishedDelta": 3.8418579428878274e-09,
+      "stagedDelta": 3.8418579428878274e-09
+    },
+    {
+      "frame": 8558,
+      "side": 0,
+      "script": 8,
+      "nativeCharge": 0.0,
+      "webCharge": 0,
+      "primaryScaleDelta": 0.0,
+      "colorEqual": true,
+      "positionDelta": 0.0,
+      "webSecondary": [
+        1.39999998,
+        1.39999998
+      ],
+      "nativePublishedSecondary": [
+        1.399999976158142,
+        1.399999976158142
+      ],
+      "nativeStagedSecondary": [
+        1.399999976158142,
+        1.399999976158142
+      ],
+      "publishedDelta": 3.8418579428878274e-09,
+      "stagedDelta": 3.8418579428878274e-09
+    },
+    {
+      "frame": 8558,
+      "side": 0,
+      "script": 6,
+      "nativeCharge": 0.0,
+      "webCharge": 0,
+      "primaryScaleDelta": 0.0,
+      "colorEqual": true,
+      "positionDelta": 0.0,
+      "webSecondary": [
+        1.39999998,
+        1.39999998
+      ],
+      "nativePublishedSecondary": [
+        1.399999976158142,
+        1.399999976158142
+      ],
+      "nativeStagedSecondary": [
+        1.399999976158142,
+        1.399999976158142
+      ],
+      "publishedDelta": 3.8418579428878274e-09,
+      "stagedDelta": 3.8418579428878274e-09
+    },
+    {
+      "frame": 8558,
+      "side": 0,
+      "script": 11,
+      "nativeCharge": 0.0,
+      "webCharge": 0,
+      "primaryScaleDelta": 1.9767770753631453e-11,
+      "colorEqual": true,
+      "positionDelta": 0.0,
+      "webSecondary": [
+        0.200000003,
+        0.200000003
+      ],
+      "nativePublishedSecondary": [
+        0.20000000298023224,
+        0.20000000298023224
+      ],
+      "nativeStagedSecondary": [
+        0.20000000298023224,
+        0.20000000298023224
+      ],
+      "publishedDelta": 1.9767770753631453e-11,
+      "stagedDelta": 1.9767770753631453e-11
+    },
+    {
+      "frame": 8558,
+      "side": 0,
+      "script": 9,
+      "nativeCharge": 0.0,
+      "webCharge": 0,
+      "primaryScaleDelta": 1.9767770753631453e-11,
+      "colorEqual": true,
+      "positionDelta": 0.0,
+      "webSecondary": [
+        0.200000003,
+        0.200000003
+      ],
+      "nativePublishedSecondary": [
+        0.20000000298023224,
+        0.20000000298023224
+      ],
+      "nativeStagedSecondary": [
+        0.20000000298023224,
+        0.20000000298023224
+      ],
+      "publishedDelta": 1.9767770753631453e-11,
+      "stagedDelta": 1.9767770753631453e-11
+    },
+    {
+      "frame": 8558,
+      "side": 0,
+      "script": 7,
+      "nativeCharge": 0.0,
+      "webCharge": 0,
+      "primaryScaleDelta": 1.9767770753631453e-11,
+      "colorEqual": true,
+      "positionDelta": 0.0,
+      "webSecondary": [
+        0.200000003,
+        0.200000003
+      ],
+      "nativePublishedSecondary": [
+        0.20000000298023224,
+        0.20000000298023224
+      ],
+      "nativeStagedSecondary": [
+        0.20000000298023224,
+        0.20000000298023224
+      ],
+      "publishedDelta": 1.9767770753631453e-11,
+      "stagedDelta": 1.9767770753631453e-11
+    },
+    {
+      "frame": 8558,
+      "side": 0,
+      "script": 5,
+      "nativeCharge": 0.0,
+      "webCharge": 0,
+      "primaryScaleDelta": 1.9767770753631453e-11,
+      "colorEqual": true,
+      "positionDelta": 0.0,
+      "webSecondary": [
+        0.200000003,
+        0.200000003
+      ],
+      "nativePublishedSecondary": [
+        0.20000000298023224,
+        0.20000000298023224
+      ],
+      "nativeStagedSecondary": [
+        0.20000000298023224,
+        0.20000000298023224
+      ],
+      "publishedDelta": 1.9767770753631453e-11,
+      "stagedDelta": 1.9767770753631453e-11
+    },
+    {
+      "frame": 8558,
+      "side": 1,
+      "script": 12,
+      "nativeCharge": 1570.0,
+      "webCharge": 1570,
+      "primaryScaleDelta": 0.0,
+      "colorEqual": true,
+      "positionDelta": 0.0,
+      "webSecondary": [
+        1.39999998,
+        1.39999998
+      ],
+      "nativePublishedSecondary": [
+        1.399999976158142,
+        1.399999976158142
+      ],
+      "nativeStagedSecondary": [
+        1.399999976158142,
+        1.399999976158142
+      ],
+      "publishedDelta": 3.8418579428878274e-09,
+      "stagedDelta": 3.8418579428878274e-09
+    },
+    {
+      "frame": 8558,
+      "side": 1,
+      "script": 10,
+      "nativeCharge": 1570.0,
+      "webCharge": 1570,
+      "primaryScaleDelta": 0.0,
+      "colorEqual": true,
+      "positionDelta": 0.0,
+      "webSecondary": [
+        1.39999998,
+        1.39999998
+      ],
+      "nativePublishedSecondary": [
+        1.399999976158142,
+        1.399999976158142
+      ],
+      "nativeStagedSecondary": [
+        1.399999976158142,
+        1.399999976158142
+      ],
+      "publishedDelta": 3.8418579428878274e-09,
+      "stagedDelta": 3.8418579428878274e-09
+    },
+    {
+      "frame": 8558,
+      "side": 1,
+      "script": 8,
+      "nativeCharge": 1570.0,
+      "webCharge": 1570,
+      "primaryScaleDelta": 0.0,
+      "colorEqual": true,
+      "positionDelta": 0.0,
+      "webSecondary": [
+        37.2000008,
+        37.2000008
+      ],
+      "nativePublishedSecondary": [
+        37.20000076293945,
+        37.20000076293945
+      ],
+      "nativeStagedSecondary": [
+        37.20000076293945,
+        37.20000076293945
+      ],
+      "publishedDelta": 3.7060544855194166e-08,
+      "stagedDelta": 3.7060544855194166e-08
+    },
+    {
+      "frame": 8558,
+      "side": 1,
+      "script": 6,
+      "nativeCharge": 1570.0,
+      "webCharge": 1570,
+      "primaryScaleDelta": 0.0,
+      "colorEqual": true,
+      "positionDelta": 0.0,
+      "webSecondary": [
+        26.3999996,
+        26.3999996
+      ],
+      "nativePublishedSecondary": [
+        26.399999618530273,
+        26.399999618530273
+      ],
+      "nativeStagedSecondary": [
+        26.399999618530273,
+        26.399999618530273
+      ],
+      "publishedDelta": 1.8530272427597083e-08,
+      "stagedDelta": 1.8530272427597083e-08
+    },
+    {
+      "frame": 8558,
+      "side": 1,
+      "script": 11,
+      "nativeCharge": 1570.0,
+      "webCharge": 1570,
+      "primaryScaleDelta": 1.9767770753631453e-11,
+      "colorEqual": true,
+      "positionDelta": 0.0,
+      "webSecondary": [
+        0.200000003,
+        0.200000003
+      ],
+      "nativePublishedSecondary": [
+        0.20000000298023224,
+        0.20000000298023224
+      ],
+      "nativeStagedSecondary": [
+        0.20000000298023224,
+        0.20000000298023224
+      ],
+      "publishedDelta": 1.9767770753631453e-11,
+      "stagedDelta": 1.9767770753631453e-11
+    },
+    {
+      "frame": 8558,
+      "side": 1,
+      "script": 9,
+      "nativeCharge": 1570.0,
+      "webCharge": 1570,
+      "primaryScaleDelta": 1.9767770753631453e-11,
+      "colorEqual": true,
+      "positionDelta": 0.0,
+      "webSecondary": [
+        0.200000003,
+        0.200000003
+      ],
+      "nativePublishedSecondary": [
+        0.20000000298023224,
+        0.20000000298023224
+      ],
+      "nativeStagedSecondary": [
+        0.20000000298023224,
+        0.20000000298023224
+      ],
+      "publishedDelta": 1.9767770753631453e-11,
+      "stagedDelta": 1.9767770753631453e-11
+    },
+    {
+      "frame": 8558,
+      "side": 1,
+      "script": 7,
+      "nativeCharge": 1570.0,
+      "webCharge": 1570,
+      "primaryScaleDelta": 1.1181642278756954e-09,
+      "colorEqual": true,
+      "positionDelta": 0.0,
+      "webSecondary": [
+        8,
+        8
+      ],
+      "nativePublishedSecondary": [
+        8.0,
+        8.0
+      ],
+      "nativeStagedSecondary": [
+        8.0,
+        8.0
+      ],
+      "publishedDelta": 0.0,
+      "stagedDelta": 0.0
+    },
+    {
+      "frame": 8558,
+      "side": 1,
+      "script": 5,
+      "nativeCharge": 1570.0,
+      "webCharge": 1570,
+      "primaryScaleDelta": 9.26513976651222e-10,
+      "colorEqual": true,
+      "positionDelta": 0.0,
+      "webSecondary": [
+        6,
+        6
+      ],
+      "nativePublishedSecondary": [
+        6.0,
+        6.0
+      ],
+      "nativeStagedSecondary": [
+        6.0,
+        6.0
+      ],
+      "publishedDelta": 0.0,
+      "stagedDelta": 0.0
+    }
+  ],
+  "sourceWeb": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r181-20261201\\th19-web-kHe8JD",
+  "sourceNative": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-gauge-memory-r179-atomic-20261202",
+  "allPrimaryEqual": true,
+  "allPublishedSecondaryEqual": true,
+  "allStagedSecondaryEqual": true
+}

@@ -1,0 +1,56 @@
+{
+  "wasmSha256": "3eceb1d468fc67426cf307697a71be287cb5b0708e9ecb696fe6a045a415b68b",
+  "result": {
+    "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-gauge-text-r186-20261202\\native\\present-sg_qy0lh",
+    "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r701-20261201\\th19-web-f5obGG",
+    "primary": null,
+    "secondary": null,
+    "cpu": null,
+    "position": null,
+    "through": 8578
+  },
+  "rollback": {
+    "frames": [
+      8557,
+      8558
+    ],
+    "differences": [],
+    "image": true
+  },
+  "bulletAudit": {
+    "framesCompared": 8578,
+    "strictDifferentFrames": 0,
+    "overToleranceFrames": 0,
+    "firstOverTolerance": null,
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 0.0
+  },
+  "screenshots": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\orin-r701-current-gauge-youki-20261203",
+  "frames": [
+    3444,
+    5853,
+    8562,
+    8568
+  ],
+  "originalVisualContract": "evidence/r186-explicit-visual-validation.json",
+  "unchangedVisualCoreHashes": {
+    "AnmGeometry.hpp": true,
+    "AnmResource.cpp": true,
+    "AnmResource.hpp": true,
+    "AnmVm.cpp": true,
+    "AnmVm.hpp": true,
+    "GraphicsDevice.cpp": true,
+    "GraphicsDevice.hpp": true
+  },
+  "visualInspectionPending": false,
+  "scope": "Current frozen build C4 youki and gauge visual regression; explicit targets remain mandatory; unrelated animation differences separately retained.",
+  "visualRequirementsValidated": true,
+  "inspectedFrames": [
+    3444,
+    5853,
+    8562,
+    8568
+  ],
+  "wholeScenePixelEqualityClaimed": false,
+  "inspectionScope": "All four current3ece original-paired images actually viewed. Original r186 C4 red translucent aura asset/mesh/composition and gauge VM/atlas/rank-label contracts retained; seven render-core hashes unchanged. Gameplay and bullets exact through8578 and real state/image rollback exact; unrelated whole-scene animation differences retained."
+}

@@ -1,0 +1,21 @@
+{
+  "nativeRoutine": "0x54ece5 velocity backstep, birth manager visit; 0x4d4d41 single-precision centi-grid floor",
+  "character": 7,
+  "shot": {
+    "init": 0,
+    "update": 0,
+    "charged": false
+  },
+  "nativeBirthFrame": 12260,
+  "nativeBirthAreaObservedFrame": 12261,
+  "nativeBirthX": -9.27999973,
+  "webBirthXBefore": -9.2734375,
+  "nativeMainHitBossGirlFrame": 12271,
+  "nativeEnemyHealthFirstDifferentFrame": 12272,
+  "nativeHP": 475,
+  "oldWebHP": 500,
+  "targetNativeId": 2013,
+  "targetWebId": 15828,
+  "rngFirstDifferentFrame": 12558,
+  "status": "Patch prepared; verification pending"
+}

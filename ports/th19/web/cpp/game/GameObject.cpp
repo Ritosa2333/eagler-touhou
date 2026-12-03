@@ -255,9 +255,22 @@ bool EclVm::game_object(const EclInstruction& ins){
                     if(e.arrival_motion==Enemy::ArrivalMotion::Hold&&e.age==1){
                         e.x=e.previous_x;e.y=e.previous_y;
                     }
+                    const u32 clearedId=e.id;
                     if(world_->dispatch_enemy_death(e)){
-                        e.status_flags|=0x200;
-                        if(!e.active)e.clear_retirement_frame=world_->battle_frame;
+                        // 0x50cb96 completes the death callback before walking
+                        // the next host. Its ECL random draws interleave with
+                        // each host's scatter reward, not the end of the pass.
+                        world_->finish_enemy_deaths(clearedId);
+                        auto& retired=world_->enemies[i-1];
+                        // 0x50cb9b..0x50cbed deletes all sixteen ANM handles
+                        // after the retained death callback has initialized.
+                        for(int slot=0;slot<16;++slot){
+                            auto& animation=retired.animations[slot];
+                            animation.script=-1;++animation.generation;
+                            world_->initialized_enemy_animations.erase((u64(clearedId)<<4)|u32(slot));
+                        }
+                        retired.status_flags|=0x200;
+                        if(!retired.active)retired.clear_retirement_frame=world_->battle_frame;
                         continue;
                     }
                 }
@@ -288,6 +301,15 @@ bool EclVm::game_object(const EclInstruction& ins){
             std::string name(reinterpret_cast<const char*>(stream()+param_off(2)),size_t(len));
             while(!name.empty()&&name.back()==0)name.pop_back();
             for(auto&e:world_->enemies)if(has_host&&e.id==host_id){e.callbacks[slot]=name;e.phases.entries[slot].timed_out=name;break;}return true;
+        }
+        case 621: { // 0x5041d2: independent 17x17 boss distortion/tint grid.
+            const float radius=param_f32(ins,0);const u32 color=u32(param_i32(ins,1));
+            if(has_host)for(auto& e:world_->enemies)if(e.id==host_id){
+                e.boss_youki_radius=radius;e.boss_youki_color=color;e.boss_youki_clock=0;
+                e.boss_youki_phase_x=e.boss_youki_phase_y=0;
+                e.boss_youki_draw_phase_x=e.boss_youki_draw_phase_y=0;break;
+            }
+            return true;
         }
         case 624: { // 0x501458 -> table 0x5994f8; 1 = Nazrin recoil 0x4fc120.
             const int callback=param_i32(ins,0);
@@ -424,11 +446,18 @@ bool EclVm::game_object(const EclInstruction& ins){
                 if(!constructorScripts&&sid==13&&userFile>=0&&userFile<int(e.animation_files.size())&&
                    e.animation_files[userFile]=="pl06b.anm"&&world_->resolve_animation_scripts)
                     constructorScripts=world_->resolve_animation_scripts(e.animation_files[userFile]);
+                const bool orinBody=e.age>0&&sid==19&&userFile>=0&&userFile<int(e.animation_files.size())&&e.animation_files[userFile]=="pl07b.anm";
+                if(orinBody&&world_->resolve_animation_scripts)
+                    constructorScripts=world_->resolve_animation_scripts(e.animation_files[userFile]);
                 if(world_->reward_mode==2&&constructorScripts){
                     const auto script=constructorScripts->find(sid);
                     if(script!=constructorScripts->end()){
                         AnmVm vm;vm.bind_entry(script->second.stream,script->second.len,constructorScripts);
                         vm.initialize_constructor();
+                        // 0x50a831 reads the replacement body's constructor scale
+                        // before culling, not the preceding body's cached extent.
+                        if(slot==0&&orinBody&&world_->publish_enemy_constructor_bounds)
+                            world_->publish_enemy_constructor_bounds(e,vm,e.animation_files[userFile]);
                         world_->initialized_enemy_animations[(u64(host_id)<<4)|u32(slot)]=std::move(vm);
                     }
                 }

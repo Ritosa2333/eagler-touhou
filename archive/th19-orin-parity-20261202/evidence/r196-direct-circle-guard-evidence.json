@@ -1,0 +1,22 @@
+{
+  "candidate": "r196",
+  "validated": true,
+  "nativeCallChain": "41ca40 ->509030; 50903f rejects +5170 bit04000000 already set by guarded pre-CPU visit",
+  "webPath": "GameWorld::purify_orin called after player update expands C2 circle",
+  "webMissingGuard": "ArrivalMotion::HoldScriptUpdated from guarded pre-CPU visit was ignored in direct C2 scan",
+  "earlierCandidates": "r192 protection timer and r194 age gates in advance_guarded_enemy_scripts did not affect later direct circle scan",
+  "beforeTraceGuard": {
+    "captureFrame": 1759,
+    "enemy": 326,
+    "age": 1,
+    "protection": 1,
+    "oldSkillRadius": 243.708038
+  },
+  "nextValidation": "seed1210072085 through1800 and seed2047386543 through6070",
+  "validationScope": "seed1210072085 secondary1770 eliminated, prefix through1800 exact; full36000 main difference8719 remains independent; default36000 gameplay passes",
+  "wasmSha256": "6d77f13993510370497ac3bd22fea6f916331224ba77da2f62eed9820f973f4f",
+  "native1770Draws": 139,
+  "webBefore1770Draws": 144,
+  "webAfter1770Draws": 139,
+  "fullRegression": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-old-two-r196-regression-20261202\\results.json"
+}

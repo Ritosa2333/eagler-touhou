@@ -314,6 +314,7 @@ function runCapture({captureAttackRanks, roundLoadingTicks, roundStageDelays, di
   const results = [];
   let checkpoint = 0;
   let impactRollback;
+  let rollbackImages;
   for (const frame of frames) {
     window.__parityCaptureFrame = frame;
     const traceRng = frame === 1 || frame === 86 || (frame >= 122 && frame <= 150) ||
@@ -362,7 +363,9 @@ function runCapture({captureAttackRanks, roundLoadingTicks, roundStageDelays, di
         continuousFrame = rollbackWindow[0];
         previousWebState = readState();
       }
+      if (rollbackWindow && traceWindow) c._th19_capture_rng_trace(1);
       advanceToFrame(frame, true, false);
+      if (rollbackWindow && traceWindow) c._th19_capture_rng_trace(2);
       const replayed = readState();
       const differences = row.flatMap((value, index) => value === replayed[index] ? [] :
         [{index, original: value, replayed: replayed[index]}]);
@@ -374,15 +377,17 @@ function runCapture({captureAttackRanks, roundLoadingTicks, roundStageDelays, di
           }
         }
       }
+      const replayImage = win.__th19ParityImage();
       impactRollback = {
         differences,
-        image: image === win.__th19ParityImage(),
+        image: image === replayImage,
       };
+      rollbackImages = {original: image, replayed: replayImage};
       checkpoint = 0;
     }
   }
   if (checkpoint) c._th19_capture_checkpoint(0);
-  return {results, impactRollback};
+  return {results, impactRollback, rollbackImages};
 }
 
 function testMenu() {
@@ -557,7 +562,7 @@ try {
   const root = fileURLToPath(new URL("../../", import.meta.url));
   server = startServer({routes:[{prefix:"/runtime/",directory:runtime},{prefix:"/",directory:root}],host:"127.0.0.1",port});
   await once(server, "listening");
-  const {results: seeded, impactRollback} = await inGame(runCapture, {
+  const {results: seeded, impactRollback, rollbackImages} = await inGame(runCapture, {
     captureAttackRanks: process.env.TH19_CAPTURE_ATTACK_RANKS === "1",
     roundLoadingTicks, roundStageDelays, diagnosticRoundSeed, fixture, seed: nativeRng[0], otherSeed: nativeRng[2], frames, traceWindow, cpuTraceWindow, continuous,
     bulletFrames, stopOnRngDifference, primaryRngOnly: stopOnPrimaryRngDifference,
@@ -578,6 +583,11 @@ try {
   report.capturedThrough = seeded.at(-1)?.frame ?? null;
   report.stoppedOnRngDifference = stopOnRngDifference && report.capturedThrough < frames.at(-1);
   for (const {frame, png} of seeded) if (png) await saveImage(`web-step-${frame}`, png);
+  if (rollbackImages) {
+    await saveImage("rollback-original", rollbackImages.original);
+    await saveImage("rollback-replayed", rollbackImages.replayed);
+    report.rollbackImages = ["rollback-original.png", "rollback-replayed.png"];
+  }
   report.samples = seeded.map(({png, bulletPositions, ...state}) => ({...state,
     originalRng: [nativeFrames.get(state.frame).rng[0], nativeFrames.get(state.frame).rng[2]],
     originalPositionBits: nativeFrames.get(state.frame).playerPositionBits,

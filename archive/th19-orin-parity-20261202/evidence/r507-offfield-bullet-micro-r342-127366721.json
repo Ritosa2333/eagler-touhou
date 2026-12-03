@@ -1,0 +1,228 @@
+{
+  "seed": 127366721,
+  "wasmSha256": "7ac506d2c5a00775d472992c44bbe5d40a5af78ba0bad7eb5ea321ac067d230c",
+  "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentyone-r507-regression-20261202\\th19-web-9uNNl1\\report.json",
+  "rawBulletAudit": {
+    "framesCompared": 35999,
+    "strictDifferentFrames": 193,
+    "overToleranceFrames": 6,
+    "firstOverTolerance": {
+      "frame": 13989,
+      "side": 0,
+      "nativeCount": 19,
+      "webCount": 18
+    },
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 0.010009765625,
+    "overToleranceFrameNumbers": [
+      13989,
+      13990,
+      13991,
+      13992,
+      13993,
+      13994
+    ]
+  },
+  "checks": {
+    "complete36000": true,
+    "primaryExact": true,
+    "controlsExact": true,
+    "positionsExact": true,
+    "roundClockExact": true,
+    "noBrowserErrors": true,
+    "allBulletErrorsAccountedFor": true,
+    "oneShortContiguousWindow": true,
+    "immediateRecoveryBeforeAndAfter": true,
+    "oneExtraSmallBulletPerFrame": true,
+    "oneSideOnly": true,
+    "pointsOutsideFieldWith64Margin": true,
+    "farFromOwnPlayer": true,
+    "secondaryRecoversWithinSameRound": true,
+    "rngExactAtRoundBoundaryAndPreviousFrame": true,
+    "finalRngExact": true,
+    "buildMatches": true,
+    "nativeTraceIdentity": true
+  },
+  "observations": [
+    {
+      "frame": 13989,
+      "side": 0,
+      "nativeOnly": 1,
+      "webOnly": 0,
+      "points": [
+        {
+          "source": "native",
+          "kind": 1,
+          "color": 6,
+          "position": [
+            -222.12161254882812,
+            23.8823299407959
+          ],
+          "playerDistance": 481.5639537860457
+        }
+      ]
+    },
+    {
+      "frame": 13990,
+      "side": 0,
+      "nativeOnly": 1,
+      "webOnly": 0,
+      "points": [
+        {
+          "source": "native",
+          "kind": 1,
+          "color": 6,
+          "position": [
+            -220.95254516601562,
+            27.27245330810547
+          ],
+          "playerDistance": 481.1961393888751
+        }
+      ]
+    },
+    {
+      "frame": 13991,
+      "side": 0,
+      "nativeOnly": 1,
+      "webOnly": 0,
+      "points": [
+        {
+          "source": "native",
+          "kind": 1,
+          "color": 6,
+          "position": [
+            -219.78347778320312,
+            30.66257667541504
+          ],
+          "playerDistance": 483.32153088482613
+        }
+      ]
+    },
+    {
+      "frame": 13992,
+      "side": 0,
+      "nativeOnly": 1,
+      "webOnly": 0,
+      "points": [
+        {
+          "source": "native",
+          "kind": 1,
+          "color": 6,
+          "position": [
+            -218.61441040039062,
+            34.05270004272461
+          ],
+          "playerDistance": 480.45362863255036
+        }
+      ]
+    },
+    {
+      "frame": 13993,
+      "side": 0,
+      "nativeOnly": 1,
+      "webOnly": 0,
+      "points": [
+        {
+          "source": "native",
+          "kind": 1,
+          "color": 6,
+          "position": [
+            -217.44534301757812,
+            37.44282150268555
+          ],
+          "playerDistance": 477.6224515167998
+        }
+      ]
+    },
+    {
+      "frame": 13994,
+      "side": 0,
+      "nativeOnly": 1,
+      "webOnly": 0,
+      "points": [
+        {
+          "source": "native",
+          "kind": 1,
+          "color": 6,
+          "position": [
+            -216.27627563476562,
+            40.832942962646484
+          ],
+          "playerDistance": 479.72339163882805
+        }
+      ]
+    }
+  ],
+  "secondaryWindows": [
+    [
+      3987,
+      3987
+    ],
+    [
+      20041,
+      20078
+    ],
+    [
+      20080,
+      20093
+    ],
+    [
+      20095,
+      20095
+    ],
+    [
+      20097,
+      20131
+    ],
+    [
+      20134,
+      20146
+    ],
+    [
+      20153,
+      20153
+    ],
+    [
+      20544,
+      20550
+    ],
+    [
+      24300,
+      24302
+    ],
+    [
+      24304,
+      24314
+    ],
+    [
+      24320,
+      24327
+    ],
+    [
+      24329,
+      24329
+    ],
+    [
+      24337,
+      24337
+    ],
+    [
+      24444,
+      24446
+    ],
+    [
+      24453,
+      24468
+    ],
+    [
+      24470,
+      24473
+    ]
+  ],
+  "roundChanges": [
+    20859
+  ],
+  "acceptedAsNonSubstantive": true,
+  "auditorSha256": "f78a5881de99effdd361c0082a7dba3ea5f57d021f1417d7f3fb86c928707ab2",
+  "scope": "Off-field small-bullet lifecycle microdifference only, up to6 captured ticks; supported by r341 six-frame native-only off-field small-bullet coordinate evidence. Full primary/CPU/position/round and all other bullets verified; strict original records and audit remain unchanged. No whole-scene pixel equality claim."
+}

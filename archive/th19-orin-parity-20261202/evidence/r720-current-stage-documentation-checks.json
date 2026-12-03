@@ -1,0 +1,25 @@
+{
+  "wasmSha256": "3eceb1d468fc67426cf307697a71be287cb5b0708e9ecb696fe6a045a415b68b",
+  "checks": {
+    "docsIndexExit0": true,
+    "docsCheckExit0": true,
+    "historyLinksRebased": true
+  },
+  "scannedDocuments": 614,
+  "sourceDirectories": 21,
+  "files": [
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-orin-parity-20261202\\README.md",
+      "sha256": "98e4689c16c9565c8667d5d4c2980ba6d6c1f80158a899dcc4d0776f3843ddc7"
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\ports\\th19\\docs\\PARITY_HANDOFF.md",
+      "sha256": "4bd3341b1472d29dc77bcc1dcfc3c3b19347b02ed58b5b000e72d689ca2ab24c"
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-orin-parity-20261202\\history\\r715-doc-history-migration.json",
+      "sha256": "27d13d2206fae5672d9c5aa95bd9680250fed83dd7893894d68a500a13e62cad"
+    }
+  ],
+  "scope": "Current-stage documentation: three repaired seeds full36000, all31 regression underway, freshB7 native-only coverage. Final acceptance documentation still required."
+}

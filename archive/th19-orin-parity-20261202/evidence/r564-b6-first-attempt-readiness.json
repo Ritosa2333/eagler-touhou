@@ -1,0 +1,87 @@
+{
+  "checks": {
+    "fivePairs": true,
+    "uniqueAllTenSeeds": true,
+    "excludedPriorPlanSeeds": true,
+    "fiveNativeCovered": true,
+    "neverWebCaptured": true,
+    "nativeOnlyPlan": true,
+    "allOriginalIdentitiesExact": true
+  },
+  "newSeeds": [
+    [
+      1215339069,
+      1868134438
+    ],
+    [
+      37136280,
+      999337734
+    ],
+    [
+      413005818,
+      757122724
+    ],
+    [
+      446505013,
+      331675424
+    ],
+    [
+      1839499344,
+      1336607050
+    ]
+  ],
+  "nativePlanSha256": "c64152783cba0c72f04ebb731d39ff871565262b1be712ac596f1f9534173bce",
+  "originalIdentityChecks": [
+    {
+      "seed": 1215339069,
+      "checks": {
+        "observer": true,
+        "exe": true,
+        "driver": true,
+        "fixture": true,
+        "trace": true
+      }
+    },
+    {
+      "seed": 37136280,
+      "checks": {
+        "observer": true,
+        "exe": true,
+        "driver": true,
+        "fixture": true,
+        "trace": true
+      }
+    },
+    {
+      "seed": 413005818,
+      "checks": {
+        "observer": true,
+        "exe": true,
+        "driver": true,
+        "fixture": true,
+        "trace": true
+      }
+    },
+    {
+      "seed": 446505013,
+      "checks": {
+        "observer": true,
+        "exe": true,
+        "driver": true,
+        "fixture": true,
+        "trace": true
+      }
+    },
+    {
+      "seed": 1839499344,
+      "checks": {
+        "observer": true,
+        "exe": true,
+        "driver": true,
+        "fixture": true,
+        "trace": true
+      }
+    }
+  ],
+  "webAcceptanceClaimed": false
+}

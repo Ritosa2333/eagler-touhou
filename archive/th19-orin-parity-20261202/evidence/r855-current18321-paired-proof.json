@@ -1,0 +1,25 @@
+{
+  "wasmSha256": "f61efdacc4e50dab0438fcc2c52e981491aeb9fb82be417ba338d670325445cf",
+  "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-current18321-r855-20261203\\th19-web-cWXSt5",
+  "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-b5-seed611970998-first18321-r521-20261202\\native\\present-4dlmx5ui",
+  "baselineProof": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-tools-20261201\\r521-native-baseline-proof.json",
+  "frames": [
+    18319,
+    18320,
+    18321,
+    18322,
+    18323
+  ],
+  "reportSha256": "866195592a206c032ac16727631a38e994ca1a3b0e855fcb0cb035c352efa350",
+  "pairs": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\orin-current18321-r855-after-20261203\\pairs.json",
+  "visualInspectionPending": false,
+  "sourceUnchanged": true,
+  "allFiveActuallyViewed": true,
+  "imageHashes": {
+    "frame-18319.png": "973eb40af2cf6bbcb233d1915f81b5aeccb0ebfdcc7bf7428322c6b077d31910",
+    "frame-18320.png": "74b8876cff5839f20156b57d29aac527a7d4135ff74861919987bc6092c923da",
+    "frame-18321.png": "ab0871049e79e0349d11b133d3940fbe7ffa30e1b3fa2a4b3cf146a18d8eb6dd",
+    "frame-18322.png": "ade127fc426a3767a16618c0bbb207db5cc0c80876bf0d8a33d28394b584eaac",
+    "frame-18323.png": "3360e393a3fd30064c1f84a37e5914bb89c5e490fd23e2f349f951dfe037015e"
+  }
+}

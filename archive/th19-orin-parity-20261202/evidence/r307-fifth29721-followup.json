@@ -1,0 +1,16 @@
+{
+  "seed": 1126684886,
+  "secondary": 780159939,
+  "build": "38e605ecb6d0c7cbcf4eded07b9ae735d5f2480597ffd404398121c239b5fd44",
+  "firstPrimaryFrame": 29721,
+  "round": 2,
+  "roundFrame": 6233,
+  "sharedSeedAt29720": 620220938,
+  "webSeed": 1478598435,
+  "nativeSeed": 1806047840,
+  "webParkMillerSteps": 18,
+  "nativeParkMillerSteps": 19,
+  "firstCpuFrame": 29762,
+  "firstBulletFrame": 29725,
+  "scope": "One fewer primary draw during enemy birth; source identity not yet established. Check unchanged r310 full regression before attributing cause."
+}

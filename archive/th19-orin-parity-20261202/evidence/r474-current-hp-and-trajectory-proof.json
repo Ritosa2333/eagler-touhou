@@ -1,0 +1,68 @@
+{
+  "checks": {
+    "sameBuild": true,
+    "native56ShotFieldsExact": true,
+    "hpMatchesAll61ObservedFrames": true,
+    "firstHpMismatchEliminated": true,
+    "through20050MainFieldsExact": true,
+    "through20520MainFieldsExact": true,
+    "bothRollbacksExact": true,
+    "noBrowserFailure": true
+  },
+  "shotChecks": {
+    "position": true,
+    "angle": true,
+    "speed": true
+  },
+  "observedShotFrames": 56,
+  "observedHpFrames": 61,
+  "hpDifferences": [],
+  "wasmSha256": "b833f73f8a788fe80392e9057ffa2b99085cbfb15728a1bea9f13197497f1bcc",
+  "results": [
+    {
+      "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-b4-seed919452275-firsthp-r465-20261202\\native\\present-uzak7ttv",
+      "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r472-20261201\\th19-web-MOQQs2",
+      "primary": null,
+      "secondary": {
+        "frame": 8368,
+        "web": 789180029,
+        "original": 2139440863
+      },
+      "cpu": null,
+      "position": null,
+      "through": 20050
+    },
+    {
+      "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-b4-seed919452275-first20493-r436-20261202\\native\\present-slchwa_v",
+      "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r473-20261201\\th19-web-SLvLIP",
+      "primary": null,
+      "secondary": {
+        "frame": 8368,
+        "web": 789180029,
+        "original": 2139440863
+      },
+      "cpu": null,
+      "position": null,
+      "through": 20520
+    }
+  ],
+  "rollbacks": [
+    {
+      "frames": [
+        20042,
+        20044
+      ],
+      "differences": [],
+      "image": true
+    },
+    {
+      "frames": [
+        20492,
+        20494
+      ],
+      "differences": [],
+      "image": true
+    }
+  ],
+  "scope": "Current candidate targeted prefix proof; complete21 old seeds, explicit visuals and freshB5 remain required."
+}

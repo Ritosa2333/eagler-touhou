@@ -1,0 +1,46 @@
+{
+  "wasmSha256": "16a8f3d304d709e62aeeb489dbc5762fc445e34440636421ab46a4485a77190a",
+  "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-b6-seed1839499344-before-r645-20261203\\attempt-1\\native\\present-92bed_co",
+  "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-b6-fifth-before-r646-20261203\\th19-web-NOiq8C",
+  "nativeBaselineProof": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-tools-20261201\\r645-native-baseline-proof.json",
+  "frames": [
+    31365,
+    31366,
+    31367,
+    31368,
+    31369,
+    31370,
+    31390,
+    31400
+  ],
+  "pairs": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\orin-b6-fifth-r646-before-20261203\\pairs.json",
+  "visualInspectionPending": false,
+  "firstCpu": {
+    "frame": 31367,
+    "web": [
+      97,
+      1
+    ],
+    "original": [
+      97,
+      137
+    ]
+  },
+  "firstPrimary": {
+    "frame": 31368,
+    "web": 1244419699,
+    "original": 1650067068
+  },
+  "scope": "Historical16a8 before-fifth-fix paired screenshots; all106 archived source inputs and old runtime SHA verified independently of current candidate against independently recaptured original; baseline all-stream identity verified. Raw B6 first attempt unchanged.",
+  "actuallyInspectedFrames": [
+    31365,
+    31366,
+    31367,
+    31368,
+    31369,
+    31370,
+    31390,
+    31400
+  ],
+  "inspectionScope": "All eight images actually inspected: left web/right original, total31365..31400 and round2 local1740..1775, divergence31367 and cumulative raw difference counts. Historical16a8 before-fifth-fix; not a current-build pass."
+}

@@ -1,0 +1,41 @@
+{
+  "seed": 992532586,
+  "wasmSha256": "3eceb1d468fc67426cf307697a71be287cb5b0708e9ecb696fe6a045a415b68b",
+  "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-A40pgv\\report.json",
+  "checks": {
+    "completeCoverage": true,
+    "primaryExact": true,
+    "controlsExact": true,
+    "positionsExact": true,
+    "roundClockExact": true,
+    "bulletsWithinToleranceThroughout": true,
+    "eachWindowRecoversWithinSameRound": true,
+    "roundBoundaryAndPreviousRngExact": true,
+    "finalRngExact": true,
+    "noBrowserErrors": true,
+    "buildIdentity": true
+  },
+  "windows": [
+    [
+      3379,
+      3379
+    ],
+    [
+      12827,
+      12827
+    ],
+    [
+      23267,
+      23267
+    ],
+    [
+      24232,
+      24237
+    ]
+  ],
+  "roundChanges": [
+    24546
+  ],
+  "acceptedAsNonSubstantive": true,
+  "scope": "Only transient secondary-animation RNG differences; full gameplay and boundary random state verified; strict results retained. No state or wave replacement."
+}

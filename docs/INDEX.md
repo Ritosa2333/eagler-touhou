@@ -1,6 +1,6 @@
 # 文档总表
 
-共 607 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
+共 614 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
 
 项目说明按当前目录重写；许可证保留原文，生成报告由各自工具更新。原有 498 份 Markdown 的逐篇去向见[旧文档去向](history/INDEX.md)。
 
@@ -463,6 +463,13 @@
 | 历史记录 | [archive/th19-menu-20261106/README.md](../archive/th19-menu-20261106/README.md) | TH19 menu navigation parity |
 | 历史记录 | [archive/th19-nazrin-one-pass-20261129/README.md](../archive/th19-nazrin-one-pass-20261129/README.md) | 纳兹琳：全新五组首跑玩法通过 |
 | 历史记录 | [archive/th19-network-selection-20261106/README.md](../archive/th19-network-selection-20261106/README.md) | TH19 network character selection |
+| 历史记录 | [archive/th19-orin-parity-20261202/README.md](../archive/th19-orin-parity-20261202/README.md) | 火焰猫燐：自然跨轮对拍与原版妖气、蓄力条 |
+| 历史记录 | [archive/th19-orin-parity-20261202/history/handoff-before-r581-20261203.md](../archive/th19-orin-parity-20261202/history/handoff-before-r581-20261203.md) | 历史快照：r581 整理前记录 |
+| 历史记录 | [archive/th19-orin-parity-20261202/history/handoff-before-r715-20261203.md](../archive/th19-orin-parity-20261202/history/handoff-before-r715-20261203.md) | th19 原版对拍交接 |
+| 历史记录 | [archive/th19-orin-parity-20261202/history/readme-before-r581-20261203.md](../archive/th19-orin-parity-20261202/history/readme-before-r581-20261203.md) | 历史快照：r581 整理前记录 |
+| 历史记录 | [archive/th19-orin-parity-20261202/history/readme-before-r581-20261203.original.txt](../archive/th19-orin-parity-20261202/history/readme-before-r581-20261203.original.txt) | 火焰猫燐：自然跨轮对拍与原版妖气、蓄力条 |
+| 历史记录 | [archive/th19-orin-parity-20261202/history/readme-before-r715-20261203.md](../archive/th19-orin-parity-20261202/history/readme-before-r715-20261203.md) | 火焰猫燐：自然跨轮对拍与原版妖气、蓄力条 |
+| 历史记录 | [archive/th19-orin-parity-20261202/history/readme-before-r715-20261203.original.txt](../archive/th19-orin-parity-20261202/history/readme-before-r715-20261203.original.txt) | 火焰猫燐：自然跨轮对拍与原版妖气、蓄力条 |
 | 历史记录 | [archive/th19-orin-rank-20261106/README.md](../archive/th19-orin-rank-20261106/README.md) | Orin EX attack rank source |
 | 历史记录 | [archive/th19-orin-revival-20261108/README.md](../archive/th19-orin-revival-20261108/README.md) | 阿燐死灵妖精复活 |
 | 历史记录 | [archive/th19-ran-c2-first-sht-20261126/README.md](../archive/th19-ran-c2-first-sht-20261126/README.md) | 八云蓝 C2 子机首次射击对齐 |

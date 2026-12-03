@@ -11,6 +11,7 @@ struct ChargeGauge {
     i32 energy=500, charge=0, ex_level=0, boss_level=0, last_release=0;
     bool held=false,cooling_this_tick=false,input_primed=false;
     int cooldown=0,charge_speed_percent=100,held_frames=0;
+    int cooldown_advanced_frame=-1;
     float move_speed=4.5f, slow_speed=2.f;
     float diagonal_speed=3.1819805f, slow_diagonal_speed=1.4142136f;
     // 0x42fce0 adds movement in fixed-point units of 1/128 pixel.

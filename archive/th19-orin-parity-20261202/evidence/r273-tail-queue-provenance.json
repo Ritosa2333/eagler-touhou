@@ -1,0 +1,8 @@
+{
+  "baseObserver": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-tools-20261201\\d3d9-orin-extra-window-r270.dll",
+  "baseSha256": "9ecff8c757631e602402544e0a4fd16a1a7fcb4b7b589b5c411d8d8ad2d5a59c",
+  "diagnosticObserver": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-tools-20261201\\d3d9-orin-tail-queue-r273.dll",
+  "diagnosticSha256": "99e5c966a4219475ae131c33e449b1cd359df033f6e4233c2ddeadc9b354d109",
+  "sourceSha256": "108b9d36ff6672218f2eaf659bfb6b71def8ea51c15e9fd76a593a367f9cc68b",
+  "change": "Read-only queue log includes script5/6/7. No game-state writes added; baseline observer and EXE unchanged. Must audit native state and bullet multisets before interpreting diagnostics."
+}

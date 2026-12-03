@@ -1,0 +1,194 @@
+{
+  "checks": {
+    "exactScope": true,
+    "directNativeEvidence": true,
+    "supplementGameplayEquivalent": true,
+    "coverage": true,
+    "primaryExact": true,
+    "positionExact": true,
+    "roundClockExact": true,
+    "bulletsThroughout": true,
+    "secondaryRecovers": true,
+    "boundaryRngExact": true,
+    "finalRngExact": true,
+    "build": true,
+    "noBrowserErrors": true,
+    "originalDirectProofUnchanged": true
+  },
+  "acceptedAsNonSubstantive": true,
+  "evidence": [
+    {
+      "frame": 34272,
+      "webRepelled": true,
+      "nativeRepelled": true,
+      "nativeExactPosition": true,
+      "sameOriginalControls": true,
+      "changedBitsDisabled": true,
+      "webControls": [
+        67,
+        67
+      ],
+      "nativeControls": [
+        19,
+        67
+      ]
+    },
+    {
+      "frame": 34273,
+      "webRepelled": true,
+      "nativeRepelled": true,
+      "nativeExactPosition": true,
+      "sameOriginalControls": true,
+      "changedBitsDisabled": true,
+      "webControls": [
+        65,
+        65
+      ],
+      "nativeControls": [
+        67,
+        65
+      ]
+    },
+    {
+      "frame": 34281,
+      "webRepelled": true,
+      "nativeRepelled": true,
+      "nativeExactPosition": true,
+      "sameOriginalControls": true,
+      "changedBitsDisabled": true,
+      "webControls": [
+        3,
+        161
+      ],
+      "nativeControls": [
+        65,
+        161
+      ]
+    },
+    {
+      "frame": 34282,
+      "webRepelled": true,
+      "nativeRepelled": true,
+      "nativeExactPosition": true,
+      "sameOriginalControls": true,
+      "changedBitsDisabled": true,
+      "webControls": [
+        1,
+        161
+      ],
+      "nativeControls": [
+        131,
+        161
+      ]
+    },
+    {
+      "frame": 34283,
+      "webRepelled": true,
+      "nativeRepelled": true,
+      "nativeExactPosition": true,
+      "sameOriginalControls": true,
+      "changedBitsDisabled": true,
+      "webControls": [
+        1,
+        97
+      ],
+      "nativeControls": [
+        129,
+        97
+      ]
+    },
+    {
+      "frame": 34284,
+      "webRepelled": true,
+      "nativeRepelled": true,
+      "nativeExactPosition": true,
+      "sameOriginalControls": true,
+      "changedBitsDisabled": true,
+      "webControls": [
+        1,
+        161
+      ],
+      "nativeControls": [
+        129,
+        161
+      ]
+    },
+    {
+      "frame": 34285,
+      "webRepelled": true,
+      "nativeRepelled": true,
+      "nativeExactPosition": true,
+      "sameOriginalControls": true,
+      "changedBitsDisabled": true,
+      "webControls": [
+        1,
+        107
+      ],
+      "nativeControls": [
+        129,
+        107
+      ]
+    },
+    {
+      "frame": 34286,
+      "webRepelled": true,
+      "nativeRepelled": true,
+      "nativeExactPosition": true,
+      "sameOriginalControls": true,
+      "changedBitsDisabled": true,
+      "webControls": [
+        1,
+        107
+      ],
+      "nativeControls": [
+        129,
+        107
+      ]
+    },
+    {
+      "frame": 34287,
+      "webRepelled": true,
+      "nativeRepelled": true,
+      "nativeExactPosition": true,
+      "sameOriginalControls": true,
+      "changedBitsDisabled": true,
+      "webControls": [
+        1,
+        107
+      ],
+      "nativeControls": [
+        131,
+        107
+      ]
+    }
+  ],
+  "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentyone-r507-regression-20261202\\th19-web-MOnF41\\report.json",
+  "directProof": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-tools-20261201\\r414-native-web-repel-input-direct-proof.json",
+  "secondaryWindows": [
+    [
+      8146,
+      8146
+    ],
+    [
+      8153,
+      8153
+    ],
+    [
+      8162,
+      8162
+    ],
+    [
+      23397,
+      23397
+    ],
+    [
+      25567,
+      25567
+    ],
+    [
+      35552,
+      35552
+    ]
+  ],
+  "scope": "Only the nine directly sampled state5 frames for seed2005309001. Direction and charge gates disabled; full gameplay and boundary invariants required. Raw strict results unchanged."
+}

@@ -1,0 +1,21 @@
+{
+  "framesCompared": 34399,
+  "strictDifferentFrames": 240,
+  "overToleranceFrames": 6,
+  "firstOverTolerance": {
+    "frame": 29977,
+    "side": 0,
+    "nativeCount": 227,
+    "webCount": 226
+  },
+  "tolerance": 0.021,
+  "maxCoordinateDelta": 0.010009765625,
+  "overToleranceFrameNumbers": [
+    29977,
+    29978,
+    29979,
+    29980,
+    29981,
+    29982
+  ]
+}

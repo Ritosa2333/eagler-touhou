@@ -1,0 +1,36 @@
+{
+  "result": {
+    "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-b3-seed210554101-first28521-r402-20261202\\native\\present-qzmm1w7e",
+    "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r418-20261201\\th19-web-iA3T3Z",
+    "primary": null,
+    "secondary": {
+      "frame": 6198,
+      "web": 327537338,
+      "original": 457580061
+    },
+    "cpu": null,
+    "position": null,
+    "through": 28540
+  },
+  "wasmSha256": "41e5fd5399a29f30ccb92a3424d151343a581711207186b2457e65b287bc7912",
+  "bulletAudit": {
+    "framesCompared": 28540,
+    "strictDifferentFrames": 257,
+    "overToleranceFrames": 0,
+    "firstOverTolerance": null,
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 0.0200042724609375,
+    "overToleranceFrameNumbers": []
+  },
+  "scope": "28540-frame prefix. Full old16 and fresh5 remain required. Raw257 bullet microframes retained, max0.0200042724609375 within0.021.",
+  "inspectedFrames": [
+    28523
+  ],
+  "visualInspectionPending": false,
+  "imageHashes": {
+    "frame-28520.png": "06202ea202453a3f63b4dda09a27fa653cbaa89f26ea899a069b0409d0ae1c1e",
+    "frame-28521.png": "cdbd1c9cf8637a897b554f0810319699702bb5c8972f3cd7eadc574a4048aef1",
+    "frame-28522.png": "9fd00864bfe2e23629d01c3ce88a48c064db4531712bbfbe1b921cc7c679fee8",
+    "frame-28523.png": "00397453416b4bf208eb06092ecad0af1b6157fcd7b2b783cd937c66d06e4a40"
+  }
+}

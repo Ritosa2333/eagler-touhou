@@ -80,7 +80,16 @@ struct PlayerBomb {
    if(ch==18)angle=tilt-1.570796327f;
    if(ch==14)angle+=.01745329252f;
    if(ch!=1&&ch!=2&&ch!=3){back_x=px;back_y=py;}
-   if(ch==7){x+=std::cos(angle)*speed;y+=std::sin(angle)*speed;speed=frame<60?speed+.05f:speed>0?speed-.035f:speed;}
+   if(ch==7){
+    // Native BombOrin increments its clock before the acceleration gate.
+    // Publish each displacement on the same centi-grid as the original.
+    x=std::floor((x+std::cos(angle)*speed)*100.f)/100.f;
+    y=std::floor((y+std::sin(angle)*speed)*100.f)/100.f;
+    // Native final displacement precedes the duration exit, which skips
+    // acceleration, area interpolation and damage registration.
+    if(frame+1>=duration){++frame;return;}
+    speed=frame+1<60?speed+.05f:speed>0?speed-.035f:speed;
+   }
    if(ch==8){y-=1;angle+=.0872664626f;}
    if(ch==9||ch==10)y-=.1f;
    const float start=ch>=9?24.f:1.f;

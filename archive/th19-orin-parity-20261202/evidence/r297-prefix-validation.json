@@ -1,0 +1,10 @@
+{
+  "wasmSha256": "6af1155f971753d0ee6a8ef35f26d554930eec956af77c35f1a68d42a02cbc9c",
+  "prefixes": {
+    "r298": "PASS",
+    "r299": "PASS",
+    "r300": "PASS"
+  },
+  "allPassed": true,
+  "scope": "Three prefixes and real rollback passed, full-six pending."
+}

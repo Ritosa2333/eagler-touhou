@@ -1,0 +1,34 @@
+{
+  "wasmSha256": "0e7cda31f4a74852288342d1ad637a4e8e0eb95444fb254d1ca9b610796dfd0f",
+  "capturedThrough": 36000,
+  "coverageOk": true,
+  "naturalRounds": [
+    1,
+    2,
+    3
+  ],
+  "primaryRngDifference": null,
+  "cpuDifference": null,
+  "playerDifference": null,
+  "roundClockDifference": null,
+  "browserErrors": [],
+  "isolatedSecondaryFrames": [
+    18886,
+    19240,
+    24760,
+    24965
+  ],
+  "persistentSecondaryDifference": null,
+  "bulletAudit": {
+    "framesCompared": 35998,
+    "strictDifferentFrames": 583,
+    "overToleranceFrames": 0,
+    "firstOverTolerance": null,
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 0.02001953125
+  },
+  "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r184-20261201\\th19-web-QZ8yDe\\report.json",
+  "reportSha256": "ab7a1c375703bcf1a4e8918cb1b30f408dc043574af4336234f76f2c5a6bb908",
+  "strictPass": false,
+  "defaultGameplayPass": true
+}

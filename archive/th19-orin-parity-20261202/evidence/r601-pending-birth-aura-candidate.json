@@ -1,0 +1,29 @@
+{
+  "createdAt": "2026-12-02T18:03:11.293492+00:00",
+  "oldWasmSha256": "d7d9c04f71daca4b5734c3e4fc8b5c366b95e822c3735a2e4027d8685b31ae8e",
+  "sourceArchive": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-orin-parity-20261202\\evidence\\r600-d7d9-full-sources\\manifest.json",
+  "hypothesis": "Pending EX birth contact must propagate native contact return1, stop logical charge and Aura before remaining enemy callbacks, and invalidate the newborn half-rate displacement gate. Shield-return0 keeps its previously verified birth ordering.",
+  "evidence": [
+    "r585-b6-second-material-failure.json",
+    "r587-native-baseline-proof.json",
+    "r598-b6-second-cpu-relevant-shape-difference.json"
+  ],
+  "editedFiles": [
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\ports\\th19\\web\\cpp\\game\\GameWorld.hpp",
+      "beforeSha256": "18e6bdae2eb4147c3bc90166fd8968da8863814e9f73e54877b9b0d581fb29b8",
+      "afterSha256": "75d1ca79a150d2c1437518e97f0180ecf13beb4d220c860bd9e890d239331341"
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\ports\\th19\\web\\cpp\\game\\GameWorld.cpp",
+      "beforeSha256": "03da20ea958bc9c09a35734dae5372efd242a3884390d0bedc3e54150067bfdf",
+      "afterSha256": "221657feb2840681a69f2b19872a8b19afd2e9dc09f621bfdcb4cfea424adaf2"
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\ports\\th19\\web\\cpp\\sdl\\Application.cpp",
+      "beforeSha256": "e6798079d5fda50eb5b09c21d3871ed24051b6aeb0dd7a66e8e6ac661c7fbd28",
+      "afterSha256": "ac9db492f8df7da0df2f2d492124b97999a2a653d4948050c6abe0e3eb3ad398"
+    }
+  ],
+  "validation": "Candidate only; build and original-reference prefix17700 required. Other B6 material failures remain required."
+}

@@ -1,0 +1,61 @@
+{
+  "wasmSha256": "e30b097d888d39fe42e2e12c77a642a840879f9ac92e95419f6e52a0aca59067",
+  "result": {
+    "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-gauge-text-r186-20261202\\native\\present-sg_qy0lh",
+    "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r338-20261201\\th19-web-Ihxsxg",
+    "primary": null,
+    "secondary": null,
+    "cpu": null,
+    "position": null,
+    "through": 8578
+  },
+  "rollback": {
+    "frames": [
+      8557,
+      8558
+    ],
+    "differences": [],
+    "image": true
+  },
+  "bulletAudit": {
+    "framesCompared": 8578,
+    "strictDifferentFrames": 0,
+    "overToleranceFrames": 0,
+    "firstOverTolerance": null,
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 0.0
+  },
+  "screenshots": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\orin-r338-current-gauge-youki-20261202",
+  "frames": [
+    3444,
+    5853,
+    8562,
+    8568
+  ],
+  "originalVisualContract": "evidence/r186-explicit-visual-validation.json",
+  "unchangedVisualCoreHashes": {
+    "AnmGeometry.hpp": true,
+    "AnmResource.cpp": true,
+    "AnmResource.hpp": true,
+    "AnmVm.cpp": true,
+    "AnmVm.hpp": true,
+    "GraphicsDevice.cpp": true,
+    "GraphicsDevice.hpp": true
+  },
+  "visualInspectionPending": false,
+  "scope": "Current frozen build C4 youki and gauge visual regression; explicit targets remain mandatory; unrelated animation differences separately retained.",
+  "visualRequirementsValidated": true,
+  "visualInspectedFrames": [
+    3444,
+    5853,
+    8562,
+    8568
+  ],
+  "imageHashes": {
+    "frame-3444.png": "eab2898eab482063f59472ed549d35f13e558f35d2c100f5dbea38818f25700b",
+    "frame-5853.png": "a4db89c7c0a27652045aba5dd034c564cc27d24ca56ba8080060279646eee5e2",
+    "frame-8562.png": "92ad6d23989f4d078a2d7caa0e7294760618b4bd88011b3ed1b29e060b3fd0ec",
+    "frame-8568.png": "cef01c6cee7b211e569f3fb31dcbac00311af7e8061b92d3f3accc8314cce6fd"
+  },
+  "visualInspection": "Four same-frame left-web/right-original pairs inspected. Gauge length, threshold markers, level and Skill/EX labels and C4 red translucent youki checked with unchanged r186 visual-core evidence. Unrelated animation phases differ; no whole-scene pixel identity claim."
+}

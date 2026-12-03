@@ -1,0 +1,33 @@
+{
+  "seed": 1012100533,
+  "wasmSha256": "41e5fd5399a29f30ccb92a3424d151343a581711207186b2457e65b287bc7912",
+  "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-sixteen-r420-regression-20261202\\th19-web-qeHFXd\\report.json",
+  "checks": {
+    "completeCoverage": true,
+    "primaryExact": true,
+    "controlsExact": true,
+    "positionsExact": true,
+    "roundClockExact": true,
+    "bulletsWithinToleranceThroughout": true,
+    "eachWindowRecoversWithinSameRound": true,
+    "roundBoundaryAndPreviousRngExact": true,
+    "finalRngExact": true,
+    "noBrowserErrors": true,
+    "buildIdentity": true
+  },
+  "windows": [
+    [
+      11150,
+      11178
+    ],
+    [
+      11181,
+      11192
+    ]
+  ],
+  "roundChanges": [
+    24792
+  ],
+  "acceptedAsNonSubstantive": true,
+  "scope": "Only transient secondary-animation RNG differences; full gameplay and boundary random state verified; strict results retained. No state or wave replacement."
+}

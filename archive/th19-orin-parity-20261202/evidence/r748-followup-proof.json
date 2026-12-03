@@ -1,0 +1,39 @@
+{
+  "seed": 1872381912,
+  "wasmSha256": "4cb6ee693a909b39ca6d1d4c4a4f1c4d6eed647ca5c57577a67fe7af20fdf185",
+  "through": 36000,
+  "checks": {
+    "coverage": true,
+    "primary": true,
+    "cpu": true,
+    "position": true,
+    "roundClock": true,
+    "bullets": true,
+    "secondarySameRoundRecovery": true,
+    "boundaryDualRngExact": true,
+    "finalDualRngExact": true,
+    "build": true,
+    "sourceUnchanged": true,
+    "noBrowserFailure": true,
+    "naturalRounds": true
+  },
+  "targetAccepted": true,
+  "secondaryWindows": [
+    [
+      20814,
+      20814
+    ],
+    [
+      23931,
+      23936
+    ]
+  ],
+  "roundChanges": [
+    24245
+  ],
+  "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261203-b7\\native-1872381912\\present-ugb_pb95",
+  "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r746-20261201\\th19-web-DNAyCF",
+  "regressionOnly": true,
+  "freshFiveFirstAttempt": false,
+  "scope": "B7 fifth repaired full36000 regression. All36 regression and newB8 five first-attempt acceptance remain required."
+}

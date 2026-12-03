@@ -1,0 +1,55 @@
+{
+  "wasmSha256": "f61efdacc4e50dab0438fcc2c52e981491aeb9fb82be417ba338d670325445cf",
+  "nativeTraceSha256": "5efe8e9046de7ae45b5cb30488c91713fda922f5b7f3b87ec66b505e1b85b45d",
+  "diagnosticRoundWaveSeed": null,
+  "pairs": [
+    {
+      "frame": 3444,
+      "status": "玩法状态一致",
+      "differentFramesThroughCurrent": 0,
+      "mainDifferentFramesThroughCurrent": 0,
+      "coreDifferentFramesThroughCurrent": 0,
+      "bulletDifferentFramesThroughCurrent": 0,
+      "secondaryDifferentFramesThroughCurrent": 0,
+      "image": "frame-3444.png",
+      "webImageSha256": "51405ed0441725324ebb6f7149e6f5cc83e042969000115971b7592a99e55b33",
+      "nativeImageSha256": "48fb86fa9cc7a0266daaba65c34ad44649ff87d699494e1991b9f4a920a05a60"
+    },
+    {
+      "frame": 5853,
+      "status": "玩法状态一致",
+      "differentFramesThroughCurrent": 0,
+      "mainDifferentFramesThroughCurrent": 0,
+      "coreDifferentFramesThroughCurrent": 0,
+      "bulletDifferentFramesThroughCurrent": 0,
+      "secondaryDifferentFramesThroughCurrent": 0,
+      "image": "frame-5853.png",
+      "webImageSha256": "a10de528ed87d4aaa35bf3d0c32156fcfe7313762cc3b963bf3724200b343c82",
+      "nativeImageSha256": "0021449ceb982e7ff0ba02241ea82682dc548d8466f13a2df17c41fc1fbde7a4"
+    },
+    {
+      "frame": 8562,
+      "status": "玩法状态一致",
+      "differentFramesThroughCurrent": 0,
+      "mainDifferentFramesThroughCurrent": 0,
+      "coreDifferentFramesThroughCurrent": 0,
+      "bulletDifferentFramesThroughCurrent": 0,
+      "secondaryDifferentFramesThroughCurrent": 0,
+      "image": "frame-8562.png",
+      "webImageSha256": "58ecff87e52b182c6af8b9060c9d4153528d8300962a7c984e11483f3757edb1",
+      "nativeImageSha256": "0e5034a105cd66b02c819ba2dc5409144f562ddf3d9efe80aa6e51f9a2d704c5"
+    },
+    {
+      "frame": 8568,
+      "status": "玩法状态一致",
+      "differentFramesThroughCurrent": 0,
+      "mainDifferentFramesThroughCurrent": 0,
+      "coreDifferentFramesThroughCurrent": 0,
+      "bulletDifferentFramesThroughCurrent": 0,
+      "secondaryDifferentFramesThroughCurrent": 0,
+      "image": "frame-8568.png",
+      "webImageSha256": "a0201ec71a8934bfcc808d9c7efa66b63fb9274e6c4aaf88cb04b4834133921b",
+      "nativeImageSha256": "6fbe9bcb58e486c3a5d164ac0824a53001550afe2f685bb1d6b0936625db41bd"
+    }
+  ]
+}

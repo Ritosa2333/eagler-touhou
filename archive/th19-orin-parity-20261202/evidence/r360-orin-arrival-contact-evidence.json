@@ -1,0 +1,18 @@
+{
+  "change": "Orin EX synchronous arrival visits contact/graze at registered origin before birth displacement and next arrival; reuse existing extra_birth_graze_visited checkpoint flag to avoid a duplicate ordinary visit.",
+  "nativeFrame": 16799,
+  "nativeContactSource": [
+    -52.1300011,
+    215.119995
+  ],
+  "nativeAngle": -1.95894623,
+  "oldWebContactSource": [
+    -49.4900017,
+    210.080002
+  ],
+  "oldWebAngle": -2.3489728,
+  "baselineAudit": "orin-b3-seed1012100533-first16800-r358-20261202/baseline-state-and-bullets-audit.json",
+  "candidateValidationPending": true,
+  "beforeSha256": "7dc128b7e04d31585466cb6f0bb06b57fd43a5d63e0dbe5bfda759a43d0fd35a",
+  "afterSha256": "9f13bfa1186506bac4bc5652347ccc80b1ec9b1afdfa5700a8ee29683680e52f"
+}

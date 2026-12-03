@@ -1,0 +1,56 @@
+{
+  "wasmSha256": "7ac506d2c5a00775d472992c44bbe5d40a5af78ba0bad7eb5ea321ac067d230c",
+  "result": {
+    "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-gauge-text-r186-20261202\\native\\present-sg_qy0lh",
+    "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r508-20261201\\th19-web-ykYNHT",
+    "primary": null,
+    "secondary": null,
+    "cpu": null,
+    "position": null,
+    "through": 8578
+  },
+  "rollback": {
+    "frames": [
+      8557,
+      8558
+    ],
+    "differences": [],
+    "image": true
+  },
+  "bulletAudit": {
+    "framesCompared": 8578,
+    "strictDifferentFrames": 0,
+    "overToleranceFrames": 0,
+    "firstOverTolerance": null,
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 0.0
+  },
+  "screenshots": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\orin-r508-current-gauge-youki-20261202",
+  "frames": [
+    3444,
+    5853,
+    8562,
+    8568
+  ],
+  "originalVisualContract": "evidence/r186-explicit-visual-validation.json",
+  "unchangedVisualCoreHashes": {
+    "AnmGeometry.hpp": true,
+    "AnmResource.cpp": true,
+    "AnmResource.hpp": true,
+    "AnmVm.cpp": true,
+    "AnmVm.hpp": true,
+    "GraphicsDevice.cpp": true,
+    "GraphicsDevice.hpp": true
+  },
+  "visualInspectionPending": false,
+  "scope": "Current frozen build C4 youki and gauge visual regression; explicit targets remain mandatory; unrelated animation differences separately retained.",
+  "visualRequirementsValidated": true,
+  "inspectedFrames": [
+    3444,
+    5853,
+    8562,
+    8568
+  ],
+  "wholeScenePixelEqualityClaimed": false,
+  "inspectionScope": "Viewed all four current-build paired images; explicit C4 red translucent youki and charge gauge retain native r186 component contracts. Unrelated sprite/effect animation differences remain outside this component acceptance."
+}

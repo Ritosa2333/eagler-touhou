@@ -1,0 +1,28 @@
+{
+  "readOnly": true,
+  "nativeBaselineProof": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-tools-20261201\\r650-angle-native-baseline-proof.json",
+  "samplingProof": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-tools-20261201\\r648-readonly-player-angle-proof.json",
+  "stableSameFrameSamples": 14,
+  "stableAngleBits": [
+    3224002099
+  ],
+  "nativeAngle": -2.661999464035034,
+  "playerPosition": [
+    2.9765625,
+    75.4453125
+  ],
+  "nativeContactEnemyId": 5078,
+  "nativeCombinedContactSource": [
+    12.579999923706055,
+    80.44000244140625
+  ],
+  "atan2FromObservedSourceBits": 3224002099,
+  "exactAngleMatch": true,
+  "webContactSourceFromR623": [
+    12.5799999,
+    80.4499969
+  ],
+  "webAngle": -2.6611804962158203,
+  "rootCause": "Orin synchronous birth contact reads absolute origin before the additional combined-position grid round; original contact sees combined y80.4400024 while absolute remains80.4499969. Guarded CPU motion and contact-source sampling require separate records.",
+  "scope": "Direct native read-only evidence, no seed/frame correction, no math epsilon. Product contact-source candidate still requires replay."
+}

@@ -1,0 +1,34 @@
+{
+  "result": {
+    "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-b1-seed971111434-first34332-r332-20261202\\native\\present-66w65t1w",
+    "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r334-20261201\\th19-web-OJo2sL",
+    "primary": null,
+    "secondary": {
+      "frame": 6636,
+      "web": 1465864174,
+      "original": 1842941832
+    },
+    "cpu": null,
+    "position": null,
+    "through": 34400
+  },
+  "wasmSha256": "e30b097d888d39fe42e2e12c77a642a840879f9ac92e95419f6e52a0aca59067",
+  "capacityAt34332": [
+    {
+      "event": "spirit-capacity",
+      "frame": 14380,
+      "clock": 29462,
+      "limit": 60,
+      "captureFrame": 34332
+    }
+  ],
+  "rollback": {
+    "frames": [
+      34022,
+      34025
+    ],
+    "differences": [],
+    "image": true
+  },
+  "bulletAuditPending": true
+}

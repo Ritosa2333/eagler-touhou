@@ -1,0 +1,103 @@
+{
+  "wasmSha256": "d8338da66c134364865b862bd95648f931ec802f1df301cbdb053b74e72679bb",
+  "nativeTraceSha256": "dd3838369265945b908d31e6b52f9843662134307a0d2371d12db97c87d83efa",
+  "diagnosticRoundWaveSeed": null,
+  "pairs": [
+    {
+      "frame": 33453,
+      "status": "玩法状态一致",
+      "differentFramesThroughCurrent": 0,
+      "mainDifferentFramesThroughCurrent": 0,
+      "coreDifferentFramesThroughCurrent": 0,
+      "bulletDifferentFramesThroughCurrent": 0,
+      "secondaryDifferentFramesThroughCurrent": 0,
+      "image": "frame-33453.png",
+      "webImageSha256": "1ced623e8714a3fdc96fc88538cfe9523e8dc483f5e1d405c5a997af4ed8e1a1",
+      "nativeImageSha256": "de1d05a476ecc715240e9a38ba21c65b5fcb5865468417f09e07eab129b4ec3d"
+    },
+    {
+      "frame": 33454,
+      "status": "玩法状态一致",
+      "differentFramesThroughCurrent": 0,
+      "mainDifferentFramesThroughCurrent": 0,
+      "coreDifferentFramesThroughCurrent": 0,
+      "bulletDifferentFramesThroughCurrent": 0,
+      "secondaryDifferentFramesThroughCurrent": 0,
+      "image": "frame-33454.png",
+      "webImageSha256": "a6774722ee5ef5a33aaaca987294c43825f03c4700d182c55aca9b529b24e7b2",
+      "nativeImageSha256": "d3b3fcfeab2d5ae61721a561507344c0727711425c8bb8a20ba22cf0ae3c9058"
+    },
+    {
+      "frame": 33456,
+      "status": "玩法状态一致",
+      "differentFramesThroughCurrent": 0,
+      "mainDifferentFramesThroughCurrent": 0,
+      "coreDifferentFramesThroughCurrent": 0,
+      "bulletDifferentFramesThroughCurrent": 0,
+      "secondaryDifferentFramesThroughCurrent": 0,
+      "image": "frame-33456.png",
+      "webImageSha256": "a3eba7f0f53d0ea965b1d3a7bf5cb920629ed67e46dcc071f3efe393ad200e3e",
+      "nativeImageSha256": "401fc0f49a979ef4dfc7f12342fdcaebd2cbba5aff1c1e71e6a1ad2db0f6b7c2"
+    },
+    {
+      "frame": 33457,
+      "status": "主机制一致；副 RNG不一致",
+      "differentFramesThroughCurrent": 1,
+      "mainDifferentFramesThroughCurrent": 0,
+      "coreDifferentFramesThroughCurrent": 0,
+      "bulletDifferentFramesThroughCurrent": 0,
+      "secondaryDifferentFramesThroughCurrent": 1,
+      "image": "frame-33457.png",
+      "webImageSha256": "4769536fbadb28f2698fa280ceae8060a93b5978d08eecdce24a2826ab399bb3",
+      "nativeImageSha256": "4ddd5e55dc7fb99385ccdba4bcdab35d03c52bbc7fd9e58ca353f88fc35ed402"
+    },
+    {
+      "frame": 33458,
+      "status": "主机制一致；副 RNG不一致",
+      "differentFramesThroughCurrent": 2,
+      "mainDifferentFramesThroughCurrent": 0,
+      "coreDifferentFramesThroughCurrent": 0,
+      "bulletDifferentFramesThroughCurrent": 0,
+      "secondaryDifferentFramesThroughCurrent": 2,
+      "image": "frame-33458.png",
+      "webImageSha256": "6146cc89159a19f8cfcbce9557db0099d1907e2e2512bcfdd205d53622a2630c",
+      "nativeImageSha256": "2509a69995545bda93a123f4d47a039f302a661e4ac0a87b77b99005f9655225"
+    },
+    {
+      "frame": 33462,
+      "status": "主 RNG、副 RNG不一致",
+      "differentFramesThroughCurrent": 6,
+      "mainDifferentFramesThroughCurrent": 1,
+      "coreDifferentFramesThroughCurrent": 1,
+      "bulletDifferentFramesThroughCurrent": 0,
+      "secondaryDifferentFramesThroughCurrent": 6,
+      "image": "frame-33462.png",
+      "webImageSha256": "8c6331abdbf7df13cb68f4db824c9b6f42da8d9c6d915699db1c82a3c8d98396",
+      "nativeImageSha256": "cf9319a5a272f25b5d0a2d5507edf08d50b79ed1444db3480778f5008f95efa2"
+    },
+    {
+      "frame": 33558,
+      "status": "主 RNG、副 RNG、敌弹状态不一致",
+      "differentFramesThroughCurrent": 101,
+      "mainDifferentFramesThroughCurrent": 18,
+      "coreDifferentFramesThroughCurrent": 18,
+      "bulletDifferentFramesThroughCurrent": 1,
+      "secondaryDifferentFramesThroughCurrent": 101,
+      "image": "frame-33558.png",
+      "webImageSha256": "e4163ceb4af28f863d2926124b2ebb333a5ed53aedca23955b503c8bc6c468b6",
+      "nativeImageSha256": "0c557d8e75fa74ff338870e0cfe847efc8094fea12fd1efcb3c65398abf4f3d1"
+    },
+    {
+      "frame": 33637,
+      "status": "主 RNG、副 RNG、CPU 输入、自机位置不一致",
+      "differentFramesThroughCurrent": 180,
+      "mainDifferentFramesThroughCurrent": 97,
+      "coreDifferentFramesThroughCurrent": 97,
+      "bulletDifferentFramesThroughCurrent": 23,
+      "secondaryDifferentFramesThroughCurrent": 180,
+      "image": "frame-33637.png",
+      "webImageSha256": "5595a50639646942482e03f6a8d732571a5e3e9b068d7d3d40b19a1e0aa2969e",
+      "nativeImageSha256": "4c60bef3fafbce1bd414badc5427cd52296fb020dd19849dc58b8d0089297161"
+    }
+  ]
+}

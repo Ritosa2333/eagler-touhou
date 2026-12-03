@@ -1,0 +1,45 @@
+{
+  "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-b1-seed1126684886-first29721-r322-20261202\\native\\present-3y5p7rox",
+  "baselineAudit": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-b1-seed1126684886-first29721-r322-20261202\\baseline-state-and-bullets-audit.json",
+  "before": {
+    "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-b1-seed1126684886-first29721-r322-20261202\\native\\present-3y5p7rox",
+    "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r323-20261201\\th19-web-nf77Vq",
+    "primary": {
+      "frame": 29721,
+      "web": 1478598435,
+      "original": 1806047840
+    },
+    "secondary": {
+      "frame": 19674,
+      "web": 1928497488,
+      "original": 1617291536
+    },
+    "cpu": null,
+    "position": null,
+    "through": 29760
+  },
+  "after": {
+    "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-b1-seed1126684886-first29721-r322-20261202\\native\\present-3y5p7rox",
+    "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r324-20261201\\th19-web-oiu4HA",
+    "primary": null,
+    "secondary": {
+      "frame": 19674,
+      "web": 1928497488,
+      "original": 1617291536
+    },
+    "cpu": null,
+    "position": null,
+    "through": 29760
+  },
+  "frames": [
+    29718,
+    29719,
+    29720,
+    29721,
+    29722,
+    29723,
+    29724,
+    29725
+  ],
+  "scope": "Same-frame old/new frozen-runtime diagnostic screenshots; baseline native state and bullets exact; fresh-five acceptance separate."
+}

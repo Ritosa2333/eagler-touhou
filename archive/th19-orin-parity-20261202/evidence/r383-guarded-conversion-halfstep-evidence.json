@@ -1,0 +1,16 @@
+{
+  "nativeHost": 66455,
+  "webHost": 4999,
+  "birthFrame": 6295,
+  "guardedConversionFrame": 6296,
+  "registeredY": 3.78999996,
+  "nativeCpuY": 3.7799999713897705,
+  "oldWebCpuY": 3.76999998,
+  "conversionSpeed": 0.02,
+  "nativeConversionStep": 0.5,
+  "cause": "Guarded conversion applied full displacement despite the arrival retaining the registered Aura slow-motion gate.",
+  "change": "Use existing arrival_slow_motion for guarded conversion displacement; no tolerance or CPU decision override.",
+  "validationPending": true,
+  "beforeSha256": "7f208018a6f699d986861edcfb2d868d8ba10ff32398e5b0889a09c763052e9a",
+  "afterSha256": "e1b9d31dffc16656a5126a392bd9778c6473e388e4d70539857a5e0b4eb2156a"
+}

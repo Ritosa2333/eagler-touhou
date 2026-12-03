@@ -1,0 +1,73 @@
+{
+  "wasmSha256": "4cb6ee693a909b39ca6d1d4c4a4f1c4d6eed647ca5c57577a67fe7af20fdf185",
+  "result": {
+    "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-gauge-text-r186-20261202\\native\\present-sg_qy0lh",
+    "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r752-20261201\\th19-web-SZesna",
+    "primary": null,
+    "secondary": null,
+    "cpu": null,
+    "position": null,
+    "through": 8578
+  },
+  "rollback": {
+    "frames": [
+      8557,
+      8558
+    ],
+    "differences": [],
+    "image": true
+  },
+  "bulletAudit": {
+    "framesCompared": 8578,
+    "strictDifferentFrames": 0,
+    "overToleranceFrames": 0,
+    "firstOverTolerance": null,
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 0.0
+  },
+  "screenshots": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\orin-r752-current-gauge-youki-20261203",
+  "frames": [
+    3444,
+    5853,
+    8562,
+    8568
+  ],
+  "originalVisualContract": "evidence/r186-explicit-visual-validation.json",
+  "unchangedVisualCoreHashes": {
+    "AnmGeometry.hpp": true,
+    "AnmResource.cpp": true,
+    "AnmResource.hpp": true,
+    "AnmVm.cpp": true,
+    "AnmVm.hpp": true,
+    "GraphicsDevice.cpp": true,
+    "GraphicsDevice.hpp": true
+  },
+  "visualInspectionPending": false,
+  "scope": "Current frozen build C4 youki and gauge visual regression; explicit targets remain mandatory; unrelated animation differences separately retained.",
+  "visualRequirementsValidated": true,
+  "allFourActuallyViewed": true,
+  "wholeScenePixelEqualityClaimed": false,
+  "componentContractContinues": "r186 explicit native asset/EXE/atomic numeric contract; current changes alter arrival C2 publication timing, not gauge or youki render routines",
+  "images": [
+    {
+      "frame": 3444,
+      "sha256": "eab2898eab482063f59472ed549d35f13e558f35d2c100f5dbea38818f25700b",
+      "actuallyViewed": true
+    },
+    {
+      "frame": 5853,
+      "sha256": "31efb082939e42bcf184b23f6ea4b5ae98b37e0545e797a02f95ba661a355748",
+      "actuallyViewed": true
+    },
+    {
+      "frame": 8562,
+      "sha256": "91a1c848cf4eb1ec3d30c6c935b38b9da000ab4f25b6491f57d28393093ad088",
+      "actuallyViewed": true
+    },
+    {
+      "frame": 8568,
+      "sha256": "ec5c68cd5ef5bd5ce8486c9ce1e1bb3c075d7431b5e8a38f4cb745f87a14eecb",
+      "actuallyViewed": true
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "nativeObject": 67728,
+  "webObject": 19676,
+  "firstPrimaryFrame": 16084,
+  "nativePositionAt16083": [
+    -34.720001220703125,
+    0.6000000238418579
+  ],
+  "webPreFixPosition": [
+    -34.7299995,
+    2.1099999
+  ],
+  "cause": "Credit EX selected old entire ChargeRegion; rectangle should retain current registration geometry while only C2 skill circle uses prior publication.",
+  "scope": "Candidate pending new prefix and full36000 validation."
+}

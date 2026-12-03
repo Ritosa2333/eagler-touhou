@@ -1,0 +1,31 @@
+{
+  "firstHpDivergenceFrame": 14744,
+  "laterRngDivergenceFrame": 15436,
+  "nativeBossId": 67156,
+  "webBossId": 12703,
+  "extraWebDamage": 20,
+  "nativeHp14744": 544,
+  "oldWebHp14744": 541,
+  "nativeRectangle": {
+    "position": [
+      9.27999973,
+      62.2799988
+    ],
+    "size": [
+      228.863998,
+      114.431999
+    ],
+    "angle": -1.57079637
+  },
+  "geometryMatches": true,
+  "nativeOrder": [
+    "41c20e/41c216 final displacement",
+    "41c21f increments clock",
+    "41c265 checks clock against duration",
+    "41c26d enters active only if clock<duration",
+    "41c4f8 registers damage only on active branch"
+  ],
+  "candidate": "r227 compiling; not validated yet",
+  "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-b1-seed1210072085-first14744-r225-20261202\\native\\present-ia5t93uh",
+  "webDiagnostic": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r226-20261201\\th19-web-yGMZxR"
+}

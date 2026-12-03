@@ -1,0 +1,49 @@
+{
+  "result": {
+    "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-b3-seed1012100533-first16800-r350-20261202\\native\\present-bclxo3db",
+    "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r372-20261201\\th19-web-gO1Gnd",
+    "primary": null,
+    "secondary": {
+      "frame": 11150,
+      "web": 1561910058,
+      "original": 1468328337
+    },
+    "cpu": null,
+    "position": null,
+    "through": 16816
+  },
+  "wasmSha256": "487aa63c918cdd7d9fe6edde0271b2c700544bc7b2460558dbb05d2b98f52d77",
+  "rollback": {
+    "frames": [
+      16799,
+      16800
+    ],
+    "differences": [],
+    "image": true
+  },
+  "bulletAudit": {
+    "framesCompared": 16816,
+    "strictDifferentFrames": 0,
+    "overToleranceFrames": 0,
+    "firstOverTolerance": null,
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 0.0,
+    "overToleranceFrameNumbers": []
+  },
+  "pairedImages": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\orin-b3-first16800-r372-after-20261202",
+  "visualInspectionPending": false,
+  "scope": "16816-frame prefix only; full old16 regression and fresh five remain required",
+  "inspectedFrames": [
+    16800
+  ],
+  "imageHashes": {
+    "frame-16797.png": "f8f0b35936cd4eaac6f3f4705e41d9f82efdebb07a4b6b5a7437b2c524170b3b",
+    "frame-16798.png": "98d48f6cf400ab74a8508555d4b34166fe46f37e69f0ba8504f9930528b6cf5b",
+    "frame-16799.png": "8c018edd999fe02a6241a1c61504fdd2bc4ca9a93a4292105cd1bef6b4c2bacf",
+    "frame-16800.png": "09d4f553e42be55dde7fe698058b44691e8aa0ef6473eff749d259e3749a5e1e",
+    "frame-16801.png": "bb2461459acf414c37ed9beb8bd4fa42912b87db64255ec8230af9963290087e",
+    "frame-16802.png": "bfe8973386ed3677e6ded91a03a4617db101b7b50c46074487878cdd5f8f6bf6",
+    "frame-16803.png": "89bd6c11ae81d97a0089fb8bde85153d230655cae9806abd94b1594e7b7b7796",
+    "frame-16808.png": "eefad432f1ebab901b6360c925bf18fb6f13829c156782b6e645dc792c9c6b27"
+  }
+}

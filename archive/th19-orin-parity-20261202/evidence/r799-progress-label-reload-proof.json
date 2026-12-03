@@ -1,0 +1,19 @@
+{
+  "serverPid": 11868,
+  "checks": [
+    {
+      "url": "http://127.0.0.1:18480/api/status",
+      "status": 200
+    },
+    {
+      "url": "http://38.22.95.250:18480/api/status",
+      "status": 200
+    },
+    {
+      "url": "http://38.22.95.250:18480/",
+      "status": 200
+    }
+  ],
+  "pendingAuditNeverCountedAsPass": true,
+  "scope": "Display labels only; pass and alignment calculations unchanged. First launch attempt found old relative command and left service running; second verified relative server.py/cwd and replaced only that listener."
+}

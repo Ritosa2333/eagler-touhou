@@ -1,0 +1,33 @@
+{
+  "candidate": "r333",
+  "nativeBaselineAudit": "orin-b1-seed971111434-first34332-r332-20261202/baseline-state-and-bullets-audit.json",
+  "nativeCapacitySamples": "orin-b1-seed971111434-first34332-r332-20261202/readonly-capacity-memory.json",
+  "frame34332": {
+    "nativeLimit": 60,
+    "nativeCountsBefore": [
+      66,
+      0
+    ],
+    "nativeCountsAfter": [
+      64,
+      0
+    ],
+    "nativeCapacityClockAfter": 29462,
+    "oldWebLimit": 999,
+    "oldWebCapacityClockAfter": 30164
+  },
+  "rootCause": "Attack-warning freeze skips original manager update at5169ce but draw callback51aed2 still ticks capacity timer. Old web render ticked both. Equality-based thresholds3600/7200/10800 can be skipped by phase changes.",
+  "change": "Attack-warning early-return branch calls render(false); draw timer still advances while manager update is skipped. Normal render retains update. No additional state; existing clock/limit/draw marker checkpoint and digest unchanged.",
+  "nativeObservedFreezeWindows": [
+    {
+      "frame": 14071,
+      "clockRange": [
+        28803,
+        28844
+      ],
+      "samples": 42
+    }
+  ],
+  "next": "Current-seed34400 prefix, native capacity values, real rollback across observed warning freeze; then all11 old/default/B2 regression and fresh B3 five.",
+  "buildCheck": "Initial wiring at normal frame tail was optimized out (same4c6 hash); corrected actual attackFrozen early-return branch before any candidate validation."
+}

@@ -144,7 +144,6 @@ static float ease(u32 mode,float t){
 static void lerp3(float* v,const float* s,const float* t,float e){v[0]=s[0]+(t[0]-s[0])*e;v[1]=s[1]+(t[1]-s[1])*e;v[2]=s[2]+(t[2]-s[2])*e;}
 
 void AnmVm::advance_interp(){
-    if(ip_secondary_scale.active){auto&i=ip_secondary_scale;++i.elapsed;if(i.elapsed>=i.dur){i.elapsed=i.dur;i.active=false;}float e=ease(i.mode,i.dur?float(i.elapsed)/i.dur:1.f);secondary_sx=i.v0+(i.t0-i.v0)*e;secondary_sy=i.v1+(i.t1-i.v1)*e;}
     if(ip_rgb2.active){auto&i=ip_rgb2;i.elapsed++;if(i.elapsed>=i.dur){i.elapsed=i.dur;i.active=false;}float e=ease(i.mode,i.dur?float(i.elapsed)/i.dur:1.f);r2=u8(i.v0+(i.t0-i.v0)*e);g2=u8(i.v1+(i.t1-i.v1)*e);b2=u8(i.v2+(i.t2-i.v2)*e);}
     if(ip_alpha2.active){auto&i=ip_alpha2;i.elapsed++;if(i.elapsed>=i.dur){i.elapsed=i.dur;i.active=false;}float e=ease(i.mode,i.dur?float(i.elapsed)/i.dur:1.f);alpha2=i32(i.v0+(i.t0-i.v0)*e);}
     if(ip_pos.active){
@@ -234,6 +233,10 @@ void AnmVm::tick(const AnmVm* parent,bool advance_children){
         sx=ip_scale.v0+(ip_scale.t0-ip_scale.v0)*e;
         sy=ip_scale.v1+(ip_scale.t1-ip_scale.v1)*e;
     }
+    // Native opcode435 (4c03f4) initializes the secondary scale timer with
+    // the same publication flag as opcode412. Sample new timers this tick,
+    // after instructions, so their first visible value is elapsed1.
+    if(ip_secondary_scale.active){auto&i=ip_secondary_scale;++i.elapsed;if(i.elapsed>=i.dur){i.elapsed=i.dur;i.active=false;}float e=ease(i.mode,i.dur?float(i.elapsed)/i.dur:1.f);secondary_sx=i.v0+(i.t0-i.v0)*e;secondary_sy=i.v1+(i.t1-i.v1)*e;}
     }
     // Child animations have independent native lifetimes (including children
     // of an emitter that has already executed delete).
@@ -360,7 +363,7 @@ void AnmVm::run_instruction(u16 op,u32 instr_start,i16 instruction_time){
         case 435: {auto&i=ip_secondary_scale;i.active=true;i.dur=u32(read_i(0));i.mode=u32(read_i(1));i.elapsed=0;i.v0=secondary_sx;i.v1=secondary_sy;i.t0=read_f(2);i.t1=read_f(3);break;}
         case 605: {geometry=605;geometry_radius=read_f(0);segments=read_i(1);break;} // native mode 0x12: line strip
         case 618: {geometry=618;break;} // EXE switch 0x59 -> render mode 0x20 (point list)
-        case 603: case 606: case 614: {geometry=op;geometry_width=read_f(0);geometry_height=read_f(1);break;}
+        case 603: case 606: case 612: case 614: {geometry=op;geometry_width=read_f(0);geometry_height=read_f(1);break;}
         case 621: case 622: case 631: case 632: case 615: case 616: {geometry=op;geometry_radius=read_f(0);geometry_width=read_f(1);segments=read_i(2);if(op==631||op==632)segments*=2;break;}
         case 507: ignore_parent_transform=read_i(0)!=0;break;
         case 433: { // 0x4bfc3f: vector interpolation to polar endpoint (not an offset).
@@ -548,6 +551,12 @@ void AnmVm::run_instruction(u16 op,u32 instr_start,i16 instruction_time){
                         int parentScript=-1;
                         for(const auto& script:*global_scripts)if(script.second.stream==stream){parentScript=script.first;break;}
                         std::printf("ENEMYDBG {\"event\":\"anm-child\",\"script\":%u,\"registration\":%u,\"parent\":%u,\"parentScript\":%d,\"parentTime\":%d}\n",sid,child.registration,registration,parentScript,time);
+                    }
+                    if(op==504&&detached_setup_only){
+                        // Detached SHT tails construct at -1; time-zero random
+                        // values belong to their independent manager visit.
+                        child.clock_after_execution=true;child.time=-1;
+                        child.independent_tick=true;
                     }
                     if(!defer_child_initialization)child.tick(this);
                     child.constructor_initializing_=false;

@@ -1,0 +1,131 @@
+--- a/ports/th19/web/cpp/game/GameWorld.hpp
++++ b/ports/th19/web/cpp/game/GameWorld.hpp
+@@ -562,11 +562,11 @@
+     void register_marisa_extra_arrival(const std::string& sub,float x,float y,int life,
+                                        const std::vector<const EclProgram*>& source);
+ 
+-    std::function<void(const Enemy&,float,float)> visit_enemy_contact;
++    std::function<int(const Enemy&,float,float)> visit_enemy_contact;
+     bool enemy_graze_enabled=false;
+     float enemy_graze_radius=3.f;
+-    void tick_enemy_graze(const Enemy& enemy,float px,float py,float radius);
+-    void tick_enemy_graze(const Enemy& enemy,float px,float py,float radius,float contact_x,float contact_y);
++    int tick_enemy_graze(const Enemy& enemy,float px,float py,float radius);
++    int tick_enemy_graze(const Enemy& enemy,float px,float py,float radius,float contact_x,float contact_y);
+ private:
+     enum class LaserPass { BeforeCpu, Remaining, NewStraight };
+     void advance_lasers(LaserPass pass,int motion_frame);
+--- a/ports/th19/web/cpp/game/GameWorld.cpp
++++ b/ports/th19/web/cpp/game/GameWorld.cpp
+@@ -1522,14 +1522,14 @@
+     }
+ }
+ 
+-void GameWorld::tick_enemy_graze(const Enemy& e,float px,float py,float radius){
+-    tick_enemy_graze(e,px,py,radius,e.x,e.y);
+-}
+-void GameWorld::tick_enemy_graze(const Enemy& e,float px,float py,float radius,float contact_x,float contact_y){
+-    if(visit_enemy_contact)visit_enemy_contact(e,contact_x,contact_y);
++int GameWorld::tick_enemy_graze(const Enemy& e,float px,float py,float radius){
++    return tick_enemy_graze(e,px,py,radius,e.x,e.y);
++}
++int GameWorld::tick_enemy_graze(const Enemy& e,float px,float py,float radius,float contact_x,float contact_y){
++    const int contact=visit_enemy_contact?visit_enemy_contact(e,contact_x,contact_y):0;
+     // 0x50a277: graze follows this actor's contact visit, before the next ECL.
+     if(!e.active||!(e.flags&0x200)||(e.flags&0x22)||(e.status_flags&0x400)||
+-       e.contact_protection_time>=1||e.age%6)return;
++       e.contact_protection_time>=1||e.age%6)return contact;
+     const float dx=px-contact_x,dy=py-contact_y;
+     const auto overlaps=[&](float r){return (e.flags&0x1000)
+         ? nativeEnemyRectangleContact(dx,dy,e.contact_angle,e.contact_w,e.contact_h,r)
+@@ -1540,6 +1540,7 @@
+         if(traceOpeningRng)std::printf("ENEMYCONTACT {\"frame\":%d,\"id\":%u,\"age\":%d,\"hold\":%u,\"position\":[%.9g,%.9g],\"player\":[%.9g,%.9g],\"flags\":[%u,%u]}\n",battle_frame,e.id,e.age,unsigned(e.spawn_hold),contact_x,contact_y,px,py,e.flags,e.status_flags);
+         award_graze(px,py,0);
+     }
++    return contact;
+ }
+ void GameWorld::award_graze(float x,float y,u32 color){
+     extern bool traceOpeningRng;
+@@ -2015,12 +2016,13 @@
+         if(!result_phase&&!flight.arrival_registered){
+             register_marisa_extra_arrival(flight.sub,flight.x,flight.y,flight.life,flight.programs);
+             // EX arrival visits player contact before the shared counter-flight callback.
+-            const auto visit_birth_contact=[&](Enemy& actor){
+-                if(reward_mode!=2||!enemy_graze_enabled)return;
++            const auto visit_birth_contact=[&](Enemy& actor)->int{
++                if(reward_mode!=2||!enemy_graze_enabled)return 0;
+                 pickup_birth_before_item_pass=true;
+-                tick_enemy_graze(actor,player_x,player_y,enemy_graze_radius);
++                const int contact=tick_enemy_graze(actor,player_x,player_y,enemy_graze_radius);
+                 pickup_birth_before_item_pass=false;
+                 actor.extra_birth_graze_visited=true;
++                return contact;
+             };
+             if(flight.character==4||flight.character==5||flight.character==6){
+                 sound_events.push_back(62);
+@@ -2040,7 +2042,11 @@
+                 // AuraInf recognizes this birth visit before displacement.
+                 actor.previous_x=actor.x;actor.previous_y=actor.y;
+                 actor.extra_birth_motion=true;
+-                visit_birth_contact(actor);
++                const bool pendingBirthContact=visit_birth_contact(actor)!=0;
++                // A successful pending hit stops AuraInf on the constructor
++                // callback. A shield deflection returns zero and retains its
++                // already-registered half-rate birth visit.
++                if(pendingBirthContact)actor.arrival_slow_motion=false;
+                 // The birth displacement samples the first interpolated angle
+                 // and speed. The later held visit commits those scalar clocks.
+                 float angle=actor.angle,speed=actor.speed;
+@@ -2053,6 +2059,10 @@
+                 // retain the native first displacement.
+                 // Automatic EX registers before the next area publication; in-flight arrivals use the current area.
+                 auto arrivalRegion=birth_region?*birth_region:charge_region;
++                if(pendingBirthContact){
++                    arrivalRegion.held=false;
++                    arrivalRegion.retain_after_release=false;
++                }
+                 if(flight.credit_birth){
+                     // Only the C2 circle is sampled before publication. The charging
+                     // rectangle still comes from this registration's player visit.
+--- a/ports/th19/web/cpp/sdl/Application.cpp
++++ b/ports/th19/web/cpp/sdl/Application.cpp
+@@ -8049,7 +8049,8 @@
+     // AuraInf retires the charge emitter on that constructor visit, before
+     // the ANM manager can construct another six aura14 particles.
+     if(g_vs_mode&&(side?g_opp_sel:g_char_sel)==7&&
+-       g_player_damage[side].state==th19::PlayerDamage::Repelled){
++       (g_player_damage[side].state==th19::PlayerDamage::Repelled||
++        g_player_damage[side].state==th19::PlayerDamage::Pending)){
+         const auto& enemies=g_ecl_fields[side].world.enemies;
+         const bool birthContact=std::any_of(enemies.begin(),enemies.end(),[&](const auto& enemy){
+             return enemy.active&&((enemy.extra_birth_motion&&enemy.age==0)||
+@@ -8065,6 +8066,15 @@
+             g_charge[side].held=false;
+             g_charge[side].charge=0;
+             g_charge[side].last_release=0;
++            if(g_player_damage[side].state==th19::PlayerDamage::Pending){
++                // Native contact return 1 stops the Aura before subsequent
++                // enemy callbacks. Projectile movement already sampled it.
++                auto& region=g_ecl_fields[side].world.charge_region;
++                if(region.held){
++                    region.release=20;region.release_radius=region.radius;
++                    region.held=false;region.retain_after_release=false;
++                }
++            }
+         }
+     }
+     // Player contact clears the logical charge before the final AuraInf
+@@ -8601,7 +8611,12 @@
+             world.incoming_boss_level=g_charge[1-side].boss_level;
+             // Initial stage registration precedes the first enemy-manager pass.
+             // Once a wave exists, the registered stage host is visited last.
+-            world.visit_enemy_contact=[side](const th19::Enemy& enemy,float x,float y){check_vs_enemy_contact(side,enemy,x,y);};
++            world.visit_enemy_contact=[side](const th19::Enemy& enemy,float x,float y){
++                const auto previous=g_player_damage[side].state;
++                check_vs_enemy_contact(side,enemy,x,y);
++                return previous!=th19::PlayerDamage::Pending&&
++                    g_player_damage[side].state==th19::PlayerDamage::Pending?1:0;
++            };
+             world.enemy_graze_enabled=g_vs_mode&&g_player_collision_enabled&&g_big_sprite<0;
+             world.enemy_graze_radius=th19::ownsCard(player_cards(side),2)?1.5f:3.f;
+             const bool initialStage=world.current_wave==0;

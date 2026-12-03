@@ -1,0 +1,36 @@
+{
+  "nativeMemory": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-c4-anm-memory-r170-20261201\\native-c4-anm-memory.json",
+  "verifiedFrame": 8562,
+  "nativeTransparentVertexColor": "0x00ffffff",
+  "oldWebTransparentVertexColor": "0x00000000",
+  "nativeTriangleStrip": "a,b,a+1,b+1 => (a,b,a+1),(a+1,b,b+1)",
+  "oldWebDiagonal": "a to b+1",
+  "nativeStripPublisher": "0x505940 copies paired rows into each strip buffer",
+  "nativeBufferFieldOffsets": [
+    324,
+    636,
+    136,
+    136
+  ],
+  "bufferPaddingLogical": [
+    160,
+    128
+  ],
+  "viewportTransform": "webXY = (nativeBufferXY - padding)*2",
+  "nativeCornerSource": [
+    87.27999877929688,
+    52.0,
+    0.0
+  ],
+  "projectedWebCorner": [
+    -145.44000244140625,
+    -152.0
+  ],
+  "oldWebClampedCorner": [
+    1,
+    1
+  ],
+  "layer": 27,
+  "note": "Keep stage-before-actors composition; direct global39 mapping already rejected. Native buffer vertices are within overscan, so viewport-edge clamping before triangle interpolation was incorrect.",
+  "afterVerified": false
+}

@@ -1,0 +1,39 @@
+{
+  "frames": [
+    7817,
+    7818,
+    7819,
+    7820,
+    7821,
+    7822
+  ],
+  "allImagesActuallyViewed": true,
+  "visualInspectionPending": false,
+  "pairs": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\orin-b4-regression-r771-before-20261203\\pairs.json",
+  "images": [
+    {
+      "frame": 7817,
+      "sha256": "12b20e66689371a798d8ed24e143713eb4c007b1a4dfec5150e8d5a115df0efe"
+    },
+    {
+      "frame": 7818,
+      "sha256": "87b42ed2c5f3714444211de24af9fc007e387291337beab2affd92d374ad7934"
+    },
+    {
+      "frame": 7819,
+      "sha256": "475c2429c633bffe186d3e751852e4f11c0645c209a0fd80ae23c2693121ef2a"
+    },
+    {
+      "frame": 7820,
+      "sha256": "affbd8e9533b5d7c87474ddfe5d48b110123d910ad29150cab138e9bda50b3d7"
+    },
+    {
+      "frame": 7821,
+      "sha256": "a543acb055c620e5f9291e578e4f32af9200e204256db774cc5948b068e3099a"
+    },
+    {
+      "frame": 7822,
+      "sha256": "c2e10194943cd109fdc55ee78e842d57dc57bd418590b06cb55a045839958017"
+    }
+  ]
+}

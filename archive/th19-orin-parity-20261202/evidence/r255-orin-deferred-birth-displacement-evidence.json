@@ -1,0 +1,19 @@
+{
+  "seed": 1210072085,
+  "secondary": 789372905,
+  "nativeRound": 2,
+  "nativeLocalFrame": 11440,
+  "cumulativeFrame": 28011,
+  "nativeUnconvertedPositionAfterGuard": [
+    -43.81999969482422,
+    221.94000244140625
+  ],
+  "webUnconvertedPositionAfterGuardBeforeFix": [
+    -43.8100014,
+    220.440002
+  ],
+  "deferredDisplacement": 1.5,
+  "state": "Explicit pending first displacement for Orin EX registered in ordinary charging Aura. Resolve after CPU on guarded visit, clear on conversion; checkpoint copied in Enemy and included in state digest. Verification pending.",
+  "sourceSampling": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-b1-seed1210072085-first28011-r248-20261202\\readonly-cpu-memory.json",
+  "priorReport": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r254-20261201\\th19-web-wHMQVt\\report.json"
+}

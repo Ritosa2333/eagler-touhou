@@ -1,0 +1,18 @@
+{
+  "wasmSha256": "3eceb1d468fc67426cf307697a71be287cb5b0708e9ecb696fe6a045a415b68b",
+  "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fifth-after-r712-20261203\\th19-web-bnMFcv",
+  "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-b6-seed1839499344-before-r645-20261203\\attempt-1\\native\\present-92bed_co",
+  "frames": [
+    31365,
+    31366,
+    31367,
+    31368,
+    31369,
+    31370,
+    31390,
+    31400
+  ],
+  "pairs": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\orin-b6-fifth-r712-after-20261203\\pairs.json",
+  "visualInspectionPending": true,
+  "scope": "r693 current candidate fifth fix paired evidence. Prefix31410 accepted; full36000 accepted by r696; not fresh-five pass."
+}

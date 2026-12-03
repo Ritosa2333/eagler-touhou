@@ -1,0 +1,20 @@
+{
+  "wasmSha256": "7cada97bbf8e6282ada7af9864bb1036ddae9509510a40080acae4206ecf58b4",
+  "capturedThrough": 28080,
+  "primaryMismatchFrames": [
+    16250
+  ],
+  "firstDifferentPlayerControls": null,
+  "firstDifferentPlayerPosition": null,
+  "frameRollback": {
+    "frames": [
+      28010,
+      28013
+    ],
+    "differences": [],
+    "image": true
+  },
+  "browserErrors": [],
+  "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r256-20261201\\th19-web-5suFXi\\report.json",
+  "scope": "28011/28012 contact and movement repair window; unrelated 16250 one-frame primary mismatch retained. Full36000 regression pending."
+}

@@ -1,0 +1,21 @@
+{
+  "frame": 28010,
+  "nativeReference": "r271 (28109 baseline states/bullet multisets identical)",
+  "nativeSecondaryCalls": 151,
+  "webSecondaryCalls": 163,
+  "sourceCounts": {
+    "nativeAura14": 0,
+    "webAura14": 12,
+    "nativeShot7": 46,
+    "webShot7": 46,
+    "nativeShot6": 4,
+    "webShot6": 4,
+    "nativeGrazeTrajectoryCalls": 4,
+    "webGrazeTrajectoryCalls": 4
+  },
+  "root": "aura13 charge-gauge emitter registration1098162 produces six aura14 children in web after contact, absent in native. Prior seed-index matching did not establish source matching.",
+  "supersedes": "r272 source attribution to four shot tails and two graze trails was incorrect; raw call arrays remain valid.",
+  "change": "Retire only gauge particle VM and set repel-frame suppression in the existing Orin Repelled/frame0 post-bullet boundary. Gameplay charge region timing unchanged.",
+  "currentPhase": "building",
+  "githubPushed": false
+}

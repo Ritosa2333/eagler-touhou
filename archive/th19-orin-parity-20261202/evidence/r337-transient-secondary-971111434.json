@@ -1,0 +1,85 @@
+{
+  "seed": 971111434,
+  "wasmSha256": "e30b097d888d39fe42e2e12c77a642a840879f9ac92e95419f6e52a0aca59067",
+  "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-eleven-r337-regression-20261202\\th19-web-DY0xCy\\report.json",
+  "checks": {
+    "completeCoverage": true,
+    "primaryExact": true,
+    "controlsExact": true,
+    "positionsExact": true,
+    "roundClockExact": true,
+    "bulletsWithinToleranceThroughout": false,
+    "eachWindowRecoversWithinSameRound": true,
+    "roundBoundaryAndPreviousRngExact": true,
+    "finalRngExact": true,
+    "noBrowserErrors": true,
+    "buildIdentity": true
+  },
+  "windows": [
+    [
+      6636,
+      6636
+    ],
+    [
+      6731,
+      6731
+    ],
+    [
+      7607,
+      7607
+    ],
+    [
+      22048,
+      22048
+    ],
+    [
+      25042,
+      25042
+    ],
+    [
+      31204,
+      31228
+    ],
+    [
+      31230,
+      31231
+    ],
+    [
+      31233,
+      31247
+    ],
+    [
+      31249,
+      31258
+    ],
+    [
+      31260,
+      31267
+    ],
+    [
+      31269,
+      31276
+    ],
+    [
+      31278,
+      31280
+    ],
+    [
+      31282,
+      31285
+    ],
+    [
+      31289,
+      31292
+    ],
+    [
+      32292,
+      32292
+    ]
+  ],
+  "roundChanges": [
+    19952
+  ],
+  "acceptedAsNonSubstantive": false,
+  "scope": "Only transient secondary-animation RNG differences; full gameplay and boundary random state verified; strict results retained. No state or wave replacement."
+}

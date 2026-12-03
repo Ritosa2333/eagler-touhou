@@ -63,6 +63,7 @@ struct AnmVm {
     bool independent_tick=false;
     u32 independent_frame=~u32(0);
     bool defer_child_initialization=false;
+    bool detached_setup_only=false;
     std::vector<AnmVm> children;
     // ANM504 / 0x4d09b0: independent instance, captured before its first tick.
     bool detached_spawn=false;

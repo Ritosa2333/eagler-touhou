@@ -1,0 +1,20 @@
+{
+  "wasmSha256": "3eceb1d468fc67426cf307697a71be287cb5b0708e9ecb696fe6a045a415b68b",
+  "frame": 31367,
+  "round": 2,
+  "roundFrame": 1742,
+  "checks": {
+    "eightObjects": true,
+    "geometryMatches": true,
+    "cpuPositionMatches": true,
+    "blockedMatches": true,
+    "full36000Accepted": true
+  },
+  "nativeBlocked": 131348,
+  "currentWebBlocked": 131348,
+  "geometryDifferences": [],
+  "beforeProof": "r677-fifth-original-cpu-material-geometry.json",
+  "currentPrefixProof": "r694-followup-proof.json",
+  "currentFullProof": "r696-followup-proof.json",
+  "scope": "All eight relevant native/current CPU obstacle geometries and position/blocked bits directly match at previous material divergence; full current-build36000 independently accepted."
+}

@@ -1,0 +1,111 @@
+{
+  "seed": 1215339069,
+  "wasmSha256": "d7d9c04f71daca4b5734c3e4fc8b5c366b95e822c3735a2e4027d8685b31ae8e",
+  "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r564-20261202-b6\\th19-web-O02HTK\\report.json",
+  "rawBulletAudit": {
+    "framesCompared": 35999,
+    "strictDifferentFrames": 6,
+    "overToleranceFrames": 6,
+    "firstOverTolerance": {
+      "frame": 25984,
+      "side": 1,
+      "nativeCount": 5,
+      "webCount": 4
+    },
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 0.0,
+    "overToleranceFrameNumbers": [
+      25984,
+      25985,
+      25986,
+      25987,
+      25988,
+      25989
+    ]
+  },
+  "observations": [
+    {
+      "frame": 25984,
+      "side": 1,
+      "source": "native",
+      "kind": 1,
+      "color": 6,
+      "position": [
+        -240.42800903320312,
+        28.398683547973633
+      ],
+      "playerDistance": 435.15061695094903,
+      "outsideFieldWith64Margin": true
+    },
+    {
+      "frame": 25985,
+      "side": 1,
+      "source": "native",
+      "kind": 1,
+      "color": 6,
+      "position": [
+        -239.56463623046875,
+        31.905187606811523
+      ],
+      "playerDistance": 431.79307377945037,
+      "outsideFieldWith64Margin": true
+    },
+    {
+      "frame": 25986,
+      "side": 1,
+      "source": "native",
+      "kind": 1,
+      "color": 6,
+      "position": [
+        -238.70126342773438,
+        35.41168975830078
+      ],
+      "playerDistance": 428.43965851545346,
+      "outsideFieldWith64Margin": true
+    },
+    {
+      "frame": 25987,
+      "side": 1,
+      "source": "native",
+      "kind": 1,
+      "color": 6,
+      "position": [
+        -237.837890625,
+        38.91819381713867
+      ],
+      "playerDistance": 425.0904657126775,
+      "outsideFieldWith64Margin": true
+    },
+    {
+      "frame": 25988,
+      "side": 1,
+      "source": "native",
+      "kind": 1,
+      "color": 6,
+      "position": [
+        -236.97451782226562,
+        42.42469787597656
+      ],
+      "playerDistance": 421.74559755547654,
+      "outsideFieldWith64Margin": true
+    },
+    {
+      "frame": 25989,
+      "side": 1,
+      "source": "native",
+      "kind": 1,
+      "color": 6,
+      "position": [
+        -236.11114501953125,
+        45.93120193481445
+      ],
+      "playerDistance": 417.60561671036095,
+      "outsideFieldWith64Margin": true
+    }
+  ],
+  "scope": "Early diagnostic coordinates only; final unchanged canonical batch auditors and identity gate remain required.",
+  "boundaryFramesWithoutAnyDifference": [
+    25983,
+    25990
+  ]
+}

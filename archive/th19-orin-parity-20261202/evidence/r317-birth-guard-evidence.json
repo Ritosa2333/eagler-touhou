@@ -1,0 +1,65 @@
+{
+  "candidate": "r317",
+  "nativeFocus": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-b1-seed598859749-first33893-r308-20261202\\native\\present-b0e0mg_z",
+  "nativeBaselineAudit": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-b1-seed598859749-first33893-r308-20261202\\baseline-state-and-bullets-audit.json",
+  "cpuFrame": 33893,
+  "nativeObstacleIndex": 45,
+  "nativeObstaclePointer": 385709944,
+  "nativeAt33893": [
+    20.270000457763672,
+    161.61000061035156,
+    14,
+    1.5707963705062866,
+    1.5
+  ],
+  "nativeAt33894": [
+    20.270000457763672,
+    161.61000061035156,
+    14,
+    1.5707963705062866,
+    1.5
+  ],
+  "nativeAt33895": [
+    20.270000457763672,
+    161.58999633789062,
+    8,
+    -1.5707963705062866,
+    0.0200042724609375
+  ],
+  "webAt33893": [
+    20.2700005,
+    161.589996,
+    8,
+    -1.57079637,
+    0.0200042725
+  ],
+  "candidateChange": "Early ordinary-rectangle conversion requires extra_birth_displacement_deferred; active C2 circle path unchanged.",
+  "state": "Narrow candidate applied; prefix33905 including19896 and real rollback pending.",
+  "contrastingValidConversion": {
+    "captureFrame": 19895,
+    "id": 18523,
+    "deferred": true,
+    "position": [
+      -88.7300034,
+      114.050003
+    ],
+    "region": [
+      -97.8000031,
+      137.470001,
+      50
+    ]
+  },
+  "contrastingInvalidConversion": {
+    "captureFrame": 33893,
+    "id": 46534,
+    "deferred": false,
+    "position": [
+      20.2700005,
+      161.610001
+    ]
+  },
+  "rejectedCandidate": {
+    "revision": "r310",
+    "reason": "Removing all guarded rectangle conversion broke19896 primary RNG; source restored before refinement."
+  }
+}

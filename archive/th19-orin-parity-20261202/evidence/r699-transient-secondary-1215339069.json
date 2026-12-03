@@ -1,0 +1,101 @@
+{
+  "seed": 1215339069,
+  "wasmSha256": "3eceb1d468fc67426cf307697a71be287cb5b0708e9ecb696fe6a045a415b68b",
+  "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-jl2Rth\\report.json",
+  "checks": {
+    "completeCoverage": true,
+    "primaryExact": true,
+    "controlsExact": true,
+    "positionsExact": true,
+    "roundClockExact": true,
+    "bulletsWithinToleranceThroughout": false,
+    "eachWindowRecoversWithinSameRound": true,
+    "roundBoundaryAndPreviousRngExact": true,
+    "finalRngExact": true,
+    "noBrowserErrors": true,
+    "buildIdentity": true
+  },
+  "windows": [
+    [
+      12078,
+      12079
+    ],
+    [
+      12081,
+      12095
+    ],
+    [
+      12097,
+      12105
+    ],
+    [
+      12107,
+      12111
+    ],
+    [
+      12113,
+      12114
+    ],
+    [
+      12116,
+      12118
+    ],
+    [
+      12120,
+      12133
+    ],
+    [
+      12135,
+      12149
+    ],
+    [
+      12151,
+      12166
+    ],
+    [
+      12168,
+      12168
+    ],
+    [
+      12517,
+      12517
+    ],
+    [
+      16672,
+      16672
+    ],
+    [
+      17576,
+      17576
+    ],
+    [
+      17635,
+      17635
+    ],
+    [
+      17640,
+      17640
+    ],
+    [
+      18152,
+      18152
+    ],
+    [
+      22898,
+      22898
+    ],
+    [
+      24167,
+      24167
+    ],
+    [
+      29294,
+      29294
+    ]
+  ],
+  "roundChanges": [
+    13861
+  ],
+  "acceptedAsNonSubstantive": false,
+  "scope": "Only transient secondary-animation RNG differences; full gameplay and boundary random state verified; strict results retained. No state or wave replacement."
+}

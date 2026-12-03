@@ -1,0 +1,16 @@
+{
+  "readOnly": true,
+  "processAccessMask": "0x10 PROCESS_VM_READ only",
+  "pid": 14676,
+  "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-third-angle-r649-20261203\\angle-attempt-1\\native\\present-ubpe9w_y",
+  "file": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-third-angle-r649-20261203\\readonly-angle-r648-pid14676.jsonl",
+  "fileSha256": "73e9266e3a5a9055ab0130836811cc0849e61594c827e2a15f9f00b001617aa0",
+  "targetSegment": 0,
+  "targetLocalFrames": [
+    30817,
+    30862
+  ],
+  "samples": 189,
+  "atomicFrameSnapshot": false,
+  "acceptance": "Diagnostic samples only; require matching r606 native baseline proof, stable angle across frames and frameBefore==frameAfter before using for a product correction."
+}

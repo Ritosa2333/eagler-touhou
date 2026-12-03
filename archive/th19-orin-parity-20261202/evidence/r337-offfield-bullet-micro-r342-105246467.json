@@ -1,0 +1,77 @@
+{
+  "seed": 105246467,
+  "wasmSha256": "e30b097d888d39fe42e2e12c77a642a840879f9ac92e95419f6e52a0aca59067",
+  "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-eleven-r337-regression-20261202\\th19-web-H0aM9w\\report.json",
+  "rawBulletAudit": {
+    "framesCompared": 35999,
+    "strictDifferentFrames": 845,
+    "overToleranceFrames": 1,
+    "firstOverTolerance": {
+      "frame": 13550,
+      "side": 0,
+      "nativeCount": 75,
+      "webCount": 74
+    },
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 0.010009765625,
+    "overToleranceFrameNumbers": [
+      13550
+    ]
+  },
+  "checks": {
+    "complete36000": true,
+    "primaryExact": true,
+    "controlsExact": true,
+    "positionsExact": true,
+    "roundClockExact": true,
+    "noBrowserErrors": true,
+    "allBulletErrorsAccountedFor": true,
+    "oneShortContiguousWindow": true,
+    "immediateRecoveryBeforeAndAfter": true,
+    "oneExtraSmallBulletPerFrame": true,
+    "oneSideOnly": true,
+    "pointsOutsideFieldWith64Margin": true,
+    "farFromOwnPlayer": true,
+    "secondaryRecoversWithinSameRound": true,
+    "rngExactAtRoundBoundaryAndPreviousFrame": true,
+    "finalRngExact": true,
+    "buildMatches": true,
+    "nativeTraceIdentity": true
+  },
+  "observations": [
+    {
+      "frame": 13550,
+      "side": 0,
+      "nativeOnly": 1,
+      "webOnly": 0,
+      "points": [
+        {
+          "source": "native",
+          "kind": 12,
+          "color": 2,
+          "position": [
+            40.332740783691406,
+            -71.99950408935547
+          ],
+          "playerDistance": 513.7597324450478
+        }
+      ]
+    }
+  ],
+  "secondaryWindows": [
+    [
+      23078,
+      23081
+    ],
+    [
+      23083,
+      23083
+    ]
+  ],
+  "roundChanges": [
+    23393
+  ],
+  "acceptedAsNonSubstantive": true,
+  "auditorSha256": "f78a5881de99effdd361c0082a7dba3ea5f57d021f1417d7f3fb86c928707ab2",
+  "scope": "Off-field small-bullet lifecycle microdifference only, up to6 captured ticks; supported by r341 six-frame native-only off-field small-bullet coordinate evidence. Full primary/CPU/position/round and all other bullets verified; strict original records and audit remain unchanged. No whole-scene pixel equality claim."
+}

@@ -1,0 +1,24 @@
+{
+  "baseline": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261202-b1\\native-1210072085\\present-wauw5ytn",
+  "new": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-b1-seed1210072085-first28011-r271-20261202\\native\\present-9tctacxf",
+  "sharedUniqueBattleFrames": 28109,
+  "lastSegmentFrame": [
+    1,
+    11539
+  ],
+  "differentFrameCounts": {
+    "rng": 0,
+    "playerControls": 0,
+    "playerPositionBits": 0
+  },
+  "first": {},
+  "identityMatches": false,
+  "identity": {
+    "observerSha256": "30b3de509d8ab4677a7947df608d8b0345c2e49664753a2a148f56770292fb7e",
+    "originalExecutableSha256": "804107d9033601f69c251a5e6e449bd88d9add36591129db394765295893bac6",
+    "cpuDriverSha256": "999168f54b4b6ab8df60377d02f67a54a626af9ed8f90ec4f6f6b0300df08cab",
+    "replayFixtureSha256": "d62a5f488541c98aa09e7946104d126822ae6955dd7ef46179666dd62a31da5d"
+  },
+  "allComparedStatesEqual": false,
+  "scope": "Last observed state per positive segment/frame; RNG, controls and player positions. No bullet or enemy-state claim."
+}

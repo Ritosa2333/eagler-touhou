@@ -1,0 +1,37 @@
+{
+  "wasmSha256": "b546d925e22bfa02bf0f50754722907f466547f65cdfb81ec3915d2b2fedaccf",
+  "source106Unchanged": true,
+  "documentationChecks": [
+    {
+      "command": "npm run docs:index",
+      "passed": true,
+      "documents": 614,
+      "sourceDirectories": 21
+    },
+    {
+      "command": "npm run docs:check",
+      "passed": true,
+      "documents": 614,
+      "sourceDirectories": 21
+    }
+  ],
+  "publicChecks": [
+    {
+      "url": "http://38.22.95.250:18480/",
+      "status": 200
+    },
+    {
+      "url": "http://38.22.95.250:18480/api/status",
+      "status": 200
+    },
+    {
+      "url": "http://38.22.95.250:18480/images/orin-b4-regression-r786-after-20261203/frame-7819.png",
+      "status": 200
+    },
+    {
+      "url": "http://38.22.95.250:18480/images/orin-b7-fifth-r787-after-20261203/frame-20062.png",
+      "status": 200
+    }
+  ],
+  "scope": "Current stage checks; all36 regression and B8 first attempt still running/pending. Not a completion gate."
+}

@@ -1,0 +1,426 @@
+{
+  "kind": "Bounded direct evidence only; strict verdict unchanged",
+  "nativeSupplementGameplayAudit": {
+    "sharedFrames": 34396,
+    "last": [
+      1,
+      14391
+    ],
+    "differentFrameCounts": {
+      "primaryRng": 0,
+      "animationRng": 14389,
+      "playerControls": 0,
+      "playerPositionBits": 0,
+      "bulletPositions": 0
+    },
+    "first": {
+      "animationRng": [
+        1,
+        1
+      ]
+    },
+    "identity": {
+      "observerSha256": {
+        "baseline": "30b3de509d8ab4677a7947df608d8b0345c2e49664753a2a148f56770292fb7e",
+        "diagnostic": "30b3de509d8ab4677a7947df608d8b0345c2e49664753a2a148f56770292fb7e",
+        "equal": true
+      },
+      "originalExecutableSha256": {
+        "baseline": "804107d9033601f69c251a5e6e449bd88d9add36591129db394765295893bac6",
+        "diagnostic": "804107d9033601f69c251a5e6e449bd88d9add36591129db394765295893bac6",
+        "equal": true
+      },
+      "cpuDriverSha256": {
+        "baseline": "999168f54b4b6ab8df60377d02f67a54a626af9ed8f90ec4f6f6b0300df08cab",
+        "diagnostic": "999168f54b4b6ab8df60377d02f67a54a626af9ed8f90ec4f6f6b0300df08cab",
+        "equal": true
+      },
+      "replayFixtureSha256": {
+        "baseline": "dfc6ef943d855a2650f16d9eceb4455bd6a23bec9991f15a661b58aca5a1a378",
+        "diagnostic": "dfc6ef943d855a2650f16d9eceb4455bd6a23bec9991f15a661b58aca5a1a378",
+        "equal": true
+      }
+    },
+    "gameIdentitiesEqual": true,
+    "allComparedStateAndBulletsEqual": false,
+    "allComparedGameplayStateAndBulletsEqual": true,
+    "scope": "Last positive segment/frame observation. Exact RNG/controls/positionBits and per-seat bulletPositions multisets; no enemy or hidden-state claim."
+  },
+  "nativeSupplementAnimationRngDiffers": true,
+  "frames": [
+    {
+      "frame": 34272,
+      "roundFrame": 14266,
+      "webControls": [
+        67,
+        67
+      ],
+      "nativeControls": [
+        19,
+        67
+      ],
+      "changedMask": [
+        80,
+        0
+      ],
+      "webDamage": [
+        5,
+        1,
+        2,
+        99,
+        252507,
+        2
+      ],
+      "nativeExactPositionMatchedSnapshots": [
+        {
+          "cpu": 358764576,
+          "player": 335161976,
+          "state": 5,
+          "timer": 0,
+          "invulnerable": 99,
+          "angleBits": 1077987991,
+          "positionBits": [
+            3271862784,
+            1132233216
+          ]
+        },
+        {
+          "cpu": 358764576,
+          "player": 335161976,
+          "state": 5,
+          "timer": 1,
+          "invulnerable": 99,
+          "angleBits": 1077987991,
+          "positionBits": [
+            3271862784,
+            1132233216
+          ]
+        }
+      ]
+    },
+    {
+      "frame": 34273,
+      "roundFrame": 14267,
+      "webControls": [
+        65,
+        65
+      ],
+      "nativeControls": [
+        67,
+        65
+      ],
+      "changedMask": [
+        2,
+        0
+      ],
+      "webDamage": [
+        5,
+        2,
+        2,
+        98,
+        252757,
+        2
+      ],
+      "nativeExactPositionMatchedSnapshots": [
+        {
+          "cpu": 358764576,
+          "player": 335161976,
+          "state": 5,
+          "timer": 2,
+          "invulnerable": 98,
+          "angleBits": 1077987991,
+          "positionBits": [
+            3271989248,
+            1132249600
+          ]
+        }
+      ]
+    },
+    {
+      "frame": 34281,
+      "roundFrame": 14275,
+      "webControls": [
+        3,
+        161
+      ],
+      "nativeControls": [
+        65,
+        161
+      ],
+      "changedMask": [
+        66,
+        0
+      ],
+      "webDamage": [
+        5,
+        10,
+        2,
+        90,
+        254507,
+        2
+      ],
+      "nativeExactPositionMatchedSnapshots": [
+        {
+          "cpu": 358764576,
+          "player": 335161976,
+          "state": 5,
+          "timer": 10,
+          "invulnerable": 90,
+          "angleBits": 1077987991,
+          "positionBits": [
+            3272343552,
+            1132364288
+          ]
+        }
+      ]
+    },
+    {
+      "frame": 34282,
+      "roundFrame": 14276,
+      "webControls": [
+        1,
+        161
+      ],
+      "nativeControls": [
+        131,
+        161
+      ],
+      "changedMask": [
+        130,
+        0
+      ],
+      "webDamage": [
+        5,
+        11,
+        2,
+        89,
+        254695,
+        2
+      ],
+      "nativeExactPositionMatchedSnapshots": [
+        {
+          "cpu": 358764576,
+          "player": 335161976,
+          "state": 5,
+          "timer": 10,
+          "invulnerable": 89,
+          "angleBits": 1077987991,
+          "positionBits": [
+            3272343552,
+            1132376576
+          ]
+        },
+        {
+          "cpu": 358764576,
+          "player": 335161976,
+          "state": 5,
+          "timer": 11,
+          "invulnerable": 89,
+          "angleBits": 1077987991,
+          "positionBits": [
+            3272343552,
+            1132376576
+          ]
+        }
+      ]
+    },
+    {
+      "frame": 34283,
+      "roundFrame": 14277,
+      "webControls": [
+        1,
+        97
+      ],
+      "nativeControls": [
+        129,
+        97
+      ],
+      "changedMask": [
+        128,
+        0
+      ],
+      "webDamage": [
+        5,
+        12,
+        2,
+        88,
+        254875,
+        2
+      ],
+      "nativeExactPositionMatchedSnapshots": [
+        {
+          "cpu": 358764576,
+          "player": 335161976,
+          "state": 5,
+          "timer": 12,
+          "invulnerable": 88,
+          "angleBits": 1077987991,
+          "positionBits": [
+            3272343552,
+            1132388352
+          ]
+        }
+      ]
+    },
+    {
+      "frame": 34284,
+      "roundFrame": 14278,
+      "webControls": [
+        1,
+        161
+      ],
+      "nativeControls": [
+        129,
+        161
+      ],
+      "changedMask": [
+        128,
+        0
+      ],
+      "webDamage": [
+        5,
+        13,
+        2,
+        87,
+        255054,
+        2
+      ],
+      "nativeExactPositionMatchedSnapshots": [
+        {
+          "cpu": 358764576,
+          "player": 335161976,
+          "state": 5,
+          "timer": 13,
+          "invulnerable": 87,
+          "angleBits": 1077987991,
+          "positionBits": [
+            3272343552,
+            1132400128
+          ]
+        }
+      ]
+    },
+    {
+      "frame": 34285,
+      "roundFrame": 14279,
+      "webControls": [
+        1,
+        107
+      ],
+      "nativeControls": [
+        129,
+        107
+      ],
+      "changedMask": [
+        128,
+        0
+      ],
+      "webDamage": [
+        5,
+        14,
+        2,
+        86,
+        255226,
+        2
+      ],
+      "nativeExactPositionMatchedSnapshots": [
+        {
+          "cpu": 358764576,
+          "player": 335161976,
+          "state": 5,
+          "timer": 14,
+          "invulnerable": 86,
+          "angleBits": 1077987991,
+          "positionBits": [
+            3272343552,
+            1132411392
+          ]
+        }
+      ]
+    },
+    {
+      "frame": 34286,
+      "roundFrame": 14280,
+      "webControls": [
+        1,
+        107
+      ],
+      "nativeControls": [
+        129,
+        107
+      ],
+      "changedMask": [
+        128,
+        0
+      ],
+      "webDamage": [
+        5,
+        15,
+        2,
+        85,
+        255390,
+        2
+      ],
+      "nativeExactPositionMatchedSnapshots": [
+        {
+          "cpu": 358764576,
+          "player": 335161976,
+          "state": 5,
+          "timer": 15,
+          "invulnerable": 85,
+          "angleBits": 1077987991,
+          "positionBits": [
+            3272343552,
+            1132422144
+          ]
+        }
+      ]
+    },
+    {
+      "frame": 34287,
+      "roundFrame": 14281,
+      "webControls": [
+        1,
+        107
+      ],
+      "nativeControls": [
+        131,
+        107
+      ],
+      "changedMask": [
+        130,
+        0
+      ],
+      "webDamage": [
+        5,
+        16,
+        2,
+        84,
+        255546,
+        2
+      ],
+      "nativeExactPositionMatchedSnapshots": [
+        {
+          "cpu": 358764576,
+          "player": 335161976,
+          "state": 5,
+          "timer": 16,
+          "invulnerable": 84,
+          "angleBits": 1077987991,
+          "positionBits": [
+            3272343552,
+            1132432384
+          ]
+        }
+      ]
+    }
+  ],
+  "effectOfChangedBits": "0x10/20/40/80 direction disabled by state5; 0x2 charge cleared by weapon gate while state5 timer<40. Fire/bomb/focus unchanged.",
+  "scope": "Nine observed frames only. Requires full36000 batch invariants and independent audit before gameplay classification.",
+  "sha256": {
+    "work\\orin-b3-seed2005309001-first34272-r405-20261202\\readonly-player-state-memory.json": "edd77f6a8b1fbac328bbd6a4df3e7e2fa4ba24fdd66e8716a6be3204f342db2a",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r399-20261201\\th19-web-ZIMrQD\\report.json": "da85cf31014006be2e98ad69580043927c4687b6308784057ed54a7153706242",
+    "work\\eagler-touhou-marisa\\ports\\th19\\web\\cpp\\game\\PlayerDamage.hpp": "7580189755b0bf1ac6f4cf000bddea3f27a3d62e012b7e7d622aaac79c4ace21",
+    "work\\eagler-touhou-marisa\\ports\\th19\\web\\cpp\\sdl\\Application.cpp": "3094db6da924f6ab260a8557aa086e157b3a5793cd146388f6640297d2600676"
+  }
+}

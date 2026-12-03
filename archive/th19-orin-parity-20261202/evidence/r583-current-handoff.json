@@ -1,0 +1,48 @@
+{
+  "updatedAt": "2026-12-02T17:20:51.080812+00:00",
+  "old26FinalGateAccepted": true,
+  "old26FinalGate": "r568-old26-current-build-final-gate.json",
+  "b6": [
+    {
+      "seed": 1215339069,
+      "phase": "web",
+      "sampled": 36000
+    },
+    {
+      "seed": 37136280,
+      "phase": "web",
+      "sampled": 0
+    },
+    {
+      "seed": 413005818,
+      "phase": "web-queued",
+      "sampled": 0
+    },
+    {
+      "seed": 446505013,
+      "phase": "web-queued",
+      "sampled": 0
+    },
+    {
+      "seed": 1839499344,
+      "phase": "web-queued",
+      "sampled": 0
+    }
+  ],
+  "frozenWasm": "d7d9c04f71daca4b5734c3e4fc8b5c366b95e822c3735a2e4027d8685b31ae8e",
+  "docsHistoryPreserved": "history/r581-history-migration-manifest.json; relocatedMarkdown and byte-exact original.txt snapshots",
+  "docsIndexSession": 39100,
+  "docsIndexNodePid": 2492,
+  "docsIndexGitChildPid": 15076,
+  "docsCheck": "must run after index; then final docs update/check after B6",
+  "dashboardPid": 8188,
+  "r582ReaderExperiment": "Rejected by real Windows concurrent replace probe; active_batch.py restored to r579 hash; experiment was never loaded by server. No game/harness change.",
+  "r576After18321Pairs": "watcher waits B6 accepted; must actually inspect five images and clear pending before completion",
+  "remaining": [
+    "B6 five same-build first-attempt full36000 gameplay passes plus r569",
+    "r576 paired after screenshots actual inspection",
+    "final docs/results/manifest/public completion state",
+    "docs:index/docs:check final checks",
+    "completion audit; noOrinPush"
+  ]
+}

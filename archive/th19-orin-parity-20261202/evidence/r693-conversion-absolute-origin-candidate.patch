@@ -1,0 +1,13 @@
+--- D:\Codex\2026-11-10\https-github-com-ritosa2333-eagler-touhou\work\eagler-touhou-marisa\ports\th19\web\cpp\game\GameWorld.cpp
++++ D:\Codex\2026-11-10\https-github-com-ritosa2333-eagler-touhou\work\eagler-touhou-marisa\ports\th19\web\cpp\game\GameWorld.cpp
+@@ -1761,7 +1761,9 @@
+                 // The registered Aura retains this arrival's half-speed motion
+                 // gate through conversion, before the guarded CPU publication.
+                 const float conversionStep=enemy.arrival_slow_motion?.5f:1.f;
+-                enemy.set_absolute_position(snapEnemyCoordinate(enemy.x+vx*conversionStep),snapEnemyCoordinate(enemy.y+vy*conversionStep));
++                // 0x50c540 combines a separately integrated absolute record.
++                // The published contact grid must not become the next motion origin.
++                enemy.set_absolute_position(snapEnemyCoordinate(enemy.absolute_x()+vx*conversionStep),snapEnemyCoordinate(enemy.absolute_y()+vy*conversionStep));
+                 enemy.combined_dx=enemy.x-enemy.previous_x;enemy.combined_dy=enemy.y-enemy.previous_y;
+                 enemy.attack_entry=Enemy::AttackEntry::None;
+                 enemy.arrival_motion=Enemy::ArrivalMotion::HoldScriptUpdated;

@@ -1,0 +1,40 @@
+{
+  "wasmSha256": "b546d925e22bfa02bf0f50754722907f466547f65cdfb81ec3915d2b2fedaccf",
+  "leftFieldOriginalGeometry": {
+    "frame": 7818,
+    "webHost": 4533,
+    "nativeHost": 66464,
+    "webRegisteredOrigin": [
+      80.8700027,
+      64.1999969
+    ],
+    "circleOrigin": [
+      18.140625,
+      242.65625
+    ],
+    "webPublishedPriorRadius": 167.194717,
+    "nextCircleRadius": 180.639984,
+    "enemyRadius": 14,
+    "distance": 189.16027357011438,
+    "nativeNextCpuPosition": [
+      80.87,
+      64.18
+    ],
+    "webNextCpuPosition": [
+      80.86,
+      65.69
+    ],
+    "nativeNextEcl": "ExtraDisableMove",
+    "webNextEcl": "ExtraEnable",
+    "hypothesis": "EX birth tests previous published C2 circle radius; upcoming C2 area radius reaches origin on same tick, original suppresses first displacement. Need current-circle phase validation before changing shared behavior."
+  },
+  "rightFieldOriginalEvidence": "r739-guarded-aura-readonly-root-cause.json",
+  "rightFieldMatchedNativeTrace": "r737-sampled-native-baseline-proof.json",
+  "bothPrefixAndRealRollbackGate": "r770-dual-prefix-gate.json",
+  "bothFull36000Gate": "r774-followup-proof.json",
+  "all36OriginalReferenceGate": "r780-all36-current-build-final-gate.json",
+  "currentSourceSha256": "2da0614754cd3329fdd79f7a6ed0893b368392571f90ea3fd57d652a1e7462f4",
+  "finalPatch": "r805-final-field-stage-vs-3ece.patch",
+  "mechanism": "VS right guarded callback precedes right C2 publication; left callback follows right CPU and retains this visit established C2. Birth and guarded queries must respect their receiver field phase. Right uses published world skill circle; left uses current established area while rectangle retains current receiver visit.",
+  "scope": "Original numeric/read-only samples plus both problematic full36000 and all36 regression. FreshB8 first attempt is independently checked."
+}

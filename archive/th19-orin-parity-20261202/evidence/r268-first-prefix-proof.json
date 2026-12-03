@@ -1,0 +1,32 @@
+{
+  "wasmSha256": "259d8dd22aa6902940973766b6cd3dbf34d472a9514f1787a31f1878092e6c08",
+  "capturedThrough": 28080,
+  "primaryMismatchFrames": [
+    16250
+  ],
+  "cpu": null,
+  "position": null,
+  "frameRollback": {
+    "frames": [
+      28010,
+      28013
+    ],
+    "differences": [],
+    "image": true
+  },
+  "bulletAudit": {
+    "framesCompared": 28079,
+    "strictDifferentFrames": 0,
+    "overToleranceFrames": 0,
+    "firstOverTolerance": null,
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 0.0
+  },
+  "secondaryDifferenceFirst": {
+    "frame": 19320,
+    "web": 1487897911,
+    "original": 1738031654
+  },
+  "browserErrors": [],
+  "scope": "Contact/motion gameplay prefix28080, enemy bullets strict equal. Primary frame16250 recovers next frame; secondary block from28010 needs later natural-round validation; not a full36000 PASS."
+}

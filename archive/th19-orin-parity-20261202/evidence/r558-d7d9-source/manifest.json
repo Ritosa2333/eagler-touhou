@@ -1,0 +1,21 @@
+{
+  "wasmSha256": "d7d9c04f71daca4b5734c3e4fc8b5c366b95e822c3735a2e4027d8685b31ae8e",
+  "files": {
+    "ports/th19/web/cpp/game/AnmGeometry.hpp": "baa4b0e96ca96e91f38c2f372b32288af20e35745997ee6ff0d3ee2723f4b7da",
+    "ports/th19/web/cpp/game/AnmVm.cpp": "d55578e6fd62a1ac92c2924a7bee5a0ab70538800fc05d6744e11423bd0452c4",
+    "ports/th19/web/cpp/game/AnmVm.hpp": "10c0c8264c68d5921452bab799394068778d817909e0abf7bf4f2a9f0b43cb7b",
+    "ports/th19/web/cpp/game/ChargeAttack.hpp": "f8152df8a293f279ed2be4382a4e8cb7a091bd980b086c795e6cc802f147cafe",
+    "ports/th19/web/cpp/game/ChargePoint.hpp": "b83de0bef10b194a773f2233da638e5a806b197f3f9d1fe72fa292d9764da600",
+    "ports/th19/web/cpp/game/ChargeRegion.hpp": "8f82b3694cb2bf8ae8756af9ed99b2880ee314fb5259a9d32c0c5807e801c8b3",
+    "ports/th19/web/cpp/game/EclVm.hpp": "728eca21becb2f42f8cea0c5c13c18955912188f0e5b6fd9f26bb575fc1af884",
+    "ports/th19/web/cpp/game/GameObject.cpp": "7ab86b8084aa9b94f81e9fd30397871830b86bcf380cc544b960eab982d5ac0f",
+    "ports/th19/web/cpp/game/GameWorld.cpp": "a91a4f32c6c59ea6645bf6cae341122ba5a4da89feac765a42beb296f119e774",
+    "ports/th19/web/cpp/game/GameWorld.hpp": "0d180a18f661a73447c9500f94d538b381ab40748d52705430a9b1e1df46e9b1",
+    "ports/th19/web/cpp/game/PlayerBomb.hpp": "2b4f96037daf79a5c34bacee810c2d7621b0e908efbb9df131df04ac92346114",
+    "ports/th19/web/cpp/game/PlayerDamage.hpp": "7580189755b0bf1ac6f4cf000bddea3f27a3d62e012b7e7d622aaac79c4ace21",
+    "ports/th19/web/cpp/game/SpiritRouting.hpp": "a5f8de980f2628f061fa39f849e8ebee604220f598d0914c403be1d29d90ae6d",
+    "ports/th19/web/cpp/sdl/Application.cpp": "fb59cef1f931e5f6e425210b3f692db1c37bf8223853ac2f2f38136fa13ea422",
+    "ports/th19/web/cpp/sdl/ApplicationCheckpoint.inc": "1970b6b31132da4d18c2c063421874ed016964526db28e904a7360f2fb0a2682"
+  },
+  "acceptance": "prefix12720 strict + original failed3 complete main streams passed; full26 and freshB6 pending"
+}

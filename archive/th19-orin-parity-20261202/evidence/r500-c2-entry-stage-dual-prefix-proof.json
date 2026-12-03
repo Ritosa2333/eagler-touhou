@@ -1,0 +1,78 @@
+{
+  "proofs": [
+    {
+      "checks": {
+        "allMainAndSecondaryExact": true,
+        "bulletZero": true,
+        "rollbackExact": true,
+        "noWaveOverride": true,
+        "noBrowserError": true
+      },
+      "result": {
+        "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-b1-seed1210072085-first1760-r483-20261202\\native\\present-57gpip3d",
+        "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r498-20261201\\th19-web-UKyks7",
+        "primary": null,
+        "secondary": null,
+        "cpu": null,
+        "position": null,
+        "through": 1900
+      },
+      "wasmSha256": "0bbe72e016a7bd87eed30a7a6ef39df464f83be020d7addc3c65505828f0f1ee",
+      "rollback": {
+        "frames": [
+          1758,
+          1761
+        ],
+        "differences": [],
+        "image": true
+      },
+      "bulletAudit": {
+        "framesCompared": 1900,
+        "strictDifferentFrames": 0,
+        "overToleranceFrames": 0,
+        "firstOverTolerance": null,
+        "tolerance": 0.021,
+        "maxCoordinateDelta": 0.0,
+        "overToleranceFrameNumbers": []
+      }
+    },
+    {
+      "checks": {
+        "allMainAndSecondaryExact": true,
+        "bulletZero": true,
+        "rollbackExact": true,
+        "noWaveOverride": true,
+        "noBrowserError": true
+      },
+      "result": {
+        "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-b4-seed1810621166-first7820-r430-20261202\\native\\present-lu6t9pns",
+        "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r499-20261201\\th19-web-Bu5WQK",
+        "primary": null,
+        "secondary": null,
+        "cpu": null,
+        "position": null,
+        "through": 7850
+      },
+      "wasmSha256": "0bbe72e016a7bd87eed30a7a6ef39df464f83be020d7addc3c65505828f0f1ee",
+      "rollback": {
+        "frames": [
+          7818,
+          7820
+        ],
+        "differences": [],
+        "image": true
+      },
+      "bulletAudit": {
+        "framesCompared": 7850,
+        "strictDifferentFrames": 0,
+        "overToleranceFrames": 0,
+        "firstOverTolerance": null,
+        "tolerance": 0.021,
+        "maxCoordinateDelta": 0.0,
+        "overToleranceFrameNumbers": []
+      }
+    }
+  ],
+  "build": "0bbe72e016a7bd87eed30a7a6ef39df464f83be020d7addc3c65505828f0f1ee",
+  "scope": "Dual distinct C2 arrival prefix proof, not full36000 batch or fresh5 acceptance."
+}

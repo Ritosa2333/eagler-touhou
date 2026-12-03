@@ -1,0 +1,18 @@
+{
+  "createdAt": "2026-12-02T16:22:05.040559+00:00",
+  "scope": "Current-build supplementary evidence archived; old26 and freshB6 final gates remain pending.",
+  "files": [
+    {
+      "name": "r566-current-web-repel-direct-proof.json",
+      "sha256": "eb98fdaab65ac73b10ac0146b2488431a8a3f3b57dbead00728bb02d22de5bcd"
+    },
+    {
+      "name": "r573-auditor-equivalence.json",
+      "sha256": "b730f17fce89a394222a9468e9e6f999c4ce41f74954594ed6bd6e633ee46f56"
+    },
+    {
+      "name": "r564-b6-first-attempt-readiness.json",
+      "sha256": "ac92b4f8b5dbd77e33efea5f2d4f065252e474419328e58806d22ce38bbaef16"
+    }
+  ]
+}

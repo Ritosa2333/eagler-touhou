@@ -1,0 +1,11 @@
+{
+  "recordedAt": "2026-12-02T18:44:03.340972+00:00",
+  "sampler": "r612",
+  "retiredPids": [
+    15192
+  ],
+  "samples": 0,
+  "gameOrObserverChanged": false,
+  "nativeCaptureAcceptedSeparately": "r614 baseline all checks true; no angle evidence was claimed",
+  "nextAction": "First run current16a8 third target prefix. If still failing, restart passive angle sampling with signed prebattle-frame handling, validated module base and live clock logging before another original launch. Original r612 read unsigned frame and could leave before gameplay on a negative warmup clock; verify with live clock before trusting that explanation."
+}

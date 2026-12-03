@@ -1,0 +1,18 @@
+{
+  "verifiedAt": "2026-12-02T17:34:11.015178+00:00",
+  "scope": "r581 historical document migration and current old26/B6-in-progress documentation; final post-repair documentation will need its own check.",
+  "docsIndex": {
+    "command": "npm run docs:index",
+    "exitCode": 0,
+    "session": 39100,
+    "documents": 611,
+    "sourceDirectories": 21
+  },
+  "docsCheck": {
+    "command": "npm run docs:check",
+    "exitCode": 0,
+    "session": 43818,
+    "documents": 611,
+    "sourceDirectories": 21
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "wasmSha256": "d7d9c04f71daca4b5734c3e4fc8b5c366b95e822c3735a2e4027d8685b31ae8e",
+  "gameplayPassed": 2,
+  "total": 5,
+  "eachFrames": 36000,
+  "firstAttemptBatchFailed": true,
+  "rawAndAuditedEvidencePreserved": true,
+  "files": [
+    {
+      "file": "r564-b6-offfield-bullet-micro-r342-1215339069.json",
+      "sha256": "b115c35f23903ada59259478680a65149f7d87fa79d65fb41f2cc112b474d169"
+    },
+    {
+      "file": "r564-b6-plan.json",
+      "sha256": "6a00e112b7354fc0500f191ddfc83e7d0ca91a7c8a8b376153d1b8dbf768fc6c"
+    },
+    {
+      "file": "r564-b6-pre-offfield-r342-policy-results.json",
+      "sha256": "9a8ce9e127124c8413fdf9bfda295b23ea316e9836a47feaead4727a45633d76"
+    },
+    {
+      "file": "r564-b6-pre-offfield-r342-policy-status.json",
+      "sha256": "fbb7329912889b19f6bad63877ff5aa46d7b9743f100d8ead7c1bc59055c0e9b"
+    },
+    {
+      "file": "r564-b6-pre-repel-r567-results.json",
+      "sha256": "77b5de8f902be66334db6c667c5c57ce8dc04533b86479b149d2a9711077f2b5"
+    },
+    {
+      "file": "r564-b6-pre-repel-r567-status.json",
+      "sha256": "b1b813ee8aa9d7307eb48420c2b243a07dce1256cfda8e83d8fef1663e94f51b"
+    },
+    {
+      "file": "r564-b6-results.json",
+      "sha256": "616ab828574e86d59e3ac621a8ec992455ddc8f138dd28175a4ead75eab17ed7"
+    },
+    {
+      "file": "r564-b6-status.json",
+      "sha256": "b1b813ee8aa9d7307eb48420c2b243a07dce1256cfda8e83d8fef1663e94f51b"
+    },
+    {
+      "file": "r564-b6-strict-results.json",
+      "sha256": "27e59b4414f6ac5c39b6e8d990b1ff58162ef06123f54d91362d32895362ac46"
+    },
+    {
+      "file": "r564-b6-strict-status.json",
+      "sha256": "44440f00e1f8d7b3cacb6beb61d83029b932ac7eed248d26e58da0f371205876"
+    },
+    {
+      "file": "r564-b6-transient-secondary-1215339069.json",
+      "sha256": "077c11577468521c2ee27c2da0164dbe5bf91f9a08109801c567f43b80e600ad"
+    },
+    {
+      "file": "r564-b6-transient-secondary-1839499344.json",
+      "sha256": "6473600073d6e04e8ee471be0dc91ca643cbeb4c3e5a5bf4c97307a960b2b894"
+    },
+    {
+      "file": "r564-b6-transient-secondary-37136280.json",
+      "sha256": "ea7e87daba96953a94971cb1cf71a6db86ad6f3a795ecf3ac2afad0d8f10f0b3"
+    },
+    {
+      "file": "r564-b6-transient-secondary-413005818.json",
+      "sha256": "a44565b5cd9ee286504b50c79afd34c04c324ea1f62aae079c67a30159646edb"
+    },
+    {
+      "file": "r564-b6-transient-secondary-446505013.json",
+      "sha256": "522b22c20036e8389f4326d115ee6544546353ed49d2a73b747e26e9f13cb8cc"
+    }
+  ]
+}

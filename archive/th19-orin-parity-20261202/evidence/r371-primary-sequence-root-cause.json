@@ -1,0 +1,15 @@
+{
+  "frame": 16800,
+  "webInitAndWanderDiagnosis": "Native CPU draw4fa716 precedes shot init; web initialized first shot with that same seed, proving the mismatch preceded SHT callbacks.",
+  "oldWebCpuGauge": [
+    2500,
+    2500
+  ],
+  "nativeCpuGauge": [
+    2500,
+    0
+  ],
+  "shotInitAndWanderCallbacksAlreadyConsumeCorrectCounts": true,
+  "counterAndExtraFlightShiftsAreDownstream": true,
+  "originalReference": "r365 full raw+low16 call sequence, state/bullets baseline-equivalent"
+}

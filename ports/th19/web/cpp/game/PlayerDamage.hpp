@@ -10,6 +10,10 @@ struct PlayerDamage {
  enum State {Respawning=0,Playing=1,Dead=2,Finished=3,Pending=4,Repelled=5};
  enum Event {None,Death,Respawn,Recovered,Defeat};
  State state=Playing;int frame=0;float angle=0;
+ // Player+20f4 is written by 42fce0 before field-edge clamping, in
+ // 1/128-pixel movement units. Pending hit grace keeps the preceding vector.
+ float movement_x=0;
+ void record_normal_motion(float fixed_x){if(controllable())movement_x=fixed_x;}
  float respawn_origin_x=0,respawn_origin_y=480;
  bool respawn_damage_final_tick=false;float respawn_damage_final_x=0;
  bool respawnDamageActive()const{return (state==Respawning&&frame>=30)||respawn_damage_final_tick;}
@@ -38,7 +42,7 @@ struct PlayerDamage {
    return Death;
   }
   if(state==Dead&&frame==30){
-   if(lives>0){state=Respawning;frame=0;return Respawn;}
+   if(lives>0){state=Respawning;frame=0;movement_x=0;return Respawn;}
    state=Finished;return Defeat;
   }
   if((state==Respawning&&frame>=60)||finishingRepel()){
@@ -48,13 +52,14 @@ struct PlayerDamage {
  }
  float respawnY()const{return 480.f-float(frame*10240/60)/128.f;}
  // 0x546880 moves on the pre-increment timer, using the 0x42fce0 grid.
- void moveRepelled(float& x,float& y)const{
+ void moveRepelled(float& x,float& y){
   const float speed=std::max(0.f,2.f-frame*2.f/40.f);
   const float dx=std::cos(angle),dy=std::sin(angle);
   const float length=std::sqrt(dx*dx+dy*dy);
   extern bool traceOpeningRng;
   if(traceOpeningRng)std::printf("ENEMYDBG {\"event\":\"player-repel-motion\",\"timer\":%d,\"angle\":%.9g,\"speed\":%.9g,\"vector\":[%.9g,%.9g,%.9g],\"position\":[%.9g,%.9g]}\n",frame,angle,speed,dx,dy,length,x,y);
-  x+=int(dx/length*speed*128.f)/128.f;
+  movement_x=float(int(dx/length*speed*128.f));
+  x+=movement_x/128.f;
   y+=int(dy/length*speed*128.f)/128.f;
  }
 };

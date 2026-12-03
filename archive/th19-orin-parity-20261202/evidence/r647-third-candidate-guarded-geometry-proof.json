@@ -1,0 +1,14 @@
+{
+  "frame": 30821,
+  "wasmSha256": "f48f1502d9c2637286c49889fe7c81db8107f8171503ddb30154a5e0fca0e962",
+  "nativeObjectCount": 207,
+  "webObjectCount": 207,
+  "nativeBlocked": 245717,
+  "webBlocked": 245717,
+  "geometryDifferences": [],
+  "geometryAccepted": true,
+  "gameplayAccepted": false,
+  "remainingFirstPosition": 30824,
+  "remainingFirstCpu": 30844,
+  "scope": "CPU geometry only. Does not certify player contact source or knockback vector."
+}

@@ -1,0 +1,41 @@
+{
+  "sharedFrames": 7874,
+  "last": [
+    0,
+    7874
+  ],
+  "differentFrameCounts": {
+    "primaryRng": 0,
+    "animationRng": 0,
+    "playerControls": 0,
+    "playerPositionBits": 0,
+    "bulletPositions": 0
+  },
+  "first": {},
+  "identity": {
+    "observerSha256": {
+      "baseline": "30b3de509d8ab4677a7947df608d8b0345c2e49664753a2a148f56770292fb7e",
+      "diagnostic": "30b3de509d8ab4677a7947df608d8b0345c2e49664753a2a148f56770292fb7e",
+      "equal": true
+    },
+    "originalExecutableSha256": {
+      "baseline": "804107d9033601f69c251a5e6e449bd88d9add36591129db394765295893bac6",
+      "diagnostic": "804107d9033601f69c251a5e6e449bd88d9add36591129db394765295893bac6",
+      "equal": true
+    },
+    "cpuDriverSha256": {
+      "baseline": "999168f54b4b6ab8df60377d02f67a54a626af9ed8f90ec4f6f6b0300df08cab",
+      "diagnostic": "999168f54b4b6ab8df60377d02f67a54a626af9ed8f90ec4f6f6b0300df08cab",
+      "equal": true
+    },
+    "replayFixtureSha256": {
+      "baseline": "dc607fb26fb23eb883729f1303a23ab958d6b39e294f89131fbc6c12d63b96f8",
+      "diagnostic": "dc607fb26fb23eb883729f1303a23ab958d6b39e294f89131fbc6c12d63b96f8",
+      "equal": true
+    }
+  },
+  "gameIdentitiesEqual": true,
+  "allComparedStateAndBulletsEqual": true,
+  "allComparedGameplayStateAndBulletsEqual": true,
+  "scope": "Last positive segment/frame observation. Exact RNG/controls/positionBits and per-seat bulletPositions multisets; no enemy or hidden-state claim."
+}

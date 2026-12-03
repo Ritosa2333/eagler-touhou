@@ -1,0 +1,10 @@
+{
+  "sourceSha256": "81f0c7cdc2efe2658758058e3efebc0cee07afb8b1b455ddd88abfa8fb9a5520",
+  "observerSha256": "eed147c0954bed941a678463dce2eb3f2ea769ac4b218b4533fbaa852e03aff9",
+  "hookAddress": "0x549f5b",
+  "displacedInstruction": "mov dword[edi+0x10],5",
+  "loggingReads": "source pointer in saved EBX; player pointer saved EDI; caller from original EBP",
+  "registerPreservation": "pushfd/pushad and fxsave/fxrstor; original instruction replayed",
+  "gameStateWritesAdded": false,
+  "baselineEquivalence": "r358/baseline-state-and-bullets-audit.json:16853 shared frames exact RNG controls positions and bullets"
+}

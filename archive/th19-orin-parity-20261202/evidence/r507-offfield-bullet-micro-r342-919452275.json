@@ -1,0 +1,172 @@
+{
+  "seed": 919452275,
+  "wasmSha256": "7ac506d2c5a00775d472992c44bbe5d40a5af78ba0bad7eb5ea321ac067d230c",
+  "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentyone-r507-regression-20261202\\th19-web-ukZg8u\\report.json",
+  "rawBulletAudit": {
+    "framesCompared": 35999,
+    "strictDifferentFrames": 6,
+    "overToleranceFrames": 6,
+    "firstOverTolerance": {
+      "frame": 8576,
+      "side": 1,
+      "nativeCount": 85,
+      "webCount": 84
+    },
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 0.0,
+    "overToleranceFrameNumbers": [
+      8576,
+      8577,
+      8578,
+      8579,
+      8580,
+      8581
+    ]
+  },
+  "checks": {
+    "complete36000": true,
+    "primaryExact": true,
+    "controlsExact": true,
+    "positionsExact": true,
+    "roundClockExact": true,
+    "noBrowserErrors": true,
+    "allBulletErrorsAccountedFor": true,
+    "oneShortContiguousWindow": true,
+    "immediateRecoveryBeforeAndAfter": true,
+    "oneExtraSmallBulletPerFrame": true,
+    "oneSideOnly": true,
+    "pointsOutsideFieldWith64Margin": true,
+    "farFromOwnPlayer": true,
+    "secondaryRecoversWithinSameRound": true,
+    "rngExactAtRoundBoundaryAndPreviousFrame": true,
+    "finalRngExact": true,
+    "buildMatches": true,
+    "nativeTraceIdentity": true
+  },
+  "observations": [
+    {
+      "frame": 8576,
+      "side": 1,
+      "nativeOnly": 1,
+      "webOnly": 0,
+      "points": [
+        {
+          "source": "native",
+          "kind": 1,
+          "color": 6,
+          "position": [
+            -225.0477294921875,
+            17.5643367767334
+          ],
+          "playerDistance": 420.8008941373571
+        }
+      ]
+    },
+    {
+      "frame": 8577,
+      "side": 1,
+      "nativeOnly": 1,
+      "webOnly": 0,
+      "points": [
+        {
+          "source": "native",
+          "kind": 1,
+          "color": 6,
+          "position": [
+            -223.72633361816406,
+            20.393272399902344
+          ],
+          "playerDistance": 420.6797839501512
+        }
+      ]
+    },
+    {
+      "frame": 8578,
+      "side": 1,
+      "nativeOnly": 1,
+      "webOnly": 0,
+      "points": [
+        {
+          "source": "native",
+          "kind": 1,
+          "color": 6,
+          "position": [
+            -222.40493774414062,
+            23.22220802307129
+          ],
+          "playerDistance": 420.56134924799994
+        }
+      ]
+    },
+    {
+      "frame": 8579,
+      "side": 1,
+      "nativeOnly": 1,
+      "webOnly": 0,
+      "points": [
+        {
+          "source": "native",
+          "kind": 1,
+          "color": 6,
+          "position": [
+            -221.0835418701172,
+            26.051143646240234
+          ],
+          "playerDistance": 420.4455922918637
+        }
+      ]
+    },
+    {
+      "frame": 8580,
+      "side": 1,
+      "nativeOnly": 1,
+      "webOnly": 0,
+      "points": [
+        {
+          "source": "native",
+          "kind": 1,
+          "color": 6,
+          "position": [
+            -219.76214599609375,
+            28.88007926940918
+          ],
+          "playerDistance": 420.3325152940462
+        }
+      ]
+    },
+    {
+      "frame": 8581,
+      "side": 1,
+      "nativeOnly": 1,
+      "webOnly": 0,
+      "points": [
+        {
+          "source": "native",
+          "kind": 1,
+          "color": 6,
+          "position": [
+            -218.4407501220703,
+            31.709014892578125
+          ],
+          "playerDistance": 420.22212041798645
+        }
+      ]
+    }
+  ],
+  "secondaryWindows": [
+    [
+      8368,
+      8368
+    ],
+    [
+      20579,
+      20585
+    ]
+  ],
+  "roundChanges": [
+    20894
+  ],
+  "acceptedAsNonSubstantive": true,
+  "auditorSha256": "f78a5881de99effdd361c0082a7dba3ea5f57d021f1417d7f3fb86c928707ab2",
+  "scope": "Off-field small-bullet lifecycle microdifference only, up to6 captured ticks; supported by r341 six-frame native-only off-field small-bullet coordinate evidence. Full primary/CPU/position/round and all other bullets verified; strict original records and audit remain unchanged. No whole-scene pixel equality claim."
+}

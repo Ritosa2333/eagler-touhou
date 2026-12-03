@@ -1,0 +1,8 @@
+{
+  "framesCompared": 14550,
+  "strictDifferentFrames": 583,
+  "overToleranceFrames": 0,
+  "firstOverTolerance": null,
+  "tolerance": 0.021,
+  "maxCoordinateDelta": 0.02001953125
+}

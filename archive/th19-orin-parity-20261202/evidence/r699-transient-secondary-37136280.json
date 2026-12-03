@@ -1,0 +1,57 @@
+{
+  "seed": 37136280,
+  "wasmSha256": "3eceb1d468fc67426cf307697a71be287cb5b0708e9ecb696fe6a045a415b68b",
+  "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r698-20261201\\th19-web-iXNmeC\\report.json",
+  "checks": {
+    "completeCoverage": true,
+    "primaryExact": true,
+    "controlsExact": true,
+    "positionsExact": true,
+    "roundClockExact": true,
+    "bulletsWithinToleranceThroughout": true,
+    "eachWindowRecoversWithinSameRound": true,
+    "roundBoundaryAndPreviousRngExact": true,
+    "finalRngExact": true,
+    "noBrowserErrors": true,
+    "buildIdentity": true
+  },
+  "windows": [
+    [
+      16557,
+      16557
+    ],
+    [
+      17678,
+      17680
+    ],
+    [
+      17682,
+      17687
+    ],
+    [
+      19141,
+      19146
+    ],
+    [
+      27139,
+      27139
+    ],
+    [
+      27157,
+      27157
+    ],
+    [
+      27164,
+      27178
+    ],
+    [
+      35772,
+      35777
+    ]
+  ],
+  "roundChanges": [
+    19455
+  ],
+  "acceptedAsNonSubstantive": true,
+  "scope": "Only transient secondary-animation RNG differences; full gameplay and boundary random state verified; strict results retained. No state or wave replacement."
+}

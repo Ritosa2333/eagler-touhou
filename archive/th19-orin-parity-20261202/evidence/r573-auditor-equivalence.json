@@ -1,0 +1,8 @@
+{
+  "checks": {
+    "repelAuditOnlyCurrentEvidencePathsChanged": true,
+    "repelSupplementOnlyNewRevisionAndNonDeletingCopyChanged": true,
+    "freshFinalGateOnlyCurrentCohortEvidencePathsChanged": true
+  },
+  "scope": "Auditor predicates unchanged from previous accepted checks; revision paths and cohort binding updated. Supplemental runtime copy uses overwrite instead of recursive deletion."
+}

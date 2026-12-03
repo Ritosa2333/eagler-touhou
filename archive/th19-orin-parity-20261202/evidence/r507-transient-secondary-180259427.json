@@ -1,0 +1,57 @@
+{
+  "seed": 180259427,
+  "wasmSha256": "7ac506d2c5a00775d472992c44bbe5d40a5af78ba0bad7eb5ea321ac067d230c",
+  "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentyone-r507-regression-20261202\\th19-web-tdH78V\\report.json",
+  "checks": {
+    "completeCoverage": true,
+    "primaryExact": true,
+    "controlsExact": true,
+    "positionsExact": true,
+    "roundClockExact": true,
+    "bulletsWithinToleranceThroughout": true,
+    "eachWindowRecoversWithinSameRound": true,
+    "roundBoundaryAndPreviousRngExact": true,
+    "finalRngExact": true,
+    "noBrowserErrors": true,
+    "buildIdentity": true
+  },
+  "windows": [
+    [
+      918,
+      918
+    ],
+    [
+      12609,
+      12617
+    ],
+    [
+      21715,
+      21718
+    ],
+    [
+      21720,
+      21720
+    ],
+    [
+      25814,
+      25815
+    ],
+    [
+      25817,
+      25838
+    ],
+    [
+      25840,
+      25852
+    ],
+    [
+      28564,
+      28564
+    ]
+  ],
+  "roundChanges": [
+    26372
+  ],
+  "acceptedAsNonSubstantive": true,
+  "scope": "Only transient secondary-animation RNG differences; full gameplay and boundary random state verified; strict results retained. No state or wave replacement."
+}

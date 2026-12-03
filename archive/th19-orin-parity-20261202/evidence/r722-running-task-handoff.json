@@ -1,0 +1,49 @@
+{
+  "at": "2026-12-02T21:32:54.708869+00:00",
+  "goal": "Remain active until same final build all31 regression, mandatory visuals, fresh-five first-attempt5/5, paired screenshots including18321, final docs/manifest audit. Do not push Orin.",
+  "build": "3eceb1d468fc67426cf307697a71be287cb5b0708e9ecb696fe6a045a415b68b",
+  "completed": [
+    "B6 repaired fifth/third/second each36000 current build: r696,r697,r698",
+    "Current default8578 strict+real rollback and four mandatory visual images: r702 inspected true",
+    "Normal/MP same14 translation units and inputs: r700",
+    "Current fifth direct8 CPU obstacle/blocked-bit proof: r714",
+    "Current fifth eight after paired images actually inspected/published: r721",
+    "Third a515 eight before+after paired actually inspected; latest current3ece full report accepted",
+    "docs:index and docs:check pass614 documents; stage proof r720; final docs still required",
+    "B7 all five original references covered36000 natural rounds; no web seed started yet",
+    "Public API and current fifth frame31367 image returned200"
+  ],
+  "running": [
+    {
+      "session": 27784,
+      "script": "run-orin-all-thirtyone-r699-regression.py",
+      "output": "orin-all-thirtyone-r699-regression-20261203",
+      "state": "10/31 complete at last snapshot; no primary/CPU/player/round-clock differences so far; raw short secondary and known off-field6 frames pending standard audits"
+    },
+    {
+      "session": 69609,
+      "script": "finish-r705-all31-audits.py",
+      "state": "Wait all31 real reports, then strict/transient/offfield/repelled audits and r706 final gate; must all pass"
+    },
+    {
+      "session": 3908,
+      "script": "continue-r713-all31-through-fresh-b7.py",
+      "state": "Wait r706 and nativeB7coverage, create r710 readiness then run r709 and canonical audits+r711. New output paths distinct, not oldB6."
+    },
+    {
+      "session": 60049,
+      "script": "finish-current18321-pairs-r718.py",
+      "state": "Wait B7 final gate; render18319..18323 using same frozen final build. Must actually view five images after generated."
+    }
+  ],
+  "freeze": "Do not edit C++ or hashed comparison/audit tools while31 and freshB7 run; source106 and harness hashed. Latest full source snapshot r716. Raw older d7d9 B6 remains2/5, current repaired reports never counted as fresh first attempt.",
+  "referencePolicy": "All D drive. No Computer Use or subagents. Original startup failure preserved/retried. Native-to-native baseline identity+allstreams required for diagnostic screenshots. Zero-sample old r612/r640/r660/r665 and mismatching r627/r631 are not valid angle/reference evidence.",
+  "nativePassiveSampling": "Signed game clock. CPU = u(u(base+0x1d1a60+seat*0x3c+0x34)+0x30), holder=u(cpu+0x36eec8). First-round CPU pointer cannot be reused across rounds. Enemy combined1278, absolute12c0, relative1308 from disassemblyr678. Use stable same-frame samples and matched baseline proof.",
+  "pipelineOutputs": [
+    "r706-all31-current-build-final-gate.json",
+    "r710-b7-first-attempt-readiness.json",
+    "r711-fresh-b7-final-gate.json",
+    "r718-current18321-paired-proof.json"
+  ],
+  "next": "Monitor actual31 states and canonical audit outcomes, fix any real regressions only after frozen tasks stop. If31 passes allow B7 first attempt; if B7 fails repair/regress/newbatch. After success complete18321 visual inspection, archive all manifests and final results, update README/handoff/docs checks, then completion audit/goal."
+}

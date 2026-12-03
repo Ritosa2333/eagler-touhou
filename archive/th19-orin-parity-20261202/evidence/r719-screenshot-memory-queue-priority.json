@@ -1,0 +1,8 @@
+{
+  "pid": 15784,
+  "task": "r712 current fifth after pairs",
+  "priorityFile": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\ports\\th19\\tools\\parity\\.capture-memory-slot.priority.json",
+  "comparisonCodeChanged": false,
+  "gameStateChanged": false,
+  "reason": "Reserve next existing memory slot for delayed requested paired screenshots; do not interrupt active regression."
+}

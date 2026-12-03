@@ -2,6 +2,7 @@
 #include "ChargeAttack.hpp"
 #include "ChargeGauge.hpp"
 #include "PlayerDamage.hpp"
+#include "PlayerBomb.hpp"
 #include "WorldCheckpoint.hpp"
 #include "ReplayInput.hpp"
 #include <cassert>
@@ -364,6 +365,38 @@ int main(){
   ++world.battle_frame;th19::EclVm later;later.attach_program(program);later.attach_world(&world);
   assert(later.start("Clear"));later.step();
   assert(!later.error()&&world.defeated==2&&th19::AnmVm::random_checkpoint(true)==rng);
+ }
+ // A retaining death callback cannot revive an ECL525-retired host on
+ // its next manager visit (retail 0x50b321, Orin default frame6817).
+ {th19::GameWorld world;world.reward_mode=2;
+  auto& enemy=world.enemies.emplace_back();enemy.id=1;enemy.sprite=3;
+  enemy.active=true;enemy.status_flags=0x08000200u;enemy.life=100;
+  enemy.death_callback="BossGirlDead";
+  const auto rng=th19::AnmVm::random_checkpoint(true);
+  world.tick_wave(false);
+  assert(world.enemies.empty());
+  assert(world.defeated==0&&world.deaths.empty());
+  assert(th19::AnmVm::random_checkpoint(true)==rng);
+ }
+ // Read-only retail Orin bomb centres, default seed frames6784..6848.
+ // Cover the acceleration boundary and accumulated centi-grid displacement.
+ {th19::PlayerBomb bomb;int stock=1;
+  assert(bomb.start(7,2335,stock,-21.91f,432.f));
+  const std::array<std::pair<int,float>,7> centres={{{39,355.95f},{60,283.5f},
+    {61,279.58f},{62,275.69f},{101,151.56f},{102,149.08f},{103,146.63f}}};
+  for(const auto& point:centres){
+   while(bomb.frame<point.first)bomb.advance(-21.91f,432.f);
+   assert(std::abs(bomb.x+21.91f)<.0001f);
+   assert(std::abs(bomb.y-point.second)<.0001f);
+  }
+ }
+ // Retail default frame7065: a left-wall input retains the -6 degree
+ // Orin aura heading even though the clamped player x remains -140.
+ {th19::ChargeRegion region;
+  for(int i=0;i<6;++i)region.tick(7,true,-140.f,432.f,100.f,-1.f);
+  assert(std::abs(region.x+140.81f)<.0001f);
+  assert(std::abs(region.y-424.5f)<.0001f);
+  assert(std::abs(region.radius-48.7455978f)<.0001f);
  }
  std::cout<<"2000 bullet slots, recycling, 15000 retired enemies, checkpoint, held-arrival HP/contact, feedback order and signed EX 100-slot release: PASS\n";
 }

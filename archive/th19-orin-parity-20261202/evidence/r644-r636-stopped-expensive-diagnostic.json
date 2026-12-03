@@ -1,0 +1,6 @@
+{
+  "status": "Stopped costly diagnostic; all partial files retained",
+  "capture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-b6-seed1839499344-before-r636-20261203\\attempt-1\\native\\present-_4g_487q",
+  "reason": "Full-frame CPU/RNG tracing too costly; return to original batch trace-window 0 0 for reference images. No partial data accepted as reference.",
+  "next": "r640 signed-clock sampler and r641 third original; fifth image-only reference queued afterward."
+}

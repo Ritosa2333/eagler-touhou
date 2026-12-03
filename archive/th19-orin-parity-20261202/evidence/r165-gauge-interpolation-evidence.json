@@ -1,0 +1,18 @@
+{
+  "fix": "aura13/14 point birth position interpolation +2 initial samples; no script clock/lifetime/RNG change",
+  "wasmSha256": "969fe115b2ecfe85656e002c4485f0a04febb901aea9a7ec9df637ae5438f0fd",
+  "verifiedFrames": [
+    8562,
+    8563,
+    8568
+  ],
+  "verifiedPointSamples": 126,
+  "maxCoordinateDelta": 4.956054766580564e-08,
+  "stripGeometryColorsAnchorsEqual": true,
+  "native8561Snapshot": "Non-atomic live memory read did not include fully updated points; retained inconclusive in raw audit, not counted as pass.",
+  "before": "r164-gauge-memory-comparison.json",
+  "after": "r165-gauge-memory-comparison.json",
+  "fullGameplayRegression": "r166 RUNNING",
+  "C4AuraComplete": false,
+  "fullVisualAcceptance": false
+}

@@ -1,0 +1,18 @@
+{
+  "wasmSha256": "04e7fd0799e3151c0f5df5fe238ec12b9522c3b7d2e6b7ebbf27fedf907d91b7",
+  "through": 10430,
+  "primary": null,
+  "cpu": null,
+  "position": null,
+  "frameRollback": {
+    "frames": [
+      10393,
+      10410
+    ],
+    "differences": [],
+    "image": true
+  },
+  "nativeCapacitySamples": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-b1-seed1003612404-capacity10394-r215-20261202\\readonly-capacity-memory.json",
+  "samplingParity": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-tools-20261201\\r215-readonly-sampling-parity.json",
+  "scope": "Local window validation; initial banner timing refined in r219, full36000 and newfive pending"
+}

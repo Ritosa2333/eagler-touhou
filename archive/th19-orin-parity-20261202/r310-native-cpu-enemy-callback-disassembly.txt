@@ -1,0 +1,31 @@
+4f9df0 adc eax, 0x7720000
+4f9df5 call 0x509030
+4f9dfa jmp 0x4f9e4e
+4f9dfc movss xmm1, dword ptr [0x5c6418]
+4f9e04 movaps xmm0, xmm1
+4f9e07 movss dword ptr [esp + 0x1c], xmm1
+4f9e0d mulss xmm0, dword ptr [esi + 0x1524]
+4f9e15 subss xmm1, xmm0
+4f9e19 movss xmm0, dword ptr [0x5aa230]
+4f9e21 maxss xmm2, xmm1
+4f9e25 minss xmm0, xmm2
+4f9e29 movss dword ptr [0x5c6418], xmm0
+4f9e31 call 0x509030
+4f9e36 movss xmm0, dword ptr [esp + 0x1c]
+4f9e3c movss dword ptr [0x5c6418], xmm0
+4f9e44 or dword ptr [esi + 0x63a0], 0x10000
+4f9e4e test eax, eax
+4f9e50 jne 0x4fa1bc
+4f9e56 test byte ptr [esi + 0x639c], 0x22
+4f9e5d movss xmm1, dword ptr [esi + 0x1278]
+4f9e65 movss xmm3, dword ptr [esi + 0x127c]
+4f9e6d subss xmm1, dword ptr [esi + 0x1230]
+4f9e75 subss xmm3, dword ptr [esi + 0x1234]
+4f9e7d movss dword ptr [esp + 0x18], xmm1
+4f9e83 movss dword ptr [esp + 0x1c], xmm3
+4f9e89 jne 0x4fa0dd
+4f9e8f cmp dword ptr [esi + 0x6370], 0
+4f9e96 jg 0x4fa0dd
+4f9e9c mov ecx, dword ptr [esi + 0x63a0]
+4f9ea2 test ecx, 0x400
+4f9ea8 jne 0x4fa0dd

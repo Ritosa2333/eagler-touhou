@@ -1,0 +1,101 @@
+{
+  "targetAccepted": true,
+  "wasmSha256": "b546d925e22bfa02bf0f50754722907f466547f65cdfb81ec3915d2b2fedaccf",
+  "proofs": [
+    {
+      "revision": "r772",
+      "seed": 1810621166,
+      "wasmSha256": "b546d925e22bfa02bf0f50754722907f466547f65cdfb81ec3915d2b2fedaccf",
+      "result": {
+        "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261202-b4\\native-1810621166\\present-rsc1s1ac",
+        "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r772-20261201\\th19-web-4UGrbH",
+        "primary": null,
+        "secondary": {
+          "frame": 12385,
+          "web": 1978710296,
+          "original": 1798649645
+        },
+        "cpu": null,
+        "position": null,
+        "through": 36000
+      },
+      "checks": {
+        "coverage": true,
+        "primary": true,
+        "cpu": true,
+        "position": true,
+        "roundClock": true,
+        "bullets": true,
+        "secondarySameRoundRecovery": true,
+        "boundaryAndFinalRng": true,
+        "sourceFrozen": true,
+        "build": true,
+        "naturalRounds": true,
+        "browser": true
+      },
+      "secondaryWindows": [
+        [
+          12385,
+          12391
+        ],
+        [
+          12393,
+          12395
+        ],
+        [
+          13726,
+          13730
+        ],
+        [
+          26396,
+          26396
+        ]
+      ],
+      "targetAccepted": true
+    },
+    {
+      "revision": "r773",
+      "seed": 1872381912,
+      "wasmSha256": "b546d925e22bfa02bf0f50754722907f466547f65cdfb81ec3915d2b2fedaccf",
+      "result": {
+        "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261203-b7\\native-1872381912\\present-ugb_pb95",
+        "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r773-20261201\\th19-web-DdOdkd",
+        "primary": null,
+        "secondary": {
+          "frame": 20814,
+          "web": 431520178,
+          "original": 1898158410
+        },
+        "cpu": null,
+        "position": null,
+        "through": 36000
+      },
+      "checks": {
+        "coverage": true,
+        "primary": true,
+        "cpu": true,
+        "position": true,
+        "roundClock": true,
+        "bullets": true,
+        "secondarySameRoundRecovery": true,
+        "boundaryAndFinalRng": true,
+        "sourceFrozen": true,
+        "build": true,
+        "naturalRounds": true,
+        "browser": true
+      },
+      "secondaryWindows": [
+        [
+          20814,
+          20814
+        ],
+        [
+          23931,
+          23936
+        ]
+      ],
+      "targetAccepted": true
+    }
+  ],
+  "scope": "Both old1810621166 and new1872381912 full36000 current-build regression; full36 and freshB8 remain required"
+}

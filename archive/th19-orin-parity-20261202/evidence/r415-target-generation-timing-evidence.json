@@ -1,0 +1,76 @@
+{
+  "target": [
+    -114.587646484375,
+    132.57679748535156
+  ],
+  "generationFrame": 28446,
+  "arrivalFrame": 28521,
+  "duration": 75,
+  "durationState": 1349543597,
+  "nativeCalls": [
+    {
+      "present": 31600,
+      "timer": 28446,
+      "gameFlags": 67371008,
+      "rngObjectRva": 1861152,
+      "before": 179080494,
+      "callerRva": 119498,
+      "bp": 13621368,
+      "si": 109763288,
+      "di": 21961784,
+      "stack": [
+        325292200,
+        21961784,
+        21641296,
+        1117008691,
+        1134009385,
+        0,
+        3264562144,
+        1118051245
+      ],
+      "calculatedX": -114.58764813025103
+    }
+  ],
+  "nativeExpandedCaptureBaselineAudit": {
+    "sharedFrames": 28591,
+    "last": [
+      0,
+      28591
+    ],
+    "differentFrameCounts": {
+      "primaryRng": 0,
+      "animationRng": 0,
+      "playerControls": 0,
+      "playerPositionBits": 0,
+      "bulletPositions": 0
+    },
+    "first": {},
+    "identity": {
+      "observerSha256": {
+        "baseline": "30b3de509d8ab4677a7947df608d8b0345c2e49664753a2a148f56770292fb7e",
+        "diagnostic": "30b3de509d8ab4677a7947df608d8b0345c2e49664753a2a148f56770292fb7e",
+        "equal": true
+      },
+      "originalExecutableSha256": {
+        "baseline": "804107d9033601f69c251a5e6e449bd88d9add36591129db394765295893bac6",
+        "diagnostic": "804107d9033601f69c251a5e6e449bd88d9add36591129db394765295893bac6",
+        "equal": true
+      },
+      "cpuDriverSha256": {
+        "baseline": "999168f54b4b6ab8df60377d02f67a54a626af9ed8f90ec4f6f6b0300df08cab",
+        "diagnostic": "999168f54b4b6ab8df60377d02f67a54a626af9ed8f90ec4f6f6b0300df08cab",
+        "equal": true
+      },
+      "replayFixtureSha256": {
+        "baseline": "ff05a329d0484c60d0738bd8e1379fddd7035c4997649c617e47b0ea49facbd9",
+        "diagnostic": "ff05a329d0484c60d0738bd8e1379fddd7035c4997649c617e47b0ea49facbd9",
+        "equal": true
+      }
+    },
+    "gameIdentitiesEqual": true,
+    "allComparedStateAndBulletsEqual": true,
+    "allComparedGameplayStateAndBulletsEqual": true,
+    "scope": "Last positive segment/frame observation. Exact RNG/controls/positionBits and per-seat bulletPositions multisets; no enemy or hidden-state claim."
+  },
+  "nextCheck": "Compare web frame28446 registration, target, and duration against native. No RNG or state injection."
+}

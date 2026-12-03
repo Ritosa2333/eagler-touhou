@@ -1,0 +1,343 @@
+{
+  "wasmSha256": "41e5fd5399a29f30ccb92a3424d151343a581711207186b2457e65b287bc7912",
+  "nativeTraceSha256": "36a59b77b2ecffe0529d9a633755184d4de59f96f407b9fdd44d578eb4f56965",
+  "currentSupplementMatchesFullBatchAtAllNineFrames": true,
+  "frames": [
+    {
+      "frame": 34272,
+      "playerDamage": [
+        5,
+        1,
+        2,
+        99,
+        252507,
+        2,
+        1,
+        2971,
+        2,
+        0,
+        432000,
+        1
+      ],
+      "controls": [
+        67,
+        67
+      ],
+      "originalControls": [
+        19,
+        67
+      ],
+      "positionBits": [
+        3271862784,
+        1132233216,
+        1120897024,
+        1138229248
+      ],
+      "originalPositionBits": [
+        3271862784,
+        1132233216,
+        1120897024,
+        1138229248
+      ]
+    },
+    {
+      "frame": 34273,
+      "playerDamage": [
+        5,
+        2,
+        2,
+        98,
+        252757,
+        2,
+        1,
+        2972,
+        2,
+        0,
+        432000,
+        1
+      ],
+      "controls": [
+        65,
+        65
+      ],
+      "originalControls": [
+        67,
+        65
+      ],
+      "positionBits": [
+        3271989248,
+        1132249600,
+        1120176128,
+        1138229248
+      ],
+      "originalPositionBits": [
+        3271989248,
+        1132249600,
+        1120176128,
+        1138229248
+      ]
+    },
+    {
+      "frame": 34281,
+      "playerDamage": [
+        5,
+        10,
+        2,
+        90,
+        254507,
+        2,
+        1,
+        2980,
+        2,
+        0,
+        432000,
+        1
+      ],
+      "controls": [
+        3,
+        161
+      ],
+      "originalControls": [
+        65,
+        161
+      ],
+      "positionBits": [
+        3272343552,
+        1132364288,
+        1119158272,
+        1138229248
+      ],
+      "originalPositionBits": [
+        3272343552,
+        1132364288,
+        1119158272,
+        1138229248
+      ]
+    },
+    {
+      "frame": 34282,
+      "playerDamage": [
+        5,
+        11,
+        2,
+        89,
+        254695,
+        2,
+        1,
+        2981,
+        2,
+        0,
+        432000,
+        1
+      ],
+      "controls": [
+        1,
+        161
+      ],
+      "originalControls": [
+        131,
+        161
+      ],
+      "positionBits": [
+        3272343552,
+        1132376576,
+        1119667200,
+        1138229248
+      ],
+      "originalPositionBits": [
+        3272343552,
+        1132376576,
+        1119667200,
+        1138229248
+      ]
+    },
+    {
+      "frame": 34283,
+      "playerDamage": [
+        5,
+        12,
+        2,
+        88,
+        254875,
+        2,
+        1,
+        2982,
+        2,
+        0,
+        432000,
+        1
+      ],
+      "controls": [
+        1,
+        97
+      ],
+      "originalControls": [
+        129,
+        97
+      ],
+      "positionBits": [
+        3272343552,
+        1132388352,
+        1119158272,
+        1138229248
+      ],
+      "originalPositionBits": [
+        3272343552,
+        1132388352,
+        1119158272,
+        1138229248
+      ]
+    },
+    {
+      "frame": 34284,
+      "playerDamage": [
+        5,
+        13,
+        2,
+        87,
+        255054,
+        2,
+        1,
+        2983,
+        2,
+        0,
+        432000,
+        1
+      ],
+      "controls": [
+        1,
+        161
+      ],
+      "originalControls": [
+        129,
+        161
+      ],
+      "positionBits": [
+        3272343552,
+        1132400128,
+        1119667200,
+        1138229248
+      ],
+      "originalPositionBits": [
+        3272343552,
+        1132400128,
+        1119667200,
+        1138229248
+      ]
+    },
+    {
+      "frame": 34285,
+      "playerDamage": [
+        5,
+        14,
+        2,
+        86,
+        255226,
+        2,
+        1,
+        2984,
+        2,
+        0,
+        432000,
+        1
+      ],
+      "controls": [
+        1,
+        107
+      ],
+      "originalControls": [
+        129,
+        107
+      ],
+      "positionBits": [
+        3272343552,
+        1132411392,
+        1119389696,
+        1138229248
+      ],
+      "originalPositionBits": [
+        3272343552,
+        1132411392,
+        1119389696,
+        1138229248
+      ]
+    },
+    {
+      "frame": 34286,
+      "playerDamage": [
+        5,
+        15,
+        2,
+        85,
+        255390,
+        2,
+        1,
+        2985,
+        2,
+        0,
+        432000,
+        1
+      ],
+      "controls": [
+        1,
+        107
+      ],
+      "originalControls": [
+        129,
+        107
+      ],
+      "positionBits": [
+        3272343552,
+        1132422144,
+        1119112192,
+        1138229248
+      ],
+      "originalPositionBits": [
+        3272343552,
+        1132422144,
+        1119112192,
+        1138229248
+      ]
+    },
+    {
+      "frame": 34287,
+      "playerDamage": [
+        5,
+        16,
+        2,
+        84,
+        255546,
+        2,
+        1,
+        2986,
+        2,
+        0,
+        432000,
+        1
+      ],
+      "controls": [
+        1,
+        107
+      ],
+      "originalControls": [
+        131,
+        107
+      ],
+      "positionBits": [
+        3272343552,
+        1132432384,
+        1118834688,
+        1138229248
+      ],
+      "originalPositionBits": [
+        3272343552,
+        1132432384,
+        1118834688,
+        1138229248
+      ]
+    }
+  ],
+  "fullReport": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-sixteen-r420-regression-20261202\\th19-web-JU9mR8\\report.json",
+  "supplementaryReport": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r429-20261201\\th19-web-nRMBDr\\report.json",
+  "supplementaryReportSha256": "a2b7ea8031b0690a90b6bfcc414711cfaea744a6a999293bedca8e429f7dd0db"
+}

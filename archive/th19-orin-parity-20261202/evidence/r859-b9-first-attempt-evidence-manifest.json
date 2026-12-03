@@ -1,0 +1,284 @@
+{
+  "wasmSha256": "f61efdacc4e50dab0438fcc2c52e981491aeb9fb82be417ba338d670325445cf",
+  "accepted": true,
+  "total": 5,
+  "regressionOnly": false,
+  "freshFiveFirstAttempt": true,
+  "sourceChangeDuringBatch": false,
+  "harnessSourceChangeDuringBatch": false,
+  "reports": [
+    {
+      "seed": 234544318,
+      "secondary": 1792329701,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r851-20261203-b9\\th19-web-G69ZgK\\report.json",
+      "reportSha256": "51c309630b06f96f0321b7a8f881bca0a84455d68fb360088f1860aaa8ab0710",
+      "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261203-b9\\native-234544318\\present-l69tsru3",
+      "nativeIdentitySha256": "e296d7841c0379bd3be9f0a04929215376e9cb13ba86e8bcd4f6868d4c8f0c5a",
+      "coverage": 36000,
+      "acceptedChecks": {
+        "coverage": true,
+        "naturalRounds": true,
+        "fixture": true,
+        "primaryExact": true,
+        "controlsExactOrDirectlyProvenRepelled": true,
+        "missingControlsOnlyAtRoundZero": true,
+        "positionsExact": true,
+        "roundClockExact": true,
+        "bulletsExactOrProvenOfffield": true,
+        "secondarySameRoundRecovery": true,
+        "boundaryAndFinalRngExact": true,
+        "build": true,
+        "noBrowserFailure": true,
+        "observer": true,
+        "originalExe": true,
+        "driver": true,
+        "fixtureHash": true,
+        "nativeTraceHash": true
+      },
+      "secondaryWindows": [
+        [
+          13847,
+          13853
+        ],
+        [
+          29230,
+          29230
+        ],
+        [
+          29235,
+          29276
+        ],
+        [
+          29280,
+          29282
+        ],
+        [
+          29284,
+          29293
+        ],
+        [
+          29296,
+          29296
+        ],
+        [
+          31836,
+          31838
+        ]
+      ],
+      "strictPrimaryDifference": null,
+      "strictSecondaryDifference": {
+        "frame": 13847,
+        "web": 205354085,
+        "original": 38813863
+      },
+      "bulletOverToleranceFramesBeforePolicyAudit": 0
+    },
+    {
+      "seed": 702984545,
+      "secondary": 542052528,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r851-20261203-b9\\th19-web-b80WUR\\report.json",
+      "reportSha256": "0528e05b09eecdb5119b3e98e70e94612580efb344b0d409a1a469e627ea38b3",
+      "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261203-b9\\native-702984545\\present-56e4wp36",
+      "nativeIdentitySha256": "8cd1565e2bec83c28e02f7b2f08e78020b98f6491d87668b50d2097d0c066fc1",
+      "coverage": 36000,
+      "acceptedChecks": {
+        "coverage": true,
+        "naturalRounds": true,
+        "fixture": true,
+        "primaryExact": true,
+        "controlsExactOrDirectlyProvenRepelled": true,
+        "missingControlsOnlyAtRoundZero": true,
+        "positionsExact": true,
+        "roundClockExact": true,
+        "bulletsExactOrProvenOfffield": true,
+        "secondarySameRoundRecovery": true,
+        "boundaryAndFinalRngExact": true,
+        "build": true,
+        "noBrowserFailure": true,
+        "observer": true,
+        "originalExe": true,
+        "driver": true,
+        "fixtureHash": true,
+        "nativeTraceHash": true
+      },
+      "secondaryWindows": [
+        [
+          20486,
+          20494
+        ]
+      ],
+      "strictPrimaryDifference": null,
+      "strictSecondaryDifference": {
+        "frame": 20486,
+        "web": 2070110515,
+        "original": 1281439052
+      },
+      "bulletOverToleranceFramesBeforePolicyAudit": 0
+    },
+    {
+      "seed": 1985447360,
+      "secondary": 1695790298,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r851-20261203-b9\\th19-web-eKDogF\\report.json",
+      "reportSha256": "baa3ebe4058520f1654f7996a8070befecad418b3754e7ce922d913bf272e089",
+      "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261203-b9\\native-1985447360\\present-a3a41bti",
+      "nativeIdentitySha256": "b42ff6fc443f11b6c00ae1ab3ead24b15f506c327c10e4bdeae964a833c51b91",
+      "coverage": 36000,
+      "acceptedChecks": {
+        "coverage": true,
+        "naturalRounds": true,
+        "fixture": true,
+        "primaryExact": true,
+        "controlsExactOrDirectlyProvenRepelled": true,
+        "missingControlsOnlyAtRoundZero": true,
+        "positionsExact": true,
+        "roundClockExact": true,
+        "bulletsExactOrProvenOfffield": true,
+        "secondarySameRoundRecovery": true,
+        "boundaryAndFinalRngExact": true,
+        "build": true,
+        "noBrowserFailure": true,
+        "observer": true,
+        "originalExe": true,
+        "driver": true,
+        "fixtureHash": true,
+        "nativeTraceHash": true
+      },
+      "secondaryWindows": [
+        [
+          18104,
+          18104
+        ],
+        [
+          32039,
+          32039
+        ]
+      ],
+      "strictPrimaryDifference": null,
+      "strictSecondaryDifference": {
+        "frame": 18104,
+        "web": 1527131504,
+        "original": 1867699309
+      },
+      "bulletOverToleranceFramesBeforePolicyAudit": 0
+    },
+    {
+      "seed": 36263265,
+      "secondary": 1055426196,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r851-20261203-b9\\th19-web-M016Vb\\report.json",
+      "reportSha256": "f0c18eef67c649be09019701b8f3603cb0d6132630ae00ad5a576b2eaa715334",
+      "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261203-b9\\native-36263265\\present-uu9kh93u",
+      "nativeIdentitySha256": "6a5df937f73259b27086946a48c6d64523fe025c490224f9a9cfb06f5bd0734c",
+      "coverage": 36000,
+      "acceptedChecks": {
+        "coverage": true,
+        "naturalRounds": true,
+        "fixture": true,
+        "primaryExact": true,
+        "controlsExactOrDirectlyProvenRepelled": true,
+        "missingControlsOnlyAtRoundZero": true,
+        "positionsExact": true,
+        "roundClockExact": true,
+        "bulletsExactOrProvenOfffield": true,
+        "secondarySameRoundRecovery": true,
+        "boundaryAndFinalRngExact": true,
+        "build": true,
+        "noBrowserFailure": true,
+        "observer": true,
+        "originalExe": true,
+        "driver": true,
+        "fixtureHash": true,
+        "nativeTraceHash": true
+      },
+      "secondaryWindows": [
+        [
+          5378,
+          5378
+        ]
+      ],
+      "strictPrimaryDifference": null,
+      "strictSecondaryDifference": {
+        "frame": 5378,
+        "web": 1752139434,
+        "original": 1707130708
+      },
+      "bulletOverToleranceFramesBeforePolicyAudit": 0
+    },
+    {
+      "seed": 1050003504,
+      "secondary": 963991320,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r851-20261203-b9\\th19-web-OiODwE\\report.json",
+      "reportSha256": "2f0a9b9965e318fc438e6c5f98e92035925a29c86c7373b317b66bd6bf8ab07f",
+      "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261203-b9\\native-1050003504\\present-92l6kwq7",
+      "nativeIdentitySha256": "a361198eb52a5d082112c0d1edeea24f6712e2fdc141a141e88c1d0d901e1a92",
+      "coverage": 36000,
+      "acceptedChecks": {
+        "coverage": true,
+        "naturalRounds": true,
+        "fixture": true,
+        "primaryExact": true,
+        "controlsExactOrDirectlyProvenRepelled": true,
+        "missingControlsOnlyAtRoundZero": true,
+        "positionsExact": true,
+        "roundClockExact": true,
+        "bulletsExactOrProvenOfffield": true,
+        "secondarySameRoundRecovery": true,
+        "boundaryAndFinalRngExact": true,
+        "build": true,
+        "noBrowserFailure": true,
+        "observer": true,
+        "originalExe": true,
+        "driver": true,
+        "fixtureHash": true,
+        "nativeTraceHash": true
+      },
+      "secondaryWindows": [
+        [
+          6311,
+          6311
+        ],
+        [
+          17534,
+          17536
+        ],
+        [
+          17538,
+          17540
+        ],
+        [
+          28658,
+          28658
+        ]
+      ],
+      "strictPrimaryDifference": null,
+      "strictSecondaryDifference": {
+        "frame": 6311,
+        "web": 1246082266,
+        "original": 389955661
+      },
+      "bulletOverToleranceFramesBeforePolicyAudit": 6
+    }
+  ],
+  "metadataHashes": {
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-five-r851-20261203-b9\\offfield-bullet-micro-r342-1050003504.json": "0d8fa9030b54f59cdbfdccc1c5891e7291982de0061b173190d2177239944e27",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-five-r851-20261203-b9\\plan.json": "6015c32cc496b45ae76ac7b3b69455f1b1c2b8b66c4f8c64ec236d5bbe1b3558",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-five-r851-20261203-b9\\pre-offfield-r342-policy-results.json": "a08018231e71a740ad3008456ce9c0cbf0d635315b328be5e777b381f7cec295",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-five-r851-20261203-b9\\pre-offfield-r342-policy-status.json": "6617aa1830f966b7fb6fa27eaba398ca44cb34fa5159175f77a747a583b2063c",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-five-r851-20261203-b9\\pre-repel-r704-results.json": "192f2444755dc1393bd48313ae01fd1d3e3ba09f9f4f2806a9083e789b2879d2",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-five-r851-20261203-b9\\pre-repel-r704-status.json": "a086af00c46a629800239a4af8fe635f7e7f83a81b32ba3bb021ca94493d2b75",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-five-r851-20261203-b9\\repair.json": "2574c67f3744213997f00c8c5790468be94b7f897d6aaa5623bb18ee529d9d5f",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-five-r851-20261203-b9\\results.json": "3689ee9e179f917e19477f1ee48aa3e011702f010157ab46225c050987a0b709",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-five-r851-20261203-b9\\status.json": "a086af00c46a629800239a4af8fe635f7e7f83a81b32ba3bb021ca94493d2b75",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-five-r851-20261203-b9\\strict-results.json": "9d7461b07d0750b2c8d014bdd2ae9e7041ce0058be70462e9eb531fde1852d8c",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-five-r851-20261203-b9\\strict-status.json": "32294a6b58926a22d6ba002cb392538345a92352f685bb13e6b6b63da4a3f682",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-five-r851-20261203-b9\\transient-secondary-1050003504.json": "7caa899d4c234c369ccf55e06d7efa9ed06e6086df66161024ceb0150b4a8dde",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-five-r851-20261203-b9\\transient-secondary-234544318.json": "59cb102244fc6ad96db11ecc65a81bf5819361a02d7d2b9407f9635f56fa20cc",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-five-r851-20261203-b9\\transient-secondary-702984545.json": "99e7a11bd53e6aa17e0533bc4542f7278ddb1e84a2abd13a3de5d308c0239977"
+  },
+  "allOriginalReferenceChecksPassed": true,
+  "visualProof": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-orin-parity-20261202\\evidence\\r848-current-visual-prefix-proof.json",
+  "constructorRollbackProof": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-orin-parity-20261202\\evidence\\r857-birth-contact-real-rollback-proof.json",
+  "final18321Proof": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-orin-parity-20261202\\evidence\\r855-current18321-paired-proof.json",
+  "strictRawRecordsRetained": true,
+  "publishedToGitHub": false,
+  "createdAt": "2026-12-03T08:01:19.334086+00:00"
+}

@@ -1,0 +1,17 @@
+--- a/ports/th19/web/cpp/sdl/Application.cpp
++++ b/ports/th19/web/cpp/sdl/Application.cpp
+@@ -9142,11 +9142,9 @@
+             const auto advanceGuarded=[&](int side,bool firstAsync=false){
+                 auto& world=g_ecl_fields[side].world;
+                 auto region=world.charge_region;
+-                const auto& circle=g_attacks[side].charge_area;
+-                if(circle.character==7&&circle.active()&&circle.frame>0){
+-                    region.skill_x=circle.x;region.skill_y=circle.y;
+-                    region.skill_radius=circle.frame+1<circle.duration()?circle.radius():0.f;
+-                }
++                // 0x50903f's guarded visit precedes the next C2 geometry update.
++                // Read the published field Aura, including its retained skill
++                // radius, rather than the next charge-area animation clock.
+                 world.advance_guarded_enemy_scripts(firstAsync,&region);
+             };
+             if(g_vs_mode&&g_vs_match.remaining==1){

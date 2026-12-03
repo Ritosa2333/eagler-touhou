@@ -1,0 +1,302 @@
+{
+  "before": {
+    "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-b1-seed971111434-first34332-r332-20261202\\native\\present-66w65t1w",
+    "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r335-20261201\\th19-web-vjhb2n",
+    "primary": {
+      "frame": 34332,
+      "web": 102039446,
+      "original": 474618604
+    },
+    "secondary": {
+      "frame": 6636,
+      "web": 1465864174,
+      "original": 1842941832
+    },
+    "cpu": {
+      "frame": 34360,
+      "web": [
+        129,
+        145
+      ],
+      "original": [
+        161,
+        145
+      ]
+    },
+    "position": {
+      "frame": 34360,
+      "web": [
+        39.484375,
+        432,
+        -136.1171875,
+        397.0546875
+      ],
+      "original": [
+        37.8671875,
+        432,
+        -136.1171875,
+        397.0546875
+      ]
+    },
+    "through": 34400
+  },
+  "after": {
+    "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-b1-seed971111434-first34332-r332-20261202\\native\\present-66w65t1w",
+    "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r334-20261201\\th19-web-OJo2sL",
+    "primary": null,
+    "secondary": {
+      "frame": 6636,
+      "web": 1465864174,
+      "original": 1842941832
+    },
+    "cpu": null,
+    "position": null,
+    "through": 34400
+  },
+  "frames": [
+    34329,
+    34330,
+    34331,
+    34332,
+    34333,
+    34334,
+    34335,
+    34360
+  ],
+  "visualInspectedFrames": [
+    34332
+  ],
+  "visualInspection": "Both before and after paired frame34332 inspected; left web and right original, cumulative/round frame and difference totals visible. Whole-scene animation equality is not claimed.",
+  "screenshots": {
+    "r335": {
+      "pairs": {
+        "wasmSha256": "4c6b3cbfe941a94fe2165b08e1fefe9919f945a35ff68268795930f1f54f7098",
+        "nativeTraceSha256": "5980bf28b4c0f7e010aee3b9f615f81ddfb66d994c8e2be3a6ed2ff4da962179",
+        "diagnosticRoundWaveSeed": null,
+        "pairs": [
+          {
+            "frame": 34329,
+            "status": "玩法状态一致",
+            "differentFramesThroughCurrent": 91,
+            "mainDifferentFramesThroughCurrent": 6,
+            "coreDifferentFramesThroughCurrent": 0,
+            "bulletDifferentFramesThroughCurrent": 6,
+            "secondaryDifferentFramesThroughCurrent": 85,
+            "image": "frame-34329.png",
+            "webImageSha256": "37799b02c3c04777b5c6d033b821ea353bb396ea739c199e79df6a16ff386477",
+            "nativeImageSha256": "bc145313e2e0ef37e4ed348843fdc85bc4bd3823097d0ff9409ec95f1fe5852b"
+          },
+          {
+            "frame": 34330,
+            "status": "玩法状态一致",
+            "differentFramesThroughCurrent": 91,
+            "mainDifferentFramesThroughCurrent": 6,
+            "coreDifferentFramesThroughCurrent": 0,
+            "bulletDifferentFramesThroughCurrent": 6,
+            "secondaryDifferentFramesThroughCurrent": 85,
+            "image": "frame-34330.png",
+            "webImageSha256": "57db05ded1db7368995366748bb4a5fb07d0a11f790aa68f660414db9791face",
+            "nativeImageSha256": "e004799f67e73fff885abe414b57027d6e13e20a2e7d388a679b2792a97e94ed"
+          },
+          {
+            "frame": 34331,
+            "status": "玩法状态一致",
+            "differentFramesThroughCurrent": 91,
+            "mainDifferentFramesThroughCurrent": 6,
+            "coreDifferentFramesThroughCurrent": 0,
+            "bulletDifferentFramesThroughCurrent": 6,
+            "secondaryDifferentFramesThroughCurrent": 85,
+            "image": "frame-34331.png",
+            "webImageSha256": "2dbc7e768d3157dc212f76ff932ffdfecabf7369272bd31c7b66be6d4af796c0",
+            "nativeImageSha256": "3980d8f5f133619f8670e6fb2c2ed3dc139547777f0e3fd4c6c0fd18b33ac628"
+          },
+          {
+            "frame": 34332,
+            "status": "主 RNG不一致",
+            "differentFramesThroughCurrent": 92,
+            "mainDifferentFramesThroughCurrent": 7,
+            "coreDifferentFramesThroughCurrent": 1,
+            "bulletDifferentFramesThroughCurrent": 6,
+            "secondaryDifferentFramesThroughCurrent": 85,
+            "image": "frame-34332.png",
+            "webImageSha256": "cca33826e30c73c30b2fe9920cd4ebfd05cfee402669df5ee030dfcbda579262",
+            "nativeImageSha256": "fe1aca16b3d57c99fe0ca1d5f6303d89840cf761aa37d46c4e96152c9579812a"
+          },
+          {
+            "frame": 34333,
+            "status": "主 RNG不一致",
+            "differentFramesThroughCurrent": 93,
+            "mainDifferentFramesThroughCurrent": 8,
+            "coreDifferentFramesThroughCurrent": 2,
+            "bulletDifferentFramesThroughCurrent": 6,
+            "secondaryDifferentFramesThroughCurrent": 85,
+            "image": "frame-34333.png",
+            "webImageSha256": "4eaed387021e0452798de7b436d69006f8127195ef388cdb8ef02ef1717de2f5",
+            "nativeImageSha256": "6cda0edc04617fe0c5afd818d30c865d2b601d72e1231f8b221e8e23ac4d588c"
+          },
+          {
+            "frame": 34334,
+            "status": "主 RNG、敌弹状态不一致",
+            "differentFramesThroughCurrent": 94,
+            "mainDifferentFramesThroughCurrent": 9,
+            "coreDifferentFramesThroughCurrent": 3,
+            "bulletDifferentFramesThroughCurrent": 7,
+            "secondaryDifferentFramesThroughCurrent": 85,
+            "image": "frame-34334.png",
+            "webImageSha256": "94862600d822a834a04c0237273dfb856b057b9bda35d80f7dd4ac7bd8fe5327",
+            "nativeImageSha256": "e39bcdd3c20a2d7f8028c5d841e046ddc02142e10d739bc3ce85882bf83c2824"
+          },
+          {
+            "frame": 34335,
+            "status": "主 RNG、敌弹状态不一致",
+            "differentFramesThroughCurrent": 95,
+            "mainDifferentFramesThroughCurrent": 10,
+            "coreDifferentFramesThroughCurrent": 4,
+            "bulletDifferentFramesThroughCurrent": 8,
+            "secondaryDifferentFramesThroughCurrent": 85,
+            "image": "frame-34335.png",
+            "webImageSha256": "fdcd28ad57de7fdda4db5e711f3115c9d782a18df101f622970224b334431994",
+            "nativeImageSha256": "40ce2c81652eff08835f228bb65ee4427c8509ac9ab3788986a7e2f676723a55"
+          },
+          {
+            "frame": 34360,
+            "status": "主 RNG、副 RNG、CPU 输入、自机位置、敌弹状态不一致",
+            "differentFramesThroughCurrent": 120,
+            "mainDifferentFramesThroughCurrent": 35,
+            "coreDifferentFramesThroughCurrent": 29,
+            "bulletDifferentFramesThroughCurrent": 33,
+            "secondaryDifferentFramesThroughCurrent": 94,
+            "image": "frame-34360.png",
+            "webImageSha256": "06fc4cda5a9cea5755cf1f2c6534987eba96fa9cfe18d07be88ac561fa1677c8",
+            "nativeImageSha256": "59b583a1a842f096f2d607f118ff91b4775f3f2e24a25f4f37e53d2acdc44d83"
+          }
+        ]
+      },
+      "sha256": {
+        "frame-34329.png": "a937fbbbe847a5ba5061191c2f72d5edb7c78c06bbe55acd38023232fbc503e2",
+        "frame-34330.png": "738383123ca34bc846355d343916c427afcbd73ff3a597f9985c2e2109639b4f",
+        "frame-34331.png": "d69550ded93eb6aaa4ad2e44ae824e6792c1a6c3d4311b5816ae235ad04a6a63",
+        "frame-34332.png": "2d2042fcb7190287d32bbd39a232e91e3a7b80d4de091d840c04869e9d7e8789",
+        "frame-34333.png": "c9cb412d2dce30fd81b2bcad52c65717e53c60bfa60ab39955e034d8a1fbc847",
+        "frame-34334.png": "36061295a44dbae7efb8ffecf7e11290a260c675dbb235561b8a0faeec05d4e6",
+        "frame-34335.png": "e80a250cff2b9e7403c254fd3e780f62afea26fe19d3668740c25a70a4209cd3",
+        "frame-34360.png": "8804516ddab30a075d55a555a13f70e76aee96aadc2c7937a7be7c961bc3c086"
+      }
+    },
+    "r334": {
+      "pairs": {
+        "wasmSha256": "e30b097d888d39fe42e2e12c77a642a840879f9ac92e95419f6e52a0aca59067",
+        "nativeTraceSha256": "5980bf28b4c0f7e010aee3b9f615f81ddfb66d994c8e2be3a6ed2ff4da962179",
+        "diagnosticRoundWaveSeed": null,
+        "pairs": [
+          {
+            "frame": 34329,
+            "status": "玩法状态一致",
+            "differentFramesThroughCurrent": 91,
+            "mainDifferentFramesThroughCurrent": 6,
+            "coreDifferentFramesThroughCurrent": 0,
+            "bulletDifferentFramesThroughCurrent": 6,
+            "secondaryDifferentFramesThroughCurrent": 85,
+            "image": "frame-34329.png",
+            "webImageSha256": "37799b02c3c04777b5c6d033b821ea353bb396ea739c199e79df6a16ff386477",
+            "nativeImageSha256": "bc145313e2e0ef37e4ed348843fdc85bc4bd3823097d0ff9409ec95f1fe5852b"
+          },
+          {
+            "frame": 34330,
+            "status": "玩法状态一致",
+            "differentFramesThroughCurrent": 91,
+            "mainDifferentFramesThroughCurrent": 6,
+            "coreDifferentFramesThroughCurrent": 0,
+            "bulletDifferentFramesThroughCurrent": 6,
+            "secondaryDifferentFramesThroughCurrent": 85,
+            "image": "frame-34330.png",
+            "webImageSha256": "57db05ded1db7368995366748bb4a5fb07d0a11f790aa68f660414db9791face",
+            "nativeImageSha256": "e004799f67e73fff885abe414b57027d6e13e20a2e7d388a679b2792a97e94ed"
+          },
+          {
+            "frame": 34331,
+            "status": "玩法状态一致",
+            "differentFramesThroughCurrent": 91,
+            "mainDifferentFramesThroughCurrent": 6,
+            "coreDifferentFramesThroughCurrent": 0,
+            "bulletDifferentFramesThroughCurrent": 6,
+            "secondaryDifferentFramesThroughCurrent": 85,
+            "image": "frame-34331.png",
+            "webImageSha256": "2dbc7e768d3157dc212f76ff932ffdfecabf7369272bd31c7b66be6d4af796c0",
+            "nativeImageSha256": "3980d8f5f133619f8670e6fb2c2ed3dc139547777f0e3fd4c6c0fd18b33ac628"
+          },
+          {
+            "frame": 34332,
+            "status": "玩法状态一致",
+            "differentFramesThroughCurrent": 91,
+            "mainDifferentFramesThroughCurrent": 6,
+            "coreDifferentFramesThroughCurrent": 0,
+            "bulletDifferentFramesThroughCurrent": 6,
+            "secondaryDifferentFramesThroughCurrent": 85,
+            "image": "frame-34332.png",
+            "webImageSha256": "e478c4a9e818fd45ef515c2b4b59f9674e760ea4e2a20226ace6fe4f598aac97",
+            "nativeImageSha256": "fe1aca16b3d57c99fe0ca1d5f6303d89840cf761aa37d46c4e96152c9579812a"
+          },
+          {
+            "frame": 34333,
+            "status": "玩法状态一致",
+            "differentFramesThroughCurrent": 91,
+            "mainDifferentFramesThroughCurrent": 6,
+            "coreDifferentFramesThroughCurrent": 0,
+            "bulletDifferentFramesThroughCurrent": 6,
+            "secondaryDifferentFramesThroughCurrent": 85,
+            "image": "frame-34333.png",
+            "webImageSha256": "c4a54e2b54134fca2cb1404ac138881085cdc71a469f301df5416314aee01677",
+            "nativeImageSha256": "6cda0edc04617fe0c5afd818d30c865d2b601d72e1231f8b221e8e23ac4d588c"
+          },
+          {
+            "frame": 34334,
+            "status": "玩法状态一致",
+            "differentFramesThroughCurrent": 91,
+            "mainDifferentFramesThroughCurrent": 6,
+            "coreDifferentFramesThroughCurrent": 0,
+            "bulletDifferentFramesThroughCurrent": 6,
+            "secondaryDifferentFramesThroughCurrent": 85,
+            "image": "frame-34334.png",
+            "webImageSha256": "bd2618b0f65bd81859584a5732b74a700e9bd18ded47fe1e1ef71d763fb73804",
+            "nativeImageSha256": "e39bcdd3c20a2d7f8028c5d841e046ddc02142e10d739bc3ce85882bf83c2824"
+          },
+          {
+            "frame": 34335,
+            "status": "玩法状态一致",
+            "differentFramesThroughCurrent": 91,
+            "mainDifferentFramesThroughCurrent": 6,
+            "coreDifferentFramesThroughCurrent": 0,
+            "bulletDifferentFramesThroughCurrent": 6,
+            "secondaryDifferentFramesThroughCurrent": 85,
+            "image": "frame-34335.png",
+            "webImageSha256": "b685e99897667502a944712692222c27f548a22511d58684e831cf6acd75673e",
+            "nativeImageSha256": "40ce2c81652eff08835f228bb65ee4427c8509ac9ab3788986a7e2f676723a55"
+          },
+          {
+            "frame": 34360,
+            "status": "玩法状态一致",
+            "differentFramesThroughCurrent": 91,
+            "mainDifferentFramesThroughCurrent": 6,
+            "coreDifferentFramesThroughCurrent": 0,
+            "bulletDifferentFramesThroughCurrent": 6,
+            "secondaryDifferentFramesThroughCurrent": 85,
+            "image": "frame-34360.png",
+            "webImageSha256": "10de93096baf8a62290cbad8dbd52822840ddd9064b8bda55ac9fcc939e91a7f",
+            "nativeImageSha256": "59b583a1a842f096f2d607f118ff91b4775f3f2e24a25f4f37e53d2acdc44d83"
+          }
+        ]
+      },
+      "sha256": {
+        "frame-34329.png": "302f21a66e3b891c57162d71411b13662d17acf0764d84ec38a0791dcd296242",
+        "frame-34330.png": "059ecdb5a250ccc051a86d2dad0b8b160f194b2c454308131fd3da80a189e215",
+        "frame-34331.png": "cb004200b42e28df0430fd25f94bf524813bbf211f6243ab6f3bf4642489457a",
+        "frame-34332.png": "8e23e902583d050ed59bccf86b350b55a5eb5dd457cdb504d725d2b3eeb007a9",
+        "frame-34333.png": "1cff9c6dde53dbe09c75e9e1f4c38ace02fd0be9c934f20f3d2422e2c94401ac",
+        "frame-34334.png": "b3023e7c83651ce236e7fd826bd72140cc7db5ae3b6816f815ff4cd9e1c7576d",
+        "frame-34335.png": "115e9f0815935e6cb4af49a2572dd6447699d59f8a4e51910284b604d37511c1",
+        "frame-34360.png": "a58566ce3dd93cfb60a97523b8cc3dedae714704a8ca22bb8183780c34703e98"
+      }
+    }
+  }
+}

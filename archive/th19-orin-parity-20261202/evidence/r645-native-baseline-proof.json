@@ -1,0 +1,25 @@
+{
+  "throughCumulativeFrame": 31410,
+  "wantedPositiveKeys": 31409,
+  "sharedPositiveKeys": 31409,
+  "checks": {
+    "allWantedShared": true,
+    "allStreamsExact": true,
+    "identityExact": true
+  },
+  "identity": {
+    "observerSha256": true,
+    "originalExecutableSha256": true,
+    "cpuDriverSha256": true,
+    "replayFixtureSha256": true
+  },
+  "differenceCounts": {
+    "primaryRng": 0,
+    "secondaryRng": 0,
+    "cpu": 0,
+    "position": 0,
+    "bullets": 0
+  },
+  "firstDifferences": {},
+  "scope": "Native-to-native bounded by canonical report original round/local-frame mapping, including round transitions; no game state injection."
+}

@@ -1,0 +1,10 @@
+{
+  "reason": "Default 36000 regression first primary mismatch14373; new first-seed bullet mismatch24063. Stop remaining captures to correct contact/aura callback timing. Existing captures and raw reports preserved.",
+  "wasmSha256": "7cada97bbf8e6282ada7af9864bb1036ddae9509510a40080acae4206ecf58b4",
+  "sourceChangeDuringBatch": false,
+  "terminatedProcessIds": [
+    14628,
+    1956
+  ],
+  "abortedAt": "2026-12-01T23:34:12.961672+00:00"
+}

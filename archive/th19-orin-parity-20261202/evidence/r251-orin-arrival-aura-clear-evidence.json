@@ -1,0 +1,33 @@
+{
+  "character": 7,
+  "seed": 1210072085,
+  "secondary": 789372905,
+  "accumulatedCpuFirstDifference": 28011,
+  "originalRound": 2,
+  "nativeLocalContactFrame": 11439,
+  "nativeAuraChargeTimerBeforeContact": 1,
+  "nativeAuraChargeTimerAtContact": 0,
+  "nativeOrinC2TimerAtContact": 0,
+  "nativePlayerStateAtContact": 5,
+  "nativeEnemyAfterContact": {
+    "id": 3695,
+    "status": "0x21100001",
+    "position": [
+      -43.81999969482422,
+      221.94000244140625
+    ]
+  },
+  "webEnemyBeforeFix": {
+    "id": 12738,
+    "status": "0x21180001",
+    "position": [
+      -43.8100014,
+      220.419998
+    ]
+  },
+  "nativeReference": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-b1-seed1210072085-first28011-r248-20261202\\native\\present-akkx0t71",
+  "nativeStateAudit": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-b1-seed1210072085-first28011-r248-20261202\\baseline-state-audit.json",
+  "readonlyAuraSampling": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-b1-seed1210072085-first28011-r249-20261202\\readonly-arrival-aura-memory.json",
+  "samplingBoundary": "Unpaused read-only snapshots; frameBefore/frameAfter recorded. CPU header address was invalid and is not used as evidence. Aura, player state and enemy snapshots only.",
+  "status": "Repelled arrival contact now interrupts Orin charging aura on the same tick; verification pending"
+}

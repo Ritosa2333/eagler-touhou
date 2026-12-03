@@ -1,0 +1,23 @@
+{
+  "activeExecSession": 71452,
+  "activeWrapper": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-tools-20261201\\run-orin-r265-validation-and-regression.py",
+  "activeFullBatch": "orin-old-six-r269-regression-20261202",
+  "currentWasmSha256": "259d8dd22aa6902940973766b6cd3dbf34d472a9514f1787a31f1878092e6c08",
+  "sourceFrozenDuringBatch": true,
+  "verifiedPrefixes": {
+    "default": 14550,
+    "firstSeed": 28080,
+    "firstBulletStrictDifferentFrames": 0,
+    "rollback": [
+      28010,
+      28013
+    ]
+  },
+  "remaining": "Finish same-build six old regressions; fix substantive differences, assess secondary recovery/cross-round effect; then B2 fresh five first web attempt36000 each. No Orin GitHub push authorized.",
+  "screenshotCatalog": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\parity-progress\\orin-screenshot-catalog.json",
+  "site": "http://38.22.95.250:18480/",
+  "websitePid": 9472,
+  "updatedAt": "2026-12-01T23:56:59.122554+00:00",
+  "verifiedDefaultFull36000": true,
+  "defaultProof": "r269-default36000-validation.json"
+}

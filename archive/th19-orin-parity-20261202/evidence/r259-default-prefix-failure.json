@@ -1,0 +1,41 @@
+{
+  "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-default-20261201\\native\\present-zpsniact",
+  "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r259-20261201\\th19-web-4c50ew",
+  "primary": {
+    "frame": 14481,
+    "web": 1082146116,
+    "original": 1233929606
+  },
+  "secondary": {
+    "frame": 14444,
+    "web": 634085106,
+    "original": 960459720
+  },
+  "cpu": {
+    "frame": 14446,
+    "web": [
+      3,
+      139
+    ],
+    "original": [
+      3,
+      171
+    ]
+  },
+  "position": {
+    "frame": 14446,
+    "web": [
+      129.4140625,
+      421.4140625,
+      -17.3828125,
+      432
+    ],
+    "original": [
+      129.4140625,
+      421.4140625,
+      -18.265625,
+      432
+    ]
+  },
+  "through": 14550
+}

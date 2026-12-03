@@ -1,0 +1,13 @@
+{
+  "revision": "r290",
+  "sourceSha256": "c0d21c71ef3bfdb605e3546deef024677783c3eb2496050d154f6310a454621b",
+  "sourceBeforeSha256": "241f8b69b6f81399606f5c11621bf3d7e455a8b920644089b86181861997df24",
+  "wasmSha256": "3c0c32784b29222f0373cceedf6121eb7b973508275177ad58349fdc3eac3ade",
+  "rootCause": "AuraInf charging emitter aura13 must retire when a pending EX birth-displacement contact repels Orin. Old web creates six aura14 children, twelve secondary draws, at continuous28010.",
+  "scope": "Use existing extra_birth_displacement_deferred or zero-age extra_birth_motion, match contact position, suppress same-frame emitter recreation. Existing r265 charge-region timing preserved. No extra checkpoint state.",
+  "nativeEvidence": "r271 accepted baseline diagnostic, 28109 exact state/bullet frames; aura14 native0 versus web12 at28010. Native shot7/6 and graze counts agree.",
+  "supersededAttribution": "r272/r275 hypothesis involving extra shot/graze tails is superseded by script-source count audit. Matching RNG seed prefixes alone did not prove matching call sources.",
+  "priorAttempt": "r280 broad Repelled/frame0 retirement changed earlier secondary states; r286 zero-age condition missed target after first protected update. Both raw prefix results retained.",
+  "validation": "r291 prefix through28080 passes CPU/position, strict28079 bullet multisets, persistent secondary restoration and real state/image rollback28010to28013. Default prefix and full-six acceptance remain separate.",
+  "githubPushed": false
+}

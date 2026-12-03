@@ -1,0 +1,28 @@
+{
+  "frame": 7818,
+  "webHost": 4533,
+  "nativeHost": 66464,
+  "webRegisteredOrigin": [
+    80.8700027,
+    64.1999969
+  ],
+  "circleOrigin": [
+    18.140625,
+    242.65625
+  ],
+  "webPublishedPriorRadius": 167.194717,
+  "nextCircleRadius": 180.639984,
+  "enemyRadius": 14,
+  "distance": 189.16027357011438,
+  "nativeNextCpuPosition": [
+    80.87,
+    64.18
+  ],
+  "webNextCpuPosition": [
+    80.86,
+    65.69
+  ],
+  "nativeNextEcl": "ExtraDisableMove",
+  "webNextEcl": "ExtraEnable",
+  "hypothesis": "EX birth tests previous published C2 circle radius; upcoming C2 area radius reaches origin on same tick, original suppresses first displacement. Need current-circle phase validation before changing shared behavior."
+}

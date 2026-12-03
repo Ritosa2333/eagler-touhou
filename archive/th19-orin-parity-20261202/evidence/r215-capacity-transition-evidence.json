@@ -1,0 +1,147 @@
+{
+  "reference": "read-only unpaused memory samples; phase recorded by battle frame; duplicate within-frame stages retained",
+  "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-b1-seed1003612404-capacity10394-r215-20261202\\readonly-capacity-memory.json",
+  "sourceSha256": "e0722c801d76d23ffe363bc96cecb11712582e9576837daa93afd7ff8f82f74f",
+  "samples": [
+    {
+      "frame": 0,
+      "clock": 0,
+      "capacityClock": 0,
+      "counts": [
+        0,
+        0
+      ],
+      "capacity": 0
+    },
+    {
+      "frame": 0,
+      "clock": 0,
+      "capacityClock": 0,
+      "counts": [
+        0,
+        0
+      ],
+      "capacity": 40
+    },
+    {
+      "frame": 1,
+      "clock": 0,
+      "capacityClock": 0,
+      "counts": [
+        0,
+        0
+      ],
+      "capacity": 40
+    },
+    {
+      "frame": 1,
+      "clock": 1,
+      "capacityClock": 1,
+      "counts": [
+        0,
+        0
+      ],
+      "capacity": 40
+    },
+    {
+      "frame": 1,
+      "clock": 1,
+      "capacityClock": 2,
+      "counts": [
+        0,
+        0
+      ],
+      "capacity": 40
+    },
+    {
+      "frame": 1800,
+      "clock": 1800,
+      "capacityClock": 3599,
+      "counts": [
+        10,
+        1
+      ],
+      "capacity": 40
+    },
+    {
+      "frame": 1801,
+      "clock": 1801,
+      "capacityClock": 3601,
+      "counts": [
+        10,
+        1
+      ],
+      "capacity": 60
+    },
+    {
+      "frame": 5322,
+      "clock": 5322,
+      "capacityClock": 10799,
+      "counts": [
+        5,
+        2
+      ],
+      "capacity": 60
+    },
+    {
+      "frame": 5323,
+      "clock": 5323,
+      "capacityClock": 10801,
+      "counts": [
+        5,
+        2
+      ],
+      "capacity": 999
+    },
+    {
+      "frame": 10394,
+      "clock": 10393,
+      "capacityClock": 21332,
+      "counts": [
+        89,
+        12
+      ],
+      "capacity": 999
+    },
+    {
+      "frame": 10394,
+      "clock": 10394,
+      "capacityClock": 21333,
+      "counts": [
+        89,
+        12
+      ],
+      "capacity": 999
+    },
+    {
+      "frame": 10394,
+      "clock": 10394,
+      "capacityClock": 21333,
+      "counts": [
+        88,
+        12
+      ],
+      "capacity": 999
+    },
+    {
+      "frame": 10394,
+      "clock": 10394,
+      "capacityClock": 21333,
+      "counts": [
+        87,
+        12
+      ],
+      "capacity": 999
+    },
+    {
+      "frame": 10394,
+      "clock": 10394,
+      "capacityClock": 21334,
+      "counts": [
+        87,
+        12
+      ],
+      "capacity": 999
+    }
+  ]
+}

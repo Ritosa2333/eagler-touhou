@@ -1,0 +1,29 @@
+{
+  "nativeBaselineAudit": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-tools-20261201\\r557-native-baseline-proof.json",
+  "nativePassiveSnapshots": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-r557-native-sht-memory\\snapshots.json",
+  "nativeSource": {
+    "shot": 384046352,
+    "anmHandle": 912651958,
+    "seat": 0,
+    "firstEndingBeforeUpdateFrame": 12587,
+    "inferredImpactFrame": 12586,
+    "impactPosition": [
+      21.959999084472656,
+      81.0999984741211
+    ],
+    "initialFadeCounter": 15,
+    "lastExtraScript6DrawFrame": 12614
+  },
+  "webBefore": {
+    "capture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r540-20261201\\th19-web-RgiGbn",
+    "hitFrame": 12585,
+    "enemy": 14283,
+    "position": [
+      21.9599991,
+      94.0999985
+    ],
+    "age": 20
+  },
+  "candidate": "r558 restrict pl07b19 constructor extent publication to existing age>0 hosts; diagnostic fade logs do not change ANM visits",
+  "acceptance": "pending prefix, full regression and new-five; no pass claimed"
+}

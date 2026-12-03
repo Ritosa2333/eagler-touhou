@@ -1,0 +1,69 @@
+{
+  "wasmSha256": "b546d925e22bfa02bf0f50754722907f466547f65cdfb81ec3915d2b2fedaccf",
+  "result": {
+    "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-gauge-text-r186-20261202\\native\\present-sg_qy0lh",
+    "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r788-20261201\\th19-web-418u6b",
+    "primary": null,
+    "secondary": null,
+    "cpu": null,
+    "position": null,
+    "through": 8578
+  },
+  "rollback": {
+    "frames": [
+      8557,
+      8558
+    ],
+    "differences": [],
+    "image": true
+  },
+  "bulletAudit": {
+    "framesCompared": 8578,
+    "strictDifferentFrames": 0,
+    "overToleranceFrames": 0,
+    "firstOverTolerance": null,
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 0.0
+  },
+  "screenshots": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\orin-r788-current-gauge-youki-20261203",
+  "frames": [
+    3444,
+    5853,
+    8562,
+    8568
+  ],
+  "originalVisualContract": "evidence/r186-explicit-visual-validation.json",
+  "unchangedVisualCoreHashes": {
+    "AnmGeometry.hpp": true,
+    "AnmResource.cpp": true,
+    "AnmResource.hpp": true,
+    "AnmVm.cpp": true,
+    "AnmVm.hpp": true,
+    "GraphicsDevice.cpp": true,
+    "GraphicsDevice.hpp": true
+  },
+  "visualInspectionPending": false,
+  "scope": "Current frozen build C4 youki and gauge visual regression; explicit targets remain mandatory; unrelated animation differences separately retained.",
+  "visualRequirementsValidated": true,
+  "allFourActuallyViewed": true,
+  "wholeScenePixelEqualityClaimed": false,
+  "componentContractContinues": "r186 original C4/gauge asset/EXE/atomic numeric contracts; current modifications are left/right field C2 query timing.",
+  "images": [
+    {
+      "frame": 3444,
+      "sha256": "eab2898eab482063f59472ed549d35f13e558f35d2c100f5dbea38818f25700b"
+    },
+    {
+      "frame": 5853,
+      "sha256": "31efb082939e42bcf184b23f6ea4b5ae98b37e0545e797a02f95ba661a355748"
+    },
+    {
+      "frame": 8562,
+      "sha256": "11d5a6988cc1635a75952917d981060a7a7b7a8278a9336354f88e0f2882a8df"
+    },
+    {
+      "frame": 8568,
+      "sha256": "65168dc32d7f3fe1e280c7a71bd34749936a22889b8f4ae0b5a3924c5e564d1a"
+    }
+  ]
+}

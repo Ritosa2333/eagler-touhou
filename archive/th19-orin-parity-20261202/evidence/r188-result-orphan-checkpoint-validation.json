@@ -1,0 +1,14 @@
+{
+  "wasmSha256": "dc67887a63413616d05ae482a53f2c75711e83ae565988dfb7a7c46c169af670",
+  "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r188-20261201\\th19-web-Y2bVRX\\report.json",
+  "rollback": {
+    "frames": [
+      28574,
+      28595
+    ],
+    "differences": [],
+    "image": true
+  },
+  "through": 28632,
+  "coreDifference": null
+}

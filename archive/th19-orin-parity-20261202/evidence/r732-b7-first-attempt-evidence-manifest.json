@@ -1,0 +1,141 @@
+{
+  "wasmSha256": "3eceb1d468fc67426cf307697a71be287cb5b0708e9ecb696fe6a045a415b68b",
+  "passed": 4,
+  "total": 5,
+  "freshFiveFirstAttempt": true,
+  "complete": false,
+  "files": [
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-five-r709-20261203-b7\\112646822-live.json",
+      "archive": "r709-112646822-live.json",
+      "sha256": "f5bf7d2d6f747d18e149bb7c545eb55f4d1934a213217bfacf379fed77b06ab9"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-five-r709-20261203-b7\\1495312194-live.json",
+      "archive": "r709-1495312194-live.json",
+      "sha256": "2be68c88c4f52859a5ccb169eb1f01e849625b976f3ba3e00e06d6b60db16823"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-five-r709-20261203-b7\\1872381912-live.json",
+      "archive": "r709-1872381912-live.json",
+      "sha256": "c4fc4ca3fab5be66977a6163db3c1a84895a73ceb2a3353aea13e250f94a0806"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-five-r709-20261203-b7\\755574112-live.json",
+      "archive": "r709-755574112-live.json",
+      "sha256": "515ae21f9ac698600fe813696f2547041f658c245afe4f4bc601de5d7029cb73"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-five-r709-20261203-b7\\992532586-live.json",
+      "archive": "r709-992532586-live.json",
+      "sha256": "fd90007c9bf9f8bbb380840bef3cf72c7f2aab5eb4ee53176d41163da0d668d5"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-five-r709-20261203-b7\\plan.json",
+      "archive": "r709-plan.json",
+      "sha256": "f1893fe5404c5367d7c02f9c6d855c8b3825bb32b8101fe509973f2d0ad5d03e"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-five-r709-20261203-b7\\pre-offfield-r342-policy-results.json",
+      "archive": "r709-pre-offfield-r342-policy-results.json",
+      "sha256": "04e79f7122e18180f663aefe244643bf0ac9fc286f25d646fdc87cac2a1312fc"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-five-r709-20261203-b7\\pre-offfield-r342-policy-status.json",
+      "archive": "r709-pre-offfield-r342-policy-status.json",
+      "sha256": "89ac9703a48a97463539a60e4ca86ed6af1623b35766b9c9944396ac3c2d4a80"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-five-r709-20261203-b7\\pre-repel-r704-results.json",
+      "archive": "r709-pre-repel-r704-results.json",
+      "sha256": "12173ffe574b85b951f15b09a58dd834a261d14cbc6945c3f808b7bd27bdc5d1"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-five-r709-20261203-b7\\pre-repel-r704-status.json",
+      "archive": "r709-pre-repel-r704-status.json",
+      "sha256": "89ac9703a48a97463539a60e4ca86ed6af1623b35766b9c9944396ac3c2d4a80"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-five-r709-20261203-b7\\repair.json",
+      "archive": "r709-repair.json",
+      "sha256": "17780fddb888fd0ec8bf67adbc11522f21bf09f97937b0aec172ed47999c5ff3"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-five-r709-20261203-b7\\results.json",
+      "archive": "r709-results.json",
+      "sha256": "47881dc11443d970011cd4e1952d6faf9455ce13244b84385f749d585e67c42b"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-five-r709-20261203-b7\\status.json",
+      "archive": "r709-status.json",
+      "sha256": "89ac9703a48a97463539a60e4ca86ed6af1623b35766b9c9944396ac3c2d4a80"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-five-r709-20261203-b7\\strict-results.json",
+      "archive": "r709-strict-results.json",
+      "sha256": "c19d2a44c0344101d22ba8938d34b94f39bcf4dd75c881960b8a11e493aafa49"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-five-r709-20261203-b7\\strict-status.json",
+      "archive": "r709-strict-status.json",
+      "sha256": "c1985ced36597143b9300cf15c4400bc315571e1dda98134dc5e29ad259b6a26"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-five-r709-20261203-b7\\transient-secondary-112646822.json",
+      "archive": "r709-transient-secondary-112646822.json",
+      "sha256": "6bec64fbcf88a1db00b795b0fdabc15a73880f325de5dbcf2b39ae80331ad6fd"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-five-r709-20261203-b7\\transient-secondary-1495312194.json",
+      "archive": "r709-transient-secondary-1495312194.json",
+      "sha256": "48982c877d37a2f889a04e9973f7100cb633e28e4649ad894ad821c71a6057ff"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-five-r709-20261203-b7\\transient-secondary-1872381912.json",
+      "archive": "r709-transient-secondary-1872381912.json",
+      "sha256": "9238ce2d27cb6991e864323f35139605faee8b39dc957063c722a6b1ec37a3f6"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-five-r709-20261203-b7\\transient-secondary-755574112.json",
+      "archive": "r709-transient-secondary-755574112.json",
+      "sha256": "ceef0663c25ddd9b97ca5834b9999568ac3669bc216da436fb833b36ffc420a8"
+    },
+    {
+      "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-five-r709-20261203-b7\\transient-secondary-992532586.json",
+      "archive": "r709-transient-secondary-992532586.json",
+      "sha256": "d577ccf80e100cdd2784207f9b5b7d18b31ab8df685bcd4eb09dc591f9bda4cc"
+    }
+  ],
+  "reports": [
+    {
+      "seed": 992532586,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-A40pgv\\report.json",
+      "sha256": "ecba2d515f1ee50b581eeb40f288c1afb41a94fbdeab4e7720bf888f60899396",
+      "passed": true
+    },
+    {
+      "seed": 755574112,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-4XoVlV\\report.json",
+      "sha256": "295ee17930be26e0c2a6e1f9522f3d96780dfd56066f7952659159833411b569",
+      "passed": true
+    },
+    {
+      "seed": 1495312194,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-kKc4ik\\report.json",
+      "sha256": "9f0b01d84738240c9213149668bb716af522bb7354af66a3b3f4a7da762fafb2",
+      "passed": true
+    },
+    {
+      "seed": 112646822,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-MCUiVD\\report.json",
+      "sha256": "93f59f3225956e0c473b30dbe7cdf70495229756b22bd46e144227faed24416c",
+      "passed": true
+    },
+    {
+      "seed": 1872381912,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-6DtsWf\\report.json",
+      "sha256": "e29dd8e9e7ba5ee679245d1c3199cd1605d7176d6082c7e4712467f77d97c2dc",
+      "passed": false
+    }
+  ]
+}

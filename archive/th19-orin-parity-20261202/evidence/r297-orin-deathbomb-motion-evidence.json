@@ -1,0 +1,39 @@
+{
+  "revision": "r297",
+  "nativeMotionWriter": "42fce0 stores pre-clamp movement in Player+20f4; 42f986 initializes zero",
+  "nativeBombReader": "41c120/41c14e reads Player+20f4 for Orin bomb angle",
+  "nativeAt25417": {
+    "position": [
+      121.010002,
+      321.649994
+    ],
+    "size": [
+      26.765007,
+      13.3825035
+    ],
+    "angle": -1.67551613
+  },
+  "oldWebAt25417": {
+    "position": [
+      121.220001,
+      321.649994
+    ],
+    "size": [
+      26.765007,
+      13.3825035
+    ],
+    "angle": -1.46607661
+  },
+  "nativePendingSamples25413to17": "playerState4; position fixed121.1171875,322.6484375; CPU direction bits changed during Pending",
+  "change": "Preserve actual fixed-point horizontal motion through Pending; BombOrin samples that field. Update on normal movement and repel movement; initialize/respawn zero. PlayerDamage is already copied by real checkpoints, add field to state digest.",
+  "files": {
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\ports\\th19\\web\\cpp\\sdl\\Application.cpp": {
+      "beforeSha256": "7086693d6ec850e5bd4efef9f53bb9950da83ad77f88386f7fdc6ed319427079",
+      "afterSha256": "89a281bfe03a4b31504d1a6b607d235b2d50d219b4bbdeb4c3a6b4633cdf98fc"
+    },
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\ports\\th19\\web\\cpp\\game\\PlayerDamage.hpp": {
+      "beforeSha256": "be5c318b5f6d3d634f6ebf25b3d70d4a55c166341c01307d2c1bab14ec0d6212",
+      "afterSha256": "7580189755b0bf1ac6f4cf000bddea3f27a3d62e012b7e7d622aaac79c4ace21"
+    }
+  }
+}

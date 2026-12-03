@@ -1,0 +1,102 @@
+{
+  "scope": "Third B6 first position difference and preceding knockback inputs, oldd7d9 diagnostic only. Original detailed player state still requires natural reference sampling.",
+  "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-b6-third-prefix-r591-20261203\\th19-web-vJyZ8G",
+  "motionEvents": [
+    {
+      "event": "player-repel-motion",
+      "timer": 0,
+      "angle": -2.6611805,
+      "speed": 2,
+      "vector": [
+        -0.886804521,
+        -0.462144732,
+        1
+      ],
+      "position": [
+        2.9765625,
+        75.4453125
+      ],
+      "captureFrame": 30821
+    },
+    {
+      "event": "player-repel-motion",
+      "timer": 1,
+      "angle": -2.6611805,
+      "speed": 1.95000005,
+      "vector": [
+        -0.886804521,
+        -0.462144732,
+        1
+      ],
+      "position": [
+        1.203125,
+        74.5234375
+      ],
+      "captureFrame": 30822
+    },
+    {
+      "event": "player-repel-motion",
+      "timer": 2,
+      "angle": -2.6611805,
+      "speed": 1.89999998,
+      "vector": [
+        -0.886804521,
+        -0.462144732,
+        1
+      ],
+      "position": [
+        -0.5234375,
+        73.625
+      ],
+      "captureFrame": 30823
+    },
+    {
+      "event": "player-repel-motion",
+      "timer": 3,
+      "angle": -2.6611805,
+      "speed": 1.85000002,
+      "vector": [
+        -0.886804521,
+        -0.462144732,
+        1
+      ],
+      "position": [
+        -2.203125,
+        72.75
+      ],
+      "captureFrame": 30824
+    },
+    {
+      "event": "player-repel-motion",
+      "timer": 4,
+      "angle": -2.6611805,
+      "speed": 1.79999995,
+      "vector": [
+        -0.886804521,
+        -0.462144732,
+        1
+      ],
+      "position": [
+        -3.8359375,
+        71.8984375
+      ],
+      "captureFrame": 30825
+    },
+    {
+      "event": "player-repel-motion",
+      "timer": 5,
+      "angle": -2.6611805,
+      "speed": 1.75,
+      "vector": [
+        -0.886804521,
+        -0.462144732,
+        1
+      ],
+      "position": [
+        -5.4296875,
+        71.0703125
+      ],
+      "captureFrame": 30826
+    }
+  ]
+}

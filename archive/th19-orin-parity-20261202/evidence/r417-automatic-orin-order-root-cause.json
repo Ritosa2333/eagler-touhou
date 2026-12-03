@@ -1,0 +1,15 @@
+{
+  "rootCauseFrame": 28446,
+  "observedFailureFrame": 28521,
+  "nativeCallsBetweenSenderBatches": [
+    1214781801,
+    1691334736,
+    1533233457
+  ],
+  "nativeSub": "ExtraAttack",
+  "nativeFirstAffectedCreditTargetSeed": 1396620829,
+  "webAtSameSeed": "Y draw rather than X draw",
+  "change": "Initialize automatic Orin charge attacks after each sender, retaining manual initialization after both lists. No RNG padding or state injection.",
+  "nativeBaselineAudit": "r411 baseline-split-rng-and-bullets-audit.json all exact28591 sharedframes",
+  "webTrace": "web-captures-orin-default-r413-20261201/th19-web-kkFH2O"
+}

@@ -1,0 +1,24 @@
+{
+  "wasmSha256": "d7d9c04f71daca4b5734c3e4fc8b5c366b95e822c3735a2e4027d8685b31ae8e",
+  "through": 12720,
+  "strictPrimarySecondaryCpuPositionAndBulletsExact": true,
+  "rollback": {
+    "frames": [
+      12613,
+      12615
+    ],
+    "differences": [],
+    "image": true
+  },
+  "result": {
+    "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-b5-seed114202390-first12614-r533-20261202\\native\\present-i27mjwp0",
+    "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r558-20261201\\th19-web-70PrK8",
+    "primary": null,
+    "secondary": null,
+    "cpu": null,
+    "position": null,
+    "through": 12720
+  },
+  "nativeBaselineProof": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-tools-20261201\\r533-native-baseline-proof.json",
+  "freshFivePassClaimed": false
+}

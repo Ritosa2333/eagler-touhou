@@ -1,6 +1,7 @@
 #pragma once
 #include "Interpolation.hpp"
 #include <array>
+#include <limits>
 namespace th19 {
 // Per-character Aura vtable start/update parameters from the original executable.
 struct ChargeRegion {
@@ -10,8 +11,9 @@ struct ChargeRegion {
     inline static constexpr int durations[19]={20,20,60,30,30,30,30,10,10,10,10,10,600,10,10,10,10,30,20};
     inline static constexpr int modes[19]={4,4,2,6,3,6,6,6,6,4,4,4,0,4,4,4,4,4,4};
     int character=-1,age=0,release=0;
-    bool held=false;
+    bool held=false,retain_after_release=false;
     float x=0,y=0,radius=0,release_radius=0;
+    float skill_x=0,skill_y=0,skill_radius=0;
     float minor=0,angle=0,last_px=0,speed=1;
     int count=1;
     Point origin;
@@ -21,13 +23,15 @@ struct ChargeRegion {
     // 0x5200f0 receives radius=current radius, growth=0, lifetime=1, damage=4.
     bool damage_pulse()const{return character==16&&held&&age>0&&(age-1)%7==0;}
     Point rotated(float dx,float dy,float px,float py)const{return {px+dx*std::cos(angle)-dy*std::sin(angle),py+dx*std::sin(angle)+dy*std::cos(angle)};}
-    void tick(int ch,bool down,float px,float py,float strength=100){
-        const float dx=character==ch?px-last_px:0;
+    void tick(int ch,bool down,float px,float py,float strength=100,
+              float horizontal_motion=std::numeric_limits<float>::quiet_NaN()){
+        // Orin samples the attempted movement, including a clamped field edge.
+        const float dx=ch==7&&std::isfinite(horizontal_motion)?horizontal_motion:character==ch?px-last_px:0;
         last_px=px;
         if(character!=ch){held=false;age=0;angle=0;}
         character=ch;down=down&&supported(ch);bool begin=down&&!held;
         if(begin){age=0;release=0;x=px;y=py;origin={px,py};last_px=px;speed=1;angle=0;}
-        if(!down&&held){release=20;release_radius=radius;}
+        if(!down&&held){release=ch==7&&retain_after_release?60:20;release_radius=radius;}
         held=down;
         if(down){
             ++age;float power=std::clamp(strength,0.f,200.f)/100,start=ch==12?16.f:1.f;
@@ -36,7 +40,12 @@ struct ChargeRegion {
             if(begin)angle=tilt;else if(ch!=7)angle+=(tilt-angle)*.1f;
             if(ch!=5&&ch!=7){x=px;y=ch==1?0:ch==6?py-160:py;}
             if(ch==5&&age<=2){x=px;y=py;}
-            if(ch==7){if(begin||y<-60){x=px;y=py;speed=1;age=1;angle=(dx<-.1f?-6:dx>.1f?6:0)*3.141592654f/180;}x+=std::sin(angle)*speed;y-=std::cos(angle)*speed;speed+=.1f;}
+            if(ch==7){if(begin||y<-60){x=px;y=py;speed=1;age=1;radius=1.f+(targets[ch]*power-1.f)*nativeEase(modes[ch],1.f/durations[ch]);minor=radius;angle=(dx<-.1f?-6:dx>.1f?6:0)*3.141592654f/180;}// 0x41c929 -> 4d4dc0/4d4a00: native x87 direction, then centi-grid motion.
+                const float nativeAngle=angle-1.57079632679f;
+                const float vx=float(std::cos(double(nativeAngle))*double(speed));
+                const float vy=float(std::sin(double(nativeAngle))*double(speed));
+                x=std::floor((x+vx)*100.f)/100.f;y=std::floor((y+vy)*100.f)/100.f;
+                speed+=.1f;}
             if(ch==4){
                 // The callback publishes both axes before switching interpolators
                 // at native ages 30 and 40. The next visit starts the new curve.
@@ -59,6 +68,11 @@ struct ChargeRegion {
             // Enoko 0x429c50: the leading circle is 128 units ahead, not on
             // the player; all three centers rotate with her movement tilt.
             if(ch==15){centers[0]=rotated(0,-128,px,py);x=centers[0].x;y=centers[0].y;centers[1]=rotated(96,-40,px,py);centers[2]=rotated(-96,-40,px,py);}
+        }else if(ch==7){
+            // 0x41ca9e queries the retained rectangle independently of held input.
+            // Releasing stops its motion; +0x9c keeps the last published radius.
+            if(release>0)--release;
+            radius=release_radius;
         }else if(release>0){--release;radius=release_radius*float(release*release)/400;}
         else radius=0;
     }
@@ -97,6 +111,33 @@ struct ChargeRegion {
             }
         }
         return false;
+    }
+    bool skill_contains(float px,float py,float object_radius=0)const{
+        if(character!=7||skill_radius<=0)return false;
+        const float dx=px-skill_x,dy=py-skill_y,r=skill_radius+object_radius;
+        return dx*dx+dy*dy<=r*r;
+    }
+    bool converts_spirit(float px,float py,float object_radius=0)const{
+        if(contains(px,py,object_radius)||skill_contains(px,py,object_radius))return true;
+        // 0x50909d admits the Orin query while +a0 (C2) is active.
+        // 0x41ca9e then checks the retained rectangle even after release.
+        if(character!=7||skill_radius<=0||radius<=0)return false;
+        auto retained=*this;retained.held=true;
+        return retained.contains(px,py,object_radius);
+    }
+    bool grazes(float px,float py,float object_radius=0)const{
+        return contains(px,py,object_radius)||skill_contains(px,py,object_radius)||
+            (character==7&&slows(px,py,object_radius));
+    }
+    bool slows(float px,float py,float object_radius=0)const{
+        // 0x41ca94 returns -2 for the skill circle, which bypasses half-speed motion.
+        if(skill_contains(px,py,object_radius))return false;
+        if(character!=7||held)return contains(px,py,object_radius);
+        // Orin's retained rectangle slows ordinary enemies after release;
+        // its negative native result does not admit spirit conversion.
+        if(radius<=0||!retain_after_release||release<=0)return false;
+        auto retained=*this;retained.held=true;
+        return retained.contains(px,py,object_radius);
     }
     bool contains(float px,float py,float object_radius=0)const{
         if(!held)return false;

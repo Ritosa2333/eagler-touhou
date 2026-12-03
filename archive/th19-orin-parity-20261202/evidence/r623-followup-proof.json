@@ -1,0 +1,142 @@
+{
+  "seed": 413005818,
+  "wasmSha256": "16a8f3d304d709e62aeeb489dbc5762fc445e34440636421ab46a4485a77190a",
+  "through": 30900,
+  "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r623-20261201\\th19-web-9dh8gI",
+  "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261202-b6\\native-413005818\\present-hbebrbx6",
+  "checks": {
+    "coverage": true,
+    "primary": false,
+    "cpu": false,
+    "position": false,
+    "roundClock": true,
+    "bullets": false,
+    "build": true,
+    "sourceUnchanged": true,
+    "noBrowserFailure": true,
+    "naturalRounds": true,
+    "rollbackState": true,
+    "rollbackImage": true
+  },
+  "targetAccepted": false,
+  "primary": {
+    "frame": 30844,
+    "web": 1453668253,
+    "original": 992074838
+  },
+  "secondary": {
+    "frame": 5623,
+    "web": 1659889556,
+    "original": 59068519
+  },
+  "cpu": {
+    "frame": 30844,
+    "web": [
+      4,
+      83
+    ],
+    "original": [
+      67,
+      83
+    ]
+  },
+  "position": {
+    "frame": 30824,
+    "web": [
+      -3.8359375,
+      71.8984375,
+      120.265625,
+      424.234375
+    ],
+    "original": [
+      -3.84375,
+      71.8984375,
+      120.265625,
+      424.234375
+    ]
+  },
+  "bulletAudit": {
+    "framesCompared": 30900,
+    "strictDifferentFrames": 279,
+    "overToleranceFrames": 57,
+    "firstOverTolerance": {
+      "frame": 30844,
+      "side": 0,
+      "native": [
+        12,
+        2,
+        -38.55381393432617,
+        240.62802124023438
+      ],
+      "web": [
+        12,
+        2,
+        -38.59280776977539,
+        240.7658233642578
+      ],
+      "delta": 0.1378021240234375
+    },
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 292.68386459350586,
+    "overToleranceFrameNumbers": [
+      30844,
+      30845,
+      30846,
+      30847,
+      30848,
+      30849,
+      30850,
+      30851,
+      30852,
+      30853,
+      30854,
+      30855,
+      30856,
+      30857,
+      30858,
+      30859,
+      30860,
+      30861,
+      30862,
+      30863,
+      30864,
+      30865,
+      30866,
+      30867,
+      30868,
+      30869,
+      30870,
+      30871,
+      30872,
+      30873,
+      30874,
+      30875,
+      30876,
+      30877,
+      30878,
+      30879,
+      30880,
+      30881,
+      30882,
+      30883,
+      30884,
+      30885,
+      30886,
+      30887,
+      30888,
+      30889,
+      30890,
+      30891,
+      30892,
+      30893,
+      30894,
+      30895,
+      30896,
+      30897,
+      30898,
+      30899,
+      30900
+    ]
+  },
+  "scope": "Targeted regression only; remaining third/fifth B6 failures, current-build31 regression/visuals and entirely fresh five first-attempt passes still required."
+}

@@ -1,0 +1,31 @@
+{
+  "wasmSha256": "0e7cda31f4a74852288342d1ad637a4e8e0eb95444fb254d1ca9b610796dfd0f",
+  "characters": [
+    6,
+    6
+  ],
+  "seed": 3058262,
+  "secondary": 424182232,
+  "capturedThrough": 36000,
+  "coverageOk": true,
+  "mainMechanismPass": true,
+  "primaryRngDifference": null,
+  "cpuDifference": null,
+  "positionDifference": null,
+  "strictSecondaryDifference": {
+    "frame": 5539,
+    "web": 1341180382,
+    "original": 1363075307
+  },
+  "bulletAudit": {
+    "framesCompared": 36000,
+    "strictDifferentFrames": 20742,
+    "overToleranceFrames": 0,
+    "firstOverTolerance": null,
+    "tolerance": 0.05,
+    "maxCoordinateDelta": 0.0006103515625
+  },
+  "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-seiran-shared-r183-20261202\\th19-web-rJqXrF",
+  "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\seiran-stock-reference-check-20261130\\native-default\\present-i8r2dl2d",
+  "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-seiran-shared-r183-20261202\\th19-web-rJqXrF\\report.json"
+}

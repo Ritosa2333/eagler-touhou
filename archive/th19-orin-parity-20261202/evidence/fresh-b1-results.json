@@ -1,0 +1,430 @@
+{
+  "wasmSha256": "dc67887a63413616d05ae482a53f2c75711e83ae565988dfb7a7c46c169af670",
+  "attempt": 1,
+  "sourceChangeDuringBatch": false,
+  "gameSourceChangeDuringBatch": false,
+  "harnessSourceChangeDuringBatch": false,
+  "passed": 0,
+  "results": [
+    {
+      "seed": 1210072085,
+      "secondary": 789372905,
+      "phase": "FAIL",
+      "webPass": false,
+      "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261202-b1\\native-1210072085\\present-wauw5ytn",
+      "nativeCoverageValidated": true,
+      "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-native-20261202-b1\\th19-web-5ItAzy",
+      "validation": {
+        "capturedThrough": 36000,
+        "coverageOk": true,
+        "browserErrors": [],
+        "primaryRngDifference": {
+          "frame": 8719,
+          "web": 1170003534,
+          "original": 514795701
+        },
+        "secondaryRngDifference": {
+          "frame": 1770,
+          "web": 525450856,
+          "original": 1325354349
+        },
+        "cpuDifference": {
+          "frame": 8960,
+          "web": [
+            89,
+            75
+          ],
+          "original": [
+            89,
+            83
+          ]
+        },
+        "playerDifference": {
+          "frame": 8960,
+          "web": [
+            -131.53125,
+            419.296875,
+            79.796875,
+            424.234375
+          ],
+          "original": [
+            -131.53125,
+            419.296875,
+            78.9140625,
+            420.3515625
+          ]
+        },
+        "substantiveBulletDifferenceFrames": [
+          8731
+        ],
+        "bulletAudit": {
+          "framesCompared": 35999,
+          "strictDifferentFrames": 27269,
+          "overToleranceFrames": 27269,
+          "firstOverTolerance": {
+            "frame": 8731,
+            "side": 0,
+            "native": [
+              4,
+              7,
+              39.509456634521484,
+              6.157995223999023
+            ],
+            "web": [
+              4,
+              7,
+              40.02724075317383,
+              6.371755599975586
+            ],
+            "delta": 0.5177841186523438
+          },
+          "tolerance": 0.021,
+          "maxCoordinateDelta": 1638.9212646484375
+        },
+        "isolatedSecondaryFrames": [],
+        "persistentSecondaryDifference": {
+          "frame": 1770,
+          "web": 525450856,
+          "original": 1325354349
+        },
+        "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-native-20261202-b1\\th19-web-5ItAzy\\report.json",
+        "strictPass": false,
+        "firstAttemptGameplayPass": false
+      }
+    },
+    {
+      "seed": 2047386543,
+      "secondary": 328060284,
+      "phase": "FAIL",
+      "webPass": false,
+      "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261202-b1\\native-2047386543\\present-cjs6vyy2",
+      "nativeCoverageValidated": true,
+      "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-native-20261202-b1\\th19-web-0UGdMY",
+      "validation": {
+        "capturedThrough": 36000,
+        "coverageOk": true,
+        "browserErrors": [],
+        "primaryRngDifference": {
+          "frame": 8015,
+          "web": 76600982,
+          "original": 1786645635
+        },
+        "secondaryRngDifference": {
+          "frame": 6047,
+          "web": 55436598,
+          "original": 1656293732
+        },
+        "cpuDifference": {
+          "frame": 8099,
+          "web": [
+            91,
+            1
+          ],
+          "original": [
+            83,
+            1
+          ]
+        },
+        "playerDifference": {
+          "frame": 8099,
+          "web": [
+            137.8828125,
+            429.8828125,
+            88.7734375,
+            419.296875
+          ],
+          "original": [
+            136.1171875,
+            428.1171875,
+            88.7734375,
+            419.296875
+          ]
+        },
+        "substantiveBulletDifferenceFrames": [
+          8017
+        ],
+        "bulletAudit": {
+          "framesCompared": 35999,
+          "strictDifferentFrames": 27983,
+          "overToleranceFrames": 27983,
+          "firstOverTolerance": {
+            "frame": 8017,
+            "side": 1,
+            "native": [
+              4,
+              15,
+              4.662021636962891,
+              10.61008358001709
+            ],
+            "web": [
+              4,
+              15,
+              3.977429151535034,
+              10.628911018371582
+            ],
+            "delta": 0.6845924854278564
+          },
+          "tolerance": 0.021,
+          "maxCoordinateDelta": 1633.712890625
+        },
+        "isolatedSecondaryFrames": [],
+        "persistentSecondaryDifference": {
+          "frame": 6047,
+          "web": 55436598,
+          "original": 1656293732
+        },
+        "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-native-20261202-b1\\th19-web-0UGdMY\\report.json",
+        "strictPass": false,
+        "firstAttemptGameplayPass": false
+      }
+    },
+    {
+      "seed": 1003612404,
+      "secondary": 143086921,
+      "phase": "FAIL",
+      "webPass": false,
+      "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261202-b1\\native-1003612404\\present-0im9qv1w",
+      "nativeCoverageValidated": true,
+      "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-native-20261202-b1\\th19-web-kXKj5F",
+      "validation": {
+        "capturedThrough": 36000,
+        "coverageOk": true,
+        "browserErrors": [],
+        "primaryRngDifference": {
+          "frame": 10394,
+          "web": 424012181,
+          "original": 1311960919
+        },
+        "secondaryRngDifference": {
+          "frame": 9998,
+          "web": 340211951,
+          "original": 1758012823
+        },
+        "cpuDifference": {
+          "frame": 10433,
+          "web": [
+            129,
+            3
+          ],
+          "original": [
+            33,
+            3
+          ]
+        },
+        "playerDifference": {
+          "frame": 10426,
+          "web": [
+            104.171875,
+            422.75,
+            70.0703125,
+            396.3828125
+          ],
+          "original": [
+            104.1796875,
+            422.7421875,
+            70.0703125,
+            396.3828125
+          ]
+        },
+        "substantiveBulletDifferenceFrames": [
+          10397
+        ],
+        "bulletAudit": {
+          "framesCompared": 35999,
+          "strictDifferentFrames": 25603,
+          "overToleranceFrames": 25603,
+          "firstOverTolerance": {
+            "frame": 10397,
+            "side": 0,
+            "native": [
+              12,
+              2,
+              -7.024649620056152,
+              318.32904052734375
+            ],
+            "web": [
+              12,
+              2,
+              -7.013143539428711,
+              292.4010314941406
+            ],
+            "delta": 25.928009033203125
+          },
+          "tolerance": 0.021,
+          "maxCoordinateDelta": 1488.0
+        },
+        "isolatedSecondaryFrames": [],
+        "persistentSecondaryDifference": {
+          "frame": 9998,
+          "web": 340211951,
+          "original": 1758012823
+        },
+        "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-native-20261202-b1\\th19-web-kXKj5F\\report.json",
+        "strictPass": false,
+        "firstAttemptGameplayPass": false
+      }
+    },
+    {
+      "seed": 598859749,
+      "secondary": 1933112210,
+      "phase": "FAIL",
+      "webPass": false,
+      "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261202-b1\\native-598859749\\present-wxrd3a_p",
+      "nativeCoverageValidated": true,
+      "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-native-20261202-b1\\th19-web-e9y52J",
+      "validation": {
+        "capturedThrough": 36000,
+        "coverageOk": true,
+        "browserErrors": [],
+        "primaryRngDifference": {
+          "frame": 23084,
+          "web": 2037662323,
+          "original": 986298246
+        },
+        "secondaryRngDifference": {
+          "frame": 19908,
+          "web": 1271885570,
+          "original": 1137372651
+        },
+        "cpuDifference": {
+          "frame": 23125,
+          "web": [
+            9,
+            33
+          ],
+          "original": [
+            41,
+            33
+          ]
+        },
+        "playerDifference": {
+          "frame": 23125,
+          "web": [
+            -11.8046875,
+            296.2734375,
+            -140,
+            409.3515625
+          ],
+          "original": [
+            -11.8046875,
+            299.2734375,
+            -140,
+            409.3515625
+          ]
+        },
+        "substantiveBulletDifferenceFrames": [
+          23086
+        ],
+        "bulletAudit": {
+          "framesCompared": 35999,
+          "strictDifferentFrames": 12914,
+          "overToleranceFrames": 12914,
+          "firstOverTolerance": {
+            "frame": 23086,
+            "side": 1,
+            "native": [
+              4,
+              5,
+              107.33304595947266,
+              15.416326522827148
+            ],
+            "web": [
+              4,
+              5,
+              108.31565856933594,
+              15.567580223083496
+            ],
+            "delta": 0.9826126098632812
+          },
+          "tolerance": 0.021,
+          "maxCoordinateDelta": 1377.4776000976562
+        },
+        "isolatedSecondaryFrames": [],
+        "persistentSecondaryDifference": {
+          "frame": 19908,
+          "web": 1271885570,
+          "original": 1137372651
+        },
+        "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-native-20261202-b1\\th19-web-e9y52J\\report.json",
+        "strictPass": false,
+        "firstAttemptGameplayPass": false
+      }
+    },
+    {
+      "seed": 1126684886,
+      "secondary": 780159939,
+      "phase": "FAIL",
+      "webPass": false,
+      "nativeCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261202-b1\\native-1126684886\\present-67et5bxc",
+      "nativeCoverageValidated": true,
+      "webCapture": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-native-20261202-b1\\th19-web-CplqMp",
+      "validation": {
+        "capturedThrough": 36000,
+        "coverageOk": true,
+        "browserErrors": [],
+        "primaryRngDifference": {
+          "frame": 23167,
+          "web": 228187084,
+          "original": 1217669728
+        },
+        "secondaryRngDifference": {
+          "frame": 19674,
+          "web": 1928497488,
+          "original": 1617291536
+        },
+        "cpuDifference": {
+          "frame": 23701,
+          "web": [
+            9,
+            137
+          ],
+          "original": [
+            9,
+            9
+          ]
+        },
+        "playerDifference": {
+          "frame": 23701,
+          "web": [
+            -70.5,
+            400,
+            -67.5,
+            400
+          ],
+          "original": [
+            -70.5,
+            400,
+            -70.5,
+            400
+          ]
+        },
+        "substantiveBulletDifferenceFrames": [
+          23795
+        ],
+        "bulletAudit": {
+          "framesCompared": 35999,
+          "strictDifferentFrames": 12494,
+          "overToleranceFrames": 12206,
+          "firstOverTolerance": {
+            "frame": 23795,
+            "side": 0,
+            "nativeCount": 0,
+            "webCount": 1
+          },
+          "tolerance": 0.021,
+          "maxCoordinateDelta": 1217.2670288085938
+        },
+        "isolatedSecondaryFrames": [],
+        "persistentSecondaryDifference": {
+          "frame": 19674,
+          "web": 1928497488,
+          "original": 1617291536
+        },
+        "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-native-20261202-b1\\th19-web-CplqMp\\report.json",
+        "strictPass": false,
+        "firstAttemptGameplayPass": false
+      }
+    }
+  ],
+  "finishedAt": "2026-12-01T18:44:33.054796+00:00"
+}

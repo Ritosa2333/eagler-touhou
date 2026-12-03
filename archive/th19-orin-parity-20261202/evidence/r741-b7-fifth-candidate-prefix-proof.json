@@ -1,0 +1,17 @@
+{
+  "wasmSha256": "3f5af4a2e908e0fbc9949ff8aa9077da224dc144c3a2b893d292c67911b89366",
+  "checks": {
+    "primary": true,
+    "secondary": true,
+    "cpu": true,
+    "position": true,
+    "roundClock": true,
+    "bullets": false,
+    "coverage": true
+  },
+  "targetAccepted": false,
+  "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r740-20261201\\th19-web-p02BgK",
+  "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-b7-fifth-native-r731-20261203\\attempt-1\\native\\present-7z_ujpvw",
+  "through": 20180,
+  "scope": "Target prefix only; full36 regressions and freshB8 remain required"
+}

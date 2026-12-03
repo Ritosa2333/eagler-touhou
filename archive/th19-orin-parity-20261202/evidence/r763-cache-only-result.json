@@ -1,0 +1,1026 @@
+{
+  "root": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou",
+  "activeProfilesExcluded": [
+    "c:\\users\\administrator\\appdata\\local\\io.github.clash-verge-rev.clash-verge-rev\\ebwebview",
+    "c:\\users\\administrator\\appdata\\local\\microsoft\\edge\\user data",
+    "c:\\users\\administrator\\appdata\\roaming\\codex\\web\\codex",
+    "c:\\users\\administrator\\appdata\\roaming\\lm studio"
+  ],
+  "cacheOnly": true,
+  "rawTracesReportsScreenshotsExcluded": true,
+  "targets": [
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-2evJxT\\browser-profile\\Default\\Cache",
+      "bytes": 5525255
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-2evJxT\\browser-profile\\Default\\Code Cache",
+      "bytes": 144
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-2evJxT\\browser-profile\\Default\\GPUCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-2evJxT\\browser-profile\\ShaderCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-2evJxT\\browser-profile\\Default\\DawnGraphiteCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-2evJxT\\browser-profile\\Default\\DawnWebGPUCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-bmYk9v\\browser-profile\\Default\\Cache",
+      "bytes": 5525255
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-bmYk9v\\browser-profile\\Default\\Code Cache",
+      "bytes": 144
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-bmYk9v\\browser-profile\\Default\\GPUCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-bmYk9v\\browser-profile\\ShaderCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-bmYk9v\\browser-profile\\Default\\DawnGraphiteCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-bmYk9v\\browser-profile\\Default\\DawnWebGPUCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-I15FyP\\browser-profile\\Default\\Cache",
+      "bytes": 5525255
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-I15FyP\\browser-profile\\Default\\Code Cache",
+      "bytes": 144
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-I15FyP\\browser-profile\\Default\\GPUCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-I15FyP\\browser-profile\\ShaderCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-I15FyP\\browser-profile\\Default\\DawnGraphiteCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-I15FyP\\browser-profile\\Default\\DawnWebGPUCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-jl2Rth\\browser-profile\\Default\\Cache",
+      "bytes": 5525255
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-jl2Rth\\browser-profile\\Default\\Code Cache",
+      "bytes": 144
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-jl2Rth\\browser-profile\\Default\\GPUCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-jl2Rth\\browser-profile\\ShaderCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-jl2Rth\\browser-profile\\Default\\DawnGraphiteCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-jl2Rth\\browser-profile\\Default\\DawnWebGPUCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-OG2dCO\\browser-profile\\Default\\Cache",
+      "bytes": 5525255
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-OG2dCO\\browser-profile\\Default\\Code Cache",
+      "bytes": 144
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-OG2dCO\\browser-profile\\Default\\GPUCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-OG2dCO\\browser-profile\\ShaderCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-OG2dCO\\browser-profile\\Default\\DawnGraphiteCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-OG2dCO\\browser-profile\\Default\\DawnWebGPUCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-PWSOFj\\browser-profile\\Default\\Cache",
+      "bytes": 5525255
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-PWSOFj\\browser-profile\\Default\\Code Cache",
+      "bytes": 144
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-PWSOFj\\browser-profile\\Default\\GPUCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-PWSOFj\\browser-profile\\ShaderCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-PWSOFj\\browser-profile\\Default\\DawnGraphiteCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-PWSOFj\\browser-profile\\Default\\DawnWebGPUCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-wCdmFA\\browser-profile\\Default\\Cache",
+      "bytes": 5525255
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-wCdmFA\\browser-profile\\Default\\Code Cache",
+      "bytes": 144
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-wCdmFA\\browser-profile\\Default\\GPUCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-wCdmFA\\browser-profile\\ShaderCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-wCdmFA\\browser-profile\\Default\\DawnGraphiteCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-wCdmFA\\browser-profile\\Default\\DawnWebGPUCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-zvE3mL\\browser-profile\\Default\\Cache",
+      "bytes": 5525255
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-zvE3mL\\browser-profile\\Default\\Code Cache",
+      "bytes": 144
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-zvE3mL\\browser-profile\\Default\\GPUCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-zvE3mL\\browser-profile\\ShaderCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-zvE3mL\\browser-profile\\Default\\DawnGraphiteCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-zvE3mL\\browser-profile\\Default\\DawnWebGPUCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r749-regression-20261203\\th19-web-Bja89G\\browser-profile\\Default\\Cache",
+      "bytes": 5525255
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r749-regression-20261203\\th19-web-Bja89G\\browser-profile\\Default\\Code Cache",
+      "bytes": 144
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r749-regression-20261203\\th19-web-Bja89G\\browser-profile\\Default\\GPUCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r749-regression-20261203\\th19-web-Bja89G\\browser-profile\\ShaderCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r749-regression-20261203\\th19-web-Bja89G\\browser-profile\\Default\\DawnGraphiteCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r749-regression-20261203\\th19-web-Bja89G\\browser-profile\\Default\\DawnWebGPUCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r749-regression-20261203\\th19-web-J65zb5\\browser-profile\\Default\\Cache",
+      "bytes": 5525255
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r749-regression-20261203\\th19-web-J65zb5\\browser-profile\\Default\\Code Cache",
+      "bytes": 144
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r749-regression-20261203\\th19-web-J65zb5\\browser-profile\\Default\\GPUCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r749-regression-20261203\\th19-web-J65zb5\\browser-profile\\ShaderCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r749-regression-20261203\\th19-web-J65zb5\\browser-profile\\Default\\DawnGraphiteCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r749-regression-20261203\\th19-web-J65zb5\\browser-profile\\Default\\DawnWebGPUCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-b7-fifth-before-r733-20261203\\th19-web-GzBr0N\\browser-profile\\Default\\Cache",
+      "bytes": 5471711
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-b7-fifth-before-r733-20261203\\th19-web-GzBr0N\\browser-profile\\Default\\Code Cache",
+      "bytes": 144
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-b7-fifth-before-r733-20261203\\th19-web-GzBr0N\\browser-profile\\Default\\GPUCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-b7-fifth-before-r733-20261203\\th19-web-GzBr0N\\browser-profile\\ShaderCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-b7-fifth-before-r733-20261203\\th19-web-GzBr0N\\browser-profile\\Default\\DawnGraphiteCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-b7-fifth-before-r733-20261203\\th19-web-GzBr0N\\browser-profile\\Default\\DawnWebGPUCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r730-20261201\\th19-web-Zylf8y\\browser-profile\\Default\\Cache",
+      "bytes": 5525255
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r730-20261201\\th19-web-Zylf8y\\browser-profile\\Default\\Code Cache",
+      "bytes": 144
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r730-20261201\\th19-web-Zylf8y\\browser-profile\\Default\\GPUCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r730-20261201\\th19-web-Zylf8y\\browser-profile\\ShaderCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r730-20261201\\th19-web-Zylf8y\\browser-profile\\Default\\DawnGraphiteCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r730-20261201\\th19-web-Zylf8y\\browser-profile\\Default\\DawnWebGPUCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r740-20261201\\th19-web-p02BgK\\browser-profile\\Default\\Cache",
+      "bytes": 5525255
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r740-20261201\\th19-web-p02BgK\\browser-profile\\Default\\Code Cache",
+      "bytes": 144
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r740-20261201\\th19-web-p02BgK\\browser-profile\\Default\\GPUCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r740-20261201\\th19-web-p02BgK\\browser-profile\\ShaderCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r740-20261201\\th19-web-p02BgK\\browser-profile\\Default\\DawnGraphiteCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r740-20261201\\th19-web-p02BgK\\browser-profile\\Default\\DawnWebGPUCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r743-20261201\\th19-web-HNwxrw\\browser-profile\\Default\\Cache",
+      "bytes": 5525255
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r743-20261201\\th19-web-HNwxrw\\browser-profile\\Default\\Code Cache",
+      "bytes": 144
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r743-20261201\\th19-web-HNwxrw\\browser-profile\\Default\\GPUCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r743-20261201\\th19-web-HNwxrw\\browser-profile\\ShaderCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r743-20261201\\th19-web-HNwxrw\\browser-profile\\Default\\DawnGraphiteCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r743-20261201\\th19-web-HNwxrw\\browser-profile\\Default\\DawnWebGPUCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r745-20261201\\th19-web-jkqOid\\browser-profile\\Default\\Cache",
+      "bytes": 5525255
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r745-20261201\\th19-web-jkqOid\\browser-profile\\Default\\Code Cache",
+      "bytes": 144
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r745-20261201\\th19-web-jkqOid\\browser-profile\\Default\\GPUCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r745-20261201\\th19-web-jkqOid\\browser-profile\\ShaderCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r745-20261201\\th19-web-jkqOid\\browser-profile\\Default\\DawnGraphiteCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r745-20261201\\th19-web-jkqOid\\browser-profile\\Default\\DawnWebGPUCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r746-20261201\\th19-web-DNAyCF\\browser-profile\\Default\\Cache",
+      "bytes": 5525255
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r746-20261201\\th19-web-DNAyCF\\browser-profile\\Default\\Code Cache",
+      "bytes": 144
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r746-20261201\\th19-web-DNAyCF\\browser-profile\\Default\\GPUCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r746-20261201\\th19-web-DNAyCF\\browser-profile\\ShaderCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r746-20261201\\th19-web-DNAyCF\\browser-profile\\Default\\DawnGraphiteCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r746-20261201\\th19-web-DNAyCF\\browser-profile\\Default\\DawnWebGPUCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-4XoVlV\\browser-profile\\Default\\Cache",
+      "bytes": 5525255
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-4XoVlV\\browser-profile\\Default\\Code Cache",
+      "bytes": 144
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-4XoVlV\\browser-profile\\Default\\GPUCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-4XoVlV\\browser-profile\\ShaderCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-4XoVlV\\browser-profile\\Default\\DawnGraphiteCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-4XoVlV\\browser-profile\\Default\\DawnWebGPUCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-6DtsWf\\browser-profile\\Default\\Cache",
+      "bytes": 5525255
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-6DtsWf\\browser-profile\\Default\\Code Cache",
+      "bytes": 144
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-6DtsWf\\browser-profile\\Default\\GPUCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-6DtsWf\\browser-profile\\ShaderCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-6DtsWf\\browser-profile\\Default\\DawnGraphiteCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-6DtsWf\\browser-profile\\Default\\DawnWebGPUCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-A40pgv\\browser-profile\\Default\\Cache",
+      "bytes": 5525255
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-A40pgv\\browser-profile\\Default\\Code Cache",
+      "bytes": 144
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-A40pgv\\browser-profile\\Default\\GPUCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-A40pgv\\browser-profile\\ShaderCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-A40pgv\\browser-profile\\Default\\DawnGraphiteCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-A40pgv\\browser-profile\\Default\\DawnWebGPUCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-kKc4ik\\browser-profile\\Default\\Cache",
+      "bytes": 5525255
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-kKc4ik\\browser-profile\\Default\\Code Cache",
+      "bytes": 144
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-kKc4ik\\browser-profile\\Default\\GPUCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-kKc4ik\\browser-profile\\ShaderCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-kKc4ik\\browser-profile\\Default\\DawnGraphiteCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-kKc4ik\\browser-profile\\Default\\DawnWebGPUCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-MCUiVD\\browser-profile\\Default\\Cache",
+      "bytes": 5525255
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-MCUiVD\\browser-profile\\Default\\Code Cache",
+      "bytes": 144
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-MCUiVD\\browser-profile\\Default\\GPUCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-MCUiVD\\browser-profile\\ShaderCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-MCUiVD\\browser-profile\\Default\\DawnGraphiteCache",
+      "bytes": 557424
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-MCUiVD\\browser-profile\\Default\\DawnWebGPUCache",
+      "bytes": 557424
+    }
+  ],
+  "results": [
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-2evJxT\\browser-profile\\Default\\Cache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-2evJxT\\browser-profile\\Default\\Code Cache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-2evJxT\\browser-profile\\Default\\GPUCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-2evJxT\\browser-profile\\ShaderCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-2evJxT\\browser-profile\\Default\\DawnGraphiteCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-2evJxT\\browser-profile\\Default\\DawnWebGPUCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-bmYk9v\\browser-profile\\Default\\Cache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-bmYk9v\\browser-profile\\Default\\Code Cache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-bmYk9v\\browser-profile\\Default\\GPUCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-bmYk9v\\browser-profile\\ShaderCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-bmYk9v\\browser-profile\\Default\\DawnGraphiteCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-bmYk9v\\browser-profile\\Default\\DawnWebGPUCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-I15FyP\\browser-profile\\Default\\Cache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-I15FyP\\browser-profile\\Default\\Code Cache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-I15FyP\\browser-profile\\Default\\GPUCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-I15FyP\\browser-profile\\ShaderCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-I15FyP\\browser-profile\\Default\\DawnGraphiteCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-I15FyP\\browser-profile\\Default\\DawnWebGPUCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-jl2Rth\\browser-profile\\Default\\Cache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-jl2Rth\\browser-profile\\Default\\Code Cache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-jl2Rth\\browser-profile\\Default\\GPUCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-jl2Rth\\browser-profile\\ShaderCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-jl2Rth\\browser-profile\\Default\\DawnGraphiteCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-jl2Rth\\browser-profile\\Default\\DawnWebGPUCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-OG2dCO\\browser-profile\\Default\\Cache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-OG2dCO\\browser-profile\\Default\\Code Cache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-OG2dCO\\browser-profile\\Default\\GPUCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-OG2dCO\\browser-profile\\ShaderCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-OG2dCO\\browser-profile\\Default\\DawnGraphiteCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-OG2dCO\\browser-profile\\Default\\DawnWebGPUCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-PWSOFj\\browser-profile\\Default\\Cache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-PWSOFj\\browser-profile\\Default\\Code Cache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-PWSOFj\\browser-profile\\Default\\GPUCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-PWSOFj\\browser-profile\\ShaderCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-PWSOFj\\browser-profile\\Default\\DawnGraphiteCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-PWSOFj\\browser-profile\\Default\\DawnWebGPUCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-wCdmFA\\browser-profile\\Default\\Cache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-wCdmFA\\browser-profile\\Default\\Code Cache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-wCdmFA\\browser-profile\\Default\\GPUCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-wCdmFA\\browser-profile\\ShaderCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-wCdmFA\\browser-profile\\Default\\DawnGraphiteCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-wCdmFA\\browser-profile\\Default\\DawnWebGPUCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-zvE3mL\\browser-profile\\Default\\Cache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-zvE3mL\\browser-profile\\Default\\Code Cache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-zvE3mL\\browser-profile\\Default\\GPUCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-zvE3mL\\browser-profile\\ShaderCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-zvE3mL\\browser-profile\\Default\\DawnGraphiteCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-zvE3mL\\browser-profile\\Default\\DawnWebGPUCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r749-regression-20261203\\th19-web-Bja89G\\browser-profile\\Default\\Cache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r749-regression-20261203\\th19-web-Bja89G\\browser-profile\\Default\\Code Cache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r749-regression-20261203\\th19-web-Bja89G\\browser-profile\\Default\\GPUCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r749-regression-20261203\\th19-web-Bja89G\\browser-profile\\ShaderCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r749-regression-20261203\\th19-web-Bja89G\\browser-profile\\Default\\DawnGraphiteCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r749-regression-20261203\\th19-web-Bja89G\\browser-profile\\Default\\DawnWebGPUCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r749-regression-20261203\\th19-web-J65zb5\\browser-profile\\Default\\Cache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r749-regression-20261203\\th19-web-J65zb5\\browser-profile\\Default\\Code Cache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r749-regression-20261203\\th19-web-J65zb5\\browser-profile\\Default\\GPUCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r749-regression-20261203\\th19-web-J65zb5\\browser-profile\\ShaderCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r749-regression-20261203\\th19-web-J65zb5\\browser-profile\\Default\\DawnGraphiteCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtysix-r749-regression-20261203\\th19-web-J65zb5\\browser-profile\\Default\\DawnWebGPUCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-b7-fifth-before-r733-20261203\\th19-web-GzBr0N\\browser-profile\\Default\\Cache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-b7-fifth-before-r733-20261203\\th19-web-GzBr0N\\browser-profile\\Default\\Code Cache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-b7-fifth-before-r733-20261203\\th19-web-GzBr0N\\browser-profile\\Default\\GPUCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-b7-fifth-before-r733-20261203\\th19-web-GzBr0N\\browser-profile\\ShaderCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-b7-fifth-before-r733-20261203\\th19-web-GzBr0N\\browser-profile\\Default\\DawnGraphiteCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-b7-fifth-before-r733-20261203\\th19-web-GzBr0N\\browser-profile\\Default\\DawnWebGPUCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r730-20261201\\th19-web-Zylf8y\\browser-profile\\Default\\Cache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r730-20261201\\th19-web-Zylf8y\\browser-profile\\Default\\Code Cache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r730-20261201\\th19-web-Zylf8y\\browser-profile\\Default\\GPUCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r730-20261201\\th19-web-Zylf8y\\browser-profile\\ShaderCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r730-20261201\\th19-web-Zylf8y\\browser-profile\\Default\\DawnGraphiteCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r730-20261201\\th19-web-Zylf8y\\browser-profile\\Default\\DawnWebGPUCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r740-20261201\\th19-web-p02BgK\\browser-profile\\Default\\Cache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r740-20261201\\th19-web-p02BgK\\browser-profile\\Default\\Code Cache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r740-20261201\\th19-web-p02BgK\\browser-profile\\Default\\GPUCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r740-20261201\\th19-web-p02BgK\\browser-profile\\ShaderCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r740-20261201\\th19-web-p02BgK\\browser-profile\\Default\\DawnGraphiteCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r740-20261201\\th19-web-p02BgK\\browser-profile\\Default\\DawnWebGPUCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r743-20261201\\th19-web-HNwxrw\\browser-profile\\Default\\Cache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r743-20261201\\th19-web-HNwxrw\\browser-profile\\Default\\Code Cache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r743-20261201\\th19-web-HNwxrw\\browser-profile\\Default\\GPUCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r743-20261201\\th19-web-HNwxrw\\browser-profile\\ShaderCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r743-20261201\\th19-web-HNwxrw\\browser-profile\\Default\\DawnGraphiteCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r743-20261201\\th19-web-HNwxrw\\browser-profile\\Default\\DawnWebGPUCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r745-20261201\\th19-web-jkqOid\\browser-profile\\Default\\Cache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r745-20261201\\th19-web-jkqOid\\browser-profile\\Default\\Code Cache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r745-20261201\\th19-web-jkqOid\\browser-profile\\Default\\GPUCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r745-20261201\\th19-web-jkqOid\\browser-profile\\ShaderCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r745-20261201\\th19-web-jkqOid\\browser-profile\\Default\\DawnGraphiteCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r745-20261201\\th19-web-jkqOid\\browser-profile\\Default\\DawnWebGPUCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r746-20261201\\th19-web-DNAyCF\\browser-profile\\Default\\Cache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r746-20261201\\th19-web-DNAyCF\\browser-profile\\Default\\Code Cache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r746-20261201\\th19-web-DNAyCF\\browser-profile\\Default\\GPUCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r746-20261201\\th19-web-DNAyCF\\browser-profile\\ShaderCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r746-20261201\\th19-web-DNAyCF\\browser-profile\\Default\\DawnGraphiteCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r746-20261201\\th19-web-DNAyCF\\browser-profile\\Default\\DawnWebGPUCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-4XoVlV\\browser-profile\\Default\\Cache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-4XoVlV\\browser-profile\\Default\\Code Cache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-4XoVlV\\browser-profile\\Default\\GPUCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-4XoVlV\\browser-profile\\ShaderCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-4XoVlV\\browser-profile\\Default\\DawnGraphiteCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-4XoVlV\\browser-profile\\Default\\DawnWebGPUCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-6DtsWf\\browser-profile\\Default\\Cache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-6DtsWf\\browser-profile\\Default\\Code Cache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-6DtsWf\\browser-profile\\Default\\GPUCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-6DtsWf\\browser-profile\\ShaderCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-6DtsWf\\browser-profile\\Default\\DawnGraphiteCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-6DtsWf\\browser-profile\\Default\\DawnWebGPUCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-A40pgv\\browser-profile\\Default\\Cache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-A40pgv\\browser-profile\\Default\\Code Cache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-A40pgv\\browser-profile\\Default\\GPUCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-A40pgv\\browser-profile\\ShaderCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-A40pgv\\browser-profile\\Default\\DawnGraphiteCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-A40pgv\\browser-profile\\Default\\DawnWebGPUCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-kKc4ik\\browser-profile\\Default\\Cache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-kKc4ik\\browser-profile\\Default\\Code Cache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-kKc4ik\\browser-profile\\Default\\GPUCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-kKc4ik\\browser-profile\\ShaderCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-kKc4ik\\browser-profile\\Default\\DawnGraphiteCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-kKc4ik\\browser-profile\\Default\\DawnWebGPUCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-MCUiVD\\browser-profile\\Default\\Cache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-MCUiVD\\browser-profile\\Default\\Code Cache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-MCUiVD\\browser-profile\\Default\\GPUCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-MCUiVD\\browser-profile\\ShaderCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-MCUiVD\\browser-profile\\Default\\DawnGraphiteCache",
+      "deleted": true
+    },
+    {
+      "path": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r709-20261203-b7\\th19-web-MCUiVD\\browser-profile\\Default\\DawnWebGPUCache",
+      "deleted": true
+    }
+  ],
+  "beforeFreeBytes": 6905483264,
+  "afterFreeBytes": 7067201536,
+  "reclaimedBytes": 161718272
+}

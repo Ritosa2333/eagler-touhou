@@ -1,0 +1,38 @@
+--- D:\Codex\2026-11-10\https-github-com-ritosa2333-eagler-touhou\work\eagler-touhou-marisa\ports\th19\web\cpp\game\GameWorld.cpp
++++ D:\Codex\2026-11-10\https-github-com-ritosa2333-eagler-touhou\work\eagler-touhou-marisa\ports\th19\web\cpp\game\GameWorld.cpp
+@@ -2030,10 +2030,12 @@
+         if(!result_phase&&!flight.arrival_registered){
+             register_marisa_extra_arrival(flight.sub,flight.x,flight.y,flight.life,flight.programs);
+             // EX arrival visits player contact before the shared counter-flight callback.
+-            const auto visit_birth_contact=[&](Enemy& actor)->int{
++            const auto visit_birth_contact=[&](Enemy& actor,bool combined_contact=false)->int{
+                 if(reward_mode!=2||!enemy_graze_enabled)return 0;
+                 pickup_birth_before_item_pass=true;
+-                const int contact=tick_enemy_graze(actor,player_x,player_y,enemy_graze_radius);
++                const int contact=tick_enemy_graze(actor,player_x,player_y,enemy_graze_radius,
++                    combined_contact?snapEnemyCoordinate(actor.x):actor.x,
++                    combined_contact?snapEnemyCoordinate(actor.y):actor.y);
+                 pickup_birth_before_item_pass=false;
+                 actor.extra_birth_graze_visited=true;
+                 return contact;
+@@ -2054,15 +2056,12 @@
+                 actor.extra_credit_birth=flight.credit_birth;
+                 // Publish the registered origin before the synchronous contact:
+                 // AuraInf recognizes this birth visit before displacement.
+-                actor.previous_x=actor.x;actor.previous_y=actor.y;
++                // Contact and its Aura retirement marker share the combined
++                // coordinate; absolute motion keeps its separate rounded origin.
++                actor.previous_x=snapEnemyCoordinate(actor.x);
++                actor.previous_y=snapEnemyCoordinate(actor.y);
+                 actor.extra_birth_motion=true;
+-                // Native contact samples the combined grid coordinate while
+-                // the motion record retains its separately rounded absolute origin.
+-                const float contactOriginX=actor.x,contactOriginY=actor.y;
+-                actor.x=snapEnemyCoordinate(actor.x);
+-                actor.y=snapEnemyCoordinate(actor.y);
+-                const bool pendingBirthContact=visit_birth_contact(actor)!=0;
+-                actor.x=contactOriginX;actor.y=contactOriginY;
++                const bool pendingBirthContact=visit_birth_contact(actor,true)!=0;
+                 // A successful pending hit stops AuraInf on the constructor
+                 // callback. A shield deflection returns zero and retains its
+                 // already-registered half-rate birth visit.

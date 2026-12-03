@@ -1,0 +1,89 @@
+{
+  "observations": [
+    {
+      "frame": 29977,
+      "side": 0,
+      "source": "native",
+      "kind": 1,
+      "color": 6,
+      "position": [
+        -221.07354736328125,
+        5.470129013061523
+      ],
+      "playerDistance": 476.46508038329625
+    },
+    {
+      "frame": 29978,
+      "side": 0,
+      "source": "native",
+      "kind": 1,
+      "color": 6,
+      "position": [
+        -220.6060028076172,
+        8.843629837036133
+      ],
+      "playerDistance": 474.98911918707506
+    },
+    {
+      "frame": 29979,
+      "side": 0,
+      "source": "native",
+      "kind": 1,
+      "color": 6,
+      "position": [
+        -220.13845825195312,
+        12.217130661010742
+      ],
+      "playerDistance": 473.55722251217725
+    },
+    {
+      "frame": 29980,
+      "side": 0,
+      "source": "native",
+      "kind": 1,
+      "color": 6,
+      "position": [
+        -219.67091369628906,
+        15.590631484985352
+      ],
+      "playerDistance": 472.16979124745376
+    },
+    {
+      "frame": 29981,
+      "side": 0,
+      "source": "native",
+      "kind": 1,
+      "color": 6,
+      "position": [
+        -219.203369140625,
+        18.96413230895996
+      ],
+      "playerDistance": 470.8272184844057
+    },
+    {
+      "frame": 29982,
+      "side": 0,
+      "source": "native",
+      "kind": 1,
+      "color": 6,
+      "position": [
+        -218.73582458496094,
+        22.33763313293457
+      ],
+      "playerDistance": 469.52988902810273
+    }
+  ],
+  "framesScanned": [
+    29976,
+    29977,
+    29978,
+    29979,
+    29980,
+    29981,
+    29982,
+    29983
+  ],
+  "classificationPending": true,
+  "batchStatusUnchanged": true,
+  "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r334-20261201\\th19-web-OJo2sL\\report.json"
+}

@@ -1,0 +1,16 @@
+{
+  "alphaFixAcceptedNumericFrames": [
+    8559,
+    8564,
+    8565,
+    8568
+  ],
+  "alphaFixSamples": 60,
+  "alphaFixMaxDifference": 0,
+  "scalePositionRotationPreserved": true,
+  "directGridLayer39Rejected": true,
+  "reason": "Screenshot shows direct global39 capture warps bullets/body unlike native. Native39 belongs to separate buffer callback/context; native raw layer number does not imply global webpage layer equivalence. Restored stage-before-actor pass27. Mesh capture and composition still require verification.",
+  "nativeLayerEvidence": "r170-c4-grid-layer-evidence.json",
+  "rawCandidateReport": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-tools-20261201\\r171-c4-aura-memory-comparison.json",
+  "fullVisualAcceptance": false
+}

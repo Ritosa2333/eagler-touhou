@@ -1,0 +1,62 @@
+{
+  "wasmSha256": "4c6b3cbfe941a94fe2165b08e1fefe9919f945a35ff68268795930f1f54f7098",
+  "result": {
+    "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-gauge-text-r186-20261202\\native\\present-sg_qy0lh",
+    "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r325-20261201\\th19-web-XFsPbz",
+    "primary": null,
+    "secondary": null,
+    "cpu": null,
+    "position": null,
+    "through": 8578
+  },
+  "rollback": {
+    "frames": [
+      8557,
+      8558
+    ],
+    "differences": [],
+    "image": true
+  },
+  "bulletAudit": {
+    "framesCompared": 8578,
+    "strictDifferentFrames": 0,
+    "overToleranceFrames": 0,
+    "firstOverTolerance": null,
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 0.0
+  },
+  "screenshots": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\orin-r325-current-gauge-youki-20261202",
+  "frames": [
+    3444,
+    5853,
+    8562,
+    8568
+  ],
+  "originalVisualContract": "evidence/r186-explicit-visual-validation.json",
+  "unchangedVisualCoreHashes": {
+    "AnmGeometry.hpp": true,
+    "AnmResource.cpp": true,
+    "AnmResource.hpp": true,
+    "AnmVm.cpp": true,
+    "AnmVm.hpp": true,
+    "GraphicsDevice.cpp": true,
+    "GraphicsDevice.hpp": true
+  },
+  "visualInspectionPending": false,
+  "scope": "Current frozen build C4 youki and gauge visual regression; explicit targets remain mandatory; unrelated animation differences separately retained.",
+  "visualRequirementsValidated": true,
+  "checkedPairedFrames": [
+    3444,
+    5853,
+    8562,
+    8568
+  ],
+  "wholeScenePixelEqualityClaimed": false,
+  "screenshotSha256": {
+    "frame-3444.png": "eab2898eab482063f59472ed549d35f13e558f35d2c100f5dbea38818f25700b",
+    "frame-5853.png": "a4db89c7c0a27652045aba5dd034c564cc27d24ca56ba8080060279646eee5e2",
+    "frame-8562.png": "6d7384cd84ffbb069e53d7446dc5758290b4e749d5d8e78c1a71949fb3f7edd6",
+    "frame-8568.png": "cef01c6cee7b211e569f3fb31dcbac00311af7e8061b92d3f3accc8314cce6fd"
+  },
+  "inspectionNotes": "Checked same-frame C4 red translucent youki and charge gauge; inspected3444 gauge at magnified nearest-neighbour view. Threshold positions, bar extents, one-pixel outline, foreground/glow markers, hidden lower labels and current-tier labels retain native contracts. Original ANM/geometry/render core hashes unchanged. Unrelated whole-scene animation differences remain separately recorded."
+}

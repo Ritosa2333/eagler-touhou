@@ -1,0 +1,31 @@
+{
+  "wasmSha256": "6af1155f971753d0ee6a8ef35f26d554930eec956af77c35f1a68d42a02cbc9c",
+  "through": 28080,
+  "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r300-20261201\\th19-web-nrdAuA",
+  "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-b1-seed1210072085-first28011-r248-20261202\\native\\present-akkx0t71",
+  "primaryDifferentFrames": [
+    16250
+  ],
+  "secondaryDifferentFrames": [
+    19320
+  ],
+  "cpuDifference": null,
+  "positionDifference": null,
+  "bullets": {
+    "framesCompared": 28079,
+    "strictDifferentFrames": 0,
+    "overToleranceFrames": 0,
+    "firstOverTolerance": null,
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 0.0
+  },
+  "rollback": {
+    "frames": [
+      28010,
+      28013
+    ],
+    "differences": [],
+    "image": true
+  },
+  "scope": "Diagnostic prefix; full36000 and fresh-five acceptance separate."
+}

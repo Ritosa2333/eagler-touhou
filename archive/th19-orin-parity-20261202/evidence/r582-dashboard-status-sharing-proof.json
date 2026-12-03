@@ -1,0 +1,7 @@
+{
+  "experimentAccepted": false,
+  "reason": "Windows Server2022 os.replace(target held open by shared-delete reader) returned WinError5 on all10 attempts; replacement succeeded immediately after reader closed. Shared handle experiment not deployed.",
+  "restoredDashboardSha256": "641d62f12e55a6ca0653bd22ed053ef4630f0d306491ba961af97ece6dac6dc9",
+  "serverRestartedForExperiment": false,
+  "frozenGameOrHarnessChanged": false
+}

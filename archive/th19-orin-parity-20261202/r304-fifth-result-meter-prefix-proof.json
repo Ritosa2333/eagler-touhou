@@ -1,0 +1,72 @@
+{
+  "candidate": "r304",
+  "wasmSha256": "38e605ecb6d0c7cbcf4eded07b9ae735d5f2480597ffd404398121c239b5fd44",
+  "nativeEvidence": {
+    "resultCall": "0x546734 -> 0x515540",
+    "meterCall": "0x546cd6 -> 0x5450e0",
+    "counterRequests": 16,
+    "rngStepsPerRejectedCounter": 6,
+    "missingPrimarySteps": 96
+  },
+  "change": "Enter result clearing inside the defeated Orin seat callback before its meter dispatch; preserve per-seat order and ordinary result guards.",
+  "acceptance": "Fifth seed diagnostic prefix passed primary/CPU/position/bullet tolerance. Full36000 and fresh-five acceptance pending.",
+  "result": {
+    "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-b1-seed1126684886-first23167-r302-20261202\\native\\present-715s_kkq",
+    "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r304-20261201\\th19-web-Vq84yc",
+    "primary": null,
+    "secondary": {
+      "frame": 19674,
+      "web": 1928497488,
+      "original": 1617291536
+    },
+    "cpu": null,
+    "position": null,
+    "through": 23200
+  },
+  "bulletAudit": {
+    "framesCompared": 23200,
+    "strictDifferentFrames": 288,
+    "overToleranceFrames": 0,
+    "firstOverTolerance": null,
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 0.02001953125
+  },
+  "primaryDifferentFrames": [],
+  "secondaryDifferentFrames": [
+    19674,
+    19675,
+    19676,
+    19677,
+    19678,
+    19679,
+    20554,
+    20636,
+    20637,
+    20638,
+    20639,
+    20640,
+    20641,
+    20642,
+    20643,
+    20644,
+    20645,
+    20646,
+    20647,
+    20648,
+    20649,
+    20650,
+    20940,
+    20943,
+    20944,
+    20946,
+    20947,
+    20949,
+    23173,
+    23174,
+    23175,
+    23176,
+    23177,
+    23178,
+    23179
+  ]
+}

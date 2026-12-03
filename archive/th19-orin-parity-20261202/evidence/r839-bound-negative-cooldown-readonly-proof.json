@@ -1,0 +1,17 @@
+{
+  "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-b8-fifth-native-r832-20261203\\attempt-1\\native\\present-5va4n_c5",
+  "nativeBinding": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-orin-parity-20261202\\evidence\\r832-native-baseline-proof.json",
+  "allNativeStreamsExact": true,
+  "samples": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-b8-fifth-native-r832-20261203\\attempt-1\\native\\present-5va4n_c5\\external-readonly-sht-clock.jsonl",
+  "samplesSha256": "2569e7e698826c916e67a96813bf9507d6d8da31c21d92a9258c3858b947a7dd",
+  "processAccess": "PROCESS_VM_READ only",
+  "shtManagerNotResolved": true,
+  "scope": "Charge timer/state samples are usable; SHT timer fields are null and make no claim. Full original baseline bound through33700.",
+  "lastObservedTimerSamplesNearNativeFrames": {
+    "round2frame11644": -8,
+    "round2frame11645": -7,
+    "round2frame11651": -1,
+    "round2frame11652": 0
+  },
+  "timingLimitation": "Frame-after was sampled before the remaining fields; use these samples for freeze/recovery bands, not individual callback ordering or exact SHT phase. SHT pointers unresolved. Current full36000 and native hook evidence provide separate validation."
+}

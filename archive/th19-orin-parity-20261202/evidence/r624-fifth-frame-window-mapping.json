@@ -1,0 +1,14 @@
+{
+  "globalFirst": 31367,
+  "originalRound": 2,
+  "originalRoundFrame": 1742,
+  "previousGlobalCpuWindowProducedNoCpuLog": true,
+  "correctCpuLocalWindow": [
+    1695,
+    1790
+  ],
+  "eventGlobalWindow": [
+    31320,
+    31410
+  ]
+}

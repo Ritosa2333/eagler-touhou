@@ -1,0 +1,59 @@
+{
+  "wasmSha256": "4cb6ee693a909b39ca6d1d4c4a4f1c4d6eed647ca5c57577a67fe7af20fdf185",
+  "through": 20180,
+  "targetPrefixAccepted": true,
+  "coreAndBulletDifferences": 0,
+  "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r745-20261201\\th19-web-jkqOid",
+  "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-b7-fifth-native-r731-20261203\\attempt-1\\native\\present-7z_ujpvw",
+  "pairs": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\orin-b7-fifth-r747-after-20261203\\pairs.json",
+  "frames": [
+    20060,
+    20061,
+    20062,
+    20063,
+    20064,
+    20065,
+    20160
+  ],
+  "visualInspectionPending": false,
+  "full36000Pending": true,
+  "allSevenActuallyViewed": true,
+  "images": [
+    {
+      "frame": 20060,
+      "sha256": "454695719cee7f95edd8aa52390c51a71b51403dfed69f272ed47ce908046ecf",
+      "actuallyViewed": true
+    },
+    {
+      "frame": 20061,
+      "sha256": "08bf2faf5b12edaa041d58a2c5556650b8271825b312ae90eb98bee13937ec91",
+      "actuallyViewed": true
+    },
+    {
+      "frame": 20062,
+      "sha256": "0cbf8f595c831cc9fa96d756e8a008f3b3f9f490f7c1e994d789611c62b8a8fe",
+      "actuallyViewed": true
+    },
+    {
+      "frame": 20063,
+      "sha256": "d874df0e935dd1a3bfaae955ee4a648c1da63a085e260298b7f6f22986f26381",
+      "actuallyViewed": true
+    },
+    {
+      "frame": 20064,
+      "sha256": "df18cdb5bd3c24e5c8d98d8bc7d9c6d0518542356481a966a20ad985f448e423",
+      "actuallyViewed": true
+    },
+    {
+      "frame": 20065,
+      "sha256": "4c98b68dcd515a4ecc902c8072947024444b1217073532e650d5affd7665f735",
+      "actuallyViewed": true
+    },
+    {
+      "frame": 20160,
+      "sha256": "aa65412c84664e7817abacb47f630adc52d9037e03eb7202554361b8d77a68a4",
+      "actuallyViewed": true
+    }
+  ],
+  "scope": "Current4cb6 prefix20180 gameplay plus bullet audit exact and all7 paired images actually viewed. Full repaired fifth36000 independently accepted by r748. Other scene animation differences retained; no whole-scene pixel identity claim."
+}

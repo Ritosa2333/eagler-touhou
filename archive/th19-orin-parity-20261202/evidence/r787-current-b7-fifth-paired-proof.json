@@ -1,0 +1,47 @@
+{
+  "pairs": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\orin-b7-fifth-r787-after-20261203\\pairs.json",
+  "frames": [
+    20060,
+    20061,
+    20062,
+    20063,
+    20064,
+    20065,
+    20160
+  ],
+  "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r769-20261201\\th19-web-syvJjO",
+  "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-b7-fifth-native-r731-20261203\\attempt-1\\native\\present-7z_ujpvw",
+  "visualInspectionPending": false,
+  "full36000Proof": "r774-followup-proof.json",
+  "allSevenActuallyViewed": true,
+  "images": [
+    {
+      "frame": 20060,
+      "sha256": "a35c888f06b898ea1d6b3fe9ccc2789f8b27a8c5e1f2568e49ea30ef032796ac"
+    },
+    {
+      "frame": 20061,
+      "sha256": "fcddf19b1a08bfb3b73930e61ec19177c40e7a89f466cc1e38a98c7f9f28ee69"
+    },
+    {
+      "frame": 20062,
+      "sha256": "51fd4cd7a26e0caadd2b0bc5ffeac63a1bc083cf83f7d908e40ea7ce773cf9af"
+    },
+    {
+      "frame": 20063,
+      "sha256": "2c89cd9305f08f4d4a6900fc42237c3a5936b84ae0d3e08bc4518ac80f612d56"
+    },
+    {
+      "frame": 20064,
+      "sha256": "814184da73ae9a55c9721d94324cb6e8a81caaa4a547d721ac9f01fddcaa8e83"
+    },
+    {
+      "frame": 20065,
+      "sha256": "75ec6e56427ab7d2a6f884b388a1225e3accf764eac02aa76911aa11c5ff7d1b"
+    },
+    {
+      "frame": 20160,
+      "sha256": "2e71e192905e52e9a7a36dbb7a2930af87fe6cb46e5ef119387111efed965688"
+    }
+  ]
+}

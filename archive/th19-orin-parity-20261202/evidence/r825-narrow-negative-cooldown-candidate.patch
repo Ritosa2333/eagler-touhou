@@ -1,0 +1,14 @@
+--- b546/Application.cpp
++++ d8338/Application.cpp
+@@ -7183,7 +7183,10 @@
+  float cx=side?GAME_F2_CX:GAME_F1_CX,ocx=side?GAME_F1_CX:GAME_F2_CX;
+  auto&entries=side?g_opp:g_player;auto&scripts=side?g_opp_scripts:g_player_scripts;
+  auto&bombs=side?g_p2_bombs:g_p1_bombs;auto&fragments=side?g_p2_fragments:g_p1_fragments;
+-if (!g_player_damage[side].canUseWeapons()) {
++// The charge manager's negative release timer is frozen while Player != Playing
++// (0x4e7a1a). SHT recovery permission must not advance that timer early.
++const bool recoveringChargeCooldown=g_vs_mode&&g_player_damage[side].finishingRepel()&&g_charge[side].cooldown>0;
++if (!g_player_damage[side].canUseWeapons()||recoveringChargeCooldown) {
+     // 0x4e79e0 clears charge state before the release branch when Player != Playing.
+     g_charge[side].charge = 0;
+     g_charge[side].held = false;

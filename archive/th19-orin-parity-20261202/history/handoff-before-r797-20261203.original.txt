@@ -1,0 +1,22 @@
+# th19 原版对拍交接
+
+火焰猫燐（7）vs 火焰猫燐，Lunatic CPU vs CPU、无能力卡。当前冻结构建 `4cb6ee693a909b39ca6d1d4c4a4f1c4d6eed647ca5c57577a67fe7af20fdf185` 已修复 B7 第五组累计 20062 帧分叉，并自然跨轮累计 36000 帧通过玩法、敌弹、换轮边界及最终双随机门槛：[整局证明](../../../archive/th19-orin-parity-20261202/evidence/r748-followup-proof.json)。[完整106输入快照](../../../archive/th19-orin-parity-20261202/evidence/r750-4cb6-full-sources/manifest.json)固定该构建。[猫燐归档](../../../archive/th19-orin-parity-20261202/README.md)保存原始结果、修复证据和左右图。
+
+## 当前续接
+
+1. `run-orin-all-thirtysix-r749-regression.py` 已启动默认及 B1～B7 全部36组、各36000帧回归。首个重点旧种子1210072085主随机、CPU、位置、轮时钟与敌弹通过；副随机短窗待批次独立审计。r746完整同构建第五组真实报告在回归中重新审计复用，其余35组重新采网页。保持源码和已哈希验证工具冻结。
+2. 隐藏后台 `continue-r765-low-overhead-workflow.py`（启动PID8108）先运行 `finish-r751-all36-audits.py`：等待36组结果，审计副随机、场外小弹和击退禁用输入，再等当前r753视觉实际核看完成，运行 `verify-r757-final-all36-gate.py`。成功后继续 `continue-r761-all36-through-fresh-b8.py`，核验新种子与原版身份，启动r759全新B8五组首跑及r760最终门槛。日志 `r765-workflow.stdout.log` / `r765-workflow.stderr.log`。不要重复启动旧r751/r761外层等待器。
+3. B8原版参考 `orin-fresh-native-20261203-b8` 正在由 `collect-r754-fresh-native-five-b8.py` 采集，结束后运行 `audit-r755-fresh-native-b8.py`。网页未预跑。collector继承的尾部会重审旧B7原版覆盖，随后外层明确运行B8审计；以B8的native-coverage-audit.json为本批参考门槛。
+4. `run-r752-current-visual-and-rollback.py` 复验默认8578帧、8557→8558真实回滚及3444/5853/8562/8568四张妖气/蓄力条图。r753生成后必须实际核看4图，设置visualRequirementsValidated并发布目录；完成后删除仅为该视觉Node2304设置的临时 `.capture-memory-slot.priority.json`。该优先级只调整队列，不改游戏状态。
+5. B7第五组修前r733七张、当前修后r747七张均已实际核看并发布。r747证明仅称20180前缀，r748独立证明整局。失败候选r740/r743保留，r742图明确为未通过候选。当前最终构建仍需补旧18319～18323窗口图；旧r718等待器已按B7未接受退出，不能据旧构建补图算当前通过。
+6. 所有36组回归通过及当前视觉验收后，B8全新五组以同一冻结构建各36000帧首跑。有实质分叉则保留首跑成绩，修复、回归、换新五组，直到一批5/5。猫燐不得推送GitHub。
+
+## 当前修复与参考规则
+
+[r739只读原版证明](../../../archive/th19-orin-parity-20261202/evidence/r739-guarded-aura-readonly-root-cause.json)显示新EX保护访问读取已发布C2半径；网页出生位移与守护访问两处提前读取下一拍半径，造成提前转换与漏出生位移。r738/r744在Application.cpp去掉两处前瞻读取，保留当次矩形更新。原始B7同构建首跑4/5，与修后复测分别统计。
+
+原版启动失败保留目录重试。r735第一次采集器因trace-window0..0未记录调用级RNG报错，其完整状态轨迹经r737独立核验到20080帧主副随机、CPU、位置、敌弹全流精确后，用于绑定仅PROCESS_VM_READ的技能圈样本，不替换正式基准。无额外价值的重复r735重试已退役。
+
+只读原版采集，网页自然推进，不覆盖波次表、随机数、位置或其他状态。所有数据在D盘，不使用Computer Use。逐帧比较主随机、CPU、位置、敌弹和轮时钟。无后续影响的动画/微差保留严格记录和独立证据；影响CPU、碰撞或后续波次的误差继续修复。截图左网页右原版，注明累计帧、轮内帧及差异帧数，公开进度 `http://38.22.95.250:18480/`。
+
+C4红色半透明妖气与蓄力条仍是明确视觉验收项，依原版素材、几何、颜色、层级和数值时序核对。r756证明当前普通版/MP共用14个编译单元及全部输入；网络端到端按自身范围验证。完成时归档全部证据并运行 `npm run docs:index`、`npm run docs:check`。只清理可重建缓存，保留原始轨迹、报告与截图。

@@ -1,0 +1,216 @@
+{
+  "wasmSha256": "f61efdacc4e50dab0438fcc2c52e981491aeb9fb82be417ba338d670325445cf",
+  "accepted": true,
+  "total": 5,
+  "proofs": [
+    {
+      "seed": 234544318,
+      "checks": {
+        "coverage": true,
+        "naturalRounds": true,
+        "fixture": true,
+        "primaryExact": true,
+        "controlsExactOrDirectlyProvenRepelled": true,
+        "missingControlsOnlyAtRoundZero": true,
+        "positionsExact": true,
+        "roundClockExact": true,
+        "bulletsExactOrProvenOfffield": true,
+        "secondarySameRoundRecovery": true,
+        "boundaryAndFinalRngExact": true,
+        "build": true,
+        "noBrowserFailure": true,
+        "observer": true,
+        "originalExe": true,
+        "driver": true,
+        "fixtureHash": true,
+        "nativeTraceHash": true
+      },
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r851-20261203-b9\\th19-web-G69ZgK\\report.json",
+      "secondaryWindows": [
+        [
+          13847,
+          13853
+        ],
+        [
+          29230,
+          29230
+        ],
+        [
+          29235,
+          29276
+        ],
+        [
+          29280,
+          29282
+        ],
+        [
+          29284,
+          29293
+        ],
+        [
+          29296,
+          29296
+        ],
+        [
+          31836,
+          31838
+        ]
+      ],
+      "roundChanges": [
+        14162,
+        32151
+      ]
+    },
+    {
+      "seed": 702984545,
+      "checks": {
+        "coverage": true,
+        "naturalRounds": true,
+        "fixture": true,
+        "primaryExact": true,
+        "controlsExactOrDirectlyProvenRepelled": true,
+        "missingControlsOnlyAtRoundZero": true,
+        "positionsExact": true,
+        "roundClockExact": true,
+        "bulletsExactOrProvenOfffield": true,
+        "secondarySameRoundRecovery": true,
+        "boundaryAndFinalRngExact": true,
+        "build": true,
+        "noBrowserFailure": true,
+        "observer": true,
+        "originalExe": true,
+        "driver": true,
+        "fixtureHash": true,
+        "nativeTraceHash": true
+      },
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r851-20261203-b9\\th19-web-b80WUR\\report.json",
+      "secondaryWindows": [
+        [
+          20486,
+          20494
+        ]
+      ],
+      "roundChanges": [
+        20985
+      ]
+    },
+    {
+      "seed": 1985447360,
+      "checks": {
+        "coverage": true,
+        "naturalRounds": true,
+        "fixture": true,
+        "primaryExact": true,
+        "controlsExactOrDirectlyProvenRepelled": true,
+        "missingControlsOnlyAtRoundZero": true,
+        "positionsExact": true,
+        "roundClockExact": true,
+        "bulletsExactOrProvenOfffield": true,
+        "secondarySameRoundRecovery": true,
+        "boundaryAndFinalRngExact": true,
+        "build": true,
+        "noBrowserFailure": true,
+        "observer": true,
+        "originalExe": true,
+        "driver": true,
+        "fixtureHash": true,
+        "nativeTraceHash": true
+      },
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r851-20261203-b9\\th19-web-eKDogF\\report.json",
+      "secondaryWindows": [
+        [
+          18104,
+          18104
+        ],
+        [
+          32039,
+          32039
+        ]
+      ],
+      "roundChanges": [
+        20924
+      ]
+    },
+    {
+      "seed": 36263265,
+      "checks": {
+        "coverage": true,
+        "naturalRounds": true,
+        "fixture": true,
+        "primaryExact": true,
+        "controlsExactOrDirectlyProvenRepelled": true,
+        "missingControlsOnlyAtRoundZero": true,
+        "positionsExact": true,
+        "roundClockExact": true,
+        "bulletsExactOrProvenOfffield": true,
+        "secondarySameRoundRecovery": true,
+        "boundaryAndFinalRngExact": true,
+        "build": true,
+        "noBrowserFailure": true,
+        "observer": true,
+        "originalExe": true,
+        "driver": true,
+        "fixtureHash": true,
+        "nativeTraceHash": true
+      },
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r851-20261203-b9\\th19-web-M016Vb\\report.json",
+      "secondaryWindows": [
+        [
+          5378,
+          5378
+        ]
+      ],
+      "roundChanges": [
+        14887,
+        33758
+      ]
+    },
+    {
+      "seed": 1050003504,
+      "checks": {
+        "coverage": true,
+        "naturalRounds": true,
+        "fixture": true,
+        "primaryExact": true,
+        "controlsExactOrDirectlyProvenRepelled": true,
+        "missingControlsOnlyAtRoundZero": true,
+        "positionsExact": true,
+        "roundClockExact": true,
+        "bulletsExactOrProvenOfffield": true,
+        "secondarySameRoundRecovery": true,
+        "boundaryAndFinalRngExact": true,
+        "build": true,
+        "noBrowserFailure": true,
+        "observer": true,
+        "originalExe": true,
+        "driver": true,
+        "fixtureHash": true,
+        "nativeTraceHash": true
+      },
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-fresh-five-r851-20261203-b9\\th19-web-OiODwE\\report.json",
+      "secondaryWindows": [
+        [
+          6311,
+          6311
+        ],
+        [
+          17534,
+          17536
+        ],
+        [
+          17538,
+          17540
+        ],
+        [
+          28658,
+          28658
+        ]
+      ],
+      "roundChanges": [
+        17849
+      ]
+    }
+  ],
+  "visualProof": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-orin-parity-20261202\\r848-current-visual-prefix-proof.json",
+  "scope": "Fresh B9 five new seeds current-build first-attempt36000 gameplay acceptance, original references and mandatory visuals verified. Documentation and completion audit remain required."
+}

@@ -1,0 +1,28 @@
+{
+  "wasmSha256": "a515f96a8d5d462efcb71f4b55c7e3e91a9cc5b79662533036d0b24e0e6266ae",
+  "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-third-after-r692-20261203\\th19-web-lFRvQb",
+  "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-b6-seed413005818-before-r606-20261203\\attempt-1\\native\\present-8jr70zaz",
+  "frames": [
+    30822,
+    30823,
+    30824,
+    30825,
+    30826,
+    30844,
+    30846,
+    30860
+  ],
+  "pairs": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\orin-b6-third-r692-after-20261203\\pairs.json",
+  "visualInspectionPending": false,
+  "scope": "All eight a515 third-fix paired images actually inspected. Left web/right native and frame/count labels verified; gameplay fields identical at original divergence window. Full a515 third36000 accepted separately by r690; current3ece conversion candidate still needs regression.",
+  "actuallyInspectedFrames": [
+    30822,
+    30823,
+    30824,
+    30825,
+    30826,
+    30844,
+    30846,
+    30860
+  ]
+}

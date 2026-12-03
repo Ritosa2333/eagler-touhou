@@ -1,0 +1,31 @@
+{
+  "checks": {
+    "coverage36000": true,
+    "mainCpuPositionClockExact": true,
+    "bulletExact": true,
+    "secondarySameRoundRecovery": true,
+    "boundaryRngExact": true,
+    "finalRngExact": true,
+    "noBrowserFailure": true
+  },
+  "secondaryWindows": [
+    [
+      16256,
+      16257
+    ],
+    [
+      16259,
+      16262
+    ],
+    [
+      19320,
+      19320
+    ],
+    [
+      31686,
+      31686
+    ]
+  ],
+  "wasmSha256": "7ac506d2c5a00775d472992c44bbe5d40a5af78ba0bad7eb5ea321ac067d230c",
+  "scope": "Critical first seed full36000 read-only preaudit; raw batch status unchanged and final batch audit pending."
+}

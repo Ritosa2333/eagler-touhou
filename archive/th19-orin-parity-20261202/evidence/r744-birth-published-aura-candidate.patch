@@ -1,0 +1,19 @@
+--- a/ports/th19/web/cpp/sdl/Application.cpp
++++ b/ports/th19/web/cpp/sdl/Application.cpp
+@@ -5243,13 +5243,9 @@
+                 const float horizontal=g_player_damage[receiver].controllable()?float(((bits&128)!=0)-((bits&64)!=0)):0.f;
+                 birthRegion.tick(7,g_charge[receiver].held,receiver?g_p2_x:g_p1_x,receiver?g_p2_y:g_p1_y,
+                     th19::ownsCard(player_cards(receiver),10)?125.f:100.f,horizontal);
+-                // The arrival observes this visit's established C2 circle.
+-                // The world cache still holds the previous area publication.
+-                const auto& circle=g_attacks[receiver].charge_area;
+-                if(circle.character==7&&circle.active()&&circle.frame>0){
+-                    birthRegion.skill_x=circle.x;birthRegion.skill_y=circle.y;
+-                    birthRegion.skill_radius=circle.frame+1<circle.duration()?circle.radius():0.f;
+-                }
++                // Registration also precedes the next C2 geometry publication.
++                // Preserve the published skill radius while refreshing the
++                // charging rectangle from this receiver's current player visit.
+             }
+             if(ranReceiver)birthRegion.tick(3,g_charge[receiver].held,target.player_x,target.player_y,
+                 th19::ownsCard(player_cards(receiver),10)?125.f:100.f);

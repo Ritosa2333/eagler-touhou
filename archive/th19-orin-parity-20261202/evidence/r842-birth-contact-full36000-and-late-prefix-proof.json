@@ -1,0 +1,45 @@
+{
+  "wasmSha256": "f61efdacc4e50dab0438fcc2c52e981491aeb9fb82be417ba338d670325445cf",
+  "through": 36000,
+  "mainChecks": {
+    "complete": true,
+    "primary": true,
+    "secondary": true,
+    "cpu": true,
+    "position": true,
+    "roundClock": true,
+    "strictEnemyBullets": true,
+    "browser": true
+  },
+  "lateRollback": {
+    "frames": [
+      33456,
+      33458
+    ],
+    "differences": [],
+    "image": true
+  },
+  "latePrefixStrict": true,
+  "birthContactRestoreEvents": [
+    {
+      "event": "birth-contact-cooldown-restore",
+      "side": 1,
+      "cooldown": 6,
+      "captureFrame": 20619
+    }
+  ],
+  "fullReport": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r837-20261201\\th19-web-dZsnSV\\report.json",
+  "fullReportSha256": "68faac4b63d91b4ebb8f68e375b4298a1c6b1a9b1299cd4de0e530aa6735ab7f",
+  "independentBulletAuditPending": false,
+  "all41Pending": true,
+  "freshB9Pending": true,
+  "independentBulletAudit": {
+    "framesCompared": 35999,
+    "strictDifferentFrames": 0,
+    "overToleranceFrames": 0,
+    "firstOverTolerance": null,
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 0.0,
+    "overToleranceFrameNumbers": []
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "retiredWasm": "53b86d0006ac74f29aac3ac3106800bfc10ea8eb92db0daaf05eed36015b5cc1",
+  "prefixResult": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-default-r810-20261201\\results.json",
+  "reason": "Broad charge recovery gate regressed armed input at10182; candidate rejected. Narrow negative cooldown timer only; all full validation remains required."
+}

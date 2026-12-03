@@ -1,0 +1,1741 @@
+{
+  "wasmSha256": "3eceb1d468fc67426cf307697a71be287cb5b0708e9ecb696fe6a045a415b68b",
+  "accepted": true,
+  "total": 31,
+  "proofs": [
+    {
+      "seed": 1210072085,
+      "checks": {
+        "coverage": true,
+        "naturalRounds": true,
+        "fixture": true,
+        "primaryExact": true,
+        "controlsExactOrDirectlyProvenRepelled": true,
+        "missingControlsOnlyAtRoundZero": true,
+        "positionsExact": true,
+        "roundClockExact": true,
+        "bulletsExactOrProvenOfffield": true,
+        "secondarySameRoundRecovery": true,
+        "boundaryAndFinalRngExact": true,
+        "build": true,
+        "noBrowserFailure": true,
+        "observer": true,
+        "originalExe": true,
+        "driver": true,
+        "fixtureHash": true,
+        "nativeTraceHash": true
+      },
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-K3Ka1L\\report.json",
+      "secondaryWindows": [
+        [
+          16256,
+          16257
+        ],
+        [
+          16259,
+          16262
+        ],
+        [
+          19320,
+          19320
+        ],
+        [
+          31686,
+          31686
+        ]
+      ],
+      "roundChanges": [
+        16571
+      ]
+    },
+    {
+      "seed": 1810621166,
+      "checks": {
+        "coverage": true,
+        "naturalRounds": true,
+        "fixture": true,
+        "primaryExact": true,
+        "controlsExactOrDirectlyProvenRepelled": true,
+        "missingControlsOnlyAtRoundZero": true,
+        "positionsExact": true,
+        "roundClockExact": true,
+        "bulletsExactOrProvenOfffield": true,
+        "secondarySameRoundRecovery": true,
+        "boundaryAndFinalRngExact": true,
+        "build": true,
+        "noBrowserFailure": true,
+        "observer": true,
+        "originalExe": true,
+        "driver": true,
+        "fixtureHash": true,
+        "nativeTraceHash": true
+      },
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-pRNAeF\\report.json",
+      "secondaryWindows": [
+        [
+          12385,
+          12391
+        ],
+        [
+          12393,
+          12395
+        ],
+        [
+          13726,
+          13730
+        ],
+        [
+          26396,
+          26396
+        ]
+      ],
+      "roundChanges": [
+        14040,
+        30127
+      ]
+    },
+    {
+      "seed": 919452275,
+      "checks": {
+        "coverage": true,
+        "naturalRounds": true,
+        "fixture": true,
+        "primaryExact": true,
+        "controlsExactOrDirectlyProvenRepelled": true,
+        "missingControlsOnlyAtRoundZero": true,
+        "positionsExact": true,
+        "roundClockExact": true,
+        "bulletsExactOrProvenOfffield": true,
+        "secondarySameRoundRecovery": true,
+        "boundaryAndFinalRngExact": true,
+        "build": true,
+        "noBrowserFailure": true,
+        "observer": true,
+        "originalExe": true,
+        "driver": true,
+        "fixtureHash": true,
+        "nativeTraceHash": true
+      },
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-hqGkJ5\\report.json",
+      "secondaryWindows": [
+        [
+          8368,
+          8368
+        ],
+        [
+          20579,
+          20585
+        ]
+      ],
+      "roundChanges": [
+        20894
+      ]
+    },
+    {
+      "seed": 3058262,
+      "checks": {
+        "coverage": true,
+        "naturalRounds": true,
+        "fixture": true,
+        "primaryExact": true,
+        "controlsExactOrDirectlyProvenRepelled": true,
+        "missingControlsOnlyAtRoundZero": true,
+        "positionsExact": true,
+        "roundClockExact": true,
+        "bulletsExactOrProvenOfffield": true,
+        "secondarySameRoundRecovery": true,
+        "boundaryAndFinalRngExact": true,
+        "build": true,
+        "noBrowserFailure": true,
+        "observer": true,
+        "originalExe": true,
+        "driver": true,
+        "fixtureHash": true,
+        "nativeTraceHash": true
+      },
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-yMJeuw\\report.json",
+      "secondaryWindows": [
+        [
+          18886,
+          18886
+        ],
+        [
+          19240,
+          19240
+        ],
+        [
+          24760,
+          24760
+        ],
+        [
+          24965,
+          24965
+        ],
+        [
+          28546,
+          28546
+        ]
+      ],
+      "roundChanges": [
+        16632,
+        28856
+      ]
+    },
+    {
+      "seed": 2047386543,
+      "checks": {
+        "coverage": true,
+        "naturalRounds": true,
+        "fixture": true,
+        "primaryExact": true,
+        "controlsExactOrDirectlyProvenRepelled": true,
+        "missingControlsOnlyAtRoundZero": true,
+        "positionsExact": true,
+        "roundClockExact": true,
+        "bulletsExactOrProvenOfffield": true,
+        "secondarySameRoundRecovery": true,
+        "boundaryAndFinalRngExact": true,
+        "build": true,
+        "noBrowserFailure": true,
+        "observer": true,
+        "originalExe": true,
+        "driver": true,
+        "fixtureHash": true,
+        "nativeTraceHash": true
+      },
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-EVihuL\\report.json",
+      "secondaryWindows": [
+        [
+          6047,
+          6047
+        ]
+      ],
+      "roundChanges": [
+        29684
+      ]
+    },
+    {
+      "seed": 1003612404,
+      "checks": {
+        "coverage": true,
+        "naturalRounds": true,
+        "fixture": true,
+        "primaryExact": true,
+        "controlsExactOrDirectlyProvenRepelled": true,
+        "missingControlsOnlyAtRoundZero": true,
+        "positionsExact": true,
+        "roundClockExact": true,
+        "bulletsExactOrProvenOfffield": true,
+        "secondarySameRoundRecovery": true,
+        "boundaryAndFinalRngExact": true,
+        "build": true,
+        "noBrowserFailure": true,
+        "observer": true,
+        "originalExe": true,
+        "driver": true,
+        "fixtureHash": true,
+        "nativeTraceHash": true
+      },
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-Fa3rO3\\report.json",
+      "secondaryWindows": [
+        [
+          9998,
+          9998
+        ],
+        [
+          11758,
+          11758
+        ],
+        [
+          14557,
+          14557
+        ],
+        [
+          14559,
+          14564
+        ],
+        [
+          14569,
+          14569
+        ],
+        [
+          18798,
+          18807
+        ],
+        [
+          23395,
+          23395
+        ],
+        [
+          23397,
+          23397
+        ],
+        [
+          23399,
+          23400
+        ],
+        [
+          33523,
+          33525
+        ],
+        [
+          33527,
+          33535
+        ]
+      ],
+      "roundChanges": [
+        23709
+      ]
+    },
+    {
+      "seed": 598859749,
+      "checks": {
+        "coverage": true,
+        "naturalRounds": true,
+        "fixture": true,
+        "primaryExact": true,
+        "controlsExactOrDirectlyProvenRepelled": true,
+        "missingControlsOnlyAtRoundZero": true,
+        "positionsExact": true,
+        "roundClockExact": true,
+        "bulletsExactOrProvenOfffield": true,
+        "secondarySameRoundRecovery": true,
+        "boundaryAndFinalRngExact": true,
+        "build": true,
+        "noBrowserFailure": true,
+        "observer": true,
+        "originalExe": true,
+        "driver": true,
+        "fixtureHash": true,
+        "nativeTraceHash": true
+      },
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-xMBXwU\\report.json",
+      "secondaryWindows": [
+        [
+          19908,
+          19910
+        ],
+        [
+          19912,
+          19912
+        ],
+        [
+          34475,
+          34481
+        ]
+      ],
+      "roundChanges": [
+        34790
+      ]
+    },
+    {
+      "seed": 1126684886,
+      "checks": {
+        "coverage": true,
+        "naturalRounds": true,
+        "fixture": true,
+        "primaryExact": true,
+        "controlsExactOrDirectlyProvenRepelled": true,
+        "missingControlsOnlyAtRoundZero": true,
+        "positionsExact": true,
+        "roundClockExact": true,
+        "bulletsExactOrProvenOfffield": true,
+        "secondarySameRoundRecovery": true,
+        "boundaryAndFinalRngExact": true,
+        "build": true,
+        "noBrowserFailure": true,
+        "observer": true,
+        "originalExe": true,
+        "driver": true,
+        "fixtureHash": true,
+        "nativeTraceHash": true
+      },
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-KQnPk9\\report.json",
+      "secondaryWindows": [
+        [
+          19674,
+          19679
+        ],
+        [
+          20554,
+          20554
+        ],
+        [
+          20636,
+          20650
+        ],
+        [
+          20940,
+          20940
+        ],
+        [
+          20943,
+          20944
+        ],
+        [
+          20946,
+          20947
+        ],
+        [
+          20949,
+          20949
+        ],
+        [
+          23173,
+          23179
+        ],
+        [
+          26192,
+          26192
+        ]
+      ],
+      "roundChanges": [
+        23488
+      ]
+    },
+    {
+      "seed": 105246467,
+      "checks": {
+        "coverage": true,
+        "naturalRounds": true,
+        "fixture": true,
+        "primaryExact": true,
+        "controlsExactOrDirectlyProvenRepelled": true,
+        "missingControlsOnlyAtRoundZero": true,
+        "positionsExact": true,
+        "roundClockExact": true,
+        "bulletsExactOrProvenOfffield": true,
+        "secondarySameRoundRecovery": true,
+        "boundaryAndFinalRngExact": true,
+        "build": true,
+        "noBrowserFailure": true,
+        "observer": true,
+        "originalExe": true,
+        "driver": true,
+        "fixtureHash": true,
+        "nativeTraceHash": true
+      },
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-sLgKXT\\report.json",
+      "secondaryWindows": [
+        [
+          23078,
+          23081
+        ],
+        [
+          23083,
+          23083
+        ]
+      ],
+      "roundChanges": [
+        23393
+      ]
+    },
+    {
+      "seed": 1190668910,
+      "checks": {
+        "coverage": true,
+        "naturalRounds": true,
+        "fixture": true,
+        "primaryExact": true,
+        "controlsExactOrDirectlyProvenRepelled": true,
+        "missingControlsOnlyAtRoundZero": true,
+        "positionsExact": true,
+        "roundClockExact": true,
+        "bulletsExactOrProvenOfffield": true,
+        "secondarySameRoundRecovery": true,
+        "boundaryAndFinalRngExact": true,
+        "build": true,
+        "noBrowserFailure": true,
+        "observer": true,
+        "originalExe": true,
+        "driver": true,
+        "fixtureHash": true,
+        "nativeTraceHash": true
+      },
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-VgQrrs\\report.json",
+      "secondaryWindows": [
+        [
+          15318,
+          15322
+        ],
+        [
+          27267,
+          27267
+        ]
+      ],
+      "roundChanges": [
+        15631,
+        25436
+      ]
+    },
+    {
+      "seed": 910417162,
+      "checks": {
+        "coverage": true,
+        "naturalRounds": true,
+        "fixture": true,
+        "primaryExact": true,
+        "controlsExactOrDirectlyProvenRepelled": true,
+        "missingControlsOnlyAtRoundZero": true,
+        "positionsExact": true,
+        "roundClockExact": true,
+        "bulletsExactOrProvenOfffield": true,
+        "secondarySameRoundRecovery": true,
+        "boundaryAndFinalRngExact": true,
+        "build": true,
+        "noBrowserFailure": true,
+        "observer": true,
+        "originalExe": true,
+        "driver": true,
+        "fixtureHash": true,
+        "nativeTraceHash": true
+      },
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-UQy9f7\\report.json",
+      "secondaryWindows": [
+        [
+          17203,
+          17203
+        ],
+        [
+          28086,
+          28089
+        ],
+        [
+          28091,
+          28093
+        ],
+        [
+          28095,
+          28130
+        ],
+        [
+          28133,
+          28133
+        ],
+        [
+          28137,
+          28137
+        ],
+        [
+          28139,
+          28144
+        ],
+        [
+          34377,
+          34382
+        ]
+      ],
+      "roundChanges": [
+        11336,
+        34691
+      ]
+    },
+    {
+      "seed": 180259427,
+      "checks": {
+        "coverage": true,
+        "naturalRounds": true,
+        "fixture": true,
+        "primaryExact": true,
+        "controlsExactOrDirectlyProvenRepelled": true,
+        "missingControlsOnlyAtRoundZero": true,
+        "positionsExact": true,
+        "roundClockExact": true,
+        "bulletsExactOrProvenOfffield": true,
+        "secondarySameRoundRecovery": true,
+        "boundaryAndFinalRngExact": true,
+        "build": true,
+        "noBrowserFailure": true,
+        "observer": true,
+        "originalExe": true,
+        "driver": true,
+        "fixtureHash": true,
+        "nativeTraceHash": true
+      },
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-nC8Mfl\\report.json",
+      "secondaryWindows": [
+        [
+          918,
+          918
+        ],
+        [
+          12609,
+          12617
+        ],
+        [
+          21715,
+          21718
+        ],
+        [
+          21720,
+          21720
+        ],
+        [
+          25814,
+          25815
+        ],
+        [
+          25817,
+          25838
+        ],
+        [
+          25840,
+          25852
+        ],
+        [
+          28564,
+          28564
+        ]
+      ],
+      "roundChanges": [
+        26372
+      ]
+    },
+    {
+      "seed": 971111434,
+      "checks": {
+        "coverage": true,
+        "naturalRounds": true,
+        "fixture": true,
+        "primaryExact": true,
+        "controlsExactOrDirectlyProvenRepelled": true,
+        "missingControlsOnlyAtRoundZero": true,
+        "positionsExact": true,
+        "roundClockExact": true,
+        "bulletsExactOrProvenOfffield": true,
+        "secondarySameRoundRecovery": true,
+        "boundaryAndFinalRngExact": true,
+        "build": true,
+        "noBrowserFailure": true,
+        "observer": true,
+        "originalExe": true,
+        "driver": true,
+        "fixtureHash": true,
+        "nativeTraceHash": true
+      },
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-oaBheh\\report.json",
+      "secondaryWindows": [
+        [
+          6636,
+          6636
+        ],
+        [
+          6731,
+          6731
+        ],
+        [
+          7607,
+          7607
+        ],
+        [
+          22048,
+          22048
+        ],
+        [
+          25042,
+          25042
+        ],
+        [
+          31204,
+          31228
+        ],
+        [
+          31230,
+          31231
+        ],
+        [
+          31233,
+          31247
+        ],
+        [
+          31249,
+          31258
+        ],
+        [
+          31260,
+          31267
+        ],
+        [
+          31269,
+          31276
+        ],
+        [
+          31278,
+          31280
+        ],
+        [
+          31282,
+          31285
+        ],
+        [
+          31289,
+          31292
+        ],
+        [
+          32292,
+          32292
+        ]
+      ],
+      "roundChanges": [
+        19952
+      ]
+    },
+    {
+      "seed": 1012100533,
+      "checks": {
+        "coverage": true,
+        "naturalRounds": true,
+        "fixture": true,
+        "primaryExact": true,
+        "controlsExactOrDirectlyProvenRepelled": true,
+        "missingControlsOnlyAtRoundZero": true,
+        "positionsExact": true,
+        "roundClockExact": true,
+        "bulletsExactOrProvenOfffield": true,
+        "secondarySameRoundRecovery": true,
+        "boundaryAndFinalRngExact": true,
+        "build": true,
+        "noBrowserFailure": true,
+        "observer": true,
+        "originalExe": true,
+        "driver": true,
+        "fixtureHash": true,
+        "nativeTraceHash": true
+      },
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-mMx8Ca\\report.json",
+      "secondaryWindows": [
+        [
+          11150,
+          11178
+        ],
+        [
+          11181,
+          11192
+        ]
+      ],
+      "roundChanges": [
+        24792
+      ]
+    },
+    {
+      "seed": 2005309001,
+      "checks": {
+        "coverage": true,
+        "naturalRounds": true,
+        "fixture": true,
+        "primaryExact": true,
+        "controlsExactOrDirectlyProvenRepelled": true,
+        "missingControlsOnlyAtRoundZero": true,
+        "positionsExact": true,
+        "roundClockExact": true,
+        "bulletsExactOrProvenOfffield": true,
+        "secondarySameRoundRecovery": true,
+        "boundaryAndFinalRngExact": true,
+        "build": true,
+        "noBrowserFailure": true,
+        "observer": true,
+        "originalExe": true,
+        "driver": true,
+        "fixtureHash": true,
+        "nativeTraceHash": true
+      },
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-ZKQGlG\\report.json",
+      "secondaryWindows": [
+        [
+          8146,
+          8146
+        ],
+        [
+          8153,
+          8153
+        ],
+        [
+          8162,
+          8162
+        ],
+        [
+          23397,
+          23397
+        ],
+        [
+          25567,
+          25567
+        ],
+        [
+          35552,
+          35552
+        ]
+      ],
+      "roundChanges": [
+        20006
+      ]
+    },
+    {
+      "seed": 210554101,
+      "checks": {
+        "coverage": true,
+        "naturalRounds": true,
+        "fixture": true,
+        "primaryExact": true,
+        "controlsExactOrDirectlyProvenRepelled": true,
+        "missingControlsOnlyAtRoundZero": true,
+        "positionsExact": true,
+        "roundClockExact": true,
+        "bulletsExactOrProvenOfffield": true,
+        "secondarySameRoundRecovery": true,
+        "boundaryAndFinalRngExact": true,
+        "build": true,
+        "noBrowserFailure": true,
+        "observer": true,
+        "originalExe": true,
+        "driver": true,
+        "fixtureHash": true,
+        "nativeTraceHash": true
+      },
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-nHm6Ut\\report.json",
+      "secondaryWindows": [
+        [
+          6198,
+          6198
+        ],
+        [
+          9622,
+          9628
+        ],
+        [
+          9630,
+          9634
+        ],
+        [
+          9638,
+          9639
+        ],
+        [
+          16985,
+          16985
+        ],
+        [
+          19522,
+          19523
+        ],
+        [
+          19527,
+          19527
+        ],
+        [
+          24541,
+          24541
+        ],
+        [
+          29002,
+          29008
+        ],
+        [
+          31040,
+          31040
+        ]
+      ],
+      "roundChanges": [
+        29317
+      ]
+    },
+    {
+      "seed": 610912247,
+      "checks": {
+        "coverage": true,
+        "naturalRounds": true,
+        "fixture": true,
+        "primaryExact": true,
+        "controlsExactOrDirectlyProvenRepelled": true,
+        "missingControlsOnlyAtRoundZero": true,
+        "positionsExact": true,
+        "roundClockExact": true,
+        "bulletsExactOrProvenOfffield": true,
+        "secondarySameRoundRecovery": true,
+        "boundaryAndFinalRngExact": true,
+        "build": true,
+        "noBrowserFailure": true,
+        "observer": true,
+        "originalExe": true,
+        "driver": true,
+        "fixtureHash": true,
+        "nativeTraceHash": true
+      },
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-WxQcoG\\report.json",
+      "secondaryWindows": [
+        [
+          12908,
+          12908
+        ],
+        [
+          12911,
+          12920
+        ],
+        [
+          12923,
+          12924
+        ],
+        [
+          12926,
+          12937
+        ],
+        [
+          13158,
+          13162
+        ],
+        [
+          13164,
+          13169
+        ],
+        [
+          13171,
+          13173
+        ],
+        [
+          13175,
+          13177
+        ],
+        [
+          13179,
+          13182
+        ],
+        [
+          13184,
+          13184
+        ],
+        [
+          13796,
+          13801
+        ],
+        [
+          28297,
+          28297
+        ],
+        [
+          28300,
+          28300
+        ]
+      ],
+      "roundChanges": [
+        14111
+      ]
+    },
+    {
+      "seed": 1119676548,
+      "checks": {
+        "coverage": true,
+        "naturalRounds": true,
+        "fixture": true,
+        "primaryExact": true,
+        "controlsExactOrDirectlyProvenRepelled": true,
+        "missingControlsOnlyAtRoundZero": true,
+        "positionsExact": true,
+        "roundClockExact": true,
+        "bulletsExactOrProvenOfffield": true,
+        "secondarySameRoundRecovery": true,
+        "boundaryAndFinalRngExact": true,
+        "build": true,
+        "noBrowserFailure": true,
+        "observer": true,
+        "originalExe": true,
+        "driver": true,
+        "fixtureHash": true,
+        "nativeTraceHash": true
+      },
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-IRhX3Z\\report.json",
+      "secondaryWindows": [
+        [
+          30727,
+          30727
+        ]
+      ],
+      "roundChanges": [
+        19433
+      ]
+    },
+    {
+      "seed": 127366721,
+      "checks": {
+        "coverage": true,
+        "naturalRounds": true,
+        "fixture": true,
+        "primaryExact": true,
+        "controlsExactOrDirectlyProvenRepelled": true,
+        "missingControlsOnlyAtRoundZero": true,
+        "positionsExact": true,
+        "roundClockExact": true,
+        "bulletsExactOrProvenOfffield": true,
+        "secondarySameRoundRecovery": true,
+        "boundaryAndFinalRngExact": true,
+        "build": true,
+        "noBrowserFailure": true,
+        "observer": true,
+        "originalExe": true,
+        "driver": true,
+        "fixtureHash": true,
+        "nativeTraceHash": true
+      },
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-8aATMT\\report.json",
+      "secondaryWindows": [
+        [
+          3987,
+          3987
+        ],
+        [
+          20041,
+          20078
+        ],
+        [
+          20080,
+          20093
+        ],
+        [
+          20095,
+          20095
+        ],
+        [
+          20097,
+          20131
+        ],
+        [
+          20134,
+          20146
+        ],
+        [
+          20153,
+          20153
+        ],
+        [
+          20544,
+          20550
+        ],
+        [
+          24300,
+          24302
+        ],
+        [
+          24304,
+          24314
+        ],
+        [
+          24320,
+          24327
+        ],
+        [
+          24329,
+          24329
+        ],
+        [
+          24337,
+          24337
+        ],
+        [
+          24444,
+          24446
+        ],
+        [
+          24453,
+          24468
+        ],
+        [
+          24470,
+          24473
+        ]
+      ],
+      "roundChanges": [
+        20859
+      ]
+    },
+    {
+      "seed": 688424899,
+      "checks": {
+        "coverage": true,
+        "naturalRounds": true,
+        "fixture": true,
+        "primaryExact": true,
+        "controlsExactOrDirectlyProvenRepelled": true,
+        "missingControlsOnlyAtRoundZero": true,
+        "positionsExact": true,
+        "roundClockExact": true,
+        "bulletsExactOrProvenOfffield": true,
+        "secondarySameRoundRecovery": true,
+        "boundaryAndFinalRngExact": true,
+        "build": true,
+        "noBrowserFailure": true,
+        "observer": true,
+        "originalExe": true,
+        "driver": true,
+        "fixtureHash": true,
+        "nativeTraceHash": true
+      },
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-wCdmFA\\report.json",
+      "secondaryWindows": [
+        [
+          30131,
+          30131
+        ],
+        [
+          30133,
+          30137
+        ]
+      ],
+      "roundChanges": [
+        30446
+      ]
+    },
+    {
+      "seed": 1806285576,
+      "checks": {
+        "coverage": true,
+        "naturalRounds": true,
+        "fixture": true,
+        "primaryExact": true,
+        "controlsExactOrDirectlyProvenRepelled": true,
+        "missingControlsOnlyAtRoundZero": true,
+        "positionsExact": true,
+        "roundClockExact": true,
+        "bulletsExactOrProvenOfffield": true,
+        "secondarySameRoundRecovery": true,
+        "boundaryAndFinalRngExact": true,
+        "build": true,
+        "noBrowserFailure": true,
+        "observer": true,
+        "originalExe": true,
+        "driver": true,
+        "fixtureHash": true,
+        "nativeTraceHash": true
+      },
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-oiISNd\\report.json",
+      "secondaryWindows": [
+        [
+          6084,
+          6088
+        ],
+        [
+          25638,
+          25638
+        ],
+        [
+          27484,
+          27489
+        ]
+      ],
+      "roundChanges": [
+        6397,
+        27799
+      ]
+    },
+    {
+      "seed": 1851361863,
+      "checks": {
+        "coverage": true,
+        "naturalRounds": true,
+        "fixture": true,
+        "primaryExact": true,
+        "controlsExactOrDirectlyProvenRepelled": true,
+        "missingControlsOnlyAtRoundZero": true,
+        "positionsExact": true,
+        "roundClockExact": true,
+        "bulletsExactOrProvenOfffield": true,
+        "secondarySameRoundRecovery": true,
+        "boundaryAndFinalRngExact": true,
+        "build": true,
+        "noBrowserFailure": true,
+        "observer": true,
+        "originalExe": true,
+        "driver": true,
+        "fixtureHash": true,
+        "nativeTraceHash": true
+      },
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-I15FyP\\report.json",
+      "secondaryWindows": [
+        [
+          16019,
+          16025
+        ],
+        [
+          22820,
+          22822
+        ],
+        [
+          22824,
+          22825
+        ],
+        [
+          26259,
+          26259
+        ],
+        [
+          32958,
+          32958
+        ],
+        [
+          35879,
+          35879
+        ]
+      ],
+      "roundChanges": [
+        23134
+      ]
+    },
+    {
+      "seed": 1907814783,
+      "checks": {
+        "coverage": true,
+        "naturalRounds": true,
+        "fixture": true,
+        "primaryExact": true,
+        "controlsExactOrDirectlyProvenRepelled": true,
+        "missingControlsOnlyAtRoundZero": true,
+        "positionsExact": true,
+        "roundClockExact": true,
+        "bulletsExactOrProvenOfffield": true,
+        "secondarySameRoundRecovery": true,
+        "boundaryAndFinalRngExact": true,
+        "build": true,
+        "noBrowserFailure": true,
+        "observer": true,
+        "originalExe": true,
+        "driver": true,
+        "fixtureHash": true,
+        "nativeTraceHash": true
+      },
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-2evJxT\\report.json",
+      "secondaryWindows": [
+        [
+          12083,
+          12083
+        ],
+        [
+          12088,
+          12088
+        ]
+      ],
+      "roundChanges": [
+        23316
+      ]
+    },
+    {
+      "seed": 114202390,
+      "checks": {
+        "coverage": true,
+        "naturalRounds": true,
+        "fixture": true,
+        "primaryExact": true,
+        "controlsExactOrDirectlyProvenRepelled": true,
+        "missingControlsOnlyAtRoundZero": true,
+        "positionsExact": true,
+        "roundClockExact": true,
+        "bulletsExactOrProvenOfffield": true,
+        "secondarySameRoundRecovery": true,
+        "boundaryAndFinalRngExact": true,
+        "build": true,
+        "noBrowserFailure": true,
+        "observer": true,
+        "originalExe": true,
+        "driver": true,
+        "fixtureHash": true,
+        "nativeTraceHash": true
+      },
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-OG2dCO\\report.json",
+      "secondaryWindows": [
+        [
+          18869,
+          18869
+        ],
+        [
+          20477,
+          20477
+        ]
+      ],
+      "roundChanges": [
+        22642
+      ]
+    },
+    {
+      "seed": 1132435227,
+      "checks": {
+        "coverage": true,
+        "naturalRounds": true,
+        "fixture": true,
+        "primaryExact": true,
+        "controlsExactOrDirectlyProvenRepelled": true,
+        "missingControlsOnlyAtRoundZero": true,
+        "positionsExact": true,
+        "roundClockExact": true,
+        "bulletsExactOrProvenOfffield": true,
+        "secondarySameRoundRecovery": true,
+        "boundaryAndFinalRngExact": true,
+        "build": true,
+        "noBrowserFailure": true,
+        "observer": true,
+        "originalExe": true,
+        "driver": true,
+        "fixtureHash": true,
+        "nativeTraceHash": true
+      },
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-bmYk9v\\report.json",
+      "secondaryWindows": [
+        [
+          1057,
+          1068
+        ],
+        [
+          10716,
+          10716
+        ],
+        [
+          10723,
+          10723
+        ],
+        [
+          24328,
+          24328
+        ],
+        [
+          33032,
+          33043
+        ],
+        [
+          33045,
+          33078
+        ],
+        [
+          33080,
+          33080
+        ],
+        [
+          33082,
+          33083
+        ],
+        [
+          33085,
+          33085
+        ],
+        [
+          33087,
+          33087
+        ],
+        [
+          33091,
+          33125
+        ],
+        [
+          33127,
+          33128
+        ],
+        [
+          33130,
+          33135
+        ],
+        [
+          33139,
+          33140
+        ],
+        [
+          33146,
+          33171
+        ],
+        [
+          33175,
+          33175
+        ]
+      ],
+      "roundChanges": [
+        14060
+      ]
+    },
+    {
+      "seed": 611970998,
+      "checks": {
+        "coverage": true,
+        "naturalRounds": true,
+        "fixture": true,
+        "primaryExact": true,
+        "controlsExactOrDirectlyProvenRepelled": true,
+        "missingControlsOnlyAtRoundZero": true,
+        "positionsExact": true,
+        "roundClockExact": true,
+        "bulletsExactOrProvenOfffield": true,
+        "secondarySameRoundRecovery": true,
+        "boundaryAndFinalRngExact": true,
+        "build": true,
+        "noBrowserFailure": true,
+        "observer": true,
+        "originalExe": true,
+        "driver": true,
+        "fixtureHash": true,
+        "nativeTraceHash": true
+      },
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-zvE3mL\\report.json",
+      "secondaryWindows": [
+        [
+          16426,
+          16428
+        ],
+        [
+          16431,
+          16433
+        ],
+        [
+          16436,
+          16440
+        ],
+        [
+          16442,
+          16453
+        ],
+        [
+          16455,
+          16455
+        ]
+      ],
+      "roundChanges": [
+        18642
+      ]
+    },
+    {
+      "seed": 1215339069,
+      "checks": {
+        "coverage": true,
+        "naturalRounds": true,
+        "fixture": true,
+        "primaryExact": true,
+        "controlsExactOrDirectlyProvenRepelled": true,
+        "missingControlsOnlyAtRoundZero": true,
+        "positionsExact": true,
+        "roundClockExact": true,
+        "bulletsExactOrProvenOfffield": true,
+        "secondarySameRoundRecovery": true,
+        "boundaryAndFinalRngExact": true,
+        "build": true,
+        "noBrowserFailure": true,
+        "observer": true,
+        "originalExe": true,
+        "driver": true,
+        "fixtureHash": true,
+        "nativeTraceHash": true
+      },
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-jl2Rth\\report.json",
+      "secondaryWindows": [
+        [
+          12078,
+          12079
+        ],
+        [
+          12081,
+          12095
+        ],
+        [
+          12097,
+          12105
+        ],
+        [
+          12107,
+          12111
+        ],
+        [
+          12113,
+          12114
+        ],
+        [
+          12116,
+          12118
+        ],
+        [
+          12120,
+          12133
+        ],
+        [
+          12135,
+          12149
+        ],
+        [
+          12151,
+          12166
+        ],
+        [
+          12168,
+          12168
+        ],
+        [
+          12517,
+          12517
+        ],
+        [
+          16672,
+          16672
+        ],
+        [
+          17576,
+          17576
+        ],
+        [
+          17635,
+          17635
+        ],
+        [
+          17640,
+          17640
+        ],
+        [
+          18152,
+          18152
+        ],
+        [
+          22898,
+          22898
+        ],
+        [
+          24167,
+          24167
+        ],
+        [
+          29294,
+          29294
+        ]
+      ],
+      "roundChanges": [
+        13861
+      ]
+    },
+    {
+      "seed": 37136280,
+      "checks": {
+        "coverage": true,
+        "naturalRounds": true,
+        "fixture": true,
+        "primaryExact": true,
+        "controlsExactOrDirectlyProvenRepelled": true,
+        "missingControlsOnlyAtRoundZero": true,
+        "positionsExact": true,
+        "roundClockExact": true,
+        "bulletsExactOrProvenOfffield": true,
+        "secondarySameRoundRecovery": true,
+        "boundaryAndFinalRngExact": true,
+        "build": true,
+        "noBrowserFailure": true,
+        "observer": true,
+        "originalExe": true,
+        "driver": true,
+        "fixtureHash": true,
+        "nativeTraceHash": true
+      },
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r698-20261201\\th19-web-iXNmeC\\report.json",
+      "secondaryWindows": [
+        [
+          16557,
+          16557
+        ],
+        [
+          17678,
+          17680
+        ],
+        [
+          17682,
+          17687
+        ],
+        [
+          19141,
+          19146
+        ],
+        [
+          27139,
+          27139
+        ],
+        [
+          27157,
+          27157
+        ],
+        [
+          27164,
+          27178
+        ],
+        [
+          35772,
+          35777
+        ]
+      ],
+      "roundChanges": [
+        19455
+      ]
+    },
+    {
+      "seed": 413005818,
+      "checks": {
+        "coverage": true,
+        "naturalRounds": true,
+        "fixture": true,
+        "primaryExact": true,
+        "controlsExactOrDirectlyProvenRepelled": true,
+        "missingControlsOnlyAtRoundZero": true,
+        "positionsExact": true,
+        "roundClockExact": true,
+        "bulletsExactOrProvenOfffield": true,
+        "secondarySameRoundRecovery": true,
+        "boundaryAndFinalRngExact": true,
+        "build": true,
+        "noBrowserFailure": true,
+        "observer": true,
+        "originalExe": true,
+        "driver": true,
+        "fixtureHash": true,
+        "nativeTraceHash": true
+      },
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r697-20261201\\th19-web-MkILJA\\report.json",
+      "secondaryWindows": [
+        [
+          5623,
+          5623
+        ],
+        [
+          11833,
+          11833
+        ],
+        [
+          30780,
+          30780
+        ],
+        [
+          30971,
+          30977
+        ]
+      ],
+      "roundChanges": [
+        31286
+      ]
+    },
+    {
+      "seed": 446505013,
+      "checks": {
+        "coverage": true,
+        "naturalRounds": true,
+        "fixture": true,
+        "primaryExact": true,
+        "controlsExactOrDirectlyProvenRepelled": true,
+        "missingControlsOnlyAtRoundZero": true,
+        "positionsExact": true,
+        "roundClockExact": true,
+        "bulletsExactOrProvenOfffield": true,
+        "secondarySameRoundRecovery": true,
+        "boundaryAndFinalRngExact": true,
+        "build": true,
+        "noBrowserFailure": true,
+        "observer": true,
+        "originalExe": true,
+        "driver": true,
+        "fixtureHash": true,
+        "nativeTraceHash": true
+      },
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-all-thirtyone-r699-regression-20261203\\th19-web-PWSOFj\\report.json",
+      "secondaryWindows": [
+        [
+          9764,
+          9764
+        ],
+        [
+          19874,
+          19876
+        ],
+        [
+          19878,
+          19879
+        ],
+        [
+          19883,
+          19885
+        ],
+        [
+          19887,
+          19922
+        ],
+        [
+          19925,
+          19951
+        ],
+        [
+          19953,
+          19954
+        ],
+        [
+          19958,
+          19962
+        ],
+        [
+          19964,
+          19967
+        ],
+        [
+          19970,
+          19988
+        ],
+        [
+          19990,
+          19995
+        ],
+        [
+          19997,
+          20006
+        ]
+      ],
+      "roundChanges": [
+        31451
+      ]
+    },
+    {
+      "seed": 1839499344,
+      "checks": {
+        "coverage": true,
+        "naturalRounds": true,
+        "fixture": true,
+        "primaryExact": true,
+        "controlsExactOrDirectlyProvenRepelled": true,
+        "missingControlsOnlyAtRoundZero": true,
+        "positionsExact": true,
+        "roundClockExact": true,
+        "bulletsExactOrProvenOfffield": true,
+        "secondarySameRoundRecovery": true,
+        "boundaryAndFinalRngExact": true,
+        "build": true,
+        "noBrowserFailure": true,
+        "observer": true,
+        "originalExe": true,
+        "driver": true,
+        "fixtureHash": true,
+        "nativeTraceHash": true
+      },
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r696-20261201\\th19-web-hzBDfH\\report.json",
+      "secondaryWindows": [
+        [
+          15849,
+          15849
+        ],
+        [
+          17142,
+          17156
+        ],
+        [
+          23480,
+          23480
+        ],
+        [
+          23485,
+          23485
+        ],
+        [
+          28340,
+          28340
+        ],
+        [
+          28343,
+          28345
+        ]
+      ],
+      "roundChanges": [
+        29625
+      ]
+    }
+  ],
+  "visualProof": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-orin-parity-20261202\\r702-current-visual-prefix-proof.json",
+  "scope": "All31 current-build original-reference gameplay regression and mandatory visuals. FreshB7 first attempt is separate and remains required."
+}

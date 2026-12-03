@@ -1,0 +1,9 @@
+{
+  "sourceSha256": "6d318f5e1723542ef029fc1a1e2e82ccae56c8c6727abc9f9e41d1903f03d31f",
+  "observerSha256": "4122a9267da80797581e989732a52ad419df6bb153106d583019bbc755bbd445",
+  "hookAddress": "0x401960",
+  "originalInstructions": "push ebp; mov ebp,esp; sub esp,0x24",
+  "addedGameStateWrites": false,
+  "registerPreservation": "pushfd/pushad; fxsave/fxrstor",
+  "baselineAudit": "r365/baseline-state-and-bullets-audit.json;16895 common frames all exact"
+}

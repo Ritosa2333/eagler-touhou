@@ -1,0 +1,32 @@
+--- D:\Codex\2026-11-10\https-github-com-ritosa2333-eagler-touhou\work\eagler-touhou-marisa\ports\th19\web\cpp\game\GameWorld.cpp
++++ D:\Codex\2026-11-10\https-github-com-ritosa2333-eagler-touhou\work\eagler-touhou-marisa\ports\th19\web\cpp\game\GameWorld.cpp
+@@ -1823,6 +1823,20 @@
+         enemy.attack_entry=Enemy::AttackEntry::None;
+         enemy.arrival_motion=Enemy::ArrivalMotion::HoldScriptUpdated;
+         step_enemy_script(enemy);
++        // A deferred Orin arrival leaving Aura completes its guarded motion
++        // before CPU perception. Preserve the separate absolute position:
++        // the combined contact coordinate has already undergone another grid round.
++        if(enemy.extra_birth_displacement_deferred&&!insideArrivalAura&&
++           !(enemy.status_flags&0x80000u)){
++            enemy.previous_x=enemy.x;enemy.previous_y=enemy.y;
++            const float vx=float(std::cos(double(enemy.angle))*double(enemy.speed));
++            const float vy=float(std::sin(double(enemy.angle))*double(enemy.speed));
++            enemy.set_absolute_position(snapEnemyCoordinate(enemy.absolute_x()+vx),
++                                        snapEnemyCoordinate(enemy.absolute_y()+vy));
++            enemy.combined_dx=enemy.x-enemy.previous_x;
++            enemy.combined_dy=enemy.y-enemy.previous_y;
++            enemy.extra_birth_displacement_deferred=false;
++        }
+     }
+ }
+ void GameWorld::tick_spirit_meter(){
+@@ -2353,7 +2367,7 @@
+                     arrival.previous_x=arrival.x;arrival.previous_y=arrival.y;
+                     const float vx=float(std::cos(double(arrival.angle))*double(arrival.speed));
+                     const float vy=float(std::sin(double(arrival.angle))*double(arrival.speed));
+-                    arrival.set_absolute_position(snapEnemyCoordinate(arrival.x+vx),snapEnemyCoordinate(arrival.y+vy));
++                    arrival.set_absolute_position(snapEnemyCoordinate(arrival.absolute_x()+vx),snapEnemyCoordinate(arrival.absolute_y()+vy));
+                     arrival.combined_dx=arrival.x-arrival.previous_x;
+                     arrival.combined_dy=arrival.y-arrival.previous_y;
+                 }

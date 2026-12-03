@@ -1,0 +1,34 @@
+0050c540 push      ecx
+0050c541 push      esi
+0050c542 mov       esi, ecx
+0050c544 push      edi
+0050c545 movss     xmm2, dword ptr [esi + 0xd8]
+0050c54d lea       ecx, [esi + 0x48]
+0050c550 movss     xmm1, dword ptr [esi + 0x94]
+0050c558 addss     xmm2, dword ptr [esi + 0x90]
+0050c560 movss     xmm0, dword ptr [esi + 0xe0]
+0050c568 addss     xmm1, dword ptr [esi + 0xdc]
+0050c570 addss     xmm0, dword ptr [esi + 0x98]
+0050c578 subss     xmm2, dword ptr [esi + 0x48]
+0050c57d subss     xmm1, dword ptr [esi + 0x4c]
+0050c582 subss     xmm0, dword ptr [esi + 0x50]
+0050c587 movss     dword ptr [esi + 0x80], xmm2
+0050c58f movss     dword ptr [esi + 0x84], xmm1
+0050c597 movss     dword ptr [esi + 0x88], xmm0
+0050c59f call      0x4d4a00
+0050c5a4 test      byte ptr [esi + 0x5170], 2
+0050c5ab je        0x50c6bd
+0050c5b1 movss     xmm1, dword ptr [esi + 0x4ffc]
+0050c5b9 movss     xmm3, dword ptr [0x5aa280]
+0050c5c1 divss     xmm1, xmm3
+0050c5c5 movss     xmm0, dword ptr [esi + 0x4ff4]
+0050c5cd subss     xmm0, xmm1
+0050c5d1 comiss    xmm0, dword ptr [esi + 0x48]
+0050c5d5 jbe       0x50c5f1
+0050c5d7 movss     xmm1, dword ptr [esi + 0x4ffc]
+0050c5df divss     xmm1, xmm3
+0050c5e3 movss     xmm0, dword ptr [esi + 0x4ff4]
+0050c5eb subss     xmm0, xmm1
+0050c5ef jmp       0x50c623
+0050c5f1 movss     xmm0, dword ptr [esi + 0x4ffc]
+0050c5f9 divss     xmm0, xmm3

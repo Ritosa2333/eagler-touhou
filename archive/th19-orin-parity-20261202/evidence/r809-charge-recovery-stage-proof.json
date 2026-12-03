@@ -1,0 +1,17 @@
+{
+  "nativeInstruction": "0x4e7a1a cmp [player+0x10],1; jne 0x4e861d",
+  "nativeChargeTimer": {
+    "20660": -6,
+    "20661": -5,
+    "20665": -1,
+    "20666": 0
+  },
+  "webBefore": {
+    "20660": 4,
+    "20664": 0,
+    "20665": "unblocked"
+  },
+  "cause": "Charge callback used pre-SHT recovery permission one tick too early; ordinary SHT retains canUseWeapons recovery permission.",
+  "scope": "All VS characters; no seed or frame branch",
+  "validationPending": true
+}

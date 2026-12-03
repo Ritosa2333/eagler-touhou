@@ -1,0 +1,52 @@
+{
+  "retiredDiagnosticNative": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-b8-fifth-native-r822-20261203\\attempt-1\\native\\present-w1nphv9r",
+  "bindingProof": {
+    "throughCumulativeFrame": 33700,
+    "wantedPositiveKeys": 33699,
+    "sharedPositiveKeys": 33699,
+    "checks": {
+      "allWantedShared": true,
+      "allStreamsExact": false,
+      "identityExact": true
+    },
+    "identity": {
+      "observerSha256": true,
+      "originalExecutableSha256": true,
+      "cpuDriverSha256": true,
+      "replayFixtureSha256": true
+    },
+    "differenceCounts": {
+      "primaryRng": 11809,
+      "secondaryRng": 11784,
+      "cpu": 11733,
+      "position": 11742,
+      "bullets": 11577
+    },
+    "firstDifferences": {
+      "primaryRng": [
+        1,
+        85
+      ],
+      "secondaryRng": [
+        1,
+        111
+      ],
+      "cpu": [
+        1,
+        142
+      ],
+      "position": [
+        1,
+        156
+      ],
+      "bullets": [
+        1,
+        321
+      ]
+    },
+    "scope": "Native-to-native bounded by canonical report original round/local-frame mapping, including round transitions; no game state injection."
+  },
+  "usableForCanonicalLateWindow": false,
+  "cause": "Natural async round2 wave copy1998958529 versus863599867; positive round state diverges at local85. No wave or state overwrite.",
+  "retry": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-tools-20261201\\collect-r824-bound-late-native-retry.py"
+}

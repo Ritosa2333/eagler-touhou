@@ -1,0 +1,7 @@
+{
+  "baseSourceSha256": "03b039cdf5d4894a59e27eec41d57f9b8fd939384939a45046dc7a93e2a8a829",
+  "sourceSha256": "e97fe39ed98587610f5a42ee5238230b355a41953ebcebd5366e6c9f73be6ff8",
+  "observerSha256": "dbf3f81fa7842e84f84ef29a59f42a0b4be95d1f1bb57489e8e64f8dfab818fc",
+  "addedGameStateWrites": false,
+  "change": "Read-only player state/angle/position logging in existing CPU observer at16795..16805; baseline state and enemy-bullet audit mandatory."
+}

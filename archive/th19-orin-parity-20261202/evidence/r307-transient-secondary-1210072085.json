@@ -1,0 +1,41 @@
+{
+  "seed": 1210072085,
+  "wasmSha256": "38e605ecb6d0c7cbcf4eded07b9ae735d5f2480597ffd404398121c239b5fd44",
+  "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-six-r307-regression-20261202\\th19-web-XJ1i8M\\report.json",
+  "checks": {
+    "completeCoverage": true,
+    "primaryExact": true,
+    "controlsExact": true,
+    "positionsExact": true,
+    "roundClockExact": true,
+    "bulletsWithinToleranceThroughout": true,
+    "eachWindowRecoversWithinSameRound": true,
+    "roundBoundaryAndPreviousRngExact": true,
+    "finalRngExact": true,
+    "noBrowserErrors": true,
+    "buildIdentity": true
+  },
+  "windows": [
+    [
+      16256,
+      16257
+    ],
+    [
+      16259,
+      16262
+    ],
+    [
+      19320,
+      19320
+    ],
+    [
+      31686,
+      31686
+    ]
+  ],
+  "roundChanges": [
+    16571
+  ],
+  "acceptedAsNonSubstantive": true,
+  "scope": "Only transient secondary-animation RNG differences; full gameplay and boundary random state verified; strict results retained. No state or wave replacement."
+}

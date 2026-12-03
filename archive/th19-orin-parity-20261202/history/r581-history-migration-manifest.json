@@ -1,0 +1,16 @@
+[
+  {
+    "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-orin-parity-20261202\\README.md",
+    "original": "readme-before-r581-20261203.original.txt",
+    "originalSha256": "8858ab28c3634c938799bf5634573e5ecc93ee2b1ea5f940833ad46cb5ab7f0d",
+    "relocatedMarkdown": "readme-before-r581-20261203.md",
+    "relocatedSha256": "28efb12f2f3c75915f0e1293c2058a7e159931d8bfa16d2eea6673d95b1fba6e"
+  },
+  {
+    "source": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\ports\\th19\\docs\\PARITY_HANDOFF.md",
+    "original": "handoff-before-r581-20261203.original.txt",
+    "originalSha256": "a7bb877a3d012858f4e026f3345b50b6575551ddbf75df9694f409d475dd97ca",
+    "relocatedMarkdown": "handoff-before-r581-20261203.md",
+    "relocatedSha256": "07d0d0dc601661957f1080c536362b4ffe38d7e320d57d87e19928d5d5be10f4"
+  }
+]

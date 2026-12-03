@@ -252,6 +252,11 @@ struct Enemy {
     std::string death_callback; // ECL550, outer Enemy+0x6818 (one-shot).
     bool death_pending=false;
     int clear_retirement_frame=-1; // ECL525 hosts remain in the list until its next visit.
+    float boss_youki_radius=0; // ECL621, native EnemyInf+55d4.
+    u32 boss_youki_color=0;
+    int boss_youki_clock=0;
+    float boss_youki_phase_x=0,boss_youki_phase_y=0;
+    float boss_youki_draw_phase_x=0,boss_youki_draw_phase_y=0;
     BossPhaseTriggers phases;std::string pending_phase;
     int boss_slot=0; // EnemyInf +0x5180; valid while status_flags bit 0x80 is set.
     i32 age=0;
@@ -274,6 +279,8 @@ struct Enemy {
     bool arrival_slow_motion=false,arrival_aura_registered=false;
     u8 spawn_hold=0;
     bool extra_birth_motion=false;
+    bool extra_credit_birth=false; // Automatic EX keeps the prior area publication during registration.
+    bool extra_birth_displacement_deferred=false;
     bool hold_after_birth_update=false;
     bool extra_birth_graze_visited=false;
     enum class AttackEntry : u8 { None, StepScript, RetireController };
@@ -467,7 +474,7 @@ public:
     bool damage_enemy(Enemy& enemy,int damage,bool forced,u32 damage_frame);
     bool dispatch_enemy_death(Enemy& enemy,bool opponent_animation_queue=false,bool emit_death_effect=true);
     void launch_animal_spirit(const Enemy& enemy);
-    void finish_enemy_deaths();
+    void finish_enemy_deaths(u32 only_id=0);
     void finish_hit_feedback(u32 native_mode_flags=0);
     void advance_enemy_protection(Enemy& enemy);
     int cancel_bullets_circle(float x,float y,float radius,int limit=99999,bool respect_lock=true,bool preserve_new_counters=false);
@@ -509,6 +516,7 @@ public:
     int grazed_bullets=0;
     const std::unordered_map<i32,AnmScriptLoc>* enemy_scripts=nullptr;
     const std::unordered_map<i32,AnmScriptLoc>* (*resolve_animation_scripts)(const std::string&)=nullptr;
+    void (*publish_enemy_constructor_bounds)(Enemy&,const AnmVm&,const std::string&)=nullptr;
     std::unordered_map<u64,AnmVm> initialized_enemy_animations;
     std::vector<GrazeParticle> graze_particles;
     int purify_orin(float x,float y,float radius);
@@ -546,7 +554,7 @@ public:
         const std::function<int(Enemy&)>& collect_shot_damage={},bool defer_new_lasers=false);
     void finish_new_lasers();
     void tick_spirit_meter();
-    void advance_guarded_enemy_scripts(bool first_async_only=false);
+    void advance_guarded_enemy_scripts(bool first_async_only=false,const ChargeRegion* visit_region=nullptr);
     void advance_discharge_scripts(bool birth_only=false);
     void prepare_sanae_extra_arrivals(float x,float y,float radius,bool result_phase=false);
     void resolve_marisa_extra_arrivals(u32 newer_than=0,bool result_phase=false,GameWorld* sender=nullptr,const std::function<bool(Enemy&)>& birth_clear={},const ChargeRegion* birth_region=nullptr);
@@ -554,11 +562,11 @@ public:
     void register_marisa_extra_arrival(const std::string& sub,float x,float y,int life,
                                        const std::vector<const EclProgram*>& source);
 
-    std::function<void(const Enemy&,float,float)> visit_enemy_contact;
+    std::function<int(const Enemy&,float,float)> visit_enemy_contact;
     bool enemy_graze_enabled=false;
     float enemy_graze_radius=3.f;
-    void tick_enemy_graze(const Enemy& enemy,float px,float py,float radius);
-    void tick_enemy_graze(const Enemy& enemy,float px,float py,float radius,float contact_x,float contact_y);
+    int tick_enemy_graze(const Enemy& enemy,float px,float py,float radius);
+    int tick_enemy_graze(const Enemy& enemy,float px,float py,float radius,float contact_x,float contact_y);
 private:
     enum class LaserPass { BeforeCpu, Remaining, NewStraight };
     void advance_lasers(LaserPass pass,int motion_frame);

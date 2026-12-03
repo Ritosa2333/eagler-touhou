@@ -1,0 +1,16 @@
+{
+  "scope": "Dashboard consumes audited substantiveCpuDifference while strictPass still reads original cpuDifference. No game or frozen parity tool changed.",
+  "beforeSha256": "c6b504db4d2f5e7630406cadad612f2c8a2fdb28085968772e1de02e4ec80cf7",
+  "afterSha256": "641d62f12e55a6ca0653bd22ed053ef4630f0d306491ba961af97ece6dac6dc9",
+  "passed": 26,
+  "strictPassed": 0,
+  "seed2005309001": {
+    "mainMechanismPass": true,
+    "strictPass": false,
+    "seed": 2005309001,
+    "secondary": 1563630783,
+    "aligned": 36000,
+    "sampled": 36000,
+    "status": "36000帧玩法PASS；击退输入差异已审计，严格原始记录保留"
+  }
+}

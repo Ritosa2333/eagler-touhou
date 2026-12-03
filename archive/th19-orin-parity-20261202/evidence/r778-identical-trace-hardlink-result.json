@@ -1,0 +1,12 @@
+{
+  "root": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou",
+  "candidateInventory": "r776-identical-trace-candidate-inventory.json",
+  "actions": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-orin-parity-20261202\\evidence\\r777-identical-trace-hardlink-actions.jsonl",
+  "filesHashed": 506,
+  "identicalFilesHardlinked": 337,
+  "originalPathsAndCompleteBytesPreserved": true,
+  "compressionOrArchive": false,
+  "beforeFreeBytes": 4414394368,
+  "afterFreeBytes": 49617936384,
+  "netFreedBytes": 45203542016
+}

@@ -8,6 +8,18 @@ struct SpiritRequest {
 };
 // 0x51d200 initializes 40; 0x51afe0 raises the limit at these frame counts.
 inline int spiritCapacity(int frame){return frame<3600?40:frame<7200?60:frame<10800?80:999;}
+// 0x51b35b checks +14 before the update increment; 0x51aed2
+// increments that same timer in the draw callback, including warning freezes.
+struct SpiritCapacityClock {
+    int clock=0,limit=40;
+    void update(){
+        if(clock==3600)limit=60;
+        else if(clock==7200)limit=80;
+        else if(clock==10800)limit=999;
+        ++clock;
+    }
+    void present(){++clock;}
+};
 struct SpiritTransit {
     SpiritRequest request;
     float targetX=0,targetY=0;

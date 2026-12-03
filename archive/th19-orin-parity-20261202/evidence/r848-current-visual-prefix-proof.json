@@ -1,0 +1,56 @@
+{
+  "wasmSha256": "f61efdacc4e50dab0438fcc2c52e981491aeb9fb82be417ba338d670325445cf",
+  "result": {
+    "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-gauge-text-r186-20261202\\native\\present-sg_qy0lh",
+    "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r841-20261201\\th19-web-arMGEq",
+    "primary": null,
+    "secondary": null,
+    "cpu": null,
+    "position": null,
+    "through": 8578
+  },
+  "rollback": {
+    "frames": [
+      8557,
+      8558
+    ],
+    "differences": [],
+    "image": true
+  },
+  "bulletAudit": {
+    "framesCompared": 8578,
+    "strictDifferentFrames": 0,
+    "overToleranceFrames": 0,
+    "firstOverTolerance": null,
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 0.0,
+    "overToleranceFrameNumbers": []
+  },
+  "screenshots": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\orin-r847-current-gauge-youki-20261203",
+  "frames": [
+    3444,
+    5853,
+    8562,
+    8568
+  ],
+  "originalVisualContract": "evidence/r186-explicit-visual-validation.json",
+  "unchangedVisualCoreHashes": {
+    "AnmGeometry.hpp": true,
+    "AnmResource.cpp": true,
+    "AnmResource.hpp": true,
+    "AnmVm.cpp": true,
+    "AnmVm.hpp": true,
+    "GraphicsDevice.cpp": true,
+    "GraphicsDevice.hpp": true
+  },
+  "visualInspectionPending": false,
+  "visualRequirementsValidated": true,
+  "allFourActuallyViewed": true,
+  "imageHashes": {
+    "frame-3444.png": "67428f4fcbf9e3f2e0f4d39b478b0e120432ba4fc2f110c5fceff771502260e5",
+    "frame-5853.png": "e9d8e91f50ecb05efd797e30f3ef7cfb249aea7ddc9d7afff4c5b514ddfdd649",
+    "frame-8562.png": "82fa9f14f95b91e9873a8e80a71fb2d227dbf2bdd0fa16c4238a4435264c77ab",
+    "frame-8568.png": "93fbb0f971d77eacff74d55e9625966458431ae5fde4e34c9fd9e58285c0cbd9"
+  },
+  "scope": "Current f61e build; original gauge and youki component/numeric timing contract, strict8578 prefix and real state/full-image rollback; no whole-scene pixel equality claim."
+}

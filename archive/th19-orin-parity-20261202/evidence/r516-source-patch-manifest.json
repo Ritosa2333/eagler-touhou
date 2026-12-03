@@ -1,0 +1,7 @@
+{
+  "baseCommit": "465b03231128992ed3e2517d8185494519f9f966",
+  "wasmSha256": "7ac506d2c5a00775d472992c44bbe5d40a5af78ba0bad7eb5ea321ac067d230c",
+  "patch": "r516-7ac5-source-vs-seiran.patch",
+  "patchSha256": "ba536a2e297a1c92301ece1a779f73e2868d16b448e3cfc6f4f47719d661b5f7",
+  "scope": "Current7ac5 gameplay and harness diff; no Git push performed."
+}

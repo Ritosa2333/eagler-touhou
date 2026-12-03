@@ -1,0 +1,22 @@
+{
+  "status": "hypothesis-pending-candidate-test",
+  "build": "b833f73f8a788fe80392e9057ffa2b99085cbfb15728a1bea9f13197497f1bcc",
+  "seed": 1210072085,
+  "firstPrimaryDifference": 1760,
+  "firstCpuPositionDifference": 1835,
+  "nativeObject": 224,
+  "webObject": 326,
+  "nativePosition1759": [
+    -55.5099983215332,
+    88.29000091552734
+  ],
+  "webPosition1760": [
+    -55.5099983,
+    86.7699966
+  ],
+  "webGuardConversionCaptureFrame": 1759,
+  "webGuardCircleRadius": 255.48999,
+  "nativeReferenceProof": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-tools-20261201\\r483-native-baseline-proof.json",
+  "candidate": "Preserve current established C2 for newborn registration; restore world-published region for later guarded visits. Must retest both 1760 regression and 7819 original repair.",
+  "constraint": "Do not edit frozen batch source until all21 terminal; keep raw results."
+}

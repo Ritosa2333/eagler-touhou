@@ -1,0 +1,16 @@
+--- D:\Codex\2026-11-10\https-github-com-ritosa2333-eagler-touhou\work\eagler-touhou-marisa\ports\th19\web\cpp\game\GameWorld.cpp
++++ D:\Codex\2026-11-10\https-github-com-ritosa2333-eagler-touhou\work\eagler-touhou-marisa\ports\th19\web\cpp\game\GameWorld.cpp
+@@ -2056,7 +2056,13 @@
+                 // AuraInf recognizes this birth visit before displacement.
+                 actor.previous_x=actor.x;actor.previous_y=actor.y;
+                 actor.extra_birth_motion=true;
++                // Native contact samples the combined grid coordinate while
++                // the motion record retains its separately rounded absolute origin.
++                const float contactOriginX=actor.x,contactOriginY=actor.y;
++                actor.x=snapEnemyCoordinate(actor.x);
++                actor.y=snapEnemyCoordinate(actor.y);
+                 const bool pendingBirthContact=visit_birth_contact(actor)!=0;
++                actor.x=contactOriginX;actor.y=contactOriginY;
+                 // A successful pending hit stops AuraInf on the constructor
+                 // callback. A shield deflection returns zero and retains its
+                 // already-registered half-rate birth visit.

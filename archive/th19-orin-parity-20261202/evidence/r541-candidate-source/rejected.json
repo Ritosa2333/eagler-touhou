@@ -1,0 +1,7 @@
+{
+  "accepted": false,
+  "thirdSeedFirstSecondaryDifference": 1152,
+  "fifthSeedFirstSecondaryDifference": 976,
+  "sourceChangesReverted": true,
+  "reason": "Broad body prepass changes previously aligned ANM order; r545 tests restricted detached-tail queue correction instead."
+}

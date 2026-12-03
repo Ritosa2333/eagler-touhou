@@ -1,0 +1,8 @@
+{
+  "nativeId": 66615,
+  "webId": 10037,
+  "frame": 8015,
+  "evidence": "native 50909d checks vtable24 predicate 41cba0 (+a0 C2 active); 41ca9e queries retained rectangle after circle miss",
+  "diagnosticWeb": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r201-20261201\\th19-web-Y2fsM0",
+  "status": "r202 candidate building; not validated"
+}

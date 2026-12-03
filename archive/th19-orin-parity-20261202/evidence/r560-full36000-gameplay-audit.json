@@ -1,0 +1,71 @@
+{
+  "seed": 611970998,
+  "wasmSha256": "d7d9c04f71daca4b5734c3e4fc8b5c366b95e822c3735a2e4027d8685b31ae8e",
+  "accepted": true,
+  "checks": {
+    "completeCoverage": true,
+    "primaryExact": true,
+    "cpuExact": true,
+    "positionExact": true,
+    "roundClockExact": true,
+    "bulletsExactOrWithinTolerance": true,
+    "eachSecondaryWindowRecoversInSameRound": true,
+    "boundaryAndPreviousBothRngExact": true,
+    "finalBothRngExact": true,
+    "noBrowserErrors": true,
+    "buildFrozen": true,
+    "nativeTraceExact": true,
+    "observerExact": true
+  },
+  "secondaryWindows": [
+    [
+      16426,
+      16428
+    ],
+    [
+      16431,
+      16433
+    ],
+    [
+      16436,
+      16440
+    ],
+    [
+      16442,
+      16453
+    ],
+    [
+      16455,
+      16455
+    ]
+  ],
+  "roundChanges": [
+    18642
+  ],
+  "bulletAudit": {
+    "framesCompared": 35999,
+    "strictDifferentFrames": 0,
+    "overToleranceFrames": 0,
+    "firstOverTolerance": null,
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 0.0,
+    "overToleranceFrameNumbers": []
+  },
+  "result": {
+    "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261202-b5\\native-611970998\\present-topp2xr6",
+    "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r560-20261201\\th19-web-G9cgUg",
+    "primary": null,
+    "secondary": {
+      "frame": 16426,
+      "web": 1409881544,
+      "original": 1548151564
+    },
+    "cpu": null,
+    "position": null,
+    "through": 36000
+  },
+  "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r560-20261201\\th19-web-G9cgUg\\report.json",
+  "regressionOnly": true,
+  "freshFiveFirstAttempt": false,
+  "scope": "Natural rounds, no state overwrite; raw strict report retained. Secondary differences accepted only with complete gameplay and boundary/final RNG equality."
+}

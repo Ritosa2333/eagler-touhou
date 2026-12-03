@@ -1,0 +1,16 @@
+{
+  "checks": {
+    "currentBatchFreshFirstAttempt": true,
+    "noProductOrHarnessChange": true,
+    "fiveCompleted": true,
+    "strictCountCurrent": true,
+    "reviewedCountCurrent": true
+  },
+  "actualFlags": {
+    "oneShotFreshBatch": true,
+    "sourceChangeDuringBatch": false,
+    "strictPassCount": 0,
+    "reviewedMinorCount": 5,
+    "passedSeeds": 5
+  }
+}

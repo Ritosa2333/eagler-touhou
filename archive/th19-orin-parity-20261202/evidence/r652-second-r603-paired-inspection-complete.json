@@ -1,0 +1,29 @@
+{
+  "wasmSha256": "16a8f3d304d709e62aeeb489dbc5762fc445e34440636421ab46a4485a77190a",
+  "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r602-20261201\\th19-web-Ol1LF7",
+  "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-b6-seed37136280-before-r587-20261203\\attempt-1\\native\\present-1pkmo9g5",
+  "pairs": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\orin-b6-second-r602-after-20261203\\pairs.json",
+  "targetPrefixAccepted": true,
+  "visualInspectionPending": false,
+  "frames": [
+    17577,
+    17578,
+    17579,
+    17580,
+    17581,
+    17608,
+    17610,
+    17666
+  ],
+  "actuallyInspectedFrames": [
+    17577,
+    17578,
+    17579,
+    17580,
+    17581,
+    17608,
+    17610,
+    17666
+  ],
+  "scope": "Eight historical16a8 after-pending-fix paired images actually inspected, including two inspected previously. Confirms frame labels and paired evidence, not final current-build aura/gauge component acceptance."
+}

@@ -1,0 +1,218 @@
+{
+  "recoveredAt": "2026-12-02T16:53:59.841846+00:00",
+  "reason": "Original runner session55267 exited with PermissionError WinError5 replacing status.json.tmp -> status.json. All26 real captures and validation records completed. No capture repeated, no source or frozen harness modified.",
+  "originalExitCode": 1,
+  "wasmSha256": "d7d9c04f71daca4b5734c3e4fc8b5c366b95e822c3735a2e4027d8685b31ae8e",
+  "sourceAndHarnessHashesExact": true,
+  "reports": [
+    {
+      "seed": 1210072085,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentysix-r562-regression-20261202\\th19-web-8sSQNH\\report.json",
+      "reportSha256": "d4e8c2ccc1e52264d3bc33aaf8492b8b1929b49559abfc95b7dc75d78d9e6156",
+      "bulletAuditSha256": "2e013e5aec2e850de9ddd81eb37ee38bbb849f80f34cae4697335c016774f8c6",
+      "strictPassed": false,
+      "coverage": 36000
+    },
+    {
+      "seed": 1810621166,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentysix-r562-regression-20261202\\th19-web-NFv9bq\\report.json",
+      "reportSha256": "b18f80209c67aed8b785112c93e84417d49d1b519ff59b288357bfdde8d6d9b9",
+      "bulletAuditSha256": "13b325f3601e2f8fab6b76716b865d8a5e438a29e1fc70d62c820e301ee530d5",
+      "strictPassed": false,
+      "coverage": 36000
+    },
+    {
+      "seed": 919452275,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentysix-r562-regression-20261202\\th19-web-nfX20g\\report.json",
+      "reportSha256": "9081213e492db2e81ca9fda34da661f1411c22f0fe325f52b50977fe531bf540",
+      "bulletAuditSha256": "98314ea8fe59189cce68975f0ba9c318c19247ae1a998c3bc23670652991b386",
+      "strictPassed": false,
+      "coverage": 36000
+    },
+    {
+      "seed": 3058262,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentysix-r562-regression-20261202\\th19-web-qrMeVv\\report.json",
+      "reportSha256": "155862ee28caf8bd502b5436f6bb96141792df15382174d9c4c093d2efe2f118",
+      "bulletAuditSha256": "13b325f3601e2f8fab6b76716b865d8a5e438a29e1fc70d62c820e301ee530d5",
+      "strictPassed": true,
+      "coverage": 36000
+    },
+    {
+      "seed": 2047386543,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentysix-r562-regression-20261202\\th19-web-cI3LU7\\report.json",
+      "reportSha256": "63c65f8b13baf3f9e463dedb8f55fe994a0f4daf41e1a5406d645de85994b87e",
+      "bulletAuditSha256": "2e013e5aec2e850de9ddd81eb37ee38bbb849f80f34cae4697335c016774f8c6",
+      "strictPassed": true,
+      "coverage": 36000
+    },
+    {
+      "seed": 1003612404,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentysix-r562-regression-20261202\\th19-web-TaiAnl\\report.json",
+      "reportSha256": "2beaa63ed8b60c3bd44ccd930e2dc629f9fc6df5939a92f185be64a533f3cffc",
+      "bulletAuditSha256": "2e013e5aec2e850de9ddd81eb37ee38bbb849f80f34cae4697335c016774f8c6",
+      "strictPassed": false,
+      "coverage": 36000
+    },
+    {
+      "seed": 598859749,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentysix-r562-regression-20261202\\th19-web-lBEWeS\\report.json",
+      "reportSha256": "83ef917d529158aa7134069273052d5e0c407bfceefbb0fbe8dc79f6231ef54d",
+      "bulletAuditSha256": "2e013e5aec2e850de9ddd81eb37ee38bbb849f80f34cae4697335c016774f8c6",
+      "strictPassed": false,
+      "coverage": 36000
+    },
+    {
+      "seed": 1126684886,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentysix-r562-regression-20261202\\th19-web-VA7rMf\\report.json",
+      "reportSha256": "2a04aa99073c397fa2107f846833fe17a95ecd21718b3a32b6c2d04fa2ca87d0",
+      "bulletAuditSha256": "99892bf90211621874a9b1e61457b32e63843a5240567bd1d8b4ea58cba565bb",
+      "strictPassed": false,
+      "coverage": 36000
+    },
+    {
+      "seed": 105246467,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentysix-r562-regression-20261202\\th19-web-DpL9ej\\report.json",
+      "reportSha256": "f8d874c8f3020716bcc36c19dbbf00bece9b2c6ce461f5ef0955cab5cb06b00d",
+      "bulletAuditSha256": "cd23ada03f200c9ac1047ee5e2180960c2fa68f95ad7e5692703989792c8ffe1",
+      "strictPassed": false,
+      "coverage": 36000
+    },
+    {
+      "seed": 1190668910,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentysix-r562-regression-20261202\\th19-web-6DHLs4\\report.json",
+      "reportSha256": "58754c218a6611fdd1e1987b74db930c839ad8071d283771c8f2ce20f7d4021d",
+      "bulletAuditSha256": "13b325f3601e2f8fab6b76716b865d8a5e438a29e1fc70d62c820e301ee530d5",
+      "strictPassed": false,
+      "coverage": 36000
+    },
+    {
+      "seed": 910417162,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentysix-r562-regression-20261202\\th19-web-Op67e4\\report.json",
+      "reportSha256": "94384e77e0330125347224f326184214fe993dbec76de3823f91b6cdacaa78ce",
+      "bulletAuditSha256": "13b325f3601e2f8fab6b76716b865d8a5e438a29e1fc70d62c820e301ee530d5",
+      "strictPassed": false,
+      "coverage": 36000
+    },
+    {
+      "seed": 180259427,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentysix-r562-regression-20261202\\th19-web-CPjL5E\\report.json",
+      "reportSha256": "74d554e7eae9c2aba4092733d52454fe5219e280ace0d25ecd7676043ac681f8",
+      "bulletAuditSha256": "2e013e5aec2e850de9ddd81eb37ee38bbb849f80f34cae4697335c016774f8c6",
+      "strictPassed": false,
+      "coverage": 36000
+    },
+    {
+      "seed": 971111434,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentysix-r562-regression-20261202\\th19-web-xdtbAh\\report.json",
+      "reportSha256": "821edbe8d09e757c08bea7d600bf4bb56ce30dc2dc6e322eb0497e9c96350c36",
+      "bulletAuditSha256": "0e990268bf056888a19ad5b68a567c05d84d32d4b8ba8bf41d4d5a7d663b2681",
+      "strictPassed": false,
+      "coverage": 36000
+    },
+    {
+      "seed": 1012100533,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentysix-r562-regression-20261202\\th19-web-2cpoQu\\report.json",
+      "reportSha256": "41287a0019c6dabcb36cf399d3cebefc0824a28479f82a3d2aa84aed045587ca",
+      "bulletAuditSha256": "2e013e5aec2e850de9ddd81eb37ee38bbb849f80f34cae4697335c016774f8c6",
+      "strictPassed": false,
+      "coverage": 36000
+    },
+    {
+      "seed": 2005309001,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentysix-r562-regression-20261202\\th19-web-xXZxqs\\report.json",
+      "reportSha256": "765248e52f2ffbd63a441594ce3444f8635d7217c0d5c9243a82a2d767f2c914",
+      "bulletAuditSha256": "2e013e5aec2e850de9ddd81eb37ee38bbb849f80f34cae4697335c016774f8c6",
+      "strictPassed": false,
+      "coverage": 36000
+    },
+    {
+      "seed": 210554101,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentysix-r562-regression-20261202\\th19-web-8jsMAI\\report.json",
+      "reportSha256": "050512bb3fd14707314b798b218ab5511bdadf03e482c321a4eaddb7e1cdfa42",
+      "bulletAuditSha256": "3514446e778c4cfa77741c20421c2c609bdbeb6bbc3e242dcc1d24bc0629792c",
+      "strictPassed": false,
+      "coverage": 36000
+    },
+    {
+      "seed": 610912247,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentysix-r562-regression-20261202\\th19-web-W6J0V8\\report.json",
+      "reportSha256": "4debc90b3a1833e78d415f9d73c56419aad29929658dbd37051c6f0da00dc556",
+      "bulletAuditSha256": "2e013e5aec2e850de9ddd81eb37ee38bbb849f80f34cae4697335c016774f8c6",
+      "strictPassed": false,
+      "coverage": 36000
+    },
+    {
+      "seed": 1119676548,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentysix-r562-regression-20261202\\th19-web-YyoW4H\\report.json",
+      "reportSha256": "a7017c527854d4375dc8ae4fa5c65336eb2481e719a594f9acd727e77aa435cd",
+      "bulletAuditSha256": "2e013e5aec2e850de9ddd81eb37ee38bbb849f80f34cae4697335c016774f8c6",
+      "strictPassed": true,
+      "coverage": 36000
+    },
+    {
+      "seed": 127366721,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentysix-r562-regression-20261202\\th19-web-IMnFd4\\report.json",
+      "reportSha256": "684e6aa50ace3e014e999bf1e6fc957341b81c48607c539b8131c4a89ed47056",
+      "bulletAuditSha256": "e25607fba2c74b31df0200fc8910eed7aaddf274b5224a6e8bffbee538a8e8bc",
+      "strictPassed": false,
+      "coverage": 36000
+    },
+    {
+      "seed": 688424899,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentysix-r562-regression-20261202\\th19-web-zPUrqq\\report.json",
+      "reportSha256": "f56efd2a8b830e8938fc228d61bdaa4d9497048a79e36c3fa8e8e3352a18c8ea",
+      "bulletAuditSha256": "891c101fc5708ce8cfcd790ddf1c78ac8fca8a5850908278029496f40f278540",
+      "strictPassed": false,
+      "coverage": 36000
+    },
+    {
+      "seed": 1806285576,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentysix-r562-regression-20261202\\th19-web-26jmWR\\report.json",
+      "reportSha256": "9602da18bce7b4d4ef03406277883fc681fb8b098d4e7334fb369f914e1dd7cf",
+      "bulletAuditSha256": "13b325f3601e2f8fab6b76716b865d8a5e438a29e1fc70d62c820e301ee530d5",
+      "strictPassed": false,
+      "coverage": 36000
+    },
+    {
+      "seed": 1851361863,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentysix-r562-regression-20261202\\th19-web-2rST27\\report.json",
+      "reportSha256": "df46ae1e38ba2b5430b0072d91473864739d405a08e7010b5adc2c8b4d97f217",
+      "bulletAuditSha256": "2e013e5aec2e850de9ddd81eb37ee38bbb849f80f34cae4697335c016774f8c6",
+      "strictPassed": false,
+      "coverage": 36000
+    },
+    {
+      "seed": 1907814783,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r561-20261201\\th19-web-Y2GoLC\\report.json",
+      "reportSha256": "4bf4125e757fc444b8cccc013ef63c23c40736ea67dad04a9e82ada722196bcc",
+      "bulletAuditSha256": "c5e3f2f86c4968ceccc4db397a058b02c3749566f8975bcdbc4d865a3c7cb9f3",
+      "strictPassed": false,
+      "coverage": 36000
+    },
+    {
+      "seed": 114202390,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r559-20261201\\th19-web-Bqot4k\\report.json",
+      "reportSha256": "acc19665e99a6cc42742d904bb9270ceb609ead8dde1b02aa96bdc9fa33a6a0a",
+      "bulletAuditSha256": "2e013e5aec2e850de9ddd81eb37ee38bbb849f80f34cae4697335c016774f8c6",
+      "strictPassed": true,
+      "coverage": 36000
+    },
+    {
+      "seed": 1132435227,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-old-twentysix-r562-regression-20261202\\th19-web-8rgBH4\\report.json",
+      "reportSha256": "dc1a088fa42ac3758136a3c53425fb67adb84b28319a8d75607eea372b51f305",
+      "bulletAuditSha256": "2e013e5aec2e850de9ddd81eb37ee38bbb849f80f34cae4697335c016774f8c6",
+      "strictPassed": false,
+      "coverage": 36000
+    },
+    {
+      "seed": 611970998,
+      "report": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r560-20261201\\th19-web-G9cgUg\\report.json",
+      "reportSha256": "f7eb3ef9aaaba71da6b52ed0ea1e936bcf41ab442a545280bca826789f07397a",
+      "bulletAuditSha256": "2e013e5aec2e850de9ddd81eb37ee38bbb849f80f34cae4697335c016774f8c6",
+      "strictPassed": false,
+      "coverage": 36000
+    }
+  ],
+  "policyAuditsPending": true
+}

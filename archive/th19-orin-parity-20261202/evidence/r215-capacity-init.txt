@@ -1,0 +1,59 @@
+51d200 push ebp
+51d201 mov ebp, esp
+51d203 push -1
+51d205 push 0x57764b
+51d20a mov eax, dword ptr fs:[0]
+51d210 push eax
+51d211 push ecx
+51d212 push ebx
+51d213 push esi
+51d214 push edi
+51d215 mov eax, dword ptr [0x5c3d80]
+51d21a xor eax, ebp
+51d21c push eax
+51d21d lea eax, [ebp - 0xc]
+51d220 mov dword ptr fs:[0], eax
+51d226 mov dword ptr [ebp - 0x10], 0x5a7220
+51d22d push 4
+51d22f push 0xcc
+51d234 lea ecx, [ebp - 0x10]
+51d237 mov dword ptr [ebp - 4], 0
+51d23e call 0x4d6b50
+51d243 mov edi, eax
+51d245 push 0
+51d247 mov dword ptr [edi + 4], 0
+51d24e lea ecx, [edi + 0x38]
+51d251 or dword ptr [edi + 4], 2
+51d255 mov dword ptr [edi + 8], 0
+51d25c mov dword ptr [edi + 0xc], 0
+51d263 mov dword ptr [edi], 0x5a85f8
+51d269 mov dword ptr [edi + 0x10], 0
+51d270 mov dword ptr [edi + 0x14], 0
+51d277 mov dword ptr [edi + 0x18], 0
+51d27e mov dword ptr [edi + 0x1c], 0
+51d285 mov dword ptr [edi + 0x20], 0
+51d28c mov dword ptr [edi + 0x24], 0
+51d293 mov dword ptr [edi + 0x28], 0
+51d29a mov dword ptr [edi + 0x2c], 0
+51d2a1 mov dword ptr [edi + 0x30], 0
+51d2a8 mov dword ptr [edi + 0x34], 0
+51d2af mov dword ptr [edi + 0x38], 0
+51d2b6 mov dword ptr [edi + 0x3c], 0
+51d2bd mov dword ptr [edi + 0x40], 0
+51d2c4 mov dword ptr [edi + 0x44], 0
+51d2cb call 0x40e330
+51d2d0 push 0
+51d2d2 lea ecx, [edi + 0x60]
+51d2d5 mov dword ptr [edi + 0x60], 0
+51d2dc mov dword ptr [edi + 0x64], 0
+51d2e3 mov dword ptr [edi + 0x68], 0
+51d2ea mov dword ptr [edi + 0x6c], 0
+51d2f1 call 0x40e330
+51d2f6 push 0
+51d2f8 lea ecx, [edi + 0x88]
+51d2fe mov dword ptr [edi + 0x88], 0
+51d308 mov dword ptr [edi + 0x8c], 0
+51d312 mov dword ptr [edi + 0x90], 0
+51d31c mov dword ptr [edi + 0x94], 0
+51d326 call 0x40e330
+51d32b xorps xmm0, xmm0

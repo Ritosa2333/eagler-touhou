@@ -1,0 +1,40 @@
+{
+  "wasmSha256": "d8338da66c134364865b862bd95648f931ec802f1df301cbdb053b74e72679bb",
+  "checks": {
+    "coverage": true,
+    "primary": true,
+    "cpu": true,
+    "position": true,
+    "secondary": true,
+    "enemyBullets": true,
+    "roundClock": true,
+    "realRollback": true,
+    "noBrowserErrors": true
+  },
+  "accepted": true,
+  "visualInspectionPending": false,
+  "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r815-20261201\\th19-web-IhWgMW",
+  "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-b8-fifth-native-r807-20261203\\attempt-1\\native\\present-rziy62xz",
+  "reportSha256": "e53256b12ec80c06683c81efe9b32762615e94afaeec7e73af27ec9860a20829",
+  "allEightActuallyViewed": true,
+  "actuallyViewedFrames": [
+    20654,
+    20655,
+    20656,
+    20665,
+    20666,
+    20667,
+    20668,
+    20731
+  ],
+  "imageHashes": {
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\orin-r820-b8-after-20261203\\frame-20654.png": "a4b6b72a045ccee639186299e080498de391180715775bcbbcfcef9f39c6fc78",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\orin-r820-b8-after-20261203\\frame-20655.png": "91f24f900f8c1547253a25977c9f55bb03df7e365ef81dd63ba9d0325bf1c969",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\orin-r820-b8-after-20261203\\frame-20656.png": "f122644f26450e4eaa75a89be9d16a8e12c655b12c8b12ff1df584d97b8e530d",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\orin-r820-b8-after-20261203\\frame-20665.png": "d461ebc304359e3dfc239de88a611da90cb509bfecaca64b22973b1f21c8c6e5",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\orin-r820-b8-after-20261203\\frame-20666.png": "f7998edc6cbc01c705f88a8d5e452da0fb60af38182185cf5b7c87d2b7424c4c",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\orin-r820-b8-after-20261203\\frame-20667.png": "3fb737e507735cfe4183d2c228c749a89d9c38f48a66a13f4d608fab88a2be50",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\orin-r820-b8-after-20261203\\frame-20668.png": "f544494eb8bd079bfffbdba6e1777065bea75677b8dd4d05027222a0ac5a369d",
+    "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\eagler-touhou-marisa\\archive\\th19-marisa-multiseed-20261112\\screenshots\\orin-r820-b8-after-20261203\\frame-20731.png": "4a526cd19154bd4f3fd2a51124d1f310b9c56a107126d3f82fa644690d20a358"
+  }
+}

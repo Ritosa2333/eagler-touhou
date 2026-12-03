@@ -1,0 +1,20 @@
+{
+  "basis": "r341-six-frame-bullet-observations.json",
+  "oldAuditorSha256": "a7863bfb2d011b5684d6a67cafb8f7a166453ae8174a557d4637b3720c7dfea6",
+  "newAuditorSha256": "f78a5881de99effdd361c0082a7dba3ea5f57d021f1417d7f3fb86c928707ab2",
+  "rangeChange": "Maximum observed contiguous off-field lifetime discrepancy 3 to 6 ticks; add full before/after observation range. No coordinate tolerance changes.",
+  "unchangedRequirements": [
+    "Full 36000 coverage",
+    "Primary RNG, controls, positions and round clock exact throughout",
+    "All enemy bullet differences individually accounted for",
+    "Only one extra small bullet on one side",
+    "All points outside playfield by at least64 units",
+    "Distance to own player exceeds128",
+    "Immediate before/after recovery",
+    "Secondary windows recover within same round",
+    "All round boundary and final RNG exact",
+    "Native trace SHA256 matches web report",
+    "Original strict results retained"
+  ],
+  "classificationPendingFullRegression": true
+}

@@ -1,0 +1,24 @@
+{
+  "candidate": "r525 then r528 then corrected constructor clock",
+  "oldBuild": "7ac506d2c5a00775d472992c44bbe5d40a5af78ba0bad7eb5ea321ac067d230c",
+  "first6225": {
+    "nativeEnemy": 66240,
+    "webEnemy": 6022,
+    "samePosition": [
+      127.41999816894531,
+      477.6400146484375
+    ],
+    "nativeConversion": "ExtraDisable",
+    "body": "pl07b.anm script19",
+    "nativeBoundsRead": "0x50a831",
+    "candidatePrefix": "orin-default-r525-20261201/results.json",
+    "prefixAllGameplayStreamsAndBulletExact": true,
+    "fullRun": "orin-default-r527-20261201/results.json",
+    "fullRunPassed": false
+  },
+  "clockCorrection": "Do not advance a newly preinitialized pl07b19 body twice in its construction frame; latest r534/r535 pending.",
+  "terminalGauge": "Suppress new ordinary gauge emitter when terminal opponent Dead timer >=30 rather than only ==30; current verification pending.",
+  "native12614Proof": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-tools-20261201\\r533-native-baseline-proof.json",
+  "freshFivePassClaimed": false,
+  "updatedAt": "2026-12-02T14:14:19.366958+00:00"
+}

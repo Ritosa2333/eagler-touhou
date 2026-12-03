@@ -1,0 +1,41 @@
+{
+  "seed": 413005818,
+  "wasmSha256": "3eceb1d468fc67426cf307697a71be287cb5b0708e9ecb696fe6a045a415b68b",
+  "through": 36000,
+  "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r697-20261201\\th19-web-MkILJA",
+  "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-fresh-native-20261202-b6\\native-413005818\\present-hbebrbx6",
+  "checks": {
+    "coverage": true,
+    "primary": true,
+    "cpu": true,
+    "position": true,
+    "roundClock": true,
+    "bullets": true,
+    "build": true,
+    "sourceUnchanged": true,
+    "noBrowserFailure": true,
+    "naturalRounds": true,
+    "secondarySameRoundRecovery": true,
+    "boundaryDualRngExact": true,
+    "finalDualRngExact": true
+  },
+  "targetAccepted": true,
+  "primary": null,
+  "secondary": {
+    "frame": 5623,
+    "web": 1659889556,
+    "original": 59068519
+  },
+  "cpu": null,
+  "position": null,
+  "bulletAudit": {
+    "framesCompared": 35999,
+    "strictDifferentFrames": 0,
+    "overToleranceFrames": 0,
+    "firstOverTolerance": null,
+    "tolerance": 0.021,
+    "maxCoordinateDelta": 0.0,
+    "overToleranceFrameNumbers": []
+  },
+  "scope": "Targeted regression only; remaining third/fifth B6 failures, current-build31 regression/visuals and entirely fresh five first-attempt passes still required."
+}

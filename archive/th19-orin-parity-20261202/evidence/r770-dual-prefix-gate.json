@@ -1,0 +1,61 @@
+{
+  "accepted": true,
+  "proofs": [
+    {
+      "revision": "r768",
+      "wasmSha256": "b546d925e22bfa02bf0f50754722907f466547f65cdfb81ec3915d2b2fedaccf",
+      "result": {
+        "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-b4-seed1810621166-first7820-r430-20261202\\native\\present-lu6t9pns",
+        "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r768-20261201\\th19-web-7hl4th",
+        "primary": null,
+        "secondary": null,
+        "cpu": null,
+        "position": null,
+        "through": 7850
+      },
+      "checks": {
+        "coverage": true,
+        "primary": true,
+        "secondary": true,
+        "cpu": true,
+        "position": true,
+        "roundClock": true,
+        "bullets": true,
+        "rollbackState": true,
+        "rollbackImage": true,
+        "sourceFrozen": true,
+        "naturalRounds": true
+      },
+      "targetAccepted": true,
+      "scope": "Dual left/right targeted prefix only; full36 regression and freshB8 still required."
+    },
+    {
+      "revision": "r769",
+      "wasmSha256": "b546d925e22bfa02bf0f50754722907f466547f65cdfb81ec3915d2b2fedaccf",
+      "result": {
+        "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-b7-fifth-native-r731-20261203\\attempt-1\\native\\present-7z_ujpvw",
+        "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-r769-20261201\\th19-web-syvJjO",
+        "primary": null,
+        "secondary": null,
+        "cpu": null,
+        "position": null,
+        "through": 20180
+      },
+      "checks": {
+        "coverage": true,
+        "primary": true,
+        "secondary": true,
+        "cpu": true,
+        "position": true,
+        "roundClock": true,
+        "bullets": true,
+        "rollbackState": true,
+        "rollbackImage": true,
+        "sourceFrozen": true,
+        "naturalRounds": true
+      },
+      "targetAccepted": true,
+      "scope": "Dual left/right targeted prefix only; full36 regression and freshB8 still required."
+    }
+  ]
+}

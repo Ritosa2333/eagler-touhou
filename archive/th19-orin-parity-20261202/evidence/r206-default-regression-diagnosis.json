@@ -1,0 +1,22 @@
+{
+  "candidate": "r204",
+  "accepted": false,
+  "defaultRegressionFrame": 12605,
+  "nativeEnemy": 67005,
+  "webEnemy": 14133,
+  "tailBirthFrame": 12567,
+  "playerMotion": [
+    46.25,
+    47.1484375
+  ],
+  "nativeTailAngle": -1.46607661,
+  "webTailAngle": -1.57079637,
+  "nativeTailDamage": 5,
+  "nativeEnemyHpAt12605": 5,
+  "webEnemyHpAt12605": 100,
+  "cause": "r204 incorrectly zeros tail direction during uncontrollable repel motion",
+  "refinement": "Use attempted direction only at field edge with zero actual horizontal displacement while controllable; retain actual repel displacement",
+  "native": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\work\\orin-default-first12605-r206-20261202\\native\\present-eqod8cjm",
+  "web": "D:\\Codex\\2026-11-10\\https-github-com-ritosa2333-eagler-touhou\\web-captures-orin-default-first12605-r206-20261202\\th19-web-ub8YBl",
+  "newCandidate": "r207 not yet validated"
+}
