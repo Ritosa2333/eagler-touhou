@@ -3494,7 +3494,29 @@
           ],
           "note": "多人版沿用同一 OGG 分片布局与启动前组装，兼容旧版整份音乐资源。"
         }
-      ]
+      ],
+      "watches": {
+        "stage-shake": {
+          "paths": [
+            "web/cpp/game/RunScene.cpp",
+            "tests/ui/stage_transition_lifecycle_test.cpp"
+          ],
+          "base": "b030d032c9c171e051c8eb0bfd9a42ca34b475ae",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "27b90990cbccde7b6a55c0d4a4f781934c90d70f",
+              "source": "b030d032c9c171e051c8eb0bfd9a42ca34b475ae",
+              "targetHead": "b030d032c9c171e051c8eb0bfd9a42ca34b475ae",
+              "paths": [
+                "ports/th13-mp/tests/ui/stage_transition_lifecycle_test.cpp",
+                "ports/th13-mp/web/cpp/game/RunScene.cpp"
+              ],
+              "note": "同步普通版换关震屏回调与双随机数流回归，保留多人快照和回滚实现。"
+            }
+          ]
+        }
+      }
     },
     "th17": {
       "normal": "ports/th17",
