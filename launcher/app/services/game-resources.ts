@@ -69,7 +69,7 @@ export async function ensureRequiredSharedResources(generation: InstalledPackage
   let missing = required.filter(path => !targets.has(path));
   if (!missing.length) return generation;
   if(acquisition.reuseSharedFonts) {
-    generation=await acquisition.reuseSharedFonts(generation,missing,signal);
+    generation=await acquisition.reuseSharedFonts(generation,missing,signal,generation.game==='th128');
     missing=missing.filter(path=>!generation!.descriptor.base.files.some(id=>generation!.descriptor.files[id].target===path && generation!.files[id]?.objectId));
     if(!missing.length)return generation;
   }
@@ -219,26 +219,27 @@ export async function ensureOggStartup({generation, productId, music, acquisitio
   const initial = completeSet ? declared : declared.slice(0, 2);
   if (initial.length === 0) return {generation, music: fallback};
   if (initial.every(id => !!generation.files[id]?.objectId)) return {generation, music};
-  const imported = acquisition.getOriginalMusicTask?.(generation.game);
-  if (imported?.getSnapshot().generation?.descriptor.revision === generation.descriptor.revision && initial.every(id=>!!imported.getSnapshot().generation?.descriptor.files[id])) {
-    const changed = () => onProgress?.(originalMusicProgress(imported.getSnapshot(), t));
-    const unsubscribe = imported.subscribe?.(changed);
-    try {changed(); return {generation: await imported.waitFor(initial, signal), music};}
-    catch (error) {checkPreparationAbort(signal); onWarning?.(t('music.initialOggFailed', {reason: preparationErrorText(error)})); return {generation, music: fallback};}
-    finally {unsubscribe?.();}
-  }
-  const metadata = acquisition.getMetadata(), gameVersion = descriptorGameVersion(generation.descriptor);
-  let publication: Awaited<ReturnType<typeof acquisition.getPublication>>;
-  try {publication = await acquisition.getPublication(gameVersion, signal);} catch {onWarning?.(t("music.initialOggIncomplete")); return {generation, music: fallback};}
-  const {catalog, catalogUrl} = publication;
-  const samePublication=catalog?.games[generation.game]?.revision===generation.descriptor.revision;
-  const hosted=!samePublication&&(await acquisition.readCurrent?.(generation.game,{gameVersion}))?.installation?.source==='local';
-  if (originalResourcesRequireImport(metadata.siteManifest, generation.game) || !samePublication&&!hosted) {
-    onWarning?.(t('music.initialOggIncomplete')); return {generation, music: fallback};
-  }
   const linked = linkAbortSignals(signal, downloadSignal);
   try {
     onMusicDownloadActivity?.(true);
+    checkPreparationAbort(linked.signal);
+    const imported = acquisition.getOriginalMusicTask?.(generation.game);
+    if (imported?.getSnapshot().generation?.descriptor.revision === generation.descriptor.revision && initial.every(id=>!!imported.getSnapshot().generation?.descriptor.files[id])) {
+      const changed = () => onProgress?.(originalMusicProgress(imported.getSnapshot(), t));
+      const unsubscribe = imported.subscribe?.(changed);
+      try {changed(); return {generation: await imported.waitFor(initial, linked.signal), music};}
+      catch (error) {checkPreparationAbort(signal); if (!downloadSignal?.aborted) onWarning?.(t('music.initialOggFailed', {reason: preparationErrorText(error)})); return {generation, music: fallback};}
+      finally {unsubscribe?.();}
+    }
+    const metadata = acquisition.getMetadata(), gameVersion = descriptorGameVersion(generation.descriptor);
+    let publication: Awaited<ReturnType<typeof acquisition.getPublication>>;
+    try {publication = await acquisition.getPublication(gameVersion, linked.signal);} catch {checkPreparationAbort(signal); if (!downloadSignal?.aborted) onWarning?.(t("music.initialOggIncomplete")); return {generation, music: fallback};}
+    const {catalog, catalogUrl} = publication;
+    const samePublication=catalog?.games[generation.game]?.revision===generation.descriptor.revision;
+    const hosted=!samePublication&&(await acquisition.readCurrent?.(generation.game,{gameVersion}))?.installation?.source==='local';
+    if (originalResourcesRequireImport(metadata.siteManifest, generation.game) || !samePublication&&!hosted) {
+      onWarning?.(t('music.initialOggIncomplete')); return {generation, music: fallback};
+    }
     onProgress?.({stage: 'music', message: t('music.preparingInitialOgg')});
     const result = hosted?await installHostedOgg(generation,initial,acquisition,t,{signal:linked.signal,onProgress:progress=>onProgress?.({stage:'music',message:t('music.preparingInitialOggProgress',{...progress}),completed:progress.completed,total:progress.total})}):await acquisition.installPublished(generation.game, {catalog, catalogUrl, gameVersion,
       addFileIds: initial, preserveLocalSource: true, expectedGenerationId: generation.id,

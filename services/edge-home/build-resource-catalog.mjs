@@ -1,4 +1,5 @@
 import { readFile, readdir, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 
 const args = Object.fromEntries(process.argv.slice(2).map(arg => {
@@ -21,13 +22,62 @@ for (const name of await readdir(args.site)) {
   const pkg = JSON.parse(await readFile(path.join(args.site, name), 'utf8'));
   for (const file of Object.values(pkg.files)) {
     if (/^assets\/fonts\/[A-Za-z0-9._-]+\.(?:ttc|ttf|otf)$/.test(file.source)) continue;
-    add(file.source, file);
+    if (!file.parts) add(file.source, file);
+    else for (const part of file.parts) add(part.source, part);
   }
 }
 const site = JSON.parse(await readFile(path.join(args.site, 'site-manifest.json'), 'utf8'));
 for (const game of Object.values(site.games)) {
   for (const language of game.languages || []) {
     if (language.pack) add(language.pack.url, language.pack);
+  }
+}
+
+async function readLanguageDescriptor(relative) {
+  try {
+    return await readFile(path.join(args.site, relative));
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+  for (const origin of JSON.parse(args['resource-origins'] || '[]')) {
+    const base = new URL(origin);
+    if (base.protocol !== 'https:' || base.username || base.password) throw new Error('Invalid resource origin');
+    try {
+      const response = await fetch(new URL('/' + relative, base), {
+        headers: { 'Accept-Encoding': 'identity' }, redirect: 'error', signal: AbortSignal.timeout(15_000),
+      });
+      const size = Number(response.headers.get('content-length'));
+      if (!response.ok || size < 1 || size > 64 * 1024) {
+        await response.body?.cancel();
+        continue;
+      }
+      const bytes = Buffer.from(await response.arrayBuffer());
+      if (bytes.length === size) return bytes;
+    } catch {
+      // Another configured node may own this generation.
+    }
+  }
+  throw new Error('Missing published TH12.8 language descriptor: ' + relative);
+}
+
+const th128Languages = site.games.th128?.th128LanguagePacks;
+if (th128Languages) {
+  const editions = Object.entries(th128Languages.normal);
+  if (th128Languages.multiplayer) editions.push(['lang_zh-hans', th128Languages.multiplayer]);
+  for (const [locale, relative] of editions) {
+    const revision = /^games\/th128\/languages\/([a-f0-9]{16})\/language\.package\.json$/.exec(relative)?.[1];
+    if (!revision) throw new Error('Invalid TH12.8 language descriptor path');
+    const bytes = await readLanguageDescriptor(relative);
+    const descriptor = JSON.parse(bytes);
+    if (descriptor.schema !== 'eagler-touhou/th128-language/1' || descriptor.game !== 'th128' ||
+        descriptor.locale !== locale || descriptor.revision !== revision || !Array.isArray(descriptor.file?.parts) ||
+        !descriptor.file.parts.length) throw new Error('Invalid TH12.8 language descriptor: ' + relative);
+    add(relative, { bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') });
+    for (const part of descriptor.file.parts) {
+      if (typeof part.sha256 !== 'string' || part.source !== `objects/${part.sha256.slice(0, 2)}/${part.sha256}.bin` ||
+          part.bytes < 1 || part.bytes > 15_728_640) throw new Error('Invalid TH12.8 language part: ' + relative);
+      add(path.posix.join(path.posix.dirname(relative), part.source), part);
+    }
   }
 }
 const runtime = JSON.parse(await readFile(path.join(args.site, 'runtime-manifest.json'), 'utf8'));

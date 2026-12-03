@@ -50,6 +50,7 @@ ARTWORK_BY_GAME = {
     "th15": ("th15-card.webp",),
     "th12": ("th12-card.webp",),
     "th13": ("th13-card.webp",),
+    "th128": ("th128.jpg",),
     # TH14 already has a small Launcher JPEG card. Materialize it through the
     # same host artwork workflow and allow an explicit same-name override.
     "th14": ("th14-card.jpg",),
@@ -378,8 +379,8 @@ def _default_artwork(game: str, name: str, roots: dict[str, Path], thdat: str = 
         return (Path(__file__).resolve().parent.parent / "favicon.ico").read_bytes()
     if game == "hsob" and name == "hsob-card.webp":
         return (Path(__file__).resolve().parent.parent / "app/components/launcher/book-covers/hsob.webp").read_bytes()
-    if game == "th14" and name == "th14-card.jpg":
-        return (Path(__file__).resolve().parent.parent / "docs/assets/game-covers/thumbnails/th14.jpg").read_bytes()
+    if (game, name) in (("th14", "th14-card.jpg"), ("th128", "th128.jpg")):
+        return (Path(__file__).resolve().parent.parent / f"docs/assets/game-covers/thumbnails/{game}.jpg").read_bytes()
     root = roots.get(game)
     if root is None:
         raise FileNotFoundError(
@@ -511,7 +512,7 @@ def prepare_host_artwork(
                     else:
                         data = raw
                         _validate_artwork(name, data)
-                    source = "prepared-content" if prepared_root is not None else "site-brand" if name == "favicon.ico" else "bundled-card" if game in ("hsob", "th14") else "original-extraction"
+                    source = "prepared-content" if prepared_root is not None else "site-brand" if name == "favicon.ico" else "bundled-card" if game in ("hsob", "th14", "th128") else "original-extraction"
                     source_bytes = len(raw)
                 except (FileNotFoundError, ValueError, EOFError, OSError) as error:
                     entries.append({

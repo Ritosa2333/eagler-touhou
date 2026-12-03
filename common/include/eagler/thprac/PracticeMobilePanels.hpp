@@ -52,7 +52,7 @@ inline bool passive_pointer(float x, float y) {
     const auto* window = ImGui::FindWindowByID(information_window);
     return window && window->Active && !window->Hidden && window->OuterRectClipped.Contains({x,y});
 }
-inline bool begin(Panel panel, const char* original, ImGuiWindowFlags flags, int locale) {
+inline bool begin(Panel panel, const char* original, ImGuiWindowFlags flags, int locale, float header_scale = 1.f) {
     if (!enabled) return ImGui::Begin(original, nullptr, flags);
     static const char* names[PanelCount][3] = {
         {"作弊菜单", "Cheat menu", "チートメニュー"},
@@ -106,7 +106,7 @@ inline bool begin(Panel panel, const char* original, ImGuiWindowFlags flags, int
     char heading[128];
     std::snprintf(heading, sizeof heading, "%s %s", open ? "-" : "+", names[panel][locale]);
     const float previous_scale = ImGui::GetFontSize() / font_size;
-    ImGui::SetWindowFontScale(1.f);
+    ImGui::SetWindowFontScale(header_scale);
     const bool framed = panel == Cheats || panel == Advanced || panel == Information;
     if (framed) {
         ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.f);

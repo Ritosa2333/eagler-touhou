@@ -22,6 +22,7 @@ export async function isOriginalGameSelection(inputs: readonly (Blob & {name?: s
   if (inputs.length !== 1) return true;
   const input = inputs[0];
   if (!input.name || /\.data$/i.test(input.name)) return false;
+  if (/^th075(?:b|bgm)?\.dat$/i.test(input.name)) return true;
   if (/^thbgm(?:ogg)?\.dat$/i.test(input.name)) return true;
   const kind = await archiveType(input as RetailInput);
   if (kind === 'rar' || kind === '7z') return true;
@@ -50,11 +51,12 @@ async function archiveType(input: RetailInput) {
   if (starts([0x50, 0x4b, 3, 4]) || starts([0x50, 0x4b, 5, 6])) return 'zip';
   if (starts([0x52, 0x61, 0x72, 0x21, 0x1a, 7, 0]) || starts([0x52, 0x61, 0x72, 0x21, 0x1a, 7, 1, 0])) return 'rar';
   if (starts([0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c])) return '7z';
-  if (/\.(?:zip|rar|7z)$/i.test(input.name)) throw Error('Unrecognized archive header');
+  const extension = /\.(zip|rar|7z)$/i.exec(input.name)?.[1];
+  if (extension) throw Error('Unrecognized ' + extension.toUpperCase() + ' archive header');
   return null;
 }
 
-async function parseOriginalZip(input: Blob) {
+export async function parseOriginalZip(input: Blob) {
   try {return await parseStoredZip(input, {originalGame: true});}
   catch (error) {
     if (error instanceof EncryptedZipError) return null;
@@ -112,8 +114,8 @@ export async function expandRetailInputs(inputs: readonly RetailInput[], limits:
       if (input.size > archiveLimit) throw Error('Game archive is too large');
       const entries = kind === 'zip' ? await parseOriginalZip(input) : null;
       const selected = entries ? selectRetailArchiveEntries(entries.values(), archiveLimits, entry => ({path: entry.name, size: entry.uncompressedSize})) : null;
-      const largeMusic = selected?.some(({path, size}) => path.split('/').at(-1)?.toLowerCase() === 'thbgm.dat' && size > 64 * 1024 * 1024);
-      if (!selected || largeMusic) {
+      const largeEntry = selected?.some(({size}) => size > 64 * 1024 * 1024);
+      if (!selected || largeEntry) {
         const extracted = await extractInWorker(kind, input, archiveLimits, password, signal);
         cleanup.push(() => releaseRetailInputs(extracted));
         files.push(...extracted);

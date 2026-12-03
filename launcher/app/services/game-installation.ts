@@ -1,19 +1,22 @@
+import {retailArchiveLimits} from '../../src/launcher/retail-package.mjs';
+import {cachedTh128Edition, prepareTh128CloudLanguage, th128Languages} from './th128-cloud-language';
+import {th128MountedLanguage, th128InstalledSoundtrack} from '../../src/launcher/th128-managed-package.mts';
 import {PRODUCT_GAMES, languagePriority, type GameId} from '../../src/contracts/product-catalog.mts';
 import type {GameVersion, PackageDescriptor, InstalledPackageGeneration} from '../../src/contracts/package-read-models.mts';
 import {fetchPublishedPackage} from '../../package/package-launcher.mjs';
 import {installPackageFromAcquisition} from '../../package/package-installer.mjs';
 import {sha256Hex} from '../../package/package-integrity.mjs';
-import {parseStoredZip, readStoredZipEntry} from '../../package/stored-zip.mjs';
+import {parseStoredZip, readOriginalZipEntry, readStoredZipEntry} from '../../package/stored-zip.mjs';
 import {buildLanguageCatalog, resolveLanguagePackSource} from '../../src/launcher/language-catalog.mts';
 import {validateStaticLanguagePackEntries} from '../../src/launcher/language-pack-validation.mts';
-import {canInstallGameData} from './metadata';
+import {canInstallGameData, installedGamePlayable} from './metadata';
 import {originalResourcesRequireImport} from '../../src/contracts/resource-mode.mts';
 import {prepareLanguagePack, languagePackCacheKey} from './language-pack';
 import {runtimeOggFileIds} from './game-music-selection';
 import {waitWithAbort} from './abort-signals';
 import {uninstallPackage,garbageCollectPackageStore,reuseVerifiedPackageObjects} from '../../package/package-store.mjs';
 import {declareHostedOgg,installHostedOgg} from './game-resources';
-import {checkPreparationAbort, type PackageAcquisition} from './package-acquisition';
+import {checkPreparationAbort, type PackageAcquisition, type PreparationProgress} from './package-acquisition';
 import type {GameDownload, DownloadRun} from '../models/game-downloads';
 import type {Translate} from '../i18n';
 
@@ -37,7 +40,7 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
     let published: Awaited<ReturnType<typeof fetchPublishedPackage>> = null;
     try {
       const publication = await acquisition.getPublication(version, signal);
-      published = publication.catalog?.games[game]
+      published = (game !== 'th128' || canInstallGameData(metadata, game)) && publication.catalog?.games[game]
         ? await fetchPublishedPackage(game, {...publication, signal, fetchImpl: acquisition.fetchImpl}) : null;
     } catch(error) {checkPreparationAbort(signal);}
     checkPreparationAbort(signal);
@@ -63,20 +66,34 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
     }
     let languageCache: Cache|null=null;
     try {languageCache=await globalThis.caches?.open('eagler-touhou-language-packs-v1')??null;} catch {}
-    const languages = await Promise.all(buildLanguageCatalog({languageOptions:hosted?.languageOptions, legacyLanguages:hosted?.languages,
+    const editions = hosted?.th128LanguagePacks?.normal;
+    const languageOptions = editions ? Object.keys(editions).map(id => ({id, title:th128Languages[id as keyof typeof th128Languages]})) : hosted?.languageOptions;
+    const publishedEditions = game === 'th128' ? published?.descriptor.components.language?.entries : undefined;
+    const languages = await Promise.all(buildLanguageCatalog({languageOptions, offlineEntries:publishedEditions, legacyLanguages:hosted?.languages,
       generation:current, translate:t,priority:languagePriority}).filter(entry=>entry.id!=='ja').map(async entry=>{
         const source=resolveLanguagePackSource(entry,baseUrl);
         const cached=source && source.packageLocal!==true && languageCache
           ? await languageCache.match(languagePackCacheKey(game,entry.id,source.sha256,baseUrl)).catch(()=>null) : null;
-        return {id:entry.id,title:entry.title||entry.id,ready:!!entry.packageObjectId||cached?.ok===true,bytes:source?.bytes,
-          downloadable:host?.shared.resourceMode!=='import' && !!source};
+        const edition = editions?.[entry.id as keyof typeof editions];
+        const ready = !!entry.packageObjectId || cached?.ok===true || !!edition && await cachedTh128Edition(languageCache, entry.id, edition, baseUrl);
+        return {id:entry.id,title:entry.title||entry.id,ready,bytes:source?.bytes,
+          downloadable:!!edition || !!publishedEditions?.some(row=>row.id===entry.id) || host?.shared.resourceMode!=='import' && !!source};
       }));
     const ogg = descriptor ? runtimeOggFileIds(descriptor) : [];
     const embedded = 'embeddedOgg' in product.musicRuntime && product.musicRuntime.embeddedOgg === true;
-    return {required, dataReady, languages, music:{id:'music',title:t('installResources.music'),
+    const music = {id:'music',title:t('installResources.music'),
       ready:embedded && dataReady || !!ogg.length && ogg.every(id=>!!current?.files[id]?.objectId),
       downloadable:!originalResourcesRequireImport(host, game) && (!!published?.descriptor.components.ogg || !!hosted?.music.ogg),
-      bytes:hosted?.music.ogg?.sizes.reduce((a,b)=>a+b,0)}};
+      bytes:hosted?.music.ogg?.sizes.reduce((a,b)=>a+b,0)};
+    if (game === 'th128') {
+      music.ready = th128InstalledSoundtrack(current);
+      // The runtime mounts the DAT, ten tracks and an edition together. The
+      // install sheet already lists music and languages from this generation.
+      required[0].ready = installedGamePlayable(current, host);
+      if (dataReady) required[0].downloadable = (music.ready || music.downloadable) &&
+        !!(th128MountedLanguage(current) || editions || published?.descriptor.components.language);
+    }
+    return {required, dataReady, languages, music};
   }
 
   async function supplement(game: GameId, version: GameVersion, files: readonly File[], signal?: AbortSignal) {
@@ -86,16 +103,34 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
     for (const file of files) {
       checkPreparationAbort(signal);
       if (file.size<=0 || file.size>64*1024*1024) throw Error(t('package.invalidDataSize'));
-      let target: string | undefined, language: string | undefined;
+      let target: string | undefined, language: string | undefined, newId: string | undefined, newSource: string | undefined;
       if (/\.(ttc|ttf|otf)$/i.test(file.name)) {
         if (!['msgothic.ttc','unifont.otf'].includes(file.name.toLowerCase()) ||
           !['ttcf','OTTO','\0\x01\0\0','true'].includes(await file.slice(0,4).text())) throw Error(t('installResources.invalidFile',{name:file.name}));
         target='/'+file.name.toLowerCase();
       } else if (/\.ogg$/i.test(file.name)) {
         if (await file.slice(0,4).text()!=='OggS') throw Error(t('installResources.invalidFile',{name:file.name}));
-        const id=runtimeOggFileIds(descriptor).find(id=>descriptor.files[id].target.split('/').at(-1)===file.name);
-        if (!id) throw Error(t('installResources.invalidFile',{name:file.name}));
-        target=descriptor.files[id].target;
+        const name=file.name.toLowerCase();
+        const id=runtimeOggFileIds(descriptor).find(id=>descriptor.files[id].target.split('/').at(-1)===name);
+        if (id) target=descriptor.files[id].target;
+        else if (game==='th128' && descriptor.runtimeRequirement?.retailVorbis===1 && Object.hasOwn(retailArchiveLimits(game),name)) {
+          newId='ogg:'+name;
+          newSource='games/th128/music/ogg/'+name;
+          target='/music/'+name;
+        } else throw Error(t('installResources.invalidFile',{name:file.name}));
+      } else if (game === 'th128' && /^lang_(ja|zh-hans|en)\.zip$/i.test(file.name)) {
+        const filename = file.name.toLowerCase();
+        const {parseOriginalZip} = await import('./retail-input-archive');
+        const entries = await parseOriginalZip(file);
+        const index = entries?.get('runtime-assets.json');
+        if (!index || index.uncompressedSize > 8 * 1024 * 1024) throw Error(t('installResources.invalidFile',{name:file.name}));
+        const map = JSON.parse(await (await readOriginalZipEntry(file, index, signal)).text());
+        const variant = filename === 'lang_ja.zip' ? 'ja' : filename === 'lang_en.zip' ? 'en' : 'zh';
+        if (map.schema !== 'th128-dat-resource-map/1' || map.dataLayout !== descriptor.runtimeRequirement?.dataLayout ||
+            map.dataFile !== 'game-data' || map.variant !== variant || !map.raw || !map.resources ||
+            !Object.keys(map.resources).length) throw Error(t('installResources.invalidFile',{name:file.name}));
+        language = variant === 'ja' ? 'ja' : filename.slice(0,-4);
+        target = '/__eagler/language/' + filename;
       } else if (/\.zip$/i.test(file.name)) {
         const entries=await parseStoredZip(file), content: Record<string,Uint8Array>={};
         if (entries.size>4096 || [...entries.values()].reduce((sum,entry)=>sum+entry.uncompressedSize,0)>64*1024*1024)
@@ -107,8 +142,9 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
         target=`/language-packs/${language}.zip`;
       } else throw Error(t('installResources.invalidFile',{name:file.name}));
       const hash=await sha256Hex(file);
-      const id=Object.keys(descriptor.files).find(id=>descriptor.files[id].target===target) ?? `local-${hash.slice(0,24)}`;
-      descriptor.files[id]={revision:hash,source:file.name,target,bytes:file.size,sha256:hash};
+      const id=Object.keys(descriptor.files).find(id=>descriptor.files[id].target===target) ?? newId ?? (game==='th128' && language ? 'language:'+language : undefined) ?? `local-${hash.slice(0,24)}`;
+      const source=descriptor.files[id]?.source ?? newSource ?? (target.startsWith('/__eagler/language/') ? 'games/'+game+'/language/'+file.name.toLowerCase() : file.name);
+      descriptor.files[id]={revision:hash,source,target,bytes:file.size,sha256:hash};
       payloads.set(id,file);
       if (language) {
         descriptor.components.language ??= {type:'language',entries:[]};
@@ -126,15 +162,16 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
     await acquisition.refreshInstalled(game); return result.generation;
   }
 
-  async function importFiles(game: GameId, version: GameVersion, files: readonly File[], signal?: AbortSignal, archivePassword?: string) {
+  async function importFiles(game: GameId, version: GameVersion, files: readonly File[], signal?: AbortSignal, archivePassword?: string, onProgress?: (value: PreparationProgress) => void) {
     if (!files.length) return;
     // A standalone language ZIP has its own manifest. Game Package and retail
     // archives continue through the established package/archive validators.
     const extras: File[]=[], data:File[]=[];
     for (const file of files) {
-      let language=false;
-      if (/\.zip$/i.test(file.name) && file.size<=64*1024*1024) {
-        const entries=await parseStoredZip(file); const entry=entries.get('manifest.json');
+      let language=game==='th128' && /^lang_(ja|zh-hans|en)\.zip$/i.test(file.name);
+      if (!language && /\.zip$/i.test(file.name) && file.size<=64*1024*1024) {
+        const {parseOriginalZip}=await import('./retail-input-archive');
+        const entries=await parseOriginalZip(file); const entry=entries?.get('manifest.json');
         if (entry && entry.uncompressedSize<=1024*1024) {
           try {language=JSON.parse(new TextDecoder().decode(await readStoredZipEntry(file,entry))).schema==='eagler-touhou/thcrap-static-pack/1';} catch {}
         }
@@ -142,14 +179,13 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
       (language || /\.(ttc|otf|ttf|ogg)$/i.test(file.name) ? extras : data).push(file);
     }
     if (data.length) {
-      const fonts=extras.filter(file=>/\.(ttc|otf|ttf)$/i.test(file.name));
-      // Retail conversion accepts fonts alongside DAT. Prepared Package ZIPs
-      // already declare their required resources and must validate unchanged.
-      const original=version==='original' && await (await import('./retail-input-archive')).isOriginalGameSelection(data);
+      const original = version === 'original' && acquisition.originalFileNames(game).length > 0 &&
+        await (await import('./retail-input-archive')).isOriginalGameSelection(data);
       if (original) {
-        await acquisition.importFiles(game,[...data,...fonts],{signal,archivePassword});
-        for (const font of fonts) extras.splice(extras.indexOf(font),1);
-      } else await acquisition.importFiles(game,data,{signal,archivePassword});
+        const resources = extras.filter(file => /\.(ttc|otf|ttf|ogg)$/i.test(file.name));
+        await acquisition.importFiles(game, [...data, ...resources], {signal, archivePassword, onProgress});
+        for (const file of resources) extras.splice(extras.indexOf(file), 1);
+      } else await acquisition.importFiles(game, data, {signal, archivePassword, onProgress});
     }
     if (extras.length) {
       const task=acquisition.getOriginalMusicTask(game);
@@ -173,6 +209,7 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
         current.descriptor.base.files.some(id=>current.descriptor.files[id].target===target && current.files[id]?.objectId))) {
         // Language packs use their own cache. They can finish while the local
         // soundtrack retains exclusive ownership of Package Store commits.
+        options.onRequiredReady?.();
         await prepareLanguages(job,current,signal,packageFetch);
         return;
       }
@@ -181,7 +218,8 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
     checkPreparationAbort(signal);
     const installed=(await acquisition.readCurrent(game,{gameVersion:version})).generation;
     if(installed)await acquisition.reuseSharedFonts?.(installed,required,signal);
-    const result=await acquisition.acquire({productId:game,gameVersion:version,music:'none',language:'ja',signal,
+    const language=job.languages?.[0] ?? (game==='th128' && installed ? th128MountedLanguage(installed) : undefined) ?? 'ja';
+    const result=await acquisition.acquire({productId:game,gameVersion:version,music:'none',language,signal,
       onPackageTotals:options.onTotals,packageFetch});
     if (result.kind!=='managed') throw Error(t('package.unavailable'));
     let generation=result.generation;
@@ -199,12 +237,13 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
     }
     if (fonts.length) generation=await supplement(game,version,fonts,signal);
     await acquisition.refreshInstalled(game);
+    options.onRequiredReady?.();
     const musicTotals=(ids:readonly string[])=>{
       const all=[...new Set([...Object.keys(generation.files),...ids])],descriptor=generation.descriptor;
       const totalBytes=all.every(id=>Number.isSafeInteger(descriptor.files[id]?.bytes))?all.reduce((sum,id)=>sum+descriptor.files[id].bytes!,0):null;
       return(value:Parameters<DownloadRun['onTotals']>[0])=>options.onTotals({...value,total:all.length,totalBytes});
     };
-    if (job.music && !('embeddedOgg' in PRODUCT_GAMES[game].musicRuntime && PRODUCT_GAMES[game].musicRuntime.embeddedOgg)) {
+    if ((job.music || game==='th128') && !('embeddedOgg' in PRODUCT_GAMES[game].musicRuntime && PRODUCT_GAMES[game].musicRuntime.embeddedOgg)) {
       let ids=runtimeOggFileIds(generation.descriptor);
       if (originalResourcesRequireImport(hostManifest, game) && (!ids.length || ids.some(id=>!generation.files[id]?.objectId)))
         throw Error(t('installResources.musicMissing'));
@@ -213,7 +252,7 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
         const totals=musicTotals(ids),verifier=reuseVerifiedPackageObjects(generation);
         for(const id of ids.filter(id=>!generation.files[id]?.objectId)){
           const installed=await acquisition.installPublished(game,{...publication,gameVersion:version,signal,
-            addFileIds:[id],preserveLocalSource:true,expectedGenerationId:generation.id,fetchImpl:packageFetch,onTotals:totals,verifyObject:verifier.verify});
+            addFileIds:[id],preferredLanguage:language,preserveLocalSource:true,expectedGenerationId:generation.id,fetchImpl:packageFetch,onTotals:totals,verifyObject:verifier.verify});
           generation=installed.generation;verifier.remember(generation);
         }
       }
@@ -234,7 +273,25 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
     checkPreparationAbort(signal);
     const host=acquisition.getMetadata().siteManifest?.games[game];
     const catalog=buildLanguageCatalog({languageOptions:host?.languageOptions,legacyLanguages:host?.languages,generation,translate:t,priority:languagePriority});
+    if (game==='th128' && host?.th128LanguagePacks) {
+      for (const language of languages?.length ? languages : ['ja']) {
+        const pack = await prepareTh128CloudLanguage({packs:host.th128LanguagePacks, multiplayer:false, language,
+          baseUrl, fetchImpl:packageFetch, signal, translate:t});
+        if (pack.id!==language) throw Error(t('installResources.languageMissing',{language}));
+      }
+      return;
+    }
+    if (game==='th128' && languages?.length && languages.some(id=>!generation.descriptor.components.language?.entries?.some(
+      entry=>entry.id===id && !!generation.files[entry.file]?.objectId))) {
+      const publication=await acquisition.getPublication('original',signal);
+      if (publication.catalog?.games[game]?.revision===generation.descriptor.revision) {
+        const installed=await acquisition.installPublished(game,{...publication,gameVersion:'original',expectedGenerationId:generation.id,
+          selectedComponentEntries:{language:[...languages]},fetchImpl:packageFetch,signal});
+        generation=installed.generation;
+      }
+    }
     for (const language of languages??[]) {
+      if (game==='th128' && generation.descriptor.components.language?.entries?.some(entry=>entry.id===language && generation.files[entry.file]?.objectId)) continue;
       const entry=catalog.find(entry=>entry.id===language);
       if (!entry?.pack && !entry?.packageObjectId) throw Error(t('installResources.languageMissing',{language}));
       await prepareLanguagePack({game,entry:entry!,baseUrl,signal,translate:t,fetchImpl:packageFetch});

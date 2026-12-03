@@ -109,6 +109,7 @@ struct AudioDevice::Impl {
     std::array<std::string, 16> prepared;
     std::string base_music;
     MusicLayout layout;
+    bool soundtrack_absent = false;
     stb_vorbis* music = nullptr;
 #ifndef TH13_AUDIO_MIXER_ONLY
     SDL_AudioStream* stream = nullptr;
@@ -297,7 +298,12 @@ bool AudioDevice::initialize(bool device) {
             return false;
         }
     }
-    if (!a.open_music("/assets/thbgm.fmt", "/assets/thbgm.ogg", error)) return false;
+    if (auto* soundtrack = std::fopen("/assets/thbgm.ogg", "rb")) {
+        std::fclose(soundtrack);
+        if (!a.open_music("/assets/thbgm.fmt", "/assets/thbgm.ogg", error)) return false;
+    } else {
+        a.soundtrack_absent = true;
+    }
 #ifndef TH13_AUDIO_MIXER_ONLY
     if (device) {
         if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) {
@@ -518,6 +524,7 @@ bool AudioDevice::trance_music(bool active) {
         if (error.empty()) error = "Trance music requested before audio initialization";
         return false;
     }
+    if (a.soundtrack_absent) return true;
     const auto& base = a.base_music;
     const auto dot = base.find('.');
     if (dot == std::string::npos) {
@@ -550,7 +557,7 @@ bool AudioDevice::apply_music(i32 code, i32 value, const std::string& text) {
         if (error.empty()) error = "Invalid or full TH13 music command queue";
         return false;
     }
-    a.commands.push_back({code, value, 0, text});
+    if (!a.soundtrack_absent) a.commands.push_back({code, value, 0, text});
     return true;
 }
 void AudioDevice::update() {

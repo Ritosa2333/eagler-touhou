@@ -32,7 +32,7 @@ const blankProfile: Profile = {name: '', bio: '', avatar: '', cover: '', links: 
 const imageData = (value: string) => /^data:image\/(png|jpeg|webp);base64,/i.test(value);
 const safeUrl = (value: string) => {try {const url = new URL(value); return ['http:', 'https:'].includes(url.protocol) ? url : null;} catch {return null;}};
 export type ProfileReview = Partial<Record<'name' | 'bio' | 'avatar' | 'cover' | 'links', 'pending' | 'rejected'>>;
-type RemoteProfile = {username: string; nickname: string; joinedAt: string | null; countryCode?:string | null; regionCode?:string | null; roomAvatarReady?:boolean; reviewPending?:boolean; characterRatingPreview?:boolean; details: (Profile & {display:unknown}) | null; media?: {avatar?: string; cover?: string}};
+type RemoteProfile = {closed?: boolean; username: string; nickname: string; joinedAt: string | null; countryCode?:string | null; regionCode?:string | null; roomAvatarReady?:boolean; reviewPending?:boolean; characterRatingPreview?:boolean; details: (Profile & {display:unknown}) | null; media?: {avatar?: string; cover?: string}};
 function profileUsername(pathname: string) {
   try {return decodeURIComponent(pathname.slice(3).replace(/\/$/, '')).toLowerCase();} catch {return '';}
 }
@@ -54,6 +54,7 @@ function AccountProfile({pathname,viewer,viewerLoading,readLocalSaves,cloudSync,
   pathname:string;viewer:string;viewerLoading:boolean;readLocalSaves?:LocalSaveReader;cloudSync?:CloudSaveSync|null;watchTh09Replay?:WatchTh09Replay;
 }) {
   const {hash} = useLocation();
+  const {t} = useLocale();
   const panel = ['#edit','#settings','#security','#game-settings'].includes(hash) ? hash : '';
   const name = profileUsername(pathname);
   const profile = usePublicProfileSnapshot<RemoteProfile>(name);
@@ -98,6 +99,7 @@ function AccountProfile({pathname,viewer,viewerLoading,readLocalSaves,cloudSync,
     return () => {controller.abort();clearTimeout(poll);window.removeEventListener(publicProfileChanged,onChange);};
   }, [name,attempt]);
   if (!profile) return <ProfileLoading message={error} retry={error !== 'profile.notFound' ? ()=>setAttempt(value=>value+1) : undefined}/>;
+  if (profile.closed) return <main className="profile-page"><h1>@{profile.username}</h1><p>{t('account.closed')}</p></main>;
   const owner = viewer === profile.username;
   if (panel && viewerLoading) return <ProfileLoading/>;
   return <ProfileBody key={owner ? 'owner' : 'public'} panel={panel} remote={profile} owner={owner}

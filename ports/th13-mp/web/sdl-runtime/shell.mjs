@@ -934,7 +934,7 @@ const initialized = (async () => {
     if (musicParts.length) {
       if (names.has('assets/thbgm.ogg')) throw Error('资源包含两份音乐');
       writeManagedMusic(core.FS, musicParts);
-    } else if (!names.has('assets/thbgm.ogg')) throw Error('资源包缺少音乐');
+    }
 
     const response = await fetch('./resources.json').catch(() => null);
     if (response && response.ok) {

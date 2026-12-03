@@ -5,7 +5,8 @@ import {withUiLanguage} from '../../../src/launcher/i18n.mts';
 import {useLocale} from '../../i18n';
 import {accountsEnabled} from '../../release-features';
 import {useAccountSession} from '../../services/account-session';
-import {listCloudSaves, type CloudSaveList, type CloudSaveSnapshot} from '../../services/cloud-saves';
+import {listCloudSaves, type CloudSaveList, type CloudSaveSnapshot, type SaveStatistics} from '../../services/cloud-saves';
+import {useLocalScoreStatistics} from '../../services/local-score-statistics';
 import {Button} from '../../ui/button';
 import {AppLink} from './AppLink';
 import {ClearMatrix} from './ClearMatrix';
@@ -16,10 +17,11 @@ type StatisticsView = {owner?: string} & (
   | {status: 'loading'}
   | {status: 'guest'}
   | {status: 'error'; retry(): void}
-  | {status: 'ready'; save?: CloudSaveSnapshot});
+  | {status: 'ready'; save?: CloudSaveSnapshot; statistics?: Pick<SaveStatistics, 'progress' | 'playtimeSeconds'> & Partial<Pick<SaveStatistics, 'spellCards' | 'spellArchive'>>});
 
 /** One read for the open detail, shared across games and both presentations. */
-export function useBookGameStatistics(game: GameId | undefined): StatisticsView | undefined {
+export function useBookGameStatistics(game: GameId | undefined, runtimeLaunched = false, gameLanguage = 'ja'): StatisticsView | undefined {
+  const local = useLocalScoreStatistics(game, runtimeLaunched, gameLanguage);
   const enabled = accountsEnabled && !!game;
   const {state: account, retry: retryAccount} = useAccountSession(enabled);
   const owner = account.status === 'member' ? account.user.username : undefined;
@@ -32,43 +34,50 @@ export function useBookGameStatistics(game: GameId | undefined): StatisticsView 
       return;
     }
     let pending: AbortController | undefined;
-    const load = () => {
+    const load = (fresh = false) => {
       pending?.abort();
       const controller = new AbortController();
       pending = controller;
       setResult(previous => previous?.owner === owner && 'data' in previous ? previous : undefined);
-      void listCloudSaves(controller.signal).then(data => {
+      void listCloudSaves(controller.signal, {fresh, owner}).then(data => {
         if (!controller.signal.aborted) setResult({owner, data});
       }, () => {
         if (!controller.signal.aborted) setResult({owner, failed: true});
       });
     };
-    refresh.current = load;
+    const changed = () => load(true);
+    refresh.current = changed;
     load();
-    window.addEventListener('cloud-save-change', load);
+    window.addEventListener('cloud-save-change', changed);
     return () => {
       refresh.current = undefined;
       pending?.abort();
-      window.removeEventListener('cloud-save-change', load);
+      window.removeEventListener('cloud-save-change', changed);
     };
   }, [owner]);
 
-  if (!enabled) return;
+  if (owner && result?.owner === owner && 'data' in result) {
+    const current = result.data.products.find(product => product.id === game && product.game === game && !product.multiplayer);
+    const save = current && result.data.saves.find(entry =>
+      entry.product === game && entry.statistics.game === game && entry.revision === current.revision);
+    if (save) return {status: 'ready', owner, save, statistics: save.statistics};
+  }
+  if (local?.result.status === 'ready' && local.result.data) return {status: 'ready', owner, statistics: local.result.data};
+  if (local?.result.status === 'loading') return {status: 'loading', owner};
+  if (local?.result.status === 'error') return {status: 'error', owner, retry: local.retry};
+  if (!enabled) return undefined;
   if (account.status === 'guest') return {status: 'guest'};
   if (account.status === 'error') return {status: 'error', retry: retryAccount};
   if (!owner || result?.owner !== owner) return {status: 'loading', owner};
   if ('failed' in result) return {status: 'error', retry, owner};
-  const current = result.data.products.find(product => product.id === game && product.game === game && !product.multiplayer);
-  const save = current && result.data.saves.find(entry =>
-    entry.product === game && entry.statistics.game === game && entry.revision === current.revision);
-  return {status: 'ready', save, owner};
+  return {status: 'ready', owner};
 }
 
 export function BookGameStatistics({game, view}: {game: GameId; view?: StatisticsView}) {
   const {locale, t} = useLocale();
   const {pathname, search, hash} = useLocation();
   const save = view?.status === 'ready' ? view.save : undefined;
-  const statistics = save?.statistics;
+  const statistics = view?.status === 'ready' ? view.statistics : undefined;
   const progress = statistics?.progress ?? [];
   let status: ReactNode;
   if (view?.status === 'loading') status = <p className="book-game-stats-message" role="status">{t('status.loading')}</p>;
@@ -83,7 +92,7 @@ export function BookGameStatistics({game, view}: {game: GameId; view?: Statistic
     <p role="status">{t('cloudSave.statisticsFailed')}</p>
     <Button variant="outline" size="sm" onClick={view.retry}>{t('action.retry')}</Button>
   </div>;
-  if (view?.status === 'ready' && !save) status = <p className="book-game-stats-message">{t('cloudSave.noSave')}</p>;
+  if (view?.status === 'ready' && !statistics) status = <p className="book-game-stats-message">{t('cloudSave.noSave')}</p>;
   return <section className="book-game-detail-statistics book-game-stats" data-statistics-game={game} data-cloud-record={!!save} aria-labelledby="bookGameStatistics">
     <div className="game-detail-section-heading">
       <h2 id="bookGameStatistics">{t('game.clearProgress')}</h2>

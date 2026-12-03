@@ -1,6 +1,12 @@
 {
   "schema": "eagler-touhou/port-sync/1",
   "pairs": {
+    "th128": {
+      "normal": "ports/th128",
+      "multiplayer": "ports/th128-mp",
+      "base": "5fd2c9187e33ec758aa3870e938d7e450e3a16f3",
+      "history": []
+    },
     "th05": {
       "normal": "ports/th05",
       "multiplayer": "ports/th05-mp",
@@ -3493,7 +3499,7 @@
     "th17": {
       "normal": "ports/th17",
       "multiplayer": "ports/th17-mp",
-      "base": "61b48d3882fab77fe660871da0d1d8ff04a8937b",
+      "base": "8a7a9c6d279fc5f288c6770c64d07bd74f3ce7f2",
       "history": [
         {
           "kind": "manual",
@@ -3718,6 +3724,43 @@
             "ports/th17-mp/web/tests/sdl/application-browser.test.mjs"
           ],
           "note": "普通版与多人版共用对话气泡边界、字体居中和 Manual 重入修复。多人版保留回滚时符卡名的纹理写入流程，普通版浏览器测试继续覆盖 Manual 回归。已合并两侧投影，写回前后多人运行时源码一致。"
+        },
+        {
+          "kind": "manual",
+          "base": "61b48d3882fab77fe660871da0d1d8ff04a8937b",
+          "source": "b135464b5b1b7f9311e0c0f478cc2a55e7e2a65e",
+          "targetHead": "5d861b827919fc8ca889cab1c5b29bf57216697a",
+          "paths": [
+            "ports/th17-mp/web/cpp/game/AnmRegistry.cpp",
+            "ports/th17-mp/web/cpp/game/AnmRegistry.hpp",
+            "ports/th17-mp/web/tests/cpp/anm-registry.test.mjs"
+          ],
+          "note": "普通版与多人版共享按槽删除和保序图层队列。多人版在回滚快照中保存图层成员位置，保留原有会话与回滚流程。普通版投影已合入多人投影，写回节点保留两个父提交。"
+        },
+        {
+          "kind": "manual",
+          "base": "b135464b5b1b7f9311e0c0f478cc2a55e7e2a65e",
+          "source": "f43d418ab4ff0b4726334836ea7668fc8e7920c6",
+          "targetHead": "4eef7b5522cfcfb478c6a1da149bcc0d1354f0d0",
+          "paths": [
+            "ports/th17-mp/portable/sdl/Renderer.cpp",
+            "ports/th17-mp/portable/sdl/Renderer.hpp",
+            "ports/th17-mp/web/cpp/game/StageVisibility.cpp"
+          ],
+          "note": "普通版和多人版同步接收按状态索引的渲染批次与分段景物投影。联机压测包添加 Extra 触控和定帧消弹，普通运行入口沿用原有规则。已合并普通版投影并保留双父链写回。"
+        },
+        {
+          "kind": "manual",
+          "base": "f43d418ab4ff0b4726334836ea7668fc8e7920c6",
+          "source": "8a7a9c6d279fc5f288c6770c64d07bd74f3ce7f2",
+          "targetHead": "f264a66c33c42544cc3507f0f8d6bc85175063c0",
+          "paths": [
+            "ports/th17-mp/web/cpp/game/StageScene.cpp",
+            "ports/th17-mp/web/cpp/game/StageScene.hpp",
+            "ports/th17-mp/web/cpp/game/StageVisibility.cpp",
+            "ports/th17-mp/web/cpp/game/StageVisibility.hpp"
+          ],
+          "note": "普通版和多人版同步预计算场景裁剪点并按实际相机状态复用裁剪结果。多人版另外重写批量消弹和回滚快照，并在压测包记录实际画面提交时刻。已合并普通版投影并保留双父链写回。"
         }
       ]
     },

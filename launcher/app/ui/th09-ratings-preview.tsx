@@ -12,6 +12,7 @@ import { useLocale, type UiMessageKey } from '../i18n';
 import { sitePageTitle } from '../navigation/document-locale';
 import {accountsEnabled} from '../release-features';
 import {accountRequest} from '../services/account-client';
+import {th09RatingSettled} from '../services/th09-ratings';
 import {th09CharacterIds, th09CharacterName, th09CharacterRating} from '../models/th09-character-ratings';
 import { ActionMenu, ActionMenuItem } from './action-menu';
 import { Badge } from './badge';
@@ -160,10 +161,12 @@ export function Th09RatingBoard() {
     else setFailed(true);
     const refreshVisible = () => {if (!document.hidden) void refresh();};
     document.addEventListener('visibilitychange', refreshVisible);
-    const timer = accountsEnabled ? window.setInterval(refresh, 12_000) : undefined;
+    window.addEventListener(th09RatingSettled, refreshVisible);
+    const timer = accountsEnabled ? window.setInterval(refresh, 30_000) : undefined;
     return () => {
       if (timer !== undefined) window.clearInterval(timer);
       document.removeEventListener('visibilitychange', refreshVisible);
+      window.removeEventListener(th09RatingSettled, refreshVisible);
       controller.abort();
     };
   }, [attempt]);

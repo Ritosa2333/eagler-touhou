@@ -32,10 +32,10 @@ class SyncTests(unittest.TestCase):
             response.headers={'Cross-Origin-Opener-Policy':'same-origin','Cross-Origin-Embedder-Policy':'require-corp'}
             return response
         with patch.object(sync.OPENER,'open',side_effect=open_request),patch.object(sync.time,'sleep'):
-            self.assertEqual(sync.verify_public_contract(files,{},blocked={'/game.dat'}),4)
+            self.assertEqual(sync.verify_public_contract(files, {}, 'public.example.invalid', blocked={'/game.dat'}),4)
             accessible=True
             with self.assertRaisesRegex(RuntimeError,'Original resource still accessible'):
-                sync.verify_public_contract(files,{},blocked={'/game.dat'})
+                sync.verify_public_contract(files, {}, 'public.example.invalid', blocked={'/game.dat'})
         self.assertEqual(attempts['/game.dat'],3)
 
     def test_offline_shell_uses_transformed_policy_and_a_distinct_cache_generation(self):
@@ -81,7 +81,8 @@ class SyncTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             source = pathlib.Path(folder)
             descriptor = {'runtimeRequirement':{'dataFile':'original'}, 'files':{
-                'original':{'source':'games/example/game.dat','target':'/game.dat'},
+                'original':{'source':'games/example/game.dat','target':'/game.dat',
+                            'parts':[{'source':'games/example/objects/game-part.bin'}]},
                 'song':{'source':'games/example/music/opening.ogg'},
                 'disk':{'source':'games/example/disk.img'},
                 'font':{'source':'assets/fonts/ume-current.ttc','target':'/msgothic.ttc'},
@@ -93,10 +94,12 @@ class SyncTests(unittest.TestCase):
                 'music':{'ogg':{'base':'games/example/music/','files':['opening.ogg']},'midi':{'files':['opening.mid'],'sizes':[4]}},
                 'languages':[{'pack':{'url':'games/example/lang.zip'}}]}}}
             files = {'/site-manifest.json':json.dumps(manifest).encode(),'/host-manifest.json':json.dumps(manifest).encode(),
-                     '/games/example/game.dat':b'data','/games/example/music/opening.ogg':b'music',
+                     '/games/example/game.dat':b'data','/games/example/objects/game-part.bin':b'part',
+                     '/games/example/music/opening.ogg':b'music',
                      '/games/example/disk.img':b'disk','/assets/fonts/ume-current.ttc':b'font','/games/example/lang.zip':b'language'}
             blocked = sync.prepare_import_only_files(files,source)
-            self.assertEqual(blocked,{'/games/example/game.dat','/games/example/music/opening.ogg','/games/example/disk.img'})
+            self.assertEqual(blocked,{'/games/example/game.dat','/games/example/objects/game-part.bin',
+                                      '/games/example/music/opening.ogg','/games/example/disk.img'})
             self.assertTrue(blocked.isdisjoint(files))
             for path in ('/site-manifest.json','/host-manifest.json'):
                 output = json.loads(files[path])
@@ -153,15 +156,16 @@ class SyncTests(unittest.TestCase):
     def test_resource_route_rejects_domestic_sources_and_wrong_identity(self):
         path = '/games/th09/language/lang.zip?v=abc'
         asset = {'bytes': 123, 'sha256': 'abc'}
+        preview = 'preview.example.invalid'
         payload = dict(schema='eagler-touhou/resource-routes/1',
                        path='/games/th09/language/lang.zip', **asset,
-                       sources=['https://online-preview.ritosa.cyou' + path])
-        sync.verify_resource_route(payload, path, asset)
-        for change in ({'sources': ['https://game.touhou.best' + path]},
-                       {'sources': ['https://touhou.vip/games/th09/language/lang.zip']},
+                       sources=['https://' + preview + path])
+        sync.verify_resource_route(payload, path, asset, preview)
+        for change in ({'sources': ['https://mirror.example.invalid' + path]},
+                       {'sources': ['https://alternate.example.invalid/games/th09/language/lang.zip']},
                        {'sha256': 'wrong'}, {'bytes': 1}):
             with self.assertRaisesRegex(RuntimeError, 'route mismatch'):
-                sync.verify_resource_route(payload | change, path, asset)
+                sync.verify_resource_route(payload | change, path, asset, preview)
 
     def release(self, root):
         source = root / 'release'
@@ -341,7 +345,7 @@ class SyncTests(unittest.TestCase):
             root = pathlib.Path(folder)
             source, _ = self.release(root)
             config = dict(source=str(source), stateDirectory=str(root), worker='worker',
-                          account='account', bucket='bucket', probeCommand=['test-verifier'])
+                          account='account', bucket='bucket', probeCommand=['test-verifier'], publicHost='public.example.invalid')
             calls = []
             old = [{'version_id': 'old', 'percentage': 100}]
             class Fake:
@@ -365,7 +369,8 @@ class SyncTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = pathlib.Path(folder)
             source, _ = self.release(root)
-            config = dict(source=str(source), stateDirectory=str(root), worker='worker', account='account', bucket='bucket')
+            config = dict(source=str(source), stateDirectory=str(root), worker='worker', account='account',
+                          bucket='bucket', publicHost='public.example.invalid')
             old = [{'version_id': 'verified', 'percentage': 100}]
             drift = [{'version_id': 'broken-cors', 'percentage': 100}]
             previous = dict(fingerprint=sync.fingerprint(source, pathlib.Path(sync.__file__).resolve().parent),
@@ -430,7 +435,8 @@ class SyncTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = pathlib.Path(folder)
             source, _ = self.release(root)
-            config = dict(source=str(source), stateDirectory=str(root), worker='worker', account='account',probeCommand=['test-verifier'])
+            config = dict(source=str(source), stateDirectory=str(root), worker='worker', account='account',
+                          probeCommand=['test-verifier'], publicHost='public.example.invalid')
             calls = []
             class Fake:
                 def __init__(self, config): pass

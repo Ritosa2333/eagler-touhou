@@ -133,7 +133,11 @@ export function isValidReplayName(prefix: string, name: unknown): name is string
   if (typeof name !== "string" || !prefix) return false;
   if (prefix === hsobReplayPrefix) return hsobReplayName.test(name);
   const product=Object.values(PRODUCT_GAMES).find(game=>game.replay.prefix===prefix);
-  if (product && 'slotPrefix' in product.replay) return new RegExp(`^${escapeRegExp(product.replay.slotPrefix)}[0-9]{2}\\.rpy$`, 'i').test(name);
+  if (product && 'slotPrefix' in product.replay) {
+    if(prefix==='th128'&&/^th128_ud[0-9a-z_-]{4}\.rpy$/i.test(name))return true;
+    const slot = new RegExp(`^${escapeRegExp(product.replay.slotPrefix)}([0-9]{2})\\.rpy$`, 'i').exec(name);
+    return slot !== null && Number(slot[1]) < product.replay.slots;
+  }
   if(product && 'naming' in product.replay && product.replay.naming==='filename') {
     const extension = replayExtension(name);
     const extensions = 'extensions' in product.replay ? product.replay.extensions as readonly string[] : [];
@@ -182,7 +186,7 @@ export function allocateReplayName(
       const name = `${product.replay.slotPrefix}${String(index).padStart(2, '0')}.rpy`;
       if (!occupied.has(replayStoragePathKey(`${directory}/${name}`, sharedExtensionSlot))) return name;
     }
-    return null;
+    if(prefix!=='th128')return null;
   }
   for (let index = 0; index <= 0xffff; index++) {
     const separator = prefix === hsobReplayPrefix ? "" : "_";
