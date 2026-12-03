@@ -11,6 +11,8 @@ import 'package:touhouonline/app/launcher_navigation.dart';
 import 'package:touhouonline/shared/domain/game.dart';
 import 'package:touhouonline/shared/ui/launcher_tokens.dart';
 
+const _cardHoverScale = 1.02;
+
 class GameCard extends StatelessWidget {
   const GameCard({
     super.key,
@@ -31,7 +33,7 @@ class GameCard extends StatelessWidget {
 
   Widget _tile(BuildContext context, bool hovered) {
     final theme = Theme.of(context);
-    return Material(
+    final card = Material(
       color: LauncherBackdrop.tint(
         context,
         BackgroundLayer.card,
@@ -108,6 +110,14 @@ class GameCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+    if (MediaQuery.disableAnimationsOf(context)) return card;
+    return AnimatedScale(
+      scale: hovered ? _cardHoverScale : 1,
+      duration: bookMotionDuration,
+      curve: Curves.easeOutCubic,
+      filterQuality: FilterQuality.medium,
+      child: card,
     );
   }
 }
