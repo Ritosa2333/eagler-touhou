@@ -4,6 +4,7 @@
 #include "game/RunTransitionEffect.hpp"
 #include "ui_test_fixtures.hpp"
 
+#include <array>
 #include <cstdio>
 #include <fstream>
 #include <iterator>
@@ -150,7 +151,7 @@ TEST(run_transition_is_title_owned_effect_script0_overlay) {
     CHECK(run_effect.active());
 }
 
-TEST(run_transition_naturally_retires_and_stale_stage_interrupt_is_noop) {
+TEST(run_transition_panels_finish_in_order_before_owner_release) {
     GameRandom random;
     AnmEnvironment environment;
     AnmManager manager(random, environment);
@@ -163,10 +164,23 @@ TEST(run_transition_naturally_retires_and_stale_stage_interrupt_is_noop) {
     const u32 rng_index = random.index();
     const u16 rng_seed = random.seed();
     CHECK(transition.stage_start());
-    for (i32 frame = 0; frame < 80; ++frame)
+    std::array<i32, 4> finish_frames{-1, -1, -1, -1};
+    for (i32 frame = 0; frame < 80; ++frame) {
         CHECK(manager.update(false));
+        const auto* overlay = overlay_for(manager, handle);
+        CHECK(overlay != nullptr);
+        if (!overlay) return;
+        for (size_t panel = 0; panel < finish_frames.size(); ++panel) {
+            if (finish_frames[panel] == -1 && overlay->panels[panel]->instruction_offset < 0)
+                finish_frames[panel] = frame;
+        }
+    }
+    const std::array<i32, 4> expected_finish_frames{39, 44, 49, 54};
+    CHECK(finish_frames == expected_finish_frames);
+    CHECK(transition.active());
+    CHECK(transition.release());
+    CHECK(manager.update(false));
     CHECK(root_for(manager, handle) == nullptr);
-    CHECK(!transition.active());
     CHECK_EQ(random.index(), rng_index);
     CHECK_EQ(random.seed(), rng_seed);
 

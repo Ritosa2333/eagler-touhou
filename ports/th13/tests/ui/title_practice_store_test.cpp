@@ -55,6 +55,7 @@ TEST(practice_missing_save_does_not_invent_stage1_unlock) {
 }
 
 TEST(practice_v1_preserves_settings_and_clears_unknown_played_data) {
+    constexpr u32 heard_after_story_clear = 0x85u | 0x1ffeu;
     const std::string path = fixture_path();
     write_fixture(path, legacy_save());
     FileStore files;
@@ -64,7 +65,7 @@ TEST(practice_v1_preserves_settings_and_clears_unknown_played_data) {
     CHECK_EQ(files.bgm_volume, 41);
     CHECK_EQ(files.effect_volume, 63);
     CHECK_EQ(files.cleared_mask, 1u << 7);
-    CHECK_EQ(files.heard_mask, 0x85u);
+    CHECK_EQ(files.heard_mask, heard_after_story_clear);
     for (u8 played : files.practice_played)
         CHECK_EQ(played, u8(0));
     files.mark_practice_stage_played(3, 2, 6);
@@ -75,7 +76,7 @@ TEST(practice_v1_preserves_settings_and_clears_unknown_played_data) {
     CHECK(roundtrip.practice_stage_played(3, 2, 6));
     CHECK_EQ(roundtrip.cleared_mask, 1u << 7);
     CHECK_EQ(roundtrip.bgm_volume, 41);
-    CHECK_EQ(roundtrip.heard_mask, 0x85u);
+    CHECK_EQ(roundtrip.heard_mask, heard_after_story_clear);
 }
 
 TEST(practice_v2_roundtrips_all_stage_character_and_rank_dimensions) {
