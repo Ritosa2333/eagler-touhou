@@ -804,6 +804,8 @@ test('TH128 resumes its shared download after two tracks and reuses every comple
   const descriptor = structuredClone(parsed.descriptor), downloads = [];
   descriptor.revision = revision;
   const tracks = descriptor.components.ogg.files;
+  descriptor.files['language-en']={...descriptor.files['language-zh'],source:'fixture/language-en',target:'/__eagler/language/lang_en.zip'};
+  descriptor.components.language.entries.push({id:'lang_en',file:'language-en'});
   const parts = new Map();
   for (const [id,row] of Object.entries(descriptor.files)) {
     const bytes = new TextEncoder().encode(id);
@@ -839,6 +841,12 @@ test('TH128 resumes its shared download after two tracks and reuses every comple
     downloads.length=0;
     await download();
     assert.deepEqual(downloads,[]);
+    job.languages=['lang_zh-hans','lang_en'];
+    await download();
+    assert.deepEqual(downloads,['language-en']);
+    const editions=(await session.acquisition.readCurrent('th128')).generation;
+    assert.equal(editions.files['language-zh'].objectId,complete.files['language-zh'].objectId);
+    assert.ok(editions.files['language-en'].objectId);
   });
 });
 

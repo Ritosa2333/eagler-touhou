@@ -5,8 +5,22 @@ export const TH128_PACKAGE_VERSION = 'th128-dat-ogg/1';
 const layout = 'sha256-58cd45fe7cac9af281d9de993a527ccfbbe6f27b89bcd0ca98a7031333fce200';
 const dataId = 'game-data', maxFile = 128 * 1024 * 1024, maxPackage = 256 * 1024 * 1024;
 
-export function th128MountedLanguage(generation: InstalledPackageGeneration | null) {
-  return generation?.descriptor.components.language?.entries?.find(entry => generation.files[entry.file]?.objectId)?.id;
+export function th128InstalledEditions(generation: InstalledPackageGeneration | null) {
+  return generation?.descriptor.components.language?.entries?.filter(entry => generation.files[entry.file]?.objectId) ?? [];
+}
+
+export function th128MountedLanguage(generation: InstalledPackageGeneration | null, preferred?: string) {
+  const installed = th128InstalledEditions(generation);
+  return (installed.find(entry => entry.id === preferred) ?? installed[0])?.id;
+}
+
+/** Only the launch view changes. Keep every installed edition in the Store. */
+export function selectTh128Edition(generation: InstalledPackageGeneration, preferred: string) {
+  const language = generation.descriptor.components.language;
+  const selected = th128InstalledEditions(generation).find(entry => entry.id === preferred);
+  if (!selected || !language?.entries || language.entries[0] === selected) return generation;
+  const entries = [selected, ...language.entries.filter(entry => entry !== selected)];
+  return {...generation, descriptor:{...generation.descriptor, components:{...generation.descriptor.components, language:{...language, entries}}}};
 }
 
 export function th128InstalledSoundtrack(generation: InstalledPackageGeneration | null | undefined) {

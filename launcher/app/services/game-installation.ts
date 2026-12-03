@@ -40,7 +40,7 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
     let published: Awaited<ReturnType<typeof fetchPublishedPackage>> = null;
     try {
       const publication = await acquisition.getPublication(version, signal);
-      published = publication.catalog?.games[game]
+      published = (game !== 'th128' || canInstallGameData(metadata, game)) && publication.catalog?.games[game]
         ? await fetchPublishedPackage(game, {...publication, signal, fetchImpl: acquisition.fetchImpl}) : null;
     } catch(error) {checkPreparationAbort(signal);}
     checkPreparationAbort(signal);
@@ -68,7 +68,8 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
     try {languageCache=await globalThis.caches?.open('eagler-touhou-language-packs-v1')??null;} catch {}
     const editions = hosted?.th128LanguagePacks?.normal;
     const languageOptions = editions ? Object.keys(editions).map(id => ({id, title:th128Languages[id as keyof typeof th128Languages]})) : hosted?.languageOptions;
-    const languages = await Promise.all(buildLanguageCatalog({languageOptions, legacyLanguages:hosted?.languages,
+    const publishedEditions = game === 'th128' ? published?.descriptor.components.language?.entries : undefined;
+    const languages = await Promise.all(buildLanguageCatalog({languageOptions, offlineEntries:publishedEditions, legacyLanguages:hosted?.languages,
       generation:current, translate:t,priority:languagePriority}).filter(entry=>entry.id!=='ja').map(async entry=>{
         const source=resolveLanguagePackSource(entry,baseUrl);
         const cached=source && source.packageLocal!==true && languageCache
@@ -76,7 +77,7 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
         const edition = editions?.[entry.id as keyof typeof editions];
         const ready = !!entry.packageObjectId || cached?.ok===true || !!edition && await cachedTh128Edition(languageCache, entry.id, edition, baseUrl);
         return {id:entry.id,title:entry.title||entry.id,ready,bytes:source?.bytes,
-          downloadable:!!edition || host?.shared.resourceMode!=='import' && !!source};
+          downloadable:!!edition || !!publishedEditions?.some(row=>row.id===entry.id) || host?.shared.resourceMode!=='import' && !!source};
       }));
     const ogg = descriptor ? runtimeOggFileIds(descriptor) : [];
     const embedded = 'embeddedOgg' in product.musicRuntime && product.musicRuntime.embeddedOgg === true;
@@ -251,7 +252,7 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
         const totals=musicTotals(ids),verifier=reuseVerifiedPackageObjects(generation);
         for(const id of ids.filter(id=>!generation.files[id]?.objectId)){
           const installed=await acquisition.installPublished(game,{...publication,gameVersion:version,signal,
-            addFileIds:[id],preserveLocalSource:true,expectedGenerationId:generation.id,fetchImpl:packageFetch,onTotals:totals,verifyObject:verifier.verify});
+            addFileIds:[id],preferredLanguage:language,preserveLocalSource:true,expectedGenerationId:generation.id,fetchImpl:packageFetch,onTotals:totals,verifyObject:verifier.verify});
           generation=installed.generation;verifier.remember(generation);
         }
       }
@@ -280,9 +281,18 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
       }
       return;
     }
+    if (game==='th128' && languages?.length && languages.some(id=>!generation.descriptor.components.language?.entries?.some(
+      entry=>entry.id===id && !!generation.files[entry.file]?.objectId))) {
+      const publication=await acquisition.getPublication('original',signal);
+      if (publication.catalog?.games[game]?.revision===generation.descriptor.revision) {
+        const installed=await acquisition.installPublished(game,{...publication,gameVersion:'original',expectedGenerationId:generation.id,
+          selectedComponentEntries:{language:[...languages]},fetchImpl:packageFetch,signal});
+        generation=installed.generation;
+      }
+    }
     for (const language of languages??[]) {
+      if (game==='th128' && generation.descriptor.components.language?.entries?.some(entry=>entry.id===language && generation.files[entry.file]?.objectId)) continue;
       const entry=catalog.find(entry=>entry.id===language);
-      if (game==='th128' && entry?.packageObjectId) continue;
       if (!entry?.pack && !entry?.packageObjectId) throw Error(t('installResources.languageMissing',{language}));
       await prepareLanguagePack({game,entry:entry!,baseUrl,signal,translate:t,fetchImpl:packageFetch});
     }

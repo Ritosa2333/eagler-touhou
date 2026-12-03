@@ -22,7 +22,7 @@ import {startPreparedGameBackground} from './game-preparation-background';
 import {runtimeOggFileIds} from './game-music-selection';
 import {TH128_INSTALLED_LANGUAGE, th128InstalledConfigure, th128InstalledMusic, th128LanguageAvailable} from '../../src/launcher/th128-installed-config.mts';
 import {prepareTh128CloudLanguage} from './th128-cloud-language';
-import {th128InstalledSoundtrack, th128MountedLanguage} from '../../src/launcher/th128-managed-package.mts';
+import {selectTh128Edition, th128InstalledSoundtrack, th128MountedLanguage} from '../../src/launcher/th128-managed-package.mts';
 import type {RuntimePlan, RuntimeService, RuntimeSnapshot} from './runtime';
 
 export type MultiplayerPreparation =
@@ -129,6 +129,9 @@ async function initialGamePlan(input: GamePreparationInput, acquired: PackageAcq
     const loaded = await ensureOggStartup({generation:plan.generation, productId:input.productId, music:'ogg-full',
       acquisition:input.acquisition, completeSet:true, signal:input.signal, translate:input.translate, onProgress:input.onProgress});
     plan.generation = loaded.generation;
+  }
+  if (plan.game === 'th128' && plan.generation) {
+    plan.generation = selectTh128Edition(plan.generation, plan.runtimeVariant === 'multiplayer' ? 'lang_zh-hans' : input.settings.language);
   }
   await mountCloudLanguage(input, plan);
   // A DATA-only import has no soundtrack declaration yet. Pin the declaration

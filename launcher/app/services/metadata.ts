@@ -13,7 +13,7 @@ import {originalResourcesRequireImport} from '../../src/contracts/resource-mode.
 import {buildLanguageCatalog} from '../../src/launcher/language-catalog.mts';
 import {loadOfflineLanguageIndex} from '../../src/launcher/offline-language-index.mts';
 import type {SettingsContext} from '../models/game-settings';
-import {th128InstalledSoundtrack, th128MountedLanguage} from '../../src/launcher/th128-managed-package.mts';
+import {th128InstalledEditions, th128InstalledSoundtrack, th128MountedLanguage} from '../../src/launcher/th128-managed-package.mts';
 import {th128RoomAvailable} from './runtime-entry-authority';
 
 export interface MetadataSnapshot {
@@ -186,7 +186,7 @@ export function createMetadataService(options: MetadataServiceOptions) {
     const importServer = productRequiresImport(gameId);
     // A product with a fixed import catalog mounts its own game language.
     const importLanguages = importServer && 'localLanguageOptions' in product ? product.localLanguageOptions : null;
-    const th128Language = gameId === 'th128' ? th128MountedLanguage(generation) : undefined;
+    const installedEditions = gameId === 'th128' ? th128InstalledEditions(generation) : [];
     const hasTh128OnlinePackage = gameId === 'th128' && !requiresLocalGameData(snapshot, gameId);
     const publishedLocales = hasTh128OnlinePackage ? snapshot.releaseCatalog?.games.th128?.locales : undefined;
     const japanese = {id: 'ja', title: '日本語', pack: null};
@@ -198,8 +198,8 @@ export function createMetadataService(options: MetadataServiceOptions) {
       : Array.isArray(publishedLocales) && publishedLocales.includes('lang_zh-hans') && publishedLocales.includes('ja')
       ? [japanese, {id: 'lang_zh-hans', title: '简体中文（thcrap）', pack: null},
         ...(publishedLocales.includes('lang_en') ? [english] : [])]
-      : th128Language === 'lang_en' ? [english]
-        : th128Language === 'ja' || (!th128Language && hasTh128OnlinePackage) ? [japanese] : importLanguages;
+      : installedEditions.length ? installedEditions.map(({id, title}) => ({id, title:title || th128Languages[id as keyof typeof th128Languages], pack:null}))
+        : hasTh128OnlinePackage ? [japanese] : importLanguages;
     return {
       productId, uiLocale: locale, hostFeatures: hostGame?.features,
       beautyInstalled: snapshot.beautyInstalled.has(gameId),

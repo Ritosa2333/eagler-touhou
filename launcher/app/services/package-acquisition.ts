@@ -269,7 +269,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
       const cloudLanguages = metadataSnapshot.siteManifest?.games.th128?.th128LanguagePacks;
       const current = installed.generation;
       if (game === 'th128' && !cloudLanguages && current.descriptor.runtimeRequirement?.retailVorbis === 1 &&
-          ['ja', 'lang_zh-hans', 'lang_en'].includes(request.language) && th128MountedLanguage(current) !== request.language) {
+          ['ja', 'lang_zh-hans', 'lang_en'].includes(request.language) && th128MountedLanguage(current, request.language) !== request.language) {
         try {
           request.onAcquisitionActivity?.(true);
           progress(request, 'package.installingResources');
@@ -287,7 +287,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
         && !requiresLocalGameData(metadataSnapshot, game)
         ? metadataSnapshot.releaseCatalog?.games.th128 : undefined;
       if (th128Publication && Array.isArray(th128Publication.locales) && th128Publication.locales.includes(request.language) &&
-          th128MountedLanguage(installed.generation) !== request.language) {
+          th128MountedLanguage(installed.generation, request.language) !== request.language) {
         try {
           request.onAcquisitionActivity?.(true);
           progress(request, 'package.installingResources');

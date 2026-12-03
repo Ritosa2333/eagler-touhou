@@ -159,12 +159,13 @@ async function retailRevision(files) {
 // Keep the installed DAT and locally encoded tracks when the player changes language.
 export async function replaceTh128RetailLanguage(current, edition) {
   const files = {...current.files};
-  for (const row of current.components.language?.entries ?? []) delete files[row.file];
+  const previous = current.components.language?.entries ?? [];
+  for (const row of previous) if (row.id === edition.id) delete files[row.file];
   const {id, title, blob} = edition, name = (id === 'ja' ? 'lang_ja' : id) + '.zip';
   const file = 'language:' + id, sha256 = await sha256Hex(blob);
   files[file] = {source: 'games/th128/language/' + name, target: '/__eagler/language/' + name,
     bytes: blob.size, sha256, revision: 'local-' + sha256.slice(0, 24)};
-  const language = {type: 'language', entries: [{id, title, file}]};
+  const language = {type: 'language', entries: [{id, title, file}, ...previous.filter(row => row.id !== id)]};
   return {...current, files, components: {...current.components, language}, revision: await retailRevision(files)};
 }
 
