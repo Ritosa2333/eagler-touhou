@@ -126,9 +126,9 @@ check('launched 守卫与空/超大文件拒收', async () => {
   const {command} = adapter();
   await assert.rejects(command({command: 'write', path: 'replay/th13_15.rpy', bytes: []}), /文件大小无效/);
   await assert.rejects(command({command: 'write', path: 'replay/th13_15.rpy',
-    bytes: new Array(64 * 1024 * 1024 + 1).fill(0)}), /文件大小无效/);
+    bytes: new Uint8Array(64 * 1024 * 1024 + 1)}), /文件大小无效/);
   await assert.rejects(command({command: 'write', path: 'replay/th13_15.rpy',
-    bytes: new Array(1024 * 1024 + 1).fill(0)}), /录像文件过大/);
+    bytes: new Uint8Array(1024 * 1024 + 1)}), /录像文件过大/);
   await assert.rejects(command({command: 'write', path: 'th13.cfg', bytes: [1]}), /不支持写入此文件/);
   await assert.rejects(command({command: 'read', path: 'th13.cfg'}), /文件不存在/);
 });
