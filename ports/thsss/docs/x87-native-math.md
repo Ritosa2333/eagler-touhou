@@ -135,9 +135,10 @@ Measured on replay `thSSS_19` over 2,000 ticks, the largest position gap is 0.00
 The first gap is one float step on a bullet at tick 1874. The Koishi fan's opening bullet stores the
 retail direction `4615435696138616832`, and the player direction at tick 314 matches the retail bits.
 
-`a * Sin(x)` and `a * Cos(x)` stay on `MulSin` / `MulCos`. The product uses the transcendental's
-64-bit register value, the one that has not yet been stored as a double, and that product rounds
-once to 24 bits. While a replay or script is loading, `Round24Enabled` is false and the helpers use
+`a * Sin(x)` and `a * Cos(x)` stay on `MulSin` / `MulCos`, including when `a` is a float such as
+`Velocity`. The product uses the transcendental's 64-bit register value, the one that has not yet
+been stored as a double, and that product rounds once to 24 bits. A float factor loads into the
+register exactly, so it does not change that product. While a replay or script is loading, `Round24Enabled` is false and the helpers use
 ordinary double arithmetic. `THSSS.Browser.csproj` runs the rewriter between `TransformSources` and
 `CoreCompile`.
 

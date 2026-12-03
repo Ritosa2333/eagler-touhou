@@ -146,7 +146,9 @@ internal static class Program
 					call = null;
 					other = null;
 				}
-				if (call != null && IsDouble(other))
+				// Velocity and scale are float. A float loaded into the x87 register is exact,
+				// and the multiply still sees the 64-bit transcendental.
+				if (call != null && IsReal(other))
 				{
 					var name = ((MemberAccessExpressionSyntax)call.Expression).Name.Identifier.Text;
 					var visitedOther = (ExpressionSyntax)Visit(other);
@@ -268,6 +270,13 @@ internal static class Program
 		{
 			var type = model.GetTypeInfo(node).Type;
 			return type != null && type.SpecialType == SpecialType.System_Double;
+		}
+
+		private bool IsReal(ExpressionSyntax node)
+		{
+			var type = model.GetTypeInfo(node).Type;
+			return type != null && (type.SpecialType == SpecialType.System_Double
+				|| type.SpecialType == SpecialType.System_Single);
 		}
 
 		// True when every leaf is Math.PI or an integer factor of at most 18.
