@@ -1,6 +1,6 @@
 {
   "schema": "bro/app-shell/1",
-  "version": "sha256-149cbf5e8b00347c91b79703c8a8849f7210392ca99b89140c8b5631ea146b21",
+  "version": "sha256-41bf945d06ce002d3e9c3daeb6c54241880f14745b108623cc0552bb49cbfd37",
   "files": [
     {
       "p": "bro.html",
@@ -89,8 +89,8 @@
     },
     {
       "p": "src/resource_cache.mjs",
-      "n": 19241,
-      "h": "61e5b8cbc7f8a12f04a8e1055559916fc90d335a8eefeb36d03fa93fda33562f"
+      "n": 20379,
+      "h": "dbcbbcc8f2992a05080231e8b55434991dc912cc3f1a17b1c2b11ae63e54fb7a"
     },
     {
       "p": "src/rollback.mjs",
@@ -134,8 +134,8 @@
     },
     {
       "p": "src/storage.mjs",
-      "n": 11829,
-      "h": "377bf2e252e4efee838561395301fc6e6fb039b90bf99ec93ab19207f340b368"
+      "n": 12659,
+      "h": "0ab31029a89ba459d6e1ebf741d68e48e77fc0dcbc6d1ebfe6b5323d31b91d5b"
     },
     {
       "p": "src/text.mjs",

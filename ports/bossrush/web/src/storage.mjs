@@ -99,8 +99,11 @@ export function createStorage(Module, opts = {}) {
     syncs: 0, errors: [], lastSync: '',
   };
   let db = null;
-  let busy = false;
-  let dirty = false;
+  /* 串行落盘队列：每次 sync() 排到队尾，返回的 Promise 在本轮真正完成后才 resolve。
+     旧实现 busy 时 dirty=true 立即 return stats，flush() 会拿到「已落盘」的假信号，
+     requestQuit 据此发 exit 卸载 iframe，补偿事务被中断 → Score.dat/Spellcard.dat 丢失。
+     串行链让调用方（flush/importData/save_files）真正等到写盘完成。 */
+  let syncTail = Promise.resolve();
 
   const note = (e) => {
     if (stats.errors.length < 12) stats.errors.push(String(e && e.message ? e.message : e));
@@ -195,7 +198,8 @@ export function createStorage(Module, opts = {}) {
     return stats;
   }
 
-  async function sync(force = false) {
+  /* 真正执行一次落盘（调用方保证串行，不会与别的 runSync 并发）。 */
+  async function runSync(force) {
     if (!db) {
       /* 降级：只把 setting 同步写进 localStorage（同步 API，卸载不丢）。 */
       try {
@@ -209,8 +213,6 @@ export function createStorage(Module, opts = {}) {
       } catch (e) { note('localStorage sync: ' + e.message); }
       return stats;
     }
-    if (busy) { dirty = true; return stats; }
-    busy = true;
     try {
       const files = collect();
       const changed = force ? files : files.filter((f) => known.get(f.path) !== f.sig);
@@ -235,11 +237,16 @@ export function createStorage(Module, opts = {}) {
         tx.onabort = () => reject(tx.error || new Error('idb tx aborted'));
       });
     } catch (e) { note('sync: ' + e.message); }
-    finally {
-      busy = false;
-      if (dirty) { dirty = false; sync(); }
-    }
     return stats;
+  }
+
+  /* 串行队列：每个 sync() 排到队尾，返回的 Promise 在本轮真正写盘完成后才 resolve。
+     force=true 不能被并发的普通 sync 吞掉——排队即可，force 随本轮参数传递。 */
+  function sync(force = false) {
+    const run = syncTail.then(() => runSync(force));
+    // 队列不能被单次失败打断：无论本轮成功失败，tail 都要继续。
+    syncTail = run.then(() => undefined, () => undefined);
+    return run;
   }
 
   function tick(frameNo) {

@@ -157,6 +157,32 @@ export function createResourceCache(opts = {}) {
   };
   reindex();
 
+  // 切版本后仍可能被引用的 hash：当前清单 + 上一版清单 + 导入包覆盖项。
+  // 与 gc() 共用同一判定，避免 blob URL 与 Cache Storage 的保留集不一致。
+  const collectKeepHashes = () => {
+    const keep = new Set();
+    for (const file of active?.files || []) keep.add(String(file.h || '').toLowerCase());
+    for (const file of previous?.files || []) keep.add(String(file.h || '').toLowerCase());
+    for (const value of Object.values(overrides)) if (value?.h) keep.add(String(value.h).toLowerCase());
+    return keep;
+  };
+
+  // url() 里创建的 object URL 是长期持有的（renderer 的 img.src / text 的 FontFace），
+  // 只增不 revoke 会在反复切版本时累积整份资源的内存。清单提交后立刻回收不再引用的
+  // 旧 hash；保留 current+previous+overrides，故正在使用与刚切走的 URL 不受影响。
+  const revokeStaleBlobUrls = () => {
+    if (typeof URL === 'undefined' || typeof URL.revokeObjectURL !== 'function') return 0;
+    const keep = collectKeepHashes();
+    let revoked = 0;
+    for (const [hash, objectUrl] of blobUrls) {
+      if (keep.has(hash)) continue;
+      try { URL.revokeObjectURL(objectUrl); } catch { /* 宿主可能已回收该 URL */ }
+      blobUrls.delete(hash);
+      revoked++;
+    }
+    return revoked;
+  };
+
   const cache = async () => {
     if (!cacheApi || typeof cacheApi.open !== 'function') return null;
     if (!cachePromise) cachePromise = cacheApi.open(cacheName);
@@ -366,7 +392,8 @@ export function createResourceCache(opts = {}) {
     writeJson(store, ACTIVE_KEY, active);
     writeJson(store, PREVIOUS_KEY, previous);
     reindex();
-    return { version: active.version, previousVersion: previous?.version || null };
+    const revokedBlobUrls = revokeStaleBlobUrls();
+    return { version: active.version, previousVersion: previous?.version || null, revokedBlobUrls };
   }
 
   /** 只预取指定文件（默认全部变化项），用于在线分发或手动“更新资源”。 */
@@ -421,10 +448,7 @@ export function createResourceCache(opts = {}) {
   async function gc() {
     const c = await cache();
     if (!c || typeof c.keys !== 'function') return { deleted: 0 };
-    const keep = new Set();
-    for (const file of active?.files || []) keep.add(String(file.h).toLowerCase());
-    for (const file of previous?.files || []) keep.add(String(file.h).toLowerCase());
-    for (const value of Object.values(overrides)) if (value?.h) keep.add(String(value.h).toLowerCase());
+    const keep = collectKeepHashes();
     let deleted = 0;
     for (const key of await c.keys()) {
       const hash = hashFromRequest(key);
