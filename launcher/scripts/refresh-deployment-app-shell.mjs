@@ -5,7 +5,7 @@ assertReactFrontendEnvironment();
 import {writeLegacySiteManifestAlias} from '../compat/site-manifest.mjs';
 import { HOST_RUNTIME_FEATURE_IDS, PRODUCT_GAMES } from "../lib/contracts/product-catalog.mjs";
 import { PRODUCT_CONTENT } from "../lib/content-definition.mjs";
-import { createImportOnlyGameEntry } from "../lib/publication-host-seed.mjs";
+import { addPublishedTh128Languages, createImportOnlyGameEntry } from "../lib/publication-host-seed.mjs";
 import { createHash, randomUUID } from "node:crypto";
 import { constants as fsConstants } from "node:fs";
 import { copyFile, cp, lstat, mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
@@ -44,10 +44,12 @@ const sharedOption = values.find(value => value.startsWith("--shared-overrides="
 const runtimeOption = values.find(value => value.startsWith("--runtime-release="));
 const resourcesOption = values.find(value => value.startsWith("--game-resources="));
 const externalInventoryOption = values.find(value => value.startsWith("--external-resource-inventory="));
+const publishTh128Languages = values.includes("--publish-th128-languages");
 const rootValue = values.find(value => !value.startsWith("--"));
 if (!rootValue || values.some(value => value !== rootValue && value !== "--frontend" && value !== "--enable-app-shell" &&
+    value !== "--publish-th128-languages" &&
     ![siteUrlOption, artworkOption, sharedOption, runtimeOption, resourcesOption, externalInventoryOption, verifiedBaseOption].includes(value))) {
-  throw new Error("usage: node scripts/refresh-deployment-app-shell.mjs <deployment-root> [--frontend] [--enable-app-shell] [--site-url=https://example.com/] [--artwork-dir=<path>] [--shared-overrides=<json>] [--runtime-release=<path>] [--game-resources=<path>] [--external-resource-inventory=<json>]");
+  throw new Error("usage: node scripts/refresh-deployment-app-shell.mjs <deployment-root> [--frontend] [--enable-app-shell] [--site-url=https://example.com/] [--artwork-dir=<path>] [--shared-overrides=<json>] [--runtime-release=<path>] [--game-resources=<path>] [--external-resource-inventory=<json>] [--publish-th128-languages]");
 }
 if (enableAppShell && (!refreshFrontend || !siteUrlOption)) throw new Error("--enable-app-shell requires --frontend and an explicit --site-url");
 const root = resolve(rootValue);
@@ -303,6 +305,8 @@ if (runtimeOption) {
   hostManifest = validateSiteManifest(hostManifest);
   runtimeUpdate = { manifestSha256: createHash("sha256").update(manifestBytes).digest("hex"), games };
 }
+
+if (publishTh128Languages) hostManifest = validateSiteManifest(addPublishedTh128Languages(hostManifest));
 
 // Source/deployment preparation, not a hot in-place server update. Migrate any
 // legacy loose code as one verified generation before rebuilding the shell.

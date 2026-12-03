@@ -112,9 +112,12 @@ function identityPlan(input: FilePreparationInput, acquired: PackageAcquisitionR
 async function mountCloudLanguage(input: FilePreparationInput, plan: RuntimePlan) {
   if (plan.game !== 'th128') return;
   const packs = input.acquisition.getMetadata().siteManifest?.games.th128?.th128LanguagePacks;
-  if (!packs || plan.runtimeVariant === 'normal' && th128MountedLanguage(plan.generation) === input.settings.language) return;
+  if (!packs) return;
+  const multiplayer = plan.runtimeVariant === 'multiplayer';
+  const mounted = th128MountedLanguage(plan.generation);
+  if (multiplayer ? !packs.multiplayer : mounted === input.settings.language) return;
   plan.th128CloudLanguage = await prepareTh128CloudLanguage({
-    packs, multiplayer: plan.runtimeVariant === 'multiplayer', language: input.settings.language,
+    packs, multiplayer, language: input.settings.language,
     baseUrl: input.baseUrl, fetchImpl: input.acquisition.getPackageFetch('th128'),
     signal: input.signal, translate: input.translate, onProgress: input.onProgress,
     onFallback: (input as GamePreparationInput).onWarning,
