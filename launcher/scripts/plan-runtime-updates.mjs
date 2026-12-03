@@ -56,8 +56,12 @@ function isPublishedRuntime(entry) {
 }
 function resourcePolicy(product) {
   if (!product) return null;
-  // The score roster labels the launcher matrix and has no resource payload.
+  // Visibility, score labels and startup readiness do not change resource bytes.
   const {testOnly, buildOptIn, scoreLoadouts, ...policy} = product;
+  if (policy.musicRuntime) {
+    const {requiresCompleteOgg, startupTracks, ...musicRuntime} = policy.musicRuntime;
+    policy.musicRuntime = musicRuntime;
+  }
   return policy;
 }
 
