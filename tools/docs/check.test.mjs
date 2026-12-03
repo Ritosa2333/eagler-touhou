@@ -132,6 +132,10 @@ test('verified without an evidence link fails', () => {
   assert.ok(validateAdaptationMarkdown(markdown, { port, checklist }).some(issue => issue.includes('已验证但没有证据链接')));
 });
 
+test('a title without a built-in demo marks VERIFY-01 not applicable', () => {
+  assert.equal(notApplicable(checklist.checks.find(check => check.id === 'VERIFY-01'), 'thsss', 'normal'), '本作没有内置 Demo 回放');
+});
+
 test('required high-refresh behavior cannot be marked not applicable', () => {
   const markdown = rowWithStatus(adaptationMarkdown(port), 'DISPLAY-02', 0, '不适用', '本机不测高刷新');
   assert.ok(validateAdaptationMarkdown(markdown, { port, checklist }).some(issue => issue.includes('DISPLAY-02/normal 不能标为“不适用”')));

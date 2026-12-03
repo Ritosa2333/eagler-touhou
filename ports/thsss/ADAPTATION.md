@@ -160,13 +160,13 @@
 | 编号 | 检查项 | normal | 记录 |
 | --- | --- | --- | --- |
 | VERIFY-01 | [全部内置 Demo 对照](../../docs/adaptation/validation.md#verify-01) | 不适用 | 本作没有内置 Demo 回放。 |
-| VERIFY-02 | [长 Replay 样本](../../docs/adaptation/validation.md#verify-02) | 已验证 | `thSSS_19` 全长 35,013 帧。坐标、方向、发射角与零售逐位一致，浏览器与零售同帧结束。 |
-| VERIFY-03 | [原版基准与内容哈希](../../docs/adaptation/validation.md#verify-03) | 已验证 | `thSSS_19` 回放 `a13c45a77bf7bdc159556b04e956e99fdd7a0bac6d87c3141bc83acd0912a436`、`THSSS.exe` `a418cdf9cc20f78ca7907615fd631b2ffd59a7a97b40ae6af40eea62eaeaa580`、资源 `b0c404ade9501ecc7c21ec5d0f90869a14277e7fc3350647569941eec61fc233` 与零售轨迹头一致。轨迹 `28522824048b8530c0bcf003ebd01bf43e6b06a555b6a42dec9bff8b65232126`。 |
-| VERIFY-04 | [读取固定基准](../../docs/adaptation/validation.md#verify-04) | 已验证 | long 套件检查前后，回放、`THSSS.exe` 与原版轨迹哈希保持原值。 |
+| VERIFY-02 | [长 Replay 样本](../../docs/adaptation/validation.md#verify-02) | 已验证 | `thSSS_19` 全长 35,013 帧。坐标、方向、发射角与零售逐位一致，浏览器与零售同帧结束。见 [replay-verify-windows.md](docs/replay-verify-windows.md) 与[运行验收记录](#运行验收记录)。 |
+| VERIFY-03 | [原版基准与内容哈希](../../docs/adaptation/validation.md#verify-03) | 已验证 | `thSSS_19` 回放 `a13c45a77bf7bdc159556b04e956e99fdd7a0bac6d87c3141bc83acd0912a436`、`THSSS.exe` `a418cdf9cc20f78ca7907615fd631b2ffd59a7a97b40ae6af40eea62eaeaa580`、资源 `b0c404ade9501ecc7c21ec5d0f90869a14277e7fc3350647569941eec61fc233` 与零售轨迹头一致。轨迹 `28522824048b8530c0bcf003ebd01bf43e6b06a555b6a42dec9bff8b65232126`。见[运行验收记录](#运行验收记录)。 |
+| VERIFY-04 | [读取固定基准](../../docs/adaptation/validation.md#verify-04) | 已验证 | long 套件检查前后，回放、`THSSS.exe` 与原版轨迹哈希保持原值。见[运行验收记录](#运行验收记录)。 |
 | VERIFY-05 | [单独维护原版基准](../../docs/adaptation/validation.md#verify-05) | 待核对 | 通关交接（`GameSetMenu`、`FinalReplaySaveMenu`、`GameOverMenu`）现在写 `complete`。已有的 35,013 帧捕获是在这之前采集的，金标仍未写入。 |
-| VERIFY-06 | [逐逻辑帧比较](../../docs/adaptation/validation.md#verify-06) | 已验证 | 注入测试把差异归到 `player`。实体 `id` 现为列表序号。已有捕获的第一处摘要差异是当时的进程对象哈希；去掉该哈希和墙钟后，35,013 帧的状态字段一致。 |
-| VERIFY-07 | [诊断构建与正常构建](../../docs/adaptation/validation.md#verify-07) | 已验证 | Release 普通构建定义为 `TRACE;BROWSER;RELEASE`，程序集没有 `THSSS.Observe`。诊断构建追加 `THSSS_DIAGNOSTIC`，并生成完整类型元数据；程序集含 `Observe`、`RngTape`、`VerifySnapshot`。普通构建仍走自己的回放开档。 |
-| VERIFY-08 | [本作状态映射与结束条件](../../docs/adaptation/validation.md#verify-08) | 已验证 | 首个对照帧是 StEx 逻辑帧 0。类别与 `tools/replay-verifier/state-schema.json` 一致，Splash 不进轨迹。结束条件是进入 GameOverMenu 之前。 |
+| VERIFY-06 | [逐逻辑帧比较](../../docs/adaptation/validation.md#verify-06) | 已验证 | 注入测试把差异归到 `player`。实体 `id` 现为列表序号。已有捕获的第一处摘要差异是当时的进程对象哈希；去掉该哈希和墙钟后，35,013 帧的状态字段一致。见 [replay-verify-windows.md](docs/replay-verify-windows.md) 与[运行验收记录](#运行验收记录)。 |
+| VERIFY-07 | [诊断构建与正常构建](../../docs/adaptation/validation.md#verify-07) | 已验证 | Release 普通构建定义为 `TRACE;BROWSER;RELEASE`，程序集没有 `THSSS.Observe`。诊断构建追加 `THSSS_DIAGNOSTIC`，并生成完整类型元数据；程序集含 `Observe`、`RngTape`、`VerifySnapshot`。普通构建仍走自己的回放开档。见[运行验收记录](#运行验收记录)。 |
+| VERIFY-08 | [本作状态映射与结束条件](../../docs/adaptation/validation.md#verify-08) | 已验证 | 首个对照帧是 StEx 逻辑帧 0。类别与 `tools/replay-verifier/state-schema.json` 一致，Splash 不进轨迹。结束条件是进入 GameOverMenu 之前。见[运行验收记录](#运行验收记录)。 |
 
 <!-- manual-verification -->
 
