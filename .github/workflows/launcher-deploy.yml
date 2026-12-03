@@ -271,7 +271,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: ${{ runner.temp }}/parts
-      - name: Seal the exact frontend and Runtime archives together
+      - name: Seal the separately uploaded frontend and Runtime archives
         run: |
           set -o pipefail
           parts="$RUNNER_TEMP/parts"
@@ -287,14 +287,13 @@ jobs:
             cp "$parts/runtime-$game/runtime.tar.gz" "$output/runtime-$game.tar.gz"
             test "$(tar -xOzf "$output/runtime-$game.tar.gz" source-revision)" = "$REVISION"
           done < <(jq -r '.[]' <<< "$GAMES")
-          cd "$output"
-          sha256sum release-plan.json ./*.tar.gz > SHA256SUMS
+          mkdir -p "$RUNNER_TEMP/seal"
+          (cd "$output" && sha256sum release-plan.json ./*.tar.gz) > "$RUNNER_TEMP/seal/SHA256SUMS"
+          (cd "$parts/launcher-source" && sha256sum launcher-source.tar.gz) > "$RUNNER_TEMP/seal/publisher.sha256"
       - uses: actions/upload-artifact@v4
         with:
           name: launcher-candidate
-          path: ${{ runner.temp }}/candidate
-          compression-level: 0
-          include-hidden-files: true
+          path: ${{ runner.temp }}/seal
           if-no-files-found: error
 
   test-site:
@@ -308,33 +307,44 @@ jobs:
     env:
       REVISION: ${{ needs.plan.outputs.revision }}
       CI_RUN: ${{ needs.plan.outputs.ci_run }}
+      GAMES: ${{ needs.plan.outputs.games }}
     outputs:
       release_id: ${{ steps.stage.outputs.release_id }}
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: launcher-candidate
-          path: ${{ runner.temp }}/test-candidate
-      - name: Pack the sealed publisher and frontend
+          path: ${{ runner.temp }}/test-artifacts
+      - name: Verify each release archive against the sealed candidate
         run: |
           set -o pipefail
           [[ $REVISION =~ ^[a-f0-9]{40}$ ]]
+          artifacts="$RUNNER_TEMP/test-artifacts"
           transfer="$RUNNER_TEMP/test-candidate"
-          mkdir -p "$transfer/bundle/common" "$transfer/bundle/tools"
+          mkdir -p "$transfer/parts"
+          (cd "$artifacts/launcher-source" && sha256sum -c "$artifacts/launcher-candidate/publisher.sha256")
+          tar -xzf "$artifacts/launcher-source/launcher-source.tar.gz" -C "$transfer"
+          cp "$artifacts/launcher-candidate/SHA256SUMS" "$transfer/parts/"
+          cp "$artifacts/launcher-candidate-plan/release-plan.json" "$transfer/parts/"
+          cp "$artifacts/launcher-frontend/launcher-frontend.tar.gz" "$transfer/parts/"
+          while IFS= read -r game; do
+            [[ $game =~ ^[a-z0-9]+$ ]]
+            cp "$artifacts/runtime-$game/runtime.tar.gz" "$transfer/parts/runtime-$game.tar.gz"
+          done < <(jq -r '.[]' <<< "$GAMES")
           jq -e --arg revision "$REVISION" '.launcherSource | .revision == $revision and .dirty == false' \
             "$transfer/bundle/launcher/self-host-provenance.json"
           (cd "$transfer/parts" && sha256sum -c SHA256SUMS)
-          tar -czf "$RUNNER_TEMP/launcher-transfer.tar.gz" -C "$transfer" bundle parts
-          python3 - "$RUNNER_TEMP/launcher-transfer.tar.gz" "$transfer/parts" <<'PY'
+          python3 - "$transfer" "$artifacts/launcher-source/launcher-source.tar.gz" <<'PY'
           import sys
           import tarfile
           from pathlib import Path
 
           limit = 15 * 1024 * 1024
-          transfer, parts = map(Path, sys.argv[1:])
-          for path in [transfer, *sorted(parts.glob('*.tar.gz'))]:
-              if path.stat().st_size > limit:
+          transfer, publisher = map(Path, sys.argv[1:])
+          frontend = transfer / 'parts' / 'launcher-frontend.tar.gz'
+          for path in [publisher, *transfer.rglob('*')]:
+              if path.is_file() and path != frontend and path.stat().st_size > limit:
                   raise SystemExit(f'{path.name} is larger than 15 MiB')
+          for path in [publisher, *sorted((transfer / 'parts').glob('*.tar.gz'))]:
               with tarfile.open(path) as archive:
                   for member in archive:
                       if member.isfile() and member.size > limit:
@@ -364,11 +374,12 @@ jobs:
           printf '%s\n' "$DEPLOY_KEY" > "$key"
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$known_hosts"
           for attempt in 1 2 3; do
-            if ssh -T -i "$key" -o IdentitiesOnly=yes -o BatchMode=yes \
+            if tar -czf - -C "$RUNNER_TEMP/test-candidate" bundle parts | \
+              ssh -T -i "$key" -o IdentitiesOnly=yes -o BatchMode=yes \
               -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 \
               -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$known_hosts" \
               "root@$DEPLOY_HOST" "stage-combined $REVISION $CI_RUN" \
-              < "$RUNNER_TEMP/launcher-transfer.tar.gz" | tee "$RUNNER_TEMP/launcher-stage.log"; then
+              | tee "$RUNNER_TEMP/launcher-stage.log"; then
               break
             else
               result=$?
