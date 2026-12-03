@@ -161,6 +161,42 @@ void exercise_empty_device(Audio& owner){
     assert(std::all_of(silence.begin(),silence.end(),[](float v){return v==0;}));
     owner.sounds.release(device);
 }
+#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+void exercise_seek(Audio& owner,Wave& wave){
+    void* device=nullptr;assert(owner.devices.create_device(&device)==0);sdl_audio_pause(1);
+    SoundBufferDescription desc{};desc.size=sizeof(desc);desc.flags=0x80c8;
+    desc.bytes=u32(wave.bytes.size());desc.format=&wave.format.encoding;
+    void* voices[3]{};
+    for(auto& voice:voices){
+        assert(owner.sounds.create_buffer(device,desc,&voice)==0);SoundLock area{};
+        assert(owner.buffers.lock(voice,0,desc.bytes,area,true)==0);
+        std::memcpy(area.first,wave.bytes.data(),desc.bytes);assert(owner.buffers.unlock(voice,area)==0);
+    }
+    const auto frames=u32(wave.bytes.size()/wave.format.alignment)*44100/wave.format.sample_rate+2048;
+    std::vector<float> pcm(frames*2);
+    auto mix=[&](){assert(sdl_audio_render(pcm.data(),frames)==frames);};
+    auto silent=[&](){mix();return std::all_of(pcm.begin(),pcm.end(),[](float v){return v==0;});};
+    assert(owner.buffers.play(voices[0],0,0)==0);sdl_audio_replay_seek_output(1);
+    u32 status=~0u;assert(owner.buffers.status(voices[0],&status)==0&&status==0);assert(silent());
+    assert(owner.buffers.play(voices[1],0,0)==0);
+    assert(owner.buffers.status(voices[1],&status)==0&&status==0);
+    assert(sdl_audio_replay_seek_tick()==1);sdl_audio_replay_seek_output(0);assert(silent());
+    assert(owner.buffers.play(voices[1],0,0)==0);assert(!silent());
+    assert(owner.buffers.play(voices[2],0,0)==0);assert(!silent());
+    for(auto voice:voices)owner.sounds.release(voice);
+    // Notification-backed music follows the existing stream while seeking.
+    void* music=nullptr;assert(owner.sounds.create_buffer(device,desc,&music)==0);SoundLock area{};
+    assert(owner.buffers.lock(music,0,desc.bytes,area,true)==0);
+    std::memcpy(area.first,wave.bytes.data(),desc.bytes);assert(owner.buffers.unlock(music,area)==0);
+    const auto event=sdl_audio_event(0,0);SoundNotification note{desc.bytes-1,event};
+    assert(owner.sounds.set_notifications(music,1,&note)==0);assert(owner.buffers.play(music,0,1)==0);
+    sdl_audio_replay_seek_output(1);assert(sdl_audio_replay_seek_tick()==1);
+    assert(owner.buffers.status(music,&status)==0&&status==5);assert(!silent());
+    sdl_audio_replay_seek_output(0);assert(owner.buffers.status(music,&status)==0&&status==5);
+    assert(!silent());owner.sounds.release(music);sdl_audio_event(2,event);owner.sounds.release(device);
+    std::puts("seek_existing_sfx=silent skipped_sfx=silent live_sfx=pcm music=preserved");
+}
+#endif
 void exercise_device(Audio& owner,Wave& wave){
     void* device=nullptr;assert(owner.devices.create_device(&device)==0&&device);
     sdl_audio_pause(1);
@@ -225,7 +261,11 @@ int main(int argc,char** argv){
         Audio* audio=audio_create(&files);assert(audio);
         exercise_empty_device(*audio);
         if(argc>3)assert(audio->initialize(0)==0);
-        exercise(*audio,wave,trace?&trace:nullptr);exercise_device(*audio,wave);audio_destroy(audio);
+        exercise(*audio,wave,trace?&trace:nullptr);exercise_device(*audio,wave);
+#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+        exercise_seek(*audio,wave);
+#endif
+        audio_destroy(audio);
         assert(stats()[1]==0&&stats()[2]==0&&stats()[8]==0);
     }
     sdl_audio_shutdown();
