@@ -38,7 +38,7 @@ flowchart TD
 | 原生服务 | [NativeRoomTransport](../../common/include/eagler/netplay/NativeRoomTransport.hpp)、[NativeLobby](../../common/include/eagler/netplay/NativeLobby.hpp)、[NativeRuntime](../../common/include/eagler/io/NativeRuntime.hpp) | 封装 SDK、工作线程、房间和制品读取。大厅接口仍公开依赖 JSON，传输接口使用标准 C++ 类型。 |
 | 构建与安装 | [common CMake](../../common/CMakeLists.txt)、[编译策略](../../common/cmake/NativeCompiler.cmake)、[安装](../../common/cmake/NativeRuntime.cmake) | 按目标工具链组装依赖、程序与许可文件，记录实际入口及目标架构。 |
 
-th12、th17 两版已有独立游戏库目标，th12 另有 `th12_sdl_host`。th08、th09、th10、th11、th13、th14、th15 的当前入口主要将游戏与宿主源码编入同一程序。th10 的游戏目录还通过本地化日志引用 SDL；th13 的游戏绘制接口引用 `portable/sdl` 下的状态类型。后续拆分沿这些实际依赖进行。[th10 依赖](../../ports/th10/web/cpp/game/Localization.cpp) | [th17 目标](../../ports/th17/CMakeLists.txt)
+th12、th15、th17 两版已有独立游戏库目标，th12 另有 `th12_sdl_host`。th15 将本地化读取交给宿主接口，两个目标均可单独关闭 SDL 宿主。th08、th09、th10、th11、th13、th14 的当前入口主要将游戏与宿主源码编入同一程序。th10 的游戏目录还通过本地化日志引用 SDL；th13 的游戏绘制接口引用 `portable/sdl` 下的状态类型。后续拆分沿这些实际依赖进行。[th10 依赖](../../ports/th10/web/cpp/game/Localization.cpp) | [th15 目标](../../ports/th15/CMakeLists.txt) | [th17 目标](../../ports/th17/CMakeLists.txt)
 
 ## 运行链路与所有权
 
@@ -76,7 +76,7 @@ th12、th17 两版已有独立游戏库目标，th12 另有 `th12_sdl_host`。th
 
 | 结构问题 | 当前证据 | 下一步边界 |
 | --- | --- | --- |
-| 核心与宿主的构建隔离不一致 | th12、th17 已拆库，其余多作仍为混合源码目标，部分游戏目录直接引用宿主头文件 | 沿现有绘制、日志、文件和音频入口收拢依赖，再独立构建核心；逐作以回放证明行为。 |
+| 核心与宿主的构建隔离不一致 | th12、th15、th17 已拆库，其余多作仍为混合源码目标，部分游戏目录直接引用宿主头文件 | 沿现有绘制、日志、文件和音频入口收拢依赖，再独立构建核心；逐作以回放证明行为。 |
 | 大厅与观战在构建上仍绑定 WebRTC | `EAGLER_COMMON_NATIVE_ROOM` 要求启用 WebRTC，相关实现并入同一传输目标 | 接入需要独立大厅或观战的宿主时，复用现有接口拆目标，依据真实调用方验收。[当前组装](../../common/CMakeLists.txt) |
 | 原生准备覆盖与安装布局尚未统一 | th09、th11、th15 已绑定本机制品，桌面辅助入口假定 `bin/program` | 接入其余六作，再按目标系统处理依赖与应用布局；移动平台沿现有 `ReadNativeRuntime` 入口提供根目录和模块。 |
 | 桌面事件与图形路径尚未覆盖完整设备生命周期 | 已有失焦和退出接线，移动端前后台、低内存及 GPU 重建需实际设备 | 参考 th06、th07 的现有入口，逐项接入已有设备模块。 |
@@ -86,7 +86,7 @@ th12、th17 两版已有独立游戏库目标，th12 另有 `th12_sdl_host`。th
 
 ## 新平台接入路径
 
-1. 选择一个已能对照的作品和模式，先检查游戏库与宿主实际依赖。th12、th17 提供现有构建边界，th06、th07 提供移动平台入口参照。
+1. 选择一个已能对照的作品和模式，先检查游戏库与宿主实际依赖。th12、th15、th17 提供现有构建边界，th06、th07 提供移动平台入口参照。
 2. 用目标 x64 或 arm64 工具链准备 SDL、图形、音频与联网依赖，复用公共编译和安装目标。固定宽度格式与宿主布局分开验证。[构建入口](../adaptation/build.md#原生目标与数据布局)
 3. 在本作宿主接入文件、字体、存档、输入、画面和音频，补目标平台的前后台、内存与资源恢复事件。原生任务按上述所有权交接。
 4. 通过现有发布清单和原生准备绑定本机制品。核对真实依赖与应用布局，再选择已经行为验证的兼容参照。[运行包](#运行包身份与兼容版本)
