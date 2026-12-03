@@ -408,7 +408,9 @@ void StageBattle::retire_damage_registration(PlayerShot& shot) {
     shot.registration_slot = -1;
 }
 
-void StageBattle::sync_damage_registrations() {
+void StageBattle::sync_damage_registrations(const std::bitset<256>& expanded_beams) {
+    std::array<i32, 256> center_writer{};
+    std::array<i32, 256> width_writer{};
     for (auto& registration : damage_registrations) {
         if (!registration.active || !(registration.flags & 1u)) continue;
         if (registration.owner != DamageRegistration::Owner::Shot) continue;
@@ -427,6 +429,8 @@ void StageBattle::sync_damage_registrations() {
                 owner->registration_slot = -1;
             continue;
         }
+        const auto slot = size_t(&registration - damage_registrations.data());
+        center_writer[slot] = width_writer[slot] = owner->pool_slot + 1;
         if (owner->behavior == 2) {
             registration.center_x = owner->damage_x;
             registration.center_y = owner->damage_y;
@@ -443,14 +447,20 @@ void StageBattle::sync_damage_registrations() {
     for (const auto& beam : shots) {
         const auto slot = size_t(beam.registration_slot);
         if (!beam.alive || beam.state != 1 || beam.behavior != 2 || beam.anchor <= 0 ||
-            slot >= damage_registrations.size())
+            slot >= damage_registrations.size() || beam.pool_slot < 0)
             continue;
         auto& registration = damage_registrations[slot];
-        if (registration.active &&
-            (registration.owner != DamageRegistration::Owner::Shot || registration.generation != beam.generation)) {
+        if (!registration.active) continue;
+        const i32 order = beam.pool_slot + 1;
+        if (order > center_writer[slot]) {
             registration.center_x = beam.damage_x;
             registration.center_y = beam.damage_y;
             registration.center_z = 0;
+            center_writer[slot] = order;
+        }
+        if (expanded_beams[size_t(beam.pool_slot)] && order > width_writer[slot]) {
+            registration.width = beam.width;
+            width_writer[slot] = order;
         }
     }
 }
@@ -677,7 +687,11 @@ void StageBattle::update_firing(bool held) {
 void StageBattle::fire_shots(i32 frame) {
     const auto spawn = [&](float anchor_x, float anchor_y, float offset_x, float offset_y, float damage, float angle,
                            i32 script, float speed, i32 behavior) {
+        auto& reusable_count = player_state_.reusable_shot_slot_count;
+        auto& next_slot = player_state_.next_shot_pool_slot;
+        if (reusable_count == 0 && next_slot < 0) return false;
         PlayerShot shot;
+        shot.pool_slot = reusable_count != 0 ? player_state_.reusable_shot_slots[--reusable_count] : next_slot--;
         shot.damage = damage;
         shot.angle = angle;
         shot.script = script;
@@ -690,6 +704,7 @@ void StageBattle::fire_shots(i32 frame) {
         shot.y = float((double(offset_y) - double(vy)) + double(anchor_y));
         shot.alive = true;
         shots.push_back(shot);
+        return true;
     };
     if (sht_shots_loaded) {
         i32 level = player_ ? player_->power / player_->power_step : 0;
@@ -714,7 +729,9 @@ void StageBattle::fire_shots(i32 frame) {
                 x = options[index].x;
                 y = options[index].y;
             }
-            spawn(x, y, record.x, record.y, record.damage, record.angle, record.script, record.speed, record.behavior);
+            if (!spawn(x, y, record.x, record.y, record.damage, record.angle, record.script, record.speed,
+                       record.behavior))
+                return;
             auto& shot = shots.back();
             shot.width = record.width;
             shot.height = record.height;
@@ -766,12 +783,15 @@ void StageBattle::fire_shots(i32 frame) {
     }
     if (frame % kFireInterval != 0) return;
     for (int i = -1; i <= 1; ++i) {
-        spawn(player_x, player_y, kShotOffsetX * float(i), -kShotOffsetY, kShotDamage, -1.5707964f, -1, kShotSpeed, 0);
+        if (!spawn(player_x, player_y, kShotOffsetX * float(i), -kShotOffsetY, kShotDamage, -1.5707964f, -1, kShotSpeed,
+                   0))
+            return;
         allocate_damage_registration(shots.back());
     }
 }
 
 void StageBattle::step_shots() {
+    std::bitset<256> expanded_beams;
     for (auto& shot : shots) {
         if (!shot.alive) continue;
         if (shot.animation_finished) {
@@ -789,7 +809,10 @@ void StageBattle::step_shots() {
                 shot.angle = wrap_angle(wrap_angle(float(shot.angle + float(delta * .1f))));
             }
             if (shot.state == 1) {
-                if (shot.width < 512.f) shot.width += 18.f;
+                if (shot.width < 512.f) {
+                    shot.width += 18.f;
+                    if (shot.pool_slot >= 0) expanded_beams.set(size_t(shot.pool_slot));
+                }
                 shot.beam_visual_width = shot.width;
                 float dx, dy;
                 polar_xy(shot.angle, shot.width * .5f, dx, dy);
@@ -867,11 +890,25 @@ void StageBattle::step_shots() {
         shot.age = shot.age_clock.current;
     }
     consume_player_shot_geometry();
-    sync_damage_registrations();
+    sync_damage_registrations(expanded_beams);
+    std::array<u8, 256> released_slots;
+    size_t released_count = 0;
     size_t keep = 0;
-    for (size_t i = 0; i < shots.size(); ++i)
-        if (shots[i].alive) shots[keep++] = shots[i];
+    for (size_t i = 0; i < shots.size(); ++i) {
+        if (shots[i].alive) {
+            shots[keep++] = shots[i];
+        } else if (shots[i].pool_slot >= 0) {
+            released_slots[released_count++] = u8(shots[i].pool_slot);
+        }
+    }
     shots.resize(keep);
+    if (released_count != 0) {
+        auto end = released_slots.begin() + released_count;
+        std::sort(released_slots.begin(), end);
+        auto& reusable_count = player_state_.reusable_shot_slot_count;
+        std::copy(released_slots.begin(), end, player_state_.reusable_shot_slots.begin() + reusable_count);
+        reusable_count += released_count;
+    }
 }
 
 void StageBattle::begin_player_shot_geometry_snapshot() {
