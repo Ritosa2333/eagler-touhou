@@ -1398,6 +1398,17 @@ export function createRenderer(Module, canvas, opts = {}) {
       const fbo = gl.createFramebuffer();
       gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      /* 深度附件必须跟着一起重建：getTarget 建 RT 时挂了 DEPTH_ATTACHMENT
+         （3D 背景画进 WorldTex1 要靠它做 z 测试），旧 fbo 删掉后附件一起失效。
+         若这里只重建颜色附件，改分辨率后带 3D 背景的关卡遮挡关系会退化。
+         renderbuffer 对象是独立的、仍在 rt.depthRb 里，重设存储尺寸后挂回即可。 */
+      if (rt.depthRb) {
+        gl.bindRenderbuffer(gl.RENDERBUFFER, rt.depthRb);
+        gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, w, h);
+        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT,
+          gl.RENDERBUFFER, rt.depthRb);
+        gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+      }
       rt.tex = tex; rt.fbo = fbo; rt.w = w; rt.h = h;
       textures.set(name, tex);          // 采样这张 RT 的地方要走新对象
       const info = texInfo.get(name);   // WorldToScreen 的 uv 归一化靠它
