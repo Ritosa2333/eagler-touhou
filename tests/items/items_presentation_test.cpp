@@ -314,7 +314,6 @@ TEST(item_top_indicator_uses_retail_alpha) {
 TEST(youmu_slash_vm_script19_layer11_and_lifecycle) {
     PresentationFixture fx("artifacts/reference/raw/pl03.anm");
     StageBattle battle;
-    battle.youmu_bomb_.reset();
     auto spawn = battle.youmu_bomb_.step(0, battle.sim.random);
     CHECK(spawn.has_value());
     if (!spawn) return;
