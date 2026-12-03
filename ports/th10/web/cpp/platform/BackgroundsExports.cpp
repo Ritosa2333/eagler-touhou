@@ -1,8 +1,9 @@
+#include <eagler/wasm/Export.hpp>
 #include "Backgrounds.hpp"
 #include <cstdlib>
 #include <new>
 using namespace th10;
-#define BACKGROUND_EXPORT(name) extern "C" __attribute__((export_name(name)))
+#define BACKGROUND_EXPORT(name) extern "C" EAGLER_WASM_EXPORT(name)
 BACKGROUND_EXPORT("backgrounds_create") browser::Backgrounds* backgrounds_create(browser::GameState* state,browser::AnimationEngine* engine,browser::ScreenEffects* effects,browser::FileSystem* files){auto* bytes=std::malloc(sizeof(browser::Backgrounds));return bytes?new(bytes)browser::Backgrounds(*state,*engine,*effects,*files):nullptr;}
 BACKGROUND_EXPORT("backgrounds_destroy") void backgrounds_destroy(browser::Backgrounds* backgrounds){if(backgrounds){backgrounds->~Backgrounds();std::free(backgrounds);}}
 BACKGROUND_EXPORT("backgrounds_load") Stage* backgrounds_load(browser::Backgrounds* backgrounds,const char* name,i32 offset){return backgrounds->create(name,offset);}

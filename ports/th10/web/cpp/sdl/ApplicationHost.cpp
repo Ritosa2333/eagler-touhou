@@ -1,3 +1,4 @@
+#include <eagler/wasm/Export.hpp>
 #include <eagler/presentation/Extrapolation.hpp>
 #include "../platform/Application.hpp"
 #include <SDL3/SDL.h>
@@ -132,14 +133,14 @@ bool frame(double timestamp,void* epoch){
 }
 }
 extern "C" {
-__attribute__((export_name("sdl_loop_time"))) double sdl_loop_time(){return elapsed+(running&&!suspended?std::max(0.,host_clock_ms()-callback_begin)/1000.:0.);}
+EAGLER_WASM_EXPORT("sdl_loop_time") double sdl_loop_time(){return elapsed+(running&&!suspended?std::max(0.,host_clock_ms()-callback_begin)/1000.:0.);}
 // A deterministic, stopped-loop entry point for replay/regression runners.
 // It shares native input, audio progression and the same Application tick.
-__attribute__((export_name("sdl_loop_tick"))) int sdl_loop_tick(th10::browser::Application* app,double seconds,th10::u32 milliseconds){
+EAGLER_WASM_EXPORT("sdl_loop_tick") int sdl_loop_tick(th10::browser::Application* app,double seconds,th10::u32 milliseconds){
     if(running)return -1;elapsed+=seconds;app->audio.advance(milliseconds);sdl_native_input(app);return app->step(true);
 }
-__attribute__((export_name("sdl_loop_pause"))) void sdl_loop_pause(th10::u32 pause){reset_practice_cadence();suspended=pause!=0;last=-1;cadence.reset();presentation.reset();presentation_primed=false;sdl_audio_pause(pause);}
-__attribute__((export_name("sdl_loop_start"))) void sdl_loop_start(th10::browser::Application* app){
+EAGLER_WASM_EXPORT("sdl_loop_pause") void sdl_loop_pause(th10::u32 pause){reset_practice_cadence();suspended=pause!=0;last=-1;cadence.reset();presentation.reset();presentation_primed=false;sdl_audio_pause(pause);}
+EAGLER_WASM_EXPORT("sdl_loop_start") void sdl_loop_start(th10::browser::Application* app){
     reset_practice_cadence();application=app;elapsed=audio_remainder=0;cadence.reset();presentation.reset();presentation_primed=false;last=-1;callback_begin=host_clock_ms();running=true;++loop_epoch;
 #ifdef __EMSCRIPTEN__
     emscripten_request_animation_frame_loop(frame,reinterpret_cast<void*>(uintptr_t(loop_epoch)));
@@ -148,7 +149,7 @@ __attribute__((export_name("sdl_loop_start"))) void sdl_loop_start(th10::browser
 #ifndef __EMSCRIPTEN__
 bool sdl_desktop_frame(){return frame(host_clock_ms(),reinterpret_cast<void*>(uintptr_t(loop_epoch)));}
 #endif
-__attribute__((export_name("sdl_loop_stop"))) void sdl_loop_stop(){
+EAGLER_WASM_EXPORT("sdl_loop_stop") void sdl_loop_stop(){
     reset_practice_cadence();if(!running&&!application)return;running=false;++loop_epoch;sdl_audio_pause(1);browser_loop_stopped();application=nullptr;
 }
 #ifdef TH_PRESENTATION_AUDIT
@@ -156,11 +157,11 @@ __attribute__((export_name("sdl_loop_stop"))) void sdl_loop_stop(){
 // the application and cadence state, but invalidate the outstanding browser
 // callback. The first resumed callback has zero wall delta, so time spent in
 // the inspector cannot become catch-up debt.
-__attribute__((export_name("presentation_lab_freeze"))) int presentation_lab_freeze(th10::browser::Application* app){
+EAGLER_WASM_EXPORT("presentation_lab_freeze") int presentation_lab_freeze(th10::browser::Application* app){
     if(!app||application!=app)return -1;if(!running)return 0;
     running=false;++loop_epoch;last=-1;sdl_audio_pause(1);return 0;
 }
-__attribute__((export_name("presentation_lab_resume"))) int presentation_lab_resume(th10::browser::Application* app){
+EAGLER_WASM_EXPORT("presentation_lab_resume") int presentation_lab_resume(th10::browser::Application* app){
     if(!app||application!=app)return -1;if(running)return 0;
     last=-1;callback_begin=host_clock_ms();running=true;sdl_audio_pause(suspended?1:0);++loop_epoch;
 #ifdef __EMSCRIPTEN__
@@ -168,26 +169,26 @@ __attribute__((export_name("presentation_lab_resume"))) int presentation_lab_res
 #endif
     return 0;
 }
-__attribute__((export_name("presentation_lab_tick"))) int presentation_lab_tick(th10::browser::Application* app){
+EAGLER_WASM_EXPORT("presentation_lab_tick") int presentation_lab_tick(th10::browser::Application* app){
     if(running||!app||application!=app)return -1;
     constexpr double seconds=1./60.;elapsed+=seconds;audio_remainder+=seconds*1000.;
     const auto milliseconds=th10::u32(std::floor(audio_remainder));audio_remainder-=milliseconds;
     app->audio.advance(milliseconds);sdl_native_input(app);return app->step(true);
 }
-__attribute__((export_name("presentation_lab_draw"))) int presentation_lab_draw(th10::browser::Application* app,float alpha,th10::u32 world){
+EAGLER_WASM_EXPORT("presentation_lab_draw") int presentation_lab_draw(th10::browser::Application* app,float alpha,th10::u32 world){
     if(running||!app||application!=app||!interpolation_ready()||!std::isfinite(alpha)||alpha<0||alpha>2)return -1;
     return app->presentation_draw(presentation_lab_fault?1.0f:alpha,true,world!=0)?0:1;
 }
-__attribute__((export_name("presentation_lab_fault"))) void presentation_lab_set_fault(th10::u32 value){presentation_lab_fault=value!=0;}
-__attribute__((export_name("presentation_lab_gate"))) th10::u32 presentation_lab_gate(){return interpolation_ready()?1:0;}
-__attribute__((export_name("presentation_lab_world_frozen"))) th10::u32 presentation_lab_world_frozen(th10::browser::Application* app){return app&&app->world&&app->world->actors.session&&(app->world->actors.session->session_flags&0x74)?1:0;}
-__attribute__((export_name("audit_timing_records"))) const PresentationLabTiming* audit_timing_records(){return presentation_lab_timing;}
-__attribute__((export_name("audit_timing_capacity"))) th10::u32 audit_timing_capacity(){return 512;}
-__attribute__((export_name("audit_timing_count"))) th10::u32 audit_timing_count(){return presentation_lab_timing_count;}
-__attribute__((export_name("audit_timing_next"))) th10::u32 audit_timing_next(){return presentation_lab_timing_next;}
-__attribute__((export_name("audit_timing_stride"))) th10::u32 audit_timing_stride(){return sizeof(PresentationLabTiming);}
-__attribute__((export_name("audit_timing_reset"))) void audit_timing_reset(){reset_presentation_timing();}
-__attribute__((export_name("audit_state"))) const th10::u32* audit_state(th10::browser::Application* app){
+EAGLER_WASM_EXPORT("presentation_lab_fault") void presentation_lab_set_fault(th10::u32 value){presentation_lab_fault=value!=0;}
+EAGLER_WASM_EXPORT("presentation_lab_gate") th10::u32 presentation_lab_gate(){return interpolation_ready()?1:0;}
+EAGLER_WASM_EXPORT("presentation_lab_world_frozen") th10::u32 presentation_lab_world_frozen(th10::browser::Application* app){return app&&app->world&&app->world->actors.session&&(app->world->actors.session->session_flags&0x74)?1:0;}
+EAGLER_WASM_EXPORT("audit_timing_records") const PresentationLabTiming* audit_timing_records(){return presentation_lab_timing;}
+EAGLER_WASM_EXPORT("audit_timing_capacity") th10::u32 audit_timing_capacity(){return 512;}
+EAGLER_WASM_EXPORT("audit_timing_count") th10::u32 audit_timing_count(){return presentation_lab_timing_count;}
+EAGLER_WASM_EXPORT("audit_timing_next") th10::u32 audit_timing_next(){return presentation_lab_timing_next;}
+EAGLER_WASM_EXPORT("audit_timing_stride") th10::u32 audit_timing_stride(){return sizeof(PresentationLabTiming);}
+EAGLER_WASM_EXPORT("audit_timing_reset") void audit_timing_reset(){reset_presentation_timing();}
+EAGLER_WASM_EXPORT("audit_state") const th10::u32* audit_state(th10::browser::Application* app){
     if(!app)return nullptr;const auto& state=app->state;const auto& value=app->value;
     th10::u32 lifecycle=hash_value(value.screen);lifecycle=hash_value(value.pending_screen,lifecycle);lifecycle=hash_value(value.previous_screen,lifecycle);lifecycle=hash_value(value.engine_flags,lifecycle);lifecycle=hash_value(value.frame_gate,lifecycle);lifecycle=hash_value(value.loading_state,lifecycle);lifecycle=hash_value(app->stopped,lifecycle);lifecycle=hash_value(app->initialized,lifecycle);
     th10::u32 simulation=hash_value(state.game);simulation=hash_value(app->engine.script_random,simulation);simulation=hash_value(app->engine.visual_random,simulation);simulation=hash_bytes(state.keyboard,sizeof(state.keyboard),simulation);simulation=hash_bytes(state.previous_keyboard,sizeof(state.previous_keyboard),simulation);simulation=hash_bytes(state.pressed_keyboard,sizeof(state.pressed_keyboard),simulation);simulation=hash_value(state.motion,simulation);
@@ -198,7 +199,7 @@ __attribute__((export_name("audit_state"))) const th10::u32* audit_state(th10::b
 // Read-only Replay verifier evidence for diagnostic builds. This does not
 // schedule work, consume input, advance Replay state or alter the title-owned
 // Demo mechanism.
-__attribute__((export_name("replay_verifier_trace"))) const th10::u32* replay_verifier_trace(th10::browser::Application* app){
+EAGLER_WASM_EXPORT("replay_verifier_trace") const th10::u32* replay_verifier_trace(th10::browser::Application* app){
     std::fill(replay_verifier_words,replay_verifier_words+24,0);if(!app)return replay_verifier_words;
     const auto& game=app->state.game;const auto* replay=app->state.replay;const auto* world=app->world;
     replay_verifier_words[0]=1;replay_verifier_words[1]=th10::u32(app->value.screen);replay_verifier_words[2]=th10::u32(app->value.pending_screen);

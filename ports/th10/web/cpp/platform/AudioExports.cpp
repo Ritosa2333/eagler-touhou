@@ -1,3 +1,4 @@
+#include <eagler/wasm/Export.hpp>
 #include "Audio.hpp"
 #include "AudioData.hpp"
 #include <cstdlib>
@@ -21,7 +22,7 @@ struct Host final:browser::AudioHost {
     void advance(u32 ms) override{audio_host_advance(ms);}
 } host;
 }
-#define AUDIO_EXPORT(name) extern "C" __attribute__((export_name(name)))
+#define AUDIO_EXPORT(name) extern "C" EAGLER_WASM_EXPORT(name)
 AUDIO_EXPORT("audio_create") browser::Audio* audio_create(browser::FileSystem* files){auto* bytes=std::malloc(sizeof(browser::Audio));return bytes?new(bytes)browser::Audio(host,*files):nullptr;}
 AUDIO_EXPORT("audio_destroy") void audio_destroy(browser::Audio* audio){if(audio){audio->~Audio();std::free(audio);}}
 AUDIO_EXPORT("audio_initialize") i32 audio_initialize(browser::Audio* audio,u32 window){return audio->initialize(window);}

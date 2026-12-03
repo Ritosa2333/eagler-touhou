@@ -1,3 +1,4 @@
+#include <eagler/wasm/Export.hpp>
 #include "Graphics.hpp"
 #include <new>
 #include <cstdlib>
@@ -96,7 +97,7 @@ struct Host final:browser::GraphicsHost {
 #endif
 } host;
 }
-#define GRAPHICS_EXPORT(name) extern "C" __attribute__((export_name(name)))
+#define GRAPHICS_EXPORT(name) extern "C" EAGLER_WASM_EXPORT(name)
 GRAPHICS_EXPORT("graphics_allocate") void* graphics_allocate(u32 bytes){return std::calloc(1,bytes);}
 GRAPHICS_EXPORT("graphics_free") void graphics_free(void* bytes){std::free(bytes);}
 GRAPHICS_EXPORT("graphics_configure_arithmetic") void graphics_configure_arithmetic(u32 flags){if(!(flags&2))arithmetic_mode(Precision::Single,Rounding::NearestEven);}

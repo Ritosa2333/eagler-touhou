@@ -1,3 +1,4 @@
+#include <eagler/wasm/Export.hpp>
 #include <eagler/thprac/PracticePointer.hpp>
 #include "browser-gamepad-input.hpp"
 #include "../platform/Application.hpp"
@@ -115,7 +116,7 @@ void touch(int type,int id,float x,float y){
 }
 }
 extern "C" {
-__attribute__((export_name("sdl_native_input"))) void sdl_native_input(Application* app){
+EAGLER_WASM_EXPORT("sdl_native_input") void sdl_native_input(Application* app){
     if(!session||session->app!=app)return;
     SDL_Event event;while(SDL_PollEvent(&event)){
 #ifndef __EMSCRIPTEN__
@@ -177,7 +178,7 @@ __attribute__((export_name("sdl_native_input"))) void sdl_native_input(Applicati
 #endif
 }
 #ifdef __EMSCRIPTEN__
-#define EXPORT(name) __attribute__((export_name(name)))
+#define EXPORT(name) EAGLER_WASM_EXPORT(name)
 #define REPLAY_EXPORT(name) EMSCRIPTEN_KEEPALIVE EXPORT(name)
 #else
 #define EXPORT(name)
