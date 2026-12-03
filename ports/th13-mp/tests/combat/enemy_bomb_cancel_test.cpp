@@ -153,6 +153,19 @@ TEST(bomb_cancel_circle_rounds_squared_distance_before_comparing) {
         CHECK_EQ(r.ship.dead, offset == 0.001f);
     }
 }
+TEST(bomb_cancel_axis_aligned_registration_preserves_the_shot_edge) {
+    for (float center : {0.99999994f, 1.f}) {
+        Rig r;
+        CHECK(r.init());
+        r.ship.flags |= 0x800u;
+        r.ship.position[0] = 5.f;
+        auto& reg = r.registration(30, 0x1u | 0x4u);
+        reg.center_x = center;
+        reg.width = 8.f;
+        r.battle.sim.enemy_hit(r.ship);
+        CHECK_EQ(r.ship.dead, center == 1.f);
+    }
+}
 TEST(bomb_cancel_precedes_0x21_damage_gate) {
     Rig r;
     CHECK(r.init());
