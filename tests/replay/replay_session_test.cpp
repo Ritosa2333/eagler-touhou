@@ -46,6 +46,7 @@ TEST(replay_next_stage_restores_its_own_seed_and_resources) {
     ReplayFile file;
     file.stages.push_back(stage(1, 60189, 0, 100));
     file.stages.push_back(stage(2, 347, 87654, 387));
+    put32(file.stages.back().header, 0x34, 91);
     SessionState progress;
     HudPlayerState player;
     HudScoreState score;
@@ -59,6 +60,7 @@ TEST(replay_next_stage_restores_its_own_seed_and_resources) {
     CHECK_EQ(player.power, 100);
     score.score = 999;
     player.power = 20;
+    progress.point_items = 17;
     const i32 index = ReplaySession::stage_index(file, 2);
     CHECK(index >= 0);
     CHECK(ReplaySession::restore_stage(file, u32(index), target, log, error));
@@ -69,6 +71,7 @@ TEST(replay_next_stage_restores_its_own_seed_and_resources) {
     CHECK_EQ(progress.character, 2);
     CHECK_EQ(progress.difficulty, 1);
     CHECK_EQ(progress.max_point_cap, 25000000);
+    CHECK_EQ(progress.point_items, 91);
 }
 
 TEST(replay_load_and_transition_have_distinct_rng_restoration) {
