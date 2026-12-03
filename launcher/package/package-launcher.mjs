@@ -204,7 +204,8 @@ export async function repairInstalledPackage({generation, installation}, {
   const {descriptor} = generation;
   const required = new Set(descriptor.base.files);
   if (descriptor.game === "th128") {
-    for (const id of componentFileIds(descriptor, "ogg")) required.add(id);
+    // Legacy DAT packages carry their prepared index in the language component.
+    // OGG stays optional, including while a local conversion is in progress.
     const languages = descriptor.components?.language?.entries ?? [];
     const mounted = languages.filter(entry => generation.files[entry.file]?.objectId);
     for (const entry of mounted.length ? mounted : languages.slice(0, 1)) required.add(entry.file);

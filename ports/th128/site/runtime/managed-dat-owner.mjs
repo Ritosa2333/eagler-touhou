@@ -80,13 +80,15 @@ function resourceOwner(lease,provider,descriptor,dataReceipt){
      need(entry,'resource mount is not in the verified package');
      const expected=entry[1],url=new URL(row.url,page);
      need(['http:','https:','blob:'].includes(url.protocol)&&url.origin===page.origin&&!url.username&&!url.password,'resource URL must share the runtime origin');
-     if(row.bytes!==undefined)need(Number.isSafeInteger(row.bytes)&&row.bytes===expected.bytes,'resource byte receipt mismatch');
-     if(row.size!==undefined)need(Number.isSafeInteger(row.size)&&row.size===expected.bytes,'resource size receipt mismatch');
-     if(row.sha256!==undefined)need(typeof row.sha256==='string'&&row.sha256.toLowerCase()===expected.sha256,'resource SHA receipt mismatch');
+     const bytesExpected=expected.bytes??row.bytes;
+     need(Number.isSafeInteger(bytesExpected)&&bytesExpected>0&&bytesExpected<=128*1024*1024,'resource byte receipt is missing');
+     if(row.bytes!==undefined)need(row.bytes===bytesExpected,'resource byte receipt mismatch');
+     if(row.size!==undefined)need(row.size===bytesExpected,'resource size receipt mismatch');
+     if(row.sha256!==undefined)need(typeof row.sha256==='string'&&/^[a-f0-9]{64}$/i.test(row.sha256)&&(!expected.sha256||row.sha256.toLowerCase()===expected.sha256),'resource SHA receipt mismatch');
      current();const response=await fetchImpl(url.href,{signal:controller.signal,credentials:'same-origin',redirect:'error'});current();
      need(response.status===200&&!response.redirected&&(!response.url||new URL(response.url).href===url.href),'resource status/redirect mismatch');
-     const bytes=await limitedBody(response,expected.bytes,current);current();
-     receipts.push(await provider.verifyMountedFile(row.path,bytes,controller.signal));current();
+     const bytes=await limitedBody(response,bytesExpected,current);current();
+     receipts.push(await provider.verifyMountedFile(row.path,bytes,controller.signal,row));current();
     }
     return receipts;
    }
@@ -115,7 +117,9 @@ export async function openManagedDatPackage(options={}){
   const descriptorBytes=ownedBytes(bundle.descriptor,null,1024*1024),descriptor=readDatOggDescriptor(descriptorBytes);
   const id='game-data',data=descriptor.files[id],files=new Map([[id,fileBytes(result,id,data,false)]]),reader=bundle.readFile;
   for(const [fileId,row] of Object.entries(descriptor.files)){
-   if(fileId===id)continue;
+   // Optional audio is delivered through the same resources command as every
+   // other title, after the shared first-two-track startup barrier.
+   if(fileId===id||descriptor.components.ogg?.files.includes(fileId))continue;
    current();const receipt=await lease.waitOwned(reader.call(bundle,fileId));current();
    files.set(fileId,fileBytes(receipt,fileId,row,true));
   }

@@ -28,14 +28,19 @@ export async function convertRetailPackage(options: {
   async function encodeOgg(input: Blob, {pcm, signal}: {pcm: boolean; signal?: AbortSignal}): Promise<Blob> {
     signal?.throwIfAborted();
     if (!worker) {
-      const response = await fetch(encoderWorkerUrl, {signal});
-      if (!response.ok) throw Error('Unable to load the local audio encoder (' + response.status + ')');
-      const source = await response.blob();
-      signal?.throwIfAborted();
-      // A blob Worker inherits the importing page's isolation policy, including
-      // when an older cached script response has no embedder-policy header.
-      workerUrl = URL.createObjectURL(new Blob([source], {type: 'text/javascript'}));
-      worker = new Worker(workerUrl, {type: 'module'});
+      if (import.meta.env?.DEV) {
+        // Vite's development entry imports modules relative to its served URL.
+        worker = new Worker(encoderWorkerUrl, {type: 'module'});
+      } else {
+        const response = await fetch(encoderWorkerUrl, {signal});
+        if (!response.ok) throw Error('Unable to load the local audio encoder (' + response.status + ')');
+        const source = await response.blob();
+        signal?.throwIfAborted();
+        // A blob Worker inherits the importing page's isolation policy, including
+        // when an older cached script response has no embedder-policy header.
+        workerUrl = URL.createObjectURL(new Blob([source], {type: 'text/javascript'}));
+        worker = new Worker(workerUrl, {type: 'module'});
+      }
     }
     const encoder = worker;
     return new Promise((resolve, reject) => {

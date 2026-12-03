@@ -180,6 +180,7 @@ test('TH12: fonts use acknowledged resource messages before configure without gl
   plan.generation.files.font={objectId:'font-object',revision:'font-r1'};plan.resourceFileIds=['font'];
   const pending=f.service.prepare(plan);await flush();f.event('ready');await flush();
   assert.equal(f.outbound.some(message=>message.command==='configure'),false);
+  await vi.waitFor(()=>assert.ok(f.outbound.find(message=>message.command==='resources')));
   const resource=f.outbound.find(message=>message.command==='resources');assert.ok(resource);
   const url=resource.resources[0].url;assert.equal(await (await fetch(url)).arrayBuffer().then(value=>new Uint8Array(value).join(',')),'4,5,6');
   assert.equal(f.runtime.FS,undefined);assert.equal(f.runtime.Module,undefined);

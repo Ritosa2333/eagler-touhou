@@ -272,14 +272,19 @@ export async function createRetailPackage({game, expected, inputs, fontTargets =
     const pcm = tracks075?.get(name)?.pcm;
     if (ogg || wav || pcm || bgm) planned.push({...track, ogg, wav, pcm});
   }
-  const progressive = game !== 'th128' && game !== 'th13' && typeof onPackage === 'function';
+  const startup = product.musicRuntime.startupTracks ?? [];
+  planned.sort((a, b) => {
+    const rank = name => startup.includes(name) ? startup.indexOf(name) : startup.length;
+    return rank(a.name) - rank(b.name);
+  });
+  const progressive = game !== 'th13' && typeof onPackage === 'function';
   const importId = () => globalThis.crypto?.randomUUID?.().replaceAll('-', '') || `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
   const revision = progressive ? `retail-${importId()}` : null;
   if (progressive) for (const [index, {name}] of planned.entries()) {
-    const id = `music-${index}`;
+    const id = game === 'th128' ? 'ogg:' + name : `music-${index}`;
     // The original track list fixes paths before encoding. OGG sizes/hashes
     // are not known yet; each immutable Store object records its own digest.
-    files[id] = {source: `files/${id}/${name}`, target: `${mount}/${name}`, revision};
+    files[id] = {source: game === 'th128' ? 'games/th128/music/ogg/' + name : `files/${id}/${name}`, target: `${mount}/${name}`, revision};
     music.push(id);
   }
   function descriptor(version) {
@@ -291,8 +296,14 @@ export async function createRetailPackage({game, expected, inputs, fontTargets =
       }};
   }
   const publish = async (completed, name = '') => {
-    if (progressive) await onPackage({descriptor: structuredClone(descriptor(revision)), payloads: new Map(payloads)},
-      {name, completed, total: planned.length});
+    if (!progressive) return;
+    let snapshot = structuredClone(descriptor(revision));
+    const available = new Map(payloads);
+    if (edition) {
+      snapshot = {...await replaceTh128RetailLanguage(snapshot, edition), revision};
+      available.set(snapshot.components.language.entries[0].file, edition.blob);
+    }
+    await onPackage({descriptor: snapshot, payloads: available}, {name, completed, total: planned.length});
   };
   // DATA and the declared soundtrack are available before encoding starts.
   // Launch preparation owns the first-two-track barrier, just like downloads.
@@ -309,7 +320,7 @@ export async function createRetailPackage({game, expected, inputs, fontTargets =
     if (converted) {
       if (await converted.slice(0, 4).text() !== 'OggS') throw Error(`Invalid OGG resource: ${name}`);
       if (progressive) {
-        payloads.set(`music-${index}`, converted);
+        payloads.set(music[index], converted);
         if (index + 1 >= Math.min(2, planned.length)) await publish(index + 1, name);
       } else {
         const id = game === 'th128' ? 'ogg:' + name : undefined;

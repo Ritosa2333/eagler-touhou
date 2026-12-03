@@ -62,7 +62,7 @@ jobs:
           launcher
           common
           ports/th09/web/sdl-runtime
-          ports/th128/site/runtime
+          ports/th128/site
           tools/browser
           tools/testing
     - uses: actions/setup-node@v7
@@ -80,6 +80,7 @@ jobs:
         tests/react-main/startup.test.mjs
         tests/react-main/player-keyboard.test.mjs
         tests/react-main/cloud-save-sync.test.mjs
+        tests/react-main/account-client.test.mjs
         tests/react-main/quick-chat-model.test.mjs
         tests/react-main/shell-links.test.mjs
         tests/react-main/static-entrypoints.test.mjs

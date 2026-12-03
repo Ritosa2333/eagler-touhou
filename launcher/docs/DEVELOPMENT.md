@@ -63,6 +63,14 @@ DATA、音乐和共用字体可位于工作树之外。服务器为清单明确�
 
 PowerShell 中先用 `$env:EAGLER_FONT_ROOT='C:\path\to\fonts'` 或 `$env:EAGLER_DEVELOPMENT_GAMES='th10'` 设置相应变量，再运行该行的 `node` 或 `npm` 命令。
 
+### 资源准备的公共入口
+
+安装窗口和游戏内导入最终交给 [`package-acquisition.ts`](../app/services/package-acquisition.ts)，共用已安装代际、共享字体和后台音乐任务。原版格式转换由 `src/launcher/retail-package.mjs` 分派，作品差异放在转换器与产品声明中。
+
+[`game-preparation.ts`](../app/services/game-preparation.ts) 负责启动条件、语言回退和 OGG 就绪检查。主 `signal` 取消整次启动，`optionalDownloadSignal` 只跳过本次音乐与语言下载，随后按无 BGM、日文继续。必需资源仍须就绪；本次回退不改用户保存的偏好。慢速提示共用 `models/transfer.ts` 的 `isSlowDownload`，阈值为 500 KiB/s。
+
+房间缺少游戏时，`room-preparation.ts` 请求同一个安装窗口，等待安装结果后重新读取已提交代际，再准备多人程序。关闭安装窗口后留在房间，离房使本次等待失效。房间准备不另建资源库，也不自行启动游戏。对应检查与待覆盖项见[资源导入与启动验收](../tests/README.md#资源导入与启动验收)。
+
 ## 5. 增加作品或模式
 
 ```sh

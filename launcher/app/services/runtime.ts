@@ -28,7 +28,7 @@ import {runtimeOggFileIds} from './game-music-selection';
 import { createRuntimeSessionOwner, type RuntimeSessionToken } from '../../src/launcher/runtime-session.mts';
 import { createManagedRuntimeGenerationLease } from '../../src/launcher/runtime-generation-lease.mts';
 import { managedRuntimeUrl, readManagedRuntimeData, readManagedRuntimeResource } from '../../src/launcher/runtime-preparation.mts';
-import {TH128_PACKAGE_VERSION, provideTh128ManagedPackage, requireCompleteTh128Package, type Th128ManagedPackage, type Th128CloudLanguage} from '../../src/launcher/th128-managed-package.mts';
+import {TH128_PACKAGE_VERSION, provideTh128ManagedPackage, requireTh128BasePackage, type Th128ManagedPackage, type Th128CloudLanguage} from '../../src/launcher/th128-managed-package.mts';
 import { prepareRuntimeLaunch } from '../../src/launcher/runtime-launch.mts';
 import type {RuntimeDownloadProgress} from '../../src/contracts/runtime-generations.mts';
 import {packageNetworkMetadata} from './preparation-network';
@@ -731,15 +731,21 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     const product = PRODUCT_GAMES[game];
     return 'runtimeResourceTransport' in product && product.runtimeResourceTransport === 'resources';
   }
-  async function installResourceMessage(resource: {buffer: ArrayBuffer; path: string}, sha256: string | undefined, check: () => void) {
-    check();
-    const url = URL.createObjectURL(new Blob([resource.buffer]));
-    try {
+  let resourceMessageTail = Promise.resolve();
+  function installResourceMessage(resource: {buffer: ArrayBuffer; path: string}, sha256: string | undefined, check: () => void) {
+    const task = resourceMessageTail.then(async () => {
       check();
-      await send('resources', {resources: [{url, path: resource.path, bytes: resource.buffer.byteLength,
-        ...(sha256 ? {sha256: sha256.toLowerCase()} : {})}]}, options.timeouts?.configure ?? 120_000);
-      check();
-    } finally {URL.revokeObjectURL(url);}
+      const url = URL.createObjectURL(new Blob([resource.buffer]));
+      try {
+        check();
+        const digest = sha256?.toLowerCase() ?? await sha256Hex(resource.buffer); check();
+        await send('resources', {resources: [{url, path: resource.path, bytes: resource.buffer.byteLength,
+          sha256: digest}]}, options.timeouts?.configure ?? 120_000);
+        check();
+      } finally {URL.revokeObjectURL(url);}
+    });
+    resourceMessageTail = task.catch(() => {});
+    return task;
   }
   async function installResources(token: RuntimeSessionToken, plan: RuntimePlan, extensionGuard?: () => void, localProgress = true) {
     const generation = plan.resourceGeneration ?? plan.generation;
@@ -911,8 +917,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     if (source.origin !== origin) throw new Error('Runtime must share the Launcher origin');
     // Isolate asynchronous preparation from caller mutation of the plan/config.
     let plan = structuredClone(input);
-    const completeTh128Package = String(plan.game) === 'th128';
-    const th128PreviewGeneration = completeTh128Package && plan.runtimeVariant === 'multiplayer'
+    const th128PreviewGeneration = String(plan.game) === 'th128' && plan.runtimeVariant === 'multiplayer'
       ? requireTh128MultiplayerPreview(plan, baseUrl) : null;
     if (th128PreviewGeneration) {
       if (plan.multiplayerProgram?.generation !== undefined && plan.multiplayerProgram.generation !== th128PreviewGeneration)
@@ -921,7 +926,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
         requireTh128PreviewRoomGeneration(plan.configure.options.netplayUrl, th128PreviewGeneration, plan.runtimeHost);
     }
     if (plan.generation && !plan.publishedRuntime && !liveRuntimeEntryAuthorized(plan, baseUrl)) throw new Error('Live Runtime requires canonical catalog or validated Host authority');
-    if (completeTh128Package) requireCompleteTh128Package(plan.generation, plan.th128CloudLanguage);
+    if (String(plan.game) === 'th128') requireTh128BasePackage(plan.generation, plan.th128CloudLanguage);
     const ticket = ++operation;
     const assertOperation = () => { if (disposed || ticket !== operation) throw new RuntimeSessionSupersededError(); };
     const product = PRODUCT_GAMES[plan.game];
@@ -992,7 +997,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
           }
           if (url.origin !== origin) throw new Error('Runtime must share the Launcher origin');
           if (plan.game === 'hsob' && plan.fileOnly) url.searchParams.set('fileOnly', '1');
-          if (completeTh128Package) url.searchParams.set('managedPackage', '1');
+          if (String(plan.game) === 'th128') url.searchParams.set('managedPackage', '1');
           url.searchParams.set(RUNTIME_EPOCH_QUERY_PARAMETER, String(token.id));
           update({ source: url.href, codeGeneration });
           const ready = waitFor('ready', token, options.timeouts?.ready ?? 120_000);
@@ -1053,13 +1058,6 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
             if (!sessions.isCurrent(owned)) return deps.releaseGeneration(id);
           }).catch(warn);
         }, options.timeouts?.lease ?? 300_000)};
-      }
-      if (completeTh128Package) {
-        if (plan.resourceGeneration && plan.resourceGeneration.id !== plan.generation?.id) {
-          throw new Error('TH128 resources must stay with the loaded Package generation');
-        }
-        // The Runtime has already mounted every file from this generation.
-        plan = {...plan, resourceFileIds: [], localOgg: undefined};
       }
       oggIds = localOggIds(plan);
       // A Back decision must finish before a late resource result configures

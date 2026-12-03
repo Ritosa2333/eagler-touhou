@@ -33,7 +33,7 @@ npm run adapter:inspect -- --game=th20
 | `runtime-health-diagnostics` | 提供 Runtime 身份、帧与音频健康状态 |
 | `durable-storage`、`replay-file-management` | 存档、配置、Replay 可列出、读写、删除、同步，并在重启后保留 |
 | `replay-determinism-verification` | 游戏仓库提供固定步 Demo 与长 Replay 对照门禁和只读 Oracle 路径 |
-| `normal-music-ogg` | OGG 与无音乐模式可用 |
+| `normal-music-ogg` | OGG 与无音乐模式可用。DATA 就绪后可点击启动，普通单人默认等待前两首，余曲走共享后台挂载。完整曲集要求由产品目录声明 |
 | `presentation-cadence` | 高刷额外绘制不推进玩法、Replay、RNG、定时器或存档 |
 | `package-offline-launch` | 安装后可重载并离线启动已安装游戏 |
 

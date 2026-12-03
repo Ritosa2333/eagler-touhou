@@ -106,7 +106,11 @@ th09 房间的「平衡补丁（ReworkPoFV）」默认关闭。房主在等待�
 
 补丁对应 [Wensomt 的 ReworkPoFV](https://mirrors.thpatch.net/Wensomt/ReworkPoFV/)。`ReworkPoFV/1` 对应 `th09.v1.50a.js` 的 CRC32 `6dde6342`。开启时，运行时从日版 1.50a 的 DAT 读取角色数据，在本局的资源副本上应用 16 个 ECL 和 4 个 SHT 的差分，并按上游清单校验结果。更新差分时，从原版 DAT 提取上游清单所列文件，运行 `python web/scripts/prepare-rework-pofv.py <原版提取目录> <上游补丁目录> web/cpp/game/ReworkPoFVData.inc`。变更规则时须同步更新握手、观战和录像的版本约定。
 
+此开关也改变公共机制，包括受伤量、恢复与保护状态、蓄力消耗和攻击区域归属，实现在 `PlayerLife.cpp`、`ShotControl.cpp` 和 `AttackAreas.cpp`。它并非只增强弱角色；角色数据与这些公共规则共同组成当前补丁版本。
+
 `web/tests/multiplayer/rework-pofv-browser.mjs` 用同一份日版 DAT 对照修改前后的构建，检查开关切换、16 名角色、录像回放、观战和双方规则不一致时的握手。`BASELINE_BUILD` 和 `PC_BUILD` 指向两个 SDL 调试构建，`TH09_REPLAY_FILE` 指向一份原版对战录像。
+
+该入口使用本地构建和固定输入，所需浏览器、DATA 与资源路径见下文浏览器验证配置。线上整局结束后自动保存、上传账号库、重新打开并播放或下载属于另一条验收链，需另外记录对局、程序身份和实际读回结果。
 
 回滚对局默认启用本地优先蓄力，房间选项「关闭本地优先的蓄力条进度」默认不勾选。P1 在等待室修改选项后，双方重新准备，开局后规则固定。
 
