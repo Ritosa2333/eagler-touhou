@@ -464,6 +464,7 @@ bool mp_tick_spectator(float fps, unsigned& simulated, unsigned& attempted) {
     auto& playback = runtime.StagePlayback();
     const auto begin = std::chrono::steady_clock::now();
     const bool fast = playback.FastForwarding();
+    const unsigned first_attempt = attempted;
     app->audio_device.suspend(playback.Paused() || playback.Seeking());
     const bool ok = playback.Step(
         [&](const Netplay::SpectatorStageEvent& checkpoint) {
@@ -488,14 +489,22 @@ bool mp_tick_spectator(float fps, unsigned& simulated, unsigned& attempted) {
             auto& battle = app->run->battle;
             const auto menu = multiplayer::InputLanes::AdvanceHistory(battle, packet.inputs.data(), count);
             app->run->playback_input = []() -> const th13::GameInput* { return &app->run->battle.seat_inputs[0]; };
+            const bool first_in_batch = attempted == first_attempt;
             ++attempted;
-            if (!app->update(menu, false) || !app->commit(fps)) return false;
+            if (!app->update(menu, false)) return false;
+            app->graphics.logical_drawing = fast && seeking && !first_in_batch &&
+                                            playback.Position() + 1 < playback.Target() && !app->pending_load &&
+                                            app->pending_destination < 0 && !(app->pause && app->pause->active()) &&
+                                            !app->graphics.capture_active();
+            const bool committed = app->commit(fps);
+            app->graphics.logical_drawing = false;
+            if (!committed) return false;
             ++simulated;
             return true;
         },
         [&] {
             return app->pending_load || app->pending_destination >= 0 ||
-                   std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - begin).count() >= 6.0;
+                   std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - begin).count() >= 12.0;
         },
         fast ? 120 : 1);
     if (!ok) {
