@@ -26,6 +26,8 @@ npm --prefix launcher run dev:workspace
 
 ## Windows 原生构建
 
+游戏核心目标为 `th08_runtime`，SDL 宿主默认开启。新工具链可先做[独立核心检查](../../../docs/adaptation/build.md#独立核心检查)，设备与完整程序另行验收。
+
 使用[普通版 Windows 构建](../../th08/docs/DEVELOPMENT.md#windows-原生构建)的 x64 工具链和资源布局。另需 libdatachannel、OpenSSL 与 nlohmann_json。可通过 `TH08_LIBDATACHANNEL_SOURCE` 指定含依赖子模块的 libdatachannel 源码目录。
 
 ```powershell
@@ -48,6 +50,8 @@ cmake --install $build --prefix $package --component NativeRuntime
 通过 `NativeRuntime` 安装程序和 RtMidi 许可，系统提供对应的运行库。会话 JSON 与观战操作沿用 Windows 入口。[双人、迟加入观战与退出验证](../../../archive/native-platform-audit-20261130/README.md#th08-原生依赖与-linux-入口)
 
 ## 源码与验证
+
+直接运行 `portable/build.mjs` 时，`TH08_OUTPUT` 可指定编译输出目录，相对路径从本作 `web/` 解析。未设置时沿用 `TH08_MP_BUILD_ROOT` 或默认目录。
 
 `web/cpp/` 是游戏和 SDL 宿主；`portable/multiplayer/` 是合作玩法和网络接入；`portable/browser/`、`portable/input/`、`portable/sdl/` 提供浏览器端代码。源码检查从 `ports/th08-mp/` 运行：`node portable/check-multiplayer-cooperation.mjs` 和 `node portable/check-high-refresh-contract.mjs`。
 

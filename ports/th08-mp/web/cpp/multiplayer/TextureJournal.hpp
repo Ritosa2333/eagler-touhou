@@ -4,7 +4,7 @@
 #endif
 #include "../game/TextureStore.hpp"
 #include "../game/TextureResample.hpp"
-#include "Renderer.hpp"
+#include "../../../portable/sdl/GraphicsState.hpp"
 #include <deque>
 #include <map>
 

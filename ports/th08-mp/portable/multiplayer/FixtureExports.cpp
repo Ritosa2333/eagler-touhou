@@ -15,6 +15,7 @@
 #include "correction-fixture.hpp"
 #include "product-fixture.hpp"
 #include "../../web/cpp/multiplayer/TextureJournal.hpp"
+#include "../sdl/Renderer.hpp"
 #include "../../web/cpp/multiplayer/RollbackDriver.hpp"
 #include "../../web/cpp/multiplayer/SpectatorReplayStart.hpp"
 
