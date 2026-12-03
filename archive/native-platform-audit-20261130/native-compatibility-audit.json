@@ -37914,5 +37914,49 @@
       0
     ],
     "scope": "Source architecture and actual preset resolution. This is not an arm64 full-program, mobile-device, or graphics-backend qualification."
+  },
+  "th10DeviceAudio": {
+    "date": "2026-12-03",
+    "sourceHead": "7a4ea34e7fbb73b46cf56769d8fd7817fb2cf20b",
+    "architecture": "Windows/Linux x64 audio; Web wasm32 object comparison",
+    "sourceHistory": {
+      "normal": "d1ae057623b425cc237b6b5b7ecfbf3481d73ce9",
+      "multiplayer": "ce080dbdf249ec9b66be2b04b8bcf2f943afec4e",
+      "aheadBehind": "0\t139",
+      "standardSubtreeExport": true
+    },
+    "realSoundCases": 12,
+    "musicPcmFramesPerMode": 4194304,
+    "musicPcmSha256": "40b362dc62b7f9b0edea5df9802e971f4ad386124583a648e5174d8dc18ab16a",
+    "nativeStallMilliseconds": [
+      250,
+      600
+    ],
+    "physicalAudioDriver": "wasapi",
+    "linuxStartupCycles": 100,
+    "linuxStartupFailures": 0,
+    "mpReplayActiveSamples": 2498,
+    "mpPaced": {
+      "p95WorkMs": 2.1507,
+      "p99WorkMs": 2.7979,
+      "maximumWorkMs": 61.0971,
+      "atOrAbove16_67ms": 1,
+      "longestConsecutiveOverrun": 1
+    },
+    "webAudioObjectBytesEqual": true,
+    "sourceMergeNativeProgramEqualExceptPeTimeAndChecksum": true,
+    "scopeGaps": [
+      "Current audio package: Windows spectator UI acceptance interrupted by physical Escape after late viewer joined. No completed room/normal-close result claimed.",
+      "Current audio package: Linux complete-game rebuild/replays/rooms pending; Linux audio probes cover the exact source inputs.",
+      "Existing ordinary demo2 terminal score differs by 30 in both old/current CLI replay entries.",
+      "Ordinary six-stage CLI replay reaches the same old terminal score after consuming 85102 of 85222 declared frames; the existing terminal boundary is recorded explicitly.",
+      "One MP replay-open failure and isolated paced 61.0971 ms active-frame outlier have unconfirmed causes.",
+      "Audible quality, first-sound latency, device loss, arm64 and other native devices pending.",
+      "Source audit: replay-seek one-shot suppression uses WebSfx::contains, whose native command returns zero. Actual native PCM during/after seeking needs a real-WAV probe before declaring the behavior correct.",
+      "Music resource producer remains on the game task with a roughly four-second ring. Device callback does not run file IO or game commands."
+    ],
+    "evidence": "native-th10-device-audio-evidence.zip",
+    "sha256": "d7d78cb04ff6ed68607489af3b132b1c568df917184b6a4ab3385ca7f6d148ac",
+    "archiveMembers": 325
   }
 }
