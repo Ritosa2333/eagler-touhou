@@ -373,6 +373,26 @@ export class NetPeer {
     // 会偶发建连失败。缓存到 setRemoteDescription 之后统一 flush；上限 512
     // 防恶意/异常洪泛（超限丢最旧）。
     this._pendingCandidates = [];
+    // ---- G2/G3：ICE restart + 静默停滞恢复（对齐 eagler BrowserPeerTransport.cpp:1155-1240） ----
+    // 用 Date.now() 墙钟（与 onmessage 打点同源）。低席位（player<remotePlayer，
+    // 即 initiator）真正出 offer；高席位发 ice-restart-request 请求低席位重启。
+    this._lastReceivedAt = Date.now();   // 最近一次收到 DC 消息的墙钟
+    this._lastInputSentAt = 0;           // 最近一次发送游戏输入的墙钟（0=还没进局）
+    this._inputStallResumeAt = 0;        // 宽限期截止（调试/场景注入用，生产恒 0）
+    this._restartObservedAt = 0;         // 发起重启时刻的对端收包水位
+    this._restartInFlight = false;
+    this._restartAttempts = 0;           // 每端最多 2 次；收到真实包后归零
+    this._recoveryPending = false;
+    this._recoveryTimer = null;
+    this._restartWatchdog = null;
+    // ---- G1：RTC 替换（对齐 eagler BrowserPeerTransport.cpp:868-915） ----
+    // ICE restart 用尽（2 次）后的最终升级：relay 协调两端同时重建 PC。
+    // generation 不由本端自增，只接受 relay 下发的 rtc-replacing.generation（old+1）。
+    this._rtcReplaceCapable = false;
+    this._rtcGeneration = 0;
+    this._rtcReplacing = false;
+    this._rtcReplaceRequested = false;
+    this._rtcReplaceTimer = null;
     this.paused = false;             // 对端是否已暂停（本地据此停帧步进）
     this.lastPos = null;             // 最近收到的对端位置 {frame, player, x, y}
     this.lastGate = null;            // 阶段 3J：host 下发的共同起跑帧号
@@ -457,7 +477,10 @@ export class NetPeer {
       if (typeof this.onstate === 'function') this.onstate(st);
       // eagler：直连失败先试 TURN，没有 TURN 才退回 ICE restart。
       if (st === 'failed' && !this._fallbackTurn('ice-failed')) {
-        try { this.pc.restartIce(); } catch (_) { /* noop */ }
+        // G2：直连失败先转 TURN；无可回退时走带 offer/watchdog 的 ICE restart，
+        // 而不是裸 restartIce()（后者不发 offer、无状态机，常常修不好）。
+        this._restartAttempts = 0;
+        this._requestPeerIceRestart();
       }
     };
     this.pc.oniceconnectionstatechange = () => {
@@ -572,20 +595,235 @@ export class NetPeer {
     }, 250);
   }
 
+  // ===== G2/G3：ICE restart + 静默停滞恢复（对齐 eagler BrowserPeerTransport.cpp:1155-1240） =====
+  // 每 1s 巡检：连接 failed/disconnected 立即升级 ICE restart；仍在 OPEN 但游戏已
+  // 发输入且 ≥3s 未收到对端 DC 包则视为「静默停滞」，再观察 2.5s 无进展才升级。
+  // 低席位（initiator）真正出 offer；高席位发 ice-restart-request 让低席位重启。
+  // 每端最多 2 次；收到真实包且链路 connected 后计数归零。
+
+  _armRecoveryMonitor() {
+    if (this._healthTimer) return;
+    if (!this._lastReceivedAt) this._lastReceivedAt = Date.now();
+    this._healthTimer = setInterval(() => this._checkRecovery(), 1000);
+  }
+
+  _stopRecoveryMonitor() {
+    if (this._healthTimer) { clearInterval(this._healthTimer); this._healthTimer = null; }
+    if (this._recoveryTimer) { clearTimeout(this._recoveryTimer); this._recoveryTimer = null; }
+    if (this._restartWatchdog) { clearTimeout(this._restartWatchdog); this._restartWatchdog = null; }
+    this._recoveryPending = false;
+    this._restartInFlight = false;
+  }
+
+  _inputStalled() {
+    if (!this._lastInputSentAt) return false;             // 还没进局，不算停滞
+    if (Date.now() < this._inputStallResumeAt) return false; // 宽限期
+    return Date.now() - this._lastReceivedAt >= 3000;
+  }
+
+  /** 收到任意 DC 包：刷新收包水位，若在重启观察期且链路健康则判定恢复成功。 */
+  _notePeerPacket() {
+    this._lastReceivedAt = Date.now();
+    if (this._restartInFlight && this._lastReceivedAt > this._restartObservedAt) {
+      const st = this.pc && (this.pc.connectionState || this.pc.iceConnectionState);
+      if (st === 'connected' || st === 'completed') {
+        this._clearRestartWatchdog();
+        this._restartInFlight = false;
+        this._restartAttempts = 0;
+        this._stallObservedAt = 0;
+        this._stallAttemptAt = 0;
+      }
+    }
+  }
+
+  _clearRestartWatchdog() {
+    if (this._restartWatchdog) clearTimeout(this._restartWatchdog);
+    this._restartWatchdog = null;
+  }
+
+  _checkRecovery() {
+    if (!this.pc) return;
+    if (this._restartInFlight || this._recoveryPending) return;
+    const st = this.pc.connectionState || this.pc.iceConnectionState;
+    const failed = st === 'failed' || st === 'disconnected';
+    if (!failed && (!this.dc || this.dc.readyState !== 'open')) return;
+    if (failed) return void this._requestPeerIceRestart();
+    if (!this._inputStalled()) { this._stallObservedAt = 0; return; }
+    const now = Date.now();
+    if (!this._stallObservedAt || this._lastReceivedAt > this._stallObservedAt) {
+      this._stallObservedAt = this._lastReceivedAt;
+      this._stallAttemptAt = now;
+      return;
+    }
+    if (now - (this._stallAttemptAt || 0) < 2500) return;
+    this._stallAttemptAt = now;
+    this._requestPeerIceRestart();
+  }
+
+  /** 高席位发请求让低席位出 offer；低席位直接重启。 */
+  _requestPeerIceRestart() {
+    if (this._restartInFlight || this._restartAttempts >= 2 || !this.pc) return false;
+    if (this.initiator) return this._restartPeerIce();
+    this._restartAttempts++;
+    this._restartObservedAt = this._lastReceivedAt;
+    this._restartInFlight = true;
+    this._armRestartWatchdog();
+    this._sig({ type: 'ice-restart-request', room: this.room, from: this.player });
+    return true;
+  }
+
+  async _restartPeerIce() {
+    if (this._restartInFlight || this._restartAttempts >= 2 || !this.pc) return false;
+    this._restartAttempts++;
+    this._restartObservedAt = this._lastReceivedAt;
+    this._restartInFlight = true;
+    this._armRestartWatchdog();
+    try {
+      if (typeof this.pc.restartIce === 'function') this.pc.restartIce();
+      const offer = await this.pc.createOffer({ iceRestart: true });
+      await this.pc.setLocalDescription(offer);
+      this._sig({ kind: 'description', room: this.room, from: this.player, description: this.pc.localDescription });
+    } catch (_) {
+      this._clearRestartWatchdog();
+      this._restartInFlight = false;
+      this._restartAttempts = 2;                 // 建 offer 失败：不再重试，靠上层看门狗判负
+      if (typeof this.onstate === 'function') this.onstate('ice-restart-failed');
+    }
+    return true;
+  }
+
+  _armRestartWatchdog() {
+    this._clearRestartWatchdog();
+    this._restartWatchdog = setTimeout(() => {
+      this._restartWatchdog = null;
+      this._restartInFlight = false;
+      const st = this.pc && (this.pc.connectionState || this.pc.iceConnectionState);
+      const healthy = st === 'connected' || st === 'completed';
+      if (healthy && this._lastReceivedAt > this._restartObservedAt) {
+        this._restartAttempts = 0;
+        this._stallObservedAt = 0;
+        return;
+      }
+      if (this._restartAttempts >= 2) {
+        // G1：ICE restart 用尽后升级到 relay 协调的 RTC 替换（若能力强）。
+        if (this._rtcReplaceCapable) this.requestRtcReplacement();
+        else if (typeof this.onstate === 'function') this.onstate('ice-restart-failed');
+        return;
+      }
+      this._requestPeerIceRestart();             // 第二次（也是最后一次）尝试
+    }, 7000);
+  }
+
+  // ===== G1：relay 协调的 RTC 替换（对齐 eagler BrowserPeerTransport.cpp:868-915） =====
+  // 流程：本端请求 → relay ++generation 广播 rtc-replacing → 两端各自重建 PC/DC
+  // 并用带 generation 的信令完成 NAT4 交换 → 两端 DC open 后发 rtc-ready{generation}
+  // → relay 收齐广播 rtc-replaced{generation} → 两端退出替换态。
+  requestRtcReplacement() {
+    if (!this._rtcReplaceCapable || this._rtcReplacing || this._rtcReplaceRequested) return false;
+    this._rtcReplaceRequested = true;
+    this._sig({ type: 'rtc-replace-request', room: this.room, generation: this._rtcGeneration });
+    this._armRtcReplaceTimer();
+    return true;
+  }
+
+  _armRtcReplaceTimer() {
+    this._clearRtcReplaceTimer();
+    this._rtcReplaceTimer = setTimeout(() => {
+      this._rtcReplaceTimer = null;
+      if (!this._rtcReplacing) {
+        this._rtcReplaceRequested = false;
+        if (typeof this.onstate === 'function') this.onstate('rtc-replace-timeout');
+      }
+    }, 17000);
+  }
+
+  _clearRtcReplaceTimer() {
+    if (this._rtcReplaceTimer) clearTimeout(this._rtcReplaceTimer);
+    this._rtcReplaceTimer = null;
+  }
+
+  /** 收到 relay 下发的 rtc-replacing / rtc-replace / rtc-replaced / rtc-replace-failed。 */
+  _onRtcReplaceSignal(msg) {
+    const generation = Number(msg.generation) | 0;
+    if (msg.type === 'rtc-replacing') {
+      if (generation !== this._rtcGeneration + 1) return;   // 只接受严格递增
+      this._clearRtcReplaceTimer();
+      this._rtcReplacing = true;
+      this._rtcReplaceRequested = false;
+      this._rtcGeneration = generation;
+      // 两端同时重建：清掉旧 DC/PC（onclose 里的 dc!==ch 判据挡住误报 peer-disconnected）。
+      this.ready = false;
+      this.dc = null;
+      this._stopRecoveryMonitor();
+      if (this.pc) { try { this.pc.close(); } catch (_) { /* noop */ } }
+      this._armRtcReplaceTimer();
+      if (typeof this.onstate === 'function') this.onstate('rtc-replacing');
+      return;
+    }
+    if (!this._rtcReplacing || generation !== this._rtcGeneration) return;
+    if (msg.type === 'rtc-replace') {
+      // 新 PC 由 _openPc 重建，低席位（initiator）出 offer；SDP/ICE 带 generation。
+      this._openPc({ forceTurn: false });
+      if (this.initiator) {
+        const ch = this.pc.createDataChannel('bro-input', { ordered: true });
+        this._attachChannel(ch);
+        this._negotiate().catch((e) => console.error('[net] rtc-replace renegotiate', e));
+      }
+    } else if (msg.type === 'rtc-replaced') {
+      this._clearRtcReplaceTimer();
+      this._rtcReplacing = false;
+      if (typeof this.onstate === 'function') this.onstate('rtc-replaced');
+    } else if (msg.type === 'rtc-replace-failed') {
+      this._clearRtcReplaceTimer();
+      this._rtcReplacing = false;
+      if (typeof this.onstate === 'function') this.onstate('rtc-replace-failed');
+    }
+  }
+
+  /** DC open 后回报 relay；替换期带 generation（relay 据此收齐 rtc-replaced）。
+   *  非替换期显式声明 rtcReplace:true，让 relay 把本端加入 rtcReplacementClients，
+   *  两席齐后广播 rtc-replace-capable（G1 能力开关，对齐 eagler maybeReportRtcReady）。 */
+  _signalRtcReady() {
+    if (!this.signal || typeof this.signal.send !== 'function') return;
+    const out = { type: 'rtc-ready', rtcReplace: true };
+    if (this._rtcGeneration > 0) out.generation = this._rtcGeneration;
+    this.signal.send(out);
+  }
+
   async _negotiate() {
     this._makingOffer = true;
     try { await this.pc.setLocalDescription(); }
     finally { this._makingOffer = false; }
-    this._sig({ kind: 'description', room: this.room, from: this.player, description: this.pc.localDescription });
+    this._sig({ kind: 'description', room: this.room, from: this.player,
+      description: this.pc.localDescription,
+      ...(this._rtcGeneration > 0 ? { generation: this._rtcGeneration } : {}) });
   }
 
   async _onSignal(msg) {
+    // G1：relay 广播的 rtc-replace-capable 是上行能力通告（facade 已补 room），
+    // 只置 capability 标志，不走点对点 from/room 过滤。
+    if (msg && msg.type === 'rtc-replace-capable' && msg.room === this.room) {
+      this._rtcReplaceCapable = true;
+      return;
+    }
     if (!msg || msg.room !== this.room) return;
+    // G1：rtc-replacing 由 relay 广播（无 from）；facade 已补 room/from=对端席位。
+    // 在严格 from 过滤前先放行给 G1 状态机（它自己做 generation 校验）。
+    if (msg.type === 'rtc-replacing' || msg.type === 'rtc-replace' ||
+        msg.type === 'rtc-replaced' || msg.type === 'rtc-replace-failed') {
+      this._onRtcReplaceSignal(msg);
+      return;
+    }
     if (msg.from === this.player) return;
     // 3T：多条 NetPeer 共享一条信令 WebSocket，必须按 to+from 双过滤，
     // 否则 p0↔p1 的 SDP 会被 p0↔p2 的 NetPeer 误吃（offer 串线）。
     if (msg.from !== this.remotePlayer) return;
     if (msg.to !== undefined && msg.to !== this.player) return;
+    // G2：高席位请求低席位 ICE restart（type 与 BRO 的 kind 消息区分）。
+    if (msg.type === 'ice-restart-request') {
+      if (this.initiator) this._restartPeerIce();
+      return;
+    }
     const description = msg.description, candidate = msg.candidate;
     // 3O：对端已切到 TURN，要求本端（host）重新发 offer。
     if (msg.kind === 'renegotiate' || msg.kind === 'renegotiate-direct') {
@@ -647,11 +885,14 @@ export class NetPeer {
     ch.binaryType = 'arraybuffer';
     ch.onopen = () => {
       this.ready = true;
+      this._armRecoveryMonitor();
       this._openCbs.forEach((cb) => cb());
       // 握手：交换玩家号
       ch.send(packInput(MSG.HELLO, this.player, 0, 0));
     };
     ch.onmessage = (ev) => {
+      // G2/G3：收到任意 DC 包即刷新对端收包水位（ICE restart 的成功判据）。
+      this._notePeerPacket();
       // 输入批次（eagler 风格）：先按 7B 头嗅探 type，命中 INPUT_BATCH 就走
       // 专用解包，把一包里的多帧输入逐帧回吐给上层（确认前沿也一并更新）。
       let headType = -1;
@@ -1341,6 +1582,8 @@ export class NetPeer {
 
   sendInput(frame, keysByte) {
     if (!this.dc || this.dc.readyState !== 'open') { this.stats.dropped++; return false; }
+    // G3：标记本端已进入对局（发输入），静默停滞巡检从此开始生效。
+    this._lastInputSentAt = Date.now();
     const f = frame >>> 0;
     // 背压：对端停滞时 DC 缓冲无界增长没有意义（输入会过期）。单帧 INPUT 是
     // 兼容旧链路的快路径，拥塞时跳过；但仍写入 _outInputs 让 ACK+repair 冗余尾
@@ -1516,6 +1759,14 @@ export class NetPeer {
     this.remoteSeed = null;
     this._session = null;
     this.paused = false;
+    // G2/G3：重开一局时清恢复状态，避免上一局的重启计数/收包水位污染新局。
+    this._stopRecoveryMonitor();
+    this._lastReceivedAt = Date.now();
+    this._lastInputSentAt = 0;
+    this._restartAttempts = 0;
+    this._stallObservedAt = 0;
+    this._stallAttemptAt = 0;
+    this._clearRestartWatchdog();
   }
 
   /**
@@ -1538,5 +1789,6 @@ export class NetPeer {
     this.dc = null;
     if (this.pc) this.pc.close();
     this.ready = false;
+    this._stopRecoveryMonitor();
   }
 }

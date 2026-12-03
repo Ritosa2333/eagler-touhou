@@ -10,7 +10,7 @@
     "webMaintainer": "清酒 (Tidew)",
     "eagler": "eagler 开发者"
   },
-  "note": "BadApple 明文 file1..7 改 BA1 稀疏增量编码（21.7MB→5.18MB），Web 端 boot 前解码写入 MEMFS；wasm 由 25.7MiB 降至 4.94MiB；修复 chapter_content_p1.lua 的 Lua 5.1 table.pack/unpack 兼容问题（AEX/BadApple 直接进关黑屏）。；观战断线重连（对齐 eagler BrowserPeerTransport 3 次指数退避重连+1008 不重连，复用 spectator URL 继承 session/seed/history）+ 清理 fullReplayMaxFrames 死配置（纯 JS，WASM build_id 仍 c5f78f57）；rematch 会话状态重置（startRematch 复用 DC 时清 NetPeer/NetMesh 的 remoteAck/_lastSentFrame/_outInputs/repair 水位，避免 BRO_net_reset 回帧 1 后新局帧被冗余尾跳过）+ DataChannel 发送背压（bufferedAmount>2MiB 丢高频帧但保留冗余尾账本，控制帧不饿死，drain 后补发；对齐 eagler NativePeerTransport BufferLimit）——纯 JS，WASM build_id 仍 c5f78f57；畸形帧防御：G1 未来帧上界+G2 逐帧连续性+G3 SEED 长度校验+ICE candidate 早到缓存（纯 .mjs，WASM build_id 仍 c5f78f57）；掉线信号对齐：DC onclose 发 peer-disconnected+onstate 上报（换路陈旧 DC 抑制）、relay facade 翻译 peer-disconnected、mesh roster 兼容 relay peers/peer-join/peer-disconnected。纯 .mjs，WASM build_id 仍 c5f78f57；信令 WS 健壮性：出站队列(非OPEN入队/open按序flush/满64丢最旧)+指数退避重连(500→cap)+连接超时重建+notifyRtcReady非OPEN入队幂等（对齐 eagler BrowserPeerTransport sendSignal/scheduleSignalReconnect，纯 .mjs，WASM build_id 仍 c5f78f57）",
+  "note": "BadApple 明文 file1..7 改 BA1 稀疏增量编码（21.7MB→5.18MB），Web 端 boot 前解码写入 MEMFS；wasm 由 25.7MiB 降至 4.94MiB；修复 chapter_content_p1.lua 的 Lua 5.1 table.pack/unpack 兼容问题（AEX/BadApple 直接进关黑屏）。；观战断线重连（对齐 eagler BrowserPeerTransport 3 次指数退避重连+1008 不重连，复用 spectator URL 继承 session/seed/history）+ 清理 fullReplayMaxFrames 死配置（纯 JS，WASM build_id 仍 c5f78f57）；rematch 会话状态重置（startRematch 复用 DC 时清 NetPeer/NetMesh 的 remoteAck/_lastSentFrame/_outInputs/repair 水位，避免 BRO_net_reset 回帧 1 后新局帧被冗余尾跳过）+ DataChannel 发送背压（bufferedAmount>2MiB 丢高频帧但保留冗余尾账本，控制帧不饿死，drain 后补发；对齐 eagler NativePeerTransport BufferLimit）——纯 JS，WASM build_id 仍 c5f78f57；畸形帧防御：G1 未来帧上界+G2 逐帧连续性+G3 SEED 长度校验+ICE candidate 早到缓存（纯 .mjs，WASM build_id 仍 c5f78f57）；掉线信号对齐：DC onclose 发 peer-disconnected+onstate 上报（换路陈旧 DC 抑制）、relay facade 翻译 peer-disconnected、mesh roster 兼容 relay peers/peer-join/peer-disconnected。纯 .mjs，WASM build_id 仍 c5f78f57；信令 WS 健壮性：出站队列(非OPEN入队/open按序flush/满64丢最旧)+指数退避重连(500→cap)+连接超时重建+notifyRtcReady非OPEN入队幂等（对齐 eagler BrowserPeerTransport sendSignal/scheduleSignalReconnect，纯 .mjs，WASM build_id 仍 c5f78f57）；G1 RTC替换+G2 ICE重启+G3静默停滞恢复（纯.mjs，WASM build_id仍c5f78f57）",
   "inputs": [
     {
       "path": "bro.html",
@@ -29,8 +29,8 @@
     },
     {
       "path": "dist/app-shell.json",
-      "bytes": 11788,
-      "sha256": "b2e6478bf7dc308810567c3d53d0e8220f68823d0b8e77627ed7352304602dd1"
+      "bytes": 11789,
+      "sha256": "48dea21413e5a0ceed2ffc1548ee334096d76d390b0475403920ad5443233c99"
     },
     {
       "path": "dist/package-manifest.json",
@@ -64,8 +64,8 @@
     },
     {
       "path": "src/eagler_adapter.mjs",
-      "bytes": 98528,
-      "sha256": "298cf88fda852d25ab05855f76fb051a7cf0f47d960c6dc49945591ccd950033"
+      "bytes": 100887,
+      "sha256": "4c30b4f3b04869b79050270b65b6cb2a4a94578825b751ab77bc8d8c9e8b6062"
     },
     {
       "path": "src/input_buffer.mjs",
@@ -89,8 +89,8 @@
     },
     {
       "path": "src/netcode.mjs",
-      "bytes": 73113,
-      "sha256": "934ba58c80c48e7be09ea854bdd39bbb4575230682696e9097fb8b1710656db6"
+      "bytes": 85003,
+      "sha256": "28ab31cbaa635d338ee8b4943c6cfdbf93c1e0d6e13ad463283bd543e6d43f5a"
     },
     {
       "path": "src/netmesh.mjs",

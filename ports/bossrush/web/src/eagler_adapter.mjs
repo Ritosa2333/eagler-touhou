@@ -374,6 +374,20 @@ export function createRelaySignalFacade({
         else if (m.candidate) deliverSignal({ kind: 'ice', room, from, to: player, candidate: m.candidate });
         return;
       }
+      // G2：高席位请求本端（低席位）做 ICE restart。relay 转发只带 {type,from}，
+      // 这里补齐 room/to 让 NetPeer._onSignal 的四重过滤放行。
+      if (m.type === 'ice-restart-request') {
+        deliverSignal({ type: 'ice-restart-request', room, from: Number(m.from), to: player });
+        return;
+      }
+      // G1：relay 广播的 rtc-replace*（无 from/room）转给 NetPeer 的 G1 状态机；
+      // 补齐 room，from 用对端席位（bromp 恒 2 人，广播即发给唯一对端）。
+      if (m.type === 'rtc-replacing' || m.type === 'rtc-replace' ||
+          m.type === 'rtc-replaced' || m.type === 'rtc-replace-failed' ||
+          m.type === 'rtc-replace-capable') {
+        deliverSignal({ ...m, room, from: 1 - player, to: player });
+        return;
+      }
       // peers / peer-join / route / error 等控制面消息交给 adapter 处理。
       deliver(m);
     });
@@ -400,9 +414,12 @@ export function createRelaySignalFacade({
       if (!msg || typeof msg !== 'object') return false;
       let out = null;
       if (msg.kind === 'description' && msg.description) {
-        out = { type: 'signal', to: msg.to, description: msg.description };
+        // G1：替换期 SDP 必须带 generation，relay 在 rtcGeneration>0 时强校验。
+        out = { type: 'signal', to: msg.to, description: msg.description,
+          ...(msg.generation > 0 ? { generation: msg.generation | 0 } : {}) };
       } else if (msg.kind === 'ice' && msg.candidate) {
-        out = { type: 'signal', to: msg.to, candidate: msg.candidate };
+        out = { type: 'signal', to: msg.to, candidate: msg.candidate,
+          ...(msg.generation > 0 ? { generation: msg.generation | 0 } : {}) };
       } else if (msg.kind === 'join') {
         // 连接归属已由 URL query 完成；relay 无 join 语义（且缺 type 会被 1008 拒绝）。
         return true;
@@ -411,17 +428,28 @@ export function createRelaySignalFacade({
         // 不改变 initiator 的 renegotiate 无需转发；需要重建 PC 的一端自己会重发 offer。
         return true;
       } else if (msg.type === 'rtc-ready') {
-        out = { type: 'rtc-ready' };
+        out = msg.generation > 0
+          ? { type: 'rtc-ready', generation: msg.generation | 0 }
+          : (msg.rtcReplace === true ? { type: 'rtc-ready', rtcReplace: true } : { type: 'rtc-ready' });
+      } else if (msg.type === 'rtc-replace-request') {
+        // G1：ICE restart 用尽后请求 relay 协调替换；generation 由 relay 校验。
+        out = { type: 'rtc-replace-request', generation: msg.generation | 0 };
       } else if (msg.type === 'peer-disconnected') {
         // 对齐 eagler：DC 掉线广播，relay 在 route==='rtc' 时转发并对端据此判失败。
         out = { type: 'peer-disconnected' };
+      } else if (msg.type === 'ice-restart-request') {
+        // G2：高席位请求低席位重启 ICE。relay 只接受 {type,to}（from 由 relay 填）。
+        out = { type: 'ice-restart-request', to: msg.to };
       }
       if (!out) return true;              // 未知 BRO 消息：静默丢弃，不喂给 relay
       return sendRaw(out);
     },
-    notifyRtcReady() {
-      if (rtcReadySent) return false;
+    notifyRtcReady(opts) {
+      // G1：替换期每次 DC open 都要重新报 generation（facade 层的 rtcReadySent
+      // 幂等只适用于初始建连；替换由 NetPeer._signalRtcReady 直发，不走此路）。
+      if (rtcReadySent && !(opts && opts.generation > 0)) return false;
       rtcReadySent = true;
+      if (opts && opts.generation > 0) return sendRaw({ type: 'rtc-ready', generation: opts.generation | 0 });
       return sendRaw({ type: 'rtc-ready' });
     },
     onMessage(cb) {
@@ -1145,7 +1173,13 @@ export class EaglerRuntimeAdapter {
       // 所有信令 socket（netplay-relay.mjs:1369-1394 / :1021-1025）。
       if (this._relaySignal && typeof multi.on === 'function' && !this._rtcReadyWired) {
         this._rtcReadyWired = true;
-        multi.on('open', () => { this._relaySignal.notifyRtcReady(); });
+        multi.on('open', () => {
+          // G1：替换期 rtc-ready 必须带 NetPeer 的 generation，否则 relay 不收齐。
+          // 非替换期 net=null/generation=0 时退回 facade 的幂等 rtc-ready。
+          const np = multi.net;
+          if (np && typeof np._signalRtcReady === 'function') np._signalRtcReady();
+          else this._relaySignal.notifyRtcReady();
+        });
       }
       // 1) 先把「我是哪个槽 / 房间几个人 / 每人用谁」下发到 Lua，
       //    远端真身生成时要用到 loadouts（BRO_net_autospawn_remotes）。

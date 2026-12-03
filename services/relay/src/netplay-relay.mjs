@@ -2733,7 +2733,11 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       run.lobbyClientIds = activeSeats.map((entry) => entry.clientId);
       const seatedClients = new Set(activeSeats.map((entry) => entry.clientId));
       run.playerCount = room.lobby.playerCount;
-      run.rtcReplacementAllowed = activeSeats.length === 2 && activeSeats.some(seat => seat.nativeRuntime);
+      // BRO bromp 房间走 Web eagler runtime，座位不带 nativeRuntime 标记，
+      // 但同样需要 RTC 替换恢复链路（ICE restart 用尽后的最终手段）。
+      // 显式为 bromp-* 房间开启，避免污染 nativeRuntime 的 swarm 语义。
+      run.rtcReplacementAllowed = activeSeats.length === 2 &&
+        (activeSeats.some(seat => seat.nativeRuntime) || roomId.startsWith('bromp-'));
       run.adaptiveTurn = run.playerCount === 2 && iceServersFor(roomId, String(room.lobby.startSerial), 0, false, undefined, []).length > 0;
       run.runtimeGeneration = runtimeGeneration;
       const routes = startupRoutes();
