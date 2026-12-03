@@ -45,11 +45,12 @@ const runtimeOption = values.find(value => value.startsWith("--runtime-release="
 const resourcesOption = values.find(value => value.startsWith("--game-resources="));
 const externalInventoryOption = values.find(value => value.startsWith("--external-resource-inventory="));
 const publishTh128Languages = values.includes("--publish-th128-languages");
+const th128OriginalPackage = values.find(value => value.startsWith("--th128-original-package="));
 const rootValue = values.find(value => !value.startsWith("--"));
 if (!rootValue || values.some(value => value !== rootValue && value !== "--frontend" && value !== "--enable-app-shell" &&
     value !== "--publish-th128-languages" &&
-    ![siteUrlOption, artworkOption, sharedOption, runtimeOption, resourcesOption, externalInventoryOption, verifiedBaseOption].includes(value))) {
-  throw new Error("usage: node scripts/refresh-deployment-app-shell.mjs <deployment-root> [--frontend] [--enable-app-shell] [--site-url=https://example.com/] [--artwork-dir=<path>] [--shared-overrides=<json>] [--runtime-release=<path>] [--game-resources=<path>] [--external-resource-inventory=<json>] [--publish-th128-languages]");
+    ![siteUrlOption, artworkOption, sharedOption, runtimeOption, resourcesOption, externalInventoryOption, verifiedBaseOption, th128OriginalPackage].includes(value))) {
+  throw new Error("usage: node scripts/refresh-deployment-app-shell.mjs <deployment-root> [--frontend] [--enable-app-shell] [--site-url=https://example.com/] [--artwork-dir=<path>] [--shared-overrides=<json>] [--runtime-release=<path>] [--game-resources=<path>] [--external-resource-inventory=<json>] [--publish-th128-languages] [--th128-original-package=<json>]");
 }
 if (enableAppShell && (!refreshFrontend || !siteUrlOption)) throw new Error("--enable-app-shell requires --frontend and an explicit --site-url");
 const root = resolve(rootValue);
@@ -306,7 +307,29 @@ if (runtimeOption) {
   runtimeUpdate = { manifestSha256: createHash("sha256").update(manifestBytes).digest("hex"), games };
 }
 
-if (publishTh128Languages) hostManifest = validateSiteManifest(addPublishedTh128Languages(hostManifest));
+if (publishTh128Languages || th128OriginalPackage) hostManifest = validateSiteManifest(addPublishedTh128Languages(hostManifest));
+if (th128OriginalPackage) {
+  const { RELEASE_CATALOG_FILE, validateReleaseCatalog } = await import("../lib/contracts/release-catalog.mjs");
+  const { validatePackageDescriptor } = await import("../package/package-descriptor.mjs");
+  const path = resolve(th128OriginalPackage.slice("--th128-original-package=".length));
+  const bytes = await readFile(path);
+  const descriptor = validatePackageDescriptor(JSON.parse(bytes));
+  const host = hostManifest.games.th128;
+  const data = descriptor.files[descriptor.runtimeRequirement?.dataFile];
+  if (descriptor.game !== "th128" || descriptor.runtimeRequirement?.dataLayout !== host.gameData.layout ||
+      data?.sha256 !== host.gameData.sha256 || data.bytes !== host.gameData.bytes ||
+      descriptor.components.ogg?.files?.length !== 10 || descriptor.components.language) {
+    throw new Error("TH12.8 original Package must match the published DAT and contain the original soundtrack");
+  }
+  const catalogPath = resolve(appRoot, RELEASE_CATALOG_FILE);
+  const catalog = validateReleaseCatalog(JSON.parse(await readFile(catalogPath, "utf8")));
+  const published = { descriptor: "th128.package.json", revision: descriptor.revision };
+  host.package = published;
+  catalog.games.th128 = published;
+  await writeFile(resolve(appRoot, published.descriptor), bytes);
+  await writeFile(catalogPath, `${JSON.stringify(validateReleaseCatalog(catalog), null, 2)}\n`);
+  hostManifest = validateSiteManifest(hostManifest);
+}
 
 // Source/deployment preparation, not a hot in-place server update. Migrate any
 // legacy loose code as one verified generation before rebuilding the shell.
