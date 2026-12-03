@@ -20,6 +20,7 @@ i32 audio_call(u32,u32,const std::uintptr_t*);
 u32 sdl_audio_render(float*,u32);
 u32 sdl_audio_event(u32,u32);
 void sdl_audio_shutdown();
+void sdl_audio_pause(u32);
 #ifdef AUDIO_BASELINE32
 u32 sdl_audio_stats();
 #else
@@ -96,6 +97,8 @@ void exercise(Audio& owner,Wave& wave,std::ostream* trace){
     Resources resources(owner);SoundResources sounds{resources};
     void* device=owner.manager.device;const bool owns_device=!device;
     if(owns_device)assert(owner.devices.create_device(&device)==0&&device);
+    // Deterministic reference rendering owns the mixer while the device rests.
+    sdl_audio_pause(1);
     const auto bytes=u32(wave.bytes.size());auto* format=&wave.format.encoding;
     SoundBufferDescription desc{};desc.size=sizeof(desc);desc.flags=0x80c8;desc.bytes=bytes;desc.format=format;
     void* buffers[3]{reinterpret_cast<void*>(~std::uintptr_t{}),nullptr,nullptr};
@@ -145,6 +148,51 @@ void exercise(Audio& owner,Wave& wave,std::ostream* trace){
     assert(stream->stop_all(owner.buffers)==0);sounds.release(*stream);resources.free(stream);sdl_audio_event(2,event);
     if(owns_device)resources.release(device);
 }
+void exercise_device(Audio& owner,Wave& wave){
+    void* device=nullptr;assert(owner.devices.create_device(&device)==0&&device);
+    sdl_audio_pause(1);
+    const auto bytes=u32(wave.bytes.size());SoundBufferDescription desc{};
+    desc.size=sizeof(desc);desc.flags=0x80c8;desc.bytes=bytes;desc.format=&wave.format.encoding;
+    void* source=nullptr;assert(owner.sounds.create_buffer(device,desc,&source)==0);
+    SoundLock area{};assert(owner.buffers.lock(source,0,bytes,area,true)==0);
+    std::memcpy(area.first,wave.bytes.data(),bytes);assert(owner.buffers.unlock(source,area)==0);
+    void* copy=nullptr;owner.devices.duplicate_buffer(device,source,&copy);assert(copy);
+    assert(owner.buffers.play(copy,0,1)==0);
+    // A caller can spend time decoding into Lock's memory without blocking
+    // device consumption or changing the duplicated voice before Unlock.
+    assert(owner.buffers.lock(source,0,bytes,area,true)==0);
+    std::memset(area.first,wave.format.bits_per_sample==8?128:0,area.first_bytes);
+    const auto before=stats()[4],clock=stats()[11];sdl_audio_pause(0);SDL_Delay(250);
+    sdl_audio_pause(1);const auto held_frames=stats()[4]-before;
+    assert(held_frames>=8192&&stats()[11]==clock&&stats()[8]==0);
+    std::vector<float> pcm(8192);assert(sdl_audio_render(pcm.data(),4096)==4096);
+    assert(std::any_of(pcm.begin(),pcm.end(),[](float v){return v!=0;}));
+    assert(owner.buffers.unlock(source,area)==0);
+    assert(sdl_audio_render(pcm.data(),4096)==4096);
+    // miniaudio maps unsigned 8-bit midpoint 128 to 1/255 in float PCM.
+    const float silence=wave.format.bits_per_sample==8?1.f/255.f:0.f;
+    assert(std::all_of(pcm.end()-512,pcm.end(),[silence](float v){return std::abs(v-silence)<1e-6f;}));
+    owner.sounds.release(copy);owner.sounds.release(source);
+
+    // Real music uses sixteen quarter-second notifications in a four-second
+    // ring. More than one notification must survive a delayed game callback.
+    const u32 quarter=wave.format.bytes_per_second/4;
+    const u32 chunk=quarter-quarter%wave.format.alignment,ring_bytes=chunk*16;
+    desc.bytes=ring_bytes;void* ring=nullptr;assert(owner.sounds.create_buffer(device,desc,&ring)==0);
+    const auto event=sdl_audio_event(0,0);SoundNotification notes[16]{};
+    for(u32 n=0;n<16;++n)notes[n]={chunk*(n+1)-1,event};
+    assert(owner.sounds.set_notifications(ring,16,notes)==0);
+    assert(owner.buffers.play(ring,0,1)==0);
+    const auto ring_before=stats()[4];sdl_audio_pause(0);SDL_Delay(600);sdl_audio_pause(1);
+    const auto delayed_frames=stats()[4]-ring_before;
+    assert(delayed_frames>=22050&&stats()[11]==clock&&stats()[8]==0);
+    u32 notifications=0;while(sdl_audio_event(1,event)==0)++notifications;
+    assert(notifications>=2&&notifications<=3);
+    const auto paused=stats()[4];SDL_Delay(50);assert(stats()[4]==paused);
+    sdl_audio_pause(0);SDL_Delay(100);sdl_audio_pause(1);assert(stats()[4]>paused);
+    owner.sounds.release(ring);sdl_audio_event(2,event);owner.sounds.release(device);
+    std::printf("device_stall_250ms_frames=%u device_stall_600ms_frames=%u notifications=%u pause_resume=passed\n",held_frames,delayed_frames,notifications);
+}
 }
 int main(int argc,char** argv){
     arithmetic_mode(Precision::Single,Rounding::NearestEven);
@@ -155,9 +203,12 @@ int main(int argc,char** argv){
         if(argc>3){assert(files.attach_archive(argv[3]));assert(address(files.resources.entries)%alignof(ArchiveEntry)==0);if(sizeof(void*)>4)assert(address(files.resources.entries)>UINT32_MAX);}
         Audio* audio=audio_create(&files);assert(audio);
         if(argc>3)assert(audio->initialize(0)==0);
-        exercise(*audio,wave,trace?&trace:nullptr);audio_destroy(audio);
+        exercise(*audio,wave,trace?&trace:nullptr);exercise_device(*audio,wave);audio_destroy(audio);
         assert(stats()[1]==0&&stats()[2]==0&&stats()[8]==0);
     }
+    sdl_audio_shutdown();
+    {Files io;browser::FileSystem files(io);Audio* audio=audio_create(&files);assert(audio);
+        exercise_device(*audio,wave);audio_destroy(audio);assert(stats()[1]==0&&stats()[2]==0&&stats()[8]==0);}
     sdl_audio_shutdown();SDL_Quit();if(trace){trace.close();assert(trace);}
     std::printf("pointer_width=%u input_bytes=%u source_and_stream=passed objects=0 events=0 errors=0\n",unsigned(sizeof(void*)),unsigned(wave.bytes.size()));
 }

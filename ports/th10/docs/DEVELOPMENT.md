@@ -1,4 +1,4 @@
-# TH10 开发指南
+# th10 开发指南
 
 当前适配记录见[TH10 适配表](../ADAPTATION.md)。命令从仓库根目录运行；示例使用 PowerShell。
 
@@ -26,20 +26,21 @@ npm --prefix launcher run dev:workspace
 
 ## Windows 原生构建
 
-当前整作使用 i686 MinGW-w64 和 x86 版 SDL3、SDL_ttf、FreeType、EGL/GLES。ECL 返回位置已改为资源偏移，并通过 Windows 32/64 位与 Linux 64 位组件回归。ANM 运行时布局和音频宿主地址参数继续迁移，整作构建沿用 x86 约束。[架构与验证范围](../../../archive/native-platform-audit-20261130/README.md#th10-脚本引用)资源目录需含 `game/th10.dat`、`fonts/blend.bin`、`fonts/codepages.bin`、`fonts/msgothic.ttc`、`unifont.otf` 和 `bgm-ogg/`。
+原生目标为 x64 与 arm64，使用与目标工具链配套的 SDL 3.2 以上、SDL_ttf、FreeType 和 EGL/GLES。Windows、Linux x64 已有整作录像证据，arm64 按[共用接入路径](../../../docs/architecture/native-platforms-details.md#新平台接入路径)验收。[构建与依赖约定](../../../docs/adaptation/build.md#原生构建) | [x64 验证范围](../../../archive/native-platform-audit-20261130/README.md#th10-整作原生位宽)
+
+资源目录需含 `game/th10.dat`、`fonts/blend.bin`、`fonts/codepages.bin`、`fonts/msgothic.ttc`、`unifont.otf` 和 `bgm-ogg/`。示例使用配套 x64 SDK，图形开发库位于其 `gles/`，运行库位于 `bin/`。
 
 ```powershell
 $build = Join-Path $env:TEMP 'eagler-th10-desktop/build'
-$sdk = 'C:/tools/sdl-x86'
-$gles = 'C:/tools/mesa'
-cmake -S ports/th10 -B $build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=$sdk" "-DTH10_GLES_ROOT=$gles/mesa-devel"
+$package = Join-Path $env:TEMP 'eagler-th10-desktop/package'
+$sdk = 'C:/sdk/windows-x64'
+cmake -S ports/th10 -B $build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=$sdk" "-DTH10_GLES_ROOT=$sdk/gles" "-DEAGLER_NATIVE_GLES_RUNTIME_DIR=$sdk/bin"
 cmake --build $build --parallel 4
-$env:PATH = "$sdk/bin;$gles/mesa-release/x86;$env:PATH"
-$env:SDL_EGL_LIBRARY = "$gles/mesa-release/x86/libEGL.dll"
-& "$build/th10.exe" --content 'C:/local-content/th10' --save 'C:/local-saves/th10'
+cmake --install $build --prefix $package --component NativeRuntime --config Release
+& "$package/bin/th10.exe" --content 'C:/local-content/th10' --save 'C:/local-saves/th10'
 ```
 
-`--replay` 使用指定录像全速运行，`--paced` 以 60 Hz 回放。入口等待标题加载完成，再切换到录像，并逐帧补给 SDL 音频。`--stage 7` 从 Extra 开始，`--frame-times` 记录实战和过渡阶段的处理耗时及相邻帧间隔，包含音频补给。回放按到达的关卡和最终分数验收。[Windows 回放实测](../../../archive/th10-windows-native-20261128/README.md) | [启动退场与音频](../../../archive/native-platform-audit-20261130/README.md#th10-录像启动与音频供给)
+`--replay` 使用指定录像全速运行，`--paced` 以 60 Hz 回放。入口等待标题加载完成，再切换到录像。原生音频由设备回调消费已提交 PCM，资源读取与解码沿现有游戏任务执行。`--stage 7` 从 Extra 开始，`--frame-times` 记录实战和过渡阶段的处理耗时及相邻帧间隔，包含音频命令与提交。回放按到达的关卡和最终分数验收。[Windows 回放实测](../../../archive/th10-windows-native-20261128/README.md) | [启动退场与音频](../../../archive/native-platform-audit-20261130/README.md#th10-录像启动与音频供给)
 
 ## 源码与验证
 
