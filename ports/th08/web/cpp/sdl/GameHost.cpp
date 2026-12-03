@@ -1,3 +1,4 @@
+#include <eagler/wasm/Export.hpp>
 #include <eagler/presentation/Extrapolation.hpp>
 #include <eagler/thprac/PracticePointer.hpp>
 #include <eagler/input/BrowserGamepad.hpp>
@@ -287,7 +288,7 @@ TickTiming last_tick_timing(){return tick_timing;}
 #endif
 extern "C" {
 #ifdef __EMSCRIPTEN__
-#define EX(name) __attribute__((export_name(name)))
+#define EX(name) EAGLER_WASM_EXPORT(name)
 #else
 #define EX(name)
 #endif
