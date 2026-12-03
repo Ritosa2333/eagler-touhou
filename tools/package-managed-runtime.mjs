@@ -1,3 +1,4 @@
+import {projectManagedProgramIndex} from './project-browser-programs.mjs';
 import {projectCoopAudio} from './project-coop-audio.mjs';
 import {cirnoPalettes} from '../runtime/coop-cirno-palettes.mjs';
 import {readCoopPeerBuild} from './build-coop-peer.mjs';
@@ -23,7 +24,7 @@ const read=(root,path)=>{
 };
 const licenseNames=['EAGLER-TOUCH-NOTICE.md','THPRAC-MIT.txt','Tweet-META-MIT.txt','eagler-touhou-launcher-GPL-3.0.txt','eagler-touhou-th12-MIT.txt','kikones34-MIT.txt'];
 
-function collect({coreSite,transportSite,coopSite,parseModule=createRequire(join(repo,'launcher/package.json'))('acorn').parse}){
+function collect({coreSite,transportSite,coopSite,browser=false,parseModule=createRequire(join(repo,'launcher/package.json'))('acorn').parse}){
   const coreRoot=realpathSync(coreSite),peerRoot=realpathSync(transportSite),payload=new Map(),inputs=new Set();
   function file(root,path){const {name,bytes}=read(root,path);inputs.add(name);return bytes;}
   function emit(path,bytes){if(payload.has(path))throw new Error('Duplicate multiplayer Runtime file: '+path);payload.set(path,bytes);}
@@ -31,7 +32,10 @@ function collect({coreSite,transportSite,coopSite,parseModule=createRequire(join
     if(!/^(?:ports\/th128-mp\/(?:site|runtime)|ports\/th128\/site(?:\/runtime)?)\/[a-z0-9_.-]+\.mjs$/.test(path))
       throw new Error('Unsupported multiplayer Runtime dependency: '+path);
     if(payload.has(path))return;
-    const original=file(repo,path),bytes=path==='ports/th128/site/runtime/sound.mjs'?Buffer.from(projectCoopAudio(original.toString('utf8'),parseModule)):original;emit(path,bytes);
+    let bytes=file(repo,path);
+    if(path==='ports/th128/site/runtime/sound.mjs')bytes=Buffer.from(projectCoopAudio(bytes.toString('utf8'),parseModule));
+    if(browser && path==='ports/th128-mp/runtime/managed-program.mjs')bytes=Buffer.from(projectManagedProgramIndex(bytes.toString('utf8')));
+    emit(path,bytes);
     const parsed=parseModule(bytes.toString('utf8'),{ecmaVersion:'latest',sourceType:'module'});
     for(const statement of parsed.body){
       if(!['ImportDeclaration','ExportNamedDeclaration','ExportAllDeclaration'].includes(statement.type)||!statement.source)continue;
@@ -88,13 +92,27 @@ function collect({coreSite,transportSite,coopSite,parseModule=createRequire(join
   emit('manifest.json',json({game:'th128',protocol:'eagler-touhou/1',entry:'th128.html',variant:'multiplayer',dataProvider:'retail-memory',
     dataLayout:receipt.packageDataLayout,features:{thprac:false,languages:false,focusHitbox:false}}));
   emit('licenses/notice.txt',file(normal,'NOTICE.md'));
-  for(const name of licenseNames)emit('licenses/'+name,file(normal,'licenses/'+name));
+  for(const name of licenseNames)emit('licenses/'+(browser && name.endsWith('.md') ? name.slice(0,-3)+'.txt' : name),file(normal,'licenses/'+name));
   for(const [name,from] of [['animation-upstream','animation'],['ecl-upstream','ecl']])
     emit('licenses/'+name+'.txt',file(normal,`src/${from}/UPSTREAM_LICENSE.txt`));
   emit('licenses/multiplayer-notice.txt',Buffer.from('TH128 multiplayer uses the shared Eagler Touhou BrowserPeerTransport (GPL-3.0), linked independently of the game Core.\nCorresponding sources: common/src/netplay/BrowserPeerTransport.cpp, common/include/eagler/netplay and ports/th128-mp/transport.\nOriginal DAT, translations, music, and user files are not included in this program directory.\n'));
   const files=[...payload].sort(([a],[b])=>a<b?-1:a>b?1:0).map(([path,bytes])=>({path,bytes:bytes.length,sha256:sha(bytes)}));
   const generation=sha(canonicalRuntimePayload('th128.html',files));
   return {descriptor:validateRuntimeGeneration({generation,entry:'th128.html',files}),inputs:[...inputs].sort(),payload};
+}
+
+export function packageLauncherMultiplayerRuntime({out,...options}){
+  const {descriptor,payload}=collect({...options,browser:true});
+  mkdirSync(dirname(out),{recursive:true});
+  mkdirSync(out);
+  for(const [path,bytes] of payload){
+    const target=join(out,path);
+    mkdirSync(dirname(target),{recursive:true});
+    writeFileSync(target,bytes,{flag:'wx'});
+  }
+  const files=Object.fromEntries(descriptor.files.map(({path,...identity})=>[path,identity]));
+  writeFileSync(join(out,'runtime-files.json'),json({schema:'eagler-touhou/runtime-directory/1',files}),{flag:'wx'});
+  return {directory:out,generation:descriptor.generation,files:descriptor.files.length};
 }
 
 export function managedRuntimePlan(options){const {descriptor,inputs}=collect(options);return {descriptor,inputs};}
