@@ -1214,6 +1214,14 @@ export class EaglerRuntimeAdapter {
               error: e.error || e.message,
               player: e.player, frame: e.frame, from: e.from, to: e.to,
             });
+          } else if (e.message === 'route-handoff-timeout' || e.error === 'route-handoff-timeout') {
+            // 换路交接 7s 未收到对端 commit（对齐 eagler BrowserPeerTransport 的
+            // committed 超时失败）：route_handoff 已复位并允许后续重试，转接网页层
+            // 让 HUD 提示链路不稳，而不是静默丢弃这个状态。
+            this._emit('error', {
+              message: 'route-handoff-timeout',
+              error: e.error || e.message,
+            });
           }
         });
       }

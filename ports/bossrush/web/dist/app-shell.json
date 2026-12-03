@@ -1,6 +1,6 @@
 {
   "schema": "bro/app-shell/1",
-  "version": "sha256-5a7ab0115e180755cda135dcab65ed1c5df13daec41e68964ef0ff40f9fae875",
+  "version": "sha256-19005d3e5d48e1f8c101997ca9e94d320cbc6eb72c86574c9e9bb277b71d5793",
   "files": [
     {
       "p": "bro.html",
@@ -29,8 +29,8 @@
     },
     {
       "p": "src/eagler_adapter.mjs",
-      "n": 101613,
-      "h": "d9e0c17ae9caf10d8b2ee7e9fd0e830d0b71dffbd2325f7b6edb33690f827e19"
+      "n": 102137,
+      "h": "72b2f75960f139145b6b4ed596a93d16cd9adcb2b5888f48c244d9350254e1d1"
     },
     {
       "p": "src/input.mjs",

@@ -4,13 +4,13 @@
   "repository": "https://github.com/TSake/TouHou-BossRushOnline",
   "branch": "master",
   "commit": "启动加载优化（#35）：清单先提交、首帧后后台预热贴图/SE，wasm 去掉重复内嵌的 BadApple（21MB）；顺带带出 #34 legacy 选项等高修正、#11 流式 BGM（commit 8b9a585，WASM build_id=96902659）；后续：观战阶段 A+B（BRO ae9a013 → 6057bcd；Lua 未变，WASM build_id 沿用 4f12850d）。后续：观战阶段 A+B（BRO ae9a013 → 6057bcd）；阶段 3AY nearest-player 扩展 + 3AZ 联机主循环/远端真身（BRO 6057bcd → HEAD，Lua 改动：player_nearest.lua 新增、multiplayer.lua 自动生成；WASM build_id 4f12850d → 558441cb）。后续：观战阶段 A+B（BRO ae9a013 → 6057bcd）；阶段 3AY nearest-player 扩展 + 3AZ 联机主循环/远端真身（BRO 6057bcd → HEAD，Lua 改动：player_nearest.lua 新增、multiplayer.lua 自动生成；3BA 双实例锁步 e2e + 卡外对象 frame 绑定（digest 顺序无关；WASM build_id 558441cb → 62f6bec6）。后续：阶段 3BB（远端真身同帧诞生 + 本地槽误绑修复；仅 Lua 改动 multiplayer.lua，WASM build_id 62f6bec6 → 36ae033c）。后续：阶段 3BC（门面层回环联机 e2e；仅 JS 改动 multiplayer.mjs 的 loadout systems 容错，WASM build_id 不变 = 36ae033c）。后续：阶段 3BD/3BE（TH06 混合角色开火分叁定性为纯视觉 GHOST 组，digest 跳过 group=0；3 人房锁步验收；Lua 改动 multiplayer.lua，WASM build_id 36ae033c → 5df2b19a）。后续：阶段 3BD/3BE（TH06 混合角色开火分叉定性为纯视觉 GHOST 组，digest 跳过 group=0；3 人房锁步验收；Lua 改动 multiplayer.lua，WASM build_id 36ae033c → 5df2b19a）；第七轮 3BF/3BG/3BH（正式房间默认 arm 轻量回滚 + 回滚重放支持 3 人；纯观战端跳过联机门面；Lua 未变，WASM build_id 沿用 5df2b19a）。后续：阶段 3BD/3BE（TH06 混合角色开火分叉定性为纯视觉 GHOST 组，digest 跳过 group=0；3 人房锁步验收；Lua 改动 multiplayer.lua，WASM build_id 36ae033c → 5df2b19a）；第七轮 3BF/3BG/3BH（正式房间默认 arm 轻量回滚 + 回滚重放支持 3 人；纯观战端跳过联机门面；Lua 未变，WASM build_id 沿用 5df2b19a）；第八轮 3BI（回滚单人 Unlock* 全解锁，保留多人豁免；岐道四季 card 177 补 pin_task 钉 P1；Lua 改动 boot.lua/spell_player_mp.lua/web_patches.lua，WASM build_id 5df2b19a → 715a2bbd）。；本轮 bug 修复：网页版启动不再弹「无音乐/请选 OGG」（a68236163）、多人直进关停掉菜单 BGM 避免叠播（80b12a9，boot.lua）、游戏内退出游戏走 eagler exit 协议修 iframe 白屏（78d3cec）、实现 room-preview/room-return 让房间显示主界面并支持中途退房重开（597890e，managed-shell.mjs + eagler_adapter.mjs）、帧摘要改数值累加 + 摘要表环形裁剪修多人卡顿（696b5eb，multiplayer.lua/mjs）；WASM build_id 715a2bbd → d0f8baa9；本端口仍保留自己的 dist/package-manifest.json（96kbps 音乐包），未覆盖；本轮 bug 修复：网页版启动不再弹「无音乐/请选 OGG」（a68236163）、多人直进关停掉菜单 BGM 避免叠播（80b12a9，boot.lua）、游戏内退出游戏走 eagler exit 协议修 iframe 白屏（78d3cec）、实现 room-preview/room-return 让房间显示主界面并支持中途退房重开（597890e，managed-shell.mjs + eagler_adapter.mjs）、帧摘要改数值累加 + 摘要表环形裁剪修多人卡顿（696b5eb，multiplayer.lua/mjs）、消弹点 colli hook 覆盖子类修远端收集卡住（3bd397b，web_patches.lua）、红烛/同类卡联机卡顿帧级缓存+几何快路径（3bd397b，spell_player_mp/multiplayer.lua）、数字 character 索引映射 BRO 角色类名（3bd397b，eagler_adapter.mjs）；WASM build_id d0f8baa9 → 512f0d1e；本端口仍保留自己的 dist/package-manifest.json（96kbps 音乐包），未覆盖；本轮联机桥接性能优化（纯 JS，WASM build_id 仍 512f0d1e）：POS/DIGEST 包重载荷改惰性计算（无诊断订阅不调 BRO_net_divergence/BRO_net_players）、tick 输入写回 1+2N 次 eval 合成 1 次 + getLocalPos 折进同一次往返、sampleDigest 两次 eval 合成 1 次（multiplayer.mjs）；本轮联机桥接性能优化（纯 JS，WASM build_id 仍 512f0d1e）：POS/DIGEST 包重载荷改惰性计算（无诊断订阅不调 BRO_net_divergence/BRO_net_players）、tick 输入写回 1+2N 次 eval 合成 1 次 + getLocalPos 折进同一次往返、sampleDigest 两次 eval 合成 1 次（multiplayer.mjs）；输入长归档淘汰从 O(n) 双扫描改摊还 O(1) 水位精确删除（replay_archive.mjs，record 12.77us→0.115us）；修复端口同步回退启动加载优化（BRO 5512484 / bugs.md #56）：shell.mjs 恢复 commitOnly 清单先提交 + 首帧后 prefetchManifest 后台预热，避免 await 整包 191MB 阻塞首帧致「卡在准备 Runtime」；BRO 源仓已首次入库该优化，后续同步不再回退（shell_commitonly_unit.mjs 守卫）；本轮联机信号桥修复（纯 JS，WASM build_id 仍 512f0d1e）：netplaySignalUrl 保留 room/run/member query + signal=1、新增 relay signal 门面做 BRO kind↔relay type 双向翻译、peers/peer-join 去重触发 startNet、DC open 回报 rtc-ready、route 记录，修真机 netReady=false 导致远端玩家不动；启动器 first-frame 暂停 room-music 修主菜单 BGM 与关卡 BGM 叠播；本轮开局同步修复（纯 JS，WASM build_id 仍 512f0d1e）：生产接入现成开局栅栏 armGate/openGate——两端各自进关帧号错位导致输入/摘要/回滚全对不上；host 收到对端首帧 input 后广播共同起跑帧，client 采纳同帧起跑；runtime_entry 帧循环 gated 期继续推进墙钟帧号避免栅栏死锁（BRO 1d79ff7 后续）；资源清单修正：dist/package-manifest.json 同步 BRO 正确版本 (version sha256-d8c57878d48b2f4)，修正 main_stage.lua/summary.lua 等 21 个 lua/ogg 的陈旧 hash，消除 stage/summary 加载失败与 prefetch 报错刷屏；【eagler 式锁步重写】build_id 7d31421b：引擎层 rgl_math 新增 ran:State/ran:SetState + C 导出 bro_set_rng_state/ bro_get_rng_state_*（快照 RNG 游标精确回档）；网络层新增 INPUT_BATCH=14（ACK+帧优势+最多32帧冗余尾重传）；帧循环帧优势追赶（CATCHUP_MAX=30）；POS 位置广播默认关、fullReplay 兜底默认开；eagler_adapter/netcode/runtime_entry 更新。纯 JS+重链 WASM。；SessionGate握手+RTT实测D/P栅栏+暂停同步（纯 .mjs，WASM build_id 仍 7d31421b） | correctness+reliability+自动验收：修假输入重放/回滚门槛/预测前沿STALL门控/冗余尾从ack+1连续段/ACK钳制+墙钟32ms重发泵；新增stall_gate_unit+netplay_impairment_unit（纯JS，WASM build_id仍7d31421b）；pacing全套+frameAdvantage i16+repair lane（纯 .mjs，WASM build_id 仍 7d31421b） [rebuild 1771cf8b] 符卡pcall跨yield修复(Lua重链WASM build_id 1771cf8b)：spell_player_mp.lua with_entity多人分支去pcall直传，修符卡倒计时结束不收卡；runtime.json同步新build hash。 | MP-CONSISTENCY-2026-11-30: 六项一致性修复（符卡176 is_od 钉P1 / scale_color 对象式Color alpha / 局部SetImageState捕获 / 判定点淡出 / 普通关卡选角钉P1 / card_credit按boss实例分账）；game/THlib/player 三文件改进WASM指纹，重链 build_id 1771cf8b→c5f78f57。；确认输入看门狗（web/src/multiplayer.mjs + eagler_adapter.mjs，纯 JS，对齐 eagler ConfirmedInputWatchdog.hpp：远端确认前沿 15s 墙钟不推进 → emit error confirmed-timeout，逐帧+1s 墙钟泵双保险，rAF 后台节流也能发现掉线）+ repair 前沿重置/反时钟保护（web/src/netcode.mjs：前沿推进重置 250ms 锚点抑制误判停滞、时钟回拨不绕过节流）；WASM build_id 仍 c5f78f57（本轮无 C/Lua 变化）；严格输入包校验（unpackInputBatch 校验席位范围 0..maxPlayers-1 + 帧区间连续 first+count-1==last，对齐 eagler NetplayProtocol.cpp:131-184，畸形包丢弃）+ 已确认输入冲突致命化（InputBuffer push 检测 f<=confirmedAt 的改写→takeConflicts→multiplayer emit error input-conflict，eagler_adapter 上报网页层，对齐 eagler SessionChannel Fail(InputConflict)）；新增 protocol_strictness_unit.mjs 6 checks；WASM build_id 仍 c5f78f57（纯 JS）",
-  "buildId": "c5f78f57",
+  "buildId": "b774820f",
   "credit": {
     "author": "吃药图书 (Cyoltose)",
     "webMaintainer": "清酒 (Tidew)",
     "eagler": "eagler 开发者"
   },
-  "note": "BadApple 明文 file1..7 改 BA1 稀疏增量编码（21.7MB→5.18MB），Web 端 boot 前解码写入 MEMFS；wasm 由 25.7MiB 降至 4.94MiB；修复 chapter_content_p1.lua 的 Lua 5.1 table.pack/unpack 兼容问题（AEX/BadApple 直接进关黑屏）。；观战断线重连（对齐 eagler BrowserPeerTransport 3 次指数退避重连+1008 不重连，复用 spectator URL 继承 session/seed/history）+ 清理 fullReplayMaxFrames 死配置（纯 JS，WASM build_id 仍 c5f78f57）；rematch 会话状态重置（startRematch 复用 DC 时清 NetPeer/NetMesh 的 remoteAck/_lastSentFrame/_outInputs/repair 水位，避免 BRO_net_reset 回帧 1 后新局帧被冗余尾跳过）+ DataChannel 发送背压（bufferedAmount>2MiB 丢高频帧但保留冗余尾账本，控制帧不饿死，drain 后补发；对齐 eagler NativePeerTransport BufferLimit）——纯 JS，WASM build_id 仍 c5f78f57；畸形帧防御：G1 未来帧上界+G2 逐帧连续性+G3 SEED 长度校验+ICE candidate 早到缓存（纯 .mjs，WASM build_id 仍 c5f78f57）；掉线信号对齐：DC onclose 发 peer-disconnected+onstate 上报（换路陈旧 DC 抑制）、relay facade 翻译 peer-disconnected、mesh roster 兼容 relay peers/peer-join/peer-disconnected。纯 .mjs，WASM build_id 仍 c5f78f57；信令 WS 健壮性：出站队列(非OPEN入队/open按序flush/满64丢最旧)+指数退避重连(500→cap)+连接超时重建+notifyRtcReady非OPEN入队幂等（对齐 eagler BrowserPeerTransport sendSignal/scheduleSignalReconnect，纯 .mjs，WASM build_id 仍 c5f78f57）；G1 RTC替换+G2 ICE重启+G3静默停滞恢复（纯.mjs，WASM build_id仍c5f78f57）；换路可靠性：交接7s超时复位(对齐eagler commit确认期限)+丢包窗口化(历史丢包不污染评分)+route-failed/route-revoked真实上报（纯.mjs，WASM build_id仍c5f78f57）",
+  "note": "BadApple 明文 file1..7 改 BA1 稀疏增量编码（21.7MB→5.18MB），Web 端 boot 前解码写入 MEMFS；wasm 由 25.7MiB 降至 4.94MiB；修复 chapter_content_p1.lua 的 Lua 5.1 table.pack/unpack 兼容问题（AEX/BadApple 直接进关黑屏）。；观战断线重连（对齐 eagler BrowserPeerTransport 3 次指数退避重连+1008 不重连，复用 spectator URL 继承 session/seed/history）+ 清理 fullReplayMaxFrames 死配置（纯 JS，WASM build_id 仍 c5f78f57）；rematch 会话状态重置（startRematch 复用 DC 时清 NetPeer/NetMesh 的 remoteAck/_lastSentFrame/_outInputs/repair 水位，避免 BRO_net_reset 回帧 1 后新局帧被冗余尾跳过）+ DataChannel 发送背压（bufferedAmount>2MiB 丢高频帧但保留冗余尾账本，控制帧不饿死，drain 后补发；对齐 eagler NativePeerTransport BufferLimit）——纯 JS，WASM build_id 仍 c5f78f57；畸形帧防御：G1 未来帧上界+G2 逐帧连续性+G3 SEED 长度校验+ICE candidate 早到缓存（纯 .mjs，WASM build_id 仍 c5f78f57）；掉线信号对齐：DC onclose 发 peer-disconnected+onstate 上报（换路陈旧 DC 抑制）、relay facade 翻译 peer-disconnected、mesh roster 兼容 relay peers/peer-join/peer-disconnected。纯 .mjs，WASM build_id 仍 c5f78f57；信令 WS 健壮性：出站队列(非OPEN入队/open按序flush/满64丢最旧)+指数退避重连(500→cap)+连接超时重建+notifyRtcReady非OPEN入队幂等（对齐 eagler BrowserPeerTransport sendSignal/scheduleSignalReconnect，纯 .mjs，WASM build_id 仍 c5f78f57）；G1 RTC替换+G2 ICE重启+G3静默停滞恢复（纯.mjs，WASM build_id仍c5f78f57）；换路可靠性：交接7s超时复位(对齐eagler commit确认期限)+丢包窗口化(历史丢包不污染评分)+route-failed/route-revoked真实上报（纯.mjs，WASM build_id仍c5f78f57）；暂停菜单 tip 抽选隔离 gameplay RNG（Park-Miller LCG 独立源，消除任一端按 ESC 抽 tip 导致两端 g_state 错位/弹幕分叉；game/THlib/ext/ext_pause_menu.lua，重链 WASM c5f78f57→b774820f） + route-handoff-timeout 错误上报接线（eagler_adapter.mjs 转发到网页 runtime）",
   "inputs": [
     {
       "path": "bro.html",
@@ -20,27 +20,27 @@
     {
       "path": "bro.mjs",
       "bytes": 118915,
-      "sha256": "38d3bd199a9c3e17bec5e2b3dbf6ecbcad6e20034aaf42a69874734ede7302b1"
+      "sha256": "80a35e79fb2aa84d2f4229fcd9aaf89cb64aa86a2f2573e491470f34fb2169ec"
     },
     {
       "path": "bro.wasm",
-      "bytes": 5199705,
-      "sha256": "c5f78f57aa4033aea69126bcc1bd6f62023b73b32a3fa8b4c2839b9fe489dc45"
+      "bytes": 5200353,
+      "sha256": "b774820f86c0a5fa2552bc822b9ff9f3472aa233da19c4cd9dfe6f009aa7c4ab"
     },
     {
       "path": "dist/app-shell.json",
       "bytes": 11789,
-      "sha256": "7cbc73200a132a921ea9dc0b6b63551b351f9b3b661b228cdb2592955e8a7fd8"
+      "sha256": "ff3ba0a2146e74dbb74e33f036742c4568d9c8e7ec61180cd25edfb7f347ee36"
     },
     {
       "path": "dist/package-manifest.json",
       "bytes": 263313,
-      "sha256": "b9535fe11d0507b8508205cb391fe3ca07e85aee1bac219f9859ec10b32ec57e"
+      "sha256": "75c9aa7f1e22d4725fa87b763f3f254adb5511e61f52a8fcae9328565c271d89"
     },
     {
       "path": "dist/runtime.json",
       "bytes": 576,
-      "sha256": "fbda0e42691e53af56f234f5d801d2763341f38921b2a468f192553650a7130e"
+      "sha256": "85e9e6da5ef907295af81116b7c2660b56c3cbfdaba96b4613ea9883745bc69a"
     },
     {
       "path": "managed-shell.mjs",
@@ -64,8 +64,8 @@
     },
     {
       "path": "src/eagler_adapter.mjs",
-      "bytes": 101613,
-      "sha256": "d9e0c17ae9caf10d8b2ee7e9fd0e830d0b71dffbd2325f7b6edb33690f827e19"
+      "bytes": 102137,
+      "sha256": "72b2f75960f139145b6b4ed596a93d16cd9adcb2b5888f48c244d9350254e1d1"
     },
     {
       "path": "src/input_buffer.mjs",

@@ -1,6 +1,6 @@
 {
   "schema": "bro/package-manifest/1",
-  "version": "sha256-bd0ff798ccb0816d70834dfd8f885a567cea96bc8b49b4188f18dc87a7326e1a",
+  "version": "sha256-43a6ed0237c89593f25f0cafc2a2fec8f25039d304d8506f5f646b752486c437",
   "generated": "2026-11-27T16:48:18+0800",
   "base": "./game/",
   "counts": {
@@ -9,7 +9,7 @@
     "incomplete": 0
   },
   "bytes": {
-    "total": 205820081
+    "total": 205820726
   },
   "components": {
     "fonts": {
@@ -63,9 +63,9 @@
       ]
     },
     "scripts": {
-      "revision": "sha256-7609aff6c38b4f034c291621",
+      "revision": "sha256-5b1d5796ab1b95fe38b4f81b",
       "files": 167,
-      "bytes": 4304554,
+      "bytes": 4305199,
       "tags": [
         "script"
       ]
@@ -5269,8 +5269,8 @@
     },
     {
       "p": "THlib/ext/ext_pause_menu.lua",
-      "n": 15731,
-      "h": "87a0c3df6d54383e7148f9556c0e8a87f4b94287a82b53b024745bde223d1758",
+      "n": 16376,
+      "h": "4690eae601f53585b6ec1ca69ed9fb21c1a8eed3698c248afad9f1e9cb74a601",
       "d": "scripts",
       "m": "scripts",
       "t": [
