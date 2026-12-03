@@ -1,3 +1,4 @@
+#include <eagler/wasm/Export.hpp>
 #ifdef TH_NATIVE_PLATFORM
 // The same miniaudio -> SDL stream boundary used by the TH07/TH10 hosts.
 // MusicControl, MIDI sequencing, fades and SoundEffects remain TH08 owners.
@@ -229,12 +230,12 @@ void sdl_audio_music_speed(float ratio){AudioGraphLock lock;audio.music_speed=st
 void sdl_audio_pause(bool pause){if(audio.paused==pause)return;audio.paused=pause;web_sfx::suspend(pause);if(audio.stream){if(pause)SDL_PauseAudioStreamDevice(audio.stream);else SDL_ResumeAudioStreamDevice(audio.stream);}}
 void sdl_audio_shutdown(){if(audio.stream)SDL_DestroyAudioStream(audio.stream);audio.stream=nullptr;audio.buffers.clear();if(audio.ready)ma_engine_uninit(&audio.engine);audio.ready=false;audio.music_speed=1.f;}
 extern "C" {
-__attribute__((export_name("eagler_replay_audio_pump"))) void eagler_replay_audio_pump(){sdl_audio_pump();}
-__attribute__((export_name("sdl_music_enabled"))) void sdl_music_enabled(u32 on){AudioGraphLock lock;audio.music=on!=0;if(!audio.music)if(auto* b=audio.buffers.count(1000)?audio.buffers[1000].get():nullptr){b->requested=false;if(b->sound_ready)ma_sound_stop(&b->sound);}}
-__attribute__((export_name("sdl_ogg_decode_mode"))) void sdl_ogg_decode_mode(u32 full){audio.ogg_full=full!=0;}
-__attribute__((export_name("sdl_music_resource_changed"))) void sdl_music_resource_changed(){static_cast<SDLSound&>(sound_device()).resource_changed();}
-__attribute__((export_name("sdl_music_stats"))) const u32* sdl_music_stats(){static u32 out[6]{};out[0]=audio.music;out[1]=audio.ogg_full;out[2]=audio.buffers.count(1000)?audio.buffers[1000]->sound_ready:0;out[3]=audio.buffers.count(1000)?audio.buffers[1000]->pending:0;out[4]=audio.buffers.size();out[5]=audio.resource_changes;return out;}
-__attribute__((export_name("sdl_audio_stats"))) const u32* sdl_audio_stats(){AudioGraphLock lock;static u32 out[12];out[0]=audio.ready;out[1]=audio.pumps;out[2]=audio.mixed;out[3]=audio.buffers.size();out[4]=audio.error;out[5]=audio.stream?std::max(0,SDL_GetAudioStreamQueued(audio.stream))/8:0;out[7]=audio.min_queue;std::memcpy(out+10,&audio.rms,4);return out;}
+EAGLER_WASM_EXPORT("eagler_replay_audio_pump") void eagler_replay_audio_pump(){sdl_audio_pump();}
+EAGLER_WASM_EXPORT("sdl_music_enabled") void sdl_music_enabled(u32 on){AudioGraphLock lock;audio.music=on!=0;if(!audio.music)if(auto* b=audio.buffers.count(1000)?audio.buffers[1000].get():nullptr){b->requested=false;if(b->sound_ready)ma_sound_stop(&b->sound);}}
+EAGLER_WASM_EXPORT("sdl_ogg_decode_mode") void sdl_ogg_decode_mode(u32 full){audio.ogg_full=full!=0;}
+EAGLER_WASM_EXPORT("sdl_music_resource_changed") void sdl_music_resource_changed(){static_cast<SDLSound&>(sound_device()).resource_changed();}
+EAGLER_WASM_EXPORT("sdl_music_stats") const u32* sdl_music_stats(){static u32 out[6]{};out[0]=audio.music;out[1]=audio.ogg_full;out[2]=audio.buffers.count(1000)?audio.buffers[1000]->sound_ready:0;out[3]=audio.buffers.count(1000)?audio.buffers[1000]->pending:0;out[4]=audio.buffers.size();out[5]=audio.resource_changes;return out;}
+EAGLER_WASM_EXPORT("sdl_audio_stats") const u32* sdl_audio_stats(){AudioGraphLock lock;static u32 out[12];out[0]=audio.ready;out[1]=audio.pumps;out[2]=audio.mixed;out[3]=audio.buffers.size();out[4]=audio.error;out[5]=audio.stream?std::max(0,SDL_GetAudioStreamQueued(audio.stream))/8:0;out[7]=audio.min_queue;std::memcpy(out+10,&audio.rms,4);return out;}
 }
 }
 #endif

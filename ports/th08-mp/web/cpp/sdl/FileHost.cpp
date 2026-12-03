@@ -1,3 +1,4 @@
+#include <eagler/wasm/Export.hpp>
 #ifdef TH_NATIVE_PLATFORM
 #include "PlatformHost.hpp"
 #include "../platform/PlatformDevices.hpp"
@@ -30,8 +31,8 @@ std::string save_root="/savesth08";
 #endif
 }
 extern "C" u32 sdl_music_source_mode(){return eagler_music_source;}
-extern "C" __attribute__((export_name("sdl_music_source"))) void sdl_music_source(u32 mode){eagler_music_source=mode==2?2:1;}
-extern "C" __attribute__((export_name("sdl_files_variant"))) u32 sdl_files_variant(u32 multiplayer){
+extern "C" EAGLER_WASM_EXPORT("sdl_music_source") void sdl_music_source(u32 mode){eagler_music_source=mode==2?2:1;}
+extern "C" EAGLER_WASM_EXPORT("sdl_files_variant") u32 sdl_files_variant(u32 multiplayer){
     if(multiplayer>1||(multiplayer!=0)!=multiplayer_storage_build)return 0;
     save_root=multiplayer?"/savesth08-multiplayer":"/savesth08";return 1;
 }
