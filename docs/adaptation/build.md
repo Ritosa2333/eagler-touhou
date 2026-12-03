@@ -53,6 +53,17 @@ th12 普通版与多人版共用原游戏库和 SDL 宿主边界，已有 Window
 th08、th11、th13、th14、th15、th17 的普通版和多人版从各自的 CMake 入口支持 Windows 与 Linux，最低 CMake 版本为 3.27。十二个入口共用编译策略与 GLES 包接线，自备 SDK 的架构按实际编译器识别。th08 的 MIDI 设备输出使用 RtMidi 6.1 及以上。配置参数见 [th08 普通版](../../ports/th08/docs/DEVELOPMENT.md#linux-原生构建)、[th08 多人版](../../ports/th08-mp/docs/DEVELOPMENT.md#linux-原生联机)、[th13 普通版](../../ports/th13/docs/DEVELOPMENT.md#linux-原生构建)、[th13 多人版](../../ports/th13-mp/docs/DEVELOPMENT.md#linux-原生联机)、[th11 指南](../../ports/th11/docs/DEVELOPMENT.md#原生构建)、[th14 指南](th14.md#linux-原生构建)、[th15 指南](../../ports/th15/docs/DEVELOPMENT.md#原生构建)与 [th17 指南](../../ports/th17/docs/DEVELOPMENT.md#原生构建)。
 th09 的同一 CMake 入口也支持 Windows/Linux，复用公共编译策略、GLES 与原生安装组件，默认使用 RmlUi 面板。原生设备回调和内容目录按宿主接入，Web 编译继续使用原脚本。[构建参数与录像入口](../../ports/th09/docs/DEVELOPMENT.md#原生构建)
 
+### 独立核心检查
+
+th10、th15 两版可单独构建 `th10_runtime`、`th15_runtime`。SDL 宿主默认开启，正式程序沿用各作原生构建。适配新工具链时，可先检查核心：
+
+```sh
+cmake -S ports/th10 -B /tmp/th10-core -DEAGLER_BUILD_SDL_HOST=OFF -DBUILD_TESTING=OFF
+cmake --build /tmp/th10-core --target th10_runtime
+```
+
+MP 换用对应目录；目标工具链通过 CMake 参数提供。此配置不查找 SDL、字体、图形和联网 SDK，产物为核心静态库，设备运行按完整程序验收。
+
 ### Windows 运行目录
 
 本轮 17 个 Windows 原生候选共用 `NativeRuntime` 安装组件，需要 CMake 3.27 及以上。配置时用 `EAGLER_NATIVE_GLES_RUNTIME_DIR` 指向同一发行版、同一目标架构的 `libEGL.dll`、`libGLESv2.dll` 所在目录。构建后安装到全新目录，例如：
