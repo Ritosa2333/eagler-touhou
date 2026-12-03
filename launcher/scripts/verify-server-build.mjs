@@ -244,8 +244,10 @@ for (const game of verifiedBase ? [] : gameIds) {
 for (const htmlPath of htmlPaths) await verifyHtmlReferences(htmlPath);
 
 const releaseCatalog = validateReleaseCatalog(JSON.parse(await readFile(resolve(root, RELEASE_CATALOG_FILE), "utf8")));
-const downloadableGames = gameIds.filter(game => !productRequiresImport(game));
-for (const game of gameIds.filter(productRequiresImport)) {
+// The validated Site Manifest can register a Package for an import-first title.
+// Such packages receive the same pointer, identity and payload checks below.
+const downloadableGames = gameIds.filter(game => !productRequiresImport(game) || games.games[game].package != null);
+for (const game of gameIds.filter(game => !downloadableGames.includes(game))) {
   if (releaseCatalog.games[game] || [...inventoryPaths].some(path => path.startsWith(`games/${game}/`))) {
     throw new Error(`${game}: import-only content must not be published`);
   }
