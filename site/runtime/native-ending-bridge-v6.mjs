@@ -161,7 +161,7 @@ export class OriginalEndingBridge{
     }
     async present(state){
         const ordinal=state.executedOp3-1;
-        if(ordinal>=0&&ordinal!==this.glyphOrdinal){
+        if(!this.resources.textVariant&&ordinal>=0&&ordinal!==this.glyphOrdinal){
             const record=this.resources.glyphs[ordinal];
             if(!record||record.ordinal!==ordinal||record.route!==this.index||record.color!==state.textColor)
                 throw new Error('Original ending authored glyph identity is unavailable');
@@ -178,7 +178,7 @@ export class OriginalEndingBridge{
             let request=originalEndingRequest(before);
             if(!request)throw new Error('Actual original runtime15 request is required before ending start');
             this.ownerKind=request.kind;this.index=request.index;this.stage=request.stage;this.generation=request.generation;
-            if(this.resources.index!==this.index||!Array.isArray(this.resources.glyphs))
+            if(this.resources.index!==this.index||(!this.resources.textVariant&&!Array.isArray(this.resources.glyphs)))
                 throw new Error('Original ending route resource identity rejected');
             if(request.kind==='ordinary'){
                 requireFunction(this.services,'prepareOrdinary');
@@ -202,7 +202,8 @@ export class OriginalEndingBridge{
             const after=originalEndingRequest(JSON.parse(this.module.UTF8ToString(this.module._th128_world_state())),{requireStats:request.kind==='ordinary'});
             if(!sameEndingRequest(request,after))
                 throw new Error('Gameplay advanced or terminal ownership changed while ending assets loaded');
-            this.renderer=new OriginalEndingPixels(inputs[2],inputs[1]);
+            const variant=this.resources.textVariant;
+            this.renderer=new OriginalEndingPixels(inputs[2],inputs[1],variant?inputs[0]:null,variant);
             const pointers=inputs.map(value=>{const pointer=this.module._malloc(value.length);this.module.HEAPU8.set(value,pointer);return pointer;});
             let code;
             try{code=this.module._th128_world_start_ending(...inputs.flatMap((value,index)=>[pointers[index],value.length]));}

@@ -46,11 +46,11 @@ function textFont(variant, size) {
   return `${size}px ${families[variant] ?? families.ja}`;
 }
 
-function decodeText(bytes, encoding) {
+export function decodeText(bytes, encoding) {
   return new TextDecoder(encoding, {fatal: true}).decode(Uint8Array.from(bytes));
 }
 
-function fitText(context, text, variant, size, width, minSize) {
+export function fitText(context, text, variant, size, width, minSize) {
   context.font = textFont(variant, size);
   const advance = context.measureText(text).width;
   if (advance > width) context.font = textFont(variant, Math.max(minSize, Math.floor(size * width / advance)));

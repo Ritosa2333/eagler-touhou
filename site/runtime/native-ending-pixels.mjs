@@ -1,3 +1,5 @@
+import {decodeText, fitText} from './shared-text.mjs';
+
 const width=640,height=480;
 const finite=value=>Number.isFinite(value)&&Math.abs(value)<=65536;
 function bytes(input,name){
@@ -39,6 +41,54 @@ export function decodeEndingGlyph(input){
     }
     return{width:512,height:512,rgba};
 }
+export function endingTextCommands(message, variant) {
+    const view = bytes(message, 'MSG');
+    if (view.byteLength < 16 || view.getUint32(0, true) !== 1 || view.getUint32(4, true) !== 12)
+        throw new Error('Invalid original ending message header');
+    const encoding = variant === 'zh' ? 'gbk' : variant === 'en' ? 'utf-8' : 'shift_jis';
+    const lines = [];
+    let slot = 0, color = 0xffffff;
+    for (let offset = 12; offset + 4 <= message.length;) {
+        const opcode = message[offset + 2], size = message[offset + 3];
+        offset += 4;
+        if (offset + size > message.length) throw new Error('Invalid original ending message extent');
+        if (opcode === 0) return lines;
+        if (opcode === 6) slot = 0;
+        if (opcode === 9 && size === 4) color = view.getUint32(offset, true);
+        if (opcode === 3) {
+            const decoded = [];
+            let key = 0x77, step = 7;
+            for (const byte of message.subarray(offset, offset + size)) {
+                const value = byte ^ key;
+                if (!value) break;
+                decoded.push(value);
+                key = (key + step) & 255;
+                step = (step + 16) & 255;
+            }
+            lines.push({slot, color, text: decodeText(decoded, encoding)});
+            slot = (slot + 1) % 5;
+        }
+        offset += size;
+    }
+    throw new Error('Original ending message has no terminator');
+}
+
+function renderEndingLine(line, variant) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 20;
+    const context = canvas.getContext('2d');
+    context.textBaseline = 'middle';
+    context.lineJoin = 'round';
+    context.lineWidth = 2;
+    context.strokeStyle = '#101018';
+    context.fillStyle = '#' + (line.color & 0xffffff).toString(16).padStart(6, '0');
+    fitText(context, line.text, variant, 17, 510, 13);
+    context.strokeText(line.text, 1, 10, 510);
+    context.fillText(line.text, 1, 10, 510);
+    return {width: 512, height: 20, rgba: context.getImageData(0, 0, 512, 20).data};
+}
+
 function blend(frame,texture,rectangle,pose){
     const [left,top,right,bottom]=rectangle;
     if(!rectangle.every(Number.isInteger)||left<0||top<0||right>texture.width||bottom>texture.height
@@ -62,8 +112,11 @@ function blend(frame,texture,rectangle,pose){
     }
 }
 export class OriginalEndingPixels{
-    constructor(base,art){
+    constructor(base,art,message,variant){
         this.base=originalTextures(base);this.art=originalTextures(art);
+        this.lines=message ? endingTextCommands(message,variant) : null;
+        this.variant=variant;
+        this.rasters=new Map();
     }
     frame(state,glyph){
         if(!state||!Number.isInteger(state.index)||state.index<0||state.index>5
@@ -79,10 +132,24 @@ export class OriginalEndingPixels{
             blend(frame,texture,[pose.u0*texture.declaredWidth,pose.v0*texture.declaredHeight,
                 pose.u1*texture.declaredWidth,pose.v1*texture.declaredHeight],pose);
         }
+        const last=state.executedOp3-1;
+        if(this.lines&&(!Number.isInteger(state.executedOp3)||state.executedOp3<0||state.executedOp3>this.lines.length))
+            throw new Error('Original ending text cursor is invalid');
         for(const text of state.texts)if(text.visible&&text.alpha>0){
-            if(!glyph||glyph.width!==512||glyph.height!==512||text.script!==68+text.slot||text.sprite!==4+text.slot)
-                throw new Error('Original ending glyph owner or slot is unavailable');
-            blend(frame,glyph,[0,1+23*text.slot,512,21+23*text.slot],{...text,anchorX:1,anchorY:1});
+            if(text.script!==68+text.slot||text.sprite!==4+text.slot)
+                throw new Error('Original ending text slot is unavailable');
+            const pose={...text,anchorX:1,anchorY:1};
+            if(this.lines){
+                const slot=this.lines[last]?.slot;
+                if(slot===undefined||text.slot>slot)continue;
+                const ordinal=last-slot+text.slot;
+                if(!this.rasters.has(ordinal))this.rasters.set(ordinal,renderEndingLine(this.lines[ordinal],this.variant));
+                blend(frame,this.rasters.get(ordinal),[0,0,512,20],pose);
+            }else{
+                if(!glyph||glyph.width!==512||glyph.height!==512)
+                    throw new Error('Original ending glyph owner is unavailable');
+                blend(frame,glyph,[0,1+23*text.slot,512,21+23*text.slot],pose);
+            }
         }
         if(state.fade?.active&&state.fade.alpha){
             if(!Number.isInteger(state.fade.alpha)||state.fade.alpha<0||state.fade.alpha>255)

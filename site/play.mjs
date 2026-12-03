@@ -2638,8 +2638,8 @@ function helpPageRecord(page){
 async function prepareOriginalEndingResources(stage,base,signal){
   if(!terminalStageIds.has(stage.id))return null;
   const expected=state.manifest?.nativeEndingAssets;
-  const variant=find('#variant').value,schema=variant==='ja'||thcrapLocalization()
-    ?'th128-original-rendered-native-ending-resources/1':'th128-original-recorded-native-ending-resources/1';
+  const variant=find('#variant').value,rendered=variant==='ja'||!!thcrapLocalization();
+  const schema=rendered?'th128-original-rendered-native-ending-resources/1':'th128-original-recorded-native-ending-resources/1';
   if(!expected||expected.variant!==variant||expected.schema!==schema
       ||!Number.isSafeInteger(expected.bytes)||expected.bytes<1||expected.bytes>1024*1024||!/^[0-9a-f]{64}$/.test(expected.sha256))
     throw new Error('Original ending resource manifest pin is unavailable; no fake ending fallback');
@@ -2653,13 +2653,15 @@ async function prepareOriginalEndingResources(stage,base,signal){
   const textContexts=variant==='en'?expected.textContexts:variant==='ja'?119:118;
   if(pack.schema!==expected.schema||pack.variant!==expected.variant||pack.sourceExecutableSHA256!==type25SourceExeSha256
       ||pack.routeCount!==6||!Number.isSafeInteger(textContexts)||textContexts<1||textContexts>256
-      ||pack.textContexts!==textContexts||!resources||!Array.isArray(resources.glyphs)
+      ||pack.textContexts!==textContexts||!resources?.message||(!rendered&&!Array.isArray(resources.glyphs))
       ||resources.index!==[3,5,8,10,13,15].indexOf(stage.id))
     throw new Error('Original ending route resource identity rejected');
   const module=await import('./runtime/native-ending-browser-host-v4.mjs');
   if(typeof module.createEndingBrowserHost!=='function'||typeof module.originalEndingRequest!=='function'
       ||typeof module.ordinaryWorldAudioIdentity!=='function'||typeof module.createOrdinaryWorldAudioConsumer!=='function')throw new Error('Original ending browser consumer module is unavailable');
-  return{resources,createHost:module.createEndingBrowserHost,readRequest:module.originalEndingRequest,
+  const textVariant=rendered&&!Array.isArray(resources.glyphs)?variant:undefined;
+  if(textVariant)await loadSharedFonts({signal});
+  return{resources:{...resources,textVariant},createHost:module.createEndingBrowserHost,readRequest:module.originalEndingRequest,
     readAudioIdentity:module.ordinaryWorldAudioIdentity,createAudio:module.createOrdinaryWorldAudioConsumer,base,signal};
 }
 function pendingOriginalEndingRequest(){
