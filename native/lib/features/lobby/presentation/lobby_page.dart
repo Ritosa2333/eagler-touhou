@@ -509,7 +509,6 @@ class _LobbyPageState extends State<LobbyPage> with WidgetsBindingObserver {
                         ),
                       ),
                       if (occupied != null) _membershipNotice(occupied),
-                      if (mobile) _mobileGames(),
                       _toolRow(
                         compact: compact,
                         mobile: mobile,
@@ -641,82 +640,6 @@ class _LobbyPageState extends State<LobbyPage> with WidgetsBindingObserver {
       },
     );
   }
-
-  Widget _mobileGames() => Row(
-    spacing: 6,
-    children: [
-      _Tool(
-        icon: Icons.grid_view,
-        label: context.strings.multiplayerAll,
-        selected:
-            _selection.value.isEmpty && _book.category == BookCategory.all,
-        compact: true,
-        onPressed: () {
-          _selection.clear();
-          _book.select(BookCategory.all);
-        },
-      ),
-      Expanded(
-        child: SizedBox(
-          height: 48,
-          child: ListView.separated(
-            key: const PageStorageKey('lobby covers'),
-            scrollDirection: Axis.horizontal,
-            itemCount: _available.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 6),
-            itemBuilder: (_, index) {
-              final game = _available[index];
-              final selected = _selection.value.contains(game.id);
-              return SizedBox.square(
-                dimension: 48,
-                child: Stack(
-                  children: [
-                    Positioned.fill(
-                      child: Semantics(
-                        selected: selected,
-                        child: Tooltip(
-                          message: context.strings.onlyGame(game.title),
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(8),
-                            onTap: () => _selection.showOnly(game),
-                            child: Center(
-                              child: GameArtwork(game: game, size: 34),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (game.shortTitle.isNotEmpty)
-                      PositionedDirectional(
-                        end: 0,
-                        bottom: 0,
-                        child: IgnorePointer(
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: Theme.of(context).colorScheme.surface,
-                              borderRadius: BorderRadius.circular(3),
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 3,
-                              ),
-                              child: Text(
-                                game.shortTitle,
-                                style: Theme.of(context).textTheme.labelSmall,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              );
-            },
-          ),
-        ),
-      ),
-    ],
-  );
 
   Widget _toolRow({
     required bool compact,

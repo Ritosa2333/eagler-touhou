@@ -699,9 +699,8 @@ void main() {
     await _tap(tester, find.text('联机'));
     expect(find.byType(LobbyPage), findsOneWidget);
     final works = find.byTooltip('联机作品选单');
-    final all = find.byTooltip('全部联机');
     final tools = ['筛选房间', '创建房间', '输入房间号', '观赏录像', '刷新'].map(find.byTooltip);
-    for (final control in [works, all, ...tools]) {
+    for (final control in [works, ...tools]) {
       final bounds = tester.getRect(control);
       expect(bounds.height, closeTo(bounds.width, 1));
       expect(bounds.right, lessThanOrEqualTo(320));
@@ -714,9 +713,27 @@ void main() {
       tester.getRect(works).left,
       lessThan(tester.getRect(tools.first).left),
     );
-    expect(tester.getCenter(all).dy, lessThan(tester.getCenter(works).dy - 8));
 
-    await _tap(tester, find.byTooltip('只看 東方花映塚'));
+    await _tap(tester, works);
+    final versus = find.descendant(
+      of: find.byType(MultiplayerBookSidebar),
+      matching: find.byKey(const ValueKey(BookCategory.versus)),
+    );
+    await tester.ensureVisible(versus);
+    await tester.pumpAndSettle();
+    await _tap(
+      tester,
+      find.descendant(of: versus, matching: find.byType(IconButton)),
+    );
+    final th09 = find.descendant(
+      of: find.byType(MultiplayerBookSidebar),
+      matching: find.byKey(const ValueKey((BookCategory.versus, 'th09'))),
+    );
+    await tester.ensureVisible(th09);
+    await tester.pumpAndSettle();
+    await _tap(tester, th09);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
     expect(find.text('1 个房间'), findsOneWidget);
     await _tap(tester, works);
     final picked = find.descendant(
@@ -973,7 +990,21 @@ void main() {
           matching: find.byKey(const ValueKey((BookCategory.versus, 'th09'))),
         );
       } else {
-        filter = find.byTooltip('只看 東方花映塚');
+        await _tap(tester, find.byTooltip('联机作品选单'));
+        final header = find.descendant(
+          of: find.byType(MultiplayerBookSidebar),
+          matching: find.byKey(const ValueKey(BookCategory.versus)),
+        );
+        await tester.ensureVisible(header);
+        await tester.pumpAndSettle();
+        await _tap(
+          tester,
+          find.descendant(of: header, matching: find.byType(IconButton)),
+        );
+        filter = find.descendant(
+          of: find.byType(MultiplayerBookSidebar),
+          matching: find.byKey(const ValueKey((BookCategory.versus, 'th09'))),
+        );
       }
       final refresh = find.byTooltip('刷新');
       final before = tester.getRect(refresh);
