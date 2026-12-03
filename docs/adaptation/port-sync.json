@@ -615,7 +615,7 @@
     "th10": {
       "normal": "ports/th10",
       "multiplayer": "ports/th10-mp",
-      "base": "d91440f49057663feec67ac2ce9a633583441ab7",
+      "base": "386ef00fb186cc7dcbe873d8c29930964225d9b8",
       "history": [
         {
           "kind": "manual",
@@ -823,6 +823,20 @@
           "note": "共用定位回归沿普通版唯一测试源供MP引用，原生音效按缓冲语义抑制并停止实际混音节点，Web目标文件相同。全目录完成双父合并，专项监控基线继续沿原记录。",
           "normalHistory": "a1b232c1dfad438c501d3edf4ea7500142a1ab07",
           "multiplayerHistory": "6f661b91b0b2388d4e71c700d9a36cf2fb436a9a"
+        },
+        {
+          "kind": "git-merge",
+          "base": "d91440f49057663feec67ac2ce9a633583441ab7",
+          "source": "386ef00fb186cc7dcbe873d8c29930964225d9b8",
+          "targetHead": "8a7d91830ff637c7553ba4380c25fed5eb0b1be4",
+          "paths": [
+            "ports/th10-mp/portable/sdl/Renderer.cpp",
+            "ports/th10-mp/web/cpp/platform/GraphicsExports.cpp",
+            "ports/th10-mp/web/cpp/sdl/GraphicsHost.cpp"
+          ],
+          "note": "原生图形创建失败回传并清理部分初始化资源，Web目标文件相同。完整目录双父合并接收，专项监控沿原基线。",
+          "normalHistory": "a109a80513d5fb145b4c08ddf2cd188f2c9fde28",
+          "multiplayerHistory": "19ce8d4babb5ec480c72e6b95ba95232003168a7"
         }
       ],
       "origin": {
