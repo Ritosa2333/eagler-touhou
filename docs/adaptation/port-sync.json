@@ -987,7 +987,7 @@
     "th15": {
       "normal": "ports/th15",
       "multiplayer": "ports/th15-mp",
-      "base": "501b15429cee8c89bfc98bd8fb754cac8eb81716",
+      "base": "d3a1c855db8fc14371091500e26763f3a3fbbcea",
       "history": [
         {
           "kind": "manual",
@@ -1066,6 +1066,53 @@
             "ports/th15-mp/web/sdl-runtime/startup-branding.mjs"
           ],
           "note": "同步练习页面左右直接调整与公共启动署名；保留多人产品THPrac关闭和各作独立验收说明。真实ImGui导航与正式Web构建通过，隔离投影合并的完整多人内容树与已审阅源码一致。"
+        },
+        {
+          "kind": "manual",
+          "base": "501b15429cee8c89bfc98bd8fb754cac8eb81716",
+          "source": "d3a1c855db8fc14371091500e26763f3a3fbbcea",
+          "targetHead": "6939d0f15d3338a5c9469378323b4ffbc06aeb2e",
+          "paths": [
+            "ports/th15-mp/ADAPTATION.md",
+            "ports/th15-mp/CMakeLists.txt",
+            "ports/th15-mp/README.md",
+            "ports/th15-mp/desktop/Host.hpp",
+            "ports/th15-mp/desktop/Main.cpp",
+            "ports/th15-mp/docs/DEVELOPMENT.md",
+            "ports/th15-mp/portable/mobile-gpu/index.html",
+            "ports/th15-mp/portable/mobile-gpu/probe.mjs",
+            "ports/th15-mp/portable/mobile-gpu/serve.mjs",
+            "ports/th15-mp/portable/package-eagler.mjs",
+            "ports/th15-mp/portable/presentation-lab/adapter.mjs",
+            "ports/th15-mp/portable/presentation-lab/runtime.mjs",
+            "ports/th15-mp/portable/presentation-lab/serve.mjs",
+            "ports/th15-mp/portable/sdl/Renderer.cpp",
+            "ports/th15-mp/portable/sdl/Renderer.hpp",
+            "ports/th15-mp/portable/sdl/ResampleShader.hpp",
+            "ports/th15-mp/web/cpp/game/AnmCheckpoint.cpp",
+            "ports/th15-mp/web/cpp/game/AnmCheckpoint.hpp",
+            "ports/th15-mp/web/cpp/sdl/Application.cpp",
+            "ports/th15-mp/web/cpp/sdl/ApplicationState.hpp",
+            "ports/th15-mp/web/cpp/sdl/ApplicationTitle.cpp",
+            "ports/th15-mp/web/cpp/sdl/AudioDevice.cpp",
+            "ports/th15-mp/web/cpp/sdl/BrowserRuntime.cpp",
+            "ports/th15-mp/web/cpp/sdl/FileStore.cpp",
+            "ports/th15-mp/web/cpp/sdl/FontDevice.cpp",
+            "ports/th15-mp/web/cpp/sdl/FontLocalization.inc",
+            "ports/th15-mp/web/cpp/sdl/LocalReplay.inc",
+            "ports/th15-mp/web/cpp/sdl/PresentationFrame.cpp",
+            "ports/th15-mp/web/cpp/sdl/RuntimePaths.hpp",
+            "ports/th15-mp/web/docs/mobile-gpu-diagnostics.md",
+            "ports/th15-mp/web/scripts/build-sdl-application.mjs",
+            "ports/th15-mp/web/sdl-runtime/gpu-diagnostics.mjs",
+            "ports/th15-mp/web/sdl-runtime/shell.mjs",
+            "ports/th15-mp/web/sdl-runtime/startup-branding.mjs",
+            "ports/th15-mp/web/tests/sdl/application-exports.cpp",
+            "ports/th15-mp/web/tests/sdl/application-mobile-capture-browser.test.mjs",
+            "ports/th15-mp/web/tests/sdl/gpu-diagnostics.test.mjs",
+            "ports/th15-mp/web/tests/sdl/production-title-alpha-browser.test.mjs"
+          ],
+          "note": "完整目录经双父合并接收，渲染与普通录像入口沿来源更新。多人宿主、房间、观战及音频沿自身实现，补齐普通模式的功能宏边界。三种单线程 Web 构建、Windows/Linux 回放与实际房间已验证。"
         }
       ],
       "origin": {

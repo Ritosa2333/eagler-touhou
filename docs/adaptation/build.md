@@ -99,6 +99,8 @@ node launcher/scripts/prepare-native-runtime.mjs verify PACKAGES/GENERATION/wind
 
 每个目标目录包含自身文件、共用的 `native-runtime.json`、发布清单和校验文件。准备命令返回 `entry`、`releaseId`、`generation`、`runtimeGeneration` 与四个 `buildWords`。
 
+已有 `generation` 目录的来源与参数不可覆盖。相同制品改用新来源回执时，选择新的准备输出根，兼容参照按配方复用。
+
 | 输出 | 用途 |
 | --- | --- |
 | `releaseId` | 本机发布包身份，包含交付来源与参数。 |
