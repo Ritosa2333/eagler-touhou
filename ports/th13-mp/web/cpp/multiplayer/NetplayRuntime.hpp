@@ -76,7 +76,7 @@ public:
         return stage_received_ && stage_playback_.History().Ended();
     }
 
-    bool Pump(bool world_ready, std::uint64_t now_ms);
+    bool Pump(bool world_ready, std::uint64_t now_ms, bool expects_input = true);
     bool PumpTerminal(std::uint64_t now_ms);
     bool TerminalReleased() const { return terminal_released_; }
     void NoteInputStarved();

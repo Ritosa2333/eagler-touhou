@@ -101,7 +101,7 @@ public:
     bool Spectator() const { return runtime_.Spectator(); }
     NetplayRuntime& Runtime() { return runtime_; }
 
-    bool Pump(std::uint64_t now_ms);
+    bool Pump(std::uint64_t now_ms, bool expects_input = true);
 
     bool CanStart() const { return runtime_.CanStart(); }
     void MarkLocalReady() { runtime_.MarkLocalReady(); }
