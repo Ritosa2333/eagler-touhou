@@ -1,3 +1,4 @@
+import {commonInclude} from './common-root.mjs';
 import {execFileSync} from 'node:child_process';
 import {existsSync,mkdirSync,readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
@@ -14,7 +15,7 @@ execFileSync(binary('clang'),['--target=wasm32-wasip1','-O2','-std=c11','-DSOFTF
   '-c',resolve(root,'web/cpp/third_party/softfloat.c'),'-o',soft],{stdio:'inherit'});
 for(const multiplayer of [false,true]){
   const wasm=resolve(out,`player-life-rules-${multiplayer?'mp':'sp'}.wasm`);
-  execFileSync(binary('clang++'),['--target=wasm32-wasip1','-O2','-std=c++17','-fno-exceptions','-fno-rtti',
+  execFileSync(binary('clang++'),['--target=wasm32-wasip1','-O2','-std=c++17','-I'+commonInclude,'-fno-exceptions','-fno-rtti',
     ...(multiplayer?['-DTH_ENABLE_MULTIPLAYER_GAMEPLAY=1']:[]),'-Wl,-z,stack-size=1048576',
     '-I'+resolve(root,'web/cpp/game'),
     ...['Arithmetic','Timer','PlayerLife'].map(name=>resolve(root,`web/cpp/game/${name}.cpp`)),
@@ -26,7 +27,7 @@ for(const multiplayer of [false,true]){
 
 {
   const wasm=resolve(out,'item-overflow.wasm');
-  execFileSync(binary('clang++'),['--target=wasm32-wasip1','-O2','-std=c++17','-fno-exceptions','-fno-rtti',
+  execFileSync(binary('clang++'),['--target=wasm32-wasip1','-O2','-std=c++17','-I'+commonInclude,'-fno-exceptions','-fno-rtti',
     '-DTH_ENABLE_MULTIPLAYER_GAMEPLAY=1','-Wl,-z,stack-size=1048576',
     ...['Arithmetic','Timer','GameMath','ItemUpdate'].map(name=>resolve(root,`web/cpp/game/${name}.cpp`)),
     resolve(root,'tests/item-overflow-test.cpp'),soft,'-o',wasm],{stdio:'inherit'});

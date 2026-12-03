@@ -1,3 +1,4 @@
+import {commonInclude} from '../common-root.mjs';
 import {execFileSync} from 'node:child_process';
 import {existsSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
@@ -22,7 +23,7 @@ execFileSync(cCompiler,[
   '-c',resolve(root,'web/cpp/third_party/softfloat.c'),'-o',object,
 ],{windowsHide:true,stdio:'inherit'});
 execFileSync(compiler,[
-  '--target=wasm32-wasip1','-O2','-std=c++17','-fno-exceptions','-fno-rtti','-ffp-contract=off',
+  '--target=wasm32-wasip1','-O2','-std=c++17','-I'+commonInclude,'-fno-exceptions','-fno-rtti','-ffp-contract=off',
   '-DTH_ENABLE_MULTIPLAYER_GAMEPLAY=1','-DTH_CAMERA_CACHE_TEST=1','-Wl,-z,stack-size=1048576',
   '-I'+resolve(root,'web/cpp/game'),
   resolve(root,'web/cpp/game/Arithmetic.cpp'),
