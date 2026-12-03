@@ -617,8 +617,9 @@ class _LobbyPageState extends State<LobbyPage> with WidgetsBindingObserver {
                             : const SizedBox.shrink(),
                       ),
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 4, 12, 16),
+                        padding: const EdgeInsets.all(16),
                         child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
                             _Tool(
                               icon: Icons.add,
