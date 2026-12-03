@@ -34,8 +34,8 @@ all deliver the same bits.
   second rounding on top of the 64-bit one.
 - **`FPATAN`** is correctly rounded: a correctly rounded `atan2` matches it except for the
   processor's own 64-bit rounding noise (see below).
-- **`FSQRT`** is IEEE-correct, so `Math.Sqrt` needs no replacement: the browser's `f64.sqrt` is the
-  same correctly rounded operation.
+- **`FSQRT`** is IEEE-correct at the precision control in force. At full precision it matches
+  `Math.Sqrt`. With precision control set to single, the browser rounds it through `Sqrt24`.
 
 | Instruction | Reproduced by | Agreement with native (2,000,000 samples) |
 | --- | --- | --- |
@@ -120,16 +120,35 @@ the x87 ignores precision control for transcendental instructions -- which is ex
 tape shows: transcendental results match the double-precision model while the arithmetic around them
 lands on float values.
 
-The browser build reproduces it mechanically. `tools/RoundDoubleArithmetic` compiles the game
-sources with Roslyn, asks the semantic model for the type of every binary expression, and wraps each
-double `+`/`-`/`*`/`/` and every `Math.Sqrt` in `X87Math.Round24` -- the `conv.r4` + `conv.r8` pair
-the x87 performs, exact up to double-rounding cases. `THSSS.Browser.csproj` runs it between
-`TransformSources` and `CoreCompile` and compiles the rewritten copies, so the decompiled sources
-keep their shape and the rounding lives in one auditable place.
-
 Measured on replay `thSSS_19`: the 2,000-tick worst drift drops from 0.009 px to 0.0046 px, and the
 emitter whose `Direction` sat 152 ulp away from the retail now lands on the retail value,
 `float(pi)`.
+
+The browser build rounds each basic operation once. `tools/RoundDoubleArithmetic` compiles the game
+sources with Roslyn, asks the semantic model for the type of every binary expression, and replaces
+each double `+`/`-`/`*`/`/` with `X87Math.Add24` / `Sub24` / `Mul24` / `Div24`, and every `Math.Sqrt`
+with `X87Math.Sqrt24`. Those helpers keep a 64-bit integer significand, round half to even at 24
+bits, and pack a double at the operation's own exponent. That is the rounding precision control
+single performs. Casting the IEEE double result to float rounds a second time; division
+`0x3A8F889600000000 / 0x4302181F60000000` lands on `0x377BE24380000000` in one rounding and on
+`0x377BE28000000000` after the float cast.
+
+`a * Sin(x)` and `a * Cos(x)` stay on `MulSin` / `MulCos`. The product uses the transcendental's
+64-bit register value, the one that has not yet been stored as a double, and that product rounds
+once to 24 bits. While a replay or script is loading, `Round24Enabled` is false and the helpers use
+ordinary double arithmetic. `THSSS.Browser.csproj` runs the rewriter between `TransformSources` and
+`CoreCompile`.
+
+The bit-pattern regression is `tools/x87-round/round.ps1`. It checks the three retail probes above,
+the division that separates one rounding from two, and a corpus of adds, subtracts, multiplies,
+divides and square roots against a 32-bit .NET Framework process whose x87 precision control is
+single. On this machine that corpus matches the x87, including every `MulSin` / `MulCos` whose
+transcendental bits already match.
+
+A 2,000-tick capture of replay `thSSS_19` stays in lockstep with the retail process. The five
+`BaseStraightLaser_CS` directions at frame 109 match bit for bit. The first position difference is
+frame 148, one float ulp on a player bullet, and the largest position difference in the window is
+0.0045 px. The VERIFY table stays at 待核对; this capture ends at tick 2,000, before frame 14,160.
 
 ## Integration
 

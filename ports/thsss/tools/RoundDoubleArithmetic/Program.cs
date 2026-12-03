@@ -1,11 +1,12 @@
-// Rewrites the game sources so every double arithmetic result is rounded to a
+// Rewrites the game sources so every double arithmetic result rounds once to a
 // 24-bit significand, which is what the retail process does: its x87 control word
 // has precision control set to single, so +, -, *, / and sqrt round every
-// intermediate to float precision while the transcendental instructions keep
-// full precision.
+// intermediate to 24 bits while the transcendental instructions keep full precision.
 //
 // The rewrite is type driven: only expressions whose semantic type is double are
-// wrapped, so float and integer arithmetic stay exactly as written.
+// replaced, so float and integer arithmetic stay exactly as written. Each operation
+// becomes X87Math.Add24/Sub24/Mul24/Div24 or Sqrt24, which round the exact
+// significand once. Wrapping the IEEE double result in a float cast would round twice.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -161,13 +162,14 @@ internal static class Program
 						})));
 				}
 			}
-			var visited = (BinaryExpressionSyntax)base.VisitBinaryExpression(node);
 			if (!isDouble)
 			{
-				return visited;
+				return base.VisitBinaryExpression(node);
 			}
+			var left = (ExpressionSyntax)Visit(node.Left);
+			var right = (ExpressionSyntax)Visit(node.Right);
 			Count++;
-			return Wrap(visited);
+			return Call(OpName(node.Kind()), left, right);
 		}
 
 		private static bool TryGetTranscendental(ExpressionSyntax node, out InvocationExpressionSyntax call)
@@ -211,11 +213,10 @@ internal static class Program
 				return visited;
 			}
 			Count++;
-			var expression = SyntaxFactory.BinaryExpression(op, visited.Left, visited.Right);
 			return SyntaxFactory.AssignmentExpression(
 				SyntaxKind.SimpleAssignmentExpression,
 				visited.Left,
-				Wrap(expression));
+				Call(OpName(op), visited.Left, visited.Right));
 		}
 
 		private static bool IsSimpleTarget(ExpressionSyntax node)
@@ -250,7 +251,7 @@ internal static class Program
 				return visited;
 			}
 			Count++;
-			return Wrap(visited);
+			return Call("Sqrt24", visited.ArgumentList.Arguments[0].Expression);
 		}
 
 		private bool IsDouble(ExpressionSyntax node)
@@ -259,14 +260,31 @@ internal static class Program
 			return type != null && type.SpecialType == SpecialType.System_Double;
 		}
 
-		private static ExpressionSyntax Wrap(ExpressionSyntax inner)
+		private static string OpName(SyntaxKind kind)
 		{
+			switch (kind)
+			{
+				case SyntaxKind.AddExpression: return "Add24";
+				case SyntaxKind.SubtractExpression: return "Sub24";
+				case SyntaxKind.MultiplyExpression: return "Mul24";
+				case SyntaxKind.DivideExpression: return "Div24";
+				default: return null;
+			}
+		}
+
+		private static ExpressionSyntax Call(string name, params ExpressionSyntax[] args)
+		{
+			var arguments = new List<ArgumentSyntax>(args.Length);
+			foreach (var arg in args)
+			{
+				arguments.Add(SyntaxFactory.Argument(arg));
+			}
 			return SyntaxFactory.InvocationExpression(
 				SyntaxFactory.MemberAccessExpression(
 					SyntaxKind.SimpleMemberAccessExpression,
 					SyntaxFactory.IdentifierName("Thsss.Numerics.X87Math"),
-					SyntaxFactory.IdentifierName("Round24")),
-				SyntaxFactory.ArgumentList(SyntaxFactory.SingletonSeparatedList(SyntaxFactory.Argument(inner))));
+					SyntaxFactory.IdentifierName(name)),
+				SyntaxFactory.ArgumentList(SyntaxFactory.SeparatedList(arguments)));
 		}
 	}
 }
