@@ -23,6 +23,8 @@ npm --prefix launcher run dev:workspace
 
 ## 源码与验证
 
+直接运行 `portable/build.mjs` 时，`TH08_OUTPUT` 可指定编译输出目录，相对路径从本作 `web/` 解析。
+
 `web/cpp/` 含游戏和 SDL 宿主；`portable/` 含渲染、数值、输入与浏览器代码；回放适配在 `tools/replay-verifier/`。从 `ports/th08/` 运行 `node portable/check-high-refresh-contract.mjs`；呈现工作台改动再运行 `node portable/check-presentation-purity.mjs`。
 
 ## Windows 原生构建
@@ -30,6 +32,8 @@ npm --prefix launcher run dev:workspace
 准备 Windows x64 MinGW-w64 UCRT64、CMake 3.27 或更新版、Ninja、SDL 3.2 及以上与 SDL_ttf 的开发包、FreeType、[RtMidi 6.1 及以上](https://github.com/thestk/rtmidi/tree/6.1.0)，以及同一发行版本的 EGL/GLES 头文件、导入库和 DLL。下方以 Mesa 为例，`$sdk` 包含各依赖的 CMake 安装包。命令从总仓库根目录运行。
 
 构建后按[Windows 运行目录](../../../docs/adaptation/build.md#windows-运行目录)安装 `NativeRuntime` 组件，得到匹配架构的程序和动态库目录。
+
+游戏核心目标为 `th08_runtime`，SDL 宿主默认开启。新工具链可先做[独立核心检查](../../../docs/adaptation/build.md#独立核心检查)，设备与完整程序另行验收。
 
 ```powershell
 $build = Join-Path $env:TEMP 'eagler-th08-desktop/build'
