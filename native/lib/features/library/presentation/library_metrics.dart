@@ -1,13 +1,25 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:touhouonline/shared/domain/game.dart';
-import 'package:touhouonline/shared/ui/launcher_controls.dart';
+
+abstract final class BookCardMetrics {
+  static const titleSize = 14.0;
+  static const titleHeight = 1.4;
+  static const subtitleSize = 11.0;
+  static const subtitleHeight = 1.45;
+  static const gap = 5.0;
+  static const inset = 12.0;
+}
 
 double bookCardCaptionHeight(BuildContext context) {
   final scaler = MediaQuery.textScalerOf(context);
-  return (scaler.scale(14) * 1.4).ceilToDouble() +
-      (scaler.scale(11) * 1.45).ceilToDouble() +
-      29;
+  return (scaler.scale(BookCardMetrics.titleSize) * BookCardMetrics.titleHeight)
+          .ceilToDouble() +
+      (scaler.scale(BookCardMetrics.subtitleSize) *
+              BookCardMetrics.subtitleHeight)
+          .ceilToDouble() +
+      BookCardMetrics.gap +
+      BookCardMetrics.inset * 2;
 }
 
 double _bookTextHeight(BuildContext context, InlineSpan content) {
@@ -23,25 +35,6 @@ double _bookTextHeight(BuildContext context, InlineSpan content) {
   final height = painter.height.ceilToDouble();
   painter.dispose();
   return height;
-}
-
-double mobileBookCaptionHeight(BuildContext context, List<Game> games) {
-  final codeStyle = Theme.of(context).textTheme.labelSmall
-      ?.copyWith(letterSpacing: 0);
-  return games.fold(44.0, (height, game) {
-    // The number may wrap below the single-line title at narrow widths.
-    final required =
-        _bookTextHeight(
-          context,
-          TextSpan(text: game.title, style: LauncherControl.label(context)),
-        ) +
-        _bookTextHeight(
-          context,
-          TextSpan(text: game.displayCode, style: codeStyle),
-        ) +
-        8;
-    return required > height ? required : height;
-  });
 }
 
 double recentBookHeight(BuildContext context, List<Game> games) {

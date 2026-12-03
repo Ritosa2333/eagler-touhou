@@ -6,9 +6,9 @@ import 'package:touhouonline/features/library/presentation/book_state.dart';
 import 'package:touhouonline/features/library/presentation/favorite_button.dart';
 import 'package:touhouonline/features/library/presentation/game_artwork.dart';
 import 'package:touhouonline/features/library/presentation/game_row.dart';
+import 'package:touhouonline/features/library/presentation/library_metrics.dart';
 import 'package:touhouonline/app/launcher_navigation.dart';
 import 'package:touhouonline/shared/domain/game.dart';
-import 'package:touhouonline/shared/ui/launcher_controls.dart';
 import 'package:touhouonline/shared/ui/launcher_tokens.dart';
 
 class GameCard extends StatelessWidget {
@@ -17,14 +17,10 @@ class GameCard extends StatelessWidget {
     required this.book,
     required this.game,
     required this.movement,
-    required this.compact,
-    required this.captionHeight,
   });
   final BookState book;
   final Game game;
   final Animation<Offset> movement;
-  final bool compact;
-  final double captionHeight;
 
   @override
   Widget build(BuildContext context) => SlideTransition(
@@ -33,10 +29,7 @@ class GameCard extends StatelessWidget {
     child: BookTileHover(builder: _tile),
   );
 
-  Widget _tile(BuildContext context, bool hovered) =>
-      compact ? _mobileTile(context, hovered) : _desktopTile(context, hovered);
-
-  Widget _desktopTile(BuildContext context, bool hovered) {
+  Widget _tile(BuildContext context, bool hovered) {
     final theme = Theme.of(context);
     return Material(
       color: LauncherBackdrop.tint(
@@ -67,17 +60,17 @@ class GameCard extends StatelessWidget {
                   ),
                   Expanded(
                     child: Padding(
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.all(BookCardMetrics.inset),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisAlignment: MainAxisAlignment.center,
-                        spacing: 5,
+                        spacing: BookCardMetrics.gap,
                         children: [
                           DefaultTextStyle.merge(
                             style: theme.textTheme.bodyMedium?.copyWith(
-                              fontSize: 14,
+                              fontSize: BookCardMetrics.titleSize,
                               fontWeight: FontWeight.w600,
-                              height: 1.4,
+                              height: BookCardMetrics.titleHeight,
                             ),
                             child: GameTitleLine(game),
                           ),
@@ -86,8 +79,8 @@ class GameCard extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.bodySmall?.copyWith(
-                              fontSize: 11,
-                              height: 1.45,
+                              fontSize: BookCardMetrics.subtitleSize,
+                              height: BookCardMetrics.subtitleHeight,
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
                           ),
@@ -117,68 +110,4 @@ class GameCard extends StatelessWidget {
       ),
     );
   }
-
-  Widget _mobileTile(BuildContext context, bool hovered) => Column(
-    children: [
-      AspectRatio(
-        aspectRatio: 1,
-        child: Material(
-          shape: LauncherShape.sm,
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: () => openLibraryGame(context, game.id),
-            child: Semantics(
-              button: true,
-              label: '${game.title} ${game.displayCode}',
-              child: GameArtwork(game: game, borderRadius: BorderRadius.zero),
-            ),
-          ),
-        ),
-      ),
-      DecoratedBox(
-        decoration: BoxDecoration(
-          color: LauncherBackdrop.active(context)
-              ? LauncherBackdrop.tint(
-                  context,
-                  BackgroundLayer.card,
-                  Theme.of(context).colorScheme.surfaceContainerLow,
-                )
-              : Colors.transparent,
-          borderRadius: const BorderRadius.vertical(bottom: Radius.circular(8)),
-        ),
-        child: SizedBox(
-          height: captionHeight,
-          child: Row(
-            children: [
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.only(end: 4),
-                  child: Wrap(
-                    spacing: 4,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text(
-                        game.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: LauncherControl.label(context),
-                      ),
-                      Text(
-                        game.displayCode,
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          letterSpacing: 0,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              FavoriteButton(book: book, game: game, tileHovered: hovered),
-            ],
-          ),
-        ),
-      ),
-    ],
-  );
 }

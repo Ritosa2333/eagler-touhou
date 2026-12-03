@@ -20,7 +20,8 @@ class LibraryPage extends StatelessWidget {
     listenable: Listenable.merge([book, book.history]),
     builder: (context, _) => LayoutBuilder(
       builder: (context, constraints) {
-        final compact = MediaQuery.sizeOf(context).width <= 780;
+        final compact =
+            MediaQuery.sizeOf(context).width <= launcherCompactWidth;
         final items = book.filter(book.category, applySearch: true);
         final recent = book.recentGames;
         final padding = EdgeInsets.symmetric(
@@ -37,9 +38,7 @@ class LibraryPage extends StatelessWidget {
                         (columns - 1) * columnGap) /
                     columns)
                 .clamp(1.0, double.infinity);
-        final captionHeight = compact
-            ? mobileBookCaptionHeight(context, items)
-            : bookCardCaptionHeight(context);
+        final captionHeight = bookCardCaptionHeight(context);
         final tileHeight = tileWidth + captionHeight;
         final indices = {
           for (final (index, game) in items.indexed) game.id: index,
@@ -116,8 +115,6 @@ class LibraryPage extends StatelessWidget {
                         movement: movement(game.id),
                         book: book,
                         game: game,
-                        compact: compact,
-                        captionHeight: captionHeight,
                       );
                     },
                   ),
