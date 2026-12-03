@@ -1399,7 +1399,8 @@ void StageBattle::step_bomb() {
     const i32 age_before = bomb_age;
     const float rate = sim.time_rate();
     const bool full_speed = rate > 0.99f && rate < 1.01f;
-    if (character_ == 0) {
+    const bool tick_after_update = character_ <= 1;
+    if (tick_after_update) {
         bomb_age = i32(bomb_age_accumulator_);
     } else if (bomb_age < 0) {
         bomb_age = 0;
@@ -1462,7 +1463,6 @@ void StageBattle::step_bomb() {
         }
         if (bomb_age >= 200 && reimu_explosion_shake && !reimu_explosion_shake())
             error_ = "Reimu end screen shake registration failed";
-        if (bomb_timer > 0) bomb_age_accumulator_ += full_speed ? 1.0f : rate;
     } else if (character_ == 1) {
         bomb_visual_angle_ = bomb_angle_;
         bomb_center_x_ = player_x;
@@ -1549,6 +1549,7 @@ void StageBattle::step_bomb() {
             sim.cancel_lasers_box({rect.cx, rect.cy, 0}, {rect.w, rect.h, 0}, rect.angle, laser_items);
         }
     }
+    if (tick_after_update && bomb_timer > 0) bomb_age_accumulator_ += full_speed ? 1.0f : rate;
 }
 
 void StageBattle::collide_player_bullet(StageBullet& bullet) {
