@@ -93,6 +93,9 @@ jobs:
           IMPORT_GAME: ${{ inputs.import_game }}
           REVIEWED_COMMIT: ${{ inputs.candidate_commit }}
           REVIEWED_BASE: ${{ inputs.base_release }}
+          TEST_ORIGIN: ${{ vars.LAUNCHER_TEST_ORIGIN }}
+          TEST_REVISION: ${{ vars.LAUNCHER_TEST_DEPLOY_REVISION }}
+          ALIGNMENT_GAME: ${{ vars.LAUNCHER_TEST_ALIGNMENT_GAME }}
         run: |
           set -o pipefail
           : "${LAUNCHER_PRODUCTION_ORIGIN:?Configure the production Launcher origin}"
@@ -114,6 +117,18 @@ jobs:
             [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$IMPORT_GAME" =~ ^[a-z0-9]+$ ]]
             [[ "$REVISION" == "$REVIEWED_COMMIT" && "$release" == "$REVIEWED_BASE" ]]
             selection+=("$IMPORT_GAME")
+          fi
+          if [[ "$TEST_REVISION" == "$REVISION" && -n "$ALIGNMENT_GAME" ]]; then
+            [[ "$ALIGNMENT_GAME" == th10 && -z "$IMPORT_GAME" && "$TEST_ORIGIN" == https://* ]]
+            curl -fsS --proto '=https' --compressed --max-time 45 \
+              "${LAUNCHER_PRODUCTION_ORIGIN%/}/runtime-manifest.json" -o "$RUNNER_TEMP/production-runtime.json"
+            curl -fsS --proto '=https' --compressed --max-time 45 \
+              "${TEST_ORIGIN%/}/runtime-manifest.json" -o "$RUNNER_TEMP/test-runtime.json"
+            jq -en --slurpfile production "$RUNNER_TEMP/production-runtime.json" --slurpfile test "$RUNNER_TEMP/test-runtime.json" '
+              def th10: [.groups[] | select(.root == "runtime/th10/" or .root == "runtime/th10/multiplayer/") | {root,current}] | sort_by(.root);
+              ($production[0] | th10) as $p | ($test[0] | th10) as $t |
+              ($p | length) == 2 and ($t | length) == 2 and $p != $t' >/dev/null
+            export LAUNCHER_RUNTIME_ALIGNMENT="$ALIGNMENT_GAME"
           fi
           node launcher/scripts/plan-runtime-updates.mjs "$revision" "$REVISION" "$site" "$RUNNER_TEMP/base-release.json" "${selection[@]}" |
             jq --arg release "$release" '. + {baseReleaseId:$release}' > "$RUNNER_TEMP/release-plan.json"
@@ -358,11 +373,16 @@ jobs:
           DEPLOY_KNOWN_HOSTS: ${{ secrets.LAUNCHER_DEPLOY_KNOWN_HOSTS }}
           TEST_DEPLOY_HOST: ${{ vars.LAUNCHER_TEST_DEPLOY_HOST }}
           TEST_ORIGIN: ${{ vars.LAUNCHER_TEST_ORIGIN }}
+          TEST_REVISION: ${{ vars.LAUNCHER_TEST_DEPLOY_REVISION }}
         run: |
           set -o pipefail
           umask 077
           : "${TEST_ORIGIN:?Configure the approved Launcher test origin}"
           : "${TEST_DEPLOY_HOST:?Configure the authorized CI host for the test origin}"
+          if [[ -n "$TEST_REVISION" && "$TEST_REVISION" != "$REVISION" ]]; then
+            echo '::error::The test destination was approved for a different revision.'
+            exit 1
+          fi
           if [[ "$DEPLOY_HOST" != "$TEST_DEPLOY_HOST" ]]; then
             echo '::error::The test deployment key is configured for a different host.'
             exit 1
@@ -403,7 +423,9 @@ jobs:
 
   production:
     needs: [plan, test-site]
-    if: ${{ !cancelled() && needs.test-site.result == 'success' }}
+    if: >-
+      ${{ !cancelled() && needs.test-site.result == 'success' &&
+          vars.LAUNCHER_TEST_DEPLOY_REVISION != needs.plan.outputs.revision }}
     runs-on: ubuntu-latest
     timeout-minutes: 75
     environment:

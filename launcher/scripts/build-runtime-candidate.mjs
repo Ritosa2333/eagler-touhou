@@ -3,8 +3,8 @@ import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 
-const supported = ['th06', 'th07', 'th075', 'th08', 'th11', 'th12', 'th128', 'th13', 'th14', 'th15', 'th16', 'th19'];
-const reuseRecipes = new Map([['th06', 'shell'], ['th07', 'shell'], ['th12', 'crash-reporter']]);
+const supported = ['th06', 'th07', 'th075', 'th08', 'th10', 'th11', 'th12', 'th128', 'th13', 'th14', 'th15', 'th16', 'th19'];
+const reuseRecipes = new Map([['th06', 'shell'], ['th07', 'shell'], ['th10', 'published-copy'], ['th12', 'crash-reporter']]);
 if (process.argv.length === 3 && process.argv[2] === '--list') {
   console.log(JSON.stringify(supported));
   process.exit(0);
@@ -42,7 +42,7 @@ function download(path) {
   if (production.protocol !== 'https:' || production.href !== `${production.origin}/`) {
     throw new Error('LAUNCHER_PRODUCTION_ORIGIN must be an HTTPS origin');
   }
-  return execFileSync('curl', ['-fsSL', '--proto-redir', '=https', '--retry', '2',
+  return execFileSync('curl', ['-fsSL', '--compressed', '--proto-redir', '=https', '--retry', '2',
     '--retry-all-errors', '--connect-timeout', '10', '--max-time', '45', new URL(path, production).href], {
     maxBuffer: 64 * 1024 * 1024,
   });
@@ -78,7 +78,14 @@ if (recipe || game === 'th14' || templateFonts.length > 0) {
         !update.rebuild || update.resources || update.newGame) {
       throw new Error(`${game}: the Runtime reuse plan does not match the checked-out candidate and production base`);
     }
-    baselineGame = publishedManifest(release, 'site-manifest.json').games[game];
+    if (recipe === 'shell') {
+      // The site view can include region-specific resource policy. Only read
+      // feature metadata after matching its entries to the verified Runtime.
+      baselineGame = JSON.parse(download('site-manifest.json')).games?.[game];
+      if (!baselineGame?.features || !Array.isArray(baselineGame.languageOptions)) {
+        throw new Error(`${game}: missing published Runtime features`);
+      }
+    }
   }
 }
 
@@ -143,15 +150,17 @@ if (recipe === 'shell') {
     }
     await writeFile(entry, before + loader + after);
   }
-} else if (recipe === 'crash-reporter') {
+} else if (recipe === 'crash-reporter' || recipe === 'published-copy') {
   const reporterName = 'runtime-crash-reporter.js';
-  const reporter = await readFile(resolve(root, 'common/browser', reporterName));
+  const reporter = recipe === 'crash-reporter' ? await readFile(resolve(root, 'common/browser', reporterName)) : null;
   for (const variant of variants) {
     const build = builds[variant];
     const files = await copyTemplateFiles(variant, build, () => true);
-    if (!Object.hasOwn(files, reporterName)) throw new Error(`${variant}: the published ${game} has no crash reporter`);
-    await writeFile(resolve(build, reporterName), reporter);
-    files[reporterName] = identity(reporter);
+    if (reporter) {
+      if (!Object.hasOwn(files, reporterName)) throw new Error(`${variant}: the published ${game} has no crash reporter`);
+      await writeFile(resolve(build, reporterName), reporter);
+      files[reporterName] = identity(reporter);
+    }
     await writeFile(resolve(build, 'runtime-files.json'), JSON.stringify({
       schema: 'eagler-touhou/runtime-directory/1', game, files,
     }));
@@ -213,6 +222,13 @@ const packageArgs = [launcher('package-runtime-release'), '--games=' + game,
   `--${game}-build=${builds.normal}`, '--output=' + releaseOutput];
 if (builds.multiplayer) packageArgs.push(`--${game}-multiplayer-build=${builds.multiplayer}`);
 run(node, packageArgs);
+if (recipe === 'published-copy') {
+  const release = JSON.parse(await readFile(resolve(releaseOutput, 'runtime-release.json'), 'utf8'));
+  for (const [suffix, field] of [['', 'runtime'], ['multiplayer/', 'multiplayerRuntime']]) {
+    const expected = templates.groups.find(group => group.root === `runtime/${game}/${suffix}`).current.generation;
+    if (release.games[game][field].generation !== expected) throw new Error(`${game}: published Runtime generation changed`);
+  }
+}
 if (recipe === 'shell') {
   // The unchanged programs keep the features attested by the published build.
   const path = resolve(releaseOutput, 'runtime-release.json');
