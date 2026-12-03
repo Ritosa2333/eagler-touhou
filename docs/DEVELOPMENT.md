@@ -26,6 +26,8 @@ npm --prefix launcher run dev:workspace
 
 ## Windows 原生构建
 
+游戏核心为 `th10_runtime`，SDL 宿主默认开启。[独立核心检查](../../../docs/adaptation/build.md#独立核心检查)用于接入新工具链，完整程序按下方构建。
+
 原生目标为 x64 与 arm64，使用与目标工具链配套的 SDL 3.2 以上、SDL_ttf、FreeType 和 EGL/GLES。Windows、Linux x64 已有整作录像证据，arm64 按[共用接入路径](../../../docs/architecture/native-platforms-details.md#新平台接入路径)验收。[构建与依赖约定](../../../docs/adaptation/build.md#原生构建) | [x64 验证范围](../../../archive/native-platform-audit-20261130/README.md#th10-整作原生位宽)
 
 资源目录需含 `game/th10.dat`、`fonts/blend.bin`、`fonts/codepages.bin`、`fonts/msgothic.ttc`、`unifont.otf` 和 `bgm-ogg/`。示例使用配套 x64 SDK，图形开发库位于其 `gles/`，运行库位于 `bin/`。
