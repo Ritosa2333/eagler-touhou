@@ -7,6 +7,7 @@
 #include "YoumuBomb.hpp"
 
 #include <array>
+#include <bitset>
 
 namespace th13 {
 
@@ -97,6 +98,7 @@ struct PlayerShot {
     bool sine_moving = false;
     StageMover sine_motion;
     i32 registration_slot = -1;
+    i32 pool_slot = -1;
     bool beam_contact = false, beam_contact_seen = false;
     i32 beam_interrupt = 0;
     i32 owner_seat = 0;
@@ -188,6 +190,9 @@ struct StagePlayerState {
     Timer phase_clock, fire_clock, startup_clock, charge_clock;
     Vec3 charge_origin{};
     std::vector<PlayerShot> shots;
+    i32 next_shot_pool_slot = 255;
+    std::array<u8, 256> reusable_shot_slots{};
+    size_t reusable_shot_slot_count = 0;
     std::array<DamageRegistration, 256> damage_registrations{};
     i32 damage_registration_cursor = 0;
     std::vector<PlayerShotGeometrySnapshot> shot_geometry;
@@ -460,7 +465,7 @@ private:
                         i32 threshold = 999999, i32 orb = -1);
     i32 register_box(Vec3 center, float width, float height, float angle, i32 damage);
     i32 allocate_damage_registration(PlayerShot& shot);
-    void sync_damage_registrations();
+    void sync_damage_registrations(const std::bitset<256>& expanded_beams);
     void retire_damage_registration(PlayerShot& shot);
     void collide_shots(StageEnemy& enemy);
     bool enemy_body_collidable(const StageEnemy& enemy) const;

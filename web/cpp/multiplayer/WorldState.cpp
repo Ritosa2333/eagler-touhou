@@ -82,6 +82,10 @@ void digest_player_state(DigestSink& d, const StagePlayerState& state) {
     digest_timer(d, "seat.charge_clock", state.charge_clock);
     d.f32(state.charge_origin.x); d.f32(state.charge_origin.y);
     d.f32(state.charge_origin.z);
+    d.i32(state.next_shot_pool_slot);
+    d.u64(state.reusable_shot_slot_count);
+    for (size_t i = 0; i < state.reusable_shot_slot_count; ++i)
+        d.u8(state.reusable_shot_slots[i]);
     d.u64(state.shots.size());
     for (const PlayerShot& shot : state.shots) {
         d.tag("shot");
@@ -99,6 +103,7 @@ void digest_player_state(DigestSink& d, const StagePlayerState& state) {
         d.i32(shot.hit_behavior); d.boolean(shot.sine_moving);
         digest_value(d, shot.sine_motion);
         d.i32(shot.registration_slot);
+        d.i32(shot.pool_slot);
         d.boolean(shot.beam_contact); d.boolean(shot.beam_contact_seen);
         d.i32(shot.beam_interrupt); d.i32(shot.owner_seat);
     }
