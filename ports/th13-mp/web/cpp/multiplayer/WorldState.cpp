@@ -170,6 +170,7 @@ void digest_player_state(DigestSink& d, const StagePlayerState& state) {
         d.i32(orb.explosion_frame);
         digest_timer(d, "orb.clock", orb.explosion_damage_clock);
         d.f32(orb.radius); d.f32(orb.speed);
+        d.f32(orb.orbit_center_x); d.f32(orb.orbit_center_y);
         d.f32(orb.velocity_x); d.f32(orb.velocity_y);
         d.f32(orb.accumulated_damage); d.i32(orb.registration_slot);
     }

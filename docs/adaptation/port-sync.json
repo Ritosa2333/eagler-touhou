@@ -3633,6 +3633,32 @@
               "note": "同步魔炮半速伤害节拍，单机与多人的生产状态测试核对半速时只登记一次。"
             }
           ]
+        },
+        "reimu-orb-motion": {
+          "paths": [
+            "web/cpp/game/ReimuBomb.cpp",
+            "web/cpp/game/StageBattle.cpp",
+            "web/cpp/game/StageBattle.hpp",
+            "tests/combat/reimu_bomb_motion_test.cpp",
+            "tests/harness/state_digest.hpp"
+          ],
+          "base": "b36e860a9e8be501ec6065d12bc86409c9f715f7",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "cb5639745082aff2091a0f71cd667f2f37e9b508",
+              "source": "b36e860a9e8be501ec6065d12bc86409c9f715f7",
+              "targetHead": "b36e860a9e8be501ec6065d12bc86409c9f715f7",
+              "paths": [
+                "ports/th13-mp/tests/combat/reimu_bomb_motion_test.cpp",
+                "ports/th13-mp/tests/harness/state_digest.hpp",
+                "ports/th13-mp/web/cpp/game/ReimuBomb.cpp",
+                "ports/th13-mp/web/cpp/game/StageBattle.cpp",
+                "ports/th13-mp/web/cpp/game/StageBattle.hpp"
+              ],
+              "note": "同步各席阴阳玉的轨道中心和按时间倍率移动的规则，并在多人世界摘要记录轨道中心。普通版 harness 摘要对应多人 WorldState。"
+            }
+          ]
         }
       }
     },

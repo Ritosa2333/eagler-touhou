@@ -45,5 +45,30 @@ TEST(reimu_late_orbit_continues_radial_growth_after_age90) {
     orb.step(160, 7, 0, 300, nullptr);
     CHECK_EQ(orb.radius, launched);
 }
+TEST(reimu_orb_keeps_its_center_and_angle_between_slowed_ticks) {
+    PlayerBombOrb orb;
+    orb.step(0, 0, 0, 300, nullptr, .5f, true);
+    const float angle = orb.angle, radius = orb.radius;
+    orb.step(0, 0, 10, 285, nullptr, .5f, false);
+    CHECK_EQ(orb.orbit_center_x, 0.f);
+    CHECK_EQ(orb.orbit_center_y, 300.f);
+    CHECK_EQ(orb.angle, angle);
+    CHECK_NEAR(orb.radius - radius, .024543693f, .000001f);
+    orb.step(1, 0, 10, 285, nullptr, .5f, true);
+    CHECK_EQ(orb.orbit_center_x, 10.f);
+    CHECK_EQ(orb.orbit_center_y, 285.f);
+    CHECK(orb.angle > angle);
+}
+TEST(reimu_orb_flight_scales_motion_without_relaunching_between_ticks) {
+    PlayerBombOrb orb;
+    orb.y = 300;
+    orb.velocity_x = 4;
+    orb.step(90, 0, 0, 300, nullptr, .5f, true);
+    CHECK_EQ(orb.x, 2.f);
+    CHECK_EQ(orb.speed, 4.f);
+    orb.step(90, 0, 0, 300, nullptr, .5f, false);
+    CHECK_EQ(orb.x, 4.f);
+    CHECK_EQ(orb.speed, 4.f);
+}
 }
 int main() { return th13test::run_all("reimu-bomb-motion"); }
