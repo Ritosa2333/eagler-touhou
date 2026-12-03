@@ -223,6 +223,11 @@ struct Host {
         while(done<count){
             ma_uint64 frames=0;const auto wanted=std::min<ma_uint64>(chunk,count-done);
             if(ma_engine_read_pcm_frames(&engine,out+done*2,wanted,&frames)!=MA_SUCCESS){error=3;break;}
+#ifndef __EMSCRIPTEN__
+            // miniaudio silences the tail of a successful short read, including
+            // an empty graph. Device and seek callers receive that full output.
+            frames=wanted;
+#endif
             done+=frames;bool signaled=false;
             for(auto& entry:objects){auto& b=*entry.second;if(b.playing&&!b.notifications.empty())signaled=notify(b)||signaled;}
             // Service the original refill worker between mixer slices. A
