@@ -11,7 +11,6 @@ import 'package:touhouonline/features/game/presentation/game_launcher.dart';
 import 'package:touhouonline/app/launcher_navigation.dart';
 import 'package:touhouonline/features/library/presentation/book_section_title.dart';
 import 'package:touhouonline/features/library/presentation/book_sidebar.dart';
-import 'package:touhouonline/features/library/presentation/game_artwork.dart';
 import 'package:touhouonline/features/appearance/presentation/launcher_background.dart';
 import 'package:touhouonline/shared/ui/launcher_controls.dart';
 import 'package:touhouonline/l10n/strings.dart';
@@ -22,7 +21,6 @@ import 'package:touhouonline/features/lobby/presentation/lobby_selection.dart';
 import 'package:touhouonline/shared/domain/room_common.dart';
 import 'package:touhouonline/features/lobby/presentation/lobby_room_card.dart';
 import 'package:touhouonline/features/network/presentation/network_check_dialog.dart';
-import 'package:touhouonline/features/game/data/replay_manager.dart';
 import 'package:touhouonline/features/room/presentation/room_options_fields.dart';
 import 'package:touhouonline/features/room/domain/room_models.dart';
 import 'package:touhouonline/features/site/presentation/site_documents.dart';
@@ -344,64 +342,6 @@ class _LobbyPageState extends State<LobbyPage> with WidgetsBindingObserver {
     );
   }
 
-  Future<void> _replays() async {
-    final choices = _available
-        .where((game) => game.files?.multiplayer != null)
-        .toList();
-    if (choices.isEmpty) {
-      _notice(context.strings.fileIssueReplayUnsupported);
-      return;
-    }
-    final selected = _selection.value;
-    final game = selected.length == 1
-        ? choices.where((game) => selected.contains(game.id)).firstOrNull
-        : null;
-    final chosen =
-        game ??
-        await showDialog<Game>(
-          context: context,
-          animationStyle: LauncherControl.overlayMotion(context),
-          builder: (dialog) => SimpleDialog(
-            title: Text(dialog.strings.replayChooseGame),
-            children: [
-              for (final game in choices)
-                ListTile(
-                  leading: GameArtwork(game: game, size: 32),
-                  title: Text(game.title),
-                  onTap: () => Navigator.of(dialog).pop(game),
-                ),
-            ],
-          ),
-        );
-    if (!mounted || chosen == null) return;
-    try {
-      final service = widget.launcher;
-      final options = await service.preferences.load(chosen, multiplayer: true);
-      final workspace = service.files.workspace(
-        chosen,
-        multiplayer: true,
-        language: options.values['language'] as String,
-      );
-      if (!mounted || workspace == null) return;
-      await showDialog<void>(
-        context: context,
-        animationStyle: LauncherControl.overlayMotion(context),
-        barrierDismissible: false,
-        builder: (dialog) => ReplayManagerDialog(
-          workspace: workspace,
-          play: (context, file) => service.start(
-            chosen,
-            multiplayer: true,
-            replayFile: file,
-            isActive: () => context.mounted,
-          ),
-        ),
-      );
-    } on Exception {
-      if (mounted) _notice(context.strings.replayFileFailed);
-    }
-  }
-
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([_book, _directory, _selection]),
@@ -454,7 +394,6 @@ class _LobbyPageState extends State<LobbyPage> with WidgetsBindingObserver {
     final mobile = MediaQuery.sizeOf(context).width <= 780;
     return LayoutBuilder(
       builder: (context, box) {
-        final compact = mobile || box.maxWidth < 720;
         final inset = launcherContentInset(context);
         return Padding(
           padding: EdgeInsets.fromLTRB(inset, 16, inset, 16),
@@ -466,7 +405,7 @@ class _LobbyPageState extends State<LobbyPage> with WidgetsBindingObserver {
               ConstrainedBox(
                 // Leave a room action and count visible when controls grow.
                 constraints: BoxConstraints(
-                  maxHeight: (box.maxHeight - 32 - 8 - 96).clamp(
+                  maxHeight: (box.maxHeight - 32 - 8 - _roomPanelChrome).clamp(
                     0.0,
                     double.infinity,
                   ),
@@ -479,43 +418,87 @@ class _LobbyPageState extends State<LobbyPage> with WidgetsBindingObserver {
                     spacing: 8,
                     children: [
                       LayoutBuilder(
-                        builder: (context, constraints) => Wrap(
-                          spacing: 12,
-                          runSpacing: 4,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            ConstrainedBox(
-                              constraints: BoxConstraints(
-                                maxWidth: constraints.maxWidth,
+                        builder: (context, constraints) {
+                          final titleStyle = BookSectionTitle.styleOf(context);
+                          final iconSize = MediaQuery.textScalerOf(context).scale(24);
+                          final title = Text(
+                            _browseTitle(context.strings),
+                            key: const ValueKey('lobby filter title'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: titleStyle.fontSize,
+                              fontWeight: titleStyle.fontWeight,
+                              letterSpacing: 0,
+                              height: titleStyle.height,
+                            ),
+                          );
+                          final checkLabel = context.strings.checkNetwork;
+                          final rankLabel = context.strings.rankings;
+                          final checkWidth = _linkWidth(context, checkLabel);
+                          final rankWidth = _linkWidth(context, rankLabel);
+                          final check = _Link(label: checkLabel, open: _checkNetwork);
+                          final rankings = _Link(
+                            label: rankLabel,
+                            open: () => openSiteLink(context, '/ratings.html'),
+                          );
+                          final links = checkWidth + rankWidth;
+                          final minTitle = mobile
+                              ? iconSize + 8 + _linkPadding * 2
+                              : 48.0;
+                          final budget = (constraints.maxWidth - minTitle).clamp(
+                            0.0,
+                            double.infinity,
+                          );
+                          final scale = links > budget && links > 0
+                              ? budget / links
+                              : 1.0;
+                          final heading = mobile
+                              ? Tooltip(
+                                  message: context.strings.lobbyGames,
+                                  child: FilledButton.tonal(
+                                    onPressed: _openGames,
+                                    style: FilledButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: _linkPadding,
+                                      ),
+                                      minimumSize: const Size(
+                                        0,
+                                        _browseBarHeight,
+                                      ),
+                                      tapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                      visualDensity: VisualDensity.standard,
+                                      alignment:
+                                          AlignmentDirectional.centerStart,
+                                      textStyle: titleStyle,
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      spacing: 8,
+                                      children: [
+                                        Icon(Icons.filter_alt, size: iconSize),
+                                        Flexible(child: title),
+                                      ],
+                                    ),
+                                  ),
+                                )
+                              : title;
+                          return Row(
+                            children: [
+                              Flexible(
+                                child: Align(
+                                  alignment: AlignmentDirectional.centerStart,
+                                  child: heading,
+                                ),
                               ),
-                              child: Text(
-                                _browseTitle(context.strings),
-                                key: const ValueKey('lobby filter title'),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: BookSectionTitle.styleOf(context),
-                              ),
-                            ),
-                            _Link(
-                              label: context.strings.checkNetwork,
-                              open: _checkNetwork,
-                            ),
-                            _Link(
-                              label: context.strings.rankings,
-                              open: () =>
-                                  openSiteLink(context, '/ratings.html'),
-                            ),
-                          ],
-                        ),
+                              SizedBox(width: checkWidth * scale, child: check),
+                              SizedBox(width: rankWidth * scale, child: rankings),
+                            ],
+                          );
+                        },
                       ),
                       if (occupied != null) _membershipNotice(occupied),
-                      _toolRow(
-                        compact: compact,
-                        mobile: mobile,
-                        width: box.maxWidth - inset * 2,
-                        canEnter: canEnter,
-                        candidates: candidates,
-                      ),
                     ],
                   ),
                 ),
@@ -531,6 +514,28 @@ class _LobbyPageState extends State<LobbyPage> with WidgetsBindingObserver {
                                 _directory.connection == LobbyConnection.loading
                             ? const LinearProgressIndicator(minHeight: 2)
                             : null,
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: SingleChildScrollView(
+                                scrollDirection: Axis.horizontal,
+                                child: _roomFilters(),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            _Tool(
+                              icon: Icons.refresh,
+                              label: context.strings.refreshLobby,
+                              compact: true,
+                              outlined: false,
+                              height: _roomFilterHeight,
+                              onPressed: _directory.refresh,
+                            ),
+                          ],
+                        ),
                       ),
                       Expanded(
                         child: rooms.isNotEmpty
@@ -611,25 +616,49 @@ class _LobbyPageState extends State<LobbyPage> with WidgetsBindingObserver {
                             ? _empty()
                             : const SizedBox.shrink(),
                       ),
-                      if (rooms.isNotEmpty)
-                        Align(
-                          alignment: AlignmentDirectional.centerEnd,
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(8, 4, 12, 8),
-                            child: Text(
-                              !_directory.refreshing &&
-                                      countsFullSelection &&
-                                      _filter == LobbyRoomFilter.all &&
-                                      _directory.total > rooms.length
-                                  ? context.strings.roomCountPartial(
-                                      rooms.length,
-                                      _directory.total,
-                                    )
-                                  : context.strings.roomCount(rooms.length),
-                              style: Theme.of(context).textTheme.labelSmall,
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 12, 16),
+                        child: Row(
+                          children: [
+                            _Tool(
+                              icon: Icons.add,
+                              label: context.strings.createRoom,
+                              compact: mobile,
+                              filled: true,
+                              height: _roomActionHeight,
+                              horizontalPadding: 18,
+                              onPressed: canEnter
+                                  ? () => _openRoom(create: true)
+                                  : null,
                             ),
-                          ),
+                            const SizedBox(width: 8),
+                            _Tool(
+                              icon: Icons.key_outlined,
+                              label: context.strings.roomByCode,
+                              compact: mobile,
+                              height: _roomActionHeight,
+                              horizontalPadding: 18,
+                              onPressed: canEnter
+                                  ? () => _openRoom(create: false)
+                                  : null,
+                            ),
+                            const Spacer(),
+                            if (rooms.isNotEmpty)
+                              Text(
+                                !_directory.refreshing &&
+                                        countsFullSelection &&
+                                        _filter == LobbyRoomFilter.all &&
+                                        _directory.total > rooms.length
+                                    ? context.strings.roomCountPartial(
+                                        rooms.length,
+                                        _directory.total,
+                                      )
+                                    : context.strings.roomCount(rooms.length),
+                                style: Theme.of(context).textTheme.labelSmall,
+                              ),
+                          ],
                         ),
+                      ),
                     ],
                   ),
                 ),
@@ -641,84 +670,30 @@ class _LobbyPageState extends State<LobbyPage> with WidgetsBindingObserver {
     );
   }
 
-  Widget _toolRow({
-    required bool compact,
-    required bool mobile,
-    required double width,
-    required bool canEnter,
-    required Iterable<LobbyRoom> candidates,
-  }) {
-    final filter = MenuAnchor(
-      animated: !MediaQuery.disableAnimationsOf(context),
-      menuChildren: [
-        for (final filter in LobbyRoomFilter.values)
-          MenuItemButton(
-            leadingIcon: Icon(
-              filter == _filter
-                  ? Icons.radio_button_checked
-                  : Icons.radio_button_unchecked,
-            ),
-            trailingIcon: Text('${candidates.where(filter.includes).length}'),
-            onPressed: () => setState(() => _filter = filter),
-            child: Text(filter.label(context.strings)),
-          ),
-      ],
-      builder: (_, controller, _) => _Tool(
-        icon: Icons.filter_list,
-        label: context.strings.roomFilters,
-        compact: compact,
-        selected: _filter != LobbyRoomFilter.all,
-        onPressed: controller.open,
-      ),
-    );
-    final actions = [
-      _Tool(
-        icon: Icons.add,
-        label: context.strings.createRoom,
-        compact: compact,
-        filled: true,
-        onPressed: canEnter ? () => _openRoom(create: true) : null,
-      ),
-      _Tool(
-        icon: Icons.key_outlined,
-        label: context.strings.roomByCode,
-        compact: compact,
-        onPressed: canEnter ? () => _openRoom(create: false) : null,
-      ),
-      _Tool(
-        icon: Icons.movie_outlined,
-        label: context.strings.watchReplay,
-        compact: true,
-        onPressed: _replays,
-      ),
-      _Tool(
-        icon: Icons.refresh,
-        label: context.strings.refreshLobby,
-        compact: true,
-        onPressed: _directory.refresh,
-      ),
-    ];
-    if (!mobile) {
-      return Row(spacing: 6, children: [filter, const Spacer(), ...actions]);
-    }
-    const button = 44.0;
-    const count = 6;
-    final fits = count * button + (count - 1) * 6 <= width;
+  Widget _roomFilters() {
+    final colors = Theme.of(context).colorScheme;
     return Row(
-      spacing: fits ? 6 : 0,
-      mainAxisAlignment: fits
-          ? MainAxisAlignment.start
-          : MainAxisAlignment.spaceBetween,
+      spacing: 8,
       children: [
-        _Tool(
-          icon: Icons.format_list_bulleted,
-          label: context.strings.lobbyGames,
-          compact: true,
-          onPressed: _openGames,
-        ),
-        filter,
-        if (fits) const Spacer(),
-        ...actions,
+        for (final filter in LobbyRoomFilter.values)
+          ChoiceChip(
+            label: Text(filter.label(context.strings)),
+            selected: _filter == filter,
+            showCheckmark: false,
+            side: BorderSide.none,
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            visualDensity: VisualDensity.compact,
+            labelPadding: const EdgeInsets.symmetric(horizontal: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            labelStyle: LauncherControl.label(context).copyWith(
+              color: _filter == filter
+                  ? colors.onSurface
+                  : colors.onSurfaceVariant,
+            ),
+            selectedColor: colors.surfaceContainerHighest,
+            backgroundColor: colors.surfaceContainerLow,
+            onSelected: (_) => setState(() => _filter = filter),
+          ),
       ],
     );
   }
@@ -846,6 +821,11 @@ class MultiplayerBookSidebar extends StatelessWidget {
   );
 }
 
+const _roomFilterHeight = 32.0;
+const _roomActionHeight = 36.0;
+const _roomPanelChrome =
+    2 + 8 + _roomFilterHeight + 4 + 4 + _roomActionHeight + 16;
+
 class _Tool extends StatelessWidget {
   const _Tool({
     required this.icon,
@@ -853,7 +833,10 @@ class _Tool extends StatelessWidget {
     required this.compact,
     required this.onPressed,
     this.filled = false,
+    this.outlined = true,
     this.selected = false,
+    this.horizontalPadding,
+    this.height = 44,
   });
 
   final IconData icon;
@@ -861,37 +844,52 @@ class _Tool extends StatelessWidget {
   final bool compact;
   final VoidCallback? onPressed;
   final bool filled;
+  final bool outlined;
   final bool selected;
+  final double? horizontalPadding;
+  final double height;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final padding = horizontalPadding == null
+        ? null
+        : EdgeInsets.symmetric(horizontal: horizontalPadding!);
     if (compact) {
       final style = IconButton.styleFrom(
-        fixedSize: const Size.square(44),
+        minimumSize: Size(height, height),
+        fixedSize: padding == null ? Size.square(height) : null,
+        padding: padding ?? (outlined ? null : EdgeInsets.zero),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        visualDensity: VisualDensity.standard,
         backgroundColor: selected ? colors.surfaceContainerHighest : null,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       );
-      return filled
-          ? IconButton.filled(
-              tooltip: label,
-              onPressed: onPressed,
-              style: style,
-              icon: Icon(icon),
-            )
-          : IconButton.outlined(
-              tooltip: label,
-              onPressed: onPressed,
-              style: style,
-              icon: Icon(icon),
-            );
+      final button = filled
+          ? IconButton.filled
+          : outlined
+          ? IconButton.outlined
+          : IconButton.new;
+      return button(
+        tooltip: label,
+        onPressed: onPressed,
+        style: style,
+        icon: Icon(icon),
+      );
     }
+    final wide = padding == null
+        ? null
+        : ButtonStyle(
+            padding: WidgetStatePropertyAll(padding),
+            minimumSize: WidgetStatePropertyAll(Size(0, height)),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          );
     return filled
         ? FilledButton.icon(
             onPressed: onPressed,
             icon: Icon(icon),
             label: Text(label),
+            style: wide,
           )
         : OutlinedButton.icon(
             onPressed: onPressed,
@@ -900,11 +898,20 @@ class _Tool extends StatelessWidget {
             style: selected
                 ? OutlinedButton.styleFrom(
                     backgroundColor: colors.surfaceContainerHighest,
+                    padding: padding,
+                    minimumSize: Size(0, height),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   )
-                : null,
+                : wide,
           );
   }
 }
+
+const _linkPadding = 12.0;
+const _browseBarHeight = 40.0;
+
+double _linkWidth(BuildContext context, String label) =>
+    LauncherControl.labelWidth(context, label) + 2 + 16 + _linkPadding * 2;
 
 class _Link extends StatelessWidget {
   const _Link({required this.label, required this.open});
@@ -915,15 +922,19 @@ class _Link extends StatelessWidget {
   Widget build(BuildContext context) => TextButton(
     onPressed: open,
     style: TextButton.styleFrom(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
+      padding: const EdgeInsets.symmetric(horizontal: _linkPadding),
+      minimumSize: const Size(0, _browseBarHeight),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      visualDensity: VisualDensity.standard,
       foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
       textStyle: LauncherControl.label(context),
     ),
     child: Row(
-      mainAxisSize: MainAxisSize.min,
       spacing: 2,
       children: [
-        Flexible(child: Text(label)),
+        Expanded(
+          child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
         const Icon(Icons.chevron_right, size: 16),
       ],
     ),

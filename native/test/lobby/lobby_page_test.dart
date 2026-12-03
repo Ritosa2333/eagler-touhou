@@ -12,9 +12,6 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 import 'package:touhouonline/features/appearance/presentation/launcher_locale.dart';
 import 'package:touhouonline/features/appearance/presentation/launcher_preferences.dart';
 import 'package:touhouonline/shared/domain/game.dart';
-import 'package:touhouonline/features/game/data/game_file_picker.dart';
-import 'package:touhouonline/features/game/data/game_resources.dart';
-import 'package:touhouonline/features/game/data/game_user_files.dart';
 import 'package:touhouonline/l10n/strings.dart';
 import 'package:touhouonline/features/library/presentation/book_sidebar.dart';
 import 'package:touhouonline/features/library/presentation/game_row.dart';
@@ -26,12 +23,10 @@ import 'package:touhouonline/features/lobby/presentation/lobby_room_card.dart';
 import 'package:touhouonline/features/network/presentation/network_check_dialog.dart';
 import 'package:touhouonline/core/network/network_diagnostics.dart';
 import 'package:touhouonline/features/account/domain/profile_data.dart';
-import 'package:touhouonline/features/game/data/replay_manager.dart';
 import 'package:touhouonline/features/th09/presentation/th09_rating_chart.dart';
 import 'package:touhouonline/features/th09/domain/th09_ratings.dart';
 
 import '../../tools/capture_native_baseline_test.dart' show loadFonts, save;
-import '../game/replay_match_test.dart' show matchReplayZip;
 import '../app/widget_test.dart' as launcher;
 
 import 'package:touhouonline/core/storage/key_value_store.dart';
@@ -376,233 +371,6 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  for (final (name, size, language) in [
-    ('mobile-narrow', const Size(320, 640), LauncherLanguage.english),
-    ('mobile', const Size(390, 844), LauncherLanguage.japanese),
-    ('desktop', const Size(1440, 734), LauncherLanguage.simplifiedChinese),
-  ]) {
-    testWidgets('$name imports a th09 match archive from the lobby', (
-      tester,
-    ) async {
-      _viewport(tester, size);
-      final game = games.singleWhere((game) => game.id == 'th09');
-      final root = (await tester.runAsync(
-        () => Directory.systemTemp.createTemp('th09-replay-view-'),
-      ))!;
-      addTearDown(() => root.delete(recursive: true));
-      final strings = lookupLauncherStrings(language.locale);
-      final bytes = Uint8List.fromList(
-        utf8.encode('opaque match replay fixture'),
-      );
-      final watched = <String>[];
-      final previewName = 'Match replay.TH09R';
-      var selectedName = previewName;
-      List<int> selectedBytes = bytes;
-      var oversized = false;
-      var choseExtension = false;
-      Completer<GameFileInput?>? pendingPicker;
-      var directoryRequests = 0;
-      final files = GameUserFiles(
-        appDirectory: () async {
-          directoryRequests++;
-          return root;
-        },
-        picker: (extensions) async {
-          choseExtension = extensions.contains('th09r');
-          if (pendingPicker case final pending?) return pending.future;
-          return (
-            name: selectedName,
-            length: () async =>
-                oversized ? 1024 * 1024 + 1 : selectedBytes.length,
-            read: () => Stream.value(selectedBytes),
-          );
-        },
-      );
-      final runtime = launcher.RecordingGameLauncher(
-        onReplay: (path) async {
-          watched.add(path);
-          expect(await File(path).readAsBytes(), bytes);
-        },
-      );
-      final boundary = GlobalKey();
-      await tester.pumpWidget(
-        RepaintBoundary(
-          key: boundary,
-          child: launcher.fixture(
-            games: [game],
-            lobbyDirectory: _LobbyFixture([game], []),
-            gameUserFiles: files,
-            gameResources: GameResources(appDirectory: () async => root),
-            launcher: runtime,
-            preferences: LauncherPreferences(
-              KeyValueStore(),
-              ThemeMode.dark,
-              true,
-              language: language,
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await _tap(tester, find.text(strings.multiplayer).first);
-      final watch = find.byTooltip(strings.watchReplay);
-      final icon = find.descendant(
-        of: watch,
-        matching: find.byIcon(Icons.movie_outlined),
-      );
-      final desktop = name == 'desktop';
-      if (desktop) {
-        Focus.of(tester.element(icon)).requestFocus();
-        await tester.pump();
-        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-        await tester.pumpAndSettle();
-      } else {
-        await _tap(tester, watch);
-      }
-      final gamePicker = find.text(strings.replayChooseGame);
-      if (gamePicker.evaluate().isNotEmpty) {
-        await tester.tap(
-          find.descendant(
-            of: find.byType(SimpleDialog),
-            matching: find.text(game.title),
-          ),
-        );
-        await tester.pump();
-      }
-
-      Future<void> waitFor(Finder target, {Finder? tap}) async {
-        await tester.runAsync(() async {
-          if (tap != null) {
-            await tester.tap(tap);
-            await tester.pump();
-          }
-          final deadline = DateTime.now().add(const Duration(seconds: 6));
-          while (target.evaluate().isEmpty &&
-              DateTime.now().isBefore(deadline)) {
-            await Future<void>.delayed(const Duration(milliseconds: 20));
-            await tester.pump(const Duration(milliseconds: 40));
-          }
-        });
-        expect(target, findsOneWidget);
-      }
-
-      final manager = find.byType(ReplayManagerDialog);
-      final picker = find.text(strings.replayImport);
-      final feedback = find.text(strings.gameReplayUnavailable);
-      await waitFor(find.text(strings.gameNoReplay));
-      await waitFor(feedback, tap: picker);
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text(previewName), findsOneWidget);
-      expect(runtime.lastMultiplayer, isTrue);
-      expect(choseExtension, isTrue);
-      expect(watched, hasLength(1));
-      expect(File(watched.single).existsSync(), isTrue);
-      if (outputPath != null) {
-        await _precacheCatalog(tester, games);
-        await save(
-          tester,
-          boundary,
-          Directory(outputPath),
-          '$name-lobby-match-replay',
-        );
-      }
-      await tester.tap(find.text(strings.gameReturnToReplays));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.runAsync(() async {
-        final deadline = DateTime.now().add(const Duration(seconds: 6));
-        while (File(watched.single).existsSync() &&
-            DateTime.now().isBefore(deadline)) {
-          await Future<void>.delayed(const Duration(milliseconds: 20));
-          await tester.pump(const Duration(milliseconds: 40));
-        }
-      });
-      expect(File(watched.single).existsSync(), isFalse);
-      await tester.pump();
-      oversized = true;
-      await waitFor(
-        find.text(strings.fileIssueImportEmptyOrLarge),
-        tap: picker,
-      );
-      expect(watched, hasLength(1));
-      final sample = Platform.environment['TOUHOU_PUBLIC_MATCH_REPLAY'];
-      oversized = false;
-      selectedName = 'matches.zip';
-      selectedBytes = matchReplayZip(
-        sample == null ? [1, 2, 3] : File(sample).readAsBytesSync(),
-        extraFolders: desktop ? 16 : 0,
-      );
-      final folder = find.text('对局');
-      await waitFor(desktop ? find.text('folder 00') : folder, tap: picker);
-      if (desktop) {
-        await tester.scrollUntilVisible(
-          folder,
-          180,
-          scrollable: find.descendant(
-            of: manager,
-            matching: find.byType(Scrollable),
-          ),
-        );
-        await tester.pumpAndSettle();
-      }
-      final rootOffset = Scrollable.of(tester.element(folder)).position.pixels;
-      if (desktop) expect(rootOffset, greaterThan(0));
-      final beforeCancel = directoryRequests;
-      final dialogPickerIcon = find.descendant(
-        of: manager,
-        matching: find.byIcon(Icons.file_upload_outlined),
-      );
-      final pickerFocus = Focus.of(tester.element(dialogPickerIcon));
-      pickerFocus.requestFocus();
-      await tester.pump();
-      final canceled = pendingPicker = Completer<GameFileInput?>();
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      await tester.pump();
-      canceled.complete(null);
-      pendingPicker = null;
-      await tester.pumpAndSettle();
-      expect(pickerFocus.hasPrimaryFocus, isTrue);
-      expect(directoryRequests, beforeCancel);
-      expect(Scrollable.of(tester.element(folder)).position.pixels, rootOffset);
-      await _tap(tester, folder);
-      expect(find.text('灵梦 vs Marisa'), findsOneWidget);
-      expect(find.text(strings.th09ReplayWinner('Marisa')), findsOneWidget);
-      expect(find.text('th9_02.rpy'), findsOneWidget);
-      if (outputPath != null) {
-        await _precacheCatalog(tester, games);
-        await save(
-          tester,
-          boundary,
-          Directory(outputPath),
-          '$name-lobby-replay-metadata',
-        );
-      }
-      Future<void> back() async {
-        if (desktop) {
-          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-        } else {
-          await tester.binding.handlePopRoute();
-        }
-        await tester.pumpAndSettle();
-      }
-
-      await back();
-      expect(manager, findsOneWidget);
-      expect(find.text('th9_02.rpy'), findsNothing);
-      expect(find.widgetWithText(ListTile, '对局'), findsOneWidget);
-      expect(Focus.of(tester.element(folder)).hasFocus, isTrue);
-      expect(
-        Scrollable.of(tester.element(folder)).position.pixels,
-        closeTo(rootOffset, 1),
-      );
-      await back();
-      expect(manager, findsNothing);
-      expect(find.byType(LobbyPage), findsOneWidget);
-      if (desktop) expect(Focus.of(tester.element(icon)).hasFocus, isTrue);
-      expect(tester.takeException(), isNull);
-    }, variant: visualPlatform);
-  }
-
   for (final (viewport, size) in [
     ('mobile-narrow', const Size(320, 640)),
     if (outputPath != null) ...[
@@ -699,27 +467,43 @@ void main() {
     await _tap(tester, find.text('联机'));
     expect(find.byType(LobbyPage), findsOneWidget);
     final works = find.byTooltip('联机作品选单');
-    final tools = ['筛选房间', '创建房间', '输入房间号', '观赏录像', '刷新'].map(find.byTooltip);
-    for (final control in [works, ...tools]) {
-      final bounds = tester.getRect(control);
-      expect(bounds.height, closeTo(bounds.width, 1));
-      expect(bounds.right, lessThanOrEqualTo(320));
+    final refresh = find.byTooltip('刷新');
+    final create = find.byTooltip('创建房间');
+    final code = find.byTooltip('输入房间号');
+    expect(find.byTooltip('观赏录像'), findsNothing);
+    expect(find.text('全部房间'), findsOneWidget);
+    for (final control in [works, refresh, create, code]) {
+      expect(tester.getRect(control).right, lessThanOrEqualTo(320));
     }
+    expect(tester.getSize(refresh).height, closeTo(32, 1));
+    expect(tester.getSize(create).height, closeTo(36, 1));
+    expect(tester.getSize(code).height, closeTo(36, 1));
+    expect(tester.getSize(create).width, greaterThan(44));
+    expect(tester.getSize(code).width, greaterThan(44));
     expect(
-      {...tools, works}.map((control) => tester.getCenter(control).dy).toSet(),
-      hasLength(1),
+      tester.getCenter(refresh).dx,
+      greaterThan(tester.getCenter(find.text('全部房间')).dx),
     );
     expect(
-      tester.getRect(works).left,
-      lessThan(tester.getRect(tools.first).left),
+      tester.getCenter(create).dy,
+      greaterThan(tester.getCenter(refresh).dy),
     );
+    expect(tester.getCenter(code).dx, greaterThan(tester.getCenter(create).dx));
+    expect(tester.getRect(works).bottom, lessThan(tester.getRect(refresh).top));
 
     await _tap(tester, works);
+    final side = find.byType(MultiplayerBookSidebar);
+    final scrollable = find.descendant(
+      of: side,
+      matching: find.byWidgetPredicate(
+        (widget) => widget is Scrollable && widget.axis == Axis.vertical,
+      ),
+    );
     final versus = find.descendant(
-      of: find.byType(MultiplayerBookSidebar),
+      of: side,
       matching: find.byKey(const ValueKey(BookCategory.versus)),
     );
-    await tester.ensureVisible(versus);
+    await tester.scrollUntilVisible(versus, 120, scrollable: scrollable);
     await tester.pumpAndSettle();
     await _tap(
       tester,
@@ -748,7 +532,6 @@ void main() {
     expect(find.text('1 个房间'), findsOneWidget);
     expect(find.byKey(const ValueKey('th06-5601')), findsOneWidget);
 
-    await _tap(tester, find.byTooltip('筛选房间'));
     await _tap(tester, find.text('可观战'));
     expect(find.text('1 个房间'), findsOneWidget);
     expect(find.textContaining('#5601'), findsOneWidget);
@@ -991,11 +774,21 @@ void main() {
         );
       } else {
         await _tap(tester, find.byTooltip('联机作品选单'));
+        final side = find.byType(MultiplayerBookSidebar);
         final header = find.descendant(
-          of: find.byType(MultiplayerBookSidebar),
+          of: side,
           matching: find.byKey(const ValueKey(BookCategory.versus)),
         );
-        await tester.ensureVisible(header);
+        await tester.scrollUntilVisible(
+          header,
+          120,
+          scrollable: find.descendant(
+            of: side,
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Scrollable && widget.axis == Axis.vertical,
+            ),
+          ),
+        );
         await tester.pumpAndSettle();
         await _tap(
           tester,

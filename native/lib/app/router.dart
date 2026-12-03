@@ -195,9 +195,12 @@ GoRouter createLauncherRouter(
                       path: '/lobby',
                       pageBuilder: (context, state) => launcherGamePage(
                         state,
-                        primaryPage(
+                        buildLobbyTab(
                           context,
-                          LobbyPage(
+                          book: d.lobby,
+                          highlights: d.highlights,
+                          shellKey: d.shellKey,
+                          page: LobbyPage(
                             book: d.lobby,
                             directory: d.lobbyDirectory,
                             selection: d.lobbySelection,

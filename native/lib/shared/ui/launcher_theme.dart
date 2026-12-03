@@ -14,27 +14,48 @@ ThemeData launcherTheme({
   required ({String family, List<String> fallback}) fonts,
   required PageTransitionsTheme pageTransitions,
   required double navigationBarHeight,
-}) => ThemeData(
-  useMaterial3: true,
-  colorScheme: launcherColorScheme(brightness),
-  visualDensity: VisualDensity.standard,
-  pageTransitionsTheme: pageTransitions,
-  fontFamily: fonts.family,
-  fontFamilyFallback: fonts.fallback,
-  filledButtonTheme: const FilledButtonThemeData(
-    style: LauncherControl.geometry,
-  ),
-  outlinedButtonTheme: const OutlinedButtonThemeData(
-    style: LauncherControl.geometry,
-  ),
-  textButtonTheme: const TextButtonThemeData(style: LauncherControl.geometry),
-  dialogTheme: const DialogThemeData(shape: LauncherShape.md),
-  expansionTileTheme: ExpansionTileThemeData(
-    expansionAnimationStyle: AnimationStyle(
-      duration: LauncherMotion.unfoldDuration,
-      curve: LauncherMotion.unfoldCurve,
-      reverseCurve: FlippedCurve(LauncherMotion.unfoldCurve),
+}) {
+  final colors = launcherColorScheme(brightness);
+  final press = ButtonStyle(
+    overlayColor: WidgetStateProperty.resolveWith((states) {
+      if (states.contains(WidgetState.pressed)) {
+        return colors.onSurface.withValues(alpha: .10);
+      }
+      if (states.contains(WidgetState.hovered)) {
+        return colors.onSurface.withValues(alpha: .04);
+      }
+      return Colors.transparent;
+    }),
+  );
+  return ThemeData(
+    useMaterial3: true,
+    colorScheme: colors,
+    splashFactory: NoSplash.splashFactory,
+    splashColor: Colors.transparent,
+    highlightColor: colors.onSurface.withValues(alpha: .10),
+    hoverColor: colors.onSurface.withValues(alpha: .04),
+    visualDensity: VisualDensity.standard,
+    pageTransitionsTheme: pageTransitions,
+    fontFamily: fonts.family,
+    fontFamilyFallback: fonts.fallback,
+    filledButtonTheme: FilledButtonThemeData(
+      style: LauncherControl.geometry.merge(press),
     ),
-  ),
-  navigationBarTheme: NavigationBarThemeData(height: navigationBarHeight),
-);
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: LauncherControl.geometry.merge(press),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: LauncherControl.geometry.merge(press),
+    ),
+    iconButtonTheme: IconButtonThemeData(style: press),
+    dialogTheme: const DialogThemeData(shape: LauncherShape.md),
+    expansionTileTheme: ExpansionTileThemeData(
+      expansionAnimationStyle: AnimationStyle(
+        duration: LauncherMotion.unfoldDuration,
+        curve: LauncherMotion.unfoldCurve,
+        reverseCurve: FlippedCurve(LauncherMotion.unfoldCurve),
+      ),
+    ),
+    navigationBarTheme: NavigationBarThemeData(height: navigationBarHeight),
+  );
+}
