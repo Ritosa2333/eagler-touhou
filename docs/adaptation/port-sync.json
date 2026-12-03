@@ -3579,7 +3579,7 @@
             "web/cpp/game/StageBattle.hpp",
             "tests/combat/player_shot_birth_order_test.cpp"
           ],
-          "base": "305ec295b44b7a83e1e5dacc0b46ac1433fb097d",
+          "base": "0ed013b1726d9913b507026eda70cdec3ec282de",
           "history": [
             {
               "base": "c1a7732af3fc62083b7a2fff6d04d3e70d671704",
@@ -3591,6 +3591,18 @@
                 "ports/th13-mp/web/cpp/game/StageBattle.hpp"
               ],
               "note": "按席位同步原版子弹池顺序，子弹池顺序进入多人确认帧摘要和回滚快照。"
+            },
+            {
+              "kind": "manual",
+              "base": "305ec295b44b7a83e1e5dacc0b46ac1433fb097d",
+              "source": "0ed013b1726d9913b507026eda70cdec3ec282de",
+              "targetHead": "0ed013b1726d9913b507026eda70cdec3ec282de",
+              "paths": [
+                "ports/th13-mp/tests/combat/player_shot_birth_order_test.cpp",
+                "ports/th13-mp/web/cpp/game/StageBattle.cpp",
+                "ports/th13-mp/web/cpp/game/StageBattle.hpp"
+              ],
+              "note": "同步普通版弹池顺序写入，保留伤害注册归属、槽号与各席位确定性。"
             }
           ]
         },
