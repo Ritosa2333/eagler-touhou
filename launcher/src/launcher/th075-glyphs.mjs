@@ -1,3 +1,4 @@
+import {sha256Hex} from '../../package/package-integrity.mjs';
 const deviceFonts = '"MS Gothic", "Hiragino Kaku Gothic ProN", "Noto Sans CJK JP", sans-serif';
 
 export async function createTh075GlyphBank(signal, loadFont) {
@@ -5,11 +6,22 @@ export async function createTh075GlyphBank(signal, loadFont) {
     signal?.throwIfAborted();
     const blob = await loadFont(name);
     if (!blob) continue;
+    let cache, key;
+    try {
+      key = new URL('/__eagler/th075-glyphs/' + await sha256Hex(blob), location.href).href;
+      cache = await globalThis.caches?.open('eagler-touhou-th075-glyphs-v1');
+      const ready = await cache?.match(key);
+      if (ready?.ok) {signal?.throwIfAborted();return ready.blob();}
+    } catch {signal?.throwIfAborted();}
     const face = new FontFace('Th075Import-' + crypto.randomUUID(), await blob.arrayBuffer());
     try {await face.load();} catch {signal?.throwIfAborted(); continue;}
     signal?.throwIfAborted();
     document.fonts.add(face);
-    try {return await renderGlyphBank('"' + face.family + '", ' + deviceFonts, signal);}
+    try {
+      const bank = await renderGlyphBank('"' + face.family + '", ' + deviceFonts, signal);
+      if (cache && key) {try {await cache.put(key,new Response(bank));} catch {}}
+      return bank;
+    }
     finally {document.fonts.delete(face);}
   }
   return renderGlyphBank(deviceFonts, signal);

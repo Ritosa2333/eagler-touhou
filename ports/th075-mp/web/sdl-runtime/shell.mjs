@@ -2,7 +2,7 @@ import createModule from './th075.mjs';
 import {createBrowserKeyboard} from './directory-keyboard.mjs';
 import {scanCodes} from './keyboard.mjs';
 import {attachDisplay} from './display.mjs';
-import {gameplayIdentity,parseContentBundle} from './content-bundle.mjs';
+import {gameplayIdentity,openContentBundle} from './content-bundle.mjs';
 import {createSaveSync} from './save-sync.mjs';
 
 const game='th075',protocol='eagler-touhou/1',query=new URLSearchParams(location.search);
@@ -172,10 +172,14 @@ async function command(m){if(dispatchInput(m))return {};switch(m.command){
   case 'prepare-room':
     if(!build.multiplayer||launched)throw Error('Invalid room preview owner');
     if(!roomPreview){
-      if(!await call('initialize',['number'],[options.renderScale===1?1:2])||!await call('room_preview',['number'],[1]))throw Error(error());
+      if(!await call('initialize',['number'],[options.renderScale===1?1:2]))throw Error(error());
+      // The shared room publishes readiness before the signaling run starts.
+      // Warm only the native selection atlases here, so a cold on-demand peer
+      // cannot join that run after its already-imported opponent's deadline.
+      if(!await call('mp_prepare_selection',['number','number'],[0,1])||!await call('room_preview',['number'],[1]))throw Error(error());
       roomPreview=true;$('#loading').textContent='';core._th075_loop_pause(0);loop();
     }
-    {const deadline=performance.now()+60000;while(core._th075_scene()!==2){if(stopping||performance.now()>deadline)throw Error('Native title preview timeout');await new Promise(requestAnimationFrame);}}return {presented:true};
+    {const deadline=performance.now()+60000;while(core._th075_scene()!==2||busy){if(stopping||performance.now()>deadline)throw Error('Native title preview timeout');await new Promise(requestAnimationFrame);}}return {presented:true};
   case 'launch':
     if(launched)return {};
     if(build.multiplayer&&options.netplayMode!=='lan'&&!options.replayViewer)throw Error('Launch TH075 multiplayer from its shared room');
@@ -249,10 +253,10 @@ const initialized=(async()=>{
     }));
   }else{
     if(query.get('managedData')!=='1'||typeof parent.__eaglerPrepareManagedRuntimeDataV1!=='function')throw Error('Launch TH075 through eagler-touhou');
-    const {buffer}=await parent.__eaglerPrepareManagedRuntimeDataV1({game,generation:query.get('gameGeneration'),epoch});
-    bundle=parseContentBundle(buffer);
+    const {buffer,blob}=await parent.__eaglerPrepareManagedRuntimeDataV1({game,generation:query.get('gameGeneration'),epoch,preferBlob:true});
+    bundle=await openContentBundle(blob??buffer);
   }
-  core=await createModule({canvas,th075OnDemandAssets:!!splitIndex,resourceFiles:new Set(bundle.paths.map(path=>path.slice(1))),
+  core=await createModule({canvas,th075OnDemandAssets:true,eaglerProgressiveMusic:!splitIndex,resourceFiles:new Set(bundle.paths.map(path=>path.slice(1))),
     async readAsset(path){
       if(!splitIndex&&path.startsWith('/music/')&&path.endsWith('.ogg')){
         try{return core.FS.readFile(path).buffer;}catch{throw Error('Music must be installed through Package Store');}

@@ -1,4 +1,5 @@
 import {sha256Hex} from '../../package/package-integrity.mjs';
+import {gameplayIdentityFromEntries, storyResource} from '../../../common/formats/th075-content.mjs';
 export const TH075_CONTENT_SCHEMA = 'eagler-touhou/th075-content/1';
 
 export function th075Directory(bytes, archiveSize) {
@@ -62,7 +63,7 @@ export async function th075MusicTracks(blob) {
   return tracks;
 }
 
-export async function th075Data(base, patch, font, signal, onProgress) {
+export async function th075Data(base, patch, font, signal, onProgress, compressResource) {
   const files = [], payloads = [];
   let offset = 0;
   async function add(path, blob) {
@@ -79,15 +80,20 @@ export async function th075Data(base, patch, font, signal, onProgress) {
   await add('/music/catalog.bin', new Blob(cues.flatMap(([id, start, end]) => [id,start,end,Number(start > 0)].map(word))));
   const total = editions.reduce((sum, [, , index]) => sum + index.size, 0);
   let completed = 0;
+  const identities = [];
   for (const [edition, archive, index] of editions) {
     for (const [name, {offset: start, size}] of index) {
       signal?.throwIfAborted();
-      const stream = archive.slice(start, start + size).stream().pipeThrough(new CompressionStream('deflate'), {signal});
-      const compressed = await new Response(stream).blob();
-      await add('/resources/' + edition + '/' + name + '.z', new Blob([word(size), compressed]));
+      const input = archive.slice(start, start + size), path = '/resources/' + edition + '/' + name + '.z';
+      const result = compressResource ? await compressResource(input, signal) : {
+        blob: await new Response(input.stream().pipeThrough(new CompressionStream('deflate'), {signal})).blob(),
+        sha256: await sha256Hex(input),
+      };
+      await add(path, new Blob([word(size), result.blob]));
+      if (!storyResource(path)) identities.push([path,result.sha256]);
       onProgress?.({completed: ++completed, total});
     }
   }
-  const table = new Blob([JSON.stringify({schema: TH075_CONTENT_SCHEMA, files})]);
+  const table = new Blob([JSON.stringify({schema: TH075_CONTENT_SCHEMA, files, gameplayIdentity:await gameplayIdentityFromEntries(identities)})]);
   return new Blob(['E75DATA1', word(table.size), table, ...payloads]);
 }

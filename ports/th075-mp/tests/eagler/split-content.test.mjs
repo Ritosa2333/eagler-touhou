@@ -13,13 +13,24 @@ import {openSplitContent} from '../../portable/split-content.mjs';
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 
+test('TH075 rejects an index without gameplay identity before fetching resources', async () => {
+  const index = JSON.stringify({schema:'eagler-touhou/th075-multiplayer-assets/1',files:[
+    {path:'/fonts/original-glyphs.bin',bytes:4,sha256:hash('font')},
+  ]});
+  const requests=[];
+  await assert.rejects(openSplitContent('https://example.test/'+hash(index)+'.json',hash(index),async url=>{
+    requests.push(String(url));return new Response(index);
+  }),/gameplay identity/i);
+  assert.equal(requests.length,1);
+});
+
 test('TH075 verifies redirected download blobs and rejects redirected indexes', async t => {
   const font = '/fonts/original-glyphs.bin';
   const catalog = '/music/catalog.bin';
   const payload = Buffer.from('font');
   const files = [{path: font, bytes: payload.length, sha256: hash(payload)},
     {path: catalog, bytes: 1, sha256: hash('x')}];
-  const index = JSON.stringify({schema: 'eagler-touhou/th075-multiplayer-assets/1', files});
+  const index = JSON.stringify({schema: 'eagler-touhou/th075-multiplayer-assets/1', gameplayIdentity:'eagler-touhou/th075-netplay/1:'+hash('fixture'), files});
   const indexHash = hash(index), indexPath = '/' + indexHash + '.json';
   let corrupt = false, redirectIndex = false;
   async function serve(handler) {
@@ -106,7 +117,7 @@ test('TH075 multiplayer downloads only resources requested by the Runtime', asyn
     assert(!requests.includes(assetName('/music/00b.ogg')));
     await assert.rejects(content.read(story), /not declared/);
     corrupt = true;
-    await assert.rejects(content.read(reimu), /Corrupt/);
+    await assert.rejects(content.read(reimu), /Corrupt|Truncated/);
     corrupt = false;
     assert.deepEqual(Buffer.from(await content.read(reimu)), contents(reimu));
   } finally {

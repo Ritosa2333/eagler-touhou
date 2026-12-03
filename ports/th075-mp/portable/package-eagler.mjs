@@ -3,7 +3,7 @@ import {resolve} from 'node:path';
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 const multiplayer=process.argv.includes('--multiplayer');
-const root=resolve(import.meta.dirname,'..'),runtime=resolve(root,'web/sdl-runtime'),built=resolve(root,multiplayer?'web/artifacts/sdl3-multiplayer':'web/artifacts/sdl3');
+const root=resolve(import.meta.dirname,'..'),runtime=resolve(root,'web/sdl-runtime'),built=process.env.EAGLER_RUNTIME_BUILD_DIR?resolve(process.env.EAGLER_RUNTIME_BUILD_DIR):resolve(root,multiplayer?'web/artifacts/sdl3-multiplayer':'web/artifacts/sdl3');
 const out=process.env.EAGLER_RUNTIME_OUTPUT?resolve(process.env.EAGLER_RUNTIME_OUTPUT):resolve(root,multiplayer?'build-eagler-multiplayer':'build-eagler');
 const common=resolve(process.env.EAGLER_COMMON_ROOT||resolve(root,'../../common'));
 const hash=b=>createHash('sha256').update(b).digest('hex'),build=JSON.parse(readFileSync(resolve(built,'build.json'),'utf8'));
@@ -20,7 +20,7 @@ put('runtime-crash-reporter.js',readFileSync(resolve(common,'browser/runtime-cra
 put('th075.html',readFileSync(resolve(runtime,'managed.html'),'utf8').replace('<head>','<head><script src="runtime-crash-reporter.js"></script><meta name="eagler-data-provider" content="retail-memory">').replace('src="managed.mjs"','src="shell.mjs"'));
 put('shell.mjs',readFileSync(resolve(runtime,'shell.mjs'),'utf8').replace("/*TH075_EAGLER_BUILD*/{version:'development',completeGame:false}",JSON.stringify({version,completeGame:true,multiplayer,builtAt:build.builtAt,wasmSha256:build.sha256})));
 for(const name of ['managed.css','keyboard.mjs','directory-keyboard.mjs','display.mjs','save-sync.mjs'])put(name,readFileSync(resolve(runtime,name)));
-put('content-bundle.mjs',readFileSync(resolve(root,'portable/content-bundle.mjs')));
+put('content-bundle.mjs',readFileSync(resolve(root,'../../common/formats/th075-content.mjs')));
 put('split-content.mjs',readFileSync(resolve(root,'portable/split-content.mjs')));
 if(multiplayer){put('multiplayer.mjs',readFileSync(resolve(runtime,'multiplayer.mjs')));put('adonis-calibration.mjs',readFileSync(resolve(common,'browser/adonis-calibration.mjs')));}
 put('th075.mjs',readFileSync(resolve(built,'th075.mjs')));put('th075.wasm',wasm);

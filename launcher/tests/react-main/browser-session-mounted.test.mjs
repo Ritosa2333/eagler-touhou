@@ -4597,6 +4597,29 @@ test('actual BrowserLauncher: room loading renders authenticated Runtime byte pr
  assert.equal(node('#transferAmount').textContent,'1.0 / 2.0 MiB');
 });
 
+for(const choice of ['normal','lazy'])test(`th075 installation starts with parallel resource mode choices (${choice})`,async()=>{
+ const host=developmentAcquisitionHost(['th075']);host.shared.netplayRelay='wss://relay.invalid/socket';
+ host.games.th075.th075MultiplayerAssets={path:'assets/th075mp/'+'a'.repeat(64)+'.json',sha256:'a'.repeat(64)};
+ const f=await mountBrowser({initial:'/en.html?game=th075mp&mpRoom=1234',host,socketBoundary:true,nativeRoomPreview:true});
+ const session=api.getTestSession();
+ await until(()=>env.document.querySelector('[data-install-action="lazy"]'),'mode choice before installation');
+ assert.ok(node('[data-install-action="normal"]'));
+ assert.equal(env.document.querySelector('.install-resource-required'),null);
+ if(choice==='normal'){
+  await click('[data-install-action="normal"]');
+  assert.ok(node('.install-resource-required'));assert.ok(node('[data-install-action="import"]'));
+  assert.equal(env.document.querySelector('[data-install-action="lazy"]'),null);
+  await click('button[aria-label="Installation mode"]');
+  await until(()=>env.document.querySelector('[data-install-action="lazy"]'),'return to mode choice');
+ }else{
+  await click('[data-install-action="lazy"]');
+  await until(()=>session.room.service.getSnapshot().preparation?.status==='ready','on-demand native menu',15_000);
+  assert.equal(session.acquisition.getResourceMode('th075mp'),'lazy');
+  assert.equal((await session.acquisition.readCurrent('th075')).generation,null);
+  assert.equal(session.getRuntime().getSnapshot().roomPreview,true);
+ }
+});
+
 for(const game of multiplayerGames)test(`${game} prepared room title stays visible when entering fullscreen before a match starts`,async()=>{
  const host=developmentAcquisitionHost([game]);host.shared.netplayRelay='wss://relay.invalid/socket';host.shared.testBuild=PRODUCT_GAMES[game].testOnly===true;
  const f=await mountBrowser({initial:'/?game='+game+'mp&mpRoom=1234',host,socketBoundary:true,nativeRoomPreview:true,seedPackages:[game]}),session=api.getTestSession();

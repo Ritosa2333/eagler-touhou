@@ -1,7 +1,7 @@
 import {printingRuntimeInputs, printRuntimeInputs, headerInputs} from '../../../../tools/build/runtime-inputs.mjs';
 // Named C++ game application using the same shared SDL3/WebGL2 renderer.
 import {spawn,execFileSync} from 'node:child_process';import {readFileSync,readdirSync,mkdirSync,existsSync,writeFileSync} from 'node:fs';import {resolve,relative} from 'node:path';import {fileURLToPath} from 'node:url';import {createHash} from 'node:crypto';
-const root=fileURLToPath(new URL('../',import.meta.url)),workspace=resolve(root,'..'),sdk=resolve(process.env.TH075_EMSDK||process.env.EMSDK||resolve(workspace,'../../toolchains/emsdk')),out=resolve(root,process.argv.includes('--multiplayer')?'artifacts/sdl3-multiplayer':'artifacts/sdl3'),objects=resolve(out,'objects');if(!printingRuntimeInputs)mkdirSync(objects,{recursive:true});
+const root=fileURLToPath(new URL('../',import.meta.url)),workspace=resolve(root,'..'),sdk=resolve(process.env.TH075_EMSDK||process.env.EMSDK||resolve(workspace,'../../toolchains/emsdk')),out=process.env.EAGLER_RUNTIME_BUILD_DIR?resolve(process.env.EAGLER_RUNTIME_BUILD_DIR):resolve(root,process.argv.includes('--multiplayer')?'artifacts/sdl3-multiplayer':'artifacts/sdl3'),objects=resolve(out,'objects');if(!printingRuntimeInputs)mkdirSync(objects,{recursive:true});
 const release=process.argv.includes('--release'),eagler=process.argv.includes('--eagler'),testHarness=process.argv.includes('--test-harness');
 const acceptancePath=resolve(root,"reference/release-acceptance.json"),acceptance=existsSync(acceptancePath)?JSON.parse(readFileSync(acceptancePath,"utf8")):null;
 if(release&&!acceptance?.completeGame)throw Error("Complete native/browser acceptance before building the production release.");

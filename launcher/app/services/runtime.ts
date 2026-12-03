@@ -571,7 +571,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     try {
       if (packageRequested) return await provideTh128ManagedPackage({generation, epoch: token.id, checkCurrent: checkPackageOwner,
         readData: deps.readData, readResource: deps.readResource, cloudLanguage: th128Languages.get(token)});
-      const result = await deps.readData(generation, {preferBlob: token.game === 'th14' && request.preferBlob === true});
+      const result = await deps.readData(generation, {preferBlob: (token.game === 'th14' || token.game === 'th075') && request.preferBlob === true});
       const after = runtimeIdentity(token);
       if (after.runtime !== before.runtime || after.document !== before.document) throw new RuntimeSessionSupersededError();
       return result;
@@ -861,8 +861,9 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     const generation = structuredClone(input), ids = [...new Set(fileIds)];
     const guard = () => {
       assertCurrent(token); runtimeIdentity(token);
-      if (preparedPlan !== original || original.configure.music !== 'ogg' || closing || fileClosing || fileSession || !snapshot.launched ||
-          !['running', 'launching'].includes(snapshot.phase)) throw new RuntimeSessionSupersededError();
+      if (preparedPlan?.generation !== loadedGeneration || preparedPlan.configure.music !== 'ogg' || closing || fileClosing || fileSession ||
+          !(snapshot.launched && ['running', 'launching'].includes(snapshot.phase) ||
+            snapshot.roomPreview && ['prepared', 'configuring', 'launching'].includes(snapshot.phase))) throw new RuntimeSessionSupersededError();
     };
     try {
       guard();

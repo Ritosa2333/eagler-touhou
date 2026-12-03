@@ -377,7 +377,7 @@ export const PRODUCT_GAMES = Object.freeze({
         }),
         touchFire: Object.freeze({mode:"held-key",labelKey:"touch.actionHold",key:Object.freeze({code:"KeyZ",key:"z",keyCode:90})}),
         musicCapabilities: Object.freeze({midi:false}),
-        musicRuntime: Object.freeze({localOggConfigureMode:"runtime-selection",requiresCompleteOgg:true}),
+        musicRuntime: Object.freeze({localOggConfigureMode:"runtime-selection",requiresCompleteOgg:true,progressiveMultiplayer:true,startupTracks:Object.freeze(['sys00_op.ogg','00a.ogg'])}),
         support: Object.freeze({highRefreshRate:false,sourceRepository:"https://github.com/Goan114/th075"}),
         runtimeFileLayout: "directory", requiredShared: Object.freeze([]),
         runtimeAssets: Object.freeze(["th075.html","manifest.json","shell.mjs","managed.css","keyboard.mjs","directory-keyboard.mjs","display.mjs","content-bundle.mjs","save-sync.mjs","th075.mjs","th075.wasm"]),
@@ -388,6 +388,7 @@ export const PRODUCT_GAMES = Object.freeze({
         multiplayerRuntime: "./runtime/th075/multiplayer/th075.html",
         multiplayer: Object.freeze({
             titleKey:"game.title.th075mp", gameplay:"versus",
+            resourcePreparation:Object.freeze({modes:Object.freeze(['lazy','normal']),manifest:'th075MultiplayerAssets'}),
             inputTiming:Object.freeze({rollbackLimit:8,sendPredictionLimit:8,measuredStartup:true,manualDelayLimit:9}),
             playerCounts:Object.freeze([2]), difficulties:TH09_MULTIPLAYER_DIFFICULTIES,
             loadouts:TH075_MULTIPLAYER_LOADOUTS, peerTransportGlobal:"__th075PeerTransport",

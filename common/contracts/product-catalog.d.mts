@@ -313,7 +313,7 @@ export declare const PRODUCT_GAMES: Readonly<{
         }>;
         touchFire: Readonly<{mode:"held-key";labelKey:"touch.actionHold";key:Readonly<{code:"KeyZ";key:"z";keyCode:90}>}>;
         musicCapabilities: Readonly<{midi:false}>;
-        musicRuntime: Readonly<{localOggConfigureMode:"runtime-selection";requiresCompleteOgg:true}>;
+        musicRuntime: Readonly<{localOggConfigureMode:"runtime-selection";requiresCompleteOgg:true;progressiveMultiplayer:true;startupTracks:readonly ['sys00_op.ogg','00a.ogg']}>;
         support: Readonly<{highRefreshRate:false;sourceRepository:"https://github.com/Goan114/th075"}>;
         runtimeFileLayout: "directory"; requiredShared: readonly string[]; runtimeAssets: readonly string[]; dataProvider: "retail-memory";
         package: Readonly<{dataFileId:"game-data";dataTarget:"/th075.data";maxImportBytes:number;musicSourceDirectories:Readonly<{ogg:"music"}>;musicMounts:Readonly<{ogg:"/music"}>}>;
@@ -1150,6 +1150,7 @@ export interface MultiplayerInputTimingConfig {
     manualDelayLimit?: number;
 }
 export interface MultiplayerProductConfig {
+    resourcePreparation?: Readonly<{modes: readonly ('lazy' | 'normal')[]; manifest: 'th075MultiplayerAssets'}>;
     challengeMode?: boolean;
     challengeKeepBullets?: boolean;
     relaySourceEnvelope?: boolean;

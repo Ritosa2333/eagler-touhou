@@ -169,7 +169,7 @@ export async function replaceTh128RetailLanguage(current, edition) {
   return {...current, files, components: {...current.components, language}, revision: await retailRevision(files)};
 }
 
-export async function createRetailPackage({game, expected, inputs, fontTargets = [], optionalFontTargets = [], loadFont, loadTh128Language, languageAtLaunch = false, encodeOgg, onTrack, onPackage, onDataProgress, signal}) {
+export async function createRetailPackage({game, expected, inputs, fontTargets = [], optionalFontTargets = [], loadFont, loadTh128Language, languageAtLaunch = false, encodeOgg, compressResource, onTrack, onPackage, onDataProgress, signal}) {
   const required = retailRequiredFiles(game);
   if (!required.length) throw Error('Original file conversion is unavailable for this game');
   const flat = flatSlots[game] ? await flatLayout(game) : null;
@@ -226,7 +226,7 @@ export async function createRetailPackage({game, expected, inputs, fontTargets =
     const {createTh075GlyphBank} = await import('./th075-glyphs.mjs');
     const glyphBank = signal => createTh075GlyphBank(signal, async name =>
       await read(name, 64 * MiB) ?? await loadFont?.('/' + name));
-    th075 = await th075Data(archive, archives.get('th075b.dat'), glyphBank, signal, onDataProgress);
+    th075 = await th075Data(archive, archives.get('th075b.dat'), glyphBank, signal, onDataProgress, compressResource);
     const soundtrack = await read('th075bgm.dat', limits['th075bgm.dat']);
     if (soundtrack) tracks075 = await th075MusicTracks(soundtrack);
   }

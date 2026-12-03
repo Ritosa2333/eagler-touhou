@@ -41,6 +41,12 @@ const shared = paths.filter(path => sourcePath(path) && (
 const contractChanged = previousCatalog.HOST_PROTOCOL !== nextCatalog.HOST_PROTOCOL ||
   !isDeepStrictEqual(previousCatalog.PRODUCT_FEATURE_POLICY, nextCatalog.PRODUCT_FEATURE_POLICY);
 const buildDefaultsChanged = !isDeepStrictEqual(previousConfig.defaults, nextConfig.defaults);
+const formatInputs = entry => Object.values(entry?.variants ?? {}).flatMap(variant =>
+  ({...entry.sourceBuild, ...variant.sourceBuild}).commonInputs ?? []).map(path => `common/${path}`);
+const declaredFormats = new Set([...Object.values(previousConfig.games), ...Object.values(nextConfig.games)].flatMap(formatInputs));
+for (const path of shared.filter(path => path.startsWith("common/formats/"))) {
+  if (!declaredFormats.has(path)) throw new Error(`Shared format must declare its Runtime consumers: ${path}`);
+}
 const languageBuilderChanged = paths.some(path => (
   path === "launcher/scripts/prepare-th06-language-pack.mjs" ||
   path === "launcher/scripts/subset-font.py" ||
@@ -66,11 +72,15 @@ function isPublishedRuntime(entry) {
 }
 function resourcePolicy(product) {
   if (!product) return null;
-  const {testOnly, buildOptIn, scoreLoadouts, musicRuntime, ...policy} = product;
+  const {testOnly, buildOptIn, scoreLoadouts, musicRuntime, multiplayer, ...policy} = product;
   if (musicRuntime) {
     // These options control startup readiness for the same installed tracks.
-    const {requiresCompleteOgg, startupTracks, ...musicPolicy} = musicRuntime;
+    const {requiresCompleteOgg, startupTracks, progressiveMultiplayer, ...musicPolicy} = musicRuntime;
     if (Object.keys(musicPolicy).length) policy.musicRuntime = musicPolicy;
+  }
+  if (multiplayer) {
+    const {resourcePreparation, ...multiplayerPolicy} = multiplayer;
+    if (Object.keys(multiplayerPolicy).length) policy.multiplayer = multiplayerPolicy;
   }
   return policy;
 }
@@ -131,9 +141,10 @@ for (const [game, product] of Object.entries(nextCatalog.PRODUCT_GAMES)) {
     path.startsWith(`launcher/scripts/assemble-${game}-`));
   const contentChanged = paths.some(path => path === `launcher/lib/${game}-content-layout.mjs` ||
     path.startsWith(`launcher/scripts/prepare-${game}-`) && path !== `launcher/scripts/prepare-${game}-runtime.mjs`);
-  const sharedRebuild = shared.some(path => !importGame || ![
+  const consumedFormats = new Set([...formatInputs(previous), ...formatInputs(next)]);
+  const sharedRebuild = shared.some(path => (!path.startsWith("common/formats/") || consumedFormats.has(path)) && (!importGame || ![
     "launcher/lib/runtime-release.mjs", "launcher/scripts/package-runtime-release.mjs",
-  ].includes(path));
+  ].includes(path)));
   const reporterChanged = crashReporterGames.has(game) && paths.includes(crashReporter);
   const nativeInputsChanged = ownerMoved || gameConfigChanged || contractChanged || buildDefaultsChanged || sharedRebuild || runtimeAssemblyChanged;
   const rebuild = ownerChanges.length > 0 || nativeInputsChanged || reporterChanged;

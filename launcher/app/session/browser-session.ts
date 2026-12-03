@@ -360,7 +360,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
       setTimer: callback => window.setTimeout(callback, 0), clearTimer: id => window.clearTimeout(id)},
   });
   const preparationNetwork = createPreparationNetwork({foreground: network, baseUrl, translate: t});
-  const acquisition = createPackageAcquisition({metadata, baseUrl, getGameLanguage: game => capturedSettings(game).language, getGameVersion: selectedVersion, translate: t, fetchImpl: fetchResource, network: preparationNetwork,
+  const acquisition = createPackageAcquisition({metadata, baseUrl, storage, getGameLanguage: game => capturedSettings(game).language, getGameVersion: selectedVersion, translate: t, fetchImpl: fetchResource, network: preparationNetwork,
     testBuild,
     onOriginalMusicFailure: (game, reason) => feedback.toast(`${game} | ${t('transfer.localOggPartialFailed', {reason})}`),
     requestPersistence: async () => {try {await window.navigator.storage?.persist?.();} catch {}}});
@@ -1475,6 +1475,9 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
           if (owner.getSnapshot().roomPreviewSupported)
             await waitWithAbort(owner.prepareRoomPreview(epoch), context.signal);
           if (!context.isCurrent()) return;
+          const prepared = roomPreload;
+          if (owner.getSnapshot().roomPreview && prepared?.epoch === epoch)
+            void prepared.prepared.startBackground().catch(reportError);
           const updateReady = await waitWithAbort(owner.checkPreparedCodeUpdate(epoch), context.signal);
           if (!context.isCurrent()) return;
           if (updateReady) feedback.toast(t('update.readyMessage'), 6000);
@@ -1512,6 +1515,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
           optionalAbort?.abort();
         }
         let decisionId: number | undefined;
+        let preparingResources = true;
         const cancelDecision = () => {if (decisionId !== undefined && decisions.getSnapshot()?.requestId === decisionId) decisions.resolve('cancel');};
         context.signal.addEventListener('abort', cancelDecision, {once: true});
         try {
@@ -1533,6 +1537,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
               return choice.finally(() => {decisionId = undefined;});
             },
             onProgress(value) {if (!context.isCurrent()) return; operation.input.onProgress?.(value);
+              if (!preparingResources) return;
               const loaded = value.loaded ?? value.completed, total = value.totalBytes ?? value.total;
               report({status: 'preparing', stage: value.stage === 'package' ? 'package' : 'runtime',
                 percent: total && loaded != null ? Math.max(0, Math.min(100, loaded / total * 100)) : null,
@@ -1541,6 +1546,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
           }), context.signal);
           if (!context.isCurrent()) return;
           roomPreload = {product: context.product, epoch: prepared.runtimeSnapshot.epoch!, prepared};
+          preparingResources = false;
           if (skipOptional) roomMusicConsentEpoch = roomPreload.epoch;
           await presentPreview(prepared.runtimeSnapshot.epoch!);
           return agreement;

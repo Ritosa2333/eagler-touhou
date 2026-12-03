@@ -484,6 +484,16 @@
               "note": "音效预解码、WebSfx 输出、暂停销毁与头文件编译输入已对应迁入并完成两版编译。MP 网络与音频补缓冲块数保持各自策略。th075 使用目录同步记录，当前投影工具未提供该作导入锚点。"
             }
           ]
+        },
+        "resource-content": {
+          "paths": [
+            "portable/content-bundle.mjs",
+            "portable/package-eagler.mjs",
+            "web/scripts/build-sdl.mjs",
+            "web/sdl-runtime/shell.mjs"
+          ],
+          "base": "75c3ba5775b7307ad8855738118d79149ca90665",
+          "history": []
         }
       }
     },

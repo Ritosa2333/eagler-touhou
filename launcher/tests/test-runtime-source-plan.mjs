@@ -21,7 +21,7 @@ test("release planning separates publication changes from game compilation", asy
   try {
     git("init", "-q");
     await put("launcher/config/runtime-builds.json", JSON.stringify({defaults: {}, games: {
-      th08: {workspaceRepository: "port", variants: {normal: {}}},
+      th08: {workspaceRepository: "port", sourceBuild: {commonInputs: ['formats/fixture.mjs']}, variants: {normal: {}}},
       th10: {workspaceRepository: "alignment", variants: {normal: {}}},
     }}));
     await put("launcher/config/workspace.json", JSON.stringify({repositories: {port: "ports/th08", alignment: "ports/th10"}}));
@@ -36,6 +36,7 @@ test("release planning separates publication changes from game compilation", asy
     await putProduct();
     await put("launcher/lib/runtime-generations.mjs", "// publication before");
     await put("ports/th08/runtime.cpp", "// game before");
+    await put("common/formats/fixture.mjs", "// codec before");
     await mkdir(resolve(root, "launcher/scripts"), {recursive: true});
     const script = resolve(root, "launcher/scripts/plan-runtime-updates.mjs");
     await copyFile(new URL("../scripts/plan-runtime-updates.mjs", import.meta.url), script);
@@ -53,10 +54,17 @@ test("release planning separates publication changes from game compilation", asy
       encoding: "utf8", env: {...process.env, LAUNCHER_RUNTIME_ALIGNMENT: alignment}, stdio: ['ignore', 'pipe', 'pipe'],
     }));
     assert.deepEqual(plan(publication).updates, []);
+    await put("common/formats/fixture.mjs", "// codec after");
+    assert.deepEqual(plan(commit()).updates.map(({game, rebuild, resources}) => ({game, rebuild, resources})),
+      [{game: 'th08', rebuild: true, resources: false}], 'a shared format rebuilds only its declared consumers');
+    await put("common/formats/fixture.mjs", "// codec before");
+    commit();
     assert.deepEqual(plan(publication, 'th10').updates.map(({game, rebuild, resources, recipe}) =>
       ({game, rebuild, resources, recipe})), [{game: 'th10', rebuild: true, resources: false, recipe: 'published-copy'}]);
     delete product.musicRuntime.requiresCompleteOgg;
     product.musicRuntime.startupTracks = ['title.ogg', 'stage1.ogg'];
+    product.musicRuntime.progressiveMultiplayer = true;
+    product.multiplayer = {resourcePreparation: {modes: ['lazy', 'normal'], manifest: 'th075MultiplayerAssets'}};
     await putProduct();
     assert.deepEqual(plan(commit()).updates, [], 'waiting for existing opening tracks does not republish resource files');
     product.package.musicMounts.ogg = '/bgm';

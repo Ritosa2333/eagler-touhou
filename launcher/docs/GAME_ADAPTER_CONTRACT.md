@@ -23,6 +23,12 @@
 
 多音源作品通过 `musicRuntime.sources` 声明可选来源。启动器同时在偏好恢复、资源准备与 `configure.options.musicSource` 中使用该声明；当前 th05 的原版与幺乐团专辑都通过 OGG 资源路径加载。其他作品不接受未声明的专辑选项。
 
+多人资源准备方式由 `multiplayer.resourcePreparation` 声明 `modes` 与站点清单入口。支持 `lazy` 和 `normal` 时，共用安装方式窗口并列展示“按需下载（推荐）”和“正常安装”；前者直接准备场景，后者进入现有资源安装窗口。仅支持 `lazy` 时直接准备，不显示安装窗口。站点未发布按需索引或原版资源只允许导入时，不提供按需入口。此声明只影响多人入口。
+
+正常安装与导入共用 Package Store。可同时支持两种方式的产品以有效的本地导入包为先，不因公开包的发布代数不同而强制更新。玩法兼容性由内容身份核对，不能将独立生成的导入代数当成服务器旧版本。
+
+`musicRuntime.progressiveMultiplayer` 允许多人入口使用共用 OGG 起播门槛，`startupTracks` 声明必须优先准备的曲目。房间原生标题呈现后即可继续后台准备音乐，开局沿用同一资源会话。后续曲目缺失时的处理由 Runtime 实现，不能通过等待整套音乐掩盖未支持的渐进加载。
+
 th05 的练习菜单由原生程序维护，声明 `thpracRuntime.session: "native"`，通过 `configure.options.thpracEnabled` 启用。它不使用 `integrations/thprac.mjs` 的 Windows 作品参数会话；两者的支持范围分别核对。
 
 ## Runtime 消息
