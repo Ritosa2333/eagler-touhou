@@ -9,6 +9,8 @@ const game='th075',protocol='eagler-touhou/1',query=new URLSearchParams(location
 const epoch=Number(query.get('runtimeEpoch')),validEpoch=Number.isSafeInteger(epoch)&&epoch>0;
 const canvas=document.querySelector('canvas'),$=s=>document.querySelector(s);
 const build=/*TH075_EAGLER_BUILD*/{version:'development',completeGame:false};
+const crashReporter=globalThis.__eaglerCrashReporterV1;
+crashReporter?.identify(build);
 let net,replayPrompt,showReplaySavePrompt,replayBaseline=new Set();
 let core,bundle,launched=false,stopping=false,busy=false,loopId=0,options={},music='none',commands=Promise.resolve(),roomPreview=false;
 const splitIndex=query.get('th075Assets'),splitHash=query.get('th075AssetsHash');
@@ -35,26 +37,17 @@ function clearKeyboard(){keyboard.clear();}
 function runtimeInputActive(){return (launched||roomPreview&&options.netplayMode!=='lan')&&!document.hidden&&!stopping;}
 function cancelTouch(){direct=null;stick={x:0,y:0};actionButtons=0;core?._th075_touch_cancel();}
 function keyboardActive(){return !!core&&runtimeInputActive()&&!replayPrompt&&!net?.spectator;}
+const superseded=e=>e?.name==='AbortError'&&e.message==='EAGLER_RUNTIME_SESSION_SUPERSEDED';
 const fatal=e=>{
   if(net){globalThis.__eaglerNetplayFailed=true;globalThis.__eaglerNetplayError=e?.message||String(e);globalThis.__eaglerNetplayLanActive=false;}
   ++loopId;
-  const message=e?.message||String(e),inspect=name=>{try{return core?.[name]?.()??null;}catch{return null;}};
-  const report={game,version:build.version,time:new Date().toISOString(),browser:navigator.userAgent,
-    error:message,stack:String(e?.stack||'').slice(0,32768),scene:inspect('_th075_scene'),frame:inspect('_th075_frame'),
-    phase:inspect('_th075_phase'),language:core?.th075Language||'ja',music};
-  // Preserve the original failure even if pausing a failed Wasm instance throws.
-  globalThis.__th075LastError=report;console.error('TH075 runtime failure',report);
-  const panel=$('#error');panel.textContent=message;
-  const details=document.createElement('details'),summary=document.createElement('summary'),trace=document.createElement('pre');
-  summary.textContent='错误详情 / Error details';trace.textContent=report.stack||message;
-  trace.style.cssText='max-height:35vh;overflow:auto;white-space:pre-wrap;text-align:left;font-size:12px;user-select:text';
-  details.append(summary,trace);panel.append(details);
-  const download=document.createElement('a');download.textContent='下载错误报告 / Download error report';
-  download.download='th075-error-'+report.time.replace(/[:.]/g,'-')+'.json';
-  download.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));
-  download.style.color='inherit';panel.append(download);
+  const message=e?.message||String(e),stack=String(e?.stack||'').slice(0,32768);
+  globalThis.__th075LastError={game,error:message,stack};
+  console.error('TH075 runtime failure',e);
+  crashReporter?.fatal(e);
+  $('#error').textContent=message;
   try{core?._th075_loop_pause(1);}catch{}
-  emit('error',{error:message,stack:report.stack});
+  emit('error',{error:message,stack});
 };
 async function idle(){while(busy)await new Promise(resolve=>setTimeout(resolve,5));}
 async function save(){await idle();if(launched&&!core._th075_save_scores())throw Error(error());await sync();}
@@ -219,7 +212,18 @@ async function command(m){if(dispatchInput(m))return {};switch(m.command){
 window.addEventListener('message',event=>{
   const m=event.data;
   if(event.source!==parent||event.origin!==location.origin||m?.protocol!==protocol||m.game!==game||!validEpoch||m.epoch!==epoch||typeof m.command!=='string')return;
-  commands=commands.then(async()=>{if(await initialized===false)return;try{const result=await command(m);if(typeof m.request==='string')emit(undefined,{request:m.request,ok:true,...result});}catch(e){if(typeof m.request==='string')emit(undefined,{request:m.request,ok:false,error:String(e),errno:e?.errno});else fatal(e);}}).catch(fatal);
+  commands=commands.then(async()=>{
+    if(await initialized===false)return;
+    try {
+      const result=await command(m);
+      if(typeof m.request==='string')emit(undefined,{request:m.request,ok:true,...result});
+    } catch(e) {
+      if(typeof m.request==='string'){
+        if(!launched&&!superseded(e)&&(m.command==='launch'||m.command==='prepare-room'||m.command==='configure'))crashReporter?.fatal(e,{source:'runtime-'+m.command});
+        emit(undefined,{request:m.request,ok:false,error:String(e),errno:e?.errno});
+      }else if(!superseded(e))fatal(e);
+    }
+  }).catch(fatal);
 });
 for(const type of ['keydown','keyup'])window.addEventListener(type,event=>{
   const down=type==='keydown';
@@ -261,16 +265,23 @@ const initialized=(async()=>{
       try{return (await bundle.read(path,controller.signal)).buffer;}
       finally{clearTimeout(timer);}
     },
+    onAbort:reason=>crashReporter?.fatal(new Error(String(reason)),{source:'wasm-abort'}),
     printErr:console.error,onAssetLoading(path,on){$('#loading').textContent=on?'正在准备场景…':'';},
     onAssetError(path,message){if(splitIndex)console.error('TH075 asset read failed',path,message);}});
   let identity;
   core.th075ContentIdentity = () => bundle.gameplayIdentity ?? (identity ??= gameplayIdentity(bundle.paths, bundle.read)
     .catch(error => {identity = undefined; throw error;}));
   core.SDL3=core.SDL3||{};if(parent.__touhouAudioContext)core.SDL3.audioContext=parent.__touhouAudioContext;
+  crashReporter?.bindCore(core,{hookAbort:false,context:()=>({
+    language:core.th075Language||'ja',music,roomPreview,splitAssets:!!splitIndex,
+    role:options.netplaySpectator===true?'spectator':options.netplayMode==='lan'?'player':options.replayViewer?'replay':'local',
+    player:options.netplayPlayer,playerCount:options.netplayPlayerCount,adonisMode:options.netplayAdonisMode,
+    inputDelay:options.netplayInputDelay,inputDelayAuto:options.netplayInputDelayAuto,predictionLimit:options.netplayPredictionLimit,
+  })});
   window.Module=core;window.FS=core.FS;core.resetBrowserKeyboard=()=>keyboard.clear();
   const saveRoot=build.multiplayer?'/savesth075mp':'/savesth075';
   core.FS.mkdirTree(saveRoot);core.FS.mount(core.IDBFS,{},saveRoot);await sync(true);
   core.FS.mkdirTree(saveRoot+'/replay');core.FS.symlink(saveRoot,'/save');
   for(const path of ['/fonts/original-glyphs.bin','/music/catalog.bin']){core.FS.mkdirTree(path.slice(0,path.lastIndexOf('/')));core.FS.writeFile(path,await bundle.read(path));}
   emit('ready',{roomPreview:build.multiplayer===true});
-})().catch(e=>{if(e?.name==='AbortError'&&e?.message==='EAGLER_RUNTIME_SESSION_SUPERSEDED')return false;fatal(e);throw e;});
+})().catch(e=>{if(superseded(e))return false;fatal(e);throw e;});
