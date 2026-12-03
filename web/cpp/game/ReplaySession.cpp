@@ -57,6 +57,7 @@ bool ReplaySession::restore_stage(const ReplayFile& file, u32 stage_index, const
     target.progress->continues = b[4];
     target.progress->graze = b[6];
     target.progress->selected_spell_id = b[7];
+    target.progress->point_items = b[8];
     target.progress->max_point = b[9];
     target.progress->max_point_cap = b[11];
     target.player->power = b[12];
