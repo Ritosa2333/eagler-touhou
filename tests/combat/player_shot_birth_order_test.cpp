@@ -284,6 +284,61 @@ TEST(marisa_registration_callback_shrinks_beam_and_uses_shot_age) {
     CHECK_EQ(reg.damage, 0.f);
 }
 
+TEST(marisa_active_beam_moves_the_center_of_a_reused_damage_slot) {
+    Fixture fixture;
+    fixture.progress.character = 1;
+    CHECK(fixture.init());
+    fixture.player.power = 100;
+    ShtShotRecord beam_record;
+    beam_record.interval = 255;
+    beam_record.angle = -1.5707964f;
+    beam_record.type = 2;
+    beam_record.behavior = 2;
+    beam_record.anchor = 1;
+    beam_record.initializer = 2;
+    auto& records = fixture.battle.sht_shots[1];
+    fixture.battle.sht_shots_loaded = true;
+    records.push_back(beam_record);
+    fixture.reach_first_launch();
+    CHECK_EQ(fixture.battle.shots.size(), size_t(1));
+    if (fixture.battle.shots.empty()) return;
+    auto& beam = fixture.battle.shots.front();
+    const i32 slot = beam.registration_slot;
+    CHECK(slot >= 0);
+    if (slot < 0) return;
+    beam.width = 522.f;
+    auto& registration = fixture.battle.damage_registrations[size_t(slot)];
+    registration.active = false;
+    registration.flags &= ~1u;
+    fixture.battle.damage_registration_cursor = slot;
+
+    ShtShotRecord shot_record;
+    shot_record.interval = 255;
+    shot_record.phase = 1;
+    shot_record.angle = -1.5707964f;
+    shot_record.damage = 15.f;
+    shot_record.width = 48.f;
+    shot_record.height = 18.f;
+    records.push_back(shot_record);
+    GameInput fire;
+    fire.update(1);
+    CHECK(fixture.battle.step(fire));
+    CHECK_EQ(fixture.battle.shots.size(), size_t(2));
+    if (fixture.battle.shots.size() != 2) return;
+    const auto& active_beam = fixture.battle.shots.front();
+    const auto& shot = fixture.battle.shots.back();
+    CHECK_EQ(active_beam.state, 1);
+    CHECK_EQ(active_beam.registration_slot, slot);
+    CHECK_EQ(shot.registration_slot, slot);
+    CHECK(registration.active);
+    CHECK_EQ(registration.generation, shot.generation);
+    CHECK_EQ(registration.damage, 15.f);
+    CHECK_EQ(registration.width, 48.f);
+    CHECK_EQ(registration.height, 18.f);
+    CHECK_NEAR(registration.center_x, active_beam.damage_x, 1e-5f);
+    CHECK_NEAR(registration.center_y, active_beam.damage_y, 1e-5f);
+}
+
 TEST(fired_shots_allocate_independent_registration_slots) {
     Fixture fixture;
     CHECK(fixture.init());
