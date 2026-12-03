@@ -22,7 +22,7 @@ struct ReplayRestoreLog {
     u16 seed = 0;
     u32 stage_number = 0;
     i32 block[22] = {};
-    static constexpr u32 kUnmappedOffsets[5] = {0x18, 0x28, 0x34, 0x3C, 0x68};
+    static constexpr u32 kUnmappedOffsets[4] = {0x18, 0x28, 0x3C, 0x68};
 };
 
 class ReplaySession {

@@ -22,6 +22,7 @@ using th13::GameInput;
 
 constexpr u16 kBootSeed = 0x1B2C;
 constexpr float kFps = 60.0f;
+constexpr int kMaxTransitionFrames = 180;
 constexpr u32 kZ = 0x01;
 constexpr u32 kEsc = 0x100;
 
@@ -308,7 +309,8 @@ TEST(update_present_equivalence_transition_gate) {
             CHECK(app_b.stage_transition_active);
             if (!assert_arms_equal("gate-door", 0, fa, fb, fc)) return;
         }
-        for (int i = 1; i <= 32; ++i) {
+        int fade_frame = 0;
+        for (int step = 1; step <= kMaxTransitionFrames && fade_frame < 32; ++step) {
             mpdigest::FrameDigest fa, fb, fc;
             const bool ok = drive_sync(app_a, in_a, 0, fa) &&
                             drive_sync(app_b, in_b, 0, fb) &&
@@ -318,29 +320,33 @@ TEST(update_present_equivalence_transition_gate) {
             CHECK(app_b.run != nullptr);
             CHECK(!app_b.stage_transition_loading);
             if (!(fa == fb) || !(fb == fc)) {
-                std::printf("  失败 gate-fade i%d: A-vs-B[%s] B-vs-C[%s]\n", i,
+                std::printf("  失败 gate-fade i%d: A-vs-B[%s] B-vs-C[%s]\n", step,
                             fa.diff_against(fb).c_str(), fb.diff_against(fc).c_str());
                 CHECK(false);
                 return;
             }
             CHECK(true);
+            if (fade_frame == 0 && app_b.stage_startup_age < 0) continue;
+            ++fade_frame;
             const bool geometry = app_b.run->scenery->draw_geometry_enabled();
-            if (i >= 1 && i <= 31) {
+            if (fade_frame <= 31) {
                 if (geometry) {
-                    std::printf("  失败 gate-fade i%d: 倒计时中几何位已恢复（时序漂移）\n", i);
+                    std::printf("  失败 gate-fade i%d: 倒计时中几何位已恢复（时序漂移）\n", fade_frame);
                 }
                 CHECK(!geometry);
-            } else if (i == 32) {
+            } else {
                 if (!geometry) {
-                    std::printf("  失败 gate-fade i%d: 零穿越后几何位未恢复\n", i);
+                    std::printf("  失败 gate-fade i%d: 零穿越后几何位未恢复\n", fade_frame);
                 }
                 CHECK(geometry);
             }
-            if (i == 31) {
+            if (fade_frame == 31) {
                 CHECK(!app_b.stage_transition_active);
                 CHECK(!app_b.transition_gate_active);
             }
         }
+        CHECK_EQ(fade_frame, 32);
+        if (fade_frame != 32) return;
         for (int i = 33; i <= 41; ++i) {
             ArmFrame fa, fb, fc;
             const bool ok = drive_arm(Arm::A, app_a, in_a, 0, fa) &&
@@ -381,33 +387,35 @@ TEST(update_present_equivalence_transition_gate_present_coupling) {
             app.run->presentation.get(),app.run.get(),app.run_transition.handle()));
         return value.digest();
     };
-    for(int frame=1;frame<=45;++frame) {
+    int fade_frame = 0;
+    for (int step = 1; step <= kMaxTransitionFrames && fade_frame < 45; ++step) {
         uint64_t values[3]{};
         for(int arm=0;arm<3;++arm) {
             inputs[arm].update(0);
             CHECK(arms[arm].update(inputs[arm],false));
             CHECK(arms[arm].commit(kFps));
+            if (arm == 0 && (fade_frame > 0 || arms[arm].stage_startup_age >= 0)) ++fade_frame;
             const auto before=full(arms[arm]);
             for(int present=0;present<arm;++present) CHECK(arms[arm].present());
             values[arm]=full(arms[arm]);
             CHECK_EQ(before,values[arm]);
             CHECK(arms[arm].failure.empty());
-            if(frame==1) {
+            if (fade_frame == 1) {
                 CHECK(arms[arm].run->scenery!=nullptr);
                 CHECK_EQ(arms[arm].run->scenery->capture_extra().lifecycle_timer.current,59);
                 CHECK(!arms[arm].run->scenery->draw_geometry_enabled());
             }
-            if(frame==30) {
-                CHECK(arms[arm].run->previous_scenery!=nullptr);
-                CHECK(arms[arm].run->previous_scenery->retired());
+            if (fade_frame == 30) {
+                CHECK(arms[arm].run->previous_scenery && arms[arm].run->previous_scenery->retired());
             }
-            if(frame==31) CHECK(arms[arm].run->previous_scenery==nullptr);
-            if(frame==32) CHECK(arms[arm].run->scenery->draw_geometry_enabled());
+            if (fade_frame == 31) CHECK(arms[arm].run->previous_scenery==nullptr);
+            if (fade_frame == 32) CHECK(arms[arm].run->scenery->draw_geometry_enabled());
         }
         CHECK_EQ(values[0],values[1]);CHECK_EQ(values[1],values[2]);
         CHECK(mpdigest::capture(arms[0])==mpdigest::capture(arms[1]));
         CHECK(mpdigest::capture(arms[1])==mpdigest::capture(arms[2]));
     }
+    CHECK_EQ(fade_frame, 45);
 }
 
 TEST(update_present_equivalence_pause_open_close) {

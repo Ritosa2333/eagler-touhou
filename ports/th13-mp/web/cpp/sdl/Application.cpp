@@ -875,11 +875,6 @@ bool ApplicationState::begin_record_stage() {
     auto header = ReplayRecorder::stage_snapshot(
         progress, selection_player, selection_score, game_random.seed(), run_player ? run_player->fixed_x : 0,
         run_player ? run_player->fixed_y : 51200, run_player && run_player->focus);
-    if (header.size() >= 0x38) {
-        const u32 point_items = u32(progress.point_items);
-        for (int i = 0; i < 4; ++i)
-            header[0x34 + i] = u8(point_items >> (8 * i));
-    }
     if (spell_time_pin_enabled_ && header.size() >= 0xC4 && progress.stage >= 1 && progress.stage <= 7) {
         const auto& slot = spell_time_pin_[u32(progress.stage)];
         for (int k = 0; k < 21; ++k)
