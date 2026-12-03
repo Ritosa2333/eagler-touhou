@@ -55,6 +55,8 @@ npm --prefix launcher run dev:workspace
 
 沿用[普通版的 C++17、SDL、GLES 和资源设置](../../th15/docs/DEVELOPMENT.md#原生构建)，另需目标 SDK 的 libdatachannel、nlohmann-json、OpenSSL Crypto 和 libcurl。`TH15_LIBDATACHANNEL_SOURCE` 可提供带依赖的 libdatachannel 源码。普通版与多人版使用独立存档目录。
 
+多人版沿用普通版的架构预设。`th15_runtime` 含多人输入、帧快照和录像编解码，`EAGLER_BUILD_SDL_HOST=OFF` 时可脱离 SDL、WebRTC 与房间服务 SDK 构建。桌面宿主接入传输、观战入场和 Runtime 包校验。Linux ARM32 桌面构建使用 `linux-arm` 标记，共用 Runtime 准备器及读取器接受该标记后方可启动。
+
 ```sh
 cmake -S ports/th15-mp -B build/th15-mp -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=SDL_SDK -DTH15_GLES_ROOT=GLES_SDK -DTH15_LIBDATACHANNEL_SOURCE=LIBDATACHANNEL_SOURCE
 cmake --build build/th15-mp
