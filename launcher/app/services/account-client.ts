@@ -14,7 +14,7 @@ function configuredAccountOrigins() {
   return edgeOrigin === `https://api.${domain}` && directOrigin === `https://direct-api.${domain}`
     ? {edge: edgeOrigin, direct: directOrigin} : null;
 }
-type RequestOptions = {signal?: AbortSignal; query?: URLSearchParams; responseType?: 'json' | 'blob'; timeoutMs?: number; emailCaptcha?: boolean; anonymous?: boolean; fresh?: boolean};
+type RequestOptions = {signal?: AbortSignal; query?: URLSearchParams; responseType?: 'json' | 'blob'; timeoutMs?: number; emailCaptcha?: boolean; anonymous?: boolean; fresh?: boolean; cacheOwner?: string};
 type AccountReady = {origin: string; region?: AccountRegion; mailCaptcha: boolean};
 type SharedRead<T> = {controller: AbortController; result: Promise<T>; waiters: number};
 const activeRequests = new Set<AbortController>();
@@ -23,6 +23,7 @@ const readyOrigins = new Map<string, {value: AccountReady; until: number}>();
 const publicProfiles = new Map<string, SharedRead<unknown>>();
 const privateReads = new Map<string, SharedRead<unknown>>();
 let cloudSaveListing: {value: unknown; until: number} | undefined;
+let cloudSaveOwner: string | undefined;
 const cloudSaveListingMaxAge = 30_000;
 type PublicProfileEntry = {value: unknown; fetchedAt: number; until: number};
 const publicProfileCache = new Map<string, PublicProfileEntry>();
@@ -81,6 +82,7 @@ function sharedRead<T>(pending: Map<string, SharedRead<T>>, key: string, load: (
 export function cancelAccountRequests() {
   privateReads.clear();
   cloudSaveListing = undefined;
+  cloudSaveOwner = undefined;
   for (const controller of activeRequests) controller.abort();
 }
 
@@ -293,6 +295,10 @@ export async function accountRequest<T = unknown>(path: string, body?: Record<st
   const cloudSaveWrite = body !== undefined && path.startsWith('v1/me/cloud-saves/');
   if (cloudSaveWrite) invalidateCloudSaveListing();
   if (body === undefined && path === 'v1/me/cloud-saves' && !options.query && !options.responseType && !options.anonymous) {
+    if (options.cacheOwner && options.cacheOwner !== cloudSaveOwner) {
+      invalidateCloudSaveListing();
+      cloudSaveOwner = options.cacheOwner;
+    }
     if (!options.signal?.aborted && options.fresh === false && cloudSaveListing && cloudSaveListing.until > Date.now())
       return cloudSaveListing.value as T;
     return sharedRead(privateReads, path, async signal => {

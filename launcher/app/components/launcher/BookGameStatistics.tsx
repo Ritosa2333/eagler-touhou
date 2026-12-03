@@ -39,7 +39,7 @@ export function useBookGameStatistics(game: GameId | undefined, runtimeLaunched 
       const controller = new AbortController();
       pending = controller;
       setResult(previous => previous?.owner === owner && 'data' in previous ? previous : undefined);
-      void listCloudSaves(controller.signal, {fresh}).then(data => {
+      void listCloudSaves(controller.signal, {fresh, owner}).then(data => {
         if (!controller.signal.aborted) setResult({owner, data});
       }, () => {
         if (!controller.signal.aborted) setResult({owner, failed: true});

@@ -75,7 +75,7 @@ it('reuses recent cloud statistics for navigation while fresh reads and expiry r
   try {
     const {accountRequest, cancelAccountRequests} = await loadAccountClient(vi.fn(async url =>
       url === '/api/ready' ? Response.json({ready: true}) : Response.json({revision: ++reads})));
-    const hint = () => accountRequest('v1/me/cloud-saves', undefined, {fresh: false});
+    const hint = (cacheOwner = 'alice') => accountRequest('v1/me/cloud-saves', undefined, {fresh: false, cacheOwner});
     await expect(hint()).resolves.toEqual({revision: 1});
     await expect(hint()).resolves.toEqual({revision: 1});
     const cancelled = new AbortController();
@@ -86,9 +86,10 @@ it('reuses recent cloud statistics for navigation while fresh reads and expiry r
     await expect(hint()).resolves.toEqual({revision: 2});
     clock.mockReturnValue(1_030_001);
     await expect(hint()).resolves.toEqual({revision: 3});
+    await expect(hint('bob')).resolves.toEqual({revision: 4});
     cancelAccountRequests();
-    await expect(hint()).resolves.toEqual({revision: 4});
-    expect(reads).toBe(4);
+    await expect(hint()).resolves.toEqual({revision: 5});
+    expect(reads).toBe(5);
   } finally {clock.mockRestore();}
 });
 
