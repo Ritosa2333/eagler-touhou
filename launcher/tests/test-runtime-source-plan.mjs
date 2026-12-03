@@ -20,9 +20,20 @@ test("release planning separates publication changes from game compilation", asy
   const commit = () => {git("add", "."); git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-qm", "fixture"); return git("rev-parse", "HEAD");};
   try {
     git("init", "-q");
-    await put("launcher/config/runtime-builds.json", JSON.stringify({defaults: {}, games: {th08: {workspaceRepository: "port", variants: {normal: {}}}}}));
-    await put("launcher/config/workspace.json", JSON.stringify({repositories: {port: "ports/th08"}}));
-    await put("common/contracts/product-catalog.mjs", 'export const HOST_PROTOCOL="fixture", PRODUCT_FEATURE_POLICY={}, PRODUCT_GAMES={th08:{features:{languages:false}}};');
+    await put("launcher/config/runtime-builds.json", JSON.stringify({defaults: {}, games: {
+      th08: {workspaceRepository: "port", variants: {normal: {}}},
+      th10: {workspaceRepository: "alignment", variants: {normal: {}}},
+    }}));
+    await put("launcher/config/workspace.json", JSON.stringify({repositories: {port: "ports/th08", alignment: "ports/th10"}}));
+    const product = {features: {languages: false}, runtime: './runtime/th08/th08.html',
+      multiplayerRuntime: './runtime/th08/multiplayer/th08.html',
+      musicRuntime: {localOggConfigureMode: 'runtime-selection', requiresCompleteOgg: true},
+      package: {musicMounts: {ogg: '/music'}}};
+    const alignment = {features: {languages: false}, runtime: './runtime/th10/th10.html',
+      multiplayerRuntime: './runtime/th10/multiplayer/th10.html'};
+    const putProduct = () => put("common/contracts/product-catalog.mjs",
+      `export const HOST_PROTOCOL="fixture", PRODUCT_FEATURE_POLICY={}, PRODUCT_GAMES=${JSON.stringify({th08: product, th10: alignment})};`);
+    await putProduct();
     await put("launcher/lib/runtime-generations.mjs", "// publication before");
     await put("ports/th08/runtime.cpp", "// game before");
     await mkdir(resolve(root, "launcher/scripts"), {recursive: true});
@@ -31,10 +42,31 @@ test("release planning separates publication changes from game compilation", asy
     const base = commit();
     await put("launcher/lib/runtime-generations.mjs", "// publication after");
     const publication = commit();
-    const plan = head => JSON.parse(execFileSync(process.execPath, [script, base, head], {encoding: "utf8"}));
+    const games = Object.fromEntries(['th08', 'th10'].map(game => [game, {
+      runtime: `runtime/${game}/current/${game}.html`, multiplayerRuntime: `runtime/${game}/multiplayer/current/${game}.html`,
+    }]));
+    await put('deployed-site.json', JSON.stringify({games}));
+    await put('deployed-release.json', JSON.stringify({files: Object.values(games).flatMap(entry =>
+      Object.values(entry).map(path => ({path})))}));
+    const plan = (head, alignment = '') => JSON.parse(execFileSync(process.execPath, [script, base, head,
+      resolve(root, 'deployed-site.json'), resolve(root, 'deployed-release.json')], {
+      encoding: "utf8", env: {...process.env, LAUNCHER_RUNTIME_ALIGNMENT: alignment}, stdio: ['ignore', 'pipe', 'pipe'],
+    }));
     assert.deepEqual(plan(publication).updates, []);
+    assert.deepEqual(plan(publication, 'th10').updates.map(({game, rebuild, resources, recipe}) =>
+      ({game, rebuild, resources, recipe})), [{game: 'th10', rebuild: true, resources: false, recipe: 'published-copy'}]);
+    delete product.musicRuntime.requiresCompleteOgg;
+    product.musicRuntime.startupTracks = ['title.ogg', 'stage1.ogg'];
+    await putProduct();
+    assert.deepEqual(plan(commit()).updates, [], 'waiting for existing opening tracks does not republish resource files');
+    product.package.musicMounts.ogg = '/bgm';
+    await putProduct();
+    assert.deepEqual(plan(commit()).updates.map(({game, rebuild, resources}) => ({game, rebuild, resources})),
+      [{game: 'th08', rebuild: false, resources: true}], 'changing the resource mount still requires resource publication');
     await put("ports/th08/runtime.cpp", "// game after");
     assert.deepEqual(plan(commit()).updates.map(({game, rebuild}) => ({game, rebuild})), [{game: "th08", rebuild: true}]);
+    await put("ports/th10/runtime.cpp", "// source changes require a real build");
+    assert.throws(() => plan(commit(), 'th10'), /otherwise unchanged published Runtime/);
   } finally {await rm(root, {recursive: true, force: true});}
 });
 

@@ -195,7 +195,7 @@
 | 作品源码文档 | [ports/th128/docs/CURRENT_LAUNCHER_PAGE.md](../ports/th128/docs/CURRENT_LAUNCHER_PAGE.md) | 当前页面的启动器接线（有限适配） |
 | 作品源码文档 | [ports/th128/docs/DEVELOPMENT.md](../ports/th128/docs/DEVELOPMENT.md) | TH128 单机开发入口 |
 | 作品源码文档 | [ports/th128/docs/IMPORT_PACKAGE.md](../ports/th128/docs/IMPORT_PACKAGE.md) | TH128 网页导入包交付要求 |
-| 作品源码文档 | [ports/th128/docs/LAUNCHER_INTEGRATION.md](../ports/th128/docs/LAUNCHER_INTEGRATION.md) | TH128 共用 Launcher 接入 |
+| 作品源码文档 | [ports/th128/docs/LAUNCHER_INTEGRATION.md](../ports/th128/docs/LAUNCHER_INTEGRATION.md) | th128 共用 Launcher 接入 |
 | 作品源码文档 | [ports/th128/docs/LAUNCHER_SESSION.md](../ports/th128/docs/LAUNCHER_SESSION.md) | 启动器协议组件（尚未接完整页面） |
 | 作品源码文档 | [ports/th128/docs/MANAGED_DAT_FILES.md](../ports/th128/docs/MANAGED_DAT_FILES.md) | 分文件原DAT资源消费者 |
 | 作品源码文档 | [ports/th128/docs/MANAGED_LAUNCHER_DATA.md](../ports/th128/docs/MANAGED_LAUNCHER_DATA.md) | 当前页面的 managed DATA 接线 |

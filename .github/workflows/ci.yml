@@ -62,7 +62,7 @@ jobs:
           launcher
           common
           ports/th09/web/sdl-runtime
-          ports/th128/site/runtime
+          ports/th128/site
           tools/browser
           tools/testing
     - uses: actions/setup-node@v7
@@ -80,14 +80,24 @@ jobs:
         tests/react-main/startup.test.mjs
         tests/react-main/player-keyboard.test.mjs
         tests/react-main/cloud-save-sync.test.mjs
+        tests/react-main/account-client.test.mjs
         tests/react-main/quick-chat-model.test.mjs
         tests/react-main/shell-links.test.mjs
         tests/react-main/static-entrypoints.test.mjs
+        tests/react-main/game-data-picker.test.mjs
+    - name: Verify room installation lifecycle
+      run: >-
+        bun --bun run vitest run --project unit tests/react-main/browser-session-mounted.test.mjs
+        -t 'first room acknowledgement|importing after directory Create|room installation keeps visible|joining a room with no game|room settings reload overlay|iPhone game import'
     - name: Verify installation policy and metadata revalidation
       run: >-
         bun --bun run vitest run --project repository --maxWorkers=1
         tests/test-app-shell-worker-update-status.mjs
         tests/test-retail-package.mjs
+    - name: Verify release change planning
+      run: >-
+        bun --bun run vitest run --project repository --maxWorkers=1
+        tests/test-runtime-source-plan.mjs -t 'release planning separates'
     defaults:
       run:
         working-directory: launcher
@@ -102,6 +112,8 @@ jobs:
         node-version: 24
     - run: npm run docs:check
     - run: node --test tools/docs/check.test.mjs tools/docs/render-touhou-progress.test.mjs services/edge-home/test-worker.mjs services/edge-home/test-resource-gateway.mjs launcher/tests/test-release-notes-input.mjs
+    - run: node --test tools/ports/runtime-targets.test.mjs
+    - run: python3 -m pip install -r services/edge-home/requirements.txt
     - run: python3 -m unittest discover -s services/edge-home -p 'test_sync.py'
     - run: node launcher/scripts/audit-publication.mjs --workspace
     - run: node launcher/scripts/audit-publication.mjs --directory=services/edge-home

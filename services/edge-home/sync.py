@@ -19,6 +19,8 @@ import urllib.parse
 import urllib.request
 import uuid
 
+import httpx
+
 EXCLUDED = {'runtime', 'games', 'shared', 'packages', '_sync'}
 DOWNLOADABLE_ORIGINAL_GAMES = {'th01', 'th02', 'th03', 'th04', 'th05'}
 MAX_STATIC_BYTES = 25 * 1024**2
@@ -104,29 +106,34 @@ class Cloudflare:
         self.account = config['account']
         self.token = config['apiToken']
         proxy = config.get('apiProxy')
-        self.opener = urllib.request.build_opener(urllib.request.ProxyHandler({'https': proxy})) if proxy else OPENER
+        self.client = httpx.Client(http2=True, proxy=proxy, trust_env=False, timeout=120)
 
     def call(self, suffix, method='GET', data=None, content_type='application/json', token=None, *, content_length=None):
         if content_length is None and data is not None and not isinstance(data, bytes) and not hasattr(data, 'read'):
             data = json.dumps(data).encode()
-        request = urllib.request.Request('https://api.cloudflare.com/client/v4/' + suffix,
-            method=method, data=data, headers={'Authorization': 'Bearer ' + (token or self.token),
-                                             'Content-Type': content_type})
+        headers = {'Authorization': 'Bearer ' + (token or self.token), 'Content-Type': content_type}
         if content_length is not None:
-            request.add_header('Content-Length', str(content_length))
+            headers['Content-Length'] = str(content_length)
         elif hasattr(data, 'read'):
-            request.add_header('Content-Length', str(os.fstat(data.fileno()).st_size))
+            headers['Content-Length'] = str(os.fstat(data.fileno()).st_size)
         try:
-            with self.opener.open(request, timeout=120) as response:
-                value = json.load(response)
-        except urllib.error.HTTPError as error:
-            # Error responses can contain request details; log bounded API codes only.
-            try: errors = json.load(error).get('errors', [])
-            except ValueError: errors = []
-            raise RuntimeError('Cloudflare HTTP ' + str(error.code) + ' codes=' +
-                               str([e.get('code') for e in errors])) from None
+            response = self.client.request(method, 'https://api.cloudflare.com/client/v4/' + suffix,
+                                           content=data, headers=headers)
+        except httpx.TimeoutException:
+            # Activation timeouts must still enter the existing public outcome check.
+            raise TimeoutError('Cloudflare API timed out') from None
+        except httpx.RequestError as error:
+            raise RuntimeError('Cloudflare transport failed: ' + type(error).__name__) from None
+        try:
+            value = response.json()
+        except ValueError:
+            value = {}
+        # Error responses can contain credentials or upload JWTs; report API codes only.
+        codes = [e.get('code') for e in (value.get('errors') or [])]
+        if response.is_error:
+            raise RuntimeError('Cloudflare HTTP ' + str(response.status_code) + ' codes=' + str(codes))
         if not value.get('success'):
-            raise RuntimeError('Cloudflare API codes=' + str([e.get('code') for e in value.get('errors', [])]))
+            raise RuntimeError('Cloudflare API codes=' + str(codes))
         return value.get('result')
 
 
