@@ -39,7 +39,7 @@ export function GameInstallDialog({session,job,onClose,management=false,room=fal
   const [plan,setPlan]=useState<GameInstallPlan|null>(null), [error,setError]=useState(''), [busy,setBusy]=useState(false);
   const [importProgress,setImportProgress]=useState<PreparationProgress|null>(null);
   const importer=useRef<AbortController|null>(null);
-  const [planAttempt,setPlanAttempt]=useState(0);
+  const refreshPlan=useRef<(() => void)|null>(null);
   const [planError,setPlanError]=useState('');
   const [removeId,setRemoveId]=useSurfaceLayerState<string|null>('remove-local-resource',null);
   const removeTarget=removeId===null?null:removeId==='all'?{id:undefined,title:t('localResources.uninstall')}:
@@ -74,10 +74,11 @@ export function GameInstallDialog({session,job,onClose,management=false,room=fal
         if (!abort.signal.aborted && current===revision) {setPlan(value);setPlanError('');}
       }).catch(error=>{if (!abort.signal.aborted && current===revision) {setPlan(null);setPlanError(preparationErrorText(error));}});
     };
+    refreshPlan.current=refresh;
     refresh();
     const unsubscribe=session.metadata.subscribe(refresh);
-    return ()=>{abort.abort();importer.current?.abort();unsubscribe();};
-  },[session,job.game,job.version,planAttempt]);
+    return ()=>{refreshPlan.current=null;abort.abort();importer.current?.abort();unsubscribe();};
+  },[session,job.game,job.version]);
   const status=(resource:InstallResource)=>t(resource.shared?'installResources.sharedReady':resource.ready?'installResources.ready':resource.downloadable?'installResources.downloadable':'installResources.importOnly');
   function resourceStatus(resource:InstallResource) {
     if (resource.id==='music' && converting) return <span className="install-resource-status">
@@ -140,7 +141,7 @@ export function GameInstallDialog({session,job,onClose,management=false,room=fal
       if (importer.current === attempt) importer.current = null;
       if (!lifetime?.aborted) {
         setBusy(false);
-        if (signal.aborted) setPlanAttempt(value=>value+1);
+        if (signal.aborted) refreshPlan.current?.();
       }
     }
   }
@@ -201,7 +202,7 @@ export function GameInstallDialog({session,job,onClose,management=false,room=fal
         </section>
       </>}
       {(planError || error) && <p className="install-resource-error" role="alert">{planError || error}</p>}
-      {planError && !plan && <Button variant="quiet" onClick={()=>{setPlanError('');setPlanAttempt(value=>value+1);void session.metadata.initialize().catch(session.reportError);}}>{t('action.retry')}</Button>}
+      {planError && !plan && <Button variant="quiet" onClick={()=>{setPlanError('');refreshPlan.current?.();void session.metadata.initialize().catch(session.reportError);}}>{t('action.retry')}</Button>}
       {lockedFiles && <input type="password" aria-label={t('package.originalPassword')} autoComplete="off" value={password}
         disabled={busy} onChange={event=>setPassword(event.target.value)}/>}
       {busy && (importer.current ? <div className="install-import-progress">
