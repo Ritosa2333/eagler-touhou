@@ -125,6 +125,11 @@ struct Host {
         web_sfx::suspend(paused);return true;
     }
     Buffer* get(u32 id){auto it=objects.find(id);return it==objects.end()?nullptr:it->second.get();}
+#if defined(TH_ENABLE_MULTIPLAYER_GAMEPLAY) && !defined(__EMSCRIPTEN__)
+    bool effect(const Buffer& b){
+        return b.sound_ready&&b.notifications.empty();
+    }
+#endif
     void destroy(){
 #ifndef __EMSCRIPTEN__
         // Join the device callback before releasing any mixer-owned object.
@@ -309,7 +314,13 @@ i32 audio_host_call(u32 id,u32 op,const AudioArgument* a){
         if(!host.sound(b)){host.error=5;return -1;}
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
         // One-shots from skipped Replay ticks must never resume after the seek.
-        if(host.replay_seeking&&web_sfx::contains(&b)){web_sfx::stop(&b);b.playing=false;b.cursor=0;ma_sound_stop(&b.sound);break;}
+        if(host.replay_seeking&&
+#ifdef __EMSCRIPTEN__
+            web_sfx::contains(&b)
+#else
+            host.effect(b)
+#endif
+            ){web_sfx::stop(&b);b.playing=false;b.cursor=0;ma_sound_stop(&b.sound);break;}
 #endif
         if(b.playing)b.cursor=host.position(b);b.playing=true;b.loop=!!(a[2]&1);b.started=host.millis;b.last_cursor=b.cursor;
         if(b.sound_ready){ma_sound_set_looping(&b.sound,b.loop);ma_sound_seek_to_pcm_frame(&b.sound,b.cursor/std::max(1u,read16(b.format.data()+12)));web_sfx::seek(&b,b.cursor/std::max(1u,read16(b.format.data()+12)),read32(b.format.data()+4));if(!web_sfx::play(&b,b.loop))ma_sound_start(&b.sound);}break;
@@ -378,8 +389,17 @@ void sdl_audio_replay_seek_output(u32 seeking){
 #endif
     if(host.replay_seeking==(seeking!=0))return;
     host.replay_seeking=seeking!=0;
-    if(host.replay_seeking)for(auto& [id,buffer]:host.objects)if(web_sfx::contains(buffer.get())){
+    if(host.replay_seeking)for(auto& [id,buffer]:host.objects)if(
+#ifdef __EMSCRIPTEN__
+        web_sfx::contains(buffer.get())
+#else
+        host.effect(*buffer)
+#endif
+        ){
         web_sfx::stop(buffer.get());buffer->playing=false;buffer->cursor=0;
+#ifndef __EMSCRIPTEN__
+        ma_sound_stop(&buffer->sound);
+#endif
     }
 #ifndef __EMSCRIPTEN__
     }
