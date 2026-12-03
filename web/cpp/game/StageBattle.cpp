@@ -1293,8 +1293,9 @@ void StageBattle::step_bomb() {
                 explode_orb(orb);
                 continue;
             }
-            const auto* target = bomb_age > 90 + i * 10 ? nearest_target(sim, orb.x, orb.y, 512.f) : nullptr;
-            orb.step(bomb_age, i, player_x, player_y, target);
+            const auto* target =
+                age_advanced && bomb_age > 90 + i * 10 ? nearest_target(sim, orb.x, orb.y, 512.f) : nullptr;
+            orb.step(bomb_age, i, player_x, player_y, target, rate, age_advanced);
             if (orb.registration_slot >= 0 &&
                 damage_registrations[size_t(orb.registration_slot)].accumulated_damage >= 300) {
                 explode_orb(orb);
