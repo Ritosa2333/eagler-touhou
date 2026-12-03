@@ -39574,5 +39574,242 @@
     "performanceQualified": false,
     "evidence": "native-host-exports-evidence.zip",
     "sha256": "20e5008e892baf89220ec75b068b594c8205d83400ef1da729f72832e652b55b"
+  },
+  "nativeCompilerBoundary": {
+    "date": "2026-12-04",
+    "sourceHead": "3aec549d51863a3bc126b455720f9398f5700bc7",
+    "scope": [
+      "th08",
+      "th08-mp",
+      "th09",
+      "th10",
+      "th10-mp"
+    ],
+    "changedFiles": 151,
+    "mechanicalCppFiles": 99,
+    "mechanicalOperationSites": 247,
+    "numericHeaders": 4,
+    "sharedHeader": "common/include/eagler/compiler/Intrinsics.hpp",
+    "softfloatSourcesByteEqual": true,
+    "sourceBodiesAndRulesPreserved": true,
+    "msvc": {
+      "compiler": "MSVC 14.44 x64",
+      "coreTargets": [
+        {
+          "game": "th08",
+          "units": 179
+        },
+        {
+          "game": "th08-mp",
+          "units": 199
+        },
+        {
+          "game": "th09",
+          "units": 106
+        },
+        {
+          "game": "th10",
+          "units": 175
+        },
+        {
+          "game": "th10-mp",
+          "units": 195
+        }
+      ],
+      "coreUnits": 854,
+      "sourceUnitsPassed": 95,
+      "referenceCasesPassed": 12,
+      "primitiveAndI64Cases": 200320,
+      "fullSdlHostQualified": false
+    },
+    "wasi": {
+      "compiler": "WASI SDK 34 Clang",
+      "primitiveAndI64Cases": 200320,
+      "memory": "ArrayBuffer"
+    },
+    "web": [
+      {
+        "case": "th08",
+        "wasmSha256": "f292233029e1d0cb0260c840d7023c5fd1c1c5aee481ec94ede67893241c55f9",
+        "bytesEqual": true,
+        "sharedCompilerHeaderTracked": true
+      },
+      {
+        "case": "th08-mp",
+        "wasmSha256": "cbb960f1ebfde974b0838611f86cfd64b642aba007b02f27fd66df71b02627ba",
+        "bytesEqual": true,
+        "sharedCompilerHeaderTracked": true
+      },
+      {
+        "case": "th10",
+        "wasmSha256": "ced4499dbd058108c7c6c25706030b3dd12363707dc6a93ed08c3ae12e83d460",
+        "bytesEqual": true,
+        "sharedCompilerHeaderTracked": true
+      },
+      {
+        "case": "th10-mp",
+        "wasmSha256": "c8773e812dc7d3bac7a5e10d239fc9578aa455b25116f81e9de4a325ff92c298",
+        "bytesEqual": true,
+        "sharedCompilerHeaderTracked": true
+      },
+      {
+        "case": "th08-mp-fixtures",
+        "wasmSha256": "86043672142554ed459b0d2fbff326cb201e48c69dee9031a88aee1b57327044",
+        "bytesEqual": true,
+        "sharedCompilerHeaderTracked": true
+      }
+    ],
+    "windows": [
+      {
+        "game": "th08",
+        "entrySha256": "7fa9d9d26186df7c2a2465c071c0cd33136a905fc1565c57e92382d02ea898e3",
+        "timestampAndChecksumOnly": true,
+        "dllSetAndBytesEqual": true
+      },
+      {
+        "game": "th08-mp",
+        "entrySha256": "2c46253bff0f4c8a7433066259be18c3ee84c627231c58d1d456c72aa38969c3",
+        "timestampAndChecksumOnly": true,
+        "dllSetAndBytesEqual": true
+      },
+      {
+        "game": "th10",
+        "entrySha256": "e98d3405458c0e13263b28883e20b22485a8848c7d1d1324091c594fd3a21ec5",
+        "timestampAndChecksumOnly": false,
+        "dllSetAndBytesEqual": true
+      },
+      {
+        "game": "th10-mp",
+        "entrySha256": "24dc61c90b5b04ff37e7db8ccf16d7ac4e8971d985bbded0ed4ac909ed46dc63",
+        "timestampAndChecksumOnly": false,
+        "dllSetAndBytesEqual": true
+      }
+    ],
+    "windowsStartupFailureExitsPassed": 8,
+    "windowsCliConventionsUnchanged": true,
+    "linuxArm64": [
+      {
+        "game": "th08",
+        "beforeEntrySha256": "e46b7dce9b369002afd4f561c54c1a2adc456abe9ac3666142d391edb6b8b2bf",
+        "entrySha256": "e46b7dce9b369002afd4f561c54c1a2adc456abe9ac3666142d391edb6b8b2bf",
+        "entryBytesEqual": true,
+        "nativeObjects": 196,
+        "changedObjectBytes": []
+      },
+      {
+        "game": "th08-mp",
+        "beforeEntrySha256": "7278b6d22e2066dff50b9f98d6a802d1cd11f9d18d65efdc8eee5fe8156251b5",
+        "entrySha256": "7278b6d22e2066dff50b9f98d6a802d1cd11f9d18d65efdc8eee5fe8156251b5",
+        "entryBytesEqual": true,
+        "nativeObjects": 225,
+        "changedObjectBytes": []
+      },
+      {
+        "game": "th09",
+        "beforeEntrySha256": "2a2d45fea56a2249fec8c3502acd6d53227ef9fdc9434225a0f4d17e1e3788f6",
+        "entrySha256": "2a2d45fea56a2249fec8c3502acd6d53227ef9fdc9434225a0f4d17e1e3788f6",
+        "entryBytesEqual": true,
+        "nativeObjects": 124,
+        "changedObjectBytes": []
+      },
+      {
+        "game": "th10",
+        "beforeEntrySha256": "b515589b753323dfb1305a5feea85e1fcb32318868b22f530bea8d15538a3fa6",
+        "entrySha256": "feed0b733ac57fff094c3cad57bc65f3e6af6fb81779c15d39c219741b460539",
+        "entryBytesEqual": false,
+        "nativeObjects": 250,
+        "changedObjectBytes": [
+          "CMakeFiles/th10.dir/web/cpp/platform/WorldLasers.cpp.o",
+          "CMakeFiles/th10.dir/web/cpp/platform/Title.cpp.o"
+        ]
+      },
+      {
+        "game": "th10-mp",
+        "beforeEntrySha256": "2969f2ca0c79f7f36964e67aef5278011ecb5f048bfb97aa9bce9b10d87ca7e2",
+        "entrySha256": "e0c6da869ffea9163d5a0562b9343f885cacd5888f2b5013036fd33709368336",
+        "entryBytesEqual": false,
+        "nativeObjects": 276,
+        "changedObjectBytes": [
+          "CMakeFiles/th10-mp.dir/web/cpp/sdl/GameHost.cpp.o",
+          "CMakeFiles/th10-mp.dir/web/cpp/platform/WorldLasers.cpp.o",
+          "CMakeFiles/th10-mp.dir/web/cpp/platform/Title.cpp.o",
+          "CMakeFiles/th10_runtime.dir/web/cpp/multiplayer/WorldPlayerMultiplayer.cpp.o"
+        ]
+      }
+    ],
+    "linuxX64Replays": [
+      {
+        "game": "th10",
+        "case": "demo2",
+        "inputSha256": "af2b40a672a4ec85e268c29ee3003d891851ce16554b2d62ad6ba85330b50bb7",
+        "entrySha256": "42f07ba3dba8fa555e438f235a4b7c4f847f566a6a4bb0ef2ffb520707495b05",
+        "selectedStates": 7055,
+        "fields": [
+          "stage",
+          "replay_frame",
+          "stage_frame",
+          "score",
+          "rng",
+          "rng_calls"
+        ],
+        "allFieldsEqualToReference": true,
+        "terminalLog": "SDL GL swap interval: 0\nth10 graphics: llvmpipe (LLVM 19.1.7, 256 bits)\ndiverged ticks=7057 recorded=7032 consumed=7032 stages=08 expected_stages=08 stage_frame=7055 score=5827130 expected_score=5827160 seconds=207.014\n",
+        "performanceQualified": false
+      },
+      {
+        "game": "th10",
+        "case": "extra",
+        "inputSha256": "f4878460427772d6245571484a15f22d1e9105fc9cee5aa74b4a17c892ace58b",
+        "entrySha256": "42f07ba3dba8fa555e438f235a4b7c4f847f566a6a4bb0ef2ffb520707495b05",
+        "selectedStates": 39112,
+        "fields": [
+          "stage",
+          "replay_frame",
+          "stage_frame",
+          "score",
+          "rng",
+          "rng_calls"
+        ],
+        "allFieldsEqualToReference": true,
+        "terminalLog": "SDL GL swap interval: 0\nth10 graphics: llvmpipe (LLVM 19.1.7, 256 bits)\ncomplete ticks=39114 recorded=39112 consumed=39112 stages=80 expected_stages=80 stage_frame=39112 score=864641590 expected_score=864641590 seconds=1105.594\n",
+        "performanceQualified": false
+      },
+      {
+        "game": "th10-mp",
+        "case": "mp-confirmed",
+        "inputSha256": "517f7bd92c6a8b49e0ced779507461f0f4efe12b6ef10e89c6e158be4cf94b9c",
+        "entrySha256": "1b26dfbc170e6868c9773758a795fad43830f624b8f7ff4f22804a8bc59636ad",
+        "selectedStates": 2499,
+        "fields": [
+          "screen",
+          "frame",
+          "gameplay_hash"
+        ],
+        "allFieldsEqualToReference": true,
+        "terminalLog": "SDL GL swap interval: 0\nTH10_REPLAY_END cursor=2499 frames=2499\n",
+        "performanceQualified": false
+      }
+    ],
+    "demo2OriginalScoreDifference": 30,
+    "demo2ExpectedExitCode": 1,
+    "history": {
+      "sourceAnchors": 13,
+      "standardSubtreeChecks": 2,
+      "aheadBehind": {
+        "th08": "0\t157",
+        "th10": "0\t149"
+      }
+    },
+    "currentArm64ReplayQualified": false,
+    "windowsTh10CurrentRuntimeQualified": false,
+    "physicalDeviceFrameTimingQualified": false,
+    "pending": [
+      "MSVC C++ dependency SDKs and full SDL hosts",
+      "Current th10 arm64 replay and rooms",
+      "Windows th10 runtime, gameplay timing and room lifecycle after UI validation resumes",
+      "Standalone diagnostic root and legacy cross-game path cleanup"
+    ],
+    "evidence": "native-compiler-boundary-evidence.zip",
+    "sha256": "ec6a864a359485654717de70ad4f3e6049727c6e3cbdf7087425e8c507054c96"
   }
 }
