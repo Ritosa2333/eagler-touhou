@@ -1,3 +1,4 @@
+#include <eagler/compiler/Intrinsics.hpp>
 #include "../game/CallbackNames.hpp"
 #include "Startup.hpp"
 #include <cstdlib>
@@ -38,10 +39,10 @@ void Startup::initialize_audio(){if(audio.finish_loading()<0)error=-1;}
 void Startup::load_music(const char* name){AudioResources{audio.manager,audio.resources}.start_file_music(name);}
 u32 Startup::create_opening_animation(AnmFile& file){return engine.manager.create(file,0,15,AnimationPlacement::WorldBack,engine,engine);}
 u32 Startup::create_loading_animation(AnmFile& file){return engine.manager.create_at(file,6,{480,392,0},false,AnimationPlacement::WorldBack,engine,engine);}
-u32 Startup::begin_thread(CallbackToken token,void*,u32 flags,u32& id){if(token!=loader_callback||flags)__builtin_trap();loading=true;id=1;return 1;}
+u32 Startup::begin_thread(CallbackToken token,void*,u32 flags,u32& id){if(token!=loader_callback||flags)eagler::compiler::Trap();loading=true;id=1;return 1;}
 u32 Startup::wait_thread(u32,u32){loading=false;return 0;}
 void Startup::close_thread(u32){loading=false;}
-void Startup::sleep(u32){__builtin_trap();}
+void Startup::sleep(u32){eagler::compiler::Trap();}
 }
 
 namespace th10::browser {

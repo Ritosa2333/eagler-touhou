@@ -1,3 +1,4 @@
+import {commonInclude} from './common-root.mjs';
 import {execFileSync} from 'node:child_process';
 import {readFileSync,mkdirSync} from 'node:fs';
 import {resolve} from 'node:path';
@@ -17,7 +18,7 @@ for(const [name,expected] of Object.entries(build.sourceFiles)){
 }
 const file=resolve(out,'renderer-check.wasm');
 execFileSync(process.env.TH_PYTHON??'python',[resolve(sdk,'install/emscripten/emcc.py'),
-'-O2','-std=c++17','-DTH_NATIVE_PLATFORM=1','-fno-exceptions','-fno-rtti','-sDEFAULT_TO_CXX=1',
+'-O2','-std=c++17','-I'+commonInclude,'-DTH_NATIVE_PLATFORM=1','-fno-exceptions','-fno-rtti','-sDEFAULT_TO_CXX=1',
 resolve(root,'portable/subpixel-check.cpp'),
 ...['AnmRenderer','Arithmetic','GameMath'].map(n=>n==='AnmRenderer'&&process.env.TH_RENDERER_OBJECT?resolve(process.env.TH_RENDERER_OBJECT):resolve(obj,'cpp_game_'+n+'.cpp.o')),
 resolve(obj,'softfloat.o'),'-sSTANDALONE_WASM=1','-sSTACK_SIZE=1048576','-o',file],

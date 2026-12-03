@@ -1,3 +1,4 @@
+#include <eagler/compiler/Intrinsics.hpp>
 #include "../game/CallbackNames.hpp"
 #include "Title.hpp"
 #include "AudioData.hpp"
@@ -72,13 +73,13 @@ void MenuMusic::load_music(const char* file){owner.music_control().prepare(0,fil
 void MenuMusic::play_music(){owner.music_control().play(0,0);}
 MenuDraw::MenuDraw(Title& o):owner(o){game=&o.state.game;scores=&o.scores.data;replay=&o.state.replay;alphabet=o.data.alphabet;characters=o.data.characters;difficulties=o.data.difficulties;stage_names=o.data.stage_names;replay_stage_names=o.data.replay_stage_names;color=&o.common.value->color;text_mode=reinterpret_cast<u32*>(&o.common.value->shadow);}
 ReplayDate MenuDraw::local_date(i32 timestamp){return owner.calendar.local_date(timestamp);}
-void MenuDraw::text(const Vec3& position,const char* pattern,const TextArgument* args,u32 count){char text[512];if(format_text(text,sizeof(text),pattern,args,count)<0)__builtin_trap();owner.common.value->queue(text,position,false);}
+void MenuDraw::text(const Vec3& position,const char* pattern,const TextArgument* args,u32 count){char text[512];if(format_text(text,sizeof(text),pattern,args,count)<0)eagler::compiler::Trap();owner.common.value->queue(text,position,false);}
 MenuClear::MenuClear(Title& o):MenuMain(o){scores=&o.scores.data;replay=&o.state.replay;effects=&o.common.value->effects;stages=o.data.stages;current_stage=&o.state.current_stage;alphabet=o.data.alphabet;ranking=o.results;}
 void MenuClear::play_music(bool result){owner.music_control().prepare(0,result?"bgm/th10_17.wav":"bgm/th10_02.wav");owner.music_control().play(0,result?17:0);}
 void MenuClear::timestamp(i32& result){result=owner.calendar.timestamp();}
 Replay* MenuClear::preview(const char* name){return owner.preview(name);}
 void MenuClear::delete_replay(Replay* replay){owner.delete_replay(replay);}
-void MenuClear::save_replay(const char* file,const char* player){if(!owner.state.replay)__builtin_trap();const auto& motion=owner.state.motion;const auto tail=motion.playing?std::vector<u8>{}:motion.trailer(10);if((motion.used()&&!motion.playing&&tail.empty())||owner.writer.save(*owner.state.replay,file,player,tail))__builtin_trap();}
+void MenuClear::save_replay(const char* file,const char* player){if(!owner.state.replay)eagler::compiler::Trap();const auto& motion=owner.state.motion;const auto tail=motion.playing?std::vector<u8>{}:motion.trailer(10);if((motion.used()&&!motion.playing&&tail.empty())||owner.writer.save(*owner.state.replay,file,player,tail))eagler::compiler::Trap();}
 MenuLoop::MenuLoop(Title& o):owner(o){
     o.bind_animation(*this);game=&o.state.game;return_screen=&o.state.return_screen;inactive_frames=&o.state.inactive_frames;demo_index=&o.state.demo_index;pending_screen=&o.state.pending_screen;
     held=reinterpret_cast<u32*>(&o.input.player_profiles[0].input.raw);engine_flags=&o.state.engine_flags;files=o.engine.manager.files;loading_animation=&o.common.value->loading_animation;stages=o.data.stages;current_stage=&o.state.current_stage;demo_files=o.data.demo_files;replay_filename=o.state.replay_filename;
@@ -113,7 +114,7 @@ void MenuLoop::update_menu(TitleMenu& t,i32 screen){
 #endif
     selection.stage();break;
     case 11:TitleScores{t,owner.score}.update();break;case 12:TitleReplays{t,owner.replays}.update();break;case 14:MusicRoom{t,owner.music}.update();break;
-    case 15:if(!owner.results)__builtin_trap();owner.clear.ranking=owner.results;TitleClear{t,owner.clear}.update_rank();break;
+    case 15:if(!owner.results)eagler::compiler::Trap();owner.clear.ranking=owner.results;TitleClear{t,owner.clear}.update_rank();break;
     case 16:TitleClear{t,owner.clear}.update_save();break;
     }
 }
@@ -126,10 +127,10 @@ void MenuResources::release_animations(AnmFile& file){file.release(owner.engine.
 void MenuResources::delete_replay(Replay* replay){owner.delete_replay(replay);}
 void MenuResources::free_file(void* bytes){std::free(bytes);}
 void MenuResources::report_error(){owner.error=-1;}
-u32 MenuResources::begin_thread(CallbackToken token,void*,u32 flags,u32& id){if(token!=loader_callback||flags)__builtin_trap();owner.loading_task={};owner.loading=true;id=1;return 1;}
+u32 MenuResources::begin_thread(CallbackToken token,void*,u32 flags,u32& id){if(token!=loader_callback||flags)eagler::compiler::Trap();owner.loading_task={};owner.loading=true;id=1;return 1;}
 u32 MenuResources::wait_thread(u32,u32){owner.loading=false;return 0;}
 void MenuResources::close_thread(u32){owner.loading=false;}
-void MenuResources::sleep(u32){__builtin_trap();} // Only the resumable loader is scheduled.
+void MenuResources::sleep(u32){eagler::compiler::Trap();} // Only the resumable loader is scheduled.
 Title::Title(GameState& s,AnimationEngine& e,Common& c,Fonts& f,Input& i,Audio& a,Scores& records,ScreenEffects& fx):state(s),engine(e),common(c),fonts(f),input(i),audio(a),scores(records),effects(fx),data(menu_data(s.chinese)),calendar(default_calendar()),update_chain(&e.chain_value),main(*this),selection(*this),keys(*this),options(*this),score(*this),replays(*this),music(*this),draw(*this),clear(*this),loop(*this),resources(*this),writer(records.files,calendar,s.game,s.active_time,s.total_time,s.motion.cheat_movement_used,s.chinese){engine.register_receiver(*this);}
 Title::~Title(){if(value){auto* title=value;TitleResources{*title,resources}.shutdown();std::free(title);}while(previews)delete_replay(&previews->document.value);engine.unregister_receiver(*this);}
 bool Title::initialize(){if(value)return true;value=TitleResources::create(resources);if(!value)return false;advance_loading();return error==0;}
@@ -139,9 +140,9 @@ bool Title::invoke(CallbackToken token,void* object,i32& result){if(token==callb
 #endif
 u32 Title::create(AnmFile& file,i32 script){return engine.manager.create(file,script,15,AnimationPlacement::WorldBack,engine,engine);}
 void Title::sound(i32 id){audio.manager.queue_effect(id,0,sound_definitions);}
-void Title::text(AnmVm& vm,u32 color,const char* pattern,const TextArgument* args,u32 count,TextAlignment alignment){char text[128];if(format_text(text,sizeof(text),pattern,args,count)<0)__builtin_trap();AnmText::draw(vm,color,text,alignment,fonts);}
+void Title::text(AnmVm& vm,u32 color,const char* pattern,const TextArgument* args,u32 count,TextAlignment alignment){char text[128];if(format_text(text,sizeof(text),pattern,args,count)<0)eagler::compiler::Trap();AnmText::draw(vm,color,text,alignment,fonts);}
 Replay* Title::preview(const char* name){auto* bytes=std::malloc(sizeof(Preview));if(!bytes)return nullptr;auto* p=new(bytes)Preview(scores.files,state.game.flags,previews);if(p->document.load(name)){p->~Preview();std::free(p);return nullptr;}previews=p;return &p->document.value;}
-void Title::delete_replay(Replay* replay){if(!replay)return;for(auto** link=&previews;*link;link=&(*link)->next){auto* p=*link;if(&p->document.value==replay){*link=p->next;p->~Preview();std::free(p);return;}}if(results){results->delete_replay(replay);return;}__builtin_trap();}
+void Title::delete_replay(Replay* replay){if(!replay)return;for(auto** link=&previews;*link;link=&(*link)->next){auto* p=*link;if(&p->document.value==replay){*link=p->next;p->~Preview();std::free(p);return;}}if(results){results->delete_replay(replay);return;}eagler::compiler::Trap();}
 AudioGame Title::music_control(){AudioGame game{audio.manager,&scores.data,&state.configuration.display_flags,&engine.speed};
 #ifdef TH_ENABLE_THPRAC
     game.practice=&state.practice;

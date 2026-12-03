@@ -1,3 +1,4 @@
+#include <eagler/compiler/Intrinsics.hpp>
 #include "SoundStream.hpp"
 namespace th10 {
 namespace {constexpr i32 uninitialized=static_cast<i32>(0x800401f0u);}
@@ -27,7 +28,7 @@ i32 SoundStream::update(bool loop,SoundBufferEnvironment& env){
     played_bytes+=play<previous_play_cursor?buffer_bytes-previous_play_cursor+play:play-previous_play_cursor;
     previous_play_cursor=play;
     if(silent&&played_bytes>=wave->total_bytes)env.stop(buffers[0]);
-    if(!buffer_bytes)__builtin_trap();write_cursor=(write_cursor+area.first_bytes)%buffer_bytes;return 0;
+    if(!buffer_bytes)eagler::compiler::Trap();write_cursor=(write_cursor+area.first_bytes)%buffer_bytes;return 0;
 }
 i32 SoundStream::reset(SoundBufferEnvironment& env){
     if(!buffers||!buffers[0]||!wave)return uninitialized;
