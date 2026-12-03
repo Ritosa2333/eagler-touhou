@@ -3481,13 +3481,12 @@
  unsigned messageMusicSerial=0;
  auto& routeChoice=ownedBattle.routeChoice;
  bool routeChoiceConfigured=false,routeChoiceStarted=false;
-@@ -334,11 +318,7 @@
+@@ -334,10 +318,7 @@
      std::optional<th128::StageWorld::ThpracChapter> practice;
      std::shared_ptr<th128::record::NativeRunReplay> practiceReplay;
      double practiceReplayOrigin=0,practiceReplayClock=0;
 -    bool practicePlayback=false,sourcePlaybackComplete=false,sourceOriginalReplay=false;
 -    th128::player::hit::Timer replayPlayerProtection{};
--    bool shotLevelNotice=false;
 -    std::shared_ptr<th128::hud::PerfectHud> hud;
 -    std::shared_ptr<th128::stage::StageTransitionHost> clearScreen;
 +    bool practicePlayback=false,sourcePlaybackComplete=false;
@@ -3502,13 +3501,12 @@
      int grazeCount=0,powerRaw=0;
      float cumulativeFrozenArea=0;
      int perfectCharge=0,shotDifficulty=0;
-@@ -366,6 +345,9 @@
+@@ -366,6 +345,8 @@
      unsigned debugReviveRefills=0;
      int debugLastRefillBefore=0,debugLastRefillAfter=0;
      th128::Random gameRandom{},displayRandom{};
 +    std::shared_ptr<th128::hud::PerfectHud> hud;
 +    std::shared_ptr<th128::stage::StageTransitionHost> clearScreen;
-+    bool shotLevelNotice=false;
      bool preInitBound=false;
      th128::Random preInitGameRandom{},preInitDisplayRandom{};
      bool targetBound=false;
@@ -4397,7 +4395,7 @@
                  ||replayPlayback.generation()!=worldGeneration||replayPlayback.stage()!=unsigned(currentId)
                  ||replayPlayback.rank()!=unsigned(worldStartDifficulty)||replayPlayback.pending()||replayPlayback.consumed()
                  ||currentStageProgress!=progress||gate74||message78||sessionPresent!=1||sessionField74
-@@ -3599,10 +3639,14 @@
+@@ -3599,10 +3639,13 @@
          operationError="active Perfect Freeze cannot be represented in the opaque stage carry";return 0;
      }
      StageCarryRecord candidate;
@@ -4406,7 +4404,6 @@
 +        candidate.clearScreen=stageTransition;
 +        // A fast dialogue choice can deliver MSG0 before the usual fade trigger.
 +        if(stageTransition->elapsed()<=120&&!stageTransition->interrupt(1,operationError))return 0;
-+        candidate.shotLevelNotice=spellsConfigured&&spellVisuals->hasShotLevelNotice();
 +    }
      const auto transition=stageTransition->state();
 -    if(!originalReplayHandoffReady(transition)){
@@ -4424,7 +4421,7 @@
      candidate.nextId=transition.nextId;
      candidate.nextProgress=transition.nextProgress;
      candidate.sourceControlCurrent=transition.controlCurrent;
-@@ -3651,17 +3695,9 @@
+@@ -3651,16 +3695,9 @@
              operationError="ordinary Replay carry requires its completed actual native input history";return 0;
          }
          candidate.sourcePlaybackComplete=true;
@@ -4432,7 +4429,6 @@
 -        if(candidate.sourceOriginalReplay){
 -            candidate.replayPlayerProtection=playerHit->snapshot().protection;
 -            candidate.hud=perfectHud;
--            candidate.shotLevelNotice=spellsConfigured&&spellVisuals->hasShotLevelNotice();
 -            candidate.clearScreen=stageTransition;
 -        }
      }
@@ -4471,7 +4467,7 @@
                                            {playerPose.x,playerPose.y,playerPose.z},operationError)){
          world->reportRuntimeFault(operationError);return 0;
      }
-     if(spellsConfigured&&!spellVisuals->initializeShotLevel(playerShotGroups->state().group,operationError,stageCarry.shotLevelNotice)){
+     if(spellsConfigured&&!spellVisuals->initializeShotLevel(playerShotGroups->state().group,operationError)){
          world->reportRuntimeFault(operationError);return 0;
      }
 -    if(!stageCarry.sourceOriginalReplay&&playerWindowControl.perfectCharge4b4d70/10000<stageCarry.perfectCharge/10000
