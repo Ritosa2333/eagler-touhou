@@ -2248,7 +2248,19 @@
       "normal": "ports/th14",
       "multiplayer": "ports/th14-mp",
       "base": "c4faf858a047bfe2b26d6274ab946a5166ec576e",
-      "history": []
+      "history": [
+        {
+          "kind": "manual",
+          "base": "c4faf858a047bfe2b26d6274ab946a5166ec576e",
+          "source": "c50b4dc553d161dea55a6b6bcf41aa1c6daa3dd1",
+          "targetHead": "7227be792cd9fb992a4fbfd2e98f3bef8b2139e5",
+          "paths": [
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/AnmInterpreter.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/AnmVm.hpp"
+          ],
+          "note": "多人版同步子动画初始化前退出指令解释器，以减少浏览器 Wasm 栈占用。单机测试夹具同时用于验证两种构建。"
+        }
+      ]
     }
   }
 }
