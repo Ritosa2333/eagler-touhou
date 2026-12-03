@@ -131,9 +131,9 @@ single performs. Casting the IEEE double result to float rounds a second time; d
 
 A pi ratio that ILSpy prints as `Math.PI * 2.0`, `Math.PI / 2.0`, `Math.PI * 2.0 / 3.0` or `Math.PI / 18.0` is one `ldc.r8` in the retail IL: the IEEE value of that ratio. The rewriter leaves those expressions alone, and the operation that consumes the literal (`value + 2π`, `Direction - π/2`) still rounds once. Rounding the ratio itself to 24 bits first moves a wrapped angle by one float step: adding the 24-bit `2π` to the Koishi fan's opening angle stores `3.665191650390625` where the retail stores `3.665191411972046`. `120.0 * Math.PI / 180.0` and `x * Math.PI * 2.0` are real multiplies in the IL, so those stay `Mul24` and `Div24`.
 
-Measured on replay `thSSS_19` over 2,000 ticks, the largest position gap is 0.00032 px, at tick 1996.
-The first gap is one float step on a bullet at tick 1874. The Koishi fan's opening bullet stores the
-retail direction `4615435696138616832`, and the player direction at tick 314 matches the retail bits.
+A script event keeps its center by formatting the current float with `Single`'s 7-digit general format and parsing that text back. `212.750015` prints as `212.75` and parses back to `212.75`. Patch `017` writes the event region with `ToString("G7")`, which is that format. The sine event `角度增加30，正弦，75帧` then uses the retail center.
+
+Measured on replay `thSSS_19` through all 35,013 ticks, position, direction and emit-direction bits match the retail capture. Frame 14,160 stays in lockstep, and the browser runs to the same last tick as the retail process. The Koishi fan's opening bullet stores the retail direction `4615435696138616832`, and the player direction at tick 314 matches the retail bits.
 
 `a * Sin(x)` and `a * Cos(x)` stay on `MulSin` / `MulCos`, including when `a` is a float such as
 `Velocity`. The product uses the transcendental's 64-bit register value, the one that has not yet
@@ -148,11 +148,6 @@ divides and square roots against a 32-bit .NET Framework process whose x87 preci
 single. On this machine that corpus matches the x87, including every `MulSin` / `MulCos` whose
 transcendental bits already match.
 
-A 2,000-tick capture of replay `thSSS_19` stays in lockstep with the retail process. The five
-`BaseStraightLaser_CS` directions at frame 109 match bit for bit. The first position difference is
-frame 148, one float ulp on a player bullet, and the largest position difference in the window is
-0.0045 px. The VERIFY table stays at 待核对; this capture ends at tick 2,000, before frame 14,160.
-
 ## Integration
 
 `tools/TransformSources/Program.cs` rewrites `Math.Sin(`/`Math.Cos(`/`Math.Atan2(`/`Math.Atan(` to
@@ -161,5 +156,5 @@ series stays free of a mechanical 146-site edit and the decompiled sources stay 
 browser project links `tools/x87-math/X87Math.cs` directly.
 
 Patches `010`/`011` are retired: their float-32 rounding contradicts the retail IL (plain `ldc.r8` /
-`mul` / `add` with a single final `conv.r4`), and the replay check measures less drift without them
-(see [replay-verify-windows.md](replay-verify-windows.md)).
+`mul` / `add` with a single final `conv.r4`). With them off, replay `thSSS_19` matches the retail
+capture for all 35,013 ticks ([replay-verify-windows.md](replay-verify-windows.md)).
