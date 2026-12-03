@@ -25,7 +25,7 @@ class BookState extends ChangeNotifier {
   final GameFavorites favorites;
   final GamePlayHistory? history;
   final searchController = TextEditingController();
-  final expanded = {BookCategory.windows, BookCategory.versus};
+  final expanded = {BookCategory.windows};
   BookCategory category = BookCategory.all;
   GameOrder order = GameOrder.number;
   bool covers = true;

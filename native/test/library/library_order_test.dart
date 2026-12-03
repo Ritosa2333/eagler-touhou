@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -181,45 +180,25 @@ void main() {
         final library = find.byType(LibraryPage);
         final side = find.byType(BookSidebar);
         final areas = [library, if (desktop) side];
+        Finder anchor(Finder area, String id) => area == side
+            ? _in(area, find.byKey(ValueKey((BookCategory.windows, id))))
+            : _favorite(area, id);
         final start = [
-          for (final area in areas) tester.getCenter(_favorite(area, 'th07')),
+          for (final area in areas) tester.getCenter(anchor(area, 'th07')),
         ];
         final otherStart = [
-          for (final area in areas) tester.getCenter(_favorite(area, 'th08')),
+          for (final area in areas) tester.getCenter(anchor(area, 'th08')),
         ];
-
         if (desktop) {
-          final row = _in(
-            side,
-            find.byKey(const ValueKey((BookCategory.windows, 'th07'))),
-          );
-          final hoveredStar = _favorite(side, 'th07');
-          final pointer = await tester.createGesture(
-            kind: PointerDeviceKind.mouse,
-          );
-          await pointer.addPointer(location: const Offset(1000, 600));
-          await pointer.moveTo(tester.getCenter(row));
-          await tester.pump();
-          expect(
-            tester.widget<FavoriteButton>(hoveredStar).tileHovered,
-            isTrue,
-          );
-          await pointer.moveTo(tester.getCenter(hoveredStar));
-          await tester.pump();
-          expect(
-            tester.widget<FavoriteButton>(hoveredStar).tileHovered,
-            isTrue,
-          );
-          await pointer.removePointer();
-          await tester.pumpAndSettle();
+          expect(_in(side, find.byType(FavoriteButton)), findsNothing);
         }
 
         await _reverse(tester);
         await tester.pump(const Duration(milliseconds: 40));
 
         for (final (index, area) in areas.indexed) {
-          final star = _favorite(area, 'th07');
-          final distance = (tester.getCenter(star) - start[index]).distance;
+          final moving = anchor(area, 'th07');
+          final distance = (tester.getCenter(moving) - start[index]).distance;
           final total = (otherStart[index] - start[index]).distance;
           expect(total, greaterThan(1));
           if (reduced) {
@@ -228,10 +207,9 @@ void main() {
             expect(distance, greaterThan(1));
             expect(distance, lessThan(total));
             if (area == side || view == 'desktop-list') {
-              final row = find.ancestor(
-                of: star,
-                matching: find.byType(GameRow),
-              );
+              final row = area == side
+                  ? moving
+                  : find.ancestor(of: moving, matching: find.byType(GameRow));
               expect(
                 tester.widget<GameRow>(row).movement.value,
                 isNot(Offset.zero),
@@ -242,8 +220,8 @@ void main() {
 
         await tester.pumpAndSettle();
         for (final (index, area) in areas.indexed) {
-          expect(tester.getCenter(_favorite(area, 'th07')), otherStart[index]);
-          expect(tester.getCenter(_favorite(area, 'th08')), start[index]);
+          expect(tester.getCenter(anchor(area, 'th07')), otherStart[index]);
+          expect(tester.getCenter(anchor(area, 'th08')), start[index]);
         }
 
         await tester.ensureVisible(_favorite(library, 'th07'));

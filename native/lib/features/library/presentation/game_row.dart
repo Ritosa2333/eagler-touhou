@@ -4,7 +4,6 @@ import 'package:touhouonline/features/library/presentation/book_motion.dart';
 import 'package:touhouonline/features/library/presentation/book_state.dart';
 import 'package:touhouonline/features/library/presentation/favorite_button.dart';
 import 'package:touhouonline/features/library/presentation/game_artwork.dart';
-import 'package:touhouonline/l10n/strings.dart';
 import 'package:touhouonline/shared/domain/game.dart';
 import 'package:touhouonline/shared/ui/launcher_list_row.dart';
 import 'package:touhouonline/shared/ui/launcher_pressable.dart';
@@ -56,7 +55,7 @@ class GameRow extends StatelessWidget {
     required this.open,
     this.selected = false,
     this.dense = false,
-    this.toggleSelection,
+    this.showFavorite = true,
     this.movement = const AlwaysStoppedAnimation(Offset.zero),
   });
   final BookState book;
@@ -64,7 +63,7 @@ class GameRow extends StatelessWidget {
   final VoidCallback open;
   final bool selected;
   final bool dense;
-  final VoidCallback? toggleSelection;
+  final bool showFavorite;
   final Animation<Offset> movement;
 
   @override
@@ -92,7 +91,7 @@ class GameRow extends StatelessWidget {
             borderRadius: LauncherRadius.xs,
           ),
           title: Padding(
-            padding: const EdgeInsetsDirectional.only(end: 36),
+            padding: EdgeInsetsDirectional.only(end: showFavorite ? 36 : 0),
             child: GameTitleLine(
               game,
               style: dense
@@ -118,31 +117,15 @@ class GameRow extends StatelessWidget {
           ),
         ),
       ),
-      PositionedDirectional(
-        top: 0,
-        end: 1,
-        child: FavoriteButton(
-          book: book,
-          game: game,
-          tileHovered: hovered,
-          compact: true,
-        ),
-      ),
-      if (toggleSelection case final VoidCallback toggle)
+      if (showFavorite)
         PositionedDirectional(
-          start: 2,
           top: 0,
-          bottom: 0,
-          child: Center(
-            widthFactor: 1,
-            child: Transform.translate(
-              offset: Offset(0, 5 - (dense ? 32 : 40) / 2),
-              child: GameSelectionMarker(
-                game: game,
-                selected: selected,
-                onPressed: toggle,
-              ),
-            ),
+          end: 1,
+          child: FavoriteButton(
+            book: book,
+            game: game,
+            tileHovered: hovered,
+            compact: true,
           ),
         ),
     ],
@@ -181,46 +164,6 @@ class BookRowSurface extends StatelessWidget {
       onPressed: onPressed,
       showsHover: !hovered && !selected,
       child: child,
-    );
-  }
-}
-
-class GameSelectionMarker extends StatelessWidget {
-  const GameSelectionMarker({
-    super.key,
-    required this.game,
-    required this.selected,
-    required this.onPressed,
-  });
-
-  final Game game;
-  final bool selected;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Semantics(
-      checked: selected,
-      child: IconButton(
-        tooltip: context.strings.filterMultiplayerGame(game.title),
-        onPressed: onPressed,
-        style: IconButton.styleFrom(
-          fixedSize: const Size.square(26),
-          minimumSize: const Size.square(26),
-          padding: EdgeInsets.zero,
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        ),
-        icon: CircleAvatar(
-          radius: 7,
-          backgroundColor: colors.surface,
-          foregroundColor: selected ? colors.primary : colors.onSurfaceVariant,
-          child: Icon(
-            selected ? Icons.check_circle : Icons.radio_button_unchecked,
-            size: 14,
-          ),
-        ),
-      ),
     );
   }
 }

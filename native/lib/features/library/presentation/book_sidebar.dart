@@ -38,11 +38,31 @@ class BookSidebar extends StatelessWidget {
     builder: (context, _) => _list(context),
   );
 
+  bool _categorySelected(BookCategory group) => selection == null
+      ? book.category == group
+      : selection!.value.isEmpty && book.category == group;
+
+  void _activateGroup(BuildContext context, BookCategory group) {
+    final wasSelected = _categorySelected(group);
+    final wasExpanded = book.expanded.contains(group);
+    if (selection case final LobbySelection selected) {
+      selected.clear();
+      book.select(group);
+    } else {
+      book.select(group);
+      final root = multiplayer ? '/lobby' : '/';
+      if (GoRouterState.of(context).uri.path != root) {
+        context.go(root);
+      }
+    }
+    if (group != BookCategory.all && (!wasExpanded || wasSelected)) {
+      book.toggleExpanded(group);
+    }
+  }
+
   Widget _list(BuildContext context) {
     final strings = context.strings;
-    final groups = multiplayer
-        ? BookCategory.multiplayerGroups
-        : BookCategory.values;
+    final groups = BookCategory.values;
     final visible = {
       for (final group in groups)
         group: book
@@ -82,24 +102,8 @@ class BookSidebar extends StatelessWidget {
                   expanded: book.expanded.contains(group),
                   headerBuilder: (context, unfold) => BookRowSurface(
                     key: ValueKey(group),
-                    selected: selection == null
-                        ? book.category == group
-                        : group == BookCategory.all && selection!.value.isEmpty,
-                    onPressed: () {
-                      if (selection case final LobbySelection selected) {
-                        if (group == BookCategory.all) {
-                          selected.clear();
-                        } else {
-                          book.toggleExpanded(group);
-                        }
-                        return;
-                      }
-                      book.select(group);
-                      final root = multiplayer ? '/lobby' : '/';
-                      if (GoRouterState.of(context).uri.path != root) {
-                        context.go(root);
-                      }
-                    },
+                    selected: _categorySelected(group),
+                    onPressed: () => _activateGroup(context, group),
                     child: LauncherListRow(
                       minHeight: 38,
                       minVerticalPadding: 0,
@@ -167,15 +171,13 @@ class BookSidebar extends StatelessWidget {
                           child: GameRow(
                             key: ValueKey((group, game.id)),
                             dense: true,
+                            showFavorite: false,
                             movement: movement((group, game.id)),
                             book: book,
                             game: game,
                             selected:
                                 selection?.value.contains(game.id) ??
                                 selectedGame == game.id,
-                            toggleSelection: selection == null
-                                ? null
-                                : () => selection!.toggle(game),
                             open: () {
                               if (selection
                                   case final LobbySelection selected) {
