@@ -1264,7 +1264,7 @@ void StageBattle::step_bomb() {
     const i32 age_before = bomb_age;
     const float rate = sim.time_rate();
     const bool full_speed = rate > 0.99f && rate < 1.01f;
-    const bool tick_after_update = character_ <= 1;
+    const bool tick_after_update = character_ != 2;
     if (tick_after_update) {
         bomb_age = i32(bomb_age_accumulator_);
     } else if (bomb_age < 0) {
@@ -1387,9 +1387,9 @@ void StageBattle::step_bomb() {
             sim.cancel_lasers_box(ray.center, {320, 32, 0}, ray.angle, laser_items);
         }
     } else {
-        if (age_advanced && bomb_age < YoumuBomb::kActiveFrames) {
-            GameRandom::tag(15);
-            if (auto spawn = youmu_bomb_.step(bomb_age, sim.random)) {
+        if (bomb_age < YoumuBomb::kActiveFrames) {
+            if (age_advanced) GameRandom::tag(15);
+            if (auto spawn = youmu_bomb_.step(bomb_age, sim.random, full_speed ? 1.0f : rate, age_advanced)) {
                 youmu_slash_spawns_.push_back(*spawn);
                 if (host_ && (!host_->hud_sound(44) || !host_->hud_sound(27))) {
                     error_ = "Youmu bomb slash sound failed";
