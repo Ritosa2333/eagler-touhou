@@ -97,3 +97,9 @@ make shot CMD='node eagler-touhou/ports/th13/tools/shot-frames.mjs'
 双会话确定性自检 → 合成 `side-by-side.png`。量测与阈值判定：
 `python3 scripts/visual_diff.py --golden artifacts/reference/golden --ours <移植帧目录>`
 （帧文件需按 `frame_%06d.png` 命名，驱动产物改名复制即可）。
+
+## 普通版修改同步
+
+目录来源和接收方式见[普通版与多人版同步](../../../docs/adaptation/port-sync.md)。多人构建固定 `TH13_MULTIPLAYER=1`，thprac 接入在普通目录维护。
+
+原生音频遵循[共用设备回调与生命周期](../../../docs/architecture/native-platforms.md#音频设备的线程与生命周期)。
