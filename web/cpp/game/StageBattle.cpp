@@ -411,6 +411,7 @@ void StageBattle::retire_damage_registration(PlayerShot& shot) {
 void StageBattle::sync_damage_registrations(const std::bitset<256>& expanded_beams) {
     std::array<i32, 256> center_writer{};
     std::array<i32, 256> width_writer{};
+    std::array<i32, 256> shot_writer{};
     for (auto& registration : damage_registrations) {
         if (!registration.active || !(registration.flags & 1u)) continue;
         if (registration.owner != DamageRegistration::Owner::Shot) continue;
@@ -436,6 +437,7 @@ void StageBattle::sync_damage_registrations(const std::bitset<256>& expanded_bea
             registration.center_y = owner->damage_y;
             registration.width = owner->width;
         } else {
+            shot_writer[slot] = owner->pool_slot + 1;
             registration.center_x = owner->x;
             registration.center_y = owner->y;
             registration.width = owner->width;
@@ -444,23 +446,29 @@ void StageBattle::sync_damage_registrations(const std::bitset<256>& expanded_bea
             registration.damage = owner->damage;
         }
     }
-    for (const auto& beam : shots) {
-        const auto slot = size_t(beam.registration_slot);
-        if (!beam.alive || beam.state != 1 || beam.behavior != 2 || beam.anchor <= 0 ||
-            slot >= damage_registrations.size() || beam.pool_slot < 0)
-            continue;
+    for (const auto& shot : shots) {
+        const auto slot = size_t(shot.registration_slot);
+        if (!shot.alive || shot.state != 1 || slot >= damage_registrations.size() || shot.pool_slot < 0) continue;
         auto& registration = damage_registrations[slot];
         if (!registration.active) continue;
-        const i32 order = beam.pool_slot + 1;
+        const bool beam = shot.behavior == 2;
+        if (beam && shot.anchor <= 0) continue;
+        const i32 order = shot.pool_slot + 1;
         if (order > center_writer[slot]) {
-            registration.center_x = beam.damage_x;
-            registration.center_y = beam.damage_y;
+            registration.center_x = beam ? shot.damage_x : shot.x;
+            registration.center_y = beam ? shot.damage_y : shot.y;
             registration.center_z = 0;
             center_writer[slot] = order;
         }
-        if (expanded_beams[size_t(beam.pool_slot)] && order > width_writer[slot]) {
-            registration.width = beam.width;
+        if ((!beam || expanded_beams[size_t(shot.pool_slot)]) && order > width_writer[slot]) {
+            registration.width = shot.width;
             width_writer[slot] = order;
+        }
+        if (!beam && order > shot_writer[slot]) {
+            registration.height = shot.height;
+            registration.angle = shot.angle;
+            registration.damage = shot.damage;
+            shot_writer[slot] = order;
         }
     }
 }
