@@ -837,6 +837,9 @@ export const PRODUCT_GAMES = Object.freeze({
         number: "16",
         title: "東方天空璋",
         subtitle: "Hidden Star in Four Seasons",
+        scoreLoadouts: Object.freeze(['multiplayer.character.reimu', 'multiplayer.loadout.cirno',
+            'multiplayer.support.th11_aya', 'multiplayer.character.marisa'].map((labelKey, character) =>
+            Object.freeze({character, shot: 0, labelKey}))),
         storage: Object.freeze({
             saveRoot: "/savesth16",
             scoreFile: "scoreth16.dat",

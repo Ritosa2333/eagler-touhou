@@ -13,7 +13,7 @@ import {originalResourcesRequireImport} from '../../src/contracts/resource-mode.
 import {buildLanguageCatalog} from '../../src/launcher/language-catalog.mts';
 import {loadOfflineLanguageIndex} from '../../src/launcher/offline-language-index.mts';
 import type {SettingsContext} from '../models/game-settings';
-import {th128MountedLanguage} from '../../src/launcher/th128-managed-package.mts';
+import {th128InstalledEditions, th128InstalledSoundtrack, th128MountedLanguage} from '../../src/launcher/th128-managed-package.mts';
 import {th128RoomAvailable} from './runtime-entry-authority';
 
 export interface MetadataSnapshot {
@@ -28,15 +28,27 @@ export interface MetadataSnapshot {
   siteManifestError: unknown | null;
   releaseCatalogError: unknown | null;
 }
+function hasPublishedGameData({siteManifest, releaseCatalog}: Pick<MetadataSnapshot, 'siteManifest' | 'releaseCatalog'>, game: GameId) {
+  const publication = releaseCatalog?.games[game];
+  if (!publication) return false;
+  if (game !== 'th128') return true;
+  const pointer = siteManifest?.games[game]?.package;
+  return !!pointer && typeof pointer === 'object' && 'revision' in pointer && pointer.revision === publication.revision;
+}
 /** An import-only catalog entry can still have a package on an external host. */
 export function requiresLocalGameData(snapshot: Pick<MetadataSnapshot, 'siteManifest' | 'releaseCatalog'>, game: GameId): boolean {
   return originalResourcesRequireImport(snapshot.siteManifest, game) ||
-    (productRequiresImport(game) && !snapshot.releaseCatalog?.games[game]);
+    (productRequiresImport(game) && !hasPublishedGameData(snapshot, game));
+}
+export function installedGamePlayable(generation: InstalledPackageGeneration | null | undefined, host: SiteManifest | null) {
+  if (!generation) return false;
+  if (generation.game !== 'th128') return true;
+  return th128InstalledSoundtrack(generation) && !!(th128MountedLanguage(generation) || host?.games.th128?.th128LanguagePacks);
 }
 /** Only data that acquisition can commit to the Package Store belongs in the download queue. */
 export function canInstallGameData({siteManifest, releaseCatalog}: Pick<MetadataSnapshot, 'siteManifest' | 'releaseCatalog'>, game: GameId): boolean {
   const mode = siteManifest?.shared.resourceMode;
-  return !!siteManifest && !originalResourcesRequireImport(siteManifest, game) && (!!releaseCatalog?.games[game] ||
+  return !!siteManifest && !originalResourcesRequireImport(siteManifest, game) && (hasPublishedGameData({siteManifest, releaseCatalog}, game) ||
     !!siteManifest?.games[game]?.gameData.source && PRODUCT_GAMES[game].dataProvider === 'retail-memory' &&
       (siteManifest.profile === 'web-development' || mode !== 'external' && !productRequiresImport(game)));
 }
@@ -174,7 +186,7 @@ export function createMetadataService(options: MetadataServiceOptions) {
     const importServer = productRequiresImport(gameId);
     // A product with a fixed import catalog mounts its own game language.
     const importLanguages = importServer && 'localLanguageOptions' in product ? product.localLanguageOptions : null;
-    const th128Language = gameId === 'th128' ? th128MountedLanguage(generation) : undefined;
+    const installedEditions = gameId === 'th128' ? th128InstalledEditions(generation) : [];
     const hasTh128OnlinePackage = gameId === 'th128' && !requiresLocalGameData(snapshot, gameId);
     const publishedLocales = hasTh128OnlinePackage ? snapshot.releaseCatalog?.games.th128?.locales : undefined;
     const japanese = {id: 'ja', title: '日本語', pack: null};
@@ -186,8 +198,8 @@ export function createMetadataService(options: MetadataServiceOptions) {
       : Array.isArray(publishedLocales) && publishedLocales.includes('lang_zh-hans') && publishedLocales.includes('ja')
       ? [japanese, {id: 'lang_zh-hans', title: '简体中文（thcrap）', pack: null},
         ...(publishedLocales.includes('lang_en') ? [english] : [])]
-      : th128Language === 'lang_en' ? [english]
-        : th128Language === 'ja' || (!th128Language && hasTh128OnlinePackage) ? [japanese] : importLanguages;
+      : installedEditions.length ? installedEditions.map(({id, title}) => ({id, title:title || th128Languages[id as keyof typeof th128Languages], pack:null}))
+        : hasTh128OnlinePackage ? [japanese] : importLanguages;
     return {
       productId, uiLocale: locale, hostFeatures: hostGame?.features,
       beautyInstalled: snapshot.beautyInstalled.has(gameId),
@@ -232,14 +244,3 @@ export function createMetadataService(options: MetadataServiceOptions) {
   };
 }
 export type MetadataService = ReturnType<typeof createMetadataService>;
-
-export function requiresTh128CompatibleGameData({siteManifest, releaseCatalog}: Pick<MetadataSnapshot, 'siteManifest' | 'releaseCatalog'>, game: GameId): boolean {
-  if (siteManifest?.shared.resourceMode === 'import' || siteManifest?.shared.gameDataImportOnly === true) return true;
-  if (!productRequiresImport(game)) return false;
-  const published = releaseCatalog?.games[game];
-  if (game !== 'th128') return !published;
-  // TH128 needs matching revisions from both halves of the host's metadata.
-  const pointer = siteManifest?.games.th128?.package;
-  return !published || !pointer || typeof pointer !== 'object' ||
-    !('revision' in pointer) || pointer.revision !== published.revision;
-}

@@ -225,7 +225,7 @@ function LauncherSurfaces({ host }: { host: LauncherHost }) {
   const gameStatistics = useBookGameStatistics(detailProduct?.gameId, host.runtimeLaunched === true,
     settings?.gameId === detailProduct?.gameId ? settings?.language : undefined);
   const save = gameStatistics?.status === 'ready' ? gameStatistics.save : undefined;
-  const playtime = (gameStatistics?.local?.status === 'ready' ? gameStatistics.local.data?.playtimeSeconds : null) ?? save?.statistics.playtimeSeconds;
+  const playtime = gameStatistics?.status === 'ready' ? gameStatistics.statistics?.playtimeSeconds : undefined;
   const statistics = detailProduct && <BookGameStatistics game={detailProduct.gameId} view={gameStatistics}/>;
   const friends = detailProduct && gameStatistics?.owner && (!compact || gameStatistics.status !== 'loading') ? (
     <SocialProvider key={gameStatistics.owner} username={gameStatistics.owner} includeLists list="friends">

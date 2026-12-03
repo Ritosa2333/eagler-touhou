@@ -289,6 +289,7 @@ export function createGameSettingsModel({storage, onChange}: {
     setMusic(value: MusicMode, options?: {prepare?: boolean}) {
       const state = required(), availability = resolveMusicAvailability(state.context.musicAvailability);
       if (state.gameId === 'th128') {
+        if (value === 'ogg-stream') value = 'ogg-full';
         if (value !== 'ogg-full' && value !== 'none' || value === 'ogg-full' && !availability.audio) return;
         publish({...state, music: value === 'ogg-full' && !availability.ogg ? 'none' : value,
           musicPreference: value, musicPreferenceExplicit: true}, 'music');

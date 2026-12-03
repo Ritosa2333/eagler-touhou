@@ -43,7 +43,7 @@ import {describeBrowserEnvironment} from '../../src/launcher/runtime-diagnostics
 import {createSitePreferencesModel, bindSitePreferencesToDocument} from '../models/site-preferences';
 import {createReplayModel, type ReplayModel} from '../models/replays';
 import {relocateReplayPlayback} from '../services/replay-relocation';
-import {createMetadataService, requiresTh128CompatibleGameData as requiresLocalGameData} from '../services/metadata';
+import {createMetadataService, installedGamePlayable, requiresLocalGameData} from '../services/metadata';
 import {createPackageAcquisition} from '../services/package-acquisition';
 import {prepareFilePlan, prepareGame, prepareGameCheck, prepareRoomResourcePlan, type MultiplayerPreparation, type GamePreparationInput, type PreparedGame} from '../services/game-preparation';
 import {th128RequestedMusic} from '../../src/launcher/th128-installed-config.mts';
@@ -1213,7 +1213,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
         publish({soloResourceCheck: game});
         try {
           if (productRequiresImport(game) && resourceMetadata.phase !== 'ready') await metadata.initialize();
-          missing = requiresLocalGameData(metadata.getSnapshot(), game) && !(await acquisition.readCurrent(game)).generation;
+          missing = requiresLocalGameData(metadata.getSnapshot(), game) && !installedGamePlayable((await acquisition.readCurrent(game)).generation, metadata.getSnapshot().siteManifest);
         } finally {publish({soloResourceCheck: null});}
       }
       if (missing) {

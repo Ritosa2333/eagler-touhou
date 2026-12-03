@@ -56,7 +56,8 @@ function isPublishedRuntime(entry) {
 }
 function resourcePolicy(product) {
   if (!product) return null;
-  const {testOnly, buildOptIn, ...policy} = product;
+  // The score roster labels the launcher matrix and has no resource payload.
+  const {testOnly, buildOptIn, scoreLoadouts, ...policy} = product;
   return policy;
 }
 

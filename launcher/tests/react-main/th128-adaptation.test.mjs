@@ -262,7 +262,7 @@ test('TH128 can choose full OGG before the local installation hint is ready', ()
   settings.hydrate(context);
   assert.equal(settings.getSnapshot().music, 'none');
   settings.setMusic('none');
-  settings.setMusic('ogg-full');
+  settings.setMusic('ogg-stream'); // Shared install dialog requests OGG playback.
   assert.equal(settings.getSnapshot().musicPreference, 'ogg-full');
   assert.equal(settings.getSnapshot().musicPreferenceExplicit, true);
   assert.equal(settings.getSnapshot().music, 'none');
