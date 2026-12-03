@@ -615,7 +615,7 @@
     "th10": {
       "normal": "ports/th10",
       "multiplayer": "ports/th10-mp",
-      "base": "386ef00fb186cc7dcbe873d8c29930964225d9b8",
+      "base": "543d0d5b63cb3272e19ec8d423055f150e2cf551",
       "history": [
         {
           "kind": "manual",
@@ -837,6 +837,29 @@
           "note": "原生图形创建失败回传并清理部分初始化资源，Web目标文件相同。完整目录双父合并接收，专项监控沿原基线。",
           "normalHistory": "a109a80513d5fb145b4c08ddf2cd188f2c9fde28",
           "multiplayerHistory": "19ce8d4babb5ec480c72e6b95ba95232003168a7"
+        },
+        {
+          "kind": "git-merge",
+          "base": "386ef00fb186cc7dcbe873d8c29930964225d9b8",
+          "source": "543d0d5b63cb3272e19ec8d423055f150e2cf551",
+          "targetHead": "fd94e718421f710f296e47834b1f822dd17c0c38",
+          "paths": [
+            "ports/th10-mp/CMakeLists.txt",
+            "ports/th10-mp/docs/DEVELOPMENT.md",
+            "ports/th10-mp/tests/localization-host-test.cpp",
+            "ports/th10-mp/web/cpp/game/Localization.cpp",
+            "ports/th10-mp/web/cpp/game/PracticeConfig.cpp",
+            "ports/th10-mp/web/cpp/game/RuntimeHost.hpp",
+            "ports/th10-mp/web/cpp/game/RuntimeOverride.cpp",
+            "ports/th10-mp/web/cpp/game/StageHints.cpp",
+            "ports/th10-mp/web/cpp/rebuild/third_party/fast_float.LICENSE",
+            "ports/th10-mp/web/cpp/rebuild/third_party/fast_float.h",
+            "ports/th10-mp/web/cpp/rebuild/third_party/fast_float.json",
+            "ports/th10-mp/web/cpp/sdl/FileHost.cpp"
+          ],
+          "note": "接收核心与宿主拆分及跨工具链修复，保留多人模式；本地化检查引用普通版唯一测试源。",
+          "normalHistory": "bb26acdf8ef37e470ac89989d8502b93a71dd25a",
+          "multiplayerHistory": "2bb060258665bbe3a49d19f696fb1a7443ea7d61"
         }
       ],
       "origin": {
