@@ -1,3 +1,4 @@
+#include <eagler/wasm/Export.hpp>
 #ifdef TH_NATIVE_PLATFORM
 #include "PlatformHost.hpp"
 #include "../platform/PlatformDevices.hpp"
@@ -21,7 +22,7 @@ void th08_replay_error(){SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Cannot read
 namespace th08 {
 namespace {u32 eagler_music_source=1;}
 extern "C" u32 sdl_music_source_mode(){return eagler_music_source;}
-extern "C" __attribute__((export_name("sdl_music_source"))) void sdl_music_source(u32 mode){eagler_music_source=mode==2?2:1;}
+extern "C" EAGLER_WASM_EXPORT("sdl_music_source") void sdl_music_source(u32 mode){eagler_music_source=mode==2?2:1;}
 namespace {
 struct ArchiveFile final:ArchiveSource {
     SDL_IOStream* file=SDL_IOFromFile(sdl_host_path("/game/th08.dat").c_str(),"rb");

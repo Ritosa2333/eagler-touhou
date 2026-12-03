@@ -1,3 +1,4 @@
+#include <eagler/wasm/Export.hpp>
 #include "BrowserRuntime.hpp"
 #include <cstdlib>
 #include <algorithm>
@@ -6,7 +7,7 @@
 #endif
 using namespace th08;
 #ifdef __EMSCRIPTEN__
-#define EX(name) __attribute__((export_name(name)))
+#define EX(name) EAGLER_WASM_EXPORT(name)
 #else
 #define EX(name)
 #endif

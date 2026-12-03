@@ -1,3 +1,4 @@
+#include <eagler/wasm/Export.hpp>
 #include "../platform/LegacyDeviceAbi.hpp"
 #include "GraphicsHost.hpp"
 #include "../platform/PlatformDevices.hpp"
@@ -96,8 +97,8 @@ void sdl_validate_capture(){
  }
  arithmetic_mode(precision,rounding);capture_testing=false;capture_checked=true;
 }
-extern "C" __attribute__((export_name("sdl_capture_validation"))) u32 sdl_capture_validation(){return capture_checked?(capture_exact?1:2):0;}
-extern "C" __attribute__((export_name("sdl_capture_mismatches"))) u32 sdl_capture_mismatches(){return capture_mismatches;}
+extern "C" EAGLER_WASM_EXPORT("sdl_capture_validation") u32 sdl_capture_validation(){return capture_checked?(capture_exact?1:2):0;}
+extern "C" EAGLER_WASM_EXPORT("sdl_capture_mismatches") u32 sdl_capture_mismatches(){return capture_mismatches;}
 
 #ifndef TH_NATIVE_PLATFORM
 i32 sdl_graphics(u32 op,u32 a,u32 b,u32 c){
@@ -115,4 +116,4 @@ i32 sdl_graphics(u32 op,u32 a,u32 b,u32 c){
 #endif
 
 }
-extern "C" __attribute__((export_name("sdl_read_back"))) uint32_t sdl_read_back(){auto* g=touhou::sdl::current();if(!g)return 0;auto s=g->resolve(g->owner,g->state.target);g->read(s.handle);return reinterpret_cast<uintptr_t>(s.data);}
+extern "C" EAGLER_WASM_EXPORT("sdl_read_back") uint32_t sdl_read_back(){auto* g=touhou::sdl::current();if(!g)return 0;auto s=g->resolve(g->owner,g->state.target);g->read(s.handle);return reinterpret_cast<uintptr_t>(s.data);}
