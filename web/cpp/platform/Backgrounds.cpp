@@ -1,3 +1,4 @@
+#include <eagler/compiler/Intrinsics.hpp>
 #include "../game/CallbackNames.hpp"
 #include "Backgrounds.hpp"
 #include "../game/HighRefresh.hpp"
@@ -20,7 +21,7 @@ Backgrounds::Backgrounds(GameState& s,AnimationEngine& e,ScreenEffects& fx,FileS
     chain=&e.chain_value;callbacks=&e.callback_environment;update_callback=callback_id::StageUpdate;background_callback=callback_id::StageBackground;foreground_callback=callback_id::StageForeground;e.register_receiver(*this);
 }
 Backgrounds::~Backgrounds(){destroy(current);destroy(previous);engine.unregister_receiver(*this);}
-Stage* Backgrounds::create(const char* name,i32 offset){if(offset?previous:current)__builtin_trap();return StageResources::create(name,offset,*this);}
+Stage* Backgrounds::create(const char* name,i32 offset){if(offset?previous:current)eagler::compiler::Trap();return StageResources::create(name,offset,*this);}
 void Backgrounds::destroy(Stage* stage){if(stage){for(auto& entry:presentation)if(entry.owner==stage)entry={};StageResources{*stage,*this}.release();std::free(stage);}}
 void Backgrounds::snapshot(Stage& stage){
     PresentationStage* slot=nullptr;for(auto& entry:presentation)if(entry.owner==&stage){slot=&entry;break;}

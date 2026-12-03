@@ -1,3 +1,4 @@
+#include <eagler/compiler/Intrinsics.hpp>
 #include "../game/CallbackNames.hpp"
 #include "World.hpp"
 #include "../game/EnemyCommands.hpp"
@@ -38,11 +39,11 @@ struct Frame final:EnemyFrameEnvironment,EnemyDropEnvironment {
 };
 struct Script final:EclServices {
     World& w;Enemy* owner;Script(World& world,Enemy* enemy):w(world),owner(enemy){}
-    i32 integer(i32 id) override{if(!owner)__builtin_trap();Frame env(w);return EnemyVariables(owner->state,env).integer(id);}
-    Extended floating(i32 id) override{if(!owner)__builtin_trap();Frame env(w);return EnemyVariables(owner->state,env).floating(id);}
-    i32* integer_reference(i32 id) override{if(!owner)__builtin_trap();Frame env(w);return EnemyVariables(owner->state,env).integer_reference(id);}
-    float* float_reference(i32 id) override{if(!owner)__builtin_trap();Frame env(w);return EnemyVariables(owner->state,env).float_reference(id);}
-    i32 command(EclContext& context) override{if(!owner)__builtin_trap();return w.enemy_command(owner->state,context,*this);}
+    i32 integer(i32 id) override{if(!owner)eagler::compiler::Trap();Frame env(w);return EnemyVariables(owner->state,env).integer(id);}
+    Extended floating(i32 id) override{if(!owner)eagler::compiler::Trap();Frame env(w);return EnemyVariables(owner->state,env).floating(id);}
+    i32* integer_reference(i32 id) override{if(!owner)eagler::compiler::Trap();Frame env(w);return EnemyVariables(owner->state,env).integer_reference(id);}
+    float* float_reference(i32 id) override{if(!owner)eagler::compiler::Trap();Frame env(w);return EnemyVariables(owner->state,env).float_reference(id);}
+    i32 command(EclContext& context) override{if(!owner)eagler::compiler::Trap();return w.enemy_command(owner->state,context,*this);}
     void* allocate(u32 size) override{return std::malloc(size);}void release(void* p) override{std::free(p);}
 #ifdef TH_ENABLE_THPRAC
     // thprac_th10.cpp:527-547. The upstream EHOOK at 0x44fb9f freezes the ECL

@@ -1,3 +1,4 @@
+#include <eagler/compiler/Intrinsics.hpp>
 #include "EnemySceneEnvironment.hpp"
 namespace th10 {
 // Remaining scene-control cases of 0x40e770. Rendering, dialogue and spell
@@ -11,7 +12,7 @@ bool EnemyState::scene_command(EclContext& context,EclGlobals& globals,EnemyScen
         const auto* instruction=context.instruction;const auto length=static_cast<i32>(instruction->argument(3));
         // Names in the original spell record occupy 64 bytes. Reject malformed
         // oversized script data instead of corrupting the C++ host stack.
-        if(length<0||length>64)__builtin_trap();char name[65]{};u8 key=0x77,delta=7;
+        if(length<0||length>64)eagler::compiler::Trap();char name[65]{};u8 key=0x77,delta=7;
         for(i32 i=0;i<length;++i){name[i]=reinterpret_cast<const u8*>(instruction)[32+i]^key;key+=delta;delta+=0x10;}
         // The ECL id selects the localized name (spells.etl); the game then
         // offsets it per difficulty to index the per-record capture table.

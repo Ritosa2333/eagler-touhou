@@ -1,3 +1,4 @@
+#include <eagler/compiler/Intrinsics.hpp>
 #include "AudioControl.hpp"
 namespace th10 {
 namespace {i32 add(i32 a,i32 b){return static_cast<i32>(static_cast<u32>(a)+static_cast<u32>(b));}}
@@ -61,7 +62,7 @@ void AudioControl::update_effects(){
         const i32 effect=m.pending_effects[slot];if(effect<0)break;const i32 count=m.pan_count[slot];m.pending_effects[slot]=-1;
         if(count<0){if(m.effect_buffers[effect])env.effect_stop(m.effect_buffers[effect]);m.pan_count[slot]=0;continue;}
         i32 sum=0;for(i32 i=0;i<count;++i){i32 pan;std::memcpy(&pan,reinterpret_cast<const u8*>(&m)+offsetof(AudioManager,pan_values)+(slot*128+static_cast<u32>(i))*4,4);sum=add(sum,pan);}
-        if(!count||(sum==INT32_MIN&&count==-1))__builtin_trap();const i32 pan=sum/count;m.pan_count[slot]=0;
+        if(!count||(sum==INT32_MIN&&count==-1))eagler::compiler::Trap();const i32 pan=sum/count;m.pan_count[slot]=0;
         if(!m.effect_buffers[effect])continue;
         env.effect_stop(m.effect_buffers[effect]);env.effect_position(m.effect_buffers[effect],0);env.effect_pan(m.effect_buffers[effect],pan);
         i32 gain=-10000;

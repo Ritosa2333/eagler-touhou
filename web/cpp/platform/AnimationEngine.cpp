@@ -1,3 +1,4 @@
+#include <eagler/compiler/Intrinsics.hpp>
 #include "../game/CallbackNames.hpp"
 #include "../game/HighRefresh.hpp"
 #include "AnimationEngine.hpp"
@@ -58,7 +59,7 @@ bool AnimationEngine::invoke(CallbackToken token,void* object,i32& result){
 #endif
 void AnimationEngine::register_receiver(CallbackReceiver& receiver){receiver.bind_callbacks(callback_environment);
 #ifndef TH_NATIVE_PLATFORM
-resolved_callbacks.clear();for(auto*& slot:receivers)if(!slot){slot=&receiver;return;}__builtin_trap();
+resolved_callbacks.clear();for(auto*& slot:receivers)if(!slot){slot=&receiver;return;}eagler::compiler::Trap();
 #endif
 }
 void AnimationEngine::unregister_receiver(CallbackReceiver& receiver){callback_environment.unbind(receiver.callback_context);
