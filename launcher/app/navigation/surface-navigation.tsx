@@ -75,16 +75,23 @@ function removeReplayLayers(state: Record<string, unknown>) {
   else delete state[LOCAL_LAYERS_KEY];
 }
 function localLayerTransition(current: Location, next: Location) {
-  if (href(current) !== href(next)) {
-    // A room acknowledgement removes the create/join parameters while its
-    // open child still points back to the original invite entry.
-    const a = resolveRoomInvite(new URL(href(current), 'https://launcher.invalid'));
-    const b = resolveRoomInvite(new URL(href(next), 'https://launcher.invalid'));
-    if (!a?.r || a.r !== b?.r || a.g !== b.g || current.pathname !== next.pathname) return false;
-  }
+  // Acknowledgement can normalize the invite and stamp its parent while an
+  // install child is being pushed from the preceding committed state.
+  const a = resolveRoomInvite(new URL(href(current), 'https://launcher.invalid'));
+  const b = resolveRoomInvite(new URL(href(next), 'https://launcher.invalid'));
+  const roomCode = a?.r ? normalizeRoomCode(a.r) : null;
+  const sameRoom = !!roomCode && !!b && roomCode === normalizeRoomCode(b.r) && a?.g === b.g && current.pathname === next.pathname;
+  if (href(current) !== href(next) && !sameRoom) return false;
   const before = plainState(current.state), after = plainState(next.state);
   if (JSON.stringify(before[LOCAL_LAYERS_KEY]) === JSON.stringify(after[LOCAL_LAYERS_KEY])) return false;
-  for (const state of [before, after]) {delete state[LOCAL_LAYERS_KEY]; delete state[PAGE_HISTORY_KEY];}
+  for (const state of [before, after]) {
+    if (sameRoom) {
+      const marker = state[MP_ROOM_HISTORY_KEY];
+      if (marker !== undefined && (typeof marker !== 'string' || normalizeRoomCode(marker) !== roomCode)) return false;
+      delete state[MP_ROOM_HISTORY_KEY];
+    }
+    delete state[LOCAL_LAYERS_KEY]; delete state[PAGE_HISTORY_KEY];
+  }
   return JSON.stringify(before) === JSON.stringify(after);
 }
 function withoutEntry(value: unknown) {

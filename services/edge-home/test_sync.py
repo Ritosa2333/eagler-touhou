@@ -58,13 +58,52 @@ class SyncTests(unittest.TestCase):
 
     def test_api_proxy_does_not_change_public_verification_transport(self):
         public_opener = sync.OPENER
-        proxy_opener = types.SimpleNamespace(open=lambda *args, **kwargs: io.BytesIO(b'{"success":true,"result":{"ok":true}}'))
-        with patch.object(sync.urllib.request, 'build_opener', return_value=proxy_opener) as build:
-            client = sync.Cloudflare({'account':'test','apiToken':'test','apiProxy':'http://localhost:17890'})
-            self.assertEqual(client.call('test'), {'ok':True})
-            self.assertEqual(build.call_args.args[0].proxies, {'https':'http://localhost:17890'})
+        with sync.httpx.Client(transport=sync.httpx.MockTransport(
+                lambda request: sync.httpx.Response(200, json={'success':True,'result':{'ok':True}}))) as transport:
+            with patch.object(sync.httpx, 'Client', return_value=transport) as build:
+                client = sync.Cloudflare({'account':'test','apiToken':'test','apiProxy':'http://localhost:17890'})
+                self.assertEqual(client.call('test'), {'ok':True})
+                build.assert_called_once_with(http2=True, proxy='http://localhost:17890', trust_env=False, timeout=120)
         self.assertIs(sync.OPENER, public_opener)
-        self.assertIs(sync.Cloudflare({'account':'test','apiToken':'test'}).opener, public_opener)
+
+    def test_api_transport_preserves_large_manifest_and_streamed_upload(self):
+        received = []
+        def respond(request):
+            received.append((request.headers, request.read()))
+            return sync.httpx.Response(200, json={'success':True,'errors':None,'result':{'jwt':'complete'}})
+        with sync.httpx.Client(transport=sync.httpx.MockTransport(respond)) as transport:
+            with patch.object(sync.httpx, 'Client', return_value=transport):
+                client = sync.Cloudflare({'account':'test','apiToken':'api-token'})
+            manifest = {'manifest':{'/asset-'+str(i):{'hash':'a'*32,'size':i} for i in range(10000)}}
+            client.call('worker/assets-upload-session', 'POST', manifest)
+            self.assertEqual(json.loads(received[0][1]), manifest)
+            self.assertGreater(len(received[0][1]), 700000)
+            payload = (chunk for chunk in (b'first', b'second'))
+            self.assertEqual(client.call('upload', 'POST', payload, 'multipart/form-data',
+                                        'upload-token', content_length=11), {'jwt':'complete'})
+            headers, body = received[1]
+            self.assertEqual(body, b'firstsecond')
+            self.assertEqual(headers['Content-Length'], '11')
+            self.assertEqual(headers['Authorization'], 'Bearer upload-token')
+            self.assertNotIn('Transfer-Encoding', headers)
+
+    def test_api_timeout_and_error_messages_do_not_expose_credentials(self):
+        def respond(request):
+            if request.url.path.endswith('/timeout'):
+                raise sync.httpx.ReadTimeout('secret-token', request=request)
+            if request.url.path.endswith('/disconnect'):
+                raise sync.httpx.RemoteProtocolError('secret-token', request=request)
+            return sync.httpx.Response(403, json={'success':False,'errors':[{'code':10000,'message':'secret-token'}]})
+        with sync.httpx.Client(transport=sync.httpx.MockTransport(respond)) as transport:
+            with patch.object(sync.httpx, 'Client', return_value=transport):
+                client = sync.Cloudflare({'account':'test','apiToken':'secret-token'})
+            for path, kind, expected in (
+                    ('timeout', TimeoutError, 'Cloudflare API timed out'),
+                    ('disconnect', RuntimeError, 'Cloudflare transport failed: RemoteProtocolError'),
+                    ('denied', RuntimeError, 'Cloudflare HTTP 403 codes=[10000]')):
+                with self.subTest(path=path), self.assertRaises(kind) as failure:
+                    client.call(path)
+                self.assertEqual(str(failure.exception), expected)
 
     def test_default_probe_checks_edge_bytes_without_a_fixed_ssh_host(self):
         files={path:path.encode() for path in ('/index.html','/site-manifest.json','/runtime-manifest.json','/app-shell-sw.js','/edge-release.json')}

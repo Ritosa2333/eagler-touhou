@@ -2600,6 +2600,41 @@ test('actual BrowserLauncher: the first room acknowledgement preserves installat
   assert.equal(session.room.service.getSnapshot().room.code,'1234');
 });
 
+test('actual BrowserLauncher: importing after directory Create closes installation without leaving the room', async () => {
+  const host=siteManifest('import');host.shared.netplayRelay='wss://relay.invalid/socket';
+  const f=await mountBrowser({initial:'/lobby.html',host,socketBoundary:true,directoryTransport:true,actualHistory:true});
+  const session=api.getTestSession();
+  let parentMarker;
+  const stopHistory=f.router.subscribe(state=>{if(state.location.state?.launcherPageHistory?.page==='room' && !state.location.state?.launcherLocalLayers)
+    parentMarker=state.location.state?.eaglerTouhouMpRoom;});
+  await until(()=>f.sockets.some(socket=>new URL(socket.url).searchParams.has('directory')),'directory connects');
+  const directorySocket=f.sockets.findLast(socket=>new URL(socket.url).searchParams.has('directory'));
+  await React.act(async()=>{directorySocket.open();directorySocket.message({type:'directory',version:1,product:'',rooms:[],total:0});});
+  await click('#createButton');
+  await React.act(async()=>session.directory.updateForm({product:'th06mp',visibility:'private'}));
+  await click('#submitRoom');
+  await until(()=>f.sockets.some(socket=>new URL(socket.url).searchParams.has('lobby')),'Create connects to the room');
+  const socket=f.sockets.findLast(socket=>new URL(socket.url).searchParams.has('lobby'));
+  const code=session.room.service.getSnapshot().room.code,clientId=new URL(socket.url).searchParams.get('lobby');
+  await until(()=>!!env.document.querySelector('.game-install-dialog') && f.router.state.location.state?.launcherLocalLayers,'installer owns its history before the first room acknowledgement');
+  await React.act(async()=>{socket.open();socket.message({type:'state',room:{code,phase:'lobby',playerCount:2,difficulty:1,
+    seats:[{clientId,name:'Host',ready:false,loadout:0},null],spectators:[]}});});
+  await until(()=>!!env.document.querySelector('.game-install-dialog'),'room asks for installation');
+  stopHistory();
+  // The real first acknowledgement can replace the parent while the install
+  // PUSH is queued with its earlier state. Reproduce that marker-only mismatch.
+  const location=f.router.state.location,state={...location.state};
+  if(parentMarker)delete state.eaglerTouhouMpRoom;else state.eaglerTouhouMpRoom=code;
+  await React.act(async()=>{await f.router.navigate({pathname:location.pathname,search:location.search,hash:location.hash},{replace:true,state});});
+  const input=node('.game-install-dialog input[type=file]');
+  Object.defineProperty(input,'files',{configurable:true,value:[importPackageFile()]});
+  await React.act(async()=>{input.dispatchEvent(new env.window.Event('change',{bubbles:true}));});
+  await until(()=>!env.document.querySelector('.game-install-dialog'),'successful import closes installation');
+  await until(()=>session.room.service.getSnapshot().preparation?.status==='ready' || !session.room.service.getSnapshot().room,'preparation settles');
+  assert.equal(session.room.service.getSnapshot().room?.code,code,'successful import preserves membership');
+  assert.equal(node('#mpRoomCode').textContent,code);
+});
+
 for(const outcome of ['retry','retry after required data','skip optional','cancel','leave'])test(`actual BrowserLauncher: room installation keeps visible download progress and handles ${outcome}`,async()=>{
   const host=siteManifest();host.shared.netplayRelay='wss://relay.invalid/socket';
   await mountBrowser({initial:'/en.html?game=th06',host,socketBoundary:true});

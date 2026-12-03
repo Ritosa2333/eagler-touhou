@@ -14,7 +14,7 @@ python3 -m venv /opt/eagler-edge-sync/venv
 
 `source` 指向已导出的权威发布目录，`stateDirectory` 保存同步锁和 `published.json`。`resourceOrigins` 与可选的 `localResourceSources` 提供文件来源，下载后核对长度和 SHA-256。`maxStorageBytes` 限制对象存储容量；凭据和私有配置不进入发布目录。
 
-Cloudflare API 直连不稳定时，可在私有配置设置 `apiProxy` 为 HTTP 代理地址。该配置只作用于 Cloudflare API，公网验收仍使用原出口。含认证信息的地址与 API 凭据一同保护。
+Cloudflare API 使用支持 HTTP/2 的 HTTPX 客户端。直连不稳定时，可在私有配置设置 `apiProxy` 为 HTTP 或 SOCKS5 代理地址。该配置只作用于 Cloudflare API，公网验收仍使用原出口。含认证信息的地址与 API 凭据一同保护。
 
 默认验证从发布机串行直连解析到的 Cloudflare 地址，核对文件摘要并拒绝源站地址。需要独立出口时，可配置 `probeCommand` 程序及参数数组，通过标准输入接收 `paths`（路径到摘要的映射）和 `originAddresses`，验证后输出含 `verifiedFiles`、`edgeAddress` 的 JSON。验证出口与发布节点分别配置。`edgeProbeHost` 是用于资源路由探测的独立预览域名，`publicHost` 是玩家使用的主站域名。Worker 当前服务 `touhouonline.com`、`ritosa.cyou` 和 `online-preview.ritosa.cyou`，更换域名时同步维护 Worker 的入口校验。
 

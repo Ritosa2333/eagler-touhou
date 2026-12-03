@@ -16,6 +16,8 @@
 
 ## 先核对在线版本
 
+`LAUNCHER_PRODUCTION_ORIGIN` 是 CI 读取发布模板的 HTTPS 源，提供与 Release Manifest 摘要一致的原始站点清单和不可变程序文件。
+
 1. 保存玩家站的 [Site Manifest](https://touhouonline.com/site-manifest.json)、[下载清单](https://touhouonline.com/release-catalog.json)和 [Deployment Manifest](https://touhouonline.com/deployment.json)。把 Site Manifest 保存为 `production-site-manifest.json`，组装时用它核对作品范围。
 2. 分别核对香港主站、大陆回退站和 Cloudflare 的当前版本。Linux 节点记录实际 Web 根目录、符号链接和解析后的版本目录，Cloudflare 记录活动版本与流量比例。各节点分别记录回退目标。
 3. 读取各站的 `resourceMode` 和 `shared.gameDataImportOnly`，按实际模式检查资源响应。External 站点还要查 `/_eagler/resource-routes?path=/games/<作品>/<文件>`，核对资源站、资源版本与跳转。海外原版资源仅导入的参数和范围见[自托管参考](SELF_HOSTING_REFERENCE.md#生成模式)。
