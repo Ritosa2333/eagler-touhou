@@ -1,7 +1,4 @@
 #include "GamePresentation.hpp"
-#if defined(__EMSCRIPTEN__) || defined(TH09_DESKTOP_MOTION_SMOOTHING)
-#include "../sdl/MotionCapture.hpp"
-#endif
 namespace th09 {
 namespace {Topology topology(BattleGeometry kind){return kind==BattleGeometry::fan?Topology::Fan:kind==BattleGeometry::line_strip?Topology::LineStrip:Topology::Strip;}}
 void GamePresentation::begin_field(i32 side){
@@ -20,13 +17,13 @@ void GamePresentation::begin_hud(i32 side){
 }
 void GamePresentation::animation(AnmVm& a,BattleSprite mode){
 #if defined(__EMSCRIPTEN__) || defined(TH09_DESKTOP_MOTION_SMOOTHING)
-    if(auto* capture=sdl::active_motion_capture;capture&&mode==BattleSprite::unrotated){
-        if(const int side=capture->slot(a);side>=0){
+    if(mode==BattleSprite::unrotated){
+        if(const i32 side=backend.sprite_motion_slot(a);side>=0){
             renderer.flush();
-            capture->body_batch=side;
+            backend.sprite_motion_batch(side);
             renderer.draw_subpixel(a);
             renderer.flush();
-            capture->body_batch=-1;
+            backend.sprite_motion_batch(-1);
             return;
         }
     }
@@ -35,7 +32,7 @@ void GamePresentation::animation(AnmVm& a,BattleSprite mode){
 }
 void GamePresentation::bullet_animation(AnmVm& vm,const Bullet& bullet){
 #ifdef __EMSCRIPTEN__
-    if(sdl::active_motion_capture&&world&&active_field<2&&
+    if(backend.sprite_motion_recording()&&world&&active_field<2&&
        !(world->battle->fields[active_field].script.flags&1)&&
        bullet.state==1&&!bullet.cancel_pending&&!bullet.active_extras&&bullet.movement_time.current>1&&
        bullet.velocity.x*bullet.velocity.x+bullet.velocity.y*bullet.velocity.y<=16.f*16.f){

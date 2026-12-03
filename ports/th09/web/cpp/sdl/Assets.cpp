@@ -1,7 +1,18 @@
 #include "Assets.hpp"
 #include "../game/ResourceCrypt.hpp"
 #include "../game/RuntimeOverride.hpp"
+#include "../game/RuntimeHost.hpp"
+#include "RuntimePath.hpp"
+#include <cstdarg>
 #include <limits>
+namespace th09::RuntimeHost {
+bool ReadFile(const char* path,std::vector<u8>& out){return sdl::read_file(runtime_path(path),out);}
+void Log(const char* format,...){
+    va_list args;va_start(args,format);
+    SDL_LogMessageV(SDL_LOG_CATEGORY_APPLICATION,SDL_LOG_PRIORITY_INFO,format,args);
+    va_end(args);
+}
+}
 namespace th09::sdl {
 bool read_file(const char* name,std::vector<u8>& out){
     SDL_IOStream* file=SDL_IOFromFile(name,"rb");if(!file)return false;const Sint64 size=SDL_GetIOSize(file);

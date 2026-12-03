@@ -31,6 +31,8 @@ npm --prefix launcher run dev:workspace
 
 CMake 入口共用编译策略、目标架构识别、GLES 接线和 `NativeRuntime` 安装组件，需要 CMake 3.27、C++17、SDL 3.2 及以上和 SDL3_ttf。GLES 通过 `OpenGL::GLES3` 接入；自备 SDK 使用 `TH09_GLES_ROOT`，旧的 Windows `TH_MESA_ROOT` 参数仍可选择 `mesa-devel`。
 
+游戏核心目标为 `th09_runtime`，SDL 宿主默认开启。新工具链可先做[独立核心检查](../../../docs/adaptation/build.md#独立核心检查)，设备与完整程序另行验收。
+
 资源目录由 `EAGLER_DESKTOP_GAME_HOME` 指定，需要原版 `th09.dat`、准备好的 `music/*.ogg` 和 `fonts/` 下的 `msgothic.ttc`、`cp932.bin`、`blend.bin`。程序从该目录读取配置、分数与录像。原生画面提交禁用垂直同步，正常游戏与录像使用软件节拍。
 
 ### Windows 原生构建

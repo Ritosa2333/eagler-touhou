@@ -3,6 +3,7 @@
 #include "../../../portable/sdl/GraphicsState.hpp"
 namespace th09 {
 using namespace touhou::graphics;
+struct AnmVm;
 struct SpriteVertex {Vec3 position;float reciprocal_w=1;u32 color=0xffffffff;Vec2 uv;};
 struct ColorVertex {Vec3 position;float reciprocal_w=1;u32 color=0xffffffff;};
 struct WorldVertex {Vec3 position;Vec2 uv;};
@@ -20,5 +21,9 @@ struct ZunGraphics {
     virtual void triangles(const PipelineState& state,u32 texture,const SpriteVertex* p,u32 vertices){draw(state,texture,Topology::Triangles,VertexLayout::ScreenColorUv,p,vertices);}
     // Optional render-only velocity for the next quad in a triangle batch.
     virtual void sprite_motion(u32 first_vertex, Vec2 velocity){}
+    virtual bool sprite_motion_recording()const{return false;}
+    virtual i32 sprite_motion_slot(const AnmVm&)const{return -1;}
+    // Select a captured player batch; -1 ends the selection.
+    virtual void sprite_motion_batch(i32){}
 };
 }

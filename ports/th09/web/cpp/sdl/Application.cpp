@@ -625,12 +625,12 @@ struct Application final:GameMedia,InGameMenuServices,TitleServices,EndingServic
                 }else shipMotion[side].reset();
             }
             recording=bodies[0]||bodies[1];
-            if(recording){motionCapture.begin(bodies);active_motion_capture=&motionCapture;}
+            if(recording)motionCapture.begin(bodies);
             else motionCapture.invalidate();
         }
         presentation.begin_frame(in_title||session->phase==SessionPhase::ending);if(in_title){title->draw();presentation.ascii.draw_text();presentation.ascii.clear_text();}else if(session->phase==SessionPhase::ending)session->ending->draw();else world->draw();presentation.finish_frame();
         TH09_PERF_STOP(draw_cost);
-        if(recording){active_motion_capture=nullptr;motionCapture.end();}
+        if(recording)motionCapture.end();
         if(present){TH09_PERF_SCOPE(present_cost,Present);graphics.present();}
     }
 #else
@@ -671,7 +671,6 @@ struct Application final:GameMedia,InGameMenuServices,TitleServices,EndingServic
             motionPending=false;
             if(player){
                 motionCapture.begin(&player->body);
-                active_motion_capture=&motionCapture;
 #ifndef __EMSCRIPTEN__
                 motion_deadline=-1.;
 #endif
@@ -684,7 +683,6 @@ struct Application final:GameMedia,InGameMenuServices,TitleServices,EndingServic
         if(in_title){title->draw();presentation.ascii.draw_text();presentation.ascii.clear_text();}else if(session->phase==SessionPhase::ending)session->ending->draw();else world->draw();presentation.finish_frame();
         TH09_PERF_STOP(draw_cost);
         if(player){
-            active_motion_capture=nullptr;
             motionCapture.end();
             motionPending=motionCapture.ready();
         }
