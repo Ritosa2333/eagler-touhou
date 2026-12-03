@@ -477,6 +477,7 @@ bool RunScene::start_shake(ScreenShake effect) {
     callback.run = [](void* owner) -> i32 {
         auto& shake = *static_cast<ShakeCallback*>(owner);
         auto& scene = shake.scene;
+        if (scene.transition_wait) return 7;
         if (scene.environment.paused || (scene.progress.scene_flags & 0x70u)) return 1;
         if (shake.effect.envelope && (scene.progress.scene_flags & 0x07u)) return 1;
         auto& random = shake.effect.envelope ? scene.battle.sim.random : scene.animations.random_source();
