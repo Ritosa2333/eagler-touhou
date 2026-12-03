@@ -1,3 +1,4 @@
+import {commonInclude} from './common-root.mjs';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -24,7 +25,7 @@ execFileSync(cCompiler, [
   '-DINLINE_LEVEL=5', '-c', softfloat, '-o', softfloatObject,
 ], { cwd: root, windowsHide: true, stdio: 'inherit' });
 execFileSync(compiler, [
-  '--target=wasm32-wasip1', '-O2', '-std=c++17', '-Wall', '-Wextra', '-Werror',
+  '--target=wasm32-wasip1', '-O2', '-std=c++17','-I'+commonInclude, '-Wall', '-Wextra', '-Werror',
   '-fno-exceptions', '-fno-rtti', '-DTH_ENABLE_MULTIPLAYER_GAMEPLAY=1',
   '-Wl,-z,stack-size=1048576',
   '-I' + resolve(root, 'web/cpp/multiplayer'),
