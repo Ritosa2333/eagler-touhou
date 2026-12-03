@@ -43,7 +43,7 @@ import {describeBrowserEnvironment} from '../../src/launcher/runtime-diagnostics
 import {createSitePreferencesModel, bindSitePreferencesToDocument} from '../models/site-preferences';
 import {createReplayModel, type ReplayModel} from '../models/replays';
 import {relocateReplayPlayback} from '../services/replay-relocation';
-import {createMetadataService, requiresTh128CompatibleGameData as requiresLocalGameData} from '../services/metadata';
+import {createMetadataService, installedGamePlayable, requiresLocalGameData} from '../services/metadata';
 import {createPackageAcquisition} from '../services/package-acquisition';
 import {prepareFilePlan, prepareGame, prepareGameCheck, prepareRoomResourcePlan, type MultiplayerPreparation, type GamePreparationInput, type PreparedGame} from '../services/game-preparation';
 import {th128RequestedMusic} from '../../src/launcher/th128-installed-config.mts';
@@ -300,7 +300,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     testBuild});
   function settingsContext(product: ProductId, locale: string) {const room = roomSession?.service.getSnapshot(); return {...metadata.settingsContext(product, locale), mobile: preferTouchSettings(), forbidUnlimitedMovement: !!room?.room?.disableCheatMovement && room.seat != null};}
   const directoryEntry = /\/lobby(?:\.html)?\/?$/.test(entryUrl.pathname);
-  const rawInitialProduct = directoryEntry ? null : routedProductFromUrl(entryUrl, new Set([...PRODUCT_IDS, 'th128mp' as const]));
+  const rawInitialProduct = directoryEntry ? null : routedProductFromUrl(entryUrl, new Set(PRODUCT_IDS));
   const initialProduct = rawInitialProduct && productEnabledForBuild(rawInitialProduct, testBuild) ? rawInitialProduct : DEFAULT_PRODUCT_ID;
   settings.hydrate(settingsContext(DEFAULT_PRODUCT_ID, snapshot.locale));
   if (initialProduct !== DEFAULT_PRODUCT_ID) settings.hydrate(settingsContext(initialProduct, snapshot.locale));
@@ -794,7 +794,9 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
         if (selectedReplayPath === source) selectedReplayPath = target;
       },
       watch: async (_product, path, stage) => {await startReplayPlayback(path, {stage});}});
-    files = createFileActions({runtime, prepareFiles, releasePrepared, translate: stringTranslate, confirm: decisions.askConfirmation,
+    files = createFileActions({runtime, prepareFiles, releasePrepared,
+      onSaveChanged: product => window.dispatchEvent(new CustomEvent('local-score-change', {detail: product})),
+      translate: stringTranslate, confirm: decisions.askConfirmation,
       readLocalFiles:(product,path)=>readLocalManagedFiles(product,capturedSettings(product).language,window.indexedDB,path),
       pickFile: ports.pickFile, download: ports.download, feedback, replayMutations: replays.mutations,
       replayManager: {open: async product => {requiredNavigation().openInfoDialog('replayDialog', {replace: true}); await replays!.open(product);},
@@ -1211,7 +1213,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
         publish({soloResourceCheck: game});
         try {
           if (productRequiresImport(game) && resourceMetadata.phase !== 'ready') await metadata.initialize();
-          missing = requiresLocalGameData(metadata.getSnapshot(), game) && !(await acquisition.readCurrent(game)).generation;
+          missing = requiresLocalGameData(metadata.getSnapshot(), game) && !installedGamePlayable((await acquisition.readCurrent(game)).generation, metadata.getSnapshot().siteManifest);
         } finally {publish({soloResourceCheck: null});}
       }
       if (missing) {

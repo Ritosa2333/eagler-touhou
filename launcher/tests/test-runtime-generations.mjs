@@ -176,7 +176,7 @@ try {
   assert.equal(refreshed.shared.testBuild, host.shared.testBuild);
   assert.match(th128.runtime, /^runtime\/th128\/[a-f0-9]{64}\/th128\.html\?hosted=1$/);
   assert.equal(th128.gameData.source, undefined);
-  assert.equal(th128.multiplayerRuntime, undefined);
+  assert.match(th128.multiplayerRuntime, /^runtime\/th128\/multiplayer\/[a-f0-9]{64}\/th128\.html\?hosted=1$/);
   assert.deepEqual(await readFile(resolve(output, "release-catalog.json")), releaseCatalog);
   const deployment=await json(resolve(output,"deployment.json"));
   const card = await readFile(resolve(output, "assets/th128.jpg"));
@@ -204,7 +204,7 @@ try {
   await command("scripts/verify-server-build.mjs",current);
   const addedGeneration = parseRuntimeGenerationPath(th128.runtime.split("?")[0]).generation;
   assert.deepEqual((await readRuntimeManifest(current)).groups.map(group=>group.current.generation).sort(),
-    [...generations, addedGeneration].sort());
+    [...generations, addedGeneration, parseRuntimeGenerationPath(th128.multiplayerRuntime.split("?")[0]).generation].sort());
   await writeFile(resolve(output,"runtime-manifest.json"),"broken");
   await assert.rejects(deployStaticSite({source:output,releases:store,current}),/mismatch|SyntaxError:.*JSON/i);
   await command("scripts/verify-server-build.mjs",current);

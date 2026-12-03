@@ -4,6 +4,7 @@ import {authoredSourcesPlugin} from './authored-sources.mjs';
  */
 import {test, beforeAll as before, afterAll as after, afterEach} from 'vitest';
 import assert from 'node:assert/strict';
+import {windowsScoreFile} from '../fixtures/windows-score-file.mjs';
 import {readUiHistoryText} from '../support/ui-history.mjs';
 import {execFileSync} from 'node:child_process';
 import {runInNewContext} from 'node:vm';
@@ -772,7 +773,7 @@ function th128ImportHost() {
   }}};
 }
 
-test('TH128 changes the primary action to Start when the host and release catalog agree on available resources', async () => {
+test('TH128 uses the shared install sheet for local and published DATA', async () => {
   const host = th128ImportHost(), descriptor = 'th128.package.json';
   Object.assign(host.shared, {resourceMode: 'hosted', vanillaFont: 'shared/msgothic.ttc', unicodeFont: 'shared/unifont.otf'});
   host.games.th128.package = {revision: '0123456789abcdef', descriptor};
@@ -782,28 +783,86 @@ test('TH128 changes the primary action to Start when the host and release catalo
       schema: 'eagler-touhou/release-catalog/1', games: {th128: {revision, descriptor}},
     });
   }});
-  await until(() => node('#launchText').textContent === 'Import game files', 'mismatched publication requires import');
+  const session = api.getTestSession();
+  const acquire = api.translate('en','downloadTasks.acquire');
+  await until(() => node('#launchText').textContent === acquire && !node('#launch').disabled, 'shared acquisition action');
+  await click('#launch');
+  await until(() => env.document.querySelector('.game-install-dialog input[type=file]'), 'shared file picker');
+  const dataStatus = () => env.document.querySelector('.install-resource-required li .install-resource-status')?.textContent;
+  await until(() => dataStatus() === api.translate('en','installResources.importOnly'), 'mismatched package requires local files');
   revision = host.games.th128.package.revision;
-  await React.act(async () => {await api.getTestSession().metadata.initialize();});
-  assert.equal(node('#launchText').textContent, 'Start game');
+  await React.act(async () => {await session.metadata.initialize();});
+  await until(() => dataStatus() === api.translate('en','installResources.downloadable'), 'matching package can download');
+  assert.equal(node('#launchText').textContent, acquire);
 });
 
-test('TH128 Start waits for the pending publication before opening an import dialog', async () => {
+test('TH128 resumes its shared download after two tracks and reuses every completed file', async () => {
+  const host = th128ImportHost(), revision = '0123456789abcdef', pointer = {revision, descriptor:'th128.package.json'};
+  Object.assign(host.shared,{resourceMode:'hosted',vanillaFont:'shared/msgothic.ttc',unicodeFont:'shared/unifont.otf'});
+  host.games.th128.package = pointer;
+  const parsed = await api.parsePackageZip(th128MusicPackage(host));
+  const descriptor = structuredClone(parsed.descriptor), downloads = [];
+  descriptor.revision = revision;
+  const tracks = descriptor.components.ogg.files;
+  descriptor.files['language-en']={...descriptor.files['language-zh'],source:'fixture/language-en',target:'/__eagler/language/lang_en.zip'};
+  descriptor.components.language.entries.push({id:'lang_en',file:'language-en'});
+  const parts = new Map();
+  for (const [id,row] of Object.entries(descriptor.files)) {
+    const bytes = new TextEncoder().encode(id);
+    row.sha256 = createHash('sha256').update(bytes).digest('hex');
+    row.bytes = bytes.length;
+    parts.set('/'+row.source,{id,bytes});
+  }
+  let interrupt = true;
+  await mountBrowser({initial:'/en.html?game=th128&test',host,fetchBoundary(url) {
+    if (url.pathname.endsWith('/release-catalog.json')) return Response.json({schema:'eagler-touhou/release-catalog/1',games:{th128:pointer}});
+    if (url.pathname.endsWith('/'+pointer.descriptor)) return Response.json(descriptor);
+    const part=parts.get(url.pathname);
+    if (part) {
+      downloads.push(part.id);
+      if (interrupt && part.id===tracks[2]) return new Response(null,{status:503});
+      return new Response(part.bytes);
+    }
+  }});
+  const session=api.getTestSession(), job={game:'th128',version:'original',music:true,languages:['lang_zh-hans']};
+  const download=()=>session.installation.download(job,{signal:new AbortController().signal,onTotals(){}},
+    session.acquisition.getPackageFetch('th128'));
+  await React.act(async()=>{
+    await assert.rejects(download);
+    const partial=(await session.acquisition.readCurrent('th128')).generation;
+    for (const id of ['game-data',...tracks.slice(0,2)]) assert.ok(partial.files[id]?.objectId,id);
+    assert.equal(partial.files[tracks[2]],undefined);
+    interrupt=false;
+    downloads.length=0;
+    await download();
+    assert.deepEqual(downloads,tracks.slice(2));
+    const complete=(await session.acquisition.readCurrent('th128')).generation;
+    for (const id of Object.keys(partial.files)) assert.equal(complete.files[id].objectId,partial.files[id].objectId);
+    downloads.length=0;
+    await download();
+    assert.deepEqual(downloads,[]);
+    job.languages=['lang_zh-hans','lang_en'];
+    await download();
+    assert.deepEqual(downloads,['language-en']);
+    const editions=(await session.acquisition.readCurrent('th128')).generation;
+    assert.equal(editions.files['language-zh'].objectId,complete.files['language-zh'].objectId);
+    assert.ok(editions.files['language-en'].objectId);
+  });
+});
+
+test('TH128 waits for metadata before enabling the same acquisition action as other games', async () => {
   const f = await mountBrowser({initial: '/en.html?game=th128&test', host: th128ImportHost(), holdHost: 'launcher'});
   const session = api.getTestSession();
   let publication;
-  await React.act(async () => {publication = session.metadata.initialize();});
+  await React.act(async () => {publication=session.metadata.initialize();});
   try {
-    assert.equal(session.metadata.getSnapshot().phase, 'loading');
-    assert.equal(node('#launchText').textContent, 'Start game');
-    await click('#launch');
-    assert.equal(node('#gameDataImportWindow').hidden, true);
-    await React.act(async () => {f.releaseHost(); await publication;});
-    await until(() => !node('#gameDataImportWindow').hidden, 'import opens once the import-only host is known');
-    assert.equal(node('#launchText').textContent, 'Import game files');
+    assert.equal(node('#launch').disabled, true);
+    assert.equal(node('#launchText').textContent, api.translate('en','downloadTasks.acquire'));
   } finally {
     await React.act(async () => {f.releaseHost(); await publication;});
   }
+  await click('#launch');
+  await until(() => env.document.querySelector('.game-install-dialog input[type=file]'), 'standard install sheet');
 });
 
 for (const choice of ['ogg-full', 'none']) test(`TH128 startup consults installed music when the settings hint is stale (${choice})`, async () => {
@@ -818,6 +877,7 @@ for (const choice of ['ogg-full', 'none']) test(`TH128 startup consults installe
     assert.equal(settings.getSnapshot().musicPreference, choice);
     await React.act(async () => {await api.installParsedPackageZip(await api.parsePackageZip(th128MusicPackage(host)));});
     assert.equal(settings.getSnapshot().music, 'none', 'the display hint has not seen the installed package');
+    await React.act(async () => {await api.getTestSession().metadata.refreshInstalled('th128');});
     await click('#launch');
     if (choice === 'none') {
       await until(() => node('#decisionDialog').open, 'the explicit no-music choice opens confirmation');
@@ -1837,6 +1897,43 @@ test('book details read only current single-player cloud statistics and keep the
   assert.equal(env.document.querySelector('[data-cloud-record="true"]'), null);
   node('[data-statistics-game="th06"] .clear-matrix[data-clear-game="th06"]');
   assert.equal(requests, 4, 'the guest view never reads private statistics');
+});
+
+for (const [game, character, shot, name, difficulty] of [
+  ['th16', 2, 'none', 'Aya', 'normal'], ['th17', 2, 1, 'Otter', 'lunatic'],
+]) test(`book details show ${game} local clears after a save import without an account`, async () => {
+  const host = developmentAcquisitionHost([game]);
+  host.shared.testBuild = true;
+  await mountBrowser({initial: '/en.html?game=' + game + '&test', host});
+  const matrix = `.clear-matrix[data-clear-game="${game}"]`;
+  const row = `${matrix} [data-character="${character}"][data-shot="${shot}"]`;
+  const cell = rank => `${row} [data-difficulty="${rank}"] [data-status]`;
+  await until(() => env.document.querySelector(cell(difficulty))?.dataset.status === 'unread', 'empty save is unread');
+  const root = '/saves' + game;
+  await React.act(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const request = env.window.indexedDB.open(root, 21);
+      request.onupgradeneeded = () => request.result.createObjectStore('FILE_DATA');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const bytes = windowsScoreFile(game);
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('FILE_DATA', 'readwrite');
+      tx.objectStore('FILE_DATA').put({mode: 0o100666, timestamp: 1, contents: bytes},
+        root + (game === 'th16' ? '/jp' : '') + '/score' + game + '.dat');
+      tx.oncomplete = resolve;
+      tx.onabort = () => reject(tx.error);
+    });
+    db.close();
+    env.window.dispatchEvent(new env.window.CustomEvent('local-score-change', {detail: game}));
+  });
+  await until(() => env.document.querySelector(cell(difficulty))?.dataset.status === 'cleared', 'local score is loaded');
+  assert.match(node(row).textContent, new RegExp(name, 'i'));
+  assert.match(node(cell(difficulty)).getAttribute('title'), /421,002/);
+  assert.equal(node(cell('extra')).dataset.status, 'one-credit');
+  assert.equal(node(cell('easy')).dataset.status, 'uncleared');
+  assert.equal(node(cell('hard')).dataset.status, 'not-attempted');
 });
 
 test('book details reuse the profile matrix and keep TH15 mode records separate', async () => {

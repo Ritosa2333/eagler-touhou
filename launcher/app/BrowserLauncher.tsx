@@ -1,4 +1,3 @@
-import {requiresTh128CompatibleGameData} from './services/metadata';
 import {LaunchActions} from './components/launcher/LaunchActions';
 import {UI_LOCALES, UI_LOCALE_LABELS, isUiLocale, localeHome, withUiLanguage} from '../src/launcher/i18n.mts';
 import {lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore} from 'react';
@@ -12,7 +11,7 @@ import {multiplayerGuidePath} from '../lib/multiplayer-guide.mjs';
 import {buildMultiplayerDiagnosticRelayUrl} from '../src/launcher/multiplayer-relay-url.mts';
 import {generateMultiplayerRoomCode} from '../src/launcher/multiplayer-identity.mts';
 import {readReactAppShellDeployment} from './services/app-shell-deployment';
-import {hasBundledGameData} from './services/metadata';
+import {hasBundledGameData, installedGamePlayable} from './services/metadata';
 import {siteOriginMigrationAvailable} from '../src/contracts/site-manifest.mts';
 import {LauncherApplication, type LauncherHost} from './LauncherApplication';
 import {createBrowserSession, type BrowserSession, type BrowserSessionSnapshot} from './session/browser-session';
@@ -95,9 +94,8 @@ function BrowserWorkspace({session}: {session: BrowserSession}) {
   const [librarySearchTarget, setLibrarySearchTarget] = useState<HTMLDivElement | null>(null);
   const assetUrl = useMemo(() => (path: string) => new URL(path, session.baseUrl).href, [session]);
   const products = useMemo(() => createLibraryProducts(metadataProducts, assetUrl, id => `?game=${id}`), [metadataProducts, assetUrl]);
-  const localPreviewRoom = metadataProducts.includes('th128mp');
-  const catalogProducts = useMemo(() => createLibraryProducts(localPreviewRoom ? [...PRODUCT_IDS, 'th128mp'] : PRODUCT_IDS,
-    assetUrl, id => `?game=${id}`), [assetUrl, localPreviewRoom]);
+  const catalogProducts = useMemo(() => createLibraryProducts(PRODUCT_IDS,
+    assetUrl, id => `?game=${id}`), [assetUrl]);
   const masthead = <Header session={session} firstUse={firstUse} donationAvailable={donationAvailable}
     librarySearchRef={setLibrarySearchTarget}/>;
   const host: LauncherHost = {
@@ -128,7 +126,7 @@ function BrowserWorkspace({session}: {session: BrowserSession}) {
     roomGameplayKeyboard: state.roomGameplayKeyboard,
     roomPlayerExpanded: state.roomPlayerExpanded,
     runtimeOpen: state.playerOpen, runtimeLaunched: state.runtimeLaunched, titleOverlayOpen: state.th09NetworkOverlayOpen, runtimeFrame: session.attachFrame, requestRuntimeClose: session.requestRuntimeClose, requestReplayClose: session.requestReplayManagerClose, requestRoomLeave: session.requestRoomLeave, requestRoomFullscreenExit: session.exitRoomPlayerFullscreen,
-    optionsActions: <GameLaunchActions session={session}/>, multiplayerControls: <RoomSettingsControls session={session}/>, multiplayerDiagnostics: <InlineMultiplayerDiagnostics session={session}/>, multiplayerOnline: <LegacyMultiplayerOnline session={session}/>,
+    optionsActions: <SessionLaunchActions session={session}/>, multiplayerControls: <RoomSettingsControls session={session}/>, multiplayerDiagnostics: <InlineMultiplayerDiagnostics session={session}/>, multiplayerOnline: <LegacyMultiplayerOnline session={session}/>,
     roomSurface: <RoomComposition session={session} settingsClosing={settingsClosing} workspaceVisible={roomWorkspace}/>,
     roomDrawer: <RoomDrawer session={session} onClosingChange={setSettingsClosing}/>,
     runtimeControls: <><PlayerControls session={session} replayWorkspace={replayWorkspace} roomWorkspace={roomWorkspace}/>{replayModel && <ReplayWorkspaceHost session={session} products={metadataProducts}/>}<MultiplayerQuickChat model={session.room.quickChat} iconUrl={assetUrl('assets/player-chat.svg')} decisions={session.decisions}/></>,
@@ -322,7 +320,7 @@ function SessionLaunchActions({session}: {session: BrowserSession}) {
   if (!job || settings.multiplayer || navigation.context === 'lobby') return null;
   const installed = metadata.installed.get(settings.gameId);
   const ready = preview ? task.simulated : settings.gameVersion === 'beauty' ? metadata.beautyInstalled.has(settings.gameId)
-    : (!!installed && descriptorGameVersion(installed.descriptor) === 'original') || hasBundledGameData(metadata, settings.gameId);
+    : (!!installed && descriptorGameVersion(installed.descriptor) === 'original' && installedGamePlayable(installed, metadata.siteManifest)) || hasBundledGameData(metadata, settings.gameId);
   const labels = {
     active: t('downloadTasks.downloading'), queued: t('downloadTasks.queued'),
     start: t('action.start'), install: t('downloadTasks.acquire'),
@@ -399,54 +397,4 @@ function SessionOverlays({session, firstUse, assetUrl, onDonationUnavailable, ne
     {installationJob && <RequestedGameInstallDialog key={`${installationJob.game}:${installationJob.version}`} session={session} job={installationJob}/>}
 
   </>;
-}
-
-function GameLaunchActions({session}: {session: BrowserSession}) {
-  const game = useStoreSelector(session.settings, settings => settings?.gameId);
-  return game === 'th128' ? <Th128LaunchActions session={session}/> : <SessionLaunchActions session={session}/>;
-}
-function Th128LaunchActions({session}: {session: BrowserSession}) {
-  const navigation = useSurfaceNavigation(), {t} = useLocale();
-  const [launching,setLaunching]=useState(false);
-  const settings = useSyncExternalStore(session.settings.subscribe, session.settings.getSnapshot, session.settings.getSnapshot);
-  const metadata = useSyncExternalStore(session.metadata.subscribe, session.metadata.getSnapshot, session.metadata.getSnapshot);
-  const preview = session.installPreview;
-  const job = settings && {game: settings.gameId, version: settings.gameVersion};
-  const task = useStoreSelector(session.downloads, value => {
-    if (value.active && value.active.game === job?.game) return {state: 'active' as const, percent: gameDownloadProgress(value).percent, simulated: false};
-    return {state: value.pending.some(item => item.game === job?.game) ? 'queued' as const : null, percent: null,
-      simulated: !!(job && preview?.installed(job))};
-  }, shallowEqual);
-  const checking = useStoreSelector(session, value => value.soloResourceCheck === settings?.gameId);
-  if (!job || settings.multiplayer || navigation.context === 'lobby') return null;
-  const installed = metadata.installed.get(settings.gameId);
-  const th128 = settings.gameId === 'th128';
-  const pendingTh128 = th128 && metadata.phase !== 'ready' &&
-    (!metadata.installedChecked.has(settings.gameId) || !metadata.siteManifest);
-  const publishedTh128 = th128 && !requiresTh128CompatibleGameData(metadata, settings.gameId);
-  const importTh128 = th128 && !pendingTh128 && requiresTh128CompatibleGameData(metadata, settings.gameId);
-  const ready = preview ? task.simulated : settings.gameVersion === 'beauty' ? metadata.beautyInstalled.has(settings.gameId)
-    : (!!installed && descriptorGameVersion(installed.descriptor) === 'original') || hasBundledGameData(metadata, settings.gameId) || pendingTh128 || publishedTh128;
-  const labels = {
-    active: t('downloadTasks.downloading'), queued: t('downloadTasks.queued'),
-    start: t('action.start'), install: t(importTh128 ? 'action.importGameData' : 'downloadTasks.acquire'),
-  };
-  const taskState=!preview&&ready?null:task.state;
-  const label = labels[taskState ?? (ready ? 'start' : 'install')];
-  return <LaunchActions primaryStateLabels={[...Object.values(labels), `${labels.active} 100%`]}
-    loading={(checking||launching) && <LoadingActivity assetUrl={path => new URL(path, session.baseUrl).href}
-      status={t('player.loading')} context="solo" wordmarkOnly/>} primary={{id: 'launch', textId: 'launchText',
-    label: !taskState||task.percent === null ? label : `${label} ${task.percent}%`,
-    icon: taskState === 'queued' ? 'clock' : !ready || taskState ? 'download' : undefined,
-    activity: taskState ? {state: taskState, value: task.percent} : undefined,
-    disabled: preview ? ready || !!task.state : checking || launching || (metadata.phase !== 'ready' && !ready) || !ready && !!task.state,
-    onClick: () => {
-      if (preview) session.downloads.enqueue(job);
-      else if (ready || importTh128) {
-        const product=navigation.productId;
-        if(product){setLaunching(true);void(async()=>{if(ready&&!pendingTh128){await session.downloads.releaseForLaunch(job.game,job.version);await session.metadata.refreshInstalled(job.game);}await session.launch(product);})().catch(session.reportError).finally(()=>setLaunching(false));}
-      } else session.requestInstallation(job);
-    }}}
-    secondary={preview && ready ? {id: 'installPreviewAgain', label: t('downloadTasks.previewAgain'), icon: 'repeat', onClick: () => session.downloads.enqueue(job)}
-      : {id: 'gamePackageImport', label: t('localResources.entry'), onClick: () => navigation.openInfoDialog('gameDataImportDialog')}}/>;
 }

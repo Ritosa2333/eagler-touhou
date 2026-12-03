@@ -48,7 +48,7 @@ before(async () => {
     export * from './src/contracts/product-catalog.mts';
     export * from './src/launcher/room-invite.mts';
     export {MemoryRouter} from 'react-router';
-  `}, bundle: true, platform: 'node', format: 'esm', jsx: 'automatic', loader: {'.webp': 'dataurl', '.jpg': 'dataurl', '.svg': 'dataurl'}, outfile: resolve(work, 'actual-bundle.mjs'), logLevel: 'silent',
+  `}, bundle: true, platform: 'node', format: 'esm', jsx: 'automatic', loader: {'.png': 'dataurl', '.webp': 'dataurl', '.jpg': 'dataurl', '.svg': 'dataurl'}, outfile: resolve(work, 'actual-bundle.mjs'), logLevel: 'silent',
     plugins: [{name: 'installed-deps-original-mts', setup(ctx) {
       ctx.onResolve({filter: /^[^./]/}, args => ({path: args.path, external: true}));
       ctx.onResolve({filter: /^\.\.?\/.*\.mjs$/}, args => {const path = resolve(dirname(args.importer), args.path).replace(/\.mjs$/, '.mts'); if (existsSync(path)) return {path};});
@@ -69,9 +69,11 @@ after(async () => {env?.close(); if (work) await rm(work, {recursive: true, forc
 
 function manifest({games = ['th06', 'th07', 'th08', 'th09', 'th10'], relay = true} = {}) {
   const hash = 'a'.repeat(64);
+  const frozen = games.includes('th128');
+  const program = (id,mp) => frozen ? `runtime/${id}/${mp?'multiplayer/':''}${hash}/${id}.html` : `runtime/${id}${mp?'-mp':''}.html`;
   return {schema: 'eagler-touhou/site-manifest/1', protocol: 'eagler-touhou/1', profile: 'synthetic-directory-views',
-    shared: {resourceMode: 'hosted', testBuild: true, vanillaFont: 'font.ttf', unicodeFont: 'font.otf', ...(relay ? {netplayRelay: 'wss://relay.invalid/netplay'} : {})},
-    games: Object.fromEntries(games.map(id => [id, {runtime: `runtime/${id}.html`, ...('multiplayerRuntime' in owners.PRODUCT_GAMES[id] ? {multiplayerRuntime: `runtime/${id}-mp.html`} : {}),
+    shared: {resourceMode: 'hosted', testBuild: true, ...(frozen ? {runtimeManifest:'runtime-manifest.json'} : {}), vanillaFont: 'font.ttf', unicodeFont: 'font.otf', ...(relay ? {netplayRelay: 'wss://relay.invalid/netplay'} : {})},
+    games: Object.fromEntries(games.map(id => [id, {runtime: program(id,false), ...('multiplayerRuntime' in owners.PRODUCT_GAMES[id] ? {multiplayerRuntime: program(id,true)} : {}),
       gameData: {path: owners.PRODUCT_GAMES[id].package.dataTarget.slice(1), bytes: 1, sha256: hash, version: `sha256-${hash}`, layout: `sha256-${hash}`}, music: {midi: {files: []}},
       ...(owners.PRODUCT_GAMES[id].importOnly ? {offlineCompatibility: {
         schema: 'eagler-touhou/offline-game-pack/1',
@@ -739,7 +741,7 @@ test('No multiplayer products disables create/code/submit while keeping the orig
   await submit(); assert.equal(f.closeCalls, 0); assert.equal(f.navigations.length, 0);
 });
 
-test('the opted-in TH128 directory opens the existing two-seat Normal room form',async()=>{
+test('the TH128 beta directory offers both cooperative seat counts and all native ranks',async()=>{
   const hostManifest=manifest({games:['th128']}),game=hostManifest.games.th128,hash='a'.repeat(64),lang='lang_zh-hans';
   hostManifest.profile='th128-multiplayer-local-preview';hostManifest.shared={resourceMode:'import',testBuild:true,
     runtimeManifest:'runtime-manifest.json',netplayRelay:'ws://127.0.0.1:49285/'};
@@ -749,10 +751,10 @@ test('the opted-in TH128 directory opens the existing two-seat Normal room form'
   const f=await fixture({hostManifest,selectedProduct:'th128mp',launcherUrl:'http://127.0.0.1:49284/'}).live();
   assert.deepEqual(f.service.getSnapshot().products,['th128mp']);
   await mountDialog(f,'create');
-  assert.deepEqual(all('#capacitySelect option').map(option=>option.value),['2']);
-  assert.deepEqual(all('#difficultySelect option').map(option=>option.textContent),['Normal']);
-  assert.equal(n('#difficultySelect').value,'0');
-  assert.equal(f.service.getSnapshot().form.difficulty,0);
+  assert.deepEqual(all('#capacitySelect option').map(option=>option.value),['2','3']);
+  assert.deepEqual(all('#difficultySelect option').map(option=>option.textContent),['Easy','Normal','Hard','Lunatic','Extra']);
+  assert.equal(n('#difficultySelect').value,'1');
+  assert.equal(f.service.getSnapshot().form.difficulty,1);
 });
 test('Repeated submit in one turn issues one actual Router pop and one room entry', async () => {
   const f = await fixture().live(); const h = await mountRouter(f, {strict: true}); const base = h.router.state.location;

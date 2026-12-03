@@ -178,13 +178,14 @@ export async function installPublishedPackage(game, {
         if (damaged.size) current = {...current,
           files: Object.fromEntries(Object.entries(current.files).filter(([id]) => !damaged.has(id)))};
       }
+      const selection = {...publishedLanguageSelection(published.descriptor, preferredLanguage), ...selectedComponentEntries};
+      if (game === 'th128' && selection.language && current?.descriptor.revision === published.descriptor.revision) {
+        const installed = current.descriptor.components.language?.entries?.filter(entry => current.files[entry.file]?.objectId) ?? [];
+        selection.language = unique([...installed.map(entry => entry.id), ...selection.language]);
+      }
       return desiredFilesForPublishedPackage(published.descriptor, {
         current, addComponents, addFileIds,
-        selectedComponentEntries: {
-          // A site may deliver translations separately in its language catalog.
-          ...publishedLanguageSelection(published.descriptor, preferredLanguage),
-          ...selectedComponentEntries,
-        },
+        selectedComponentEntries: selection,
       });
     },
     source: currentResult => preserveLocalSource && currentResult.installation?.source === "local" ? "local" : "remote",

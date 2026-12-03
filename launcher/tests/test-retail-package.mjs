@@ -4,6 +4,7 @@ import {zipSync} from 'fflate';
 import {expandRetailInputs, isOriginalGameSelection} from '../app/services/retail-input-archive.ts';
 import {sha256Hex} from '../package/package-integrity.mjs';
 import {createRetailPackage, retailArchiveLimits, retailFontTargets, retailRequiredFiles} from '../src/launcher/retail-package.mjs';
+import {installPackageFromAcquisition} from '../package/package-installer.mjs';
 import {createPackageAcquisition} from '../app/services/package-acquisition.ts';
 import {IDBFactory, IDBKeyRange} from 'fake-indexeddb';
 import {PRODUCT_CONTENT} from '../lib/content-definition.mjs';
@@ -186,6 +187,26 @@ async function withFontAcquisition(run, resourceMode='external', testBuild=false
   try {await run({acquisition,files,calls,responses,metadataSnapshot,failFetch:()=>{fail=true;}});}
   finally {acquisition.cancelOriginalImports(); Object.assign(globalThis,previous);}
 }
+
+test('TH128 imports loose soundtrack files in separate selections without dropping the DAT or the first track', async () => {
+  await withFontAcquisition(async ({acquisition,calls})=>{
+    const service=createGameInstallation({acquisition,baseUrl:'https://launcher.invalid/',translate:key=>key});
+    const data=new Blob(['fixture DAT']), id='game-data', sha256=await sha256Hex(data);
+    const descriptor={schema:'eagler-touhou/package/1',game:'th128',revision:'retail-test',
+      runtimeRequirement:{protocol:'eagler-touhou/1',target:'th128',dataFile:id,dataLayout:PRODUCT_CONTENT.th128.dataLayout,retailVorbis:1},
+      files:{[id]:{source:'games/th128/th128.dat',target:'/th128.dat',bytes:data.size,revision:sha256,sha256}},
+      base:{files:[id]},components:{}};
+    const base=await installPackageFromAcquisition({descriptor,desiredFileIds:[id],source:'local',acquire:async()=>data});
+    const first=new File(['OggS first'],'th128_00.ogg'), second=new File(['OggS second'],'th128_01.ogg');
+    const installed=await service.importFiles('th128','original',[first]);
+    await assert.rejects(service.importFiles('th128','original',[new File(['invalid'],second.name)]));
+    const next=await service.importFiles('th128','original',[second]);
+    assert.equal(next.generation.files[id].objectId,base.generation.files[id].objectId);
+    assert.equal(next.generation.files['ogg:'+first.name].objectId,installed.generation.files['ogg:'+first.name].objectId);
+    assert.equal(next.generation.descriptor.files['ogg:'+second.name].source,'games/th128/music/ogg/'+second.name);
+    assert.equal(calls.length,0);
+  },'import',true);
+});
 
 test('original import obtains shared fonts when resource downloads are enabled', async () => {
   await withFontAcquisition(async ({acquisition,files,calls}) => {
