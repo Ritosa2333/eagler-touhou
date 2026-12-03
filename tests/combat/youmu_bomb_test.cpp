@@ -143,6 +143,20 @@ int main() {
     CHECK(rng3.index() == idx_end, "终止后不抽随机");
 
     bomb.reset();
+    GameRandom mixed_rate_rng(1);
+    float elapsed = 0.0f;
+    int previous_age = -1;
+    for (int frame = 0; frame <= 24; ++frame) {
+        const float rate = frame == 0 ? 0.5f : 1.0f;
+        const int current_age = int(elapsed);
+        const auto spawn = bomb.step(current_age, mixed_rate_rng, rate, current_age != previous_age);
+        CHECK(spawn.has_value() == (frame == 0 || frame == 23), "减速结束后按独立倒计时生成斩击");
+        previous_age = current_age;
+        elapsed += rate;
+    }
+    CHECK(mixed_rate_rng.index() == 4, "混合速度两次生成各抽取一次随机值");
+
+    bomb.reset();
     GameRandom rng4(1);
     std::vector<int> born;
     for (int a = 0; a <= 300; ++a) {
