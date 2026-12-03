@@ -726,7 +726,10 @@ bool drive_one_frame(double delta, unsigned source = 0) {
     if (app->loading_waiting()) {
         reset_cadence();
         reset_presentation_window();
-        if (!(app->loading_startup ? app->advance_loading(delta) : app->complete_loading())) {
+        auto& session = multiplayer::session;
+        const bool loading_confirmed_run = app->pending_load && session.Simulating();
+        const bool network_ready = !loading_confirmed_run || session.Pump(static_cast<std::uint64_t>(begin), false);
+        if (!network_ready || !(app->loading_startup ? app->advance_loading(delta) : app->complete_loading())) {
             running = false;
             th13_browser_frame(0, emscripten_get_now() - begin, 0);
             return finish(false, false);
