@@ -167,8 +167,19 @@ void main() {
           final search = find.byKey(const ValueKey('mobile search fill'));
           final barBounds = tester.getRect(bar);
           expect(barBounds.height, 48);
-          expect(tester.getRect(search).height, 34);
-          expect(tester.getRect(search).left, 60);
+          final searchRect = tester.getRect(search);
+          final menuIcon = tester.getRect(
+            find.descendant(of: bar, matching: find.byIcon(LucideIcons.menu)),
+          );
+          final mailIcon = tester.getRect(
+            find.descendant(of: bar, matching: find.byIcon(LucideIcons.mail)),
+          );
+          expect(searchRect.height, 34);
+          expect(searchRect.left, 56);
+          expect(
+            searchRect.left - menuIcon.right,
+            closeTo(mailIcon.left - searchRect.right, .5),
+          );
           final firstCard = find.byKey(const ValueKey('th05'));
           final title = find.descendant(
             of: firstCard,

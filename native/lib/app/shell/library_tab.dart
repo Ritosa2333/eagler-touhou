@@ -59,7 +59,7 @@ PreferredSizeWidget? mobileCatalogBar(
   return AppBar(
     key: barKey,
     toolbarHeight: 48,
-    leadingWidth: 56,
+    leadingWidth: 52,
     scrolledUnderElevation: 0,
     surfaceTintColor: Colors.transparent,
     foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -71,14 +71,17 @@ PreferredSizeWidget? mobileCatalogBar(
     shape: Border(
       bottom: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
     ),
-    leading: IconButton(
-      key: const ValueKey('catalog menu'),
-      tooltip: MaterialLocalizations.of(context).openAppDrawerTooltip,
-      onPressed: () {
-        FocusManager.instance.primaryFocus?.unfocus();
-        shellKey.currentState?.openDrawer();
-      },
-      icon: const Icon(LucideIcons.menu, size: 18),
+    leading: Align(
+      alignment: AlignmentDirectional.centerEnd,
+      child: IconButton(
+        key: const ValueKey('catalog menu'),
+        tooltip: MaterialLocalizations.of(context).openAppDrawerTooltip,
+        onPressed: () {
+          FocusManager.instance.primaryFocus?.unfocus();
+          shellKey.currentState?.openDrawer();
+        },
+        icon: const Icon(LucideIcons.menu, size: 18),
+      ),
     ),
     titleSpacing: 4,
     actionsPadding: const EdgeInsetsDirectional.only(end: 6),
