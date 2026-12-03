@@ -3613,6 +3613,26 @@
               "note": "逐席同步灵梦炸弹在回调末尾推进计时，保留现有回滚计时字段。半速回归及第六关原版结算通过。"
             }
           ]
+        },
+        "marisa-bomb-clock": {
+          "paths": [
+            "web/cpp/game/StageBattle.cpp",
+            "tests/ui/stage1_player_state_test.cpp"
+          ],
+          "base": "a515b0982ecddcb15e1937f10bfc9d40f0da7b36",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "9897c28b7237974dd7da78993fa9a370a553ddcb",
+              "source": "a515b0982ecddcb15e1937f10bfc9d40f0da7b36",
+              "targetHead": "a515b0982ecddcb15e1937f10bfc9d40f0da7b36",
+              "paths": [
+                "ports/th13-mp/tests/ui/stage1_player_state_test.cpp",
+                "ports/th13-mp/web/cpp/game/StageBattle.cpp"
+              ],
+              "note": "同步魔炮半速伤害节拍，单机与多人的生产状态测试核对半速时只登记一次。"
+            }
+          ]
         }
       }
     },
