@@ -21,6 +21,10 @@ u32 sdl_audio_render(float*,u32);
 u32 sdl_audio_event(u32,u32);
 void sdl_audio_shutdown();
 void sdl_audio_pause(u32);
+#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+void sdl_audio_replay_seek_output(u32);
+u32 sdl_audio_replay_seek_tick();
+#endif
 #ifdef AUDIO_BASELINE32
 u32 sdl_audio_stats();
 #else
@@ -190,6 +194,14 @@ void exercise_device(Audio& owner,Wave& wave){
     assert(notifications>=2&&notifications<=3);
     const auto paused=stats()[4];SDL_Delay(50);assert(stats()[4]==paused);
     sdl_audio_pause(0);SDL_Delay(100);sdl_audio_pause(1);assert(stats()[4]>paused);
+#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+    const auto seeking_frames=stats()[4];sdl_audio_replay_seek_output(1);sdl_audio_pause(0);
+    SDL_Delay(50);assert(stats()[9]&&stats()[4]==seeking_frames);
+    assert(sdl_audio_replay_seek_tick()==1);sdl_audio_replay_seek_output(0);
+    SDL_Delay(100);sdl_audio_pause(1);assert(stats()[4]>seeking_frames);
+    const auto caller_paused=stats()[4];sdl_audio_replay_seek_output(1);sdl_audio_replay_seek_output(0);
+    SDL_Delay(50);assert(stats()[9]&&stats()[4]==caller_paused);
+#endif
     owner.sounds.release(ring);sdl_audio_event(2,event);owner.sounds.release(device);
     std::printf("device_stall_250ms_frames=%u device_stall_600ms_frames=%u notifications=%u pause_resume=passed\n",held_frames,delayed_frames,notifications);
 }
