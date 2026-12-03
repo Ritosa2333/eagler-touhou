@@ -50,13 +50,15 @@ test('managed DATA accepts a parent-realm ArrayBuffer and rejects invalid buffer
 
 function adapter(options = {}) {
   const calls = [];
+  const practice = {open: false};
   const context = {options, music: true, launched: true, stopping: false,
     syncPracticePanel: () => {},
-    document: {hidden: false}, innerWidth: 1000, innerHeight: 800,
+    document: {hidden: false, getElementById: id => id === 'th13-practice' ? practice : null},
+    innerWidth: 1000, innerHeight: 800,
     canvas: {getBoundingClientRect: () => ({left: 100, top: 40, width: 640, height: 480})},
     core: new Proxy({}, {set: () => true, get: (_, name) => (...args) => calls.push([name, ...args])})};
   runInNewContext(functions + ';globalThis.adapter = {apply, command};', context);
-  return {calls, context, ...context.adapter};
+  return {calls, context, practice, ...context.adapter};
 }
 
 test('managed touch settings reach native endpoints with clamped sensitivity', async () => {
@@ -87,6 +89,9 @@ test('managed direct touch normalizes coordinates and fails closed outside live 
   h.context.document.hidden = true;
   await h.command(down);
   h.context.document.hidden = false;
+  h.practice.open = true;
+  await h.command(down);
+  h.practice.open = false;
   h.context.options.touchEnabled = false;
   await h.command(down);
   assert.deepEqual(h.calls, []);
@@ -99,13 +104,19 @@ test('managed pointer cancellation releases only the cancelled finger', () => {
     source.slice(node.start, node.end).includes('canvas.addEventListener(event'));
   assert.ok(loop);
   const listeners = new Map(), calls = [];
+  const practice = {open: false};
   const context = {launched: true, options: {touchEnabled: true},
+    document: {getElementById: id => id === 'th13-practice' ? practice : null},
     canvas: {addEventListener: (name, callback) => listeners.set(name, callback),
       getBoundingClientRect: () => ({left: 0, top: 0, width: 640, height: 480})},
     core: {_th13_touch: (...args) => calls.push(args),
       _th13_touch_cancel: () => { throw Error('single-finger cancellation must not reset all input'); }}};
   runInNewContext(source.slice(loop.start, loop.end), context);
   listeners.get('pointercancel')({pointerType: 'touch', pointerId: 22,
+    clientX: 320, clientY: 240, preventDefault() {}});
+  assert.deepEqual(calls, [[2, 22, .5, .5]]);
+  practice.open = true;
+  listeners.get('pointercancel')({pointerType: 'touch', pointerId: 23,
     clientX: 320, clientY: 240, preventDefault() {}});
   assert.deepEqual(calls, [[2, 22, .5, .5]]);
 });
