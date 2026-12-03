@@ -3515,6 +3515,25 @@
               "note": "同步普通版换关震屏回调与双随机数流回归，保留多人快照和回滚实现。"
             }
           ]
+        },
+        "homing-target-precision": {
+          "paths": [
+            "web/cpp/game/StageBattle.cpp",
+            "tests/combat/player_homing_test.cpp"
+          ],
+          "base": "82c7654da02fe7cd5fedd92a42ecdf3f9a11c191",
+          "history": [
+            {
+              "base": "7ec0e49accd01c364ee41fafcc2ee5d342831406",
+              "source": "82c7654da02fe7cd5fedd92a42ecdf3f9a11c191",
+              "targetHead": "82c7654da02fe7cd5fedd92a42ecdf3f9a11c191",
+              "paths": [
+                "ports/th13-mp/tests/combat/player_homing_test.cpp",
+                "ports/th13-mp/web/cpp/game/StageBattle.cpp"
+              ],
+              "note": "同步追踪目标距离的浮点写回边界与用例，保留多人目标分发。"
+            }
+          ]
         }
       }
     },
