@@ -3733,6 +3733,31 @@
               "note": "同步已有的多人加载演出和存档迁移用例。"
             }
           ]
+        },
+        "retail-youmu-overlapping-bombs": {
+          "paths": [
+            "web/cpp/game/StageBattle.cpp",
+            "web/cpp/game/YoumuBomb.cpp",
+            "web/cpp/game/YoumuBomb.hpp",
+            "tests/combat/youmu_bomb_test.cpp",
+            "tests/items/items_presentation_test.cpp"
+          ],
+          "base": "16533da8cda6b40194989fe0f80074c4161e3663",
+          "history": [
+            {
+              "base": "65fca8caaa05651b37cf8ed271d8c1f4d66fa950",
+              "source": "16533da8cda6b40194989fe0f80074c4161e3663",
+              "targetHead": "16533da8cda6b40194989fe0f80074c4161e3663",
+              "paths": [
+                "ports/th13-mp/tests/combat/youmu_bomb_test.cpp",
+                "ports/th13-mp/tests/items/items_presentation_test.cpp",
+                "ports/th13-mp/web/cpp/game/StageBattle.cpp",
+                "ports/th13-mp/web/cpp/game/YoumuBomb.cpp",
+                "ports/th13-mp/web/cpp/game/YoumuBomb.hpp"
+              ],
+              "note": "共享妖梦灵击重新开始后的斩击寿命。每席的原有战斗和动画状态继续参加同步与回滚。"
+            }
+          ]
         }
       }
     },

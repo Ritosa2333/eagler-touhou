@@ -6,9 +6,7 @@
 
 namespace th13 {
 
-void YoumuBomb::reset() {
-    for (auto& s : slots_)
-        s = Slot{};
+void YoumuBomb::begin() {
     cursor_ = 0;
     cooldown_ = 0;
     slots_left_ = 25;
