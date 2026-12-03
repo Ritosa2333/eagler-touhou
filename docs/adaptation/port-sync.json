@@ -3712,6 +3712,27 @@
               "note": "接收独立斩击倒计时、位于回调末尾的炸弹年龄推进及混合帧速回归。多人快照沿用 YoumuBomb 的既有可遍历状态。"
             }
           ]
+        },
+        "retail-ui-fixtures": {
+          "paths": [
+            "tests/ui/save_records_migration_test.cpp",
+            "tests/ui/title_practice_store_test.cpp",
+            "tests/ui/title_run_transition_test.cpp"
+          ],
+          "base": "b5ee68d8dc4090a791186970d6417b973be8e374",
+          "history": [
+            {
+              "base": "ede2d53ec608f31930b410dd9d43a16741645256",
+              "source": "b5ee68d8dc4090a791186970d6417b973be8e374",
+              "targetHead": "b5ee68d8dc4090a791186970d6417b973be8e374",
+              "paths": [
+                "ports/th13-mp/tests/ui/save_records_migration_test.cpp",
+                "ports/th13-mp/tests/ui/title_practice_store_test.cpp",
+                "ports/th13-mp/tests/ui/title_run_transition_test.cpp"
+              ],
+              "note": "同步已有的多人加载演出和存档迁移用例。"
+            }
+          ]
         }
       }
     },
