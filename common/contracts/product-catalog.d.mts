@@ -986,6 +986,7 @@ export declare const PRODUCT_GAMES: Readonly<{
     th16: Readonly<{
         testOnly: true; buildOptIn: true;
         number: "16"; title: "東方天空璋"; subtitle: "Hidden Star in Four Seasons";
+        scoreLoadouts: readonly Readonly<Pick<MultiplayerLoadoutConfig, 'character' | 'shot' | 'labelKey'>>[];
         storage: Readonly<{saveRoot:"/savesth16";scoreFile:"scoreth16.dat";configFiles:readonly string[]}>;
         runtime:"./runtime/th16/th16.html";runtimeFileLayout:"directory";dataProvider:"retail-memory";
         requiredShared:readonly string[];runtimeAssets:readonly string[];

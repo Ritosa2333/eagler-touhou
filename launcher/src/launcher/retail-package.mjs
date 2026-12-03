@@ -159,7 +159,7 @@ async function retailRevision(files) {
 // Keep the installed DAT and locally encoded tracks when the player changes language.
 export async function replaceTh128RetailLanguage(current, edition) {
   const files = {...current.files};
-  for (const row of current.components.language.entries) delete files[row.file];
+  for (const row of current.components.language?.entries ?? []) delete files[row.file];
   const {id, title, blob} = edition, name = (id === 'ja' ? 'lang_ja' : id) + '.zip';
   const file = 'language:' + id, sha256 = await sha256Hex(blob);
   files[file] = {source: 'games/th128/language/' + name, target: '/__eagler/language/' + name,
@@ -238,7 +238,7 @@ export async function createRetailPackage({game, expected, inputs, fontTargets =
     if (expected?.sha256 && expected.sha256 !== row.sha256) throw Error('TH12.8 DAT differs from the declared original');
     if (!languageAtLaunch) {
       edition = await loadTh128Language?.(row.sha256);
-      if (!edition || !['ja', 'lang_zh-hans', 'lang_en'].includes(edition.id)) throw Error('TH12.8 server language package is unavailable');
+      if (edition && !['ja', 'lang_zh-hans', 'lang_en'].includes(edition.id)) throw Error('TH12.8 server language package is unavailable');
     }
   }
   for (const target of new Set([...fontTargets, ...optionalFontTargets])) {
@@ -318,9 +318,6 @@ export async function createRetailPackage({game, expected, inputs, fontTargets =
     }
   }
 
-  if (game === 'th128' && (music.length !== 10 || !PRODUCT_CONTENT.th128.music.ogg.files.every(name => files['ogg:' + name]))) {
-    throw Error('TH12.8 requires all ten original music tracks');
-  }
   const result = descriptor(revision ?? await retailRevision(files));
   if (edition) {
     const withLanguage = await replaceTh128RetailLanguage(result, edition);

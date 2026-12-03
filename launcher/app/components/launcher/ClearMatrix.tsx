@@ -32,7 +32,6 @@ type MatrixProps = {works: readonly MatrixWork[]; onSelectWork(game: GameId, tri
 
 const withoutExtra: ReadonlySet<GameId> = new Set(['th01', 'th03', 'th075', 'th19']);
 const letterShots: ReadonlySet<GameId> = new Set(['th04', 'th06', 'th07', 'th10', 'th11', 'th12', 'th14']);
-const th16Characters = ['multiplayer.character.reimu', 'multiplayer.loadout.cirno', 'multiplayer.support.th11_aya', 'multiplayer.character.marisa'] as const;
 const th08Teams = ['profile.team.barrier','profile.team.magic','profile.team.scarlet','profile.team.ghost'] as const;
 
 function hasDifficulty(game: GameId, difficulty: SaveProgress['difficulty']) {
@@ -42,7 +41,9 @@ function hasDifficulty(game: GameId, difficulty: SaveProgress['difficulty']) {
   return true;
 }
 
-function gameLoadouts(game: GameId) {
+function gameLoadouts(game: GameId): readonly {character:number; shot:number; labelKey:string; selection?:readonly {labelKey:string}[]}[] {
+  const definition = PRODUCT_GAMES[game];
+  if ('scoreLoadouts' in definition) return definition.scoreLoadouts;
   const product = multiplayerProductIdForGame(game);
   return product ? multiplayerConfigForProduct(product)?.loadouts ?? [] : [];
 }
@@ -61,10 +62,6 @@ function groupProgress(game: GameId, progress: readonly SaveProgress[]) {
   const countByCharacter = new Map<number, number>();
   for (const {character} of roster) countByCharacter.set(character, (countByCharacter.get(character) ?? 0) + 1);
   const characterOnly = new Set<number>();
-  if (game === 'th16') th16Characters.forEach((_, character) => {
-    characterOnly.add(character);
-    records(character, null);
-  });
   for (const {character, shot} of roster) {
     if (game === 'th075' || countByCharacter.get(character) === 1 && shot === 0) characterOnly.add(character);
     records(character, characterOnly.has(character) ? null : shot);
@@ -77,8 +74,6 @@ function groupProgress(game: GameId, progress: readonly SaveProgress[]) {
 }
 
 function loadoutLabel(game: GameId, character: number, shot: number | null, t: Translate) {
-  const th16Name = game === 'th16' && shot === null ? th16Characters[character] : undefined;
-  if (th16Name) return t(th16Name);
   const option = gameLoadouts(game).find(item => item.character === character && item.shot === (shot ?? 0));
   if (option) {
     if (shot === null && option.selection?.[0]) {

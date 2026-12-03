@@ -9,6 +9,11 @@ export function th128MountedLanguage(generation: InstalledPackageGeneration | nu
   return generation?.descriptor.components.language?.entries?.find(entry => generation.files[entry.file]?.objectId)?.id;
 }
 
+export function th128InstalledSoundtrack(generation: InstalledPackageGeneration | null | undefined) {
+  const tracks = generation?.descriptor.components.ogg?.files ?? [];
+  return tracks.length === 10 && tracks.every(id => !!generation?.files[id]?.objectId);
+}
+
 export type Th128CloudLanguage = Readonly<{
   id: string;
   declaration: PackageFileDeclaration;
