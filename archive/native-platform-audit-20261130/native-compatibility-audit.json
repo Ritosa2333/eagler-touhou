@@ -37520,5 +37520,137 @@
       "Mixed-platform players and hardware Linux rendering",
       "Complete th15 ordinary-to-MP source-history merge"
     ]
+  },
+  "th11NativeDeviceAudio": {
+    "date": "2026-12-03",
+    "evidence": "native-th11-device-audio-evidence.zip",
+    "sha256": "b05a64eea2be045845531402aa6a5b511fa305cfbf2fa75b6cb5a79a842569aa",
+    "archiveMembers": 210,
+    "sourceHead": "1464045c30c5a6880277532d2a038fbb0d176b8a",
+    "baselineHead": "5dcb739567669dbc3644aa229938180b641f0d47",
+    "pcm": {
+      "th11": {
+        "cases": 216,
+        "frames": 90994686,
+        "beforeAfterEqualOnEachPlatform": true,
+        "preExistingCrossPlatformHashDifferences": 135
+      },
+      "th11-mp": {
+        "cases": 219,
+        "frames": 91006974,
+        "beforeAfterEqualOnEachPlatform": true,
+        "preExistingCrossPlatformHashDifferences": 136
+      }
+    },
+    "replays": {
+      "th11": {
+        "activeSamples": 4962,
+        "comparedFields": [
+          "tick",
+          "stage",
+          "replay_frame"
+        ],
+        "platformsEqual": true
+      },
+      "th11-mp": {
+        "activeSamples": 1523,
+        "comparedFields": [
+          "stage",
+          "frame"
+        ],
+        "platformsEqual": true
+      }
+    },
+    "windowsPaced": {
+      "th11": {
+        "activeSamples": 4962,
+        "p95": 1.3662,
+        "p99": 1.6839,
+        "maximum": 13.6644,
+        "overBudget": 0,
+        "longestConsecutive": 0
+      },
+      "th11-mp": {
+        "activeSamples": 1523,
+        "p95": 0.8844,
+        "p99": 1.1797,
+        "maximum": 2.0023,
+        "overBudget": 0,
+        "longestConsecutive": 0
+      }
+    },
+    "device": {
+      "dummyCyclesEach": 5,
+      "wasapiMutedCyclesEach": 5,
+      "gameThreadPauseMs": 250,
+      "callbackSdlFileLoads": 0,
+      "latestCursorPauseAndFade": true,
+      "errorReportedByUpdateAndReopen": true
+    },
+    "windowsRoom": {
+      "terminal": {
+        "players": [
+          {
+            "frame": 1525,
+            "score": 4076
+          },
+          {
+            "frame": 1525,
+            "score": 4076
+          }
+        ],
+        "spectator": {
+          "frame": 1525,
+          "score": 4076
+        }
+      },
+      "exitCodes": [
+        0,
+        0,
+        0
+      ],
+      "physicalNavigationAccepted": false
+    },
+    "linuxRoom": {
+      "exitCodes": [
+        0,
+        0,
+        0
+      ],
+      "lateViewer": 240,
+      "playersAfterViewerExit": [
+        480,
+        480
+      ]
+    },
+    "savedRecording": {
+      "exitCode": 0,
+      "framesConsumed": 1525,
+      "storedScore": 4076,
+      "inputSha256": "c7b6168ad9b3f9cd5775d6444ab1c432eb09dd1e023e07ebd94924e77e75cd95",
+      "inputUnchanged": true,
+      "seconds": 6.09164390002843,
+      "source": "Actual native player recording saved by F9 after RTC natural results and late spectator pause/play."
+    },
+    "web": {
+      "supportedConfigurations": 5,
+      "audioObjectsByteIdentical": true,
+      "threads": false,
+      "fullBrowserRun": false
+    },
+    "sourceSync": {
+      "nativeWatchReceived": "7eed9a0e65f5b17719cd137789a6e7db5afbe8e6",
+      "fullDirectoryMergeAccepted": false,
+      "normalUniqueHistoryCommits": 3,
+      "mergeConflicts": 10
+    },
+    "scopeGaps": [
+      "Physical spectator Left/End navigation",
+      "Full browser page and RTC",
+      "Audible quality, first sound latency and device loss",
+      "Linux GUI and hardware rendering",
+      "Mixed-platform players",
+      "Complete th11 ordinary-to-MP source-history merge"
+    ]
   }
 }
