@@ -490,7 +490,7 @@
     "th08": {
       "normal": "ports/th08",
       "multiplayer": "ports/th08-mp",
-      "base": "024b598c24ecc734b65a49d29f8d919868a8db05",
+      "base": "c4f77dc339bc936aaa7432a9d6281d7b1e9909a2",
       "history": [
         {
           "kind": "manual",
@@ -690,6 +690,25 @@
           "note": "接收共用 Wasm 导出边界和构建指纹，保留多人存档与构建选择，运行源码不变。",
           "normalHistory": "81175edaea4a328ab45a6e12b2aa0e7c67291c19",
           "multiplayerHistory": "975f81b8574ec21a09c40e6422a409a62e074c2a"
+        },
+        {
+          "kind": "git-merge",
+          "base": "024b598c24ecc734b65a49d29f8d919868a8db05",
+          "source": "c4f77dc339bc936aaa7432a9d6281d7b1e9909a2",
+          "targetHead": "1a69edcabd899dc304f082770d271586bc69f3d2",
+          "paths": [
+            "ports/th08-mp/portable/build.mjs",
+            "ports/th08-mp/portable/check-gles-interface.mjs",
+            "ports/th08-mp/portable/check-numeric.mjs",
+            "ports/th08-mp/portable/check-preload-ownership.mjs",
+            "ports/th08-mp/portable/check-subpixel.mjs",
+            "ports/th08-mp/portable/numeric/ExactFloat.hpp",
+            "ports/th08-mp/portable/numeric/verify.mjs",
+            "ports/th08-mp/web/cpp/third_party/softfloat.c"
+          ],
+          "note": "接收编译器边界、SoftFloat 配置及构建输入，保留多人存档和模式选择。",
+          "normalHistory": "45bd8236a78760fd39a8bf2a400127ee60a098f4",
+          "multiplayerHistory": "434696d776776a7d8af48982528c93253464dd39"
         }
       ],
       "origin": {
@@ -703,7 +722,7 @@
     "th10": {
       "normal": "ports/th10",
       "multiplayer": "ports/th10-mp",
-      "base": "024b598c24ecc734b65a49d29f8d919868a8db05",
+      "base": "c4f77dc339bc936aaa7432a9d6281d7b1e9909a2",
       "history": [
         {
           "kind": "manual",
@@ -989,6 +1008,74 @@
           "note": "接收共用 Wasm 导出边界和构建指纹，保留多人节拍、音频观测、存档与纹理生命周期，运行源码不变。",
           "normalHistory": "2d258cf0e89514018a0a96a47f01d608f4bf3c0c",
           "multiplayerHistory": "4648becf14bbf0d7dd324b3bd49e882e58f00937"
+        },
+        {
+          "kind": "git-merge",
+          "base": "024b598c24ecc734b65a49d29f8d919868a8db05",
+          "source": "c4f77dc339bc936aaa7432a9d6281d7b1e9909a2",
+          "targetHead": "c4f77dc339bc936aaa7432a9d6281d7b1e9909a2",
+          "paths": [
+            "ports/th10-mp/portable/build.mjs",
+            "ports/th10-mp/portable/check-gles-interface.mjs",
+            "ports/th10-mp/portable/check-numeric.mjs",
+            "ports/th10-mp/portable/check-preload-ownership.mjs",
+            "ports/th10-mp/portable/check-subpixel.mjs",
+            "ports/th10-mp/portable/check-th10-purple.mjs",
+            "ports/th10-mp/portable/numeric/ExactFloat.hpp",
+            "ports/th10-mp/portable/numeric/verify.mjs",
+            "ports/th10-mp/tests/ScriptReferences.cmake",
+            "ports/th10-mp/web/cpp/game/AnmFrame.cpp",
+            "ports/th10-mp/web/cpp/game/AnmInterpreter.cpp",
+            "ports/th10-mp/web/cpp/game/AnmProjection.cpp",
+            "ports/th10-mp/web/cpp/game/AnmRenderer.cpp",
+            "ports/th10-mp/web/cpp/game/AnmResources.cpp",
+            "ports/th10-mp/web/cpp/game/AnmTexture.cpp",
+            "ports/th10-mp/web/cpp/game/AudioControl.cpp",
+            "ports/th10-mp/web/cpp/game/AudioResources.cpp",
+            "ports/th10-mp/web/cpp/game/BulletCommands.cpp",
+            "ports/th10-mp/web/cpp/game/BulletEmitter.cpp",
+            "ports/th10-mp/web/cpp/game/EclInterpreter.cpp",
+            "ports/th10-mp/web/cpp/game/EclProgram.cpp",
+            "ports/th10-mp/web/cpp/game/EclResources.cpp",
+            "ports/th10-mp/web/cpp/game/EnemyLifecycle.cpp",
+            "ports/th10-mp/web/cpp/game/EnemyManager.cpp",
+            "ports/th10-mp/web/cpp/game/EnemyProjectileCommands.cpp",
+            "ports/th10-mp/web/cpp/game/EnemySceneCommands.cpp",
+            "ports/th10-mp/web/cpp/game/EnemySpawnCommands.cpp",
+            "ports/th10-mp/web/cpp/game/LaserCancellation.cpp",
+            "ports/th10-mp/web/cpp/game/ProjectileSystems.cpp",
+            "ports/th10-mp/web/cpp/game/RasterImage.cpp",
+            "ports/th10-mp/web/cpp/game/SoundBuffer.cpp",
+            "ports/th10-mp/web/cpp/game/SoundStream.cpp",
+            "ports/th10-mp/web/cpp/game/TexturePlatform.cpp",
+            "ports/th10-mp/web/cpp/game/TitleDraw.cpp",
+            "ports/th10-mp/web/cpp/game/TitleKeys.cpp",
+            "ports/th10-mp/web/cpp/game/TitleSelection.cpp",
+            "ports/th10-mp/web/cpp/platform/AnimationEngine.cpp",
+            "ports/th10-mp/web/cpp/platform/Application.cpp",
+            "ports/th10-mp/web/cpp/platform/Backgrounds.cpp",
+            "ports/th10-mp/web/cpp/platform/Callbacks.cpp",
+            "ports/th10-mp/web/cpp/platform/Callbacks.hpp",
+            "ports/th10-mp/web/cpp/platform/Credits.cpp",
+            "ports/th10-mp/web/cpp/platform/Hud.cpp",
+            "ports/th10-mp/web/cpp/platform/MemoryPool.hpp",
+            "ports/th10-mp/web/cpp/platform/ReplayFiles.cpp",
+            "ports/th10-mp/web/cpp/platform/Runtime.cpp",
+            "ports/th10-mp/web/cpp/platform/Startup.cpp",
+            "ports/th10-mp/web/cpp/platform/Title.cpp",
+            "ports/th10-mp/web/cpp/platform/World.cpp",
+            "ports/th10-mp/web/cpp/platform/WorldEnemies.cpp",
+            "ports/th10-mp/web/cpp/platform/WorldLasers.cpp",
+            "ports/th10-mp/web/cpp/platform/WorldPlayer.cpp",
+            "ports/th10-mp/web/cpp/platform/WorldReplay.cpp",
+            "ports/th10-mp/web/cpp/platform/WorldSession.cpp",
+            "ports/th10-mp/web/cpp/platform/WorldSpell.cpp",
+            "ports/th10-mp/web/cpp/rebuild/third_party/softfloat.c",
+            "ports/th10-mp/web/cpp/sdl/GameHost.cpp"
+          ],
+          "note": "接收标准内存操作、编译器边界和参考模块依赖，保留多人玩法、回滚、录像及设备生命周期。",
+          "normalHistory": "82d35fb484691e19be61d4b4b6ed701e2f407b75",
+          "multiplayerHistory": "e2e96ae0fc6102f8ffb9d6a8b735781e571275cf"
         }
       ],
       "origin": {
