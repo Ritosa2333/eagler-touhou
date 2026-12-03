@@ -2,12 +2,10 @@ import { PRODUCT_CONTENT } from "../lib/content-definition.mjs";
 import { languagePackPreparation } from "../lib/language-pack-preparation.mjs";
 
 export const THCRAP_DEFAULT_REPOSITORY = "https://srv.thpatch.net/";
-// Games the thcrap client can resolve packs for are the ones whose product
-// content declares the thcrap runtime-compiler language-pack adapter. This
-// intentionally does not key off the launcher's features.languages surface
-// flag, which gates user-facing wiring rather than pack construction.
+// TH12.8 uses the same patch stack and checksums as the runtime-compiler games.
+// Its browser port consumes prepared resources through a separate format adapter.
 export const THCRAP_SUPPORTED_GAMES = Object.freeze(Object.keys(PRODUCT_CONTENT)
-  .filter(game => languagePackPreparation(game)?.kind === "thcrap-runtime-compiler"));
+  .filter(game => game === "th128" || languagePackPreparation(game)?.kind === "thcrap-runtime-compiler"));
 
 const LANGUAGE_ID = /^lang_[a-z0-9]+(?:-[a-z0-9]+)*$/i;
 const supportedGames = new Set(THCRAP_SUPPORTED_GAMES);

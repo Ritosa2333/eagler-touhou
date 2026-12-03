@@ -190,12 +190,13 @@ export function createGameSettingsModel({storage, onChange}: {
     const musicPreference = gameId === 'th128'
       ? normalized.musicPreferenceExplicit && normalized.musicPreference === 'none' ? 'none' : 'ogg-full'
       : normalized.musicPreference;
+    const languageLocale = gameId === 'th128' ? 'ja' : gameId === 'th13' && !savedLanguage ? 'zh-CN' : context.uiLocale;
     publish({context, gameId, preferenceId, multiplayer, shareSingleplayerSettings, disclosure: {...disclosure}, options,
       ...(['th09mp','th19mp'].includes(context.productId) ? {replayAutoSave: multiplayerPreferences.replayAutoSave(context.productId)} : {}),
       music: resolveEffectiveMusicMode({...musicAvailabilityForContext(context), requested: musicPreference, explicit: normalized.musicPreferenceExplicit}),
       musicPreference, musicPreferenceExplicit: normalized.musicPreferenceExplicit,
       gameVersion: gameId === 'th075' || gameId === 'th128' ? 'original' : loadGameVersion(storage, gameId),
-      language: resolvePreferredGameLanguage(context.languages, savedLanguage, gameId === 'th13' && !savedLanguage ? 'zh-CN' : context.uiLocale)}, reason);
+      language: resolvePreferredGameLanguage(context.languages, savedLanguage, languageLocale)}, reason);
   }
   return Object.freeze({
     subscribe(listener: () => void) {listeners.add(listener); return () => {listeners.delete(listener);};},
