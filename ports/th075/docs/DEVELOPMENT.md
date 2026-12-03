@@ -14,6 +14,8 @@ node --test ports/th075/tests/eagler/content-bundle.test.mjs
 
 私有素材通过 `portable/prepare-content.mjs --assets=/path/to/assets --output=/path/to/output` 准备。该输入包含已提取的原版资源、字形和音乐，生成结果保持本地。
 
+玩家从启动器导入原版时，共用 `launcher/src/launcher/retail-package.mjs` 转换 `th075.dat` 和 `th075b.dat`，音乐 `th075bgm.dat` 可选。浏览器通过 `th075-glyphs.mjs` 自动生成游戏字形，依次使用已导入或共享的 `msgothic.ttc`、`unifont.otf`，最后回退到设备字体。临时 `FontFace` 在生成结束后释放，玩家无需预先提取字形。维护者的 `--assets` 输入与玩家原版 DAT 导入是两种资源准备入口，验收分别记录所用文件和字体来源。
+
 正式发布的 `GameDirectories.th075` 指向本作原版资源或准备目录，配置格式见 `launcher/tools/maintainer/release-input.example.json`。
 
 `web/reference/release-acceptance.json` 保存原始验收的哈希与路径。构建将历史 `th075_web/` 映射到 `web/`，按原始身份核验；当前构建和运行检查分别记录在适配表中。
