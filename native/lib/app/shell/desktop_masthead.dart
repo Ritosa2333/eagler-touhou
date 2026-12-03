@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+
+import 'package:touhouonline/app/shell/launcher_settings_card.dart';
 import 'package:touhouonline/features/account/presentation/desktop_account_button.dart';
 import 'package:touhouonline/features/appearance/presentation/launcher_preferences.dart';
 import 'package:touhouonline/core/platform/desktop_window.dart';
@@ -125,9 +127,19 @@ class DesktopMasthead extends StatelessWidget implements PreferredSizeWidget {
                                     ),
                                   ),
                                 ),
-                                DesktopSiteActions(
-                                  preferences: preferences,
-                                  onSettings: () => onSelect(2),
+                                Flexible(
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: AlignmentDirectional.centerStart,
+                                    child: DesktopSiteActions(
+                                      preferences: preferences,
+                                      onSettings: () => showLauncherSettings(
+                                        context,
+                                        preferences: preferences,
+                                        session: highlights.session,
+                                      ),
+                                    ),
+                                  ),
                                 ),
                               ],
                             ),

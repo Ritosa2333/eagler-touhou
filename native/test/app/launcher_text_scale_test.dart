@@ -190,7 +190,6 @@ void main() {
             matching: find.text(label),
           );
           await _tap(tester, tab(strings.home));
-          await _tap(tester, find.text(strings.launcherSettings));
           await capture('home');
           expect(tester.takeException(), isNull);
           if (language == LauncherLanguage.english) {
@@ -199,8 +198,6 @@ void main() {
           }
           await _tap(tester, find.byType(LauncherSelect<LauncherLanguage>));
           await _tap(tester, find.text(language.label).last);
-          await _tap(tester, find.text(strings.launcherSettings));
-          await _tap(tester, find.text(strings.themeSettings));
           await tester.ensureVisible(
             find.byKey(const ValueKey('theme base segments')),
           );

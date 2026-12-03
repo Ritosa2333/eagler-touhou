@@ -201,7 +201,7 @@ void main() {
           );
         }
         if (device == 'desktop') {
-          await _tap(tester, find.byTooltip(strings.themeSettings));
+          await _tap(tester, find.byKey(const ValueKey('masthead settings')));
         } else {
           await _tap(tester, find.byType(DrawerButton));
           final theme = find.widgetWithText(ListTile, strings.themeSettings);
@@ -231,10 +231,17 @@ void main() {
           expect(preferences.theme, mode);
           final theme = Theme.of(tester.element(baseLabel));
           expect(theme.brightness, brightness);
+          final title = device == 'desktop'
+              ? find.byKey(const ValueKey('launcher settings title'))
+              : find.text(strings.themeSettings).hitTestable().last;
           final sheet = tester.widget<Material>(
-            find.ancestor(of: baseLabel, matching: find.byType(Material)).first,
+            find
+                .ancestor(
+                  of: device == 'desktop' ? title : baseLabel,
+                  matching: find.byType(Material),
+                )
+                .first,
           );
-          final title = find.text(strings.themeSettings).hitTestable().last;
           final titleInk = tester
               .renderObject<RenderParagraph>(title)
               .text
@@ -313,7 +320,6 @@ void main() {
         expect(tester.takeException(), isNull);
         if (device != 'desktop') {
           await _tap(tester, find.text(strings.home).hitTestable());
-          await _tap(tester, find.text(strings.themeSettings));
           final group = find.text(strings.themeSettings);
           final background = find.text(strings.backgroundSettings);
           final base = find.byKey(const ValueKey('theme base label'));

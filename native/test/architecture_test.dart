@@ -319,7 +319,7 @@ const _sizeCeilings = <String, int>{
   'features/lobby/presentation/lobby_page.dart': 1109,
   'features/room/presentation/room_controller.dart': 611,
   'features/room/presentation/room_page.dart': 1162,
-  'features/site/presentation/site_navigation.dart': 430,
+  'features/site/presentation/site_navigation.dart': 417,
 };
 
 void main() {

@@ -104,7 +104,6 @@ void main() {
       expect(tester.widget<SearchBar>(search).controller!.text, 'th06');
       expect(tester.widget<SearchBar>(search).hintText, 'Search');
       await _tap(tester, _tab('Home'));
-      await _tap(tester, find.text('Launcher settings'));
       final field = tester.getRect(_selector);
       expect(field.width, lessThan(150));
       await _language(tester, LauncherLanguage.japanese);
@@ -142,11 +141,10 @@ void main() {
       ),
     );
     expect(find.text('开始游戏'), findsOneWidget);
-    await _tap(tester, find.byTooltip('站点菜单'));
-    await _tap(tester, find.text('界面语言'));
+    await _tap(tester, find.byKey(const ValueKey('masthead settings')));
     await _language(tester, LauncherLanguage.english);
 
-    await _tap(tester, find.widgetWithText(TextButton, 'Close'));
+    await _tap(tester, find.byTooltip('Close'));
     expect(find.byType(GameDetail), findsOneWidget);
     expect(find.text('Start game'), findsOneWidget);
     expect(find.text('Game settings'), findsOneWidget);

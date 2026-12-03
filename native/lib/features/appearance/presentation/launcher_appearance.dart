@@ -53,7 +53,7 @@ Future<void> showBackgroundSettings(
               icon: const Icon(Icons.close),
             ),
           ),
-          child: _BackgroundSettings(
+          child: LauncherBackgroundEditor(
             preferences: preferences,
             includeTheme: includeTheme,
           ),
@@ -167,19 +167,23 @@ class LauncherThemeBaseRow extends StatelessWidget {
   );
 }
 
-class _BackgroundSettings extends StatefulWidget {
-  const _BackgroundSettings({
+class LauncherBackgroundEditor extends StatefulWidget {
+  const LauncherBackgroundEditor({
+    super.key,
     required this.preferences,
     required this.includeTheme,
+    this.padding = const EdgeInsets.fromLTRB(20, 4, 20, 22),
   });
   final LauncherPreferences preferences;
   final bool includeTheme;
+  final EdgeInsetsGeometry padding;
 
   @override
-  State<_BackgroundSettings> createState() => _BackgroundSettingsState();
+  State<LauncherBackgroundEditor> createState() =>
+      _LauncherBackgroundEditorState();
 }
 
-class _BackgroundSettingsState extends State<_BackgroundSettings> {
+class _LauncherBackgroundEditorState extends State<LauncherBackgroundEditor> {
   bool _failed = false;
 
   Future<void> _update(Future<void> Function() action) async {
@@ -202,7 +206,7 @@ class _BackgroundSettingsState extends State<_BackgroundSettings> {
         final theme = Theme.of(context);
         final hasImage = wallpaper.image != null;
         return Padding(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 22),
+          padding: widget.padding,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 12,

@@ -76,12 +76,12 @@ void main() {
         final desktop = name == 'desktop';
         await tester.tap(
           desktop
-              ? find.byTooltip(strings.siteMenu)
+              ? find.byKey(const ValueKey('masthead settings'))
               : find.byType(DrawerButton),
         );
         await tester.pumpAndSettle();
         final entry = desktop
-            ? find.text(strings.language)
+            ? find.byType(LauncherSelect<LauncherLanguage>)
             : find.descendant(
                 of: find.byType(SiteDrawer),
                 matching: find.text(strings.language),
@@ -89,8 +89,10 @@ void main() {
         await tester.ensureVisible(entry);
         await tester.pumpAndSettle();
         expect(entry.hitTestable(), findsOneWidget);
-        await tester.tap(entry);
-        await tester.pumpAndSettle();
+        if (!desktop) {
+          await tester.tap(entry);
+          await tester.pumpAndSettle();
+        }
       }
 
       Future<void> choose(LauncherLanguage language) async {
@@ -99,9 +101,7 @@ void main() {
         await tester.tap(find.text(language.label).last);
         await tester.pumpAndSettle();
         if (name == 'desktop') {
-          await tester.tap(
-            find.widgetWithText(TextButton, library.strings.close),
-          );
+          await tester.tap(find.byTooltip(library.strings.close));
         } else {
           await tester.tap(find.byTooltip(library.strings.closeMenu));
         }
@@ -114,8 +114,6 @@ void main() {
         await tester.tap(find.text(library.strings.home));
         await tester.pumpAndSettle();
         await save(tester, painting, output, '$name-home-guest');
-        await tester.tap(find.text(library.strings.launcherSettings));
-        await tester.pumpAndSettle();
         expect(find.byType(LauncherSelect<LauncherLanguage>), findsOneWidget);
         await save(tester, painting, output, '$name-home-language');
         await tester.tap(find.text(library.strings.singlePlayer));
