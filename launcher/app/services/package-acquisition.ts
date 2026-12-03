@@ -562,22 +562,10 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
   }
   async function importOriginal(game: GameId, inputs: readonly RetailInput[], {signal, onProgress, archivePassword}: Pick<AcquisitionRequest, 'signal' | 'onProgress'> & {archivePassword?: string} = {}) {
     if (!indexedDBAvailable()) throw Error(t('package.indexedDbUnavailable'));
-    if (game !== 'th13' && game !== 'th128') return importOriginalProgressively(game, inputs, {signal, onProgress, archivePassword});
+    if (game !== 'th13') return importOriginalProgressively(game, inputs, {signal, onProgress, archivePassword});
     const current = (await readCurrent(game)).generation;
     const {descriptor, payloads} = await convertOriginal(game, inputs, archivePassword, signal, onProgress);
     const desired = new Set(payloads.keys());
-    // A second selection may contain only the soundtrack. Keep verified files
-    // from the same original DAT when the new selection doesn't replace them.
-    if (game === 'th128' && current && descriptor.files['game-data'].sha256 === current.descriptor.files['game-data']?.sha256) {
-      for (const id of current.descriptor.components.ogg?.files ?? []) {
-        if (current.files[id]?.objectId && !Object.values(descriptor.files).some(row => row.target === current.descriptor.files[id].target)) {
-          descriptor.files[id] = current.descriptor.files[id];
-          descriptor.components.ogg ??= {type: 'ogg', files: []};
-          descriptor.components.ogg.files!.push(id);
-          desired.add(id);
-        }
-      }
-    }
     const result = await deps.installAcquired({descriptor, desiredFileIds: [...desired], source: 'local',
       reuseCurrent: true, expectedGenerationId: current?.id ?? null, signal,
       acquire: async id => payloads.get(id) ?? null,
@@ -593,6 +581,8 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
     signal?.addEventListener('abort', cancel, {once: true}); if (signal?.aborted) cancel();
     let state: OriginalMusicProgress = {generation: null, name: '', completed: 0, total: 0, done: false, error: null};
     let verifier: ReturnType<typeof reuseVerifiedPackageObjects> | undefined, readyPublished = false;
+    let retained: InstalledPackageGeneration | null = null;
+    const retainedPayloads = new Map<string, Blob>();
     const publish = (patch: Partial<OriginalMusicProgress>) => {state = {...state, ...patch}; for (const listener of listeners) listener();};
     let resolveReady!: (generation: InstalledPackageGeneration) => void, rejectReady!: (error: unknown) => void;
     const ready = new Promise<InstalledPackageGeneration>((resolve, reject) => {resolveReady = resolve; rejectReady = reject;});
@@ -616,8 +606,31 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
     task.done = originalConversion.then(() => convertOriginal(game, inputs, archivePassword, controller.signal, onProgress,
       async ({descriptor, payloads}, track) => {
         const previous = state.generation;
-        const result = await deps.installAcquired({descriptor, desiredFileIds: [...payloads.keys()], source: 'local',
-          reuseCurrent: !!previous, expectedGenerationId: previous?.id, verifyObject: verifier?.verify, signal: controller.signal,
+        const current = previous ?? (await readCurrent(game)).generation;
+        if (!previous && current) {
+          const data = descriptor.runtimeRequirement?.dataFile, oldData = current.descriptor.runtimeRequirement?.dataFile;
+          if (data && oldData && descriptor.files[data]?.sha256 === current.descriptor.files[oldData]?.sha256) retained = current;
+        }
+        const desired = new Set(payloads.keys());
+        for (const id of retained?.descriptor.components.ogg?.files ?? []) {
+          const row = retained!.descriptor.files[id];
+          if (retained!.files[id]?.objectId && !Object.values(descriptor.files).some(next => next.target === row.target)) {
+            const retainedId = Object.hasOwn(descriptor.files, id) ? `retained-${id}` : id;
+            if (retainedId !== id) {
+              if (!retainedPayloads.has(retainedId)) {
+                const object = await readPackageObject(retained!.files[id].objectId);
+                if (!object) throw Error(t('package.objectNotPersisted'));
+                retainedPayloads.set(retainedId, object.blob ?? new Blob([object.data!]));
+              }
+              payloads.set(retainedId, retainedPayloads.get(retainedId)!);
+            }
+            descriptor.files[retainedId] = row;
+            descriptor.components.ogg ??= {type: 'music', files: []};
+            descriptor.components.ogg.files!.push(retainedId); desired.add(retainedId);
+          }
+        }
+        const result = await deps.installAcquired({descriptor, desiredFileIds: [...desired], source: 'local',
+          reuseCurrent: true, expectedGenerationId: current?.id ?? null, verifyObject: verifier?.verify, signal: controller.signal,
           acquire: async id => payloads.get(id) ?? null});
         if (verifier) verifier.remember(result.generation); else verifier = reuseVerifiedPackageObjects(result.generation);
         publish({...track, generation: result.generation});

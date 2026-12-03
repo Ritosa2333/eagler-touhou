@@ -46,7 +46,6 @@ import {relocateReplayPlayback} from '../services/replay-relocation';
 import {createMetadataService, installedGamePlayable, requiresLocalGameData} from '../services/metadata';
 import {createPackageAcquisition} from '../services/package-acquisition';
 import {prepareFilePlan, prepareGame, prepareGameCheck, prepareRoomResourcePlan, type MultiplayerPreparation, type GamePreparationInput, type PreparedGame} from '../services/game-preparation';
-import {th128RequestedMusic} from '../../src/launcher/th128-installed-config.mts';
 import {musicModeLabel} from '../services/game-resources';
 import {resolveMusicAvailability} from '../../src/launcher/music-availability.mts';
 import {createPreparationNetwork, packageNetworkMetadata} from '../services/preparation-network';
@@ -942,6 +941,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
         if(decision==='reload'||owner.getSnapshot().epoch!==prepared.runtimeSnapshot.epoch)
           prepared=await prepareGame({...operation.input,replayWorkspace:intent.replayWorkspace});
       }
+      activeSettings = {...clickSettings, music: prepared.music, language: prepared.language};
       // Main publishes readiness and starts optional background work on ACK,
       // before the distinct first-frame wait used by room launch covers.
       let acknowledged = false;
@@ -1000,7 +1000,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     // Native title previews already completed this consent before room-ready;
     // never put a fresh dialog between synchronized Start and network binding.
     if (context.snapshot.seat != null && roomMusicConsentEpoch !== requiredRuntime().getSnapshot().epoch) {
-      if (!await confirmLaunchMusic()) return;
+      if (!await confirmMusicWarnings()) return;
       roomMusicConsentEpoch = requiredRuntime().getSnapshot().epoch;
     }
     if (!context.isCurrent()) throw new RuntimeSessionSupersededError();
@@ -1190,13 +1190,6 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     await model.open(product);
   }
 
-  async function confirmLaunchMusic() {
-    const state = settings.getSnapshot();
-    if (state?.gameId !== 'th128') return confirmMusicWarnings();
-    const music = th128RequestedMusic(state.musicPreference, state.context.musicAvailability.audio);
-    return music !== 'none' || decisions.askConfirmation({message: t('music.noneLaunchWarning'), confirmText: t('music.startAnyway')});
-  }
-
   function launch(product: ProductId, skipOptional = false): Promise<void> {
     if (launchPending) return launchPending;
     product = navigation?.syncSelectionFromRoute() ?? settings.getSnapshot()?.context.productId ?? product;
@@ -1219,7 +1212,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
       if (missing) {
         publish({startupError: null}); feedback.status(t('package.needImport')); gameData.beginImportRequired(); return;
       }
-      if (!await confirmTouchInput('singleplayer') || !skipOptional && !await confirmLaunchMusic()) return;
+      if (!await confirmTouchInput('singleplayer') || !skipOptional && !await confirmMusicWarnings()) return;
       // Main9560–9569 reads business selection again after each awaited UI
       // boundary. A first Host may have replaced the provisional game while
       // its warning/fullscreen request was pending; the raw URL stays intact.
@@ -1446,7 +1439,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
         async function presentPreview(epoch: number) {
           const owner = requiredRuntime();
           if (owner.getSnapshot().roomPreviewSupported && roomSession?.service.getSnapshot().seat != null && roomMusicConsentEpoch !== epoch) {
-            if (!await waitWithAbort(confirmLaunchMusic(), context.signal)) throw new DOMException(t('room.resourcesCancelled'), 'AbortError');
+            if (!await waitWithAbort(confirmMusicWarnings(), context.signal)) throw new DOMException(t('room.resourcesCancelled'), 'AbortError');
             if (!context.isCurrent()) return;
             roomMusicConsentEpoch = epoch;
           }

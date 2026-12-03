@@ -284,6 +284,7 @@ export function createFileActions(options: FileActionsOptions) {
     }
   }
   async function manage(product:ProductId,action:'list'|'download'|'import'|'delete',path?:string) {
+    if(action==='delete' && path===PRODUCT_GAMES[gameIdForProduct(product)].storage.scoreFile && scoreReadOnly(product))throw Error(t('file.scoreReadOnly'));
     const validatePath=()=>{if(path && (path.length>128 || path.startsWith('/') || path.includes('\\') || path.split('/').some(part=>!part||part==='.'||part==='..')))throw Error(t('runtime.invalidFileEntry'));};
     validatePath();
     const snapshot=runtime.getSnapshot();
