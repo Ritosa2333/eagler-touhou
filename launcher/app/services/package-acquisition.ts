@@ -563,10 +563,10 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
     // from the same original DAT when the new selection doesn't replace them.
     if (game === 'th128' && current && descriptor.files['game-data'].sha256 === current.descriptor.files['game-data']?.sha256) {
       for (const id of current.descriptor.components.ogg?.files ?? []) {
-        if (current.files[id]?.objectId && !descriptor.files[id]) {
+        if (current.files[id]?.objectId && !Object.values(descriptor.files).some(row => row.target === current.descriptor.files[id].target)) {
           descriptor.files[id] = current.descriptor.files[id];
-          const ogg = descriptor.components.ogg ??= {type: 'ogg', files: []};
-          ogg.files!.push(id);
+          descriptor.components.ogg ??= {type: 'ogg', files: []};
+          descriptor.components.ogg.files!.push(id);
           desired.add(id);
         }
       }

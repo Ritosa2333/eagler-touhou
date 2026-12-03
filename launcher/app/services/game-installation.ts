@@ -1,3 +1,4 @@
+import {retailArchiveLimits} from '../../src/launcher/retail-package.mjs';
 import {cachedTh128Edition, prepareTh128CloudLanguage, th128Languages} from './th128-cloud-language';
 import {th128MountedLanguage, th128InstalledSoundtrack} from '../../src/launcher/th128-managed-package.mts';
 import {PRODUCT_GAMES, languagePriority, type GameId} from '../../src/contracts/product-catalog.mts';
@@ -101,16 +102,21 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
     for (const file of files) {
       checkPreparationAbort(signal);
       if (file.size<=0 || file.size>64*1024*1024) throw Error(t('package.invalidDataSize'));
-      let target: string | undefined, language: string | undefined;
+      let target: string | undefined, language: string | undefined, newId: string | undefined, newSource: string | undefined;
       if (/\.(ttc|ttf|otf)$/i.test(file.name)) {
         if (!['msgothic.ttc','unifont.otf'].includes(file.name.toLowerCase()) ||
           !['ttcf','OTTO','\0\x01\0\0','true'].includes(await file.slice(0,4).text())) throw Error(t('installResources.invalidFile',{name:file.name}));
         target='/'+file.name.toLowerCase();
       } else if (/\.ogg$/i.test(file.name)) {
         if (await file.slice(0,4).text()!=='OggS') throw Error(t('installResources.invalidFile',{name:file.name}));
-        const id=runtimeOggFileIds(descriptor).find(id=>descriptor.files[id].target.split('/').at(-1)===file.name);
-        if (!id) throw Error(t('installResources.invalidFile',{name:file.name}));
-        target=descriptor.files[id].target;
+        const name=file.name.toLowerCase();
+        const id=runtimeOggFileIds(descriptor).find(id=>descriptor.files[id].target.split('/').at(-1)===name);
+        if (id) target=descriptor.files[id].target;
+        else if (game==='th128' && descriptor.runtimeRequirement?.retailVorbis===1 && Object.hasOwn(retailArchiveLimits(game),name)) {
+          newId='ogg:'+name;
+          newSource='games/th128/music/ogg/'+name;
+          target='/music/'+name;
+        } else throw Error(t('installResources.invalidFile',{name:file.name}));
       } else if (game === 'th128' && /^lang_(ja|zh-hans|en)\.zip$/i.test(file.name)) {
         const filename = file.name.toLowerCase();
         const {parseOriginalZip} = await import('./retail-input-archive');
@@ -135,8 +141,8 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
         target=`/language-packs/${language}.zip`;
       } else throw Error(t('installResources.invalidFile',{name:file.name}));
       const hash=await sha256Hex(file);
-      const id=Object.keys(descriptor.files).find(id=>descriptor.files[id].target===target) ?? (game==='th128' && language ? 'language:'+language : undefined) ?? `local-${hash.slice(0,24)}`;
-      const source=descriptor.files[id]?.source ?? (target.startsWith('/__eagler/language/') ? 'games/'+game+'/language/'+file.name.toLowerCase() : file.name);
+      const id=Object.keys(descriptor.files).find(id=>descriptor.files[id].target===target) ?? newId ?? (game==='th128' && language ? 'language:'+language : undefined) ?? `local-${hash.slice(0,24)}`;
+      const source=descriptor.files[id]?.source ?? newSource ?? (target.startsWith('/__eagler/language/') ? 'games/'+game+'/language/'+file.name.toLowerCase() : file.name);
       descriptor.files[id]={revision:hash,source,target,bytes:file.size,sha256:hash};
       payloads.set(id,file);
       if (language) {
