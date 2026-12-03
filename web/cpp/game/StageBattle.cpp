@@ -69,8 +69,9 @@ bool shot_hits_enemy_circle(const DamageRegistration& registration, float x, flo
 
 bool shot_hits_enemy_box(float sx, float sy, float sw, float sh, float ex, float ey, float ew, float eh, float theta) {
     if (theta == 0.0f) {
-        return ex - ew * 0.5f <= sx + sw * 0.5f && sx - sw * 0.5f <= ex + ew * 0.5f &&
-               ey - eh * 0.5f <= sy + sh * 0.5f && sy - sh * 0.5f <= ey + eh * 0.5f;
+        const double half_width = double(sw) * 0.5, half_height = double(sh) * 0.5;
+        return ex - ew * 0.5f <= sx + half_width && sx - half_width <= ex + ew * 0.5f &&
+               ey - eh * 0.5f <= sy + half_height && sy - half_height <= ey + eh * 0.5f;
     }
     const float dx = ex - sx, dy = ey - sy;
     const double margin = double(std::fabs(ew) + std::fabs(eh)) * 0.5;
