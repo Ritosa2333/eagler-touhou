@@ -289,15 +289,24 @@ export function netplaySignalUrl(url, playerCount) {
  * peers/peer-join/route/error 原样回给 adapter 的 _onSignalMessage。
  * DC open 后由 adapter 调 notifyRtcReady() 回报 relay（route=rtc 的开赛栅栏）。
  */
-export function createRelaySignalFacade({ url, room, player, WebSocketCtor, onMessage }) {
+export function createRelaySignalFacade({
+  url, room, player, WebSocketCtor, onMessage,
+  // 可注入时钟/退避参数：生产用默认，单测用小值+假定时器做确定性验证。
+  retryBaseMs = 500, retryCapMs = 5000, connectTimeoutMs = 5000, outQueueCap = 64,
+  setTimeoutFn = (fn, ms) => setTimeout(fn, ms), clearTimeoutFn = (t) => clearTimeout(t),
+}) {
   const Ws = WebSocketCtor || (typeof WebSocket !== 'undefined' ? WebSocket : null);
   if (!Ws) throw new Error('createRelaySignalFacade: WebSocket unavailable');
   const msgListeners = [], closeListeners = [], openListeners = [];
-  let ws = null, retryTimer = null, manualClose = false, settled = false, rtcReadySent = false;
+  let ws = null, retryTimer = null, connectTimer = null, manualClose = false, settled = false, rtcReadySent = false;
+  let retryDelayMs = Math.max(1, retryBaseMs | 0);
   // relay 可能先于 netcode 绑定 onMessage 就转发 SDP/ICE（这里由 peers/peer-join
   // 触发 startNet，时序与 relay 的广播不完全确定）。缓存 signal 消息直到 NetPeer
   // 注册 onMessage，再按序放行，避免 offer 在绑定前被丢。
   let pendingSignals = [];
+  // 出站队列：WS 闪断/重连期间的 SDP/ICE/peer-disconnected 不能丢（对齐 eagler
+  // BrowserPeerTransport sendSignal 的 route==='rtc' 队列，上限 64）。open 时按序 flush。
+  let outQueue = [];
 
   function deliver(m) {
     if (typeof onMessage === 'function') onMessage(m);
@@ -309,18 +318,50 @@ export function createRelaySignalFacade({ url, room, player, WebSocketCtor, onMe
     deliver(m);
   }
 
+  function sendRaw(out) {
+    if (!out) return true;                       // 未知 BRO 消息：调用方已决定静默丢弃
+    if (ws && ws.readyState === 1) {
+      try { ws.send(JSON.stringify(out)); return true; } catch (_) { /* 落到队列 */ }
+    }
+    // WS 非 OPEN：入队，open 时按序补发。满则丢最旧（保留最新协商状态）。
+    if (outQueue.length >= outQueueCap) outQueue.shift();
+    outQueue.push(out);
+    return true;
+  }
+
+  function flushQueue() {
+    if (!ws || ws.readyState !== 1) return;
+    const q = outQueue; outQueue = [];
+    for (const out of q) {
+      try { ws.send(JSON.stringify(out)); } catch (_) { break; } // 刚断链：剩余丢弃
+    }
+  }
+
   function scheduleRetry() {
     if (manualClose || retryTimer) return;
-    retryTimer = setTimeout(() => { retryTimer = null; connect(); }, 1000);
+    retryTimer = setTimeoutFn(() => { retryTimer = null; connect(); }, retryDelayMs);
+    retryDelayMs = Math.min(retryCapMs, retryDelayMs * 2);
   }
 
   function connect() {
     settled = false;
+    clearTimeoutFn(connectTimer);
     try { ws = new Ws(url); } catch (_) { scheduleRetry(); return; }
     const current = ws;
+    // 连接超时：socket 既不 open 也不 error 时主动重建，避免永久悬挂。
+    connectTimer = setTimeoutFn(() => {
+      connectTimer = null;
+      if (settled || manualClose) return;
+      settled = true;
+      try { current.close(); } catch (_) { /* close 事件会触发 scheduleRetry */ }
+      if (!retryTimer && !manualClose) scheduleRetry();
+    }, connectTimeoutMs);
     current.addEventListener('open', () => {
       if (settled) return;
       settled = true;
+      clearTimeoutFn(connectTimer); connectTimer = null;
+      retryDelayMs = Math.max(1, retryBaseMs | 0);          // 成功连接：退避复位
+      flushQueue();
       openListeners.forEach((cb) => cb({ url }));
     });
     current.addEventListener('message', (e) => {
@@ -337,12 +378,14 @@ export function createRelaySignalFacade({ url, room, player, WebSocketCtor, onMe
       deliver(m);
     });
     current.addEventListener('close', () => {
+      clearTimeoutFn(connectTimer); connectTimer = null;
       closeListeners.forEach((cb) => cb({ url, manual: manualClose }));
       if (!manualClose) scheduleRetry();
     });
     current.addEventListener('error', () => {
       if (settled) return;
       settled = true;
+      clearTimeoutFn(connectTimer); connectTimer = null;
       try { current.close(); } catch (_) { /* noop */ }
       scheduleRetry();
     });
@@ -352,8 +395,8 @@ export function createRelaySignalFacade({ url, room, player, WebSocketCtor, onMe
     get ws() { return ws; },
     get url() { return url; },
     get ready() { return !!ws && ws.readyState === 1; },
+    get queued() { return outQueue.length; },            // 单测/诊断：当前出站队列长度
     send(msg) {
-      if (!ws || ws.readyState !== 1) return false;
       if (!msg || typeof msg !== 'object') return false;
       let out = null;
       if (msg.kind === 'description' && msg.description) {
@@ -374,14 +417,12 @@ export function createRelaySignalFacade({ url, room, player, WebSocketCtor, onMe
         out = { type: 'peer-disconnected' };
       }
       if (!out) return true;              // 未知 BRO 消息：静默丢弃，不喂给 relay
-      ws.send(JSON.stringify(out));
-      return true;
+      return sendRaw(out);
     },
     notifyRtcReady() {
-      if (rtcReadySent || !ws || ws.readyState !== 1) return false;
+      if (rtcReadySent) return false;
       rtcReadySent = true;
-      ws.send(JSON.stringify({ type: 'rtc-ready' }));
-      return true;
+      return sendRaw({ type: 'rtc-ready' });
     },
     onMessage(cb) {
       msgListeners.push(cb);
@@ -396,7 +437,10 @@ export function createRelaySignalFacade({ url, room, player, WebSocketCtor, onMe
     onClose(cb) { closeListeners.push(cb); return this; },
     close() {
       manualClose = true;
-      clearTimeout(retryTimer);
+      clearTimeoutFn(retryTimer);
+      clearTimeoutFn(connectTimer);
+      retryTimer = connectTimer = null;
+      outQueue.length = 0;
       if (ws) { try { ws.close(); } catch (_) { /* noop */ } }
       return true;
     },
