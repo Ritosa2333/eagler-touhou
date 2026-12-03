@@ -1,5 +1,5 @@
 #include "StageHints.hpp"
-#include <charconv>
+#include "../rebuild/third_party/fast_float.h"
 #include <cstdarg>
 namespace th10 {
 // 0x418d00 / 0x418d40. Lists have owner-bearing sentinels; retained hints
@@ -72,7 +72,7 @@ i32 StageHints::update(StageHintsEnvironment& env){
     }section_frames=wrapping_add(section_frames,1);frames=wrapping_add(frames,1);return 1;
 }
 static i32 integer(const char* text) noexcept {while(whitespace(*text))++text;const bool negative=*text=='-';if(*text=='+'||negative)++text;u32 value=0;while(*text>='0'&&*text<='9')value=value*10+static_cast<u32>(*text++-'0');if(negative)value=0u-value;i32 result;std::memcpy(&result,&value,4);return result;}
-static double decimal(const char* text) noexcept {while(whitespace(*text))++text;if(*text=='+')++text;double value=0;std::from_chars(text,text+std::strlen(text),value);return value;}
+static double decimal(const char* text) noexcept {while(whitespace(*text))++text;if(*text=='+')++text;double value=0;const auto result=fast_float::from_chars(text,text+std::strlen(text),value);return result.ec==std::errc{}?value:0;}
 // The hint writer uses only strings, signed decimal integers and one decimal
 // place. Keep those formats independent of libc's FILE/locale machinery.
 static void hint_format(char* output,u32 capacity,const char* format,...) noexcept {

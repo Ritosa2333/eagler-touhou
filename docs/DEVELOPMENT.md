@@ -29,6 +29,8 @@ ECL 指令返回位置通过所属资源解析，状态哈希沿用子程序与�
 
 ## Windows 原生构建
 
+游戏核心为 `th10_runtime`，SDL 宿主默认开启。[独立核心检查](../../../docs/adaptation/build.md#独立核心检查)用于接入新工具链，完整程序按下方构建。
+
 原生目标、配套 SDK 和资源布局与[普通版](../../th10/docs/DEVELOPMENT.md#windows-原生构建)一致，另需 libdatachannel 与[共用房间依赖](../../../docs/adaptation/build.md#原生构建)。Windows、Linux x64 已有完整程序与录像记录，arm64 沿共用接入路径验收。默认使用独立的多人存档目录。
 
 ```powershell

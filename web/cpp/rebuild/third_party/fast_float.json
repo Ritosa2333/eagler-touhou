@@ -1,0 +1,8 @@
+{
+  "upstream": "https://github.com/fastfloat/fast_float",
+  "version": "v8.3.3",
+  "commit": "dbeabeeb3e6791cb96994c2a7a084c36e62ccfb2",
+  "source": "https://github.com/fastfloat/fast_float/releases/download/v8.3.3/fast_float.h",
+  "sha256": "2a8d07368d7d7280741db8de9dbdc69ea3c2955afbcdd54b8165e67fea02cc04",
+  "license": "MIT"
+}

@@ -1,5 +1,7 @@
 #include <SDL3/SDL.h>
 #include "HostPaths.hpp"
+#include "../game/RuntimeHost.hpp"
+#include <cstdarg>
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
 #else
@@ -134,14 +136,18 @@ __attribute__((export_name("sdl_files_root"))) void sdl_files_root(u32 chinese){
 __attribute__((export_name("sdl_file_handles"))) u32 sdl_file_handles(){return handles.size();}
 }
 namespace th10 {
-// Raw host-file read used by RuntimeOverride to reach /thcrap/th10/<relative>
-// pack entries without going through the archive writer/reader bookkeeping.
-bool sdl_read_file(const char* path,std::vector<u8>& out){
+// Raw virtual files bypass archive bookkeeping and keep host path mapping.
+bool RuntimeHost::ReadFile(const char* path,std::vector<u8>& out){
     if(!path||!*path)return false;
     std::size_t size=0;void* bytes=SDL_LoadFile(sdl_host_path(path).c_str(),&size);
     if(!bytes)return false;
     out.assign(static_cast<u8*>(bytes),static_cast<u8*>(bytes)+size);
     SDL_free(bytes);return true;
+}
+void RuntimeHost::Log(const char* format,...){
+    va_list args;va_start(args,format);
+    SDL_LogMessageV(SDL_LOG_CATEGORY_APPLICATION,SDL_LOG_PRIORITY_INFO,format,args);
+    va_end(args);
 }
 // Decodes a thcrap texture-override PNG into tightly packed RGBA8. The ANM
 // compositor re-encodes it to the surface's format, mirroring th08's port.
