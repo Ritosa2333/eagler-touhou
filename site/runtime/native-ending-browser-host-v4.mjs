@@ -1,4 +1,4 @@
-import {musicOutput} from './music-output.mjs';
+import {musicOutput,musicOutputEnabled} from './music-output.mjs';
 import {OriginalEndingBridge,originalEndingRequest} from './native-ending-bridge-v6.mjs';
 export {originalEndingRequest};
 async function sha256(bytes){
@@ -248,13 +248,13 @@ export class OrdinaryEndingStopConsumer{
             const assetSHA256=legacy?pcm.sourceWAVSHA256:pcm.sourceAssetSHA256;
             if(pcm.presentAudio!==true||pcm.stopped!==true||pcm.deviceStopIssued!==true||pcm.closed||pcm.ticks!==packet.logicalTick
                 ||pcm.fadeRemaining!==0||pcm.fadeDuration!==180||!(samples instanceof Uint8Array)||samples.length!==735*4||samples.some(value=>value!==0)
-                ||!Number.isSafeInteger(pcm.cursor)||pcm.cursor<0||(format!=='pcm-s16le'&&format!=='vorbis-ogg')
-                ||!/^[a-f0-9]{64}$/.test(assetSHA256)
+                ||!Number.isSafeInteger(pcm.cursor)||pcm.cursor<0||!['pcm-s16le','vorbis-ogg','silent'].includes(format)
+                ||(format==='silent'?assetSHA256!==null||musicOutputEnabled():!/^[a-f0-9]{64}$/.test(assetSHA256))
                 ||(!legacy&&!/^[a-f0-9]{64}$/.test(pcm.sourcePCMInt16SHA256))
                 ||(legacy&&pcm.sourcePCMInt16SHA256!==undefined)
                 ||(legacy&&pcm.sourceAssetSHA256!==undefined&&pcm.sourceAssetSHA256!==assetSHA256)
                 ||(format==='pcm-s16le'&&!legacy&&pcm.sourceWAVSHA256!==assetSHA256)
-                ||(format==='vorbis-ogg'&&pcm.sourceWAVSHA256!==undefined))
+                ||(format!=='pcm-s16le'&&pcm.sourceWAVSHA256!==undefined))
                 throw new Error('Ordinary return requires actual source.stop and exact complete final silent PCM');
             const metadata={domain:'ordinary-ending-stop',generation:packet.generation,index:packet.index,logicalTick:packet.logicalTick,
                 descriptor:[...current],deviceStopIssued:pcm.deviceStopIssued,stopped:pcm.stopped,presentAudio:pcm.presentAudio,
@@ -324,17 +324,19 @@ export async function createEndingBrowserHost({module,renderer,resources,readAss
         ||typeof soundQueue?.assertIdentityHost!=='function'||typeof legacyMusic?.stopSource!=='function')
         throw new Error('Original ending concrete browser services are unavailable');
     soundQueue.assertIdentityHost();
-    const body=await readAsset(resources.music.asset);
-    if(!(body instanceof Uint8Array)||body.length!==resources.music.asset.bytes||await sha256(body)!==resources.music.asset.sha256)
+    const enabled=musicOutputEnabled(),body=enabled?await readAsset(resources.music.asset):null;
+    if(enabled&&(!(body instanceof Uint8Array)||body.length!==resources.music.asset.bytes||await sha256(body)!==resources.music.asset.sha256))
         throw new Error('Original ending music asset bytes rejected');
     if(!isCurrent())throw new Error('Original ending browser generation changed during music preload');
-    const assetSHA256=resources.music.asset.sha256;
+    const assetSHA256=enabled?resources.music.asset.sha256:null;
     const decode=decodeMusic??(async bytes=>{
         const decoder=typeof globalThis.OfflineAudioContext==='function'?new OfflineAudioContext(2,1,44100):audio;
         if(!decoder||typeof decoder.decodeAudioData!=='function')throw new Error('Original ending OGG decode seam is unavailable');
         return decoder.decodeAudioData(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength));
     });
-    const pcm=await endingMusicPCM(body,resources.music.metadata,decode);
+    const silence=new Uint8Array(4);
+    const pcm=enabled?await endingMusicPCM(body,resources.music.metadata,decode)
+        :{view:new DataView(silence.buffer),offset:0,frames:1,loopStart:0,bytes:silence,audioFormat:'silent'};
     if(!isCurrent())throw new Error('Original ending browser generation changed during music decode');
     const pcmSHA256=await sha256(pcm.bytes);
     if(!isCurrent())throw new Error('Original ending browser generation changed during decoded PCM identity');

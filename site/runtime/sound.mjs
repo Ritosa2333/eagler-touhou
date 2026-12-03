@@ -1,5 +1,7 @@
 import {fetchResource} from '../resource-fetch.mjs';
-import {musicOutput} from './music-output.mjs';
+import {musicOutput,musicOutputEnabled,silentMusicBuffer} from './music-output.mjs';
+import {nativeProfileView,nativeRouteScorePacket,checkedStoredScoreProfile} from './title-records.mjs';
+export {nativeRouteScorePacket,validatedOwnedNativeTitleRecord} from './title-records.mjs';
 export class StageMusic {
   constructor(context,gain){this.context=context;this.gain=gain;this.output=context.createGain();this.output.gain.value=1;this.output.connect(musicOutput(context,gain));this.track=null;this.buffer=null;this.source=null;this.fade=null;this.disposed=false;this.preloaded=new Map();}
   setPracticeOwner(owner,{enabled,section,replay}){
@@ -27,7 +29,9 @@ export class StageMusic {
       throw new Error('Invalid original music loop metadata');
     if(isOgg&&(track.codec!=='vorbis'||!Number.isSafeInteger(track.bytes)||track.bytes<1||!/^[0-9a-f]{64}$/.test(track.sha256)))
       throw new Error('Invalid original OGG music file receipt');
+    if(!musicOutputEnabled()){loaded.set(name,{track:{...track},buffer:silentMusicBuffer(this.context)});continue;}
     const response=await fetchResource(resolveUrl(base,track.file),{signal});
+    if(response.status===404){loaded.set(name,{track:{...track},buffer:silentMusicBuffer(this.context)});continue;}
     if(!response.ok)throw new Error('Original stage music asset unavailable');
     const buffer=await this.context.decodeAudioData(await response.arrayBuffer());
     if(this.disposed||signal?.aborted)throw new DOMException('Aborted music decoding','AbortError');
@@ -1252,16 +1256,8 @@ export async function clearOwnedWebSaveData(indexedDB=globalThis.indexedDB){
   return{clearedDatabases:ownedWebSaveDatabaseNames.slice(),windowsOriginalSaveTouched:false};
 }
 
-const PROFILE_BYTES=52232,ROUTE_BYTES=1644,STATS_OFFSET=13152,CLEAR_OFFSET=14220;
+const PROFILE_BYTES=52232,CLEAR_OFFSET=14220;
 const DATABASE='th128-owned-native-title-records-v1',STORE='records',KEY='native-profile';
-function nativeProfileView(profile){
-  if(!(profile instanceof Uint8Array)||profile.byteLength!==PROFILE_BYTES)throw new Error('Original native title profile size differs');
-  const view=new DataView(profile.buffer,profile.byteOffset,profile.byteLength);
-  const block=(offset,tag,bytes)=>{if(view.getUint32(offset,true)!==tag||view.getUint32(offset+8,true)!==bytes)throw new Error('Original native title profile block differs');};
-  for(let route=0;route<8;route++)block(route*ROUTE_BYTES,0x00035243,ROUTE_BYTES);
-  block(STATS_OFFSET,0x00025453,1068);block(CLEAR_OFFSET,0x00014443,38012);
-  return view;
-}
 export const SPELL_MEDAL_CARDS=250;
 export function nativeSpellMedalFlags(profile){
   const flags=new Uint8Array(SPELL_MEDAL_CARDS);
@@ -1333,30 +1329,6 @@ export class OwnedPracticeSpellMedalStore{
     return observed;
   }
 }
-export function nativeRouteScorePacket(profile){
-  const source=profile===null?null:nativeProfileView(profile),packet=new Uint8Array(428),view=new DataView(packet.buffer);
-  view.setUint32(0,0x31485254,true);view.setUint32(4,35,true);
-  for(let route=0;route<7;route++)for(let rank=0;rank<5;rank++){
-    const base=route*ROUTE_BYTES,record=base+16+rank*320,target=8+(route*5+rank)*12;
-    const score=source?source.getUint32(record,true):100000,continues=source?source.getUint8(record+5):0,clears=source?source.getUint32(base+0x658+rank*4,true):0;
-    if(score>999999999||continues>9)throw new Error('Original native route score or continue byte differs');
-    view.setUint32(target,score,true);view.setUint32(target+4,continues,true);view.setUint32(target+8,clears,true);
-  }
-  return packet;
-}
-export async function validatedOwnedNativeTitleRecord(record){return checkedStoredScoreProfile(record,false);}
-async function checkedStoredScoreProfile(record,practice){
-  if(record===null||record===undefined)return null;
-  if(record.schema!=='th128-owned-native-title-record/1'||!Number.isSafeInteger(record.revision)||record.revision<1
-    ||!(practice?record.provenance==='practice-native-postrun'&&record.tainted===true:
-      (record.provenance==='ordinary-native-postrun'&&record.tainted===false)||(record.provenance==='extra-native-postrun'&&record.tainted===true))
-    ||typeof record.sha256!=='string'||!(/^[a-f0-9]{64}$/).test(record.sha256))
-    throw new Error('Owned native title record provenance differs');
-  nativeRouteScorePacket(record.profile);
-  const profile=record.profile.slice(),digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',profile)),b=>b.toString(16).padStart(2,'0')).join('');
-  if(digest!==record.sha256)throw new Error('Owned native title record whole bytes differ');
-  return {...record,profile};
-}
 function sameNativeRecordMetadata(first,second){
   if(!first||!second||typeof first!=='object'||typeof second!=='object'||Array.isArray(first)||Array.isArray(second))return false;
   const keys=Object.keys(second);
@@ -1416,33 +1388,6 @@ export class OwnedNativeTitleRecordStore{
       ||observed.profile.length!==source.profile.length||observed.profile.some((b,i)=>b!==source.profile[i]))throw new Error('Owned native record full durable payload readback differs');
     return{...observed,strictFullReadback:true,strictDurability:true};
   }
-}
-
-/** Read the native ordinary score profile through its existing readonly owner. */
-export async function readNativeLauncherStatistics(indexedDB=globalThis.indexedDB){
-  const record=await new OwnedNativeTitleRecordStore(indexedDB).observe();
-  if(!record)return null;
-  const view=nativeProfileView(record.profile);
-  const difficulties=/** @type {const} */ (['easy','normal','hard','lunatic','extra']);
-  let playCount=0;
-  for(let route=0;route<7;++route)playCount+=view.getUint32(route*ROUTE_BYTES+0x650,true);
-  const progress=difficulties.map((difficulty,rank)=>{
-    let clearCount=0,bestScore=null,wonWithoutContinue=false;
-    for(let route=rank===4?6:0;route<(rank===4?7:6);++route){
-      const base=route*ROUTE_BYTES;
-      clearCount+=view.getUint32(base+0x658+rank*4,true);
-      for(let row=0;row<10;++row){
-        const offset=base+16+rank*320+row*32;
-        if(!view.getBigUint64(offset+16,true))continue;
-        const score=view.getUint32(offset,true)*10;
-        bestScore=Math.max(bestScore??0,score);
-        if(view.getUint8(offset+4)===17+route&&view.getUint8(offset+5)===0)wonWithoutContinue=true;
-      }
-    }
-    return {character:0,shot:null,difficulty,cleared:clearCount>0,
-      oneCreditClear:wonWithoutContinue?true:clearCount>0?null:false,clearCount,playCount:null,bestScore,playtimeSeconds:null};
-  });
-  return {playtimeSeconds:Number(view.getBigUint64(STATS_OFFSET+0x48,true))/100,playCount,progress};
 }
 
 const OriginalResultSpellRanks=Object.freeze([0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,0,1,2,3,4,4,4,4,4,4,4,4,4,4]);

@@ -13,6 +13,8 @@ export function musicOutputEnabled(mode=selectedMode()){
  if(!['ogg','none'].includes(mode))throw new Error('Unsupported music output mode');
  return mode==='ogg';
 }
+// Keep the existing source lifecycle available when no track bytes are loaded.
+export function silentMusicBuffer(context){return context.createBuffer(2,1,44100);}
 export function musicOutput(context,destination,mode=selectedMode()){
  if(musicOutputEnabled(mode))return musicMixDestination(context,destination);
  if(!context||typeof context.createGain!=='function'||!destination||typeof destination!=='object'

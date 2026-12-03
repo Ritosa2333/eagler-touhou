@@ -1,5 +1,6 @@
 // Bounded native score container codec. File order is CR[8], CD, ST;
 // the native memory profile is CR[8], ST, CD. No defaults or storage writes.
+import {OwnedNativeTitleRecordStore} from './title-records.mjs';
 const SIZE=52232,ROUTE=1644,ST=13152,STSIZE=1068,CD=14220,CDSIZE=38012,MAX=2*1024*1024;
 function need(ok,message){if(!ok)throw new Error('Native score file: '+message);}
 const view=bytes=>new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
@@ -78,4 +79,12 @@ export function decodeNativeScoreFile(input){
  const assembled=inflate(crypt(owned.subarray(24),false)),profile=new Uint8Array(SIZE);
  profile.set(assembled.subarray(0,ST));profile.set(assembled.subarray(ST+CDSIZE),ST);profile.set(assembled.subarray(ST,ST+CDSIZE),CD);
  return memoryProfile(profile,true);
+}
+
+/** Format adapter for the shared Launcher's cold file list and download. */
+export async function readNativeScoreFile(indexedDB=globalThis.indexedDB){
+ const record=await new OwnedNativeTitleRecordStore(indexedDB).observe();
+ if(!record)return null;
+ const bytes=encodeNativeScoreFile(record.profile),digest=await crypto.subtle.digest('SHA-256',bytes);
+ return{bytes,sha256:Array.from(new Uint8Array(digest),value=>value.toString(16).padStart(2,'0')).join(''),profileSHA256:record.sha256};
 }

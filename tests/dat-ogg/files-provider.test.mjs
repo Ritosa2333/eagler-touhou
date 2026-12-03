@@ -8,6 +8,22 @@ const factory=()=>{
 };
 const body=async(provider,path,init)=>new Uint8Array(await(await provider.fetch(origin+path,init)).arrayBuffer());
 
+test('base-only ready accepts later verified OGG and a failed mount can be retried',async()=>{
+ const f=fixture(),track=f.files.get('music-00').slice();
+ for(const id of f.descriptor.components.ogg.files)f.files.delete(id);
+ const provider=await factory()(f.descriptorBytes,f.files,{origin});
+ try{
+  assert.equal((await provider.fetch(origin+'/assets/music/first.ogg')).status,404);
+  const damaged=track.slice();damaged[7]^=1;
+  await assert.rejects(provider.verifyMountedFile('/music/th128_00.ogg',damaged),/SHA-256/);
+  assert.equal((await provider.fetch(origin+'/assets/music/first.ogg')).status,404);
+  const receipt=await provider.verifyMountedFile('/music/th128_00.ogg',track);
+  assert.equal(receipt.reused,false);
+  assert.deepEqual(await body(provider,'/assets/music/first.ogg'),track);
+  assert.equal((await provider.verifyMountedFile('/music/th128_00.ogg',track)).reused,true);
+ }finally{provider.dispose();}
+});
+
 test('file payloads actually supply THA1 raw assets, derived assets and original music bytes',async()=>{
  const create=factory(),f=fixture(),progress=[];
  const provider=await create(f.descriptorBytes,f.files,{origin,onProgress:p=>progress.push(p)});
@@ -54,7 +70,7 @@ test('returned response bytes and exported descriptor cannot change later reads'
  }finally{provider.dispose();}
 });
 for(const [name,mutate]of [
- ['missing declared ID',f=>f.files.delete('music-09')],
+ ['missing base ID',f=>f.files.delete('language-zh')],
  ['undeclared ID',f=>f.files.set('injected',new Uint8Array([1]))],
  ['wrong payload type',f=>f.files.set('game-data',new ArrayBuffer(51))],
  ['wrong payload size',f=>f.files.set('game-data',new Uint8Array(50))],

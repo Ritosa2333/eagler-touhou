@@ -5,7 +5,7 @@ import {mountWebInput} from './runtime/web-input.mjs';
 import {mountStageGamepad,mappedGamepadCodes,rawGamepadDirections,readBrowserGamepad} from './runtime/gamepad-input.mjs';
 import {getPageLaunchContext} from './runtime/page-launch-context.mjs';
 import {OriginalTitleDemoClock,originalTitleDemoInputs,originalTitleDemoLimit,originalStartupSignatureBank,showOriginalStartup,showOriginalTransition,bindOriginalTransitionScene,bindOriginalDemoPlay,duckOriginalDemoMusic} from './runtime/original-title-scenes.mjs';
-import {musicOutput,musicOutputEnabled} from './runtime/music-output.mjs';
+import {musicOutput,musicOutputEnabled,silentMusicBuffer} from './runtime/music-output.mjs';
 import {localPlayerLaunch,writeLocalPlayerSettings} from './runtime/local-player-settings.mjs';
 import {bindGameAudioMix,applyGameAudioMix} from './runtime/game-audio-mix.mjs';
 import {mountLocalPlayerTools} from './runtime/local-player-tools.mjs';
@@ -2593,9 +2593,12 @@ async function loadVariant(variant){
     loadingStep='解码原版标题音乐…';
     const track=manifest.music.find(track=>track.name==='th128_07.wav');
     if(track&&typeof globalThis.AudioContext==='function'&&typeof globalThis.OfflineAudioContext==='function'){
-      const response=await checkpointFetch(safeAssetUrl(base,track.file),{signal});if(!response.ok)throw new Error('标题音乐读取失败');
       const audio=new OfflineAudioContext(track.channels,1,track.sampleRate);
-      const buffer=await audio.decodeAudioData(await response.arrayBuffer());
+      let buffer=silentMusicBuffer(audio);
+      if(musicOutputEnabled()){
+        const response=await checkpointFetch(safeAssetUrl(base,track.file),{signal});if(!response.ok&&response.status!==404)throw new Error('标题音乐读取失败');
+        if(response.ok)buffer=await audio.decodeAudioData(await response.arrayBuffer());
+      }
       if(ticket!==state.loading)return;
       state.buffer=buffer;state.track=track;
     }

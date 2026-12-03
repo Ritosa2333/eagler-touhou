@@ -20,7 +20,7 @@ node tools/package-launcher-runtime.mjs --output=build-eagler
 
 ## 本机验证
 
-在共用 Launcher 启用测试作品后导入自有 TH128 安装包。安装包包含原 DAT、简中资源和整曲 OGG。选中 TH128，确认进入原标题、声音模式和输入正确；退出应返回 Launcher，再打开应使用同一安装。练习语言独立于简中数据，录像管理使用原 25 槽。不开启 BGM 时保持原确认。
+在共用 Launcher 启用测试作品后导入自有 `th128.dat`，音乐可通过 `thbgm.dat` 或 OGG 另行补充。资源索引按所选语言准备。选中 TH128，确认进入原标题、声音模式和输入正确；退出应返回 Launcher，再打开应使用同一安装。练习语言独立于简中数据，录像管理使用原 25 槽。不开启 BGM 时保持原确认。
 
 从仓库根目录检查作品登记与文档：
 
@@ -30,4 +30,4 @@ python tools/ports/check-history.py --base upstream/main --changed-subtrees
 npm run docs:check
 ```
 
-兼容性和本机行为按[验收记录](../../../docs/adaptation/record-template.md)填写。原始 DAT、OGG、翻译包和个人档案均由本机安装或存储管理。不声明 MIDI、THCRAP 或多人构建。第三方许可和署名见 [NOTICE](../NOTICE.md)。
+兼容性和本机行为按[验收记录](../../../docs/adaptation/record-template.md)填写。原始 DAT、OGG、翻译包和个人档案均由共享安装或对应存储接口管理。本作不声明 MIDI，合作模式见[多人开发入口](../../th128-mp/README.md)。第三方许可和署名见 [NOTICE](../NOTICE.md)。

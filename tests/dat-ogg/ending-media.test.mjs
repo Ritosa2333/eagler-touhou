@@ -344,3 +344,13 @@ test('default OGG decoding targets44100Hz even when the output device context is
   assert.deepEqual(calls,[{channels:2,length:1,rate:44100}]);assert.equal(counts.opens,0);assert.equal(counts.gains,0);
  }finally{if(prior===undefined)delete globalThis.OfflineAudioContext;else globalThis.OfflineAudioContext=prior;}
 });
+
+test('none mode prepares a silent ending lifecycle without fetching or decoding music',async()=>{
+ const {createPageLaunchContext,installPageLaunchContext}=await import('../../site/runtime/page-launch-context.mjs');
+ installPageLaunchContext(createPageLaunchContext({config:{music:'none'}}));
+ const state={current:true},counts={opens:0,closes:0,gains:0,connects:0},deps=hostDependencies(state,counts);
+ installIndexedDB(state,counts);
+ deps.readAsset=async()=>assert.fail('none mode must not read ending music');
+ await assert.rejects(createEndingBrowserHost({...deps,decodeMusic:()=>assert.fail('none mode must not decode music')}),/required API unavailable/);
+ assert.equal(counts.opens,1);assert.equal(counts.closes,1);assert.equal(counts.disconnects,1);
+});
