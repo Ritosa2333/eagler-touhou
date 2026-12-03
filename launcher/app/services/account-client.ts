@@ -22,6 +22,8 @@ const readiness = new Map<string, SharedRead<AccountReady | null>>();
 const readyOrigins = new Map<string, {value: AccountReady; until: number}>();
 const publicProfiles = new Map<string, SharedRead<unknown>>();
 const privateReads = new Map<string, SharedRead<unknown>>();
+let cloudSaveListing: {value: unknown; until: number} | undefined;
+const cloudSaveListingMaxAge = 30_000;
 type PublicProfileEntry = {value: unknown; fetchedAt: number; until: number};
 const publicProfileCache = new Map<string, PublicProfileEntry>();
 const publicProfileMaxAge = 30_000;
@@ -34,6 +36,11 @@ let profileSnapshotsLoaded = false;
 let profileSnapshotWritePending = false;
 const readinessTtlMs = 30_000;
 const cancelRead = () => new DOMException('Request cancelled', 'AbortError');
+
+function invalidateCloudSaveListing() {
+  privateReads.delete('v1/me/cloud-saves');
+  cloudSaveListing = undefined;
+}
 
 function sharedRead<T>(pending: Map<string, SharedRead<T>>, key: string, load: (signal: AbortSignal) => Promise<T>, signal?: AbortSignal): Promise<T> {
   if (signal?.aborted) return Promise.reject(cancelRead());
@@ -73,6 +80,7 @@ function sharedRead<T>(pending: Map<string, SharedRead<T>>, key: string, load: (
 
 export function cancelAccountRequests() {
   privateReads.clear();
+  cloudSaveListing = undefined;
   for (const controller of activeRequests) controller.abort();
 }
 
@@ -282,11 +290,23 @@ export async function accountRequest<T = unknown>(path: string, body?: Record<st
     return sharedRead(publicProfiles, key, signal => sendAccountRequest(path, undefined,
       {...options, signal, anonymous:true}), options.signal) as Promise<T>;
   }
-  if (body !== undefined && path.startsWith('v1/me/cloud-saves/')) privateReads.delete('v1/me/cloud-saves');
+  const cloudSaveWrite = body !== undefined && path.startsWith('v1/me/cloud-saves/');
+  if (cloudSaveWrite) invalidateCloudSaveListing();
   if (body === undefined && path === 'v1/me/cloud-saves' && !options.query && !options.responseType && !options.anonymous) {
-    return sharedRead(privateReads, path, signal => performAccountRequest(path, undefined, {...options, signal}), options.signal) as Promise<T>;
+    if (!options.signal?.aborted && options.fresh === false && cloudSaveListing && cloudSaveListing.until > Date.now())
+      return cloudSaveListing.value as T;
+    return sharedRead(privateReads, path, async signal => {
+      const value = await performAccountRequest(path, undefined, {...options, signal});
+      if (!signal.aborted && privateReads.get(path)?.controller.signal === signal)
+        cloudSaveListing = {value, until: Date.now() + cloudSaveListingMaxAge};
+      return value;
+    }, options.signal) as Promise<T>;
   }
-  return performAccountRequest(path, body, {...options, anonymous: body === undefined && (publicProfile || options.anonymous)});
+  try {
+    return await performAccountRequest<T>(path, body, {...options, anonymous: body === undefined && (publicProfile || options.anonymous)});
+  } finally {
+    if (cloudSaveWrite) invalidateCloudSaveListing();
+  }
 }
 
 async function performAccountRequest<T>(path: string, body: Record<string, unknown> | FormData | undefined, options: RequestOptions): Promise<T> {
