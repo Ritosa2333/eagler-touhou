@@ -5,6 +5,7 @@ import {originalTitleDemos} from './original-title-scenes.mjs';
 const LAYOUT='sha256-58cd45fe7cac9af281d9de993a527ccfbbe6f27b89bcd0ca98a7031333fce200';
 const MAX_ENTRY=128*1024*1024,MAX_PACKAGE=256*1024*1024;
 const HASH=/^[0-9a-f]{64}$/,ID=/^[a-z0-9][a-z0-9._:-]{0,127}$/i;
+const sharedFontTargets=new Set(['/msgothic.ttc','/unifont.otf']);
 function need(value,message){if(!value)throw new Error('TH128 DAT package: '+message);}
 function safeName(name){return typeof name==='string'&&name.length>0&&!name.startsWith('/')&&!name.includes('\\')&&!name.includes(':')&&!name.includes('\0')&&name.split('/').every(p=>p&&p!=='.'&&p!=='..');}
 function plain(o){return o!==null&&typeof o==='object'&&!Array.isArray(o);}
@@ -29,7 +30,8 @@ export function readDatOggDescriptor(bytes){
    need(row.target==='/music/'+row.source.split('/').at(-1),'invalid OGG mount');kind.set(id,'ogg');
   }else if(/^games\/th128\/language\/lang_(?:zh-hans|ja|en)\.zip$/.test(row.source)){
    need(row.target==='/__eagler/language/'+row.source.split('/').at(-1),'invalid language mount');kind.set(id,'language');
-  }else if(/^shared\/[A-Za-z0-9_.-]+\.(?:ttc|otf|ttf)$/.test(row.source)){
+  }else if(/^shared\/[A-Za-z0-9_.-]+\.(?:ttc|otf|ttf)$/.test(row.source)||
+   (sharedFontTargets.has(row.target)&&row.source===row.target.slice(1))){
    need(row.target==='/'+row.source.split('/').at(-1),'invalid shared font mount');kind.set(id,'font');
   }else need(false,'unsupported file layout');
  }
@@ -171,6 +173,8 @@ async function createProvider(source,{origin=globalThis.location?.origin,signal,
  }
  const eclTargets=new Map();
  const demoTargets=new Map();
+ const fontTargets=new Map(Object.entries(d.files)
+  .filter(([,row])=>sharedFontTargets.has(row.target)).map(([id,row])=>[row.target,id]));
  for(const [target,row] of Object.entries(index.resources)){
   if(row.kind!=='raw'||row.name!=='sig.anm'||!target.endsWith('/runtime/sig.anm'))continue;
   const prefix=target.slice(0,-'sig.anm'.length);
@@ -192,6 +196,7 @@ async function createProvider(source,{origin=globalThis.location?.origin,signal,
   const body=await rawCache.get(name);current(localSignal);return body;
  }
  async function load(target,localSignal){
+  if(fontTargets.has(target))return payloads.get(fontTargets.get(target));
   if(retailManifest&&target===manifestTarget)return retailManifest;
   if(demoTargets.has(target))return raw(demoTargets.get(target),localSignal);
   if(eclTargets.has(target)&&!index.resources[target]){
@@ -215,7 +220,7 @@ async function createProvider(source,{origin=globalThis.location?.origin,signal,
   }
   const body=await resourceCache.get(target);current(localSignal);return body;
  }
- const targets=Object.freeze([...new Set([...Object.keys(index.resources),...eclTargets.keys(),...demoTargets.keys()])].sort());
+ const targets=Object.freeze([...new Set([...Object.keys(index.resources),...eclTargets.keys(),...demoTargets.keys(),...fontTargets.keys()])].sort());
  return Object.freeze({
   revision:d.revision,descriptor:structuredClone(d),targets,
   async adoptManagedData(input){
