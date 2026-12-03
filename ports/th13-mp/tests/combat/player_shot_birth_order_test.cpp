@@ -172,6 +172,41 @@ TEST(marisa_beam_follows_option_and_grows_damage_rectangle) {
     CHECK_NEAR(shot.damage_y, shot.y - 9.f, 1e-5);
 }
 
+TEST(marisa_beam_retires_when_the_miss_is_committed) {
+    Fixture fixture;
+    CHECK(fixture.init());
+    fixture.player.power = 100;
+    fixture.player.extra_lives = 2;
+    fixture.progress.ending_points = 0;
+    ShtShotRecord record;
+    record.interval = 255;
+    record.angle = -1.5707964f;
+    record.type = 2;
+    record.behavior = 2;
+    record.anchor = 1;
+    record.initializer = 2;
+    record.damage = 11;
+    fixture.battle.sht_shots_loaded = true;
+    fixture.battle.sht_shots[1].push_back(record);
+    fixture.reach_first_launch();
+    CHECK_EQ(fixture.battle.shots.size(), size_t(1));
+    if (fixture.battle.shots.empty()) return;
+    const auto slot = fixture.battle.shots.front().registration_slot;
+    CHECK(slot >= 0);
+    if (slot < 0) return;
+    CHECK(fixture.battle.damage_registrations[size_t(slot)].active);
+    fixture.battle.player_phase = StageBattle::PlayerPhase::Deathbomb;
+    fixture.battle.player_phase_frame = 7;
+    GameInput fire;
+    fire.update(1);
+    CHECK(fixture.battle.step(fire));
+    CHECK(fixture.battle.damage_registrations[size_t(slot)].active);
+    CHECK(fixture.battle.step(fire));
+    CHECK(fixture.battle.player_phase == StageBattle::PlayerPhase::Dying);
+    CHECK(!fixture.battle.damage_registrations[size_t(slot)].active);
+    CHECK_EQ(std::count(fixture.host.stopped_sounds.begin(), fixture.host.stopped_sounds.end(), 20), 1);
+}
+
 TEST(marisa_registration_callback_shrinks_beam_and_uses_shot_age) {
     Fixture fixture;
     CHECK(fixture.init());

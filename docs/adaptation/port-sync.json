@@ -3534,6 +3534,25 @@
               "note": "同步追踪目标距离的浮点写回边界与用例，保留多人目标分发。"
             }
           ]
+        },
+        "marisa-miss-beam": {
+          "paths": [
+            "web/cpp/game/StageBattle.cpp",
+            "tests/combat/player_shot_birth_order_test.cpp"
+          ],
+          "base": "2412c6cc854713fbe951ae0aa5f265109939640b",
+          "history": [
+            {
+              "base": "0f75de9ab438cb6f3e3d2cf1a5eb58941a99c8b9",
+              "source": "2412c6cc854713fbe951ae0aa5f265109939640b",
+              "targetHead": "2412c6cc854713fbe951ae0aa5f265109939640b",
+              "paths": [
+                "ports/th13-mp/tests/combat/player_shot_birth_order_test.cpp",
+                "ports/th13-mp/web/cpp/game/StageBattle.cpp"
+              ],
+              "note": "同步魔理沙确认受击后的激光注销与决死窗口回归，不改动多人席位管理。"
+            }
+          ]
         }
       }
     },
