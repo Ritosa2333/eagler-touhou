@@ -1,4 +1,5 @@
 #pragma once
+#include "NativeReplaySpellTime.hpp"
 #include <array>
 #include <bit>
 #include <cstdint>
@@ -14,6 +15,8 @@ struct ReplayPlaybackInitial {
 };
 class OwnedReplayPlaybackInput {
     std::vector<std::uint8_t> input_;
+    std::array<unsigned,kSpellTimeEntries> spellTimes_{};
+    unsigned nextSpellTime_=0;
     unsigned generation_=0,stage_=0,rank_=0,seed_=0,frames_=0,consumed_=0;
     bool active_=false,pending_=false;
     static std::uint32_t word(std::span<const std::uint8_t> bytes,unsigned offset){
@@ -42,6 +45,9 @@ public:
             &&std::bit_cast<std::int32_t>(word(bytes,0x28))==actual.graze;
         if(!exact)throw std::runtime_error("recorded replay header differs from actual stage seed resources or position");
         std::vector<std::uint8_t> candidate(bytes.begin()+144,bytes.end());
+        for(unsigned i=0;i<spellTimes_.size();++i)
+            spellTimes_[i]=decodeSpellTime(std::bit_cast<std::int32_t>(word(bytes,kSpellTimeOffset+i*4)));
+        nextSpellTime_=0;
         input_=std::move(candidate);generation_=actual.generation;stage_=stage;rank_=actual.rank;
         seed_=actual.seed;frames_=frames;consumed_=0;active_=true;pending_=false;
     }
@@ -59,7 +65,11 @@ public:
         if(!tickSucceeded)return;
         if(pending_){++consumed_;pending_=false;}
     }
-    void cancel(){input_.clear();active_=pending_=false;generation_=stage_=rank_=seed_=frames_=consumed_=0;}
+    unsigned nextSpellTime(){
+        if(!active_||nextSpellTime_>=spellTimes_.size())return kMissingSpellTime;
+        return spellTimes_[nextSpellTime_++];
+    }
+    void cancel(){input_.clear();active_=pending_=false;generation_=stage_=rank_=seed_=frames_=consumed_=nextSpellTime_=0;}
     bool active()const{return active_;}
     bool pending()const{return pending_;}
     unsigned stage()const{return stage_;}

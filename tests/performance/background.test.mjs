@@ -5,8 +5,26 @@ import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 const root=path.resolve(import.meta.dirname,'../..');
 const {WorldPresentationInterpolator}=await import(pathToFileURL(root+'/site/runtime/timing.mjs'));
-const {WebGlRenderer}=await import(pathToFileURL(root+'/site/runtime/renderer-owned-ending-v2.mjs'));
+const {StageBackground,WebGlRenderer}=await import(pathToFileURL(root+'/site/runtime/renderer-owned-ending-v2.mjs'));
 const fog=[1,2,3,255,100,1000];
+test('the stage opening keeps the STD camera and animations at their initial phase until the battle background appears',()=>{
+ let animations=0;
+ const module={
+  _th128_tick:()=>++animations,
+  _th128_draw_count:()=>{throw new Error('background should not draw during the opening');},
+ };
+ const data={objects:[],instances:[],commands:[
+  {offset:0,time:0,opcode:2,integers:[],floats:[0,0,-300]},
+  {offset:20,time:0,opcode:10,integers:[690,8],floats:[0,0,0,0,0,0,400,-300,0,300,0]},
+ ]};
+ const background=new StageBackground(data,module);
+ for(let frame=0;frame<61;++frame)background.tick();
+ assert.deepEqual(background.geometry(),[]);
+ assert.equal(animations,0);
+ for(let frame=61;frame<181;++frame)background.tick();
+ assert.equal(animations,120);
+ assert.ok(Math.abs(background.snapshot().camera.position[1]-24.59109)<0.0001);
+});
 function vertex(x,y,w){return[x,y,1830/1770*w-108000/1770,w,0,0,1,1,1,1,0.25];}
 function quad(id,points,{entry=0,blend=0,layer=0}={}){
  const vertices=[0,1,2,0,2,3].flatMap(index=>vertex(...points[index]));
@@ -95,6 +113,14 @@ test('STD background uses one vertex upload per display',()=>{
  const {renderer,calls}=glHarness(),rows=drawRows();renderer.drawBackground({geometry:()=>rows});
  assert.equal(calls.uploads.length,1);
  assert.deepEqual(calls.uploads[0],Array.from(new Float32Array(rows.flatMap(m=>m.vertices))));
+});
+test('stage shake clips the moving background to the fixed battle border',()=>{
+ const {renderer}=glHarness(),viewports=[],scissors=[];
+ renderer.gl.viewport=(...box)=>viewports.push(box);
+ renderer.gl.scissor=(...box)=>scissors.push(box);
+ renderer.drawBackground({geometry:drawRows},[11.2,-11.6]);
+ assert.deepEqual(viewports,[[241,23,844,960],[0,0,1280,960]]);
+ assert.deepEqual(scissors,[[278,56,746,872]]);
 });
 test('only adjacent equal texture blend and fog draws merge in stable triangle order',()=>{
  const {renderer,calls}=glHarness();renderer.drawBackground({geometry:drawRows});

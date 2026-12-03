@@ -29,7 +29,10 @@ function appendQuad(renderer,record,texture,colors){
   }else{
     const rotation=record.rotation??0;
     if(!Number.isFinite(rotation))throw new Error('Non-finite draw rotation');
-    const x=Math.fround(record.x),y=Math.fround(record.y),width=Math.fround(record.width*record.sx),height=Math.fround(record.height*record.sy);
+    // D3D9 samples the transformed bullet vertices at integer pixel centers.
+    const pixelCenter=mode===1&&record.drawPass==='hostile-bullets'?0.5:0;
+    const x=Math.fround(record.x+pixelCenter),y=Math.fround(record.y+pixelCenter);
+    const width=Math.fround(record.width*record.sx),height=Math.fround(record.height*record.sy);
     if(!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(width)||!Number.isFinite(height))throw new Error('Non-finite draw geometry');
     if(mode===0){
       const interpolated=record.presentationInterpolated===true;
@@ -177,19 +180,34 @@ export class StageCamera {
     ++this.clock;++this.frame;
   }
   applyEffect(){
-    if(this.effect.mode!==6)return;
-    const time=this.effect.time,phase=Math.PI-2*time*Math.PI/512,sine=Math.sin(phase);
-    this.effect.offset[0]=scalar(-15*sine);
-    this.effect.upX=scalar(-0.01*sine);
-    this.effect.current=this.effect.frame;
-    ++this.effect.frame;
-    this.effect.time=scalar(this.effect.time+1);
-    if(this.effect.frame>=512){this.effect.current=-1;this.effect.frame=0;this.effect.time=0;}
+    const effect=this.effect;
+    if(effect.mode!==2&&effect.mode!==6)return;
+    const period=effect.mode===2?2048:1024;
+    if(effect.mode===2){
+      // STD12 mode 2 (Extra) moves the eye around the unshifted look-at point.
+      const phase=scalar(2*scalar(Math.PI)*effect.time/period);
+      const sine=scalar(Math.sin(phase));
+      effect.offset[0]=scalar(50*sine);
+      effect.offset[2]=scalar(50*scalar(Math.sin(scalar(phase*2))));
+      effect.upX=scalar(-scalar(0.05)*sine);
+    }else{
+      // STD12 mode 6 applies two lateral swings per effect cycle.
+      const pi=scalar(Math.PI);
+      const phase=scalar(2*pi*effect.time/512-pi);
+      const sine=scalar(Math.sin(phase));
+      effect.offset[0]=scalar(-15*sine);
+    }
+    effect.current=effect.frame;
+    ++effect.frame;
+    effect.time=scalar(effect.time+1);
+    if(effect.frame>=period){effect.current=-1;effect.frame=0;effect.time=0;}
   }
   cameraView(){
     const view=structuredClone(this.camera);
     view.position=view.position.map((value,index)=>scalar(value+this.effect.offset[index]));
-    if(this.effect.mode===6)view.up[0]=this.effect.upX;
+    if(this.effect.mode===2||this.effect.mode===6)
+      view.direction=view.direction.map((value,index)=>scalar(value-this.effect.offset[index]));
+    if(this.effect.mode===2)view.up[0]=this.effect.upX;
     return view;
   }
   snapshot(){return {frame:this.frame,clock:this.clock,...structuredClone(this.camera),effect:structuredClone(this.effect),view:this.cameraView()};}
@@ -198,8 +216,9 @@ const cross=(first,second)=>[first[1]*second[2]-first[2]*second[1],first[2]*seco
 const unit=vector=>{const length=Math.hypot(...vector);if(!length)throw new Error('Degenerate STD camera');return vector.map(value=>value/length);};
 const dot=(first,second)=>first.reduce((total,value,index)=>total+value*second[index],0);
 export class StageBackground {
-  constructor(data,module,bank=8){
+  constructor(data,module,bank=8,{skipIntro=false,openingFrames=61}={}){
     this.data=data;this.module=module;this.bank=bank;this.camera=new StageCamera(data);this.frame=0;this.quads=[];
+    this.openingFrames=skipIntro?0:openingFrames;
     this.layers=new Map(data.objects.map(object=>[object.id,object.layer]));
     for(const object of data.objects)for(const quad of object.quads){
       const key=this.quads.length+1;
@@ -208,11 +227,15 @@ export class StageBackground {
     }
   }
   tick(){
+    ++this.frame;
+    if(this.frame<=this.openingFrames)return;
     if(!this.module._th128_tick())throw new Error(this.module.UTF8ToString(this.module._th128_error()));
-    this.camera.tick();++this.frame;
+    // StageCamera has already evaluated the first STD sample in its constructor.
+    if(!this.openingFrames||this.frame>this.openingFrames+1)this.camera.tick();
   }
   snapshot(){return {frame:this.frame,camera:this.camera.snapshot(),objects:this.data.objects.length,instances:this.data.instances.length};}
   geometry(){
+    if(this.openingFrames&&this.frame<=this.openingFrames)return [];
     const count=this.module._th128_draw_count();
     const error=this.module.UTF8ToString(this.module._th128_error());if(error)throw new Error(error);
     const poses=new Map(decodeDrawBuffer(this.module.HEAPU8.buffer,this.module._th128_draw_ptr(),count,this.module._th128_draw_stride()).map(record=>[record.id,record]));
@@ -356,6 +379,11 @@ export class WebGlRenderer {
       :previous.texture?previous.allocationBytes??previous.width*previous.height*4:0;
     this.textureBytes=Math.max(0,(this.textureBytes??0)-bytes);
     this.textures.delete(key);
+  }
+
+  releaseBank(bank){
+    this.bankLoadOwners?.delete(bank);
+    for(const key of this.textures.keys())if(key.startsWith(`${bank}:`))this.releaseTexture(key);
   }
 
   async loadBank(bank, metadata, base, {signal} = {}) {
@@ -535,7 +563,7 @@ export class WebGlRenderer {
     if(this.stageProgram){graphics.deleteProgram(this.stageProgram);graphics.deleteBuffer(this.stageBuffer);graphics.deleteVertexArray(this.stageArray);}
   }
 
-  drawBackground(background){
+  drawBackground(background,shake=[0,0]){
     const graphics=this.gl;
     if(!this.stageProgram){
       const program=graphics.createProgram(),shaders=[];
@@ -566,7 +594,13 @@ export class WebGlRenderer {
     const meshes=background.geometry();
     if(meshes.length>4096||meshes.some(mesh=>mesh.vertices.length!==66||!mesh.vertices.every(Number.isFinite)))throw new Error('Invalid original STD geometry');
     graphics.useProgram(this.stageProgram);graphics.bindVertexArray(this.stageArray);graphics.bindBuffer(graphics.ARRAY_BUFFER,this.stageBuffer);
-    const viewport=this.stageViewport();graphics.viewport(218,0,844,960);graphics.enable(graphics.SCISSOR_TEST);graphics.scissor(...viewport);
+    const [left,bottom,width,height]=this.stageViewport();
+    // Quantize the viewport shift in original 640x480 pixels before supersampling.
+    const dx=Math.round(shake[0])*2,dy=-Math.round(shake[1])*2;
+    // D3D9 samples at integer pixel centers. Offset the projection by half a
+    // logical pixel for WebGL, while preserving the original battle bounds.
+    graphics.viewport(219+dx,dy-1,844,960);graphics.enable(graphics.SCISSOR_TEST);
+    graphics.scissor(left+Math.max(0,dx),bottom+Math.max(0,dy),Math.max(0,width-Math.abs(dx)),Math.max(0,height-Math.abs(dy)));
     if(background.clearRgb){
       const [r,g,b]=background.clearRgb;
       graphics.clearColor(r/255,g/255,b/255,1);graphics.clear(graphics.COLOR_BUFFER_BIT);
@@ -781,7 +815,7 @@ export class WebGlRenderer {
       u:0,v:0,u0:0,v0:0,u1:1,v1:1,uvScaleX:1,uvScaleY:1}]);
   }
 
-  captureOriginalPauseFrame(descriptor){
+  captureOriginalPauseFrame(descriptor,renderSource){
     const graphics=this.gl,surface=this.textures.get('6:1');
     if(!surface?.originalPauseCapture||!Number.isSafeInteger(descriptor?.epoch)||descriptor.epoch<1||!Number.isSafeInteger(descriptor.sourceFrame)||descriptor.sourceFrame<0)
       throw new Error('Original paused frame capture request unavailable');
@@ -790,6 +824,7 @@ export class WebGlRenderer {
       return;
     }
     if(surface.initialized&&descriptor.epoch<surface.pauseEpoch)throw new Error('Stale original pause capture epoch');
+    renderSource?.();
     this.flush();
     const texture=graphics.createTexture(),framebuffer=graphics.createFramebuffer();
     if(!texture||!framebuffer){if(texture)graphics.deleteTexture(texture);if(framebuffer)graphics.deleteFramebuffer(framebuffer);throw new Error('Original pause capture allocation failed');}
@@ -817,14 +852,15 @@ export class WebGlRenderer {
       this.current=null;this.point=null;this.blend=-1;
     }
   }
-  renderOriginalPauseFrame(records,snapshot){
+  renderOriginalPauseFrame(records,snapshot,foreground=[],dialogue=[]){
     if(!Array.isArray(records)||!snapshot?.backdrop||!Number.isSafeInteger(snapshot.serial)||snapshot.serial<1
       ||snapshot.backdrop.epoch!==snapshot.serial)throw new Error('Original pause presentation owner missing');
     if(!records.some(record=>record.drawPass==='original-pause-shade'))throw new Error('Original separate full-stage shade82 missing');
     this.captureOriginalPauseFrame(snapshot.backdrop);
     this.captureStage();
     this.pauseRenderingEpoch=snapshot.backdrop.epoch;
-    try{this.render(records.slice().sort((first,second)=>nativeRecordPriority(first)-nativeRecordPriority(second)),{overlay:true});}
+    const menu=records.slice().sort((first,second)=>nativeRecordPriority(first)-nativeRecordPriority(second));
+    try{this.render(menu.concat(dialogue,foreground),{overlay:true});}
     finally{this.pauseRenderingEpoch=null;}
   }
   renderOriginalTerminalFade(world,textContext=null){
@@ -881,9 +917,9 @@ export class WebGlRenderer {
     return true;
   }
 
-  shadeForMenu(alpha=.55){
+  shadeOriginalOpening(alpha){
     const graphics=this.gl;
-    if(!Number.isFinite(alpha)||alpha<0||alpha>1)throw new Error('Invalid paused frame alpha');
+    if(!Number.isFinite(alpha)||alpha<0||alpha>1)throw new Error('Invalid opening shade alpha');
     this.flush();this.material(0);this.flush();
     if(!this.solidTexture){
       const texture=graphics.createTexture();if(!texture)throw new Error('Cannot allocate menu background shade');
@@ -896,7 +932,7 @@ export class WebGlRenderer {
     graphics.disable(graphics.SCISSOR_TEST);graphics.bindVertexArray(this.array);graphics.bindBuffer(graphics.ARRAY_BUFFER,this.buffer);
     graphics.bindTexture(graphics.TEXTURE_2D,this.solidTexture);
     this.current={texture:this.solidTexture};this.point=true;this.verticalClamp=[-1048576,1048576];
-    const corners=[[128,16],[512,16],[512,464],[128,464]];
+    const corners=[[0,0],[640,0],[640,480],[0,480]];
     for(const index of [0,1,2,0,2,3])this.vertices.push(...corners[index],0,0,0,0,0,alpha);
     this.flush();this.current=null;this.point=null;
   }
@@ -968,7 +1004,7 @@ export class WebGlRenderer {
     this.current = null;
     this.blend = -1;
     this.vertices.length = 0;
-    if(background&&!overlay)this.drawBackground(background);
+    if(background&&!overlay)this.drawBackground(background,shake);
     if(streamSprites)this.spriteStream={ranges:[],length:0,first:0,gpuBlend:-1,indexed,indexLength:0,mixed:false};
     let captured=false,previousBank=-1,previousEntry=-1,previousTexture=null;
     let lastColors=null,lastFlags,lastColor,lastSecondary;

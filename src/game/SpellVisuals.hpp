@@ -11,13 +11,14 @@ public:
  bool retireFollowEffect(std::string& error);
  bool initializeShotLevel(unsigned level,std::string& error);
  bool levelUp(int level,std::array<float,3> player,std::string& error);
- bool tick(std::array<float,3> position,bool active,std::string& error);
+ bool tick(std::array<float,3> boss,std::array<float,3> player,bool active,std::string& error);
  std::vector<Visual> snapshots() const;
  std::optional<Visual> titlePose() const;
  std::vector<Visual> bonusGlyphs(std::uint32_t flags,std::uint32_t value) const;
 private:
  anm::Scene scene_;
  std::array<float,3> position_{};
+ std::uint32_t activeLevelEffects_=0;
  std::string failure_;
  bool executing_=false;
  bool checked(std::string& error);

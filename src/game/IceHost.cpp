@@ -405,9 +405,11 @@ std::vector<Draw> Host::draws() const {
     }
     for(std::uint32_t index=0;index<SlotCount;++index){const auto& slot=slots_[index];if(!slot.visual)continue;
         const auto* state=visuals_->animationState(*slot.visual);const auto* sprite=state?visuals_->spriteInfo(state->sprite):nullptr;if(!sprite)continue;
-        const auto& position=slot.state.position;result.push_back({100000+index,0,*state,*sprite,
-            320+position.x+state->x+state->engineX+state->offsetX,16+position.y+state->y+state->engineY+state->offsetY,
-            position.z+state->z+state->engineZ+state->offsetZ});
+        const auto& ice=slot.state.position;
+        const auto origin=slot.visual->lastDrawOrigin.value_or(std::array{ice.x,ice.y,ice.z});
+        result.push_back({100000+index,0,*state,*sprite,
+            320+origin[0]+state->x+state->engineX+state->offsetX,16+origin[1]+state->y+state->engineY+state->offsetY,
+            origin[2]+state->z+state->engineZ+state->offsetZ});
     }
     return result;
 }

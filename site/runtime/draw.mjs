@@ -35,21 +35,44 @@ function expandTriangleStrip(corners){
   for(let i=2;i<count;++i){emit(i&1?i-1:i-2);emit(i&1?i-2:i-1);emit(i);}
   return output;
 }
-export function messageTextLayout(state,variant,{nativeRasters=false}={}){
-  if(!state?.active)return [];
-  if(![state.x,state.y].every(value=>Number.isFinite(value)&&Math.abs(value)<=65536)||!Array.isArray(state.lines)||state.lines.length>8||![0,1].includes(state.speaker))throw new Error('Invalid original message text layout');
+export function messageTextLayout(state,variant,{nativeRasters=false,originalJapanese=false}={}){
+  const content=state?.displayedText??(state?.active?state:null);
+  if(!content)return [];
+  if(![content.x,content.y].every(value=>Number.isFinite(value)&&Math.abs(value)<=65536)||!Array.isArray(content.lines)||content.lines.length>8||![0,1].includes(content.speaker))throw new Error('Invalid original message text layout');
+  if(!content.lines.length)return [];
+  for(const bytes of content.lines){
+    if(!Array.isArray(bytes)||bytes.length>252||bytes.some(value=>!Number.isInteger(value)||value<0||value>255))throw new Error('Invalid original message text bytes');
+  }
+  let left=content.x;
+  if(originalJapanese){
+    left+=2;
+    if(content.speaker===1){
+      // MSG17 positions the two ANM rows together using the widest line's CP932 extent.
+      const extent=Math.max(0,...content.lines.filter(bytes=>bytes[0]!==0x7c).map(bytes=>((bytes.length*10)&~15)-16));
+      left-=extent+30;
+    }
+  }
   const encoding=variant==='en'?'utf-8':variant==='zh'?'gbk':'shift_jis';
   const decoder=new TextDecoder(encoding,{fatal:true});const output=[];let row=0;
-  for(const bytes of state.lines){
-    if(!Array.isArray(bytes)||bytes.length>252||bytes.some(value=>!Number.isInteger(value)||value<0||value>255))throw new Error('Invalid original message text bytes');
+  for(const bytes of content.lines){
     const raw=decoder.decode(Uint8Array.from(bytes)),match=/^\|(\d+),(\d+),(.*)$/s.exec(raw);
-    const text=match?match[3]:raw,x=state.x+(match?Number(match[1]):0),y=state.y+(match?Number(match[2]):27*(row+1));
+    const text=match?match[3]:raw,x=left+(match?Number(match[1]):0);
+    const y=content.y+(match?Number(match[2]):originalJapanese?27+25*row:27*(row+1));
     const slot=row;
     if(!match)++row;
     const primary=Array.isArray(state.textPoses)?state.textPoses[slot]:null,outline=Array.isArray(state.textPoses)?state.textPoses[slot+2]:null,pose=match?outline:primary;
     if(state.textPoses!==undefined&&(!Array.isArray(state.textPoses)||state.textPoses.length!==4||!pose||!outline||![pose.alpha,pose.sx,pose.sy,pose.offsetY,outline.alpha].every(Number.isFinite)))throw new Error('Invalid original message text animation');
-    if(pose&&(!pose.visible||pose.alpha<=0)&&(!outline?.visible||outline.alpha<=0))continue;
-    output.push({text,...(nativeRasters?{rawHex:Uint8Array.from(match?bytes.slice(bytes.indexOf(44,bytes.indexOf(44)+1)+1):bytes).reduce((hex,value)=>hex+value.toString(16).padStart(2,'0'),''),rasterKind:match?'ruby':'message'}:{}),x,y:y+(pose?.offsetY??0),align:state.speaker===1?'right':'left',font:match||state.font===6?18:20,alpha:pose?.visible?pose.alpha:pose?0:1,outlineAlpha:match?0:outline?.visible?outline.alpha:outline?0:1,sx:pose?.sx??1,sy:pose?.sy??1});
+    const alpha=pose?.visible?pose.alpha:pose?0:1;
+    const outlineAlpha=originalJapanese||match?0:outline?.visible?outline.alpha:outline?0:1;
+    if(alpha<=0&&outlineAlpha<=0)continue;
+    const line={text,x,y:y+(pose?.offsetY??0),alpha,outlineAlpha,sx:pose?.sx??1,sy:pose?.sy??1,
+      align:!originalJapanese&&content.speaker===1?'right':'left',font:match?(originalJapanese?8:18):state.font===6?18:20};
+    if(nativeRasters){
+      const glyphBytes=match?bytes.slice(bytes.indexOf(44,bytes.indexOf(44)+1)+1):bytes;
+      line.rawHex=glyphBytes.map(value=>value.toString(16).padStart(2,'0')).join('');
+      line.rasterKind=match?'ruby':'message';
+    }
+    output.push(line);
   }
   return output;
 }
@@ -61,16 +84,31 @@ export function nativeDrawPriority(layer) {
   return nativeLayerPriorities[layer];
 }
 export function nativeRecordPriority(record){
-  if(record.drawPass===undefined)return nativeDrawPriority(record.layer);
+  if(record.drawPass===undefined){
+    // The original Perfect Freeze backdrop is drawn before layer 4 sprites.
+    // In particular, the boss glow is additive over the shade in the stage capture.
+    if(record.layer===4&&(
+      record.bank===36&&record.entry===2&&record.script===37
+      ||record.bank===5&&record.script===1&&record.geometry?.kind==='circle-fan'
+    ))return 10;
+    return nativeDrawPriority(record.layer);
+  }
   if(record.drawPass==='playerShotGroup')return nativeDrawPriority(record.layer);
   if(!Object.hasOwn(nativePassPriorities,record.drawPass))throw new Error(`Unimplemented native draw callback ${record.drawPass}`);
   return nativePassPriorities[record.drawPass];
 }
 export function applyWorldShake(record,offset){
   if(!Array.isArray(offset)||offset.length!==2||!offset.every(value=>Number.isFinite(value)&&Math.abs(value)<=4096))throw new Error('Invalid original shake offset');
-  if(nativeRecordPriority(record)>=44||offset.every(value=>value===0)||record.stageSurface==='main')return record;
-  if(record.geometry){return {...record,geometry:{...record.geometry,vertices:record.geometry.vertices.map(vertex=>({...vertex,x:vertex.x+offset[0],y:vertex.y+offset[1]}))}};}
-  return {...record,x:record.x+offset[0],y:record.y+offset[1]};
+  const priority=nativeRecordPriority(record);
+  if(priority>=44||offset.every(value=>value===0))return record;
+  let [dx,dy]=offset;
+  // The second native stage blit shifts the battle layers after Main82 by whole pixels.
+  if(priority>nativeLayerPriorities[29]){
+    dx+=Math.round(dx);
+    dy+=Math.round(dy);
+  }
+  if(record.geometry){return {...record,geometry:{...record.geometry,vertices:record.geometry.vertices.map(vertex=>({...vertex,x:vertex.x+dx,y:vertex.y+dy}))}};}
+  return {...record,x:record.x+dx,y:record.y+dy};
 }
 
 export function orderDrawLayers(records,{world=false}={}) {
@@ -89,6 +127,21 @@ export function orderDrawLayers(records,{world=false}={}) {
   for(let key=0;key<offsets.length;key++){const count=offsets[key];offsets[key]=next;next+=count;}
   const ordered=new Array(records.length);
   for(let i=0;i<records.length;i++)ordered[offsets[keys[i]]++]=records[i];
+  if(world){
+    // Native draws the boss death flash under its additive star burst.
+    // Their shared layer is emitted by two different hosts in WorldExports.
+    const priority=nativeLayerPriorities[16];
+    let insert=-1;
+    for(let i=offsets[priority-1];i<offsets[priority];i++){
+      const record=ordered[i];
+      if(record.bank!==0||record.layer!==16)continue;
+      if(insert<0&&record.script===159&&record.blend===1)insert=i;
+      else if(insert>=0&&record.script===83&&record.blend===0){
+        ordered.copyWithin(insert+1,insert,i);
+        ordered[insert++]=record;
+      }
+    }
+  }
   return ordered;
 }
 
@@ -257,14 +310,17 @@ export async function loadOriginalHelpPage(renderer,record,{signal,isCurrent=()=
     bitmap.close();if(texture)graphics.deleteTexture(texture);
   }
 }
-export function splitOriginalMenuDraws(records){
-  const menu=[],battle=[],dialogue=[];
+export function splitOriginalMenuDraws(records,{replayFinished=false,replaySettling=false,replaySettlementFrame=null}={}){
+  const menu=[],battle=[],dialogue=[],hud=[];
   for(const record of records){
     if(record.id>=47000000&&record.id<48000000)menu.push(record);
-    else if(record.id>=15000000&&record.id<20000000)dialogue.push(record);
-    else battle.push(record);
+    else if(record.id>=15000000&&record.id<20000000){
+      if(!replayFinished||(replaySettling&&record.id<16000000))dialogue.push(record);
+    }else if(replayFinished&&record.id>=12000000&&record.id<13000000){
+      if(replaySettlementFrame!==null)hud.push(record);
+    }else battle.push(record);
   }
-  return {menu,battle,dialogue};
+  return {menu,battle,dialogue,hud};
 }
 
 export const originalHelpPagePins={"ja":[{"bytes":135587,"sha256":"641302205fbc8628fae9d55cb0d04437c2e534c8b841d84b4d73ab6167d555f5","page":0,"width":384,"height":448,"file":"textures/menu-help-page00.png"},{"bytes":73390,"sha256":"13508746203a468e4652a4fb65173b7f737605f7ef49fbae5275c32bc27b4fb5","page":1,"width":384,"height":448,"file":"textures/menu-help-page01.png"},{"bytes":119190,"sha256":"80059ab950c8d716abe2de47d6ad29ead9747ef9b668f1e9c1e24cfcc3436ebf","page":2,"width":384,"height":448,"file":"textures/menu-help-page02.png"},{"bytes":161879,"sha256":"84fd5d1e9b4e8e58f0d749dd15db93f7943d5a0e864b20a056b1aa12ccbad313","page":3,"width":384,"height":448,"file":"textures/menu-help-page03.png"},{"bytes":125751,"sha256":"c7aade9776bd26992cf65813555547b13b5dbcfbc4d160d74be04cc6ee329889","page":4,"width":384,"height":448,"file":"textures/menu-help-page04.png"},{"bytes":90439,"sha256":"c0ad0a51d98145e50c69ea29e7007befbef053c00dba8f39c9124bb1861cf410","page":5,"width":384,"height":448,"file":"textures/menu-help-page05.png"},{"bytes":103651,"sha256":"06dbf645f706dd4336dfa2b5d9bfe413a37d89cdd3eec5ea1268fe0176e309d2","page":6,"width":384,"height":448,"file":"textures/menu-help-page06.png"},{"bytes":92713,"sha256":"10a5e4060b980dab4ffa38fbd0e5280ceec88edc13e1c63943a7d810a2cbc758","page":7,"width":384,"height":448,"file":"textures/menu-help-page07.png"},{"bytes":98018,"sha256":"3ffd0a275deb987d62be702401a31edcfc49690e87495267505f3549d1900de2","page":8,"width":384,"height":448,"file":"textures/menu-help-page08.png"}],"zh":[{"bytes":143675,"sha256":"b654891abf25caa0b448f18430802d47b5a59407f80d79202f04074602b228ec","page":0,"width":384,"height":448,"file":"textures/menu-help-page00.png"},{"bytes":80945,"sha256":"000cb17ce6e18a70e4cf5ffffeb6fc6d00a6be03c50d0089f77c1e38dcac2b09","page":1,"width":384,"height":448,"file":"textures/menu-help-page01.png"},{"bytes":116771,"sha256":"c5f951a6e165c940a8a89bf41d117cf7cc0798ba0f8674b2ca8fd2f0c0c80c0f","page":2,"width":384,"height":448,"file":"textures/menu-help-page02.png"},{"bytes":168215,"sha256":"9874bc3410ec30470f6dd84c7fad2b126396c7fae9b3bb41b3c107896144d44e","page":3,"width":384,"height":448,"file":"textures/menu-help-page03.png"},{"bytes":119573,"sha256":"7ddec60d44970cc81c7495771dd4071afae6609a722fa48fe32418eff624cee1","page":4,"width":384,"height":448,"file":"textures/menu-help-page04.png"},{"bytes":100368,"sha256":"61f4d548deb388154f0b00e1d11827d6c0255e73af5496510530e7fd8c671344","page":5,"width":384,"height":448,"file":"textures/menu-help-page05.png"},{"bytes":103762,"sha256":"910d3428f7da9eea33726de3539afce8e3203171aad2fede0101c95681f88993","page":6,"width":384,"height":448,"file":"textures/menu-help-page06.png"},{"bytes":93217,"sha256":"fa0b25f4359a581fb5e3e45cb0f0287d47b505726f424f3b362d9d54c47cbc0f","page":7,"width":384,"height":448,"file":"textures/menu-help-page07.png"},{"bytes":123482,"sha256":"5a059c5bf9bb69fe338a6a54b3386167b1255ebe1e1f7e732cd0d50b623a64c0","page":8,"width":384,"height":448,"file":"textures/menu-help-page08.png"}]};

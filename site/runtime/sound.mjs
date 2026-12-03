@@ -384,7 +384,7 @@ export class OriginalPauseController{
   canStepPresentation(){
     if(!this.active||!this.suspended||!this.current()||this.busy||this.failure)return false;
     const state=this.snapshot();
-    return state.active&&state.ready&&!state.closing&&!state.confirm&&!state.manual&&!state.replayPhase&&!state.action;
+    return state.active&&state.ready&&!state.closing&&!state.confirm&&!state.manual&&!state.replayPhase&&!state.replaySettling&&!state.action;
   }
   async stepPresentation(){
     if(!this.canStepPresentation())return false;

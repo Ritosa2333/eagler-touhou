@@ -103,6 +103,7 @@ bool Visuals::event(const Event& event,std::string& error){
     Guard guard(executing_);
     if(event.opcode==-1){
         scene_.reset();textLine_=0;auxiliaryFront_.reset();auxiliaryExtent_=0;textSpeaker_=0;textStyle_=0;rightFamily_=0;textPosition_={400,480};runtime();
+        displayedText_={};textBatchPending_=true;
         for(unsigned index=0;index<4;++index)if(!scene_.bind(1+index,1+index,6,int(index),anm::Membership::Primary,0,0,{},false,nullptr,0,0,23)){error="original message text root binding failed";return false;}
     }else if(event.opcode==1||event.opcode==2){
         const int side=event.opcode==1?0:1;
@@ -116,6 +117,7 @@ bool Visuals::event(const Event& event,std::string& error){
     }else if(event.opcode==13||event.opcode==14){if(!expression(event.opcode==13?0:1,event.integers[0],error))return false;
     }else if(event.opcode==7||event.opcode==8){
         textLine_=0;textSpeaker_=event.opcode==7?0:1;const bool left=event.opcode==7;scene_.interrupt(10,left?2:3,true);for(const auto key:{11u,14u,15u})scene_.interrupt(key,left?3:2,true);
+        textBatchPending_=true;
         for(unsigned index=0;index<4;++index)if(auto* root=scene_.find(1+index))root->vm.control().offsetY=0;
     }else if(event.opcode==4){scene_.interrupt(10,1,true);
     }else if(event.opcode==5){for(const auto key:{11u,14u,15u})if(const auto* root=scene_.find(key)){const auto identifier=root->id;scene_.interrupt(key,1,true);if(!scene_.releaseBinding(key,identifier)){error="original right portrait handle release failed";return false;}}scene_.interrupt(12,1,true);
@@ -128,9 +130,19 @@ bool Visuals::event(const Event& event,std::string& error){
         if(!scene_.bind(12,12,3,extraBossPortrait_?16:10,anm::Membership::Primary,0,0,{},false,nullptr,0,0,23)){error="original Boss introduction binding failed";return false;}
     }else if(event.opcode==11){
         textLine_=0;
+        // The wait advances the message script while the last text textures fade out.
+        textBatchPending_=true;
         for(unsigned index=0;index<4;++index)if(auto* root=scene_.find(1+index))root->vm.control().offsetY=0;
     }else if(event.opcode==0){scene_.interrupt(10,1,true);for(const auto key:{11u,14u,15u})scene_.interrupt(key,1,true);for(unsigned index=0;index<4;++index)scene_.interrupt(1+index,1,true);
     }else if(event.opcode==17){
+        if(textBatchPending_){
+            displayedText_.lines.clear();
+            displayedText_.position=textPosition_;
+            displayedText_.speaker=textSpeaker_;
+            textBatchPending_=false;
+        }
+        if(displayedText_.lines.size()>=8){error="original displayed dialogue line budget exceeded";return false;}
+        displayedText_.lines.push_back(event.bytes);
         if(!event.bytes.empty()&&event.bytes[0]=='|'){if(textLine_==0&&!auxiliaryFront_&&!constructAuxiliary(error))return false;scene_.interrupt(3+std::min(textLine_,1u),2,true);return checked(error);}
         if(textLine_>=2){error="original scrolling dialogue text layout is not yet registered";return false;}
         if(textLine_==0&&!constructAuxiliary(error))return false;

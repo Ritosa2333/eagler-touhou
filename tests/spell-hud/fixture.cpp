@@ -35,7 +35,7 @@ int main(int count,char** argv){try{
   const MedalFlags medals{bool(mask&1),bool(mask&2),bool(mask&4)};
   if(!begin(v,error,medals))throw std::runtime_error(error);
   check(bonus(v,7,248000).empty(),"bonus follows original label zero alpha at birth");
-  for(int i=0;i<120;++i)if(!v.tick({0,128,0},true,error))throw std::runtime_error(error);
+  for(int i=0;i<120;++i)if(!v.tick({0,128,0},{}, true,error))throw std::runtime_error(error);
   const auto nodes=v.snapshots();const auto label=std::find_if(nodes.begin(),nodes.end(),[](const auto& n){return n.state.bank==11&&n.state.script==3;});
   check(label!=nodes.end()&&label->state.sprite==306&&label->x==480&&label->y==61,"original combined Bonus/Medal label retained");
   bool exact=true;for(int i=0;i<3;++i){const auto slot=std::find_if(nodes.begin(),nodes.end(),[i](const auto& n){return n.state.bank==11&&n.state.script==4+i;});exact=exact&&slot!=nodes.end()&&slot->state.sprite==(medals[i]?309+i:308)&&slot->x==464+i*12&&slot->y==57;}
@@ -48,7 +48,7 @@ int main(int count,char** argv){try{
    const auto lost=bonus(v,5,248000);check(lost.size()==1&&lost[0].state.sprite==307&&lost[0].x==387&&lost[0].y==61,"failed spell uses original Failed sprite");
    check(bonus(v,0,248000).empty(),"inactive spell emits no bonus");
    const auto red=bonus(v,0x107,248000);check(!red.empty()&&(red[0].state.primary&0xffffffu)==0xff0000u,"original temporary red bonus flag");
-   if(!v.finish(error))throw std::runtime_error(error);for(int i=0;i<40;++i)if(!v.tick({0,128,0},false,error))throw std::runtime_error(error);
+   if(!v.finish(error))throw std::runtime_error(error);for(int i=0;i<40;++i)if(!v.tick({0,128,0},{}, false,error))throw std::runtime_error(error);
    check(v.snapshots().empty()&&bonus(v,0,248000).empty(),"spell HUD exit retires all owners");
   }
  }

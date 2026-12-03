@@ -26,6 +26,7 @@ public:
         anm::VM primary;
         anm::VM secondary;
         bool hasSecondary = false;
+        std::optional<std::array<float,3>> lastDrawOrigin;
 
         bool faulted() const {
             return !failure_.empty() || primary.faulted() || (hasSecondary && secondary.faulted());

@@ -332,7 +332,8 @@ bool LineHost::tick(std::string& error){
             }
             pose.sx=float(double(next.width)/sprite.width);pose.sy=float(double(next.length)/sprite.height);pose.flags|=8;
             operation="laser ANM update owner";
-            if(!tickVisual(*current,0,error)||(next.travel!=0&&!tickVisual(*current,1,error))||!tickVisual(*current,2,error))
+            // The origin animation ticks only while the beam grows at its spawn point.
+            if(!tickVisual(*current,0,error)||(next.travel==0&&!tickVisual(*current,1,error))||!tickVisual(*current,2,error))
                 return recordFailure(error,"laser ANM update failed");
             ++current->state.age;
             if(!hadNext)break;
@@ -356,8 +357,9 @@ std::optional<std::vector<LineDraw>> LineHost::draws(std::string& error) const{
         if(line.selector3State)continue;
         if(!check(line,error))return std::nullopt;
         if(line.state.nativeState==1)continue;
-        for(std::size_t index=0;index<line.visuals.size();++index){
-            if(index==1&&line.state.travel==0)continue;
+        // Draw the beam, then the tip, then the origin if it has not moved.
+        for(const std::size_t index: {0u,2u,1u}){
+            if(index==1&&line.state.travel!=0)continue;
             auto pose=line.visuals[index].state();
             if(!pose.visible||!(pose.flags&2u)||pose.deleteRequested)continue;
             if(pose.sprite<0||std::size_t(pose.sprite)>=bank->sprites.size()){

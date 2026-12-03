@@ -16,7 +16,8 @@ public:
     bool boot(int charge,std::string& error);
     bool loadScoreFont(std::span<const std::uint8_t> bytes,std::string& error);
     bool spellResult(int notice,int bonus,std::string& error);
-    bool spellTimes(unsigned frames,std::optional<double> seconds,std::string& error);
+    bool spellTimes(unsigned frames,std::optional<unsigned> centiseconds,std::string& error);
+    void retireSpellTimes();
     bool charge(int value,std::string& error);
     bool rank(int value,std::string& error);
     bool restartStageRank(std::string& error);
@@ -36,7 +37,7 @@ private:
     int rank_=-1;
     OriginalScoreDisplay score_;
     unsigned resultTicks_=0;
-    std::optional<double> resultSeconds_;
+    std::optional<unsigned> resultCentiseconds_;
     bool resultTimes_=false;
     bool fail(std::string reason,std::string& error);
     bool checked(std::string& error);
