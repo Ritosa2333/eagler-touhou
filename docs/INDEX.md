@@ -1,6 +1,6 @@
 # 文档总表
 
-共 855 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
+共 864 份可读文档，包含贡献入口、适配说明、服务文档、生成报告、许可证和历史记录。由 `npm run docs:index` 更新。
 
 项目说明按当前目录重写；许可证保留原文，生成报告由各自工具更新。原有 498 份 Markdown 的逐篇去向见[旧文档去向](history/INDEX.md)。
 
@@ -195,7 +195,7 @@
 | 作品源码文档 | [ports/th128/docs/CURRENT_LAUNCHER_PAGE.md](../ports/th128/docs/CURRENT_LAUNCHER_PAGE.md) | 当前页面的启动器接线（有限适配） |
 | 作品源码文档 | [ports/th128/docs/DEVELOPMENT.md](../ports/th128/docs/DEVELOPMENT.md) | TH128 单机开发入口 |
 | 作品源码文档 | [ports/th128/docs/IMPORT_PACKAGE.md](../ports/th128/docs/IMPORT_PACKAGE.md) | TH128 网页导入包交付要求 |
-| 作品源码文档 | [ports/th128/docs/LAUNCHER_INTEGRATION.md](../ports/th128/docs/LAUNCHER_INTEGRATION.md) | TH128 共用 Launcher 接入 |
+| 作品源码文档 | [ports/th128/docs/LAUNCHER_INTEGRATION.md](../ports/th128/docs/LAUNCHER_INTEGRATION.md) | th128 共用 Launcher 接入 |
 | 作品源码文档 | [ports/th128/docs/LAUNCHER_SESSION.md](../ports/th128/docs/LAUNCHER_SESSION.md) | 启动器协议组件（尚未接完整页面） |
 | 作品源码文档 | [ports/th128/docs/MANAGED_DAT_FILES.md](../ports/th128/docs/MANAGED_DAT_FILES.md) | 分文件原DAT资源消费者 |
 | 作品源码文档 | [ports/th128/docs/MANAGED_LAUNCHER_DATA.md](../ports/th128/docs/MANAGED_LAUNCHER_DATA.md) | 当前页面的 managed DATA 接线 |
@@ -333,7 +333,7 @@
 | 作品源码文档 | [ports/th13-mp/docs/plans/draw-contract.md](../ports/th13-mp/docs/plans/draw-contract.md) | 语义绘制清单契约（draw contract）v1 |
 | 作品源码文档 | [ports/th13-mp/docs/plans/ecl-vm.md](../ports/th13-mp/docs/plans/ecl-vm.md) | th13 ECL 虚拟机（ECL v13）行为规格 |
 | 作品源码文档 | [ports/th13-mp/docs/plans/event-contract.md](../ports/th13-mp/docs/plans/event-contract.md) | stage1 事件契约（oracle 对拍合同） |
-| 作品源码文档 | [ports/th13-mp/docs/plans/feedback-closure-todo.md](../ports/th13-mp/docs/plans/feedback-closure-todo.md) | TH13 feedback closure todo |
+| 作品源码文档 | [ports/th13-mp/docs/plans/feedback-closure-todo.md](../ports/th13-mp/docs/plans/feedback-closure-todo.md) | TH13 feedback closure |
 | 作品源码文档 | [ports/th13-mp/docs/plans/hud-capture-plan.md](../ports/th13-mp/docs/plans/hud-capture-plan.md) | 对局窗 HUD 捕获面扩展方案（S2 前置研究报告） |
 | 作品源码文档 | [ports/th13-mp/docs/plans/oracle-entry.md](../ports/th13-mp/docs/plans/oracle-entry.md) | TH13 原版可直调入口施工图（Unicorn oracle） |
 | 作品源码文档 | [ports/th13-mp/docs/plans/render-chain.md](../ports/th13-mp/docs/plans/render-chain.md) | TH13 渲染提交链逆向 —— 假设备语义捕获施工图 |
@@ -358,12 +358,13 @@
 | 作品源码文档 | [ports/th13/docs/DECOMP.md](../ports/th13/docs/DECOMP.md) | th13 反编译函数地图 |
 | 作品源码文档 | [ports/th13/docs/DEVELOPMENT.md](../ports/th13/docs/DEVELOPMENT.md) | th13 开发指南 |
 | 作品源码文档 | [ports/th13/docs/feedback-fast-forward-20261107.md](../ports/th13/docs/feedback-fast-forward-20261107.md) | 2026-11-07 Replay / result / staff feedback fixes |
+| 作品源码文档 | [ports/th13/docs/fidelity-map.md](../ports/th13/docs/fidelity-map.md) | TH13 保真地图 |
 | 作品源码文档 | [ports/th13/docs/plans/anm-pipeline.md](../ports/th13/docs/plans/anm-pipeline.md) | TH13 ANM（v8）管线行为规格与移植方案 |
 | 作品源码文档 | [ports/th13/docs/plans/coverage-matrix.md](../ports/th13/docs/plans/coverage-matrix.md) | 场景覆盖矩阵（coverage matrix） |
 | 作品源码文档 | [ports/th13/docs/plans/draw-contract.md](../ports/th13/docs/plans/draw-contract.md) | 语义绘制清单契约（draw contract）v1 |
 | 作品源码文档 | [ports/th13/docs/plans/ecl-vm.md](../ports/th13/docs/plans/ecl-vm.md) | th13 ECL 虚拟机（ECL v13）行为规格 |
 | 作品源码文档 | [ports/th13/docs/plans/event-contract.md](../ports/th13/docs/plans/event-contract.md) | stage1 事件契约（oracle 对拍合同） |
-| 作品源码文档 | [ports/th13/docs/plans/feedback-closure-todo.md](../ports/th13/docs/plans/feedback-closure-todo.md) | TH13 feedback closure todo |
+| 作品源码文档 | [ports/th13/docs/plans/feedback-closure-todo.md](../ports/th13/docs/plans/feedback-closure-todo.md) | TH13 feedback closure |
 | 作品源码文档 | [ports/th13/docs/plans/hud-capture-plan.md](../ports/th13/docs/plans/hud-capture-plan.md) | 对局窗 HUD 捕获面扩展方案（S2 前置研究报告） |
 | 作品源码文档 | [ports/th13/docs/plans/oracle-entry.md](../ports/th13/docs/plans/oracle-entry.md) | TH13 原版可直调入口施工图（Unicorn oracle） |
 | 作品源码文档 | [ports/th13/docs/plans/render-chain.md](../ports/th13/docs/plans/render-chain.md) | TH13 渲染提交链逆向 —— 假设备语义捕获施工图 |
@@ -575,7 +576,15 @@
 | 历史记录 | [archive/th128-launcher-review-20261121/README.md](../archive/th128-launcher-review-20261121/README.md) | TH128 单机 Launcher 预览验收 · 2026-11-21 |
 | 历史记录 | [archive/th12mp-public-20261028/README.md](../archive/th12mp-public-20261028/README.md) | 星莲船正式发布 |
 | 历史记录 | [archive/th12mp-public-20261028/cn129.md](../archive/th12mp-public-20261028/cn129.md) | 原主站入口同步 |
+| 历史记录 | [archive/th13-address-snapshot-20261124/README.md](../archive/th13-address-snapshot-20261124/README.md) | th13 原版地址核查快照（2026-11-24） |
+| 历史记录 | [archive/th13-fidelity-20261125/README.md](../archive/th13-fidelity-20261125/README.md) | th13 自机受击对齐（2026-11-25） |
+| 历史记录 | [archive/th13-fidelity-20261126/README.md](../archive/th13-fidelity-20261126/README.md) | th13 保真地图分歧收尾（2026-11-26） |
+| 历史记录 | [archive/th13-mp-lockstep-determinism-20261125/README.md](../archive/th13-mp-lockstep-determinism-20261125/README.md) | th13 多人版验收的锁步判定（2026-11-25） |
+| 历史记录 | [archive/th13-mp-lockstep-determinism-20261125/soak-governor-runs.md](../archive/th13-mp-lockstep-determinism-20261125/soak-governor-runs.md) | soak governor runs |
 | 历史记录 | [archive/th13-mp-sync-20261112/README.md](../archive/th13-mp-sync-20261112/README.md) | TH13 MP 同步修复与提交交接（2026-11-12） |
+| 历史记录 | [archive/th13-performance-20261124/README.md](../archive/th13-performance-20261124/README.md) | th13 热路径优化（2026-11-24） |
+| 历史记录 | [archive/th13-presentation-20261124/README.md](../archive/th13-presentation-20261124/README.md) | th13 呈现链加固与打包链路的验证记录（2026-11-24） |
+| 历史记录 | [archive/th13-refactor-baseline-20261124/README.md](../archive/th13-refactor-baseline-20261124/README.md) | th13 / th13-mp 重构基线（2026-11-24） |
 | 历史记录 | [archive/th13-scoredat-youmu-20261123/README.md](../archive/th13-scoredat-youmu-20261123/README.md) | TH13 scoreth13.dat 四角色 + 合计列原版直调验证 |
 | 历史记录 | [archive/th14-rollback-20261114/README.md](../archive/th14-rollback-20261114/README.md) | TH14 多人延迟输入验证 |
 | 历史记录 | [archive/th15-bomb-snapshot-memory-20261028/README.md](../archive/th15-bomb-snapshot-memory-20261028/README.md) | TH15 多人放雷快照内存峰值 |
@@ -850,7 +859,7 @@
 | 许可证与声明 | [services/relay/LICENSE](../services/relay/LICENSE) | LICENSE |
 | 许可证与声明 | [services/telemetry/LICENSE](../services/telemetry/LICENSE) | LICENSE |
 | 许可证与声明 | [services/turn/LICENSE](../services/turn/LICENSE) | LICENSE |
-| 协作约定 | [AGENTS.md](../AGENTS.md) | 主仓库合并：房间选项与观战 |
+| 协作约定 | [AGENTS.md](../AGENTS.md) | 作品适配必须复用共享界面 |
 | 协作约定 | [launcher/tools/maintainer/operator-delivery/payload/AGENTS.md](../launcher/tools/maintainer/operator-delivery/payload/AGENTS.md) | 部署代理约定 |
 | 协作约定 | [ports/th13-mp/AGENTS.md](../ports/th13-mp/AGENTS.md) | th13-mp 端口局部入口 |
 | 协作约定 | [ports/th13/AGENTS.md](../ports/th13/AGENTS.md) | th13 端口局部入口 |

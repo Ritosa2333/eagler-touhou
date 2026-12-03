@@ -20,20 +20,18 @@ bool safe_relative(std::string_view name) {
 }
 }
 bool language_asset_allowed(std::string_view base) {
-    // Dialogue and comments are CP932. thcrap Simplified Chinese msg text is
-    // UTF-8, so applying those files would render as mojibake. Bitmap and
-    // animation replacements are the verified surface.
     return safe_relative(base) && (suffix(base, ".anm") || suffix(base, ".png"));
 }
-bool language_texture_allowed(std::string_view name) {
-    return language_asset_allowed(name) && suffix(name, ".png");
+bool language_message_allowed(std::string_view name) {
+    if (name.size() == 9 && name.substr(0, 2) == "st" && name[2] == '0' && name[3] >= '1' && name[3] <= '7' &&
+        name[4] >= 'a' && name[4] <= 'd' && suffix(name, ".msg"))
+        return true;
+    return name.size() == 7 && name[0] == 'e' && name[1] >= '0' && name[1] <= '9' && name[2] >= '0' && name[2] <= '9' &&
+           suffix(name, ".msg");
 }
-std::string language_asset_path(std::string_view base) {
-    return std::string("/thcrap/th13/") + std::string(base);
-}
-std::string language_texture_path(std::string_view name) {
-    return language_asset_path(name);
-}
+bool language_texture_allowed(std::string_view name) { return language_asset_allowed(name) && suffix(name, ".png"); }
+std::string language_asset_path(std::string_view base) { return std::string("/thcrap/th13/") + std::string(base); }
+std::string language_texture_path(std::string_view name) { return language_asset_path(name); }
 bool apply_language_png(th13::AnmTexture& texture, const u8* bytes, u32 size) {
     if (texture.kind != th13::AnmTexture::Kind::Embedded || !texture.width || !texture.height) return false;
     u32 width = 0, height = 0;

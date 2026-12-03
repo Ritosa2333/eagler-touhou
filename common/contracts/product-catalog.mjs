@@ -672,6 +672,7 @@ export const PRODUCT_GAMES = Object.freeze({
         features: Object.freeze({thprac: true, languages: false, focusHitbox: false}),
     }),
     th13: Object.freeze({
+        practiceUI: 'browser',
         testOnly: true,
         buildOptIn: true,
         number: "13",
@@ -685,7 +686,7 @@ export const PRODUCT_GAMES = Object.freeze({
         }),
         runtime: "./runtime/th13/th13.html",
         musicCapabilities: Object.freeze({ midi: false }),
-        musicRuntime: Object.freeze({ localOggConfigureMode: "runtime-selection" }),
+        musicRuntime: Object.freeze({ localOggConfigureMode: "runtime-selection", requiresCompleteOgg: true }),
         touchFire: TOGGLE_TOUCH_FIRE,
         support: Object.freeze({
             highRefreshRate: false,
@@ -701,7 +702,7 @@ export const PRODUCT_GAMES = Object.freeze({
             "keyboard.mjs",
             "directory-keyboard.mjs",
             "runtime-assets.mjs",
-            "low-latency-canvas.mjs",
+            "context-attributes.mjs",
             "language-pack.mjs",
             "practice-catalog.mjs",
             "startup-branding.mjs",

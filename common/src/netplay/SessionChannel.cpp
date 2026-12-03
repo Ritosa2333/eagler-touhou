@@ -313,7 +313,12 @@ bool SessionChannel::Receive(SessionGate &gate, RollbackCore &core, std::uint64_
             const auto result = gate.Apply(packet);
             if (result == SessionPacketResult::ContractMismatch) return Fail(Failure::ContractMismatch);
             if (result == SessionPacketResult::InvalidPeer) return Fail(Failure::InvalidPeer);
-            if (result == SessionPacketResult::ReadyBeforeHello) return Fail(Failure::MalformedPacket);
+            if (result == SessionPacketResult::ReadyBeforeHello)
+            {
+                ++ignored_;
+                forceControl_ = true;
+                continue;
+            }
             if (packet.phase == SessionPhase::Hello)
             {
                 if (previousSession_) previousNeeded_[packet.senderPlayer] = false;
