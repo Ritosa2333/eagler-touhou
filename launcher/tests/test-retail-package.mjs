@@ -5,6 +5,7 @@ import {expandRetailInputs, isOriginalGameSelection} from '../app/services/retai
 import {sha256Hex} from '../package/package-integrity.mjs';
 import {createRetailPackage, retailArchiveLimits, retailFontTargets, retailRequiredFiles} from '../src/launcher/retail-package.mjs';
 import {installPackageFromAcquisition} from '../package/package-installer.mjs';
+import {readPackageObject} from '../package/package-store.mjs';
 import {createPackageAcquisition} from '../app/services/package-acquisition.ts';
 import {IDBFactory, IDBKeyRange} from 'fake-indexeddb';
 import {PRODUCT_CONTENT} from '../lib/content-definition.mjs';
@@ -214,6 +215,22 @@ test('original import obtains shared fonts when resource downloads are enabled',
     assert.ok(Object.values(generation.descriptor.files).some(file=>file.target==='/msgothic.ttc'));
     assert.deepEqual(calls.map(call=>call.url),['https://launcher.invalid/shared/msgothic.ttc','https://launcher.invalid/shared/unifont.otf']);
     assert.ok(calls.every(call=>call.cache==='reload'),'stale redirect responses must not win over the current Host');
+  });
+});
+
+test('separate original selections preserve earlier tracks when generated file IDs collide',async()=>{
+  await withFontAcquisition(async({acquisition})=>{
+    const archive=th07(),first=new File(['OggS first'],'th07_01.ogg'),second=new File(['OggS second'],'th07_02.ogg');
+    await acquisition.importFiles('th07',[archive,first]);await acquisition.getOriginalMusicTask('th07').done;
+    const initial=(await acquisition.readCurrent('th07')).generation;
+    const firstId=initial.descriptor.components.ogg.files[0];
+    await acquisition.importFiles('th07',[archive,second]);await acquisition.getOriginalMusicTask('th07').done;
+    const current=(await acquisition.readCurrent('th07')).generation,ids=current.descriptor.components.ogg.files;
+    assert.deepEqual(ids.map(id=>current.descriptor.files[id].target).sort(),['/bgm-ogg/th07_01.ogg','/bgm-ogg/th07_02.ogg']);
+    const retained=ids.find(id=>current.descriptor.files[id].target.endsWith('/th07_01.ogg'));
+    const object=await readPackageObject(current.files[retained].objectId);
+    assert.equal(await (object.blob??new Blob([object.data])).text(),'OggS first');
+    assert.deepEqual(current.descriptor.files[retained],initial.descriptor.files[firstId]);
   });
 });
 

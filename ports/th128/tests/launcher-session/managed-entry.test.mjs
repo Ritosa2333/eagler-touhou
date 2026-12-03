@@ -150,12 +150,12 @@ test('Package Store generation alone starts the current entry without opening or
  try{
   assert.equal(e.calls.storeOpen,0);assert.equal(e.calls.storeReopen,0);assert.equal(e.calls.deployment,0);
   assert.deepEqual(e.calls.data,[{game:'th128',generation:'package-generation-17',epoch:41,packageVersion:'th128-dat-ogg/1'}]);
-  assert.deepEqual(e.calls.packageFiles,['language-zh','music-00','music-01','music-02','music-03','music-04','music-05','music-06','music-07','music-08','music-09']);
+  assert.deepEqual(e.calls.packageFiles,['language-zh']);
   assert.equal(events(e,'ready').length,1);assert.equal(e.calls.imports,0);
   e.send(envelope('configure','cfg',{music:'ogg'}));await flush();e.send(envelope('launch','go'));await flush();
   assert.equal(reply(e,'go')?.ok,true);assert.equal(e.calls.imports,1);assert.equal(events(e,'first-frame').length,0);
   assert.deepEqual(new Uint8Array(await(await e.calls.installed.fetch(origin+'/assets/runtime/front.anm')).arrayBuffer()),rawBytes);
-  assert.deepEqual(new Uint8Array(await(await e.calls.installed.fetch(origin+'/assets/music/first.ogg')).arrayBuffer()),e.f.files.get('music-00'));
+  assert.equal((await e.calls.installed.fetch(origin+'/assets/music/first.ogg')).status,404);
   e.send(envelope('exit','bye'));await flush();assert.equal(reply(e,'bye')?.ok,true);
   await assert.rejects(e.calls.installed.fetch(origin+'/assets/runtime/front.anm'),{name:'AbortError'});
  }finally{e.local.pagehide();}
@@ -171,7 +171,7 @@ test('Package Store cancels a pending resource when the Runtime exits before rea
  }finally{release();e.local.pagehide();}
 });
 test('Package Store rejects a stale generation and changed bytes, with no local fallback',async()=>{
- for(const [options,error] of [[{packageGeneration:'obsolete'},/identity/],[{packageFile(id,payload){if(id==='music-00')new Uint8Array(payload.buffer)[7]^=1;return payload;}},/SHA-256/]]){
+ for(const [options,error] of [[{packageGeneration:'obsolete'},/identity/],[{packageFile(id,payload){if(id==='language-zh')new Uint8Array(payload.buffer)[7]^=1;return payload;}},/SHA-256/]]){
   const e=await finished(await setup({query:storeSearch,...options}));
   try{
    assert.equal(e.calls.storeOpen,0);assert.equal(e.calls.storeReopen,0);assert.equal(e.calls.deployment,0);

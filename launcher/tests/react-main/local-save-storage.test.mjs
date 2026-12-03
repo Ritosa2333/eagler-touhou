@@ -5,6 +5,27 @@ import {collectLocalSaveFiles, readLocalSaveFiles, readLocalManagedFiles} from '
 import {windowsScoreFile} from '../fixtures/windows-score-file.mjs';
 import {parseWindowsClearRecords, readWindowsClearRecords} from '../../app/services/windows-clear-records';
 import {createReplayStorageReader} from '../../app/services/replay-storage';
+import {profileFixture} from '../../../ports/th128/tests/native-score/score-fixture.mjs';
+
+test('the shared cold file list and save reader expose the native th128 score without booting Runtime',async()=>{
+  const factory=new IDBFactory(),profile=profileFixture();
+  const sha256=Buffer.from(await crypto.subtle.digest('SHA-256',profile)).toString('hex');
+  await new Promise((resolve,reject)=>{
+    const request=factory.open('th128-owned-native-title-records-v1',1);
+    request.onupgradeneeded=()=>request.result.createObjectStore('records');
+    request.onerror=()=>reject(request.error);
+    request.onsuccess=()=>{
+      const db=request.result,tx=db.transaction('records','readwrite');
+      tx.objectStore('records').put({schema:'th128-owned-native-title-record/1',revision:1,provenance:'ordinary-native-postrun',tainted:false,profile,sha256},'native-profile');
+      tx.oncomplete=()=>{db.close();resolve();};tx.onabort=()=>{db.close();reject(tx.error);};
+    };
+  });
+  const rows=await readLocalManagedFiles('th128','ja',factory);
+  assert.equal(rows.length,1);assert.equal(rows[0].path,'scoreth128.dat');assert.ok(rows[0].size>24);
+  const [file]=await readLocalSaveFiles('th128',['scoreth128.dat'],'ja',factory);
+  assert.equal(file.name,rows[0].path);assert.equal(file.size,rows[0].size);
+  assert.equal(await file.slice(0,4).text(),'T821');
+});
 
 function seededDb(factory, name, entries, version = 21, storeName = 'FILE_DATA', keyRoot = name) {
   return new Promise((resolveDb, reject) => {
