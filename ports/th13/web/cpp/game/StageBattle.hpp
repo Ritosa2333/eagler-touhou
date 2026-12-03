@@ -126,10 +126,12 @@ struct PlayerBombOrb {
     i32 explosion_frame = 0;
     Timer explosion_damage_clock{10, 11, 11.f, 0, 1};
     float radius = 0, speed = 0;
+    float orbit_center_x = 0, orbit_center_y = 0;
     float velocity_x = 0, velocity_y = 0;
     float accumulated_damage = 0;
     i32 registration_slot = -1;
-    void step(i32 age, i32 index, float player_x, float player_y, const StageEnemy* target);
+    void step(i32 age, i32 index, float player_x, float player_y, const StageEnemy* target, float rate = 1.f,
+              bool age_advanced = true);
 };
 
 struct EnemyScanState {
