@@ -794,7 +794,9 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
         if (selectedReplayPath === source) selectedReplayPath = target;
       },
       watch: async (_product, path, stage) => {await startReplayPlayback(path, {stage});}});
-    files = createFileActions({runtime, prepareFiles, releasePrepared, translate: stringTranslate, confirm: decisions.askConfirmation,
+    files = createFileActions({runtime, prepareFiles, releasePrepared,
+      onSaveChanged: product => window.dispatchEvent(new CustomEvent('local-score-change', {detail: product})),
+      translate: stringTranslate, confirm: decisions.askConfirmation,
       readLocalFiles:(product,path)=>readLocalManagedFiles(product,capturedSettings(product).language,window.indexedDB,path),
       pickFile: ports.pickFile, download: ports.download, feedback, replayMutations: replays.mutations,
       replayManager: {open: async product => {requiredNavigation().openInfoDialog('replayDialog', {replace: true}); await replays!.open(product);},

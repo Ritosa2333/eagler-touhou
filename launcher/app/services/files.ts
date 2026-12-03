@@ -16,6 +16,7 @@ export interface ImportContext {
   complete(): void;
 }
 export interface FileActionsOptions {
+  onSaveChanged?(product: ProductId): void;
   readLocalFiles?(product:ProductId,path?:string):Promise<LocalManagedFile[]>;
   runtime: RuntimeService;
   prepareFiles(product: ProductId, options?: {retireRunning?: boolean; ownsPresentation?: () => boolean}): Promise<void>;
@@ -237,6 +238,7 @@ export function createFileActions(options: FileActionsOptions) {
     }, {...sessionOptions(product), replayMutation: kind === 'replay'});
     if (kind === 'replay' && options.replayManager.isOpen()) await options.replayManager.refresh();
     else if (options.replayManager.isOpen()) options.replayManager.close();
+    if (kind === 'save') options.onSaveChanged?.(product);
     context.complete();
     const imported = keepViewer ? 'file.replayImported' : 'file.importedRestart';
     feedback.toast(t(imported, {count}));
@@ -315,7 +317,11 @@ export function createFileActions(options: FileActionsOptions) {
             if(stored.find(entry=>entry.path===path)!.size>maxStoredFileBytes)throw Error(t('file.importTooLarge'));
             const content=bytes(await access.send('read',{path}));
             options.download(path.split('/').at(-1)!,copyBuffer(new Uint8Array(content)),'application/octet-stream');
-          } else {await access.send('remove',{path});await access.restart({sync:false});}
+          } else {
+            await access.send('remove',{path});
+            await access.restart({sync:false});
+            if (path === PRODUCT_GAMES[gameIdForProduct(product)].storage.scoreFile) options.onSaveChanged?.(product);
+          }
         } else if(action==='import' && file && path) {
           await access.send('write',{path,bytes:[...new Uint8Array(await file.arrayBuffer())]});
           await access.restart({sync:false});
