@@ -650,6 +650,16 @@ export const PRODUCT_GAMES = Object.freeze({
         runtime: "./runtime/th128/th128.html", runtimeFileLayout: "directory", runtimeFileTree: true,
         runtimeAssets: Object.freeze(["th128.html", "manifest.json", "import-entry.mjs", "play.mjs", "play.css",
             "runtime/build.json", "runtime/launcher-session.mjs", "runtime/managed-dat-owner.mjs", "runtime/dat-ogg-provider.mjs"]),
+        multiplayerRuntime: "./runtime/th128/multiplayer/th128.html",
+        multiplayerRuntimeAssets: Object.freeze(["th128.html", "manifest.json", "runtime/program.json", "ports/th128-mp/runtime/managed-room.mjs",
+            "ports/th128/site/runtime/launcher-session.mjs", "ports/th128/site/runtime/managed-dat-owner.mjs"]),
+        multiplayer: Object.freeze({
+            titleKey: 'game.title.th128mp', gameplay: 'cooperative',
+            playerCounts: Object.freeze([2, 3]), difficulties: STANDARD_MULTIPLAYER_DIFFICULTIES,
+            loadouts: Object.freeze([Object.freeze({labelKey: 'multiplayer.loadout.cirno', glyph: '⑨', character: 0, shot: 0})]),
+            peerTransportGlobal: '__th128PeerTransport', relaySourceEnvelope: true, spectator: true, titleRoomEntry: false,
+            challengeMode: true, inputTiming: Object.freeze({rollbackLimit: 2, sendPredictionLimit: 2, manualDelayLimit: 8}),
+        }),
         requiredShared: Object.freeze([]), dataProvider: "retail-memory", runtimeResourceTransport: "resources",
         package: Object.freeze({dataFileId: "game-data", dataTarget: "/th128.dat",
             musicSourceDirectories: Object.freeze({ogg: "music/ogg"}), musicMounts: Object.freeze({ogg: "/music"})}),
@@ -980,12 +990,6 @@ const productGameEntries = Object.entries(PRODUCT_GAMES);
 const multiplayerProductGames = Object.freeze(Object.fromEntries(productGameEntries
     .filter((entry) => "multiplayerRuntime" in entry[1] && "multiplayer" in entry[1])
     .map(([gameId]) => [`${gameId}mp`, gameId])));
-// A routable identity for the local Host opt-in, not a default build product.
-const TH128_PREVIEW_ROOM = Object.freeze({titleKey: 'game.title.th128mp', gameplay: 'parallel',
-    playerCounts: Object.freeze([2]), difficulties: Object.freeze(['Normal']),
-    loadouts: Object.freeze([Object.freeze({labelKey: 'multiplayer.loadout.cirno', glyph: '⑨', character: 0, shot: 0})]),
-    peerTransportGlobal: 'Th128PeerTransport', relaySourceEnvelope: true, spectator: true, titleRoomEntry: false,
-    challengeMode: false, inputTiming: Object.freeze({rollbackLimit: 2, sendPredictionLimit: 2, manualDelayLimit: 8})});
 export const PRODUCT_IDS = Object.freeze([
     ...Object.keys(PRODUCT_GAMES),
     ...Object.keys(multiplayerProductGames),
@@ -1011,20 +1015,19 @@ export function productEnabledForBuild(productId, testBuild = false) {
     return !("testOnly" in game && game.testOnly) || testBuild === true;
 }
 export function isProductId(value) {
-    return value === 'th128mp' || PRODUCT_IDS.includes(value);
+    return PRODUCT_IDS.includes(value);
 }
 export function isMultiplayerProductId(productId) {
-    return productId === 'th128mp' || Object.hasOwn(multiplayerProductGames, productId);
+    return Object.hasOwn(multiplayerProductGames, productId);
 }
 export function gameIdForProduct(productId) {
-    return productId === 'th128mp' ? 'th128' : isMultiplayerProductId(productId) ? multiplayerProductGames[productId] ?? productId : productId;
+    return isMultiplayerProductId(productId) ? multiplayerProductGames[productId] ?? productId : productId;
 }
 export function multiplayerProductIdForGame(gameId) {
     const productId = `${gameId}mp`;
     return Object.hasOwn(multiplayerProductGames, productId) ? productId : null;
 }
 export function multiplayerConfigForProduct(productId) {
-    if (productId === 'th128mp') return TH128_PREVIEW_ROOM;
     const gameId = gameIdForProduct(productId);
     if (!isGameId(gameId))
         return null;

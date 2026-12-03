@@ -7,24 +7,6 @@ import {execFileSync} from 'node:child_process';
 // unrelated room products retain their previous settings and behavior.
 const owner='services/relay/src/netplay-relay.mjs',catalog='common/contracts/product-catalog.mjs',spectator='services/relay/src/spectator-stages.mjs',receipt='coop-receipt.json';
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
-function localCatalog(source){
-  const start=source.indexOf('const TH128_PREVIEW_ROOM ='),end=source.indexOf('export const PRODUCT_IDS',start);
-  if(start<0||end<0)throw Error('The checkout does not have the TH128 local Launcher bridge');
-  let room=source.slice(start,end);
-  for(const [before,after] of [["gameplay: 'parallel'","gameplay: 'cooperative'"],
-    ["playerCounts: Object.freeze([2]), difficulties: Object.freeze(['Normal'])","playerCounts: Object.freeze([2,3]), difficulties: STANDARD_MULTIPLAYER_DIFFICULTIES"],
-    ['challengeMode: false','challengeMode: true']]){
-    if(room.split(before).length!==2)throw Error('TH128 local room catalog context changed: '+before);
-    room=room.replace(before,after);
-  }
-  return Buffer.from(source.slice(0,start)+room+source.slice(end));
-}
-function addTh128Spectator(source){
-  const anchor='export const COOPERATIVE_SPECTATOR_MARKERS = Object.freeze({';
-  if(source.split(anchor).length!==2||/\bth128mp\s*:/.test(source)||/0x48\b/i.test(source))
-    throw Error('TH128 spectator marker is not available in the source Relay');
-  return Buffer.from(source.replace(anchor,anchor+'\n  th128mp: 0x48,'));
-}
 function addTh128RoomRules(source,checkout){
   const edits=[
     ['      challengeMode: false,',"      ...(id.startsWith('th128mp-')?{randomCirnoPalette:false,freezeMotivationMultiplier:1}:{}),\n      challengeMode: false,"],
@@ -42,7 +24,7 @@ function addTh128RoomRules(source,checkout){
     ['        room.lobby.challengeMode = challengeMode;',"        if(randomCirnoPalette!==undefined)room.lobby.randomCirnoPalette=randomCirnoPalette;\n        if(freezeMotivationMultiplier!==undefined)room.lobby.freezeMotivationMultiplier=freezeMotivationMultiplier;\n        room.lobby.challengeMode = challengeMode;"],
   ];
   let out=source.replaceAll('\r\n','\n');
-  for(const [before,after] of edits){
+  if(!checkout)for(const [before,after] of edits){
     if(out.split(before).length!==2)throw Error('Author Relay lobby context changed: '+before);
     out=out.replace(before,after);
   }
@@ -69,8 +51,7 @@ for(const entry of files){
   if(typeof rel!=='string'||!/^(?:[\w.-]+\/)*[\w.-]+$/.test(rel)||rel.split('/').some(part=>part==='..'||part==='.')||contents.has(rel))throw Error('Invalid Relay fixture filename');
   const path=join(root,rel);if(!inside(root,await realpath(path))||!(await lstat(path)).isFile())throw Error('Relay fixture escapes its source');
   const data=await readFile(path);if(!checkout&&sha(data)!==sha256)throw Error('Relay fixture byte mismatch: '+rel);
-  contents.set(rel,rel===owner?addTh128RoomRules(data.toString('utf8'),checkout):checkout&&rel===catalog?localCatalog(data.toString('utf8')):
-    checkout&&rel===spectator?addTh128Spectator(data.toString('utf8')):data);
+  contents.set(rel,rel===owner?addTh128RoomRules(data.toString('utf8'),checkout):data);
 }
 if(!contents.has(owner)||!contents.has(catalog)||!contents.has(spectator))throw Error('Missing author Relay lobby or catalog');
 await mkdir(target);

@@ -19,6 +19,23 @@ export function th128LocalRoomAvailable(host: SiteManifest | null | undefined, l
     loopback(launcherUrl, ['http:', 'https:']) && !!host.shared.netplayRelay &&
     [host.shared.netplayRelay, ...(host.shared.netplayRelayFallbacks ?? [])].every(url => loopback(url, ['ws:', 'wss:']));
 }
+/** Public co-op uses the Host's immutable program and its TLS Relay pool. */
+export function th128RoomAvailable(host: SiteManifest | null | undefined, launcherUrl: string): boolean {
+  if (!host) return false;
+  if (host.profile === TH128_MULTIPLAYER_PREVIEW_PROFILE) return th128LocalRoomAvailable(host, launcherUrl);
+  const entry = host.games.th128?.multiplayerRuntime;
+  if (!entry || !th128MultiplayerPreviewGeneration(entry) || host.shared.runtimeManifest !== RUNTIME_MANIFEST_FILE ||
+      !host.shared.netplayRelay) return false;
+  try {
+    const base = new URL(launcherUrl);
+    return base.protocol === 'https:' && new URL(entry, base).origin === base.origin &&
+      [host.shared.netplayRelay, ...(host.shared.netplayRelayFallbacks ?? [])].every(value => {
+        const url = new URL(value);
+        return !url.username && !url.password && !url.hash &&
+          url.protocol === 'wss:';
+      });
+  } catch {return false;}
+}
 /** Main5639–5655 uses immutable code only when the actual Host advertises it.
  * Otherwise the validated Host or unchanged built-in catalog supplies the live
  * same-origin entry. Installed DATA is still independently generation-pinned. */
@@ -63,23 +80,28 @@ export function requireTh128MultiplayerPreview(plan: {
   const denied = () => new Error('Host does not authorize TH128 multiplayer preview');
   const base = new URL(baseUrl), entry = new URL(plan.entry, base);
   if (plan.fileOnly || !plan.publishedRuntime || !['http:', 'https:'].includes(base.protocol) ||
-      !['127.0.0.1', '[::1]', 'localhost'].includes(base.hostname) || base.username || base.password) throw denied();
+      base.username || base.password) throw denied();
   let host: SiteManifest;
   try {host = validateSiteManifest(plan.runtimeHost);} catch {throw denied();}
   const declared = host.games.th128?.multiplayerRuntime;
   const generation = th128MultiplayerPreviewGeneration(declared);
-  if (host.profile !== TH128_MULTIPLAYER_PREVIEW_PROFILE || host.shared.testBuild !== true ||
-      host.shared.resourceMode !== RESOURCE_MODE_IMPORT || host.shared.runtimeManifest !== RUNTIME_MANIFEST_FILE ||
+  if (!th128RoomAvailable(host, baseUrl) ||
       !generation || !declared ||
       entry.href !== new URL(declared, base).href) throw denied();
   return generation;
 }
 
-export function requireTh128PreviewRoomGeneration(roomUrl: string | undefined, generation: string): void {
+export function requireTh128PreviewRoomGeneration(roomUrl: string | undefined, generation: string, host?: SiteManifest): void {
   if (roomUrl && roomUrl.length <= 2048) {
     try {
       const url = new URL(roomUrl), ids = url.searchParams.getAll('runtimeGeneration');
-      if (loopback(roomUrl, ['ws:', 'wss:']) && ids.length === 1 && ids[0] === generation) return;
+      const relays = [host?.shared.netplayRelay, ...(host?.shared.netplayRelayFallbacks ?? [])];
+      const approved = relays.some(value => {
+        if (!value) return false;
+        const relay = new URL(value);
+        return (relay.protocol === 'wss:' || loopback(value, ['ws:'])) && url.origin === relay.origin && url.pathname === relay.pathname;
+      });
+      if (!url.username && !url.password && !url.hash && (approved || (!host && loopback(roomUrl, ['ws:', 'wss:']))) && ids.length === 1 && ids[0] === generation) return;
     } catch { /* Invalid endpoints are rejected with the same room error. */ }
   }
   throw new Error('TH128 multiplayer room Runtime generation does not match the preview');

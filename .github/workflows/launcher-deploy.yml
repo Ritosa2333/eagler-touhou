@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       import_game:
-        description: 'Maintenance: first publication of an import-only single-player beta'
+        description: 'Maintenance: add an import-only beta or its multiplayer Runtime'
         required: false
         type: string
       candidate_commit:

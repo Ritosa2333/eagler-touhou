@@ -918,7 +918,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
       if (plan.multiplayerProgram?.generation !== undefined && plan.multiplayerProgram.generation !== th128PreviewGeneration)
         throw new Error('TH128 multiplayer agreed Runtime generation does not match the preview');
       if (plan.configure.options?.netplayMode === 'lan')
-        requireTh128PreviewRoomGeneration(plan.configure.options.netplayUrl, th128PreviewGeneration);
+        requireTh128PreviewRoomGeneration(plan.configure.options.netplayUrl, th128PreviewGeneration, plan.runtimeHost);
     }
     if (plan.generation && !plan.publishedRuntime && !liveRuntimeEntryAuthorized(plan, baseUrl)) throw new Error('Live Runtime requires canonical catalog or validated Host authority');
     if (completeTh128Package) requireCompleteTh128Package(plan.generation, plan.th128CloudLanguage);
@@ -1026,7 +1026,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
             JSON.stringify(final.multiplayerProgram) !== JSON.stringify(plan.multiplayerProgram)) throw new Error('Ready continuation changed the Runtime identity');
         if (final.configure.options?.multiplayerPreflight && !checkOwner) throw new Error('Multiplayer preflight requires the game-check owner');
         if (th128PreviewGeneration && final.configure.options?.netplayMode === 'lan')
-          requireTh128PreviewRoomGeneration(final.configure.options.netplayUrl, th128PreviewGeneration);
+          requireTh128PreviewRoomGeneration(final.configure.options.netplayUrl, th128PreviewGeneration, plan.runtimeHost);
         const loaded = plan.generation;
         if (!loaded && final.generation) throw new Error('Ready continuation changed preload DATA ownership');
         plan = {...final, generation: loaded, resourceGeneration: final.resourceGeneration ?? final.generation ?? undefined,
@@ -1146,7 +1146,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
         snapshot.phase !== 'prepared' || snapshot.launched || launchRequested || closing || fileSession || fileClosing ||
         (!checkGame && (roomOptions.netplayMode !== 'lan' || !roomOptions.netplayUrl))) throw new RuntimeSessionSupersededError();
     const previewProgram = th128PreviewPrograms.get(token);
-    if (previewProgram && !checkGame) requireTh128PreviewRoomGeneration(roomOptions.netplayUrl, previewProgram);
+    if (previewProgram && !checkGame) requireTh128PreviewRoomGeneration(roomOptions.netplayUrl, previewProgram, plan.runtimeHost);
     roomMenuConfigure ??= structuredClone(plan.configure);
     const product = PRODUCT_GAMES[plan.game];
     const configure = checkGame ? {...roomMenuConfigure, options: {...roomMenuConfigure.options,

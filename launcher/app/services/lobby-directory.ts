@@ -1,5 +1,5 @@
 import {relayFailureDetail} from './network-failure';
-import {th128LocalRoomAvailable} from './runtime-entry-authority';
+import {th128RoomAvailable} from './runtime-entry-authority';
 import type {RelayAttempt} from '../../src/launcher/relay-entry-routing.mts';
 import {normalizePublicNickname} from '../../src/contracts/public-nickname.mts';
 import {
@@ -524,10 +524,10 @@ export function createLobbyDirectory(options: LobbyDirectoryOptions) {
       const products = PRODUCT_IDS.filter(
         (product): product is MultiplayerProductId =>
           isMultiplayerProductId(product) &&
+          (product !== 'th128mp' || th128RoomAvailable(manifest, options.launcherUrl())) &&
           productEnabledForBuild(product, options.testBuild === true || manifest.shared.testBuild === true) &&
           !!manifest.games[gameIdForProduct(product)]?.multiplayerRuntime,
       );
-      if (th128LocalRoomAvailable(manifest, options.launcherUrl())) products.push('th128mp');
       const selectedProduct = !snapshot.selectedProduct ? '' : products.includes(snapshot.selectedProduct as MultiplayerProductId)
         ? snapshot.selectedProduct
         : products[0] || '';

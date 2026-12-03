@@ -10,12 +10,13 @@ import {RUNTIME_PROTOCOL_COMMANDS, RUNTIME_PROTOCOL_COMMAND_BEHAVIOR, RUNTIME_PR
 const require = createRequire(new URL('../../launcher/package.json', import.meta.url));
 const {parse} = require('acorn');
 
-export function runtimeSourceFiles(game, product) {
+export function runtimeSourceFiles(game, product, variant) {
   if (['th01', 'th02', 'th03', 'th04'].includes(game)) return ['web/managed-shell.mjs', 'web/managed-input.mjs'];
   if (game === 'th05') return ['web/managed.mjs','web/shell.mjs','web/input.mjs'];
   if (game === 'th12') return ['src/managed-shell.mjs', 'src/managed-input.mjs', 'site/game-sdl.mjs'];
   if (product.runtimeFileLayout !== 'directory') return ['resources/shell.html'];
   if (game === 'th09') return ['web/sdl-runtime/managed.mjs'];
+  if (game === 'th128' && variant === 'multiplayer') return ['site/managed-entry.mjs', 'runtime/managed-room.mjs', 'runtime/seat-input.mjs', 'runtime/managed-run.mjs', 'runtime/managed-spectator-playback.mjs'];
   if (game === 'th128') return ['site/import-entry.mjs','site/play.mjs','site/runtime/launcher-session.mjs',
     'site/runtime/gamepad-input.mjs','site/runtime/web-input.mjs','site/runtime/managed-dat-owner.mjs'];
   // TH13 owns its Host protocol and shared keyboard/gamepad bridge in these two
@@ -37,7 +38,7 @@ function result(id, checks, files, operation, {complete = true} = {}) {
 
 /** Each source owner is checked separately, including separate MP owners. */
 export function checkRuntimeSource({game, variant, product, directory, nativeFiles, root}) {
-  const files = runtimeSourceFiles(game, product);
+  const files = runtimeSourceFiles(game, product, variant);
   const read = name => readFileSync(resolve(root, directory, name), 'utf8').replaceAll('\r\n', '\n');
   const source = files.map(read).join('\n');
   const nativeBodies = nativeFiles.map(path => ({path, text:readFileSync(path, 'utf8')}));
@@ -115,6 +116,15 @@ export function checkRuntimeSource({game, variant, product, directory, nativeFil
   }
   const th13ManagedShellTest = 'tests/managed-shell.test.mjs';
   const protocolFiles = game === 'th13' ? [...files, th13ManagedShellTest] : files;
+  if (game === 'th128' && variant === 'multiplayer') {
+    return [
+      ['runtime-protocol',['RUNTIME-01','RUNTIME-02','RUNTIME-03'],['tests/managed-room.test.mjs','tests/coop-room.test.mjs']],
+      ['native-gamepad',['INPUT-04'],['tests/seat-input.test.mjs','tests/managed-menu-input.test.mjs']],
+      ['spectator-playback',['MP-06','MP-07'],['tests/managed-spectator-run.test.mjs','tests/managed-spectator-playback.test.mjs']],
+    ].map(([id,checks,tests])=>result(id,checks,[...files,...tests],()=>{
+      execFileSync(process.execPath,['--test',...tests],{cwd:resolve(root,directory),encoding:'utf8',windowsHide:true});
+    }));
+  }
   if (game === 'th128') {
     return [
       ['runtime-protocol',['RUNTIME-01','RUNTIME-02','RUNTIME-03'],['tests/launcher-session/managed-entry.test.mjs','tests/launcher-session/runtime-mount.test.mjs']],

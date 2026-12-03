@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 
-const [base, head, siteManifestFile, releaseManifestFile, importGame] = process.argv.slice(2);
+const [base, head, siteManifestFile, releaseManifestFile, requestedImportGame] = process.argv.slice(2);
 if (![4, 6, 7].includes(process.argv.length) || ![base, head].every(value => /^[a-f0-9]{40}$/.test(value ?? ""))) {
   throw new Error("Usage: node launcher/scripts/plan-runtime-updates.mjs BASE_COMMIT CANDIDATE_COMMIT [DEPLOYED_SITE_MANIFEST RELEASE_MANIFEST [IMPORT_ONLY_GAME]]");
 }
@@ -60,22 +60,33 @@ function resourcePolicy(product) {
   return policy;
 }
 
+// A new multiplayer program for an already published import-only beta can reuse
+// its DATA. Require the same resource and build isolation as a pinned manual update.
+const multiplayerAdditions = Object.keys(publishedGames).filter(game =>
+  previousCatalog.PRODUCT_GAMES[game]?.importOnly && !previousCatalog.PRODUCT_GAMES[game].multiplayerRuntime &&
+  nextCatalog.PRODUCT_GAMES[game]?.multiplayerRuntime && nextCatalog.PRODUCT_GAMES[game]?.testOnly &&
+  isPublishedRuntime(publishedGames[game].runtime) && !publishedGames[game].multiplayerRuntime);
+const importGame = requestedImportGame || (multiplayerAdditions.length === 1 ? multiplayerAdditions[0] : null);
+
 // A maintainer can prepare a program-only first publication on a pinned base.
 // The full-site packager is not run in this lane. Existing public resource
 // declarations and every other game's build must match the base.
 if (importGame) {
   const old = previousCatalog.PRODUCT_GAMES[importGame], next = nextCatalog.PRODUCT_GAMES[importGame];
+  const published = publishedGames[importGame];
+  const addingMultiplayer = isPublishedRuntime(published?.runtime) && !published.multiplayerRuntime && next?.multiplayerRuntime;
+  const newRoot = `runtime/${importGame}/${addingMultiplayer ? "multiplayer/" : ""}`;
   if (!old?.importOnly || !next?.importOnly || !next.testOnly || !next.localLanguageOptions?.length ||
-      next.multiplayerRuntime || publishedGames[importGame] || removedGames.length ||
+      (published && !addingMultiplayer) || removedGames.length ||
       paths.includes("launcher/host/lib/site-builder.mjs") ||
-      [...releasedFiles].some(file => file.startsWith(`runtime/${importGame}/`))) {
-    throw new Error("Expected a registered, unpublished, import-only single-player beta on the selected base");
+      [...releasedFiles].some(file => file.startsWith(newRoot))) {
+    throw new Error("Expected a registered import-only beta with an unpublished Runtime on the selected base");
   }
   const { contentAtRevision } = await import("./import-release-content.mjs");
   const [before, after] = await Promise.all([contentAtRevision(git, base), contentAtRevision(git, head)]);
   const { [importGame]: previousContent, ...otherBefore } = before;
   const { [importGame]: selectedContent, ...otherAfter } = after;
-  if (!previousContent || !selectedContent?.importIdentity || !isDeepStrictEqual(otherBefore, otherAfter)) {
+  if (!previousContent || !selectedContent?.importIdentity || (published && !isDeepStrictEqual(previousContent, selectedContent)) || !isDeepStrictEqual(otherBefore, otherAfter)) {
     throw new Error("The maintenance candidate must preserve every other game's declared resources");
   }
 }
@@ -103,7 +114,9 @@ for (const [game, product] of Object.entries(nextCatalog.PRODUCT_GAMES)) {
     path.startsWith(`launcher/scripts/assemble-${game}-`));
   const contentChanged = paths.some(path => path === `launcher/lib/${game}-content-layout.mjs` ||
     path.startsWith(`launcher/scripts/prepare-${game}-`) && path !== `launcher/scripts/prepare-${game}-runtime.mjs`);
-  const rebuild = ownerChanged || gameConfigChanged || contractChanged || buildDefaultsChanged || shared.length > 0;
+  const rebuild = ownerChanged || gameConfigChanged || contractChanged || buildDefaultsChanged || shared.some(path => !importGame || ![
+    "launcher/lib/runtime-release.mjs", "launcher/scripts/package-runtime-release.mjs",
+  ].includes(path));
   const languageChanged = product.features?.languages === true && languageBuilderChanged;
   if (importGame && game !== importGame &&
       (rebuild || contentChanged || languageChanged || runtimeAssemblyChanged ||
@@ -123,4 +136,4 @@ for (const [game, product] of Object.entries(nextCatalog.PRODUCT_GAMES)) {
   }
 }
 
-console.log(JSON.stringify({ base, head, updates, removedGames, ...(importGame ? {importOnlyAddition: importGame} : {}) }, null, 2));
+console.log(JSON.stringify({ base, head, updates, removedGames, ...(importGame && !publishedGames[importGame] ? {importOnlyAddition: importGame} : {}) }, null, 2));

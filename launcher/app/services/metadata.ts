@@ -14,7 +14,7 @@ import {buildLanguageCatalog} from '../../src/launcher/language-catalog.mts';
 import {loadOfflineLanguageIndex} from '../../src/launcher/offline-language-index.mts';
 import type {SettingsContext} from '../models/game-settings';
 import {th128MountedLanguage} from '../../src/launcher/th128-managed-package.mts';
-import {th128LocalRoomAvailable} from './runtime-entry-authority';
+import {th128RoomAvailable} from './runtime-entry-authority';
 
 export interface MetadataSnapshot {
   phase: 'idle' | 'loading' | 'ready';
@@ -79,13 +79,13 @@ export function createMetadataService(options: MetadataServiceOptions) {
   function availableProducts(host: SiteManifest | null): readonly ProductId[] {
     const products = PRODUCT_IDS.filter(product => {
       if (!productEnabledForBuild(product, testBuild || host?.shared.testBuild === true)) return false;
+      if (product === 'th128mp') return th128RoomAvailable(host, base.href);
       if (!host) return true;
       const game = host.games[gameIdForProduct(product)];
       if (!game) return false;
       return !isMultiplayerProductId(product) ||
         (typeof game.multiplayerRuntime === 'string' && game.multiplayerRuntime.length > 0);
     });
-    if (th128LocalRoomAvailable(host, base.href)) products.push('th128mp');
     return Object.freeze(products);
   }
   function publish(patch: Partial<MetadataSnapshot>) {
