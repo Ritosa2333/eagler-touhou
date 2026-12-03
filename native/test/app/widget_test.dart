@@ -1018,10 +1018,14 @@ void main() {
       await tester.pumpWidget(fixture(accountApi: api));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byTooltip('系统公告'));
+      await tester.tap(find.byTooltip('私信'));
       await tester.pumpAndSettle();
       expect(find.text('发布公告'), findsNothing);
-      await tester.tap(find.text('私信'));
+      expect(find.text('登录后查看私信'), findsOneWidget);
+      await tester.tap(find.text('系统公告'));
+      await tester.pumpAndSettle();
+      expect(find.text('发布公告'), findsNothing);
+      await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
       await signInFixture(tester);
       await tester.tap(find.text('系统公告'));

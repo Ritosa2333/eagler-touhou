@@ -21,17 +21,11 @@ class MessageActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: highlights,
-    builder: (context, _) => Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (final section in MessageSection.values)
-          MessageEntryButton(
-            section: section,
-            highlights: highlights,
-            showPreview: showPreviews,
-            onOpenSection: onOpenSection,
-          ),
-      ],
+    builder: (context, _) => MessageEntryButton(
+      section: MessageSection.inbox,
+      highlights: highlights,
+      showPreview: showPreviews,
+      onOpenSection: onOpenSection,
     ),
   );
 }
@@ -68,7 +62,9 @@ class _MessageEntryButtonState extends State<MessageEntryButton> {
     final strings = context.strings;
     final section = widget.section;
     final label = section.label(strings);
-    final count = section.unread(widget.highlights);
+    final count =
+        section.unread(widget.highlights) +
+        widget.highlights.announcementUnread;
     final colors = Theme.of(context).colorScheme;
     return Semantics(
       label: count > 0 ? strings.messageUnread(count) : null,

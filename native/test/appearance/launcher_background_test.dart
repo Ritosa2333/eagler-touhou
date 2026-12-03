@@ -182,7 +182,6 @@ void main() {
           for (final icon in [
             LucideIcons.menu,
             LucideIcons.search,
-            LucideIcons.megaphone,
             LucideIcons.mail,
           ]) {
             final glyph = find.descendant(of: bar, matching: find.byIcon(icon));
@@ -203,7 +202,7 @@ void main() {
         if (device == 'desktop') {
           await _tap(tester, find.byKey(const ValueKey('masthead settings')));
         } else {
-          await _tap(tester, find.byType(DrawerButton));
+          await _tap(tester, find.byKey(const ValueKey('catalog menu')));
           final theme = find.widgetWithText(ListTile, strings.themeSettings);
           await tester.ensureVisible(theme);
           await _tap(tester, theme);

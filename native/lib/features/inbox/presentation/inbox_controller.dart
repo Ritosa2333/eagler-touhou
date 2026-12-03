@@ -48,6 +48,7 @@ class InboxController extends ChangeNotifier {
   }
 
   Future<void> load({bool more = false}) async {
+    if (session.identity == null) return;
     if (loading || (more && nextBefore == null)) return;
     loading = true;
     failed = false;

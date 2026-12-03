@@ -947,7 +947,9 @@ void main() {
       expect(library.hitTestable(), findsOneWidget);
       expect(_side(false).hitTestable(), findsOneWidget);
       await resize(780, 'book back to compact');
-      await _tap(tester, find.byType(DrawerButton));
+      await tester.tap(find.byKey(const ValueKey('catalog menu')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
       expect(find.byType(SiteDrawer).hitTestable(), findsOneWidget);
       await resize(781, 'menu to wide');
       expect(find.byType(SiteDrawer).hitTestable(), findsNothing);

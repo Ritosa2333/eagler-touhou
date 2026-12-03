@@ -159,25 +159,27 @@ void main() {
           isTrue,
         );
         final router = GoRouter.of(tester.element(find.byType(GameDetail)));
-        router.push('/announcements');
+        router.push('/messages');
         await tester.pumpAndSettle();
-        Finder message(String path) => find.byKey(ValueKey((path, 'sidebar')));
+        final tile = find.byKey(const ValueKey('announcement thread'));
+        final tileSemantics = tester.getSemantics(tile).getSemanticsData();
+        expect(tileSemantics.label, contains('系统公告'));
+        expect(tileSemantics.flagsCollection.isButton, isTrue);
+        await tester.tap(tile);
+        await tester.pumpAndSettle();
+        expect(
+          router.routerDelegate.currentConfiguration.last.matchedLocation,
+          '/announcements',
+        );
         expect(
           tester
-                  .getSemantics(message('/announcements'))
+                  .getSemantics(tile)
                   .getSemanticsData()
                   .flagsCollection
                   .isSelected ==
               Tristate.isTrue,
           isTrue,
         );
-        await tester.tap(message('/messages'));
-        await tester.pumpAndSettle();
-        final inbox = tester
-            .getSemantics(message('/messages'))
-            .getSemanticsData();
-        expect(inbox.label, contains('私信'));
-        expect(inbox.flagsCollection.isSelected == Tristate.isTrue, isTrue);
         expect(tester.takeException(), isNull);
       } finally {
         semantics.dispose();

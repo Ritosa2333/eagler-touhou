@@ -77,7 +77,7 @@ void main() {
         await tester.tap(
           desktop
               ? find.byKey(const ValueKey('masthead settings'))
-              : find.byType(DrawerButton),
+              : find.byKey(const ValueKey('catalog menu')),
         );
         await tester.pumpAndSettle();
         final entry = desktop

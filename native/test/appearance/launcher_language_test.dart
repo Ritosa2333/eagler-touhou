@@ -86,7 +86,7 @@ void main() {
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
 
-      await _tap(tester, find.byType(DrawerButton));
+      await _tap(tester, find.byKey(const ValueKey('catalog menu')));
       final drawer = find.byType(SiteDrawer);
       await _tap(
         tester,

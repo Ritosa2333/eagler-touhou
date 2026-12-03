@@ -239,10 +239,6 @@ void main() {
       await tester.pumpAndSettle();
       await save(tester, boundary, output, '$name-library');
       if (name == 'desktop') {
-        await tester.tap(find.byTooltip('系统公告'));
-        await tester.pumpAndSettle();
-        expect(find.text('最新公告'), findsOneWidget);
-        await save(tester, boundary, output, '$name-announcement-preview');
         await tester.tap(find.byTooltip('私信'));
         await tester.pumpAndSettle();
         expect(find.text('打开私信收件箱'), findsOneWidget);
@@ -478,20 +474,21 @@ void main() {
       }
       router.go('/');
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('系统公告'));
+      await tester.tap(find.byTooltip('私信'));
       await tester.pumpAndSettle();
       if (name == 'desktop') {
         await tester.tap(find.text('查看全部'));
         await tester.pumpAndSettle();
       }
       expect(find.text('消息中心'), findsOneWidget);
+      expect(find.text('登录后查看私信'), findsOneWidget);
       expect(find.text('发布公告'), findsNothing);
       expect(tester.takeException(), isNull);
-      await save(tester, boundary, output, '$name-announcements-guest');
-      await tester.tap(find.text('私信'));
-      await tester.pumpAndSettle();
-      expect(find.text('登录后查看私信'), findsOneWidget);
       await save(tester, boundary, output, '$name-messages-guest');
+      await tester.tap(find.text('系统公告'));
+      await tester.pumpAndSettle();
+      expect(find.text('发布公告'), findsNothing);
+      await save(tester, boundary, output, '$name-announcements-guest');
 
       final fixture = (await tester.runAsync(
         () => File('tools/recent-library-fixture.json').readAsString(),

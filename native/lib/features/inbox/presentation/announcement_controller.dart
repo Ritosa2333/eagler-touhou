@@ -5,7 +5,7 @@ import 'package:touhouonline/features/account/data/account_api.dart';
 import 'package:touhouonline/features/account/presentation/account_session.dart';
 import 'package:touhouonline/features/inbox/presentation/message_highlights.dart';
 
-/// Owns announcement paging and publishing requests of the announcement tab.
+/// Owns announcement paging and publishing requests.
 class AnnouncementController extends ChangeNotifier {
   AnnouncementController(this.highlights, {this.onLoaded});
 

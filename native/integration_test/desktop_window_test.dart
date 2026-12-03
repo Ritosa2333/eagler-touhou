@@ -222,7 +222,7 @@ void main() {
           );
         }
       }
-      final drawerButton = find.byType(DrawerButton);
+      final drawerButton = find.byKey(const ValueKey('catalog menu'));
       expect(drawerButton, findsOneWidget);
       await tester.tap(drawerButton);
       await tester.pumpAndSettle();

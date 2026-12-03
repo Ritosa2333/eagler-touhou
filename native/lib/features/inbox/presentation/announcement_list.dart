@@ -31,23 +31,15 @@ class _AnnouncementListState extends State<AnnouncementList>
     widget.highlights,
     onLoaded: _markVisible,
   );
-  TabController? _tabs;
 
   void _markVisible() {
-    final tabs = _tabs;
-    if (tabs != null && tabs.index == 0 && !tabs.indexIsChanging) {
-      widget.highlights.markAnnouncementsSeen(_controller.items);
-    }
+    if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
+    widget.highlights.markAnnouncementsSeen(_controller.items);
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final tabs = DefaultTabController.of(context);
-    if (_tabs == tabs) return;
-    _tabs?.removeListener(_markVisible);
-    _tabs = tabs;
-    tabs.addListener(_markVisible);
     _markVisible();
   }
 
@@ -65,7 +57,6 @@ class _AnnouncementListState extends State<AnnouncementList>
 
   @override
   void dispose() {
-    _tabs?.removeListener(_markVisible);
     _controller.dispose();
     draft.dispose();
     super.dispose();

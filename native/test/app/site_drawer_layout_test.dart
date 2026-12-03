@@ -112,7 +112,7 @@ void main() {
             final search = find.byType(SearchBar);
             await tester.enterText(search, 'th06');
             await tester.testTextInput.receiveAction(TextInputAction.done);
-            await tester.tap(find.byType(DrawerButton));
+            await tester.tap(find.byKey(const ValueKey('catalog menu')));
             await tester.pumpAndSettle();
             final drawer = find.byType(SiteDrawer);
             final box = tester.getRect(
@@ -203,7 +203,7 @@ void main() {
               );
               expect(router.state.uri.path, '/');
               expect(tester.widget<SearchBar>(search).controller!.text, 'th06');
-              await tester.tap(find.byType(DrawerButton));
+              await tester.tap(find.byKey(const ValueKey('catalog menu')));
               await tester.pumpAndSettle();
             } else {
               await tester.binding.handlePopRoute();

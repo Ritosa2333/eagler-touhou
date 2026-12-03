@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -297,14 +296,14 @@ void main() {
   }
 
   testWidgets(
-    'Desktop announcement opens a six-line preview and records only that entry',
+    'Announcement unread lights the message button until the feed is opened',
     (tester) async {
       final api = _MessagesApi();
       final router = await _open(tester, const Size(1440, 734), api);
-      final trigger = find.byTooltip('系统公告');
-      final announcement = find.text(_MessagesApi.longAnnouncement);
+      final trigger = find.byTooltip('私信');
+      expect(find.byTooltip('系统公告'), findsNothing);
       expect(
-        (tester.widget<Badge>(_badge('/announcements')).label as Text).data,
+        (tester.widget<Badge>(_badge('/messages')).label as Text).data,
         '2',
       );
 
@@ -313,57 +312,64 @@ void main() {
         router.routerDelegate.currentConfiguration.last.matchedLocation,
         '/',
       );
-      final panelRect = tester.getRect(_panel('/announcements'));
-      final anchorRect = tester.getRect(trigger);
-      expect(panelRect.width, 392);
-      expect(panelRect.height, lessThan(320));
-      expect(panelRect.right, closeTo(anchorRect.right, 1));
-      expect(panelRect.top, closeTo(anchorRect.bottom + 7, 1));
-      expect(tester.widget<Text>(announcement).maxLines, 6);
-      expect(find.text(_MessagesApi.earlierAnnouncement), findsNothing);
-      expect(
-        (tester.widget<Badge>(_badge('/announcements')).label as Text).data,
-        '1',
-      );
-
-      await _tap(tester, find.text('展开'));
-      expect(tester.widget<Text>(announcement).maxLines, isNull);
-      expect(
-        tester.getSize(_panel('/announcements')).height,
-        greaterThan(panelRect.height),
-      );
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
-      expect(_panel('/announcements'), findsNothing);
-      expect(
-        router.routerDelegate.currentConfiguration.last.matchedLocation,
-        '/',
-      );
-
-      await _tap(tester, trigger);
       await _tap(tester, find.text('查看全部'));
-      expect(_panel('/announcements'), findsNothing);
+      final contacts = find.byKey(const ValueKey('message center contacts'));
+      final tile = find.descendant(
+        of: contacts,
+        matching: find.byKey(const ValueKey('announcement thread')),
+      );
+      final signIn = find.descendant(
+        of: contacts,
+        matching: find.text('登录后查看私信'),
+      );
+      expect(tile, findsOneWidget);
+      expect(signIn, findsOneWidget);
+      expect(
+        tester.getRect(signIn).top,
+        greaterThan(tester.getRect(tile).bottom),
+      );
+      expect(
+        (tester
+                    .widget<Badge>(
+                      find.descendant(
+                        of: tile,
+                        matching: find.byKey(
+                          const ValueKey('announcement unread'),
+                        ),
+                      ),
+                    )
+                    .label
+                as Text)
+            .data,
+        '2',
+      );
+
+      await _tap(tester, tile);
+      final announcement = find.text(_MessagesApi.longAnnouncement);
       expect(tester.widget<Text>(announcement).maxLines, 10);
       expect(find.text(_MessagesApi.earlierAnnouncement), findsOneWidget);
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
+      await _tap(tester, find.text('展开'));
+      expect(tester.widget<Text>(announcement).maxLines, isNull);
+      expect(tester.widget<Badge>(_badge('/messages')).isLabelVisible, isFalse);
+      expect(api.summaryRequests, 0);
+
+      final back = MaterialLocalizations.of(tester.element(contacts))
+          .backButtonTooltip;
+      await _tap(tester, find.byTooltip(back));
+      expect(
+        router.routerDelegate.currentConfiguration.last.matchedLocation,
+        '/messages',
+      );
+      await _tap(tester, find.byTooltip(back));
       expect(
         router.routerDelegate.currentConfiguration.last.matchedLocation,
         '/',
       );
-      expect(
-        tester.widget<Badge>(_badge('/announcements')).isLabelVisible,
-        isFalse,
-      );
-      expect(api.summaryRequests, 0);
 
       await tester.pumpWidget(const SizedBox());
       await tester.pumpWidget(fixtures.fixture(accountApi: _MessagesApi()));
       await tester.pumpAndSettle();
-      expect(
-        tester.widget<Badge>(_badge('/announcements')).isLabelVisible,
-        isFalse,
-      );
+      expect(tester.widget<Badge>(_badge('/messages')).isLabelVisible, isFalse);
     },
   );
 
@@ -380,15 +386,13 @@ void main() {
         '/',
       );
       expect(api.summaryRequests, 0);
-      await _tap(tester, find.byTooltip('系统公告'));
+      await _tap(tester, find.byTooltip('私信'));
       expect(_panel('/messages'), findsNothing);
-      expect(_panel('/announcements'), findsOneWidget);
-      await _tap(tester, find.byTooltip('系统公告'));
 
       await fixtures.signInFixture(tester);
       expect(
         (tester.widget<Badge>(_badge('/messages')).label as Text).data,
-        '1',
+        '3',
       );
 
       await _tap(tester, find.byTooltip('私信'));
@@ -407,7 +411,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(tester.widget<Badge>(_badge('/messages')).isLabelVisible, isFalse);
+      expect(
+        (tester.widget<Badge>(_badge('/messages')).label as Text).data,
+        '2',
+      );
       await _tap(tester, find.byTooltip('私信'));
       expect(find.text('0 条未读'), findsOneWidget);
     },
@@ -530,16 +537,24 @@ void main() {
     final originalList = tester.element(threads);
     final originalBounds = tester.getRect(pane);
     expect(tester.getSize(threads).width, 250);
-    expect(tester.getRect(mailbox).left, 465);
-    expect(tester.getRect(mailbox).top, 115);
+    expect(tester.getRect(mailbox).left, 205);
+    expect(tester.getRect(mailbox).top, 102);
     expect(find.text('选择一条会话'), findsOneWidget);
     if (capture != null) {
       await save(tester, boundary, Directory(capture), 'desktop-inbox-member');
     }
 
+    final announcement = find.descendant(
+      of: threads,
+      matching: find.byKey(const ValueKey('announcement thread')),
+    );
     final first = find.descendant(
       of: threads,
       matching: find.byKey(const ValueKey('peer')),
+    );
+    expect(
+      tester.getRect(announcement).bottom,
+      lessThan(tester.getRect(first).top),
     );
     final second = find.descendant(
       of: threads,
@@ -585,7 +600,7 @@ void main() {
 
     tester.view.physicalSize = const Size(781, 640);
     await tester.pumpAndSettle();
-    expect(tester.getSize(threads).width, 164);
+    expect(tester.getSize(threads).width, closeTo(249.22, .5));
     expect(tester.getSize(pane).width, greaterThan(290));
     expect(tester.takeException(), isNull);
     if (capture != null) {
@@ -615,109 +630,113 @@ void main() {
     );
   });
 
-  testWidgets(
-    'Desktop center keeps its columns and replaces the selected section',
-    (tester) async {
-      final router = await _open(tester, const Size(1440, 734), _MessagesApi());
-      await _tap(tester, find.byTooltip('系统公告'));
-      await _tap(tester, find.text('查看全部'));
+  testWidgets('Desktop center pins announcements above the sign-in prompt', (
+    tester,
+  ) async {
+    final router = await _open(tester, const Size(1440, 734), _MessagesApi());
+    await _tap(tester, find.byTooltip('私信'));
+    await _tap(tester, find.text('查看全部'));
 
-      final body = find.byKey(const ValueKey('message center body'));
-      final pane = find.byKey(const ValueKey('message center content'));
-      final header = find.byKey(const ValueKey('masthead navigation'));
-      final inbox = find.byKey(const ValueKey(('/messages', 'sidebar')));
-      final announcements = find.byKey(
-        const ValueKey(('/announcements', 'sidebar')),
-      );
-      final bodyRect = tester.getRect(body);
-      final paneRect = tester.getRect(pane);
-      expect(bodyRect.topLeft, const Offset(205, 102));
-      expect(bodyRect.width, 1030);
-      expect(paneRect.left, 465);
-      expect(tester.getSize(announcements), const Size(191, 42));
-      expect(
-        tester.getRect(inbox).top - tester.getRect(announcements).bottom,
-        4,
-      );
-      expect(tester.getCenter(header).dx, 720);
-      expect(
-        find.byKey(const ValueKey('announcement timeline divider')),
-        findsNWidgets(2),
-      );
+    final mailbox = find.byKey(const ValueKey('desktop mailbox'));
+    final contacts = find.byKey(const ValueKey('message center contacts'));
+    final header = find.byKey(const ValueKey('masthead navigation'));
+    final tile = find.descendant(
+      of: contacts,
+      matching: find.byKey(const ValueKey('announcement thread')),
+    );
+    final signIn = find.descendant(
+      of: contacts,
+      matching: find.text('登录后查看私信'),
+    );
+    final mailboxRect = tester.getRect(mailbox);
+    expect(mailboxRect.topLeft, const Offset(205, 102));
+    expect(mailboxRect.width, 1030);
+    expect(tester.getSize(contacts).width, 250);
+    expect(
+      tester.getRect(signIn).top,
+      greaterThan(tester.getRect(tile).bottom),
+    );
+    expect(tester.getCenter(header).dx, 720);
+    expect(find.byType(TabBar), findsNothing);
 
-      await _tap(tester, inbox);
-      expect(
-        router.routerDelegate.currentConfiguration.last.matchedLocation,
-        '/messages',
-      );
-      expect(find.text('登录后查看私信'), findsOneWidget);
-      expect(tester.getRect(body), bodyRect);
-      expect(tester.getRect(pane), paneRect);
+    await _tap(tester, tile);
+    expect(
+      router.routerDelegate.currentConfiguration.last.matchedLocation,
+      '/announcements',
+    );
+    expect(
+      find.byKey(const ValueKey('announcement timeline divider')),
+      findsNWidgets(2),
+    );
+    expect(tester.getRect(mailbox), mailboxRect);
+    expect(signIn, findsOneWidget);
 
-      final mastheadInbox = find.descendant(
-        of: find.byKey(const ValueKey('masthead account')),
-        matching: find.byTooltip('私信'),
-      );
-      await _tap(tester, mastheadInbox);
-      await _tap(tester, find.text('查看全部'));
-      expect(_panel('/messages'), findsNothing);
-      tester.view.physicalSize = const Size(781, 640);
-      await tester.pumpAndSettle();
-      expect(tester.getRect(body).left, 24);
-      expect(tester.getRect(pane).left, 284);
+    tester.view.physicalSize = const Size(781, 640);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(mailbox).left, 24);
+    expect(
+      tester.getRect(signIn).top,
+      greaterThan(tester.getRect(tile).bottom),
+    );
 
-      await _tap(tester, announcements);
-      expect(
-        router.routerDelegate.currentConfiguration.last.matchedLocation,
-        '/announcements',
-      );
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      expect(
-        router.routerDelegate.currentConfiguration.last.matchedLocation,
-        '/',
-      );
-      expect(body, findsNothing);
-      expect(find.byType(LibraryPage), findsOneWidget);
+    final back = MaterialLocalizations.of(tester.element(mailbox))
+        .backButtonTooltip;
+    await _tap(tester, find.byTooltip(back));
+    expect(
+      router.routerDelegate.currentConfiguration.last.matchedLocation,
+      '/messages',
+    );
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(LibraryPage), findsOneWidget);
 
-      router.go('/messages');
-      await tester.pumpAndSettle();
-      await _tap(tester, announcements);
-      expect(
-        router.routerDelegate.currentConfiguration.last.matchedLocation,
-        '/announcements',
-      );
-      expect(router.canPop(), isFalse);
-      final context = tester.element(body);
-      final backLabel = MaterialLocalizations.of(context).backButtonTooltip;
-      await _tap(tester, find.byTooltip(backLabel));
-      expect(find.byType(LibraryPage), findsOneWidget);
-    },
-  );
+    router.go('/messages');
+    await tester.pumpAndSettle();
+    await _tap(tester, tile);
+    expect(
+      router.routerDelegate.currentConfiguration.last.matchedLocation,
+      '/announcements',
+    );
+    expect(router.canPop(), isFalse);
+    await _tap(tester, find.byTooltip(back));
+    expect(
+      router.routerDelegate.currentConfiguration.last.matchedLocation,
+      '/messages',
+    );
+  });
 
   testWidgets(
-    'Failed desktop headline can retry and mobile opens the full page directly',
+    'Failed announcement feed can retry and mobile opens the page directly',
     (tester) async {
       final api = _MessagesApi()..failFeed = true;
       final router = await _open(tester, const Size(781, 640), api);
-      await _tap(tester, find.byTooltip('系统公告'));
+      await _tap(tester, find.byTooltip('私信'));
+      await _tap(tester, find.text('查看全部'));
+      await _tap(tester, find.byKey(const ValueKey('announcement thread')));
       expect(find.text('加载失败，重试'), findsOneWidget);
       api.failFeed = false;
       await _tap(tester, find.text('加载失败，重试'));
       expect(find.text(_MessagesApi.longAnnouncement), findsOneWidget);
-      await tester.tapAt(const Offset(3, 100));
-      await tester.pumpAndSettle();
-      expect(_panel('/announcements'), findsNothing);
 
       tester.view.physicalSize = const Size(390, 844);
       await tester.pumpAndSettle();
-      await _tap(tester, find.byTooltip('系统公告'));
-      expect(_panel('/announcements'), findsNothing);
+      expect(_panel('/messages'), findsNothing);
       expect(
         router.routerDelegate.currentConfiguration.last.matchedLocation,
         '/announcements',
       );
+      expect(find.text('系统公告'), findsWidgets);
+
+      router.go('/');
+      await tester.pumpAndSettle();
+      await _tap(tester, find.byTooltip('私信'));
+      expect(_panel('/messages'), findsNothing);
+      expect(
+        router.routerDelegate.currentConfiguration.last.matchedLocation,
+        '/messages',
+      );
       expect(find.text('消息中心'), findsOneWidget);
+      expect(find.text('登录后查看私信'), findsOneWidget);
     },
   );
 }
