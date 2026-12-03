@@ -159,14 +159,14 @@
 
 | 编号 | 检查项 | normal | 记录 |
 | --- | --- | --- | --- |
-| VERIFY-01 | [全部内置 Demo 对照](../../docs/adaptation/validation.md#verify-01) | 待核对 | quick 集合是 `thSSS_01`。 |
+| VERIFY-01 | [全部内置 Demo 对照](../../docs/adaptation/validation.md#verify-01) | 不适用 | 本作没有内置 Demo 回放。 |
 | VERIFY-02 | [长 Replay 样本](../../docs/adaptation/validation.md#verify-02) | 已验证 | `thSSS_19` 全长 35,013 帧。坐标、方向、发射角与零售逐位一致，浏览器与零售同帧结束。 |
-| VERIFY-03 | [原版基准与内容哈希](../../docs/adaptation/validation.md#verify-03) | 待核对 | 核对基准所用 Replay、EXE、资源及 trace 的哈希。 |
-| VERIFY-04 | [读取固定基准](../../docs/adaptation/validation.md#verify-04) | 待核对 | 以普通 candidate 检查运行一次，再核对基准文件。 |
-| VERIFY-05 | [单独维护原版基准](../../docs/adaptation/validation.md#verify-05) | 待核对 | 在单独的基准维护流程从原版重新采集。 |
-| VERIFY-06 | [逐逻辑帧比较](../../docs/adaptation/validation.md#verify-06) | 待核对 | `thSSS_19` 的 35,013 帧逐位对齐。本项另要求注入一处已知差异并核对报告。 |
-| VERIFY-07 | [诊断构建与正常构建](../../docs/adaptation/validation.md#verify-07) | 待核对 | 比较正常构建与诊断构建的编译选项和观察接口。 |
-| VERIFY-08 | [本作状态映射与结束条件](../../docs/adaptation/validation.md#verify-08) | 待核对 | 起点为 Splash fadeout 后的起始页。 |
+| VERIFY-03 | [原版基准与内容哈希](../../docs/adaptation/validation.md#verify-03) | 已验证 | `thSSS_19` 回放 `a13c45a77bf7bdc159556b04e956e99fdd7a0bac6d87c3141bc83acd0912a436`、`THSSS.exe` `a418cdf9cc20f78ca7907615fd631b2ffd59a7a97b40ae6af40eea62eaeaa580`、资源 `b0c404ade9501ecc7c21ec5d0f90869a14277e7fc3350647569941eec61fc233` 与零售轨迹头一致。轨迹 `28522824048b8530c0bcf003ebd01bf43e6b06a555b6a42dec9bff8b65232126`。 |
+| VERIFY-04 | [读取固定基准](../../docs/adaptation/validation.md#verify-04) | 已验证 | long 套件检查前后，回放、`THSSS.exe` 与原版轨迹哈希保持原值。 |
+| VERIFY-05 | [单独维护原版基准](../../docs/adaptation/validation.md#verify-05) | 待核对 | 通关交接（`GameSetMenu`、`FinalReplaySaveMenu`、`GameOverMenu`）现在写 `complete`。已有的 35,013 帧捕获是在这之前采集的，金标仍未写入。 |
+| VERIFY-06 | [逐逻辑帧比较](../../docs/adaptation/validation.md#verify-06) | 已验证 | 注入测试把差异归到 `player`。实体 `id` 现为列表序号。已有捕获的第一处摘要差异是当时的进程对象哈希；去掉该哈希和墙钟后，35,013 帧的状态字段一致。 |
+| VERIFY-07 | [诊断构建与正常构建](../../docs/adaptation/validation.md#verify-07) | 已验证 | Release 普通构建定义为 `TRACE;BROWSER;RELEASE`，程序集没有 `THSSS.Observe`。诊断构建追加 `THSSS_DIAGNOSTIC`，并生成完整类型元数据；程序集含 `Observe`、`RngTape`、`VerifySnapshot`。普通构建仍走自己的回放开档。 |
+| VERIFY-08 | [本作状态映射与结束条件](../../docs/adaptation/validation.md#verify-08) | 已验证 | 首个对照帧是 StEx 逻辑帧 0。类别与 `tools/replay-verifier/state-schema.json` 一致，Splash 不进轨迹。结束条件是进入 GameOverMenu 之前。 |
 
 <!-- manual-verification -->
 
@@ -224,6 +224,8 @@ TOUCH-02／10／12（2026-11-24 手动）：`touch-unlimited` 远距跟随请求
 
 BUILD：`node tools/workspace.mjs select thsss --variant=normal` 列出 launcher、common、tools、docs、ports/thsss。本机 .NET SDK 10.0.404、wasm-tools 10.0.115、Bun 1.4.4。`dotnet publish THSSS.Browser/THSSS.Browser.csproj -c Release -p:StageGameAssets=false` 退出码 0，`THSSS.Browser.wasm` sha256 `4e719e4cdbf9c07162c31aa82e6e7ad0365129470e2ca4ef12fcf8997fa5f6c3`。帧步进拆出后重新 `npm run stage:eagler`，`shell.mjs` 171717 字节，wasm 哈希未变，`runtime-files.json` 与 5 个运行文件一致。`node tools/ports/check.mjs --game=thsss --variant=normal` 为 10/10。
 
-2026-12-02，Windows，诊断 wasm 对零售 `THSSS.verify.exe`。长回放 `thSSS_19` 全长 35,013 帧：坐标、方向、发射角逐位一致，浏览器与零售同帧结束。VERIFY-02 记为已验证。脚本事件中心按 `Single` 的 7 位通用格式读写，补丁 `017-event-region-digits`。`013`／`014` 仍停用，说明见 [float-verify-patches.md](docs/float-verify-patches.md)。工具入口见 `tools/replay-verifier/`。
+2026-12-02，Windows，诊断 wasm 对零售 `THSSS.verify.exe`。长回放 `thSSS_19` 全长 35,013 帧：坐标、方向、发射角逐位一致，浏览器与零售同帧结束。VERIFY-02 记为已验证。VERIFY-01 不适用：本作没有内置 Demo 回放。脚本事件中心按 `Single` 的 7 位通用格式读写，补丁 `017-event-region-digits`。`013`／`014` 仍停用，说明见 [float-verify-patches.md](docs/float-verify-patches.md)。工具入口见 `tools/replay-verifier/`。
+
+同日续，Windows，构建模式 `normal` 与 `-p:ThsssDiagnostic=true`。VERIFY-03、04、06、07、08 记为已验证。来源哈希与零售轨迹头一致；long 检查没有改写回放、exe 和原版轨迹。注入差异指向 `player`。35,013 帧在去掉对象标识和墙钟后状态一致，套件第一处摘要差异是第 61 帧的对象标识。普通程序集没有观察器，诊断程序集有。对照从 StEx 第 0 帧开始。VERIFY-05 仍待核对：金标接受要求轨迹 `complete` 为 true，这次结局没有进入 GameOverMenu。
 
 2026-11-29，构建模式 `normal`。手工实跑将下列「已实现」升为「已验证」：RUNTIME-01／03、PACKAGE-01..03、INPUT-05、DISPLAY-01..03。RUNTIME 全项、DISPLAY 全项现均为已验证；PACKAGE 仍剩 04／06 为已实现。

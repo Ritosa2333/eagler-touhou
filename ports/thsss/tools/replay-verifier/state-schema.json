@@ -2,7 +2,7 @@
   "schema": "thsss/authoritative-state/v1",
   "align": "post-mainmenu-replay",
   "startCondition": "First OnReplay stage UpdateData after Splash fadeout has reached MainMenu. Splash and NowLoading frames are not compared.",
-  "endCondition": "Last OnReplay stage frame before GameOverMenu. The game-over menu itself is not a required tick.",
+  "endCondition": "Last OnReplay stage frame before the stage hands off. A handoff is a next state other than another replay stage, MusicLoading, or PauseMenu, including GameOverMenu, GameSetMenu, and FinalReplaySaveMenu. The menu or ending itself is not a required tick.",
   "samplePoint": "After PresentState.UpdateData returns, PresentInterval=1. Render, Present and audio callbacks are not required fields. RealTimeTotal is the wall clock and stays in the raw trace.",
   "diagnosticFields": ["clocks.realTimeTotal"],
   "requiredCategories": ["clocks", "input", "rng", "player", "economy", "boss", "entities"],
