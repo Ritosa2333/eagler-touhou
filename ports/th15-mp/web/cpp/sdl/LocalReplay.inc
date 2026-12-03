@@ -24,10 +24,14 @@ EMSCRIPTEN_KEEPALIVE int eagler_replay_open(const char* path,unsigned stage){
 #if TH15_MULTIPLAYER
     return 0;
 #else
-    using namespace th15::sdl;if(!app||stage<1||stage>7)return 0;size_t size=0;auto* data=static_cast<th15::u8*>(SDL_LoadFile(path,&size));if(!data)return 0;
-    th15::Replay r;const bool valid=r.open(data,unsigned(size));SDL_free(data);if(!valid||!r.stage(stage))return 0;const auto* h=r.decoded().data();th15::ReplayStartRequest request;
+    using namespace th15::sdl;if(!app||stage>7)return 0;size_t size=0;auto* data=static_cast<th15::u8*>(SDL_LoadFile(path,&size));if(!data)return 0;
+    std::unique_ptr<th15::u8,decltype(&SDL_free)> owner(data,SDL_free);
+    if(size>64*1024*1024)return 0;
+    th15::Replay r;if(!r.open(data,unsigned(size)))return 0;
+    if(!stage)for(unsigned n=1;n<=7;++n)if(r.stage(n)){stage=n;break;}
+    if(!r.stage(stage))return 0;const auto* h=r.decoded().data();th15::ReplayStartRequest request;
     request.filename=path;request.stage=stage;request.character=local_word(h+0x8c);request.subcharacter=local_word(h+0x90);request.difficulty=r.difficulty();request.spell=th15::i32(local_word(h+0xa0));request.spell_practice=(r.mode_flags()&2)!=0;
-    if(!app->start_replay(request))return 0;for(unsigned n=0;n<8;n++)local_lengths[n]=r.stage(n)?r.stage(n)->frames:0;local_start=stage;local_target=0;local_started=false;return 1;
+    if(!app->start_replay_data(request,std::vector<th15::u8>(data,data+size)))return 0;for(unsigned n=0;n<8;n++)local_lengths[n]=r.stage(n)?r.stage(n)->frames:0;local_start=stage;local_target=0;local_started=false;return 1;
 #endif
 }
 EMSCRIPTEN_KEEPALIVE const unsigned* eagler_replay_state(){

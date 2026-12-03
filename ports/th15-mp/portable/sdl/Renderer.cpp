@@ -31,6 +31,10 @@ static bool touhou_clip_control() { return eagler::presentation::UseZeroToOneCli
 namespace touhou::sdl {
 namespace {
 Renderer* active=nullptr;
+#if TH15_DEVELOPMENT_HARNESS
+bool testCaptureCopies=false;
+unsigned testGpuFlags=0;
+#endif
 // One SDL GL context is active per Wasm module. Cache only states owned here;
 // clear() also updates the write masks so a later draw restores them correctly.
 struct DrawStateCache {
@@ -146,6 +150,19 @@ void Renderer::changed(u32 id,u32 previous,const std::array<u32,4>& region){
 }
 Renderer::GPU& Renderer::surface(u32 h){
  auto s=resolve(owner,h);if(!s.handle||!s.width||!s.height){std::fprintf(stderr,"SDL invalid surface %u\n",h);std::abort();}auto& g=surfaces[h];if(!g.texture){glGenTextures(1,&g.texture);glGenFramebuffers(1,&g.framebuffer);bind_texture(g.texture);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);bind_framebuffer(GL_FRAMEBUFFER,g.framebuffer);glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,g.texture,0);}
+ if(s.format==PixelFormat::Bgra8&&!s.data&&!s.size){
+  if(g.version==~0u){
+   bind_texture(g.texture);
+   glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,s.width*s.renderScale,s.height*s.renderScale,0,GL_RGBA,GL_UNSIGNED_BYTE,nullptr);
+   bind_framebuffer(GL_FRAMEBUFFER,g.framebuffer);
+   glDisable(GL_SCISSOR_TEST);glColorMask(true,true,true,true);drawState.pipeline.colorMask=15;
+   // Match the zeroed BGRA backing that GLES previously received.
+   const GLfloat transparent[4]{};
+   glClearBufferfv(GL_COLOR,0,transparent);
+   g.version=s.version;
+  }
+  return g;
+ }
  // Merge every known CPU edit since the last upload. Unknown edits retain
  // the full-image path so overlapping writes cannot be lost.
  const auto& r=g.dirty;
@@ -199,7 +216,51 @@ void Renderer::draw(Topology primitive,u32 count,const void* data,u32 stride,con
 }
 void Renderer::flush(){if(!batching)return;batching=false;if(instancing)issue(batchState,Topology::Strip,2,quad.data(),quad.size(),nullptr,IndexType::UInt16,worlds.size()>instanceStride?worlds.data():nullptr,worlds.size()>instanceStride?worlds.size():0);else issue(batchState,batchTopology,batchCount,batchBytes.data(),batchBytes.size(),nullptr,IndexType::UInt16,nullptr,0);batchBytes.clear();worlds.clear();batchCount=0;instancing=false;}
 void Renderer::discard(){batching=instancing=false;batchBytes.clear();worlds.clear();batchCount=0;}
+#if TH15_DEVELOPMENT_HARNESS
+bool Renderer::copy_capture(const State& d,Topology primitive,u32 count,const void* data,u32 size){
+#if TH15_DEVELOPMENT_HARNESS
+ if(!testCaptureCopies)return false;
+#endif
+ // Only an exact, unmodulated ONE/ZERO screen copy can bypass rasterization.
+ // Keep authored feedback, fades, masks, transformed/scaled captures and depth
+ // comparisons on the normal path. PresentationFrame records the original draw,
+ // so repeated presentations use this same transfer rather than omit a copy.
+ const auto& p=d.pipeline;
+ if(primitive!=Topology::Triangles||count!=2||size!=6*28||d.stride!=28||d.layout!=attributes(VertexLayout::ScreenColorUv)||!d.texture||d.texture==d.target||p.blend||p.alphaTest||p.fog||p.depthWrite||(p.depthTest&&p.depthCompare!=Compare::Always)||p.cull!=Cull::None||p.colorMask!=15||p.textureTransform||p.separateAlphaBlend)return false;
+ const Combiner multiply{ColorOperation::Multiply,{ArgumentSource::Texture},{ArgumentSource::Diffuse}};
+ if(!(p.color==multiply)||!(p.alpha==multiply))return false;
+ struct Vertex{float x,y,z,w;u32 color;float u,v;};
+ Vertex v[6];std::memcpy(v,data,sizeof v);
+ constexpr unsigned corners[]{0,1,2,1,2,5};
+ for(unsigned i=0;i<6;++i){const auto& a=v[i];const auto& b=v[corners[i]];
+  if(a.z!=0||a.w!=1||a.color!=0xffffffff||a.x!=b.x||a.y!=b.y||a.u!=b.u||a.v!=b.v)return false;
+ }
+ if(v[0].x!=v[2].x||v[1].x!=v[5].x||v[0].y!=v[1].y||v[2].y!=v[5].y||v[0].u!=v[2].u||v[1].u!=v[5].u||v[0].v!=v[1].v||v[2].v!=v[5].v)return false;
+ const auto source=resolve(owner,d.texture),destination=resolve(owner,d.target);
+ if(source.renderScale!=destination.renderScale||source.format!=destination.format)return false;
+ const float coordinates[]{v[0].x+.5f,v[0].y+.5f,v[5].x+.5f,v[5].y+.5f,v[0].u*source.width,v[0].v*source.height,v[5].u*source.width,v[5].v*source.height};
+ i32 box[8];for(unsigned i=0;i<8;++i){if(!std::isfinite(coordinates[i])||coordinates[i]<0||coordinates[i]>16384||coordinates[i]!=std::floor(coordinates[i]))return false;box[i]=i32(coordinates[i]);}
+ if(box[2]<=box[0]||box[3]<=box[1]||box[2]-box[0]!=box[6]-box[4]||box[3]-box[1]!=box[7]-box[5])return false;
+ if(box[2]>i32(destination.width)||box[3]>i32(destination.height)||box[6]>i32(source.width)||box[7]>i32(source.height))return false;
+ // glBlitFramebuffer ignores viewport; retain the original rasterizer clipping.
+ if(box[0]<i32(d.viewport.x)||box[1]<i32(d.viewport.y)||box[2]>i32(d.viewport.x+d.viewport.width)||box[3]>i32(d.viewport.y+d.viewport.height))return false;
+ auto& a=surface(d.texture);auto& b=target(d.target,d.depth);
+ bind_framebuffer(GL_READ_FRAMEBUFFER,a.framebuffer);bind_framebuffer(GL_DRAW_FRAMEBUFFER,b.framebuffer);glDisable(GL_SCISSOR_TEST);
+ const i32 scale=i32(source.renderScale);
+ glBlitFramebuffer(box[4]*scale,box[5]*scale,box[6]*scale,box[7]*scale,box[0]*scale,box[1]*scale,box[2]*scale,box[3]*scale,GL_COLOR_BUFFER_BIT,GL_NEAREST);
+ // This is a GPU-only write, not a CPU texture revision (unlike copy_surface).
+ b.rendered=true;++stats.captureCopies;
+#if TH15_DEVELOPMENT_HARNESS
+ if(testGpuFlags&1)glFlush();
+#endif
+ return true;
+}
+#endif
 void Renderer::issue(const State& d,Topology primitive,u32 count,const void* data,u32 size,const void* index,IndexType indexFormat,const void* instance,u32 instanceSize){
+#if TH15_DEVELOPMENT_HARNESS
+ if(testGpuFlags&2)drawState=DrawStateCache{};
+ if(!index&&!instance&&copy_capture(d,primitive,count,data,size))return;
+#endif
  stats.batches++;const auto& p=d.pipeline;auto& cached=drawState.pipeline;const bool all=!drawState.valid;
  if(all||cached.dither!=p.dither)p.dither?glEnable(GL_DITHER):glDisable(GL_DITHER);
  GPU* texture=d.texture?&surface(d.texture):nullptr;auto& g=target(d.target,d.depth);const auto& v=d.viewport;
@@ -211,7 +272,8 @@ void Renderer::issue(const State& d,Topology primitive,u32 count,const void* dat
  auto arg=[](Argument a){return int(u32(a.source)|(a.complement?16u:0u)|(a.alphaOnly?32u:0u));};
  integer(15,u32(p.color.operation));integer(16,arg(p.color.first));integer(17,arg(p.color.second));integer(18,u32(p.alpha.operation));integer(19,arg(p.alpha.first));integer(20,arg(p.alpha.second));integer(21,p.alphaTest);float alpha=float(p.alphaReference)/255;uniform(22,1,&alpha);integer(23,u32(p.alphaCompare));integer(24,version==10&&p.depthTest&&d.depth&&resolve(owner,d.depth).format==PixelFormat::Depth16);
  if(texture){
-  glActiveTexture(GL_TEXTURE0);bind_texture(texture->texture);
+  // Unit 0 stays active between draws. Resampling restores it after using unit 1.
+  bind_texture(texture->texture);
   constexpr GLint address[]{GL_REPEAT,GL_MIRRORED_REPEAT,GL_CLAMP_TO_EDGE};GLint sampler[]{address[u32(p.addressU)],address[u32(p.addressV)],p.minFilter==Filter::Nearest?GL_NEAREST:GL_LINEAR,p.magFilter==Filter::Nearest?GL_NEAREST:GL_LINEAR};
   constexpr GLenum names[]{GL_TEXTURE_WRAP_S,GL_TEXTURE_WRAP_T,GL_TEXTURE_MIN_FILTER,GL_TEXTURE_MAG_FILTER};
   for(int i=0;i<4;i++)if(texture->sampler[i]!=sampler[i]){glTexParameteri(GL_TEXTURE_2D,names[i],sampler[i]);texture->sampler[i]=sampler[i];}
@@ -280,7 +342,7 @@ bool Renderer::resample(u32 src,const i32* from,u32 dst,const i32* to,const floa
  // valid VAOs, while the regular draw cache must restore all pipeline state.
  drawState=DrawStateCache{};output.rendered=true;output.version=b.version+1;++stats.resamples;return true;
 }
-void Renderer::read(u32 id){flush();auto it=surfaces.find(id);if(it==surfaces.end()||!it->second.rendered)return;auto s=resolve(owner,id);auto& g=it->second;stats.readBytes+=s.size;pixels.resize(size_t(s.width)*s.height*s.renderScale*s.renderScale*4);bind_framebuffer(GL_FRAMEBUFFER,g.framebuffer);glPixelStorei(GL_PACK_ALIGNMENT,1);glReadPixels(0,0,s.width*s.renderScale,s.height*s.renderScale,GL_RGBA,GL_UNSIGNED_BYTE,pixels.data());
+void Renderer::read(u32 id){flush();auto it=surfaces.find(id);if(it==surfaces.end()||!it->second.rendered)return;auto s=resolve(owner,id);if(!s.data)return;auto& g=it->second;stats.readBytes+=s.size;pixels.resize(size_t(s.width)*s.height*s.renderScale*s.renderScale*4);bind_framebuffer(GL_FRAMEBUFFER,g.framebuffer);glPixelStorei(GL_PACK_ALIGNMENT,1);glReadPixels(0,0,s.width*s.renderScale,s.height*s.renderScale,GL_RGBA,GL_UNSIGNED_BYTE,pixels.data());
  for(u32 y=0;y<s.height;y++)for(u32 x=0;x<s.width;x++){const auto scale=s.renderScale;const auto* p=pixels.data()+((size_t(y)*scale+scale/2)*s.width*scale+x*scale+scale/2)*4;u32 r=p[0],gc=p[1],b=p[2],a=p[3];auto* out=s.data+y*s.pitch;
   if(s.format==PixelFormat::Argb8332){const uint16_t value=uint16_t((a<<8)|(((r*7+127)/255)<<5)|(((gc*7+127)/255)<<2)|((b*3+127)/255));std::memcpy(out+x*2,&value,2);}else if(s.format==PixelFormat::Bgra8||s.format==PixelFormat::Bgrx8){out+=x*4;out[0]=b;out[1]=gc;out[2]=r;out[3]=s.format==PixelFormat::Bgra8?a:255;}else if((s.format==PixelFormat::Rgb565||s.format==PixelFormat::Xrgb1555||s.format==PixelFormat::Argb1555||s.format==PixelFormat::Argb4444)){uint16_t n=s.format==PixelFormat::Argb4444?(a>>4)<<12|(r>>4)<<8|(gc>>4)<<4|(b>>4):s.format==PixelFormat::Rgb565?(r>>3)<<11|(gc>>2)<<5|(b>>3):(s.format==PixelFormat::Argb1555&&a>=128?0x8000:0)|(r>>3)<<10|(gc>>3)<<5|(b>>3);std::memcpy(out+x*2,&n,2);}else if(s.format==PixelFormat::Alpha8)out[x]=a;else if(s.format==PixelFormat::Luminance8)out[x]=r;else std::abort();
  }g.rendered=false;
@@ -310,6 +372,10 @@ void Renderer::release_imgui_texture(u32 value){flush();GLuint texture=value;if(
 #endif
 }
 extern "C" {
+#if TH15_DEVELOPMENT_HARNESS
+EMSCRIPTEN_KEEPALIVE void sdl_test_capture_copies(int enabled){touhou::sdl::testCaptureCopies=enabled!=0;}
+EMSCRIPTEN_KEEPALIVE void sdl_test_gpu_flags(unsigned flags){if(auto* r=touhou::sdl::current())r->flush();touhou::sdl::testGpuFlags=flags&3;}
+#endif
 const touhou::sdl::Statistics* sdl_stats(){static touhou::sdl::Statistics zero{};return touhou::sdl::current()?&touhou::sdl::current()->stats:&zero;}
 void sdl_defer(int enabled){if(auto* r=touhou::sdl::current())r->defer=enabled;}
 int sdl_commit(){return touhou::sdl::current()&&touhou::sdl::current()->commit();}
