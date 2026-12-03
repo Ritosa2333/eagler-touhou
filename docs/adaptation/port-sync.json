@@ -3671,6 +3671,24 @@
               "note": "同步各席阴阳玉的轨道中心和按时间倍率移动的规则，并在多人世界摘要记录轨道中心。普通版 harness 摘要对应多人 WorldState。"
             }
           ]
+        },
+        "renderer-submission-test": {
+          "paths": [
+            "tests/submission.test.mjs"
+          ],
+          "base": "82ec67d9f21f6b7633030daa9d60646b9f3ac849",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "f681f4067485a74bc81336ca2bdf5b6be8c2a2e8",
+              "source": "82ec67d9f21f6b7633030daa9d60646b9f3ac849",
+              "targetHead": "82ec67d9f21f6b7633030daa9d60646b9f3ac849",
+              "paths": [
+                "ports/th13-mp/tests/submission.test.mjs"
+              ],
+              "note": "同步生产提交路径的验收断言，沿用多人版相同的渲染跟踪顺序。"
+            }
+          ]
         }
       }
     },
