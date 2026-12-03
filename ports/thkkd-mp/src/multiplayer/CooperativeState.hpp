@@ -51,6 +51,7 @@ struct CooperativeState {
     std::array<ItemRoute,100> item_routes{};
     unsigned wipe_frames=0;
     std::uint64_t frame=0;
+    int locked_aim_seat=-1;
     explicit CooperativeState(SessionOptions options={}):config(options){
         if(!options.valid())THKKD_THROW((std::invalid_argument("Invalid multiplayer session options")));
         for(unsigned i=0;i<config.count;++i){seats[i].selection=config.selections[i];seats[i].ghost_random=config.seed^(0x9e3779b9u*(i+1));if(!seats[i].ghost_random)seats[i].ghost_random=1;}
@@ -179,7 +180,7 @@ struct CooperativeState {
         reset_player_options(seat.options,seat.player,{seat.character(),seat.weapon()},0,item_pickup_detail::power_level(rules::RevivePower,rules::PrecisionBits));
         seat.pending_lives=seat.pending_bombs=seat.life_taps=seat.power_taps=0;seat.life_latched=false;
     }
-    void stage_clear(){for(unsigned i=0;i<config.count;++i)revive(i,false);wipe_frames=0;}
+    void stage_clear(){for(unsigned i=0;i<config.count;++i)revive(i,false);wipe_frames=0;locked_aim_seat=-1;}
     void drift_ghosts(){
         for(unsigned i=0;i<config.count;++i){auto& seat=seats[i];if(!seat.ghost)continue;
             const auto next=[&]{auto& v=seat.ghost_random;v^=v<<13;v^=v>>17;v^=v<<5;return v;};

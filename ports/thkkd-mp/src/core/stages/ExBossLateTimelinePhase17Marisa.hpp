@@ -1,12 +1,13 @@
 #pragma once
 #include "core/stages/ExBossLateTimelineEngine.hpp"
+#include "multiplayer/FrameHooks.hpp"
 namespace kaikeidou { namespace ex_boss_late_timeline_detail {
 inline void Engine::phase17_marisa(){
-    if(t.frame==200){ex_boss_late_timeline_name(context.spell_name,0x6c5f04);services.configure_phase(1,62,0,147);enemy().word(8,0);}
-    else if(t.frame==300){effect_at(13,{{0,0,0}},player.quad(0x90),player.quad(0x98));integer(0)=1;real(4)=constant(0x6d1af8);}
+    if(t.frame==200){multiplayer::clear_locked_aim();ex_boss_late_timeline_name(context.spell_name,0x6c5f04);services.configure_phase(1,62,0,147);enemy().word(8,0);}
+    else if(t.frame==300){const multiplayer::AmbientAimLockScope aim(true,constant(0x6d1a60),constant(0x6d1af0),multiplayer::AimPolicy::Furthest);effect_at(13,{{0,0,0}},player.quad(0x90),player.quad(0x98));integer(0)=1;real(4)=constant(0x6d1af8);}
     if(frame()<340)return;
     if(remainder(t.frame,340)<=27){
-        if(remainder(t.frame,340)==0){real(0)=player.quad(0x90);real(1)=player.quad(0x98);const auto dx=m.store(m.sub(m.c(0x6d1a60),m.q(player.quad(0x90)))),dy=m.store(m.sub(m.c(0x6d1af0),m.q(player.quad(0x98))));real(2)=m.store(math.atan2(dy,dx));real(3)=0;integer(0)=0u-integer(0);real(4)=m.store(m.sub(m.q(real(4)),m.c(0x6d1a40)));}
+        if(remainder(t.frame,340)==0){const multiplayer::AmbientAimLockScope aim(false,constant(0x6d1a60),constant(0x6d1af0),multiplayer::AimPolicy::Furthest);real(0)=player.quad(0x90);real(1)=player.quad(0x98);const auto dx=m.store(m.sub(m.c(0x6d1a60),m.q(player.quad(0x90)))),dy=m.store(m.sub(m.c(0x6d1af0),m.q(player.quad(0x98))));real(2)=m.store(math.atan2(dy,dx));real(3)=0;integer(0)=0u-integer(0);real(4)=m.store(m.sub(m.q(real(4)),m.c(0x6d1a40)));}
         std::uint32_t last=0;for(unsigned i=0;i<4;++i){const auto radius=m.store(m.i(i*30u+160u));const auto slot=allocate_projectile(pool,{14,2,{{0,0,0}},0,255,0,41});last=static_cast<std::uint32_t>(slot);if(slot!=-1){auto b=bullet(static_cast<std::uint32_t>(slot));b.word(8,179);b.quad(0xa0,0);
                 auto value=math.cosine(real(2));b.quad(0x40,m.store(m.add(m.mul(value,m.q(radius)),m.q(real(0)))));value=math.sine(real(2));b.quad(0x48,m.store(m.add(m.mul(value,m.q(radius)),m.q(real(1)))));
                 const auto dx=m.store(m.sub(m.q(real(0)),m.q(b.quad(0x40)))),dy=m.store(m.sub(m.q(real(1)),m.q(b.quad(0x48))));value=math.atan2(dy,dx);b.quad(0x60,m.store(m.add(value,m.mul(m.sub(m.c(0x6d1920),m.mul(m.i(i),m.c(0x6d1960))),m.i(integer(0))))));
@@ -21,6 +22,6 @@ inline void Engine::phase17_marisa(){
             value=random.real_number(constant(0x6d1c60),precision);b.quad(0x60,m.store(m.mul(value,m.c(0x6d1950))));b.word(0xc,static_cast<std::uint32_t>(remainder(t.frame,340)-28));b.word(0x3c,1);b.word(0x34,1);
         }
         real(2)=m.store(m.add(m.q(real(2)),m.c(0x6d2de0)));
-    }else if(remainder(t.frame,340)==300)effect_at(13,{{0,0,0}},player.quad(0x90),player.quad(0x98));
+    }else if(remainder(t.frame,340)==300){const multiplayer::AmbientAimLockScope aim(true,constant(0x6d1a60),constant(0x6d1af0),multiplayer::AimPolicy::Furthest);effect_at(13,{{0,0,0}},player.quad(0x90),player.quad(0x98));}
 }
 }}

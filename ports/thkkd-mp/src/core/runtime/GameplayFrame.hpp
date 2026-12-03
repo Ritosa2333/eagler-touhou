@@ -523,7 +523,8 @@ template<class Context>std::uint32_t execute_gameplay_frame(Context& frame_conte
             kaikeidou::update_enemy_animation(enemy, precision);
         }
         kaikeidou::update_projectiles(state->projectiles, [&](std::uint32_t behavior, std::uint32_t index, std::uint64_t origin_x, std::uint64_t origin_y) {
-            const auto aim=multiplayer::aim_scope(frame_context,origin_x,origin_y,multiplayer::aim_policy_for(behavior),0);
+            // EX 关底 Phase 15 左右母弹（行为 122）依赖固定间距持续发弹，统一按 Boss 坐标选择最近存活玩家。
+            const auto aim=behavior==122u?aim_from_boss():multiplayer::aim_scope(frame_context,origin_x,origin_y,multiplayer::aim_policy_for(behavior),0);
             (void)aim;
             if (behavior <= 3) kaikeidou::update_basic_projectile(state->projectiles.bullets.at(index), behavior, static_cast<unsigned>(precision));
             else if(behavior<=11) kaikeidou::update_projectile_motion(state->projectiles.bullets.at(index), behavior, static_cast<unsigned>(precision));

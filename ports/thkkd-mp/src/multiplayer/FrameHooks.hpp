@@ -16,6 +16,10 @@ struct FrameHooks {
     // 返回被覆盖的坐标供离开时恢复。无联机世界时以下自由函数返回空作用域。
     virtual AimScopeState aim_enter(std::uint64_t origin_x,std::uint64_t origin_y,AimPolicy policy)=0;
     virtual void aim_leave(const AimScopeState& state)=0;
+    // 跨帧预告特效与实弹共目标锁：预告帧锁定所选席位，发弹帧优先沿用同一存活席位。
+    virtual AimScopeState aim_lock_acquire(std::uint64_t origin_x,std::uint64_t origin_y,AimPolicy policy)=0;
+    virtual AimScopeState aim_lock_consume(std::uint64_t fallback_x,std::uint64_t fallback_y,AimPolicy fallback_policy)=0;
+    virtual void aim_lock_clear()=0;
     // 关卡脚本需要按席位核对固定区域接触时，取各可操作席位的自机记录。
     virtual void seat_players(std::array<ObjectRecord<240>,3>& out,unsigned& count)const=0;
     virtual bool team_bombing()const=0;
@@ -72,6 +76,21 @@ public:
     AmbientAimScope& operator=(AmbientAimScope&&)=delete;
     ~AmbientAimScope(){if(hooks_)hooks_->aim_leave(state_);}
 };
+class AmbientAimLockScope {
+    FrameHooks* hooks_=nullptr;
+    AimScopeState state_{};
+public:
+    AmbientAimLockScope()=default;
+    AmbientAimLockScope(bool acquire,std::uint64_t x,std::uint64_t y,AimPolicy policy):hooks_(ambient_hooks()){
+        if(hooks_)state_=acquire?hooks_->aim_lock_acquire(x,y,policy):hooks_->aim_lock_consume(x,y,policy);
+    }
+    AmbientAimLockScope(const AmbientAimLockScope&)=delete;
+    AmbientAimLockScope& operator=(const AmbientAimLockScope&)=delete;
+    AmbientAimLockScope(AmbientAimLockScope&& other)noexcept:hooks_(other.hooks_),state_(other.state_){other.hooks_=nullptr;}
+    AmbientAimLockScope& operator=(AmbientAimLockScope&&)=delete;
+    ~AmbientAimLockScope(){if(hooks_)hooks_->aim_leave(state_);}
+};
+inline void clear_locked_aim(){if(auto* hooks=ambient_hooks())hooks->aim_lock_clear();}
 inline bool any_bombing(const ObjectRecord<240>& fallback){
     if(auto* hooks=ambient_hooks())return hooks->team_bombing();
     return fallback.word(0x2c)!=0;

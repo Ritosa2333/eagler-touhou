@@ -139,6 +139,9 @@ void bubble_contact_and_stage5_dialogue(){
         void finish()override{}
         AimScopeState aim_enter(std::uint64_t,std::uint64_t,AimPolicy)override{return {};}
         void aim_leave(const AimScopeState&)override{}
+        AimScopeState aim_lock_acquire(std::uint64_t,std::uint64_t,AimPolicy)override{return {};}
+        AimScopeState aim_lock_consume(std::uint64_t,std::uint64_t,AimPolicy)override{return {};}
+        void aim_lock_clear()override{}
         void seat_players(std::array<ObjectRecord<240>,3>& out,unsigned& count)const override{
             count=0;
             for(unsigned i=0;i<state.config.count;++i)if(state.seats[i].operable())out[count++]=state.seats[i].player;
@@ -187,6 +190,8 @@ void bubble_contact_and_stage5_dialogue(){
         stage5_dialogue_detail::script(dlg,ctx,enemies,prefix,alloc,*pools,s.seats[0].player,svc,24);
         require(dlg.fields.word(8)==0&&dlg.fields.word(0x10)==3,"operable teammate closes stage5 dialogue even on phase 3 without wrap overwrite");
     }
+    for(const unsigned avg:{75u,106u,147u,149u,151u})require(aim_policy_for(avg)==AimPolicy::Average,"tracking bubble uses average player position");
+    for(const unsigned fixed_or_nearest:{80u,82u,83u,84u,87u,88u,112u,146u,158u,163u,166u,208u})require(aim_policy_for(fixed_or_nearest)==AimPolicy::Nearest,"non-tracking or default projectiles keep Nearest policy");
 }
 }
 int main(){try{rewards();pickups();transfers();directed_gifts();damage_and_lifecycle();simultaneous_collision();deathbomb_window();bubble_contact_and_stage5_dialogue();std::cout<<"{\"result\":\"passed\",\"assertions\":"<<checks<<",\"rules\":\""<<rules::Identity<<"\"}\n";return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

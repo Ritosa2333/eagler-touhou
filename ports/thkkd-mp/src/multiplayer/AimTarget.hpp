@@ -2,7 +2,7 @@
 #pragma once
 #include <cstdint>
 namespace kaikeidou::multiplayer {
-enum class AimPolicy { Nearest, Average };
+enum class AimPolicy { Nearest, Average, MinY, Furthest };
 struct AimPoint {
     std::uint64_t x = 0, y = 0;
     bool valid = false;
@@ -13,9 +13,18 @@ struct AimScopeState {
     std::uint64_t saved_x = 0, saved_y = 0, applied_x = 0, applied_y = 0;
     bool written = false;
 };
-// 只有五面关底缓慢跟随玩家的泡泡（行为75）使用全体存活玩家的平均位置；
-// 其余自机相关弹幕一律取离发弹源最近的存活玩家。
+// 持续追踪玩家的安全区泡泡（ behavior 75/106/147/149/151 ）使用全体存活玩家的平均位置；
+// 其余自机相关弹幕默认取离发弹源最近的存活玩家，少数符卡通过显式策略切换目标。
 inline AimPolicy aim_policy_for(std::uint32_t behavior) {
-    return behavior == 75u ? AimPolicy::Average : AimPolicy::Nearest;
+    switch (behavior) {
+        case 75u:
+        case 106u:
+        case 147u:
+        case 149u:
+        case 151u:
+            return AimPolicy::Average;
+        default:
+            return AimPolicy::Nearest;
+    }
 }
 }

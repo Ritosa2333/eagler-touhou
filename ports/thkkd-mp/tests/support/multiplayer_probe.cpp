@@ -28,10 +28,28 @@ EMSCRIPTEN_KEEPALIVE unsigned thkkd_test_mp_wipe(){return multiplayer_world?mult
 EMSCRIPTEN_KEEPALIVE const unsigned* thkkd_test_mp_aim_scope(unsigned policy,double x,double y){
     static std::array<unsigned,12> out{};
     const auto store=[&](std::size_t index,double value){std::uint64_t bits;std::memcpy(&bits,&value,8);out[index*2]=unsigned(bits);out[index*2+1]=unsigned(bits>>32);};
-    if(!multiplayer_world||policy>1){for(auto& value:out)value=0xffffffffu;return out.data();}
+    if(!multiplayer_world||policy>3){for(auto& value:out)value=0xffffffffu;return out.data();}
     const auto& memory=game->memory();
     store(0,crt_sse2::real(memory.quad(0xa8cdf8)));store(1,crt_sse2::real(memory.quad(0xa8ce00)));
-    const auto scope=multiplayer_world->aim_enter(crt_sse2::bits(x),crt_sse2::bits(y),policy?multiplayer::AimPolicy::Average:multiplayer::AimPolicy::Nearest);
+    constexpr std::array<multiplayer::AimPolicy,4> policies{{multiplayer::AimPolicy::Nearest,multiplayer::AimPolicy::Average,multiplayer::AimPolicy::MinY,multiplayer::AimPolicy::Furthest}};
+    const auto scope=multiplayer_world->aim_enter(crt_sse2::bits(x),crt_sse2::bits(y),policies[policy]);
+    store(2,crt_sse2::real(memory.quad(0xa8cdf8)));store(3,crt_sse2::real(memory.quad(0xa8ce00)));
+    multiplayer_world->aim_leave(scope);
+    store(4,crt_sse2::real(memory.quad(0xa8cdf8)));store(5,crt_sse2::real(memory.quad(0xa8ce00)));
+    return out.data();
+}
+// 跨帧共目标锁夹具：mode=0 获取并锁定，mode=1 消费锁定目标（失效时退回），mode=2 清除锁。
+EMSCRIPTEN_KEEPALIVE const unsigned* thkkd_test_mp_aim_lock_scope(unsigned mode,unsigned policy,double x,double y){
+    static std::array<unsigned,12> out{};
+    const auto store=[&](std::size_t index,double value){std::uint64_t bits;std::memcpy(&bits,&value,8);out[index*2]=unsigned(bits);out[index*2+1]=unsigned(bits>>32);};
+    if(!multiplayer_world||policy>3||mode>2){for(auto& value:out)value=0xffffffffu;return out.data();}
+    if(mode==2){multiplayer_world->aim_lock_clear();for(auto& value:out)value=0;return out.data();}
+    const auto& memory=game->memory();
+    store(0,crt_sse2::real(memory.quad(0xa8cdf8)));store(1,crt_sse2::real(memory.quad(0xa8ce00)));
+    constexpr std::array<multiplayer::AimPolicy,4> policies{{multiplayer::AimPolicy::Nearest,multiplayer::AimPolicy::Average,multiplayer::AimPolicy::MinY,multiplayer::AimPolicy::Furthest}};
+    const auto scope=mode==0
+        ?multiplayer_world->aim_lock_acquire(crt_sse2::bits(x),crt_sse2::bits(y),policies[policy])
+        :multiplayer_world->aim_lock_consume(crt_sse2::bits(x),crt_sse2::bits(y),policies[policy]);
     store(2,crt_sse2::real(memory.quad(0xa8cdf8)));store(3,crt_sse2::real(memory.quad(0xa8ce00)));
     multiplayer_world->aim_leave(scope);
     store(4,crt_sse2::real(memory.quad(0xa8cdf8)));store(5,crt_sse2::real(memory.quad(0xa8ce00)));

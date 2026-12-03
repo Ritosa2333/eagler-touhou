@@ -39,35 +39,55 @@ class World final:public FrameHooks {
 public:
     // 自机相关弹幕的目标：最近/平均只用快照里已有的席位坐标，不消耗随机数，
     // 因此回滚与跨端重放一致。
+    bool usable_seat(int index)const{
+        if(index<0||unsigned(index)>=state.config.count)return false;
+        const auto& seat=state.seats[unsigned(index)];
+        return seat.operable()&&seat.player.word(0)!=1;
+    }
+    int select_seat(std::uint64_t origin_x,std::uint64_t origin_y,AimPolicy policy)const{
+        const auto decode=[](std::uint64_t bits){double value;std::memcpy(&value,&bits,8);return value;};
+        const auto count=state.config.count;
+        int best=-1;double best_metric=0;
+        for(unsigned i=0;i<count;++i){
+            if(!usable_seat(int(i)))continue;
+            double metric=0;
+            if(policy==AimPolicy::MinY){
+                metric=decode(state.seats[i].player.quad(0x98));
+                if(best<0||metric<best_metric){best=int(i);best_metric=metric;}
+            }else{
+                const auto dx=decode(state.seats[i].player.quad(0x90))-decode(origin_x);
+                const auto dy=decode(state.seats[i].player.quad(0x98))-decode(origin_y);
+                metric=dx*dx+dy*dy;
+                const bool better=best<0||(policy==AimPolicy::Furthest?metric>best_metric:metric<best_metric);
+                if(better){best=int(i);best_metric=metric;}
+            }
+        }
+        return best;
+    }
     AimPoint aim(std::uint64_t origin_x,std::uint64_t origin_y,AimPolicy policy)const{
         const auto decode=[](std::uint64_t bits){double value;std::memcpy(&value,&bits,8);return value;};
         const auto encode=[](double value){std::uint64_t bits;std::memcpy(&bits,&value,8);return bits;};
-        const auto usable=[&](unsigned index){const auto& seat=state.seats[index];return seat.operable()&&seat.player.word(0)!=1;};
         const auto count=state.config.count;
         if(policy==AimPolicy::Average){
             double x=0,y=0;unsigned used=0;
-            for(unsigned i=0;i<count;++i)if(usable(i)){x+=decode(state.seats[i].player.quad(0x90));y+=decode(state.seats[i].player.quad(0x98));++used;}
+            for(unsigned i=0;i<count;++i)if(usable_seat(int(i))){x+=decode(state.seats[i].player.quad(0x90));y+=decode(state.seats[i].player.quad(0x98));++used;}
             if(!used)return {};
             return {encode(x/double(used)),encode(y/double(used)),true};
         }
-        int best=-1;double best_distance=0;
-        for(unsigned i=0;i<count;++i){
-            if(!usable(i))continue;
-            const auto dx=decode(state.seats[i].player.quad(0x90))-decode(origin_x);
-            const auto dy=decode(state.seats[i].player.quad(0x98))-decode(origin_y);
-            const auto distance=dx*dx+dy*dy;
-            if(best<0||distance<best_distance){best=int(i);best_distance=distance;}
-        }
+        const int best=select_seat(origin_x,origin_y,policy);
         if(best<0)return {};
-        return {state.seats[best].player.quad(0x90),state.seats[best].player.quad(0x98),true};
+        return {state.seats[unsigned(best)].player.quad(0x90),state.seats[unsigned(best)].player.quad(0x98),true};
+    }
+    AimScopeState aim_enter_point(std::uint64_t target_x,std::uint64_t target_y){
+        AimScopeState state_out{};state_out.saved_x=game_.player.quad(0x90);state_out.saved_y=game_.player.quad(0x98);
+        state_out.applied_x=target_x;state_out.applied_y=target_y;state_out.written=true;
+        game_.player.quad(0x90,target_x);game_.player.quad(0x98,target_y);
+        return state_out;
     }
     AimScopeState aim_enter(std::uint64_t origin_x,std::uint64_t origin_y,AimPolicy policy)override{
-        AimScopeState state_out{};state_out.saved_x=game_.player.quad(0x90);state_out.saved_y=game_.player.quad(0x98);
         const auto target=aim(origin_x,origin_y,policy);
-        if(!target.valid)return state_out;
-        state_out.applied_x=target.x;state_out.applied_y=target.y;state_out.written=true;
-        game_.player.quad(0x90,target.x);game_.player.quad(0x98,target.y);
-        return state_out;
+        if(!target.valid){AimScopeState state_out{};state_out.saved_x=game_.player.quad(0x90);state_out.saved_y=game_.player.quad(0x98);return state_out;}
+        return aim_enter_point(target.x,target.y);
     }
     void aim_leave(const AimScopeState& state)override{
         if(!state.written)return;
@@ -75,6 +95,20 @@ public:
         if(game_.player.quad(0x90)==state.applied_x)game_.player.quad(0x90,state.saved_x);
         if(game_.player.quad(0x98)==state.applied_y)game_.player.quad(0x98,state.saved_y);
     }
+    AimScopeState aim_lock_acquire(std::uint64_t origin_x,std::uint64_t origin_y,AimPolicy policy)override{
+        const int seat=select_seat(origin_x,origin_y,policy);
+        state.locked_aim_seat=seat;
+        if(seat<0)return {};
+        return aim_enter_point(state.seats[unsigned(seat)].player.quad(0x90),state.seats[unsigned(seat)].player.quad(0x98));
+    }
+    AimScopeState aim_lock_consume(std::uint64_t fallback_x,std::uint64_t fallback_y,AimPolicy fallback_policy)override{
+        int seat=state.locked_aim_seat;
+        state.locked_aim_seat=-1;
+        if(!usable_seat(seat))seat=select_seat(fallback_x,fallback_y,fallback_policy);
+        if(seat<0)return {};
+        return aim_enter_point(state.seats[unsigned(seat)].player.quad(0x90),state.seats[unsigned(seat)].player.quad(0x98));
+    }
+    void aim_lock_clear()override{state.locked_aim_seat=-1;}
     void seat_players(std::array<ObjectRecord<240>,3>& out,unsigned& count)const override{
         count=0;
         for(unsigned i=0;i<state.config.count;++i){
@@ -210,7 +244,7 @@ public:
         for(auto r:state.item_routes){word(r.generation);word(std::uint32_t(r.owner));word(unsigned(r.gift));}
         raw(counters_);raw(combined_);raw(graze_timers_);raw(graze_once_);raw(births_);raw(damage_remainders_);raw(damage_ids_);
         raw(game_.projectiles.generations);raw(game_.enemies.generations);raw(game_.items.generations);raw(game_.frame.registers);
-        word(active_);word(last_stage_);word(in_player_);word(game_.fire.replay_variant);word(game_.boss_phase.replay_variant);word(game_.dialogue_context.replay_variant);
+        word(active_);word(last_stage_);word(in_player_);word(std::uint32_t(state.locked_aim_seat));word(game_.fire.replay_variant);word(game_.boss_phase.replay_variant);word(game_.dialogue_context.replay_variant);
         // 纯按键状态沿用既有摘要布局；实际使用坐标后追加完整的可恢复输入状态。
         if(motion_seen_){word(0x3154504d);for(unsigned i=0;i<3;++i){std::array<std::uint32_t,3> packed;pack_input(motion_inputs_[i],packed.data());raw(packed);raw(touch_[i].x);raw(touch_[i].y);word(touch_[i].active);}}
         return bytes;

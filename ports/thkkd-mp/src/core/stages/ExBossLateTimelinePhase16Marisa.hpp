@@ -1,5 +1,6 @@
 #pragma once
 #include "core/stages/ExBossLateTimelineEngine.hpp"
+#include "multiplayer/FrameHooks.hpp"
 namespace kaikeidou { namespace ex_boss_late_timeline_detail {
 inline void Engine::phase16_marisa(){
     const auto initialize=[&](std::uint32_t slot,unsigned state,unsigned kind,unsigned blend,std::array<std::uint32_t,3> color){auto b=bullet(slot);b.word(0,state);b.word(0xc,0);b.word(0x10,0);b.word(0x14,0);b.word(4,kind);b.word(0x2c,blend);b.word(0x30,255);b.word(0x34,1);b.word(0x3c,0);b.quad(0x70,0x3ff0000000000000ull);b.word(0x38,slot);ex_boss_late_timeline_color(pool,slot,color[0],color[1],color[2]);pool.sound_triggers[41]=1;};
@@ -30,9 +31,12 @@ inline void Engine::phase16_marisa(){
     }
     if(frame()<3000)return;
     const auto select_ring=[&](){const auto dx=m.sub(m.q(real(0)),m.q(player.quad(0x90))),dy=m.sub(m.q(real(1)),m.q(player.quad(0x98)));const auto distance=m.store(ex_boss_late_timeline_sqrt(m.store(m.add(m.mul(dx,dx),m.mul(dy,dy))),m.precision));constexpr std::array<std::uint32_t,5> bounds{{0x6d1a90,0x6d1d00,0x6d18c0,0x6d1ab0,0x6d1d88}};for(unsigned i=0;i<5;++i)if(compare(m.c(bounds[i]),m.q(distance))>=0)return i;return 5u;};
-    if(remainder(t.frame,200)<=39){if(remainder(t.frame,200)==0)effect_at(10,{{255,0,255}},real(0),real(1));const auto ring=select_ring();for(unsigned i=0;i<6;++i)bullet(0).word(0x78+i*4u,i==ring?2u:1u);}
-    else if(remainder(t.frame,200)==40){const auto ring=select_ring();bullet(0).word(0x78+ring*4u,2);const auto direction=m.store(m.i(remainder(integer(0),2)!=0?80u:0xffffffb0u));const auto dx=m.store(m.sub(m.q(player.quad(0x90)),m.q(real(0)))),dy=m.store(m.sub(m.q(player.quad(0x98)),m.q(real(1))));auto angle=m.store(math.atan2(dy,dx));
-        for(unsigned i=0;i<3;++i){if(i)angle=m.store(m.add(m.q(angle),m.c(0x6d2138)));++integer(0);const auto slot=integer(0);initialize(slot,2,1,0,{{127,0,127}});auto b=bullet(slot);b.word(0x78,0xffffffffu);b.word(0x7c,ring);b.word(0x80,0);b.word(0x84,1);b.word(0x88,0);b.quad(0xa0,m.store(ex_boss_late_timeline_degrees(angle,m.precision)));b.quad(0xa8,direction);b.quad(0x40,real(0));b.quad(0x48,real(1));auto value=math.cosine(angle);b.quad(0x50,m.store(m.add(value,value)));value=math.sine(angle);b.quad(0x58,m.store(m.add(value,value)));b.word(8,25);}
+    if(remainder(t.frame,200)<=40){
+        const multiplayer::AmbientAimScope aim(constant(0x6d1a60),constant(0x6d1af0),multiplayer::AimPolicy::Nearest);
+        if(remainder(t.frame,200)<=39){if(remainder(t.frame,200)==0)effect_at(10,{{255,0,255}},real(0),real(1));const auto ring=select_ring();for(unsigned i=0;i<6;++i)bullet(0).word(0x78+i*4u,i==ring?2u:1u);}
+        else{const auto ring=select_ring();bullet(0).word(0x78+ring*4u,2);const auto direction=m.store(m.i(remainder(integer(0),2)!=0?80u:0xffffffb0u));const auto dx=m.store(m.sub(m.q(player.quad(0x90)),m.q(real(0)))),dy=m.store(m.sub(m.q(player.quad(0x98)),m.q(real(1))));auto angle=m.store(math.atan2(dy,dx));
+            for(unsigned i=0;i<3;++i){if(i)angle=m.store(m.add(m.q(angle),m.c(0x6d2138)));++integer(0);const auto slot=integer(0);initialize(slot,2,1,0,{{127,0,127}});auto b=bullet(slot);b.word(0x78,0xffffffffu);b.word(0x7c,ring);b.word(0x80,0);b.word(0x84,1);b.word(0x88,0);b.quad(0xa0,m.store(ex_boss_late_timeline_degrees(angle,m.precision)));b.quad(0xa8,direction);b.quad(0x40,real(0));b.quad(0x48,real(1));auto value=math.cosine(angle);b.quad(0x50,m.store(m.add(value,value)));value=math.sine(angle);b.quad(0x58,m.store(m.add(value,value)));b.word(8,25);}
+        }
     }
 }
 }}

@@ -1,5 +1,6 @@
 #pragma once
 #include "core/stages/ExBossLateTimelineEngine.hpp"
+#include "multiplayer/FrameHooks.hpp"
 namespace kaikeidou { namespace ex_boss_late_timeline_detail {
 inline void Engine::phase16(){
     if(player.word(0x2c)){protection.boss_state_a7ea60=1;allocation.field_a7ea58=0;}else{protection.boss_state_a7ea60=0;allocation.field_a7ea58=1;}
@@ -7,7 +8,7 @@ inline void Engine::phase16(){
 }
 inline void Engine::phase16_reimu(){
     const auto pulse=[&](unsigned mode,std::uint32_t radius,bool initial=false){const auto slot=allocate_projectile(pool,{29,3,{{255,255,255}},0,255,1,41});if(slot==-1)return;auto b=bullet(static_cast<std::uint32_t>(slot));b.word(0x78,0);b.word(0x7c,mode);b.quad(0xa0,constant(radius));b.quad(0x40,initial?constant(0x6d1a60):real(0));b.quad(0x48,initial?constant(0x6d1cc0):real(1));b.word(8,168);b.word(0x3c,1);b.word(0x34,1);};
-    const auto follow=[&](bool player_y,std::uint32_t rate){ex_boss_late_timeline_ease(real(0),player.quad(0x90),real(2),m.precision);ex_boss_late_timeline_ease(real(1),player_y?player.quad(0x98):constant(0x6b25b8),real(2),m.precision);ex_boss_late_timeline_ease(real(2),0x3ff0000000000000ull,constant(rate),m.precision);};
+    const auto follow=[&](bool player_y,std::uint32_t rate){const multiplayer::AmbientAimScope aim(0,0,multiplayer::AimPolicy::MinY);ex_boss_late_timeline_ease(real(0),player.quad(0x90),real(2),m.precision);ex_boss_late_timeline_ease(real(1),player_y?player.quad(0x98):constant(0x6b25b8),real(2),m.precision);ex_boss_late_timeline_ease(real(2),0x3ff0000000000000ull,constant(rate),m.precision);};
     const auto corners=[&](std::array<std::uint32_t,3> color){effect_at(10,color,0,0);effect_at(10,color,0,constant(0x6d19a0));effect_at(10,color,constant(0x6d1cb0),0);effect_at(10,color,constant(0x6d1cb0),constant(0x6d19a0));};
     const auto radial=[&](std::uint64_t angle,std::uint32_t speed,Number radius,std::array<std::uint32_t,3> color){const auto slot=allocate_projectile(pool,{12,0,color,0,255,0,41});if(slot==-1)return;auto b=bullet(static_cast<std::uint32_t>(slot));b.word(0x78,0);
         auto value=math.cosine(angle);b.quad(0x50,m.store(m.mul(value,m.c(speed))));value=math.sine(angle);b.quad(0x58,m.store(m.mul(value,m.c(speed))));value=math.cosine(m.store(m.add(m.q(angle),m.c(0x6d1860))));b.quad(0x40,m.store(m.add(m.mul(value,radius),m.c(0x6d1a60))));value=math.sine(m.store(m.add(m.q(angle),m.c(0x6d1860))));b.quad(0x48,m.store(m.add(m.mul(value,radius),m.c(0x6d1af0))));b.word(8,169);b.quad(0x60,angle);
