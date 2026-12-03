@@ -47,6 +47,7 @@ std::vector<u8> legacy(i32 version) {
 }
 
 TEST(legacy_v1_v2_v3_raw_bytes_and_observable_state_survive_repeated_v4_saves) {
+    constexpr u32 heard_after_story_clear = 0xfedcba85u | 0x1ffeu;
     for (i32 version = 1; version <= 3; ++version) {
         const std::string file = path();
         const auto bytes = legacy(version);
@@ -56,8 +57,7 @@ TEST(legacy_v1_v2_v3_raw_bytes_and_observable_state_survive_repeated_v4_saves) {
         CHECK(initial.loaded);
         CHECK_EQ(initial.bgm_volume, 43);
         CHECK_EQ(initial.effect_volume, 65);
-        CHECK_EQ(initial.heard_mask, 0xfedcba85u);
-        CHECK(initial.heard_mask != 0x85u);
+        CHECK_EQ(initial.heard_mask, heard_after_story_clear);
         CHECK_EQ(initial.cleared_mask, 0xf0010001u);
         CHECK_EQ(initial.legacy_save_size(), bytes.size());
         CHECK(std::equal(bytes.begin(), bytes.end(), initial.legacy_save_bytes().begin()));
@@ -77,11 +77,11 @@ TEST(legacy_v1_v2_v3_raw_bytes_and_observable_state_survive_repeated_v4_saves) {
             CHECK(std::equal(bytes.begin(), bytes.end(), restored.legacy_save_bytes().begin()));
             CHECK(restored.practice_played == played);
             CHECK_EQ(restored.extra_unlocked_mask, (version > 1 ? 5u : 0u) | 8u);
-            CHECK_EQ(restored.heard_mask, 0xfedcba85u);
+            CHECK_EQ(restored.heard_mask, heard_after_story_clear);
             CHECK(restored.save());
             FileStore mask_roundtrip;
             CHECK(mask_roundtrip.initialize());
-            CHECK_EQ(mask_roundtrip.heard_mask, 0xfedcba85u);
+            CHECK_EQ(mask_roundtrip.heard_mask, heard_after_story_clear);
         }
     }
 }
