@@ -258,6 +258,24 @@ TEST(homing_behavior1_turns_toward_side_target_on_age_zero) {
     check_move_from(*shot, 0.0f, 200.0f);
 }
 
+TEST(homing_behavior1_rounds_distance_after_squaring) {
+    Fixture fixture;
+    CHECK(fixture.init());
+    if (!fixture.battle.error().empty()) return;
+
+    StageEnemy* left = spawn_live(fixture, -48.f, 200.f);
+    StageEnemy* right = spawn_live(fixture, 48.f, 200.f);
+    if (!left || !right) return;
+    const u32 right_serial = right->serial;
+    PlayerShot shot = make_shot(0, 6.f);
+    shot.x = 0.0000018f;
+    fixture.battle.shots.push_back(shot);
+
+    CHECK(fixture.battle.step(fixture.idle));
+    const PlayerShot* homing = only_shot(fixture);
+    if (homing) CHECK_EQ(homing->target_serial, right_serial);
+}
+
 TEST(invalid_target_clears_serial_then_relocks_on_next_frame) {
     Fixture fixture;
     CHECK(fixture.init());
