@@ -120,10 +120,6 @@ the x87 ignores precision control for transcendental instructions -- which is ex
 tape shows: transcendental results match the double-precision model while the arithmetic around them
 lands on float values.
 
-Measured on replay `thSSS_19`: the 2,000-tick worst drift drops from 0.009 px to 0.0046 px, and the
-emitter whose `Direction` sat 152 ulp away from the retail now lands on the retail value,
-`float(pi)`.
-
 The browser build rounds each basic operation once. `tools/RoundDoubleArithmetic` compiles the game
 sources with Roslyn, asks the semantic model for the type of every binary expression, and replaces
 each double `+`/`-`/`*`/`/` with `X87Math.Add24` / `Sub24` / `Mul24` / `Div24`, and every `Math.Sqrt`
@@ -132,6 +128,12 @@ bits, and pack a double at the operation's own exponent. That is the rounding pr
 single performs. Casting the IEEE double result to float rounds a second time; division
 `0x3A8F889600000000 / 0x4302181F60000000` lands on `0x377BE24380000000` in one rounding and on
 `0x377BE28000000000` after the float cast.
+
+A pi ratio that ILSpy prints as `Math.PI * 2.0`, `Math.PI / 2.0`, `Math.PI * 2.0 / 3.0` or `Math.PI / 18.0` is one `ldc.r8` in the retail IL: the IEEE value of that ratio. The rewriter leaves those expressions alone, and the operation that consumes the literal (`value + 2π`, `Direction - π/2`) still rounds once. Rounding the ratio itself to 24 bits first moves a wrapped angle by one float step: adding the 24-bit `2π` to the Koishi fan's opening angle stores `3.665191650390625` where the retail stores `3.665191411972046`. `120.0 * Math.PI / 180.0` and `x * Math.PI * 2.0` are real multiplies in the IL, so those stay `Mul24` and `Div24`.
+
+Measured on replay `thSSS_19` over 2,000 ticks, the largest position gap is 0.00032 px, at tick 1996.
+The first gap is one float step on a bullet at tick 1874. The Koishi fan's opening bullet stores the
+retail direction `4615435696138616832`, and the player direction at tick 314 matches the retail bits.
 
 `a * Sin(x)` and `a * Cos(x)` stay on `MulSin` / `MulCos`. The product uses the transcendental's
 64-bit register value, the one that has not yet been stored as a double, and that product rounds
