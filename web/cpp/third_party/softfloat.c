@@ -78,7 +78,9 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 /*----------------------------------------------------------------------------
 *----------------------------------------------------------------------------*/
-#ifdef __GNUC_STDC_INLINE__
+#if defined(_WIN32) && !defined(__SIZEOF_INT128__)
+#define INLINE static inline
+#elif defined(__GNUC_STDC_INLINE__)
 #define INLINE inline
 #else
 #define INLINE extern inline
@@ -86,8 +88,12 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 /*----------------------------------------------------------------------------
 *----------------------------------------------------------------------------*/
+#if defined(__GNUC__) || defined(__clang__)
 #define SOFTFLOAT_BUILTIN_CLZ 1
+#endif
+#ifdef __SIZEOF_INT128__
 #define SOFTFLOAT_INTRINSIC_INT128 1
+#endif
 /**** start inlining opts-GCC.h ****/
 
 /*============================================================================
@@ -1497,7 +1503,6 @@ uint_fast8_t softfloat_countLeadingZeros32( uint32_t a );
 #endif
 
 #ifndef softfloat_countLeadingZeros64
-#define softfloat_countLeadingZeros64 softfloat_countLeadingZeros64
 /*----------------------------------------------------------------------------
 | Returns the number of leading 0 bits before the most-significant 1 bit of
 | 'a'.  If 'a' is zero, 64 is returned.
@@ -1909,6 +1914,7 @@ void
 | Returns the 128-bit product of 'a', 'b', and 2^32.
 *----------------------------------------------------------------------------*/
 #if defined INLINE_LEVEL && (3 <= INLINE_LEVEL)
+#define softfloat_mul64ByShifted32To128 softfloat_mul64ByShifted32To128
 INLINE struct uint128 softfloat_mul64ByShifted32To128( uint64_t a, uint32_t b )
 {
     uint_fast64_t mid;
@@ -1937,6 +1943,7 @@ struct uint128 softfloat_mul64To128( uint64_t a, uint64_t b );
 | bits are discarded.
 *----------------------------------------------------------------------------*/
 #if defined INLINE_LEVEL && (4 <= INLINE_LEVEL)
+#define softfloat_mul128By32 softfloat_mul128By32
 INLINE
 struct uint128 softfloat_mul128By32( uint64_t a64, uint64_t a0, uint32_t b )
 {
