@@ -1194,6 +1194,39 @@
               "note": "成对接入 SDL 设备回调和共用流锁，锁外准备音乐，整批应用音效。多人观战静音、清队列与主音量受同一锁保护，Web 构建登记新增头文件依赖。Windows 269/272 组 PCM 与各自旧版相同，五轮设备供给通过，全目录其他监控独立维护。"
             }
           ]
+        },
+        "native-build": {
+          "paths": [
+            "CMakeLists.txt",
+            "CMakePresets.json",
+            "docs/DEVELOPMENT.md",
+            "tests/native",
+            "desktop",
+            "web/cpp/game",
+            "web/cpp/sdl",
+            "web/scripts/build-sdl-application.mjs"
+          ],
+          "base": "3391169da9f82b1fc7722aca63a261ce10994958",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "d63df74f0fa464c936639c43fe57fd8f77e86241",
+              "source": "3391169da9f82b1fc7722aca63a261ce10994958",
+              "targetHead": "64f0d4f0cb6fd22713e1112531b5d974f8fe4d11",
+              "paths": [
+                "ports/th15-mp/CMakeLists.txt",
+                "ports/th15-mp/CMakePresets.json",
+                "ports/th15-mp/docs/DEVELOPMENT.md",
+                "ports/th15-mp/tests/native/localization.cpp",
+                "ports/th15-mp/web/cpp/game/Localization.cpp",
+                "ports/th15-mp/web/cpp/game/Localization.hpp",
+                "ports/th15-mp/web/cpp/game/StageDrawFrame.cpp",
+                "ports/th15-mp/web/cpp/sdl/Application.cpp",
+                "ports/th15-mp/web/scripts/build-sdl-application.mjs"
+              ],
+              "note": "两版接收核心与 SDL 宿主职责、本地化读取、构建预设与测试，保留多人传输、观战和包身份接线。"
+            }
+          ]
         }
       }
     },
