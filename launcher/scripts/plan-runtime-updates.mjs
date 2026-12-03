@@ -6,6 +6,10 @@ const [base, head, siteManifestFile, releaseManifestFile, requestedImportGame] =
 if (![4, 6, 7].includes(process.argv.length) || ![base, head].every(value => /^[a-f0-9]{40}$/.test(value ?? ""))) {
   throw new Error("Usage: node launcher/scripts/plan-runtime-updates.mjs BASE_COMMIT CANDIDATE_COMMIT [DEPLOYED_SITE_MANIFEST RELEASE_MANIFEST [IMPORT_ONLY_GAME]]");
 }
+const alignmentGame = process.env.LAUNCHER_RUNTIME_ALIGNMENT;
+if (alignmentGame && (alignmentGame !== "th10" || !releaseManifestFile)) {
+  throw new Error("Runtime alignment requires a published TH10 release baseline");
+}
 
 const git = (...args) => execFileSync("git", args, { encoding: "utf8", cwd: new URL("../../", import.meta.url) });
 git("merge-base", "--is-ancestor", base, head);
@@ -17,6 +21,9 @@ const catalog = revision => import(`data:text/javascript;base64,${Buffer.from(
 ).toString("base64")}`);
 
 const [previousCatalog, nextCatalog] = await Promise.all([catalog(base), catalog(head)]);
+if (alignmentGame && !nextCatalog.PRODUCT_GAMES[alignmentGame]) {
+  throw new Error(`${alignmentGame}: test alignment requires a registered game`);
+}
 const previousConfig = config(base), nextConfig = config(head);
 const previousWorkspace = workspace(base), nextWorkspace = workspace(head);
 const catalogPaths = new Set([
@@ -138,15 +145,21 @@ for (const [game, product] of Object.entries(nextCatalog.PRODUCT_GAMES)) {
   }
   const resources = importGame ? false : contentChanged || productChanged || contentPackagingChanged || languageChanged;
   let recipe;
+  if (game === alignmentGame) {
+    if (importGame || rebuild || resources || !variantsPublished) {
+      throw new Error(`${game}: test alignment requires an otherwise unchanged published Runtime`);
+    }
+    recipe = "published-copy";
+  }
   if (variantsPublished && !resources && !nativeInputsChanged && !importGame) {
     if (game === "th12" && reporterChanged && ownerChanges.length === 0) recipe = "crash-reporter";
     if ((game === "th06" || game === "th07") && ownerChanges.length === 1 &&
         ownerChanges[0] === `ports/${game}/resources/shell.html`) recipe = "shell";
   }
-  if (rebuild || resources || runtimeAssemblyChanged || game === importGame) {
+  if (rebuild || resources || runtimeAssemblyChanged || game === importGame || game === alignmentGame) {
     updates.push({
       game,
-      rebuild: rebuild || game === importGame,
+      rebuild: rebuild || game === importGame || game === alignmentGame,
       resources,
       testOnly: product.testOnly === true,
       newGame: !Object.hasOwn(previousCatalog.PRODUCT_GAMES, game),
