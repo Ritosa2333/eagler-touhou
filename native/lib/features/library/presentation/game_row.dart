@@ -149,17 +149,17 @@ class BookRowSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final highlight = colors.surfaceContainerHigh;
+    // Keep the highlight RGB at alpha 0. Colors.transparent is black, and
+    // Color.lerp would darken the row before the highlight fades in.
+    final fill = selected
+        ? colors.surfaceContainerHighest
+        : hovered
+        ? highlight
+        : highlight.withValues(alpha: 0);
     return LauncherPressable(
       selected: selected,
-      fill: LauncherBackdrop.tint(
-        context,
-        BackgroundLayer.category,
-        selected
-            ? colors.surfaceContainerHighest
-            : hovered
-            ? colors.surfaceContainerHigh
-            : Colors.transparent,
-      ),
+      fill: LauncherBackdrop.tint(context, BackgroundLayer.category, fill),
       shape: LauncherShape.sm,
       onPressed: onPressed,
       showsHover: !hovered && !selected,
