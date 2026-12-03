@@ -39038,5 +39038,281 @@
     ],
     "evidence": "native-th09-core-boundary-evidence.zip",
     "sha256": "a1891b65614c77ae2d84ee7b6af8b3287d1a397b59d803d58a1a212894d1aed2"
+  },
+  "nativeArm64SdlHosts": {
+    "date": "2026-12-04",
+    "sourceHead": "32479dbca96a23eb627775b26f2fe360952b3bc0",
+    "sourceFiles": 4022,
+    "sourceBytesEqual": true,
+    "sdlHostDefault": "ON",
+    "completedPrograms": [
+      {
+        "game": "th08",
+        "entrySha256": "e46b7dce9b369002afd4f561c54c1a2adc456abe9ac3666142d391edb6b8b2bf",
+        "machine": "AArch64 ELF64",
+        "sdlHostEnabled": true,
+        "sourceHead": "32479dbca96a23eb627775b26f2fe360952b3bc0",
+        "bytes": 3487904
+      },
+      {
+        "game": "th08-mp",
+        "entrySha256": "7278b6d22e2066dff50b9f98d6a802d1cd11f9d18d65efdc8eee5fe8156251b5",
+        "machine": "AArch64 ELF64",
+        "sdlHostEnabled": true,
+        "sourceHead": "32479dbca96a23eb627775b26f2fe360952b3bc0",
+        "bytes": 7348152
+      },
+      {
+        "game": "th10",
+        "entrySha256": "b515589b753323dfb1305a5feea85e1fcb32318868b22f530bea8d15538a3fa6",
+        "machine": "AArch64 ELF64",
+        "sdlHostEnabled": true,
+        "sourceHead": "32479dbca96a23eb627775b26f2fe360952b3bc0",
+        "bytes": 2985904
+      }
+    ],
+    "sdkPackages": 338,
+    "compiler": "GCC 14.2 aarch64-linux-gnu",
+    "targetDistribution": "Debian 13 arm64",
+    "emulator": "QEMU 10.0.13 user mode",
+    "targetSdl": "3.2.10",
+    "targetSdlTtf": "3.2.2",
+    "th10EntryChecks": [
+      {
+        "label": "th10-arm64-help",
+        "exitCode": 0,
+        "expectedExitCode": 0,
+        "seconds": 0.1461167335510254,
+        "command": [
+          "/var/tmp/eagler-native-platform-20261130/check-arm64-sdl-hosts-20261204/tools/usr/bin/qemu-aarch64",
+          "-L",
+          "/var/tmp/eagler-native-platform-20261130/check-arm64-sdl-hosts-20261204/sysroot",
+          "-E",
+          "LD_LIBRARY_PATH=/var/tmp/eagler-native-platform-20261130/check-arm64-sdl-hosts-20261204/sysroot/usr/lib/aarch64-linux-gnu",
+          "/var/tmp/eagler-native-platform-20261130/check-arm64-sdl-hosts-20261204/install/th10/bin/th10",
+          "--help"
+        ]
+      },
+      {
+        "label": "th10-arm64-invalid-native-driver",
+        "exitCode": 1,
+        "expectedExitCode": 1,
+        "seconds": 0.8617303371429443,
+        "command": [
+          "/var/tmp/eagler-native-platform-20261130/check-arm64-sdl-hosts-20261204/tools/usr/bin/qemu-aarch64",
+          "-L",
+          "/var/tmp/eagler-native-platform-20261130/check-arm64-sdl-hosts-20261204/sysroot",
+          "-E",
+          "LD_LIBRARY_PATH=/var/tmp/eagler-native-platform-20261130/check-arm64-sdl-hosts-20261204/sysroot/usr/lib/aarch64-linux-gnu",
+          "/var/tmp/eagler-native-platform-20261130/check-arm64-sdl-hosts-20261204/install/th10/bin/th10",
+          "--content",
+          "/var/tmp/eagler-native-platform-20261130/check-th10-x64-integration/inputs/content",
+          "--save",
+          "/var/tmp/eagler-native-platform-20261130/check-arm64-sdl-hosts-20261204/failure-save/invalid-native-driver",
+          "--replay",
+          "/var/tmp/eagler-native-platform-20261130/check-th10-x64-integration/inputs/th10_ud1b2a.rpy",
+          "--stage",
+          "7"
+        ]
+      },
+      {
+        "label": "th10-arm64-dummy",
+        "exitCode": 1,
+        "expectedExitCode": 1,
+        "seconds": 0.8192968368530273,
+        "command": [
+          "/var/tmp/eagler-native-platform-20261130/check-arm64-sdl-hosts-20261204/tools/usr/bin/qemu-aarch64",
+          "-L",
+          "/var/tmp/eagler-native-platform-20261130/check-arm64-sdl-hosts-20261204/sysroot",
+          "-E",
+          "LD_LIBRARY_PATH=/var/tmp/eagler-native-platform-20261130/check-arm64-sdl-hosts-20261204/sysroot/usr/lib/aarch64-linux-gnu",
+          "/var/tmp/eagler-native-platform-20261130/check-arm64-sdl-hosts-20261204/install/th10/bin/th10",
+          "--content",
+          "/var/tmp/eagler-native-platform-20261130/check-th10-x64-integration/inputs/content",
+          "--save",
+          "/var/tmp/eagler-native-platform-20261130/check-arm64-sdl-hosts-20261204/failure-save/dummy",
+          "--replay",
+          "/var/tmp/eagler-native-platform-20261130/check-th10-x64-integration/inputs/th10_ud1b2a.rpy",
+          "--stage",
+          "7"
+        ]
+      }
+    ],
+    "th10ReplayGraphics": "Actual arm64 llvmpipe, swap interval 0; complete replay results pending.",
+    "x64ReferenceSourceFilesCompared": 1871,
+    "x64ReferenceSourceBytesEqual": true,
+    "msvcRendererHeaderChecks": [
+      {
+        "game": "th08",
+        "header": "ports\\th08\\portable\\sdl\\Renderer.hpp",
+        "headerSha256": "32075490d1fd3cd6cd2b206301476b1f89f33b4cdef3d452a2ecd65dcc4efc60",
+        "compiler": "MSVC 14.44 x64",
+        "command": [
+          "cl",
+          "/nologo",
+          "/std:c++17",
+          "/EHsc",
+          "/Zs",
+          "/DTH_NATIVE_PLATFORM=1",
+          "/DTH_SDL3=1",
+          "/DNOMINMAX",
+          "/DWIN32_LEAN_AND_MEAN",
+          "/ID:\\workspace\\eagler\\artifacts\\th09-windows\\sdk-sdl-3.4.12\\include",
+          "/ID:\\workspace\\eagler\\dependencies\\mesa-devel\\include",
+          "/IC:\\Users\\Ritosa\\.codex\\worktrees\\windows-native-ports\\eagler-touhou\\common\\include",
+          "D:\\workspace\\eagler\\.codex-tmp\\native-arm64-sdl-hosts-20261204\\msvc-probes\\th08.cpp"
+        ],
+        "exitCode": 2,
+        "firstErrors": [
+          "C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/ports/th08/portable/sdl/Renderer.hpp(67): error C3861: “export_name”: 找不到标识符",
+          "C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/ports/th08/portable/sdl/Renderer.hpp(67): error C4430: 缺少类型说明符 - 假定为 int。注意: C++ 不支持默认 int",
+          "C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/ports/th08/portable/sdl/Renderer.hpp(67): error C2059: 语法错误:“const”"
+        ],
+        "fullProgramChecked": false
+      },
+      {
+        "game": "th08-mp",
+        "header": "ports\\th08-mp\\portable\\sdl\\Renderer.hpp",
+        "headerSha256": "bdc117f12ac11d2b47cde446bc62d1194fafa071229c0a693c4544f69a1d7c68",
+        "compiler": "MSVC 14.44 x64",
+        "command": [
+          "cl",
+          "/nologo",
+          "/std:c++17",
+          "/EHsc",
+          "/Zs",
+          "/DTH_NATIVE_PLATFORM=1",
+          "/DTH_SDL3=1",
+          "/DNOMINMAX",
+          "/DWIN32_LEAN_AND_MEAN",
+          "/ID:\\workspace\\eagler\\artifacts\\th09-windows\\sdk-sdl-3.4.12\\include",
+          "/ID:\\workspace\\eagler\\dependencies\\mesa-devel\\include",
+          "/IC:\\Users\\Ritosa\\.codex\\worktrees\\windows-native-ports\\eagler-touhou\\common\\include",
+          "D:\\workspace\\eagler\\.codex-tmp\\native-arm64-sdl-hosts-20261204\\msvc-probes\\th08-mp.cpp"
+        ],
+        "exitCode": 2,
+        "firstErrors": [
+          "C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/ports/th08-mp/portable/sdl/Renderer.hpp(68): error C3861: “export_name”: 找不到标识符",
+          "C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/ports/th08-mp/portable/sdl/Renderer.hpp(68): error C4430: 缺少类型说明符 - 假定为 int。注意: C++ 不支持默认 int",
+          "C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/ports/th08-mp/portable/sdl/Renderer.hpp(68): error C2059: 语法错误:“const”"
+        ],
+        "fullProgramChecked": false
+      },
+      {
+        "game": "th09",
+        "header": "ports\\th09\\portable\\sdl\\Renderer.hpp",
+        "headerSha256": "4ef7ab87d92b6a1c65c536f42710608ea52f94445b2d8dca558921d0655bcf06",
+        "compiler": "MSVC 14.44 x64",
+        "command": [
+          "cl",
+          "/nologo",
+          "/std:c++17",
+          "/EHsc",
+          "/Zs",
+          "/DTH_NATIVE_PLATFORM=1",
+          "/DTH_SDL3=1",
+          "/DNOMINMAX",
+          "/DWIN32_LEAN_AND_MEAN",
+          "/ID:\\workspace\\eagler\\artifacts\\th09-windows\\sdk-sdl-3.4.12\\include",
+          "/ID:\\workspace\\eagler\\dependencies\\mesa-devel\\include",
+          "/IC:\\Users\\Ritosa\\.codex\\worktrees\\windows-native-ports\\eagler-touhou\\common\\include",
+          "D:\\workspace\\eagler\\.codex-tmp\\native-arm64-sdl-hosts-20261204\\msvc-probes\\th09.cpp"
+        ],
+        "exitCode": 0,
+        "firstErrors": [],
+        "fullProgramChecked": false
+      },
+      {
+        "game": "th10",
+        "header": "ports\\th10\\portable\\sdl\\Renderer.hpp",
+        "headerSha256": "4cc46fedbc76df8c24ba7b262ff6084f65fa4832386b6dc8e22a5995c51c8f2f",
+        "compiler": "MSVC 14.44 x64",
+        "command": [
+          "cl",
+          "/nologo",
+          "/std:c++17",
+          "/EHsc",
+          "/Zs",
+          "/DTH_NATIVE_PLATFORM=1",
+          "/DTH_SDL3=1",
+          "/DNOMINMAX",
+          "/DWIN32_LEAN_AND_MEAN",
+          "/ID:\\workspace\\eagler\\artifacts\\th09-windows\\sdk-sdl-3.4.12\\include",
+          "/ID:\\workspace\\eagler\\dependencies\\mesa-devel\\include",
+          "/IC:\\Users\\Ritosa\\.codex\\worktrees\\windows-native-ports\\eagler-touhou\\common\\include",
+          "D:\\workspace\\eagler\\.codex-tmp\\native-arm64-sdl-hosts-20261204\\msvc-probes\\th10.cpp"
+        ],
+        "exitCode": 2,
+        "firstErrors": [
+          "C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/ports/th10/portable/sdl/Renderer.hpp(73): error C3861: “export_name”: 找不到标识符",
+          "C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/ports/th10/portable/sdl/Renderer.hpp(73): error C4430: 缺少类型说明符 - 假定为 int。注意: C++ 不支持默认 int",
+          "C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/ports/th10/portable/sdl/Renderer.hpp(73): error C2059: 语法错误:“const”"
+        ],
+        "fullProgramChecked": false
+      },
+      {
+        "game": "th10-mp",
+        "header": "ports\\th10-mp\\portable\\sdl\\Renderer.hpp",
+        "headerSha256": "2a90e033c3c5730406f16ce22c4c2f1bb3741dcfc1ea716dddab2d38645514e5",
+        "compiler": "MSVC 14.44 x64",
+        "command": [
+          "cl",
+          "/nologo",
+          "/std:c++17",
+          "/EHsc",
+          "/Zs",
+          "/DTH_NATIVE_PLATFORM=1",
+          "/DTH_SDL3=1",
+          "/DNOMINMAX",
+          "/DWIN32_LEAN_AND_MEAN",
+          "/ID:\\workspace\\eagler\\artifacts\\th09-windows\\sdk-sdl-3.4.12\\include",
+          "/ID:\\workspace\\eagler\\dependencies\\mesa-devel\\include",
+          "/IC:\\Users\\Ritosa\\.codex\\worktrees\\windows-native-ports\\eagler-touhou\\common\\include",
+          "D:\\workspace\\eagler\\.codex-tmp\\native-arm64-sdl-hosts-20261204\\msvc-probes\\th10-mp.cpp"
+        ],
+        "exitCode": 2,
+        "firstErrors": [
+          "C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/ports/th10-mp/portable/sdl/Renderer.hpp(88): error C3861: “export_name”: 找不到标识符",
+          "C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/ports/th10-mp/portable/sdl/Renderer.hpp(88): error C4430: 缺少类型说明符 - 假定为 int。注意: C++ 不支持默认 int",
+          "C:/Users/Ritosa/.codex/worktrees/windows-native-ports/eagler-touhou/ports/th10-mp/portable/sdl/Renderer.hpp(88): error C2059: 语法错误:“const”"
+        ],
+        "fullProgramChecked": false
+      }
+    ],
+    "processSnapshot": [
+      {
+        "name": "build",
+        "handle": {
+          "pid": 3673334,
+          "pidStart": "166707326",
+          "started": 1796326077.889449
+        },
+        "live": true,
+        "exit": null
+      },
+      {
+        "name": "replay",
+        "handle": {
+          "pid": 3662668,
+          "pidStart": "166563806",
+          "started": 1796324642.6875792
+        },
+        "live": true,
+        "exit": null
+      }
+    ],
+    "snapshotCapturedAt": 1796326269.2515597,
+    "fullReplayQualified": false,
+    "physicalArm64Device": false,
+    "performanceQualified": false,
+    "nextAcceptance": [
+      "Complete th09 and th10-mp arm64 SDL builds and installations",
+      "Finish real th10 demo2 and Extra replay comparisons against existing x64 traces; demo2 has a recorded 30 point discrepancy",
+      "Run th08 and th09 arm64 replay and actual room lifecycle cases",
+      "Move remaining th08/th10 native host exports to the existing shared Wasm export boundary and regress Web",
+      "Windows arm64 SDKs, physical devices and native gameplay frame timing"
+    ],
+    "evidence": "native-arm64-sdl-hosts-evidence.zip",
+    "sha256": "667e4fab90a23021411c9171e0f6699bcbed9449fb28ef90464bdf07e2943d44"
   }
 }
