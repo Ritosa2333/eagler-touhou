@@ -34,6 +34,24 @@ npm --prefix launcher run dev:workspace
 
 普通版使用 C++17、CMake 3.27 及以上、SDL 3.2 及以上、SDL_ttf 和 OpenGL ES 3。SDL 与 GLES 优先通过 CMake 包接入，以 `CMAKE_PREFIX_PATH` 指定 SDK。自备 GLES SDK 时，`TH15_GLES_ROOT` 指向含 `include` 和目标架构库目录的根目录，共用组件按实际编译器识别架构。原生目标已接入本作的 thcrap 资源查找，thprac 界面使用 Web 构建。
 
+两版都提供 `th15_runtime` 静态库。游戏逻辑、原版资源解析及录像格式由该库构建。桌面可执行文件负责 SDL、图形、音频和本地资源加载。设置 `EAGLER_BUILD_SDL_HOST=OFF` 可在无设备 SDK 的环境中构建核心及运行 CTest。
+
+| 系统 | CMake 预设与目标 |
+| --- | --- |
+| Linux | `linux-x86`（i686 / SSE2）、`linux-x64`、`linux-arm64`、`linux-arm32`（ARMv7 hard-float） |
+| Windows | `windows-x86`（Win32）、`windows-x64`、`windows-arm64`；`windows-arm32` 默认构建核心，使用 Visual Studio 2022 的 ARM v143 工具集 |
+| 本机工具链 | `native` 使用环境中的编译器和 Ninja |
+
+从作品目录运行以下命令。交叉构建时，系统库、CMake 包和 EGL/GLES 需来自目标架构的 SDK 或 sysroot。交叉执行 CTest 可指定 `CMAKE_CROSSCOMPILING_EMULATOR`。
+
+```sh
+cmake --preset linux-arm32 -DEAGLER_BUILD_SDL_HOST=OFF
+cmake --build --preset linux-arm32
+ctest --test-dir ../../artifacts/native/th15/linux-arm32 --output-on-failure
+```
+
+带 SDL 宿主的构建与安装可从仓库根目录执行。
+
 ```powershell
 cmake -S ports/th15 -B build/th15 -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=SDL_SDK -DTH15_GLES_ROOT=GLES_SDK
 cmake --build build/th15
