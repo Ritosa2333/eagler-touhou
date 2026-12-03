@@ -1,4 +1,4 @@
-# TH13 MP 开发指南（M0 骨架 → M10 交付）
+# th13 MP 开发指南（M0 骨架 → M10 交付）
 
 规则真值见 [RULES.md](RULES.md)；网络/回滚架构参考 th12-mp 与共用 SDK：
 `../../docs/adaptation/multiplayer.md`（验收清单 MP-RULE/MP-01..15）、
@@ -12,7 +12,7 @@ InputLanes/NetplayRuntime/SessionSetup）与 `ports/th12-mp/docs/ROLLBACK_CADENC
 - 派生自 `ports/th13` @ `e1111b4daeb21296a5d0da526e2d512efc449aa2`
   （登记：`docs/migration/th13mp-derivation-20261108.md`；同步对见
   `docs/adaptation/port-sync.json` 的 `th13` 条目，`sync.mjs` 管理）。
-- SP 目录 `ports/th13` 是冻结基线：MP 需要的通用修复**先落 SP、再 sync 进 MP**；
+- SP 目录 `ports/th13` 独立维护普通版：MP 需要的通用修复**先落 SP、再 sync 进 MP**；
   禁止只改 MP 侧共享代码造成静默漂移（`portable/sdl` 与 th15 共享同理）。
 - 构建入口 `portable/build.mjs`（本目录副本）：`-DTH13_MULTIPLAYER=1` 常开；
   产物落 `web/artifacts/sdl3/`（与 SP 同名不同目录）。M0 门 = MP 构建产物与
