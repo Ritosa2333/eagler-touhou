@@ -19,7 +19,7 @@ import {checkPreparationAbort, preparationErrorText, type AcquisitionRequest, ty
 import {declareHostedOgg, ensureOggStartup, ensurePC98Disks, ensureRequiredSharedResources, musicTransport, musicModeLabel, oggMusic, packageResourceIds, remoteMusicResources,
   remoteRuntimeResources, sharedResources} from './game-resources';
 import {startPreparedGameBackground} from './game-preparation-background';
-import {runtimeOggFileIds} from './game-music-selection';
+import {oggStartup, requiresCompleteOgg, runtimeOggFileIds} from './game-music-selection';
 import {TH128_INSTALLED_LANGUAGE, th128InstalledConfigure, th128LanguageAvailable} from '../../src/launcher/th128-installed-config.mts';
 import {prepareTh128CloudLanguage} from './th128-cloud-language';
 import {selectTh128Edition, th128MountedLanguage} from '../../src/launcher/th128-managed-package.mts';
@@ -251,13 +251,12 @@ async function finishPlan(input: GamePreparationInput, initial: RuntimePlan, gua
         && (await acquisition.readCurrent(generation.game, {gameVersion: settings.gameVersion})).installation?.source === 'local')
       music = settings.musicPreference;
   }
-  // A late TH14 spectator may reach any stage before background installation
-  // can deliver its music. Use the same full soundtrack as the room preview.
-  const th14Spectator = input.settings.gameId === 'th14' &&
-    input.multiplayer?.kind === 'room' && input.multiplayer.options.netplaySpectator === true;
-  const completeOgg = (music === 'ogg-akyu' && ['th01','th02','th03','th04'].includes(input.settings.gameId)) || input.multiplayer?.kind === 'room-preload' || th14Spectator ||
-    ('requiresCompleteOgg' in musicPolicy && musicPolicy.requiresCompleteOgg) ||
-    input.settings.gameId === 'th09' && (input.multiplayer?.kind === 'room' || input.replayPath !== undefined || input.replayWorkspace === true);
+  const completeOgg = requiresCompleteOgg(settings.gameId, {
+    music, roomPreload: input.multiplayer?.kind === 'room-preload',
+    room: input.multiplayer?.kind === 'room',
+    spectator: input.multiplayer?.kind === 'room' && input.multiplayer.options.netplaySpectator === true,
+    replay: input.replayPath !== undefined || input.replayWorkspace === true,
+  });
   if (input.optionalDownloadSignal?.aborted) music = 'none';
   ({generation, music} = await ensureOggStartup({generation, productId: input.productId, music, acquisition, signal: input.signal,
     completeSet: completeOgg,
@@ -284,7 +283,7 @@ async function finishPlan(input: GamePreparationInput, initial: RuntimePlan, gua
     configure: th128?.configure ?? {language, music: musicTransport(music), resources: initial.th075SplitAssets || ids.length ? [] : remoteMusicResources(settings.gameId, music, host, input.baseUrl, t, input.productId),
       runtimeResources: initial.th075SplitAssets ? [] : remoteRuntimeResources(generation, host, metadata.releaseCatalog, acquisition.catalogUrl, t), runtimePack, sharedResources: shared, options},
     ...(generation ? {resourceFileIds: packageResourceIds(generation)} : {}),
-    ...(ids.length ? {localOgg: {fileIds: completeOgg ? ids : ids.slice(0, 2), fallbackToMidi: PRODUCT_GAMES[settings.gameId].musicCapabilities?.midi === true}} : {}),
+    ...(ids.length ? {localOgg: {fileIds: oggStartup(generation!, {productId: input.productId, completeSet: completeOgg, music}).fileIds, fallbackToMidi: PRODUCT_GAMES[settings.gameId].musicCapabilities?.midi === true}} : {}),
     launcherControls: launcherControls()};
   const resource = runtimePack ? `${entry?.title || entry?.id || t('language.fallbackName')} ${t('settings.language')}`
     : `${musicModeLabel(music, t)} ${t('settings.music')}`;

@@ -1,3 +1,4 @@
+import {oggStartup, requiresCompleteOgg} from '../app/services/game-music-selection';
 import assert from 'node:assert/strict';
 import {test} from 'vitest';
 import {zipSync} from 'fflate';
@@ -485,4 +486,31 @@ test('a Deflate ZIP is detected by its header and extracts only selected game re
 test('a separate BGM DAT uses the original resource import path instead of the ZIP parser', async () => {
   assert.equal(await isOriginalGameSelection([new File(['ZWAV'], 'thbgm.dat')]), true);
   await assert.rejects(createRetailPackage({game:'th08', inputs:[new File(['ZWAV'], 'thbgm.dat')]}), /th08\.dat/);
+});
+
+test('music readiness uses one barrier for progressive imports and complete runtime scenes', async () => {
+  function generation(game, count, installed) {
+    const ids=Array.from({length:count},(_,i)=>'track-'+i);
+    return {game, descriptor:{schema:'eagler-touhou/package/1',game,revision:'test',runtimeRequirement:{protocol:'eagler-touhou/1',target:game,dataFile:'data',dataLayout:PRODUCT_CONTENT[game].dataLayout},base:{files:['data']},files:{data:{source:'data.bin',target:'/data.bin',revision:'test'},...Object.fromEntries(ids.map((id,i)=>[id,{source:'music/'+i+'.ogg',target:'/music/'+i+'.ogg',revision:'test'}]))},
+      components:{ogg:{type:'music',files:ids}}}, files:Object.fromEntries(ids.slice(0,installed).map(id=>[id,{objectId:id}]))};
+  }
+  assert.equal(oggStartup(generation('th06',0,0)).ready,false);
+  assert.equal(oggStartup(generation('th06',1,1)).ready,true);
+  const progressive=generation('th06',3,2);
+  assert.equal(oggStartup(progressive).ready,true);
+  assert.equal(oggStartup(progressive,{roomPreload:true}).ready,false);
+  assert.equal(oggStartup(generation('th075',3,2)).ready,false);
+  assert.equal(oggStartup(generation('th075',3,3)).ready,true);
+  for(const options of [{room:true},{replay:true}])
+    assert.equal(requiresCompleteOgg('th09',options),true);
+  assert.equal(requiresCompleteOgg('th14',{room:true,spectator:true}),true);
+  assert.equal(requiresCompleteOgg('th02',{music:'ogg-akyu'}),true);
+  assert.equal(requiresCompleteOgg('th14',{room:true}),false);
+  const full=generation('th06',3,2);
+  const installed=[];
+  const result=await ensureOggStartup({generation:full,completeSet:true,music:'ogg-stream',translate:(key,p)=>p?.reason??key,onWarning:message=>{throw Error(message);},
+    acquisition:{getPackageFetch:()=>fetch,refreshInstalled:async()=>{},getMetadata:()=>({siteManifest:{shared:{},games:{th06:{gameDataImportOnly:false}}}}),getPublication:async()=>({catalog:{games:{th06:{revision:'test'}}}}),
+      installPublished:async(_game,options)=>{installed.push(...options.addFileIds);return {generation:{...full,files:{...full.files,'track-2':{objectId:'track-2'}}}};}}});
+  assert.equal(result.music,'ogg-stream');
+  assert.deepEqual(installed,['track-0','track-1','track-2']);
 });
