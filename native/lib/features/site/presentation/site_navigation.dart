@@ -8,8 +8,10 @@ import 'package:touhouonline/features/appearance/presentation/launcher_preferenc
 import 'package:touhouonline/l10n/strings.dart';
 import 'package:touhouonline/features/appearance/presentation/launcher_appearance.dart';
 import 'package:touhouonline/features/appearance/presentation/launcher_language.dart';
-import 'package:touhouonline/shared/ui/launcher_controls.dart';
 import 'package:touhouonline/features/site/presentation/site_documents.dart';
+
+const feedbackUrl =
+    'https://github.com/Ritosa2333/eagler-touhou/issues/new/choose';
 
 enum _SiteAction {
   firstUse(Icons.tips_and_updates_outlined, firstUsePath),
@@ -344,85 +346,83 @@ class DesktopSiteActions extends StatelessWidget {
     final strings = context.strings;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final dark = theme.brightness == Brightness.dark;
-
-    PopupMenuItem<VoidCallback> menuEntry(
-      IconData icon,
-      String label,
-      VoidCallback activate,
-    ) => PopupMenuItem(
-      value: activate,
-      height: 36,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      child: Row(
-        spacing: 10,
-        children: [
-          Icon(icon, size: 16, color: colors.onSurfaceVariant),
-          Flexible(child: Text(label)),
-        ],
+    final linkStyle = TextButton.styleFrom(
+      foregroundColor: colors.onSurfaceVariant,
+      minimumSize: const Size(0, 32),
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      visualDensity: VisualDensity.standard,
+      textStyle: theme.textTheme.labelLarge?.copyWith(
+        fontSize: 14,
+        fontWeight: FontWeight.w500,
       ),
+    );
+    final menuShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(8),
+      side: BorderSide(color: colors.outlineVariant),
+    );
+
+    Widget link(String label, VoidCallback onPressed, {Key? key}) => TextButton(
+      key: key,
+      style: linkStyle,
+      onPressed: onPressed,
+      child: Text(label),
     );
 
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        for (final (action, icon) in [
-          (_SiteAction.faq, _SiteAction.faq.icon),
-          (_SiteAction.support, _SiteAction.support.icon),
-          (
-            _SiteAction.theme,
-            dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+        MenuAnchor(
+          alignmentOffset: const Offset(0, 8),
+          useRootOverlay: true,
+          animated: !MediaQuery.disableAnimationsOf(context),
+          style: MenuStyle(
+            backgroundColor: WidgetStatePropertyAll(colors.surfaceContainer),
+            surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+            elevation: const WidgetStatePropertyAll(3),
+            padding: const WidgetStatePropertyAll(
+              EdgeInsets.symmetric(vertical: 4),
+            ),
+            minimumSize: const WidgetStatePropertyAll(Size(220, 0)),
+            maximumSize: const WidgetStatePropertyAll(
+              Size(288, double.infinity),
+            ),
+            shape: WidgetStatePropertyAll(menuShape),
           ),
-        ])
-          IconButton(
-            tooltip: action.label(strings),
-            onPressed: () => _activate(context, action, preferences),
-            icon: Transform.translate(
-              offset: const Offset(0, 2),
-              child: Icon(icon, size: 14),
-            ),
-          ),
-        SizedBox.square(
-          dimension: 32,
-          child: PopupMenuButton<VoidCallback>(
-            popUpAnimationStyle: LauncherControl.overlayMotion(context),
-            tooltip: strings.siteMenu,
-            padding: EdgeInsets.zero,
-            icon: Transform.translate(
-              offset: const Offset(0, 2),
-              child: const Icon(Icons.menu, size: 14),
-            ),
-            position: PopupMenuPosition.under,
-            offset: const Offset(0, 8),
-            constraints: const BoxConstraints(minWidth: 220, maxWidth: 288),
-            menuPadding: const EdgeInsets.symmetric(vertical: 4),
-            color: colors.surfaceContainer,
-            surfaceTintColor: Colors.transparent,
-            elevation: 3,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
-              side: BorderSide(color: colors.outlineVariant),
-            ),
-            onSelected: (activate) => activate(),
-            itemBuilder: (_) => [
-              menuEntry(
-                Icons.settings_outlined,
-                strings.launcherSettings,
-                onSettings,
+          menuChildren: [
+            for (final action in const [
+              _SiteAction.faq,
+              _SiteAction.multiplayer,
+              _SiteAction.firstUse,
+            ])
+              MenuItemButton(
+                style: const ButtonStyle(
+                  minimumSize: WidgetStatePropertyAll(Size(220, 36)),
+                  padding: WidgetStatePropertyAll(
+                    EdgeInsets.symmetric(horizontal: 12),
+                  ),
+                ),
+                onPressed: () => _activate(context, action, preferences),
+                child: Text(action.label(strings)),
               ),
-              const PopupMenuDivider(height: 9),
-              for (final (index, group) in _groups(strings).indexed) ...[
-                if (index > 0) const PopupMenuDivider(height: 9),
-                for (final action in group.entries)
-                  if (action != _SiteAction.theme)
-                    menuEntry(
-                      action.icon,
-                      action.label(strings),
-                      () => _activate(context, action, preferences),
-                    ),
-              ],
-            ],
-          ),
+          ],
+          builder: (context, controller, _) => link(strings.help, () {
+            if (controller.isOpen) {
+              controller.close();
+            } else {
+              controller.open();
+            }
+          }),
+        ),
+        link(strings.feedback, () => openSiteLink(context, feedbackUrl)),
+        link(
+          strings.donate,
+          () => _activate(context, _SiteAction.support, preferences),
+        ),
+        link(
+          strings.settings,
+          onSettings,
+          key: const ValueKey('masthead settings'),
         ),
       ],
     );
