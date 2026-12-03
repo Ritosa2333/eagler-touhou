@@ -31,6 +31,18 @@ function deltaFunctions(source) {
   .map(name=>functionSource(source,new RegExp('(?:bool|void) Touch::'+name+'\\('))).join('\n');
 }
 for(const directory of directories.filter(directory => !["ports/th01","ports/th02","ports/th03","ports/th04"].includes(directory))){
+ if(directory==='ports/th128-mp'){
+  test(directory+' held contact is sampled on consecutive synchronized frames until release',async()=>{
+   const {createSeatInput,TH128_HELD}=await import(pathToFileURL(resolve(root,directory,'runtime/seat-input.mjs')));
+   const input=createSeatInput({allowedMask:TH128_HELD.ArrowRight});
+   input.touch(7,TH128_HELD.ArrowRight);
+   assert.equal(input.read(),TH128_HELD.ArrowRight);
+   assert.equal(input.read(),TH128_HELD.ArrowRight);
+   input.finishTouch(7);
+   assert.equal(input.read(),0);
+  });
+  continue;
+ }
  if(directory==='ports/th128'){
   test(directory+' held pointer resumes after native player relocation',()=>{
    execFileSync(process.execPath,['--test','tests/thprac128/upstream-touch.test.mjs','tests/thprac128/full-touch-page.test.mjs'],

@@ -9,6 +9,16 @@ import {targets,inspectInputs,root} from './inputs.mjs';
 const selected=process.env.EAGLER_PORT_CHECK_GAMES?JSON.parse(process.env.EAGLER_PORT_CHECK_GAMES):null;
 for(const target of targets().filter(target=>(!selected||selected.includes(target.game))&&! ["th01","th02","th03","th04"].includes(target.game)))test(`${target.game} ${target.variant} compiles its SFX output route`,()=>{
  const inputs=inspectInputs(target),owner=resolve(root,target.directory);
+ if(target.game==='th128' && target.variant==='multiplayer'){
+  assert(inputs.translationUnits.includes('../th128/src/runtime/WorldExports.cpp'));
+  const hooks=resolve(owner,'native/CoopSeats.inc');
+  assert(inputs.inputFiles.includes(hooks));
+  const native=readFileSync(hooks,'utf8'), stage=readFileSync(resolve(owner,'runtime/coop-stage.mjs'),'utf8');
+  for(const endpoint of ['th128_coop_sound_count','th128_coop_sound_data']){
+   assert(native.includes(endpoint));assert(stage.includes('_'+endpoint));
+  }
+  execFileSync(process.execPath,['--test','tests/coop-sound.test.mjs'],{cwd:owner,windowsHide:true});return;
+ }
  if(target.game==='th128'){
   const native='src/runtime/WorldExports.cpp';
   assert(inputs.translationUnits.includes(native));

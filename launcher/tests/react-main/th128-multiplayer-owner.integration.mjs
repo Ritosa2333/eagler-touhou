@@ -186,14 +186,9 @@ export async function verifyTh128MultiplayerParent(api){
       assert.ok(f.navigations.every(url=>url==='about:blank'),change);assert.equal(f.reads.length,0);
     }finally{f.dispose();}
   }
-  for(const change of ['unversioned-entry']){
-    const manifest=hostManifest(packageFiles().generation);
-    if(change==='profile')manifest.profile='production';
-    if(change==='test-build')manifest.shared.testBuild=false;
-    if(change==='unversioned-entry')manifest.games.th128.multiplayerRuntime='runtime/th128/multiplayer/th128.html';
-    if(change==='no-runtime-manifest')delete manifest.shared.runtimeManifest;
-    assert.throws(()=>api.validateSiteManifest(manifest),/invalid Site Manifest games|immutable generation/,change);
-  }
+  const unversioned = hostManifest(packageFiles().generation);
+  unversioned.games.th128.multiplayerRuntime = 'runtime/th128/multiplayer/th128.html';
+  assert.throws(() => api.validateSiteManifest(unversioned), /invalid Site Manifest games|immutable generation/);
   result.push('ordinary, foreign and mismatched entries receive no navigation or Package data');
   return result;
 }
