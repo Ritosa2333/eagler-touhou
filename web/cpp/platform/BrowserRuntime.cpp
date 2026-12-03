@@ -259,7 +259,7 @@ bool BrowserRuntime::prepare_loading(){
     if(!has_surface(8)&&!load_surface(8,"title/th08logo.jpg"))return false;
 #ifdef TH_NATIVE_PLATFORM
     if(!has_surface(9)){
-        size_t count=0;void* pixels=SDL_LoadFile("/eagler-startup.rgba",&count);
+        size_t count=0;void* pixels=SDL_LoadFile(sdl_host_path("/eagler-startup.rgba").c_str(),&count);
         if(pixels){const bool valid=count==1280*960*4&&put_image("eagler-startup",1280,960,static_cast<u8*>(pixels),u32(count));SDL_free(pixels);if(!valid||!load_surface(9,"eagler-startup"))return false;}
     }
 #endif
