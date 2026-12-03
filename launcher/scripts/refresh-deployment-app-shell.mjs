@@ -257,8 +257,7 @@ if (runtimeOption) {
   const copied = new Set();
   for (const [game, update] of Object.entries(runtimeRelease.games)) {
     const product = PRODUCT_GAMES[game];
-    if (!hostManifest.games[game] && product?.importOnly && product.localLanguageOptions &&
-        !product.multiplayerRuntime && !update.multiplayerRuntime) {
+    if (!hostManifest.games[game] && product?.importOnly && product.localLanguageOptions) {
       const features = Object.fromEntries(HOST_RUNTIME_FEATURE_IDS.map(feature => [feature, update.features[feature] === true]));
       hostManifest.games[game] = createImportOnlyGameEntry(game, `${update.runtime.root}/${game}.html?hosted=1`, features);
       assertReactFrontendGameCoverage(selectedArtifact, [game]);
@@ -282,7 +281,9 @@ if (runtimeOption) {
     }
     for (const field of ["runtime", "multiplayerRuntime"]) {
       const next = update[field];
-      if (Boolean(next) !== Boolean(host[field])) throw new Error(`${game}: Runtime variant changed`);
+      const addingMultiplayer = field === "multiplayerRuntime" && next && !host[field] &&
+        product?.importOnly && product.multiplayerRuntime && product.localLanguageOptions;
+      if (!addingMultiplayer && Boolean(next) !== Boolean(host[field])) throw new Error(`${game}: Runtime variant changed`);
       if (!next) continue;
       if (!copied.has(next.root)) {
         const runtimeRoot = next.root.slice(0, -(next.generation.length));
@@ -293,7 +294,7 @@ if (runtimeOption) {
         if (generated.generation !== next.generation) throw new Error(`${game}: Runtime generation mismatch`);
         copied.add(next.root);
       }
-      const url = new URL(host[field], "https://runtime.invalid/");
+      const url = new URL(addingMultiplayer ? host.runtime : host[field], "https://runtime.invalid/");
       url.pathname = `/${next.root}/${game}.html`;
       url.searchParams.delete("v");
       host[field] = url.pathname.slice(1) + url.search;

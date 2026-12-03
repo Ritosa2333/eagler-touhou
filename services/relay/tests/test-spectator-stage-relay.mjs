@@ -29,11 +29,11 @@ try{
   const id=`${product}-${6300+n++}`,base=`room=${id}&run=1&players=2`,prefix=product+'_';
   const forwarded=values=>Buffer.from([...(multiplayerConfigForProduct(product).relaySourceEnvelope?[0xe6,0]:[]),...values]);
   const host=await open(`room=${id}&lobby=${prefix}host&member=${prefix}member_host`),guest=await open(`room=${id}&lobby=${prefix}guest&member=${prefix}member_guest`);
-  send(host,{type:'take-seat',seat:0,loadout:0});send(guest,{type:'take-seat',seat:1,loadout:1});
+  send(host,{type:'take-seat',seat:0,loadout:0});send(guest,{type:'take-seat',seat:1,loadout:Math.min(1,multiplayerConfigForProduct(product).loadouts.length-1)});
   await wait(()=>room(host)?.seats?.[0]&&room(host)?.seats?.[1],'seats');
   send(guest,{type:'spectate'});
   await wait(()=>!room(host)?.seats[1]&&room(host)?.spectators.some(s=>s.clientId===prefix+'guest'),'seated guest voluntarily moves to spectator');
-  send(guest,{type:'take-seat',seat:1,loadout:1});
+  send(guest,{type:'take-seat',seat:1,loadout:Math.min(1,multiplayerConfigForProduct(product).loadouts.length-1)});
   await wait(()=>room(host)?.seats[1]?.clientId===prefix+'guest','spectator returns to player seat');
   if (multiplayerConfigForProduct(product).inputTiming) {
   send(host,{type:'timing-settings',rollbackEnabled:false,timingChoice:4});

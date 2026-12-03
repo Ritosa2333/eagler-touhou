@@ -529,7 +529,7 @@ async function assertAppManagedRuntimeShell(buildRoot, game, variant, stem = gam
   const protocolSources = [{ name: `${stem}.html`, source }];
   if (PRODUCT_GAMES[game].runtimeFileLayout === "directory") {
     const files = declaredFiles || JSON.parse(await readFile(resolve(buildRoot, "runtime-files.json"), "utf8")).files;
-    for (const name of runtimeFileNames(game, files)) {
+    for (const name of runtimeFileNames(game, files, variant)) {
       if (!/\.(?:html|m?js)$/i.test(name) || name === `${stem}.html`) continue;
       protocolSources.push({ name, source: await readFile(resolve(buildRoot, name), "utf8") });
     }
@@ -707,7 +707,7 @@ for (const game of gameIds.filter(id => PRODUCT_GAMES[id].runtimeFileLayout === 
     const multiplayerBuild = builds[`${game}Multiplayer`];
     const multiplayerDeclared = runtimeRelease?.games[game]?.multiplayerRuntime?.files ||
       JSON.parse(await readFile(resolve(multiplayerBuild, "runtime-files.json"), "utf8")).files;
-    const multiplayerNames = runtimeFileNames(game, multiplayerDeclared);
+    const multiplayerNames = runtimeFileNames(game, multiplayerDeclared, "multiplayer");
     const multiplayerRoot = resolve(appRuntimeRoot, "multiplayer");
     await assertAppManagedRuntimeShell(multiplayerBuild, game, "multiplayer", stem, multiplayerDeclared);
     for (const name of multiplayerNames) {
@@ -732,7 +732,7 @@ for (const game of gameIds.filter(id => PRODUCT_GAMES[id].runtimeFileLayout === 
     ...(declaredOgg ? { ogg: declaredOgg } : {}),
   };
   if (productRequiresImport(game) && product.localLanguageOptions) {
-    manifest.games[game] = createImportOnlyGameEntry(game, entry.runtime, entry.features);
+    manifest.games[game] = createImportOnlyGameEntry(game, entry.runtime, entry.features, entry.multiplayerRuntime);
   } else if (serverResourceMode === RESOURCE_MODE_IMPORT || productRequiresImport(game)) {
     delete entry.package;
     delete entry.gameData.source;

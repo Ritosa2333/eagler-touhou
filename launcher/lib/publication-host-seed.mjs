@@ -42,7 +42,7 @@ export function createPublicationHostSeed(profile, games = Object.keys(PRODUCT_C
 }
 
 /** The host supplies the program. Players import the edition matching this DATA identity. */
-export function createImportOnlyGameEntry(game, runtime, features) {
+export function createImportOnlyGameEntry(game, runtime, features, multiplayerRuntime) {
   const product = PRODUCT_GAMES[game];
   const content = PRODUCT_CONTENT[game];
   if (!product?.importOnly || !content?.importIdentity || !product.localLanguageOptions?.length) {
@@ -54,6 +54,7 @@ export function createImportOnlyGameEntry(game, runtime, features) {
     title: product.title,
     subtitle: product.subtitle,
     runtime,
+    ...(multiplayerRuntime ? {multiplayerRuntime} : {}),
     features,
     gameData: {
       path: product.package.dataTarget.slice(1),
