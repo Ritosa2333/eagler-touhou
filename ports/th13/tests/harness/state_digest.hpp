@@ -719,6 +719,8 @@ inline void digest_value(Digest64& d, const PlayerBombOrb& v) {
     digest_value(d, v.explosion_damage_clock);
     d.f32(v.radius);
     d.f32(v.speed);
+    d.f32(v.orbit_center_x);
+    d.f32(v.orbit_center_y);
     d.f32(v.velocity_x);
     d.f32(v.velocity_y);
     d.f32(v.accumulated_damage);
