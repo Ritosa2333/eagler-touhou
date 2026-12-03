@@ -22,7 +22,13 @@ test("release planning separates publication changes from game compilation", asy
     git("init", "-q");
     await put("launcher/config/runtime-builds.json", JSON.stringify({defaults: {}, games: {th08: {workspaceRepository: "port", variants: {normal: {}}}}}));
     await put("launcher/config/workspace.json", JSON.stringify({repositories: {port: "ports/th08"}}));
-    await put("common/contracts/product-catalog.mjs", 'export const HOST_PROTOCOL="fixture", PRODUCT_FEATURE_POLICY={}, PRODUCT_GAMES={th08:{features:{languages:false}}};');
+    const product = {features: {languages: false}, runtime: './runtime/th08/th08.html',
+      multiplayerRuntime: './runtime/th08/multiplayer/th08.html',
+      musicRuntime: {localOggConfigureMode: 'runtime-selection', requiresCompleteOgg: true},
+      package: {musicMounts: {ogg: '/music'}}};
+    const putProduct = () => put("common/contracts/product-catalog.mjs",
+      `export const HOST_PROTOCOL="fixture", PRODUCT_FEATURE_POLICY={}, PRODUCT_GAMES=${JSON.stringify({th08: product})};`);
+    await putProduct();
     await put("launcher/lib/runtime-generations.mjs", "// publication before");
     await put("ports/th08/runtime.cpp", "// game before");
     await mkdir(resolve(root, "launcher/scripts"), {recursive: true});
@@ -31,8 +37,23 @@ test("release planning separates publication changes from game compilation", asy
     const base = commit();
     await put("launcher/lib/runtime-generations.mjs", "// publication after");
     const publication = commit();
-    const plan = head => JSON.parse(execFileSync(process.execPath, [script, base, head], {encoding: "utf8"}));
+    await put('deployed-site.json', JSON.stringify({games: {th08: {
+      runtime: 'runtime/th08/current/th08.html', multiplayerRuntime: 'runtime/th08/multiplayer/current/th08.html',
+    }}}));
+    await put('deployed-release.json', JSON.stringify({files: [
+      {path: 'runtime/th08/current/th08.html'}, {path: 'runtime/th08/multiplayer/current/th08.html'},
+    ]}));
+    const plan = head => JSON.parse(execFileSync(process.execPath, [script, base, head,
+      resolve(root, 'deployed-site.json'), resolve(root, 'deployed-release.json')], {encoding: "utf8"}));
     assert.deepEqual(plan(publication).updates, []);
+    delete product.musicRuntime.requiresCompleteOgg;
+    product.musicRuntime.startupTracks = ['title.ogg', 'stage1.ogg'];
+    await putProduct();
+    assert.deepEqual(plan(commit()).updates, [], 'waiting for existing opening tracks does not republish resource files');
+    product.package.musicMounts.ogg = '/bgm';
+    await putProduct();
+    assert.deepEqual(plan(commit()).updates.map(({game, rebuild, resources}) => ({game, rebuild, resources})),
+      [{game: 'th08', rebuild: false, resources: true}], 'changing the resource mount still requires resource publication');
     await put("ports/th08/runtime.cpp", "// game after");
     assert.deepEqual(plan(commit()).updates.map(({game, rebuild}) => ({game, rebuild})), [{game: "th08", rebuild: true}]);
   } finally {await rm(root, {recursive: true, force: true});}
