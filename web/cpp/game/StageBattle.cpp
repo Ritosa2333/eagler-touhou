@@ -1968,7 +1968,7 @@ void StageBattle::on_bomb_key() {
         if (!ok) error_ = "Bomb screen shake registration failed";
     }
     bomb_orbs = {};
-    if (character_ == 3) youmu_bomb_.reset();
+    if (character_ == 3) youmu_bomb_.begin();
     youmu_slash_spawns_.clear();
     bomb_angle_ = -1.5707964f;
     bomb_visual_angle_ = bomb_angle_;
