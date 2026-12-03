@@ -55,7 +55,7 @@ th09 的同一 CMake 入口也支持 Windows/Linux，复用公共编译策略、
 
 ### 独立核心检查
 
-th10、th15 两版可单独构建 `th10_runtime`、`th15_runtime`。SDL 宿主默认开启，正式程序沿用各作原生构建。适配新工具链时，可先检查核心：
+th08、th10、th15 两版可单独构建各自的 `th08_runtime`、`th10_runtime`、`th15_runtime`。SDL 宿主默认开启，正式程序沿用各作原生构建。适配新工具链时，可先检查核心：
 
 ```sh
 cmake -S ports/th10 -B /tmp/th10-core -DEAGLER_BUILD_SDL_HOST=OFF -DBUILD_TESTING=OFF

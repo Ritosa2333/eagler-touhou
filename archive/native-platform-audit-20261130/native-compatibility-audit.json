@@ -38472,5 +38472,226 @@
     ],
     "evidence": "native-th10-runtime-boundary-evidence.zip",
     "sha256": "d37f01c47318264ea82daf345250955f11f72616dec88957a1778e01057546c3"
+  },
+  "th08CoreBoundary": {
+    "date": "2026-12-04",
+    "validationStarted": "2026-12-03",
+    "sourceHead": "4da39476fae1a72c853c2f3052e00547f1749faf",
+    "baselineHead": "accce78a57081b36ff60ec78e3a9ae49aad7c6ab",
+    "sourceFiles": 1568,
+    "sdlHostDefault": "ON",
+    "coreOnlyOption": "EAGLER_BUILD_SDL_HOST=OFF",
+    "coreOnlyScope": "Compiler and dependency boundary, not a runnable game.",
+    "cores": [
+      {
+        "arch": "x64",
+        "game": "th08",
+        "archiveSha256": "ba75daddce2818e5e3f8a7f39f5986282414579629d905de3543404ca2aa01e2",
+        "coreCompilationUnits": 179,
+        "archiveMembers": 179,
+        "machine": "AMD64 COFF",
+        "sdkHostDisabled": true,
+        "noSdlCompileDefinition": true,
+        "physicalDeviceRun": false
+      },
+      {
+        "arch": "x64",
+        "game": "th08-mp",
+        "archiveSha256": "238d96a4e5f8959d6926a24ae7a648bda2837e04d7f5339bfe5bd2150a1dbb03",
+        "coreCompilationUnits": 199,
+        "archiveMembers": 199,
+        "machine": "AMD64 COFF",
+        "sdkHostDisabled": true,
+        "noSdlCompileDefinition": true,
+        "physicalDeviceRun": false
+      },
+      {
+        "arch": "arm64",
+        "game": "th08",
+        "archiveSha256": "1dad7ccd2f45c28c4600ff3d2a44be26920d15107db11fe3f0bad1a175b397b7",
+        "coreCompilationUnits": 179,
+        "archiveMembers": 179,
+        "machine": "AArch64 ELF64",
+        "sdkHostDisabled": true,
+        "noSdlCompileDefinition": true,
+        "physicalDeviceRun": false
+      },
+      {
+        "arch": "arm64",
+        "game": "th08-mp",
+        "archiveSha256": "d6fc12137352a1b2550589f04c2a74a46f099f672eeaed79f743ca60c94e8891",
+        "coreCompilationUnits": 199,
+        "archiveMembers": 199,
+        "machine": "AArch64 ELF64",
+        "sdkHostDisabled": true,
+        "noSdlCompileDefinition": true,
+        "physicalDeviceRun": false
+      }
+    ],
+    "hostSources": [
+      {
+        "game": "th08",
+        "ordinaryHostSources": 196,
+        "splitHostAndCoreSources": 196,
+        "sourceSetsEqual": true,
+        "coreArchiveUnchangedWhenEnablingHost": true
+      },
+      {
+        "game": "th08-mp",
+        "ordinaryHostSources": 225,
+        "splitHostAndCoreSources": 225,
+        "sourceSetsEqual": true,
+        "coreArchiveUnchangedWhenEnablingHost": true
+      }
+    ],
+    "rendererLayoutBytes": 436,
+    "rendererLayoutPairs": 4,
+    "localizationStringsPerMode": 3,
+    "localizationBeforeCurrentEqual": true,
+    "practiceConfigurationsPerMode": 12,
+    "practiceBytesEqual": true,
+    "linuxOrdinary": {
+      "selectedStates": 9241,
+      "allStateBytesEqual": true,
+      "stateSha256": "9283e404b8b73d203edf4aa18868f7026f34c0e8d93181f391eded7913a9a24a",
+      "finalScore": 7433064
+    },
+    "linuxMultiplayer": {
+      "completeFrames": 500,
+      "oldProducerInputSha256": "0032f23fb88c20496399ea1462f39c200625877a74ac1239c2f4ef041798f5f1",
+      "entrySha256": "7c62ac6f67f1f3ebce6bfde7bbc77d7840fa02570d3e85206643c9a5da53e061",
+      "fullWorldHashTrace": false
+    },
+    "webOrdinary": {
+      "allStateSamplesEqual": true,
+      "samples": 9242,
+      "finalState": [
+        9259,
+        0,
+        1,
+        1,
+        1
+      ],
+      "images": [
+        {
+          "checkpoint": 100,
+          "cursor": 100,
+          "sha256": "049a71c1ffd4ee09cc15e7ddcdbec9c552402aff0eac4268433c4b0431cb75d7"
+        },
+        {
+          "checkpoint": 1000,
+          "cursor": 1000,
+          "sha256": "25aff32037a4b7db3963a25340af96301455f2405b9f3d1aebce80c3d6e55013"
+        },
+        {
+          "checkpoint": 5000,
+          "cursor": 5000,
+          "sha256": "c1888c98625d609f11fc701dc7d7b3f73422c26d2d303978ceba9bfc158d9038"
+        }
+      ],
+      "memory": "ArrayBuffer",
+      "workers": {
+        "Worker": 0,
+        "SharedWorker": 0
+      }
+    },
+    "webMultiplayer": [
+      {
+        "folder": "web-mp/before",
+        "players": 2,
+        "frames": 500,
+        "passed": true
+      },
+      {
+        "folder": "web-mp/current",
+        "players": 2,
+        "frames": 500,
+        "passed": true
+      },
+      {
+        "folder": "web-mp-postjoin/current",
+        "players": 2,
+        "frames": 500,
+        "passed": true
+      }
+    ],
+    "textureHistoryPlayers": [
+      2,
+      3
+    ],
+    "webMemory": "ArrayBuffer",
+    "webWorkers": 0,
+    "postMergeWindowsFailureCases": 3,
+    "currentWebInputs": [
+      {
+        "case": "th08",
+        "inputFiles": 434,
+        "allDeliveryBytesMatch": true,
+        "wasmSha256": "f292233029e1d0cb0260c840d7023c5fd1c1c5aee481ec94ede67893241c55f9"
+      },
+      {
+        "case": "th08-mp",
+        "inputFiles": 564,
+        "allDeliveryBytesMatch": true,
+        "wasmSha256": "cbb960f1ebfde974b0838611f86cfd64b642aba007b02f27fd66df71b02627ba"
+      },
+      {
+        "case": "th08-mp-fixtures",
+        "inputFiles": 573,
+        "allDeliveryBytesMatch": true,
+        "wasmSha256": "86043672142554ed459b0d2fbff326cb201e48c69dee9031a88aee1b57327044"
+      }
+    ],
+    "sourceHistory": {
+      "sourceHead": "4da39476fae1a72c853c2f3052e00547f1749faf",
+      "refs": [
+        {
+          "ref": "refs/heads/port-history/th08",
+          "before": "131a3dbb054801fb1214dce23fbaf32aacb84217",
+          "after": "131a3dbb054801fb1214dce23fbaf32aacb84217",
+          "treeEqual": true,
+          "fastForward": true
+        },
+        {
+          "ref": "refs/heads/port-history/th08mp",
+          "before": "8d6beef8a6a031e2b05c9520e6066044c5d2f456",
+          "after": "c26b8914b12fa61c7d8a5b55c2557f71e2a67f25",
+          "treeEqual": true,
+          "fastForward": true
+        }
+      ],
+      "aheadBehind": "0\t153",
+      "standardSubtree": {
+        "sourceHead": "4da39476fae1a72c853c2f3052e00547f1749faf",
+        "sourceAnchors": 13,
+        "sourceRecord": {
+          "destination": "ports/th08-mp",
+          "currentMode": "git-subtree",
+          "commit": "ed28bff70dd7075d028944869b4b8083aff52db8",
+          "subtree": {
+            "upstreamCommit": "ed28bff70dd7075d028944869b4b8083aff52db8",
+            "initialJoin": "e4b1247a9f8657693c7c8ba8523537cdf2a06684",
+            "initialSplit": "c552a75020cc3839645e71eaa7f34f101030a79b",
+            "latestJoin": "331a31b0a8b4cb9209827003724718e8b1a34ad4",
+            "currentSplit": "c26b8914b12fa61c7d8a5b55c2557f71e2a67f25"
+          }
+        },
+        "exported": "c26b8914b12fa61c7d8a5b55c2557f71e2a67f25",
+        "treeEqual": true,
+        "originalAncestor": true,
+        "currentSplitAncestor": true
+      }
+    },
+    "performanceQualified": false,
+    "scopeGaps": [
+      "Full arm64 SDL applications and physical devices",
+      "Fresh Windows visible-window replay and gameplay frame timing",
+      "th08 multiplayer phase timing",
+      "Complete native spectator interactions, natural settlement and normal room exit on current packages",
+      "Actual audio/MIDI device quality and device loss",
+      "Optional startup image visual inspection"
+    ],
+    "evidence": "native-th08-core-boundary-evidence.zip",
+    "sha256": "33724b812d21b54e7942e124b8538ed0ff6d61607dc12a8bb2759b501d71e255"
   }
 }

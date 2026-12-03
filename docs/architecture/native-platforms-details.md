@@ -38,11 +38,13 @@ flowchart TD
 | 原生服务 | [NativeRoomTransport](../../common/include/eagler/netplay/NativeRoomTransport.hpp)、[NativeLobby](../../common/include/eagler/netplay/NativeLobby.hpp)、[NativeRuntime](../../common/include/eagler/io/NativeRuntime.hpp) | 封装 SDK、工作线程、房间和制品读取。大厅接口仍公开依赖 JSON，传输接口使用标准 C++ 类型。 |
 | 构建与安装 | [common CMake](../../common/CMakeLists.txt)、[编译策略](../../common/cmake/NativeCompiler.cmake)、[安装](../../common/cmake/NativeRuntime.cmake) | 按目标工具链组装依赖、程序与许可文件，记录实际入口及目标架构。 |
 
-th10、th12、th15、th17 两版已有独立游戏库目标，th12 另有 `th12_sdl_host`。th10、th15 的本地化读取通过宿主接口接入。SDL 宿主默认开启，关闭选项用于独立编译核心、检查目标工具链和依赖边界。[核心编译](../adaptation/build.md#独立核心检查) | [th10 目标](../../ports/th10/CMakeLists.txt) | [th15 目标](../../ports/th15/CMakeLists.txt)
+th08、th10、th12、th15、th17 两版已有独立游戏库目标，th12 另有 `th12_sdl_host`。th08、th10、th15 的本地化读取通过宿主接口接入。SDL 宿主默认开启，关闭选项用于独立编译核心、检查目标工具链和依赖边界。[核心编译](../adaptation/build.md#独立核心检查) | [th08 目标](../../ports/th08/CMakeLists.txt) | [th10 目标](../../ports/th10/CMakeLists.txt) | [th15 目标](../../ports/th15/CMakeLists.txt)
 
 th10 的 `RuntimeHost` 复用现有虚拟路径读取和 SDL 日志，码表随内容根目录解析。核心目标公开传递模式与数据布局宏，SDL 宏和设备依赖归宿主。宿主链接完整核心对象集，共用源码组件在最终调用方编译。提示文件的小数读取使用固定版本 fast_float，许可随原生包安装。x64 与 Android arm64 核心已通过编译，完整 arm64 程序与设备另验。[编译与回放证据](../../archive/native-platform-audit-20261130/README.md#th10-核心与宿主)
 
-th08、th09、th11、th13、th14 的入口主要将游戏与宿主源码编入同一程序。th08、th09 的本地化码表和日志直接调用 SDL，游戏代码还引用宿主的路径声明；th13 的游戏绘制接口引用 `portable/sdl` 下的状态类型。继续沿实际调用方收拢依赖。
+th08 的 `RuntimeHost` 接入现有文件与日志服务，纹理回滚引用无 SDK 的状态数据，GPU 日志实现在宿主编译。x64 与 Android arm64 核心已通过编译，渲染状态布局与拆分前一致。原生与 Web 回放按各自实际入口验收。[构建、布局与回放](../../archive/native-platform-audit-20261130/README.md#th08-核心与宿主)
+
+th09、th11、th13、th14 的入口主要将游戏与宿主源码编入同一程序。th09 的本地化码表和日志直接调用 SDL，游戏代码还引用宿主的路径声明；th13 的游戏绘制接口引用 `portable/sdl` 下的状态类型。继续沿实际调用方收拢依赖。
 
 ## 运行链路与所有权
 
@@ -80,7 +82,7 @@ th08、th09、th11、th13、th14 的入口主要将游戏与宿主源码编入�
 
 | 结构问题 | 当前证据 | 下一步边界 |
 | --- | --- | --- |
-| 核心与宿主的构建隔离不一致 | th10、th12、th15、th17 已拆库，其余多作仍为混合源码目标，部分游戏目录直接引用宿主头文件 | 沿现有绘制、日志、文件和音频入口收拢依赖，再独立构建核心；逐作以回放证明行为。 |
+| 核心与宿主的构建隔离不一致 | th08、th10、th12、th15、th17 已拆库，其余多作仍为混合源码目标，部分游戏目录直接引用宿主头文件 | 沿现有绘制、日志、文件和音频入口收拢依赖，再独立构建核心；逐作以回放证明行为。 |
 | 大厅与观战在构建上仍绑定 WebRTC | `EAGLER_COMMON_NATIVE_ROOM` 要求启用 WebRTC，相关实现并入同一传输目标 | 接入需要独立大厅或观战的宿主时，复用现有接口拆目标，依据真实调用方验收。[当前组装](../../common/CMakeLists.txt) |
 | 原生准备覆盖与安装布局尚未统一 | th09、th11、th15 已绑定本机制品，桌面辅助入口假定 `bin/program` | 接入其余六作，再按目标系统处理依赖与应用布局；移动平台沿现有 `ReadNativeRuntime` 入口提供根目录和模块。 |
 | 桌面事件与图形路径尚未覆盖完整设备生命周期 | 已有失焦和退出接线，移动端前后台、低内存及 GPU 重建需实际设备 | 参考 th06、th07 的现有入口，逐项接入已有设备模块。 |
@@ -239,6 +241,8 @@ th11、th15 当前接入原生游戏入口及房间配置文件，其余宿主�
 验收复用现有流程。真实录像全速播完，核对输入哈希、逻辑帧、分数和退出码。正常节拍下统计实战工作耗时，目标基本稳定低于 16.67 ms，并记录超限帧数、最长连续段、P95 和 P99。软件等待、更新、绘制、提交及音频分别解释，正常加载、对话、暂停、转场和结算按已有口径记录。[原生验收](../adaptation/validation.md#windows-原生验收)
 
 th14 的 `update_draw_ns` 包含 SDL 事件、游戏步进与绘制。`present_ns` 包含最后一次画面复制和窗口交换，`audio_ns` 记录提交后的主线程音频入口。Web 帧内补给计入主线程，原生混音在设备回调中单独验收。[宿主入口](../../ports/th14/runtimes/th12/th12_web/cpp/sdl/Application.cpp) | [帧时分段](../../archive/native-platform-audit-20261130/README.md#th14-第六关分段复测) | [设备验收](../../archive/native-platform-audit-20261130/README.md#th14-音频设备回调)
+
+th08 多人宿主记录总帧耗时，阶段计时字段当前未接线，零值不表示对应工作没有耗时。分段测量需沿多人节拍接入；普通版已有阶段计时。[入口](../../ports/th08-mp/web/cpp/sdl/GameHost.cpp)
 
 多人宿主一次显示帧可能覆盖多个逻辑步，同一游标也可能连续呈现两次。帧时统计保留所有实战显示采样，录像行为按逻辑游标对照确认状态、分数和已有世界哈希。th17 正常节拍的 1,658 个显示采样与独立诊断中的 1,704 个逻辑状态分别计数。[显示采样与逻辑对照](../../archive/native-platform-audit-20261130/README.md#th17-音频设备回调)
 
