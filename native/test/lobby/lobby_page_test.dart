@@ -707,23 +707,29 @@ void main() {
       expect(bounds.right, lessThanOrEqualTo(320));
     }
     expect(
-      tools.map((control) => tester.getCenter(control).dy).toSet(),
+      {...tools, works}.map((control) => tester.getCenter(control).dy).toSet(),
       hasLength(1),
     );
+    expect(
+      tester.getRect(works).left,
+      lessThan(tester.getRect(tools.first).left),
+    );
+    expect(tester.getCenter(all).dy, lessThan(tester.getCenter(works).dy - 8));
 
     await _tap(tester, find.byTooltip('只看 東方花映塚'));
     expect(find.text('1 个房间'), findsOneWidget);
     await _tap(tester, works);
-    await _tap(
-      tester,
-      find.descendant(
-        of: find.byType(MultiplayerBookSidebar),
-        matching: find.byTooltip('筛选 東方紅魔郷'),
-      ),
+    final picked = find.descendant(
+      of: find.byType(MultiplayerBookSidebar),
+      matching: find.byKey(const ValueKey((BookCategory.windows, 'th06'))),
     );
+    await tester.ensureVisible(picked);
+    await tester.pumpAndSettle();
+    await _tap(tester, picked);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text('2 个房间'), findsOneWidget);
+    expect(find.text('1 个房间'), findsOneWidget);
+    expect(find.byKey(const ValueKey('th06-5601')), findsOneWidget);
 
     await _tap(tester, find.byTooltip('筛选房间'));
     await _tap(tester, find.text('可观战'));
@@ -950,9 +956,25 @@ void main() {
       final scoped = find.byKey(const ValueKey('th09-1048'));
       expect(find.text('200 / 201 个房间'), findsOneWidget);
       expect(scoped, findsNothing);
-      final filter = find.byTooltip(
-        device == 'desktop' ? '筛选 東方花映塚' : '只看 東方花映塚',
-      );
+      final Finder filter;
+      if (device == 'desktop') {
+        final header = find.descendant(
+          of: find.byType(BookSidebar),
+          matching: find.byKey(const ValueKey(BookCategory.versus)),
+        );
+        await tester.ensureVisible(header);
+        await tester.pumpAndSettle();
+        await _tap(
+          tester,
+          find.descendant(of: header, matching: find.byType(IconButton)),
+        );
+        filter = find.descendant(
+          of: find.byType(BookSidebar),
+          matching: find.byKey(const ValueKey((BookCategory.versus, 'th09'))),
+        );
+      } else {
+        filter = find.byTooltip('只看 東方花映塚');
+      }
       final refresh = find.byTooltip('刷新');
       final before = tester.getRect(refresh);
       await tester.ensureVisible(filter);
@@ -1018,7 +1040,23 @@ void main() {
     expect(tester.getRect(find.byType(SearchBar)), search);
     expect(find.byKey(const ValueKey('th09-2000')).hitTestable(), findsNothing);
     expect(find.text('15 个房间'), findsOneWidget);
-    await _tap(tester, find.byTooltip('筛选 東方花映塚'));
+    final header = find.descendant(
+      of: find.byType(BookSidebar),
+      matching: find.byKey(const ValueKey(BookCategory.versus)),
+    );
+    await tester.ensureVisible(header);
+    await tester.pumpAndSettle();
+    await _tap(
+      tester,
+      find.descendant(of: header, matching: find.byType(IconButton)),
+    );
+    final picked = find.descendant(
+      of: find.byType(BookSidebar),
+      matching: find.byKey(const ValueKey((BookCategory.versus, 'th09'))),
+    );
+    await tester.ensureVisible(picked);
+    await tester.pumpAndSettle();
+    await _tap(tester, picked);
     expect(find.text('4 个房间'), findsOneWidget);
     expect(find.byType(BookSidebar), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -1268,11 +1306,12 @@ void main() {
         await save(tester, boundary, output, '$device-lobby-empty$suffix');
         File('${output.path}/$device$suffix.json')
             .writeAsStringSync(jsonEncode(metadata));
-        for (final label in [
-          strings.multiplayerGuide,
-          strings.checkNetwork,
-          strings.rankings,
-        ]) {
+        expect(find.text(strings.multiplayerGuide), findsNothing);
+        expect(
+          find.byKey(const ValueKey('lobby filter title')),
+          findsOneWidget,
+        );
+        for (final label in [strings.checkNetwork, strings.rankings]) {
           final link = find.text(label);
           final rect = tester.getRect(link);
           expect(link.hitTestable(), findsOneWidget);

@@ -588,7 +588,7 @@ void main() {
         await select('联机');
         expect(librarySearch.canRequestFocus, isFalse);
         await tester.pump(const Duration(milliseconds: 64));
-        final guide = find.semantics.byLabel('联机玩法介绍');
+        final guide = find.semantics.byLabel('检查网络');
         expect(guide, findsOneWidget);
         final first = await pixels();
         if (capture != null) {
@@ -685,23 +685,20 @@ void main() {
           'groupCount': tester.getRect(_descend(group, count)),
           'work': tester.getRect(work),
           'cover': tester.getRect(_descend(work, find.byType(GameArtwork))),
-          'mark': multiplayer
-              ? tester.getRect(_descend(work, find.byType(GameSelectionMarker)))
-              : Rect.zero,
           'title': tester.getRect(title),
           'code': tester.getRect(_descend(work, find.text(game.displayCode))),
           'subtitle': tester.getRect(subtitle),
-          'favorite': tester.getRect(
-            _descend(work, find.byType(FavoriteButton)),
-          ),
         };
       }
 
       Future<void> record(String route, Map<String, Rect> boxes) async {
-        final favorite = boxes['favorite']!;
         final cover = boxes['cover']!;
         final title = boxes['title']!;
         final subtitle = boxes['subtitle']!;
+        expect(
+          _descend(find.byType(BookSidebar), find.byType(FavoriteButton)),
+          findsNothing,
+        );
         expect(boxes['side']!.width, 296);
         expect(boxes['search']!.left, boxes['all']!.left);
         expect(boxes['search']!.right, boxes['all']!.right);
@@ -711,14 +708,11 @@ void main() {
         expect(title.left - cover.right, 10);
         expect(subtitle.left, title.left);
         expect(title.right, lessThanOrEqualTo(boxes['code']!.left));
-        expect(boxes['code']!.right, lessThanOrEqualTo(favorite.left));
-        expect(subtitle.right, greaterThan(favorite.left));
-        expect(favorite.top, boxes['work']!.top);
-        final mark = boxes['mark']!;
-        if (!mark.isEmpty) {
-          expect(mark.center.dx, closeTo(cover.left + 5, 1));
-          expect(mark.center.dy, closeTo(cover.top + 5, 3));
-        }
+        expect(
+          boxes['code']!.right,
+          lessThanOrEqualTo(boxes['work']!.right - 8),
+        );
+        expect(subtitle.right, lessThanOrEqualTo(boxes['work']!.right - 8));
         frames.add({
           'route': route,
           for (final MapEntry(key: name, value: rect) in boxes.entries)
@@ -751,7 +745,6 @@ void main() {
         'cover',
         'title',
         'subtitle',
-        'favorite',
       ]) {
         expect(multi[name]!.left, single[name]!.left, reason: name);
         if (!name.endsWith('Count') && !name.endsWith('Text')) {
@@ -762,17 +755,81 @@ void main() {
         _side(true),
         find.byKey(const ValueKey((BookCategory.windows, 'th06'))),
       );
-      await _tap(tester, _descend(row, find.byType(FavoriteButton)));
-      expect(tester.widget<GameRow>(row).book.isFavorite(game), isTrue);
       expect(tester.widget<GameRow>(row).selected, isFalse);
-      await _tap(tester, _descend(row, find.byType(GameSelectionMarker)));
+      await _tap(tester, row);
       expect(tester.widget<GameRow>(row).selected, isTrue);
-      await _tap(tester, find.text('单机'));
-      final singleBook = _descend(
-        _side(false),
-        find.byKey(const ValueKey((BookCategory.windows, 'th06'))),
+      expect(find.text(game.title), findsWidgets);
+      expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('lobby filter title')))
+            .data,
+        game.title,
       );
-      expect(tester.widget<GameRow>(singleBook).book.isFavorite(game), isTrue);
+      final windows = _descend(
+        _side(true),
+        find.byKey(const ValueKey(BookCategory.windows)),
+      );
+      await _tap(tester, windows);
+      expect(row, findsOneWidget);
+      expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('lobby filter title')))
+            .data,
+        '原作',
+      );
+      final versus = _descend(
+        _side(true),
+        find.byKey(const ValueKey(BookCategory.versus)),
+      );
+      expect(
+        _descend(
+          _side(true),
+          find.byKey(const ValueKey((BookCategory.versus, 'th09'))),
+        ),
+        findsNothing,
+      );
+      await _tap(tester, versus);
+      expect(
+        _descend(
+          _side(true),
+          find.byKey(const ValueKey((BookCategory.versus, 'th09'))),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('lobby filter title')))
+            .data,
+        '对战',
+      );
+      await _tap(tester, versus);
+      expect(
+        _descend(
+          _side(true),
+          find.byKey(const ValueKey((BookCategory.versus, 'th09'))),
+        ),
+        findsNothing,
+      );
+      await _tap(tester, versus);
+      expect(
+        _descend(
+          _side(true),
+          find.byKey(const ValueKey((BookCategory.versus, 'th09'))),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<BookSidebar>(
+              find.ancestor(
+                of: _side(true),
+                matching: find.byType(BookSidebar),
+              ),
+            )
+            .book
+            .category,
+        BookCategory.versus,
+      );
       expect(tester.takeException(), isNull);
       await _trace(tester, 'desktop-sidebar-alignment-${theme.name}', frames);
     });
@@ -910,9 +967,10 @@ void main() {
   ) async {
     _size(tester, const Size(1440, 734));
     await _show(tester, games, lessMotion: false);
+    await _tap(tester, find.text('列表'));
     final row = _descend(
-      _side(false),
-      find.byKey(const ValueKey((BookCategory.windows, 'th06'))),
+      find.byType(LibraryPage),
+      find.byKey(const ValueKey('th06')),
     );
     final favorite = _descend(row, find.byType(FavoriteButton));
     final star = _descend(favorite, find.byIcon(Icons.star_outline_rounded));
@@ -1000,17 +1058,15 @@ void main() {
     expect(tester.getRect(navigation), tabs);
     expect(tester.getTopLeft(_side(true)).dy, 44);
     await record('desktop-lobby-live');
-    await _tap(tester, find.byTooltip('站点菜单'));
-    final settingsItem = find.widgetWithText(
-      PopupMenuItem<VoidCallback>,
-      '启动器设置',
-    );
-    expect(tester.getSize(settingsItem).height, 36);
-    expect(tester.getSize(settingsItem).width, 220);
-    expect(tester.getTopLeft(settingsItem).dy, greaterThanOrEqualTo(44));
+    await _tap(tester, find.byKey(const ValueKey('masthead settings')));
+    final launcherSettings = find.text('启动器设置').hitTestable();
+    final themeSettings = find.text('主题设置').hitTestable();
+    expect(launcherSettings, findsOneWidget);
+    expect(themeSettings, findsOneWidget);
+    expect(find.text('界面语言').hitTestable(), findsOneWidget);
+    expect(tester.getTopLeft(themeSettings).dy, greaterThanOrEqualTo(44));
     await record('desktop-site-menu');
-    await _tap(tester, find.text('启动器设置').hitTestable());
-    expect(find.text('启动器设置').hitTestable(), findsOneWidget);
+    await _tap(tester, find.byTooltip('关闭'));
     expect(
       tester.getTopLeft(_descend(navigation, find.text('单机'))).dy,
       greaterThan(6),
@@ -1025,7 +1081,7 @@ void main() {
     await tester.pumpAndSettle();
     await fixtures.signInFixture(tester);
     expect(_descend(account, find.text('测试玩家')), findsOneWidget);
-    await _tap(tester, find.byTooltip('主题设置'));
+    await _tap(tester, find.byKey(const ValueKey('masthead settings')));
     await _tap(tester, find.text('亮色').hitTestable());
     await _tap(tester, find.byTooltip('关闭'));
     await record('desktop-narrow-account-light');
@@ -1193,10 +1249,14 @@ void main() {
       expect(book.hitTestable(), findsOneWidget);
       expect(_scrollIn(tester, book).pixels, closeTo(contentOffset, .5));
       expect(tester.getRect(single), sidebarBounds);
-      await _tap(tester, find.byTooltip('站点菜单'));
-      await sample('home settings', find.text('启动器设置').hitTestable());
+      await sample(
+        'home settings',
+        find.byKey(const ValueKey('masthead settings')),
+      );
+      await tester.pumpAndSettle();
       expect(find.text('启动器设置').hitTestable(), findsOneWidget);
       expect(single.hitTestable(), findsNothing);
+      await _tap(tester, find.byTooltip('关闭'));
       await sample('book from settings', find.text('单机'));
       expect(_scrollIn(tester, book).pixels, closeTo(contentOffset, .5));
       await _trace(tester, 'desktop-normal', frames);
@@ -1595,9 +1655,7 @@ void main() {
         }
         if (unfoldCapture != null) await _warmBookImages(tester, games);
         final side = _side(multiplayer);
-        final order = multiplayer
-            ? BookCategory.multiplayerGroups.toList()
-            : BookCategory.values;
+        final order = BookCategory.values;
         final next = order[order.indexOf(BookCategory.windows) + 1];
         Finder group(BookCategory value) =>
             _descend(side, find.byKey(ValueKey(value)));
@@ -1782,22 +1840,22 @@ void main() {
         await record('before', 0);
         await tester.tap(title);
         await tester.pump();
-        final start = await record('open', 0);
+        final start = await record('close', 0);
         for (final ms in [32, 64, 128, 240, 400]) {
           await tester.pump(
             Duration(milliseconds: ms - (frames.last['ms'] as int)),
           );
-          await record('open', ms);
+          await record('close', ms);
         }
         await tester.pumpAndSettle();
-        final expanded = tester.getTopLeft(next).dy;
-        expect(expanded, greaterThan(before + 50));
-        expect(start, closeTo(mode == 'normal' ? before : expanded, .01));
+        final collapsed = tester.getTopLeft(next).dy;
+        expect(collapsed, lessThan(before - 50));
+        expect(start, closeTo(mode == 'normal' ? before : collapsed, .01));
         if (mode == 'normal') {
           expect(
             frames.any((frame) {
               final y = frame['nextY'] as double;
-              return y > before + 1 && y < expanded - 1;
+              return y < before - 1 && y > collapsed + 1;
             }),
             isTrue,
           );
@@ -1805,11 +1863,11 @@ void main() {
         await tester.tap(title);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 64));
-        final closing = await record('close', 64);
+        final opening = await record('open', 64);
         await tester.tap(title);
         await tester.pump();
         final reversed = await record('reverse', 0);
-        expect(reversed, closeTo(mode == 'normal' ? closing : expanded, .01));
+        expect(reversed, closeTo(mode == 'normal' ? opening : collapsed, .01));
         for (final ms in [32, 128, 400]) {
           await tester.pump(
             Duration(milliseconds: ms - (frames.last['ms'] as int)),
@@ -1817,7 +1875,7 @@ void main() {
           await record('reverse', ms);
         }
         await tester.pumpAndSettle();
-        expect(tester.getTopLeft(next).dy, closeTo(expanded, .01));
+        expect(tester.getTopLeft(next).dy, closeTo(collapsed, .01));
         expect(tester.takeException(), isNull);
         await _trace(tester, 'settings-fold-${width.toInt()}-$mode', frames);
       }, variant: TargetPlatformVariant.only(TargetPlatform.windows));

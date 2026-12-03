@@ -10,7 +10,6 @@ import 'package:touhouonline/shared/domain/game.dart';
 import 'package:touhouonline/features/game/presentation/game_launcher.dart';
 import 'package:touhouonline/features/library/presentation/book_sidebar.dart';
 import 'package:touhouonline/features/library/presentation/game_artwork.dart';
-import 'package:touhouonline/features/library/presentation/game_row.dart';
 import 'package:touhouonline/features/appearance/presentation/launcher_background.dart';
 import 'package:touhouonline/shared/ui/launcher_controls.dart';
 import 'package:touhouonline/l10n/strings.dart';
@@ -65,6 +64,26 @@ class _LobbyPageState extends State<LobbyPage> with WidgetsBindingObserver {
       for (final game in _book.filter(category, multiplayer: true))
         if (_directory.availableGameIds.value.contains(game.id)) game,
   ];
+
+  bool _inBrowse(Game game) {
+    final ids = _selection.value;
+    if (ids.isNotEmpty) return ids.contains(game.id);
+    if (_book.category == BookCategory.all) return true;
+    return _book
+        .filter(_book.category, multiplayer: true)
+        .any((item) => item.id == game.id);
+  }
+
+  String _browseTitle(LauncherStrings strings) {
+    final ids = _selection.value;
+    if (ids.length == 1) {
+      final game = _book.games
+          .where((game) => game.id == ids.single)
+          .firstOrNull;
+      if (game != null) return game.title;
+    }
+    return _book.category.label(strings, multiplayer: true);
+  }
 
   @override
   void initState() {
@@ -385,9 +404,7 @@ class _LobbyPageState extends State<LobbyPage> with WidgetsBindingObserver {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([_book, _directory, _selection]),
     builder: (context, _) {
-      final candidates = _directory.rooms.where(
-        (room) => _selection.includes(room.game),
-      );
+      final candidates = _directory.rooms.where((room) => _inBrowse(room.game));
       final rooms = [
         ...candidates.where(
           (room) => _book.isFavorite(room.game) && _filter.includes(room),
@@ -428,7 +445,7 @@ class _LobbyPageState extends State<LobbyPage> with WidgetsBindingObserver {
     final occupied = _directory.occupiedRoomCode;
     final canEnter = live && !_directory.refreshing && occupied == null;
     final countsFullSelection = _directory.publishedProduct.isEmpty
-        ? _selection.value.isEmpty
+        ? _selection.value.isEmpty && _book.category == BookCategory.all
         : _selection.value.length == 1 &&
               candidates.firstOrNull?.game.multiplayerProduct ==
                   _directory.publishedProduct;
@@ -458,87 +475,48 @@ class _LobbyPageState extends State<LobbyPage> with WidgetsBindingObserver {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     spacing: 8,
                     children: [
-                      Wrap(
-                        spacing: 16,
-                        runSpacing: 16,
-                        children: [
-                          _Link(
-                            label: context.strings.multiplayerGuide,
-                            open: () =>
-                                openSiteLink(context, multiplayerGuidePath),
-                          ),
-                          _Link(
-                            label: context.strings.checkNetwork,
-                            open: _checkNetwork,
-                          ),
-                          _Link(
-                            label: context.strings.rankings,
-                            open: () => openSiteLink(context, '/ratings.html'),
-                          ),
-                        ],
+                      LayoutBuilder(
+                        builder: (context, constraints) => Wrap(
+                          spacing: 12,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: constraints.maxWidth,
+                              ),
+                              child: Text(
+                                _browseTitle(context.strings),
+                                key: const ValueKey('lobby filter title'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.titleMedium
+                                    ?.copyWith(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                              ),
+                            ),
+                            _Link(
+                              label: context.strings.checkNetwork,
+                              open: _checkNetwork,
+                            ),
+                            _Link(
+                              label: context.strings.rankings,
+                              open: () =>
+                                  openSiteLink(context, '/ratings.html'),
+                            ),
+                          ],
+                        ),
                       ),
                       if (occupied != null) _membershipNotice(occupied),
                       if (mobile) _mobileGames(),
-                      Row(
-                        spacing: 6,
-                        children: [
-                          MenuAnchor(
-                            animated: !MediaQuery.disableAnimationsOf(context),
-                            menuChildren: [
-                              for (final filter in LobbyRoomFilter.values)
-                                MenuItemButton(
-                                  leadingIcon: Icon(
-                                    filter == _filter
-                                        ? Icons.radio_button_checked
-                                        : Icons.radio_button_unchecked,
-                                  ),
-                                  trailingIcon: Text(
-                                    '${candidates.where(filter.includes).length}',
-                                  ),
-                                  onPressed: () =>
-                                      setState(() => _filter = filter),
-                                  child: Text(filter.label(context.strings)),
-                                ),
-                            ],
-                            builder: (_, controller, _) => _Tool(
-                              icon: Icons.filter_list,
-                              label: context.strings.roomFilters,
-                              compact: compact,
-                              selected: _filter != LobbyRoomFilter.all,
-                              onPressed: controller.open,
-                            ),
-                          ),
-                          const Spacer(),
-                          _Tool(
-                            icon: Icons.add,
-                            label: context.strings.createRoom,
-                            compact: compact,
-                            filled: true,
-                            onPressed: canEnter
-                                ? () => _openRoom(create: true)
-                                : null,
-                          ),
-                          _Tool(
-                            icon: Icons.key_outlined,
-                            label: context.strings.roomByCode,
-                            compact: compact,
-                            onPressed: canEnter
-                                ? () => _openRoom(create: false)
-                                : null,
-                          ),
-                          _Tool(
-                            icon: Icons.movie_outlined,
-                            label: context.strings.watchReplay,
-                            compact: true,
-                            onPressed: _replays,
-                          ),
-                          _Tool(
-                            icon: Icons.refresh,
-                            label: context.strings.refreshLobby,
-                            compact: true,
-                            onPressed: _directory.refresh,
-                          ),
-                        ],
+                      _toolRow(
+                        compact: compact,
+                        mobile: mobile,
+                        width: box.maxWidth - 32,
+                        canEnter: canEnter,
+                        candidates: candidates,
                       ),
                     ],
                   ),
@@ -669,17 +647,15 @@ class _LobbyPageState extends State<LobbyPage> with WidgetsBindingObserver {
     spacing: 6,
     children: [
       _Tool(
-        icon: Icons.format_list_bulleted,
-        label: context.strings.lobbyGames,
-        compact: true,
-        onPressed: _openGames,
-      ),
-      _Tool(
         icon: Icons.grid_view,
         label: context.strings.multiplayerAll,
-        selected: _selection.value.isEmpty,
+        selected:
+            _selection.value.isEmpty && _book.category == BookCategory.all,
         compact: true,
-        onPressed: _selection.clear,
+        onPressed: () {
+          _selection.clear();
+          _book.select(BookCategory.all);
+        },
       ),
       Expanded(
         child: SizedBox(
@@ -709,15 +685,6 @@ class _LobbyPageState extends State<LobbyPage> with WidgetsBindingObserver {
                             ),
                           ),
                         ),
-                      ),
-                    ),
-                    PositionedDirectional(
-                      start: -4,
-                      top: -4,
-                      child: GameSelectionMarker(
-                        game: game,
-                        selected: selected,
-                        onPressed: () => _selection.toggle(game),
                       ),
                     ),
                     if (game.shortTitle.isNotEmpty)
@@ -752,9 +719,93 @@ class _LobbyPageState extends State<LobbyPage> with WidgetsBindingObserver {
     ],
   );
 
+  Widget _toolRow({
+    required bool compact,
+    required bool mobile,
+    required double width,
+    required bool canEnter,
+    required Iterable<LobbyRoom> candidates,
+  }) {
+    final filter = MenuAnchor(
+      animated: !MediaQuery.disableAnimationsOf(context),
+      menuChildren: [
+        for (final filter in LobbyRoomFilter.values)
+          MenuItemButton(
+            leadingIcon: Icon(
+              filter == _filter
+                  ? Icons.radio_button_checked
+                  : Icons.radio_button_unchecked,
+            ),
+            trailingIcon: Text('${candidates.where(filter.includes).length}'),
+            onPressed: () => setState(() => _filter = filter),
+            child: Text(filter.label(context.strings)),
+          ),
+      ],
+      builder: (_, controller, _) => _Tool(
+        icon: Icons.filter_list,
+        label: context.strings.roomFilters,
+        compact: compact,
+        selected: _filter != LobbyRoomFilter.all,
+        onPressed: controller.open,
+      ),
+    );
+    final actions = [
+      _Tool(
+        icon: Icons.add,
+        label: context.strings.createRoom,
+        compact: compact,
+        filled: true,
+        onPressed: canEnter ? () => _openRoom(create: true) : null,
+      ),
+      _Tool(
+        icon: Icons.key_outlined,
+        label: context.strings.roomByCode,
+        compact: compact,
+        onPressed: canEnter ? () => _openRoom(create: false) : null,
+      ),
+      _Tool(
+        icon: Icons.movie_outlined,
+        label: context.strings.watchReplay,
+        compact: true,
+        onPressed: _replays,
+      ),
+      _Tool(
+        icon: Icons.refresh,
+        label: context.strings.refreshLobby,
+        compact: true,
+        onPressed: _directory.refresh,
+      ),
+    ];
+    if (!mobile) {
+      return Row(spacing: 6, children: [filter, const Spacer(), ...actions]);
+    }
+    const button = 44.0;
+    const count = 6;
+    final fits = count * button + (count - 1) * 6 <= width;
+    return Row(
+      spacing: fits ? 6 : 0,
+      mainAxisAlignment: fits
+          ? MainAxisAlignment.start
+          : MainAxisAlignment.spaceBetween,
+      children: [
+        _Tool(
+          icon: Icons.format_list_bulleted,
+          label: context.strings.lobbyGames,
+          compact: true,
+          onPressed: _openGames,
+        ),
+        filter,
+        if (fits) const Spacer(),
+        ...actions,
+      ],
+    );
+  }
+
   Widget _empty() {
     final filtered =
-        _filter != LobbyRoomFilter.all || _selection.value.isNotEmpty;
+        _filter != LobbyRoomFilter.all ||
+        _selection.value.isNotEmpty ||
+        _book.category != BookCategory.all;
     return Center(
       child: SingleChildScrollView(
         child: Padding(
@@ -776,6 +827,7 @@ class _LobbyPageState extends State<LobbyPage> with WidgetsBindingObserver {
                     if (filtered) {
                       setState(() => _filter = LobbyRoomFilter.all);
                       _selection.clear();
+                      _book.select(BookCategory.all);
                     } else {
                       _openRoom(create: true);
                     }
@@ -895,6 +947,7 @@ class _Tool extends StatelessWidget {
     if (compact) {
       final style = IconButton.styleFrom(
         fixedSize: const Size.square(44),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         backgroundColor: selected ? colors.surfaceContainerHighest : null,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
       );
