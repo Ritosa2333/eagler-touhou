@@ -3,6 +3,7 @@
 
 #include "game/StageBattle.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstdio>
 #include <string>
@@ -500,6 +501,30 @@ TEST(marisa_bomb_slow_multiplier_starts_on_the_frame_after_the_press) {
     CHECK(f.step(0x80u, 0));
     const i32 slow_frame = f.battle.pos_fx - before_slow;
     CHECK_EQ(slow_frame, i32(float(f.battle.speed_orth) * 0.2f));
+}
+
+TEST(marisa_bomb_registers_once_when_time_slows_at_a_damage_interval) {
+    Fixture f(nullptr, 2, 100, false, 99, 100, "pl02a.sht", 1);
+    CHECK(f.loaded);
+    if (!f.loaded) return;
+    CHECK(f.step(0x02u, 0x02u));
+    CHECK_EQ(f.battle.bomb_age, 0);
+    for (i32 age = 1; age <= 3; ++age)
+        CHECK(f.step(0, 0));
+    CHECK_EQ(f.battle.bomb_age, 3);
+    const auto active_areas = [&] {
+        const auto& registrations = f.battle.damage_registrations;
+        return std::count_if(registrations.begin(), registrations.end(),
+                             [](const auto& registration) { return registration.active; });
+    };
+    CHECK_EQ(active_areas(), 0);
+    f.battle.sim.set_time_rate(0.5f);
+    CHECK(f.step(0, 0));
+    CHECK_EQ(f.battle.bomb_age, 4);
+    CHECK_EQ(active_areas(), 3);
+    CHECK(f.step(0, 0));
+    CHECK_EQ(f.battle.bomb_age, 4);
+    CHECK_EQ(active_areas(), 0);
 }
 
 TEST(marisa_deathbomb_turns_with_last_horizontal_velocity) {
