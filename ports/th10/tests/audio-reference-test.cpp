@@ -152,6 +152,15 @@ void exercise(Audio& owner,Wave& wave,std::ostream* trace){
     assert(stream->stop_all(owner.buffers)==0);sounds.release(*stream);resources.free(stream);sdl_audio_event(2,event);
     if(owns_device)resources.release(device);
 }
+void exercise_empty_device(Audio& owner){
+    void* device=nullptr;assert(owner.devices.create_device(&device)==0&&device);
+    const auto before=stats()[4];sdl_audio_pause(0);SDL_Delay(100);sdl_audio_pause(1);
+    assert(stats()[4]>before&&stats()[8]==0);
+    std::printf("empty_device_frames=%u errors=0\n",stats()[4]-before);
+    std::vector<float> silence(4096,1.f);assert(sdl_audio_render(silence.data(),2048)==2048);
+    assert(std::all_of(silence.begin(),silence.end(),[](float v){return v==0;}));
+    owner.sounds.release(device);
+}
 void exercise_device(Audio& owner,Wave& wave){
     void* device=nullptr;assert(owner.devices.create_device(&device)==0&&device);
     sdl_audio_pause(1);
@@ -214,12 +223,13 @@ int main(int argc,char** argv){
         Files io;browser::FileSystem files(io);
         if(argc>3){assert(files.attach_archive(argv[3]));assert(address(files.resources.entries)%alignof(ArchiveEntry)==0);if(sizeof(void*)>4)assert(address(files.resources.entries)>UINT32_MAX);}
         Audio* audio=audio_create(&files);assert(audio);
+        exercise_empty_device(*audio);
         if(argc>3)assert(audio->initialize(0)==0);
         exercise(*audio,wave,trace?&trace:nullptr);exercise_device(*audio,wave);audio_destroy(audio);
         assert(stats()[1]==0&&stats()[2]==0&&stats()[8]==0);
     }
     sdl_audio_shutdown();
-    {Files io;browser::FileSystem files(io);Audio* audio=audio_create(&files);assert(audio);
+    {Files io;browser::FileSystem files(io);Audio* audio=audio_create(&files);assert(audio);exercise_empty_device(*audio);
         exercise_device(*audio,wave);audio_destroy(audio);assert(stats()[1]==0&&stats()[2]==0&&stats()[8]==0);}
     sdl_audio_shutdown();SDL_Quit();if(trace){trace.close();assert(trace);}
     std::printf("pointer_width=%u input_bytes=%u source_and_stream=passed objects=0 events=0 errors=0\n",unsigned(sizeof(void*)),unsigned(wave.bytes.size()));
