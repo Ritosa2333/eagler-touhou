@@ -3,11 +3,39 @@
 #include <cstddef>
 #include <cstdint>
 #include <vector>
+#include <SDL3/SDL_timer.h>
 
 namespace th08::desktop {
 struct TickTiming {
     std::uint64_t logic=0, draw=0, present=0, audio=0;
     bool submitted=false;
+};
+// Presentation can occur inside an update or draw. Count its time once.
+class PhaseTimer {
+    std::uint64_t* destination;
+    const std::uint64_t* presented;
+    std::uint64_t started,submitted;
+public:
+    PhaseTimer(std::uint64_t* result,const std::uint64_t* present)
+        :destination(result),presented(result?present:nullptr),started(result?SDL_GetTicksNS():0),
+         submitted(presented?*presented:0){}
+    ~PhaseTimer(){if(destination)*destination+=SDL_GetTicksNS()-started-(presented?*presented-submitted:0);}
+    PhaseTimer(const PhaseTimer&)=delete;
+    PhaseTimer& operator=(const PhaseTimer&)=delete;
+};
+class PresentationMeasurement {
+    TickTiming& result;
+    bool* enabled;
+    const std::uint64_t* presented;
+public:
+    PresentationMeasurement(TickTiming& timing,bool* measure,std::uint64_t* present)
+        :result(timing),enabled(measure),presented(present){
+        result={};
+        if(enabled){*enabled=true;*present=0;}
+    }
+    ~PresentationMeasurement(){if(enabled){*enabled=false;result.present=*presented;}}
+    PresentationMeasurement(const PresentationMeasurement&)=delete;
+    PresentationMeasurement& operator=(const PresentationMeasurement&)=delete;
 };
 TickTiming last_tick_timing();
 void request_stop();
