@@ -5,7 +5,7 @@ import {validChargeSample} from './native-charge-history.mjs';
 
 // Re-simulate only the immutable input prefix emitted by the players.
 export function createConfirmedDriver(engine,options={}){
- const fire=[new FireControl(),new FireControl()],pause=createVersusPause();let frame=0,focus=[false,false];
+ const fire=[new FireControl(),new FireControl()],pause=createVersusPause(options);let frame=0,focus=[false,false];
  return {pause,get frame(){return frame;},get focus(){return focus;},step(pair,charges){
   if(!Array.isArray(pair)||pair.length!==2||pair.some(v=>!Number.isSafeInteger(v)||v<0||v>MAX_INPUT))throw Error('确认输入无效');
   if(charges!==undefined&&(!Array.isArray(charges)||charges.length!==2||charges.some(sample=>!validChargeSample(sample))))throw Error('确认蓄力数据无效');

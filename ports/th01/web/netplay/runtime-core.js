@@ -29,7 +29,7 @@ export class NativeSimulation{
   }
   step(inputs){
     const e=this.core,g=(f,p=0)=>e.th_get(f,p),host=inputs[this.hostSlot],edges=inputs.map((v,i)=>v&~(this.previous[i]||0)),edge=edges[this.hostSlot];
-    const menu=g(50),phase=g(0);let handled=false;
+    const menu=g(50),phase=g(0);let handled=false,restartVote=false;
     if(phase!==2||menu)this.resultFrames=0;
     // Any player may request pause. Only the room owner controls menus,
     // including route choice, continue, ending skip and name registration.
@@ -41,7 +41,7 @@ export class NativeSimulation{
       if((edge&256)&&menu===9)key=0;
       if(key>=0){
         const action=e.th_menu_input(key);
-        if(action===1)this.reset();
+        if(action===1){if(this.settings.restartVote===true)restartVote=true;else this.reset();}
         // Quit exits to the in-game title, rather than closing one peer's tab.
         if(action===3)e.th_menu_open(1,this.settings.lifeCompensation?1:0);
         handled=true;
@@ -58,7 +58,7 @@ export class NativeSimulation{
     if(!handled)e.th_step(...[0,1,2].map(i=>((inputs[i]||0)&15|((inputs[i]||0)&4096?16:0)|((inputs[i]||0)&0xffff8000))>>>0));
     if(!menu&&phase===2&&g(0)===2)this.resultFrames++;
     this.previous=inputs.slice();this.frame++;
-
+    return restartVote;
   }
   checksum(){
     let h=this.core.th_net_checksum();

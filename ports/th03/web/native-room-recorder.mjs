@@ -1,6 +1,6 @@
 const BATCH=120,MAX_FRAMES=216000,MAX_PENDING=2;
 
-export function createRoomRecorder({focus,difficulty,seed,memory,onError,onSaved,createWorker=()=>new Worker(new URL('./native-room-recorder.worker.mjs',import.meta.url),{type:'module'})}) {
+export function createRoomRecorder({focus,difficulty,seed,restartVote,memory,onError,onSaved,createWorker=()=>new Worker(new URL('./native-room-recorder.worker.mjs',import.meta.url),{type:'module'})}) {
   let worker,stopped=false,batch=[],frames=0,nextId=0;
   const pending=new Set();
   function close(){worker?.terminate();worker=undefined;batch=[];}
@@ -37,7 +37,7 @@ export function createRoomRecorder({focus,difficulty,seed,memory,onError,onSaved
         const ptr=engine._th03_classic_replay_data(),native=engine.HEAPU8.slice(ptr,ptr+size);
         flush();
         const id=++nextId;
-        worker.postMessage({type:'save',id,frames,native,focus,difficulty,seed,match},[native.buffer]);pending.add(id);
+        worker.postMessage({type:'save',id,frames,native,focus,difficulty,seed,match,restartVote},[native.buffer]);pending.add(id);
       }catch(error){fail(error);}
     },
     stop,

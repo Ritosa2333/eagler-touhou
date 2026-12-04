@@ -74,7 +74,7 @@ onmessage=({data})=>{
         const memory=snapshotPool.pop()??new Uint8Array(heap.length);memory.set(heap);
         snapshots.set(data.frame,{memory,previous:simulation.previous.slice(),resultFrames:simulation.resultFrames});
       }
-      simulation.step(data.inputs);result={...summary(),audio:audio()};
+      const restartVote=simulation.step(data.inputs);result={...summary(),audio:audio(),restartVote};
       const revision=core.th_get(110,0);
       if(revision!==scoreRevision){scoreRevision=revision;result.scores=new Uint8Array(core.memory.buffer,core.th_score_data(),core.th_score_size()).slice();}
     }else if(data.type==='restore'){

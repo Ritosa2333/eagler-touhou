@@ -23,7 +23,7 @@ function drawTextPause(context,left,choice,rows,font){
  }
  context.restore();
 }
-export function createVersusPause(){
+export function createVersusPause({restartVote=false}={}){
  let owner=null,choice=0,allowed=false,previous=[0,0];
  return {
   get state(){return {owner,choice,allowed};},
@@ -38,6 +38,7 @@ export function createVersusPause(){
    else if(allowed&&(edge&1))choice=(choice+2)%3;
    else if(allowed&&(edge&2))choice=(choice+1)%3;
    else if(edge&(512|256))result=choice+1;
+   if(result===3&&restartVote)return {paused:true,restartRequested:true,seat:owner};
    if(result){const seat=owner;owner=null;return {paused:false,resumed:true,seat,result};}
    return {paused:true};
   },
