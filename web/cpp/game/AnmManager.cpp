@@ -227,7 +227,6 @@ AnmVm* AnmManager::spawn_child(AnmVm& source, i32 script, u32 ordering) {
     vm->shot_effect_owner = source.shot_effect_owner;
     vm->player_support_effect = source.player_support_effect;
     vm->visual.translation = {};
-    vm->visual.layer = source.visual.layer;
     vm->creation_parent = &source;
     vm->rotation_parent = &source;
     vm->visual.render_flags |= 0x200;
