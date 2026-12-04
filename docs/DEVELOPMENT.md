@@ -38,10 +38,15 @@ $package = 'C:/packages/th08-mp'
 cmake -S ports/th08-mp -B $build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=$sdk" "-DTH08_GLES_ROOT=$mesa/mesa-devel" "-DEAGLER_NATIVE_GLES_RUNTIME_DIR=$mesa/mesa-release/x64" "-DTH08_LIBDATACHANNEL_SOURCE=C:/tools/libdatachannel"
 cmake --build $build --parallel 2
 cmake --install $build --prefix $package --component NativeRuntime
-& "$package/bin/th08-mp.exe" --content 'C:/local-content/th08' --room 'C:/local-session/th08-room.json'
 ```
 
-桌面入口接收已准备好的房间会话。JSON 的 `setup` 为 `configureMultiplayer` 生成的配置字，`relay` 为本局连接地址，观战时另传 `spectator` 客户端 ID。观战用 Space 暂停或继续，方向键左右跳转，End 回到直播，Esc 退出。`--frame-times` 输出实战和过渡帧的处理耗时。[双人房间与观战实测](../../../archive/th08-windows-native-20261128/README.md#双人房间与观战)
+安装后按[原生运行包准备](../../../docs/adaptation/build.md#原生运行包准备)生成产品 `th08mp` 的运行目录，从准备结果的 `entry` 启动：
+
+```powershell
+& 'PACKAGES/GENERATION/windows-x64/bin/th08-mp.exe' --content 'C:/local-content/th08' --room 'C:/local-session/th08-room.json'
+```
+
+房间 JSON 的 `runtimeGeneration` 使用准备结果，`setup` 由 `configureMultiplayer` 携带对应 `buildWords` 生成，`relay` 为本局连接地址，观战时另传 `spectator` 客户端 ID。入口先核对本机文件和房间身份，再加载资源。观战用 Space 暂停或继续，方向键左右跳转，End 回到直播，Esc 退出。`--frame-times` 输出实战和过渡帧的处理耗时。[双人房间与观战实测](../../../archive/th08-windows-native-20261128/README.md#双人房间与观战)
 
 ## Linux 原生联机
 
