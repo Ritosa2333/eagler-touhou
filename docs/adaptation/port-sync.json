@@ -3847,13 +3847,14 @@
         "retail-scene-presentation": {
           "paths": [
             "web/cpp/game/AnmManager.cpp",
+            "web/cpp/game/GameHud.cpp",
             "web/cpp/game/RunPause.cpp",
             "web/cpp/game/StagePresentation.cpp",
             "web/cpp/sdl/Application.cpp",
             "web/cpp/sdl/ApplicationState.hpp",
             "tests/anm/anm_manager_test.cpp"
           ],
-          "base": "11ec8a78292ed4861dd261f45279ff2e386ae241",
+          "base": "089e047517b131f0c36f75492e65c2d6ef98a8f2",
           "history": [
             {
               "kind": "manual",
@@ -3869,6 +3870,17 @@
                 "ports/th13-mp/web/cpp/sdl/ApplicationState.hpp"
               ],
               "note": "普通版与多人版共用附属动画层号、暂停快照清理和换面淡幕时序。多人回滚保存小数淡幕进度。"
+            },
+            {
+              "kind": "manual",
+              "base": "11ec8a78292ed4861dd261f45279ff2e386ae241",
+              "source": "089e047517b131f0c36f75492e65c2d6ef98a8f2",
+              "targetHead": "089e047517b131f0c36f75492e65c2d6ef98a8f2",
+              "paths": [
+                "ports/th13-mp/web/cpp/game/GameHud.cpp",
+                "ports/th13-mp/web/cpp/sdl/Application.cpp"
+              ],
+              "note": "普通版与多人版均在换关时退役开局特效，并只向通关横幅发一次退场指令。"
             }
           ]
         }
