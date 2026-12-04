@@ -333,10 +333,11 @@ std::string sdl_host_path(const char* path){
 static int app_main(int argc,char** argv){
     using namespace th10::desktop;
     std::setvbuf(stdout,nullptr,_IONBF,0);
-    if(!parse(argc,argv)){
+    const bool help=argc==2&&std::string_view(argv[1])=="--help";
+    if(help||!parse(argc,argv)){
         std::fputs("th10-mp --content DIR [--save DIR] [--no-music] [--frame-times CSV]\n"
-                   "        [--room JSON | --replay FILE [--stage 1..7] [--uncapped]]\n",stderr);
-        return 2;
+                   "        [--room JSON | --replay FILE [--stage 1..7] [--uncapped]]\n",help?stdout:stderr);
+        return help?0:2;
     }
     try{
         Room room;
