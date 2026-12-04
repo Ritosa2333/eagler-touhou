@@ -490,7 +490,7 @@
     "th08": {
       "normal": "ports/th08",
       "multiplayer": "ports/th08-mp",
-      "base": "8f38b8be8372ea07c4608393b05452ec97b202a8",
+      "base": "ea4bd5984f3352dad767dc2351aad94dc83d9311",
       "history": [
         {
           "kind": "manual",
@@ -771,6 +771,27 @@
           "normalHistory": "b0e4ba9b1807022a413cb075472bfb1f03dd7bb8",
           "multiplayerHistory": "284c732ff08ac0412dd5a1bed162c07ba843a71d",
           "note": "两版共用桌面录像入口，多人模式按实际游标输出诊断；MP 内沿用桌面文件删除。普通版完整录像、Web 与 Linux x64 逐帧状态对照通过。"
+        },
+        {
+          "kind": "manual",
+          "base": "8f38b8be8372ea07c4608393b05452ec97b202a8",
+          "source": "ea4bd5984f3352dad767dc2351aad94dc83d9311",
+          "targetHead": "c96a0e8681433ffa567e94796f0312bd532eadf1",
+          "paths": [
+            "ports/th08-mp/desktop/Host.hpp",
+            "ports/th08-mp/desktop/Main.cpp",
+            "ports/th08-mp/web/cpp/sdl/GameHost.cpp"
+          ],
+          "note": "两版复用原生计时器，多人宿主沿原有步进测量阶段耗时。回放状态、正常节拍与两种模式的观战及退出通过，Web 运行产物字节相同。"
+        },
+        {
+          "kind": "git-merge",
+          "source": "ea4bd5984f3352dad767dc2351aad94dc83d9311",
+          "targetHead": "c96a0e8681433ffa567e94796f0312bd532eadf1",
+          "integration": "committed",
+          "normalHistory": "e6436a4bdd40bf0dbb337d575fa8e57804eeb451",
+          "multiplayerHistory": "ef4692d38009716a3661c214dfac6176eb339c16",
+          "note": "两版复用原生计时器，多人宿主沿原有步进测量阶段耗时。回放状态、正常节拍与两种模式的观战及退出通过，Web 运行产物字节相同。"
         }
       ],
       "origin": {
