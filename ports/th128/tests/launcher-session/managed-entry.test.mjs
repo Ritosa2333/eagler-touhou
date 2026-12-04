@@ -18,7 +18,7 @@ async function setup({query=search,referrer=origin+'/app',callback=null,blocked=
  const f=fixture(),provider=fromStore?null:await createDatOggProviderFromFiles(f.descriptorBytes,f.files,{origin}),env=fakeWindow({search:query,referrer});
  env.win.location={origin,href:origin+'/'+query,search:query};
  if(!embedded)env.win.parent=env.win;
- const main=element(),loader=element(),file=element(),start=element(),status=element(),retry=element(),hint=element(),meter=element(),local={},calls={data:[],packageFiles:[],storeOpen:0,storeReopen:0,deployment:0,imports:0,keys:[],dispose:0,close:0,gameExit:0,installed:null};
+ const main=element(),loader=element(),file=element(),start=element(),status=element(),retry=element(),hint=element(),meter=element(),local={},calls={data:[],packageFiles:[],createdElements:0,storeOpen:0,storeReopen:0,deployment:0,imports:0,keys:[],dispose:0,close:0,gameExit:0,installed:null};
  const originalDispose=provider?.dispose.bind(provider);
  // The real provider is frozen; count disposal in a forwarding boundary, not by replacing its methods.
  const wrapped=provider?{...provider,dispose(){calls.dispose++;originalDispose();}}:null;
@@ -36,7 +36,7 @@ async function setup({query=search,referrer=origin+'/app',callback=null,blocked=
    }}};
  };
  loader.querySelector=selector=>selector==='input'?file:selector==='button'?start:selector==='[data-retry]'?retry:selector==='[data-hint]'?hint:selector==='progress'?meter:status;
- const document={referrer,documentElement:{dataset:{}},querySelector:()=>main,createElement:()=>loader,body:{prepend(){}}};env.win.document=document;
+ const document={referrer,documentElement:{dataset:{}},querySelector:()=>main,createElement:()=>{calls.createdElements++;return loader;},body:{prepend(){}}};env.win.document=document;
  class Store{constructor(){calls.storeOpen++;}close(){calls.close++;}}
  let context=null;
  const runtime={keyboard:value=>calls.keys.push(value),clearInput(){},exit(){calls.gameExit++;}};
@@ -60,7 +60,7 @@ test('managed player layout is selected only for the Launcher document',async()=
  try{
   assert.equal(events(hosted,'ready').length,1);
   assert.equal(hosted.document.documentElement.dataset.managed,'true');
-  assert.equal(hosted.loader.hidden,true,'the Launcher does not show the duplicate website-preparation card');
+  assert.equal(hosted.calls.createdElements,0,'the managed runtime leaves resource controls to the Launcher');
   assert.equal(local.document.documentElement.dataset.managed,undefined);
   assert.equal(local.loader.hidden,false,'the standalone import page must remain usable');
   assert.equal(local.calls.data.length,0);
@@ -96,7 +96,7 @@ test('a drawn original startup frame appears before Title readiness without enab
   e.send(envelope('configure','cfg',{music:'ogg',language:'zh'}));assert.equal((await answered(e,'cfg')).ok,true);
   e.send(envelope('launch','play',{launchSerial:17}));await flush();
   assert.equal(e.main.hidden,false);
-  assert.equal(e.loader.hidden,true);
+  assert.equal(e.calls.createdElements,0);
   e.context.bindRuntime(e.runtime);
   e.context.noteStartupPresented(true);e.context.noteStartupPresented(true);await flush();
   assert.equal(events(e,'first-frame').length,1);

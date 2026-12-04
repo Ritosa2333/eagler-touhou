@@ -27,7 +27,7 @@ export function mountLauncherSession({window=globalThis.window,document=window?.
  const parentOrigin=launcherParentOrigin(window,document,location);if(!parentOrigin)return null;
  const parent=window.parent,controller=new AbortController(),requests=new Map();
  if(room&&(!['prepare','restore'].every(key=>typeof room[key]==='function')))throw new TypeError('Incomplete managed room hooks');
- let phase='booting',config=null,launchSerial=null,presented=false,closed=false,busy=false,resourcesBusy=false,fileBusy=false,framePending=null;
+ let phase='booting',config=null,launchSerial=null,presented=false,closed=false,busy=false,resourcesBusy=false,fileBusy=false,playbackBusy=false,framePending=null;
  const detachGamepad=parentOrigin===location.origin?installLauncherGamepadInput({target:window,protocol:PROTOCOL,game:GAME,epoch,origin:location.origin,isReady:()=>phase==='running'}):null;
  const post=body=>parent.postMessage({...body,protocol:PROTOCOL,game:GAME,epoch},parentOrigin);
  const reply=(request,ok,body={})=>{
@@ -107,8 +107,22 @@ export function mountLauncherSession({window=globalThis.window,document=window?.
    }catch(error){if(!closed)fail(request,error.errno??'internal-error',error.message??error);}
    return;
   }
+  if(command==='playback'&&typeof hooks.playback==='function'){
+   const inspect=data.action==='inspect';
+   if(phase!=='running'||(config?.options?.replayViewer!==true&&hooks.hasLocalPlayback?.()!==true)||busy||fileBusy||(!inspect&&playbackBusy)){
+    fail(request,'invalid-state','Replay playback is unavailable in this phase');return;
+   }
+   if(!inspect)playbackBusy=true;
+   try{
+    const result=await hooks.playback(data,controller.signal);
+    if(!closed)reply(request,true,result);
+   }catch(error){if(!closed)fail(request,error.errno??'internal-error',error.message??error);}
+   finally{if(!inspect)playbackBusy=false;}
+   return;
+  }
   if(['list','read','write','remove','sync'].includes(command)){
-   if(fileBusy||busy||!['ready','configured','running'].includes(phase)||(phase==='running'&&['write','remove'].includes(command))){
+   if(fileBusy||busy||!['ready','configured','running'].includes(phase)||
+      (['write','remove'].includes(command)&&(playbackBusy||phase==='running'&&config?.options?.replayViewer!==true))){
     fail(request,'invalid-state','Replay file command is unavailable in this phase');return;
    }
    fileBusy=true;

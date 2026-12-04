@@ -48,6 +48,7 @@ export function createPageLaunchContext({config={},onPresented=()=>{},onStartupP
   fail(error){if(failure)return;failure=error instanceof Error?error:new Error(String(error));ready=false;notify();},
   waitRuntime(){if(failure)return Promise.reject(failure);if(ready)return Promise.resolve(runtime);return new Promise((resolve,reject)=>waiters.push({resolve,reject}));},
   noteStartupPresented(actual){if(actual===true&&runtime&&!failure&&!controller.signal.aborted)onStartupPresented(true);},
+  runtimeInfo(info){if(ready&&!failure&&!controller.signal.aborted)onRuntimeInfo(info);},
   notePresented(actual,telemetry){if(actual===true&&ready&&!failure&&!controller.signal.aborted){
    onPresented(true);if(telemetry)observePresentation(telemetry);
   }},

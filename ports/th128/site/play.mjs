@@ -17,6 +17,8 @@ import {mountThprac128ToolsPanel} from './runtime/thprac128-imgui-panels.mjs';
 import {createThprac128Tools,Thprac128LogicClock,Thprac128Settings,validateThprac128Speed} from './runtime/thprac128-tools.mjs';
 import {createThprac128Recorder} from './runtime/thprac128-recording.mjs';
 import {readThprac128Replay,Thprac128ReplayPlayback,practiceReplayCompatibility} from './runtime/thprac128-replay.mjs';
+import {decodeReplay} from './runtime/replay.mjs';
+import {ownedReplaySlot,readOwnedReplayFiles} from './runtime/replay-file-bridge.mjs';
 
 import {createThprac128Session,prepareThprac128Native,readThprac128Native,thprac128RuntimeSupported,thprac128Presentation} from './runtime/thprac128.mjs';
 import {QualificationOwner,evaluateOwnedQualification,EX_QUALIFICATION_SCHEMA} from './runtime/ex-qualification.mjs';
@@ -962,6 +964,7 @@ function resolveStage(catalog,stageId){
 
 async function initialize(){
 const launcherContext=getPageLaunchContext(),localConfig=localPlayerLaunch();launcherContext?.signal.throwIfAborted();
+const sharedReplayViewer=launcherContext?.config.options?.replayViewer===true;
 const [renderer,draws,timing,inspector,sound]=await loadingDeadline(Promise.all([
   import('./runtime/renderer-owned-ending-v2.mjs'),import('./runtime/draw.mjs'),import('./runtime/timing.mjs'),
   import('./inspector.mjs'),import('./runtime/sound.mjs')]),'运行页依赖');
@@ -2967,7 +2970,7 @@ async function advanceSerial(){
   const canDemo=!!snapshot&&!owner.disposed&&snapshot.page===0&&snapshot.ready===1&&snapshot.transitioning===0
     &&!snapshot.mainAction&&owner.prepared&&state.active&&!state.paused&&!state.worldMode&&!state.launcherExited
     &&!state.mainQuit&&!menu.launching&&!document.hidden&&!practiceMenu?.isOpen&&!thpracToolsPanel?.isOpen
-    &&state.module===owner.module&&isImportedResourceMode()&&!state.titleDemoUnavailable;
+    &&state.module===owner.module&&isImportedResourceMode()&&!state.titleDemoUnavailable&&!sharedReplayViewer;
   if(!canDemo)titleDemoClock.reset();
   else if(owner.module._th128_frame()===frame+1){
     const demo=titleDemoClock.tick(true,owner.lastInput||state.pressed.size);
@@ -3293,7 +3296,89 @@ async function restartOwnedReplay(){
 }
 function returnOwnedReplayToTitle(){
   const owner=state.replayPlayback;if(!owner)return;owner.cancel();state.replayPlayback=null;state.replayReturnSlot=null;
+  if(sharedReplay){sharedReplay=null;launcherContext?.runtimeInfo({playback:null});}
   state.replayReturning=true;try{returnToTitle();}finally{state.replayReturning=false;}
+}
+
+let sharedReplay=null;
+async function loadSharedReplay(path,bytes,signal){
+  const slot=ownedReplaySlot(path);
+  if(bytes!==undefined&&(!(bytes instanceof Uint8Array)||bytes.length>16*1024*1024))throw new Error('Replay bytes are invalid');
+  const input=bytes??(await readOwnedReplayFiles(indexedDB,path))[0]?.bytes;
+  signal.throwIfAborted();
+  if(!input)throw new Error('Replay file was not found');
+  const decoded=decodeReplay(input),practice=readThprac128Replay(input);
+  const owner=practice?new Thprac128ReplayPlayback(input,typeof slot==='number'?slot:25):
+    new OwnedReplayPlayback(input,typeof slot==='number'?slot:25);
+  const stages=owner.stageChoices().filter(row=>row.available).map(row=>({id:row.stage,frames:row.frames,score:row.scoreRaw*10}));
+  const {metadata}=decoded;
+  return {owner,description:{name:metadata.name,character:0,difficulty:metadata.rank,score:metadata.score,
+    slowdown:metadata.slowdown,timestamp:Number(metadata.timestamp),stages}};
+}
+function reportSharedReplay(now,force=false){
+  if(!sharedReplay?.ready||!state.worldMode||state.handoff)return;
+  const {owner,description,path,startIndex}=sharedReplay;
+  if(state.replayPlayback!==owner||!force&&now-sharedReplay.reportedAt<200)return;
+  const replay=owner.snapshot(),ended=replay.complete&&!owner.hasNext();
+  const frame=Math.max(0,replay.consumedTotal-startIndex);
+  sharedReplay.reportedAt=now;
+  launcherContext.runtimeInfo({playback:{kind:'replay',path,description,stage:replay.stage,difficulty:replay.rank,
+    frame,total:owner.totalFrames-startIndex,startFrame:0,ended,paused:state.paused,
+    seeking:false,target:null,rate:1,seekable:false,rateControl:false,fileRelocation:1}});
+}
+async function startSharedReplay(owner,entry){
+  state.replayPlayback=owner;state.replayReturnSlot=null;
+  sharedReplay={...entry,owner,ready:false,reportedAt:-Infinity};
+  try{
+    const selection=owner.firstSelection();
+    await startStage(selection.stage,selection);
+    sharedReplay.ready=true;
+    reportSharedReplay(performance.now(),true);
+  }catch(error){
+    if(state.replayPlayback===owner&&!state.launcherExited)returnOwnedReplayToTitle();
+    throw error;
+  }
+}
+async function sharedReplayCommand(data,signal){
+  const {action,path}=data;
+  if(action==='inspect'||action==='open'){
+    const {owner,description}=await loadSharedReplay(path,action==='open'?data.bytes:undefined,signal);
+    if(action==='inspect'){owner.cancel();return {description};}
+    const choice=data.stage===undefined?owner.stageChoices().findIndex(row=>row.available):
+      owner.stageChoices().findIndex(row=>row.available&&row.stage===data.stage);
+    if(choice<0){owner.cancel();throw new Error('Recorded stage is unavailable');}
+    const selection=owner.chooseStage(choice);
+    const startIndex=description.stages.slice(0,description.stages.findIndex(row=>row.id===selection.stage)).reduce((total,row)=>total+row.frames,0);
+    if(state.replayPlayback){
+      await state.worldAdvancePromise;
+      signal.throwIfAborted();
+      state.replayPlayback?.cancel();state.replayPlayback=null;
+    }
+    await startSharedReplay(owner,{path,description,startIndex});
+    return {};
+  }
+  const entry=sharedReplay;
+  if(!entry||state.replayPlayback!==entry.owner)throw new Error('No active replay');
+  if(action==='relocate'){
+    ownedReplaySlot(data.target);
+    if(path!==entry.path)throw new Error('Active replay path changed');
+    entry.path=data.target;
+  }else if(action==='play'||action==='pause'||action==='seek'&&data.value===0){
+    await state.worldAdvancePromise;
+    signal.throwIfAborted();
+    if(entry!==sharedReplay||entry.owner!==state.replayPlayback||state.handoff)throw new Error('Replay is changing stages');
+    if(action==='seek'||action==='play'&&entry.owner.snapshot().complete&&!entry.owner.hasNext()){
+      const next=entry.owner.restartSelected();entry.owner.cancel();await startSharedReplay(next,entry);
+    }else if(action==='pause'&&!state.paused)await openOriginalNativePause();
+    else if(action==='play'&&state.paused){
+      const controller=state.nativePause;
+      await state.nativePausePending;
+      signal.throwIfAborted();
+      controller?.requestReplayResume();
+    }
+  }else throw new Error('Unsupported replay control');
+  reportSharedReplay(performance.now(),true);
+  return {};
 }
 async function finishOwnedReplay(alreadyOpened=false){
   if(!state.replayPlayback||state.titleDemoRun)return;
@@ -5122,6 +5207,7 @@ function installLauncherRuntime(){
       if(value.thpracMobilePanelsEnabled!==undefined)thpracToolsPanel?.setMobile(value.thpracMobilePanelsEnabled,value.thpracMobilePanelsVisible===true);
     },
     touchCancel(){cancelThpracPointer();state.webInput.cancelTouch();},
+    playback:sharedReplayCommand,
     exit(){
       if(state.launcherExited)return;
       state.launcherExited=true;state.active=false;state.paused=true;state.loading=(state.loading??0)+1;++menu.launchId;
@@ -5221,7 +5307,10 @@ async function present(timestamp){
     const shouldPresent=highFramerateEnabled||!fixedWorld||presentationSteps>0;
     const beforePresentation=state.presentationSerial??0;
     const presented=state.active&&shouldPresent?draw(interpolation):false;
-    if(state.launcherManaged)noteLauncherPresentation(beforePresentation,presentationStart,presented);
+    if(state.launcherManaged){
+      noteLauncherPresentation(beforePresentation,presentationStart,presented);
+      reportSharedReplay(presentationStart);
+    }
     if(presented&&state.worldMode&&state.shotMode&&!document.hidden)originalPresentationFPS.observe(performance.now());
     else if(!state.active||!state.worldMode||!state.shotMode||document.hidden||state.endingHost||state.endingLoading)originalPresentationFPS.reset();
     if(state.autoFlow&&state.worldMode&&!state.paused&&!state.normalPostrun&&!state.endingHost&&!state.endingLoading)maybeAutoHandoff();

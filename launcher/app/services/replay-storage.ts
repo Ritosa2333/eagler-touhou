@@ -77,6 +77,16 @@ export function createReplayStorageReader(environment: () => {indexedDB: IDBFact
     if (selection.directory && !isTh09ReplayDirectory(selection.directory)) throw new Error('录像文件夹无效');
     const {indexedDB, keyRange} = environment();
     if (!indexedDB || !keyRange) throw new Error('浏览器无法读取本地录像存储');
+    if (product === 'th128') {
+      if (selection.directory && selection.directory !== 'replay') return [];
+      const {readOwnedReplayFiles} = await import('../../../ports/th128/site/runtime/replay-file-bridge.mjs');
+      return readOwnedReplayFiles(indexedDB, selection.path);
+    }
+    if (product === 'th128mp') {
+      if (selection.directory && selection.directory !== 'replay') return [];
+      const {readCoopReplayFiles} = await import('../../../ports/th128-mp/runtime/coop-local-replays.mjs');
+      return readCoopReplayFiles(indexedDB, selection.path);
+    }
     if (game === 'thsss') return readThsssSaves(indexedDB, validPath, selection);
     const database = await openIdbfsDatabase(indexedDB, databaseName);
     if (!database) return [];

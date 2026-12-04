@@ -1,5 +1,5 @@
 import {openCoopReplaySave} from '../runtime/coop-replay-save.mjs';
-import {createCoopLocalReplays} from '../runtime/coop-local-replays.mjs';
+import {coopReplayFileName,createCoopLocalReplays,readCoopReplayFiles} from '../runtime/coop-local-replays.mjs';
 import {createCoopTitleMusic} from '../runtime/coop-title-music.mjs';
 import {bindCoopResult} from '../runtime/coop-result.mjs';
 import {openManagedPauseArt} from '../runtime/coop-pause-art.mjs';
@@ -10,15 +10,15 @@ import {mountManagedTh128Room} from '../runtime/managed-room.mjs';
 import {openAuthorPeerLink} from '../runtime/author-peer.mjs';
 import {createManagedView} from '../runtime/managed-view.mjs';
 import {launchManagedRun} from '../runtime/managed-run.mjs';
-import {makeTh128ReplayFile} from '../runtime/replay-file.mjs';
+import {makeTh128ReplayFile,readTh128ReplayFile} from '../runtime/replay-file.mjs';
 import {createManagedReplayMenu} from '../runtime/managed-replay-menu.mjs';
 import {historyRules} from '../runtime/confirmed-history.mjs';
 
 const canvas=document.querySelector('#game'),status=document.querySelector('#status'),titleControls=document.querySelector('#title-controls');
 const owner=new AbortController(),{signal}=owner;
 const byId=id=>document.getElementById(id);
-const replayUI=Object.fromEntries(['menu','file','controls','toggle','restart','seat','seek','frame','return','status'].map(key=>[key,byId('replay-'+key)]));
-let resources=null,view=null,bridge=null,replay=null,downloadUrl=null,downloadTimer=null,replayFrame=null,scrubbing=false;
+let resources=null,view=null,bridge=null,replay=null,downloadUrl=null,downloadTimer=null,replayFrame=null;
+let sharedPlayback=null,lastSharedReport=-Infinity;
 function scheduleReplay(){
   const phase=replay?.status().playback?.phase;
   if(signal.aborted||document.hidden||!['playing','seeking'].includes(phase)){
@@ -27,41 +27,81 @@ function scheduleReplay(){
   if(replayFrame===null)replayFrame=requestAnimationFrame(now=>{replayFrame=null;replay.advance(now,!document.hidden);scheduleReplay();});
 }
 function refreshReplay(state){
-  const current=state.playback,blocked=state.loading||state.returning||['seeking','opening'].includes(current?.phase);
-  replayUI.menu.hidden=!state.enabled;titleControls.hidden=!roomTitle||state.enabled;
-  if(state.enabled!==shelfShown){shelfShown=state.enabled;if(shelfShown)void refreshShelf();else ++shelfTicket;}
-  byId('replay-slot-open').disabled=byId('replay-slot-download').disabled=blocked;
-  replayUI.file.disabled=blocked;
-  replayUI.controls.hidden=!current;
-  replayUI.return.hidden=!state.away;replayUI.return.disabled=state.returning;
-  replayUI.toggle.textContent=current?.phase==='playing'?'暂停':'播放';
-  replayUI.toggle.disabled=blocked||!current||current.phase==='ended';
-  replayUI.restart.disabled=blocked||!current?.total;
-  replayUI.seat.disabled=blocked||!current;
-  replayUI.seat.textContent=`切换到 P${(1+(current?.seat??0))%(current?.seatCount??2)+1}`;
-  replayUI.seek.disabled=blocked||!current?.total;
-  if(current){
-    replayUI.seek.max=String(current.total);
-    if(!scrubbing||blocked)replayUI.seek.value=String(current.target??current.frame);
-    const label=`${scrubbing&&!blocked?replayUI.seek.value:current.frame} / ${current.total} 帧`;
-    if(replayUI.frame.textContent!==label)replayUI.frame.textContent=label;
-  }else scrubbing=false;
-  const messageText=state.error||(state.loading?'正在读取多人录像…':state.returning?'正在返回标题…':current?.phase==='seeking'?'正在定位…':state.filename??'');
-  if(replayUI.status.textContent!==messageText)replayUI.status.textContent=messageText;
-  replayUI.status.hidden=!messageText;scheduleReplay();
+  publishSharedReplay(state);scheduleReplay();
 }
-replayUI.file.addEventListener('change',()=>{
-  const file=replayUI.file.files?.[0];replayUI.file.value='';if(file)void replay?.open(file);
-},{signal});
-replayUI.toggle.addEventListener('click',()=>{void replay?.act(replay.status().playback?.phase==='playing'?'pause':'play');},{signal});
-replayUI.restart.addEventListener('click',()=>{void replay?.act('restart').then(ready=>{if(ready)void replay.act('play');});},{signal});
-replayUI.seat.addEventListener('click',()=>{void replay?.act('seat',((replay.status().playback?.seat??0)+1)%(replay.status().playback?.seatCount??2));},{signal});
-replayUI.seek.addEventListener('input',()=>{const state=replay?.status();if(state){scrubbing=true;refreshReplay(state);}},{signal});
-replayUI.seek.addEventListener('blur',()=>{scrubbing=false;const state=replay?.status();if(state)refreshReplay(state);},{signal});
-replayUI.seek.addEventListener('change',()=>{
-  const frame=Number(replayUI.seek.value);scrubbing=false;void replay?.act('seek',frame);
-},{signal});
-replayUI.return.addEventListener('click',()=>{void replay?.returnToTitle();},{signal});
+function clearSharedReplay(){
+  if(!sharedPlayback)return;
+  sharedPlayback=null;bridge.runtimeInfo({playback:null});
+}
+function publishSharedReplay(state,force=false){
+  const current=state.playback;
+  if(!sharedPlayback||!current)return;
+  const now=performance.now(),key=[current.phase,current.seat,current.target,current.total].join(':');
+  if(!force&&sharedPlayback.key===key&&now-lastSharedReport<200)return;
+  sharedPlayback.key=key;lastSharedReport=now;
+  const {path,description}=sharedPlayback;
+  bridge.runtimeInfo({playback:{kind:'replay',path,description,difficulty:description.difficulty,stage:description.stages[0].id,
+    frame:current.frame,total:current.total,paused:current.phase!=='playing',ended:current.phase==='ended',
+    target:current.target??null,seeking:['seeking','opening'].includes(current.phase),rate:1,rateControl:false,
+    perspective:current.seat,perspectives:current.seatCount??2,fileRelocation:1,inGameReview:postrunReview}});
+}
+async function sharedReplayCommand(data,owner){
+  const {action,path}=data;
+  if(action==='close'&&postrunReview){
+    if(!await replay.returnToTitle())throw Error(replay.status().error??'Replay view did not close');
+    clearSharedReplay();return {};
+  }
+  if(action==='inspect'||action==='open'){
+    const name=coopReplayFileName(path);
+    if(data.bytes!==undefined&&(!(data.bytes instanceof Uint8Array)||data.bytes.length>8*1024*1024))throw Error('Invalid multiplayer replay bytes');
+    const row=data.bytes?{bytes:data.bytes}:(await readCoopReplayFiles(indexedDB,path))[0];
+    if(!row)throw Error('Replay file was not found');
+    const file=new File([row.bytes],name);
+    const {tape}=await readTh128ReplayFile(file,resources.build);
+    owner.throwIfAborted();
+    const {rules}=tape.header,stage=rules.route==='EX'?16:1;
+    const description={name,character:0,difficulty:rules.difficulty??1,
+      stages:[{id:stage,frames:tape.status().nextFrame,score:null}]};
+    if(action==='inspect')return {description};
+    if(data.stage!==undefined&&data.stage!==stage)throw Error('Recorded stage is unavailable');
+    const previous=sharedPlayback;sharedPlayback=null;
+    if(!await replay.open(file)){sharedPlayback=previous;throw Error(replay.status().error??'Replay did not open');}
+    sharedPlayback={path,description};lastSharedReport=-Infinity;
+    await replay.act('play');publishSharedReplay(replay.status(),true);
+  }else{
+    if(!sharedPlayback)throw Error('No active replay');
+    if(action==='relocate'){
+      coopReplayFileName(data.target);
+      if(path!==sharedPlayback.path)throw Error('Active replay path changed');
+      sharedPlayback.path=data.target;
+    }else{
+      if(!['play','pause','seek','perspective'].includes(action))throw Error('Unsupported replay control');
+      const {phase}=replay.status().playback;
+      if(action==='play'&&phase==='ended')await replay.act('restart');
+      const accepted=await replay.act(action==='perspective'?'seat':action,data.value);
+      if(!accepted&&!(action==='pause'&&phase==='paused'))throw Error(replay.status().error??'Replay control was not applied');
+    }
+    publishSharedReplay(replay.status(),true);
+  }
+  return {};
+}
+async function sharedReplayFiles({command,data,signal:owner}){
+  const {path,bytes}=data;
+  owner.throwIfAborted();
+  if(command==='remove'){await shelf.remove(path);return {removed:true};}
+  if(command==='write'){
+    const name=coopReplayFileName(path);
+    if(!Array.isArray(bytes)||!bytes.length||bytes.length>8*1024*1024||!bytes.every(n=>Number.isInteger(n)&&n>=0&&n<=255))
+      throw Error('Invalid multiplayer replay bytes');
+    await shelf.save(new File([Uint8Array.from(bytes)],name),null,path);return {};
+  }
+  if(command==='sync')return {changed:false};
+  const rows=await readCoopReplayFiles(indexedDB,command==='read'?path:undefined);
+  owner.throwIfAborted();
+  if(command==='list')return {files:rows.map(({bytes,...row})=>row)};
+  if(command!=='read'||!rows[0])throw Error('Replay file was not found');
+  return {path,bytes:Array.from(rows[0].bytes)};
+}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)replay?.advance(performance.now(),false);scheduleReplay();},{signal});
 function releaseDownload(){
   if(downloadTimer!==null)clearTimeout(downloadTimer);downloadTimer=null;
@@ -69,22 +109,7 @@ function releaseDownload(){
 }
 signal.addEventListener('abort',releaseDownload,{once:true});
 let roomLaunch=0;
-let activeRun=null,postrunReview=false,roomTitle=false,titleMusic=null,titleMusicEnabled=false,shelf=null,shelfTicket=0,shelfShown=false;
-async function refreshShelf(){
-  const token=++shelfTicket;byId('replay-shelf').hidden=true;
-  try{const rows=await shelf.list();if(token!==shelfTicket||signal.aborted||!shelfShown||!rows.length)return;
-    const slots=byId('replay-slots');slots.replaceChildren(...rows.map(row=>new Option(Number.isInteger(row.slot)?`No.${String(row.slot+1).padStart(2,'0')} · ${row.playerName||'--------'}`:`${new Date(row.savedAt).toLocaleString()} · ${row.name}`,row.id)));
-    byId('replay-shelf').hidden=false;
-  }catch(error){if(!signal.aborted)console.warn('Multiplayer replay shelf:',error.message);}
-}
-byId('replay-slot-open').addEventListener('click',()=>{
-  const token=shelfTicket,key=byId('replay-slots').value;
-  if(shelfShown&&key)void shelf.get(key).then(file=>{if(file&&token===shelfTicket&&shelfShown)void replay.open(file);}).catch(error=>console.warn(error.message));
-},{signal});
-byId('replay-slot-download').addEventListener('click',()=>{
-  const token=shelfTicket,key=byId('replay-slots').value;
-  if(shelfShown&&key)void shelf.get(key).then(file=>{if(file&&token===shelfTicket&&shelfShown)exportReplay(file);}).catch(error=>console.warn(error.message));
-},{signal});
+let activeRun=null,postrunReview=false,roomTitle=false,titleMusic=null,titleMusicEnabled=false,shelf=null;
 function exportReplay(file){
   if(signal.aborted||downloadUrl!==null)return;
   downloadUrl=URL.createObjectURL(file);
@@ -95,14 +120,24 @@ const results=bindCoopResult({panel:byId('coop-result'),caption:byId('coop-resul
   makeFile:bytes=>makeTh128ReplayFile(bytes,resources.build),exportFile:exportReplay,returnRoom:returnToRoom,
   async save(file){
     const launch=roomLaunch,run=activeRun;
-    try{await shelf.save(file);if(launch===roomLaunch&&run===activeRun&&shelfShown)void refreshShelf();}
+    try{await shelf.save(file);}
     catch(error){if(launch===roomLaunch&&run===activeRun&&!signal.aborted)show('录像保存失败：'+String(error.message??error));}
   },
-  enterReplay(file){
-    activeRun?.close();postrunReview=true;replay.enter();
-    if(file)void replay.open(file);
+  async enterReplay(file){
+    try{
+      if(!file){if(await bridge.requestRoomReturn())bridge.runtimeInfo({replayWorkspaceRequested:true});return;}
+      await activeRun?.close();
+      postrunReview=true;replay.enter();
+      await sharedReplayCommand({action:'open',path:'replay/'+file.name,bytes:new Uint8Array(await file.arrayBuffer())},signal);
+    }catch(error){
+      if(postrunReview)await replay.returnToTitle();
+      else results.restore();
+      if(!signal.aborted)show(String(error.message??error));
+    }
   }});
-byId('title-replay').addEventListener('click',()=>{if(roomTitle&&canvas.dataset.scene==='title'){titleMusic?.hide();replay?.enter();}},{signal});
+byId('title-replay').addEventListener('click',()=>{
+  if(roomTitle&&canvas.dataset.scene==='title')bridge.runtimeInfo({replayWorkspaceRequested:true});
+},{signal});
 function returnToRoom(){void bridge.requestRoomReturn().catch(report);}
 function nativeResult(action){if(action==='end'||action==='restart')returnToRoom();}
 function show(message){status.textContent=message;status.hidden=!message;}
@@ -136,9 +171,16 @@ try{
     render({scene},seat,frame){scene.display(seat,frame,0);canvas.dataset.scene='replay';},
     restoreTitle:async replaySignal=>{const shown=await view.presentTitle(replaySignal,{once:postrunReview});if(shown&&postrunReview){postrunReview=false;results.restore();}else if(shown&&roomTitle)titleMusic.show(titleMusicEnabled);return shown;},onChange:refreshReplay});
   bridge=mountManagedTh128Room({identity:resources.identity,window,document,location,verifyMounts:resources.verifyMounts,
+    async launchViewer({signal:replaySignal}){
+      titleControls.hidden=true;
+      const shown=await view.presentTitle(replaySignal,{once:true});
+      if(shown){replay.enter();show('');}
+      return shown;
+    },
+    playback:sharedReplayCommand,hasLocalPlayback:()=>postrunReview,files:sharedReplayFiles,
     async presentTitle({config,signal:roomSignal}){
       titleMusicEnabled=config?.music==='ogg';
-      roomTitle=false;activeRun=null;postrunReview=false;results.suspend(false);results.hide();replay.suspend();const drawn=await view.presentTitle(roomSignal);
+      roomTitle=false;activeRun=null;postrunReview=false;clearSharedReplay();results.suspend(false);results.hide();replay.suspend();const drawn=await view.presentTitle(roomSignal);
       if(drawn){roomTitle=true;titleControls.hidden=false;titleMusic.show(titleMusicEnabled);show('');}return drawn;
     },
     async launchRoom({room,present,signal,config}){
@@ -148,7 +190,6 @@ try{
         onNativeResult:nativeResult,
         onReplaySaveActive(active){if(launch===roomLaunch&&!signal.aborted)results.suspend(active);},
         openReplaySave:(bytes,options)=>openCoopReplaySave({bytes,...options,resources,factory:coopFactory,shelf,
-          onSaved(){if(shelfShown)void refreshShelf();},
           onError(error){show('录像保存失败：'+String(error.message??error));}}),
         openPauseArt:owner=>openManagedPauseArt({resources,factory,signal:owner}),build:resources.build,signal,soundResources:resources,audioEventTargets:gestureTargets,musicEnabled:config.music==='ogg',
         limitPresentationTo60:config.options?.limitPresentationTo60!==false,

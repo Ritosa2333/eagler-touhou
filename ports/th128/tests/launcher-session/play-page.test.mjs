@@ -6,7 +6,8 @@ function bind(e,config={}){
  const notices=[],c=createPageLaunchContext({config,onPresented:value=>notices.push(value)}),counts={audio:0,ending:0,renderer:0,high:[]};
  const find=()=>({hidden:false}),releaseGameInput=()=>{e.state.pressed.clear();},clock={reset(){}},resetHighFrameratePresentation=()=>{};
  const ctor=new Function('state','menu','getPageLaunchContext','releaseGameInput','clock','resetHighFrameratePresentation','stopAudio','cancelOriginalEnding','setHighFramerateMode','find',
-  'let practiceMenu=null;'+['installLauncherRuntime','finishLauncherStartup','noteLauncherPresentation'].map(functionSource).join('\n')+'\nreturn {installLauncherRuntime,finishLauncherStartup,noteLauncherPresentation};');
+  'const thpracUi=null,disposeThpracUi=()=>{};async '+functionSource('sharedReplayCommand')+'\n'+
+  ['installLauncherRuntime','finishLauncherStartup','noteLauncherPresentation'].map(functionSource).join('\n')+'\nreturn {installLauncherRuntime,finishLauncherStartup,noteLauncherPresentation};');
  const api=ctor(e.state,e.menu,()=>c,releaseGameInput,clock,resetHighFrameratePresentation,()=>counts.audio++,()=>counts.ending++,value=>counts.high.push(value),find);
  e.state.loading=4;e.state.renderer={dispose(){counts.renderer++;}};e.state.controller=new AbortController();
  api.installLauncherRuntime();return{c,api,counts,notices};
@@ -40,10 +41,11 @@ test('a completed exit prevents later physical input from reaching the old runti
 
 test('real title draw issues a render serial for nonempty records while preserving the original FPS return value',()=>{
  const e=bootPlay({worldMode:false}),b=bind(e);b.api.finishLauncherStartup();let count=0;const draws=[];
- Object.assign(e.state.module,{HEAPU8:new Uint8Array(16),_th128_draw_count:()=>count,_th128_draw_ptr:()=>0,_th128_draw_stride:()=>16,_th128_frame:()=>1});
+ let frame=1;
+ Object.assign(e.state.module,{HEAPU8:new Uint8Array(16),_th128_draw_count:()=>count,_th128_draw_ptr:()=>0,_th128_draw_stride:()=>16,_th128_frame:()=>frame});
  e.state.renderer.render=records=>draws.push(records.length);
  const canvas={dataset:{}},make=new Function('state','syncOriginalFPSPresentation','coreError','decodeDrawBuffer','nativeMenuSnapshot','find',functionSource('draw')+';return draw;');
  const draw=make(e.state,()=>{},()=>'',()=>count?[{id:1}]:[],()=>({page:0,selection:0,ready:1,transitioning:0}),()=>canvas);
  assert.equal(draw(),false);b.api.noteLauncherPresentation(0);assert.deepEqual(b.notices,[]);
- count=1;assert.equal(draw(),false);b.api.noteLauncherPresentation(0);assert.deepEqual(b.notices,[true]);assert.deepEqual(draws,[0,1]);e.input.dispose();
+ count=1;frame++;assert.equal(draw(),false);b.api.noteLauncherPresentation(0);assert.deepEqual(b.notices,[true]);assert.deepEqual(draws,[0,1]);e.input.dispose();
 });

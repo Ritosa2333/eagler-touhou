@@ -347,7 +347,7 @@ export class OriginalPauseController{
       ||['enter','leave','suspend'].some(name=>typeof audio?.[name]!=='function'))throw new Error('Original menu consumer is incomplete');
     this.module=module;this.isCurrent=isCurrent;this.releaseInput=releaseInput;this.consumeSound=consumeSound;this.audio=audio;
     this.onResume=onResume;this.onTitle=onTitle;this.onRestart=onRestart;this.onPresentation=onPresentation;this.onReplayOpen=onReplayOpen;this.wake=null;
-    this.active=false;this.suspended=false;this.heldKeys=new Set();this.releaseKeys();this.busy=false;this.closed=false;
+    this.active=false;this.suspended=false;this.replayResumeRequested=false;this.heldKeys=new Set();this.releaseKeys();this.busy=false;this.closed=false;
   }
   current(){return !this.closed&&this.isCurrent();}
   checked(result){
@@ -358,7 +358,7 @@ export class OriginalPauseController{
     if(this.active||this.busy||!this.current())throw new Error('Original menu is already owned');
     this.busy=true;
     try{
-      this.releaseInput();this.releaseKeys();
+      this.releaseInput();this.releaseKeys();this.replayResumeRequested=false;
       await this.audio.enter();
       if(!this.current())return;
       if(!alreadyOpened)this.checked(this.module._th128_world_pause_open(replayFinished?2:0));
@@ -369,6 +369,14 @@ export class OriginalPauseController{
   }
   keyDown(code){
     if(!this.active||!this.current()||!pressMenuKey(this,code))return;
+    this.wakeForInput();
+  }
+  requestReplayResume(){
+    if(!this.active||!this.current())return;
+    this.replayResumeRequested=true;
+    this.wakeForInput();
+  }
+  wakeForInput(){
     if(this.suspended){this.suspended=false;this.wake=this.audio.enter().catch(error=>{if(this.current())this.failure=error;});}
   }
   keyUp(code){releaseMenuKey(this,code);}
@@ -380,7 +388,14 @@ export class OriginalPauseController{
     this.busy=true;
     try{
       if(this.wake){await this.wake;this.wake=null;if(!this.current())return;if(this.failure)throw this.failure;}
-      const pressed=this.pressed;this.pressed=0;
+      let pressed=this.pressed;this.pressed=0;
+      if(this.replayResumeRequested){
+        const pause=this.snapshot();
+        if(pause.kind!==2||pause.closing)this.replayResumeRequested=false;
+        else if(pause.ready){
+          pressed|=keyBits.get('Escape');this.replayResumeRequested=false;
+        }
+      }
       this.checked(this.module._th128_world_pause_tick(this.held,pressed));
       await this.consumeSound();if(!this.current())return;
       const snapshot=this.snapshot();await this.onPresentation(snapshot);if(!this.current())return;

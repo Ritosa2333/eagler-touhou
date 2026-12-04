@@ -6,6 +6,10 @@ export interface TouchZoomPort {
   movePointer(input: GameZoomPointerInput): unknown;
   endPointer(input: GameZoomPointerInput): unknown;
 }
+// These runtimes distinguish an interrupted gesture from a menu tap.
+const supportsTouchCancellation = (game: TouchRuntimeContext['game']) =>
+  game === 'hsob' || game === 'th14' || game === 'th16' || game === 'th128';
+
 export function bindPlayerDirectTouch({surface, frame, ios, zoom, context, allowed}: {
   surface: HTMLElement; frame: HTMLElement; ios: boolean; zoom: TouchZoomPort;
   context(): TouchRuntimeContext; allowed(): boolean;
@@ -47,7 +51,7 @@ export function bindPlayerDirectTouch({surface, frame, ios, zoom, context, allow
     if (p) Object.assign(contact, p); points.delete(event.pointerId);
     if (zoom.isActive()) zoom.endPointer(event);
     const runtime = context();
-    if (event.type !== 'pointerup' && (runtime.game === 'hsob' || runtime.game === 'th14' || runtime.game === 'th16')) postTouchCancel(runtime);
+    if (event.type !== 'pointerup' && supportsTouchCancellation(runtime.game)) postTouchCancel(runtime);
     else postDirectTouch(runtime, 'up', contact);
     if (!points.size) invalidate();
   }
@@ -72,7 +76,7 @@ export function bindPlayerDirectTouch({surface, frame, ios, zoom, context, allow
   const releaseIos = (event: TouchEvent) => {
     if (!ios) return; event.preventDefault();
     const runtime = context();
-    const cancelled = event.type === 'touchcancel' && (runtime.game === 'hsob' || runtime.game === 'th14' || runtime.game === 'th16');
+    const cancelled = event.type === 'touchcancel' && supportsTouchCancellation(runtime.game);
     for (const touch of Array.from(event.changedTouches)) {
       const contact = points.get(touch.identifier); if (!contact) continue;
       const p = point(touch, zoom.isActive()); if (p) Object.assign(contact, p);
