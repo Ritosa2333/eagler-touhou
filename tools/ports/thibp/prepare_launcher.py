@@ -207,6 +207,9 @@ def adapt_room_shell(shell):
     shell = replace(shell, "async function command(message){", """async function prepareRoom(){
  if(!multiplayer||!configured||roomConfig||room||launched&&!roomTitlePreview)
   throw Error('The THIBP room title is unavailable');
+ return presentRoomTitle();
+}
+async function presentRoomTitle(){
  if(!roomTitlePreview){
   roomTitlePreview=true;
   Module._thibp_coop_set_room_title_preview(1);
@@ -249,6 +252,9 @@ async function launch(){
  }
  if(room)return;
  if(!configured||!contentHash)throw Error('Runtime must load the local package before room launch');
+ // A fresh iframe after a restart has no native title script yet.
+ // The room transport attaches its configuration to that script.
+ if(!launched&&!roomConfig.spectator)await presentRoomTitle();
  room=await startRoom({
   game:Module,config:roomConfig,options,contentHash,input:roomInput,prediction,
   onStart:startGame,onFinish:()=>{roomFinished=true;},onDisconnect:stopRoom,onError:fail,
