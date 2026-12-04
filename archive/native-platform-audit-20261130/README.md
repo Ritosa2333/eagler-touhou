@@ -1124,9 +1124,9 @@ th08、th10 多人版使用 GCC 14.2 构建 arm64 完整程序，经 QEMU 通过
 
 ### 原生 CI runner 验收
 
-GitHub 原生工作流的 16 项任务全部通过。th08、th09、th10 的五个核心目标分别完成 Windows/Linux 的 x64、arm64 构建，共 20 个核心产物。Windows x64 使用 MSVC 19.44，arm64 使用 MSVC 19.52，Linux 使用 GCC 14.2。四种系统与架构组合均在目标 CPU 上执行 th10 两版的既有参考用例，共通过 52 项 Release/Debug 检查。
+GitHub 原生工作流的 20 项任务全部通过。th08、th09、th10、th15 的七个核心目标完成 Windows/Linux x64、arm64 构建，共 28 个产物。Windows x64、arm64 分别使用 MSVC 19.44、19.52，Linux 使用 GCC 14.2。th10、th15 两版在四种系统与架构组合的目标 CPU 上共通过 60 项 Release/Debug 参考检查。
 
-五个 Linux SDL 入口完成构建、安装与帮助检查，th10 两版另通过 15 项宿主参考检查；th08、th10 多人版的 arm64 准备入口及不同文件拒绝检查通过。文件身份检查在 Linux x64、arm64、Windows MSVC x64、arm64 及 MinGW x64 五种环境执行通过。完整 arm64 SDL 宿主沿 QEMU 运行，工作流沿用 th12、th17 的原有任务。设备帧时和实际房间分别验收。[工作流结果](https://github.com/Ritosa2333/eagler-touhou/actions/runs/47310007284) | [提交身份、任务结果与完整日志](native-ci-runner-evidence.zip)
+这四作的九个 Linux SDL 入口完成构建与安装，原有五个入口另通过帮助检查。th10、th15 两版通过 19 项宿主参考检查，th08、th10、th15 多人版通过准备入口与错误文件拒绝检查。文件身份检查覆盖 Linux x64、arm64、Windows MSVC x64、arm64 及 MinGW x64 五种环境。完整 arm64 SDL 宿主沿 QEMU 运行，th12、th17 沿用原有任务。设备帧时和实际房间分别验收。[工作流结果](https://github.com/Ritosa2333/eagler-touhou/actions/runs/47317568145) | [提交身份、任务结果与完整日志](native-ci-runner-evidence.zip)
 
 ### Windows 文件身份识别
 
@@ -1155,3 +1155,7 @@ Linux x64 从实际入口完整播放 th09 的 7,996 帧原版 demo 和 th10 多
 ### th10 arm64 准备包回放
 
 th10 多人版从 Linux arm64 准备目录完整消费 2,499 帧录像，正常退出，交换间隔为 0。全部正游标严格覆盖 1 至 2,499，场景状态、逻辑游标及既有玩法诊断哈希与冻结的 x64 参考逐项相同。哈希沿用 108 个诊断字，包含队伍分数和玩家状态。程序与输入哈希前后相同。QEMU 结果用于行为验收，设备帧时另验。[原始数据、顺序复核与制品身份](native-arm64-replays-evidence.zip)
+
+### th08 arm64 准备包回放
+
+冻结的 Linux arm64 准备包完整消费 500 帧双人录像，正常退出，交换间隔为 0。501 个显示样本包含一次同游标重绘。合并连续同游标样本后，序号严格覆盖 1 至 500，关卡与游标均与冻结的 x64 参考一致。本项验证准备包入口与完整消费，跨 ABI 玩法哈希见[诊断包独立回归](#th08-回放状态对照)。[制品身份、原始样本与顺序复核](native-arm64-replays-evidence.zip)
