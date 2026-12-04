@@ -1,4 +1,5 @@
 #include <eagler/io/OutputPath.hpp>
+#include <eagler/io/NativeRuntime.hpp>
 #define SDL_MAIN_HANDLED
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
@@ -14,6 +15,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string_view>
+#include <stdexcept>
 #include <vector>
 
 using th10::u32;
@@ -114,12 +116,14 @@ bool parse(int argc,char** argv){
         (!options.replay.empty()||(!options.uncapped&&options.stage==1));
 }
 
-Room load_room(){
+Room load_room(const eagler::io::NativeRuntime& installed){
     std::ifstream file(options.room,std::ios::binary|std::ios::ate);
     const auto size=file.tellg();
     if(size<=0||size>std::streamoff(32*1024))throw std::runtime_error("Room setup is missing or too large");
     file.seekg(0);
     const auto data=Json::parse(file);
+    if(data.value("runtimeGeneration",std::string{})!=installed.runtimeGeneration)
+        throw std::runtime_error("th10 room requires the prepared Runtime generation");
     Room room;
     const auto& words=data.at("setup");
     if(!words.is_array()||words.size()>22)throw std::runtime_error("Invalid room setup");
@@ -130,6 +134,8 @@ Room load_room(){
     multiplayer::SessionSetup setup;
     if(!multiplayer::DecodeSessionSetup(setup,room.words.data(),room.words.size())||!setup.sessionId)
         throw std::runtime_error("Invalid room gameplay settings");
+    if(setup.version>=4&&!std::equal(setup.build,setup.build+4,installed.build.begin()))
+        throw std::runtime_error("th10 room requires the prepared Runtime build");
     room.relay=data.at("relay").get<std::string>();
     room.viewer=data.value("spectator",std::string{});
     if((room.relay.rfind("ws://",0)!=0&&room.relay.rfind("wss://",0)!=0)||
@@ -195,7 +201,7 @@ void spectator_command(Application* app,SDL_Scancode key){
     }
 }
 
-int run_live(Application* app,Room* room){
+int run_live(Application* app,Room* room,const eagler::io::NativeRuntime& installed){
     bool join=room!=nullptr;
     if(join&&!sdl_room_preview(app))return 1;
     constexpr Uint64 interval=SDL_NS_PER_SECOND/60;
@@ -237,7 +243,7 @@ int run_live(Application* app,Room* room){
             std::puts("TH10_ROOM_RETURN");
         }else if(action==SDL_SCANCODE_F5&&room&&app->room_preview){
             try{
-                *room=load_room();
+                *room=load_room(installed);
                 join=true;
             }catch(const std::exception& error){
                 std::fprintf(stderr,"Cannot reload the room: %s\n",error.what());
@@ -340,8 +346,10 @@ static int app_main(int argc,char** argv){
         return help?0:2;
     }
     try{
+        const auto installed=eagler::io::ReadDesktopNativeRuntime("th10mp",EAGLER_NATIVE_TARGET);
+        if(installed.OutputAliases(options.timing))throw std::runtime_error("Frame-time output refers to a Runtime input");
         Room room;
-        if(!options.room.empty())room=load_room();
+        if(!options.room.empty())room=load_room(installed);
         if(!save_paths())throw std::runtime_error(SDL_GetError());
         SDL_SetHint(SDL_HINT_OPENGL_ES_DRIVER,"1");
         sdl_music_enabled(options.music);
@@ -350,7 +358,7 @@ static int app_main(int argc,char** argv){
         int result=1;
         if(activeApp){
             SDL_SetWindowTitle(SDL_GL_GetCurrentWindow(),"th10-mp | Eagler Touhou");
-            result=options.replay.empty()?run_live(activeApp,options.room.empty()?nullptr:&room):run_replay(activeApp);
+            result=options.replay.empty()?run_live(activeApp,options.room.empty()?nullptr:&room,installed):run_replay(activeApp);
         }else std::fprintf(stderr,"Cannot open th10-mp: %s\n",SDL_GetError());
         sdl_loop_stop();
         sdl_game_close();
