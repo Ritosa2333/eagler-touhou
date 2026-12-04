@@ -25,7 +25,6 @@ import {NetworkDiagnosticsDialog, type NetworkDiagnosticsHandle} from './compone
 import {DirectoryRoomDialog} from './components/directory/DirectoryRoomDialog';
 import {FirstUseNotice, DonationDialog, AppleRefreshDialog,
   type FirstUseNoticeHandle} from './components/notices';
-import {GameDataImportWindows} from './components/player/GameDataImportWindows';
 import {LoadingActivity, LoadingCover} from './ui/loading-activity';
 import {GameInstallPage, GameInstallShortcut, GameInstallSidebarProgress} from './components/launcher/GameInstallProgress';
 import {RequestedGameInstallDialog} from './components/launcher/GameInstallDialog';
@@ -101,13 +100,13 @@ function BrowserWorkspace({session}: {session: BrowserSession}) {
   const host: LauncherHost = {
     desktopLibraryDetails: true,
     librarySearchTarget,
-    installsPage: <GameInstallPage downloads={session.downloads} assetUrl={assetUrl}>
+    installsPage: <GameInstallPage downloads={session.downloads} assetUrl={assetUrl} onImport={session.requestInstallation}>
       <SessionBeautyPacks session={session} products={products}/>
     </GameInstallPage>,
     installProgress: <GameInstallSidebarProgress downloads={session.downloads}/>,
     locale: state.locale, lessMotion, products, catalogProducts, productAvailable: session.productAvailable, onProductSelected: session.reportProductSelection, onRouteSelection: session.selectRouteProduct, settings: session.settings, preferences: session.preferences, touchLayout: session.touchLayout,
     settingsContext: session.settingsContext, settingsActions: session.settingsActions, decisions: session.decisions, readLocalSaves:session.readLocalSaves, cloudSync:session.cloudSync,
-    watchTh09Replay: session.accessTh09MatchReplay,
+    watchMatchReplay: session.accessMatchReplay,
     bootTouchPreview: state.bootTouchPreview !== null, bootTouchPreviewImage: state.bootTouchPreviewImage,
     nativeTouch: session.nativeTouch, touchFireEnabled: state.touchFireEnabled, assetUrl, lobbyHref: assetUrl('lobby.html'), masthead,
     launcherPreferences: {
@@ -386,7 +385,7 @@ function SessionOverlays({session, firstUse, assetUrl, onDonationUnavailable, ne
   useLayoutEffect(() => session.settleRoomReturnPresentation(navigation.surface, navigation.productId), [session, navigation.surface, navigation.productId]);
   useLayoutEffect(() => {if (navigation.directoryFormMode) session.directory.restoreFormMode(navigation.directoryFormMode);}, [session, navigation.directoryFormMode]);
   return <><input id="fileInput" type="file" hidden/>{!playerOpen && <GameInstallShortcut downloads={session.downloads} assetUrl={assetUrl} onImport={job => session.requestInstallation(job)}/>}<FullscreenTransient><ServerStatusNote session={session}/><Feedback model={session.feedback}/><StartupError model={session.startupError}/>
-    <GameDataImportWindows model={session.gameData} assetUrl={assetUrl} getRuntimeReady={() => session.getRuntime()?.getSnapshot().ready === true}/></FullscreenTransient>
+    </FullscreenTransient>
     {navigation.infoDialogOpen('gameDataImportDialog') && session.settings.getSnapshot() && <LocalResourceManager session={session}
       job={{game:session.settings.getSnapshot()!.gameId,version:session.settings.getSnapshot()!.gameVersion}}
       onClose={()=>navigation.closeInfoDialog('gameDataImportDialog')}/>}

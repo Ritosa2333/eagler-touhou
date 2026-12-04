@@ -1,3 +1,5 @@
+import {assertRuntimeFontAsset} from '../contracts/runtime-fonts.mjs';
+
 export interface StaticLanguagePackFileDeclaration {
   path: string;
   bytes: number;
@@ -67,6 +69,7 @@ export function validateStaticLanguagePackEntries(
     if (!(bytes instanceof Uint8Array) || !declaration || bytes.length !== declaration.bytes) {
       throw new Error(`${path}: 语言包文件大小错误`);
     }
+    assertRuntimeFontAsset(path,bytes);
     files.push({ path, bytes });
   }
   files.sort((a, b) => a.path.localeCompare(b.path));

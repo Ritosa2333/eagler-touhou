@@ -19,4 +19,21 @@ void Application::save_replay_name(){std::copy(profile.workingName.begin(),profi
 bool Application::save_replay(u32 slot,const char* name){if(slot>999||recording.rounds.empty())return false;if(name){std::array<u8,8> encoded;encoded.fill(100);for(u32 i=0;i<8&&name[i];i++){const auto c=u8(name[i]);encoded[i]=c>='A'&&c<='Z'?c-'A':c>='a'&&c<='z'?c-'a'+26:c>='0'&&c<='9'?c-'0'+52:100;}profile.workingName=encoded;}char p[80];std::snprintf(p,sizeof(p),"/save/replay/replay%03u.rep",slot);saveReplayPath=p;save_replay_name();return error.empty();}
 void Application::scan_replays(){replays.entries.clear();std::vector<std::string> files;if(auto* directory=opendir("/save/replay")){while(auto* item=readdir(directory)){std::string n=item->d_name;if(n.size()>4&&n.substr(n.size()-4)==".rep"&&n.find('/')==std::string::npos&&n.find(char(92))==std::string::npos)files.push_back(n);}closedir(directory);}std::sort(files.begin(),files.end());for(const auto& file:files){std::vector<u8> bytes;ReplayListing listing;listing.filename="replay/"+file;if(!FileResources::read_file("/save/replay/"+file,bytes)||!listing.replay.load(bytes.data(),bytes.size())||listing.replay.rounds.empty())continue;const auto& h=listing.replay.header;const auto& other=listing.replay.rounds[0].opponentOptions;listing.otherCharacter=other[0];if(h[13]>8||h[10]>10||other[0]>10||h[11]>2||h[12]>2)continue;replays.entries.push_back(std::move(listing));}}
 void Application::start_replay(u32 index,u8 round){if(index>=replays.entries.size())return;playback=replays.entries[index].replay;if(round>=playback.rounds.size()){error="Replay stage unavailable";return;}release_battle(true);pendingSession={};pendingRules={};pendingSession.replayMode=2;pendingSession.roundIndex=i8(round+1);playbackCursor=round;pendingSession.replayRound=i8(playback.rounds.size());recordingFinished=false;}
+bool Application::open_replay(const char* path,u32 round){
+ if(!initialized||!path)return false;
+ scan_replays();
+ for(u32 i=0;i<replays.entries.size();++i){
+  if(replays.entries[i].filename!=path)continue;
+  if(round>=replays.entries[i].replay.rounds.size())return false;
+  // load_battle consumes pendingSession and the same recorded streams as the native menu.
+  release_battle(true);
+  start_replay(i,u8(round));
+  if(!load_battle())return false;
+  sceneCode=0;
+  return enter(0);
+ }
+ error="Replay file is not available";
+ return false;
+}
+
 }

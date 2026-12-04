@@ -4,6 +4,7 @@ import {scanCodes} from './keyboard.mjs';
 import {attachDisplay} from './display.mjs';
 import {gameplayIdentity,openContentBundle} from './content-bundle.mjs';
 import {createSaveSync} from './save-sync.mjs';
+import {createNativeLocalReplay} from './local-replay-native.mjs';
 
 const game='th075',protocol='eagler-touhou/1',query=new URLSearchParams(location.search);
 const epoch=Number(query.get('runtimeEpoch')),validEpoch=Number.isSafeInteger(epoch)&&epoch>0;
@@ -14,6 +15,7 @@ crashReporter?.identify(build);
 let net,replayPrompt,showReplaySavePrompt,replayBaseline=new Set();
 let core,bundle,launched=false,stopping=false,busy=false,loopId=0,options={},music='none',commands=Promise.resolve(),roomPreview=false;
 const splitIndex=query.get('th075Assets'),splitHash=query.get('th075AssetsHash');
+let localReplay;
 let escapeSerial=0,stick={x:0,y:0},direct=null,actionButtons=0;
 const actionCode=/^Th075Action[0-7]$/;
 const keyboard=createBrowserKeyboard({
@@ -52,7 +54,7 @@ const fatal=e=>{
 async function idle(){while(busy)await new Promise(resolve=>setTimeout(resolve,5));}
 async function save(){await idle();if(launched&&!core._th075_save_scores())throw Error(error());await sync();}
 function closeAudio(){const context=core.SDL3?.audioContext,borrowed=parent!==window&&context===parent.__touhouAudioContext;if(borrowed)core.SDL3.audioContext=undefined;try{core._th075_audio_close();}finally{if(borrowed)core.SDL3.audioContext=context;}}
-async function stop(){if(stopping)return;stopping=true;++loopId;try{await idle();core._th075_loop_pause(1);clearKeyboard();cancelTouch();if(net&&!net.spectator&&!core._th075_mp_save_replay())throw Error(error()||'Unable to save TH075 Replay');await save();net?.close();net=null;replayPrompt?.dispose();replayPrompt=null;closeAudio();launched=false;emit('exit',{code:0,status:'success'});}finally{stopping=false;}}
+async function stop(){if(stopping)return;stopping=true;localReplay?.close();localReplay=undefined;++loopId;try{await idle();core._th075_loop_pause(1);clearKeyboard();cancelTouch();if(net&&!net.spectator&&!core._th075_mp_save_replay())throw Error(error()||'Unable to save TH075 Replay');await save();net?.close();net=null;replayPrompt?.dispose();replayPrompt=null;closeAudio();launched=false;emit('exit',{code:0,status:'success'});}finally{stopping=false;}}
 async function completeMultiplayer(){
   if(stopping||replayPrompt)return;
   const session=net;if(!session||session.spectator)return stop();
@@ -71,14 +73,14 @@ export function userPath(value){
   return path;
 }
 async function resource(r){
-  if(!r||!/^\/music\/[a-zA-Z0-9_-]+\.ogg$/.test(r.path))throw Error('Invalid music resource path');
+  if(!r||!(/^(?:\/msgothic\.ttc|\/unifont\.otf|\/music\/[a-zA-Z0-9_-]+\.ogg)$/.test(r.path)))throw Error('Invalid resource path');
   const url=new URL(r.url,location.href);
   if(url.origin!==location.origin||!['http:','https:','blob:'].includes(url.protocol))throw Error('Invalid resource origin');
-  const response=await fetch(url);if(!response.ok)throw Error('Music resource HTTP '+response.status);
+  const response=await fetch(url);if(!response.ok)throw Error('Resource '+r.path+' HTTP '+response.status);
   const bytes=new Uint8Array(await response.arrayBuffer()),expected=r.bytes??r.size;
-  if(!bytes.length||bytes.length>64*1024*1024||(expected!=null&&bytes.length!==expected))throw Error('Invalid music resource size');
-  core.FS.mkdirTree('/music');core.FS.writeFile(r.path,bytes,{canOwn:true});
-  core.resourceFiles.add(r.path.slice(1));emit('transfer',{mode:'ogg',path:r.path,loaded:bytes.length,total:bytes.length});
+  if(!bytes.length||bytes.length>64*1024*1024||(expected!=null&&bytes.length!==expected))throw Error('Invalid resource size: '+r.path);
+  core.FS.mkdirTree(r.path.slice(0,r.path.lastIndexOf('/'))||'/');core.FS.writeFile(r.path,bytes,{canOwn:true});
+  core.resourceFiles.add(r.path.slice(1));emit('transfer',{mode:r.path.startsWith('/music/')?'ogg':'runtime',path:r.path,loaded:bytes.length,total:bytes.length});
 }
 function applyTouch(){
   const bits=options.touchEnabled?actionButtons:0;
@@ -140,6 +142,18 @@ if(validEpoch)Object.defineProperty(window,'__eaglerDirectInputBridge',{configur
     return dispatchInput(m);
   },
 })});
+function replayPlayer(){
+ if(!localReplay)localReplay=createNativeLocalReplay({
+  core:()=>core,module:()=>core,physical:path=>'/save/'+userPath(path),
+  stopLoop:()=>{++loopId;clearKeyboard();cancelTouch();},
+  async openReplay(path,stage){
+   if(!await core.ccall('eagler_replay_open','number',['string','number'],['/save/'+userPath(path),stage],{async:true}))throw Error(error());
+  },
+  pauseAudio:paused=>core._th075_loop_pause(+paused),
+  onState:playback=>emit('runtime-info',{playback}),onError:fatal,
+ });
+ return localReplay;
+}
 async function command(m){if(dispatchInput(m))return {};switch(m.command){
   case 'configure':
     if(launched)throw Error('Cannot configure a running game');
@@ -149,10 +163,25 @@ async function command(m){if(dispatchInput(m))return {};switch(m.command){
       if(!manifest||manifest.schema!=='eagler-touhou/thcrap-static-pack/1'||manifest.game!==game||manifest.language!==pack.language||!/^lang_[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(pack.language)||!Array.isArray(pack.files)||pack.files.length>256||manifest.files.length!==pack.files.length)throw Error('Invalid TH075 language pack');
       const expected=new Map(manifest.files.map(f=>[f.path,f.bytes])),staged=new Map();
       for(const f of pack.files){
-        if(!/^\/thcrap\/th075\/(?:(?:images|text)\/(?:data\/(?:system|character)\/[a-zA-Z0-9_/]+\.(?:dat|sce)|musicroom\.dat)\.bin|images\/base\/data\/system\/replay\.dat\.bin|fonts\/(?:localized-glyphs\.bin|LICENSE\.txt)|localization\/options\.json)$/.test(f.path)||f.path.includes('..')||staged.has(f.path))throw Error('Unsupported TH075 language path');
+        if(!/^\/thcrap\/th075\/(?:(?:images|text)\/(?:data\/(?:system|character)\/[a-zA-Z0-9_/]+\.(?:dat|sce)|musicroom\.dat)\.bin|images\/base\/data\/system\/replay\.dat\.bin|fonts\/(?:language\.(?:ttf|ttc|otf)|LICENSE\.txt)|localization\/options\.json)$/.test(f.path)||f.path.includes('..')||staged.has(f.path))throw Error('Unsupported TH075 language path');
         const bytes=new Uint8Array(f.bytes);if(!bytes.length||bytes.length>128*1024*1024||expected.get(f.path)!==bytes.length)throw Error('Invalid TH075 language file size');staged.set(f.path,bytes);
       }
-      if(!staged.has('/thcrap/th075/fonts/localized-glyphs.bin')||!staged.has('/thcrap/th075/localization/options.json'))throw Error('Incomplete TH075 language pack');
+      const config=staged.get('/thcrap/th075/localization/options.json');
+      if(!config)throw Error('Incomplete TH075 language pack');
+      const font=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(config));
+      if(font.schema!=='th075-localization/2')throw Error('Update the th075 language pack to use font files');
+      if(!['/unifont.otf','/msgothic.ttc'].includes(font.fontFile)&&
+          !/^\/thcrap\/th075\/fonts\/language\.(?:ttf|ttc|otf)$/.test(font.fontFile))throw Error('Invalid th075 language font');
+      if(font.fontFile.startsWith('/thcrap/')&&!staged.has(font.fontFile))throw Error('Missing th075 language font');
+      if(!Array.isArray(font.encoding)||!font.encoding.length||font.encoding.length>65536)throw Error('Invalid th075 language encoding');
+      const codes=new Set();
+      for(const row of font.encoding){
+        if(!Array.isArray(row)||row.length!==2)throw Error('Invalid th075 language encoding');
+        const [code,unicode]=row;
+        if(!Number.isInteger(code)||code<0||code>65535||codes.has(code)||
+            !Number.isInteger(unicode)||unicode<32||unicode>0x10ffff||(unicode>=0xd800&&unicode<=0xdfff))throw Error('Invalid th075 language encoding');
+        codes.add(code);
+      }
       for(const [path,bytes]of staged){core.FS.mkdirTree(path.slice(0,path.lastIndexOf('/')));core.FS.writeFile(path,bytes);}
       core.th075Language=pack.language;
     }else if(!m.language||m.language==='ja'){
@@ -197,6 +226,10 @@ async function command(m){if(dispatchInput(m))return {};switch(m.command){
     else if(build.multiplayer&&options.replayViewer){if(!await call('mp_replay_viewer'))throw Error(error());}
     launched=true;$('#loading').textContent='';updateDisplay();core._th075_loop_pause(0);
     emit('runtime-info',{renderer:'SDL3 / WebGL2 / C++',...build});loop();return {};
+  case 'playback':
+    if(m.action!=='inspect'&&(!launched||!options.replayViewer))throw Error('Open the shared Replay workspace first');
+    if(m.action==='open')await idle();
+    return replayPlayer().command(m);
   case 'sync':await save();return {};
   case 'exit':await stop();return {};
   case 'list':{const files=[];for(const directory of ['','/replay'])for(const name of core.FS.readdir('/save'+directory)){const path=(directory+'/'+name).slice(1);try{userPath(path);}catch{continue;}const stat=core.FS.stat('/save/'+path);if(core.FS.isFile(stat.mode))files.push({path,size:stat.size});}return {files};}
@@ -286,6 +319,11 @@ const initialized=(async()=>{
   const saveRoot=build.multiplayer?'/savesth075mp':'/savesth075';
   core.FS.mkdirTree(saveRoot);core.FS.mount(core.IDBFS,{},saveRoot);await sync(true);
   core.FS.mkdirTree(saveRoot+'/replay');core.FS.symlink(saveRoot,'/save');
-  for(const path of ['/fonts/original-glyphs.bin','/music/catalog.bin']){core.FS.mkdirTree(path.slice(0,path.lastIndexOf('/')));core.FS.writeFile(path,await bundle.read(path));}
+  const mapping=await fetch('./fonts/cp932.bin');
+  if(!mapping.ok)throw Error('CP932 map HTTP '+mapping.status);
+  const cp932=new Uint8Array(await mapping.arrayBuffer());
+  if(cp932.length!==131072)throw Error('Invalid CP932 mapping size');
+  core.FS.mkdirTree('/fonts');core.FS.writeFile('/fonts/cp932.bin',cp932);
+  core.FS.mkdirTree('/music');core.FS.writeFile('/music/catalog.bin',await bundle.read('/music/catalog.bin'));
   emit('ready',{roomPreview:build.multiplayer===true});
 })().catch(e=>{if(superseded(e))return false;fatal(e);throw e;});

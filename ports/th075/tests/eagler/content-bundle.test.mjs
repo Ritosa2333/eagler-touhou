@@ -25,3 +25,16 @@ test('corrupt resource bytes fail at the read boundary',async()=>{
   const buffer=fixture();new Uint8Array(buffer)[buffer.byteLength-1]=1;
   await assert.rejects(parseContentBundle(buffer).read('/music/catalog.bin'),/Corrupt/);
 });
+
+test('font-free DATA uses shared runtime fonts and keeps the music catalog',async()=>{
+  const catalog=Buffer.alloc(16,1);
+  const json=Buffer.from(JSON.stringify({schema:CONTENT_SCHEMA,files:[{
+    path:'/music/catalog.bin',offset:0,bytes:catalog.length,
+    sha256:createHash('sha256').update(catalog).digest('hex'),
+  }]}));
+  const head=Buffer.alloc(12);head.write('E75DATA1');head.writeUInt32LE(json.length,8);
+  const bytes=Buffer.concat([head,json,catalog]);
+  const bundle=parseContentBundle(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length));
+  assert.deepEqual(bundle.paths,['/music/catalog.bin']);
+  assert.deepEqual(Buffer.from(await bundle.read('/music/catalog.bin')),catalog);
+});

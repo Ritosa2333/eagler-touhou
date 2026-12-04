@@ -1,8 +1,11 @@
+import {pathToFileURL} from 'node:url';
 // Freeze code and the CP932 map. Retail DATA, music and shared fonts stay in Package Store.
 import {readFileSync,writeFileSync,mkdirSync,existsSync,readdirSync} from 'node:fs';
 import {resolve,dirname,relative} from 'node:path';
 import {createHash} from 'node:crypto';
 const root=resolve(import.meta.dirname,'..'),game='th17';
+const common=resolve(process.env.EAGLER_COMMON_ROOT||resolve(root,'../../common'));
+const {createCp932Map}=await import(pathToFileURL(resolve(common,'tools/cp932.mjs')));
 const multiplayer=process.argv.includes('--multiplayer');
 if(multiplayer)throw Error('Package TH17 multiplayer from ports/th17-mp');
 const roomBenchmark=process.argv.includes('--room-benchmark');
@@ -39,12 +42,7 @@ for(const name of ['gpu-timing.mjs','managed.css','keyboard.mjs','directory-keyb
 for(const name of browserHelpers)put(name,readFileSync(resolve(root,'../../common/browser',name)));
 const loader=readFileSync(resolve(buildRoot,'th17.mjs'));
 put('th17.mjs',loader);put('th17.wasm',wasm);
-const decoder=new TextDecoder('shift_jis'),mapping=Buffer.alloc(131072);
-for(let code=0;code<65536;++code){
- const bytes=code<256?Uint8Array.of(code):Uint8Array.of(code>>8,code&255);
- const value=decoder.decode(bytes);
- mapping.writeUInt16LE(value.length===1&&value!=='�'?value.charCodeAt(0):0x30fb,code*2);
-}
+const mapping=createCp932Map();
 put(mappingPath,mapping);
 const resources=[{path:'/'+mappingPath,url:'./'+mappingPath,bytes:mapping.length}];
 put('resources.json',JSON.stringify({schema:'eagler-sdl-resources/1',game,resources},null,2)+'\n');

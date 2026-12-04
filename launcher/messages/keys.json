@@ -11775,5 +11775,14 @@
   "room.loadoutGuide.heading": {
     "id": "room_loadoutGuide_heading",
     "params": []
-  }
+  },
+  "multiplayer.character.th03_0": {"id": "multiplayer_character_th03_0", "params": []},
+  "multiplayer.character.th03_1": {"id": "multiplayer_character_th03_1", "params": []},
+  "multiplayer.character.th03_2": {"id": "multiplayer_character_th03_2", "params": []},
+  "multiplayer.character.th03_3": {"id": "multiplayer_character_th03_3", "params": []},
+  "multiplayer.character.th03_4": {"id": "multiplayer_character_th03_4", "params": []},
+  "multiplayer.character.th03_5": {"id": "multiplayer_character_th03_5", "params": []},
+  "multiplayer.character.th03_6": {"id": "multiplayer_character_th03_6", "params": []},
+  "multiplayer.character.th03_7": {"id": "multiplayer_character_th03_7", "params": []},
+  "multiplayer.character.th03_8": {"id": "multiplayer_character_th03_8", "params": []}
 }

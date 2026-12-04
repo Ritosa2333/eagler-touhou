@@ -18,7 +18,7 @@ async function put(path, bytes) {
   files.push({path, bytes: bytes.length, sha256});
 }
 for (const path of bundle.paths.sort()) {
-  if (storyResource(path)) continue;
+  if (storyResource(path) || path.startsWith('/fonts/')) continue;
   await put(path, await bundle.read(path));
 }
 const music = (await readdir(resolve(source, 'music'))).filter(name => /^[a-z0-9_]+\.ogg$/.test(name)).sort();

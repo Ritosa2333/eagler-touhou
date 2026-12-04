@@ -16,6 +16,7 @@ import {gameDataFileAccept} from '../../services/browser-ports';
 import {preparationErrorText, type PreparationProgress} from '../../services/package-acquisition';
 import {ConfirmationDialog} from '../ConfirmationDialog';
 import {useSurfaceLayerState} from '../../navigation/surface-layer';
+import {useStoreSelector} from '../../shared/react-store';
 import './game-install-dialog.css';
 
 // Original releases only: remasters may use incompatible resource formats.
@@ -23,20 +24,23 @@ const steamApps:Readonly<Record<string,string>>={th06:'4924840',th09:'1420810',t
 
 /** A session request opens one child entry, so phone Back dismisses installation first. */
 export function RequestedGameInstallDialog({session,job}:{session:BrowserSession;job:GameDownload}) {
+  const reason=useStoreSelector(session,value=>value.installationJob===job?value.installationReason:'');
+  const completed=useStoreSelector(session,value=>value.installationCompleted===job);
   const [open,setOpen]=useSurfaceLayerState<boolean>('game-installation',false);
   const navigationType=useNavigationType();
   const opened=useRef(false);
   useEffect(()=>{
+    if(completed){setOpen(false);session.dismissInstallation(job);return;}
     if(open)opened.current=true;
     else if(opened.current && navigationType==='POP')session.dismissInstallation(job);
     else setOpen(true);
-  },[open,navigationType,session,job,setOpen]);
-  return <GameInstallDialog session={session} job={job} room={session.isRoomInstallation(job)} onClose={()=>{
+  },[completed,open,navigationType,session,job,setOpen]);
+  return <GameInstallDialog session={session} job={job} reason={reason} room={session.isRoomInstallation(job)} onClose={()=>{
     setOpen(false);session.dismissInstallation(job);
   }}/>;
 }
 
-export function GameInstallDialog({session,job,onClose,management=false,room=false,onBack}: {session:BrowserSession;job:GameDownload;onClose():void;management?:boolean;room?:boolean;onBack?():void}) {
+export function GameInstallDialog({session,job,onClose,management=false,room=false,onBack,reason}: {session:BrowserSession;job:GameDownload;onClose():void;management?:boolean;room?:boolean;onBack?():void;reason?:string}) {
   const {t,locale}=useLocale(), id=useId(), picker=useRef<HTMLInputElement>(null);
   const [plan,setPlan]=useState<GameInstallPlan|null>(null), [error,setError]=useState(''), [busy,setBusy]=useState(false);
   const product = room ? session.room.service.getSnapshot().product ?? job.game : job.game;
@@ -70,14 +74,17 @@ export function GameInstallDialog({session,job,onClose,management=false,room=fal
   const [lockedFiles,setLockedFiles]=useState<File[]|null>(null), [password,setPassword]=useState('');
   useEffect(()=>{
     const abort=new AbortController(); controller.current=abort;
-    let revision=0;
+    let pending=false,again=false;
     const refresh=()=>{
-      const current=++revision;
+      if(abort.signal.aborted)return;
+      if(pending){again=true;return;}
       const phase=session.metadata.getSnapshot().phase;
       if(phase==='idle' || phase==='loading'){setPlan(null);setPlanError('');return;}
+      pending=true;
       void session.installation.plan(job.game,job.version,abort.signal,product).then(value=>{
-        if (!abort.signal.aborted && current===revision) {setPlan(value);setPlanError('');}
-      }).catch(error=>{if (!abort.signal.aborted && current===revision) {setPlan(null);setPlanError(preparationErrorText(error));}});
+        if (!abort.signal.aborted) {setPlan(value);setPlanError('');}
+      }).catch(error=>{if (!abort.signal.aborted) {setPlan(null);setPlanError(preparationErrorText(error));}})
+        .finally(()=>{pending=false;if(again){again=false;refresh();}});
     };
     refreshPlan.current=refresh;
     refresh();
@@ -138,7 +145,7 @@ export function GameInstallDialog({session,job,onClose,management=false,room=fal
       setPlan(next);
       if (next.resourceModes?.includes('normal')) session.acquisition.setResourceMode(product,'normal');
       setLockedFiles(null);setPassword('');
-      if (room && next.required.every(resource=>resource.ready)) onClose();
+      if (next.required.every(resource=>resource.ready) && (room || session.completeInstallation(job))) onClose();
     } catch(error) {if (!signal.aborted && !lifetime?.aborted) {
       if (error instanceof Error && error.name==='RetailArchivePasswordError') {setLockedFiles(files);setError(t(password?'package.archiveWrongPassword':'package.originalPassword'));}
       else {setLockedFiles(null);setError(preparationErrorText(error));}
@@ -213,7 +220,7 @@ export function GameInstallDialog({session,job,onClose,management=false,room=fal
           </ul>
         </section>
       </>}
-      {(planError || error) && <p className="install-resource-error" role="alert">{planError || error}</p>}
+      {(planError || error || reason) && <p className="install-resource-error" role="alert">{planError || error || reason}</p>}
       {planError && !plan && <Button variant="quiet" onClick={()=>{setPlanError('');refreshPlan.current?.();void session.metadata.initialize().catch(session.reportError);}}>{t('action.retry')}</Button>}
       {lockedFiles && <input type="password" aria-label={t('package.originalPassword')} autoComplete="off" value={password}
         disabled={busy} onChange={event=>setPassword(event.target.value)}/>}
@@ -227,7 +234,8 @@ export function GameInstallDialog({session,job,onClose,management=false,room=fal
       {!choosingMode && <footer>
         <DialogDescription className="install-import-hint"><CircleAlert aria-hidden="true"/>{blocked ? t('installResources.missingRequired') : originalFiles.length ? originalFiles.join(' / ') : t('installResources.multiSelect')}</DialogDescription>
         <div className="install-resource-actions">
-        {blocked && acquisitionUrl && <Button asChild variant="quiet"><a href={acquisitionUrl} target="_blank" rel="noopener noreferrer">{t('installResources.acquire')}</a></Button>}
+        {acquisitionUrl ? <Button asChild variant="quiet"><a href={acquisitionUrl} target="_blank" rel="noopener noreferrer">{t('installResources.acquire')}</a></Button>
+          : <Button variant="quiet" disabled title={t('package.fallbackLinkUnavailable')}>{t('installResources.acquire')}</Button>}
         <Button data-install-action="import" variant={blocked?'primary':'action'} disabled={busy || !!lockedFiles && !password} onClick={()=>{if(lockedFiles)void importSelection(lockedFiles);else picker.current?.click();}}><Upload aria-hidden="true"/>{t('action.import')}</Button>
         {!blocked && <Button data-install-action="download" variant="primary" disabled={busy || !plan} onClick={()=>{
           if (!plan) return;

@@ -34,8 +34,10 @@ const crashReporter = "common/browser/runtime-crash-reporter.js";
 const crashReporterGames = new Set(["th075", "th12", "th14", "th15"]);
 const sourcePath = path => !/(^|\/)(?:docs|tests)(\/|$)|\.(?:md|rst)$/i.test(path) &&
   !/\/audit\/source-contracts\/[^/]+-test\.cjs$/.test(path);
+const th03CorePath = path => /^tools\/ports\/th03-native-probe\/(?:build-visual\.ps1|(?:classic|visual)\.cpp|apply[-_][^/]+\.py|[^/]+\.(?:hpp|inc))$/.test(path);
+const th03ContractPath = path => path.startsWith("common/contracts/th03/");
 const shared = paths.filter(path => sourcePath(path) && (
-  (path.startsWith("common/") && !catalogPaths.has(path) && path !== crashReporter) ||
+  (path.startsWith("common/") && !catalogPaths.has(path) && path !== crashReporter && !th03ContractPath(path)) ||
   /^(?:tools\/build\/|launcher\/(?:lib\/runtime-(?:release|source-plan)\.mjs|scripts\/(?:build-runtime|package-runtime-release)\.mjs))/.test(path)
 ));
 const contractChanged = previousCatalog.HOST_PROTOCOL !== nextCatalog.HOST_PROTOCOL ||
@@ -52,13 +54,12 @@ const languageBuilderChanged = paths.some(path => (
   path === "launcher/scripts/subset-font.py" ||
   path === "launcher/integrations/thcrap.mjs" ||
   path === "launcher/lib/language-pack-preparation.mjs" ||
-  /^launcher\/server\/(?:th[a-z0-9]*-)?(?:thcrap|thtk)-/.test(path)
+  /^launcher\/server\/(?:thcrap|thtk)-/.test(path) && path !== "launcher/server/thcrap-static-pack.mjs"
 ));
+// Assembly and validation tools reuse the published immutable resources.
+// Resource declarations and title-specific preparers require new resources.
 const contentPackagingChanged = paths.some(path => [
-  "launcher/host/lib/site-builder.mjs",
   "launcher/lib/content-definition.mjs",
-  "launcher/scripts/package-server.mjs",
-  "launcher/scripts/prepare-host-artwork.py",
 ].includes(path));
 const removedGames = Object.keys(previousCatalog.PRODUCT_GAMES)
   .filter(game => !Object.hasOwn(nextCatalog.PRODUCT_GAMES, game));
@@ -139,14 +140,17 @@ for (const [game, product] of Object.entries(nextCatalog.PRODUCT_GAMES)) {
   const ownerChanges = paths.filter(file => sourcePath(file) && owners.some(owner => file.startsWith(`${owner.path}/`)));
   const runtimeAssemblyChanged = paths.some(path => path === `launcher/scripts/prepare-${game}-runtime.mjs` ||
     path.startsWith(`launcher/scripts/assemble-${game}-`));
-  const contentChanged = paths.some(path => path === `launcher/lib/${game}-content-layout.mjs` ||
+  const contentChanged = paths.some(path => path.startsWith(`launcher/server/${game}-`) ||
+    path === `launcher/lib/${game}-content-layout.mjs` ||
     path.startsWith(`launcher/scripts/prepare-${game}-`) && path !== `launcher/scripts/prepare-${game}-runtime.mjs`);
+  const nativeTh03Changed = game === "th03" && paths.some(path => th03CorePath(path) ||
+    (th03ContractPath(path) && sourcePath(path)) || path === "launcher/lib/th03-brotli.mjs");
   const consumedFormats = new Set([...formatInputs(previous), ...formatInputs(next)]);
   const sharedRebuild = shared.some(path => (!path.startsWith("common/formats/") || consumedFormats.has(path)) && (!importGame || ![
     "launcher/lib/runtime-release.mjs", "launcher/scripts/package-runtime-release.mjs",
   ].includes(path)));
   const reporterChanged = crashReporterGames.has(game) && paths.includes(crashReporter);
-  const nativeInputsChanged = ownerMoved || gameConfigChanged || contractChanged || buildDefaultsChanged || sharedRebuild || runtimeAssemblyChanged;
+  const nativeInputsChanged = nativeTh03Changed || ownerMoved || gameConfigChanged || contractChanged || buildDefaultsChanged || sharedRebuild || runtimeAssemblyChanged;
   const rebuild = ownerChanges.length > 0 || nativeInputsChanged || reporterChanged;
   const languageChanged = product.features?.languages === true && languageBuilderChanged;
   if (importGame && game !== importGame &&
