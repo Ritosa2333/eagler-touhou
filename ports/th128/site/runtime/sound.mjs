@@ -458,8 +458,7 @@ export class OriginalPauseController{
       if(!action)return;
       if(![1,2,3,6].includes(action))throw new Error('Original menu action has no complete consumer');
       this.checked(this.module._th128_world_pause_commit(action));
-      this.active=false;this.releaseKeys();this.releaseInput();
-      await this.audio.leave(action===6?{finishSound:7}:undefined);if(!this.current())return;
+      this.active=false;this.releaseKeys();this.releaseInput();await this.audio.leave();if(!this.current())return;
       if(action===1||action===2)await this.onResume();
       else if(action===3)await this.onTitle();
       else await this.onRestart();
@@ -547,7 +546,7 @@ export class MenuAudioGate{
     return this.completeEntry(entry);
   }
   async suspend(){if(this.menu&&this.menu.state==='running')await this.menu.suspend();}
-  retire(entry,finishSound){
+  retire(entry){
     if(entry.cleanup)return entry.cleanup;
     entry.retired=true;entry.cancel();
     const owned=this.entry===entry;
@@ -556,10 +555,6 @@ export class MenuAudioGate{
     entry.cleanup=(async()=>{
       await entry.pending.catch(()=>{});
       const {menu,gain,game,gameGain}=entry;
-      const tail=finishSound===undefined?null:this.queue.channels.get(finishSound);
-      const source=tail?.source;
-      const finish=source?.context===menu&&!source.loop&&menu.state==='running';
-      if(finish)this.queue.channels.delete(finishSound);
       for(const channel of this.queue.channels.values())
         if(channel.source?.context===menu||channel.gain?.context===menu)this.queue.stopChannel(channel);
       for(const channel of this.queue.retiredChannels)
@@ -567,24 +562,8 @@ export class MenuAudioGate{
       if(menuAudioOwners.get(this.queue)===entry&&this.queue.context===menu){
         this.queue.context=game;this.queue.gain=gameGain;
       }
-      const closeMenu=()=>{gain.disconnect();return menu.close();};
-      try{
-        if(finish){
-          // The restart animation ends before the confirmation WAV. Keep its
-          // output alive across the scene change and retire it on completion.
-          const onended=source.onended;
-          const timeout=setTimeout(()=>{
-            source.onended=onended;
-            this.queue.stopChannel(tail);
-            void closeMenu().catch(()=>{});
-          },source.buffer.duration*1000+250);
-          source.onended=event=>{
-            clearTimeout(timeout);
-            onended?.call(source,event);
-            void closeMenu().catch(()=>{});
-          };
-        }else await closeMenu();
-      }
+      gain.disconnect();
+      try{await menu.close();}
       finally{
         if(menuAudioOwners.get(this.queue)===entry&&this.queue.context===game&&this.queue.gain===gameGain
           &&!this.queue.disposed&&game.state!=='closed'){
@@ -595,9 +574,9 @@ export class MenuAudioGate{
     if(owned)this.leaving=entry.cleanup;
     return entry.cleanup;
   }
-  async leave({finishSound}={}){
+  async leave(){
     ++this.requestEpoch;
-    if(this.entry)return this.retire(this.entry,finishSound);
+    if(this.entry)return this.retire(this.entry);
     await this.leaving;
   }
 }

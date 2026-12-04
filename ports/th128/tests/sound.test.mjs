@@ -1,41 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {GameSoundQueue,MenuAudioGate} from '../site/runtime/sound.mjs';
+import {GameSoundQueue} from '../site/runtime/sound.mjs';
 
 function audioFixture(){
   const nodes=[];
-  const make=kind=>{const item={kind,context,connect(){},disconnect(){this.disconnected=true;},start(){this.started=true;},stop(){this.stopped=true;},gain:{value:0}};nodes.push(item);return item;};
-  const context={createBufferSource:()=>make('source'),createGain:()=>make('gain'),createChannelMerger:()=>make('merger'),createChannelSplitter:()=>make('splitter')};
-  return{nodes,context};
+  const make=kind=>{const item={kind,connect(){},disconnect(){this.disconnected=true;},start(){this.started=true;},stop(){this.stopped=true;},gain:{value:0}};nodes.push(item);return item;};
+  return{nodes,context:{createBufferSource:()=>make('source'),createGain:()=>make('gain'),createChannelMerger:()=>make('merger'),createChannelSplitter:()=>make('splitter')}};
 }
-
-test('restart can restore game audio while the already playing confirmation finishes',async()=>{
-  const {context:game}=audioFixture(),{context:menu}=audioFixture();
-  for(const context of [game,menu]){
-    context.state='running';
-    context.suspend=async()=>{context.state='suspended';};
-    context.resume=async()=>{context.state='running';};
-    context.close=async()=>{context.state='closed';};
-  }
-  const queue=new GameSoundQueue(game,game.createGain());
-  const gate=new MenuAudioGate(queue,{createContext:()=>menu});
-  queue.buffers.set(7,{buffer:{numberOfChannels:1,duration:0.49},volumeRaw:0});
-  queue.buffers.set(10,{buffer:{numberOfChannels:1,duration:0.49},volumeRaw:0});
-  await gate.enter();
-  queue.enqueue(7,0);
-  queue.enqueue(10,0);
-  queue.flush();
-  const confirmation=queue.channels.get(7).source, selection=queue.channels.get(10).source;
-  await gate.leave({finishSound:7});
-  assert.equal(selection.stopped,true);
-  assert.equal(queue.context,game);
-  assert.equal(game.state,'running');
-  assert.equal(menu.state,'running');
-  queue.dispose();
-  assert.equal(confirmation.stopped,undefined);
-  confirmation.onended();
-  assert.equal(menu.state,'closed');
-});
 test('game sound requests play after frame flush with native volume and bounded panning',()=>{
   const {nodes,context}=audioFixture(),queue=new GameSoundQueue(context,{});
   queue.buffers.set(44,{buffer:{numberOfChannels:1},volumeRaw:-2000});
