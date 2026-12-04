@@ -35,6 +35,8 @@ using Json = nlohmann::json;
 SDL_Window* owner = nullptr;
 std::unique_ptr<RmlGles> renderer;
 std::unique_ptr<SystemInterface_SDL> systemInterface;
+using FontBuffer = std::unique_ptr<void, decltype(&SDL_free)>;
+FontBuffer roomFontData{nullptr, SDL_free};
 std::unique_ptr<NativeLobby> lobby;
 TextInputMethodEditor_SDL editor;
 Rml::Context* context = nullptr;
@@ -418,6 +420,15 @@ bool ensureLobby() {
     return true;
 }
 
+bool loadRoomFont(const std::string& path) {
+    size_t size = 0;
+    FontBuffer data(SDL_LoadFile(path.c_str(), &size), SDL_free);
+    if (!data || !size || !Rml::LoadFontFace({static_cast<const Rml::byte*>(data.get()), size},
+        "Room", Rml::Style::FontStyle::Normal, Rml::Style::FontWeight::Normal)) return false;
+    roomFontData = std::move(data);
+    return true;
+}
+
 bool ensureDocument() {
     if (document) return true;
     if (!renderer) renderer = std::make_unique<RmlGles>();
@@ -430,14 +441,13 @@ bool ensureDocument() {
         running = true;
         std::vector<std::string> fonts{environment("EAGLER_OVERLAY_FONT")};
 #ifdef _WIN32
-        const auto path = std::filesystem::path(environment("SystemRoot")) / "Fonts";
+        const auto path = std::filesystem::u8path(environment("SystemRoot")) / "Fonts";
         for (const char* name : {"msyh.ttc", "Deng.ttf", "meiryo.ttc", "segoeui.ttf"})
-            fonts.push_back((path / name).string());
+            fonts.push_back((path / name).u8string());
 #endif
         fonts.emplace_back(th09::runtime_path("/fonts/msgothic.ttc"));
         for (const auto& font : fonts) {
-            if (font.empty() || !std::filesystem::exists(font)) continue;
-            if (Rml::LoadFontFace(font, "Room", Rml::Style::FontStyle::Normal, Rml::Style::FontWeight::Normal)) break;
+            if (!font.empty() && loadRoomFont(font)) break;
         }
     }
     if (!context) context = Rml::CreateContext("th09", {640, 480}, renderer.get(), &editor);
@@ -471,6 +481,7 @@ void Close() {
     hide();
     lobby.reset();
     if (running) Rml::Shutdown();
+    roomFontData.reset();
     running = false;
     context = nullptr;
     document = nullptr;
