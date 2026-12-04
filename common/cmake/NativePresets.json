@@ -18,20 +18,14 @@
     {
       "name": "linux-x64",
       "inherits": "linux-gnu",
-      "cacheVariables": {
-        "CMAKE_SYSTEM_PROCESSOR": "x86_64",
-        "CMAKE_C_COMPILER": "x86_64-linux-gnu-gcc",
-        "CMAKE_CXX_COMPILER": "x86_64-linux-gnu-g++"
-      }
+      "cacheVariables": { "CMAKE_SYSTEM_PROCESSOR": "x86_64" },
+      "environment": { "CC": "x86_64-linux-gnu-gcc", "CXX": "x86_64-linux-gnu-g++" }
     },
     {
       "name": "linux-arm64",
       "inherits": "linux-gnu",
-      "cacheVariables": {
-        "CMAKE_SYSTEM_PROCESSOR": "aarch64",
-        "CMAKE_C_COMPILER": "aarch64-linux-gnu-gcc",
-        "CMAKE_CXX_COMPILER": "aarch64-linux-gnu-g++"
-      }
+      "cacheVariables": { "CMAKE_SYSTEM_PROCESSOR": "aarch64" },
+      "environment": { "CC": "aarch64-linux-gnu-gcc", "CXX": "aarch64-linux-gnu-g++" }
     },
     {
       "name": "windows-vs",
