@@ -66,7 +66,9 @@ MP 换用对应目录，th09 的单机和联机共用一个程序。目标工具
 
 th10 两版可启用 `BUILD_TESTING`，构建后运行 `ctest --test-dir <构建目录> --output-on-failure`，执行共用脚本、动画、菜单与运行时参考集。[工具链实测](../../archive/native-platform-audit-20261130/README.md#编译器原语与-softfloat)
 
-th08、th09、th10 的五个入口直接引用[共用预设](../../common/cmake/NativePresets.json)。[Native ports](../../.github/workflows/native-ports.yml) 配置 Windows/Linux x64、arm64 核心构建，在 Windows x64、Linux x64 和模拟 arm64 执行 th10 参考集。交叉包的运行器同时指定目标库前缀，Debian arm64 使用 `qemu-aarch64;-L;/usr/aarch64-linux-gnu`。CI 另以 Debug 脚本参考用例检查原生数值链接。
+th08、th09、th10 的五个入口引用[共用预设](../../common/cmake/NativePresets.json)。[Native ports](../../.github/workflows/native-ports.yml) 检查 Windows/Linux x64、arm64 核心，执行 th10 参考集，并以 Debug 检查数值链接。交叉运行器同时指定目标库目录，Debian 交叉包使用 `qemu-aarch64;-L;/usr/aarch64-linux-gnu`。
+
+Linux 工作流另构建、安装五个完整 SDL 宿主并检查命令行入口。th10 两版覆盖音频参考集，多人版另查文件宿主。[检查范围与证据](../../archive/native-platform-audit-20261130/README.md#sdl-宿主持续检查)
 
 ### Windows 运行目录
 

@@ -31,6 +31,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - { port: th08, preset: linux-x64, arch: amd64, compiler: g++, emulator: '' }
+          - { port: th08-mp, preset: linux-arm64, arch: arm64, compiler: g++-aarch64-linux-gnu, emulator: qemu-aarch64 }
+          - { port: th09, preset: linux-arm64, arch: arm64, compiler: g++-aarch64-linux-gnu, emulator: qemu-aarch64 }
+          - { port: th10, preset: linux-x64, arch: amd64, compiler: g++, emulator: '' }
+          - { port: th10-mp, preset: linux-arm64, arch: arm64, compiler: g++-aarch64-linux-gnu, emulator: qemu-aarch64 }
           - { port: th17, preset: linux-x64, arch: amd64, compiler: g++, emulator: qemu-x86_64 }
           - { port: th12-mp, preset: linux-x64, arch: amd64, compiler: g++, emulator: qemu-x86_64 }
           - { port: th17-mp, preset: linux-arm64, arch: arm64, compiler: g++-aarch64-linux-gnu, emulator: qemu-aarch64 }
@@ -40,29 +45,55 @@ jobs:
         env:
           ARCH: ${{ matrix.arch }}
           COMPILER: ${{ matrix.compiler }}
+          PORT: ${{ matrix.port }}
         run: |
           if [ "$ARCH" != "$(dpkg --print-architecture)" ]; then dpkg --add-architecture "$ARCH"; fi
           apt-get update
+          case "$PORT" in
+            th08*) set -- "libasound2-dev:$ARCH" ;;
+            th09) set -- nodejs ;;
+            *) set -- ;;
+          esac
           apt-get install -y --no-install-recommends git ca-certificates cmake ninja-build python3 qemu-user pkg-config dpkg-dev "$COMPILER" \
-            "libsdl3-dev:$ARCH" "libsdl3-ttf-dev:$ARCH" "libgles-dev:$ARCH" "libfreetype-dev:$ARCH" "libssl-dev:$ARCH" "libcurl4-openssl-dev:$ARCH"
+            "libsdl3-dev:$ARCH" "libsdl3-ttf-dev:$ARCH" "libgles-dev:$ARCH" "libfreetype-dev:$ARCH" "libssl-dev:$ARCH" "libcurl4-openssl-dev:$ARCH" "$@"
       - uses: actions/checkout@v7
         with:
           sparse-checkout: |
             common
+            ports/th08/desktop
+            ports/th10/tests
             ports/${{ matrix.port }}
             ports/th17/tests/native
       - uses: actions/checkout@v7
-        if: endsWith(matrix.port, '-mp')
+        if: endsWith(matrix.port, '-mp') || matrix.port == 'th09'
         with:
           repository: paullouisageneau/libdatachannel
           ref: bdc5ff28e9d3b863144c94a677ecf5bf043aaf15
           submodules: recursive
           path: libdatachannel
       - name: Apply the native room transport patches
-        if: endsWith(matrix.port, '-mp')
+        if: endsWith(matrix.port, '-mp') || matrix.port == 'th09'
         run: |
           git -C libdatachannel apply "$GITHUB_WORKSPACE/common/third_party/libdatachannel/libdatachannel.patch"
           git -C libdatachannel/deps/libjuice apply "$GITHUB_WORKSPACE/common/third_party/libdatachannel/libjuice.patch"
+      - uses: actions/checkout@v7
+        if: startsWith(matrix.port, 'th08')
+        with:
+          repository: thestk/rtmidi
+          ref: 7e31b5bfcc9350058fbaf81d62a8eb39dd29c5f7
+          path: rtmidi
+      - name: Prepare the target MIDI library
+        if: startsWith(matrix.port, 'th08')
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          triplet=$(dpkg-architecture -a"$ARCH" -qDEB_HOST_MULTIARCH)
+          export PKG_CONFIG_LIBDIR="/usr/lib/$triplet/pkgconfig:/usr/share/pkgconfig"
+          cmake -S rtmidi -B "$RUNNER_TEMP/rtmidi" -G Ninja \
+            -DCMAKE_SYSTEM_NAME=Linux -DCMAKE_C_COMPILER="$triplet-gcc" -DCMAKE_CXX_COMPILER="$triplet-g++" \
+            -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DRTMIDI_BUILD_TESTING=OFF -DRTMIDI_API_ALSA=ON -DRTMIDI_API_JACK=OFF
+          cmake --build "$RUNNER_TEMP/rtmidi" --parallel 2
+          cmake --install "$RUNNER_TEMP/rtmidi" --prefix "$RUNNER_TEMP/rtmidi-sdk"
       - name: Build and exercise native runtime
         working-directory: ports/${{ matrix.port }}
         env:
@@ -72,13 +103,34 @@ jobs:
           triplet=$(dpkg-architecture -a"$ARCH" -qDEB_HOST_MULTIARCH)
           export PKG_CONFIG_LIBDIR="/usr/lib/$triplet/pkgconfig:/usr/share/pkgconfig"
           case "$PORT" in
+            th08-mp) set -- "-DTH08_LIBDATACHANNEL_SOURCE=$GITHUB_WORKSPACE/libdatachannel" ;;
+            th09) set -- "-DTH09_LIBDATACHANNEL_SOURCE=$GITHUB_WORKSPACE/libdatachannel" ;;
+            th10-mp) set -- "-DTH10_LIBDATACHANNEL_SOURCE=$GITHUB_WORKSPACE/libdatachannel" ;;
             th12-mp) set -- "-DTH12_LIBDATACHANNEL_SOURCE=$GITHUB_WORKSPACE/libdatachannel" ;;
             th17-mp) set -- "-DTH17_LIBDATACHANNEL_SOURCE=$GITHUB_WORKSPACE/libdatachannel" ;;
             *) set -- ;;
           esac
+          case "$PORT" in
+            th08*) set -- "-DCMAKE_PREFIX_PATH=$RUNNER_TEMP/rtmidi-sdk" "$@" ;;
+          esac
           cmake --preset ${{ matrix.preset }} -DCMAKE_CROSSCOMPILING_EMULATOR=${{ matrix.emulator }} "$@"
           cmake --build --preset ${{ matrix.preset }} --parallel 2
-          ctest --test-dir ../../artifacts/native/${{ matrix.port }}/${{ matrix.preset }} --output-on-failure
+          build="../../artifacts/native/$PORT/${{ matrix.preset }}"
+          case "$PORT" in
+            th08|th08-mp|th09) ;;
+            th10|th10-mp) ctest --test-dir "$build" --no-tests=error --output-on-failure ;;
+            *) ctest --test-dir "$build" --output-on-failure ;;
+          esac
+          case "$PORT" in
+            th08|th08-mp|th09|th10|th10-mp)
+              cmake --install "$build" --prefix "$RUNNER_TEMP/native-install/$PORT" --component NativeRuntime
+              if [ "$ARCH" = arm64 ]; then
+                qemu-aarch64 "$RUNNER_TEMP/native-install/$PORT/bin/$PORT" --help
+              else
+                "$RUNNER_TEMP/native-install/$PORT/bin/$PORT" --help
+              fi
+              ;;
+          esac
 
   windows:
     runs-on: windows-2022

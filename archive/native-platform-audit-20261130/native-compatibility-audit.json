@@ -40194,5 +40194,133 @@
     "fullGoalQualified": false,
     "evidence": "native-softfloat-debug-evidence.zip",
     "sha256": "ee8a436c53467204e732bcc3c39bfb83832af33ece7302de46ffe1bfe7c6d524"
+  },
+  "nativeSdlHostContinuousChecks": {
+    "source": {
+      "head": "2e6ce051290d9a66f9b7512b36382a815dd91095",
+      "sourceFiles": 4009,
+      "workflowSha256": "cc6bbe164ff763d5193942f1d352a892dd0be7dcd788225259ab5ca55b1016da",
+      "baseHead": "1c344256c2ae7f9c1edcfe0bcee6fe88ba08f5a2"
+    },
+    "hosts": [
+      {
+        "game": "th08",
+        "preset": "linux-x64",
+        "entrySha256": "26a3c6f142b46a4677898dbe8036f15f0daddd3576a68476b4261a369804398a",
+        "machine": "x86_64 ELF64",
+        "sdlHostEnabled": true,
+        "sourceHead": "1c344256c2ae7f9c1edcfe0bcee6fe88ba08f5a2",
+        "compileUnits": 196,
+        "workflowCommandsExecutedVerbatim": true,
+        "installedEntryHelpExitCode": 0,
+        "physicalDevice": false,
+        "qualifiedSourceHead": "2e6ce051290d9a66f9b7512b36382a815dd91095"
+      },
+      {
+        "game": "th10",
+        "preset": "linux-x64",
+        "entrySha256": "42f07ba3dba8fa555e438f235a4b7c4f847f566a6a4bb0ef2ffb520707495b05",
+        "machine": "x86_64 ELF64",
+        "sdlHostEnabled": true,
+        "sourceHead": "1c344256c2ae7f9c1edcfe0bcee6fe88ba08f5a2",
+        "compileUnits": 324,
+        "workflowCommandsExecutedVerbatim": true,
+        "installedEntryHelpExitCode": 0,
+        "physicalDevice": false,
+        "qualifiedSourceHead": "2e6ce051290d9a66f9b7512b36382a815dd91095"
+      },
+      {
+        "game": "th08-mp",
+        "preset": "linux-arm64",
+        "entrySha256": "4705351aa37a4415ca12da89ab7b2ab322cfe61c21963b6c1b69f5022e9a5ddd",
+        "machine": "AArch64 ELF64",
+        "sdlHostEnabled": true,
+        "sourceHead": "1c344256c2ae7f9c1edcfe0bcee6fe88ba08f5a2",
+        "compileUnits": 445,
+        "workflowCommandsExecutedVerbatim": true,
+        "installedEntryHelpExitCode": 0,
+        "physicalDevice": false,
+        "qualifiedSourceHead": "2e6ce051290d9a66f9b7512b36382a815dd91095"
+      },
+      {
+        "game": "th09",
+        "preset": "linux-arm64",
+        "entrySha256": "109d005ef0f2a132bc7cb116c476c6262fb2ab5f6dce1065fc8dcbc92533ab25",
+        "machine": "AArch64 ELF64",
+        "sdlHostEnabled": true,
+        "sourceHead": "1c344256c2ae7f9c1edcfe0bcee6fe88ba08f5a2",
+        "compileUnits": 763,
+        "workflowCommandsExecutedVerbatim": true,
+        "installedEntryHelpExitCode": 0,
+        "physicalDevice": false,
+        "qualifiedSourceHead": "2e6ce051290d9a66f9b7512b36382a815dd91095"
+      },
+      {
+        "game": "th10-mp",
+        "preset": "linux-arm64",
+        "entrySha256": "903ce21d411d9158ff8a6030b88762fec14f3ee52dd4049ec69a8de5401ccf9c",
+        "machine": "AArch64 ELF64",
+        "sdlHostEnabled": true,
+        "sourceHead": "2e6ce051290d9a66f9b7512b36382a815dd91095",
+        "compileUnits": 574,
+        "workflowCommandsExecutedVerbatim": true,
+        "installedEntryHelpExitCode": 0,
+        "nativeEntryHelpAdded": true,
+        "physicalDevice": false,
+        "qualifiedSourceHead": "2e6ce051290d9a66f9b7512b36382a815dd91095"
+      }
+    ],
+    "hostCount": 5,
+    "sourceFilesVerified": 4009,
+    "referenceCases": [
+      {
+        "game": "th10",
+        "preset": "linux-x64",
+        "referenceCasesPassed": 7
+      },
+      {
+        "game": "th10-mp",
+        "preset": "linux-arm64",
+        "referenceCasesPassed": 8
+      }
+    ],
+    "referenceCasesPassed": 15,
+    "sdlHostDefaultEnabled": true,
+    "actualRoomAndReplayQualification": "separate from CI entry checks",
+    "physicalDevice": false,
+    "hostedRunnerExecution": false,
+    "existingMatrixEntriesPreserved": true,
+    "otherJobsUnchanged": true,
+    "rtmidi": {
+      "url": "https://codeload.github.com/thestk/rtmidi/tar.gz/7e31b5bfcc9350058fbaf81d62a8eb39dd29c5f7",
+      "commit": "7e31b5bfcc9350058fbaf81d62a8eb39dd29c5f7",
+      "tag": "6.1.0",
+      "sha256": "c2e938e926cb930ce950fc174483852d77ee232378abec805bac76dce4c976ad"
+    },
+    "gameLogicSourcesChanged": false,
+    "nativeHostSourcesChanged": [
+      "ports/th10-mp/desktop/Main.cpp"
+    ],
+    "nativeHelp": {
+      "sourceBefore": "189ac720c7b6d36d94e825db819a99a9003338606cc0474254068b20d16f8b2d",
+      "sourceAfter": "efe143a7c422358d4a344e5fc277db6b094a54058d16ead8a050a7ad660c23df",
+      "beforeHelpExitCode": 2,
+      "afterHelpExitCode": 0,
+      "invalidArgumentExitCode": 2,
+      "helpOutputTextUnchanged": true,
+      "onlyChangedObject": [
+        "CMakeFiles/th10-mp.dir/desktop/Main.cpp.o"
+      ],
+      "gameplayLibrariesByteUnchanged": true,
+      "recheckSeconds": 19.522273540496826
+    },
+    "webInputsChanged": false,
+    "fullGoalQualified": false,
+    "evidence": {
+      "file": "native-sdl-ci-evidence.zip",
+      "sha256": "553c090ffdaf7de4597fcd044e82275a7749e8cecdb651011e86f11b63457fe9",
+      "bytes": 677340,
+      "members": 107
+    }
   }
 }
