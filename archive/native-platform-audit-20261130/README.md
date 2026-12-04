@@ -687,9 +687,11 @@ Linux 当前完整游戏目标另以单任务编译并安装，944 项登记源�
 
 固定 SDK 在 Windows 上会跳过 WebSocket 证书验证，本地自签名证书可在未受信任时建立连接。依赖补丁移除该分支，复用 `VerifiedTlsTransport`，共用宿主提供 Windows 系统根证书，证书不可用时明确失败。构建检查阻止误用旧 SDK。[上游固定版本](https://github.com/paullouisageneau/libdatachannel/blob/bdc5ff28e9d3b863144c94a677ecf5bf043aaf15/src/impl/websocket.cpp) | [接入说明](../../common/third_party/libdatachannel/README.md)
 
-完整 SDK 与共用传输重新构建，通过原有普通 WebSocket 用例及 TLS 证书矩阵。受信任连接完整发送 32 条有序输入和 2,097,169 字节录像，未知根、错误根及主机名不匹配均被拒绝。同一拒绝用例在旧 SDK 上明确失败，服务端持有连接至判定，避免将提前断开误计为验证通过。全程未修改系统信任库。
+Windows OpenSSL 后端的完整 SDK 与共用传输重新构建，通过原有普通 WebSocket 用例及 TLS 证书矩阵。受信任连接完整发送 32 条有序输入和 2,097,169 字节录像，未知根、错误根及主机名不匹配均被拒绝。同一拒绝用例在旧 SDK 上明确失败，服务端持有连接至判定，避免将提前断开误计为验证通过。全程未修改系统信任库。
 
-TLS 修改另在既有 Windows SDK 上完成 30 个进程、共 120 次发送与关闭检查，覆盖正常关闭、释放大厅、取消和未读满队列；证书拒绝结果采用修正后的完整构建。th09 新候选沿用已核对的游戏对象，链接完整新网络库，使用正式安装与准备入口通过 5 项隐藏启动检查。窗口呈现、设备帧时、实际房间及其余 Windows 运行包按新 SDK 继续验收。[源码、旧版对照、完整构建与结果](native-network-sdk-boundary-evidence.zip)
+TLS 修改另在既有 Windows SDK 上完成 30 个进程、共 120 次发送与关闭检查，覆盖正常关闭、释放大厅、取消和未读满队列；证书拒绝结果采用修正后的完整构建。th08-mp、th09、th10-mp 新候选使用完整补丁集构建网络库，通过正式安装、准备及 15 项隐藏入口检查。th09 包与前版同为 17 个文件，除程序外逐字节相同。既有 Windows SDK 缺少的本地 TURN 能力随完整补丁接入，窗口、帧时及实际房间按候选继续验收。[源码、旧版对照、完整构建与结果](native-network-sdk-boundary-evidence.zip)
+
+后续 CI 的 21 个任务全部通过，新增 Windows 任务从固定上游源码构建并安装 SDK，分别执行普通 WebSocket 和证书矩阵。四种系统与架构组合另通过 60 项核心参考及 5 项文件身份检查。[工作流](https://github.com/Ritosa2333/eagler-touhou/actions/runs/47353281357) | [任务身份与完整日志](native-ci-runner-evidence.zip)
 
 ### th10 脚本引用
 
