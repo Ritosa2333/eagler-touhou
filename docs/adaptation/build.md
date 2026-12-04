@@ -109,6 +109,8 @@ th08、th10、th11、th15 多人入口及 th09 在 CMake 安装之后使用共�
 
 跨宿主搬运运行包时，归档与安装保留目标平台的文件属性。Unix 入口沿用 CMake 安装的执行权限，文件哈希与执行权限分别验收，最终从交付目录实际启动。[Linux 归档往返及运行记录](../../archive/native-platform-audit-20261130/README.md#th09-原生长帧分段)
 
+th08、th10 多人版的 Linux CI 另从已准备目录检查本机文件与入口绑定。该检查在 SDL 初始化处结束，录像、房间和设备按各自流程验收。
+
 ```sh
 node launcher/scripts/prepare-native-runtime.mjs package RECIPE.json PACKAGES
 node launcher/scripts/prepare-native-runtime.mjs verify PACKAGES/GENERATION/windows-x64 th11mp windows-x64
