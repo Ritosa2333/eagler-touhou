@@ -175,25 +175,23 @@ jobs:
 
   core-linux:
     name: Game cores | Linux | ${{ matrix.preset }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
     container: debian:trixie
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { preset: linux-x64, package: g++, cxx: g++, emulator: '' }
-          - { preset: linux-arm64, package: g++-aarch64-linux-gnu, cxx: aarch64-linux-gnu-g++, emulator: 'qemu-aarch64;-L;/usr/aarch64-linux-gnu' }
+          - { preset: linux-x64, runner: ubuntu-24.04, machine: x86_64 }
+          - { preset: linux-arm64, runner: ubuntu-24.04-arm, machine: aarch64 }
     env:
       EAGLER_CORE_PRESET: ${{ matrix.preset }}
-      EAGLER_CORE_EMULATOR: ${{ matrix.emulator }}
     steps:
       - name: Install the core toolchain
-        env:
-          COMPILER_PACKAGE: ${{ matrix.package }}
         run: |
+          test "$(uname -m)" = '${{ matrix.machine }}'
           apt-get update
-          apt-get install -y --no-install-recommends git ca-certificates cmake ninja-build qemu-user "$COMPILER_PACKAGE"
+          apt-get install -y --no-install-recommends git ca-certificates cmake ninja-build g++
       - uses: actions/checkout@v7
         with:
           sparse-checkout: |
@@ -207,14 +205,14 @@ jobs:
         run: |
           for port in $EAGLER_CORE_PORTS; do
             build="$RUNNER_TEMP/native-core/$port/$EAGLER_CORE_PRESET"
-            cmake --preset "$EAGLER_CORE_PRESET" -S "ports/$port" -B "$build" -DEAGLER_BUILD_SDL_HOST=OFF -DBUILD_TESTING=ON -DCMAKE_CROSSCOMPILING_EMULATOR="$EAGLER_CORE_EMULATOR"
+            cmake --preset "$EAGLER_CORE_PRESET" -S "ports/$port" -B "$build" -DEAGLER_BUILD_SDL_HOST=OFF -DBUILD_TESTING=ON
             cmake --build "$build" --parallel 2
             case "$port" in
               th10|th10-mp) ctest --test-dir "$build" --no-tests=error --output-on-failure ;;
             esac
             if [ "$port" = th10 ]; then
               debug="$build-debug"
-              cmake --preset "$EAGLER_CORE_PRESET" -S "ports/$port" -B "$debug" -DEAGLER_BUILD_SDL_HOST=OFF -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTING=ON -DCMAKE_CROSSCOMPILING_EMULATOR="$EAGLER_CORE_EMULATOR"
+              cmake --preset "$EAGLER_CORE_PRESET" -S "ports/$port" -B "$debug" -DEAGLER_BUILD_SDL_HOST=OFF -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTING=ON
               cmake --build "$debug" --target th10-script-references --parallel 2
               ctest --test-dir "$debug" -R '^th10-script-references$' --no-tests=error --output-on-failure
             fi
@@ -224,22 +222,23 @@ jobs:
         run: |
           build="$RUNNER_TEMP/native-file-identity/$EAGLER_CORE_PRESET"
           cmake -S common -B "$build" -G Ninja \
-            -DCMAKE_SYSTEM_NAME=Linux -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} \
-            -DCMAKE_BUILD_TYPE=Release -DEAGLER_COMMON_BUILD_TESTS=ON \
-            -DCMAKE_CROSSCOMPILING_EMULATOR="$EAGLER_CORE_EMULATOR"
+            -DCMAKE_BUILD_TYPE=Release -DEAGLER_COMMON_BUILD_TESTS=ON
           cmake --build "$build" --target eagler_common_output_path_test --parallel 2
           ctest --test-dir "$build" -R '^eagler-common.output-path$' --no-tests=error --output-on-failure
 
   core-windows:
     name: Game cores | Windows | ${{ matrix.preset }}
-    runs-on: windows-2022
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        preset: [windows-x64, windows-arm64]
+        include:
+          - { preset: windows-x64, runner: windows-2022, machine: X64, generator: 'Visual Studio 17 2022' }
+          - { preset: windows-arm64, runner: windows-11-arm, machine: Arm64, generator: 'Visual Studio 18 2026' }
     env:
       EAGLER_CORE_PRESET: ${{ matrix.preset }}
+      EAGLER_CORE_GENERATOR: ${{ matrix.generator }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -253,23 +252,24 @@ jobs:
       - name: Build game cores and run native reference cases
         shell: pwsh
         run: |
+          if ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString() -cne '${{ matrix.machine }}') {
+            throw 'The core reference cases require the selected native architecture'
+          }
           foreach ($port in $env:EAGLER_CORE_PORTS.Split(' ', [StringSplitOptions]::RemoveEmptyEntries)) {
             $build = Join-Path $env:RUNNER_TEMP "native-core/$port/$env:EAGLER_CORE_PRESET"
-            cmake --preset $env:EAGLER_CORE_PRESET -S "ports/$port" -B $build -DEAGLER_BUILD_SDL_HOST=OFF -DBUILD_TESTING=ON
+            cmake --preset $env:EAGLER_CORE_PRESET -G $env:EAGLER_CORE_GENERATOR -S "ports/$port" -B $build -DEAGLER_BUILD_SDL_HOST=OFF -DBUILD_TESTING=ON
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             cmake --build $build --config Release --parallel 2
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            if ($env:EAGLER_CORE_PRESET -eq 'windows-x64' -and $port.StartsWith('th10')) {
+            if ($port.StartsWith('th10')) {
               ctest --test-dir $build -C Release --no-tests=error --output-on-failure
               if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             }
             if ($port -eq 'th10') {
               cmake --build $build --config Debug --target th10-script-references --parallel 2
               if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-              if ($env:EAGLER_CORE_PRESET -eq 'windows-x64') {
-                ctest --test-dir $build -C Debug -R '^th10-script-references$' --no-tests=error --output-on-failure
-                if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-              }
+              ctest --test-dir $build -C Debug -R '^th10-script-references$' --no-tests=error --output-on-failure
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             }
           }
 
@@ -278,14 +278,12 @@ jobs:
         run: |
           $architecture = if ($env:EAGLER_CORE_PRESET -eq 'windows-arm64') { 'ARM64' } else { 'x64' }
           $build = Join-Path $env:RUNNER_TEMP "native-file-identity/$env:EAGLER_CORE_PRESET"
-          cmake -S common -B $build -G "Visual Studio 17 2022" -A $architecture -DEAGLER_COMMON_BUILD_TESTS=ON
+          cmake -S common -B $build -G $env:EAGLER_CORE_GENERATOR -A $architecture -DEAGLER_COMMON_BUILD_TESTS=ON
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cmake --build $build --config Release --target eagler_common_output_path_test --parallel 2
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          if ($env:EAGLER_CORE_PRESET -eq 'windows-x64') {
-            ctest --test-dir $build -C Release -R '^eagler-common.output-path$' --no-tests=error --output-on-failure
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          }
+          ctest --test-dir $build -C Release -R '^eagler-common.output-path$' --no-tests=error --output-on-failure
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
   file-identity-mingw:
     name: Native file identity | MinGW x64
