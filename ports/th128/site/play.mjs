@@ -3697,13 +3697,20 @@ find('#ecl').addEventListener('click',async()=>{
 });
 const originalStageFontLoads=new Map();
 const drawJapaneseDialogue=createJapaneseDialoguePainter();
+let originalJapaneseRubyFamily;
 async function ensureOriginalStageTextFont(variant){
   if(variant==='en')return;
   if(!['zh','ja'].includes(variant))throw new Error('Unsupported original text font variant');
   if(!originalStageFontLoads.has(variant))originalStageFontLoads.set(variant,(async()=>{
     const source=variant==='zh'?'local("SimHei"), local("黑体")':'local("MS Gothic"), local("ＭＳ ゴシック")';
     const face=new FontFace(variant==='zh'?'TH128OriginalHeiti':'TH128OriginalGothic',source,{style:'normal',weight:'400'});
-    try{await face.load();document.fonts.add(face);return face.family;}
+    const ruby=variant==='ja'?new FontFace('TH128OriginalMincho','local("MS Mincho"), local("ＭＳ 明朝")').load().catch(()=>null):null;
+    try{
+      const [,rubyFace]=await Promise.all([face.load(),ruby]);
+      document.fonts.add(face);
+      if(rubyFace){document.fonts.add(rubyFace);originalJapaneseRubyFamily=rubyFace.family;}
+      return face.family;
+    }
     catch(problem){if(!thcrapLocalization())throw problem;return null;}
   })());
   return originalStageFontLoads.get(variant);
@@ -5447,7 +5454,7 @@ window.th128Debug={
         if(nativeRasters){
           drawOriginalStageText(context,state.stageTextRasters,{...line,kind:line.rasterKind,rawHex:line.rawHex});
         }else if(originalJapanese){
-          drawJapaneseDialogue(context,line);
+          drawJapaneseDialogue(context,line,originalJapaneseRubyFamily);
         }else{
           context.save();context.translate(line.x,line.y);context.scale(line.sx,line.sy);context.textAlign=line.align;
           const size=locale==='en'?Math.max(15,line.font-2):line.font;

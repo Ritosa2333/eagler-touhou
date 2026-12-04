@@ -12,9 +12,20 @@ test('Japanese dialogue keeps the native glyph pitch and four-bit coverage when 
       drawImage(...args) {resamples.push([canvas, this.imageSmoothingEnabled, ...args]);},
       getImageData() {
         const data = new Uint8ClampedArray(canvas.width * canvas.height * 4);
-        if (glyphs.at(-1)?.[1] === '・') {
+        if (glyphs.at(-1)?.[0].includes('TH128OriginalMincho')) {
+          data.fill(255);
+          for (let y = 8; y <= 10; y++) {
+            for (let x = 6; x <= 9; x++) data[4 * (y * canvas.width + x)] = 224;
+          }
+        } else if (glyphs.at(-1)?.[1] === '・') {
           for (let y = 8; y <= 10; y++) {
             for (let x = 6; x <= 9; x++) data[4 * (y * canvas.width + x) + 3] = 255;
+          }
+        } else if (glyphs.at(-1)?.[1] === '半') {
+          for (let y = 0; y < canvas.height; y++) {
+            for (let x = 0; x < canvas.width; x++) {
+              data[4 * (y * canvas.width + x) + 1] = x < 19 ? 255 : 0;
+            }
           }
         } else {
           for (let index = 0; index < data.length; index += 4) {
@@ -67,4 +78,13 @@ test('Japanese dialogue keeps the native glyph pitch and four-bit coverage when 
   assert.deepEqual([3,4,5].map(y => [2,3,4,5].map(x => rgbaAlpha(x,y))), [
     [0,5,5,0], [1,13,13,1], [0,1,1,0],
   ]);
+
+  paint(context, {...line, text: '半'});
+  const half = uploads[2];
+  for (let y = 0; y < half.height; y++) assert.equal(half.data[4 * (y * half.width + 9) + 3], 7 * 17);
+
+  paint(context, {...line, text: '・・・・', font: 8, rubyPitch: 18}, 'TH128OriginalMincho');
+  assert.deepEqual(glyphs.at(-1), ['700 15px "TH128OriginalMincho"', '・', 108, 2]);
+  assert.deepEqual(sourceOptions.at(-1), [{alpha: false, willReadFrequently: true}, '#fff', 0, 0, 144, 44]);
+  assert.deepEqual(uploads[3].data, ruby.data);
 });

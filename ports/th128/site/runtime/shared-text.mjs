@@ -60,37 +60,39 @@ export function fitText(context, text, variant, size, width, minSize) {
 const dialogueSourceHeight = 44;
 const dialogueTextureHeight = 20;
 const dialogueColumnWeights = [1, 7, 7, 1];
+const sourceRowUnits = dialogueTextureHeight / 2;
+const textureRowUnits = dialogueSourceHeight / 2;
+const coverageUnits = 16 * 2 * sourceRowUnits * textureRowUnits;
 
-// Integral of a unit triangle. D3DX_FILTER_TRIANGLE averages this
-// interpolation over the source area represented by each destination texel.
+// Twice the area under the triangle, in integer units. Each destination
+// texel averages the source area it covers.
 function integratedTriangle(x) {
-  const tail = Math.max(0, 1 - Math.abs(x));
-  const area = tail * tail / 2;
-  return x < 0 ? area : 1 - area;
+  const tail = Math.max(0, sourceRowUnits - Math.abs(x));
+  const area = tail * tail;
+  return x < 0 ? area : 2 * sourceRowUnits * sourceRowUnits - area;
 }
 
 const dialogueRowWeights = Array.from({length: dialogueTextureHeight}, (_, row) => {
-  const stride = dialogueSourceHeight / dialogueTextureHeight;
-  const top = row * stride - 0.5;
-  const bottom = top + stride;
+  const top = row * textureRowUnits - sourceRowUnits / 2;
+  const bottom = top + textureRowUnits;
   const rows = [];
-  for (let y = Math.floor(top); y <= Math.ceil(bottom); y++) {
-    const weight = (integratedTriangle(bottom - y) - integratedTriangle(top - y)) / stride;
+  for (let y = Math.floor(top / sourceRowUnits); y <= Math.ceil(bottom / sourceRowUnits); y++) {
+    const sample = y * sourceRowUnits;
+    const weight = integratedTriangle(bottom - sample) - integratedTriangle(top - sample);
     if (weight > 0) rows.push([Math.max(0, Math.min(dialogueSourceHeight - 1, y)), weight]);
   }
   return rows;
 });
 
-function uploadDialogueCoverage(source, context, width, ruby) {
+function uploadDialogueCoverage(source, context, width, channel, threshold) {
   const sourceWidth = width * 2;
   const input = source.getImageData(0, 0, sourceWidth, dialogueSourceHeight).data;
   const output = context.createImageData(width, dialogueTextureHeight);
-  // Original dialogue starts with a monochrome GDI mask, then D3DX filters
-  // 44 source rows into the 20-row texture. Use the LCD center channel for
-  // body strokes and grayscale coverage for small, bold ruby.
+  // The original filters a monochrome GDI mask into a 20-row texture.
   const mask = new Uint8Array(input.length / 4);
   for (let i = 0; i < mask.length; i++) {
-    mask[i] = ruby ? input[4 * i + 3] >= 25 : input[4 * i + 1] <= 239;
+    const sample = input[4 * i + channel];
+    mask[i] = channel === 3 ? sample >= threshold : sample <= threshold;
   }
   for (let y = 0; y < dialogueTextureHeight; y++) {
     for (let x = 0; x < width; x++) {
@@ -104,7 +106,9 @@ function uploadDialogueCoverage(source, context, width, ruby) {
         }
         coverage += horizontal * weight;
       }
-      output.data[4 * (y * width + x) + 3] = Math.round(coverage * 15 / 16) * 17;
+      // Prefer the lower nibble at half coverage, as in most of the captured native texels.
+      const alpha = Math.floor((coverage * 15 + coverageUnits / 2 - 1) / coverageUnits);
+      output.data[4 * (y * width + x) + 3] = alpha * 17;
     }
   }
   context.putImageData(output, 0, 0);
@@ -115,12 +119,13 @@ export function createJapaneseDialoguePainter(makeCanvas = () => document.create
   const textures = new Map();
   let animated;
 
-  return (context, line) => {
+  return (context, line, originalRubyFamily) => {
     if (!line.text || line.alpha <= 0 || line.sx === 0 || line.sy === 0) return;
-    const key = `${line.font}:${line.rubyPitch ?? 0}:${line.text}`;
+    const ruby = line.font === 8;
+    const rubyFamily = ruby ? originalRubyFamily : undefined;
+    const key = `${line.font}:${line.rubyPitch ?? 0}:${rubyFamily ?? ''}:${line.text}`;
     let texture = textures.get(key);
     if (!texture) {
-      const ruby = line.font === 8;
       const rasterSize = ruby ? 15 : line.font === 18 ? 32 : 40;
       const glyphs = Array.from(line.text, character => {
         const code = character.codePointAt(0);
@@ -133,13 +138,14 @@ export function createJapaneseDialoguePainter(makeCanvas = () => document.create
       const source = makeCanvas();
       source.width = sourceWidth;
       source.height = dialogueSourceHeight;
-      const raster = source.getContext('2d', {alpha: ruby, willReadFrequently: true});
-      if (!ruby) {
+      const transparent = ruby && !rubyFamily;
+      const raster = source.getContext('2d', {alpha: transparent, willReadFrequently: true});
+      if (!transparent) {
         raster.fillStyle = '#fff';
         raster.fillRect(0, 0, source.width, source.height);
         raster.fillStyle = '#000';
       }
-      raster.font = `${ruby ? 700 : 400} ${rasterSize}px ${family}`;
+      raster.font = `${ruby ? 700 : 400} ${rasterSize}px ${rubyFamily ? `"${rubyFamily}"` : family}`;
       raster.textBaseline = 'top';
       let position = 0;
       for (const {character, advance} of glyphs) {
@@ -151,7 +157,11 @@ export function createJapaneseDialoguePainter(makeCanvas = () => document.create
       texture = makeCanvas();
       texture.width = sourceWidth / 2;
       texture.height = dialogueTextureHeight;
-      uploadDialogueCoverage(raster, texture.getContext('2d'), texture.width, ruby);
+      // Body uses the centre LCD channel. The local Mincho face with synthetic
+      // bold matches the native ruby more closely when read from the red channel.
+      const channel = rubyFamily ? 0 : transparent ? 3 : 1;
+      const threshold = rubyFamily ? 224 : transparent ? 25 : 239;
+      uploadDialogueCoverage(raster, texture.getContext('2d'), texture.width, channel, threshold);
       if (textures.size >= 32) textures.delete(textures.keys().next().value);
       textures.set(key, texture);
     }
