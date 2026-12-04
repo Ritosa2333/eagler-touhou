@@ -57,14 +57,14 @@ export function userPath(value){
   return path;
 }
 async function resource(r){
-  if(!r||!/^\/music\/[a-zA-Z0-9_-]+\.ogg$/.test(r.path))throw Error('Invalid music resource path');
+  if(!r||!(/^(?:\/msgothic\.ttc|\/unifont\.otf|\/music\/[a-zA-Z0-9_-]+\.ogg)$/.test(r.path)))throw Error('Invalid resource path');
   const url=new URL(r.url,location.href);
   if(url.origin!==location.origin||!['http:','https:','blob:'].includes(url.protocol))throw Error('Invalid resource origin');
-  const response=await fetch(url);if(!response.ok)throw Error('Music resource HTTP '+response.status);
+  const response=await fetch(url);if(!response.ok)throw Error('Resource '+r.path+' HTTP '+response.status);
   const bytes=new Uint8Array(await response.arrayBuffer()),expected=r.bytes??r.size;
-  if(!bytes.length||bytes.length>64*1024*1024||(expected!=null&&bytes.length!==expected))throw Error('Invalid music resource size');
-  core.FS.mkdirTree('/music');core.FS.writeFile(r.path,bytes,{canOwn:true});
-  core.resourceFiles.add(r.path.slice(1));emit('transfer',{mode:'ogg',path:r.path,loaded:bytes.length,total:bytes.length});
+  if(!bytes.length||bytes.length>64*1024*1024||(expected!=null&&bytes.length!==expected))throw Error('Invalid resource size: '+r.path);
+  core.FS.mkdirTree(r.path.slice(0,r.path.lastIndexOf('/'))||'/');core.FS.writeFile(r.path,bytes,{canOwn:true});
+  core.resourceFiles.add(r.path.slice(1));emit('transfer',{mode:r.path.startsWith('/music/')?'ogg':'runtime',path:r.path,loaded:bytes.length,total:bytes.length});
 }
 function applyTouch(){
   const bits=options.touchEnabled?actionButtons:0;
@@ -210,6 +210,11 @@ const initialized=(async()=>{
   window.Module=core;window.FS=core.FS;core.resetBrowserKeyboard=()=>keyboard.clear();
   core.FS.mkdirTree('/savesth075');core.FS.mount(core.IDBFS,{},'/savesth075');await sync(true);
   core.FS.mkdirTree('/savesth075/replay');core.FS.symlink('/savesth075','/save');
-  for(const path of ['/fonts/original-glyphs.bin','/music/catalog.bin']){core.FS.mkdirTree(path.slice(0,path.lastIndexOf('/')));core.FS.writeFile(path,await bundle.read(path));}
+  const mapping=await fetch('./fonts/cp932.bin');
+  if(!mapping.ok)throw Error('CP932 map HTTP '+mapping.status);
+  const cp932=new Uint8Array(await mapping.arrayBuffer());
+  if(cp932.length!==131072)throw Error('Invalid CP932 mapping size');
+  core.FS.mkdirTree('/fonts');core.FS.writeFile('/fonts/cp932.bin',cp932);
+  core.FS.mkdirTree('/music');core.FS.writeFile('/music/catalog.bin',await bundle.read('/music/catalog.bin'));
   emit('ready');
 })().catch(e=>{if(superseded(e))return false;fatal(e);throw e;});

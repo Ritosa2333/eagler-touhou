@@ -6,6 +6,7 @@ bool GlyphBank::load(const void* data,std::size_t size){
  const auto* p=static_cast<const u8*>(data);storage.assign(p,p+size);return true;
 }
 bool GlyphBank::glyph(u16 height,u16 code,GlyphOutline& out)const{
+ if(rasterize)return rasterize(owner,height,code,out);
  auto found=entries.find({height,code});if(found==entries.end()&&code>=0xff00)found=entries.find({height,u16(code&255)});if(found==entries.end())return false;const auto& e=found->second;out={e.width,e.height,e.stride,e.left,e.top,storage.data()+e.offset};return true;
 }
 namespace {
@@ -21,7 +22,7 @@ bool TextRaster::render(const std::string& text,const TextRasterOptions& o,std::
   const i32 advance=i32(o.fontHeight/2)*bytes+o.characterSpacing;const bool space=code==32||code==(chinese?0xa1a1:0x8140);
   GlyphOutline glyph;if(!space&&!(chinese?*chineseBank:bank).glyph(u16(o.fontHeight),code,glyph)){error="Missing original glyph "+std::to_string(code)+" at font "+std::to_string(o.fontHeight);return false;}
   if((!space||o.bytesPerPixel==4)&&i32(o.bytesPerPixel==4?o.wrapWidth:o.width)-x<advance){x=o.bytesPerPixel==4?1:0;if(i32(o.height)-y<i32(o.fontHeight)+o.lineSpacing)break;y+=i32(o.fontHeight)+o.lineSpacing;if(o.bytesPerPixel==4){lines=i8(u8(lines)-1);if(lines<1)break;}}
-  if(!space)for(u32 column=0;column<glyph.width;column++)for(u32 row=0;row<glyph.height;row++){const u8 coverage=glyph.coverage[row*glyph.stride+column];if(!coverage)continue;const i32 px=x+glyph.left+i32(column),py=y+glyph.top+i32(row);if(px<0||py<0||px>=i32(o.width)||py>=i32(o.height))continue;const std::size_t offset=(std::size_t(py)*o.width+u32(px))*o.bytesPerPixel;
+  if(!space)for(u32 column=0;column<glyph.width;column++)for(u32 row=0;row<glyph.height;row++){const u8 coverage=u8((u32(glyph.coverage[row*glyph.stride+column])*16+glyph.coverageMax/2)/glyph.coverageMax);if(!coverage)continue;const i32 px=x+glyph.left+i32(column),py=y+glyph.top+i32(row);if(px<0||py<0||px>=i32(o.width)||py>=i32(o.height))continue;const std::size_t offset=(std::size_t(py)*o.width+u32(px))*o.bytesPerPixel;
    if(o.bytesPerPixel==4){const i32 distance=glyph.top+i32(row);const auto color=[&](u8 n){return u32(255-((distance*(255-i32(n))/i32(o.fontHeight))&255));};const u32 value=u32(coverage)*0x0e000000|0x03000000|color(red)<<16|color(green)<<8|color(blue);std::memcpy(out.data()+offset,&value,4);}
    else{const u16 value=u16((u16(coverage)*2-1)*0x421|0x8000);std::memcpy(out.data()+offset,&value,2);}
   }x+=advance;

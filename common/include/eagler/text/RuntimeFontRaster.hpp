@@ -14,8 +14,11 @@ namespace eagler::text {
 class RuntimeFontRaster {
 public:
     struct Profile { float height; int weight; };
+    // Borrowed coverage remains valid until the next glyph request. Callers
+    // with title-specific layout and compositing can use the same font cache.
+    struct GlyphView { int width,height,stride,left,top; const std::uint8_t* alpha; };
 private:
-    struct Glyph { int advance=0,width=0,height=0; std::vector<std::uint8_t> alpha; };
+    struct Glyph { int advance=0,width=0,height=0,left=0; std::vector<std::uint8_t> alpha; };
     struct Face {
         Profile profile; TTF_Font* font=nullptr; TTF_Font* fallback=nullptr;bool fallbackTried=false;
         std::unordered_map<std::uint32_t,Glyph> glyphs; std::size_t bytes=0;
@@ -44,6 +47,7 @@ private:
         }
         Glyph value;int left,right,bottom,top;
         if(!TTF_GetGlyphMetrics(font,code,&left,&right,&bottom,&top,&value.advance))return nullptr;
+        value.left=left<0?left:0;
         auto* surface=TTF_RenderGlyph_Blended(font,code,{255,255,255,255});if(!surface)return nullptr;
         auto* rgba=SDL_ConvertSurface(surface,SDL_PIXELFORMAT_RGBA32);SDL_DestroySurface(surface);if(!rgba)return nullptr;
         if(rgba->w<0||rgba->h<0||rgba->w>256||rgba->h>256){SDL_DestroySurface(rgba);return nullptr;}
@@ -72,6 +76,12 @@ public:
         if(!faces[0].font){TTF_Quit();return false;}
         encoding.resize(65536);for(std::size_t i=0;i<encoding.size();++i)encoding[i]=std::uint16_t(mapping[i*2])|(std::uint16_t(mapping[i*2+1])<<8);
         initialized=true;return true;
+    }
+    bool glyphView(std::uint16_t cp932,std::uint32_t profile,GlyphView& out) {
+        if(!initialized||profile>=faces.size())return false;
+        if(cp932>=0xff00)cp932&=255;
+        const auto* value=glyph(faces[profile],encoding[cp932]);if(!value)return false;
+        out={value->width,value->height,value->width,value->left,0,value->alpha.data()};return true;
     }
     template<class Image> bool draw(Image& image,int x,int y,std::uint32_t profile,std::uint32_t color,const std::string& text) {
         if(!initialized||profile>=faces.size()||image.pitch<image.width*2||image.pixels.size()<std::uint64_t(image.pitch)*image.height)return false;

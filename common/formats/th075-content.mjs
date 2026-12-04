@@ -73,7 +73,7 @@ function contentBundle(bytes, total, readRange) {
         start+file.offset+file.bytes > total || !/^[a-f0-9]{64}$/.test(file.sha256)) throw Error('Invalid TH075 DATA entry');
     entries.set(file.path,file); end += file.bytes;
   }
-  if (start+end !== total || !entries.has('/fonts/original-glyphs.bin') || !entries.has('/music/catalog.bin')) throw Error('Incomplete TH075 DATA');
+  if (start+end !== total || !entries.has('/music/catalog.bin')) throw Error('Incomplete TH075 DATA');
   return {identity:JSON.stringify(table.files.map(f=>[f.path,f.bytes,f.sha256])),gameplayIdentity:validGameplayIdentity(table.gameplayIdentity)?table.gameplayIdentity:undefined,paths:[...entries.keys()], async read(path) {
     const file = entries.get(path); if (!file) throw Error('TH075 DATA path is not declared: '+path);
     const value = await readRange(start+file.offset,start+file.offset+file.bytes);

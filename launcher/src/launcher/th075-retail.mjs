@@ -63,7 +63,7 @@ export async function th075MusicTracks(blob) {
   return tracks;
 }
 
-export async function th075Data(base, patch, font, signal, onProgress, compressResource) {
+export async function th075Data(base, patch, signal, onProgress, compressResource) {
   const files = [], payloads = [];
   let offset = 0;
   async function add(path, blob) {
@@ -76,7 +76,6 @@ export async function th075Data(base, patch, font, signal, onProgress, compressR
     ['base', base, await directory(base, 'data/system/title.dat')],
     ['patched', patch, await directory(patch, 'data/character/meiling/meiling.pat')],
   ];
-  await add('/fonts/original-glyphs.bin', await font(signal));
   await add('/music/catalog.bin', new Blob(cues.flatMap(([id, start, end]) => [id,start,end,Number(start > 0)].map(word))));
   const total = editions.reduce((sum, [, , index]) => sum + index.size, 0);
   let completed = 0;
