@@ -177,10 +177,6 @@ void view_command(SDL_Scancode key) {
 }
 
 bool start_replay(const Options& options) {
-    if (!options.room.empty()) {
-        const Room origin(options.room);
-        (void)origin;
-    }
     const auto bytes = read_bytes(options.replay, 16 * 1024 * 1024);
     if (bytes.empty()) throw std::runtime_error("Cannot read multiplayer replay");
     return th13_mp_replay_load(bytes.data(), unsigned(bytes.size()), runtime.build.data()) && th13_mp_start();
