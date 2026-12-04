@@ -2,7 +2,7 @@ import {RoomMusicStrip,RoomMusicPanel,RoomMusicToggle,type MusicPanelTab} from '
 import {Tabs, TabsContent, TabsList, TabsTrigger} from '../../ui/tabs';
 import {Button as UiButton} from '../../ui/controls';
 import {BookProductMenu} from '../launcher/BookDirectoryGames';
-import {ChevronDown} from 'lucide-react';
+import {ChevronDown, RotateCcw} from 'lucide-react';
 import {useLayoutEffect, useRef, useState, useSyncExternalStore} from 'react';
 import {createPortal} from 'react-dom';
 import {useLocale} from '../../i18n';
@@ -170,6 +170,9 @@ export function RoomWorkspace(props: RoomViewProps) {
         </div>
       </div>
       <div className="room-workspace-viewport-tools" data-th128-coop={state.product === 'th128mp' || undefined}>
+        {context.launched && selecting && room.restartAvailable && !room.restartVote &&
+          <UiButton variant="unstyled" className="room-workspace-restart" type="button" aria-label={t('room.restartRequest')} title={t('room.restartRequest')}
+            disabled={state.launchBusy || !state.connected} onClick={()=>service.requestRestart()}><RotateCcw aria-hidden="true"/></UiButton>}
         <UiButton variant="unstyled" className="room-workspace-fullscreen" type="button" aria-label={t('player.enterFullscreen')} onClick={props.onFullscreen}><FullscreenIcons/></UiButton>
         {props.playerSettings}
       </div>

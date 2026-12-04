@@ -130,6 +130,7 @@ async function bootProgress(message,step){
   await new Promise(resolve=>setTimeout(resolve,0));
 }
 async function boot(config){
+  pauseMenu.restartVote=config.restartVote===true;
   challenge=config.challengeMode?createChallengeStocks(playerCount):null;
   const selected=gameVersion(config.language);
   await bootProgress('下载游戏磁盘与版本清单',1);
@@ -412,6 +413,7 @@ function confirm(prefix){
     if(effect.musicError){musicError=true;musicStatus=`浏览器音乐错误（游戏继续）：${effect.musicError}`;}
     if(effect.music&&!musicError){try{observeMusic(effect.music);}catch(error){musicError=true;musicStatus=`浏览器音乐错误（游戏继续）：${error.message}`;}}
     if(effect.result==='exit')exit=true;
+    if(effect.result==='restart-vote'&&!workerHost?.replayOnly){if(workerHost)workerHost.requestRestart();else (globalThis.__eaglerPC98Emit??globalThis.parent?.__eaglerPC98Emit)?.({event:'runtime-info',netplayRestartRequested:true});}
     effects.delete(frame);
   }
   confirmedPrefix=prefix;

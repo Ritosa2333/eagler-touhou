@@ -8,9 +8,9 @@ let writing=Promise.resolve();
 globalThis.onmessage=({data})=>{
   if(data.type==='append'){rows.push(...data.rows);return;}
   if(data.type!=='save')return;
-  const {id,frames,native,focus,difficulty,seed,match}=data;
+  const {id,frames,native,focus,difficulty,seed,match,restartVote}=data;
   writing=writing.then(async()=>{
-    const bytes=await encodeReplay(rows.slice(0,frames),focus,native,{difficulty,seed,...(match?{match}:{})});
+    const bytes=await encodeReplay(rows.slice(0,frames),focus,native,{difficulty,seed,...(match?{match}:{}),...(restartVote?{restartVote:true}:{})});
     const path=`replay/native-${Date.now()}-${crypto.randomUUID()}.th03r`;
     await writeRoomReplay(path,bytes);
     globalThis.postMessage({id,path,bytes,match},[bytes.buffer]);

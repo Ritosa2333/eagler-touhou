@@ -6,7 +6,7 @@ const audioContext={sampleRate:44100,state:'running',currentTime:0,
 let ready,stopped=false,loaded=false,frameSequence=0,sequence=0,played=0,replayMusic;
 const transfers=new Set();
 const REPLAY_MAX_STEPS=4,REPLAY_BUDGET_MS=6,CONFIRMED_REPLAY_BUDGET_MS=16;
-globalThis.th04WorkerHost={canvas:new OffscreenCanvas(640,400),audioContext,
+globalThis.th04WorkerHost={requestRestart:()=>send({type:'restart-vote'}),canvas:new OffscreenCanvas(640,400),audioContext,
  captureAudioState:()=>({sequence,played,music:replayMusic.capture()}),restoreAudioState(saved){const events=replayMusic.restore(saved?.music);sequence=saved.sequence;played=saved.played;send({type:'replay-audio-reset',events,sequence});},
  notify:message=>{
   if(message.event==='runtime-error')try{message.fault=th04WorkerHost.runtime?.faultReport();}catch{/* Preserve the original failure. */}
