@@ -5,6 +5,7 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstdio>
+#include <cstring>
 #include <mutex>
 #include <stdexcept>
 #include <thread>
@@ -14,6 +15,24 @@ namespace {
 using Clock = std::chrono::steady_clock;
 using Bytes = std::vector<std::uint8_t>;
 using namespace std::chrono_literals;
+const char* tlsCertificate = nullptr;
+const char* tlsKey = nullptr;
+
+rtc::WebSocketServer::Configuration serverConfiguration() {
+    rtc::WebSocketServer::Configuration config;
+    config.port = 0;
+    config.bindAddress = "127.0.0.1";
+    if (tlsCertificate) {
+        config.enableTls = true;
+        config.certificatePemFile = tlsCertificate;
+        config.keyPemFile = tlsKey;
+    }
+    return config;
+}
+
+std::string serverUrl(std::uint16_t port) {
+    return std::string(tlsCertificate ? "wss://localhost:" : "ws://127.0.0.1:") + std::to_string(port);
+}
 
 void require(bool condition, const char* message) {
     if (!condition) throw std::runtime_error(message);
@@ -47,12 +66,24 @@ template<class Predicate> void wait(Predicate predicate, const char* message) {
     }
 }
 
+void verifyTlsRejection() {
+    auto collector = std::make_shared<Collector>();
+    rtc::WebSocketServer server(serverConfiguration());
+    server.onClient([collector](std::shared_ptr<rtc::WebSocket> socket) {
+        auto stream = std::make_shared<Stream>();
+        stream->socket = std::move(socket);
+        std::lock_guard lock(collector->mutex);
+        collector->streams.push_back(std::move(stream));
+    });
+    Netplay::NativeRoomSocket socket(serverUrl(server.port()));
+    wait([&] { return socket.IsOpen() || socket.IsClosed(); }, "TLS certificate rejection timed out");
+    require(socket.IsClosed() && !socket.IsOpen(), "untrusted TLS connection was accepted");
+    std::puts("TLS certificate rejected");
+}
+
 void verifyUnreadClose() {
     auto collector = std::make_shared<Collector>();
-    rtc::WebSocketServer::Configuration config;
-    config.port = 0;
-    config.bindAddress = "127.0.0.1";
-    rtc::WebSocketServer server(config);
+    rtc::WebSocketServer server(serverConfiguration());
     server.onClient([collector](std::shared_ptr<rtc::WebSocket> socket) {
         const auto reference = std::weak_ptr<rtc::WebSocket>(socket);
         socket->onOpen([reference] {
@@ -66,7 +97,7 @@ void verifyUnreadClose() {
         std::lock_guard lock(collector->mutex);
         collector->streams.push_back(std::move(stream));
     });
-    const auto url = "ws://127.0.0.1:" + std::to_string(server.port());
+    const auto url = serverUrl(server.port());
     auto socket = std::make_unique<Netplay::NativeRoomSocket>(url);
     // The current SDK polling queue holds 1024 messages. Leave it unread.
     wait([&] { return socket->AvailableAmount() >= 1024 * 64; }, "unread queue did not fill");
@@ -79,10 +110,7 @@ void verifyUnreadClose() {
 
 void verify(bool releasePresence, bool graceful = true) {
     auto collector = std::make_shared<Collector>();
-    rtc::WebSocketServer::Configuration config;
-    config.port = 0;
-    config.bindAddress = "127.0.0.1";
-    rtc::WebSocketServer server(config);
+    rtc::WebSocketServer server(serverConfiguration());
     server.onClient([weak = std::weak_ptr<Collector>(collector)](std::shared_ptr<rtc::WebSocket> socket) {
         const auto owner = weak.lock();
         if (!owner) return;
@@ -106,7 +134,7 @@ void verify(bool releasePresence, bool graceful = true) {
     });
 
     Netplay::NativeStagePeerTransport publisher("native-stage-test");
-    const auto url = "ws://127.0.0.1:" + std::to_string(server.port()) + "/?case=tail";
+    const auto url = serverUrl(server.port()) + "/?case=tail";
     require(publisher.Connect(url.c_str(), 0, 2, true), "publisher rejected connection");
     wait([&] { publisher.Pump(); return publisher.SpectatorState() == 1; }, "stage socket did not open");
     std::shared_ptr<Stream> stream;
@@ -139,6 +167,7 @@ void verify(bool releasePresence, bool graceful = true) {
     if (releasePresence) publisher.ReleaseRelayPresence();
     else publisher.Close();
     const auto closeMs = std::chrono::duration<double, std::milli>(Clock::now() - began).count();
+    require(closeMs < 15000, "stage close exceeded the existing deadline");
 
     std::unique_lock lock(stream->mutex);
     require(stream->changed.wait_for(lock, 5s, [&] { return stream->closed; }), "stage socket did not close");
@@ -187,8 +216,17 @@ void verify(bool releasePresence, bool graceful = true) {
 }
 }
 
-int main() {
+int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
-    try { verify(false); verify(true); verify(false, false); verifyUnreadClose(); }
+    try {
+        if (argc != 1) {
+            require(argc == 4 && (!std::strcmp(argv[1], "--tls") || !std::strcmp(argv[1], "--tls-reject")),
+                    "expected --tls or --tls-reject followed by certificate and key");
+            tlsCertificate = argv[2];
+            tlsKey = argv[3];
+            if (!std::strcmp(argv[1], "--tls-reject")) { verifyTlsRejection(); return 0; }
+        }
+        verify(false); verify(true); verify(false, false); verifyUnreadClose();
+    }
     catch (const std::exception& error) { std::fprintf(stderr, "%s\n", error.what()); return 1; }
 }

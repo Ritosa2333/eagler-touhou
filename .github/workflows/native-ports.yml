@@ -8,6 +8,8 @@ on:
       - 'common/contracts/**'
       - 'common/include/**'
       - 'common/src/**'
+      - 'common/tests/**'
+      - 'common/third_party/libdatachannel/**'
       - 'launcher/lib/native-runtime-release.mjs'
       - 'launcher/lib/release-manifest.mjs'
       - 'launcher/lib/file-identity.mjs'
@@ -32,6 +34,49 @@ env:
   EAGLER_CORE_PORTS: th08 th08-mp th09 th10 th10-mp th15 th15-mp
 
 jobs:
+  windows-room-tls:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: common
+      - uses: actions/checkout@v7
+        with:
+          repository: paullouisageneau/libdatachannel
+          ref: bdc5ff28e9d3b863144c94a677ecf5bf043aaf15
+          submodules: recursive
+          path: libdatachannel
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-SDL3
+            mingw-w64-ucrt-x86_64-curl
+            mingw-w64-ucrt-x86_64-openssl
+            mingw-w64-ucrt-x86_64-nodejs
+            mingw-w64-ucrt-x86_64-nlohmann-json
+      - name: Build patched SDK and check room TLS
+        shell: msys2 {0}
+        run: |
+          git -C libdatachannel apply "$GITHUB_WORKSPACE/common/third_party/libdatachannel/libdatachannel.patch"
+          git -C libdatachannel/deps/libjuice apply "$GITHUB_WORKSPACE/common/third_party/libdatachannel/libjuice.patch"
+          cmake -S libdatachannel -B "$RUNNER_TEMP/rtc-build" -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/rtc-sdk" \
+            -DBUILD_SHARED_LIBS=OFF -DNO_MEDIA=ON -DNO_EXAMPLES=ON -DNO_TESTS=ON
+          cmake --build "$RUNNER_TEMP/rtc-build" --target install --parallel 2
+          cmake -S common -B "$RUNNER_TEMP/room-tests" -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/rtc-sdk" \
+            -DEAGLER_COMMON_NATIVE_WEBRTC=ON -DEAGLER_COMMON_NATIVE_ROOM=ON
+          cmake --build "$RUNNER_TEMP/room-tests" --target eagler_common_native_stage_transport_test --parallel 2
+          ctest --test-dir "$RUNNER_TEMP/room-tests" --no-tests=error --output-on-failure \
+            -R '^eagler-common\.native-stage-transport$'
+          ctest --test-dir "$RUNNER_TEMP/room-tests" --no-tests=error --output-on-failure \
+            -R '^eagler-common\.native-stage-transport\.tls$'
   linux:
     runs-on: ubuntu-latest
     container: debian:trixie

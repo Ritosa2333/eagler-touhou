@@ -7,6 +7,10 @@
 #include <nlohmann/json.hpp>
 #include <rtc/websocket.hpp>
 
+#if defined(_WIN32) && !defined(RTC_HAS_VERIFIED_WEBSOCKET_TLS)
+#error "Windows room transport requires the TLS patch in common/third_party/libdatachannel"
+#endif
+
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -109,7 +113,8 @@ rtc::WebSocket::Configuration signalConfiguration(const std::string &url)
                 pem.append(encoded.data(), size);
         }
         CertCloseStore(roots, 0);
-        if (!pem.empty()) config.caCertificatePemFile = std::move(pem);
+        if (pem.empty()) throw std::runtime_error("No Windows root certificates are available");
+        config.caCertificatePemFile = std::move(pem);
     }
 #else
     (void)url;

@@ -387,6 +387,12 @@ if(EAGLER_COMMON_NATIVE_ROOM)
     endif()
     find_program(EAGLER_COMMON_TEST_OPENSSL NAMES openssl openssl.exe HINTS "${OPENSSL_ROOT_DIR}/bin")
     if(EAGLER_COMMON_NODE_EXECUTABLE AND EAGLER_COMMON_TEST_OPENSSL)
+        if(_eagler_datachannel_links MATCHES "OpenSSL::")
+            add_test(NAME eagler-common.native-stage-transport.tls
+                COMMAND "${EAGLER_COMMON_NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/native-stage-tls.mjs"
+                    "$<TARGET_FILE:eagler_common_native_stage_transport_test>" "${EAGLER_COMMON_TEST_OPENSSL}")
+            set_tests_properties(eagler-common.native-stage-transport.tls PROPERTIES TIMEOUT 60)
+        endif()
         add_test(NAME eagler-common.native-replay-upload
             COMMAND "${EAGLER_COMMON_NODE_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/native-replay-upload.mjs"
                 "$<TARGET_FILE:eagler_common_native_replay_upload_driver>" "${EAGLER_COMMON_TEST_OPENSSL}")
