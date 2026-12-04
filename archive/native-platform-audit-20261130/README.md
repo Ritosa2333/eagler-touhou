@@ -1096,6 +1096,14 @@ Windows 完整程序构建、安装及 5 项隐藏入口检查通过。arm64 复
 
 该字体修改的后续 CI 共 20 个任务通过，包含 th09 Linux arm64 完整宿主构建、安装与帮助入口。四种系统与架构组合另通过 60 项核心参考检查及 5 项文件身份检查。[工作流](https://github.com/Ritosa2333/eagler-touhou/actions/runs/47343187887) | [身份、任务与日志](native-ci-runner-evidence.zip)
 
+### th09 原生资源预热
+
+原生预热沿现有就绪接口，将压缩字节、解码器和结果交给一个 SDL 工作线程。取消、换资源和释放宿主时先等待线程退出，创建失败沿现有分步解码。压缩文件读取、游戏资源表和 GPU 上传由主线程持有，Web 继续按帧解压。
+
+Windows 使用真实 DAT 的全部 256 个条目，解压后的 176,902,249 字节与旧实现及原版资源清单一致。30 轮取消、重开和销毁，以及 30 轮解压中取消与换资源通过。损坏压缩数据在后台和前台均被拒绝，随后可正常读取下一条。线程创建失败时全部条目的结果一致。四个受影响 Web 翻译单元的实际预处理结果逐字节相同。[源码、输入摘要与结果](native-network-sdk-boundary-evidence.zip)
+
+完整 Windows 宿主和 SDK 经正常 CMake 构建、安装，八项既有集成及五项隐藏入口检查通过。41 个服务场景的请求与回执和基线一致，17 个载荷文件只有程序本体变化。原生 CI 的 21 项任务通过。游戏窗口、实际房间、设备帧时及其他平台的预热线程按候选继续验收。[工作流结果](https://github.com/Ritosa2333/eagler-touhou/actions/runs/47433704455) | [完整日志](native-ci-runner-evidence.zip)
+
 ### Linux arm64 完整宿主
 
 2026-12-04，使用 GCC 14.2、Debian 13 arm64 的 SDL 3.2.10、SDL3_ttf 3.2.2 与 GLES SDK，th08、th10 两版及 th09 沿原有 CMake 入口构建并安装完整程序。五个产物均核对为 AArch64 ELF64，SDL 宿主开启，初次完整构建的 4,022 份源码与交付清单相同。th08 使用已有 RtMidi 6.1 和 JACK 接入，工具运行库与目标 sysroot 分开准备。[初次快照](native-arm64-sdl-hosts-evidence.zip) | [完整构建与导出回归](native-host-exports-evidence.zip)
