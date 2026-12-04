@@ -22,6 +22,8 @@ th075 的固定字号、字距、换行和渐变继续由原有排版代码处�
 
 语言包检查见[语言验收](language-verification.json)和[资源对照](language-artifacts.json)。中文来源为原版目录中的 `th075c.dat`，11 份剧情脚本对应 1718 条对白。英文来源为 IaMP English Translation v1.1，提取数据的 SHA-256 与已有来源记录一致。两包使用 `th075-localization/2` 编码表，发布时须与新版普通、多人 Runtime 一起更新。旧字库包不兼容新协议。
 
+主线共享录像更新合并后，重新构建并完成上述网页检查。最新构建摘要记录在语言验收中。英文同一对白的文字位置与折行也同[旧版画面](lang_en-story-before.png)核对一致。
+
 ![中文剧情](lang_zh-hans-story.png)
 
 ![英文选项](lang_en-options-0.png)

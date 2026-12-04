@@ -1,5 +1,6 @@
 [
   {
+    "locale": "zh-CN",
     "width": 320,
     "controls": {
       "scroll": 240,
@@ -31,6 +32,7 @@
     "errors": []
   },
   {
+    "locale": "zh-CN",
     "width": 390,
     "controls": {
       "scroll": 240,
@@ -62,6 +64,7 @@
     "errors": []
   },
   {
+    "locale": "zh-CN",
     "width": 1440,
     "controls": {
       "scroll": 256,
@@ -84,6 +87,198 @@
         {
           "text": "下载",
           "x": 892,
+          "right": 969,
+          "y": 645.03125,
+          "bottom": 681.03125
+        }
+      ]
+    },
+    "errors": []
+  },
+  {
+    "locale": "en",
+    "width": 320,
+    "controls": {
+      "scroll": 246,
+      "width": 246,
+      "buttons": [
+        {
+          "text": "Get the game",
+          "x": 76.890625,
+          "right": 185.046875,
+          "y": 629.625,
+          "bottom": 673.625
+        },
+        {
+          "text": "Import",
+          "x": 193.046875,
+          "right": 283,
+          "y": 629.625,
+          "bottom": 673.625
+        },
+        {
+          "text": "Download",
+          "x": 171.453125,
+          "right": 283,
+          "y": 681.625,
+          "bottom": 725.625
+        }
+      ]
+    },
+    "errors": []
+  },
+  {
+    "locale": "en",
+    "width": 390,
+    "controls": {
+      "scroll": 316,
+      "width": 316,
+      "buttons": [
+        {
+          "text": "Get the game",
+          "x": 146.890625,
+          "right": 255.046875,
+          "y": 629.625,
+          "bottom": 673.625
+        },
+        {
+          "text": "Import",
+          "x": 263.046875,
+          "right": 353,
+          "y": 629.625,
+          "bottom": 673.625
+        },
+        {
+          "text": "Download",
+          "x": 241.453125,
+          "right": 353,
+          "y": 681.625,
+          "bottom": 725.625
+        }
+      ]
+    },
+    "errors": []
+  },
+  {
+    "locale": "en",
+    "width": 1440,
+    "controls": {
+      "scroll": 342,
+      "width": 342,
+      "buttons": [
+        {
+          "text": "Get the game",
+          "x": 627.34375,
+          "right": 735.5,
+          "y": 645.03125,
+          "bottom": 681.03125
+        },
+        {
+          "text": "Import",
+          "x": 747.5,
+          "right": 841.453125,
+          "y": 645.03125,
+          "bottom": 681.03125
+        },
+        {
+          "text": "Download",
+          "x": 853.453125,
+          "right": 969,
+          "y": 645.03125,
+          "bottom": 681.03125
+        }
+      ]
+    },
+    "errors": []
+  },
+  {
+    "locale": "ja",
+    "width": 320,
+    "controls": {
+      "scroll": 246,
+      "width": 246,
+      "buttons": [
+        {
+          "text": "入手する",
+          "x": 82,
+          "right": 160,
+          "y": 640.8203125,
+          "bottom": 684.8203125
+        },
+        {
+          "text": "インポート",
+          "x": 168,
+          "right": 283,
+          "y": 640.8203125,
+          "bottom": 684.8203125
+        },
+        {
+          "text": "ダウンロード",
+          "x": 154,
+          "right": 283,
+          "y": 692.8203125,
+          "bottom": 736.8203125
+        }
+      ]
+    },
+    "errors": []
+  },
+  {
+    "locale": "ja",
+    "width": 390,
+    "controls": {
+      "scroll": 316,
+      "width": 316,
+      "buttons": [
+        {
+          "text": "入手する",
+          "x": 152,
+          "right": 230,
+          "y": 629.625,
+          "bottom": 673.625
+        },
+        {
+          "text": "インポート",
+          "x": 238,
+          "right": 353,
+          "y": 629.625,
+          "bottom": 673.625
+        },
+        {
+          "text": "ダウンロード",
+          "x": 224,
+          "right": 353,
+          "y": 681.625,
+          "bottom": 725.625
+        }
+      ]
+    },
+    "errors": []
+  },
+  {
+    "locale": "ja",
+    "width": 1440,
+    "controls": {
+      "scroll": 354,
+      "width": 354,
+      "buttons": [
+        {
+          "text": "入手する",
+          "x": 615,
+          "right": 693,
+          "y": 645.03125,
+          "bottom": 681.03125
+        },
+        {
+          "text": "インポート",
+          "x": 705,
+          "right": 824,
+          "y": 645.03125,
+          "bottom": 681.03125
+        },
+        {
+          "text": "ダウンロード",
+          "x": 836,
           "right": 969,
           "y": 645.03125,
           "bottom": 681.03125

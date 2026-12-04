@@ -39,6 +39,6 @@
 .game-install-dialog>footer{display:flex;align-items:center;justify-content:flex-end;gap:12px;margin-top:16px}
 .install-import-hint{display:flex;align-items:center;gap:7px;min-width:0;margin:0;color:var(--kit-muted-foreground);font-size:12px;line-height:1.6}
 .install-import-hint svg{flex:none}
-.install-resource-actions{display:flex;flex:none;gap:12px}
+.install-resource-actions{display:flex;flex:none;flex-wrap:wrap;justify-content:flex-end;max-width:100%;gap:12px}
 .game-install-dialog>footer svg{width:16px;height:16px}
 @media(max-width:480px){.game-install-dialog{padding:20px}.install-resource-status{max-width:112px;font-size:11px;line-height:1.5}.install-resource-icon{width:20px;height:20px}.install-resource-music p{margin-left:30px}.game-install-dialog footer{flex-wrap:wrap;gap:10px}.install-import-hint{flex-basis:100%}.install-resource-actions{gap:8px}.install-resource-actions>button{padding-inline:10px}}

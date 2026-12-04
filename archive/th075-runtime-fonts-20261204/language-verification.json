@@ -1,4 +1,18 @@
 {
+  "builds": {
+    "normal": {
+      "bytes": 5378674,
+      "sha256": "e31cedd012d5aa5375f989fb700713ed8718d8eef9366da8405a2ce001036926",
+      "builtAt": "2026-12-04T05:02:44.497Z",
+      "inputIdentity": "74e4fe477178f3c954dcac295ec8112cd69051490b1009c82323fd1419185bfb"
+    },
+    "mp": {
+      "bytes": 5561715,
+      "sha256": "f069118828026f6929415457c766213bbd71cc1953280a36c9fe2feec0e2d86a",
+      "builtAt": "2026-12-04T05:05:59.378Z",
+      "inputIdentity": "a8eee07e8dab0b579256f6da5f24ba93e7019d45d2cf7f6c14c5f621fb84cc64"
+    }
+  },
   "sourceEquivalence": {
     "scripts": 11,
     "quotes": 1718,
@@ -32,6 +46,7 @@
       },
       "requests": [
         "/?variant=candidate-normal&language=ja",
+        "/fflate.mjs",
         "/candidate-normal/th075.html?managedData=1&runtimeEpoch=1&gameGeneration=font-validation",
         "/candidate-normal/runtime-crash-reporter.js",
         "/candidate-normal/managed.css",
@@ -42,6 +57,8 @@
         "/candidate-normal/display.mjs",
         "/candidate-normal/content-bundle.mjs",
         "/candidate-normal/save-sync.mjs",
+        "/candidate-normal/local-replay-native.mjs",
+        "/candidate-normal/local-replay.mjs",
         "/data?legacy=false",
         "/candidate-normal/th075.wasm",
         "/candidate-normal/fonts/cp932.bin",
@@ -63,6 +80,7 @@
       },
       "requests": [
         "/?variant=candidate-mp&language=ja",
+        "/fflate.mjs",
         "/candidate-mp/th075.html?managedData=1&runtimeEpoch=1&gameGeneration=font-validation",
         "/candidate-mp/runtime-crash-reporter.js",
         "/candidate-mp/managed.css",
@@ -73,6 +91,8 @@
         "/candidate-mp/display.mjs",
         "/candidate-mp/content-bundle.mjs",
         "/candidate-mp/save-sync.mjs",
+        "/candidate-mp/local-replay-native.mjs",
+        "/candidate-mp/local-replay.mjs",
         "/data?legacy=false",
         "/candidate-mp/th075.wasm",
         "/candidate-mp/fonts/cp932.bin",
@@ -94,6 +114,7 @@
       },
       "requests": [
         "/?variant=candidate-normal&language=lang_zh-hans",
+        "/fflate.mjs",
         "/candidate-normal/th075.html?managedData=1&runtimeEpoch=1&gameGeneration=font-validation",
         "/candidate-normal/runtime-crash-reporter.js",
         "/candidate-normal/managed.css",
@@ -104,10 +125,12 @@
         "/candidate-normal/display.mjs",
         "/candidate-normal/content-bundle.mjs",
         "/candidate-normal/save-sync.mjs",
+        "/candidate-normal/local-replay-native.mjs",
+        "/candidate-normal/local-replay.mjs",
         "/data?legacy=false",
         "/candidate-normal/th075.wasm",
         "/candidate-normal/fonts/cp932.bin",
-        "/pack?language=lang_zh-hans&legacy=false",
+        "/pack.zip?language=lang_zh-hans&legacy=false",
         "/shared/msgothic.ttc",
         "/shared/unifont.otf"
       ]
@@ -127,6 +150,7 @@
       },
       "requests": [
         "/?variant=candidate-mp&language=lang_zh-hans",
+        "/fflate.mjs",
         "/candidate-mp/th075.html?managedData=1&runtimeEpoch=1&gameGeneration=font-validation",
         "/candidate-mp/runtime-crash-reporter.js",
         "/candidate-mp/managed.css",
@@ -137,10 +161,12 @@
         "/candidate-mp/display.mjs",
         "/candidate-mp/content-bundle.mjs",
         "/candidate-mp/save-sync.mjs",
+        "/candidate-mp/local-replay-native.mjs",
+        "/candidate-mp/local-replay.mjs",
         "/data?legacy=false",
         "/candidate-mp/th075.wasm",
         "/candidate-mp/fonts/cp932.bin",
-        "/pack?language=lang_zh-hans&legacy=false",
+        "/pack.zip?language=lang_zh-hans&legacy=false",
         "/shared/msgothic.ttc",
         "/shared/unifont.otf"
       ]
@@ -160,6 +186,7 @@
       },
       "requests": [
         "/?variant=candidate-normal&language=lang_en",
+        "/fflate.mjs",
         "/candidate-normal/th075.html?managedData=1&runtimeEpoch=1&gameGeneration=font-validation",
         "/candidate-normal/runtime-crash-reporter.js",
         "/candidate-normal/managed.css",
@@ -170,10 +197,12 @@
         "/candidate-normal/display.mjs",
         "/candidate-normal/content-bundle.mjs",
         "/candidate-normal/save-sync.mjs",
+        "/candidate-normal/local-replay-native.mjs",
+        "/candidate-normal/local-replay.mjs",
         "/data?legacy=false",
         "/candidate-normal/th075.wasm",
         "/candidate-normal/fonts/cp932.bin",
-        "/pack?language=lang_en&legacy=false",
+        "/pack.zip?language=lang_en&legacy=false",
         "/shared/msgothic.ttc",
         "/shared/unifont.otf"
       ]
@@ -193,6 +222,7 @@
       },
       "requests": [
         "/?variant=candidate-mp&language=lang_en",
+        "/fflate.mjs",
         "/candidate-mp/th075.html?managedData=1&runtimeEpoch=1&gameGeneration=font-validation",
         "/candidate-mp/runtime-crash-reporter.js",
         "/candidate-mp/managed.css",
@@ -203,10 +233,12 @@
         "/candidate-mp/display.mjs",
         "/candidate-mp/content-bundle.mjs",
         "/candidate-mp/save-sync.mjs",
+        "/candidate-mp/local-replay-native.mjs",
+        "/candidate-mp/local-replay.mjs",
         "/data?legacy=false",
         "/candidate-mp/th075.wasm",
         "/candidate-mp/fonts/cp932.bin",
-        "/pack?language=lang_en&legacy=false",
+        "/pack.zip?language=lang_en&legacy=false",
         "/shared/msgothic.ttc",
         "/shared/unifont.otf"
       ]
@@ -226,6 +258,7 @@
       },
       "requests": [
         "/?variant=candidate-normal&language=lang_zh-hans",
+        "/fflate.mjs",
         "/candidate-normal/th075.html?managedData=1&runtimeEpoch=1&gameGeneration=font-validation",
         "/candidate-normal/runtime-crash-reporter.js",
         "/candidate-normal/managed.css",
@@ -236,10 +269,12 @@
         "/candidate-normal/display.mjs",
         "/candidate-normal/content-bundle.mjs",
         "/candidate-normal/save-sync.mjs",
+        "/candidate-normal/local-replay-native.mjs",
+        "/candidate-normal/local-replay.mjs",
         "/data?legacy=false",
         "/candidate-normal/th075.wasm",
         "/candidate-normal/fonts/cp932.bin",
-        "/pack?language=lang_zh-hans&legacy=false",
+        "/pack.zip?language=lang_zh-hans&legacy=false",
         "/shared/msgothic.ttc",
         "/shared/unifont.otf"
       ]
@@ -259,6 +294,7 @@
       },
       "requests": [
         "/?variant=candidate-normal&language=lang_en",
+        "/fflate.mjs",
         "/candidate-normal/th075.html?managedData=1&runtimeEpoch=1&gameGeneration=font-validation",
         "/candidate-normal/runtime-crash-reporter.js",
         "/candidate-normal/managed.css",
@@ -269,10 +305,12 @@
         "/candidate-normal/display.mjs",
         "/candidate-normal/content-bundle.mjs",
         "/candidate-normal/save-sync.mjs",
+        "/candidate-normal/local-replay-native.mjs",
+        "/candidate-normal/local-replay.mjs",
         "/data?legacy=false",
         "/candidate-normal/th075.wasm",
         "/candidate-normal/fonts/cp932.bin",
-        "/pack?language=lang_en&legacy=false",
+        "/pack.zip?language=lang_en&legacy=false",
         "/shared/msgothic.ttc",
         "/shared/unifont.otf"
       ]
