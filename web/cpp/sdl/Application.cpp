@@ -898,6 +898,7 @@ bool ApplicationState::queue_stage_music_preloads() {
 
 bool ApplicationState::prepare_next_stage() {
     if (!run) return fail("Stage transition has no run");
+    if (!release_run_transition()) return false;
     if (progress.high_score < selection_score.score) progress.high_score = selection_score.score;
     stage_transition_loading = false;
     stage_transition_active = true;
