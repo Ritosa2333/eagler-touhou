@@ -12,6 +12,8 @@ node --test ports/th075-mp/tests/eagler/*.test.mjs
 
 启动器开发站将 `th075mp` 指向本目录的 `build-eagler-multiplayer/th075.html`，普通版使用 `ports/th075` 的独立输出。开发站清单检查逐项核对全部多人产品的 Runtime 归属。
 
+录像工作区沿用普通版的[共享播放器接口](../../th075/docs/DEVELOPMENT.md#共享录像播放器)，与实时房间使用各自的启动入口。`replay/*.rep` 由现有原生记录流程生成，通过共用 `playback` 命令读取与播放。
+
 ## 联机房按需下载
 
 从已准备的 `th075.data` 和同目录的 `music/` 生成联机房资源目录。游戏数据保留现有 zlib 字节，音乐沿用现有 OGG。

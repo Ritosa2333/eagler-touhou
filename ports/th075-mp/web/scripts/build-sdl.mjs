@@ -19,6 +19,7 @@ if(release)for(const [p,h]of Object.entries({...acceptance.sourceHashes,...accep
 headers.push(resolve(common,'browser/browser-gamepad-input.hpp'));
 if(multiplayer)headers.push(...headerInputs(resolve(common,'include')),resolve(common,'browser/adonis-calibration.mjs'));
 else headers.push(...['include/eagler/audio/WebSfx.hpp','include/eagler/input/BrowserGamepad.hpp'].map(path=>resolve(common,path)));
+headers.push(resolve(common,'include/eagler/replay/Th075Playback.hpp'));
 await printRuntimeInputs({workspace,root:workspace,sources,headers,flags});
 await run([...flags,'-x','c++','-fsyntax-only','-']);
 const headerHash=sha(headers.map(p=>p+sha(readFileSync(p))).join('\n')),settings=JSON.stringify([flags,headerHash]);

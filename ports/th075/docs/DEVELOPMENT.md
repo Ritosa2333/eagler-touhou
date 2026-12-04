@@ -21,3 +21,7 @@ node --test ports/th075/tests/eagler/content-bundle.test.mjs
 `web/reference/release-acceptance.json` 保存原始验收的哈希与路径。构建将历史 `th075_web/` 映射到 `web/`，按原始身份核验；当前构建和运行检查分别记录在适配表中。
 
 普通版与 MP 分别编译和验收，见[适配表](../ADAPTATION.md)。
+
+## 共享录像播放器
+
+`replay/*.rep` 沿原生录像目录读取，通过 `playback` 命令接入启动器的录像工作区。普通版与 MP 共用 [`Th075Playback.hpp`](../../../common/include/eagler/replay/Th075Playback.hpp) 的解析、分段选择和逐帧接口，调度与音频门控复用 `common/browser/local-replay-native.mjs`。播放器支持暂停、调速和跳转，向后跳转重开原生回放。进度以 60 Hz 逻辑帧计数，每帧对应双方两份录入。

@@ -1,0 +1,46 @@
+{
+  "shell": true,
+  "multiplayer": false,
+  "description": {
+    "name": "CODEX   ",
+    "character": 0,
+    "difficulty": -1,
+    "mode": "versus",
+    "stages": [
+      {
+        "id": 0,
+        "score": 0,
+        "frames": 695
+      }
+    ]
+  },
+  "forward": [
+    181,
+    695,
+    0,
+    0,
+    0
+  ],
+  "backward": [
+    61,
+    695,
+    0,
+    0,
+    0
+  ],
+  "end": [
+    695,
+    695,
+    1,
+    0,
+    0
+  ],
+  "restarted": [
+    14,
+    695,
+    0,
+    0,
+    0
+  ],
+  "playbackEvents": 17
+}
