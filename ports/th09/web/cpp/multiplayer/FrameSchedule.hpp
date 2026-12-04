@@ -10,6 +10,13 @@ class FrameSchedule {
     touhou::sdl::FrameCadence cadence;
     bool retry=false;
 public:
+    static double elapsed(double timestamp,double& previous){
+        // An arrival-driven wake can finish after the next rAF timestamp.
+        // Do not rewind the clock and count that interval a second time.
+        const double current=std::max(timestamp,previous);
+        const double seconds=previous<0.?0.:(current-previous)/1000.;
+        previous=current;return seconds;
+    }
     void reset(){cadence.reset();retry=false;}
     bool retry_pending()const{return retry;}
     unsigned advance(double seconds,bool rollback=false){

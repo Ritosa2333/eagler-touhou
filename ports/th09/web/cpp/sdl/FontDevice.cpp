@@ -5,6 +5,7 @@
 #include "../game/ShotResource.hpp"
 #include "../game/Localization.hpp"
 #include <set>
+#include <tuple>
 #include "../game/ImageResample.hpp"
 #include <SDL3_ttf/SDL_ttf.h>
 #include <algorithm>
@@ -14,6 +15,10 @@
 namespace th09::sdl {
 struct FontDevice::Impl {
     struct Glyph {i32 advance=0,width=0,height=0;std::vector<u8> coverage;};
+    using TextKey=std::tuple<std::string,u32,u32,i32,i32,i32,i32,bool,PixelFormat,bool>;
+    std::map<TextKey,std::vector<u8>> rendered_text;
+    size_t rendered_bytes=0;
+    static constexpr size_t text_cache_limit=2*1024*1024;
     std::map<i32,TTF_Font*> faces;std::map<std::pair<i32,u16>,Glyph> glyphs;std::vector<u8> encoding,blend;TextureImage scratch;bool ready=false;
 #if defined(_WIN32)
     std::map<i32,HFONT> original_faces;
@@ -127,11 +132,6 @@ bool FontDevice::text(AnmVm& vm,const char* text,u32 color,u32 outline,bool cent
     const i32 fw=vm.fontWidth?vm.fontWidth:15,fh=vm.fontHeight?vm.fontHeight:15;const bool large=fw>8;
     const i32 height=large?i32(float(fw)*s.scaleFactor.x):8,destination_height=large?i32(float(fh)*s.scaleFactor.y):8;
     const i32 x=i32(s.startPixelInclusive.x),y=i32(s.startPixelInclusive.y),width=i32(s.width);if(height<=0||height>64||width<=0||width>1024||destination_height<=0)return false;
-    // Glyph blending needs the entire fresh-image zero state, including bytes
-    // outside the alpha-fill area; retain only the allocation between calls.
-    auto& scratch=impl->scratch;scratch.width=1024;scratch.height=std::max(128,height*2+6);scratch.pitch=2048;scratch.format=PixelFormat::Argb1555;scratch.pixels.assign(size_t(scratch.pitch)*scratch.height,u8{});
-    const i32 area_width=large?width*2:1024,area=area_width*(height*2+6);if(size_t(area)*2>scratch.pixels.size())return false;
-    for(i32 n=0;n<area;++n)scratch.pixels[n*2+1]=0x80;
     i32 left=x;
     if(centered){
         // Original centered text uses CP932 byte count and the authored sprite
@@ -151,6 +151,25 @@ bool FontDevice::text(AnmVm& vm,const char* text,u32 color,u32 outline,bool cent
         }
         left=i32(s.startPixelInclusive.x+s.widthPx*s.scaleFactor.x*0.5f-text_width*0.25f);
     }
+    const u32 pixel_bytes=target->format==PixelFormat::Bgra8?4:target->format==PixelFormat::Bgr8?3:
+        (target->format==PixelFormat::Argb1555||target->format==PixelFormat::Argb4444||target->format==PixelFormat::Rgb565)?2:0;
+    const size_t row_bytes=size_t(width)*pixel_bytes;
+    const char* resolved=Localization::Utf8(text);
+    const bool cacheable=pixel_bytes&&y>=0&&u32(width)<=target->width&&u64(y)+destination_height<=target->height&&
+        target->pitch>=row_bytes&&target->pixels.size()>=size_t(target->pitch)*target->height&&
+        u64(row_bytes)*destination_height<=Impl::text_cache_limit&&std::strlen(resolved)<=1024;
+    const Impl::TextKey key{cacheable?resolved:"",color,outline,height,destination_height,width,left,large,target->format,Localization::Active()};
+    if(cacheable){const auto found=impl->rendered_text.find(key);if(found!=impl->rendered_text.end()){
+        // Cached pixels are immutable presentation data. Every destination
+        // write still participates in the current rollback checkpoint.
+        graphics.before_text(s.texture);
+        for(i32 row=0;row<destination_height;++row)std::memcpy(target->pixels.data()+size_t(y+row)*target->pitch,found->second.data()+size_t(row)*row_bytes,row_bytes);
+        graphics.changed(s.texture);vm.visible=true;return true;
+    }}
+    // Blending starts from a fresh zero image, including outside alpha-fill.
+    auto& scratch=impl->scratch;scratch.width=1024;scratch.height=std::max(128,height*2+6);scratch.pitch=2048;scratch.format=PixelFormat::Argb1555;scratch.pixels.assign(size_t(scratch.pitch)*scratch.height,u8{});
+    const i32 area_width=large?width*2:1024,area=area_width*(height*2+6);if(size_t(area)*2>scratch.pixels.size())return false;
+    for(i32 n=0;n<area;++n)scratch.pixels[n*2+1]=0x80;
     const i32 center=left*2+2,shift=outline==0xffffffff?1:2;
 #if defined(_WIN32)
     if(!Localization::Active()){
@@ -165,6 +184,13 @@ bool FontDevice::text(AnmVm& vm,const char* text,u32 color,u32 outline,bool cent
     const i32 source_width=std::min(1024,width*2+(large?2:0)),source_height=height*2+(large?2:0);
     graphics.before_text(s.texture);
     if(!ImageResample::triangle(*target,{0,y,width,y+destination_height},scratch,{0,0,source_width,source_height})){error="Japanese text texture bounds";return false;}
+    if(cacheable){
+        const size_t bytes=row_bytes*destination_height;
+        if(impl->rendered_text.size()>=64||impl->rendered_bytes+bytes>Impl::text_cache_limit){impl->rendered_text.clear();impl->rendered_bytes=0;}
+        std::vector<u8> pixels(bytes);
+        for(i32 row=0;row<destination_height;++row)std::memcpy(pixels.data()+size_t(row)*row_bytes,target->pixels.data()+size_t(y+row)*target->pitch,row_bytes);
+        impl->rendered_text.emplace(key,std::move(pixels));impl->rendered_bytes+=bytes;
+    }
     graphics.changed(s.texture);vm.visible=true;return true;
 }
 }
