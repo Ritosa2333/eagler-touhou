@@ -1,5 +1,3 @@
-// Stable value serialization for rollback state. Resource and callback
-// identities are fixed within a confirmed scene epoch; pointers never hash.
 #pragma once
 #include "../game/AnmOverlay.hpp"
 #include <tuple>
@@ -28,7 +26,7 @@ inline auto state_fields(const AnmGeometry& v) { return std::tie(v.screen_vertic
 inline auto state_fields(const SpellSnapshot& v) { return std::tie(v.id, v.name, v.flags, v.current_bonus, v.initial_bonus, v.duration_frames, v.age, v.active_frames); }
 inline auto state_fields(const MsgLine& v) { return std::tie(v.text_cp932, v.text_utf8, v.has_ruby, v.ruby_x, v.ruby_spacing, v.ruby_cp932, v.ruby_utf8, v.bubble_width, v.block, v.side, v.text_attr); }
 inline auto state_fields(const MsgDialogState& v) { return std::tie(v.active, v.done, v.entry, v.side, v.box_x, v.box_y, v.auto_advance, v.text_attr, v.skip_request, v.bubble_width, v.block, v.lines, v.lines_meta); }
-inline auto state_fields(const MsgPlayer::Snapshot& v) { return std::tie(v.cursor_offset, v.state, v.clock, v.line_index, v.block_open, v.wait_timeout, v.command_delay, v.pending_ruby, v.pending_ruby_x, v.pending_ruby_spacing, v.pending_ruby_cp932, v.pending_ruby_utf8); }
+inline auto state_fields(const MsgPlayer::Snapshot& v) { return std::tie(v.cursor_offset, v.cursor_index, v.state, v.clock, v.line_index, v.block_open, v.wait_timeout, v.command_delay, v.pending_ruby, v.pending_ruby_x, v.pending_ruby_spacing, v.pending_ruby_cp932, v.pending_ruby_utf8); }
 inline auto state_fields(const MsgAdvance& v) { return std::tie(v.z_pressed, v.held, v.z_frames, v.ctrl_frames, v.pressed); }
 inline auto state_fields(const ScreenShake& v) { return std::tie(v.duration, v.start, v.end, v.envelope, v.amplitude, v.rise, v.hold, v.fall, v.age); }
 inline auto state_fields(const StageFog& v) { return std::tie(v.near_distance, v.far_distance, v.channels, v.color); }
@@ -114,9 +112,6 @@ template<class T, class=void> struct IsRange : std::false_type {};
 template<class T> struct IsRange<T,std::void_t<decltype(std::declval<T>().begin())>> : std::true_type {};
 template<class T> void digest_value(DigestSink& d, const T& v) {
     if constexpr(IsInterpolation<T>::value) {
-        // Default ANM channels are entirely zero. Preserve all five array
-        // lengths, their elements and every Timer/duration/mode byte. Test
-        // the bits so negative zero and NaN retain their original encoding.
         if (interpolation_zero(v)) {
             for (unsigned i = 0; i < 5; ++i) {
                 d.u64(IsInterpolation<T>::width);
@@ -131,8 +126,6 @@ template<class T> void digest_value(DigestSink& d, const T& v) {
         using Fields = std::tuple<const float (&)[16]>;
         static_assert(std::is_same_v<decltype(state_fields(v)), Fields> && sizeof(float) == 4,
                       "Matrix serialization fields changed");
-        // Preserve the array length and all sixteen float bit patterns. Most
-        // ANM matrices are diagonal; only positive zero can take this path.
         constexpr unsigned off_diagonal[]{1, 2, 3, 4, 6, 7, 8, 9, 11, 12, 13, 14};
         bool diagonal = true;
         for (unsigned index : off_diagonal) {
@@ -170,4 +163,4 @@ template<class A, class B> void digest_value(DigestSink& d,const std::pair<A,B>&
 template<class K,class V> void digest_value(DigestSink& d,const std::unordered_map<K,V>& v) {
     std::map<K,V> ordered(v.begin(),v.end());digest_range(d,ordered);
 }
-} // namespace th13::multiplayer
+}

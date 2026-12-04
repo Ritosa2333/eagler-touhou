@@ -26,4 +26,4 @@
 
 ## 音乐
 
-原版目录为 OGG 补丁版：`thbgmogg.dat`（30.5MB）替代 `thbgm.dat`，配套 `d3d9.dll` 包装层（2013，第三方 OGG 补丁组件，仅原版运行需要，移植侧不依赖）。网页端音乐链路沿用 launcher 的 `bgm-ogg/` 约定。
+原版目录为 OGG 补丁版：`thbgmogg.dat`（30.5MB）替代 `thbgm.dat`，配套 `d3d9.dll` 包装层（2013，第三方 OGG 补丁组件，仅原版运行需要，移植侧不依赖）。启动器资源包将 Vorbis 字节按顺序保存为 `bgm-ogg/thbgm-p00.part` 至 `thbgm-p07.part`，每片最多 8 MiB。网页端验证分片并在虚拟文件系统组装 `/assets/thbgm.ogg`，沿用 `thbgm.fmt` 的采样定位。旧版资源包中的整份 OGG 仍可读取。独立网页入口沿用 30 片的原版音乐资源布局。
