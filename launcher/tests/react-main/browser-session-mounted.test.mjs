@@ -1110,7 +1110,7 @@ async function openStoragePicker({kind, accept, game}) {
   assert.equal(node('#fileInput').accept, accept);
 }
 async function chooseStorageFile(entry) {
-  const input = node('.game-install-dialog input[type=file]');
+  const input = node('#fileInput');
   Object.defineProperty(input, 'files', {configurable: true, value: [new NativeFile([new Uint8Array([3, 7, 9])], entry.name)]});
   await React.act(async () => {input.dispatchEvent(new env.window.Event('change', {bubbles: true}));}); await tick();
 }
