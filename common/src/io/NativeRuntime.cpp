@@ -5,6 +5,9 @@
 #include <openssl/evp.h>
 #ifdef _WIN32
 #include <windows.h>
+#elif defined(__linux__)
+#include <fcntl.h>
+#include <unistd.h>
 #endif
 #include <algorithm>
 #include <cctype>
@@ -167,7 +170,12 @@ NativeRuntime ReadDesktopNativeRuntime(std::string_view product, std::string_vie
     wchar_t module[32768]; const auto length = GetModuleFileNameW(nullptr, module, DWORD(std::size(module)));
     require(length && length < std::size(module), "cannot locate the running program"); program = fs::path(module);
 #elif defined(__linux__)
-    program = "/proc/self/exe";
+    struct ProgramFile {
+        int descriptor = ::open("/proc/self/exe", O_RDONLY | O_CLOEXEC);
+        ~ProgramFile() { if (descriptor >= 0) ::close(descriptor); }
+    } module;
+    require(module.descriptor >= 0, "cannot open the running program");
+    program = fs::path("/proc/self/fd") / std::to_string(module.descriptor);
 #else
     throw std::runtime_error("Native Runtime: this desktop platform must provide its package root and module");
 #endif
