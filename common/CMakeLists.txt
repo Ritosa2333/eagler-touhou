@@ -65,6 +65,7 @@ option(EAGLER_COMMON_NATIVE_ROOM "Build native signaling for the shared room ser
 option(EAGLER_COMMON_NATIVE_UDP "Build the native UDP peer transport independently" OFF)
 option(EAGLER_COMMON_NATIVE_HTTP "Build the native HTTP adapter independently" OFF)
 option(EAGLER_COMMON_NATIVE_RUNTIME "Build installed native Runtime identity checks" OFF)
+include(cmake/FileIdentity.cmake)
 
 if(EAGLER_COMMON_NATIVE_RUNTIME)
     if(NOT TARGET SDL3::SDL3)
@@ -82,6 +83,7 @@ if(EAGLER_COMMON_NATIVE_RUNTIME)
     include(cmake/NativeCompiler.cmake)
     eagler_configure_native_compiler(eagler_common_native_runtime)
     target_link_libraries(eagler_common_native_runtime PRIVATE SDL3::SDL3 nlohmann_json::nlohmann_json OpenSSL::Crypto)
+    eagler_link_file_identity(eagler_common_native_runtime)
 endif()
 
 if(EAGLER_COMMON_NATIVE_ROOM AND NOT EAGLER_COMMON_NATIVE_WEBRTC)

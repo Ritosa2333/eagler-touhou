@@ -34,6 +34,15 @@ int main()
     assert(OutputAliasesInput(hard_link, {input}));
     assert(OutputAliasesInput(input, {{}, hard_link}));
 
+    // Windows executable suffixes change stat permission bits, not file identity.
+    const auto executable_link = directory / "input.exe";
+    fs::create_hard_link(input, executable_link);
+    assert(OutputAliasesInput(executable_link, {input}));
+    assert(OutputAliasesInput(input, {executable_link}));
+    const auto separate_copy = directory / "copy.exe";
+    fs::copy_file(input, separate_copy);
+    assert(!OutputAliasesInput(separate_copy, {input, executable_link}));
+
     std::error_code error;
     const auto symbolic_link = directory / "symbolic-link.rpy";
     fs::create_symlink(input, symbolic_link, error);

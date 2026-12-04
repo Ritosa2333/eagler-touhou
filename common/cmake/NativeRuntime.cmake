@@ -1,4 +1,5 @@
 include_guard(GLOBAL)
+include("${CMAKE_CURRENT_LIST_DIR}/FileIdentity.cmake")
 
 # Native hosts consume a selected package independently of their room metadata.
 function(eagler_configure_native_identity target source product)
@@ -49,6 +50,7 @@ endfunction()
 # Collect native host dependencies without consulting the application's PATH.
 # Register after completing target dependencies and EAGLER_NATIVE_RUNTIME_FILES.
 function(eagler_install_native_runtime target)
+    eagler_link_file_identity(${target})
     if(WIN32)
         if(CMAKE_VERSION VERSION_LESS 3.27)
             message(FATAL_ERROR "Windows native runtime collection requires CMake 3.27 or newer")

@@ -61,6 +61,7 @@ endif()
 add_executable(eagler_common_output_path_test output-path-test.cpp)
 target_compile_features(eagler_common_output_path_test PRIVATE cxx_std_17)
 target_include_directories(eagler_common_output_path_test PRIVATE ../include)
+eagler_link_file_identity(eagler_common_output_path_test)
 add_test(NAME eagler-common.output-path COMMAND eagler_common_output_path_test)
 
 add_executable(eagler_common_frame_deadline_test frame-deadline-test.cpp)

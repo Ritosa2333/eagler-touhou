@@ -1,5 +1,6 @@
 #pragma once
 
+#include <eagler/io/FileIdentity.hpp>
 #include <filesystem>
 #include <initializer_list>
 #include <system_error>
@@ -12,7 +13,7 @@ inline bool OutputAliasesInput(const std::filesystem::path& output,
     if (output.empty()) return false;
     std::error_code error;
     for (const auto& input : inputs) {
-        if (!input.empty() && (output == input || std::filesystem::equivalent(output, input, error))) return true;
+        if (!input.empty() && (output == input || EquivalentFiles(output, input, error))) return true;
     }
     return false;
 }

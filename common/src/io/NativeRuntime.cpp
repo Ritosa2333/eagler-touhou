@@ -147,7 +147,7 @@ NativeRuntime ReadNativeRuntime(const fs::path& directory, const fs::path& progr
     NativeRuntime result; result.generation = hash(entries.dump());
     result.inputs = {descriptor, root / "release-manifest.json", root / "deployment.json", root / "checksums.txt"};
     require(metadata.at("generation") == result.generation, "generation mismatch");
-    require(fs::equivalent(payload_path(root, selected->at("entry").get<std::string>()), program), "entry does not identify the running program");
+    require(EquivalentFiles(payload_path(root, selected->at("entry").get<std::string>()), program), "entry does not identify the running program");
     for (const auto& file : selected->at("files")) {
         const auto path = payload_path(root, file.at("path").get<std::string>());
         verify_file(path, file.at("bytes").get<std::uint64_t>(), file.at("sha256").get<std::string>());

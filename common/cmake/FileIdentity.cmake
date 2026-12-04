@@ -1,0 +1,13 @@
+include_guard(GLOBAL)
+
+function(eagler_link_file_identity target)
+    if(WIN32)
+        if(NOT TARGET eagler_common_file_identity)
+            add_library(eagler_common_file_identity STATIC "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../src/io/FileIdentity.cpp")
+            target_include_directories(eagler_common_file_identity PUBLIC "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../include")
+            target_compile_features(eagler_common_file_identity PUBLIC cxx_std_17)
+            target_compile_definitions(eagler_common_file_identity PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+        endif()
+        target_link_libraries(${target} PRIVATE eagler_common_file_identity)
+    endif()
+endfunction()

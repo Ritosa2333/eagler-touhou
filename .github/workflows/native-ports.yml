@@ -220,6 +220,16 @@ jobs:
             fi
           done
 
+      - name: Check native output file identity
+        run: |
+          build="$RUNNER_TEMP/native-file-identity/$EAGLER_CORE_PRESET"
+          cmake -S common -B "$build" -G Ninja \
+            -DCMAKE_SYSTEM_NAME=Linux -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} \
+            -DCMAKE_BUILD_TYPE=Release -DEAGLER_COMMON_BUILD_TESTS=ON \
+            -DCMAKE_CROSSCOMPILING_EMULATOR="$EAGLER_CORE_EMULATOR"
+          cmake --build "$build" --target eagler_common_output_path_test --parallel 2
+          ctest --test-dir "$build" -R '^eagler-common.output-path$' --no-tests=error --output-on-failure
+
   core-windows:
     name: Game cores | Windows | ${{ matrix.preset }}
     runs-on: windows-2022
@@ -262,3 +272,37 @@ jobs:
               }
             }
           }
+
+      - name: Check native output file identity
+        shell: pwsh
+        run: |
+          $architecture = if ($env:EAGLER_CORE_PRESET -eq 'windows-arm64') { 'ARM64' } else { 'x64' }
+          $build = Join-Path $env:RUNNER_TEMP "native-file-identity/$env:EAGLER_CORE_PRESET"
+          cmake -S common -B $build -G "Visual Studio 17 2022" -A $architecture -DEAGLER_COMMON_BUILD_TESTS=ON
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build $build --config Release --target eagler_common_output_path_test --parallel 2
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($env:EAGLER_CORE_PRESET -eq 'windows-x64') {
+            ctest --test-dir $build -C Release -R '^eagler-common.output-path$' --no-tests=error --output-on-failure
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+  file-identity-mingw:
+    name: Native file identity | MinGW x64
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: common
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja
+      - name: Exercise file identity through the native compiler
+        shell: msys2 {0}
+        run: |
+          cmake -S common -B "$RUNNER_TEMP/native-file-identity-mingw" -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release -DEAGLER_COMMON_BUILD_TESTS=ON
+          cmake --build "$RUNNER_TEMP/native-file-identity-mingw" --target eagler_common_output_path_test --parallel 2
+          ctest --test-dir "$RUNNER_TEMP/native-file-identity-mingw" -R '^eagler-common.output-path$' --no-tests=error --output-on-failure
