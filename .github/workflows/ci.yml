@@ -106,7 +106,7 @@ jobs:
         tests/test-runtime-source-plan.mjs
     - name: Verify compiled maintainer contracts
       run: >-
-        bun --bun run vitest run --project unit --maxWorkers=1 --no-file-parallelism
+        bun --bun run vitest run --project build --maxWorkers=1 --no-file-parallelism
         tests/react-main/contracts-build.test.mjs
     - name: Verify font resource publication
       run: node --test tests/test-th075-resource-parameters.mjs
