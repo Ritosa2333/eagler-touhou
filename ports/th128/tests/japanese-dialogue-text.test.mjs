@@ -31,12 +31,12 @@ test('Japanese dialogue keeps the native glyph pitch and four-bit coverage when 
   paint(context, line);
   paint(context, {...line, y: 280, alpha: 0.5});
   assert.deepEqual(glyphs.map(([, character, x, y]) => [character, x, y]), [
-    ['居', 0, 2], ['A', 40, 2], ['る', 60, 2],
+    ['居', 1, 2], ['A', 41, 2], ['る', 61, 2],
   ]);
-  assert.ok(glyphs.every(([font]) => /^600 40px .*MS Mincho/.test(font)));
+  assert.ok(glyphs.every(([font]) => /^400 38px .*MS Mincho/.test(font)));
   assert.deepEqual(surfaces.map(({width,height}) => [width,height]), [[100,40],[50,20]]);
   assert.equal(uploads.length, 1);
-  assert.ok(uploads[0].data.every((value,index) => value === (index % 4 === 3 ? 136 : 0)));
+  assert.ok(uploads[0].data.every((value,index) => value === (index % 4 === 3 ? 187 : 0)));
   assert.deepEqual(draws, [[surfaces[1],0,-1,false],[surfaces[1],0,-1,false]]);
   assert.equal(context.globalAlpha, 0.5);
 });

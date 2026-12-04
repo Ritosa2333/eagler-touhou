@@ -4573,7 +4573,7 @@ function originalPauseConsumer(){
         if(!controller.snapshot().replaySettling)return menuAudio.enter();
         if(['suspended','interrupted'].includes(gameAudio?.state))await gameAudio.resume();
       },
-      leave:()=>menuAudio.leave(),
+      leave:options=>menuAudio.leave(options),
       suspend:async()=>{
         if(controller.snapshot().replaySettling){
           if(gameAudio?.state==='running')await gameAudio.suspend();

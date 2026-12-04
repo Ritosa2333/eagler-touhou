@@ -58,8 +58,11 @@ export function fitText(context, text, variant, size, width, minSize) {
 }
 
 const triangleWeights = [1, 3, 3, 1];
+// Canvas grayscale coverage is lighter than the original GDI dialogue
+// raster at the same script pitch. Apply the coverage curve before filtering.
+const dialogueCoverage = Uint8Array.from({length: 256}, (_, alpha) => Math.round(255 * Math.sqrt(alpha / 255)));
 
-function uploadDialogueCoverage(source, context, width, height) {
+function uploadDialogueCoverage(source, context, width, height, coverageCurve) {
   const sourceWidth = width * 2, sourceHeight = height * 2;
   const input = source.getImageData(0, 0, sourceWidth, sourceHeight).data;
   const output = context.createImageData(width, height);
@@ -75,7 +78,8 @@ function uploadDialogueCoverage(source, context, width, height) {
         let horizontal = 0;
         for (let column = 0; column < 4; column++) {
           const sample = offset + Math.max(0, Math.min(sourceWidth - 1, left + column));
-          horizontal += input[4 * sample + 3] * triangleWeights[column];
+          const alpha = input[4 * sample + 3];
+          horizontal += (coverageCurve ? coverageCurve[alpha] : alpha) * triangleWeights[column];
         }
         coverage += horizontal * triangleWeights[row];
       }
@@ -95,7 +99,7 @@ export function createJapaneseDialoguePainter(makeCanvas = () => document.create
     let texture = textures.get(key);
     if (!texture) {
       const ruby = line.font === 8;
-      const rasterSize = ruby ? 15 : line.font === 18 ? 32 : 40;
+      const rasterSize = ruby ? 15 : line.font === 18 ? 32 : 38;
       const textureHeight = ruby ? 9 : 20;
       const glyphs = Array.from(line.text, character => {
         const code = character.codePointAt(0);
@@ -107,9 +111,9 @@ export function createJapaneseDialoguePainter(makeCanvas = () => document.create
       source.width = sourceWidth;
       source.height = 2 * textureHeight;
       const raster = source.getContext('2d', {willReadFrequently: true});
-      raster.font = `${ruby ? 700 : 600} ${rasterSize}px ${family}`;
+      raster.font = `${ruby ? 700 : 400} ${rasterSize}px ${family}`;
       raster.textBaseline = 'top';
-      let position = 0;
+      let position = ruby ? 0 : 1;
       for (const {character, advance} of glyphs) {
         if (position >= sourceWidth) break;
         raster.fillText(character, position, 2);
@@ -119,7 +123,7 @@ export function createJapaneseDialoguePainter(makeCanvas = () => document.create
       texture = makeCanvas();
       texture.width = sourceWidth / 2;
       texture.height = textureHeight;
-      uploadDialogueCoverage(raster, texture.getContext('2d'), texture.width, texture.height);
+      uploadDialogueCoverage(raster, texture.getContext('2d'), texture.width, texture.height, ruby ? null : dialogueCoverage);
       if (textures.size >= 32) textures.delete(textures.keys().next().value);
       textures.set(key, texture);
     }
