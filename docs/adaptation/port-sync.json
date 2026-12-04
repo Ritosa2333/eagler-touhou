@@ -3883,6 +3883,26 @@
               "note": "普通版与多人版均在换关时退役开局特效，并只向通关横幅发一次退场指令。"
             }
           ]
+        },
+        "retail-spirit-homing": {
+          "paths": [
+            "web/cpp/game/ItemManager.cpp",
+            "tests/items/items_core_test.cpp"
+          ],
+          "base": "5bc312b6c09895a0bed5f8987f6626b1a4f1ac33",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "79d1ce689becc7ae33a2c482228dae6d3612d68a",
+              "source": "5bc312b6c09895a0bed5f8987f6626b1a4f1ac33",
+              "targetHead": "5bc312b6c09895a0bed5f8987f6626b1a4f1ac33",
+              "paths": [
+                "ports/th13-mp/tests/items/items_core_test.cpp",
+                "ports/th13-mp/web/cpp/game/ItemManager.cpp"
+              ],
+              "note": "两版均按原版在比较普通神灵追踪半径前对距离平方舍入一次，并共享边界用例。"
+            }
+          ]
         }
       }
     },
