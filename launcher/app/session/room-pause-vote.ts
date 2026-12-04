@@ -1,7 +1,7 @@
-import {useLayoutEffect, useRef, useState} from 'react';
+import {useCallback, useLayoutEffect, useRef, useState} from 'react';
 import type {RuntimeService} from '../services/runtime';
 
-const escape = {code: 'Escape', key: 'Escape', keyCode: 27, inputSource: 'virtual', launcherOwnsFocus: false} as const;
+const escapeInput = {code: 'Escape', key: 'Escape', keyCode: 27, inputSource: 'virtual', launcherOwnsFocus: false} as const;
 export const roomPauseShortcut = 'eagler-room-pause-shortcut';
 
 type PauseVoteOptions = {
@@ -13,6 +13,14 @@ type PauseVoteOptions = {
   requestVote(): void;
 };
 
+function sendPauseToggle(runtime: PauseVoteOptions['runtime'], epoch: PauseVoteOptions['epoch']) {
+  if (runtime?.postInput('keyboard', {...escapeInput, down: true})) {
+    window.setTimeout(() => {
+      if (runtime.getSnapshot().epoch === epoch) runtime.postInput('keyboard', {...escapeInput, down: false});
+    }, 80);
+  }
+}
+
 export function useRoomPauseVote(options: PauseVoteOptions) {
   const latest = useRef(options);
   latest.current = options;
@@ -20,38 +28,29 @@ export function useRoomPauseVote(options: PauseVoteOptions) {
   const suppressed = useRef(new Set<string>());
   const [visible, setVisible] = useState(false);
 
-  function matches() {
+  const matches = useCallback(() => {
     const {enabled, epoch, serial} = latest.current;
     return enabled && paused.current !== null && paused.current.epoch === epoch && paused.current.serial === serial;
-  }
+  }, []);
 
-  function open() {
-    const {epoch, serial} = latest.current;
-    paused.current = {epoch, serial};
-    setVisible(true);
-    sendEscape();
-  }
-
-  function sendEscape() {
-    const {runtime, epoch} = latest.current;
-    if (runtime?.postInput('keyboard', {...escape, down: true})) {
-      window.setTimeout(() => {
-        if (runtime.getSnapshot().epoch === epoch) runtime.postInput('keyboard', {...escape, down: false});
-      }, 80);
-    }
-  }
-
-  function resume() {
+  const resume = useCallback(() => {
     if (!matches()) return;
     paused.current = null;
     setVisible(false);
-    sendEscape();
+    const {runtime, epoch} = latest.current;
+    sendPauseToggle(runtime, epoch);
     document.getElementById('gameFrame')?.focus({preventScroll: true});
-  }
+  }, [matches]);
 
   const {runtime, epoch, enabled} = options;
   useLayoutEffect(() => {
     if (!enabled || !runtime) return;
+    function open() {
+      paused.current = {epoch, serial: latest.current.serial};
+      setVisible(true);
+      sendPauseToggle(runtime, epoch);
+    }
+
     function stop(event: Event) {
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -100,7 +99,7 @@ export function useRoomPauseVote(options: PauseVoteOptions) {
       window.removeEventListener('pointerdown', handleTouch, true);
       cleanSuppressed.clear();
     };
-  }, [runtime, epoch, enabled]);
+  }, [runtime, epoch, enabled, matches, resume]);
 
   return {open: visible && matches(), resume};
 }

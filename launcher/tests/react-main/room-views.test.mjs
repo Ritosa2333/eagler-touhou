@@ -31,6 +31,7 @@ before(async () => {
     export * from './app/components/settings/SettingsBody.tsx';
     export * from './app/models/game-settings.ts';
     export * from './app/services/multiplayer-room.ts';
+    export * from './app/session/room-pause-vote.ts';
     export * from './app/models/decisions.ts';
     export * from './app/i18n.tsx';
     export * from './src/contracts/product-catalog.mts';
@@ -691,6 +692,35 @@ test('seated players may enter the spectator lounge before start, never during a
   await f.receive({phase:'running'});
   assert.equal(n('#mpSpectatorJoin').hidden, true);
   const count = f.socket.sent.length; await act(() => f.service.spectate()); assert.equal(f.socket.sent.length, count);
+});
+
+test('the pause shortcut uses the current vote handler and releases held keys when the runtime changes', async () => {
+  const actions = [];
+  const runtime = {postInput: (kind, input) => {actions.push([kind, input.code]); return false;}};
+  function PauseHarness(options) {
+    const pause = owners.useRoomPauseVote(options);
+    return React.createElement('output', null, pause.open ? 'paused' : 'playing');
+  }
+  const m = await mount(PauseHarness, {runtime, epoch: 1, serial: 1, enabled: true, canVote: true,
+    requestVote: () => actions.push('old vote')});
+  async function shortcut(code, down = true) {
+    const event = new env.window.CustomEvent(owners.roomPauseShortcut, {cancelable: true,
+      detail: {event: new env.window.KeyboardEvent(down ? 'keydown' : 'keyup', {code}), down}});
+    await act(() => env.window.dispatchEvent(event));
+    return event.defaultPrevented;
+  }
+
+  assert.equal(await shortcut('Escape'), true);
+  assert.equal(n('output').textContent, 'paused');
+  await m.update({requestVote: () => actions.push('current vote')});
+  assert.equal(await shortcut('KeyR'), true);
+  assert.deepEqual(actions, [['keyboard', 'Escape'], 'current vote']);
+
+  await m.update({epoch: 2, serial: 2});
+  assert.equal(n('output').textContent, 'playing');
+  assert.equal(await shortcut('KeyR', false), false);
+  assert.equal(await shortcut('KeyR'), false);
+  assert.deepEqual(actions, [['keyboard', 'Escape'], 'current vote']);
 });
 
 test('the room opens a restart vote, submits consent, and launches the authorized successor once', async () => {
