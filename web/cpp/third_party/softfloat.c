@@ -78,7 +78,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 /*----------------------------------------------------------------------------
 *----------------------------------------------------------------------------*/
-#if defined(_WIN32) && !defined(__SIZEOF_INT128__)
+#if !defined(__wasm__)
 #define INLINE static inline
 #elif defined(__GNUC_STDC_INLINE__)
 #define INLINE inline
