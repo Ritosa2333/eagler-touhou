@@ -261,6 +261,8 @@ export function bindPlayerInput({
     th075Preferences: session.th075Keyboard,
     th09Local: session.th09LocalInput,
     playerOpen: () => session.getSnapshot().playerOpen,
+    roomPauseShortcut: (event,down) => !window.dispatchEvent(new CustomEvent('eagler-room-pause-shortcut',
+      {cancelable:true,detail:{event,down}})),
     android,
     ...chatKeyboardPort(session),
     releaseHeldTouchFire: touch.releaseHeldTouchFire,
@@ -308,6 +310,7 @@ export function bindPlayerInput({
     'F6',
     'F7',
     'KeyU',
+    'KeyR',
     'F12',
   ];
   const nativeKeyboard = (

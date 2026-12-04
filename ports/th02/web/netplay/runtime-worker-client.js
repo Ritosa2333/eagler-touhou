@@ -66,6 +66,7 @@ async function load(config){
   if(data.type==='music'){music(data.event);return;}
   if(data.type==='sfx'){if(!document.hidden)sfx?.play(data.id);return;}
   if(data.type==='frame'){if(stopped||Number.isFinite(data.producedAt)&&data.producedAt<=frameCutoff){releaseFrame(data);return;}if(data.staged){if(preparedFrame)releaseFrame(preparedFrame);preparedFrame=data;}else queueForDisplay(data);return;}
+  if(data.type==='restart-vote'){(globalThis.__eaglerPC98Emit??globalThis.parent?.__eaglerPC98Emit)?.({event:'runtime-info',netplayRestartRequested:true});return;}
   if(data.type==='confirmed-exit'){if(!stopped)window.th02Sync?.onConfirmedExit?.();return;}
   if(data.type==='error'){const pending=requests.get(data.id);requests.delete(data.id);pending?.reject(Error(data.message));fatal(data.message);return;}
   if(data.type!=='result')return;

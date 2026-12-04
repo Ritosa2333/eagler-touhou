@@ -1,4 +1,5 @@
 #include "PauseMenu.hpp"
+#include <eagler/netplay/RoomRestartVote.hpp>
 
 namespace th13 {
 
@@ -106,12 +107,14 @@ bool PauseMenu::update(u32 pressed, u32 repeated) {
         if (pressed & 0x80001) {
             if (!host.sound(7)) return false;
             if (state.screen == PauseScreen::ExtraEnd || state.screen == PauseScreen::BGameOver) {
+                if (menu.cursor == 2 && Netplay::RequestRoomRestart()) return true;
                 state.selected_action = menu.cursor == 0 ? 1 : menu.cursor == 1 ? 2 : 4;
                 if (menu.cursor == 1) return open_replay_slots();
                 if (!close()) return false;
                 phase(16);
                 return true;
             }
+            if (state.screen == PauseScreen::Pause && menu.cursor == 4 && Netplay::RequestRoomRestart()) return true;
             state.selected_action = menu.cursor;
             if (state.screen == PauseScreen::GameOver && menu.cursor == 2) return open_replay_slots();
             if (menu.cursor == 0 || state.screen == PauseScreen::GameOver) {
@@ -124,6 +127,7 @@ bool PauseMenu::update(u32 pressed, u32 repeated) {
             return true;
         }
         if (state.screen == PauseScreen::Pause && (pressed & (0x10000u | 0x200000u))) {
+            if (!(pressed & 0x10000u) && Netplay::RequestRoomRestart()) return true;
             state.selected_action = (pressed & 0x10000u) ? 1 : 4;
             menu.select(state.selected_action);
             if (!host.sound(7) || !close()) return false;

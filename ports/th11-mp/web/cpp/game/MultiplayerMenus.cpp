@@ -1,4 +1,5 @@
 #ifdef TH11_MULTIPLAYER
+#include <eagler/netplay/RoomRestartVote.hpp>
 #include "PauseMenu.hpp"
 namespace th11 {
 bool PauseMenu::begin_multiplayer_pause(){
@@ -17,12 +18,12 @@ bool PauseMenu::update_multiplayer_pause(u32 pressed,u32 repeat){
         if(state==3)state=33;
         return ok;
     }
-    if((state==32||state==33)&&(pressed&0x200000)){action=PauseAction::Restart;return true;}
+    if((state==32||state==33)&&(pressed&0x200000)){if(!Netplay::RequestRoomRestart())action=PauseAction::Restart;return true;}
     if(state==33){
         move(pressed|repeat,7);
         if((pressed&0x80001)&&cursor.selected==1){sounds.push_back(10);choose(78);action=PauseAction::Title;return true;}
         if((pressed&0x80001)&&cursor.selected==2){sounds.push_back(10);choose(79);transition(7);timer.tick();elapsed.tick();return true;}
-        if((pressed&0x80001)&&cursor.selected==3){sounds.push_back(10);choose(80);action=PauseAction::Restart;return true;}
+        if((pressed&0x80001)&&cursor.selected==3){if(!Netplay::RequestRoomRestart()){sounds.push_back(10);choose(80);action=PauseAction::Restart;}return true;}
     }
     if((state==32||state==33)&&((pressed&256)||(state==33&&(pressed&0x80001)))){
         cursor.select(0);

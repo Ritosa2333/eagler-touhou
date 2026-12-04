@@ -1,5 +1,6 @@
 // Pause and retry state transitions from TH08 1.00d, checked against the
 // original functions and the MIT GensokyoClub/th08 reference.
+#include <eagler/netplay/RoomRestartVote.hpp>
 #include "UiMenus.hpp"
 #include "Presentation.hpp"
 #include "PresentationAudit.hpp"
@@ -39,7 +40,7 @@ i32 UiMenus::update_pause(){
     auto close=[&](u32 next){actions.sound(10);s.state=next;for(i32 i=0;i<10;++i)if(vm[i].visible)vm[i].pendingInterrupt=2;s.frames=0;};
     if(c.pressed(escape)&&s.state!=4){close(4);s.background.pendingInterrupt=1;}
     if(c.pressed(quit)&&s.state!=9)close(9);
-    if(!c.replay()&&c.pressed(restart)&&s.state!=9)close(10);
+    if(!c.replay()&&c.pressed(restart)&&s.state!=9&&!Netplay::RequestRoomRestart())close(10);
     switch(s.state){
     case 0:
         for(i32 i=0;i<10;++i)start(vm[i],ascii.ascii,i+12);
@@ -65,7 +66,7 @@ i32 UiMenus::update_pause(){
     case 5:case 7:
         choose(vm[5],vm[6],true);
         if(s.frames>=4){if(c.pressed(up)||c.pressed(down)){s.state=s.state==5?6:8;actions.sound(0);}
-            if(c.pressed(select)){actions.sound(10);interrupts(vm,4,7,2);s.state=s.state==5?9:10;s.frames=0;}}
+            if(c.pressed(select)&&(s.state!=7||!Netplay::RequestRoomRestart())){actions.sound(10);interrupts(vm,4,7,2);s.state=s.state==5?9:10;s.frames=0;}}
         break;
     case 6:case 8:
         choose(vm[5],vm[6],false);
