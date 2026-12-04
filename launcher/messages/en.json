@@ -1303,6 +1303,8 @@
   "dialog_closeNotice": "Close notice",
   "dialog_closeError": "Close error message",
   "dialog_errorTitle": "Runtime error",
+  "dialog_downloadErrorReport": "Download error report",
+  "dialog_feedbackErrorReport": "Post feedback",
   "dialog_copyError": "Copy error details",
   "dialog_errorCopied": "Error details copied",
   "dialog_errorCopyFailed": "Could not copy automatically; select the error details and copy them manually",

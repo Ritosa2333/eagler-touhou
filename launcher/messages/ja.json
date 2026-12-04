@@ -1303,6 +1303,8 @@
   "dialog_closeNotice": "お知らせを閉じる",
   "dialog_closeError": "エラーメッセージを閉じる",
   "dialog_errorTitle": "ランタイムエラー",
+  "dialog_downloadErrorReport": "エラーレポートをダウンロード",
+  "dialog_feedbackErrorReport": "フィードバックを投稿",
   "dialog_copyError": "エラーの詳細をコピー",
   "dialog_errorCopied": "エラーの詳細をコピーしました",
   "dialog_errorCopyFailed": "自動コピーできませんでした。詳細を選択して手動でコピーしてください",

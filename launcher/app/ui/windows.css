@@ -157,6 +157,7 @@
   }
   .startup-error > footer {
     justify-content: flex-end;
+    flex-wrap: wrap;
     border: 0;
     border-top: 1px solid var(--kit-border);
   }

@@ -1303,6 +1303,8 @@
   "dialog_closeNotice": "关闭提示",
   "dialog_closeError": "关闭错误信息",
   "dialog_errorTitle": "运行出错",
+  "dialog_downloadErrorReport": "下载错误报告",
+  "dialog_feedbackErrorReport": "去反馈站发帖",
   "dialog_copyError": "复制错误信息",
   "dialog_errorCopied": "错误信息已复制",
   "dialog_errorCopyFailed": "无法自动复制，请长按或选中错误信息复制",

@@ -5218,6 +5218,14 @@
     "id": "dialog_errorTitle",
     "params": []
   },
+  "dialog.downloadErrorReport": {
+    "id": "dialog_downloadErrorReport",
+    "params": []
+  },
+  "dialog.feedbackErrorReport": {
+    "id": "dialog_feedbackErrorReport",
+    "params": []
+  },
   "dialog.copyError": {
     "id": "dialog_copyError",
     "params": []
