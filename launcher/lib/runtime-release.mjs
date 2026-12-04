@@ -10,6 +10,7 @@ import { extractGameDataLayout } from "./runtime-data-layout.mjs";
 import { assertRuntimeDataShell } from "./runtime-data-provider.mjs";
 import { assertRuntimeProtocolSources } from "./runtime-protocol-shell.mjs";
 import { normalizeProductSelection } from "./product-selection.mjs";
+import {assertRuntimeFontAsset} from './contracts/runtime-fonts.mjs';
 
 export const LEGACY_RUNTIME_RELEASE_SCHEMA = "eagler-touhou/runtime-release/1";
 export const RUNTIME_RELEASE_SCHEMA = "eagler-touhou/runtime-release/2";
@@ -61,6 +62,7 @@ export function runtimeFileNames(game, files, variant = "normal") {
   const product = PRODUCT_GAMES[game], stem = runtimeStem(game);
   if (!files || typeof files !== "object" || Array.isArray(files)) throw new Error(`${game}: missing Runtime file identities`);
   const names = Object.keys(files);
+  for(const name of names)assertRuntimeFontAsset(name);
   if (product?.runtimeFileLayout !== "directory") {
     const expected = [`${stem}.html`, `${stem}.js`, `${stem}.wasm`];
     if (JSON.stringify(names) !== JSON.stringify(expected)) throw new Error(`${game}: Runtime file set must be HTML/JS/WASM only`);
@@ -74,14 +76,13 @@ export function runtimeFileNames(game, files, variant = "normal") {
     if (product.runtimeFileTree === true && isCanonicalRelativePath(name) &&
         /^(?:[a-z0-9._-]+\/)*[a-z0-9._-]+\.(?:html|js|mjs|css|wasm|json|txt|png|jpe?g|webp|gif)$/i.test(name)) continue;
     if (!isCanonicalRelativePath(name) || !(
-      name === `${stem}.html` || name === "manifest.json" || name === "runtime-crash-reporter.js" ||
+      name === `${stem}.html` || name === `${stem}.js` || name === "manifest.json" || name === "runtime-crash-reporter.js" ||
       /^[a-z0-9._-]+\.mjs$/i.test(name) ||
       /^[a-z0-9._-]+\.css$/i.test(name) ||
       /^[a-z0-9._-]+\.wasm$/i.test(name) ||
       /^[a-z0-9._-]+\.json$/i.test(name) ||
       (game === "th12" && name === "native-tables.bin") ||
-      /^fonts\/[a-z0-9._-]+\.(?:bin|woff2?)$/i.test(name) ||
-      (game === "th14" && (/^fonts\/font[0-7]\.bin\.gz$/.test(name) || name === "fonts/unifont.otf" || name === "fonts/msgothic.ttc"))
+      /^fonts\/[a-z0-9._-]+\.(?:bin|ttf|ttc|otf|woff2?)$/i.test(name)
     )) throw new Error(`${game}: forbidden directory Runtime file: ${name}`);
   }
   return names;
@@ -200,7 +201,7 @@ export async function verifyRuntimeRelease(root, options) {
         if (variant === "normal") normalLayout = layout;
       }
     }
-    if (entry.dataProvider === "retail-memory") {
+    if (entry.dataProvider === "retail-memory" || entry.dataProvider === "original-files") {
       const declaredLayout = PRODUCT_CONTENT[game]?.dataLayout;
       if (!declaredLayout || entry.dataLayout !== declaredLayout) {
         throw new Error(`${game}: Runtime Release DATA layout does not match declared content`);

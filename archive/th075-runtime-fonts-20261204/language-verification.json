@@ -1,0 +1,319 @@
+{
+  "builds": {
+    "normal": {
+      "bytes": 5378674,
+      "sha256": "e31cedd012d5aa5375f989fb700713ed8718d8eef9366da8405a2ce001036926",
+      "builtAt": "2026-12-04T05:02:44.497Z",
+      "inputIdentity": "74e4fe477178f3c954dcac295ec8112cd69051490b1009c82323fd1419185bfb"
+    },
+    "mp": {
+      "bytes": 5561715,
+      "sha256": "f069118828026f6929415457c766213bbd71cc1953280a36c9fe2feec0e2d86a",
+      "builtAt": "2026-12-04T05:05:59.378Z",
+      "inputIdentity": "a8eee07e8dab0b579256f6da5f24ba93e7019d45d2cf7f6c14c5f621fb84cc64"
+    }
+  },
+  "sourceEquivalence": {
+    "scripts": 11,
+    "quotes": 1718,
+    "unchanged": true
+  },
+  "packs": [
+    {
+      "language": "lang_zh-hans",
+      "bytes": 10521190,
+      "sha256": "3659a6550af6fa7097976c6e679be0351e7ff6f5125598d8c1dbcc680c739310"
+    },
+    {
+      "language": "lang_en",
+      "bytes": 11032495,
+      "sha256": "6c6aa457dcc1c356b0b6ea2dd362b18ab849ee079d244beb04de3ace0afdfb24"
+    }
+  ],
+  "browser": [
+    {
+      "variant": "candidate-normal",
+      "language": "ja",
+      "errors": [],
+      "native": {
+        "scene": 14,
+        "heap": 150470656,
+        "hasLegacy": false,
+        "hasGothic": true,
+        "hasUnifont": false,
+        "language": null,
+        "hasLocalizedBank": false
+      },
+      "requests": [
+        "/?variant=candidate-normal&language=ja",
+        "/fflate.mjs",
+        "/candidate-normal/th075.html?managedData=1&runtimeEpoch=1&gameGeneration=font-validation",
+        "/candidate-normal/runtime-crash-reporter.js",
+        "/candidate-normal/managed.css",
+        "/candidate-normal/shell.mjs",
+        "/candidate-normal/th075.mjs",
+        "/candidate-normal/directory-keyboard.mjs",
+        "/candidate-normal/keyboard.mjs",
+        "/candidate-normal/display.mjs",
+        "/candidate-normal/content-bundle.mjs",
+        "/candidate-normal/save-sync.mjs",
+        "/candidate-normal/local-replay-native.mjs",
+        "/candidate-normal/local-replay.mjs",
+        "/data?legacy=false",
+        "/candidate-normal/th075.wasm",
+        "/candidate-normal/fonts/cp932.bin",
+        "/shared/msgothic.ttc"
+      ]
+    },
+    {
+      "variant": "candidate-mp",
+      "language": "ja",
+      "errors": [],
+      "native": {
+        "scene": 9,
+        "heap": 80543744,
+        "hasLegacy": false,
+        "hasGothic": true,
+        "hasUnifont": false,
+        "language": null,
+        "hasLocalizedBank": false
+      },
+      "requests": [
+        "/?variant=candidate-mp&language=ja",
+        "/fflate.mjs",
+        "/candidate-mp/th075.html?managedData=1&runtimeEpoch=1&gameGeneration=font-validation",
+        "/candidate-mp/runtime-crash-reporter.js",
+        "/candidate-mp/managed.css",
+        "/candidate-mp/shell.mjs",
+        "/candidate-mp/th075.mjs",
+        "/candidate-mp/directory-keyboard.mjs",
+        "/candidate-mp/keyboard.mjs",
+        "/candidate-mp/display.mjs",
+        "/candidate-mp/content-bundle.mjs",
+        "/candidate-mp/save-sync.mjs",
+        "/candidate-mp/local-replay-native.mjs",
+        "/candidate-mp/local-replay.mjs",
+        "/data?legacy=false",
+        "/candidate-mp/th075.wasm",
+        "/candidate-mp/fonts/cp932.bin",
+        "/shared/msgothic.ttc"
+      ]
+    },
+    {
+      "variant": "candidate-normal",
+      "language": "lang_zh-hans",
+      "errors": [],
+      "native": {
+        "scene": 14,
+        "heap": 198508544,
+        "hasLegacy": false,
+        "hasGothic": true,
+        "hasUnifont": true,
+        "language": "lang_zh-hans",
+        "hasLocalizedBank": false
+      },
+      "requests": [
+        "/?variant=candidate-normal&language=lang_zh-hans",
+        "/fflate.mjs",
+        "/candidate-normal/th075.html?managedData=1&runtimeEpoch=1&gameGeneration=font-validation",
+        "/candidate-normal/runtime-crash-reporter.js",
+        "/candidate-normal/managed.css",
+        "/candidate-normal/shell.mjs",
+        "/candidate-normal/th075.mjs",
+        "/candidate-normal/directory-keyboard.mjs",
+        "/candidate-normal/keyboard.mjs",
+        "/candidate-normal/display.mjs",
+        "/candidate-normal/content-bundle.mjs",
+        "/candidate-normal/save-sync.mjs",
+        "/candidate-normal/local-replay-native.mjs",
+        "/candidate-normal/local-replay.mjs",
+        "/data?legacy=false",
+        "/candidate-normal/th075.wasm",
+        "/candidate-normal/fonts/cp932.bin",
+        "/pack.zip?language=lang_zh-hans&legacy=false",
+        "/shared/msgothic.ttc",
+        "/shared/unifont.otf"
+      ]
+    },
+    {
+      "variant": "candidate-mp",
+      "language": "lang_zh-hans",
+      "errors": [],
+      "native": {
+        "scene": 9,
+        "heap": 107413504,
+        "hasLegacy": false,
+        "hasGothic": true,
+        "hasUnifont": true,
+        "language": "lang_zh-hans",
+        "hasLocalizedBank": false
+      },
+      "requests": [
+        "/?variant=candidate-mp&language=lang_zh-hans",
+        "/fflate.mjs",
+        "/candidate-mp/th075.html?managedData=1&runtimeEpoch=1&gameGeneration=font-validation",
+        "/candidate-mp/runtime-crash-reporter.js",
+        "/candidate-mp/managed.css",
+        "/candidate-mp/shell.mjs",
+        "/candidate-mp/th075.mjs",
+        "/candidate-mp/directory-keyboard.mjs",
+        "/candidate-mp/keyboard.mjs",
+        "/candidate-mp/display.mjs",
+        "/candidate-mp/content-bundle.mjs",
+        "/candidate-mp/save-sync.mjs",
+        "/candidate-mp/local-replay-native.mjs",
+        "/candidate-mp/local-replay.mjs",
+        "/data?legacy=false",
+        "/candidate-mp/th075.wasm",
+        "/candidate-mp/fonts/cp932.bin",
+        "/pack.zip?language=lang_zh-hans&legacy=false",
+        "/shared/msgothic.ttc",
+        "/shared/unifont.otf"
+      ]
+    },
+    {
+      "variant": "candidate-normal",
+      "language": "lang_en",
+      "errors": [],
+      "native": {
+        "scene": 14,
+        "heap": 220200960,
+        "hasLegacy": false,
+        "hasGothic": true,
+        "hasUnifont": true,
+        "language": "lang_en",
+        "hasLocalizedBank": false
+      },
+      "requests": [
+        "/?variant=candidate-normal&language=lang_en",
+        "/fflate.mjs",
+        "/candidate-normal/th075.html?managedData=1&runtimeEpoch=1&gameGeneration=font-validation",
+        "/candidate-normal/runtime-crash-reporter.js",
+        "/candidate-normal/managed.css",
+        "/candidate-normal/shell.mjs",
+        "/candidate-normal/th075.mjs",
+        "/candidate-normal/directory-keyboard.mjs",
+        "/candidate-normal/keyboard.mjs",
+        "/candidate-normal/display.mjs",
+        "/candidate-normal/content-bundle.mjs",
+        "/candidate-normal/save-sync.mjs",
+        "/candidate-normal/local-replay-native.mjs",
+        "/candidate-normal/local-replay.mjs",
+        "/data?legacy=false",
+        "/candidate-normal/th075.wasm",
+        "/candidate-normal/fonts/cp932.bin",
+        "/pack.zip?language=lang_en&legacy=false",
+        "/shared/msgothic.ttc",
+        "/shared/unifont.otf"
+      ]
+    },
+    {
+      "variant": "candidate-mp",
+      "language": "lang_en",
+      "errors": [],
+      "native": {
+        "scene": 9,
+        "heap": 108986368,
+        "hasLegacy": false,
+        "hasGothic": true,
+        "hasUnifont": true,
+        "language": "lang_en",
+        "hasLocalizedBank": false
+      },
+      "requests": [
+        "/?variant=candidate-mp&language=lang_en",
+        "/fflate.mjs",
+        "/candidate-mp/th075.html?managedData=1&runtimeEpoch=1&gameGeneration=font-validation",
+        "/candidate-mp/runtime-crash-reporter.js",
+        "/candidate-mp/managed.css",
+        "/candidate-mp/shell.mjs",
+        "/candidate-mp/th075.mjs",
+        "/candidate-mp/directory-keyboard.mjs",
+        "/candidate-mp/keyboard.mjs",
+        "/candidate-mp/display.mjs",
+        "/candidate-mp/content-bundle.mjs",
+        "/candidate-mp/save-sync.mjs",
+        "/candidate-mp/local-replay-native.mjs",
+        "/candidate-mp/local-replay.mjs",
+        "/data?legacy=false",
+        "/candidate-mp/th075.wasm",
+        "/candidate-mp/fonts/cp932.bin",
+        "/pack.zip?language=lang_en&legacy=false",
+        "/shared/msgothic.ttc",
+        "/shared/unifont.otf"
+      ]
+    },
+    {
+      "variant": "candidate-normal",
+      "language": "lang_zh-hans",
+      "errors": [],
+      "native": {
+        "scene": 0,
+        "heap": 343080960,
+        "hasLegacy": false,
+        "hasGothic": true,
+        "hasUnifont": true,
+        "language": "lang_zh-hans",
+        "hasLocalizedBank": false
+      },
+      "requests": [
+        "/?variant=candidate-normal&language=lang_zh-hans",
+        "/fflate.mjs",
+        "/candidate-normal/th075.html?managedData=1&runtimeEpoch=1&gameGeneration=font-validation",
+        "/candidate-normal/runtime-crash-reporter.js",
+        "/candidate-normal/managed.css",
+        "/candidate-normal/shell.mjs",
+        "/candidate-normal/th075.mjs",
+        "/candidate-normal/directory-keyboard.mjs",
+        "/candidate-normal/keyboard.mjs",
+        "/candidate-normal/display.mjs",
+        "/candidate-normal/content-bundle.mjs",
+        "/candidate-normal/save-sync.mjs",
+        "/candidate-normal/local-replay-native.mjs",
+        "/candidate-normal/local-replay.mjs",
+        "/data?legacy=false",
+        "/candidate-normal/th075.wasm",
+        "/candidate-normal/fonts/cp932.bin",
+        "/pack.zip?language=lang_zh-hans&legacy=false",
+        "/shared/msgothic.ttc",
+        "/shared/unifont.otf"
+      ]
+    },
+    {
+      "variant": "candidate-normal",
+      "language": "lang_en",
+      "errors": [],
+      "native": {
+        "scene": 0,
+        "heap": 380567552,
+        "hasLegacy": false,
+        "hasGothic": true,
+        "hasUnifont": true,
+        "language": "lang_en",
+        "hasLocalizedBank": false
+      },
+      "requests": [
+        "/?variant=candidate-normal&language=lang_en",
+        "/fflate.mjs",
+        "/candidate-normal/th075.html?managedData=1&runtimeEpoch=1&gameGeneration=font-validation",
+        "/candidate-normal/runtime-crash-reporter.js",
+        "/candidate-normal/managed.css",
+        "/candidate-normal/shell.mjs",
+        "/candidate-normal/th075.mjs",
+        "/candidate-normal/directory-keyboard.mjs",
+        "/candidate-normal/keyboard.mjs",
+        "/candidate-normal/display.mjs",
+        "/candidate-normal/content-bundle.mjs",
+        "/candidate-normal/save-sync.mjs",
+        "/candidate-normal/local-replay-native.mjs",
+        "/candidate-normal/local-replay.mjs",
+        "/data?legacy=false",
+        "/candidate-normal/th075.wasm",
+        "/candidate-normal/fonts/cp932.bin",
+        "/pack.zip?language=lang_en&legacy=false",
+        "/shared/msgothic.ttc",
+        "/shared/unifont.otf"
+      ]
+    }
+  ]
+}

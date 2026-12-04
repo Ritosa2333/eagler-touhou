@@ -21,8 +21,8 @@ export function originalResourceFileIds(descriptor: Parameters<typeof gameDataFi
 }
 
 /** DATA and split PC-98 disk payloads must both be absent on a DATA-import site. */
-export function gameDataFileIds(descriptor: {runtimeRequirement?: {dataFile: string}; components: Record<string,{type:string;files?:string[];entries?:{file:string}[]}>}): string[] {
-  const ids = new Set(descriptor.runtimeRequirement ? [descriptor.runtimeRequirement.dataFile] : []);
+export function gameDataFileIds(descriptor: {runtimeRequirement?: {dataFile: string;dataFiles?:string[]}; components: Record<string,{type:string;files?:string[];entries?:{file:string}[]}>}): string[] {
+  const ids = new Set(descriptor.runtimeRequirement?.dataFiles ?? (descriptor.runtimeRequirement ? [descriptor.runtimeRequirement.dataFile] : []));
   for (const component of Object.values(descriptor.components)) if (component.type.startsWith('pc98-')) {
     for (const id of component.files ?? []) ids.add(id);
     for (const entry of component.entries ?? []) ids.add(entry.file);

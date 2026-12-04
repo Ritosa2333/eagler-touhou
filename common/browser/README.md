@@ -31,6 +31,7 @@ node --test tests/browser-keyboard-owners.test.mjs tests/keyboard-input-bridge.t
 - `playback-clock.mjs`、`spectator-playback.mjs`：回放时钟与旁观播放状态。
 - `local-replay.mjs`、`local-replay-native.mjs`：浏览器与原生端的本地 Replay 桥接。
 - `save-sync.mjs`：浏览器存档同步。
+- `runtime-crash-reporter.js`：采集崩溃报告，交给 Launcher 原错误详情展示。已确认的联机超时、断连及明确任务取消只记录日志，各作原有停止、保存和返回流程继续处理；未知错误和 WASM 异常仍生成报告。
 - `direct-input-bridge.mjs`、`browser-gamepad-input.hpp`：触摸与手柄输入桥接。
 
 对应行为测试在 [`tests/`](../tests/)；需要确认所有接入副本时，运行相关同步脚本的 `--check`。

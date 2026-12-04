@@ -7,10 +7,28 @@ using th09::multiplayer::FrameSchedule;
 using touhou::sdl::FrameCadence;
 int main(){
     constexpr double step=FrameCadence::interval;
+    {
+        // Actual Web trace: a packet wake completed at 85659.26 ms, then
+        // the browser delivered the older 85646.775 ms rAF timestamp.
+        FrameSchedule tested;
+        double previous=-1.;
+        CHECK(FrameSchedule::elapsed(1000.,previous)==0.);
+        CHECK(std::abs(FrameSchedule::elapsed(1010.,previous)-.010)<1.e-9);
+        previous=85659.26;
+        CHECK(FrameSchedule::elapsed(85646.775,previous)==0.);
+        CHECK(previous==85659.26);
+        CHECK(tested.advance(FrameSchedule::elapsed(85665.,previous),true)==0);
+        CHECK(tested.advance(FrameSchedule::elapsed(85671.,previous),true)==0);
+        CHECK(tested.advance(FrameSchedule::elapsed(85677.,previous),true)==1);
+        tested.complete();
+        CHECK(tested.advance(0.,true)==0);
+    }
     for(bool rollback:{false,true})for(double hz:{30.,59.94,60.,90.,120.,144.,165.,240.}){
         FrameSchedule tested;FrameCadence original;
+        double previous=-1.;
+        CHECK(FrameSchedule::elapsed(0.,previous)==0.);
         for(unsigned i=0;i<unsigned(hz*10);++i){
-            CHECK(tested.advance(1./hz,rollback)==original.advance(1./hz));
+            CHECK(tested.advance(FrameSchedule::elapsed((i+1)*1000./hz,previous),rollback)==original.advance(1./hz));
             tested.complete();
         }
     }
@@ -41,5 +59,5 @@ int main(){
     c.reset();CHECK(c.advance(step*1.75,true)==1);c.blocked(true);c.reset();CHECK(c.advance(0,true)==0);
     CHECK(c.advance(step*1.75,true)==1);c.blocked(true);CHECK(c.advance(0,false)==0);
     c.reset();CHECK(c.advance(step*1.75,false)==1);c.blocked(false);CHECK(c.advance(step*.3,false)==0);
-    std::puts("Frame schedule: unchanged ordinary cadence; one pending retry; no stall debt; budget and pause/restart PASS");
+    std::puts("Frame schedule: monotonic wake/rAF clock; unchanged ordinary cadence; one pending retry; no stall debt; budget and pause/restart PASS");
 }

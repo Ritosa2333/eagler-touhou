@@ -19,6 +19,7 @@
   .game-install-slow {margin:0;padding:10px 12px;min-width:0;max-width:24ch;background:var(--kit-popover);border-radius:8px;box-shadow:var(--book-shadow);font-size:13px;line-height:1.6;overflow-wrap:anywhere;}
   @keyframes game-install-enqueue {from {transform:translate(40px,-54px) scale(.58) rotate(18deg);filter:brightness(1);z-index:2;}45% {transform:translate(4px,-22px) scale(.98) rotate(-6deg);filter:brightness(1);z-index:2;}to {transform:translateX(calc(var(--queue-index) * -7px)) scale(calc(1 - var(--queue-index) * .08));filter:brightness(.5);z-index:0;}}
   .game-install-failure-copy {flex:1;min-width:0;}
+  .game-install-failure-actions {display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;}
   .game-install-failure-copy p {margin:4px 0 0;font-size:13px;line-height:1.5;overflow-wrap:anywhere;color:var(--kit-muted-foreground);}
   @keyframes game-install-arrive {from {opacity:.4;transform:translateY(12px) scale(.75);}to {opacity:1;transform:translateY(0) scale(1);}}
   @media (prefers-reduced-motion:reduce) {:is(.game-install-orb,.game-install-queued-orb) {animation:none;}.game-install-orb-downloaded {transition:none;}}

@@ -16,7 +16,7 @@ export async function convertRetailPackage(options: {
   languageAtLaunch?: boolean;
   loadTh128Language?(dataHash: string): Promise<{id: string; title?: string; blob: Blob} | null>;
   optionalFontTargets?: readonly string[];
-  loadFont?(target: string): Promise<Blob | null>;
+  loadResource?(target: string): Promise<Blob | null>;
   onDataProgress?(progress: {completed: number; total: number}): void;
   onTrack?(track: RetailTrack): void;
   onPackage?(value: RetailPackage, track: RetailTrack): Promise<void>;
@@ -25,7 +25,7 @@ export async function convertRetailPackage(options: {
   let inputs: RetailInput[] | undefined;
   let worker: Worker | undefined;
   let workerUrl: string | undefined;
-  async function encodeOgg(input: Blob, {pcm, signal}: {pcm: boolean; signal?: AbortSignal}): Promise<Blob> {
+  async function convert(input: Blob, request: {kind:'ogg';pcm:boolean} | {kind:'compress'}, signal?: AbortSignal): Promise<{blob:Blob;sha256:string}> {
     signal?.throwIfAborted();
     if (!worker) {
       if (import.meta.env?.DEV) {
@@ -56,15 +56,17 @@ export async function convertRetailPackage(options: {
       encoder.onmessageerror = () => {cleanup(); reject(Error('Unable to read the local audio encoding result'));};
       encoder.onmessage = ({data}) => {
         cleanup();
-        if (data.blob instanceof Blob) resolve(data.blob);
+        if (data.blob instanceof Blob) resolve({blob:data.blob,sha256:data.sha256});
         else reject(Error(data.error || 'Local audio conversion failed'));
       };
-      encoder.postMessage({input, pcm, wasmUrl: new URL(wasmUrl, location.href).href});
+      encoder.postMessage({input, ...request, wasmUrl: new URL(wasmUrl, location.href).href});
     });
   }
   try {
     inputs = await expandRetailInputs(options.inputs, retailArchiveLimits(options.game), options.archivePassword ?? '', options.signal);
-    return await createRetailPackage({...options, inputs, encodeOgg});
+    return await createRetailPackage({...options, inputs,
+      encodeOgg:async(input,{pcm,signal})=>(await convert(input,{kind:'ogg',pcm},signal)).blob,
+      compressResource:(input,signal)=>convert(input,{kind:'compress'},signal)});
   }
   finally {
     worker?.terminate();

@@ -18,7 +18,7 @@ import {useLocale, type UiMessageKey} from '../../i18n';
 import {localeHome, withUiLanguage} from '../../../src/launcher/i18n.mts';
 import {ProfileLoading} from './ProfileLoading';
 import {ProfileGameDataCard} from './ProfileGameDataCard';
-import type {WatchTh09Replay} from './ProfileTh09Duels';
+import type {WatchMatchReplay} from './ProfileDuels';
 import {ProfileBanner} from './ProfileBanner';
 import {CountryFlag} from './CountryFlag';
 import {profileSocialTab, SocialCounts, SocialFollowControl, SocialProvider, SocialSection} from './SocialSection';
@@ -36,7 +36,7 @@ type RemoteProfile = {closed?: boolean; username: string; nickname: string; join
 function profileUsername(pathname: string) {
   try {return decodeURIComponent(pathname.slice(3).replace(/\/$/, '')).toLowerCase();} catch {return '';}
 }
-export function ProfilePage({readLocalSaves,cloudSync,watchTh09Replay}:{readLocalSaves?:LocalSaveReader;cloudSync?:CloudSaveSync|null;watchTh09Replay?:WatchTh09Replay}={}) {
+export function ProfilePage({readLocalSaves,cloudSync,watchMatchReplay}:{readLocalSaves?:LocalSaveReader;cloudSync?:CloudSaveSync|null;watchMatchReplay?:WatchMatchReplay}={}) {
   const {pathname, search, hash, state: entryState} = useLocation();
   const {state,retry} = useAccountSession();
   const {locale} = useLocale();
@@ -48,10 +48,10 @@ export function ProfilePage({readLocalSaves,cloudSync,watchTh09Replay}:{readLoca
       withUiLanguage('/login.html?next='+encodeURIComponent(pathname+search+hash),locale);
     return <><ProfileLoading/><Navigate to={destination} state={entryState} replace/></>;
   }
-  return <AccountProfile key={pathname} pathname={pathname} viewer={viewer} viewerLoading={state.status==='loading'} readLocalSaves={readLocalSaves} cloudSync={cloudSync} watchTh09Replay={watchTh09Replay}/>;
+  return <AccountProfile key={pathname} pathname={pathname} viewer={viewer} viewerLoading={state.status==='loading'} readLocalSaves={readLocalSaves} cloudSync={cloudSync} watchMatchReplay={watchMatchReplay}/>;
 }
-function AccountProfile({pathname,viewer,viewerLoading,readLocalSaves,cloudSync,watchTh09Replay}: {
-  pathname:string;viewer:string;viewerLoading:boolean;readLocalSaves?:LocalSaveReader;cloudSync?:CloudSaveSync|null;watchTh09Replay?:WatchTh09Replay;
+function AccountProfile({pathname,viewer,viewerLoading,readLocalSaves,cloudSync,watchMatchReplay}: {
+  pathname:string;viewer:string;viewerLoading:boolean;readLocalSaves?:LocalSaveReader;cloudSync?:CloudSaveSync|null;watchMatchReplay?:WatchMatchReplay;
 }) {
   const {hash} = useLocation();
   const {t} = useLocale();
@@ -103,10 +103,10 @@ function AccountProfile({pathname,viewer,viewerLoading,readLocalSaves,cloudSync,
   const owner = viewer === profile.username;
   if (panel && viewerLoading) return <ProfileLoading/>;
   return <ProfileBody key={owner ? 'owner' : 'public'} panel={panel} remote={profile} owner={owner}
-    viewer={viewer} viewerLoading={viewerLoading} readLocalSaves={readLocalSaves} cloudSync={cloudSync} watchTh09Replay={watchTh09Replay}/>;
+    viewer={viewer} viewerLoading={viewerLoading} readLocalSaves={readLocalSaves} cloudSync={cloudSync} watchMatchReplay={watchMatchReplay}/>;
 }
-function ProfileBody({remote,owner,panel,viewer,viewerLoading,readLocalSaves,cloudSync,watchTh09Replay}: {
-  remote:RemoteProfile;owner:boolean;panel:string;viewer:string;viewerLoading:boolean;readLocalSaves?:LocalSaveReader;cloudSync?:CloudSaveSync|null;watchTh09Replay?:WatchTh09Replay;
+function ProfileBody({remote,owner,panel,viewer,viewerLoading,readLocalSaves,cloudSync,watchMatchReplay}: {
+  remote:RemoteProfile;owner:boolean;panel:string;viewer:string;viewerLoading:boolean;readLocalSaves?:LocalSaveReader;cloudSync?:CloudSaveSync|null;watchMatchReplay?:WatchMatchReplay;
 }) {
   const {locale,t}=useLocale();
   const location=useLocation();
@@ -192,7 +192,7 @@ function ProfileBody({remote,owner,panel,viewer,viewerLoading,readLocalSaves,clo
           <div className="profile-sidebar-details" data-empty={(!profile.bio.trim() && !links.length && !remote.joinedAt) || undefined}>{details}</div>
         </aside>
         <div className="profile-content">
-          {showGameData && <ProfileGameDataCard key={remote.username} username={remote.username} owner={owner} watchTh09Replay={watchTh09Replay}
+          {showGameData && <ProfileGameDataCard key={remote.username} username={remote.username} owner={owner} watchMatchReplay={watchMatchReplay}
             display={display} statistics={statistics} statisticsError={statisticsError}/>}
           <div className="profile-end-actions"><BackToTop/></div>
         </div>

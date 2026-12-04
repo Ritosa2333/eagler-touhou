@@ -38,6 +38,7 @@ before(async () => {
     export {readManagedRuntimeData, readManagedRuntimeResource} from './src/launcher/runtime-preparation.mts';
     export {validateSiteManifest} from './src/contracts/site-manifest.mts';
     export {PRODUCT_GAMES} from './src/contracts/product-catalog.mts';
+    export {oggStartup} from './app/services/game-music-selection.ts';
     export {translate} from './app/i18n.tsx';
   `}, outfile, bundle: true, platform: 'node', format: 'esm', packages: 'external', logLevel: 'silent',
     plugins: [authoredSourcesPlugin(project)],
@@ -48,6 +49,17 @@ afterEach(async () => {for (const runtime of runtimeOwners.splice(0)) {await run
 after(async () => {if(abortAnyDescriptor)Object.defineProperty(AbortSignal,'any',abortAnyDescriptor);else delete AbortSignal.any;if (work) await rm(work, {recursive: true, force: true});});
 const t = (key, params) => api.translate('zh-CN', key, params);
 const flush = async () => {for (let index = 0; index < 30; index++) await Promise.resolve();};
+
+test('TH03 sends the launcher language for local multiplayer pause labels, separate from the game language', () => {
+  const {snapshot} = settingsFixture({productId:'th03mp'});
+  for (const uiLocale of ['zh-CN','en','ja']) {
+    const settings = {...snapshot, context: {...snapshot.context, uiLocale}};
+    const options = api.gameRuntimeOptions({productId:'th03mp',settings,multiplayer:{kind:'replay'}},'ja','none',null);
+    assert.equal(options.th03PauseLocale,uiLocale);
+  }
+  const solo = settingsFixture({productId:'th03'}).snapshot;
+  assert.equal(api.gameRuntimeOptions({productId:'th03',settings:solo},'ja','none',null).th03PauseLocale,undefined);
+});
 
 test('TH05 uses one runtime for vanilla/thprac and carries the album and language selection', () => {
   const state=settingsFixture({productId:'th05'}), model=state.model;
@@ -105,11 +117,11 @@ function generation({ogg = [], id = 'installed-1', revision = 'package-r1'} = {}
 function added(source, ids, id = `${source.id}-optional`) {
   return {...source, id, files: {...source.files, ...Object.fromEntries(ids.map(id => [id, ref(id)]))}};
 }
-function host(extra = {}) {
+function host(extra = {}, legacy = false) {
   return api.validateSiteManifest({schema: 'eagler-touhou/site-manifest/1', protocol: 'eagler-touhou/1', profile: 'web-validation-test',
     shared: {resourceMode: 'hosted', vanillaFont: 'msgothic.ttc', unicodeFont: 'unifont.otf'},
-    games: {th06: {runtime: './runtime/th06/th06.html', gameData: {path: 'th06.data', bytes: bytes.length, sha256: hash,
-      version: `sha256-${hash}`, layout: `sha256-${'b'.repeat(64)}`}, music: {midi: {files: []}}, ...extra}}});
+    games: {th06: {runtime: './runtime/th06/th06.html', gameData: {path: legacy ? 'th06.data' : '紅魔郷CM.DAT', bytes: legacy ? 8064942 : bytes.length, sha256: hash,
+      version: `sha256-${hash}`, layout: legacy ? 'sha256-76aa8caba0fe81153fb27d4f46ab2bbb37288526fc3507b98702687c949d6e00' : `sha256-${'b'.repeat(64)}`}, music: {midi: {files: []}}, ...extra}}});
 }
 function catalog(revision = 'package-r1') {return {schema: 'eagler-touhou/release-catalog/1', games: {th06: {revision, descriptor: 'games/th06/package.json'}}};}
 test('cached DATA with an incompatible layout upgrades before it is pinned for launch', async () => {
@@ -133,6 +145,21 @@ for (const stamp of ['legacy','native','missing']) test(`TH03 legacy disk packag
  let f;f=acquisitionFixture({current:old,testBuild:true,initialize:async()=>{f.metadata.siteManifest=site;f.metadata.releaseCatalog=catalogValue;},dependencies:{repairInstalled:async()=>{throw Error('old disk must not be repaired');},installPublished:async(game,options)=>{assert.equal(game,'th03');assert.equal(options.expectedGenerationId,old.id);return {generation:next};}}});
  const result=await f.acquisition.acquire({productId:'th03mp',music:'none',language:'ja'});
  assert.equal(result.generation,next);assert.ok(f.calls.includes('metadata'));assert.equal(result.generation.descriptor.components['pc98-manifest'],undefined);
+});
+test('TH03 new runtime reuses an installed native DATA generation with the same package revision', async () => {
+ const revision='th03-native-package',layout='sha256-03621c9e4f8978c2763875c137938265dc3bc93b2457d6274028af95e72a7d3e';
+ const current=generation({revision});
+ current.game=current.descriptor.game=current.descriptor.runtimeRequirement.target='th03';
+ current.descriptor.runtimeRequirement.dataLayout=layout;
+ const site=host();
+ const runtime='runtime/th03/'+ 'b'.repeat(64)+'/th03.html?hosted=1';
+ const f=acquisitionFixture({current,testBuild:true,
+  hostValue:{...site,games:{th03:{...site.games.th06,runtime,gameData:{...site.games.th06.gameData,layout}}}},
+  catalogValue:{...catalog(revision),games:{th03:{revision,descriptor:'th03-pr232.package.json'}}},
+  dependencies:{installPublished:async()=>{throw Error('A runtime-only update must not reinstall native DATA');}}});
+ const result=await f.acquisition.acquire({productId:'th03',music:'none',language:'ja'});
+ assert.equal(result.generation,current);
+ assert.equal(result.deferredUpdate,null);
 });
 test('TH03 legacy disk package is not used when new metadata is unavailable', async () => {
  const old=generation();old.game=old.descriptor.game=old.descriptor.runtimeRequirement.target='th03';
@@ -174,16 +201,16 @@ test('TH14 with a legacy hosted DATA package gets shared fonts without replacing
   };
   const reusable = await api.ensureRequiredSharedResources(current, acquisition);
   assert.equal(reusable, current);
-  assert.deepEqual(api.sharedResources({game: 'th14', generation: reusable, host: site,
-    language: 'ja', thprac: false, baseUrl, translate: t}).map(resource => resource.path),
+  assert.deepEqual((await api.sharedResources({game: 'th14', generation: reusable, host: site,
+    language: 'ja', thprac: false, baseUrl, translate: t})).map(resource => resource.path),
     ['/msgothic.ttc', '/unifont.otf']);
 });
 
 function acquisitionFixture({current = generation(), hostValue = null, catalogValue = null, dependencies = {}, fetchImpl, network,
-  initialize = async () => {}, testBuild = false, translate = t} = {}) {
+  initialize = async () => {}, testBuild = false, translate = t, source = 'local'} = {}) {
   const calls = [], metadata = {siteManifest: hostValue, releaseCatalog: catalogValue};
   const installation = () => ({generation: current, installation: current ? {game: 'th06', currentGeneration: current.id,
-    pendingGeneration: null, source: 'local'} : null});
+    pendingGeneration: null, source} : null});
   const acquisition = api.createPackageAcquisition({baseUrl, translate, indexedDBAvailable: () => true, testBuild,
     network,
     fetchImpl: fetchImpl ?? (async () => {throw new Error('Unexpected real network path');}),
@@ -218,7 +245,7 @@ function runtimeFixture(order = [], overrides = {}) {
     }},
     postMessage(message) {outbound.push(message); order.push(message.command);
       if (message.request) queueMicrotask(() => emit({protocol: message.protocol, game: message.game, epoch: message.epoch,
-        request: message.request, ok: true}));},
+        request: message.request, ok: true, ...(message.command === 'prepare-room' ? {presented:true} : {})}));},
   };
   service = api.createRuntimeService({translate: t, baseUrl,
     frame: {contentWindow: native, isConnected: true, addEventListener() {}, removeEventListener() {},
@@ -282,9 +309,17 @@ test('TH05 native thprac preference reaches configure without a Windows session 
   assert.equal('thpracSession' in options, false);
 });
 
-for(const productId of ['th03','th03mp']) test(`${productId} saves and applies its rapid-fire preference`,()=>{
+test('TH03 solo owns gameplay options in the game, not Runtime configure',()=>{
+  const productId='th03',state=settingsFixture({productId});
+  const options=api.gameRuntimeOptions({productId,settings:state.model.getSnapshot()},'ja','none',null);
+  assert.equal('th03RapidFire' in options,false);
+  assert.equal('th03FocusEnabled' in options,false);
+});
+
+test('TH03 multiplayer saves and applies its local rapid-fire preference',()=>{
+  const productId='th03mp';
   const state=settingsFixture({productId});
-  const multiplayer=productId.endsWith('mp')?{kind:'room',options:{netplayMode:'lan',netplayUrl:'wss://relay.invalid/?room=th03mp-1234',netplayPlayer:0,netplayPlayerCount:2,netplaySeed:1,netplayDifficulty:3}}:undefined;
+  const multiplayer={kind:'room',options:{netplayMode:'lan',netplayUrl:'wss://relay.invalid/?room=th03mp-1234',netplayPlayer:0,netplayPlayerCount:2,netplaySeed:1,netplayDifficulty:3}};
   const configure=model=>api.gameRuntimeOptions({productId,settings:model.getSnapshot(),multiplayer},'ja','none',null);
   assert.equal(configure(state.model).th03RapidFire,true);
   state.model.setOption('th03RapidFire',false);assert.equal(configure(state.model).th03RapidFire,false);
@@ -473,8 +508,9 @@ test('TH075 room uses the split index without installing DATA or preloading OGG'
     th075MultiplayerAssets: {path: assetPath, sha256: hash},
   }}});
   const f = acquisitionFixture({hostValue, current: null}), r = runtimeFixture();
+  const acquisition = {...f.acquisition,getResourceMode:()=> 'lazy'};
   const input = gameInput(f, settingsFixture({productId: 'th075mp', music: 'ogg-stream'}), {
-    productId: 'th075mp', runtime: r.service, multiplayer: {kind: 'room-preload'},
+    productId: 'th075mp', acquisition, runtime: r.service, multiplayer: {kind: 'room-preload'},
   });
   const prepared = await api.prepareGame(input);
   const native = new URL(r.navigations[0]);
@@ -485,6 +521,42 @@ test('TH075 room uses the split index without installing DATA or preloading OGG'
   assert.deepEqual(prepared.plan.configure.resources, []);
   assert.deepEqual(r.retained, []);
   assert.deepEqual(f.calls, ['current:th075']);
+});
+
+test('TH075 external room reads both fonts from the published Package without installing DATA', async () => {
+  const base = host(), sample = base.games.th06;
+  const descriptor = structuredClone(generation().descriptor);
+  descriptor.game = descriptor.runtimeRequirement.target = 'th075';
+  descriptor.revision = hash.slice(0, 16);
+  descriptor.files['game-data'].source = 'games/th075/th075.data';
+  descriptor.files['game-data'].target = '/th075.data';
+  descriptor.files.font.source = 'assets/fonts/ume-gothic-test.ttc';
+  descriptor.files.unicode.source = 'shared/unifont.otf';
+  const hostValue = api.validateSiteManifest({...base, shared: {resourceMode: 'external'}, games: {th075: {
+    ...sample, runtime: './runtime/th075/th075.html', multiplayerRuntime: './runtime/th075mp/th075.html',
+    package: {revision: descriptor.revision, descriptor: 'th075.package.json'},
+    gameData: {...sample.gameData, path: 'th075.data'},
+    th075MultiplayerAssets: {path: 'assets/th075mp/' + hash + '.json', sha256: hash},
+  }}});
+  for (const kind of ['room-preload', 'room']) {
+    const requested = [];
+    const f = acquisitionFixture({hostValue, current: null,
+      catalogValue: {...catalog(), games: {th075: {revision: descriptor.revision, descriptor: 'th075.package.json'}}},
+      fetchImpl: async url => {requested.push(String(url)); return Response.json(descriptor);}});
+    const r = runtimeFixture(), acquisition = {...f.acquisition, getResourceMode: () => 'lazy'};
+    const multiplayer = kind === 'room-preload' ? {kind} : {kind, options: {netplayMode: 'lan',
+      netplayUrl: 'wss://relay.invalid/', netplayPlayer: 0, netplayPlayerCount: 2, netplaySeed: 1, netplayDifficulty: 0}};
+    const prepared = await api.prepareGame(gameInput(f, settingsFixture({productId: 'th075mp'}), {
+      productId: 'th075mp', acquisition, runtime: r.service, multiplayer,
+    }));
+    assert.deepEqual(prepared.plan.configure.sharedResources, [
+      {path: '/msgothic.ttc', url: new URL('assets/fonts/ume-gothic-test.ttc', baseUrl).href},
+      {path: '/unifont.otf', url: new URL('shared/unifont.otf', baseUrl).href},
+    ]);
+    assert.deepEqual(requested, [new URL('th075.package.json', baseUrl).href]);
+    assert.equal(prepared.plan.generation, null);
+    assert.deepEqual(r.retained, []);
+  }
 });
 
 test('TH075 native resolution is opt-in and scoped to multiplayer', () => {
@@ -526,7 +598,7 @@ test('main 458–483: a declared non-DATA resource with a .data suffix remains a
   const f = acquisitionFixture({current}), r = runtimeFixture();
   const result = await api.prepareGame(gameInput(f, settingsFixture(), {runtime: r.service}));
   assert.ok(result.plan.resourceFileIds.includes('resource')); assert.ok(r.writes.includes('/game/table.data'));
-  assert.equal(r.writes.includes('/th06.data'), false, 'the descriptor-declared actual DATA remains native-pulled');
+  assert.equal(r.writes.includes('/th06.data'), true, 'original-file runtimes mount their primary archive through the shared FS');
 });
 
 test('main 507–532 and descriptor policy: an explicitly empty non-OGG resource may be materialized', async () => {
@@ -572,7 +644,7 @@ for (const form of ['runtime', 'runtimes']) test(`main 4018 and original package
 });
 
 test('main 5948: hosted preload retains validated authority and asset URL without fake Package generation', async () => {
-  const f = acquisitionFixture({current: null, hostValue: host()});
+  const f = acquisitionFixture({current: null, hostValue: host({}, true)});
   const plan = await api.prepareFilePlan(gameInput(f));
   assert.equal(plan.generation, null); assert.equal(plan.directPreloadHost, f.metadata.siteManifest);
   const r = runtimeFixture(); await r.service.prepare(plan);
@@ -589,7 +661,7 @@ test('main 5948: hosted preload retains validated authority and asset URL withou
 
 test('main 5971: resolved Runtime plan hook precedes native navigation and distinguishes direct DATA from managed Package loading', async () => {
   for (const direct of [false, true]) {
-    const order = [], f = acquisitionFixture(direct ? {current: null, hostValue: host()} : {}), r = runtimeFixture(order);
+    const order = [], f = acquisitionFixture(direct ? {current: null, hostValue: host({}, true)} : {}), r = runtimeFixture(order);
     let observed;
     const result = await api.prepareGame(gameInput(f, settingsFixture(), {runtime: r.service, onRuntimePlan(plan) {
       assert.equal(r.navigations.length, 0); observed = structuredClone(plan); order.push('resolved-plan');
@@ -610,9 +682,17 @@ test('offline-first: cached acquisition never waits for an update decision or do
   await assert.rejects(f.acquisition.acquire({...request,signal:controller.signal}),{name:'AbortError'});
 });
 
+test('room entry keeps a valid imported package without offering a remote replacement',async()=>{
+  const initial=generation();initial.game=initial.descriptor.game=initial.descriptor.runtimeRequirement.target='th075';
+  const f=acquisitionFixture({current:initial,catalogValue:catalog('remote-revision')});
+  const result=await f.acquisition.acquire({productId:'th075mp',music:'none',language:'ja',updateBeforePrepare:true,
+    decideUpdate:async()=>assert.fail('a local import revision is not a publication update')});
+  assert.equal(result.generation,initial);assert.equal(result.deferredUpdate,null);
+});
+
 for (const decision of ['confirm', 'cancel']) test(`room entry: ${decision} update decision finishes before native preparation and never defers a match update`, async () => {
   const events = []; const newer = generation({revision: 'newer', id: 'newer'});
-  const f = acquisitionFixture({catalogValue: catalog('newer'), dependencies: {installPublished: async (_game, options) => {
+  const f = acquisitionFixture({source:'remote', catalogValue: catalog('newer'), dependencies: {installPublished: async (_game, options) => {
     events.push('install'); assert.equal(options.expectedGenerationId, f.current.id);
     f.setCurrent(newer); return {generation: newer};
   }}});
@@ -689,7 +769,7 @@ test('room preparation carries the selected language independently of its one-ti
 
 test('room entry: cancellation during update decision cannot install or replace the current package', async () => {
   const controller = new AbortController(), initial = generation();
-  const f = acquisitionFixture({current: initial, catalogValue: catalog('newer'), dependencies: {installPublished: async () => assert.fail('cancelled update must not install')}});
+  const f = acquisitionFixture({source:'remote', current: initial, catalogValue: catalog('newer'), dependencies: {installPublished: async () => assert.fail('cancelled update must not install')}});
   await assert.rejects(f.acquisition.acquire({productId: 'th06mp', music: 'none', language: 'ja', updateBeforePrepare: true, signal: controller.signal,
     decideUpdate: async () => {controller.abort(); return 'confirm';}}), {name: 'AbortError'});
   assert.equal(f.current, initial);
@@ -781,7 +861,7 @@ test('main 1392/5744: acquisition reports game downloads and background updates 
   const dependencies = {installPublished: async (_game, options) => {await options.fetchImpl('https://launcher.invalid/package'); return {generation:generation({revision:options.catalog.games.th06.revision})};}};
   const first = acquisitionFixture({current: null, hostValue: host(), catalogValue: catalog(), network, dependencies});
   await first.acquisition.acquire({productId: 'th06', music: 'none', language: 'ja'});
-  const update = acquisitionFixture({catalogValue: catalog('newer'), network, dependencies});
+  const update = acquisitionFixture({hostValue: host(), catalogValue: catalog('newer'), network, dependencies});
   await update.acquisition.acquire({productId: 'th06', music: 'none', language: 'ja', decideUpdate: async () => 'confirm'});
   await update.acquisition.startBackgroundUpdate({generation: update.current, installation: {source: 'local'}}, {productId: 'th06', music: 'none', language: 'ja'});
   assert.deepEqual(called, ['foreground:th06', 'foreground:th06']);
@@ -886,28 +966,61 @@ test('complete OGG startup accepts a single continuous stream and downloads it b
   assert.equal(requests.length, 1);
 });
 
-test('room native preload mounts the complete OGG set before reporting prepared', async () => {
-  const initial=generation(),gate=deferred(),installs=[],order=[];
+test('room title starts after two OGG tracks and keeps downloading across match binding', async () => {
+  const initial=generation(),gate=deferred(),third=deferred(),installs=[],order=[];
   const state=settingsFixture({productId:'th06mp',music:'ogg-stream'});
   let f;
   f=acquisitionFixture({current:initial,catalogValue:catalog(),dependencies:{installPublished:async(_game,options)=>{
     installs.push([...options.addFileIds]);await gate.promise;
     const next=added(f.current,options.addFileIds);f.setCurrent(next);return {generation:next,installation:null};
   }}});
-  const r=runtimeFixture(order);let prepared=false;
+  const r=runtimeFixture(order,{readResource:async(value,id)=>{
+    if(id==='track-3')await third.promise;
+    return api.readManagedRuntimeResource(value,id,{readObject:async()=>({data:bytes.buffer})});
+  }});let prepared=false;
   const pending=api.prepareGame(gameInput(f,state,{productId:'th06mp',runtime:r.service,multiplayer:{kind:'room-preload'}})).then(value=>{prepared=true;return value;});
   for(let n=0;n<100&&!installs.length;n++)await new Promise(resolve=>setImmediate(resolve));
-  assert.deepEqual(installs,[['track-1','track-2','track-3','track-4']]);
+  assert.deepEqual(installs,[['track-1','track-2']]);
   assert.equal(prepared,false,'cannot advertise ready while the music barrier is unresolved');
   gate.resolve();const result=await pending;
   assert.equal(r.service.getSnapshot().phase,'prepared');assert.equal(r.service.getSnapshot().launched,false);
-  assert.deepEqual(result.plan.localOgg.fileIds,['track-1','track-2','track-3','track-4']);
-  assert.equal(r.writes.filter(path=>path.endsWith('.ogg')).length,4);
-  const writes=r.writes.length,downloads=installs.length;
+  assert.deepEqual(result.plan.localOgg.fileIds,['track-1','track-2']);
+  assert.equal(r.writes.filter(path=>path.endsWith('.ogg')).length,2);
+  await r.service.prepareRoomPreview(result.runtimeSnapshot.epoch);
+  const background=result.startBackground();await flush();
+  assert.equal(r.service.getSnapshot().launched,false);
+  assert.deepEqual(installs.at(-1),['track-3']);
   await r.service.configurePreparedRoom(result.runtimeSnapshot.epoch,{netplayMode:'lan',netplayUrl:'wss://relay.invalid/?run=1'});
-  await r.service.launch();await result.startBackground();
-  assert.equal(r.writes.length,writes,'Start cannot repeat music/FS loading');
-  assert.equal(installs.length,downloads,'Start cannot download missing music in the background');
+  await r.service.launch();third.resolve();await background;
+  assert.equal(result.startBackground(),background,'one background owner spans title and match');
+  assert.deepEqual(installs,[['track-1','track-2'],['track-3'],['track-4']]);
+  assert.deepEqual(r.writes.filter(path=>path.endsWith('.ogg')).sort(),['/bgm/track-1.ogg','/bgm/track-2.ogg','/bgm/track-3.ogg','/bgm/track-4.ogg']);
+});
+
+test('room titles share the ordinary OGG startup pair across progressive multiplayer products',()=>{
+  for(const game of ['th05','th06','th07','th08','th10','th11','th12','th128','th13','th15','th17','th19']){
+    const local=generation({ogg:['track-1','track-2']});local.game=local.descriptor.game=game;
+    const startup=api.oggStartup(local,{productId:game+'mp',music:'ogg-stream'});
+    assert.deepEqual(startup.fileIds,['track-1','track-2'],game);assert.equal(startup.ready,true,game);
+  }
+});
+
+for(const game of ['th09','th14'])test(`${game} room preload keeps the full music barrier before role binding`,async()=>{
+  const initial=generation(),requests=[];
+  initial.game=initial.descriptor.game=initial.descriptor.runtimeRequirement.target=game;
+  initial.descriptor.files['game-data'].source=game+'.data';
+  initial.descriptor.files['game-data'].target=game==='th14'?'/th14.dat':'/'+game+'.data';
+  const publication={schema:'eagler-touhou/release-catalog/1',games:{[game]:{revision:'package-r1',descriptor:`games/${game}/package.json`}}};
+  let f;
+  f=acquisitionFixture({current:initial,catalogValue:publication,dependencies:{installPublished:async(_,options)=>{
+    requests.push([...options.addFileIds]);const next=added(f.current,options.addFileIds);f.setCurrent(next);return {generation:next};
+  }}});
+  const r=runtimeFixture(),productId=game+'mp';
+  const prepared=await api.prepareGame(gameInput(f,settingsFixture({productId,music:'ogg-stream'}),{
+    productId,runtime:r.service,multiplayer:{kind:'room-preload'},
+  }));
+  assert.deepEqual(requests,[['track-1','track-2','track-3','track-4']]);
+  assert.equal(prepared.plan.localOgg.fileIds.length,4);
 });
 
 test('import-only launch waits for two locally converted tracks instead of falling back to silence',async()=>{
@@ -960,9 +1073,9 @@ test('main 5768 and music availability original: exactly two OGG tracks gate sta
     'main 5858 remote progressive FS attachment never emits local-OGG ready/progress');
 });
 
-for (const closeEarly of [false, true]) test(`original conversion attaches committed music to its own running instance (close early: ${closeEarly})`, async () => {
+for (const preview of [false,true]) for (const closeEarly of [false, true]) test(`original conversion attaches committed music to its own instance (preview: ${preview}, close early: ${closeEarly})`, async () => {
   const initial = generation({ogg:['track-1', 'track-2']}), final = added(initial, ['track-3', 'track-4']);
-  const gate = deferred(), listeners = new Set(), progress = [], state = settingsFixture({music:'ogg-stream'});
+  const gate = deferred(), listeners = new Set(), progress = [], state = settingsFixture({productId:preview?'th06mp':'th06',music:'ogg-stream'});
   let status = {generation:initial, completed:2, total:4, name:'track-3.ogg', done:false, error:null};
   const original = {done:gate.promise, getSnapshot:() => status,
     subscribe(listener) {listeners.add(listener); return () => listeners.delete(listener);},
@@ -970,8 +1083,9 @@ for (const closeEarly of [false, true]) test(`original conversion attaches commi
   const f = acquisitionFixture({current:initial, catalogValue:catalog('new-remote-revision')});
   const acquisition = {...f.acquisition, getOriginalMusicTask:() => original};
   const r = runtimeFixture([]);
-  const prepared = await api.prepareGame(gameInput(f, state, {acquisition, runtime:r.service, onProgress:value => progress.push(value)}));
-  await r.service.launch(); const background = prepared.startBackground(); await flush();
+  const prepared = await api.prepareGame(gameInput(f, state, {acquisition, runtime:r.service, ...(preview?{productId:'th06mp',multiplayer:{kind:'room-preload'}}:{}), onProgress:value => progress.push(value)}));
+  if(preview)await r.service.prepareRoomPreview(prepared.runtimeSnapshot.epoch);else await r.service.launch();
+  const background = prepared.startBackground(); await flush();
   assert.equal(r.writes.filter(path => path.endsWith('.ogg')).length, 2);
   assert.ok(progress.some(value => value.presentation?.phase === 'converting'));
   if (closeEarly) await r.service.close();

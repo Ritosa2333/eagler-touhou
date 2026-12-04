@@ -2,7 +2,8 @@ import {test} from 'vitest';
 import assert from "node:assert/strict";
 import { unzipSync } from "fflate";
 import {readFile} from 'node:fs/promises';
-import {transform} from 'esbuild';
+import {build} from 'esbuild';
+import {fileURLToPath} from 'node:url';
 import { createStaticThcrapPack, staticLanguagePackPath } from "../server/thcrap-static-pack.mjs";
 
 test("thcrap static pack", async () => {
@@ -57,16 +58,22 @@ console.log(JSON.stringify({ schema: pack.manifest.schema, files: pack.manifest.
 const th15Pack = createStaticThcrapPack({pack: {game: "th15", language: "lang_zh-hans", assets: []}, resources: [{targetPath: "/thcrap/th15/st01a.msg", bytes}]});
 assert.deepEqual(Buffer.from(unzipSync(th15Pack.archive)["thcrap/th15/st01a.msg"]), bytes);
 assert.equal(th15Pack.manifest.runtimeVersion, "independent");
-const th075Pack=createStaticThcrapPack({pack:{game:'th075',language:'lang_zh-hans',assets:[]},resources:[{targetPath:'/thcrap/th075/fonts/localized-glyphs.bin',bytes}]});
-assert.equal(th075Pack.manifest.game,'th075');assert.deepEqual(Buffer.from(unzipSync(th075Pack.archive)['thcrap/th075/fonts/localized-glyphs.bin']),bytes);
+const th075Pack=createStaticThcrapPack({pack:{game:'th075',language:'lang_zh-hans',assets:[]},resources:[{targetPath:'/thcrap/th075/localization/options.json',bytes}]});
+assert.equal(th075Pack.manifest.game,'th075');
+for(const game of ['th075','th06','th14'])assert.throws(()=>createStaticThcrapPack({pack:{game,language:'lang_en',assets:[]},resources:[{targetPath:`/thcrap/${game}/fonts/localized-glyphs.bin`,bytes}]}),/glyph banks are forbidden/);
 
 // Exercise the actual browser consumer instead of reconstructing its schema.
-const consumer=await transform(await readFile(new URL('../src/launcher/language-pack-validation.mts',import.meta.url),'utf8'),{loader:'ts',format:'esm'});
-const {validateStaticLanguagePackEntries}=await import('data:text/javascript;base64,'+Buffer.from(consumer.code).toString('base64'));
+const consumer=await build({entryPoints:[fileURLToPath(new URL('../src/launcher/language-pack-validation.mts',import.meta.url))],bundle:true,write:false,format:'esm',platform:'node'});
+const {validateStaticLanguagePackEntries}=await import('data:text/javascript;base64,'+Buffer.from(consumer.outputFiles[0].contents).toString('base64'));
 for(const built of [pack,th07Pack,th08Pack,th09Pack,th11Pack,th15Pack]) {
   const accepted=validateStaticLanguagePackEntries(unzipSync(built.archive),{game:built.manifest.game,language:built.manifest.language});
   assert.equal(accepted.files.length,built.manifest.files.length);
 }
+const legacyPath='/thcrap/th075/fonts/localized-glyphs.bin',legacyBytes=Buffer.from('GG75');
+assert.throws(()=>validateStaticLanguagePackEntries({
+ 'manifest.json':Buffer.from(JSON.stringify({schema:'eagler-touhou/thcrap-static-pack/1',game:'th075',language:'lang_en',runtimeVersion:'independent',files:[{path:legacyPath,bytes:legacyBytes.length}]})),
+ [legacyPath.slice(1)]:legacyBytes,
+},{game:'th075',language:'lang_en'}),/glyph banks are forbidden/);
 assert.throws(()=>createStaticThcrapPack({pack:{game:'th09',language:'lang_en',assets:[]},resources:[
   {path:'th09/pl00.msg',targetPath:'/thcrap/th09/pl00.msg',format:'touhou-message/1',bytes},
   {path:'th09/pl00.msg.jdiff',mountPath:'/thcrap/th09/pl00.msg',format:'touhou-message/1',bytes:new Uint8Array([9])},

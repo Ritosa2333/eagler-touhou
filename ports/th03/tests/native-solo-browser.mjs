@@ -60,21 +60,21 @@ try{
    await page.keyboard.press('KeyZ',{delay:150});await frame.waitForFunction(async()=>(await import('./managed-native-solo.mjs')).managedAPI.health().audio.musicPlaying,{timeout:15000});const musicTrack=await frame.evaluate(async()=>(await import('./managed-native-solo.mjs')).managedAPI.health().audio.music);assert(musicTrack);console.log('PASS selectable Akyu track',musicTrack);
   }
   if(focusQa){
-   await frame.evaluate(()=>{__eaglerPC98Options().th03RapidFire=false;const input=__eaglerPC98Input;let n=0;input.sample=()=>{n++;return n>300&&n%100<8?512:0;};});
+   await frame.evaluate(()=>{const input=__eaglerPC98Input;let n=0;input.sample=()=>{n++;return n>300&&n%100<8?512:0;};});
    await frame.waitForFunction(async()=>(await import('./managed-native-solo.mjs')).managedAPI.health().player?.x>=0,{timeout:60000});
-   await frame.evaluate(()=>{__eaglerPC98Input.sample=()=>64;__eaglerPC98Options().th03FocusEnabled=true;__eaglerPC98Options().focusHitboxEnabled=true;});
+   await frame.evaluate(()=>{__eaglerPC98Input.sample=()=>64;__eaglerPC98Options().focusHitboxEnabled=true;});
    await frame.waitForFunction(async()=>(await import('./managed-native-solo.mjs')).managedAPI.health().player?.focused,{timeout:10000});await new Promise(r=>setTimeout(r,200));
    const marked=await frame.evaluate(async()=>{const p=(await import('./managed-native-solo.mjs')).managedAPI.health().player;const ctx=document.querySelector('#canvas').getContext('2d');return {p,pixels:Array.from(ctx.getImageData(p.x-4,p.y-4,13,13).data)};});
    await canvas.screenshot({path:resolve(out,'native-focus-point.png')});
    await frame.evaluate(()=>__eaglerPC98Options().focusHitboxEnabled=false);await new Promise(r=>setTimeout(r,150));
    const hidden=await frame.evaluate(async()=>{const p=(await import('./managed-native-solo.mjs')).managedAPI.health().player;return Array.from(document.querySelector('#canvas').getContext('2d').getImageData(p.x-4,p.y-4,13,13).data);});
    assert.notDeepEqual(marked.pixels,hidden,'focus point switch removes marker');
-   await frame.evaluate(()=>{__eaglerPC98Options().alwaysHitbox=true;__eaglerPC98Options().th03FocusEnabled=false;});await new Promise(r=>setTimeout(r,150));
+   await frame.evaluate(()=>{__eaglerPC98Options().alwaysHitbox=true;__eaglerPC98Input.sample=()=>0;});await new Promise(r=>setTimeout(r,150));
    const always=await frame.evaluate(async()=>{const p=(await import('./managed-native-solo.mjs')).managedAPI.health().player;return {p,pixels:Array.from(document.querySelector('#canvas').getContext('2d').getImageData(p.x-4,p.y-4,13,13).data)};});
    assert.equal(always.p.focused,false);assert.notDeepEqual(always.pixels,hidden,'always point overrides focus switch');console.log('PASS native focus point switches and marker');
   }
   if(replayQa){
-   await frame.evaluate(()=>{__eaglerPC98Options().th03RapidFire=false;const input=__eaglerPC98Input;let n=0;input.sample=()=>{n++;return n>300&&n%100<8?512:0;};});
+   await frame.evaluate(()=>{const input=__eaglerPC98Input;let n=0;input.sample=()=>{n++;return n>300&&n%100<8?512:0;};});
    let recordedReady=false;for(let n=0;n<24;n++){await new Promise(r=>setTimeout(r,5000));const probe=await frame.evaluate(async()=>({state:(await import('./managed-native-solo.mjs')).managedAPI.health(),files:[...__eaglerPC98Files.memory.keys()]}));if(n%3===0)console.log('solo replay progress',probe);if(probe.files.some(k=>k.endsWith('.th03r'))){recordedReady=true;break;}}assert(recordedReady,'solo replay recorded');
    const recorded=await frame.evaluate(async()=>{const path=[...__eaglerPC98Files.memory.keys()].find(k=>k.endsWith('.th03r')),data=await(await import('./native-replay.mjs')).decodeReplay(__eaglerPC98Files.memory.get(path));return {path,mode:data.mode,frames:data.rows.length,native:data.native.length};});
    assert.equal(recorded.mode,'solo');assert(recorded.frames>1000&&recorded.native>0);

@@ -1,4 +1,5 @@
 import {th128Languages} from './th128-cloud-language';
+import {legacyPreloadGameData} from '../../src/contracts/legacy-preload.mts';
 import {loadGameVersion, descriptorGameVersion} from "../../package/game-version.mjs";
 import {loadRemoteMetadata} from '../../src/launcher/remote-metadata.mts';
 import {createLocalProductManifest, PRODUCT_IDS, PRODUCT_GAMES, gameIdForProduct,
@@ -15,6 +16,8 @@ import {loadOfflineLanguageIndex} from '../../src/launcher/offline-language-inde
 import type {SettingsContext} from '../models/game-settings';
 import {th128InstalledEditions} from '../../src/launcher/th128-managed-package.mts';
 import {th128RoomAvailable} from './runtime-entry-authority';
+import {storyLanguages} from '../../../common/contracts/th03/story-languages.mjs';
+const th03RoomLanguages = storyLanguages.map(({id, title}) => ({id, title, pack: null}));
 
 export interface MetadataSnapshot {
   phase: 'idle' | 'loading' | 'ready';
@@ -51,10 +54,10 @@ export function canInstallGameData({siteManifest, releaseCatalog}: Pick<Metadata
       (siteManifest.profile === 'web-development' || mode !== 'external' && !productRequiresImport(game)));
 }
 /** Older hosted runtimes may already carry the DATA through their own preload. */
-export function hasBundledGameData({siteManifest, releaseCatalog}: Pick<MetadataSnapshot, 'siteManifest' | 'releaseCatalog'>, game: GameId): boolean {
-  const hosted = siteManifest?.games[game];
-  return !!hosted && siteManifest?.shared.resourceMode === 'hosted' && !releaseCatalog?.games[game] &&
-    PRODUCT_GAMES[game].dataProvider === 'emscripten-preload' && !hosted.gameData.source && !productRequiresImport(game);
+export function hasBundledGameData({siteManifest,releaseCatalog}: Pick<MetadataSnapshot, 'siteManifest' | 'releaseCatalog'>, game: GameId): boolean {
+  const hosted=siteManifest?.games[game];
+  return !!hosted && siteManifest?.shared.resourceMode==='hosted' && !releaseCatalog?.games[game] &&
+    legacyPreloadGameData(game,hosted.gameData) && !hosted.gameData.source && !productRequiresImport(game);
 }
 export interface MetadataServiceOptions {
   /** Deployment document/root URL, not a selected client route. */
@@ -201,7 +204,10 @@ export function createMetadataService(options: MetadataServiceOptions) {
     return {
       productId, uiLocale: locale, hostFeatures: hostGame?.features,
       beautyInstalled: snapshot.beautyInstalled.has(gameId),
-      languages: packagedLanguages?.map(entry => ({...entry})) ?? buildLanguageCatalog({
+      languages: productId === 'th03mp' ? buildLanguageCatalog({
+        languageOptions: th03RoomLanguages,
+        translate: key => options.translate(locale, key), priority: languagePriority,
+      }) : packagedLanguages?.map(entry => ({...entry})) ?? buildLanguageCatalog({
         languageOptions: game?.languageOptions, legacyLanguages: hostGame?.languages,
         offlineEntries: loadOfflineLanguageIndex(options.storage, gameId), generation,
         translate: key => options.translate(locale, key), priority: languagePriority,

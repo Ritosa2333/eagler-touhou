@@ -1,4 +1,5 @@
 import { RUNTIME_MANIFEST_FILE, parseRuntimeGenerationPath } from "./runtime-generations.mjs";
+import {legacyPreloadPath} from './legacy-preload.mjs';
 import {
   HOST_PROTOCOL,
   isHostRuntimeFeatureId,
@@ -172,7 +173,7 @@ function sameLanguagePack(left: SiteLanguagePack, right: SiteLanguagePack): bool
     left.runtimeVersion === right.runtimeVersion && left.files === right.files;
 }
 
-function validLanguageCatalogs(value: UnknownRecord, localBaseline: readonly string[] | null): boolean {
+function validLanguageCatalogs(value: UnknownRecord, localBaseline: readonly string[] | null, gameId: string): boolean {
   const hasLanguages = value.languages != null;
   const hasOptions = value.languageOptions != null;
   // Development and old third-party schema-1 manifests may omit both fields.
@@ -189,6 +190,7 @@ function validLanguageCatalogs(value: UnknownRecord, localBaseline: readonly str
 
   const selectable = new Set<string>();
   let builtIn = 0;
+  let embedded = 0;
   for (const raw of value.languageOptions) {
     if (!isRecord(raw) || typeof raw.id !== "string" || !raw.id || selectable.has(raw.id)) return false;
     selectable.add(raw.id);
@@ -197,10 +199,15 @@ function validLanguageCatalogs(value: UnknownRecord, localBaseline: readonly str
       builtIn++;
       continue;
     }
+    if (gameId === "th03" && raw.pack === null && !packaged.has(raw.id) &&
+        ["lang_zh-hans", "lang_en", "lang_zh-hant"].includes(raw.id)) {
+      embedded++;
+      continue;
+    }
     const pack = packaged.get(raw.id);
     if (!pack || !validLanguagePack(raw.pack) || !sameLanguagePack(pack, raw.pack)) return false;
   }
-  return builtIn === baseline.size && selectable.size === packaged.size + baseline.size;
+  return builtIn === baseline.size && selectable.size === packaged.size + embedded + baseline.size;
 }
 
 function validOfflineCompatibility(item: UnknownRecord, resourceMode: ResourceMode, gameId: GameId, localBaseline: readonly string[] | null): boolean {
@@ -263,11 +270,11 @@ function validGameFields(gameId: string, value: unknown, resourceMode: ResourceM
       typeof packagePointer.descriptor === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]*\.package\.json$/i.test(packagePointer.descriptor));
   return typeof gameData.version === "string" && SHA256_VERSION.test(gameData.version) &&
     typeof gameData.layout === "string" && SHA256_VERSION.test(gameData.layout) &&
-    gameData.path === expectedDataPath &&
+    (gameData.path === expectedDataPath || legacyPreloadPath(gameId, gameData.path)) &&
     Number.isSafeInteger(gameData.bytes) && Number(gameData.bytes) > 0 &&
     typeof gameData.sha256 === "string" && SHA256.test(gameData.sha256) &&
     validExternalPackage && validHostRuntimeFeatures(value.features) && validOggManifest(music.ogg, gameId) &&
-    validLanguageCatalogs(value, localBaseline) &&
+    validLanguageCatalogs(value, localBaseline, gameId) &&
     validOfflineCompatibility(value, resourceMode, gameId, localBaseline);
 }
 

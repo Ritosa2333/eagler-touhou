@@ -10,6 +10,7 @@ import { DEVELOPMENT_CONTENT } from "./development-content.mjs";
 import { fileSetIdentity } from "./release-manifest.mjs";
 import { extractGameDataLayout } from "./runtime-data-layout.mjs";
 import { PRODUCT_CONTENT } from "./content-definition.mjs";
+import { th03StoryLanguageOptions } from "./pc98-static-publication.mjs";
 
 const project = resolve(fileURLToPath(new URL("..", import.meta.url)));
 
@@ -21,7 +22,7 @@ async function fileIdentity(path) {
 async function dataIdentity(game, declaration, sourceRoot) {
   if (declaration.identity) return { ...declaration.identity };
   const identity = await fileIdentity(resolve(sourceRoot, declaration.source));
-  if (PRODUCT_GAMES[game].dataProvider === "retail-memory") {
+  if (PRODUCT_GAMES[game].dataProvider !== "emscripten-preload") {
     if (!declaration.layout || declaration.layout !== PRODUCT_CONTENT[game]?.dataLayout) throw new Error(`${game}: invalid declared DATA layout`);
     return { ...identity, layout: declaration.layout };
   }
@@ -74,7 +75,10 @@ export async function createDevelopmentSiteManifestFromContent(content, { netpla
       features: { thprac: product.features.thprac },
       music,
     };
-    if(declaration.languagePackDirectory){
+    if(game==='th03' && declaration.data.source && !declaration.data.identity) {
+      games[game].languages=[];
+      games[game].languageOptions=th03StoryLanguageOptions(await readFile(resolve(sourceRoot,declaration.data.source)),{localPreview:true});
+    } else if(declaration.languagePackDirectory){
       const directory=resolve(sourceRoot,declaration.languagePackDirectory),catalog=JSON.parse(await readFile(resolve(directory,'catalog.json'),'utf8'));
       if(catalog.schema!=='eagler-touhou/thcrap-static-catalog/1'||catalog.game!==game||!Array.isArray(catalog.languages))throw Error(`${game}: invalid development language catalog`);
       const languages=catalog.languages.map(entry=>({...entry,pack:{...entry.pack,url:declaration.languagePackDirectory.replace(/\/$/,'')+'/'+entry.pack.url}}));

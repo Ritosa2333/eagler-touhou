@@ -43,7 +43,7 @@ bool PerfectHud::spellResult(int notice,int bonus,std::string& error){
     error.clear();if(!booted_||executing_||!failure_.empty()||notice<7||notice>9||bonus<0
         ||!scene_.registry.bank(11)){error="original spell result requires native notice and owning front/ascii banks";return false;}
     Guard guard(executing_);
-    resultTimes_=false;resultSeconds_.reset();
+    resultTimes_=false;resultCentiseconds_.reset();
     for(unsigned key=10;key<=21;++key)scene_.remove(key);scene_.collect();
     if(!scene_.bind(10,10,5,170+notice-7,anm::Membership::Primary,0,0,{},false,nullptr,0,0,23))return fail("original victory banner bind failed",error);
     if(notice!=9){
@@ -63,9 +63,14 @@ bool PerfectHud::spellResult(int notice,int bonus,std::string& error){
     if(!scene_.bind(21,10,5,80,anm::Membership::Primary,0,0,{},false,nullptr,0,0,23))return fail("original victory time label bind failed",error);
     return checked(error);
 }
-bool PerfectHud::spellTimes(unsigned frames,std::optional<double> seconds,std::string& error){
-    error.clear();if(!scene_.find(21)||frames>0x7fffffffu||(seconds&&(!std::isfinite(*seconds)||*seconds<0||*seconds>1000000000))){error="original spell result time context is invalid";return false;}
-    resultTicks_=frames;resultSeconds_=seconds;resultTimes_=true;return true;
+bool PerfectHud::spellTimes(unsigned frames,std::optional<unsigned> centiseconds,std::string& error){
+    error.clear();if(!scene_.find(21)||frames>0x7fffffffu||(centiseconds&&*centiseconds>99999)){error="original spell result time context is invalid";return false;}
+    resultTicks_=frames;resultCentiseconds_=centiseconds;resultTimes_=true;return true;
+}
+void PerfectHud::retireSpellTimes(){
+    scene_.remove(21);
+    resultTimes_=false;
+    resultCentiseconds_.reset();
 }
 bool PerfectHud::boot(int value,std::string& error){
     error.clear();if(!loaded_||booted_||executing_||value<0||value>30000||!failure_.empty())return fail("invalid fresh front HUD startup",error);
@@ -156,7 +161,7 @@ std::vector<Snapshot> PerfectHud::snapshots() const {
                 append(integer,318,y,1,color);append(decimal,368,y+6,.6000000238418579f,color);
             };
             if(alpha){line(resultTicks_/60,(resultTicks_%60)*100/60,240,0xffffffu);
-                if(resultSeconds_){const double seconds=*resultSeconds_;line(unsigned(std::min(seconds,999.)),unsigned(std::floor((seconds-std::floor(seconds))*100)),256,0x808080u);}
+                if(resultCentiseconds_)line(*resultCentiseconds_/100,*resultCentiseconds_%100,256,0x808080u);
             }
         }
     }

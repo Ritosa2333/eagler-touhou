@@ -114,7 +114,8 @@ export function packageResourceIds(generation: InstalledPackageGeneration): stri
     .flatMap(id => componentFileIds(descriptor, id));
   return [...new Set([...descriptor.base.files, ...resourceIds])].filter(id => {
     const declaration = descriptor.files[id];
-    return !!declaration && !runtimeOwned.has(id) && id !== descriptor.runtimeRequirement?.dataFile &&
+    return !!declaration && !runtimeOwned.has(id) &&
+      (id !== descriptor.runtimeRequirement?.dataFile || PRODUCT_GAMES[generation.game].dataProvider === 'original-files') &&
       !!generation.files[id]?.objectId && !/\.(?:html|m?js|wasm)$/i.test(declaration.source || '');
   });
 }
@@ -134,22 +135,36 @@ export function remoteRuntimeResources(generation: InstalledPackageGeneration | 
     return {url: new URL(declaration.source, descriptorUrl).href, path: declaration.target, size: Number(declaration.bytes) || 0};
   });
 }
-export function sharedResources({game, generation, host, language, thprac, baseUrl, translate: t}: {
+export async function sharedResources({game, generation, host, language, thprac, baseUrl, translate: t, acquisition, signal}: {
   game: GameId; generation: InstalledPackageGeneration | null; host: SiteManifest | null;
   language: string; thprac: boolean; baseUrl: string; translate: Translate;
+  acquisition?: Pick<PackageAcquisition, 'getPublication' | 'fetchImpl'>; signal?: AbortSignal;
 }) {
   const product = PRODUCT_GAMES[game];
   if ('requiredShared' in product && product.requiredShared.length === 0) return [];
   const targets = new Set(generation?.descriptor.base.files.filter(id => !!generation.files[id]?.objectId).map(id => generation.descriptor.files[id]?.target) ?? []);
   const result: {url: string; path: string}[] = [];
+  const sources = new Map<string, string>();
+  if (!generation && host?.shared.resourceMode === 'external' && acquisition) {
+    const publication = await acquisition.getPublication('original', signal);
+    const published = await fetchPublishedPackage(game, {...publication, fetchImpl: acquisition.fetchImpl, signal});
+    checkPreparationAbort(signal);
+    if (published) for (const id of published.descriptor.base.files) {
+      const file = published.descriptor.files[id];
+      if (file.target === '/msgothic.ttc' || file.target === '/unifont.otf') {
+        sources.set(file.target, new URL(file.source, published.descriptorUrl).href);
+      }
+    }
+  }
   function add(path: string, source: unknown) {
+    source = sources.get(path) ?? source;
     if (typeof source !== 'string' || !source) throw new GameDataAcquisitionError(generation
       ? t('package.missingRequiredResource', {resource: path.slice(1)}) : t('runtime.sharedFontManifestInvalid'));
     result.push({url: new URL(source, baseUrl).href, path});
   }
   if ((!('requiredShared' in product) ? language === 'ja' : product.requiredShared.some(path => path === '/msgothic.ttc')) && !targets.has('/msgothic.ttc')) add('/msgothic.ttc', host?.shared.vanillaFont);
   // TH14 opens both faces for glyph fallback, including the Japanese baseline.
-  if ((game === 'th14' || language !== 'ja' || thprac) && !targets.has('/unifont.otf')) add('/unifont.otf', host?.shared.unicodeFont);
+  if ((('requiredShared' in product && product.requiredShared.some(path => path === '/unifont.otf')) || game === 'th14' || language !== 'ja' || thprac) && !targets.has('/unifont.otf')) add('/unifont.otf', host?.shared.unicodeFont);
   return result;
 }
 export function remoteMusicResources(game: GameId, music: MusicMode, host: SiteManifest | null, baseUrl: string, t: Translate, productId: ProductId) {

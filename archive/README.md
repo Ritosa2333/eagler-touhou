@@ -12,3 +12,5 @@
 - [TH15 多人：共享碎片与 Boss 入场输入 | 2026-10-27](th15-boss-transfer-20261027/README.md)
 
 - [1P、2P 与跨网建连 | 2026-12-02](netplay-seats-20261202/README.md)
+
+- [th075 联机资源准备验收 | 2026-12-04](th075-resource-preparation-20261204/README.md)

@@ -63,6 +63,7 @@ const hostRuntimeRoots = [
   "lib/browser-module-graph.mjs",
   "lib/build-profile.mjs",
   "lib/content-definition.mjs",
+  "lib/original-resource-update.mjs",
   "lib/frontend-manifest.mjs",
   "lib/host-config.mjs",
   "lib/client-services-build.mjs",
@@ -115,9 +116,12 @@ const hostRuntimeRoots = [
   "assets/contracts/site-manifest.mjs",
   "assets/contracts/compat/host-manifest.mjs",
   "assets/contracts/product-catalog.mjs",
+  "assets/contracts/th075-content.mjs",
   "assets/contracts/release-catalog.mjs",
   "assets/contracts/resource-mode.mjs",
   "assets/contracts/runtime-protocol.mjs",
+  "assets/contracts/runtime-fonts.mjs",
+  "assets/contracts/th03-story-languages.mjs",
 ];
 
 const hostRuntimeModules = await localModuleClosure({

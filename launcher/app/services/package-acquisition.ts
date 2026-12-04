@@ -11,6 +11,8 @@ import {fetchPackageFile, installPackageFromAcquisition, installParsedPackageZip
 import {parsePackageZip} from '../../package/package-zip.mjs';
 import {readCurrentPackageGeneration, readPackageObject, packageObjectMatches, reuseVerifiedPackageObjects} from '../../package/package-store.mjs';
 import {adaptLegacyGamePackToPackage} from '../../compat/legacy-package-adapter.mjs';
+import {isLegacyPreloadPackage, readPreloadOriginalFiles, splitPreloadPackage} from '../../compat/preload-original-files.mjs';
+import {legacyPreloadPath} from '../../src/contracts/legacy-preload.mts';
 import {parseStoredGameDataPack} from '../../compat/legacy-game-pack.mjs';
 import {HOST_PROTOCOL, PRODUCT_GAMES, gameIdForProduct, isMultiplayerProductId, productEnabledForBuild,
   productRequiresImport, type GameId, type ProductId} from '../../src/contracts/product-catalog.mts';
@@ -18,10 +20,12 @@ import type {SiteManifest, SiteGameData} from '../../src/contracts/site-manifest
 import {RELEASE_CATALOG_FILE, type ReleaseCatalog} from '../../src/contracts/release-catalog.mts';
 import type {CurrentPackageGeneration, InstalledPackageGeneration, PackageDescriptor, InstalledPackageResult} from '../../src/contracts/package-read-models.mts';
 import type {MusicMode} from '../../src/launcher/game-preferences.mts';
+import {createMultiplayerPreferenceStore, type MultiplayerPreferenceStorage, type MultiplayerResourceMode} from '../../src/launcher/multiplayer-preferences.mts';
+import {resourcePreparationModes} from './resource-preparation';
 import {th128MountedLanguage} from '../../src/launcher/th128-managed-package.mts';
 import type {TransferPresentation} from '../../src/launcher/app-types.mts';
 import {createRawDataImportPackageDescriptor, rawDataImportHashMatches, rawDataImportMatchesFileName, rawDataImportSizeMatches} from '../../src/launcher/raw-data-import.mts';
-import {replaceTh128RetailLanguage, retailRequiredFiles, retailFontTargets} from '../../src/launcher/retail-package.mjs';
+import {replaceTh128RetailLanguage, retailRequiredFiles, retailFontTargets, retailSupplementalTargets} from '../../src/launcher/retail-package.mjs';
 import type {RetailInput} from './retail-package';
 import {sha256Hex} from '../../src/launcher/sha256.mts';
 import type {Translate} from '../i18n';
@@ -121,7 +125,8 @@ function requiredShared(game: GameId) {const product = PRODUCT_GAMES[game]; retu
  * installer remain sole mutation owners; this adapter does not invent a store,
  * a descriptor policy, or permission for an imported executable Runtime. */
 export function createPackageAcquisition({metadata, baseUrl, translate: t, fetchImpl = globalThis.fetch,
-  network, dependencies, getGameLanguage = () => 'ja', getGameVersion = () => "original", indexedDBAvailable = () => !!globalThis.indexedDB?.open, requestPersistence, onOriginalMusicFailure, testBuild = new URL(baseUrl).searchParams.has('test')}: {
+  network, dependencies, storage, getGameLanguage = () => 'ja', getGameVersion = () => "original", indexedDBAvailable = () => !!globalThis.indexedDB?.open, requestPersistence, onOriginalMusicFailure, testBuild = new URL(baseUrl).searchParams.has('test')}: {
+  storage?: MultiplayerPreferenceStorage | null;
   getGameLanguage?: (game: GameId) => string;
   getGameVersion?: (game: GameId) => GameVersion;
   metadata: PreparationMetadata;
@@ -136,6 +141,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
   onOriginalMusicFailure?(game: GameId, reason: string): void;
   testBuild?: boolean;
 }) {
+  const resourcePreferences = createMultiplayerPreferenceStore({storage});
   const deps: PackageAcquisitionDependencies = {readCurrent: readCurrentPackageGeneration, installPublished: installPublishedPackage,
     repairInstalled: repairInstalledPackage,
     installAcquired: installPackageFromAcquisition, installZip: installParsedPackageZip, parseZip: parsePackageZip,
@@ -229,10 +235,46 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
   }
   const installRequestedPackage = installPublished;
 
+  async function migratePreload(generation:InstalledPackageGeneration, request:AcquisitionRequest, source:'local'|'remote'='remote') {
+    if (!isLegacyPreloadPackage(generation)) return generation;
+    const read = async (id:string):Promise<Blob> => {
+      checkPreparationAbort(request.signal);
+      const declaration=generation.descriptor.files[id], objectId=generation.files[id]?.objectId;
+      const stored=objectId?await readPackageObject(objectId):null;
+      if (!declaration || !stored || !await packageObjectMatches(stored,declaration.bytes??null,declaration.sha256??null))
+        throw Error('Legacy game resource is missing or damaged: '+id);
+      return stored.blob??new Blob([stored.data!]);
+    };
+    const converted=await splitPreloadPackage(generation,{read,signal:request.signal});
+    if (!converted) return generation;
+    progress(request,'package.installingResources');
+    try {
+      const result=await deps.installAcquired({descriptor:converted.descriptor,source,reuseCurrent:true,expectedGenerationId:generation.id,
+        desiredFileIds:[...new Set([...Object.keys(generation.files).filter(id=>converted.descriptor.files[id]),...converted.payloads.keys()])],
+        signal:request.signal,acquire:async id=>converted.payloads.get(id)??read(id)});
+      await installedChanged(generation.game);
+      return result.generation;
+    } catch (error) {
+      checkPreparationAbort(request.signal);
+      const current = await deps.readCurrent(generation.game, {gameVersion: descriptorGameVersion(generation.descriptor)});
+      checkPreparationAbort(request.signal);
+      if (current.generation?.id !== generation.id) {
+        if (current.generation) return current.generation;
+        throw error;
+      }
+      request.onWarning?.(preparationErrorText(error));
+      // Failed writes leave the old generation current. Runtime can read it
+      // through the same legacy decoder without persisting another copy.
+      return generation;
+    }
+  }
+
   async function acquire(request: AcquisitionRequest): Promise<PackageAcquisitionResult> {
-    const installPublished: typeof installRequestedPackage = (game, options) =>
-      installRequestedPackage(game, game === 'th128' && options.preferredLanguage == null
+    const installPublished: typeof installRequestedPackage = async (game, options) => {
+      const result=await installRequestedPackage(game, game === 'th128' && options.preferredLanguage == null
         ? {...options, preferredLanguage: request.language} : options);
+      return {...result,generation:await migratePreload(result.generation,request)};
+    };
     checkPreparationAbort(request.signal);
     const game = gameIdForProduct(request.productId);
     const gameVersion = request.gameVersion ?? getGameVersion(game);
@@ -244,7 +286,10 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
       // Keep both committed installations. Cached beauty launches are offline
       // and never consult or install an original publication.
       const local = await deps.readCurrent(game, {gameVersion}); checkPreparationAbort(request.signal);
-      if (local.generation) return installedResult(await repair(local, request), request);
+      if (local.generation) {
+        const generation = await migratePreload(local.generation, request, local.installation?.source === 'local' ? 'local' : 'remote');
+        return installedResult(await repair({...local, generation}, request), request);
+      }
       if (originalResourcesRequireImport(metadataSnapshot.siteManifest, game)) throw new GameDataAcquisitionError(t('package.importServerNoFiles'));
       try {
         request.onAcquisitionActivity?.(true);
@@ -265,6 +310,9 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
     // exactly as main does. Ordinary installed launches never await metadata.
     if (metadataSnapshot.siteManifest?.profile === 'web-development' && !originalResourcesRequireImport(metadataSnapshot.siteManifest, game)) await installDevelopment(game, metadataSnapshot.siteManifest, request);
     let installed = await deps.readCurrent(game, {gameVersion: request.gameVersion ?? "original"}); checkPreparationAbort(request.signal);
+    if (installed.generation && isLegacyPreloadPackage(installed.generation)) {
+      installed={...installed,generation:await migratePreload(installed.generation,request,installed.installation?.source==='local'?'local':'remote')};
+    }
     if (installed.generation) {
       const cloudLanguages = metadataSnapshot.siteManifest?.games.th128?.th128LanguagePacks;
       const current = installed.generation;
@@ -320,7 +368,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
         }
         const hostedLayout = metadataSnapshot.siteManifest?.games[game]?.gameData?.layout;
         const installedLayout = generation.descriptor.runtimeRequirement?.dataLayout;
-        const incompatible = !!hostedLayout && !!installedLayout && hostedLayout !== installedLayout;
+        const incompatible = !isLegacyPreloadPackage(generation) && !!hostedLayout && !!installedLayout && hostedLayout !== installedLayout;
         const published = originalResourcesRequireImport(metadataSnapshot.siteManifest, game)
           ? undefined : metadataSnapshot.releaseCatalog?.games[game];
         if (legacyTh03 || incompatible || pc98Update || (missingDisk && published && published.revision !== generation.descriptor.revision)) {
@@ -339,7 +387,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
       } else {
       const requiredLayout = metadata.getSnapshot().siteManifest?.games[game]?.gameData.layout;
       const installedLayout = installed.generation!.descriptor.runtimeRequirement?.dataLayout;
-      if (requiredLayout && installedLayout && requiredLayout !== installedLayout) {
+      if (!isLegacyPreloadPackage(installed.generation) && requiredLayout && installedLayout && requiredLayout !== installedLayout) {
         request.onAcquisitionActivity?.(true);
         try {
           progress(request, 'package.installingResources');
@@ -524,8 +572,30 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
     const deferFonts = game === 'th128' && host?.shared.resourceMode === 'import';
     const fontTargets = deferFonts ? [] : fontPolicy.fontTargets;
     const optionalFontTargets = deferFonts ? fontPolicy.fontTargets : fontPolicy.optionalFontTargets;
-    async function loadFont(target: string) {
+    async function loadResource(target: string) {
       checkPreparationAbort(signal);
+      if (retailSupplementalTargets(game).includes(target)) {
+        try {
+          const current=(await readCurrent(game)).generation;
+          const id=current && Object.keys(current.files).find(id=>current.descriptor.files[id]?.target===target);
+          const objectId=id?current?.files[id]?.objectId:undefined;
+          const stored=objectId?await readPackageObject(objectId):null;
+          if (stored && await packageObjectMatches(stored,current!.descriptor.files[id!].bytes??null,current!.descriptor.files[id!].sha256??null))
+            return stored.blob??new Blob([stored.data!]);
+          if (host?.shared.resourceMode==='import') return null;
+          const publication=await getPublication(getGameVersion(game),signal);
+          if (!publication.catalog?.games[game]) return null;
+          const published=await fetchPublishedPackage(game,{...publication,signal,fetchImpl:getPackageFetch(game)});
+          const declaration=published && Object.values(published.descriptor.files).find(file=>file.target===target);
+          if (!published || !declaration?.sha256 || !declaration.bytes || declaration.bytes>2*1024*1024) return null;
+          const data=await fetchPackageFile(declaration,published.descriptorUrl,{fetchImpl:getPackageFetch(game),signal});
+          if (!data) return null;
+          const blob=data instanceof Blob?data:new Blob([data]);
+          if (blob.size!==declaration.bytes || await sha256Hex(new Uint8Array(await blob.arrayBuffer()))!==declaration.sha256)
+            throw Error('Damaged supplemental resource: '+target);
+          return blob;
+        } catch (error) {checkPreparationAbort(signal);return null;}
+      }
       const cached=await readSharedFont(target,signal,game);if(cached)return cached;
       try {
         return await fetchSharedFont(game,target,signal);
@@ -553,7 +623,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
           inputs = [new File([archive], required[0]), ...inputs];
       }
     }
-    return convertRetailPackage({game, expected, inputs, archivePassword, fontTargets, optionalFontTargets, loadFont, signal,
+    return convertRetailPackage({game, expected, inputs, archivePassword, fontTargets, optionalFontTargets, loadResource, signal,
       languageAtLaunch: game === 'th128' && !!host?.games.th128?.th128LanguagePacks,
       loadTh128Language: hash => loadTh128Language(hash, getGameLanguage(game) || 'ja', signal),
       onPackage,
@@ -685,6 +755,12 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
       try {void requestPersistence?.().catch(() => {});} catch {}
       return result.generation;
     }
+    if ((game==='th06'||game==='th07') && file.name?.toLowerCase()===game+'.data') {
+      const originals=await readPreloadOriginalFiles(game,file);
+      const converted=await convertOriginal(game,[...originals].map(([path,blob])=>new File([blob],path.slice(1))),undefined,signal,onProgress);
+      return done(await deps.installAcquired({descriptor:{...converted.descriptor,gameVersion:version},source:'local',reuseCurrent:false,
+        desiredFileIds:[...converted.payloads.keys()],signal,acquire:async id=>converted.payloads.get(id)??null}));
+    }
     if (typeof file.name === 'string' && rawDataImportMatchesFileName(game, file.name)) {
       const data = expectedData(), label = game;
       if (!rawDataImportSizeMatches(data, file.size)) throw new Error(t('package.rawDataSizeMismatch', {game: label, actual: file.size, expected: data.bytes}));
@@ -713,7 +789,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
     } catch (error) {if (!/Package ZIP is missing package\.json/.test(preparationErrorText(error))) throw error;}
     const data = expectedData(), legacy = await deps.parseLegacy(file); checkPreparationAbort(signal);
     if (legacy.manifest.game !== game) throw new Error(t('package.legacyWrongGame', {actual: legacy.manifest.game, expected: game}));
-    if (legacy.manifest.data.path !== data.path) throw new Error(t('package.dataPathMismatch'));
+    if (legacy.manifest.data.path !== data.path && !legacyPreloadPath(game,legacy.manifest.data.path)) throw new Error(t('package.dataPathMismatch'));
     if ((productRequiresImport(game) || host?.shared.resourceMode === 'import') && !legacy.offline) throw new Error(t('package.serverNoContent'));
     if (legacy.offline) {
       const missing = requiredShared(game).find(target => !legacy.offline!.shared.some(item => item.target === target));
@@ -743,7 +819,9 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
   async function installedResult(installed: CurrentPackageGeneration, request: AcquisitionRequest): Promise<PackageAcquisitionResult> {
     if (!installed.generation) throw new Error('Installed package is unavailable');
     const game = gameIdForProduct(request.productId);
-    if (originalResourcesRequireImport(metadata.getSnapshot().siteManifest, game)) return {kind:'managed',generation:installed.generation,deferredUpdate:null};
+    if (originalResourcesRequireImport(metadata.getSnapshot().siteManifest, game) ||
+        isMultiplayerProductId(request.productId) && installed.installation?.source === 'local')
+      return {kind:'managed',generation:installed.generation,deferredUpdate:null};
     if (!request.updateBeforePrepare) return {kind: 'managed', generation: installed.generation, deferredUpdate: installed};
     if (!metadata.getSnapshot().releaseCatalog) {try {await metadata.initialize();} catch {}}
     checkPreparationAbort(request.signal);
@@ -793,7 +871,13 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
       .finally(() => {if (background.get(game) === task) background.delete(game);});
     background.set(game, task); return task;
   }
-  return Object.freeze({acquire, importPackage, importFiles, originalFileNames, readSharedFont,reuseSharedFonts,getOriginalMusicTask: (game: GameId) => originalMusic.get(game)?.task,
+  return Object.freeze({acquire, importPackage, importFiles, originalFileNames, readSharedFont,reuseSharedFonts,
+    getResourceMode: resourcePreferences.resourceMode,
+    setResourceMode(product: ProductId, mode: MultiplayerResourceMode) {
+      if (!resourcePreparationModes(product, metadata.getSnapshot().siteManifest).includes(mode)) throw Error('Unsupported resource preparation mode');
+      resourcePreferences.persistResourceMode(product, mode);
+    },
+    getOriginalMusicTask: (game: GameId) => originalMusic.get(game)?.task,
     async stopOriginalMusic(game:GameId) {
       const owner=originalMusic.get(game);if (!owner) return;
       owner.controller.abort();await owner.task.done.catch(()=>{});

@@ -96,7 +96,7 @@ before(async () => {
           : importer.endsWith('/BookGameStatistics.tsx') ? 'book-statistics-release-features' : undefined;
         return path ? {path, namespace:'session-edge'} : undefined;
       });
-      ctx.onResolve({filter: /account-client$/}, args => /\/(account-session\.ts|cloud-saves\.ts|browser-session\.ts|Th09ReplayArchive\.tsx|DuelReplayGroup\.tsx)$/.test(args.importer.replaceAll('\\', '/')) ? {path:'captured-account-client',namespace:'session-edge'} : undefined);
+      ctx.onResolve({filter: /account-client$/}, args => /\/(account-session\.ts|cloud-saves\.ts|browser-session\.ts|CompetitionReplayArchive\.tsx|DuelReplayGroup\.tsx)$/.test(args.importer.replaceAll('\\', '/')) ? {path:'captured-account-client',namespace:'session-edge'} : undefined);
       ctx.onResolve({filter: /services\/cloud-save-sync$/}, args => args.importer.replaceAll('\\', '/').endsWith('/app/session/browser-session.ts') ? {path:'captured-cloud-save-sync',namespace:'session-edge'} : undefined);
       ctx.onResolve({filter: /session\/browser-session$/}, args => args.importer.replaceAll('\\', '/').endsWith('/app/BrowserLauncher.tsx') ? {path: 'captured-browser-session', namespace: 'session-edge'} : undefined);
       ctx.onResolve({filter: /package-store\.mjs$/}, args => args.importer.replaceAll('\\', '/').endsWith('/app/services/package-acquisition.ts') ? {path: 'gated-package-read', namespace: 'session-edge'} : undefined);
@@ -1093,7 +1093,7 @@ test('actual BrowserLauncher: cold save export owns file-only preparation and re
 const storageImportCases = [
   {kind: 'save', game: 'th06', name: 'import.dat', path: 'score.dat', accept: '.dat'},
   {kind: 'hint', game: 'th10', name: 'import.txt', path: 'hint/hint_user.txt', accept: '.txt'},
-  {kind: 'replay', game: 'th06', name: 'th6_01.rpy', path: 'replay/th6_01.rpy', accept: '.zip,.rpy,.rpyx,.th01r,.th02r,.th03r,.th04r,.rep'},
+  {kind: 'replay', game: 'th06', name: 'th6_01.rpy', path: 'replay/th6_01.rpy', accept: '.zip,.rpy,.rpyx,.th01r,.th02r,.th03r,.th04r,.trpy,.rep'},
 ];
 async function runningStorageImport({kind, game}) {
   const f = await mountBrowser({initial: `/?game=${game}&keep=a%20b&lang=en`, host: subsetHost([game], {multiplayer: false}), seedPackages: game === 'th10' ? [game] : [], seedStorage(storage) {
@@ -1395,7 +1395,7 @@ test('actual BrowserLauncher: queued import captured before held fullscreen cann
     await click('#transferCancel');
     await until(() => session.gameData.getSnapshot().attempt?.manual === true && !playerOpen(), 'cancelled newer Start owns manual-import recovery');
     const recovery = session.gameData.getSnapshot(), transfer = session.transfer.getSnapshot(), previous = currentUrl();
-    assert.equal(recovery.importOpen, true); assert.equal(node('#gameDataImportWindow').hidden, false);
+    assert.equal(recovery.importOpen, true); assert.equal(!env.document.querySelector('.game-install-dialog'), false);
     f.autoReady = false; await React.act(async () => {secondRead();});
     await until(() => session.getRuntime().getSnapshot().phase === 'loading', 'second import still acquires its own file Runtime');
     assert.deepEqual(session.gameData.getSnapshot(), recovery, 'old onRuntimePlan cannot replace newer recovery with a direct-download attempt');
@@ -1403,7 +1403,7 @@ test('actual BrowserLauncher: queued import captured before held fullscreen cann
     assert.equal(commands().filter(command => command === 'write').length, 2, 'both original queued imports retain their successful native writes');
     assert.deepEqual(session.gameData.getSnapshot(), recovery, 'old native ready cannot clear the newer recovery window');
     assert.deepEqual(session.transfer.getSnapshot(), transfer, 'old work cannot reclaim cancellation or transfer presentation after launch flags clear');
-    assert.equal(node('#gameDataImportWindow').hidden, false); assert.equal(node('#transferCancel').hidden, !transfer.cancelVisible);
+    assert.equal(!env.document.querySelector('.game-install-dialog'), false); assert.equal(node('#transferCancel').hidden, !transfer.cancelVisible);
     assert.equal(currentUrl(), previous); assert.equal(playerOpen(), false); assert.equal(session.getRuntime().getSnapshot().epoch, null);
   } finally {firstRead(); secondRead(); fullscreen(); api.setPackageReadGate(null); edge.releaseAll();
     if (f.native && session.getRuntime().getSnapshot().phase === 'loading') f.native.emit('ready');
@@ -1506,10 +1506,12 @@ test('actual BrowserLauncher: downloads and add-ons lists local visual packs and
 });
 
 async function selectImport(file) {
-  await click('#transferImport');
-  const input = node('#fileInput'); assert.match(input.accept, /\.zip/); assert.match(input.accept, /\.dat/);
+  await until(() => env.document.querySelector('.game-install-dialog input[type=file]'), 'shared installer is open');
+  await click('.game-install-dialog [data-install-action=import]');
+  const input = node('.game-install-dialog input[type=file]'); assert.match(input.accept, /\.zip/); assert.match(input.accept, /\.dat/);
   Object.defineProperty(input, 'files', {configurable: true, value: [file]});
-  await React.act(async () => {input.dispatchEvent(new env.window.Event('change', {bubbles: true}));}); await tick();
+  await React.act(async () => {input.dispatchEvent(new env.window.Event('change', {bubbles: true}));});
+  await until(() => !env.document.querySelector('.game-install-dialog') || !env.document.querySelector('.game-install-dialog [data-install-action=import]')?.disabled, 'shared import settles');
 }
 
 test('actual BrowserLauncher: a published package is acquired before an explicit Start', async () => {
@@ -1534,24 +1536,24 @@ test('actual BrowserLauncher: a published package is acquired before an explicit
   assert.equal(playerOpen(), false, 'acquiring resources does not open the player');
   await start();
   await until(() => commands().includes('launch'), 'published data launches without a manual import');
-  assert.equal(node('#gameDataImportWindow').hidden, true);
+  assert.equal(!env.document.querySelector('.game-install-dialog'), true);
   assert.ok(f.fetches.some(({url}) => url.endsWith('/hsob.package.json')));
   assert.deepEqual(f.dataReads, [[1, 2, 3]]);
 });
 
-test('actual download shortcut: slow transfers use the Host link, threshold recovery clears it and new games stack', async () => {
+test('actual download shortcut: slow transfers reopen installation, threshold recovery clears it and new games stack', async () => {
   await mountBrowser();
   let run;
   const downloads = api.createGameDownloads({download(_job, options) {run = options; return new Promise(() => {});}, onFailure:assert.fail});
-  const fallback = {url:'https://example.com/game-packs', hint:'demo'};
-  const router = createMemoryRouter([{path:'/', element:React.createElement(api.GameInstallShortcut, {downloads, assetUrl:path => path, fallback})}], {initialEntries:['/']});
+  const requested=[];
+  const router = createMemoryRouter([{path:'/', element:React.createElement(api.GameInstallShortcut, {downloads, assetUrl:path => path, onImport:job=>requested.push(job)})}], {initialEntries:['/']});
   try {
     await React.act(async () => {mounted.root.render(React.createElement(RouterProvider, {router})); downloads.enqueue({game:'th07', version:'original'});});
     assert.equal(env.document.querySelector('.game-install-slow'), null, 'unknown speed does not claim a slow transfer');
     const speed = async bytes => React.act(async () => run.onNetwork({active:[{kind:'game',phase:'receiving',loaded:bytes,total:1000000,startedAt:0,updatedAt:1000}]}));
     await speed(499 * 1024);
-    assert.equal(node('.game-install-slow a').href, fallback.url);
-    assert.equal(node('.game-install-slow a').target, '_blank');
+    await click('.game-install-slow button');
+    assert.equal(requested[0].game,'th07');
     await speed(500 * 1024);
     assert.equal(env.document.querySelector('.game-install-slow'), null, 'the exact threshold is not slow');
     await speed(501 * 1024);
@@ -1571,8 +1573,8 @@ test('actual BrowserLauncher: the th08 manual import window opens the multi-file
   host.shared.testBuild = false;
   await mountBrowser({initial:'/?game=th08', host});
   await React.act(async () => api.getTestSession().gameData.openManual());
-  await click('#transferImport');
-  const input = node('#fileInput');
+  await click('.game-install-dialog [data-install-action=import]');
+  const input = node('.game-install-dialog input[type=file]');
   assert.equal(input.multiple, true, 'the production entry enables native multi-selection');
   assert.match(input.accept, /\.dat/);
   assert.match(input.accept, /\.ttc/);
@@ -1590,17 +1592,17 @@ test('actual BrowserLauncher: iPhone game import opens without a stale file filt
   });
   Object.defineProperty(nav, 'userAgent', {configurable: true, value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)'});
   await mountBrowser({initial:'/?game=th08', host:developmentAcquisitionHost(['th08']), touchDevice:true});
-  const input = node('#fileInput');
-  input.accept = '.rpy';
+  node('#fileInput').accept = '.rpy';
   await React.act(async () => api.getTestSession().gameData.openManual());
+  const input = node('.game-install-dialog input[type=file]');
   for (let attempt = 0; attempt < 2; attempt++) {
-    await click('#transferImport');
+    await click('.game-install-dialog [data-install-action=import]');
     assert.equal(input.hasAttribute('accept'), false);
     assert.equal(input.multiple, true);
     await React.act(async () => {input.dispatchEvent(new env.window.Event('cancel'));});
-    assert.equal(node('#gameDataImportWindow').hidden, false);
+    assert.equal(!env.document.querySelector('.game-install-dialog'), false);
   }
-  await click('#gameDataImportClose');
+  await click('.game-install-dialog .ui-kit-dialog-close');
   await React.act(async () => api.getTestSession().requestInstallation({game:'th08', version:'original'}));
   await until(() => env.document.querySelector('.game-install-dialog input[type=file]'), 'install dialog picker');
   const installer = node('.game-install-dialog input[type=file]');
@@ -1608,7 +1610,7 @@ test('actual BrowserLauncher: iPhone game import opens without a stale file filt
   installer.addEventListener('click', () => {
     opened = {accept: installer.getAttribute('accept'), multiple: installer.multiple};
   });
-  await click('.game-install-dialog .install-resource-actions button');
+  await click('.game-install-dialog [data-install-action=import]');
   assert.deepEqual(opened, {accept: null, multiple: true});
   await React.act(async () => installer.dispatchEvent(new env.window.Event('cancel')));
   assert.equal(installer.isConnected, true);
@@ -1637,10 +1639,13 @@ test('actual BrowserLauncher: failed installation explains the server error and 
   const catalog = {schema: 'eagler-touhou/release-catalog/1', games: {[game]: {revision: descriptor.revision, descriptor: 'hsob.package.json'}}};
   await mountBrowser({initial: '/en.html?game=hsob&test', host, fetchBoundary(url) {
     if (url.pathname.endsWith('/release-catalog.json')) return Response.json(catalog);
-    if (url.pathname.endsWith('/hsob.package.json')) return new Response('Unavailable', {status:503});
+    if (url.pathname.endsWith('/hsob.package.json')) return Response.json(descriptor);
+    if (Object.values(descriptor.files).some(file=>url.pathname==='/'+file.source)) return new Response('Unavailable',{status:503});
   }});
   await until(() => node('#launchText').textContent === 'Install game' && !node('#launch').disabled, 'installation is available');
   await click('#launch');
+  await until(()=>env.document.querySelector('.game-install-dialog [data-install-action=download]')?.disabled===false,'installation plan is ready');
+  await click('.game-install-dialog [data-install-action=download]');
   await until(() => api.getTestSession().downloads.getSnapshot().failed.length === 1, 'the failure is recorded');
   assert.match(node('.game-install-shortcut').textContent, /Failed/i);
   await click('.game-install-shortcut');
@@ -1651,15 +1656,16 @@ test('actual BrowserLauncher: failed installation explains the server error and 
 test('actual BrowserLauncher: import-only installation → invalid file → valid canonical ZIP waits for an explicit Start', async () => {
   const f = await mountBrowser({initial: '/en.html?game=th06', resourceMode: 'import'});
   await until(() => node('#launchText').textContent === 'Install game' && !node('#launch').disabled, 'import-only installation is ready');
-  await click('#launch'); await until(() => !node('#gameDataImportWindow').hidden, 'main import-required window opens');
+  await click('#launch'); await until(() => !!env.document.querySelector('.game-install-dialog'), 'main import-required window opens');
   assert.equal(node('#decisionDialog').open, false); assert.equal(playerOpen(), false); assert.equal(f.navigations.length, 0);
   await selectImport(new NativeFile([], 'empty.zip'));
-  assert.equal(node('#gameDataImportWindow').hidden, false); assert.equal(node('#gameDataImportWindow').getAttribute('aria-busy'), 'false');
+  assert.equal(!env.document.querySelector('.game-install-dialog'), false); assert.equal(String(node('.game-install-dialog input[type=file]').disabled), 'false');
   await React.act(async () => {assert.equal((await api.readCurrentPackageGeneration('th06')).generation, null, 'invalid input cannot install a partial current generation');});
   await selectImport(importPackageFile());
-  await until(() => node('#gameDataImportWindow').hidden, 'valid canonical ZIP finishes installation and closes recovery');
+  await until(() => [...env.document.querySelectorAll('.install-resource-required li')].every(row=>row.dataset.ready==='true'), 'valid canonical ZIP prepares every required resource');
+  await click('.game-install-dialog .ui-kit-dialog-close');
   assert.equal(commands().includes('launch'), false); assert.equal(playerOpen(), false);
-  assert.equal(f.navigations.length, 0); assert.equal(node('#gameDataImportWindow').hidden, true, api.getTestSession().gameData.getSnapshot().reason);
+  assert.equal(f.navigations.length, 0); assert.equal(!env.document.querySelector('.game-install-dialog'), true, api.getTestSession().gameData.getSnapshot().reason);
   await until(() => node('#launchText').textContent === 'Start game', 'install refreshes the primary button');
   await start(); await until(() => commands().includes('launch'), 'explicit Start launches the installed package');
   assert.equal(playerOpen(), true); assert.equal(node('#decisionDialog').open, false);
@@ -2129,9 +2135,12 @@ test('actual BrowserLauncher: canonical installed hint preserves session-only la
   await React.act(async () => {const language = node('#languageSelect'); language.value = 'en'; language.dispatchEvent(new env.window.Event('change', {bubbles: true}));});
   await click('#focusHitboxToggle');
   assert.equal(node('#languageSelect').value, 'en'); assert.equal(node('#focusHitboxToggle').getAttribute('aria-checked'), 'true');
-  await click('#gamePackageImport'); await until(() => !node('#gameDataImportWindow').hidden, 'manual canonical import window opens');
+  await click('#gamePackageImport');
+  await click('.local-resource-manager .settings-navigation-row');
+  await until(() => !!env.document.querySelector('.game-install-dialog'), 'resource manager opens the shared installation view');
   await selectImport(importPackageFile());
-  await until(() => node('#gameDataImportWindow').hidden, 'manual import completes without launch');
+  await until(() => [...env.document.querySelectorAll('.install-resource-required li')].every(row=>row.dataset.ready==='true'), 'manual import prepares the resources');
+  await click('.game-install-dialog .ui-kit-dialog-close');
   await React.act(async () => {assert.equal((await api.readCurrentPackageGeneration('th06')).generation.descriptor.revision, 'synthetic-import-r1');});
   await tick();
   assert.equal(node('#languageSelect').value, 'en'); assert.equal(node('#focusHitboxToggle').getAttribute('aria-checked'), 'true');
@@ -2560,7 +2569,7 @@ for (const outcome of ['dismiss', 'install']) test(`actual BrowserLauncher: join
   const session = api.getTestSession();
   await until(() => env.document.querySelector('.game-install-dialog'), 'room opens the standard installer');
   assert.equal(session.getSnapshot().installationJob.game, 'th06');
-  assert.equal(node('#gameDataImportWindow').hidden, true);
+  assert.equal(env.document.querySelector('#gameDataImportWindow'), null, 'room uses the shared installer exclusively');
   assert.equal(session.room.service.getSnapshot().preparation.stage, 'package');
   if (outcome === 'install') {
     const input = node('.game-install-dialog input[type=file]');
@@ -2754,10 +2763,10 @@ for (const status of ['ready', 'preparing', 'cancelled', 'failed']) for (const o
         assert.equal(session.room.service.getSnapshot().preparation.status, eligible ? 'cancelled' : status);
         assert.equal(node('#status').textContent, 'Game package imported; the game is ready to start');
       }
-      assert.equal(session.gameData.getSnapshot().attempt, null); assert.equal(node('#gameDataImportWindow').hidden, true);
+      assert.equal(session.gameData.getSnapshot().attempt, null); assert.equal(!env.document.querySelector('.game-install-dialog'), true);
     } else {
-      assert.equal(session.gameData.getSnapshot().busy, false); assert.equal(node('#gameDataImportWindow').hidden, false);
-      assert.match(node('#gameDataImportReason').textContent, /ZIP/);
+      assert.equal(session.gameData.getSnapshot().busy, false); assert.equal(!env.document.querySelector('.game-install-dialog'), false);
+      assert.match(api.getTestSession().gameData.getSnapshot().reason, /ZIP/);
       assert.equal(session.room.service.getSnapshot().preparation.status, eligible ? 'cancelled' : status);
     }
     if (!eligible && !(status === 'ready' && outcome === 'success')) {
@@ -2786,7 +2795,7 @@ for (const kind of ['launch', undefined]) test(`actual BrowserLauncher: failed-r
   });
   await React.act(async () => {await importing;});
   assert.equal(session.room.service.getSnapshot().preparation.status, 'failed');
-  assert.equal(node('#gameDataImportWindow').hidden, false);
+  assert.equal(!env.document.querySelector('.game-install-dialog'), false);
   await React.act(async () => {session.room.service.leave();});
 });
 
@@ -2839,11 +2848,11 @@ for (const locale of ['zh-CN', 'en']) test(`actual BrowserLauncher: typed direct
     assert.equal(session.gameData.getSnapshot().attempt.id, attempt.id);
     assert.equal(expected.length, locale === 'zh-CN' ? 1 : 0, 'pinned oracle records the original wording-dependent recovery');
     assert.equal(session.gameData.getSnapshot().attempt.unlocked, true);
-    assert.equal(node('#gameDataImportWindow').hidden, false);
+    assert.equal(!env.document.querySelector('.game-install-dialog'), false);
     assert.equal(session.startupError.getSnapshot().open, true); assert.match(node('#startupErrorText').textContent, new RegExp(message));
     assert.equal(node('#playerStatus').textContent, message);
     assert.ok(events.indexOf('import') >= 0 && events.indexOf('import') < events.indexOf('startup'));
-    assert.equal(node('#gameDataImportReason').textContent, locale === 'zh-CN'
+    assert.equal(api.getTestSession().gameData.getSnapshot().reason, locale === 'zh-CN'
       ? '游戏运行组件加载已超时。\n你可以继续等待；如果当前下载太慢，也可以点击「打开链接」取得游戏包后导入。手动导入的本地版本不会被服务器自动替换，只有你主动选择更新时才会更新。'
       : 'The game Runtime load timed out.\nYou can keep waiting. If the current download is too slow, use Open link to get and import the package. A manually imported local version is not replaced automatically; it changes only when you explicitly update it.');
     await click('#startupErrorClose'); f.autoReady = true;
@@ -2862,12 +2871,12 @@ test('actual BrowserLauncher: direct timeout refreshes dismissed recovery reason
     await React.act(async () => {session.setLocale('zh-CN');}); await start();
     await until(() => timers.live(120_000).length === 1, 'real direct Runtime ready wait');
     await React.act(async () => {f.native.emit('transfer', {kind: 'game', loaded: 1, total: 100}); timers.fire(timers.live(20_000)[0]);});
-    assert.equal(node('#gameDataImportWindow').hidden, false); const originalReason = node('#gameDataImportReason').textContent;
-    await click('#gameDataImportClose'); assert.equal(node('#gameDataImportWindow').hidden, true);
+    assert.equal(!env.document.querySelector('.game-install-dialog'), false); const originalReason = api.getTestSession().gameData.getSnapshot().reason;
+    await click('.game-install-dialog .ui-kit-dialog-close'); assert.equal(!env.document.querySelector('.game-install-dialog'), true);
     await React.act(async () => {timers.fire(timers.live(120_000)[0]);}); await tick();
     assert.equal(session.gameData.getSnapshot().attempt.unlocked, true); assert.equal(session.gameData.getSnapshot().attempt.dialogDismissed, true);
-    assert.equal(node('#gameDataImportWindow').hidden, true); assert.notEqual(node('#gameDataImportReason').textContent, originalReason);
-    assert.match(node('#gameDataImportReason').textContent, /^游戏运行组件加载已超时。/);
+    assert.equal(!env.document.querySelector('.game-install-dialog'), true); assert.notEqual(api.getTestSession().gameData.getSnapshot().reason, originalReason);
+    assert.match(api.getTestSession().gameData.getSnapshot().reason, /^游戏运行组件加载已超时。/);
     assert.equal(session.startupError.getSnapshot().open, true);
   } finally {timers.restore();}
 });
@@ -2884,7 +2893,7 @@ for (const scenario of ['managed timeout', 'native error', 'native timeout prose
       await React.act(async () => {timers.fire(timers.live(120_000)[0]); closing = session.requestRuntimeClose(); await closing;});
     } else await React.act(async () => {timers.fire(timers.live(120_000)[0]);});
     await tick();
-    assert.equal(node('#gameDataImportWindow').hidden, true);
+    assert.equal(!env.document.querySelector('.game-install-dialog'), true);
     assert.notEqual(session.gameData.getSnapshot().attempt?.unlocked, true);
     assert.equal(session.startupError.getSnapshot().open, scenario !== 'closed timeout');
     if (scenario === 'closed timeout') {
@@ -3368,7 +3377,7 @@ test('th09 profile replay sidebar loads sets on demand and switches within the s
     const session = api.getTestSession(), frame = node('#gameFrame');
     let initialPlayback;
     await React.act(async () => {
-      initialPlayback = session.accessTh09MatchReplay({username:'alice',duelId:first,roundId:'1:100'}, 'play');
+      initialPlayback = session.accessMatchReplay({username:'alice',duelId:first,roundId:'1:100'}, 'play');
       void initialPlayback.catch(session.reportError);
     });
     await until(() => !!env.document.querySelector('.replay-archive-set summary'), 'archive opens for the profile being watched');
@@ -3384,7 +3393,7 @@ test('th09 profile replay sidebar loads sets on demand and switches within the s
     await until(() => !!set.querySelector('li button'), 'only the expanded set loads its files');
     assert.equal(calls.at(-1), `v1/th09/duels/${second}/replays`);
     await React.act(async () => {set.querySelector('li button').click();});
-    await until(() => session.getSnapshot().th09Replay?.duelId === second, 'choosing the second set starts playback');
+    await until(() => session.getSnapshot().competitionReplay?.duelId === second, 'choosing the second set starts playback');
     assert.equal(node('#gameFrame'), frame);
     assert.equal(session.getRuntime().getSnapshot().epoch, epoch);
     assert.equal(f.outbound.findLast(message => message.command === 'playback').path, `th09-${second}-1-50.rpyx`);
@@ -4595,6 +4604,29 @@ test('actual BrowserLauncher: room loading renders authenticated Runtime byte pr
  assert.equal(f.fullscreen,null,'a loading title can also exit fullscreen');
  assert.equal(node('#transfer').parentElement,node('#gameViewport'));
  assert.equal(node('#transferAmount').textContent,'1.0 / 2.0 MiB');
+});
+
+for(const choice of ['normal','lazy'])test(`th075 installation starts with parallel resource mode choices (${choice})`,async()=>{
+ const host=developmentAcquisitionHost(['th075']);host.shared.netplayRelay='wss://relay.invalid/socket';
+ host.games.th075.th075MultiplayerAssets={path:'assets/th075mp/'+'a'.repeat(64)+'.json',sha256:'a'.repeat(64)};
+ const f=await mountBrowser({initial:'/en.html?game=th075mp&mpRoom=1234',host,socketBoundary:true,nativeRoomPreview:true});
+ const session=api.getTestSession();
+ await until(()=>env.document.querySelector('[data-install-action="lazy"]'),'mode choice before installation');
+ assert.ok(node('[data-install-action="normal"]'));
+ assert.equal(env.document.querySelector('.install-resource-required'),null);
+ if(choice==='normal'){
+  await click('[data-install-action="normal"]');
+  assert.ok(node('.install-resource-required'));assert.ok(node('[data-install-action="import"]'));
+  assert.equal(env.document.querySelector('[data-install-action="lazy"]'),null);
+  await click('button[aria-label="Installation mode"]');
+  await until(()=>env.document.querySelector('[data-install-action="lazy"]'),'return to mode choice');
+ }else{
+  await click('[data-install-action="lazy"]');
+  await until(()=>session.room.service.getSnapshot().preparation?.status==='ready','on-demand native menu',15_000);
+  assert.equal(session.acquisition.getResourceMode('th075mp'),'lazy');
+  assert.equal((await session.acquisition.readCurrent('th075')).generation,null);
+  assert.equal(session.getRuntime().getSnapshot().roomPreview,true);
+ }
 });
 
 for(const game of multiplayerGames)test(`${game} prepared room title stays visible when entering fullscreen before a match starts`,async()=>{

@@ -1,7 +1,9 @@
 import {retailArchiveLimits} from '../../src/launcher/retail-package.mjs';
 import {cachedTh128Edition, prepareTh128CloudLanguage, th128Languages} from './th128-cloud-language';
 import {th128MountedLanguage} from '../../src/launcher/th128-managed-package.mts';
-import {PRODUCT_GAMES, languagePriority, type GameId} from '../../src/contracts/product-catalog.mts';
+import {PRODUCT_GAMES, languagePriority, type GameId, type ProductId} from '../../src/contracts/product-catalog.mts';
+import type {MultiplayerResourceMode} from '../../src/launcher/multiplayer-preferences.mts';
+import {resourcePreparationModes} from './resource-preparation';
 import type {GameVersion, PackageDescriptor, InstalledPackageGeneration} from '../../src/contracts/package-read-models.mts';
 import {fetchPublishedPackage} from '../../package/package-launcher.mjs';
 import {installPackageFromAcquisition} from '../../package/package-installer.mjs';
@@ -10,7 +12,7 @@ import {parseStoredZip, readOriginalZipEntry, readStoredZipEntry} from '../../pa
 import {buildLanguageCatalog, resolveLanguagePackSource} from '../../src/launcher/language-catalog.mts';
 import {validateStaticLanguagePackEntries} from '../../src/launcher/language-pack-validation.mts';
 import {canInstallGameData} from './metadata';
-import {originalResourcesRequireImport} from '../../src/contracts/resource-mode.mts';
+import {gameDataFileIds, originalResourcesRequireImport} from '../../src/contracts/resource-mode.mts';
 import {prepareLanguagePack, languagePackCacheKey} from './language-pack';
 import {runtimeOggFileIds} from './game-music-selection';
 import {waitWithAbort} from './abort-signals';
@@ -26,6 +28,7 @@ export interface GameInstallPlan {
   music: InstallResource;
   languages: InstallResource[];
   dataReady: boolean;
+  resourceModes?: readonly MultiplayerResourceMode[];
 }
 
 /** The install dialog and FIFO use the same declarations and Package Store.
@@ -33,7 +36,7 @@ export interface GameInstallPlan {
 export function createGameInstallation({acquisition, baseUrl, translate: t}: {
   acquisition: PackageAcquisition; baseUrl: string; translate: Translate;
 }) {
-  async function plan(game: GameId, version: GameVersion, signal?: AbortSignal): Promise<GameInstallPlan> {
+  async function plan(game: GameId, version: GameVersion, signal?: AbortSignal, productId: ProductId = game): Promise<GameInstallPlan> {
     const current = (await acquisition.readCurrent(game, {gameVersion: version})).generation;
     const metadata = acquisition.getMetadata(), host = metadata.siteManifest, hosted = host?.games[game];
     if (!host) throw Error(t('installResources.availabilityUnknown'));
@@ -49,7 +52,7 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
       current.files[id]?.objectId && current.descriptor.files[id]?.target === target);
     const dataReady = !!current;
     const required: InstallResource[] = [{id:'data', title:t('installResources.data'), ready:dataReady,
-      downloadable:canInstallGameData(metadata, game), bytes:current?.descriptor.files[current.descriptor.runtimeRequirement?.dataFile??PRODUCT_GAMES[game].package.dataFileId]?.bytes??hosted?.gameData.bytes}];
+      downloadable:canInstallGameData(metadata, game), bytes:descriptor ? gameDataFileIds(descriptor).reduce((bytes,id)=>bytes+(descriptor.files[id]?.bytes??0),0) : hosted?.gameData.bytes}];
     const product = PRODUCT_GAMES[game];
     const targets = new Set<string>('requiredShared' in product ? product.requiredShared : ['/msgothic.ttc','/unifont.otf']);
     for (const id of descriptor?.base.files ?? []) {
@@ -85,7 +88,10 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
       ready:embedded && dataReady || !!ogg.length && ogg.every(id=>!!current?.files[id]?.objectId),
       downloadable:!originalResourcesRequireImport(host, game) && (!!published?.descriptor.components.ogg || !!hosted?.music.ogg),
       bytes:hosted?.music.ogg?.sizes.reduce((a,b)=>a+b,0)};
-    return {required, dataReady, languages, music};
+    const modes = version === 'original' ? resourcePreparationModes(productId, host) : ['normal'] as const;
+    return {required, dataReady, languages, music, ...(modes.includes('lazy') ? {
+      resourceModes: modes,
+    } : {})};
   }
 
   async function supplement(game: GameId, version: GameVersion, files: readonly File[], signal?: AbortSignal) {

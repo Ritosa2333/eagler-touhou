@@ -1,4 +1,5 @@
 import { PRODUCT_GAMES } from "../lib/contracts/product-catalog.mjs";
+import {legacyPreloadPath} from '../lib/contracts/legacy-preload.mjs';
 import { isSafeStoredZipName, parseStoredZip, readStoredZipEntry } from "../package/stored-zip.mjs";
 
 // Read compatibility only. Current packages are Package Descriptor / Package
@@ -12,7 +13,8 @@ const expectedGameDataPath = game => PRODUCT_GAMES[game].package.dataTarget.slic
 function validateManifest(manifest) {
   if (!manifest || ![GAME_DATA_PACK_SCHEMA, OFFLINE_GAME_PACK_SCHEMA].includes(manifest.schema) || !supportedGames.has(manifest.game) ||
       typeof manifest.version !== "string" || !/^sha256-[a-f0-9]{64}$/i.test(manifest.version) ||
-      !manifest.data || typeof manifest.data.path !== "string" || manifest.data.path !== expectedGameDataPath(manifest.game) ||
+      !manifest.data || typeof manifest.data.path !== "string" ||
+      (manifest.data.path !== expectedGameDataPath(manifest.game) && !legacyPreloadPath(manifest.game,manifest.data.path)) ||
       typeof manifest.data.layout !== "string" || !/^sha256-[a-f0-9]{64}$/i.test(manifest.data.layout) ||
       !Number.isInteger(manifest.data.bytes) || manifest.data.bytes <= 0 ||
       !/^[a-f0-9]{64}$/i.test(manifest.data.sha256 || "")) {

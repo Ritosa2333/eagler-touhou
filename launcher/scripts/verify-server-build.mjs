@@ -287,7 +287,8 @@ for (const game of gameIds.filter(id => !verifiedBase && PRODUCT_GAMES[id].runti
     throw new Error(`${game}: Site Manifest exposes unsupported MIDI capability`);
   }
   if (resourceMode === RESOURCE_MODE_HOSTED && !games.shared.gameDataImportOnly && !productRequiresImport(game)) {
-    const bytes = await readFile(resolve(root, "games", game, dataPath));
+    const descriptor = product.dataProvider === 'original-files' ? JSON.parse(await readFile(resolve(root, entry.package.descriptor), 'utf8')) : null;
+    const bytes = await readFile(descriptor ? resolve(root, descriptor.files[descriptor.runtimeRequirement.dataFile].source) : resolve(root, "games", game, dataPath));
     if (bytes.length !== identity.bytes || createHash("sha256").update(bytes).digest("hex") !== identity.sha256) throw new Error(`${game}: DATA identity mismatch`);
   } else if (resourceMode === RESOURCE_MODE_IMPORT || productRequiresImport(game)) {
     const requiredShared = entry.offlineCompatibility?.requiredShared;

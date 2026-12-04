@@ -1,5 +1,5 @@
 import {normalizeSiteManifestArguments, readCompatibleSiteManifest, writeLegacySiteManifestAlias} from '../compat/site-manifest.mjs';
-import {publishPC98Blocks, validateNativeTH03Data} from '../lib/pc98-static-publication.mjs';
+import {publishPC98Blocks, th03StoryLanguageOptions} from '../lib/pc98-static-publication.mjs';
 import {reactAppShellMatchesSite} from '../lib/react-app-shell-deployment.mjs';
 import { freezeHostRuntimes } from "../lib/runtime-generations.mjs";
 import { preparePc98WasmGzip } from "../lib/pc98-wasm-compression.mjs";
@@ -38,7 +38,7 @@ import { writeAppShellRetirementWorker } from "../lib/app-shell-retirement.mjs";
 import { deploymentAppShellPatterns, runtimeAppShellPaths } from "../lib/app-shell-policy.mjs";
 import { sourceIdentity, verifyReleaseManifest, writeReleaseManifest, fileSetIdentity } from "../lib/release-manifest.mjs";
 import { sharesRuntime, assertSharedRuntimeShell, verifyRuntimeRelease, runtimeFileNames, runtimeStem, directoryFeatureAttestation } from "../lib/runtime-release.mjs";
-import { PRODUCT_CONTENT } from "../lib/content-definition.mjs";
+import { PRODUCT_CONTENT, originalResourcePath } from "../lib/content-definition.mjs";
 import { WORKSPACE_REPOSITORIES, workspacePath, workspaceRoot } from "../lib/workspace-layout.mjs";
 import { FRONTEND_PACKAGE_FILES, REACT_FRONTEND_ARTIFACT, hostArtworkFiles, resolveFrontendPackageSource } from "../lib/frontend-manifest.mjs";
 import { assertReactFrontendGameCoverage } from "../lib/react-frontend-artifact.mjs";
@@ -210,6 +210,7 @@ function musicSourceBase(game, mode) {
 
 function retailDataSource(game) {
   const preparation = PRODUCT_CONTENT[game].hostPreparation?.dataAssets;
+  if (PRODUCT_GAMES[game].dataProvider === 'original-files') return resolve(dataAssets[game], PRODUCT_CONTENT[game].original.files[0]);
   if (preparation?.kind === "original-file") return resolve(dataAssets[game], preparation.source);
   if (preparation?.kind === "prepared-content") return resolve(dataAssets[game], `${game}.data`);
   throw new Error(`${game}: retail-memory DATA preparation is not declared`);
@@ -756,18 +757,38 @@ for (const game of gameIds.filter(id => PRODUCT_GAMES[id].runtimeFileLayout === 
     const dataFileId = product.package.dataFileId;
     const dataTarget = product.package.dataTarget;
     const dataPath = dataTarget.slice(1);
-    const target = `games/${game}/${dataPath}`;
+    const inputIdentity = await fileIdentity(retailDataSource(game));
+    const target = product.dataProvider === 'original-files' ? originalResourcePath(game, dataPath, inputIdentity.sha256) : `games/${game}/${dataPath}`;
     await mkdir(dirname(resolve(staging, target)), { recursive: true });
     await cp(retailDataSource(game), resolve(staging, target));
     const packageFiles = {};
     const components = {};
-    if (game === 'th03') validateNativeTH03Data(await readFile(resolve(staging, target)));
+    if (game === 'th03') entry.languageOptions = th03StoryLanguageOptions(await readFile(resolve(staging, target)));
     else await publishPC98Blocks({game, source: dirname(retailDataSource(game)), data: retailDataSource(game), staging,
       descriptorFile, packageFiles, components});
     const identity = await fileIdentity(resolve(staging, target));
     entry.gameData = { path: dataPath, ...identity, version: `sha256-${identity.sha256}`, layout: PRODUCT_CONTENT[game].dataLayout };
     packageFiles[dataFileId] = await descriptorFile(target, dataTarget);
     const baseFiles = [dataFileId];
+    if (product.dataProvider === 'original-files') {
+      for (const [index,name] of PRODUCT_CONTENT[game].original.files.entries()) {
+        if (index===0) continue;
+        const source = originalResourcePath(game, name, (await fileIdentity(resolve(dataAssets[game], name))).sha256), id = `original:${index}`;
+        await mkdir(dirname(resolve(staging, source)), {recursive: true});
+        await cp(resolve(dataAssets[game], name), resolve(staging, source));
+        packageFiles[id] = await descriptorFile(source, '/' + name);
+        baseFiles.push(id);
+      }
+      const extra = PRODUCT_CONTENT[game].hostPreparation?.dataAssets?.focusHitbox?.output;
+      if (extra && existsSync(resolve(dataAssets[game], extra))) {
+        const id = 'focus-hitbox', source = originalResourcePath(game, extra, (await fileIdentity(resolve(dataAssets[game], extra))).sha256);
+        await mkdir(dirname(resolve(staging, source)), {recursive: true});
+        await cp(resolve(dataAssets[game], extra), resolve(staging, source));
+        packageFiles[id] = await descriptorFile(source, '/' + extra);
+        components['focus-hitbox'] = {type: 'resource', files: [id]};
+        baseFiles.push(id);
+      }
+    }
     for (const sharedTarget of product.requiredShared || []) {
       if (sharedTarget === "/msgothic.ttc") {
         packageFiles["shared-msgothic"] = await descriptorFile("shared/msgothic.ttc", sharedTarget);
@@ -806,7 +827,8 @@ for (const game of gameIds.filter(id => PRODUCT_GAMES[id].runtimeFileLayout === 
     await publishLanguagePacks(game, entry, resolve(staging, "games", game));
     await addLanguageDescriptorEntries(game, entry, packageFiles, components);
     const descriptor = { schema: PACKAGE_DESCRIPTOR_SCHEMA, game, revision: "pending",
-      runtimeRequirement: { protocol: manifest.protocol, target: game, dataFile: dataFileId, dataLayout: entry.gameData.layout },
+      runtimeRequirement: { protocol: manifest.protocol, target: game, dataFile: dataFileId, dataLayout: entry.gameData.layout,
+        ...(product.dataProvider === 'original-files' ? {dataFiles: Object.keys(packageFiles).filter(id => /\.(dat|png)$/i.test(packageFiles[id].target))} : {}) },
       files: packageFiles, base: { files: baseFiles }, components };
     descriptor.revision = createHash("sha256").update(canonicalPackagePayload(descriptor)).digest("hex").slice(0, 16);
     validatePackageDescriptor(descriptor);

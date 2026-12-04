@@ -43,6 +43,26 @@ test('raw error text and structured cross-realm errors stay available independen
   assert.equal(error.message, '已取消下载'); assert.match(error.stack, /已取消下载/);
 });
 
+test('crash reports reuse the error surface and its existing close lifecycle', async () => {
+  let downloads = 0, posts = 0;
+  const model = api.createStartupErrorModel({translate: api.translate.bind(null, 'en'), launched: () => true,
+    copyText: async () => true, toast() {}});
+  model.showReport({game: 'th075', errors: [{source: 'runtime-prepare-room', error: {message: 'Missing resource', stack: 'Missing resource: data/system/selectbg.dat'}}],
+    logs: [{values: ['asset read failed', 'Failed to fetch']}]}, {download() {downloads++;}, feedback() {posts++;}});
+  const container = env.document.createElement('div'); env.document.body.append(container); root = createRoot(container);
+  await React.act(async () => root.render(React.createElement(api.LocaleProvider, {locale: 'en'}, React.createElement(api.StartupError, {model}))));
+  assert.equal(env.document.querySelectorAll('#startupError').length, 1);
+  assert.equal(env.document.querySelector('#eagler-crash-report'), null);
+  assert.match(env.document.querySelector('#startupErrorText').textContent, /selectbg.dat[\s\S]*Failed to fetch/);
+  const buttons = [...env.document.querySelectorAll('#startupError footer button')];
+  await React.act(async () => {buttons[0].click(); buttons[2].click();});
+  assert.equal(downloads, 1); assert.equal(posts, 1);
+  await React.act(async () => model.close());
+  assert.equal(model.getSnapshot().report, undefined);
+  assert.equal(env.document.querySelector('#startupError').hidden, true);
+  model.dispose();
+});
+
 test('error locale can change while open; diagnostic text and copied stack stay byte-identical', async () => {
   const copied = [], original = new Error('Site Manifest 没有可用游戏');
   const model = api.createStartupErrorModel({translate: api.translate.bind(null, 'en'), launched: () => false,

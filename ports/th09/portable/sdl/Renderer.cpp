@@ -185,10 +185,32 @@ bool Renderer::initialize(const char* title){
  warming=false;set_current(this);return true;
 }
 Renderer::~Renderer(){discard();if(context){
+#ifdef __EMSCRIPTEN__
+ track_present_completion(false);
+#endif
 #if TH09_NATIVE_OVERLAY
  Th09Overlay::Close();
 #endif
  for(auto& [id,g]:surfaces){glDeleteTextures(1,&g.texture);glDeleteFramebuffers(1,&g.framebuffer);}for(auto& [id,d]:depths)glDeleteRenderbuffers(1,&d.buffer);for(auto& [k,p]:programs)glDeleteProgram(p.id);glDeleteProgram(resampleProgram);glDeleteVertexArrays(1,&resampleVao);glDeleteTextures(1,&weightTexture);glDeleteProgram(generic.id);for(auto& entry:layouts)glDeleteVertexArrays(1,&entry.second.id);glDeleteShader(vertex);glDeleteBuffers(1,&vertices.id);glDeleteBuffers(1,&indices.id);glDeleteBuffers(1,&instances.id);SDL_GL_DestroyContext(context);}if(window)SDL_DestroyWindow(window);if(active==this)active=nullptr;SDL_Quit();}
+void Renderer::track_present_completion(bool enabled){
+#ifdef __EMSCRIPTEN__
+ if(presentFence){glDeleteSync(presentFence);presentFence=nullptr;}
+ trackCompletion=enabled;
+#else
+ (void)enabled;
+#endif
+}
+bool Renderer::can_present_extra()const{
+#ifdef __EMSCRIPTEN__
+ if(trackCompletion){
+  if(!presentFence)return false;
+  // Poll only: optional pictures yield while the preceding GPU work is busy.
+  const auto status=glClientWaitSync(presentFence,0,0);
+  return status==GL_ALREADY_SIGNALED||status==GL_CONDITION_SATISFIED;
+ }
+#endif
+ return true;
+}
 void Renderer::bind_texture(GLuint id){if(boundTexture!=id){glBindTexture(GL_TEXTURE_2D,id);boundTexture=id;++stats.textureBinds;}}
 void Renderer::bind_framebuffer(GLenum target,GLuint id){
  const bool read=target!=GL_DRAW_FRAMEBUFFER,draw=target!=GL_READ_FRAMEBUFFER;
@@ -459,6 +481,12 @@ bool Renderer::commit(){if(!pending)return false;TH09_PERF_SCOPE(commit_cost,Gpu
     }
  }
  #endif
+#endif
+#ifdef __EMSCRIPTEN__
+ if(trackCompletion){
+  if(presentFence)glDeleteSync(presentFence);
+  presentFence=glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE,0);
+ }
 #endif
  SDL_GL_SwapWindow(window);stats.presentations++;return true;}
 }

@@ -1,12 +1,14 @@
 import {th075Directory} from '../src/launcher/th075-retail.mjs';
 import {readFile, writeFile, mkdtemp, rm} from 'node:fs/promises';
-import {resolve} from 'node:path';
+import {resolve,extname} from 'node:path';
+import {createHash} from 'node:crypto';
 import {tmpdir} from 'node:os';
 import {inflateSync} from 'node:zlib';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {TH075_OPTION_DESCRIPTIONS} from './th075-menu-text.mjs';
 import {crc32} from '../integrations/thcrap.mjs';
+import {sharedRuntimeFontPath} from '../lib/contracts/runtime-fonts.mjs';
 
 const run = promisify(execFile);
 const jsonBytes = value => Buffer.from(JSON.stringify(value)+'\n');
@@ -34,6 +36,15 @@ export function th075QuotedRecords(source, music=false) {
     const text=/"([^"\r\n]*)"/.exec(line);if(text)records.push({quote:quote++,label,record,command:command[1],text:Buffer.from(text[1],'latin1')});
   }
   return records;
+}
+export function th075QuoteGroups(rows){
+  const groups=[];
+  for(const row of rows){
+    const last=groups.at(-1);
+    if(last?.label===row.label&&last.command===row.command)last.rows.push(row);
+    else groups.push({label:row.label,command:row.command,rows:[row]});
+  }
+  return groups;
 }
 function bitmapRecords(bytes) {
   const paletteEnd=1+bytes[0]*512;if(paletteEnd>bytes.length)throw Error('Truncated TH075 palette');
@@ -102,7 +113,7 @@ export class Th075ThcrapCompiler {
     const images=new Map(),text=new Map(),unsupported=[],glyphs=new Map();
     for(let c=32;c<127;c++)glyphs.set(String.fromCharCode(c),c);
     // Both bytes stay above ASCII: compiled quotes/commas cannot accidentally
-    // terminate the original script/CSV parser. Markers select this glyph bank.
+    // terminate the original script/CSV parser. Markers select this encoding.
     const encode=value=>{
       const bytes=[1];for(const ch of value.normalize('NFC').replaceAll('\u00a0',' ')){
         if(ch==='\n'){bytes.push(92,110);continue;}
@@ -169,10 +180,18 @@ export class Th075ThcrapCompiler {
       const replay=result.find(r=>r.path==='images/data/system/replay.dat.bin');
       if(replay){const base=await this.base.read('data/system/replay.dat','base');if(replay.bytes.readUInt32LE(8)!==crc32(base)||replay.bytes.readUInt32LE(12)!==base.length)emit('images/base/data/system/replay.dat.bin',th075ImageVariant(replay.bytes,base),'th075-image-replacements/2');}
       for(const [path,item]of text){const entries=[...item.entries].sort(([a],[b])=>a-b).map(([index,bytes])=>Buffer.concat([u32(index),u32(bytes.length),bytes]));emit('text/'+path+'.bin',Buffer.concat([Buffer.from('E75T'),u32(1),u32(crc32(item.base)),u32(item.base.length),u32(entries.length),...entries]),'th075-text-replacements/1');}
-      emit('fonts/localized-glyphs.bin',await readFile(resolve(temporary,'glyphs.bin')),'th075-glyphs/1');
+      const fontBytes=await readFile(this.fontFile),fontSha256=createHash('sha256').update(fontBytes).digest('hex');
+      let fontFile=sharedRuntimeFontPath(fontSha256);
+      if(fontFile!=='/unifont.otf'&&!this.fontLicense)throw Error('Other th075 language fonts require an explicit font license');
+      if(!fontFile){
+        const extension=extname(this.fontFile).toLowerCase();
+        if(!['.ttf','.otf','.ttc'].includes(extension))throw Error('Unsupported th075 font file');
+        fontFile='/thcrap/th075/fonts/language'+extension;
+        emit('fonts/language'+extension,fontBytes,'font/'+extension.slice(1));
+      }
       let license;if(this.fontLicense)license=await readFile(this.fontLicense);else{try{license=await readFile(new URL('../public/assets/fonts/OFL-Unifont.txt',import.meta.url));}catch{license=await readFile(new URL('../assets/fonts/OFL-Unifont.txt',import.meta.url));}}
       emit('fonts/LICENSE.txt',license,'text');
-      emit('localization/options.json',jsonBytes({schema:'th075-localization/1',imageBanks:images.size,textResources:text.size,glyphs:glyphs.size,optionDescriptions,unsupported,source:'thcrap',storyDialogue:'Japanese fallback where the selected patch has no dialogue resource'}),'json');
+      emit('localization/options.json',jsonBytes({schema:'th075-localization/2',fontFile,fontSha256,encoding:[...glyphs].map(([ch,code])=>[code,ch.codePointAt(0)]),imageBanks:images.size,textResources:text.size,glyphs:glyphs.size,optionDescriptions,unsupported,source:'thcrap',storyDialogue:'Japanese fallback where the selected patch has no dialogue resource'}),'json');
       return result;
     }finally{await rm(temporary,{recursive:true,force:true});}
   }

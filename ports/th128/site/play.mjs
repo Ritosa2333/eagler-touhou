@@ -1,6 +1,7 @@
 import {fetchResource,isImportedResourceMode} from './resource-fetch.mjs';
 import {loadSharedFonts,uploadMenuText} from './runtime/shared-text.mjs';
 import {readWorldDrawRecords} from './runtime/world-presentation.mjs';
+import {selectRuntimeCore} from './runtime/runtime-core.mjs';
 import {mountWebInput} from './runtime/web-input.mjs';
 import {mountStageGamepad,mappedGamepadCodes,rawGamepadDirections,readBrowserGamepad} from './runtime/gamepad-input.mjs';
 import {getPageLaunchContext} from './runtime/page-launch-context.mjs';
@@ -15,7 +16,7 @@ import {createThpracImGui} from './runtime/thprac-imgui.mjs';
 import {mountThprac128ToolsPanel} from './runtime/thprac128-imgui-panels.mjs';
 import {createThprac128Tools,Thprac128LogicClock,Thprac128Settings,validateThprac128Speed} from './runtime/thprac128-tools.mjs';
 import {createThprac128Recorder} from './runtime/thprac128-recording.mjs';
-import {readThprac128Replay,Thprac128ReplayPlayback,practiceReplayMatchesRuntime} from './runtime/thprac128-replay.mjs';
+import {readThprac128Replay,Thprac128ReplayPlayback,practiceReplayCompatibility} from './runtime/thprac128-replay.mjs';
 
 import {createThprac128Session,prepareThprac128Native,readThprac128Native,thprac128RuntimeSupported,thprac128Presentation} from './runtime/thprac128.mjs';
 import {QualificationOwner,evaluateOwnedQualification,EX_QUALIFICATION_SCHEMA} from './runtime/ex-qualification.mjs';
@@ -1189,25 +1190,51 @@ function worldPresentationForDraw(){
   if(!highFramerateOwnerMatches()||!highFramerateRaw)captureHighFramerateWorld();
   return highFramerateRaw;
 }
-// The old HUD and front82 survive the original STD swap. The loading ANM runs
-// on its own clock, so presenting an accelerated frame must catch up its children.
+// The original holds the outgoing STD through the first half-second of the
+// new stage, after one black frame. The loading ANM has its own clock.
 function replayTransitionView(world,records,background){
   const selection=state.stageSelection;
   if(!selection?.transitionAnimation||!state.replayPlayback)return {records,background};
   const elapsed=world.stageTransition?.elapsed??0,carry=selection.handoffPresentation;
-  let loading=null,age=0;
-  if(world.stageTransition?.settlementDone){
+  let loading=null,age=0,openingShade=0;
+  if(selection.openingLoading){
+    if(world.frame<=10){loading=selection.openingLoading;age=world.frame;}
+    else delete selection.openingLoading;
+    // The original draws a black quad after the first battle and score pass
+    // and before the Loading ANM, difficulty label and foreground HUD.
+    if(world.frame<4)openingShade=world.frame===1?247/255:1;
+  }else if(world.stageTransition?.settlementDone){
     age=elapsed;
     loading=selection.loadingAnimation??={scene:bindOriginalTransitionScene(selection.transitionAnimation,384,392),ticks:0};
   }else if(carry){
     if(world.frame<=10){
       loading=carry.loading??={scene:bindOriginalTransitionScene(selection.transitionAnimation,384,392),ticks:0};
       age=carry.elapsed+world.frame;
-      background={geometry:()=>[],clearRgb:carry.fog};
-    }else{delete selection.handoffPresentation;}
+    }
+    if(world.frame<=1)background=null;
+    else if(world.frame<31){
+      while(carry.background.frame<carry.backgroundStart+world.frame-1)carry.background.tick();
+      background=carry.background;
+    }else if(world.frame===31){
+      const [b,g,r]=carry.background.camera.cameraView().fog;
+      background={geometry:()=>[],clearRgb:[r,g,b]};
+    }else{
+      state.renderer.releaseBank(carry.background.bank);
+      delete selection.handoffPresentation;
+    }
   }
   if(loading){
     while(loading.ticks<age){loading.scene.step();++loading.ticks;}
+    if(openingShade){
+      const battle=[],foreground=[];
+      for(const record of records){
+        if((record.id>=12000000&&record.id<13000000)
+            ||(record.id>=41000000&&record.id<41200000)||record.id>=50000000)
+          foreground.push(record);
+        else battle.push(record);
+      }
+      return {records:battle,background,openingShade,foreground:foreground.concat(loading.scene.draws())};
+    }
     records=records.concat(loading.scene.draws());
   }
   return {records,background};
@@ -2443,9 +2470,8 @@ async function readJson(url,signal){
 const checkpointModuleGenerations=new WeakMap(),checkpointModuleBuilds=new WeakMap();
 const startedWorldModules=new WeakSet();
 async function runtimeFactory(signal){
-   const build=await readJson(new URL('runtime/build.json',location.href).href,signal);
-  if(build.game!=='th128'||!/^runtime\/builds\/[a-f0-9]{64}\/core\.mjs$/.test(build.entry))throw new Error('无效的运行时构建清单');
-  if(build.entry!==`runtime/builds/${build.generation}/core.mjs`)throw new Error('Checkpoint runtime generation is inconsistent');
+  const receipt=await readJson(new URL('runtime/build.json',location.href).href,signal);
+  const build=selectRuntimeCore(receipt);
   const factory=(await import(new URL(build.entry,location.href).href)).default;
   return async options=>{
     const module=await factory(options);
@@ -2482,7 +2508,7 @@ function beginOriginalSceneLoading(){
   state.sceneLoading?.close();
   const signal=controller.signal,screen=find('.screen');
   const cancel=new AbortController();let animation=null,closed=false;
-  const owner={ready:null,close(){
+  const owner={ready:null,takeExitScene:()=>animation?.takeExitScene(),close(){
     if(closed)return;closed=true;cancel.abort();animation?.close();signal.removeEventListener('abort',owner.close);
     if(state.sceneLoading!==owner)return;
     state.sceneLoading=null;delete screen.dataset.sceneLoading;
@@ -2639,7 +2665,7 @@ function helpPageRecord(page){
   return thcrapLocalization()?.helpPages?.[page]??originalHelpPagePins[find('#variant').value]?.[page];
 }
 async function prepareOriginalEndingResources(stage,base,signal){
-  if(!terminalStageIds.has(stage.id))return null;
+  if(state.replayPlayback||!terminalStageIds.has(stage.id))return null;
   const expected=state.manifest?.nativeEndingAssets;
   const variant=find('#variant').value,rendered=variant==='ja'||!!thcrapLocalization();
   const schema=rendered?'th128-original-rendered-native-ending-resources/1':'th128-original-recorded-native-ending-resources/1';
@@ -2903,6 +2929,10 @@ async function advanceSerial(){
     if(advanced===1&&state.thpracRecorder&&!state.replayPlayback)saveEarnedPracticeMedals(state.module);
     if(advanced===2){
       await drainGameSounds();
+      if(state.replayPlayback&&JSON.parse(state.module.UTF8ToString(state.module._th128_world_pause_state())).replaySettling){
+        await drainMusicControl();
+        state.background?.tick();
+      }
       if(demo)leaveTitleDemo(demo);
       else if(state.replayPlayback)await finishOwnedReplay(true);
       else await openOriginalNativePause(true);
@@ -3663,6 +3693,8 @@ async function checkWorld(emission=false,updates=false,shots=false,selection=sta
   if(thprac&&carryToken&&!selection.practiceContinuation)throw new Error('TH128 practice carry requires its owned continuation');
   if(selection?.practiceContinuation&&(!thprac||!carryToken))throw new Error('Practice continuation requires its real opaque native carry');
   const presentation=thprac?thprac128Presentation(thprac):{skipIntro:false,bossMusic:false};
+  const outgoingBackground=selection?.handoffPresentation?.background;
+  const backgroundBank=outgoingBackground?.bank===8?65:8;
   let transitionEnabled=false,routeChoiceEnabled=false;
   const action=emission?++state.action:state.action;
   const stale=()=>ticket!==state.loading||(emission&&action!==state.action);
@@ -3936,7 +3968,7 @@ async function checkWorld(emission=false,updates=false,shots=false,selection=sta
       if(updates)await renderer.loadBank(7,playerMetadata,base,{signal});
       if(module._th128_world_enable_geometry526)await renderer.loadBank(6,textMetadata,base,{signal});
       if(shots){
-        await renderer.loadBank(8,backgroundMetadata,base,{signal});
+        await renderer.loadBank(backgroundBank,backgroundMetadata,base,{signal});
         await renderer.loadBank(5,frontMetadata,base,{signal});
         if(module._th128_world_enable_spells)await renderer.loadBank(12,cardMetadata,base,{signal});
         await renderer.loadBank(36,iceMetadata,base,{signal});
@@ -3986,9 +4018,10 @@ async function checkWorld(emission=false,updates=false,shots=false,selection=sta
         const stageModule=await backgroundFactory({print:()=>{},printErr:message=>console.warn(message)});
         if(stale())return;
         const pointer=stageModule._malloc(backgroundAnimation.length);stageModule.HEAPU8.set(backgroundAnimation,pointer);
-        const loaded=stageModule._th128_load_anm(8,pointer,backgroundAnimation.length);stageModule._free(pointer);
+        const loaded=stageModule._th128_load_anm(backgroundBank,pointer,backgroundAnimation.length);stageModule._free(pointer);
         if(!loaded)throw new Error(stageModule.UTF8ToString(stageModule._th128_error()));
-        state.background=new StageBackground(backgroundData,stageModule);
+        state.background=new StageBackground(backgroundData,stageModule,backgroundBank,
+          {skipIntro:presentation.skipIntro,openingFrames:outgoingBackground?31:61});
       }else state.background=null;
       const profilePointer=memory(profileBytes),animationPointer=memory(bulletBytes);
       const enabled=module._th128_world_enable_bullets(profilePointer,profileBytes.length,animationPointer,bulletBytes.length,0,400);
@@ -4151,11 +4184,13 @@ async function checkWorld(emission=false,updates=false,shots=false,selection=sta
           if(stale())return;
           const expected=selection.thpracReplayIdentity;
           if(expected){
-            const legacyLaserIce=expected.coreSHA256!==selection.thpracIdentity.coreSHA256
-              &&typeof module._th128_world_set_legacy_laser_ice==='function';
-            if(!practiceReplayMatchesRuntime(expected,selection.thpracIdentity,{legacyLaserIce}))
+            const compatibility=practiceReplayCompatibility(expected,selection.thpracIdentity,{
+              legacyLaserIce:typeof module._th128_world_set_legacy_laser_ice==='function',
+              equivalentCoreSHA256:checkpointModuleBuilds.get(module)?.equivalentCoreSHA256,
+            });
+            if(!compatibility)
               throw new Error('Practice replay core/resource identity differs from loaded bytes');
-            if(legacyLaserIce&&module._th128_world_set_legacy_laser_ice()!==1)
+            if(compatibility==='legacy-laser-ice'&&module._th128_world_set_legacy_laser_ice()!==1)
               throw new Error(module.UTF8ToString(module._th128_world_error())||'Could not restore recorded practice laser rules');
           }
         }
@@ -4174,6 +4209,10 @@ async function checkWorld(emission=false,updates=false,shots=false,selection=sta
         if(state.replayPlayback&&!state.titleDemoRun&&!selection.thprac)
           selection.transitionAnimation=await transitionAnimationResource().module;
         if(stale()||signal.aborted||module!==state.module)return;
+        if(selection.transitionAnimation&&sceneLoading){
+          const scene=sceneLoading.takeExitScene();
+          if(scene)selection.openingLoading={scene,ticks:0};
+        }
         installPreparedStageAudio(pendingAudio);pendingAudio=null;
         state.stageSelection=selection;state.endingResources=preparedEnding;thpracLogicClock.reset();
         if(extraRun){state.extraRun=extraRun;extraRun=null;}
@@ -4332,8 +4371,8 @@ function maybeAutoHandoff(){
   if(!token){handoffFailure(state.module.UTF8ToString(state.module._th128_world_error())||'stage carry capture returned no token');return;}
   state.pendingCarryToken=token;selection.carryToken=token;
   if(state.replayPlayback&&!state.titleDemoRun&&!selection.thprac&&state.background){
-    const [b,g,r]=state.background.camera.cameraView().fog;
-    selection.handoffPresentation={fog:[r,g,b],loading:state.stageSelection.loadingAnimation,
+    selection.handoffPresentation={background:state.background,backgroundStart:state.background.frame,
+      loading:state.stageSelection.loadingAnimation,
       elapsed:transition.elapsed};
   }
   state.active=false;state.paused=true;clock.reset();resetHighFrameratePresentation();state.pressed.clear();worldMovementInput(0,state.shotMode?761:240);
@@ -4433,6 +4472,8 @@ function originalPauseConsumer(){
     try{return await work();}catch(problem){if(current())throw problem;}
   };
   const ledger=new OwnedMenuSoundLedger();state.menuSoundLedger=ledger;
+  const menuAudio=new MenuAudioGate(sounds),gameAudio=state.audio;
+  let lastSettlementFrame=null;
   const controller=new OriginalPauseController({
     module,isCurrent:current,releaseInput:releaseOriginalPauseInput,
     consumeSound:()=>owned(async()=>{
@@ -4441,7 +4482,18 @@ function originalPauseConsumer(){
       if(owner)return owner.sound();
       return consumeMenuSoundWindow(module,sounds,ledger,{present:!window.__TH128_FAST_REPLAY__});
     }),
-    audio:new MenuAudioGate(sounds),
+    audio:{
+      enter:async()=>{
+        if(!controller.snapshot().replaySettling)return menuAudio.enter();
+        if(['suspended','interrupted'].includes(gameAudio?.state))await gameAudio.resume();
+      },
+      leave:()=>menuAudio.leave(),
+      suspend:async()=>{
+        if(controller.snapshot().replaySettling){
+          if(gameAudio?.state==='running')await gameAudio.suspend();
+        }else await menuAudio.suspend();
+      }
+    },
     onReplayOpen:()=>owned(async()=>{
       const store=state.replayStore??=new OwnedReplayStore(),slots=await store.observe();
       if(!current()||state.replayStore!==store)return;
@@ -4472,6 +4524,14 @@ function originalPauseConsumer(){
       menu.pauseOpen=false;return startLaunch(inheritThpracTools(next),'route');
     }),
     onPresentation:snapshot=>owned(async()=>{
+      if(Number.isInteger(snapshot.replaySettlementFrame)&&snapshot.replaySettlementFrame!==lastSettlementFrame){
+        lastSettlementFrame=snapshot.replaySettlementFrame;
+        await drainMusicControl();
+        if(!current())return;
+        state.background?.tick();
+        if(!snapshot.replaySettling)await menuAudio.enter();
+        if(!current())return;
+      }
       if(snapshot.replayPhase===2&&!snapshot.replayNameContextReady)bindOriginalReplayNameContext(snapshot);
       if(snapshot.replayPhase===3){
         const store=state.replayStore??=new OwnedReplayStore(),slots=state.replaySlots;
@@ -5239,64 +5299,88 @@ window.th128Debug={
     const displayedPlayer=records.find(record=>record.id===4000000&&record.drawPass==='player');
     const fpsRate=state.shotMode?originalPresentationFPS.value:null,fpsDraws=originalFPSDraws(fpsRate),canvas=find('#game');
     if(state.titleDemoRun?.overlay)records=records.concat(state.titleDemoRun.overlay.draws());
-    if(fpsDraws.length)records=records.concat(fpsDraws);
+    const pause=menu.pauseOpen&&!menu.fault?state.nativePause:null;
+    const paused=pause?.active?pause.snapshot():null;
+    const worldRender={world:true,background:stageView.background,shake:world.screenShake??[0,0]};
     syncDebugRespawnUI(world);
     syncGameplayFrameUI(world);
-    if(menu.pauseOpen&&!menu.fault&&state.nativePause){
-      const layers=splitOriginalMenuDraws(records);
-      state.renderer.render(orderDrawLayers(layers.battle,{world:true}),{world:true,background:stageView.background,shake:world.screenShake??[0,0]});
-      if(state.nativePause.active){
-        const paused=state.nativePause.snapshot();
-        state.renderer.renderOriginalPauseFrame(orderDrawLayers(layers.menu,{world:true}),paused);
-        canvas.dataset.nativePausePresentation=JSON.stringify({ready:paused.ready,kind:paused.kind,selection:paused.selection,confirm:paused.confirm,closing:paused.closing});
+    if(pause){
+      const layers=splitOriginalMenuDraws(records,{replayFinished:paused?.kind===3,replaySettling:paused?.replaySettling,
+        replaySettlementFrame:paused?.replaySettlementFrame});
+      const closingDialogue=paused?.replaySettling?orderDrawLayers(layers.dialogue,{world:true}):[];
+      if(closingDialogue.length){
+        // The original pause texture retains the portrait visible when it was
+        // captured. The live copy still finishes its closing animation.
+        state.renderer.captureOriginalPauseFrame(paused.backdrop,()=>{
+          state.renderer.render(orderDrawLayers(layers.battle.concat(closingDialogue),{world:true}),worldRender);
+        });
       }
-      syncOriginalFPSPresentation(fpsRate,fpsDraws);
+      state.renderer.render(orderDrawLayers(layers.battle,{world:true}),worldRender);
+      if(paused){
+        state.renderer.renderOriginalPauseFrame(
+          orderDrawLayers(layers.menu,{world:true}),paused,layers.hud.concat(fpsDraws),
+          closingDialogue);
+        canvas.dataset.nativePausePresentation=JSON.stringify({ready:paused.ready,kind:paused.kind,selection:paused.selection,confirm:paused.confirm,closing:paused.closing,replaySettlementFrame:paused.replaySettlementFrame});
+      }
+    }else if(stageView.openingShade){
+      state.renderer.render(orderDrawLayers(records,{world:true}),worldRender);
+      state.renderer.shadeOriginalOpening(stageView.openingShade);
+      state.renderer.render(orderDrawLayers(stageView.foreground.concat(fpsDraws),{world:true}),{overlay:true});
+    }else{
+      state.renderer.render(orderDrawLayers(records.concat(fpsDraws),{world:true}),worldRender);
+    }
+    syncOriginalFPSPresentation(fpsRate,fpsDraws);
+    if(pause&&!paused?.replaySettling){
       const dialogue=find('#dialogue-text');if(dialogue)dialogue.hidden=true;
       return records.length;
     }
-    state.renderer.render(orderDrawLayers(records,{world:true}),{world:true,background:stageView.background,shake:world.screenShake??[0,0]});
-    syncOriginalFPSPresentation(fpsRate,fpsDraws);
     if(!state.replayPlayback&&world.normalRecord?.bound&&!world.normalRecord?.tainted&&!world.normalRecord?.prepared&&state.replayNativeBound)
       if(state.module._th128_world_records_present(performance.now()/1000)!==1)throw new Error(state.module.UTF8ToString(state.module._th128_world_error())||'原生成绩显示时钟被拒绝');
-    const message=world.message;let overlay=find('#dialogue-text');
-    if(canvas.dataset.nativePausePresentation!==undefined)delete canvas.dataset.nativePausePresentation;
+    const message=world.message,spell=world.spell,locale=find('#variant').value,patch=thcrapLocalization();
+    const nativeRasters=locale==='zh'&&!patch,originalJapanese=locale==='ja'&&!patch;
+    const dialogue=messageTextLayout(message,locale,{nativeRasters,originalJapanese});
+    let overlay=find('#dialogue-text');
+    if(!pause&&canvas.dataset.nativePausePresentation!==undefined)delete canvas.dataset.nativePausePresentation;
     const playerHit={state:world.playerState,protection:world.playerProtection,deaths:world.deathsCommitted,
       motivation:world.motivationRaw,lightContact:world.playerLaserContactCounter43a90};
     canvas.dataset.nativePresentation=JSON.stringify({frame:world.frame,highFramerate:highFramerateEnabled,interpolation:presentation.interpolated?interpolation:1,nativePlayerX:nativePlayer?.x??null,displayedPlayerX:displayedPlayer?.x??null,stage:world.flow?.currentId??null,playerHit,spellId:world.spell?.active?world.spell.id:null,hud:raw.hud,spellResult:world.spell?.resultFrames>0?{frames:world.spell.resultFrames,captured:world.spell.captured}:null,messageActive:!!message?.active,messageClock:message?.clock??null,routeChoice:message?.routeChoice?.started?{phase:message.routeChoice.phase,selection:message.routeChoice.message78}:null,dialogueText:message?.active?messageTextLayout(message,find('#variant').value).map(line=>line.text).join('\n'):'',bossAnimations:records.filter(record=>record.bank===3&&record.entry===0).slice(0,16).map(record=>({id:record.id,script:record.script??null,sprite:record.sprite,clock:record.clock??null,visualTicks:record.visualTicks??null,x:record.x,y:record.y,flags:record.flags,flags2:record.flags2}))});
     if(!overlay){overlay=document.createElement('canvas');overlay.id='dialogue-text';overlay.setAttribute('aria-label','原版剧情对话');canvas.parentElement.append(overlay);}
     if(overlay.width!==canvas.width||overlay.height!==canvas.height){overlay.width=canvas.width;overlay.height=canvas.height;}
-    const spell=world.spell,locale=find('#variant').value,patch=thcrapLocalization();
-    const nativeRasters=locale==='zh'&&!patch;
-    const needsText=!!(message?.active&&message.lines?.length||spell?.pose&&spell.title?.length);
+    const needsText=!!(dialogue.length||spell?.pose&&spell.title?.length);
     if(overlay.hidden===needsText)overlay.hidden=!needsText;
     const context=needsText?overlay.getContext('2d'):null,previousText=state.stageTextPresentation;
     const reuseText=needsText&&!world.normalTerminal?.begun&&previousText?.world===world&&previousText.canvas===overlay
       &&previousText.width===overlay.width&&previousText.height===overlay.height&&previousText.locale===locale&&previousText.rasters===state.stageTextRasters;
     if(needsText&&!reuseText){context.clearRect(0,0,overlay.width,overlay.height);context.setTransform(overlay.width/640,0,0,overlay.height/480,0,0);context.lineJoin='round';context.textBaseline='top';
-      for(const line of messageTextLayout(message,locale,{nativeRasters})){
+      for(const line of dialogue){
         if(nativeRasters){
           drawOriginalStageText(context,state.stageTextRasters,{...line,kind:line.rasterKind,rawHex:line.rawHex});
         }else{
           context.save();context.translate(line.x,line.y);context.scale(line.sx,line.sy);context.textAlign=line.align;
           const size=locale==='en'?Math.max(15,line.font-2):line.font;
-          context.font=`400 ${size}px ${originalStageTextFamily(locale)}`;
-          context.lineWidth=3;context.strokeStyle='#101018';context.fillStyle='#fff';
+          context.font=`400 ${size}px ${originalJapanese?'"MS Mincho","ＭＳ 明朝","Hiragino Mincho ProN","Noto Serif CJK JP",serif':originalStageTextFamily(locale)}`;
+          context.lineWidth=3;context.strokeStyle='#101018';context.fillStyle=originalJapanese?'#000':'#fff';
+          if(originalJapanese){
+            context.beginPath();context.rect(0,0,512,20);context.clip();
+          }
           context.globalAlpha=line.outlineAlpha;if(line.outlineAlpha>0)context.strokeText(line.text,0,0);
           context.globalAlpha=line.alpha;if(line.alpha>0)context.fillText(line.text,0,0);context.restore();
         }
       }
       if(spell?.pose&&spell.title?.length){
         const pose=spell.pose;
+        context.save();context.beginPath();context.rect(128,16,384,448);context.clip();
         if(nativeRasters){
           drawOriginalStageText(context,state.stageTextRasters,{kind:'spell',rawHex:spell.title.map(value=>value.toString(16).padStart(2,'0')).join(''),x:pose.x,y:pose.y,sx:pose.sx,sy:pose.sy,alpha:(pose.color>>>24)/255,outlineAlpha:(pose.color>>>24)/255,align:'right'});
         }else{
           const title=patch?.spells?.[spell.id]??patch?.spells?.[spell.id-(spell.id%4)]
             ??new TextDecoder('shift_jis',{fatal:true}).decode(Uint8Array.from(spell.title));
-          context.save();context.translate(pose.x,pose.y);context.scale(pose.sx,pose.sy);context.globalAlpha=(pose.color>>>24)/255;
+          context.translate(pose.x,pose.y);context.scale(pose.sx,pose.sy);context.globalAlpha=(pose.color>>>24)/255;
           context.font=locale==='en'?'18px Arial, sans-serif':'18px "Microsoft YaHei","Yu Gothic",sans-serif';
           context.textAlign='right';context.lineWidth=3;context.strokeStyle='#101018';context.fillStyle='#fff';
-          context.strokeText(title,0,0);context.fillText(title,0,0);context.restore();
+          context.strokeText(title,0,0);context.fillText(title,0,0);
         }
+        context.restore();
       }
       context.resetTransform();
       state.stageTextPresentation=world.normalTerminal?.begun?null:{world,canvas:overlay,width:overlay.width,height:overlay.height,locale,rasters:state.stageTextRasters};

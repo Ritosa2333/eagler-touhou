@@ -243,6 +243,9 @@ struct Application final:GameMedia,InGameMenuServices,TitleServices,EndingServic
     MotionCapture motionCapture{graphics};
     GamePresentation presentation{motionCapture,resources,*this};InGameMenus menus{resources,*this};
     bool motionEnabled=false,motionPending=false;
+    double fps_sample_start=-1.;
+    u32 fps_sample_frames=0;
+    char fps_label[24]{};
 #ifdef __EMSCRIPTEN__
     double displayPeriod=0.,motionBase=-1.,motionCost=0.;
     float lastMotionPhase=0.;
@@ -276,9 +279,6 @@ struct Application final:GameMedia,InGameMenuServices,TitleServices,EndingServic
 #else
     bool motion_netplay_enabled=false;
     double motion_deadline=-1.,motion_main_present_at=0.,motion_extra_cost=0.;
-    double fps_sample_start=-1.;
-    u32 fps_sample_frames=0;
-    char fps_label[24]{};
 
     u32 motion_side() const { return network.active?network.side:0; }
 
@@ -606,31 +606,6 @@ struct Application final:GameMedia,InGameMenuServices,TitleServices,EndingServic
         {TH09_PERF_SCOPE(warm_cost,WarmResources);session->warm_resources();}
         ++frames;return error.empty();
     }
-#ifdef __EMSCRIPTEN__
-    void draw(bool present=true,bool capture=true){
-        TH09_PERF_SCOPE(draw_cost,SemanticDraw);
-        std::array<const AnmVm*,2> bodies{};
-        bool recording=false;
-        if(motionEnabled&&capture){
-            motionBase=-1.;lastMotionPhase=0.;
-            for(int side=0;side<2;++side){
-                if(const auto* player=motion_player(side)){
-                    const auto& progress=world->rules.progress;
-                    shipMotion[side].observe(player,progress.stage,progress.round,progress.round_frames,
-                        player->control.player_state,player->motion.position);
-                    bodies[side]=&player->body;
-                }else shipMotion[side].reset();
-            }
-            recording=bodies[0]||bodies[1];
-            if(recording){motionCapture.begin(bodies);active_motion_capture=&motionCapture;}
-            else motionCapture.invalidate();
-        }
-        presentation.begin_frame(in_title||session->phase==SessionPhase::ending);if(in_title){title->draw();presentation.ascii.draw_text();presentation.ascii.clear_text();}else if(session->phase==SessionPhase::ending)session->ending->draw();else world->draw();presentation.finish_frame();
-        TH09_PERF_STOP(draw_cost);
-        if(recording){active_motion_capture=nullptr;motionCapture.end();}
-        if(present){TH09_PERF_SCOPE(present_cost,Present);graphics.present();}
-    }
-#else
     void queue_frame_rate(bool presenting){
         if(in_title||!world||session->phase!=SessionPhase::match||!(world->battle->state.flags&4u)){
             fps_sample_start=-1.;
@@ -661,6 +636,32 @@ struct Application final:GameMedia,InGameMenuServices,TitleServices,EndingServic
         ascii.scale=scale;
         ascii.field_view=field;
     }
+#ifdef __EMSCRIPTEN__
+    void draw(bool present=true,bool capture=true){
+        TH09_PERF_SCOPE(draw_cost,SemanticDraw);
+        std::array<const AnmVm*,2> bodies{};
+        bool recording=false;
+        if(motionEnabled&&capture){
+            motionBase=-1.;lastMotionPhase=0.;
+            for(int side=0;side<2;++side){
+                if(const auto* player=motion_player(side)){
+                    const auto& progress=world->rules.progress;
+                    shipMotion[side].observe(player,progress.stage,progress.round,progress.round_frames,
+                        player->control.player_state,player->motion.position);
+                    bodies[side]=&player->body;
+                }else shipMotion[side].reset();
+            }
+            recording=bodies[0]||bodies[1];
+            if(recording){motionCapture.begin(bodies);active_motion_capture=&motionCapture;}
+            else motionCapture.invalidate();
+        }
+        queue_frame_rate(present||capture);
+        presentation.begin_frame(in_title||session->phase==SessionPhase::ending);if(in_title){title->draw();presentation.ascii.draw_text();presentation.ascii.clear_text();}else if(session->phase==SessionPhase::ending)session->ending->draw();else world->draw();presentation.finish_frame();
+        TH09_PERF_STOP(draw_cost);
+        if(recording){active_motion_capture=nullptr;motionCapture.end();}
+        if(present){TH09_PERF_SCOPE(present_cost,Present);graphics.present();}
+    }
+#else
     void draw(bool present=true,bool captureDeferredMotion=false){
         TH09_PERF_SCOPE(draw_cost,SemanticDraw);
         const auto* player=(present||captureDeferredMotion)?motion_player():nullptr;
@@ -674,9 +675,7 @@ struct Application final:GameMedia,InGameMenuServices,TitleServices,EndingServic
 #endif
             }else motionCapture.invalidate();
         }
-#ifndef __EMSCRIPTEN__
         queue_frame_rate(present||captureDeferredMotion);
-#endif
         presentation.begin_frame(in_title||session->phase==SessionPhase::ending);
         if(in_title){title->draw();presentation.ascii.draw_text();presentation.ascii.clear_text();}else if(session->phase==SessionPhase::ending)session->ending->draw();else world->draw();presentation.finish_frame();
         TH09_PERF_STOP(draw_cost);
@@ -1447,6 +1446,7 @@ TH09_EXPORT("th09_motion_smoothing") void th09_motion_smoothing(u32 enabled){
     if(!probe)return;
     probe->reset_motion();
     probe->motionEnabled=enabled!=0;
+    probe->graphics.backend.track_present_completion(enabled!=0);
 }
 #if TH09_DEVELOPMENT_HARNESS
 TH09_EXPORT("th09_probe_extra_presentations") u32 th09_probe_extra_presentations(){
@@ -1460,7 +1460,7 @@ TH09_EXPORT("th09_loop_stop") void th09_loop_stop(){recovery_schedule.Cancel();r
 static bool run_frame(double time, u32 epoch){
     if(!running||epoch!=loop_epoch)return false;
     TH09_PERF_SCOPE(callback_cost,FrameCallback);
-    const double begin=now_ms(),delta=previous_frame<0?0:(time-previous_frame)/1000.;previous_frame=time;
+    const double begin=now_ms(),delta=multiplayer::FrameSchedule::elapsed(time,previous_frame);
     if(suspended||!probe){cadence.reset();return true;}
     const bool active=rollback_active&&network.active;
     // A pending due tick ignores new wall-time credit. Keep phase advice
@@ -1495,7 +1495,7 @@ TH09_EXPORT("th09_loop_start") void th09_loop_start(){
     emscripten_request_animation_frame_loop([](double time,void* epoch)->EM_BOOL{
         if(!running||uintptr_t(epoch)!=loop_epoch)return EM_FALSE;
         TH09_PERF_SCOPE(callback_cost,FrameCallback);
-        const double begin=emscripten_get_now(),delta=previous_frame<0?0:(time-previous_frame)/1000.;previous_frame=time;
+        const double begin=emscripten_get_now(),delta=multiplayer::FrameSchedule::elapsed(time,previous_frame);
         if(suspended||!probe){cadence.reset();return EM_TRUE;}
         if(probe->motionEnabled)probe->observe_refresh(delta*1000.);
         const bool active=rollback_active&&network.active;
@@ -1564,6 +1564,7 @@ TH09_EXPORT("th09_title_status") const i32* th09_title_status(){static i32 value
 TH09_EXPORT("th09_probe_title_details") const i32* th09_probe_title_details(){static i32 v[12]{};if(!probe||!probe->title)return v;auto& p=*probe;v[0]=p.background_image;v[1]=p.title_images["title00.png"];v[2]=p.title_images["select00.png"];v[3]=p.title->animations.size()>2?p.title->animations[2].color1.d3dColor:0;v[4]=p.settings.extra_lives;v[5]=p.settings.frameskip;v[6]=p.settings.extra_unlocked[12];return v;}
 TH09_EXPORT("th09_probe_save_replay") u32 th09_probe_save_replay(){return probe&&probe->title_save_replay("replay/th9_25.rpy","TEST");}
 TH09_EXPORT("th09_probe_world") const i32* th09_probe_world(){return probe?audit::snapshot(probe->world,probe->state):nullptr;}
+TH09_EXPORT("th09_probe_frame_rate") const char* th09_probe_frame_rate(){return probe?probe->fps_label:"";}
 TH09_EXPORT("th09_probe_stop_boundary_waits") const u32* th09_probe_stop_boundary_waits(){return probe_stop_boundary_waits.data();}
 TH09_EXPORT("th09_probe_stop_draw") const u32* th09_probe_stop_draw(){
     static u32 words[9]{};if(probe&&probe->world&&!probe->in_title){words[8]=probe->stop_state();
