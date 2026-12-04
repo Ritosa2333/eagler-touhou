@@ -490,7 +490,7 @@
     "th08": {
       "normal": "ports/th08",
       "multiplayer": "ports/th08-mp",
-      "base": "47f76681ff4e5bcb61a02b35056d82a00755b380",
+      "base": "95beac9bbd2eb953abeec3be90f925773693cd37",
       "history": [
         {
           "kind": "manual",
@@ -733,6 +733,25 @@
           "note": "普通版与多人版采用相同的原生数值辅助函数链接方式。",
           "normalHistory": "24428645ae9f80a67724a6058cc32a0f682e43dc",
           "multiplayerHistory": "48c5bb8d965e43e22063ed1720d592161c1ee5f2"
+        },
+        {
+          "kind": "manual",
+          "base": "47f76681ff4e5bcb61a02b35056d82a00755b380",
+          "source": "95beac9bbd2eb953abeec3be90f925773693cd37",
+          "targetHead": "4655a3f7c31b37d5b7a2a913770691d16195780e",
+          "paths": [
+            "ports/th08-mp/desktop/Main.cpp"
+          ],
+          "note": "共用桌面入口由普通版目录提供，MP 目标直接编译同一文件；接入本机准备与房间身份校验，MP 内沿用桌面目录删除。Windows/Linux 入口与 Linux 双人观战回归通过。"
+        },
+        {
+          "kind": "git-merge",
+          "source": "95beac9bbd2eb953abeec3be90f925773693cd37",
+          "targetHead": "4655a3f7c31b37d5b7a2a913770691d16195780e",
+          "integration": "committed",
+          "normalHistory": "82cb4843a80aab01a409a3ba49b6974cf6c84b48",
+          "multiplayerHistory": "20672e557fdc1dacc0cc62ff4ece566e08f567b2",
+          "note": "共用桌面入口由普通版目录提供，MP 目标直接编译同一文件；接入本机准备与房间身份校验，MP 内沿用桌面目录删除。Windows/Linux 入口与 Linux 双人观战回归通过。"
         }
       ],
       "origin": {
