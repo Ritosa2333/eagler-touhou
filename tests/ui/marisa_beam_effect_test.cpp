@@ -1,6 +1,6 @@
-#include "ui_test_fixtures.hpp"
 #include "../harness/test_framework.hpp"
 #include "game/StagePresentation.hpp"
+#include "ui_test_fixtures.hpp"
 
 using namespace th13;
 using namespace th13::test;
@@ -73,8 +73,10 @@ TEST(youmu_slash_resolves_created_player_vm_before_collision) {
 }
 
 TEST(youmu_charge_effect_is_created_interrupted_and_retired_synchronously) {
-    GameRandom random; AnmEnvironment environment;
-    AnmManager animations(random, environment); Graphics graphics;
+    GameRandom random;
+    AnmEnvironment environment;
+    AnmManager animations(random, environment);
+    Graphics graphics;
     AnmRenderer renderer(graphics);
     CHECK(load_bank(animations, 6, synthetic_anm(1, trivial_scripts(19))));
     StagePresentation presentation(animations, renderer, {4, 5, 6}, 0);
@@ -93,26 +95,49 @@ TEST(youmu_charge_effect_is_created_interrupted_and_retired_synchronously) {
     CHECK(vm->visual.render_flags & 0x20u);
 }
 
+TEST(missile_impact_interrupts_the_registered_vm_once_on_its_next_update) {
+    GameRandom random;
+    AnmEnvironment environment;
+    AnmManager animations(random, environment);
+    Graphics graphics;
+    AnmRenderer renderer(graphics);
+    auto scripts = trivial_scripts(17);
+    scripts[16] = {wait(), label(1), {100, 0, {10000, 10022}, 2}, wait(), stop()};
+    CHECK(load_bank(animations, 6, synthetic_anm(1, scripts)));
+    StagePresentation presentation(animations, renderer, {4, 5, 6}, 0);
+    PlayerShot shot;
+    shot.script = 16;
+    shot.generation = 19;
+    CHECK(presentation.initialize_player_shot(shot, 0));
+    const auto before = random.index();
+    CHECK(presentation.missile_impact(shot.generation));
+    CHECK_EQ(random.index(), before);
+    CHECK(animations.update(false));
+    CHECK_EQ(random.index(), before + 2);
+    CHECK(presentation.missile_impact(shot.generation));
+    CHECK(animations.update(false));
+    CHECK_EQ(random.index(), before + 2);
+}
+
 TEST(shot_birth_initializes_before_its_separate_manager_update) {
-    GameRandom random; AnmEnvironment environment;
-    AnmManager animations(random, environment); Graphics graphics;
+    GameRandom random;
+    AnmEnvironment environment;
+    AnmManager animations(random, environment);
+    Graphics graphics;
     AnmRenderer renderer(graphics);
     auto scripts = trivial_scripts(13);
-    // pl01 script11's time1 detached spawn is the original f2341 mechanism.
-    // Its child's time0 random read must occur in that same frame, after the
-    // parent's separate time0 initialization and time1 manager update.
     scripts[11] = {{300, -1, {0}}, {0, 1, {}}, {504, 1, {12}}, wait(), stop()};
     scripts[12] = {{100, 0, {10000, 10022}, 2}, wait(), stop()};
     CHECK(load_bank(animations, 6, synthetic_anm(1, scripts)));
     StagePresentation presentation(animations, renderer, {4, 5, 6}, 0);
-    PlayerShot shot; shot.alive = true; shot.script = 11; shot.generation = 19;
+    PlayerShot shot;
+    shot.alive = true;
+    shot.script = 11;
+    shot.generation = 19;
     const auto before = random.index();
     CHECK(presentation.initialize_player_shot(shot, 0));
     CHECK_EQ(random.index(), before);
-    // 0x445c40: the birth path itself allocates, template-copies, primes one
-    // tick and tail-inserts (0x46f3f0), so the VM is registered immediately.
     CHECK_EQ(animations.registry.count(), 1u);
-    // Repeated observation of the already initialized shot must not tick it.
     CHECK(presentation.initialize_player_shot(shot, 0));
     CHECK_EQ(random.index(), before);
     CHECK_EQ(animations.registry.count(), 1u);
@@ -121,9 +146,6 @@ TEST(shot_birth_initializes_before_its_separate_manager_update) {
     StageBattle battle;
     battle.player_phase = StageBattle::PlayerPhase::Dying;
     battle.shots.push_back(shot);
-    // 0x4464d0 semantics: sync only writes the live pose; the chain tick that
-    // advances the script (and spawns the script-12 child) is the main-pool
-    // update, which runs after sync in the production frame order.
     CHECK(presentation.sync(battle, 0));
     CHECK_EQ(random.index(), before);
     CHECK(animations.update(false));

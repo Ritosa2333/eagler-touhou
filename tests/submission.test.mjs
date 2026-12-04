@@ -13,8 +13,9 @@ test('actual GraphicsDevice native submission controls (no SDL/GLES dependency)'
   const dir=mkdtempSync(join(tmpdir(),'th13-submission-'));
   const compile=spawnSync('g++',['-std=c++17','-O2','-Wall','-Wextra','-Werror','-Wno-attributes',
     '-Wno-missing-field-initializers','-fno-exceptions','-fno-rtti','-ffp-contract=off',
-    '-I'+resolve(port,'tests/submission/include'),resolve(port,'tests/submission/submission_test.cpp'),
-    resolve(port,'web/cpp/sdl/GraphicsDevice.cpp'),resolve(port,'web/cpp/game/TextureImage.cpp'),
+    '-I'+resolve(port,'tests/submission/include'),'-I'+resolve(port,'../../common/include'),resolve(port,'tests/submission/submission_test.cpp'),
+    resolve(port,'web/cpp/sdl/GraphicsDevice.cpp'),resolve(port,'web/cpp/sdl/LanguagePack.cpp'),
+    resolve(port,'web/cpp/game/TextureImage.cpp'),resolve(port,'web/cpp/game/AnmTextureDecode.cpp'),
     '-o',join(dir,'test')],{encoding:'utf8'});
   assert.equal(compile.status,0,compile.stdout+compile.stderr);
   const run=spawnSync(join(dir,'test'),[dir],{encoding:'utf8'});
@@ -48,7 +49,9 @@ test('production submission bypass guard and legacy-only title supplements',()=>
     assert.doesNotMatch(text,/capture_shadow|capture_handles_/,path);
   }
   const device=source('web/cpp/sdl/GraphicsDevice.cpp');
-  assert.match(device,/c\.dispatch\(backend, submission_trace, trace_resource, this\)/);
+  const submit=device.match(/void GraphicsDevice::submit\([^\n]+\n([\s\S]*?)\n}/)?.[1];
+  assert.ok(submit);
+  assert.match(submit,/submission_trace\.consume\(c, trace_resource, this\)[\s\S]*draw\.consume\(backend\)[\s\S]*c\.consume\(backend\)/);
   assert.doesNotMatch(device,/draw_capture\s*=/);
   assert.match(source('web/cpp/game/TitleFrame.cpp'),/!draw_capture\s*\|\|\s*!draw_capture->legacy_harness\(\)/);
   assert.match(source('web/cpp/game/DrawCapture.hpp'),/#ifdef __EMSCRIPTEN__\s+return false;/);

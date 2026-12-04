@@ -1,7 +1,8 @@
-// Shared static thcrap pack installer. The launcher sends the same
-// eagler-touhou/thcrap-static-pack/1 payload used by the other titles.
 export async function installLanguagePack(core, pack, game) {
-  if (!pack) return;
+  if (!pack) {
+    removeLanguagePack(core);
+    return;
+  }
   if (typeof pack.url !== 'string' || typeof pack.language !== 'string' ||
       !Number.isInteger(pack.bytes) || pack.bytes <= 0 || !pack.manifest ||
       !Array.isArray(pack.files)) throw Error('Invalid TH13 language pack');
@@ -15,9 +16,10 @@ export async function installLanguagePack(core, pack, game) {
   const safe = path => typeof path === 'string' && path.startsWith(prefix) && path.length <= 240 &&
     !path.includes('\\') && path.split('/').slice(1).every(part => part && part !== '.' && part !== '..') &&
     !/\.(?:ecl|std|sht)$/i.test(path);
+  const marker = prefix + 'runtime-language.txt';
   const expected = new Map();
   for (const file of manifest.files) {
-    if (!safe(file.path) || !Number.isInteger(file.bytes) || file.bytes < 0 || file.bytes > 64 * 1024 * 1024 ||
+    if (!safe(file.path) || file.path === marker || !Number.isInteger(file.bytes) || file.bytes < 0 || file.bytes > 64 * 1024 * 1024 ||
         expected.has(file.path)) throw Error('Invalid TH13 language file');
     expected.set(file.path, file);
   }
@@ -28,16 +30,18 @@ export async function installLanguagePack(core, pack, game) {
         file.bytes.length !== expected.get(file.path)?.bytes) throw Error('TH13 language file mismatch');
     seen.add(file.path);
   }
-  for (const path of core.__th13LanguageFiles || []) {
-    try { core.FS.unlink(path); } catch {}
-  }
-  core.__th13LanguageFiles = [];
+  removeLanguagePack(core);
+  core.FS.mkdirTree(prefix.slice(0, -1));
   for (const file of pack.files) {
     core.FS.mkdirTree(file.path.slice(0, file.path.lastIndexOf('/')));
     core.FS.writeFile(file.path, file.bytes, {canOwn: true});
     core.__th13LanguageFiles.push(file.path);
   }
-  const marker = prefix + 'runtime-language.txt';
   core.FS.writeFile(marker, pack.language);
   core.__th13LanguageFiles.push(marker);
+}
+
+function removeLanguagePack(core) {
+  for (const path of core.__th13LanguageFiles || []) core.FS.unlink(path);
+  core.__th13LanguageFiles = [];
 }
