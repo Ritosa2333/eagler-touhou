@@ -262,7 +262,7 @@ jobs:
       cancel-in-progress: true
     env:
       EMSDK_VERSION: ${{ matrix.game == 'th128' && '4.0.22' || '6.0.9' }}
-      EAGLER_BUILD_JOBS: ${{ matrix.game == 'th14' && '2' || 'auto' }}
+      EAGLER_BUILD_JOBS: auto
       CCACHE_BASEDIR: ${{ github.workspace }}
       CCACHE_MAXSIZE: 256M
       EM_COMPILER_WRAPPER: ccache
