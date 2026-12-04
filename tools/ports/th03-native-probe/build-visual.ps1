@@ -19,6 +19,8 @@ $actual = (& git -C $sourcePath rev-parse HEAD).Trim()
 if ($LASTEXITCODE -ne 0 -or $actual -ne $revision) { throw "Expected th98port revision $revision, got $actual" }
 $workspace = Join-Path $buildPath 'source'
 New-Item -ItemType Directory -Force -Path $workspace | Out-Null
+# Emscripten emits CommonJS factories even under the monorepo's ESM package.
+[IO.File]::WriteAllText((Join-Path $buildPath 'package.json'), '{"type":"commonjs"}')
 & git -C $sourcePath archive --format=tar $revision -o (Join-Path $buildPath 'source.tar')
 if ($LASTEXITCODE -ne 0) { throw 'Source archive failed' }
 & tar -xf (Join-Path $buildPath 'source.tar') -C $workspace
