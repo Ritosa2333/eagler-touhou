@@ -621,6 +621,24 @@ TEST(spirit_collect_kind1_max_point_and_char2_trance) {
     CHECK_EQ(fix.progress.ending_points, 3);
 }
 
+TEST(spirit_homing_rounds_squared_distance_at_original_boundary) {
+    Fixture fix(-54.9140625f, 90.3046875f);
+    ItemManager mgr;
+    Spirit& spirit = mgr.spirits()[0];
+    spirit.alive = true;
+    spirit.state = 1;
+    spirit.kind = 1;
+    spirit.x = 24.92f;
+    spirit.y = 143.62f;
+
+    mgr.update_spirits(fix.collector);
+    CHECK_EQ(spirit.state, 1);
+
+    fix.collector.x += 0.015625f;
+    mgr.update_spirits(fix.collector);
+    CHECK_EQ(spirit.state, 2);
+}
+
 TEST(spirit_dying_player_no_collect_slow_home) {
     GameRandom random(3);
     SessionState session;
