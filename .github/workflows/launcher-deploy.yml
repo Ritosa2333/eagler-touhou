@@ -26,6 +26,7 @@ permissions:
 
 env:
   LAUNCHER_PRODUCTION_ORIGIN: ${{ vars.LAUNCHER_PRODUCTION_ORIGIN }}
+  LAUNCHER_GAME_RESOURCE_ORIGIN: ${{ vars.LAUNCHER_GAME_RESOURCE_ORIGIN }}
 
 concurrency:
   group: >-
@@ -252,6 +253,14 @@ jobs:
           EMSDK_VERSION: ${{ matrix.game == 'th128' && '4.0.22' || '6.0.9' }}
         run: |
           plan="$RUNNER_TEMP/runtime-plan/release-plan.json"
+          if [[ $GAME == th02 || $GAME == th04 ]]; then
+            rustup target add wasm32-unknown-unknown
+            sudo apt-get update -qq
+            sudo apt-get install -y nasm
+          fi
+          if [[ $GAME =~ ^th0[124]$ ]]; then
+            exit 0
+          fi
           if jq -e --arg game "$GAME" 'any(.updates[]; .game == $game and .recipe != null)' "$plan" >/dev/null; then
             exit 0
           fi
