@@ -165,12 +165,32 @@ async function installPackageFromAcquisitionExclusive({
   let generation = plan.generation;
   let completed = resolvedDesiredFileIds.length - plan.needs.length;
   try {
-    for (const fileId of plan.needs) {
+    const prefetchWindow = resolvedSource === "remote" && descriptor.game === "bro" ? 6 : 1;
+    const pendingReads = new Map();
+    function prime(index) {
+      const fileId = plan.needs[index];
+      if (fileId === undefined) return;
+      const declaration = descriptor.files[fileId];
+      const read = async () => {
+        throwIfAborted(signal);
+        const verified = declaration?.sha256 && declaration?.bytes != null
+          ? await readVerifiedPackageObjectBySha256(declaration.sha256, declaration.bytes)
+          : null;
+        return verified ? {verified} : {acquired: await acquire(fileId, declaration)};
+      };
+      // A later read may fail before its turn. Keep its rejection handled
+      // while the current file is verified and committed to the pending row.
+      pendingReads.set(fileId, read().then(value => ({value}), error => ({error})));
+    }
+    for (let index = 0; index < prefetchWindow; index++) prime(index);
+    for (const [index, fileId] of plan.needs.entries()) {
       throwIfAborted(signal);
       const declaration = descriptor.files[fileId];
-      const verified = declaration?.sha256 && declaration?.bytes != null
-        ? await readVerifiedPackageObjectBySha256(declaration.sha256, declaration.bytes)
-        : null;
+      const result = await pendingReads.get(fileId);
+      pendingReads.delete(fileId);
+      if ('error' in result) throw result.error;
+      const {verified, acquired} = result.value;
+      if (prefetchWindow > 1) prime(index + prefetchWindow);
       if (verified) {
         generation = await attachPendingPackageObject(
           descriptor.game,
@@ -181,9 +201,9 @@ async function installPackageFromAcquisitionExclusive({
         );
         completed++;
         onProgress?.({ completed, total: resolvedDesiredFileIds.length, fileId, found: true, reused: true });
+        if (prefetchWindow === 1) prime(index + 1);
         continue;
       }
-      const acquired = await acquire(fileId, declaration);
       throwIfAborted(signal);
       const acquiredBytes = acquired instanceof ArrayBuffer
         ? acquired.byteLength
@@ -219,6 +239,7 @@ async function installPackageFromAcquisitionExclusive({
       completed++;
       onProgress?.({ completed, total: resolvedDesiredFileIds.length, fileId, found: acquiredBytes >= 0 });
       throwIfAborted(signal);
+      if (prefetchWindow === 1) prime(index + 1);
     }
     // Cancellation is honored until the commit transaction begins. Once the
     // transaction has committed, the operation is complete and later aborts

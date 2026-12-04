@@ -984,6 +984,26 @@ export class EaglerRuntimeAdapter {
   /** return-room：对局结束后把画面交回原生主菜单（BRO 没有单独的标题界面，
    *  主菜单就是 stage menu，见 game/THlib/UI/title.lua:3）。 */
   _cmdReturnRoom() {
+    // The managed Relay gives every approved restart a new signaling ticket.
+    // Stop consuming the retired run before rendering the room title again.
+    if (this._relaySignal && this.multi) {
+      const previous = this.multi;
+      this.multi = null;
+      this.multiStarted = false;
+      this.matchArmed = false;
+      this._relaySignal = null;
+      this._netStartRequested = false;
+      this._rtcReadyWired = false;
+      this._watchdogWired = false;
+      this._gateOpenWired = false;
+      this._delayProbeArmed = false;
+      this.netplayRoute = null;
+      this.netplayDelayProbe = null;
+      this.netplayConnectError = null;
+      globalThis.__eaglerNetplayLanActive = false;
+      globalThis.__eaglerNetplayTransport = 'connecting';
+      previous.disconnect();
+    }
     const hook = this.returnRoomHook;
     const deferred = Promise.resolve()
       .then(() => (typeof hook === 'function' ? hook() : this._forceMenu()))
@@ -1173,6 +1193,11 @@ export class EaglerRuntimeAdapter {
         this.multi = this._createMulti(mod, np);
       }
       const multi = this.multi;
+      if (this._relaySignal && this.Module) {
+        globalThis.Module = this.Module;
+        this.Module.eaglerOptions = this.config.options;
+        this._installTransportGlobal();
+      }
       // eagler relay：DC open 后必须回报 rtc-ready，否则 route 选路超时会关掉
       // 所有信令 socket（netplay-relay.mjs:1369-1394 / :1021-1025）。
       if (this._relaySignal && typeof multi.on === 'function' && !this._rtcReadyWired) {
@@ -1344,6 +1369,8 @@ export class EaglerRuntimeAdapter {
     if (type === 'route') {
       const prevRoute = this.netplayRoute;
       this.netplayRoute = message.mode === 'rtc' ? 'rtc' : (message.mode || null);
+      globalThis.__eaglerNetplayTransport = this.netplayRoute || 'connecting';
+      globalThis.__eaglerNetplayPath = globalThis.__eaglerNetplayTransport;
       if (message.mode === 'failed') {
         this.netplayWiring = { ...(this.netplayWiring || {}), routeFailed: true, reason: message.reason || 'route-failed' };
         // 之前只写状态字段、无行为（routeFailed 全仓仅测试读取）：relay 判路失败时
@@ -1382,6 +1409,11 @@ export class EaglerRuntimeAdapter {
     if (multi.role === 'host' && multi.stats) multi.stats.lastRemoteFrame = -1;
     this._gateArmed = true;
     this._gateOpened = false;
+    if (this._relaySignal) {
+      multi.on('gate-open', () => {
+        if (this.multi === multi) globalThis.__eaglerNetplayLanActive = true;
+      });
+    }
     if (multi.role !== 'host' || typeof multi.on !== 'function' || this._gateOpenWired) return;
     this._gateOpenWired = true;
     multi.on('input', () => {
@@ -1406,6 +1438,7 @@ export class EaglerRuntimeAdapter {
     if (multi.role !== 'host' || typeof multi.beginRouteSurvey !== 'function') return;
     try {
       const report = await multi.beginRouteSurvey({ applyDelay: false });
+      if (this.multi !== multi) return;
       const dp = typeof multi.computeDelayProbe === 'function'
         ? multi.computeDelayProbe(report) : null;
       if (!dp || !dp.valid) return;
@@ -1448,6 +1481,11 @@ export class EaglerRuntimeAdapter {
   stepNetplayFrame(frame) {
     const multi = this.multi;
     if (!multi || typeof multi.stepGame !== 'function') return { advanced: false, reason: 'no-multi' };
+    // The receive frontier starts at frame 1. During connection setup the peer
+    // cannot send input, so keep the frame number until the channel opens.
+    if (multi.gate?.gated && !multi.gate.opened && multi.net && !multi.net.ready) {
+      return { advanced: false, reason: 'waiting-for-input-channel' };
+    }
     // 暂停同步：每帧探测本机 Lua pause_menu 状态变化，广播 PAUSE/RESUME 给对端
     // （ESC 是纯 Lua 本地行为、不进 KEY_BIT，必须从 Lua 侧读状态再走网络）。
     this._pollLocalPause(multi, frame);
@@ -2002,7 +2040,20 @@ export class EaglerRuntimeAdapter {
     // 默认桥：把 BRO 门面的输入收发暴露成最小 transport 面（方法名接入时核对）。
     const self = this;
     const bridge = {
-      get ready() { return !!(self.multi && self.multi.net); },
+      get ready() { return self.multi?.net?.ready === true; },
+      get peers() {
+        const multi = self.multi;
+        const net = multi?.net;
+        if (!net) return new Map();
+        const connections = multi.mesh ? multi.mesh.peers : [[1 - multi.player, net]];
+        const result = new Map();
+        for (const [player, connection] of connections) {
+          // BRO uses one reliable data channel for control and inputs.
+          const open = connection.ready && multi.gate.opened;
+          result.set(player, {pc: connection.pc, inputOpen: open, controlOpen: open});
+        }
+        return result;
+      },
       get player() { return self.netplay ? self.netplay.player : (self.multi ? self.multi.player : 0); },
       get playerCount() { return self.netplay ? self.netplay.playerCount : (self.multi ? self.multi.maxPlayers : 2); },
       send(frame, keys) {

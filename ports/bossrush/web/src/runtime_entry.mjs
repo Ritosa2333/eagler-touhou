@@ -402,7 +402,9 @@ export async function startBRO(options = {}) {
 
         const stepOne = () => {
           input.syncHeld();
-          const r = adapter.stepNetplayFrame(runtime.frames + 1);
+          // Title previews advance runtime.frames before a room run exists.
+          const netplayFrame = netplay.gate.lastWallFrame + 1;
+          const r = adapter.stepNetplayFrame(netplayFrame);
           // 开局栅栏等待期：stepGame 只喂输入、不推进引擎（r.gated=true）。
           // 这里必须继续推进墙钟帧号，否则传给 stepNetplayFrame 的 frame 永远
           // 不变 → multiplayer.gate.lastWallFrame 冻结 → host 的 openGate 算不出
@@ -430,7 +432,7 @@ export async function startBRO(options = {}) {
         // 因为被节流的 rAF 根本攒不出那么多时间步）。落后越多补得越多，
         // 但每 rAF 有 CATCHUP_MAX 上限，保证主线程不会被单次大批量重放卡死。
         if (frameTarget >= 0 && paceDelayMs === 0) {
-          let behind = frameTarget - runtime.frames - 2;
+          let behind = frameTarget - netplay.gate.lastWallFrame - 2;
           while (behind > 0 && stepped < 4 + CATCHUP_MAX) {
             if (!stepOne()) break;
             stepped++;
