@@ -172,6 +172,8 @@ th17 的旧宿主在游戏线程等待 250 ms 时停止补给。Windows 和 Linu
 
 观战输入、游标和检查点的格式由游戏与共用协议负责。当前原生观战流和房间信令使用 libdatachannel 的 WebSocket，浏览器使用 WebSocket 接口，两端交付相同的应用消息，传输经过 TCP、可选 TLS 与 WebSocket，未使用 ICE。libdatachannel 不定义观战消息格式，替换原生 WebSocket 实现时沿用这些消息及顺序、反压、取消和关闭约定。[th09 观战流](../../ports/th09/desktop/SpectatorStream.cpp) | [共用观战传输](../../common/src/netplay/NativeStagePeerTransport.cpp) | [浏览器观战传输](../../common/src/netplay/BrowserPeerTransport.cpp)
 
+TLS 证书链与主机名由 SDK 校验，Windows 宿主提供系统根证书，证书不可用时拒绝连接。Windows 房间构建要求包含校验补丁的 SDK，已有运行包需随 SDK 重建并按候选验收。[依赖接入](../../common/third_party/libdatachannel/README.md) | [证书与关闭验收](../../archive/native-platform-audit-20261130/README.md#原生-websocket-证书校验)
+
 玩家的 WebRTC DataChannel 需要兼容浏览器的 SCTP、DTLS 与 ICE 协议栈。libdatachannel 提供这一实现，其他兼容实现也可承载相同的应用消息。其 ICE 后端可选择 libjuice 或 libnice。libnice 本身负责 ICE，并引入 GLib 依赖，单独使用时还需接入 DTLS、SCTP 与 DataChannel 协商才能连接浏览器。后端选择按目标网络能力与交付成本验收，现有 libnice 混合平台结果见下表。[DataChannel 标准](https://www.rfc-editor.org/rfc/rfc8831.html) | [后端选项](https://github.com/paullouisageneau/libdatachannel/blob/master/BUILDING.md) | [libnice](https://libnice.freedesktop.org/)
 
 待开局记录由大厅中的原玩家席位持有，临时断网沿用已有重连宽限期。观战接入期限与玩家加载期限分别管理，玩家离房或双方返回后及时释放记录。[共用中继约定](../../services/relay/docs/protocol.md#等待室消息) | [Web 与原生慢启动验收](../../archive/native-platform-audit-20261130/README.md#th14-慢启动与中继清理)
