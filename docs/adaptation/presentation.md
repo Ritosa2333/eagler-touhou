@@ -46,7 +46,7 @@ th12 的托管帧循环检查直接运行浏览器循环、显示限频器和插
 
 ## Windows 原生画面提交
 
-原生目标全程禁用垂直同步及自适应垂直同步。共用 SDL 入口在创建图形上下文后将交换间隔设为 `0` 并读回，EGL 窗口表面还要核对配置的最小交换间隔，确认后端能接受 `0`。查验失败即中止启动。窗口模式、游戏配置与环境变量均无法开启同步。正常游玩使用独立于刷新率的软件节拍，全速回放跳过节拍等待。各原生平台的接入与验证进度见[架构审查](../architecture/native-platforms.md)。[启动检查](../../common/include/eagler/presentation/SdlSwapInterval.hpp) | [th09 旧设置复测](../../archive/th09-windows-native-20261128/README.md#原版回放)
+原生目标全程禁用垂直同步及自适应垂直同步。共用 SDL 入口在创建图形上下文后将交换间隔设为 `0` 并读回，EGL 窗口表面还要核对配置的最小交换间隔，确认后端能接受 `0`。查验失败即中止启动。GLX 客户端没有任何交换间隔扩展时（X11 软件渲染会话，如 Xvfb）没有可设的间隔，入口读回默认值 `0` 后照常启动。窗口模式、游戏配置与环境变量均无法开启同步。正常游玩使用独立于刷新率的软件节拍，全速回放跳过节拍等待。各原生平台的接入与验证进度见[架构审查](../architecture/native-platforms.md)。[启动检查](../../common/include/eagler/presentation/SdlSwapInterval.hpp) | [th09 旧设置复测](../../archive/th09-windows-native-20261128/README.md#原版回放)
 
 Windows 直接链接 GLES 函数的 15 个入口在 SDL 初始化前共用 `SelectLinkedGlesDriver()`，使创建的上下文与链接库一致。SDL 默认可能使用桌面 GL 的 ES profile，直接调用另一个 GLES 库会启动失败。th12 由 `SDL_GL_GetProcAddress` 解析函数，沿用原有后端尝试。[共用选择](../../common/include/eagler/presentation/SdlLinkedGles.hpp) | [SDL 接口约定](https://wiki.libsdl.org/SDL3/SDL_HINT_OPENGL_ES_DRIVER)
 
