@@ -117,11 +117,11 @@ function generation({ogg = [], id = 'installed-1', revision = 'package-r1'} = {}
 function added(source, ids, id = `${source.id}-optional`) {
   return {...source, id, files: {...source.files, ...Object.fromEntries(ids.map(id => [id, ref(id)]))}};
 }
-function host(extra = {}) {
+function host(extra = {}, legacy = false) {
   return api.validateSiteManifest({schema: 'eagler-touhou/site-manifest/1', protocol: 'eagler-touhou/1', profile: 'web-validation-test',
     shared: {resourceMode: 'hosted', vanillaFont: 'msgothic.ttc', unicodeFont: 'unifont.otf'},
-    games: {th06: {runtime: './runtime/th06/th06.html', gameData: {path: 'th06.data', bytes: bytes.length, sha256: hash,
-      version: `sha256-${hash}`, layout: `sha256-${'b'.repeat(64)}`}, music: {midi: {files: []}}, ...extra}}});
+    games: {th06: {runtime: './runtime/th06/th06.html', gameData: {path: legacy ? 'th06.data' : '紅魔郷CM.DAT', bytes: legacy ? 8064942 : bytes.length, sha256: hash,
+      version: `sha256-${hash}`, layout: legacy ? 'sha256-76aa8caba0fe81153fb27d4f46ab2bbb37288526fc3507b98702687c949d6e00' : `sha256-${'b'.repeat(64)}`}, music: {midi: {files: []}}, ...extra}}});
 }
 function catalog(revision = 'package-r1') {return {schema: 'eagler-touhou/release-catalog/1', games: {th06: {revision, descriptor: 'games/th06/package.json'}}};}
 test('cached DATA with an incompatible layout upgrades before it is pinned for launch', async () => {
@@ -598,7 +598,7 @@ test('main 458–483: a declared non-DATA resource with a .data suffix remains a
   const f = acquisitionFixture({current}), r = runtimeFixture();
   const result = await api.prepareGame(gameInput(f, settingsFixture(), {runtime: r.service}));
   assert.ok(result.plan.resourceFileIds.includes('resource')); assert.ok(r.writes.includes('/game/table.data'));
-  assert.equal(r.writes.includes('/th06.data'), false, 'the descriptor-declared actual DATA remains native-pulled');
+  assert.equal(r.writes.includes('/th06.data'), true, 'original-file runtimes mount their primary archive through the shared FS');
 });
 
 test('main 507–532 and descriptor policy: an explicitly empty non-OGG resource may be materialized', async () => {
@@ -644,7 +644,7 @@ for (const form of ['runtime', 'runtimes']) test(`main 4018 and original package
 });
 
 test('main 5948: hosted preload retains validated authority and asset URL without fake Package generation', async () => {
-  const f = acquisitionFixture({current: null, hostValue: host()});
+  const f = acquisitionFixture({current: null, hostValue: host({}, true)});
   const plan = await api.prepareFilePlan(gameInput(f));
   assert.equal(plan.generation, null); assert.equal(plan.directPreloadHost, f.metadata.siteManifest);
   const r = runtimeFixture(); await r.service.prepare(plan);
@@ -661,7 +661,7 @@ test('main 5948: hosted preload retains validated authority and asset URL withou
 
 test('main 5971: resolved Runtime plan hook precedes native navigation and distinguishes direct DATA from managed Package loading', async () => {
   for (const direct of [false, true]) {
-    const order = [], f = acquisitionFixture(direct ? {current: null, hostValue: host()} : {}), r = runtimeFixture(order);
+    const order = [], f = acquisitionFixture(direct ? {current: null, hostValue: host({}, true)} : {}), r = runtimeFixture(order);
     let observed;
     const result = await api.prepareGame(gameInput(f, settingsFixture(), {runtime: r.service, onRuntimePlan(plan) {
       assert.equal(r.navigations.length, 0); observed = structuredClone(plan); order.push('resolved-plan');

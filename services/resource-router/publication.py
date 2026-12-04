@@ -99,7 +99,8 @@ def catalog(config):
             if relative.is_absolute() or '..' in relative.parts:
                 raise ValueError('Invalid package path')
             descriptor = document(str(relative))
-            original = {descriptor.get('runtimeRequirement', {}).get('dataFile')}
+            requirement = descriptor.get('runtimeRequirement', {})
+            original = {requirement.get('dataFile'), *requirement.get('dataFiles', [])}
             for component in descriptor['components'].values():
                 kind = component['type']
                 if kind.startswith('pc98-') or kind in ('music', 'ogg', 'midi', 'wav'):

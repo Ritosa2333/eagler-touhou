@@ -32,7 +32,7 @@ export function resolvePackagePlan(root, args = []) {
   const out = process.env.EAGLER_RUNTIME_OUTPUT ? resolve(process.env.EAGLER_RUNTIME_OUTPUT) : presentationLab
     ? resolve(root, 'artifacts/presentation-lab/runtime')
     : multiplayer ? resolve(root, 'build-eagler-multiplayer') : resolve(root, 'build-eagler');
-  const buildRoot = resolve(root, 'web/artifacts', buildProfile);
+  const buildRoot = process.env.TH10_OUTPUT ? resolve(process.env.TH10_OUTPUT) : resolve(root, 'web/artifacts', buildProfile);
   return {game, presentationLab, multiplayer, buildProfile, variant, out, buildRoot};
 }
 

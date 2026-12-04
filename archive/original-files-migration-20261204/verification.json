@@ -1,0 +1,285 @@
+{
+  "schema": "eagler-touhou/original-file-validation/1",
+  "date": "2026-12-04",
+  "scope": "Chromium actual native first frame through shared acquisition and Runtime services. Fresh context per case. Music disabled. No gameplay or audio assertion.",
+  "inputs": {
+    "th06": {
+      "bytes": 8064942,
+      "sha256": "1d7f548eaaef3c42c4ce10c0cce83d0cbec4edd6823d91ed320b6e71a17ece6b"
+    },
+    "th07": {
+      "bytes": 23829135,
+      "sha256": "5fe8d772191505bf208f966da8070ee0a9e0d0ee8567a8827ef3a362bcb0c287"
+    }
+  },
+  "modes": {
+    "original": "Original DAT files with shared Ume Gothic and Unifont",
+    "legacy": "Committed Package Store DATA generation",
+    "quota": "Injected QuotaExceededError during migration, retained old generation",
+    "old-store": "Historical local-assets IndexedDB with localStorage metadata and shared fonts, migrated via deferred maintenance"
+  },
+  "nativeLaunches": [
+    {
+      "game": "th06",
+      "mode": "original",
+      "variant": "normal",
+      "mounted": {
+        "紅魔郷CM.DAT": 935275,
+        "紅魔郷ED.DAT": 2017777,
+        "紅魔郷IN.DAT": 760223,
+        "紅魔郷MD.DAT": 306003,
+        "紅魔郷ST.DAT": 2964458,
+        "紅魔郷TL.DAT": 1040706
+      },
+      "firstFrame": true,
+      "objectReused": null
+    },
+    {
+      "game": "th06",
+      "mode": "original",
+      "variant": "multiplayer",
+      "mounted": {
+        "紅魔郷CM.DAT": 935275,
+        "紅魔郷ED.DAT": 2017777,
+        "紅魔郷IN.DAT": 760223,
+        "紅魔郷MD.DAT": 306003,
+        "紅魔郷ST.DAT": 2964458,
+        "紅魔郷TL.DAT": 1040706
+      },
+      "firstFrame": true,
+      "objectReused": null
+    },
+    {
+      "game": "th06",
+      "mode": "legacy",
+      "variant": "normal",
+      "mounted": {
+        "紅魔郷CM.DAT": 935275,
+        "紅魔郷ED.DAT": 2017777,
+        "紅魔郷IN.DAT": 760223,
+        "紅魔郷MD.DAT": 306003,
+        "紅魔郷ST.DAT": 2964458,
+        "紅魔郷TL.DAT": 1040706
+      },
+      "firstFrame": true,
+      "objectReused": null
+    },
+    {
+      "game": "th06",
+      "mode": "legacy",
+      "variant": "multiplayer",
+      "mounted": {
+        "紅魔郷CM.DAT": 935275,
+        "紅魔郷ED.DAT": 2017777,
+        "紅魔郷IN.DAT": 760223,
+        "紅魔郷MD.DAT": 306003,
+        "紅魔郷ST.DAT": 2964458,
+        "紅魔郷TL.DAT": 1040706
+      },
+      "firstFrame": true,
+      "objectReused": null
+    },
+    {
+      "game": "th06",
+      "mode": "quota",
+      "variant": "normal",
+      "mounted": {
+        "紅魔郷CM.DAT": 935275,
+        "紅魔郷ED.DAT": 2017777,
+        "紅魔郷IN.DAT": 760223,
+        "紅魔郷MD.DAT": 306003,
+        "紅魔郷ST.DAT": 2964458,
+        "紅魔郷TL.DAT": 1040706
+      },
+      "firstFrame": true,
+      "objectReused": null
+    },
+    {
+      "game": "th06",
+      "mode": "quota",
+      "variant": "multiplayer",
+      "mounted": {
+        "紅魔郷CM.DAT": 935275,
+        "紅魔郷ED.DAT": 2017777,
+        "紅魔郷IN.DAT": 760223,
+        "紅魔郷MD.DAT": 306003,
+        "紅魔郷ST.DAT": 2964458,
+        "紅魔郷TL.DAT": 1040706
+      },
+      "firstFrame": true,
+      "objectReused": null
+    },
+    {
+      "game": "th07",
+      "mode": "original",
+      "variant": "normal",
+      "mounted": {
+        "th07.dat": 23829135
+      },
+      "firstFrame": true,
+      "objectReused": null
+    },
+    {
+      "game": "th07",
+      "mode": "original",
+      "variant": "multiplayer",
+      "mounted": {
+        "th07.dat": 23829135
+      },
+      "firstFrame": true,
+      "objectReused": null
+    },
+    {
+      "game": "th07",
+      "mode": "legacy",
+      "variant": "normal",
+      "mounted": {
+        "th07.dat": 23829135
+      },
+      "firstFrame": true,
+      "objectReused": true
+    },
+    {
+      "game": "th07",
+      "mode": "legacy",
+      "variant": "multiplayer",
+      "mounted": {
+        "th07.dat": 23829135
+      },
+      "firstFrame": true,
+      "objectReused": true
+    },
+    {
+      "game": "th07",
+      "mode": "quota",
+      "variant": "normal",
+      "mounted": {
+        "th07.dat": 23829135
+      },
+      "firstFrame": true,
+      "objectReused": null
+    },
+    {
+      "game": "th07",
+      "mode": "quota",
+      "variant": "multiplayer",
+      "mounted": {
+        "th07.dat": 23829135
+      },
+      "firstFrame": true,
+      "objectReused": null
+    },
+    {
+      "game": "th06",
+      "mode": "old-store",
+      "variant": "normal",
+      "mounted": {
+        "紅魔郷CM.DAT": 935275,
+        "紅魔郷ED.DAT": 2017777,
+        "紅魔郷IN.DAT": 760223,
+        "紅魔郷MD.DAT": 306003,
+        "紅魔郷ST.DAT": 2964458,
+        "紅魔郷TL.DAT": 1040706
+      },
+      "firstFrame": true,
+      "objectReused": null
+    },
+    {
+      "game": "th06",
+      "mode": "old-store",
+      "variant": "multiplayer",
+      "mounted": {
+        "紅魔郷CM.DAT": 935275,
+        "紅魔郷ED.DAT": 2017777,
+        "紅魔郷IN.DAT": 760223,
+        "紅魔郷MD.DAT": 306003,
+        "紅魔郷ST.DAT": 2964458,
+        "紅魔郷TL.DAT": 1040706
+      },
+      "firstFrame": true,
+      "objectReused": null
+    },
+    {
+      "game": "th07",
+      "mode": "old-store",
+      "variant": "normal",
+      "mounted": {
+        "th07.dat": 23829135
+      },
+      "firstFrame": true,
+      "objectReused": null
+    },
+    {
+      "game": "th07",
+      "mode": "old-store",
+      "variant": "multiplayer",
+      "mounted": {
+        "th07.dat": 23829135
+      },
+      "firstFrame": true,
+      "objectReused": null
+    }
+  ],
+  "resourceNode": {
+    "files": {
+      "/games/th07/original/5fe8d772191505bf208f966da8070ee0a9e0d0ee8567a8827ef3a362bcb0c287/th07.dat": {
+        "bytes": 23829135,
+        "sha256": "5fe8d772191505bf208f966da8070ee0a9e0d0ee8567a8827ef3a362bcb0c287"
+      },
+      "/games/th06/original/c05f4fa755602f9369d7cebd5689cf3655ec81bb746f5b269ee0faf3d5f0a020/th06_tl.dat": {
+        "bytes": 1040706,
+        "sha256": "c05f4fa755602f9369d7cebd5689cf3655ec81bb746f5b269ee0faf3d5f0a020"
+      },
+      "/games/th06/original/a899853d04e214ae4df8090bad7fd42698527027aa9dfccb4650fbb1d7828a0a/th06_cm.dat": {
+        "bytes": 935275,
+        "sha256": "a899853d04e214ae4df8090bad7fd42698527027aa9dfccb4650fbb1d7828a0a"
+      },
+      "/games/th06/original/8f8db1918842857a63eb7c76e7f971fb931203a6239c26828304fa3ce12da911/th06_md.dat": {
+        "bytes": 306003,
+        "sha256": "8f8db1918842857a63eb7c76e7f971fb931203a6239c26828304fa3ce12da911"
+      },
+      "/games/th06/original/65d7ee9c4303bcb39f5f08a0ceaf7004e47fccc8242fd73db54b31a911f41af0/th06_in.dat": {
+        "bytes": 760223,
+        "sha256": "65d7ee9c4303bcb39f5f08a0ceaf7004e47fccc8242fd73db54b31a911f41af0"
+      },
+      "/games/th06/original/3fbb51f00785c98d6b4141a7a5a303f5955df3d181d2f220c2c6e81d717e9fee/th06_ed.dat": {
+        "bytes": 2017777,
+        "sha256": "3fbb51f00785c98d6b4141a7a5a303f5955df3d181d2f220c2c6e81d717e9fee"
+      },
+      "/games/th06/original/18a8649db385db341a0fd3ee6471bbe2b2b052e9d6a376d28344aa598da0184d/eagler-hitbox.png": {
+        "bytes": 40500,
+        "sha256": "18a8649db385db341a0fd3ee6471bbe2b2b052e9d6a376d28344aa598da0184d"
+      },
+      "/games/th06/original/0f834a35aef2d73b05cffecc830c017dacbcc6f11b9a0611a9da2f3970a112e7/th06_st.dat": {
+        "bytes": 2964458,
+        "sha256": "0f834a35aef2d73b05cffecc830c017dacbcc6f11b9a0611a9da2f3970a112e7"
+      }
+    },
+    "publicRange": [
+      "/games/th07/original/5fe8d772191505bf208f966da8070ee0a9e0d0ee8567a8827ef3a362bcb0c287/th07.dat",
+      "/games/th06/original/c05f4fa755602f9369d7cebd5689cf3655ec81bb746f5b269ee0faf3d5f0a020/th06_tl.dat",
+      "/games/th06/original/a899853d04e214ae4df8090bad7fd42698527027aa9dfccb4650fbb1d7828a0a/th06_cm.dat",
+      "/games/th06/original/8f8db1918842857a63eb7c76e7f971fb931203a6239c26828304fa3ce12da911/th06_md.dat",
+      "/games/th06/original/65d7ee9c4303bcb39f5f08a0ceaf7004e47fccc8242fd73db54b31a911f41af0/th06_in.dat",
+      "/games/th06/original/3fbb51f00785c98d6b4141a7a5a303f5955df3d181d2f220c2c6e81d717e9fee/th06_ed.dat",
+      "/games/th06/original/18a8649db385db341a0fd3ee6471bbe2b2b052e9d6a376d28344aa598da0184d/eagler-hitbox.png",
+      "/games/th06/original/0f834a35aef2d73b05cffecc830c017dacbcc6f11b9a0611a9da2f3970a112e7/th06_st.dat"
+    ],
+    "fullSha256": [
+      "/games/th07/original/5fe8d772191505bf208f966da8070ee0a9e0d0ee8567a8827ef3a362bcb0c287/th07.dat",
+      "/games/th06/original/c05f4fa755602f9369d7cebd5689cf3655ec81bb746f5b269ee0faf3d5f0a020/th06_tl.dat",
+      "/games/th06/original/a899853d04e214ae4df8090bad7fd42698527027aa9dfccb4650fbb1d7828a0a/th06_cm.dat",
+      "/games/th06/original/8f8db1918842857a63eb7c76e7f971fb931203a6239c26828304fa3ce12da911/th06_md.dat",
+      "/games/th06/original/65d7ee9c4303bcb39f5f08a0ceaf7004e47fccc8242fd73db54b31a911f41af0/th06_in.dat",
+      "/games/th06/original/3fbb51f00785c98d6b4141a7a5a303f5955df3d181d2f220c2c6e81d717e9fee/th06_ed.dat",
+      "/games/th06/original/18a8649db385db341a0fd3ee6471bbe2b2b052e9d6a376d28344aa598da0184d/eagler-hitbox.png",
+      "/games/th06/original/0f834a35aef2d73b05cffecc830c017dacbcc6f11b9a0611a9da2f3970a112e7/th06_st.dat"
+    ]
+  },
+  "regression": {
+    "focusedTests": 208,
+    "typecheck": "passed",
+    "linuxPublicationTests": 17,
+    "linuxPublisherTests": 25
+  }
+}

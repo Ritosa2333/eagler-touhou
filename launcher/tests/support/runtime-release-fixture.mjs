@@ -74,7 +74,8 @@ export async function writeSyntheticRuntimeRelease(root, {preloadBuilds = {}, le
       const target = resolve(root, runtimeRoot);
       await mkdir(target, { recursive: true });
       const html = Buffer.from(product.runtimeFileLayout === "directory"
-        ? `<!doctype html><html><head><meta name="eagler-data-provider" content="${product.dataProvider}"></head><body>${variant}</body></html>`
+        ? `<!doctype html><html><head><meta name="eagler-data-provider" content="${product.dataProvider}"></head><body>${variant}${product.dataProvider==='original-files'?`<script>${directoryProtocolFixture(game)}
+addEventListener('message',event=>{switch(event.data.command){case 'resources': FS.writeFile('/original.dat',new Uint8Array());}});</script>`:''}</body></html>`
         : flatRuntimeShellFixture(game, variant, product.dataProvider));
       const js = Buffer.from(preload?.script || `globalThis.__fixture=${JSON.stringify(game)};`);
       const wasm = Buffer.from(`${game}:${variant}:wasm`);

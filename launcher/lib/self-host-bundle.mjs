@@ -63,6 +63,7 @@ const hostRuntimeRoots = [
   "lib/browser-module-graph.mjs",
   "lib/build-profile.mjs",
   "lib/content-definition.mjs",
+  "lib/original-resource-update.mjs",
   "lib/frontend-manifest.mjs",
   "lib/host-config.mjs",
   "lib/client-services-build.mjs",

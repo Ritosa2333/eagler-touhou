@@ -128,6 +128,20 @@ class PublicationTests(unittest.TestCase):
         p.catalog({'source': str(self.root), 'output': str(output)})
         self.assertEqual(p.read(output)['files'], self.authority['files'])
 
+    def test_every_declared_original_archive_has_the_original_resource_policy(self):
+        p.atomic(self.root / 'release-manifest.json', {'releaseId': 'release-1'})
+        p.atomic(self.root / 'deployment.json', {'files': []})
+        p.atomic(self.root / 'site-manifest.json', {'games': {'th06': {'package': {'descriptor': 'th06.package.json'}}}})
+        files = {key: dict(source='games/th06/' + key + '.dat', bytes=4, sha256=self.entry['sha256']) for key in ('primary', 'stage')}
+        files['font'] = dict(source='shared/unifont.otf', bytes=4, sha256=self.entry['sha256'])
+        p.atomic(self.root / 'th06.package.json', dict(runtimeRequirement=dict(dataFile='primary', dataFiles=['primary', 'stage']), files=files, components={}))
+        output = self.root / 'authority.json'
+        p.catalog(dict(source=str(self.root), output=str(output)))
+        result = p.read(output)['files']
+        self.assertTrue(result['/games/th06/primary.dat']['original'])
+        self.assertTrue(result['/games/th06/stage.dat']['original'])
+        self.assertFalse(result['/shared/unifont.otf']['original'])
+
     def test_chunked_game_and_language_packages_share_the_authority_catalog(self):
         p.atomic(self.root / 'release-manifest.json', {'releaseId': 'release-1'})
         p.atomic(self.root / 'deployment.json', {'files': []})

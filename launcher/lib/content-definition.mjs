@@ -103,8 +103,14 @@ export const PRODUCT_CONTENT = Object.freeze({
     }),
   }),
   th06: Object.freeze({
+    dataLayout: "sha256-a41ff2a6d754c35a7c4e84dcbf6e7817965d1c27909633ff60d5acf9b731422c",
     original: Object.freeze({
       files: TH06_ARCHIVES,
+      aliases: Object.freeze({
+        'th06_cm.dat':'紅魔郷CM.DAT','th06_ed.dat':'紅魔郷ED.DAT','th06_in.dat':'紅魔郷IN.DAT',
+        'th06_md.dat':'紅魔郷MD.DAT','th06_st.dat':'紅魔郷ST.DAT','th06_tl.dat':'紅魔郷TL.DAT',
+      }),
+      optionalFiles: Object.freeze(['eagler-hitbox.png']),
       oggSourceFiles: Object.freeze(Array.from({ length: 17 }, (_, index) => `bgm/th06_${String(index + 1).padStart(2, "0")}.wav`)),
     }),
     music: Object.freeze({
@@ -125,7 +131,7 @@ export const PRODUCT_CONTENT = Object.freeze({
       }),
       ogg: Object.freeze({ kind: "verified-converter", outputDirectory: "bgm" }),
       dataAssets: Object.freeze({
-        kind: "legacy-preload-with-focus-hitbox",
+        kind: "original-files-with-focus-hitbox",
         focusHitbox: Object.freeze({
           sourceGame: "th07",
           extractor: "extract-th07-texture",
@@ -138,6 +144,7 @@ export const PRODUCT_CONTENT = Object.freeze({
     }),
   }),
   th07: Object.freeze({
+    dataLayout: "sha256-b992dd44533afdc12838dd889f865caa68808ed355d086b78363555275257dd8",
     original: Object.freeze({
       files: Object.freeze(["th07.dat"]),
       oggSourceFiles: Object.freeze(["thbgm.dat"]),
@@ -147,6 +154,7 @@ export const PRODUCT_CONTENT = Object.freeze({
       ogg: Object.freeze({ mount: PRODUCT_GAMES.th07.package.musicMounts.ogg, files: numbered("th07", ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "13b", "14", "15", "16", "17", "18", "19"], "ogg") }),
     }),
     hostPreparation: Object.freeze({
+      dataAssets: Object.freeze({kind: "original-file", source: "th07.dat"}),
       artwork: Object.freeze({
         kind: "pbg4-title",
         card: Object.freeze({ archive: "th07.dat", entry: "title00.jpg" }),
@@ -571,3 +579,13 @@ export const PRODUCT_CONTENT = Object.freeze({
     }),
   }),
 });
+
+/** Public object names are separate from the paths expected by the game. */
+export function originalResourcePath(game, name, sha256) {
+  const original = PRODUCT_CONTENT[game]?.original;
+  if (!original || ![...original.files, ...(original.optionalFiles ?? [])].includes(name) || !/^[a-f0-9]{64}$/.test(sha256)) {
+    throw Error('Invalid original resource identity: ' + game + '/' + name);
+  }
+  const alias = Object.entries(original.aliases ?? {}).find(([, target]) => target === name)?.[0] ?? name;
+  return `games/${game}/original/${sha256}/${alias}`;
+}

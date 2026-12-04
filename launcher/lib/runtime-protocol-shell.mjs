@@ -1,4 +1,5 @@
 import { RUNTIME_EPOCH_QUERY_PARAMETER } from "./contracts/runtime-protocol.mjs";
+import {runtimeDataProvider} from './runtime-data-provider.mjs';
 
 function assertSource(source, game, variant, label) {
   if (typeof source !== "string" || !source) {
@@ -46,6 +47,12 @@ export function assertRuntimeProtocolSources(sources, game, variant) {
   });
   if (!hasNavigationShell) {
     throw new Error(`${game} ${variant}: Runtime shell is stale: navigation epoch protocol contract is missing`);
+  }
+  if (runtimeDataProvider(game).name==='original-files') {
+    const combined=texts.join('\n');
+    if (!/case\s*["']resources["']\s*:/.test(combined) || !combined.includes('FS.writeFile'))
+      throw new Error(`${game} ${variant}: original-file resource bridge is missing`);
+    return true;
   }
   const hasManagedDataBridge = texts.some(source => {
     try { assertManagedRuntimeDataEpochBridge(source, game, variant); return true; }

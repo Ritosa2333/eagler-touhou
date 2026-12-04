@@ -1,4 +1,5 @@
 import { PRODUCT_GAMES } from "../product-catalog.mjs";
+import {legacyPreloadPath} from './preload-layout.mjs';
 import { adaptLegacyStoredImportToPackage } from "./legacy-package-adapter.mjs";
 
 export const LEGACY_GAME_DATA_CACHE_NAME = "eagler-touhou-game-data-v1";
@@ -11,7 +12,7 @@ const supportedGames = new Set(Object.keys(PRODUCT_GAMES));
 
 function expectedGameDataPath(game) {
   if (!supportedGames.has(game)) throw new Error("invalid game id");
-  return PRODUCT_GAMES[game].package.dataTarget.slice(1);
+  return legacyPreloadPath(game,`${game}.data`) ? `${game}.data` : PRODUCT_GAMES[game].package.dataTarget.slice(1);
 }
 
 export function importedGameDataMetadataKey(game) {

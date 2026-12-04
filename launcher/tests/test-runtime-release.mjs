@@ -106,7 +106,7 @@ assert.throws(() => validateRuntimeReleaseManifest(badPath), /invalid Runtime ro
 const badLayout = structuredClone(manifest);
 badLayout.games.th07.dataLayout = `sha256-${"f".repeat(64)}`;
 await writeFile(resolve(root, "runtime-release.json"), `${JSON.stringify(badLayout, null, 2)}\n`);
-await assert.rejects(() => verifyRuntimeRelease(root), /DATA layout does not match Runtime JS/);
+await assert.rejects(() => verifyRuntimeRelease(root), /DATA layout does not match declared content/);
 
 console.log("Runtime Release closed-set contract: PASS");
 });

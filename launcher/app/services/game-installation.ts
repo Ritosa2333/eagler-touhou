@@ -12,7 +12,7 @@ import {parseStoredZip, readOriginalZipEntry, readStoredZipEntry} from '../../pa
 import {buildLanguageCatalog, resolveLanguagePackSource} from '../../src/launcher/language-catalog.mts';
 import {validateStaticLanguagePackEntries} from '../../src/launcher/language-pack-validation.mts';
 import {canInstallGameData} from './metadata';
-import {originalResourcesRequireImport} from '../../src/contracts/resource-mode.mts';
+import {gameDataFileIds, originalResourcesRequireImport} from '../../src/contracts/resource-mode.mts';
 import {prepareLanguagePack, languagePackCacheKey} from './language-pack';
 import {runtimeOggFileIds} from './game-music-selection';
 import {waitWithAbort} from './abort-signals';
@@ -52,7 +52,7 @@ export function createGameInstallation({acquisition, baseUrl, translate: t}: {
       current.files[id]?.objectId && current.descriptor.files[id]?.target === target);
     const dataReady = !!current;
     const required: InstallResource[] = [{id:'data', title:t('installResources.data'), ready:dataReady,
-      downloadable:canInstallGameData(metadata, game), bytes:current?.descriptor.files[current.descriptor.runtimeRequirement?.dataFile??PRODUCT_GAMES[game].package.dataFileId]?.bytes??hosted?.gameData.bytes}];
+      downloadable:canInstallGameData(metadata, game), bytes:descriptor ? gameDataFileIds(descriptor).reduce((bytes,id)=>bytes+(descriptor.files[id]?.bytes??0),0) : hosted?.gameData.bytes}];
     const product = PRODUCT_GAMES[game];
     const targets = new Set<string>('requiredShared' in product ? product.requiredShared : ['/msgothic.ttc','/unifont.otf']);
     for (const id of descriptor?.base.files ?? []) {

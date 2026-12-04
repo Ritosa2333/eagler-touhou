@@ -114,7 +114,8 @@ export function packageResourceIds(generation: InstalledPackageGeneration): stri
     .flatMap(id => componentFileIds(descriptor, id));
   return [...new Set([...descriptor.base.files, ...resourceIds])].filter(id => {
     const declaration = descriptor.files[id];
-    return !!declaration && !runtimeOwned.has(id) && id !== descriptor.runtimeRequirement?.dataFile &&
+    return !!declaration && !runtimeOwned.has(id) &&
+      (id !== descriptor.runtimeRequirement?.dataFile || PRODUCT_GAMES[generation.game].dataProvider === 'original-files') &&
       !!generation.files[id]?.objectId && !/\.(?:html|m?js|wasm)$/i.test(declaration.source || '');
   });
 }

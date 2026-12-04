@@ -150,10 +150,12 @@ export declare const PRODUCT_GAMES: Readonly<{
             highRefreshRate: true;
             sourceRepository: "https://github.com/YomotsuHisami/th06";
         }>;
-        dataProvider: "emscripten-preload";
+        runtimeFileLayout: "directory"; runtimeAssets: readonly string[];
+        dataProvider: "original-files";
+
         package: Readonly<{
             dataFileId: "game-data";
-            dataTarget: "/th06.data";
+            dataTarget: "/紅魔郷CM.DAT";
             musicSourceDirectories: Readonly<{
                 wav: "bgm";
                 ogg: "bgm";
@@ -236,10 +238,12 @@ export declare const PRODUCT_GAMES: Readonly<{
             highRefreshRate: true;
             sourceRepository: "https://github.com/YomotsuHisami/th07";
         }>;
-        dataProvider: "emscripten-preload";
+        runtimeFileLayout: "directory"; runtimeAssets: readonly string[];
+        dataProvider: "original-files";
+
         package: Readonly<{
             dataFileId: "game-data";
-            dataTarget: "/th07.data";
+            dataTarget: "/th07.dat";
             musicSourceDirectories: Readonly<{
                 wav: ".";
                 ogg: "bgm-ogg";

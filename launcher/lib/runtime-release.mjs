@@ -76,7 +76,7 @@ export function runtimeFileNames(game, files, variant = "normal") {
     if (product.runtimeFileTree === true && isCanonicalRelativePath(name) &&
         /^(?:[a-z0-9._-]+\/)*[a-z0-9._-]+\.(?:html|js|mjs|css|wasm|json|txt|png|jpe?g|webp|gif)$/i.test(name)) continue;
     if (!isCanonicalRelativePath(name) || !(
-      name === `${stem}.html` || name === "manifest.json" || name === "runtime-crash-reporter.js" ||
+      name === `${stem}.html` || name === `${stem}.js` || name === "manifest.json" || name === "runtime-crash-reporter.js" ||
       /^[a-z0-9._-]+\.mjs$/i.test(name) ||
       /^[a-z0-9._-]+\.css$/i.test(name) ||
       /^[a-z0-9._-]+\.wasm$/i.test(name) ||
@@ -201,7 +201,7 @@ export async function verifyRuntimeRelease(root, options) {
         if (variant === "normal") normalLayout = layout;
       }
     }
-    if (entry.dataProvider === "retail-memory") {
+    if (entry.dataProvider === "retail-memory" || entry.dataProvider === "original-files") {
       const declaredLayout = PRODUCT_CONTENT[game]?.dataLayout;
       if (!declaredLayout || entry.dataLayout !== declaredLayout) {
         throw new Error(`${game}: Runtime Release DATA layout does not match declared content`);

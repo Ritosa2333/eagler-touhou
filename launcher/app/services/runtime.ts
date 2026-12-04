@@ -30,6 +30,7 @@ import {runtimeOggFileIds} from './game-music-selection';
 import { createRuntimeSessionOwner, type RuntimeSessionToken } from '../../src/launcher/runtime-session.mts';
 import { createManagedRuntimeGenerationLease } from '../../src/launcher/runtime-generation-lease.mts';
 import { managedRuntimeUrl, readManagedRuntimeData, readManagedRuntimeResource } from '../../src/launcher/runtime-preparation.mts';
+import {isLegacyPreloadPackage, readPreloadOriginalFiles} from '../../compat/preload-original-files.mjs';
 import {TH128_PACKAGE_VERSION, provideTh128ManagedPackage, requireTh128BasePackage, type Th128ManagedPackage, type Th128CloudLanguage} from '../../src/launcher/th128-managed-package.mts';
 import { prepareRuntimeLaunch } from '../../src/launcher/runtime-launch.mts';
 import type {RuntimeDownloadProgress} from '../../src/contracts/runtime-generations.mts';
@@ -738,7 +739,8 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     emitLocalResourceProgress(token, generation, phase);
   }
   function executableResource(plan: RuntimePlan, id: string, source: string, target: string): boolean {
-    return id === 'game-data' || id === plan.generation?.descriptor.runtimeRequirement?.dataFile ||
+    return (PRODUCT_GAMES[plan.game].dataProvider !== 'original-files' &&
+      (id === 'game-data' || id === plan.generation?.descriptor.runtimeRequirement?.dataFile)) ||
       /\.(?:html|m?js|wasm)$/i.test(source) || /\.(?:html|m?js|wasm)$/i.test(target);
   }
   function usesResourceMessages(game: GameId): boolean {
@@ -776,10 +778,29 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
       const after = runtimeIdentity(token);
       if (after.runtime !== before.runtime || after.document !== before.document) throw new RuntimeSessionSupersededError();
     };
+    const legacyTargets=new Set<string>();
+    const legacy=isLegacyPreloadPackage(generation);
+    if (legacy) {
+      const overrides=new Map<string,Blob>(), primary=generation.descriptor.runtimeRequirement!.dataFile;
+      for (const id of generation.descriptor.base.files) {
+        const path=generation.descriptor.files[id]?.target;
+        if (id===primary || !/\.(dat|png)$/i.test(path)) continue;
+        const resource=await deps.readResource(generation,id);check();
+        if (resource) overrides.set(path,new Blob([resource.buffer]));
+      }
+      const loaded=await deps.readData(generation);check();
+      const decoded=await readPreloadOriginalFiles(plan.game,new Blob([loaded.buffer!]),overrides);check();
+      for (const [path,blob] of decoded) {
+        const buffer=await blob.arrayBuffer();check();
+        await installResourceMessage({path,buffer},undefined,check);
+        legacyTargets.add(path);
+      }
+    }
     const installOne = async (id: string) => {
       try {
         check();
         const declaration = generation.descriptor.files[id];
+        if (legacy && (id===generation.descriptor.runtimeRequirement?.dataFile || legacyTargets.has(declaration?.target))) return;
         if (!declaration || executableResource(plan, id, declaration.source, declaration.target)) throw new Error(`Not a managed Runtime resource: ${id}`);
         const resource = await deps.readResource(generation, id); check();
         if (!resource || resource.path !== declaration.target || ((extensionGuard || messages) && resource.buffer.byteLength <= 0) ||
@@ -1231,7 +1252,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     const plan = preparedPlan;
     if (!token || !plan || plan.fileOnly || snapshot.phase !== 'prepared' || closing || fileClosing || fileSession) throw new Error('Prepare the Runtime before launch');
     const product = PRODUCT_GAMES[plan.game];
-    const directory = 'runtimeFileLayout' in product && product.runtimeFileLayout === 'directory';
+    const directory = 'runtimeFileLayout' in product && product.runtimeFileLayout === 'directory' && !plan.directPreloadHost;
     const networked = plan.configure.options?.netplayMode === 'lan';
     // TH12 multiplayer acknowledges an empty replay viewer before it has a
     // replay to present. Inspect must be able to run before playback opens.

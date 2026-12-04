@@ -16,7 +16,7 @@ export async function convertRetailPackage(options: {
   languageAtLaunch?: boolean;
   loadTh128Language?(dataHash: string): Promise<{id: string; title?: string; blob: Blob} | null>;
   optionalFontTargets?: readonly string[];
-  loadFont?(target: string): Promise<Blob | null>;
+  loadResource?(target: string): Promise<Blob | null>;
   onDataProgress?(progress: {completed: number; total: number}): void;
   onTrack?(track: RetailTrack): void;
   onPackage?(value: RetailPackage, track: RetailTrack): Promise<void>;

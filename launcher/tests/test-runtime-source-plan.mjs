@@ -7,7 +7,26 @@ import { dirname, resolve } from "node:path";
 import { loadRuntimeBuildConfig } from "../lib/runtime-build-profiles.mjs";
 import { WORKSPACE_REPOSITORIES } from "../lib/workspace-layout.mjs";
 import { loadSourceLayout } from "../lib/source-layout.mjs";
-import { planRuntimeSourceBuild } from "../lib/runtime-source-plan.mjs";
+import { planRuntimeSourceBuild, runtimeBuildInputKey } from "../lib/runtime-source-plan.mjs";
+
+test('Runtime cache reuses frontend-only changes and invalidates native inputs and production base', async () => {
+  const root = await mkdtemp(resolve(tmpdir(),'eagler-runtime-key-'));
+  const git = (...args)=>execFileSync('git',args,{cwd:root,encoding:'utf8'}).trim();
+  const put = async(path,value)=>{await mkdir(dirname(resolve(root,path)),{recursive:true});await writeFile(resolve(root,path),value);};
+  const commit = ()=>{git('add','.');git('-c','user.name=Fixture','-c','user.email=test@example.invalid','commit','-qm','fixture');return git('rev-parse','HEAD');};
+  const plan = ()=>({head:git('rev-parse','HEAD'),baseReleaseId:'sha256-'+'a'.repeat(64),updates:[{game:'th06',rebuild:true}]});
+  try {
+    git('init','-q');await put('ports/th06/game.cpp','native');await put('common/shared.hpp','shared');commit();
+    const original=runtimeBuildInputKey(root,'th06',plan());
+    await put('launcher/app/components/Card.tsx','frontend');commit();
+    assert.equal(runtimeBuildInputKey(root,'th06',plan()),original);
+    await put('ports/th06/game.cpp','native changed');
+    assert.throws(()=>runtimeBuildInputKey(root,'th06',plan()),/clean source/);
+    commit();const native=runtimeBuildInputKey(root,'th06',plan());assert.notEqual(native,original);
+    await put('common/shared.hpp','shared changed');commit();assert.notEqual(runtimeBuildInputKey(root,'th06',plan()),native);
+    assert.notEqual(runtimeBuildInputKey(root,'th06',{...plan(),baseReleaseId:'sha256-'+'b'.repeat(64)}),runtimeBuildInputKey(root,'th06',plan()));
+  } finally {await rm(root,{recursive:true,force:true});}
+});
 
 test("release planning separates publication changes from game compilation", async () => {
   const root = await mkdtemp(resolve(tmpdir(), "eagler-release-plan-"));
@@ -35,6 +54,7 @@ test("release planning separates publication changes from game compilation", asy
     const putProduct = () => put("common/contracts/product-catalog.mjs",
       `export const HOST_PROTOCOL="fixture", PRODUCT_FEATURE_POLICY={}, PRODUCT_GAMES=${JSON.stringify({th08: product, th10: alignment,th03:{testOnly:true}})};`);
     await putProduct();
+    await put('launcher/lib/content-definition.mjs',`export const PRODUCT_CONTENT={th08:{files:['original']},th10:{files:['original']}};`);
     await put("launcher/lib/runtime-generations.mjs", "// publication before");
     await put("ports/th08/runtime.cpp", '#include "shared-a.hpp"\n// game before');
     await put("common/include/shared-a.hpp", '#include "shared-b.hpp"');
@@ -43,6 +63,7 @@ test("release planning separates publication changes from game compilation", asy
     await mkdir(resolve(root, "launcher/scripts"), {recursive: true});
     const script = resolve(root, "launcher/scripts/plan-runtime-updates.mjs");
     await copyFile(new URL("../scripts/plan-runtime-updates.mjs", import.meta.url), script);
+    await copyFile(new URL('../scripts/import-release-content.mjs', import.meta.url), resolve(root,'launcher/scripts/import-release-content.mjs'));
     const base = commit();
     await put("launcher/lib/runtime-generations.mjs", "// publication after");
     const publication = commit();
@@ -52,9 +73,9 @@ test("release planning separates publication changes from game compilation", asy
     await put('deployed-site.json', JSON.stringify({games}));
     await put('deployed-release.json', JSON.stringify({files: Object.values(games).flatMap(entry =>
       Object.values(entry).map(path => ({path})))}));
-    const plan = (head, alignment = '') => JSON.parse(execFileSync(process.execPath, [script, base, head,
+    const plan = head => JSON.parse(execFileSync(process.execPath, [script, base, head,
       resolve(root, 'deployed-site.json'), resolve(root, 'deployed-release.json')], {
-      encoding: "utf8", env: {...process.env, LAUNCHER_RUNTIME_ALIGNMENT: alignment}, stdio: ['ignore', 'pipe', 'pipe'],
+      encoding: "utf8", env: process.env, stdio: ['ignore', 'pipe', 'pipe'],
     }));
     assert.deepEqual(plan(publication).updates, []);
     await put("common/browser/unreferenced.mjs", '// unused helper');
@@ -78,8 +99,6 @@ test("release planning separates publication changes from game compilation", asy
       [{game: 'th08', rebuild: true, resources: false}], 'a shared format rebuilds only its declared consumers');
     await put("common/formats/fixture.mjs", "// codec before");
     commit();
-    assert.deepEqual(plan(publication, 'th10').updates.map(({game, rebuild, resources, recipe}) =>
-      ({game, rebuild, resources, recipe})), [{game: 'th10', rebuild: true, resources: false, recipe: 'published-copy'}]);
     delete product.musicRuntime.requiresCompleteOgg;
     product.musicRuntime.startupTracks = ['title.ogg', 'stage1.ogg'];
     product.musicRuntime.progressiveMultiplayer = true;
@@ -93,7 +112,10 @@ test("release planning separates publication changes from game compilation", asy
     await put("ports/th08/runtime.cpp", "// game after");
     assert.deepEqual(plan(commit()).updates.map(({game, rebuild}) => ({game, rebuild})), [{game: "th08", rebuild: true}]);
     await put("ports/th10/runtime.cpp", "// source changes require a real build");
-    assert.throws(() => plan(commit(), 'th10'), /otherwise unchanged published Runtime/);
+    assert.equal(plan(commit()).updates.find(update=>update.game==='th10').rebuild,true);
+    product.package.musicMounts.ogg = '/music';await putProduct();
+    await put('launcher/lib/content-definition.mjs',`export const PRODUCT_CONTENT={th08:{files:['original']},th10:{files:['new']}};`);
+    assert.deepEqual(plan(commit()).updates.filter(update=>update.resources).map(update=>update.game),['th10']);
     const th03Base = git("rev-parse","HEAD");
     const th03Only = head => JSON.parse(execFileSync(process.execPath, [script, th03Base, head], {encoding: "utf8"})).updates
       .map(({game,rebuild,resources,testOnly})=>({game,rebuild,resources,testOnly}));

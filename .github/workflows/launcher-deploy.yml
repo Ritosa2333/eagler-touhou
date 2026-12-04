@@ -95,8 +95,6 @@ jobs:
           REVIEWED_COMMIT: ${{ inputs.candidate_commit }}
           REVIEWED_BASE: ${{ inputs.base_release }}
           TEST_ORIGIN: ${{ vars.LAUNCHER_TEST_ORIGIN }}
-          TEST_REVISION: ${{ vars.LAUNCHER_TEST_DEPLOY_REVISION }}
-          ALIGNMENT_GAME: ${{ vars.LAUNCHER_TEST_ALIGNMENT_GAME }}
         run: |
           set -o pipefail
           : "${LAUNCHER_PRODUCTION_ORIGIN:?Configure the production Launcher origin}"
@@ -119,18 +117,6 @@ jobs:
             [[ "$REVISION" == "$REVIEWED_COMMIT" && "$release" == "$REVIEWED_BASE" ]]
             selection+=("$IMPORT_GAME")
           fi
-          if [[ "$TEST_REVISION" == "$REVISION" && -n "$ALIGNMENT_GAME" ]]; then
-            [[ "$ALIGNMENT_GAME" == th10 && -z "$IMPORT_GAME" && "$TEST_ORIGIN" == https://* ]]
-            curl -fsS --proto '=https' --compressed --max-time 45 \
-              "${LAUNCHER_PRODUCTION_ORIGIN%/}/runtime-manifest.json" -o "$RUNNER_TEMP/production-runtime.json"
-            curl -fsS --proto '=https' --compressed --max-time 45 \
-              "${TEST_ORIGIN%/}/runtime-manifest.json" -o "$RUNNER_TEMP/test-runtime.json"
-            jq -en --slurpfile production "$RUNNER_TEMP/production-runtime.json" --slurpfile test "$RUNNER_TEMP/test-runtime.json" '
-              def th10: [.groups[] | select(.root == "runtime/th10/" or .root == "runtime/th10/multiplayer/") | {root,current}] | sort_by(.root);
-              ($production[0] | th10) as $p | ($test[0] | th10) as $t |
-              ($p | length) == 2 and ($t | length) == 2 and $p != $t' >/dev/null
-            export LAUNCHER_RUNTIME_ALIGNMENT="$ALIGNMENT_GAME"
-          fi
           node launcher/scripts/plan-runtime-updates.mjs "$revision" "$REVISION" "$site" "$RUNNER_TEMP/base-release.json" "${selection[@]}" |
             jq --arg release "$release" '. + {baseReleaseId:$release}' > "$RUNNER_TEMP/release-plan.json"
           games=$(jq -c '[.updates[] | select(.rebuild) | .game]' "$RUNNER_TEMP/release-plan.json")
@@ -142,7 +128,7 @@ jobs:
           echo 'needed=true' >> "$GITHUB_OUTPUT"
           printf 'games=%s\n' "$games" >> "$GITHUB_OUTPUT"
           printf 'base_release=%s\n' "$release" >> "$GITHUB_OUTPUT"
-          if ! jq -e '.removedGames == [] and all(.updates[]; .rebuild and (.newGame == false) and ((.resources == false) or (.game == "th075")))' \
+          if ! jq -e '.removedGames == [] and all(.updates[]; .rebuild and (.newGame == false) and ((.resources == false) or (.game == "th075") or (.game == "th06") or (.game == "th07")))' \
             "$RUNNER_TEMP/release-plan.json" >/dev/null; then
             echo '::error::The release changes game resources, available titles, or Runtime assembly. Prepare and verify the candidate through the maintenance release procedure.'
             exit 1
@@ -247,7 +233,22 @@ jobs:
         with:
           name: launcher-candidate-plan
           path: ${{ runner.temp }}/runtime-plan
+      - name: Identify the game build inputs
+        id: inputs
+        env:
+          GAME: ${{ matrix.game }}
+        run: |
+          key=$(node launcher/scripts/build-runtime-candidate.mjs --cache-key . "$GAME" "$RUNNER_TEMP/runtime-plan/release-plan.json")
+          printf 'key=%s\n' "$key" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        id: runtime-cache
+        with:
+          key: ${{ runner.os }}-${{ steps.inputs.outputs.key }}
+          path: |
+            ${{ runner.temp }}/game/release
+            ${{ runner.temp }}/game/build-origin.json
       - name: Install the Runtime toolchain
+        if: steps.runtime-cache.outputs.cache-hit != 'true'
         env:
           GAME: ${{ matrix.game }}
           EMSDK_VERSION: ${{ matrix.game == 'th128' && '4.0.22' || '6.0.9' }}
@@ -267,7 +268,12 @@ jobs:
           git clone --branch "$EMSDK_VERSION" --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
           "$RUNNER_TEMP/emsdk/emsdk" install "$EMSDK_VERSION"
           "$RUNNER_TEMP/emsdk/emsdk" activate "$EMSDK_VERSION"
+          if [[ $GAME == th06 || $GAME == th07 ]]; then
+            git submodule update --init --depth 1 -- "ports/$GAME/vendored/SDL" "ports/$GAME/vendored/SDL_image" "ports/$GAME/vendored/SDL_ttf"
+            git -C "ports/$GAME/vendored/SDL_ttf" submodule update --init --depth 1 -- external/freetype external/plutovg external/plutosvg
+          fi
       - name: Build and verify the selected game Runtime
+        if: steps.runtime-cache.outputs.cache-hit != 'true'
         env:
           GAME: ${{ matrix.game }}
           PRODUCTION_BASE_RELEASE_ID: ${{ needs.plan.outputs.base_release }}
@@ -275,8 +281,18 @@ jobs:
           output="$RUNNER_TEMP/game"
           node launcher/scripts/build-runtime-candidate.mjs . "$GAME" "$output" "$RUNNER_TEMP/emsdk" \
             "$RUNNER_TEMP/runtime-plan/release-plan.json"
+      - name: Verify and package the compiled or cached Runtime
+        env:
+          GAME: ${{ matrix.game }}
+          INPUT_KEY: ${{ steps.inputs.outputs.key }}
+          CACHE_HIT: ${{ steps.runtime-cache.outputs.cache-hit }}
+        run: |
+          output="$RUNNER_TEMP/game"
+          jq -e --arg key "$INPUT_KEY" '.key == $key and (.revision | test("^[a-f0-9]{40}$"))' "$output/build-origin.json"
+          node --input-type=module -e 'import {verifyRuntimeRelease} from "./launcher/lib/runtime-release.mjs"; await verifyRuntimeRelease(process.argv[1],{requiredGames:[process.env.GAME]});' "$output/release"
           git rev-parse HEAD > "$output/source-revision"
-          tar -czf "$RUNNER_TEMP/runtime.tar.gz" -C "$output" release source-revision
+          tar -czf "$RUNNER_TEMP/runtime.tar.gz" -C "$output" release source-revision build-origin.json
+          printf 'Runtime %s | reused unchanged build: %s\n' "$GAME" "${CACHE_HIT:-false}" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: runtime-${{ matrix.game }}
@@ -384,7 +400,6 @@ jobs:
           DEPLOY_KNOWN_HOSTS: ${{ secrets.LAUNCHER_DEPLOY_KNOWN_HOSTS }}
           TEST_DEPLOY_HOST: ${{ vars.LAUNCHER_TEST_DEPLOY_HOST }}
           TEST_ORIGIN: ${{ vars.LAUNCHER_TEST_ORIGIN }}
-          TEST_REVISION: ${{ vars.LAUNCHER_TEST_DEPLOY_REVISION }}
         run: |
           set -o pipefail
           umask 077
@@ -393,10 +408,6 @@ jobs:
             exit 1
           }
           : "${TEST_DEPLOY_HOST:?Configure the authorized CI host for the test origin}"
-          if [[ -n "$TEST_REVISION" && "$TEST_REVISION" != "$REVISION" ]]; then
-            echo '::error::The test destination was approved for a different revision.'
-            exit 1
-          fi
           if [[ "$DEPLOY_HOST" != "$TEST_DEPLOY_HOST" ]]; then
             echo '::error::The test deployment key is configured for a different host.'
             exit 1

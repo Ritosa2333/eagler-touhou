@@ -21,6 +21,8 @@
 
 共享代码读取产品声明中的 provider、布局与功能字段；游戏编号用于选择对应的产品记录。产品 capability 由 `PRODUCT_GAMES` 声明；`content-definition.mjs` 中的 `hostPreparation` 描述内容构建配方。
 
+`original-files` 程序通过共用文件系统接口挂载原版 DAT。`runtimeRequirement.dataFiles` 登记全部原版资源，下载权限、完整性、安装状态和卸载均按这组文件处理。程序构建不读取游戏档案，额外图片和字体单独提供。旧 `.data` 包及 IndexedDB 安装由兼容读取器处理，迁移使用 Package Store 的代数切换和并发条件，写入失败时从旧对象挂载。
+
 多音源作品通过 `musicRuntime.sources` 声明可选来源。启动器同时在偏好恢复、资源准备与 `configure.options.musicSource` 中使用该声明；当前 th05 的原版与幺乐团专辑都通过 OGG 资源路径加载。其他作品不接受未声明的专辑选项。
 
 多人资源准备方式由 `multiplayer.resourcePreparation` 声明 `modes` 与站点清单入口。支持 `lazy` 和 `normal` 时，共用安装方式窗口并列展示“按需下载（推荐）”和“正常安装”；前者直接准备场景，后者进入现有资源安装窗口。仅支持 `lazy` 时直接准备，不显示安装窗口。站点未发布按需索引或原版资源只允许导入时，不提供按需入口。此声明只影响多人入口。
