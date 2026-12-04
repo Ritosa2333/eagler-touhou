@@ -127,12 +127,13 @@ TEST(recycle_on_script_end) {
     CHECK_EQ(fixture.manager->registry.count(), 0u);
 }
 
-TEST(spawn_inherits_layer_and_child_interrupt) {
+TEST(attached_child_preserves_template_layer_and_interrupts) {
     Fixture fixture;
     std::vector<th13::u8> parent, child;
     th13test::push_insn(parent, 500, 0, 0, {1});
     th13test::push_insn(parent, 3, 0);
     th13test::push_terminator(parent);
+    th13test::push_insn(child, 304, -1, 0, {4});
     th13test::push_insn(child, 3, 0);
     th13test::push_label(child, 7, 0);
     th13test::push_insn(child, 402, 0, 0, {0x41100000, 0x41100000});
@@ -146,7 +147,7 @@ TEST(spawn_inherits_layer_and_child_interrupt) {
     CHECK(root != nullptr);
     auto children = fixture.manager->registry.children(*root);
     CHECK_EQ(children.size(), 1u);
-    CHECK_EQ(children[0]->visual.layer, 9);
+    CHECK_EQ(children[0]->visual.layer, 4);
     CHECK(children[0]->rotation_parent == root);
     CHECK_NEAR(children[0]->visual.scale.x, 1.0, 1e-6);
     CHECK(fixture.manager->interrupt(handle, 7, true));

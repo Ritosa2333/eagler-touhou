@@ -106,7 +106,7 @@ TEST(host_digest_detects_control_state_mutations) {
         {"pause callback", [](auto& s) { s.pause_frame.enabled = true; }},
         {"fade kind", [](auto& s) { s.fades[0].kind = 5; }},
         {"fade duration", [](auto& s) { ++s.fades[0].duration; }},
-        {"fade time", [](auto& s) { ++s.fades[0].time; }},
+        {"fade time", [](auto& s) { s.fades[0].time += .5f; }},
         {"fade alpha", [](auto& s) { ++s.fades[0].alpha; }},
         {"fade clipping", [](auto& s) { s.fades[0].playfield_only = true; }},
     };
@@ -248,3 +248,29 @@ TEST(new_session_discards_local_startup_loader_history) {
 }
 
 int __attribute__((weak)) main() { return run_all("MP host state digest and restore"); }
+
+TEST(playfield_fade_preserves_retail_fraction_and_discards_old_run) {
+    App app;
+    CHECK(boot(app, "fractional-playfield-fade.bin"));
+    if (!app.run) return;
+    app.progress.rate = .5f;
+    CHECK(app.open_game_fade(false, 30, true));
+    CHECK(app.open_game_fade(true, 30, true));
+    auto& outgoing = *app.ending_fades[0];
+    auto& incoming = *app.ending_fades[1];
+    for (i32 tick = 0; tick < 3; ++tick) {
+        CHECK_EQ(outgoing.update.run(&outgoing), i32(FrameAction::Continue));
+        CHECK_EQ(incoming.update.run(&incoming), i32(FrameAction::Continue));
+    }
+    CHECK_EQ(outgoing.time, 1.5f);
+    CHECK_EQ(incoming.time, 1.5f);
+    CHECK_EQ(outgoing.alpha, 8);
+    CHECK_EQ(incoming.alpha, 246);
+    app.progress.scene_flags |= 4u;
+    CHECK_EQ(outgoing.update.run(&outgoing), i32(FrameAction::Continue));
+    CHECK_EQ(outgoing.time, 1.5f);
+    CHECK_EQ(outgoing.alpha, 12);
+    CHECK(app.restart_run());
+    CHECK(app.begin_run());
+    CHECK(app.ending_fades.empty());
+}
