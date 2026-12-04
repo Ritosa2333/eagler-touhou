@@ -72,6 +72,7 @@ export async function assertTh075ResourceParameters({site, runtime, previous, ne
   let manifest;
   try {manifest = JSON.parse(await readFile(resolve(resources, 'site-manifest.json'), 'utf8'));}
   catch {throw Error('th075: resource candidate must contain a valid Site Manifest');}
+  if (existing.every(Boolean) && !Object.hasOwn(manifest.games ?? {}, 'th075')) return;
   const game = manifest.games?.th075;
   const languages = game?.languages;
   if (!Array.isArray(languages) || languages.length !== 2 ||

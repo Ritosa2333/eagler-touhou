@@ -33,6 +33,15 @@ test('font Runtime transition rejects missing resources before the private publi
     await assert.rejects(assertTh075ResourceParameters({...context, resources}), /valid Site Manifest/);
     await writeFile(resolve(resources, 'site-manifest.json'), JSON.stringify({games: {th06: {}}}));
     await assert.rejects(assertTh075ResourceParameters({...context, resources}), /both complete th075 languages/);
+    for (const pointer of Object.values(context.previous)) {
+      await writeFile(resolve(context.site, pointer, '../shell.mjs'), 'th075-localization/2');
+    }
+    await assertTh075ResourceParameters({...context, resources});
+    await writeFile(resolve(resources, 'site-manifest.json'), JSON.stringify({games: {th075: {}}}));
+    await assert.rejects(assertTh075ResourceParameters({...context, resources}), /both complete th075 languages/);
+    for (const pointer of Object.values(context.previous)) {
+      await writeFile(resolve(context.site, pointer, '../shell.mjs'), 'old language implementation');
+    }
     const languages = [];
     async function writeLanguage(id, encoding = [[32, 32]], overrides = {}) {
       const options = strToU8(JSON.stringify({schema: 'th075-localization/2', fontFile: '/unifont.otf', encoding}));
