@@ -9,8 +9,11 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#ifndef __EMSCRIPTEN__
+// 只有原生拖入回放的导入读写文件系统；浏览器不把这两组声明带进 Web 单元
 #include <filesystem>
 #include <fstream>
+#endif
 
 #if defined(__EMSCRIPTEN__) || defined(TH16_HAS_SDL)
 #include <SDL3/SDL.h>
