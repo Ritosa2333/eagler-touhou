@@ -55,6 +55,15 @@ test("release planning separates publication changes from game compilation", asy
       encoding: "utf8", env: {...process.env, LAUNCHER_RUNTIME_ALIGNMENT: alignment}, stdio: ['ignore', 'pipe', 'pipe'],
     }));
     assert.deepEqual(plan(publication).updates, []);
+    await put("launcher/scripts/package-server.mjs", "// assembly metadata only");
+    await put("launcher/server/thcrap-static-pack.mjs", "// validate existing font files");
+    assert.deepEqual(plan(commit()).updates, [], 'assembly and validation changes reuse published resources');
+    await put("launcher/server/th08-thcrap-compiler.mjs", "// changed title-specific language output");
+    assert.deepEqual(plan(commit()).updates.map(({game, resources}) => ({game, resources})),
+      [{game: 'th08', resources: true}], 'title-specific language preparation invalidates only that title');
+    git("rm", "launcher/server/th08-thcrap-compiler.mjs");
+    commit();
+
     await put("common/formats/fixture.mjs", "// codec after");
     assert.deepEqual(plan(commit()).updates.map(({game, rebuild, resources}) => ({game, rebuild, resources})),
       [{game: 'th08', rebuild: true, resources: false}], 'a shared format rebuilds only its declared consumers');
