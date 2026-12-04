@@ -16,6 +16,7 @@ import { useSurfaceNavigation } from '../navigation/surface-navigation';
 import {SpectatorPlayback} from '../components/player/SpectatorPlayback';
 import {SpectatorMatchScore} from '../components/player/SpectatorMatchScore';
 import {GameSettingsPopover} from '../components/settings/GameAudioControls';
+import {useRoomPauseVote} from './room-pause-vote';
 
 /** Room chrome and fullscreen share one permanent Player and room owner. */
 export function RoomComposition({
@@ -55,6 +56,9 @@ export function RoomComposition({
   const restartRoom = state.playerOpen && state.runtime?.launched && state.runtime.runtimeVariant === 'multiplayer' &&
     !state.replayViewer && !state.th09NetworkOverlayOpen ? room.room : null;
   const canVote = room.connected && !room.launchBusy && restartRoom?.restartAvailable === true;
+  const pause = useRoomPauseVote({runtime: session.getRuntime(), epoch: state.runtime?.epoch,
+    enabled: !!restartRoom && room.seat !== null && state.runtime?.firstFrame === true && !state.runtime.spectator,
+    canVote, serial: room.startSerial, requestVote: () => session.room.service.requestRestart()});
   const th075Score = room.product === 'th075mp' ? readTh075RoomScore(room.room?.seats) : undefined;
   const playback = state.runtime?.launched && state.runtime.spectator
     ? state.runtime.game !== 'th09' ? <SpectatorPlayback session={session} score={th075Score?.wins}
@@ -126,6 +130,15 @@ export function RoomComposition({
       onClosePanel={navigation.closeRoomPanel}
     />
     {voteHost && restartRoom && createPortal(<>
+      {pause.open && <div className="room-pause-overlay">
+        <section className="room-pause-menu" role="dialog" aria-label={t('spectator.pause')}>
+          <h2>{t('spectator.pause')}</h2>
+          <Button onClick={pause.resume}>{t('spectator.resume')}</Button>
+          <Button disabled={!canVote} onClick={() => session.room.service.requestRestart()}>
+            {t('room.restartTitle')} <kbd>R</kbd>
+          </Button>
+        </section>
+      </div>}
       {restartRoom.restartVote && <RoomRestartVote vote={restartRoom.restartVote}
         deadline={restartRoom.restartVoteDeadline ?? 0} playerCount={restartRoom.playerCount}
         localSeat={room.seat} canVote={canVote} onRequest={()=>session.room.service.requestRestart()}
