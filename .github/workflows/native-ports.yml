@@ -139,6 +139,12 @@ jobs:
             case "$port" in
               th10|th10-mp) ctest --test-dir "$build" --no-tests=error --output-on-failure ;;
             esac
+            if [ "$port" = th10 ]; then
+              debug="$build-debug"
+              cmake --preset "$EAGLER_CORE_PRESET" -S "ports/$port" -B "$debug" -DEAGLER_BUILD_SDL_HOST=OFF -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTING=ON -DCMAKE_CROSSCOMPILING_EMULATOR="$EAGLER_CORE_EMULATOR"
+              cmake --build "$debug" --target th10-script-references --parallel 2
+              ctest --test-dir "$debug" -R '^th10-script-references$' --no-tests=error --output-on-failure
+            fi
           done
 
   core-windows:
@@ -173,5 +179,13 @@ jobs:
             if ($env:EAGLER_CORE_PRESET -eq 'windows-x64' -and $port.StartsWith('th10')) {
               ctest --test-dir $build -C Release --no-tests=error --output-on-failure
               if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            }
+            if ($port -eq 'th10') {
+              cmake --build $build --config Debug --target th10-script-references --parallel 2
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+              if ($env:EAGLER_CORE_PRESET -eq 'windows-x64') {
+                ctest --test-dir $build -C Debug -R '^th10-script-references$' --no-tests=error --output-on-failure
+                if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+              }
             }
           }
