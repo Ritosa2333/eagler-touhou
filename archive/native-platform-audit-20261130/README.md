@@ -1048,6 +1048,14 @@ Web 完整播完两份录像，并验证语言包和受控 120 Hz 呈现。37,97
 
 来源校验通过 13 个锚点。th09 标准 Git 子树导出与当前目录树相同，并保有导入和迁移时的原仓库提交祖先。
 
+### th09 字体读取与生命周期
+
+在 ACP 1252、932 的 Windows 进程中，RmlUi 默认读取器无法打开真实字体的 UTF-8 中文路径；同一输入交给 SDL 后可读。原生大厅改用 SDL 加载字节，并按 RmlUi 的借用契约持有至关闭后释放。[进程代码页](https://learn.microsoft.com/en-us/windows/win32/sbscs/application-manifests#activecodepage) | [RmlUi 字节借用](https://github.com/mikke89/RmlUi/blob/6.3/Include/RmlUi/Core/Core.h#L135)
+
+直接编译源码中的加载函数，在 Windows 的 ACP 1252、932、UTF-8 下完成 36 轮加载与关闭，Linux arm64 另完成 12 轮。ASCII、中文空格和表情路径的字宽均与同一字体的 ASCII 路径参考一致。缺失、空文件和损坏字体均被拒绝，原输入摘要与系统代码页未变。
+
+Windows 完整程序构建、安装及 5 项隐藏入口检查通过。arm64 复用已核对的只读对象和库，重编一份宿主对象并链接完整程序，实际包身份入口通过。检查全程未创建游戏窗口，窗口内字体呈现、完整回放、帧时与实际房间按候选另验。公开证据登记字体摘要，原始字体保存在本地验收制品中。[源码、程序身份及原始结果](native-th09-core-boundary-evidence.zip)
+
 ### Linux arm64 完整宿主
 
 2026-12-04，使用 GCC 14.2、Debian 13 arm64 的 SDL 3.2.10、SDL3_ttf 3.2.2 与 GLES SDK，th08、th10 两版及 th09 沿原有 CMake 入口构建并安装完整程序。五个产物均核对为 AArch64 ELF64，SDL 宿主开启，初次完整构建的 4,022 份源码与交付清单相同。th08 使用已有 RtMidi 6.1 和 JACK 接入，工具运行库与目标 sysroot 分开准备。[初次快照](native-arm64-sdl-hosts-evidence.zip) | [完整构建与导出回归](native-host-exports-evidence.zip)
