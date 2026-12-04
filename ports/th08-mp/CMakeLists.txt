@@ -37,6 +37,7 @@ if(EAGLER_BUILD_SDL_HOST)
     endif()
     set(EAGLER_COMMON_NATIVE_WEBRTC ON)
     set(EAGLER_COMMON_NATIVE_ROOM ON)
+    set(EAGLER_COMMON_NATIVE_RUNTIME ON)
 endif()
 add_subdirectory("${EAGLER_COMMON_ROOT}" eagler-common EXCLUDE_FROM_ALL)
 
@@ -79,6 +80,7 @@ if(EAGLER_BUILD_SDL_HOST)
         SDL3::SDL3 SDL3_ttf::SDL3_ttf "${freetype_target}"
         eagler::native_peer_transport nlohmann_json::nlohmann_json)
     eagler_link_native_gles(th08-mp TH08_GLES)
+    eagler_configure_native_identity(th08-mp "${desktop}/Main.cpp" th08mp)
     target_link_libraries(th08-mp PRIVATE RtMidi::rtmidi Threads::Threads)
     install(FILES "${EAGLER_COMMON_ROOT}/third_party/rtmidi/LICENSE"
         DESTINATION share/licenses/rtmidi COMPONENT NativeRuntime)
