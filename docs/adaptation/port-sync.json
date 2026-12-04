@@ -3843,6 +3843,34 @@
               "note": "共享妖梦灵击重新开始后的斩击寿命。每席的原有战斗和动画状态继续参加同步与回滚。"
             }
           ]
+        },
+        "retail-scene-presentation": {
+          "paths": [
+            "web/cpp/game/AnmManager.cpp",
+            "web/cpp/game/RunPause.cpp",
+            "web/cpp/game/StagePresentation.cpp",
+            "web/cpp/sdl/Application.cpp",
+            "web/cpp/sdl/ApplicationState.hpp",
+            "tests/anm/anm_manager_test.cpp"
+          ],
+          "base": "11ec8a78292ed4861dd261f45279ff2e386ae241",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "57ac074c8faf9cf2407f94141b968f68037e5184",
+              "source": "11ec8a78292ed4861dd261f45279ff2e386ae241",
+              "targetHead": "1fa1b984942e1d27783462c9a267f6b835a50300",
+              "paths": [
+                "ports/th13-mp/tests/anm/anm_manager_test.cpp",
+                "ports/th13-mp/web/cpp/game/AnmManager.cpp",
+                "ports/th13-mp/web/cpp/game/RunPause.cpp",
+                "ports/th13-mp/web/cpp/game/StagePresentation.cpp",
+                "ports/th13-mp/web/cpp/sdl/Application.cpp",
+                "ports/th13-mp/web/cpp/sdl/ApplicationState.hpp"
+              ],
+              "note": "普通版与多人版共用附属动画层号、暂停快照清理和换面淡幕时序。多人回滚保存小数淡幕进度。"
+            }
+          ]
         }
       }
     },
