@@ -32,14 +32,17 @@ struct BulletScene::Slot final:BulletFrameHost,BulletContactHost {
         explicit VisualImage(const Slot& slot):body(slot.visual.body),fields(slot){}
         void restore(Slot& slot)const{slot.visual.body=body;fields.restore(slot);}
     };
-    std::weak_ptr<const VisualImage> idle_image;
-    multiplayer::AnmCheckpoint::Cache rollback_curves;
+    // An untouched idle body can be reused across separate rollback bursts.
+    std::shared_ptr<const VisualImage> idle_image;
     bool visual_touched=false;
 #endif
     void touch_visual(){
 #if TH17_MULTIPLAYER
         idle_image.reset();
-        visual_touched=true;
+        if(!visual_touched){
+            scene.touched_slots.push_back(u16(index));
+            visual_touched=true;
+        }
 #endif
     }
     Slot(BulletScene& owner,u32 slot,BulletState& bullet):scene(owner),index(slot),state(bullet),visual(bullet,owner.visual_random){}
@@ -80,8 +83,9 @@ struct BulletScene::Slot final:BulletFrameHost,BulletContactHost {
         auto& owner=*scene.cancellation_owner;owner.rate=scene.manager.context.rate;
         const u32 handle=owner.create(scene.cancellation_bank,script,-1,0,position);
         if(!handle){scene.error=owner.error;return;}
-        if(cancelling)scene.cancellation_animations[index]=handle;
-        else if(auto* vm=owner.registry.find(handle)){vm->interpolators.invalidate();vm->interpolators.position.begin(30,6,{0,0,0},{velocity.x,velocity.y,velocity.z});}
+        if(!cancelling)if(auto* vm=owner.registry.find(handle)){
+            vm->interpolators.edit_position().begin(30,6,{0,0,0},{velocity.x,velocity.y,velocity.z});
+        }
     }
     void graze_spark(const Vec3& position)override{scene.host.graze_spark(position);}
     void graze()override{scene.manager.graze_history[0]=wrapping_add(scene.manager.graze_history[0],1);scene.host.graze();}
@@ -90,6 +94,9 @@ struct BulletScene::Slot final:BulletFrameHost,BulletContactHost {
     void recycle()override{scene.manager.recycle(index);}
 };
 BulletScene::BulletScene(BulletSceneHost& services,Rng& game,Rng& visual):host(services),game_random(game),visual_random(visual),manager(*this){
+#if TH17_MULTIPLAYER
+    touched_slots.reserve(BulletManager::capacity);
+#endif
     manager.random=&game_random;slots.reserve(BulletManager::capacity);for(u32 i=0;i<BulletManager::capacity;i++)slots.push_back(std::make_unique<Slot>(*this,i,*manager.state(i)));
 }
 BulletScene::~BulletScene()=default;
@@ -104,7 +111,17 @@ BulletVisual* BulletScene::visual(u32 index)noexcept{
     if(index>=slots.size())return nullptr;
     auto& slot=*slots[index];slot.touch_visual();return &slot.visual;
 }
-void BulletScene::reset(){manager.reset();cancellation_animations.fill(0);error.clear();for(auto& slot:slots){slot->touch_visual();if(!slot->visual.clear_children()){error=slot->visual.error;return;}slot->visual.body=AnmVm{};slot->visual.error.clear();}}
+void BulletScene::reset(){
+    manager.reset();error.clear();
+    for(auto& slot:slots){
+        // A reset keeps the bound resource for appearances already loaded.
+#if TH17_MULTIPLAYER
+        slot->idle_image.reset();
+#endif
+        if(!slot->visual.clear_children()){error=slot->visual.error;return;}
+        slot->visual.body=AnmVm{};slot->visual.error.clear();
+    }
+}
 bool BulletScene::emit(const BulletShooter& shooter,float minimum){error.clear();const bool result=manager.emit(shooter,minimum);if(!result&&error.empty())error=manager.error;return result&&error.empty();}
 bool BulletScene::update(){error.clear();const bool result=manager.update();if(!result&&error.empty())error=manager.error;return result&&error.empty();}
 bool BulletScene::cancel_circle(const Vec3& p,float radius,i32 reward,bool honor){
@@ -116,77 +133,82 @@ bool BulletScene::cancel_rectangle(const Vec3& p,const Vec2& size,float angle,i3
 bool BulletScene::cancel_all(i32 reward){
     // Unlike area cancellation, the original scans storage order and also
     // processes bullets already playing their cancellation animation.
-    error.clear();for(u32 i=manager.next_occupied(0);i!=BulletManager::none;i=manager.next_occupied(i+1)){auto& slot=*slots[i];if(slot.state.phase!=0&&slot.state.phase!=3){slot.visual.rate=manager.context.rate;if(!slot.cancel_bullet(0))return false;}}return error.empty();
+    error.clear();
+    return manager.each_occupied([&](u32 index){
+        auto& slot=*slots[index];
+        if(slot.state.phase==0||slot.state.phase==3)return true;
+        slot.visual.rate=manager.context.rate;
+        return slot.cancel_bullet(0);
+    })&&error.empty();
 }
 bool BulletScene::cancel_slot(u32 index,i32 reward){error.clear();if(index>=slots.size()){error="Bullet cancellation slot outside pool";return false;}auto& slot=*slots[index];slot.visual.rate=manager.context.rate;return slot.cancel_bullet(reward)&&error.empty();}
 #if TH17_MULTIPLAYER
 void BulletScene::save_rollback(multiplayer::FrameImage& image){
     manager.save_rollback(image);
-    image.save(cancellation_animations,error,drawing_disabled);
+    image.save(error,drawing_disabled);
     struct Active {
         Slot* slot;
         Slot::VisualFields fields;
         multiplayer::AnmCheckpoint body;
-        Active(Slot& s,multiplayer::AnmCheckpoint::Curves& curves):
-            slot(&s),fields(s),body(s.visual.body,s.rollback_curves,curves){}
+        Active(Slot& s,multiplayer::AnmCheckpoint::Storage& storage):
+            slot(&s),fields(s),body(s.visual.body,storage){}
     };
     struct Idle {Slot* slot;std::shared_ptr<const Slot::VisualImage> image;};
-    std::vector<Active> active;
-    std::vector<Idle> idle;
-    multiplayer::AnmCheckpoint::Curves curves;
-    size_t changing=0;
-    std::bitset<BulletManager::capacity> bound,shared;
-    for(u32 i=0;i<slots.size();++i){
+    struct Snapshot {
+        std::vector<Active> active;
+        std::vector<Idle> idle;
+        std::vector<u16> bound;
+        multiplayer::AnmCheckpoint::Storage storage;
+        std::bitset<BulletManager::capacity> membership;
+        void reset(){
+            constexpr size_t cache_limit=1024*1024;
+            if(active.capacity()*sizeof(Active)+storage.capacity_bytes()>cache_limit){
+                *this=Snapshot{};
+                return;
+            }
+            active.clear();idle.clear();bound.clear();membership.reset();
+            storage.clear();
+        }
+    };
+    auto& checkpoint=image.reuse<Snapshot>();
+    // The list contains only slots that have received a visual mutation.
+    // Live bullets and VMs observed through the graph own full checkpoints.
+    for(u16 i:touched_slots){
         auto& slot=*slots[i];auto& v=slot.visual;
         if(!v.resource)continue;
-        bound.set(i);
-        // Embedded parents can be observed or updated through the ANM graph.
-        // Keep those full checkpoints even when their bullet slot is idle.
-        if(!manager.active(i)&&!v.body.creation_parent&&!v.body.rotation_parent&&
-           (!v.body.object_host||v.body.object_host==v.manager)&&(!v.manager||!v.manager->registry.borrowed_root(v.body)))
-            shared.set(i);
-        else changing+=multiplayer::AnmCheckpoint::changing(v.body);
-    }
-    active.reserve(bound.count()-shared.count());
-    idle.reserve(shared.count());
-    curves.changing.reserve(changing);
-    for(u32 i=0;i<slots.size();++i){
-        if(!bound.test(i))continue;
-        auto& slot=*slots[i];
-        if(!shared.test(i)){
+        checkpoint.bound.push_back(i);
+        checkpoint.membership.set(i);
+        if(manager.active(i)||v.body.creation_parent||v.body.rotation_parent||
+           (v.body.object_host&&v.body.object_host!=v.manager)||(v.manager&&v.manager->registry.borrowed_root(v.body))){
             slot.idle_image.reset();
-            active.emplace_back(slot,curves);
+            checkpoint.active.emplace_back(slot,checkpoint.storage);
         }else{
-            auto cached=slot.idle_image.lock();
-            if(!cached){
-                // Separate allocation lets the last frame release the VM
-                // storage even while the slot retains a weak lookup.
-                cached=std::shared_ptr<const Slot::VisualImage>(new Slot::VisualImage(slot));
-                slot.idle_image=cached;
-            }
-            idle.push_back({&slot,std::move(cached)});
+            if(!slot.idle_image)slot.idle_image=std::make_shared<const Slot::VisualImage>(slot);
+            checkpoint.idle.push_back({&slot,slot.idle_image});
         }
     }
 #if TH17_ROOM_BENCHMARK
-    image.payload[image.BulletVisual]=u32(active.capacity()*sizeof(Active)+idle.capacity()*sizeof(Idle)+curves.changing.capacity()*sizeof(AnmInterpolators));
-    image.unused_capacity+=u32((active.capacity()-active.size())*sizeof(Active));
+    image.payload[image.BulletVisual]=u32(checkpoint.active.capacity()*sizeof(Active)+checkpoint.idle.capacity()*sizeof(Idle)+
+        checkpoint.storage.capacity_bytes());
+    image.unused_capacity+=u32((checkpoint.active.capacity()-checkpoint.active.size())*sizeof(Active));
 #endif
-    image.restore_with([this,bound,active=std::move(active),idle=std::move(idle),curves=std::move(curves)]{
-        for(const auto& row:active){
+    image.restore_with([this,saved=&checkpoint]{
+        for(const auto& row:saved->active){
             row.slot->idle_image.reset();
-            row.body.restore(row.slot->visual.body,row.slot->rollback_curves,curves);
+            row.body.restore(row.slot->visual.body,saved->storage);
             row.fields.restore(*row.slot);
         }
-        for(const auto& row:idle){
-            if(row.slot->idle_image.lock()!=row.image)row.image->restore(*row.slot);
+        for(const auto& row:saved->idle){
+            if(row.slot->idle_image!=row.image)row.image->restore(*row.slot);
             row.slot->idle_image=row.image;
         }
-        for(u32 i=0;i<slots.size();++i){
-            if(bound.test(i)||!slots[i]->visual_touched)continue;
+        for(u16 i:touched_slots){
+            if(saved->membership.test(i))continue;
             auto& s=*slots[i];auto& v=s.visual;
             s.cancelling=false;v.body={};v.resource=nullptr;v.manager=nullptr;v.overlay_handle=0;v.rate=1;v.error.clear();
-            s.idle_image.reset();s.rollback_curves.reset();s.visual_touched=false;
+            s.idle_image.reset();s.visual_touched=false;
         }
+        touched_slots=saved->bound;
         return true;
     });
 }

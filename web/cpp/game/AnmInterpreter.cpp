@@ -48,7 +48,6 @@ int AnmVm::tick(Rng& rng,float rate){
 }
 // Do not merge the decoder back into the per-particle waiting path under LTO.
 __attribute__((noinline)) int AnmVm::execute_instructions(Rng& rng,float rate){
-    interpolators.invalidate();
     auto fail=[&](const char* reason){error=reason;return -1;};
     auto jump=[&](u32 offset,i32 time){if(!span(offset,8,script->size()))return false;instruction_offset=i32(offset);timer.set(time);return true;};
     auto interrupt=[&](){u32 fallback=UINT32_MAX,found=UINT32_MAX;for(u32 off=0;span(off,8,script->size());){const auto* p=script->data()+off;const i16 op=read<i16>(p);const u16 length=read<u16>(p+2);if(op==-1)break;if(length<8||!span(off,length,script->size()))break;if(op==5&&length>=12){const i32 id=read<i32>(p+8);if(id==pending_interrupt){found=off;break;}if(id==-1)fallback=off;}off+=length;}pending_interrupt=0;visual.flags&=~0x4000u;if(found==UINT32_MAX)found=fallback;if(found==UINT32_MAX)return false;saved_timer.set(timer.current);saved_offset=instruction_offset;visible=true;visual.flags|=1;const auto* p=script->data()+found;timer.set(read<i16>(p+4));instruction_offset=i32(found+read<u16>(p+2));return true;};
@@ -141,33 +140,33 @@ __attribute__((noinline)) int AnmVm::execute_instructions(Rng& rng,float rate){
             case 404:color(visual.color);break;
             case 405:visual.secondary_color=(visual.secondary_color&0xffffff)|(u32(u8(integer(0)))<<24);break;
             case 406:color(visual.secondary_color);break;
-            case 407:{const i32 frames=integer(0);const float z=floating(4),y=floating(3),x=floating(2);const Vec3 from=visual.flags&0x400?visual.child_anchor:variables.position;interpolators.position.control1={};interpolators.position.control2={};interpolators.position.begin(frames,read<i32>(arg(1)),{from.x,from.y,from.z},{x,y,z});break;}
-            case 408:interpolate_color(interpolators.color,visual.color);break;
-            case 409:interpolators.alpha.control1={};interpolators.alpha.control2={};interpolate_alpha(interpolators.alpha,visual.color);break;
-            case 410:{const float z=floating(4),y=floating(3),x=floating(2);const i32 frames=integer(0);const Vec3 from=variables.rotation;interpolators.rotation.control1={};interpolators.rotation.control2={};interpolators.rotation.begin(frames,read<i32>(arg(1)),{from.x,from.y,from.z},{x,y,z});visual.flags|=4;break;}
-            case 411:{const float to=normalize_angle(floating(2)),from=normalize_angle(variables.rotation.z);const i32 frames=integer(0);interpolators.angle.begin(frames,read<i32>(arg(1)),{from},{to});interpolators.angle.control1={};interpolators.angle.control2={};visual.flags|=4;break;}
-            case 412:interpolate2(interpolators.scale,visual.scale);visual.flags|=8;break;
-            case 413:interpolate_color(interpolators.secondary_color,visual.secondary_color);visual.flags=(visual.flags&~0x40000u)|0x20000;break;
-            case 414:interpolate_alpha(interpolators.secondary_alpha,visual.secondary_color);visual.flags=(visual.flags&~0x40000u)|0x20000;break;
+            case 407:{const i32 frames=integer(0);const float z=floating(4),y=floating(3),x=floating(2);const Vec3 from=visual.flags&0x400?visual.child_anchor:variables.position;auto& curve=interpolators.edit_position();curve.control1={};curve.control2={};curve.begin(frames,read<i32>(arg(1)),{from.x,from.y,from.z},{x,y,z});break;}
+            case 408:interpolate_color(interpolators.edit_color(),visual.color);break;
+            case 409:{auto& curve=interpolators.edit_alpha();curve.control1={};curve.control2={};interpolate_alpha(curve,visual.color);break;}
+            case 410:{const float z=floating(4),y=floating(3),x=floating(2);const i32 frames=integer(0);const Vec3 from=variables.rotation;auto& curve=interpolators.edit_rotation();curve.control1={};curve.control2={};curve.begin(frames,read<i32>(arg(1)),{from.x,from.y,from.z},{x,y,z});visual.flags|=4;break;}
+            case 411:{const float to=normalize_angle(floating(2)),from=normalize_angle(variables.rotation.z);const i32 frames=integer(0);auto& curve=interpolators.edit_angle();curve.begin(frames,read<i32>(arg(1)),{from},{to});curve.control1={};curve.control2={};visual.flags|=4;break;}
+            case 412:interpolate2(interpolators.edit_scale(),visual.scale);visual.flags|=8;break;
+            case 413:interpolate_color(interpolators.edit_secondary_color(),visual.secondary_color);visual.flags=(visual.flags&~0x40000u)|0x20000;break;
+            case 414:interpolate_alpha(interpolators.edit_secondary_alpha(),visual.secondary_color);visual.flags=(visual.flags&~0x40000u)|0x20000;break;
             case 415:visual.angular_velocity=vec3();visual.render_flags|=0x1000000;break;
             case 416:visual.scale_velocity=vec2();visual.render_flags|=0x1000000;break;
-            case 417:{const i32 frames=integer(1);interpolators.alpha.control1={};interpolators.alpha.control2={};interpolators.alpha.begin(frames,0,{i32(visual.color>>24)},{i32(u8(read<u32>(arg(0))))});break;}
+            case 417:{const i32 frames=integer(1);auto& curve=interpolators.edit_alpha();curve.control1={};curve.control2={};curve.begin(frames,0,{i32(visual.color>>24)},{i32(u8(read<u32>(arg(0))))});break;}
             case 420:{const Vec3 from=visual.flags&0x400?visual.child_anchor:variables.position;
                 const float c1x=floating(1),c1y=floating(2),c1z=floating(3),c2x=floating(7),c2y=floating(8),c2z=floating(9);const i32 frames=integer(0);const float z=floating(6),y=floating(5),x=floating(4);
-                interpolators.position.begin(frames,8,{from.x,from.y,from.z},{x,y,z});interpolators.position.control1={c1x,c1y,c1z};interpolators.position.control2={c2x,c2y,c2z};break;}
+                auto& curve=interpolators.edit_position();curve.begin(frames,8,{from.x,from.y,from.z},{x,y,z});curve.control1={c1x,c1y,c1z};curve.control2={c2x,c2y,c2z};break;}
             case 421:{if(length<12)return fail("Truncated animation arguments");bits(visual.flags,read<u16>(p+8),21,0x600000);bits(visual.flags,read<u16>(p+10),23,0x1800000);break;}
             case 422:variables.position=visual.translation;visual.translation={};break;
             case 423:bits(visual.flags,u8(read<u32>(arg(0))),17,0x60000);break;
             case 424:bits(visual.render_flags,u8(read<u32>(arg(0))),7,0x80);break;
             case 425:visual.uv_velocity.x=floating(0);visual.render_flags|=0x1000000;break;
             case 426:visual.uv_velocity.y=floating(0);visual.render_flags|=0x1000000;break;
-            case 427:case 428:{const float target=floating(2);const i32 frames=integer(0);auto& interpolation=opcode==427?interpolators.uv_x:interpolators.uv_y;interpolation.control1={};interpolation.control2={};interpolation.begin(frames,read<i32>(arg(1)),{opcode==427?visual.uv_velocity.x:visual.uv_velocity.y},{target});break;}
+            case 427:case 428:{const float target=floating(2);const i32 frames=integer(0);auto& interpolation=opcode==427?interpolators.edit_uv_x():interpolators.edit_uv_y();interpolation.control1={};interpolation.control2={};interpolation.begin(frames,read<i32>(arg(1)),{opcode==427?visual.uv_velocity.x:visual.uv_velocity.y},{target});break;}
             case 429:visual.uv_scale.x=floating(0);visual.uv_scale.y=floating(1);visual.flags|=0x10;break;
-            case 430:interpolate2(interpolators.uv_scale,visual.uv_scale);visual.flags|=0x10;break;
+            case 430:interpolate2(interpolators.edit_uv_scale(),visual.uv_scale);visual.flags|=0x10;break;
             case 431:bits(visual.render_flags,u8(read<u32>(arg(0))),8,0x100);break;
             case 432:bits(visual.render_flags,u32(integer(0)),9,0x200);break;
-            case 433:{const i32 frames=integer(0);const Vec3 from=visual.flags&0x400?visual.child_anchor:variables.position;const float radius=floating(3),angle=floating(2),x=float(std::cos(double(angle))*double(radius)),y=float(std::sin(double(angle))*double(radius));interpolators.position.control1={};interpolators.position.control2={};interpolators.position.begin(frames,read<i32>(arg(1)),{from.x,from.y,from.z},{x,y,0});break;}
-            case 435:interpolate2(interpolators.secondary_scale,visual.scale);visual.flags|=8;break;
+            case 433:{const i32 frames=integer(0);const Vec3 from=visual.flags&0x400?visual.child_anchor:variables.position;const float radius=floating(3),angle=floating(2),x=float(std::cos(double(angle))*double(radius)),y=float(std::sin(double(angle))*double(radius));auto& curve=interpolators.edit_position();curve.control1={};curve.control2={};curve.begin(frames,read<i32>(arg(1)),{from.x,from.y,from.z},{x,y,0});break;}
+            case 435:interpolate2(interpolators.edit_secondary_scale(),visual.scale);visual.flags|=8;break;
             case 434:visual.secondary_scale.x=floating(0);visual.secondary_scale.y=floating(1);visual.flags|=8;break;
             case 436:visual.size.x=floating(0);visual.size.y=floating(1);break;
             case 437:bits(visual.render_flags,u32(integer(0)),2,0x1c);break;

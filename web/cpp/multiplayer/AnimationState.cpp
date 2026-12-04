@@ -2,7 +2,6 @@
 #include "AnmCheckpoint.hpp"
 #include "../game/AnmManager.hpp"
 #include <algorithm>
-#include <unordered_set>
 
 namespace th17 {
 bool AnmManager::save_rollback(multiplayer::FrameImage& image){
@@ -24,10 +23,12 @@ bool AnmRegistry::save_rollback(multiplayer::FrameImage& image){
         multiplayer::AnmCheckpoint value;
         u32 handle;
         bool active,registered,alternate,frozen;
+        u32 draw_layer,draw_position;
         u32 child_start,child_count;
-        SavedNode(Node& n,multiplayer::AnmCheckpoint::Curves& curves,std::vector<Node*>& children):
-            owner(&n),borrowed(n.borrowed),value(borrowed?*borrowed:n.vm,n.rollback_curves,curves),
+        SavedNode(Node& n,multiplayer::AnmCheckpoint::Storage& storage,std::vector<Node*>& children):
+            owner(&n),borrowed(n.borrowed),value(borrowed?*borrowed:n.vm,storage),
             handle(n.handle),active(n.active),registered(n.registered),alternate(n.alternate),frozen(n.frozen_root),
+            draw_layer(n.draw_layer),draw_position(n.draw_position),
             child_start(u32(children.size())),child_count(n.children.size()){
             for(auto* child:n.children)children.push_back(child);
         }
@@ -35,65 +36,53 @@ bool AnmRegistry::save_rollback(multiplayer::FrameImage& image){
     struct Snapshot {
         std::vector<Node*> selected,children,free_overflow;
         std::vector<SavedNode> saved;
-        multiplayer::AnmCheckpoint::Curves curves;
+        multiplayer::AnmCheckpoint::Storage storage;
         // Capture only needs ownership and keys. Rebuild the lookup table on
         // restore so ordinary capture and release don't allocate map nodes.
         std::vector<std::pair<AnmVm*,std::shared_ptr<Node>>> borrowed;
         std::vector<u16> free_slots;
-        std::array<std::vector<AnmVm*>,44> layers;
+        decltype(AnmRegistry::layers) layers;
 
         void reset(){
-            // A cancellation burst can fill every history slot. Retain
-            // ordinary capture capacity and release storage from large bursts.
-            size_t bytes=saved.capacity()*sizeof(SavedNode)+curves.changing.capacity()*sizeof(AnmInterpolators)+
+            // The pool keeps one spare per type. Reuse enough space for
+            // normal boss waves and bound the cached size after larger bursts.
+            size_t bytes=saved.capacity()*sizeof(SavedNode)+storage.capacity_bytes()+
                 (selected.capacity()+children.capacity()+free_overflow.capacity())*sizeof(Node*)+
                 borrowed.capacity()*sizeof(decltype(borrowed)::value_type)+
                 free_slots.capacity()*sizeof(u16);
-            for(const auto& layer:layers)bytes+=layer.capacity()*sizeof(AnmVm*);
-            if(bytes>256*1024){*this=Snapshot{};return;}
-            selected.clear();children.clear();saved.clear();curves.changing.clear();curves.last_resting.reset();
+            for(const auto& layer:layers)bytes+=layer.entries.capacity()*sizeof(AnmVm*);
+            if(bytes>768*1024){*this=Snapshot{};return;}
+            selected.clear();children.clear();saved.clear();storage.clear();
             borrowed.clear();free_slots.clear();free_overflow.clear();
-            for(auto& layer:layers)layer.clear();
+            for(auto& layer:layers)layer.entries.clear();
         }
     };
     auto& snapshot=image.reuse<Snapshot>();
     auto& selected=snapshot.selected;
-    std::array<u32,(slot_mask+31)/32> seen_slots{};
-    std::unordered_set<Node*> seen_other;
     selected.reserve(active_count+external.size());
-    const auto remember=[&](Node* n){
-        if(!n)return;
-        if(n->slot<slot_mask){
-            auto& word=seen_slots[n->slot/32];
-            const auto bit=u32(1)<<(n->slot%32);
-            if(word&bit)return;
-            word|=bit;
-        }else if(!seen_other.insert(n).second)return;
-        selected.push_back(n);
-    };
-    for(const auto& group:groups)for(auto* n:group)remember(n);
-    for(const auto& entry:external)remember(entry.second.get());
-    for(const auto& layer:layers)for(auto* vm:layer)remember(node(*vm));
-    // Layers can still reference nodes retired after their draw list was
-    // built. Count those before allocating the large VM records.
+    // Erasing a VM also clears its draw slot. The two registration groups
+    // already contain every VM that could appear in a layer.
+    for(const auto& group:groups)for(auto* n:group)selected.push_back(n);
+    for(const auto& entry:external)selected.push_back(entry.second.get());
     auto& saved=snapshot.saved;
     auto& children=snapshot.children;
-    auto& curves=snapshot.curves;
-    size_t child_count=0,changing=0;
+    auto& storage=snapshot.storage;
+    size_t child_count=0,trails=0;
     for(const auto* n:selected){
+        const auto& vm=n->borrowed?*n->borrowed:n->vm;
         child_count+=n->children.size();
-        changing+=multiplayer::AnmCheckpoint::changing(n->borrowed?*n->borrowed:n->vm);
+        trails+=bool(vm.geometry.trail);
     }
     saved.reserve((selected.size()+63)/64*64);
     children.reserve(child_count);
-    curves.changing.reserve(changing);
-    for(auto* n:selected)saved.emplace_back(*n,curves,children);
+    storage.trails.reserve(trails);
+    for(auto* n:selected)saved.emplace_back(*n,storage,children);
     snapshot.borrowed.assign(external.begin(),external.end());
     snapshot.free_slots=free_slots;
     snapshot.free_overflow=free_overflow;
     snapshot.layers=layers;
 #if TH17_ROOM_BENCHMARK
-    image.payload[image.Animation]=u32(saved.capacity()*sizeof(SavedNode)+children.capacity()*sizeof(Node*)+curves.changing.capacity()*sizeof(AnmInterpolators));
+    image.payload[image.Animation]=u32(saved.capacity()*sizeof(SavedNode)+children.capacity()*sizeof(Node*)+storage.capacity_bytes());
     image.unused_capacity+=u32((saved.capacity()-saved.size())*sizeof(SavedNode));
 #endif
     image.save(generation,active_count,next_slot,error);
@@ -107,6 +96,7 @@ bool AnmRegistry::save_rollback(multiplayer::FrameImage& image){
         external.insert(checkpoint->borrowed.begin(),checkpoint->borrowed.end());
         overflow_handles.clear();
         pending_deletion.clear();
+        update_next={};
         free_slots=checkpoint->free_slots;
         free_overflow=checkpoint->free_overflow;
         // Extra nodes allocated by the abandoned timeline stay recyclable.
@@ -119,8 +109,9 @@ bool AnmRegistry::save_rollback(multiplayer::FrameImage& image){
         for(const auto& row:checkpoint->saved){
             auto& n=*row.owner;
             n.borrowed=row.borrowed;
-            row.value.restore(n.borrowed?*n.borrowed:n.vm,n.rollback_curves,checkpoint->curves);
+            row.value.restore(n.borrowed?*n.borrowed:n.vm,checkpoint->storage);
             n.handle=row.handle;n.active=row.active;n.registered=row.registered;n.alternate=row.alternate;n.frozen_root=row.frozen;
+            n.draw_layer=row.draw_layer;n.draw_position=row.draw_position;
             n.parent=nullptr;
         }
         auto& free=this->free_overflow;
