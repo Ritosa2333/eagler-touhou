@@ -754,12 +754,12 @@ bool StagePresentation::spirit_spawn_animation(u32 slot, u32 serial, i32 kind, u
 }
 
 void StagePresentation::release_trance_effects() {
+    animations.retire(trance_handle_);
     for (u32 i = 0; i < animations.registry.ordered_count(false); ++i) {
         u32 handle = animations.registry.ordered_handle(false, i);
         const auto* vm = animations.registry.find(handle);
         if (vm && vm->geometry.overlay && vm->geometry.overlay->mode == 2) animations.retire(handle);
     }
-    trance_handle_ = 0;
     trance_was_active_ = false;
 }
 
