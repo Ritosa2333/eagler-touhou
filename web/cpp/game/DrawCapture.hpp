@@ -85,15 +85,22 @@ private:
     bool digest_enabled_ = false;
     std::string error_;
 
+#if defined(_MSC_VER) && !defined(__clang__)
+#define TH13_NOINLINE __declspec(noinline)
+#else
+#define TH13_NOINLINE __attribute__((noinline))
+#endif
+
     void fail(const char* why) {
         if (error_.empty()) error_ = why;
     }
-    __attribute__((noinline)) void emit_quad(u32 prim, u32 count, u32 stride, const void* data);
-    __attribute__((noinline)) void emit_up(u32 prim, u32 count, u32 stride, const void* data);
-    __attribute__((noinline)) void append_tex(const Identity& identity);
-    __attribute__((noinline)) void append_blend();
-    __attribute__((noinline)) void append_matrix(const Matrix4& matrix);
-    __attribute__((noinline)) static void append_float(std::string& out, float value);
+    TH13_NOINLINE void emit_quad(u32 prim, u32 count, u32 stride, const void* data);
+    TH13_NOINLINE void emit_up(u32 prim, u32 count, u32 stride, const void* data);
+    TH13_NOINLINE void append_tex(const Identity& identity);
+    TH13_NOINLINE void append_blend();
+    TH13_NOINLINE void append_matrix(const Matrix4& matrix);
+    TH13_NOINLINE static void append_float(std::string& out, float value);
+#undef TH13_NOINLINE
 };
 
 extern DrawCapture* draw_capture;
