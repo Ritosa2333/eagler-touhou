@@ -48,6 +48,8 @@ th10 的 `RuntimeHost` 复用现有虚拟路径读取和 SDL 日志，码表随�
 
 th08 的 `RuntimeHost` 接入现有文件与日志服务，纹理回滚引用无 SDK 的状态数据，GPU 日志实现在宿主编译。两版桌面宿主共用 `ports/th08/desktop`，原生构建需同时提供该目录。x64 与 Android arm64 核心已通过编译，渲染状态布局与拆分前一致。Linux arm64 两版已构建并安装完整程序，原生与 Web 回放按各自实际入口验收。[核心、布局与回放](../../archive/native-platform-audit-20261130/README.md#th08-核心与宿主) | [arm64 宿主](../../archive/native-platform-audit-20261130/README.md#linux-arm64-完整宿主)
 
+th08 两版复用桌面录像诊断入口。多人录像按逻辑游标采样，脚本状态逐字段计算哈希，资源内偏移采用定宽值，避免将宿主指针和填充字节带入跨架构对照。
+
 th09 的 `RuntimeHost` 复用 SDL 文件与日志，虚拟路径由宿主解析，原生仍按内容工作目录运行。画面采集沿现有 `ZunGraphics` 实例交接，替代全局采集指针。可选原生补帧宏限于呈现实现。x64 与 Android arm64 核心、Windows/Linux 完整程序、Web 回放及原生房间分别验收。部分无 SDK 的绘制与节拍契约仍位于 `portable/sdl`，目录归属继续随全作约定收拢。[边界与回归证据](../../archive/native-platform-audit-20261130/README.md#th09-核心与宿主)
 
 th11、th13、th14 的入口主要将游戏与宿主源码编入同一程序。th13 的游戏绘制接口引用 `portable/sdl` 下的状态类型。继续沿实际调用方收拢依赖。
@@ -193,6 +195,8 @@ th10 的实战断线先完成既有连接恢复，再由原生入口返回房间
 原生准备核对 CMake 安装回执中的编译目标和最终入口，C++ 宿主再核对 Windows/Linux 文件及实际模块。每个目标有各自 `releaseId`，原生制品集合使用 `generation`。发布配方可显式选择已准备的原生包或冻结的网页程序作为兼容参照，房间使用另行确定的 `runtimeGeneration` 与游戏构建字。工具复用现有文件校验，并将参照绑定到新制品集合；未选择参照的包按精确集合准入。原生参照的准备与运行均可独立于网页构建。[准备流程](../adaptation/build.md#原生运行包准备) | [参照与实际房间](../../archive/native-platform-audit-20261130/README.md#th09-兼容版本分离)
 
 Linux 校验期间持有运行程序的文件句柄，避免模拟器路径别名混入宿主文件属性。th08、th10 多人版的 Linux CI 从已准备目录进入初始化，同时检查不同文件入口的拒绝行为。[实现](../../common/src/io/NativeRuntime.cpp) | [入口检查](../../tools/ports/check-native-entry.mjs)
+
+文件别名通过共用文件身份接口识别。Windows 实现封装文件 ID 查询，公共头文件只暴露标准 C++ 类型；录像、诊断输出与运行程序校验复用该接口，覆盖扩展名不同的硬链接。[文件身份](../../common/include/eagler/io/FileIdentity.hpp)
 
 th09 的 `RmlOverlay` 通过共用 `NativeLobby` 入房，本机 `Host` 校验产品 th09mp、安装文件与实际模块后取得房间程序代号及 96 位游戏构建号。Ready、Start、观战及 UDP 直连共用该结果，Start 要求房间显式提供匹配的程序代号。大厅不再读取目录注入的版本。共用大厅后端归属已有原生传输构建目标，JSON 依赖随公开接口导出。[本机准备](../../ports/th09/desktop/Host.cpp) | [大厅入口](../../ports/th09/desktop/RmlOverlay.cpp) | [实际验收](../../archive/native-platform-audit-20261130/README.md#原生大厅准备)
 
