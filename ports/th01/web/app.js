@@ -3,6 +3,7 @@ import {loadMusicTrack} from './bgm-track.js';
 import {onBgmVersion} from './bgm-version.js';
 import {populateStages,stageLabel,stageSelection,applyStage} from './stage-select.js';
 import {musicRoomTracks} from './music-room.js';
+import {loadOpening,Opening,PC98_FRAME} from './opening.js';
 import {createRecorder} from './replay/recorder.js';
 import {NativeLocalSimulation,nativeLocalOpening,localExportFacade} from './replay/native-local-core.js';
 const $=id=>document.getElementById(id);
@@ -25,6 +26,7 @@ const tick=440/24830*1000;
 const keys=[['ArrowLeft','ArrowRight','KeyZ','KeyX','KeyC'],['KeyA','KeyD','KeyJ','KeyK','KeyL'],['KeyF','KeyH','KeyT','KeyY','KeyU']];
 const held=new Set(),pressed=new Set(),touchOwners=new Map();
 let core,paused=false,last=0,accumulator=0,steps=0,logicMs=0,drawMs=0,draws=0,statsAt=performance.now(),lastDraw=-Infinity,needsDraw=true;
+let opening,openingShown=false,menuDelay=0,pauseRelease=0,pauseNextMenu=0;
 let musicContext,musicBuffer,musicSource,musicGain,musicEnabled=false,musicWanted=true,musicRequest,musicLoop;
 let musicTrack=null;
 let scoreRevision=0,scoreSaveFailed=false,formalScores;
@@ -79,6 +81,7 @@ function saveScores(){
 const musicTracks=new Map();
 onBgmVersion(()=>{musicTracks.clear();stopMusicSource();musicTrack=null;if(core&&musicWanted)void startMusic();});
 function musicCue(){
+  if(opening?.phase(performance.now())==='logo')return 'silent';
   const cue=core?.th_get(79,0)??0;
   return cue===2?'silent':cue<2?musicRoomTracks[cue].key:musicRoomTracks[cue-3].key;
 }
@@ -118,12 +121,20 @@ function playEffects(){
 const canvas=$('game'),context=canvas.getContext('2d',{alpha:false});
 let image,imageBuffer,imageOffset;
 canvas.addEventListener('contextrestored',()=>{needsDraw=true;});
+canvas.addEventListener('pointerdown',event=>{if(opening){event.preventDefault();openingInput();}});
+function openingInput(){
+  if(!opening)return false;
+  if(opening.press(performance.now())){
+    opening=null;release();updatePhase();present();
+  }
+  return true;
+}
 const phases=['等待开球','游戏中','关卡完成','全员阵亡'];
 const players=()=>solo?1:Number($('players').value)||2;
 
 let touchMenuBits=0;
 const horizontalTouch=mountHorizontalTouch($('game'),{
-  allowed:()=>started&&!configuring&&!document.hidden&&!$('solo-replay-dialog')?.open,
+  allowed:()=>started&&!configuring&&!opening&&!document.hidden&&!$('solo-replay-dialog')?.open,
   gameplay:()=>!!core&&!core.th_get(50,0)&&core.th_get(0,0)<=1&&!core.th_get(117,0),
   menu:()=>!!core?.th_get(50,0),
   gesture:()=>{void unlockEffects();void startMusic();},
@@ -143,13 +154,23 @@ function previewBoss(stage=5,route=0){
   $('pause').textContent='暂停';release();accumulator=0;updatePhase();void startMusic();
 }
 function setPaused(value){
+  if(pauseRelease)return;
   if(!value&&core?.th_get(50,0)&&core.th_get(50,0)!==3)return;
   if(value&&core&&!core.th_get(50,0))core.th_menu_open(3,$('compensation').checked?1:0);
-  if(!value&&core?.th_get(50,0)===3)core.th_menu_input(5);
+  if(!value&&core?.th_get(50,0)===3){menuInput(5);return;}
   paused=value;core?.th_set_pause_overlay(value?1:0);if(value)stopEffects();release();accumulator=0;$('pause').textContent=paused?'继续':'暂停';updatePhase();
 }
 function menuInput(key){
+  if(openingInput()||pauseRelease||performance.now()<menuDelay)return;
+  const menuBefore=core.th_get(50,0);
   const action=core.th_menu_input(key);
+  const menuAfter=core.th_get(50,0);
+  if(menuBefore===3&&(action===2||menuAfter===4)){
+    pauseRelease=performance.now()+20*PC98_FRAME;pauseNextMenu=menuAfter;
+    if(menuAfter===4)core.th_menu_open(0,$('compensation').checked?1:0);
+    release();accumulator=0;updatePhase();present();return;
+  }
+  if((menuBefore===2||menuBefore===8)&&menuAfter!==menuBefore)menuDelay=performance.now()+15*PC98_FRAME;
   saveScores();
   if(action===1){
     $('difficulty').value=String(core.th_get(52,0));$('players').value=String(core.th_get(53,0));$('orbs').value=String(core.th_get(54,0));
@@ -161,6 +182,7 @@ function menuInput(key){
 function updatePhase(){
   if(!core)return;
   const phase=core.th_get(0,0),stage=core.th_get(27,0),overlay=$('overlay');
+  if(opening||pauseRelease){overlay.hidden=true;$('menuControls').hidden=true;return;}
   const menu=core.th_get(50,0);$('menuControls').hidden=!menu;
   if(solo&&!nativeReplayFinished&&(phase===3||stage===20&&(phase===2||menu>=10&&menu<=13)))finishSoloReplay(phase===3?'game-over':'clear');
   $('saveName').hidden=menu!==12;
@@ -188,6 +210,7 @@ function updatePhase(){
 }
 function reset(){
   if(!core)return;
+  menuDelay=pauseRelease=pauseNextMenu=0;
   release();accumulator=0;last=0;
   core.th_init(players(),Number($('orbs').value),0x12345678,$('compensation').checked?1:0);
   core.th_set_difficulty(Number($('difficulty').value));
@@ -199,12 +222,23 @@ function reset(){
   core.th_debug_invincible($('god').checked?1:0);setPaused(false);present();updatePhase();
 }
 function present(){
-  const start=performance.now();saveScores();core.th_render();
-  const buffer=core.memory.buffer,offset=core.th_pixels();
-  if(buffer!==imageBuffer||offset!==imageOffset){
-    image=new ImageData(new Uint8ClampedArray(buffer,offset,640*400*4),640,400);imageBuffer=buffer;imageOffset=offset;
+  const start=performance.now();
+  if(start<menuDelay){needsDraw=true;return;}
+  if(pauseRelease&&start>=pauseRelease){
+    pauseRelease=0;
+    if(pauseNextMenu===4)core.th_menu_open(4,$('compensation').checked?1:0);
+    else setPaused(false);
+    updatePhase();
   }
-  context.putImageData(image,0,0);needsDraw=false;
+  if(opening){opening.render(start);needsDraw=true;}
+  else{
+    saveScores();core.th_render();
+    const buffer=core.memory.buffer,offset=core.th_pixels();
+    if(buffer!==imageBuffer||offset!==imageOffset){
+      image=new ImageData(new Uint8ClampedArray(buffer,offset,640*400*4),640,400);imageBuffer=buffer;imageOffset=offset;
+    }
+    context.putImageData(image,0,0);needsDraw=!!pauseRelease;
+  }
   drawMs+=performance.now()-start;++draws;
 }
 function loop(now){
@@ -261,6 +295,8 @@ function toggleMusic(){
 document.addEventListener('keydown',event=>{
   if(!started||configuring||$('solo-replay-dialog')?.open)return;
   if(!event.repeat){void unlockEffects();void startMusic();}
+  if(opening){event.preventDefault();if(!event.repeat)openingInput();return;}
+  if(pauseRelease||performance.now()<menuDelay){event.preventDefault();return;}
   if(!event.repeat&&event.code==='F10'&&core){event.preventDefault();previewBoss();return;}
   if(core?.th_get(50,0)&&!event.target.matches('select,input')){
     const key={ArrowUp:0,ArrowDown:1,ArrowLeft:2,ArrowRight:3,KeyZ:4,Enter:core.th_get(50,0)===12?6:4,Space:4,KeyX:5,Escape:5}[event.code];
@@ -329,6 +365,8 @@ async function begin(){
   const saved={};for(const id of ['players','orbs','difficulty','startStage'])saved[id]=$(id).value;
   for(const id of ['compensation','reducedFlash'])saved[id]=$(id).checked;
   sessionConfig=saved;
+  const nativeTitle=solo&&!stageSelection(saved.startStage).practice;
+  const openingArt=nativeTitle&&!openingShown?await loadOpening():null;
   if(!nativeRecorder){
       try{
     nativeRecorder=createRecorder(document.querySelector('#player .toolbar'));globalThis.th01LocalReplay=nativeRecorder;
@@ -341,7 +379,10 @@ async function begin(){
   started=true;configuring=false;$('setup').hidden=true;$('player').hidden=false;
   document.querySelector('.diagnostics').hidden=false;
   reset();core.th_set_bomb_reduced_flash($('reducedFlash').checked?1:0);
-  if(solo&&!stageSelection(saved.startStage).practice){core.th_menu_open(1,$('compensation').checked?1:0);setPaused(true);}
+  if(nativeTitle){
+    core.th_menu_open(1,$('compensation').checked?1:0);setPaused(true);
+    openingShown=true;if(openingArt)opening=new Opening(context,openingArt,performance.now());
+  }
   $('sessionSettings').textContent=$('setupSummary').textContent;
   updatePhase();present();$('game').focus({preventScroll:true});void unlockEffects();void startMusic();
     }finally{starting=false;}

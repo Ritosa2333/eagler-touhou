@@ -33,3 +33,15 @@ node ports/th01/tests/launcher-room-browser.mjs
 封面采用 THBWiki 原版外包装扫描，来源链接与 SHA-256 保存在 `artwork/cover-source.json`。原生逻辑来源包括 ReC98 `debloated` 提交 `28d59d31331e27fcbe61d1b65bd8c0cd618757d8`；构建产物 `NOTICE.html` 保留这一来源和图标许可。
 
 构建器默认使用当前 `ports/th01/web` 的代码；通过 `--assets=<原运行时 web 目录>` 提供游戏资源和预编译核心。`PC98_ASSETS_DIR` 可覆盖开发脚本默认的资源路径。源码基线与资源清单见 [source-import.json](source-import.json)，每次构建的实际输入哈希写入 `content/source.json`。
+
+### 原版开场
+
+用原运行时资源和 [PC-98 合集盘](https://archive.org/details/pc98-touhou-cd) 的 `pc98-touhou-cd.iso` 构建含 ZUN Soft 与标题演出的新版 `th01.data`：
+
+```sh
+node ports/th01/scripts/build-eagler.mjs --assets="<原运行时 web 目录>" --original-disc="<pc98-touhou-cd.iso>"
+```
+
+开发启动脚本也接受环境变量 `PC98_TH01_ORIGINAL_DISC`。原盘素材只写入本地资源包，开发 Launcher 通过同一安装入口读取新包。未包含开场素材的旧资源包继续直接进入标题菜单；选关练习与多人房间直接入场。
+
+核心可从本分支父提交的 `game.wasm` 重建：依次运行 [风转场补丁](scripts/patch-sariel-wind.cjs) 和 [暂停调色板补丁](scripts/patch-pause-palette.cjs)，后者使用 `ports/th01/scripts` 锁定的 WABT。

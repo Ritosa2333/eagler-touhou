@@ -78,6 +78,11 @@ try{
     const frame=page.frames().find(f=>f.url().includes('runtimeEpoch='));
     const health=await frame.evaluate(async()=>{const m=await import('./app.js');return m.managedAPI.health();});
     assert(health.frames>0);assert.equal(health.menu,1,'single player starts at the native title menu');
+    const tap=async(code,key,keyCode)=>{
+      await page.evaluate(({code,key,keyCode})=>rpc(0,'keyboard',{code,key,keyCode,down:true}),{code,key,keyCode});
+      await new Promise(r=>setTimeout(r,100));
+      await page.evaluate(({code,key,keyCode})=>rpc(0,'keyboard',{code,key,keyCode,down:false}),{code,key,keyCode});
+    };
     const view=()=>frame.evaluate(async()=>{
       const health=(await import('./app.js')).managedAPI.health(),{core}=window.th01Native;
       const canvas=document.getElementById('game'),context=canvas.getContext('2d');
@@ -87,16 +92,27 @@ try{
       const pixels=context.getImageData(0,0,640,400).data,expected=oldContext.getImageData(0,0,640,400).data;
       return {...health,identical:pixels.every((value,index)=>value===expected[index])};
     });
+    if(process.env.PC98_TH01_ORIGINAL_DISC)assert.ok(health.opening,'original-disc package includes the opening');
+    if(health.opening){
+      if(health.opening==='logo'){
+        await tap('KeyZ','z',90);
+        assert.equal((await view()).opening,'title');
+      }
+      if((await view()).opening==='title'){
+        await tap('KeyZ','z',90);
+        assert.equal((await view()).opening,'hit-key');
+      }
+      await tap('KeyZ','z',90);
+      const afterOpening=await view();
+      assert.equal(afterOpening.opening,null);
+      assert.equal(afterOpening.menu,1,'HIT KEY opens the menu without activating START');
+      console.log('PASS TH01 original opening');
+    }
     const idleStart=await view();
     await new Promise(r=>setTimeout(r,1000));const idleEnd=await view();
     assert.equal(idleEnd.menu,1,'title remains open without input');
     assert.equal(idleEnd.frames,idleStart.frames,'static title is not redrawn');
     assert(idleStart.identical&&idleEnd.identical,'direct Wasm surface matches the old copied pixels');
-    const tap=async(code,key,keyCode)=>{
-      await page.evaluate(({code,key,keyCode})=>rpc(0,'keyboard',{code,key,keyCode,down:true}),{code,key,keyCode});
-      await new Promise(r=>setTimeout(r,100));
-      await page.evaluate(({code,key,keyCode})=>rpc(0,'keyboard',{code,key,keyCode,down:false}),{code,key,keyCode});
-    };
     await tap('ArrowDown','ArrowDown',40);
     const moved=await view();assert(moved.frames>idleEnd.frames&&moved.identical,'title selection redraws with correct pixels');
     await tap('ArrowUp','ArrowUp',38);

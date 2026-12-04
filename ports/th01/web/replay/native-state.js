@@ -1,12 +1,12 @@
 import {digest,stable} from './tape.js';
-export const NATIVE_LAYOUT='th01-native-state/1';
+export const NATIVE_LAYOUT='th01-native-state/2';
 // These exact ordinary cores were disassembled: no imports, one mutable
 // i32 stack pointer, fixed 64-page memory and a fixed 3-entry function table.
 // The element segment initializes that table; there are no table write/grow
 // instructions. The isolated replica exports the existing global; code/data
 // sections and the player's original module remain byte-for-byte unchanged.
-export const AUDITED_CORE='12e249fdb974da4f12440e0033bc0a88e60fab6d95f626293c2a1db446422c42';
-const AUDITED_CORES=new Set([AUDITED_CORE,'68e218573c8be89da609b17af0324566c3ae84ab7341a8ba9913a3f0fe9511af','e483102f58a4f815315ff73c57156906296052d40aecfb7c57c63ed7b2e42703','2af7d6e7a5a5434dc7916a1b746dd6b03846dc5f7f892c18687ab6f507b556fd','6263d75348bee374c67c99a978057b53908a6faf54c9aebf60f77309131c15f6','299c1dae2a8bed55d94e5754f4b2d19a099c962aeee193d098700842f028ed3c','6393f9630220b1ef1b6a5fc3a6c0c1b38edd8b429ca45591148765c07d437746','10ddef930adc2527f34f8584dc7383b825bb916d52782bd66919f7a653a56eee','3dd9b4e8a2bb13d5396c1a44625bce612a26d2ddfe00aa8c927067731e0ff0bf','5b424c9e372635ffe9711900c2610a5fb5fece5a1e91366171db545067d1bd17']);
+export const AUDITED_CORE='02a990eb930e52f340f27309312f954d60fa88b698b92fd742866d26d9194a3d';
+const AUDITED_CORES=new Set([AUDITED_CORE,'12e249fdb974da4f12440e0033bc0a88e60fab6d95f626293c2a1db446422c42','68e218573c8be89da609b17af0324566c3ae84ab7341a8ba9913a3f0fe9511af','e483102f58a4f815315ff73c57156906296052d40aecfb7c57c63ed7b2e42703','2af7d6e7a5a5434dc7916a1b746dd6b03846dc5f7f892c18687ab6f507b556fd','6263d75348bee374c67c99a978057b53908a6faf54c9aebf60f77309131c15f6','299c1dae2a8bed55d94e5754f4b2d19a099c962aeee193d098700842f028ed3c','6393f9630220b1ef1b6a5fc3a6c0c1b38edd8b429ca45591148765c07d437746','10ddef930adc2527f34f8584dc7383b825bb916d52782bd66919f7a653a56eee','3dd9b4e8a2bb13d5396c1a44625bce612a26d2ddfe00aa8c927067731e0ff0bf','5b424c9e372635ffe9711900c2610a5fb5fece5a1e91366171db545067d1bd17']);
 const HEAP=4194304,MAX_JSON=16384;
 const leb=n=>{const bytes=[];do{let b=n&127;n>>>=7;bytes.push(b|(n?128:0));}while(n);return bytes;};
 function uint(bytes,cursor){let value=0,shift=0;for(let n=0;n<5;n++){const b=bytes[cursor.at++];if(b===undefined)throw Error('原生模块截断');value|=(b&127)<<shift;if(!(b&128))return value>>>0;shift+=7;}throw Error('原生模块长度无效');}
@@ -26,7 +26,7 @@ export async function replicaBinary(bytes){
 }
 export function captureNative(simulation,identity){
   const e=simulation.core;if(!(e.__replay_stack instanceof WebAssembly.Global)||e.memory.buffer.byteLength!==HEAP)throw Error('原生状态布局无效');
-  return {host:{version:NATIVE_LAYOUT,identity,frame:simulation.frame,previous:simulation.previous.slice(),resultFrames:simulation.resultFrames??0,hostSlot:simulation.hostSlot,settings:simulation.settings,
+  return {host:{version:NATIVE_LAYOUT,identity,frame:simulation.frame,previous:simulation.previous.slice(),resultFrames:simulation.resultFrames,pauseWait:simulation.pauseWait,hostSlot:simulation.hostSlot,settings:simulation.settings,
     stack:e.__replay_stack.value,proof:JSON.stringify(simulation.checksum())},heap:new Uint8Array(e.memory.buffer).slice()};
 }
 export async function encodeNative(state,base){
@@ -52,7 +52,8 @@ export function restoreNative(simulation,state,identity){
     !Number.isInteger(h.frame)||h.frame<0||h.frame>216000||!Array.isArray(h.previous)||
     (h.frame===0?h.previous.length!==0:h.previous.length!==simulation.settings.players)||h.previous.some(n=>!Number.isSafeInteger(n)||n<0||n>=2**44)||
     !Number.isSafeInteger(h.resultFrames)||h.resultFrames<0||h.resultFrames>216000||
+    !Number.isInteger(h.pauseWait)||Math.abs(h.pauseWait)>20||
     !Number.isInteger(h.stack)||h.stack<0||h.stack>HEAP||typeof h.proof!=='string'||state.heap.length!==HEAP)throw Error('原生检查点身份或宿主状态无效');
-  new Uint8Array(e.memory.buffer).set(state.heap);e.__replay_stack.value=h.stack;simulation.frame=h.frame;simulation.previous=h.previous.slice();if('resultFrames' in simulation)simulation.resultFrames=h.resultFrames;
+  new Uint8Array(e.memory.buffer).set(state.heap);e.__replay_stack.value=h.stack;simulation.frame=h.frame;simulation.previous=h.previous.slice();simulation.resultFrames=h.resultFrames;simulation.pauseWait=h.pauseWait;
   if(JSON.stringify(simulation.checksum())!==h.proof)throw Error('原生检查点恢复证明不一致');return {frame:h.frame,proof:h.proof};
 }
