@@ -1,7 +1,4 @@
 #include "Localization.hpp"
-#if defined(_WIN32) && !defined(__EMSCRIPTEN__)
-#include "../sdl/RuntimePaths.hpp"
-#endif
 #include "PortTitle.hpp"
 #if PORT_TITLE == 14
 #include "SpellMenuTh14.hpp"
@@ -10,12 +7,12 @@
 #include <unordered_map>
 #include <vector>
 #if defined(TH_NATIVE_PLATFORM) && defined(TH_ENABLE_THCRAP)
-#include <SDL3/SDL.h>
+#include "RuntimeHost.hpp"
 #endif
 namespace th11::Localization {
 const char* Root() noexcept {
-#if defined(_WIN32) && !defined(__EMSCRIPTEN__)
-    static const auto root=runtime::asset_path(PORT_TITLE==14?"thcrap/th14/":"thcrap/th11/");
+#if defined(_WIN32) && !defined(__EMSCRIPTEN__) && defined(TH_NATIVE_PLATFORM) && defined(TH_ENABLE_THCRAP)
+    static const auto root=RuntimeHost::AssetPath(PORT_TITLE==14?"thcrap/th14/":"thcrap/th11/");
     return root.c_str();
 #else
     return PORT_TITLE==14?"/thcrap/th14/":"/thcrap/th11/";
@@ -27,7 +24,7 @@ bool enabled=PORT_TITLE!=14;
 }
 void Initialize() noexcept {
 #if defined(TH_NATIVE_PLATFORM) && defined(TH_ENABLE_THCRAP) && PORT_TITLE == 14
-    enabled=SDL_GetPathInfo((std::string(Root())+"localization/options.json").c_str(),nullptr);
+    enabled=RuntimeHost::FileExists((std::string(Root())+"localization/options.json").c_str());
 #endif
 }
 bool Enabled() noexcept { return enabled; }
@@ -38,10 +35,9 @@ u32 u32le(const u8* p){return u32(p[0])|u32(p[1])<<8|u32(p[2])<<16|u32(p[3])<<24
 std::vector<u8> load(const char* name){
     if(!Enabled())return {};
     const std::string path=std::string(Root())+"localization/"+name;
-    size_t size=0;auto* p=static_cast<u8*>(SDL_LoadFile(path.c_str(),&size));
-    if(!p)return {};
-    std::vector<u8> bytes;if(size<=2u*1024u*1024u)bytes.assign(p,p+size);
-    SDL_free(p);return bytes;
+    std::vector<u8> bytes;
+    if(!RuntimeHost::ReadFile(path.c_str(),bytes,2u*1024u*1024u))return {};
+    return bytes;
 }
 class Table {
     bool loaded=false,available=false;
