@@ -136,6 +136,22 @@ struct StateHash {
         for(auto& p:c.call_stack)p=instruction(p);
         for(auto& frame:c.call_frames)frame.native_instruction=instruction(frame.native_instruction);
     }
+    void context(const EclContext& c,Hash& h)const{
+        // Hash every script field, with file offsets instead of native pointer
+        // representations. C++ padding and pointer width are not replay state.
+        const auto instruction=[&](const EclInstruction* p){h.add(offset(p,g.program.data(),g.program.size()));};
+        h.add(c.locals);h.add(c.interpolations);
+        for(const auto& frame:c.call_frames){
+            h.add(frame.time);h.add(frame.wait);h.add(frame.subroutine);
+            h.add(frame.locals);h.add(frame.interpolations);h.add(frame.native_callback);
+            instruction(frame.native_instruction);
+        }
+        instruction(c.instruction);instruction(c.branch_instruction);h.add(c.branched);
+        h.add(c.subroutine);h.add(c.call_depth);
+        for(const auto* p:c.call_stack)instruction(p);
+        h.add(c.timer);h.add(c.wait_timer);h.add(c.returned);h.add(c.native_callback);
+        instruction(c.native_instruction);
+    }
     void ecl(const EclVm& source,Hash& h){
         EclVm e=source;
         // EclVm has non-trivial asynchronous owners. Its C++ copy constructor
@@ -408,8 +424,8 @@ const u32* multiplayer_replay_gameplay_state(BrowserRuntime* runtime){
     for(u32 i=0;i<481;++i){const auto* e=g.enemies.population.at(i);const bool live=e!=nullptr;h[3].add(live);if(!live)continue;
         h[3].add(e->life);h[3].add(e->flags);h[3].add(e->flags2);h[3].add(e->position);h[3].add(e->resolved_position);
         h[3].add(e->velocity);h[3].add(e->speed);h[3].add(e->lifetime.current);
-        auto c=e->main_context;world.context(c);h[3].add(c);
-        for(const auto& async:e->asynchronous){h[3].add(bool(async));if(async){auto c=*async;world.context(c);h[3].add(c);}}
+        world.context(e->main_context,h[3]);
+        for(const auto& async:e->asynchronous){h[3].add(bool(async));if(async)world.context(*async,h[3]);}
     }
     for(const auto& b:g.projectile_pool.bullets){h[4].add(b.state);if(b.state){h[4].add(b.position);h[4].add(b.velocity);
         h[4].add(b.speed);h[4].add(b.angle);h[4].add(b.flags);h[4].add(b.active_time.current);h[4].add(b.current_extra);}}
