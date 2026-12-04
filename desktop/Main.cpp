@@ -46,6 +46,7 @@ bool sdl_room_preview_ready();
 bool sdl_room_return();
 u32 browser_multiplayer_configure(BrowserRuntime*,const u32*,u32);
 u32 multiplayer_spectator_result(BrowserRuntime*,const u8*,u32);
+const u32* multiplayer_replay_gameplay_state(BrowserRuntime*);
 #endif
 }
 }
@@ -176,7 +177,7 @@ bool parse(int argc,char** argv){
         std::fputs("Frame-time output refers to the room input\n",stderr);
         return false;
     }
-    if(!options.trace.empty()||(!options.room.empty()&&!options.replay.empty()))return false;
+    if(!options.room.empty()&&(!options.replay.empty()||!options.trace.empty()))return false;
     if(!options.room.empty())return !options.content.empty()&&!options.uncapped&&!options.stage;
 #endif
     return !options.content.empty()
@@ -198,14 +199,32 @@ bool initialize_paths(){
     return SDL_CreateDirectory((options.save/"replay").u8string().c_str());
 }
 
-void write_replay_sample(std::ostream& out,const GameApplication& app){
+bool open_replay_trace(std::ofstream& trace){
+    if(options.trace.empty())return true;
+    if(eagler::io::OutputAliasesInput(options.trace,{options.replay,options.frame_times}))return false;
+    trace.open(options.trace,std::ios::binary|std::ios::trunc);
+    if(!trace){
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot open the replay trace");
+        return false;
+    }
+    trace.precision(std::numeric_limits<double>::max_digits10);
+    return true;
+}
+
+void write_replay_sample(std::ostream& out,BrowserRuntime& runtime){
+    const auto& app=runtime.app;
     const auto& game=app.game;
+#ifdef TH08_NATIVE_ROOM
+    const auto frame=runtime.replay_archive.Cursor();
+#else
     const auto& cursor=game.playback.stream;
+    const auto frame=cursor.frame;
+#endif
     const auto& player=game.player_state;
     const auto& random=app.session.random;
     const auto& numbers=app.session.numbers;
     const auto& position=player.motion.movement.position;
-    out<<"{\"frame\":"<<cursor.frame<<",\"stage\":"<<game.globals.stage
+    out<<"{\"frame\":"<<frame<<",\"stage\":"<<game.globals.stage
        <<",\"gameFrames\":"<<game.enemies.state.frames<<",\"controlFrames\":"<<game.control.state.frames
        <<",\"flags\":"<<game.globals.game_flags<<",\"rng\":"<<random.seed
        <<",\"rngCalls\":"<<random.calls<<",\"player\":["<<double(position.x)<<','<<double(position.y)
@@ -216,7 +235,14 @@ void write_replay_sample(std::ostream& out,const GameApplication& app){
         if(i)out<<',';
         out<<unsigned(bytes[i]);
     }
-    out<<"]}\n";
+    out<<']';
+#ifdef TH08_NATIVE_ROOM
+    const auto* gameplay=multiplayer_replay_gameplay_state(&runtime);
+    out<<",\"inGame\":"<<(app.in_game()?"true":"false")<<",\"gameplayState\":[";
+    for(unsigned i=0;i<13;++i){if(i)out<<',';out<<gameplay[i];}
+    out<<']';
+#endif
+    out<<"}\n";
 }
 
 struct FrameMeasurement {
@@ -265,15 +291,7 @@ int run_replay(BrowserRuntime& runtime){
     }
 
     std::ofstream trace;
-    if(!options.trace.empty()){
-        if(eagler::io::OutputAliasesInput(options.trace,{options.replay}))return 1;
-        trace.open(options.trace,std::ios::binary|std::ios::trunc);
-        if(!trace){
-            SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot open the replay trace");
-            return 1;
-        }
-        trace.precision(std::numeric_limits<double>::max_digits10);
-    }
+    if(!open_replay_trace(trace))return 1;
     const unsigned expected_stages=replay.stage_mask()&(~0u<<options.stage);
     u32 expected_score=0;
     for(int i=8;i>=int(options.stage);--i){
@@ -327,7 +345,7 @@ int run_replay(BrowserRuntime& runtime){
             const int frame=game.playback.stream.frame;
             if(trace.is_open()&&frame>0&&runtime.app.supervisor.state.target==2
                 &&(game.globals.game_flags&12)==12&&(stage!=sampled_stage||frame!=sampled_frame)){
-                write_replay_sample(trace,runtime.app);
+                write_replay_sample(trace,runtime);
                 sampled_stage=stage;
                 sampled_frame=frame;
             }
@@ -367,6 +385,9 @@ void record_frame(std::vector<FrameMeasurement>& times,Uint64& previous,Uint64 b
 }
 
 int run_replay(BrowserRuntime& runtime){
+    std::ofstream trace;
+    if(!open_replay_trace(trace))return 1;
+    u32 sampled=Netplay::INVALID_FRAME;
     std::vector<FrameMeasurement> times;
     if(!options.frame_times.empty())times.reserve(160000);
     if(!options.uncapped)sdl_loop_start();
@@ -378,8 +399,18 @@ int run_replay(BrowserRuntime& runtime){
         const int result=options.uncapped?sdl_loop_tick(&runtime,1./60.,0):sdl_desktop_frame(true)?exit_code:2;
         const auto work=SDL_GetTicksNS()-before;
         if(!graphics_ok()||result||stopping)return 1;
+        const auto frame=runtime.replay_archive.Cursor();
+        if(trace.is_open()&&frame>0&&frame!=sampled){
+            write_replay_sample(trace,runtime);
+            sampled=frame;
+        }
         if(!options.frame_times.empty()&&(options.uncapped||last_tick_timing().submitted))
-            record_frame(times,previous,before,work,runtime.app,runtime.replay_archive.Cursor(),active_gameplay(runtime.app));
+            record_frame(times,previous,before,work,runtime.app,frame,active_gameplay(runtime.app));
+    }
+    if(trace.is_open())trace.close();
+    if(!trace){
+        SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot write the replay trace");
+        return 1;
     }
     if(stopping||!write_frame_times(times))return 1;
     std::printf("complete frames=%u recorded=%u seconds=%.3f\n",
@@ -511,6 +542,7 @@ int main(int argc,char** argv){
     try{
         const auto installed=eagler::io::ReadDesktopNativeRuntime("th08mp",EAGLER_NATIVE_TARGET);
         if(installed.OutputAliases(options.frame_times))throw std::runtime_error("Frame-time output refers to a Runtime input");
+        if(installed.OutputAliases(options.trace))throw std::runtime_error("Replay trace refers to a Runtime input");
         if(!options.room.empty())room=load_room(installed);
     }catch(const std::exception& error){
         std::fprintf(stderr,"%s\n",error.what());
