@@ -2,6 +2,19 @@
 #include "Binary.hpp"
 #include <algorithm>
 namespace th09 {
+namespace {
+constexpr char rework_replay_tag[] = "ReworkPoFV/1";
+
+bool uses_rework_rules(const ReplayFile& replay) {
+    const auto& data = replay.data();
+    const size_t user = ReplayFile::header_size + size_t(read32(data.data()+28));
+    if (user > data.size() || data.size()-user < 12 || read32(data.data()+user) != fourcc('U','S','E','R')) return false;
+    const size_t length = read32(data.data()+user+4);
+    if (length < 12 || length > data.size()-user || data.size()-user-length < sizeof(rework_replay_tag)) return false;
+    return std::memcmp(data.data()+user+length,rework_replay_tag,sizeof(rework_replay_tag)) == 0;
+}
+}
+
 bool GameSession::begin(const WorldConfiguration& configuration,const ReplayMetadata& metadata,const char* date){
     charge_replay.clear();charge_input_recorded=false;
     motion.clear();clear_motion();resources.cancel_preload();warmed_stage=-1;world.reset();ending.reset();error.clear();animations.invalid=false;initial=current=configuration;replay_metadata=metadata;recording.begin(metadata);demo_input={};demo_frames=0;is_replay=demo=false;recordable=true;continues=0;frames=0;inputs[0]={};inputs[1]={};inputs[2]={};scores={};result={};
@@ -15,7 +28,7 @@ bool GameSession::play(const ReplayFile& file,u32 stage,bool attract){
     if(!charge_replay.load(file.data().data(),u32(file.data().size())))return fail("Invalid local-charge replay track");
     charge_frames={};charge_input_recorded=false;
     if(!motion.load(file.data().data(),file.data().size(),9))return fail("Invalid touch replay track");clear_motion();resources.cancel_preload();warmed_stage=-1;replay=file;is_replay=true;demo=attract;demo_input={};demo_frames=0;starting_replay_stage=stage;recordable=false;world.reset();ending.reset();error.clear();animations.invalid=false;current={};initial={};continues=0;frames=0;scores={};for(auto& in:inputs)in={};
-    const auto* bytes=file.data().data();if(bytes[0x1e4]>2||bytes[0xd7]>4)return fail("Replay game mode");current.selection.mode=GameMode(bytes[0x1e4]);current.selection.stage=i32(stage);current.game_flags=4|8|(attract?2u:0u);return start_stage(true);
+    const auto* bytes=file.data().data();if(bytes[0x1e4]>2||bytes[0xd7]>4)return fail("Replay game mode");current.selection.mode=GameMode(bytes[0x1e4]);current.rework_pofv=current.selection.mode==GameMode::versus && uses_rework_rules(file);current.selection.stage=i32(stage);current.game_flags=4|8|(attract?2u:0u);return start_stage(true);
 }
 bool GameSession::restore_replay(){
     ReplayRoundSettings settings;if(!playback.begin(replay,u32(current.selection.stage),settings))return fail("Replay stage streams missing or invalid");
@@ -130,6 +143,7 @@ ReplayFile GameSession::save_replay(const char* name){
         if(tail.empty()||tail.size()>ReplayFile::max_size-file.data().size()){error=message;return false;}
         auto extended=file.data();extended.insert(extended.end(),tail.begin(),tail.end());return file.assign(extended.data(),u32(extended.size()));
     };
+    if(c.rework_pofv && !append({rework_replay_tag,rework_replay_tag+sizeof(rework_replay_tag)},"ReworkPoFV replay exceeds size limit"))return {};
     if(charge_replay.enabled&&!append(charge_replay.trailer(),"Local-charge replay recording exceeded its limit"))return {};
     if(motion.used()&&!append(motion.trailer(9),"Touch replay recording exceeded its limit"))return {};
     return file;

@@ -1,6 +1,6 @@
 const BATCH=120,MAX_FRAMES=216000,MAX_PENDING=2;
 
-export function createRoomRecorder({focus,difficulty,seed,restartVote,memory,onError,createWorker=()=>new Worker(new URL('./native-room-recorder.worker.mjs',import.meta.url),{type:'module'})}) {
+export function createRoomRecorder({focus,difficulty,seed,restartVote,memory,onError,onSaved,createWorker=()=>new Worker(new URL('./native-room-recorder.worker.mjs',import.meta.url),{type:'module'})}) {
   let worker,stopped=false,batch=[],frames=0,nextId=0;
   const pending=new Set();
   function close(){worker?.terminate();worker=undefined;batch=[];}
@@ -11,7 +11,7 @@ export function createRoomRecorder({focus,difficulty,seed,restartVote,memory,onE
     worker.onmessage=({data})=>{
       if(!pending.delete(data.id))return;
       if(data.error)onError(Error(data.error));
-      else memory.set(data.path,data.bytes);
+      else {memory.set(data.path,data.bytes);onSaved?.(data);}
       if(stopped&&!pending.size)close();
     };
     worker.onerror=event=>fail(Error(event.message||'录像后台任务失败'));
@@ -29,7 +29,7 @@ export function createRoomRecorder({focus,difficulty,seed,restartVote,memory,onE
       batch.push(charge?[...inputs,...charge]:inputs);
       if(batch.length===BATCH)try{flush();}catch(error){fail(error);}
     },
-    save(engine){
+    save(engine,match){
       if(stopped||!frames||pending.size>=MAX_PENDING)return;
       const size=engine._th03_classic_replay_size();
       if(!size||size>16*1024*1024){onError(Error('原生录像大小无效'));return;}
@@ -37,7 +37,7 @@ export function createRoomRecorder({focus,difficulty,seed,restartVote,memory,onE
         const ptr=engine._th03_classic_replay_data(),native=engine.HEAPU8.slice(ptr,ptr+size);
         flush();
         const id=++nextId;
-        worker.postMessage({type:'save',id,frames,native,focus,difficulty,seed,restartVote},[native.buffer]);pending.add(id);
+        worker.postMessage({type:'save',id,frames,native,focus,difficulty,seed,match,restartVote},[native.buffer]);pending.add(id);
       }catch(error){fail(error);}
     },
     stop,

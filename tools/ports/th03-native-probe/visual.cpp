@@ -6,9 +6,12 @@
 #include <utility>
 #include <vector>
 
+#include <emscripten/emscripten.h>
+
 #include "th03/app/direct_vs/direct_vs_launch.hpp"
 #include "th03/app/main/main_direct_vs_runner.hpp"
 #include "th03/app/runtime/host_surface.hpp"
+#include "th03/eagler_visual.hpp"
 
 namespace {
 std::unique_ptr<th03::app::MainDirectVsRunner> runner;
@@ -18,6 +21,69 @@ std::uint64_t tick = 0;
 }
 
 extern "C" {
+EMSCRIPTEN_KEEPALIVE int th03_visual_test_portrait_blend()
+{
+	using namespace th03::present;
+	namespace visual = th03::eagler_visual;
+	Raster raster;
+	th03::eagler_options::reduced_flash = true;
+	visual::start(raster);
+	const bool backdrop = raster.plot({1, 0}, 1) && raster.plot({2, 0}, 1);
+	bool ink;
+	{
+		const visual::Sprite portrait(raster);
+		ink = raster.plot({1, 0}, 2) && raster.plot({2, 0}, 2);
+	}
+	const bool overlay = raster.plot({2, 0}, 3);
+	visual::publish(raster);
+	SourceSurface surface{
+		.pixels = std::span<const ComposedPixel, graphics_page_pixels>(pixels.data(), pixels.size()),
+		.raster_mode = RasterMode::zoomed_200_upper,
+		.eagler_raster = &raster,
+	};
+	surface.graphics_palette.colors[1] = {0, 0, 15};
+	surface.graphics_palette.colors[2] = {15, 0, 0};
+	surface.graphics_palette.colors[3] = {0, 15, 0};
+	visual::render(surface, rgba, 256);
+	visual::reset();
+	th03::eagler_options::reduced_flash = false;
+	return backdrop && ink && overlay &&
+		rgba[4] == std::byte{204} && rgba[5] == std::byte{0} && rgba[6] == std::byte{51} &&
+		rgba[8] == std::byte{0} && rgba[9] == std::byte{255} && rgba[10] == std::byte{0};
+}
+
+EMSCRIPTEN_KEEPALIVE int th03_visual_test_bomb_blend()
+{
+	using namespace th03::present;
+	namespace visual = th03::eagler_visual;
+	Raster raster;
+	th03::eagler_options::reduced_flash = true;
+	visual::start(raster);
+	const bool backdrop = raster.plot({1, 0}, 1) && raster.plot({2, 0}, 1) && raster.plot({3, 0}, 1);
+	bool ink;
+	{
+		const visual::Sprite bomb(raster, visual::Blend::bomb);
+		ink = raster.plot({1, 0}, 2) && raster.plot({1, 0}, 2) && raster.plot({2, 0}, 2);
+	}
+	const bool overlay = raster.plot({2, 0}, 3);
+	visual::publish(raster);
+	SourceSurface surface{
+		.pixels = std::span<const ComposedPixel, graphics_page_pixels>(pixels.data(), pixels.size()),
+		.raster_mode = RasterMode::zoomed_200_upper,
+		.eagler_raster = &raster,
+	};
+	surface.graphics_palette.colors[1] = {0, 0, 15};
+	surface.graphics_palette.colors[2] = {15, 0, 0};
+	surface.graphics_palette.colors[3] = {0, 15, 0};
+	visual::render(surface, rgba, 256);
+	visual::reset();
+	th03::eagler_options::reduced_flash = false;
+	return backdrop && ink && overlay &&
+		rgba[4] == std::byte{128} && rgba[5] == std::byte{0} && rgba[6] == std::byte{128} &&
+		rgba[8] == std::byte{0} && rgba[9] == std::byte{255} && rgba[10] == std::byte{0} &&
+		rgba[12] == std::byte{0} && rgba[13] == std::byte{0} && rgba[14] == std::byte{255};
+}
+
 int th03_visual_create()
 {
 	runner.reset();

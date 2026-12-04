@@ -5,8 +5,10 @@ export const RESOURCE_MODE_IMPORT = "import";
 export type ResourceMode = typeof RESOURCE_MODE_HOSTED | typeof RESOURCE_MODE_EXTERNAL | typeof RESOURCE_MODE_IMPORT;
 
 /** Original game archives and soundtrack share the same distribution policy. */
-export function originalResourcesRequireImport(host: {shared: {resourceMode: ResourceMode; gameDataImportOnly?: boolean}} | null | undefined): boolean {
-  return host?.shared.resourceMode === RESOURCE_MODE_IMPORT || host?.shared.gameDataImportOnly === true;
+export function originalResourcesRequireImport(host: {shared: {resourceMode: ResourceMode; gameDataImportOnly?: boolean};
+  games?: Partial<Record<string, {gameDataImportOnly?: boolean}>>} | null | undefined, game: string): boolean {
+  return host?.shared.resourceMode === RESOURCE_MODE_IMPORT ||
+    (host?.games?.[game]?.gameDataImportOnly ?? host?.shared.gameDataImportOnly) === true;
 }
 
 export function originalResourceFileIds(descriptor: Parameters<typeof gameDataFileIds>[0]): string[] {

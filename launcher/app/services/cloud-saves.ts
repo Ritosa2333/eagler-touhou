@@ -49,8 +49,7 @@ export type SpellCardCapture=z.infer<typeof spellCard>;
 export type SpellArchive=z.infer<typeof spellArchive>;
 export type ProfileStatistics=z.infer<typeof profile>;
 export function supportsCloudSaveSync(product: string) {
-  // TH17 writes version 2 records, which the cloud parser rejects.
-  return isProductId(product) && product !== 'th17' && !isMultiplayerProductId(product);
+  return isProductId(product) && !isMultiplayerProductId(product);
 }
 export function cloudSaveFileName(allowed:readonly string[],name:string) {
   const normalized=name.normalize('NFC').toLowerCase();
@@ -58,7 +57,8 @@ export function cloudSaveFileName(allowed:readonly string[],name:string) {
   return matches.length===1?matches[0]:undefined;
 }
 function parse<S extends z.ZodTypeAny>(schema:S,value:unknown):z.output<S> {const result=schema.safeParse(value);if(!result.success)throw new AccountRequestError('ACCOUNT_RESPONSE_INVALID');return result.data;}
-export async function listCloudSaves(signal?:AbortSignal) {return parse(listing,await accountRequest('v1/me/cloud-saves',undefined,{signal}));}
+/** Display statistics may reuse a short-lived, account-scoped snapshot. */
+export async function listCloudSaves(signal?:AbortSignal,{fresh=true,owner}:{fresh?:boolean;owner?:string}={}) {return parse(listing,await accountRequest('v1/me/cloud-saves',undefined,{signal,fresh,cacheOwner:owner}));}
 export async function uploadCloudSave(product:string,revision:number,files:File[],signal?:AbortSignal) {
   const form=new FormData();form.append('baseRevision',String(revision));for(const file of files)form.append('files',file,file.name);
   return parse(snapshot,await accountRequest('v1/me/cloud-saves/'+product,form,{signal,timeoutMs:90_000}));

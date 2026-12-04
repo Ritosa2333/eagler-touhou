@@ -49,8 +49,9 @@ export class Multiplayer {
     const prepareArgs=inGameSelection?[o.netplaySeed,o.netplayDifficulty]:[o.netplaySeed,a.character,b.character,a.shot,b.shot,o.netplayDifficulty];
     const prepared=await core.ccall(inGameSelection?'th075_mp_prepare_selection':'th075_mp_prepare','number',prepareArgs.map(()=>'number'),prepareArgs,{async:true});
     if(!prepared)throw Error(core.UTF8ToString(core._th075_error())||'TH075 multiplayer preparation failed');
-    if(typeof core.th075ContentIdentity!=='string'||!core.th075ContentIdentity)throw Error('Missing TH075 content identity');
-    const identity=JSON.stringify({content:core.th075ContentIdentity,build:this.build.version,seed:o.netplaySeed,difficulty:o.netplayDifficulty,
+    const content=typeof core.th075ContentIdentity==='function'?await core.th075ContentIdentity():core.th075ContentIdentity;
+    if(typeof content!=='string'||!content)throw Error('Missing TH075 content identity');
+    const identity=JSON.stringify({content,build:this.build.version,seed:o.netplaySeed,difficulty:o.netplayDifficulty,
       selection:inGameSelection?'in-game-synchronized-load':o.netplayLoadouts,timingMode:o.netplayAdonisMode,predictionLimit:o.netplayPredictionLimit??0});
     const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(identity)),abi=new DataView(hash).getUint32(0,true)||1;
     const run=(BigInt(url.searchParams.get('run'))<<16n|BigInt(o.netplaySeed))+1n;
@@ -110,12 +111,18 @@ export class Multiplayer {
   }
   reportMatch(){
     const offset=this.core._th075_mp_match_report()/4;
-    const [start,frames,winner]=this.core.HEAPU32.subarray(offset,offset+3);
+    const [start,frames,winner,first,second]=this.core.HEAPU32.subarray(offset,offset+5);
     if(start===0xffffffff)return;
     const last=this.lastMatch;
     if(last?.start===start&&(last.winner||!winner&&frames<last.frames+3600))return;
     this.lastMatch={start,frames,winner};
-    this.emit('runtime-info',{th075Match:{start,frames,...(winner?{winner:winner-1}:{})}});
+    const game='th075',characters=[first,second];
+    if(winner){const saved=this.core._th075_mp_saved_replays();if(saved>(this.replaySerial??0)){
+      this.replaySerial=saved;const path=this.core.UTF8ToString(this.core._th075_mp_saved_replay_path());
+      const url=new URL(this.options.netplayUrl),session=url.searchParams.get('room')+'/'+url.searchParams.get('run');
+      parent.__eaglerCaptureReplayV1?.({game,session,start,bytes:this.core.FS.readFile(path),epoch:Number(new URL(location.href).searchParams.get('runtimeEpoch'))});
+    }}
+    this.emit('runtime-info',{match:{version:1,game,start,frames,characters,...(winner?{winner:winner-1}:{})}});
   }
   playback({run,action,frame}){
     const operation=['pause','play','seek','live'].indexOf(action);
@@ -140,7 +147,7 @@ export class Multiplayer {
       const now=performance.now();
       if(now>=(this.nextPlaybackReport??0)){this.nextPlaybackReport=now+200;this.reportPlayback();}
     }else if(this.options.netplayInGameSelection===true){
-      if(this.options.netplayPlayer===0)this.reportMatch();
+      this.reportMatch();
       const saved=this.core._th075_mp_saved_replays();
       if(saved>this.savedReplays){this.savedReplays=saved;this.onReplaySaved();}
     }else if(s[1]===5&&!this.finished){this.finished=true;globalThis.__eaglerNetplayLanActive=false;this.onFinished();}

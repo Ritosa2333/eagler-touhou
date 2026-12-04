@@ -1368,6 +1368,10 @@ function preparationFixture({
   };
   const service = owner.createRoomPreparation({
     acquisition,
+    requestInstallation: async context => {
+      events.push(['sheet']);
+      if (!noCatalog) await acquisition.installPublished('th06', {addComponents: [], signal: context.signal});
+    },
     metadataReady: async () => {
       events.push(['metadata']);
     },
@@ -1404,6 +1408,26 @@ function preparationFixture({
     emit: (snapshot) => onChange(snapshot),
   };
 }
+
+for(const mode of ['split','missing-index','import','local'])test(`th075 room resource source is shared with native preparation (${mode})`,async()=>{
+  const controller=new AbortController(),events=[];
+  let generation=mode==='local'?{game:'th075'}:null;
+  const host={shared:{resourceMode:mode==='import'?'import':'external',runtimeManifest:'runtime-manifest.json'},games:{th075:{
+    multiplayerRuntime:'runtime/th075/mp.html',
+    ...(mode==='missing-index'?{}:{th075MultiplayerAssets:{path:'assets/th075mp/index.json',sha256:hash}}),
+  }}};
+  const service=owner.createRoomPreparation({
+    acquisition:{getMetadata:()=>({siteManifest:host}),getGameVersion:()=> 'original',getResourceMode:()=> 'lazy',
+      readCurrent:async()=>({generation,installation:generation?{source:'local'}:null}),refreshInstalled:async()=>{},
+      fetchImpl:async()=>assert.fail('preparation gate cannot download full game data')},
+    requestInstallation:async()=>{events.push('install');generation={game:'th075'};},metadataReady:async()=>{},
+    activeWorker:async()=>null,baseUrl:'https://launcher.invalid/',translate:key=>key,
+    dependencies:{prepareRuntime:async()=>{events.push('program');return {generation:hash};}},
+  });
+  const result=await service.prepare({product:'th075mp',signal:controller.signal,isCurrent:()=>true},()=>{});
+  assert.equal(result.runtimeGeneration,hash);
+  assert.deepEqual(events,mode==='import'||mode==='missing-index'?['install','program']:['program']);
+});
 
 test('room preparation uses canonical package-only install and verifies current Runtime without app-shell worker', async () => {
   const fixture = preparationFixture({ installed: false });
@@ -1486,6 +1510,7 @@ test('fresh development room installs declared DATA through canonical acquisitio
   });
   const service = owner.createRoomPreparation({
     acquisition,
+    requestInstallation: context => acquisition.acquire({productId: context.product, gameVersion: 'original', music: 'none', language: 'ja', signal: context.signal}),
     metadataReady: async () => {},
     baseUrl: 'https://launcher.invalid/',
     translate: (key) => key,
@@ -1569,15 +1594,15 @@ test('room preparation classifies install errors while preserving original cance
   const fixture = preparationFixture({ installed: false, installError: failure });
   await assert.rejects(
     fixture.service.prepare(fixture.context, fixture.report),
-    (error) => error.gameDataAcquisition === true && error.cause === failure,
+    (error) => error === failure,
   );
   const cancelled = { name: 'AbortError', message: 'cancel' };
   const aborted = preparationFixture({ installed: false, installError: cancelled });
   await assert.rejects(aborted.service.prepare(aborted.context, aborted.report), (error) => error === cancelled);
   const missing = preparationFixture({ installed: false, noCatalog: true });
-  await assert.rejects(missing.service.prepare(missing.context, missing.report), /package.releaseNotReadyNoLocal/);
+  await assert.rejects(missing.service.prepare(missing.context, missing.report), {name: 'AbortError'});
   assert.equal(
-    missing.events.some(([kind]) => kind === 'metadata'),
+    missing.events.some(([kind]) => kind === 'sheet'),
     true,
   );
   assert.equal(

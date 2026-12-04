@@ -2,7 +2,11 @@
 
 [适配检查](ADAPTATION.md)
 
-单机和双人房间均使用 th98port 原生核心编译的 WebAssembly。房间开局直接进入游戏内选人，联机暂停使用项目的双人菜单。这个分支不再包含 TH03 的 DOSBox、NP2、磁盘镜像或旧模拟器录像运行时。旧版录像和观战暂不支持。
+单机和双人房间均使用 th98port 原生核心编译的 WebAssembly。房间开局直接进入游戏内选人，支持原生观战和双人暂停菜单。原生录像使用 `.th03r` 格式，与旧模拟器录像不互通。
+
+联机握手与原生资源加载并行，先到的输入按接收顺序交给游戏。回滚模式下，本机开火声可以在对手确认前播放，同一发在回滚或确认时不重播；Bomb 等其他音效保持原生顺序。观战加入或快进时，在保留音乐计时的同时跳过静音段的音频合成，到达直播后恢复声音；暂停、回看和追直播继续使用同一条确认输入历史。
+
+单机新存档和联机默认开启减少闪光：攻击立绘以 80% 不透明度显示；Bomb 保留清屏、己方主场特效和原音效，前段白闪和后段稳定特效均以 50% 不透明度合成。单机可在游戏内切换减闪。联机暂停菜单支持日文、英文、简中、繁中；使用各自选择的游戏语言，无需安装单机剧情包。
 
 构建需要 th98port 固定版本生成的 `classic.js`、`classic.wasm`，以及 PoDD 原始资源和 PODDUI 资源。可用 `tools/ports/th03-native-probe/build-visual.ps1` 构建原生核心；资源中的原始游戏文件供原生核心读取数据，并不通过模拟器执行。
 
@@ -15,4 +19,47 @@ node ports/th03/scripts/dev.mjs
 
 打开 `http://127.0.0.1:18330/?test=th03`，多人大厅为 `http://127.0.0.1:18330/lobby.html?test=th03`。主项目使用独立的单机和联机存档空间。
 
+本地直接运行单机：打开 `http://127.0.0.1:18330/ports/th03/play-local.html`。页面直接显示游戏画面，使用同一地址下的单机存档。
+
+单机在游戏内的「游戏设置」切换连射和低速移动，在「画面设置」切换画面平滑，三项默认开启。低速开启后，按住 Space 才减速。联机由房间统一决定双方是否可低速；连射默认开启，关闭连射只影响自己。画面平滑只插值渲染位置，不改变游戏逻辑或录像输入。
+
+单机「设置 → 声音设置 → 音乐版本」可选择跟随前端、原版、幺乐团，切换会立即应用，退出设置后保存。前端的音乐选项保留。构建时可将幺乐团 Vol. 4 的 Opus 音轨放在 `ports/th03/web/bgm/akyu`，或通过 `TH03_NATIVE_AKYU` 指向已有音轨目录。
+
+## 更新包
+
+`scripts/build-eagler.mjs` 同时生成 `build-eagler/manifest.json` 和 `build-eagler/runtime-files.json`。两份清单来自同一次构建，包含运行时文件的大小和 SHA-256。指定幺乐团目录时，构建按专辑清单逐首校验，将 21 首完整音轨写入同一代 Runtime。
+
+在主仓库打包时，单机和联机参数指向同一个新版构建目录：
+
+```powershell
+node launcher/scripts/package-runtime-release.mjs --games=th03 --th03-build=ports/th03/build-eagler --th03-multiplayer-build=ports/th03/build-eagler --output=.cache/th03-runtime-release
+```
+
+运行时更新更换 Runtime generation；原生 `th03.data` 未变时沿用当前资源包版本，已安装客户端继续使用缓存。旧磁盘包由启动器按站点提供的原生 Package 迁移。用于发布的 DATA 不带本地剧情预览包。
+
 运行 `node ports/th03/tests/native-solo-browser.mjs` 和 `node ports/th03/tests/native-room-browser.mjs` 可检查主项目单机与双人房间。测试需要已经运行的本地服务。
+
+原生减闪回归：`node tools/ports/th03-native-probe/reduced-flash-test.cjs <classic.js> <原生资源目录> <PODDUI目录>`。测试比较同一场战斗中减闪开启与关闭的画面、游戏状态和录像采样。
+
+## 剧情语言
+
+在单机游戏内打开 **Options → Language**，用左右键切换。退出设置后生效，选择保存在当前游戏存档。游戏设置、选人页、暂停、结算，以及 **1P vs CPU** 选人后的对战设置和进阶设置跟随游戏语言。入场页脚的原版图案和结算的 Win／Lose 图案保留原样。
+
+日语使用原版资源，英语使用经原生核心校验的 `TH3EN.DAT`（Replay Patch 英译，并非 Wiki 校译）。简中与繁中可在本地预览：第 8、9 关、角色结局与片尾后剧情使用 28 段原版脚本，第 6、7 关和单机对战使用 99 组原版胜利台词的显示路径。中文沿用原版字格、换页、输入等待及音乐指令。
+
+预览简中取自 [THBWiki](https://thwiki.cc/) 的固定修订，繁中由 OpenCC 转写。两者经过自动对齐和排版，供逐句校对。构建工具生成 `*.author.json` 文本和 `*.review.json` 校对清单；用 `--edits` 传入同样键名的 JSON 可覆盖对应行。预览资源保存在 Git 忽略目录，不进入网站发布包。
+
+从仓库根目录运行（`$upstream` 为已检出构建脚本指定版本的 th98port，`$hansFont` 和 `$hantFont` 为对应汉字字体路径）：
+
+```powershell
+python -m pip install pillow fonttools opencc-python-reimplemented
+$storyTools = 'tools/ports/th03-native-probe'
+$storyPreview = '.cache/th03-story'
+python "$storyTools/collect-story-sources.py" --th98port $upstream --out "$storyPreview/sources.json"
+python "$storyTools/compile-story-text.py" --sources "$storyPreview/sources.json" --th98port $upstream --font $hansFont --locale zh-CN --out "$storyPreview/zh-CN.t3sb"
+python "$storyTools/compile-story-text.py" --sources "$storyPreview/sources.json" --th98port $upstream --font $hantFont --locale zh-TW --out "$storyPreview/zh-TW.t3sb"
+$env:TH03_LOCAL_STORY_PACKS = (Resolve-Path $storyPreview).Path
+node ports/th03/scripts/dev.mjs
+```
+
+向原生构建脚本传入 `-StoryPacks $storyPreview` 可验证四种语言的原生过场与胜利台词，以及游戏内切换和重启恢复。

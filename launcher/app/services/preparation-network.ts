@@ -20,24 +20,18 @@ export function packageNetworkMetadata(gameId: GameId, input: RequestInfo | URL,
   if (/\.html$/i.test(pathname)) return {title: t('transfer.runtimeDownloading'), label: t('transfer.runtimePage', {game}), kind: 'runtime'};
   if (/\.ogg$/i.test(pathname) || (gameId === 'th14' && /\.flac$/i.test(pathname))) return {title: t('transfer.musicDownloading'), label: file, kind: 'music'};
   if (/\.(?:ttc|otf|woff2?)$/i.test(pathname)) return {title: t('transfer.resourceDownloading'), label: t('transfer.font', {file}), kind: 'font'};
+  if (/^lang_[a-z0-9-]+\.zip$/i.test(file)) return {title: t('language.downloading'), label: file, kind: 'language'};
   if (/\.zip$/i.test(pathname)) return {title: t('transfer.packageDownloading'), label: file, kind: 'package'};
   return {title: t('transfer.serverRequesting'), label: `${game} ${file}`, kind: 'network'};
 }
 
-/** One visible tracker is supplied by the document host. Main's background
- * Package update has a separate silent tracker, while language owns its native
- * stream and explicitly publishes request/byte/completion to the visible one. */
-export function createPreparationNetwork({foreground, baseUrl, translate: t, fetchImpl = globalThis.fetch, xhrFactory}: {
+export function createPreparationNetwork({foreground, baseUrl, translate: t}: {
   foreground: Pick<Tracker, 'resourceFetch' | 'begin' | 'update' | 'finish'>;
   baseUrl: string;
   translate: Translate;
-  fetchImpl?: typeof fetch;
-  xhrFactory?: NonNullable<Parameters<typeof createNetworkActivityTracker>[0]>['xhrFactory'];
 }) {
-  const background = createNetworkActivityTracker({fetchImpl, ...(xhrFactory !== undefined ? {xhrFactory} : {})});
   return Object.freeze({
     packageFetch: (game: GameId): typeof fetch => (input, init) => foreground.resourceFetch(input, init, packageNetworkMetadata(game, input, baseUrl, t)),
-    backgroundFetch: ((input, init) => background.resourceFetch(input, init)) as typeof fetch,
     beginLanguage(label: string) {
       const id = foreground.begin({title: t('language.downloading'), label: t('language.requesting', {language: label}), kind: 'language', phase: 'requesting'});
       return {

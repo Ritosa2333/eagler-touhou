@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { validRelayControlMessage } from './relay-flow-control.mjs';
-import { th09PlayerStats } from './th09-room-stats.mjs';
+import { playerStats } from './competition-room-stats.mjs';
 
 export function publicControlMode(seat) {
   if (seat.touchEnabled === false) return 'normal';
@@ -117,7 +117,7 @@ export function createRoomDirectory({
                             .join(''),
                         }
                       : {}),
-                    stats: th09PlayerStats(room, seat.clientId),
+                    stats: playerStats(room, seat.clientId),
                   }
                 : {}),
               controlMode: publicControlMode(seat),

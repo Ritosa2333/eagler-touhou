@@ -41,7 +41,9 @@ function hasDifficulty(game: GameId, difficulty: SaveProgress['difficulty']) {
   return true;
 }
 
-function gameLoadouts(game: GameId) {
+function gameLoadouts(game: GameId): readonly {character:number; shot:number; labelKey?:string; label?:string; selection?:readonly {labelKey:string}[]}[] {
+  const definition = PRODUCT_GAMES[game];
+  if ('scoreLoadouts' in definition) return definition.scoreLoadouts;
   const product = multiplayerProductIdForGame(game);
   return product ? multiplayerConfigForProduct(product)?.loadouts ?? [] : [];
 }
@@ -74,6 +76,7 @@ function groupProgress(game: GameId, progress: readonly SaveProgress[]) {
 function loadoutLabel(game: GameId, character: number, shot: number | null, t: Translate) {
   const option = gameLoadouts(game).find(item => item.character === character && item.shot === (shot ?? 0));
   if (option) {
+    if (option.label) return option.label;
     if (shot === null && option.selection?.[0]) {
       return t(option.selection[0].labelKey as UiMessageKey);
     }

@@ -16,6 +16,7 @@ public:
     bool open(const char* path);
     i32 prepare(const char*)override;void cancel_prepare()override;
     bool read(const char* name,std::vector<u8>&)override;
+    bool read_original(const char* name,std::vector<u8>&)override;
     const std::vector<ArchiveEntry>& entries()const{return archive.contents();}
 };
 }

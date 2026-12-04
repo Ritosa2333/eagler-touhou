@@ -1,15 +1,216 @@
 """Apply the Eagler runtime adaptations to a pinned TH03 source copy."""
 from pathlib import Path
+from shutil import copyfile
 import sys
+from apply_ui_text import apply_ui_text
+from apply_match_text import apply_match_text
+from apply_native_options import apply_native_options
+from apply_visual_effects import apply_visual_effects
 
 root = Path(sys.argv[1])
 
-def replace(path, old, new):
+def replace(path, old, new, count=1):
     file = root / path
     text = file.read_text(encoding='utf-8')
-    if text.count(old) != 1:
+    if text.count(old) != count:
         raise SystemExit(f'Unexpected source at {path}')
     file.write_text(text.replace(old, new), encoding='utf-8', newline='\n')
+
+# Native story selection. Chinese uses the original Japanese scene operations.
+copyfile(Path(__file__).with_name('story-text.hpp'), root / 'include/th03/eagler_story_text.hpp')
+replace('include/th03/app/classic/persistence/classic_config.hpp',
+        '\tspanish_test,', '\tspanish_test,\n\tchinese_simplified,\n\tchinese_traditional,')
+replace('include/th03/app/classic/persistence/classic_config.hpp',
+        'return language != ClassicLanguage::japanese;',
+        'return language == ClassicLanguage::english || language == ClassicLanguage::spanish_test;')
+replace('include/th03/app/classic/persistence/classic_config.hpp',
+        'static_cast<std::uint8_t>(ClassicLanguage::spanish_test);',
+        'static_cast<std::uint8_t>(ClassicLanguage::chinese_traditional);')
+apply_ui_text(root, replace)
+apply_match_text(root, replace)
+
+# PODD.CFG v9 uses the formerly reserved high nibble at byte 19 for Chinese.
+# Keep v8 output for the upstream languages and leave YUME.CFG unchanged.
+settings_codec = 'src/app/new_classic/persistence/new_classic_settings.cpp'
+replace(settings_codec, 'constexpr std::array<std::byte, 8U> magic_v8{',
+        '''constexpr auto story_settings_version = std::uint16_t{9};
+constexpr std::array<std::byte, 8U> magic_v9{
+	std::byte{'T'}, std::byte{'3'}, std::byte{'N'}, std::byte{'S'},
+	std::byte{'E'}, std::byte{'T'}, std::byte{'0'}, std::byte{'9'},
+};
+constexpr std::array<std::byte, 8U> magic_v8{''')
+replace(settings_codec, 'static_cast<std::uint8_t>(ClassicLanguage::spanish_test))',
+        'static_cast<std::uint8_t>(ClassicLanguage::chinese_traditional))')
+replace(settings_codec, '\tconst auto &expected_magic = legacy_v1 ? magic_v1 :',
+        '''	const bool story_version = bytes.size() == new_classic_settings_file_bytes &&
+		std::equal(magic_v9.begin(), magic_v9.end(), bytes.begin());
+	const auto &expected_magic = story_version ? magic_v9 : legacy_v1 ? magic_v1 :''')
+replace(settings_codec, '(legacy_v7 ? 7U : new_classic_settings_format_version)',
+        '(legacy_v7 ? 7U : (story_version ? story_settings_version : new_classic_settings_format_version))')
+replace(settings_codec, '\tif((byte(bytes[19U]) & 0xF0U) != 0U) {',
+        '''	const auto story_locale = static_cast<unsigned>(byte(bytes[19U])) >> 4U;
+	if(story_version ? (story_locale < 1U || story_locale > 2U) : story_locale != 0U) {''')
+replace(settings_codec, '\t\t\t.language = (!legacy_v1',
+        '''			.language = story_version ?
+				(story_locale == 1U ? ClassicLanguage::chinese_simplified :
+					ClassicLanguage::chinese_traditional) : (!legacy_v1''')
+replace(settings_codec,
+        '\tstd::copy(magic_v8.begin(), magic_v8.end(), bytes.begin());\n'
+        '\tput_u16(bytes, 8U, new_classic_settings_format_version);',
+        '''	const auto story_locale = settings.options.language == ClassicLanguage::chinese_simplified ? 1U :
+		(settings.options.language == ClassicLanguage::chinese_traditional ? 2U : 0U);
+	const auto &magic = story_locale ? magic_v9 : magic_v8;
+	std::copy(magic.begin(), magic.end(), bytes.begin());
+	put_u16(bytes, 8U, story_locale ? story_settings_version : new_classic_settings_format_version);''')
+replace(settings_codec, '(static_cast<std::uint8_t>(settings.window.filtering) << 2U)',
+        '(static_cast<unsigned>(settings.window.filtering) << 2U) | (story_locale << 4U)')
+apply_native_options(root, replace)
+apply_visual_effects(root, replace)
+
+replace('src/app/classic/op/classic_op_session_backend.cpp',
+        '#include "th03/app/new_classic/new_classic_pause.hpp"',
+        '#include "th03/eagler_story_text.hpp"\n#include "th03/app/new_classic/new_classic_pause.hpp"')
+replace('src/app/classic/op/classic_op_session_backend.cpp',
+        '''		return language_content.apply_language_profile(
+			*loader, patch_assets, language
+		);''',
+        '''		auto applied = language_content.apply_language_profile(
+			*loader, patch_assets, language
+		);
+		if(applied) {
+			th03::eagler_story::select(language);
+			th03::match_ui::language = language;
+		}
+		return applied;''')
+replace('src/app/classic/op/classic_op_session_backend.cpp',
+        '\t\tenglish_resources = std::move(*overlay).release_members();',
+        '''		english_resources = std::move(*overlay).release_members();
+		// Keep the original stamped entry plates in PvP. English names and
+		// winner dialogue still come from the same profiles as local play.
+		if(runner_request && runner_request->th03_direct_versus) {
+			std::erase_if(english_resources, [](const auto &asset) {
+				return asset.first.starts_with("STNX");
+			});
+		}''')
+replace('src/app/classic/op/classic_op_session_backend.cpp',
+        '''	if(classic_language_uses_english_assets(config.language) &&
+		english_resources.empty()) {''',
+        '''	if(runner_request && runner_request->th03_room_language) {
+		config.language = *runner_request->th03_room_language;
+	}
+	if((classic_language_uses_english_assets(config.language) && english_resources.empty()) ||
+		(th03::eagler_story::is_chinese(config.language) &&
+			!th03::eagler_story::available(config.language))) {''')
+replace('src/app/classic/op/classic_op_session_backend.cpp',
+        '\tauto shared_loader = std::shared_ptr<MainResourceLoader>(std::move(loader));',
+        '\tth03::match_ui::language = config.language;\n'
+        '\tauto shared_loader = std::shared_ptr<MainResourceLoader>(std::move(loader));')
+replace('src/app/classic/op/classic_op_session_backend.cpp',
+        'if(classic_language_uses_english_assets(config.language)) {',
+        'if(config.language != ClassicLanguage::japanese) {')
+replace('src/app/classic/op/classic_op_language_content.cpp',
+        '#include "classic/op/classic_op_language_content_internal.hpp"',
+        '#include "classic/op/classic_op_language_content_internal.hpp"\n#include "th03/eagler_story_text.hpp"')
+replace('src/app/classic/op/classic_op_language_content.cpp',
+        'if((language == ClassicLanguage::japanese) == japanese)',
+        'if(classic_language_uses_english_assets(language) != japanese)')
+replace('src/app/classic/op/classic_op_language_content.cpp',
+        'if(!patch_assets || !patch_assets->custom_cutscene_text)',
+        'if(th03::eagler_story::is_chinese(language) || !patch_assets || !patch_assets->custom_cutscene_text)')
+
+options_scene = 'src/app/classic/op/classic_op_options_scene.cpp'
+replace(options_scene, '#include "th03/assets/decode.hpp"',
+        '#include "th03/assets/decode.hpp"\n#include "th03/eagler_story_text.hpp"')
+replace(options_scene,
+        '''		} else {
+			value = messages.text(NewClassicMessageId::value_spanish_test);''',
+        '''		} else if(config_.language == ClassicLanguage::chinese_simplified) {
+			value = "简体中文";
+		} else if(config_.language == ClassicLanguage::chinese_traditional) {
+			value = "繁體中文";
+		} else {
+			value = messages.text(NewClassicMessageId::value_spanish_test);''')
+replace(options_scene,
+        '''		if(patch_assets_ && language_available_) {
+			config_.language = static_cast<ClassicLanguage>(ring_step(
+				static_cast<std::uint8_t>(config_.language), direction, 2U
+			));
+			config_changed = true;
+		}''',
+        '''		if(patch_assets_) {
+			std::array choices{ClassicLanguage::japanese, ClassicLanguage::english,
+				ClassicLanguage::chinese_simplified, ClassicLanguage::chinese_traditional};
+			const auto end = std::remove_if(choices.begin(), choices.end(), [&](auto language) {
+				if(language == ClassicLanguage::japanese) return false;
+				if(language == ClassicLanguage::english) return !language_available_;
+				return !th03::eagler_story::available(language);
+			});
+			const auto current = std::find(choices.begin(), end, config_.language);
+			const auto next = ring_step(
+				current == end ? 0U : static_cast<std::uint8_t>(current - choices.begin()),
+				direction, static_cast<std::uint8_t>(end - choices.begin() - 1)
+			);
+			config_changed = config_.language != choices[next];
+			config_.language = choices[next];
+		}''')
+replace('include/th03/present/cutscene_script.hpp',
+        '#include <expected>', '#include <expected>\n#include <optional>')
+replace('include/th03/present/cutscene_script.hpp',
+        '\t[[nodiscard]] friend constexpr bool operator==(\n\t\tconst CutsceneDrawGlyph &',
+        '\tstd::optional<std::array<std::uint16_t, 16>> th03_bitmap{};\n\n'
+        '\t[[nodiscard]] friend constexpr bool operator==(\n\t\tconst CutsceneDrawGlyph &')
+replace('src/app/classic/scenes/classic_cutscene_scene_internal.hpp',
+        'struct Prepared final {\n\t\tMainlCutsceneResourceRequest',
+        'struct Prepared final {\n'
+        '\t\tconst th03::eagler_story::Script *bitmap_script = nullptr;\n'
+        '\t\tMainlCutsceneResourceRequest')
+replace('src/app/classic/scenes/classic_cutscene_scene_internal.hpp',
+        '#include <array>', '#include <array>\n#include "th03/eagler_story_text.hpp"')
+replace('src/app/classic/scenes/classic_cutscene_scene.cpp',
+        '\tif(localized_text) {\n\t\tconst auto script_value',
+        '''	const auto script_index = static_cast<std::size_t>(script_key.cutscene_script) - 1U;
+	const auto *bitmap = th03::eagler_story::script(script_index);
+	if(bitmap && bitmap->source == main_resource_fnv1a64(script_bytes)) {
+		prepared->bitmap_script = bitmap;
+	}
+	if(localized_text) {
+		const auto script_value''')
+replace('src/app/classic/scenes/classic_cutscene_scene.cpp',
+        '\t\t\t}\n\t\t}\n\t\tif(std::holds_alternative<present::CutsceneFinish>(',
+        '''			} else if(const auto *bitmap = prepared_->bitmap_script) {
+				if(localized_glyph_index_ >= bitmap->count) {
+					return std::unexpected(localized_error());
+				}
+				std::array<std::uint16_t, 16> rows;
+				if(th03::eagler_story::script_glyph(*bitmap, localized_glyph_index_++, rows)) {
+					glyph->th03_bitmap = rows;
+				}
+			}
+		}
+		if(std::holds_alternative<present::CutsceneFinish>(batch->storage[index]) &&
+			prepared_->bitmap_script && prepared_->localized_glyphs.empty() &&
+			localized_glyph_index_ != prepared_->bitmap_script->count) {
+			return std::unexpected(localized_error());
+		}
+		if(std::holds_alternative<present::CutsceneFinish>(''')
+replace('src/present/cutscene_raster.cpp',
+        '''	const auto prepared = prepare_graphics_text_8x16(
+		std::span<const std::uint8_t>(operation.shift_jis),''',
+        '''	const auto prepared = operation.th03_bitmap ?
+		prepare_graphics_glyphs_8x16(std::array{GraphicsTextGlyph8x16{*operation.th03_bitmap, 16}}) :
+		prepare_graphics_text_8x16(
+		std::span<const std::uint8_t>(operation.shift_jis),''')
+replace('src/app/classic/mainl/classic_mainl_win.cpp',
+        '#include "th03/assets/decode.hpp"', '#include "th03/assets/decode.hpp"\n#include "th03/eagler_story_text.hpp"')
+replace('src/app/classic/mainl/classic_mainl_win.cpp',
+        '\t\t\t\tif(localized_text) {',
+        '''				if(th03::eagler_story::active) {
+					const auto character = static_cast<std::size_t>(winner->character) -
+						static_cast<std::size_t>(MainCharacter::reimu);
+					auto localized = th03::eagler_story::prepare_quote(character, block, line);
+					if(!localized) return std::unexpected(text_error(localized.error()));
+					prepared->message[line].emplace(std::move(*localized));
+				} else if(localized_text) {''')
 
 replace('src/audio/pmd_opna.cpp', '''		for(std::uint32_t elapsed = 0U; elapsed < clocks_per_sample; ++elapsed) {
 			++chip_clocks;''', '''		const auto end_clock = chip_clocks + clocks_per_sample;
@@ -24,6 +225,78 @@ replace('src/audio/pmd_opna.cpp', '''		for(std::uint32_t elapsed = 0U; elapsed <
 			// Re-read each timer in hardware order: its callback can change
 			// either deadline, including scheduling work for the next clock.
 			chip_clocks = std::max(chip_clocks + 1U, next_clock);''')
+
+# Attribute a dispatched shot to the request that won the native scheduler.
+# The web audio bridge consumes the cue byte as host-only metadata for SFX.
+replace('src/app/main/main_process.cpp', 'namespace th03::app {', '''extern "C" { int th03_capture_shot_owner = 0, th03_shot_owner = 0; }
+namespace th03::app {''')
+replace('src/app/main/main_process.cpp', 'void dispatch_effect(std::uint8_t effect_id) noexcept',
+        'void dispatch_effect(std::uint8_t effect_id, int shot_owner = 0) noexcept')
+replace('src/app/main/main_process.cpp', '.type = ClassicAudioCommandType::dispatch_effect,',
+        '.type = ClassicAudioCommandType::dispatch_effect,\n\t\t\t.cue = static_cast<ClassicMusicCue>(shot_owner),')
+replace('src/app/main/main_process.cpp', '''		if(!feedback_scheduler.request(policy.effect_id)) {
+			audio_feedback_failed = true;
+		}''', '''		const auto accepted = feedback_scheduler.request(policy.effect_id);
+		if(!accepted) {
+			audio_feedback_failed = true;
+		} else if(*accepted) {
+			th03_shot_owner = th03_capture_shot_owner &&
+				request.site == MainFeedbackCueSite::shot_fired && request.player
+				? 1 + static_cast<int>(*request.player) : 0;
+		}''')
+replace('src/app/main/main_process.cpp', 'dispatch_effect(effect->effect_id);',
+        'dispatch_effect(effect->effect_id, effect->effect_id == 1U ? th03_shot_owner : 0);')
+replace('src/app/main/main_process.cpp', '''		if(const auto effect = feedback_scheduler.update()) {
+			dispatch_effect(effect->effect_id, effect->effect_id == 1U ? th03_shot_owner : 0);
+		}''', '''		if(const auto effect = feedback_scheduler.update()) {
+			dispatch_effect(effect->effect_id, effect->effect_id == 1U ? th03_shot_owner : 0);
+		}
+		th03_shot_owner = 0;''')
+
+# In silent spectator catch-up, keep PMD timers (including scene music
+# waits) running, without synthesizing and resampling inaudible waveforms.
+replace('src/audio/pmd_opna.cpp', '''	void render_one(PmdOpnaStereoSample &sample) noexcept
+	{
+		const auto end_clock = chip_clocks + clocks_per_sample;''',
+        '''	void advance_clocks(std::uint64_t clocks) noexcept
+	{
+		const auto end_clock = chip_clocks + clocks;''')
+replace('src/audio/pmd_opna.cpp', '\n\t\tymfm::ym2608::output_data generated;', '''
+	}
+
+	void render_one(PmdOpnaStereoSample &sample) noexcept
+	{
+		advance_clocks(clocks_per_sample);
+		ymfm::ym2608::output_data generated;''')
+replace('include/th03/audio/pmd_opna.hpp', '\tvoid stop_effect() noexcept;',
+        '\tvoid stop_effect() noexcept;\n\tvoid advance_silent(std::size_t frames) noexcept;')
+replace('src/audio/pmd_opna.cpp', 'void PmdOpnaEngine::stop_effect() noexcept', '''void PmdOpnaEngine::advance_silent(std::size_t frames) noexcept
+{
+	if(!impl_->active_pmd) return;
+	impl_->advance_clocks(static_cast<std::uint64_t>(frames) * impl_->clocks_per_sample);
+	impl_->samples_rendered += frames;
+}
+
+void PmdOpnaEngine::stop_effect() noexcept''')
+replace('include/th03/app/classic/classic_audio_session.hpp', 'advance_tick();',
+        'advance_tick(bool audible = true);\n\t[[nodiscard]] bool effect_active() const noexcept;')
+classic_audio = 'src/app/classic/classic_audio_session.cpp'
+replace(classic_audio, 'ClassicAudioSession::advance_tick()', 'ClassicAudioSession::advance_tick(bool audible)')
+replace(classic_audio, '\tstd::size_t remaining = frames;', '''	if(!audible && impl_->bgm_mode != ClassicBgmMode::midi) {
+		impl_->engine.advance_silent(frames);
+		impl_->resampler.reset();
+		impl_->native_fraction = next_fraction;
+		return ClassicAudioTick{.tick_index = impl_->tick++, .native_frames = frames,
+			.effect_started = started, .status = status()};
+	}
+	std::size_t remaining = frames;''')
+replace(classic_audio, 'ClassicAudioStatus ClassicAudioSession::status() const noexcept',
+        '''bool ClassicAudioSession::effect_active() const noexcept
+{
+	return impl_->engine.status().active_effect.has_value();
+}
+
+ClassicAudioStatus ClassicAudioSession::status() const noexcept''')
 
 replace('src/core/frame.cpp', 'namespace th03::detail {', '''extern "C" {
 int th03_assist_focus = 0;
@@ -213,7 +486,8 @@ replace('src/core/frame/player_collision.inl',
 \t}''')
 replace('include/th03/app/classic/classic_runner.hpp',
         '\tClassicContentPaths content{};',
-        '\tClassicContentPaths content{};\n\tbool th03_direct_versus = false;')
+        '\tClassicContentPaths content{};\n\tbool th03_direct_versus = false;\n'
+        '\tstd::optional<ClassicLanguage> th03_room_language{};')
 replace('src/app/classic/classic_runner.cpp',
         '\tauto resident = initial_resident(request.seed, request.gameplay_ruleset);',
         '''\tauto resident = initial_resident(request.seed, request.gameplay_ruleset);
@@ -223,6 +497,17 @@ replace('src/app/classic/classic_runner.cpp',
 \t\tresident.is_cpu = {0U, 0U};
 \t\tresident.paletted_character = {1, 1};
 \t}''')
+# MAIN defeat tones also use the neutral palette. Bomb's palette and opacity
+# are composed separately without replacing its opening or timing.
+replace('src/app/classic/classic_runner.cpp',
+        '(surface->palette_tone == 150 || surface->palette_tone == 170)) {',
+        '''!surface->eagler_bomb_backdrop &&
+\t\t(surface->palette_tone == 150 || surface->palette_tone == 170 ||
+\t\t (impl_->operations.pixel_oracle_source_identity &&
+\t\t  impl_->operations.pixel_oracle_source_identity(impl_->operations.context).scene ==
+\t\t\tPixelOracleScene::gameplay &&
+\t\t  (surface->palette_tone == 60 || surface->palette_tone == 120 || surface->palette_tone == 130 ||
+\t\t   surface->palette_tone == 140 || surface->palette_tone == 180)))) {''')
 replace('src/app/classic/op/classic_op_session_backend.cpp',
         '#include "th03/app/new_classic/new_classic_pause.hpp"',
         '#include "th03/app/new_classic/new_classic_pause.hpp"\nextern "C" int th03_netplay_paused;')
@@ -308,14 +593,56 @@ replace('src/app/classic/op/classic_op_session_backend.cpp',
 \t\t\tresident.key_mode = static_cast<std::uint8_t>(config.key_mode);
 \t\t\tauto direct = ClassicOpTitleMenuScene::direct_vs_reentry(''')
 
-# The web build exposes the native game only; omit the unavailable Classic switch.
+# Browser builds have no desktop folder, key-remapping or device services.
+# Keep the native control options that work in the browser.
+replace(options_scene,
+        '''constexpr std::array<ClassicOpOptionsChoice, 6U> input_choices{{
+	ClassicOpOptionsChoice::key_mode,
+	ClassicOpOptionsChoice::key_config,
+	ClassicOpOptionsChoice::joy_config,
+	ClassicOpOptionsChoice::device_assignment,
+	ClassicOpOptionsChoice::input_test,
+	ClassicOpOptionsChoice::return_page,
+}};''',
+        '''constexpr std::array<ClassicOpOptionsChoice, 2U> input_choices{{
+	ClassicOpOptionsChoice::key_mode,
+	ClassicOpOptionsChoice::return_page,
+}};''')
 for size in (6, 7):
-    replace('src/app/classic/op/classic_op_options_scene.cpp',
-            f'constexpr std::array<ClassicOpOptionsChoice, {size}U> ' +
-            ('system_choices' if size == 6 else 'system_update_choices') +
-            '{{\n\tClassicOpOptionsChoice::switch_classic,\n',
-            f'constexpr std::array<ClassicOpOptionsChoice, {size - 1}U> ' +
-            ('system_choices' if size == 6 else 'system_update_choices') + '{{\n')
+    name = 'system_choices' if size == 6 else 'system_update_choices'
+    replace(options_scene,
+            f'constexpr std::array<ClassicOpOptionsChoice, {size}U> {name}{{{{\n' +
+            '''\tClassicOpOptionsChoice::switch_classic,\n\tClassicOpOptionsChoice::data_storage,
+	ClassicOpOptionsChoice::online_privacy,
+	ClassicOpOptionsChoice::credits,
+	ClassicOpOptionsChoice::diagnostics,
+''',
+            f'constexpr std::array<ClassicOpOptionsChoice, {size - 3}U> {name}{{{{\n' +
+            '''\tClassicOpOptionsChoice::online_privacy,
+	ClassicOpOptionsChoice::credits,
+''')
+
+# OP owns the story route but MAIN owns its gameplay presentation and input.
+story_backend = 'src/app/classic/classic_story_session_backend.cpp'
+replace(story_backend, 'namespace th03::app {',
+        'extern "C" int th03_netplay_paused;\n\nnamespace th03::app {')
+replace(story_backend, '\t\t\tpause_menu.reset();',
+        '\t\t\tpause_menu.reset();\n\t\t\tth03_netplay_paused = 0;')
+replace(story_backend, '\t\t\t\tpause_menu.emplace(',
+        '\t\t\t\tth03_netplay_paused = 1;\n\t\t\t\tpause_menu.emplace(')
+replace('src/app/classic/op/classic_op_session_backend.cpp',
+        '''pixel_oracle_source_identity() const noexcept
+	{
+		return replay_playback''',
+        '''pixel_oracle_source_identity() const noexcept
+	{
+		if(story && story->scene() == ClassicStorySessionScene::main) {
+			return PixelOracleSourceIdentity{
+				.process = PixelOracleProcess::main,
+				.scene = th03_netplay_paused ? PixelOracleScene::pause : PixelOracleScene::gameplay,
+			};
+		}
+		return replay_playback''')
 
 # The host provides multiplayer through the launcher, not the upstream online mode.
 replace('src/app/classic/op/classic_op_scene.cpp',
@@ -629,4 +956,4 @@ backend_text = backend_path.read_text(encoding='utf-8')
 if backend_text.count('\t\tvs_process.reset();') != 3:
     raise SystemExit('Unexpected VS process retirement sites')
 backend_path.write_text(backend_text.replace('\t\tvs_process.reset();',
-    '\t\tth03_active_vs_backend = nullptr;\n\t\tvs_process.reset();'), encoding='utf-8', newline='\n')
+    '\t\tth03_active_vs_backend = selection ? this : nullptr;\n\t\tvs_process.reset();'), encoding='utf-8', newline='\n')

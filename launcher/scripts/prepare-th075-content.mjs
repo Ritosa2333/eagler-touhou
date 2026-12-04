@@ -1,4 +1,4 @@
-// Format adapter: TH075 uses prepared zlib resources and measured glyph tables.
+// Format adapter: th075 uses prepared zlib resources. Fonts are shared Host content.
 // Shared Host orchestration calls the same --original/--output interface as other preparers.
 import {existsSync,readFileSync,copyFileSync,mkdirSync} from 'node:fs';
 import {resolve} from 'node:path';
@@ -6,6 +6,7 @@ import {spawnSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {workspacePath} from '../lib/workspace-layout.mjs';
 import {PRODUCT_CONTENT} from '../lib/content-definition.mjs';
+import {TH075_CONTENT_SCHEMA} from '../src/launcher/th075-retail.mjs';
 const arg=name=>process.argv.find(v=>v.startsWith('--'+name+'='))?.slice(name.length+3);
 if(!arg('original')||!arg('output'))throw Error('Use --original=DEVELOPMENT_ROOT --output=DIR');
 const original=resolve(arg('original')),output=resolve(arg('output'));
@@ -16,7 +17,7 @@ if(!existsSync(resolve(prepared,'th075.data'))){
   if(result.error)throw result.error;if(result.status!==0)throw Error('TH075 content preparation failed');
 }else{
   const provenance=JSON.parse(readFileSync(resolve(prepared,'provenance.json'),'utf8'));
-  if(provenance.schema!=='eagler-touhou/th075-content/1'||provenance.data.layout!==PRODUCT_CONTENT.th075.dataLayout)throw Error('TH075 prepared content layout mismatch');
+  if(provenance.schema!==TH075_CONTENT_SCHEMA||provenance.data.layout!==PRODUCT_CONTENT.th075.dataLayout)throw Error('TH075 prepared content layout mismatch');
   const rows=[{path:'th075.data',...provenance.data},...provenance.music];
   const declared=PRODUCT_CONTENT.th075.music.ogg.files;
   if(JSON.stringify(provenance.music.map(f=>f.path.slice(6)))!==JSON.stringify(declared))throw Error('TH075 prepared music set mismatch');

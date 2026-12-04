@@ -1,5 +1,5 @@
 import {Checkbox} from 'radix-ui';
-import {Check,Disc3,Gamepad2,LayoutGrid,List,Monitor,Star,Swords} from 'lucide-react';
+import {Check,Disc3,Gamepad2,LayoutGrid,List,Monitor,Shapes,Star,Swords} from 'lucide-react';
 import {useEffect,useMemo,useState,type ReactElement,type ReactNode} from 'react';
 import {ActionMenu,ActionMenuItem,ActionMenuCheckboxItem,ActionMenuRadioGroup,ActionMenuRadioItem} from '../../ui/action-menu';
 import {useLocale} from '../../i18n';
@@ -17,7 +17,7 @@ import {BOOK_PREFERENCES_EVENT,readBookPreference,writeBookPreference,stringArra
 import './book-game-strip.css';
 import './directory-page.css';
 
-const groupIcons = {versus:Swords, original:Monitor, fighting:Gamepad2, pc98:Disc3};
+const groupIcons = {versus:Swords, original:Monitor, fighting:Gamepad2, pc98:Disc3, doujin:Shapes};
 const defaultDisclosures = {versus: true, original: true};
 
 function ProductCover({product}:{product:LibraryProduct}) {
@@ -104,10 +104,10 @@ export function BookDirectoryGames({products,selectedProduct,viewingProduct,prod
   const railGroups: BookRailGroup<MultiplayerGroup | 'all'>[] = [
     {id:'all', label:t('directory.allGames'), icon:LayoutGrid, count:railProducts.length,
       selected:!selected.length, onSelect:reset},
-    ...groupMultiplayerWorks(railProducts).map(({id, products}) => ({
+    ...groupMultiplayerWorks(railProducts, {reserveDoujin:true}).map(({id, products}) => ({
       id, label:groupLabel(id), icon:groupIcons[id], count:products.length, products,
       expanded:expanded[id] ?? !!query.trim(),
-      onExpand:(open:boolean) => setExpanded(id,open,true),
+      onExpand:products.length ? (open:boolean) => setExpanded(id,open,true) : undefined,
     })),
   ];
   const allCopy=<><span className="book-lobby-cover" aria-hidden="true"><LayoutGrid/></span><span className="book-lobby-copy"><span className="book-lobby-name"><strong>{t('directory.allGames')}</strong></span></span></>;

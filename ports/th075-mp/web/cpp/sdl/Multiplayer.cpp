@@ -29,7 +29,7 @@ std::array<u32,32> calibration{};
 u32 seed=0,frame=0,restarts=0,first=0,other=0,firstCards=0,otherCards=0,difficulty=0;
 u32 completedMatches=0;
 constexpr u32 unsetFrame=Netplay::INVALID_FRAME;
-std::array<u32,3> matchReport{unsetFrame,0,0}; // Start, confirmed frame count, winner + 1.
+std::array<u32,5> matchReport{unsetFrame,0,0}; // Start, confirmed frame count, winner + 1.
 u32 savedReplays=0,matchRound=0,spectatorMatch=0;
 std::vector<std::array<u32,3>> spectatorMarks;
 bool inGameSelection=false;
@@ -250,7 +250,7 @@ bool retire(){
         if(!contract.localPlayer&&!spectatorStopped){Netplay::SpectatorFramePacket p;p.sessionId=contract.sessionId;p.gameplayAbi=contract.gameplayAbi;p.frame=h.frame;p.playerCount=2;p.inputs=inputs;
             if(Netplay::EncodeSpectatorFramePacket(p,&output))spectatorOutput.push_back(output);}
         if(h.startsMatch){
-            matchReport={h.frame+1,0,0};matchRound=0;saved=false;
+            matchReport={h.frame+1,0,0,app->selection.character[0],app->selection.character[1]};matchRound=0;saved=false;
         }
         if(h.startsRound)++matchRound;
         if(!contract.localPlayer&&!spectatorStopped&&(h.startsMatch||(h.startsRound&&matchRound<=255))){
@@ -492,6 +492,7 @@ EMSCRIPTEN_KEEPALIVE int th075_probe_rollback(unsigned span){
 EMSCRIPTEN_KEEPALIVE int th075_mp_poll(double nowUs){return th075::sdl::multiplayer::pump(nowUs);}
 EMSCRIPTEN_KEEPALIVE const unsigned* th075_mp_status(){th075::sdl::multiplayer::remember_state();return th075::sdl::multiplayer::status.data();}
 EMSCRIPTEN_KEEPALIVE unsigned th075_mp_completed_matches(){return th075::sdl::multiplayer::completedMatches;}
+EMSCRIPTEN_KEEPALIVE const char* th075_mp_saved_replay_path(){return th075::sdl::app?th075::sdl::app->saved_replay_path().c_str():"";}
 EMSCRIPTEN_KEEPALIVE unsigned th075_mp_saved_replays(){return th075::sdl::multiplayer::savedReplays;}
 EMSCRIPTEN_KEEPALIVE const unsigned* th075_mp_match_report(){return th075::sdl::multiplayer::matchReport.data();}
 EMSCRIPTEN_KEEPALIVE const void* th075_mp_playback_marks(){return th075::sdl::multiplayer::spectatorMarks.data();}

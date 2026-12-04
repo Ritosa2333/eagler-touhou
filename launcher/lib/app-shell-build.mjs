@@ -153,7 +153,8 @@ export async function buildAppShell({
   const normalizedDeferredPaths = [...new Set([
     ...deferredPaths.map(normalizePath),
     ...manifestEntries.map(entry => normalizePath(entry.url))
-      .filter(path => /^assets\/(?:noto-sans-(?:sc|jp)|ibm-plex-mono)-[^/]+\.woff2?$/.test(path) ||
+      // Game descriptors can require account access and load with the game.
+      .filter(path => path.endsWith('.package.json') || /^assets\/(?:noto-sans-(?:sc|jp)|ibm-plex-mono)-[^/]+\.woff2?$/.test(path) ||
         normalizedDeferredPrefixes.some(prefix => path.startsWith(prefix))),
   ])];
   let runtimeManifest = null;

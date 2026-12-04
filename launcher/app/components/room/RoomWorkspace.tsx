@@ -7,7 +7,9 @@ import {useLayoutEffect, useRef, useState, useSyncExternalStore} from 'react';
 import {createPortal} from 'react-dom';
 import {useLocale} from '../../i18n';
 import {LoadingActivity} from '../../ui/loading-activity';
-import {Th09RatingCardsContext, useTh09Ratings} from '../../services/th09-ratings';
+import {CompetitionContext} from '../../models/competition-context';
+import {competitiveGameForProduct,ratingGameForProduct} from '../../models/competitive-games';
+import {RatingCardsContext, emptyRatingCards, useRatings} from '../../services/ratings';
 import type {RoomViewProps, RoomPanelKind} from './types';
 import {roomPresentation, roomConnectionMessage} from './presentation';
 import {RoomSeats} from './RoomSeats';
@@ -33,8 +35,9 @@ const noMusicSubscription = () => () => {};
 export function RoomWorkspace(props: RoomViewProps) {
   const {t} = useLocale(), {service, network, context, assetUrl} = props;
   const state = useSyncExternalStore(service.subscribe, service.getSnapshot, service.getSnapshot);
-  const {players, mine, cards} = useTh09Ratings(
-    props.visible !== false && !!props.workspaceHost && !!props.workspaceStage && state.product === 'th09mp' && !!state.room,
+  const ratingGame=ratingGameForProduct(state.product);
+  const {players, mine, cards} = useRatings(ratingGame??'th09',
+    props.visible !== false && !!props.workspaceHost && !!props.workspaceStage && !!ratingGame && !!state.room,
     [...(state.room?.seats ?? []), ...(state.room?.spectators ?? [])].map(entry => entry?.profile?.username));
   useSyncExternalStore(network.subscribe, network.getSnapshot, network.getSnapshot);
   const [tab, setTab] = useState<'chat'|'game'>('chat');
@@ -87,7 +90,7 @@ export function RoomWorkspace(props: RoomViewProps) {
   const icon = (name:string)=><img className="room-icon" src={assetUrl(`assets/${name}.svg`)} alt=""/>;
   const lounge = <RoomSpectatorPreview state={state} service={service} assetUrl={assetUrl} open={props.panel?.kind==='spectators'} onOpen={element=>openPanel('spectators',element)}/>;
   const roster = <div className="room-workspace-roster" data-side-lounge={sideLounge} data-player-count={room.playerCount}><RoomSeats state={state} service={service} network={network} context={context} openPanel={openPanel} ratings={players} myRating={mine}/><div className="room-workspace-lounge-host" ref={setLoungeHost}/></div>;
-  return <Th09RatingCardsContext.Provider value={state.product === 'th09mp' ? cards : undefined}>
+  return <CompetitionContext.Provider value={competitiveGameForProduct(state.product)??'th09'}><RatingCardsContext.Provider value={ratingGame ? cards : emptyRatingCards}>
     {createPortal(<section id="mpRoomView" className="mp-room-view room-workspace-view" data-public-names={state.nickname ? 'true' : undefined} data-roster-identities="true" aria-label={`${game.title} ${t('multiplayer.roomAria')}`} inert={props.settingsOpen}>
       <header className="mp-room-head room-workspace-header">
         <UiButton variant="icon" className="mp-room-back mp-room-top-action" id="mpLeaveRoom" type="button" aria-label={t('action.back')} onClick={()=>{void props.onLeave();}}>{icon('room-caret-left')}</UiButton>
@@ -101,7 +104,7 @@ export function RoomWorkspace(props: RoomViewProps) {
                 <ChevronDown aria-hidden="true"/>
               </UiButton>}/>}
           </div>
-          <div className="room-workspace-meta"><span id="mpRoomMode">{t(config.gameplay === 'versus' ? 'room.versus' : 'room.coop',{count:room.playerCount})}</span><span id="mpRoomDifficultyBadge">{config.difficulties[room.difficulty] || 'Normal'}</span>{room.challengeMode && <span className="room-challenge-on">{t(state.product==='th02mp'||state.product==='th04mp'?'room.pc98ChallengeEnabled':'room.challengeEnabled')}</span>}{state.product==='th01mp'&&(room.ballCount??2)!==2&&<span className="room-challenge-on">{t('room.th01SpecialBalls',{count:room.ballCount??2})}</span>}{state.product==='th02mp'&&room.disableFocus===true&&<span className="room-challenge-on">{t('room.th02SpecialFocus')}</span>}{state.product==='th03mp'&&room.disableFocus===false&&<span className="room-challenge-on">{t('room.th03SpecialFocus')}</span>}</div>
+          <div className="room-workspace-meta"><span id="mpRoomMode">{t(config.gameplay === 'versus' ? 'room.versus' : config.gameplay === 'parallel' ? 'room.parallel' : 'room.coop',{count:room.playerCount})}</span><span id="mpRoomDifficultyBadge">{config.difficulties[room.difficulty] || 'Normal'}</span>{room.challengeMode && <span className="room-challenge-on">{t(state.product==='th02mp'||state.product==='th04mp'?'room.pc98ChallengeEnabled':'room.challengeEnabled')}</span>}{state.product==='th01mp'&&(room.ballCount??2)!==2&&<span className="room-challenge-on">{t('room.th01SpecialBalls',{count:room.ballCount??2})}</span>}{state.product==='th02mp'&&room.disableFocus===true&&<span className="room-challenge-on">{t('room.th02SpecialFocus')}</span>}{state.product==='th03mp'&&room.disableFocus===false&&<span className="room-challenge-on">{t('room.th03SpecialFocus')}</span>}</div>
         </div>
         <div className="room-workspace-top-actions">
           {th075Score && <strong className="room-workspace-score" role="img" aria-label={`${t('th09.score')} ${th075Score.wins.join(' : ')}`}>
@@ -166,7 +169,7 @@ export function RoomWorkspace(props: RoomViewProps) {
           {preparation?.error && preparation.error !== loadingText && <p>{preparation.error}</p>}
         </div>
       </div>
-      <div className="room-workspace-viewport-tools">
+      <div className="room-workspace-viewport-tools" data-th128-coop={state.product === 'th128mp' || undefined}>
         {context.launched && selecting && room.restartAvailable && !room.restartVote &&
           <UiButton variant="unstyled" className="room-workspace-restart" type="button" aria-label={t('room.restartRequest')} title={t('room.restartRequest')}
             disabled={state.launchBusy || !state.connected} onClick={()=>service.requestRestart()}><RotateCcw aria-hidden="true"/></UiButton>}
@@ -174,5 +177,5 @@ export function RoomWorkspace(props: RoomViewProps) {
         {props.playerSettings}
       </div>
     </>,viewport)}
-  </Th09RatingCardsContext.Provider>;
+  </RatingCardsContext.Provider></CompetitionContext.Provider>;
 }

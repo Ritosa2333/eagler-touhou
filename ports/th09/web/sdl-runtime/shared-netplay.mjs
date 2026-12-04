@@ -73,6 +73,10 @@ export class SharedNetplay {
         !Number.isInteger(inputDelay) || inputDelay < 0 || inputDelay > 9 ||
         !Number.isInteger(adonisMode) || adonisMode < 0 || adonisMode > 2) throw Error('TH09 房间配置无效');
     this.inGameSelection = options.netplayInGameSelection === true;
+    const {netplayReworkPoFV: rework = false} = options;
+    if (typeof rework !== 'boolean') throw Error('Invalid ReworkPoFV room setting');
+    if (this.core._th09_rework_pofv ? !this.core._th09_rework_pofv(+rework) : rework)
+      throw Error('Runtime cannot apply the ReworkPoFV room setting');
     if(options.netplayDisableLocalChargePriority!==undefined&&typeof options.netplayDisableLocalChargePriority!=='boolean')
       throw Error('TH09 蓄力进度配置无效');
     if(!this.core._th09_local_charge_priority(+(options.netplayDisableLocalChargePriority!==true)))
@@ -566,6 +570,11 @@ export class SharedNetplay {
     this.onMatch(result);
   }
   captureReplay(start, bytes) {
+    if(globalThis.parent?.__eaglerCaptureReplayV1){
+      const url=new URL(this.options.netplayUrl,location.href),session=url.searchParams.get('room')+'/'+url.searchParams.get('run');
+      parent.__eaglerCaptureReplayV1({game:'th09',session,start,bytes,epoch:Number(new URL(location.href).searchParams.get('runtimeEpoch'))});
+      return;
+    }
     if (bytes.length > 1024 * 1024) return;
     this.savedReplay = {start, bytes};
     this.publishReplay();

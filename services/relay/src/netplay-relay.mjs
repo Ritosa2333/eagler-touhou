@@ -1,3 +1,4 @@
+import {competitionForProduct} from '../../../common/contracts/competition.mjs';
 import {TH19_VERSUS_RULES,validTh19VersusRules} from '../../../common/contracts/th19-versus-rules.mjs';
 import {PC98_INITIAL_STOCK,validPc98InitialSpares,validPc98InitialBombs} from '../../../common/contracts/pc98-initial-stock.mjs';
 const pc98StockRoom=id=>/^th0[24]mp-/.test(id);
@@ -8,7 +9,7 @@ import {createNicknameService} from './nickname-service.mjs';
 import {normalizeRoomName} from '../../../common/contracts/room-name.mjs';
 import {roomAccount} from '../../../common/contracts/account-nickname-ticket.mjs';
 import {createAccountChatSource} from './account-chat-source.mjs';
-import {createTh09RoundOutbox} from './th09-round-outbox.mjs';
+import {createCompetitionOutbox} from './competition-outbox.mjs';
 import {createNicknameRequestGuard,nicknameAddressScope} from './nickname-request-guard.mjs';
 import {normalizePublicNickname} from '../../../common/contracts/public-nickname.mjs';
 import {TH05_INITIAL_STOCK,validTh05InitialSpares,validTh05InitialBombs} from '../../../common/contracts/th05-initial-stock.mjs';
@@ -60,7 +61,7 @@ import { isSpectatorFrameForRoom } from './spectator-frame.mjs';
 import { COOPERATIVE_SPECTATOR_MARKERS, SpectatorStageRelay } from './spectator-stages.mjs';
 import {isPc98SpectatorRoom,Pc98SpectatorRelay} from './pc98-spectator.mjs';
 import {SPECTATOR_REPLAY_LIMITS, SpectatorReplayTransfer} from './spectator-replay.mjs';
-import { th09PlayerStats, acceptTh09MatchStats, acceptTh03MatchStats, bindTh09Duel, reconcileTh09Duel } from './th09-room-stats.mjs';
+import { playerStats, acceptMatchStats, acceptTh03MatchStats, bindDuel, reconcileDuel } from './competition-room-stats.mjs';
 import { acceptTh19MatchStats } from './th19-room-stats.mjs';
 import {
   parseMeasuredNetplayTiming,
@@ -346,28 +347,30 @@ const accountChat=ticketKey ? createAccountChatSource({onRetract:event=>{
   }
 }}) : null;
 accountChat?.start();
-const th09OutboxPath = process.env.EAGLER_NETPLAY_TH09_OUTBOX;
-const th09Rounds = th09OutboxPath && accountChat ? createTh09RoundOutbox({
-  file: th09OutboxPath,
-  send: round => round.replay ? accountChat.recordTh09Replay(round) :
-    accountChat.recordTh09Round({...round, requestReplayUpload: !!round.characters && round.players.some(Boolean)}),
-  onStored({players, room: scope, duelId, roundId}, {players: summaries, settlement, replayUpload}) {
+const competitionOutboxPath = (process.env.EAGLER_NETPLAY_COMPETITION_OUTBOX||process.env.EAGLER_NETPLAY_TH09_OUTBOX);
+const competitionRounds = competitionOutboxPath && accountChat ? createCompetitionOutbox({
+  file: competitionOutboxPath,
+  send: round => round.replay ? accountChat.recordReplay(round) :
+    accountChat.recordRound({...round, requestReplayUpload: !!round.characters && round.players.some(Boolean)}),
+  onStored({game='th09',players, room: scope, duelId, roundId}, {players: summaries, settlement, replayUpload}) {
     if (!Array.isArray(summaries)) return;
     for (const room of rooms.values()) {
-      if (!room.id.startsWith('th09mp-')) continue;
+      if(competitionForProduct(room.id)!==game)continue;
       if (room.chatScope === scope) {
-        if (settlement) broadcastLobby(room, {type: 'th09-rating', room: room.id, settlement});
+        if (settlement) broadcastLobby(room, {type:game==='th09'?'th09-rating':'competition-rating', room:room.id,settlement:{...settlement,game}});
         if (replayUpload) {
+          const grant={...replayUpload,game};
           const [serial, start] = roundId.split(':');
           const run = room.runs.get(serial);
-          if (run?.th09Duel?.id === duelId) {
+          if (run?.competitionDuel?.id === duelId) {
             if (settlement) {
-              run.th09Settlements ??= new Map();
-              run.th09Settlements.set(roundId, settlement);
-              if (run.th09Settlements.size > 64) run.th09Settlements.delete(run.th09Settlements.keys().next().value);
+              run.competitionSettlements ??= new Map();
+              run.competitionSettlements.set(roundId, settlement);
+              if (run.competitionSettlements.size > 64) run.competitionSettlements.delete(run.competitionSettlements.keys().next().value);
             }
-            const message = JSON.stringify({type:'th09-replay-upload', start:Number(start), ...replayUpload, notify:true});
-            for (const socket of [...run.signalClients.values(), ...run.clients.values()])
+            const message = JSON.stringify({type:'th09-replay-upload', start:Number(start), ...grant, notify:true});
+            for(const [clientId,socket]of room.lobbyClients)if(run.lobbyClientIds.includes(clientId))sendLobby(socket,{type:'competition-replay-upload',serial:Number(serial),session:room.id+'/'+serial,start:Number(start),...grant});
+            if(game==='th09')for (const socket of [...run.signalClients.values(), ...run.clients.values()])
               if (socket.readyState === WebSocket.OPEN) sendBounded(socket, message);
           }
         }
@@ -378,10 +381,11 @@ const th09Rounds = th09OutboxPath && accountChat ? createTh09RoundOutbox({
         const side = account?.userId ? players.indexOf(account.userId) : -1;
         if (side < 0 || !account.profile) continue;
         const summary = summaries[side];
-        const previous = account.profile.th09;
+        const previous = account.profile.competitions?.[game]??(game==='th09'?account.profile.th09:undefined);
         if (summary?.games === previous?.games && summary?.wins === previous?.wins) continue;
-        if (summary) account.profile.th09 = summary;
-        else delete account.profile.th09;
+        account.profile.competitions??={};
+        if(summary)account.profile.competitions[game]=summary;else delete account.profile.competitions[game];
+        if(game==='th09'){if(summary)account.profile.th09=summary;else delete account.profile.th09;}
         changed = true;
       }
       if (changed) broadcastLobby(room);
@@ -393,23 +397,23 @@ const replayFileAdmission = {
   messagesPerSecond: 120,
   bytesPerSecond: 4 * 1024 * 1024,
 };
-function announceTh09Replay(room, run, message) {
-  const receipt = accountChat?.replayReceipt(message.receipt);
-  if (!receipt || receipt.duelId !== run.th09Duel?.id) return;
-  const settlement = run.th09Settlements?.get(receipt.roundId);
+function announceReplay(room, run, message) {
+  const receipt = accountChat?.replayReceipt(message.receipt,competitionForProduct(room.id));
+  if (!receipt || receipt.duelId !== run.competitionDuel?.id) return;
+  const settlement = run.competitionSettlements?.get(receipt.roundId);
   if (!settlement || settlement.replayUploadedAt) return;
   const completed = {...settlement, replayUploadedAt:receipt.uploadedAt};
-  run.th09Settlements.set(receipt.roundId, completed);
-  broadcastLobby(room, {type:'th09-rating',room:room.id,settlement:completed});
+  run.competitionSettlements.set(receipt.roundId, completed);
+  broadcastLobby(room, {type:competitionForProduct(room.id)==='th09'?'th09-rating':'competition-rating',room:room.id,settlement:{...completed,game:competitionForProduct(room.id)}});
 }
-function th09RoundRecorder(room, run) {
-  return th09Rounds && (round => {
-    const report = {...round, finishedAt: Date.now(), room: room.chatScope, rated: run.th09Rated !== false};
-    th09Rounds.enqueue(report);
+function roundRecorder(room, run) {
+  return competitionRounds && (round => {
+    const report = {...round,game:competitionForProduct(room.id), finishedAt: Date.now(), room: room.chatScope, rated: run.competitionRated !== false};
+    competitionRounds.enqueue(report);
   });
 }
 process.once('exit', () => {
-  th09Rounds?.close();
+  competitionRounds?.close();
   accountChat?.close();
 });
 const roomStatusServer = process.env.EAGLER_NETPLAY_STATUS_PORT
@@ -533,7 +537,7 @@ function newRoom(id, chatScope = 'room-' + randomUUID()) {
       disableCheatMovement: false,
       ...(id.startsWith('th05mp-') ? { initialSpares: TH05_INITIAL_STOCK.spares, initialBombs: TH05_INITIAL_STOCK.bombs } : {}),
       unrated: false,
-      ...(id.startsWith('th09mp-') ? {disableLocalChargePriority:false} : {}),
+      ...(id.startsWith('th09mp-') ? {disableLocalChargePriority:false,reworkPoFV:false} : {}),
       ...(id.startsWith("th15mp-")
         ? {
             chapterThreshold: defaultTh15ChapterThreshold(
@@ -541,6 +545,7 @@ function newRoom(id, chatScope = 'room-' + randomUUID()) {
             ),
           }
         : {}),
+      ...(id.startsWith('th128mp-')?{randomCirnoPalette:false,freezeMotivationMultiplier:1}:{}),
       challengeMode: false,
       challengeKeepBullets: false,
       prankMode: false,
@@ -631,12 +636,12 @@ function maybeDeleteRun(room, runId, run) {
   clearTimeout(run.rtcReplacement?.timer);
   clearTimeout(run.signalReconnectTimer);
   run.rtcReplacement?.nat4?.close();
-  if (run.th09Finals) {
+  if (run.competitionFinals) {
     // The lobby and gameplay sockets close independently. Keep only the
     // settlement evidence needed to complete a report already in flight.
-    const {th09Duel, th09Finals, lobbyClientIds, memberIds} = run;
+    const {competitionDuel, competitionFinals, lobbyClientIds, memberIds} = run;
     room.retiredTh09Reports = {serial: String(runId), expiresAt: Date.now() + 5000,
-      run: {ended: true, th09Duel, th09Finals, lobbyClientIds, memberIds}};
+      run: {ended: true, competitionDuel, competitionFinals, lobbyClientIds, memberIds}};
   }
   room.runs.delete(runId);
   if (String(room.lobby.startSerial) === String(runId)) resetLobbyAfterRun(room);
@@ -917,7 +922,7 @@ function removeClient(roomId, runId, player, socket) {
           peer.close(1001, `player ${player + 1} left the run`);
       };
       const playerSockets = [...run.clients.values(), ...run.signalClients.values()];
-      const reports = run.th09Finals;
+      const reports = run.competitionFinals;
       const latest = reports?.[player]?.last;
       // A report already on the wire from the other seat can finish this result.
       if (roomId.startsWith('th09mp-') && latest >= 0 &&
@@ -1118,7 +1123,7 @@ function acceptTh09PlayerReport(room, run, runId, player, message) {
   const clientId = run.lobbyClientIds?.[player];
   if (message.winner !== undefined && message.characters !== undefined &&
       run.memberIds?.has(clientId) && !run.releasedPlayers?.has(player) &&
-      acceptTh09MatchStats(room, run, clientId, {...message, serial:Number(runId)}, th09RoundRecorder(room, run)))
+      acceptMatchStats(room, run, clientId, {...message, serial:Number(runId)}, roundRecorder(room, run)))
     broadcastLobby(room);
 }
 
@@ -1327,8 +1332,8 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
         handleRestartVote(room, run.lobbyClientIds?.[player], player, {type: 'restart-request', serial: Number(runId)});
       return;
     }
-    if (roomId.startsWith('th09mp-') && message.type === 'th09-replay-saved') {
-      if (run.signalClients.get(player) === socket) announceTh09Replay(room, run, message);
+    if (competitionForProduct(roomId) && (message.type === 'th09-replay-saved'||message.type==='competition-replay-saved')) {
+      if (run.signalClients.get(player) === socket) announceReplay(room, run, message);
       return;
     }
     if (message.type === 'spectator-stop') {
@@ -1517,7 +1522,7 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
         ...(grant ? {swarmGrant:grant} : {}),
         ...(observeStun ? {nat4Observers} : {}),
         ...(run.rtcReplacementClients.size === 2 ? {rtcReplace:true} : {}),
-        ...(roomId.startsWith('th09mp-') && run.memberIds ? {th09MatchReport:true, th09ReplayUpload:!!th09Rounds} : {}),
+        ...(roomId.startsWith('th09mp-') && run.memberIds ? {th09MatchReport:true, th09ReplayUpload:!!competitionRounds} : {}),
       });
     }
     for (const target of announced) sendSignal(target, {type:'peer-join', player});
@@ -1611,12 +1616,10 @@ function startLobbyRun(room, activeSeats, runtimeGeneration, restartFrom) {
       roomDirectory.memberIdFor(roomId, id),
     ]),
   );
-  if (roomId.startsWith('th09mp-')) {
-    run.th09Rated = !room.lobby.unrated;
+  if (competitionForProduct(roomId)) {
+    run.competitionRated = !room.lobby.unrated;
     const players = run.lobbyClientIds.map((id) => room.lobbyClients.get(id)?.accountIdentity?.userId ?? null);
-    bindTh09Duel(room, run, players);
-  } else if (roomId.startsWith('th075mp-')) {
-    bindTh09Duel(room, run);
+    bindDuel(room, run, players);
   }
   clearSpectatorHistory(run);
   startSpectatorGrace(roomId, room, String(room.lobby.startSerial), run);
@@ -1731,12 +1734,13 @@ function lobbySnapshot(room) {
     ...(room.id.startsWith('th05mp-')?{initialSpares:room.lobby.initialSpares,initialBombs:room.lobby.initialBombs}:{}),
     ...(room.id.startsWith('th03mp-') ? {disableFocus:room.lobby.disableFocus,showHitboxes:room.lobby.showHitboxes===true} : {}),
     ...(room.id.startsWith('th09mp-') ? {unrated: room.lobby.unrated} : {}),
-    ...(room.id.startsWith('th09mp-') ? {disableLocalChargePriority:room.lobby.disableLocalChargePriority} : {}),
+    ...(room.id.startsWith('th09mp-') ? {disableLocalChargePriority:room.lobby.disableLocalChargePriority,reworkPoFV:room.lobby.reworkPoFV} : {}),
     ...(room.id.startsWith('th02mp-') ? {disableFocus:room.lobby.disableFocus} : {}),
     ...(room.id.startsWith('th01mp-') ? {ballCount:room.lobby.ballCount} : {}),
     ...(pc98StockRoom(room.id)?{initialSpares:room.lobby.initialSpares,initialBombs:room.lobby.initialBombs}:{}),
     ...(room.id.startsWith('th19mp-')?{th19Rules:[...room.lobby.th19Rules]}:{}),
     ...(room.th15 ? { chapterThreshold: room.lobby.chapterThreshold } : {}),
+    ...(typeof room.lobby.randomCirnoPalette==='boolean'?{randomCirnoPalette:room.lobby.randomCirnoPalette,freezeMotivationMultiplier:room.lobby.freezeMotivationMultiplier}:{}),
     challengeMode: room.lobby.challengeMode,
     ...(room.multiplayer?.challengeKeepBullets ? {challengeKeepBullets: room.lobby.challengeKeepBullets} : {}),
     prankMode: room.lobby.prankMode,
@@ -1783,7 +1787,7 @@ function lobbySnapshot(room) {
             name: seat.name || '',
             profile: publicRoomProfile(room, seat.clientId),
             ...(/^th(?:03|075|09|19)mp-/.test(room.id)
-              ? { stats: th09PlayerStats(room, seat.clientId) }
+              ? { stats: playerStats(room, seat.clientId) }
               : {}),
             loadout: seat.loadout,
             controlMode: publicControlMode(seat),
@@ -1812,7 +1816,7 @@ function sendRoomMessage(room, message) {
 }
 
 function broadcastLobby(room, payload = null) {
-  reconcileTh09Duel(room);
+  reconcileDuel(room);
   lobbyBroadcaster.publish(room, payload);
 }
 
@@ -2025,6 +2029,7 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
     room.lobby.disableCheatMovement = initialPolicy?.disableCheatMovement === true;
     room.lobby.unrated = room.id.startsWith('th09mp-') && initialPolicy?.unrated === true;
     if(room.id.startsWith('th09mp-'))room.lobby.disableLocalChargePriority=initialPolicy?.disableLocalChargePriority===true;
+    if(room.id.startsWith('th09mp-'))room.lobby.reworkPoFV=initialPolicy?.reworkPoFV===true;
     if(room.id.startsWith('th03mp-')){room.lobby.disableFocus=initialPolicy?.disableFocus!==false;room.lobby.showHitboxes=initialPolicy?.showHitboxes===true;}
     if(room.id.startsWith('th02mp-'))room.lobby.disableFocus=initialPolicy?.disableFocus===true;
     if(room.id.startsWith('th01mp-') && [1,2,3,4,6,8,9].includes(initialPolicy?.ballCount))room.lobby.ballCount=initialPolicy.ballCount;
@@ -2516,8 +2521,10 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       }
       return;
     }
-    if (message.type === 'th09-match') {
-      if (room.id.startsWith('th03mp-')) {if (room.lobby.phase === 'running' && acceptTh03MatchStats(room, room.runs.get(String(message.serial)), clientId, message)) broadcastLobby(room);return;}
+    if(message.type==='competition-replay-saved'){const run=room.runs.get(String(room.lobby.startSerial));if(run&&run.lobbyClientIds.includes(clientId)&&message.game===competitionForProduct(room.id))announceReplay(room,run,message);return;}
+    if (message.type === 'th09-match'||message.type==='competition-match') {
+      if(message.game!==undefined&&message.game!==competitionForProduct(room.id))return;
+      if (room.id.startsWith('th03mp-')&&!room.runs.get(String(message.serial))?.competitionDuel) {if (room.lobby.phase === 'running' && acceptTh03MatchStats(room, room.runs.get(String(message.serial)), clientId, message)) broadcastLobby(room);return;}
       if (room.id.startsWith('th19mp-')) {
         if (acceptTh19MatchStats(room, clientId, message)) broadcastLobby(room);
         return;
@@ -2527,9 +2534,9 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       const run = room.runs.get(serial) ??
         (retired?.serial === serial && retired.expiresAt > Date.now() ? retired.run : undefined);
       if (
-        (room.lobby.phase === 'running' || run?.th09Duel) &&
+        (room.lobby.phase === 'running' || run?.competitionDuel) &&
         (!accountChat || run?.memberIds?.get(clientId) === memberId) &&
-        acceptTh09MatchStats(room, run, clientId, message, room.id.startsWith('th09mp-') ? th09RoundRecorder(room, run) : undefined)
+        acceptMatchStats(room, run, clientId, message, competitionForProduct(room.id) ? roundRecorder(room, run) : undefined)
       )
         broadcastLobby(room);
       return;
@@ -2744,6 +2751,10 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
         typeof message.disableCheatMovement === 'boolean'
           ? message.disableCheatMovement
           : room.lobby.disableCheatMovement;
+      if(message.reworkPoFV !== undefined && (!room.id.startsWith('th09mp-') || typeof message.reworkPoFV !== 'boolean')){
+        sendLobby(socket,{type:'error',error:'invalid ReworkPoFV setting'});return;
+      }
+      const reworkPoFV=message.reworkPoFV ?? room.lobby.reworkPoFV;
       if(message.disableLocalChargePriority !== undefined &&
          (!room.id.startsWith('th09mp-') || typeof message.disableLocalChargePriority !== 'boolean')){
         sendLobby(socket,{type:'error',error:'invalid local charge priority setting'});return;
@@ -2758,6 +2769,14 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       if(pc98StockRoom(room.id)&&(!validPc98InitialSpares(message.initialSpares??room.lobby.initialSpares)||!validPc98InitialBombs(message.initialBombs??room.lobby.initialBombs))){sendLobby(socket,{type:'error',error:'invalid initial stock'});return;}
       if (message.unrated !== undefined && (!room.id.startsWith('th09mp-') || typeof message.unrated !== 'boolean')) {sendLobby(socket,{type:'error',error:'invalid rating setting'});return;}
       const unrated = message.unrated ?? room.lobby.unrated;
+      if(message.randomCirnoPalette!==undefined&&(typeof room.lobby.randomCirnoPalette!=='boolean'||typeof message.randomCirnoPalette!=='boolean')){
+        sendLobby(socket,{type:'error',error:'invalid Cirno palette setting'});return;
+      }
+      if(message.freezeMotivationMultiplier!==undefined&&(room.lobby.freezeMotivationMultiplier===undefined||![2.5,2,1,0.75,0.5].includes(message.freezeMotivationMultiplier))){
+        sendLobby(socket,{type:'error',error:'invalid TH128 freeze motivation multiplier'});return;
+      }
+      const randomCirnoPalette=message.randomCirnoPalette??room.lobby.randomCirnoPalette;
+      const freezeMotivationMultiplier=message.freezeMotivationMultiplier??room.lobby.freezeMotivationMultiplier;
       const modesSupported = room.multiplayer?.gameplay === 'cooperative' && room.multiplayer.challengeMode !== false;
       const challengeMode =
         modesSupported &&
@@ -2779,10 +2798,13 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
         room.lobby.difficulty !== difficulty ||
         room.lobby.disableCheatMovement !== disableCheatMovement ||
         room.lobby.unrated !== unrated ||
+        room.lobby.reworkPoFV !== reworkPoFV ||
         room.lobby.disableLocalChargePriority !== disableLocalChargePriority ||
         room.lobby.disableFocus !== disableFocus ||
         room.lobby.showHitboxes !== showHitboxes ||
         room.lobby.ballCount !== ballCount ||
+        room.lobby.randomCirnoPalette !== randomCirnoPalette ||
+        room.lobby.freezeMotivationMultiplier !== freezeMotivationMultiplier ||
         room.lobby.challengeMode !== challengeMode ||
         room.lobby.challengeKeepBullets !== challengeKeepBullets ||
         room.lobby.prankMode !== prankMode ||
@@ -2795,9 +2817,12 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
         if(room.id.startsWith('th03mp-')){room.lobby.disableFocus=disableFocus;room.lobby.showHitboxes=showHitboxes;}
         room.lobby.unrated = unrated;
         if(room.id.startsWith('th09mp-'))room.lobby.disableLocalChargePriority=disableLocalChargePriority;
+        if(room.id.startsWith('th09mp-'))room.lobby.reworkPoFV=reworkPoFV;
         if(room.id.startsWith('th02mp-'))room.lobby.disableFocus=disableFocus;
         if(room.id.startsWith('th01mp-'))room.lobby.ballCount=ballCount;
         if(pc98StockRoom(room.id)){room.lobby.initialSpares=initialSpares;room.lobby.initialBombs=initialBombs;}
+        if(randomCirnoPalette!==undefined)room.lobby.randomCirnoPalette=randomCirnoPalette;
+        if(freezeMotivationMultiplier!==undefined)room.lobby.freezeMotivationMultiplier=freezeMotivationMultiplier;
         room.lobby.challengeMode = challengeMode;
         room.lobby.challengeKeepBullets = challengeKeepBullets;
         room.lobby.prankMode = prankMode;
@@ -3179,6 +3204,7 @@ server.on('connection', (socket, request) => {
       disableCheatMovement: url.searchParams.get('disableCheatMovement') === '1',
       unrated: url.searchParams.get('unrated') === '1',
       disableLocalChargePriority: url.searchParams.get('disableLocalChargePriority') === '1',
+      reworkPoFV: url.searchParams.get('reworkPoFV') === '1',
       disableFocus: url.searchParams.has('disableFocus') ? url.searchParams.get('disableFocus') === '1' : undefined,
       showHitboxes: url.searchParams.get('showHitboxes') === '1',
       ballCount: url.searchParams.has('ballCount') ? Number(url.searchParams.get('ballCount')) : undefined,
@@ -3349,8 +3375,8 @@ server.on('connection', (socket, request) => {
         if (run.clients.get(player) === socket) acceptTh09PlayerReport(room, run, runId, player, message);
         return;
       }
-      if (roomId.startsWith('th09mp-') && message?.type === 'th09-replay-saved') {
-        if (run.clients.get(player) === socket) announceTh09Replay(room, run, message);
+      if (competitionForProduct(roomId) && (message?.type === 'th09-replay-saved'||message?.type==='competition-replay-saved')) {
+        if (run.clients.get(player) === socket) announceReplay(room, run, message);
         return;
       }
       if (player === 0 && run.clients.get(player) === socket && message?.type === 'spectator-session' &&

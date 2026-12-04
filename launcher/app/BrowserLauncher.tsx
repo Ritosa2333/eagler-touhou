@@ -11,7 +11,7 @@ import {multiplayerGuidePath} from '../lib/multiplayer-guide.mjs';
 import {buildMultiplayerDiagnosticRelayUrl} from '../src/launcher/multiplayer-relay-url.mts';
 import {generateMultiplayerRoomCode} from '../src/launcher/multiplayer-identity.mts';
 import {readReactAppShellDeployment} from './services/app-shell-deployment';
-import {hasBundledGameData} from './services/metadata';
+import {hasBundledGameData, installedGamePlayable} from './services/metadata';
 import {siteOriginMigrationAvailable} from '../src/contracts/site-manifest.mts';
 import {LauncherApplication, type LauncherHost} from './LauncherApplication';
 import {createBrowserSession, type BrowserSession, type BrowserSessionSnapshot} from './session/browser-session';
@@ -25,7 +25,6 @@ import {NetworkDiagnosticsDialog, type NetworkDiagnosticsHandle} from './compone
 import {DirectoryRoomDialog} from './components/directory/DirectoryRoomDialog';
 import {FirstUseNotice, DonationDialog, AppleRefreshDialog,
   type FirstUseNoticeHandle} from './components/notices';
-import {GameDataImportWindows} from './components/player/GameDataImportWindows';
 import {LoadingActivity, LoadingCover} from './ui/loading-activity';
 import {GameInstallPage, GameInstallShortcut, GameInstallSidebarProgress} from './components/launcher/GameInstallProgress';
 import {RequestedGameInstallDialog} from './components/launcher/GameInstallDialog';
@@ -94,19 +93,20 @@ function BrowserWorkspace({session}: {session: BrowserSession}) {
   const [librarySearchTarget, setLibrarySearchTarget] = useState<HTMLDivElement | null>(null);
   const assetUrl = useMemo(() => (path: string) => new URL(path, session.baseUrl).href, [session]);
   const products = useMemo(() => createLibraryProducts(metadataProducts, assetUrl, id => `?game=${id}`), [metadataProducts, assetUrl]);
-  const catalogProducts = useMemo(() => createLibraryProducts(PRODUCT_IDS, assetUrl, id => `?game=${id}`), [assetUrl]);
+  const catalogProducts = useMemo(() => createLibraryProducts(PRODUCT_IDS,
+    assetUrl, id => `?game=${id}`), [assetUrl]);
   const masthead = <Header session={session} firstUse={firstUse} donationAvailable={donationAvailable}
     librarySearchRef={setLibrarySearchTarget}/>;
   const host: LauncherHost = {
     desktopLibraryDetails: true,
     librarySearchTarget,
-    installsPage: <GameInstallPage downloads={session.downloads} assetUrl={assetUrl}>
+    installsPage: <GameInstallPage downloads={session.downloads} assetUrl={assetUrl} onImport={session.requestInstallation}>
       <SessionBeautyPacks session={session} products={products}/>
     </GameInstallPage>,
     installProgress: <GameInstallSidebarProgress downloads={session.downloads}/>,
     locale: state.locale, lessMotion, products, catalogProducts, productAvailable: session.productAvailable, onProductSelected: session.reportProductSelection, onRouteSelection: session.selectRouteProduct, settings: session.settings, preferences: session.preferences, touchLayout: session.touchLayout,
     settingsContext: session.settingsContext, settingsActions: session.settingsActions, decisions: session.decisions, readLocalSaves:session.readLocalSaves, cloudSync:session.cloudSync,
-    watchTh09Replay: session.accessTh09MatchReplay,
+    watchMatchReplay: session.accessMatchReplay,
     bootTouchPreview: state.bootTouchPreview !== null, bootTouchPreviewImage: state.bootTouchPreviewImage,
     nativeTouch: session.nativeTouch, touchFireEnabled: state.touchFireEnabled, assetUrl, lobbyHref: assetUrl('lobby.html'), masthead,
     launcherPreferences: {
@@ -132,7 +132,7 @@ function BrowserWorkspace({session}: {session: BrowserSession}) {
     // The real directory renderer derives these slots from the live service;
     // this structural value is never rendered by BrowserWorkspace.
     lobby: {masthead, guideHref: null, onNetwork: null, roomTools: null, roomList: null, hasRooms: false, loading: true, emptyState: null, roomCount: ''},
-    renderLobby: props => <Directory session={session} {...props} network={network} networkRunning={networkRunning}/>,
+    renderLobby: props => <Directory session={session} {...props} active={!replayWorkspace && props.interactive !== false} network={network} networkRunning={networkRunning}/>,
     overlays: <SessionOverlays session={session} firstUse={firstUse} assetUrl={assetUrl} onDonationUnavailable={() => setDonationAvailable(false)} network={network} onNetworkRunning={setNetworkRunning}/>,
   };
   return <><RecentLaunchRecorder session={session} replayWorkspace={replayWorkspace}/><LauncherApplication host={host}/></>;
@@ -147,7 +147,6 @@ function RecentLaunchRecorder({session, replayWorkspace}: {session: BrowserSessi
   return null;
 }
 const emptySubscribe = () => () => {};
-const noDiagnostics = () => null;
 const diagnosticsDisabled = () => false;
 
 /** History stays active before the large replay view is requested or ready. */
@@ -210,7 +209,11 @@ function Header({session, firstUse, donationAvailable, librarySearchRef}: {
   const prefs = useSyncExternalStore(session.preferences.subscribe, session.preferences.getSnapshot, session.preferences.getSnapshot);
   const metadata = useSyncExternalStore(session.metadata.subscribe, session.metadata.getSnapshot, session.metadata.getSnapshot);
   const diagnostics = session.getDiagnostics();
-  const diagnosticState = useSyncExternalStore(diagnostics?.subscribe ?? emptySubscribe, diagnostics?.getSnapshot ?? noDiagnostics, noDiagnostics);
+  const diagnosticsEnabled = useSyncExternalStore(
+    diagnostics?.subscribe ?? emptySubscribe,
+    () => diagnostics?.getSnapshot().enabled ?? false,
+    diagnosticsDisabled,
+  );
   const updatedAge = useSyncExternalStore(session.appShell.brandAge.subscribe, session.appShell.brandAge.getSnapshot, session.appShell.brandAge.getSnapshot);
   const [menuOpen, setMenuOpen] = useState(false), url = (path: string) => new URL(path, session.baseUrl).href;
   return <LauncherMasthead updatedAge={updatedAge} variant={navigation.context} assetUrl={url} launcherHref={url(localeHome(locale))}
@@ -219,7 +222,7 @@ function Header({session, firstUse, donationAvailable, librarySearchRef}: {
     onReplay={() => {const product = navigation.context === 'lobby' ? session.directory.getSnapshot().selectedProduct || session.directory.getSnapshot().products[0] || 'th06mp' : navigation.productId ?? session.settings.getSnapshot()?.context.productId ?? session.metadata.getSnapshot().products[0]; if (product) void session.openReplayViewer(product).catch(session.reportError);}}
     faqHref={withUiLanguage(url('faq.html'),locale)} aboutHref={withUiLanguage(url('about.html'),locale)} migrationPolicyKnown={metadata.siteManifest !== null} migrationHref={metadata.siteManifest && siteOriginMigrationAvailable(metadata.siteManifest, window.location.protocol) ? url('migrate.html') : undefined}
     menuOpen={menuOpen} onMenuOpenChange={setMenuOpen} lessMotion={prefs.lessMotion} onToggleMotion={session.preferences.toggleMotion}
-    diagnosticsEnabled={diagnosticState?.enabled ?? false} onToggleDiagnostics={() => diagnostics?.toggle()}
+    diagnosticsEnabled={diagnosticsEnabled} onToggleDiagnostics={() => diagnostics?.toggle()}
     donationAvailable={donationAvailable} onDonation={() => navigation.openInfoDialog('donationDialog')} onFirstUse={() => {void firstUse.current?.showManual();}}
     languageControl={<LanguageControl session={session} id="uiLanguageSelect"/>}/>;
 }
@@ -240,7 +243,7 @@ function ServerStatusNote({session}: {session: BrowserSession}) {
   }, [session, status.kind, status.text]);
   return <div className="visually-hidden" id="serverStatusNote" role={status.kind === 'offline' ? undefined : 'status'} data-kind={status.kind || undefined}>{status.text}</div>;
 }
-function Directory({session, network, ...props}: LobbySurfaceProps & {session: BrowserSession; network: React.RefObject<NetworkDiagnosticsHandle | null>}) {
+function Directory({session, network, active, ...props}: LobbySurfaceProps & {session: BrowserSession; active: boolean; network: React.RefObject<NetworkDiagnosticsHandle | null>}) {
   const navigation = useSurfaceNavigation();
   const {locale} = useLocale();
   const location = useLocation();
@@ -261,19 +264,20 @@ function Directory({session, network, ...props}: LobbySurfaceProps & {session: B
   }, [location.search, directory.initialized, directory.products]);
   const viewingProduct = productFilters.length ? '' : routeViewingProduct;
   useEffect(() => {
-    let active = true;
-    queueMicrotask(() => {if (active) session.directory.resumeView();});
+    if (!active) return;
+    let attached = true;
+    queueMicrotask(() => {if (attached) session.directory.resumeView();});
     const pageHide = () => session.directory.pageHide(), pageShow = (event: PageTransitionEvent) => session.directory.pageShow(event.persisted);
     const visible = () => session.directory.visibilityChanged(!document.hidden);
     window.addEventListener('pagehide', pageHide); window.addEventListener('pageshow', pageShow);
     window.addEventListener('online', session.directory.online); window.addEventListener('offline', session.directory.offline); document.addEventListener('visibilitychange', visible);
     const connection = (navigator as Navigator & {connection?: EventTarget}).connection;
     connection?.addEventListener('change', session.directory.networkChanged);
-    return () => {active = false; session.directory.pageHide(); window.removeEventListener('pagehide', pageHide); window.removeEventListener('pageshow', pageShow);
+    return () => {attached = false; session.directory.pageHide(); window.removeEventListener('pagehide', pageHide); window.removeEventListener('pageshow', pageShow);
       window.removeEventListener('online', session.directory.online); window.removeEventListener('offline', session.directory.offline); document.removeEventListener('visibilitychange', visible); connection?.removeEventListener('change', session.directory.networkChanged);};
-  }, [session]);
+  }, [session, active]);
   useEffect(() => {session.directory.selectProduct(productFilters.length === 1 ? productFilters[0] : viewingProduct);}, [session, productFilters, viewingProduct]);
-  return <LobbyDirectoryView {...props} initialRows={document.documentElement.hasAttribute('data-lobby-boot')} service={session.directory} products={products}
+  return <LobbyDirectoryView {...props} interactive={active} initialRows={document.documentElement.hasAttribute('data-lobby-boot')} service={session.directory} products={products}
     viewingProduct={viewingProduct} onSelect={id => {
       const next = new URL(window.location.href); next.searchParams.delete('games');
       next.searchParams.delete('game'); if (id) next.searchParams.set('game', id);
@@ -318,7 +322,7 @@ function SessionLaunchActions({session}: {session: BrowserSession}) {
   if (!job || settings.multiplayer || navigation.context === 'lobby') return null;
   const installed = metadata.installed.get(settings.gameId);
   const ready = preview ? task.simulated : settings.gameVersion === 'beauty' ? metadata.beautyInstalled.has(settings.gameId)
-    : (!!installed && descriptorGameVersion(installed.descriptor) === 'original') || hasBundledGameData(metadata, settings.gameId);
+    : (!!installed && descriptorGameVersion(installed.descriptor) === 'original' && installedGamePlayable(installed, metadata.siteManifest)) || hasBundledGameData(metadata, settings.gameId);
   const labels = {
     active: t('downloadTasks.downloading'), queued: t('downloadTasks.queued'),
     start: t('action.start'), install: t('downloadTasks.acquire'),
@@ -381,7 +385,7 @@ function SessionOverlays({session, firstUse, assetUrl, onDonationUnavailable, ne
   useLayoutEffect(() => session.settleRoomReturnPresentation(navigation.surface, navigation.productId), [session, navigation.surface, navigation.productId]);
   useLayoutEffect(() => {if (navigation.directoryFormMode) session.directory.restoreFormMode(navigation.directoryFormMode);}, [session, navigation.directoryFormMode]);
   return <><input id="fileInput" type="file" hidden/>{!playerOpen && <GameInstallShortcut downloads={session.downloads} assetUrl={assetUrl} onImport={job => session.requestInstallation(job)}/>}<FullscreenTransient><ServerStatusNote session={session}/><Feedback model={session.feedback}/><StartupError model={session.startupError}/>
-    <GameDataImportWindows model={session.gameData} assetUrl={assetUrl} getRuntimeReady={() => session.getRuntime()?.getSnapshot().ready === true}/></FullscreenTransient>
+    </FullscreenTransient>
     {navigation.infoDialogOpen('gameDataImportDialog') && session.settings.getSnapshot() && <LocalResourceManager session={session}
       job={{game:session.settings.getSnapshot()!.gameId,version:session.settings.getSnapshot()!.gameVersion}}
       onClose={()=>navigation.closeInfoDialog('gameDataImportDialog')}/>}

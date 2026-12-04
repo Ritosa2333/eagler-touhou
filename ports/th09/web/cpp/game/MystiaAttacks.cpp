@@ -61,7 +61,7 @@ bool update_bird(AttackActor& a,CharacterAttackServices& s,BirdFire fire){
             if(fire==BirdFire::paired){b.sprite=0;b.pattern=3;b.angle=float(add_angle(pi,-t.volley_angle));s.emit_bullets(a.destination_side,false,b);}
             if(alternate)t.alternate_sprite=1-t.alternate_sprite;
         }
-        if(s.probe_cancellation(a.destination_side,a.position,{24,24,0})==2){t.phase=2;a.time.reset();a.animations[0].pendingInterrupt=1;a.angle=t.flight_angle;return false;}
+        if(s.probe_cancellation(a.destination_side,a.position,{24,24,0})==(s.rework_pofv?1:2)){t.phase=2;a.time.reset();a.animations[0].pendingInterrupt=1;a.angle=t.flight_angle;return false;}
         t.velocity=polar(t.flight_angle,1.5f);if(fire==BirdFire::normal)t.flight_angle=float(add_angle(t.flight_angle,t.angular_velocity));
         a.position={t.velocity.x+a.position.x,t.velocity.y+a.position.y,t.velocity.z+a.position.z};
         if(a.position.y>=480||a.position.y<=-32||a.position.x>=176||a.position.x<=-176)return true;

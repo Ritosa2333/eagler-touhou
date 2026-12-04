@@ -6,9 +6,11 @@
 
 Host 读取 `runtime-release/`、所选作品的 `games/<game-id>/`、可选 `shared/unifont.otf` 和 `shared/japanese-font.otf`，以及可选 `eagler-touhou.config.json`。用 `npm run host:doctor -- --games=th10` 检查所选作品和输入，组装时使用相同的作品名单。省略 `--games` 时检查[产品目录](../../common/contracts/product-catalog.mjs)中的默认作品。
 
+原作文件的版本与摘要要求见各作[资源制备指南](../../ports/README.md)，例如 [th05 原版 DAT 校验](../../ports/th05/docs/DEVELOPMENT.md#游戏资源与-pr-音频)。Host 输入检查与原始介质识别各有范围，磁盘合辑或预制 DATA 不能仅凭文件名互换。
+
 如果 `shared/` 没有字体，Host 在工作区 `dependencies/unifont-15.1.05/unifont-15.1.05.otf` 和仓库 `common/fonts/msgothic.ttc` 查找。组装站点需要两种字体。
 
-th05 使用已有的普通版与多人 Runtime Release，以及 `games/th05/assets-eagler/` 中的完整预制内容。该目录须包含 `th05.data`、全部声明的 `music/` 文件和 `artwork/th05-card.webp`。当前前端接入不包含 th05 的原生编译器与原始音源制作链；更新界面时沿用已发布的 Runtime 和内容。
+th05 使用普通版与多人 Runtime Release，以及 `games/th05/assets-eagler/` 中的完整预制内容。该目录须包含 `th05.data`、全部声明的 `music/` 文件和 `artwork/th05-card.webp`。重新构建和制备资源按 [th05 开发指南](../../ports/th05/docs/DEVELOPMENT.md)执行；只更新界面时沿用已发布的 Runtime 和内容。
 
 花映塚个人主页和排行榜共用 `private-assets/th09-portraits/` 中的 `0.webp` 至 `15.webp`。把获准公开使用的立绘放在这里，Host 会将其发布到 `assets/th09-portraits/`，由页面按需加载。
 
@@ -48,6 +50,8 @@ th05 使用已有的普通版与多人 Runtime Release，以及 `games/th05/asse
 
 镜像同步应保留该开关语义。转换为 `hosted` 时，两份站点清单都须声明 `vanillaFont` 与 `unicodeFont`，并通过项目的 Site Manifest 校验器。`resourceMode: import` 会同时禁止字体、语言包等资源下载，适用于完全导入站点。不同公开入口的限制范围在发布验收中分别记录。
 
+`games.<作品>.gameDataImportOnly` 可覆盖共享设置，`false` 允许该作下载原版数据与音乐，省略时继承共享值。完全导入的 `resourceMode: import` 优先于逐作设置。设置允许下载时，资源发布端也须保留相应文件并完成 CORS、Range 与内容校验。
+
 安装窗口按作品声明列出必选资源和可选音乐、语言包。取消 OGG 音乐按该作原有的无 OGG 策略处理，取消语言包使用日文。导入支持完整游戏包、已支持作品的原版 DAT、共享字体和标准静态语言包 ZIP；已有曲目声明时也可补入对应 OGG 文件。`import` 模式不发起这些资源的下载。特殊作品的原版 DAT 支持范围沿用各作导入器。
 
 `bun --bun run host:build` 生成 Hosted 站点 `dist/site/`。`npm run package:external-site` 从其构建配套 External 站点。`bun --bun run import` 生成 `dist/import-site/`，并把各作 Package ZIP 放入 `dist/import/`。输入变化后重新构建对应输出目录。
@@ -59,6 +63,8 @@ External 部署使用同一 Hosted 版本构建的站点配对。重定向、COR
 ## 静态托管
 
 将文件发布到站点配置的挂载路径。Launcher 和 Runtime HTML 响应须带 `Cross-Origin-Opener-Policy: same-origin` 与 `Cross-Origin-Embedder-Policy: require-corp`。确认代理和 CDN 也返回这些头。使用正确的 JavaScript、WebAssembly 和 Web App Manifest MIME 类型，保留查询参数，缺失文件返回 404。Launcher HTML、可变 JSON 清单和 App Shell worker 需要重新验证，带内容哈希的 Runtime 与 Package 可以使用 immutable 缓存。
+
+核对可变清单缓存时，对同一内容分别记录冷请求和暖请求的条件头、上游状态、传输字节及正文摘要。Service Worker 返回给页面的 200 可能复用了上游 304 的缓存正文，页面显示的传输量也不包含所有上游链路。浏览器到 Worker、Worker 到服务器分别取证，不能只凭页面状态码判断是否重新下载全文。
 
 单独替换 Launcher 时，先用目标站点的清单检查新前端是否仍支持已发布的作品：
 

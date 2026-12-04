@@ -61,12 +61,12 @@ import { Skeleton } from '../ui/skeleton';
 import '../components/player/replay-workspace.css';
 import '../ui/review.css';
 import { sitePageTitle } from '../navigation/document-locale';
-import ratingStyles from '../ui/th09-ratings-preview.css?url';
+import ratingStyles from '../ui/ratings-page.css?url';
 
 export function meta() {return [{title:sitePageTitle('UI 手册')}];}
 export const links = () => import.meta.env.DEV ? [{rel:'stylesheet', href:ratingStyles}] : [];
 
-const Th09RatingsPreview = import.meta.env.DEV ? lazy(() => import('../ui/th09-ratings-preview')) : null;
+const RatingsPreview = import.meta.env.DEV ? lazy(() => import('../ui/ratings-page')) : null;
 const LoadingActivityPreview = import.meta.env.DEV ? lazy(() => import('../ui/loading-activity-preview')) : null;
 
 export default function UiReview() {
@@ -80,8 +80,8 @@ export default function UiReview() {
         ? <BeautyPackPreview/>
         : import.meta.env.DEV && preview === 'room-chat'
         ? <div className="ui-review"><main className="catalog-main"><RoomExample chatDemo announce={() => {}}/></main></div>
-        : Th09RatingsPreview && preview === 'th09-ratings'
-        ? <Suspense fallback={null}><Th09RatingsPreview /></Suspense>
+        : RatingsPreview && preview === 'th09-ratings'
+        ? <Suspense fallback={null}><RatingsPreview /></Suspense>
         : <Catalog />}
     </LocaleProvider>
   );
@@ -152,7 +152,7 @@ function Catalog() {
                 查看使用边界
                 <ArrowUpRight aria-hidden="true" />
               </a>
-              {Th09RatingsPreview && <a href="?preview=th09-ratings">
+              {RatingsPreview && <a href="?preview=th09-ratings">
                 th09mp 评分原型
                 <ArrowUpRight aria-hidden="true" />
               </a>}

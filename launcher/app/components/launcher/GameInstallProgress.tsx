@@ -5,7 +5,7 @@ import {localeHome} from '../../../src/launcher/i18n.mts';
 import {useLocale} from '../../i18n';
 import {gameDownloadProgress, type GameDownload, type GameDownloads} from '../../models/game-downloads';
 import {errorText} from '../../services/error-text';
-import {transferClock} from '../../models/transfer';
+import {isSlowDownload, transferClock} from '../../models/transfer';
 import {shallowEqual, useStoreSelector} from '../../shared/react-store';
 import {Button} from '../../ui/button';
 import {LoadingActivity} from '../../ui/loading-activity';
@@ -17,6 +17,7 @@ import {launcherSectionHref, useLauncherSection} from './launcher-sections';
 import './game-install-progress.css';
 
 type InstallProps = {downloads: GameDownloads; assetUrl(path: string): string};
+type ImportAction = {onImport(job: GameDownload): void};
 
 function formatBytes(bytes: number, numbers: Intl.NumberFormat) {
   const mib = bytes >= 1048576;
@@ -36,7 +37,7 @@ export function GameInstallSidebarProgress({downloads}: Pick<InstallProps, 'down
   return percent === null ? null : <span className="book-sidebar-footer-progress">{percent}%</span>;
 }
 
-export function GameInstallShortcut({downloads, assetUrl, onImport}: InstallProps & {onImport(job: GameDownload): void}) {
+export function GameInstallShortcut({downloads, assetUrl, onImport}: InstallProps & ImportAction) {
   const section = useLauncherSection(), {locale, t} = useLocale();
   const {active, failure, pending, percent, speed} = useStoreSelector(downloads, shortcutState, shallowEqual);
   const numbers = useMemo(() => new Intl.NumberFormat(locale, {maximumFractionDigits: 1}), [locale]);
@@ -44,10 +45,11 @@ export function GameInstallShortcut({downloads, assetUrl, onImport}: InstallProp
   if (!job || section === 'installs') return null;
   const progress = !active ? t('downloadTasks.failed') : percent === null ? t('transfer.preparingShort') : `${percent}%`;
   const rate = !active ? t('downloadTasks.title') : speed === null ? '—' : `${formatBytes(speed, numbers)}/s`;
-  const slow = active && speed !== null && speed < 500 * 1024;
+  const slow = active && isSlowDownload(speed);
+  const importJob = slow ? active : !active ? failure : null;
   return <div className="game-install-dock">
-    {slow && <p className="game-install-slow" role="status">{t('downloadTasks.slow')}{' '}
-      <Button variant="link" className="inline h-auto p-0 align-baseline text-[13px] font-normal leading-[inherit] underline underline-offset-[3px]" onClick={() => onImport(active)}>{t('downloadTasks.importGame')}</Button>
+    {importJob && <p className="game-install-slow" role="status">{t('downloadTasks.slow')}{' '}
+      <Button variant="link" className="inline h-auto p-0 align-baseline text-[13px] font-normal leading-[inherit] underline underline-offset-[3px]" onClick={() => onImport(importJob)}>{t('downloadTasks.importGame')}</Button>
     </p>}
     <Button asChild className="game-install-shortcut h-auto rounded-full bg-transparent p-0 text-foreground hover:bg-transparent" variant="ghost" size="lg">
     <AppLink href={launcherSectionHref(assetUrl(localeHome(locale)), 'installs')} rememberEntry
@@ -119,7 +121,7 @@ function ActiveInstall({downloads, assetUrl, gameId, progress}: InstallProps & {
   </section>;
 }
 
-function InstallTasks({downloads, assetUrl}: InstallProps) {
+function InstallTasks({downloads, assetUrl, onImport}: InstallProps & ImportAction) {
   const snapshot = useSyncExternalStore(downloads.subscribe, downloads.getSnapshot, downloads.getSnapshot);
   const {t} = useLocale();
   const {active, pending, failed} = snapshot;
@@ -141,11 +143,14 @@ function InstallTasks({downloads, assetUrl}: InstallProps) {
     {failed.length > 0 && <section className="game-install-group" aria-labelledby="game-install-failed-heading">
       <h3 id="game-install-failed-heading">{t('downloadTasks.failed')}</h3>
       <ul className="game-install-list">
-        {failed.map(({game, error}) => <li key={game} data-download-failed={game}>
-          <img className="game-install-cover" src={bookGameArtwork(game)} alt=""/>
-          <div className="game-install-failure-copy"><strong>{PRODUCT_GAMES[game].title}</strong>
-            <p>{errorText(error, t) || t('downloadTasks.failed')}</p></div>
-          <Button variant="outline" size="sm" onClick={() => downloads.retry(game)}>{t('action.retry')}</Button>
+        {failed.map(job => <li key={job.game} data-download-failed={job.game}>
+          <img className="game-install-cover" src={bookGameArtwork(job.game)} alt=""/>
+          <div className="game-install-failure-copy"><strong>{PRODUCT_GAMES[job.game].title}</strong>
+            <p>{errorText(job.error, t) || t('downloadTasks.failed')}</p></div>
+          <div className="game-install-failure-actions">
+            <Button variant="outline" size="sm" onClick={() => downloads.retry(job.game)}>{t('action.retry')}</Button>
+            <Button variant="outline" size="sm" onClick={() => onImport(job)}>{t('action.import')}</Button>
+          </div>
         </li>)}
       </ul>
     </section>}
@@ -155,14 +160,14 @@ function InstallTasks({downloads, assetUrl}: InstallProps) {
   </section>;
 }
 
-export function GameInstallPage({downloads, assetUrl, children}: InstallProps & {children: ReactNode}) {
+export function GameInstallPage({downloads, assetUrl, onImport, children}: InstallProps & ImportAction & {children: ReactNode}) {
   const {locale, t} = useLocale();
   return <main id="main" className="game-install-page" aria-labelledby="game-install-heading">
     <header className="game-install-header">
       <LauncherBack href={assetUrl(localeHome(locale))} returnToEntry replace/>
       <h1 id="game-install-heading">{t('downloadTasks.pageTitle')}</h1>
     </header>
-    <InstallTasks downloads={downloads} assetUrl={assetUrl}/>
+    <InstallTasks downloads={downloads} assetUrl={assetUrl} onImport={onImport}/>
     <section className="game-install-group" aria-labelledby="game-install-add-ons-heading">
       <h2 id="game-install-add-ons-heading">{t('downloadTasks.addOns')}</h2>
       {children}

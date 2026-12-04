@@ -18,7 +18,7 @@ import {PlayerStage} from './PlayerSurface';
 import {ReplayFileMenu} from './ReplayFileMenu';
 import {ReplayTransport, type ReplayTransportState} from './ReplayTransport';
 import {ReplayFileRow} from './ReplayFileRow';
-import {Th09ReplayArchive} from './Th09ReplayArchive';
+import {CompetitionReplayArchive} from './CompetitionReplayArchive';
 import {useLocale} from '../../i18n';
 import {errorText} from '../../services/error-text';
 import {gameIdForProduct, isMultiplayerProductId, PRODUCT_GAMES, type ProductId} from '../../../src/contracts/product-catalog.mts';
@@ -59,7 +59,7 @@ export function ReplayWorkspace({session, products = []}: {session: BrowserSessi
   const list = useRef<HTMLDivElement>(null), scrollPositions = useRef(new Map<string, number>());
   const playback = app.runtime?.runtimeInfo.playback as ReplayPlaybackState | undefined;
   const playbackLoading = app.replayViewer && (app.replayStarting || app.replayOpening);
-  const archive = files.productId === 'th09mp' ? app.th09Replay : undefined;
+  const archive = files.productId === (app.competitionReplay?.game??'th09')+'mp' ? app.competitionReplay : undefined;
   const folders = useMemo(() => groupReplayFolders(files.rows), [files.rows]);
   const folderExists = files.phase !== 'ready' || !requestedFolder || folders.some(item => item.key === requestedFolder);
   const folder = folderExists ? requestedFolder : null;
@@ -126,7 +126,7 @@ export function ReplayWorkspace({session, products = []}: {session: BrowserSessi
       {error && <p className="replay-workspace-error" role="alert">{errorText(error,t)}</p>}
     </section>
     </div>, stage)}
-    {archive ? <Th09ReplayArchive key={archive.username} current={archive} watch={session.accessTh09MatchReplay} assetUrl={assetUrl}/> :
+    {archive ? <CompetitionReplayArchive key={(archive.game??'th09')+archive.username} current={archive} watch={session.accessMatchReplay} assetUrl={assetUrl}/> :
     <aside className="replay-file-browser" data-file-only={fileOnly || undefined} aria-label={t('replay.ui.files')} onDragOver={event => {if (!busy && event.dataTransfer.types.includes('Files')) event.preventDefault();}} onDrop={event => {event.preventDefault(); if (busy || files.phase !== 'ready') return; const list = [...event.dataTransfer.files]; if (list.length !== 1) {report(Error('请每次导入一个文件')); return;} void importFile(list[0]).catch(report);}}>
       <header><h2>{t('replay.ui.heading')}</h2><UiButton type="button" className="replay-button" disabled={busy || files.phase !== 'ready'} onClick={() => {setBusy(true); setError(''); void session.chooseReplayFile(files.productId!).catch(report).finally(() => setBusy(false));}}>{icon('replay-upload-simple')}<span>{t('replay.ui.import')}</span></UiButton></header>
       <nav className="replay-breadcrumb" aria-label={t('replay.ui.location')}>{icon('replay-folder')}<UiButton variant="quiet" size="sm" type="button" onClick={() => {if (folder) setFolder(null); else setMoving(null);}}>{t('replay.ui.all')}</UiButton>{folder && <span title={folder.slice(7)}>/ {folder.slice(7)}</span>}</nav>

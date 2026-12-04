@@ -43,6 +43,7 @@ public:
  std::unique_ptr<BattleScene> battle;std::string error;u32 frame=0,now=0;bool initialized=false,exiting=false;
  Application();~Application();bool initialize(u32 scale);bool tick(const BattleSystemInput&,u32 milliseconds);bool save_scores();bool save_replay(u32 slot,const char*);bool return_title();
  u8 current_scene()const{return scene;}
+ bool open_replay(const char*,u32);
  bool restart();bool probe_scene(u8);bool probe_battle(u8,u8,u8,u8);
  u8 phase()const{return exiting?4:battle&&scene==0?(battle->progress.paused?2:1):0;}
  void sound(i16)override;void sound(u16 v)override{sound(i16(v));}void character_sound(u8,i16)override;void fade_music(i32,i32,u32,u32)override;void select_music(i16)override;void start_music()override;void stop_music()override;void stop_music(i32)override;

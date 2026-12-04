@@ -1,4 +1,5 @@
 import {downloadFailureDetail} from '../services/network-failure';
+import {originalGameFileAccept} from '../services/browser-ports';
 import {gameIdForProduct, type ProductId} from '../../src/contracts/product-catalog.mts';
 import {createGameDataContinuation, gameDataContinuationMatches, type GameDataContinuation} from '../../src/launcher/launcher-lifecycle.mts';
 import type {Translate} from '../i18n';
@@ -50,6 +51,7 @@ export interface GameDataRoomImportHandle {
   resume(): Promise<void>;
 }
 export interface GameDataImportPorts {
+  openInstallation?(reason: string): void;
   pickFile(options: {accept: string}): Promise<ImportFile | null>;
   pickFiles?(options: {accept: string}): Promise<readonly ImportFile[]>;
   closePlayer(): Promise<boolean>;
@@ -123,6 +125,7 @@ export function createGameDataImportModel({acquisition, translate: t, getContext
   function available() {return !disposed && !!attempt?.unlocked && !getContext().runtimeReady;}
   function openImport() {
     if (!available()) return;
+    if (ports.openInstallation) {attempt!.dialogDismissed=false;importOpen=true;presentationRevision++;ports.openInstallation(reason);publish();return;}
     attempt!.dialogDismissed = false; importOpen = true; presentationRevision++; publish();
   }
   function fallbackReason(value: string) {return t(getContext().importServer ? 'package.importServerOnly' : 'package.fallbackWaitOrImport', {reason: value});}
@@ -295,7 +298,7 @@ export function createGameDataImportModel({acquisition, translate: t, getContext
       }
       const id = attempt!.id;
       const files = originalFiles().length && ports.pickFiles
-        ? await ports.pickFiles({accept: '.dat,.data,.zip,.rar,.7z,.wav,.ogg,.ttc,.otf,application/zip'})
+        ? await ports.pickFiles({accept: originalGameFileAccept})
         : [await ports.pickFile({accept: '.zip,.dat,application/zip'})].filter((file): file is ImportFile => file !== null);
       if (!disposed && attempt?.id === id) await importSelection(files);
     },

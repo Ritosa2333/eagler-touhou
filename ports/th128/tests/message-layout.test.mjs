@@ -1,0 +1,40 @@
+import test from 'node:test';import assert from 'node:assert/strict';import * as draws from '../site/runtime/draw.mjs';
+test('MSG subtitle layout decodes actual bytes and preserves speaker positions and inline controls',()=>{
+ assert.equal(typeof draws.messageTextLayout,'function');
+ const state={active:true,x:180,y:256,speaker:0,font:4,lines:[[0x82,0xb3,0x81,0x5b,0x82,0xc1,0x82,0xc4,0x82,0xc6]]};
+ const left=draws.messageTextLayout(state,'ja');assert.equal(left[0].text,'さーってと');assert.equal(left[0].x,180);assert.equal(left[0].align,'left');
+ const right=draws.messageTextLayout({...state,x:480,speaker:1},'ja');assert.equal(right[0].x,480);assert.equal(right[0].align,'right');
+ const controlled=draws.messageTextLayout({...state,lines:[[...new TextEncoder().encode('|8,18,....')],state.lines[0]]},'ja');
+ assert.equal(controlled[0].text,'....');assert.equal(controlled[0].x,188);assert.equal(controlled[0].y,274);assert.equal(controlled[1].y,283);
+ assert.deepEqual(draws.messageTextLayout({...state,active:false},'ja'),[]);assert.throws(()=>draws.messageTextLayout({...state,x:Infinity},'ja'));
+});
+
+test('English dialogue retains accented letters and punctuation from UTF-8',()=>{
+ const text='A cup of saké — just one.';
+ const state={active:true,x:480,y:256,speaker:1,font:4,lines:[[...new TextEncoder().encode(text)]]};
+ const [line]=draws.messageTextLayout(state,'en');
+ assert.equal(line.text,text);
+ assert.equal(line.align,'right');
+});
+
+test('the displayed line follows its ANM fade after the message text is cleared',()=>{
+ const pose={visible:true,alpha:0.625,sx:1,sy:1,offsetY:0};
+ const hidden={...pose,visible:false,alpha:0};
+ const state={active:false,x:0,y:0,speaker:0,font:4,lines:[],
+  displayedText:{x:496,y:224,speaker:1,lines:[[0x82,0xa0]]},textPoses:[pose,hidden,pose,hidden]};
+ const [line]=draws.messageTextLayout(state,'ja');
+ assert.equal(line.text,'あ');
+ assert.equal(line.x,496);
+ assert.equal(line.y,251);
+ assert.equal(line.align,'right');
+ assert.equal(line.alpha,0.625);
+ assert.deepEqual(draws.messageTextLayout({...state,textPoses:Array(4).fill(hidden)},'ja'),[]);
+});
+
+test('original right-side Japanese dialogue gives both rows the same left edge',()=>{
+ const lineOf=(length)=>Array.from({length:length*2},(_,index)=>index%2?0xa0:0x82);
+ const state={active:true,x:496,y:224,speaker:1,font:4,lines:[lineOf(13),lineOf(11)]};
+ const rows=draws.messageTextLayout(state,'ja',{originalJapanese:true});
+ assert.deepEqual(rows.map(({x,y,align,outlineAlpha})=>[x,y,align,outlineAlpha]),
+  [[228,251,'left',0],[228,276,'left',0]]);
+});

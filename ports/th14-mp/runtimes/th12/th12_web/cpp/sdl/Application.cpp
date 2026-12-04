@@ -255,11 +255,41 @@ struct Application:StageResourceEffects
         auto& a=session.animations;
         // Native stack compatibility data must start identically on peers.
         a.th14_native_stack.configure(0xbb40e64fu);
-        a.script_rng.set_seed(u16(setup.seed));a.script_rng.set_call_count(0);
-        a.visual_rng.set_seed(u16(setup.seed));a.visual_rng.set_call_count(0);
+        const auto* entry=room->stage_entry?&*room->stage_entry:nullptr;
+        a.script_rng.set_seed(entry?entry->script_seed:u16(setup.seed));
+        a.script_rng.set_call_count(entry?entry->script_calls:0);
+        a.visual_rng.set_seed(entry?entry->visual_seed:u16(setup.seed));
+        a.visual_rng.set_call_count(entry?entry->visual_calls:0);
         const auto p=setup.loadouts[0];
-        if(!session.begin(resources,setup.difficulty==4?7:1,p.character,p.subtype,setup.difficulty,false,false,false)){
+        const auto stage=entry?entry->stage:u32(setup.difficulty==4?7:1);
+        if(!session.begin(resources,stage,p.character,p.subtype,setup.difficulty,false,false,false)){
             error=session.error;return false;
+        }
+        if(entry){
+            auto& battle=*session.battle;
+            battle.hud.score.high=entry->high_score;
+            battle.coop_bomb_invincibility.set(entry->bomb_protection,&a.rate);
+            battle.coop_bomb_sakuya_b=entry->sakuya_b_protection;
+            battle.life_taps=entry->life_taps;
+            battle.coop_held=entry->held_buttons;
+            session.restore_room_menu_buttons(entry->menu_buttons);
+            for(u32 seat=0;seat<setup.seats;++seat){
+                const auto& saved=entry->pilots[seat];
+                auto& pilot=battle.pilot(seat);
+                battle.pilot_economy(seat)=saved.stock;
+                auto& motion=pilot.motion.state;
+                motion.x=saved.x;motion.y=saved.y;motion.weapon_mode=saved.weapon;
+                motion.position.x=float(saved.x)/128;motion.position.y=float(saved.y)/128;
+                pilot.state.invincibility.set(saved.invulnerability,&a.rate);
+                battle.coop_marisa_b_cooldown[seat].set(saved.bomb_cooldown,&a.rate);
+                battle.ghosts[seat].random=saved.ghost?1:0;
+            }
+            if(!battle.start_coop_stage()){error="TH14 cannot restore cooperative stage entry";return false;}
+            for(u32 seat=0;seat<setup.seats;++seat){
+                GameBattle::CoopActor actor(battle,seat);
+                const auto& stock=battle.pilot_economy(seat);
+                battle.bombs_changed(stock.th14_bombs,stock.th14_bomb_fragments);
+            }
         }
         if(!play_stage_music(session.state.stage,true))return false;
         room_heap_sample_frame=Netplay::INVALID_FRAME;
@@ -267,21 +297,56 @@ struct Application:StageResourceEffects
         room->started=true;room_draw_pending=true;
         return true;
     }
-    bool restart_room(u32 next_frame){
-        // The pause menu commits only exact inputs. Keep the transport and
-        // input history so viewers and replay playback see the same restart.
+    bool start_room_stage(u32 next_frame,std::optional<RoomStageTh14> entry){
+        // Keep the transport and confirmed input history across native worlds.
         room->stage_start_frame=next_frame;
+        room->stage_entry=std::move(entry);
         audio.effects.reset();
         audio.pause_sounds(false);
         renderer.invalidate();
         return boot_room();
+    }
+    bool advance_room_stage(u32 frame){
+        // At the confirmed boundary every seat rebuilds the stage owners from
+        // the same recipe that a late spectator receives.
+        auto* battle=session.battle.get();
+        if(session.state.phase!=GameSessionPhase::stage||!battle||
+           battle->completion.state.exit!=StageExit::NextStage)return true;
+        RoomStageTh14 stage;
+        stage.stage=u32(battle->completion.state.next_stage);
+        stage.seats=room->setup.seats;
+        stage.visual_seed=session.animations.visual_rng.seed_value();
+        stage.script_seed=session.animations.script_rng.seed_value();
+        stage.visual_calls=session.animations.visual_rng.call_count();
+        stage.script_calls=session.animations.script_rng.call_count();
+        stage.high_score=battle->hud.score.high;
+        stage.bomb_protection=std::max(0,battle->coop_bomb_invincibility.current);
+        stage.sakuya_b_protection=stage.bomb_protection&&battle->coop_bomb_sakuya_b;
+        stage.menu_buttons=session.room_menu_buttons();
+        stage.held_buttons=battle->coop_held;
+        stage.life_taps=battle->life_taps;
+        for(u32 seat=0;seat<stage.seats;++seat){
+            const auto& pilot=battle->pilot(seat);
+            const auto& motion=pilot.motion.state;
+            auto& saved=stage.pilots[seat];
+            saved.stock=battle->pilot_economy(seat);
+            saved.stock.communication=0;
+            saved.x=motion.x;saved.y=motion.y;saved.weapon=motion.weapon_mode;
+            saved.invulnerability=std::max(0,pilot.state.invincibility.current);
+            saved.bomb_cooldown=std::max(0,battle->coop_marisa_b_cooldown[seat].current);
+            saved.ghost=!battle->pilot_live(seat);
+        }
+        if(!stage.valid(room->setup.seats,room->setup.difficulty)){
+            error="TH14 cannot capture cooperative stage entry";return false;
+        }
+        return start_room_stage(frame,std::move(stage));
     }
     bool step_room(const Netplay::InputReplay::Frame& keys,u32 frame){
         room_clock=u64(frame-room->stage_start_frame+1)*16666667;
         if(session.battle)session.battle->th14_current_music=audio.current_music();
         const auto before=session.state.phase;
         if(!session.update(RoomTh14::to_input(keys))){error=session.error;return false;}
-        if(session.room_restart_requested)return restart_room(frame+1);
+        if(session.room_restart_requested)return room->spectator||start_room_stage(frame+1,std::nullopt);
         room_pause_audio(before);
         room_draw_pending=true;
         return audio_events()&&text_events();
@@ -367,6 +432,7 @@ struct Application:StageResourceEffects
             return RoomTick::Waiting;
         }
         if(!r.started&&!boot_room())return RoomTick::Failed;
+        if(!speculative&&!advance_room_stage(number))return RoomTick::Failed;
         auto& output=r.state_at(number);
         const bool reuse=speculative&&r.restored_checkpoint==number;
         r.restored_checkpoint=Netplay::INVALID_FRAME;
@@ -411,7 +477,13 @@ struct Application:StageResourceEffects
             battle->bullets.room_slots=&output.bullets;battle->items.room_slots=&output.items;
             battle->room_speculative=true;battle->room_boundary=false;
         }
-        output.active_stage=battle&&battle->stage_active&&!battle->pending_stage?session.state.stage:0;
+        output.active_stage=session.state.stage;
+        if(!r.setup.local&&number==r.stage_start_frame){
+            output.stage_initializer=r.setup.describe();
+            if(r.stage_entry&&!r.stage_entry->encode(output.stage_initializer,r.setup.difficulty)){
+                error="TH14 cannot encode spectator stage entry";return RoomTick::Failed;
+            }
+        }
         constexpr auto boss_slots=8u;
         std::array<i32,boss_slots> bosses_before{};
         if(battle)for(u32 slot=0;slot<boss_slots;++slot)
@@ -443,7 +515,7 @@ struct Application:StageResourceEffects
         output.stage=session.state.stage?session.state.stage:u32(session.menu_selection.stage);
         if(!output.stage)output.stage=r.setup.difficulty==4?7:1;
         output.restart=session.room_restart_requested;
-        if(output.restart&&!restart_room(number+1))return RoomTick::Failed;
+        if(output.restart&&!start_room_stage(number+1,std::nullopt))return RoomTick::Failed;
         output.ending=ending;
         output.terminal=ending||session.state.phase==GameSessionPhase::finished;
         output.cleared=ending||(output.terminal&&session.battle&&
@@ -475,8 +547,8 @@ struct Application:StageResourceEffects
             }
             const auto restore=[this](const Netplay::SpectatorStageEvent& checkpoint){
                 waiting_text.clear();
-                room->stage_start_frame=checkpoint.frame;
-                return restart_room(checkpoint.frame);
+                std::optional<RoomStageTh14> stage;
+                return room->read_stage(checkpoint,stage)&&start_room_stage(checkpoint.frame,std::move(stage));
             };
             const bool fast=room->viewer.FastForwarding();
             const auto step=[this,fast](const Netplay::SpectatorFramePacket& p,bool){
@@ -498,7 +570,7 @@ struct Application:StageResourceEffects
             if(!room->started&&!boot_room())return false;
             if(!room->paused&&!room->finished){
                 if(const auto* keys=room->replay.FrameAt(room->frame)){
-                    if(!step_room(*keys,room->frame++))return false;
+                    if(!advance_room_stage(room->frame)||!step_room(*keys,room->frame++))return false;
                 }
                 room->finished=room->frame>=room->replay.Info().frameCount;
             }

@@ -43,12 +43,27 @@ beforeAll(async()=>{
       export class AccountRequestError extends Error {constructor(code,status){super(code);this.name='AccountRequestError';this.code=code;this.status=status;}}
       export function cancelAccountRequests() {}
       export function mailCaptchaError() {}
-      export async function accountRequest(path,body,options){const request=globalThis.__profileAccountRequest;if(!request)throw Error('profile API fixture is missing');return request(path,body,options);}
+      export const publicProfileChanged='account-profile-change';
+      const listeners=new Map();
+      export function cachedPublicProfile(name){return globalThis.__profileSnapshots.get(name);}
+      export function subscribePublicProfile(name,update){
+        if(!listeners.has(name)) listeners.set(name,new Set());
+        const entries=listeners.get(name);entries.add(update);return ()=>entries.delete(update);
+      }
+      export function notifyPublicProfileChange(name){window.dispatchEvent(new CustomEvent(publicProfileChanged,{detail:name}));}
+      export async function accountRequest(path,body,options){
+        const value=await globalThis.__profileAccountRequest(path,body,options);
+        const parts=path.split('/');
+        if(parts.length===3 && parts[1]==='profiles' && !options?.signal?.aborted){
+          globalThis.__profileSnapshots.set(parts[2],value);for(const update of listeners.get(parts[2])??[]) update();
+        }
+        return value;
+      }
     `}));
   }},authoredSourcesPlugin(project)],logLevel:'silent'});
   owners=await import(pathToFileURL(resolve(work,'owners.mjs')).href);
 });
-beforeEach(()=>{globalThis.__profileAccountRequest=async (path,body,options)=>{
+beforeEach(()=>{globalThis.__profileSnapshots=new Map();globalThis.__profileAccountRequest=async (path,body,options)=>{
   if(path==='auth/get-session')return {user:{username:'player'}};
   if(/^v1\/profiles\/[^/]+\/th09-duels$/.test(path))return {summary:{games:0,wins:0},duels:[]};
   const profile=path.match(/^v1\/profiles\/([^/]+)$/);
@@ -67,6 +82,19 @@ function HistoryProbe(){moveHistory=owners.useNavigate();return null;}
 async function mount(Component=owners.ProfilePage,props={},initialEntries=['/profile.html?lang=en']){const container=env.document.createElement('div');env.document.body.append(container);root=createRoot(container);await React.act(async()=>root.render(React.createElement(owners.MemoryRouter,{initialEntries},React.createElement(owners.LocaleProvider,{locale:'en'},React.createElement(Component,props),React.createElement(HistoryProbe)))));}
 async function mountCloudSync(initialEntries=['/u/player?lang=en']){const container=env.document.createElement('div');env.document.body.append(container);root=createRoot(container);await React.act(async()=>root.render(React.createElement(owners.MemoryRouter,{initialEntries},React.createElement(owners.LocaleProvider,{locale:'en'},React.createElement(React.Fragment,null,React.createElement(owners.ProfilePage),React.createElement(owners.CloudSaves)),React.createElement(HistoryProbe)))));}
 async function waitForProfile(predicate){await React.act(async()=>{for(let attempt=0;attempt<80&&!predicate();attempt++)await new Promise(resolve=>setTimeout(resolve,2));});assert.ok(predicate(),'profile requests did not settle');}
+
+test('a closed profile shows its reserved username and skips the private panels',async()=>{
+  const fixture=globalThis.__profileAccountRequest, calls=[];
+  globalThis.__profileAccountRequest=async(path,...rest)=>{
+    calls.push(path);
+    if(path==='v1/profiles/retired')return {username:'retired',closed:true,joinedAt:null,details:null};
+    return fixture(path,...rest);
+  };
+  await mount(owners.ProfilePage,{},['/u/retired?lang=en#security']);
+  await waitForProfile(()=>env.document.querySelector('h1')?.textContent==='@retired');
+  assert.ok(env.document.body.textContent.includes(owners.translate('en','account.closed')));
+  assert.ok(!calls.some(path=>/\/(statistics|th09-duels|social)$/.test(path)));
+});
 
 test('the editor keeps the saved draft while the public profile waits for approval',async()=>{
   const fixture=globalThis.__profileAccountRequest;
@@ -187,7 +215,7 @@ test('profile overview and game data are visible without section navigation',asy
   assert.equal(env.document.querySelectorAll('.player-profile .profile-bio').length,1);
   assert.equal(env.document.querySelector('.profile-country').textContent,'China');
   assert.equal(env.document.querySelector('.profile-country').getAttribute('lang'),'en');
-  const followers='.launcher-social-counts a[href*="social=followers"]';
+  const followers='.profile-social-counts a[href*="social=followers"]';
   await waitForProfile(()=>!!env.document.querySelector(followers));
   await React.act(async()=>env.document.querySelector(followers).click());
   await waitForProfile(()=>!!env.document.querySelector('.profile-social-users a'));
@@ -350,16 +378,16 @@ test('visitor chart exposes viewing and export controls without a write path',as
   assert.equal(saves,0);
 });
 
-test('profile shows all-time TH09 results and keeps paginated duels in the same panel',async({onTestFinished})=>{
+for(const game of ['th03','th075','th09'])test('profile shows all-time '+game+' results and keeps paginated duels in the same panel',async({onTestFinished})=>{
   env.document.body.classList.add('less-motion');
   onTestFinished(()=>env.document.body.classList.remove('less-motion'));
   const original=globalThis.__profileAccountRequest;
   const requests=[];
-  const endpoint='v1/profiles/player/th09-duels';
+  const endpoint='v1/profiles/player/'+game+'-duels';
   globalThis.__profileAccountRequest=async (path,body,options)=>{
     if (path!==endpoint) return original(path,body,options);
     const cursor=options?.query?.get('cursor');
-    requests.push({path,cursor});
+    requests.push({path,cursor,anonymous:options?.anonymous});
     const playedAt=Date.UTC(2026,10,6);
     return !cursor ? {
       summary:{games:9,wins:5},nextCursor:'later',
@@ -374,49 +402,53 @@ test('profile shows all-time TH09 results and keeps paginated duels in the same 
       duels:[{duelId:'a1c12a01-195d-49f3-b229-15aac5260705',wins:0,losses:1,playedAt,opponent:null}],
     };
   };
-  await mount(owners.ProfilePage,{},['/u/player?lang=en']);
+  await mount(owners.ProfilePage,{},['/u/player?lang=en&game='+game]);
   await waitForProfile(()=>!!env.document.querySelector('.profile-th09-history li'));
   const panel=env.document.querySelector('.profile-th09');
   assert.deepEqual([...panel.querySelectorAll('dd')].map(node=>node.textContent),['5 / 9 (56%)']);
-  assert.equal(panel.querySelector('.profile-th09-whr figcaption strong').textContent,'1,530');
-  assert.equal(panel.querySelector('.profile-th09-whr polyline').getAttribute('points'),'0,80 1000,20');
-  const scrubber=panel.querySelector('.profile-th09-whr [role="slider"]');
+  assert.equal(panel.querySelector('.rating-history figcaption strong').textContent,'1,530');
+  assert.equal(panel.querySelector('.rating-history polyline').getAttribute('points'),'0,80 1000,20');
+  const scrubber=panel.querySelector('.rating-history [role="slider"]');
   await React.act(async()=>scrubber.dispatchEvent(new env.window.KeyboardEvent('keydown',{key:'Home',bubbles:true})));
-  assert.equal(panel.querySelector('.profile-th09-whr figcaption strong').textContent,'1,530');
-  assert.equal(panel.querySelector('.profile-th09-whr-tooltip strong').textContent,'1,470');
+  assert.equal(panel.querySelector('.rating-history figcaption strong').textContent,'1,530');
+  assert.equal(panel.querySelector('.rating-history-tooltip strong').textContent,'1,470');
   await React.act(async()=>scrubber.dispatchEvent(new env.window.KeyboardEvent('keydown',{key:'End',bubbles:true})));
-  await React.act(async()=>panel.querySelector('.profile-th09-series [data-slot="choice-item"]:last-child').click());
-  assert.equal(panel.querySelector('.profile-th09-current > div:last-child strong').textContent,'#8');
-  assert.equal(panel.querySelector('.profile-th09-whr polyline').getAttribute('points'),'0,100 1000,100 1000,0');
-  await React.act(async()=>panel.querySelector('.profile-th09-series [data-slot="choice-item"]:first-child').click());
-  const chart=panel.querySelector('.profile-th09-whr');
+  await React.act(async()=>panel.querySelector('.rating-history-series [data-slot="choice-item"]:last-child').click());
+  assert.equal(panel.querySelector('.rating-history-current > div:last-child strong').textContent,'#8');
+  assert.equal(panel.querySelector('.rating-history polyline').getAttribute('points'),'0,100 1000,100 1000,0');
+  await React.act(async()=>panel.querySelector('.rating-history-series [data-slot="choice-item"]:first-child').click());
+  const chart=panel.querySelector('.rating-history');
   const whrLine=chart.querySelector('polyline');
   await React.act(async()=>panel.querySelector('button.profile-th09-rating-toggle').click());
-  assert.deepEqual([...panel.querySelectorAll('.profile-th09-whr')],[chart]);
-  assert.deepEqual([...chart.querySelectorAll('.profile-th09-current strong')].map(node=>node.textContent),['1,530','#8']);
-  assert.equal(chart.querySelector('.profile-th09-comparison-character strong').textContent,'1,410');
-  assert.equal(chart.querySelector('.profile-th09-comparison-rank').textContent.trim(),'#7');
+  assert.deepEqual([...panel.querySelectorAll('.rating-history')],[chart]);
+  assert.deepEqual([...chart.querySelectorAll('.rating-history-current strong')].map(node=>node.textContent),['1,530','#8']);
+  assert.equal(chart.querySelector('.rating-history-comparison-character strong').textContent,'1,410');
+  assert.equal(chart.querySelector('.rating-history-comparison-rank').textContent.trim(),'#7');
   assert.deepEqual([...chart.querySelectorAll('polyline')].map(line=>line.getAttribute('points')),['0,40 1000,10','500,80 1000,70']);
   assert.equal(chart.querySelector('polyline[data-muted]'),whrLine);
-  await React.act(async()=>chart.querySelector('.profile-th09-series [data-slot="choice-item"]:last-child').click());
+  await React.act(async()=>chart.querySelector('.rating-history-series [data-slot="choice-item"]:last-child').click());
   assert.equal(chart.querySelector('polyline[data-muted]').getAttribute('points'),'0,100 1000,100 1000,0');
   assert.equal(chart.querySelector('polyline:not([data-muted])').getAttribute('points'),'500,60 1000,40');
   const rankScrubber=chart.querySelector('[role="slider"]');
   await React.act(async()=>rankScrubber.dispatchEvent(new env.window.KeyboardEvent('keydown',{key:'Home',bubbles:true})));
-  assert.equal(chart.querySelector('.profile-th09-whr-tooltip strong').textContent,'#14');
+  assert.equal(chart.querySelector('.rating-history-tooltip strong').textContent,'#14');
   assert.ok(panel.querySelector('.profile-th09-character[data-selected]'));
   assert.equal(panel.querySelector('.profile-th09-history li strong').textContent,'5:4');
-  assert.equal(panel.querySelector('.profile-th09-history li a').getAttribute('href'),'/u/marisa');
+  assert.equal(panel.querySelector('.profile-th09-history li a').getAttribute('href'),'/u/marisa?game='+game);
   assert.equal(panel.querySelector('.profile-th09-history li .player-card-avatar-button img').getAttribute('src'),'/api/v1/profiles/marisa/avatar/0123456789abcdef');
   await React.act(async()=>panel.querySelector('.profile-th09-actions button').click());
   await waitForProfile(()=>panel.querySelectorAll('.profile-th09-history li').length===2);
   assert.equal(panel.querySelectorAll('.profile-th09-day').length,1,'pagination keeps the same date together');
   assert.equal(panel.querySelector('li:last-child .profile-th09-opponent').textContent,'Guest');
   assert.equal(chart.querySelector('figcaption strong').textContent,'1,410');
-  await React.act(async()=>chart.querySelector('.profile-th09-comparison-back').click());
+  await React.act(async()=>chart.querySelector('.rating-history-comparison-back').click());
   assert.equal(chart.querySelector('figcaption strong').textContent,'1,530');
   assert.equal(chart.querySelectorAll('polyline').length,1);
   assert.equal(chart.querySelector('polyline').getAttribute('points'),'0,100 1000,100 1000,0');
   assert.equal(panel.querySelector('.profile-th09-character[data-selected]'),null);
-  assert.deepEqual(requests,[{path:endpoint,cursor:undefined},{path:endpoint,cursor:'later'}]);
+  assert.deepEqual(requests,[
+    {path:endpoint,cursor:undefined,anonymous:true},
+    {path:endpoint,cursor:undefined,anonymous:false},
+    {path:endpoint,cursor:'later',anonymous:false},
+  ]);
 });

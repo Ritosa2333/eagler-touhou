@@ -244,8 +244,10 @@ for (const game of verifiedBase ? [] : gameIds) {
 for (const htmlPath of htmlPaths) await verifyHtmlReferences(htmlPath);
 
 const releaseCatalog = validateReleaseCatalog(JSON.parse(await readFile(resolve(root, RELEASE_CATALOG_FILE), "utf8")));
-const downloadableGames = gameIds.filter(game => !productRequiresImport(game));
-for (const game of gameIds.filter(productRequiresImport)) {
+// The validated Site Manifest can register a Package for an import-first title.
+// Such packages receive the same pointer, identity and payload checks below.
+const downloadableGames = gameIds.filter(game => !productRequiresImport(game) || games.games[game].package != null);
+for (const game of gameIds.filter(game => !downloadableGames.includes(game))) {
   if (releaseCatalog.games[game] || [...inventoryPaths].some(path => path.startsWith(`games/${game}/`))) {
     throw new Error(`${game}: import-only content must not be published`);
   }
@@ -255,24 +257,28 @@ if (games.protocol !== "eagler-touhou/1") throw new Error("invalid host protocol
 if (normalizeResourceMode(games.shared?.resourceMode || "hosted") !== resourceMode) throw new Error("host/deployment resourceMode mismatch");
 for (const game of gameIds.filter(id => !verifiedBase && PRODUCT_GAMES[id].runtimeFileLayout === "directory")) {
   const product = PRODUCT_GAMES[game];
-  const entry = games.games[game], runtimeUrl = new URL(entry.runtime, "https://eagler.invalid/");
-  if (!versionedRuntime(entry.runtime)) throw new Error(`unversioned directory Runtime: ${game}`);
-  const runtimeRoot = dirname(programPath(entry, `${game}.html`));
-  let files;
-  if (games.shared.runtimeManifest) {
-    const descriptor = JSON.parse(await readFile(resolve(runtimeRoot, RUNTIME_GENERATION_FILE), "utf8"));
-    files = Object.fromEntries(descriptor.files.map(file => [file.path, file]));
-  } else {
-    const metadata = JSON.parse(await readFile(resolve(runtimeRoot, "runtime-files.json"), "utf8"));
-    if (metadata.schema !== "eagler-touhou/runtime-directory/1") throw new Error(`${game}: invalid Runtime directory manifest`);
-    files = metadata.files;
+  const entry = games.games[game];
+  const variants = [["normal", entry.runtime]];
+  if (entry.multiplayerRuntime && entry.multiplayerRuntime !== entry.runtime) variants.push(["multiplayer", entry.multiplayerRuntime]);
+  for (const [variant, url] of variants) {
+    if (!versionedRuntime(url)) throw new Error(`unversioned directory Runtime: ${game}/${variant}`);
+    const runtimeRoot = dirname(programPath({runtime:url}, `${game}.html`));
+    let files;
+    if (games.shared.runtimeManifest) {
+      const descriptor = JSON.parse(await readFile(resolve(runtimeRoot, RUNTIME_GENERATION_FILE), "utf8"));
+      files = Object.fromEntries(descriptor.files.map(file => [file.path, file]));
+    } else {
+      const metadata = JSON.parse(await readFile(resolve(runtimeRoot, "runtime-files.json"), "utf8"));
+      if (metadata.schema !== "eagler-touhou/runtime-directory/1") throw new Error(`${game}: invalid Runtime directory manifest`);
+      files = metadata.files;
+    }
+    for (const name of runtimeFileNames(game, files, variant)) {
+      const actual = await fileIdentity(resolve(runtimeRoot, name)), expected = files[name];
+      if (actual.bytes !== expected.bytes || actual.sha256 !== expected.sha256) throw new Error(`${game}: stale Runtime asset: ${name}`);
+    }
+    const shell = await readFile(resolve(runtimeRoot, `${game}.html`), "utf8");
+    assertRuntimeDataShell(shell, game, variant);
   }
-  for (const name of runtimeFileNames(game, files)) {
-    const actual = await fileIdentity(resolve(runtimeRoot, name)), expected = files[name];
-    if (actual.bytes !== expected.bytes || actual.sha256 !== expected.sha256) throw new Error(`${game}: stale Runtime asset: ${name}`);
-  }
-  const shell = await readFile(resolve(runtimeRoot, `${game}.html`), "utf8");
-  assertRuntimeDataShell(shell, game, "normal");
   const identity = entry.gameData;
   const dataPath = product.package.dataTarget.slice(1);
   if (!Number.isSafeInteger(identity?.bytes) || identity.bytes <= 0 || !/^[a-f0-9]{64}$/.test(identity.sha256) ||

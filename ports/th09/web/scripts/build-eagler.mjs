@@ -19,6 +19,8 @@ const inputs = [
   ['replay-player.mjs', resolve(common, 'browser/versus-replay-th09.mjs')],
   ['playback-clock.mjs', resolve(common, 'browser/playback-clock.mjs')],
   ['th09-replay-upload.mjs', resolve(common, 'browser/th09-replay-upload.mjs')],
+  ['competition-replay-upload.mjs',resolve(common,'browser/competition-replay-upload.mjs')],
+  ['competition.mjs',resolve(common,'contracts/competition.mjs')],
   ['th09-match-archive.mjs', resolve(common, 'contracts/th09-match-archive.mjs')],
   ['match-archive-player.mjs', resolve(root, 'sdl-runtime/match-archive-player.mjs')],
   ['th09.mjs', resolve(compiled, 'th09.mjs')],
@@ -44,7 +46,7 @@ const required = [
   'th09_network_hash', 'th09_network_end', 'th09_spectator_begin',
   'th09_rollback_begin', 'th09_rollback_enable', 'th09_rollback_pump', 'th09_rollback_wake', 'th09_rollback_info',
   'th09_adonis_configure', 'th09_adonis_info',
-  'th09_local_charge_priority','th09_spectator_charge_buffer','th09_spectator_feed_charge',
+  'th09_rework_pofv','th09_local_charge_priority','th09_spectator_charge_buffer','th09_spectator_feed_charge',
   'th09_measured_begin', 'th09_startup_info',
   'th09_network_selection_begin', 'th09_network_selection_info', 'th09_spectator_prepare',
   'th09_auto_save_replay', 'th09_auto_replay_folder_buffer', 'th09_play_replay', 'th09_replay_view_info', 'th09_replay_view_step', 'th09_replay_view_silent',
@@ -56,7 +58,8 @@ if (missing.length) throw Error(`TH09 multiplayer WASM is missing exports: ${mis
 mkdirSync(output, { recursive: true });
 for (const [name, source] of inputs) {
   mkdirSync(resolve(output, name, '..'), { recursive: true });
-  copyFileSync(source, resolve(output, name));
+  if(name==='competition-replay-upload.mjs')writeFileSync(resolve(output,name),readFileSync(source,'utf8').replace('../contracts/competition.mjs','./competition.mjs'));
+  else copyFileSync(source, resolve(output, name));
 }
 writeFileSync(resolve(output, 'manifest.json'), JSON.stringify({
   game: 'th09', protocol: 'eagler-touhou/1', features: { thprac: false, languages: true, focusHitbox: false },
