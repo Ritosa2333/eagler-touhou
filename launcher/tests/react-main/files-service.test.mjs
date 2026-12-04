@@ -26,7 +26,7 @@ before(async () => {
   ({createFileActions, createReplayMutationQueue, RuntimeSessionSupersededError} = await import(pathToFileURL(outfile).href));
 });
 after(async () => {if (work) await rm(work, {recursive: true, force: true});});
-function fixture({ready = true, launched = false, confirm = true, corrupt = false, keepHint = false, prepareReady = Promise.resolve(), assertImportOwnership = () => {}, capturePresentation = false, readLocalFiles} = {}) {
+function fixture({ready = true, launched = false, confirm = true, corrupt = false, keepHint = false, prepareReady = Promise.resolve(), assertImportOwnership = () => {}, capturePresentation = false, readLocalFiles, onSaveChanged} = {}) {
   const events = [], stored = new Map(), storedMatches = new Map(), downloads = [], feedback = [], decisions = [];
   const state = {ready, launched};
   let picked = null, locked = false, managerOpen = false, retired = false;
@@ -50,7 +50,7 @@ function fixture({ready = true, launched = false, confirm = true, corrupt = fals
     };
   }
   const actions = createFileActions({
-    readLocalFiles,
+    readLocalFiles, onSaveChanged,
     runtime: {
       getSnapshot: () => state,
       async withFileSession(game, operation, options) {
@@ -100,6 +100,18 @@ test('an active matching Runtime supplies synchronized files instead of an older
   Object.assign(f.state,{game:'th07',runtimeVariant:'normal'});f.stored.set('th07.cfg',[4,5,6]);
   const files=await f.actions.manage('th07','list');assert.deepEqual(files,[{path:'th07.cfg',size:3}]);
   assert.ok(f.events.includes('sync'));assert.equal(f.events.includes('live-retire'),false);
+});
+
+test('score statistics refresh after verified imports and score deletions', async () => {
+  const changed = [], onSaveChanged = product => changed.push(product);
+  const f = fixture({onSaveChanged});
+  await f.actions.importFile('save', save(), 'th16');
+  assert.deepEqual(changed, ['th16']);
+  await f.actions.manage('th16', 'delete', 'scoreth16.dat');
+  assert.deepEqual(changed, ['th16', 'th16']);
+  const broken = fixture({onSaveChanged, corrupt: true});
+  await assert.rejects(broken.actions.importFile('save', save(), 'th17'), /file.saveVerifyFailed/);
+  assert.deepEqual(changed, ['th16', 'th16']);
 });
 
 test('local file manager lists saves/config, exports config and deletes only the chosen file',async()=>{

@@ -1,0 +1,126 @@
+{
+  "sourceRevision": "ece8153ae4bd06bdf4c9f10b9e76ab139965487a",
+  "sourceBlob": "18142bd3081e3fa1b51d5d99d69e241dbb77a931",
+  "browser": "HeadlessChrome/145.0.7632.6",
+  "success": {"bothDirections": true, "controlMarker": 1, "distinctInputMarkers": 20, "direct": "Selected UDP candidate pairs at both peers, with no relay candidate", "turn": "Selected pair contains a relay candidate"},
+  "order": {"lab": "ABBAABBA", "wan": "ABBAAB"},
+  "cases": {
+    "open,strict": {
+      "waitSeconds": 10,
+      "udpProbe": [{"sameMapping": true, "acceptedUncontactedSource": true}, {"sameMapping": false, "acceptedUncontactedSource": false}],
+      "runs": [
+        {"offer":"A","ok":true,"ms":1882,"sides":[{"ice":"connected","pair":[["srflx","udp"],["prflx","udp"]],"gathered":["host","srflx"],"control":true,"inputs":20},{"ice":"connected","pair":[["prflx","udp"],["srflx","udp"]],"gathered":["host","prflx","srflx"],"control":true,"inputs":20}]},
+        {"offer":"B","ok":true,"ms":2422,"sides":[{"ice":"connected","pair":[["srflx","udp"],["prflx","udp"]],"gathered":["host","srflx"],"control":true,"inputs":20},{"ice":"connected","pair":[["prflx","udp"],["srflx","udp"]],"gathered":["host","prflx","srflx"],"control":true,"inputs":20}]},
+        {"offer":"B","ok":true,"ms":8069,"sides":[{"ice":"connected","pair":[["srflx","udp"],["prflx","udp"]],"gathered":["host","srflx"],"control":true,"inputs":20},{"ice":"connected","pair":[["prflx","udp"],["srflx","udp"]],"gathered":["host","prflx","srflx"],"control":true,"inputs":20}]},
+        {"offer":"A","ok":true,"ms":1565,"sides":[{"ice":"connected","pair":[["srflx","udp"],["prflx","udp"]],"gathered":["host","srflx"],"control":true,"inputs":20},{"ice":"connected","pair":[["prflx","udp"],["srflx","udp"]],"gathered":["host","prflx","srflx"],"control":true,"inputs":20}]},
+        {"offer":"A","ok":true,"ms":1479,"sides":[{"ice":"connected","pair":[["srflx","udp"],["prflx","udp"]],"gathered":["host","srflx"],"control":true,"inputs":20},{"ice":"connected","pair":[["prflx","udp"],["srflx","udp"]],"gathered":["host","prflx","srflx"],"control":true,"inputs":20}]},
+        {"offer":"B","ok":true,"ms":1696,"sides":[{"ice":"connected","pair":[["srflx","udp"],["prflx","udp"]],"gathered":["host","srflx"],"control":true,"inputs":20},{"ice":"connected","pair":[["prflx","udp"],["srflx","udp"]],"gathered":["host","prflx","srflx"],"control":true,"inputs":20}]},
+        {"offer":"B","ok":true,"ms":1488,"sides":[{"ice":"connected","pair":[["srflx","udp"],["prflx","udp"]],"gathered":["host","srflx"],"control":true,"inputs":20},{"ice":"connected","pair":[["prflx","udp"],["srflx","udp"]],"gathered":["host","prflx","srflx"],"control":true,"inputs":20}]},
+        {"offer":"A","ok":true,"ms":2142,"sides":[{"ice":"connected","pair":[["srflx","udp"],["prflx","udp"]],"gathered":["host","srflx"],"control":true,"inputs":20},{"ice":"connected","pair":[["prflx","udp"],["srflx","udp"]],"gathered":["host","prflx","srflx"],"control":true,"inputs":20}]}
+      ]
+    },
+    "strict,open": {
+      "waitSeconds": 10,
+      "udpProbe": [{"sameMapping": false, "acceptedUncontactedSource": false}, {"sameMapping": true, "acceptedUncontactedSource": true}],
+      "runs": [
+        {"offer":"A","ok":true,"ms":2375,"sides":[{"ice":"connected","pair":[["prflx","udp"],["srflx","udp"]],"gathered":["host","prflx","srflx"],"control":true,"inputs":20},{"ice":"connected","pair":[["srflx","udp"],["prflx","udp"]],"gathered":["host","srflx"],"control":true,"inputs":20}]},
+        {"offer":"B","ok":true,"ms":4497,"sides":[{"ice":"connected","pair":[["prflx","udp"],["srflx","udp"]],"gathered":["host","prflx","srflx"],"control":true,"inputs":20},{"ice":"connected","pair":[["srflx","udp"],["prflx","udp"]],"gathered":["host","srflx"],"control":true,"inputs":20}]},
+        {"offer":"B","ok":true,"ms":2117,"sides":[{"ice":"connected","pair":[["prflx","udp"],["srflx","udp"]],"gathered":["host","prflx","srflx"],"control":true,"inputs":20},{"ice":"connected","pair":[["srflx","udp"],["prflx","udp"]],"gathered":["host","srflx"],"control":true,"inputs":20}]},
+        {"offer":"A","ok":true,"ms":1739,"sides":[{"ice":"connected","pair":[["prflx","udp"],["srflx","udp"]],"gathered":["host","prflx","srflx"],"control":true,"inputs":20},{"ice":"connected","pair":[["srflx","udp"],["prflx","udp"]],"gathered":["host","srflx"],"control":true,"inputs":20}]},
+        {"offer":"A","ok":true,"ms":1468,"sides":[{"ice":"connected","pair":[["prflx","udp"],["srflx","udp"]],"gathered":["host","prflx","srflx"],"control":true,"inputs":20},{"ice":"connected","pair":[["srflx","udp"],["prflx","udp"]],"gathered":["host","srflx"],"control":true,"inputs":20}]},
+        {"offer":"B","ok":true,"ms":1509,"sides":[{"ice":"connected","pair":[["prflx","udp"],["srflx","udp"]],"gathered":["host","prflx","srflx"],"control":true,"inputs":20},{"ice":"connected","pair":[["srflx","udp"],["prflx","udp"]],"gathered":["host","srflx"],"control":true,"inputs":20}]},
+        {"offer":"B","ok":true,"ms":1557,"sides":[{"ice":"connected","pair":[["prflx","udp"],["srflx","udp"]],"gathered":["host","prflx","srflx"],"control":true,"inputs":20},{"ice":"connected","pair":[["srflx","udp"],["prflx","udp"]],"gathered":["host","srflx"],"control":true,"inputs":20}]},
+        {"offer":"A","ok":true,"ms":2006,"sides":[{"ice":"connected","pair":[["prflx","udp"],["srflx","udp"]],"gathered":["host","prflx","srflx"],"control":true,"inputs":20},{"ice":"connected","pair":[["srflx","udp"],["prflx","udp"]],"gathered":["host","srflx"],"control":true,"inputs":20}]}
+      ]
+    },
+    "stable,strict": {
+      "waitSeconds": 10,
+      "udpProbe": [{"sameMapping": true, "acceptedUncontactedSource": false}, {"sameMapping": false, "acceptedUncontactedSource": false}],
+      "runs": [
+        {"offer":"A","ok":false,"ms":10231,"sides":[{"ice":"checking","pair":null,"gathered":["host","srflx"],"control":false,"inputs":0},{"ice":"checking","pair":null,"gathered":["host","srflx"],"control":false,"inputs":0}]},
+        {"offer":"B","ok":false,"ms":10177,"sides":[{"ice":"checking","pair":null,"gathered":["host","srflx"],"control":false,"inputs":0},{"ice":"checking","pair":null,"gathered":["host","srflx"],"control":false,"inputs":0}]},
+        {"offer":"B","ok":false,"ms":10254,"sides":[{"ice":"checking","pair":null,"gathered":["host","srflx"],"control":false,"inputs":0},{"ice":"checking","pair":null,"gathered":["host","srflx"],"control":false,"inputs":0}]},
+        {"offer":"A","ok":false,"ms":10226,"sides":[{"ice":"disconnected","pair":null,"gathered":["host","srflx"],"control":false,"inputs":0},{"ice":"checking","pair":null,"gathered":["host","srflx"],"control":false,"inputs":0}]},
+        {"offer":"A","ok":false,"ms":10192,"sides":[{"ice":"checking","pair":null,"gathered":["host","srflx"],"control":false,"inputs":0},{"ice":"checking","pair":null,"gathered":["host","srflx"],"control":false,"inputs":0}]},
+        {"offer":"B","ok":false,"ms":10213,"sides":[{"ice":"checking","pair":null,"gathered":["host","srflx"],"control":false,"inputs":0},{"ice":"checking","pair":null,"gathered":["host","srflx"],"control":false,"inputs":0}]},
+        {"offer":"B","ok":false,"ms":10203,"sides":[{"ice":"checking","pair":null,"gathered":["host","srflx"],"control":false,"inputs":0},{"ice":"checking","pair":null,"gathered":["host","srflx"],"control":false,"inputs":0}]},
+        {"offer":"A","ok":false,"ms":10183,"sides":[{"ice":"checking","pair":null,"gathered":["host","srflx"],"control":false,"inputs":0},{"ice":"checking","pair":null,"gathered":["host","srflx"],"control":false,"inputs":0}]}
+      ]
+    },
+    "stable,stable": {
+      "waitSeconds": 10,
+      "udpProbe": [{"sameMapping": true, "acceptedUncontactedSource": false}, {"sameMapping": true, "acceptedUncontactedSource": false}],
+      "runs": [
+        {"offer":"A","ok":true,"ms":1996,"sides":[{"ice":"connected","pair":[["srflx","udp"],["srflx","udp"]],"gathered":["host","srflx"],"control":true,"inputs":20},{"ice":"connected","pair":[["srflx","udp"],["srflx","udp"]],"gathered":["host","srflx"],"control":true,"inputs":20}]},
+        {"offer":"B","ok":true,"ms":1603,"sides":[{"ice":"connected","pair":[["srflx","udp"],["srflx","udp"]],"gathered":["host","srflx"],"control":true,"inputs":20},{"ice":"connected","pair":[["srflx","udp"],["srflx","udp"]],"gathered":["host","srflx"],"control":true,"inputs":20}]},
+        {"offer":"B","ok":true,"ms":1881,"sides":[{"ice":"connected","pair":[["srflx","udp"],["srflx","udp"]],"gathered":["host","srflx"],"control":true,"inputs":20},{"ice":"connected","pair":[["srflx","udp"],["srflx","udp"]],"gathered":["host","srflx"],"control":true,"inputs":20}]},
+        {"offer":"A","ok":true,"ms":1599,"sides":[{"ice":"connected","pair":[["srflx","udp"],["srflx","udp"]],"gathered":["host","srflx"],"control":true,"inputs":20},{"ice":"connected","pair":[["srflx","udp"],["srflx","udp"]],"gathered":["host","srflx"],"control":true,"inputs":20}]},
+        {"offer":"A","ok":true,"ms":1600,"sides":[{"ice":"connected","pair":[["srflx","udp"],["srflx","udp"]],"gathered":["host","srflx"],"control":true,"inputs":20},{"ice":"connected","pair":[["srflx","udp"],["srflx","udp"]],"gathered":["host","srflx"],"control":true,"inputs":20}]},
+        {"offer":"B","ok":true,"ms":1549,"sides":[{"ice":"connected","pair":[["srflx","udp"],["srflx","udp"]],"gathered":["host","srflx"],"control":true,"inputs":20},{"ice":"connected","pair":[["srflx","udp"],["srflx","udp"]],"gathered":["host","srflx"],"control":true,"inputs":20}]},
+        {"offer":"B","ok":true,"ms":1606,"sides":[{"ice":"connected","pair":[["srflx","udp"],["srflx","udp"]],"gathered":["host","srflx"],"control":true,"inputs":20},{"ice":"connected","pair":[["srflx","udp"],["srflx","udp"]],"gathered":["host","srflx"],"control":true,"inputs":20}]},
+        {"offer":"A","ok":true,"ms":1924,"sides":[{"ice":"connected","pair":[["srflx","udp"],["srflx","udp"]],"gathered":["host","srflx"],"control":true,"inputs":20},{"ice":"connected","pair":[["srflx","udp"],["srflx","udp"]],"gathered":["host","srflx"],"control":true,"inputs":20}]}
+      ]
+    },
+    "strict,strict": {
+      "waitSeconds": 10,
+      "udpProbe": [{"sameMapping": false, "acceptedUncontactedSource": false}, {"sameMapping": false, "acceptedUncontactedSource": false}],
+      "runs": [
+        {"offer":"A","ok":false,"ms":10187,"sides":[{"ice":"checking","pair":null,"gathered":["host","srflx"],"control":false,"inputs":0},{"ice":"checking","pair":null,"gathered":["host","srflx"],"control":false,"inputs":0}]},
+        {"offer":"B","ok":false,"ms":10210,"sides":[{"ice":"checking","pair":null,"gathered":["host","srflx"],"control":false,"inputs":0},{"ice":"checking","pair":null,"gathered":["host","srflx"],"control":false,"inputs":0}]},
+        {"offer":"B","ok":false,"ms":10207,"sides":[{"ice":"checking","pair":null,"gathered":["host","srflx"],"control":false,"inputs":0},{"ice":"checking","pair":null,"gathered":["host","srflx"],"control":false,"inputs":0}]},
+        {"offer":"A","ok":false,"ms":10180,"sides":[{"ice":"checking","pair":null,"gathered":["host","srflx"],"control":false,"inputs":0},{"ice":"checking","pair":null,"gathered":["host","srflx"],"control":false,"inputs":0}]},
+        {"offer":"A","ok":false,"ms":10282,"sides":[{"ice":"checking","pair":null,"gathered":["host","srflx"],"control":false,"inputs":0},{"ice":"checking","pair":null,"gathered":["host","srflx"],"control":false,"inputs":0}]},
+        {"offer":"B","ok":false,"ms":10176,"sides":[{"ice":"checking","pair":null,"gathered":["host","srflx"],"control":false,"inputs":0},{"ice":"checking","pair":null,"gathered":["host","srflx"],"control":false,"inputs":0}]},
+        {"offer":"B","ok":false,"ms":10193,"sides":[{"ice":"checking","pair":null,"gathered":["host","srflx"],"control":false,"inputs":0},{"ice":"checking","pair":null,"gathered":["host","srflx"],"control":false,"inputs":0}]},
+        {"offer":"A","ok":false,"ms":10223,"sides":[{"ice":"checking","pair":null,"gathered":["host","srflx"],"control":false,"inputs":0},{"ice":"checking","pair":null,"gathered":["host","srflx"],"control":false,"inputs":0}]}
+      ]
+    },
+    "real-wa": {
+      "waitSeconds": 15,
+      "runs": [
+        {"offer":"A","ok":false,"ms":15176,"sides":[{"ice":"checking","pair":null,"gathered":["host"],"iceRole":null,"checks":null,"control":false,"inputs":0},{"ice":"new","pair":null,"gathered":["host","srflx"],"iceRole":null,"checks":null,"control":false,"inputs":0}]},
+        {"offer":"B","ok":false,"ms":15193,"sides":[{"ice":"checking","pair":null,"gathered":["host"],"iceRole":null,"checks":null,"control":false,"inputs":0},{"ice":"new","pair":null,"gathered":["host","srflx"],"iceRole":null,"checks":null,"control":false,"inputs":0}]},
+        {"offer":"B","ok":false,"ms":15174,"sides":[{"ice":"checking","pair":null,"gathered":["host"],"iceRole":null,"checks":null,"control":false,"inputs":0},{"ice":"new","pair":null,"gathered":["host","srflx"],"iceRole":null,"checks":null,"control":false,"inputs":0}]},
+        {"offer":"A","ok":false,"ms":15183,"sides":[{"ice":"checking","pair":null,"gathered":["host"],"iceRole":null,"checks":null,"control":false,"inputs":0},{"ice":"new","pair":null,"gathered":["host","srflx"],"iceRole":null,"checks":null,"control":false,"inputs":0}]},
+        {"offer":"A","ok":false,"ms":15259,"sides":[{"ice":"checking","pair":null,"gathered":["host"],"iceRole":null,"checks":null,"control":false,"inputs":0},{"ice":"new","pair":null,"gathered":["host","srflx"],"iceRole":null,"checks":null,"control":false,"inputs":0}]},
+        {"offer":"B","ok":false,"ms":15197,"sides":[{"ice":"checking","pair":null,"gathered":["host"],"iceRole":null,"checks":null,"control":false,"inputs":0},{"ice":"new","pair":null,"gathered":["host","srflx"],"iceRole":null,"checks":null,"control":false,"inputs":0}]}
+      ]
+    },
+    "real-servers": {
+      "waitSeconds": 15,
+      "runs": [
+        {"offer":"A","ok":true,"ms":3721,"sides":[{"ice":"connected","pair":[["host","udp"],["srflx","udp"]],"gathered":["host","srflx"],"iceRole":null,"checks":{"sent":5,"received":5},"control":true,"inputs":20},{"ice":"connected","pair":[["srflx","udp"],["srflx","udp"]],"gathered":["host","srflx"],"iceRole":null,"checks":{"sent":5,"received":5},"control":true,"inputs":20}]},
+        {"offer":"B","ok":true,"ms":3258,"sides":[{"ice":"connected","pair":[["host","udp"],["srflx","udp"]],"gathered":["host","srflx"],"iceRole":null,"checks":{"sent":5,"received":5},"control":true,"inputs":20},{"ice":"connected","pair":[["srflx","udp"],["srflx","udp"]],"gathered":["host","srflx"],"iceRole":null,"checks":{"sent":5,"received":5},"control":true,"inputs":20}]},
+        {"offer":"B","ok":true,"ms":3467,"sides":[{"ice":"connected","pair":[["host","udp"],["srflx","udp"]],"gathered":["host","srflx"],"iceRole":null,"checks":{"sent":24,"received":5},"control":true,"inputs":20},{"ice":"connected","pair":[["srflx","udp"],["srflx","udp"]],"gathered":["host","srflx"],"iceRole":null,"checks":{"sent":5,"received":4},"control":true,"inputs":20}]},
+        {"offer":"A","ok":true,"ms":2969,"sides":[{"ice":"connected","pair":[["host","udp"],["srflx","udp"]],"gathered":["host","srflx"],"iceRole":null,"checks":{"sent":5,"received":5},"control":true,"inputs":20},{"ice":"connected","pair":[["srflx","udp"],["srflx","udp"]],"gathered":["host","srflx"],"iceRole":null,"checks":{"sent":5,"received":5},"control":true,"inputs":20}]},
+        {"offer":"A","ok":true,"ms":4187,"sides":[{"ice":"connected","pair":[["host","udp"],["srflx","udp"]],"gathered":["host","srflx"],"iceRole":null,"checks":{"sent":5,"received":5},"control":true,"inputs":20},{"ice":"connected","pair":[["srflx","udp"],["srflx","udp"]],"gathered":["host","srflx"],"iceRole":null,"checks":{"sent":5,"received":5},"control":true,"inputs":20}]},
+        {"offer":"B","ok":true,"ms":2959,"sides":[{"ice":"connected","pair":[["host","udp"],["srflx","udp"]],"gathered":["host","srflx"],"iceRole":null,"checks":{"sent":5,"received":5},"control":true,"inputs":20},{"ice":"connected","pair":[["srflx","udp"],["srflx","udp"]],"gathered":["host","srflx"],"iceRole":null,"checks":{"sent":5,"received":5},"control":true,"inputs":20}]}
+      ]
+    },
+    "real-wb": {
+      "waitSeconds": 15,
+      "runs": [
+        {"offer":"A","ok":false,"ms":15552,"sides":[{"ice":"checking","pair":null,"gathered":["host"],"iceRole":null,"checks":null,"control":false,"inputs":0},{"ice":"new","pair":null,"gathered":["host","srflx"],"iceRole":null,"checks":null,"control":false,"inputs":0}]},
+        {"offer":"B","ok":false,"ms":15282,"sides":[{"ice":"checking","pair":null,"gathered":["host"],"iceRole":null,"checks":null,"control":false,"inputs":0},{"ice":"new","pair":null,"gathered":["host","srflx"],"iceRole":null,"checks":null,"control":false,"inputs":0}]},
+        {"offer":"B","ok":false,"ms":15297,"sides":[{"ice":"checking","pair":null,"gathered":["host"],"iceRole":null,"checks":null,"control":false,"inputs":0},{"ice":"new","pair":null,"gathered":["host","srflx"],"iceRole":null,"checks":null,"control":false,"inputs":0}]},
+        {"offer":"A","ok":false,"ms":15294,"sides":[{"ice":"checking","pair":null,"gathered":["host"],"iceRole":null,"checks":null,"control":false,"inputs":0},{"ice":"new","pair":null,"gathered":["host","srflx"],"iceRole":null,"checks":null,"control":false,"inputs":0}]},
+        {"offer":"A","ok":false,"ms":15268,"sides":[{"ice":"checking","pair":null,"gathered":["host"],"iceRole":null,"checks":null,"control":false,"inputs":0},{"ice":"new","pair":null,"gathered":["host","srflx"],"iceRole":null,"checks":null,"control":false,"inputs":0}]},
+        {"offer":"B","ok":false,"ms":15299,"sides":[{"ice":"checking","pair":null,"gathered":["host"],"iceRole":null,"checks":null,"control":false,"inputs":0},{"ice":"new","pair":null,"gathered":["host","srflx"],"iceRole":null,"checks":null,"control":false,"inputs":0}]}
+      ]
+    },
+    "real-turn": {
+      "waitSeconds": 30,
+      "runs": [
+        {"offer":"A","ok":true,"ms":4222,"sides":[{"ice":"connected","pair":[["relay","udp"],["srflx","udp"]],"gathered":["relay"],"iceRole":null,"checks":{"sent":5,"received":5},"control":true,"inputs":20},{"ice":"connected","pair":[["host","udp"],["relay","udp"]],"gathered":["host","srflx"],"iceRole":null,"checks":{"sent":6,"received":5},"control":true,"inputs":20}]},
+        {"offer":"B","ok":true,"ms":3512,"sides":[{"ice":"connected","pair":[["relay","udp"],["srflx","udp"]],"gathered":["relay"],"iceRole":null,"checks":{"sent":5,"received":4},"control":true,"inputs":20},{"ice":"connected","pair":[["host","udp"],["relay","udp"]],"gathered":["host","srflx"],"iceRole":null,"checks":{"sent":7,"received":4},"control":true,"inputs":20}]},
+        {"offer":"B","ok":true,"ms":3881,"sides":[{"ice":"connected","pair":[["relay","udp"],["srflx","udp"]],"gathered":["relay"],"iceRole":null,"checks":{"sent":5,"received":5},"control":true,"inputs":20},{"ice":"connected","pair":[["host","udp"],["relay","udp"]],"gathered":["host","srflx"],"iceRole":null,"checks":{"sent":6,"received":5},"control":true,"inputs":20}]},
+        {"offer":"A","ok":true,"ms":2512,"sides":[{"ice":"connected","pair":[["relay","udp"],["srflx","udp"]],"gathered":["relay"],"iceRole":null,"checks":{"sent":4,"received":4},"control":true,"inputs":20},{"ice":"connected","pair":[["host","udp"],["relay","udp"]],"gathered":["host","srflx"],"iceRole":null,"checks":{"sent":6,"received":4},"control":true,"inputs":20}]},
+        {"offer":"A","ok":true,"ms":2535,"sides":[{"ice":"connected","pair":[["relay","udp"],["srflx","udp"]],"gathered":["relay"],"iceRole":null,"checks":{"sent":4,"received":4},"control":true,"inputs":20},{"ice":"connected","pair":[["host","udp"],["relay","udp"]],"gathered":["host","srflx"],"iceRole":null,"checks":{"sent":6,"received":4},"control":true,"inputs":20}]},
+        {"offer":"B","ok":true,"ms":2881,"sides":[{"ice":"connected","pair":[["relay","udp"],["srflx","udp"]],"gathered":["relay"],"iceRole":null,"checks":{"sent":5,"received":4},"control":true,"inputs":20},{"ice":"connected","pair":[["host","udp"],["relay","udp"]],"gathered":["host","srflx"],"iceRole":null,"checks":{"sent":5,"received":5},"control":true,"inputs":20}]}
+      ]
+    }
+  },
+  "publicStunProbes": {"Windows": {"observations": [{"responder": "stun.cloudflare.com", "reply": false, "localGlobal": false, "mappedSameAsLocal": null}, {"responder": "stun.l.google.com", "reply": false, "localGlobal": false, "mappedSameAsLocal": null}], "sameMappedEndpoint": null}, "LinuxB": {"observations": [{"responder": "stun.cloudflare.com", "reply": true, "localGlobal": false, "mappedSameAsLocal": false}, {"responder": "stun.l.google.com", "reply": true, "localGlobal": false, "mappedSameAsLocal": false}], "sameMappedEndpoint": true}, "LinuxA": {"observations": [{"responder": "stun.cloudflare.com", "reply": true, "localGlobal": true, "mappedSameAsLocal": true}, {"responder": "stun.l.google.com", "reply": false, "localGlobal": true, "mappedSameAsLocal": null}], "sameMappedEndpoint": null}},
+  "unsolicitedUdp": [{"sender": "B", "listener": "A", "received": true}, {"sender": "B", "listener": "A", "received": true}, {"sender": "A", "listener": "B", "received": false}, {"sender": "A", "listener": "B", "received": true}, {"sender": "W", "listener": "A", "received": false}, {"sender": "W", "listener": "A", "received": false}, {"sender": "W", "listener": "B", "received": false}, {"sender": "W", "listener": "B", "received": false}],
+  "instrumentationInterruptions": [{"case": "real-servers", "round": 4, "offer": "A", "reason": "CDP control channel timed out before a complete observation. Repeated this slot with a longer CDP timeout; the 15 s ICE deadline stayed the same."}, {"case": "real-wb", "round": 2, "offer": "B", "reason": "CDP control channel timed out before a complete observation. Repeated this slot with a longer CDP timeout; the 15 s ICE deadline stayed the same."}]
+}

@@ -51,6 +51,20 @@ Host 工作区检查覆盖 th12 的原始音轨输入与 `assets-eagler` 成品�
 
 `react-main/browser-session-mounted.test.mjs` 通过生产页面、房间服务与 Runtime 协议边界检查入房、准备、开局、退出和原生返回菜单。旁观场景按产品目录中的旁观能力遍历，在桌面与手机环境下各连续三次进入和退出，验证房间身份、同一实例、DATA 复用及加载遮罩解除，并检查全屏与角色切换。夹具启用测试作品，作品身份和网络策略沿用产品目录；`multiplayer-services.test.mjs` 同时覆盖晚加入旁观的程序版本匹配与本地 Relay 交互。真实游戏画面、输入同步和多设备链路按对应作品的浏览器验收入口运行。
 
+## 资源导入与启动验收
+
+安装弹窗和启动准备共用 `app/services/game-music-selection.ts` 的曲目规则，按作品、模式和完整 OGG 偏好判断何时可以开始。`react-main/game-preparation.test.mjs` 验证启动曲目齐备后可继续后台处理。挂载测试从房间安装入口检查导入返回、下载进度、取消和重试。
+
+安装弹窗与游戏内导入共用 `browser-ports.ts` 的游戏文件过滤策略。挂载回归从两个导入按钮检查模拟 iPhone 的多选与取消；系统文件是否可选和实际导入结果，须在 iPhone 上分别选择 DAT、ZIP、RAR 验证。
+
+大包验收分别选择小 ZIP、大条目 ZIP 和 RAR，覆盖完成、取消及临时文件清理。ZIP 先读条目表，RAR 进入解压 Worker，两种格式不能互相代替。真机测试使用刷新后的候选页面，记录输入哈希、构建与转换结果；临时注入候选的结果只适用于该候选。
+
+房间安装的挂载测试已覆盖打开、关闭、导入和重试。补查必需资源未齐、跳过语言、跳过音乐及关闭启动窗口，核对启动是否继续、保存的偏好和任务释放；实际游戏与网络对局按逐作入口验收。
+
+首次水合验收使用发布产物，直接打开并刷新首页、联机大厅与语言入口，等待启动就绪并收集 `pageerror` 和启动失败信息。`browser/test-pwa-boot.py` 已有页面异常采集，可在此扩展入口覆盖；水合前 HTML 检查不能证明 React 接管成功。真实设备复现仍需对应设备与浏览器。
+
+服务器产物回归尚需加入 th128 的合法 Package 声明，以及修改包身份并重新签库存后仍拒绝发布的反例。Site Manifest 允许合法声明，结构校验通过与实际导入启动分别记录。复用生产程序快照验收测试站时，通过 `refresh-deployment-app-shell.mjs --shared-overrides` 提供测试 Relay、遥测与测试标记，并核对实际大厅和 WebSocket 入口。
+
 ## 浏览器环境
 
 `npm run test:room-runtime-retention:browser` 按产品目录的旁观能力选择作品，使用真实多人 Wasm、两名玩家、一名旁观者和本地 Relay，连续三次从旁观回到原生菜单并重进同一局。显式设置 `ROOM_RUNTIME_GAME`、`ROOM_RUNTIME_ROOT`、`ROOM_RUNTIME_DATA`、`EAGLER_SHARED_GOTHIC` 和 `EAGLER_SHARED_UNIFONT`；结果与截图位于 `.cache/native-room-retention/<game>/`。

@@ -24,7 +24,7 @@ public:
     PlayerLife(PlayerMotion& m,ShotControlState& c,AnmVm& b,AttackAreas& a,Rng& r,PlayerLifeActions& out):motion(m),control(c),body(b),areas(a),random(r),actions(out){}
     void damage(DamageRules&,const ShotResource&);
     bool collide(PlayerHazards&,float hit_radius,DamageRules&,const ShotResource&);
-    void recover(const PlayfieldLimits&);
+    void recover(const PlayfieldLimits&,bool rework_pofv=false);
     void enter();
     void update_timers(const FrameTiming&);
 };

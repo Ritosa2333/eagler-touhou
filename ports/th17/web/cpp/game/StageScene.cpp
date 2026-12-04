@@ -8,6 +8,8 @@ bool StageScene::initialize(const StageCamera& initial_camera){
     if(initialized)return fail("Background scene already initialized");if(!file.error.empty())return fail(file.error);if(!animations.resource(bank))return fail("Background animation bank unavailable");
     script.state.camera=initial_camera;view_direction=initial_camera.direction;script.state.camera.position={0,0,-600};script.state.camera.direction={0,300,600};script.state.camera.up={0,1,0};script.state.camera.eye_offset={};script.state.camera.target_offset={};script.state.timer.set(0);script.state.culling_distance_squared=9999999.f;
     for(u32 i=0;i<file.objects.size();++i){object_flags[i]=1;for(const auto& p:file.objects[i].primitives){if(p.animation>=primitives.size())return fail("Background primitive index outside pool");if(!bind(primitives[p.animation],p.script))return false;}}
+    stage_bounds.reserve(file.objects.size());
+    for(const auto& object:file.objects)stage_bounds.push_back(StageVisibility::bounds(object));
     for(u32 i=0;i<file.instances.size();++i){
         const auto& instance=file.instances[i];
         instance_flags[i]=instance.flags;
@@ -36,21 +38,51 @@ bool StageScene::update(const StageSceneFrame& f){
 bool StageScene::draw(AnmRenderer& renderer,ZunGraphics& graphics,i32 layer,const GraphicsViewport& viewport,Vec2 origin){
     return draw_layers(renderer,graphics,layer,layer,viewport,origin);
 }
+std::vector<u8>& StageScene::visibility_for(const AnmCamera& camera,const GraphicsViewport& viewport,Vec2 origin){
+    std::array<u32,41> key;
+    const auto append=[&](size_t offset,const Matrix4& matrix){
+        for(size_t i=0;i<16;++i)key[offset+i]=float_to_bits(matrix.m[i]);
+    };
+    append(0,camera.view);
+    append(16,camera.projection);
+    key[32]=float_to_bits(camera.eye.x);
+    key[33]=float_to_bits(camera.eye.y);
+    key[34]=float_to_bits(camera.eye.z);
+    // Each viewport location/dimension is a full 32-bit integer.
+    // Fold none of the float inputs, including signed zero.
+    key[35]=viewport.x;key[36]=viewport.y;key[37]=viewport.width;key[38]=viewport.height;
+    key[39]=float_to_bits(viewport.near_depth);key[40]=float_to_bits(viewport.far_depth);
+    for(auto& entry:visibility_cache)
+        if(entry.valid&&entry.key==key&&entry.origin[0]==float_to_bits(origin.x)&&
+           entry.origin[1]==float_to_bits(origin.y)&&entry.distance==float_to_bits(script.state.culling_distance_squared))
+            return entry.entries;
+    auto& entry=visibility_cache[next_visibility_cache];
+    next_visibility_cache=(next_visibility_cache+1)%visibility_cache.size();
+    entry.key=key;
+    entry.origin={float_to_bits(origin.x),float_to_bits(origin.y)};
+    entry.distance=float_to_bits(script.state.culling_distance_squared);
+    entry.entries.assign(file.instances.size(),0);
+    entry.valid=true;
+    return entry.entries;
+}
 bool StageScene::draw_layers(AnmRenderer& renderer,ZunGraphics& graphics,i32 first,i32 last,const GraphicsViewport& viewport,Vec2 origin){
     if(!error.empty())return false;if(!initialized)return fail("Background scene not initialized");auto camera_state=script.state.camera;camera_state.direction=view_direction;const auto camera=stage_camera(camera_state,viewport);renderer.set_viewport(viewport);renderer.set_camera(camera);
     const StageVisibility visibility(camera,viewport,origin,script.state.culling_distance_squared);
+    auto& visible=visibility_for(camera,viewport,origin);
     for(i32 layer=first;layer<=last;++layer){
-        if(!draw_layer(renderer,graphics,layer,camera,visibility))return false;
+        if(!draw_layer(renderer,graphics,layer,camera,visibility,visible))return false;
         if(layer==last)break;
     }
     return true;
 }
-bool StageScene::draw_layer(AnmRenderer& renderer,ZunGraphics& graphics,i32 layer,const AnmCamera& camera,const StageVisibility& visibility){
+bool StageScene::draw_layer(AnmRenderer& renderer,ZunGraphics& graphics,i32 layer,const AnmCamera& camera,const StageVisibility& visibility,std::vector<u8>& visible){
     for(u32 i=0;i<embedded.size();++i)if(script.state.animation_layers[i]==layer){renderer.flush();graphics.set_fog(false);graphics.set_depth_mask(false);if(renderer.draw(embedded[i])==-2)return fail(renderer.error);}
     renderer.flush();if(!draw_objects){graphics.set_depth_mask(false);return true;}graphics.set_fog(true);
     if(layer<i32(INT8_MIN)||layer>i32(INT8_MAX))return true;
     for(u32 i:layer_instances[u8(layer)]){const auto& instance=file.instances[i];const auto& object=file.objects[u32(instance.object)];
-        if(!visibility.visible(object,instance.position)){culled_instances++;instance_flags[i]&=~1;continue;}object_flags[u32(instance.object)]|=2;
+        auto& result=visible[i];
+        if(!result)result=visibility.visible(stage_bounds[u32(instance.object)],instance.position)?2:1;
+        if(result==1){culled_instances++;instance_flags[i]&=~1;continue;}object_flags[u32(instance.object)]|=2;
         for(const auto& p:object.primitives){if(p.type!=0)continue;auto& vm=primitives[p.animation];auto& v=vm.visual;const u32 mode=v.draw_mode();if(mode>=4){v.translation={float(p.position.x+instance.position.x),float(p.position.y+instance.position.y),float(p.position.z+instance.position.z)};// The original looks up the selected bank/index only for a nonzero
             // STD size. A delayed sprite instruction can leave vm.sprite null.
             if(p.size.x!=0||p.size.y!=0){auto* source=vm.sprite_resource?vm.sprite_resource:vm.resource;if(!source||v.sprite<0||u32(v.sprite)>=source->sprites.size())return fail("Background primitive sprite unavailable");const auto& sprite=source->sprites[u32(v.sprite)];if(p.size.x!=0){v.scale.x=float(p.size.x/sprite.width);v.flags|=8;}if(p.size.y!=0){v.scale.y=float(p.size.y/sprite.height);v.flags|=8;}}}

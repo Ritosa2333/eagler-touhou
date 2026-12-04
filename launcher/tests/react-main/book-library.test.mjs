@@ -91,6 +91,38 @@ test('multiplayer game picker and covers share selection while favorites persist
   await click('.book-lobby-picker-trigger');
   assert.equal(node(favorite).getAttribute('aria-checked'),'true');
 });
+test('the multiplayer sidebar reserves Fan games and lists published fan entries in their own group', async () => {
+  const makeProducts = ids => api.createLibraryProducts(ids, path => path, id => '?game=' + id);
+  const [mainline] = makeProducts(['th06mp']);
+  const fanGames = makeProducts(['thsss', 'hsob']).map(product => ({...product, id: product.id + 'mp', multiplayer: true}));
+  const container = env.document.createElement('div');
+  env.document.body.append(container);
+  root = createRoot(container);
+  const render = products => React.act(async () => root.render(React.createElement(api.LocaleProvider, {locale:'zh-CN'},
+    React.createElement(api.BookDirectoryGames, {products, onSelect() {}}))));
+  const category = '[data-book-category="doujin"]';
+  const members = group => [...env.document.querySelectorAll(`[data-book-category-group="${group}"] [data-lobby-rail-product]`)]
+    .map(row => row.dataset.lobbyRailProduct);
+
+  await render([mainline, {...fanGames[0], hidden:true}]);
+  assert.equal(node(category).textContent, '同人0');
+  assert.equal(node(category).disabled, true);
+  await click('.book-lobby-picker-trigger');
+  assert.equal(env.document.querySelector('[data-lobby-category="doujin"]'), null);
+  await click('.book-lobby-menu-all');
+
+  await render([fanGames[0], mainline, fanGames[1]]);
+  assert.equal(node(category).textContent, '同人2');
+  await click(category);
+  assert.equal(node(category).getAttribute('aria-expanded'), 'true');
+  assert.deepEqual(members('doujin'), ['hsobmp', 'thsssmp']);
+  assert.deepEqual(members('original'), ['th06mp']);
+  await click('[data-lobby-rail-product="thsssmp"] .book-rail-game');
+  assert.equal(node('[data-lobby-toggle="thsssmp"]').getAttribute('aria-checked'), 'true');
+  await click('.book-lobby-picker-trigger');
+  assert.deepEqual([...node('[data-lobby-category="doujin"]').querySelectorAll('[data-lobby-product]')]
+    .map(row => row.dataset.lobbyProduct), ['hsobmp', 'thsssmp']);
+});
 async function mount(products, locale = 'en') {
   const activated = [], container = env.document.createElement('div'); env.document.body.append(container); root = createRoot(container);
   await React.act(async () => root.render(React.createElement(api.MemoryRouter, null, React.createElement(api.LocaleProvider, {locale},

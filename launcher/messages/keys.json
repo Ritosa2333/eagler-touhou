@@ -1,4 +1,7 @@
 {
+  "account.closeAccount": {"id": "account_closeAccount", "params": []},
+  "account.closeConsequences": {"id": "account_closeConsequences", "params": []},
+  "account.closed": {"id": "account_closed", "params": []},
   "feedback.replies": {"id": "feedback_replies", "params": []},
   "feedback.empty": {"id": "feedback_empty", "params": []},
   "feedback.missing": {"id": "feedback_missing", "params": []},
@@ -33,6 +36,10 @@
   "installResources.multiSelect": {"id": "installResources_multiSelect", "params": []},
   "installResources.music": {"id": "installResources_music", "params": []},
   "installResources.title": {"id": "installResources_title", "params": []},
+  "installResources.mode": {"id": "installResources_mode", "params": []},
+  "installResources.lazy": {"id": "installResources_lazy", "params": []},
+  "installResources.normal": {"id": "installResources_normal", "params": []},
+  "installResources.recommended": {"id": "installResources_recommended", "params": []},
   "installResources.data": {"id": "installResources_data", "params": []},
   "installResources.required": {"id": "installResources_required", "params": []},
   "installResources.optional": {"id": "installResources_optional", "params": []},
@@ -62,6 +69,8 @@
     "id": "downloadTasks_acquire",
     "params": []
   },
+  "transfer.skipSlowDownload": {"id": "transfer_skipSlowDownload", "params": []},
+  "transfer.skipRoomDownload": {"id": "transfer_skipRoomDownload", "params": []},
   "downloadTasks.title": {
     "id": "downloadTasks_title",
     "params": []
@@ -1690,6 +1699,10 @@
     "id": "room_cheatHint",
     "params": []
   },
+  "room.reworkPoFV": {
+    "id": "room_reworkPoFV",
+    "params": []
+  },
   "room.localChargePriority": {
     "id": "room_localChargePriority",
     "params": []
@@ -1700,6 +1713,26 @@
   },
   "room.challengeMode": {
     "id": "room_challengeMode",
+    "params": []
+  },
+  "room.freezeMotivationMultiplier": {
+    "id": "room_freezeMotivationMultiplier",
+    "params": []
+  },
+  "room.freezeMotivationHint": {
+    "id": "room_freezeMotivationHint",
+    "params": []
+  },
+  "room.freezeMotivationDefault": {
+    "id": "room_freezeMotivationDefault",
+    "params": []
+  },
+  "room.randomCirnoPalette": {
+    "id": "room_randomCirnoPalette",
+    "params": []
+  },
+  "room.randomCirnoPaletteHint": {
+    "id": "room_randomCirnoPaletteHint",
     "params": []
   },
   "room.th15ChapterThreshold": {
@@ -2472,6 +2505,18 @@
     "params": [
       "count"
     ]
+  },
+  "room.parallel": {
+    "id": "room_parallel",
+    "params": ["count"]
+  },
+  "game.title.th128mp": {
+    "id": "game_title_th128mp",
+    "params": []
+  },
+  "multiplayer.loadout.cirno": {
+    "id": "multiplayer_loadout_cirno",
+    "params": []
   },
   "room.watching": {
     "id": "room_watching",
@@ -3795,6 +3840,14 @@
     "id": "file_missingSavePrompt",
     "params": []
   },
+  "file.noScoreToExport": {
+    "id": "file_noScoreToExport",
+    "params": []
+  },
+  "file.scoreReadOnly": {
+    "id": "file_scoreReadOnly",
+    "params": []
+  },
   "file.missingReplayPrompt": {
     "id": "file_missingReplayPrompt",
     "params": []
@@ -5058,6 +5111,10 @@
     "id": "networkCheck_checking",
     "params": []
   },
+  "networkCheck.udpAvailable": {"id": "networkCheck_udpAvailable", "params": []},
+  "networkCheck.directLimited": {"id": "networkCheck_directLimited", "params": []},
+  "networkCheck.undetermined": {"id": "networkCheck_undetermined", "params": []},
+  "networkCheck.directHelp": {"id": "networkCheck_directHelp", "params": []},
   "networkCheck.wsLatency": {
     "id": "networkCheck_wsLatency",
     "params": [
@@ -5840,6 +5897,10 @@
   },
   "help.thpracMobilePanels": {
     "id": "help_thpracMobilePanels",
+    "params": []
+  },
+  "help.th128ThpracTouch": {
+    "id": "help_th128ThpracTouch",
     "params": []
   },
   "player.switchLandscape": {

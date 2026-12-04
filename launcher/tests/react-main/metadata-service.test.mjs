@@ -165,6 +165,7 @@ test('metadata: latest per-game read wins and dispose prevents stale read/networ
 test('metadata: host publication, test-only product and multiplayer-runtime filters retain main policy', async () => {
   const published = host({th06: hostGame('th06'), th07: hostGame('th07', {multiplayerRuntime: 'runtime/th07/mp.html'}),
     th075: hostGame('th075', {multiplayerRuntime: 'runtime/th075/mp.html'}),
+    th14: hostGame('th14', {gameData: {...hostGame('th14').gameData, path: 'th14.dat'}, multiplayerRuntime: 'runtime/th14/mp.html'}),
     th17: hostGame('th17', {
       gameData: {...hostGame('th17').gameData, path: 'th17.dat'}, multiplayerRuntime: 'runtime/th17/mp.html',
     }), th20: hostGame('th20')});
@@ -172,7 +173,7 @@ test('metadata: host publication, test-only product and multiplayer-runtime filt
   const normal = fixture(network(published));
   for (const product of testProducts) assert.equal(normal.getSnapshot().products.includes(product), false);
   await normal.initialize();
-  assert.deepEqual(normal.getSnapshot().products, ['th06', 'th07', 'th075', 'th17', 'th07mp', 'th075mp', 'th17mp']);
+  assert.deepEqual(normal.getSnapshot().products, ['th06', 'th07', 'th075', 'th14', 'th17', 'th07mp', 'th075mp', 'th14mp', 'th17mp']);
   normal.dispose();
   for (const extra of [{testBuild: true}, {baseUrl: 'https://launcher.invalid/deploy/?test'}]) {
     const service = fixture(network(published), extra); await service.initialize();
@@ -185,8 +186,8 @@ test('metadata: host publication, test-only product and multiplayer-runtime filt
 });
 
 test('published experimental games and multiplayer runtimes require the visibility preference', async () => {
-  const experimental = ['th01', 'th02', 'th03', 'th04', 'th13', 'th14', 'th19', 'th20', 'hsob'];
-  const multiplayer = ['th01', 'th02', 'th03', 'th04', 'th13', 'th14', 'th19'];
+  const experimental = ['th01', 'th02', 'th03', 'th04', 'th13', 'th19', 'th20', 'hsob'];
+  const multiplayer = ['th01', 'th02', 'th03', 'th04', 'th13', 'th19'];
   const games = Object.fromEntries(experimental.map(game => [game, hostGame(game,
     multiplayer.includes(game) ? {multiplayerRuntime: `runtime/${game}/mp.html`} : {})]));
   const products = [...experimental, ...multiplayer.map(game => `${game}mp`)];
@@ -195,6 +196,31 @@ test('published experimental games and multiplayer runtimes require the visibili
     for (const product of products) assert.equal(service.getSnapshot().products.includes(product), testBuild, product);
     await service.initialize();
     for (const product of products) assert.equal(service.getSnapshot().products.includes(product), testBuild, product);
+    service.dispose();
+  }
+});
+
+test('TH128 room product requires the pinned local preview Host and a loopback Relay', async () => {
+  const layout = `sha256-${'b'.repeat(64)}`, lang = 'lang_zh-hans';
+  const game = hostGame('th128', {runtime: `runtime/th128/${hash}/th128.html`,
+    multiplayerRuntime: `runtime/th128/multiplayer/${hash}/th128.html`,
+    gameData: {...hostGame('th128').gameData, path: 'th128.dat', layout},
+    languageOptions: [{id: lang, pack: null}], languages: [],
+    offlineCompatibility: {schema: 'eagler-touhou/offline-game-pack/1', requiredShared: [],
+      runtimeCompatibility: {protocol: 'eagler-touhou/1', dataLayout: layout, versionSource: 'offline-pack'},
+      languages: {source: 'offline-pack', baseline: [lang]}}});
+  const manifest = {schema: 'eagler-touhou/site-manifest/1', protocol: 'eagler-touhou/1', profile: 'th128-multiplayer-local-preview',
+    shared: {resourceMode: 'import', testBuild: true, runtimeManifest: 'runtime-manifest.json', netplayRelay: 'ws://127.0.0.1:49285/'}, games: {th128: game}};
+  const own = 'http://127.0.0.1:49284/deploy/';
+  for (const [published, baseUrl, expected] of [[manifest, own, true], [manifest, 'https://public.invalid/?test', false],
+    [{...manifest, profile: 'web-validation-test'}, own, false],
+    [{...manifest, shared: {...manifest.shared, netplayRelay: 'wss://public.invalid/'}}, own, false],
+    [{...manifest, shared: {...manifest.shared, netplayRelayFallbacks: ['wss://public.invalid/']}}, own, false],
+    [{...manifest, shared: {...manifest.shared, netplayRelay: undefined}}, own, false]]) {
+    const service = fixture(network(published), {baseUrl, testBuild: true});
+    assert.equal(service.getSnapshot().products.includes('th128mp'), false, 'boot must not advertise the room');
+    await service.initialize();
+    assert.equal(service.getSnapshot().products.includes('th128mp'), expected);
     service.dispose();
   }
 });

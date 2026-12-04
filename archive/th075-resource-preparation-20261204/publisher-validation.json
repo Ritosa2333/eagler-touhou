@@ -1,0 +1,18 @@
+{
+  "sourceRevision": "ad952f6c96a1be37cb6c8c6ae2d7e218b4102b74",
+  "publisherCommand": "node scripts/package-frontend-publisher.mjs OUTPUT SOURCE_PROVENANCE",
+  "publisherFiles": 172,
+  "sourceClean": true,
+  "canonicalFormatSha256": "09b50b04174fe98daa15fc21499aa08bb1938bc3e56d4e5cccc7516b435e38a6",
+  "publishedContractSha256": "09b50b04174fe98daa15fc21499aa08bb1938bc3e56d4e5cccc7516b435e38a6",
+  "expandedChecksNotPassed": [
+    {
+      "suite": "package-module-fixture",
+      "reason": "isolated browser module closure rejects the existing bare fflate import in package/stored-zip.mjs"
+    },
+    {
+      "suite": "refresh-react-artifact",
+      "reason": "synthetic artifact static inventory omits assets/pwa/apple-touch-icon.png"
+    }
+  ]
+}

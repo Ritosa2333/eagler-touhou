@@ -13,7 +13,7 @@ const flatSlots = {
   ],
   th07: [['/th07.dat', 23829135]],
 };
-const supported = new Set(['th06', 'th07', 'th08', 'th09', 'th10', 'th11', 'th12', 'th13', 'th14', 'th15', 'th16', 'th17', 'th19', 'th20']);
+const supported = new Set(['th06', 'th07', 'th075', 'th08', 'th09', 'th10', 'th11', 'th12', 'th128', 'th13', 'th14', 'th15', 'th16', 'th17', 'th19', 'th20']);
 const encoder = new TextEncoder();
 
 export function supportsRetailImport(game) {
@@ -29,14 +29,16 @@ export function retailFontTargets(game) {
 
 export function retailRequiredFiles(game) {
   if (!supportsRetailImport(game)) return [];
-  return game === 'th06' ? PRODUCT_CONTENT.th06.original.files : [`${game}.dat`];
+  return game === 'th06' || game === 'th075' ? PRODUCT_CONTENT[game].original.files : [`${game}.dat`];
 }
 
 export function retailArchiveLimits(game) {
   const datLimit = game === 'th19' || game === 'th20' ? 600 * MiB : 128 * MiB;
   const limits = Object.fromEntries(retailRequiredFiles(game).map(name => [name.toLowerCase(), datLimit]));
   limits['msgothic.ttc'] = limits['unifont.otf'] = 64 * MiB;
-  if (game === 'th06') {
+  if (game === 'th075') {
+    limits['th075.dat'] = 800 * MiB; limits['th075b.dat'] = 192 * MiB; limits['th075bgm.dat'] = 512 * MiB;
+  } else if (game === 'th06') {
     for (const suffix of ['cm', 'ed', 'in', 'md', 'st', 'tl']) limits['th06_' + suffix + '.dat'] = datLimit;
     limits['eagler-hitbox.png'] = 2 * MiB;
   } else {
@@ -108,14 +110,14 @@ async function prepareTh13Data(archive, directory, read, encodeOgg, onTrack, sig
     await read('thbgm.ogg', 64 * MiB);
   if (!music) {
     const pcm = await read('thbgm.dat', 1024 * MiB);
-    if (!pcm || await pcm.slice(0, 4).text() !== 'ZWAV' || pcm.size % 4)
-      throw Error('TH13 import needs thbgm.dat or the original Vorbis archive');
-    onTrack?.({name: 'thbgm.ogg', completed: 0, total: 1});
-    // The native TH13 reader addresses the entire original PCM archive,
-    // including its 16-byte header, by decoded sample position.
-    music = await encodeOgg(pcm, {pcm: true, signal});
+    if (pcm && (await pcm.slice(0, 4).text() !== 'ZWAV' || pcm.size % 4)) throw Error('Invalid th13 PCM archive');
+    if (pcm) {
+      onTrack?.({name: 'thbgm.ogg', completed: 0, total: 1});
+      // The original sample offsets include the 16-byte PCM header.
+      music = await encodeOgg(pcm, {pcm: true, signal});
+    }
   }
-  if (await music.slice(0, 4).text() !== 'OggS') throw Error('Invalid TH13 Vorbis archive');
+  if (music && await music.slice(0, 4).text() !== 'OggS') throw Error('Invalid TH13 Vorbis archive');
   // TH13's retail table repeats some names. Match thdat extraction: the
   // final entry at a name is the one that reaches the prepared directory.
   const entries = new Map();
@@ -141,7 +143,7 @@ async function prepareTh13Data(archive, directory, read, encodeOgg, onTrack, sig
     if (offset + entry.length > 192 * MiB) throw Error('TH13 archive exceeds the supported size');
     await add(entry.name, new Blob([await readRetailThaEntry(archive, 'th13', entry, 32 * MiB)]));
   }
-  await add('thbgm.ogg', music);
+  if (music) await add('thbgm.ogg', music);
   const header = new Uint8Array(12);
   header.set(encoder.encode(TH13_DATA_MAGIC));
   const manifest = encoder.encode(JSON.stringify({schema: TH13_DATA_SCHEMA, game: 'th13', layout: TH13_DATA_LAYOUT, files}));
@@ -149,7 +151,25 @@ async function prepareTh13Data(archive, directory, read, encodeOgg, onTrack, sig
   return {data: new Blob([header, manifest, ...payloads]), music};
 }
 
-export async function createRetailPackage({game, expected, inputs, fontTargets = [], optionalFontTargets = [], loadFont, encodeOgg, onTrack, onPackage, signal}) {
+async function retailRevision(files) {
+  const content = Object.values(files).map(({target, sha256}) => [target, sha256]);
+  return 'retail-' + (await sha256Hex(encoder.encode(JSON.stringify(content)))).slice(0, 32);
+}
+
+// Keep the installed DAT and locally encoded tracks when the player changes language.
+export async function replaceTh128RetailLanguage(current, edition) {
+  const files = {...current.files};
+  const previous = current.components.language?.entries ?? [];
+  for (const row of previous) if (row.id === edition.id) delete files[row.file];
+  const {id, title, blob} = edition, name = (id === 'ja' ? 'lang_ja' : id) + '.zip';
+  const file = 'language:' + id, sha256 = await sha256Hex(blob);
+  files[file] = {source: 'games/th128/language/' + name, target: '/__eagler/language/' + name,
+    bytes: blob.size, sha256, revision: 'local-' + sha256.slice(0, 24)};
+  const language = {type: 'language', entries: [{id, title, file}, ...previous.filter(row => row.id !== id)]};
+  return {...current, files, components: {...current.components, language}, revision: await retailRevision(files)};
+}
+
+export async function createRetailPackage({game, expected, inputs, fontTargets = [], optionalFontTargets = [], loadFont, loadTh128Language, languageAtLaunch = false, encodeOgg, compressResource, onTrack, onPackage, onDataProgress, signal}) {
   const required = retailRequiredFiles(game);
   if (!required.length) throw Error('Original file conversion is unavailable for this game');
   const flat = flatSlots[game] ? await flatLayout(game) : null;
@@ -178,10 +198,11 @@ export async function createRetailPackage({game, expected, inputs, fontTargets =
   const limits = retailArchiveLimits(game);
   for (const name of required) {
     const blob = await read(name, limits[name.toLowerCase()]);
+    archives.set(name, blob);
+    if (game === 'th075') continue;
     directory = await readRetailArchive(blob, game);
     if (game !== 'th06' && !directory.some(entry => new RegExp(`(?:^|/)${game}_\\d{3,4}[a-z]\\.ver$`).test(entry.name)))
       throw Error(`${name}: game version marker does not match ${game.toUpperCase()}`);
-    archives.set(name, blob);
   }
 
   const product = PRODUCT_GAMES[game];
@@ -199,8 +220,28 @@ export async function createRetailPackage({game, expected, inputs, fontTargets =
   }
   const archive = archives.get(required[0]);
   const th13 = game === 'th13' ? await prepareTh13Data(archive, directory, read, encodeOgg, onTrack, signal) : null;
-  const data = th13?.data ?? (flat ? await flatGameData(game, archives, addFile, read) : archive);
+  let th075, tracks075;
+  if (game === 'th075') {
+    const {th075Data, th075MusicTracks} = await import('./th075-retail.mjs');
+    const {createTh075GlyphBank} = await import('./th075-glyphs.mjs');
+    const glyphBank = signal => createTh075GlyphBank(signal, async name =>
+      await read(name, 64 * MiB) ?? await loadFont?.('/' + name));
+    th075 = await th075Data(archive, archives.get('th075b.dat'), glyphBank, signal, onDataProgress, compressResource);
+    const soundtrack = await read('th075bgm.dat', limits['th075bgm.dat']);
+    if (soundtrack) tracks075 = await th075MusicTracks(soundtrack);
+  }
+  const data = th075 ?? th13?.data ?? (flat ? await flatGameData(game, archives, addFile, read) : archive);
   await addFile(product.package.dataTarget, data, base, product.package.dataFileId);
+  let edition;
+  if (game === 'th128') {
+    const row = files[product.package.dataFileId];
+    row.source = 'games/th128/th128.dat';
+    if (expected?.sha256 && expected.sha256 !== row.sha256) throw Error('TH12.8 DAT differs from the declared original');
+    if (!languageAtLaunch) {
+      edition = await loadTh128Language?.(row.sha256);
+      if (edition && !['ja', 'lang_zh-hans', 'lang_en'].includes(edition.id)) throw Error('TH12.8 server language package is unavailable');
+    }
+  }
   for (const target of new Set([...fontTargets, ...optionalFontTargets])) {
     const name = target.slice(1);
     const blob = await read(name, 64 * MiB) ?? await loadFont?.(target);
@@ -212,7 +253,7 @@ export async function createRetailPackage({game, expected, inputs, fontTargets =
     await addFile(target, blob);
   }
 
-  const bgm = game === 'th06' || th13 ? null : await read('thbgm.dat', 1024 * MiB);
+  const bgm = game === 'th06' || game === 'th075' || th13 ? null : await read('thbgm.dat', 1024 * MiB);
   let packedTracks = [];
   if (bgm) {
     const header = await bgm.slice(0, 8).arrayBuffer();
@@ -225,51 +266,75 @@ export async function createRetailPackage({game, expected, inputs, fontTargets =
   const planned = [];
   for (const track of tracks) {
     const name = track.name;
-    const ogg = th13?.music ?? await read(`bgm-ogg/${name}`, 64 * MiB) ?? await read(`music/${name}`, 64 * MiB) ?? await read(`bgm/${name}`, 64 * MiB) ?? await read(name, 64 * MiB);
+    const ogg = th13?.music ?? (game === 'th128' ? await read(`music/ogg/${name}`, 64 * MiB) : null) ?? await read(`bgm-ogg/${name}`, 64 * MiB) ?? await read(`music/${name}`, 64 * MiB) ?? await read(`bgm/${name}`, 64 * MiB) ?? await read(name, 64 * MiB);
     const wavName = name.replace(/\.ogg$/, '.wav');
     const wav = !ogg && game === 'th06' ? await read('bgm/' + wavName, 64 * MiB) ?? await read(wavName, 64 * MiB) : null;
-    if (ogg || wav || bgm) planned.push({...track, ogg, wav});
+    const pcm = tracks075?.get(name)?.pcm;
+    if (ogg || wav || pcm || bgm) planned.push({...track, ogg, wav, pcm});
   }
+  const startup = product.musicRuntime.startupTracks ?? [];
+  planned.sort((a, b) => {
+    const rank = name => startup.includes(name) ? startup.indexOf(name) : startup.length;
+    return rank(a.name) - rank(b.name);
+  });
   const progressive = game !== 'th13' && typeof onPackage === 'function';
   const importId = () => globalThis.crypto?.randomUUID?.().replaceAll('-', '') || `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
   const revision = progressive ? `retail-${importId()}` : null;
   if (progressive) for (const [index, {name}] of planned.entries()) {
-    const id = `music-${index}`;
+    const id = game === 'th128' ? 'ogg:' + name : `music-${index}`;
     // The original track list fixes paths before encoding. OGG sizes/hashes
     // are not known yet; each immutable Store object records its own digest.
-    files[id] = {source: `files/${id}/${name}`, target: `${mount}/${name}`, revision};
+    files[id] = {source: game === 'th128' ? 'games/th128/music/ogg/' + name : `files/${id}/${name}`, target: `${mount}/${name}`, revision};
     music.push(id);
   }
   function descriptor(version) {
     return {schema: PACKAGE_DESCRIPTOR_SCHEMA, game, gameVersion: 'original', revision: version,
-      runtimeRequirement: {protocol: HOST_PROTOCOL, target: game, dataFile: product.package.dataFileId, dataLayout: layout},
-      files, base: {files: base}, components: music.length ? {ogg: {type: 'music', files: music}} : {}};
+      runtimeRequirement: {protocol: HOST_PROTOCOL, target: game, dataFile: product.package.dataFileId, dataLayout: layout, ...(game === 'th128' ? {retailVorbis: 1} : {})},
+      files, base: {files: base}, components: {
+        ...(music.length ? {ogg: {type: game === 'th128' ? 'ogg' : 'music', files: music}} : {}),
+        ...(edition ? {language: {type: 'language', entries: []}} : {}),
+      }};
   }
   const publish = async (completed, name = '') => {
-    if (progressive) await onPackage({descriptor: structuredClone(descriptor(revision)), payloads: new Map(payloads)},
-      {name, completed, total: planned.length});
+    if (!progressive) return;
+    let snapshot = structuredClone(descriptor(revision));
+    const available = new Map(payloads);
+    if (edition) {
+      snapshot = {...await replaceTh128RetailLanguage(snapshot, edition), revision};
+      available.set(snapshot.components.language.entries[0].file, edition.blob);
+    }
+    await onPackage({descriptor: snapshot, payloads: available}, {name, completed, total: planned.length});
   };
   // DATA and the declared soundtrack are available before encoding starts.
   // Launch preparation owns the first-two-track barrier, just like downloads.
   if (progressive) await publish(0);
   for (const [index, track] of planned.entries()) {
     signal?.throwIfAborted();
-    const {name, ogg, wav} = track;
+    const {name, ogg, wav, pcm} = track;
     let converted = ogg;
-    if (!converted && (wav || bgm)) {
+    if (!converted && (wav || pcm || bgm)) {
       onTrack?.({name, completed: index, total: planned.length});
-      const input = wav || bgm.slice(track.offset, track.offset + track.length);
+      const input = wav || pcm || bgm.slice(track.offset, track.offset + track.length);
       converted = await encodeOgg(input, {pcm: !wav, signal});
     }
     if (converted) {
       if (await converted.slice(0, 4).text() !== 'OggS') throw Error(`Invalid OGG resource: ${name}`);
       if (progressive) {
-        payloads.set(`music-${index}`, converted);
+        payloads.set(music[index], converted);
         if (index + 1 >= Math.min(2, planned.length)) await publish(index + 1, name);
-      } else await addFile(`${mount}/${name}`, converted, music);
+      } else {
+        const id = game === 'th128' ? 'ogg:' + name : undefined;
+        await addFile(`${mount}/${name}`, converted, music, id);
+        if (id) files[id].source = 'games/th128/music/ogg/' + name;
+      }
     }
   }
 
-  const version = revision ?? `retail-${(await sha256Hex(encoder.encode(JSON.stringify(Object.values(files).map(({target, sha256}) => [target, sha256]))))).slice(0, 32)}`;
-  return {descriptor: descriptor(version), payloads};
+  const result = descriptor(revision ?? await retailRevision(files));
+  if (edition) {
+    const withLanguage = await replaceTh128RetailLanguage(result, edition);
+    payloads.set(withLanguage.components.language.entries[0].file, edition.blob);
+    return {descriptor: withLanguage, payloads};
+  }
+  return {descriptor: result, payloads};
 }

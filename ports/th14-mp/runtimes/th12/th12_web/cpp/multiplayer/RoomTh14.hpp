@@ -1,5 +1,7 @@
 #pragma once
 #include "../game/GameSession.hpp"
+#include "RoomStageTh14.hpp"
+#include <optional>
 #include <eagler/netplay/BrowserPeerTransport.hpp>
 #include <eagler/netplay/ConfirmedInputClock.hpp>
 #include <eagler/netplay/InputReplay.hpp>
@@ -33,8 +35,9 @@ public:
         ItemManager::RoomSlots items;
         std::vector<BattleEvent> events;
         std::vector<DialogueText> text;
+        std::vector<u8> stage_initializer;
         std::array<u32,8> status{};
-        void clear_output(){number=Netplay::INVALID_FRAME;terminal=ending=results=cleared=restart=false;events.clear();text.clear();}
+        void clear_output(){number=Netplay::INVALID_FRAME;terminal=ending=results=cleared=restart=false;events.clear();text.clear();stage_initializer.clear();}
         void clear(){clear_output();image.clear();bullets.clear();items.clear();}
         void release_checkpoint(){image.release_storage();bullets.release_storage();items.release_storage();}
         std::size_t checkpoint_bytes()const noexcept{
@@ -54,7 +57,7 @@ public:
     Netplay::SessionChannel channel{transport};
     Netplay::InputReplay replay;
     Netplay::SpectatorStagePublisher publisher;
-    Netplay::SpectatorStagePlayback viewer{Netplay::SpectatorStagePlayback::RestoreMode::Run,true};
+    Netplay::SpectatorStagePlayback viewer;
     Netplay::SpectatorStageView view;
     u32 frame=0,captured=0,confirmed=0,replay_until=0;
     u32 corrections=0,resimulated=0,combat_corrections=0,blocked=Netplay::INVALID_FRAME;
@@ -62,11 +65,11 @@ public:
     u32 memory_wait_frames=0;
     u32 replay_stage_offset=0;
     u32 stage_start_frame=0;
-    struct SpectatorMark {u32 frame,stage;u8 boss_slots;bool checkpoint;};
+    std::optional<RoomStageTh14> stage_entry;
+    struct SpectatorMark {u32 frame,stage;u8 boss_slots;std::vector<u8> initializer;};
     std::vector<SpectatorMark> spectator_marks;
     std::size_t published_marks=0;
     u32 recorded_stage=0,published_stage=0;
-    bool bookmark_restart=false;
     bool cleared=false;
     u64 publication_deadline=0;
     std::array<Frame,RoomSetupTh14::max_prediction+1> history;
@@ -82,6 +85,7 @@ public:
     void publish_confirmed();
     bool finish_publication(u64 now);
     bool receive();
+    bool read_stage(const Netplay::SpectatorStageEvent&,std::optional<RoomStageTh14>&)const;
     std::size_t checkpoint_bytes()const noexcept{
         std::size_t bytes=spare_checkpoint.checkpoint_bytes();
         for(const auto& frame:history)bytes+=frame.checkpoint_bytes();

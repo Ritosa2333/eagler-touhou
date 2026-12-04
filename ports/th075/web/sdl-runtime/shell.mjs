@@ -2,13 +2,15 @@ import createModule from './th075.mjs';
 import {createBrowserKeyboard} from './directory-keyboard.mjs';
 import {scanCodes} from './keyboard.mjs';
 import {attachDisplay} from './display.mjs';
-import {parseContentBundle} from './content-bundle.mjs';
+import {openContentBundle} from './content-bundle.mjs';
 import {createSaveSync} from './save-sync.mjs';
 
 const game='th075',protocol='eagler-touhou/1',query=new URLSearchParams(location.search);
 const epoch=Number(query.get('runtimeEpoch')),validEpoch=Number.isSafeInteger(epoch)&&epoch>0;
 const canvas=document.querySelector('canvas'),$=s=>document.querySelector(s);
 const build=/*TH075_EAGLER_BUILD*/{version:'development',completeGame:false};
+const crashReporter=globalThis.__eaglerCrashReporterV1;
+crashReporter?.identify(build);
 let core,bundle,launched=false,stopping=false,busy=false,loopId=0,options={},music='none',commands=Promise.resolve();
 let escapeSerial=0,stick={x:0,y:0},direct=null,actionButtons=0;
 const inputActive=()=>!!core&&launched&&!document.hidden&&!stopping;
@@ -32,25 +34,16 @@ const call=(name,types=[],args=[])=>core.ccall('th075_'+name,'number',types,args
 const sync=createSaveSync(()=>core);
 function clearKeyboard(){keyboard.clear();}
 function cancelTouch(){direct=null;stick={x:0,y:0};actionButtons=0;core?._th075_touch_cancel();}
+const superseded=e=>e?.name==='AbortError'&&e.message==='EAGLER_RUNTIME_SESSION_SUPERSEDED';
 const fatal=e=>{
   ++loopId;
-  const message=e?.message||String(e),inspect=name=>{try{return core?.[name]?.()??null;}catch{return null;}};
-  const report={game,version:build.version,time:new Date().toISOString(),browser:navigator.userAgent,
-    error:message,stack:String(e?.stack||'').slice(0,32768),scene:inspect('_th075_scene'),frame:inspect('_th075_frame'),
-    phase:inspect('_th075_phase'),language:core?.th075Language||'ja',music};
-  // Preserve the original failure even if pausing a failed Wasm instance throws.
-  globalThis.__th075LastError=report;console.error('TH075 runtime failure',report);
-  const panel=$('#error');panel.textContent=message;
-  const details=document.createElement('details'),summary=document.createElement('summary'),trace=document.createElement('pre');
-  summary.textContent='错误详情 / Error details';trace.textContent=report.stack||message;
-  trace.style.cssText='max-height:35vh;overflow:auto;white-space:pre-wrap;text-align:left;font-size:12px;user-select:text';
-  details.append(summary,trace);panel.append(details);
-  const download=document.createElement('a');download.textContent='下载错误报告 / Download error report';
-  download.download='th075-error-'+report.time.replace(/[:.]/g,'-')+'.json';
-  download.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));
-  download.style.color='inherit';panel.append(download);
+  const message=e?.message||String(e),stack=String(e?.stack||'').slice(0,32768);
+  globalThis.__th075LastError={game,error:message,stack};
+  console.error('TH075 runtime failure',e);
+  crashReporter?.fatal(e);
+  $('#error').textContent=message;
   try{core?._th075_loop_pause(1);}catch{}
-  emit('error',{error:message,stack:report.stack});
+  emit('error',{error:message,stack});
 };
 async function idle(){while(busy)await new Promise(resolve=>setTimeout(resolve,5));}
 async function save(){await idle();if(launched&&!core._th075_save_scores())throw Error(error());await sync();}
@@ -178,7 +171,18 @@ async function command(m){if(dispatchInput(m))return {};switch(m.command){
 window.addEventListener('message',event=>{
   const m=event.data;
   if(event.source!==parent||event.origin!==location.origin||m?.protocol!==protocol||m.game!==game||!validEpoch||m.epoch!==epoch||typeof m.command!=='string')return;
-  commands=commands.then(async()=>{if(await initialized===false)return;try{const result=await command(m);if(typeof m.request==='string')emit(undefined,{request:m.request,ok:true,...result});}catch(e){if(typeof m.request==='string')emit(undefined,{request:m.request,ok:false,error:String(e),errno:e?.errno});else fatal(e);}}).catch(fatal);
+  commands=commands.then(async()=>{
+    if(await initialized===false)return;
+    try {
+      const result=await command(m);
+      if(typeof m.request==='string')emit(undefined,{request:m.request,ok:true,...result});
+    } catch(e) {
+      if(typeof m.request==='string'){
+        if(!launched&&!superseded(e)&&(m.command==='launch'||m.command==='configure'))crashReporter?.fatal(e,{source:'runtime-'+m.command});
+        emit(undefined,{request:m.request,ok:false,error:String(e),errno:e?.errno});
+      }else if(!superseded(e))fatal(e);
+    }
+  }).catch(fatal);
 });
 for(const type of ['keydown','keyup'])window.addEventListener(type,event=>{
   const down=type==='keydown';
@@ -195,15 +199,17 @@ canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();fatal(
 setInterval(()=>{if(launched&&!busy&&!document.hidden)void save().catch(fatal);},30000);
 const initialized=(async()=>{
   if(!validEpoch||query.get('managedData')!=='1'||parent===window||typeof parent.__eaglerPrepareManagedRuntimeDataV1!=='function')throw Error('Launch TH075 through eagler-touhou');
-  const {buffer}=await parent.__eaglerPrepareManagedRuntimeDataV1({game,generation:query.get('gameGeneration'),epoch});
-  bundle=parseContentBundle(buffer);
+  const {buffer,blob}=await parent.__eaglerPrepareManagedRuntimeDataV1({game,generation:query.get('gameGeneration'),epoch,preferBlob:true});
+  bundle=await openContentBundle(blob??buffer);
   core=await createModule({canvas,resourceFiles:new Set([...bundle.paths.map(path=>path.slice(1))]),
     async readAsset(path){if(path.startsWith('/music/')&&path.endsWith('.ogg')){try{return core.FS.readFile(path).buffer;}catch{throw Error('Music must be installed through Package Store');}}return (await bundle.read(path)).buffer;},
+    onAbort:reason=>crashReporter?.fatal(new Error(String(reason)),{source:'wasm-abort'}),
     printErr:console.error,onAssetLoading(path,on){$('#loading').textContent=on?'正在准备场景…':'';}});
   core.SDL3=core.SDL3||{};if(parent.__touhouAudioContext)core.SDL3.audioContext=parent.__touhouAudioContext;
+  crashReporter?.bindCore(core,{hookAbort:false,context:()=>({language:core.th075Language||'ja',music})});
   window.Module=core;window.FS=core.FS;core.resetBrowserKeyboard=()=>keyboard.clear();
   core.FS.mkdirTree('/savesth075');core.FS.mount(core.IDBFS,{},'/savesth075');await sync(true);
   core.FS.mkdirTree('/savesth075/replay');core.FS.symlink('/savesth075','/save');
   for(const path of ['/fonts/original-glyphs.bin','/music/catalog.bin']){core.FS.mkdirTree(path.slice(0,path.lastIndexOf('/')));core.FS.writeFile(path,await bundle.read(path));}
   emit('ready');
-})().catch(e=>{if(e?.name==='AbortError'&&e?.message==='EAGLER_RUNTIME_SESSION_SUPERSEDED')return false;fatal(e);throw e;});
+})().catch(e=>{if(superseded(e))return false;fatal(e);throw e;});

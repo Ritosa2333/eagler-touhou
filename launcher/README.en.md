@@ -34,7 +34,7 @@ While preserving the original game experience, including some original bugs:
 
 ## Available Titles
 
-These nine titles are playable at [touhouonline.com](https://touhouonline.com/).
+These ten titles are playable at [touhouonline.com](https://touhouonline.com/).
 
 | Title | High refresh rate | thprac | Languages | Multiplayer |
 | :--- | :---: | :---: | :---: | :---: |
@@ -46,11 +46,12 @@ These nine titles are playable at [touhouonline.com](https://touhouonline.com/).
 | **th10** Mountain of Faith | ✅ | ✅ | ✅ | Co-op, 2–3 players |
 | **th11** Subterranean Animism | ✅ | ✅ | ✅ | Co-op, 2–3 players |
 | **th12** Undefined Fantastic Object | ✅ | ✅ | ✅ | Co-op, 2–3 players |
+| **th14** Double Dealing Character | - | ✅ | ✅ | Co-op, 2–3 players |
 | **th15** Legacy of Lunatic Kingdom | ✅ | ✅ | ✅ | Co-op, 2–3 players |
 
 Every title supports keyboard, gamepad, and touch, and can be spectated online.
 
-For other titles, see the [game progress table](../docs/TOUHOU_PROGRESS.md). Enable early-access titles under Developer options → Beta features in the top-right menu.
+For other titles, see the [game progress table](../docs/TOUHOU_PROGRESS.md). Enable early-access titles under Developer options → Beta features in the top-right menu. TH12.8 single-player uses an imported game package.
 
 ## Features
 

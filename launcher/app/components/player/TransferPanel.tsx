@@ -8,9 +8,14 @@ import type { TransferModel } from '../../models/transfer';
 
 /** Original index.html822–837. The existing transfer owner arbitrates network,
  * package/runtime/language/music progress and owns cancellation/retry timers. */
-export function TransferPanel({ model }: { model: TransferModel }) {
+export function TransferPanel({ model, onSkipInstall, onCancelInstall, preparingRoom, inRoom }: {
+  model: TransferModel; onSkipInstall?(): Promise<void>; onCancelInstall?(): void; preparingRoom?: boolean; inRoom?: boolean;
+}) {
   const { t } = useLocale(),
     state = useSyncExternalStore(model.subscribe, model.getSnapshot, model.getSnapshot);
+  const skip = state.installationOwned ? onSkipInstall : state.canSkip && state.cancelVisible ? model.cancel : undefined;
+  const cancel = state.installationOwned ? onCancelInstall : state.cancelVisible ? model.cancel : undefined;
+  const cancelLabel = state.installationOwned ? t('player.cancelDownload') : state.cancelLabel;
   const notice = useRef<HTMLDivElement>(null);
   const [noticePresent, setNoticePresent] = useState(state.midiNoticeVisible);
   useLayoutEffect(() => {
@@ -41,6 +46,7 @@ export function TransferPanel({ model }: { model: TransferModel }) {
         id="transfer"
         aria-live="polite"
         hidden={state.hidden}
+        data-room={inRoom || undefined}
         data-network-owned={state.networkOwned ? '1' : '0'}
         data-network-active={state.networkActive ? '1' : undefined}
       >
@@ -52,15 +58,13 @@ export function TransferPanel({ model }: { model: TransferModel }) {
             className="transfer-cancel"
             id="transferCancel"
             type="button"
-            hidden={!state.cancelVisible}
-            aria-label={state.cancelLabel}
-            title={state.cancelLabel}
-            onClick={() => {
-              void model.cancel();
-            }}
+            hidden={!cancel}
+            aria-label={cancelLabel}
+            title={cancelLabel}
+            onClick={() => {void cancel?.();}}
           >
             <X aria-hidden="true" />
-            <span className="sr-only">{state.cancelLabel}</span>
+            <span className="sr-only">{cancelLabel}</span>
           </UiButton>
         </header>
         <div className="transfer-line">
@@ -80,6 +84,9 @@ export function TransferPanel({ model }: { model: TransferModel }) {
         </Progress>
         <div className="transfer-meta">
           <span id="transferSpeed">{state.speedText}</span>
+          {state.slow && skip && <UiButton variant="link" className="h-auto p-0 text-xs" onClick={() => void skip()}>
+            {t(state.installationOwned && preparingRoom ? 'transfer.skipRoomDownload' : 'transfer.skipSlowDownload')}
+          </UiButton>}
           <span id="transferEta">{state.etaText}</span>
         </div>
         <pre className="player-debug" id="playerDebug" hidden={!state.debugVisible}>

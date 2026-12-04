@@ -32,10 +32,10 @@ class SyncTests(unittest.TestCase):
             response.headers={'Cross-Origin-Opener-Policy':'same-origin','Cross-Origin-Embedder-Policy':'require-corp'}
             return response
         with patch.object(sync.OPENER,'open',side_effect=open_request),patch.object(sync.time,'sleep'):
-            self.assertEqual(sync.verify_public_contract(files,{},blocked={'/game.dat'}),4)
+            self.assertEqual(sync.verify_public_contract(files, {}, 'public.example.invalid', blocked={'/game.dat'}),4)
             accessible=True
             with self.assertRaisesRegex(RuntimeError,'Original resource still accessible'):
-                sync.verify_public_contract(files,{},blocked={'/game.dat'})
+                sync.verify_public_contract(files, {}, 'public.example.invalid', blocked={'/game.dat'})
         self.assertEqual(attempts['/game.dat'],3)
 
     def test_offline_shell_uses_transformed_policy_and_a_distinct_cache_generation(self):
@@ -58,13 +58,52 @@ class SyncTests(unittest.TestCase):
 
     def test_api_proxy_does_not_change_public_verification_transport(self):
         public_opener = sync.OPENER
-        proxy_opener = types.SimpleNamespace(open=lambda *args, **kwargs: io.BytesIO(b'{"success":true,"result":{"ok":true}}'))
-        with patch.object(sync.urllib.request, 'build_opener', return_value=proxy_opener) as build:
-            client = sync.Cloudflare({'account':'test','apiToken':'test','apiProxy':'http://localhost:17890'})
-            self.assertEqual(client.call('test'), {'ok':True})
-            self.assertEqual(build.call_args.args[0].proxies, {'https':'http://localhost:17890'})
+        with sync.httpx.Client(transport=sync.httpx.MockTransport(
+                lambda request: sync.httpx.Response(200, json={'success':True,'result':{'ok':True}}))) as transport:
+            with patch.object(sync.httpx, 'Client', return_value=transport) as build:
+                client = sync.Cloudflare({'account':'test','apiToken':'test','apiProxy':'http://localhost:17890'})
+                self.assertEqual(client.call('test'), {'ok':True})
+                build.assert_called_once_with(http2=True, proxy='http://localhost:17890', trust_env=False, timeout=120)
         self.assertIs(sync.OPENER, public_opener)
-        self.assertIs(sync.Cloudflare({'account':'test','apiToken':'test'}).opener, public_opener)
+
+    def test_api_transport_preserves_large_manifest_and_streamed_upload(self):
+        received = []
+        def respond(request):
+            received.append((request.headers, request.read()))
+            return sync.httpx.Response(200, json={'success':True,'errors':None,'result':{'jwt':'complete'}})
+        with sync.httpx.Client(transport=sync.httpx.MockTransport(respond)) as transport:
+            with patch.object(sync.httpx, 'Client', return_value=transport):
+                client = sync.Cloudflare({'account':'test','apiToken':'api-token'})
+            manifest = {'manifest':{'/asset-'+str(i):{'hash':'a'*32,'size':i} for i in range(10000)}}
+            client.call('worker/assets-upload-session', 'POST', manifest)
+            self.assertEqual(json.loads(received[0][1]), manifest)
+            self.assertGreater(len(received[0][1]), 700000)
+            payload = (chunk for chunk in (b'first', b'second'))
+            self.assertEqual(client.call('upload', 'POST', payload, 'multipart/form-data',
+                                        'upload-token', content_length=11), {'jwt':'complete'})
+            headers, body = received[1]
+            self.assertEqual(body, b'firstsecond')
+            self.assertEqual(headers['Content-Length'], '11')
+            self.assertEqual(headers['Authorization'], 'Bearer upload-token')
+            self.assertNotIn('Transfer-Encoding', headers)
+
+    def test_api_timeout_and_error_messages_do_not_expose_credentials(self):
+        def respond(request):
+            if request.url.path.endswith('/timeout'):
+                raise sync.httpx.ReadTimeout('secret-token', request=request)
+            if request.url.path.endswith('/disconnect'):
+                raise sync.httpx.RemoteProtocolError('secret-token', request=request)
+            return sync.httpx.Response(403, json={'success':False,'errors':[{'code':10000,'message':'secret-token'}]})
+        with sync.httpx.Client(transport=sync.httpx.MockTransport(respond)) as transport:
+            with patch.object(sync.httpx, 'Client', return_value=transport):
+                client = sync.Cloudflare({'account':'test','apiToken':'secret-token'})
+            for path, kind, expected in (
+                    ('timeout', TimeoutError, 'Cloudflare API timed out'),
+                    ('disconnect', RuntimeError, 'Cloudflare transport failed: RemoteProtocolError'),
+                    ('denied', RuntimeError, 'Cloudflare HTTP 403 codes=[10000]')):
+                with self.subTest(path=path), self.assertRaises(kind) as failure:
+                    client.call(path)
+                self.assertEqual(str(failure.exception), expected)
 
     def test_default_probe_checks_edge_bytes_without_a_fixed_ssh_host(self):
         files={path:path.encode() for path in ('/index.html','/site-manifest.json','/runtime-manifest.json','/app-shell-sw.js','/edge-release.json')}
@@ -81,7 +120,8 @@ class SyncTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             source = pathlib.Path(folder)
             descriptor = {'runtimeRequirement':{'dataFile':'original'}, 'files':{
-                'original':{'source':'games/example/game.dat','target':'/game.dat'},
+                'original':{'source':'games/example/game.dat','target':'/game.dat',
+                            'parts':[{'source':'games/example/objects/game-part.bin'}]},
                 'song':{'source':'games/example/music/opening.ogg'},
                 'disk':{'source':'games/example/disk.img'},
                 'font':{'source':'assets/fonts/ume-current.ttc','target':'/msgothic.ttc'},
@@ -93,10 +133,12 @@ class SyncTests(unittest.TestCase):
                 'music':{'ogg':{'base':'games/example/music/','files':['opening.ogg']},'midi':{'files':['opening.mid'],'sizes':[4]}},
                 'languages':[{'pack':{'url':'games/example/lang.zip'}}]}}}
             files = {'/site-manifest.json':json.dumps(manifest).encode(),'/host-manifest.json':json.dumps(manifest).encode(),
-                     '/games/example/game.dat':b'data','/games/example/music/opening.ogg':b'music',
+                     '/games/example/game.dat':b'data','/games/example/objects/game-part.bin':b'part',
+                     '/games/example/music/opening.ogg':b'music',
                      '/games/example/disk.img':b'disk','/assets/fonts/ume-current.ttc':b'font','/games/example/lang.zip':b'language'}
             blocked = sync.prepare_import_only_files(files,source)
-            self.assertEqual(blocked,{'/games/example/game.dat','/games/example/music/opening.ogg','/games/example/disk.img'})
+            self.assertEqual(blocked,{'/games/example/game.dat','/games/example/objects/game-part.bin',
+                                      '/games/example/music/opening.ogg','/games/example/disk.img'})
             self.assertTrue(blocked.isdisjoint(files))
             for path in ('/site-manifest.json','/host-manifest.json'):
                 output = json.loads(files[path])
@@ -153,15 +195,16 @@ class SyncTests(unittest.TestCase):
     def test_resource_route_rejects_domestic_sources_and_wrong_identity(self):
         path = '/games/th09/language/lang.zip?v=abc'
         asset = {'bytes': 123, 'sha256': 'abc'}
+        preview = 'preview.example.invalid'
         payload = dict(schema='eagler-touhou/resource-routes/1',
                        path='/games/th09/language/lang.zip', **asset,
-                       sources=['https://online-preview.ritosa.cyou' + path])
-        sync.verify_resource_route(payload, path, asset)
-        for change in ({'sources': ['https://game.touhou.best' + path]},
-                       {'sources': ['https://touhou.vip/games/th09/language/lang.zip']},
+                       sources=['https://' + preview + path])
+        sync.verify_resource_route(payload, path, asset, preview)
+        for change in ({'sources': ['https://mirror.example.invalid' + path]},
+                       {'sources': ['https://alternate.example.invalid/games/th09/language/lang.zip']},
                        {'sha256': 'wrong'}, {'bytes': 1}):
             with self.assertRaisesRegex(RuntimeError, 'route mismatch'):
-                sync.verify_resource_route(payload | change, path, asset)
+                sync.verify_resource_route(payload | change, path, asset, preview)
 
     def release(self, root):
         source = root / 'release'
@@ -341,7 +384,7 @@ class SyncTests(unittest.TestCase):
             root = pathlib.Path(folder)
             source, _ = self.release(root)
             config = dict(source=str(source), stateDirectory=str(root), worker='worker',
-                          account='account', bucket='bucket', probeCommand=['test-verifier'])
+                          account='account', bucket='bucket', probeCommand=['test-verifier'], publicHost='public.example.invalid')
             calls = []
             old = [{'version_id': 'old', 'percentage': 100}]
             class Fake:
@@ -365,7 +408,8 @@ class SyncTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = pathlib.Path(folder)
             source, _ = self.release(root)
-            config = dict(source=str(source), stateDirectory=str(root), worker='worker', account='account', bucket='bucket')
+            config = dict(source=str(source), stateDirectory=str(root), worker='worker', account='account',
+                          bucket='bucket', publicHost='public.example.invalid')
             old = [{'version_id': 'verified', 'percentage': 100}]
             drift = [{'version_id': 'broken-cors', 'percentage': 100}]
             previous = dict(fingerprint=sync.fingerprint(source, pathlib.Path(sync.__file__).resolve().parent),
@@ -430,7 +474,8 @@ class SyncTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = pathlib.Path(folder)
             source, _ = self.release(root)
-            config = dict(source=str(source), stateDirectory=str(root), worker='worker', account='account',probeCommand=['test-verifier'])
+            config = dict(source=str(source), stateDirectory=str(root), worker='worker', account='account',
+                          probeCommand=['test-verifier'], publicHost='public.example.invalid')
             calls = []
             class Fake:
                 def __init__(self, config): pass

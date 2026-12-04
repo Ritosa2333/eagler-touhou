@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { SITE_MANIFEST_SCHEMA, validateSiteManifest } from "./contracts/site-manifest.mjs";
 import { HOST_PROTOCOL, PRODUCT_GAMES } from "./contracts/product-catalog.mjs";
 import { RESOURCE_MODE_HOSTED } from "./contracts/resource-mode.mjs";
+import { createImportOnlyGameEntry } from "./publication-host-seed.mjs";
 import { DEVELOPMENT_CONTENT } from "./development-content.mjs";
 import { fileSetIdentity } from "./release-manifest.mjs";
 import { extractGameDataLayout } from "./runtime-data-layout.mjs";
@@ -47,8 +48,11 @@ export async function createDevelopmentSiteManifestFromContent(content, { netpla
   for (const [game, product] of Object.entries(PRODUCT_GAMES)) {
     if (selectedGames ? !selectedGames.includes(game) : product.buildOptIn === true) continue;
     const declaration = content.games[game];
-    if (!selectedGames && product.buildOptIn && !declaration) continue;
     if (!declaration) throw new Error(`${game}: missing development content declaration`);
+    if (product.importOnly && product.localLanguageOptions) {
+      games[game] = createImportOnlyGameEntry(game, declaration.runtime, {thprac: product.features.thprac});
+      continue;
+    }
     const data = await dataIdentity(game, declaration.data, sourceRoot);
     const music = { midi: { files: [] } };
     for (const [mode, source] of Object.entries(declaration.music || {})) {

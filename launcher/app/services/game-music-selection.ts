@@ -1,6 +1,32 @@
 import {componentFileIds} from '../../package/package-generation.mjs';
-import type {ProductId} from '../../src/contracts/product-catalog.mts';
-import type {PackageDescriptor} from '../../src/contracts/package-read-models.mts';
+import {PRODUCT_GAMES, isMultiplayerProductId, type ProductId, type GameId} from '../../src/contracts/product-catalog.mts';
+import type {PackageDescriptor, InstalledPackageGeneration} from '../../src/contracts/package-read-models.mts';
+
+export interface OggStartupOptions {
+  productId?: ProductId;
+  music?: string;
+  completeSet?: boolean;
+  room?: boolean;
+  spectator?: boolean;
+  replay?: boolean;
+}
+
+export function requiresCompleteOgg(game: GameId, options: OggStartupOptions = {}) {
+  const policy = PRODUCT_GAMES[game].musicRuntime;
+  return options.completeSet === true ||
+    ('requiresCompleteOgg' in policy && policy.requiresCompleteOgg === true &&
+      !('progressiveMultiplayer' in policy && policy.progressiveMultiplayer === true && options.productId && isMultiplayerProductId(options.productId))) ||
+    options.music === 'ogg-akyu' && ['th01', 'th02', 'th03', 'th04'].includes(game) ||
+    game === 'th14' && (options.productId === 'th14mp' || options.room === true && options.spectator === true) ||
+    game === 'th09' && (options.productId === 'th09mp' || options.room === true || options.replay === true);
+}
+
+export function oggStartup(generation: InstalledPackageGeneration, options: OggStartupOptions = {}) {
+  const declared = runtimeOggFileIds(generation.descriptor, options.productId);
+  const completeSet = requiresCompleteOgg(generation.game, options);
+  const fileIds = completeSet ? declared : declared.slice(0, 2);
+  return {fileIds, completeSet, ready: fileIds.length > 0 && fileIds.every(id => !!generation.files[id]?.objectId)};
+}
 
 export function includesOggTrack(productId: ProductId | undefined, path: string) {
   // The shared TH05 package also serves the single-player Music Room.
@@ -8,5 +34,12 @@ export function includesOggTrack(productId: ProductId | undefined, path: string)
 }
 
 export function runtimeOggFileIds(descriptor: PackageDescriptor, productId?: ProductId) {
-  return componentFileIds(descriptor, 'ogg').filter(id => includesOggTrack(productId, descriptor.files[id].target));
+  const policy = PRODUCT_GAMES[descriptor.game].musicRuntime;
+  const startup: readonly string[] = 'startupTracks' in policy && Array.isArray(policy.startupTracks) ? policy.startupTracks : [];
+  const rank = (id: string) => {
+    const index = startup.indexOf(descriptor.files[id].target.split('/').at(-1)!);
+    return index < 0 ? startup.length : index;
+  };
+  return componentFileIds(descriptor, 'ogg').filter(id => includesOggTrack(productId, descriptor.files[id].target))
+    .sort((a, b) => rank(a) - rank(b));
 }

@@ -5,9 +5,23 @@ import {
   legacyDiagnosticRelayUrl,
   probeRelay,
   turnServerLatencyFromLoopback,
+  classifyIpv4Mapping,
 } from "../.cache/build/browser/assets/launcher/network-diagnostics.mjs";
 
 test("network diagnostics", async () => {
+const mapped = (port, relatedAddress = '192.168.1.2') => ({type:'srflx',address:'198.51.100.2',port,
+  relatedAddress,relatedPort:4000});
+assert.equal(classifyIpv4Mapping([]),null);
+assert.equal(classifyIpv4Mapping([mapped(4001)]),'observedMapping');
+assert.equal(classifyIpv4Mapping([mapped(4001),mapped(4001)]),'observedMapping');
+assert.equal(classifyIpv4Mapping([mapped(4001),mapped(4002)]),'multipleMappings');
+assert.equal(classifyIpv4Mapping([mapped(4001),mapped(4002,'192.168.2.2')]),'observedMapping',
+  'Different local endpoints do not prove destination-dependent mapping');
+assert.equal(classifyIpv4Mapping([{...mapped(4001),relatedAddress:'',relatedPort:0}]),'observedMapping');
+assert.equal(classifyIpv4Mapping([{...mapped(4001),type:'relay'}]),null);
+for (const address of ['198.51.100.2', '198.18.0.1', '172.32.62.243', '192.168.1.2'])
+  assert.equal(classifyIpv4Mapping([{...mapped(4001),type:'host',address}]),null,
+    'A host address alone does not prove external UDP connectivity');
 assert.equal(turnServerLatencyFromLoopback(86), 43,
   "same-browser relay-to-relay RTT contains two client-to-TURN round trips");
 

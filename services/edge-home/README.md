@@ -14,9 +14,11 @@ python3 -m venv /opt/eagler-edge-sync/venv
 
 `source` 指向已导出的权威发布目录，`stateDirectory` 保存同步锁和 `published.json`。`resourceOrigins` 与可选的 `localResourceSources` 提供文件来源，下载后核对长度和 SHA-256。`maxStorageBytes` 限制对象存储容量；凭据和私有配置不进入发布目录。
 
-Cloudflare API 直连不稳定时，可在私有配置设置 `apiProxy` 为 HTTP 代理地址。该配置只作用于 Cloudflare API，公网验收仍使用原出口。含认证信息的地址与 API 凭据一同保护。
+Cloudflare API 使用支持 HTTP/2 的 HTTPX 客户端。直连不稳定时，可在私有配置设置 `apiProxy` 为 HTTP 或 SOCKS5 代理地址。该配置只作用于 Cloudflare API，公网验收仍使用原出口。含认证信息的地址与 API 凭据一同保护。
 
 默认验证从发布机串行直连解析到的 Cloudflare 地址，核对文件摘要并拒绝源站地址。需要独立出口时，可配置 `probeCommand` 程序及参数数组，通过标准输入接收 `paths`（路径到摘要的映射）和 `originAddresses`，验证后输出含 `verifiedFiles`、`edgeAddress` 的 JSON。验证出口与发布节点分别配置。`edgeProbeHost` 是用于资源路由探测的独立预览域名，`publicHost` 是玩家使用的主站域名。Worker 当前服务 `touhouonline.com`、`ritosa.cyou` 和 `online-preview.ritosa.cyou`，更换域名时同步维护 Worker 的入口校验。
+
+外部探针的标准输入目前不含域名，需在探针参数或配置中与本次 `publicHost` 对齐。内置探针直接读取 `publicHost`；外部探针误用预览域名会把未发布到该入口的新文件报成 404。
 
 ## 游戏资源下载策略
 
@@ -37,6 +39,8 @@ Cloudflare API 直连不稳定时，可在私有配置设置 `apiProxy` 为 HTTP
 同版本同步核对活动 Worker 版本与 R2 对象库存，按发布时保存的 `r2Catalog` 补齐缺失或长度不符的对象。完整对象继续复用；修复文件核对 SHA-256 和上传摘要。Worker 版本发生偏移时重新发布，回退目标使用上次验证成功的版本。资源缓存故障回退到 R2，存储故障通过带 CORS 的 503 响应提供给浏览器。
 
 香港切换、发布清单导出、大陆回退站和 Cloudflare 同步属于同一条发布链路，见[正式站点部署](../../launcher/docs/RELEASE.md#切换正式站点)。部署时启用失败告警，核对 `systemctl --failed` 与同步服务日志，再从公网检查活动构建。历史演练结果不替代本次发布验收。
+
+排查上传或镜像超时时，从实际上传进程核对 Cloudflare API 域名使用的出口，再从香港完整下载公网清单，记录压缩协商、传输字节、耗时和解压后的内容摘要。小请求可达不能证明完整上传或清单传输可用。更换传输工具后成功只证明该次恢复，协议版本是否为根因需独立验证。
 
 ## 检查
 

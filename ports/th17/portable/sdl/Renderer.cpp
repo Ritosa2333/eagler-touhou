@@ -10,6 +10,7 @@
 #include <cstring>
 #include <cstdio>
 #include <cstdlib>
+#include <type_traits>
 
 EM_JS(int, touhou_clip_control, (), {
   const e=GL.currentContext.GLctx.getExtension('EXT_clip_control');
@@ -38,6 +39,40 @@ bool equal(const State& a,const State& b,bool world=false){
  if(world){for(int i=1;i<3;i++)if(a.matrix[i]!=b.matrix[i])return false;}
  else if(!a.layout.screen&&a.matrix!=b.matrix)return false;
  return true;
+}
+u32 batch_fingerprint(const State& state,Topology topology,bool quads,bool instanced,const u8* unit,u32 bytes){
+ u32 hash=2166136261u;
+ const auto mix=[&](auto value){
+  using Value=decltype(value);
+  u32 word;
+  if constexpr(std::is_same_v<Value,float>){
+   // State comparison treats either signed zero as equal.
+   if(value==0)word=0;
+   else std::memcpy(&word,&value,sizeof word);
+  }else word=u32(value);
+  hash=(hash^word)*16777619u;
+ };
+ const auto argument=[&](Argument value){mix(value.source);mix(value.complement);mix(value.alphaOnly);};
+ const auto combiner=[&](const Combiner& value){mix(value.operation);argument(value.first);argument(value.second);};
+ const auto& v=state.viewport;
+ mix(topology);mix(quads);mix(instanced);mix(state.stride);mix(state.texture);mix(state.target);mix(state.depth);
+ mix(v.x);mix(v.y);mix(v.width);mix(v.height);mix(v.min);mix(v.max);
+ mix(state.layout.screen);mix(state.layout.diffuse);mix(state.layout.specular);mix(state.layout.uv);
+ const auto& p=state.pipeline;
+ std::apply([&](auto... value){(mix(value),...);},p.key());
+ combiner(p.color);combiner(p.alpha);
+ if(!instanced)mix(p.textureFactor);
+ if(instanced||!state.layout.screen){
+  const u32 first=instanced?1:0,last=instanced?3:4;
+  for(u32 i=first;i<last;++i)for(const auto value:state.matrix[i])mix(value);
+ }
+ if(instanced){
+  mix(bytes);
+  for(u32 i=0;i<bytes;++i)mix(unit[i]);
+ }
+ hash=(hash^(hash>>16))*0x7feb352du;
+ hash=(hash^(hash>>15))*0x846ca68bu;
+ return hash^(hash>>16);
 }
 }
 Renderer* current(){return active;}void set_current(Renderer* r){active=r;}
@@ -269,11 +304,33 @@ void Renderer::drain(){
    while(end<queuedDraws.size()&&queuedDraws[end].state.target==queuedDraws[at].state.target&&queuedDraws[end].state.depth==queuedDraws[at].state.depth&&additive(queuedDraws[end])){const auto& q=queuedDraws[end];if(q.state.pipeline.depthTest&&q.state.pipeline.depthWrite){if(writer!=queuedDraws.size()&&!compatible(queuedDraws[writer],q))break;writer=end;}++end;}
    if(end-at<minimumAdditiveSpan){retain(at,end);at=end;continue;}
    const size_t firstGroup=mergeGroups.size();bool spanMerged=false;
-   for(size_t i=at;i<end;i++){const auto& q=queuedDraws[i];size_t group=firstGroup;for(;group<mergeGroups.size();group++)if(compatible(queuedDraws[mergeGroups[group].first],q))break;
+  // First occurrence fixes the submission order. The hash index is used only
+  // to find a compatible representative within this additive span.
+  size_t capacity=1;
+  while(capacity<(end-at)*2)capacity*=2;
+  mergeSlots.assign(capacity,{0,endLink});
+  for(size_t i=at;i<end;i++){
+    const auto& q=queuedDraws[i];
+    const bool instanced=q.instanceSize!=0;
+    const auto fingerprint=batch_fingerprint(q.state,q.topology,q.quads,instanced,
+        instanced?vertexArena.data()+q.offset:nullptr,q.size);
+    size_t slot=fingerprint&(capacity-1);
+    while(mergeSlots[slot].group!=endLink&&
+          (mergeSlots[slot].fingerprint!=fingerprint||
+           !compatible(queuedDraws[mergeGroups[mergeSlots[slot].group].first],q)))
+        slot=(slot+1)&(capacity-1);
+    auto& entry=mergeSlots[slot];
     mergeNext[i]=endLink;
-    if(group==mergeGroups.size())mergeGroups.push_back({i,i});
-    else{auto& g=mergeGroups[group];mergeNext[g.last]=i;g.last=i;spanMerged=true;}
-   }
+    if(entry.group==endLink){
+        entry={fingerprint,mergeGroups.size()};
+        mergeGroups.push_back({i,i});
+    }else{
+        auto& group=mergeGroups[entry.group];
+        mergeNext[group.last]=i;
+        group.last=i;
+        spanMerged=true;
+    }
+  }
    u32 depthGroups=0;for(size_t i=firstGroup;i<mergeGroups.size();i++){const auto& p=queuedDraws[mergeGroups[i].first].state.pipeline;if(p.depthTest&&p.depthWrite)++depthGroups;}
    if(depthGroups>1){mergeGroups.resize(firstGroup);retain(at,end);at=end;continue;}
    merged|=spanMerged;at=end;
@@ -321,7 +378,18 @@ void Renderer::issue(const State& d,Topology primitive,u32 count,const void* dat
    const auto* bytes=static_cast<const u8*>(instance);
    instanceArena.insert(instanceArena.end(),bytes,bytes+instanceSize);
   }
-  queuedDraws.push_back({d,primitive,count,offset,size,io,instanceSize,quads});stats.copiedBytes+=size+instanceSize;
+  // Adjacent independent primitives can share a submission. Keep their
+  // vertex order and all state, including depth, blend and target.
+  auto* previous=queuedDraws.empty()?nullptr:&queuedDraws.back();
+  const bool join=previous&&size&&!instanceSize&&!previous->instanceSize&&
+      (primitive==Topology::Triangles||primitive==Topology::Lines)&&
+      primitive==previous->topology&&quads==previous->quads&&
+      previous->offset+previous->size==offset&&equal(previous->state,d);
+  if(join){
+   previous->count+=count;
+   previous->size+=size;
+  }else queuedDraws.push_back({d,primitive,count,offset,size,io,instanceSize,quads});
+  stats.copiedBytes+=size+instanceSize;
   if(vertexArena.size()+instanceArena.size()>=4*1048576)drain();return;
  }
  if(!draining)drain();

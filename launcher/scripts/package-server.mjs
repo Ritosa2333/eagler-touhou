@@ -26,7 +26,7 @@ import {
   productRequiresImport,
 } from "../lib/contracts/product-catalog.mjs";
 import { FORMAL_RELEASE_GAMES, assertProductEntriesRegistered, normalizeProductSelection, selectProductEntries } from "../lib/product-selection.mjs";
-import { createPublicationHostSeed } from "../lib/publication-host-seed.mjs";
+import { createImportOnlyGameEntry, createPublicationHostSeed } from "../lib/publication-host-seed.mjs";
 import { RESOURCE_MODE_EXTERNAL, RESOURCE_MODE_HOSTED, RESOURCE_MODE_IMPORT } from "../lib/contracts/resource-mode.mjs";
 import { BUILD_AUTHORITY_PUBLICATION, classifyBuildProfile } from "../lib/build-profile.mjs";
 import { extractGameDataLayout } from "../lib/runtime-data-layout.mjs";
@@ -529,7 +529,7 @@ async function assertAppManagedRuntimeShell(buildRoot, game, variant, stem = gam
   const protocolSources = [{ name: `${stem}.html`, source }];
   if (PRODUCT_GAMES[game].runtimeFileLayout === "directory") {
     const files = declaredFiles || JSON.parse(await readFile(resolve(buildRoot, "runtime-files.json"), "utf8")).files;
-    for (const name of runtimeFileNames(game, files)) {
+    for (const name of runtimeFileNames(game, files, variant)) {
       if (!/\.(?:html|m?js)$/i.test(name) || name === `${stem}.html`) continue;
       protocolSources.push({ name, source: await readFile(resolve(buildRoot, name), "utf8") });
     }
@@ -707,7 +707,7 @@ for (const game of gameIds.filter(id => PRODUCT_GAMES[id].runtimeFileLayout === 
     const multiplayerBuild = builds[`${game}Multiplayer`];
     const multiplayerDeclared = runtimeRelease?.games[game]?.multiplayerRuntime?.files ||
       JSON.parse(await readFile(resolve(multiplayerBuild, "runtime-files.json"), "utf8")).files;
-    const multiplayerNames = runtimeFileNames(game, multiplayerDeclared);
+    const multiplayerNames = runtimeFileNames(game, multiplayerDeclared, "multiplayer");
     const multiplayerRoot = resolve(appRuntimeRoot, "multiplayer");
     await assertAppManagedRuntimeShell(multiplayerBuild, game, "multiplayer", stem, multiplayerDeclared);
     for (const name of multiplayerNames) {
@@ -731,7 +731,9 @@ for (const game of gameIds.filter(id => PRODUCT_GAMES[id].runtimeFileLayout === 
     midi: declaredMidi,
     ...(declaredOgg ? { ogg: declaredOgg } : {}),
   };
-  if (serverResourceMode === RESOURCE_MODE_IMPORT || productRequiresImport(game)) {
+  if (productRequiresImport(game) && product.localLanguageOptions) {
+    manifest.games[game] = createImportOnlyGameEntry(game, entry.runtime, entry.features, entry.multiplayerRuntime);
+  } else if (serverResourceMode === RESOURCE_MODE_IMPORT || productRequiresImport(game)) {
     delete entry.package;
     delete entry.gameData.source;
     const ogg = entry.music?.ogg;

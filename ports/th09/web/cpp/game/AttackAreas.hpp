@@ -22,6 +22,7 @@ struct AreaCollisionActions {
 struct AreaCollisionContext {
     Rng& random;AreaCollisionActions& actions;PlayfieldGeometry geometry[2];
     i32 side=0,difficulty=0,combo_count=0,transfer_kind=0;
+    bool rework_pofv=false;
 };
 class AttackAreas {
 public:

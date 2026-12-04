@@ -129,8 +129,8 @@ function fixture(config = {}) {
     };
 }
 
-for (const choice of ['confirm','outage','expire']) {
-    const f = fixture({startup:true, manualSwitch:true, primaryDelay:8, turnDelay:50});
+for (const onDemandTurn of [false,true]) for (const choice of ['confirm','outage','expire']) {
+    const f = fixture({startup:true, manualSwitch:true, onDemandTurn, primaryDelay:8, turnDelay:50});
     await Promise.all(f.routes.map(route=>route.relayStandby({type:'rtc-standby',serial:1,phase:'measure',route:'turn',
         iceServers:[{urls:'turn:fixture:3478'}]})));
     await f.advance(1000);
@@ -141,7 +141,8 @@ for (const choice of ['confirm','outage','expire']) {
         assert(f.paths.every(path=>path.closed));
         assert.deepEqual(f.selected,[['turn'],['turn']]);
     } else {
-        await f.advance(2800);
+        await f.advance(6100);
+        assert(f.paths.every(path=>!path.closed), 'a retained startup primary survives the ordinary five-second receive window');
         f.openPrimary();
         await f.advance(4900);
         const expected={from:'TURN',to:'直连',fromMs:100,toMs:16,switching:false};

@@ -6,6 +6,8 @@ import { verifyPackageObject, readCurrentPackageGeneration } from "./package-sto
 import { sha256Hex } from "./package-integrity.mjs";
 import { releaseCatalogEntryUrl, validateReleaseCatalog } from "../release-catalog.mjs";
 
+import { fetchPackageFile } from "./package-installer.mjs";
+
 function unique(ids) {
   return [...new Set(ids)];
 }
@@ -129,6 +131,10 @@ export function desiredFilesForPublishedPackage(descriptor, {
 
 export function publishedLanguageSelection(descriptor, preferredLanguage) {
   const entries = descriptor.components?.language?.entries;
+  if (descriptor.game === "th128" && Array.isArray(entries) && entries.length) {
+    const selected = entries.find(entry => entry.id === preferredLanguage) ?? entries[0];
+    return {language: [selected.id]};
+  }
   if (!Array.isArray(entries) || !preferredLanguage) return {};
   if (preferredLanguage === "ja") return { language: [] };
   return entries.some(entry => entry.id === preferredLanguage) ? { language: [preferredLanguage] } : {};
@@ -172,13 +178,14 @@ export async function installPublishedPackage(game, {
         if (damaged.size) current = {...current,
           files: Object.fromEntries(Object.entries(current.files).filter(([id]) => !damaged.has(id)))};
       }
+      const selection = {...publishedLanguageSelection(published.descriptor, preferredLanguage), ...selectedComponentEntries};
+      if (game === 'th128' && selection.language && current?.descriptor.revision === published.descriptor.revision) {
+        const installed = current.descriptor.components.language?.entries?.filter(entry => current.files[entry.file]?.objectId) ?? [];
+        selection.language = unique([...installed.map(entry => entry.id), ...selection.language]);
+      }
       return desiredFilesForPublishedPackage(published.descriptor, {
         current, addComponents, addFileIds,
-        selectedComponentEntries: {
-          // A site may deliver translations separately in its language catalog.
-          ...publishedLanguageSelection(published.descriptor, preferredLanguage),
-          ...selectedComponentEntries,
-        },
+        selectedComponentEntries: selection,
       });
     },
     source: currentResult => preserveLocalSource && currentResult.installation?.source === "local" ? "local" : "remote",
@@ -195,14 +202,21 @@ export async function repairInstalledPackage({generation, installation}, {
   getPublication, fetchImpl = globalThis.fetch, signal, onProgress, onTotals, allowRemoteFile = () => true,
 }) {
   const {descriptor} = generation;
-  const ids = unique([...descriptor.base.files, ...Object.keys(generation.files)
+  const required = new Set(descriptor.base.files);
+  if (descriptor.game === "th128") {
+    // Legacy DAT packages carry their prepared index in the language component.
+    // OGG stays optional, including while a local conversion is in progress.
+    const languages = descriptor.components?.language?.entries ?? [];
+    const mounted = languages.filter(entry => generation.files[entry.file]?.objectId);
+    for (const entry of mounted.length ? mounted : languages.slice(0, 1)) required.add(entry.file);
+  }
+  const ids = unique([...required, ...Object.keys(generation.files)
     .filter(id => generation.files[id]?.objectId)]);
   const damaged = await damagedInstalledFileIds(generation, ids, signal);
   if (!damaged.size) return generation;
 
   // Required files must be restored. Missing optional files return to their
   // normal acquisition/fallback path instead of blocking an unrelated launch.
-  const required = new Set(descriptor.base.files);
   const desiredFileIds = ids.filter(id => required.has(id) || !damaged.has(id));
 
   let published;
@@ -229,9 +243,8 @@ export async function repairInstalledPackage({generation, installation}, {
         (file.sha256 ? candidate.sha256.toLowerCase() === file.sha256.toLowerCase()
           : candidate.revision === file.revision && file.revision.toLowerCase() === candidate.sha256.slice(0, 16).toLowerCase()));
       if (!replacement) throw new Error(`${id}: no matching cloud resource for repair`);
-      const response = await fetchImpl(new URL(replacement.source, published.descriptorUrl), {cache: "no-store", signal});
-      if (!response.ok) throw new Error(`${id}: resource repair failed (HTTP ${response.status})`);
-      const bytes = await response.arrayBuffer();
+      const bytes = await fetchPackageFile(replacement, published.descriptorUrl, {fetchImpl, signal});
+      if (bytes === null) throw new Error(`${id}: resource repair failed (resource unavailable)`);
       if (!file.sha256 && await sha256Hex(bytes) !== replacement.sha256.toLowerCase()) {
         throw new Error(`${id}: resource repair SHA-256 mismatch`);
       }
