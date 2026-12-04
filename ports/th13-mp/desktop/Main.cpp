@@ -1,6 +1,7 @@
 #include "Host.hpp"
 #include "multiplayer/SessionSetup.hpp"
 #include "sdl/RuntimePaths.hpp"
+#include <eagler/io/NativeRuntime.hpp>
 #include <eagler/io/OutputPath.hpp>
 
 #include <SDL3/SDL.h>
@@ -22,6 +23,7 @@ namespace {
 namespace fs = std::filesystem;
 using namespace th13::sdl;
 using Json = nlohmann::json;
+eagler::io::NativeRuntime runtime;
 
 struct Options {
     std::string room, replay, frame_times;
@@ -61,7 +63,7 @@ bool parse_options(Options& options, int argc, char** argv) {
         std::fputs("Frame-time output refers to an input file\n", stderr);
         return false;
     }
-    if ((options.uncapped && options.replay.empty()) || (!options.replay.empty() && options.room.empty())) return false;
+    if (options.uncapped && options.replay.empty()) return false;
     if (runtime_paths.font.empty()) {
         if (const char* windows = SDL_getenv("WINDIR"))
             runtime_paths.font = std::string(windows) + "/Fonts/msgothic.ttc";
@@ -95,6 +97,10 @@ struct Room {
                 throw std::runtime_error("invalid setup word");
             words[i] = setup[i].get<unsigned>();
         }
+        th13::multiplayer::SessionSetup checked;
+        if (!th13::multiplayer::DecodeSessionSetup(checked, words.data(), words.size()) ||
+            checked.build != runtime.build)
+            throw std::runtime_error("th13 room requires the prepared Runtime build");
         relay = config.at("relay").get<std::string>();
         spectator = config.value("spectator", std::string{});
         if (!spectator.empty() &&
@@ -171,13 +177,13 @@ void view_command(SDL_Scancode key) {
 }
 
 bool start_replay(const Options& options) {
-    const Room origin(options.room);
-    th13::multiplayer::SessionSetup setup;
-    if (!th13::multiplayer::DecodeSessionSetup(setup, origin.words.data(), origin.words.size()))
-        throw std::runtime_error("Invalid replay room setup");
+    if (!options.room.empty()) {
+        const Room origin(options.room);
+        (void)origin;
+    }
     const auto bytes = read_bytes(options.replay, 16 * 1024 * 1024);
     if (bytes.empty()) throw std::runtime_error("Cannot read multiplayer replay");
-    return th13_mp_replay_load(bytes.data(), unsigned(bytes.size()), setup.build.data()) && th13_mp_start();
+    return th13_mp_replay_load(bytes.data(), unsigned(bytes.size()), runtime.build.data()) && th13_mp_start();
 }
 
 int run(Options options) {
@@ -415,6 +421,14 @@ int main(int argc, char** argv) {
         report_error("th13-mp [--data-dir DIR] [--save-dir DIR] [--font FILE] [--room JSON] "
                      "[--replay FILE [--uncapped]] [--frame-times CSV]");
         return 2;
+    }
+    try {
+        runtime = eagler::io::ReadDesktopNativeRuntime("th13mp", EAGLER_NATIVE_TARGET);
+        if (runtime.OutputAliases(fs::u8path(options.frame_times)))
+            throw std::runtime_error("Frame-time output refers to a Runtime input");
+    } catch (const std::exception& error) {
+        report_error(error.what());
+        return 1;
     }
     const int result = run(std::move(options));
     th13_desktop_shutdown();
