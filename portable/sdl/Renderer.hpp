@@ -22,6 +22,10 @@ class Renderer : public StateCommands {
 public:
     using Resolve=Surface(*)(void*,u32);
     Statistics stats{};State state{};bool defer=false,allowWorldInstancing=false;
+#ifndef __EMSCRIPTEN__
+    bool measure_present=false;
+    std::uint64_t present_ns=0;
+#endif
     Renderer(int version,Resolve,void*);~Renderer();
     bool initialize();void flush();void discard();bool commit();
     PipelineState& pipeline() override { return state.pipeline; }
