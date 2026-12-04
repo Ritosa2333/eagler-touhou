@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {createNativeMusic,musicTrack} from '../web/native-music-player.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {createNativeMusic,musicTrack,nativeMusicSource} from '../web/native-music-player.mjs';
 test('native cue mapping keeps stage and alternate track identities',()=>{assert.equal(musicTrack(1,0),'op');assert.equal(musicTrack(2,0),'select');assert.equal(musicTrack(3,7),'dec');assert.equal(musicTrack(4,2),'00mm');assert.equal(musicTrack(5,0),'win');});
 test('alternate music responds only to song commands and stops cleanly',async()=>{
  const prev={Audio:globalThis.Audio,fetch:globalThis.fetch},instances=[];globalThis.Audio=class{constructor(){this.paused=true;instances.push(this);}play(){this.paused=false;return Promise.resolve();}pause(){this.paused=true;}removeAttribute(){}load(){}};globalThis.fetch=async()=>({ok:true,json:async()=>({tracks:{'select-m26':{url:'akyu/02.opus',fullLoop:true}}})});
@@ -38,4 +38,36 @@ test('silent spectator catch-up preserves the current track without playing skip
  music.setOutputEnabled(true);
  assert.deepEqual(calls,['00mm','start','pause','start']);
  music.stop();
+});
+
+test('in-game soundtrack overrides the launcher and switches the current cue in place',async()=>{
+ const previous={Audio:globalThis.Audio,fetch:globalThis.fetch},elements=[],pmd=[];
+ const turn=()=>new Promise(resolve=>setImmediate(resolve));
+ globalThis.Audio=class{constructor(){this.paused=true;elements.push(this);}play(){this.paused=false;return Promise.resolve();}pause(){this.paused=true;}removeAttribute(){}load(){}};
+ globalThis.fetch=async()=>({ok:true,json:async()=>({tracks:{'op-m26':{url:'akyu/01.opus',fullLoop:true}}})});
+ const context={currentTime:0,destination:{},createGain:()=>({gain:{value:1},connect(){}})};
+ const music=createNativeMusic({readTrack:id=>{assert.equal(id,'op');return Uint8Array.of(1);},
+  preparePmd:async()=>({async createSource(){return {connect(){},start(){pmd.push('start');},stop(){pmd.push('stop');}};},dispose(){}})});
+ try{
+  assert.equal(nativeMusicSource(0,'akyu'),'akyu');
+  music.unlock(context);
+  music.commands(Uint8Array.of(1,1,0,0));
+  await turn();
+  assert.deepEqual(pmd,['start']);
+  music.setSource(nativeMusicSource(2,'original'));
+  await turn();
+  assert.deepEqual(pmd,['start','stop']);
+  assert.equal(music.track,'op');
+  assert.equal(elements[0].paused,false);
+  assert.equal(elements[0].src,'./bgm/akyu/01.opus');
+  music.setSource(nativeMusicSource(1,'akyu'));
+  await turn();
+  assert.equal(elements[0].paused,true);
+  assert.deepEqual(pmd,['start','stop','start']);
+  assert.equal(music.playing,true);
+  music.commands(Uint8Array.of(2,0,0,0));
+  music.setSource(nativeMusicSource(0,'akyu'));
+  await turn();
+  assert.equal(music.playing,false,'switching soundtrack does not restart disabled BGM');
+ }finally{music.stop();globalThis.Audio=previous.Audio;globalThis.fetch=previous.fetch;}
 });

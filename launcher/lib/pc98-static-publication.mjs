@@ -3,6 +3,7 @@ import {cp, mkdir, readFile, writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {gunzipSync} from 'node:zlib';
 import {restoreDiskBlocks} from './pc98-disk-blocks.mjs';
+import {availableStoryLanguages} from '../../common/contracts/th03/story-languages.mjs';
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 export function validateNativeTH03Data(bytes) {
@@ -22,6 +23,15 @@ export function validateNativeTH03Data(bytes) {
     end += length;
   }
   if (base + end !== bytes.length) throw Error('Invalid TH03 DATA length');
+  return seen;
+}
+
+export function th03StoryLanguageOptions(bytes, {localPreview = false} = {}) {
+  const paths = validateNativeTH03Data(bytes);
+  if (!localPreview && [...paths].some(path => path.startsWith('native-th03/story/'))) {
+    throw Error('TH03 local story preview packs cannot be included in hosted DATA');
+  }
+  return availableStoryLanguages(paths).map(({id, title}) => ({id, title, pack:null}));
 }
 const diskNames = Object.freeze({
   th02: ['th02-local-cn.hdi.gz', 'th02-local-jp.hdi.gz', 'th02-solo-cn.hdi.gz', 'th02-solo-jp.hdi.gz'],
