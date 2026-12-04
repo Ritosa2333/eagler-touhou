@@ -709,6 +709,10 @@ Windows 独立服务在关闭玩家 WebRTC、UDP 与 SDL 接入时，通过三�
 
 原生 CI 的 21 项任务全部通过，包含 Windows 独立大厅与 TLS，以及 Linux arm64 完整 th09 的观战和房间服务检查。[工作流结果](https://github.com/Ritosa2333/eagler-touhou/actions/runs/47406059733) | [完整日志](native-ci-runner-evidence.zip)。实战房间、设备帧时及长回放按各自候选继续验收。
 
+th08-mp、th10-mp 使用同版已验证 SDK 完成 Windows 正常 CMake 编译、安装与准备，十项隐藏入口检查及 th10-mp 八项现有检查通过。两作运行包移除已无导入的 libcurl.dll，补齐 ENet 许可，其余依赖字节一致。普通版与多人版四个源码目录及六个共用游戏、录像和协议文件与前版一致。[构建、包身份与源码对照](native-network-sdk-boundary-evidence.zip)
+
+ENet 许可由共用 UDP 组件声明，安装沿既有链接关系收集。独立 UDP 用例通过同一收集入口，th09 复用已验证程序完成安装回归，17 个载荷文件逐字节一致。该安装调整前后两作的 636 个对象与静态库字节相同，原生 CI 21 项通过。游戏窗口、实际房间与设备帧时按候选继续验收。[工作流结果](https://github.com/Ritosa2333/eagler-touhou/actions/runs/47423021335) | [完整日志](native-ci-runner-evidence.zip)
+
 ### th09 宿主录像上传
 
 th09 的上传地址、HTTP 请求与重试归宿主，复用共用 HTTP 客户端。房间沿用授权、文件配对、去重及原连接回执通道，其他作品的连接入口不变。后台任务拥有数据，可在关房后完成，不访问游戏对象。
