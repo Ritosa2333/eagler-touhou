@@ -201,8 +201,8 @@ test('TH14 with a legacy hosted DATA package gets shared fonts without replacing
   };
   const reusable = await api.ensureRequiredSharedResources(current, acquisition);
   assert.equal(reusable, current);
-  assert.deepEqual(api.sharedResources({game: 'th14', generation: reusable, host: site,
-    language: 'ja', thprac: false, baseUrl, translate: t}).map(resource => resource.path),
+  assert.deepEqual((await api.sharedResources({game: 'th14', generation: reusable, host: site,
+    language: 'ja', thprac: false, baseUrl, translate: t})).map(resource => resource.path),
     ['/msgothic.ttc', '/unifont.otf']);
 });
 
@@ -521,6 +521,42 @@ test('TH075 room uses the split index without installing DATA or preloading OGG'
   assert.deepEqual(prepared.plan.configure.resources, []);
   assert.deepEqual(r.retained, []);
   assert.deepEqual(f.calls, ['current:th075']);
+});
+
+test('TH075 external room reads both fonts from the published Package without installing DATA', async () => {
+  const base = host(), sample = base.games.th06;
+  const descriptor = structuredClone(generation().descriptor);
+  descriptor.game = descriptor.runtimeRequirement.target = 'th075';
+  descriptor.revision = hash.slice(0, 16);
+  descriptor.files['game-data'].source = 'games/th075/th075.data';
+  descriptor.files['game-data'].target = '/th075.data';
+  descriptor.files.font.source = 'assets/fonts/ume-gothic-test.ttc';
+  descriptor.files.unicode.source = 'shared/unifont.otf';
+  const hostValue = api.validateSiteManifest({...base, shared: {resourceMode: 'external'}, games: {th075: {
+    ...sample, runtime: './runtime/th075/th075.html', multiplayerRuntime: './runtime/th075mp/th075.html',
+    package: {revision: descriptor.revision, descriptor: 'th075.package.json'},
+    gameData: {...sample.gameData, path: 'th075.data'},
+    th075MultiplayerAssets: {path: 'assets/th075mp/' + hash + '.json', sha256: hash},
+  }}});
+  for (const kind of ['room-preload', 'room']) {
+    const requested = [];
+    const f = acquisitionFixture({hostValue, current: null,
+      catalogValue: {...catalog(), games: {th075: {revision: descriptor.revision, descriptor: 'th075.package.json'}}},
+      fetchImpl: async url => {requested.push(String(url)); return Response.json(descriptor);}});
+    const r = runtimeFixture(), acquisition = {...f.acquisition, getResourceMode: () => 'lazy'};
+    const multiplayer = kind === 'room-preload' ? {kind} : {kind, options: {netplayMode: 'lan',
+      netplayUrl: 'wss://relay.invalid/', netplayPlayer: 0, netplayPlayerCount: 2, netplaySeed: 1, netplayDifficulty: 0}};
+    const prepared = await api.prepareGame(gameInput(f, settingsFixture({productId: 'th075mp'}), {
+      productId: 'th075mp', acquisition, runtime: r.service, multiplayer,
+    }));
+    assert.deepEqual(prepared.plan.configure.sharedResources, [
+      {path: '/msgothic.ttc', url: new URL('assets/fonts/ume-gothic-test.ttc', baseUrl).href},
+      {path: '/unifont.otf', url: new URL('shared/unifont.otf', baseUrl).href},
+    ]);
+    assert.deepEqual(requested, [new URL('th075.package.json', baseUrl).href]);
+    assert.equal(prepared.plan.generation, null);
+    assert.deepEqual(r.retained, []);
+  }
 });
 
 test('TH075 native resolution is opt-in and scoped to multiplayer', () => {

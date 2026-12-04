@@ -278,8 +278,8 @@ async function finishPlan(input: GamePreparationInput, initial: RuntimePlan, gua
       {language, reason: th128.language === 'lang_en' ? 'English' : th128.language === 'ja' ? '日本語' : '简体中文'}));
     language = th128.language; music = th128.music;
   }
-  const shared = sharedResources({game: settings.gameId, generation, host, language,
-    thprac: settings.options.thpracEnabled, baseUrl: input.baseUrl, translate: t});
+  const shared = await sharedResources({game: settings.gameId, generation, host, language,
+    thprac: settings.options.thpracEnabled, baseUrl: input.baseUrl, translate: t, acquisition, signal: input.signal});
   const plan: RuntimePlan = {...initial, ...(generation && generation !== initial.generation ? {resourceGeneration: generation} : {}),
     configure: th128?.configure ?? {language, music: musicTransport(music), resources: initial.th075SplitAssets || ids.length ? [] : remoteMusicResources(settings.gameId, music, host, input.baseUrl, t, input.productId),
       runtimeResources: initial.th075SplitAssets ? [] : remoteRuntimeResources(generation, host, metadata.releaseCatalog, acquisition.catalogUrl, t), runtimePack, sharedResources: shared, options},
