@@ -223,6 +223,7 @@ bool NetplayRuntime::FlushNetworkInputs(){
 bool NetplayRuntime::PumpNetwork(bool expectsInput,bool captureFollows){
     if(!network_enabled_)return true;
 #ifdef TH10_NATIVE_ROOM
+    transport_.SetAdaptiveRouteActive(expectsInput&&CanStart()&&!spectator_&&!playback_&&!retired_&&!local_results_);
     transport_.Pump();
 #endif
     network_now_=network_clock();
