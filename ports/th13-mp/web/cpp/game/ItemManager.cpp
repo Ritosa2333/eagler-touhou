@@ -747,8 +747,9 @@ void ItemManager::update_spirits_seats(const ItemCollector* seats, i32 seat_coun
         switch (s.state) {
         case 1: {
             if (!player.eligible) break;
-            const float dx = player.x - s.x, dy = player.y - s.y;
-            const float dist2 = dx * dx + dy * dy;
+            const double dx = double(player.x) - s.x;
+            const double dy = double(player.y) - s.y;
+            const float dist2 = float(dx * dx + dy * dy);
             if (dist2 >= 9216.0f || player.state == 2) {
                 if (character == 0 && (s.flags & 1u) != 0) s.state = 4;
             } else {
