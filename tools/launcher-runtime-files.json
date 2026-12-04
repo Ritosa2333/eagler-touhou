@@ -69,6 +69,7 @@
   "runtime/upstream-touch-input.mjs",
   "runtime/web-input.mjs",
   "runtime/world-presentation.mjs",
+  "runtime/runtime-core.mjs",
   "runtime/zip-reader.mjs",
   "style.css"
 ]

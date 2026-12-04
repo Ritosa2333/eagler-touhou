@@ -75,7 +75,10 @@ test('native stage capture happens once before layer5, Main82 and all526 rows sa
   const row={...quad(29),bank:6,entry:2,blend:0,...mesh()};
   const records=draws.orderDrawLayers([quad(8),row,quad(0),quad(5),main],{world:true});
   const ordered=[records[0],records[1],main,row,records.at(-1)];
+  let checks=0;
+  renderer.gl.getError=()=>{++checks;return renderer.gl.NO_ERROR;};
   renderer.render(ordered,{world:true});
+  assert.equal(checks,2,'the initial allocation and the display are checked');
   assert.ok(events.some(event=>event[0]==='equation'&&event[1]===renderer.gl.FUNC_ADD));
   assert.equal(events.filter(event=>event[0]==='copy').length,1);
   const capture=events.findIndex(event=>event[0]==='copy');
@@ -86,8 +89,13 @@ test('native stage capture happens once before layer5, Main82 and all526 rows sa
   const firstMain=uploads.find(values=>values.length===48&&values[0]===128&&values[1]===16);
   assert.ok(firstMain);
   assert.equal(firstMain[3],Math.fround(1-16/480));
+  checks=0;
   renderer.render(ordered,{world:true});
+  assert.equal(checks,1,'the steady-state copy is checked with the display submission');
   assert.equal(events.filter(event=>event[0]==='copySub').length,1);
+  renderer.gl.getError=()=>1282;
+  assert.throws(()=>renderer.render(ordered,{world:true}),/WebGL.*1282/);
+  assert.throws(()=>renderer.captureStage(),/Dynamic stage capture failed.*1282/);
   const invalid=[main,{...row,geometry:{kind:'triangle-strip',vertices:[]}}];
   const eventCount=events.length;assert.throws(()=>renderer.render(invalid,{world:true}));assert.equal(events.length,eventCount);
   assert.throws(()=>renderer.render([row],{world:true}),/Main82|main/i);

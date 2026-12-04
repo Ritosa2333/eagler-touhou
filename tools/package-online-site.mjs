@@ -26,6 +26,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync, existsSync, statSync, readdirSync } from 'node:fs';
 import { dirname, join, posix, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { selectRuntimeCore } from '../site/runtime/runtime-core.mjs';
 
 export const DEPLOYMENT_SCHEMA = 'th128-online-deployment/1';
 export const DEPLOYMENT_FILE = 'deployment.json';
@@ -94,6 +95,7 @@ export const SITE_FILES = Object.freeze([
   'runtime/title-records.mjs',
   'runtime/zip-reader.mjs',
   'runtime/world-presentation.mjs',
+  'runtime/runtime-core.mjs',
   'runtime/web-input.mjs',
   'runtime/upstream-touch-input.mjs',
   'runtime/full-touch.mjs',
@@ -435,6 +437,21 @@ export function buildOnlineSite({ siteRoot, coreRoot, coreBuild, resourceZip, ou
   checkArtifact(wasmBytes, build.wasm, 'core.wasm');
   if (buildJson.packageDataLayout && buildJson.packageDataLayout !== DATA_LAYOUT) {
     fail(`core build.json packageDataLayout is not the reviewed DAT+OGG layout: ${buildJson.packageDataLayout}`);
+  }
+  if (Object.hasOwn(buildJson, 'wasmEh')) {
+    let fast;
+    try {
+      fast = selectRuntimeCore(buildJson, () => true);
+    } catch (error) {
+      fail(error.message);
+    }
+    for (const name of ['core.mjs', 'core.wasm']) {
+      const relative = `runtime/builds/${fast.generation}/${name}`;
+      const label = `Wasm EH ${name}`;
+      const bytes = readBytes(join(core, 'site', relative), label);
+      checkArtifact(bytes, fast.artifacts[name], label);
+      payload.set(relative, bytes);
+    }
   }
 
   // 4. Resource archive identity.

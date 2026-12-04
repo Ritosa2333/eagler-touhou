@@ -9,7 +9,7 @@ from urllib.parse import unquote, urlsplit
 PROJECT = Path(__file__).resolve().parents[1]
 SITE_FILES = {'index.html', 'app.mjs', 'inspector.mjs', 'style.css', 'play.html', 'play.mjs', 'play.css',
               'runtime/core.mjs', 'runtime/core.wasm', 'runtime/draw.mjs', 'runtime/timing.mjs', 'runtime/renderer.mjs',
-              'runtime/replay.mjs', 'runtime/build.json', 'runtime/sound.mjs', 'runtime/background.mjs',
+              'runtime/replay.mjs', 'runtime/build.json', 'runtime/runtime-core.mjs', 'runtime/sound.mjs', 'runtime/background.mjs',
               'runtime/last-name-field.mjs', 'runtime/status.json',
               'runtime/native-ending-browser-host-v4.mjs', 'runtime/native-ending-bridge-v6.mjs',
               'runtime/shared-text.mjs', 'runtime/native-ending-pixels.mjs', 'runtime/renderer-owned-ending-v2.mjs',

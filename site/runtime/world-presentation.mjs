@@ -1,6 +1,6 @@
 const fields=['id','parent','bank','sprite','entry','layer','mode','anchorX','anchorY','blend','flags','flags2','color','secondary','script','clock','visualTicks','width','height','x','y','z','rotation','sx','sy','u','v','uvScaleX','uvScaleY','u0','v0','u1','v1','rx','ry'];
 const passes=[null,'hostile-bullets','hostile-lasers','player','items','frozen-bullets','original-percent-hud','original-freeze-reward-panel','original-fps','original-menu-font0','original-pause-shade','original-pause-backdrop','original-pause-front','playerShotGroup','original-spell-bonus','stage-background-fade'];
-const surfaces=[null,'stage','main'],utf8=new TextDecoder('utf-8',{fatal:true}),canonicalValues=new Map();
+const surfaces=[null,'stage','main'],utf8=new TextDecoder('utf-8',{fatal:true});
 const pendingOwnedDraws=new WeakMap(),ringCache=new WeakMap(),sharedRings=new WeakSet();
 export const isSharedWorldRing=geometry=>sharedRings.has(geometry);
 // One-use handoff for the fresh packet consumer. Legacy JSON sidecars still
@@ -10,8 +10,21 @@ export function takeOwnedDrawValidation(records){
 }
 // Each listed power of ten is an exactly representable binary64 integer.
 const general9Powers=[1,10,100,1000,10000,100000,1000000,10000000,100000000,1000000000,1e10,1e11,1e12,1e13,1e14,1e15,1e16,1e17,1e18,1e19,1e20,1e21,1e22];
+const canonicalInputs=new Float64Array(2048),canonicalResults=new Float64Array(canonicalInputs.length);
+const canonicalHashFloat=new Float32Array(1),canonicalHashBits=new Uint32Array(canonicalHashFloat.buffer);
 function canonicalNumber(value){
  if(Number.isInteger(value))return value;
+ // Repeated ANM values are usually floats. The float32 projection only
+ // selects a slot: the full input must match before we reuse its result.
+ canonicalHashFloat[0]=value;
+ const bits=canonicalHashBits[0],slot=(bits^(bits>>>11)^(bits>>>22))&(canonicalInputs.length-1);
+ if(canonicalInputs[slot]===value)return canonicalResults[slot];
+ const result=roundCanonicalNumber(value);
+ canonicalInputs[slot]=value;
+ canonicalResults[slot]=result;
+ return result;
+}
+function roundCanonicalNumber(value){
  const abs=Math.abs(value),scale=general9Powers[8-Math.floor(Math.log10(abs))];
  if(scale!==undefined){
   const scaled=abs*scale;

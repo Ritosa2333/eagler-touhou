@@ -4,16 +4,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
+import {tmpdir} from 'node:os';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
-test('runtime publication rejects compiler-time source changes before replacing the last good manifest',()=>{
-  const work=path.resolve(root,'../../work');
-  const temporary=fs.mkdtempSync(path.join(work,'runtime-source-race-'));
+test('runtime publication rejects compiler-time source changes before replacing the last good manifest',t=>{
+  const temporary=fs.mkdtempSync(path.join(tmpdir(),'th128-runtime-source-race-'));
+  t.after(()=>fs.rmSync(temporary,{recursive:true,force:true}));
   const fixture=path.join(temporary,'outputs/th128-web');
   fs.mkdirSync(path.join(fixture,'tools'),{recursive:true});
   fs.mkdirSync(path.join(fixture,'site/runtime'),{recursive:true});
   fs.cpSync(path.join(root,'src'),path.join(fixture,'src'),{recursive:true});
   fs.copyFileSync(path.join(root,'tools/build-runtime.mjs'),path.join(fixture,'tools/build-runtime.mjs'));
+  fs.copyFileSync(path.join(root,'tools/sound-identity-library.js'),path.join(fixture,'tools/sound-identity-library.js'));
   const previous=JSON.stringify({generation:'last-good-runtime',gameplayImplemented:false});
   const manifest=path.join(fixture,'site/runtime/build.json');
   fs.writeFileSync(manifest,previous);

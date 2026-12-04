@@ -18,12 +18,18 @@ const practiceReplayCoreHistory=[
  'ee582188cf319c996c17d4abc45bd1cb9efd6dea55fb151337b945e690b9dfce',
  'a6eeec124b0102d0d25c2b2088f17fef039fdc332626fc92822569911cf72e50',
 ];
-export function practiceReplayMatchesRuntime(recorded,current,{legacyLaserIce=false}={}){
+export function practiceReplayCompatibility(recorded,current,{legacyLaserIce=false,equivalentCoreSHA256=null}={}){
  const previous=identity(recorded),runtime=identity(current);
- if(previous.resourceSHA256!==runtime.resourceSHA256)return false;
- if(previous.coreSHA256===runtime.coreSHA256)return true;
+ if(previous.resourceSHA256!==runtime.resourceSHA256)return null;
+ // The sibling hash comes from the selected, verified Runtime package, never the Replay.
+ if(previous.coreSHA256===runtime.coreSHA256||previous.coreSHA256===equivalentCoreSHA256)return 'current';
  const old=practiceReplayCoreHistory.indexOf(previous.coreSHA256);
- return old>=0&&(legacyLaserIce||practiceReplayCoreHistory.indexOf(runtime.coreSHA256)>old);
+ if(old<0)return null;
+ if(legacyLaserIce)return 'legacy-laser-ice';
+ return practiceReplayCoreHistory.indexOf(runtime.coreSHA256)>old?'current':null;
+}
+export function practiceReplayMatchesRuntime(recorded,current,options){
+ return practiceReplayCompatibility(recorded,current,options)!==null;
 }
 export function validateThprac128ReplayInitial(value){
  if(value==null)return null;if(!value||typeof value!=='object'||Array.isArray(value)||typeof value.header!=='string'||!/^[0-9a-f]{288}$/.test(value.header)||Object.keys(value).some(k=>!['header','power','gameCalls','displaySeed','displayCalls'].includes(k)))throw new Error('Invalid practice carried Replay initial block');

@@ -121,9 +121,11 @@ function captureSources(){
     .filter(name=>name!=='src/practice/PracticeUi.cpp').sort();
   return Object.fromEntries(names.map(name=>[name,hash(fs.readFileSync(path.join(root,name)))]));
 }
-export function describeCoreInputs() {
+export function describeCoreInputs({wasmEh=false}={}) {
   const hostInputs={'tools/sound-identity-library.js':hash(fs.readFileSync(path.join(root,'tools/sound-identity-library.js')))};
-  return {translationUnits:[...sources],compilerFlags:[...flags],sourceFiles:captureSources(),hostInputs};
+  const compilerFlags=wasmEh?flags.filter(flag=>flag!=='-sDISABLE_EXCEPTION_CATCHING=0')
+    .map(flag=>flag==='-fexceptions'?'-fwasm-exceptions':flag):[...flags];
+  return {translationUnits:[...sources],compilerFlags,sourceFiles:captureSources(),hostInputs};
 }
 
 export const packageDataLayout='sha256-58cd45fe7cac9af281d9de993a527ccfbbe6f27b89bcd0ca98a7031333fce200';
@@ -132,10 +134,10 @@ function coreGeneration(sourceFiles,hostInputs,artifacts) {
   return hash(Buffer.from(JSON.stringify({sourceFiles,hostInputs,artifacts})));
 }
 
-export function matchesBuiltCore(receipt) {
+export function matchesBuiltCore(receipt,{wasmEh=false}={}) {
   if(receipt?.schema!==receiptSchema||receipt.game!=='th128'||receipt.compiler!=='emscripten4.0.22'
       ||receipt.packageDataLayout!==packageDataLayout||!receipt.artifacts||!receipt.sourceFiles)return false;
-  const inputs=describeCoreInputs();
+  const inputs=describeCoreInputs({wasmEh});
   if(JSON.stringify(receipt.sourceFiles)!==JSON.stringify(inputs.sourceFiles)
       ||JSON.stringify(receipt.hostInputs)!==JSON.stringify(inputs.hostInputs)
       ||JSON.stringify(receipt.compilerFlags)!==JSON.stringify(inputs.compilerFlags))return false;
@@ -146,7 +148,7 @@ export function matchesBuiltCore(receipt) {
   return receipt.generation===generation&&receipt.entry===`runtime/builds/${generation}/core.mjs`;
 }
 
-function build() {
+function build({wasmEh=false}={}) {
   for(const source of sources)if(!fs.existsSync(path.join(root,source)))throw new Error(`Missing runtime implementation ${source}`);
   const requested=process.env.TH128_EMCC ?? (process.env.EMSDK && path.join(process.env.EMSDK,'upstream','emscripten','emcc.py'));
   if(!requested)throw new Error('Set EMSDK or TH128_EMCC to an activated Emscripten 4.0.22 SDK.');
@@ -161,10 +163,10 @@ function build() {
     EMSDK_PYTHON:python, PYTHONUTF8:'1', EMCC_CORES:process.env.EMCC_CORES ?? '2', BINARYEN_CORES:process.env.BINARYEN_CORES ?? '2'};
   const version=spawnSync(python,[compiler,'--version'],{cwd:root,encoding:'utf8',env:environment});
   if(version.status!==0||!version.stdout.includes('4.0.22'))throw new Error('TH128 requires Emscripten 4.0.22. '+(version.error?.message??version.stderr??''));
-  const input=describeCoreInputs(),{sourceFiles,hostInputs,compilerFlags}=input;
+  const input=describeCoreInputs({wasmEh}),{sourceFiles,hostInputs,compilerFlags}=input;
   const built=spawnSync(python,[compiler,...sources,...compilerFlags,'-o',path.join(buildOutput,'core.mjs')],{cwd:root,stdio:'inherit',env:environment});
   if(built.status!==0){process.exitCode=built.status??1;return;}
-  if(JSON.stringify(describeCoreInputs())!==JSON.stringify(input))throw new Error('TH128 sources changed during compilation.');
+  if(JSON.stringify(describeCoreInputs({wasmEh}))!==JSON.stringify(input))throw new Error('TH128 sources changed during compilation.');
   const artifacts=Object.fromEntries(['core.mjs','core.wasm'].map(name=>{
     const bytes=fs.readFileSync(path.join(buildOutput,name));return [name,{bytes:bytes.length,sha256:hash(bytes)}];
   }));
@@ -179,7 +181,7 @@ function build() {
   }
   for(const [name,record] of Object.entries(artifacts)){
     if(hash(fs.readFileSync(path.join(destination,name)))!==record.sha256)throw new Error('Runtime generation hash mismatch');
-    if(target===path.join(root,'site'))fs.copyFileSync(path.join(buildOutput,name),path.join(output,name));
+    if(!wasmEh&&target===path.join(root,'site'))fs.copyFileSync(path.join(buildOutput,name),path.join(output,name));
     fs.unlinkSync(path.join(buildOutput,name));
   }
   fs.rmdirSync(buildOutput);
@@ -187,8 +189,12 @@ function build() {
     entry:`runtime/builds/${generation}/core.mjs`,packageDataLayout,sourceFiles,hostInputs,compilerFlags,artifacts};
   const manifestStage=path.join(output,`.build-${process.pid}.json`);
   fs.writeFileSync(manifestStage,JSON.stringify(manifest,null,2)+'\n',{flag:'wx'});
-  fs.renameSync(manifestStage,path.join(output,'build.json'));
+  fs.renameSync(manifestStage,path.join(output,wasmEh?'wasm-eh-build.json':'build.json'));
   console.log(JSON.stringify({output:target,generation,artifacts}));
 }
 
-if(process.argv[1]&&path.resolve(process.argv[1])===path.resolve(fileURLToPath(import.meta.url)))build();
+if(process.argv[1]&&path.resolve(process.argv[1])===path.resolve(fileURLToPath(import.meta.url))){
+  const args=process.argv.slice(2);
+  if(args.length&&(args.length!==1||args[0]!=='--wasm-eh'))throw new Error('Usage: node tools/build-runtime.mjs [--wasm-eh]');
+  build({wasmEh:args.length===1});
+}

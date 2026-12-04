@@ -1,6 +1,7 @@
 import {fetchResource,isImportedResourceMode} from './resource-fetch.mjs';
 import {loadSharedFonts,uploadMenuText} from './runtime/shared-text.mjs';
 import {readWorldDrawRecords} from './runtime/world-presentation.mjs';
+import {selectRuntimeCore} from './runtime/runtime-core.mjs';
 import {mountWebInput} from './runtime/web-input.mjs';
 import {mountStageGamepad,mappedGamepadCodes,rawGamepadDirections,readBrowserGamepad} from './runtime/gamepad-input.mjs';
 import {getPageLaunchContext} from './runtime/page-launch-context.mjs';
@@ -15,7 +16,7 @@ import {createThpracImGui} from './runtime/thprac-imgui.mjs';
 import {mountThprac128ToolsPanel} from './runtime/thprac128-imgui-panels.mjs';
 import {createThprac128Tools,Thprac128LogicClock,Thprac128Settings,validateThprac128Speed} from './runtime/thprac128-tools.mjs';
 import {createThprac128Recorder} from './runtime/thprac128-recording.mjs';
-import {readThprac128Replay,Thprac128ReplayPlayback,practiceReplayMatchesRuntime} from './runtime/thprac128-replay.mjs';
+import {readThprac128Replay,Thprac128ReplayPlayback,practiceReplayCompatibility} from './runtime/thprac128-replay.mjs';
 
 import {createThprac128Session,prepareThprac128Native,readThprac128Native,thprac128RuntimeSupported,thprac128Presentation} from './runtime/thprac128.mjs';
 import {QualificationOwner,evaluateOwnedQualification,EX_QUALIFICATION_SCHEMA} from './runtime/ex-qualification.mjs';
@@ -2469,9 +2470,8 @@ async function readJson(url,signal){
 const checkpointModuleGenerations=new WeakMap(),checkpointModuleBuilds=new WeakMap();
 const startedWorldModules=new WeakSet();
 async function runtimeFactory(signal){
-   const build=await readJson(new URL('runtime/build.json',location.href).href,signal);
-  if(build.game!=='th128'||!/^runtime\/builds\/[a-f0-9]{64}\/core\.mjs$/.test(build.entry))throw new Error('无效的运行时构建清单');
-  if(build.entry!==`runtime/builds/${build.generation}/core.mjs`)throw new Error('Checkpoint runtime generation is inconsistent');
+  const receipt=await readJson(new URL('runtime/build.json',location.href).href,signal);
+  const build=selectRuntimeCore(receipt);
   const factory=(await import(new URL(build.entry,location.href).href)).default;
   return async options=>{
     const module=await factory(options);
@@ -4184,11 +4184,13 @@ async function checkWorld(emission=false,updates=false,shots=false,selection=sta
           if(stale())return;
           const expected=selection.thpracReplayIdentity;
           if(expected){
-            const legacyLaserIce=expected.coreSHA256!==selection.thpracIdentity.coreSHA256
-              &&typeof module._th128_world_set_legacy_laser_ice==='function';
-            if(!practiceReplayMatchesRuntime(expected,selection.thpracIdentity,{legacyLaserIce}))
+            const compatibility=practiceReplayCompatibility(expected,selection.thpracIdentity,{
+              legacyLaserIce:typeof module._th128_world_set_legacy_laser_ice==='function',
+              equivalentCoreSHA256:checkpointModuleBuilds.get(module)?.equivalentCoreSHA256,
+            });
+            if(!compatibility)
               throw new Error('Practice replay core/resource identity differs from loaded bytes');
-            if(legacyLaserIce&&module._th128_world_set_legacy_laser_ice()!==1)
+            if(compatibility==='legacy-laser-ice'&&module._th128_world_set_legacy_laser_ice()!==1)
               throw new Error(module.UTF8ToString(module._th128_world_error())||'Could not restore recorded practice laser rules');
           }
         }
