@@ -59,6 +59,7 @@ bool NetworkConnection::Pump(bool expects_input,bool capture_follows){
     if(capture_pump_pending&&!FlushDeferredInputs())return false;
     if(!enabled)return true;
 #ifdef TH08_NATIVE_ROOM
+    transport.SetAdaptiveRouteActive(net.CanStart()&&!net.ReadOnly()&&!net.Retired()&&!local_results);
     transport.Pump();
 #endif
     const auto tail=publication_tail.Drain(Now(),transport.SpectatorState()<0,
