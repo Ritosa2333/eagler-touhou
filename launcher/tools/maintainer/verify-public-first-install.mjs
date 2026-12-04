@@ -163,16 +163,19 @@ try {
     const deadline = Date.now() + timeoutMs;
     let diagnostic = await readDiagnostic();
     const installer = '.game-install-dialog[role="dialog"]';
+    let installationStarted = false;
     while (Date.now() < deadline) {
       const terminal = diagnostic.events.some(message => ["first-frame", "error", "fatal"].includes(message.event));
       if (terminal || diagnostic.fallbackVisible || diagnostic.startupErrorVisible || diagnostic.decisionOpen) break;
-      if (!offline && await page.$(installer)) {
+      if (!offline && !installationStarted && await page.$(installer)) {
+        installationStarted = true;
         await page.locator(`${installer} .install-resource-actions [data-ui-variant="primary"]`).click();
         let installed;
         while (Date.now() < deadline && !(installed = await packageState(page, game)).currentGeneration) {
           await new Promise(resolve => setTimeout(resolve, 250));
         }
         if (!installed?.currentGeneration) throw new Error(`Selected game did not finish installation: ${JSON.stringify(await readDiagnostic())}`);
+        await page.waitForSelector('#launch:not([disabled])', {visible: true, timeout: Math.max(1, deadline - Date.now())});
         await page.locator('#launch:not([disabled])').click();
       }
       await new Promise(resolve => setTimeout(resolve, 250));
