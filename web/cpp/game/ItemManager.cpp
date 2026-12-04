@@ -528,8 +528,9 @@ void ItemManager::update_spirits(const ItemCollector& player) {
         if (s.move_speed > 0.13000001f) s.move_speed -= 0.12666667f;
         switch (s.state) {
         case 1: {
-            const float dx = player.x - s.x, dy = player.y - s.y;
-            const float dist2 = dx * dx + dy * dy;
+            const double dx = double(player.x) - s.x;
+            const double dy = double(player.y) - s.y;
+            const float dist2 = float(dx * dx + dy * dy);
             if (dist2 >= 9216.0f || player.state == 2) {
                 if (character == 0 && (s.flags & 1u) != 0) s.state = 4;
             } else {
