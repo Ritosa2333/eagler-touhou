@@ -20,8 +20,8 @@ import {accountsEnabled} from '../../release-features';
 import { RoomElapsed } from '../room/RoomElapsed';
 import {ParticipantAvatar} from '../room/ParticipantAvatar';
 import {bookGameArtwork} from '../launcher/game-book-artwork';
-import {Th09RatingText} from '../room/Th09RatingText';
-import {Th09RatingCardsContext, type Th09Rating, type Th09RatingCards} from '../../services/th09-ratings';
+import {RatingText} from '../room/RatingText';
+import {RatingCardsContext, type Rating, type RatingCards} from '../../services/ratings';
 import {directoryRoomDifficulty} from './directory-room-filter';
 import './directory-room-list.css';
 
@@ -32,9 +32,9 @@ export interface DirectoryRoomRowsProps {
   initialRows?: boolean;
   arrivals?: ReadonlySet<string>;
   exiting?: ReadonlySet<string>;
-  ratings?: Readonly<Record<string, Th09Rating>>;
-  myRating?: Th09Rating;
-  cards?: Th09RatingCards;
+  ratings?: Readonly<Record<string, Rating>>;
+  myRating?: Rating;
+  cards?: RatingCards;
 }
 /** Original public/lobby.html165–177 row template + lobby.mts260–347 renderer. */
 export function DirectoryRoomRows({
@@ -50,7 +50,7 @@ export function DirectoryRoomRows({
   return (
     <>
       {snapshot.visibleRooms.map((room) => (
-        <Th09RatingCardsContext.Provider key={`${room.product}-${room.code}`} value={room.product === 'th09mp' ? cards : undefined}>
+        <RatingCardsContext.Provider key={`${room.product}-${room.code}`} value={room.product === 'th09mp' ? cards : undefined}>
           <RoomRow
             room={room}
             snapshot={snapshot}
@@ -61,7 +61,7 @@ export function DirectoryRoomRows({
             arriving={arrivals?.has(`${room.product}-${room.code}`) ?? false}
             exiting={exiting?.has(`${room.product}-${room.code}`) ?? false}
           />
-        </Th09RatingCardsContext.Provider>
+        </RatingCardsContext.Provider>
       ))}
     </>
   );
@@ -82,8 +82,8 @@ function RoomRow({
   initial: boolean;
   arriving: boolean;
   exiting: boolean;
-  ratings?: Readonly<Record<string, Th09Rating>>;
-  myRating?: Th09Rating;
+  ratings?: Readonly<Record<string, Rating>>;
+  myRating?: Rating;
 }) {
   const { t, locale } = useLocale(),
     initiallyHiddenMotion = useRef(initial).current;
@@ -114,7 +114,7 @@ function RoomRow({
     if (!seat) return <span key={side === 0 ? 'left' : 'right'} className="book-room-duel-summary" data-side={side} aria-hidden="true"><span>&nbsp;</span></span>;
     const profile = seat.profile;
     return <span key={side === 0 ? 'left' : 'right'} className="book-room-duel-summary" data-side={side}>
-      <span><Th09RatingText player={profile && ratings?.[profile.username]} mine={myRating} games={profile?.th09?.games}/></span>
+      <span><RatingText player={profile && ratings?.[profile.username]} mine={myRating} games={profile?.th09?.games}/></span>
     </span>;
   }) : [];
   const minutes = Math.max(...room.seats.map(seat => seat?.stats?.minutes ?? 0), 0);

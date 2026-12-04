@@ -1,5 +1,5 @@
 import {directoryRoomCanEnter, directoryRoomSpectatorEntry, directoryRoomState, type DirectoryRoom} from '../../services/lobby-directory';
-import type {Th09Rating} from '../../services/th09-ratings';
+import type {Rating} from '../../services/ratings';
 import {PRODUCT_IDS, gameIdForProduct, isMultiplayerProductId, multiplayerConfigForProduct} from '../../../src/contracts/product-catalog.mts';
 import {bookGameKind} from '../launcher/products';
 
@@ -77,7 +77,7 @@ export function countDirectoryRoomFacets(rooms: readonly DirectoryRoom[], {statu
   return counts;
 }
 
-export function orderTh09OpenRooms(rooms: DirectoryRoom[], players: Readonly<Record<string, Th09Rating>>, mine?: Th09Rating) {
+export function orderTh09OpenRooms(rooms: DirectoryRoom[], players: Readonly<Record<string, Rating>>, mine?: Rating) {
   if (!mine) return rooms;
   const own = mine;
   const waiting = (room: DirectoryRoom) => room.product === 'th09mp' && room.phase === 'lobby' && room.joinable && room.players === 1;

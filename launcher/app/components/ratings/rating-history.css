@@ -1,0 +1,160 @@
+.rating-history {
+  --rating-history-selection:color-mix(in srgb,var(--kit-brand) 16%,var(--kit-card));
+  --rating-history-stat-size:clamp(22px,6.7cqi,31px);
+  --rating-history-heading-height:calc(var(--rating-history-stat-size) + 16px);
+  --rating-history-plot-height:clamp(64px,18cqi,108px);
+  display:grid;
+  gap:12px;
+  margin:0;
+  font-variant-numeric:tabular-nums;
+}
+.rating-history figcaption {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  grid-template-rows:var(--rating-history-heading-height);
+  align-items:center;
+  gap:4px 8px;
+}
+.rating-history-heading {position:relative;display:flex;align-items:center;gap:8px;height:100%;min-width:0}
+.rating-history-comparison {display:flex;align-items:center;gap:4px;height:100%;min-width:0}
+.rating-history-comparison-character {
+  position:relative;
+  isolation:isolate;
+  display:grid;
+  gap:2px;
+  align-content:center;
+  min-width:0;
+  max-width:150px;
+  height:100%;
+  padding-inline:8px;
+  border-radius:6px;
+  background:var(--rating-history-selection);
+}
+.rating-history-portrait {display:contents}
+.rating-history-portrait > img {
+  position:absolute;
+  z-index:-1;
+  inset-inline-end:0;
+  inset-block-end:0;
+  width:auto;
+  height:100%;
+  object-fit:contain;
+  opacity:.45;
+  pointer-events:none;
+}
+.rating-history-comparison-name {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:600;line-height:1.25}
+.rating-history-comparison-values {display:flex;align-items:baseline;gap:clamp(4px,1cqi,8px);white-space:nowrap}
+.rating-history-comparison-rank {font-size:clamp(11px,2.2cqi,14px);font-weight:450;color:var(--book-muted)}
+.rating-history-current {display:flex;gap:clamp(11px,3.5cqi,20px);white-space:nowrap}
+.rating-history-current > div {display:grid;gap:1px}
+.rating-history-current span {line-height:1.25}
+.rating-history-series {display:flex;gap:3px;padding:3px;border-radius:7px;background:var(--kit-card)}
+.rating-history-series > button {padding:4px 8px;font-size:12px;font-weight:500;white-space:nowrap}
+.rating-history-series > button[data-state='on'] {color:var(--kit-brand);background:var(--rating-history-selection)}
+.rating-history-current strong,.rating-history-comparison-character strong {font-size:var(--rating-history-stat-size);line-height:1.05;font-weight:400}
+@container (max-width:380px) {
+  .rating-history .rating-history-series > button {padding-inline:6px;font-size:12px}
+  .rating-history-comparison-character {padding-inline:6px}
+  .rating-history-comparison .rating-history-comparison-back {width:26px}
+}
+@container (max-width:320px) {
+  .rating-history figcaption:has(.rating-history-comparison) {grid-template-columns:minmax(0,1fr);grid-template-rows:var(--rating-history-heading-height) auto}
+  .rating-history figcaption .rating-history-series {justify-self:end}
+}
+.rating-history-chart-body {display:grid;grid-template-rows:var(--rating-history-plot-height) 18px;gap:12px;min-width:0}
+.rating-history-plot {position:relative;margin-inline:4px;cursor:crosshair;touch-action:pan-y}
+.rating-history-plot:focus-visible {outline:2px solid var(--kit-brand);outline-offset:5px}
+.rating-history-plot svg {
+  display:block;
+  width:100%;
+  height:100%;
+  overflow:visible;
+}
+.rating-history-plot polyline {
+  fill:none;
+  stroke:var(--kit-brand);
+  stroke-width:2px;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+  transition:stroke 240ms var(--ui-surface-easing);
+}
+.rating-history-plot polyline[data-muted] {stroke:var(--book-muted)}
+.rating-history-plot polyline[data-rank-reference] {stroke-dasharray:4 3}
+.rating-history-reference-point {
+  position:absolute;
+  width:6px;
+  height:6px;
+  border-radius:50%;
+  background:var(--kit-brand);
+  transform:translate(-50%,-50%);
+  pointer-events:none;
+}
+.rating-history-reference-point[data-muted] {background:var(--book-muted);opacity:.5}
+.rating-history-guide,.rating-history-point,.rating-history-peak,.rating-history-peak-guide {position:absolute;pointer-events:none}
+.rating-history-guide {
+  inset-block:0;
+  border-inline-start:1px solid var(--book-muted);
+  opacity:0;
+  transition:opacity 120ms ease-out;
+}
+.rating-history-point {
+  width:10px;
+  height:10px;
+  border:2px solid var(--kit-brand);
+  border-radius:50%;
+  background:var(--book-raised);
+  transform:translate(-50%,-50%);
+}
+.rating-history-point[data-at-peak] {opacity:0}
+.rating-history-peak-guide {
+  inset-inline:0;
+  border-block-start:1px dashed var(--kit-brand);
+  opacity:.45;
+}
+.rating-history-peak {
+  width:9px;
+  height:9px;
+  border:1px solid var(--book-surface);
+  border-radius:2px;
+  background:var(--kit-brand);
+  transform:translate(-50%,-50%) rotate(45deg);
+}
+.rating-history-plot[data-rank-comparison] :is(.rating-history-point,.rating-history-peak-guide) {border-color:var(--book-muted)}
+.rating-history-plot[data-rank-comparison] .rating-history-peak {background:var(--book-muted)}
+.rating-history-tooltip {
+  position:absolute;
+  --profile-rating-tip-offset:calc(-100% - 8px);
+  max-inline-size:100%;
+  z-index:1;
+  display:flex;
+  align-items:baseline;
+  gap:2px 8px;
+  white-space:nowrap;
+  padding:4px 8px;
+  border:1px solid var(--book-border);
+  border-radius:6px;
+  background:var(--book-surface);
+  opacity:0;
+  transition:opacity 120ms ease-out;
+  pointer-events:none;
+}
+.rating-history-tooltip[data-below] {--profile-rating-tip-offset:8px}
+.rating-history-tooltip strong {font-weight:500}
+.rating-history-plot [data-visible] {opacity:1}
+.rating-history-plot [data-character-point] {animation:rating-history-point-in 280ms var(--ui-surface-easing)}
+@keyframes rating-history-point-in {from {opacity:0;scale:.55}}
+.less-motion .rating-history :is(polyline,span) {animation:none;transition:none}
+@media (prefers-reduced-motion:reduce) {
+  .rating-history :is(polyline,span) {animation:none;transition:none}
+}
+.rating-history-current span,.rating-history-tooltip time,.rating-history figcaption time,.rating-history-dates {
+  font-size:12px;
+  color:var(--book-muted);
+}
+.rating-history-dates {display:flex;justify-content:space-between;gap:8px;margin-inline:4px}
+.rating-history-dates time:only-child {margin-inline-start:auto}
+
+@media(max-width:780px) {
+  .rating-history-comparison-character {min-width:74px}
+  .rating-history-comparison-character strong {font-size:18px}
+}

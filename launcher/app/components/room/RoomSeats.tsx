@@ -11,15 +11,15 @@ import {RoomActionMenu} from './RoomActionMenu';
 import {ParticipantAvatar} from './ParticipantAvatar';
 import {animateSurface, animateUiFrames, type SurfaceAnimation} from '../../ui/surface-motion';
 import type { RoomNetworkPresentation, RoomPanelKind, RoomViewContext } from './types';
-import type {Th09Rating} from '../../services/th09-ratings';
-import {Th09RatingText} from './Th09RatingText';
+import type {Rating} from '../../services/ratings';
+import {RatingText} from './RatingText';
 export interface RoomSeatsProps {
   state: RoomOwnerSnapshot;
   service: Pick<MultiplayerRoomService, 'takeSeat' | 'movePlayerToSpectator' | 'removePlayer' | 'getSnapshot'>;
   network: Pick<RoomNetworkPresentation, 'metric'>;
   context: RoomViewContext;
-  ratings?: Readonly<Record<string, Th09Rating>>;
-  myRating?: Th09Rating;
+  ratings?: Readonly<Record<string, Rating>>;
+  myRating?: Rating;
   openPanel(kind: RoomPanelKind, trigger: HTMLElement, peerId?: string): void;
 }
 export function RoomSeats(props: RoomSeatsProps) {
@@ -230,7 +230,7 @@ function RoomSeat({
           {name}
           <span className="mp-seat-details">
             <span className="mp-seat-loadout" hidden={!caption && !ratingProfile} title={caption || undefined} role={resourceStopped ? 'status' : undefined}>
-              {ratingProfile ? <><Th09RatingText player={ratings?.[ratingProfile.username]} mine={myRating} games={ratingProfile.th09?.games}/>{caption && ` ${caption}`}</> : caption}
+              {ratingProfile ? <><RatingText player={ratings?.[ratingProfile.username]} mine={myRating} games={ratingProfile.th09?.games}/>{caption && ` ${caption}`}</> : caption}
             </span>
             {!resourceStopped && <span className="sr-only" role="status">{status}</span>}
           </span>

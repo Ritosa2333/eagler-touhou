@@ -1,3 +1,4 @@
+import {characterRating} from '../models/ratings';
 import { ArrowDown, ArrowDownUp, ArrowLeft, ArrowUp, ChevronDown, ListOrdered, LocateFixed, SlidersHorizontal } from 'lucide-react';
 import { Fragment, type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {Link, useSearchParams} from 'react-router';
@@ -12,8 +13,8 @@ import { useLocale, type UiMessageKey } from '../i18n';
 import { sitePageTitle } from '../navigation/document-locale';
 import {accountsEnabled} from '../release-features';
 import {accountRequest} from '../services/account-client';
-import {th09RatingSettled} from '../services/th09-ratings';
-import {th09CharacterIds, th09CharacterName, th09CharacterRating} from '../models/th09-character-ratings';
+import {competitionApi, ratingSettled} from '../models/competitive-games';
+import {th09CharacterIds, th09CharacterName} from '../models/th09-character-ratings';
 import { ActionMenu, ActionMenuItem } from './action-menu';
 import { Badge } from './badge';
 import { Button } from './button';
@@ -24,11 +25,13 @@ import { FieldHelp } from './field-help';
 import { Popover, PopoverContent, PopoverTrigger } from './popover';
 import { Skeleton } from './skeleton';
 
+const th09CharacterRating = characterRating('th09');
 const count = z.number().int().nonnegative();
 const timestamp = count.max(8.64e15);
 const status = z.enum(['active', 'provisional', 'inactive']);
 const boardSchema = z.object({
   as_of: timestamp,
+  default_min_games: count.positive(),
   board: z.array(z.object({
     player: z.string(),
     rating: z.number(),
@@ -54,7 +57,6 @@ type Entry = Board['board'][number] & { characterScore?: z.infer<typeof th09Char
 type RankedEntry = Entry & { position: number };
 const statusLabels = { active: 'th09.boardActive', provisional: 'th09.boardProvisional', inactive: 'th09.boardInactive' } as const;
 const filters = ['active', 'provisional', 'inactive', 'all'] as const;
-const defaultMinimum = 11;
 const numbers = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 0 });
 const percentages = new Intl.NumberFormat('zh-CN', { style: 'percent', maximumFractionDigits: 1 });
 const winRate = (row: Entry) => row.wins / row.games;
@@ -148,7 +150,7 @@ export function Th09RatingBoard() {
       if (!accountsEnabled || pending || document.hidden) return false;
       pending = true;
       try {
-        const next = boardSchema.parse(await accountRequest('v1/th09/ratings/board', undefined, {signal: controller.signal, anonymous:true}));
+        const next = boardSchema.parse(await accountRequest(competitionApi('th09').board, undefined, {signal: controller.signal, anonymous:true}));
         if (!controller.signal.aborted) {setBoard(next);setFailed(false);}
         return true;
       } catch {
@@ -161,12 +163,12 @@ export function Th09RatingBoard() {
     else setFailed(true);
     const refreshVisible = () => {if (!document.hidden) void refresh();};
     document.addEventListener('visibilitychange', refreshVisible);
-    window.addEventListener(th09RatingSettled, refreshVisible);
+    window.addEventListener(ratingSettled('th09'), refreshVisible);
     const timer = accountsEnabled ? window.setInterval(refresh, 30_000) : undefined;
     return () => {
       if (timer !== undefined) window.clearInterval(timer);
       document.removeEventListener('visibilitychange', refreshVisible);
-      window.removeEventListener(th09RatingSettled, refreshVisible);
+      window.removeEventListener(ratingSettled('th09'), refreshVisible);
       controller.abort();
     };
   }, [attempt]);
@@ -189,15 +191,15 @@ export function Th09RatingBoard() {
     setAttempt(value => value + 1);
   }
   return <div className="rating-preview" id="rating-main">
-    <RatingBoard rows={rows} updatedAt={board?.as_of} character={character}
+    <RatingBoard rows={rows} updatedAt={board?.as_of} defaultMinimum={board?.default_min_games ?? 1} character={character}
       onCharacterChange={changeCharacter} failed={failed && !board} retry={retry} />
   </div>;
 }
 
 const defaultSort = {key:'rating', direction:-1};
 
-function RatingBoard({rows, updatedAt, character, onCharacterChange, failed, retry}: {
-  rows?: Entry[]; updatedAt?: number; character?: number; onCharacterChange(value: number | undefined): void;
+function RatingBoard({rows, updatedAt, defaultMinimum, character, onCharacterChange, failed, retry}: {
+  rows?: Entry[]; updatedAt?: number; defaultMinimum: number; character?: number; onCharacterChange(value: number | undefined): void;
   failed: boolean; retry(): void;
 }) {
   const {t, locale} = useLocale();

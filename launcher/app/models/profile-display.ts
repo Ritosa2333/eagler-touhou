@@ -1,9 +1,10 @@
+import {ratedGames} from './competitive-games';
 import {z} from 'zod';
 import type {UiMessageKey} from '../i18n';
 import type {ProfileStatistics} from '../services/cloud-saves';
 
 const overviewKeys = ['career', 'versus', 'records', 'content', 'friends', 'favorites'] as const;
-export const gameDataViews = ['all', 'th09'] as const;
+export const gameDataViews = ['all', ...ratedGames] as const;
 export type GameDataView = typeof gameDataViews[number];
 export const gameDataViewLabels = {all:'profile.gameDataAll', th09:'guide.th09'} as const;
 const display = z.object({

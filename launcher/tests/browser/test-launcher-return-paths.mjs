@@ -529,16 +529,16 @@ try {
           assert.ok(Math.abs(after-before) < 1,'profile statistics stay in place when social counts arrive');
         }
       } finally { resumeSocial?.(); }
-      const plot = await wait('.profile-th09-whr-plot');
+      const plot = await wait('.rating-history-plot');
       await plot.evaluate(element => element.focus({preventScroll:true}));
       await page.keyboard.press('Home');
-      const start = await wait('.profile-th09-whr-tooltip[data-visible]');
+      const start = await wait('.rating-history-tooltip[data-visible]');
       const left = await start.evaluate(element => element.getBoundingClientRect().x);
       await page.keyboard.press('End');
       assert.ok(await start.evaluate(element => element.getBoundingClientRect().x) > left + 100,
         'the rating tooltip moves with the selected point');
       await page.keyboard.press('Escape');
-      await wait('.profile-th09-whr-tooltip[data-visible]',true);
+      await wait('.rating-history-tooltip[data-visible]',true);
       assert.equal(await plot.evaluate(element => {
         const line = element.querySelector('polyline');
         const probe = document.createElement('span');
@@ -560,8 +560,8 @@ try {
       const openComparison = async () => {
         if (mobile) await comparisonTrigger.tap();
         else await comparisonTrigger.click();
-        await wait('.profile-th09-comparison-back');
-        await wait('.profile-th09-whr-plot polyline[data-muted]');
+        await wait('.rating-history-comparison-back');
+        await wait('.rating-history-plot polyline[data-muted]');
         if (mobile) {
           await wait('.profile-th09-comparison-page-heading');
           await wait('.profile-page-banner',true);
@@ -571,7 +571,7 @@ try {
         }
       };
       const verifyComparisonReturn = async () => {
-        await wait('.profile-th09-comparison-back',true);
+        await wait('.rating-history-comparison-back',true);
         await wait('.player-profile');
         if (mobile) {
           assert.equal(await documentScroll(),await scrollBeforeComparison(),'returning from the comparison restores the original position');
@@ -582,7 +582,7 @@ try {
       await page.goBack();
       await verifyComparisonReturn();
       await openComparison();
-      await tap('.profile-th09-comparison-back');
+      await tap('.rating-history-comparison-back');
       await verifyComparisonReturn();
       if (mobile) {
         const characterPicker = '#profileTh09Character-trigger';
@@ -591,7 +591,7 @@ try {
         await tap('[role="option"][data-value="0"]');
         await wait('.profile-th09-comparison-page-heading');
         await page.goBack();
-        await wait('.profile-th09-comparison-back',true);
+        await wait('.rating-history-comparison-back',true);
         assert.equal(await documentScroll(),pickerScroll,'the picker returns to the same position');
         assert.equal(await page.evaluate(() => document.activeElement?.id),'profileTh09Character-trigger');
         await page.setViewport(comparisonViewport);

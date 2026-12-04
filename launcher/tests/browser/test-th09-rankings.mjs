@@ -7,7 +7,7 @@ const rating = {rating:2100, interval_halfwidth:160, status:'active', games:50, 
   opponents:8, connected_group:1, last_at:Date.UTC(2026, 10, 25)};
 const top = [{character:0,games:34},{character:1,games:12},{character:2,games:4}];
 const scores = [{character:0,rating:2000,interval:180,games:29},{character:1,rating:2400,interval:190,games:12}];
-const board = {as_of:rating.last_at, board:[
+const board = {as_of:rating.last_at, default_min_games:7, board:[
   {...rating, player:'Frequent', profile:{username:'frequent',nickname:'常用玩家'}, top_characters:top, character_ratings:scores},
   {...rating, player:'Private', rating:2050, top_characters:top},
   {...rating, player:'No data', rating:2000},
@@ -50,6 +50,10 @@ try {
   await page.goto(new URL('ratings.html?lang=zh-CN', base), {waitUntil:'domcontentloaded'});
   await page.waitForSelector(main, {visible:true});
   assert.equal(await page.$eval('.rating-heading h1', h => h.textContent.trim()), '排行榜');
+  await page.click('.rating-filter-trigger');
+  await page.waitForSelector('#rating-minimum', {visible:true});
+  assert.equal(await page.$eval('#rating-minimum', input => input.value), '7', 'the API owns the default minimum');
+  await page.keyboard.press('Escape');
   await page.click('.rating-game-picker');
   const gameOption = '[role="menuitemradio"][data-game]';
   await page.waitForSelector(gameOption, {visible:true});
@@ -107,7 +111,7 @@ try {
         return metrics.right <= entry.getBoundingClientRect().right + 1;
       })), `${width}px keeps each character's numbers within its space`);
     }
-    assert.equal(await page.$eval('.rating-table-wrap', node => node.scrollWidth > node.clientWidth), false);
+    assert.equal(await page.$eval('.rating-table-wrap', node => node.scrollWidth > node.clientWidth), false, `${width}px keeps the rating table within its container`);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
   }
   await page.click(rows + ':first-child .rating-mobile-cell button');
