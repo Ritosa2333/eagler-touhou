@@ -40322,5 +40322,420 @@
       "bytes": 677340,
       "members": 107
     }
+  },
+  "nativeEntryPreparation": {
+    "source": {
+      "head": "41bf74ce9faee39a49b78f01bc037be8606e363b",
+      "sourceFiles": 3391,
+      "nativeEntryChanges": [
+        "ports/th08-mp/CMakeLists.txt",
+        "ports/th08/desktop/Main.cpp",
+        "ports/th10-mp/CMakeLists.txt",
+        "ports/th10-mp/desktop/Main.cpp"
+      ]
+    },
+    "sourceCommits": [
+      {
+        "commit": "95beac9bbd2eb953abeec3be90f925773693cd37",
+        "message": "校验八代原生房间身份",
+        "paths": [
+          "ports/th08/desktop/Main.cpp"
+        ]
+      },
+      {
+        "commit": "c942aa449bf042735b07665d602383bade8fadd8",
+        "message": "接入八代原生运行包",
+        "paths": [
+          "ports/th08-mp/CMakeLists.txt",
+          "ports/th08-mp/docs/DEVELOPMENT.md"
+        ]
+      },
+      {
+        "commit": "9dbb674a7d8e516bf78f5807d15b060ed16a874d",
+        "message": "接入十代原生运行包",
+        "paths": [
+          "ports/th10-mp/CMakeLists.txt",
+          "ports/th10-mp/desktop/Main.cpp",
+          "ports/th10-mp/docs/DEVELOPMENT.md"
+        ]
+      }
+    ],
+    "sourceCurrentCheck": {
+      "checkedFiles": 3391,
+      "documentationChangedAfterBuild": [
+        "ports/th08-mp/docs/DEVELOPMENT.md",
+        "ports/th10-mp/docs/DEVELOPMENT.md"
+      ],
+      "compiledInputsUnchanged": true
+    },
+    "builds": {
+      "windows": [
+        {
+          "game": "th08-mp",
+          "install": "D:\\workspace\\eagler\\.codex-tmp\\native-entry-preparation-20261204\\install-windows\\th08-mp",
+          "entrySha256": "89bc4448d8fc1e347347c62f1ddf8f33f2b751aab94b2e9c68f4372b77ada453",
+          "receipt": {
+            "schema": "eagler-touhou/native-build/1",
+            "product": "th08mp",
+            "target": "windows-x64",
+            "runtimeReader": 2,
+            "entry": "bin/th08-mp.exe",
+            "bytes": 10536541,
+            "sha256": "89bc4448d8fc1e347347c62f1ddf8f33f2b751aab94b2e9c68f4372b77ada453",
+            "compiler": {
+              "id": "GNU",
+              "version": "16.2.0",
+              "standard": 17
+            }
+          }
+        },
+        {
+          "game": "th10-mp",
+          "install": "D:\\workspace\\eagler\\.codex-tmp\\native-entry-preparation-20261204\\install-windows\\th10-mp",
+          "entrySha256": "4622ccbfe088a549212a889c71cef60dbd79688786f89f85f7f3fba2738f94a9",
+          "receipt": {
+            "schema": "eagler-touhou/native-build/1",
+            "product": "th10mp",
+            "target": "windows-x64",
+            "runtimeReader": 2,
+            "entry": "bin/th10-mp.exe",
+            "bytes": 9808718,
+            "sha256": "4622ccbfe088a549212a889c71cef60dbd79688786f89f85f7f3fba2738f94a9",
+            "compiler": {
+              "id": "GNU",
+              "version": "16.2.0",
+              "standard": 17
+            }
+          }
+        }
+      ],
+      "linux": [
+        {
+          "game": "th08-mp",
+          "entrySha256": "35ec24977bbe69d7d73bb294b33c86749a4c7cc46b6e821d4023e670575d39ce",
+          "receipt": {
+            "schema": "eagler-touhou/native-build/1",
+            "product": "th08mp",
+            "target": "linux-x64",
+            "runtimeReader": 2,
+            "entry": "bin/th08-mp",
+            "bytes": 8974168,
+            "sha256": "35ec24977bbe69d7d73bb294b33c86749a4c7cc46b6e821d4023e670575d39ce",
+            "compiler": {
+              "id": "GNU",
+              "version": "14.2.0",
+              "standard": 17
+            }
+          },
+          "install": "/var/tmp/eagler-native-platform-20261130/check-native-entry-preparation-20261204/install/th08-mp"
+        },
+        {
+          "game": "th10-mp",
+          "entrySha256": "a4f435a6a26e3595c236000d46b577c17e2aaccd8055beed6981d43dcec17f47",
+          "receipt": {
+            "schema": "eagler-touhou/native-build/1",
+            "product": "th10mp",
+            "target": "linux-x64",
+            "runtimeReader": 2,
+            "entry": "bin/th10-mp",
+            "bytes": 8365744,
+            "sha256": "a4f435a6a26e3595c236000d46b577c17e2aaccd8055beed6981d43dcec17f47",
+            "compiler": {
+              "id": "GNU",
+              "version": "14.2.0",
+              "standard": 17
+            }
+          },
+          "install": "/var/tmp/eagler-native-platform-20261130/check-native-entry-preparation-20261204/install/th10-mp"
+        }
+      ]
+    },
+    "preflight": {
+      "cases": 84,
+      "positivePreparationCases": 20,
+      "negativeCases": 64,
+      "windowsGameWindowOpened": false,
+      "positiveCasesReachDeliberateSdlOrContentFailure": true
+    },
+    "rooms": [
+      {
+        "game": "th08-mp",
+        "variant": "clean",
+        "executableSha256": "35ec24977bbe69d7d73bb294b33c86749a4c7cc46b6e821d4023e670575d39ce",
+        "runtimeGeneration": "32ab43e4ed2e980e2ed96d86e2c1c064c7388d800fbe5136fb6546cf342e0f23",
+        "mode": 0,
+        "elapsedMilliseconds": 23548.275576,
+        "observationBeforeCleanup": [
+          {
+            "frame": 609,
+            "returned": false,
+            "unavailable": false,
+            "alive": true
+          },
+          {
+            "frame": 613,
+            "returned": false,
+            "unavailable": false,
+            "alive": true
+          }
+        ],
+        "lateSpectatorFrame": 120,
+        "playersBeforeSpectatorExit": [
+          487,
+          492
+        ],
+        "exitCodes": [
+          0,
+          0,
+          0
+        ],
+        "quitMilliseconds": {
+          "game-0": 130.3243369999982,
+          "game-1": 200.94019800000024,
+          "game-2": 214.3161910000017
+        },
+        "noVsync": [
+          {
+            "name": "game-0",
+            "zero": true
+          },
+          {
+            "name": "game-1",
+            "zero": true
+          },
+          {
+            "name": "game-2",
+            "zero": true
+          }
+        ],
+        "probeFixture": false
+      },
+      {
+        "game": "th08-mp",
+        "variant": "clean",
+        "executableSha256": "35ec24977bbe69d7d73bb294b33c86749a4c7cc46b6e821d4023e670575d39ce",
+        "runtimeGeneration": "32ab43e4ed2e980e2ed96d86e2c1c064c7388d800fbe5136fb6546cf342e0f23",
+        "mode": 1,
+        "elapsedMilliseconds": 23094.767019,
+        "observationBeforeCleanup": [
+          {
+            "frame": 484,
+            "returned": false,
+            "unavailable": false,
+            "alive": true
+          },
+          {
+            "frame": 485,
+            "returned": false,
+            "unavailable": false,
+            "alive": true
+          }
+        ],
+        "lateSpectatorFrame": 120,
+        "playersBeforeSpectatorExit": [
+          363,
+          363
+        ],
+        "exitCodes": [
+          0,
+          0,
+          0
+        ],
+        "quitMilliseconds": {
+          "game-0": 156.89906100000007,
+          "game-1": 134.85910499999954,
+          "game-2": 261.77064299999984
+        },
+        "noVsync": [
+          {
+            "name": "game-0",
+            "zero": true
+          },
+          {
+            "name": "game-1",
+            "zero": true
+          },
+          {
+            "name": "game-2",
+            "zero": true
+          }
+        ],
+        "probeFixture": false
+      },
+      {
+        "game": "th10-mp",
+        "variant": "clean",
+        "executableSha256": "a4f435a6a26e3595c236000d46b577c17e2aaccd8055beed6981d43dcec17f47",
+        "runtimeGeneration": "c12a2cf96e199c053163ece25ea3114ca81afe354d898bc118bccb970abfdc5b",
+        "mode": 0,
+        "elapsedMilliseconds": 26574.191372999998,
+        "observationBeforeCleanup": [
+          {
+            "frame": 482,
+            "returned": false,
+            "unavailable": false,
+            "alive": true
+          },
+          {
+            "frame": 600,
+            "returned": false,
+            "unavailable": false,
+            "alive": true
+          }
+        ],
+        "lateSpectatorFrame": 120,
+        "playersBeforeSpectatorExit": [
+          360,
+          362
+        ],
+        "exitCodes": [
+          0,
+          0,
+          0
+        ],
+        "quitMilliseconds": {
+          "game-0": 164.4127929999995,
+          "game-1": 251.4494169999998,
+          "game-2": 204.0891449999981
+        },
+        "noVsync": [
+          {
+            "name": "game-0",
+            "zero": true
+          },
+          {
+            "name": "game-1",
+            "zero": true
+          },
+          {
+            "name": "game-2",
+            "zero": true
+          }
+        ],
+        "probeFixture": false
+      },
+      {
+        "game": "th10-mp",
+        "variant": "clean",
+        "executableSha256": "a4f435a6a26e3595c236000d46b577c17e2aaccd8055beed6981d43dcec17f47",
+        "runtimeGeneration": "c12a2cf96e199c053163ece25ea3114ca81afe354d898bc118bccb970abfdc5b",
+        "mode": 1,
+        "elapsedMilliseconds": 32126.240439999998,
+        "observationBeforeCleanup": [
+          {
+            "frame": 480,
+            "returned": false,
+            "unavailable": false,
+            "alive": true
+          },
+          {
+            "frame": 480,
+            "returned": false,
+            "unavailable": false,
+            "alive": true
+          }
+        ],
+        "lateSpectatorFrame": 120,
+        "playersBeforeSpectatorExit": [
+          360,
+          360
+        ],
+        "exitCodes": [
+          0,
+          0,
+          0
+        ],
+        "quitMilliseconds": {
+          "game-0": 171.30150100000174,
+          "game-1": 174.69685700000264,
+          "game-2": 295.9629129999994
+        },
+        "noVsync": [
+          {
+            "name": "game-0",
+            "zero": true
+          },
+          {
+            "name": "game-1",
+            "zero": true
+          },
+          {
+            "name": "game-2",
+            "zero": true
+          }
+        ],
+        "probeFixture": false
+      }
+    ],
+    "replay": {
+      "game": "th10-mp",
+      "case": "confirmed-real-replay",
+      "entrySha256": "a4f435a6a26e3595c236000d46b577c17e2aaccd8055beed6981d43dcec17f47",
+      "inputSha256": "517f7bd92c6a8b49e0ced779507461f0f4efe12b6ef10e89c6e158be4cf94b9c",
+      "runtimeGeneration": "c12a2cf96e199c053163ece25ea3114ca81afe354d898bc118bccb970abfdc5b",
+      "exitCode": 0,
+      "terminalLog": "SDL GL swap interval: 0\nTH10_REPLAY_END cursor=2499 frames=2499\n",
+      "selectedStateRows": 2499,
+      "fields": [
+        "screen",
+        "frame",
+        "gameplay_hash"
+      ],
+      "allFieldsEqualToFrozenReference": true,
+      "swapIntervalZero": true,
+      "wallSeconds": 94.4834394454956,
+      "performanceQualified": false,
+      "graphics": "offscreen llvmpipe"
+    },
+    "ordinaryTh08EntryObjectUnchanged": true,
+    "ordinaryEntryObjectSha256": "4b237334cc61ca7050887a500c65195f77702555d9659f30802cc73672d04831",
+    "sourceHistory": {
+      "sourceHead": "9dbb674a7d8e516bf78f5807d15b060ed16a874d",
+      "candidateCommit": "4655a3f7c31b37d5b7a2a913770691d16195780e",
+      "merge": {
+        "normalHistory": "82cb4843a80aab01a409a3ba49b6974cf6c84b48",
+        "multiplayerBefore": "87867f0e7cc148eea2edd26308b1517c865d7571",
+        "merged": "20672e557fdc1dacc0cc62ff4ece566e08f567b2",
+        "tree": "94617d7f28b5c53eae41a0c7698ab8dc2003bf79",
+        "resolvedDeletion": [
+          "desktop/Main.cpp"
+        ],
+        "reason": "多人目标直接编译相邻普通版 desktop/Main.cpp，保持 MP 目录内无重复桌面入口"
+      },
+      "refs": {
+        "port-history/th08": "82cb4843a80aab01a409a3ba49b6974cf6c84b48",
+        "port-history/th08mp": "20672e557fdc1dacc0cc62ff4ece566e08f567b2",
+        "port-history/th10": "38b961d32092cd24493bdb8dcae8ea1a2ef92486",
+        "port-history/th10mp": "5b4e13d48bffcde171cce1a458305c0bf1091080"
+      },
+      "aheadBehind": {
+        "th08": "0\t163",
+        "th10": "0\t155"
+      },
+      "treeUnchanged": true
+    },
+    "roomIdentity": {
+      "outerField": "runtimeGeneration",
+      "th08BuildWords": 4,
+      "th10BuildWords": {
+        "v3": 0,
+        "v4": 4,
+        "v5": 4
+      },
+      "defaultTh10RollbackEnvelopeUnchanged": true,
+      "newWireFormat": false
+    },
+    "webGameInputsChanged": false,
+    "sharedGameLogicChanged": false,
+    "physicalArm64Device": false,
+    "windowsDeviceGameplayThisRun": false,
+    "performanceQualified": false,
+    "fullGoalQualified": false,
+    "evidence": {
+      "file": "native-entry-preparation-evidence.zip",
+      "sha256": "85dc5b88dcf3c54d76d253df40f5790a1706a4f61377f967b74d80d277a7a82b",
+      "bytes": 822637,
+      "members": 239
+    }
   }
 }

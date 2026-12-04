@@ -46,7 +46,7 @@ SDK 版本核对读取带引号或纯文本的版本文件，统一比较版本�
 
 原生 SDK 配套记录编译器、CRT、标准库及 C++ 依赖的构建版本。升级时重建 C++ 依赖，并复验工作线程退出。依赖的头文件目录应与选定工具链相容；从另一套工具链提供库时，独立导出该依赖的头文件，避免混入它的标准头文件。[旧 SDK 故障与新 x64 对照](../../archive/native-platform-audit-20261130/README.md#工具链线程局部对象)
 
-原生发布接入复用现有文件清单及哈希校验，在此基础上核对产品、目标平台、架构和启动入口，再向宿主提供准备结果。文件完整性、目标选择与游戏兼容版本的职责见[原生身份约定](../architecture/native-platforms.md#运行包身份与兼容版本)。th11、th15 多人入口已接入共用准备声明和本机文件复核，其余入口按该约定迁移。
+原生发布接入复用现有文件清单及哈希校验，在此基础上核对产品、目标平台、架构和启动入口，再向宿主提供准备结果。文件完整性、目标选择与游戏兼容版本的职责见[原生身份约定](../architecture/native-platforms.md#运行包身份与兼容版本)。接入范围与各平台验收见[架构进度](../architecture/native-platforms-details.md#当前问题与进度)。
 
 th12 普通版与多人版共用原游戏库和 SDL 宿主边界，已有 Windows 与 Linux 的实际构建和录像记录。多人版在非 Web、非 Switch 的 SDL 目标启用共用原生传输，依赖优先通过 CMake 包目标接入。参数与验证范围见[普通版](../../ports/th12/docs/DEVELOPMENT.md#构建与输出)和[多人版](../../ports/th12-mp/docs/DEVELOPMENT.md#原生桌面构建)。
 
@@ -90,7 +90,7 @@ cmake --install C:/build/th13 --prefix C:/packages/th13 --component NativeRuntim
 
 ### 原生运行包准备
 
-th09、th11、th15 的原生联机入口在 CMake 安装之后使用共用准备工具。th09 的离线与联机模式共用程序，联机包产品为 th09mp。Node.js 用于构建与交付阶段，游戏运行由 C++ 宿主复核文件。原版资源和可写存档沿各作原有目录管理。
+th08、th10、th11、th15 多人入口及 th09 在 CMake 安装之后使用共用准备工具。th09 的离线与联机模式共用程序，联机包产品为 th09mp。Node.js 用于构建与交付阶段，游戏运行由 C++ 宿主复核文件。原版资源和可写存档沿各作原有目录管理。
 
 配方记录产品、构建来源和参与验收的目标安装包。以下以 th11mp 为例，路径相对配方文件解析；`sources` 填入对应构建输入回执。
 
@@ -123,7 +123,7 @@ node launcher/scripts/prepare-native-runtime.mjs verify PACKAGES/GENERATION/wind
 | `releaseId` | 本机发布包身份，包含交付来源与参数。 |
 | `generation` | 声明中的精确原生制品集合，作为原生输出目录名。 |
 | `runtimeGeneration` | 经过本机准备确定的房间程序代号，用于现有 Ready、Start 与信令校验。 |
-| `buildWords` | 游戏握手与录像的既有构建字。th09 使用前三个，th11、th15 使用四个。 |
+| `buildWords` | 游戏握手与录像的既有构建字。th09 使用前三个，携带构建字的舞台游戏封套使用四个。 |
 
 兼容参照在配方中显式选择。原生参照使用已校验的同产品发布包，无需网页构建：
 
