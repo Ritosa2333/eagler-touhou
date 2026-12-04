@@ -402,3 +402,27 @@ TEST(restart_retires_boss_and_pending_trance_with_pause_capture) {
     CHECK(!app.run->battle.team_trance_active());
     CHECK(app.run->battle.sim.boss() == nullptr);
 }
+
+TEST(stage_change_retires_entry_effect_and_exits_clear_banner_once) {
+    App app;
+    CHECK(boot(app, 2, "stage-change-presentation.bin"));
+    if (!app.run) return;
+    CHECK(app.begin_run_transition());
+    const auto entry = app.run_transition.handle();
+    CHECK(app.animations.registry.find(entry) != nullptr);
+    CHECK(app.run->hud.begin_stage_clear());
+    const auto banner = app.run->hud.clear_banner;
+    app.progress.stage = 2;
+    CHECK(app.prepare_next_stage());
+    CHECK_EQ(app.run_transition.handle(), 0u);
+    const auto* old_entry = app.animations.registry.find(entry);
+    CHECK(!old_entry || (old_entry->visual.render_flags & 32u));
+    auto* clear = app.animations.registry.find(banner);
+    CHECK(clear != nullptr);
+    if (!clear) return;
+    CHECK(app.run->hud.finish_stage_clear());
+    CHECK_EQ(clear->pending_interrupt, 1);
+    clear->pending_interrupt = 0;
+    CHECK(app.run->hud.finish_stage_clear());
+    CHECK_EQ(clear->pending_interrupt, 0);
+}
