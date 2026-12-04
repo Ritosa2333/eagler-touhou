@@ -565,7 +565,8 @@
         "team_wipe_pause_and_rescue",
         "team_wipe_restore_replay",
         "team_wipe_single_seat_unchanged",
-        "team_wipe_terminal_delayed_confirmation_requires_handoff"
+        "team_wipe_terminal_delayed_confirmation_requires_handoff",
+        "restart_retires_boss_and_pending_trance_with_pause_capture"
       ]
     },
     {
@@ -701,6 +702,7 @@
         "host_digest_detects_control_state_mutations",
         "host_digest_covers_application_capture_and_restore",
         "host_and_world_restore_replay_future_frames_together",
+        "playfield_fade_preserves_retail_fraction_and_discards_old_run",
         "new_session_discards_local_startup_loader_history",
         "transfer_snapshot_and_digest",
         "history_remote_menu_edges",
