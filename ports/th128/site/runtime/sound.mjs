@@ -148,6 +148,51 @@ class SoundIdentityHost {
   clear(){for(const slot of this.slots){slot.identifier=-1;slot.count=0;slot.pans.fill(0);}}
 }
 
+function originalSoundPCM(context, bytes) {
+  const wave = new DataView(bytes);
+  if (wave.byteLength < 12 || wave.getUint32(0) !== 0x52494646 || wave.getUint32(8) !== 0x57415645) return null;
+
+  const end = wave.getUint32(4, true) + 8;
+  let format, data;
+  if (end < 12 || end > wave.byteLength) throw new Error('Invalid original WAV size');
+  for (let offset = 12; offset + 8 <= end;) {
+    const id = wave.getUint32(offset), size = wave.getUint32(offset + 4, true), start = offset + 8;
+    const next = start + size;
+    if (next > end) throw new Error('Invalid original WAV chunk size');
+    if (id === 0x666d7420 && format === undefined) {
+      if (size < 16) throw new Error('Invalid original WAV format');
+      format = start;
+    } else if (id === 0x64617461 && data === undefined) {
+      data = {start, size};
+    }
+    offset = next + size % 2;
+  }
+  if (format === undefined || data === undefined) throw new Error('Missing original WAV format or samples');
+  const encoding = wave.getUint16(format, true);
+  const channels = wave.getUint16(format + 2, true);
+  const sampleRate = wave.getUint32(format + 4, true);
+  const alignment = wave.getUint16(format + 12, true);
+  const bits = wave.getUint16(format + 14, true);
+  if (channels !== 1 && channels !== 2) throw new Error('Unsupported original WAV channel count');
+  if (encoding !== 1 || (bits !== 8 && bits !== 16)) return null;
+  if (alignment !== channels * bits / 8 || !data.size || data.size % alignment) {
+    throw new Error('Invalid original WAV PCM alignment');
+  }
+
+  // decodeAudioData converts to the context rate at load time. Keep the
+  // source PCM rate here so the output channel resamples only while mixing.
+  const frames = data.size / alignment;
+  const buffer = context.createBuffer(channels, frames, sampleRate);
+  for (let channel = 0; channel < channels; channel++) {
+    const samples = buffer.getChannelData(channel);
+    let offset = data.start + channel * bits / 8;
+    for (let frame = 0; frame < frames; frame++, offset += alignment) {
+      samples[frame] = bits === 8 ? (wave.getUint8(offset) - 128) / 128 : wave.getInt16(offset, true) / 32768;
+    }
+  }
+  return buffer;
+}
+
 export class GameSoundQueue {
   #ownedIdentityHost;
   constructor(context,gain){
@@ -161,7 +206,9 @@ export class GameSoundQueue {
       if(!/^[0-9]+$/.test(identifier)||!/^se_[A-Za-z0-9_-]+\.wav$/.test(sound.name)||!Number.isInteger(sound.volumeRaw))throw new Error('Invalid prepared native sound binding');
       const response=await fetchResource(resolveUrl(base,`sounds/${sound.name}`),{signal});
       if(!response.ok)throw new Error(`Original sound asset unavailable: ${sound.name}`);
-      const buffer=await this.context.decodeAudioData(await response.arrayBuffer());
+      const bytes=await response.arrayBuffer();
+      if(this.disposed||signal?.aborted)return;
+      const buffer=originalSoundPCM(this.context,bytes)??await this.context.decodeAudioData(bytes);
       if(this.disposed||signal?.aborted)return;
       if(buffer.numberOfChannels!==1&&buffer.numberOfChannels!==2)throw new Error('Unsupported original WAV channel count');
       this.buffers.set(Number(identifier),{buffer,volumeRaw:sound.volumeRaw,loop:Boolean(sound.loop)});
@@ -368,7 +415,9 @@ export class OriginalPauseController{
     }catch(problem){if(this.current())throw problem;}finally{this.busy=false;}
   }
   keyDown(code){
-    if(!this.active||!this.current()||!pressMenuKey(this,code))return;
+    if(!this.active||!this.current())return;
+    if(code==='KeyR')this.restartRequested=true;
+    else if(!pressMenuKey(this,code))return;
     this.wakeForInput();
   }
   requestReplayResume(){
@@ -380,7 +429,7 @@ export class OriginalPauseController{
     if(this.suspended){this.suspended=false;this.wake=this.audio.enter().catch(error=>{if(this.current())this.failure=error;});}
   }
   keyUp(code){releaseMenuKey(this,code);}
-  releaseKeys(){this.heldKeys.clear();this.held=0;this.pressed=0;}
+  releaseKeys(){this.heldKeys.clear();this.held=0;this.pressed=0;this.restartRequested=false;}
   async step(){
     if(!this.active||this.suspended||!this.current())return;
     if(this.failure)throw this.failure;
@@ -389,6 +438,11 @@ export class OriginalPauseController{
     try{
       if(this.wake){await this.wake;this.wake=null;if(!this.current())return;if(this.failure)throw this.failure;}
       let pressed=this.pressed;this.pressed=0;
+      if(this.restartRequested){
+        const pause=this.snapshot();
+        if(pause.closing||pause.confirm||pause.manual||pause.replayPhase)this.restartRequested=false;
+        else if(pause.ready){pressed|=0x200000;this.restartRequested=false;}
+      }
       if(this.replayResumeRequested){
         const pause=this.snapshot();
         if(pause.kind!==2||pause.closing)this.replayResumeRequested=false;

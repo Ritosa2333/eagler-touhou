@@ -57,6 +57,83 @@ export function fitText(context, text, variant, size, width, minSize) {
   return Math.min(width, context.measureText(text).width);
 }
 
+const triangleWeights = [1, 3, 3, 1];
+
+function uploadDialogueCoverage(source, context, width, height) {
+  const sourceWidth = width * 2, sourceHeight = height * 2;
+  const input = source.getImageData(0, 0, sourceWidth, sourceHeight).data;
+  const output = context.createImageData(width, height);
+  // The original draws at 2×, downsamples with D3DX_FILTER_TRIANGLE, then
+  // stores coverage in the alpha nibble of the dialogue texture.
+  for (let y = 0; y < height; y++) {
+    const top = 2 * y - 1;
+    for (let x = 0; x < width; x++) {
+      const left = 2 * x - 1;
+      let coverage = 0;
+      for (let row = 0; row < 4; row++) {
+        const offset = Math.max(0, Math.min(sourceHeight - 1, top + row)) * sourceWidth;
+        let horizontal = 0;
+        for (let column = 0; column < 4; column++) {
+          const sample = offset + Math.max(0, Math.min(sourceWidth - 1, left + column));
+          horizontal += input[4 * sample + 3] * triangleWeights[column];
+        }
+        coverage += horizontal * triangleWeights[row];
+      }
+      output.data[4 * (y * width + x) + 3] = Math.round(coverage / (64 * 17)) * 17;
+    }
+  }
+  context.putImageData(output, 0, 0);
+}
+
+export function createJapaneseDialoguePainter(makeCanvas = () => document.createElement('canvas')) {
+  const family = '"MS Mincho", "ＭＳ 明朝", "Hiragino Mincho ProN", "Noto Serif CJK JP", serif';
+  const textures = new Map();
+
+  return (context, line) => {
+    if (!line.text || line.alpha <= 0) return;
+    const key = `${line.font}:${line.text}`;
+    let texture = textures.get(key);
+    if (!texture) {
+      const ruby = line.font === 8;
+      const rasterSize = ruby ? 15 : line.font === 18 ? 32 : 40;
+      const textureHeight = ruby ? 9 : 20;
+      const glyphs = Array.from(line.text, character => {
+        const code = character.codePointAt(0);
+        const halfWidth = code < 0x80 || (code >= 0xff61 && code <= 0xff9f);
+        return {character, advance: (ruby ? 8 : 20) * (halfWidth ? 1 : 2)};
+      });
+      const sourceWidth = Math.min(1024, glyphs.reduce((width, {advance}) => width + advance, 0));
+      const source = makeCanvas();
+      source.width = sourceWidth;
+      source.height = 2 * textureHeight;
+      const raster = source.getContext('2d', {willReadFrequently: true});
+      raster.font = `${ruby ? 700 : 600} ${rasterSize}px ${family}`;
+      raster.textBaseline = 'top';
+      let position = 0;
+      for (const {character, advance} of glyphs) {
+        if (position >= sourceWidth) break;
+        raster.fillText(character, position, 2);
+        position += advance;
+      }
+
+      texture = makeCanvas();
+      texture.width = sourceWidth / 2;
+      texture.height = textureHeight;
+      uploadDialogueCoverage(raster, texture.getContext('2d'), texture.width, texture.height);
+      if (textures.size >= 32) textures.delete(textures.keys().next().value);
+      textures.set(key, texture);
+    }
+
+    context.save();
+    context.translate(line.x, line.y);
+    context.scale(line.sx, line.sy);
+    context.globalAlpha = line.alpha;
+    context.imageSmoothingEnabled = false;
+    context.drawImage(texture, 0, line.font === 8 ? 1 : -1);
+    context.restore();
+  };
+}
+
 export async function uploadMenuText(renderer, request, variant, {signal, result = false} = {}) {
   if (!['gbk', 'shift_jis', 'utf-8'].includes(request?.encoding) ||
       !/^(?:[a-f0-9]{2}){0,252}$/.test(request.textHex) || ![17, 18].includes(request.rect?.[3])) {

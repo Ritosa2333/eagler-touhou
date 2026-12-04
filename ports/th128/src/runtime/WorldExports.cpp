@@ -5567,7 +5567,7 @@ const char* th128_world_bullet_draws() {
         }
     }
     const bool outgoingStage=stageTransitionConfigured&&stageTransition->state().begun;
-    if(playerConfigured){
+    if(playerConfigured&&playerHit->snapshot().gate.stateF78!=2){
         const auto* state=playerHit->animationState();const auto* sprite=playerHit->spriteInfo();
         if(state&&sprite&&state->visible&&(state->flags&2U)&&!state->deleteRequested){
             const auto position=world->playerAimPosition();
