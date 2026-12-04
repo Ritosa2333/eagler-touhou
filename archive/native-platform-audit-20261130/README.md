@@ -701,6 +701,14 @@ Stage 将现有玩家会话状态转交给自适应路径。th08-mp、th10-mp �
 
 真实 RTC 的旧版对照在预期活跃时回答暂停。修复后的普通与受信任 TLS 连接均通过四阶段状态切换，有序控制消息的封装、序号与载荷一致。两作的 Web Wasm 与加载器分别和同目录、同参数构建的基线逐字节一致。Windows 候选重新编译改动对象并链接，程序载荷更新，依赖、许可和文件集合与前版相同，十项隐藏入口检查通过。实际游戏房间、设备帧时及其他 Stage 宿主接线继续验收。[源码、对照与候选身份](native-network-sdk-boundary-evidence.zip) | [原生构建任务](https://github.com/Ritosa2333/eagler-touhou/actions/runs/47370797070) | [CI 日志](native-ci-runner-evidence.zip)
 
+### 独立大厅与观战服务
+
+大厅、观战套接字与有界发送器归 `eagler::native_room_services`，可单独启用，玩家房间自动接入。沿用 libdatachannel 的 WebSocket、系统证书和关闭逻辑，原有接口与消息不变。
+
+Windows 独立服务在关闭玩家 WebRTC、UDP 与 SDL 接入时，通过三轮满队列关闭检查，程序不再导入 SDL3.dll。完整 th09 沿正常 CMake 重建、安装，八项现有集成及五项隐藏入口检查通过。41 个服务场景的请求字节和回执与基线一致；证书与主机名四种场景、TLS 反压五种场景均通过。运行包的 17 个载荷文件仅程序本体变化。四个涉及原生接口的 Web 翻译单元，其实际 Emscripten 预处理结果逐字节相同。[源码、输入及结果](native-network-sdk-boundary-evidence.zip)
+
+原生 CI 的 21 项任务全部通过，包含 Windows 独立大厅与 TLS，以及 Linux arm64 完整 th09 的观战和房间服务检查。[工作流结果](https://github.com/Ritosa2333/eagler-touhou/actions/runs/47406059733) | [完整日志](native-ci-runner-evidence.zip)。实战房间、设备帧时及长回放按各自候选继续验收。
+
 ### th09 宿主录像上传
 
 th09 的上传地址、HTTP 请求与重试归宿主，复用共用 HTTP 客户端。房间沿用授权、文件配对、去重及原连接回执通道，其他作品的连接入口不变。后台任务拥有数据，可在关房后完成，不访问游戏对象。
