@@ -17,7 +17,11 @@
 #include <string_view>
 #ifdef TH08_NATIVE_ROOM
 #include "RollbackDriver.hpp"
+#include "SessionSetup.hpp"
+#include <eagler/io/NativeRuntime.hpp>
 #include <nlohmann/json.hpp>
+#include <algorithm>
+#include <stdexcept>
 #endif
 
 namespace th08 {
@@ -95,6 +99,35 @@ void run_display_loop(){
 
 #ifdef TH08_NATIVE_ROOM
 bool room_return=false;
+
+struct Room {
+    std::vector<u32> words;
+    std::string relay,viewer;
+};
+
+Room load_room(const eagler::io::NativeRuntime& installed){
+    std::ifstream file(options.room,std::ios::binary|std::ios::ate);
+    const auto size=file.tellg();
+    if(size<=0||size>std::streamoff(32*1024))throw std::runtime_error("Room setup is missing or too large");
+    file.seekg(0);
+    const auto data=nlohmann::json::parse(file);
+    if(data.value("runtimeGeneration",std::string{})!=installed.runtimeGeneration)
+        throw std::runtime_error("th08 room requires the prepared Runtime generation");
+    const auto& words=data.at("setup");
+    if(!words.is_array()||words.size()>23)throw std::runtime_error("Invalid room setup");
+    Room room;
+    for(const auto& word:words){
+        if(!word.is_number_unsigned()||word.get<std::uint64_t>()>UINT32_MAX)throw std::runtime_error("Invalid room setup word");
+        room.words.push_back(word.get<u32>());
+    }
+    multiplayer::SessionSetup setup;
+    if(!multiplayer::decode_session_setup(setup,room.words.data(),room.words.size())||!setup.session_id||
+       !std::equal(setup.build,setup.build+4,installed.build.begin()))
+        throw std::runtime_error("th08 room requires the prepared Runtime build");
+    room.relay=data.at("relay").get<std::string>();
+    room.viewer=data.value("spectator",std::string{});
+    return room;
+}
 #endif
 
 void usage(){
@@ -354,12 +387,11 @@ int run_replay(BrowserRuntime& runtime){
     return 0;
 }
 
-int run_room(BrowserRuntime& runtime){
+int run_room(BrowserRuntime& runtime,const Room& room){
     try{
-        auto config=nlohmann::json::parse(std::ifstream(options.room,std::ios::binary));
-        const auto words=config.at("setup").get<std::vector<u32>>();
-        const auto relay=config.at("relay").get<std::string>();
-        const auto viewer=config.value("spectator",std::string{});
+        const auto& words=room.words;
+        const auto& relay=room.relay;
+        const auto& viewer=room.viewer;
         if(!sdl_room_preview())return 1;
         sdl_loop_start();
         const auto deadline=SDL_GetTicks()+10000;
@@ -474,6 +506,17 @@ int main(int argc,char** argv){
     using namespace th08::desktop;
     if(argc==2&&std::string_view(argv[1])=="--help"){usage();return 0;}
     if(!parse(argc,argv)){usage();return 2;}
+#ifdef TH08_NATIVE_ROOM
+    Room room;
+    try{
+        const auto installed=eagler::io::ReadDesktopNativeRuntime("th08mp",EAGLER_NATIVE_TARGET);
+        if(installed.OutputAliases(options.frame_times))throw std::runtime_error("Frame-time output refers to a Runtime input");
+        if(!options.room.empty())room=load_room(installed);
+    }catch(const std::exception& error){
+        std::fprintf(stderr,"%s\n",error.what());
+        return 1;
+    }
+#endif
     if(!initialize_paths()){
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"Cannot create the save directory: %s",SDL_GetError());
         return 1;
@@ -521,7 +564,7 @@ int main(int argc,char** argv){
         result=run_replay(*runtime);
 #ifdef TH08_NATIVE_ROOM
     }else if(!options.room.empty()){
-        result=run_room(*runtime);
+        result=run_room(*runtime,room);
 #endif
     }else{
         sdl_loop_start();
