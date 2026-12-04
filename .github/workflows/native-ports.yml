@@ -64,8 +64,8 @@ jobs:
       - name: Build patched SDK and check room TLS
         shell: msys2 {0}
         run: |
-          git -C libdatachannel apply "$GITHUB_WORKSPACE/common/third_party/libdatachannel/libdatachannel.patch"
-          git -C libdatachannel/deps/libjuice apply "$GITHUB_WORKSPACE/common/third_party/libdatachannel/libjuice.patch"
+          git -c core.autocrlf=true -C libdatachannel apply "$GITHUB_WORKSPACE/common/third_party/libdatachannel/libdatachannel.patch"
+          git -c core.autocrlf=true -C libdatachannel/deps/libjuice apply "$GITHUB_WORKSPACE/common/third_party/libdatachannel/libjuice.patch"
           cmake -S libdatachannel -B "$RUNNER_TEMP/rtc-build" -G Ninja \
             -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/rtc-sdk" \
             -DBUILD_SHARED_LIBS=OFF -DNO_MEDIA=ON -DNO_EXAMPLES=ON -DNO_TESTS=ON
