@@ -47,7 +47,13 @@ RunPause::RunPause(SessionState& p, AnmManager& a, AnmEnvironment& e, RunPausePl
     : services(std::make_unique<Services>(*this)), progress(p), animations(a), environment(e), platform(h), front(bank),
       text(text_bank), menu(state, a, *services), frame(state, p, menu, f) {}
 
-RunPause::~RunPause() { frame.enable(false); }
+RunPause::~RunPause() {
+    frame.enable(false);
+    const bool has_snapshot = state.snapshot_animation != 0;
+    animations.retire(state.menu_animation);
+    animations.retire(state.snapshot_animation);
+    if (has_snapshot) animations.clear_captures();
+}
 
 bool RunPause::fail(const std::string& why) {
     if (error.empty()) error = why.empty() ? "Run pause unavailable" : why;
