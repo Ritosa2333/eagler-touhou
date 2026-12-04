@@ -1119,3 +1119,9 @@ Linux 共用读取器在校验期间持有运行程序文件句柄，并通过�
 th08、th10 多人版使用 GCC 14.2 构建 arm64 完整程序，经 QEMU 通过 42 项入口检查。新增 CI 入口复用正式准备工具，从交付目录运行两作，检查有效包和错误文件入口。Linux x64 的共用读取器另通过相同检查，文件句柄在校验后释放。共核对 785 份 arm64 对象与静态库，变化集中在读取器，其余游戏和宿主对象逐字节相同；Windows 对应目标文件也逐字节相同。[构建、前后对照与入口证据](native-linux-entry-evidence.zip)
 
 跨架构房间与 arm64 完整录像继续独立验收。模拟运行用于行为对照，真实设备帧时、音频和显示另验。
+
+### 原生 CI runner 验收
+
+GitHub 原生工作流的 15 项任务全部通过。th08、th09、th10 的五个核心目标分别完成 Windows/Linux 的 x64、arm64 构建，共 20 个核心产物。Windows 使用 MSVC 19.44，Linux 使用 GCC 14.2。th10 两版在 Windows x64、Linux x64、Linux arm64 上通过 39 项 Release/Debug 参考检查，Windows arm64 完成交叉编译。
+
+五个 Linux SDL 入口完成构建、安装与帮助检查，th10 两版另通过 15 项宿主参考检查；th08、th10 多人版的 arm64 准备入口及不同文件拒绝检查通过。工作流沿用 th12、th17 的原有任务，设备帧时和实际房间分别验收。[工作流结果](https://github.com/Ritosa2333/eagler-touhou/actions/runs/47276262071) | [提交身份、任务结果与完整日志](native-ci-runner-evidence.zip)
