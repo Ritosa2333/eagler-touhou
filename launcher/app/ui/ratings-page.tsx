@@ -442,9 +442,9 @@ function MostPlayedCharacters({row, compact = false}: {row: Entry; compact?: boo
 
 function PlayerIdentity({row}: {row: Entry}) {
   const profile = row.profile;
-  const {locale} = useLocale();
+  const {locale} = useLocale(),game=useContext(CompetitionContext);
   if (!profile) return <span className="rating-player"><AccountAvatar />{row.player}</span>;
-  const query = new URLSearchParams({lang: locale});
+  const query = new URLSearchParams({lang: locale,game});
   if (row.characterScore) query.set('character', String(row.characterScore.character));
   return <span className="rating-player">
     <PlayerAvatarCard username={profile.username} name={profile.nickname} avatar={profile.avatar} boardRating={row}>

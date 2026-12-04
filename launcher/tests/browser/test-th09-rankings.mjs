@@ -134,6 +134,7 @@ try {
     await page.waitForSelector(main,{visible:true});
     assert.ok((await page.$eval(rows,node=>node.textContent)).includes(name));
     assert.ok(accountPaths.includes('/api/v1/'+game+'/ratings/board'));
+    assert.equal(new URL(await page.$eval('.rating-player-name',node=>node.href)).searchParams.get('game'),game);
     assert.equal(await page.$('.rating-main-characters .th09-character-portrait'),null,'another game does not reuse th09 portraits');
   }
   console.log('PASS: th03, th075, th09 rankings, per-game character names, desktop and mobile');

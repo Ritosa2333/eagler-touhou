@@ -378,12 +378,12 @@ test('visitor chart exposes viewing and export controls without a write path',as
   assert.equal(saves,0);
 });
 
-test('profile shows all-time TH09 results and keeps paginated duels in the same panel',async({onTestFinished})=>{
+for(const game of ['th03','th075','th09'])test('profile shows all-time '+game+' results and keeps paginated duels in the same panel',async({onTestFinished})=>{
   env.document.body.classList.add('less-motion');
   onTestFinished(()=>env.document.body.classList.remove('less-motion'));
   const original=globalThis.__profileAccountRequest;
   const requests=[];
-  const endpoint='v1/profiles/player/th09-duels';
+  const endpoint='v1/profiles/player/'+game+'-duels';
   globalThis.__profileAccountRequest=async (path,body,options)=>{
     if (path!==endpoint) return original(path,body,options);
     const cursor=options?.query?.get('cursor');
@@ -402,7 +402,7 @@ test('profile shows all-time TH09 results and keeps paginated duels in the same 
       duels:[{duelId:'a1c12a01-195d-49f3-b229-15aac5260705',wins:0,losses:1,playedAt,opponent:null}],
     };
   };
-  await mount(owners.ProfilePage,{},['/u/player?lang=en']);
+  await mount(owners.ProfilePage,{},['/u/player?lang=en&game='+game]);
   await waitForProfile(()=>!!env.document.querySelector('.profile-th09-history li'));
   const panel=env.document.querySelector('.profile-th09');
   assert.deepEqual([...panel.querySelectorAll('dd')].map(node=>node.textContent),['5 / 9 (56%)']);
@@ -434,7 +434,7 @@ test('profile shows all-time TH09 results and keeps paginated duels in the same 
   assert.equal(chart.querySelector('.rating-history-tooltip strong').textContent,'#14');
   assert.ok(panel.querySelector('.profile-th09-character[data-selected]'));
   assert.equal(panel.querySelector('.profile-th09-history li strong').textContent,'5:4');
-  assert.equal(panel.querySelector('.profile-th09-history li a').getAttribute('href'),'/u/marisa');
+  assert.equal(panel.querySelector('.profile-th09-history li a').getAttribute('href'),'/u/marisa?game='+game);
   assert.equal(panel.querySelector('.profile-th09-history li .player-card-avatar-button img').getAttribute('src'),'/api/v1/profiles/marisa/avatar/0123456789abcdef');
   await React.act(async()=>panel.querySelector('.profile-th09-actions button').click());
   await waitForProfile(()=>panel.querySelectorAll('.profile-th09-history li').length===2);

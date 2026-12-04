@@ -285,7 +285,7 @@ function DuelHistory({game,username, groups, watchMatchReplay}: {game:RatedGame;
                   ? `/api/v1/profiles/${encodeURIComponent(item.opponent.username)}/avatar/${item.opponent.avatar}`
                   : undefined} loading="lazy" fallback={<UserRound aria-hidden="true"/>}/></button>
               </PlayerAvatarCard>
-              <AppLink className="profile-th09-opponent-name" href={'/u/' + encodeURIComponent(item.opponent.username)} rememberEntry>
+              <AppLink className="profile-th09-opponent-name" href={'/u/' + encodeURIComponent(item.opponent.username)+'?game='+game} rememberEntry>
                 <span>{item.opponent.displayName}</span>
                 <IdentityMetadata username={item.opponent.username} country={item.opponent.countryCode}/>
               </AppLink>

@@ -1,3 +1,4 @@
+import {CompetitionContext} from '../../models/competition-context';
 import {competitionApi} from '../../models/competitive-games';
 import {ChevronRight, Folder} from 'lucide-react';
 import {useEffect, useState} from 'react';
@@ -44,7 +45,7 @@ export function CompetitionReplayArchive({current, watch, assetUrl}: {current: R
     finally {setBusy(false);}
   };
   const dates = new Intl.DateTimeFormat(locale, {dateStyle: 'medium'});
-  return <aside className="replay-file-browser" data-profile-replays aria-label={t('replay.ui.files')}>
+  return <CompetitionContext.Provider value={game}><aside className="replay-file-browser" data-profile-replays aria-label={t('replay.ui.files')}>
     <header><h2>{t('replay.ui.heading')} | @{username}</h2></header>
     <div className="replay-workspace-files" aria-busy={pending || busy}>
       {groups.map(group => !!group.replayCount && <DuelReplayGroup game={game} key={group.duelId} className="replay-archive-set"
@@ -68,5 +69,5 @@ export function CompetitionReplayArchive({current, watch, assetUrl}: {current: R
         ? <p className="replay-workspace-empty">{t('replay.ui.empty')}</p>
         : nextCursor && <Button type="button" onClick={() => setRequest({cursor: nextCursor})}>{t('th09.moreDuels')}</Button>)}
     </div>
-  </aside>;
+  </aside></CompetitionContext.Provider>;
 }

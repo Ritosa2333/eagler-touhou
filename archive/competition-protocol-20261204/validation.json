@@ -52,11 +52,11 @@
   },
   "browser": {
     "input": "生产构建，模拟三个作品的榜单响应",
-    "result": "th03、th075、th09 切换、角色名称及桌面和手机布局通过"
+    "result": "th03、th075、th09 切换、角色名称、按作品进入个人页及桌面和手机布局通过"
   },
   "mainSession": {
     "replayTests": 25,
-    "chatAndProfileTests": 72,
+    "chatAndProfileTests": 74,
     "result": "通过"
   },
   "pending": [
