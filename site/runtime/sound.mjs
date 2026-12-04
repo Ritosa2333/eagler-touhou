@@ -241,34 +241,45 @@ export class GameSoundQueue {
         }
         continue;
       }
-      this.stopChannel(channel);
+      this.stopSource(channel);
       const channelCount=channel.item.buffer.numberOfChannels;
       if(channelCount!==1&&channelCount!==2)throw new Error('Unsupported original WAV channel count');
       const source=this.context.createBufferSource();
-      const volume=this.context.createGain();
-      const left=this.context.createGain();
-      const right=this.context.createGain();
-      const merger=this.context.createChannelMerger(2);
-      const splitter=channelCount===2?this.context.createChannelSplitter(2):null;
+      const stereo=channelCount===2;
+      if(!channel.pan||channel.pan.context!==this.context||channel.pan.output!==this.gain
+          ||Boolean(channel.pan.splitter)!==stereo){
+        // The pause menu can move this queue to a separate AudioContext.
+        this.releaseGraph(channel);
+        const volume=this.context.createGain();
+        const left=this.context.createGain();
+        const right=this.context.createGain();
+        const merger=this.context.createChannelMerger(2);
+        const splitter=stereo?this.context.createChannelSplitter(2):null;
+        if(splitter){
+          splitter.connect(left,0);
+          splitter.connect(right,1);
+        }
+        left.connect(merger,0,0);
+        right.connect(merger,0,1);
+        merger.connect(volume);
+        volume.connect(this.gain);
+        channel.gain=volume;
+        channel.pan={left,right,splitter,merger,context:this.context,output:this.gain};
+      }
+      const {left,right,splitter}=channel.pan;
       const [leftGain,rightGain]=directSoundPanGains(pan);
       source.buffer=channel.item.buffer;
       source.loop=Boolean(channel.item.loop);
-      volume.gain.value=Math.pow(10,channel.item.volumeRaw/2000);
+      channel.gain.gain.value=Math.pow(10,channel.item.volumeRaw/2000);
       left.gain.value=leftGain;
       right.gain.value=rightGain;
       if(splitter){
         source.connect(splitter);
-        splitter.connect(left,0);
-        splitter.connect(right,1);
       }else{
         source.connect(left);
         source.connect(right);
       }
-      left.connect(merger,0,0);
-      right.connect(merger,0,1);
-      merger.connect(volume);
-      volume.connect(this.gain);
-      channel.source=source;channel.gain=volume;channel.pan={left,right,splitter,merger};channel.logicalPan=pan;
+      channel.source=source;channel.logicalPan=pan;
       source.onended=()=>{
         if(channel.source!==source)return;
         channel.source=null;
@@ -300,9 +311,12 @@ export class GameSoundQueue {
       channel.pan.merger.disconnect();channel.pan=null;
     }
   }
-  stopChannel(channel){
+  stopSource(channel){
     const source=channel.source;
     if(source){try{source.stop();}catch{}source.disconnect();channel.source=null;}
+  }
+  stopChannel(channel){
+    this.stopSource(channel);
     this.releaseGraph(channel);
   }
   dispose(){

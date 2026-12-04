@@ -179,3 +179,15 @@
 - **单机行为还原与移植已完成**。C++ 核心保留原作关卡、冰冻、菜单和录像逻辑。Web 版已接入 Launcher。Windows x64 已验证构建和 A1 离线接关，完整桌面实机流程待验。[行为还原基线](docs/RESTORATION.md) · [单机 Web 验收](../../archive/th128-launcher-review-20261121/README.md)
 - **运行差异**：常显判定点、原版参考录像的逐帧等效等以对应条目为准。双人／三人合作、晚加入观战与多人录像见[多人适配记录](../th128-mp/ADAPTATION.md)。
 - **单机 Web 录像画面对照**（DISPLAY-04、VERIFY-02、VERIFY-03、VERIFY-06、VERIFY-08）。Windows 上的原版与 Edge 使用日语资源，同录像、同关卡、同逻辑帧核对。Easy A1、Easy B1、Normal B2、Hard A2、Hard C2、Lunatic C1 与 Extra 均完整回放，终分与原版一致，录像文件 SHA-256 校验一致。另核对关卡提示和换关、符卡实时间、小怪弹幕与激光、冰冻图层、Extra 回放结束。右下角 FPS 读数排除在画面对照外。样本来自 [A1](https://www.silentselene.net/replays/th128/69929)、[B1](https://www.silentselene.net/replays/th128/70231)、[B2](https://www.silentselene.net/replays/th128/69919)、[A2](https://www.silentselene.net/replays/th128/70451)、[C2](https://www.silentselene.net/replays/th128/70165)、[C1](https://www.silentselene.net/replays/th128/83911) 和 [Extra](https://www.silentselene.net/replays/th128/82525)。
+- **单机 Web 长帧**（DISPLAY-01、DISPLAY-02、DISPLAY-03、DISPLAY-08）。Emscripten 4.0.22 从同一份 C++ 源码构建两套异常后端，能执行 Wasm 异常探测的浏览器选用加速内核，其余浏览器使用兼容内核。绘制处理复用 STD 投影结果并减少数字转换和提交开销，练习模式分摊落后时的追帧工作。同一音效在活跃期间重触发时复用音量和左右声道通路。Edge 的 `OfflineAudioContext` 对照中，单声道和双声道输入分别少创建 4 个和 5 个节点，两个输出声道均逐采样一致。多人版共用音效实现，已通过音频投影和确认帧音效测试。
+
+  下表依次列出画面对照基线 `854b3dfad`、首轮性能版 `4d75bdde2` 和最终包。Windows 无头 Edge 158 使用 ANGLE D3D11 和 CDP 4 倍 CPU 限速，从作者 Launcher 导入同一资源包。以固定随机种子 34772 进入 A1 第三面 Lunatic 三月精练习第 26 节，采样逻辑帧 2100–3100。每版每档运行两次，汇总帧样本计算百分位数。每帧工作耗时测量处理并提交画面的回调执行时间，画面提交间隔测量两次成功提交对应的回调起始时间差。单位为毫秒。
+
+  | 刷新模式 | 每帧工作 P95 | 每帧工作 P99 | 画面提交间隔 P99 |
+  | --- | ---: | ---: | ---: |
+  | 锁 60 FPS | 55.39 → 22.17 → 22.09 | 72.86 → 27.38 → 27.94 | 117.28 → 87.19 → 97.70 |
+  | 高刷新率 | 61.56 → 26.43 → 31.64 | 76.70 → 33.30 → 39.42 | 128.88 → 100.58 → 116.16 |
+
+  各版本在采样段均维持约每秒 60 个逻辑帧，无调度停顿触发暂停。两次最终包高刷新率的每帧工作 P99 分别为 43.71 和 26.19 ms，整段压测尚未测得音效复用带来的稳定 P99 降幅。
+
+  性能版运行了 Easy、Normal、Hard、Lunatic 和 Extra 的五份原版录像，终分与原版一致。两套内核对照了 12 处冻结附近的逻辑状态、弹幕与画面像素，画面对照排除右下角实时 FPS。最终包复播 Easy A1 和 Extra 至结束菜单，终分、结算帧及原始录像 SHA-256 均与对照值一致。
