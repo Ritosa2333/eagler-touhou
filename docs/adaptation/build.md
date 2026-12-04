@@ -156,7 +156,7 @@ cmake --preset native
 cmake --build --preset native
 ```
 
-目标架构为 Web wasm32、原生 x64 与 arm64。`native` 使用当前工具链；Linux 的 `linux-x64`、`linux-arm64` 使用对应 GNU 编译器，Windows 的 `windows-x64`、`windows-arm64` 使用 Visual Studio 2022。每个作品与架构有独立的构建目录 `artifacts/native/<作品>/<预设>`。交叉工具链文件设置目标编译器与 `CMAKE_SYSROOT`，头文件、库及包从目标 SDK 查找，宿主工具单独解析。依赖前缀与运行器分别通过 `CMAKE_PREFIX_PATH`、`CMAKE_CROSSCOMPILING_EMULATOR` 提供。CTest 在构建目录运行，Visual Studio 构建使用 `-C Release`。
+目标架构为 Web wasm32、原生 x64 与 arm64。`native` 使用当前工具链；Linux 的 `linux-x64`、`linux-arm64` 使用对应 GNU 编译器，Windows 的 `windows-x64`、`windows-arm64` 使用 Visual Studio 2022。每个作品与架构有独立的构建目录 `artifacts/native/<作品>/<预设>`。交叉工具链文件设置目标编译器与 `CMAKE_SYSROOT`，头文件、库及包从目标 SDK 查找，宿主工具单独解析。依赖前缀与运行器分别通过 `CMAKE_PREFIX_PATH`、`CMAKE_CROSSCOMPILING_EMULATOR` 提供。CTest 在构建目录运行，Visual Studio 构建使用 `-C Release`。Windows 测试进程的 `PATH` 需包含配套 SDK 的运行库目录，或已安装 NativeRuntime 的 `bin/`。
 
 TH17 和 TH17-MP 分别构建桌面程序 `th17`、`th17-mp`，使用 SDL3、SDL3_ttf 和 GLES3。TH12 系列启用已有 SDL3/FreeType 宿主。两个多人版均通过原生房间服务与 WebRTC 接入联机，支持已安装的 LibDataChannel 或通过 `TH12_LIBDATACHANNEL_SOURCE`、`TH17_LIBDATACHANNEL_SOURCE` 指定源码。原生安装、资源和设备接入见[原生多平台架构](../architecture/native-platforms.md)。TH17 两版可用 `-DEAGLER_BUILD_SDL_HOST=OFF` 独立构建核心及测试，TH12 两版使用 `-DTH12_BUILD_SDL_HOST=OFF`。
 

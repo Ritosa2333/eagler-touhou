@@ -1,5 +1,5 @@
 #include <eagler/netplay/NativeLobby.hpp>
-#include <eagler/netplay/NativeRoomTransport.hpp>
+#include <eagler/netplay/NativeRoomSocket.hpp>
 
 #include <eagler/netplay/NativeHttp.hpp>
 #include <charconv>

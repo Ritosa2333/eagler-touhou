@@ -62,6 +62,7 @@ target_link_libraries(eagler_common_browser_peer_transport INTERFACE
 
 option(EAGLER_COMMON_NATIVE_WEBRTC "Build the native WebRTC peer transport" OFF)
 option(EAGLER_COMMON_NATIVE_ROOM "Build native signaling for the shared room service" OFF)
+option(EAGLER_COMMON_NATIVE_ROOM_SERVICES "Build native lobby and spectator socket services independently" OFF)
 option(EAGLER_COMMON_NATIVE_UDP "Build the native UDP peer transport independently" OFF)
 option(EAGLER_COMMON_NATIVE_HTTP "Build the native HTTP adapter independently" OFF)
 option(EAGLER_COMMON_NATIVE_RUNTIME "Build installed native Runtime identity checks" OFF)
@@ -90,7 +91,12 @@ if(EAGLER_COMMON_NATIVE_ROOM AND NOT EAGLER_COMMON_NATIVE_WEBRTC)
     message(FATAL_ERROR "EAGLER_COMMON_NATIVE_ROOM requires EAGLER_COMMON_NATIVE_WEBRTC")
 endif()
 
-if(EAGLER_COMMON_NATIVE_HTTP OR (EAGLER_COMMON_NATIVE_WEBRTC AND EAGLER_COMMON_NATIVE_ROOM))
+set(_eagler_native_room_services ${EAGLER_COMMON_NATIVE_ROOM_SERVICES})
+if(EAGLER_COMMON_NATIVE_ROOM)
+    set(_eagler_native_room_services ON)
+endif()
+
+if(EAGLER_COMMON_NATIVE_HTTP OR _eagler_native_room_services)
     find_package(CURL 8.12 REQUIRED COMPONENTS HTTPS threadsafe)
     add_library(eagler_common_native_http STATIC src/netplay/NativeHttp.cpp)
     add_library(eagler::native_http ALIAS eagler_common_native_http)
@@ -123,7 +129,7 @@ if(EAGLER_COMMON_NATIVE_UDP OR (EAGLER_COMMON_NATIVE_WEBRTC AND EAGLER_COMMON_NA
     endif()
 endif()
 
-if(EAGLER_COMMON_NATIVE_WEBRTC)
+if(EAGLER_COMMON_NATIVE_WEBRTC OR _eagler_native_room_services)
     find_package(Threads REQUIRED)
     if(NOT TARGET LibDataChannel::LibDataChannel)
         find_package(LibDataChannel CONFIG REQUIRED)
@@ -132,6 +138,27 @@ if(EAGLER_COMMON_NATIVE_WEBRTC)
     if(_eagler_datachannel_links MATCHES "OpenSSL::" AND NOT TARGET OpenSSL::SSL)
         find_package(OpenSSL REQUIRED)
     endif()
+endif()
+
+if(_eagler_native_room_services)
+    if(NOT TARGET nlohmann_json::nlohmann_json)
+        find_package(nlohmann_json CONFIG REQUIRED)
+    endif()
+    add_library(eagler_common_native_room_services STATIC
+        src/netplay/NativeRoomSocket.cpp src/netplay/NativeLobby.cpp)
+    add_library(eagler::native_room_services ALIAS eagler_common_native_room_services)
+    target_link_libraries(eagler_common_native_room_services
+        PUBLIC eagler::netplay_headers nlohmann_json::nlohmann_json
+        PRIVATE LibDataChannel::LibDataChannel Threads::Threads eagler::native_http)
+    if(WIN32)
+        target_link_libraries(eagler_common_native_room_services PRIVATE crypt32)
+    endif()
+    if(MSVC)
+        target_compile_options(eagler_common_native_room_services PRIVATE /utf-8)
+    endif()
+endif()
+
+if(EAGLER_COMMON_NATIVE_WEBRTC)
     add_library(eagler_common_native_peer_transport STATIC src/netplay/NativePeerTransport.cpp)
     add_library(eagler::native_peer_transport ALIAS eagler_common_native_peer_transport)
     target_link_libraries(eagler_common_native_peer_transport
@@ -141,19 +168,12 @@ if(EAGLER_COMMON_NATIVE_WEBRTC)
         if(NOT TARGET SDL3::SDL3)
             find_package(SDL3 3.2 CONFIG REQUIRED)
         endif()
-        if(NOT TARGET nlohmann_json::nlohmann_json)
-            find_package(nlohmann_json CONFIG REQUIRED)
-        endif()
         target_sources(eagler_common_native_peer_transport PRIVATE
             src/netplay/NativeRoomTransport.cpp src/netplay/NativeAdaptiveRoute.cpp
-            src/netplay/NativeStagePeerTransport.cpp src/netplay/DesktopSwarmTurn.cpp
-            src/netplay/NativeLobby.cpp)
+            src/netplay/NativeStagePeerTransport.cpp src/netplay/DesktopSwarmTurn.cpp)
         target_link_libraries(eagler_common_native_peer_transport
             PUBLIC nlohmann_json::nlohmann_json
-            PRIVATE eagler::native_udp_transport SDL3::SDL3 eagler::native_http)
-        if(WIN32)
-            target_link_libraries(eagler_common_native_peer_transport PRIVATE crypt32)
-        endif()
+            PRIVATE eagler::native_room_services eagler::native_udp_transport SDL3::SDL3 eagler::native_http)
     endif()
 endif()
 
