@@ -71,7 +71,7 @@ test('Runtime cache reuses frontend-only changes and invalidates native inputs a
     await put('launcher/app/components/Card.tsx','frontend');commit();
     assert.equal(runtimeBuildInputKey(root,'th06',plan()),original);
     for (const path of ['launcher/scripts/plan-runtime-updates.mjs', 'launcher/lib/publication.mjs',
-      '.github/workflows/launcher-deploy.yml', 'ports/th03/game.cpp']) {
+      '.github/workflows/launcher-deploy.yml', 'tools/ci/publication-test.py', 'ports/th03/game.cpp']) {
       await put(path, 'publication or another title');commit();
       assert.equal(runtimeBuildInputKey(root,'th06',plan()),original, path);
     }

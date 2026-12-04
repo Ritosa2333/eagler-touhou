@@ -17,7 +17,8 @@ export function runtimeBuildInputKey(root, game, plan, sdk = process.env.EMSDK_V
   const tools = Object.keys(inputs).map(path => relative(root, resolve(launcher, path)).replaceAll('\\', '/'))
     .filter(path => path !== 'launcher/lib/runtime-build-inputs.mjs');
   if (tools.some(path => path.startsWith('../') || isAbsolute(path))) throw Error('Runtime build tool is outside the checkout');
-  const paths = [...new Set(['ports/' + game, 'ports/' + game + '-mp', 'common', 'tools', 'launcher/config', 'launcher/src',
+  const paths = [...new Set(['ports/' + game, 'ports/' + game + '-mp', 'common',
+    'tools/build', 'tools/browser', 'tools/testing', 'tools/ports', 'launcher/config', 'launcher/src',
     'launcher/tsconfig.json', 'launcher/tsconfig.runtime.json', 'launcher/package.json', 'launcher/bun.lock',
     'launcher/.bun-version', '.gitmodules', '.gitattributes', ...tools])].sort();
   const git = args => execFileSync('git', args, {cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']}).trim();

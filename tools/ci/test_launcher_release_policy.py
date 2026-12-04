@@ -1,6 +1,8 @@
 """Automatic publication must stop at the normal test site."""
 
 from pathlib import Path
+import shutil
+import subprocess
 import unittest
 
 import yaml
@@ -12,6 +14,17 @@ ROOT = Path(__file__).resolve().parents[2]
 class LauncherReleasePolicy(unittest.TestCase):
     def workflow(self):
         return yaml.load((ROOT / ".github/workflows/launcher-deploy.yml").read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+
+    def test_every_bash_step_parses_before_a_cloud_build_is_started(self):
+        bash = shutil.which("bash")
+        if not bash:
+            self.skipTest("Bash is required for workflow syntax validation")
+        for name, job in self.workflow()["jobs"].items():
+            for step in job["steps"]:
+                if "run" in step and step.get("shell", "bash").startswith("bash"):
+                    with self.subTest(job=name, step=step.get("name", step.get("id"))):
+                        parsed = subprocess.run([bash, "-n"], input=step["run"], text=True, capture_output=True)
+                        self.assertEqual(parsed.returncode, 0, parsed.stderr)
 
     def test_benchmarks_cannot_publish_and_deployment_is_not_cancelled_by_builds(self):
         workflow = self.workflow()

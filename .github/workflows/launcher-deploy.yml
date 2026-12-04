@@ -166,11 +166,11 @@ jobs:
             fi
             # Force real source builds even if these titles have no source diff.
             node --input-type=module - "$RUNNER_TEMP/release-plan.json" "$games" <<'JS'
-            import {readFileSync, writeFileSync} from 'node:fs';
-            const [path, games] = process.argv.slice(2), plan = JSON.parse(readFileSync(path));
-            plan.updates = JSON.parse(games).map(game => ({game, rebuild:true, resources:false, newGame:false}));
-            writeFileSync(path, JSON.stringify(plan));
-            JS
+          import {readFileSync, writeFileSync} from 'node:fs';
+          const [path, games] = process.argv.slice(2), plan = JSON.parse(readFileSync(path));
+          plan.updates = JSON.parse(games).map(game => ({game, rebuild:true, resources:false, newGame:false}));
+          writeFileSync(path, JSON.stringify(plan));
+          JS
           fi
           if [[ $(jq '.updates | length' "$RUNNER_TEMP/release-plan.json") == 0 ]] &&
              git diff --quiet "$revision" "$REVISION" -- launcher .github/workflows/launcher-deploy.yml; then
