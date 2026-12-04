@@ -5,6 +5,7 @@
 // Pass --about to check the disclaimer on the About page.
 // Pass --focus-setting to exercise the saved Slow Movement option in Story.
 // Pass --touch to drive Story from the Launcher touch controls.
+// Pass --touch-menus for swipes, taps and sliders on a phone viewport.
 // Pass --dialogue=ja|lang_zh-hans|lang_zh-hant for localized dialogue and paint cadence.
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
@@ -20,8 +21,9 @@ try {
   const page=await browser.newPage();
   const dialogueLanguage=process.argv.find(arg=>arg.startsWith('--dialogue='))?.split('=')[1];
   const limitedTouch=process.argv.includes('--limited-touch');
-  const touch=limitedTouch||process.argv.includes('--touch');
-  await page.setViewport(dialogueLanguage?{width:844,height:390,isMobile:true,hasTouch:true,deviceScaleFactor:2}:{width:1360,height:900,hasTouch:touch});
+  const touchMenus=process.argv.includes('--touch-menus');
+  const touch=limitedTouch||touchMenus||process.argv.includes('--touch');
+  await page.setViewport(dialogueLanguage||touchMenus?{width:844,height:390,isMobile:true,hasTouch:true,deviceScaleFactor:2}:{width:1360,height:900,hasTouch:touch});
   if(touch)await enableTouch(page,{mode:limitedTouch?'touch':'touch-unlimited'});
   const errors=[];
   const clearStates=[];
@@ -104,7 +106,48 @@ try {
   const marisaClock=process.argv.includes('--marisa-clock');
   const bossGauge=marisaClock||process.argv.includes('--boss-gauge');
   const focusSetting=process.argv.includes('--focus-setting');
-  if(dialogueLanguage){
+  if(touchMenus){
+    const pixels=async fn=>frame.waitForFunction(fn,{timeout:5000});
+    await touchCanvas(page,frame,180,205,200);
+    await pixels(()=>{
+      const c=document.querySelector('canvas'),ctx=c.getContext('2d');
+      const at=(x,y)=>ctx.getImageData(x*c.width/640,y*c.height/400,1,1).data.slice(0,3).join(',');
+      return at(515,36)!=='0,0,0'&&at(515,36)===at(627,326); // C's box takes the active frame color.
+    });
+    await touchButton(page,'#touchEscape');
+    await wait(1050);
+    await press('F2');
+    await pixels(()=>Math.abs(parseFloat(document.querySelector('canvas').style.getPropertyValue('--aspect'))-4/3)<0.001);
+    await touchCanvas(page,frame,185,112,0,180);
+    await touchCanvas(page,frame,185,210);
+    await frame.waitForFunction(()=>/Z \/ Enter: confirm +X \/ Esc: back/i.test(document.title),{timeout:5000});
+    await wait(700);
+    await touchCanvas(page,frame,185,210);
+    const stageRow=index=>frame.waitForFunction(index=>{
+      const c=document.querySelector('canvas'),ctx=c.getContext('2d');
+      const sx=c.width/640,sy=c.height/400;
+      const ink=ctx.getImageData(595*sx,210*sy,1,1).data;
+      if(!ink.slice(0,3).some(Boolean))return false;
+      const data=ctx.getImageData(296*sx,(160+index*24)*sy,116*sx,16*sy).data;
+      return data.some((v,i)=>i%4===0&&v===ink[0]&&data[i+1]===ink[1]&&data[i+2]===ink[2]);
+    },{timeout:5000},index);
+    await stageRow(1);
+    await touchCanvas(page,frame,330,203,0,-155);
+    await stageRow(0);
+    await touchCanvas(page,frame,331,267); // Stage 5, in the CRT 4:3 picture.
+    const setupAt=(x,y)=>frame.waitForFunction((x,y)=>{
+      const c=document.querySelector('canvas'),ctx=c.getContext('2d'),sx=c.width/640,sy=c.height/400;
+      const color=(x,y)=>ctx.getImageData(x*sx,y*sy,1,1).data.slice(0,3).join(',');
+      return color(595,100)!=='0,0,0'&&color(x,y)===color(595,100);
+    },{timeout:5000},x,y);
+    await setupAt(595,190);
+    await touchCanvas(page,frame,409,145,65); // Power slider, not a menu swipe.
+    await setupAt(241,146);
+    await setupAt(474,151);
+    await touchButton(page,'#touchEscape');
+    await stageRow(4);
+    console.log('PASS TH02 phone title/shot swipes, practice navigation, CRT hit-testing and slider drag');
+  } else if(dialogueLanguage){
     await press('Escape');
     await wait(1050);
     await press('ArrowDown');
@@ -258,6 +301,32 @@ try {
       assert(moved[0].x>initial[0].x+25,JSON.stringify({initial,moved}));
       await startTouchFire(page);
       await page.waitForFunction(()=>runtimeEvents.some(e=>e.event==='audio-health'&&e.state==='running'));
+      await press('Tab'); // Show the effective native input in the gameplay HUD.
+      const shotKey=()=>{
+        const c=document.querySelector('#canvas'),ctx=c.getContext('2d');
+        return Array.from(ctx.getImageData(471*c.width/640,20*c.height/400,1,1).data.slice(0,3)).join(',');
+      };
+      const shotActive=()=>frame.waitForFunction(()=>{
+        const c=document.querySelector('#canvas'),p=c.getContext('2d').getImageData(471*c.width/640,20*c.height/400,1,1).data;
+        return p[0]===156&&p[1]===72&&p[2]===218;
+      },{timeout:5000});
+      await shotActive();
+      const other=await browser.newPage();
+      const roundTrip=async()=>{
+        await other.bringToFront();
+        await frame.waitForFunction(()=>document.hidden,{polling:50,timeout:5000});
+        await page.bringToFront();
+        await frame.waitForFunction(()=>!document.hidden&&parent.document.hasFocus(),{timeout:5000});
+      };
+      await roundTrip();
+      await shotActive();
+      assert.equal(await page.$eval('#touchFire',e=>e.getAttribute('aria-pressed')),'true');
+      await touchButton(page,'#touchFire');
+      await roundTrip();
+      for(let i=0;i<5;++i){await wait(50);assert.equal(await frame.evaluate(shotKey),'255,255,255');}
+      await other.close();
+      await startTouchFire(page);
+      console.log('PASS TH02 foreground resumes native fire only when the toggle is on');
       const pauseMenu=(shown)=>{
         const c=document.querySelector('#canvas'),ctx=c.getContext('2d');
         const row=ctx.getImageData(Math.floor(214*c.width/640),Math.floor(237.5*c.height/400),

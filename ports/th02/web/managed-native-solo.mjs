@@ -14,7 +14,9 @@ export function createNativeSolo({canvas,input,exit,fail,audioLevels}) {
     async start(config) {
       player = await playFull(canvas,undefined,{
         hosted:true,settings:nativeSettings(config),audioLevels,touchMotion:()=>packTouch(0,input.motion()),
+        onFocusLost() {virtual=0;physical.clear();},
         beforeFrame(host) {
+          if(!host.focused())return;
           const next=input.sample({keyboard:false});
           for (const [index,code] of virtualKeys.entries()) {
             const bit=1<<index;

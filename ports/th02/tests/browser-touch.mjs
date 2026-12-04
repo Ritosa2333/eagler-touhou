@@ -23,10 +23,17 @@ export async function touchGame(page,dx=0,dy=0,hold=0){
   await finger.end();
 }
 
-export async function touchCanvas(page,frame,x,y){
+export async function touchCanvas(page,frame,x,y,dx=0,dy=0){
   const canvas=await frame.$('#canvas');
   const box=await canvas.boundingBox();
-  await page.touchscreen.tap(Math.round(box.x+x*box.width/640),Math.round(box.y+y*box.height/400));
+  const point=(x,y)=>[Math.round(box.x+x*box.width/640),Math.round(box.y+y*box.height/400)];
+  if(!dx&&!dy)return page.touchscreen.tap(...point(x,y));
+  const finger=await page.touchscreen.touchStart(...point(x,y));
+  for(let i=1;i<=6;++i){
+    await finger.move(...point(x+dx*i/6,y+dy*i/6));
+    await new Promise(resolve=>setTimeout(resolve,45));
+  }
+  await finger.end();
 }
 
 export async function touchButton(page,selector){

@@ -4,24 +4,35 @@ export function createHostedTouch({options,scene,panelPointer,now=()=>performanc
   let controls={},pulse=0,menuPulse=0,tap=-Infinity,point=null;
   let motion={x:0,y:0,active:false};
   const fingers=new Set(),panels=new Set();
+  // 0: selection, 1: movement, 2: native pointer capture, 3: practice row, 4: other in-game input.
   const game=()=>scene()===1;
   const free=()=>options().touchMovementMode==='joystick-free';
   const direct=()=>options().touchMovementMode?.startsWith('touch');
   const limited=()=>options().touchMovementMode==='touch';
   const resetMotion=()=>{motion={x:0,y:0,active:false};};
+  function navigate(x,y){
+    if(point.selection&&point.navigated)return;
+    const dx=x-point.x,dy=y-point.y;
+    if(Math.hypot(dx,dy)>24){
+      menuPulse|=Math.abs(dx)>Math.abs(dy)?(dx<0?4:8):(dy<0?1:2);
+      point.x=x;point.y=y;point.navigated=true;point.dragged=true;
+    }
+  }
   return {
     controls(next){
       if(options().touchEnabled){
         if(next.bombSerial>(controls.bombSerial??0))pulse|=16;
         if(next.escapeSerial>(controls.escapeSerial??0))pulse|=128;
-        if(scene()===0&&!direct()&&controls.fireEnabled!==undefined&&next.fireEnabled!==controls.fireEnabled)menuPulse|=32;
+        const active=scene();
+        if((active===0||active===4)&&!direct()&&controls.fireEnabled!==undefined&&next.fireEnabled!==controls.fireEnabled)menuPulse|=32;
       }
       controls=next;
     },
     pointer(message){
       if(!options().touchEnabled)return;
       const {type,id,x,y}=message;
-      if(type==='down'&&scene(x,y)===2)panels.add(id);
+      const target=type==='down'?scene(x,y):0;
+      if(type==='down'&&target===2)panels.add(id);
       if(panels.has(id)){
         panelPointer(message);
         if(type==='up')panels.delete(id);
@@ -30,7 +41,8 @@ export function createHostedTouch({options,scene,panelPointer,now=()=>performanc
       if(type==='down'){
         fingers.add(id);
         if(point){point.paired=true;return;}
-        point={id,x,y,startX:x,startY:y,game:game(),dragged:false,paired:false};
+        point={id,x,y,startX:x,startY:y,game:game(),selection:scene()!==4,
+          practiceRow:target===3,dragged:false,paired:false,navigated:false};
         if(point.game&&now()-tap<280&&options().doubleTapBombEnabled){
           pulse|=16;tap=-Infinity;point.bomb=true;
         }
@@ -45,17 +57,24 @@ export function createHostedTouch({options,scene,panelPointer,now=()=>performanc
         }else if(point.game&&limited()){
           point.x=x;point.y=y;resetMotion();
         }else if(!point.game&&!game()){
-          const dx=x-point.x,dy=y-point.y;
-          if(Math.hypot(dx,dy)>24){
-            menuPulse|=Math.abs(dx)>Math.abs(dy)?(dx<0?4:8):(dy<0?1:2);
-            point.x=x;point.y=y;
-          }
+          navigate(x,y);
         }
       }else if(type==='up'&&fingers.delete(id)){
         if(point?.id===id){
+          if(!point.game&&!game()&&point.selection){
+            if(Math.hypot(x-point.startX,y-point.startY)>12)point.dragged=true;
+            if(!point.paired)navigate(x,y);
+          }
           if(!point.dragged&&!point.paired&&!point.bomb&&game()===point.game){
-            if(point.game)tap=now();
-            menuPulse|=32;
+            if(point.practiceRow){
+              if(scene(point.startX,point.startY)===3){
+                const row={id,x:point.startX,y:point.startY};
+                panelPointer({...row,type:'down'});panelPointer({...row,type:'up'});
+              }
+            }else{
+              if(point.game)tap=now();
+              menuPulse|=32;
+            }
           }
           if(point.game&&motion.active){
             if(limited())resetMotion();
@@ -103,7 +122,8 @@ export function createHostedTouch({options,scene,panelPointer,now=()=>performanc
     cancel(){
       if(panels.size)panelPointer({type:'cancel'});
       panels.clear();fingers.clear();point=null;tap=-Infinity;pulse=menuPulse=0;
-      controls={bombSerial:controls.bombSerial,escapeSerial:controls.escapeSerial};resetMotion();
+      const {fireEnabled,bombSerial,escapeSerial}=controls;
+      controls={fireEnabled,bombSerial,escapeSerial};resetMotion();
     },
   };
 }

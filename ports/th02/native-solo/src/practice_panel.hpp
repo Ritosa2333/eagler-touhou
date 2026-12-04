@@ -60,20 +60,21 @@ struct PracticePanel {
         out.push_back(F::Start);return out;
     }
     bool focused(Field field)const{return page==Page::Setup&&focus==field;}
-    bool begin_slider(PracticeMenu &menu,PracticePoint p){
-        if(page!=Page::Setup||menu.number_editing())return false;
+    std::optional<Field> slider_at(const PracticeMenu &menu,PracticePoint p)const{
+        if(page!=Page::Setup||menu.number_editing())return std::nullopt;
         const auto local=window.local(p);
         int y=setup_y;
         for(const auto field:fields(menu)){
-            const auto track=slider(field);
-            if(track.hit(y,y+setup_pitch).contains(local)){
-                if(const auto range=menu.slider_value(recipe_row(field))){
-                    focus=field;slider_drag=SliderDrag{field,range->value};move_slider(menu,p);return true;
-                }
-            }
+            if(slider(field).hit(y,y+setup_pitch).contains(local)&&menu.slider_value(recipe_row(field)))return field;
             y+=setup_pitch;
         }
-        return false;
+        return std::nullopt;
+    }
+    bool begin_slider(PracticeMenu &menu,PracticePoint p){
+        const auto field=slider_at(menu,p);
+        if(!field)return false;
+        focus=*field;slider_drag=SliderDrag{*field,menu.slider_value(recipe_row(*field))->value};
+        move_slider(menu,p);return true;
     }
     void move_slider(PracticeMenu &menu,PracticePoint p)const{
         const auto field=slider_drag->field;

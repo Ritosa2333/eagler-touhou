@@ -25,7 +25,7 @@ async function fetchFile(url,options) {
 const joined = (root, name) => new URL(name.split('/').map(encodeURIComponent).join('/'), root);
 
 export async function playFull(canvas, content = new URL('./content/', import.meta.url), {
-    hosted = false, beforeFrame, onExit, confirmedCoop, manualFrames = false, titleLanguage,
+    hosted = false, beforeFrame, onFocusLost, onExit, confirmedCoop, manualFrames = false, titleLanguage,
     settings={},audioLevels=()=>[1,1],touchMotion=()=>0,
 } = {}) {
     const screen = canvas.getContext('2d', {alpha: false});
@@ -277,7 +277,13 @@ export async function playFull(canvas, content = new URL('./content/', import.me
         picker.value = '';
         canvas.focus();
     });
-    const focus = () => wasm._soew_host_focus(!document.hidden && (hosted?parent.document.hasFocus():document.hasFocus()));
+    let focused=false;
+    const focus = () => {
+        const next=!document.hidden&&(hosted?parent.document.hasFocus():document.hasFocus());
+        wasm._soew_host_focus(next);
+        if(focused&&!next)onFocusLost?.();
+        focused=next;
+    };
     listen(window,'focus',focus);
     listen(window,'blur',focus);
     if(hosted&&parent!==window){listen(parent,'focus',focus);listen(parent,'blur',focus);}
@@ -335,12 +341,13 @@ export async function playFull(canvas, content = new URL('./content/', import.me
         pointer(event,522,-120*Math.sign(event.deltaY));
     },{passive:false});
 
-    const player = {key:deliverKey, unlock:unlockAudio, stop, sync:() => sync(false),
+    const player = {key:deliverKey, focused:()=>focused, unlock:unlockAudio, stop, sync:() => sync(false),
         setAudioLevels:(music,effects)=>wasm._soew_full_audio_levels(music,effects),
         inputScene:(x=-1,y=-1)=>wasm._soew_full_input_scene(x,y),
         panelPointer({type,x,y}){
             if(type==='cancel')wasm._soew_host_pointer(533,0,0,0);
-            else wasm._soew_host_pointer({down:513,move:512,up:514}[type],Math.floor(x),Math.floor(y),0);
+            else wasm._soew_host_pointer({down:513,move:512,up:514}[type],
+                Math.round(x*framebuffer.width/640),Math.round(y*framebuffer.height/400),0);
         },
         pausePlayback(value){if(playbackPaused!==value){playbackPaused=value;if(!value)syncMusic();updateAudioPause();}},
         present:frame,

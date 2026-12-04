@@ -97,6 +97,16 @@ test('direct lost capture releases once and hidden surface creates no movement',
   assert.equal(f.sent.filter(x => x.type === 'up').length, 1); f.sent.length = 0;
   f.elements.directSurface.hidden = true; f.pointer('directSurface', 'pointerdown'); assert.deepEqual(f.sent, []);
 });
+test('TH02 cancelled contacts do not complete a menu tap', () => {
+  const f = fixture({game: 'th02'});
+  f.pointer('directSurface', 'pointerdown'); f.pointer('directSurface', 'pointercancel');
+  f.pointer('directSurface', 'lostpointercapture');
+  assert.deepEqual(f.sent.map(x => x.type ?? x.command), ['down', 'touch-cancel']);
+  const ios = fixture({game: 'th02', ios: true}), contact = {identifier: 7, clientX: 210, clientY: 320};
+  ios.iosEvent('directSurface', 'touchstart', [contact]);
+  ios.iosEvent('directSurface', 'touchcancel', [contact]);
+  assert.deepEqual(ios.sent.map(x => x.type ?? x.command), ['down', 'touch-cancel']);
+});
 test.each(['pen', 'mouse'])('drawing tablet %s pointer moves through the direct stream', pointerType => {
   const f = fixture(); f.pointer('directSurface', 'pointerdown', {pointerType}); f.pointer('directSurface', 'pointermove', {pointerType, clientX: 300}); f.pointer('directSurface', 'pointerup', {pointerType});
   assert.deepEqual(f.sent.filter(x=>x.command==='direct-touch').map(x=>x.type), ['down','move','up']);

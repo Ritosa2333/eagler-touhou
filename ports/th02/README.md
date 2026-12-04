@@ -42,6 +42,7 @@ $env:PC98_LAUNCHER_URL='http://127.0.0.1:18320/'
 node ports/th02/tests/launcher-native-browser.mjs
 node ports/th02/tests/launcher-native-room-browser.mjs
 node ports/th02/tests/launcher-native-browser.mjs --touch
+node ports/th02/tests/launcher-native-browser.mjs --touch-menus
 node ports/th02/tests/launcher-native-browser.mjs --limited-touch
 node ports/th02/tests/launcher-native-browser.mjs --dialogue=lang_zh-hans
 $env:TH02_TEST_TOUCH='1'; node ports/th02/tests/launcher-native-room-browser.mjs

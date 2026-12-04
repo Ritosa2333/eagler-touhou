@@ -36,7 +36,7 @@ export function managedInput({game,epoch,active,options,onKey,allowNativeKey,sce
         x:(message.x*innerWidth-rect.left)*640/rect.width,y:(message.y*innerHeight-rect.top)*400/rect.height});
     },
     sample({keyboard:includeKeyboard=true}={}){
-      if(!active())return 0;
+      if(!active()||document.hidden)return 0;
       let bits=touch.sample();
       if(includeKeyboard){
         bits|=keyPulse;keyPulse=0;
@@ -46,7 +46,7 @@ export function managedInput({game,epoch,active,options,onKey,allowNativeKey,sce
       if(pad>=0)for(const [mask,out] of padBits)if(pad&mask)bits|=out;
       return bits;
     },
-    motion:touch.motion,
+    motion:()=>document.hidden?undefined:touch.motion(),
   };
   for(const type of ['keydown','keyup'])addEventListener(type,event=>{
     if(event.__eaglerPC98Synthetic||allowNativeKey?.(event)===false)return;

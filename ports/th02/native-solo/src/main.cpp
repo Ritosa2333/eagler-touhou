@@ -4828,15 +4828,26 @@ extern "C" EMSCRIPTEN_KEEPALIVE void soew_full_audio_levels(double music,double 
 }
 extern "C" EMSCRIPTEN_KEEPALIVE int soew_full_input_scene(int x,int y){
     const auto &a=browser_app;
-    if(a.confirmed_coop)return !a.confirmed_coop->paused&&
-        soew::replay_tick_context(*a.stage_scene)==soew::NativeReplayContext::Gameplay?1:0;
-    if(a.practice_visible||a.practice_tools.open)return 2;
+    using Context=soew::NativeReplayContext;
+    if(a.confirmed_coop){
+        if(a.confirmed_coop->paused)return 0;
+        const auto context=soew::replay_tick_context(*a.stage_scene);
+        return context==Context::Gameplay?1:context==Context::Continue?0:4;
+    }
     const soew::PracticePoint point{x,y};
+    if(a.practice_tools.open)return 2;
+    if(a.practice_visible){
+        const auto &panel=a.practice_panel;
+        if(!panel.window.bounds(panel.base()).contains(point))return 0;
+        return panel.in_header(point)||panel.slider_at(a.practice_menu,point)?2:3;
+    }
     if(a.practice_assist.open&&live_assist_controls(a)&&
         (a.practice_assist.in_header(point)||a.practice_assist.row_at(point)>=0))return 2;
-    return a.stage_scene&&!a.stage_scene->paused&&!a.run_pause_menu&&!a.replay_playback&&
-        !a.stage_entry_release&&!a.stage_intro.active()&&!a.ending_player&&
-        soew::replay_tick_context(*a.stage_scene)==soew::NativeReplayContext::Gameplay?1:0;
+    if(!a.stage_scene||a.run_pause_menu||a.practice_escape||a.practice_result||a.replay_menu.active())return 0;
+    const auto context=soew::replay_tick_context(*a.stage_scene);
+    if(context==Context::Continue)return 0;
+    return !a.stage_scene->paused&&!a.replay_playback&&!a.stage_entry_release&&!a.stage_intro.active()&&
+        !a.ending_player&&context==Context::Gameplay?1:4;
 }
 void leave_browser_coop(){DestroyWindow(browser_hwnd);}
 extern "C" EMSCRIPTEN_KEEPALIVE void soew_full_fullscreen_changed(bool enabled){

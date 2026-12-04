@@ -7,7 +7,8 @@ function harness(mode='touch'){
   let scene=0,now=0;
   const options={touchEnabled:true,touchMovementMode:mode,touchSensitivity:150,touchFocusMode:'two-finger',doubleTapBombEnabled:true};
   const panel=[];
-  const touch=createHostedTouch({options:()=>options,scene:()=>scene,panelPointer:p=>panel.push(p),now:()=>now});
+  const touch=createHostedTouch({options:()=>options,scene:(x,y)=>typeof scene==='function'?scene(x,y):scene,
+    panelPointer:p=>panel.push(p),now:()=>now});
   const point=(type,id,x=100,y=200)=>touch.pointer({type,id,x,y});
   const controls=state=>touch.controls({fireEnabled:false,focusEnabled:false,bombSerial:0,escapeSerial:0,joystickX:0,joystickY:0,...state});
   return {touch,options,panel,point,controls,scene:value=>{scene=value;},clock:value=>{now=value;}};
@@ -36,6 +37,57 @@ test('direct touch packs each move once, accepts two-finger focus and releases o
   h.touch.cancel();
   assert.equal(h.touch.sample(),0);
   assert.equal(packTouch(0,h.touch.motion()),0);
+});
+
+test('a selection swipe advances once even when moves span separate frames',()=>{
+  const h=harness();
+  h.point('down',1);h.point('move',1,100,240);
+  assert.equal(h.touch.sample(),2);
+  h.point('move',1,100,320);h.point('move',1,100,390);h.point('up',1,100,390);
+  assert.equal(h.touch.sample(),0);
+  h.point('down',1);h.point('up',1,145,200); // Coalesced final move is also a swipe.
+  assert.equal(h.touch.sample(),8);
+  h.scene(4);
+  h.point('down',1);h.point('move',1,100,240);
+  assert.equal(h.touch.sample(),2);
+  h.point('move',1,100,320);h.point('up',1,100,320);
+  assert.equal(h.touch.sample(),2,'In-game non-menu input still retriggers');
+  h.options.touchMovementMode='joystick';
+  h.controls({fireEnabled:false});h.controls({fireEnabled:true});
+  assert.equal(h.touch.sample(),32,'Joystick fire can still confirm dialogue');
+});
+
+test('practice rows accept taps and swipes while sliders keep the whole drag',()=>{
+  const h=harness();
+  h.scene(x=>x===450?2:x===300?3:0);
+  h.point('down',1,300);assert.deepEqual(h.panel,[]);
+  h.point('up',1,300);
+  assert.deepEqual(h.panel.splice(0).map(p=>p.type),['down','up']);
+  assert.equal(h.touch.sample(),0);
+  h.point('down',1,300);h.point('move',1,300,250);
+  assert.equal(h.touch.sample(),2);
+  h.point('move',1,300,320);h.point('up',1,300,320);
+  assert.equal(h.touch.sample(),0);
+  assert.deepEqual(h.panel,[]);
+  h.point('down',1,450);h.point('move',1,500);h.point('up',1,520);
+  assert.deepEqual(h.panel.splice(0).map(({type,x})=>[type,x]),[['down',450],['move',500],['up',520]]);
+  h.point('down',1,300);h.point('down',2,320);h.point('up',1,300);h.point('up',2,320);
+  assert.equal(h.touch.sample(),128);
+  assert.deepEqual(h.panel,[]);
+});
+
+test('cancelling touch keeps the autofire toggle but drops transient controls',()=>{
+  const h=harness('joystick-free');h.scene(1);
+  h.controls({fireEnabled:true,focusEnabled:true,bombSerial:1,escapeSerial:1,joystickX:24000});
+  assert.equal(h.touch.sample(),32|64|16|128);
+  h.touch.cancel();
+  assert.equal(h.touch.sample(),32);
+  assert.equal(h.touch.motion(),undefined);
+  h.controls({fireEnabled:true,bombSerial:1,escapeSerial:1});
+  assert.equal(h.touch.sample(),32,'Previously consumed pulses do not repeat');
+  h.controls({fireEnabled:false,bombSerial:1,escapeSerial:1});
+  h.touch.cancel();
+  assert.equal(h.touch.sample(),0,'An explicit off remains off');
 });
 
 test('limited drag sends radial deltas and drops the pending target on release',()=>{
