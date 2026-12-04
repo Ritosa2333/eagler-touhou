@@ -8,6 +8,10 @@
 
 发布计划按作品的资源声明和专用准备器识别资源更新。通用组装、校验工具修改沿用现有资源。共享源码沿直接及传递引用确定需要更新的程序。
 
+已在正常测试站验收的同一提交、正式基线未变时，重跑提前结束。程序缓存按作品源码、共享依赖、实际引用的构建工具、SDK 和正式基线计算，发布计划器及工作流编排修改不使全部游戏失效。产物缓存未命中时，ccache 复用编译对象，云端按 CPU 和可用内存限制到最多 4 个编译进程。本机构建默认仍串行。
+
+云端游戏构建可被新提交替代，测试站切换单独串行并拒绝过时提交。工作流的 `benchmark=single` 或 `all` 强制冷构建选定程序，跳过产物和编译缓存，不发布站点。`benchmark_game` 选择单作样本，普通自动发布不使用这些参数。
+
 旧作打包从正式发布清单核对必要的 DATA 和程序输入，幺乐团曲目沿用已发布包。构建输入及中间物放在本轮输出目录，发布附件只包含程序。`LAUNCHER_PRODUCTION_ORIGIN` 提供原始发布清单、包描述和程序文件，`LAUNCHER_GAME_RESOURCE_ORIGIN` 提供旧作资源；中断下载以 Range 接续，完成后校验正式清单中的长度和摘要。th02、th04 的 CI 另安装 Rust Wasm 目标和 NASM。th03 从固定版本的 th98port 编译核心，运行原生画面、减闪和浏览器测试。
 
 在 [Actions 发布流水线](https://github.com/Ritosa2333/eagler-touhou/actions/workflows/launcher-deploy.yml)查看源提交和测试回执，正式发布结果见私有仓库的手动作业。将 GitHub 通知中的 Actions 设置为仅失败邮件或站内通知，可以收到自己触发的失败。 [GitHub 通知设置](https://github.com/settings/notifications)
