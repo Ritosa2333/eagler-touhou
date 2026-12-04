@@ -10,7 +10,7 @@
     "webMaintainer": "清酒 (Tidew)",
     "eagler": "eagler 开发者"
   },
-  "note": "BadApple 明文 file1..7 改 BA1 稀疏增量编码（21.7MB→5.18MB），Web 端 boot 前解码写入 MEMFS；wasm 由 25.7MiB 降至 4.94MiB；修复 chapter_content_p1.lua 的 Lua 5.1 table.pack/unpack 兼容问题（AEX/BadApple 直接进关黑屏）。；观战断线重连（对齐 eagler BrowserPeerTransport 3 次指数退避重连+1008 不重连，复用 spectator URL 继承 session/seed/history）+ 清理 fullReplayMaxFrames 死配置（纯 JS，WASM build_id 仍 c5f78f57）；rematch 会话状态重置（startRematch 复用 DC 时清 NetPeer/NetMesh 的 remoteAck/_lastSentFrame/_outInputs/repair 水位，避免 BRO_net_reset 回帧 1 后新局帧被冗余尾跳过）+ DataChannel 发送背压（bufferedAmount>2MiB 丢高频帧但保留冗余尾账本，控制帧不饿死，drain 后补发；对齐 eagler NativePeerTransport BufferLimit）——纯 JS，WASM build_id 仍 c5f78f57；畸形帧防御：G1 未来帧上界+G2 逐帧连续性+G3 SEED 长度校验+ICE candidate 早到缓存（纯 .mjs，WASM build_id 仍 c5f78f57）；掉线信号对齐：DC onclose 发 peer-disconnected+onstate 上报（换路陈旧 DC 抑制）、relay facade 翻译 peer-disconnected、mesh roster 兼容 relay peers/peer-join/peer-disconnected。纯 .mjs，WASM build_id 仍 c5f78f57；信令 WS 健壮性：出站队列(非OPEN入队/open按序flush/满64丢最旧)+指数退避重连(500→cap)+连接超时重建+notifyRtcReady非OPEN入队幂等（对齐 eagler BrowserPeerTransport sendSignal/scheduleSignalReconnect，纯 .mjs，WASM build_id 仍 c5f78f57）；G1 RTC替换+G2 ICE重启+G3静默停滞恢复（纯.mjs，WASM build_id仍c5f78f57）；换路可靠性：交接7s超时复位(对齐eagler commit确认期限)+丢包窗口化(历史丢包不污染评分)+route-failed/route-revoked真实上报（纯.mjs，WASM build_id仍c5f78f57）；暂停菜单 tip 抽选隔离 gameplay RNG（Park-Miller LCG 独立源，消除任一端按 ESC 抽 tip 导致两端 g_state 错位/弹幕分叉；game/THlib/ext/ext_pause_menu.lua，重链 WASM c5f78f57→b774820f） + route-handoff-timeout 错误上报接线（eagler_adapter.mjs 转发到网页 runtime）；渲染目标尺寸重建深度附件修复（对齐 eagler 3D 背景 z 测试语义）：renderer.mjs resizeTargets 复用 rt.depthRb 按新 w/h 重设存储并挂回 DEPTH_ATTACHMENT，消除改分辨率后带 3D 背景关卡的遮挡退化与 renderbuffer 泄漏；纯 .mjs，WASM build_id 仍 b774820f；本轮：storage.mjs flush 改串行 Promise 链，结束退出不再丢 Score/Spellcard 存档；resource_cache.mjs commitManifest 切版本回收不再引用（滑出 current+previous+overrides）的 blob object URL，避免反复切版本累积整份资源内存；纯 .mjs，WASM build_id 仍 b774820f。；DIGEST 字段集完备性：dead/getsc 纳入 BRO_net_frame_digest（与 SNAP_VAR_KEYS 对齐，消除只改 dead/getsc 不改对象的潜在静默分叉）+ 修正 PROBE_3BD.md 关于 GHOST 的错误论证；game/THlib/ext/ext_pause_menu.lua 未再改动，重链 WASM b774820f→40164b16；#46：设置菜单切 legacy 弹幕模式后 iframe 内整页重载白屏 → 改走 exit{restart:true}（runtime_entry framed-aware requestQuit）+ launcher browser-session exit 分流重启；纯 JS，WASM build_id 仍 40164b16；架构审查 M-1：BROMultiplayer.onInput 归档回填改走 _tryArchiveFrame（缺帧不写 0，消除 completeRange 放行假全松手帧导致 fullReplay 分叉）+ 修正 source-import.json 顶层 buildId 漂移（b774820f→40164b16，与实际 wasm 一致）。纯 JS，WASM build_id 仍 40164b16",
+  "note": "BadApple 明文 file1..7 改 BA1 稀疏增量编码（21.7MB→5.18MB），Web 端 boot 前解码写入 MEMFS；wasm 由 25.7MiB 降至 4.94MiB；修复 chapter_content_p1.lua 的 Lua 5.1 table.pack/unpack 兼容问题（AEX/BadApple 直接进关黑屏）。；观战断线重连（对齐 eagler BrowserPeerTransport 3 次指数退避重连+1008 不重连，复用 spectator URL 继承 session/seed/history）+ 清理 fullReplayMaxFrames 死配置（纯 JS，WASM build_id 仍 c5f78f57）；rematch 会话状态重置（startRematch 复用 DC 时清 NetPeer/NetMesh 的 remoteAck/_lastSentFrame/_outInputs/repair 水位，避免 BRO_net_reset 回帧 1 后新局帧被冗余尾跳过）+ DataChannel 发送背压（bufferedAmount>2MiB 丢高频帧但保留冗余尾账本，控制帧不饿死，drain 后补发；对齐 eagler NativePeerTransport BufferLimit）——纯 JS，WASM build_id 仍 c5f78f57；畸形帧防御：G1 未来帧上界+G2 逐帧连续性+G3 SEED 长度校验+ICE candidate 早到缓存（纯 .mjs，WASM build_id 仍 c5f78f57）；掉线信号对齐：DC onclose 发 peer-disconnected+onstate 上报（换路陈旧 DC 抑制）、relay facade 翻译 peer-disconnected、mesh roster 兼容 relay peers/peer-join/peer-disconnected。纯 .mjs，WASM build_id 仍 c5f78f57；信令 WS 健壮性：出站队列(非OPEN入队/open按序flush/满64丢最旧)+指数退避重连(500→cap)+连接超时重建+notifyRtcReady非OPEN入队幂等（对齐 eagler BrowserPeerTransport sendSignal/scheduleSignalReconnect，纯 .mjs，WASM build_id 仍 c5f78f57）；G1 RTC替换+G2 ICE重启+G3静默停滞恢复（纯.mjs，WASM build_id仍c5f78f57）；换路可靠性：交接7s超时复位(对齐eagler commit确认期限)+丢包窗口化(历史丢包不污染评分)+route-failed/route-revoked真实上报（纯.mjs，WASM build_id仍c5f78f57）；暂停菜单 tip 抽选隔离 gameplay RNG（Park-Miller LCG 独立源，消除任一端按 ESC 抽 tip 导致两端 g_state 错位/弹幕分叉；game/THlib/ext/ext_pause_menu.lua，重链 WASM c5f78f57→b774820f） + route-handoff-timeout 错误上报接线（eagler_adapter.mjs 转发到网页 runtime）；渲染目标尺寸重建深度附件修复（对齐 eagler 3D 背景 z 测试语义）：renderer.mjs resizeTargets 复用 rt.depthRb 按新 w/h 重设存储并挂回 DEPTH_ATTACHMENT，消除改分辨率后带 3D 背景关卡的遮挡退化与 renderbuffer 泄漏；纯 .mjs，WASM build_id 仍 b774820f；本轮：storage.mjs flush 改串行 Promise 链，结束退出不再丢 Score/Spellcard 存档；resource_cache.mjs commitManifest 切版本回收不再引用（滑出 current+previous+overrides）的 blob object URL，避免反复切版本累积整份资源内存；纯 .mjs，WASM build_id 仍 b774820f。；DIGEST 字段集完备性：dead/getsc 纳入 BRO_net_frame_digest（与 SNAP_VAR_KEYS 对齐，消除只改 dead/getsc 不改对象的潜在静默分叉）+ 修正 PROBE_3BD.md 关于 GHOST 的错误论证；game/THlib/ext/ext_pause_menu.lua 未再改动，重链 WASM b774820f→40164b16；#46：设置菜单切 legacy 弹幕模式后 iframe 内整页重载白屏 → 改走 exit{restart:true}（runtime_entry framed-aware requestQuit）+ launcher browser-session exit 分流重启；纯 JS，WASM build_id 仍 40164b16；架构审查 M-1：BROMultiplayer.onInput 归档回填改走 _tryArchiveFrame（缺帧不写 0，消除 completeRange 放行假全松手帧导致 fullReplay 分叉）+ 修正 source-import.json 顶层 buildId 漂移（b774820f→40164b16，与实际 wasm 一致）。纯 JS，WASM build_id 仍 40164b16【peer-failed 判负终态对齐 eagler fail()：ICE restart 用尽/G1 替换失败或超时统一收敛 _failPeer，置 failed 终态+停恢复定时器+通知对端+上报 peer-failed（带席位/reason），杜绝静默挂死；3 人房显式守卫 rtc-replace-capable（eagler rtc-replace 为纯双人机制）；2 人房有 G1 能力时耗尽仍升级替换。纯 .mjs，无 WASM 变化，build_id 仍 40164b16】",
   "inputs": [
     {
       "path": "bro.html",
@@ -29,8 +29,8 @@
     },
     {
       "path": "dist/app-shell.json",
-      "bytes": 11791,
-      "sha256": "993c8cf40b410198a6436b0a36e18cd868d4fba074b34ae3c2ac3ec309d25b21"
+      "bytes": 11789,
+      "sha256": "ac3b6215ddad782e1d712922f531751de7ee69a7488c59a84c4e183c86121c51"
     },
     {
       "path": "dist/package-manifest.json",
@@ -64,8 +64,8 @@
     },
     {
       "path": "src/eagler_adapter.mjs",
-      "bytes": 102516,
-      "sha256": "19acb4d520ac63d9f3903c43d5de36d8ba91b8b97b529dcd57035eb60a311684"
+      "bytes": 102972,
+      "sha256": "44f330e7d550cd7df386545b762031d3d7467acb39b5de22d08500030363809a"
     },
     {
       "path": "src/input_buffer.mjs",
@@ -84,13 +84,13 @@
     },
     {
       "path": "src/multiplayer.mjs",
-      "bytes": 91329,
-      "sha256": "5d7bc59e2a87d4786ad2965c242a948065b6bf4e8325d8faeb11f14f09fd74b8"
+      "bytes": 91760,
+      "sha256": "d67fdecf3b4935c914b8dcc478321094f9702542c2e31456dfa748943ebb9826"
     },
     {
       "path": "src/netcode.mjs",
-      "bytes": 85396,
-      "sha256": "15ca2ae29799544dcf8c65ddaa9b8e9445e28390981fdd9ad7336ec634d395aa"
+      "bytes": 88120,
+      "sha256": "f503c1a17ccb81a2b5f4089bb264f1ab5a31d9dd85eab2929cccd7aafe9d3ab6"
     },
     {
       "path": "src/netmesh.mjs",

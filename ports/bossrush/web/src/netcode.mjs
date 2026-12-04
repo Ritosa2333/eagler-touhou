@@ -393,6 +393,8 @@ export class NetPeer {
     this._rtcReplacing = false;
     this._rtcReplaceRequested = false;
     this._rtcReplaceTimer = null;
+    // 对齐 eagler BrowserPeerTransport fail()：链路判负终态（每条 NetPeer 独立）。
+    this.failed = false;
     this.paused = false;             // 对端是否已暂停（本地据此停帧步进）
     this.lastPos = null;             // 最近收到的对端位置 {frame, player, x, y}
     this.lastGate = null;            // 阶段 3J：host 下发的共同起跑帧号
@@ -641,13 +643,43 @@ export class NetPeer {
     this._restartWatchdog = null;
   }
 
+  /**
+   * 链路判负终态（对齐 eagler BrowserPeerTransport.cpp:850-864 fail()）。
+   * ICE restart 用尽（2 次）、G1 替换失败/超时都收敛到这里：置终态、停掉所有
+   * 恢复定时器（避免判负后还继续重试），通知对端/relay 本端已掉线，并上报
+   * peer-failed。mesh 下每条 NetPeer 独立判负，由 NetMesh 透传 remote 席位。
+   */
+  _failPeer(reason) {
+    if (this.failed) return;
+    this.failed = true;
+    this.ready = false;
+    this._stopRecoveryMonitor();
+    this._clearRestartWatchdog();
+    this._clearRtcReplaceTimer();
+    this._rtcReplacing = false;
+    this._rtcReplaceRequested = false;
+    // 幂等：onclose 也可能发过，relay/自有信令都按席位去重处理。
+    if (this.signal && typeof this.signal.send === 'function') {
+      try { this.signal.send({ type: 'peer-disconnected', room: this.room, from: this.player }); } catch (_) { /* noop */ }
+    }
+    // 第二参数=对端席位（NetMesh setter 会自行补 remotePlayer，1v1 这里显式带）。
+    // reason 走附加字段，供上层 HUD 诊断但非必需。
+    if (typeof this.onstate === 'function') this.onstate('peer-failed', this.remotePlayer, reason);
+  }
+
   _checkRecovery() {
     if (!this.pc) return;
     if (this._restartInFlight || this._recoveryPending) return;
     const st = this.pc.connectionState || this.pc.iceConnectionState;
     const failed = st === 'failed' || st === 'disconnected';
     if (!failed && (!this.dc || this.dc.readyState !== 'open')) return;
-    if (failed) return void this._requestPeerIceRestart();
+    if (failed) {
+      // 对齐 eagler schedulePeerRecovery（BrowserPeerTransport.cpp:1166）：失败先切
+      // 备用路径（BRO 等价=_fallbackTurn 强制 TURN 重建），无可回退才 ICE restart。
+      // 与 onconnectionstatechange 入口行为一致——避免两个 failed 入口分叉。
+      if (this._fallbackTurn('recovery-failed')) return;
+      return void this._requestPeerIceRestart();
+    }
     if (!this._inputStalled()) { this._stallObservedAt = 0; return; }
     const now = Date.now();
     if (!this._stallObservedAt || this._lastReceivedAt > this._stallObservedAt) {
@@ -686,8 +718,10 @@ export class NetPeer {
     } catch (_) {
       this._clearRestartWatchdog();
       this._restartInFlight = false;
-      this._restartAttempts = 2;                 // 建 offer 失败：不再重试，靠上层看门狗判负
-      if (typeof this.onstate === 'function') this.onstate('ice-restart-failed');
+      this._restartAttempts = 2;                 // 建 offer 失败：不再重试
+      // 对齐 eagler：建 offer 失败即判负该 peer，不静默挂死（G1 能力强则给一次替换机会）。
+      if (this._rtcReplaceCapable && this.maxPlayers <= 2) this.requestRtcReplacement();
+      else this._failPeer('ice-restart-offer-failed');
     }
     return true;
   }
@@ -705,9 +739,10 @@ export class NetPeer {
         return;
       }
       if (this._restartAttempts >= 2) {
-        // G1：ICE restart 用尽后升级到 relay 协调的 RTC 替换（若能力强）。
-        if (this._rtcReplaceCapable) this.requestRtcReplacement();
-        else if (typeof this.onstate === 'function') this.onstate('ice-restart-failed');
+        // G1：ICE restart 用尽后升级到 relay 协调的 RTC 替换（仅 2 人房，eagler 同款）。
+        // 3 人房 relay 无 rtc-replace 能力，直接判负该 peer 并上报，避免静默挂死。
+        if (this._rtcReplaceCapable && this.maxPlayers <= 2) this.requestRtcReplacement();
+        else this._failPeer('ice-restart-exhausted');
         return;
       }
       this._requestPeerIceRestart();             // 第二次（也是最后一次）尝试
@@ -730,9 +765,10 @@ export class NetPeer {
     this._clearRtcReplaceTimer();
     this._rtcReplaceTimer = setTimeout(() => {
       this._rtcReplaceTimer = null;
-      if (!this._rtcReplacing) {
-        this._rtcReplaceRequested = false;
-        if (typeof this.onstate === 'function') this.onstate('rtc-replace-timeout');
+      if (this._rtcReplacing || this._rtcReplaceRequested) {
+        // 对齐 eagler requestRtcReplacement 的 17s 定时：请求 unanswered 或
+        // replacing 阶段收不到 rtc-replaced 都判负该 peer（原 replacing 超时静默）。
+        this._failPeer('rtc-replace-timeout');
       }
     }, 17000);
   }
@@ -776,7 +812,8 @@ export class NetPeer {
     } else if (msg.type === 'rtc-replace-failed') {
       this._clearRtcReplaceTimer();
       this._rtcReplacing = false;
-      if (typeof this.onstate === 'function') this.onstate('rtc-replace-failed');
+      // 对齐 eagler failRtcReplacement：替换失败即判负该 peer。
+      this._failPeer('rtc-replace-failed');
     }
   }
 
@@ -803,7 +840,9 @@ export class NetPeer {
     // G1：relay 广播的 rtc-replace-capable 是上行能力通告（facade 已补 room），
     // 只置 capability 标志，不走点对点 from/room 过滤。
     if (msg && msg.type === 'rtc-replace-capable' && msg.room === this.room) {
-      this._rtcReplaceCapable = true;
+      // eagler 的 rtc-replace 是纯双人机制（maybeReportRtcReady: rtcReplace=playerCount===2）。
+      // 3 人房 relay 不广播 capable，这里再加显式守卫，杜绝误升级到不存在的替换链路。
+      if (this.maxPlayers <= 0 || this.maxPlayers === 2) this._rtcReplaceCapable = true;
       return;
     }
     if (!msg || msg.room !== this.room) return;
@@ -1773,6 +1812,12 @@ export class NetPeer {
     this._stallObservedAt = 0;
     this._stallAttemptAt = 0;
     this._clearRestartWatchdog();
+    // 终态与 G1 标志：重开一局必须清，否则上一局判负的 peer 会永远拒绝发包/重连。
+    this.failed = false;
+    this._rtcReplaceCapable = false;
+    this._rtcReplacing = false;
+    this._rtcReplaceRequested = false;
+    this._clearRtcReplaceTimer();
   }
 
   /**

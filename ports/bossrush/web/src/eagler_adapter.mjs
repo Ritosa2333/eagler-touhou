@@ -1251,6 +1251,14 @@ export class EaglerRuntimeAdapter {
               message: 'route-handoff-timeout',
               error: e.error || e.message,
             });
+          } else if (e.message === 'peer-failed' || e.error === 'peer-failed') {
+            // 对齐 eagler fail()：本端判定 peer 不可恢复（ICE restart 用尽 / G1
+            // 失败或超时）。mesh 下 e.player 标识具体链路对端，供 HUD 精确定位。
+            this._emit('error', {
+              message: 'peer-failed',
+              error: e.reason || e.error || e.message,
+              player: e.player,
+            });
           }
         });
       }

@@ -1778,9 +1778,14 @@ export class BROMultiplayer {
     // 关闭产生的陈旧 DC 事件已被 netcode 用 dc!==ch 判据挡掉）。
     // NetPeer 的 onstate 是按需调用的普通属性（未在构造器声明），NetMesh 则是
     // setter（会把回调广播到各 peer）——两者都可直接赋值，故不做 'in' 判断。
-    this.net.onstate = (state, remote) => {
+    this.net.onstate = (state, remote, reason) => {
       if (state === 'peer-disconnected') {
         this.emit('error', { message: 'peer-disconnected', player: remote });
+      } else if (state === 'peer-failed') {
+        // 对齐 eagler fail()：本端判定该 peer 不可恢复（ICE restart 用尽 / G1 失败或超时），
+        // 已停止所有恢复定时器。上报网页层判负/退回房间，避免静默挂死。
+        // mesh 下 remote 是该 peer 席位；1v1 为 NetPeer.remotePlayer。
+        this.emit('error', { message: 'peer-failed', player: remote, reason });
       } else if (state === 'route-handoff-timeout') {
         // 换路交接 7s 未收到对端 commit：复位后允许后续换路重试，上报网页层。
         this.emit('error', { message: 'route-handoff-timeout' });
