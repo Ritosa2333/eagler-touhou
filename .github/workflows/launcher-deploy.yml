@@ -16,6 +16,10 @@ on:
         description: 'Game for the single Runtime benchmark'
         type: string
         default: th09
+      benchmark_compiler_cache:
+        description: 'Reuse compiler objects during a benchmark, but still rebuild the Runtime'
+        type: boolean
+        default: false
       import_game:
         description: 'Maintenance: add an import-only beta or its multiplayer Runtime'
         required: false
@@ -153,10 +157,20 @@ jobs:
           node launcher/scripts/plan-runtime-updates.mjs "$revision" "$REVISION" "$site" "$RUNNER_TEMP/base-release.json" "${selection[@]}" |
             jq --arg release "$release" '. + {baseReleaseId:$release}' > "$RUNNER_TEMP/release-plan.json"
           games=$(jq -c '[.updates[] | select(.rebuild) | .game]' "$RUNNER_TEMP/release-plan.json")
-          if [[ $BENCHMARK == single ]]; then
-            [[ $BENCHMARK_GAME =~ ^[a-z0-9]+$ ]]
-            jq -e --arg game "$BENCHMARK_GAME" 'any(.updates[]; .game == $game and .rebuild)' "$RUNNER_TEMP/release-plan.json" >/dev/null
-            games=$(jq -cn --arg game "$BENCHMARK_GAME" '[$game]')
+          if [[ $BENCHMARK != none ]]; then
+            games=$(node launcher/scripts/build-runtime-candidate.mjs --list)
+            if [[ $BENCHMARK == single ]]; then
+              [[ $BENCHMARK_GAME =~ ^[a-z0-9]+$ ]]
+              jq -e --arg game "$BENCHMARK_GAME" 'index($game) != null' <<< "$games" >/dev/null
+              games=$(jq -cn --arg game "$BENCHMARK_GAME" '[$game]')
+            fi
+            # Force real source builds even if these titles have no source diff.
+            node --input-type=module - "$RUNNER_TEMP/release-plan.json" "$games" <<'JS'
+            import {readFileSync, writeFileSync} from 'node:fs';
+            const [path, games] = process.argv.slice(2), plan = JSON.parse(readFileSync(path));
+            plan.updates = JSON.parse(games).map(game => ({game, rebuild:true, resources:false, newGame:false}));
+            writeFileSync(path, JSON.stringify(plan));
+            JS
           fi
           if [[ $(jq '.updates | length' "$RUNNER_TEMP/release-plan.json") == 0 ]] &&
              git diff --quiet "$revision" "$REVISION" -- launcher .github/workflows/launcher-deploy.yml; then
@@ -300,7 +314,7 @@ jobs:
             ${{ runner.temp }}/game/release
             ${{ runner.temp }}/game/build-origin.json
       - uses: actions/cache@v4
-        if: steps.runtime-cache.outputs.cache-hit != 'true' && (inputs.benchmark == '' || inputs.benchmark == 'none')
+        if: steps.runtime-cache.outputs.cache-hit != 'true' && (inputs.benchmark == '' || inputs.benchmark == 'none' || inputs.benchmark_compiler_cache)
         with:
           path: ${{ runner.temp }}/compiler-cache
           key: compiler-${{ runner.os }}-${{ matrix.game }}-${{ env.EMSDK_VERSION }}-${{ steps.inputs.outputs.key }}
@@ -344,7 +358,7 @@ jobs:
           output="$RUNNER_TEMP/game"
           node launcher/scripts/build-runtime-candidate.mjs . "$GAME" "$output" "$RUNNER_TEMP/emsdk" \
             "$RUNNER_TEMP/runtime-plan/release-plan.json"
-          ccache --show-stats >> "$GITHUB_STEP_SUMMARY"
+          ccache --show-stats | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Verify and package the compiled or cached Runtime
         env:
           GAME: ${{ matrix.game }}
