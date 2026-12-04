@@ -1,21 +1,25 @@
-export async function enableTouch(page,{alwaysHitbox=true,mode='touch-unlimited',music}={}){
-  await page.evaluateOnNewDocument(({alwaysHitbox,mode,music})=>{
+export async function enableTouch(page,{alwaysHitbox=true,mode='touch-unlimited',music,language='lang_en'}={}){
+  await page.evaluateOnNewDocument(({alwaysHitbox,mode,music,language})=>{
     if(window!==window.top)return;
     localStorage.setItem('eagler-touhou-game-options-v1-th02',JSON.stringify({
       options:{touchEnabled:true,alwaysHitbox},...(music?{music,musicPreferenceExplicit:true}:{}),
     }));
-    localStorage.setItem('eagler-touhou-language-v1-th02','lang_en');
+    localStorage.setItem('eagler-touhou-language-v1-th02',language);
     localStorage.setItem('eagler-touhou-touch-options-v1',JSON.stringify({
       touchMovementMode:mode,touchSensitivity:150,touchFocusMode:'hold-button',
     }));
-  },{alwaysHitbox,mode,music});
+  },{alwaysHitbox,mode,music,language});
 }
 
-export async function touchGame(page,dx=0,dy=0,hold=0){
+export async function startGameTouch(page){
   const surface=await page.waitForSelector('#touchDirectSurface',{visible:true});
   const {x,y,width,height}=await surface.boundingBox();
   const cx=Math.round(x+width/2),cy=Math.round(y+height/2);
-  const finger=await page.touchscreen.touchStart(cx,cy);
+  return {finger:await page.touchscreen.touchStart(cx,cy),cx,cy};
+}
+
+export async function touchGame(page,dx=0,dy=0,hold=0){
+  const {finger,cx,cy}=await startGameTouch(page);
   if(dx||dy){
     for(let i=1;i<=8;++i)await finger.move(cx+dx*i/8,cy+dy*i/8);
   }

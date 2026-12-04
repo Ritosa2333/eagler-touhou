@@ -45,6 +45,7 @@ node ports/th02/tests/launcher-native-browser.mjs --touch
 node ports/th02/tests/launcher-native-browser.mjs --touch-menus
 node ports/th02/tests/launcher-native-browser.mjs --limited-touch
 node ports/th02/tests/launcher-native-browser.mjs --dialogue=lang_zh-hans
+node ports/th02/tests/launcher-native-browser.mjs --touch-dialogue
 $env:TH02_TEST_TOUCH='1'; node ports/th02/tests/launcher-native-room-browser.mjs
 node --test ports/th02/tests/hosted-touch.test.mjs ports/th02/tests/native-coop-peers.test.mjs
 $env:TH02_TEST_SEATS='3'; $env:TH02_TEST_ROUTE='relay'

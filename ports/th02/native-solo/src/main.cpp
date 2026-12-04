@@ -3939,7 +3939,8 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                     app->stage_scene->set_hitbox_mode(app->menu.hitboxes);
                     app->stage_scene->sound.shot_cadence.set_autofire(app->menu.autofire);
                     soew::ReplayStep step;
-                    const bool gameplay=soew::replay_tick_context(*app->stage_scene)==soew::NativeReplayContext::Gameplay;
+                    const auto context=soew::replay_tick_context(*app->stage_scene);
+                    const bool gameplay=context==soew::NativeReplayContext::Gameplay;
                     if(app->replay_playback){
                         step=app->replay_session->step_playback(*app->stage_scene,*app->replay_playback,app->replay_cursor);
                         using Context=soew::NativeReplayContext;
@@ -3980,6 +3981,8 @@ LRESULT CALLBACK window_proc(HWND hwnd, UINT message, WPARAM w, LPARAM l) {
                         std::uint64_t pointer=0;
 #ifdef __EMSCRIPTEN__
                         if(gameplay&&!app->stage_entry_release)pointer=std::uint64_t(soew_web_touch_motion());
+                        if(!coop&&!app->stage_entry_release&&context==soew::NativeReplayContext::Dialogue&&soew_web_dialogue_fast_forward())
+                            fast=true;
 #endif
                         app->hud_input=gameplay?input:0;
                         if(!app->local_coop)apply_live_assists(*app);
@@ -4846,8 +4849,9 @@ extern "C" EMSCRIPTEN_KEEPALIVE int soew_full_input_scene(int x,int y){
     if(!a.stage_scene||a.run_pause_menu||a.practice_escape||a.practice_result||a.replay_menu.active())return 0;
     const auto context=soew::replay_tick_context(*a.stage_scene);
     if(context==Context::Continue)return 0;
-    return !a.stage_scene->paused&&!a.replay_playback&&!a.stage_entry_release&&!a.stage_intro.active()&&
-        !a.ending_player&&context==Context::Gameplay?1:4;
+    if(a.stage_scene->paused||a.replay_playback||a.stage_entry_release||a.stage_intro.active()||a.ending_player)return 4;
+    if(context==Context::Gameplay)return 1;
+    return context==Context::Dialogue&&!a.local_coop?5:4;
 }
 void leave_browser_coop(){DestroyWindow(browser_hwnd);}
 extern "C" EMSCRIPTEN_KEEPALIVE void soew_full_fullscreen_changed(bool enabled){

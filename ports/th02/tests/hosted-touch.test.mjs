@@ -98,6 +98,50 @@ test('limited drag sends radial deltas and drops the pending target on release',
   assert.equal(packTouch(0,h.touch.motion()),0);
 });
 
+test('single-player dialogue distinguishes taps from a consumed 300 ms hold',()=>{
+  const h=harness();h.scene(5);
+  h.point('down',1);h.clock(299);
+  assert.equal(h.touch.dialogueFastForward(),false);
+  h.point('up',1);
+  assert.equal(h.touch.sample(),32);
+
+  h.point('down',1);h.clock(599);
+  assert.equal(h.touch.dialogueFastForward(),true);
+  assert.equal(h.touch.dialogueFastForward(),true,'Keeps advancing until release');
+  h.point('up',1);
+  assert.equal(h.touch.dialogueFastForward(),false);
+  assert.equal(h.touch.sample(),0,'Release does not confirm again');
+
+  h.options.touchMovementMode='joystick-free';
+  h.controls({fireEnabled:false});h.controls({fireEnabled:true});
+  assert.equal(h.touch.sample(),32,'Joystick fire still confirms single-player dialogue');
+});
+
+test('dialogue hold does not carry in from another scene or survive swipe, multitouch or cancellation',()=>{
+  const h=harness();
+  for(const scene of [0,1,4]){
+    h.scene(scene);h.clock(0);h.point('down',1);h.clock(300);
+    assert.equal(h.touch.dialogueFastForward(),false);
+    h.scene(5);
+    assert.equal(h.touch.dialogueFastForward(),false);
+    h.touch.cancel();
+  }
+  for(const interrupt of [
+    ()=>h.point('move',1,130),
+    ()=>{h.point('down',2);h.point('up',2);},
+    ()=>h.touch.cancel(),
+  ]){
+    h.clock(0);h.point('down',1);interrupt();h.clock(300);
+    assert.equal(h.touch.dialogueFastForward(),false);
+    h.touch.cancel();
+  }
+  h.point('down',1);h.clock(600);
+  assert.equal(h.touch.dialogueFastForward(),true);
+  h.scene(0);
+  assert.equal(h.touch.dialogueFastForward(),false);
+  h.point('up',1);assert.equal(h.touch.sample(),0);
+});
+
 test('joystick menus, Fire, Bomb and Esc share the regular touch controls',()=>{
   const h=harness('joystick-free');
   h.controls({joystickY:20000});

@@ -33,6 +33,7 @@ EM_JS(void, host_akyu_gain,(float gain),{Module.host.akyuGain(gain);});
 void soew_web_akyu_track(int track){host_akyu_track(track);}
 void soew_web_akyu_gain(float gain){host_akyu_gain(gain);}
 EM_JS(double, soew_web_touch_motion,(),{return Module.host.touchMotion();});
+EM_JS(int, soew_web_dialogue_fast_forward,(),{return Module.host.dialogueFastForward();});
 
 struct WebGdi {
     enum Kind {Bitmap, Font, Brush} kind;

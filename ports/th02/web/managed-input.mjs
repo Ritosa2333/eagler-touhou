@@ -47,6 +47,7 @@ export function managedInput({game,epoch,active,options,onKey,allowNativeKey,sce
       return bits;
     },
     motion:()=>document.hidden?undefined:touch.motion(),
+    dialogueFastForward:()=>active()&&!document.hidden&&touch.dialogueFastForward(),
   };
   for(const type of ['keydown','keyup'])addEventListener(type,event=>{
     if(event.__eaglerPC98Synthetic||allowNativeKey?.(event)===false)return;

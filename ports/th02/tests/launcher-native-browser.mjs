@@ -7,10 +7,11 @@
 // Pass --touch to drive Story from the Launcher touch controls.
 // Pass --touch-menus for swipes, taps and sliders on a phone viewport.
 // Pass --dialogue=ja|lang_zh-hans|lang_zh-hant for localized dialogue and paint cadence.
+// Pass --touch-dialogue for tap and long-press on the Simplified Chinese dialogue.
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {findChromiumExecutable} from '../../../launcher/lib/chromium-executable.mjs';
-import {enableTouch,hitboxPoints,startTouchFire,touchButton,touchCanvas,touchGame} from './browser-touch.mjs';
+import {enableTouch,hitboxPoints,startGameTouch,startTouchFire,touchButton,touchCanvas,touchGame} from './browser-touch.mjs';
 
 const require=createRequire(new URL('../../../launcher/package.json',import.meta.url));
 const {launch}=require('puppeteer-core');
@@ -19,12 +20,13 @@ url.searchParams.set('test','th02');
 const browser=await launch({executablePath:await findChromiumExecutable(),headless:true});
 try {
   const page=await browser.newPage();
-  const dialogueLanguage=process.argv.find(arg=>arg.startsWith('--dialogue='))?.split('=')[1];
+  const touchDialogue=process.argv.includes('--touch-dialogue');
+  const dialogueLanguage=process.argv.find(arg=>arg.startsWith('--dialogue='))?.split('=')[1]??(touchDialogue?'lang_zh-hans':undefined);
   const limitedTouch=process.argv.includes('--limited-touch');
   const touchMenus=process.argv.includes('--touch-menus');
-  const touch=limitedTouch||touchMenus||process.argv.includes('--touch');
+  const touch=limitedTouch||touchMenus||touchDialogue||process.argv.includes('--touch');
   await page.setViewport(dialogueLanguage||touchMenus?{width:844,height:390,isMobile:true,hasTouch:true,deviceScaleFactor:2}:{width:1360,height:900,hasTouch:touch});
-  if(touch)await enableTouch(page,{mode:limitedTouch?'touch':'touch-unlimited'});
+  if(touch)await enableTouch(page,{mode:limitedTouch?'touch':'touch-unlimited',language:dialogueLanguage});
   const errors=[];
   const clearStates=[];
   page.on('pageerror',error=>errors.push(error.message));
@@ -184,10 +186,24 @@ try {
     const first=await textHash();
     assert(first.white>100,'Dialogue text is visible before confirmation');
     assert.equal(idle.japanese.some(text=>text.includes('化け化け')),dialogueLanguage==='ja','Only Japanese reads the original dialogue');
-    await press('z',100);
+    if(touchDialogue)await touchGame(page);
+    else await press('z',100);
     await wait(500);
     assert((await probe()).paints>idle.paints,'Confirmation paints the next dialogue');
     assert.notEqual((await textHash()).hash,first.hash,'Confirmation advances the text');
+    if(touchDialogue){
+      await wait(2400);
+      const beforeHold=(await probe()).paints;
+      const beforeHoldText=await textHash();
+      await wait(250);
+      assert.equal((await probe()).paints,beforeHold,'The second line is waiting for input before the hold');
+      const {finger}=await startGameTouch(page);
+      try{
+        await frame.waitForFunction(before=>dialogueProbe.paints>=before+20,{timeout:2000},beforeHold);
+        assert.notEqual((await textHash()).hash,beforeHoldText.hash,'Holding advances beyond the waiting text');
+      }finally{await finger.end();}
+      console.log('PASS TH02 long press advances dialogue before the finger is lifted');
+    }
     console.log('PASS TH02 '+dialogueLanguage+' dialogue, static-frame suppression and confirmation');
   } else if(about){
     await press('Escape');

@@ -26,7 +26,7 @@ const joined = (root, name) => new URL(name.split('/').map(encodeURIComponent).j
 
 export async function playFull(canvas, content = new URL('./content/', import.meta.url), {
     hosted = false, beforeFrame, onFocusLost, onExit, confirmedCoop, manualFrames = false, titleLanguage,
-    settings={},audioLevels=()=>[1,1],touchMotion=()=>0,
+    settings={},audioLevels=()=>[1,1],touchMotion=()=>0,dialogueFastForward=()=>false,
 } = {}) {
     const screen = canvas.getContext('2d', {alpha: false});
     const framebuffer = new OffscreenCanvas(640,400);
@@ -217,7 +217,7 @@ export async function playFull(canvas, content = new URL('./content/', import.me
             pcm.reset(bus);
             if(!confirmedCoop){wantedTrack=null;music.select(null);}
         },
-        touchMotion,
+        touchMotion,dialogueFastForward,
         akyuTrack(track) {
             wantedTrack=track>=0?track:null;
             syncMusic();

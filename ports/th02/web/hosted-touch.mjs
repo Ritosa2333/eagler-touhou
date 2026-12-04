@@ -1,10 +1,12 @@
 // The Launcher owns gesture surfaces and button layout. This controller
 // translates the shared controls into TH02 keys and Q4 movement.
+const dialogueHoldMs=300; // Match native DialogueHold for the Z key.
 export function createHostedTouch({options,scene,panelPointer,now=()=>performance.now()}){
   let controls={},pulse=0,menuPulse=0,tap=-Infinity,point=null;
   let motion={x:0,y:0,active:false};
   const fingers=new Set(),panels=new Set();
-  // 0: selection, 1: movement, 2: native pointer capture, 3: practice row, 4: other in-game input.
+  // 0: selection, 1: movement, 2: native pointer capture, 3: practice row,
+  // 4: other in-game input, 5: single-player dialogue.
   const game=()=>scene()===1;
   const free=()=>options().touchMovementMode==='joystick-free';
   const direct=()=>options().touchMovementMode?.startsWith('touch');
@@ -24,7 +26,7 @@ export function createHostedTouch({options,scene,panelPointer,now=()=>performanc
         if(next.bombSerial>(controls.bombSerial??0))pulse|=16;
         if(next.escapeSerial>(controls.escapeSerial??0))pulse|=128;
         const active=scene();
-        if((active===0||active===4)&&!direct()&&controls.fireEnabled!==undefined&&next.fireEnabled!==controls.fireEnabled)menuPulse|=32;
+        if((active===0||active===4||active===5)&&!direct()&&controls.fireEnabled!==undefined&&next.fireEnabled!==controls.fireEnabled)menuPulse|=32;
       }
       controls=next;
     },
@@ -41,7 +43,9 @@ export function createHostedTouch({options,scene,panelPointer,now=()=>performanc
       if(type==='down'){
         fingers.add(id);
         if(point){point.paired=true;return;}
-        point={id,x,y,startX:x,startY:y,game:game(),selection:scene()!==4,
+        const active=scene();
+        point={id,x,y,startX:x,startY:y,game:active===1,selection:active!==4&&active!==5,
+          dialogueSince:active===5?now():null,fastForwarded:false,
           practiceRow:target===3,dragged:false,paired:false,navigated:false};
         if(point.game&&now()-tap<280&&options().doubleTapBombEnabled){
           pulse|=16;tap=-Infinity;point.bomb=true;
@@ -65,7 +69,7 @@ export function createHostedTouch({options,scene,panelPointer,now=()=>performanc
             if(Math.hypot(x-point.startX,y-point.startY)>12)point.dragged=true;
             if(!point.paired)navigate(x,y);
           }
-          if(!point.dragged&&!point.paired&&!point.bomb&&game()===point.game){
+          if(!point.dragged&&!point.paired&&!point.bomb&&!point.fastForwarded&&game()===point.game){
             if(point.practiceRow){
               if(scene(point.startX,point.startY)===3){
                 const row={id,x:point.startX,y:point.startY};
@@ -99,6 +103,12 @@ export function createHostedTouch({options,scene,panelPointer,now=()=>performanc
         if(controls.joystickY< -4096)bits|=1;if(controls.joystickY>4096)bits|=2;
       }
       return bits;
+    },
+    dialogueFastForward(){
+      if(!options().touchEnabled||!point||point.dialogueSince===null||point.dragged||point.paired||
+        now()-point.dialogueSince<dialogueHoldMs||scene()!==5)return false;
+      point.fastForwarded=true;
+      return true;
     },
     motion(){
       if(!options().touchEnabled||!game()){resetMotion();return;}

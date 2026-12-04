@@ -14,6 +14,7 @@ export function createNativeSolo({canvas,input,exit,fail,audioLevels}) {
     async start(config) {
       player = await playFull(canvas,undefined,{
         hosted:true,settings:nativeSettings(config),audioLevels,touchMotion:()=>packTouch(0,input.motion()),
+        dialogueFastForward:input.dialogueFastForward,
         onFocusLost() {virtual=0;physical.clear();},
         beforeFrame(host) {
           if(!host.focused())return;
