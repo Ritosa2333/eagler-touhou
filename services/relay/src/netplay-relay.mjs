@@ -541,6 +541,7 @@ function newRoom(id, chatScope = 'room-' + randomUUID()) {
             ),
           }
         : {}),
+      ...(id.startsWith('th128mp-')?{randomCirnoPalette:false,freezeMotivationMultiplier:1}:{}),
       challengeMode: false,
       challengeKeepBullets: false,
       prankMode: false,
@@ -1563,6 +1564,7 @@ function lobbySnapshot(room) {
     ...(pc98StockRoom(room.id)?{initialSpares:room.lobby.initialSpares,initialBombs:room.lobby.initialBombs}:{}),
     ...(room.id.startsWith('th19mp-')?{th19Rules:[...room.lobby.th19Rules]}:{}),
     ...(room.th15 ? { chapterThreshold: room.lobby.chapterThreshold } : {}),
+    ...(typeof room.lobby.randomCirnoPalette==='boolean'?{randomCirnoPalette:room.lobby.randomCirnoPalette,freezeMotivationMultiplier:room.lobby.freezeMotivationMultiplier}:{}),
     challengeMode: room.lobby.challengeMode,
     ...(room.multiplayer?.challengeKeepBullets ? {challengeKeepBullets: room.lobby.challengeKeepBullets} : {}),
     prankMode: room.lobby.prankMode,
@@ -2580,6 +2582,14 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       if(pc98StockRoom(room.id)&&(!validPc98InitialSpares(message.initialSpares??room.lobby.initialSpares)||!validPc98InitialBombs(message.initialBombs??room.lobby.initialBombs))){sendLobby(socket,{type:'error',error:'invalid initial stock'});return;}
       if (message.unrated !== undefined && (!room.id.startsWith('th09mp-') || typeof message.unrated !== 'boolean')) {sendLobby(socket,{type:'error',error:'invalid rating setting'});return;}
       const unrated = message.unrated ?? room.lobby.unrated;
+      if(message.randomCirnoPalette!==undefined&&(typeof room.lobby.randomCirnoPalette!=='boolean'||typeof message.randomCirnoPalette!=='boolean')){
+        sendLobby(socket,{type:'error',error:'invalid Cirno palette setting'});return;
+      }
+      if(message.freezeMotivationMultiplier!==undefined&&(room.lobby.freezeMotivationMultiplier===undefined||![2.5,2,1,0.75,0.5].includes(message.freezeMotivationMultiplier))){
+        sendLobby(socket,{type:'error',error:'invalid TH128 freeze motivation multiplier'});return;
+      }
+      const randomCirnoPalette=message.randomCirnoPalette??room.lobby.randomCirnoPalette;
+      const freezeMotivationMultiplier=message.freezeMotivationMultiplier??room.lobby.freezeMotivationMultiplier;
       const modesSupported = room.multiplayer?.gameplay === 'cooperative' && room.multiplayer.challengeMode !== false;
       const challengeMode =
         modesSupported &&
@@ -2606,6 +2616,8 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
         room.lobby.disableFocus !== disableFocus ||
         room.lobby.showHitboxes !== showHitboxes ||
         room.lobby.ballCount !== ballCount ||
+        room.lobby.randomCirnoPalette !== randomCirnoPalette ||
+        room.lobby.freezeMotivationMultiplier !== freezeMotivationMultiplier ||
         room.lobby.challengeMode !== challengeMode ||
         room.lobby.challengeKeepBullets !== challengeKeepBullets ||
         room.lobby.prankMode !== prankMode ||
@@ -2622,6 +2634,8 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
         if(room.id.startsWith('th02mp-'))room.lobby.disableFocus=disableFocus;
         if(room.id.startsWith('th01mp-'))room.lobby.ballCount=ballCount;
         if(pc98StockRoom(room.id)){room.lobby.initialSpares=initialSpares;room.lobby.initialBombs=initialBombs;}
+        if(randomCirnoPalette!==undefined)room.lobby.randomCirnoPalette=randomCirnoPalette;
+        if(freezeMotivationMultiplier!==undefined)room.lobby.freezeMotivationMultiplier=freezeMotivationMultiplier;
         room.lobby.challengeMode = challengeMode;
         room.lobby.challengeKeepBullets = challengeKeepBullets;
         room.lobby.prankMode = prankMode;

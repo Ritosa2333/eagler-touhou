@@ -56,6 +56,7 @@ test('range changes retain the list, abort the old request and ignore late compl
   const button = range => [...env.document.querySelectorAll('button')].find(node => node.textContent === owners.translate('ja', range));
   await act(() => button('uptime.range7d').click());
   assert.equal(element('.uptime-row'), row); assert.equal(element('.uptime-list').getAttribute('aria-busy'), 'true');
+  assert.ok(element('.uptime-message').textContent.includes(owners.translate('ja','uptime.history',{range:'24h'})), 'the old range stays visible on narrow screens while loading');
   await act(() => button('uptime.range90d').click());
   assert.equal(pending[1].options.signal.aborted, true);
   const current = summary('90d'); current.services[0].latencyMs = 90;

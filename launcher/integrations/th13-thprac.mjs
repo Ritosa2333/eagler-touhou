@@ -79,12 +79,12 @@ export const TH13_THPRAC = {
   },
   "functional": [
     "coarse-stage-warp",
-    "initial-resources"
-  ],
-  "deferred": [
+    "initial-resources",
     "exact-section-warp",
     "multi-phase-spell-start",
-    "section-dialogue",
+    "section-dialogue"
+  ],
+  "deferred": [
     "overdrive",
     "spirit-side"
   ]

@@ -164,10 +164,11 @@ try {
     asymmetric.send(seat, {candidate:observedCandidate(address)});
   }
   const delivered = coordinated.filter(signal => signal.candidate);
-  assert.equal(delivered.length, 3);
+  assert.equal(delivered.length, 5);
   assert.deepEqual(delivered[0].candidate, observedCandidate(addresses[0]));
   assert.deepEqual(delivered[1].candidate, observedCandidate(addresses[1]));
   assert.match(delivered[2].candidate.candidate, /^candidate:42next 1 UDP 1 198\.51\.100\.2 34001 typ srflx$/);
+  assert.deepEqual(delivered.slice(2).map(signal => Number(signal.candidate.candidate.split(' ')[5])), [34001,34002,34003]);
 } finally {
   asymmetric.close();
 }

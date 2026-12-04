@@ -657,7 +657,12 @@ try {
 		Object.assign(probes, old.probes);
 	}
 	const scenarios =
-		mode === "predict-delay"
+		mode === "prediction-refresh"
+			? [
+				{name:"predicted-reused-mapping",a:"nat3",b:"seq",predict:1},
+				{name:"predicted-delayed-mapping",a:"nat3",b:"seq",predict:1,auto:true,delayA:5500,lateWait:10000},
+			]
+			: mode === "predict-delay"
 			? [
 					{
 						name: "auto-nat3-predict-baseline",
@@ -736,7 +741,9 @@ try {
 		const order =
 			mode === "smoke" || mode === "late"
 				? [0, 1]
-				: mode === "predict-delay"
+				: mode === "prediction-refresh"
+					? [0,0,1,1]
+					: mode === "predict-delay"
 					? [0, 1, 1, 0]
 					: [0, 0, 1, 1, 1, 1, 0, 0];
 		for (const [attempt, first] of order.entries()) {

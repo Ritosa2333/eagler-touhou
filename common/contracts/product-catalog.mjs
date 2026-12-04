@@ -644,13 +644,23 @@ export const PRODUCT_GAMES = Object.freeze({
         features: Object.freeze({thprac: true, languages: true, focusHitbox: false}),
     }),
     th128: Object.freeze({
-        testOnly: true, buildOptIn: true, importOnly: true,
+        testOnly: true, importOnly: true,
         number: "12.8", title: "妖精大戦争", subtitle: "東方三月精", cardArtwork: "th128.jpg",
         storage: Object.freeze({saveRoot: "/savesth128", scoreFile: "scoreth128.dat", scoreReadOnly: true, configFiles: Object.freeze([])}),
         runtime: "./runtime/th128/th128.html", runtimeFileLayout: "directory", runtimeFileTree: true,
         runtimeAssets: Object.freeze(["th128.html", "manifest.json", "import-entry.mjs", "play.mjs", "play.css",
             "runtime/build.json", "runtime/launcher-session.mjs", "runtime/managed-dat-owner.mjs", "runtime/dat-ogg-provider.mjs"]),
-        requiredShared: Object.freeze([]), dataProvider: "retail-memory", runtimeResourceTransport: "resources",
+        multiplayerRuntime: "./runtime/th128/multiplayer/th128.html",
+        multiplayerRuntimeAssets: Object.freeze(["th128.html", "manifest.json", "runtime/program.json", "ports/th128-mp/runtime/managed-room.mjs",
+            "ports/th128/site/runtime/launcher-session.mjs", "ports/th128/site/runtime/managed-dat-owner.mjs"]),
+        multiplayer: Object.freeze({
+            titleKey: 'game.title.th128mp', gameplay: 'cooperative',
+            playerCounts: Object.freeze([2, 3]), difficulties: STANDARD_MULTIPLAYER_DIFFICULTIES,
+            loadouts: Object.freeze([Object.freeze({labelKey: 'multiplayer.loadout.cirno', glyph: '⑨', character: 0, shot: 0})]),
+            peerTransportGlobal: '__th128PeerTransport', relaySourceEnvelope: true, spectator: true, titleRoomEntry: false,
+            challengeMode: true, inputTiming: Object.freeze({rollbackLimit: 2, sendPredictionLimit: 2, manualDelayLimit: 8}),
+        }),
+        requiredShared: Object.freeze(["/msgothic.ttc", "/unifont.otf"]), dataProvider: "retail-memory", runtimeResourceTransport: "resources",
         package: Object.freeze({dataFileId: "game-data", dataTarget: "/th128.dat",
             musicSourceDirectories: Object.freeze({ogg: "music/ogg"}), musicMounts: Object.freeze({ogg: "/music"})}),
         musicCapabilities: Object.freeze({midi: false}),
@@ -661,6 +671,7 @@ export const PRODUCT_GAMES = Object.freeze({
         features: Object.freeze({thprac: true, languages: false, focusHitbox: false}),
     }),
     th13: Object.freeze({
+        practiceUI: 'browser',
         testOnly: true,
         buildOptIn: true,
         number: "13",
@@ -674,7 +685,7 @@ export const PRODUCT_GAMES = Object.freeze({
         }),
         runtime: "./runtime/th13/th13.html",
         musicCapabilities: Object.freeze({ midi: false }),
-        musicRuntime: Object.freeze({ localOggConfigureMode: "runtime-selection" }),
+        musicRuntime: Object.freeze({ localOggConfigureMode: "runtime-selection", requiresCompleteOgg: true }),
         touchFire: TOGGLE_TOUCH_FIRE,
         support: Object.freeze({
             highRefreshRate: false,
@@ -690,7 +701,7 @@ export const PRODUCT_GAMES = Object.freeze({
             "keyboard.mjs",
             "directory-keyboard.mjs",
             "runtime-assets.mjs",
-            "low-latency-canvas.mjs",
+            "context-attributes.mjs",
             "language-pack.mjs",
             "practice-catalog.mjs",
             "startup-branding.mjs",
@@ -718,8 +729,6 @@ export const PRODUCT_GAMES = Object.freeze({
         features: Object.freeze({ thprac: true, languages: true, focusHitbox: false }),
     }),
     th14: Object.freeze({
-        testOnly: true,
-        buildOptIn: true,
         number: "14",
         title: "東方輝針城",
         subtitle: "Double Dealing Character",
@@ -829,6 +838,9 @@ export const PRODUCT_GAMES = Object.freeze({
         number: "16",
         title: "東方天空璋",
         subtitle: "Hidden Star in Four Seasons",
+        scoreLoadouts: Object.freeze(['multiplayer.character.reimu', 'multiplayer.loadout.cirno',
+            'multiplayer.support.th11_aya', 'multiplayer.character.marisa'].map((labelKey, character) =>
+            Object.freeze({character, shot: 0, labelKey}))),
         storage: Object.freeze({
             saveRoot: "/savesth16",
             scoreFile: "scoreth16.dat",
@@ -982,12 +994,6 @@ const productGameEntries = Object.entries(PRODUCT_GAMES);
 const multiplayerProductGames = Object.freeze(Object.fromEntries(productGameEntries
     .filter((entry) => "multiplayerRuntime" in entry[1] && "multiplayer" in entry[1])
     .map(([gameId]) => [`${gameId}mp`, gameId])));
-// A routable identity for the local Host opt-in, not a default build product.
-const TH128_PREVIEW_ROOM = Object.freeze({titleKey: 'game.title.th128mp', gameplay: 'parallel',
-    playerCounts: Object.freeze([2]), difficulties: Object.freeze(['Normal']),
-    loadouts: Object.freeze([Object.freeze({labelKey: 'multiplayer.loadout.cirno', glyph: '⑨', character: 0, shot: 0})]),
-    peerTransportGlobal: 'Th128PeerTransport', relaySourceEnvelope: true, spectator: true, titleRoomEntry: false,
-    challengeMode: false, inputTiming: Object.freeze({rollbackLimit: 2, sendPredictionLimit: 2, manualDelayLimit: 8})});
 export const PRODUCT_IDS = Object.freeze([
     ...Object.keys(PRODUCT_GAMES),
     ...Object.keys(multiplayerProductGames),
@@ -1013,20 +1019,19 @@ export function productEnabledForBuild(productId, testBuild = false) {
     return !("testOnly" in game && game.testOnly) || testBuild === true;
 }
 export function isProductId(value) {
-    return value === 'th128mp' || PRODUCT_IDS.includes(value);
+    return PRODUCT_IDS.includes(value);
 }
 export function isMultiplayerProductId(productId) {
-    return productId === 'th128mp' || Object.hasOwn(multiplayerProductGames, productId);
+    return Object.hasOwn(multiplayerProductGames, productId);
 }
 export function gameIdForProduct(productId) {
-    return productId === 'th128mp' ? 'th128' : isMultiplayerProductId(productId) ? multiplayerProductGames[productId] ?? productId : productId;
+    return isMultiplayerProductId(productId) ? multiplayerProductGames[productId] ?? productId : productId;
 }
 export function multiplayerProductIdForGame(gameId) {
     const productId = `${gameId}mp`;
     return Object.hasOwn(multiplayerProductGames, productId) ? productId : null;
 }
 export function multiplayerConfigForProduct(productId) {
-    if (productId === 'th128mp') return TH128_PREVIEW_ROOM;
     const gameId = gameIdForProduct(productId);
     if (!isGameId(gameId))
         return null;

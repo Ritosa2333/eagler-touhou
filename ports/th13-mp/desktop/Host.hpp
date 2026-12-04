@@ -33,10 +33,9 @@ void th13_desktop_shutdown();
 
 bool th13_desktop_event(const SDL_Event& event);
 void th13_desktop_request_replay();
-void th13_browser_work_frame(double sequence, double begin, double end, int stage,
-                             int end_stage, int phase, unsigned source, unsigned simulated,
-                             unsigned rollback, unsigned restores, unsigned presentations,
-                             double presentation_at, int ok);
+void th13_browser_work_frame(double sequence, double begin, double end, int stage, int end_stage, int phase,
+                             unsigned source, unsigned simulated, unsigned rollback, unsigned restores,
+                             unsigned presentations, double presentation_at, int ok);
 
 enum class FrameSection { Events, Network, Present, Audio, Count };
 bool th13_desktop_timing();
@@ -44,12 +43,12 @@ void th13_desktop_record(FrameSection section, std::uint64_t work_ns);
 
 class FrameSectionTimer {
 public:
-    explicit FrameSectionTimer(FrameSection section) :
-        section_(section), enabled_(th13_desktop_timing()),
-        start_(enabled_ ? SDL_GetTicksNS() : 0) {}
+    explicit FrameSectionTimer(FrameSection section)
+        : section_(section), enabled_(th13_desktop_timing()), start_(enabled_ ? SDL_GetTicksNS() : 0) {}
     ~FrameSectionTimer() {
         if (enabled_) th13_desktop_record(section_, SDL_GetTicksNS() - start_);
     }
+
 private:
     FrameSection section_;
     bool enabled_;

@@ -26,4 +26,4 @@ inline std::FILE* open_runtime_file(const std::string& path, const char* mode) {
     return std::fopen(path.c_str(), mode);
 #endif
 }
-}  // namespace th13::sdl
+}

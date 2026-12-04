@@ -109,6 +109,10 @@
   .feedback-reply-context {justify-self:end;text-align:end;text-underline-offset:3px;overflow-wrap:anywhere}
   .feedback-reply-context:hover {color:var(--kit-foreground);text-decoration:underline}
   .feedback-reply-quote {margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
+  .feedback-reply-preview summary {cursor:pointer;overflow-wrap:anywhere}
+  .feedback-reply-preview summary::marker {color:var(--kit-muted-foreground)}
+  .feedback-reply-preview[open] summary {margin-block-end:8px;color:var(--kit-muted-foreground)}
+  .feedback-reply-preview summary:focus-visible {outline:2px solid var(--kit-ring);outline-offset:3px}
   .feedback-reminder-copy footer {flex-wrap:wrap}
   .feedback-reminder-copy footer button {gap:4px;padding-inline:6px}
   .feedback-reminder-copy footer button svg {width:14px;height:14px}

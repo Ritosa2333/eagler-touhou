@@ -1,3 +1,4 @@
+import {installedGamePlayable} from './metadata';
 import {gameIdForProduct} from '../../src/contracts/product-catalog.mts';
 import {createNetworkActivityTracker, type NetworkActivitySnapshot} from '../../src/launcher/network-activity.mts';
 import type {RuntimeDownloadProgress} from '../../src/contracts/runtime-generations.mts';
@@ -70,11 +71,11 @@ export function createRoomPreparation(options: RoomPreparationOptions) {
       const gameVersion = acquisition.getGameVersion(game);
       let installed = await acquisition.readCurrent(game, {gameVersion});
       if (!context.isCurrent()) return;
-      if (!installed.generation) {
+      if (!installedGamePlayable(installed.generation, acquisition.getMetadata().siteManifest)) {
         await options.requestInstallation(context);
         if (!context.isCurrent()) return;
         installed = await acquisition.readCurrent(game, {gameVersion});
-        if (!installed.generation) throw new DOMException(t('room.resourcesCancelled'), 'AbortError');
+        if (!installedGamePlayable(installed.generation, acquisition.getMetadata().siteManifest)) throw new DOMException(t('room.resourcesCancelled'), 'AbortError');
       }
       if (!context.isCurrent()) return;
       // Publication is a hint read; canonical committed generation stays authority.

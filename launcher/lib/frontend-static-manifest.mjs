@@ -187,3 +187,8 @@ export const HOST_SITE_ARTWORK_FILES = Object.freeze([
   'pwa/icon-maskable-512.png',
   'pwa/apple-touch-icon.png',
 ]);
+
+/** Host branding is assembled after the frontend's Vite graph is built. */
+export function isHostSiteArtworkLink(rel, path) {
+  return rel === 'apple-touch-icon' && path.startsWith('assets/') && HOST_SITE_ARTWORK_FILES.includes(path.slice('assets/'.length));
+}

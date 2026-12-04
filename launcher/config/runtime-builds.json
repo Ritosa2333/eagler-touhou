@@ -463,7 +463,8 @@
         "commonMarker": "contracts/product-catalog.mjs"
       },
       "variants": {
-        "normal": {"features": {"thcrap": false, "thprac": true}, "cache": {}}
+        "normal": {"features": {"thcrap": false, "thprac": true}, "cache": {}},
+        "multiplayer": {"workspaceRepository": "th128mp", "features": {"thcrap": false, "thprac": false}, "cache": {}}
       }
     },
     "th13": {

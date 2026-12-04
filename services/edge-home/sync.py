@@ -300,7 +300,7 @@ def upload_assets(cf, prefix, files):
     return completion
 
 
-def verify_resource_route(payload, path, asset, host='online-preview.ritosa.cyou'):
+def verify_resource_route(payload, path, asset, host):
     if (payload.get('schema') != 'eagler-touhou/resource-routes/1' or
             payload.get('path') != urllib.parse.urlsplit(path).path or
             payload.get('bytes') != asset['bytes'] or payload.get('sha256') != asset['sha256'] or
@@ -308,7 +308,7 @@ def verify_resource_route(payload, path, asset, host='online-preview.ritosa.cyou
         raise RuntimeError('Edge resource route mismatch: ' + path)
 
 
-def verify_public_contract(files, catalog, public_host='touhouonline.com', blocked=()):
+def verify_public_contract(files, catalog, public_host, blocked=()):
     from concurrent.futures import ThreadPoolExecutor
     site = json.loads(b''.join(asset_chunks(files['/site-manifest.json'])))
     manifest = json.loads(b''.join(asset_chunks(files['/runtime-manifest.json'])))
@@ -325,9 +325,17 @@ def verify_public_contract(files, catalog, public_host='touhouonline.com', block
             if language.get('pack'):
                 path = '/' + language['pack']['url']
                 checks.append((path, None, False))
+        if packs := game.get('th128LanguagePacks'):
+            paths = list(packs['normal'].values())
+            if packs.get('multiplayer'):
+                paths.append(packs['multiplayer'])
+            for path in paths:
+                checks.append(('/' + path, None, False))
+                directory = '/' + path.rsplit('/', 1)[0] + '/objects/'
+                checks.extend((part, None, False) for part in catalog if part.startswith(directory))
 
     samples = {next((path for path in sorted(blocked) if re.search(pattern, path)), None)
-               for pattern in (r'\.(?:dat|data|hdi|fdi|img)$', r'\.(?:ogg|wav|mid)$')} - {None}
+               for pattern in (r'\.(?:dat|data|hdi|fdi|img)$', r'\.(?:ogg|wav|mid)$', r'\.bin$')} - {None}
     checks.extend((path, None, False) for path in sorted(samples))
     for game_id, game in site['games'].items():
         if game.get('gameDataImportOnly') is not False:
@@ -418,7 +426,7 @@ def verify_edge(config, files, catalog=None):
         address = socket.gethostbyname(config['edgeProbeHost'])
         if address in config['originAddresses']:
             raise RuntimeError('Edge verification resolved to origin')
-        host = config.get('publicHost', 'touhouonline.com')
+        host = config['publicHost']
         for path, sha256 in expected.items():
             for attempt in range(6):
                 result = subprocess.run(['curl', '--noproxy', '*', '-fsS', '--connect-timeout', '10',
@@ -506,7 +514,16 @@ def prepare_import_only_files(files, source):
                 if kind.startswith('pc98-') or kind in ('music', 'ogg', 'midi', 'wav'):
                     ids.update(component.get('files', []))
                     ids.update(entry['file'] for entry in component.get('entries', []))
-            blocked.update('/' + descriptor['files'][id]['source'].lstrip('/') for id in ids if id in descriptor['files'])
+            descriptor_url = '/' + name.lstrip('/')
+            for file_id in ids:
+                entry = descriptor['files'].get(file_id)
+                if entry is None:
+                    continue
+                for resource in (entry, *entry.get('parts', [])):
+                    url = urllib.parse.urlsplit(urllib.parse.urljoin(descriptor_url, resource['source']))
+                    if url.scheme or url.netloc or url.query or url.fragment or not url.path.startswith('/'):
+                        raise ValueError('Invalid original resource path in Package descriptor')
+                    blocked.add(url.path)
         for key in ('vanillaFont', 'unicodeFont'):
             shared[key] = shared.get(key) or fonts.get(key)
             if not isinstance(shared[key], str) or not shared[key]:
@@ -566,6 +583,7 @@ def sync(config):
         print(json.dumps({'unchanged': True, 'repairedObjects': objects['uploadedObjects'],
                           'uploadedBytes': objects['uploadedBytes']}), flush=True)
         return
+    public_host = config['publicHost']
     probe_command(config)
     files = static_files(source, file_backed=True)
     blocked = prepare_import_only_files(files, source)
@@ -577,9 +595,11 @@ def sync(config):
         work = pathlib.Path(temporary)
         catalog_path = work / 'resource-catalog.json'
         subprocess.run(['node', str(tools / 'build-resource-catalog.mjs'), '--site=' + str(source),
+                        '--resource-origins=' + json.dumps(config.get('resourceOrigins', [])),
                         '--output=' + str(catalog_path)], check=True)
         catalog = json.loads(catalog_path.read_text())
         runtime_files, r2_catalog = runtime_static_files(config, source, catalog, work, file_backed=True)
+        r2_catalog = {path: entry for path, entry in r2_catalog.items() if path not in blocked}
         objects = sync_objects(config, source, r2_catalog, work)
         files.pop('/ui-review.html', None)
         files.update(runtime_files)
@@ -617,13 +637,13 @@ def sync(config):
         except TimeoutError:
             # The API can time out after activating the Worker. Check the
             # release marker before retrying a write with an unknown outcome.
-            with OPENER.open('https://' + config.get('publicHost', 'touhouonline.com') + '/edge-release.json?fingerprint=' + identity,
+            with OPENER.open('https://' + public_host + '/edge-release.json?fingerprint=' + identity,
                              timeout=20) as response:
                 if json.load(response).get('fingerprint') != identity:
                     raise RuntimeError('Cloudflare activation could not be confirmed')
         try:
             verification = verify_edge(config, files, catalog)
-            verification["publicContractChecks"] = verify_public_contract(files, catalog, config.get('publicHost', 'touhouonline.com'), blocked)
+            verification["publicContractChecks"] = verify_public_contract(files, catalog, public_host, blocked)
         except Exception:
             cf.call(prefix + '/deployments', 'POST', {'strategy': 'percentage', 'versions': before})
             raise

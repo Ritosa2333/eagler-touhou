@@ -41,7 +41,9 @@ function hasDifficulty(game: GameId, difficulty: SaveProgress['difficulty']) {
   return true;
 }
 
-function gameLoadouts(game: GameId) {
+function gameLoadouts(game: GameId): readonly {character:number; shot:number; labelKey:string; selection?:readonly {labelKey:string}[]}[] {
+  const definition = PRODUCT_GAMES[game];
+  if ('scoreLoadouts' in definition) return definition.scoreLoadouts;
   const product = multiplayerProductIdForGame(game);
   return product ? multiplayerConfigForProduct(product)?.loadouts ?? [] : [];
 }

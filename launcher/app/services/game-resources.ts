@@ -69,7 +69,7 @@ export async function ensureRequiredSharedResources(generation: InstalledPackage
   let missing = required.filter(path => !targets.has(path));
   if (!missing.length) return generation;
   if(acquisition.reuseSharedFonts) {
-    generation=await acquisition.reuseSharedFonts(generation,missing,signal);
+    generation=await acquisition.reuseSharedFonts(generation,missing,signal,generation.game==='th128');
     missing=missing.filter(path=>!generation!.descriptor.base.files.some(id=>generation!.descriptor.files[id].target===path && generation!.files[id]?.objectId));
     if(!missing.length)return generation;
   }

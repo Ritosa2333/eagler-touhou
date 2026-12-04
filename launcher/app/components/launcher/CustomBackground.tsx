@@ -121,7 +121,7 @@ export function BackgroundSettings({open,onOpenChange,dark,onThemeChange,surface
   const mode = values.mode === 'image' && !hasImage ? 'plain' : values.mode;
   const renderOpacity = (key: BackgroundSurface | 'shade') => <label key={key}>
     {labels[key]}<output>{values[key]}%</output>
-    <input name={key} type="range" min="0" max="100" value={values[key]} onChange={e=>setValue(key,Number(e.currentTarget.value))}/>
+    <input name={key} aria-label={labels[key]} type="range" min="0" max="100" value={values[key]} onChange={e=>setValue(key,Number(e.currentTarget.value))}/>
   </label>;
   return <Dialog open={open} onOpenChange={onOpenChange}>
     <DialogContent ref={dialog} className="custom-background-dialog" overlayClassName="custom-background-overlay" aria-describedby={undefined} style={{translate:`${offset.x}px ${offset.y}px`}}>

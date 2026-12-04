@@ -1,10 +1,10 @@
-#include <eagler/io/OutputPath.hpp>
+#include "game/GameKeyboard.hpp"
 #include "sdl/ApplicationState.hpp"
 #include "sdl/RuntimePaths.hpp"
-#include "game/GameKeyboard.hpp"
-#include <eagler/input/SdlJoystick.hpp>
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
+#include <eagler/input/SdlJoystick.hpp>
+#include <eagler/io/OutputPath.hpp>
 
 #include <algorithm>
 #include <array>
@@ -35,25 +35,36 @@ struct Options {
 };
 
 bool parse_options(int argc, char** argv, Options& options) {
-    if (const char* base = SDL_GetBasePath()) runtime_paths.assets = std::string(base) + "assets";
-    else runtime_paths.assets = "assets";
+    if (const char* base = SDL_GetBasePath())
+        runtime_paths.assets = std::string(base) + "assets";
+    else
+        runtime_paths.assets = "assets";
     std::unique_ptr<char, decltype(&SDL_free)> saves(SDL_GetPrefPath("EaglerTouhou", "th13"), SDL_free);
     if (saves) runtime_paths.saves = saves.get();
     for (int i = 1; i < argc; ++i) {
         const std::string_view arg = argv[i];
-        if (arg == "--uncapped") { options.uncapped = true; continue; }
+        if (arg == "--uncapped") {
+            options.uncapped = true;
+            continue;
+        }
         if (i + 1 >= argc || !*argv[i + 1]) return false;
         const std::string value = argv[++i];
-        if (arg == "--data-dir") runtime_paths.assets = value;
-        else if (arg == "--save-dir") runtime_paths.saves = value;
-        else if (arg == "--font") runtime_paths.font = value;
-        else if (arg == "--replay") options.replay = value;
-        else if (arg == "--frame-times") options.frame_times = value;
-        else return false;
+        if (arg == "--data-dir")
+            runtime_paths.assets = value;
+        else if (arg == "--save-dir")
+            runtime_paths.saves = value;
+        else if (arg == "--font")
+            runtime_paths.font = value;
+        else if (arg == "--replay")
+            options.replay = value;
+        else if (arg == "--frame-times")
+            options.frame_times = value;
+        else
+            return false;
     }
-    if(eagler::io::OutputAliasesInput(std::filesystem::u8path(options.frame_times),
-                                    {std::filesystem::u8path(options.replay)})){
-        std::fputs("Frame-time output refers to an input file\n",stderr);
+    if (eagler::io::OutputAliasesInput(std::filesystem::u8path(options.frame_times),
+                                       {std::filesystem::u8path(options.replay)})) {
+        std::fputs("Frame-time output refers to an input file\n", stderr);
         return false;
     }
     if (runtime_paths.font.empty()) {
@@ -86,8 +97,7 @@ struct DialogResult {
 };
 
 void SDLCALL on_replay_selected(void* data, const char* const* files, int) {
-    const std::unique_ptr<std::shared_ptr<DialogResult>> result(
-        static_cast<std::shared_ptr<DialogResult>*>(data));
+    const std::unique_ptr<std::shared_ptr<DialogResult>> result(static_cast<std::shared_ptr<DialogResult>*>(data));
     const std::lock_guard<std::mutex> lock((*result)->mutex);
     (*result)->failed = !files;
     if (files && *files) (*result)->path = *files;
@@ -117,8 +127,17 @@ i32 replay_stage_number(const ApplicationState& app) {
 }
 
 struct ReplayRun {
-    struct Sample { u64 work; i32 stage; u32 cursor; i32 score; bool active; };
-    struct Stage { u32 expected, consumed, settlement_tail; i32 number; };
+    struct Sample {
+        u64 work;
+        i32 stage;
+        u32 cursor;
+        i32 score;
+        bool active;
+    };
+    struct Stage {
+        u32 expected, consumed, settlement_tail;
+        i32 number;
+    };
     std::vector<Sample> samples;
     std::vector<Stage> route;
     std::size_t current = 0;
@@ -136,7 +155,8 @@ struct ReplayRun {
         std::size_t frames = 0;
         for (const auto& stage : file->stages) {
             u32 count = 0;
-            while (count < stage.frame_count && !stage.frame(count).eof()) ++count;
+            while (count < stage.frame_count && !stage.frame(count).eof())
+                ++count;
             if (!count) return false;
             route.push_back({count, 0, 0, stage.number});
             frames += count;
@@ -146,8 +166,8 @@ struct ReplayRun {
         return app.start_replay(slot, 0);
     }
 
-    bool update(const ApplicationState& app, const Options& options, u64 work,
-                i32 previous_stage, u32 previous_cursor, bool battle) {
+    bool update(const ApplicationState& app, const Options& options, u64 work, i32 previous_stage, u32 previous_cursor,
+                bool battle) {
         const i32 stage = replay_stage_number(app);
         const u32 cursor = app.replay_consumed;
         if (!options.frame_times.empty())
@@ -164,11 +184,8 @@ struct ReplayRun {
         part.consumed = cursor;
         last_score = app.selection_score.score;
         const bool last_stage = current + 1 == route.size();
-        // Retail 42cd40 puts replay playback directly into the PracticeEnd
-        // overlay. An ordinary recording lasts through the stage-six clear.
         if (last_stage && story && part.number == 6 && app.pause && app.pause->active() &&
-            app.pause->state.screen == PauseScreen::PracticeEnd &&
-            (app.progress.scene_flags & 0x4000u) &&
+            app.pause->state.screen == PauseScreen::PracticeEnd && (app.progress.scene_flags & 0x4000u) &&
             part.expected - cursor == PostGameFlow::stage6_clear_ticks)
             part.settlement_tail = PostGameFlow::stage6_clear_ticks;
         completed = last_stage && part.consumed + part.settlement_tail == part.expected;
@@ -180,20 +197,20 @@ struct ReplayRun {
         for (const auto& stage : route) {
             std::cerr << "replay stage=" << stage.number << " consumed=" << stage.consumed
                       << " expected=" << stage.expected;
-            if (stage.settlement_tail)
-                std::cerr << " recorded_settlement_tail=" << stage.settlement_tail;
+            if (stage.settlement_tail) std::cerr << " recorded_settlement_tail=" << stage.settlement_tail;
             std::cerr << '\n';
             match = match && stage.consumed + stage.settlement_tail == stage.expected;
         }
         std::cerr << (match ? "replay complete" : "replay stopped") << " score=" << last_score * 10LL
                   << " recorded_score=" << recorded_score * 10LL << '\n';
         if (!options.frame_times.empty()) {
-            if(eagler::io::OutputAliasesInput(fs::u8path(options.frame_times),{fs::u8path(options.replay)}))return false;
+            if (eagler::io::OutputAliasesInput(fs::u8path(options.frame_times), {fs::u8path(options.replay)}))
+                return false;
             std::ofstream report(fs::u8path(options.frame_times));
             report << "stage,replay_frame,score_stored,work_ns,active_gameplay\n";
             for (const auto& row : samples)
-                report << row.stage << ',' << row.cursor << ',' << row.score << ','
-                       << row.work << ',' << row.active << '\n';
+                report << row.stage << ',' << row.cursor << ',' << row.score << ',' << row.work << ',' << row.active
+                       << '\n';
             report.close();
             match = match && bool(report);
         }
@@ -228,13 +245,14 @@ int run(const Options& options) {
         if (dialog) return false;
         static constexpr SDL_DialogFileFilter filter{"Replay", "rpy"};
         dialog = std::make_shared<DialogResult>();
-        SDL_ShowOpenFileDialog(on_replay_selected, new std::shared_ptr<DialogResult>(dialog),
-                               SDL_GL_GetCurrentWindow(), &filter, 1, nullptr, false);
+        SDL_ShowOpenFileDialog(on_replay_selected, new std::shared_ptr<DialogResult>(dialog), SDL_GL_GetCurrentWindow(),
+                               &filter, 1, nullptr, false);
         return true;
     };
     Joystick joystick(nullptr, SDL_CloseJoystick);
     if (!benchmark && SDL_InitSubSystem(SDL_INIT_JOYSTICK)) joystick.reset(open_joystick());
-    for (auto& key : keyboard_map) key.native = SDL_GetScancodeFromName(key.sdl);
+    for (auto& key : keyboard_map)
+        key.native = SDL_GetScancodeFromName(key.sdl);
     GameInput input;
     u64 next = SDL_GetTicksNS();
     constexpr u64 interval = 1000000000 / 60;
@@ -274,8 +292,10 @@ int run(const Options& options) {
             std::unique_lock<std::mutex> lock(result->mutex);
             if (result->done) {
                 lock.unlock();
-                if (result->failed) app.replay_import_error_ = "Unable to open the replay file selector";
-                else if (!result->path.empty()) import_native_replay(app, result->path);
+                if (result->failed)
+                    app.replay_import_error_ = "Unable to open the replay file selector";
+                else if (!result->path.empty())
+                    import_native_replay(app, result->path);
                 dialog.reset();
             }
         }
@@ -289,31 +309,31 @@ int run(const Options& options) {
                 if (key.scan == 28 || key.scan == 156) keys[13] = true;
             }
         }
-        const u32 pad = benchmark || lost_focus ? 0 :
-            eagler::input::SampleJoystick(joystick.get(), app.pad_bindings(), app.raw_pad_buttons);
+        const u32 pad = benchmark || lost_focus
+                            ? 0
+                            : eagler::input::SampleJoystick(joystick.get(), app.pad_bindings(), app.raw_pad_buttons);
         input.update(keyboard_keys(keys) | pad);
         const i32 stage = replay_stage_number(app);
         const u32 cursor = app.replay_consumed;
-        const bool battle = benchmark && app.run && !app.loading_waiting() &&
-                            !app.stage_transition_active && !(app.pause && app.pause->active()) &&
-                            !app.run->dialog_active();
+        const bool battle = benchmark && app.run && !app.loading_waiting() && !app.stage_transition_active &&
+                            !(app.pause && app.pause->active()) && !app.run->dialog_active();
         if (!app.step(input, 60, lost_focus)) {
             if (app.exiting && !benchmark) break;
             return fail(app.failure.empty() ? "Game update failed" : app.failure);
         }
-        if(const char* error=app.graphics.backend.error();*error)return fail(error);
+        if (const char* error = app.graphics.backend.error(); *error) return fail(error);
         app.audio_device.pump();
         if (!app.audio_device.error.empty()) return fail(app.audio_device.error);
         if (benchmark && !replay.update(app, options, SDL_GetTicksNS() - began, stage, cursor, battle)) {
             replay.finish(options);
-            return fail("Replay stopped advancing at stage " + std::to_string(app.progress.stage) +
-                        " input " + std::to_string(app.replay_consumed));
+            return fail("Replay stopped advancing at stage " + std::to_string(app.progress.stage) + " input " +
+                        std::to_string(app.replay_consumed));
         }
         if (benchmark && replay.completed) return replay.finish(options) ? 0 : 1;
     }
     return app.failure.empty() ? 0 : fail(app.failure);
 }
-}  // namespace
+}
 
 int main(int argc, char** argv) {
     Options options;
@@ -323,6 +343,9 @@ int main(int argc, char** argv) {
     std::error_code ec;
     fs::create_directories(fs::u8path(runtime_paths.save("replay")), ec);
     if (ec) return fail("Cannot open the replay save folder: " + ec.message());
-    try { return run(options); }
-    catch (const std::exception& error) { return fail(error.what()); }
+    try {
+        return run(options);
+    } catch (const std::exception& error) {
+        return fail(error.what());
+    }
 }

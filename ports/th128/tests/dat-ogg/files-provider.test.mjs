@@ -19,6 +19,25 @@ test('file payloads actually supply THA1 raw assets, derived assets and original
   assert.equal(progress.at(-1).completed,12);assert.equal(progress.at(-1).total,12);
  }finally{provider.dispose();}
 });
+test('the runtime serves verified fonts from both launcher and shared package paths',async()=>{
+ const f=fixture(),fonts=[
+  {source:'msgothic.ttc',target:'/msgothic.ttc',bytes:Uint8Array.of(116,116,99,102)},
+  {source:'shared/unifont.otf',target:'/unifont.otf',bytes:Uint8Array.of(79,84,84,79)},
+ ];
+ for(const {source,target,bytes} of fonts){
+  const id=`font-${source.split('/').at(-1)}`;
+  f.descriptor.files[id]={source,target,bytes:bytes.length,sha256:sha(bytes)};
+  f.descriptor.base.files.push(id);f.files.set(id,bytes);
+ }
+ refreshDescriptor(f);
+ const provider=await factory()(f.descriptorBytes,f.files,{origin});
+ try{
+  for(const {target,bytes} of fonts){
+   assert.ok(provider.targets.includes(target));
+   assert.deepEqual(await body(provider,target),bytes);
+  }
+ }finally{provider.dispose();}
+});
 test('all caller buffers and map ownership detach before asynchronous verification',async()=>{
  const create=factory(),f=fixture(),pending=create(f.descriptorBytes,f.files,{origin});
  f.descriptorBytes.fill(0);for(const bytes of f.files.values())bytes.fill(0);f.files.clear();

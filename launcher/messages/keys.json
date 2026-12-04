@@ -5107,6 +5107,10 @@
     "id": "networkCheck_checking",
     "params": []
   },
+  "networkCheck.udpAvailable": {"id": "networkCheck_udpAvailable", "params": []},
+  "networkCheck.directLimited": {"id": "networkCheck_directLimited", "params": []},
+  "networkCheck.undetermined": {"id": "networkCheck_undetermined", "params": []},
+  "networkCheck.directHelp": {"id": "networkCheck_directHelp", "params": []},
   "networkCheck.wsLatency": {
     "id": "networkCheck_wsLatency",
     "params": [

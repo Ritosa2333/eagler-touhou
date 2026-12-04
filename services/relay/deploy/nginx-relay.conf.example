@@ -6,3 +6,11 @@ location /netplay-relay/ {
     proxy_set_header Connection "upgrade";
     proxy_set_header X-Real-IP $remote_addr;
 }
+
+# When this host is the Worker's public status upstream, expose the status API
+# here too. Set proxy_pass to the telemetry authority if it runs on another host.
+location = /uptime/summary {
+    access_log off;
+    proxy_pass http://127.0.0.1:18153;
+    proxy_read_timeout 10s;
+}
