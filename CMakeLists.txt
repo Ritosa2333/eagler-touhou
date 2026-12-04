@@ -35,18 +35,16 @@ if(EAGLER_BUILD_SDL_HOST)
 endif()
 
 if(BUILD_TESTING)
-    foreach(spec
-        "th13-replay-recorder;tests/replay/replay_recorder_test.cpp"
-        "th13-replay-session;tests/replay/replay_session_test.cpp"
-        "th13-replay-entity-state;tests/replay/replay_entity_state_test.cpp"
-        "th13-frame-scheduler;tests/ui/frame_scheduler_test.cpp"
-        "th13-frame-rate-meter;tests/ui/frame_rate_meter_test.cpp"
-    )
-        list(GET spec 0 target)
-        list(GET spec 1 source)
-        add_executable(${target} ${source})
-        target_link_libraries(${target} PRIVATE th13_runtime)
-        eagler_configure_native_compiler(${target})
-        add_test(NAME ${target} COMMAND ${target})
-    endforeach()
+    function(th13_add_core_test name source)
+        add_executable(${name} ${source})
+        target_link_libraries(${name} PRIVATE th13_runtime)
+        eagler_configure_native_compiler(${name})
+        add_test(NAME ${name} COMMAND ${name})
+    endfunction()
+    th13_add_core_test(th13-replay-recorder tests/replay/replay_recorder_test.cpp)
+    th13_add_core_test(th13-replay-session tests/replay/replay_session_test.cpp)
+    th13_add_core_test(th13-replay-entity-state tests/replay/replay_entity_state_test.cpp)
+    th13_add_core_test(th13-input tests/ui/input_test.cpp)
+    th13_add_core_test(th13-frame-scheduler tests/ui/frame_scheduler_test.cpp)
+    th13_add_core_test(th13-frame-rate-meter tests/ui/frame_rate_meter_test.cpp)
 endif()
