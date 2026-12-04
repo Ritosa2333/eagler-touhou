@@ -3,6 +3,7 @@
 #include "Types.hpp"
 
 #include <map>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -11,6 +12,9 @@ namespace th16 {
 class Localization {
 public:
     enum Table { Spells, Themes, MusicComments, MusicWarning, TableCount };
+
+    // 语言包根目录（thcrap/th16/）：浏览器为 MEMFS 根下；原生宿主在 load() 前指向数据目录
+    std::string root = "/thcrap/th16/";
 
     void load();
     bool read(const char* name, std::vector<u8>& bytes) const;
