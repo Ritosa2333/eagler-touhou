@@ -262,7 +262,7 @@ jobs:
       cancel-in-progress: true
     env:
       EMSDK_VERSION: ${{ matrix.game == 'th128' && '4.0.22' || '6.0.9' }}
-      EAGLER_BUILD_JOBS: auto
+      EAGLER_BUILD_JOBS: ${{ matrix.game == 'th14' && '2' || 'auto' }}
       CCACHE_BASEDIR: ${{ github.workspace }}
       CCACHE_MAXSIZE: 256M
       EM_COMPILER_WRAPPER: ccache
@@ -320,6 +320,7 @@ jobs:
           key: compiler-${{ runner.os }}-${{ matrix.game }}-${{ env.EMSDK_VERSION }}-${{ steps.inputs.outputs.key }}
           restore-keys: compiler-${{ runner.os }}-${{ matrix.game }}-${{ env.EMSDK_VERSION }}-
       - name: Install the Runtime toolchain
+        id: toolchain
         if: steps.runtime-cache.outputs.cache-hit != 'true'
         env:
           GAME: ${{ matrix.game }}
@@ -345,10 +346,17 @@ jobs:
           git clone --branch "$EMSDK_VERSION" --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
           "$RUNNER_TEMP/emsdk/emsdk" install "$EMSDK_VERSION"
           "$RUNNER_TEMP/emsdk/emsdk" activate "$EMSDK_VERSION"
+          echo 'installed=true' >> "$GITHUB_OUTPUT"
           if [[ $GAME == th06 || $GAME == th07 ]]; then
             git submodule update --init --depth 1 -- "ports/$GAME/vendored/SDL" "ports/$GAME/vendored/SDL_image" "ports/$GAME/vendored/SDL_ttf"
             git -C "ports/$GAME/vendored/SDL_ttf" submodule update --init --depth 1 -- external/freetype external/plutovg external/plutosvg
           fi
+      - uses: actions/cache@v4
+        if: steps.toolchain.outputs.installed == 'true' && (inputs.benchmark == '' || inputs.benchmark == 'none' || inputs.benchmark_compiler_cache)
+        with:
+          path: ${{ runner.temp }}/emsdk/upstream/emscripten/cache
+          key: emscripten-ports-${{ runner.os }}-${{ matrix.game }}-${{ env.EMSDK_VERSION }}-${{ steps.inputs.outputs.key }}
+          restore-keys: emscripten-ports-${{ runner.os }}-${{ matrix.game }}-${{ env.EMSDK_VERSION }}-
       - name: Build and verify the selected game Runtime
         if: steps.runtime-cache.outputs.cache-hit != 'true'
         env:
