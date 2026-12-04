@@ -279,7 +279,11 @@ bool service_frame_audio(){
     return runtime&&runtime->audio_tick(u32(elapsed*1000));
 }
 #endif
-bool frame(double now,void* epoch){if(!running||uintptr_t(epoch)!=loop_epoch)return false;const double delta=last<0?0:std::max(0.,(now-last)/1000.);last=now;frame_begin=monotonic_ms();
+bool frame(double now,void* epoch
+#ifndef __EMSCRIPTEN__
+           ,desktop::TickTiming* timing=nullptr,touhou::sdl::Renderer* renderer=nullptr
+#endif
+){if(!running||uintptr_t(epoch)!=loop_epoch)return false;const double delta=last<0?0:std::max(0.,(now-last)/1000.);last=now;frame_begin=monotonic_ms();
     if(suspended||!th08_frame_ready()){sdl_audio_pause(true);reset_cadence();display_cadence.reset();presentation_gate.reset();return true;}sdl_audio_pause(false);int result=0;
 #ifdef TH_MULTIPLAYER_FIXTURES
     multiplayer::motion_probe::BeginDisplay();
@@ -288,8 +292,13 @@ bool frame(double now,void* epoch){if(!running||uintptr_t(epoch)!=loop_epoch)ret
     // Receive and acknowledge input at display cadence even while the logical
     // clock is braking. This only pumps the channel; Step still owns capture,
     // correction and every authoritative update/draw pair.
-    if(runtime&&runtime->app.session.netplay.Configured()&&!runtime->app.session.netplay.ReadOnly()&&
-       runtime->app.session.netplay.Mode()==Netplay::AdonisMode::Rollback&&!runtime->pump_network(true))result=2;
+    {
+#ifndef __EMSCRIPTEN__
+        const desktop::PhaseTimer phase(timing?&timing->logic:nullptr,renderer?&renderer->present_ns:nullptr);
+#endif
+        if(runtime&&runtime->app.session.netplay.Configured()&&!runtime->app.session.netplay.ReadOnly()&&
+           runtime->app.session.netplay.Mode()==Netplay::AdonisMode::Rollback&&!runtime->pump_network(true))result=2;
+    }
 #endif
     const bool limit60=th08_limit_presentation_to_60()!=0;
     const double period=ThpracUi::simulation_interval(*runtime);
@@ -344,7 +353,12 @@ bool frame(double now,void* epoch){if(!running||uintptr_t(epoch)!=loop_epoch)ret
         // producer. Physical input still belongs to poll/CaptureLocal once.
         if(completed&&!th08_frame_ready())break;
         const auto corrections_before=runtime&&runtime->network_driver()?runtime->network_driver()->Corrections():0;
-        result=tick();
+        {
+#ifndef __EMSCRIPTEN__
+            const desktop::PhaseTimer phase(timing?&timing->logic:nullptr,renderer?&renderer->present_ns:nullptr);
+#endif
+            result=tick();
+        }
 #if defined(TH_PRESENTATION_AUDIT)
         audit_phase(0,update_started);
 #endif
@@ -354,7 +368,13 @@ bool frame(double now,void* epoch){if(!running||uintptr_t(epoch)!=loop_epoch)ret
             presentation_gate.reset();completed_after_correction=false;
         }
 #else
-        elapsed+=touhou::sdl::FrameCadence::interval;result=tick();
+        elapsed+=touhou::sdl::FrameCadence::interval;
+        {
+#ifndef __EMSCRIPTEN__
+            const desktop::PhaseTimer phase(timing?&timing->logic:nullptr,renderer?&renderer->present_ns:nullptr);
+#endif
+            result=tick();
+        }
 #if defined(TH_PRESENTATION_AUDIT)
         audit_phase(0,update_started);
 #endif
@@ -389,8 +409,13 @@ bool frame(double now,void* epoch){if(!running||uintptr_t(epoch)!=loop_epoch)ret
 #if defined(TH_PRESENTATION_AUDIT)
             const double semantic_started=monotonic_ms();
 #endif
-            if(!runtime->app.draw(1.0f,false,false))result=(runtime->status(2)||runtime->status(4))?2:1;
-            else if(runtime->status(2)||runtime->status(4))result=2;
+            {
+#ifndef __EMSCRIPTEN__
+                const desktop::PhaseTimer phase(timing?&timing->draw:nullptr,renderer?&renderer->present_ns:nullptr);
+#endif
+                if(!runtime->app.draw(1.0f,false,false))result=(runtime->status(2)||runtime->status(4))?2:1;
+                else if(runtime->status(2)||runtime->status(4))result=2;
+            }
 #if defined(TH_PRESENTATION_AUDIT)
             audit_phase(1,semantic_started);
 #endif
@@ -398,7 +423,12 @@ bool frame(double now,void* epoch){if(!running||uintptr_t(epoch)!=loop_epoch)ret
             if(hidden)sdl_defer(0);else presented=true;
             if(!result){
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
-                if(!runtime->finish_network_frame())result=2;
+                {
+#ifndef __EMSCRIPTEN__
+                    const desktop::PhaseTimer phase(timing?&timing->logic:nullptr,renderer?&renderer->present_ns:nullptr);
+#endif
+                    if(!runtime->finish_network_frame())result=2;
+                }
 #endif
                 ++frames;
                 ++completed;
@@ -407,7 +437,12 @@ bool frame(double now,void* epoch){if(!running||uintptr_t(epoch)!=loop_epoch)ret
 #if defined(TH_PRESENTATION_AUDIT)
                 const double audio_started=monotonic_ms();
 #endif
-                if(!runtime->audio_tick(u32(elapsed*1000)))result=2;
+                {
+#ifndef __EMSCRIPTEN__
+                    const desktop::PhaseTimer phase(timing?&timing->audio:nullptr,renderer?&renderer->present_ns:nullptr);
+#endif
+                    if(!runtime->audio_tick(u32(elapsed*1000)))result=2;
+                }
 #if defined(TH_PRESENTATION_AUDIT)
                 audit_phase(3,audio_started);
 #endif
@@ -441,10 +476,20 @@ bool frame(double now,void* epoch){if(!running||uintptr_t(epoch)!=loop_epoch)ret
     // The display Pump may have deferred a normal input tail in expectation
     // of capture. No callback (including no-tick and failed callbacks) carries
     // that obligation across an event-loop turn.
-    if(runtime&&!runtime->flush_network_inputs())result=2;
+    {
+#ifndef __EMSCRIPTEN__
+        const desktop::PhaseTimer phase(timing?&timing->logic:nullptr,renderer?&renderer->present_ns:nullptr);
+#endif
+        if(runtime&&!runtime->flush_network_inputs())result=2;
+    }
     // Real-time sequencing is independent of admission and correction count.
     // The confirmed command outbox still owns which track/notes are started.
-    if(tick_due&&!result&&!service_frame_audio())result=2;
+    if(tick_due&&!result){
+#ifndef __EMSCRIPTEN__
+        const desktop::PhaseTimer phase(timing?&timing->audio:nullptr,renderer?&renderer->present_ns:nullptr);
+#endif
+        if(!service_frame_audio())result=2;
+    }
     const bool correction_pending=runtime&&runtime->app.session.netplay.Correcting();
     bool committed_endpoint=false;
     if(correction_pending)presentation_gate.reset();
@@ -466,6 +511,9 @@ bool frame(double now,void* epoch){if(!running||uintptr_t(epoch)!=loop_epoch)ret
                  runtime->network_driver()->CorrectedPresentationPending()){
             // Recovery also ends in a full semantic Draw (or a full boundary
             // redraw). A partial correction never reaches this branch.
+#ifndef __EMSCRIPTEN__
+            const desktop::PhaseTimer phase(timing?&timing->draw:nullptr,renderer?&renderer->present_ns:nullptr);
+#endif
             if(!runtime->network_driver()->PresentCorrection())result=2;
             else presented=committed_endpoint=true;
         }
@@ -492,7 +540,12 @@ bool frame(double now,void* epoch){if(!running||uintptr_t(epoch)!=loop_epoch)ret
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
         if(catchup&&interpolate)presentation_alpha=eagler::presentation::ExtrapolationWeight(network_schedule.presentation_alpha());
 #endif
-        presented=runtime->app.draw(presentation_alpha,interpolate,true,!frozen);
+        {
+#ifndef __EMSCRIPTEN__
+            const desktop::PhaseTimer phase(timing?&timing->draw:nullptr,renderer?&renderer->present_ns:nullptr);
+#endif
+            presented=runtime->app.draw(presentation_alpha,interpolate,true,!frozen);
+        }
 #if defined(TH_PRESENTATION_AUDIT)
         audit_phase(2,presentation_started);
 #endif
@@ -511,7 +564,13 @@ bool frame(double now,void* epoch){if(!running||uintptr_t(epoch)!=loop_epoch)ret
         audit_timing_next=(audit_timing_next+1)%audit_timing_capacity;audit_timing_count=std::min(audit_timing_count+1,audit_timing_capacity);
     }
 #endif
-    sdl_audio_pump();th08_frame_finished(result,monotonic_ms()-frame_begin);return running;
+    {
+#ifndef __EMSCRIPTEN__
+        const desktop::PhaseTimer phase(timing?&timing->audio:nullptr,renderer?&renderer->present_ns:nullptr);
+#endif
+        sdl_audio_pump();
+    }
+    th08_frame_finished(result,monotonic_ms()-frame_begin);return running;
 }
 }
 u32 sdl_game_time(){return u32(elapsed*1000);}
@@ -577,11 +636,13 @@ EX("sdl_loop_start") void sdl_loop_start(){if(running||!runtime)return;running=t
 }
 #ifndef __EMSCRIPTEN__
 bool sdl_desktop_frame(bool profile){
-    const auto* renderer=profile?touhou::sdl::current():nullptr;
+    auto* renderer=profile?touhou::sdl::current():nullptr;
+    const desktop::PresentationMeasurement measurement(desktop::tick_timing,
+        renderer?&renderer->measure_present:nullptr,renderer?&renderer->present_ns:nullptr);
     const auto presents=renderer?renderer->stats.presentations:0;
     const auto ticks=frames;
-    const bool active=frame(monotonic_ms(),reinterpret_cast<void*>(uintptr_t(loop_epoch)));
-    desktop::tick_timing={};
+    const bool active=frame(monotonic_ms(),reinterpret_cast<void*>(uintptr_t(loop_epoch)),
+        profile?&desktop::tick_timing:nullptr,renderer);
     desktop::tick_timing.submitted=ticks!=frames||(renderer&&presents!=renderer->stats.presentations);
     return active;
 }
@@ -638,22 +699,57 @@ EX("audit_state") const u32* audit_state(){
     return out;
 }
 #endif
-EX("sdl_loop_tick") i32 sdl_loop_tick(BrowserRuntime* r,double seconds,u32){
-    if(running||r!=runtime.get())return -1;elapsed+=seconds;int result=tick();if(result||!runtime)return result;
-#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
-    if(!runtime->logical_frame_advanced())return service_frame_audio()?0:2;
+EX("sdl_loop_tick") i32 sdl_loop_tick(BrowserRuntime* r,double seconds,u32 profile){
+    if(running||r!=runtime.get())return -1;
+#ifndef __EMSCRIPTEN__
+    auto* renderer=profile?touhou::sdl::current():nullptr;
+    const desktop::PresentationMeasurement measurement(desktop::tick_timing,
+        renderer?&renderer->measure_present:nullptr,renderer?&renderer->present_ns:nullptr);
+#else
+    (void)profile;
 #endif
-    if(!runtime->app.draw(1.0f,false,false))return (runtime->status(2)||runtime->status(4))?2:1;
-    if(runtime->status(2)||runtime->status(4))return 2;
+    elapsed+=seconds;int result;
+    {
+#ifndef __EMSCRIPTEN__
+        const desktop::PhaseTimer phase(profile?&desktop::tick_timing.logic:nullptr,renderer?&renderer->present_ns:nullptr);
+#endif
+        result=tick();
+    }
+    if(result||!runtime)return result;
 #ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
-    if(!runtime->finish_network_frame())return 2;
+    if(!runtime->logical_frame_advanced()){
+#ifndef __EMSCRIPTEN__
+        const desktop::PhaseTimer phase(profile?&desktop::tick_timing.audio:nullptr,renderer?&renderer->present_ns:nullptr);
+#endif
+        return service_frame_audio()?0:2;
+    }
+#endif
+    {
+#ifndef __EMSCRIPTEN__
+        const desktop::PhaseTimer phase(profile?&desktop::tick_timing.draw:nullptr,renderer?&renderer->present_ns:nullptr);
+#endif
+        if(!runtime->app.draw(1.0f,false,false))return (runtime->status(2)||runtime->status(4))?2:1;
+        if(runtime->status(2)||runtime->status(4))return 2;
+    }
+#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+    {
+#ifndef __EMSCRIPTEN__
+        const desktop::PhaseTimer phase(profile?&desktop::tick_timing.logic:nullptr,renderer?&renderer->present_ns:nullptr);
+#endif
+        if(!runtime->finish_network_frame())return 2;
+    }
 #endif
     ++frames;
-#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
-    return service_frame_audio()?0:2;
-#else
-    return runtime->audio_tick(u32(elapsed*1000))?0:2;
+    {
+#ifndef __EMSCRIPTEN__
+        const desktop::PhaseTimer phase(profile?&desktop::tick_timing.audio:nullptr,renderer?&renderer->present_ns:nullptr);
 #endif
+#ifdef TH_ENABLE_MULTIPLAYER_GAMEPLAY
+        return service_frame_audio()?0:2;
+#else
+        return runtime->audio_tick(u32(elapsed*1000))?0:2;
+#endif
+    }
 }
 #ifdef TH_MULTIPLAYER_FIXTURES
 EX("mp_fixture_audio_service_calls") u32 mp_fixture_audio_service_calls(){return audio_service_calls;}
