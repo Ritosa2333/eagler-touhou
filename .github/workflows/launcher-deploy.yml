@@ -205,7 +205,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.needed == 'true' && needs.plan.outputs.games != '[]'
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: ${{ contains(fromJSON('["th01","th02","th03","th04"]'), matrix.game) && 50 || 35 }}
     strategy:
       fail-fast: false
       matrix:

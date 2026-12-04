@@ -31,7 +31,7 @@ async function files(directory,prefix='') {
   }
   return result.sort();
 }
-const names=[...new Set([...(await files(web)).filter(name=>!/^managed-[^/]+\.(?:mjs|js)$/.test(name)),...privateInputs])].sort().filter(name=>name!=='room-title-th05.js'&&!/(?:^|\/)(?:build|reports|baseline|screenshots|backups|tools|test-results|__pycache__)(?:\/|$)/.test(name) && !/\.(?:map|wat|cpuprofile|log|tmp|bak)$/.test(name));
+const names=[...new Set([...(await files(web)).filter(name=>!/^managed-[^/]+\.(?:mjs|js)$/.test(name)),...privateInputs])].sort().filter(name=>(!args['skip-optional-music']||!/^bgm\/akyu\/\d{2}\.opus$/.test(name))&&name!=='room-title-th05.js'&&!/(?:^|\/)(?:build|reports|baseline|screenshots|backups|tools|test-results|__pycache__)(?:\/|$)/.test(name) && !/\.(?:map|wat|cpuprofile|log|tmp|bak)$/.test(name));
 const input=[]; for(const name of names) { const bytes=await readInput(name); input.push({path:name,bytes:bytes.length,sha256:sha(bytes)}); }
 if(args['print-package-inputs']) { console.log(JSON.stringify({game:'th01',kind:'managed-import',inputs:input})); process.exit(0); }
 const destination=resolve(args['output-root']||port);await mkdir(destination,{recursive:true});

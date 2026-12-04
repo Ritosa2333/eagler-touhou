@@ -1,13 +1,46 @@
 import {test} from 'vitest';
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm, writeFile, readdir, copyFile } from "node:fs/promises";
-import {execFileSync} from "node:child_process";
+import {execFile, execFileSync} from "node:child_process";
+import {createServer} from 'node:http';
+import {promisify} from 'node:util';
 import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { loadRuntimeBuildConfig } from "../lib/runtime-build-profiles.mjs";
 import { WORKSPACE_REPOSITORIES } from "../lib/workspace-layout.mjs";
 import { loadSourceLayout } from "../lib/source-layout.mjs";
 import { planRuntimeSourceBuild, runtimeBuildInputKey } from "../lib/runtime-source-plan.mjs";
+
+test('candidate downloads resume received bytes and restart if the server ignores Range', async () => {
+  const root = await mkdtemp(resolve(tmpdir(), 'eagler-download-resume-'));
+  const body = Buffer.from(Array.from({length:16384},(_,i)=>(i*17+(i>>8))&255)), requests = new Map();
+  const server = createServer((request, response) => {
+    assert.equal(request.headers['accept-encoding'],'identity');
+    const history = requests.get(request.url) ?? []; requests.set(request.url,history);
+    history.push(request.headers.range ?? null);
+    const offset = Number(/^bytes=(\d+)-$/.exec(request.headers.range ?? '')?.[1] ?? 0);
+    if (history.length === 1) {
+      response.writeHead(200,{'Content-Length':body.length,'Accept-Ranges':'bytes'});
+      response.write(body.subarray(0,2048));
+      setTimeout(()=>response.destroy(),30);
+    } else if (offset && request.url === '/resume') {
+      response.writeHead(206,{'Content-Length':body.length-offset,'Content-Range':`bytes ${offset}-${body.length-1}/${body.length}`});
+      response.end(body.subarray(offset));
+    } else {response.writeHead(200,{'Content-Length':body.length});response.end(body);}
+  });
+  try {
+    await new Promise(yes=>server.listen(0,'127.0.0.1',yes));
+    const source = new URL('../lib/runtime-candidate-download.mjs',import.meta.url).href;
+    const code = `import {downloadRuntimeInput} from ${JSON.stringify(source)}; process.stdout.write(downloadRuntimeInput(process.argv[1],process.argv[2],{maxBytes:65536,timeout:3}));`;
+    for (const path of ['/resume','/ignore']) {
+      const {stdout} = await promisify(execFile)(process.execPath,['--input-type=module','-e',code,
+        `http://127.0.0.1:${server.address().port}${path}`,resolve(root,path.slice(1))],{encoding:null});
+      assert.deepEqual(stdout,body);
+    }
+    assert.deepEqual(requests.get('/resume'),[null,'bytes=2048-']);
+    assert.deepEqual(requests.get('/ignore'),[null,'bytes=2048-',null]);
+  } finally {server.closeAllConnections();await new Promise(yes=>server.close(yes));await rm(root,{recursive:true,force:true});}
+});
 
 test('candidate recipe inventory runs before installing compiler dependencies', async () => {
   const root = await mkdtemp(resolve(tmpdir(), 'eagler-recipe-inventory-'));

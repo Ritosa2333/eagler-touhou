@@ -1,6 +1,6 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, resolve } from 'node:path';
@@ -21,6 +21,7 @@ if (process.argv.length === 4 && process.argv[2] === '--missing') {
   process.exit(0);
 }
 const {runtimeBuildInputKey} = await import('../lib/runtime-source-plan.mjs');
+const {downloadRuntimeInput} = await import('../lib/runtime-candidate-download.mjs');
 if (process.argv.length===6 && process.argv[2]==='--cache-key') {
   const [checkout,game,planFile]=process.argv.slice(3);
   console.log(runtimeBuildInputKey(resolve(checkout),game,JSON.parse(await readFile(planFile,'utf8'))));
@@ -57,11 +58,7 @@ function download(path, {origin = process.env.LAUNCHER_PRODUCTION_ORIGIN, maxByt
   const temporary = mkdtempSync(resolve(tmpdir(), 'launcher-runtime-fetch-'));
   const received = resolve(temporary, 'payload');
   try {
-    // A seekable output lets curl discard the bytes from a failed attempt.
-    execFileSync('curl', ['-fsSL', '--compressed', '--proto-redir', '=https', '--retry', '3',
-      '--retry-all-errors', '--connect-timeout', '10', '--max-time', '300', '--max-filesize', `${maxBytes}`,
-      '--output', received, new URL(path, production).href]);
-    return readFileSync(received);
+    return downloadRuntimeInput(new URL(path, production), received, {maxBytes});
   } finally {
     rmSync(temporary, { recursive: true, force: true });
   }
@@ -206,7 +203,7 @@ if (recipe === 'crash-reporter') {
       '--native-content=' + nativeContent, '--native-ui=' + ui, '--output-root=' + output]);
     await cp(resolve(output, 'build-eagler'), builds.normal, {recursive: true});
   } else {
-    run(node, [resolve(port, 'scripts/build-eagler.mjs'), '--assets=' + assets, '--output-root=' + output],
+    run(node, [resolve(port, 'scripts/build-eagler.mjs'), '--assets=' + assets, '--output-root=' + output, '--skip-optional-music'],
       {EAGLER_PC98_PMD_TARGET: resolve(output, 'pmd-objects')});
     await cp(resolve(output, 'build-eagler'), builds.normal, {recursive: true});
   }
