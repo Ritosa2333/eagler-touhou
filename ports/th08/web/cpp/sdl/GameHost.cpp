@@ -56,23 +56,6 @@ double sdl_host_clock(){
     return double(SDL_GetTicksNS())/1e6;
 #endif
 }
-#ifndef __EMSCRIPTEN__
-struct PhaseTimer {
-    std::uint64_t* destination;
-    const touhou::sdl::Renderer* renderer;
-    std::uint64_t started;
-    std::uint64_t submitted;
-    PhaseTimer(std::uint64_t* result,const touhou::sdl::Renderer* gpu)
-        :destination(result),renderer(result?gpu:nullptr),started(result?SDL_GetTicksNS():0),
-         submitted(renderer?renderer->present_ns:0){}
-    ~PhaseTimer(){
-        if(!destination)return;
-        const auto elapsed=SDL_GetTicksNS()-started;
-        const auto present=renderer?renderer->present_ns-submitted:0;
-        *destination+=elapsed-present;
-    }
-};
-#endif
 #if defined(TH_PRESENTATION_AUDIT)
 struct AuditTimingSample {
     double timestamp_ms=0;
@@ -206,7 +189,7 @@ bool frame(double now,void* epoch
 #endif
         {
 #ifndef __EMSCRIPTEN__
-            const PhaseTimer phase(timing?&timing->logic:nullptr,renderer);
+            const desktop::PhaseTimer phase(timing?&timing->logic:nullptr,renderer?&renderer->present_ns:nullptr);
 #endif
             result=tick();
         }
@@ -225,7 +208,7 @@ bool frame(double now,void* epoch
 #endif
             {
 #ifndef __EMSCRIPTEN__
-                const PhaseTimer phase(timing?&timing->draw:nullptr,renderer);
+                const desktop::PhaseTimer phase(timing?&timing->draw:nullptr,renderer?&renderer->present_ns:nullptr);
 #endif
                 if(!runtime->app.draw(1.0f,false,false))result=(runtime->status(2)||runtime->status(4))?2:1;
                 else if(runtime->status(2)||runtime->status(4))result=2;
@@ -241,7 +224,7 @@ bool frame(double now,void* epoch
 #endif
                 {
 #ifndef __EMSCRIPTEN__
-                    const PhaseTimer phase(timing?&timing->audio:nullptr,renderer);
+                    const desktop::PhaseTimer phase(timing?&timing->audio:nullptr,renderer?&renderer->present_ns:nullptr);
 #endif
                     if(!runtime->audio_tick(u32(elapsed*1000)))result=2;
                 }
@@ -259,7 +242,7 @@ bool frame(double now,void* epoch
 #endif
         {
 #ifndef __EMSCRIPTEN__
-            const PhaseTimer phase(timing?&timing->draw:nullptr,renderer);
+            const desktop::PhaseTimer phase(timing?&timing->draw:nullptr,renderer?&renderer->present_ns:nullptr);
 #endif
             presentation_alpha=interpolate?eagler::presentation::ExtrapolationWeight(cadence.interpolation_alpha()):1.0f;
             presented=runtime->app.draw(presentation_alpha,interpolate,true,!frozen);
@@ -276,7 +259,13 @@ bool frame(double now,void* epoch
         audit_timing_next=(audit_timing_next+1)%audit_timing_capacity;audit_timing_count=std::min(audit_timing_count+1,audit_timing_capacity);
     }
 #endif
-    sdl_audio_pump();th08_frame_finished(result,sdl_host_clock()-frame_begin);return running;
+    {
+#ifndef __EMSCRIPTEN__
+        const desktop::PhaseTimer phase(timing?&timing->audio:nullptr,renderer?&renderer->present_ns:nullptr);
+#endif
+        sdl_audio_pump();
+    }
+    th08_frame_finished(result,sdl_host_clock()-frame_begin);return running;
 }
 }
 u32 sdl_game_time(){return u32(elapsed*1000);}
@@ -320,16 +309,13 @@ EX("sdl_loop_start") void sdl_loop_start(){if(running||!runtime)return;running=t
 #ifndef __EMSCRIPTEN__
 bool sdl_desktop_frame(bool profile){
     auto* renderer=profile?touhou::sdl::current():nullptr;
+    const desktop::PresentationMeasurement measurement(desktop::tick_timing,
+        renderer?&renderer->measure_present:nullptr,renderer?&renderer->present_ns:nullptr);
     if(!renderer)return frame(sdl_host_clock(),reinterpret_cast<void*>(uintptr_t(loop_epoch)));
 
     const auto ticks_before=frames;
     const auto presents_before=renderer->stats.presentations;
-    renderer->measure_present=true;
-    renderer->present_ns=0;
-    desktop::tick_timing={};
     const bool active=frame(sdl_host_clock(),reinterpret_cast<void*>(uintptr_t(loop_epoch)),&desktop::tick_timing,renderer);
-    renderer->measure_present=false;
-    desktop::tick_timing.present=renderer->present_ns;
     desktop::tick_timing.submitted=frames!=ticks_before||renderer->stats.presentations!=presents_before;
     return active;
 }
@@ -390,8 +376,8 @@ EX("sdl_loop_tick") i32 sdl_loop_tick(BrowserRuntime* r,double seconds,u32 profi
     if(running||r!=runtime.get())return -1;
 #ifndef __EMSCRIPTEN__
     auto* renderer=profile?touhou::sdl::current():nullptr;
-    desktop::tick_timing={};
-    if(renderer){renderer->measure_present=true;renderer->present_ns=0;}
+    const desktop::PresentationMeasurement measurement(desktop::tick_timing,
+        renderer?&renderer->measure_present:nullptr,renderer?&renderer->present_ns:nullptr);
     const auto logic_start=profile?SDL_GetTicksNS():0;
 #else
     (void)profile;
@@ -402,7 +388,6 @@ EX("sdl_loop_tick") i32 sdl_loop_tick(BrowserRuntime* r,double seconds,u32 profi
     const auto draw_start=profile?SDL_GetTicksNS():0;
     const auto logic_present=renderer?renderer->present_ns:0;
     if(profile)desktop::tick_timing.logic=draw_start-logic_start-logic_present;
-    if((result||!runtime)&&renderer)renderer->measure_present=false;
 #endif
     if(result||!runtime)return result;
     const bool drawn=runtime->app.draw(1.0f,false,false);
@@ -410,9 +395,7 @@ EX("sdl_loop_tick") i32 sdl_loop_tick(BrowserRuntime* r,double seconds,u32 profi
     if(profile){
         const auto draw_end=SDL_GetTicksNS();
         const auto present=renderer?renderer->present_ns:0;
-        if(renderer)renderer->measure_present=false;
         desktop::tick_timing.draw=draw_end-draw_start-(present-logic_present);
-        desktop::tick_timing.present=present;
     }
 #endif
     if(!drawn)return (runtime->status(2)||runtime->status(4))?2:1;

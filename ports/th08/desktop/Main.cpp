@@ -390,13 +390,14 @@ int run_replay(BrowserRuntime& runtime){
     u32 sampled=Netplay::INVALID_FRAME;
     std::vector<FrameMeasurement> times;
     if(!options.frame_times.empty())times.reserve(160000);
+    const bool profile=!options.frame_times.empty();
     if(!options.uncapped)sdl_loop_start();
     const auto start=SDL_GetTicksNS();
     Uint64 previous=0;
     while(!stopping&&!runtime.ReplayFinished()&&!runtime.replay_archive.Complete()){
         if(!options.uncapped)wait_for_presentation();
         const auto before=SDL_GetTicksNS();
-        const int result=options.uncapped?sdl_loop_tick(&runtime,1./60.,0):sdl_desktop_frame(true)?exit_code:2;
+        const int result=options.uncapped?sdl_loop_tick(&runtime,1./60.,profile):sdl_desktop_frame(profile)?exit_code:2;
         const auto work=SDL_GetTicksNS()-before;
         if(!graphics_ok()||result||stopping)return 1;
         const auto frame=runtime.replay_archive.Cursor();
