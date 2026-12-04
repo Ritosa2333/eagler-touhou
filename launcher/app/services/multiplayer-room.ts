@@ -37,7 +37,7 @@ import {
 } from '../../src/launcher/multiplayer-runtime-options.mts';
 import { recommendMultiplayerInputTiming } from '../../src/launcher/multiplayer-input-timing.mts';
 import {th09CharacterLoadout} from '../../src/launcher/th09-room-stats.mjs';
-import {th09RatingSettled} from './th09-ratings';
+import {ratingSettled} from '../models/competitive-games';
 import {
   parseMeasuredNetplayTiming,
   resolveAdonisPredictionReserve,
@@ -713,7 +713,7 @@ export function createMultiplayerRoom(ports: MultiplayerRoomPorts) {
       }
       if (['quick-chat','free-chat','chat-history','chat-retract','chat-status','chat-result','th09-rating'].includes(String(message.type))) {
         ports.quickChat?.receive(message);
-        if (message.type === 'th09-rating' && typeof window !== 'undefined') window.dispatchEvent(new Event(th09RatingSettled));
+        if (message.type === 'th09-rating' && typeof window !== 'undefined') window.dispatchEvent(new Event(ratingSettled('th09')));
         return;
       }
       if (message.type === 'room-product' && ports.routes.switchProduct && room &&

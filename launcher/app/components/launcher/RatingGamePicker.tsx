@@ -1,5 +1,5 @@
 import {ChevronDown} from 'lucide-react';
-import {PRODUCT_GAMES, type GameId} from '../../../src/contracts/product-catalog.mts';
+import {PRODUCT_GAMES} from '../../../src/contracts/product-catalog.mts';
 import {useLocale} from '../../i18n';
 import {ActionMenu, ActionMenuRadioGroup, ActionMenuRadioItem} from '../../ui/action-menu';
 import {Button} from '../../ui/button';
@@ -10,11 +10,10 @@ import {compareWorkNumbers, groupMultiplayerWorks} from './products';
 import './book-game-strip.css';
 import './rating-game-picker.css';
 
-const ratingGames = ['th03', 'th075', 'th09', 'th19'] as const satisfies readonly GameId[];
-type RatingGame = typeof ratingGames[number];
+import {competitiveGames, competitiveGameIds as ratingGames, type CompetitiveGame as RatingGame} from '../../models/competitive-games';
 const groups = groupMultiplayerWorks(ratingGames.map(gameId => ({gameId, ...PRODUCT_GAMES[gameId]})).sort(compareWorkNumbers));
 
-export function RatingGamePicker({current}: {current: RatingGame}) {
+export function RatingGamePicker({current, onChange}: {current: RatingGame; onChange?(game:RatingGame):void}) {
   const {t} = useLocale();
   const label = t('lobby.game');
   return <ActionMenu label={label} variant="selection" align="start" minimumWidth={252} className="rating-game-menu" trigger={
@@ -25,11 +24,11 @@ export function RatingGamePicker({current}: {current: RatingGame}) {
       <ChevronDown aria-hidden="true" />
     </Button>
   }>
-    <ActionMenuRadioGroup value={current} className="book-game-strip rating-game-strip">
+    <ActionMenuRadioGroup value={current} onValueChange={value=>{if(ratingGames.includes(value as RatingGame))onChange?.(value as RatingGame);}} className="book-game-strip rating-game-strip">
       {groups.map(({id, products}) => <BookMultiplayerMenuGroup key={id} group={id} data-rating-category={id}>
         <div className="rating-game-tiles">
           {products.map(({gameId, title, number}) => <ActionMenuRadioItem key={gameId} value={gameId} data-game={gameId}
-            className="rating-game-tile" showIndicator={false} aria-label={title} title={title} disabled={gameId !== current}>
+            className="rating-game-tile" showIndicator={false} aria-label={title} title={title} disabled={!competitiveGames[gameId].ratings || !onChange && gameId !== current}>
             <RatingGameIcon game={gameId} size={32} />
             <BookWorkNumber gameId={gameId} number={number} />
           </ActionMenuRadioItem>)}

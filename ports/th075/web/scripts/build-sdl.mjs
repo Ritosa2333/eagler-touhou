@@ -20,6 +20,7 @@ const sha=b=>createHash('sha256').update(b).digest('hex');
 // current bytes are attested in build.json; the historical reference stays frozen.
 const platformText=new Set(['th075_web/cpp/game/TextRaster.cpp','th075_web/cpp/game/TextRaster.hpp']);
 if(release)for(const [p,h]of Object.entries({...acceptance.sourceHashes,...acceptance.headerHashes}))if((!eagler||(!p.startsWith('th075_web/cpp/sdl/')&&!platformText.has(p)))&&sha(readFileSync(resolve(workspace,p.replace(/^th075_web\//,'web/'))))!==h)throw Error("Source changed after acceptance: "+p);
+headers.push(resolve(common,'include/eagler/replay/Th075Playback.hpp'));
 await printRuntimeInputs({workspace,root:workspace,sources,headers,flags});
 await run([...flags,'-x','c++','-fsyntax-only','-']);
 const headerHash=sha(headers.map(p=>p+sha(readFileSync(p))).join('\n')),settings=JSON.stringify([flags,headerHash]);

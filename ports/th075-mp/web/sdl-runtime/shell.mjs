@@ -4,6 +4,7 @@ import {scanCodes} from './keyboard.mjs';
 import {attachDisplay} from './display.mjs';
 import {gameplayIdentity,openContentBundle} from './content-bundle.mjs';
 import {createSaveSync} from './save-sync.mjs';
+import {createNativeLocalReplay} from './local-replay-native.mjs';
 
 const game='th075',protocol='eagler-touhou/1',query=new URLSearchParams(location.search);
 const epoch=Number(query.get('runtimeEpoch')),validEpoch=Number.isSafeInteger(epoch)&&epoch>0;
@@ -14,6 +15,7 @@ crashReporter?.identify(build);
 let net,replayPrompt,showReplaySavePrompt,replayBaseline=new Set();
 let core,bundle,launched=false,stopping=false,busy=false,loopId=0,options={},music='none',commands=Promise.resolve(),roomPreview=false;
 const splitIndex=query.get('th075Assets'),splitHash=query.get('th075AssetsHash');
+let localReplay;
 let escapeSerial=0,stick={x:0,y:0},direct=null,actionButtons=0;
 const actionCode=/^Th075Action[0-7]$/;
 const keyboard=createBrowserKeyboard({
@@ -52,7 +54,7 @@ const fatal=e=>{
 async function idle(){while(busy)await new Promise(resolve=>setTimeout(resolve,5));}
 async function save(){await idle();if(launched&&!core._th075_save_scores())throw Error(error());await sync();}
 function closeAudio(){const context=core.SDL3?.audioContext,borrowed=parent!==window&&context===parent.__touhouAudioContext;if(borrowed)core.SDL3.audioContext=undefined;try{core._th075_audio_close();}finally{if(borrowed)core.SDL3.audioContext=context;}}
-async function stop(){if(stopping)return;stopping=true;++loopId;try{await idle();core._th075_loop_pause(1);clearKeyboard();cancelTouch();if(net&&!net.spectator&&!core._th075_mp_save_replay())throw Error(error()||'Unable to save TH075 Replay');await save();net?.close();net=null;replayPrompt?.dispose();replayPrompt=null;closeAudio();launched=false;emit('exit',{code:0,status:'success'});}finally{stopping=false;}}
+async function stop(){if(stopping)return;stopping=true;localReplay?.close();localReplay=undefined;++loopId;try{await idle();core._th075_loop_pause(1);clearKeyboard();cancelTouch();if(net&&!net.spectator&&!core._th075_mp_save_replay())throw Error(error()||'Unable to save TH075 Replay');await save();net?.close();net=null;replayPrompt?.dispose();replayPrompt=null;closeAudio();launched=false;emit('exit',{code:0,status:'success'});}finally{stopping=false;}}
 async function completeMultiplayer(){
   if(stopping||replayPrompt)return;
   const session=net;if(!session||session.spectator)return stop();
@@ -140,6 +142,18 @@ if(validEpoch)Object.defineProperty(window,'__eaglerDirectInputBridge',{configur
     return dispatchInput(m);
   },
 })});
+function replayPlayer(){
+ if(!localReplay)localReplay=createNativeLocalReplay({
+  core:()=>core,module:()=>core,physical:path=>'/save/'+userPath(path),
+  stopLoop:()=>{++loopId;clearKeyboard();cancelTouch();},
+  async openReplay(path,stage){
+   if(!await core.ccall('eagler_replay_open','number',['string','number'],['/save/'+userPath(path),stage],{async:true}))throw Error(error());
+  },
+  pauseAudio:paused=>core._th075_loop_pause(+paused),
+  onState:playback=>emit('runtime-info',{playback}),onError:fatal,
+ });
+ return localReplay;
+}
 async function command(m){if(dispatchInput(m))return {};switch(m.command){
   case 'configure':
     if(launched)throw Error('Cannot configure a running game');
@@ -212,6 +226,10 @@ async function command(m){if(dispatchInput(m))return {};switch(m.command){
     else if(build.multiplayer&&options.replayViewer){if(!await call('mp_replay_viewer'))throw Error(error());}
     launched=true;$('#loading').textContent='';updateDisplay();core._th075_loop_pause(0);
     emit('runtime-info',{renderer:'SDL3 / WebGL2 / C++',...build});loop();return {};
+  case 'playback':
+    if(m.action!=='inspect'&&(!launched||!options.replayViewer))throw Error('Open the shared Replay workspace first');
+    if(m.action==='open')await idle();
+    return replayPlayer().command(m);
   case 'sync':await save();return {};
   case 'exit':await stop();return {};
   case 'list':{const files=[];for(const directory of ['','/replay'])for(const name of core.FS.readdir('/save'+directory)){const path=(directory+'/'+name).slice(1);try{userPath(path);}catch{continue;}const stat=core.FS.stat('/save/'+path);if(core.FS.isFile(stat.mode))files.push({path,size:stat.size});}return {files};}

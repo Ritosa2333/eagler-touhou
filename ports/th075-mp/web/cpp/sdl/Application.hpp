@@ -58,6 +58,7 @@ public:
    for(auto& player:input.players){player.buttons[1]=0;if(title.selected!=8)player.buttons[0]=0;}
   }
  }
+ bool open_replay(const char*,u32);
  bool restart();bool probe_scene(u8);bool probe_battle(u8,u8,u8,u8);
  bool prepare_multiplayer(u32,u8,u8,u8,u8,u8);
  bool prepare_multiplayer_selection(u32 seed,u8 difficulty);

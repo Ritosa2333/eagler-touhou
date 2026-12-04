@@ -1,13 +1,15 @@
+import {competitionApi} from '../../models/competitive-games';
+import {characterRating, ratingPoint} from '../../models/ratings';
 import {ArrowUpRight} from 'lucide-react';
 import {useEffect, useState} from 'react';
 import {z} from 'zod';
 import {withUiLanguage} from '../../../src/launcher/i18n.mts';
 import {useLocale} from '../../i18n';
 import {normalizeProfileDisplay} from '../../models/profile-display';
-import {th09CharacterName, th09CharacterRating, th09RatingPoint} from '../../models/th09-character-ratings';
+import {th09CharacterName} from '../../models/th09-character-ratings';
 import {accountRequest} from '../../services/account-client';
 import {usePublicProfile} from '../../services/public-profile';
-import type {Th09RatingCard} from '../../services/th09-ratings';
+import type {RatingCard} from '../../services/ratings';
 import {Button} from '../../ui/button';
 import {PlayerCardPopover, type PlayerCardTrigger} from './PlayerCardPopover';
 import {AccountAvatar} from './AccountAvatar';
@@ -16,9 +18,10 @@ import {Th09CharacterPortrait} from './Th09CharacterPortrait';
 import cover from './book-covers/th09.webp?url';
 import './player-profile-card.css';
 
+const th09CharacterRating = characterRating('th09');
 const characterGames = z.object({character:z.number().int().min(0).max(15),games:z.number().int().positive()});
 const versusScores = z.object({
-  ratingHistory:z.array(th09RatingPoint).optional(),
+  ratingHistory:z.array(ratingPoint).optional(),
   characterRatings:z.array(th09CharacterRating).optional(),
   characters:z.array(characterGames).optional(),
 });
@@ -36,7 +39,7 @@ function useRatingSummary(username: string | undefined, enabled: boolean) {
   useEffect(() => {
     if (!username || !enabled) return;
     const controller = new AbortController();
-    void accountRequest('v1/profiles/'+encodeURIComponent(username)+'/th09-duels', undefined,
+    void accountRequest(competitionApi('th09').profile(username), undefined,
       {signal:controller.signal, anonymous:true}).then(value => {
       const detail = versusScores.safeParse(value).data;
       if (controller.signal.aborted || !detail) return;
@@ -54,7 +57,7 @@ function useRatingSummary(username: string | undefined, enabled: boolean) {
 
 export function PlayerProfileCard({username,name,avatar,highResolutionAvatar,cover:banner,showRating=true,showTotal=true,boardRating,ratingCard}: {
   username?: string; name: string; avatar?: string; highResolutionAvatar?: string; cover?: string; showRating?: boolean;
-  showTotal?: boolean; boardRating?: BoardRating; ratingCard?: Th09RatingCard | null;
+  showTotal?: boolean; boardRating?: BoardRating; ratingCard?: RatingCard | null;
 }) {
   const {t,locale} = useLocale();
   // The public board omits character_ratings when the player hides versus data.
@@ -112,7 +115,7 @@ export function PlayerProfileCard({username,name,avatar,highResolutionAvatar,cov
 }
 
 function PlayerCardDetails({username,name,avatar,boardRating,ratingCard}: {
-  username:string;name:string;avatar?:string;boardRating?:BoardRating;ratingCard?:Th09RatingCard | null;
+  username:string;name:string;avatar?:string;boardRating?:BoardRating;ratingCard?:RatingCard | null;
 }) {
   const profile = usePublicProfile(username);
   const visibility = profile && normalizeProfileDisplay(profile.details?.display).visible;
@@ -123,7 +126,7 @@ function PlayerCardDetails({username,name,avatar,boardRating,ratingCard}: {
 }
 
 export function PlayerAvatarCard({username,name,avatar,boardRating,ratingCard,navigateOnClick,children}: {
-  username:string; name:string; avatar?:string; boardRating?:BoardRating; ratingCard?:Th09RatingCard | null;
+  username:string; name:string; avatar?:string; boardRating?:BoardRating; ratingCard?:RatingCard | null;
   navigateOnClick?:boolean; children: PlayerCardTrigger;
 }) {
   return <PlayerCardPopover trigger={children} label={name} navigateOnClick={navigateOnClick}>

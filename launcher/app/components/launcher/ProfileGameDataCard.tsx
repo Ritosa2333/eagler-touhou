@@ -11,14 +11,15 @@ import {ChoiceGroup, ChoiceItem} from '../../ui/choice-group';
 import {ProfileAllGames} from './ProfileGameData';
 import {ProfilePanelLoading} from './ProfileLoading';
 import {ProfileTh09Duels, type WatchTh09Replay} from './ProfileTh09Duels';
-import cover from './book-covers/th09.webp?url';
+import {bookGameArtwork} from './book-artwork';
+import {ratedGames} from '../../models/competitive-games';
 import './profile-game-data-card.css';
 
-const profileViews = ['th09', 'all'] as const;
+const profileViews = [...ratedGames, 'all'] as const;
 const profileViewLabels = {th09: 'profile.flowerView', all: 'profile.clear.allGames'} as const;
 
 export function GameDataIcon({view}: {view:GameDataView}) {
-  return view === 'all' ? <LayoutGrid aria-hidden="true"/> : <img src={cover} alt="" width={24} height={24}/>;
+  return view === 'all' ? <LayoutGrid aria-hidden="true"/> : <img src={bookGameArtwork(view)} alt="" width={24} height={24}/>;
 }
 
 export function ProfileGameDataCard({username, owner, display, statistics, statisticsError, watchTh09Replay}: {
@@ -44,15 +45,15 @@ export function ProfileGameDataCard({username, owner, display, statistics, stati
   }, [view]);
   if (!view) return null;
   const select = (next: string) => {
-    if ((next !== 'all' && next !== 'th09') || next === view) return;
+    if (!profileViews.includes(next as GameDataView) || next === view) return;
     const top = window.scrollY;
     const bounds = tabContent.current?.getBoundingClientRect();
     // A shorter destination needs enough height to keep the same viewport.
     setMinimumHeight(top > 0 && bounds
       ? Math.max(0, Math.ceil(Math.min(bounds.height, document.documentElement.clientHeight - bounds.top)))
       : 0);
-    restoreScroll.current = {view:next, top};
-    setSelection(next);
+    restoreScroll.current = {view:next as GameDataView, top};
+    setSelection(next as GameDataView);
   };
   const choices = <ChoiceGroup type="single" value={view} className="profile-game-data-switch" aria-label={t('profile.gameData')}
       onValueChange={select}>

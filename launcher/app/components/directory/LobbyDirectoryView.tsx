@@ -11,7 +11,7 @@ import {DirectoryRoomRows} from './DirectoryRoomRows';
 import {LobbyRoomTools} from './LobbyRoomTools';
 import {defaultDirectoryRoomFilters, filterDirectoryRooms, hasDirectoryRoomFilters, orderTh09OpenRooms} from './directory-room-filter';
 import {DirectoryRoomFilters} from './DirectoryRoomFilters';
-import {useTh09Ratings} from '../../services/th09-ratings';
+import {useRatings} from '../../services/ratings';
 import type {DirectoryFormMode, DirectoryRoom, LobbyDirectoryService} from '../../services/lobby-directory';
 
 type Derived = 'roomFilters' | 'selectedProduct' | 'connectionWarning' | 'membership' | 'notice' | 'roomTools' | 'roomList' | 'hasRooms' | 'loading' | 'emptyState' | 'roomCount' | 'roomUsersArtwork';
@@ -69,7 +69,7 @@ export function LobbyDirectoryView({service, assetUrl, onOpenForm, onReplay, ini
     Number(favorites.includes(b.product)) - Number(favorites.includes(a.product))), [filteredRooms, roomFilter, favorites]);
   const th09Rooms = useMemo(() => filtered.filter(room => room.product === 'th09mp'), [filtered]);
   const th09Roster = useMemo(() => th09Rooms.flatMap(room => room.seats.map(seat => seat?.profile?.username)), [th09Rooms]);
-  const {players, mine, cards} = useTh09Ratings(surface.interactive !== false && th09Rooms.length > 0, th09Roster);
+  const {players, mine, cards} = useRatings('th09', surface.interactive !== false && th09Rooms.length > 0, th09Roster);
   const sortedRooms = useMemo(() => orderTh09OpenRooms(filtered, players, mine), [filtered, players, mine]);
   const state = {...snapshot, loading: loading && !snapshot.connectionInterrupted, visibleRooms: sortedRooms};
   const previousVisible = useRef<readonly DirectoryRoom[]>([]);
