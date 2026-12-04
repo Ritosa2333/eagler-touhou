@@ -109,122 +109,121 @@
     "Per-title actual room and frame-budget acceptance"
   ],
   "tlsCurrent": {
-    "scope": "Five single-run Windows x64 OpenSSL TLS component scenarios using the complete pinned SDK patch set. Real paused WebSocket receiver and real SDK queues; actual game rooms and other backends are separate.",
-    "sourceHead": "3c50fc0c147bee84ae687826488e23e272f24a9d",
-    "probeExecutableSha256": "2d87bbb6fa5b5098efb3eb497b4845dff6fddc59672e1d702606fd7658cf4f66",
+    "scope": "Five single-run Windows x64 OpenSSL TLS component scenarios after room-service separation. Complete Stage destruction and connection-worker join are timed. Actual game rooms and device frame times are separate.",
+    "sourceHead": "c2b6d10c0f231ee99855d1fa925209cf5c8964dc",
+    "compiledSource": {
+      "commit": "c2b6d10c0f231ee99855d1fa925209cf5c8964dc",
+      "baseline": "d3d86ea1322153981b71f501cb1fe16fa70e6023",
+      "compiledSnapshotManifestSha256": "8b4e314934bae1e0c1dfa58bf8e167f4bc242756daf13f9f8975ec8aeefa3393",
+      "checkedInputs": 1283,
+      "allCodeMatchesCommit": true,
+      "formatOnlyEofCleanup": [
+        "common/include/eagler/netplay/NativeRoomSocket.hpp",
+        "common/src/netplay/NativeRoomSocket.cpp",
+        "common/src/netplay/NativeWebSocket.hpp"
+      ],
+      "publicApiAndMovedBodies": {
+        "publicDeclarationsEqual": true,
+        "socketAndSenderDefinitionsEqualExceptPrivateHelperQualification": true
+      }
+    },
+    "probeExecutableSha256": "6815e23dad8cf1e29bc6f83414daf2c3533fcf8cf9040d3af0f1233e4c3a7e82",
     "probeSourceSha256": "cebd0e35baa3a5d3e08c86d8e39b73fc392c7bb7a6d1da6089adce7d87bc376c",
     "controllerSourceSha256": "7e8c52b3c6906a63e2da862a604a715a2356fe1ee305792acb2ca10b9cd52037",
     "productionSources": {
-      "common/src/netplay/NativeRoomTransport.cpp": "15973621f7146771a7812d7fccacc16bb4f9fa1124a1c553a713798d09a0451f",
+      "common/src/netplay/NativeRoomSocket.cpp": "1d0e2d516af97e8d110bdd276f888f944817c3547863c089f369020a78488a1d",
+      "common/src/netplay/NativeWebSocket.hpp": "af8438269c99216cc3715676da9ca6c5b2841ac915e845d7b1f9ccd9d769c410",
+      "common/src/netplay/NativeRoomTransport.cpp": "b9304169842608cb8141ce739a55e1503b86201c15fdb3eb7816299727b6b2e0",
       "common/src/netplay/NativeStagePeerTransport.cpp": "c43cbf6b19749ab4d1daa815c4b606b673ed718bb59cc4c2230d226964027b49",
-      "common/include/eagler/netplay/NativeRoomTransport.hpp": "fc5e22b76762e384ba3bbef34f9297e159ad2b7b1f1eedfc8850c88f7cf33e9f",
+      "common/include/eagler/netplay/NativeRoomSocket.hpp": "9d79ed486a0c7ebab32344b07064f19433afb05525035638a2a928b14a8275a1",
+      "common/include/eagler/netplay/NativeRoomTransport.hpp": "8d2b1f29307a7e226be4aade5d4d4a7a44ef386a9b16e84fd6df16e8968ccf51",
       "common/include/eagler/netplay/NativeStagePeerTransport.hpp": "c48a663d4d9bbe83376c12bd7fdd7c9790de001ce419a22ff486f08f9f64d180"
     },
-    "borrowedLibraries": {
-      "D:\\workspace\\eagler\\.codex-tmp\\native-network-shutdown-20261205\\cache\\full-build\\common\\libeagler_common_native_peer_transport.a": "224179a96d53f755b60b7077306e9a9d323c727847e17e67cf9985ae1329f148",
-      "D:\\workspace\\eagler\\.codex-tmp\\native-network-shutdown-20261205\\cache\\full-build\\rtc\\libdatachannel.a": "a7b20959467237c36f847790a2fb23e96e7812a1dc632a9febb7e147697b3552",
-      "D:\\workspace\\eagler\\.codex-tmp\\native-network-shutdown-20261205\\cache\\full-build\\rtc\\deps\\usrsctp\\usrsctplib\\libusrsctp.a": "19e22f684bfd90039588e6d58554e6e458c47131cc267e2b56356157264c4e8c",
-      "D:/workspace/eagler/.codex-tmp/native-replay-http-20261201/openssl-sdk/lib/libssl.dll.a": "3319d2d52c1287913bc4793c7caf5559163c7407eaf5a83a425edfc042bb5a14",
-      "D:/workspace/eagler/.codex-tmp/native-replay-http-20261201/openssl-sdk/lib/libcrypto.dll.a": "73eb73b0d5049ea82eda53c8b6871e71bfb14ae7027fdd481671242e398dbe4d",
-      "D:\\workspace\\eagler\\.codex-tmp\\native-network-shutdown-20261205\\cache\\full-build\\rtc\\deps\\libjuice\\libjuice.a": "cbf5929ba0ebf5ab24b9d9fe96a40eaf58001e986ac886cddceaeb6ce1f2e897",
-      "D:\\workspace\\eagler\\.codex-tmp\\native-network-shutdown-20261205\\cache\\full-build\\common\\libeagler_common_native_udp_transport.a": "1d6fc91de0d6f63ae975827034f575bd45d5a457e7eeaf4c1157be1d6fdeeb70",
-      "D:\\workspace\\eagler\\.codex-tmp\\native-network-shutdown-20261205\\cache\\full-build\\_deps\\eagler_enet-build\\libenet.a": "a3647ac663b547a9399be66dec18ba5e3c5038afbd92e956b7569232d99d2104",
-      "D:/workspace/eagler/artifacts/th09-windows/sdk-sdl-3.4.12/lib/libSDL3.dll.a": "094b4b6c0ff1687a2df3ec67d8d7fc6295f327a686cd6ef7b2b2b9034070b2f3",
-      "D:\\workspace\\eagler\\.codex-tmp\\native-network-shutdown-20261205\\cache\\full-build\\common\\libeagler_common_native_http.a": "404332639f7ba15ed8db1b5fc6180fb6204aba5128a4fffecff252d1141ca60a",
-      "D:/workspace/eagler/.codex-tmp/native-replay-http-20261201/curl-sdk-shared/lib/libcurl.dll.a": "24386789628064f6f9b5d100709187abe85e956add4a7338e7aa8aef4225e3ff"
-    },
-    "dependencies": {
-      "libdatachannel": "0.24.6 with repository patches",
-      "ws": "8.21.3"
-    },
-    "closeTiming": "Stage Close plus object destruction and connection-worker join. Duplex case destroys the sender before the socket. All measured with C++ steady_clock.",
-    "processWallMsIncludesPostExitObservationMs": 100,
-    "tlsTrust": "Task-local localhost certificate through SSL_CERT_FILE. System trust store unchanged.",
-    "duplexMethod": "Server pauses receiving, sends 4096 64-byte packets. Client observes at least 65536 unread bytes and simultaneously pending sender work before cancellation.",
+    "method": "Separate Node HTTPS/WebSocket receiver pauses its socket while the actual SDK queues fill. Explicit cancellation, resume, peer disconnect, fixed deadline and duplex unread saturation run through the production sender and Stage.",
     "cases": [
       {
         "action": "cancel",
-        "processWallMs": 3294,
-        "exitCode": 0,
-        "signal": null,
-        "saturated": {
-          "event": "saturated",
-          "acceptedFrames": 72,
-          "rejectedAttempts": 36,
-          "maxEnqueueMs": 0.0815
-        },
-        "closed": {
-          "event": "closed",
-          "action": "cancel",
-          "acceptedFrames": 72,
-          "closeMs": 0.5353
-        },
-        "receiverFrames": 0,
-        "receiverClosed": false,
-        "receivedReplayBytes": 0,
-        "stderr": "backpressure diagnostic accepted=72 rejected=36 state=1 pending=1\r\n"
-      },
-      {
-        "action": "resume",
-        "processWallMs": 4136,
-        "exitCode": 0,
-        "signal": null,
-        "saturated": {
-          "event": "saturated",
-          "acceptedFrames": 72,
-          "rejectedAttempts": 37,
-          "maxEnqueueMs": 0.0486
-        },
-        "closed": {
-          "event": "closed",
-          "action": "resume",
-          "acceptedFrames": 72,
-          "closeMs": 1015.374
-        },
-        "receiverFrames": 72,
-        "receiverClosed": true,
-        "receivedReplayBytes": 2097169,
-        "stderr": "backpressure diagnostic accepted=72 rejected=37 state=1 pending=1\r\n",
-        "replaySha256": "6e5798c703f93c7f65fcf35eceea247a2e0262a0e4382526b3d4e88b745c6fcb"
-      },
-      {
-        "action": "disconnect",
-        "processWallMs": 2859,
+        "processWallMs": 3729,
         "exitCode": 0,
         "signal": null,
         "saturated": {
           "event": "saturated",
           "acceptedFrames": 69,
           "rejectedAttempts": 35,
-          "maxEnqueueMs": 0.0543
+          "maxEnqueueMs": 0.0312
+        },
+        "closed": {
+          "event": "closed",
+          "action": "cancel",
+          "acceptedFrames": 69,
+          "closeMs": 0.6324
+        },
+        "receiverFrames": 0,
+        "receiverClosed": false,
+        "receivedReplayBytes": 0,
+        "stderr": "backpressure diagnostic accepted=69 rejected=35 state=1 pending=1\r\n"
+      },
+      {
+        "action": "resume",
+        "processWallMs": 4353,
+        "exitCode": 0,
+        "signal": null,
+        "saturated": {
+          "event": "saturated",
+          "acceptedFrames": 69,
+          "rejectedAttempts": 35,
+          "maxEnqueueMs": 0.0434
+        },
+        "closed": {
+          "event": "closed",
+          "action": "resume",
+          "acceptedFrames": 69,
+          "closeMs": 1025.1598
+        },
+        "receiverFrames": 69,
+        "receiverClosed": true,
+        "receivedReplayBytes": 2097169,
+        "stderr": "backpressure diagnostic accepted=69 rejected=35 state=1 pending=1\r\n",
+        "replaySha256": "6e5798c703f93c7f65fcf35eceea247a2e0262a0e4382526b3d4e88b745c6fcb"
+      },
+      {
+        "action": "disconnect",
+        "processWallMs": 2973,
+        "exitCode": 0,
+        "signal": null,
+        "saturated": {
+          "event": "saturated",
+          "acceptedFrames": 69,
+          "rejectedAttempts": 35,
+          "maxEnqueueMs": 0.0539
         },
         "closed": {
           "event": "closed",
           "action": "disconnect",
           "acceptedFrames": 69,
-          "closeMs": 0.4952
+          "closeMs": 0.3737
         },
-        "receiverFrames": 1,
+        "receiverFrames": 2,
         "receiverClosed": true,
         "receivedReplayBytes": 0,
         "stderr": "backpressure diagnostic accepted=69 rejected=35 state=1 pending=1\r\n"
       },
       {
         "action": "timeout",
-        "processWallMs": 17853,
+        "processWallMs": 17846,
         "exitCode": 0,
         "signal": null,
         "saturated": {
           "event": "saturated",
           "acceptedFrames": 69,
           "rejectedAttempts": 35,
-          "maxEnqueueMs": 0.1347
+          "maxEnqueueMs": 0.0617
         },
         "closed": {
           "event": "closed",
           "action": "timeout",
           "acceptedFrames": 69,
-          "closeMs": 15011.4694
+          "closeMs": 15010.3239
         },
         "receiverFrames": 0,
         "receiverClosed": false,
@@ -233,7 +232,7 @@
       },
       {
         "action": "duplex-cancel",
-        "processWallMs": 2757,
+        "processWallMs": 2800,
         "exitCode": 0,
         "signal": null,
         "saturated": {
@@ -247,7 +246,7 @@
           "event": "closed",
           "action": "duplex-cancel",
           "acceptedFrames": 67,
-          "closeMs": 0.8564
+          "closeMs": 1.1172
         },
         "receiverFrames": 0,
         "receiverClosed": false,
@@ -256,6 +255,7 @@
       }
     ],
     "gameWindowOpened": false,
-    "evidence": "native-network-sdk-boundary-evidence.zip"
+    "performanceQualified": false,
+    "evidence": "native-network-sdk-boundary-evidence.zip room-services/"
   }
 }
