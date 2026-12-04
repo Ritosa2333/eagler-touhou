@@ -66,6 +66,8 @@ MP 换用对应目录，th09 的单机和联机共用一个程序。目标工具
 
 th10 两版可启用 `BUILD_TESTING`，构建后运行 `ctest --test-dir <构建目录> --output-on-failure`，执行共用脚本、动画、菜单与运行时参考集。[工具链实测](../../archive/native-platform-audit-20261130/README.md#编译器原语与-softfloat)
 
+th08、th09、th10 的五个入口直接引用[共用预设](../../common/cmake/NativePresets.json)。[Native ports](../../.github/workflows/native-ports.yml) 配置 Windows/Linux x64、arm64 核心构建，在 Windows x64、Linux x64 和模拟 arm64 执行 th10 参考集。Linux 预设通过 `CC`、`CXX` 初始化编译器，独立 SDK 可指定自身路径。交叉包的运行器同时指定目标库前缀，Debian arm64 使用 `qemu-aarch64;-L;/usr/aarch64-linux-gnu`。
+
 ### Windows 运行目录
 
 本轮 17 个 Windows 原生候选共用 `NativeRuntime` 安装组件，需要 CMake 3.27 及以上。配置时用 `EAGLER_NATIVE_GLES_RUNTIME_DIR` 指向同一发行版、同一目标架构的 `libEGL.dll`、`libGLESv2.dll` 所在目录。构建后安装到全新目录，例如：

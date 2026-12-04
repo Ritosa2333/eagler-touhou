@@ -39903,5 +39903,172 @@
         }
       ]
     }
+  },
+  "nativeCoreContinuousChecks": {
+    "sourceHead": "7cddf175d503f143838fc54774e93a91d1ea2714",
+    "workflow": ".github/workflows/native-ports.yml",
+    "corePorts": [
+      "th08",
+      "th08-mp",
+      "th09",
+      "th10",
+      "th10-mp"
+    ],
+    "configuredPresets": [
+      "windows-x64",
+      "windows-arm64",
+      "linux-x64",
+      "linux-arm64"
+    ],
+    "existingJobsPreserved": true,
+    "configuredCoreLibraries": 20,
+    "localCoreLibrariesPassed": 15,
+    "localTranslationUnitsPassed": 2562,
+    "localReferenceCasesPassed": 36,
+    "localExecutionUsesWorkflowCommands": true,
+    "linuxExecutionUsesIsolatedSdkToolchainFiles": true,
+    "arm64CrossPackageReferenceCasesPassed": 12,
+    "arm64CrossPackageRuntimeLibrariesUnchanged": 5,
+    "windowsArm64RunnerQualified": false,
+    "githubWorkflowRunQualified": false,
+    "sharedLinuxPresetCompilerSelection": "CC/CXX initial configuration",
+    "repeatConfiguration": [
+      {
+        "preset": "linux-x64",
+        "exitCode": 0,
+        "coreLibrariesUnchanged": 5,
+        "referenceCasesPassed": 12,
+        "releaseAndSdlOptionsStable": true,
+        "noCompilerCacheReset": true
+      },
+      {
+        "preset": "linux-arm64",
+        "exitCode": 0,
+        "coreLibrariesUnchanged": 5,
+        "referenceCasesPassed": 12,
+        "releaseAndSdlOptionsStable": true,
+        "noCompilerCacheReset": true
+      }
+    ],
+    "unoptimizedHostLinkObservation": {
+      "game": "th08",
+      "platform": "linux-arm64",
+      "observedDuringCompilerCacheReset": true,
+      "rootCauseQualified": false,
+      "explicitDebugReproductionPending": true
+    },
+    "gameSourceCodeChanged": false,
+    "webCompileInputSetsUnchanged": 5,
+    "historyCheckedAt": "0c1ec0e1f5a9b3ffd4942ee45fe82207280b0a57",
+    "sourceTreesMatchHistoryCheck": true,
+    "sourceAnchors": 13,
+    "standardSubtreeChecks": 2,
+    "aheadBehind": {
+      "th08": "0\t159",
+      "th10": "0\t151"
+    },
+    "localGroups": [
+      {
+        "preset": "windows-x64",
+        "libraries": [
+          {
+            "game": "th08",
+            "runtimeUnits": 179,
+            "librarySha256": "36ab73d13d1a9a9f4a5c80058cb4e9c953045fa9cc8e74085fc73b7ad1d691bd",
+            "generator": "Visual Studio 17 2022"
+          },
+          {
+            "game": "th08-mp",
+            "runtimeUnits": 199,
+            "librarySha256": "d6f35f9d3582efcecdd66ca150929493d3fddbe9b5c68b187aaf15b03ed7e3cd",
+            "generator": "Visual Studio 17 2022"
+          },
+          {
+            "game": "th09",
+            "runtimeUnits": 106,
+            "librarySha256": "27335be0e7edf9439855cece62d9bb9fe1391bc1d282f9ae279e7e7223425b60",
+            "generator": "Visual Studio 17 2022"
+          },
+          {
+            "game": "th10",
+            "runtimeUnits": 175,
+            "librarySha256": "b3b3e810e7746dfb8c3932f3f546346173f2b76bbb4cb3549a37ae090d7ff257",
+            "generator": "Visual Studio 17 2022"
+          },
+          {
+            "game": "th10-mp",
+            "runtimeUnits": 195,
+            "librarySha256": "43a05aaf663eba67dbba12304ade6a899e3a6e0aa84020e4fc3576b8562b9855",
+            "generator": "Visual Studio 17 2022"
+          }
+        ],
+        "referenceCasesPassed": 12
+      },
+      {
+        "preset": "linux-x64",
+        "libraries": [
+          {
+            "game": "th08",
+            "runtimeUnits": 179,
+            "librarySha256": "f3e6f3cca00a0ecf35d2fa037f52bdd898086426f5f06e95c6a11989dc08903c"
+          },
+          {
+            "game": "th08-mp",
+            "runtimeUnits": 199,
+            "librarySha256": "96217138776a5dc790412cacffd938768e82ed058ad035245a7c8eba6c133c38"
+          },
+          {
+            "game": "th09",
+            "runtimeUnits": 106,
+            "librarySha256": "dc2ecc5443297ec98045621c958082a56bc5492ae20687cf2a664d27ee470231"
+          },
+          {
+            "game": "th10",
+            "runtimeUnits": 175,
+            "librarySha256": "1a6645069ef7752b77a763d7059380735c195898ba907983d029677a5a270f9c"
+          },
+          {
+            "game": "th10-mp",
+            "runtimeUnits": 195,
+            "librarySha256": "14dcfe068db74ec55956fbda41f0b2d3b62009686d8764ab79392ffbc38389dd"
+          }
+        ],
+        "referenceCasesPassed": 12
+      },
+      {
+        "preset": "linux-arm64",
+        "libraries": [
+          {
+            "game": "th08",
+            "runtimeUnits": 179,
+            "librarySha256": "89d2e5d98107a47268b2c7f66fae48a048a447f7ed719163d5643baa2ebc6346"
+          },
+          {
+            "game": "th08-mp",
+            "runtimeUnits": 199,
+            "librarySha256": "5634bcc54183a40d544f2719110e4a7ee83c7b210a4c8dbdb933235f98632e7a"
+          },
+          {
+            "game": "th09",
+            "runtimeUnits": 106,
+            "librarySha256": "7099ce8939bb1407f4f0b5bed718e4e3cbedfba89d47d7f07867f71f911f955f"
+          },
+          {
+            "game": "th10",
+            "runtimeUnits": 175,
+            "librarySha256": "27a739eed7f67ca5aebded34bfd34bda0da65fdb9e10278b1017f48f1f3b65ae"
+          },
+          {
+            "game": "th10-mp",
+            "runtimeUnits": 195,
+            "librarySha256": "60ba1b4dcbe826ec01601cde9a9f91ddcb7a2b7c73e367c0ed05eecd983c2890"
+          }
+        ],
+        "referenceCasesPassed": 12
+      }
+    ],
+    "validationScope": "game cores and existing reference cases",
+    "evidence": "native-core-ci-evidence.zip",
+    "sha256": "dba49b46251afa684417dc43c47009eae50c1431b634ec128641a84927c5ec1d"
   }
 }
