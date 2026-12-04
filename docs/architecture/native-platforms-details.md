@@ -35,7 +35,7 @@ flowchart TD
 | 游戏核心 | 各作游戏源码；例见 [th12 核心目标](../../ports/th12/CMakeLists.txt)、[th13 绘制接口](../../ports/th13/web/cpp/game/ZunGraphics.hpp) | 拥有世界、RNG、规则、录像语义和恢复后的状态。宿主调用同一套步进。 |
 | 共用联机 | [SessionChannel](../../common/include/eagler/netplay/SessionChannel.hpp)、[PeerTransport](../../common/include/eagler/netplay/PeerTransport.hpp) | 管理输入消息、确认、重传与连接状态，各作执行模拟和恢复。网络时钟与队列位于回滚状态之外。 |
 | 设备与资源 | 各作 SDL、Renderer、AudioDevice、文件及字体接入 | 将本作的绘制、声音和资源请求交给设备，游戏对象继续由本作管理。 |
-| 原生服务 | [NativeRoomTransport](../../common/include/eagler/netplay/NativeRoomTransport.hpp)、[NativeLobby](../../common/include/eagler/netplay/NativeLobby.hpp)、[NativeRuntime](../../common/include/eagler/io/NativeRuntime.hpp) | 封装 SDK、工作线程、房间和制品读取。大厅接口仍公开依赖 JSON，传输接口使用标准 C++ 类型。 |
+| 原生服务 | [NativeRoomTransport](../../common/include/eagler/netplay/NativeRoomTransport.hpp)、[NativeRoomSocket](../../common/include/eagler/netplay/NativeRoomSocket.hpp)、[NativeLobby](../../common/include/eagler/netplay/NativeLobby.hpp)、[NativeRuntime](../../common/include/eagler/io/NativeRuntime.hpp) | 封装 SDK、工作线程、房间和制品读取。大厅与观战服务可独立构建，大厅接口公开依赖 JSON，传输接口使用标准 C++ 类型。 |
 | 构建与安装 | [common CMake](../../common/CMakeLists.txt)、[编译策略](../../common/cmake/NativeCompiler.cmake)、[安装](../../common/cmake/NativeRuntime.cmake) | 按目标工具链组装依赖、程序与许可文件，记录实际入口及目标架构。 |
 
 th08、th10、th12、th15、th17 两版及 th09 已有独立游戏库目标，th12 另有 `th12_sdl_host`。th08、th09、th10、th15 的本地化读取通过宿主接口接入。SDL 宿主默认开启，关闭选项用于独立编译核心、检查目标工具链和依赖边界。[核心编译](../adaptation/build.md#独立核心检查) | [th08 目标](../../ports/th08/CMakeLists.txt) | [th09 目标](../../ports/th09/CMakeLists.txt) | [th10 目标](../../ports/th10/CMakeLists.txt) | [th15 目标](../../ports/th15/CMakeLists.txt)
@@ -91,7 +91,7 @@ th11、th13、th14 的入口主要将游戏与宿主源码编入同一程序。t
 | 结构问题 | 当前证据 | 下一步边界 |
 | --- | --- | --- |
 | 核心与宿主的构建隔离不一致 | th08、th09、th10、th12、th15、th17 已拆库，其余多作仍为混合源码目标，部分游戏目录直接引用宿主头文件 | 沿现有绘制、日志、文件和音频入口收拢依赖，再独立构建核心；逐作以回放证明行为。 |
-| 大厅与观战在构建上仍绑定 WebRTC | `EAGLER_COMMON_NATIVE_ROOM` 要求启用 WebRTC，相关实现并入同一传输目标 | 接入需要独立大厅或观战的宿主时，复用现有接口拆目标，依据真实调用方验收。[当前组装](../../common/CMakeLists.txt) |
+| 原生资源准备仍有协作式调度 | th08 资源读取同步，th09 预读解压按帧推进，th10 标题、启动与片尾加载使用主线程任务 | 先分离文件与解码数据的所有权，再沿现有就绪点接管；游戏状态、资源表和 GL 由主线程持有。[th09 读取](../../ports/th09/web/cpp/sdl/Assets.cpp) \| [th10 加载](../../ports/th10/web/cpp/platform/Startup.cpp) |
 | 原生准备覆盖与安装布局尚未统一 | 已接入入口复用本机文件读取器，桌面辅助入口假定 `bin/program` | 其余宿主沿统一准备接入，再按目标系统处理依赖与应用布局；移动平台沿现有 `ReadNativeRuntime` 入口提供根目录和模块。 |
 | 桌面事件与图形路径尚未覆盖完整设备生命周期 | 已有失焦和退出接线，移动端前后台、低内存及 GPU 重建需实际设备 | 参考 th06、th07 的现有入口，逐项接入已有设备模块。 |
 | arm64 与其他工具链的整作覆盖不足 | Linux arm64 已构建 th08、th10 两版及 th09 的五个完整 SDL 程序，完整运行证据以 Windows/Linux x64 为主 | 继续包准备、录像、房间与设备验收，构建和设备通过分别登记。 |
@@ -168,7 +168,7 @@ th17 的旧宿主在游戏线程等待 250 ms 时停止补给。Windows 和 Linu
 
 ### 网络协议与实现
 
-原生房间的公开接口使用标准 C++ 类型。大厅与观战通过 `NativeRoomSocket` 收发文本和二进制消息，套接字析构负责释放未读队列。SDK 的连接配置、候选和描述留在原生实现目录，libdatachannel 作为共用传输目标的私有依赖；直接使用 SDK 的测试单独链接它。游戏编译与协议打包由各自模块负责。[共用组件约定](../../common/README.md) | [两平台回归与运行包范围](../../archive/native-platform-audit-20261130/README.md#原生网络-sdk-边界)
+原生房间的公开接口使用标准 C++ 类型。大厅与观战归独立的 `eagler::native_room_services`，玩家房间自动接入，作品调用不变。`NativeRoomSocket` 收发文本、二进制消息并在析构时释放未读队列。SDK 的配置、候选、描述、证书及关闭逻辑留在原生实现内，libdatachannel 是组件的私有依赖。直接使用 SDK 的测试单独链接它，游戏负责协议打包。[组件与依赖](../../common/README.md#cmake-组件) | [两平台回归与运行包范围](../../archive/native-platform-audit-20261130/README.md#原生网络-sdk-边界)
 
 观战输入、游标和检查点的格式由游戏与共用协议负责。当前原生观战流和房间信令使用 libdatachannel 的 WebSocket，浏览器使用 WebSocket 接口，两端交付相同的应用消息，传输经过 TCP、可选 TLS 与 WebSocket，未使用 ICE。libdatachannel 不定义观战消息格式，替换原生 WebSocket 实现时沿用这些消息及顺序、反压、取消和关闭约定。[th09 观战流](../../ports/th09/desktop/SpectatorStream.cpp) | [共用观战传输](../../common/src/netplay/NativeStagePeerTransport.cpp) | [浏览器观战传输](../../common/src/netplay/BrowserPeerTransport.cpp)
 

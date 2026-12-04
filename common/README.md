@@ -48,6 +48,7 @@ ctest --test-dir build/common -C Release --output-on-failure
 | `eagler::rollback` | 通用回滚存储 |
 | `eagler::browser_peer_transport` | 浏览器 Peer transport |
 | `eagler::native_peer_transport` | 启用 `EAGLER_COMMON_NATIVE_WEBRTC` 时提供原生 WebRTC |
+| `eagler::native_room_services` | 独立大厅、观战套接字与有界发送器，WebSocket 当前由 libdatachannel 实现 |
 | `eagler::native_runtime` | 启用 `EAGLER_COMMON_NATIVE_RUNTIME` 时核对原生准备包，依赖 SDL、nlohmann-json 和 OpenSSL Crypto |
 | `eagler::native_http` | libcurl 原生 POST，供录像上传与本机账户接口使用 |
 | `eagler::netplay_input`、`eagler::input_replay` | 逻辑输入与 Replay 文件编解码 |
@@ -56,6 +57,8 @@ ctest --test-dir build/common -C Release --output-on-failure
 共享实现放在这里；游戏专属的对象布局、状态覆盖、原生 Replay 语义和生命周期由对应游戏适配层维护。改动适配边界时，按 [开发指南](../docs/README.md) 找到对应组件的检查项。
 
 原生 WebRTC 在实现目标内链接 libdatachannel 与 `Threads::Threads`，支持已安装的 SDK 包和调用方提供的源码目标。游戏通过原生房间接口访问传输，公开头文件使用标准 C++ 类型；描述、候选和连接配置留在实现目录。SDK 导出 OpenSSL 链接依赖时，共用构建负责发现对应包，调用方提供目标平台的依赖搜索路径。直接使用 SDK 服务端的测试单独声明其依赖。
+
+`EAGLER_COMMON_NATIVE_ROOM_SERVICES` 可独立启用大厅与观战服务，依赖 libdatachannel 的 WebSocket、JSON、HTTP 和系统线程。玩家房间自动接入该组件。单独使用它不启用玩家 WebRTC、UDP 或 SDL 辅助器。
 
 `EAGLER_COMMON_NATIVE_HTTP` 可独立启用 HTTP 组件，房间组件自动启用它。依赖 libcurl 8.12 及以上的 HTTPS、threadsafe 能力，通过 `CURL_DIR` 或 `CMAKE_PREFIX_PATH` 接入。调用方在已有工作线程同步发送并持有请求数据，组件负责 URL、代理、TLS 和有界响应。HTTPS 校验证书与主机名，明文 HTTP 限于 `127.0.0.1`。Windows 使用系统代理选择，显式代理环境变量交给 libcurl；本机账户请求关闭代理。[接口](include/eagler/netplay/NativeHttp.hpp) | [验证范围](../archive/native-platform-audit-20261130/README.md#原生-http-依赖)
 
@@ -67,9 +70,9 @@ ctest --test-dir build/common -C Release --output-on-failure
 
 录像上传由宿主在连接时接入。房间负责授权、去重和原连接的回执通道，宿主拥有任务字节并执行上传；th09 复用 `NativeHttp` 处理自己的地址与重试，任务可以在关房后完成。默认连接入口关闭上传能力。
 
-`NativeSpectatorSender` 共用原生观战的有界发送队列，供 Stage 传输与 th09 流接入。工作线程调用 WebSocket SDK，拒绝入队时保留调用方的数据，便于按原顺序重试。调用方负责协议打包和结算消费，并在关闭套接字前销毁发送器、等待线程退出。[接口与生命周期](include/eagler/netplay/NativeRoomTransport.hpp)
+`NativeSpectatorSender` 共用原生观战的有界发送队列，供 Stage 传输与 th09 流接入。工作线程调用 WebSocket SDK，拒绝入队时保留调用方的数据，便于按原顺序重试。调用方负责协议打包和结算消费，并在关闭套接字前销毁发送器、等待线程退出。[接口与生命周期](include/eagler/netplay/NativeRoomSocket.hpp)
 
-大厅与观战通过 `NativeRoomSocket` 交换文本和二进制消息，SDK 套接字由其私有实现持有。析构先将轮询接收切换为丢弃回调，释放满队列中的接收线程，再强制关闭连接；`Close()` 用于请求正常关闭握手。房间内部信令复用同一关闭实现。`NativeLobby` 属于启用原生房间时的共用原生传输目标，公开 JSON 依赖随目标导出；销毁时先结束轮询线程，再释放目录与房间连接。
+大厅与观战通过 `NativeRoomSocket` 交换文本和二进制消息，SDK 套接字由其私有实现持有。析构先将轮询接收切换为丢弃回调，释放满队列中的接收线程，再强制关闭连接；`Close()` 用于请求正常关闭握手。房间内部信令复用同一证书和关闭实现。`NativeLobby` 与套接字归独立服务目标，公开 JSON 依赖随目标导出；销毁时先结束轮询线程，再释放目录与房间连接。原有房间包含路径与调用方式沿用。
 
 连接摘要同时记录选中 ICE 候选的类型与 UDP／TCP 传输方式。SDK、构建选项和网络条件的验收范围见[原生网络记录](../archive/native-platform-audit-20261130/README.md#原生开局终态与网络实验)。
 
