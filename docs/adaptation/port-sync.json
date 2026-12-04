@@ -490,7 +490,7 @@
     "th08": {
       "normal": "ports/th08",
       "multiplayer": "ports/th08-mp",
-      "base": "95beac9bbd2eb953abeec3be90f925773693cd37",
+      "base": "8f38b8be8372ea07c4608393b05452ec97b202a8",
       "history": [
         {
           "kind": "manual",
@@ -752,6 +752,25 @@
           "normalHistory": "82cb4843a80aab01a409a3ba49b6974cf6c84b48",
           "multiplayerHistory": "20672e557fdc1dacc0cc62ff4ece566e08f567b2",
           "note": "共用桌面入口由普通版目录提供，MP 目标直接编译同一文件；接入本机准备与房间身份校验，MP 内沿用桌面目录删除。Windows/Linux 入口与 Linux 双人观战回归通过。"
+        },
+        {
+          "kind": "manual",
+          "base": "95beac9bbd2eb953abeec3be90f925773693cd37",
+          "source": "8f38b8be8372ea07c4608393b05452ec97b202a8",
+          "targetHead": "d199cb7c74239a247afc181aa51f33e480922975",
+          "paths": [
+            "ports/th08-mp/desktop/Main.cpp"
+          ],
+          "note": "两版共用桌面录像入口，多人模式按实际游标输出诊断；MP 内沿用桌面文件删除。普通版完整录像、Web 与 Linux x64 逐帧状态对照通过。"
+        },
+        {
+          "kind": "git-merge",
+          "source": "8f38b8be8372ea07c4608393b05452ec97b202a8",
+          "targetHead": "d199cb7c74239a247afc181aa51f33e480922975",
+          "integration": "committed",
+          "normalHistory": "b0e4ba9b1807022a413cb075472bfb1f03dd7bb8",
+          "multiplayerHistory": "284c732ff08ac0412dd5a1bed162c07ba843a71d",
+          "note": "两版共用桌面录像入口，多人模式按实际游标输出诊断；MP 内沿用桌面文件删除。普通版完整录像、Web 与 Linux x64 逐帧状态对照通过。"
         }
       ],
       "origin": {
