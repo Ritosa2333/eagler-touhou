@@ -566,7 +566,8 @@
         "team_wipe_restore_replay",
         "team_wipe_single_seat_unchanged",
         "team_wipe_terminal_delayed_confirmation_requires_handoff",
-        "restart_retires_boss_and_pending_trance_with_pause_capture"
+        "restart_retires_boss_and_pending_trance_with_pause_capture",
+        "stage_change_retires_entry_effect_and_exits_clear_banner_once"
       ]
     },
     {
