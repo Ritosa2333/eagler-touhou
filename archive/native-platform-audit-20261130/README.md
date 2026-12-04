@@ -1080,4 +1080,12 @@ th08、th09、th10 的五个 CMake 入口引用同一份构建预设。Native po
 
 Windows x64、隔离 Linux x64/arm64 SDK 执行工作流命令，共通过 15 个核心库、2,562 个源单元及 36 项参考用例。Debian 交叉包的目标库根目录由 QEMU `-L` 显式指定，同组 12 项复验通过，五份核心库字节未变。重复配置后，两端的 Release、SDL 选项及十份核心库字节均稳定。Windows arm64 与 GitHub runner 执行另验。游戏源码与五组 Web 编译输入未变，两组普通版与多人版经真实合并回写，13 个来源锚点及标准子树导出通过。[源码、命令与结果](native-core-ci-evidence.zip)
 
-th08 arm64 在缓存重建后的未优化宿主中出现 SoftFloat 未解析符号，显式 Debug 复现另验。
+未优化链接问题已独立复现并修复，见[原生数值链接](#原生数值链接)。
+
+### 原生数值链接
+
+th08、th10 的四份 SoftFloat 合并源码采用相同的原生内部链接，数值函数体沿用。Windows GCC、Linux x64 和 arm64 在正式 Debug 入口复现旧版缺失定义，新版通过两版共 36 项既有参考用例。MSVC x64 与两个 Linux 目标另执行新增的 CI Debug 入口。
+
+三套 GCC 的 Release 数值目标文件逐字节相同，五个 Web 配置的 Wasm、导入与导出也相同。两组来源经真实合并回写，13 个来源锚点与标准子树导出通过。[源码、命令和结果](native-softfloat-debug-evidence.zip)
+
+冻结的 th10-mp arm64 候选完整消费 2,499 帧录像，全部顺序状态与当前 x64 候选一致，正常退出，交换间隔为 0。程序 SHA-256 为 `e0c6da869ffea9163d5a0562b9343f885cacd5888f2b5013036fd33709368336`，来源为 3aec549。此软件模拟记录用于行为验收，设备帧时按实机验证。

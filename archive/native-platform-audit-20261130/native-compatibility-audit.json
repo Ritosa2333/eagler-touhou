@@ -39954,8 +39954,10 @@
       "game": "th08",
       "platform": "linux-arm64",
       "observedDuringCompilerCacheReset": true,
-      "rootCauseQualified": false,
-      "explicitDebugReproductionPending": true
+      "rootCauseQualified": true,
+      "explicitDebugReproductionPending": false,
+      "resolutionEvidence": "native-softfloat-debug-evidence.zip",
+      "resolvedSourceHead": "81cec6216efb5ba3ac5011bbc29fa01b3c38cd3e"
     },
     "gameSourceCodeChanged": false,
     "webCompileInputSetsUnchanged": 5,
@@ -40070,5 +40072,127 @@
     "validationScope": "game cores and existing reference cases",
     "evidence": "native-core-ci-evidence.zip",
     "sha256": "dba49b46251afa684417dc43c47009eae50c1431b634ec128641a84927c5ec1d"
+  },
+  "nativeSoftfloatLinkage": {
+    "sourceHead": "81cec6216efb5ba3ac5011bbc29fa01b3c38cd3e",
+    "scope": [
+      "th08",
+      "th08-mp",
+      "th10",
+      "th10-mp"
+    ],
+    "sourceChange": "native amalgamated SoftFloat helpers use internal linkage",
+    "numericFunctionBodiesUnchanged": true,
+    "fourSourcesByteEqual": true,
+    "beforeDebugLinkFailed": [
+      "Windows x64 GCC 16.2",
+      "Linux x64 GCC 12.2",
+      "Linux arm64 GCC 14.2"
+    ],
+    "debugReferenceCasesPassed": 36,
+    "debugCaseFiles": [
+      {
+        "file": "th10-windows-debug.xml",
+        "tests": 6
+      },
+      {
+        "file": "th10-mp-windows-debug.xml",
+        "tests": 6
+      },
+      {
+        "file": "linux-arm64-th10-mp.xml",
+        "tests": 6
+      },
+      {
+        "file": "linux-arm64-th10.xml",
+        "tests": 6
+      },
+      {
+        "file": "linux-x64-th10-mp.xml",
+        "tests": 6
+      },
+      {
+        "file": "linux-x64-th10.xml",
+        "tests": 6
+      }
+    ],
+    "msvcDebugCiPassed": true,
+    "linuxDebugCiPassed": [
+      {
+        "preset": "linux-x64",
+        "exitCode": 0,
+        "tests": 1,
+        "seconds": 3.8572914600372314,
+        "source": "exact CI Debug block"
+      },
+      {
+        "preset": "linux-arm64",
+        "exitCode": 0,
+        "tests": 1,
+        "seconds": 4.4202868938446045,
+        "source": "exact CI Debug block"
+      }
+    ],
+    "releaseObjectBytesEqual": {
+      "windows-x64": true,
+      "linux-x64": true,
+      "linux-arm64": true
+    },
+    "web": [
+      {
+        "case": "th08",
+        "wasmSha256": "f292233029e1d0cb0260c840d7023c5fd1c1c5aee481ec94ede67893241c55f9",
+        "wasmBytesEqual": true
+      },
+      {
+        "case": "th08-mp",
+        "wasmSha256": "cbb960f1ebfde974b0838611f86cfd64b642aba007b02f27fd66df71b02627ba",
+        "wasmBytesEqual": true
+      },
+      {
+        "case": "th10",
+        "wasmSha256": "ced4499dbd058108c7c6c25706030b3dd12363707dc6a93ed08c3ae12e83d460",
+        "wasmBytesEqual": true
+      },
+      {
+        "case": "th10-mp",
+        "wasmSha256": "c8773e812dc7d3bac7a5e10d239fc9578aa455b25116f81e9de4a325ff92c298",
+        "wasmBytesEqual": true
+      },
+      {
+        "case": "th08-mp-fixtures",
+        "wasmSha256": "86043672142554ed459b0d2fbff326cb201e48c69dee9031a88aee1b57327044",
+        "wasmBytesEqual": true
+      }
+    ],
+    "arm64MultiplayerReplay": {
+      "game": "th10-mp",
+      "case": "mp-confirmed",
+      "inputSha256": "517f7bd92c6a8b49e0ced779507461f0f4efe12b6ef10e89c6e158be4cf94b9c",
+      "entrySha256": "e0c6da869ffea9163d5a0562b9343f885cacd5888f2b5013036fd33709368336",
+      "machine": "AArch64 ELF64",
+      "sourceHead": "3aec549d51863a3bc126b455720f9398f5700bc7",
+      "selectedStates": 2499,
+      "fields": [
+        "screen",
+        "frame",
+        "gameplay_hash"
+      ],
+      "allFieldsEqualToReference": true,
+      "terminalLog": "SDL GL swap interval: 0\nTH10_REPLAY_END cursor=2499 frames=2499\n",
+      "physicalArm64Device": false,
+      "performanceQualified": false,
+      "llvmpipeWorkers": 2
+    },
+    "sourceAnchors": 13,
+    "standardSubtreeChecks": 2,
+    "aheadBehind": {
+      "th08": "0\t161",
+      "th10": "0\t153"
+    },
+    "physicalDeviceFrameTimingQualified": false,
+    "fullGoalQualified": false,
+    "evidence": "native-softfloat-debug-evidence.zip",
+    "sha256": "ee8a436c53467204e732bcc3c39bfb83832af33ece7302de46ffe1bfe7c6d524"
   }
 }

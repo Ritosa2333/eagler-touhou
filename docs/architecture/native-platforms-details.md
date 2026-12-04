@@ -42,7 +42,7 @@ th08、th10、th12、th15、th17 两版及 th09 已有独立游戏库目标，th
 
 宿主导出使用共用 `EAGLER_WASM_EXPORT`，按 Wasm 目标启用属性，兼容 Emscripten 与 WASI。原生编译使用普通 C++ 声明。th08、th10 两版的 Web 构建将共用头纳入缓存指纹与输入清单。[导出边界与回归](../../archive/native-platform-audit-20261130/README.md#宿主导出与编译器边界)
 
-th08、th10 使用标准库内存操作和共用编译器原语，SoftFloat 按编译器能力选择优化与自带实现。五个核心目标已由 MSVC 编译，th10 两版通过 Windows x64 与模拟 Linux arm64 的同组参考用例。新增依赖头同时进入构建输入与缓存指纹。Linux 共用预设通过 `CC`、`CXX` 选择初始编译器，后续配置采用 CMake 缓存中的 SDK 路径。[编译器、数值与回放](../../archive/native-platform-audit-20261130/README.md#编译器原语与-softfloat)
+th08、th10 使用标准库内存操作和共用编译器原语，SoftFloat 原生辅助函数采用内部链接。Linux 共用预设通过 `CC`、`CXX` 选择初始编译器，后续配置采用 CMake 缓存中的 SDK 路径。[编译、数值与回放](../../archive/native-platform-audit-20261130/README.md#原生数值链接)
 
 th10 的 `RuntimeHost` 复用现有虚拟路径读取和 SDL 日志，码表随内容根目录解析。核心目标公开传递模式与数据布局宏，SDL 宏和设备依赖归宿主。宿主链接完整核心对象集，共用源码组件在最终调用方编译。提示文件的小数读取使用固定版本 fast_float，许可随原生包安装。x64 与 Android arm64 核心已通过编译，Linux arm64 两版完整程序已构建并安装，回放与设备另验。[核心与回放](../../archive/native-platform-audit-20261130/README.md#th10-核心与宿主) | [arm64 宿主](../../archive/native-platform-audit-20261130/README.md#linux-arm64-完整宿主)
 
