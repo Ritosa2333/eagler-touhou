@@ -8,7 +8,10 @@ import {resolve,extname} from 'node:path';
 import {unzipSync} from 'fflate';
 import puppeteer from 'puppeteer-core';
 import {findChromiumExecutable} from '../lib/chromium-executable.mjs';
-const title=resolve(process.env.TH075_RUNTIME_ROOT||'../th075'),language=process.env.TH075_TEST_LANGUAGE||'lang_zh-hans';
+import {fileURLToPath} from 'node:url';
+import {createCp932Map} from '../../common/tools/cp932.mjs';
+const title=resolve(process.env.TH075_RUNTIME_ROOT||fileURLToPath(new URL('../../ports/th075/',import.meta.url))),language=process.env.TH075_TEST_LANGUAGE||'lang_zh-hans';
+const mapping=createCp932Map(),gothic=resolve(process.env.EAGLER_SHARED_GOTHIC||fileURLToPath(new URL('../../common/fonts/msgothic.ttc',import.meta.url)));
 const prepared=resolve(process.env.TH075_LANGUAGE_PACKS||'../../prepared/th075-thcrap-static');
 const dataFile=resolve(process.env.TH075_CONTENT_DATA||resolve(title,'assets-ogg/th075.data'));
 const files=unzipSync(await readFile(resolve(prepared,'language',language+'.zip'))),manifest=JSON.parse(Buffer.from(files['manifest.json']));
@@ -17,10 +20,13 @@ const html=`<canvas id="canvas" width="640" height="480"></canvas><script type="
 import create from '/th075-harness.mjs';import {parseContentBundle} from '/content-bundle.mjs';
 const bundle=parseContentBundle(await(await fetch('/th075.data')).arrayBuffer());
 window.game=await create({canvas:document.querySelector('canvas'),resourceFiles:new Set(bundle.paths.map(p=>p.slice(1))),readAsset:async p=>(await bundle.read(p)).buffer});
-for(const path of ['/fonts/original-glyphs.bin','/music/catalog.bin']){game.FS.mkdirTree(path.slice(0,path.lastIndexOf('/')));game.FS.writeFile(path,await bundle.read(path));}
+for(const path of ['/music/catalog.bin']){game.FS.mkdirTree(path.slice(0,path.lastIndexOf('/')));game.FS.writeFile(path,await bundle.read(path));}
+for(const path of ['/fonts/cp932.bin','/msgothic.ttc']){game.FS.mkdirTree(path.slice(0,path.lastIndexOf('/'))||'/');game.FS.writeFile(path,new Uint8Array(await(await fetch(path)).arrayBuffer()));}
 const entries=await(await fetch('/entries.json')).json();for(let i=0;i<entries.length;i++){const path=entries[i];game.FS.mkdirTree(path.slice(0,path.lastIndexOf('/')));game.FS.writeFile(path,new Uint8Array(await(await fetch('/language/'+i)).arrayBuffer()));}
 game.th075Language=${JSON.stringify(language)};game._th075_music_enabled(0);window.ready=await game.ccall('th075_initialize','number',['number'],[1],{async:true});</script>`;
 const server=createServer(async(req,res)=>{const path=new URL(req.url,'http://test').pathname;
+ if(path==='/fonts/cp932.bin'){res.end(mapping);return;}
+ if(path==='/msgothic.ttc'){createReadStream(gothic).pipe(res);return;}
  if(path==='/'){res.setHeader('content-type','text/html');res.end(html);return;}
  if(path==='/entries.json'){res.setHeader('content-type','application/json');res.end(JSON.stringify(entries.map(e=>e.path)));return;}
  if(/^\/language\/\d+$/.test(path)){const entry=entries[Number(path.slice(10))];if(!entry){res.writeHead(404).end();return;}res.end(entry.bytes);return;}

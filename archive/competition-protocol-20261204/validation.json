@@ -48,11 +48,13 @@
     "replayBytes": 908,
     "replaySha256": "f3a9bb33b61184d1fef2ad228630a0dc98f0960d64c8081c56601d1d3b43257d",
     "bothPlayersIdentical": true,
-    "result": "两位玩家与观战运行、确认帧一致、退出完成、原版录像下载、IDBFS 刷新恢复及云端格式校验通过"
+    "result": "两位玩家与观战运行、确认帧一致、退出完成、原版录像下载、IDBFS 刷新恢复及云端格式校验通过",
+    "sourceCommit": "244658a1cce529d924fa0eee4db8b036a18581e6"
   },
   "browser": {
     "input": "生产构建，模拟三个作品的榜单响应",
-    "result": "th03、th075、th09 切换、角色名称、按作品进入个人页及桌面和手机布局通过"
+    "result": "th03、th075、th09 切换、角色名称、按作品进入个人页及桌面和手机布局通过",
+    "sourceCommit": "cf8ac91d722cbc7a9c2fa12969ec57b3bce6d84b"
   },
   "mainSession": {
     "replayTests": 25,

@@ -1,0 +1,32 @@
+[
+  {
+    "language": "lang_zh-hans",
+    "images": 102,
+    "changedImages": [],
+    "removed": [
+      "thcrap/th075/fonts/localized-glyphs.bin"
+    ],
+    "added": [],
+    "glyphs": [
+      1664,
+      1666
+    ],
+    "sharedFont": "/unifont.otf",
+    "encodingEntries": 1666
+  },
+  {
+    "language": "lang_en",
+    "images": 104,
+    "changedImages": [],
+    "removed": [
+      "thcrap/th075/fonts/localized-glyphs.bin"
+    ],
+    "added": [],
+    "glyphs": [
+      97,
+      97
+    ],
+    "sharedFont": "/unifont.otf",
+    "encodingEntries": 97
+  }
+]

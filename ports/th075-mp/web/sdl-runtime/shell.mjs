@@ -73,14 +73,14 @@ export function userPath(value){
   return path;
 }
 async function resource(r){
-  if(!r||!/^\/music\/[a-zA-Z0-9_-]+\.ogg$/.test(r.path))throw Error('Invalid music resource path');
+  if(!r||!(/^(?:\/msgothic\.ttc|\/unifont\.otf|\/music\/[a-zA-Z0-9_-]+\.ogg)$/.test(r.path)))throw Error('Invalid resource path');
   const url=new URL(r.url,location.href);
   if(url.origin!==location.origin||!['http:','https:','blob:'].includes(url.protocol))throw Error('Invalid resource origin');
-  const response=await fetch(url);if(!response.ok)throw Error('Music resource HTTP '+response.status);
+  const response=await fetch(url);if(!response.ok)throw Error('Resource '+r.path+' HTTP '+response.status);
   const bytes=new Uint8Array(await response.arrayBuffer()),expected=r.bytes??r.size;
-  if(!bytes.length||bytes.length>64*1024*1024||(expected!=null&&bytes.length!==expected))throw Error('Invalid music resource size');
-  core.FS.mkdirTree('/music');core.FS.writeFile(r.path,bytes,{canOwn:true});
-  core.resourceFiles.add(r.path.slice(1));emit('transfer',{mode:'ogg',path:r.path,loaded:bytes.length,total:bytes.length});
+  if(!bytes.length||bytes.length>64*1024*1024||(expected!=null&&bytes.length!==expected))throw Error('Invalid resource size: '+r.path);
+  core.FS.mkdirTree(r.path.slice(0,r.path.lastIndexOf('/'))||'/');core.FS.writeFile(r.path,bytes,{canOwn:true});
+  core.resourceFiles.add(r.path.slice(1));emit('transfer',{mode:r.path.startsWith('/music/')?'ogg':'runtime',path:r.path,loaded:bytes.length,total:bytes.length});
 }
 function applyTouch(){
   const bits=options.touchEnabled?actionButtons:0;
@@ -163,10 +163,25 @@ async function command(m){if(dispatchInput(m))return {};switch(m.command){
       if(!manifest||manifest.schema!=='eagler-touhou/thcrap-static-pack/1'||manifest.game!==game||manifest.language!==pack.language||!/^lang_[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(pack.language)||!Array.isArray(pack.files)||pack.files.length>256||manifest.files.length!==pack.files.length)throw Error('Invalid TH075 language pack');
       const expected=new Map(manifest.files.map(f=>[f.path,f.bytes])),staged=new Map();
       for(const f of pack.files){
-        if(!/^\/thcrap\/th075\/(?:(?:images|text)\/(?:data\/(?:system|character)\/[a-zA-Z0-9_/]+\.(?:dat|sce)|musicroom\.dat)\.bin|images\/base\/data\/system\/replay\.dat\.bin|fonts\/(?:localized-glyphs\.bin|LICENSE\.txt)|localization\/options\.json)$/.test(f.path)||f.path.includes('..')||staged.has(f.path))throw Error('Unsupported TH075 language path');
+        if(!/^\/thcrap\/th075\/(?:(?:images|text)\/(?:data\/(?:system|character)\/[a-zA-Z0-9_/]+\.(?:dat|sce)|musicroom\.dat)\.bin|images\/base\/data\/system\/replay\.dat\.bin|fonts\/(?:language\.(?:ttf|ttc|otf)|LICENSE\.txt)|localization\/options\.json)$/.test(f.path)||f.path.includes('..')||staged.has(f.path))throw Error('Unsupported TH075 language path');
         const bytes=new Uint8Array(f.bytes);if(!bytes.length||bytes.length>128*1024*1024||expected.get(f.path)!==bytes.length)throw Error('Invalid TH075 language file size');staged.set(f.path,bytes);
       }
-      if(!staged.has('/thcrap/th075/fonts/localized-glyphs.bin')||!staged.has('/thcrap/th075/localization/options.json'))throw Error('Incomplete TH075 language pack');
+      const config=staged.get('/thcrap/th075/localization/options.json');
+      if(!config)throw Error('Incomplete TH075 language pack');
+      const font=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(config));
+      if(font.schema!=='th075-localization/2')throw Error('Update the th075 language pack to use font files');
+      if(!['/unifont.otf','/msgothic.ttc'].includes(font.fontFile)&&
+          !/^\/thcrap\/th075\/fonts\/language\.(?:ttf|ttc|otf)$/.test(font.fontFile))throw Error('Invalid th075 language font');
+      if(font.fontFile.startsWith('/thcrap/')&&!staged.has(font.fontFile))throw Error('Missing th075 language font');
+      if(!Array.isArray(font.encoding)||!font.encoding.length||font.encoding.length>65536)throw Error('Invalid th075 language encoding');
+      const codes=new Set();
+      for(const row of font.encoding){
+        if(!Array.isArray(row)||row.length!==2)throw Error('Invalid th075 language encoding');
+        const [code,unicode]=row;
+        if(!Number.isInteger(code)||code<0||code>65535||codes.has(code)||
+            !Number.isInteger(unicode)||unicode<32||unicode>0x10ffff||(unicode>=0xd800&&unicode<=0xdfff))throw Error('Invalid th075 language encoding');
+        codes.add(code);
+      }
       for(const [path,bytes]of staged){core.FS.mkdirTree(path.slice(0,path.lastIndexOf('/')));core.FS.writeFile(path,bytes);}
       core.th075Language=pack.language;
     }else if(!m.language||m.language==='ja'){
@@ -304,6 +319,11 @@ const initialized=(async()=>{
   const saveRoot=build.multiplayer?'/savesth075mp':'/savesth075';
   core.FS.mkdirTree(saveRoot);core.FS.mount(core.IDBFS,{},saveRoot);await sync(true);
   core.FS.mkdirTree(saveRoot+'/replay');core.FS.symlink(saveRoot,'/save');
-  for(const path of ['/fonts/original-glyphs.bin','/music/catalog.bin']){core.FS.mkdirTree(path.slice(0,path.lastIndexOf('/')));core.FS.writeFile(path,await bundle.read(path));}
+  const mapping=await fetch('./fonts/cp932.bin');
+  if(!mapping.ok)throw Error('CP932 map HTTP '+mapping.status);
+  const cp932=new Uint8Array(await mapping.arrayBuffer());
+  if(cp932.length!==131072)throw Error('Invalid CP932 mapping size');
+  core.FS.mkdirTree('/fonts');core.FS.writeFile('/fonts/cp932.bin',cp932);
+  core.FS.mkdirTree('/music');core.FS.writeFile('/music/catalog.bin',await bundle.read('/music/catalog.bin'));
   emit('ready',{roomPreview:build.multiplayer===true});
 })().catch(e=>{if(superseded(e))return false;fatal(e);throw e;});

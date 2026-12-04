@@ -68,7 +68,7 @@ export async function openSplitContent(indexUrl, indexHash, fetchAsset = fetch, 
       throw Error('Invalid TH075 multiplayer asset file');
     files.set(file.path, file);
   }
-  if (!files.has('/fonts/original-glyphs.bin') || !files.has('/music/catalog.bin'))
+  if (!files.has('/music/catalog.bin'))
     throw Error('Incomplete TH075 multiplayer asset index');
   return {
     gameplayIdentity: index.gameplayIdentity,

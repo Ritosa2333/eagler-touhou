@@ -32,7 +32,7 @@
   "installResources_missingTitle": "缺少必需资源",
   "installResources_visit": "前往",
   "installResources_missingRequired": "您需要导入启动游戏必需的原版游戏资源，才能开始下载内容。",
-  "installResources_acquire": "获取",
+  "installResources_acquire": "获取游戏",
   "installResources_title": "安装",
   "installResources_mode": "安装方式",
   "installResources_lazy": "按需下载",

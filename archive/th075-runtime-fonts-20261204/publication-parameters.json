@@ -1,0 +1,15 @@
+{
+  "passed": true,
+  "runtimeEvidence": "candidate shell snapshots only, not a frozen Runtime release",
+  "hashes": {
+    "runtime": "fa85e06c68887f1508967600b799c03204a33da4b8a4c329518d34b8a18cd097",
+    "multiplayerRuntime": "d654e2cf6ae5f2c8a2fa615a1e479c5c2d91df0cf107e0bd9501748ec7441d60"
+  },
+  "checks": [
+    "actual old/new shells with missing --game-resources rejected",
+    "actual shells with empty resource directory rejected",
+    "actual shells with unrelated game resources rejected",
+    "complete real localization/2 ZIP archives accepted",
+    "actual published GG75 language archive rejected by public entry"
+  ]
+}

@@ -106,13 +106,14 @@ test('TH075 multiplayer downloads only resources requested by the Runtime', asyn
     assert(!content.paths.includes('/music/sys99_ed.ogg'));
     assert.deepEqual(requests, [release.manifest]);
 
-    for (const path of [font, catalog, shared]) assert.deepEqual(Buffer.from(await content.read(path)), contents(path));
-    assert.deepEqual(requests, [release.manifest, ...[font, catalog, shared].map(assetName)]);
+    assert(!content.paths.includes(font));
+    for (const path of [catalog, shared]) assert.deepEqual(Buffer.from(await content.read(path)), contents(path));
+    assert.deepEqual(requests, [release.manifest, ...[catalog, shared].map(assetName)]);
     const match = [reimu, marisa, stage, '/music/00a.ogg'];
     await Promise.all([...match, reimu].map(async path => {
       assert.deepEqual(Buffer.from(await content.read(path)), contents(path));
     }));
-    assert.deepEqual(requests.slice(4), match.map(assetName));
+    assert.deepEqual(requests.slice(3), match.map(assetName));
     assert(!requests.includes(assetName(unused)));
     assert(!requests.includes(assetName('/music/00b.ogg')));
     await assert.rejects(content.read(story), /not declared/);
