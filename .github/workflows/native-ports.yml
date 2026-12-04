@@ -6,6 +6,11 @@ on:
       - 'common/cmake/**'
       - 'common/include/**'
       - 'common/src/**'
+      - 'ports/th08/**'
+      - 'ports/th08-mp/**'
+      - 'ports/th09/**'
+      - 'ports/th10/**'
+      - 'ports/th10-mp/**'
       - 'ports/th12/**'
       - 'ports/th12-mp/**'
       - 'ports/th17/**'
@@ -14,6 +19,9 @@ on:
 
 permissions:
   contents: read
+
+env:
+  EAGLER_CORE_PORTS: th08 th08-mp th09 th10 th10-mp
 
 jobs:
   linux:
@@ -91,3 +99,79 @@ jobs:
       - run: cmake --build --preset ${{ matrix.preset }} --parallel 2
       - if: matrix.preset != 'windows-arm64'
         run: ctest --test-dir ../../artifacts/native/th17/${{ matrix.preset }} -C Release --output-on-failure
+
+  core-linux:
+    name: Game cores | Linux | ${{ matrix.preset }}
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { preset: linux-x64, compiler: g++, emulator: '' }
+          - { preset: linux-arm64, compiler: g++-aarch64-linux-gnu, emulator: qemu-aarch64 }
+    env:
+      EAGLER_CORE_PRESET: ${{ matrix.preset }}
+      EAGLER_CORE_EMULATOR: ${{ matrix.emulator }}
+    steps:
+      - name: Install the core toolchain
+        env:
+          COMPILER: ${{ matrix.compiler }}
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates cmake ninja-build qemu-user "$COMPILER"
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            common
+            ports/th08
+            ports/th08-mp
+            ports/th09
+            ports/th10
+            ports/th10-mp
+      - name: Build game cores and run reference cases
+        run: |
+          for port in $EAGLER_CORE_PORTS; do
+            build="$RUNNER_TEMP/native-core/$port/$EAGLER_CORE_PRESET"
+            cmake --preset "$EAGLER_CORE_PRESET" -S "ports/$port" -B "$build" -DEAGLER_BUILD_SDL_HOST=OFF -DBUILD_TESTING=ON -DCMAKE_CROSSCOMPILING_EMULATOR="$EAGLER_CORE_EMULATOR"
+            cmake --build "$build" --parallel 2
+            case "$port" in
+              th10|th10-mp) ctest --test-dir "$build" --no-tests=error --output-on-failure ;;
+            esac
+          done
+
+  core-windows:
+    name: Game cores | Windows | ${{ matrix.preset }}
+    runs-on: windows-2022
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [windows-x64, windows-arm64]
+    env:
+      EAGLER_CORE_PRESET: ${{ matrix.preset }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            common
+            ports/th08
+            ports/th08-mp
+            ports/th09
+            ports/th10
+            ports/th10-mp
+      - name: Build game cores and run native reference cases
+        shell: pwsh
+        run: |
+          foreach ($port in $env:EAGLER_CORE_PORTS.Split(' ', [StringSplitOptions]::RemoveEmptyEntries)) {
+            $build = Join-Path $env:RUNNER_TEMP "native-core/$port/$env:EAGLER_CORE_PRESET"
+            cmake --preset $env:EAGLER_CORE_PRESET -S "ports/$port" -B $build -DEAGLER_BUILD_SDL_HOST=OFF -DBUILD_TESTING=ON
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            cmake --build $build --config Release --parallel 2
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            if ($env:EAGLER_CORE_PRESET -eq 'windows-x64' -and $port.StartsWith('th10')) {
+              ctest --test-dir $build -C Release --no-tests=error --output-on-failure
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            }
+          }
