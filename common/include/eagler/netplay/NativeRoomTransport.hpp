@@ -1,6 +1,7 @@
 #pragma once
 
 #include "PeerTransport.hpp"
+#include "NativeRoomSocket.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -9,55 +10,11 @@
 #include <optional>
 #include <string>
 #include <string_view>
-#include <variant>
 #include <vector>
 
 namespace Netplay
 {
 class NativeUdpTransport;
-
-// Room signaling and spectator messages keep their application-owned format.
-// Destruction releases polling, including a full unread receive queue.
-class NativeRoomSocket final
-{
-public:
-    using Binary = std::vector<std::byte>;
-    using Message = std::variant<Binary, std::string>;
-
-    explicit NativeRoomSocket(const std::string &url);
-    ~NativeRoomSocket();
-    bool IsOpen() const;
-    bool IsClosed() const;
-    // Request the close handshake. Destruction also releases unread messages.
-    void Close();
-    void Send(std::string message);
-    void Send(const std::uint8_t *data, std::size_t size);
-    std::optional<Message> Receive();
-    std::size_t BufferedAmount() const;
-    std::size_t AvailableAmount() const;
-
-private:
-    struct Impl;
-    std::unique_ptr<Impl> impl_;
-};
-
-// The socket outlives this sender. Destruction cancels queued work and joins
-// the worker before the caller closes the socket. A rejected enqueue leaves
-// its argument intact so the caller can retry in the original order.
-class NativeSpectatorSender final
-{
-public:
-    explicit NativeSpectatorSender(NativeRoomSocket &socket);
-    ~NativeSpectatorSender();
-    bool Enqueue(std::vector<std::uint8_t> &&packet, bool terminal = false);
-    bool Enqueue(std::string &&message);
-    bool Failed() const;
-    bool Pending() const;
-
-private:
-    struct Impl;
-    std::unique_ptr<Impl> impl_;
-};
 
 struct RouteSwitchStatus {
     const char *from = nullptr;

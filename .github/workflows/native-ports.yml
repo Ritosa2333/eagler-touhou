@@ -72,6 +72,12 @@ jobs:
             -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/rtc-sdk" \
             -DBUILD_SHARED_LIBS=OFF -DNO_MEDIA=ON -DNO_EXAMPLES=ON -DNO_TESTS=ON
           cmake --build "$RUNNER_TEMP/rtc-build" --target install --parallel 2
+          cmake -S common -B "$RUNNER_TEMP/room-service-tests" -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/rtc-sdk" \
+            -DEAGLER_COMMON_NATIVE_ROOM_SERVICES=ON -DCMAKE_DISABLE_FIND_PACKAGE_SDL3=ON
+          cmake --build "$RUNNER_TEMP/room-service-tests" --target eagler_common_native_lobby_test --parallel 2
+          ctest --test-dir "$RUNNER_TEMP/room-service-tests" --no-tests=error --output-on-failure \
+            -R '^eagler-common\.native-lobby$'
           cmake -S common -B "$RUNNER_TEMP/room-tests" -G Ninja \
             -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/rtc-sdk" \
             -DEAGLER_COMMON_NATIVE_WEBRTC=ON -DEAGLER_COMMON_NATIVE_ROOM=ON
