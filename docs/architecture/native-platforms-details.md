@@ -174,7 +174,7 @@ th17 的旧宿主在游戏线程等待 250 ms 时停止补给。Windows 和 Linu
 
 TLS 证书链与主机名由 SDK 校验，Windows 宿主提供系统根证书，证书不可用时拒绝连接。Windows 房间构建要求包含校验补丁的 SDK，已有运行包需随 SDK 重建并按候选验收。[依赖接入](../../common/third_party/libdatachannel/README.md) | [证书与关闭验收](../../archive/native-platform-audit-20261130/README.md#原生-websocket-证书校验)
 
-th09 宿主接入录像上传实现，复用现有 HTTP 服务处理本作地址与重试。房间按原时序配对授权和文件，回执通道属于原连接。上传函数可能从连接或游戏线程调用，任务拥有数据，后台完成时只提交回执。默认连接入口关闭此能力。[宿主实现](../../ports/th09/desktop/MatchReplayUpload.cpp) | [房间接口](../../common/include/eagler/netplay/NativeRoomTransport.hpp)
+th09 宿主接入录像上传实现，复用现有 HTTP 服务处理本作地址与重试。房间按原时序配对授权和文件，回执通道属于原连接。上传函数可能从连接或游戏线程调用，任务拥有数据，后台完成时只提交回执。默认连接入口关闭此能力。[宿主实现](../../ports/th09/desktop/MatchReplayUpload.cpp) | [房间接口](../../common/include/eagler/netplay/NativeRoomTransport.hpp) | [行为与构建验收](../../archive/native-platform-audit-20261130/README.md#th09-宿主录像上传)
 
 玩家的 WebRTC DataChannel 需要兼容浏览器的 SCTP、DTLS 与 ICE 协议栈。libdatachannel 提供这一实现，其他兼容实现也可承载相同的应用消息。其 ICE 后端可选择 libjuice 或 libnice。libnice 本身负责 ICE，并引入 GLib 依赖，单独使用时还需接入 DTLS、SCTP 与 DataChannel 协商才能连接浏览器。后端选择按目标网络能力与交付成本验收，现有 libnice 混合平台结果见下表。[DataChannel 标准](https://www.rfc-editor.org/rfc/rfc8831.html) | [后端选项](https://github.com/paullouisageneau/libdatachannel/blob/master/BUILDING.md) | [libnice](https://libnice.freedesktop.org/)
 
@@ -252,7 +252,7 @@ th08、th10、th11、th15 多人入口核对房间外层 `runtimeGeneration`，t
 | 先处理 | 制品集合与游戏兼容版本耦合 | 公共准备已分离参照身份，th09 两类参照均通过实际房间 | 制品集合更新与兼容声明分别核验。网页参照通过 Windows 原生／网页 RTC 玩家及原生迟加入观战，原生参照通过新旧 Windows 程序的实际 Ready、Start 和 RTC。各作具体参照发布、桌面壳接入及跨 ABI 行为继续验收。[声明及边界](../../archive/native-platform-audit-20261130/README.md#th09-兼容版本分离) |
 | 先处理 | 原生准备缺少产品、目标与入口约束 | th08、th09、th10、th11、th15 的 Windows/Linux x64 入口已接入，th08、th10 另通过 Linux arm64 入口检查，th09 arm64 已核对实际包身份 | th08、th10 完成 84 项 x64、42 项 arm64 入口检查及 Linux x64 四种房间回归，默认回滚与固定延迟的跨架构观战四组通过。th08 新包完成 500 帧状态对照，th10 arm64 准备包完成 2,499 帧对照，th09 arm64 完整回放继续验收，其余宿主沿共用准备接入。[x64 回归](../../archive/native-platform-audit-20261130/README.md#th08th10-原生准备入口) \| [arm64 入口与房间](../../archive/native-platform-audit-20261130/README.md#linux-运行程序文件识别) \| [大厅验收](../../archive/native-platform-audit-20261130/README.md#原生大厅准备) |
 | 持续验收 | 原生交付和回归覆盖不完整 | th11、th12、th13 两端与 th14 房间已复测，其余覆盖继续扩展 | 原生 CI 分别检查 th08、th09、th10 的跨架构核心及 Linux 完整 SDL 宿主，Windows 宿主与设备回归按运行包验收。th12 三份真实录像在两端合计 154,774 个游标及分数一致，正常节拍存在偶发提交长帧。th13 本轮来源合并包的 demo2 有 4,044 个实战采样，P99 为 3.91 ms，最大 18.37 ms，一次孤立超限。实际观战保存的 2,600 帧录像已完整回放。th14 独立运行包的 demo2 有 5,582 个实战采样，P99 为 3.56 ms，最大 5.83 ms。继续核对其余功能、动态库与设备行为。[th12 复测](../../archive/native-platform-audit-20261130/README.md#原生-sdl-复测) \| [th13 来源与帧时](../../archive/native-platform-audit-20261130/README.md#th13-来源历史) \| [运行包复测](../../archive/native-platform-audit-20261130/README.md#windows-运行包) \| [CI](../../.github/workflows/native-ports.yml) |
-| 持续整理 | Web 构建缓存粒度过粗 | th08、th10 多人构建包含整个共用头目录 | 原生专属 Stage 头变更会触发 Web 整作重编，本轮 Wasm 与加载器输出均逐字节相同。后续按编译器实际依赖收敛缓存输入，同时验证头文件修改能正确失效。[th08 构建](../../ports/th08-mp/portable/build.mjs) \| [th10 构建](../../ports/th10-mp/portable/build.mjs) |
+| 持续整理 | Web 构建缓存粒度过粗 | th08、th10 多人版及 th09 构建包含整个共用头目录 | 原生专属头变更会触发 Web 整作重编，三作 Wasm 与加载器输出均逐字节相同。后续按编译器实际依赖收敛缓存输入，同时验证头文件修改能正确失效。[th08 构建](../../ports/th08-mp/portable/build.mjs) \| [th09 构建](../../ports/th09/web/scripts/build-sdl.mjs) \| [th10 构建](../../ports/th10-mp/portable/build.mjs) |
 | 持续整理 | 端口测试依赖容器目录与已跟踪产物 | th13 两版已确认 | 两版各有六个已跟踪测试程序，部分真实资源测试使用固定容器路径。沿测试资源入口和生成目录约定清理，本轮回归均重新编译。[核对范围](../../archive/native-platform-audit-20261130/README.md#th13-来源历史) |
 
 ## 推进与验收
