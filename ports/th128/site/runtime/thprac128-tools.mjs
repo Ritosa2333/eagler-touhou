@@ -25,7 +25,13 @@ export class Thprac128LogicClock{
   if(this.previous===null||!active){this.previous=now;this.debt=0;this.fixed.advance(this.virtual,false);return{steps:0,stalled:false};}
   const elapsed=now-this.previous;this.previous=now;if(elapsed<0||elapsed>250){this.debt=0;this.fixed.advance(this.virtual,false);return{steps:0,stalled:true};}
   this.debt+=elapsed*fps/60;let steps=0;
-  while(this.debt>0&&steps<256){const delta=Math.min(this.debt,(Math.min(4,256-steps))*this.fixed.step);this.debt-=delta;this.virtual+=delta;steps+=this.fixed.advance(this.virtual,true).steps;}
+  // At normal speed use the same callback budget as ordinary play. Keep
+  // undispatched time for subsequent callbacks so a late display loses no ticks.
+  const budget=fps===60?4:256;
+  while(this.debt>0&&steps<budget){
+   const delta=Math.min(this.debt,Math.min(4,budget-steps)*this.fixed.step);
+   this.debt-=delta;this.virtual+=delta;steps+=this.fixed.advance(this.virtual,true).steps;
+  }
   return{steps,stalled:false};
  }
 }
