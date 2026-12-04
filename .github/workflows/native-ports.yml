@@ -107,16 +107,16 @@ jobs:
           - { port: th17-mp, preset: linux-arm64, arch: arm64, compiler: g++-aarch64-linux-gnu, emulator: qemu-aarch64 }
           - { port: th12, preset: linux-arm64, arch: arm64, compiler: g++-aarch64-linux-gnu, emulator: qemu-aarch64 }
           - { port: th13, preset: linux-x64, arch: amd64, compiler: g++, emulator: '' }
-          - { port: th13, preset: linux-arm64, arch: arm64, compiler: g++-aarch64-linux-gnu, emulator: qemu-aarch64' }
+          - { port: th13, preset: linux-arm64, arch: arm64, compiler: g++-aarch64-linux-gnu, emulator: qemu-aarch64 }
           - { port: th13-mp, preset: linux-x64, arch: amd64, compiler: g++, emulator: '' }
-          - { port: th13-mp, preset: linux-arm64, arch: arm64, compiler: g++-aarch64-linux-gnu, emulator: qemu-aarch64' }
+          - { port: th13-mp, preset: linux-arm64, arch: arm64, compiler: g++-aarch64-linux-gnu, emulator: qemu-aarch64 }
           - { port: th14, preset: linux-x64, arch: amd64, compiler: g++, emulator: '' }
-          - { port: th14, preset: linux-arm64, arch: arm64, compiler: g++-aarch64-linux-gnu, emulator: qemu-aarch64' }
+          - { port: th14, preset: linux-arm64, arch: arm64, compiler: g++-aarch64-linux-gnu, emulator: qemu-aarch64 }
           - { port: th14-mp, preset: linux-x64, arch: amd64, compiler: g++, emulator: '' }
-          - { port: th14-mp, preset: linux-arm64, arch: arm64, compiler: g++-aarch64-linux-gnu, emulator: qemu-aarch64' }
+          - { port: th14-mp, preset: linux-arm64, arch: arm64, compiler: g++-aarch64-linux-gnu, emulator: qemu-aarch64 }
           - { port: th16, preset: linux-x64, arch: amd64, compiler: g++, emulator: '' }
-          - { port: th16, preset: linux-arm64, arch: arm64, compiler: g++-aarch64-linux-gnu, emulator: qemu-aarch64' }
-          - { port: th17, preset: linux-arm64, arch: arm64, compiler: g++-aarch64-linux-gnu, emulator: qemu-aarch64' }
+          - { port: th16, preset: linux-arm64, arch: arm64, compiler: g++-aarch64-linux-gnu, emulator: qemu-aarch64 }
+          - { port: th17, preset: linux-arm64, arch: arm64, compiler: g++-aarch64-linux-gnu, emulator: qemu-aarch64 }
           - { port: th17-mp, preset: linux-x64, arch: amd64, compiler: g++, emulator: '' }
     steps:
       - name: Install target toolchain and SDL development files
@@ -142,6 +142,7 @@ jobs:
             tools/ports/check-native-entry.mjs
             ports/th08/desktop
             ports/th10/tests
+            ports/th14/tests/native
             ports/${{ matrix.port }}
             ports/th17/tests/native
       - uses: actions/setup-node@v7
