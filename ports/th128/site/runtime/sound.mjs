@@ -179,8 +179,7 @@ function originalSoundPCM(context, bytes) {
     throw new Error('Invalid original WAV PCM alignment');
   }
 
-  // decodeAudioData converts to the context rate at load time. Keep the
-  // source PCM rate here so the output channel resamples only while mixing.
+  // Keep the original PCM for every audio output rate.
   const frames = data.size / alignment;
   const buffer = context.createBuffer(channels, frames, sampleRate);
   for (let channel = 0; channel < channels; channel++) {
@@ -195,6 +194,7 @@ function originalSoundPCM(context, bytes) {
 
 export class GameSoundQueue {
   #ownedIdentityHost;
+  static #lowRateWeights;
   constructor(context,gain){
     this.context=context;this.gain=gain;this.buffers=new Map();this.channels=new Map();
     this.pendingIds=new Set();this.disposed=false;this.identityHost=new SoundIdentityHost();this.retiredChannels=new Set();
@@ -211,8 +211,40 @@ export class GameSoundQueue {
       const buffer=originalSoundPCM(this.context,bytes)??await this.context.decodeAudioData(bytes);
       if(this.disposed||signal?.aborted)return;
       if(buffer.numberOfChannels!==1&&buffer.numberOfChannels!==2)throw new Error('Unsupported original WAV channel count');
-      this.buffers.set(Number(identifier),{buffer,volumeRaw:sound.volumeRaw,loop:Boolean(sound.loop)});
+      const item={buffer,volumeRaw:sound.volumeRaw,loop:Boolean(sound.loop)};
+      this.#playbackBuffer(item);
+      this.buffers.set(Number(identifier),item);
     }
+  }
+  #playbackBuffer(item) {
+    const {buffer} = item, rate = this.context.sampleRate;
+    // At 22,050 Hz Chromium's linear interpolation attenuates transients.
+    // Four windowed sinc taps track the measured DirectSound output more closely.
+    if (buffer.sampleRate !== 22050 || !(rate > buffer.sampleRate)) return buffer;
+    const outputs = item.outputs ??= new Map();
+    if (outputs.has(rate)) return outputs.get(rate);
+    const weights = GameSoundQueue.#lowRateWeights ??= Array.from({length: 257}, (_, phase) => {
+      const sinc = x => x === 0 ? 1 : Math.sin(Math.PI*x)/(Math.PI*x);
+      const taps = [-1, 0, 1, 2].map(offset => {
+        const x = phase/256 - offset;
+        return Math.abs(x) < 2 ? sinc(0.95*x)*sinc(x/2) : 0;
+      });
+      const sum = taps.reduce((total, value) => total + value, 0);
+      return taps.map(value => value/sum);
+    });
+    const ratio = buffer.sampleRate/rate;
+    const output = this.context.createBuffer(buffer.numberOfChannels, Math.round(buffer.length/ratio), rate);
+    for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
+      const input = buffer.getChannelData(channel), result = output.getChannelData(channel);
+      for (let frame = 0; frame < result.length; frame++) {
+        const position = frame*ratio, left = Math.floor(position);
+        const [before, first, second, after] = weights[Math.round((position-left)*256)];
+        result[frame] = before*(input[left-1] ?? 0) + first*(input[left] ?? 0)
+          + second*(input[left+1] ?? 0) + after*(input[left+2] ?? 0);
+      }
+    }
+    outputs.set(rate, output);
+    return output;
   }
   enqueue(identifier,positionX){
     if(this.disposed)throw new Error('Game sound service is disposed');
@@ -315,7 +347,7 @@ export class GameSoundQueue {
       }
       const {left,right,splitter}=channel.pan;
       const [leftGain,rightGain]=directSoundPanGains(pan);
-      source.buffer=channel.item.buffer;
+      source.buffer=this.#playbackBuffer(channel.item);
       source.loop=Boolean(channel.item.loop);
       channel.gain.gain.value=Math.pow(10,channel.item.volumeRaw/2000);
       left.gain.value=leftGain;

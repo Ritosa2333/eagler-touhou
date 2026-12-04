@@ -3,15 +3,25 @@ import assert from 'node:assert/strict';
 import {createJapaneseDialoguePainter} from '../site/runtime/shared-text.mjs';
 
 test('Japanese dialogue keeps the native glyph pitch and four-bit coverage when cached', () => {
-  const surfaces = [], glyphs = [], uploads = [], draws = [];
+  const surfaces = [], glyphs = [], uploads = [], draws = [], sourceOptions = [], resamples = [];
   const makeCanvas = () => {
-    const canvas = {width: 0, height: 0, getContext: () => ({
+    const canvas = {width: 0, height: 0, getContext: (_type, options) => ({
       measureText: () => ({width: 72}),
+      fillRect(...args) {sourceOptions.push([options, this.fillStyle, ...args]);},
       fillText(...args) {glyphs.push([this.font, ...args]);},
-      drawImage() {},
+      drawImage(...args) {resamples.push([canvas, this.imageSmoothingEnabled, ...args]);},
       getImageData() {
         const data = new Uint8ClampedArray(canvas.width * canvas.height * 4);
-        for (let index = 3; index < data.length; index += 4) data[index] = 128;
+        if (glyphs.at(-1)?.[1] === '・') {
+          for (let y = 8; y <= 10; y++) {
+            for (let x = 6; x <= 9; x++) data[4 * (y * canvas.width + x) + 3] = 255;
+          }
+        } else {
+          for (let index = 0; index < data.length; index += 4) {
+            data[index + 1] = 239;
+            data[index + 3] = 255;
+          }
+        }
         return {data};
       },
       createImageData(width, height) {
@@ -31,12 +41,30 @@ test('Japanese dialogue keeps the native glyph pitch and four-bit coverage when 
   paint(context, line);
   paint(context, {...line, y: 280, alpha: 0.5});
   assert.deepEqual(glyphs.map(([, character, x, y]) => [character, x, y]), [
-    ['居', 1, 2], ['A', 41, 2], ['る', 61, 2],
+    ['居', 0, 2], ['A', 40, 2], ['る', 60, 2],
   ]);
-  assert.ok(glyphs.every(([font]) => /^400 38px .*MS Mincho/.test(font)));
-  assert.deepEqual(surfaces.map(({width,height}) => [width,height]), [[100,40],[50,20]]);
+  assert.ok(glyphs.every(([font]) => /^400 40px .*MS Mincho/.test(font)));
+  assert.deepEqual(sourceOptions, [[{alpha: false, willReadFrequently: true}, '#fff', 0, 0, 100, 44]]);
+  assert.deepEqual(surfaces.map(({width,height}) => [width,height]), [[100,44],[50,20]]);
   assert.equal(uploads.length, 1);
-  assert.ok(uploads[0].data.every((value,index) => value === (index % 4 === 3 ? 187 : 0)));
-  assert.deepEqual(draws, [[surfaces[1],0,-1,false],[surfaces[1],0,-1,false]]);
+  assert.ok(uploads[0].data.every((value,index) => value === (index % 4 === 3 ? 255 : 0)));
+  assert.deepEqual(draws, [[surfaces[1],0,0,false],[surfaces[1],0,0,false]]);
   assert.equal(context.globalAlpha, 0.5);
+
+  paint(context, {...line, sx: 504 / 512});
+  assert.deepEqual(resamples, [[surfaces[2], true, surfaces[1], 0, 0, 50 * 504 / 512, 20]]);
+  assert.deepEqual(draws[2], [surfaces[2], 0, 0, false]);
+
+  paint(context, {...line, text: '・・・・', font: 8, rubyPitch: 18});
+  assert.deepEqual(glyphs.slice(3).map(([, character, x, y]) => [character, x, y]), [
+    ['・', 0, 2], ['・', 36, 2], ['・', 72, 2], ['・', 108, 2],
+  ]);
+  assert.ok(glyphs.slice(3).every(([font]) => /^700 15px .*MS Mincho/.test(font)));
+  assert.equal(surfaces[3].height, 44);
+  assert.deepEqual(draws[3], [surfaces[4], 0, 0, false]);
+  const ruby = uploads[1];
+  const rgbaAlpha = (x,y) => ruby.data[4 * (y * ruby.width + x) + 3] / 17;
+  assert.deepEqual([3,4,5].map(y => [2,3,4,5].map(x => rgbaAlpha(x,y))), [
+    [0,5,5,0], [1,13,13,1], [0,1,1,0],
+  ]);
 });

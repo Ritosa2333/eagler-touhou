@@ -57,33 +57,54 @@ export function fitText(context, text, variant, size, width, minSize) {
   return Math.min(width, context.measureText(text).width);
 }
 
-const triangleWeights = [1, 3, 3, 1];
-// Canvas grayscale coverage is lighter than the original GDI dialogue
-// raster at the same script pitch. Apply the coverage curve before filtering.
-const dialogueCoverage = Uint8Array.from({length: 256}, (_, alpha) => Math.round(255 * Math.sqrt(alpha / 255)));
+const dialogueSourceHeight = 44;
+const dialogueTextureHeight = 20;
+const dialogueColumnWeights = [1, 7, 7, 1];
 
-function uploadDialogueCoverage(source, context, width, height, coverageCurve) {
-  const sourceWidth = width * 2, sourceHeight = height * 2;
-  const input = source.getImageData(0, 0, sourceWidth, sourceHeight).data;
-  const output = context.createImageData(width, height);
-  // The original draws at 2×, downsamples with D3DX_FILTER_TRIANGLE, then
-  // stores coverage in the alpha nibble of the dialogue texture.
-  for (let y = 0; y < height; y++) {
-    const top = 2 * y - 1;
+// Integral of a unit triangle. D3DX_FILTER_TRIANGLE averages this
+// interpolation over the source area represented by each destination texel.
+function integratedTriangle(x) {
+  const tail = Math.max(0, 1 - Math.abs(x));
+  const area = tail * tail / 2;
+  return x < 0 ? area : 1 - area;
+}
+
+const dialogueRowWeights = Array.from({length: dialogueTextureHeight}, (_, row) => {
+  const stride = dialogueSourceHeight / dialogueTextureHeight;
+  const top = row * stride - 0.5;
+  const bottom = top + stride;
+  const rows = [];
+  for (let y = Math.floor(top); y <= Math.ceil(bottom); y++) {
+    const weight = (integratedTriangle(bottom - y) - integratedTriangle(top - y)) / stride;
+    if (weight > 0) rows.push([Math.max(0, Math.min(dialogueSourceHeight - 1, y)), weight]);
+  }
+  return rows;
+});
+
+function uploadDialogueCoverage(source, context, width, ruby) {
+  const sourceWidth = width * 2;
+  const input = source.getImageData(0, 0, sourceWidth, dialogueSourceHeight).data;
+  const output = context.createImageData(width, dialogueTextureHeight);
+  // Original dialogue starts with a monochrome GDI mask, then D3DX filters
+  // 44 source rows into the 20-row texture. Use the LCD center channel for
+  // body strokes and grayscale coverage for small, bold ruby.
+  const mask = new Uint8Array(input.length / 4);
+  for (let i = 0; i < mask.length; i++) {
+    mask[i] = ruby ? input[4 * i + 3] >= 25 : input[4 * i + 1] <= 239;
+  }
+  for (let y = 0; y < dialogueTextureHeight; y++) {
     for (let x = 0; x < width; x++) {
       const left = 2 * x - 1;
       let coverage = 0;
-      for (let row = 0; row < 4; row++) {
-        const offset = Math.max(0, Math.min(sourceHeight - 1, top + row)) * sourceWidth;
+      for (const [row, weight] of dialogueRowWeights[y]) {
         let horizontal = 0;
         for (let column = 0; column < 4; column++) {
-          const sample = offset + Math.max(0, Math.min(sourceWidth - 1, left + column));
-          const alpha = input[4 * sample + 3];
-          horizontal += (coverageCurve ? coverageCurve[alpha] : alpha) * triangleWeights[column];
+          const sample = row * sourceWidth + Math.max(0, Math.min(sourceWidth - 1, left + column));
+          horizontal += mask[sample] * dialogueColumnWeights[column];
         }
-        coverage += horizontal * triangleWeights[row];
+        coverage += horizontal * weight;
       }
-      output.data[4 * (y * width + x) + 3] = Math.round(coverage / (64 * 17)) * 17;
+      output.data[4 * (y * width + x) + 3] = Math.round(coverage * 15 / 16) * 17;
     }
   }
   context.putImageData(output, 0, 0);
@@ -92,28 +113,35 @@ function uploadDialogueCoverage(source, context, width, height, coverageCurve) {
 export function createJapaneseDialoguePainter(makeCanvas = () => document.createElement('canvas')) {
   const family = '"MS Mincho", "ＭＳ 明朝", "Hiragino Mincho ProN", "Noto Serif CJK JP", serif';
   const textures = new Map();
+  let animated;
 
   return (context, line) => {
-    if (!line.text || line.alpha <= 0) return;
-    const key = `${line.font}:${line.text}`;
+    if (!line.text || line.alpha <= 0 || line.sx === 0 || line.sy === 0) return;
+    const key = `${line.font}:${line.rubyPitch ?? 0}:${line.text}`;
     let texture = textures.get(key);
     if (!texture) {
       const ruby = line.font === 8;
-      const rasterSize = ruby ? 15 : line.font === 18 ? 32 : 38;
-      const textureHeight = ruby ? 9 : 20;
+      const rasterSize = ruby ? 15 : line.font === 18 ? 32 : 40;
       const glyphs = Array.from(line.text, character => {
         const code = character.codePointAt(0);
         const halfWidth = code < 0x80 || (code >= 0xff61 && code <= 0xff9f);
-        return {character, advance: (ruby ? 8 : 20) * (halfWidth ? 1 : 2)};
+        const advance = ruby ? 2 * (line.rubyPitch || 8) : halfWidth ? 20 : 40;
+        return {character, advance};
       });
-      const sourceWidth = Math.min(1024, glyphs.reduce((width, {advance}) => width + advance, 0));
+      const padding = ruby ? Math.max(0, 16 - glyphs.at(-1).advance) : 0;
+      const sourceWidth = Math.min(1024, padding + glyphs.reduce((width, {advance}) => width + advance, 0));
       const source = makeCanvas();
       source.width = sourceWidth;
-      source.height = 2 * textureHeight;
-      const raster = source.getContext('2d', {willReadFrequently: true});
+      source.height = dialogueSourceHeight;
+      const raster = source.getContext('2d', {alpha: ruby, willReadFrequently: true});
+      if (!ruby) {
+        raster.fillStyle = '#fff';
+        raster.fillRect(0, 0, source.width, source.height);
+        raster.fillStyle = '#000';
+      }
       raster.font = `${ruby ? 700 : 400} ${rasterSize}px ${family}`;
       raster.textBaseline = 'top';
-      let position = ruby ? 0 : 1;
+      let position = 0;
       for (const {character, advance} of glyphs) {
         if (position >= sourceWidth) break;
         raster.fillText(character, position, 2);
@@ -122,18 +150,31 @@ export function createJapaneseDialoguePainter(makeCanvas = () => document.create
 
       texture = makeCanvas();
       texture.width = sourceWidth / 2;
-      texture.height = textureHeight;
-      uploadDialogueCoverage(raster, texture.getContext('2d'), texture.width, texture.height, ruby ? null : dialogueCoverage);
+      texture.height = dialogueTextureHeight;
+      uploadDialogueCoverage(raster, texture.getContext('2d'), texture.width, ruby);
       if (textures.size >= 32) textures.delete(textures.keys().next().value);
       textures.set(key, texture);
     }
 
+    if (Math.abs(line.sx) !== 1 || Math.abs(line.sy) !== 1) {
+      // Filter the animated texture in game pixels before scaling the viewport.
+      const width = texture.width * Math.abs(line.sx);
+      const height = texture.height * Math.abs(line.sy);
+      animated ??= makeCanvas();
+      animated.width = Math.ceil(width);
+      animated.height = Math.ceil(height);
+      const resample = animated.getContext('2d');
+      resample.imageSmoothingEnabled = true;
+      resample.drawImage(texture, 0, 0, width, height);
+      texture = animated;
+    }
+
     context.save();
     context.translate(line.x, line.y);
-    context.scale(line.sx, line.sy);
+    context.scale(Math.sign(line.sx), Math.sign(line.sy));
     context.globalAlpha = line.alpha;
     context.imageSmoothingEnabled = false;
-    context.drawImage(texture, 0, line.font === 8 ? 1 : -1);
+    context.drawImage(texture, 0, 0);
     context.restore();
   };
 }
