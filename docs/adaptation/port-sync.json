@@ -4408,6 +4408,26 @@
               "note": "按 Emscripten 区分网页 OGG 与原生 PCM，修复此前原生适配引入的网页资源判断；两版 Wasm 初始化与原生适配前的网页参照逐字节相同"
             }
           ]
+        },
+        "native-build": {
+          "paths": [
+            "CMakeLists.txt",
+            "CMakePresets.json"
+          ],
+          "base": "e22c6c84fc6cb31af3d2d4bf60783ec31355d636",
+          "history": [
+            {
+              "kind": "manual",
+              "base": "b01be80fb24c9b57dfa861dd2848993bdda94636",
+              "source": "e22c6c84fc6cb31af3d2d4bf60783ec31355d636",
+              "targetHead": "1dbf81ef506363afbe715f92ef7a4710bf28aebe",
+              "paths": [
+                "ports/th13-mp/CMakeLists.txt",
+                "ports/th13-mp/CMakePresets.json"
+              ],
+              "note": "原生构建拆分（519d31345、e22c6c84f）已由 th13-mp 的 9026fb6d5、fe22bbb33 接收：th13mp_runtime 只收非传输多人规则，NetplayRuntime.cpp 与 Session.cpp 归宿主可执行文件；多人版专属为原生运行时身份校验和会话契约 CTest"
+            }
+          ]
         }
       }
     },
@@ -4789,7 +4809,7 @@
     "th14": {
       "normal": "ports/th14",
       "multiplayer": "ports/th14-mp",
-      "base": "b62b3e970cb4bf286bff1af8c459c4741379eede",
+      "base": "c3121ba6b51a86795d6f6eb4272b93baca87ed7d",
       "history": [
         {
           "kind": "manual",
@@ -4882,6 +4902,23 @@
             "ports/th14-mp/runtimes/th12/th12_web/cpp/sdl/Application.cpp"
           ],
           "note": "两版原生事件入口复用既有短按缓冲，Web目标文件逐字节相同，保留模式专属事件处理。"
+        },
+        {
+          "kind": "manual",
+          "base": "b62b3e970cb4bf286bff1af8c459c4741379eede",
+          "source": "c3121ba6b51a86795d6f6eb4272b93baca87ed7d",
+          "targetHead": "1dbf81ef506363afbe715f92ef7a4710bf28aebe",
+          "paths": [
+            "ports/th14-mp/CMakeLists.txt",
+            "ports/th14-mp/CMakePresets.json",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/GameResources.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/Localization.cpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/MsvcCompat.hpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/RuntimeHost.hpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/game/StageCppWorkerTh14.hpp",
+            "ports/th14-mp/runtimes/th12/th12_web/cpp/sdl/RuntimeHost.cpp"
+          ],
+          "note": "核心 SDL 剥离与静态库拆分已由 th14-mp 的 11eabf711 接收：RuntimeHost 接缝、MsvcCompat 与 th14mp_runtime（含 BattleImageTh14、RoomSetupTh14）；多人版专属为 RoomTh14 归宿主可执行文件与原生运行时身份校验"
         }
       ]
     }
