@@ -62,7 +62,7 @@ ctest --test-dir build/common -C Release --output-on-failure
 
 `EAGLER_COMMON_NATIVE_HTTP` 可独立启用 HTTP 组件，房间组件自动启用它。依赖 libcurl 8.12 及以上的 HTTPS、threadsafe 能力，通过 `CURL_DIR` 或 `CMAKE_PREFIX_PATH` 接入。调用方在已有工作线程同步发送并持有请求数据，组件负责 URL、代理、TLS 和有界响应。HTTPS 校验证书与主机名，明文 HTTP 限于 `127.0.0.1`。Windows 使用系统代理选择，显式代理环境变量交给 libcurl；本机账户请求关闭代理。[接口](include/eagler/netplay/NativeHttp.hpp) | [验证范围](../archive/native-platform-audit-20261130/README.md#原生-http-依赖)
 
-原生安装在应用链接完成后登记。动态库目录由 CMake 的传递依赖提供；组件通过目标属性 `EAGLER_NATIVE_RUNTIME_FILES` 声明随应用交付的文件，安装入口按实际链接关系收集。HTTP 组件声明 curl 许可，th09 的界面接入声明各自资源与许可。
+原生安装在应用链接完成后登记。动态库目录由 CMake 的传递依赖提供；组件通过目标属性 `EAGLER_NATIVE_RUNTIME_FILES` 声明随应用交付的文件，安装入口按实际链接关系收集。HTTP 组件声明 curl 许可，UDP 组件声明 ENet 许可，作品界面接入声明自身资源与许可。
 
 `EAGLER_COMMON_NATIVE_ROOM` 额外依赖 SDL 3.2 及以上，用 SDL 进程和管道接口启动本地 Swarm TURN 辅助器。连接工作线程发送授权消息并等待就绪，支持取消和两秒超时。房间释放管道后，辅助器通过标准输入 EOF 退出。Windows 在程序目录查找 `eagler-swarm-turn.exe`，Linux 查找 `eagler-swarm-turn`；辅助器缺失或启动失败时沿用现有 TURN 回退。实际辅助器制品及转发链路按目标平台分别验收。[宿主与回归范围](../archive/native-platform-audit-20261130/README.md#原生辅助进程依赖)
 

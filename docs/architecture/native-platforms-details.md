@@ -148,7 +148,7 @@ SDL 文件路径、设备回调及直接链接 GLES 的接入按 Emscripten 与�
 
 SDL、RtMidi、libdatachannel 与 ENet 按各自接口接入。th08、th10、th11、th14、th15、th17 的十二个音频宿主在第三方头文件边界保存并恢复内联宏，应用已移除 `mincore` 链接，th10、th11 也移除了多余的 `winmm` 链接。ENet 的 Windows 后端使用 WinMM 计时，进程内存预算等系统接口由对应平台实现接入。[系统库与运行验证](../../archive/native-platform-audit-20261130/README.md#原生系统库依赖)
 
-本地 TURN 辅助进程使用 SDL 3.2，录像上传与 th09 本机账户接口共用 libcurl。HTTP 组件可独立构建，Windows 系统代理选择留在平台接入中。应用在依赖组装完成后登记安装，运行库目录沿 CMake 的链接关系收集。辅助器制品、实际转发及各平台 SDK 继续分别验收。[辅助进程](../../archive/native-platform-audit-20261130/README.md#原生辅助进程依赖) | [HTTP 与依赖交付](../../archive/native-platform-audit-20261130/README.md#原生-http-依赖)
+本地 TURN 辅助进程使用 SDL 3.2，录像上传与 th09 本机账户接口共用 libcurl。HTTP 组件可独立构建，Windows 系统代理选择留在平台接入中。应用组装完成后统一安装，运行库沿链接关系收集；ENet 等附带文件由所属组件声明。辅助器制品、实际转发及各平台 SDK 继续分别验收。[辅助进程](../../archive/native-platform-audit-20261130/README.md#原生辅助进程依赖) | [依赖文件约定](../../common/README.md#cmake-组件)
 
 ### 音频设备的线程与生命周期
 
