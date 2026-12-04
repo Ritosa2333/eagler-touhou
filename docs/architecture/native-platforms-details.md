@@ -182,6 +182,8 @@ th14 的纯延迟房间通过模式关闭回滚。Start 请求中的 `prediction
 
 th10 的实战断线先完成既有连接恢复，再由原生入口返回房间。本地结算继续处理接收与会话退役，连接结束时沿用已生成的结果菜单。[运行时边界](../../ports/th10-mp/web/cpp/multiplayer/NetplayRuntime.cpp) | [实际强退与界面验收](../../archive/native-platform-audit-20261130/README.md#th10-断线恢复与原生界面)
 
+原生自适应路径的活跃状态由现有会话状态提供，等待远端输入时继续探测，观战、回放和结算时关闭。th08-mp、th10-mp 在网络 Pump 前经 Stage 转交该状态，沿用各自路径确认策略。[th08 接线](../../ports/th08-mp/web/cpp/multiplayer/NetworkConnection.cpp) | [th10 接线](../../ports/th10-mp/web/cpp/multiplayer/NetplayRuntime.cpp)
+
 ### 运行包身份与兼容版本
 
 原生准备沿用发布文件校验，并在启动前确定下列结果。现有 Web Runtime generation 继续按 HTML 入口及其文件集合工作，原生入口按自己的目标平台选择。
@@ -244,10 +246,11 @@ th08、th10、th11、th15 多人入口核对房间外层 `runtimeGeneration`，t
 | 持续验收 | th10 完整宿主帧时 | Windows x64 MP 正常节拍已有记录 | 设备迁移后的 2,498 个 MP 实战采样 P95 为 2.15 ms、P99 为 2.80 ms，一帧达到 61.10 ms，最长超限段为 1，首帧计入，原因未确认。Extra 的 39,111 个实战采样 P95 3.44 ms、P99 4.96 ms 为迁移前记录。定位音效修复后的窗口帧时待补。Linux 当前两份普通录像与多人录像的有序状态和 Windows 相同，使用软件渲染验证行为。交换间隔为 0。[定位与 Linux 记录](../../archive/native-platform-audit-20261130/README.md#th10-原生定位音效) \| [既有 Extra 记录](../../archive/native-platform-audit-20261130/README.md#th10-整作原生位宽) |
 | 持续验收 | 音频供给依赖游戏帧 | th12 两版待迁移 | th08 已有 SDL 回调，th09、th10、th11、th13、th14、th15、th17 已验证独立供给。th10 两版的 Windows/Linux PCM、暂停恢复与重开通过，实际 WASAPI 验证 250、600 ms 游戏线程停顿时继续供给。th10 房间完整交互、音质与设备丢失继续验收。[设备所有权](#音频设备的线程与生命周期) \| [th10 范围与证据](../../archive/native-platform-audit-20261130/README.md#th10-音频设备回调) |
 | 接入下一平台时 | ICE 后端能力未纳入原生交付约定 | libnice 两端已通过 th12 混合平台房间，能力矩阵继续验收 | SDK 的 libnice 后端在 Windows/Linux 默认配置下选中 UDP，完成开局、射击、迟加入观战与三端退出。玩家 147 个共同状态及观战 135 个共同状态一致。Windows 包含 31 个文件、约 48.1 MiB，基线 libjuice 包为 9 个文件、约 32.5 MiB。目标平台继续验收 TURN、代理与 NAT4，生产默认后端沿用基线。[SDK 与实验范围](../../archive/native-platform-audit-20261130/README.md#原生开局终态与网络实验) |
-| 持续整理 | 原生自适应路径的活跃状态接线 | th09 已报告实战状态，Stage 宿主尚未转交 | `NativeRoomTransport` 默认关闭活跃探针，th09 在加载、实战及恢复边界报告状态。`NativeStagePeerTransport` 当前只调用传输 Pump。活跃标志同时控制路径探测与切换，先核对各宿主的状态来源和确认策略，再沿现有接口接入并对照暂停、结算和恢复行为。[th09 接线](../../ports/th09/web/cpp/sdl/Application.cpp) \| [Stage 入口](../../common/src/netplay/NativeStagePeerTransport.cpp) |
+| 持续验收 | 原生自适应路径的活跃状态接线 | th08、th09、th10 已接入，其余 Stage 宿主待接线 | Stage 转交现有活跃状态接口，th08-mp、th10-mp 使用玩家会话状态，等待输入时继续恢复，观战、回放与结算关闭。真实 RTC 在普通与受信任 TLS 连接下均通过非活跃、活跃的往返切换，确认策略与有序应用消息保持一致。游戏实际房间及其余宿主继续验收。[th09 接线](../../ports/th09/web/cpp/sdl/Application.cpp) \| [对照与范围](../../archive/native-platform-audit-20261130/README.md#原生路径活跃状态) |
 | 先处理 | 制品集合与游戏兼容版本耦合 | 公共准备已分离参照身份，th09 两类参照均通过实际房间 | 制品集合更新与兼容声明分别核验。网页参照通过 Windows 原生／网页 RTC 玩家及原生迟加入观战，原生参照通过新旧 Windows 程序的实际 Ready、Start 和 RTC。各作具体参照发布、桌面壳接入及跨 ABI 行为继续验收。[声明及边界](../../archive/native-platform-audit-20261130/README.md#th09-兼容版本分离) |
 | 先处理 | 原生准备缺少产品、目标与入口约束 | th08、th09、th10、th11、th15 的 Windows/Linux x64 入口已接入，th08、th10 另通过 Linux arm64 入口检查，th09 arm64 已核对实际包身份 | th08、th10 完成 84 项 x64、42 项 arm64 入口检查及 Linux x64 四种房间回归，默认回滚与固定延迟的跨架构观战四组通过。th08 新包完成 500 帧状态对照，th10 arm64 准备包完成 2,499 帧对照，th09 arm64 完整回放继续验收，其余宿主沿共用准备接入。[x64 回归](../../archive/native-platform-audit-20261130/README.md#th08th10-原生准备入口) \| [arm64 入口与房间](../../archive/native-platform-audit-20261130/README.md#linux-运行程序文件识别) \| [大厅验收](../../archive/native-platform-audit-20261130/README.md#原生大厅准备) |
 | 持续验收 | 原生交付和回归覆盖不完整 | th11、th12、th13 两端与 th14 房间已复测，其余覆盖继续扩展 | 原生 CI 分别检查 th08、th09、th10 的跨架构核心及 Linux 完整 SDL 宿主，Windows 宿主与设备回归按运行包验收。th12 三份真实录像在两端合计 154,774 个游标及分数一致，正常节拍存在偶发提交长帧。th13 本轮来源合并包的 demo2 有 4,044 个实战采样，P99 为 3.91 ms，最大 18.37 ms，一次孤立超限。实际观战保存的 2,600 帧录像已完整回放。th14 独立运行包的 demo2 有 5,582 个实战采样，P99 为 3.56 ms，最大 5.83 ms。继续核对其余功能、动态库与设备行为。[th12 复测](../../archive/native-platform-audit-20261130/README.md#原生-sdl-复测) \| [th13 来源与帧时](../../archive/native-platform-audit-20261130/README.md#th13-来源历史) \| [运行包复测](../../archive/native-platform-audit-20261130/README.md#windows-运行包) \| [CI](../../.github/workflows/native-ports.yml) |
+| 持续整理 | Web 构建缓存粒度过粗 | th08、th10 多人构建包含整个共用头目录 | 原生专属 Stage 头变更会触发 Web 整作重编，本轮 Wasm 与加载器输出均逐字节相同。后续按编译器实际依赖收敛缓存输入，同时验证头文件修改能正确失效。[th08 构建](../../ports/th08-mp/portable/build.mjs) \| [th10 构建](../../ports/th10-mp/portable/build.mjs) |
 | 持续整理 | 端口测试依赖容器目录与已跟踪产物 | th13 两版已确认 | 两版各有六个已跟踪测试程序，部分真实资源测试使用固定容器路径。沿测试资源入口和生成目录约定清理，本轮回归均重新编译。[核对范围](../../archive/native-platform-audit-20261130/README.md#th13-来源历史) |
 
 ## 推进与验收
