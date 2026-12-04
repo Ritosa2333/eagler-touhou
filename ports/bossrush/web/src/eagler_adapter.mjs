@@ -380,12 +380,16 @@ export function createRelaySignalFacade({
         deliverSignal({ type: 'ice-restart-request', room, from: Number(m.from), to: player });
         return;
       }
-      // G1：relay 广播的 rtc-replace*（无 from/room）转给 NetPeer 的 G1 状态机；
-      // 补齐 room，from 用对端席位（bromp 恒 2 人，广播即发给唯一对端）。
+      // G1：relay 广播的 rtc-replace*（无 from/room）转给 NetPeer 的 G1 状态机。
+      // 这些是【全房间广播】，不是点对点信令——relay 不带 from，netcode 的 G1
+      // 分支也在点对点 from/to 过滤之前处理它们，所以【绝不能伪造 from】：
+      // 旧代码写 from:1-player 在 2 人房恰好等于对端，但 3~4 人房里 player=2
+      // 会得到 from:-1，player=0 会把所有广播误标成席位 1。2~4 人统一不注入
+      // from（relay 若将来带真实 from，会经 ...m 原样透传）。to 同样不参与过滤。
       if (m.type === 'rtc-replacing' || m.type === 'rtc-replace' ||
           m.type === 'rtc-replaced' || m.type === 'rtc-replace-failed' ||
           m.type === 'rtc-replace-capable') {
-        deliverSignal({ ...m, room, from: 1 - player, to: player });
+        deliverSignal({ ...m, room });
         return;
       }
       // peers / peer-join / route / error 等控制面消息交给 adapter 处理。
