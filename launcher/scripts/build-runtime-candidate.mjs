@@ -178,6 +178,7 @@ if (recipe === 'shell') {
   const core = resolve(output, 'core');
   const environment = {EMSDK: sdk, TH128_BROWSER_ONLY: '1', TH128_CORE_OUTPUT: core, TH128_EMXX: resolve(sdk, 'upstream/emscripten/em++')};
   run(node, [source('normal', 'tools/build-runtime.mjs')], environment);
+  run(node, [source('normal', 'tools/build-runtime.mjs'), '--wasm-eh'], environment);
   run(node, [source('normal', 'tools/package-launcher-runtime.mjs'), '--assets=' + core, '--output=' + builds.normal],
     environment);
   run(node, [source('multiplayer', 'tools/package-launcher-runtime.mjs'), '--assets=' + builds.normal, '--output=' + builds.multiplayer],
