@@ -60,6 +60,8 @@ export function fitText(context, text, variant, size, width, minSize) {
 const dialogueSourceWidth = 1024;
 const dialogueSourceHeight = 44;
 const dialogueTextureHeight = 20;
+const dialogueRasterScale = 4;
+const dialogueSampleAlpha = 120;
 
 // D3DX9_42 triangle-filter weights measured with isolated source pixels for
 // the original 1024×44 to 512×20 upload. Each entry includes the outer
@@ -95,16 +97,37 @@ const dialogueRowTaps = [
   });
 });
 
-function uploadDialogueCoverage(source, context, width, channel, threshold) {
-  const sourceWidth = width * 2;
-  const input = source.getImageData(0, 0, sourceWidth, dialogueSourceHeight).data;
-  const output = context.createImageData(width, dialogueTextureHeight);
-  // The original filters a monochrome GDI mask into a 20-row texture.
-  const mask = new Uint8Array(input.length / 4);
-  for (let i = 0; i < mask.length; i++) {
-    const sample = input[4 * i + channel];
-    mask[i] = channel === 3 ? sample >= threshold : sample <= threshold;
+function readDialogueMask(source, width, ruby, supersampled) {
+  const scale = supersampled ? dialogueRasterScale : 1;
+  const stride = width * scale;
+  const pixels = source.getImageData(0, 0, stride, dialogueSourceHeight * scale).data;
+  const mask = new Uint8Array(width * dialogueSourceHeight);
+  if (!supersampled) {
+    for (let i = 0; i < mask.length; i++) {
+      mask[i] = ruby ? pixels[4 * i + 3] >= 25 : pixels[4 * i + 1] <= 239;
+    }
+    return mask;
   }
+  // GDI marks a pixel when at least two of its sixteen samples are inked.
+  // Canvas antialiases the samples, so use the cutoff measured against GDI.
+  for (let y = 0; y < dialogueSourceHeight; y++) {
+    for (let x = 0; x < width; x++) {
+      const first = 4 * scale * (y * stride + x) + 3;
+      let hits = 0;
+      for (let row = 0; row < scale && hits < 2; row++) {
+        for (let column = 0; column < scale; column++) {
+          hits += pixels[first + 4 * (row * stride + column)] >= dialogueSampleAlpha;
+        }
+      }
+      mask[y * width + x] = hits >= 2;
+    }
+  }
+  return mask;
+}
+
+function uploadDialogueCoverage(mask, context, width) {
+  const sourceWidth = width * 2;
+  const output = context.createImageData(width, dialogueTextureHeight);
   for (let y = 0; y < dialogueTextureHeight; y++) {
     for (let x = 0; x < width; x++) {
       const left = 2 * x - 1;
@@ -130,12 +153,12 @@ export function createJapaneseDialoguePainter(makeCanvas = () => document.create
   const family = '"MS Mincho", "ＭＳ 明朝", "Hiragino Mincho ProN", "Noto Serif CJK JP", serif';
   const textures = new Map();
   let animated;
+  let samples;
 
-  return (context, line, originalRubyFamily) => {
+  return (context, line, originalFamily) => {
     if (!line.text || line.alpha <= 0 || line.sx === 0 || line.sy === 0) return;
     const ruby = line.font === 8;
-    const rubyFamily = ruby ? originalRubyFamily : undefined;
-    const key = `${line.font}:${line.rubyPitch ?? 0}:${rubyFamily ?? ''}:${line.text}`;
+    const key = `${line.font}:${line.rubyPitch ?? 0}:${originalFamily ?? ''}:${line.text}`;
     let texture = textures.get(key);
     if (!texture) {
       const rasterSize = ruby ? 15 : line.font === 18 ? 32 : 40;
@@ -147,32 +170,34 @@ export function createJapaneseDialoguePainter(makeCanvas = () => document.create
       });
       const padding = ruby ? Math.max(0, 16 - glyphs.at(-1).advance) : 0;
       const sourceWidth = Math.min(dialogueSourceWidth, padding + glyphs.reduce((width, {advance}) => width + advance, 0));
-      const source = makeCanvas();
-      source.width = sourceWidth;
-      source.height = dialogueSourceHeight;
-      const transparent = ruby && !rubyFamily;
-      const raster = source.getContext('2d', {alpha: transparent, willReadFrequently: true});
-      if (!transparent) {
+      const supersampled = Boolean(originalFamily);
+      const scale = supersampled ? dialogueRasterScale : 1;
+      const source = supersampled ? (samples ??= makeCanvas()) : makeCanvas();
+      source.width = sourceWidth * scale;
+      source.height = dialogueSourceHeight * scale;
+      const raster = source.getContext('2d', {alpha: ruby || supersampled, willReadFrequently: true});
+      if (!ruby && !supersampled) {
         raster.fillStyle = '#fff';
         raster.fillRect(0, 0, source.width, source.height);
         raster.fillStyle = '#000';
       }
-      raster.font = `${ruby ? 700 : 400} ${rasterSize}px ${rubyFamily ? `"${rubyFamily}"` : family}`;
-      raster.textBaseline = 'top';
-      // Offset the small bold face so the centre LCD sample matches GDI's grid.
-      let position = rubyFamily ? 0.5 : 0;
+      raster.font = `${ruby && !supersampled ? 700 : 400} ${rasterSize * scale}px ${supersampled ? `"${originalFamily}"` : family}`;
+      raster.textBaseline = supersampled ? 'alphabetic' : 'top';
+      const baseline = supersampled ? (ruby ? 15 : rasterSize === 32 ? 30 : 36) * scale : 2;
+      let position = 0;
       for (const {character, advance} of glyphs) {
-        if (position >= sourceWidth) break;
-        raster.fillText(character, position, 2);
-        position += advance;
+        if (position >= source.width) break;
+        raster.fillText(character, position, baseline);
+        // The original GDI bold face adds a second draw one source pixel to the right.
+        if (ruby && supersampled) raster.fillText(character, position + scale, baseline);
+        position += advance * scale;
       }
 
       texture = makeCanvas();
       texture.width = sourceWidth / 2;
       texture.height = dialogueTextureHeight;
-      const channel = transparent ? 3 : 1;
-      const threshold = rubyFamily ? 231 : transparent ? 25 : 239;
-      uploadDialogueCoverage(raster, texture.getContext('2d'), texture.width, channel, threshold);
+      const mask = readDialogueMask(raster, sourceWidth, ruby, supersampled);
+      uploadDialogueCoverage(mask, texture.getContext('2d'), texture.width);
       if (textures.size >= 32) textures.delete(textures.keys().next().value);
       textures.set(key, texture);
     }

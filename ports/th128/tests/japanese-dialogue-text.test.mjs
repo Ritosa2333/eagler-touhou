@@ -13,10 +13,15 @@ test('Japanese dialogue keeps the native glyph pitch and four-bit coverage when 
       getImageData() {
         const data = new Uint8ClampedArray(canvas.width * canvas.height * 4);
         if (glyphs.at(-1)?.[0].includes('TH128OriginalMincho')) {
-          data.fill(255);
           for (let y = 8; y <= 10; y++) {
-            for (let x = 6; x <= 9; x++) data[4 * (y * canvas.width + x) + 1] = 231;
+            for (let x = 6; x <= 9; x++) {
+              const firstSample = (y * 4 * canvas.width + x * 4) * 4 + 3;
+              data[firstSample] = 120;
+              data[firstSample + 4] = 255;
+            }
           }
+          data[3] = 255;
+          data[7] = 119;
         } else if (glyphs.at(-1)?.[1] === '・') {
           for (let y = 8; y <= 10; y++) {
             for (let x = 6; x <= 9; x++) data[4 * (y * canvas.width + x) + 3] = 255;
@@ -96,11 +101,22 @@ test('Japanese dialogue keeps the native glyph pitch and four-bit coverage when 
   assert.deepEqual(nibbleColumn(half, 9), [8,8,8,8,8,8,8,8,7,7,7,8,7,7,7,7,8,8,8,8]);
 
   paint(context, {...line, text: '・・・・', font: 8, rubyPitch: 18}, 'TH128OriginalMincho');
-  assert.deepEqual(glyphs.at(-1), ['700 15px "TH128OriginalMincho"', '・', 108.5, 2]);
-  assert.deepEqual(sourceOptions.at(-1), [{alpha: false, willReadFrequently: true}, '#fff', 0, 0, 144, 44]);
+  assert.deepEqual(glyphs.slice(-2), [
+    ['400 60px "TH128OriginalMincho"', '・', 432, 60],
+    ['400 60px "TH128OriginalMincho"', '・', 436, 60],
+  ]);
+  assert.deepEqual([surfaces.at(-2).width,surfaces.at(-2).height], [576,176]);
   assert.deepEqual(uploads[3].data, ruby.data);
 
   paint(context, {...line, text: '縁'});
   // The original triangle sampler wraps source row 43 into destination row 0.
   assert.deepEqual(nibbleColumn(uploads[4], 9), [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,6]);
+
+  paint(context, line, 'TH128OriginalMincho');
+  assert.deepEqual(glyphs.slice(-3), [
+    ['400 160px "TH128OriginalMincho"', '居', 0, 144],
+    ['400 160px "TH128OriginalMincho"', 'A', 160, 144],
+    ['400 160px "TH128OriginalMincho"', 'る', 240, 144],
+  ]);
+  assert.deepEqual([surfaces[7].width, surfaces[7].height], [400,176]);
 });
