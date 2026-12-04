@@ -102,10 +102,6 @@ if(EAGLER_BUILD_SDL_HOST)
         eagler_configure_native_identity(th09 desktop/Host.cpp th09mp)
         target_sources(th09 PRIVATE desktop/Host.cpp desktop/MatchReplayUpload.cpp)
         target_compile_definitions(th09 PRIVATE TH09_NATIVE_ROOM=1)
-        get_target_property(enet_source enet SOURCE_DIR)
-        add_custom_command(TARGET th09 POST_BUILD
-            COMMAND "${CMAKE_COMMAND}" -E copy_if_different
-                "${enet_source}/LICENSE" "$<TARGET_FILE_DIR:th09>/LICENSE-ENet.txt" VERBATIM)
         target_sources(th09 PRIVATE desktop/SpectatorStream.cpp)
         if(BUILD_TESTING)
             enable_testing()
@@ -148,7 +144,6 @@ if(EAGLER_BUILD_SDL_HOST)
 
     eagler_install_native_runtime(th09)
     if(TH09_LIBDATACHANNEL_SOURCE)
-        install(FILES "${enet_source}/LICENSE" DESTINATION bin RENAME LICENSE-ENet.txt COMPONENT NativeRuntime)
         if(TH09_SWARM_TURN_HELPER)
             install(PROGRAMS "${TH09_SWARM_TURN_HELPER}" DESTINATION bin COMPONENT NativeRuntime)
         endif()
