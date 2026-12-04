@@ -182,18 +182,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { preset: linux-x64, compiler: g++, emulator: '' }
-          - { preset: linux-arm64, compiler: g++-aarch64-linux-gnu, emulator: 'qemu-aarch64;-L;/usr/aarch64-linux-gnu' }
+          - { preset: linux-x64, package: g++, cxx: g++, emulator: '' }
+          - { preset: linux-arm64, package: g++-aarch64-linux-gnu, cxx: aarch64-linux-gnu-g++, emulator: 'qemu-aarch64;-L;/usr/aarch64-linux-gnu' }
     env:
       EAGLER_CORE_PRESET: ${{ matrix.preset }}
       EAGLER_CORE_EMULATOR: ${{ matrix.emulator }}
     steps:
       - name: Install the core toolchain
         env:
-          COMPILER: ${{ matrix.compiler }}
+          COMPILER_PACKAGE: ${{ matrix.package }}
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends git ca-certificates cmake ninja-build qemu-user "$COMPILER"
+          apt-get install -y --no-install-recommends git ca-certificates cmake ninja-build qemu-user "$COMPILER_PACKAGE"
       - uses: actions/checkout@v7
         with:
           sparse-checkout: |
@@ -224,7 +224,7 @@ jobs:
         run: |
           build="$RUNNER_TEMP/native-file-identity/$EAGLER_CORE_PRESET"
           cmake -S common -B "$build" -G Ninja \
-            -DCMAKE_SYSTEM_NAME=Linux -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} \
+            -DCMAKE_SYSTEM_NAME=Linux -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} \
             -DCMAKE_BUILD_TYPE=Release -DEAGLER_COMMON_BUILD_TESTS=ON \
             -DCMAKE_CROSSCOMPILING_EMULATOR="$EAGLER_CORE_EMULATOR"
           cmake --build "$build" --target eagler_common_output_path_test --parallel 2
