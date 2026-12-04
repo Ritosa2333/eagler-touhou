@@ -17,7 +17,7 @@ int th14_webgpu_resource_copy(unsigned kind,const char* name,void* destination,u
 }
 #endif
 #if defined(TH_NATIVE_PLATFORM) && defined(TH_ENABLE_THCRAP)
-#include <SDL3/SDL.h>
+#include "RuntimeHost.hpp"
 #endif
 
 namespace th11 {
@@ -74,15 +74,9 @@ bool GameResources::read(const std::string& name, std::vector<u8>& data) {
     if (Localization::Enabled() && !name.empty() && name.front() != '/' && name.find("..") == std::string::npos &&
         name.find('\\') == std::string::npos && name.find(':') == std::string::npos) {
         const std::string path = std::string(Localization::Root()) + name;
-        size_t length = 0;
-        void* bytes = SDL_LoadFile(path.c_str(), &length);
-        if (bytes) {
-            if (length > 64u * 1024u * 1024u) { SDL_free(bytes); return fail("oversized THCRAP override"); }
-            const auto* begin = static_cast<const u8*>(bytes);
-            data.assign(begin, begin + length);
-            SDL_free(bytes);
-            return true;
-        }
+        bool oversized = false;
+        if (RuntimeHost::ReadFile(path.c_str(), data, 64u * 1024u * 1024u, &oversized)) return true;
+        if (oversized) return fail("oversized THCRAP override");
     }
 #endif
 #if PORT_TITLE == 14 && defined(TH14_WEBGPU_BACKEND) && defined(TH14_ARCHIVE_WORKER)

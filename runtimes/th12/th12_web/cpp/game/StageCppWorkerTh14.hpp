@@ -5,7 +5,9 @@
 #include <atomic>
 #include <cstdlib>
 #include <functional>
+#if !defined(_MSC_VER)
 #include <pthread.h>
+#endif
 #include <cstdint>
 #if defined(__EMSCRIPTEN__)
 #include <cerrno>
@@ -44,7 +46,11 @@ class StageCppWorkerTh14 {
     std::atomic<u32> loading_busy{0},loading_finished{0};
 #endif
     std::int64_t minimum_wait_ns=0;
+#if defined(_MSC_VER)
+    std::thread thread;
+#else
     pthread_t thread{};
+#endif
     bool joinable=false;
     std::function<bool()> work;
 #if defined(TH14_CPP_STAGE_DECODE)
@@ -119,12 +125,23 @@ public:
 #if defined(TH14_CPP_STAGE_DECODE)
         loading_busy.store(1,std::memory_order_seq_cst);loading_finished.store(0,std::memory_order_seq_cst);
 #endif
+#if defined(_MSC_VER)
+        try{
+            thread=std::thread([this]{run(this);});
+        }catch(...){
+#if defined(TH14_CPP_STAGE_DECODE)
+            publish_loading_completion();
+#endif
+            state.store(State::Failed,std::memory_order_release);return false;
+        }
+#else
         if(pthread_create(&thread,nullptr,run,this)!=0){
 #if defined(TH14_CPP_STAGE_DECODE)
             publish_loading_completion();
 #endif
             state.store(State::Failed,std::memory_order_release);return false;
         }
+#endif
         joinable=true;return true;
     }
     ReplayRngRestoreResultTh14 poll()const noexcept{
@@ -159,6 +176,8 @@ public:
         // Its tryjoin performs no blocking check on the completed path.
         const int result=pthread_tryjoin_np(thread,nullptr);
         if(result!=0&&(result!=EBUSY||pthread_join(thread,nullptr)!=0))std::abort();
+#elif defined(_MSC_VER)
+        if(thread.joinable())thread.join();
 #else
         if(pthread_join(thread,nullptr)!=0)std::abort();
 #endif
