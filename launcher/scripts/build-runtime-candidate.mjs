@@ -8,7 +8,7 @@ import {PRODUCT_GAMES} from '../../common/contracts/product-catalog.mjs';
 import {preparePc98CandidateInputs, verifyPc98ResourceReuse} from '../lib/pc98-candidate-inputs.mjs';
 
 const supported = ['th01', 'th02', 'th03', 'th04', 'th06', 'th07', 'th075', 'th08', 'th09', 'th10', 'th11', 'th12', 'th128', 'th13', 'th14', 'th15', 'th16', 'th17', 'th19'];
-const reuseRecipes = new Map([['th06', 'shell'], ['th07', 'shell'], ['th10', 'published-copy'], ['th12', 'crash-reporter']]);
+const reuseRecipes = new Map([['th06', 'shell'], ['th07', 'shell'], ['th075', 'published-copy'], ['th10', 'published-copy'], ['th12', 'crash-reporter']]);
 const canBuild = ({game, recipe}) => supported.includes(game) &&
   (recipe ? recipe === reuseRecipes.get(game) : !['th06', 'th07', 'th10'].includes(game));
 if (process.argv.length === 3 && process.argv[2] === '--list') {

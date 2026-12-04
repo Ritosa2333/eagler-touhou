@@ -181,6 +181,7 @@ for (const [game, product] of Object.entries(nextCatalog.PRODUCT_GAMES)) {
     path.startsWith(`launcher/scripts/assemble-${game}-`));
   const contentChanged = paths.some(path => path.startsWith(`launcher/server/${game}-`) ||
     path === `launcher/lib/${game}-content-layout.mjs` ||
+    path === `launcher/lib/${game}-resource-parameters.mjs` ||
     path.startsWith(`launcher/scripts/prepare-${game}-`) && path !== `launcher/scripts/prepare-${game}-runtime.mjs`);
   const nativeTh03Changed = game === "th03" && paths.some(path => th03CorePath(path) ||
     (th03ContractPath(path) && sourcePath(path)) || path === "launcher/lib/th03-brotli.mjs");
@@ -200,6 +201,7 @@ for (const [game, product] of Object.entries(nextCatalog.PRODUCT_GAMES)) {
   }
   const resources = importGame ? false : contentChanged || productChanged || contentPackagingChanged || languageChanged;
   let recipe;
+  if (game === "th075" && resources && !rebuild && !runtimeAssemblyChanged && variantsPublished) recipe = "published-copy";
   if (game === alignmentGame) {
     if (importGame || rebuild || resources || !variantsPublished) {
       throw new Error(`${game}: test alignment requires an otherwise unchanged published Runtime`);
@@ -214,7 +216,7 @@ for (const [game, product] of Object.entries(nextCatalog.PRODUCT_GAMES)) {
   if (rebuild || resources || runtimeAssemblyChanged || game === importGame || game === alignmentGame) {
     updates.push({
       game,
-      rebuild: rebuild || game === importGame || game === alignmentGame,
+      rebuild: rebuild || recipe === "published-copy" || game === importGame || game === alignmentGame,
       resources,
       testOnly: product.testOnly === true,
       newGame: !Object.hasOwn(previousCatalog.PRODUCT_GAMES, game),

@@ -5,7 +5,14 @@ import {resolve} from 'node:path';
 import {createHash} from 'node:crypto';
 import {zipSync, strToU8} from 'fflate';
 import test from 'node:test';
-import {assertTh075ResourceParameters} from '../lib/th075-resource-parameters.mjs';
+import {assertTh075ResourceParameters, assertTh075RequiredFonts} from '../lib/th075-resource-parameters.mjs';
+
+test('the actual th075 font requirements reject a package containing only Unifont', () => {
+  const descriptor = {base: {files: ['unicode']}, files: {unicode: {target: '/unifont.otf'}, japanese: {target: '/msgothic.ttc'}}};
+  assert.throws(() => assertTh075RequiredFonts(descriptor), /both required shared fonts/);
+  descriptor.base.files.push('japanese');
+  assertTh075RequiredFonts(descriptor);
+});
 
 test('font Runtime transition rejects missing resources before the private publisher can pair old packages', async () => {
   const root = await mkdtemp(resolve(tmpdir(), 'th075-resources-'));
@@ -37,9 +44,10 @@ test('font Runtime transition rejects missing resources before the private publi
       const language = {id, pack: {url: 'games/th075/language/' + name, bytes: bytes.length, sha256, files: manifest.files.length}};
       const index = languages.findIndex(entry => entry.id === id);
       if (index < 0) languages.push(language); else languages[index] = language;
-      await writeFile(resolve(resources, 'site-manifest.json'), JSON.stringify({games: {th075: {languages}}}));
+      await writeFile(resolve(resources, 'site-manifest.json'), JSON.stringify({games: {th075: {languages, package: {descriptor: 'th075-fonts.package.json'}}}}));
     }
     for (const id of ['lang_en', 'lang_zh-hans']) await writeLanguage(id);
+    await writeFile(resolve(resources, 'th075-fonts.package.json'), JSON.stringify({base: {files: ['unicode', 'japanese']}, files: {unicode: {target: '/unifont.otf'}, japanese: {target: '/msgothic.ttc'}}}));
     await assertTh075ResourceParameters({...context, resources});
     for (const encoding of [[], [[32, 32], [32, 65]], [[65536, 65]], [[32, 0xd800]], [[32, 0x110000]]]) {
       await writeLanguage('lang_en', encoding);
