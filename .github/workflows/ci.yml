@@ -118,6 +118,8 @@ jobs:
     - uses: actions/setup-node@v7
       with:
         node-version: 24
+    - run: python3 -m pip install PyYAML==6.0.3
+    - run: python3 -B tools/ci/test_launcher_release_policy.py
     - run: npm run docs:check
     - run: node --test tools/docs/check.test.mjs tools/docs/render-touhou-progress.test.mjs services/edge-home/test-worker.mjs services/edge-home/test-resource-gateway.mjs launcher/tests/test-release-notes-input.mjs
     - run: node --test tools/ports/runtime-targets.test.mjs

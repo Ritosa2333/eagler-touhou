@@ -388,7 +388,10 @@ jobs:
         run: |
           set -o pipefail
           umask 077
-          : "${TEST_ORIGIN:?Configure the approved Launcher test origin}"
+          [[ "$TEST_ORIGIN" == https://test.touhouonline.com ]] || {
+            echo '::error::Automatic deployment is limited to the normal test site.'
+            exit 1
+          }
           : "${TEST_DEPLOY_HOST:?Configure the authorized CI host for the test origin}"
           if [[ -n "$TEST_REVISION" && "$TEST_REVISION" != "$REVISION" ]]; then
             echo '::error::The test destination was approved for a different revision.'
@@ -425,60 +428,6 @@ jobs:
             (.verifiedAt | type == "string")) | .releaseId | select(test("^sha256-[0-9a-f]{64}$"))' "$RUNNER_TEMP/launcher-release.json")
           [[ $release_id =~ ^sha256-[a-f0-9]{64}$ ]]
           printf 'release_id=%s\n' "$release_id" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: launcher-test-release
-          path: ${{ runner.temp }}/launcher-release.json
-          if-no-files-found: error
-          retention-days: 30
-
-  production:
-    needs: [plan, test-site]
-    if: >-
-      ${{ !cancelled() && needs.test-site.result == 'success' &&
-          vars.LAUNCHER_TEST_DEPLOY_REVISION != needs.plan.outputs.revision }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 75
-    environment:
-      name: launcher-production
-      url: ${{ vars.LAUNCHER_PRODUCTION_ORIGIN }}
-    env:
-      REVISION: ${{ needs.plan.outputs.revision }}
-      CI_RUN: ${{ needs.plan.outputs.ci_run }}
-      TEST_RELEASE: ${{ needs.test-site.outputs.release_id }}
-    steps:
-      - name: Promote the exact verified test candidate
-        env:
-          DEPLOY_HOST: ${{ secrets.LAUNCHER_DEPLOY_HOST }}
-          DEPLOY_KEY: ${{ secrets.LAUNCHER_DEPLOY_KEY }}
-          DEPLOY_KNOWN_HOSTS: ${{ secrets.LAUNCHER_DEPLOY_KNOWN_HOSTS }}
-        run: |
-          set -o pipefail
-          umask 077
-          test -n "$DEPLOY_HOST" && test -n "$DEPLOY_KEY" && test -n "$DEPLOY_KNOWN_HOSTS"
-          [[ $REVISION =~ ^[a-f0-9]{40}$ && $CI_RUN =~ ^[0-9]+$ && $TEST_RELEASE =~ ^sha256-[a-f0-9]{64}$ ]]
-          key="$RUNNER_TEMP/launcher-key"
-          known_hosts="$RUNNER_TEMP/launcher-known-hosts"
-          trap 'rm -f "$key" "$known_hosts"' EXIT
-          printf '%s\n' "$DEPLOY_KEY" > "$key"
-          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$known_hosts"
-          for attempt in 1 2 3; do
-            if ssh -T -i "$key" -o IdentitiesOnly=yes -o BatchMode=yes \
-              -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 \
-              -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$known_hosts" \
-              "root@$DEPLOY_HOST" "promote $REVISION $TEST_RELEASE $CI_RUN" | tee "$RUNNER_TEMP/launcher-publish.log"; then
-              break
-            else
-              result=$?
-              if [[ $result != 255 || $attempt == 3 ]]; then exit "$result"; fi
-              echo 'SSH interrupted. Reconnecting with the same verified release.'
-              sleep 10
-            fi
-          done
-          sed -n 's/^LAUNCHER_RELEASE_RECORD=//p' "$RUNNER_TEMP/launcher-publish.log" > "$RUNNER_TEMP/launcher-release.json"
-          jq -es --arg revision "$REVISION" --arg tested "$TEST_RELEASE" 'length == 1 and
-            (.[0] | .revision == $revision and .testedReleaseId == $tested and (.verifiedAt | type == "string"))' \
-            "$RUNNER_TEMP/launcher-release.json"
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.plan.outputs.revision }}
@@ -486,16 +435,10 @@ jobs:
           fetch-depth: 0
           sparse-checkout-cone-mode: false
           sparse-checkout: |
-            launcher/scripts/prepare-release-notes.mjs
             launcher/scripts/verify-published-runtime.mjs
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - uses: actions/download-artifact@v4
-        if: needs.plan.outputs.games != '[]'
-        with:
-          pattern: runtime-*
-          path: ${{ runner.temp }}/tested-games
       - name: Check public game entries against the tested Runtime releases
         if: needs.plan.outputs.games != '[]'
         env:
@@ -504,33 +447,21 @@ jobs:
           manifests=()
           while IFS= read -r game; do
             [[ $game =~ ^[a-z0-9]+$ ]]
-            root="$RUNNER_TEMP/tested-games/runtime-$game"
+            root="$RUNNER_TEMP/test-artifacts/runtime-$game"
             tar -xOzf "$root/runtime.tar.gz" release/runtime-release.json > "$root/runtime-release.json"
             jq -e --arg game "$game" '.schema == "eagler-touhou/runtime-release/2" and (.games | keys == [$game])' "$root/runtime-release.json"
             manifests+=("$root/runtime-release.json")
           done < <(jq -r '.[]' <<< "$GAMES")
-          node launcher/scripts/verify-published-runtime.mjs "$LAUNCHER_PRODUCTION_ORIGIN" "${manifests[@]}"
-      - name: Prepare notes for the verified release
-        run: >-
-          node launcher/scripts/prepare-release-notes.mjs
-          --repo=.
-          --current="$RUNNER_TEMP/launcher-release.json"
-          --path=launcher
-          --path=common/browser
-          --path=common/contracts
-          --output="$RUNNER_TEMP/release-notes"
+          node launcher/scripts/verify-published-runtime.mjs "${{ vars.LAUNCHER_TEST_ORIGIN }}" "${manifests[@]}"
       - uses: actions/upload-artifact@v4
-        if: ${{ always() }}
         with:
-          name: launcher-production-release
-          path: |
-            ${{ runner.temp }}/launcher-release.json
-            ${{ runner.temp }}/release-notes/
+          name: launcher-test-release
+          path: ${{ runner.temp }}/launcher-release.json
           if-no-files-found: error
           retention-days: 30
 
   report:
-    needs: [plan, frontend, runtime, candidate, test-site, production]
+    needs: [plan, frontend, runtime, candidate, test-site]
     if: ${{ !cancelled() && needs.plan.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
@@ -542,7 +473,6 @@ jobs:
       RUNTIME: ${{ needs.runtime.result }}
       CANDIDATE: ${{ needs.candidate.result }}
       TEST: ${{ needs.test-site.result }}
-      PRODUCTION: ${{ needs.production.result }}
       TEST_RELEASE: ${{ needs.test-site.outputs.release_id }}
     steps:
       - name: Summarize release and recovery
@@ -554,8 +484,8 @@ jobs:
             fi
             printf '| Plan | Frontend | Runtime | Candidate | Test | Production |\n'
             printf '| --- | --- | --- | --- | --- | --- |\n'
-            printf '| %s | %s | %s | %s | %s | %s |\n\n' "$PLAN" "$FRONTEND" "$RUNTIME" "$CANDIDATE" "$TEST" "$PRODUCTION"
-            if [[ -n $TEST_RELEASE ]]; then printf 'Verified test release `%s`.\n\n' "$TEST_RELEASE"; fi
+            printf '| %s | %s | %s | %s | %s | %s |\n\n' "$PLAN" "$FRONTEND" "$RUNTIME" "$CANDIDATE" "$TEST" "Manual only"
+            if [[ -n $TEST_RELEASE ]]; then printf 'Verified test release `%s`.\n\nProduction requires **Publish Launcher production** in the private api repository with this release ID.\n\n' "$TEST_RELEASE"; fi
             printf '[Release and recovery procedures](%s/%s/blob/main/launcher/docs/RELEASE.md#launcher-和-runtime-自动发布)\n' \
               "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY"
           } >> "$GITHUB_STEP_SUMMARY"
