@@ -151,7 +151,6 @@ int run(const Options& options) {
         SDL_SetWindowResizable(window, true);
     }
     std::printf("graphics: %s | %s\n", glGetString(GL_VERSION), glGetString(GL_RENDERER));
-    if (!app->audio.error.empty()) std::fprintf(stderr, "th16: audio disabled: %s\n", app->audio.error.c_str());
 
     const auto start = SDL_GetTicksNS();
     constexpr std::uint64_t interval = 1000000000 / 60;
@@ -204,6 +203,8 @@ int run(const Options& options) {
         std::fprintf(stderr, "TH16_HOST_STOP presents=%u %s\n", app->graphics.backend.stats.presentations,
                      app->failure.empty() ? "host error" : app->failure.c_str());
     if (!saved) std::fputs("th16: cannot save scoreth16.dat / th16.cfg\n", stderr);
+    if (!app->audio.error.empty()) std::fprintf(stderr, "th16: audio: %s\n", app->audio.error.c_str());
+    std::printf("TH16_AUDIO %s\n", app->audio.status().c_str());
     app.reset();
     SDL_Quit();
     if (!write_frames(options.frame_times, options, samples)) {

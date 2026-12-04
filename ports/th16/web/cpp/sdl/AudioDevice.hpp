@@ -4,6 +4,8 @@
 //   乐曲串流器（DAT_004df470，MusicOutput）：thbgm.dat 按 thbgm.fmt 条目直接读 PCM（自定义 ma_data_source，
 //     循环点 = 条目 +0x18 / +0x1c）；无 thbgm.dat 时退回 <music_directory>/<曲名>.ogg（帧数须与原版 PCM 一致）。
 //   音量：SoundEffects::voice_volume / MusicManager::ds_volume 给出 DirectSound 百分之一 dB，这里换算为线性增益。
+//   供数：浏览器由 pump() 在主线程按逻辑帧补足 SDL 流队列；原生由音频设备回调直接消费混音器（TH16_DEVICE_AUDIO），
+//     主线程对混音器的每次改动都取 SDL 的流锁，新曲目的文件读取在锁外完成。
 #pragma once
 #include "../game/Archive.hpp"
 #include "../game/Music.hpp"
@@ -11,6 +13,13 @@
 
 #include <memory>
 #include <string>
+
+#if defined(__EMSCRIPTEN__) || defined(TH16_HAS_SDL)
+#define TH16_AUDIO_SDL 1
+#ifndef __EMSCRIPTEN__
+#define TH16_DEVICE_AUDIO 1
+#endif
+#endif
 
 namespace th16::sdl {
 
@@ -29,9 +38,10 @@ public:
     SoundOutput& sfx_output();
     MusicOutput& music_output();
 
-    void pump();                 // 每逻辑帧末：补足 SDL 流队列
+    // 每逻辑帧末：浏览器补足 SDL 流队列；原生由设备回调供数，主线程无需补队列
+    void pump();
     void suspend(bool value);    // 页面失焦等：暂停/恢复 SDL 流
-    bool mix(float* stereo, u32 frames);   // 直接取混音结果（测试与 pump 共用）
+    bool mix(float* stereo, u32 frames);   // 直接取混音结果（测试与供数共用）
     bool ready() const;
     // 观测文本："ready= stream= queued=<帧> mixed=<帧> mix_fail= music=<open>/<playing>/<游标> cur=<当前曲> q=<命令数> err="
     std::string status() const;
@@ -45,6 +55,11 @@ public:
     void set_music_enabled(bool on);
     void set_music_tuning(float speed, float pitch);
     bool music_enabled() const;
+#ifdef TH16_DEVICE_AUDIO
+    // 设备回调观测：已送入播放流的帧数、块数与供数失败数（失败只计数，设备下次来取时重试，同主线程 pump）
+    struct DeviceCounters { u64 frames; u32 chunks, failures; };
+    DeviceCounters device_counters() const;
+#endif
 
 private:
     struct Impl;

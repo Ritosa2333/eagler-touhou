@@ -39,6 +39,9 @@ if(EAGLER_BUILD_SDL_HOST)
     eagler_link_native_gles(th16 TH16_GLES)
     th16_configure(th16)
     eagler_install_native_runtime(th16)
+
+    include("tests/native/AudioDeviceTest.cmake")
+    th16_add_audio_device_test(th16)
 endif()
 
 if(BUILD_TESTING)
