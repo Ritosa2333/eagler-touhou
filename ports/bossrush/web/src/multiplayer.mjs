@@ -1820,12 +1820,12 @@ export class BROMultiplayer {
       // 按帧号入缓冲，不按到达顺序直接写 KeyState —— 这是帧同步的核心。
       this.buffer.push(who, frame, keys);
       this._checkInputConflicts();
-      // 3X：远端真值回填长归档对应帧的槽（tick 时该帧远端值可能尚未到达）。
-      if (this.archive && who >= 0 && who < this.maxPlayers) {
-        const row = this.archive.at(frame) || new Array(this.maxPlayers).fill(0);
-        row[who] = keys;
-        this.archive.record(frame, row);
-      }
+      // M-1：远端真值到达后回填长归档。旧实现用 0 填尚未到达的槽，把「缺帧」
+      // 伪装成「合法全松手」——completeRange 只查帧存在即放行，fullReplay 的
+      // rowAt 又直接采信，窄窗口内会用 0 代替对方真实按键重放。改为复用
+      // _tryArchiveFrame：只有所有席位真值齐备（buffer.get 非 null）才写整行，
+      // 缺帧宁可不入档，等最后一位真值到达再补齐。
+      this._tryArchiveFrame(frame);
       this.stats.recv++;
       this.stats.lastRemoteFrame = frame;
       this.emit('input', { frame, player: who, keys,
