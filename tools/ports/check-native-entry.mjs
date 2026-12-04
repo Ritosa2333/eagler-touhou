@@ -5,7 +5,7 @@ import {join, resolve} from 'node:path';
 import {nativeRuntimeGeneration, packageNativeRuntimes} from '../../launcher/lib/native-runtime-release.mjs';
 
 const [port, installation, manifest, destination, emulator, ...emulatorArgs] = process.argv.slice(2);
-assert(['th08-mp', 'th10-mp'].includes(port) && installation && manifest && destination && (!emulatorArgs.length || emulator),
+assert(['th08-mp', 'th10-mp', 'th15-mp'].includes(port) && installation && manifest && destination && (!emulatorArgs.length || emulator),
   'Usage: check-native-entry.mjs PORT INSTALL MANIFEST OUTPUT [EMULATOR [ARGS...]]');
 const root = resolve(installation), output = resolve(destination), product = port.replace('-', '');
 const build = JSON.parse(await readFile(join(root, 'native-build.json'), 'utf8'));
@@ -14,10 +14,12 @@ assert.match(build.target, /^linux-(?:x64|arm64)$/);
 const [prepared] = await packageNativeRuntimes({product, sources:{native:build},
   packages:[{root, target:build.target, entry:build.entry, installManifest:resolve(manifest)}]}, output);
 const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('SDL_')));
-Object.assign(env, {SDL_VIDEO_DRIVER:'native-entry-not-a-driver', SDL_VIDEODRIVER:'native-entry-not-a-driver',
+const unavailableDriver = 'native-entry-not-a-driver';
+Object.assign(env, {SDL_VIDEO_DRIVER:unavailableDriver, SDL_VIDEODRIVER:unavailableDriver,
   SDL_AUDIO_DRIVER:'dummy', SDL_AUDIODRIVER:'dummy'});
+const [contentFlag, saveFlag] = port === 'th15-mp' ? ['--data-dir', '--save-dir'] : ['--content', '--save'];
 const run = entry => {
-  const args = ['--content', join(output, 'missing-content'), '--save', join(output, 'save')];
+  const args = [contentFlag, join(output, 'missing-content'), saveFlag, join(output, 'save')];
   const result = spawnSync(emulator || entry, emulator ? [...emulatorArgs, entry, ...args] : args, {env, encoding:'utf8', windowsHide:true});
   assert.ifError(result.error);
   assert.equal(result.status, 1, result.stdout + result.stderr);
@@ -26,7 +28,11 @@ const run = entry => {
 const valid = run(prepared.entry);
 await writeFile(join(output, 'valid-package.log'), valid);
 assert.doesNotMatch(valid, /Native Runtime:/);
-assert.match(valid, /SDL|video|Cannot (?:open|initialize)/i);
+if (port === 'th15-mp') {
+  assert.equal(valid.trim(), `${unavailableDriver} not available`);
+} else {
+  assert.match(valid, /SDL|video|Cannot (?:open|initialize)/i);
+}
 
 const wrong = join(output, 'wrong-entry');
 await cp(prepared.root, wrong, {recursive:true});
