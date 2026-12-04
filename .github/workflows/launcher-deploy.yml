@@ -26,6 +26,7 @@ permissions:
 
 env:
   LAUNCHER_PRODUCTION_ORIGIN: ${{ vars.LAUNCHER_PRODUCTION_ORIGIN }}
+  LAUNCHER_GAME_RESOURCE_ORIGIN: ${{ vars.LAUNCHER_GAME_RESOURCE_ORIGIN }}
 
 concurrency:
   group: >-
@@ -252,6 +253,14 @@ jobs:
           EMSDK_VERSION: ${{ matrix.game == 'th128' && '4.0.22' || '6.0.9' }}
         run: |
           plan="$RUNNER_TEMP/runtime-plan/release-plan.json"
+          if [[ $GAME == th02 || $GAME == th04 ]]; then
+            rustup target add wasm32-unknown-unknown
+            sudo apt-get update -qq
+            sudo apt-get install -y nasm
+          fi
+          if [[ $GAME =~ ^th0[124]$ ]]; then
+            exit 0
+          fi
           if jq -e --arg game "$GAME" 'any(.updates[]; .game == $game and .recipe != null)' "$plan" >/dev/null; then
             exit 0
           fi
@@ -357,13 +366,15 @@ jobs:
           transfer, publisher = map(Path, sys.argv[1:])
           frontend = transfer / 'parts' / 'launcher-frontend.tar.gz'
           for path in [publisher, *transfer.rglob('*')]:
-              if path.is_file() and path != frontend and path.stat().st_size > limit:
-                  raise SystemExit(f'{path.name} is larger than 15 MiB')
+              maximum = 128 * 1024 * 1024 if path.parent == transfer / 'parts' and path.name.startswith('runtime-') and path.name.endswith('.tar.gz') else limit
+              if path.is_file() and path != frontend and path.stat().st_size > maximum:
+                  raise SystemExit(f'{path.name} exceeds the candidate size limit')
           for path in [publisher, *sorted((transfer / 'parts').glob('*.tar.gz'))]:
               with tarfile.open(path) as archive:
                   for member in archive:
-                      if member.isfile() and member.size > limit:
-                          raise SystemExit(f'{path.name}: {member.name} is larger than 15 MiB')
+                      maximum = 32 * 1024 * 1024 if path.name.startswith('runtime-') and member.name.startswith('release/runtime/') and member.name.endswith('.wasm') else limit
+                      if member.isfile() and member.size > maximum:
+                          raise SystemExit(f'{path.name}: {member.name} exceeds the candidate size limit')
           PY
       - name: Verify the candidate on the test site
         id: stage

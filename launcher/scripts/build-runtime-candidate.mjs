@@ -1,20 +1,23 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, resolve } from 'node:path';
+import {PRODUCT_GAMES} from '../../common/contracts/product-catalog.mjs';
+import {preparePc98CandidateInputs, verifyPc98ResourceReuse} from '../lib/pc98-candidate-inputs.mjs';
 
-const supported = ['th06', 'th07', 'th075', 'th08', 'th10', 'th11', 'th12', 'th128', 'th13', 'th14', 'th15', 'th16', 'th19'];
+const supported = ['th01', 'th02', 'th03', 'th04', 'th06', 'th07', 'th075', 'th08', 'th09', 'th10', 'th11', 'th12', 'th128', 'th13', 'th14', 'th15', 'th16', 'th17', 'th19'];
 const reuseRecipes = new Map([['th06', 'shell'], ['th07', 'shell'], ['th10', 'published-copy'], ['th12', 'crash-reporter']]);
+const canBuild = ({game, recipe}) => supported.includes(game) &&
+  (recipe ? recipe === reuseRecipes.get(game) : !['th06', 'th07', 'th10'].includes(game));
 if (process.argv.length === 3 && process.argv[2] === '--list') {
   console.log(JSON.stringify(supported));
   process.exit(0);
 }
 if (process.argv.length === 4 && process.argv[2] === '--missing') {
   const {updates} = JSON.parse(await readFile(process.argv[3], 'utf8'));
-  console.log(JSON.stringify(updates.filter(({game, recipe}) => !supported.includes(game) ||
-    recipe !== reuseRecipes.get(game)).map(({game}) => game)));
+  console.log(JSON.stringify(updates.filter(update => !canBuild(update)).map(({game}) => game)));
   process.exit(0);
 }
 
@@ -37,10 +40,11 @@ function run(command, args, extraEnvironment = {}) {
   if (result.status !== 0) throw new Error(`${command} exited with ${result.status ?? result.signal}`);
 }
 
-const variants = game === 'th16' ? ['normal'] : ['normal', 'multiplayer'];
+const product = PRODUCT_GAMES[game];
+const variants = product.multiplayerRuntime && product.multiplayerRuntime !== product.runtime ? ['normal', 'multiplayer'] : ['normal'];
 const builds = Object.fromEntries(variants.map(variant => [variant, resolve(output, variant)]));
-function download(path) {
-  const production = new URL(process.env.LAUNCHER_PRODUCTION_ORIGIN);
+function download(path, {origin = process.env.LAUNCHER_PRODUCTION_ORIGIN, maxBytes = 64 * 1024 * 1024} = {}) {
+  const production = new URL(origin);
   if (production.protocol !== 'https:' || production.href !== `${production.origin}/`) {
     throw new Error('LAUNCHER_PRODUCTION_ORIGIN must be an HTTPS origin');
   }
@@ -49,7 +53,7 @@ function download(path) {
   try {
     // A seekable output lets curl discard the bytes from a failed attempt.
     execFileSync('curl', ['-fsSL', '--compressed', '--proto-redir', '=https', '--retry', '3',
-      '--retry-all-errors', '--connect-timeout', '10', '--max-time', '150', '--max-filesize', `${64 * 1024 * 1024}`,
+      '--retry-all-errors', '--connect-timeout', '10', '--max-time', '300', '--max-filesize', `${maxBytes}`,
       '--output', received, new URL(path, production).href]);
     return readFileSync(received);
   } finally {
@@ -70,15 +74,17 @@ function verifyBase() {
 const plan = releasePlan ? JSON.parse(await readFile(releasePlan, 'utf8')) : null;
 const update = plan?.updates.find(update => update.game === game);
 const recipe = update?.recipe;
-if (recipe !== reuseRecipes.get(game)) {
+if (!canBuild({game, recipe})) {
   throw new Error(`${game}: the requested update has no matching CI packaging recipe`);
 }
 let templates;
 let baselineGame;
-const templateFonts = game === 'th08' ? ['fonts/cp932.bin', 'fonts/blend.bin']
+const templateFonts = game === 'th08' || game === 'th09' ? ['fonts/cp932.bin', 'fonts/blend.bin']
   : game === 'th11' || game === 'th15' ? ['fonts/cp932.bin'] : [];
-if (recipe || game === 'th14' || templateFonts.length > 0) {
+let baselineRelease;
+if (recipe || game === 'th14' || /^th0[1-4]$/.test(game) || templateFonts.length > 0) {
   const release = verifyBase();
+  baselineRelease = release;
   templates = publishedManifest(release, 'runtime-manifest.json');
   if (recipe) {
     const revision = execFileSync('git', ['rev-parse', 'HEAD'], {cwd: root, encoding: 'utf8'}).trim();
@@ -174,6 +180,74 @@ if (recipe === 'shell') {
       schema: 'eagler-touhou/runtime-directory/1', game, files,
     }));
   }
+} else if (/^th0[1-4]$/.test(game)) {
+  const site = publishedManifest(baselineRelease, 'site-manifest.json');
+  const descriptor = publishedManifest(baselineRelease, site.games[game].package.descriptor);
+  const {assets, content} = await preparePc98CandidateInputs({root, game, directory: output, descriptor,
+    readRuntime: async name => {
+      const prefix = `runtime/${game}/`, current = templates.groups.find(group => group.root === prefix)?.current;
+      const item = current?.files.find(file => file.path === name);
+      if (!item) throw Error(`${game}: missing published adapter input: ${name}`);
+      const bytes = download(prefix + current.generation + '/' + name);
+      assertIdentity(bytes, item, name);
+      return bytes;
+    },
+    readResource: async item => {
+      const cached = resolve(output, 'verified-inputs', item.sha256);
+      if (existsSync(cached)) {
+        const bytes = await readFile(cached);
+        assertIdentity(bytes, item, item.source);
+        return bytes;
+      }
+      const bytes = download(item.source, {origin: process.env.LAUNCHER_GAME_RESOURCE_ORIGIN || 'https://touhouonline.com/',
+        maxBytes: 512 * 1024 * 1024});
+      assertIdentity(bytes, item, item.source);
+      await mkdir(dirname(cached), {recursive: true});
+      await writeFile(cached, bytes);
+      return bytes;
+    }});
+  const port = resolve(root, 'ports', game);
+  if (game === 'th03') {
+    const native = resolve(output, 'native-core'), ui = resolve(output, 'native-ui');
+    const nativeContent = resolve(output, 'native-content'), uiSource = resolve(assets, 'native-th03/PODDUI');
+    await cp(uiSource, ui, {recursive:true});
+    await cp(resolve(assets, 'native-th03'), nativeContent, {recursive:true, filter: path => !path.startsWith(uiSource)});
+    const upstream = resolve(output, 'th98port');
+    const revision = '0139181441e9eb895a311da66aa08463ba98ac54';
+    if (!existsSync(resolve(upstream, '.git'))) {
+      run('git', ['init', upstream]);
+      run('git', ['-C', upstream, 'remote', 'add', 'origin', 'https://github.com/christianazinn/th98port.git']);
+      run('git', ['-C', upstream, 'fetch', '--depth=1', 'origin', revision]);
+      run('git', ['-C', upstream, 'checkout', '--detach', revision]);
+    }
+    const executable = name => execFileSync(process.platform === 'win32' ? 'where.exe' : 'which', [name],
+      {encoding: 'utf8'}).trim().split(/\r?\n/)[0];
+    const {findChromiumExecutable} = await import('../lib/chromium-executable.mjs');
+    run(process.platform === 'win32' ? 'pwsh.exe' : 'pwsh', ['-NoProfile', '-File',
+      resolve(root, 'tools/ports/th03-native-probe/build-visual.ps1'), '-Source', upstream, '-Emsdk', sdk,
+      '-Cmake', executable('cmake'), '-Ninja', executable('ninja'), '-Build', native,
+      '-Content', nativeContent, '-Ui', ui, '-Chrome', await findChromiumExecutable(), '-Jobs', '1']);
+    run(node, [resolve(port, 'scripts/build-eagler.mjs'), '--native-build=' + native,
+      '--native-content=' + nativeContent, '--native-ui=' + ui, '--output-root=' + output]);
+    await cp(resolve(output, 'build-eagler'), builds.normal, {recursive: true});
+  } else {
+    run(node, [resolve(port, 'scripts/build-eagler.mjs'), '--assets=' + assets, '--output-root=' + output],
+      {EAGLER_PC98_PMD_TARGET: resolve(output, 'pmd-objects')});
+    await cp(resolve(output, 'build-eagler'), builds.normal, {recursive: true});
+  }
+  await verifyPc98ResourceReuse({root, game, content, directory: output});
+  if (builds.multiplayer) await cp(builds.normal, builds.multiplayer, {recursive: true});
+} else if (game === 'th09') {
+  const template = resolve(output, 'normal-template');
+  await copyTemplateFiles('normal', template, path => templateFonts.includes(path), templateFonts.length);
+  const environment = {TH09_OUTPUT: resolve(output, 'normal-objects'), EAGLER_RUNTIME_OUTPUT: builds.normal,
+    TH09_RUNTIME_ASSETS: resolve(template, 'fonts')};
+  run(node, [launcher('build-runtime'), '--game=th09', '--variant=normal', '--emsdk=' + sdk, '--emscripten-version=6.0.9', '--jobs=1'], environment);
+  run(node, [source('normal', 'web/scripts/build-eagler.mjs')], environment);
+} else if (game === 'th12') {
+  for (const variant of variants) run(node, [launcher('build-runtime'), '--game=th12', '--variant=' + variant,
+    '--emsdk=' + sdk, '--emscripten-version=6.0.9', '--jobs=1'],
+    {TH12_SDL_BUILD_DIRECTORY: resolve(output, variant + '-objects'), EAGLER_RUNTIME_OUTPUT: builds[variant]});
 } else if (game === 'th128') {
   const core = resolve(output, 'core');
   const environment = {EMSDK: sdk, TH128_BROWSER_ONLY: '1', TH128_CORE_OUTPUT: core, TH128_EMXX: resolve(sdk, 'upstream/emscripten/em++')};

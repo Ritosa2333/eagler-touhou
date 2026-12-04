@@ -227,7 +227,7 @@ export async function publishRuntimeManifest(site, inputs, { previousSite = site
   await mkdir(dirname(temporary), { recursive: true });
   await writeFile(temporary, json(manifest));
   // The stable pointer changes only after every referenced generation exists.
-  await rename(temporary, resolve(site, RUNTIME_MANIFEST_FILE));
+  await renameAtomic(temporary, resolve(site, RUNTIME_MANIFEST_FILE));
   await pruneGenerations(site, manifest);
   return manifest;
 }

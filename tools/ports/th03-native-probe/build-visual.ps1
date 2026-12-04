@@ -6,7 +6,9 @@ param(
     [Parameter(Mandatory = $true)][string]$Build,
     [Parameter(Mandatory = $true)][string]$Content,
     [Parameter(Mandatory = $true)][string]$Chrome,
-    [string]$StoryPacks
+    [string]$Ui,
+    [string]$StoryPacks,
+    [ValidateRange(1, 16)][int]$Jobs = 2
 )
 $ErrorActionPreference = 'Stop'
 $revision = '0139181441e9eb895a311da66aa08463ba98ac54'
@@ -31,30 +33,34 @@ if ($LASTEXITCODE -ne 0) { throw 'TH03 assist patch failed' }
 # The source archive preserves old mtimes; a reused object must not retain a
 # previously injected title-menu hook after the hook is removed.
 (Get-Item -LiteralPath (Join-Path $workspace 'src/app/classic/op/classic_op_scene.cpp')).LastWriteTimeUtc = [DateTime]::UtcNow
+$compiler = @('upstream', 'install') | ForEach-Object { Join-Path $sdkPath "$_/emscripten/em++.py" } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+if (-not $compiler) { throw 'Emscripten C++ compiler not found' }
+$toolchain = Join-Path (Split-Path $compiler) 'cmake/Modules/Platform/Emscripten.cmake'
 $env:EM_CONFIG = Join-Path $sdkPath '.emscripten'
 $obj = Join-Path $buildPath 'objects'
-& $Cmake -S $workspace -B $obj -G Ninja "-DCMAKE_MAKE_PROGRAM=$Ninja" "-DCMAKE_TOOLCHAIN_FILE=$sdkPath/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake" -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DTH03_WARNINGS_AS_ERRORS=OFF
+& $Cmake -S $workspace -B $obj -G Ninja "-DCMAKE_MAKE_PROGRAM=$Ninja" "-DCMAKE_TOOLCHAIN_FILE=$toolchain" -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DTH03_WARNINGS_AS_ERRORS=OFF
 if ($LASTEXITCODE -ne 0) { throw 'Configure failed' }
-& $Cmake --build $obj --target th03_app_main --parallel 6
+& $Cmake --build $obj --target th03_app_main --parallel $Jobs
 if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
 $libraries = Get-ChildItem -LiteralPath $obj -Filter '*.a' | ForEach-Object FullName
 $output = Join-Path $buildPath 'visual.js'
-& (Join-Path $sdkPath 'upstream/emscripten/em++.bat') '-std=c++23' '-O1' "-I$workspace/include" (Join-Path $PSScriptRoot 'visual.cpp') '-Wl,--start-group' @libraries '-Wl,--end-group' '-sMODULARIZE=1' '-sEXPORT_NAME=createTh03Visual' '-sENVIRONMENT=web,node' '-sFORCE_FILESYSTEM=1' '-sEXPORTED_RUNTIME_METHODS=["FS","HEAPU8"]' '-sEXPORTED_FUNCTIONS=["_th03_visual_create","_th03_visual_step","_th03_visual_pixels","_th03_visual_destroy"]' '-sSTACK_SIZE=4194304' '-sALLOW_MEMORY_GROWTH=1' '-o' $output
+& python $compiler '-std=c++23' '-O1' "-I$workspace/include" (Join-Path $PSScriptRoot 'visual.cpp') '-Wl,--start-group' @libraries '-Wl,--end-group' '-sMODULARIZE=1' '-sEXPORT_NAME=createTh03Visual' '-sENVIRONMENT=web,node' '-sFORCE_FILESYSTEM=1' '-sEXPORTED_RUNTIME_METHODS=["FS","HEAPU8"]' '-sEXPORTED_FUNCTIONS=["_th03_visual_create","_th03_visual_step","_th03_visual_pixels","_th03_visual_destroy"]' '-sSTACK_SIZE=4194304' '-sALLOW_MEMORY_GROWTH=1' '-o' $output
 if ($LASTEXITCODE -ne 0) { throw 'Visual link failed' }
-& (Join-Path $sdkPath 'upstream/emscripten/em++.bat') '-std=c++23' '-O2' "-I$workspace/include" (Join-Path $PSScriptRoot 'classic.cpp') '-Wl,--start-group' @libraries '-Wl,--end-group' '-sMODULARIZE=1' '-sEXPORT_NAME=createTh03Classic' '-sENVIRONMENT=web,node' '-sFORCE_FILESYSTEM=1' '-sEXPORTED_RUNTIME_METHODS=["FS","HEAPU8","HEAP32"]' '-sEXPORTED_FUNCTIONS=["_th03_classic_create","_th03_classic_story_language","_th03_classic_master_volume","_th03_classic_music_volume","_th03_classic_create_versus","_th03_classic_room_rank","_th03_classic_room_seed","_th03_classic_external_music","_th03_classic_step","_th03_classic_step_pair","_th03_classic_pixels","_th03_classic_audio","_th03_classic_audio_frames","_th03_classic_destroy","_th03_classic_assist","_th03_classic_assist_pair","_th03_classic_touch","_th03_classic_point_x","_th03_classic_point_y","_th03_classic_point_x2","_th03_classic_point_y2","_th03_classic_scene","_th03_classic_start_versus","_th03_classic_boot_state","_th03_classic_paused","_th03_classic_surrender_allowed","_th03_classic_surrender","_th03_semantic_capture","_th03_semantic_restore","_th03_semantic_state_hash","_th03_semantic_round","_th03_semantic_interstitial","_th03_selection_index","_th03_match_speed","_th03_classic_match_serial","_th03_classic_match_winner","_th03_semantic_replay_samples","_th03_classic_capture","_th03_classic_restore","_th03_classic_defer_audio","_th03_classic_speculative","_th03_classic_boundary","_th03_classic_audio_commands","_th03_classic_audio_command_count","_th03_classic_audio_commit","_th03_classic_replay_serial","_th03_classic_replay_data","_th03_classic_replay_size","_th03_classic_charge_enable","_th03_classic_charge_set","_th03_classic_charge_get"]' '-sSTACK_SIZE=4194304' '-sALLOW_MEMORY_GROWTH=1' '-o' (Join-Path $buildPath 'classic.js')
+& python $compiler '-std=c++23' '-O2' "-I$workspace/include" (Join-Path $PSScriptRoot 'classic.cpp') '-Wl,--start-group' @libraries '-Wl,--end-group' '-sMODULARIZE=1' '-sEXPORT_NAME=createTh03Classic' '-sENVIRONMENT=web,node' '-sFORCE_FILESYSTEM=1' '-sEXPORTED_RUNTIME_METHODS=["FS","HEAPU8","HEAP32"]' '-sEXPORTED_FUNCTIONS=["_th03_classic_create","_th03_classic_story_language","_th03_classic_master_volume","_th03_classic_music_volume","_th03_classic_create_versus","_th03_classic_room_rank","_th03_classic_room_seed","_th03_classic_external_music","_th03_classic_step","_th03_classic_step_pair","_th03_classic_pixels","_th03_classic_audio","_th03_classic_audio_frames","_th03_classic_destroy","_th03_classic_assist","_th03_classic_assist_pair","_th03_classic_touch","_th03_classic_point_x","_th03_classic_point_y","_th03_classic_point_x2","_th03_classic_point_y2","_th03_classic_scene","_th03_classic_start_versus","_th03_classic_boot_state","_th03_classic_paused","_th03_classic_surrender_allowed","_th03_classic_surrender","_th03_semantic_capture","_th03_semantic_restore","_th03_semantic_state_hash","_th03_semantic_round","_th03_semantic_interstitial","_th03_selection_index","_th03_match_speed","_th03_classic_match_serial","_th03_classic_match_winner","_th03_semantic_replay_samples","_th03_classic_capture","_th03_classic_restore","_th03_classic_defer_audio","_th03_classic_speculative","_th03_classic_boundary","_th03_classic_audio_commands","_th03_classic_audio_command_count","_th03_classic_audio_commit","_th03_classic_replay_serial","_th03_classic_replay_data","_th03_classic_replay_size","_th03_classic_charge_enable","_th03_classic_charge_set","_th03_classic_charge_get"]' '-sSTACK_SIZE=4194304' '-sALLOW_MEMORY_GROWTH=1' '-o' (Join-Path $buildPath 'classic.js')
 if ($LASTEXITCODE -ne 0) { throw 'Classic link failed' }
 & node (Join-Path $PSScriptRoot 'visual-test.cjs') $output $Content
 if ($LASTEXITCODE -ne 0) { throw 'Node visual test failed' }
-& node (Join-Path $PSScriptRoot 'reduced-flash-test.cjs') (Join-Path $buildPath 'classic.js') $Content (Join-Path $obj 'PODDUI')
+$uiPath = if ($Ui) { (Resolve-Path -LiteralPath $Ui).Path } else { Join-Path $obj 'PODDUI' }
+& node (Join-Path $PSScriptRoot 'reduced-flash-test.cjs') (Join-Path $buildPath 'classic.js') $Content $uiPath
 if ($LASTEXITCODE -ne 0) { throw 'TH03 Bomb presentation and audio test failed' }
 & node (Join-Path $PSScriptRoot 'visual-browser-test.cjs') $buildPath $Content $Chrome
 if ($LASTEXITCODE -ne 0) { throw 'Browser visual test failed' }
 if ($StoryPacks) {
     $storyProbe = Join-Path $buildPath 'story-scenes-test.js'
-    & (Join-Path $sdkPath 'upstream/emscripten/em++.bat') '-std=c++23' '-O2' "-I$workspace/include" "-I$workspace/src/app" (Join-Path $PSScriptRoot 'story-scenes-test.cpp') '-Wl,--start-group' @libraries '-Wl,--end-group' '--no-entry' '-sMODULARIZE=1' '-sENVIRONMENT=node' '-sFORCE_FILESYSTEM=1' '-sEXPORTED_RUNTIME_METHODS=["FS"]' '-sEXPORTED_FUNCTIONS=["_th03_story_test"]' '-sSTACK_SIZE=4194304' '-sALLOW_MEMORY_GROWTH=1' '-o' $storyProbe
+    & python $compiler '-std=c++23' '-O2' "-I$workspace/include" "-I$workspace/src/app" (Join-Path $PSScriptRoot 'story-scenes-test.cpp') '-Wl,--start-group' @libraries '-Wl,--end-group' '--no-entry' '-sMODULARIZE=1' '-sENVIRONMENT=node' '-sFORCE_FILESYSTEM=1' '-sEXPORTED_RUNTIME_METHODS=["FS"]' '-sEXPORTED_FUNCTIONS=["_th03_story_test"]' '-sSTACK_SIZE=4194304' '-sALLOW_MEMORY_GROWTH=1' '-o' $storyProbe
     if ($LASTEXITCODE -ne 0) { throw 'Story probe link failed' }
     & node (Join-Path $PSScriptRoot 'story-scenes-test.cjs') $storyProbe $Content $StoryPacks (Join-Path $buildPath 'story-samples')
     if ($LASTEXITCODE -ne 0) { throw 'TH03 story scene verification failed' }
-    & node (Join-Path $PSScriptRoot 'story-options-test.cjs') (Join-Path $buildPath 'classic.js') $Content (Join-Path $obj 'PODDUI') $StoryPacks
+    & node (Join-Path $PSScriptRoot 'story-options-test.cjs') (Join-Path $buildPath 'classic.js') $Content $uiPath $StoryPacks
     if ($LASTEXITCODE -ne 0) { throw 'TH03 native story options verification failed' }
 }

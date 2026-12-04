@@ -10,6 +10,8 @@
 
 构建需要 th98port 固定版本生成的 `classic.js`、`classic.wasm`，以及 PoDD 原始资源和 PODDUI 资源。可用 `tools/ports/th03-native-probe/build-visual.ps1` 构建原生核心；资源中的原始游戏文件供原生核心读取数据，并不通过模拟器执行。
 
+该构建入口支持 Windows 和 Linux。`-Jobs` 设置编译并发，`-Ui` 可指定当前发布的 PODDUI，供原生减闪测试使用。CI 从正式包描述校验资源，编译固定源码后，重新打包当前单机和联机适配层。
+
 设置 `TH03_NATIVE_BUILD`、`TH03_NATIVE_CONTENT`、`TH03_NATIVE_UI` 后，在仓库根目录运行：
 
 ```powershell

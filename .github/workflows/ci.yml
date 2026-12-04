@@ -96,6 +96,10 @@ jobs:
         tests/test-retail-package.mjs
         tests/test-thcrap-static-pack.mjs
         tests/test-runtime-release.mjs
+    - name: Verify Runtime manifest publication
+      run: >-
+        bun --bun run vitest run --project repository --maxWorkers=1
+        tests/test-runtime-generations.mjs -t 'th09 normal and multiplayer publish'
     - name: Verify release change planning
       run: >-
         bun --bun run vitest run --project repository --maxWorkers=1
@@ -118,6 +122,7 @@ jobs:
     - run: node --test tools/docs/check.test.mjs tools/docs/render-touhou-progress.test.mjs services/edge-home/test-worker.mjs services/edge-home/test-resource-gateway.mjs launcher/tests/test-release-notes-input.mjs
     - run: node --test tools/ports/runtime-targets.test.mjs
     - run: node --test common/tests/runtime-font-policy-test.mjs
+    - run: node --test ports/th128-mp/tests/native-overlay.test.mjs
     - run: python3 -m pip install -r services/edge-home/requirements.txt
     - run: python3 -m unittest discover -s services/edge-home -p 'test_sync.py'
     - run: node launcher/scripts/audit-publication.mjs --workspace

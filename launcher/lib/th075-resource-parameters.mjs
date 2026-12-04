@@ -3,6 +3,14 @@ import {createReadStream} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {basename, dirname, resolve} from 'node:path';
 import {Unzip, UnzipInflate} from 'fflate';
+import {PRODUCT_GAMES} from './contracts/product-catalog.mjs';
+
+export function assertTh075RequiredFonts(descriptor) {
+  const targets = new Set((descriptor?.base?.files ?? []).map(id => descriptor.files[id]?.target));
+  if (!PRODUCT_GAMES.th075.requiredShared.every(target => targets.has(target))) {
+    throw Error('th075: both required shared fonts must be in the base package');
+  }
+}
 
 async function assertLanguage(path, pack, language) {
   const hash = createHash('sha256'), documents = new Map();
@@ -60,7 +68,7 @@ export async function assertTh075ResourceParameters({site, runtime, previous, ne
   if (!existing.every(Boolean) && !resources) {
     throw Error('th075: localization/2 Runtime requires a complete --game-resources candidate');
   }
-  if (existing.every(Boolean)) return;
+  if (existing.every(Boolean) && !resources) return;
   let manifest;
   try {manifest = JSON.parse(await readFile(resolve(resources, 'site-manifest.json'), 'utf8'));}
   catch {throw Error('th075: resource candidate must contain a valid Site Manifest');}
@@ -76,4 +84,6 @@ export async function assertTh075ResourceParameters({site, runtime, previous, ne
         basename(pack.url) !== `${id}-${pack.sha256.slice(0, 16)}.zip`) throw Error('th075: invalid language package identity');
     await assertLanguage(resolve(resources, 'language-verification', basename(pack.url)), pack, id);
   }
+  const descriptor = JSON.parse(await readFile(resolve(resources, game.package.descriptor), 'utf8'));
+  assertTh075RequiredFonts(descriptor);
 }

@@ -36,7 +36,9 @@ test("release planning separates publication changes from game compilation", asy
       `export const HOST_PROTOCOL="fixture", PRODUCT_FEATURE_POLICY={}, PRODUCT_GAMES=${JSON.stringify({th08: product, th10: alignment,th03:{testOnly:true}})};`);
     await putProduct();
     await put("launcher/lib/runtime-generations.mjs", "// publication before");
-    await put("ports/th08/runtime.cpp", "// game before");
+    await put("ports/th08/runtime.cpp", '#include "shared-a.hpp"\n// game before');
+    await put("common/include/shared-a.hpp", '#include "shared-b.hpp"');
+    await put("common/include/shared-b.hpp", '// shared before');
     await put("common/formats/fixture.mjs", "// codec before");
     await mkdir(resolve(root, "launcher/scripts"), {recursive: true});
     const script = resolve(root, "launcher/scripts/plan-runtime-updates.mjs");
@@ -55,6 +57,13 @@ test("release planning separates publication changes from game compilation", asy
       encoding: "utf8", env: {...process.env, LAUNCHER_RUNTIME_ALIGNMENT: alignment}, stdio: ['ignore', 'pipe', 'pipe'],
     }));
     assert.deepEqual(plan(publication).updates, []);
+    await put("common/browser/unreferenced.mjs", '// unused helper');
+    assert.deepEqual(plan(commit()).updates, [], 'unconsumed shared helpers do not rebuild games');
+    await put("common/include/shared-b.hpp", '// shared after');
+    assert.deepEqual(plan(commit()).updates.map(({game, rebuild, resources}) => ({game, rebuild, resources})),
+      [{game: 'th08', rebuild: true, resources: false}], 'shared headers rebuild their transitive consumers');
+    await put("common/include/shared-b.hpp", '// shared before');
+    commit();
     await put("launcher/scripts/package-server.mjs", "// assembly metadata only");
     await put("launcher/server/thcrap-static-pack.mjs", "// validate existing font files");
     assert.deepEqual(plan(commit()).updates, [], 'assembly and validation changes reuse published resources');
