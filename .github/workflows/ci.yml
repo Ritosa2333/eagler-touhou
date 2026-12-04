@@ -100,6 +100,8 @@ jobs:
       run: >-
         bun --bun run vitest run --project repository --maxWorkers=1
         tests/test-runtime-source-plan.mjs -t 'release planning separates'
+    - name: Verify font resource publication
+      run: node --test tests/test-th075-resource-parameters.mjs
     defaults:
       run:
         working-directory: launcher
