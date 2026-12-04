@@ -10,6 +10,8 @@
 
 字段、文件目标和实践接口见[语言与 thprac 接口](../../launcher/integrations/RUNTIME_CONTRACT.md)。
 
+动态文字按[字体约定](../../common/fonts/README.md)加载共享字体或语言包字体，使用运行时绘字。语言包不生成或携带字形位图库。
+
 ## 逐项检查
 
 | 编号 | 操作 | 通过时应看到 |

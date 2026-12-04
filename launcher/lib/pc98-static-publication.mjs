@@ -3,7 +3,7 @@ import {cp, mkdir, readFile, writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {gunzipSync} from 'node:zlib';
 import {restoreDiskBlocks} from './pc98-disk-blocks.mjs';
-import {availableStoryLanguages} from '../../common/contracts/th03/story-languages.mjs';
+import {availableStoryLanguages} from './contracts/th03-story-languages.mjs';
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 export function validateNativeTH03Data(bytes) {

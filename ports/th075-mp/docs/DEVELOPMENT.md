@@ -30,6 +30,8 @@ node ports/th075-mp/portable/prepare-split-content.mjs --prepared=/private/th075
 
 本地 DATA 通过现有 Blob 传输入口交接，只读取目录和场景需要的切片。导入使用已有转换 Worker 的快速 zlib 压缩，不进行整套字形预生成。本地音乐先准备标题曲 `sys00_op.ogg` 与 `00a.ogg`，后续曲目在房间标题呈现后继续准备。缺失曲目时暂时静音，资源补齐后的下一次正常切歌可以播放；不在后台完成瞬间强制重播。
 
+动态文字遵循[共用字体契约](../../../common/fonts/README.md)。语言包使用 `th075-localization/2`，提供编码表和字体路径。共用 Unifont、Ume Gothic 不重复装入翻译包，其他字体须附许可证。新版 Runtime 和完整中英文语言包必须一起发布，旧 GG75 字库包不能混用。
+
 `portable/input/KeyboardMap.inc` 与原生源码、渲染器和 common 头文件共同参与构建输入身份核对，按键映射更新会使对应编译缓存失效。
 
 原生协议检查需要 WASI SDK，通过 `EAGLER_WASI_CXX` 指定 `clang++`，然后运行 `node ports/th075-mp/web/scripts/test-multiplayer.mjs`。检查覆盖 D=0/1/2/9、丢包重排、回滚修正和冲突状态中止。

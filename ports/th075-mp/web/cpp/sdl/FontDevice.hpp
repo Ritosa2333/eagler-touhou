@@ -5,7 +5,9 @@
 namespace th075::sdl {
 class FontDevice {
  eagler::text::RuntimeFontRaster fonts{{12,400},{16,400},{20,400},{24,400},{32,400}};
- GraphicsDevice& graphics;GlyphBank bank,chineseBank;bool useChinese=false;
+ eagler::text::RuntimeFontRaster localizedFonts{{12,400},{16,400},{20,400},{24,400},{32,400}};
+ std::vector<u32> localizedEncoding;
+ GraphicsDevice& graphics;GlyphSource bank,chineseBank;bool useChinese=false;
 public:
  std::string error;
  explicit FontDevice(GraphicsDevice& g):graphics(g){}

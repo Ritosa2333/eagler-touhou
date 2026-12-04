@@ -17,12 +17,33 @@ bool FontDevice::initialize(){
   }
   return false;
  });
- const bool localized=EM_ASM_INT({return !!Module.th075Language;});useChinese=localized||FileResources::chinese();
+ useChinese=EM_ASM_INT({return !!Module.th075Language;});
  if(useChinese){
-  if(!FileResources::read_file(localized?"/thcrap/th075/fonts/localized-glyphs.bin":"/fonts/chinese-glyphs.bin",bytes)||!chineseBank.load(bytes.data(),bytes.size())){
-   error="Chinese font bank unavailable: "+chineseBank.error;return false;
+  localizedEncoding.resize(65536);
+  char fontPath[256]{};
+  const bool valid=EM_ASM_INT({
+   try{
+    const options=JSON.parse(FS.readFile('/thcrap/th075/localization/options.json',{encoding:'utf8'}));
+    if(options.schema!=='th075-localization/2')return 0;
+    stringToUTF8(options.fontFile,$1,$2);
+    for(const [code,unicode]of options.encoding)HEAPU32[($0>>>2)+code]=unicode;
+    return 1;
+   }catch{return 0;}
+  },localizedEncoding.data(),fontPath,sizeof(fontPath));
+  if(!valid||!localizedFonts.initializeUnicode(fontPath,"/msgothic.ttc")){
+   error="Language font or encoding unavailable; update the language pack";return false;
   }
-  std::remove("/fonts/chinese-glyphs.bin");
+  chineseBank.renderer(this,[](void* owner,u16 height,u16 code,GlyphOutline& out){
+   auto& self=*static_cast<FontDevice*>(owner);
+   constexpr u16 heights[]{12,16,20,24,32};
+   for(u32 index=0;index<5;++index)if(heights[index]==height){
+    eagler::text::RuntimeFontRaster::GlyphView view;
+    const auto unicode=self.localizedEncoding[code];
+    if(!unicode||!self.localizedFonts.unicodeGlyphView(unicode,index,view))return false;
+    out={u16(view.width),u16(view.height),u16(view.stride),i16(view.left),i16(view.top),view.alpha,255};return true;
+   }
+   return false;
+  });
  }
  return true;
 }

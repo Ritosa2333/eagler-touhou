@@ -113,6 +113,8 @@ export interface BrowserSessionSnapshot {
   startupError: unknown | null;
   soloResourceCheck?: GameId | null;
   installationJob?: GameDownload | null;
+  installationReason?: string;
+  installationCompleted?: GameDownload | null;
   roomLaunchStage: 'runtime' | 'path' | null;
   roomReloadPending?: boolean;
   replayViewer: boolean;
@@ -160,6 +162,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
   let pendingHostSelection: HostSelection | null = null;
   let appliedHost: SiteManifest | null = null;
   let runtime: RuntimeService | null = null, frame: HTMLIFrameElement | null = null;
+  let recoveryInstallation: {request: GameDownload; complete(): void} | null = null;
   let cloudSync:CloudSaveSync|null=null;
   let unbindPixelPerfectDisplay: (() => void) | null = null;
   let replays: ReplayModel | null = null, files: ReturnType<typeof createFileActions> | null = null;
@@ -593,6 +596,18 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
       fallback: metadata.getSnapshot().siteManifest?.shared.gameDataFallback ?? null}),
     ports: {
       ...ports.gameDataPicker,
+      openInstallation(reason) {
+        const selected=settings.getSnapshot();if(!selected)return;
+        const request={game:selected.gameId,version:selected.gameVersion};
+        const owner=runtime,epoch=owner?.getSnapshot().epoch;
+        const roomOwner=roomSession?.service,roomState=roomOwner?.getSnapshot();
+        recoveryInstallation={request,complete(){
+          if(owner && runtime===owner && epoch!==null && owner.getSnapshot().epoch===epoch && !owner.getSnapshot().launched)owner.cancel();
+          gameData.finish();transfer.hide();
+          if(roomOwner && roomState?.room && roomOwner.getSnapshot().epoch===roomState.epoch && roomOwner.getSnapshot().room?.code===roomState.room.code)roomOwner.resourcesChanged();
+        }};
+        publish({installationJob:request,installationReason:reason});
+      },
       feedback, showGameDataTransfer: transfer.revealGameData,
       packageInstalled(context) {
         const room = roomSession?.service.getSnapshot();
@@ -628,7 +643,13 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
         blockingDownload = operation; transfer.setCancellation(label);
         return {finish() {if (blockingDownload === operation) {blockingDownload = null; transfer.setCancellation(null);}}, cancel: operation.cancel};
       },
-      onActivityChange: () => publish({}),
+      onActivityChange: () => {
+        if(recoveryInstallation && !gameData.getSnapshot().attempt){
+          if(snapshot.installationJob===recoveryInstallation.request)publish({installationCompleted:recoveryInstallation.request});
+          recoveryInstallation=null;
+        }
+        publish({});
+      },
     },
   });
   const titleNetwork = createTitleNetwork({context: () => ({game: runtime?.getSnapshot().game ?? activeSettings?.gameId ?? 'th06',
@@ -1718,7 +1739,11 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
     localFiles(product:ProductId,action:'list'|'download'|'import'|'delete',path?:string) {
       if(!files)throw Error('File service is not attached');return files.manage(product,action,path);
     },
-    requestInstallation(job:GameDownload) {publish({installationJob:{...job}});},
+    requestInstallation(job:GameDownload) {recoveryInstallation=null;publish({installationJob:{...job},installationReason:'error' in job?errorText(job.error,t):''});},
+    completeInstallation(job:GameDownload) {
+      if(recoveryInstallation?.request!==job)return false;
+      const completion=recoveryInstallation.complete;recoveryInstallation=null;completion();return true;
+    },
     isRoomInstallation(job: GameDownload) {return roomInstallation?.request === job;},
     skipRoomInstallation(job: GameDownload) {
       if (roomInstallation?.request.game === job.game && roomInstallation.request.version === job.version)
@@ -1734,7 +1759,7 @@ export function createBrowserSession({document, window, baseUrl: configuredBaseU
       if (owner) owner.download = job;
       return downloads.enqueue(job);
     },
-    dismissInstallation(job: GameDownload) {if (snapshot.installationJob === job) publish({installationJob:null});},
+    dismissInstallation(job: GameDownload) {if (snapshot.installationJob === job) {if(recoveryInstallation?.request===job){recoveryInstallation=null;gameData.dismissImport();}publish({installationJob:null,installationReason:'',installationCompleted:null});}},
     subscribe(listener: () => void) {listeners.add(listener); return () => {listeners.delete(listener);};}, getSnapshot: () => snapshot,
     initialize, attachFrame, requestRuntimeClose, requestReplayManagerClose, launch, openReplayViewer, switchReplayProduct, exitRoomPlayerFullscreen,
     restoreRoomFromUrl,

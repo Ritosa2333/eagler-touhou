@@ -119,6 +119,8 @@ const hostRuntimeRoots = [
   "assets/contracts/release-catalog.mjs",
   "assets/contracts/resource-mode.mjs",
   "assets/contracts/runtime-protocol.mjs",
+  "assets/contracts/runtime-fonts.mjs",
+  "assets/contracts/th03-story-languages.mjs",
 ];
 
 const hostRuntimeModules = await localModuleClosure({

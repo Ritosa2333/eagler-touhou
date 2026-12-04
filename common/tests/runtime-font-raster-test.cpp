@@ -23,6 +23,13 @@ int main(){
     assert(raster.glyphView('A',0,view));
     assert(raster.cachedGlyphs()==cached);
     assert(std::equal(original.begin(),original.end(),view.alpha));
+    eagler::text::RuntimeFontRaster unicode{{32,400}};
+    assert(unicode.initializeUnicode("/msgothic.ttc"));
+    assert(!unicode.glyphView('A',0,view));
+    assert(!unicode.unicodeGlyphView(0xd800,0,view));
+    assert(!unicode.unicodeGlyphView(0x110000,0,view));
+    assert(unicode.unicodeGlyphView('A',0,view));
+    assert(original==std::vector<std::uint8_t>(view.alpha,view.alpha+view.stride*view.height));
     assert(raster.glyphView(0xffa6,0,view));
     const auto halfwidth=raster.cachedGlyphs();
     assert(raster.glyphView(0xa6,0,view)&&raster.cachedGlyphs()==halfwidth);

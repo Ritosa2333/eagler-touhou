@@ -23,11 +23,11 @@ body:not(.mp-room-active) .tools[data-options-panel] :is(.itemtop small,.tiny,.o
 
 /* One material and control language for startup/help, decisions, file tasks,
    keyboard/gamepad binding, and the create/join lobby form. */
-body:not(.mp-room-active) :is(.informational-dialog,.decision-dialog,.replay-dialog,.lobby-dialog,.game-data-import-window,.game-data-link-window) {
+body:not(.mp-room-active) :is(.informational-dialog,.decision-dialog,.replay-dialog,.lobby-dialog) {
   border:1px solid var(--book-border);border-radius:12px;background:var(--book-surface);color:var(--book-ink);box-shadow:var(--ui-window-shadow);
 }
 body:not(.mp-room-active) :is(.informational-window,.first-use-notice-window,.replay-window,.decision-window,.lobby-dialog form) {background:var(--book-surface);color:var(--book-ink)}
-body:not(.mp-room-active) :is(.informational-window,.replay-window,.game-data-import-window,.game-data-link-window)>header {
+body:not(.mp-room-active) :is(.informational-window,.replay-window)>header {
   min-height:53px;padding:10px 18px;border-bottom:1px solid var(--book-border);background:var(--book-surface);color:var(--book-ink);
 }
 body:not(.mp-room-active) :is(.informational-window,.replay-window,.lobby-dialog)>header :is(h1,h2,strong) {color:var(--book-ink);font:700 17px/1.4 var(--ui-font)}
@@ -39,7 +39,6 @@ body:not(.mp-room-active) .decision-mark {color:var(--book-accent);background:va
 /* The message has its own legacy white text, so it must consume the theme too. */
 .decision-body p {color:var(--ui-text)}
 body:not(.mp-room-active) :is(.decision-window footer,.replay-window footer) {border-color:var(--book-border);background:var(--book-bg)}
-body:not(.mp-room-active) .game-data-link-row a {color:var(--book-accent)}
 
 body:not(.mp-room-active) .startup-error :is(header,footer) {border-color:var(--book-border);background:transparent}
 body:not(.mp-room-active) .startup-error :is(small,.startup-error-detail) {color:var(--book-muted)}

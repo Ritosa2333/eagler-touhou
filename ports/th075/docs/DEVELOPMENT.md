@@ -14,7 +14,7 @@ node --test ports/th075/tests/eagler/content-bundle.test.mjs
 
 私有素材通过 `portable/prepare-content.mjs --assets=/path/to/assets --output=/path/to/output` 准备。该输入包含已提取的原版资源和音乐，生成结果保持本地。
 
-玩家从启动器导入原版时，共用 `launcher/src/launcher/retail-package.mjs` 转换 `th075.dat` 和 `th075b.dat`，音乐 `th075bgm.dat` 可选。普通版与多人版从 Host 挂载共享的 `msgothic.ttc`、`unifont.otf`，通过 `common/include/eagler/text/RuntimeFontRaster.hpp` 按实际用字栅格化并缓存。Runtime 打包时生成 CP932 编码表，作品的 `TextRaster` 负责原有字距、换行与渐变。DATA 不再生成或要求原版字形位图库，已有 DATA 中的旧字库不参与加载。翻译包的字形和语言切换沿用其既有入口。
+玩家从启动器导入原版时，共用 `launcher/src/launcher/retail-package.mjs` 转换 `th075.dat` 和 `th075b.dat`，音乐 `th075bgm.dat` 可选。普通版与多人版从 Host 挂载共享的 `msgothic.ttc`、`unifont.otf`，通过 `common/include/eagler/text/RuntimeFontRaster.hpp` 按实际用字栅格化并缓存。Runtime 打包时生成 CP932 编码表，作品的 `TextRaster` 负责原有字距、换行与渐变。DATA 不再生成或要求原版字形位图库，已有 DATA 中的旧字库不参与加载。翻译包使用 `th075-localization/2` 保存私有码到 Unicode 的映射，引用共享 Unifont 或包内的合法字体文件。旧位图字库语言包需要从翻译源重新构建，与新 Runtime 一起更新。
 
 正式发布的 `GameDirectories.th075` 指向本作原版资源或准备目录，配置格式见 `launcher/tools/maintainer/release-input.example.json`。
 

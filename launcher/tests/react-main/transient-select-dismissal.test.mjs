@@ -20,17 +20,15 @@ before(async () => {
     export {MainSelect} from './app/components/launcher/MainSelect.tsx';
     export {Feedback} from './app/components/feedback/Feedback.tsx';
     export {StartupError} from './app/components/feedback/StartupError.tsx';
-    export {GameDataImportWindows} from './app/components/player/GameDataImportWindows.tsx';
     export {createFeedbackModel} from './app/models/feedback.ts';
     export {createStartupErrorModel} from './app/models/startup-error.ts';
-    export {createGameDataImportModel} from './app/models/game-data-import.ts';
     export {LocaleProvider, translate} from './app/i18n.tsx';
   `}, outfile, bundle: true, platform: 'node', format: 'esm', jsx: 'automatic', packages: 'external', logLevel: 'silent', plugins: [authoredSourcesPlugin(project)]});
   api = await import(pathToFileURL(outfile).href);
 });
 afterEach(async () => {
   if (root) {await React.act(async () => root.unmount()); root = null;}
-  if (fixture) {fixture.feedback.dispose(); fixture.error.dispose(); fixture.importer.dispose(); fixture = null;}
+  if (fixture) {fixture.feedback.dispose(); fixture.error.dispose(); fixture = null;}
   assert.equal(env.document.querySelectorAll('.ui-select-content').length, 0);
   assert.deepEqual(env.errors.splice(0), []); env.document.body.replaceChildren();
 });
@@ -38,24 +36,18 @@ after(async () => {env?.close(); if (work) await rm(work, {recursive: true, forc
 const el = (...args) => React.createElement(...args);
 function n(selector) {const node = env.document.querySelector(selector); assert.ok(node, selector); return node;}
 const act = fn => React.act(async () => {await fn();});
-const deferred = () => {let resolve, reject; const promise = new Promise((yes, no) => {resolve = yes; reject = no;}); return {promise, resolve, reject};};
 async function mount() {
   let serial = 0; const timers = {setTimeout: () => ++serial, clearTimeout() {}}, t = (key, values) => api.translate('en', key, values);
   const context = {product: 'th06', roomCode: null, replayViewer: false, runtimeEpoch: null, runtimeReady: false, launched: false, playerOpen: false, importServer: false, fallback: {url: 'https://example.invalid/package.zip'}};
   const feedback = api.createFeedbackModel(timers), error = api.createStartupErrorModel({translate: t, launched: () => context.launched, copyText: async () => true, toast: feedback.toast});
-  let install = async () => ({files: {data: {objectId: 'fixture-data'}}});
-  const importer = api.createGameDataImportModel({translate: t, getContext: () => context, timers, acquisition: {importPackage: (...args) => install(...args)},
-    ports: {pickFile: async () => null, closePlayer: async () => true, resetUnlaunchedRuntime() {}, openPlayer() {}, async launchConfigured() {}, feedback,
-      beginBlockingDownload: () => ({finish() {}, async cancel() {}})}});
   const container = env.document.createElement('div'); env.document.body.append(container); root = createRoot(container);
-  const render = (showImport = true) => root.render(el(React.StrictMode, null, el(api.LocaleProvider, {locale: 'en'},
+  const render = () => root.render(el(React.StrictMode, null, el(api.LocaleProvider, {locale: 'en'},
     el(api.MainSelect, {id: 'settingsSelect', className: 'option-select', defaultValue: 'a'}, el('option', {value: 'a'}, 'A'), el('option', {value: 'b'}, 'B')),
-    el(api.Feedback, {model: feedback}), el(api.StartupError, {model: error}), showImport && el(api.GameDataImportWindows, {model: importer, getRuntimeReady: () => context.runtimeReady}))));
+    el(api.Feedback, {model: feedback}), el(api.StartupError, {model: error}))));
   await act(() => render());
-  fixture = {context, feedback, error, importer, setInstall: value => {install = value;}, renderImport: shown => act(() => render(shown))}; return fixture;
+  fixture = {context,feedback,error}; return fixture;
 }
 async function openMenu() {await act(() => n('.mizuki-select-trigger').click()); const menu = n('.ui-select-content'); assert.equal(!menu.isConnected, false); return menu;}
-const revision = f => f.importer.getSnapshot().presentationRevision;
 
 test('Default toast timers retain the native browser receiver through replacement and dismissal', () => {
   const originalSet = globalThis.setTimeout, originalClear = globalThis.clearTimeout;
@@ -114,66 +106,4 @@ test('Startup error show/replacement dismiss menus; close and suppressed post-la
   menu = await openMenu(); await act(() => f.error.close()); assert.equal(!menu.isConnected, false);
   f.context.launched = true; await act(() => f.error.show(new Error('Suppressed error'))); assert.equal(!menu.isConnected, false);
   await act(() => f.error.show(new Error('Allowed late error'), 'Runtime', true)); assert.equal(!menu.isConnected, true);
-});
-
-test('Import presentation and repeat-open dismiss menus; progress, metadata and dismissal preserve them', async () => {
-  const f = await mount(); let menu = await openMenu();
-  await act(() => f.importer.openManual()); assert.equal(!menu.isConnected, true); assert.equal(revision(f), 1);
-  menu = await openMenu(); await act(() => f.importer.openImport()); assert.equal(!menu.isConnected, true); assert.equal(revision(f), 2);
-  menu = await openMenu(); await act(() => {f.importer.noteTransfer({kind: 'game', loaded: 10, total: 100}); f.importer.refresh();});
-  assert.equal(!menu.isConnected, false); assert.equal(revision(f), 2);
-  await act(() => f.importer.dismissImport()); assert.equal(!menu.isConnected, false); assert.equal(revision(f), 2);
-  await act(() => f.importer.openImport()); assert.equal(!menu.isConnected, true); assert.equal(revision(f), 3);
-});
-
-test('Link presentation and repeat-open dismiss menus; closeLink does not', async () => {
-  const f = await mount(); await act(() => f.importer.openManual()); let menu = await openMenu();
-  await act(() => f.importer.openLink()); assert.equal(!menu.isConnected, true); assert.equal(revision(f), 2);
-  menu = await openMenu(); await act(() => f.importer.openLink()); assert.equal(!menu.isConnected, true); assert.equal(revision(f), 3);
-  menu = await openMenu(); await act(() => f.importer.closeLink()); assert.equal(!menu.isConnected, false); assert.equal(revision(f), 3);
-});
-
-test('Remounting dismissed import windows does not replay an old presentation or dismiss an unrelated menu', async () => {
-  const f = await mount();
-  await act(() => {f.importer.openManual(); f.importer.openLink(); f.importer.dismissImport();});
-  const presented = revision(f); assert.equal(presented, 2);
-  await f.renderImport(false); const menu = await openMenu();
-  await f.renderImport(true);
-  assert.equal(n('#gameDataImportWindow').hidden, true); assert.equal(n('#gameDataLinkWindow').hidden, true);
-  assert.equal(!menu.isConnected, false); assert.equal(n('.ui-select-content'), menu); assert.equal(revision(f), presented);
-});
-
-test('Remounting a visible import presentation still dismisses the detached settings menu', async () => {
-  const f = await mount(); await act(() => f.importer.openManual());
-  const presented = revision(f);
-  await f.renderImport(false); const menu = await openMenu();
-  await f.renderImport(true);
-  assert.equal(n('#gameDataImportWindow').hidden, false); assert.equal(!menu.isConnected, true);
-  assert.equal(env.document.querySelector('.ui-select-content'), null); assert.equal(revision(f), presented);
-});
-
-test('Only the first automatic import unlock presents; later reason/progress updates do not dismiss menus', async () => {
-  const f = await mount(); let menu = await openMenu();
-  await act(() => f.importer.beginDirectDownload()); assert.equal(!menu.isConnected, false); assert.equal(revision(f), 0);
-  await act(() => f.importer.unlock('First timeout')); assert.equal(!menu.isConnected, true); assert.equal(revision(f), 1);
-  menu = await openMenu(); await act(() => f.importer.unlock('Later timeout')); assert.equal(!menu.isConnected, false); assert.equal(revision(f), 1);
-  await act(() => {f.importer.dismissImport(); f.importer.unlock('Still downloading');}); assert.equal(!menu.isConnected, false); assert.equal(revision(f), 1);
-});
-
-test('Unavailable import/link actions and busy/progress updates do not invent presentation events', async () => {
-  const f = await mount(), pending = deferred(); let progress;
-  let menu = await openMenu(); await act(() => {f.importer.openImport(); f.importer.openLink();}); assert.equal(!menu.isConnected, false); assert.equal(revision(f), 0);
-  await act(() => f.importer.openManual()); menu = await openMenu(); f.context.runtimeReady = true;
-  await act(() => {f.importer.openImport(); f.importer.openLink();}); assert.equal(!menu.isConnected, false); assert.equal(revision(f), 1);
-  f.context.runtimeReady = false; f.context.fallback = null;
-  await act(() => f.importer.openLink()); assert.equal(!menu.isConnected, false); assert.equal(revision(f), 1);
-  f.context.fallback = {url: 'https://example.invalid/package.zip'};
-  f.setInstall(input => {progress = input.onProgress; return pending.promise;});
-  let importing; await act(() => {importing = f.importer.importFile(new env.window.File(['data'], 'game.zip'));});
-  assert.equal(!menu.isConnected, false); assert.equal(revision(f), 1);
-  await act(() => {progress({message: 'Importing bytes'}); f.importer.openLink();}); assert.equal(!menu.isConnected, false); assert.equal(revision(f), 1);
-  // Main’s failed import explicitly reopens the window. That open event and
-  // the separately sourced toast are both retained; mere progress is not one.
-  await act(async () => {pending.reject(new Error('Invalid package')); await importing;});
-  assert.equal(!menu.isConnected, true); assert.equal(revision(f), 2); assert.equal(n('#gameDataImportWindow').hidden, false);
 });

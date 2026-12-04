@@ -135,10 +135,25 @@ async function command(m){if(dispatchInput(m))return {};switch(m.command){
       if(!manifest||manifest.schema!=='eagler-touhou/thcrap-static-pack/1'||manifest.game!==game||manifest.language!==pack.language||!/^lang_[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(pack.language)||!Array.isArray(pack.files)||pack.files.length>256||manifest.files.length!==pack.files.length)throw Error('Invalid TH075 language pack');
       const expected=new Map(manifest.files.map(f=>[f.path,f.bytes])),staged=new Map();
       for(const f of pack.files){
-        if(!/^\/thcrap\/th075\/(?:(?:images|text)\/(?:data\/(?:system|character)\/[a-zA-Z0-9_/]+\.(?:dat|sce)|musicroom\.dat)\.bin|images\/base\/data\/system\/replay\.dat\.bin|fonts\/(?:localized-glyphs\.bin|LICENSE\.txt)|localization\/options\.json)$/.test(f.path)||f.path.includes('..')||staged.has(f.path))throw Error('Unsupported TH075 language path');
+        if(!/^\/thcrap\/th075\/(?:(?:images|text)\/(?:data\/(?:system|character)\/[a-zA-Z0-9_/]+\.(?:dat|sce)|musicroom\.dat)\.bin|images\/base\/data\/system\/replay\.dat\.bin|fonts\/(?:language\.(?:ttf|ttc|otf)|LICENSE\.txt)|localization\/options\.json)$/.test(f.path)||f.path.includes('..')||staged.has(f.path))throw Error('Unsupported TH075 language path');
         const bytes=new Uint8Array(f.bytes);if(!bytes.length||bytes.length>128*1024*1024||expected.get(f.path)!==bytes.length)throw Error('Invalid TH075 language file size');staged.set(f.path,bytes);
       }
-      if(!staged.has('/thcrap/th075/fonts/localized-glyphs.bin')||!staged.has('/thcrap/th075/localization/options.json'))throw Error('Incomplete TH075 language pack');
+      const config=staged.get('/thcrap/th075/localization/options.json');
+      if(!config)throw Error('Incomplete TH075 language pack');
+      const font=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(config));
+      if(font.schema!=='th075-localization/2')throw Error('Update the th075 language pack to use font files');
+      if(!['/unifont.otf','/msgothic.ttc'].includes(font.fontFile)&&
+          !/^\/thcrap\/th075\/fonts\/language\.(?:ttf|ttc|otf)$/.test(font.fontFile))throw Error('Invalid th075 language font');
+      if(font.fontFile.startsWith('/thcrap/')&&!staged.has(font.fontFile))throw Error('Missing th075 language font');
+      if(!Array.isArray(font.encoding)||!font.encoding.length||font.encoding.length>65536)throw Error('Invalid th075 language encoding');
+      const codes=new Set();
+      for(const row of font.encoding){
+        if(!Array.isArray(row)||row.length!==2)throw Error('Invalid th075 language encoding');
+        const [code,unicode]=row;
+        if(!Number.isInteger(code)||code<0||code>65535||codes.has(code)||
+            !Number.isInteger(unicode)||unicode<32||unicode>0x10ffff||(unicode>=0xd800&&unicode<=0xdfff))throw Error('Invalid th075 language encoding');
+        codes.add(code);
+      }
       for(const [path,bytes]of staged){core.FS.mkdirTree(path.slice(0,path.lastIndexOf('/')));core.FS.writeFile(path,bytes);}
       core.th075Language=pack.language;
     }else{if(m.language&&m.language!=='ja')throw Error('Missing selected TH075 language pack');core.th075Language=null;}

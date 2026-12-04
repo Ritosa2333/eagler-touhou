@@ -8,7 +8,7 @@ C++ 手柄输入可包含 `<eagler/input/BrowserGamepad.hpp>`，同步读取 Lau
 
 旁观重建使用 [`audio/ReplayMusicScope.hpp`](include/eagler/audio/ReplayMusicScope.hpp) 保留原生音乐载入、切曲和停止命令，历史音效独立静音。
 
-日文字体复用 [`text/RuntimeFontRaster.hpp`](include/eagler/text/RuntimeFontRaster.hpp)，按实际用字栅格化并限制缓存大小。默认绘制接口供现有作品使用，`glyphView` 提供同一缓存中的透明度位图，供 th075 等作品接续自己的排版与颜色合成。字体由 Host 共享，CP932 编码表可用 [`createCp932Map`](tools/cp932.mjs) 在打包时生成。
+动态文字复用 [`text/RuntimeFontRaster.hpp`](include/eagler/text/RuntimeFontRaster.hpp)，从字体文件按实际用字栅格化并限制缓存大小。`glyphView` 和 `unicodeGlyphView` 供作品接续自己的排版与颜色合成。字体由 Host 共享，CP932 编码表由 [`createCp932Map`](tools/cp932.mjs) 生成。原版及语言包遵守[字体约定](fonts/README.md)。
 
 ## 开始
 

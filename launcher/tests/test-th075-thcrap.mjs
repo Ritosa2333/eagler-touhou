@@ -33,9 +33,20 @@ test('TH075 Chinese Story replaces only aligned dialogue, retaining thpatch endi
   const original=cryptTh075(Buffer.from('B0\nP(XX)"Japanese"\nW010\nN()"\\cd0c0c0ending"\n'));
   const translated=cryptTh075(Buffer.from('B0\nP(XX)"\x01hello\x02"\nW010\nN()"ignored ending"\n','latin1'));
   assert.deepEqual(chineseScriptQuotes(original,translated),{'0':'hello'});
+  const unmarked=cryptTh075(Buffer.from('B0\nP(XX)"hello"\nW010\nN()"ignored ending"\n','latin1'));
+  assert.deepEqual(chineseScriptQuotes(original,unmarked),{'0':'hello'});
   assert.throws(()=>chineseScriptQuotes(original,cryptTh075(Buffer.from('B1\nP(XX)"\x01hello\x02"\nW010\nN()"ending"\n','latin1'))),/position mismatch/);
   const result=await chineseStaticResources([{path:'data/character/reimu/reimu.sce',script:translated,sha256:'test'}],{read:async()=>original},async tables=>tables);
   assert.equal(result.provenance.quotes,1);assert.equal(result.resources[0].path,'th075/character/reimu/reimu.sce.quotes.json');assert.deepEqual(JSON.parse(result.resources[0].bytes),{'0':'hello'});
+});
+
+test('Chinese translator notes stay on a Japanese page while source pagination is adapted',()=>{
+  const original=cryptTh075(Buffer.from('B0\nP(XX)"first"\nP(XX)"second"\nE(XX)"answer"\n'));
+  const translated=cryptTh075(Buffer.concat([Buffer.from('B0\nP(XX)"hello world"\nN()"'),Buffer.from([0xd7,0xa2,0xa3,0xba]),Buffer.from('note"\nE(XX)"reply"\n')]));
+  const quotes=chineseScriptQuotes(original,translated);
+  assert.deepEqual(Object.keys(quotes),['0','1','2']);
+  assert.equal(quotes['0']+quotes['1'],'hello world\n注：note');
+  assert.equal(quotes['2'],'reply');
 });
 
 test('TH075 original-edition resolver follows native sprite and portrait ownership',async()=>{
@@ -62,10 +73,17 @@ test('TH075 compiler emits replacements only and binds text to the original CRC'
   assert.equal(patch.subarray(0,4).toString(),'E75T');assert.equal(patch.readUInt32LE(8),crc32(script));assert.equal(patch.readUInt32LE(12),script.length);assert.equal(patch.readUInt32LE(16),1);assert.equal(patch.readUInt32LE(20),1);
   const text=patch.subarray(28);assert.equal(text.subarray(0,8).toString(),'\\cd0c0c0');assert.equal(text[8],1);assert.equal(text.at(-1),2);assert.ok(text.includes(Buffer.from('\\n')));
   assert.ok(!patch.includes(Buffer.from('keep story')),'Language pack must not contain the unchanged Japanese script');
-  assert.equal(result.find(r=>r.targetPath.endsWith('glyphs.bin')).bytes.subarray(0,4).toString(),'GG75');
+  assert.ok(!result.some(r=>r.path.endsWith('glyphs.bin')));
+  const options=JSON.parse(result.find(r=>r.path==='localization/options.json').bytes);
+  assert.equal(options.schema,'th075-localization/2');
+  assert.equal(options.fontFile,'/unifont.otf');
+  const encoding=new Map(options.encoding);
+  assert.ok([...encoding.values()].includes('中'.codePointAt(0)));
+  assert.ok([...encoding.values()].includes('"'.codePointAt(0)));
+  assert.ok(!result.some(r=>/\.(?:ttf|ttc|otf)$/.test(r.path)),'A byte-identical shared font must not be duplicated in the language ZIP');
 });
 
-test('TH075 menu descriptions use the same validated glyph bank as language text', {skip:!process.env.TH075_TEST_FONT},async()=>{
+test('th075 menu descriptions use the same Unicode encoding as language text', {skip:!process.env.TH075_TEST_FONT},async()=>{
   for(const language of ['lang_zh-hans','lang_en']){
     const compiler=new Th075ThcrapCompiler({fontFile:process.env.TH075_TEST_FONT});
     compiler.base={read:async()=>cryptTh075(Buffer.from('B0\nN()"\\cd0c0c0ending"\n'))};
