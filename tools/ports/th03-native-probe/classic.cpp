@@ -25,7 +25,7 @@ extern "C" { extern int th03_surrender_request, th03_surrender_allowed; }
 extern "C" { extern int th03_semantic_speculative, th03_semantic_boundary, th03_match_winner, th03_assist_charge, th03_room_replay; extern unsigned th03_match_serial; }
 extern "C" { int th03_room_rank = -1; }
 static std::uint32_t th03_room_seed = 0;
-extern "C" { int th03_semantic_capture(int); int th03_semantic_restore(int); }
+extern "C" { int th03_semantic_capture(int); int th03_semantic_restore(int, const th03::eagler_visual::Checkpoint *); }
 extern "C" { extern int th03_charge_enabled, th03_charge_mode[2], th03_charge_input[2][4], th03_charge_output[2][4], th03_charge_reset[2], th03_charge_overflow; }
 extern "C" { extern int th03_capture_shot_owner, th03_shot_owner; }
 
@@ -48,11 +48,13 @@ int story_language = 0;
 unsigned master_volume = 100, music_volume = 100, effect_volume = 100;
 std::uint64_t tick = 0;
 double visual_time = 0;
+bool replaying_visual = false;
 unsigned point_age = 99;
 int scene = 0;
 struct HostSnapshot {
 	int focus[2],x[2],y[2],touch_active[2],touch_unlimited[2],touch_x[2],touch_y[2];
 	int surrender_request,surrender_allowed;unsigned seen,age;
+	th03::eagler_visual::Checkpoint compositor;
 };
 std::array<HostSnapshot,16> hosts{};
 bool apply_audio(th03::app::ClassicAudioCommand command) {
@@ -92,7 +94,10 @@ unsigned th03_classic_music_volume() { return music_volume; }
 void th03_classic_external_music(int enabled) { music_external = enabled != 0; }
 void th03_classic_story_language(int language) { story_language = language; }
 int th03_classic_create_mode(bool versus) {
+	th03::peer_poses::select(-1);
+	hosts = {};
 	th03::eagler_visual::reset();
+	replaying_visual = false;
 	silent_audio = false;
 	th03_capture_shot_owner = 0;
 	shot_samples.clear();
@@ -172,10 +177,15 @@ int th03_classic_step_pair(std::uint16_t input, std::uint16_t second, std::uint1
 	const auto previous_seen = th03_assist_seen;
 	const auto previous_publication = th03::eagler_visual::publication;
 	auto result = runner->consume(sample, audio->status());
-	if(previous_publication != th03::eagler_visual::publication) visual_time = emscripten_get_now();
 	if(th03_charge_overflow) return -32;
 	if(!result) return -100 - static_cast<int>(result.error().code);
 	scene = static_cast<int>(result->pixel_oracle_identity.scene);
+	// Historical draws rebuild compositing data, but only a new live tick
+	// restarts the interpolation clock. A rejected prediction never does.
+	if(!replaying_visual && previous_publication != th03::eagler_visual::publication &&
+		(!th03_semantic_speculative || (result->status == th03::app::ClassicRunnerStatus::running &&
+			!th03_semantic_boundary && scene == 9 && !th03_netplay_paused)))
+		visual_time = emscripten_get_now();
 	if(auto volume = runner->take_new_classic_master_volume_update()) master_volume = *volume;
 	if(!th03_semantic_speculative) if(auto replay = runner->take_completed_replay()) {
 		auto encoded = th03::formats::write_v14_replay(*replay);
@@ -198,6 +208,16 @@ void th03_classic_charge_set(int seat, int mode, int charge, int ready, int rele
 }
 int th03_classic_charge_get(int seat,int field) { return seat>=0 && seat<2 && field>=0 && field<4 ? th03_charge_output[seat][field] : -1; }
 int th03_classic_step(std::uint16_t input, std::uint16_t system, std::uint8_t charge) { return th03_classic_step_pair(input, 0, system, charge); }
+EMSCRIPTEN_KEEPALIVE void th03_classic_peer_seat(int seat) {
+	th03::peer_poses::select(seat);
+}
+EMSCRIPTEN_KEEPALIVE void th03_classic_peer_frame(int frame, int cursor) {
+	th03::peer_poses::frame = frame;
+	th03::peer_poses::cursor = cursor;
+}
+EMSCRIPTEN_KEEPALIVE int th03_classic_peer_shown() {
+	return scene == 9 && th03_surrender_allowed ? th03::peer_poses::shown : -1;
+}
 EMSCRIPTEN_KEEPALIVE const std::byte* th03_classic_present(int phase) {
 	if(!runner) return nullptr;
 	auto surface = runner->compose_shown_surface(std::span<th03::present::ComposedPixel, th03::present::graphics_page_pixels>(pixels.data(), pixels.size()));
@@ -235,7 +255,10 @@ EMSCRIPTEN_KEEPALIVE int th03_classic_prepare_shot() {
 	return static_cast<int>(shot_samples.size());
 }
 EMSCRIPTEN_KEEPALIVE const void* th03_classic_shot_audio() { return shot_samples.data(); }
-void th03_classic_speculative(int value) { th03_semantic_speculative = value != 0; }
+void th03_classic_speculative(int value, int replaying) {
+	th03_semantic_speculative = value != 0;
+	replaying_visual = replaying != 0;
+}
 int th03_classic_boundary() { return th03_semantic_boundary; }
 void* th03_classic_audio_commands() { return frame_commands.data(); }
 int th03_classic_audio_command_count() { return static_cast<int>(frame_command_count); }
@@ -250,16 +273,21 @@ void th03_classic_assist_pair(int p1, int p2) { th03_assist_focus = p1 != 0; th0
 int th03_classic_capture(int slot) {
 	if(slot<0||slot>=16||!th03_semantic_capture(slot))return 0;
 	auto &s=hosts[static_cast<std::size_t>(slot)];
+	th03::eagler_visual::capture(s.compositor);
 	s.focus[0]=th03_assist_focus;s.focus[1]=th03_assist_focus_p2;s.x[0]=th03_assist_x;s.y[0]=th03_assist_y;s.x[1]=th03_assist_x2;s.y[1]=th03_assist_y2;
 	for(int i=0;i<2;i++){s.touch_active[i]=th03_touch_active[i];s.touch_unlimited[i]=th03_touch_unlimited[i];s.touch_x[i]=th03_touch_x[i];s.touch_y[i]=th03_touch_y[i];}
 	s.surrender_request=th03_surrender_request;s.surrender_allowed=th03_surrender_allowed;s.seen=th03_assist_seen;s.age=point_age;return 1;
 }
 int th03_classic_restore(int slot) {
-	if(slot<0||slot>=16||!th03_semantic_restore(slot))return 0;
+	if(slot<0||slot>=16)return 0;
 	const auto &s=hosts[static_cast<std::size_t>(slot)];
+	if(!th03_semantic_restore(slot, &s.compositor))return 0;
 	th03_assist_focus=s.focus[0];th03_assist_focus_p2=s.focus[1];th03_assist_x=s.x[0];th03_assist_y=s.y[0];th03_assist_x2=s.x[1];th03_assist_y2=s.y[1];
 	for(int i=0;i<2;i++){th03_touch_active[i]=s.touch_active[i];th03_touch_unlimited[i]=s.touch_unlimited[i];th03_touch_x[i]=s.touch_x[i];th03_touch_y[i]=s.touch_y[i];}
 	th03_surrender_request=s.surrender_request;th03_surrender_allowed=s.surrender_allowed;th03_assist_seen=s.seen;point_age=s.age;return 1;
+}
+EMSCRIPTEN_KEEPALIVE void th03_classic_release_visual(int slot) {
+	hosts[static_cast<std::size_t>(slot)].compositor = {};
 }
 void th03_classic_touch(int seat, int active, int begin, int unlimited, int x, int y) {
 	if(seat < 0 || seat > 1) return;
@@ -277,5 +305,5 @@ int th03_classic_boot_state() { return 0; }
 int th03_classic_paused() { return th03_netplay_paused; }
 int th03_classic_surrender_allowed() { return th03_surrender_allowed; }
 void th03_classic_surrender(int seat, int match) { if(seat >= 0 && seat < 2) th03_surrender_request = 1 + seat + (match ? 2 : 0); }
-void th03_classic_destroy() { th03::eagler_visual::reset(); runner.reset(); audio.reset(); samples.clear(); }
+void th03_classic_destroy() { hosts = {}; th03::eagler_visual::reset(); runner.reset(); audio.reset(); samples.clear(); }
 }

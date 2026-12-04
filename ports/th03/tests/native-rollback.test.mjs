@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {NativeRollback} from '../web/native-rollback.mjs';
+import {NativeRollback,NATIVE_ROLLBACK_SLOTS} from '../web/native-rollback.mjs';
 import {packTouch,unpackTouch} from '../web/touch-input.js';
 import {NativeChargeHistory} from '../web/native-charge-history.mjs';
 
@@ -42,6 +42,20 @@ test('prediction is bounded and duplicate inputs are checked',()=>{
  assert.equal(net.submit(0,true),true);assert.equal(net.submit(0,true),true);assert.equal(net.submit(0,true),false);
  net.receive(JSON.stringify({type:'native-rollback-input',frame:1,input:1}));
  net.receive(JSON.stringify({type:'native-rollback-input',frame:1,input:2}));assert.equal(errors.length,1);
+});
+
+test('one native snapshot per predicted frame holds through the full sixteen-frame window',()=>{
+ let allocated=0,peak=0;
+ const net=new NativeRollback({seat:0,send:()=>{},maxPrediction:NATIVE_ROLLBACK_SLOTS,
+  capture:()=>{peak=Math.max(peak,++allocated);return 1;},release:()=>allocated--,restore:()=>{},step:()=>{}});
+ for(let i=0;i<16;i++)assert.equal(net.submit(0,true),true);
+ assert.equal(net.submit(0,true),false);
+ net.receive(JSON.stringify({type:'native-rollback-input',frame:0,input:8}));
+ assert.equal(net.frame,16);
+ assert.equal(net.confirmed,1);
+ assert.equal(peak,16);
+ net.close();
+ assert.equal(allocated,0);
 });
 test('a reliable boundary holds input until both players confirm it',()=>{
  const sent=[],steps=[];let state=1;

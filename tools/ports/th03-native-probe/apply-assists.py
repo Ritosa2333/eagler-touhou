@@ -501,7 +501,7 @@ replace('src/app/classic/classic_runner.cpp',
 # are composed separately without replacing its opening or timing.
 replace('src/app/classic/classic_runner.cpp',
         '(surface->palette_tone == 150 || surface->palette_tone == 170)) {',
-        '''!surface->eagler_bomb_backdrop &&
+        '''!surface->eagler_selection && !surface->eagler_flash_backdrop &&
 \t\t(surface->palette_tone == 150 || surface->palette_tone == 170 ||
 \t\t (impl_->operations.pixel_oracle_source_identity &&
 \t\t  impl_->operations.pixel_oracle_source_identity(impl_->operations.context).scene ==
@@ -910,14 +910,14 @@ extern "C" int th03_semantic_capture(int slot) {
 	saved.owner = backend->vs_process.get();
 	return 1;
 }
-extern "C" int th03_semantic_restore(int slot) {
+extern "C" int th03_semantic_restore(int slot, const eagler_visual::Checkpoint *compositor) {
 	auto *backend = th03_active_vs_backend;
 	if(slot < 0 || slot >= 16 || !backend || !backend->vs_process || !backend->vs_driver) return 0;
 	auto &saved = th03_semantic_slots[static_cast<std::size_t>(slot)];
 	if(!saved.process || !saved.driver || saved.owner != backend->vs_process.get()) return 0;
 	if(saved.has_replay && (!backend->replay_recorder || !backend->replay_recorder->th03_can_restore(saved.replay))) return 0;
 	if(!th03_semantic_scratch) th03_semantic_scratch = std::make_unique<MainProcessRollbackSnapshot>();
-	if(!backend->vs_process->restore_rollback(*saved.process, *th03_semantic_scratch)) return 0;
+	if(!backend->vs_process->restore_rollback(*saved.process, *th03_semantic_scratch, compositor)) return 0;
 	backend->vs_process->th03_restore_round(*saved.round);
 	if(saved.has_replay && (!backend->replay_recorder || !backend->replay_recorder->th03_restore(saved.replay))) return 0;
 	*backend->vs_driver = *saved.driver;
