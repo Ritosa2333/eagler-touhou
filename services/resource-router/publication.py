@@ -89,6 +89,10 @@ def catalog(config):
             raise ValueError('Conflicting resource: ' + path)
         files[path] = value
 
+    def declaration(entry, original, directory=''):
+        for item in entry.get('parts') or [entry]:
+            add(str(PurePosixPath(directory) / item['source'].lstrip('/')), item, original)
+
     for game in manifest['games'].values():
         if package := game.get('package'):
             relative = PurePosixPath(package['descriptor'])
@@ -102,10 +106,31 @@ def catalog(config):
                     original.update(component.get('files', []))
                     original.update(entry['file'] for entry in component.get('entries', []))
             for key, entry in descriptor['files'].items():
-                add(entry['source'], entry, key in original)
+                declaration(entry, key in original)
         for language in game.get('languages', []):
             if pack := language.get('pack'):
                 add(pack['url'], pack, False)
+        if packs := game.get('th128LanguagePacks'):
+            for relative in dict.fromkeys([*packs.get('normal', {}).values(), packs.get('multiplayer')]):
+                if not relative:
+                    continue
+                path = resource_path(relative).lstrip('/')
+                if not (source / path).is_file() and config.get('th128LanguageInventory'):
+                    published = read(config['th128LanguageInventory'])
+                    directory = '/' + str(PurePosixPath(path).parent) + '/objects/'
+                    matching = {key: entry for key, entry in published.items()
+                                if key == '/' + path or key.startswith(directory)}
+                    if '/' + path not in matching or len(matching) < 2:
+                        raise ValueError('Incomplete language inventory: ' + path)
+                    for key, entry in matching.items():
+                        add(key.lstrip('/'), entry, False)
+                    continue
+                pack = document(path)
+                if (pack.get('schema') != 'eagler-touhou/th128-language/1' or pack.get('game') != 'th128'
+                        or pack.get('revision') != PurePosixPath(path).parent.name):
+                    raise ValueError('Invalid language package: ' + path)
+                add(path, dict(bytes=len(metadata[path]), sha256=hashlib.sha256(metadata[path]).hexdigest()), False)
+                declaration(pack['file'], False, str(PurePosixPath(path).parent))
     for entry in document('deployment.json')['files']:
         if entry['path'].startswith('runtime/') and '/fonts/' in entry['path']:
             add(entry['path'], entry, False)

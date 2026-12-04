@@ -124,6 +124,19 @@ export async function start(config) {
       const deployment = JSON.parse(await readFile(`${state.pool.root}/deployment.json`, 'utf8'));
       const fonts = deployment.files.filter(file => file.path.startsWith('runtime/') && file.path.includes('/fonts/') && safePath('/' + file.path));
       for (const file of fonts) inventory.set('/' + file.path, file);
+      if (state.pool.catalogFile) {
+        const catalog = JSON.parse(await readFile(state.pool.catalogFile, 'utf8'));
+        const release = JSON.parse(await readFile(`${state.pool.root}/release-manifest.json`, 'utf8'));
+        if (catalog.schema !== 'eagler-touhou/resource-publication/1' || catalog.releaseId !== release.releaseId ||
+            !catalog.files || typeof catalog.files !== 'object') throw new Error('Resource catalog does not match the active release');
+        for (const [path, file] of Object.entries(catalog.files)) {
+          if (!safePath(path) || !Number.isSafeInteger(file.bytes) || file.bytes <= 0 ||
+              !/^[a-f0-9]{64}$/.test(file.sha256) || typeof file.original !== 'boolean') throw new Error(`Invalid catalog resource: ${path}`);
+          const previous = inventory.get(path);
+          if (previous && (previous.bytes !== file.bytes || previous.sha256 !== file.sha256)) throw new Error(`Conflicting resource: ${path}`);
+          inventory.set(path, file);
+        }
+      }
       const nodes = await Promise.all(state.pool.nodes.map(async node => {
         const paths = new Set();
         const errors = [];

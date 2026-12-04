@@ -128,6 +128,43 @@ class PublicationTests(unittest.TestCase):
         p.catalog({'source': str(self.root), 'output': str(output)})
         self.assertEqual(p.read(output)['files'], self.authority['files'])
 
+    def test_chunked_game_and_language_packages_share_the_authority_catalog(self):
+        p.atomic(self.root / 'release-manifest.json', {'releaseId': 'release-1'})
+        p.atomic(self.root / 'deployment.json', {'files': []})
+        language = 'games/th128/languages/9d39f22da6c2e84e/language.package.json'
+        data_part = 'games/th128/original/v1/objects/00/' + '0' * 64 + '.bin'
+        language_part = 'objects/11/' + '1' * 64 + '.bin'
+        p.atomic(self.root / 'site-manifest.json', {'games': {'th128': {
+            'package': {'descriptor': 'th128.package.json'},
+            'th128LanguagePacks': {'normal': {'ja': language}, 'multiplayer': language}}}})
+        p.atomic(self.root / 'th128.package.json', {
+            'runtimeRequirement': {'dataFile': 'game-data'}, 'components': {},
+            'files': {'game-data': {**self.entry, 'source': 'games/th128/th128.dat',
+                                  'parts': [{**self.entry, 'source': data_part}]}}})
+        p.atomic(self.root / language, {'schema': 'eagler-touhou/th128-language/1',
+            'game': 'th128', 'revision': '9d39f22da6c2e84e',
+            'file': {**self.entry, 'source': 'language.zip',
+                     'parts': [{**self.entry, 'source': language_part}]}})
+        output = self.root / 'authority.json'
+        p.catalog({'source': str(self.root), 'output': str(output)})
+        files = p.read(output)['files']
+        self.assertTrue(files['/' + data_part]['original'])
+        self.assertFalse(files['/' + language]['original'])
+        self.assertFalse(files['/games/th128/languages/9d39f22da6c2e84e/' + language_part]['original'])
+        self.assertEqual(files['/' + language]['sha256'], p.hashlib.sha256((self.root / language).read_bytes()).hexdigest())
+        self.assertEqual(len(files), 3, 'Only physical parts and the language manifest are routed')
+        pack = p.read(self.root / language)
+        published = self.root / 'published-language-inventory.json'
+        p.atomic(published, {key: value for key, value in files.items() if not value['original']})
+        (self.root / language).unlink()
+        p.catalog({'source': str(self.root), 'output': str(output), 'th128LanguageInventory': str(published)})
+        self.assertEqual(p.read(output)['files'], files, 'External metadata reuses the existing verified authority input')
+        pack['revision'] = 'wrong'
+        p.atomic(self.root / language, pack)
+        with self.assertRaisesRegex(ValueError, 'Invalid language package'):
+            p.catalog({'source': str(self.root), 'output': str(output)})
+        self.assertEqual(p.read(output)['files'], files, 'Invalid metadata cannot replace the verified catalog')
+
     def test_route_publication_requires_a_download_node_for_each_game_resource(self):
         response = unittest.mock.MagicMock()
         response.__enter__.return_value.status = 200

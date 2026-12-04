@@ -32,6 +32,8 @@ npm test
 
 服务绑定 IPv4 loopback。反向代理将资源请求转发到该端口，覆盖 `X-Resource-Site` 为当前站点域名，覆盖 `X-Resource-Client` 为真实客户端地址。反向代理同时将 `/_eagler/resource-routes` 转发到同一服务；CDN 保留该接口的回源请求。每个域名使用自己的发布目录；库存每十五秒刷新。`/_status` 提供各站节点匹配数量和错误。
 
+站点可用 `catalogFile` 指向现有权威资源清单，将分片及结构化语言包一并纳入统一选路。清单的 `releaseId` 必须匹配该站当前发布，路径、长度和摘要仍与各节点已验证库存逐项匹配。Nginx 的资源请求和发现接口均交给同一服务，避免用按作品写死的节点表覆盖候选。
+
 ## 下载与备用节点
 
 普通 GET、HEAD 返回 307，保留原始路径和版本参数。客户端请求 `/_eagler/resource-routes?path=<已编码的资源路径与查询参数>` 获取 `eagler-touhou/resource-routes/1` JSON，包含 `path`、`bytes`、`sha256` 和有序 `sources`。第一个地址与普通分流结果一致，其余内容匹配的节点作为备用。标记 `emergency: true` 的节点排在常用节点之后。
