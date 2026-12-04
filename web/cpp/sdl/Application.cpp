@@ -476,7 +476,7 @@ ApplicationState::~ApplicationState() {
 }
 
 void ApplicationState::release_run(bool preserve_hud, u32 preserve_prayer) {
-    const bool transition_alive = run_transition.active();
+    clear_ending_windows();
     pending_transition_restore = false;
     transition_music_pending = false;
     stage_assets.discard();
@@ -502,8 +502,10 @@ void ApplicationState::release_run(bool preserve_hud, u32 preserve_prayer) {
         animations.unload(bank);
     }
     if (!preserve_hud)
-        for (const auto bank : {0, 2, 8})
-            if (!(transition_alive && bank == 8)) animations.retire_resource(bank, preserve_prayer);
+        for (const auto bank : {0, 2, RunTransitionEffect::kEffectBank}) {
+            const u32 keep = bank == RunTransitionEffect::kEffectBank ? run_transition.handle() : preserve_prayer;
+            animations.retire_resource(bank, keep);
+        }
     animations.retire(transition_prayer);
     transition_prayer = 0;
     transition_scenery_pending = false;
@@ -1763,7 +1765,10 @@ bool ApplicationState::open_ending_window(i32 kind, i32 duration) {
                 return i32(FrameAction::Remove);
             }
         }
-        if (!stage_loading_holds_game_fade(fade.kind, fade.owner->progress.scene_flags)) ++fade.time;
+        if (!stage_loading_holds_game_fade(fade.kind, fade.owner->progress.scene_flags)) {
+            const float rate = fade.playfield_only ? fade.owner->progress.rate : 1.f;
+            fade.time += rate > .99f && rate < 1.01f ? 1.f : rate;
+        }
         return i32(FrameAction::Continue);
     };
     item->draw.owner = item;
@@ -1774,7 +1779,10 @@ bool ApplicationState::open_ending_window(i32 kind, i32 duration) {
         app.renderer.invalidate();
         app.renderer.set_viewport({0, 0, 640, 480, 0, 1});
         auto& pipeline = app.graphics.pipeline();
+        const auto saved = pipeline;
         pipeline.blend = true;
+        pipeline.alphaTest = false;
+        pipeline.separateAlphaBlend = false;
         pipeline.sourceBlend = touhou::graphics::BlendFactor::SourceAlpha;
         pipeline.destinationBlend = touhou::graphics::BlendFactor::InverseSourceAlpha;
         pipeline.blendEquation = touhou::graphics::BlendEquation::Add;
@@ -1796,9 +1804,7 @@ bool ApplicationState::open_ending_window(i32 kind, i32 duration) {
             {{x0, y0, 0}, 1, color}, {{x1, y0, 0}, 1, color}, {{x0, y1, 0}, 1, color}, {{x1, y1, 0}, 1, color}};
         app.graphics.primitives(touhou::graphics::Topology::Strip, 2, quad, sizeof(Vertex));
         app.graphics.flush();
-        pipeline.color.operation = pipeline.alpha.operation = touhou::graphics::ColorOperation::Multiply;
-        pipeline.color.first = pipeline.alpha.first = {touhou::graphics::ArgumentSource::Texture};
-        pipeline.color.second = pipeline.alpha.second = {touhou::graphics::ArgumentSource::Diffuse};
+        pipeline = saved;
         return i32(FrameAction::Continue);
     };
     if (scheduler.add(item->update, FramePass::Update, 16) < 0 || scheduler.add(item->draw, FramePass::Draw, 75) < 0) {
