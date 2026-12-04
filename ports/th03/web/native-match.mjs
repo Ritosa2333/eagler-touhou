@@ -8,7 +8,7 @@ export function createNativeMatch({seat, channel, engine, sample, options = {}, 
   const fire = [new FireControl(),new FireControl()];
   const pause=createVersusPause();
   let running = true, frames = 0, lastProgress = now();
-  const metadata=()=>({scene:engine._th03_classic_scene?.()??0,round:engine._th03_semantic_round?.()??-1,serial:engine._th03_classic_match_serial?.()??0,winner:engine._th03_classic_match_winner?.()??-1});
+  const metadata=()=>({scene:engine._th03_classic_scene?.()??0,round:engine._th03_semantic_round?.()??-1,serial:engine._th03_classic_match_serial?.()??0,characters:[engine._th03_selection_index?.(0)??-1,engine._th03_selection_index?.(1)??-1],winner:engine._th03_classic_match_winner?.()??-1});
   const digest = () => {
     return engine._th03_classic_scene?.()===9?(engine._th03_semantic_state_hash?.()??0)>>>0:0;
   };
@@ -33,6 +33,6 @@ export function createNativeMatch({seat, channel, engine, sample, options = {}, 
   }});
   channel.onmessage = event=>sync.receive(event.data);
   channel.onclose = () => { if (running) {running=false;onError(Error('另一位玩家已断开'));} };
-  return {tick() { if(!running)return;if(now()-lastProgress>10000){running=false;sync.close();onError(Error('另一位玩家连接超时'));return;}if(sync.local === null) sync.submit(sample() + (options.rapid === false ? 1024 : 0)); }, stop() {running=false;sync.close();},
+  return {tick() { if(!running)return;if(now()-lastProgress>(frames===0?45000:10000)){running=false;sync.close();onError(Error('另一位玩家连接超时'));return;}if(sync.local === null) sync.submit(sample() + (options.rapid === false ? 1024 : 0)); }, stop() {running=false;sync.close();},
     get pause(){return pause;},get frame(){return frames;}, get running(){return running;}};
 }

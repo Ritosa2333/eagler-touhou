@@ -1,3 +1,5 @@
+import {createReplayUploads} from '../../../common/browser/competition-replay-upload.mjs';
+import {isCompetition} from '../../../common/contracts/competition.mjs';
 // Selective service extraction from the audited candidate. Main remains the
 // behavioral authority; first-frame and localized fallback policy are restored
 // below. No candidate UI, core replacement or test oracle is imported.
@@ -79,6 +81,7 @@ export interface RuntimeHost {
   removeEventListener(type: 'message', listener: (event: MessageEvent) => void): void;
   __eaglerPrepareManagedRuntimeDataV1?: (request: ManagedDataRequest) => Promise<ManagedDataReceipt>;
   __eaglerUploadTh09ReplayV1?: typeof uploadTh09Replay;
+  __eaglerCaptureReplayV1?: (input:{game:string;session:string;start:number;epoch:number;bytes:Uint8Array})=>void;
 }
 export interface RuntimeLauncherControls {
   readonly restartButtonEnabled: boolean;
@@ -272,6 +275,17 @@ interface Waiter { token: RuntimeSessionToken; kind: 'ready' | 'first-frame'; re
 
 export function createRuntimeService(options: RuntimeServiceOptions) {
   const host = options.hostWindow ?? window as unknown as RuntimeHost;
+  const replayUploads=new Map<string,ReturnType<typeof createReplayUploads>>();
+  const replayQueue=(game:string)=>{let queue=replayUploads.get(game);if(!queue){queue=createReplayUploads(game);replayUploads.set(game,queue);}return queue;};
+  function captureReplay(input:{game:string;session:string;start:number;epoch:number;bytes:Uint8Array}){
+    const current=getInputContext();
+    if(input?.epoch!==current.epoch||input?.game!==current.game||!isCompetition(input.game))return;
+    replayQueue(input.game).capture(input.session,input.start,input.bytes);
+  }
+  function requestReplayUpload(grant:unknown):Promise<string|undefined>{
+    if(!grant||typeof grant!=='object'||!('game'in grant)||!isCompetition(grant.game))return Promise.resolve(undefined);
+    return replayQueue(String(grant.game)).request(grant);
+  }
   const frame = options.frame;
   const baseUrl = new URL(options.baseUrl, host.location.href).href;
   const origin = new URL(baseUrl).origin;
@@ -571,7 +585,7 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     try {
       if (packageRequested) return await provideTh128ManagedPackage({generation, epoch: token.id, checkCurrent: checkPackageOwner,
         readData: deps.readData, readResource: deps.readResource, cloudLanguage: th128Languages.get(token)});
-      const result = await deps.readData(generation, {preferBlob: token.game === 'th14' && request.preferBlob === true});
+      const result = await deps.readData(generation, {preferBlob: (token.game === 'th14' || token.game === 'th075') && request.preferBlob === true});
       const after = runtimeIdentity(token);
       if (after.runtime !== before.runtime || after.document !== before.document) throw new RuntimeSessionSupersededError();
       return result;
@@ -861,8 +875,9 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     const generation = structuredClone(input), ids = [...new Set(fileIds)];
     const guard = () => {
       assertCurrent(token); runtimeIdentity(token);
-      if (preparedPlan !== original || original.configure.music !== 'ogg' || closing || fileClosing || fileSession || !snapshot.launched ||
-          !['running', 'launching'].includes(snapshot.phase)) throw new RuntimeSessionSupersededError();
+      if (preparedPlan?.generation !== loadedGeneration || preparedPlan.configure.music !== 'ogg' || closing || fileClosing || fileSession ||
+          !(snapshot.launched && ['running', 'launching'].includes(snapshot.phase) ||
+            snapshot.roomPreview && ['prepared', 'configuring', 'launching'].includes(snapshot.phase))) throw new RuntimeSessionSupersededError();
     };
     try {
       guard();
@@ -1559,6 +1574,8 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
     audioMix.detach();
     host.removeEventListener('message', onMessage); frame.removeEventListener('load', onLoad);
     if (host.__eaglerPrepareManagedRuntimeDataV1 === provideData) delete host.__eaglerPrepareManagedRuntimeDataV1;
+    if(host.__eaglerCaptureReplayV1===captureReplay)delete host.__eaglerCaptureReplayV1;
+    for(const queue of replayUploads.values())queue.close();
     if (host.__eaglerUploadTh09ReplayV1 === uploadTh09Replay) delete host.__eaglerUploadTh09ReplayV1;
     listeners.clear();
     eventListeners.clear();
@@ -1594,8 +1611,9 @@ export function createRuntimeService(options: RuntimeServiceOptions) {
   }
   host.__eaglerPrepareManagedRuntimeDataV1 = provideData;
   host.__eaglerUploadTh09ReplayV1 = uploadTh09Replay;
+  host.__eaglerCaptureReplayV1=captureReplay;
   host.addEventListener('message', onMessage); frame.addEventListener('load', onLoad);
-  return Object.freeze({ prepare, prepareWithReady, checkPreparedCodeUpdate, prepareRoomPreview, configurePreparedRoom, returnToRoom, launch, checkMultiplayer, sync, close, cancel, dispose, disposeDetachedFrame, withFileSession, send: request, cancelTitleNetwork, postInput, spectatorRoomState, getInputContext, getMidiEventContext, getLauncherControlContext, extendOggResources,
+  return Object.freeze({ requestReplayUpload, prepare, prepareWithReady, checkPreparedCodeUpdate, prepareRoomPreview, configurePreparedRoom, returnToRoom, launch, checkMultiplayer, sync, close, cancel, dispose, disposeDetachedFrame, withFileSession, send: request, cancelTitleNetwork, postInput, spectatorRoomState, getInputContext, getMidiEventContext, getLauncherControlContext, extendOggResources,
     setAudioLevels: audioMix.set,
     getSnapshot: () => snapshot, getNetworkSnapshot: () => network.snapshot(),
     subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; },

@@ -18,6 +18,8 @@ import type {SiteManifest, SiteGameData} from '../../src/contracts/site-manifest
 import {RELEASE_CATALOG_FILE, type ReleaseCatalog} from '../../src/contracts/release-catalog.mts';
 import type {CurrentPackageGeneration, InstalledPackageGeneration, PackageDescriptor, InstalledPackageResult} from '../../src/contracts/package-read-models.mts';
 import type {MusicMode} from '../../src/launcher/game-preferences.mts';
+import {createMultiplayerPreferenceStore, type MultiplayerPreferenceStorage, type MultiplayerResourceMode} from '../../src/launcher/multiplayer-preferences.mts';
+import {resourcePreparationModes} from './resource-preparation';
 import {th128MountedLanguage} from '../../src/launcher/th128-managed-package.mts';
 import type {TransferPresentation} from '../../src/launcher/app-types.mts';
 import {createRawDataImportPackageDescriptor, rawDataImportHashMatches, rawDataImportMatchesFileName, rawDataImportSizeMatches} from '../../src/launcher/raw-data-import.mts';
@@ -121,7 +123,8 @@ function requiredShared(game: GameId) {const product = PRODUCT_GAMES[game]; retu
  * installer remain sole mutation owners; this adapter does not invent a store,
  * a descriptor policy, or permission for an imported executable Runtime. */
 export function createPackageAcquisition({metadata, baseUrl, translate: t, fetchImpl = globalThis.fetch,
-  network, dependencies, getGameLanguage = () => 'ja', getGameVersion = () => "original", indexedDBAvailable = () => !!globalThis.indexedDB?.open, requestPersistence, onOriginalMusicFailure, testBuild = new URL(baseUrl).searchParams.has('test')}: {
+  network, dependencies, storage, getGameLanguage = () => 'ja', getGameVersion = () => "original", indexedDBAvailable = () => !!globalThis.indexedDB?.open, requestPersistence, onOriginalMusicFailure, testBuild = new URL(baseUrl).searchParams.has('test')}: {
+  storage?: MultiplayerPreferenceStorage | null;
   getGameLanguage?: (game: GameId) => string;
   getGameVersion?: (game: GameId) => GameVersion;
   metadata: PreparationMetadata;
@@ -136,6 +139,7 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
   onOriginalMusicFailure?(game: GameId, reason: string): void;
   testBuild?: boolean;
 }) {
+  const resourcePreferences = createMultiplayerPreferenceStore({storage});
   const deps: PackageAcquisitionDependencies = {readCurrent: readCurrentPackageGeneration, installPublished: installPublishedPackage,
     repairInstalled: repairInstalledPackage,
     installAcquired: installPackageFromAcquisition, installZip: installParsedPackageZip, parseZip: parsePackageZip,
@@ -743,7 +747,9 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
   async function installedResult(installed: CurrentPackageGeneration, request: AcquisitionRequest): Promise<PackageAcquisitionResult> {
     if (!installed.generation) throw new Error('Installed package is unavailable');
     const game = gameIdForProduct(request.productId);
-    if (originalResourcesRequireImport(metadata.getSnapshot().siteManifest, game)) return {kind:'managed',generation:installed.generation,deferredUpdate:null};
+    if (originalResourcesRequireImport(metadata.getSnapshot().siteManifest, game) ||
+        isMultiplayerProductId(request.productId) && installed.installation?.source === 'local')
+      return {kind:'managed',generation:installed.generation,deferredUpdate:null};
     if (!request.updateBeforePrepare) return {kind: 'managed', generation: installed.generation, deferredUpdate: installed};
     if (!metadata.getSnapshot().releaseCatalog) {try {await metadata.initialize();} catch {}}
     checkPreparationAbort(request.signal);
@@ -793,7 +799,13 @@ export function createPackageAcquisition({metadata, baseUrl, translate: t, fetch
       .finally(() => {if (background.get(game) === task) background.delete(game);});
     background.set(game, task); return task;
   }
-  return Object.freeze({acquire, importPackage, importFiles, originalFileNames, readSharedFont,reuseSharedFonts,getOriginalMusicTask: (game: GameId) => originalMusic.get(game)?.task,
+  return Object.freeze({acquire, importPackage, importFiles, originalFileNames, readSharedFont,reuseSharedFonts,
+    getResourceMode: resourcePreferences.resourceMode,
+    setResourceMode(product: ProductId, mode: MultiplayerResourceMode) {
+      if (!resourcePreparationModes(product, metadata.getSnapshot().siteManifest).includes(mode)) throw Error('Unsupported resource preparation mode');
+      resourcePreferences.persistResourceMode(product, mode);
+    },
+    getOriginalMusicTask: (game: GameId) => originalMusic.get(game)?.task,
     async stopOriginalMusic(game:GameId) {
       const owner=originalMusic.get(game);if (!owner) return;
       owner.controller.abort();await owner.task.done.catch(()=>{});

@@ -136,6 +136,8 @@ public:
     std::size_t cursor() const;
     bool saturated() const;
     std::vector<Birth> snapshots() const;
+    std::optional<std::span<const Birth* const>> presentationOrder(
+        std::array<const Birth*,Capacity>& scratch) const;
     const std::vector<SoundRequest>& sounds() const;
 private:
     std::vector<std::optional<Birth>> slots_ = std::vector<std::optional<Birth>>(Capacity);

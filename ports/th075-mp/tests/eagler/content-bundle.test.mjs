@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {runInNewContext} from 'node:vm';
-import {CONTENT_SCHEMA,parseContentBundle} from '../../portable/content-bundle.mjs';
+import {CONTENT_SCHEMA,parseContentBundle,openContentBundle,gameplayIdentityFromEntries} from '../../portable/content-bundle.mjs';
 function fixture(change=()=>{}){
   const values=[Buffer.from('glyphs'),Buffer.alloc(16)];
   const files=values.map((bytes,index)=>({path:index?'/music/catalog.bin':'/fonts/original-glyphs.bin',offset:index?values[0].length:0,bytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')}));
@@ -24,4 +24,21 @@ test('reject unsafe, duplicate, overlapping and truncated resource indices',()=>
 test('corrupt resource bytes fail at the read boundary',async()=>{
   const buffer=fixture();new Uint8Array(buffer)[buffer.byteLength-1]=1;
   await assert.rejects(parseContentBundle(buffer).read('/music/catalog.bin'),/Corrupt/);
+});
+
+test('Blob DATA reads its index and only the requested resource slice',async()=>{
+  const blob=new Blob([fixture()]),reads=[];
+  const source={size:blob.size,slice(start,end){reads.push([start,end]);return blob.slice(start,end);}};
+  const bundle=await openContentBundle(source);
+  assert.equal(reads.length,2);
+  assert.deepEqual(reads[0],[0,12]);
+  const headerEnd=reads[1][1];assert.ok(headerEnd<blob.size);
+  assert.equal(new TextDecoder().decode(await bundle.read('/fonts/original-glyphs.bin')),'glyphs');
+  assert.deepEqual(reads.at(-1),[headerEnd,headerEnd+6]);
+});
+
+test('gameplay identity orders paths independently of import order',async()=>{
+  const entries=[['/resources/base/b.z','b'.repeat(64)],['/resources/base/a.z','a'.repeat(64)]];
+  const expected='eagler-touhou/th075-netplay/1:'+createHash('sha256').update(JSON.stringify([...entries].reverse())).digest('hex');
+  assert.equal(await gameplayIdentityFromEntries(entries),expected);
 });

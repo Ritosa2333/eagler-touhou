@@ -1,3 +1,4 @@
+import {competitionForProduct} from '../../../common/contracts/competition.mjs';
 import {TH19_VERSUS_RULES,validTh19VersusRules} from '../../../common/contracts/th19-versus-rules.mjs';
 import {PC98_INITIAL_STOCK,validPc98InitialSpares,validPc98InitialBombs} from '../../../common/contracts/pc98-initial-stock.mjs';
 const pc98StockRoom=id=>/^th0[24]mp-/.test(id);
@@ -8,7 +9,7 @@ import {createNicknameService} from './nickname-service.mjs';
 import {normalizeRoomName} from '../../../common/contracts/room-name.mjs';
 import {roomAccount} from '../../../common/contracts/account-nickname-ticket.mjs';
 import {createAccountChatSource} from './account-chat-source.mjs';
-import {createTh09RoundOutbox} from './th09-round-outbox.mjs';
+import {createCompetitionOutbox} from './competition-outbox.mjs';
 import {createNicknameRequestGuard,nicknameAddressScope} from './nickname-request-guard.mjs';
 import {normalizePublicNickname} from '../../../common/contracts/public-nickname.mjs';
 import {TH05_INITIAL_STOCK,validTh05InitialSpares,validTh05InitialBombs} from '../../../common/contracts/th05-initial-stock.mjs';
@@ -60,7 +61,7 @@ import { isSpectatorFrameForRoom } from './spectator-frame.mjs';
 import { COOPERATIVE_SPECTATOR_MARKERS, SpectatorStageRelay } from './spectator-stages.mjs';
 import {isPc98SpectatorRoom,Pc98SpectatorRelay} from './pc98-spectator.mjs';
 import {SPECTATOR_REPLAY_LIMITS, SpectatorReplayTransfer} from './spectator-replay.mjs';
-import { th09PlayerStats, acceptTh09MatchStats, acceptTh03MatchStats, bindTh09Duel, reconcileTh09Duel } from './th09-room-stats.mjs';
+import { playerStats, acceptMatchStats, acceptTh03MatchStats, bindDuel, reconcileDuel } from './competition-room-stats.mjs';
 import { acceptTh19MatchStats } from './th19-room-stats.mjs';
 import {
   parseMeasuredNetplayTiming,
@@ -346,28 +347,30 @@ const accountChat=ticketKey ? createAccountChatSource({onRetract:event=>{
   }
 }}) : null;
 accountChat?.start();
-const th09OutboxPath = process.env.EAGLER_NETPLAY_TH09_OUTBOX;
-const th09Rounds = th09OutboxPath && accountChat ? createTh09RoundOutbox({
-  file: th09OutboxPath,
-  send: round => round.replay ? accountChat.recordTh09Replay(round) :
-    accountChat.recordTh09Round({...round, requestReplayUpload: !!round.characters && round.players.some(Boolean)}),
-  onStored({players, room: scope, duelId, roundId}, {players: summaries, settlement, replayUpload}) {
+const competitionOutboxPath = (process.env.EAGLER_NETPLAY_COMPETITION_OUTBOX||process.env.EAGLER_NETPLAY_TH09_OUTBOX);
+const competitionRounds = competitionOutboxPath && accountChat ? createCompetitionOutbox({
+  file: competitionOutboxPath,
+  send: round => round.replay ? accountChat.recordReplay(round) :
+    accountChat.recordRound({...round, requestReplayUpload: !!round.characters && round.players.some(Boolean)}),
+  onStored({game='th09',players, room: scope, duelId, roundId}, {players: summaries, settlement, replayUpload}) {
     if (!Array.isArray(summaries)) return;
     for (const room of rooms.values()) {
-      if (!room.id.startsWith('th09mp-')) continue;
+      if(competitionForProduct(room.id)!==game)continue;
       if (room.chatScope === scope) {
-        if (settlement) broadcastLobby(room, {type: 'th09-rating', room: room.id, settlement});
+        if (settlement) broadcastLobby(room, {type:game==='th09'?'th09-rating':'competition-rating', room:room.id,settlement:{...settlement,game}});
         if (replayUpload) {
+          const grant={...replayUpload,game};
           const [serial, start] = roundId.split(':');
           const run = room.runs.get(serial);
-          if (run?.th09Duel?.id === duelId) {
+          if (run?.competitionDuel?.id === duelId) {
             if (settlement) {
-              run.th09Settlements ??= new Map();
-              run.th09Settlements.set(roundId, settlement);
-              if (run.th09Settlements.size > 64) run.th09Settlements.delete(run.th09Settlements.keys().next().value);
+              run.competitionSettlements ??= new Map();
+              run.competitionSettlements.set(roundId, settlement);
+              if (run.competitionSettlements.size > 64) run.competitionSettlements.delete(run.competitionSettlements.keys().next().value);
             }
-            const message = JSON.stringify({type:'th09-replay-upload', start:Number(start), ...replayUpload, notify:true});
-            for (const socket of [...run.signalClients.values(), ...run.clients.values()])
+            const message = JSON.stringify({type:'th09-replay-upload', start:Number(start), ...grant, notify:true});
+            for(const [clientId,socket]of room.lobbyClients)if(run.lobbyClientIds.includes(clientId))sendLobby(socket,{type:'competition-replay-upload',serial:Number(serial),session:room.id+'/'+serial,start:Number(start),...grant});
+            if(game==='th09')for (const socket of [...run.signalClients.values(), ...run.clients.values()])
               if (socket.readyState === WebSocket.OPEN) sendBounded(socket, message);
           }
         }
@@ -378,10 +381,11 @@ const th09Rounds = th09OutboxPath && accountChat ? createTh09RoundOutbox({
         const side = account?.userId ? players.indexOf(account.userId) : -1;
         if (side < 0 || !account.profile) continue;
         const summary = summaries[side];
-        const previous = account.profile.th09;
+        const previous = account.profile.competitions?.[game]??(game==='th09'?account.profile.th09:undefined);
         if (summary?.games === previous?.games && summary?.wins === previous?.wins) continue;
-        if (summary) account.profile.th09 = summary;
-        else delete account.profile.th09;
+        account.profile.competitions??={};
+        if(summary)account.profile.competitions[game]=summary;else delete account.profile.competitions[game];
+        if(game==='th09'){if(summary)account.profile.th09=summary;else delete account.profile.th09;}
         changed = true;
       }
       if (changed) broadcastLobby(room);
@@ -393,23 +397,23 @@ const replayFileAdmission = {
   messagesPerSecond: 120,
   bytesPerSecond: 4 * 1024 * 1024,
 };
-function announceTh09Replay(room, run, message) {
-  const receipt = accountChat?.replayReceipt(message.receipt);
-  if (!receipt || receipt.duelId !== run.th09Duel?.id) return;
-  const settlement = run.th09Settlements?.get(receipt.roundId);
+function announceReplay(room, run, message) {
+  const receipt = accountChat?.replayReceipt(message.receipt,competitionForProduct(room.id));
+  if (!receipt || receipt.duelId !== run.competitionDuel?.id) return;
+  const settlement = run.competitionSettlements?.get(receipt.roundId);
   if (!settlement || settlement.replayUploadedAt) return;
   const completed = {...settlement, replayUploadedAt:receipt.uploadedAt};
-  run.th09Settlements.set(receipt.roundId, completed);
-  broadcastLobby(room, {type:'th09-rating',room:room.id,settlement:completed});
+  run.competitionSettlements.set(receipt.roundId, completed);
+  broadcastLobby(room, {type:competitionForProduct(room.id)==='th09'?'th09-rating':'competition-rating',room:room.id,settlement:{...completed,game:competitionForProduct(room.id)}});
 }
-function th09RoundRecorder(room, run) {
-  return th09Rounds && (round => {
-    const report = {...round, finishedAt: Date.now(), room: room.chatScope, rated: run.th09Rated !== false};
-    th09Rounds.enqueue(report);
+function roundRecorder(room, run) {
+  return competitionRounds && (round => {
+    const report = {...round,game:competitionForProduct(room.id), finishedAt: Date.now(), room: room.chatScope, rated: run.competitionRated !== false};
+    competitionRounds.enqueue(report);
   });
 }
 process.once('exit', () => {
-  th09Rounds?.close();
+  competitionRounds?.close();
   accountChat?.close();
 });
 const roomStatusServer = process.env.EAGLER_NETPLAY_STATUS_PORT
@@ -631,12 +635,12 @@ function maybeDeleteRun(room, runId, run) {
   clearTimeout(run.rtcReplacement?.timer);
   clearTimeout(run.signalReconnectTimer);
   run.rtcReplacement?.nat4?.close();
-  if (run.th09Finals) {
+  if (run.competitionFinals) {
     // The lobby and gameplay sockets close independently. Keep only the
     // settlement evidence needed to complete a report already in flight.
-    const {th09Duel, th09Finals, lobbyClientIds, memberIds} = run;
+    const {competitionDuel, competitionFinals, lobbyClientIds, memberIds} = run;
     room.retiredTh09Reports = {serial: String(runId), expiresAt: Date.now() + 5000,
-      run: {ended: true, th09Duel, th09Finals, lobbyClientIds, memberIds}};
+      run: {ended: true, competitionDuel, competitionFinals, lobbyClientIds, memberIds}};
   }
   room.runs.delete(runId);
   if (String(room.lobby.startSerial) === String(runId)) resetLobbyAfterRun(room);
@@ -916,7 +920,7 @@ function removeClient(roomId, runId, player, socket) {
           peer.close(1001, `player ${player + 1} left the run`);
       };
       const playerSockets = [...run.clients.values(), ...run.signalClients.values()];
-      const reports = run.th09Finals;
+      const reports = run.competitionFinals;
       const latest = reports?.[player]?.last;
       // A report already on the wire from the other seat can finish this result.
       if (roomId.startsWith('th09mp-') && latest >= 0 &&
@@ -1117,7 +1121,7 @@ function acceptTh09PlayerReport(room, run, runId, player, message) {
   const clientId = run.lobbyClientIds?.[player];
   if (message.winner !== undefined && message.characters !== undefined &&
       run.memberIds?.has(clientId) && !run.releasedPlayers?.has(player) &&
-      acceptTh09MatchStats(room, run, clientId, {...message, serial:Number(runId)}, th09RoundRecorder(room, run)))
+      acceptMatchStats(room, run, clientId, {...message, serial:Number(runId)}, roundRecorder(room, run)))
     broadcastLobby(room);
 }
 
@@ -1321,8 +1325,8 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
       if (run.signalClients.get(player) === socket) acceptTh09PlayerReport(room, run, runId, player, message);
       return;
     }
-    if (roomId.startsWith('th09mp-') && message.type === 'th09-replay-saved') {
-      if (run.signalClients.get(player) === socket) announceTh09Replay(room, run, message);
+    if (competitionForProduct(roomId) && (message.type === 'th09-replay-saved'||message.type==='competition-replay-saved')) {
+      if (run.signalClients.get(player) === socket) announceReplay(room, run, message);
       return;
     }
     if (message.type === 'spectator-stop') {
@@ -1510,7 +1514,7 @@ async function handleSignalConnection(socket, roomId, runId, player, playerCount
         ...(grant ? {swarmGrant:grant} : {}),
         ...(observeStun ? {nat4Observers} : {}),
         ...(run.rtcReplacementClients.size === 2 ? {rtcReplace:true} : {}),
-        ...(roomId.startsWith('th09mp-') && run.memberIds ? {th09MatchReport:true, th09ReplayUpload:!!th09Rounds} : {}),
+        ...(roomId.startsWith('th09mp-') && run.memberIds ? {th09MatchReport:true, th09ReplayUpload:!!competitionRounds} : {}),
       });
     }
     for (const target of announced) sendSignal(target, {type:'peer-join', player});
@@ -1598,7 +1602,7 @@ function lobbySnapshot(room) {
             name: seat.name || '',
             profile: publicRoomProfile(room, seat.clientId),
             ...(/^th(?:03|075|09|19)mp-/.test(room.id)
-              ? { stats: th09PlayerStats(room, seat.clientId) }
+              ? { stats: playerStats(room, seat.clientId) }
               : {}),
             loadout: seat.loadout,
             controlMode: publicControlMode(seat),
@@ -1627,7 +1631,7 @@ function sendRoomMessage(room, message) {
 }
 
 function broadcastLobby(room, payload = null) {
-  reconcileTh09Duel(room);
+  reconcileDuel(room);
   lobbyBroadcaster.publish(room, payload);
 }
 
@@ -2326,8 +2330,10 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       }
       return;
     }
-    if (message.type === 'th09-match') {
-      if (room.id.startsWith('th03mp-')) {if (room.lobby.phase === 'running' && acceptTh03MatchStats(room, room.runs.get(String(message.serial)), clientId, message)) broadcastLobby(room);return;}
+    if(message.type==='competition-replay-saved'){const run=room.runs.get(String(room.lobby.startSerial));if(run&&run.lobbyClientIds.includes(clientId)&&message.game===competitionForProduct(room.id))announceReplay(room,run,message);return;}
+    if (message.type === 'th09-match'||message.type==='competition-match') {
+      if(message.game!==undefined&&message.game!==competitionForProduct(room.id))return;
+      if (room.id.startsWith('th03mp-')&&!room.runs.get(String(message.serial))?.competitionDuel) {if (room.lobby.phase === 'running' && acceptTh03MatchStats(room, room.runs.get(String(message.serial)), clientId, message)) broadcastLobby(room);return;}
       if (room.id.startsWith('th19mp-')) {
         if (acceptTh19MatchStats(room, clientId, message)) broadcastLobby(room);
         return;
@@ -2337,9 +2343,9 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
       const run = room.runs.get(serial) ??
         (retired?.serial === serial && retired.expiresAt > Date.now() ? retired.run : undefined);
       if (
-        (room.lobby.phase === 'running' || run?.th09Duel) &&
+        (room.lobby.phase === 'running' || run?.competitionDuel) &&
         (!accountChat || run?.memberIds?.get(clientId) === memberId) &&
-        acceptTh09MatchStats(room, run, clientId, message, room.id.startsWith('th09mp-') ? th09RoundRecorder(room, run) : undefined)
+        acceptMatchStats(room, run, clientId, message, competitionForProduct(room.id) ? roundRecorder(room, run) : undefined)
       )
         broadcastLobby(room);
       return;
@@ -2819,12 +2825,11 @@ function handleLobbyConnection(socket, roomId, clientId, memberId, intent, initi
           roomDirectory.memberIdFor(roomId, id),
         ]),
       );
-      if (roomId.startsWith('th09mp-')) {
-        run.th09Rated = !room.lobby.unrated;
+      if (competitionForProduct(roomId)) {
+        run.competitionRated = !room.lobby.unrated;
         const players = run.lobbyClientIds.map((id) => room.lobbyClients.get(id)?.accountIdentity?.userId ?? null);
-        bindTh09Duel(room, run, players);
-      } else if (roomId.startsWith('th075mp-')) {
-        bindTh09Duel(room, run);
+        bindDuel(room, run, players);
+
       }
       clearSpectatorHistory(run);
       startSpectatorGrace(roomId, room, String(room.lobby.startSerial), run);
@@ -3239,8 +3244,8 @@ server.on('connection', (socket, request) => {
         if (run.clients.get(player) === socket) acceptTh09PlayerReport(room, run, runId, player, message);
         return;
       }
-      if (roomId.startsWith('th09mp-') && message?.type === 'th09-replay-saved') {
-        if (run.clients.get(player) === socket) announceTh09Replay(room, run, message);
+      if (competitionForProduct(roomId) && (message?.type === 'th09-replay-saved'||message?.type==='competition-replay-saved')) {
+        if (run.clients.get(player) === socket) announceReplay(room, run, message);
         return;
       }
       if (player === 0 && run.clients.get(player) === socket && message?.type === 'spectator-session' &&

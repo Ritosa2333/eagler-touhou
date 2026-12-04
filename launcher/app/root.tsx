@@ -38,7 +38,7 @@ import {launcherSection, profileSettingsPanel} from './components/launcher/launc
 import {localLayerOwnsPageScroll, pageOf, type PageLocation} from './navigation/page-history';
 import {documentEntranceCss, documentEntranceScript} from './navigation/page-entrance';
 const HelpRoute = lazy(() => import('./routes/help'));
-const Th09RatingsRoute = lazy(() => import('./routes/th09-ratings'));
+const RatingsRoute = lazy(() => import('./routes/th09-ratings'));
 
 // Inline layers share the page position. A full page restores its own history entry.
 const pageScrollKey = (location: PageLocation & {key: string}) => {
@@ -110,7 +110,7 @@ export function Layout({ children }: { children: ReactNode }) {
 /** Framework's index.html SPA fallback renders this rather than App. */
 export function HydrateFallback() {
   const pathname = useLocation().pathname;
-  if (isTh09RatingPage(pathname) && !isPreviewOnlyPage(pathname)) return <Suspense fallback={<StandalonePageLoading titleKey="th09.ratingBoard"/>}><Th09RatingsRoute /></Suspense>;
+  if (isTh09RatingPage(pathname) && !isPreviewOnlyPage(pathname)) return <Suspense fallback={<StandalonePageLoading titleKey="th09.ratingBoard"/>}><RatingsRoute /></Suspense>;
   const help = helpDocumentAtPath(pathname);
   return help ? (
     <Suspense fallback={<StandalonePageLoading titleKey={help.title}/>}>

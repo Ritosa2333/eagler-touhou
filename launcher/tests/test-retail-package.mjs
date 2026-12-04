@@ -498,9 +498,10 @@ test('music readiness uses one barrier for progressive imports and complete runt
   assert.equal(oggStartup(generation('th06',1,1)).ready,true);
   const progressive=generation('th06',3,2);
   assert.equal(oggStartup(progressive).ready,true);
-  assert.equal(oggStartup(progressive,{roomPreload:true}).ready,false);
+  assert.equal(oggStartup(progressive,{productId:'th06mp'}).ready,true);
   assert.equal(oggStartup(generation('th075',3,2)).ready,false);
   assert.equal(oggStartup(generation('th075',3,3)).ready,true);
+  assert.equal(oggStartup(generation('th075',3,2),{productId:'th075mp'}).ready,true);
   for(const options of [{room:true},{replay:true}])
     assert.equal(requiresCompleteOgg('th09',options),true);
   assert.equal(requiresCompleteOgg('th14',{room:true,spectator:true}),true);

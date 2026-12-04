@@ -24,6 +24,7 @@ before(async () => {
     await mkdir(dirname(resolve(cold, path)), {recursive: true}); await cp(resolve(project, path), resolve(cold, path), {recursive: true});
   }
   await cp(resolve(project, '../common/contracts'), resolve(work, 'common/contracts'), {recursive: true});
+  await cp(resolve(project, '../common/formats'), resolve(work, 'common/formats'), {recursive: true});
   await symlink(resolve(project, 'node_modules'), resolve(cold, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir');
   coldInitially = ['.cache/build/contracts', '.cache/build/browser', '.cache/build/optimized', 'src/launcher', 'assets/contracts'].every(path => !existsSync(resolve(cold, path)));
   fixture = await preparePackageModuleFixture({project: cold});

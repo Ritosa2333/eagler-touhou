@@ -7,7 +7,7 @@ const rating = {rating:2100, interval_halfwidth:160, status:'active', games:50, 
   opponents:8, connected_group:1, last_at:Date.UTC(2026, 10, 25)};
 const top = [{character:0,games:34},{character:1,games:12},{character:2,games:4}];
 const scores = [{character:0,rating:2000,interval:180,games:29},{character:1,rating:2400,interval:190,games:12}];
-const board = {as_of:rating.last_at, board:[
+const board = {as_of:rating.last_at, default_min_games:7, board:[
   {...rating, player:'Frequent', profile:{username:'frequent',nickname:'常用玩家'}, top_characters:top, character_ratings:scores},
   {...rating, player:'Private', rating:2050, top_characters:top},
   {...rating, player:'No data', rating:2000},
@@ -29,7 +29,7 @@ try {
       body:'<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><circle cx="12" cy="12" r="10"/></svg>'});
     if (!path.startsWith('/api/')) return request.continue();
     accountPaths.push(path);
-    const body = path === '/api/v1/th09/ratings/board' ? board : path === '/api/ready' ? {ready:true} : {user:null};
+    const body = /^\/api\/v1\/(th03|th075|th09)\/ratings\/board$/.test(path) ? board : path === '/api/ready' ? {ready:true} : {user:null};
     return request.respond({status:200, contentType:'application/json', body:JSON.stringify(body)});
   });
   const header = '.rating-table th[data-column="main-characters"]';
@@ -50,14 +50,18 @@ try {
   await page.goto(new URL('ratings.html?lang=zh-CN', base), {waitUntil:'domcontentloaded'});
   await page.waitForSelector(main, {visible:true});
   assert.equal(await page.$eval('.rating-heading h1', h => h.textContent.trim()), '排行榜');
+  await page.click('.rating-filter-trigger');
+  await page.waitForSelector('#rating-minimum', {visible:true});
+  assert.equal(await page.$eval('#rating-minimum', input => input.value), '7', 'the API owns the default minimum');
+  await page.keyboard.press('Escape');
   await page.click('.rating-game-picker');
   const gameOption = '[role="menuitemradio"][data-game]';
   await page.waitForSelector(gameOption, {visible:true});
   assert.deepEqual(await page.$$eval('[data-rating-category]', (groups, selector) => groups.map(group =>
     [group.dataset.ratingCategory, group.getAttribute('aria-label'), [...group.querySelectorAll(selector)].map(option =>
       [option.dataset.game, option.hasAttribute('data-disabled'), option.getAttribute('aria-checked')])]), gameOption),
-  [['versus','对战',[['th03',true,'false'], ['th09',false,'true'], ['th19',true,'false']]],
-    ['fighting','格斗',[['th075',true,'false']]]]);
+  [['versus','对战',[['th03',false,'false'], ['th09',false,'true'], ['th19',true,'false']]],
+    ['fighting','格斗',[['th075',false,'false']]]]);
   const checkHorizontalGames = async () => {
     const boxes = await page.$$eval(gameOption, options => options.map(option => {
       const {x, y} = option.getBoundingClientRect();
@@ -107,7 +111,7 @@ try {
         return metrics.right <= entry.getBoundingClientRect().right + 1;
       })), `${width}px keeps each character's numbers within its space`);
     }
-    assert.equal(await page.$eval('.rating-table-wrap', node => node.scrollWidth > node.clientWidth), false);
+    assert.equal(await page.$eval('.rating-table-wrap', node => node.scrollWidth > node.clientWidth), false, `${width}px keeps the rating table within its container`);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
   }
   await page.click(rows + ':first-child .rating-mobile-cell button');
@@ -124,5 +128,14 @@ try {
   assert.equal(await page.$(header), null, 'character boards do not repeat the overall-board main character');
   assert.equal(await page.$(compact), null);
   assert.equal(accountPaths.some(path => path.startsWith('/api/v1/profiles/')), false, 'no per-player requests are needed');
-  console.log('PASS: TH09 rankings show public most-played characters on desktop and mobile');
+  await page.setViewport({width:1707,height:819});
+  for(const [game,name]of [['th03','博丽灵梦'],['th075','博丽灵梦']]){
+    await page.goto(new URL('ratings.html?lang=zh-CN&game='+game,base),{waitUntil:'domcontentloaded'});
+    await page.waitForSelector(main,{visible:true});
+    assert.ok((await page.$eval(rows,node=>node.textContent)).includes(name));
+    assert.ok(accountPaths.includes('/api/v1/'+game+'/ratings/board'));
+    assert.equal(new URL(await page.$eval('.rating-player-name',node=>node.href)).searchParams.get('game'),game);
+    assert.equal(await page.$('.rating-main-characters .th09-character-portrait'),null,'another game does not reuse th09 portraits');
+  }
+  console.log('PASS: th03, th075, th09 rankings, per-game character names, desktop and mobile');
 } finally {await browser.close();}

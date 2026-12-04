@@ -1,12 +1,11 @@
 import {componentFileIds} from '../../package/package-generation.mjs';
-import {PRODUCT_GAMES, type ProductId, type GameId} from '../../src/contracts/product-catalog.mts';
+import {PRODUCT_GAMES, isMultiplayerProductId, type ProductId, type GameId} from '../../src/contracts/product-catalog.mts';
 import type {PackageDescriptor, InstalledPackageGeneration} from '../../src/contracts/package-read-models.mts';
 
 export interface OggStartupOptions {
   productId?: ProductId;
   music?: string;
   completeSet?: boolean;
-  roomPreload?: boolean;
   room?: boolean;
   spectator?: boolean;
   replay?: boolean;
@@ -14,11 +13,12 @@ export interface OggStartupOptions {
 
 export function requiresCompleteOgg(game: GameId, options: OggStartupOptions = {}) {
   const policy = PRODUCT_GAMES[game].musicRuntime;
-  return options.completeSet === true || options.roomPreload === true ||
-    ('requiresCompleteOgg' in policy && policy.requiresCompleteOgg === true) ||
+  return options.completeSet === true ||
+    ('requiresCompleteOgg' in policy && policy.requiresCompleteOgg === true &&
+      !('progressiveMultiplayer' in policy && policy.progressiveMultiplayer === true && options.productId && isMultiplayerProductId(options.productId))) ||
     options.music === 'ogg-akyu' && ['th01', 'th02', 'th03', 'th04'].includes(game) ||
-    game === 'th14' && options.room === true && options.spectator === true ||
-    game === 'th09' && (options.room === true || options.replay === true);
+    game === 'th14' && (options.productId === 'th14mp' || options.room === true && options.spectator === true) ||
+    game === 'th09' && (options.productId === 'th09mp' || options.room === true || options.replay === true);
 }
 
 export function oggStartup(generation: InstalledPackageGeneration, options: OggStartupOptions = {}) {

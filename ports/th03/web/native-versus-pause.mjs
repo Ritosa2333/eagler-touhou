@@ -7,6 +7,22 @@ for(let x=93;x<=104;x++){
  glyphs[1][index(11)] &= ~bit;
  glyphs[1][index(12)] |= bit;
 }
+const englishRows=['Resume','Forfeit Round','Forfeit Match'];
+const traditionalRows=['繼續遊戲','放棄本回合','放棄整場對局'];
+function drawTextPause(context,left,choice,rows,font){
+ context.save();
+ context.font=font;
+ context.textAlign='left';
+ context.textBaseline='middle';
+ for(let row=0;row<rows.length;row++){
+  const y=100+row*46,selected=row===choice;
+  context.fillStyle=selected?'#fff':'#5555ff';
+  context.fillRect(left,y,288,40);
+  context.fillStyle=selected?'#000':'#fff';
+  context.fillText(rows[row],left+16,y+20);
+ }
+ context.restore();
+}
 export function createVersusPause(){
  let owner=null,choice=0,allowed=false,previous=[0,0];
  return {
@@ -25,7 +41,10 @@ export function createVersusPause(){
    if(result){const seat=owner;owner=null;return {paused:false,resumed:true,seat,result};}
    return {paused:true};
   },
-  draw(context,language){if(owner===null)return;const left=16+owner*320,mask=glyphs[language==='lang_zh-hans'?0:1];
+  draw(context,locale){if(owner===null)return;const left=16+owner*320;
+   if(locale==='en'){drawTextPause(context,left,choice,englishRows,'bold 20px monospace');return;}
+   if(locale==='zh-TW'){drawTextPause(context,left,choice,traditionalRows,'bold 20px "Microsoft JhengHei", "Noto Sans CJK TC", sans-serif');return;}
+   const mask=glyphs[locale==='zh-CN'?0:1];
    const image=context.createImageData(288,40);
    for(let row=0;row<3;row++){
     for(let y=0;y<40;y++)for(let x=0;x<288;x++){

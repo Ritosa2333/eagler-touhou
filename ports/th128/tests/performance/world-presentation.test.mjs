@@ -104,6 +104,23 @@ test('fast packet decoding exactly matches general9 at rounding ties, decade bou
  assert.deepEqual(product.readWorldDrawRecords(h.module,{fastNumbers:true}),read(h.module));
 });
 
+test('repeated packet values reuse exact decimal results despite collisions in their float32 projection',()=>{
+ const values=[345.50781249,345.50781251,.4814453125];
+ assert.equal(Math.fround(values[0]),Math.fround(values[1]));
+ const h=encoded([...values,...values].map(x=>({...row,x})));
+ const reference=read(h.module);
+ assert.notEqual(reference[0].x,reference[1].x);
+ assert.deepEqual(product.readWorldDrawRecords(h.module,{fastNumbers:true}),reference);
+ const repeated=encoded([{...row,x:.4814453125}]);
+ let formatted=0;
+ const toExponential=Number.prototype.toExponential;
+ try {
+  Number.prototype.toExponential=function(...args){++formatted;return toExponential.apply(this,args);};
+  assert.equal(product.readWorldDrawRecords(repeated.module,{fastNumbers:true})[0].x,.481445312);
+ } finally { Number.prototype.toExponential=toExponential; }
+ assert.equal(formatted,0);
+});
+
 const source=fs.readFileSync(R+'/site/play.mjs','utf8'),lo=source.indexOf('function maybeAutoHandoff(){'),hi=source.indexOf('\nfunction enterTitleMenu',lo);assert(lo>=0&&hi>lo);
 test('natural stage handoff never displays capture-token debugging UI',async()=>{
  const elements=new Map(),find=s=>{if(!elements.has(s))elements.set(s,{hidden:true,textContent:''});return elements.get(s);};let loads=0;

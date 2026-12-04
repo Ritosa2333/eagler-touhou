@@ -2,6 +2,14 @@ import {mountThprac128ToolsPanel} from '../../site/runtime/thprac128-imgui-panel
 import test from'node:test';import assert from'node:assert/strict';import fs from'node:fs';
 import{FrameStepper}from'../../site/runtime/timing.mjs';import{StageMusic,nativeReplayToFile}from'../../site/runtime/sound.mjs';import{attachThprac128Replay,readThprac128Replay}from'../../site/runtime/thprac128-replay.mjs';import{createThprac128Session}from'../../site/runtime/thprac128.mjs';import{functionSource}from'../web-input/play-harness.mjs';
 const url=new URL('../../site/runtime/thprac128-tools.mjs',import.meta.url),api=fs.existsSync(url)?await import(url):{};const need=n=>{assert.equal(typeof api[n],'function','actual TH128 tools '+n+' consumer missing');return api[n];};
+test('normal-speed practice spreads a late display over several callbacks without losing logic ticks',()=>{
+ const Clock=need('Thprac128LogicClock'),clock=new Clock();
+ clock.advance(0,true,60);
+ const stamps=[249,266,283,300,317,334];
+ const counts=stamps.map(now=>clock.advance(now,true,60).steps);
+ assert.ok(counts.every(count=>count<=4),JSON.stringify(counts));
+ assert.equal(counts.reduce((total,count)=>total+count,0),20);
+});
 test('speed changes actual fixed60 step count without changing logic dt and clears paused debt',()=>{const C=need('Thprac128LogicClock'),fixed=new FrameStepper(),clock=new C(fixed);assert.equal(clock.advance(0,true,120).steps,0);assert.equal(clock.advance(1000/60,true,120).steps,2);assert.equal(fixed.step,1000/60);assert.equal(clock.advance(50,false,120).steps,0);assert.equal(clock.advance(100,true,120).steps,6);assert.equal(clock.advance(1000,true,120).stalled,true);clock.reset();clock.advance(0,true,6000);assert.equal(clock.advance(1000/60,true,6000).steps,100);});
 test('upstream speed domains and preset quantization are enforced at actual options boundary',()=>{const check=need('validateThprac128Speed');assert.deepEqual(check({fps:75,slow:15,fast:21,free:false}),{fps:75,slow:15,fast:21,free:false});for(const value of[{fps:59},{fps:6001,free:true},{slow:0},{slow:61},{fast:0},{fast:22},{fps:61,free:false},{fps:60.5,free:true}])assert.throws(()=>check(value));});
 test('owned enable and locale survive new store instance and launcher override is scoped',()=>{const C=need('Thprac128Settings'),data=new Map([['personal-save','protected']]),storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)},a=new C(storage);assert.deepEqual(a.read(),{enabled:true,locale:'zh'});a.write({enabled:false,locale:'ja'});assert.deepEqual(new C(storage).read(),{enabled:false,locale:'ja'});assert.deepEqual(a.launch({options:{thpracEnabled:true}}),{enabled:true,locale:'ja'});assert.equal(data.get('personal-save'),'protected');assert.throws(()=>a.write({enabled:1,locale:'ja'}));});

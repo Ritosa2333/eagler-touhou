@@ -1,0 +1,134 @@
+{
+  "input": "th075 retail v1.11",
+  "gameplayIdentity": "eagler-touhou/th075-netplay/1:c32217ef6a3dd1980dd43090708e812d23b82a0281951dcce0f8408da0d7bb4c",
+  "font": "Ume Gothic 670",
+  "fontSha256": "46b4748d44e9038801c6d116ad7cc59271ef3c275785b385d541543e5db0f781",
+  "normalWasm": "9e10882b73ac56e06055b2c24035d2a6123b7b6e74bc277141c613d7f6adf002",
+  "multiplayerWasm": "5cae81bb9d1d171d008e48b95227f9cea1567027f46a48f83fc335e9f08b360d",
+  "comparisons": [
+    {
+      "screen": "music",
+      "differentPixels": 30534,
+      "pixels": 307200,
+      "bounds": [
+        64,
+        40,
+        593,
+        464
+      ]
+    },
+    {
+      "screen": "options-0",
+      "differentPixels": 5900,
+      "pixels": 307200,
+      "bounds": [
+        101,
+        401,
+        501,
+        446
+      ]
+    },
+    {
+      "screen": "options-1",
+      "differentPixels": 3557,
+      "pixels": 307200,
+      "bounds": [
+        101,
+        401,
+        445,
+        419
+      ]
+    },
+    {
+      "screen": "options-2",
+      "differentPixels": 6824,
+      "pixels": 307200,
+      "bounds": [
+        100,
+        401,
+        461,
+        445
+      ]
+    },
+    {
+      "screen": "options-3",
+      "differentPixels": 5882,
+      "pixels": 307200,
+      "bounds": [
+        100,
+        401,
+        413,
+        445
+      ]
+    },
+    {
+      "screen": "options-4",
+      "differentPixels": 2296,
+      "pixels": 307200,
+      "bounds": [
+        100,
+        401,
+        325,
+        419
+      ]
+    },
+    {
+      "screen": "options-5",
+      "differentPixels": 2179,
+      "pixels": 307200,
+      "bounds": [
+        100,
+        401,
+        317,
+        419
+      ]
+    },
+    {
+      "screen": "options-6",
+      "differentPixels": 2874,
+      "pixels": 307200,
+      "bounds": [
+        101,
+        401,
+        413,
+        419
+      ]
+    },
+    {
+      "screen": "replay",
+      "differentPixels": 0,
+      "pixels": 307200,
+      "bounds": null
+    },
+    {
+      "screen": "result",
+      "differentPixels": 326,
+      "pixels": 307200,
+      "bounds": [
+        232,
+        75,
+        242,
+        162
+      ]
+    },
+    {
+      "screen": "story",
+      "differentPixels": 6615,
+      "pixels": 307200,
+      "bounds": [
+        44,
+        368,
+        487,
+        424
+      ]
+    }
+  ],
+  "multiplayerOptionScreens": 7,
+  "tests": {
+    "launcher": 34,
+    "content": 12,
+    "sharedFontCpp": true,
+    "sharedFontPixelProfiles": 12
+  },
+  "language": "ja"
+}

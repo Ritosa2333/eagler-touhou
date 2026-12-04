@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { zipSync } from "fflate";
 
 import {isGameId} from '../lib/contracts/product-catalog.mjs';
+import {assertRuntimeFontAsset} from '../lib/contracts/runtime-fonts.mjs';
 const LANGUAGE_ID = /^lang_[a-z0-9]+(?:-[a-z0-9]+)*$/i;
 const MAX_FILES = 256;
 
@@ -54,6 +55,7 @@ export function createStaticThcrapPack({ pack, resources }) {
   for (const resource of resources) {
     const targetPath = assertTargetPath(resource?.targetPath || resource?.mountPath, game);
     const bytes = assertBytes(resource?.bytes, `${targetPath} bytes`);
+    assertRuntimeFontAsset(targetPath,bytes);
     const entryName = targetPath.slice(1);
     if (entries.has(entryName)) throw new Error(`duplicate thcrap target path: ${targetPath}`);
     entries.set(entryName, bytes);
