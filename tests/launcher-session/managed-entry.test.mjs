@@ -150,12 +150,14 @@ test('Package Store generation alone starts the current entry without opening or
  try{
   assert.equal(e.calls.storeOpen,0);assert.equal(e.calls.storeReopen,0);assert.equal(e.calls.deployment,0);
   assert.deepEqual(e.calls.data,[{game:'th128',generation:'package-generation-17',epoch:41,packageVersion:'th128-dat-ogg/1'}]);
-  assert.deepEqual(e.calls.packageFiles,['language-zh']);
+  assert.deepEqual(e.calls.packageFiles,['language-zh',...e.f.descriptor.components.ogg.files]);
   assert.equal(events(e,'ready').length,1);assert.equal(e.calls.imports,0);
   e.send(envelope('configure','cfg',{music:'ogg'}));await flush();e.send(envelope('launch','go'));await flush();
   assert.equal(reply(e,'go')?.ok,true);assert.equal(e.calls.imports,1);assert.equal(events(e,'first-frame').length,0);
   assert.deepEqual(new Uint8Array(await(await e.calls.installed.fetch(origin+'/assets/runtime/front.anm')).arrayBuffer()),rawBytes);
-  assert.equal((await e.calls.installed.fetch(origin+'/assets/music/first.ogg')).status,404);
+  const music=await e.calls.installed.fetch(origin+'/assets/music/first.ogg');
+  assert.equal(music.status,200);
+  assert.deepEqual(new Uint8Array(await music.arrayBuffer()),e.f.files.get('music-00'));
   e.send(envelope('exit','bye'));await flush();assert.equal(reply(e,'bye')?.ok,true);
   await assert.rejects(e.calls.installed.fetch(origin+'/assets/runtime/front.anm'),{name:'AbortError'});
  }finally{e.local.pagehide();}
